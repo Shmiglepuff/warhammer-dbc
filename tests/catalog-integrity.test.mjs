@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { AELDARI_WEAPONS, MECHADENDRITE_WEAPONS } from "../module/constants/aeldari-weapons.mjs";
 import { IMPERIAL_WEAPONS, IMPERIAL_ARMOR, IMPERIAL_GEAR } from "../module/constants/imperial-arsenal.mjs";
@@ -35,7 +38,15 @@ import { AMMO_CATEGORIES } from "../module/constants/ammo.mjs";
 import { ITEM_QUALITY } from "../module/constants/quality.mjs";
 import { SYSTEM_DEFAULTS } from "../module/data/defaults.mjs";
 import { BOOKS } from "../module/seed/organize.mjs";
-import { ALL_ITEMS, ALL_VEHICLES } from "../../warhammer-dbc-items-catalog/index.mjs";
+
+// Соседний каталог-источник присутствует только в локальном монорепозитории разработчика;
+// в автономном GitHub-клоне / CI проверяем внутренние библиотеки системы без него.
+const SIBLING_CATALOG = path.resolve(import.meta.dirname, "../../warhammer-dbc-items-catalog/index.mjs");
+const externalCatalog = fs.existsSync(SIBLING_CATALOG)
+  ? await import(pathToFileURL(SIBLING_CATALOG).href)
+  : null;
+const ALL_ITEMS = externalCatalog?.ALL_ITEMS ?? null;
+const ALL_VEHICLES = externalCatalog?.ALL_VEHICLES ?? null;
 
 const ITEM_LIBRARIES = [
   ["AELDARI_WEAPONS", AELDARI_WEAPONS],
@@ -103,6 +114,8 @@ test("1. Количества библиотек и 0 потерянных за�
   assert.ok(IMPLANT_LIBRARY.length >= 271, `IMPLANT_LIBRARY.length=${IMPLANT_LIBRARY.length} < 271`);
   assert.ok(VEHICLE_LIBRARY.length >= 105, `VEHICLE_LIBRARY.length=${VEHICLE_LIBRARY.length} < 105`);
   assert.equal(SMALL_CRAFT.length, 11, `SMALL_CRAFT.length=${SMALL_CRAFT.length} !== 11`);
+
+  if (!ALL_ITEMS || !ALL_VEHICLES) return;
 
   const liveByTypeName = new Set();
   for (const [, arr] of ITEM_LIBRARIES) {
