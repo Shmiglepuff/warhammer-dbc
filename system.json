@@ -12,6 +12,9 @@
       "name": "Warhammer DBC Community"
     }
   ],
+  "url": "https://github.com/Shmiglepuff/warhammer-dbc",
+  "manifest": "https://github.com/Shmiglepuff/warhammer-dbc/releases/latest/download/system.json",
+  "download": "https://github.com/Shmiglepuff/warhammer-dbc/releases/download/v0.1.0/warhammer-dbc.zip",
   "esmodules": [
     "warhammer-dbc.mjs"
   ],

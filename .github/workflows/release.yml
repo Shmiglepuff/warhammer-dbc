@@ -1,0 +1,88 @@
+name: Build and Publish Foundry Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax check, tests, and integrity audit
+        run: |
+          npm run check
+          npm test
+          npm run validate
+
+      - name: Build optimized Foundry release bundle
+        run: npm run release
+
+      - name: Stamp release version and package warhammer-dbc.zip
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          REPO="${{ github.repository }}"
+          VERSION="$VERSION" TAG="$TAG" REPO="$REPO" node --input-type=module -e '
+            import fs from "node:fs";
+            const p = "dist/warhammer-dbc/system.json";
+            const m = JSON.parse(fs.readFileSync(p, "utf8"));
+            m.version = process.env.VERSION;
+            m.url = `https://github.com/${process.env.REPO}`;
+            m.manifest = `https://github.com/${process.env.REPO}/releases/latest/download/system.json`;
+            m.download = `https://github.com/${process.env.REPO}/releases/download/${process.env.TAG}/warhammer-dbc.zip`;
+            fs.writeFileSync(p, JSON.stringify(m, null, 2) + "\n", "utf8");
+          '
+          cp dist/warhammer-dbc/system.json dist/system.json
+          (cd dist && zip -r -9 warhammer-dbc.zip warhammer-dbc)
+          ls -lh dist/system.json dist/warhammer-dbc.zip
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          cat > release-notes.md << 'EOF'
+          ## Warhammer DBC `${{ github.event.inputs.tag || github.ref_name }}`
+
+          Релизная сборка системы **Warhammer DBC** для **Foundry VTT v13–v14** (оптимизирована под Radmin VPN: 99 слоёв CSS объединены и минифицированы в 2 файла).
+
+          ### Установка в Foundry VTT (1 клик)
+          В меню **Игровые системы → Установить систему → URL манифеста** вставьте:
+          ```text
+          https://github.com/${{ github.repository }}/releases/latest/download/system.json
+          ```
+
+          ### Что входит в релиз
+          - **Модульная архитектура:** все ключевые монолиты разнесены по чистым подмодулям, 0 циклических зависимостей, 173 автотеста.
+          - **56 голографических WebP-сканов** (`382×512`, чистый чёрный фон): уникальные каноничные 40k силуэты для всех 19 рас, всех 18 субрас, фракций Астартес (Лоялист / Примарис / Терминатор / Ренегат / 5 Богов Хаоса / VIII Легион) и режимов «в броне / без брони».
+          - **Обновлённый «Пульт настроек Warhammer DBC»:** 6 разделов, 3 темы оформления (*Империум*, *Скверна + 5 Богов*, *Нострамо*), 3 режима экрана, 4-шинный аудио-микшер с саундбордом, живой поиск (`/`), пресеты производительности, боя и «Жабьей Книги Псайкеров», встроенное управление 15 библиотеками компендиумов.
+          - **Полная боевая и тактическая автоматика:** инициатива, авто-урон, аблативные раны, откат урона (до 10 шагов), раздельные реакции, тики состояний, криты, контратаки, Колесо действий, Хаб Элиток, Менеджер Миньонов и Командный Пульт.
+          - **9 книг правил и 25 компендиумов** (автоматически заполняются при первом входе ГМа).
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/system.json dist/warhammer-dbc.zip --clobber
+            gh release edit "$TAG" --title "Warhammer DBC $TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" dist/system.json dist/warhammer-dbc.zip \
+              --title "Warhammer DBC $TAG" \
+              --notes-file release-notes.md
+          fi
