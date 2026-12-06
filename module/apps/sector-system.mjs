@@ -1,0 +1,566 @@
+// ════════════════════════════════════════════════════════════════════════
+//  СЛОЙ СИСТЕМЫ — приближение к звезде на карте сектора (шторка).
+//  • Звезда — текстурный диск (грануляция крутится) с короной и ореолом.
+//  • Тела — шары: равнопромежуточная текстура поверхности прокручивается
+//    (вращение вокруг оси), облака — своим слоем, огни ульев — только на
+//    ночной стороне; терминатор всегда смотрит на звезду (тело стоит
+//    «наверху» своей орбиты, орбита крутится целиком).
+//  • Текстуры — assets/sector/** (tools/gen-sector-art.py).
+//  • Подписи — только у планет и главных миров; мелочь подписывается при
+//    наведении (и карточка-подсказка у курсора).
+//  • Фаза орбит считается от абсолютного времени: перерисовка шторки не
+//    «отматывает» планеты назад.
+//  • Досье тела — по тем же правилам, что и лист системы (constants/star-view).
+//  • «Достроить систему» — генератор листа вокруг существующей звезды.
+// ════════════════════════════════════════════════════════════════════════
+
+import { BODY_TYPES, ZONES, STAR_CLASSES, STAR_CONFIGS, BODY_SIZES, GRAVITY, ATMOSPHERE_PRESENCE,
+         ATMOSPHERE_TYPE, CLIMATE, HABITABILITY, WORLD_CLASSES, WORLD_ENVIRONMENTS, IMP_CATEGORIES,
+         completeSystemPlan } from "../constants/star-system.mjs";
+import { ixFrame, ixSec, ixRow, ixNote, ixBadge } from "./sector-ix.mjs";
+import { impVisible, visibleImps, impTooltip, effRes, titheLabel, isLifeWorld, ownerInfo,
+         resourceChips, worldNames } from "../constants/star-view.mjs";
+import { esc } from "../helpers/html.mjs";
+
+// Абсолютный путь: url() внутри CSS-переменной иначе разрешается от файла стилей.
+const ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/sector") ?? "/systems/warhammer-dbc/assets/sector";
+const C = 1400, CX = 700, CY = 700;                       // холст слоя системы
+const ZONE_BANDS = {                                        // [r0, r1] вокруг главной звезды
+  innerCauldron:    { r: [100, 250], label: "Внутренний Котёл" },
+  primaryBiosphere: { r: [250, 432], label: "Первичная Биосфера" },
+  outerReaches:     { r: [432, 640], label: "Внешние Пределы" }
+};
+const ZONE_ORDER = ["innerCauldron", "primaryBiosphere", "outerReaches"];
+const MANDEVILLE_R = 690;
+
+// Цвет звезды по классу (тусклая «имперская» гамма карты), размер диска, текстура.
+export const STAR_TINT = {
+  yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8e2d0",
+  blueGiant: "#8fb3d9", redGiant: "#b8442f", supergiant: "#f0dca0", whiteDwarf: "#d9dccf",
+  neutronStar: "#a9c9d6", pulsar: "#9fd0d0", blackHole: "#7b4e8e", flareStar: "#d9822b",
+  protostar: "#c2709a", variable: "#d9b26a"
+};
+const STAR_SIZE = {
+  yellowDwarf: 78, orangeDwarf: 70, redDwarf: 54, whiteStar: 84, blueGiant: 128, redGiant: 140,
+  supergiant: 156, whiteDwarf: 30, neutronStar: 22, pulsar: 24, blackHole: 70, flareStar: 60,
+  protostar: 90, variable: 76
+};
+const STAR_TEX = {
+  yellowDwarf: "yellow", orangeDwarf: "orange", redDwarf: "red", whiteStar: "white", blueGiant: "blue",
+  redGiant: "red", supergiant: "yellow", whiteDwarf: "white", neutronStar: "white", pulsar: "blue",
+  blackHole: "violet", flareStar: "orange", protostar: "violet", variable: "yellow"
+};
+const ORBITING = new Set(["planet", "gasGiant", "asteroidBelt", "station"]);   // тела с кольцом орбиты
+const SIZE_PX = { lowDensity: 20, small: 24, large: 31, vast: 38, gargantuan: 46 };
+
+function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function hashStr(str) { let h = 2166136261; for (const c of String(str)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const isStar = b => b.system.bodyType === "star";
+
+// ── Внешний вид тела: текстура, облака, огни, атмосфера ──────────────────
+const LIVABLE = ["liquidWater", "limitedEcosystem", "verdant"];
+/** Ключ текстуры поверхности (assets/sector/planets/<kind>-<v>.webp). */
+function texKind(s, id) {
+  const h = hashStr(id);
+  if (s.bodyType === "gasGiant") {
+    if (s.exotic) return "gas-violet";
+    if (["burning", "hot"].includes(s.climate)) return "gas-warm";
+    if (["cold", "ice"].includes(s.climate)) return "gas-cold";
+    return h % 4 === 0 ? "gas-violet" : "gas-tan";
+  }
+  if (s.worldClass === "hive") return "hive";
+  if (s.worldClass === "forge") return "forge";
+  const env = s.worldEnv;
+  if (env === "ice") return "ice";
+  if (env === "desert") return "desert";
+  if (env === "jungle") return "jungle";
+  if (env === "ocean") return "ocean";
+  if (env === "death") return "death";
+  if (env === "temperate") return LIVABLE.includes(s.habitability) ? "terra" : "barren";
+  if (s.atmospherePresence === "heavy" && ["toxic", "corrosive"].includes(s.atmosphereType)) return "toxic";
+  if (s.climate === "burning") return "lava";
+  if (s.climate === "hot") return h % 2 ? "desert" : "barren";
+  if (s.climate === "ice" || s.climate === "cold") return h % 3 === 0 ? "dead" : "ice";
+  if (LIVABLE.includes(s.habitability)) return "terra";
+  if (env === "dead") return h % 2 ? "dead" : "barren";
+  return ["dead", "barren", "dead"][h % 3];
+}
+/** Полный «облик» тела для разметки и иконок. */
+export function bodyLook(s, id = "") {
+  const h = hashStr(id || s.bodyType);
+  const kind = texKind(s, id);
+  const tex = `${ART}/planets/${kind}-${h % 3}.webp`;
+  const atmP = s.atmospherePresence;
+  const hasAtm = (atmP && atmP !== "none") || s.bodyType === "gasGiant";
+  const clouds = ["terra", "ocean", "jungle", "death", "ice", "toxic"].includes(kind) && ["moderate", "heavy", "thin"].includes(atmP);
+  const big = /миллиард|улей/i.test(`${s.population?.size || ""}`);
+  const lights = s.worldClass === "hive" || big ? "dense"
+    : ["forge", "industrial", "civilised", "fortress", "cardinal", "shrine", "knight", "agri", "penal", "mining"].includes(s.worldClass) ? "sparse" : "";
+  const atm = s.bodyType === "gasGiant" ? ({ "gas-warm": "#e0a060", "gas-cold": "#9fc0d8", "gas-violet": "#b89ac8" }[kind] || "#d8c090")
+    : ["toxic", "corrosive"].includes(s.atmosphereType) ? "#b8b04a" : s.atmosphereType === "deadly" ? "#c06040" : "#8fb8e0";
+  return {
+    kind, tex, atm: hasAtm ? atm : "",
+    clouds: clouds ? `${ART}/planets/clouds-${h % 3}.webp` : "", cloudOp: atmP === "heavy" ? .85 : atmP === "thin" ? .35 : .6,
+    lights: lights ? `${ART}/planets/lights-${lights}-${h % 2}.webp` : "",
+    ring: s.bodyType === "gasGiant" && h % 3 === 0,
+    spin: 70 + (h % 90)
+  };
+}
+function bodySize(sys, main) {
+  const t = sys.bodyType;
+  if (t === "gasGiant") return sys.bodySize === "gargantuan" ? 48 : 40;
+  if (t === "moon") return Math.max(10, Math.round((SIZE_PX[sys.bodySize] || 20) * 0.5));
+  if (t === "station") return 20;
+  return (SIZE_PX[sys.bodySize] || 26) + (main ? 6 : 0);
+}
+/** Период обращения ~ r^1.5 (Кеплер), в секундах — неспешно, но заметно. */
+const orbitDur = r => Math.round(150 * Math.pow(Math.max(60, r) / 150, 1.5));
+/** Отрицательная задержка анимации от абсолютного времени: фаза не сбрасывается при перерисовке. */
+const phaseDelay = (dur, seed) => -(((Date.now() / 1000) + (seed % 997) / 997 * dur) % dur).toFixed(2);
+
+// Глифы объектов без текстуры (SVG — чётко на любом масштабе).
+const GLYPH = {
+  station: `<svg viewBox="-10 -10 20 20"><circle r="5.2" class="g-ring"/><path class="g-body" d="M0-9.4 1.7-4.6 1.7 4.6 0 9.4-1.7 4.6-1.7-4.6Z M-8.2-1.3H8.2V1.3H-8.2Z"/><circle r="1.6" class="g-core"/></svg>`,
+  derelict: `<svg viewBox="-12 -12 24 24"><g transform="rotate(-28)"><path class="g-hull" d="M-11 -1.5 -6 -2.6 -1.4 -2.2 -.4 -.8 -1.8 .4 -.6 1.9 -6 2.4 -11 1.4 -12 0Z"/><path class="g-hull" d="M1.6 -2.1 7 -1.7 11.4 0 7 1.8 2.6 2 1.2 .9 2.4 -.3Z"/><path class="g-rib" d="M-8.5 -2.4V2.2M-5.5 -2.6V2.4M-3 -2.4V2.1M4.5 -1.9V1.9M7 -1.7V1.8"/><path class="g-spar" d="M-6.5 -2.5-7.6 -6.2M-3.6 2.3-4.4 5.6M5 1.9 6.2 4.6"/><circle class="g-deb" cx=".6" cy="-4" r=".55"/><circle class="g-deb" cx="1.2" cy="4.2" r=".45"/><circle class="g-deb" cx="-.2" cy="5.6" r=".35"/><circle class="g-light" cx="-10.2" cy="0" r=".75"/></g></svg>`,
+  // Аномалия — разлом: тёмная сердцевина в светящемся ободке, свечение и кольцо — слоями HTML
+  // (вращение у HTML-элемента всегда вокруг своего центра; SVG-группа «гуляла»).
+  anomaly: `<i class="an-halo"></i><i class="an-ring"></i><i class="an-core"></i>`,
+  signal: `<svg viewBox="-10 -10 20 20"><circle r="2.2" class="g-core"/><path class="g-ring" d="M-5.5-3.2A6.3 6.3 0 0 1 5.5-3.2M-8.4-5A9.6 9.6 0 0 1 8.4-5"/><path class="g-ring" d="M-5.5 3.2A6.3 6.3 0 0 0 5.5 3.2M-8.4 5A9.6 9.6 0 0 0 8.4 5"/></svg>`,
+  warpGate: `<svg viewBox="-10 -10 20 20"><circle r="8.4" class="g-ring"/><path class="g-ring" d="M0-5.6A5.6 5.6 0 1 1-4.8 2.8M0-2.8A2.8 2.8 0 1 0 2.4 1.4"/></svg>`,
+  other: `<svg viewBox="-10 -10 20 20"><circle r="3" class="g-core"/></svg>`,
+  mandeville: `<svg viewBox="-10 -10 20 20"><circle r="8.6" class="g-ring"/><circle r="4.4" class="g-ring dash"/><path class="g-ring" d="M0-10V-6M0 6V10M-10 0H-6M6 0H10"/></svg>`
+};
+const SPRITE = {
+  asteroidField: h => `${ART}/sprites/asteroids-${h % 3}.webp`, asteroidCluster: h => `${ART}/sprites/asteroids-${(h + 1) % 3}.webp`,
+  dustCloud: h => `${ART}/sprites/dust-${h % 2}.webp`, radiationField: () => `${ART}/sprites/radiation-0.webp`,
+  gravityRiptide: () => `${ART}/sprites/riptide-0.webp`
+};
+
+// ════════════════════════════════════════════════════════════════════════
+//  Раскладка тел
+// ════════════════════════════════════════════════════════════════════════
+function layout(actor, isGM) {
+  const bodies = actor.items.filter(i => i.type === "celestialBody");
+  const byId = new Map(bodies.map(b => [b.id, b]));
+  const stars = bodies.filter(isStar);
+  // Звёздные группы: 0 — в центре; остальные — далёкие компаньоны за Пределами.
+  const gmap = new Map();
+  for (const s of stars) { const g = Number(s.system.starGroup) || 0; if (!gmap.has(g)) gmap.set(g, []); gmap.get(g).push(s); }
+  if (!gmap.size) gmap.set(0, []);
+  const gkeys = [...gmap.keys()].sort((a, b) => a - b);
+  const rnd = rng(hashStr(actor.id));
+  const groups = gkeys.map((g, gi) => ({ g, gi, ang: gi === 0 ? 0 : ((gi - 1) * 140 + 200 + rnd() * 40), c: [CX, CY],
+    stars: gmap.get(g), starIds: new Set(gmap.get(g).map(s => s.id)), orbits: [] }));
+  const groupOf = id => groups.find(gr => gr.starIds.has(id)) || null;
+  const mainId = bodies.find(b => !isStar(b) && b.system.worldClass && b.system.population?.size)?.id
+              || bodies.find(b => !isStar(b) && b.system.population?.size)?.id || "";
+  const kidsN = id => bodies.filter(m => m.system.parentId === id).length;
+  /** «След» тела на орбите: шар, его луны и кольца — чтобы соседние орбиты не слипались. */
+  const foot = b => {
+    const s = b.system;
+    if (s.bodyType === "asteroidBelt") return 15;
+    const sz = bodySize(s, b.id === mainId), n = kidsN(b.id);
+    // Луны и кольца учитываем частично: соседи сталкиваются ими лишь изредка, а система не раздувается.
+    const moons = n ? (sz / 2 + 9 + (n - 1) * 9 + 5) * 0.7 : 0;
+    const ring = s.bodyType === "gasGiant" && bodyLook(s, b.id).ring ? sz * 0.95 : 0;
+    return Math.max(sz / 2, moons, ring) + 4;
+  };
+  const zoneOf = b => b.system.zone && ZONE_BANDS[b.system.zone] ? b.system.zone : "primaryBiosphere";
+  const ringSort = list => list.sort((a, b) => hashStr(a.id) - hashStr(b.id)).sort((a, b) => (a.system.bodyType === "gasGiant") - (b.system.bodyType === "gasGiant"));
+
+  const statics = [], belts = [];
+  const top = bodies.filter(b => !isStar(b) && (groupOf(b.system.parentId) || !byId.has(b.system.parentId)));
+  // ── Главная группа: орбиты подряд, шаг по «следу»; зоны растягиваются под содержимое ──
+  const g0 = groups[0];
+  const mine0 = top.filter(b => (groupOf(b.system.parentId) || g0) === g0);
+  const starR = Math.max(...g0.stars.map(s => (STAR_SIZE[s.system.starClass] || 70) / 2), 30) * (g0.stars.length > 1 ? 1.6 : 1);
+  let cur = Math.max(96, starR + 50);
+  const zoneR = {};
+  for (const z of ZONE_ORDER) {
+    const z0 = cur;
+    const ring = ringSort(mine0.filter(b => zoneOf(b) === z && ORBITING.has(b.system.bodyType)));
+    const nStat = mine0.filter(b => zoneOf(b) === z && !ORBITING.has(b.system.bodyType)).length;
+    let prev = 0;
+    ring.forEach((b, i) => {
+      const f = foot(b);
+      const r = cur + (i ? prev : 10) + f + (i ? 8 : 0);
+      prev = f; cur = r;
+      const rec = { b, r, main: b.id === mainId };
+      if (b.system.bodyType === "asteroidBelt") belts.push({ ...rec, gr: g0 }); else g0.orbits.push(rec);
+    });
+    cur += (ring.length ? prev : 0) + 18 + nStat * 10;
+    cur = Math.max(cur, z0 + 100);                       // у зоны есть минимальная ширина — её видно
+    zoneR[z] = [z0, cur];
+  }
+  // Объекты без орбиты — в своей зоне, разнесены между собой.
+  const placeStatic = (b, gr, r0, r1, near) => {
+    const rr = rng(hashStr(b.id));
+    let best = null, bestD = -1;
+    for (let c = 0; c < 28; c++) {
+      const r = r0 + 22 + rr() * Math.max(10, r1 - r0 - 44);
+      const a = rr() * Math.PI * 2, p = [gr.c[0] + Math.cos(a) * r, gr.c[1] + Math.sin(a) * r];
+      const dmin = Math.min(Infinity, ...statics.map(q => Math.hypot(q.x - p[0], q.y - p[1])));
+      if (dmin > bestD) { bestD = dmin; best = p; }
+      if (dmin > near) break;
+    }
+    statics.push({ b, x: best[0], y: best[1], gr });
+  };
+  for (const b of mine0.filter(x => !ORBITING.has(x.system.bodyType))) placeStatic(b, g0, ...zoneR[zoneOf(b)], 130);
+  const outer = zoneR.outerReaches[1];
+  // ── Компаньоны: за Пределами, в своём уменьшенном масштабе ──
+  for (const gr of groups.slice(1)) {
+    const rad = outer + 160;
+    gr.c = [CX + Math.cos(gr.ang * Math.PI / 180) * rad, CY + Math.sin(gr.ang * Math.PI / 180) * rad];
+    const mine = top.filter(b => groupOf(b.system.parentId) === gr);
+    let c2 = 34, prev = 0;
+    ringSort(mine.filter(b => ORBITING.has(b.system.bodyType))).forEach((b, i) => {
+      const f = foot(b) * 0.55;
+      const r = c2 + (i ? prev : 4) + f + (i ? 6 : 0);
+      prev = f; c2 = r;
+      const rec = { b, r, main: b.id === mainId };
+      if (b.system.bodyType === "asteroidBelt") belts.push({ ...rec, gr }); else gr.orbits.push(rec);
+    });
+    for (const b of mine.filter(x => !ORBITING.has(x.system.bodyType))) placeStatic(b, gr, 30, c2 + prev + 30, 40);
+    gr.ext = rad + c2 + prev + 50;
+  }
+  const mvR = outer + 46;
+  const ma = (rng(hashStr(actor.id + "mv"))() * 0.5 + 0.15) * Math.PI * 2;
+  const mandeville = { x: CX + Math.cos(ma) * mvR, y: CY + Math.sin(ma) * mvR };
+  const ext = Math.max(mvR + 60, ...groups.slice(1).map(g => g.ext || 0));
+  return { groups, statics, belts, mandeville, byId, bodies, mainId, zoneR, ext };
+}
+
+/** Видит ли зритель тело как «неопознанный сигнал». */
+const masked = (b, isGM) => !isGM && !b.system.scouted && !!b.system.signal;
+/** Подпись для карточки у курсора: data-атрибуты. */
+function hoverAttrs(b, isGM, extra = "") {
+  const s = b.system, mk = masked(b, isGM);
+  const own = !mk && (isGM || s.scouted) ? ownerInfo(s) : null;
+  const sub = mk ? "Неопознанный сигнал" : [BODY_TYPES[s.bodyType]?.label, s.worldClass && (isGM || s.scouted) ? WORLD_CLASSES[s.worldClass] : "", s.zone ? ZONES[s.zone] : ""].filter(Boolean).join(" · ");
+  return `data-hn="${esc(mk ? "Неопознанный сигнал" : b.name)}" data-ht="${esc(sub)}" data-ho="${esc(own?.label || "")}" data-hk="${own?.key || ""}"${extra}`;
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  HTML слоя
+// ════════════════════════════════════════════════════════════════════════
+function sunHTML(st, extraCls = "") {
+  const sc = st?.system.starClass || "yellowDwarf";
+  const col = STAR_TINT[sc] || "#e9c46a", d = STAR_SIZE[sc] || 70;
+  const tex = `${ART}/planets/star-${STAR_TEX[sc] || "yellow"}.webp`;
+  return `<div class="sv-sun k-${sc} ${extraCls}" data-body="${st?.id || ""}" data-hn="${esc(st?.name || "Звезда")}" data-ht="${esc(STAR_CLASSES[sc] || "Звезда")}" style="--c:${col};--d:${d}px;--tex:url('${tex}')">
+    <i class="halo"></i><i class="corona"></i><i class="disk"><i class="surf"></i><i class="limb"></i></i><i class="flare"></i></div>`;
+}
+
+/** Шар тела (или глиф для станций/сигналов). up — вращать подложку против орбиты. */
+function planetHTML(b, size, opts, up = true) {
+  const s = b.system, isGM = opts.isGM;
+  if (masked(b, isGM)) return `<span class="sv-glyph g-signal" style="--sz:${size}px">${GLYPH.signal}</span>`;
+  const t = s.bodyType;
+  if (t === "station") return `<span class="sv-glyph g-station own-${ownerInfo(s)?.key || "none"}" style="--sz:${size}px">${GLYPH.station}</span>`;
+  if (t === "derelict") return `<span class="sv-glyph g-derelict" style="--sz:${size}px">${GLYPH.derelict}</span>`;
+  if (t === "anomaly") return `<span class="sv-glyph g-anomaly" style="--sz:${size}px">${GLYPH.anomaly}</span>`;
+  if (!["planet", "moon", "gasGiant"].includes(t)) return `<span class="sv-glyph g-other" style="--sz:${size}px">${GLYPH.other}</span>`;
+  const lk = bodyLook(s, b.id);
+  const upc = up ? "pl-up" : "pl-fix";
+  const hs = hashStr(b.id);
+  // Кольцо — SVG-эллипс в рамке, повёрнутой против орбиты: наклон на экране постоянен.
+  const ring = (half) => `<i class="pl-ringbox ${upc === "pl-up" ? "pl-rup" : ""}"><svg viewBox="-130 -130 260 260"><g transform="rotate(-18)">${half === "back"
+    ? `<path class="rg r1" d="M-118 0A118 30 0 0 1 118 0"/><path class="rg r2" d="M-100 0A100 25 0 0 1 100 0"/><path class="rg r3" d="M-84 0A84 21 0 0 1 84 0"/>`
+    : `<path class="rg r1" d="M118 0A118 30 0 0 1-118 0"/><path class="rg r2" d="M100 0A100 25 0 0 1-100 0"/><path class="rg r3" d="M84 0A84 21 0 0 1-84 0"/>`}</g></svg></i>`;
+  return `<span class="pl k-${lk.kind} ${isGM && !s.scouted ? "unsc" : ""} ${lk.ring ? "ringed" : ""}" style="--sz:${size}px;--tex:url('${lk.tex}');--spin:${lk.spin}s;--spd:${phaseDelay(lk.spin, hs)}s;--cpd:${phaseDelay(lk.spin * 0.62, hs + 7)}s;--atm:${lk.atm || "transparent"}${lk.clouds ? `;--cl:url('${lk.clouds}');--clo:${lk.cloudOp}` : ""}${lk.lights ? `;--li:url('${lk.lights}')` : ""}">
+    ${lk.ring ? ring("back") : ""}
+    <span class="pl-ball">
+      <i class="${upc}"><i class="pl-surf"></i>${lk.clouds ? `<i class="pl-cl"></i>` : ""}</i>
+      ${lk.lights ? `<i class="pl-night"><i class="${upc}"><i class="pl-li"></i></i></i>` : ""}
+      <i class="pl-shade"></i>
+    </span>
+    ${lk.atm ? `<i class="pl-atm"></i>` : ""}
+    ${lk.ring ? ring("front") : ""}
+  </span>`;
+}
+
+/** Корабли, стоящие у тела (или в точке Мандевилля, если bodyId пуст). */
+function shipsHTML(ships, bodyId) {
+  const here = ships.filter(s => (s.body || "") === (bodyId || ""));
+  return here.map((s, i) => `<span class="sv-ship ${s.sel ? "sel" : ""}" data-ship="${s.id}" data-hn="${esc(s.name)}" data-ht="Корабль на орбите" style="--c:${s.color};--i:${i}"><i class="ping"></i><svg viewBox="-12 -12 24 24"><circle r="10.5" class="disc"/><path class="hull" d="M8 0 L-4.5 -5 L-7.5 -2.2 L-5.6 0 L-7.5 2.2 L-4.5 5 Z"/></svg><b class="nm">${esc(s.name)}</b></span>`).join("");
+}
+
+/** Фон слоя (туманность) — по зерну системы. */
+export function systemBackdrop(actorId) { return `${ART}/bg-system-${hashStr(actorId) % 4}.webp`; }
+
+/**
+ * Разметка слоя системы. opts: { isGM, sel (bodyId), ships:[{id,name,color,body,sel}] }
+ * Возвращает { html, sig } — sig меняется только при смене данных (не времени).
+ */
+export function systemLayerHTML(actor, opts = {}) {
+  const isGM = !!opts.isGM;
+  const L = layout(actor, isGM);
+  const sel = opts.sel || "";
+  const ships = opts.ships || [];
+  const sig = JSON.stringify([actor.id, L.bodies.map(b => [b.id, b.name, b.system.scouted, b.system.signal, b.system.worldClass, b.system.worldEnv, b.system.bodySize, b.system.parentId, b.system.zone]), ships.map(x => [x.id, x.body, x.name, x.color]), isGM]);
+  const g0 = L.groups[0];
+  const sc0 = g0.stars[0]?.system.starClass || "yellowDwarf";
+  const col0 = STAR_TINT[sc0] || "#e9c46a";
+
+  // ── Подложка: мелкие звёзды, тепло звезды, полоса биосферы, границы зон, орбиты ──
+  const r = rng(hashStr(actor.id + "bg"));
+  let stars = "";
+  const E = L.ext, SPAN = E * 2;
+  for (let i = 0; i < 260; i++) stars += `<circle cx="${(CX - E + r() * SPAN).toFixed(0)}" cy="${(CY - E + r() * SPAN).toFixed(0)}" r="${(0.35 + r() * 0.9).toFixed(2)}" opacity="${(0.15 + r() * 0.5).toFixed(2)}"/>`;
+  const bio = L.zoneR.primaryBiosphere;
+  const zoneEdges = [L.zoneR.innerCauldron[1], L.zoneR.primaryBiosphere[1], L.zoneR.outerReaches[1]]
+    .map(rr => `<circle class="sv-zone-edge" cx="${CX}" cy="${CY}" r="${rr}"/>`).join("");
+  const zoneLbl = ZONE_ORDER.map(z => {
+    const rl = L.zoneR[z][1] - 12;
+    return `<path id="svz-${z}" d="M ${CX - rl} ${CY} A ${rl} ${rl} 0 0 1 ${CX + rl} ${CY}" fill="none"/>
+      <text class="sv-zone-lbl"><textPath href="#svz-${z}" startOffset="50%">${ZONE_BANDS[z].label.toUpperCase()}</textPath></text>`;
+  }).join("");
+  const rings = L.groups.flatMap(gr => gr.orbits.map(o => `<circle class="sv-ring ${o.main ? "main" : ""} ${o.b.id === sel ? "sel" : ""}" data-ring="${o.b.id}" cx="${gr.c[0]}" cy="${gr.c[1]}" r="${o.r}"/>`)).join("");
+  const beltBands = L.belts.map(o => `<circle class="sv-beltband" cx="${o.gr.c[0]}" cy="${o.gr.c[1]}" r="${o.r}" stroke-width="${o.gr.gi > 0 ? 6 : 26}"/>`).join("");
+  const mv = L.mandeville;
+  const back = `<svg class="sv-back" viewBox="0 0 ${C} ${C}" width="${C}" height="${C}">
+      <defs>
+        <radialGradient id="svWarm" cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.3)}" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="${col0}" stop-opacity=".30"/><stop offset=".18" stop-color="${col0}" stop-opacity=".12"/>
+          <stop offset=".45" stop-color="${col0}" stop-opacity=".03"/><stop offset="1" stop-color="${col0}" stop-opacity="0"/></radialGradient>
+        <filter id="svSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>
+      </defs>
+      <g class="sv-stars">${stars}</g>
+      <circle cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.3)}" fill="url(#svWarm)"/>
+      <circle class="sv-bio" cx="${CX}" cy="${CY}" r="${(bio[0] + bio[1]) / 2}" stroke-width="${bio[1] - bio[0] - 30}" filter="url(#svSoft)"/>
+      <g class="sv-zones">${zoneEdges}${zoneLbl}</g>
+      <g class="sv-belts">${beltBands}</g>
+      <g class="sv-rings">${rings}</g>
+      <line class="sv-mv-ln" x1="${CX}" y1="${CY}" x2="${mv.x}" y2="${mv.y}"/>
+    </svg>`;
+
+  // ── Звёзды ──
+  const sunsHTML = L.groups.map(gr => {
+    const st = gr.stars;
+    const far = gr.gi > 0 ? "far" : "";
+    if (st.length > 1) {
+      const pair = st.slice(0, 2).map((s, i) => `<div class="sv-pair-arm" style="--a:${i * 180}deg">${sunHTML(s, `small ${far}`)}</div>`).join("");
+      return `<div class="sv-grp" style="left:${gr.c[0]}px;top:${gr.c[1]}px"><div class="sv-pair ${far}">${pair}</div></div>`;
+    }
+    return `<div class="sv-grp" style="left:${gr.c[0]}px;top:${gr.c[1]}px">${sunHTML(st[0], far)}</div>`;
+  }).join("");
+
+  // ── Орбиты тел (вращаются), луны и станции — вокруг своих планет ──
+  const kids = pid => L.bodies.filter(b => !isStar(b) && b.system.parentId === pid);
+  const orbitsHTML = L.groups.flatMap(gr => gr.orbits.map(o => {
+    const b = o.b, s = b.system, size = Math.round(bodySize(s, o.main) * (gr.gi > 0 ? 0.55 : 1));
+    const dur = orbitDur(o.r * (gr.gi > 0 ? 3 : 1)), del = phaseDelay(dur, hashStr(b.id));
+    const moons = kids(b.id).map((m, k) => {
+      const ms = bodySize(m.system, false), mr = size / 2 + 9 + k * 9, md = 70 + k * 30;
+      return `<div class="sv-moon-orbit" style="--mr:${mr}px;--md:${md}s;--mdel:${phaseDelay(md, hashStr(m.id))}s">
+        <div class="sv-moon ${m.id === sel ? "sel" : ""}" data-body="${m.id}" ${hoverAttrs(m, isGM)} style="--sz:${ms}px">${planetHTML(m, ms, opts, false)}${shipsHTML(ships, m.id)}</div></div>`;
+    }).join("");
+    const name = masked(b, isGM) ? "Неопознанный сигнал" : b.name;
+    const own = (isGM || s.scouted) && !masked(b, isGM) ? ownerInfo(s) : null;
+    // Подпись всегда — у главного и населённых миров; прочие — при наведении или сильном приближении.
+    const major = o.main || ((isGM || s.scouted) && !masked(b, isGM) && !!(s.worldClass || s.population?.size));
+    return `<div class="sv-orbit" style="left:${gr.c[0]}px;top:${gr.c[1]}px;--r:${o.r}px;--dur:${dur}s;--del:${del}s">
+      <div class="sv-carrier">
+        <div class="sv-body ${b.id === sel ? "sel" : ""} ${o.main ? "main" : ""} ${major && gr.gi === 0 ? "" : "minor"} t-${s.bodyType} own-${own?.key || "none"}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="--sz:${size}px">
+          ${planetHTML(b, size, opts)}${moons}
+          <span class="sv-upright"><span class="sv-lbl">${o.main ? "✠ " : ""}${own && own.key !== "abandoned" ? `<i class="own-dot own-${own.key}"></i>` : ""}${esc(name)}</span>${shipsHTML(ships, b.id)}</span>
+        </div>
+      </div></div>`;
+  })).join("");
+
+  // ── Пояса: кольцо камней (медленно вращается) ──
+  const beltsHTML = L.belts.map(o => {
+    const rr = rng(hashStr(o.b.id)), n = Math.round(o.r * (o.gr.gi > 0 ? .3 : .55));
+    let rocks = "";
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 360 + rr() * 4, off = (rr() - 0.5) * (o.gr.gi > 0 ? 6 : 24), sz = 1.2 + (rr() ** 2) * 3.4;
+      const g = Math.round(90 + rr() * 60);
+      rocks += `<i style="--a:${a.toFixed(1)}deg;--off:${off.toFixed(1)}px;--s:${sz.toFixed(1)}px;--o:${(0.4 + rr() * 0.55).toFixed(2)};--g:rgb(${g + 18},${g + 8},${g - 12})"></i>`;
+    }
+    const dur = orbitDur(o.r) * 3;
+    return `<div class="sv-belt ${o.b.id === sel ? "sel" : ""}" data-body="${o.b.id}" ${hoverAttrs(o.b, isGM)} style="left:${o.gr.c[0]}px;top:${o.gr.c[1]}px;--r:${o.r}px;--dur:${dur}s;--del:${phaseDelay(dur, hashStr(o.b.id))}s">${rocks}</div>`;
+  }).join("");
+
+  // ── Объекты без орбиты: поля, облака, сигналы, обломки, врата ──
+  const staticsHTML = L.statics.map(st => {
+    const b = st.b, s = b.system, mk = masked(b, isGM), h = hashStr(b.id);
+    const t = mk ? "signal" : s.bodyType;
+    const name = mk ? "Неопознанный сигнал" : b.name;
+    const far = st.gr.gi > 0 ? "far" : "";
+    if (SPRITE[t]) {
+      return `<div class="sv-cloud c-${t} ${far} ${b.id === sel ? "sel" : ""}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="left:${st.x.toFixed(0)}px;top:${st.y.toFixed(0)}px;--rot:${h % 360}deg"><img src="${SPRITE[t](h)}" alt=""/><span class="sv-lbl">${esc(name)}</span>${shipsHTML(ships, b.id)}</div>`;
+    }
+    const gl = GLYPH[t] || GLYPH.other;
+    const own = !mk && (isGM || s.scouted) ? ownerInfo(s) : null;
+    return `<div class="sv-mark m-${t} ${far} own-${own?.key || "none"} ${b.id === sel ? "sel" : ""}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="left:${st.x.toFixed(0)}px;top:${st.y.toFixed(0)}px"><span class="sv-glyph g-${t}">${gl}</span><span class="sv-lbl">${esc(name)}</span>${shipsHTML(ships, b.id)}</div>`;
+  }).join("");
+
+  const mvHTML = `<div class="sv-mv" style="left:${mv.x.toFixed(0)}px;top:${mv.y.toFixed(0)}px" data-hn="Точка Мандевилля" data-ht="Безопасный вход в варп и выход из него"><span class="sv-glyph g-mandeville">${GLYPH.mandeville}</span><span class="sv-lbl">Точка Мандевилля</span>${shipsHTML(ships, "")}</div>`;
+
+  const html = `<div class="sv-cam" data-ext="${Math.round(L.ext)}">${back}${beltsHTML}${staticsHTML}${sunsHTML}${orbitsHTML}${mvHTML}</div>`;
+  return { html, sig, ext: L.ext };
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  Досье тела (инспектор шторки)
+// ════════════════════════════════════════════════════════════════════════
+function row(label, val) { return val ? `<div class="sv-kv"><span>${label}</span><b>${esc(val)}</b></div>` : ""; }
+
+/** Мини-сфера тела для шапки досье и списков. */
+export function bodyIcon(b, isGM) {
+  const s = b.system;
+  if (isStar(b)) return `<span class="sv-ico sun" style="--c:${STAR_TINT[s.starClass] || "#e9c46a"};--tex:url('${ART}/planets/star-${STAR_TEX[s.starClass] || "yellow"}.webp')"><i class="sh"></i></span>`;
+  if (masked(b, isGM)) return `<span class="sv-ico glyph g-signal">${GLYPH.signal}</span>`;
+  if (!["planet", "moon", "gasGiant"].includes(s.bodyType)) {
+    if (SPRITE[s.bodyType]) return `<span class="sv-ico spr"><img src="${SPRITE[s.bodyType](hashStr(b.id))}" alt=""/></span>`;
+    if (s.bodyType === "asteroidBelt") return `<span class="sv-ico spr"><img src="${ART}/sprites/asteroids-${hashStr(b.id) % 3}.webp" alt=""/></span>`;
+    return `<span class="sv-ico glyph g-${s.bodyType}">${GLYPH[s.bodyType] || GLYPH.other}</span>`;
+  }
+  const lk = bodyLook(s, b.id);
+  return `<span class="sv-ico" style="--tex:url('${lk.tex}');--atm:${lk.atm || "transparent"}"><i class="sh"></i></span>`;
+}
+
+/**
+ * Досье небесного тела. opts: { isGM, actor, ships:[{id,name,sys,body,canMove}], sectorName, region, tab }
+ */
+export function bodyDossierHTML(b, opts = {}) {
+  const isGM = !!opts.isGM, actor = opts.actor, s = b.system;
+  const mk = masked(b, isGM);
+  const scouted = isGM || !!s.scouted;
+  const parent = actor.items.get(s.parentId);
+  const typeLabel = mk ? "Неопознанный сигнал" : (BODY_TYPES[s.bodyType]?.label || s.bodyType);
+  const where = [s.zone ? ZONES[s.zone] : "", parent && !isStar(parent) ? `орбита ${parent.name}` : ""].filter(Boolean).join(" · ");
+  const crumbs = [{ label: opts.sectorName || "Сектор", data: { act: "ix-home" } }, { label: actor.name, data: { act: "body-back" } },
+    parent && !isStar(parent) ? { label: parent.name, data: { "sv-body": parent.id } } : null];
+  const base = { key: "body", kind: "body", crumbs, icon: bodyIcon(b, isGM), title: esc(mk ? "Неопознанный сигнал" : b.name), sub: `${esc(typeLabel)}${where ? ` · ${esc(where)}` : ""}` };
+  const backAct = { act: "body-back", icon: "fa-sun", label: "К системе" };
+  const scanShip = (opts.ships || []).find(sh => sh.canMove && sh.sys === actor.id);
+  const auspexAct = !s.scouted && scanShip ? { act: "body-auspex", icon: "fa-radar", label: "Ауспекс", cls: "pri", tip: `Просканировать тело ауспексом корабля «${scanShip.name}»` } : null;
+  if (mk) return ixFrame({ ...base, acts: [backAct, auspexAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
+    html: `${ixNote("Сенсоры держат слабый отклик. Что это — станет ясно только после разведки.", "call")}${moveHTML(b, opts)}` }] });
+  if (isStar(b)) {
+    return ixFrame({ ...base, sub: esc(STAR_CLASSES[s.starClass] || "Звезда"), accent: STAR_TINT[s.starClass], acts: [backAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
+      html: `${s.orbitalFeatures ? `<div class="sx-desc">${esc(s.orbitalFeatures)}</div>` : ""}${actor.system.starConfig ? ixNote(`Конфигурация: ${esc(actor.system.starConfig)}`) : ""}` }] });
+  }
+  const own = scouted ? ownerInfo(s) : null;
+  const imps = isGM ? (s.improvements || []) : visibleImps(s, false);
+  const eff = effRes(s, imps);
+  const chips = scouted ? resourceChips(eff) : [];
+  const tithe = scouted ? titheLabel(s) : "";
+  const showLore = isGM || !!s.revealed;
+  const def = s.defense || {};
+  const hasDef = !!(def.weapons || def.garrison || def.strength);
+  const planetish = ["planet", "moon", "gasGiant"].includes(s.bodyType);
+  const moons = actor.items.filter(i => i.type === "celestialBody" && i.system.parentId === b.id);
+  const lk = planetish ? bodyLook(s, b.id) : null;
+
+  const tabMain = scouted ? `
+    ${lk ? `<div class="ix-globe" style="--tex:url('${lk.tex}');--atm:${lk.atm || "transparent"};--gd:${phaseDelay(60, hashStr(b.id))}s;--gcd:${phaseDelay(38, hashStr(b.id) + 3)}s"><i class="surf"></i>${lk.clouds ? `<i class="cl" style="--cl:url('${lk.clouds}')"></i>` : ""}<i class="sh"></i></div>` : ""}
+    ${s.presence && s.presence !== WORLD_CLASSES[s.worldClass] && !(s.description || "").startsWith(s.presence) ? ixNote(esc(s.presence)) : ""}
+    ${s.description ? `<div class="sx-desc">${esc(s.description)}</div>` : ""}
+    ${planetish ? ixSec("Мир", `<div class="sv-kvs">
+      ${row("Размер", BODY_SIZES[s.bodySize])}${row("Гравитация", GRAVITY[s.gravity])}
+      ${row("Атмосфера", [ATMOSPHERE_PRESENCE[s.atmospherePresence], ATMOSPHERE_TYPE[s.atmosphereType]].filter(Boolean).join(", "))}
+      ${row("Климат", CLIMATE[s.climate])}${row("Обитаемость", HABITABILITY[s.habitability])}${row("Среда", WORLD_ENVIRONMENTS[s.worldEnv])}</div>`) : ""}
+    ${(s.population?.size || s.population?.species || s.government) ? ixSec("Население и власть", `<div class="sv-kvs">
+      ${row("Народ", s.population?.species)}${row("Численность", s.population?.size)}${row("Власть", s.government)}${row("Станция", s.stationType)}</div>`) : ""}
+    ${s.threat && isGM ? ixNote(`Угроза: ${esc(s.threat)}`) : ""}`
+    : ixNote("Тело известно лишь по каталогу картографов. Нужна разведка, чтобы узнать ресурсы, население и ценность.", "call");
+  const tabRes = scouted ? `
+    ${ixSec("Ресурсы", chips.length ? `<div class="sx-res">${chips.map(c => `<span data-tooltip="${esc(c.label)}"><img src="${c.icon}" alt=""/><small>${esc(c.label)}</small><b>${c.value}</b></span>`).join("")}</div>` : ixNote("Ресурсов не обнаружено."), "с улучшениями")}
+    ${ixSec("Развитие колонии", imps.length ? `<div class="sx-chips">${imps.map(im => {
+      const cat = IMP_CATEGORIES[im.cat];
+      const dim = isGM && !impVisible(im, false, s.scouted, s.revealed);
+      return `<span class="sv-imp ${dim ? "dim" : ""}" data-tooltip="${esc(impTooltip(im, cat))}">${cat?.svg ? `<img src="${cat.svg}" alt=""/>` : ""}${esc(im.name)}</span>`;
+    }).join("")}</div>` : "")}` : null;
+  const tabOrbit = `
+    ${ixSec("На орбите", moons.map(m => ixRow({ icon: bodyIcon(m, isGM), name: esc(masked(m, isGM) ? "Неопознанный сигнал" : m.name), meta: esc(masked(m, isGM) ? "" : (BODY_TYPES[m.system.bodyType]?.label || "")), data: { "sv-body": m.id } })).join("") || ixNote("Спутников и станций нет."), moons.length ? String(moons.length) : "")}
+    ${moveHTML(b, opts)}`;
+  const tabSecret = (showLore && (hasDef || s.gmNotes)) ? `
+    ${hasDef ? ixSec(`Оборона${def.strength ? ` · ${esc(def.strength)}` : ""}`, `<div class="sv-kvs one">${row("Орудия", def.weapons)}${row("Гарнизон", def.garrison)}${row("Патрули", def.patrols !== "—" ? def.patrols : "")}</div>`) : ""}
+    ${s.gmNotes ? `<div class="sx-secret-box"><h5><i class="fa-solid fa-user-secret"></i>${isGM ? (s.revealed ? "Раскрыто игрокам" : "Видно только Мастеру") : "Раскрытые сведения"}</h5><div>${esc(s.gmNotes)}</div></div>` : ""}` : null;
+  return ixFrame({ ...base, accent: own ? `var(--oc-${own.key}, var(--brass-hi))` : undefined,
+    badges: [own ? `<span class="ix-badge own own-${own.key}">${esc(own.label)}</span>` : "",
+      scouted && isLifeWorld(s) ? ixBadge("Жизнь", "ok", "fa-seedling") : "",
+      s.worldClass && scouted ? ixBadge(esc(WORLD_CLASSES[s.worldClass] || s.worldClass), "gold") : "",
+      tithe ? ixBadge(esc(tithe), "", "fa-scale-balanced", "Имперская десятина") : "",
+      !scouted ? ixBadge("Не разведано", "dim", "fa-binoculars") : "",
+      isGM ? ixBadge(s.scouted ? "Разведано" : "Игроки не знают", s.scouted ? "ok" : "dim", s.scouted ? "fa-eye" : "fa-eye-slash") : ""],
+    acts: [backAct, auspexAct, { act: "body-sheet", icon: "fa-book-open", label: "Досье" },
+      isGM ? { act: "body-scout", icon: s.scouted ? "fa-eye-slash" : "fa-binoculars", label: s.scouted ? "Скрыть" : "Разведать", tip: s.scouted ? "Скрыть разведку от игроков" : "Открыть игрокам данные разведки" } : null,
+      isGM ? { act: "body-reveal", icon: s.revealed ? "fa-lock" : "fa-lock-open", label: s.revealed ? "Тайны" : "Тайны", tip: s.revealed ? "Скрыть тайны от игроков" : "Раскрыть тайны игрокам", cls: s.revealed ? "on" : "" } : null],
+    tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain },
+      { key: "res", label: "Ресурсы", icon: "fa-gem", html: tabRes },
+      { key: "orbit", label: "Орбита", icon: "fa-moon", count: moons.length || null, html: tabOrbit },
+      { key: "secret", label: "Тайное", icon: "fa-user-secret", html: tabSecret }],
+    tab: opts.tab });
+}
+
+/** Кнопки «вывести корабль на орбиту этого тела» — для своих кораблей в системе. */
+function moveHTML(b, opts) {
+  const mine = (opts.ships || []).filter(sh => sh.canMove && sh.sys === opts.actor.id && sh.body !== b.id);
+  if (!mine.length) return "";
+  return ixSec("Флот", `<div class="sx-btns">${mine.map(sh => `<button type="button" data-act="ship-orbit" data-ship="${sh.id}" data-body="${b.id}"><i class="fa-solid fa-arrows-spin"></i>${esc(sh.name)}: на орбиту</button>`).join("")}</div>`);
+}
+
+/** Список тел системы по зонам. sysId — чтобы из карты сектора можно было сразу войти. */
+export function bodiesListHTML(actor, isGM, sel, sysId = actor.id) {
+  const bodies = actor.items.filter(i => i.type === "celestialBody" && !isStar(i));
+  if (!bodies.length) return ixNote("Тела системы не занесены в каталог.");
+  const out = [];
+  for (const z of [...ZONE_ORDER, ""]) {
+    const zb = bodies.filter(b => (b.system.zone || "") === z && !bodies.some(p => p.id === b.system.parentId));
+    if (!zb.length) continue;
+    out.push(`<details class="ix-grp" open><summary>${z ? ZONES[z] : "Прочие орбиты"}<em>${zb.length}</em></summary>`);
+    for (const b of zb) {
+      const mk = masked(b, isGM), s = b.system;
+      const own = (isGM || s.scouted) ? ownerInfo(s) : null;
+      const n = bodies.filter(m => m.system.parentId === b.id).length;
+      out.push(ixRow({ icon: bodyIcon(b, isGM), name: esc(mk ? "Неопознанный сигнал" : b.name), on: sel === b.id, data: { "sv-body": b.id, sys: sysId },
+        meta: `${own ? `<i class="own-dot own-${own.key}"></i>` : ""}${esc(mk ? "" : (s.worldClass && (isGM || s.scouted) ? WORLD_CLASSES[s.worldClass] : BODY_TYPES[s.bodyType]?.label || ""))}${n ? ` · ${n}☾` : ""}` }));
+    }
+    out.push(`</details>`);
+  }
+  return out.join("");
+}
+
+/** Главные миры системы: заселённые тела (для досье системы и карты). */
+export function keyWorlds(actor, isGM) {
+  return actor.items.filter(i => i.type === "celestialBody" && !isStar(i) && (isGM || i.system.scouted)
+    && (i.system.population?.size || i.system.worldClass) && !masked(i, isGM));
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  «Достроить систему» (только ГМ)
+// ════════════════════════════════════════════════════════════════════════
+/** Можно ли достраивать: звезда есть, прочих тел не больше одного. */
+export function canComplete(actor) {
+  const bodies = actor?.items?.filter(i => i.type === "celestialBody") || [];
+  return bodies.some(isStar) && bodies.filter(b => !isStar(b)).length <= 1;
+}
+
+export async function completeSystem(actor, { quiet = false } = {}) {
+  if (!game.user.isGM || actor?.type !== "starSystem") return 0;
+  const bodies = actor.items.filter(i => i.type === "celestialBody");
+  const star = bodies.find(isStar);
+  if (!star) { if (!quiet) ui.notifications.warn(`${actor.name}: нет звезды — сначала «Генератор» листа.`); return 0; }
+  if (!canComplete(actor)) { if (!quiet) ui.notifications.info(`${actor.name}: система уже заполнена.`); return 0; }
+  const main = bodies.find(b => !isStar(b)) || null;
+  const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+  const plan = completeSystemPlan({
+    inhabitants: actor.system.inhabitants || [], starClass: star.system.starClass, starId: star.id,
+    main: main ? { id: main.id, name: main.name, system: main.toObject().system } : null,
+    avoid: worldNames(), features: actor.system.systemFeatures || [],
+    known: (actor.ownership?.default ?? 0) >= L.OBSERVER,
+    key: !!game.settings.get("warhammer-dbc", "sectorAtlas")?.flags?.[actor.id]?.key
+  });
+  await actor.update({
+    "system.starConfig": STAR_CONFIGS[plan.config] || actor.system.starConfig || "",
+    "system.systemFeatures": [...new Set([...(actor.system.systemFeatures || []), ...plan.features])]
+  });
+  await star.update(plan.starPatch);
+  if (main && plan.mainPatch) await main.update(plan.mainPatch);
+  if (plan.create.length) await actor.createEmbeddedDocuments("Item", plan.create, { keepId: true });
+  if (!quiet) ui.notifications.info(`${actor.name}: добавлено тел — ${plan.create.length}.`);
+  return plan.create.length;
+}

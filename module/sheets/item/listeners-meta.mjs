@@ -1,0 +1,203 @@
+// module/sheets/item/listeners-meta.mjs
+// Слушатели мета-данных и кораблей: качество/свойства узла, сборка торпед, доступность, бонусы характеристик, доп. типы сил, склонности, яды/зависимости.
+
+import { qualityOptionsFor }                       from "../../constants/ship-quality.mjs";
+import { TORPEDO_WARHEADS, TORPEDO_NAV_SYSTEMS }   from "../../constants/ship-combat.mjs";
+
+/**
+ * Собрать N торпед, списав боеголовку (и систему наведения, если не Стандартная)
+ * из грузов корабля-носителя.
+ */
+export async function assembleTorpedo(item, n) {
+  const parent = item.parent;
+  if (!parent || parent.type !== "ship")
+    return ui.notifications.warn("Сборка возможна только когда торпеда на корабле.");
+  n = Math.max(1, Number(n) || 1);
+  const sysT     = item.system;
+  const whLabel  = (TORPEDO_WARHEADS.find(t => t.id === sysT.warhead) || {}).label || "";
+  const navLabel = (TORPEDO_NAV_SYSTEMS.find(nv => nv.id === sysT.navSystem) || {}).label || "";
+  const navNeeded = sysT.navSystem !== "standard";
+  const whCargo  = parent.items.find(i => i.type === "cargo" && i.name === `Боеголовка: ${whLabel}`);
+  const navCargo = navNeeded ? parent.items.find(i => i.type === "cargo" && i.name === `Система наведения: ${navLabel}`) : null;
+  const whQty    = whCargo  ? (Number(whCargo.system.quantity)  || 0) : 0;
+  const navQty   = navCargo ? (Number(navCargo.system.quantity) || 0) : 0;
+  if (!whCargo || whQty < n)
+    return ui.notifications.warn(`Недостаточно боеголовок «${whLabel}» в грузах (есть ${whQty}, нужно ${n}).`);
+  if (navNeeded && (!navCargo || navQty < n))
+    return ui.notifications.warn(`Недостаточно систем наведения «${navLabel}» в грузах (есть ${navQty}, нужно ${n}).`);
+  // Списываем; при нуле — удаляем груз с листа.
+  if (whQty - n <= 0) await whCargo.delete();
+  else await whCargo.update({ "system.quantity": whQty - n });
+  if (navNeeded) {
+    if (navQty - n <= 0) await navCargo.delete();
+    else await navCargo.update({ "system.quantity": navQty - n });
+  }
+  await item.update({ "system.quantity": (Number(sysT.quantity) || 0) + n });
+  ui.notifications.info(`Собрано торпед: ${n}. Списано из грузов: ${whLabel} ×${n}${navNeeded ? `, ${navLabel} ×${n}` : ""}.`);
+}
+
+/** Галочки модификаторов качества корабельного узла (привязываются до проверки isEditable). */
+export function bindShipQualityListeners(sheet, html) {
+  const item = sheet.item;
+  // Качество узла: галочки модификаторов. Лишние сверх лимита сбрасываем —
+  // иначе тихо применились бы только первые, а вид говорил бы обратное.
+  html.find(".comp-quality-pick").change(async ev => {
+    const def  = qualityOptionsFor(item.system);
+    const lim  = def.pick || 0;
+    const keys = Array.from(html.find(".comp-quality-pick"))
+      .filter(el => el.checked).map(el => el.dataset.key);
+    if (keys.length > lim) {
+      const key = ev.currentTarget.dataset.key;
+      // Новый выбор вытесняет самый ранний из отмеченных.
+      const rest = keys.filter(k => k !== key).slice(-(lim - 1 > 0 ? lim - 1 : 0));
+      await item.update({ "system.qualityPicks": [...rest, key] });
+    } else {
+      await item.update({ "system.qualityPicks": keys });
+    }
+  });
+}
+
+/** Привязка редактируемых мета- и корабельных слушателей листа предмета. */
+export function bindMetaListeners(sheet, html) {
+  const item = sheet.item;
+
+  // ── Сборка торпеды из грузов корабля ───────────────────────────────────────
+  html.find(".torpedo-assemble-btn").on("click", async () => {
+    const n = parseInt(html.find(".torpedo-assemble-n").val()) || 1;
+    await assembleTorpedo(item, n);
+  });
+
+  // ── Доступность (только для НЕ-drug, у drug работает через name= биндинг) ──
+  // Для drug селект имеет name="system.availability" и Foundry сам сохраняет.
+  // Для других предметов — ручной handler через класс .availability-select
+  if (item.type !== "drug") {
+    html.find(".availability-select").on("change", ev => {
+      item.update({ "system.availability": parseInt(ev.currentTarget.value) });
+    });
+  } else {
+    // Для drug: принудительно конвертируем строку в число при сохранении
+    html.find("[name='system.availability']").on("change", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      item.update({ "system.availability": parseInt(ev.currentTarget.value) || 0 });
+    });
+  }
+
+  // ── Свойства узла корабля ──────────────────────────────────────────────────
+  html.find(".shipprop-add-select").on("change", async ev => {
+    const key = ev.currentTarget.value;
+    if (!key) return;
+    const props = foundry.utils.deepClone(item.system.shipProps || []);
+    if (!props.some(p => p.key === key)) {
+      props.push({ key, rating: 0, rating2: 0 });
+      await item.update({ "system.shipProps": props });
+    }
+  });
+  html.find(".shipprop-remove").on("click", async ev => {
+    const key   = ev.currentTarget.dataset.key;
+    const props = (item.system.shipProps || []).filter(p => p.key !== key);
+    await item.update({ "system.shipProps": props });
+  });
+  html.find(".shipprop-rating").on("change", async ev => {
+    const key   = ev.currentTarget.dataset.key;
+    const field = ev.currentTarget.dataset.field;
+    const val   = parseInt(ev.currentTarget.value) || 0;
+    const props = foundry.utils.deepClone(item.system.shipProps || []);
+    const p     = props.find(x => x.key === key);
+    if (p) { p[field] = val; await item.update({ "system.shipProps": props }); }
+  });
+
+  // ── Бонусы характеристик (множественные) психосилы / техночуда ─────────────
+  html.find(".cbonus-add").on("change", async ev => {
+    const stat = ev.currentTarget.value;
+    if (!stat) return;
+    const arr = foundry.utils.deepClone(item.system.effects?.charBonuses || []);
+    if (!arr.some(c => c.stat === stat)) {
+      arr.push({ stat, value: 0 });
+      await item.update({ "system.effects.charBonuses": arr });
+    }
+  });
+  html.find(".cbonus-remove").on("click", async ev => {
+    const stat = ev.currentTarget.dataset.stat;
+    const arr  = (item.system.effects?.charBonuses || []).filter(c => c.stat !== stat);
+    await item.update({ "system.effects.charBonuses": arr });
+  });
+  html.find(".cbonus-value").on("change", async ev => {
+    const stat = ev.currentTarget.dataset.stat;
+    const val  = parseInt(ev.currentTarget.value) || 0;
+    const arr  = foundry.utils.deepClone(item.system.effects?.charBonuses || []);
+    const c    = arr.find(x => x.stat === stat);
+    if (c) { c.value = val; await item.update({ "system.effects.charBonuses": arr }); }
+  });
+
+  // ── Бонусы к ЗНАЧЕНИЮ характеристики (обычный +X, не Unnatural) ────────────
+  html.find(".cvbonus-add").on("change", async ev => {
+    const stat = ev.currentTarget.value;
+    if (!stat) return;
+    const arr = foundry.utils.deepClone(item.system.effects?.charValueBonuses || []);
+    if (!arr.some(c => c.stat === stat)) {
+      arr.push({ stat, value: 0 });
+      await item.update({ "system.effects.charValueBonuses": arr });
+    }
+  });
+  html.find(".cvbonus-remove").on("click", async ev => {
+    const stat = ev.currentTarget.dataset.stat;
+    const arr  = (item.system.effects?.charValueBonuses || []).filter(c => c.stat !== stat);
+    await item.update({ "system.effects.charValueBonuses": arr });
+  });
+  html.find(".cvbonus-value").on("change", async ev => {
+    const stat = ev.currentTarget.dataset.stat;
+    const val  = parseInt(ev.currentTarget.value) || 0;
+    const arr  = foundry.utils.deepClone(item.system.effects?.charValueBonuses || []);
+    const c    = arr.find(x => x.stat === stat);
+    if (c) { c.value = val; await item.update({ "system.effects.charValueBonuses": arr }); }
+  });
+
+  // ── Доп. типы психосилы / техночуда ────────────────────────────────────────
+  html.find(".xtype-add-select").on("change", async ev => {
+    const type = ev.currentTarget.value;
+    if (!type) return;
+    const arr = foundry.utils.deepClone(item.system.extraTypes || []);
+    if (!arr.some(e => e.type === type)) {
+      arr.push({ type, x: 0 });
+      await item.update({ "system.extraTypes": arr });
+    }
+  });
+  html.find(".xtype-remove").on("click", async ev => {
+    const type = ev.currentTarget.dataset.type;
+    const arr  = (item.system.extraTypes || []).filter(e => e.type !== type);
+    await item.update({ "system.extraTypes": arr });
+  });
+  html.find(".xtype-x").on("change", async ev => {
+    const type = ev.currentTarget.dataset.type;
+    const val  = parseInt(ev.currentTarget.value) || 0;
+    const arr  = foundry.utils.deepClone(item.system.extraTypes || []);
+    const e    = arr.find(x => x.type === type);
+    if (e) { e.x = val; await item.update({ "system.extraTypes": arr }); }
+  });
+
+  // ── Талант: склонности ─────────────────────────────────────────────────────
+  html.find(".apt-add").on("change", async ev => {
+    const key = ev.currentTarget.value;
+    if (!key) return;
+    const arr = foundry.utils.deepClone(item.system.aptitudes || []);
+    if (!arr.includes(key)) { arr.push(key); await item.update({ "system.aptitudes": arr }); }
+  });
+  html.find(".apt-remove").on("click", async ev => {
+    const key = ev.currentTarget.dataset.key;
+    const arr = (item.system.aptitudes || []).filter(k => k !== key);
+    await item.update({ "system.aptitudes": arr });
+  });
+
+  // ── Яд: чекбоксы вектора доставки ──────────────────────────────────────────
+  html.find(".poison-vector-cb").on("change", () => {
+    const vectors = [];
+    html.find(".poison-vector-cb:checked").each((_, cb) => vectors.push(cb.dataset.vector));
+    item.update({ "system.poisonVector": vectors });
+  });
+
+  // ── Зависимость: показать/скрыть блок ──────────────────────────────────────
+  html.find(".drug-addiction-toggle").on("change", ev => {
+    item.update({ "system.addiction.hasAddiction": ev.currentTarget.checked });
+  });
+}

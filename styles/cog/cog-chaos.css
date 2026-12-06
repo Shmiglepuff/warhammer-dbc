@@ -1,0 +1,64 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ПАЛИТРЫ БОГОВ для листов на корпусе когитатора (класс окна wh-god-<key>:
+   демон/демон-принц — покровитель, Хаосит — патрон; ставит _applyThemeClasses).
+   Вкладки листа ссылаются на --th-* (зелень по умолчанию), здесь эти
+   переменные получают цвет Бога: честная палитра вместо hue-rotate.
+   --g — основной цвет, --gd — глубокий оттенок для фонов.
+   ═══════════════════════════════════════════════════════════════════════ */
+.application.wh-cog.wh-cog.wh-themed {
+  --th-acc: var(--g);
+  --th-acc2: color-mix(in srgb, var(--g) 70%, #ffffff);
+  --th-mid: color-mix(in srgb, var(--g) 62%, #000000);
+  --th-line: color-mix(in srgb, var(--g) 38%, #000000);
+  --th-phos: color-mix(in srgb, var(--g) 58%, #ffffff);
+  --th-phos-mid: color-mix(in srgb, var(--g) 88%, #000000);
+  --th-phos-dim: color-mix(in srgb, var(--g) 52%, #000000);
+  --th-phos-hi: color-mix(in srgb, var(--g) 18%, #ffffff);
+  --th-text: color-mix(in srgb, var(--g) 32%, #ffffff);
+  --th-text-hi: color-mix(in srgb, var(--g) 12%, #ffffff);
+  --th-text-mid: color-mix(in srgb, var(--g) 66%, #ffffff);
+  --th-bg00: color-mix(in srgb, var(--gd) 22%, #030203);
+  --th-bg0: color-mix(in srgb, var(--gd) 28%, #050305);
+  --th-bg0b: color-mix(in srgb, var(--gd) 32%, #060306);
+  --th-bg1: color-mix(in srgb, var(--gd) 45%, #070407);
+  --th-bg1b: color-mix(in srgb, var(--gd) 50%, #080408);
+  --th-bg2: color-mix(in srgb, var(--gd) 75%, #0a0508);
+  /* Экран корпуса — стекло в тон Бога */
+  --cog-glass-0: color-mix(in srgb, var(--gd) 14%, #020102);
+  --cog-glass-1: color-mix(in srgb, var(--gd) 24%, #040205);
+  --cog-glass-2: color-mix(in srgb, var(--gd) 34%, #060308);
+  --cog-glass-3: color-mix(in srgb, var(--gd) 46%, #08040a);
+  /* Старые листовые переменные (--wh-*) — тоже в тон */
+  --wh-panel-mid: color-mix(in srgb, var(--g) 55%, #000000);
+  --wh-parchment2: color-mix(in srgb, var(--gd) 40%, #070407);
+  --wh-parchment3: color-mix(in srgb, var(--gd) 55%, #08050a);
+  --wh-input-dark: color-mix(in srgb, var(--gd) 35%, #050305);
+  --wh-panel-bg: color-mix(in srgb, var(--gd) 40%, #070407);
+  --wh-link: color-mix(in srgb, var(--g) 60%, #ffffff);
+}
+/* Демоны и Демон-Принцы Неделимого — варп-фиолет; Хаосит-Неделимый — тёмная бронза. */
+/* Несдвинутые hex-литералы защищают палитру Бога от двойного сдвига при глобальной теме Скверна/Нострамо. */
+.application.wh-cog.wh-cog.wh-god-undivided { --g: #c48cff; --gd: #3a1a5c; --th-hue: 148; --th-chroma: .89; }
+.application.wh-cog.wh-cog.wh-god-undivided.character { --g: #d2a868; --gd: #3a2814; --th-hue: -80; --th-chroma: .5; }
+.application.wh-cog.wh-cog.wh-god-khorne    { --g: #ff4a40; --gd: #5a0a08; --th-hue: -129; --th-chroma: 1; }
+.application.wh-cog.wh-cog.wh-god-nurgle    { --g: #b6d34a; --gd: #2a3608; --th-hue: -36; --th-chroma: .86; }
+.application.wh-cog.wh-cog.wh-god-tzeentch  { --g: #4ab4ff; --gd: #0a2a5c; --th-hue: 87; --th-chroma: .8; }
+.application.wh-cog.wh-cog.wh-god-slaanesh  { --g: #f070dc; --gd: #4a0a46; --th-hue: 177; --th-chroma: 1; }
+
+/* Экран: глобальная тема красит .window-content зелёным через !important — стекло в тон Бога. */
+.application.wh-cog.wh-cog.wh-themed > .window-content {
+  background: radial-gradient(ellipse at 50% 35%, var(--cog-glass-3) 0%, var(--cog-glass-1) 55%, var(--cog-glass-0) 100%) !important;
+  color: var(--cog-phos) !important;
+}
+/* Ссылки-навыки (cyan по умолчанию) — светлый тон Бога. */
+.application.wh-cog.wh-cog.wh-themed { --cog-cyan: color-mix(in srgb, var(--g) 55%, #ffffff); }
+
+/* Глобальная тема интерфейса (cogitator-global: кнопки, поля) внутри окна Бога — тоже в тон. */
+.application.wh-cog.wh-cog.wh-themed {
+  --wh-cg-bg: var(--th-bg0); --wh-cg-bg2: var(--th-bg1); --wh-cg-panel: var(--th-bg1);
+  --wh-cg-border: var(--th-line); --wh-cg-border2: var(--th-mid);
+  --wh-cg-text: var(--th-text); --wh-cg-dim: var(--th-text-mid); --wh-cg-accent: var(--th-acc);
+}
+
+/* Знак Бога в шапке Хаосита — прямым цветом Бога (раньше его доводил фильтр шапки). */
+.application.wh-cog.wh-themed .sheet-header.chaos-aligned::before { background-color: var(--g) !important; color: var(--g) !important; }

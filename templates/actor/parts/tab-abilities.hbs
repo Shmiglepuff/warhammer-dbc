@@ -1,0 +1,280 @@
+<div class="tab abil-cog" data-tab="abilities" data-group="primary">
+  <div class="wh-creation-reopen abx-reopen">
+    <i class="fa-solid fa-wand-magic-sparkles"></i><div><b>Создание и Становление</b><small>дополнить стартовые данные или выбрать элитный архетип</small></div>
+    <button type="button" class="char-wizard-btn"><i class="fa-solid fa-wand-magic-sparkles"></i> Мастер / Элитка</button>
+  </div>
+  {{#if loyalEngine}}
+  <section class="leng-card" data-tooltip="{{loyalEngine.gain}} ({{loyalEngine.resetHint}})">
+    <div class="leng-head">
+      <span class="leng-ic">{{{loyalEngine.iconHtml}}}</span>
+      <div class="leng-title"><small>Двигатель · {{loyalEngine.trait}}</small><b>{{loyalEngine.label}} <span class="leng-v">{{loyalEngine.value}}</span><span class="leng-max">/ {{loyalEngine.max}}</span></b></div>
+      <div class="leng-pips">{{#each loyalEngine.pips as |p|}}<i class="{{#if p.on}}on{{/if}}" data-leng-pip="{{p.n}}"></i>{{/each}}</div>
+      <button type="button" data-leng="gain" data-tooltip="{{loyalEngine.gain}}"><i class="fa-solid fa-plus"></i></button>
+      <button type="button" data-leng="reset" data-tooltip="{{loyalEngine.resetHint}}"><i class="fa-solid fa-rotate"></i> {{loyalEngine.resetLabel}}</button>
+    </div>
+    <div class="leng-spends">{{#each loyalEngine.spends as |s|}}<button type="button" class="leng-spend" data-leng-spend="{{s.i}}" {{#if s.dis}}disabled{{/if}} data-tooltip="{{s.text}}"><b>{{s.name}}</b><span>{{s.text}}</span></button>{{/each}}</div>
+  </section>
+  {{/if}}
+  {{#if isAstartes}}
+  <div class="ability-section-panel gene-seed-panel"> <div class="panel-title"> ГЕНОСЕМЯ
+      <button type="button" class="gene-toggle-btn" data-tooltip="Свернуть/развернуть импланты">▸ Импланты</button> </div> <div class="gene-seed-head"> <span class="gene-origin-label" style="flex:1;align-self:center;">Происхождение и Легион — на вкладке «Записи».</span> <button type="button" class="gene-apply-btn" data-tooltip="Создать расовые Черты Астартес (Unnatural S/T, Size, Nimble, Amphibious, Gene-Seed) и базовые характеристики"> {{#if hasGeneSeedTrait}}↻ Обновить расовые бонусы{{else}}Применить расовые бонусы{{/if}}
+      </button> </div> <div class="gene-seed-hint">Числовые бонусы — через Черты; органы ниже можно отметить утраченными (снимут свою долю автоматически). Мутации легиона выключают органы сами.</div>
+    {{#if geneSeedAuto}}<div class="gene-seed-auto"><b>Авто:</b> {{geneSeedAuto}}</div>{{/if}}
+    <div class="gene-organs collapsed"> {{#each geneSeedOrgans as |o|}}
+      <div class="gene-organ {{#unless o.works}}is-off{{/unless}}">
+        <span class="gene-organ-name"><span class="gene-organ-n">{{o.n}}</span> {{o.name}}
+          {{#if o.off}}<span class="gene-organ-tag">мутация легиона: не работает</span>{{else}}<button type="button" class="gene-organ-toggle" data-organ="{{o.id}}" data-tooltip="{{#if o.lost}}Вернуть орган (имплантирован заново){{else}}Отметить утраченным (удалён/повреждён){{/if}}">{{#if o.lost}}утрачен ↺{{else}}работает ✓{{/if}}</button>{{/if}}
+        </span>
+        <span class="gene-organ-effect">{{o.effect}}</span>
+        {{#if o.auto}}<span class="gene-organ-auto">⚙ {{o.auto}}</span>{{/if}}
+      </div> {{/each}}
+      <button type="button" class="gene-spit-btn" data-tooltip="Создать/убрать оружие «Кислотный Плевок» по состоянию Железы Бетчера">⚙ Синхронизировать оружие органов</button>
+    </div> </div> {{/if}}
+
+  {{#if isYnnari}}
+  <div class="ability-section-panel ynnari-panel"> <div class="panel-title"> ИННАРИ — ПЕРЕРОЖДЁННЫЕ </div>
+    <div class="gene-seed-head"> <span class="gene-origin-label">Прошлое: <b>{{#if ynnariPastLabel}}{{ynnariPastLabel}}{{else}}— не выбрано (в шапке листа) —{{/if}}</b></span>
+      <button type="button" class="ynnari-apply-btn" data-tooltip="Применить бонусы Прошлого (характеристики в пустые поля + расовые Черты) и Черты Иннари">{{#if ynnariPastLabel}}Применить бонусы ({{ynnariPastLabel}}) + Иннари{{else}}Применить Черты Иннари{{/if}}</button> </div>
+    <div class="gene-seed-hint">Прошлое (бывшая раса) выбирается в шапке листа или в Мастере создания. Иннари получает все бонусы изначальной расы + Черты «Перерождённые» и «Сила Душ». Мёртвое Могущество — на вкладке Показатели. Бонусы применяются в пустые поля характеристик и как Черты — повторное нажатие безопасно.</div>
+  </div> {{/if}}
+
+  {{#if isHarlequin}}
+  <div class="ability-section-panel ynnari-panel"> <div class="panel-title"> АРЛЕКИН — СЛУГИ ЦЕГОРАХА </div>
+    <div class="gene-seed-head"> <span class="gene-origin-label">Прошлое: <b>{{#if harlequinPastLabel}}{{harlequinPastLabel}}{{else}}— не выбрано (в шапке листа) —{{/if}}</b></span>
+      <button type="button" class="harlequin-apply-btn" data-tooltip="Применить бонусы Прошлого (характеристики в пустые поля + расовые Черты) и Черты Арлекина">{{#if harlequinPastLabel}}Применить бонусы ({{harlequinPastLabel}}) + Арлекин{{else}}Применить Черты Арлекина{{/if}}</button> </div>
+    <div class="gene-seed-hint">Прошлое (изначальная раса: Азуриане/Друкхари/Экзодит) выбирается в шапке листа или в Мастере создания. Арлекин получает все бонусы изначальной расы + Черты Арлекина (Дары Цегораха, Акробатическое Мастерство, Искажённое Тело, Неприкосновенные, Воля Цегораха) и выбор Маски (Мириада Масок). Бонусы применяются в пустые поля характеристик и как Черты — повторное нажатие безопасно.</div>
+  </div> {{/if}}
+
+  {{#if isAeldari}}
+  <div class="ability-section-panel aeldari-paths-panel apx">
+    <div class="panel-title conditions-panel-title"> ПУТИ (АЭЛЬДАРИ)
+      <span class="paths-title-btns">
+        <button type="button" class="paths-toggle-btn" data-tooltip="Свернуть/развернуть Пути">▾ Пути</button>
+        <button type="button" class="path-add-btn" data-tooltip="Начать новый Путь (станет текущим)"><i class="fa-solid fa-plus"></i></button>
+      </span>
+    </div>
+    <div class="paths-collapse">
+    {{#if charPaths.length}}
+    <div class="apx-list">
+      {{#each charPaths as |p|}}
+      <article class="apx-card {{#if p.active}}active{{/if}} {{#unless p.key}}empty{{/unless}}">
+        <header class="apx-head">
+          <span class="apx-emblem"><i class="fa-solid {{p.icon}}"></i></span>
+          <div class="apx-title">
+            <select class="path-sel" data-index="{{p.idx}}">{{{p.pathOptions}}}</select>
+            {{#if p.key}}<small>{{p.group}}</small>{{/if}}
+          </div>
+          <button type="button" class="cg-raw apx-cur {{#if p.active}}on{{/if}}" data-pactive="{{p.idx}}" data-tooltip="{{#if p.active}}Текущий Путь: его Дружественные/Запретные навыки действуют. Клик — завершить{{else}}Завершён / не текущий. Клик — сделать текущим{{/if}}">
+            <i class="fa-solid {{#if p.active}}fa-route{{else}}fa-flag-checkered{{/if}}"></i>{{#if p.active}}Текущий{{else}}Пройден{{/if}}</button>
+          <button type="button" class="cg-raw apx-x path-remove" data-index="{{p.idx}}" data-tooltip="Удалить Путь"><i class="fa-solid fa-xmark"></i></button>
+        </header>
+
+        {{#if p.key}}
+        <div class="apx-steps">
+          {{#each p.gradeSteps as |g|}}
+          <button type="button" class="cg-raw apx-step {{#if g.reached}}reached{{/if}} {{#if g.current}}cur{{/if}} {{#if g.lost}}lost{{/if}}" data-pgrade="{{p.idx}}:{{g.key}}" data-tooltip="Перейти на «{{g.label}}» (бросок шанса Заблудиться, выдача навыков и талантов)">
+            <i></i><span>{{g.label}}</span></button>
+          {{/each}}
+        </div>
+
+        {{#if p.short}}<p class="apx-lore" data-tooltip="{{p.lore}}">{{p.short}}</p>{{/if}}
+        {{#if p.req}}<div class="apx-req"><i class="fa-solid fa-triangle-exclamation"></i>{{p.req}}</div>{{/if}}
+        {{#if p.special}}<div class="apx-special"><i class="fa-solid fa-skull"></i>{{p.special}}</div>{{/if}}
+
+        {{#if p.hasSkills}}
+        <div class="apx-skills {{#unless p.active}}dim{{/unless}}">
+          <div class="apx-sk f">
+            <h5><i class="fa-solid fa-leaf"></i>Дружественные <em>+1 ступень дружественнее</em></h5>
+            <div class="apx-chips">{{#each p.friendly as |c|}}<span class="apx-chip {{#if c.wide}}wide{{/if}}">{{c.label}}{{#if c.note}}<small>{{c.note}}</small>{{/if}}</span>{{else}}{{#unless p.fSlots.length}}<span class="apx-none">—</span>{{/unless}}{{/each}}</div>
+            {{#if p.fSlots.length}}<div class="apx-slots">{{#each p.fSlots as |sl|}}<select data-ppick="{{p.idx}}:f:{{sl.slot}}"><option value="">— на выбор{{#if sl.type}} ({{#if (eq sl.type "social")}}соц.{{else}}бой{{/if}}){{/if}} —</option>{{#each sl.options as |o|}}<option value="{{o.value}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select>{{/each}}</div>{{/if}}
+          </div>
+          <div class="apx-sk x">
+            <h5><i class="fa-solid fa-ban"></i>Запретные <em>1+X Порчи за ступень</em></h5>
+            <div class="apx-chips">{{#each p.forbidden as |c|}}<span class="apx-chip {{#if c.wide}}wide{{/if}}">{{c.label}}{{#if c.note}}<small>{{c.note}}</small>{{/if}}</span>{{else}}{{#unless p.xSlots.length}}<span class="apx-none">—</span>{{/unless}}{{/each}}</div>
+            {{#if p.xSlots.length}}<div class="apx-slots">{{#each p.xSlots as |sl|}}<select data-ppick="{{p.idx}}:x:{{sl.slot}}"><option value="">— на выбор{{#if sl.type}} ({{#if (eq sl.type "social")}}соц.{{else}}бой{{/if}}){{/if}} —</option>{{#each sl.options as |o|}}<option value="{{o.value}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select>{{/each}}</div>{{/if}}
+          </div>
+        </div>
+        {{/if}}
+
+        <div class="apx-grades">
+          {{#each p.grades as |g|}}
+          <details class="apx-grade {{#if g.reached}}reached{{/if}} {{#if g.current}}cur{{/if}} {{#if g.lost}}lost{{/if}}" {{#if g.reached}}open{{/if}}>
+            <summary><span class="dot"></span><b>{{g.label}}</b>
+              <span class="gifts">{{#each g.unnatural}}<span class="gt u">{{this}}</span>{{/each}}{{#each g.skills}}<span class="gt s" data-tooltip="Навык (выдаётся бесплатно)"><i class="fa-solid fa-graduation-cap"></i>{{this}}</span>{{/each}}{{#each g.talents}}<span class="gt t" data-tooltip="Талант (выдаётся из компендиума)"><i class="fa-solid fa-star"></i>{{this}}</span>{{/each}}{{#each g.traits}}<span class="gt r" data-tooltip="Трейт"><i class="fa-solid fa-dna"></i>{{this}}</span>{{/each}}</span>
+            </summary>
+            <ul>{{#each g.items as |it|}}<li class="k-{{it.kind}}">{{{it.html}}}</li>{{/each}}</ul>
+          </details>
+          {{/each}}
+        </div>
+        {{#if p.extra}}<details class="apx-extra"><summary><i class="fa-solid fa-gem"></i>Особое правило Пути</summary><p>{{p.extra}}</p></details>{{/if}}
+
+        <footer class="apx-foot">
+          {{#if p.autoLabel}}<span class="apx-auto"><i class="fa-solid fa-gears"></i>Авто: {{p.autoLabel}}</span>{{/if}}
+          <span class="apx-legend"><i class="k grant"></i>дар <i class="k active"></i>действие <i class="k leader"></i>командир <i class="k passive"></i>пассивно</span>
+          <button type="button" class="cg-raw apx-btn" data-pgrant="{{p.idx}}" data-tooltip="Выдать навыки (+0, бесплатно) и таланты всех достигнутых градаций — повторно безопасно"><i class="fa-solid fa-hand-holding-heart"></i>Выдать дары</button>
+          <button type="button" class="cg-raw apx-btn" data-plost="{{p.idx}}" data-tooltip="Бросок шанса Заблудиться для текущей градации (ГМу)"><i class="fa-solid fa-dice-d20"></i>Заблудиться?</button>
+        </footer>
+        {{else}}
+        <div class="apx-empty"><i class="fa-solid fa-route"></i>Выберите Путь — он начнётся с «Новичка».</div>
+        {{/if}}
+      </article>
+      {{/each}}
+    </div>
+    {{else}}
+    <div class="conditions-empty abx-path-empty">
+      <span class="abx-empty-ic" aria-hidden="true"><i class="fa-solid fa-route"></i></span>
+      <b class="abx-empty-title">Путь ещё не выбран</b>
+      <span class="abx-empty-hint">Ступите на первый Путь Аэльдари, чтобы открыть градации и дары</span>
+      <div class="abx-empty-acts">
+        <button type="button" class="path-add-btn abx-add" data-tooltip="Начать новый Путь (станет текущим)"><i class="fa-solid fa-plus"></i> Начать Путь</button>
+      </div>
+    </div>
+    {{/if}}
+    <details class="apx-rules">
+      <summary><i class="fa-solid fa-book-open"></i>Правила Путей (Книга Аэльдари)</summary>
+      <ul><li>{{pathRules.friendly}}</li><li>{{pathRules.forbidden}}</li><li>{{pathRules.finish}}</li><li>{{pathRules.lost}}</li><li>{{pathRules.reopen}}</li></ul>
+    </details>
+    </div>{{!-- /paths-collapse --}}
+  </div> {{/if}}
+
+  {{!-- ══ Таланты и Черты — кодекс: список слева, досье выбранного справа ══ --}}
+  <div class="abx abx2">
+    <div class="abx-bar">
+      <label class="abx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" class="abx-q" placeholder="Поиск…" autocomplete="off"/></label>
+      <div class="abx-seg" role="tablist">
+        <button type="button" class="abx-kind cg-raw" data-kind="all">Все <b>{{abilityStats.talents}}·{{abilityStats.traits}}</b></button>
+        <button type="button" class="abx-kind cg-raw" data-kind="talent"><i class="fa-solid fa-star"></i>Таланты <b>{{abilityStats.talents}}</b></button>
+        <button type="button" class="abx-kind cg-raw" data-kind="trait"><i class="fa-solid fa-dna"></i>Черты <b>{{abilityStats.traits}}</b></button>
+      </div>
+      <div class="abx-tiers" data-tooltip="Уровень таланта">
+        <button type="button" class="abx-tier cg-raw t1" data-tier="1">I</button>
+        <button type="button" class="abx-tier cg-raw t2" data-tier="2">II</button>
+        <button type="button" class="abx-tier cg-raw t3" data-tier="3">III</button>
+      </div>
+      <button type="button" class="abx-autof cg-raw" data-tooltip="Только то, что система считает сама"><i class="fa-solid fa-gears"></i></button>
+      <button type="button" class="abx-grp cg-raw" data-tooltip="Группировать талантов: по уровню / по типу корбука"><i class="fa-solid fa-layer-group"></i><span class="abx-grp-l">по уровню</span></button>
+      <span class="abx-spacer"></span>
+      <button type="button" class="talent-add-btn abx-add" data-tooltip="Добавить талант из списка (по типам). ПКМ — создать пустой"><i class="fa-solid fa-plus"></i> Талант</button>
+      <button type="button" class="trait-add-btn abx-add" data-tooltip="Добавить черту из списка (по типам). ПКМ — создать пустую"><i class="fa-solid fa-plus"></i> Черта</button>
+    </div>
+
+    <div class="abx-split">
+      <nav class="abx-list" tabindex="0" aria-label="Список способностей">
+        <div class="abx-mode" data-mode="tier">
+        {{#each abilityTalentTiers as |g|}}
+        <section class="abx-group abx-tiergrp tier-{{g.key}}" data-kind="talent" data-group="l:{{g.key}}">
+          <button type="button" class="abx-group-h cg-raw"><i class="abx-fold fa-solid fa-chevron-down"></i><span class="abx-group-n">{{g.label}}</span><span class="abx-group-c">{{g.items.length}}</span></button>
+          <ul class="abx-rows">
+            {{#each g.items as |t|}}
+            <li class="abx-row item-row tier-{{t.tier}}" data-item-id="{{t.id}}" data-tier="{{t.tier}}" data-kind="talent" data-auto="{{#if t.auto}}1{{/if}}" data-search="{{t.search}}">
+              <span class="abx-pip">{{t.tierRoman}}</span>
+              <span class="abx-rn"><b>{{t.nameRu}}</b>{{#if t.nameEn}}<small>{{t.nameEn}}</small>{{/if}}</span>
+              <span class="abx-tail"><span class="abx-tag">{{t.typeGroup}}</span>{{#if t.auto}}<i class="abx-auto fa-solid fa-gears" data-tooltip="Считается автоматически: {{t.auto}}"></i>{{/if}}</span>
+            </li>
+            {{/each}}
+          </ul>
+        </section>
+        {{/each}}
+        </div>
+        <div class="abx-mode" data-mode="type" hidden>
+        {{#each abilityTalentGroups as |g|}}
+        <section class="abx-group" data-kind="talent" data-group="t:{{g.label}}">
+          <button type="button" class="abx-group-h cg-raw"><i class="abx-fold fa-solid fa-chevron-down"></i><span class="abx-group-n">{{g.label}}</span><span class="abx-group-c">{{g.items.length}}</span></button>
+          <ul class="abx-rows">
+            {{#each g.items as |t|}}
+            <li class="abx-row item-row tier-{{t.tier}}" data-item-id="{{t.id}}" data-tier="{{t.tier}}" data-kind="talent" data-auto="{{#if t.auto}}1{{/if}}" data-search="{{t.search}}">
+              <span class="abx-pip">{{t.tierRoman}}</span>
+              <span class="abx-rn"><b>{{t.nameRu}}</b>{{#if t.nameEn}}<small>{{t.nameEn}}</small>{{/if}}</span>
+              {{#if t.auto}}<i class="abx-auto fa-solid fa-gears" data-tooltip="Считается автоматически: {{t.auto}}"></i>{{/if}}
+            </li>
+            {{/each}}
+          </ul>
+        </section>
+        {{/each}}
+        </div>
+        {{#each abilityTraitGroups as |g|}}
+        <section class="abx-group abx-traitgrp" data-kind="trait" data-group="r:{{g.label}}">
+          <button type="button" class="abx-group-h cg-raw"><i class="abx-fold fa-solid fa-chevron-down"></i><span class="abx-group-n"><i class="fa-solid fa-dna"></i> {{g.label}}</span><span class="abx-group-c">{{g.items.length}}</span></button>
+          <ul class="abx-rows">
+            {{#each g.items as |tr|}}
+            <li class="abx-row item-row is-trait" data-item-id="{{tr.id}}" data-tier="0" data-kind="trait" data-auto="{{#if tr.effectSummary}}1{{/if}}" data-search="{{tr.search}}">
+              <span class="abx-pip"><i class="fa-solid fa-dna"></i></span>
+              <span class="abx-rn"><b>{{tr.nameRu}}{{#if tr.ratingDisplay}} <em class="abx-rating">{{tr.ratingDisplay}}</em>{{/if}}</b>{{#if tr.nameEn}}<small>{{tr.nameEn}}</small>{{/if}}</span>
+              {{#if tr.effectSummary}}<i class="abx-auto fa-solid fa-gears" data-tooltip="Учтено на листе: {{tr.effectSummary}}"></i>{{/if}}
+            </li>
+            {{/each}}
+          </ul>
+        </section>
+        {{/each}}
+        {{#unless abilityStats.talents}}{{#unless abilityStats.traits}}
+        <div class="abx-empty">
+          <span class="abx-empty-ic" aria-hidden="true"><i class="fa-solid fa-star"></i></span>
+          <b class="abx-empty-title">Способностей пока нет</b>
+          <span class="abx-empty-hint">Добавьте талант, черту или перетащите запись из библиотеки</span>
+          <div class="abx-empty-acts">
+            <button type="button" class="talent-add-btn abx-add" data-tooltip="Добавить талант из списка (по типам). ПКМ — создать пустой"><i class="fa-solid fa-plus"></i> Талант</button>
+            <button type="button" class="trait-add-btn abx-add" data-tooltip="Добавить черту из списка (по типам). ПКМ — создать пустую"><i class="fa-solid fa-plus"></i> Черта</button>
+          </div>
+        </div>
+        {{/unless}}{{/unless}}
+        <div class="abx-none abx-hidden"><i class="fa-solid fa-filter-circle-xmark"></i> Ничего не найдено — сбросьте фильтр.</div>
+      </nav>
+
+      <section class="abx-detail" aria-live="polite">
+        <article class="abx-doc abx-overview" data-doc="">
+          <header class="abx-doc-h"><span class="abx-badge"><i class="fa-solid fa-book-skull"></i></span>
+            <div class="abx-doc-t"><h3>Кодекс способностей</h3><small>выберите строку слева — здесь появится полное досье</small></div></header>
+          <div class="abx-ov">
+            <div class="abx-ov-cell t1"><b>{{abilityStats.t1}}</b><span>I уровень</span></div>
+            <div class="abx-ov-cell t2"><b>{{abilityStats.t2}}</b><span>II уровень</span></div>
+            <div class="abx-ov-cell t3"><b>{{abilityStats.t3}}</b><span>III уровень</span></div>
+            <div class="abx-ov-cell tr"><b>{{abilityStats.traits}}</b><span>черт</span></div>
+            <div class="abx-ov-cell au"><b>{{abilityStats.auto}}</b><span>считаются сами</span></div>
+          </div>
+          <ul class="abx-tips">
+            <li><i class="fa-solid fa-gears"></i> Шестерня — способность учитывается системой сама (окно атаки, тесты, урон, психосилы); остальное ведёте вы.</li>
+            <li><i class="fa-solid fa-keyboard"></i> Стрелки ↑↓ листают список, Enter открывает лист предмета, ПКМ по строке — меню.</li>
+          </ul>
+        </article>
+        {{#each abilityTalents as |t|}}
+        <article class="abx-doc tier-{{t.tier}}" data-doc="{{t.id}}" hidden>
+          <header class="abx-doc-h">
+            <span class="abx-badge" data-tooltip="Уровень таланта">{{t.tierRoman}}</span>
+            <div class="abx-doc-t"><h3>{{t.nameRu}}</h3>{{#if t.nameEn}}<small>{{t.nameEn}}</small>{{/if}}</div>
+          </header>
+          <div class="abx-facts">
+            {{#if t.aptList.length}}<div class="abx-fact"><label>Склонности</label><span>{{#each t.aptList as |a|}}<i class="abx-apt">{{a}}</i>{{/each}}</span></div>{{/if}}
+            <div class="abx-fact"><label>Требования</label><span class="{{#unless t.requirement}}is-free{{/unless}}"><i class="fa-solid {{#if t.requirement}}fa-lock{{else}}fa-lock-open{{/if}}"></i> {{#if t.requirement}}{{t.requirement}}{{else}}нет{{/if}}</span></div>
+            {{#if t.specialization}}<div class="abx-fact"><label>Специализация</label><span>{{t.specialization}}</span></div>{{/if}}
+            <div class="abx-fact"><label>Тип</label><span class="plain">{{t.typeGroup}}{{#if t.god}} · {{t.god}}{{/if}}</span></div>
+          </div>
+          {{#if t.auto}}<div class="abx-mech"><i class="fa-solid fa-gears"></i><div><b>Считается автоматически</b><span>{{t.auto}}</span></div></div>{{/if}}
+          {{#if t.effectSummary}}<div class="abx-mech fx"><i class="fa-solid fa-wand-magic-sparkles"></i><div><b>Эффект на листе</b><span>{{t.effectSummary}}</span></div></div>{{/if}}
+          <div class="abx-text">{{#if t.benefitHtml}}{{{t.benefitHtml}}}{{else}}<p><em>Описание не заполнено — откройте лист и впишите «Что даёт».</em></p>{{/if}}</div>
+          {{#if t.related.length}}<div class="abx-rel"><label>Ещё в группе «{{t.typeGroup}}»</label><div>{{#each t.related as |r|}}<a class="abx-goto" data-goto="{{r.id}}"><i>{{r.tier}}</i>{{r.name}}</a>{{/each}}</div></div>{{/if}}
+          <footer class="abx-doc-f">
+            <button type="button" class="abx-open cg-raw" data-id="{{t.id}}"><i class="fa-solid fa-pen-to-square"></i> Лист</button>
+            <button type="button" class="abx-chat cg-raw" data-id="{{t.id}}" data-tooltip="Показать всем в чате"><i class="fa-solid fa-comment"></i> В чат</button>
+          </footer>
+        </article>
+        {{/each}}
+        {{#each traits as |tr|}}
+        <article class="abx-doc is-trait" data-doc="{{tr.id}}" hidden>
+          <header class="abx-doc-h">
+            <span class="abx-badge" data-tooltip="Черта"><i class="fa-solid fa-dna"></i></span>
+            <div class="abx-doc-t"><h3>{{tr.nameRu}}{{#if tr.ratingDisplay}} <em class="abx-rating">{{tr.ratingDisplay}}</em>{{/if}}</h3>{{#if tr.nameEn}}<small>{{tr.nameEn}}</small>{{/if}}</div>
+            <span class="abx-god">{{tr.group}}</span>
+          </header>
+          {{#if tr.source}}<div class="abx-facts"><div class="abx-fact"><label>Источник</label><span>{{tr.source}}</span></div></div>{{/if}}
+          {{#if tr.effectSummary}}<div class="abx-mech fx"><i class="fa-solid fa-gears"></i><div><b>Учтено на листе</b><span>{{tr.effectSummary}}</span></div></div>{{/if}}
+          <div class="abx-text">{{#if tr.benefitHtml}}{{{tr.benefitHtml}}}{{else}}<p><em>Описание не заполнено.</em></p>{{/if}}</div>
+          <footer class="abx-doc-f">
+            <button type="button" class="abx-open cg-raw" data-id="{{tr.id}}"><i class="fa-solid fa-pen-to-square"></i> Лист</button>
+            <button type="button" class="abx-chat cg-raw" data-id="{{tr.id}}" data-tooltip="Показать всем в чате"><i class="fa-solid fa-comment"></i> В чат</button>
+          </footer>
+        </article>
+        {{/each}}
+      </section>
+    </div>
+  </div>
+</div>{{!-- /tab abilities --}}

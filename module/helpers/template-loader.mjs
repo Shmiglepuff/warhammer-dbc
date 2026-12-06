@@ -1,0 +1,134 @@
+// module/helpers/template-loader.mjs
+// ═══════════════════════════════════════════════════════════════════════════
+//  Двухуровневая предзагрузка Handlebars-партиалов (оптимизация под Radmin VPN):
+//   • HOT_TEMPLATES (12 шт.) грузятся на init — лист персонажа и HUD открываются
+//     мгновенно без сетевых пауз.
+//   • DEFERRED_TEMPLATES (27 шт.) не забивают канал при входе в мир: они
+//     подгружаются по запросу (ensureItemPartTemplate / ensureActorTabTemplate /
+//     ensureTemplates) или малыми пачками по 4 файла в простое после ready.
+// ═══════════════════════════════════════════════════════════════════════════
+
+const BASE = "systems/warhammer-dbc/templates";
+
+export const HOT_TEMPLATES = Object.freeze([
+  `${BASE}/actor/parts/header.hbs`,
+  `${BASE}/actor/parts/setup-welcome.hbs`,
+  `${BASE}/actor/parts/infamy-strip.hbs`,
+  `${BASE}/actor/parts/tab-stats.hbs`,
+  `${BASE}/actor/parts/tab-combat.hbs`,
+  `${BASE}/actor/parts/tab-abilities.hbs`,
+  `${BASE}/actor/parts/tab-psy.hbs`,
+  `${BASE}/actor/parts/tab-gear.hbs`,
+  `${BASE}/actor/parts/tab-advance.hbs`,
+  `${BASE}/actor/parts/tab-notes.hbs`,
+  `${BASE}/actor/parts/tab-effects.hbs`,
+  `${BASE}/apps/hud.hbs`
+]);
+
+export const RARE_ACTOR_TABS = Object.freeze({
+  faith:       `${BASE}/actor/parts/tab-faith.hbs`,
+  tech:        `${BASE}/actor/parts/tab-tech.hbs`,
+  nav:         `${BASE}/actor/parts/tab-nav.hbs`,
+  possession:  `${BASE}/actor/parts/tab-possession.hbs`,
+  haemonculus: `${BASE}/actor/parts/tab-haemonculus.hbs`
+});
+
+export const ITEM_PART_TEMPLATES = Object.freeze({
+  weapon:          `${BASE}/item/parts/weapon.hbs`,
+  weaponMod:       `${BASE}/item/parts/weapon.hbs`,
+  ammo:            `${BASE}/item/parts/ammo.hbs`,
+  armor:           `${BASE}/item/parts/armor.hbs`,
+  armorMod:        `${BASE}/item/parts/armor.hbs`,
+  forcefield:      `${BASE}/item/parts/shield.hbs`,
+  drug:            `${BASE}/item/parts/drug.hbs`,
+  gear:            `${BASE}/item/parts/gear.hbs`,
+  tool:            `${BASE}/item/parts/gear.hbs`,
+  cybernetic:      `${BASE}/item/parts/gear.hbs`,
+  talent:          `${BASE}/item/parts/talent.hbs`,
+  ability:         `${BASE}/item/parts/talent.hbs`,
+  mutation:        `${BASE}/item/parts/talent.hbs`,
+  malignancy:      `${BASE}/item/parts/talent.hbs`,
+  trait:           `${BASE}/item/parts/trait.hbs`,
+  implant:         `${BASE}/item/parts/implant.hbs`,
+  psychicPower:    `${BASE}/item/parts/psychic-power.hbs`,
+  techPower:       `${BASE}/item/parts/tech-power.hbs`,
+  navigatorPower:  `${BASE}/item/parts/navigator-power.hbs`,
+  component:       `${BASE}/item/parts/component.hbs`,
+  cargo:           `${BASE}/item/parts/cargo.hbs`,
+  torpedo:         `${BASE}/item/parts/torpedo.hbs`,
+  disease:         `${BASE}/item/parts/disease.hbs`,
+  celestialBody:   `${BASE}/item/parts/celestial-body.hbs`,
+  vehicleGear:     `${BASE}/item/parts/vehicle-gear.hbs`,
+  vehicleTrait:    `${BASE}/item/parts/vehicle-trait.hbs`,
+  smallCraft:      `${BASE}/item/parts/small-craft.hbs`
+});
+
+export const SURGEON_SLOT_TEMPLATE = `${BASE}/apps/surgeon-slot.hbs`;
+export const NEXUS_CARD_TEMPLATE   = `${BASE}/apps/nexus-card.hbs`;
+
+export const DEFERRED_TEMPLATES = Object.freeze([
+  ...new Set([
+    ...Object.values(RARE_ACTOR_TABS),
+    ...Object.values(ITEM_PART_TEMPLATES),
+    SURGEON_SLOT_TEMPLATE,
+    NEXUS_CARD_TEMPLATE
+  ])
+]);
+
+const _loaded = new Set();
+const _inflight = new Map();
+
+function loadFn() {
+  return globalThis.foundry?.applications?.handlebars?.loadTemplates || globalThis.loadTemplates;
+}
+
+/** Идемпотентно загрузить указанные шаблоны (дедупликация параллельных запросов). */
+export function ensureTemplates(paths = []) {
+  const fn = loadFn();
+  if (typeof fn !== "function") return Promise.resolve();
+  const missing = [];
+  const waits = [];
+  for (const p of paths) {
+    if (!p || _loaded.has(p)) continue;
+    const cur = _inflight.get(p);
+    if (cur) { waits.push(cur); continue; }
+    missing.push(p);
+  }
+  if (missing.length) {
+    const batch = Promise.resolve(fn(missing))
+      .then(() => { for (const p of missing) { _loaded.add(p); _inflight.delete(p); } })
+      .catch(err => { for (const p of missing) _inflight.delete(p); throw err; });
+    for (const p of missing) _inflight.set(p, batch);
+    waits.push(batch);
+  }
+  return waits.length ? Promise.all(waits) : Promise.resolve();
+}
+
+export function ensureItemPartTemplate(type) {
+  const tpl = ITEM_PART_TEMPLATES[type];
+  return tpl ? ensureTemplates([tpl]) : Promise.resolve();
+}
+
+export function ensureActorTabTemplate(tab) {
+  const tpl = RARE_ACTOR_TABS[tab];
+  return tpl ? ensureTemplates([tpl]) : Promise.resolve();
+}
+
+/** Плавный фоновый прогрев редких партиалов малыми пачками в простое (не мешает Radmin VPN при входе). */
+export function scheduleDeferredTemplateWarmup(batchSize = 4, initialDelayMs = 3000) {
+  const queue = DEFERRED_TEMPLATES.filter(p => !_loaded.has(p));
+  if (!queue.length) return;
+  const rIC = globalThis.requestIdleCallback || (cb => setTimeout(cb, 250));
+  const step = () => {
+    const next = [];
+    while (queue.length && next.length < batchSize) {
+      const p = queue.shift();
+      if (!_loaded.has(p) && !_inflight.has(p)) next.push(p);
+    }
+    if (!next.length) return;
+    ensureTemplates(next).catch(() => {}).finally(() => {
+      if (queue.length) setTimeout(() => rIC(step, { timeout: 2000 }), 450);
+    });
+  };
+  setTimeout(() => rIC(step, { timeout: 2500 }), initialDelayMs);
+}

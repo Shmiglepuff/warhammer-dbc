@@ -1,0 +1,216 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     БОЕВОЙ HUD — ПАНЕЛЬ КОГИТАТОРА (v3)
+     Всегда на виду: персонаж (Раны, Судьба, состояния), обе руки с оружием,
+     реакции/стойка. По требованию — выдвижные панели над HUD: Броня, Пси,
+     Тех, Навыки, Состояния, Окружение (бывший угловой виджет).
+     data-атрибуты прежние: обработчики в module/apps/hud.mjs (wire).
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="whx-bar {{#if idle}}is-idle{{/if}}" data-open="{{drawer}}">
+  <i class="whx-rivet l"></i><i class="whx-rivet r"></i>
+
+  {{#if idle}}
+  <div class="whx-idle"><i class="wh-gi gi-radar-dish"></i> {{#if isGM}}Выбери токен персонажа — когитатор покажет его.{{else}}Персонаж не назначен.{{/if}}</div>
+  {{#if env}}<a class="whx-tab whx-envchip" data-drawer="env" data-tooltip="Окружение сцены"><span class="whx-env-ic" style="color:{{env.weatherTone}}">{{{env.weatherIcon}}}</span><span>{{env.temp}}°</span></a>{{/if}}
+  {{else}}
+
+  {{!-- ── Персонаж ── --}}
+  <div class="whx-cell whx-id">
+    <a class="whx-frame wound-{{wounds.key}}" data-open-sheet="main" data-tooltip="Открыть лист: {{name}}"><img class="noborder" src="{{img}}" alt=""/></a>
+    <div class="whx-id-info">
+      <a class="whx-name" data-open-sheet="main">{{name}}</a>
+      <div class="whx-wounds wound-{{wounds.key}}" style="--wc:{{wounds.color}}">
+        <span class="whx-k">РАНЫ</span><b class="whx-wv">{{wounds.value}}</b><small>/{{wounds.max}}</small>
+        {{#if wounds.crit}}<span class="whx-crit" data-tooltip="Критический урон">✚{{wounds.crit}}</span>{{/if}}
+        {{#if fate.max}}<span class="whx-fate" data-tooltip="{{fateTerm.plural}} {{fate.value}}/{{fate.max}}">{{#each fate.pips as |p|}}<i class="{{#if p.full}}on{{/if}}"></i>{{/each}}</span>{{/if}}
+        {{#if deadMight}}<span class="whx-deadmight" data-tooltip="Мёртвое Могущество (Иннари): {{deadMight.value}} / {{deadMight.max}}">✦ {{deadMight.value}}/{{deadMight.max}}</span>{{/if}}
+      </div>
+      <div class="whx-segs" style="--wc:{{wounds.color}}">{{#each woundSegs as |sg|}}<i class="{{#if sg.on}}on{{/if}}"></i>{{/each}}</div>
+      {{#if lamps.length}}<div class="whx-lamps">{{#each lamps as |l|}}<span class="{{#if l.bad}}bad{{/if}}">{{l.label}}</span>{{/each}}</div>{{/if}}
+    </div>
+  </div>
+
+  {{!-- ── Руки (всегда на виду) ── --}}
+  <div class="whx-cell whx-arms">
+    {{#if hasWeapon}}
+    <div class="whx-hands">
+      {{#each hands as |h|}}
+      {{#unless h.hide}}
+      <div class="whx-hand hand-{{h.slot}} {{#if h.empty}}is-empty{{/if}} {{#if h.isMelee}}is-melee{{/if}} {{#if h.empty2}}is-dry{{/if}}">
+        <div class="whx-hand-h"><span class="whx-hand-l">{{h.label}}</span>{{#unless h.empty}}<span class="whx-hand-n" data-tooltip="{{h.name}}{{#if h.damage}} · {{h.damage}}{{#if h.pen}} Пб {{h.pen}}{{/if}}{{/if}}{{#if h.loaded}} · {{h.loaded}}{{/if}}">{{h.nameRu}}</span>{{/unless}}</div>
+        {{#if h.empty}}
+        <div class="whx-hand-empty">— пусто · ПКМ по оружию ниже —</div>
+        {{else}}
+        <div class="whx-hand-mid">
+          {{#if h.img}}<img class="whx-wimg noborder" src="{{h.img}}" alt=""/>{{/if}}
+          <div class="whx-hand-info">
+            {{#unless h.noMag}}
+            <a class="whx-mag" data-reload="{{h.slot}}" data-tooltip="Перезарядить{{#if h.loaded}} · {{h.loaded}}{{/if}}">
+              <span class="whx-mag-bar"><i style="width:{{h.magPct}}%"></i></span>
+              <b>{{h.clip}}</b><small>/{{h.clipMax}}</small><i class="wh-gi gi-reload-gun-barrel"></i>
+            </a>
+            {{else}}<span class="whx-blade"><i class="wh-gi gi-sword-brandish"></i> клинок</span>{{/unless}}
+            <span class="whx-wmeta">{{#if h.damage}}<span data-tooltip="Урон">{{h.damage}}</span>{{/if}}{{#if h.pen}}<span data-tooltip="Пробитие">Пб {{h.pen}}</span>{{/if}}{{#if h.rof}}<span data-tooltip="Режимы огня">{{h.rof}}</span>{{/if}}{{#if h.recharge}}<span data-tooltip="Требуется подзарядка"><i class="wh-gi gi-lightning-helix gi-sm"></i></span>{{/if}}</span>
+          </div>
+        </div>
+        <div class="whx-fire-row">
+          {{#if h.hasOptions}}<div class="whx-opts">
+          {{#each h.profOpts as |p|}}<a class="whx-opt {{#if p.active}}on{{/if}}" data-profile-set="{{h.id}}" data-idx="{{p.idx}}" data-tooltip="Профиль: {{p.label}}{{#if p.dmg}} · {{p.dmg}}{{/if}}">{{p.label}}</a>{{/each}}
+          {{#each h.gripOpts as |gr|}}<a class="whx-opt grip {{#if gr.active}}on{{/if}}" data-grip-set="{{h.id}}" data-key="{{gr.key}}" data-tooltip="Хват {{gr.label}}: {{gr.note}}">{{gr.short}}</a>{{/each}}
+          </div>{{/if}}
+          <a class="whx-fire" data-fire="{{h.slot}}" data-tooltip="Выбрать цель и {{#if h.isMelee}}ударить{{else}}стрелять{{/if}} (порог без ситуационных модификаторов)">
+            <i class="wh-gi {{#if h.isMelee}}gi-crossed-swords{{else}}gi-crosshair{{/if}}"></i>
+            <span>{{#if h.isMelee}}УДАР{{else}}ОГОНЬ{{/if}}</span>
+            <b>{{h.ckLabel}} {{h.threshold}}</b>
+          </a>
+          {{#unless h.isMelee}}<a class="whx-butt" data-melee-gun="{{h.id}}" data-tooltip="Удар оружием в упор / прикладом"><i class="wh-gi gi-punch-blast"></i></a>{{/unless}}
+        </div>
+        {{/if}}
+      </div>
+      {{/unless}}
+      {{/each}}
+    </div>
+    {{else}}
+    <div class="whx-noweapon">
+      <div class="whx-noweapon-msg">
+        <i class="wh-gi gi-hand"></i>
+        <span>{{#if slots.length}}Руки свободны — выберите слот оружия ниже{{else}}Оружие не экипировано{{/if}}</span>
+      </div>
+      <a class="whx-equip-cta" data-open-sheet="gear" data-tooltip="Открыть вкладку «Снаряжение»"><i class="wh-gi gi-knapsack"></i><span>Снаряжение</span></a>
+    </div>
+    {{/if}}
+    <div class="whx-rack {{#unless hasWeapon}}is-unarmed-focus{{/unless}}">
+      {{#if slots.length}}
+      <span class="whx-slots">
+        {{#each slots as |s|}}
+        <a class="whx-slot {{#if s.hand}}on hand-{{s.hand}}{{/if}}" data-weapon="{{s.id}}" data-tooltip="{{s.name}} · ЛКМ — правая рука, ПКМ — левая">
+          {{#if s.img}}<img class="noborder" src="{{s.img}}" alt=""/>{{/if}}
+          {{#if s.hand}}<b>{{#if (eq s.hand "main")}}П{{else}}Л{{/if}}</b>{{/if}}
+        </a>
+        {{/each}}
+      </span>
+      {{/if}}
+      <span class="whx-unarmed {{#unless hasWeapon}}is-labeled{{/unless}}" data-tooltip="Безоружный бой — выбрать цель">
+        <a data-unarmed="fist" data-tooltip="Удар кулаком"><i class="wh-gi gi-punch"></i>{{#unless hasWeapon}}<span>Кулак</span>{{/unless}}</a>
+        <a data-unarmed="kick" data-tooltip="Пинок"><i class="wh-gi gi-leather-boot"></i>{{#unless hasWeapon}}<span>Пинок</span>{{/unless}}</a>
+        <a data-unarmed="headbutt" data-tooltip="Удар головой"><i class="wh-gi gi-knockout"></i>{{#unless hasWeapon}}<span>Голова</span>{{/unless}}</a>
+      </span>
+    </div>
+  </div>
+
+  {{!-- ── Реакции и стойка ── --}}
+  <div class="whx-cell whx-react">
+    {{#unless (eq defense.dodge null)}}<a class="whx-rbtn" data-dodge data-tooltip="Уклонение (Реакция): тест против одной атаки"><i class="wh-gi gi-run"></i><span>Уклонение</span><b>{{defense.dodge}}</b></a>{{/unless}}
+    {{#unless (eq defense.parry null)}}<a class="whx-rbtn" data-parry data-tooltip="Парирование (Реакция): рукопашным оружием"><i class="wh-gi gi-sword-clash"></i><span>Парирование</span><b>{{defense.parry}}</b></a>{{/unless}}
+    <label class="whx-stance" data-tooltip="Стойка ближнего боя (стр. 38)"><i class="wh-gi gi-fencer"></i>
+      <select data-stance>{{#each stances as |st|}}<option value="{{st.key}}" {{#if st.active}}selected{{/if}}>{{st.label}}</option>{{/each}}</select>
+    </label>
+    {{#if shield}}
+    <a class="whx-shield {{#if shield.active}}on{{/if}}" data-shield="{{shield.id}}" data-tooltip="{{shield.name}}{{#if shield.active}} — рейтинг {{shield.rating}} (выключить){{else}} — включить{{/if}}">
+      <i class="wh-gi gi-energy-shield"></i><span>{{#if shield.active}}Поле {{shield.rating}}{{else}}Поле выкл.{{/if}}</span>
+    </a>
+    {{/if}}
+  </div>
+
+  {{!-- ── Кнопки выдвижных панелей ── --}}
+  <div class="whx-cell whx-tabs">
+    <a class="whx-tab {{#if (eq drawer 'armor')}}active{{/if}}" data-drawer="armor" data-tooltip="Броня и поглощение по частям тела">
+      <span class="whx-sil mini">{{#each armor as |loc|}}<i class="whx-part" style="--pc:{{loc.color}}; -webkit-mask-image:url('/{{../bodyDir}}{{loc.part}}-fill.png'); mask-image:url('/{{../bodyDir}}{{loc.part}}-fill.png');"></i>{{/each}}</span><span>Броня</span>
+    </a>
+    {{#if hasFaith}}<a class="whx-tab {{#if (eq drawer 'faith')}}active{{/if}}" data-drawer="faith" data-tooltip="Книга Трона: Вера, Молитвы, Чудеса и Элитный Двигатель"><i class="wh-gi gi-eagle-emblem"></i><span>Вера</span>{{#if faith.badge}}<b class="whx-badge">{{faith.badge}}</b>{{/if}}</a>{{/if}}
+    {{#if hasNight}}<a class="whx-tab {{#if (eq drawer 'night')}}active{{/if}}" data-drawer="night" data-tooltip="Liber Noctis: Ужас сцены {{night.terror}}/10 · {{night.lightLabel}}"><i class="wh-gi gi-batwing-emblem"></i><span>Ночь</span>{{#if night.terror}}<b class="whx-badge">{{night.terror}}</b>{{/if}}</a>{{/if}}
+    {{#if hasPsychic}}<a class="whx-tab psy {{#if (eq drawer 'psy')}}active{{/if}}" data-drawer="psy" data-tooltip="Психосилы"><b>Ψ{{psychic.tpr}}</b><span>Пси</span></a>{{/if}}
+    {{#if hasTech}}<a class="whx-tab tech {{#if (eq drawer 'tech')}}active{{/if}}" data-drawer="tech" data-tooltip="Техночудеса"><i class="wh-gi gi-cog"></i><span>Тех {{tech.cog.value}}</span></a>{{/if}}
+    <a class="whx-tab {{#if (eq drawer 'skills')}}active{{/if}}" data-drawer="skills" data-tooltip="Быстрые броски навыков"><i class="wh-gi gi-dice-twenty-faces-twenty"></i><span>Навыки</span></a>
+    <a class="whx-tab {{#if lamps.length}}alert{{/if}} {{#if (eq drawer 'cond')}}active{{/if}}" data-drawer="cond" data-tooltip="Состояния и треки"><i class="wh-gi gi-heart-beats"></i><span>Состояние</span>{{#if lamps.length}}<b class="whx-badge">{{lamps.length}}</b>{{/if}}</a>
+    {{#if env}}<a class="whx-tab {{#if env.radActive}}alert{{/if}} {{#if (eq drawer 'env')}}active{{/if}}" data-drawer="env" data-tooltip="Окружение: {{env.weatherLabel}}, {{env.temp}}°C"><span class="whx-env-ic" style="color:{{env.weatherTone}}">{{{env.weatherIcon}}}</span><span>{{env.temp}}°</span></a>{{/if}}
+  </div>
+
+  {{!-- ══ Выдвижные панели ══ --}}
+  <div class="whx-drawer" data-panel="armor">
+    <div class="whx-dr-h"><i class="wh-gi gi-checked-shield"></i> ПОГЛОЩЕНИЕ <small>броня + T.b</small><a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a></div>
+    <div class="whx-dr-armor">
+      <span class="whx-sil big">{{#each armor as |loc|}}<i class="whx-part" style="--pc:{{loc.color}}; -webkit-mask-image:url('/{{../bodyDir}}{{loc.part}}-fill.png'); mask-image:url('/{{../bodyDir}}{{loc.part}}-fill.png');"></i>{{/each}}</span>
+      <div class="whx-dr-locs">
+        {{#each armor as |loc|}}<div class="whx-dr-loc"><span>{{loc.label}}</span><b style="color:{{loc.color}}">{{loc.ap}}</b><small>{{loc.apOnly}} + {{loc.tb}}</small></div>{{/each}}
+      </div>
+    </div>
+    {{#if equippedArmor.length}}<div class="whx-dr-note">Надето: {{#each equippedArmor as |a|}}<em>{{a}}</em>{{/each}}</div>{{/if}}
+  </div>
+
+  {{#if hasFaith}}
+  <div class="whx-drawer {{#if faith.isCompact}}is-compact{{/if}}" data-panel="faith">
+    <div class="whx-dr-h"><i class="wh-gi gi-eagle-emblem"></i> ВЕРА И ТРОН {{#if faith.activePrayer}}<span class="whx-sus">Молитва: {{faith.activePrayer.name}} ({{faith.activePrayer.rounds}} р.)</span>{{/if}} <a class="whx-dr-link" data-open-sheet="faith">лист Веры</a><a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a></div>
+    <div class="whx-dr-group">
+      {{#each faith.prayers as |p|}}<button type="button" class="whx-pow whx-pow--prayer" data-hud-prayer="{{p.id}}" data-tooltip="Молитва: {{p.name}}"><i class="wh-gi gi-prayer gi-sm"></i> {{p.nameRu}}</button>{{/each}}
+      {{#each faith.miracles as |m|}}<button type="button" class="whx-pow whx-pow--miracle" data-hud-miracle="{{m.id}}" {{#if ../faith.blocked}}disabled{{/if}} data-tooltip="Чудо Веры: {{m.name}}"><i class="wh-gi gi-sunbeams gi-sm"></i> {{m.nameRu}}</button>{{/each}}
+      {{#if faith.engine}}
+        {{#each faith.engine.spends as |sp|}}<button type="button" class="whx-pow whx-pow--engine" data-hud-leng="{{sp.idx}}" {{#if sp.dis}}disabled{{/if}} data-tooltip="{{../faith.engine.trait}} ({{../faith.engine.value}}/{{../faith.engine.max}}): {{sp.text}}"><i class="wh-gi gi-{{../faith.engine.icon}} gi-sm"></i> {{sp.name}} <em>−{{sp.cost}}</em></button>{{/each}}
+      {{/if}}
+      <button type="button" class="whx-pow whx-pow--purify" data-hud-purify data-tooltip="Очищение (Покаяние / Экзорцизм / Святыня)"><i class="wh-gi gi-chalice-drops gi-sm"></i> Очищение</button>
+    </div>
+    {{#if faith.isSparse}}<div class="whx-dr-empty">Молитвы, Чудеса и Элитный Двигатель пока не изучены — добавить можно на листе Веры.</div>{{/if}}
+  </div>
+  {{/if}}
+
+  {{#if hasNight}}
+  <div class="whx-drawer {{#if night.isCompact}}is-compact{{/if}}" data-panel="night">
+    <div class="whx-dr-h"><i class="wh-gi gi-batwing-emblem"></i> НОЧЬ <span class="whx-res">Ужас <b>{{night.terror}}</b><small>/10</small></span><span class="whx-res"><i class="wh-gi gi-{{night.lightIcon}} gi-sm"></i> {{night.lightLabel}}</span>{{#if night.elite}}<span class="whx-res">{{night.elite.label}}: <b>{{night.elite.value}}</b>{{#if night.elite.max}}<small>/{{night.elite.max}}</small>{{/if}}</span>{{/if}} <a class="whx-dr-link" data-open-sheet="night">вкладка НОЧЬ</a><a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a></div>
+    <div class="whx-dr-group">
+      {{#if night.canTerror}}<button type="button" class="whx-pow whx-pow--nl-terror" data-hud-nl="create"><i class="wh-gi gi-death-skull gi-sm"></i> Создать ужас</button>{{/if}}
+      {{#if night.canTerror}}<button type="button" class="whx-pow whx-pow--nl-spend" data-hud-nl="spend" {{#unless night.terror}}disabled{{/unless}}><i class="wh-gi gi-drop gi-sm"></i> Потратить Ужас</button>{{/if}}
+      <button type="button" class="whx-pow whx-pow--nl-sentence" data-hud-nl="sentence"><i class="wh-gi gi-gavel gi-sm"></i> Приговор <em>{{night.sentences}}</em></button>
+      {{#if night.canKillLight}}<button type="button" class="whx-pow whx-pow--nl-light" data-hud-nl="killlight"><i class="wh-gi gi-light-bulb gi-sm"></i> Убить свет</button>{{/if}}
+      <button type="button" class="whx-pow whx-pow--nl-widget" data-hud-nl="widget"><i class="wh-gi gi-moon gi-sm"></i> Виджет Ночи</button>
+    </div>
+  </div>
+  {{/if}}
+
+  {{#if hasPsychic}}
+  <div class="whx-drawer psy" data-panel="psy">
+    <div class="whx-dr-h"><span class="whx-orb {{#unless psychic.canManifest}}spent{{/unless}}">Ψ <b>{{psychic.tpr}}</b><small>/{{psychic.bpr}}</small></span>{{#if psychic.sustain}}<span class="whx-sus">∞ поддерживается {{psychic.sustain}}</span>{{/if}}<small class="whx-dr-hint">клик — манифест · ПКМ — поддержание</small><a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a></div>
+    {{#each psyGroups as |g|}}
+    <div class="whx-dr-group" style="--dc:{{g.color}}">
+      {{#each g.powers as |p|}}<button type="button" class="whx-pow {{#if p.sustained}}on{{/if}}" style="--dc:{{p.color}}" data-psy="{{p.id}}" data-tooltip="{{p.name}} · PR {{p.pr}}{{#if p.damage}} · урон {{p.damage}}{{/if}}{{#if p.sustainable}} · ПКМ — поддержание{{/if}}">{{p.nameRu}} <em>≤{{p.threshold}}</em></button>{{/each}}
+    </div>
+    {{else}}<div class="whx-dr-empty">нет психосил</div>{{/each}}
+  </div>
+  {{/if}}
+
+  {{#if hasTech}}
+  <div class="whx-drawer tech" data-panel="tech">
+    <div class="whx-dr-h"><span class="whx-res cog">⚙ <b>{{tech.cog.value}}</b><small>/{{tech.cog.max}}</small></span><span class="whx-res en">⚡ <b>{{tech.en.value}}</b><small>/{{tech.en.max}}</small></span><small class="whx-dr-hint">клик — активация · ПКМ — Процесс</small><a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a></div>
+    <div class="whx-dr-group">
+      {{#each tech.miracles as |m|}}<button type="button" class="whx-pow {{#if m.sustained}}on{{/if}} {{#if m.ironMissing}}no-iron{{/if}}" style="--dc:{{m.color}}" data-tech="{{m.id}}" data-tooltip="{{m.name}} · ⚙{{m.cog}}{{#if m.en}} ⚡{{m.en}}{{/if}}{{#if m.ironMissing}} · нет Железа{{/if}}{{#if m.canProcess}} · ПКМ — Процесс{{/if}}">{{m.nameRu}} <em>⚙{{m.cog}}{{#if m.en}} ⚡{{m.en}}{{/if}}</em></button>{{else}}<div class="whx-dr-empty">нет техночудес</div>{{/each}}
+    </div>
+  </div>
+  {{/if}}
+
+  <div class="whx-drawer" data-panel="skills">
+    <div class="whx-dr-h"><i class="wh-gi gi-dice-twenty-faces-twenty"></i> НАВЫКИ <small>обученные · клик — бросок</small><a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a></div>
+    <div class="whx-dr-skills">
+      {{#each skills as |sk|}}<button type="button" class="whx-skill" data-skill-roll data-label="{{sk.label}}" data-total="{{sk.total}}" data-char="{{sk.char}}" data-tooltip="{{sk.label}} ({{sk.abbr}})"><span>{{sk.label}}</span><b>{{sk.total}}</b></button>{{else}}<div class="whx-dr-empty">Нет обученных навыков</div>{{/each}}
+    </div>
+  </div>
+
+  <div class="whx-drawer" data-panel="cond">
+    <div class="whx-dr-h"><i class="wh-gi gi-heart-beats"></i> СОСТОЯНИЕ <a class="whx-dr-link" data-open-sheet="effects">открыть «Тело»</a><a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a></div>
+    {{#if lamps.length}}<div class="whx-lamps big">{{#each lamps as |l|}}<span class="{{#if l.bad}}bad{{/if}}">{{l.label}}</span>{{/each}}</div>{{else}}<div class="whx-dr-empty">Состояний нет — в строю.</div>{{/if}}
+    <div class="whx-dr-tracks">{{#each tracks2 as |t|}}<div><span>{{t.label}}</span><b>{{t.value}}{{#if t.max}}<small>/{{t.max}}</small>{{/if}}</b></div>{{/each}}</div>
+  </div>
+  {{/if}}
+
+  {{#if env}}
+  <div class="whx-drawer" data-panel="env">
+    <div class="whx-dr-h"><i class="fa-solid fa-cloud-sun"></i> ОКРУЖЕНИЕ{{#if isGM}} <a class="whx-dr-link" data-env-open>настроить <i class="fa-solid fa-sliders"></i></a>{{/if}}<a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a></div>
+    <div class="whx-dr-env">
+      <div style="--c:{{env.weatherTone}}"><span class="whx-env-ic">{{{env.weatherIcon}}}</span><small>Погода</small><b>{{env.weatherLabel}}</b></div>
+      <div style="--c:{{env.tempTone}}"><span class="whx-env-ic">🌡</span><small>Температура</small><b>{{env.temp}}°C{{#if env.tempTest}} <em>{{env.tempTest}}</em>{{/if}}</b></div>
+      <div style="--c:{{env.gravityTone}}"><span class="whx-env-ic">🪐</span><small>Гравитация</small><b>{{env.gravity}}</b></div>
+      <div class="{{#if env.radActive}}danger{{/if}}" style="--c:{{env.radTone}}"><span class="whx-env-ic">☢</span><small>Радиация</small><b>{{env.rad}}</b></div>
+    </div>
+    {{#if env.note}}<div class="whx-dr-note">{{env.note}}</div>{{/if}}
+  </div>
+  {{/if}}
+
+  <a class="whx-macro" data-toggle-hotbar data-tooltip="Макросы (хотбар)"><i class="fa-solid fa-bars"></i></a>
+</div>

@@ -1,0 +1,51 @@
+{{!-- Менеджер когитаторов: папки с карточками-превью (экран стартовой страницы
+     в цветах темы), быстрый генератор и трансляция «всем на экран». --}}
+<div class="wh-cog-mgr">
+  {{#if isGM}}
+  <div class="wh-cog-mgr-head">
+    <button type="button" class="cg-raw cgm-quick" data-act="quick"><i class="fa-solid fa-bolt"></i><span><b>Быстрый когитатор</b><small>пресет → готовый терминал за секунду</small></span></button>
+    <button type="button" class="cg-raw cgm-btn" data-act="create"><i class="fa-solid fa-plus"></i>Пустой</button>
+    <button type="button" class="cg-raw cgm-btn" data-act="createfolder"><i class="fa-solid fa-folder-plus"></i>Папка</button>
+    {{#if casting}}<button type="button" class="cg-raw cgm-btn cast-on" data-act="caststop"><span class="led"></span>Остановить трансляцию</button>{{/if}}
+  </div>
+  {{/if}}
+  <div class="wh-cog-mgr-list">
+    {{#each groups as |g|}}
+    <details class="wh-cog-folder" open data-dropfolder="{{g.id}}">
+      <summary class="wh-cog-folder-head">
+        <i class="fa-solid fa-folder-open"></i><span class="wh-cog-folder-name">{{g.name}}</span><em>{{g.rows.length}}</em>
+        {{#if (and ../isGM g.deletable)}}<button type="button" class="cg-raw wh-cog-folderdel" data-delfolder="{{g.id}}" data-tooltip="Удалить папку (когитаторы в корень)"><i class="fa-solid fa-xmark"></i></button>{{/if}}
+      </summary>
+      <div class="cgm-grid">
+      {{#each g.rows as |c|}}
+      <div class="cgm-card {{#if c.casting}}casting{{/if}}" style="--tf:{{c.fg}}; --tb:{{c.bg}};">
+        <div class="cgm-screen" data-open="{{c.id}}" data-tooltip="Открыть консоль">
+          <pre>{{c.preview}}</pre>
+          <span class="cgm-scan"></span>
+          {{#if c.casting}}<span class="cgm-onair"><span class="led"></span>В ЭФИРЕ</span>{{/if}}
+        </div>
+        <div class="cgm-info">
+          {{#if ../../isGM}}<span class="wh-cog-drag" draggable="true" data-cogid="{{c.id}}" data-tooltip="Перетащите в папку"><i class="fa-solid fa-grip-vertical"></i></span>{{/if}}
+          <i class="fa-solid {{c.icon}} cgm-ico"></i>
+          <div class="cgm-name"><b>{{c.title}}</b><small>{{c.pages}} стр. · защита {{c.sec}}</small></div>
+        </div>
+        <div class="cgm-actions">
+          <button type="button" class="cg-raw" data-open="{{c.id}}" data-tooltip="Открыть"><i class="fa-solid fa-terminal"></i></button>
+          {{#if ../../isGM}}
+          <button type="button" class="cg-raw" data-edit="{{c.id}}" data-tooltip="Правка"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" class="cg-raw {{#if c.casting}}on{{/if}}" data-cast="{{c.id}}" data-tooltip="{{#if c.casting}}Остановить трансляцию{{else}}Вывести всем на экран{{/if}}"><i class="fa-solid fa-tower-broadcast"></i></button>
+          <button type="button" class="cg-raw {{#if c.playerAccess}}on{{/if}}" data-access="{{c.id}}" data-tooltip="{{#if c.playerAccess}}Игроки видят — скрыть{{else}}Только ГМ — открыть игрокам{{/if}}"><i class="fa-solid {{#if c.playerAccess}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></button>
+          <button type="button" class="cg-raw del" data-del="{{c.id}}" data-tooltip="Удалить"><i class="fa-solid fa-trash"></i></button>
+          {{/if}}
+        </div>
+      </div>
+      {{else}}
+      <div class="wh-cog-empty-folder">Пусто — перетащите когитатор сюда</div>
+      {{/each}}
+      </div>
+    </details>
+    {{else}}
+    <div class="wh-cog-empty"><i class="fa-solid fa-terminal"></i>Когитаторов нет.{{#if isGM}} Нажмите «Быстрый когитатор».{{/if}}</div>
+    {{/each}}
+  </div>
+</div>

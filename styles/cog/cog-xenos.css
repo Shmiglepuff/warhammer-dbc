@@ -1,0 +1,57 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   РАСОВЫЕ ПАЛИТРЫ КСЕНОСОВ для листов на корпусе когитатора.
+   Окно получает wh-race-<key> + wh-themed (_applyThemeClasses); общая
+   разводка --g/--gd → --th-* лежит в cog-chaos.css (импорт после — Хаос
+   перекрывает расу). --th-hue/--th-chroma — поворот прочих зелёных оттенков
+   в OKLCH. --race-ic — глиф FontAwesome для водяного знака шапки.
+   ═══════════════════════════════════════════════════════════════════════ */
+.application.wh-cog.wh-cog.wh-race-azuriane { --g: #46d6f0; --gd: #082e3a; --th-hue: 56; --th-chroma: 0.65; --race-ic: "\f3a5"; }
+.application.wh-cog.wh-cog.wh-race-drukhari { --g: #b07cff; --gd: #220c3a; --th-hue: 143; --th-chroma: 1.0; --race-ic: "\f714"; }
+.application.wh-cog.wh-cog.wh-race-ynnari { --g: #ff5a6e; --gd: #4a0812; --th-hue: -140; --th-chroma: 1.05; --race-ic: "\f6e2"; }
+.application.wh-cog.wh-cog.wh-race-harlequin { --g: #ff8ad8; --gd: #3a0a36; --th-hue: -175; --th-chroma: 0.88; --race-ic: "\f630"; }
+.application.wh-cog.wh-cog.wh-race-exodite { --g: #e8b04a; --gd: #3a2808; --th-hue: -77; --th-chroma: 0.71; --race-ic: "\f6d5"; }
+.application.wh-cog.wh-cog.wh-race-halfEldar { --g: #9fbfff; --gd: #18243e; --th-hue: 107; --th-chroma: 0.52; --race-ic: "\f6ad"; }
+.application.wh-cog.wh-cog.wh-race-sslyth { --g: #40c8d8; --gd: #06303a; --th-hue: 50; --th-chroma: 0.61; --race-ic: "\e599"; }
+.application.wh-cog.wh-cog.wh-race-squat { --g: #e0a040; --gd: #3a2408; --th-hue: -83; --th-chroma: 0.7; --race-ic: "\f6e3"; }
+.application.wh-cog.wh-cog.wh-race-ogryn { --g: #d08848; --gd: #3a1c08; --th-hue: -96; --th-chroma: 0.63; --race-ic: "\f6de"; }
+.application.wh-cog.wh-cog.wh-race-ratling { --g: #b8c46a; --gd: #2a300a; --th-hue: -41; --th-chroma: 0.61; --race-ic: "\f05b"; }
+.application.wh-cog.wh-cog.wh-race-beastman { --g: #c86a40; --gd: #3a1406; --th-hue: -113; --th-chroma: 0.7; --race-ic: "\f1b0"; }
+.application.wh-cog.wh-cog.wh-race-harpy { --g: #e8c070; --gd: #3a2c10; --th-hue: -73; --th-chroma: 0.57; --race-ic: "\f56b"; }
+.application.wh-cog.wh-cog.wh-race-naga { --g: #40d8c0; --gd: #06342e; --th-hue: 23; --th-chroma: 0.68; --race-ic: "\e579"; }
+.application.wh-cog.wh-cog.wh-race-splice { --g: #d070ff; --gd: #300a40; --th-hue: 157; --th-chroma: 1.1; --race-ic: "\f0c3"; }
+.application.wh-cog.wh-cog.wh-race-replicant { --g: #74e8ff; --gd: #0a2c3a; --th-hue: 56; --th-chroma: 0.58; --race-ic: "\f471"; }
+.application.wh-cog.wh-cog.wh-race-yigori { --g: #c9a0ff; --gd: #281640; --th-hue: 147; --th-chroma: 0.73; --race-ic: "\f06e"; }
+/* Водяной знак расы в шапке листа (крупный глиф, едва заметный, медленно дышит). */
+.application.wh-cog.wh-themed[class*="wh-race-"] .sheet-header { position: relative; isolation: isolate; }
+.application.wh-cog.wh-themed[class*="wh-race-"] .sheet-header::after {
+  content: var(--race-ic, none); position: absolute; right: 18%; top: 50%; z-index: -1; pointer-events: none;
+  font: 900 150px/1 "Font Awesome 7 Pro", "Font Awesome 6 Pro", "Font Awesome 6 Free"; color: var(--g); opacity: .07;
+  transform: translateY(-50%) rotate(-8deg); animation: xenoBreath 9s ease-in-out infinite;
+}
+@keyframes xenoBreath { 50% { opacity: .12; transform: translateY(-50%) rotate(-6deg) scale(1.04); } }
+/* Хаоситы (палитра Бога) — свой знак не нужен */
+.application.wh-cog[class*="wh-god-"] .sheet-header::after { content: none; }
+
+/* Аэльдари — тонкая «призрачная» кайма и изящные углы у панелей шапки */
+.application.wh-cog:is(.wh-race-azuriane, .wh-race-ynnari, .wh-race-halfEldar, .wh-race-exodite, .wh-race-drukhari, .wh-race-harlequin) .sheet-header {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 25%, transparent), inset 0 0 40px color-mix(in srgb, var(--g) 8%, transparent);
+}
+/* Арлекины — ромбовидный мотли-узор на фоне шапки */
+.application.wh-cog.wh-race-harlequin .sheet-header {
+  background-image: repeating-conic-gradient(from 45deg, rgba(255, 138, 216, 0.07) 0 25%, rgba(138, 216, 255, 0.06) 0 50%);
+  background-size: 28px 28px;
+}
+/* Друкхари — шипастая кромка снизу */
+.application.wh-cog.wh-race-drukhari .sheet-header { border-bottom: 2px solid transparent; border-image: repeating-linear-gradient(90deg, var(--g) 0 6px, transparent 6px 14px) 2; }
+/* Сквоты и огрины — заклёпанная кузнечная полоса */
+.application.wh-cog:is(.wh-race-squat, .wh-race-ogryn) .sheet-header { border-bottom: 3px solid transparent;
+  border-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--g) 70%, #000000) 0 10px, var(--g) 10px 12px, color-mix(in srgb, var(--g) 70%, #000000) 12px 22px) 3; }
+
+/* Ксеносам имперская аквила/череп в шапке не положены — вместо них эмблема расы. */
+.application.wh-cog.wh-themed[class*="wh-race-"] .sheet-header:is(.loyalist-aligned, .renegade-aligned)::before { display: none; }
+.application.wh-cog.wh-themed[class*="wh-race-"] .sheet-header::after {
+  right: auto; left: 50%; font-size: 170px; opacity: .09; transform: translate(-50%, -50%) rotate(-6deg);
+  text-shadow: 0 0 30px var(--g); animation-name: xenoBreath2;
+}
+@keyframes xenoBreath2 { 50% { opacity: .14; transform: translate(-50%, -50%) rotate(-4deg) scale(1.05); } }
+/* Хаоситы-ксеносы: знак Бога остаётся, свой знак расы не рисуем (правило выше в этом файле). */

@@ -1,0 +1,131 @@
+/* Имперская Вера — компактный молитвенник: одна строка состояния, две колонки
+   раскрывающихся строк (Молитвы / Чудеса), активная Молитва отдельной лентой. */
+.warhammer-dbc .faith-book {
+  --fb-gold: var(--c-d8bc78);
+  --fb-gold-hi: var(--c-f3dfaa);
+  --fb-gold-dim: var(--c-8f713c);
+  --fb-red: var(--c-b0473d);
+  --fb-ok: var(--c-8fd0a0);
+  --fb-bg: var(--c-0b0d0b);
+  --fb-row: rgba(var(--cr-d8bc78), 0.045);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100%;
+  padding: 10px 12px;
+  color: var(--fb-gold);
+  background: radial-gradient(ellipse at 50% -20%, rgba(var(--cr-d8bc78), 0.09), transparent 55%), var(--fb-bg);
+  font-family: var(--cog-font-label, "Bahnschrift", sans-serif);
+}
+.warhammer-dbc .faith-book button { cursor: pointer; font: inherit; }
+.warhammer-dbc .faith-book button:disabled { cursor: not-allowed; opacity: .45; }
+
+/* Строка состояния */
+.warhammer-dbc .fb-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 6px 10px; border: 1px solid rgba(var(--cr-d8bc78), 0.28);
+  background: linear-gradient(90deg, rgba(var(--cr-d8bc78), 0.09), rgba(0, 0, 0, 0.2));
+}
+.warhammer-dbc .fb-trad { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; }
+.warhammer-dbc .fb-aquila {
+  flex: 0 0 34px; height: 14px;
+  background: linear-gradient(180deg, var(--fb-gold-hi), var(--fb-gold-dim));
+  -webkit-mask: url("../../assets/aquila-white.png") center / contain no-repeat;
+  mask: url("../../assets/aquila-white.png") center / contain no-repeat;
+}
+.warhammer-dbc .fb-trad-pick { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.warhammer-dbc .fb-trad-pick small { font-size: calc(9px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--fb-gold-dim); }
+.warhammer-dbc .fb-trad-select, .warhammer-dbc .fb-saint-input {
+  height: 24px; min-width: 0; max-width: 240px; padding: 0 6px;
+  color: var(--fb-gold-hi); background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(var(--cr-d8bc78), 0.3); border-radius: 2px; font-size: calc(13px + var(--wfz2, 0px));
+}
+.warhammer-dbc .fb-saint { display: flex; align-items: center; gap: 5px; color: var(--fb-gold); }
+.warhammer-dbc .fb-saint-input { width: 160px; }
+.warhammer-dbc .fb-meters { display: flex; flex-wrap: wrap; gap: 5px; }
+.warhammer-dbc .fb-meter {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px;
+  font-size: calc(12px + var(--wfz, 0px)); white-space: nowrap; color: var(--fb-gold);
+  border: 1px solid rgba(var(--cr-d8bc78), 0.22); background: rgba(0, 0, 0, 0.3);
+}
+.warhammer-dbc .fb-meter b { color: var(--fb-gold-hi); font-weight: 600; }
+.warhammer-dbc .fb-meter em { font-style: normal; font-size: calc(10px + var(--wfz, 0px)); color: var(--fb-gold-dim); }
+.warhammer-dbc .fb-meter.ok i { color: var(--fb-ok); }
+.warhammer-dbc .fb-meter.off { color: var(--c-b98d86); border-color: rgba(var(--cr-b0473d), 0.45); }
+.warhammer-dbc .fb-meter.off i { color: var(--fb-red); }
+.warhammer-dbc .fb-null { cursor: pointer; }
+.warhammer-dbc .fb-null input { margin: 0; width: 13px; height: 13px; }
+.warhammer-dbc .fb-library {
+  margin-left: auto; height: 26px; padding: 0 12px;
+  color: var(--c-120f08); background: linear-gradient(180deg, var(--fb-gold-hi), var(--fb-gold));
+  border: 1px solid var(--fb-gold-dim); border-radius: 2px; font-weight: 600; white-space: nowrap;
+}
+.warhammer-dbc .fb-library:hover { filter: brightness(1.1); }
+
+/* Активная Молитва */
+.warhammer-dbc .fb-active {
+  display: flex; align-items: center; gap: 8px; padding: 5px 10px;
+  color: var(--c-efe2bb); border: 1px solid rgba(var(--cr-8fd0a0), 0.45); background: rgba(var(--cr-467850), 0.16);
+  font-size: calc(13px + var(--wfz2, 0px));
+}
+.warhammer-dbc .fb-active > i { color: var(--fb-ok); }
+.warhammer-dbc .fb-active > span { flex: 1 1 auto; min-width: 0; }
+.warhammer-dbc .fb-active b { color: var(--fb-gold-hi); }
+.warhammer-dbc .fb-active button {
+  height: 22px; padding: 0 8px; font-size: calc(12px + var(--wfz, 0px)); color: var(--fb-gold-hi);
+  background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(var(--cr-d8bc78), 0.3); border-radius: 2px;
+}
+
+/* Колонки */
+.warhammer-dbc .fb-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
+.warhammer-dbc .fb-col { min-width: 0; border: 1px solid rgba(var(--cr-d8bc78), 0.18); background: rgba(0, 0, 0, 0.22); }
+.warhammer-dbc .fb-col-head {
+  display: flex; align-items: center; gap: 7px; padding: 6px 10px;
+  border-bottom: 1px solid rgba(var(--cr-d8bc78), 0.2); background: rgba(var(--cr-d8bc78), 0.06);
+}
+.warhammer-dbc .fb-col-head h3 { flex: 1 1 auto; margin: 0; padding: 0; border: 0; font-size: calc(14px + var(--wfz2, 0px)); letter-spacing: .06em; color: var(--fb-gold-hi); }
+.warhammer-dbc .fb-col-head em { font-style: normal; font-size: calc(12px + var(--wfz, 0px)); color: var(--fb-gold-dim); }
+.warhammer-dbc .fb-col-rule {
+  display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%;
+  font-size: calc(11px + var(--wfz, 0px)); color: var(--fb-gold); border: 1px solid rgba(var(--cr-d8bc78), 0.4); cursor: help;
+}
+.warhammer-dbc .fb-list { display: flex; flex-direction: column; }
+
+/* Строка Молитвы / Чуда */
+.warhammer-dbc .fb-row { border-bottom: 1px solid rgba(var(--cr-d8bc78), 0.1); }
+.warhammer-dbc .fb-row:last-child { border-bottom: 0; }
+.warhammer-dbc .fb-row > summary {
+  display: grid; grid-template-columns: 12px minmax(90px, auto) minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  padding: 5px 8px 5px 10px; cursor: pointer; list-style: none;
+}
+.warhammer-dbc .fb-row > summary::-webkit-details-marker { display: none; }
+.warhammer-dbc .fb-row > summary:hover { background: var(--fb-row); }
+.warhammer-dbc .fb-caret { font-size: calc(9px + var(--wfz, 0px)); color: var(--fb-gold-dim); transition: transform .12s; }
+.warhammer-dbc .fb-row[open] .fb-caret { transform: rotate(90deg); }
+.warhammer-dbc .fb-name { font-size: calc(13px + var(--wfz2, 0px)); font-weight: 600; color: var(--fb-gold-hi); }
+.warhammer-dbc .fb-short { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12px + var(--wfz, 0px)); color: var(--c-b9ab86); }
+.warhammer-dbc .fb-row[open] .fb-short { visibility: hidden; }
+.warhammer-dbc .fb-chips { display: flex; flex-wrap: nowrap; gap: 3px; min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, #000000 85%, transparent); }
+.warhammer-dbc .fb-chip { padding: 0 5px; font-size: calc(10.5px + var(--wfz, 0px)); line-height: 16px; color: var(--c-cdbb8d); border: 1px solid rgba(var(--cr-d8bc78), 0.22); background: rgba(0, 0, 0, 0.3); white-space: nowrap; }
+.warhammer-dbc .fb-act {
+  height: 22px; padding: 0 9px; font-size: calc(12px + var(--wfz, 0px)); white-space: nowrap;
+  color: var(--fb-gold-hi); background: rgba(var(--cr-d8bc78), 0.1);
+  border: 1px solid rgba(var(--cr-d8bc78), 0.4); border-radius: 2px;
+}
+.warhammer-dbc .fb-act:hover:not(:disabled) { background: rgba(var(--cr-d8bc78), 0.22); }
+.warhammer-dbc .fb-act.miracle { color: var(--c-fff1c6); border-color: rgba(var(--cr-f3dfaa), 0.6); background: rgba(var(--cr-a07828), 0.2); }
+.warhammer-dbc .fb-row.active > summary { background: rgba(var(--cr-467850), 0.18); box-shadow: inset 3px 0 0 var(--fb-ok); }
+.warhammer-dbc .fb-row.locked .fb-name { color: var(--c-a99a76); }
+.warhammer-dbc .fb-body { padding: 2px 12px 10px 30px; font-size: calc(13px + var(--wfz2, 0px)); line-height: 1.45; color: var(--c-ddd0ac); }
+.warhammer-dbc .fb-body p { margin: 4px 0; white-space: pre-line; overflow-wrap: anywhere; }
+.warhammer-dbc .fb-body blockquote { margin: 4px 0; padding: 0 0 0 8px; border-left: 2px solid var(--fb-gold-dim); font-style: italic; color: var(--c-c9b88a); }
+.warhammer-dbc .fb-lock { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: calc(12px + var(--wfz, 0px)); color: var(--c-d0948b); }
+.warhammer-dbc .fb-tools { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-top: 6px; }
+.warhammer-dbc .fb-src { margin-right: auto; font-size: calc(10.5px + var(--wfz, 0px)); color: var(--fb-gold-dim); }
+.warhammer-dbc .fb-tool {
+  height: 20px; padding: 0 7px; font-size: calc(11px + var(--wfz, 0px)); color: var(--fb-gold);
+  background: transparent; border: 1px solid rgba(var(--cr-d8bc78), 0.25); border-radius: 2px;
+}
+.warhammer-dbc .fb-tool:hover { color: var(--fb-gold-hi); border-color: var(--fb-gold); }
+.warhammer-dbc .fb-remove:hover { color: #ff9c90; border-color: var(--fb-red); }
+.warhammer-dbc .fb-empty { padding: 12px 14px; font-size: calc(12.5px + var(--wfz, 0px)); line-height: 1.45; color: var(--c-a9997a); }

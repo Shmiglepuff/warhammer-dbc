@@ -1,0 +1,252 @@
+// module/sheets/character/creation/gear-rules.mjs
+// Чистые правила стартового снаряжения: редкость, качество, фракционные и книжные ограничения.
+
+/** Встроенные модификации любой силовой брони (корбук, стр. 233). */
+export const POWER_ARMOUR_BUILT_INS = ["Термальная", "Герметизирующая Пена", "Сопла", "Охладитель"];
+
+/** Верхнеуровневые папки книг (organize.mjs), не влияющие на фракционные/книжные замки. */
+const BOOK_FOLDER_PREFIXES = new Set([
+  "корбук doombc",
+  "книга трона",
+  "liber noctis",
+  "книга пустоты",
+  "книга аэльдари",
+  "книга аэльдари: ответвления",
+  "книга аэльдари: техника",
+  "жабья книга псайкеров",
+  "doombc machines"
+]);
+
+/** Снимает ведущую папку книги из пути папок компендиума перед проверкой root/подпапок. */
+export function stripBookFolderPrefix(path) {
+  if (!Array.isArray(path) || !path.length) return [];
+  const head = String(path[0] || "").trim().toLowerCase();
+  return BOOK_FOLDER_PREFIXES.has(head) ? path.slice(1) : path;
+}
+
+/** Путь папок компендиума — основа фракционных ограничений свободной выдачи. */
+export function creationGearFolderPath(doc) {
+  if (Array.isArray(doc?.folder)) return doc.folder.map(String);
+  const path = [];
+  let folder = doc?.folder;
+  const seen = new Set();
+  while (folder && !seen.has(folder.id || folder._id || folder.name)) {
+    seen.add(folder.id || folder._id || folder.name);
+    if (folder.name) path.unshift(String(folder.name));
+    folder = folder.folder;
+  }
+  return path;
+}
+
+/**
+ * Реальная редкость предмета (R): у имплантов редкость исторически записана
+ * в начале description («R:2. ...» / «R 5. ...»), поэтому при отсутствии или
+ * нулевом availability у импланта извлекаем её из текста.
+ */
+export function creationGearRarity(doc) {
+  const sys = doc?.system || {};
+  const rawAvail = sys.availability ?? sys.rarity;
+  const hasNum = rawAvail !== undefined && rawAvail !== null && rawAvail !== "" && !Number.isNaN(Number(rawAvail));
+  const num = hasNum ? Number(rawAvail) : null;
+  const text = `${sys.description || ""}\n${sys.effect || ""}`;
+  const m = text.match(/(?:^|\n|\s)R\s*[: ]?\s*(-?\d+)\b/i);
+  const parsed = m ? Number(m[1]) : null;
+  if (doc?.type === "implant" && parsed != null && (num == null || (num === 0 && parsed !== 0))) return parsed;
+  if (num != null) return num;
+  return parsed ?? 0;
+}
+
+/**
+ * Разбирает составные условия редкости и качества вроде:
+ * «Кибернетики (до R2 Good.Q или до R1 Best.Q)» или «1 Мехадендрит (R3 или R2 Good.Q)».
+ */
+function parseTierQualities(label) {
+  const s = String(label || "");
+  if (!/\s+или\s+/i.test(s)) return null;
+  const inside = s.match(/\(([^)]+)\)/)?.[1] || s;
+  const parts = inside.split(/\s+или\s+/i).map(p => p.trim()).filter(Boolean);
+  if (parts.length < 2) return null;
+  const tiers = [];
+  for (const part of parts) {
+    const rm = part.match(/R\s*(-?\d+)/i);
+    if (!rm) return null;
+    const maxR = Number(rm[1]);
+    const quality = /best\.?q/i.test(part) ? "best" : /good\.?q/i.test(part) ? "good" : /poor\.?q/i.test(part) ? "poor" : "common";
+    tiers.push({ maxR, quality });
+  }
+  tiers.sort((a, b) => a.maxR - b.maxR);
+  return tiers;
+}
+
+/** Итоговое качество выдаваемого предмета с учётом составных ступеней (R1 Best / R2 Good). */
+export function resolveRequestQuality(req, itemRarity, slotIndex = 0) {
+  if (req?.tierQualities?.length) {
+    for (const t of req.tierQualities) if (itemRarity <= t.maxR) return t.quality;
+    return req.tierQualities.at(-1).quality;
+  }
+  if (req?.qualities?.length) return req.qualities[slotIndex] ?? req.quality ?? "common";
+  return req?.quality || "common";
+}
+
+/**
+ * Строка свободной выдачи → запрос. «5 элементов … до R1 (2 Good.Q, 1 Best.Q)» — это
+ * 1 Лучший, 2 Хороших и 2 Обычных предмета (а не все пять Лучших): качество по слотам.
+ * Составные условия («до R2 Good.Q или до R1 Best.Q») раскладываются в tierQualities.
+ */
+export function creationGearRequest(index, label, kind) {
+  const r = String(label);
+  const qty = Math.min(20, Number(r.match(/^\s*(\d+)/)?.[1] || 1));
+  const tierQualities = parseTierQualities(r);
+  const goodN = Number(r.match(/(\d+)\s*Good\.?Q/i)?.[1] || 0), bestN = Number(r.match(/(\d+)\s*Best\.?Q/i)?.[1] || 0);
+  const counted = !tierQualities && (goodN + bestN > 0);
+  const quality = tierQualities
+    ? tierQualities.at(-1).quality
+    : counted ? "common" : /best\.?q/i.test(r) ? "best" : /good\.?q/i.test(r) ? "good" : "common";
+  const qualities = counted ? Array.from({ length: qty }, (_, i) => i < bestN ? "best" : i < bestN + goodN ? "good" : "common") : null;
+  const rarity = tierQualities
+    ? Math.max(...tierQualities.map(t => t.maxR))
+    : (r.match(/R\s*(-?\d+)/i) ? Number(r.match(/R\s*(-?\d+)/i)[1]) : null);
+  return { index, label: r, kind, qty, rarity, quality, qualities, tierQualities };
+}
+
+/**
+ * Эффективная редкость предмета и фракционная принадлежность по книгам
+ * (Книга Аэльдари, стр. 133; Ответвления, стр. 110: +3 для не-эльдар на эльдарское/друкхарийское,
+ * +1 для эльдар на имперскую аугметику, +2 на имперскую пси-кибернетику).
+ */
+export function effectiveGearRarity(doc, context = {}, folderPath = creationGearFolderPath(doc)) {
+  const sys = doc?.system || {};
+  const base = creationGearRarity(doc);
+  const path = stripBookFolderPrefix(folderPath).map(s => String(s).toLowerCase());
+  const root = path[0] || "";
+  const pathJoined = path.join(" / ");
+  const itemName = String(doc?.name || "").toLowerCase();
+  const cat = String(sys.category || "").toLowerCase();
+
+  const contextText = [context.arch?.race, context.arch?.name, context.arch?.group,
+    context.race?.label, context.race?.name, context.past?.label, context.sub?.label].filter(Boolean).join(" ").toLowerCase();
+  const has = re => re.test(contextText);
+  const custodes = has(/custodes|кустод/);
+  const astartes = !!context.isAstartes || has(/astartes|астартес/);
+  const drukhari = has(/drukhari|друкхари/);
+  const harlequin = has(/harlequin|арлекин/);
+  const aeldari = !drukhari && !harlequin && has(/aeldari|eldar|эльдар|азуриан|ynnari|иннари|exodite|экзодит/);
+  const anyEldar = drukhari || harlequin || aeldari;
+  const align = String(context.align || "").toLowerCase();
+  const heretic = align === "heretic" || has(/хаос|еретик|варп-кузнец|темн[а-я]*\s+механик/);
+  const renegade = align === "renegade" || has(/ренегат|еретех/);
+  const chaos = heretic || renegade || has(/chaos/);
+  const imperial = !anyEldar && !heretic;
+  const mechanicus = !!context.arch?.isTechpriest || !!context.arch?.grantsImplants
+    || has(/механик|mechanic|техножрец|еретех|технодесант|варп-кузнец|магос/);
+  const skitarii = !!context.arch?.grantsWarPlate || has(/скитар|skitarii/);
+  const necrosmith = has(/некрокузнец|necrosmith/);
+  const psyker = !!context.arch?.isPsyker || has(/псайкер|колдун|чародей|библиар|провид|астропат/);
+
+  const itemDrukhari = root === "друкхари" || /друкхари/.test(pathJoined) || cat === "bioimplant";
+  const itemHarlequin = root === "арлекины" || /арлекин/.test(pathJoined);
+  const itemAeldari = !itemDrukhari && !itemHarlequin && (root === "азуриане" || root === "экзодиты" || /азуриан|экзодит|эльдар/.test(pathJoined));
+  const itemAnyEldar = itemDrukhari || itemHarlequin || itemAeldari;
+  const itemNecron = /гробнич|некрокузнец|некрон/.test(pathJoined) || cat === "necrodermal";
+  const itemCustodes = !!sys.auramite || /адептус кустодес|кустодес|аурамит/.test(`${pathJoined} ${itemName}`);
+  const itemAstartes = root === "астартес" || /астартес|\(легион\)|\bl\.\s|легиона\b/.test(`${pathJoined} ${itemName}`);
+  const itemSkitarii = cat === "skitarii" || /скитари/.test(`${pathJoined} ${itemName}`);
+  const itemMechanicus = ["mechanicus", "mechenergy", "mechfocus", "mechother", "mechadendrite"].includes(cat)
+    || /адептус механикус|кибернетика механикум|мехадендрит/.test(pathJoined);
+  const itemPsybernetic = cat === "psybernetic" || /псибернетик/.test(pathJoined);
+  const itemChaos = root === "хаос" || /демоническ/.test(pathJoined);
+
+  let shift = 0;
+  let reason = "";
+  if (!anyEldar && itemAnyEldar) {
+    shift = 3;
+    reason = "ксеноснаряжение +3";
+  } else if (anyEldar && !itemAnyEldar && doc?.type === "implant") {
+    shift = itemPsybernetic ? 2 : 1;
+    reason = itemPsybernetic ? "подгонка пси-кибернетики +2" : "подгонка аугметики +1";
+  }
+
+  return {
+    base, rarity: base + shift, shift, foreign: shift > 0, reason,
+    actor: { custodes, astartes, drukhari, harlequin, aeldari, anyEldar, chaos, heretic, renegade, imperial, mechanicus, skitarii, necrosmith, psyker, has },
+    item: { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemAnyEldar, itemNecron, itemCustodes, itemAstartes, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos }
+  };
+}
+
+/**
+ * Допустим ли предмет для конкретного свободного выбора архетипа или Очков Снаряжения.
+ * Учитывает реальную редкость R (вкл. импланты), фракцию, подкатегорию имплантов и ограничения комплектов.
+ */
+export function creationGearDocAllowed(doc, req, context = {}, folderPath = creationGearFolderPath(doc)) {
+  const sys = doc?.system || {};
+  const eff = effectiveGearRarity(doc, context, folderPath);
+  if (req.rarity != null && eff.rarity > req.rarity) return false;
+  if (req.kind === "melee" && sys.weaponClass !== "melee") return false;
+  if (req.kind === "ranged" && sys.weaponClass === "melee") return false;
+
+  const { custodes, astartes, drukhari, harlequin, aeldari, anyEldar, chaos, imperial, mechanicus, skitarii, necrosmith, psyker, has } = eff.actor;
+  const { path, root, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemNecron, itemCustodes, itemAstartes, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos } = eff.item;
+
+  // Строгие фракционные и орденские замки — чужие арсеналы не попадают в общий магазин.
+  if (itemCustodes && !custodes) return false;
+  if (itemAstartes && !astartes) return false;
+  if (itemNecron && !necrosmith) return false;
+  if (itemSkitarii && !skitarii) return false;
+  if (itemMechanicus && !mechanicus && !skitarii) return false;
+  if (itemDrukhari && !drukhari) return false;
+  if (itemHarlequin && !harlequin && !has(/ynnari|иннари/)) return false;
+  if (itemAeldari && !aeldari) return false;
+  if (itemChaos && !chaos) return false;
+
+  if (root === "имперское") {
+    if (!imperial) return false;
+    if (path.includes("адептус кустодес") && !custodes) return false;
+    if (path.includes("сёстры безмолвия") && !has(/безмолви|silent sister/)) return false;
+    if (path.includes("официо ассасинорум") && !has(/ассасин|assassin|callidus|eversor|vindicare|culexus/)) return false;
+    if (path.includes("адепта сороритас") && !has(/сороритас|сестр|sororitas/)) return false;
+    if (path.includes("адептус механикус") && !mechanicus && !skitarii) return false;
+  }
+  // Особые комплекты иногда лежат в общих папках брони/оружия — проверяем и имя.
+  if (/врантин/.test(itemName) && !has(/безмолви|silent sister/)) return false;
+  if (/саббат/.test(itemName) && !has(/сороритас|сестр|sororitas/)) return false;
+  if (/драконья чешуя/.test(itemName) && !mechanicus && !skitarii) return false;
+  if (/эгида|немезис/.test(itemName) && !has(/серые рыцари|серый рыцарь|grey knight/)) return false;
+
+  // Подкатегории имплантов: базовые органы Механикум выдаются трейтом автоматически,
+  // а запросы «Бионики» / «Мехадендрит» / «Кибернетики Механикум» фильтруются точно.
+  if (doc?.type === "implant" || req.kind === "implant") {
+    if (cat === "mechanicus") return false;
+    if (itemPsybernetic && !psyker && !has(/тёмн[а-я]*\s+механик|темн[а-я]*\s+механик/)) return false;
+    const lbl = String(req.label || "").toLowerCase();
+    if (/мехадендрит/.test(lbl)) {
+      if (cat !== "mechadendrite") return false;
+    } else if (/модул[а-я]*\s+кибернетик[а-я]*\s+скитари/.test(lbl)) {
+      if (cat !== "skitarii" || /war plate|боевые латы/.test(itemName)) return false;
+    } else if (/биоимплант/.test(lbl)) {
+      if (cat !== "bioimplant") return false;
+    } else if (/бионик/.test(lbl)) {
+      if (cat !== "bionic") return false;
+    } else if (/кибернетик[а-я]*\s+механикум/.test(lbl)) {
+      if (!["mechenergy", "mechfocus", "mechother", "mechadendrite"].includes(cat)) return false;
+    } else if (/кибернетик/.test(lbl)) {
+      const allowed = new Set(["bionic", "cybernetic"]);
+      if (mechanicus) ["mechenergy", "mechfocus", "mechother", "mechadendrite"].forEach(k => allowed.add(k));
+      if (skitarii) allowed.add("skitarii");
+      if (psyker) allowed.add("psybernetic");
+      if (!allowed.has(cat)) return false;
+      if (cat === "skitarii" && /war plate|боевые латы/.test(itemName)) return false;
+    } else if (anyEldar && !drukhari && cat === "bioimplant") {
+      return false;
+    }
+  }
+
+  if (req.kind === "armor") {
+    // Экзо-доспехи — отдельная техника/архетипная выдача, а не обычная броня.
+    if (path.includes("экзо-костюм")) return false;
+    if (/полный комплект/i.test(req.label || "")) {
+      const zones = ["body", "leftArm", "rightArm", "leftLeg", "rightLeg"];
+      if (!zones.every(k => Number(sys[k] || 0) > 0)) return false;
+    }
+  }
+  return true;
+}

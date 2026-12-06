@@ -1,0 +1,749 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     ЛИСТ КОРАБЛЯ — «ТАКТИЧЕСКИЙ МОСТИК» (shx)
+     Шапка: реликварий, опознание, состояние корпуса/щитов/экипажа — видно
+     с любой вкладки. Вкладки: Мостик · Бой · Узлы · (Ангар) · Экипаж · Трюм · Журнал.
+     Классы-«крючки» обработчиков (ship-*, cargo-*) прежние — см. ship-sheet.mjs.
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="warhammer-dbc shx">
+  {{#if setupWelcome}}
+  {{> "systems/warhammer-dbc/templates/actor/parts/setup-welcome.hbs"}}
+  {{else}}
+
+  <header class="shx-head">
+    <div class="shx-reliq"><img src="{{actor.img}}" data-edit="img" data-action="editImage" data-tooltip="Изображение корабля"/></div>
+
+    <div class="shx-idf">
+      <input class="shx-name" type="text" name="name" value="{{actor.name}}" placeholder="Название корабля"/>
+      <div class="shx-idgrid">
+        <label><span>Класс корпуса</span><input type="text" name="system.shipClass" value="{{system.shipClass}}" placeholder="напр. Иерихон"/></label>
+        <label><span>Тип</span>
+          <select name="system.shipType">
+            {{#each shipTypes as |l k|}}<option value="{{k}}" {{#if (eq @root.system.shipType k)}}selected{{/if}}>{{l}}</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Капитан</span><input type="text" name="system.captain" value="{{system.captain}}" placeholder="—"/></label>
+        <label><span>Происхождение</span><input type="text" name="system.origin" value="{{system.origin}}" placeholder="—"/></label>
+      </div>
+    </div>
+
+    <div class="shx-status">
+      <div class="shx-hi tone-{{shx.hi.tone}} {{#if halfWrecked}}wrecked{{/if}}">
+        <div class="shx-hi-h">
+          <span class="shx-k"><i class="fa-solid fa-shuttle-space"></i>Прочность корпуса</span>
+          <span class="shx-hi-v"><input type="number" name="system.hullIntegrity.value" value="{{system.hullIntegrity.value}}" min="0"/><small>/ {{shx.hi.max}}</small></span>
+        </div>
+        <div class="shx-segs" data-shx-hi data-tooltip="Прочность (HI). Колесо мыши — ±1">{{#each shx.hi.segs as |sg|}}<i class="{{#if sg.on}}on{{/if}}"></i>{{/each}}</div>
+      </div>
+      <div class="shx-defrow">
+        <div class="shx-vs {{#if shx.vs.down}}down{{/if}}" data-shx-shields
+             data-tooltip="Пустотные щиты {{shx.vs.now}}/{{shx.vs.base}}. Клик — {{#if shx.vs.down}}восстановить{{else}}схлопнуть{{/if}}">
+          <span class="shx-k">VS</span>
+          {{#if shx.vs.pips.length}}<span class="shx-vs-pips">{{#each shx.vs.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}</span>
+          {{else}}<span class="shx-none">нет</span>{{/if}}
+        </div>
+        <div class="shx-mini" data-tooltip="Броня"><small>ARM</small><b>{{derived.chars.armour}}</b></div>
+        <div class="shx-mini" data-tooltip="Класс турелей"><small>TR</small><b>{{derived.chars.turretRating}}</b></div>
+      </div>
+      <div class="shx-crewmini">
+        <div class="tone-{{shx.crew.cpTone}}" data-tooltip="Численность экипажа (% от полного)"><small>CP</small><span class="shx-bar"><i style="width:{{shx.crew.cpPct}}%"></i></span><b>{{shx.crew.cp}}</b></div>
+        <div class="tone-{{shx.crew.cmTone}}" data-tooltip="Мораль экипажа {{shx.crew.cm}}/{{shx.crew.cmMax}}"><small>CM</small><span class="shx-bar"><i style="width:{{shx.crew.cmPct}}%"></i></span><b>{{shx.crew.cm}}</b></div>
+      </div>
+    </div>
+  </header>
+
+  {{#if shx.alerts.length}}
+  <div class="shx-alerts">
+    {{#each shx.alerts as |a|}}<span class="shx-alert {{a.cls}}" {{#if a.tip}}data-tooltip="{{a.tip}}"{{/if}}><i class="fa-solid {{a.icon}}"></i>{{a.text}}</span>{{/each}}
+  </div>
+  {{/if}}
+
+  <nav class="sheet-tabs ship-tabs tabs" data-group="primary">
+    <a class="item" data-tab="overview" data-tooltip="Мостик"><i class="wh-gi gi-watchtower" aria-hidden="true"></i><span>МОСТИК</span></a>
+    <a class="item" data-tab="combat" data-tooltip="Бой"><i class="wh-gi gi-crosshair" aria-hidden="true"></i><span>БОЙ</span></a>
+    <a class="item" data-tab="components" data-tooltip="Узлы"><i class="wh-gi gi-microchip" aria-hidden="true"></i><span>УЗЛЫ</span></a>
+    {{#if hasHangar}}<a class="item" data-tab="hangar" data-tooltip="Ангар"><i class="wh-gi gi-starfighter" aria-hidden="true"></i><span>АНГАР</span></a>{{/if}}
+    <a class="item" data-tab="crew" data-tooltip="Экипаж"><i class="wh-gi gi-two-shadows" aria-hidden="true"></i><span>ЭКИПАЖ</span></a>
+    <a class="item" data-tab="cargo" data-tooltip="Трюм"><i class="wh-gi gi-cargo-crate" aria-hidden="true"></i><span>ТРЮМ</span></a>
+    <a class="item" data-tab="notes" data-tooltip="Журнал"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЖУРНАЛ</span></a>
+  </nav>
+
+  <section class="sheet-body">
+
+    {{!-- ═════════════ МОСТИК ═════════════ --}}
+    <div class="tab ship-tab" data-tab="overview" data-group="primary">
+      <div class="shx-bridge">
+
+        <section class="shx-panel shx-schem-panel">
+          <header class="shx-ph"><i class="fa-solid fa-satellite"></i><span>Схема</span><em>{{#if derived.hullName}}{{derived.hullName}}{{else}}корпус не установлен{{/if}}</em></header>
+          <div class="shx-schem">
+            {{!-- Луч радара — отдельный HTML-слой: крутит компоновщик, SVG со схемой не перерисовывается. --}}
+            <div class="shx-sweep-wrap" aria-hidden="true"><i class="shx-sweep"></i></div>
+            <svg class="shx-schem-svg" viewBox="-50 -20 220 290" aria-hidden="true">
+              <defs>
+                <linearGradient id="shxHull" x1="0" x2="1"><stop offset="0" class="h-a"/><stop offset=".5" class="h-b"/><stop offset="1" class="h-a"/></linearGradient>
+                <linearGradient id="shxSweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="s-0"/><stop offset="1" class="s-1"/></linearGradient>
+              </defs>
+              {{!-- Радар: кольца дальности, перекрестье, вращающийся луч (только transform) --}}
+              <g class="radar">
+                <circle cx="60" cy="125" r="48"/><circle cx="60" cy="125" r="96"/><circle cx="60" cy="125" r="144"/>
+                <path d="M60 -20 V270 M-50 125 H170 M-12 53 L132 197 M132 53 L-12 197"/>
+                              </g>
+              {{!-- Секторы огня --}}
+              <path class="z z-prow {{#if shx.arcs.prow.has}}on{{/if}}" d="M60 14 L5 -20 L115 -20 Z"/>
+              <path class="z z-port {{#if shx.arcs.port.has}}on{{/if}}" d="M38 118 L-50 52 L-50 184 Z"/>
+              <path class="z z-star {{#if shx.arcs.star.has}}on{{/if}}" d="M82 118 L170 52 L170 184 Z"/>
+              <circle class="z z-dorsal {{#if shx.arcs.dorsal.has}}on{{/if}}" cx="60" cy="112" r="40"/>
+              <ellipse class="z z-keel {{#if shx.arcs.keel.has}}on{{/if}}" cx="60" cy="150" rx="50" ry="110"/>
+              {{!-- Корпус (вид сверху, нос вверх): модель корабля или условный силуэт --}}
+              {{#if shx.schemImg}}
+              <image class="hull-img" href="{{shx.schemImg.src}}" x="{{shx.schemImg.x}}" y="{{shx.schemImg.y}}" width="{{shx.schemImg.w}}" height="{{shx.schemImg.h}}" preserveAspectRatio="xMidYMid meet"/>
+              {{else}}
+              <path class="hull" d="M60 6 L71 34 L73 62 L83 72 L83 150 L91 168 L91 200 L80 214 L78 236 L42 236 L40 214 L29 200 L29 168 L37 150 L37 72 L47 62 L49 34 Z"/>
+              <path class="rib" d="M49 62 H71 M43 90 H77 M43 120 H77 M43 150 H77 M37 185 H83"/>
+              <path class="rib" d="M60 14 V230"/>
+              <rect class="tower" x="50" y="172" width="20" height="28" rx="2"/>
+              <circle class="mount" cx="60" cy="112" r="6"/>
+              <rect class="eng" x="45" y="236" width="8" height="10"/><rect class="eng" x="56" y="236" width="8" height="12"/><rect class="eng" x="67" y="236" width="8" height="10"/>
+              {{/if}}
+            </svg>
+            {{#each shx.arcs as |a k|}}
+            <button type="button" class="shx-arc arc-{{k}} {{#if a.has}}has{{/if}} {{#if a.over}}over{{/if}}" data-arc-go="{{k}}"
+                    data-tooltip="{{a.label}}: {{a.used}} из {{a.max}}{{#if a.names}} — {{a.names}}{{/if}}">
+              <b>{{a.abbr}}</b><span>{{a.used}}/{{a.max}}</span>
+            </button>
+            {{/each}}
+          </div>
+          <div class="shx-schem-foot">
+            <span data-tooltip="Поворот"><small>Поворот</small><b>{{derived.turnArc}}</b></span>
+            <span data-tooltip="Орудийная оснащённость корпуса"><small>WC</small><b>{{derived.weaponCapacity}}</b></span>
+          </div>
+          <label class="shx-model-pick" data-tooltip="Вид корабля на схемах и токене. «Авто» — по корпусу">
+            <small>Модель</small>
+            <select name="system.shipModel">
+              <option value="auto" {{#if (eq shx.modelChoice "auto")}}selected{{/if}}>Авто{{#if shx.blueprint.model}} — {{shx.blueprint.model.label}}{{/if}}</option>
+              {{#each shx.blueprint.modelGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.list as |m|}}<option value="{{m.key}}" {{#if (eq @root.shx.modelChoice m.key)}}selected{{/if}}>{{m.label}}</option>{{/each}}</optgroup>{{/each}}
+              <option value="none" {{#if (eq shx.modelChoice "none")}}selected{{/if}}>Без модели (силуэт)</option>
+            </select>
+          </label>
+        </section>
+
+        <div class="shx-bridge-main brx">
+          {{!-- ── Тактика: ходовые характеристики и боевые действия ── --}}
+          <section class="shx-panel brx-tac">
+            <header class="shx-ph"><i class="wh-gi gi-crosshair"></i><span>Тактика</span><em>поворот {{derived.turnArc}} · WC {{derived.weaponCapacity}}</em></header>
+            <div class="brx-chars">
+              {{#each shipChars as |def key|}}
+              <div class="brx-char c-{{key}}" data-tooltip="{{def.label}}"><small>{{def.abbr}}</small><b>{{lookup @root.derived.chars key}}</b><span>{{def.label}}</span></div>
+              {{/each}}
+            </div>
+            <div class="brx-acts">
+              <button type="button" class="ship-init-roll" data-tooltip="Инициатива: 1d10 + DT"><i class="wh-gi gi-d10"></i><span>Инициатива</span></button>
+              <button type="button" class="ship-salvo-roll" data-tooltip="Залп всех макробатарей дуги"><i class="wh-gi gi-bright-explosion"></i><span>Залп</span></button>
+              <button type="button" class="ship-ram-roll" data-tooltip="Таран"><i class="wh-gi gi-rocket"></i><span>Таран</span></button>
+              <button type="button" class="ship-board-roll" data-tooltip="Абордаж"><i class="wh-gi gi-two-shadows"></i><span>Абордаж</span></button>
+              <button type="button" class="ship-turret-roll" data-tooltip="Турели — защита от торпед и малых судов"><i class="wh-gi gi-checked-shield"></i><span>Турели</span></button>
+              <button type="button" class="ship-crit-roll bad" data-tooltip="Бросок по таблице критических попаданий"><i class="wh-gi gi-explosion-rays"></i><span>Крит</span></button>
+            </div>
+          </section>
+
+          {{!-- ── Батареи: все орудия по дугам, огонь прямо с мостика ── --}}
+          <section class="shx-panel brx-guns">
+            <header class="shx-ph"><i class="wh-gi gi-bright-explosion"></i><span>Батареи</span><em>{{bridge.gunsReady}} к бою{{#if bridge.gunsDown}} · {{bridge.gunsDown}} не работает{{/if}}</em></header>
+            {{#each bridge.arcs as |g|}}
+            <div class="brx-arc">
+              <span class="brx-arc-tag" data-tooltip="{{g.label}}">{{g.abbr}}</span>
+              <div class="brx-arc-list">
+                {{#each g.guns as |w|}}
+                <div class="brx-gun {{#if w.damaged}}down{{/if}}" data-item-id="{{w.id}}">
+                  <i class="fa-solid {{w.wIcon}} brx-gun-ic"></i>
+                  <span class="brx-gun-n"><b>{{w.name}}</b><small>{{w.wType}}{{#if w.qualityLabel}} · {{w.qualityLabel}}{{/if}}</small></span>
+                  <span class="brx-gun-s"><i data-tooltip="Сила">S{{w.strength}}</i><i data-tooltip="Урон">{{w.damage}}</i><i data-tooltip="Крит">к{{w.crit}}</i><i data-tooltip="Дальность">{{w.range}} ПЕ</i>{{#if w.bsBonus}}<i class="good" data-tooltip="Целеуказатель">+{{w.bsBonus}} BS</i>{{/if}}</span>
+                  <button type="button" class="ship-fire-weapon {{#if w.damaged}}dis{{/if}}" data-item-id="{{w.id}}" {{#if w.damaged}}disabled data-tooltip="Узел не работает"{{else}}data-tooltip="Огонь"{{/if}}><i class="wh-gi gi-crosshair"></i>Огонь</button>
+                </div>
+                {{/each}}
+              </div>
+            </div>
+            {{else}}<div class="shx-empty">Орудий нет — установите их на «Верфи» (вкладка «Узлы»).</div>{{/each}}
+          </section>
+
+          <div class="brx-row">
+            {{!-- ── Готовность ── --}}
+            <section class="shx-panel brx-ready {{#if bridge.ok}}ok{{/if}}">
+              <header class="shx-ph"><i class="wh-gi gi-hazard-sign"></i><span>Готовность</span><em>{{#if bridge.ok}}корабль в строю{{else}}{{bridge.issues}} замечаний{{/if}}</em></header>
+              {{#each shx.alerts as |a|}}<div class="brx-alert {{a.cls}}" {{#if a.tip}}data-tooltip="{{a.tip}}"{{/if}}><i class="fa-solid {{a.icon}}"></i>{{a.text}}</div>{{/each}}
+              {{#each bridge.downNodes as |n|}}<a class="brx-alert node" data-yd-goto="{{n.id}}" data-tooltip="Открыть на верфи"><i class="wh-gi gi-{{n.gi}}"></i>{{n.name}} <em>{{n.state}}</em></a>{{/each}}
+              {{#if bridge.ok}}<div class="brx-okmsg"><i class="wh-gi gi-checked-shield"></i>Все узлы исправны, бюджеты сходятся.</div>{{/if}}
+            </section>
+
+            {{!-- ── Осквернение (компактно) ── --}}
+            <section class="shx-panel shx-defile brx-defile {{#if derived.defilement.isDaemon}}daemon{{/if}}">
+              <header class="shx-ph"><i class="wh-gi gi-evil-book"></i><span>Осквернение</span>
+                <em>{{#if derived.defilement.nextDp}}порог {{derived.defilement.nextDp}} DP{{else}}все пороги пройдены{{/if}}</em>
+                <button type="button" class="ship-roll-distortion shx-hbtn warp"><i class="wh-gi gi-vortex"></i>Искажение</button>
+              </header>
+              <div class="shx-defile-row">
+                <label class="shx-dp"><span>DP</span><input type="number" name="system.defilement" value="{{system.defilement}}" min="0"/></label>
+                <label class="shx-fld grow"><span>Порог для броска</span><select class="ship-distort-threshold">{{{defileThresholdOptions}}}</select></label>
+              </div>
+              <div class="shx-dpgauge {{#if shx.dp.daemon}}daemon{{/if}}" data-tooltip="Осквернение {{system.defilement}} DP из 100">
+                <i class="shx-dpfill" style="width:{{shx.dp.pct}}%"></i>
+                {{#each shx.dp.ticks as |t|}}<span class="shx-dptick {{#if t.on}}on{{/if}}" style="left:{{t.at}}%" data-tooltip="{{t.name}} — {{t.at}} DP"><b>{{t.at}}</b></span>{{/each}}
+              </div>
+              <label class="shx-check"><input type="checkbox" name="system.crewIsChaos" {{#if system.crewIsChaos}}checked{{/if}}/><span>Экипаж — хаоситы</span></label>
+              {{#if derived.defilement.isDaemon}}<div class="shx-warn">100+ DP — ДЕМОНИЧЕСКИЙ КОРАБЛЬ: Поле Геллера не работает, у судна свой непокорный разум.</div>{{/if}}
+            </section>
+          </div>
+
+          {{!-- ── Командный состав ── --}}
+          <section class="shx-panel">
+            <header class="shx-ph"><i class="wh-gi gi-crown"></i><span>Командный состав</span><em>{{shx.officersFilled}} из {{officers.length}} должностей</em></header>
+            <div class="shx-brief">
+              {{#each officers as |o|}}{{#if o.occupied}}
+              <div class="shx-brief-o" data-uuid="{{o.uuid}}">
+                <img class="ship-officer-open" src="{{o.img}}" alt="" data-tooltip="Открыть лист"/>
+                <div><small>{{o.title}}</small><b class="ship-officer-open">{{o.name}}</b></div>
+              </div>
+              {{/if}}{{else}}
+              <div class="shx-empty">Должностей нет — назначьте офицеров на вкладке «Экипаж».</div>
+              {{/each}}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    {{!-- ═════════════ БОЙ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="combat" data-group="primary">
+
+      <div class="shx-deck">
+        <button type="button" class="ship-salvo-roll shx-act"><i class="fa-solid fa-burst"></i><b>Залп</b><small>макробатареи</small></button>
+        <button type="button" class="ship-ram-roll shx-act"><i class="fa-solid fa-angles-up"></i><b>Таран</b><small>Pilot + MN</small></button>
+        <button type="button" class="ship-board-roll shx-act"><i class="fa-solid fa-people-arrows"></i><b>Абордаж</b><small>CP · HI · TR</small></button>
+        <button type="button" class="ship-turret-roll shx-act"><i class="fa-solid fa-shield-halved"></i><b>Турели</b><small>BS + 5×TR</small></button>
+        <button type="button" class="ship-crit-roll shx-act crit"><i class="fa-solid fa-explosion"></i><b>Крит</b><small>таблица</small></button>
+        <button type="button" class="ship-bomber-roll shx-act craft"><i class="fa-solid fa-bomb"></i><b>Бомбардировщики</b><small>Command + CR</small></button>
+        <button type="button" class="ship-assault-roll shx-act craft"><i class="fa-solid fa-anchor"></i><b>Штурм. лодки</b><small>Command + CR</small></button>
+        <button type="button" class="ship-fighter-roll shx-act craft"><i class="fa-solid fa-jet-fighter"></i><b>Истребители</b><small>встречный</small></button>
+        <button type="button" class="ship-init-roll shx-act"><i class="fa-solid fa-dice-d20"></i><b>Инициатива</b><small>1d10 + DT</small></button>
+        <label class="shx-act shx-vs-toggle {{#if system.voidShieldsDown}}on{{/if}}" data-tooltip="Пустотные щиты схлопнуты — VS = 0 до восстановления">
+          <input type="checkbox" name="system.voidShieldsDown" {{#if system.voidShieldsDown}}checked{{/if}}/>
+          <i class="fa-solid fa-shield-virus"></i><b>{{#if system.voidShieldsDown}}Щиты пали{{else}}Щиты держат{{/if}}</b><small>VS {{shx.vs.now}}/{{shx.vs.base}}</small>
+        </label>
+      </div>
+
+      {{#if halfWrecked}}<div class="shx-warn"><i class="fa-solid fa-skull"></i> ПОЛУРАЗРУШЕН (Прочность 0): −10 к MN и DT, SPD вдвое, S всех орудий вдвое (округление вверх). Любое пробивающее броню попадание = Критическое (эффект = пробившему урону, 1–11).</div>{{/if}}
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-crosshairs"></i><span>Орудия</span>
+          <em>{{#if derived.aimer}}целеуказатель +{{derived.aimer}} к BS{{else}}по позициям оснащённости{{/if}}</em>
+          <button type="button" class="ship-library-component shx-hbtn"><i class="fa-solid fa-book-open"></i>библиотека</button>
+          <button type="button" class="ship-create-component shx-hbtn" data-tooltip="Создать пустой узел"><i class="fa-solid fa-plus"></i>свой узел</button>
+        </header>
+        {{#if wc.unassigned}}<div class="shx-warn sm">Орудий без позиции: <b>{{wc.unassigned}}</b> — выберите позицию в строке орудия.</div>{{/if}}
+        {{#if wc.over}}<div class="shx-warn sm">Превышена оснащённость по некоторым позициям — корпус не вмещает столько орудий.</div>{{/if}}
+
+        {{#each shx.weaponGroups as |g|}}
+        <div class="shx-arcsec {{#if g.over}}over{{/if}} {{#if g.loose}}loose{{/if}}" data-arc="{{g.key}}">
+          <div class="shx-arch">
+            <b class="shx-arc-abbr">{{g.abbr}}</b><span>{{g.label}}</span>
+            {{#if g.pips.length}}<span class="shx-pips">{{#each g.pips as |p|}}<i class="{{#if p.on}}on{{/if}} {{#if p.over}}over{{/if}}"></i>{{/each}}</span>{{/if}}
+            {{#unless g.loose}}<em>{{g.used}} / {{g.max}}</em>{{/unless}}
+          </div>
+          {{#each g.weapons as |w|}}
+          <div class="shx-gun ship-comp-row gun-{{w.wKey}} {{#if w.damaged}}comp-damaged{{/if}}" data-item-id="{{w.id}}">
+            <div class="shx-gun-ic"><i class="fa-solid {{w.wIcon}}"></i></div>
+            <div class="shx-gun-main">
+              <a class="ship-comp-open shx-gun-name" data-tooltip="Открыть лист орудия">{{w.name}}</a>
+              <div class="shx-gun-sub"><span class="shx-tag">{{w.wType}}</span>{{#if w.qualityLabel}}<span class="shx-tag">{{w.qualityLabel}}</span>{{/if}}{{#if w.props}}<span class="shx-gun-props" data-tooltip="{{w.props}}">{{w.props}}</span>{{/if}}</div>
+            </div>
+            <div class="shx-gun-stats">
+              <span data-tooltip="Сила — макс. попаданий"><small>S</small><b>{{w.strength}}</b></span>
+              <span data-tooltip="Урон"><small>Урон</small><b>{{w.damage}}</b></span>
+              <span data-tooltip="Крит"><small>Крит</small><b>{{w.crit}}</b></span>
+              <span data-tooltip="Дальность, ПЕ"><small>Дальн.</small><b>{{w.range}}</b></span>
+              <span data-tooltip="Бонус к BS (целеуказатель)"><small>BS</small><b>{{#if w.bsBonus}}+{{w.bsBonus}}{{else}}—{{/if}}</b></span>
+            </div>
+            <select class="ship-arc-select" data-item-id="{{w.id}}" data-tooltip="Позиция орудия (оснащённость)">
+              <option value="" {{#unless w.arcKey}}selected{{/unless}}>— позиция —</option>
+              {{#each @root.shipArcs as |l k|}}<option value="{{k}}" {{#if (eq w.arcKey k)}}selected{{/if}}>{{l}}</option>{{/each}}
+            </select>
+            {{#if w.damaged}}<span class="shx-gun-down"><i class="fa-solid fa-triangle-exclamation"></i>Не работает</span>
+            {{else}}<button type="button" class="ship-fire-weapon shx-fire" data-item-id="{{w.id}}"><i class="fa-solid fa-crosshairs"></i>Огонь</button>{{/if}}
+          </div>
+          {{else}}
+          <div class="shx-slot-empty">Свободно позиций: {{g.max}} — назначьте орудию эту позицию.</div>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="shx-empty">Орудий нет. Добавьте узел типа «Орудие» (макробатарея/лэнс/нова/торпеды/ангар) и задайте Силу/Урон/Крит/Дальность на его листе.</div>
+        {{/each}}
+        <details class="shx-help"><summary>Как считается стрельба</summary>«Огонь» открывает лист стрельбы: BS канонира, прицел, дальность, щиты/броня цели — попадания, урон, броня, щиты и крит считаются автоматически. Урон применяется к выбранному токену-кораблю кнопкой в чате. Правый клик по орудию — редактировать/удалить.</details>
+      </section>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-rocket"></i><span>Торпеды</span><em>боезапас</em>
+          <button type="button" class="ship-create-torpedo shx-hbtn"><i class="fa-solid fa-plus"></i>торпеда</button>
+        </header>
+        {{#if torpedoes.length}}
+        <div class="shx-torps">
+          {{#each torpedoes as |t|}}
+          <div class="shx-torp torpedo-row {{#if (lt t.quantity 1)}}comp-damaged{{/if}}" data-item-id="{{t.id}}">
+            <i class="fa-solid fa-rocket"></i>
+            <div class="shx-torp-main"><a class="ship-torpedo-open shx-gun-name">{{t.name}}</a><small>{{t.label}}</small></div>
+            <span data-tooltip="Урон"><small>Урон</small><b>{{t.dmg}}</b></span>
+            <span data-tooltip="Крит"><small>Крит</small><b>{{#if t.crit}}{{t.crit}}+{{else}}—{{/if}}</b></span>
+            <span data-tooltip="Наведение к BS"><small>Навед.</small><b>+{{t.navTR}}</b></span>
+            <span class="qty" data-tooltip="Остаток"><small>Запас</small><b>{{t.quantity}}</b></span>
+          </div>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="shx-empty">Торпед нет. «+ торпеда» — собрать торпеду (боеголовка + система наведения) и задать количество.</div>
+        {{/if}}
+      </section>
+
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-book-open"></i><span>Мостик: Манёвры и Действия</span>
+          <button type="button" class="ship-orbital-bombard shx-hbtn" data-tooltip="Орбитальный обстрел планеты (Книга Битв, стр. 15, 19)"><i class="fa-solid fa-meteor"></i>Орбитальный обстрел</button>
+        </header>
+        <details class="shx-ref"><summary>Манёвры (кликабельные броски)</summary>
+          {{#each shipManeuvers as |m|}}<div class="shx-ref-row"><b><a class="ship-bridge-roll" data-kind="maneuver" data-key="{{m.key}}" data-tooltip="Выполнить манёвр">{{m.name}}</a></b><em>{{m.test}}</em><span>{{m.desc}}</span></div>{{/each}}
+        </details>
+        <details class="shx-ref"><summary>Длительные действия (кликабельные броски)</summary>
+          {{#each shipLongActions as |a|}}<div class="shx-ref-row"><b><a class="ship-bridge-roll" data-kind="action" data-key="{{a.key}}" data-tooltip="Выполнить действие мостика">{{a.name}}</a></b><em>{{a.test}}</em><span>{{a.desc}}</span></div>{{/each}}
+        </details>
+        <details class="shx-ref"><summary>Состояния узлов и уничтожение</summary>
+          {{#each nodeStates as |n|}}<div class="shx-ref-row two"><b>{{n.name}}</b><span>{{n.desc}}</span></div>{{/each}}
+          <div class="shx-ref-row two"><b>Прочность 0</b><span>Полуразрушен. Любое пробившее броню/крит-орудие попадание = Крит; эффект = пробившему урону (1–11).</span></div>
+          <div class="shx-ref-row two"><b>Упрощение для НИП</b><span>(опц.) При Прочности 0: крит 1–9 — бесполезный остов; 10–12 — катастрофический взрыв.</span></div>
+          <div class="shx-ref-row two"><b>Наведение торпед</b><span>{{#each torpedoNav as |t|}}{{t.label}} (TR {{t.tr}}, R {{t.r}}){{#unless @last}}; {{/unless}}{{/each}}</span></div>
+        </details>
+        <details class="shx-ref"><summary>Малые суда и турели</summary>
+          <div class="shx-ref-text">Турели: защита от торпед/малых судов (BS + 5×TR). Запуск бомбардировщиков/лодок: Command + CR, цель защищается турелями. Бой истребителей: встречный Command + CR. Профили МЛА — в компендиуме «Малые суда».</div>
+        </details>
+      </section>
+    </div>
+
+    {{!-- ═════════════ УЗЛЫ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="components" data-group="primary">
+      {{#with shx.blueprint as |bp|}}
+      <div class="shx-budgets slim">
+        {{#each @root.shx.budgets as |b|}}
+        <div class="shx-budget {{#if b.over}}over{{/if}}">
+          <div class="shx-budget-h"><i class="fa-solid {{b.icon}}"></i><span>{{b.label}}</span><b>{{b.used}}<small>/{{b.max}}</small></b></div>
+          <div class="shx-meter"><i style="width:{{b.pct}}%"></i></div>
+        </div>
+        {{/each}}
+      </div>
+
+      <div class="yd">
+        {{!-- ── Гнёзда ── --}}
+        <div class="yd-slots">
+          <div class="yd-g">
+            <div class="yd-gh"><i class="wh-gi gi-space-shuttle"></i>Корпус</div>
+            {{#if bp.hull}}
+            <a class="yd-slot hull {{#if bp.hull.sel}}sel{{/if}}" data-yd-node="{{bp.hull.id}}"><i class="wh-gi gi-space-shuttle"></i><span><b>{{bp.hull.name}}</b><small>{{#if bp.model}}{{bp.model.label}}{{else}}модель не выбрана{{/if}}</small></span></a>
+            {{else}}
+            <a class="yd-slot empty {{#if (eq @root.shx.ydSelKind 'hull')}}sel{{/if}}" data-yd-slot="hull"><i class="wh-gi gi-space-shuttle"></i><span><b>Корпус не установлен</b><small>выбрать корпус</small></span></a>
+            {{/if}}
+          </div>
+
+          <div class="yd-g">
+            <div class="yd-gh"><i class="wh-gi gi-checked-shield"></i>Обязательные</div>
+            {{#each bp.essential as |e|}}
+              {{#each e.items as |n|}}
+              <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.kindLabel}}</small><b>{{n.name}}</b></span>{{#if n.down}}<i class="fa-solid fa-triangle-exclamation yd-warn"></i>{{/if}}</a>
+              {{else}}
+              <a class="yd-slot empty {{#if e.sel}}sel{{/if}}" data-yd-slot="{{e.kind}}"><b class="yd-n">+</b><i class="wh-gi gi-{{e.gi}}"></i><span><small>не установлен</small><b>{{e.label}}</b></span></a>
+              {{/each}}
+            {{/each}}
+          </div>
+
+          <div class="yd-g">
+            <div class="yd-gh"><i class="wh-gi gi-crosshair"></i>Орудия <em>по дугам корпуса</em></div>
+            {{#each bp.weapons as |g|}}
+            <div class="yd-arc {{#if g.over}}over{{/if}}"><span class="yd-arc-h"><b>{{g.abbr}}</b>{{g.label}}<em>{{g.items.length}}/{{g.max}}</em></span>
+              {{#each g.items as |n|}}
+              <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><b>{{n.name}}</b></span></a>
+              {{/each}}
+              {{#each g.free}}
+              <a class="yd-slot empty {{#if g.sel}}sel{{/if}}" data-yd-slot="weapon" data-arc="{{g.arc}}"><b class="yd-n">+</b><i class="wh-gi gi-crosshair"></i><span><b>Свободное место</b></span></a>
+              {{/each}}
+            </div>
+            {{else}}<div class="yd-none">У корпуса нет орудийных мест.</div>{{/each}}
+            {{#each bp.loose as |n|}}
+            <a class="yd-slot {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>без позиции</small><b>{{n.name}}</b></span></a>
+            {{/each}}
+          </div>
+
+          <div class="yd-g">
+            <div class="yd-gh"><i class="wh-gi gi-spanner"></i>Улучшения и отсеки</div>
+            {{#each bp.extras as |n|}}
+            <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.kindLabel}}</small><b>{{n.name}}</b></span></a>
+            {{/each}}
+            <a class="yd-slot empty {{#if (eq @root.shx.ydSelKind 'supplemental')}}sel{{/if}}" data-yd-slot="supplemental"><b class="yd-n">+</b><i class="wh-gi gi-spanner"></i><span><b>Добавить улучшение</b></span></a>
+            <a class="yd-slot empty {{#if (eq @root.shx.ydSelKind 'hold')}}sel{{/if}}" data-yd-slot="hold"><b class="yd-n">+</b><i class="wh-gi gi-cargo-crate"></i><span><b>Добавить трюм / отсек</b></span></a>
+          </div>
+        </div>
+
+        {{!-- ── Корабль ── --}}
+        <div class="yd-ship-wrap">
+          <div class="shx-bp-ship yd-ship" style="aspect-ratio:{{bp.aspect}}">
+            <div class="shx-bp-grid"></div>
+            {{#if bp.model}}<img class="shx-bp-img" src="{{bp.model.src}}" alt=""/>{{else}}<div class="shx-bp-noimg">Модель не выбрана — выберите её на «Мостике»</div>{{/if}}
+            {{#each bp.pins as |n|}}
+            <div class="yd-pin" style="left:{{n.x}}%;top:{{n.y}}%">
+              <button type="button" class="yd-mark k-{{n.kind}} {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"
+                data-tooltip="{{n.n}}. {{n.name}} — {{n.kindLabel}}{{#if n.down}} (не работает){{/if}}"><i class="wh-gi gi-{{n.gi}}"></i><b>{{n.n}}</b></button>
+            </div>
+            {{/each}}
+            {{#each bp.emptyPins as |e|}}
+            <div class="yd-pin" style="left:{{e.x}}%;top:{{e.y}}%">
+              <button type="button" class="yd-mark empty {{#if e.sel}}sel{{/if}}" data-yd-slot="{{e.kind}}" data-tooltip="Пустое гнездо: {{e.label}}"><i class="wh-gi gi-{{e.gi}}"></i></button>
+            </div>
+            {{/each}}
+          </div>
+        </div>
+
+        {{!-- ── Инспектор ── --}}
+        <aside class="yd-insp">
+          {{#if bp.insp}}{{#with bp.insp as |i|}}
+          {{#if (eq i.t "node")}}
+          <header class="yd-ih"><i class="wh-gi gi-{{i.gi}}"></i><div><small>{{i.kindLabel}}{{#if i.n}} · №{{i.n}}{{/if}}</small><b>{{i.name}}</b></div></header>
+          {{#if i.hull}}
+          <div class="yd-stats">
+            <span><small>Пространство</small><b>{{i.hull.space}}</b></span><span><small>Выработка</small><b>{{i.hull.power}}</b></span>
+            <span><small>Прочность</small><b>{{i.hull.hi}}</b></span><span><small>Поворот</small><b>{{i.hull.turn}}</b></span>
+          </div>
+          <div class="yd-line"><small>Орудийные места</small><b>{{i.hull.wc}}</b></div>
+          {{else}}
+          <div class="yd-stats">
+            <span class="{{#if (lt i.power 0)}}gen{{else if (gt i.power 0)}}use{{/if}}"><small>Энергия · {{i.powerMode}}</small><b>{{i.power}}</b></span>
+            <span><small>Пространство</small><b>{{i.space}}</b></span><span><small>Очки корабля</small><b>{{i.sp}}</b></span>
+            <span><small>Качество</small><b>{{i.qualityLabel}}</b></span>
+          </div>
+          {{/if}}
+          {{#if i.weapon}}
+          <div class="yd-gun">
+            <div class="yd-stats four"><span><small>S</small><b>{{i.weapon.s}}</b></span><span><small>Урон</small><b>{{i.weapon.dmg}}</b></span><span><small>Крит</small><b>{{i.weapon.crit}}</b></span><span><small>Дальн.</small><b>{{i.weapon.rng}}</b></span></div>
+            <div class="yd-arcpick"><small>Позиция</small>{{#each i.arcs as |a|}}<button type="button" class="{{#if a.on}}on{{/if}}" data-yd-arc="{{a.key}}" data-tooltip="{{a.label}}">{{a.abbr}}</button>{{/each}}</div>
+          </div>
+          {{/if}}
+          {{#if i.props.length}}<div class="yd-props">{{#each i.props}}<span>{{this}}</span>{{/each}}</div>{{/if}}
+          {{#if i.aspects}}<p class="yd-asp">{{i.aspects}}</p>{{/if}}
+          {{#unless i.isHull}}
+          <div class="yd-seg-row">
+            <small>Состояние</small>
+            <div class="yd-seg">
+              <button type="button" class="ok {{#unless i.damaged}}on{{/unless}}" data-yd-set="damaged" data-v="0" data-tooltip="Узел работает"><i class="wh-gi gi-check-mark"></i>Исправен</button>
+              <button type="button" class="bad {{#if i.damaged}}on{{/if}}" data-yd-set="damaged" data-v="1" data-tooltip="Узел повреждён — не работает до ремонта"><i class="wh-gi gi-hazard-sign"></i>Повреждён</button>
+            </div>
+          </div>
+          <div class="yd-seg-row">
+            <small>Размещение</small>
+            <div class="yd-seg">
+              <button type="button" class="{{#unless i.external}}on{{/unless}}" data-yd-set="external" data-v="0" data-tooltip="Внутри корпуса — защищён бронёй"><i class="wh-gi gi-cube"></i>Внутренний</button>
+              <button type="button" class="{{#if i.external}}on{{/if}}" data-yd-set="external" data-v="1" data-tooltip="Снаружи корпуса — уязвим к попаданиям"><i class="wh-gi gi-radar-dish"></i>Внешний</button>
+            </div>
+          </div>
+          {{/unless}}
+          <div class="yd-acts">
+            <button type="button" class="pri" data-yd-act="replace" data-tooltip="Подобрать другой узел из библиотеки"><i class="wh-gi gi-cycle"></i>Заменить</button>
+            <button type="button" data-yd-act="edit" data-tooltip="Открыть паспорт узла"><i class="wh-gi gi-settings-knobs"></i>Паспорт</button>
+            {{#unless i.isHull}}<button type="button" class="bad" data-yd-act="remove" data-tooltip="Снять узел с корабля"><i class="wh-gi gi-trash-can"></i>Снять</button>{{/unless}}
+          </div>
+          {{else}}
+          <header class="yd-ih"><i class="wh-gi gi-{{i.gi}}"></i><div><small>{{#if (eq i.kind "hull")}}корпус{{else}}пустое гнездо{{/if}}</small><b>{{i.label}}</b></div></header>
+          {{/if}}
+          {{/with}}
+          <div class="yd-cands" data-kind="{{#if (eq bp.insp.t 'node')}}{{bp.insp.replaceKind}}{{else}}{{bp.insp.kind}}{{/if}}" data-arc="{{#if (eq bp.insp.t 'node')}}{{bp.insp.replaceArc}}{{else}}{{bp.insp.arc}}{{/if}}" data-replace="{{#if (eq bp.insp.t 'node')}}{{bp.insp.id}}{{/if}}" {{#if (eq bp.insp.t "node")}}hidden{{/if}}>
+            <input type="search" class="yd-cand-q" placeholder="Поиск по библиотеке…"/>
+            <div class="yd-cand-list"><div class="yd-none">Загрузка библиотеки…</div></div>
+          </div>
+          {{else}}
+          <div class="yd-hello"><i class="wh-gi gi-space-shuttle"></i><b>Верфь</b><span>Выберите узел на корабле или гнездо слева. Пустое гнездо — подобрать узел из библиотеки, установленный — осмотреть, заменить или снять.</span></div>
+          {{/if}}
+        </aside>
+      </div>
+      {{/with}}
+
+      {{#unless derived.hasHull}}<div class="shx-warn">Нет узла «Корпус». Выберите гнездо «Корпус» на верфи — он задаёт Пространство, Выработку, характеристики, Прочность, Поворот и орудийные места.</div>{{/unless}}
+    </div>
+
+    {{!-- ═════════════ АНГАР ═════════════ --}}
+    {{#if hasHangar}}
+    <div class="tab ship-tab" data-tab="hangar" data-group="primary">
+      <div class="shx-deck four">
+        <button type="button" class="ship-turret-roll shx-act"><i class="fa-solid fa-shield-halved"></i><b>Турели</b><small>BS + 5×TR</small></button>
+        <button type="button" class="ship-bomber-roll shx-act craft"><i class="fa-solid fa-bomb"></i><b>Бомбардировщики</b><small>Command + CR</small></button>
+        <button type="button" class="ship-assault-roll shx-act craft"><i class="fa-solid fa-anchor"></i><b>Штурм. лодки</b><small>Command + CR</small></button>
+        <button type="button" class="ship-fighter-roll shx-act craft"><i class="fa-solid fa-jet-fighter"></i><b>Истребители</b><small>встречный</small></button>
+      </div>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-warehouse"></i><span>Ангарные отсеки</span></header>
+        <div class="shx-hangar-sum">
+          <div class="{{#if hangar.prepOver}}over{{/if}}"><small>Подготовка за СХ</small><b>{{hangar.prepared}}<em>/{{hangar.capacity}}</em></b></div>
+          <div class="{{#if hangar.storageOver}}over{{/if}}"><small>Хранилище эскадрилий</small><b>{{hangar.stored}}<em>/{{hangar.storageMax}}</em></b></div>
+          <div class="shx-bays">{{#each hangar.bays as |b|}}<span class="shx-tag {{#if b.damaged}}bad{{/if}}">{{b.name}} · S {{b.s}}</span>{{/each}}</div>
+        </div>
+        <details class="shx-help"><summary>Ёмкость ангара</summary>Каждое очко S отсека: 1 подготовленная эскадрилья к запуску за СХ и хранение до 3 эскадрилий.</details>
+      </section>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-jet-fighter-up"></i><span>Эскадрильи</span>
+          <button type="button" class="ship-hangar-advance shx-hbtn" data-tooltip="Расход топлива вылетевших + возврат перевооружённых"><i class="fa-solid fa-forward-step"></i>Ход эскадрилий</button>
+          <button type="button" class="ship-craft-add shx-hbtn"><i class="fa-solid fa-plus"></i>эскадрилья</button>
+        </header>
+        <div class="ship-craft-list shx-crafts">
+          {{#each squadrons as |c|}}
+          <div class="ship-craft-row shx-craft ship-craft-{{c.state}}{{#if c.destroyed}} ship-craft-dead{{/if}}" data-item-id="{{c.id}}">
+            <img class="ship-craft-img ship-craft-open" src="{{c.img}}" alt=""/>
+            <div class="ship-craft-main">
+              <div class="ship-craft-title ship-craft-open">{{c.name}} <span class="shx-tag">{{c.kind}}</span></div>
+              <div class="ship-craft-stats">CR {{c.cr}}{{#if c.crAlt}}({{c.crAlt}}){{/if}} · SPD {{c.spd}} · Разм {{c.size}} · <span class="ship-craft-str ship-craft-str-{{c.strength}}">{{c.strengthLabel}}</span>
+                · <span class="ship-craft-state-lbl">{{c.stateLabel}}</span>{{#if c.isOut}} <span class="ship-craft-fuel{{#if c.fuelLow}} ship-craft-fuel-low{{/if}}" data-tooltip="Топливо/кислород (СХ)">⛽ {{c.turns}}/{{c.fuel}}</span>{{/if}}</div>
+            </div>
+            <label class="ship-craft-qty" data-tooltip="Число эскадрилий">×<input type="number" class="ship-craft-qty-inp" value="{{c.qty}}" min="1"/></label>
+            <div class="ship-craft-btns">
+              {{#if c.isStored}}<button type="button" class="ship-craft-prepare" data-tooltip="Подготовить к вылету"><i class="fas fa-plane-departure"></i></button>{{/if}}
+              {{#if c.isPrepared}}{{#if c.launchKind}}<button type="button" class="ship-craft-launch" data-kind="{{c.launchKind}}" data-tooltip="Запуск (бой)"><i class="fas fa-rocket"></i></button>{{/if}}{{/if}}
+              {{#if c.isOut}}<button type="button" class="ship-craft-return" data-tooltip="Вернуть на носитель (перевооружение)"><i class="fas fa-plane-arrival"></i></button>{{/if}}
+              <button type="button" class="ship-craft-loss" data-tooltip="Отметить потери (полная → полусильная → уничтожена)"><i class="fas fa-heart-crack"></i></button>
+              <a class="ship-craft-del" data-tooltip="Удалить"><i class="fas fa-times"></i></a>
+            </div>
+          </div>
+          {{else}}
+          <div class="shx-empty">Эскадрилий нет. Перетащите МЛА из компендиума или нажмите «+ эскадрилья».</div>
+          {{/each}}
+        </div>
+        <details class="shx-help"><summary>Цикл эскадрилий</summary><b>Подготовить</b> (лимит = S ангаров) → <b>Запуск</b> (бой, топливо СХ) → по исчерпании топлива обязательный <b>Возврат</b> → перевооружение (1 СХ) → снова на борту. «Ход эскадрилий» продвигает СХ носителя.</details>
+      </section>
+    </div>
+    {{/if}}
+
+    {{!-- ═════════════ ЭКИПАЖ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="crew" data-group="primary">
+      <div class="shx-crew-top">
+        <section class="shx-panel">
+          <header class="shx-ph"><i class="fa-solid fa-people-group"></i><span>Экипаж</span>
+            <button type="button" class="ship-mutiny-roll shx-hbtn warn"><i class="fa-solid fa-hand-fist"></i>Тест бунта</button>
+          </header>
+          <div class="shx-cstat tone-{{shx.crew.cpTone}}">
+            <div class="shx-cstat-h"><span>Численность <small>CP</small></span><input type="number" name="system.crew.population" value="{{system.crew.population}}" min="0" max="100"/><em>%</em></div>
+            <div class="shx-meter big"><i style="width:{{shx.crew.cpPct}}%"></i></div>
+          </div>
+          <div class="shx-cstat tone-{{shx.crew.cmTone}}">
+            <div class="shx-cstat-h"><span>Мораль <small>CM</small></span><input type="number" name="system.crew.morale" value="{{system.crew.morale}}"/><em>/</em><input type="number" name="system.crew.moraleMax" value="{{system.crew.moraleMax}}"/></div>
+            <div class="shx-meter big"><i style="width:{{shx.crew.cmPct}}%"></i></div>
+          </div>
+          <div class="shx-crew-row">
+            <label class="shx-fld grow"><span>Выучка (CR)</span>
+              <select name="system.crew.rating">
+                <option value="" {{#if (eq system.crew.rating "")}}selected{{/if}}>— не задана —</option>
+                {{#each crewRatingTable as |r|}}<option value="{{r.label}}" {{#if (eq @root.system.crew.rating r.label)}}selected{{/if}}>{{r.label}} ({{r.skill}})</option>{{/each}}
+              </select>
+            </label>
+            <div class="shx-mini wide" data-tooltip="Равно бонусу Выучки (CR/10). Альтернатива — жёсткий потолок в 3 действия."><small>Действий НИП за СР</small><b>{{#if crewActions}}{{crewActions}}{{else}}—{{/if}}</b></div>
+          </div>
+          <div class="shx-btnrow">
+            <button type="button" class="ship-crew-recover" data-kind="morale" data-tooltip="Дары за Inf, сплочение, увольнение на берег"><i class="fa-solid fa-face-smile"></i>Поднять мораль</button>
+            <button type="button" class="ship-crew-recover" data-kind="population" data-tooltip="Вербовка, каторжники, отряды вербовщиков"><i class="fa-solid fa-user-plus"></i>Пополнить экипаж</button>
+            <button type="button" class="ship-mutiny-quell" data-tooltip="Встречный тест Command / Charm / Intimidation"><i class="fa-solid fa-gavel"></i>Подавить бунт</button>
+          </div>
+        </section>
+
+        <section class="shx-panel {{#if shx.crew.mutiny}}alarm{{/if}}">
+          <header class="shx-ph"><i class="fa-solid fa-triangle-exclamation"></i><span>Активные эффекты</span><em>CP {{crewPopVal}} · CM {{crewMoraleVal}}</em></header>
+          {{#each crewPopActive as |r|}}<div class="shx-fx {{#if r.mutiny}}mutiny{{/if}}"><b>CP ≤{{r.t}}</b><span>{{r.fx}}</span></div>{{/each}}
+          {{#each crewMoraleActive as |r|}}<div class="shx-fx {{#if r.mutiny}}mutiny{{/if}}"><b>CM ≤{{r.t}}</b><span>{{r.fx}}</span></div>{{/each}}
+          {{#unless crewPopActive.length}}{{#unless crewMoraleActive.length}}<div class="shx-ok"><i class="fa-solid fa-check"></i>Экипаж в порядке — активных штрафов нет.</div>{{/unless}}{{/unless}}
+        </section>
+      </div>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-user-tie"></i><span>Командный состав</span><em>перетащите персонажа на должность</em>
+          <span class="shx-addpost">
+            <select class="ship-officer-select">
+              {{#each officerPosts as |p|}}<option value="{{p}}">{{p}}</option>{{/each}}
+              <option value="Офицер">— своя должность —</option>
+            </select>
+            <button type="button" class="ship-officer-add shx-hbtn"><i class="fa-solid fa-plus"></i>должность</button>
+          </span>
+        </header>
+        <div class="ship-officer-list shx-officers">
+          {{#each officers as |o|}}
+          <div class="ship-officer-row shx-officer{{#if o.missing}} ship-officer-missing{{/if}}{{#if o.occupied}} ship-officer-filled{{/if}}" data-officer-id="{{o.id}}" data-uuid="{{o.uuid}}">
+            <span class="ship-officer-grip" draggable="true" data-tooltip="Перетащите, чтобы поменять местами"><i class="fas fa-grip-vertical"></i></span>
+            {{#if o.occupied}}<img class="ship-officer-img ship-officer-open" src="{{o.img}}" data-tooltip="Открыть лист" alt=""/>
+            {{else}}<span class="shx-officer-slot"><i class="fa-solid fa-user-plus"></i></span>{{/if}}
+            <div class="shx-officer-main">
+              <input class="ship-officer-title" type="text" value="{{o.title}}" data-tooltip="Название должности"/>
+              {{#if o.occupied}}<span class="ship-officer-name ship-officer-open">{{o.name}}</span>
+              {{else}}<span class="ship-officer-empty">— вакантно —</span>{{/if}}
+            </div>
+            {{#if o.occupied}}<a class="ship-officer-clear" data-tooltip="Освободить"><i class="fas fa-user-minus"></i></a>{{/if}}
+            <a class="ship-officer-remove" data-tooltip="Удалить должность"><i class="fas fa-times"></i></a>
+          </div>
+          {{else}}
+          <div class="shx-empty">Должностей нет. Добавьте их кнопкой выше и перетащите персонажей.</div>
+          {{/each}}
+        </div>
+        <div class="shx-hintline">Стрельба берёт BS Мастера-канонира (или впишите вручную в окне огня).</div>
+      </section>
+
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-book-open"></i><span>Справка</span></header>
+        <details class="shx-ref"><summary>Таблица численности (CP)</summary>
+          {{#each crewPop as |r|}}<div class="shx-ref-row two"><b>≤ {{r.t}}</b><span>{{r.fx}}</span></div>{{/each}}
+        </details>
+        <details class="shx-ref"><summary>Таблица морали (CM)</summary>
+          {{#each crewMorale as |r|}}<div class="shx-ref-row two"><b>≤ {{r.t}}</b><span>{{r.fx}}</span></div>{{/each}}
+        </details>
+        <details class="shx-ref"><summary>Бунт и восстановление</summary>
+          <div class="shx-ref-text">
+            <p><b>Бунт.</b> При CM ≤ 70/40/10 — тест Command +0; провал → часть экипажа бунтует (в бою бросок откладывается до конца боя; несколько порогов за бой — один тест). Подавление: встречный Command / Charm / Intimidation. Command: победа → CP и CM −1d5. Charm/Intimidation: победа → CM −1d10. Бунтовщики победили на 4+ СУ — бунт удался, потеря корабля.</p>
+            <p><b>Мораль.</b> Траты Inf: фрегаты/транспорты/рейдеры +1d10 CM за единицу, тяжёлые +1d5. Charm −10 / Intimidation −10: +2 CM за успех (раз за встречу). Высадка: необитаемая планета — 3 недели до предела; населённая — 2 недели; с тратой денег (Inf +20) — 1 неделя.</p>
+            <p><b>Численность.</b> Пополнение только на населённой людьми планете: тест реквизиции (Доступность +20, зависит от мира). Вербовка из трущоб: Common Lore (Sump) / Forbidden Lore (Underworld) + Commerce. Каторжники: бесплатно, но CM −1d10+10 (не восстановить, пока корабль здесь). Выше предела восстановить нельзя.</p>
+            <p><b>CP, CM, Выучка.</b> CP — % от полного экипажа (старт 100). CM — мораль (старт 100). Выучка задаёт навык НИП и число их действий за СР.</p>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    {{!-- ═════════════ ТРЮМ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="cargo" data-group="primary">
+      <div class="shx-holds">
+        <div class="shx-hold {{#if derived.lc.over}}over{{/if}}">
+          <div class="shx-hold-h"><i class="fa-solid fa-boxes-stacked"></i><span>Трюм <small>LC</small></span><b>{{derived.lc.used}}<em>/{{derived.lc.max}}</em></b></div>
+          <div class="shx-meter"><i style="width:{{derived.lc.pct}}%"></i></div>
+          <div class="shx-hold-f">свободно {{derived.lc.free}}{{#if derived.lc.supply}} · припасы {{derived.lc.supply}} вне трюма{{/if}}{{#if derived.lc.bonus}} · из узлов +{{derived.lc.bonus}}{{/if}}</div>
+        </div>
+        <div class="shx-hold {{#if derived.pc.over}}over{{/if}}">
+          <div class="shx-hold-h"><i class="fa-solid fa-person-walking-luggage"></i><span>Пассажиры <small>PC</small></span>
+            <b><input type="number" name="system.passengersAboard" value="{{system.passengersAboard}}" min="0"/><em>/{{derived.pc.max}}</em></b></div>
+          <div class="shx-meter"><i style="width:{{derived.pc.pct}}%"></i></div>
+          <div class="shx-hold-f">свободно {{derived.pc.free}}{{#if derived.pc.bonus}} · из узлов +{{derived.pc.bonus}}{{/if}}{{#if derived.pc.weakSpirit}} · <span class="warn">Weak Spirit ({{derived.pc.weakSpirit}})</span>{{/if}}</div>
+        </div>
+        <div class="shx-hold supplies {{#if derived.supplies.empty}}over{{else if derived.supplies.low}}low{{/if}}">
+          <div class="shx-hold-h"><i class="fa-solid fa-wheat-awn"></i><span>Запасы</span><b>{{derived.supplies.value}}<em>/{{derived.supplies.max}} мес.</em></b></div>
+          <div class="shx-meter"><i style="width:{{derived.supplies.pct}}%"></i></div>
+          <div class="shx-hold-f">
+            <button type="button" class="ship-supplies-step" data-step="-1" data-tooltip="Прошёл месяц">−1 мес</button>
+            <button type="button" class="ship-supplies-step" data-step="1" data-tooltip="Пополнить на месяц">+1 мес</button>
+            <button type="button" class="ship-supplies-full" data-tooltip="Пополнить до максимума">полный</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-box-open"></i><span>Грузы</span>
+          <em>{{derived.lc.entries}} партий · {{derived.lc.units}} ед.{{#if derived.lc.value}} · стоимость {{derived.lc.value}}{{/if}}</em>
+          <button type="button" class="ship-create-cargo shx-hbtn"><i class="fa-solid fa-plus"></i>груз</button>
+        </header>
+        <div class="shx-cargo-rolls">
+          <span class="shx-k">События</span>
+          <button type="button" class="cargo-roll" data-kind="spoil" data-tooltip="Trade (Voidfarer) — грамотно ли крепили и хранили груз">Сохранность</button>
+          <button type="button" class="cargo-roll" data-kind="theft" data-tooltip="CM / Inf / Command (F) — не разворовал ли экипаж">Воровство</button>
+          <button type="button" class="cargo-roll" data-kind="damage" data-tooltip="Повреждение узла или падение INT — порог 51+">Урон грузу</button>
+          <button type="button" class="cargo-roll" data-kind="crit" data-tooltip="Критический эффект (кроме 3, 4 и 7) — порог 76+">От крита</button>
+          <button type="button" class="cargo-roll" data-kind="passengers" data-tooltip="Падение CP — порог 75+, по 1 PC за провал">Пассажиры</button>
+          <span class="cargo-trade-hint" data-tooltip="Каждая LC ≈ 101–1000 предметов по таблице Количества">торговля: продажа +{{cargoTrade.sell}} · покупка {{cargoTrade.buy}}</span>
+        </div>
+
+        {{#each cargoGroups as |g|}}
+        <div class="cargo-group shx-cargogroup {{#if g.collapsed}}collapsed{{/if}}">
+          <div class="cargo-group-head shx-cgh" data-group-key="{{g.key}}" data-tooltip="{{g.examples}}">
+            <i class="fas fa-caret-{{#if g.collapsed}}right{{else}}down{{/if}}"></i>
+            <span>{{g.typeLabel}}</span><span class="shx-tag">{{g.group}}</span>
+            <em>R {{g.rarity}} · {{g.units}} ед.{{#if g.lcTotal}} · LC {{g.lcTotal}}{{/if}}{{#if g.valueTotal}} · {{g.valueTotal}}{{/if}}</em>
+          </div>
+          {{#unless g.collapsed}}
+          <div class="cargo-list">
+            {{#each g.items as |c|}}
+            <div class="cargo-row shx-cargo {{#if c.shipSupply}}is-supply{{/if}}" data-item-id="{{c.id}}">
+              <img class="cargo-img" src="{{c.img}}" alt=""/>
+              <div class="cargo-main">
+                <a class="ship-cargo-open cargo-row-name">{{c.name}}</a>
+                <div class="cargo-row-tags">
+                  <span data-tooltip="Объём одной единицы">LC {{c.unitLc}}/ед</span>
+                  {{#unless c.shipSupply}}<span class="strong" data-tooltip="Занято в трюме">= {{c.volume}}</span>{{/unless}}
+                  <span>{{c.qualityLabel}}</span>
+                  <span data-tooltip="Итоговая редкость: тип + качество + пометки">R {{c.rarity}}</span>
+                  {{#if c.xenos}}<span class="cq-mark" data-tooltip="Ксенотовар: +1 к R">ксено</span>{{/if}}
+                  {{#if c.astartes}}<span class="cq-mark" data-tooltip="Снаряжение Астартес: +1 к R">астартес</span>{{/if}}
+                  {{#if c.price}}<span data-tooltip="Цена за единицу">{{c.price}}/ед · {{c.value}}</span>{{/if}}
+                  {{#if c.origin}}<span data-tooltip="Откуда груз">из: {{c.origin}}</span>{{/if}}
+                  {{#if c.consignee}}<span data-tooltip="Кому предназначен">кому: {{c.consignee}}</span>{{/if}}
+                </div>
+                {{#if c.description}}<div class="cargo-row-desc">{{c.description}}</div>{{/if}}
+              </div>
+              <div class="cargo-qty">
+                <button type="button" class="cargo-qty-step" data-step="-1" data-tooltip="Убавить">−</button>
+                <input type="number" class="cargo-qty-input" value="{{c.quantity}}" min="0" data-tooltip="Количество единиц"/>
+                <button type="button" class="cargo-qty-step" data-step="1" data-tooltip="Прибавить">+</button>
+              </div>
+              <div class="cargo-acts">
+                <button type="button" class="cargo-supply-toggle {{#if c.shipSupply}}on{{/if}}" data-tooltip="Груз для обслуживания корабля — не занимает трюм"><i class="fas fa-wrench"></i></button>
+                <button type="button" class="cargo-jettison" data-tooltip="Выгрузить партию"><i class="fas fa-times"></i></button>
+              </div>
+            </div>
+            {{/each}}
+          </div>
+          {{/unless}}
+        </div>
+        {{else}}
+        <div class="shx-empty">Трюм пуст. «+ груз» или перетащите партию сюда.</div>
+        {{/each}}
+
+        <details class="shx-help"><summary>Как считается трюм</summary>
+          Базовая LC = полный SPC корпуса ({{derived.lc.base}}); базовая PC = 1 за каждую полную десятку SPC ({{derived.pc.base}}). Специализированные узлы добавляют LC/PC. LC у партии — объём одной единицы, занятое место = объём × количество. Груз с меткой <i class="fas fa-wrench"></i> идёт на обслуживание корабля (припасы, запчасти, боеприпасы, плазма) и трюм не занимает. Каждое занятое базовое место пассажира даёт Weak Spirit (1). Запасы: базово полгода, свойство Travel Supplies (X) задаёт свой максимум.
+        </details>
+      </section>
+    </div>
+
+    {{!-- ═════════════ ЖУРНАЛ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="notes" data-group="primary">
+      <div class="shx-notes-grid">
+        <section class="shx-panel">
+          <header class="shx-ph"><i class="fa-solid fa-sliders"></i><span>Параметры</span></header>
+          <div class="shx-params">
+            <label class="shx-fld"><span>Очки корабля (макс.)</span><input type="number" name="system.spMax" value="{{system.spMax}}" min="0" data-tooltip="Бюджет Очков Корабля"/></label>
+            <label class="shx-fld ship-relation-field ship-relation-{{system.shipRelation}}"><span>Отношение (цвет токена)</span>
+              <select name="system.shipRelation">
+                {{#each shipRelations as |r k|}}<option value="{{k}}" {{#if (eq @root.system.shipRelation k)}}selected{{/if}}>{{r.label}}</option>{{/each}}
+              </select>
+            </label>
+          </div>
+          <div class="shx-hintline">Иконка и цвет токена ставятся автоматически по классу корпуса и отношению.</div>
+        </section>
+
+        <section class="shx-panel">
+          <header class="shx-ph"><i class="fa-solid fa-hurricane"></i><span>Журнал искажений</span><em>{{distortions.length}}</em></header>
+          {{#if distortions.length}}
+          <div class="shx-distorts">
+            {{#each distortions as |d|}}
+            <div class="ship-distort-entry shx-distort" data-id="{{d.id}}">
+              <div class="shx-distort-h">
+                <b>{{d.name}}{{#if d.range}} ({{d.range}}){{/if}}{{#if d.submut}} · {{d.submut}}{{/if}}</b>
+                <em>{{d.threshold}} · {{d.roll}}→{{d.total}}{{#if d.when}} · {{d.when}}{{/if}}</em>
+                <button type="button" class="ship-distort-del" data-id="{{d.id}}" data-tooltip="Удалить запись"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              {{#if d.desc}}<div class="shx-distort-d">{{d.desc}}</div>{{/if}}
+            </div>
+            {{/each}}
+          </div>
+          {{else}}
+          <div class="shx-empty">Искажений пока нет — они записываются сюда при броске «Бросить искажение» на Мостике.</div>
+          {{/if}}
+        </section>
+      </div>
+
+      <section class="shx-panel shx-notes">
+        <header class="shx-ph"><i class="fa-solid fa-feather"></i><span>Записи</span></header>
+        <textarea name="system.notes" class="ship-notes" placeholder="История корабля, странности, экипаж…">{{system.notes}}</textarea>
+      </section>
+    </div>
+
+  </section>
+  {{/if}}
+</div>

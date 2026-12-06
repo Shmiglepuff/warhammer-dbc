@@ -1,0 +1,575 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ТРЕКЕР БОЯ WH: шапка/список/контролы (#combat, #combat-popout, .combat-sidebar),
+   полоски жизни с фиксированной семантикой, карта текущего хода сверху,
+   индикатор реакций в строках, каймы отношения и типов акторов,
+   блок авто-последствий крита и цель атаки в чате.
+   Цвета хрома — токены темы (--rt-*, --hw-crt*, --u-*);
+   статусы здоровья/усталости/крита — фиксированные --wh-* (без hue-shift).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Шапка и подвал трекера боя (сайдбар + всплывающее окно #combat-popout) ── */
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--rt-rim, var(--u-line));
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt, var(--u-acc)) 10%, transparent), transparent 55%),
+    linear-gradient(180deg, var(--rt-plate-2, var(--u-bg2)), var(--rt-well, var(--u-bg)));
+  color: var(--rt-bone, var(--u-text));
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(h3, .encounter-title, .encounter-count) {
+  font-family: var(--wf-engrave, var(--u-head, Georgia, serif));
+  color: var(--rt-title, var(--u-text));
+  letter-spacing: 0.04em;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button, a.combat-button, .combat-control) {
+  color: var(--rt-muted, var(--u-dim));
+  border-color: var(--rt-line, var(--u-line));
+  transition: color 0.12s, border-color 0.12s;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button, a.combat-button, .combat-control):hover {
+  color: var(--hw-crt-hi, var(--u-acc-hi, var(--u-acc)));
+  border-color: var(--hw-crt, var(--u-hi));
+}
+
+:is(#combat, #combat-popout, .combat-sidebar) ol.combat-tracker {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 4px 6px;
+}
+
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) {
+  padding: 6px 8px;
+  gap: 6px;
+  border-top: 1px solid var(--rt-rim, var(--u-line));
+  background: linear-gradient(180deg, var(--rt-plate, var(--u-bg2)), var(--rt-shell-0, var(--u-bg)));
+}
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) :is(button, a.combat-control) {
+  border: 1px solid var(--rt-rim, var(--u-line));
+  border-radius: var(--u-r, 3px);
+  background: linear-gradient(180deg, var(--rt-plate-2, var(--u-bg2)), var(--rt-well, var(--u-bg)));
+  color: var(--rt-title, var(--u-text));
+  font-family: var(--u-font);
+  letter-spacing: 0.04em;
+  transition: border-color 0.12s, color 0.12s, box-shadow 0.12s;
+}
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) :is(button, a.combat-control):hover {
+  border-color: var(--hw-crt, var(--u-acc));
+  color: var(--hw-crt-hi, var(--u-acc-hi, var(--u-acc)));
+  box-shadow: 0 0 8px var(--hw-crt-glow, transparent);
+}
+
+/* ── Строки участников боя ── */
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 7px;
+  border: 1px solid var(--rt-line, var(--u-line));
+  border-left: 2px solid color-mix(in srgb, var(--rt-rim, var(--u-line)) 65%, transparent);
+  border-radius: var(--u-r, 3px);
+  background: linear-gradient(180deg, var(--rt-plate, var(--u-bg2)), var(--rt-well, var(--u-bg)));
+  color: var(--rt-bone, var(--u-text));
+  transition: border-color 0.12s, background-color 0.12s;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant:hover {
+  border-color: var(--rt-rim, var(--u-hi));
+  background: linear-gradient(180deg, var(--rt-plate-2, var(--u-bg2)), var(--rt-plate, var(--u-bg)));
+}
+
+/* Активный участник: 3px левая рейка люминофора + тонированная плашка + яркое имя */
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.active {
+  border-color: color-mix(in srgb, var(--hw-crt, var(--u-acc)) 55%, var(--rt-rim, var(--u-line)));
+  border-left: 3px solid var(--hw-crt, var(--u-acc)) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt, var(--u-acc)) 14%, transparent), transparent 56%),
+    linear-gradient(180deg, var(--rt-plate-2, var(--u-bg2)), var(--rt-plate, var(--u-bg))) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--hw-crt-hi, #ffffff) 16%, transparent),
+    0 0 10px color-mix(in srgb, var(--hw-crt, var(--u-acc)) 16%, transparent);
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.active .token-name :is(.name, h4) {
+  color: var(--rt-title, var(--u-acc-hi, var(--u-acc))) !important;
+  font-weight: 700;
+}
+
+/* Поверженный и скрытый участники */
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.defeated {
+  opacity: 0.56;
+  border-left-color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 55%, transparent);
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.defeated .token-name :is(.name, h4) {
+  text-decoration: line-through;
+  color: var(--rt-muted, var(--u-dim));
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.defeated .token-image,
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.defeated .whc-vitals {
+  opacity: 0.5;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.hidden {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--rt-muted, var(--u-dim)) 55%, transparent);
+  opacity: 0.74;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.hidden .token-name :is(.name, h4) {
+  font-style: italic;
+}
+
+/* Сдержанные правые маркеры особых типов акторов (не спорят с левой рейкой .active) */
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.whc-type-horde {
+  box-shadow: inset -2px 0 0 rgba(242, 184, 75, 0.62);
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.whc-type-vehicle {
+  box-shadow: inset -2px 0 0 rgba(102, 184, 230, 0.62);
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.whc-type-ship {
+  box-shadow: inset -2px 0 0 rgba(212, 174, 96, 0.72);
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.whc-type-daemon {
+  box-shadow: inset -2px 0 0 rgba(178, 114, 245, 0.68);
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.whc-type-demonPrince {
+  box-shadow: inset -2px 0 0 rgba(235, 76, 128, 0.78);
+  border-color: color-mix(in srgb, #d44a7a 42%, var(--rt-line, var(--u-line)));
+}
+
+/* Портрет 36×36 в рамке + 2px цветовая кайма отношения (friendly / neutral / hostile) */
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-image {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 2px;
+  border: 2px solid var(--rt-line, var(--u-line));
+  background: #050708;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7);
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant[data-disp="friendly"] .token-image {
+  border-color: color-mix(in srgb, var(--wh-ok, #5ee39a) 74%, #183d28);
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant[data-disp="neutral"] .token-image {
+  border-color: color-mix(in srgb, var(--wh-warn, #f2b84b) 72%, #4a3814);
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant[data-disp="hostile"] .token-image {
+  border-color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 76%, #4d1616);
+}
+
+/* Имя, контролы и чипы состояний (16×16 без drop-shadow) */
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-name {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-name :is(.name, h4) {
+  margin: 0;
+  font-family: var(--u-font);
+  font-size: calc(13px + var(--wfz2, 0px));
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--rt-bone, var(--u-text));
+  text-shadow: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .combatant-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rt-muted, var(--u-dim));
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .combatant-control {
+  color: var(--rt-muted, var(--u-dim));
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .combatant-control:hover {
+  color: var(--hw-crt-hi, var(--u-acc-hi, var(--u-acc)));
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .combatant-control.active {
+  color: var(--hw-crt, var(--u-acc));
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-effects :is(img, .token-effect) {
+  width: 16px;
+  height: 16px;
+  padding: 1px;
+  border: 1px solid var(--rt-line, var(--u-line));
+  border-radius: 2px;
+  background: var(--rt-well, #050806);
+  object-fit: contain;
+  filter: none !important;
+  box-shadow: none;
+}
+
+/* Плашка Инициативы (tabular-nums) */
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-initiative {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 34px;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-initiative .initiative {
+  display: inline-block;
+  min-width: 28px;
+  padding: 2px 5px;
+  text-align: center;
+  border-radius: 2px;
+  border: 1px solid var(--rt-line, var(--u-line));
+  background: var(--rt-well, rgba(0, 0, 0, 0.48));
+  font-family: var(--wf-data, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: calc(12px + var(--wfz, 0px));
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--rt-bone, var(--u-text));
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.active .token-initiative .initiative {
+  border-color: var(--hw-crt, var(--u-acc));
+  background: color-mix(in srgb, var(--hw-crt, var(--u-acc)) 18%, var(--rt-well, #040806));
+  color: var(--hw-crt-hi, var(--rt-title));
+  box-shadow: inset 0 0 6px var(--hw-crt-glow, transparent);
+}
+
+/* ── Жизненные показатели в строке: фиксированные семантические цвета, без анимации ── */
+.whc-vitals {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 1px 0 0;
+  min-width: 0;
+  font-family: var(--u-font);
+  font-size: calc(11px + var(--wfz, 0px));
+  color: var(--rt-muted, var(--u-dim));
+}
+.whc-bar {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 36px;
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.62);
+  border: 1px solid color-mix(in srgb, var(--rt-line, var(--u-line)) 85%, rgba(0, 0, 0, 0.6));
+  overflow: hidden;
+}
+.whc-bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--wh-ok, #5ee39a);
+  transition: width 0.25s ease;
+}
+.whc-bar.ok > i {
+  background: linear-gradient(90deg, #248a57, var(--wh-ok, #5ee39a));
+}
+.whc-bar.mid > i {
+  background: linear-gradient(90deg, #a8761c, var(--wh-warn, #f2b84b));
+}
+.whc-bar.low > i {
+  background: linear-gradient(90deg, #a8321e, #f26444);
+}
+.whc-bar.crit > i {
+  background: repeating-linear-gradient(135deg, #6e0d14 0 5px, var(--wh-fumble, #ff3e4d) 5px 10px);
+}
+.whc-num {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-family: var(--wf-data, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  color: var(--rt-bone, var(--u-text));
+}
+.whc-num > i { margin-right: 3px; opacity: 0.72; }
+.whc-crit { color: var(--wh-fail, #ff6b6b); }
+.whc-fat {
+  flex: 0 0 auto;
+  color: var(--wh-warn, #f2b84b);
+  font-family: var(--wf-data, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.whc-fat > i { margin-right: 2px; }
+
+/* Компактный значок оставшихся Реакций в строках неактивных своих/ГМ-бойцов */
+.whc-react-mini {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px;
+  height: 15px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, var(--u-rim)) 62%, transparent);
+  background: color-mix(in srgb, var(--rt-well, #060908) 85%, transparent);
+  font-family: var(--wf-data, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--rt-rim-hi, var(--u-rim));
+  white-space: nowrap;
+  cursor: help;
+}
+.whc-react-mini .whc-rm-pip {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  border: 1px solid var(--rt-rim-hi, var(--u-rim));
+  background: var(--rt-rim-hi, var(--u-rim));
+}
+.whc-react-mini.is-spent {
+  border-color: color-mix(in srgb, var(--rt-line, var(--u-line)) 65%, transparent);
+  color: var(--rt-muted, var(--u-dim));
+  opacity: 0.55;
+}
+.whc-react-mini.is-spent .whc-rm-pip {
+  background: transparent;
+  border-color: var(--rt-muted, var(--u-dim));
+}
+
+/* ── Карта хода (сверху трекера) ── */
+.whc-turn {
+  margin: 4px 6px 5px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border: 1px solid var(--rt-rim, var(--u-line));
+  border-left: 3px solid var(--hw-crt, var(--u-acc));
+  border-radius: var(--u-r, 3px);
+  background: linear-gradient(180deg, var(--rt-plate-2, var(--u-bg2)), var(--rt-well, var(--u-bg)));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi, #e8ca82) 14%, transparent), 0 4px 12px rgba(0, 0, 0, 0.5);
+  color: var(--rt-bone, var(--u-text));
+  font-family: var(--u-font);
+}
+.whc-turn-head { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.whc-turn-head > img {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border: 1px solid var(--rt-rim, var(--u-hi));
+  border-radius: 2px;
+  background: #050708;
+}
+.whc-turn-id { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.whc-turn-id small {
+  color: var(--rt-muted, var(--u-dim));
+  font-family: var(--wf-data, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: calc(9.5px + var(--wfz, 0px));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.whc-turn-id b {
+  font-family: var(--wf-engrave, var(--u-head, Georgia, serif));
+  font-size: calc(14.5px + var(--wfz2, 0px));
+  line-height: 1.15;
+  color: var(--rt-title, var(--u-acc-hi, var(--u-acc)));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.whc-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.whc-chips:empty { display: none; }
+.whc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px 1px 3px;
+  font-size: calc(10.5px + var(--wfz, 0px));
+  border: 1px solid var(--rt-line, var(--u-line));
+  border-radius: 2px;
+  background: var(--rt-well, rgba(0, 0, 0, 0.42));
+  color: var(--rt-bone, var(--u-text));
+  cursor: help;
+}
+.whc-chip img {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 1px;
+  background: #050708;
+}
+.whc-rem { margin: 0; padding: 0 0 0 14px; font-size: calc(11px + var(--wfz, 0px)); color: var(--rt-muted, var(--u-dim)); }
+.whc-rem li { margin: 1px 0; }
+.whc-rem li.bad { color: var(--wh-fail, #ff6b6b); }
+.whc-acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.whc-acts .whc-act {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  height: 23px;
+  margin: 0;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 calc(11px + var(--wfz, 0px)) var(--u-font);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  color: var(--rt-bone, var(--u-text));
+  background: linear-gradient(180deg, var(--rt-plate-2, var(--u-bg2)), var(--rt-well, var(--u-bg)));
+  border: 1px solid var(--rt-line, var(--u-line));
+  border-radius: var(--u-r, 2px);
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s, box-shadow 0.12s;
+}
+.whc-acts .whc-act:hover {
+  color: var(--hw-crt-hi, var(--rt-title, var(--u-acc-hi)));
+  border-color: var(--hw-crt, var(--u-hi));
+}
+.whc-acts .whc-end {
+  margin-left: auto;
+  color: var(--u-ink, #050a07);
+  background: var(--hw-crt, var(--u-acc));
+  border-color: var(--hw-crt, var(--u-acc));
+  font-weight: 700;
+}
+.whc-acts .whc-end:hover {
+  color: var(--u-ink, #050a07);
+  border-color: var(--hw-crt-hi, var(--hw-crt));
+  box-shadow: 0 0 8px var(--hw-crt-glow, transparent);
+}
+.whc-next {
+  font-size: calc(10.5px + var(--wfz, 0px));
+  color: var(--rt-muted, var(--u-dim));
+  border-top: 1px dashed var(--rt-line, var(--u-line));
+  padding-top: 4px;
+}
+.whc-next b { color: var(--rt-title, var(--u-text)); }
+
+/* ── Карточки чата: цель атаки, применённые кнопки, авто-последствия крита ── */
+.wh-roll-result .roll-target-line { margin: 3px 0; font-size: calc(12px + var(--wfz, 0px)); color: var(--rt-muted, var(--u-dim)); }
+.wh-roll-result .roll-target-line b { color: var(--rt-title, var(--u-text)); }
+.wh-roll-result .wh-apply-dmg-btn.wh-applied { opacity: 0.55; }
+.wh-roll-result .wh-apply-all-btn { width: 100%; margin-top: 4px; font-weight: 700; }
+.wh-crit-fx {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-left: 2px solid var(--wh-fumble, #ff3e4d);
+  background: rgba(255, 62, 77, 0.14);
+  font-size: calc(12px + var(--wfz, 0px));
+  color: #ffe4e4;
+}
+.wh-crit-fx-head {
+  font-size: calc(10px + var(--wfz, 0px));
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffadad;
+  margin-bottom: 2px;
+}
+.wh-crit-fx ul { margin: 0; padding-left: 16px; }
+
+/* ── Кнопка броска Инициативы: значок d10 по центру (сайдбар + popout) ── */
+:is(#combat, #combat-popout, .combat-sidebar) .token-initiative .combatant-control.roll {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 28px !important;
+  height: 28px !important;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  background: var(--rt-well, transparent) !important;
+  border: 1px solid var(--rt-rim, var(--u-line)) !important;
+  color: var(--hw-crt, var(--u-acc));
+  clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%);
+}
+:is(#combat, #combat-popout, .combat-sidebar) .token-initiative .combatant-control.roll::before {
+  content: "\f6cd";
+  font: var(--fa-font-solid);
+  font-size: calc(14px + var(--wfz2, 0px));
+}
+:is(#combat, #combat-popout, .combat-sidebar) .token-initiative .combatant-control.roll:hover {
+  color: var(--u-ink, #050a07);
+  background: var(--hw-crt, var(--u-acc)) !important;
+  border-color: var(--hw-crt, var(--u-acc)) !important;
+}
+.wh-init-parts { margin-top: 2px; font-size: calc(11px + var(--wfz, 0px)); opacity: 0.82; }
+
+/* ── Бюджет ОД / Реакций и кнопка Авто-бой в карте хода ── */
+.whc-budget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 1px 0;
+  padding: 3px 6px;
+  border-radius: var(--u-r, 3px);
+  background: var(--rt-well, color-mix(in srgb, var(--u-bg2) 78%, #000));
+  border: 1px solid var(--rt-line, var(--u-line));
+  font-size: calc(11px + var(--wfz, 0px));
+}
+.whc-bgrp { display: inline-flex; align-items: center; gap: 4px; color: var(--rt-muted, var(--u-dim)); }
+.whc-bgrp small { opacity: 0.82; text-transform: uppercase; font-size: 9.5px; letter-spacing: 0.05em; }
+.whc-bgrp b {
+  color: var(--rt-title, var(--u-text));
+  font-family: var(--wf-data, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.whc-pip {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--hw-crt, var(--u-hi)) 70%, transparent);
+  background: var(--rt-shell-0, #050806);
+  cursor: pointer;
+}
+.whc-pip.on {
+  background: var(--hw-crt, var(--u-acc));
+  border-color: var(--hw-crt-hi, var(--hw-crt, var(--u-acc)));
+  box-shadow: 0 0 5px var(--hw-crt-glow, var(--u-glow));
+}
+.whc-pip.react {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  border-color: color-mix(in srgb, var(--rt-rim, var(--u-rim)) 80%, transparent);
+}
+.whc-pip.react.on {
+  background: var(--rt-rim-hi, var(--u-rim));
+  border-color: var(--rt-rim-hi, var(--u-rim));
+  box-shadow: 0 0 5px color-mix(in srgb, var(--rt-rim-hi, var(--u-rim)) 55%, transparent);
+}
+.whc-auto-pill {
+  padding: 1px 6px;
+  height: auto;
+  min-height: 0;
+  line-height: 1.3;
+  border-radius: var(--u-r, 2px);
+  border: 1px solid var(--rt-line, var(--u-line));
+  background: var(--rt-plate, var(--u-bg2));
+  color: var(--rt-muted, var(--u-dim));
+  font-family: var(--wf-data, Consolas, monospace);
+  font-size: 10px;
+  cursor: pointer;
+}
+.whc-auto-pill:hover {
+  color: var(--hw-crt-hi, var(--rt-title));
+  border-color: var(--hw-crt, var(--u-hi));
+}
+.whc-auto-pill.on {
+  border-color: var(--hw-crt, var(--u-acc));
+  background: color-mix(in srgb, var(--hw-crt, var(--u-acc)) 18%, var(--rt-plate, var(--u-bg2)));
+  color: var(--hw-crt-hi, var(--rt-title));
+  font-weight: 700;
+}
+.whc-act.whc-on {
+  border-color: var(--hw-crt, var(--u-acc)) !important;
+  background: color-mix(in srgb, var(--hw-crt, var(--u-acc)) 16%, var(--rt-well, var(--u-bg))) !important;
+  color: var(--hw-crt-hi, var(--rt-title, var(--u-acc-hi))) !important;
+}

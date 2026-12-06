@@ -1,0 +1,353 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     ЛИСТ ТЕХНИКИ — в стиле «Тактического мостика» корабля (общие классы
+     .shx-*, свои — .vhx-*). Вкладки: Машина · Бой · Экипаж · Повреждения · Записи.
+     Классы-«крючки» обработчиков (veh-*) прежние — см. vehicle-sheet.mjs.
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="warhammer-dbc shx vhx">
+  {{#if setupWelcome}}
+  {{> "systems/warhammer-dbc/templates/actor/parts/setup-welcome.hbs"}}
+  {{else}}
+
+  <header class="shx-head">
+    <div class="shx-reliq"><img src="{{actor.img}}" data-edit="img" data-action="editImage" data-tooltip="Изображение техники"/></div>
+
+    <div class="shx-idf">
+      <input class="shx-name" type="text" name="name" value="{{actor.name}}" placeholder="Название машины"/>
+      <div class="shx-idgrid">
+        <label><span>Шасси</span><input type="text" name="system.vehicleClass" value="{{system.vehicleClass}}" placeholder="напр. Химера"/></label>
+        <label><span>Тип</span>
+          <select name="system.vehicleType">
+            {{#each vehicleTypes as |l k|}}<option value="{{k}}" {{#if (eq @root.system.vehicleType k)}}selected{{/if}}>{{l}}</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Командир</span><input type="text" name="system.commander" value="{{system.commander}}" placeholder="—"/></label>
+        <label><span>Происхождение</span><input type="text" name="system.origin" value="{{system.origin}}" placeholder="—"/></label>
+      </div>
+    </div>
+
+    <div class="shx-status">
+      <div class="shx-hi tone-{{vhx.tone}} {{#if derived.halfWrecked}}wrecked{{/if}}">
+        <div class="shx-hi-h">
+          <span class="shx-k"><i class="fa-solid fa-truck-monster"></i>Структура · {{structStatus}}</span>
+          <span class="shx-hi-v"><input type="number" name="system.structure.value" value="{{system.structure.value}}"/><small>/</small><input class="max" type="number" name="system.structure.max" value="{{system.structure.max}}"/></span>
+        </div>
+        <div class="shx-segs" data-vhx-struct data-tooltip="Структура. Колесо мыши — ±1">{{#each vhx.segs as |sg|}}<i class="{{#if sg.on}}on{{/if}}"></i>{{/each}}</div>
+      </div>
+      <div class="shx-defrow">
+        <div class="shx-mini" data-tooltip="Лобовая броня"><small>ЛОБ</small><b>{{system.armour.front}}</b></div>
+        <div class="shx-mini" data-tooltip="Бортовая броня"><small>БОРТ</small><b>{{system.armour.side}}</b></div>
+        <div class="shx-mini" data-tooltip="Кормовая броня"><small>КОРМА</small><b>{{system.armour.rear}}</b></div>
+        <label class="shx-mini vhx-crit" data-tooltip="Критический урон (отрицательная Структура)"><small>КРИТ</small><input type="number" name="system.structure.critical" value="{{system.structure.critical}}"/></label>
+      </div>
+      <div class="vhx-shields">
+        {{#if deflector}}<span class="shx-tag cy {{#if deflectorDaemonic}}warp{{/if}}" data-tooltip="{{#if deflectorDaemonic}}Колдовской{{else}}Технологический{{/if}} щит-дефлектор — попадание отражается на 1d100 ≤ {{deflector}}"><i class="fa-solid fa-shield"></i> Дефлектор 1–{{deflector}}</span>{{/if}}
+        {{#if flickerfield}}<span class="shx-tag warp" data-tooltip="Мерцающие Поля: стрелковые атаки дальше «в упор» −20; Size для попаданий −2"><i class="fa-solid fa-wand-sparkles"></i> Мерцающие Поля −20</span>{{/if}}
+        {{#if autonomous}}<span class="shx-tag" data-tooltip="Автопилот: BS {{autonomous.bs}} · Operate {{autonomous.operate}} · Awareness {{autonomous.aware}}"><i class="fa-solid fa-robot"></i> Автопилот</span>{{/if}}
+        <span class="shx-tag" data-tooltip="Экипаж: занято мест"><i class="fa-solid fa-users"></i> {{vhx.crewFilled}}/{{vhx.crewTotal}}</span>
+      </div>
+    </div>
+  </header>
+
+  {{#if vhx.alerts.length}}
+  <div class="shx-alerts">
+    {{#each vhx.alerts as |a|}}<span class="shx-alert {{a.cls}}" {{#if a.tip}}data-tooltip="{{a.tip}}"{{/if}}><i class="fa-solid {{a.icon}}"></i>{{a.text}}</span>{{/each}}
+  </div>
+  {{/if}}
+
+  <nav class="sheet-tabs ship-tabs veh-tabs tabs" data-group="primary">
+    <a class="item" data-tab="overview" data-tooltip="Машина"><i class="wh-gi gi-battle-tank" aria-hidden="true"></i><span>МАШИНА</span></a>
+    <a class="item" data-tab="combat" data-tooltip="Бой"><i class="wh-gi gi-crosshair" aria-hidden="true"></i><span>БОЙ</span></a>
+    <a class="item" data-tab="crew" data-tooltip="Экипаж"><i class="wh-gi gi-two-shadows" aria-hidden="true"></i><span>ЭКИПАЖ</span></a>
+    <a class="item" data-tab="damage" data-tooltip="Повреждения"><i class="wh-gi gi-wrecking-ball" aria-hidden="true"></i><span>ПОВРЕЖДЕНИЯ</span></a>
+    <a class="item" data-tab="notes" data-tooltip="Записи"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЗАПИСИ</span></a>
+  </nav>
+
+  <section class="sheet-body">
+
+    {{!-- ═════════════ МАШИНА ═════════════ --}}
+    <div class="tab veh-tab" data-tab="overview" data-group="primary">
+      <div class="shx-bridge">
+
+        <section class="shx-panel shx-schem-panel">
+          <header class="shx-ph"><i class="fa-solid fa-shield-halved"></i><span>Броня</span><em>AP по сторонам</em></header>
+          <div class="vhx-schem">
+            <svg class="vhx-schem-svg" viewBox="0 0 200 260" aria-hidden="true">
+              <defs><linearGradient id="vhxHull" x1="0" x2="1"><stop offset="0" stop-color="#0e3a26"/><stop offset=".5" stop-color="#1d6b47"/><stop offset="1" stop-color="#0e3a26"/></linearGradient></defs>
+              <path class="side-band front" d="M52 40 H148"/>
+              <path class="side-band side" d="M40 60 V200 M160 60 V200"/>
+              <path class="side-band rear" d="M52 222 H148"/>
+              <rect class="track" x="44" y="54" width="20" height="152" rx="5"/>
+              <rect class="track" x="136" y="54" width="20" height="152" rx="5"/>
+              <path class="hull" d="M66 48 L134 48 L142 64 L142 196 L134 214 L66 214 L58 196 L58 64 Z"/>
+              <circle class="turret" cx="100" cy="128" r="24"/>
+              <path class="barrel" d="M96 104 V58 H104 V104"/>
+              <path class="rib" d="M66 168 H134 M66 186 H134"/>
+            </svg>
+            <label class="vhx-arm front" data-tooltip="Лобовая броня (AP)"><small>Лоб</small><input type="number" name="system.armour.front" value="{{system.armour.front}}"/></label>
+            <label class="vhx-arm left" data-tooltip="Бортовая броня (AP) — и крыша"><small>Борт</small><input type="number" name="system.armour.side" value="{{system.armour.side}}"/></label>
+            <span class="vhx-arm right ghost" data-tooltip="Бортовая броня одинакова с обеих сторон"><small>Борт</small><b>{{system.armour.side}}</b></span>
+            <label class="vhx-arm rear" data-tooltip="Кормовая броня (AP) — и днище"><small>Корма</small><input type="number" name="system.armour.rear" value="{{system.armour.rear}}"/></label>
+          </div>
+          <div class="shx-hintline">Крыша = Бортовая AR, днище = Кормовая AR. Избирательные в другую сторону −10; в Ходовую/Башню −15.</div>
+        </section>
+
+        <div class="shx-bridge-main">
+          <section class="shx-panel">
+            <header class="shx-ph"><i class="fa-solid fa-gauge-high"></i><span>Ходовая и манёвр</span><em>{{vhx.chassisLabel}}</em></header>
+            <div class="vhx-drive">
+              <label class="shx-fld"><span>Тип ходовой</span>
+                <select name="system.chassis.type">
+                  {{#each chassisTypes as |l k|}}<option value="{{k}}" {{#if (eq @root.system.chassis.type k)}}selected{{/if}}>{{l}}</option>{{/each}}
+                </select>
+              </label>
+              <label class="vhx-num"><small>SPD</small><input type="number" name="system.chassis.spd" value="{{system.chassis.spd}}"/></label>
+              <label class="vhx-num"><small>Манёвр.</small><input type="number" name="system.manoeuvrability" value="{{system.manoeuvrability}}"/></label>
+              <label class="vhx-num"><small>Размер</small><input type="number" name="system.size" value="{{system.size}}"/></label>
+              <label class="vhx-num"><small>Operate</small><input type="number" name="system.operate" value="{{system.operate}}"/></label>
+              <label class="vhx-num bad" data-tooltip="Повреждения ходовой (−SPD)"><small>−SPD</small><input type="number" name="system.chassis.spdDamage" value="{{system.chassis.spdDamage}}"/></label>
+              {{#if isWalker}}
+              <label class="vhx-num"><small>S шагох.</small><input type="number" name="system.chassis.strength" value="{{system.chassis.strength}}"/></label>
+              <label class="vhx-num"><small>Un.S</small><input type="number" name="system.chassis.unnaturalS" value="{{system.chassis.unnaturalS}}"/></label>
+              {{/if}}
+            </div>
+            <div class="shx-chars vhx-derived">
+              <div class="shx-char"><small>ЭФФ. SPD</small><b>{{derived.effSpd}}</b><span>скорость</span></div>
+              <div class="shx-char"><small>МАЛЫЙ</small><b>{{derived.movement.smallMove}}</b><span>метров</span></div>
+              <div class="shx-char"><small>ПОЛНЫЙ</small><b>{{derived.movement.fullMove}}</b><span>метров</span></div>
+              <div class="shx-char c-armour"><small>МАНЁВР</small><b>{{signedNum derived.manoeuvreMod}}</b><span>к Operate</span></div>
+              <div class="shx-char c-voidShields"><small>ВИРАЖ</small><b>{{signedNum derived.swerveMod}}</b><span>модификатор</span></div>
+              {{#if isWalker}}<div class="shx-char"><small>S.b</small><b>{{derived.strengthBonus}}</b><span>шагоход</span></div>{{/if}}
+            </div>
+            {{#if isWalker}}
+            <div class="vhx-drive" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--cog-line, rgba(47,158,106,.22));align-items:center;">
+              <label class="vhx-num" data-tooltip="Рассудок Дредноута (DoomBC Machines)"><small>Рассудок</small><input type="number" name="system.dreadnought.sanity" value="{{system.dreadnought.sanity}}" min="0"/></label>
+              <label class="vhx-num" data-tooltip="Максимум Рассудка"><small>Макс.</small><input type="number" name="system.dreadnought.sanityMax" value="{{system.dreadnought.sanityMax}}" min="0"/></label>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.8em;"><input type="checkbox" name="system.dreadnought.sarcophagus" {{#if system.dreadnought.sarcophagus}}checked{{/if}}/> Саркофаг</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.8em;"><input type="checkbox" name="system.dreadnought.hibernating" {{#if system.dreadnought.hibernating}}checked{{/if}}/> Гибернация</label>
+              <button type="button" class="cg-raw veh-sanity-btn" data-tooltip="Тест Рассудка Дредноута (W пилота)"><i class="fa-solid fa-brain"></i> Рассудок</button>
+            </div>
+            {{/if}}
+            {{#if chassisNote}}<details class="shx-help"><summary>Особенности ходовой</summary>{{chassisNote}}</details>{{/if}}
+          </section>
+
+          <section class="shx-panel">
+            <header class="shx-ph"><i class="fa-solid fa-screwdriver-wrench"></i><span>Состояние машины</span>
+              <span class="shx-addpost veh-state-add-bar">
+                <select class="veh-state-select">
+                  <option value="">— поломка / эффект —</option>
+                  {{#each stateOptions as |o|}}<option value="{{o.value}}">{{o.label}}</option>{{/each}}
+                </select>
+                <a class="veh-state-add shx-hbtn" data-tooltip="Отметить состояние"><i class="fa-solid fa-plus"></i>отметить</a>
+              </span>
+            </header>
+            <div class="vhx-states">
+              {{#each damageStates as |s|}}
+              <span class="vhx-state veh-state-{{s.kind}}" data-state-id="{{s.id}}" data-tooltip="{{s.note}}">
+                <i class="fa-solid {{#if (eq s.kind 'breakage')}}fa-screwdriver-wrench{{else}}fa-fire{{/if}}"></i>{{s.label}}<a class="veh-state-del" data-tooltip="Снять"><i class="fa-solid fa-xmark"></i></a>
+              </span>
+              {{else}}
+              <div class="shx-ok"><i class="fa-solid fa-check"></i>Повреждений нет — машина в строю.</div>
+              {{/each}}
+            </div>
+          </section>
+
+          <section class="shx-panel">
+            <header class="shx-ph"><i class="fa-solid fa-dna"></i><span>Черты</span><em>{{vehTraits.length}}</em>
+              <a class="veh-create-trait shx-hbtn" data-tooltip="Добавить черту"><i class="fa-solid fa-plus"></i>черта</a>
+            </header>
+            <div class="vhx-traits">
+              {{#each vehTraits as |t|}}
+              <div class="vhx-trait veh-trait-row" data-item-id="{{t.id}}">
+                <div class="vhx-trait-main">
+                  <a class="veh-trait-name veh-trait-open" data-tooltip="{{t.description}}">{{t.name}}{{#if t.rating}} <span class="shx-tag">{{t.rating}}</span>{{/if}}</a>
+                  {{#if t.benefit}}<div class="vhx-trait-b">{{t.benefit}}</div>{{/if}}
+                </div>
+                <a class="veh-trait-del" data-tooltip="Удалить"><i class="fa-solid fa-xmark"></i></a>
+              </div>
+              {{else}}
+              <div class="shx-empty">Нет черт. Перетащите из компендиума «Черты техники» или нажмите «+ черта».</div>
+              {{/each}}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    {{!-- ═════════════ БОЙ ═════════════ --}}
+    <div class="tab veh-tab" data-tab="combat" data-group="primary">
+      <div class="shx-deck four">
+        <button type="button" class="veh-ram shx-act"><i class="fa-solid fa-truck-monster"></i><b>Таран</b><small>Operate + Size</small></button>
+        <button type="button" class="veh-terrain shx-act"><i class="fa-solid fa-mountain"></i><b>Трудный ландшафт</b><small>тест Operate</small></button>
+        <button type="button" class="veh-repair shx-act craft"><i class="fa-solid fa-wrench"></i><b>Ремонт</b><small>Tech-Use</small></button>
+        <div class="shx-act vhx-tip" data-tooltip="Вираж — реакция: кнопка появляется на карточке атаки по машине (выберите токен машины)."><i class="fa-solid fa-rotate"></i><b>Вираж</b><small>из карточки атаки</small></div>
+      </div>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-crosshairs"></i><span>Орудия</span><em>отметьте цель (T) и жмите «Огонь»</em>
+          <a class="veh-library-weapon shx-hbtn" data-tooltip="Выбрать орудие из библиотеки"><i class="fa-solid fa-book-open"></i>библиотека</a>
+          <a class="veh-create-weapon shx-hbtn" data-tooltip="Создать пустое орудие"><i class="fa-solid fa-plus"></i>своё</a>
+        </header>
+        {{#each weapons as |w|}}
+        <div class="vhx-gun veh-weapon-row {{#if w.standard}}is-std{{/if}}" data-item-id="{{w.id}}">
+          <div class="shx-gun">
+            <img class="vhx-gun-img veh-weapon-open" src="{{w.img}}" alt="" data-tooltip="Открыть лист орудия"/>
+            <div class="shx-gun-main">
+              <a class="shx-gun-name veh-weapon-open">{{w.name}}</a>
+              <div class="shx-gun-sub">
+                <span class="shx-tag">{{w.mountLabel}}</span>
+                {{#if w.operator}}<span class="shx-tag ok" data-tooltip="Оператор">{{w.operator}}{{#if w.operatorBs}} · BS {{w.operatorBs}}{{/if}}</span>
+                {{else}}<span class="shx-tag bad">без оператора</span>{{/if}}
+                {{#if w.standard}}<span class="shx-tag">станд.</span>{{/if}}
+              </div>
+            </div>
+            <div class="shx-gun-stats">
+              <span data-tooltip="Урон"><small>Урон</small><b>{{w.damage}}</b></span>
+              <span data-tooltip="Пробитие"><small>Пр</small><b>{{w.pen}}</b></span>
+              {{#unless w.isMelee}}
+              <span data-tooltip="Дальность"><small>Дальн.</small><b>{{w.range}}</b></span>
+              <span data-tooltip="Скорострельность"><small>RoF</small><b>{{w.rof}}</b></span>
+              {{/unless}}
+            </div>
+            {{#unless w.isMelee}}
+            <a class="vhx-mag veh-reload-weapon {{#if w.magEmpty}}empty{{/if}}" data-tooltip="Магазин {{w.mag}} · боекомплект {{w.reloads}}. Клик — перезарядка">
+              <span class="vhx-mag-bar"><i style="width:{{w.magPct}}%"></i></span><b>{{w.mag}}</b><small>БК {{w.reloads}}</small>
+            </a>
+            {{else}}<span class="vhx-mag melee"><i class="fa-solid fa-khanda"></i> ближний</span>{{/unless}}
+            <button type="button" class="veh-fire-weapon shx-fire"><i class="fa-solid fa-crosshairs"></i>Огонь</button>
+          </div>
+          <details class="vhx-mount">
+            <summary><i class="fa-solid fa-sliders"></i>Установка: {{w.stationLabel}} · {{w.mountLabel}}{{#if w.hArc}} · ГН {{w.hArc}}{{/if}}{{#if w.vArc}} · ВН {{w.vArc}}{{/if}}</summary>
+            <div class="vhx-mount-grid">
+              {{#if w.hasOptions}}<label class="shx-fld"><span>Вариант орудия</span>
+                <select class="veh-weapon-swap">{{#each w.options as |o|}}<option value="{{o.name}}" {{#if o.sel}}selected{{/if}}>{{o.name}}</option>{{/each}}</select>
+              </label>{{/if}}
+              <label class="shx-fld"><span>Место (оператор)</span>
+                <select class="veh-mount-field" data-field="stationId">
+                  <option value="" {{#unless w.stationId}}selected{{/unless}}>— не привязано —</option>
+                  {{#each @root.weaponStations as |st|}}<option value="{{st.id}}" {{#if (eq w.stationId st.id)}}selected{{/if}}>{{st.label}}</option>{{/each}}
+                </select>
+              </label>
+              <label class="shx-fld"><span>Установка</span>
+                <select class="veh-mount-field" data-field="mount">{{#each @root.mountTypes as |l k|}}<option value="{{k}}" {{#if (eq w.mount k)}}selected{{/if}}>{{l}}</option>{{/each}}</select>
+              </label>
+              <label class="shx-fld"><span>ГН</span><input class="veh-mount-field" data-field="hArc" type="text" value="{{w.hArc}}" placeholder="360°"/></label>
+              <label class="shx-fld"><span>ВН</span><input class="veh-mount-field" data-field="vArc" type="text" value="{{w.vArc}}" placeholder="−10°/+20°"/></label>
+              {{#unless w.isMelee}}<label class="shx-fld" data-tooltip="Сколько перезарядок хранится на машине (обычно 10)"><span>Боекомплект</span><input class="veh-mount-field" data-field="reloads" type="number" min="0" value="{{w.reloads}}"/></label>{{/unless}}
+              <label class="shx-check"><input class="veh-mount-field" data-field="standard" type="checkbox" {{#if w.standard}}checked{{/if}}/><span>Станд. комплектация</span></label>
+            </div>
+            {{#if w.mountNote}}<div class="shx-hintline">{{w.mountLabel}}: {{w.mountNote}}</div>{{/if}}
+          </details>
+        </div>
+        {{else}}
+        <div class="shx-empty">Нет орудий. Перетащите оружие из компендиума или нажмите «+ орудие».</div>
+        {{/each}}
+        <details class="shx-help"><summary>Место попадания</summary>Считается автоматически: отметьте (target) токен машины перед выстрелом — реверс броска даёт часть по таблице, Избирательный прицел бьёт в выбранную часть. Урон применяется по стороне брони в Структуру. Правый клик по орудию — редактировать/удалить.</details>
+      </section>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-toolbox"></i><span>Снаряжение</span><em>{{equipment.length}}</em>
+          <a class="veh-library-gear shx-hbtn" data-tooltip="Выбрать снаряжение из библиотеки"><i class="fa-solid fa-book-open"></i>библиотека</a>
+          <a class="veh-create-gear shx-hbtn" data-tooltip="Создать своё снаряжение"><i class="fa-solid fa-plus"></i>своё</a>
+        </header>
+        {{#each equipment as |g|}}
+        <div class="shx-comp vhx-gear veh-gear-row {{#unless g.active}}comp-damaged{{/unless}}" data-item-id="{{g.id}}">
+          <img class="shx-comp-img veh-gear-open" src="{{g.img}}" alt=""/>
+          <div class="shx-comp-main">
+            <a class="shx-comp-name veh-gear-open">{{g.name}}</a>
+            {{#if g.description}}<div class="shx-comp-asp" data-tooltip="{{g.description}}">{{g.description}}</div>{{/if}}
+          </div>
+          <span class="shx-tag" data-tooltip="{{g.rarityLabel}}">{{g.rarity}}</span>
+          <div class="shx-comp-tg">
+            <label class="shx-tg" data-tooltip="Установлено / активно"><input class="veh-gear-toggle" type="checkbox" {{#if g.active}}checked{{/if}}/><i class="fa-solid fa-power-off"></i></label>
+            <a class="veh-gear-del shx-tg" data-tooltip="Удалить"><i class="fa-solid fa-xmark"></i></a>
+          </div>
+        </div>
+        {{else}}
+        <div class="shx-empty">Нет снаряжения. Перетащите из компендиума «Снаряжение техники» или нажмите «+ снаряжение».</div>
+        {{/each}}
+      </section>
+
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-book-open"></i><span>Справка</span></header>
+        <details class="shx-ref"><summary>Таблица места попадания</summary>
+          <div class="vhx-hitgrid">{{#each hitLocations as |l|}}<div><b>{{l.min}}–{{l.max}}</b><span>{{l.label}}</span></div>{{/each}}</div>
+          <div class="shx-ref-text">Неприцельные атаки бьют в броню той стороны, откуда идёт линия к атакующему. Множественные: 1-е и 2-е в часть, остальные в Корпус; по площади — всегда Корпус.</div>
+        </details>
+      </section>
+    </div>
+
+    {{!-- ═════════════ ЭКИПАЖ ═════════════ --}}
+    <div class="tab veh-tab" data-tab="crew" data-group="primary">
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-users"></i><span>Места в машине</span><em>{{vhx.crewFilled}} из {{vhx.crewTotal}} занято</em>
+          <span class="shx-addpost veh-add-bar">
+            <select class="veh-add-role">{{#each crewRoles as |l k|}}<option value="{{k}}" {{#if (eq k "gunner")}}selected{{/if}}>{{l}}</option>{{/each}}</select>
+            <input class="veh-add-count" type="number" min="1" max="20" value="1" data-tooltip="Сколько мест"/>
+            <button type="button" class="veh-add-stations shx-hbtn"><i class="fa-solid fa-plus"></i>места</button>
+          </span>
+        </header>
+        <div class="shx-officers vhx-stations">
+          {{#each stations as |s|}}
+          <div class="veh-station-row shx-officer{{#if s.occupied}} ship-officer-filled{{/if}}{{#if s.missing}} veh-crew-missing{{/if}}" data-station-id="{{s.id}}" data-uuid="{{s.uuid}}">
+            {{#if s.occupied}}<img class="ship-officer-img veh-station-open" src="{{s.img}}" alt="" data-tooltip="Открыть лист"/>
+            {{else}}<span class="shx-officer-slot"><i class="fa-solid {{s.icon}}"></i></span>{{/if}}
+            <div class="shx-officer-main">
+              <span class="vhx-role"><i class="fa-solid {{s.icon}}"></i>{{s.label}}</span>
+              {{#if s.occupied}}<span class="ship-officer-name veh-station-open">{{s.name}}{{#if s.bs}} <small class="vhx-bs">BS {{s.bs}}</small>{{/if}}</span>
+              {{else}}<span class="ship-officer-empty">— перетащите персонажа —</span>{{/if}}
+            </div>
+            {{#if s.occupied}}<a class="veh-station-clear ship-officer-clear" data-tooltip="Высадить"><i class="fa-solid fa-user-minus"></i></a>{{/if}}
+            <a class="veh-station-remove ship-officer-remove" data-tooltip="Удалить место"><i class="fa-solid fa-xmark"></i></a>
+          </div>
+          {{else}}
+          <div class="shx-empty">Мест нет. Добавьте места кнопкой выше, затем перетащите на них персонажей.</div>
+          {{/each}}
+        </div>
+        <div class="shx-hintline">Орудие привязывается к месту на вкладке «Бой» (раздел «Установка»). Персонаж на месте оператора даёт своё BS при стрельбе.</div>
+      </section>
+
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-book-open"></i><span>Действия экипажа</span></header>
+        {{#each crewActions as |a|}}<div class="shx-ref-row"><b>{{a.name}}</b><em>{{a.action}} · {{a.type}}</em><span>{{a.desc}}</span></div>{{/each}}
+      </section>
+    </div>
+
+    {{!-- ═════════════ ПОВРЕЖДЕНИЯ ═════════════ --}}
+    <div class="tab veh-tab" data-tab="damage" data-group="primary">
+      <div class="shx-hintline vhx-dmg-hint"><i class="fa-solid fa-circle-info"></i> Критический Эффект применяется автоматически при отрицательной Структуре (в карточке урона). Уровень = глубина отрицательной Структуры (10+ = 10), часть — по месту попадания.</div>
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-explosion"></i><span>Критические эффекты</span></header>
+        {{#each critTables as |t|}}
+        <details class="shx-ref"{{#if (eq t.key "track")}} open{{/if}}><summary>{{t.label}}</summary>
+          {{#each t.rows as |r|}}<div class="shx-ref-row two"><b>{{r.level}}{{#if r.isMax}}+{{/if}}</b><span>{{r.text}}</span></div>{{/each}}
+        </details>
+        {{/each}}
+      </section>
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-screwdriver-wrench"></i><span>Поломки, эффекты, ремонт</span></header>
+        <details class="shx-ref"><summary>Поломки</summary>{{#each breakages as |b|}}<div class="shx-ref-row two"><b>{{b.name}}</b><span>{{b.text}}</span></div>{{/each}}</details>
+        <details class="shx-ref"><summary>Особые эффекты (Пожар, Потеря Управления, Опрокидывание, Крушение, Штопор)</summary>{{#each statusEffects as |s|}}<div class="shx-ref-row two"><b>{{s.name}}</b><span>{{s.text}}</span></div>{{/each}}</details>
+        <details class="shx-ref"><summary>Ремонт: условия (мод. к тесту)</summary>
+          {{#each repairConditions as |c|}}<div class="shx-ref-row two"><b>{{signedNum c.mod}}</b><span>{{c.label}}</span></div>{{/each}}
+          <div class="shx-ref-text">Ремонт наспех: время ×½, все тесты −30. Тщательный: время ×2, +30. За каждый Успех поверх первого время −5%. Кнопка «Ремонт» — на вкладке «Бой».</div>
+        </details>
+        <details class="shx-ref"><summary>Ремонт: доп. требования к Навыкам</summary>{{#each repairRequirements as |r|}}<div class="shx-ref-row two"><b>{{r.name}}</b><span>{{r.text}}</span></div>{{/each}}</details>
+        <details class="shx-ref"><summary>Реквизиция и обслуживание</summary>{{#each requisitionNotes as |n|}}<div class="shx-ref-row two"><b>{{n.name}}</b><span>{{n.text}}</span></div>{{/each}}</details>
+      </section>
+    </div>
+
+    {{!-- ═════════════ ЗАПИСИ ═════════════ --}}
+    <div class="tab veh-tab" data-tab="notes" data-group="primary">
+      <section class="shx-panel shx-notes">
+        <header class="shx-ph"><i class="fa-solid fa-feather"></i><span>Заметки</span></header>
+        <textarea name="system.notes" placeholder="История машины, особенности, экипаж…">{{system.notes}}</textarea>
+      </section>
+      <section class="shx-panel shx-notes">
+        <header class="shx-ph"><i class="fa-solid fa-user-secret"></i><span>Заметки ГМа</span></header>
+        <textarea name="system.gmNotes">{{system.gmNotes}}</textarea>
+      </section>
+    </div>
+
+  </section>
+  {{/if}}
+</div>

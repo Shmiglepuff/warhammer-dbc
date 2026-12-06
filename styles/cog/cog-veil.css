@@ -1,0 +1,347 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ЗАВЕСА И МИСТИКА v2 (.wvx · templates/apps/veil.hbs)
+   Латунь + варп. Ярус Завесы задаёт --t (vx-t-*), прорыв бога — --god.
+   Окулус: дуга −5…+5 со стрелкой, портал раскрывается при истончении
+   (--ap), радужка смыкается при уплотнении (--iris). Анимации — transform/opacity.
+   Таро и Осквернение сохраняют разметку tr-/dfl- и перекрашиваются здесь.
+   ═══════════════════════════════════════════════════════════════════════ */
+.wh-veil > .window-content { padding: 0 !important; overflow: hidden; position: relative; min-height: 0; }
+.wh-veil .wvx {
+  --br: var(--c-b8924a); --br-hi: var(--c-e6c983); --br-lo: var(--c-4a3618);
+  --bone: var(--c-dcd2b6); --dim: var(--c-8f8572); --ink: var(--c-0a0806);
+  --ok: var(--c-5fd39a); --bad: #ff5a4d; --warn: var(--c-ffbf52);
+  --fl: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif);
+  --fe: var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, serif);
+  --fd: var(--wf-data, Consolas, "Lucida Console", monospace);
+  --t: var(--c-5fd39a);
+  position: absolute; inset: 0; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); color: var(--bone); font-family: var(--fl);
+  background: radial-gradient(ellipse at 70% -10%, color-mix(in srgb, var(--t) 12%, transparent), transparent 60%), linear-gradient(180deg, var(--c-120d14), var(--c-07050a));
+}
+.wh-veil .wvx.vx-t-sacred   { --t: var(--c-e6d39a); }
+.wh-veil .wvx.vx-t-dense    { --t: var(--c-7fd0ff); }
+.wh-veil .wvx.vx-t-stable   { --t: var(--c-5fd39a); }
+.wh-veil .wvx.vx-t-thin     { --t: var(--c-c79bff); }
+.wh-veil .wvx.vx-t-torn     { --t: var(--c-ff5ad0); }
+.wh-veil .wvx.vx-t-infernal { --t: #ff3030; }
+.wh-veil .wvx.has-god { --t: var(--god); }
+.wh-veil .wvx .wv-ico { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* ── Рейка ─────────────────────────────────────────────────────────── */
+.wh-veil .vx-rail { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid rgba(var(--cr-b8924a), 0.35);
+  background: linear-gradient(180deg, rgba(var(--cr-e6c983), 0.05), rgba(0, 0, 0, 0.45)); }
+.wh-veil .vx-rail-orb { position: relative; width: 104px; height: 104px; margin: 16px auto 8px; border-radius: 50%; cursor: pointer;
+  display: grid; place-items: center; background: radial-gradient(circle, var(--c-0c0810) 40%, var(--c-050307) 75%);
+  box-shadow: 0 0 0 1px #000000, 0 0 0 2px rgba(var(--cr-b8924a), 0.55), 0 0 calc(6px + var(--warp) * 20px) color-mix(in srgb, var(--t) 40%, transparent), 0 0 calc(var(--ward) * 18px) rgba(var(--cr-e6c983), 0.35); }
+.wh-veil .vx-mini { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wh-veil .vx-mini circle { fill: none; }
+.wh-veil .vx-mini .mr { stroke: rgba(var(--cr-e6c983), 0.5); stroke-width: 1; }
+.wh-veil .vx-mini .mr2 { stroke: rgba(var(--cr-e6c983), 0.2); stroke-width: .8; stroke-dasharray: 1.5 3; }
+.wh-veil .vx-mini .md { transform-origin: 50px 50px; animation: vxSpin 120s linear infinite; }
+.wh-veil .vx-mini .md circle { fill: rgba(var(--cr-e6c983), 0.18); stroke: none; }
+.wh-veil .vx-mini .md circle.ward { fill: var(--c-f2dca0); filter: drop-shadow(0 0 2px var(--c-f2dca0)); }
+.wh-veil .vx-mini .md circle.warp { fill: var(--t); filter: drop-shadow(0 0 2px var(--t)); }
+.wh-veil .vx-mini .ms line { stroke: rgba(var(--cr-e6c983), 0.14); stroke-width: 2.4; stroke-linecap: round; }
+.wh-veil .vx-mini .ms line.lit { stroke: color-mix(in srgb, var(--t) 70%, transparent); }
+.wh-veil .vx-rail-orb b { position: relative; font: 700 28px var(--fd); color: #ffffff; text-shadow: 0 0 10px var(--t), 0 0 3px #000000, 0 2px 0 #000000; }
+.wh-veil .vx-rail-scene { display: flex; flex-direction: column; align-items: center; padding: 0 12px 10px; border-bottom: 1px solid rgba(var(--cr-b8924a), 0.2); text-align: center; }
+.wh-veil .vx-rail-scene small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-rail-scene span { font: 700 calc(13px + var(--wfz2, 0px)) var(--fe); color: var(--br-hi); }
+.wh-veil .vx-nav { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; }
+.wh-veil .vx-navbtn { --nc: var(--t); position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: auto; padding: 9px 10px; cursor: pointer; text-align: left;
+  border: 1px solid transparent; border-radius: 2px; background: transparent; color: var(--dim); }
+.wh-veil .vx-navbtn.gold { --nc: var(--c-e6c983); }
+.wh-veil .vx-navbtn.chaos { --nc: #ff4a5a; }
+.wh-veil .vx-navbtn .wv-ico { width: 22px; height: 22px; flex: none; color: var(--nc); opacity: .7; }
+.wh-veil .vx-navbtn span { display: flex; flex-direction: column; min-width: 0; }
+.wh-veil .vx-navbtn b { font: 700 calc(13px + var(--wfz2, 0px)) var(--fl); letter-spacing: .06em; text-transform: uppercase; color: var(--bone); }
+.wh-veil .vx-navbtn small { font-size: calc(10.5px + var(--wfz, 0px)); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wh-veil .vx-navbtn:hover { background: rgba(255, 255, 255, 0.03); border-color: rgba(var(--cr-b8924a), 0.25); }
+.wh-veil .vx-navbtn.on { border-color: color-mix(in srgb, var(--nc) 55%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--nc) 14%, transparent), transparent); }
+.wh-veil .vx-navbtn.on::before { content: ""; position: absolute; left: -1px; top: 6px; bottom: 6px; width: 3px; background: var(--nc); box-shadow: 0 0 8px var(--nc); }
+.wh-veil .vx-navbtn.on .wv-ico { opacity: 1; filter: drop-shadow(0 0 5px var(--nc)); }
+.wh-veil .vx-navbtn.on b { color: #ffffff; }
+.wh-veil .vx-rail-foot { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid rgba(var(--cr-b8924a), 0.2); }
+.wh-veil .vx-god-tag { display: inline-flex; align-items: center; gap: 6px; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--god, var(--bone)); }
+.wh-veil .vx-god-tag i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
+.wh-veil .vx-rail-mot { font: italic calc(11px + var(--wfz, 0px)) var(--fe); color: var(--dim); }
+
+/* ── Основная область ──────────────────────────────────────────────── */
+.wh-veil .vx-main { min-height: 0; overflow-y: auto; padding: 14px 16px 18px; scrollbar-color: var(--br-lo) transparent; container-type: inline-size; container-name: vx; }
+.wh-veil .vx-panel { position: relative; padding: 10px 12px 12px; margin-bottom: 12px; border: 1px solid rgba(var(--cr-b8924a), 0.3);
+  background: linear-gradient(180deg, rgba(var(--cr-18121c), 0.82), rgba(var(--cr-08060a), 0.85)); box-shadow: inset 0 1px 0 rgba(var(--cr-e6c983), 0.07), inset 0 0 24px rgba(0, 0, 0, 0.5); }
+.wh-veil .vx-panel::before { content: ""; position: absolute; left: -1px; top: -1px; width: 14px; height: 14px; border-left: 2px solid var(--t); border-top: 2px solid var(--t); }
+.wh-veil .vx-panel > header { display: flex; align-items: center; gap: 8px; margin: -2px 0 10px; padding-bottom: 7px; border-bottom: 1px solid rgba(var(--cr-b8924a), 0.22);
+  font: 700 calc(13px + var(--wfz2, 0px)) var(--fe); font-variant: small-caps; letter-spacing: .12em; color: var(--br-hi); }
+.wh-veil .vx-panel > header .wv-ico { color: var(--t); }
+.wh-veil .vx-panel > header em { margin-left: auto; font: 500 calc(11px + var(--wfz, 0px)) var(--fl); font-style: normal; font-variant: normal; letter-spacing: .03em; color: var(--dim); }
+.wh-veil .vx-hbtn { margin-left: auto; width: auto; height: 22px; padding: 0 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid rgba(var(--cr-b8924a), 0.35); border-radius: 2px; background: rgba(0, 0, 0, 0.35); color: var(--dim); font: 600 calc(10.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .06em; font-variant: normal; }
+.wh-veil .vx-hbtn:hover { color: var(--br-hi); border-color: var(--br); }
+.wh-veil .vx-hacts { margin-left: auto; display: flex; gap: 4px; }
+.wh-veil .vx-hacts .vx-hbtn { margin: 0; }
+.wh-veil .vx-empty { padding: 12px; font-size: calc(12px + var(--wfz, 0px)); font-style: italic; color: var(--dim); text-align: center; }
+.wh-veil .vx-hint { margin-top: 8px; font-size: calc(11.5px + var(--wfz, 0px)); line-height: 1.45; color: var(--dim); }
+.wh-veil .vx-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 12px; align-items: start; }
+
+/* ── Окулус ────────────────────────────────────────────────────────── */
+.wh-veil .vx-veil { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 14px; align-items: start; }
+.wh-veil .vx-hero { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 12px;
+  border: 1px solid rgba(var(--cr-b8924a), 0.35); background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--t) 10%, var(--c-0a070d)), var(--c-050307) 80%); box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7); }
+/* Ритуальный круг: руны-обереги (золото, --ward) / варп-руны (--t, --warp),
+   восьмилучевая звезда загорается лучами, печать-аквила горит при плотной Завесе. */
+.wh-veil .vx-sigil { position: relative; width: 260px; height: 260px; }
+.wh-veil .vx-s-glow { position: absolute; inset: 8%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--t) 45%, transparent) 0%, transparent 62%);
+  opacity: calc(var(--warp) * .9); animation: vxPulse 3.2s ease-in-out infinite; }
+.wh-veil .vx-sigil::before { content: ""; position: absolute; inset: 8%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(var(--cr-e6c983), 0.35) 0%, transparent 60%); opacity: calc(var(--ward) * .9); }
+@keyframes vxPulse { 50% { transform: scale(1.06); opacity: calc(var(--warp) * .55); } }
+.wh-veil .vx-s-svg { position: relative; width: 100%; height: 100%; overflow: visible; }
+.wh-veil .vx-s-svg circle { fill: none; }
+.wh-veil .vx-s-outer { transform-origin: 130px 130px; animation: vxSpin var(--spin) linear infinite; }
+.wh-veil .vx-s-outer .r1 { stroke: rgba(var(--cr-e6c983), 0.55); stroke-width: 1.5; }
+.wh-veil .vx-s-outer .r2 { stroke: rgba(var(--cr-e6c983), 0.35); stroke-width: 1; stroke-dasharray: 2 4; }
+.wh-veil .vx-s-svg .r3 { stroke: color-mix(in srgb, var(--t) 40%, rgba(var(--cr-e6c983), 0.4)); stroke-width: 1.2; }
+.wh-veil .vx-rune { font: 700 17px "Segoe UI Historic", "Segoe UI Symbol", "Noto Sans Runic", serif; text-anchor: middle; fill: rgba(var(--cr-e6c983), 0.22); transition: fill .6s; }
+.wh-veil .vx-rune.ward { fill: var(--c-f2dca0); filter: drop-shadow(0 0 4px rgba(var(--cr-f2dca0), 0.9)); animation: vxRuneOn .8s ease-out both; animation-delay: var(--d); }
+.wh-veil .vx-rune.warp { fill: var(--t); filter: drop-shadow(0 0 5px var(--t)); animation: vxRuneOn .8s ease-out both, vxFlicker 2.4s steps(3) infinite; animation-delay: var(--d), calc(var(--d) + .8s); }
+@keyframes vxRuneOn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vxFlicker { 0%, 100% { opacity: 1; } 40% { opacity: .65; } 70% { opacity: .9; } }
+.wh-veil .vx-s-litany { transform-origin: 130px 130px; animation: vxSpin calc(var(--spin) * 1.6) linear infinite reverse; }
+.wh-veil .vx-s-litany text { font: 600 calc(8px + var(--wfz, 0px)) "Palatino Linotype", serif; letter-spacing: .32em; fill: rgba(230,201,131,calc(.15 + var(--ward) * .75)); }
+.wh-veil .vx-s-star { transform-origin: 130px 130px; }
+.wh-veil .vx-ray line { stroke: rgba(var(--cr-e6c983), 0.18); stroke-width: 3; stroke-linecap: round; transition: stroke .5s; }
+.wh-veil .vx-ray polygon { fill: rgba(var(--cr-e6c983), 0.18); transition: fill .5s; }
+.wh-veil .vx-ray.lit line { stroke: var(--t); filter: drop-shadow(0 0 4px var(--t)); }
+.wh-veil .vx-ray.lit polygon { fill: var(--t); filter: drop-shadow(0 0 4px var(--t)); }
+.wh-veil .vx-ray.lit { animation: vxRuneOn .6s ease-out both; animation-delay: var(--d); }
+.wh-veil .vx-s-star .core { fill: var(--c-07050a); stroke: color-mix(in srgb, var(--t) 60%, var(--c-e6c983)); stroke-width: 2; }
+.wh-veil .vx-s-seal { position: absolute; left: 50%; top: 50%; width: 120px; height: 45px; margin: -22px 0 0 -60px; pointer-events: none;
+  background: linear-gradient(180deg, var(--c-fff1c8), var(--c-c9a45a) 60%, var(--c-7a5c28));
+  -webkit-mask: url("../../assets/aquila-white.png") center / contain no-repeat; mask: url("../../assets/aquila-white.png") center / contain no-repeat;
+  opacity: calc(.08 + var(--ward) * .92); filter: drop-shadow(0 0 calc(var(--ward) * 10px) rgba(var(--cr-f2dca0), 0.8)); transition: opacity .6s; }
+.wh-veil .vx-sigil.stable .vx-s-seal { opacity: .3; }
+.wh-veil .vx-eye { position: absolute; inset: 12%; z-index: 4; border-radius: 50%; cursor: pointer; padding: 0; border: 0; background: transparent; width: auto; height: auto; }
+.wh-veil .vx-eye:not([disabled]):hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--t) 60%, transparent), 0 0 22px color-mix(in srgb, var(--t) 60%, transparent); }
+.wh-veil .vx-eye[disabled] { cursor: default; }
+.wh-veil .vx-godpicker { position: absolute; left: 50%; top: 100%; z-index: 10; transform: translate(-50%, 6px); display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 8px; width: 240px;
+  border: 1px solid var(--br); background: rgba(var(--cr-0a070c), 0.97); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85); animation: vxPop .2s ease-out; }
+@keyframes vxPop { from { opacity: 0; transform: translate(-50%, 0); } }
+@keyframes vxSpin { to { transform: rotate(360deg); } }
+.wh-veil .vx-god { display: flex; align-items: center; gap: 7px; height: 28px; width: auto; padding: 0 8px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 2px;
+  background: rgba(0, 0, 0, 0.4); color: var(--bone); font: 600 calc(11.5px + var(--wfz, 0px)) var(--fl); }
+.wh-veil .vx-god i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
+.wh-veil .vx-god:hover, .wh-veil .vx-god.on { border-color: var(--c); color: #ffffff; background: color-mix(in srgb, var(--c) 15%, transparent); }
+.wh-veil .vx-readout { display: flex; flex-direction: column; align-items: center; margin-top: 4px; }
+.wh-veil .vx-num { font: 700 46px/1 var(--fd); color: #ffffff; text-shadow: 0 0 16px var(--t), 0 3px 0 #000000; }
+.wh-veil .vx-level { font: 700 calc(14px + var(--wfz2, 0px)) var(--fe); font-variant: small-caps; letter-spacing: .16em; color: var(--t); }
+.wh-veil .vx-god-line { font-size: calc(11.5px + var(--wfz, 0px)); color: var(--dim); }
+.wh-veil .vx-god-line em { font-style: normal; color: var(--god); }
+.wh-veil .vx-poles { display: flex; align-items: center; gap: 8px; width: 100%; font: 600 calc(9.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-poles i { flex: 1; height: 2px; background: linear-gradient(90deg, var(--c-e6d39a), var(--c-5fd39a) 45%, var(--c-c79bff) 70%, #ff3030); opacity: .6; }
+.wh-veil .vx-consequence { padding: 9px 11px; font-size: calc(12px + var(--wfz, 0px)); line-height: 1.5; color: var(--bone); border-left: 3px solid var(--t); background: color-mix(in srgb, var(--t) 7%, rgba(0, 0, 0, 0.4)); }
+.wh-veil .vx-announce { width: 100%; height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+  border: 1px solid var(--br); border-radius: 2px; background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a) 55%, var(--c-7a5c28)); color: var(--c-1c1306); font: 800 calc(11.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .14em; text-transform: uppercase; }
+.wh-veil .vx-announce:hover { box-shadow: 0 0 14px rgba(var(--cr-e6c983), 0.5); color: #000000; }
+
+/* Факторы */
+.wh-veil .vx-factors { display: flex; flex-direction: column; gap: 4px; }
+.wh-veil .vx-factor { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: center; padding: 6px 8px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.3); transition: border-color .15s, background .15s; }
+.wh-veil .vx-factor input { display: none; }
+.wh-veil .vx-factor .v { font: 700 calc(14px + var(--wfz2, 0px)) var(--fd); text-align: center; color: var(--dim); padding: 2px 0; border: 1px solid rgba(255, 255, 255, 0.1); }
+.wh-veil .vx-factor .l { font-size: calc(12px + var(--wfz, 0px)); line-height: 1.3; color: var(--dim); }
+.wh-veil .vx-factor:hover { border-color: rgba(var(--cr-b8924a), 0.4); }
+.wh-veil .vx-factor.on { border-color: color-mix(in srgb, var(--fc) 55%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--fc) 14%, transparent), rgba(0, 0, 0, 0.3)); }
+.wh-veil .vx-factor.pos { --fc: var(--c-ff5ad0); }
+.wh-veil .vx-factor.neg { --fc: var(--c-7fd0ff); }
+.wh-veil .vx-factor.on .v { color: #ffffff; border-color: var(--fc); background: color-mix(in srgb, var(--fc) 30%, transparent); box-shadow: 0 0 8px color-mix(in srgb, var(--fc) 50%, transparent); }
+.wh-veil .vx-factor.on .l { color: var(--bone); }
+
+/* Сдвиг */
+.wh-veil .vx-nudge { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+.wh-veil .vx-num-fld { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+.wh-veil .vx-num-fld small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-num-fld input { height: 32px; text-align: center; font: 700 calc(16px + var(--wfz2, 0px)) var(--fd); color: #ffffff; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.35); }
+.wh-veil .vx-nudge-btns { display: flex; gap: 4px; }
+.wh-veil .vx-nudge-btns button { width: 42px; height: 32px; cursor: pointer; border-radius: 2px; font: 700 calc(15px + var(--wfz2, 0px)) var(--fd); background: rgba(0, 0, 0, 0.45); }
+.wh-veil .vx-nudge-btns .dn { color: var(--c-7fd0ff); border: 1px solid rgba(var(--cr-7fd0ff), 0.45); }
+.wh-veil .vx-nudge-btns .up { color: var(--c-ff5ad0); border: 1px solid rgba(var(--cr-ff5ad0), 0.45); }
+.wh-veil .vx-nudge-btns button:hover { background: rgba(255, 255, 255, 0.06); box-shadow: 0 0 8px currentColor; }
+.wh-veil .vx-events { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }
+.wh-veil .vx-event { --ec: var(--c-ff5ad0); display: grid; grid-template-columns: 20px 1fr auto; gap: 6px; align-items: center; height: auto; padding: 7px 8px; cursor: pointer; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--ec) 30%, transparent); border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--ec) 10%, transparent), rgba(0, 0, 0, 0.35)); color: var(--bone); }
+.wh-veil .vx-event.neg { --ec: var(--c-7fd0ff); }
+.wh-veil .vx-event .ic { font-size: calc(14px + var(--wfz2, 0px)); text-align: center; }
+.wh-veil .vx-event .l { font: 600 calc(11.5px + var(--wfz, 0px))/1.25 var(--fl); }
+.wh-veil .vx-event b { font: 700 calc(13px + var(--wfz2, 0px)) var(--fd); color: var(--ec); }
+.wh-veil .vx-event:hover { border-color: var(--ec); box-shadow: 0 0 10px color-mix(in srgb, var(--ec) 35%, transparent); transform: translateY(-1px); }
+
+/* Ритуалы Завесы */
+.wh-veil .vx-vrituals { display: flex; flex-direction: column; gap: 4px; }
+.wh-veil .vx-vritual { display: grid; grid-template-columns: 34px 1fr 56px 26px; gap: 6px; align-items: center; padding: 4px 6px; border: 1px solid rgba(255, 255, 255, 0.06); background: rgba(0, 0, 0, 0.3); }
+.wh-veil .vx-vritual.on { border-color: rgba(var(--cr-c79bff), 0.45); }
+.wh-veil .vx-vritual input[type=text], .wh-veil .vx-vritual input.d { height: 26px; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(var(--cr-b8924a), 0.25); color: var(--bone); }
+.wh-veil .vx-vritual input.d { text-align: center; font-family: var(--fd); }
+.wh-veil .vx-vritual .x { height: 26px; width: 26px; padding: 0; cursor: pointer; border: 1px solid rgba(255, 90, 77, 0.35); background: transparent; color: #ff8a7a; border-radius: 2px; }
+.wh-veil .vx-sw { position: relative; display: inline-block; width: 30px; height: 16px; cursor: pointer; }
+.wh-veil .vx-sw input { position: absolute; opacity: 0; }
+.wh-veil .vx-sw span { position: absolute; inset: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.1); transition: background .2s; }
+.wh-veil .vx-sw span::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--dim); transition: transform .2s, background .2s; }
+.wh-veil .vx-sw input:checked + span { background: rgba(var(--cr-c79bff), 0.35); }
+.wh-veil .vx-sw input:checked + span::after { transform: translateX(14px); background: var(--c-c79bff); box-shadow: 0 0 6px var(--c-c79bff); }
+
+/* Журнал */
+.wh-veil .vx-log { list-style: none; margin: 0; padding: 0 0 0 14px; position: relative; display: flex; flex-direction: column; gap: 3px; }
+.wh-veil .vx-log::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: 2px; background: rgba(var(--cr-b8924a), 0.25); }
+.wh-veil .vx-log li { position: relative; display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: baseline; padding: 4px 6px; font-size: calc(12px + var(--wfz, 0px)); background: rgba(0, 0, 0, 0.25); }
+.wh-veil .vx-log li::before { content: ""; position: absolute; left: -13px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+.wh-veil .vx-log li.pos::before { background: var(--c-ff5ad0); box-shadow: 0 0 6px var(--c-ff5ad0); }
+.wh-veil .vx-log li.neg::before { background: var(--c-7fd0ff); box-shadow: 0 0 6px var(--c-7fd0ff); }
+.wh-veil .vx-log b { font-family: var(--fd); color: var(--bone); }
+.wh-veil .vx-log li.pos b { color: var(--c-ff5ad0); }
+.wh-veil .vx-log li.neg b { color: var(--c-7fd0ff); }
+.wh-veil .vx-log time { font: calc(10.5px + var(--wfz, 0px)) var(--fd); color: var(--dim); }
+
+/* ── Ритуалы ───────────────────────────────────────────────────────── */
+.wh-veil .vx-rit-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.wh-veil .vx-col { min-width: 0; }
+.wh-veil .vx-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+.wh-veil .vx-form label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wh-veil .vx-form label.wide { grid-column: 1 / -1; }
+.wh-veil .vx-form small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-form :is(input[type=text], input[type=number], select) { height: 30px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.3); color: var(--bone); font: calc(13px + var(--wfz2, 0px)) var(--fl); }
+.wh-veil .vx-form input[type=number] { font-family: var(--fd); text-align: center; }
+.wh-veil .vx-check { flex-direction: row !important; align-items: center; gap: 7px !important; align-self: end; height: 30px; font-size: calc(12.5px + var(--wfz, 0px)); cursor: pointer; }
+.wh-veil .vx-check input { accent-color: var(--t); }
+.wh-veil .vx-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; margin-bottom: 8px; }
+.wh-veil .vx-mod { display: grid; grid-template-columns: 36px 1fr; gap: 6px; align-items: center; padding: 5px 7px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.06); background: rgba(0, 0, 0, 0.3); font-size: calc(11.5px + var(--wfz, 0px)); color: var(--dim); }
+.wh-veil .vx-mod input { display: none; }
+.wh-veil .vx-mod b { font: 700 calc(12px + var(--wfz, 0px)) var(--fd); text-align: center; }
+.wh-veil .vx-mod.pos b { color: var(--ok); }
+.wh-veil .vx-mod.neg b { color: var(--bad); }
+.wh-veil .vx-mod.on { color: var(--bone); border-color: rgba(var(--cr-c79bff), 0.5); background: rgba(var(--cr-c79bff), 0.08); }
+.wh-veil .vx-rit-cast { display: flex; flex-direction: column; align-items: stretch; }
+.wh-veil .vx-circle { position: relative; width: 200px; height: 200px; margin: 0 auto 6px; }
+.wh-veil .vx-circle-svg { position: absolute; inset: 0; fill: none; stroke: color-mix(in srgb, var(--t) 70%, transparent); stroke-width: 1.2; animation: vxSpin 80s linear infinite; filter: drop-shadow(0 0 4px var(--t)); }
+.wh-veil .vx-circle-v { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.wh-veil .vx-circle-v small { font: 600 calc(10px + var(--wfz, 0px)) var(--fl); letter-spacing: .24em; color: var(--dim); }
+.wh-veil .vx-circle-v b { font: 700 40px/1 var(--fd); color: #ffffff; text-shadow: 0 0 14px var(--t); }
+.wh-veil .vx-break { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; font-size: calc(12px + var(--wfz, 0px)); }
+.wh-veil .vx-break div { display: flex; justify-content: space-between; padding: 3px 6px; border-bottom: 1px dotted rgba(var(--cr-b8924a), 0.2); color: var(--dim); }
+.wh-veil .vx-break div.primary { color: var(--bone); }
+.wh-veil .vx-break b { font-family: var(--fd); color: var(--bone); }
+.wh-veil .vx-cast { position: relative; overflow: hidden; width: 100%; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer;
+  border: 1px solid var(--t); border-radius: 2px; color: #ffffff; font: 800 calc(13px + var(--wfz2, 0px)) var(--fl); letter-spacing: .16em; text-transform: uppercase;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--t) 55%, #000000), color-mix(in srgb, var(--t) 22%, #000000)); box-shadow: 0 0 16px color-mix(in srgb, var(--t) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+.wh-veil .vx-cast .wv-ico { width: 20px; height: 20px; }
+.wh-veil .vx-cast:hover { box-shadow: 0 0 26px color-mix(in srgb, var(--t) 65%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.wh-veil .vx-cast.sm { width: auto; height: 34px; padding: 0 14px; font-size: calc(11.5px + var(--wfz, 0px)); }
+.wh-veil .vx-perfail { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--dim); }
+.wh-veil .vx-perfail input { width: 50px; height: 24px; text-align: center; font-family: var(--fd); background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.3); color: #ffffff; }
+.wh-veil .vx-lore p { margin: 0 0 6px; font-size: calc(12px + var(--wfz, 0px)); line-height: 1.55; color: var(--dim); }
+.wh-veil .vx-lore b { color: var(--bone); }
+.wh-veil .vx-formrow { padding: 5px 0; border-bottom: 1px dotted rgba(var(--cr-b8924a), 0.18); font-size: calc(12px + var(--wfz, 0px)); }
+.wh-veil .vx-formrow b { color: var(--br-hi); }
+.wh-veil .vx-formrow em { margin-left: 6px; font-style: normal; font-family: var(--fd); color: var(--t); }
+.wh-veil .vx-formrow p { margin: 2px 0 0; color: var(--dim); }
+
+/* ── Навигация ─────────────────────────────────────────────────────── */
+.wh-veil .vx-navhead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.wh-veil .vx-navhead select { flex: 1; min-width: 180px; height: 34px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.35); color: var(--bone); font: 600 calc(13px + var(--wfz2, 0px)) var(--fl); }
+.wh-veil .vx-navstat { display: flex; flex-direction: column; align-items: center; padding: 3px 12px; border: 1px solid rgba(var(--cr-b8924a), 0.3); background: rgba(0, 0, 0, 0.35); }
+.wh-veil .vx-navstat small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-navstat b { font: 700 18px var(--fd); color: #ffffff; }
+.wh-veil .vx-navstat.turb b { color: var(--t); }
+.wh-veil .vx-powers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.wh-veil .vx-power { padding: 8px 10px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.07); border-left: 3px solid var(--t); background: rgba(0, 0, 0, 0.3); transition: transform .15s, border-color .15s; }
+.wh-veil .vx-power:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--t) 50%, transparent); }
+.wh-veil .vx-power .h { display: flex; justify-content: space-between; gap: 6px; }
+.wh-veil .vx-power b { font: 700 calc(13px + var(--wfz2, 0px)) var(--fe); color: var(--br-hi); }
+.wh-veil .vx-power em { font-style: normal; font-size: calc(10px + var(--wfz, 0px)); color: var(--t); }
+.wh-veil .vx-power small { font-size: calc(10.5px + var(--wfz, 0px)); color: var(--dim); }
+.wh-veil .vx-power p { margin: 4px 0 0; font-size: calc(11.5px + var(--wfz, 0px)); line-height: 1.4; color: var(--bone); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.wh-veil .vx-jship { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 12px; margin-bottom: 12px; }
+.wh-veil .vx-jstate { display: flex; flex-direction: column; gap: 6px; }
+.wh-veil .vx-jstate div { display: flex; flex-direction: column; padding: 6px 10px; border: 1px solid rgba(var(--cr-b8924a), 0.3); background: rgba(0, 0, 0, 0.35); }
+.wh-veil .vx-jstate small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-jstate b { font: 700 18px var(--fd); color: #ffffff; }
+.wh-veil .vx-jstate em { font-style: normal; font-size: calc(11px + var(--wfz, 0px)); color: var(--t); }
+.wh-veil .vx-steps { list-style: none; margin: 0; padding: 0; position: relative; display: flex; flex-direction: column; gap: 6px; }
+.wh-veil .vx-steps::before { content: ""; position: absolute; left: 15px; top: 14px; bottom: 14px; width: 2px; background: linear-gradient(180deg, var(--t), color-mix(in srgb, var(--t) 20%, transparent)); }
+.wh-veil .vx-steps li { position: relative; display: grid; grid-template-columns: 32px 1fr; gap: 10px; align-items: start; }
+.wh-veil .vx-steps .n { position: relative; z-index: 1; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font: 700 calc(14px + var(--wfz2, 0px)) var(--fe);
+  color: var(--t); background: var(--c-0a070d); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t) 60%, transparent), 0 0 10px color-mix(in srgb, var(--t) 30%, transparent); }
+.wh-veil .vx-steps .b { padding: 6px 10px; border: 1px solid rgba(255, 255, 255, 0.06); background: rgba(0, 0, 0, 0.3); }
+.wh-veil .vx-steps .b > b { display: block; margin-bottom: 5px; font: 700 calc(11px + var(--wfz, 0px)) var(--fl); letter-spacing: .16em; text-transform: uppercase; color: var(--br-hi); }
+.wh-veil .vx-steps .bt { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.wh-veil .vx-steps select { height: 28px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-b8924a), 0.3); color: var(--bone); }
+.wh-veil .vx-jbtn { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 28px; padding: 0 11px; cursor: pointer; border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--t) 45%, transparent); background: color-mix(in srgb, var(--t) 8%, rgba(0, 0, 0, 0.4)); color: var(--bone); font: 600 calc(12px + var(--wfz, 0px)) var(--fl); }
+.wh-veil .vx-jbtn:hover { border-color: var(--t); color: #ffffff; box-shadow: 0 0 10px color-mix(in srgb, var(--t) 40%, transparent); }
+.wh-veil .vx-jbtn.warn { --t: var(--c-ffbf52); }
+.wh-veil .vx-jbtn.danger { --t: #ff5a4d; }
+
+/* ── Таро (разметка tr-* сохранена) ─────────────────────────────────── */
+.wh-veil .vx-tarot { --tr-gold: var(--c-e6c983); color: var(--bone); }
+.wh-veil .vx-tarot .tr-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.wh-veil .vx-tarot .tr-tab { display: inline-flex; align-items: center; gap: 7px; width: auto; height: 32px; padding: 0 16px; cursor: pointer; border-radius: 2px;
+  border: 1px solid rgba(var(--cr-e6c983), 0.3); background: rgba(0, 0, 0, 0.35); color: var(--dim); font: 700 calc(12px + var(--wfz, 0px)) var(--fl); letter-spacing: .1em; text-transform: uppercase; }
+.wh-veil .vx-tarot .tr-tab.active { color: var(--c-1c1306); background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a)); border-color: var(--c-e6c983); }
+.wh-veil .vx-tarot .tr-top { padding: 12px; margin-bottom: 12px; border: 1px solid rgba(var(--cr-e6c983), 0.3); background: linear-gradient(180deg, rgba(var(--cr-1e160a), 0.6), rgba(var(--cr-080604), 0.7)); }
+.wh-veil .vx-tarot .tr-lbl { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.wh-veil .vx-tarot :is(input[type=text], select) { height: 30px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-e6c983), 0.3); color: var(--bone); font: calc(13px + var(--wfz2, 0px)) var(--fl); text-transform: none; letter-spacing: 0; }
+.wh-veil .vx-tarot .tr-btn { display: inline-flex; align-items: center; gap: 7px; width: auto; height: 30px; padding: 0 14px; cursor: pointer; border-radius: 2px;
+  border: 1px solid rgba(var(--cr-e6c983), 0.4); background: rgba(0, 0, 0, 0.4); color: var(--tr-gold); font: 700 calc(11.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .08em; text-transform: uppercase; }
+.wh-veil .vx-tarot .tr-btn:hover { border-color: var(--tr-gold); box-shadow: 0 0 10px rgba(var(--cr-e6c983), 0.35); }
+.wh-veil .vx-tarot .tr-btn.primary { height: 40px; padding: 0 24px; color: var(--c-1c1306); background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a) 55%, var(--c-7a5c28)); border-color: var(--c-e6c983); }
+.wh-veil .vx-tarot .tr-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.wh-veil .vx-tarot .tr-slot { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid rgba(var(--cr-e6c983), 0.25); background: linear-gradient(180deg, rgba(var(--cr-181208), 0.7), rgba(var(--cr-060503), 0.8)); }
+.wh-veil .vx-tarot .tr-slot.signal { border-color: rgba(var(--cr-e6c983), 0.6); box-shadow: 0 0 14px rgba(var(--cr-e6c983), 0.15); }
+.wh-veil .vx-tarot .tr-slot-head { display: flex; justify-content: space-between; align-items: baseline; }
+.wh-veil .vx-tarot .tr-slot-name { font: 700 calc(14px + var(--wfz2, 0px)) var(--fe); color: var(--tr-gold); }
+.wh-veil .vx-tarot .tr-slot-sig { flex: none; padding: 1px 6px; font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .14em; text-transform: uppercase; color: var(--c-ffbf52); background: rgba(var(--cr-ffbf52), 0.1); border: 1px solid rgba(var(--cr-ffbf52), 0.45); border-radius: 0; width: auto; height: auto; }
+.wh-veil .vx-tarot .tr-cardback { aspect-ratio: 1017 / 1500; max-height: 220px; align-self: center; width: 100%; max-width: 150px; display: grid; place-items: center; border-radius: 6px;
+  background: repeating-linear-gradient(45deg, rgba(var(--cr-e6c983), 0.06) 0 6px, transparent 6px 12px), radial-gradient(circle, var(--c-2a1e0c), var(--c-0a0704)); border: 1px solid rgba(var(--cr-e6c983), 0.35); box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.5), inset 0 0 0 5px rgba(var(--cr-e6c983), 0.3); }
+.wh-veil .vx-tarot .tr-cardback .wv-ico { width: 40px; height: 40px; color: var(--tr-gold); opacity: .6; animation: vxBreath2 3s ease-in-out infinite; }
+@keyframes vxBreath2 { 50% { opacity: .25; } }
+.wh-veil .vx-tarot .tr-preview { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.wh-veil .vx-tarot .tr-pv-frame { width: 100%; max-width: 150px; aspect-ratio: 1017 / 1500; animation: vxFlip .5s ease-out; }
+@keyframes vxFlip { from { transform: perspective(600px) rotateY(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.wh-veil .vx-tarot .tr-pv-art { width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; border: 0; border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7); }
+.wh-veil .vx-tarot .tr-pv-art.rev { transform: rotate(180deg); }
+.wh-veil .vx-tarot .tr-pv-txt { text-align: center; }
+.wh-veil .vx-tarot .tr-pv-name { font: 700 calc(13px + var(--wfz2, 0px)) var(--fe); color: var(--tr-gold); }
+.wh-veil .vx-tarot .tr-pv-suit { font-size: calc(10.5px + var(--wfz, 0px)); color: var(--dim); }
+.wh-veil .vx-tarot .tr-pv-mean { margin-top: 4px; font-size: calc(11.5px + var(--wfz, 0px)); line-height: 1.4; color: var(--bone); }
+.wh-veil .vx-tarot .tr-slot-ctl { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 4px; margin-top: auto; }
+.wh-veil .vx-tarot .tr-slot-ctl .tr-cardsel { grid-column: 1 / -1; }
+.wh-veil .vx-tarot .tr-roll { width: 30px; height: 30px; padding: 0; cursor: pointer; border: 1px solid rgba(var(--cr-e6c983), 0.4); border-radius: 2px; background: rgba(0, 0, 0, 0.4); color: var(--tr-gold); }
+.wh-veil .vx-tarot .tr-hintbox { margin-top: 12px; padding: 10px 12px; font-size: calc(12px + var(--wfz, 0px)); line-height: 1.5; border-left: 3px solid var(--tr-gold); background: rgba(var(--cr-e6c983), 0.06); }
+.wh-veil .vx-tarot .tr-footer { display: flex; justify-content: center; margin-top: 14px; }
+
+/* ── Осквернение (разметка dfl-* сохранена) ─────────────────────────── */
+.wh-veil .vx-defile .dfl-panel, .wh-veil .vx-defile .dfl-drop { border-color: color-mix(in srgb, var(--gc, #ff4a5a) 40%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gc, #ff4a5a) 7%, rgba(var(--cr-0e0608), 0.85)), rgba(var(--cr-060304), 0.9)); }
+.wh-veil .vx-defile .dfl-drop-ico .wv-ico { width: 36px; height: 36px; color: var(--gc, #ff4a5a); filter: drop-shadow(0 0 8px var(--gc, #ff4a5a)); animation: vxBreath2 2.6s ease-in-out infinite; }
+.wh-veil .vx-defile .dfl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.wh-veil .vx-defile .dfl-btn .wv-ico { width: 18px; height: 18px; }
+
+@container vx (max-width: 640px) {
+  .wh-veil .vx-veil, .wh-veil .vx-rit-grid { grid-template-columns: minmax(0, 1fr); }
+  .wh-veil .vx-hero { position: static; }
+}
+
+/* Тёмные нативные контролы (чекбоксы, ползунки) во всём окне. */
+.wh-veil .wvx { color-scheme: dark; }
+.wh-veil .wvx input[type=checkbox] { accent-color: var(--t); width: 15px; height: 15px; }
+/* Осквернение: боги — плиткой, подсказки цветом кости. */
+.wh-veil .vx-defile .dfl-gods { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
+.wh-veil .vx-defile .dfl-god { height: 30px; width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-radius: 2px; background: rgba(0, 0, 0, 0.4); color: var(--bone); font: 600 calc(12px + var(--wfz, 0px)) var(--fl); }
+.wh-veil .vx-defile .dfl-god:hover { border-color: var(--c); }
+.wh-veil .vx-defile .dfl-god.on { border-color: var(--c); color: #ffffff; background: color-mix(in srgb, var(--c) 18%, rgba(0, 0, 0, 0.4)); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 40%, transparent); }
+.wh-veil .vx-defile .dfl-drop-hint, .wh-veil .vx-defile .dfl-intro, .wh-veil .vx-defile .dfl-note { color: var(--bone); }
+.wh-veil .vx-defile .dfl-drop-sub, .wh-veil .vx-defile .dfl-lbl { color: var(--dim); }
+.wh-veil .vx-defile .dfl-panel-h { color: var(--br-hi); font-family: var(--fe); font-variant: small-caps; letter-spacing: .12em; }
+.wh-veil .vx-defile .dfl-res-gh { color: color-mix(in srgb, var(--gc, #ff4a5a) 70%, #ffffff); }

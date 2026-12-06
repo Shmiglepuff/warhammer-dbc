@@ -1,0 +1,281 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ТЕМЫ: облик, который не сводится к перекраске токенов —
+   шапки окон, знак темы, экран паузы, окно «Тема интерфейса».
+   Анимации — только transform и opacity; при «Анимации: выключить»
+   (body.wh-anim-off) и prefers-reduced-motion всё стоит.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Знак темы в шапке окна ─────────────────────────────────────────── */
+html.wh-theme-chaos :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header::before {
+  -webkit-mask-image: url("../../assets/Chaos.png"); mask-image: url("../../assets/Chaos.png");
+}
+html.wh-theme-night :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header::before {
+  -webkit-mask-image: url("../../assets/NightLords.png"); mask-image: url("../../assets/NightLords.png");
+}
+html:is(.wh-theme-chaos, .wh-theme-night) :is(.app.window-app, .application):not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header::before { flex: 0 0 22px; width: 22px; height: 20px; }
+html:is(.wh-theme-chaos, .wh-theme-night) .application.wh-cog.wh-cog > .window-header::before { width: 24px; height: 22px; left: 18px; }
+
+/* ── Скверна: шапка — почерневшая бронза с тлеющей кромкой ─────────── */
+html.wh-theme-chaos :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wt-acc) 20%, var(--u-bg2)) 0%, var(--u-bg2) 48%, var(--u-bg) 100%) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wt-acc) 26%, transparent), inset 0 -2px 0 color-mix(in srgb, var(--wt-acc) 50%, transparent), 0 2px 8px rgba(0, 0, 0, 0.7) !important;
+  color: var(--u-text) !important;
+}
+html.wh-theme-chaos :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header::before { background: var(--wt-acc) !important; filter: drop-shadow(0 0 4px var(--wt-acc)) !important; }
+html.wh-theme-chaos :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header .window-title {
+  color: var(--u-text) !important; text-shadow: 0 0 10px color-mix(in srgb, var(--wt-acc) 55%, transparent), 0 1px 0 #000 !important; letter-spacing: 0.12em;
+}
+html.wh-theme-chaos :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header :is(.header-control, .header-button) { color: var(--u-dim) !important; }
+
+/* ── Нострамо: шапка — полуночная синь, кость и молния ───────────────── */
+html.wh-theme-night :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header {
+  background: linear-gradient(180deg, #172a5c 0%, #0e1a3a 50%, #070b16 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(143, 196, 255, 0.28), inset 0 -2px 0 rgba(200, 40, 50, 0.6), 0 2px 8px rgba(0, 0, 0, 0.7) !important;
+  color: #e6dcc6 !important;
+}
+html.wh-theme-night :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header::before { background: #e6dcc6 !important; filter: drop-shadow(0 0 3px rgba(143, 196, 255, 0.6)) !important; }
+html.wh-theme-night :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header .window-title {
+  color: #efe6d2 !important; text-shadow: 0 0 10px rgba(143, 196, 255, 0.45), 0 1px 0 #000 !important; letter-spacing: 0.08em;
+}
+html.wh-theme-night :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header :is(.header-control, .header-button) { color: #b9c4dc !important; }
+
+/* ═══════════════════════ ЭКРАН ПАУЗЫ ═══════════════════════ */
+#pause { animation: none !important; transform: none !important; background: none !important; box-shadow: none !important; }
+#pause:not(.paused) .whp-fx { display: none !important; }
+#pause:not(.paused) .whp-fx * { animation: none !important; will-change: auto !important; }
+#pause.paused {
+  position: fixed !important; left: 0 !important; right: 0 !important; top: calc(50% - 200px) !important; bottom: auto !important;
+  width: auto !important; height: 400px !important; margin: 0 !important; padding: 0 !important;
+  display: block !important; pointer-events: none; overflow: visible; z-index: 30;
+}
+#pause > img, #pause > figcaption { display: none !important; }
+#pause .whp-fx { position: absolute; inset: 0; }
+#pause .whp-fx > * { position: absolute; }
+#pause .whp-fx > :is(.whp-scan, .whp-sweep, .whp-rain, .whp-fog, .whp-bolt, .whp-bolt-svg, .whp-ring, .whp-runes, .whp-embers, .whp-console) { display: none; }
+#pause .whp-veil { display: none !important; }
+#pause .whp-sigil { left: 50%; top: 50px; width: 360px; height: 150px; margin-left: -180px; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+#pause .whp-eye { display: none; }
+#pause .whp-text { left: 0; right: 0; bottom: 34px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+#pause .whp-text b { font-family: var(--wf-engrave, serif); font-weight: 400; font-size: 54px; line-height: 1; letter-spacing: 0.16em; text-transform: uppercase; }
+#pause .whp-text em { font-style: normal; font-family: var(--wf-label, sans-serif); font-size: 15px; letter-spacing: 0.4em; text-transform: uppercase; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px #000; }
+#pause .whp-text small { display: flex; align-items: center; gap: 9px; font-family: var(--wf-data, monospace); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.92; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px #000; }
+#pause .whp-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: whpBlink 1.2s steps(1) infinite; }
+
+@keyframes whpBlink { 0%, 49% { opacity: 1 } 50%, 100% { opacity: 0 } }
+@keyframes whpScan { to { transform: translateY(6px) } }
+@keyframes whpSweep { 0% { transform: translateY(-120px); opacity: 0 } 15%, 85% { opacity: .5 } 100% { transform: translateY(420px); opacity: 0 } }
+@keyframes whpFlicker { 0%, 40%, 100% { opacity: .92 } 44% { opacity: .35 } 47% { opacity: 1 } 52% { opacity: .55 } 56% { opacity: .95 } }
+@keyframes whpSpin { to { transform: rotate(360deg) } }
+@keyframes whpSpinBack { to { transform: rotate(-360deg) } }
+@keyframes whpType { 0% { opacity: 0; transform: translateX(-6px) } 12%, 88% { opacity: 1; transform: none } 100% { opacity: 0 } }
+@keyframes whpBreath { 0%, 100% { transform: scale(1); opacity: .85 } 50% { transform: scale(1.05); opacity: 1 } }
+@keyframes whpEmber { 0% { transform: translate(0, 0) scale(1); opacity: 0 } 15% { opacity: 1 } 100% { transform: translate(var(--dx), -380px) scale(.3); opacity: 0 } }
+@keyframes whpFog { from { transform: translateX(-25%) } to { transform: translateX(0) } }
+@keyframes whpRain { from { transform: translate(0, -60px) } to { transform: translate(-40px, 420px) } }
+@keyframes whpBolt { 0%, 86%, 100% { opacity: 0 } 87% { opacity: .85 } 88% { opacity: .1 } 89.5% { opacity: .7 } 92% { opacity: 0 } }
+@keyframes whpEyes { 0%, 84%, 100% { opacity: 0 } 86%, 93% { opacity: 1 } }
+@keyframes whpRise { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+
+/* ── Империум: «Нет места отдыху» ─────────────────────────────────── */
+html.wh-theme-imperium #pause .whp-scan { display: block; inset: -6px 0 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 3px); animation: whpScan .25s linear infinite; }
+html.wh-theme-imperium #pause .whp-sweep { display: block; left: 0; right: 0; top: 0; height: 110px; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--wt-acc, #4dffa6) 10%, transparent), transparent); animation: whpSweep 5.5s linear infinite; }
+html.wh-theme-imperium #pause .whp-ring { display: block; left: 50%; border-radius: 50%; }
+html.wh-theme-imperium #pause .whp-ring1 { top: 0; width: 420px; height: 420px; margin-left: -210px; border: 1px dashed color-mix(in srgb, var(--wt-acc, #4dffa6) 30%, transparent); animation: whpSpin 40s linear infinite; }
+html.wh-theme-imperium #pause .whp-ring2 { top: 40px; width: 340px; height: 340px; margin-left: -170px; border: 2px solid color-mix(in srgb, var(--wt-acc, #4dffa6) 10%, transparent); border-top-color: color-mix(in srgb, var(--wt-acc, #4dffa6) 70%, transparent); animation: whpSpinBack 7s linear infinite; }
+html.wh-theme-imperium #pause .whp-sigil { top: 70px; height: 130px; background: var(--wt-acc, #4dffa6); -webkit-mask-image: url("../../assets/aquila-white.png"); mask-image: url("../../assets/aquila-white.png"); animation: whpFlicker 3.2s ease-in-out infinite; }
+html.wh-theme-imperium #pause .whp-console { display: flex; flex-direction: column; gap: 5px; left: 40px; top: 70px; font-family: var(--wf-data, monospace); font-size: 13px; color: #5fd39a; }
+html.wh-theme-imperium #pause .whp-console span { animation: whpType 6s infinite both; }
+html.wh-theme-imperium #pause .whp-console span:nth-child(2) { animation-delay: .6s; }
+html.wh-theme-imperium #pause .whp-console span:nth-child(3) { animation-delay: 1.2s; }
+html.wh-theme-imperium #pause .whp-text { color: var(--u-acc, #9dffc9); }
+html.wh-theme-imperium #pause .whp-text b { text-shadow: 0 0 18px color-mix(in srgb, var(--wt-acc, #4dffa6) 75%, transparent), 0 0 2px #000; animation: whpFlicker 3.2s ease-in-out infinite; }
+html.wh-theme-imperium #pause .whp-text em, html.wh-theme-imperium #pause .whp-text small { color: var(--u-dim, #79c9a0); }
+
+/* ── Скверна: «Варп замер» ─────────────────────────────────────────── */
+html.wh-theme-chaos #pause .whp-runes { display: block; left: 50%; top: -106px; width: 400px; height: 400px; margin-left: -200px; animation: whpSpinBack 80s linear infinite; }
+html.wh-theme-chaos #pause .whp-runes circle { fill: none; stroke: var(--wt-acc); stroke-opacity: .3; }
+html.wh-theme-chaos #pause .whp-runes text { font-family: var(--wf-engrave, "WH Cormorant SC", serif); font-size: 19px; letter-spacing: 6px; fill: var(--wt-acc); fill-opacity: .75; }
+html.wh-theme-chaos #pause .whp-sigil { left: 50%; top: -56px; width: 300px; height: 300px; margin-left: -150px; background: var(--wt-acc);
+  -webkit-mask-image: url("../../assets/Chaos.png"); mask-image: url("../../assets/Chaos.png"); animation: whpBreath 4s ease-in-out infinite; filter: drop-shadow(0 0 18px var(--wt-acc)); }
+html.wh-theme-chaos #pause .whp-embers { display: block; inset: 0; }
+html.wh-theme-chaos #pause .whp-embers i { position: absolute; bottom: -8px; width: 3px; height: 3px; border-radius: 50%; background: color-mix(in srgb, var(--wt-acc) 62%, #fff); box-shadow: 0 0 8px var(--wt-acc); animation-name: whpEmber; animation-timing-function: linear; animation-iteration-count: infinite; }
+html.wh-theme-chaos #pause .whp-text { color: var(--u-text); }
+html.wh-theme-chaos #pause .whp-text b { text-shadow: 0 0 24px var(--wt-acc), 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 2px #000; animation: whpBreath 4s ease-in-out infinite; }
+html.wh-theme-chaos #pause .whp-text em, html.wh-theme-chaos #pause .whp-text small { color: var(--u-dim); }
+
+/* ── Нострамо: «Ночь ждёт» ─────────────────────────────────────────── */
+/* Дождь — отдельные капли на всю высоту экрана; к верху сходит на нет (без резкой кромки) */
+html.wh-theme-night #pause .whp-rain {
+  display: block; left: -8%; right: -8%; top: calc(200px - 50vh); bottom: auto; height: 100vh; overflow: hidden;
+  -webkit-mask-image: linear-gradient(0deg, #000 0%, #000 55%, rgba(0,0,0,.35) 85%, transparent 100%); mask-image: linear-gradient(0deg, #000 0%, #000 55%, rgba(0,0,0,.35) 85%, transparent 100%);
+}
+html.wh-theme-night #pause .whp-drops { position: absolute; inset: -10% 0 0; transform: skewX(-12deg); transform-origin: bottom; }
+html.wh-theme-night #pause .whp-drops i {
+  position: absolute; top: 0; border-radius: 1px;
+  background: linear-gradient(180deg, rgba(170, 205, 255, 0), rgba(200, 225, 255, 0.7) 70%, #eef6ff); box-shadow: 0 0 3px rgba(170, 205, 255, 0.35);
+  animation-name: whpDrop; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform;
+}
+html.wh-theme-night #pause .whp-rain > b {
+  position: absolute; width: 14px; height: 4px; margin-left: -7px; border-radius: 50%;
+  border-top: 1px solid rgba(190, 220, 255, 0.55); opacity: 0;
+  animation-name: whpSplash; animation-timing-function: ease-out; animation-iteration-count: infinite;
+}
+html.wh-theme-night #pause .whp-fog { display: block; left: 0; bottom: calc(200px - 50vh); width: 200%; height: 220px; background: radial-gradient(40% 70% at 25% 100%, rgba(143, 196, 255, 0.16), transparent 70%), radial-gradient(35% 60% at 70% 100%, rgba(143, 196, 255, 0.12), transparent 70%); animation: whpFog 22s linear infinite alternate; }
+/* Вспышка — на весь экран, мягким пятном сверху; разряд — ветвистая ломаная */
+html.wh-theme-night #pause .whp-bolt {
+  display: block; left: 0; right: 0; top: calc(200px - 50vh); bottom: auto; height: 100vh;
+  background: radial-gradient(70% 60% at 62% 0%, rgba(200, 225, 255, 0.42), rgba(143, 196, 255, 0.10) 55%, transparent 80%);
+  animation: whpBolt 9s linear infinite;
+}
+html.wh-theme-night #pause .whp-bolt-svg {
+  display: block; left: 58%; top: calc(200px - 50vh); bottom: auto; width: 150px; height: calc(50vh - 180px); overflow: visible;
+  fill: none; stroke: #eef6ff; stroke-width: 2.2; stroke-linejoin: miter; vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 4px #bcd8ff) drop-shadow(0 0 14px rgba(143, 196, 255, 0.9));
+  animation: whpBolt 9s linear infinite;
+}
+html.wh-theme-night #pause .whp-bolt-svg path { vector-effect: non-scaling-stroke; }
+html.wh-theme-night #pause .whp-bolt-svg .br { stroke-width: 1.2; opacity: .8; }
+@keyframes whpDrop { from { transform: translateY(-140px); } to { transform: translateY(110vh); } }
+@keyframes whpSplash { 0%, 70% { opacity: 0; transform: scale(.2); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4, 1); } }
+html.wh-theme-night #pause .whp-sigil { top: 20px; width: 220px; height: 187px; margin-left: -110px; background: #e6dcc6;
+  -webkit-mask-image: url("../../assets/NightLords.png"); mask-image: url("../../assets/NightLords.png"); animation: whpRise 6s ease-in-out infinite; }
+html.wh-theme-night #pause .whp-text { color: #e6dcc6; }
+html.wh-theme-night #pause .whp-text b { text-shadow: 0 0 22px rgba(143, 196, 255, 0.55), 0 0 2px #000; }
+html.wh-theme-night #pause .whp-text em, html.wh-theme-night #pause .whp-text small { color: #a2abc2; }
+
+/* Покой: без зацикленных анимаций */
+body.wh-anim-off #pause *, body.wh-anim-off #pause::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { #pause * { animation: none !important; } }
+
+/* ═══════════════════ ОКНО «ТЕМА ИНТЕРФЕЙСА» ═══════════════════ */
+#wh-theme-menu .window-content { padding: 16px 18px; }
+.wtm-root { display: flex; flex-direction: column; gap: 16px; }
+.wtm-lead { margin: 0; color: var(--u-dim); opacity: .92; line-height: 1.4; }
+.wtm-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.wtm-card { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: flex; flex-direction: column; border: 2px solid transparent; border-radius: 4px; overflow: hidden; background-size: cover; background-position: center right; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.wtm-card:hover { transform: translateY(-2px); }
+.wtm-card:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.wtm-bar { position: relative; z-index: 2; display: block; padding: 8px 12px; font-size: 15px; letter-spacing: .05em; }
+.wtm-body { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; min-height: 176px; padding: 12px 14px; }
+.wtm-desc { position: relative; z-index: 1; font-size: 13.5px; line-height: 1.38; max-width: 74%; text-shadow: 0 1px 4px rgba(0, 0, 0, .92); }
+.wtm-sw { position: relative; z-index: 1; display: flex; gap: 6px; margin-top: auto; }
+.wtm-sw i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .28); box-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.wtm-sigil { position: absolute; right: 12px; top: 12px; z-index: 1; width: 60px; height: 60px; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; opacity: .92; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .85)); }
+.wtm-on { position: absolute; right: 12px; bottom: 12px; z-index: 1; padding: 2px 7px; border-radius: 2px; background: rgba(0, 0, 0, .65); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.wtm-imperium,
+.wtm-chaos,
+.wtm-night { position: relative; }
+.wtm-imperium::before,
+.wtm-chaos::before,
+.wtm-night::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: right center;
+  mix-blend-mode: screen;
+  opacity: 0.2;
+}
+.wtm-imperium {
+  background: linear-gradient(155deg, #0b2418 0%, #05110b 100%);
+  color: #e4faee; border-color: #1e5c40;
+}
+.wtm-imperium::before {
+  background-image: url("../../assets/themes/banner-imperium.webp");
+  filter: sepia(0.45) hue-rotate(85deg) saturate(0.85);
+}
+.wtm-imperium .wtm-bar { background: linear-gradient(180deg, #5a4319, #dcbb72 18%, #b38e48 70%, #4e3a16); color: #1b1306; font-family: "WH Forum", serif; font-weight: 700; }
+.wtm-imperium .wtm-sigil { background: #4dffa6; -webkit-mask-image: url("../../assets/aquila-white.png"); mask-image: url("../../assets/aquila-white.png"); height: 30px; }
+.wtm-imperium.on { border-color: #4dffa6; box-shadow: 0 0 22px -4px #4dffa6; }
+.wtm-imperium .wtm-on { color: #7effbe; border: 1px solid rgba(77, 255, 166, .45); }
+.wtm-chaos {
+  --wtm-c: var(--wtm-chaos-acc, #e2412f);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--wtm-c) 14%, #1a0b09) 0%, #0e0505 100%);
+  color: #f4e3d2; border-color: color-mix(in srgb, var(--wtm-c) 55%, #180806);
+}
+.wtm-chaos::before {
+  background-image: url("../../assets/themes/banner-chaos.webp");
+  opacity: 0.22;
+  filter: sepia(0.55) saturate(0.9);
+}
+.wtm-chaos .wtm-bar { background: linear-gradient(180deg, color-mix(in srgb, var(--wtm-c) 24%, #24100c), #140605); color: #f6e6d6; border-bottom: 1px solid color-mix(in srgb, var(--wtm-c) 45%, transparent); font-family: "WH Cormorant SC", serif; font-size: 17px; }
+.wtm-chaos .wtm-sigil { background: var(--wtm-c); -webkit-mask-image: url("../../assets/Chaos.png"); mask-image: url("../../assets/Chaos.png"); }
+.wtm-chaos.on { border-color: var(--wtm-c); box-shadow: 0 0 22px -4px var(--wtm-c); }
+.wtm-chaos .wtm-on { color: color-mix(in srgb, var(--wtm-c) 82%, #fff); border: 1px solid color-mix(in srgb, var(--wtm-c) 55%, transparent); }
+.wtm-night {
+  background: linear-gradient(155deg, #101c3d 0%, #060a15 100%);
+  color: #eee5d0; border-color: #24345e;
+}
+.wtm-night::before {
+  background-image: url("../../assets/themes/banner-night.webp");
+  opacity: 0.22;
+  filter: saturate(0.25) brightness(0.95);
+}
+.wtm-night .wtm-bar { background: linear-gradient(180deg, #172a5c, #070b16); color: #efe6d2; border-bottom: 1px solid rgba(143, 196, 255, .25); font-family: "WH Playfair Display SC", serif; }
+.wtm-night .wtm-sigil { background: #e6dcc6; -webkit-mask-image: url("../../assets/NightLords.png"); mask-image: url("../../assets/NightLords.png"); }
+.wtm-night.on { border-color: #c82832; box-shadow: 0 0 22px -4px #c82832; }
+.wtm-night .wtm-on { color: #ff6b74; border: 1px solid rgba(200, 40, 50, .55); }
+.wtm-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wtm-k { flex: 0 0 170px; font-size: 12px; font-family: var(--u-font); letter-spacing: .16em; text-transform: uppercase; color: var(--u-dim); }
+.wtm-gods { display: flex; gap: 6px; flex-wrap: wrap; }
+.wtm-god {
+  display: inline-flex; align-items: center; gap: 6px; width: auto; min-height: 34px; padding: 0 12px;
+  border-radius: 18px; background: var(--u-bg2); border: 1px solid var(--u-line); color: var(--u-text);
+  font-family: var(--u-font); font-size: 13px; letter-spacing: .04em; cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s, color .15s;
+}
+.wtm-god:hover {
+  border-color: var(--wtm-g, var(--u-acc-hi, var(--u-acc)));
+  background: color-mix(in srgb, var(--wtm-g, var(--u-acc)) 14%, var(--u-bg2));
+  color: var(--wtm-g, var(--u-acc-hi, var(--u-acc)));
+}
+.wtm-god i { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+.wtm-god.on {
+  border-color: var(--wtm-g, var(--u-acc-hi, var(--u-acc)));
+  background: color-mix(in srgb, var(--wtm-g, var(--u-acc)) 18%, var(--u-bg2));
+  box-shadow: 0 0 0 1px var(--wtm-g, var(--u-acc-hi, var(--u-acc))), 0 0 12px -3px var(--wtm-g, var(--u-glow));
+  color: #fff;
+}
+.wtm-row input[type="range"] { flex: 1; min-width: 160px; accent-color: var(--u-acc-hi, var(--u-acc)); }
+.wtm-vol { width: 44px; text-align: right; font-family: var(--wf-data, monospace); color: var(--u-text); }
+.wtm-test { width: auto; padding: 0 12px; }
+
+/* ═══════════ ЛИСТЫ: вертикальная рейка вкладок вместо обрезанного ряда ═══════════
+   Корень листа (шапка · nav.sheet-tabs · .sheet-body) становится сеткой:
+   шапка сверху на всю ширину, рейка слева, тело справа со своей прокруткой. */
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) {
+  display: grid !important;
+  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: "head head" "extra extra" "nav body";
+  min-height: 0; height: 100%;
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > :first-child:not(nav) { grid-area: head; min-width: 0; }
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > :not(:first-child):not(nav):not(.sheet-body) { grid-area: extra; min-width: 0; }
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > .sheet-body { grid-area: body; min-height: 0; min-width: 0; overflow-y: auto; }
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs {
+  grid-area: nav; min-height: 0; overflow-y: auto; align-items: stretch !important;
+  flex-direction: column; flex-wrap: nowrap; gap: 3px; justify-content: flex-start;
+  padding: 10px 8px 10px 6px; margin: 0;
+  border-bottom: none; border-right: 2px solid color-mix(in srgb, var(--th-line, var(--cog-brass-2, #b8924a)) 55%, transparent);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.1));
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item {
+  flex: 0 0 auto !important; justify-content: flex-start !important; gap: 9px; width: auto !important; max-width: none !important;
+  min-height: 38px; padding: 0 10px 0 12px !important;
+  border: 1px solid color-mix(in srgb, var(--th-line, var(--cog-brass-2, #b8924a)) 38%, transparent); border-right: none; border-radius: 4px 0 0 4px;
+  font-size: 12px; letter-spacing: 0.05em; text-align: left;
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item span { display: inline !important; overflow: visible; white-space: nowrap; }
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item i { width: 16px; text-align: center; font-size: 13px; }
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active {
+  margin-right: -2px; box-shadow: inset 3px 0 0 var(--th-acc, var(--cog-phos-mid, var(--c-5fd39a)));
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active::after { top: 50%; right: 8px; margin-top: -2.5px; }
+/* Узкое окно: рейка сжимается до иконок */
+@container (max-width: 860px) {
+  .wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) { grid-template-columns: 52px minmax(0, 1fr); }
+  .wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item span { display: none !important; }
+  .wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item { justify-content: center; padding: 0 !important; }
+}

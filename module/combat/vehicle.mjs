@@ -1,0 +1,548 @@
+// module/combat/vehicle.mjs
+// Боевые автоматизации Техники: Вираж, Таран, Трудный Ландшафт и применение
+// урона по Структуре (броня по стороне). Интеграция с чат-карточками — в том
+// же стиле, что Уклонение/Парирование и Применение урона для персонажей.
+
+import { _degWord }        from "../helpers/utils.mjs";
+import { rollIcon } from "../constants/roll-icons.mjs";
+import { ARMOUR_SIDES, TERRAIN_TABLE, TERRAIN_MANEUVER_MODS,
+         getVehicleCrit, LOCATION_LABEL_TO_KEY,
+         REPAIR_CONDITIONS, REPAIR_PACE } from "../constants/vehicle.mjs";
+import { DAMAGE_TYPES }    from "../constants/items.mjs";
+import { evalTest, testNotes } from "../helpers/test.mjs";
+import { evasionOutcome } from "./defense.mjs";
+import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { esc } from "../helpers/html.mjs";
+import { WhDialog as Dialog } from "../helpers/dialog.mjs";
+
+const sgn = (n) => `${n >= 0 ? "+" : ""}${n}`;
+
+// ─── Вираж (реакция уклонения техникой) ───────────────────────────────────────
+// Порог = Operate мехвода + swerveMod (−Размер×10, −10 для гусеничной) + extraMod.
+// Не встречная (Machines, «Вираж»): как пешее Уклонение — Успех отменяет попадания.
+export async function _performSwerve(actor, extraMod = 0, hits = 1, cost = 1) {
+  if (actor.type !== "vehicle") {
+    return ui.notifications.warn("⚠️ Вираж может совершать только Техника — выберите токен машины.");
+  }
+  const der       = actor.system.derived || {};
+  if (der.swerveDisabled) {
+    return ui.notifications.warn("⚠️ Эта машина не может совершать Вираж (Неподвижная / нет ходовой).");
+  }
+  const operate   = Number(actor.system.operate) || 0;
+  const swerveMod = Number(der.swerveMod) || 0;
+  const threshold = operate + swerveMod + extraMod;
+
+  const roll   = await new Roll("1d100").evaluate();
+  const rv     = roll.total;
+  const test   = evalTest(rv, threshold);
+  const out    = evasionOutcome(test, hits, cost, "Вираж");
+
+  const modParts = [];
+  modParts.push(`Размер ${sgn(-(Number(actor.system.size) || 0) * 10)}`);
+  if (der.chassisType === "tracked") modParts.push("гусеничная −10");
+  if (extraMod !== 0)                modParts.push(`мод ${sgn(extraMod)}`);
+
+  const oppLine = "";
+  const outcomeHtml = out.html + testNotes(test);
+
+  const rollMode = chatMode();
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `
+      <div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("warp","#8fd0ff")}Вираж — ${esc(actor.name)}</div>
+        <div class="roll-threshold">
+          Operate: <b>${operate}</b> (${modParts.join(", ")}) → Порог: <b>${threshold}</b>
+        </div>
+        ${oppLine}
+        <div class="roll-dice">Бросок: <b>${rv}</b></div>
+        <div class="roll-outcome">${outcomeHtml}</div>
+      </div>`,
+    rolls: [roll], sound: CONFIG.sounds.dice
+  }, rollMode));
+  return { ok: true, evaded: out.evaded, left: out.left, test, actor, verb: "Вираж" };
+}
+
+// ─── Тест Трудного Ландшафта ──────────────────────────────────────────────────
+// Operate+0 со штрафом ландшафта (+ мод манёвра). Провалы → непоглощаемый урон в
+// Ходовую; 5+ Провалов или Крит.Провал → машина останавливается.
+export async function showTerrainDialog(actor) {
+  if (actor.type !== "vehicle") return;
+  const operate = Number(actor.system.operate) || 0;
+  const der     = actor.system.derived || {};
+  if (der.traitFlags?.ignoreDifficultTerrain) {
+    return ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("burst","#b0a080")}Трудный Ландшафт — ${esc(actor.name)}</div>
+        <div class="roll-outcome"><span class="roll-success">Сверхтяжёлая — игнорирует Трудный Ландшафт, тест не требуется.</span></div></div>`
+    }, chatMode()));
+  }
+
+  const terrainOpts = TERRAIN_TABLE
+    .map((t, i) => `<option value="${t.mod}">${t.mod} — ${t.label}</option>`).join("");
+  const manOpts = TERRAIN_MANEUVER_MODS
+    .map((m, i) => `<option value="${m.mod}"${m.mod === 0 ? " selected" : ""}>${m.label}</option>`).join("");
+
+  new Dialog({
+    title: "Трудный Ландшафт",
+    content: `
+      <div class="wh-vehicle-dialog" style="padding:6px;">
+        <div class="atk-dlg-row"><label>Operate мехвода:</label><input id="tr-op" type="number" value="${operate}"/></div>
+        <div class="atk-dlg-row"><label>Ландшафт:</label><select id="tr-terrain">${terrainOpts}</select></div>
+        <div class="atk-dlg-row"><label>Манёвр:</label><select id="tr-man">${manOpts}</select></div>
+        <div class="atk-dlg-row"><label>Доп. мод:</label><input id="tr-mod" type="number" value="0"/></div>
+        <div class="atk-range-info" style="font-size:0.82em;">
+          Провал → Провалы непоглощаемого урона в Ходовую. 5+ Провалов / Крит.Провал → остановка.
+          Если суммарный штраф ≥ 0 — проезд безопасен без теста${der.walker ? " (Шагоход не замедляется)" : ""}.
+        </div>
+      </div>`,
+    buttons: {
+      roll: { icon: '<i class="fas fa-dice-d10"></i>', label: "Тест!",
+        callback: async html => {
+          const op  = parseInt(html.find("#tr-op").val()) || 0;
+          const ter = parseInt(html.find("#tr-terrain").val()) || 0;
+          const man = parseInt(html.find("#tr-man").val()) || 0;
+          const md  = parseInt(html.find("#tr-mod").val()) || 0;
+          await _resolveTerrain(actor, op, ter, man, md);
+        } },
+      cancel: { label: "Отмена" }
+    },
+    default: "roll"
+  }, { classes: ["warhammer-dbc", "dialog", "wh-attack-dialog"], width: 420 }).render(true);
+}
+
+async function _resolveTerrain(actor, operate, terrainMod, manMod, extraMod) {
+  const totalMod  = terrainMod + manMod + extraMod;
+  const threshold = operate + totalMod;
+
+  if (totalMod >= 0) {
+    return ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("burst","#b0a080")}Трудный Ландшафт — ${esc(actor.name)}</div>
+        <div class="roll-outcome"><span class="roll-success">Суммарный штраф ${sgn(totalMod)} ≥ 0 — проезд безопасен без теста.</span></div>
+      </div>`
+    }, chatMode()));
+  }
+
+  const roll   = await new Roll("1d100").evaluate();
+  const rv      = roll.total;
+  const { success: passed, critFail, deg } = evalTest(rv, threshold);   // стр. 25
+  const dop     = passed ? 0 : deg;                    // Провалы = степени провала
+  const stopped = critFail || dop >= 5;
+
+  let body;
+  if (passed) {
+    body = `<div class="roll-outcome"><span class="roll-success">Успех — ${deg} ${_degWord(deg)}. Ходовая не повреждена.</span></div>`;
+  } else {
+    body = `
+      <div class="roll-outcome"><span class="roll-failure">Провал — ${dop} ${_degWord(dop)}${critFail ? " (Крит.Провал!)" : ""}.</span></div>
+      <div class="roll-damage-section">
+        <div class="roll-damage-label">${rollIcon("blood","#ff6b6b")}Непоглощаемый урон в Ходовую: <b>${dop}</b></div>
+        <button class="wh-vehicle-track-dmg-btn" type="button" data-actor-id="${actor.id}" data-dmg="${dop}">
+          Применить ${dop} урона в Ходовую (Структура)
+        </button>
+      </div>
+      ${stopped ? `<div class="roll-allout-note">Машина останавливается, зайдя наполовину в область Трудного Ландшафта.</div>` : ""}`;
+  }
+
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `
+      <div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("burst","#b0a080")}Трудный Ландшафт — ${esc(actor.name)}</div>
+        <div class="roll-threshold">Operate <b>${operate}</b> ${sgn(totalMod)} (ландшафт ${sgn(terrainMod)}${manMod ? `, манёвр ${sgn(manMod)}` : ""}${extraMod ? `, мод ${sgn(extraMod)}` : ""}) → Порог <b>${threshold}</b></div>
+        <div class="roll-dice">${rollIcon("dice","#6fe6ff")}1d100: <b>${rv}</b></div>
+        ${body}
+      </div>`,
+    rolls: [roll], sound: CONFIG.sounds.dice
+  }, chatMode()));
+}
+
+// ─── Таран ────────────────────────────────────────────────────────────────────
+// Урон I(Cr) = Лобовая AP + 1d10 (+1d10 при движении ≥ 1,5 SPD). Уклонение цели
+// +30, Вираж цели — встречный против Operate+0. Карточка даёт кнопки защиты и
+// применения урона к выбранному токену-цели.
+export async function showRamDialog(actor) {
+  if (actor.type !== "vehicle") return;
+  const frontAP = Number(actor.system.armour?.front) || 0;
+  new Dialog({
+    title: "Таран",
+    content: `
+      <div class="wh-vehicle-dialog" style="padding:6px;">
+        <div class="atk-dlg-header"><span class="atk-weapon-name">${esc(actor.name)}</span> <span style="opacity:.7">(Лоб. AP ${frontAP})</span></div>
+        <div class="atk-dlg-row"><label>Прошла ≥ 1,5 SPD?</label>
+          <select id="ram-fast"><option value="1">Да (+1d10)</option><option value="0">Нет</option></select>
+        </div>
+        <div class="atk-dlg-row"><label>Цель крупнее машины?</label>
+          <select id="ram-big"><option value="0">Нет — цель ≤ машины</option><option value="1">Да — цель ≥ машины</option></select>
+        </div>
+        <div class="atk-range-info" style="font-size:0.82em;">
+          I(Cr). Уклонение от Тарана +30. Вираж — встречный против Operate+0.
+          Крупная цель бьёт машину в лоб (Поглощение цели +1d5/1d10).
+        </div>
+      </div>`,
+    buttons: {
+      ram: { icon: '<i class="fas fa-truck-monster"></i>', label: "Таранить!",
+        callback: async html => {
+          const fast = html.find("#ram-fast").val() === "1";
+          const big  = html.find("#ram-big").val() === "1";
+          await _resolveRam(actor, fast, big);
+        } },
+      cancel: { label: "Отмена" }
+    },
+    default: "ram"
+  }, { classes: ["warhammer-dbc", "dialog", "wh-attack-dialog"], width: 420 }).render(true);
+}
+
+async function _resolveRam(actor, fast, targetBigger) {
+  const frontAP = Number(actor.system.armour?.front) || 0;
+  const roll    = await new Roll(fast ? "1d10 + 1d10" : "1d10").evaluate();
+  const dmg     = frontAP + roll.total;
+
+  const applyBtn = `
+    <div class="roll-apply-dmg-section">
+      <div class="roll-section-head">Применить к цели <span class="roll-head-hint">— выберите токен</span></div>
+      <button class="wh-apply-dmg-btn" type="button"
+        data-damage="${dmg}" data-penetration="0" data-damage-type="impact"
+        data-hit-location="Торс" data-weapon-name="Таран" data-attacker="${esc(actor.name)}"
+        data-felling="0" data-primitive="0" data-ignore-shield="0" data-warp-soak="0">
+        Применить урон Тарана: <b>${dmg}</b>
+      </button>
+    </div>`;
+
+  const defenseBtns = `
+    <div class="roll-defense-section">
+      <div class="roll-section-head">Защита цели <span class="roll-head-hint">— выберите токен защищающегося</span></div>
+      <div class="roll-defense-btns">
+        <button class="wh-dodge-btn" type="button" data-extra-mod="30">Уклонение (+30)</button>
+        <button class="wh-swerve-btn" type="button" data-extra-mod="0">Вираж (встречный)</button>
+      </div>
+      <div class="roll-defense-note">Уклонение от Тарана +30; Вираж — встречной проверкой против Operate+0 таранящего.</div>
+    </div>`;
+
+  const bigNote = targetBigger
+    ? `<div class="roll-allout-note">Цель ≥ машины: машина получает попадание в Лоб. броню = Поглощению цели от Тарана + 1d5${fast ? "/1d10" : ""}.</div>`
+    : `<div class="roll-threshold" style="font-size:0.82em;">Цель ≤ машины: её отбрасывает на &lt;Урон до поглощения / 10 × (1 + Размер машины − Размер цели)&gt; м; меньшую на 1+ Размер — тест или сбита с ног.</div>`;
+
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `
+      <div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("burst","#ff8a3a")}Таран — ${esc(actor.name)}</div>
+        <div class="roll-threshold">Урон I(Cr): Лоб.AP <b>${frontAP}</b> + <b>${roll.total}</b>${fast ? " (1d10+1d10)" : " (1d10)"} = <b>${dmg}</b></div>
+        <div class="roll-dice">${rollIcon("dice","#6fe6ff")}${fast ? "2×1d10" : "1d10"}: <b>${roll.total}</b></div>
+        ${bigNote}
+        ${defenseBtns}
+        ${applyBtn}
+      </div>`,
+    rolls: [roll], sound: CONFIG.sounds.dice
+  }, chatMode()));
+}
+
+// ─── Применение урона по Структуре ────────────────────────────────────────────
+// Поглощение = эффективная AP выбранной стороны (без T.b). Непоглощённый урон
+// идёт в Структуру; ниже 0 — Критические Эффекты (учёт отрицательной Структуры).
+export async function applyDamageToVehicle(actor, damageData) {
+  const {
+    rawDamage, penetration = 0, damageType = "impact",
+    side = "side", subtype = "",
+    attackerName = "", weaponName = "",
+    lance = false, melta = false, warpSoak = false, blastHit = false,
+    pointBlank = false, extremeLevel = 0, changeRating = 0, baneRating = 0,
+    distortion = false
+  } = damageData;
+
+  const tf = actor.system.derived?.traitFlags || {};
+  const chType = actor.system.chassis?.type || "tracked";
+  // Неподвижная: попадания в Ходовую считаются как в Корпус.
+  let vehicleLocation = damageData.vehicleLocation || "Корпус";
+  if (tf.trackHitsToHull && vehicleLocation === "Ходовая") vehicleLocation = "Корпус";
+  const extraNotes = [];
+
+  // Бульдозерный Отвал (стр. 8): лобовое попадание в Ходовую на 5+ (1d10) переводится в Корпус.
+  if (tf.dozerBlade && side === "front" && vehicleLocation === "Ходовая") {
+    const dbRoll = await new Roll("1d10").evaluate();
+    if (dbRoll.total >= 5) {
+      vehicleLocation = "Корпус";
+      extraNotes.push(`Бульдозерный Отвал (1d10: ${dbRoll.total}) — удар переведён с Ходовой в Корпус.`);
+    }
+  }
+
+  // Пустотные Щиты (Void Shields, стр. 10): AP 30 / 20 Структуры каждый, ловят атаки > 5 м.
+  const vsCount = Number(actor.system.derived?.voidShieldsActive) || 0;
+  let vsAbsorbed = false, vsHtml = "";
+  if (vsCount > 0 && !pointBlank && !damageData.ignoreShield) {
+    const vsStruct = Number(actor.system.voidShields?.activeStructure ?? 20);
+    const vsEffAP = Math.max(0, 30 - (Number(penetration) || 0));
+    const vsNet = Math.max(0, (Number(rawDamage) || 0) - vsEffAP);
+    if (vsNet < vsStruct) {
+      await actor.update({ "system.voidShields.activeStructure": vsStruct - vsNet });
+      vsHtml = `<div class="dmg-absorption-detail">Пустотный Щит (<b>${vsCount}</b> акт.) · AP 30 − Проб. ${penetration} = ${vsEffAP} → структура щита <b>${vsStruct} → ${vsStruct - vsNet}</b> (удар остановлен).</div>`;
+    } else {
+      const nextCount = Math.max(0, vsCount - 1);
+      await actor.update({ "system.voidShields.count": nextCount, "system.voidShields.activeStructure": 20 });
+      vsHtml = `<div class="dmg-absorption-detail"><span class="roll-failure">Пустотный Щит схлопнулся!</span> Осталось щитов: <b>${nextCount}</b> (избыток урона поглощён вспышкой).</div>`;
+    }
+    vsAbsorbed = true;
+  }
+
+  // Щит-дефлектор 1-X (Atomantic Shielding / Daemonic Possession): бросок до брони.
+  const deflector = Number(actor.system.derived?.deflector) || 0;
+  const ignoreDefl = !!(damageData.ignoreDeflector && tf.deflectorDaemonic);
+  let deflectRoll = null, deflected = false;
+  if (!vsAbsorbed && deflector > 0 && !ignoreDefl) {
+    const dr = await new Roll("1d100").evaluate();
+    deflectRoll = dr.total;
+    deflected = deflectRoll <= deflector;
+  }
+
+  const armour  = actor.system.armour || {};
+  // Осадная (Siege, стр. 10): Крыша = Лоб, Днище = Борт; обычная: Крыша = Борт, Днище = Корма.
+  let ap = side === "roof" ? Number(tf.siege ? armour.front : armour.side) || 0
+    : side === "bottom" ? Number(tf.siege ? armour.side : armour.rear) || 0
+    : Number(armour[side]) || 0;
+  const isFlame = /Fl/i.test(subtype) || /flame|огн/i.test(String(damageType));
+  const isElec  = /El/i.test(subtype) || /elec|молн|шок/i.test(String(damageType));
+  if (tf.ceramite && isFlame) { ap *= 2; extraNotes.push("Керамит: AP×2 против огня E(Fl)."); }
+  if (tf.ceramite && melta) extraNotes.push("Керамит: свойство Melta игнорируется (учитывайте базовое Пробитие).");
+  if (tf.conductive && isElec) { ap = Math.ceil(ap / 2); extraNotes.push("Проводящее Покрытие: ½ AP против E(El)."); }
+  if (lance && ap > 20) { ap = 20; extraNotes.push("Лэнс: AP ограничена 20."); }
+  if (warpSoak) {
+    if (tf.warded) { ap = Math.ceil(ap / 2); extraNotes.push("Оберегаемая (Warded): ½ AP против Варп-оружия."); }
+    else { ap = 0; extraNotes.push("Варп-оружие: обычная броня игнорируется."); }
+  }
+  if (distortion) { ap = 0; extraNotes.push("Деформирование (Distortion): игнорирует AP и щиты."); }
+  const effPen = (Number(penetration) || 0) + (Number(changeRating) || 0);
+  if (changeRating > 0) extraNotes.push(`Перемены (Тзинч): +${changeRating} Pen против техники.`);
+  const effAP   = Math.max(0, ap - effPen);
+  let net     = (vsAbsorbed || deflected) ? 0 : Math.max(0, (Number(rawDamage) || 0) - effAP);
+  // Погибель (Bane X, Нургл): техника при попадании автоматически получает X непоглощаемого урона.
+  if (!vsAbsorbed && !deflected && baneRating > 0) {
+    net += baneRating;
+    extraNotes.push(`Погибель (Нургл): +${baneRating} непоглощаемого урона технике.`);
+  }
+
+  const curVal  = Number(actor.system.structure?.value) || 0;
+  const curCrit = Number(actor.system.structure?.critical) || 0;
+
+  let newVal = curVal, newCrit = curCrit, gotCrit = false;
+  const upd = {};
+  if (net > 0) {
+    if (curVal >= net) {
+      newVal = curVal - net;
+    } else {
+      newCrit = curCrit + (net - curVal);
+      newVal  = 0;
+      gotCrit = true;
+    }
+    upd["system.structure.value"] = newVal;
+    upd["system.structure.critical"] = newCrit;
+    // Колёсная техника: любой непоглощённый урон в Ходовую снижает SPD на 1d5 и Маневр. на −10 (стр. 3).
+    if (vehicleLocation === "Ходовая" && chType === "wheeled") {
+      const sr = await new Roll("1d5").evaluate();
+      upd["system.chassis.spdDamage"] = (Number(actor.system.chassis?.spdDamage) || 0) + sr.total;
+      upd["system.chassis.manoeuvreDamage"] = (Number(actor.system.chassis?.manoeuvreDamage) || 0) + 10;
+      extraNotes.push(`Колёсная Ходовая пробита: −${sr.total} SPD, −10 Маневрирование.`);
+    }
+    await actor.update(upd);
+  }
+
+  const dtLabel = DAMAGE_TYPES[damageType] || damageType;
+  const sideLabel = side === "roof" ? "Крыша" : side === "bottom" ? "Днище" : (ARMOUR_SIDES[side] || side);
+  // Крит-эффект по глубине отрицательной Структуры ЛИБО от Экстремального урона при пробитии брони (стр. 3).
+  const extCrit = (net > 0 && !gotCrit && extremeLevel > 0) ? extremeLevel : 0;
+  const critLine = (gotCrit || extCrit > 0) ? (() => {
+    const locKey = LOCATION_LABEL_TO_KEY[vehicleLocation] || "hull";
+    let rawLvl = gotCrit ? (tf.critHalved ? Math.ceil(newCrit / 2) : newCrit) : extCrit;
+    if (tf.trackGuards && locKey === "tracks") { rawLvl = Math.max(1, rawLvl - 2); extraNotes.push("Защита Гусениц: −2 к уровню крита Ходовой."); }
+    if (tf.damageControl && extCrit > 0) extraNotes.push("Контроль Повреждений: проверьте отмену экстр. крита.");
+    const ce = getVehicleCrit(locKey, rawLvl);
+    // Гусеничная техника: крит в Ходовую снижает SPD на уровень крита (стр. 3).
+    if (locKey === "tracks" && chType === "tracked") {
+      actor.update({ "system.chassis.spdDamage": (Number(actor.system.chassis?.spdDamage) || 0) + rawLvl });
+      extraNotes.push(`Гусеницы: −${rawLvl} SPD.`);
+    }
+    const note = gotCrit && tf.critHalved
+      ? ` <span style="opacity:.75;font-size:0.85em;">(Укреплённая: ${newCrit}→${rawLvl})</span>`
+      : (extCrit > 0 ? ` <span style="opacity:.75;font-size:0.85em;">(Экстремальный урон d5=${extCrit})</span>` : "");
+    return `
+    <div class="dmg-critical-block">
+      <b>Критический Эффект — ${ce.label} (${ce.level}${rawLvl >= 10 ? "+" : ""})</b>${note}
+      <div class="roll-crit-effect">${ce.text}</div>
+    </div>`;
+  })() : "";
+
+  await ChatMessage.create(applyChatMode({
+    speaker: { alias: "Система" },
+    content: `
+      <div class="wh-roll-result">
+        <div class="roll-header">Урон → ${esc(actor.name)}</div>
+        <div class="roll-damage-meta">
+          Источник: <b>${attackerName || "?"}</b>${weaponName ? ` (${weaponName})` : ""}
+          · Часть: <b>${vehicleLocation}</b> · Сторона: <b>${sideLabel}</b>${damageData.autoSide ? ` <small>(по положению)</small>` : ""} · Тип: <b>${dtLabel}</b> · Урон: <b>${rawDamage}</b>
+        </div>
+        ${vsHtml}
+        ${!vsAbsorbed && deflector > 0 ? `<div class="dmg-absorption-detail">
+          ${tf.deflectorDaemonic ? "Колдовской" : "Технологический"} щит-дефлектор <b>1–${deflector}</b>
+          ${ignoreDefl ? ` → <span class="roll-failure">ИГНОРИРУЕТСЯ (Свящ./Психо/Варп)</span>` : `· 1d100: <b>${deflectRoll}</b> → ${deflected ? `<span class="roll-success">ОТРАЖЕНО</span>` : `<span class="roll-failure">пробит</span>`}`}
+        </div>` : ""}
+        ${!vsAbsorbed ? `<div class="dmg-absorption-detail">
+          AP ${sideLabel}: <b>${ap}</b>${penetration > 0 ? ` − Проб. <b>${penetration}</b> = <b>${effAP}</b>` : ""} = Поглощение <b>${effAP}</b>
+          <div class="dmg-tb-note">У техники нет T.b — поглощает только броня.${blastHit && tf.critHalved ? " Укреплённая Броня: при непрямом Blast игнорируйте ½ кубов (▼)." : ""}</div>
+        </div>` : ""}
+        ${extraNotes.length ? `<div class="dmg-tb-note">${extraNotes.join(" ")}</div>` : ""}
+        <div class="roll-damage-section">
+          <div class="roll-section-head">Итог</div>
+          ${net > 0
+            ? `<div class="roll-hit-line"><span class="roll-hit-idx">В Структуру</span><span class="roll-hit-dmg roll-hit-dmg-bad">${net}</span></div>
+               <div class="roll-damage-meta">Структура: <b>${curVal}</b> → <b>${newVal}</b>${gotCrit ? ` (крит. ${newCrit})` : ""}</div>`
+            : `<div class="roll-outcome"><span class="roll-success">${vsAbsorbed ? "Удар остановлен Пустотным Щитом" : `Урон поглощён (${rawDamage} ≤ ${effAP})`}</span></div>`
+          }
+        </div>
+        ${critLine}
+      </div>`
+  }, chatMode()));
+}
+
+/** Автоматический тик Пожара техники в начале её хода (DoomBC Machines, стр. 7). */
+export async function tickVehicleFire(actor) {
+  if (actor?.type !== "vehicle" || !actor.system?.derived?.onFire) return;
+  const tf = actor.system.derived?.traitFlags || {};
+  const round = (Number(actor.system.fireRounds) || 0) + 1;
+  const roll = await new Roll("1d10").evaluate();
+  const total = roll.total + round;
+  const detLimit = tf.volatile ? 6 : 10;
+  const detonated = total >= detLimit;
+  const upd = { "system.fireRounds": round };
+  let detHtml = "";
+  if (detonated) {
+    const cur = Number(actor.system.structure?.value) || 0;
+    const curCrit = Number(actor.system.structure?.critical) || 0;
+    const next = Math.max(0, cur - 8);
+    const over = Math.max(0, 8 - cur);
+    upd["system.structure.value"] = next;
+    upd["system.structure.critical"] = curCrit + over;
+    detHtml = `<div class="dmg-critical-block"><b>ВНУТРЕННЯЯ ДЕТОНАЦИЯ!</b> 8 непоглощаемого урона в Структуру (${cur} → ${next}${over ? `, крит +${over}` : ""}).</div>`;
+  }
+  await actor.update(upd);
+  const crewMod = 30 - round * 10;
+  const extMod = tf.fireSuppressors ? "A+0 (Распылители +20)" : "A−20";
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<div class="wh-roll-result">
+      <div class="roll-header">🔥 Пожар (ход ${round}) — ${esc(actor.name)}</div>
+      <div class="roll-threshold">Бросок детонации: 1d10 (<b>${roll.total}</b>) + ход (<b>${round}</b>) = <b>${total}</b> (порог ${detLimit}+${tf.volatile ? " — Взрывоопасная" : ""})</div>
+      ${detHtml}
+      <div class="dmg-tb-note">Экипаж: тест <b>A ${crewMod >= 0 ? "+" : ""}${crewMod}</b> или Загорается · Тушение: <b>${extMod}</b>.</div>
+    </div>`,
+    rolls: [roll],
+    sound: CONFIG.sounds.dice
+  }, chatMode()));
+}
+
+
+// ─── Ремонт (восстановление Структуры / снятие поломок) ───────────────────────
+// Тест ремонтного Навыка (значение вводится вручную) с модификаторами Условий и
+// Темпа. За каждый Успех — восстановление Структуры на заданное «+за Успех».
+// Можно снять выбранную активную поломку (state) при Успехе.
+export async function showRepairDialog(actor) {
+  if (actor.type !== "vehicle") return;
+  const sys      = actor.system;
+  const structMax = Number(sys.structure?.max) || 0;
+  const structVal = Number(sys.structure?.value) || 0;
+  const repairBonus = Number(sys.derived?.traitFlags?.repairBonus) || 0;
+
+  const condOpts = REPAIR_CONDITIONS
+    .map(c => `<option value="${c.mod}"${c.mod === 0 ? " selected" : ""}>${c.label}</option>`).join("");
+  const paceOpts = REPAIR_PACE
+    .map(p => `<option value="${p.mod}"${p.mod === 0 ? " selected" : ""}>${p.label}</option>`).join("");
+
+  const states = Array.isArray(sys.damageStates) ? sys.damageStates : [];
+  const stateOpts = states.length
+    ? `<div class="atk-dlg-row"><label>Снять поломку при Успехе:</label>
+         <select id="rp-state"><option value="">— не снимать —</option>
+           ${states.map(s => `<option value="${s.id}">${s.label}</option>`).join("")}
+         </select></div>`
+    : "";
+
+  new Dialog({
+    title: `Ремонт — ${actor.name}`,
+    content: `
+      <div class="wh-vehicle-dialog" style="padding:6px;">
+        <div class="atk-dlg-row"><label>Навык ремонта (итог):</label><input id="rp-skill" type="number" value="30"/></div>
+        <div class="atk-dlg-row"><label>Условия:</label><select id="rp-cond">${condOpts}</select></div>
+        <div class="atk-dlg-row"><label>Темп:</label><select id="rp-pace">${paceOpts}</select></div>
+        <div class="atk-dlg-row"><label>Доп. мод:</label><input id="rp-mod" type="number" value="${repairBonus}"/></div>
+        <div class="atk-dlg-row"><label>+Структуры за Успех:</label><input id="rp-per" type="number" value="2" min="0" data-tooltip="Из описания поломки: Лёгкие +2, прочие +1"/></div>
+        ${stateOpts}
+        <div class="atk-range-info" style="font-size:0.82em;">
+          Восстанавливает Структуру (макс. ${structMax}). За каждый Успех поверх первого время ремонта −5%.
+          Доп. требования по Навыкам и Условия — на вкладке «Повреждения».
+        </div>
+      </div>`,
+    buttons: {
+      roll: { icon: '<i class="fas fa-wrench"></i>', label: "Ремонт!",
+        callback: async html => {
+          const skill = parseInt(html.find("#rp-skill").val()) || 0;
+          const cond  = parseInt(html.find("#rp-cond").val()) || 0;
+          const pace  = parseInt(html.find("#rp-pace").val()) || 0;
+          const mod   = parseInt(html.find("#rp-mod").val()) || 0;
+          const per   = Math.max(0, parseInt(html.find("#rp-per").val()) || 0);
+          const stateId = html.find("#rp-state").val() || "";
+          await _resolveRepair(actor, { skill, cond, pace, mod, per, stateId });
+        } },
+      cancel: { label: "Отмена" }
+    },
+    default: "roll"
+  }, { classes: ["warhammer-dbc", "dialog", "wh-attack-dialog"], width: 460 }).render(true);
+}
+
+async function _resolveRepair(actor, { skill, cond, pace, mod, per, stateId }) {
+  const totalMod  = cond + pace + mod;
+  const threshold = skill + totalMod;
+  const roll      = await new Roll("1d100").evaluate();
+  const rv        = roll.total;
+  const { success: passed, critFail, deg } = evalTest(rv, threshold);   // стр. 25
+
+  const structMax = Number(actor.system.structure?.max) || 0;
+  const curVal    = Number(actor.system.structure?.value) || 0;
+  const curCrit   = Number(actor.system.structure?.critical) || 0;
+
+  let body, gain = 0, clearedLabel = "";
+  if (passed) {
+    gain = per * deg;
+    // Сначала гасим отрицательную Структуру (critical), затем поднимаем value до max.
+    let g = gain, newCrit = curCrit, newVal = curVal;
+    if (newCrit > 0) { const take = Math.min(newCrit, g); newCrit -= take; g -= take; }
+    if (g > 0) newVal = Math.min(structMax, newVal + g);
+    const upd = { "system.structure.value": newVal, "system.structure.critical": newCrit };
+
+    // Снять выбранную поломку.
+    if (stateId) {
+      const states = Array.isArray(actor.system.damageStates) ? actor.system.damageStates : [];
+      const st = states.find(s => s.id === stateId);
+      if (st) { clearedLabel = st.label; upd["system.damageStates"] = states.filter(s => s.id !== stateId); }
+    }
+    await actor.update(upd);
+
+    body = `<div class="roll-outcome"><span class="roll-success">Успех — ${deg} ${_degWord(deg)}. Восстановлено Структуры: <b>+${gain}</b>.</span></div>
+      <div class="roll-damage-meta">Структура: <b>${curVal}${curCrit ? `/крит ${curCrit}` : ""}</b> → <b>${newVal}${newCrit ? `/крит ${newCrit}` : ""}</b>${structMax ? ` (макс. ${structMax})` : ""}</div>
+      ${clearedLabel ? `<div class="roll-allout-note">Снята поломка: <b>${clearedLabel}</b>.</div>` : ""}`;
+  } else {
+    body = `<div class="roll-outcome"><span class="roll-failure">Провал — ${deg} ${_degWord(deg)}${critFail ? " (Крит.Провал!)" : ""}. Структура не восстановлена.</span></div>
+      ${critFail ? `<div class="roll-allout-note">Крит. Провал: ГМ может усугубить поломку или потратить материалы впустую.</div>` : ""}`;
+  }
+
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `
+      <div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("dice","#6fe6ff")}Ремонт — ${esc(actor.name)}</div>
+        <div class="roll-threshold">Навык <b>${skill}</b> ${sgn(totalMod)} (условия ${sgn(cond)}${pace ? `, темп ${sgn(pace)}` : ""}${mod ? `, мод ${sgn(mod)}` : ""}) → Порог <b>${threshold}</b></div>
+        <div class="roll-dice">${rollIcon("dice","#6fe6ff")}1d100: <b>${rv}</b></div>
+        ${body}
+      </div>`,
+    rolls: [roll], sound: CONFIG.sounds.dice
+  }, chatMode()));
+}

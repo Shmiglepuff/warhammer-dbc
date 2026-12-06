@@ -1,0 +1,106 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     ВКЛАДКА «ПОКАЗАТЕЛИ» — горизонтальная раскладка
+     Ряд плашек характеристик (клик по итогу — проверка) · полоса
+     Безумие/Порча · навыки на всю ширину (ранг, характеристика, фильтр).
+     Классы кнопок/полей прежние — обработчики листа работают как раньше.
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="tab stats-cog stx" data-tab="stats" data-group="primary">
+
+  {{!-- ── Характеристики ── --}}
+  <div class="stx-chars">
+    {{#each chars as |char|}}
+    <div class="stx-char {{#if char.charDamage}}is-debuffed{{/if}}">
+      <a class="char-roll stx-face" data-char="{{char.key}}" data-tooltip="Проверка: {{char.label}} · Shift+клик — быстрый бросок (±0)">
+        <span class="stx-abbr">{{char.abbr}}</span>
+        <span class="stx-total">{{char.total}}</span>
+        <span class="stx-name">{{char.label}}</span>
+      </a>
+      <div class="stx-foot">
+        <span class="stx-bonus" data-tooltip="Бонус {{char.abbr}}">{{char.bonus}}</span>
+        <label class="stx-dmg" data-tooltip="Урон в характеристику {{char.abbr}} (вычитается из Итого; база не меняется)"><i class="fa-solid fa-droplet"></i><input type="number" class="char-debuff-input" name="system.charDamage.{{char.key}}" value="{{char.charDamage}}" min="0"/></label>
+      </div>
+    </div>
+    {{/each}}
+    {{#if system.isRogueTrader}}
+    <div class="stx-char stx-char-pf">
+      <a class="char-roll stx-face" data-char="pf" data-tooltip="Проверка: Фактор Прибыли">
+        <span class="stx-abbr">PF</span>
+        <span class="stx-total"><input type="number" class="char-pf-input" name="system.profitFactor" value="{{system.profitFactor}}" min="0" data-tooltip="Фактор Прибыли"/></span>
+        <span class="stx-name">Фактор Прибыли</span>
+      </a>
+      <div class="stx-foot"><span class="stx-bonus" data-tooltip="Бонус PF">{{profitFactorBonus}}</span></div>
+    </div>
+    {{/if}}
+  </div>
+
+  {{!-- ── Безумие и Порча ── --}}
+  <div class="stx-mind">
+    <div class="stx-meter stx-insanity">
+      <span class="stx-m-title" data-tooltip="Безумие">БЕЗУМИЕ</span>
+      <input type="number" class="stx-m-val" name="system.insanity.value" value="{{system.insanity.value}}" min="0"/>
+      <div class="side-bar stx-m-bar"><div class="side-fill load-{{insanityLevel}}" style="width:{{insanityPct}}%;"></div><span class="side-pct">{{insanityPct}}%</span></div>
+      <span class="stx-m-btns">
+        <button type="button" class="side-roll-btn fear-roll" data-tooltip="Тест Страха → таблица Шока">Страх</button>
+        <button type="button" class="side-roll-btn trauma-roll" data-tooltip="Тест Ментальной Травмы → таблица Травмы">Травма</button>
+        <button type="button" class="side-roll-btn disorder-roll" data-tooltip="Случайное Ментальное Расстройство (d100)">Расстройство</button>
+      </span>
+    </div>
+    <div class="stx-meter stx-corruption">
+      <span class="stx-m-title" data-tooltip="Порча">ПОРЧА</span>
+      <input type="number" class="stx-m-val" name="system.corruption.value" value="{{system.corruption.value}}" min="0"/>
+      <div class="side-bar stx-m-bar"><div class="side-fill load-{{corruptionLevel}}" style="width:{{corruptionPct}}%;"></div><span class="side-pct">{{corruptionPct}}%</span></div>
+      <span class="stx-m-kv" data-tooltip="Бонус Порчи">Бонус <b>{{system.corruptionBonus}}</b></span>
+      <span class="stx-m-kv" data-tooltip="База 100 + бонусы Путей">Лимит <b>{{system.corruption.limit}}</b></span>
+      <span class="stx-m-btns"><button type="button" class="side-roll-btn corruption-roll" data-tooltip="Проверка Воли на Порчу">Проверка</button></span>
+    </div>
+  </div>
+
+  {{!-- ── Навыки ── --}}
+  <div class="skills-panel stx-skills">
+    <div class="panel-title">НАВЫКИ
+      <label class="stx-skill-search" data-tooltip="Мгновенный поиск по названию навыка, специализации или характеристике (Esc — сброс)"><i class="fa-solid fa-magnifying-glass"></i><input type="search" class="stx-skill-q" placeholder="Поиск навыка…" autocomplete="off"/></label>
+      <button type="button" class="stx-trained-toggle cg-raw" data-tooltip="Показывать только навыки с рангом «Знает» и выше"><i class="fa-solid fa-filter"></i> только обученные</button>
+    </div>
+    <div class="skills-grid">
+      <div class="skills-column">
+        {{#each skillsCol1 as |sk|}}
+        <div class="skill-row" data-rank="{{sk.rankN}}">
+          <a class="skill-roll skill-name" data-skill="{{sk.key}}" data-tooltip="Бросок: {{sk.label}} ({{sk.rankLabel}}) · Shift+клик — быстро">{{sk.label}}</a>
+          <span class="stx-sk-char">{{sk.charAbbr}}</span>
+          <span class="stx-pips" data-tooltip="{{sk.rankLabel}}">{{#each sk.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}</span>
+          <span class="skill-total {{#if (lt sk.total 0)}}skill-neg{{else}}skill-pos{{/if}}">{{sk.total}}</span>
+        </div>
+        {{/each}}
+      </div>
+      <div class="skills-column">
+        {{#each skillsCol2 as |sk|}}
+        <div class="skill-row" data-rank="{{sk.rankN}}">
+          <a class="skill-roll skill-name" data-skill="{{sk.key}}" data-tooltip="Бросок: {{sk.label}} ({{sk.rankLabel}}) · Shift+клик — быстро">{{sk.label}}</a>
+          <span class="stx-sk-char">{{sk.charAbbr}}</span>
+          <span class="stx-pips" data-tooltip="{{sk.rankLabel}}">{{#each sk.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}</span>
+          <span class="skill-total {{#if (lt sk.total 0)}}skill-neg{{else}}skill-pos{{/if}}">{{sk.total}}</span>
+        </div>
+        {{/each}}
+      </div>
+      <div class="skills-column skills-column-groups">
+        {{#if groupSkillsDisplay}}
+          {{#each groupSkillsDisplay as |gsk|}}
+            {{#if gsk.isFirstInGroup}}<div class="skill-group-header">{{gsk.groupLabel}}</div>{{/if}}
+            <div class="skill-row skill-row-grouped" data-rank="{{gsk.rankN}}">
+              <a class="skill-roll skill-name skill-name-specialty" data-skill="group" data-group="true" data-groupkey="{{gsk.groupKey}}" data-index="{{gsk.entryIndex}}" data-tooltip="Бросок: {{gsk.label}} ({{gsk.rankLabel}})">{{gsk.specialty}}</a>
+              <span class="stx-pips" data-tooltip="{{gsk.rankLabel}}">{{#each gsk.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}</span>
+              <span class="skill-total {{#if (lt gsk.total 0)}}skill-neg{{else}}skill-pos{{/if}}">{{gsk.total}}</span>
+            </div>
+          {{/each}}
+        {{else}}
+          <div class="stx-group-empty">
+            <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+            <span class="stx-group-empty-title">Нет групповых навыков</span>
+            <small class="stx-group-empty-hint">Добавляются во вкладке «Развитие»</small>
+          </div>
+        {{/if}}
+      </div>
+    </div>
+  </div>
+
+</div>{{!-- /tab-stats --}}

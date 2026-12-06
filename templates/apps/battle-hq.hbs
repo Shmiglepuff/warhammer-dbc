@@ -1,0 +1,180 @@
+<div class="bhq-root">
+  <header class="bhq-head">
+    <div class="bhq-title"><i class="fa-solid fa-chess-rook"></i> ШТАБ МАСШТАБНЫХ БИТВ <small>Книга Битв · Стратегический раунд = 4 часа</small></div>
+    <nav class="bhq-tabs">
+      <button type="button" class="bhq-tab {{#if isRoster}}active{{/if}}" data-bhq-tab="roster">Формирования ({{roster.length}})</button>
+      <button type="button" class="bhq-tab {{#if isClash}}active{{/if}}" data-bhq-tab="clash">⚔️ Столкновение</button>
+      <button type="button" class="bhq-tab {{#if isOrders}}active{{/if}}" data-bhq-tab="orders">📜 Приказы (12)</button>
+      <button type="button" class="bhq-tab {{#if isEvents}}active{{/if}}" data-bhq-tab="events">⚡ Ключевые события (9)</button>
+    </nav>
+  </header>
+
+  <section class="bhq-body">
+    {{#if isRoster}}
+    <div class="bhq-builder">
+      <div class="bhq-sec-title">Создать формирование</div>
+      <div class="bhq-grid">
+        <label><span>Название</span><input type="text" data-b-field="name" value="{{builder.name}}" placeholder="напр. 14-й Кадианский полк"/></label>
+        <label><span>Сторона</span>
+          <select data-b-field="side">
+            <option value="ally" {{#if (eq builder.side "ally")}}selected{{/if}}>Союзники</option>
+            <option value="enemy" {{#if (eq builder.side "enemy")}}selected{{/if}}>Противник</option>
+          </select>
+        </label>
+        <label><span>Род войск (27)</span>
+          <select data-b-field="unitType">
+            {{#each unitTypes as |u|}}<option value="{{u.key}}" {{#if u.selected}}selected{{/if}}>[{{u.group}}] {{u.label}} (S {{u.S}})</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Масштаб</span>
+          <select data-b-field="scale">
+            {{#each scales as |s|}}<option value="{{s.key}}" {{#if s.selected}}selected{{/if}}>{{s.label}} ({{s.dice}}d10)</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Личный состав</span><input type="number" data-b-field="personnel" value="{{builder.personnel}}" min="1"/></label>
+        <label><span>Техуровень</span>
+          <select data-b-field="tech">
+            {{#each techs as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.label}} (S {{t.sMod}})</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Выучка</span>
+          <select data-b-field="training">
+            {{#each trainings as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.label}} ({{t.skill}} / Дух {{t.morale}})</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Снаряжение</span>
+          <select data-b-field="gear">
+            {{#each gears as |g|}}<option value="{{g.key}}" {{#if g.selected}}selected{{/if}}>{{g.label}} (S {{g.sMod}})</option>{{/each}}
+          </select>
+        </label>
+      </div>
+      <div class="bhq-preview">
+        <span><b>Профиль:</b> ONS <b>{{preview.onsFormula}}</b> · DEF <b>{{preview.DEF}}</b> · Численность <b>{{preview.strengthMax}}</b> · {{#if preview.isTitan}}Боевой дух: <b>Авто</b>{{else}}Дух <b>{{preview.moraleMax}}</b>{{/if}} · SPD <b>{{preview.spd}} км</b> · RNG <b>{{preview.rng}}</b></span>
+        {{#if isGM}}<button type="button" class="bhq-btn primary" data-act="add-formation"><i class="fa-solid fa-plus"></i> Добавить в ростер</button>{{/if}}
+      </div>
+    </div>
+
+    <div class="bhq-roster">
+      {{#each roster as |f|}}
+      <article class="bhq-card side-{{f.side}} {{#if f.lowMorale}}warn{{/if}}">
+        <div class="bhq-card-h">
+          <div>
+            <b>{{f.name}}</b>
+            <small>{{f.unitLabel}} · {{#if (eq f.side "ally")}}Союзники{{else}}Враги{{/if}} · Приказ: {{f.orderLabel}}</small>
+          </div>
+          <div class="bhq-card-acts">
+            <button type="button" class="bhq-btn" data-init-id="{{f.id}}" data-tooltip="Бросить инициативу (1d10+{{f.initBonus}})">⚡ Иниц.</button>
+            <button type="button" class="bhq-btn" data-dig-id="{{f.id}}" data-tooltip="Окопаться (+10/+5 или +1d10 танкам)">🛡️ Окоп</button>
+            <button type="button" class="bhq-btn" data-morale-id="{{f.id}}" data-tooltip="Тест Боевого духа">🏳️ Дух</button>
+            {{#if ../isGM}}<button type="button" class="bhq-btn danger" data-del-id="{{f.id}}" data-tooltip="Удалить">✕</button>{{/if}}
+          </div>
+        </div>
+        <div class="bhq-stats">
+          <span>ONS <b>{{f.onsFormula}}</b></span>
+          <span>DEF <b>{{f.DEF}}</b></span>
+          <span>Укрытие <b>{{f.cover}}</b>
+            {{#if ../isGM}}<button type="button" class="bhq-mini" data-adj-id="{{f.id}}" data-adj-field="cover" data-adj-delta="-1">−</button><button type="button" class="bhq-mini" data-adj-id="{{f.id}}" data-adj-field="cover" data-adj-delta="1">+</button>{{/if}}
+          </span>
+          <span>Числ. <b>{{f.strength}}/{{f.strengthMax}}</b>
+            {{#if ../isGM}}<button type="button" class="bhq-mini" data-adj-id="{{f.id}}" data-adj-field="strength" data-adj-delta="-5">−5</button><button type="button" class="bhq-mini" data-adj-id="{{f.id}}" data-adj-field="strength" data-adj-delta="5">+5</button>{{/if}}
+          </span>
+          <span>{{#if f.isTitan}}Дух <b>АВТО</b>{{else}}Дух <b>{{f.morale}}/{{f.moraleMax}}</b>{{#if f.mPen}} <em>({{f.mPen}})</em>{{/if}}
+            {{#if ../isGM}}<button type="button" class="bhq-mini" data-adj-id="{{f.id}}" data-adj-field="morale" data-adj-delta="-5">−5</button><button type="button" class="bhq-mini" data-adj-id="{{f.id}}" data-adj-field="morale" data-adj-delta="5">+5</button>{{/if}}
+          {{/if}}</span>
+          <span>SPD <b>{{f.spd}}</b> · RNG <b>{{f.rng}}</b></span>
+        </div>
+      </article>
+      {{else}}
+      <div class="bhq-empty">Ростер пуст. Соберите первое формирование выше, чтобы начать сражение.</div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if isClash}}
+    <div class="bhq-clash">
+      <div class="bhq-sec-title">Калькулятор столкновения (ONS − [DEF + Укрытия])</div>
+      <div class="bhq-grid">
+        <label><span>Атакующее формирование</span>
+          <select data-c-field="attackerId">
+            {{#each roster as |f|}}<option value="{{f.id}}" {{#if (eq f.id ../clash.attackerId)}}selected{{/if}}>{{f.name}} ({{f.onsFormula}})</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Обороняющееся формирование</span>
+          <select data-c-field="defenderId">
+            {{#each roster as |f|}}<option value="{{f.id}}" {{#if (eq f.id ../clash.defenderId)}}selected{{/if}}>{{f.name}} (DEF {{f.DEF}}, укр. {{f.cover}}, Числ. {{f.strength}})</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Орбитальный удар (вместо атакующего)</span>
+          <select data-c-field="orbital">
+            <option value="" {{#unless clash.orbital}}selected{{/unless}}>— Обычный бой формирований —</option>
+            <option value="macro" {{#if (eq clash.orbital "macro")}}selected{{/if}}>💥 Орбитальная Макробатарея (40+5d10)</option>
+            <option value="lance" {{#if (eq clash.orbital "lance")}}selected{{/if}}>☄️ Орбитальный Лэнс (75+5d10)</option>
+          </select>
+        </label>
+        <label><span>Ландшафт обороняющегося</span>
+          <select data-c-field="terrain">
+            {{#each terrains as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.label}} (+{{t.cover}} укр.)</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Доп. укрытие</span><input type="number" data-c-field="extraCover" value="{{clash.extraCover}}"/></label>
+        <label><span>Прикрытие ПВО (против авиации)</span><input type="number" data-c-field="aaCover" value="{{clash.aaCover}}"/></label>
+        <label><span>Мод. урона (приказ/событие)</span><input type="number" data-c-field="orderMod" value="{{clash.orderMod}}"/></label>
+        <label class="bhq-cb"><input type="checkbox" data-c-field="surprise" {{#if clash.surprise}}checked{{/if}}/> Внезапность (+10 урона в 1-м раунде)</label>
+      </div>
+      <div class="bhq-clash-run">
+        <button type="button" class="bhq-btn primary" data-act="run-clash"><i class="fa-solid fa-burst"></i> Провести Столкновение и применить потери</button>
+      </div>
+      <div class="bhq-note">
+        <b>Правила:</b> Наземные не-ПВО части наносят авиации ½ урона. Каждые 10 потерянной Численности снимают 1d10 Боевого духа; каждые 20 потерянного Духа дают −5 ко всем тестам. При падении Духа ≤50% и ≤25% — тест Боевого духа.
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if isOrders}}
+    <div class="bhq-orders">
+      <div class="bhq-sec-title">Отдать приказ формированию</div>
+      <div class="bhq-grid">
+        <label><span>Формирование</span>
+          <select data-o-field="formationId">
+            {{#each roster as |f|}}<option value="{{f.id}}" {{#if (eq f.id ../orderPick.formationId)}}selected{{/if}}>{{f.name}} (Выучка {{f.trainingSkill}})</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Приказ</span>
+          <select data-o-field="orderKey">
+            {{#each orders as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Доп. мод (командир)</span><input type="number" data-o-field="extraMod" value="{{orderPick.extraMod}}"/></label>
+      </div>
+      <div style="margin:8px 0;"><button type="button" class="bhq-btn primary" data-act="issue-order"><i class="fa-solid fa-scroll"></i> Исполнить приказ и бросить тест</button></div>
+      <div class="bhq-reflist">
+        {{#each orders as |o|}}
+        <div class="bhq-ref"><b>{{o.label}}</b> {{#if o.test}}<em>({{o.test}})</em>{{/if}} — {{o.desc}}</div>
+        {{/each}}
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if isEvents}}
+    <div class="bhq-events">
+      <div class="bhq-sec-title">Ключевые события (вмешательство героев, до 2/день)</div>
+      <div class="bhq-reflist">
+        {{#each events as |e|}}
+        <div class="bhq-ref bhq-ev-row">
+          <div>
+            <b>{{e.label}}</b> <em>[{{e.diff}}]</em> · <code>{{e.test}}</code>
+            <div class="bhq-ev-desc">{{e.desc}}</div>
+          </div>
+          <button type="button" class="bhq-btn" data-event-post="{{e.key}}">В чат</button>
+        </div>
+        {{/each}}
+      </div>
+    </div>
+    {{/if}}
+  </section>
+
+  <footer class="bhq-foot">
+    <span>Союзников: <b>{{allies.length}}</b> · Противников: <b>{{enemies.length}}</b></span>
+    <span>Успех Ключевого события → +20 тесты и +1d10 урона в след. раунде</span>
+  </footer>
+</div>

@@ -1,0 +1,142 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ОКРУЖАЮЩАЯ СРЕДА v2 (.ex · templates/apps/environment.hbs)
+   «Атмосферный ауспекс»: живые приборные карточки + редактор раздела.
+   Погодные эффекты — слои .ex-fx > i с движущимися фонами (transform/opacity).
+   ═══════════════════════════════════════════════════════════════════════ */
+.wh-environment > .window-content { padding: 0 !important; overflow: hidden; position: relative; min-height: 0; }
+.wh-environment .ex {
+  --br: var(--c-b8924a); --br-hi: var(--c-e6c983); --bone: var(--c-dcd6c2); --dim: var(--c-8a8a7c);
+  --fl: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif); --fe: var(--wf-engrave, "Palatino Linotype", serif); --fd: var(--wf-data, Consolas, monospace);
+  position: absolute; inset: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 16px; color: var(--bone); font-family: var(--fl);
+  background: radial-gradient(ellipse at 50% -20%, rgba(var(--cr-6fa8d0), 0.14), transparent 60%), linear-gradient(180deg, var(--c-0d1013), var(--c-050607)); color-scheme: dark;
+}
+.wh-environment .ex button.cg-raw { width: auto; height: auto; line-height: 1.2; }
+
+/* Шапка */
+.wh-environment .ex-top { display: flex; align-items: center; gap: 8px; }
+.wh-environment .ex-scene { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.wh-environment .ex-scene small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.wh-environment .ex-scene b { font: 700 calc(16px + var(--wfz2, 0px)) var(--fe); color: var(--br-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wh-environment .ex-target { display: flex; }
+.wh-environment .ex-target button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; cursor: pointer; border: 1px solid rgba(var(--cr-b8924a), 0.35); background: rgba(0, 0, 0, 0.4); color: var(--dim); font: 700 calc(11.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .08em; text-transform: uppercase; }
+.wh-environment .ex-target button:first-child { border-radius: 2px 0 0 2px; }
+.wh-environment .ex-target button:last-child { border-radius: 0 2px 2px 0; border-left: 0; }
+.wh-environment .ex-target button.on { color: var(--c-1c1306); background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a)); border-color: var(--c-e6c983); }
+.wh-environment .ex-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; cursor: pointer; border: 1px solid rgba(var(--cr-b8924a), 0.35); border-radius: 2px; background: rgba(0, 0, 0, 0.4); color: var(--br-hi); font: 700 calc(11px + var(--wfz, 0px)) var(--fl); letter-spacing: .08em; text-transform: uppercase; }
+.wh-environment .ex-chip:hover { border-color: var(--br-hi); }
+.wh-environment .ex-chip.warn { color: var(--c-ffbf52); border-color: rgba(var(--cr-ffbf52), 0.5); }
+.wh-environment .ex-scope { padding: 6px 10px; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--c-9fd0ff); border-left: 3px solid var(--c-6fa8d0); background: rgba(var(--cr-6fa8d0), 0.07); }
+.wh-environment .ex-scope.scene { color: var(--c-ffbf52); border-left-color: var(--c-ffbf52); background: rgba(var(--cr-ffbf52), 0.07); }
+
+/* ── Приборные карточки ─────────────────────────────────────────────── */
+.wh-environment .ex-instr { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 8px; }
+.wh-environment .ex-card { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-height: 150px; padding: 10px 8px 10px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--c) 30%, rgba(var(--cr-b8924a), 0.3)); border-radius: 3px;
+  background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--c) 16%, transparent), transparent 70%), linear-gradient(180deg, var(--c-11151a), var(--c-07090b));
+  color: var(--bone); transition: transform .15s, border-color .15s, box-shadow .15s; }
+.wh-environment .ex-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+.wh-environment .ex-card.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 18px color-mix(in srgb, var(--c) 30%, transparent); }
+.wh-environment .ex-card.on::after { content: ""; position: absolute; left: 20%; right: 20%; bottom: 0; height: 3px; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.wh-environment .ex-k { position: absolute; top: 8px; left: 10px; z-index: 2; font: 700 calc(9.5px + var(--wfz, 0px)) var(--fl); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.wh-environment .ex-card b { position: relative; z-index: 2; font: 700 calc(15px + var(--wfz2, 0px)) var(--fe); color: #ffffff; text-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent), 0 1px 0 #000000; text-align: center; }
+.wh-environment .ex-card small { position: relative; z-index: 2; font-size: calc(10.5px + var(--wfz, 0px)); color: var(--dim); text-align: center; }
+.wh-environment .ex-big { position: relative; z-index: 2; margin-bottom: auto; margin-top: 22px; font-size: 38px; color: var(--c); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c) 70%, transparent)); }
+
+/* Термометр */
+.wh-environment .ex-therm { position: relative; z-index: 2; margin: 22px 0 auto; width: 18px; height: 70px; border-radius: 9px; border: 2px solid rgba(var(--cr-e6c983), 0.5); background: rgba(0, 0, 0, 0.5); overflow: hidden; }
+.wh-environment .ex-therm::after { content: ""; position: absolute; left: 50%; bottom: -10px; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.wh-environment .ex-therm i { position: absolute; left: 3px; right: 3px; bottom: 0; height: var(--p); border-radius: 6px; transition: height .8s;
+  background: linear-gradient(0deg, var(--c-4fa8ff), var(--c-5fd39a) 40%, var(--c-ffd98a) 60%, #ff5a3a); background-size: 100% 70px; background-position: bottom; }
+/* Гравиметр: планета, к которой прижимается спутник */
+.wh-environment .ex-planet { position: relative; z-index: 2; margin: 18px 0 auto; width: 74px; height: 74px; }
+.wh-environment .ex-planet .pl { position: absolute; left: 50%; top: 50%; width: calc(26px + var(--p) * .3px); height: calc(26px + var(--p) * .3px); transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, var(--c) 45%, var(--c-111111) 100%); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 50%, transparent); }
+.wh-environment .ex-planet .ob { position: absolute; inset: 0; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--c) 50%, transparent); animation: exSpin calc(4s + var(--p) * .06s) linear infinite; }
+.wh-environment .ex-planet .ob::after { content: ""; position: absolute; top: -4px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--br-hi); box-shadow: 0 0 6px var(--br-hi); }
+/* Радиация: трилистник и «счётчик» */
+.wh-environment .ex-card.rd .ex-trefoil { animation: exSpin 14s linear infinite; }
+.wh-environment .ex-card.rd.hot .ex-trefoil { animation: exSpin 6s linear infinite, exBeat var(--beat) ease-in-out infinite; }
+.wh-environment .ex-geiger { position: relative; z-index: 2; width: 80%; height: 6px; background: rgba(255, 255, 255, 0.07); }
+.wh-environment .ex-geiger i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--c-e8e04a), #ff5a3a); box-shadow: 0 0 6px var(--c); }
+@keyframes exSpin { to { transform: rotate(360deg); } }
+@keyframes exBeat { 50% { opacity: .55; } }
+
+/* ── Живые погодные эффекты карточки обстановки ─────────────────────── */
+.wh-environment .ex-fx { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.wh-environment .ex-fx i { position: absolute; inset: -50% -50% -50% -50%; opacity: 0; }
+/* дождь / кислота / пепел / снег — падающий узор */
+.wh-environment .fx-rain .ex-fx i:nth-child(1), .wh-environment .fx-storm .ex-fx i:nth-child(1), .wh-environment .fx-acid .ex-fx i:nth-child(1) {
+  opacity: .55; background: repeating-linear-gradient(105deg, transparent 0 9px, color-mix(in srgb, var(--c) 70%, transparent) 9px 10px, transparent 10px 23px); animation: exFall .5s linear infinite; }
+.wh-environment .fx-snow .ex-fx i:nth-child(1), .wh-environment .fx-ash .ex-fx i:nth-child(1) {
+  opacity: .7; background: radial-gradient(circle, color-mix(in srgb, var(--c) 90%, #ffffff) 1.2px, transparent 1.8px) 0 0 / 22px 22px, radial-gradient(circle, color-mix(in srgb, var(--c) 70%, transparent) 1px, transparent 1.6px) 11px 7px / 31px 31px;
+  animation: exFall 3.5s linear infinite; }
+.wh-environment .fx-ash .ex-fx i:nth-child(1) { animation-duration: 5s; }
+@keyframes exFall { from { transform: translate(0, -40px); } to { transform: translate(-8px, 0); } }
+/* гроза — вспышка */
+.wh-environment .fx-storm .ex-fx i:nth-child(3), .wh-environment .fx-gellar .ex-fx i:nth-child(3) { inset: 0; background: rgba(var(--cr-dcebff), 0.55); animation: exFlash 4.5s steps(1) infinite; }
+.wh-environment .fx-gellar .ex-fx i:nth-child(3) { background: rgba(255, 80, 80, 0.35); animation-duration: 1.7s; }
+@keyframes exFlash { 0%, 91%, 95%, 100% { opacity: 0; } 92%, 96% { opacity: 1; } }
+/* облака / туман / смог / ветер / разгерметизация — дрейфующие полосы */
+.wh-environment :is(.fx-clouds, .fx-fog, .fx-toxic) .ex-fx i:nth-child(1) { opacity: .5;
+  background: radial-gradient(ellipse 40% 18% at 30% 45%, color-mix(in srgb, var(--c) 45%, transparent), transparent 70%), radial-gradient(ellipse 35% 14% at 70% 60%, color-mix(in srgb, var(--c) 35%, transparent), transparent 70%);
+  animation: exDrift 14s linear infinite; }
+.wh-environment :is(.fx-fog, .fx-toxic) .ex-fx i:nth-child(2) { opacity: .4; background: linear-gradient(0deg, transparent 30%, color-mix(in srgb, var(--c) 30%, transparent) 50%, transparent 70%); animation: exDrift 22s linear infinite reverse; }
+.wh-environment :is(.fx-wind, .fx-breach) .ex-fx i:nth-child(1) { opacity: .55; background: repeating-linear-gradient(0deg, transparent 0 14px, color-mix(in srgb, var(--c) 55%, transparent) 14px 15px, transparent 15px 31px); animation: exWind .7s linear infinite; }
+@keyframes exDrift { from { transform: translateX(-20%); } to { transform: translateX(20%); } }
+@keyframes exWind { from { transform: translateX(30px); } to { transform: translateX(-30px); } }
+/* солнце / зной / радиационная буря — дыхание света */
+.wh-environment :is(.fx-sun, .fx-heat, .fx-rad) .ex-fx i:nth-child(1) { inset: 0; opacity: 1; background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--c) 45%, transparent), transparent 55%); animation: exGlow 4s ease-in-out infinite; }
+.wh-environment .fx-heat .ex-fx i:nth-child(2) { opacity: .35; background: repeating-linear-gradient(0deg, transparent 0 10px, rgba(var(--cr-ff8a5a), 0.25) 10px 12px); animation: exRise 2.2s linear infinite; }
+@keyframes exGlow { 50% { opacity: .55; transform: scale(1.08); } }
+@keyframes exRise { from { transform: translateY(20px); } to { transform: translateY(-20px); } }
+/* звёзды / орбита / корабль */
+.wh-environment :is(.fx-stars, .fx-orbit, .fx-ship) .ex-fx i:nth-child(1) { opacity: .8; background: radial-gradient(circle, #ffffff 0.8px, transparent 1.3px) 0 0 / 27px 27px, radial-gradient(circle, color-mix(in srgb, var(--c) 80%, #ffffff) 0.7px, transparent 1.2px) 13px 9px / 41px 41px; animation: exTwinkle 3s ease-in-out infinite; }
+.wh-environment .fx-ship .ex-fx i:nth-child(2) { inset: 0; opacity: .3; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.4) 0 1px, transparent 1px 3px); }
+@keyframes exTwinkle { 50% { opacity: .35; } }
+/* варп / варп-шторм — вихрь */
+.wh-environment :is(.fx-warp, .fx-warpstorm) .ex-fx i:nth-child(1) { inset: -30%; opacity: .55; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent, color-mix(in srgb, var(--c) 60%, transparent) 15%, transparent 35%, color-mix(in srgb, var(--c) 40%, transparent) 60%, transparent 80%); animation: exSpin 9s linear infinite; }
+.wh-environment .fx-warpstorm .ex-fx i:nth-child(1) { animation-duration: 3s; opacity: .7; }
+
+/* ── Редактор ───────────────────────────────────────────────────────── */
+.wh-environment .ex-main { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid rgba(var(--cr-b8924a), 0.3); background: linear-gradient(180deg, rgba(var(--cr-12161a), 0.85), rgba(var(--cr-06080a), 0.9)); box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.5); }
+.wh-environment .ex-hint { margin: 0; font-size: calc(11.5px + var(--wfz, 0px)); line-height: 1.45; color: var(--dim); }
+.wh-environment .ex-h { margin: 4px 0 0; padding-bottom: 4px; border-bottom: 1px solid rgba(var(--cr-b8924a), 0.22); font: 700 calc(12px + var(--wfz, 0px)) var(--fe); font-variant: small-caps; letter-spacing: .14em; color: var(--br-hi); }
+.wh-environment .ex-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.wh-environment .ex-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px 8px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 6%, transparent), rgba(0, 0, 0, 0.35)); color: var(--bone); transition: transform .15s, border-color .15s; }
+.wh-environment .ex-tile i { font-size: 20px; color: var(--c); opacity: .8; }
+.wh-environment .ex-tile span { font: 600 calc(11.5px + var(--wfz, 0px))/1.2 var(--fl); text-align: center; }
+.wh-environment .ex-tile:hover:not([disabled]) { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
+.wh-environment .ex-tile.on { border-color: var(--c); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 20%, transparent), rgba(0, 0, 0, 0.35)); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 30%, transparent); }
+.wh-environment .ex-tile.on i { opacity: 1; filter: drop-shadow(0 0 6px var(--c)); }
+.wh-environment .ex-tile[disabled] { cursor: default; }
+.wh-environment .ex-field { display: flex; flex-direction: column; gap: 4px; }
+.wh-environment .ex-field small { font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.wh-environment .ex :is(input[type=text], input[type=number], textarea) { background: rgba(0, 0, 0, 0.5) !important; border: 1px solid rgba(var(--cr-b8924a), 0.35) !important; color: var(--bone) !important; }
+.wh-environment .ex input[type=text], .wh-environment .ex input[type=number] { height: 30px; }
+.wh-environment .ex input[type=number] { text-align: center; font: 700 calc(15px + var(--wfz2, 0px)) var(--fd); }
+.wh-environment .ex-temp { display: grid; grid-template-columns: 44px 80px 44px 1fr; gap: 6px; align-items: start; }
+.wh-environment .ex-step { height: 30px; cursor: pointer; border: 1px solid rgba(var(--cr-b8924a), 0.4); border-radius: 2px; background: rgba(0, 0, 0, 0.45); color: var(--br-hi); font: 700 calc(14px + var(--wfz2, 0px)) var(--fd); }
+.wh-environment .ex-range input { width: 100%; accent-color: var(--c-ffbf52); }
+.wh-environment .ex-scale { display: flex; justify-content: space-between; font: calc(10px + var(--wfz, 0px)) var(--fd); color: var(--dim); }
+.wh-environment .ex-scale i { font-style: normal; }
+.wh-environment .ex-presets, .wh-environment .ex-radlv { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.wh-environment .ex-presets button, .wh-environment .ex-radlv button { min-width: 44px; height: 32px; padding: 0 8px; cursor: pointer; border: 1px solid rgba(var(--cr-b8924a), 0.35); border-radius: 2px; background: rgba(0, 0, 0, 0.45); color: var(--bone); font: 700 calc(13px + var(--wfz2, 0px)) var(--fd); }
+.wh-environment .ex-presets button.on { color: var(--c-1c1306); background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a)); border-color: var(--c-e6c983); }
+.wh-environment .ex-radlv button { --rc: color-mix(in srgb, var(--c-e8e04a) calc(100% - var(--i) * 8%), #ff3a2a); border-bottom: 3px solid var(--rc); }
+.wh-environment .ex-radlv button.on { color: #000000; background: var(--rc); box-shadow: 0 0 10px var(--rc); }
+.wh-environment .ex-inline { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-size: calc(11px + var(--wfz, 0px)); color: var(--dim); }
+.wh-environment .ex-inline input { width: 70px; }
+.wh-environment .ex-fxbox { padding: 10px 12px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 8%, rgba(0, 0, 0, 0.45)); }
+.wh-environment .ex-fxbox b { font: 700 calc(14px + var(--wfz2, 0px)) var(--fe); color: var(--c); }
+.wh-environment .ex-fxbox b.ok { color: var(--c-5fd39a); }
+.wh-environment .ex-fxbox .m { margin-top: 4px; font-size: calc(12.5px + var(--wfz, 0px)); }
+.wh-environment .ex-fxbox em { font-style: normal; font-weight: 700; color: #ffffff; }
+.wh-environment .ex-fxbox p { margin: 6px 0 0; font-size: calc(12px + var(--wfz, 0px)); line-height: 1.5; color: var(--dim); }
+.wh-environment .ex-ref summary { cursor: pointer; font: 600 calc(12px + var(--wfz, 0px)) var(--fl); color: var(--br-hi); }
+.wh-environment .ex-ref summary i { margin-right: 6px; }
+.wh-environment .ex-reflist { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; margin-top: 6px; }
+.wh-environment .ex-reflist div { display: flex; justify-content: space-between; font-size: calc(11.5px + var(--wfz, 0px)); padding: 3px 0; border-bottom: 1px dotted rgba(var(--cr-b8924a), 0.2); color: var(--dim); }
+.wh-environment .ex-reflist b { color: var(--bone); font-family: var(--fd); }
+.wh-environment .ex-field.note { margin-top: 4px; padding-top: 8px; border-top: 1px solid rgba(var(--cr-b8924a), 0.2); }

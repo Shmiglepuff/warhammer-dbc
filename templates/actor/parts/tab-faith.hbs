@@ -1,0 +1,91 @@
+<div class="tab faith-cog faith-book" data-tab="faith" data-group="primary">
+  <header class="fb-bar">
+    <div class="fb-trad">
+      <span class="fb-aquila" aria-hidden="true"></span>
+      <label class="fb-trad-pick" data-tooltip="Ветвь Имперской Веры (глава VI). Её правило учитывается при чтении Молитв.">
+        <small>Традиция</small>
+        <select class="fb-trad-select">
+          <option value="" {{#unless system.imperialFaith.traditionKey}}selected{{/unless}}>— без традиции —</option>
+          {{#each faithTraditions as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.name}}</option>{{/each}}
+        </select>
+      </label>
+      {{#if faithIsSaints}}
+      <label class="fb-saint" data-tooltip="Святой покровитель: раз за сцену его Молитва длится на Раунд дольше">
+        <i class="wh-gi gi-spiked-halo"></i>
+        <input type="text" class="fb-saint-input" value="{{system.imperialFaith.patronSaint}}" placeholder="Святой покровитель"/>
+      </label>
+      {{/if}}
+    </div>
+    <div class="fb-meters">
+      <span class="fb-meter {{#if hasTrueFaith}}ok{{else}}off{{/if}}" data-tooltip="{{#if hasTrueFaith}}Трейт True Faith есть: доступны Чудеса Веры{{else}}Без трейта True Faith Чудеса недоступны (глава VI: путь к Истинной Вере){{/if}}"><i class="wh-gi gi-dove"></i>Истинная Вера</span>
+      <span class="fb-meter {{#if faithNoFate}}off{{else}}ok{{/if}}" data-tooltip="Очки Судьбы: текущие / максимум.{{#if faithFateBonus}} Из максимума {{faithFateBonus}} — Очки Веры: их тратят только на Чудеса и защиты Истинной Веры.{{/if}}"><i class="wh-gi gi-sparkles"></i>Судьба <b>{{system.fate.value}}/{{system.fate.max}}</b>{{#if faithFateBonus}}<em>в т.ч. Веры {{faithFateBonus}}</em>{{/if}}</span>
+      <span class="fb-meter {{#if faithCorBlocked}}off{{else}}ok{{/if}}" data-tooltip="При Порче выше 20 Чудеса молчат (Молчание Трона)"><i class="wh-gi gi-death-skull"></i>Порча <b>{{system.corruption.value}}</b>/20</span>
+      <label class="fb-meter fb-null {{#if inNullField}}off{{/if}}" data-tooltip="Персонаж стоит в нуль-поле: Чудеса творить нельзя, уже действующие не гаснут"><input type="checkbox" class="faith-null-cb" {{#if inNullField}}checked{{/if}}/><i class="wh-gi gi-cancel"></i>Нуль-поле</label>
+    </div>
+    <button type="button" class="fb-library faith-library-btn" data-tooltip="Библиотека Молитв и Чудес Веры: добавить на лист"><i class="fa-solid fa-plus"></i> Добавить</button>
+  </header>
+
+  {{#if faithActive}}
+  <div class="fb-active">
+    <i class="wh-gi gi-holy-symbol"></i>
+    <span>Звучит Молитва <b>{{faithActive.name}}</b> · осталось <b>{{faithActive.rounds}}</b> {{faithActive.roundsWord}}{{#if faithActive.allies}} · союзников: <b>{{faithActive.allies}}</b>{{/if}}</span>
+    <button type="button" class="fb-active-tick" data-tooltip="Прошёл Раунд"><i class="wh-gi gi-hourglass"></i> −1 Раунд</button>
+    <button type="button" class="fb-active-stop" data-tooltip="Прекратить Молитву"><i class="wh-gi gi-cancel"></i></button>
+  </div>
+  {{/if}}
+
+  <div class="fb-cols">
+    <section class="fb-col">
+      <header class="fb-col-head"><i class="wh-gi gi-prayer"></i><h3>Молитвы Воодушевления</h3><em>{{faithPrayers.length}}</em>
+        <span class="fb-col-rule" data-tooltip="Полное действие · Common Lore (Imperial Creed)+0 · цели: читающий и F.b+1 за 2 Успеха · длится 1+Успехи Раундов (до 5) · раз за сцену · одна поддерживаемая · общий бонус Молитв не больше +20">?</span></header>
+      {{#if faithPrayers.length}}
+      <div class="fb-list">
+        {{#each faithPrayers as |p|}}
+        <details class="fb-row item-row {{#if p.locked}}locked{{/if}} {{#if p.active}}active{{/if}}" data-item-id="{{p.id}}">
+          <summary>
+            <i class="fb-caret fa-solid fa-chevron-right"></i>
+            <span class="fb-name">{{p.name}}</span>
+            <span class="fb-short">{{p.short}}</span>
+            <button type="button" class="fb-act faith-prayer-btn" data-item-id="{{p.id}}" {{#if p.locked}}disabled data-tooltip="{{p.lockReason}}"{{/if}}><i class="wh-gi gi-prayer"></i> Прочитать</button>
+          </summary>
+          <div class="fb-body">
+            {{#if p.notes}}<blockquote>{{p.notes}}</blockquote>{{/if}}
+            <p>{{p.text}}</p>
+            {{#if p.locked}}<div class="fb-lock"><i class="wh-gi gi-padlock"></i>{{p.lockReason}}</div>{{/if}}
+            <div class="fb-tools"><button type="button" class="abx-open fb-tool" data-item-id="{{p.id}}" data-tooltip="Открыть лист предмета"><i class="fa-solid fa-up-right-from-square"></i> Лист</button><button type="button" class="fb-tool fb-remove" data-item-id="{{p.id}}" data-tooltip="Убрать с листа"><i class="wh-gi gi-trash-can"></i></button></div>
+          </div>
+        </details>
+        {{/each}}
+      </div>
+      {{else}}
+      <div class="fb-empty">Молитв пока нет. {{#if faithHasLore}}Нажмите «Добавить».{{else}}Читать их может персонаж с Common Lore (Imperial Creed).{{/if}}</div>
+      {{/if}}
+    </section>
+
+    <section class="fb-col">
+      <header class="fb-col-head"><i class="wh-gi gi-sunbeams"></i><h3>Чудеса Веры</h3><em>{{faithMiracles.length}}</em>
+        <span class="fb-col-rule" data-tooltip="Не психосила: без PR, манифестации и Феноменов. Нужны True Faith, Порча не выше 20, вне нуль-поля. Цена — 1 Очко Судьбы. Изучение — 500 xp">?</span></header>
+      {{#if faithMiracles.length}}
+      <div class="fb-list">
+        {{#each faithMiracles as |m|}}
+        <details class="fb-row miracle item-row {{#if m.locked}}locked{{/if}}" data-item-id="{{m.id}}">
+          <summary>
+            <i class="fb-caret fa-solid fa-chevron-right"></i>
+            <span class="fb-name">{{m.name}}</span>
+            <span class="fb-chips">{{#each m.chips as |c|}}<span class="fb-chip">{{c}}</span>{{/each}}</span>
+            <button type="button" class="fb-act miracle faith-miracle-btn" data-item-id="{{m.id}}" {{#if m.locked}}disabled data-tooltip="{{m.lockReason}}"{{/if}}><i class="wh-gi gi-sunbeams"></i> Призвать</button>
+          </summary>
+          <div class="fb-body">
+            <p>{{m.text}}</p>
+            {{#if m.locked}}<div class="fb-lock"><i class="wh-gi gi-padlock"></i>{{m.lockReason}}</div>{{/if}}
+            <div class="fb-tools">{{#if m.source}}<span class="fb-src">{{m.source}}</span>{{/if}}<button type="button" class="abx-open fb-tool" data-item-id="{{m.id}}" data-tooltip="Открыть лист предмета"><i class="fa-solid fa-up-right-from-square"></i> Лист</button><button type="button" class="fb-tool fb-remove" data-item-id="{{m.id}}" data-tooltip="Убрать с листа"><i class="wh-gi gi-trash-can"></i></button></div>
+          </div>
+        </details>
+        {{/each}}
+      </div>
+      {{else}}
+      <div class="fb-empty">{{#if hasTrueFaith}}Чудес пока нет. Каждое изучается за 500 xp — нажмите «Добавить».{{else}}Чудеса доступны только с трейтом True Faith (глава VI: Сестра Битвы, Проповедник, Кровь Святого, Пламенная Вера).{{/if}}</div>
+      {{/if}}
+    </section>
+  </div>
+</div>

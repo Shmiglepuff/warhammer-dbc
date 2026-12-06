@@ -1,0 +1,159 @@
+<div class="warhammer-dbc daemon-sheet daemon-god-{{daemon.alg.key}}" style="--gc:{{daemon.alg.color}}; --gc2:{{daemon.alg.gc2}}; --glow:{{daemon.alg.glow}}; --dp-hue:{{daemon.alg.hue}};">
+  {{!-- ── ДЕМОНИЧЕСКИЙ АЛТАРЬ: портрет в кольце рун, варп-пламя цвета Бога ── --}}
+  <header class="dx-altar">
+    <div class="dx-flames"><i></i><i></i><i></i></div>
+    <div class="dx-portrait daemon-sigil" data-tooltip="{{daemon.alg.label}} — клик: сменить аватар · ПКМ: вернуть сигил">
+      <svg class="dx-ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56"/><circle class="in" cx="60" cy="60" r="49"/>
+        <text><textPath href="#dxRunes{{actor.id}}">ᚦ ᛉ ᚱ ᛟ ᚹ ᛞ ᛗ ᛏ ᛊ ᚾ ᛚ ᚠ ᚦ ᛉ ᚱ ᛟ ᚹ ᛞ ᛗ ᛏ</textPath></text>
+        <defs><path id="dxRunes{{actor.id}}" d="M60 60 m-52 0 a52 52 0 1 1 104 0 a52 52 0 1 1 -104 0"/></defs></svg>
+      <div class="dx-face">
+        {{#if daemon.customImg}}<img class="daemon-avatar" src="{{daemon.img}}" alt=""/>
+        {{else}}<div class="daemon-sigil-mask" style="-webkit-mask:url('{{daemon.alg.sigil}}') center/contain no-repeat; mask:url('{{daemon.alg.sigil}}') center/contain no-repeat;"></div>{{/if}}
+      </div>
+      <span class="dx-godbadge" style="-webkit-mask:url('{{daemon.alg.sigil}}') center/contain no-repeat; mask:url('{{daemon.alg.sigil}}') center/contain no-repeat;"></span>
+    </div>
+
+    <div class="dx-ident">
+      <input type="text" class="dx-name" name="name" value="{{actor.name}}" placeholder="Имя демона"/>
+      <input type="text" class="dx-portfolio" name="system.portfolio" value="{{daemon.portfolio}}" placeholder="эмоция / концепт (портфолио)"/>
+      <div class="dx-plaques">
+        <label class="dx-plaque"><small>Патрон</small><select name="system.allegiance">{{#each daemon.allegianceOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></label>
+        <label class="dx-plaque"><small>Ранг</small><select name="system.rank">{{#each daemon.rankOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></label>
+        <label class="dx-plaque"><small>Форма</small><select name="system.form">{{#each daemon.formOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</select></label>
+      </div>
+    </div>
+
+    <div class="dx-vitals">
+      <div class="dx-wounds" data-tooltip="Раны">
+        <svg viewBox="0 0 80 80"><circle class="t" cx="40" cy="40" r="34"/><circle class="b" cx="40" cy="40" r="34" style="stroke-dasharray:{{daemon.woundsDash}} 213.6"/></svg>
+        <div><b>{{system.wounds.value}}</b><small>/ {{system.wounds.max}}</small></div>
+      </div>
+      <div class="dx-stats">
+        <label class="dx-seal" data-tooltip="Рейтинг Варп-Нестабильности"><small>Нестаб.</small><input type="number" name="system.instabilityRating" value="{{daemon.instability}}" min="0"/></label>
+        <div class="dx-mini"><small>T.b</small><b>{{system.characteristics.t.bonus}}</b></div>
+        <div class="dx-mini"><small>Размер</small><b>{{system.size}}</b></div>
+      </div>
+      <div class="dx-btns">
+        <button type="button" class="cg-raw daemon-instability-btn" data-tooltip="Тест Варп-Нестабильности (W)"><i class="fa-solid fa-hurricane"></i>Нестабильность</button>
+        <button type="button" class="cg-raw daemon-infamy-btn" data-tooltip="Сгенерировать Бесчестие по рангу"><i class="fa-solid fa-dice-d20"></i>Бесчестие</button>
+      </div>
+      <div class="dx-dur" data-tooltip="Длительность до изгнания с учётом Завесы сцены ({{daemon.veilSign}})"><i class="fa-solid fa-hourglass-half"></i>{{daemon.formDur}} · Завеса {{daemon.veilSign}} → <b>{{daemon.veilStep}}</b></div>
+    </div>
+  </header>
+
+  {{!-- Истинное Имя (запечатанный свиток) + божественный трейт + виджеты Бога --}}
+  <div class="dx-scroll {{#if daemon.trueNameKnown}}known{{/if}}">
+    <div class="dx-tn">
+      <small>Истинное имя</small>
+      <div class="dx-syl">{{#if daemon.trueNameKnown}}{{#each daemon.syllables}}<span>{{this}}</span>{{else}}<em>не записано</em>{{/each}}{{else}}<span class="sealed">▓▓▓</span><span class="sealed">▓▓</span><span class="sealed">▓▓▓▓</span>{{/if}}</div>
+      <input type="text" name="system.trueName" value="{{daemon.trueName}}" placeholder="слоги через пробел"/>
+      <label class="dx-cb" data-tooltip="Истинное Имя даёт власть над демоном (+30 W/F, Команды)"><input type="checkbox" name="system.trueNameKnown" {{#if daemon.trueNameKnown}}checked{{/if}}/> раскрыто</label>
+    </div>
+    {{#if daemon.canPsyker}}
+    <label class="dx-cb psy" data-tooltip="Пси-пробуждение: демон использует Психосилы (вкладка ПСИ)"><input type="checkbox" name="system.isPsyker" {{#if daemon.isPsykerRaw}}checked{{/if}}/><i class="fa-solid fa-eye"></i> Псайкер</label>
+    {{/if}}
+    {{#if daemon.alg.divineTrait}}
+    <div class="dx-divine">
+      <b>{{daemon.alg.divineTrait}}</b><span>{{daemon.alg.note}}</span>
+      {{#if daemon.isKhorne}}
+      <span style="margin-left:auto;display:inline-flex;gap:4px;align-items:center;">
+        <b data-tooltip="Текущий бонус к рукопашному урону (Кровь Богу Крови, макс. +8)">+{{daemon.bftbgStacks}} Dmg</b>
+        <button type="button" class="cg-raw daemon-bftbg-add" data-tooltip="Убийство / изгнание (+2 до +8)">+2</button>
+        <button type="button" class="cg-raw daemon-bftbg-reset" data-tooltip="Сбросить после боя">↺</button>
+      </span>
+      {{/if}}
+      {{#if daemon.isTzeentch}}
+      <button type="button" class="cg-raw daemon-barrier-toggle" style="margin-left:auto;" data-tooltip="Чародейский Барьер 1–35 (свободное действие вкл/выкл)">🛡️ Барьер 1–35: {{#if daemon.barrierOn}}ВКЛ{{else}}ВЫКЛ{{/if}}</button>
+      {{/if}}
+    </div>
+    {{/if}}
+  </div>
+
+  {{#if infamy}}
+  {{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" infamy}}
+  <div style="font-size:0.78em;opacity:.8;padding:2px 10px 4px;text-align:center;">⚠️ {{infamy.daemonNote}}</div>
+  {{/if}}
+
+  {{!-- ── ВКЛАДКИ (переиспользуют части листа персонажа) ──────────────────── --}}
+  <nav class="sheet-tabs tabs" data-group="primary">
+    <a class="item" data-tab="stats" data-tooltip="Показатели"><i class="wh-gi gi-vitruvian-man" aria-hidden="true"></i><span>ПОКАЗАТЕЛИ</span></a>
+    <a class="item" data-tab="combat" data-tooltip="Бой"><i class="wh-gi gi-crosshair" aria-hidden="true"></i><span>БОЙ</span></a>
+    <a class="item" data-tab="abilities" data-tooltip="Способности"><i class="wh-gi gi-laurel-crown" aria-hidden="true"></i><span>СПОСОБНОСТИ</span></a>
+    {{#if daemon.showPsy}}<a class="item" data-tab="psy" data-tooltip="Пси"><i class="wh-gi gi-third-eye" aria-hidden="true"></i><span>ПСИ</span></a>{{/if}}
+    <a class="item" data-tab="gear" data-tooltip="Снаряжение"><i class="wh-gi gi-knapsack" aria-hidden="true"></i><span>СНАРЯЖЕНИЕ</span></a>
+    <a class="item" data-tab="advance" data-tooltip="Развитие"><i class="wh-gi gi-upgrade" aria-hidden="true"></i><span>РАЗВИТИЕ</span></a>
+    <a class="item" data-tab="daemonlore" data-tooltip="Демонология"><i class="wh-gi gi-evil-book" aria-hidden="true"></i><span>ДЕМОНОЛОГИЯ</span></a>
+    <a class="item" data-tab="notes" data-tooltip="Записи"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЗАПИСИ</span></a>
+  </nav>
+  <div class="sheet-body">
+    {{> "systems/warhammer-dbc/templates/actor/parts/tab-stats.hbs"}}
+    {{> "systems/warhammer-dbc/templates/actor/parts/tab-combat.hbs"}}
+    {{> "systems/warhammer-dbc/templates/actor/parts/tab-abilities.hbs"}}
+    {{#if daemon.showPsy}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-psy.hbs"}}{{/if}}
+    {{> "systems/warhammer-dbc/templates/actor/parts/tab-gear.hbs"}}
+    {{> "systems/warhammer-dbc/templates/actor/parts/tab-advance.hbs"}}
+
+    {{!-- Вкладка Демонология: справочник механик --}}
+    <div class="tab daemon-lore-tab" data-tab="daemonlore" data-group="primary">
+      <div class="stat-panel">
+        <div class="panel-title">ФОРМА МАНИФЕСТАЦИИ — {{daemon.formMeta.label}}</div>
+        <div class="daemon-note">Изгнание через {{daemon.formDur}} · Завеса сцены: <b>{{daemon.veilSign}}</b> → масштаб: <b>{{daemon.veilStep}}</b>{{#if daemon.veilBanished}} <span style="color:#ff7a6b;">(мгновенное изгнание!)</span>{{/if}}. {{daemon.formMeta.note}}</div>
+        <div class="daemon-note">Лечение: Истончение Завесы +2 считается отдыхом, +4 — постельным режимом. Первая помощь лечит W.b медика Ран (тест через W). Ритуальное жертвоприношение: For.Lore(Daemons)+20 → 1d5+СУ Ран.</div>
+      </div>
+      {{#if daemon.showLocus}}
+      <div class="stat-panel" style="margin-top:8px;">
+        <div class="panel-title">ЛОКУС ГЕРОЛЬДА (РАДИУС ½W = {{daemon.locusRadius}} М)</div>
+        <div style="display:flex;gap:8px;align-items:center;margin:4px 0;">
+          <select name="system.activeLocus" style="flex:1;">
+            <option value="">— Локус не выбран —</option>
+            {{#each daemon.lociOptions as |l|}}<option value="{{l.key}}" {{#if l.selected}}selected{{/if}}>{{l.label}}</option>{{/each}}
+          </select>
+        </div>
+        {{#if daemon.activeLocus}}
+        <div class="daemon-note"><b>{{daemon.activeLocus.label}}:</b> {{daemon.activeLocus.text}}</div>
+        {{else}}
+        <div class="daemon-note">Союзные демоны того же Бога в {{daemon.locusRadius}} м используют W герольда для Нестабильности и Владычества. Выберите активный Локус (переключение раз в Ход за свободное действие).</div>
+        {{/if}}
+      </div>
+      {{/if}}
+      {{#if daemon.showFavor}}
+      <div class="stat-panel" style="margin-top:8px;">
+        <div class="panel-title">ФАВОР И ДАРЫ <span class="daemon-inf-range">Бюджет: {{daemon.favorBudget}} XP · Потрачено: {{daemon.favorSpent}} · Осталось: {{daemon.favorLeft}}</span></div>
+        <div style="margin:4px 0;"><button type="button" class="cg-raw daemon-gifts-btn"><i class="fa-solid fa-crown"></i> Выбрать Дары ({{daemon.ownedGifts.length}})</button></div>
+        <div class="daemon-reflist">
+          {{#each daemon.ownedGifts as |g|}}
+          <div class="daemon-ref" style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+            <div><b>{{g.name}}</b> <span style="opacity:.75;">({{g.cost}})</span> — {{g.desc}}</div>
+            <button type="button" class="cg-raw daemon-gift-del" data-key="{{g.key}}" data-tooltip="Убрать Дар">✕</button>
+          </div>
+          {{else}}
+          <div class="daemon-note" style="opacity:.75;">Дары не выбраны. Нажмите «Выбрать Дары», чтобы распределить очки Фавора.</div>
+          {{/each}}
+        </div>
+      </div>
+      {{/if}}
+      <div class="stat-panel" style="margin-top:8px;">
+        <div class="panel-title">РАНГ — {{daemon.rankMeta.label}} <span class="daemon-inf-range">Inf {{daemon.rankMeta.infamyRange}}</span></div>
+        <div class="daemon-note">{{daemon.rankMeta.note}}</div>
+      </div>
+      <div class="stat-panel" style="margin-top:8px;">
+        <div class="panel-title">КЛЮЧЕВЫЕ ДЕМОНИЧЕСКИЕ ТРЕЙТЫ</div>
+        <div class="daemon-reflist">
+          {{#each daemon.keyTraits as |t|}}
+          <div class="daemon-ref"><b>{{t.label}}</b> — {{t.text}}</div>
+          {{/each}}
+        </div>
+      </div>
+      <div class="stat-panel" style="margin-top:8px;">
+        <div class="panel-title">СВОЙСТВА ДЕМОНИЧЕСКОГО ОРУЖИЯ</div>
+        <div class="daemon-reflist">
+          {{#each daemon.weaponProps as |w|}}
+          <div class="daemon-ref"><b>{{w.label}}</b> — {{w.text}}</div>
+          {{/each}}
+        </div>
+      </div>
+    </div>
+
+    {{> "systems/warhammer-dbc/templates/actor/parts/tab-notes.hbs"}}
+  </div>
+</div>

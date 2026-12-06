@@ -1,0 +1,99 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ТЕМЫ ИНТЕРФЕЙСА Warhammer DBC: Империум · Скверна · Нострамо.
+   Класс на <html>: wh-theme-imperium | wh-theme-chaos | wh-theme-night
+   (+ wh-god-<бог> для акцента Скверны). Ставит module/ui/themes.mjs.
+
+   Цвета всей системы — токены --c-<hex> (styles/themes/tokens.css), каждый —
+   oklch() исходного цвета с поправками своего «семейства»:
+     gd/gm/gt — зелень фона / линий и фосфора / текста;  cy — циан;
+     b — латунь и золото;  r — красные;  p — синие и фиолетовые;  n — серые.
+   Тема задаёт только поправки: L·k, C·k, H+Δ (для серых — тон и примесь).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Шрифты ───────────────────────────────────────────────────────────── */
+html.wh-theme-imperium {
+  --wf-engrave: "WH Forum", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --wf-label: "WH PT Sans Narrow", "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif;
+  --wf-body: "WH PT Serif", Georgia, serif;
+  --wf-data: "WH Tektur", "Cascadia Mono", Consolas, monospace;
+  --wt-acc: #4dffa6;
+}
+html.wh-theme-chaos {
+  --wf-engrave: "WH Cormorant SC", "Palatino Linotype", Georgia, serif;
+  --wf-label: "WH Cormorant SC", "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif;
+  --wf-body: "WH Cormorant Garamond", Georgia, serif;
+  --wf-data: "Cascadia Mono", Consolas, "Lucida Console", monospace;
+}
+html.wh-theme-night {
+  --wf-engrave: "WH Playfair Display SC", "Palatino Linotype", Georgia, serif;
+  --wf-label: "WH Oswald", "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif;
+  --wf-body: "WH PT Serif", Georgia, serif;
+  --wf-data: "Cascadia Mono", Consolas, "Lucida Console", monospace;
+}
+
+/* ── Скверна: угли и почерневшая бронза (по умолчанию — Кхорн) ───────── */
+html.wh-theme-chaos {
+  --tgmH: -125; --tgmC: 1.05; --tgmL: .93;
+  --tgdH: -125; --tgdC: 1.15; --tgdL: .95;
+  --tgtH: -112; --tgtC: .42;
+  --tcyH: -170; --tcyC: .9;
+  --tbH: -22;   --tbC: .78;   --tbL: .9;
+  --trC: 1.08;
+  --tpH: 62;    --tpC: .9;
+  --tnH: 28;    --tnC: .014;
+  --wt-acc: #e2412f;
+}
+/* Акцент Бога: тон зелени уходит в цвет Бога */
+html.wh-theme-chaos.wh-accent-nurgle   { --tgmH: -38; --tgdH: -38; --tgtH: -45; --tgmC: .8; --tnH: 120; --wt-acc: #9bc04a; }
+html.wh-theme-chaos.wh-accent-tzeentch {
+  --tgmH: 92;  --tgdH: 98;  --tgtH: 85;  --tgmC: .85; --tnH: 255; --wt-acc: #4fb4ff;
+  --c-04140c: #10081c; --c-072116: #1a0f2c; --c-06120c: #0e0718; --c-0b1c13: #170d26;
+  --c-030c07: #090512; --c-0a1c12: #140b24; --c-1f6f4a: #5a3c82;
+  --c-b8924a: #cfa24c; --c-e6c983: #f0d084; --c-7a5c28: #7d5f26;
+}
+html.wh-theme-chaos.wh-accent-slaanesh { --tgmH: -172; --tgdH: -170; --tgtH: -160; --tgmC: .9; --tnH: 345; --wt-acc: #e05aa8; }
+html.wh-theme-chaos.wh-accent-undivided { --tgmH: -75; --tgdH: -80; --tgtH: -70; --tgmC: .62; --tgdC: .9; --tnH: 70; --wt-acc: #d8b25a; }
+
+/* ── Нострамо: полуночная синь, кость, кровь, молния ─────────────────── */
+html.wh-theme-night {
+  --tgmH: 95;   --tgmC: .55; --tgmL: .97;
+  --tgdH: 110;  --tgdC: .95;
+  --tgtH: -70;  --tgtC: .3;
+  --tcyH: 38;   --tcyC: .85;
+  --tbH: 25;    --tbC: .25;  --tbL: .92;
+  --trC: 1.05;
+  --tnH: 265;   --tnC: .012;
+  --wt-acc: #c82832;
+}
+
+/* Основной текст окон системы — шрифт темы (если задан). */
+html.wh-theme-chaos .application.warhammer-dbc .window-content,
+html.wh-theme-night .application.warhammer-dbc .window-content { font-family: var(--wf-body, inherit); }
+
+/* ── Размер текста окон системы (client-настройка uiTextSize) ──────────
+   Прибавка к мелкому (<13px: --wfz) и обычному (13–16px: --wfz2) тексту;
+   размеры в CSS обёрнуты tools/font_scale.py. Чат и HUD не затронуты. */
+html.wh-fz-1 :is(.application, .app.window-app):is(.warhammer-dbc, .wh-cog) { --wfz: 1.5px; --wfz2: 1px; }
+html.wh-fz-2 :is(.application, .app.window-app):is(.warhammer-dbc, .wh-cog) { --wfz: 2.5px; --wfz2: 2px; }
+
+/* ── Текст по теме: <span class="wt-i">…</span><span class="wt-c">…</span><span class="wt-n">…</span> ── */
+.wt-c, .wt-n { display: none; }
+html.wh-theme-chaos .wt-i, html.wh-theme-night .wt-i { display: none; }
+html.wh-theme-chaos .wt-c, html.wh-theme-night .wt-n { display: inline; }
+
+/* ── Знак темы для водяных знаков и печатей ── */
+html {
+  --wt-sigil: url("/systems/warhammer-dbc/assets/aquila-white.png");
+  /* Семантические цвета исходов (не сдвигаются при смене темы/Бога Хаоса) */
+  --wh-ok: #5ee39a;
+  --wh-fail: #ff6b6b;
+  --wh-warn: #f2b84b;
+  --wh-crit: #ffd978;
+  --wh-fumble: #ff3e4d;
+}
+html.wh-theme-chaos { --wt-sigil: url("/systems/warhammer-dbc/assets/Chaos.png"); }
+html.wh-theme-night { --wt-sigil: url("/systems/warhammer-dbc/assets/NightLords.png"); }
+
+/* Приглушённый текст когитатора (подписи, метки) — читаемый в тёмных темах */
+html.wh-theme-chaos { --th-phos-dim: #b8907c; }
+html.wh-theme-night { --th-phos-dim: #94a0bc; }

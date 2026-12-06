@@ -1,0 +1,163 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   КОРПУС ОКОН ПО ТЕМАМ: печать чистоты, заклёпки, нижняя лента, стекло
+   экрана, реликварий портрета. Империум — как в cog-casing.css; здесь
+   только Скверна и Нострамо. Разметка общая (decorateCogFrame), отличия —
+   CSS. Анимации — только opacity/transform, гаснут при wh-anim-off.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Текст ленты по теме (decorateCogFrame выводит три варианта) ── */
+.application.wh-cog.wh-cog .whc-litany[data-t]:not([data-t="imperium"]),
+.application.wh-cog.wh-cog .whc-cant[data-t]:not([data-t="imperium"]) { display: none; }
+html.wh-theme-chaos .application.wh-cog.wh-cog :is(.whc-litany, .whc-cant)[data-t="imperium"],
+html.wh-theme-night .application.wh-cog.wh-cog :is(.whc-litany, .whc-cant)[data-t="imperium"] { display: none; }
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-litany[data-t="chaos"],
+html.wh-theme-night .application.wh-cog.wh-cog .whc-litany[data-t="night"] { display: inline; }
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-cant[data-t="chaos"],
+html.wh-theme-night .application.wh-cog.wh-cog .whc-cant[data-t="night"] { display: block; }
+
+/* ════════════════════════════ СКВЕРНА ════════════════════════════ */
+/* Медальон: восьмиконечная звезда из чёрной бронзы на двух цепях */
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-seal { right: -16px; top: 52px; width: 32px; height: 32px; }
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-seal-wax {
+  background: radial-gradient(circle at 42% 36%, var(--u-rim) 0%, var(--u-rim2) 48%, var(--u-bg) 100%);
+  box-shadow: none;
+  clip-path: polygon(50% 0%, 59.2% 27.8%, 85.4% 14.6%, 72.2% 40.8%, 100% 50%, 72.2% 59.2%, 85.4% 85.4%, 59.2% 72.2%, 50% 100%, 40.8% 72.2%, 14.6% 85.4%, 27.8% 59.2%, 0% 50%, 27.8% 40.8%, 14.6% 14.6%, 40.8% 27.8%);
+}
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-seal-wax::after {
+  inset: 9px; border-radius: 50%;
+  -webkit-mask: none; mask: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--wt-acc) 55%, #fff) 0%, var(--wt-acc) 48%, color-mix(in srgb, var(--wt-acc) 30%, #000) 100%);
+  box-shadow: 0 0 6px var(--wt-acc);
+  animation: whcEmber 3.4s ease-in-out infinite;
+}
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-seal-ribbon {
+  top: -30px; width: 4px; height: 36px; clip-path: none; box-shadow: none;
+  background: repeating-linear-gradient(180deg, #6a5444 0 2px, #1a100a 2px 3px, #3a2a20 3px 5px, transparent 5px 6px);
+}
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-seal-ribbon.a { left: 9px; transform: rotate(-14deg); }
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-seal-ribbon.b { left: 19px; transform: rotate(14deg); height: 36px; }
+@keyframes whcEmber { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+
+/* Заклёпки → шипы */
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-rivet {
+  width: 10px; height: 10px; border-radius: 0;
+  background: linear-gradient(135deg, var(--u-rim), var(--u-rim2) 55%, var(--u-bg));
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+/* Нижняя лента: тлеющий индикатор, руны */
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-footer { color: color-mix(in srgb, var(--u-dim) 75%, transparent); }
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-led { background: var(--wt-acc); box-shadow: 0 0 7px var(--wt-acc), 0 0 2px color-mix(in srgb, var(--wt-acc) 35%, #fff); animation: whcEmber 2.2s ease-in-out infinite; }
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-cant { letter-spacing: .3em; opacity: .5; }
+
+/* Стекло экрана: без скан-линий — жар снизу и виньетка */
+html.wh-theme-chaos .application.wh-cog.wh-cog > .window-content::after {
+  background:
+    radial-gradient(120% 70% at 50% 110%, color-mix(in srgb, var(--wt-acc) 10%, transparent), transparent 60%),
+    radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(0, 0, 0, 0.5) 100%);
+}
+html.wh-theme-chaos .application.wh-cog.wh-cog > .window-content::before {
+  top: auto; bottom: 0; height: 26%;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--wt-acc) 8%, transparent), transparent);
+  animation: whcEmber 6s ease-in-out infinite;
+}
+
+/* Реликварий портрета: шипастая рамка из чёрной бронзы, звезда вместо аквилы */
+html.wh-theme-chaos .wh-cog .cg-frame,
+html.wh-theme-chaos .wh-cog .cg-frame .cg-portrait,
+html.wh-theme-chaos .wh-cog .cg-frame-scan {
+  clip-path: polygon(50% 0, 60% 5%, 88% 2%, 96% 12%, 100% 50%, 96% 88%, 88% 98%, 60% 95%, 50% 100%, 40% 95%, 12% 98%, 4% 88%, 0 50%, 4% 12%, 12% 2%, 40% 5%);
+}
+html.wh-theme-chaos .wh-cog .cg-frame { background: linear-gradient(160deg, var(--u-rim) 0%, var(--u-rim2) 35%, var(--u-bg) 60%, color-mix(in srgb, var(--wt-acc) 65%, var(--u-bg2)) 100%); filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85)); }
+html.wh-theme-chaos .wh-cog .cg-frame .cg-portrait { filter: sepia(.22) saturate(1.06) contrast(1.08) brightness(.95); }
+html.wh-theme-chaos .wh-cog .cg-frame-scan {
+  background: radial-gradient(90% 50% at 50% 105%, color-mix(in srgb, var(--wt-acc) 35%, transparent), transparent 70%);
+  background-size: 100% 100%; mix-blend-mode: screen; animation: whcEmber 4s ease-in-out infinite;
+}
+html.wh-theme-chaos .wh-cog .cg-crest { background: radial-gradient(circle at 38% 32%, var(--u-rim), var(--u-rim2) 55%, var(--u-bg)); box-shadow: 0 0 8px color-mix(in srgb, var(--wt-acc) 50%, transparent), 0 2px 4px #000; }
+html.wh-theme-chaos .wh-cog .cg-crest-glyph {
+  width: 24px; height: 24px; background: linear-gradient(180deg, color-mix(in srgb, var(--wt-acc) 65%, #fff), var(--wt-acc));
+  -webkit-mask: var(--patron-sigil, url("../../assets/Chaos.png")) center / contain no-repeat;
+          mask: var(--patron-sigil, url("../../assets/Chaos.png")) center / contain no-repeat;
+}
+html.wh-theme-chaos .wh-cog .cg-plate { background: linear-gradient(180deg, var(--u-bg2), var(--u-bg)); color: var(--u-text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wt-acc) 45%, transparent), 0 1px 2px #000; }
+html.wh-theme-chaos .wh-cog .cg-barcode i { transform: skewX(-24deg); background: color-mix(in srgb, var(--wt-acc) 70%, transparent); }
+
+/* ════════════════════════════ НОСТРАМО ════════════════════════════ */
+/* Знак: костяной диск с крылатым черепом на рваных кровавых лентах */
+html.wh-theme-night .application.wh-cog.wh-cog .whc-seal-wax {
+  background: radial-gradient(circle at 40% 34%, #f3ead6 0%, #b8ad94 50%, #5a5240 100%);
+  clip-path: circle(50%);
+  box-shadow: inset 0 0 0 2px #8a1018, inset 0 0 0 4px rgba(20, 10, 10, 0.4);
+}
+html.wh-theme-night .application.wh-cog.wh-cog .whc-seal-wax::after {
+  inset: 6px; background: #6a0a12;
+  -webkit-mask: url("../../assets/NightLords.png") center / contain no-repeat;
+          mask: url("../../assets/NightLords.png") center / contain no-repeat;
+  filter: none;
+}
+html.wh-theme-night .application.wh-cog.wh-cog .whc-seal-ribbon {
+  background: linear-gradient(90deg, #3a0508, #8a1018 45%, #4a060a);
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 80% 100%, 62% 84%, 40% 100%, 20% 86%, 0 100%);
+  box-shadow: none;
+}
+/* Заклёпки → костяные головки */
+html.wh-theme-night .application.wh-cog.wh-cog .whc-rivet { width: 8px; height: 8px; background: radial-gradient(circle at 38% 32%, #f3ead6, #9a917c 55%, #2a2620); }
+html.wh-theme-night .application.wh-cog.wh-cog .whc-footer { color: rgba(214, 205, 182, 0.6); }
+html.wh-theme-night .application.wh-cog.wh-cog .whc-led { background: #c82832; box-shadow: 0 0 6px #c82832, 0 0 2px #ffd0d0; }
+html.wh-theme-night .application.wh-cog.wh-cog .whc-cant { letter-spacing: .14em; }
+
+/* Стекло: холодный блик и редкая вспышка молнии */
+html.wh-theme-night .application.wh-cog.wh-cog > .window-content::after {
+  background:
+    linear-gradient(115deg, rgba(143, 196, 255, 0.05) 0%, transparent 30%),
+    radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(0, 0, 8, 0.55) 100%);
+}
+html.wh-theme-night .application.wh-cog.wh-cog > .window-content::before {
+  top: 0; bottom: 0; height: auto; opacity: 0;
+  background: linear-gradient(160deg, rgba(190, 220, 255, 0.10), transparent 55%);
+  animation: whcBolt 19s linear infinite;
+}
+@keyframes whcBolt { 0%, 93%, 95.5%, 100% { opacity: 0; } 93.6% { opacity: 1; } 94.2% { opacity: .2; } 94.8% { opacity: .8; } }
+
+/* Реликварий: стрельчатая арка, кость и кровь, знак Легиона */
+html.wh-theme-night .wh-cog .cg-frame,
+html.wh-theme-night .wh-cog .cg-frame .cg-portrait,
+html.wh-theme-night .wh-cog .cg-frame-scan {
+  clip-path: polygon(50% 0, 66% 4%, 82% 13%, 94% 27%, 100% 42%, 100% 100%, 0 100%, 0 42%, 6% 27%, 18% 13%, 34% 4%);
+}
+html.wh-theme-night .wh-cog .cg-frame { background: linear-gradient(170deg, #efe6d2 0%, #8f8672 30%, #1a2448 62%, #8a1018 100%); filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85)); }
+html.wh-theme-night .wh-cog .cg-frame .cg-portrait { filter: saturate(.7) contrast(1.1) brightness(.95); }
+html.wh-theme-night .wh-cog .cg-frame-scan {
+  background: linear-gradient(160deg, rgba(200, 225, 255, 0.4), transparent 50%);
+  background-size: 100% 100%; mix-blend-mode: screen; opacity: 0; animation: whcBolt 13s linear infinite;
+}
+html.wh-theme-night .wh-cog .cg-crest { background: radial-gradient(circle at 38% 32%, #1e2c58, #0b1228 60%, #04060e); box-shadow: inset 0 0 0 2px #8a1018, 0 2px 4px #000; }
+html.wh-theme-night .wh-cog .cg-crest-glyph {
+  width: 26px; height: 24px; background: #efe6d2;
+  -webkit-mask: url("../../assets/NightLords.png") center / contain no-repeat;
+          mask: url("../../assets/NightLords.png") center / contain no-repeat;
+}
+html.wh-theme-night .wh-cog .cg-plate { background: linear-gradient(180deg, #1a2448, #0b1228); color: #e6dcc6; box-shadow: inset 0 0 0 1px rgba(200, 40, 50, 0.55), 0 1px 2px #000; }
+html.wh-theme-night .wh-cog .cg-barcode i { transform: skewX(18deg); background: rgba(143, 196, 255, 0.55); }
+
+/* ── Водяные знаки и чеканка вне листов — знак темы вместо аквилы ── */
+html:is(.wh-theme-chaos, .wh-theme-night) .wh-roll-result::before {
+  -webkit-mask-image: var(--wt-sigil); mask-image: var(--wt-sigil); width: 30px; height: 28px;
+}
+html:is(.wh-theme-chaos, .wh-theme-night) .warhammer-dbc.wh-holo .window-header::before {
+  -webkit-mask-image: var(--wt-sigil); mask-image: var(--wt-sigil);
+}
+html:is(.wh-theme-chaos, .wh-theme-night) .warhammer-dbc .sheet-header.loyalist-aligned::before { opacity: 0; }
+
+/* ── Выключенные анимации ── */
+body.wh-anim-off .whc-seal-wax::after,
+body.wh-anim-off .whc-led,
+body.wh-anim-off .cg-frame-scan,
+body.wh-anim-off .application.wh-cog.wh-cog > .window-content::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:is(.wh-theme-chaos, .wh-theme-night) .application.wh-cog.wh-cog > .window-content::before,
+  html:is(.wh-theme-chaos, .wh-theme-night) .wh-cog .cg-frame-scan { animation: none; }
+}
+
+/* Табличка под портретом — в одну строку при любой теме и размере текста */
+.wh-cog .cg-plate { white-space: nowrap; font-size: 9.5px; letter-spacing: .05em; padding: 1px 6px; }

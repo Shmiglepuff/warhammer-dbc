@@ -1,0 +1,225 @@
+// module/nightlords/widget.mjs
+// ════════════════════════════════════════════════════════════════════════
+//  Виджет «НОЧЬ» поверх сцены: шкала Ужаса 0–10 с порогами 3/6/9, свет,
+//  действия ужаса (тест навыка → пункты Ужаса), траты, журнал. ГМ правит всё,
+//  игроки с Повелителем Ночи создают и тратят Ужас через сокет активного ГМа.
+// ════════════════════════════════════════════════════════════════════════
+import { evalTest, testOpts } from "../helpers/test.mjs";
+import { gi } from "../helpers/gi.mjs";
+import { LIGHT, sceneState, terrorTier, nightOp, nlData, nlCulture, myActor, esc, hasTalent } from "./core.mjs";
+
+const LIGHT_ORDER = ["bright", "normal", "dim", "dark"];
+
+const SKILL = { "Intimidate": "intimidate", "Tech-Use": "techUse", "Interrogate": "interrogate", "Security": "security", "Stealth": "stealth" };
+const TIER = [[3, "−10 к Страху, Шоку, Подавлению против Повелителей Ночи"], [6, "Орды: −1d5 Магнитуды в начале Хода · Паника при первой встрече"], [9, "Рядовые бегут/сдаются при Натиске · приказы — тест W−10"]];
+
+/** Виджет скрыт, пока его не открыли кнопкой «Ночь» на левой панели (состояние — на клиенте). */
+const isOpen = () => { try { return localStorage.getItem("wh-nl-open") === "1"; } catch (e) { return false; } };
+const visible = () => !!canvas?.scene && isOpen();
+
+/** Открыть/закрыть виджет (force: true — только открыть). */
+export function toggleNightWidget(force) {
+  const open = force === true ? true : force === false ? false : !isOpen();
+  try { localStorage.setItem("wh-nl-open", open ? "1" : "0"); } catch (e) { /* нет хранилища */ }
+  refreshNightWidget();
+}
+
+function html() {
+  const st = sceneState(), tier = terrorTier(), light = LIGHT[st.light] || LIGHT.normal, gm = game.user.isGM;
+  const pips = Array.from({ length: 10 }, (_, i) => {
+    const n = i + 1, on = n <= st.terror, mark = [3, 6, 9].map(x => x + Number(st.shift || 0)).includes(n);
+    return `<i class="${on ? "on" : ""} ${mark ? "mark" : ""}" ${gm ? `data-set="${n}"` : ""}></i>`;
+  }).join("");
+  const eff = TIER.map(([n, t]) => `<li class="${st.terror >= n + (st.shift || 0) ? "on" : ""}"><b>${n + (st.shift || 0)}+</b>${t}</li>`).join("");
+  const lights = Object.values(LIGHT).map(l => `<a class="nlw-light ${l.key === light.key ? "on" : ""}" ${gm ? `data-light="${l.key}"` : ""} data-tooltip="${l.label}">${gi(l.icon)}</a>`).join("");
+  const shift = gm ? `<select class="nlw-shift" data-tooltip="Сдвиг порогов: Повелитель Страха −1, Ультрамарины +1 (гл. IV, X)">
+      ${[[-1, "2/5/8"], [0, "3/6/9"], [1, "4/7/10"]].map(([v, l]) => `<option value="${v}" ${Number(st.shift || 0) === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : "";
+  const log = st.log.slice(0, 4).map(l => `<li><b class="${l.d > 0 ? "up" : l.d < 0 ? "down" : ""}">${l.d > 0 ? `+${l.d}` : l.d < 0 ? `−${-l.d}` : "·"}</b><span>${esc(l.r)}</span><small>${esc(l.by || "")}</small></li>`).join("");
+  return `<div class="nlw-head"><a class="nlw-mark" data-tooltip="Кодекс Ночи — правила Liber Noctis"><img src="systems/warhammer-dbc/assets/elite-icons/elite-nightlords.webp" alt=""/></a><span>НОЧЬ</span><em>${esc(canvas.scene?.name || "")}</em><a class="nlw-collapse" data-tooltip="Свернуть">▾</a><a class="nlw-close" data-tooltip="Закрыть (кнопка с луной на панели слева)">✕</a></div>
+    <div class="nlw-body">
+      <div class="nlw-dial">
+        <div class="nlw-num ${tier.t9 ? "t9" : tier.t6 ? "t6" : tier.t3 ? "t3" : ""}"><b>${st.terror}</b><small>Ужас</small></div>
+        <div class="nlw-pips">${pips}</div>
+        ${gm ? `<div class="nlw-pm"><a data-d="-1">−</a><a data-d="1">+</a></div>` : ""}
+      </div>
+      <ul class="nlw-eff">${eff}</ul>
+      <div class="nlw-row"><span class="nlw-k">Свет</span><span class="nlw-lights">${lights}</span>${shift}</div>
+      <div class="nlw-acts">
+        <a class="nlw-btn" data-act="create">${gi("death-skull")}Создать ужас</a>
+        <a class="nlw-btn" data-act="spend" ${st.terror ? "" : "disabled"}>${gi("drop")}Потратить</a>
+        ${gm ? `<a class="nlw-btn" data-act="reset" data-tooltip="Новая сцена: Ужас 0, действия снова доступны">${gi("cycle")}</a>` : ""}
+      </div>
+      ${log ? `<ul class="nlw-log">${log}</ul>` : ""}
+    </div>`;
+}
+
+export function refreshNightWidget() {
+  let el = document.getElementById("wh-nl-widget");
+  if (!visible()) { el?._endDrag?.(); el?.remove(); return; }
+  const fresh = !el;
+  if (!el) {
+    el = document.createElement("div"); el.id = "wh-nl-widget";
+    document.body.appendChild(el);
+    try { if (localStorage.getItem("wh-nl-collapsed") === "1") el.classList.add("collapsed"); } catch (e) { /* нет хранилища */ }
+  }
+  el._endDrag?.();
+  el.innerHTML = html();
+  if (fresh) place(el);
+  wire(el);
+}
+
+function place(el) {
+  let pos = null;
+  try { pos = JSON.parse(localStorage.getItem("wh-nl-pos") || "null"); } catch (e) { /* пусто */ }
+  if (pos && Number.isFinite(pos.left)) { el.style.left = `${Math.min(pos.left, innerWidth - 60)}px`; el.style.top = `${Math.min(pos.top, innerHeight - 40)}px`; }
+  else { el.style.left = "232px"; el.style.top = "70px"; }
+}
+
+function wire(el) {
+  const head = el.querySelector(".nlw-head");
+  head.onpointerdown = (ev) => {
+    if (ev.target.closest(".nlw-collapse, .nlw-close, .nlw-mark")) return;
+    el._endDrag?.();
+    const r = el.getBoundingClientRect();
+    const startLeft = r.left, startTop = r.top, startX = ev.clientX, startY = ev.clientY;
+    let dx = 0, dy = 0, raf = 0, ended = false;
+    const move = (e) => {
+      if (!el.isConnected) { up(); return; }
+      const left = Math.max(0, Math.min(innerWidth - 60, startLeft + (e.clientX - startX)));
+      const top  = Math.max(0, Math.min(innerHeight - 30, startTop + (e.clientY - startY)));
+      dx = Math.round(left - startLeft);
+      dy = Math.round(top - startTop);
+      if (!raf) raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (!el.isConnected) return;
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      });
+    };
+    const up = () => {
+      if (ended) return;
+      ended = true;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", up);
+      removeEventListener("blur", up);
+      if (el._endDrag === up) el._endDrag = null;
+      if (!el.isConnected) return;
+      el.style.transform = "";
+      const finalLeft = startLeft + dx, finalTop = startTop + dy;
+      el.style.left = `${finalLeft}px`; el.style.top = `${finalTop}px`;
+      try { localStorage.setItem("wh-nl-pos", JSON.stringify({ left: finalLeft, top: finalTop })); } catch (e) { /* нет хранилища */ }
+    };
+    el._endDrag = up;
+    addEventListener("pointermove", move, { passive: true });
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", up);
+    addEventListener("blur", up);
+  };
+  el.querySelector(".nlw-close").onclick = () => toggleNightWidget(false);
+  el.querySelector(".nlw-mark").onclick = () => import("./guide.mjs").then(m => m.openNightGuide({ section: "terror", actor: myActor() }));
+  el.querySelector(".nlw-collapse").onclick = () => {
+    const c = el.classList.toggle("collapsed");
+    try { localStorage.setItem("wh-nl-collapsed", c ? "1" : "0"); } catch (e) { /* нет хранилища */ }
+  };
+  el.querySelectorAll("[data-set]").forEach(b => b.onclick = () => {
+    const st = sceneState(), n = Number(b.dataset.set);
+    nightOp({ terror: { set: st.terror === n ? n - 1 : n }, reason: "ГМ выставил Ужас" });
+  });
+  el.querySelectorAll(".nlw-pm [data-d]").forEach(b => b.onclick = () => nightOp({ terror: Number(b.dataset.d), reason: "ГМ" }));
+  el.querySelectorAll("[data-light]").forEach(b => b.onclick = () => nightOp({ light: b.dataset.light, reason: `Свет: ${LIGHT[b.dataset.light].label}`, logAlways: true }));
+  el.querySelector(".nlw-shift")?.addEventListener("change", ev => nightOp({ shift: Number(ev.target.value) }));
+  el.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+    if (b.hasAttribute("disabled")) return;
+    if (b.dataset.act === "create") openCreateTerror();
+    if (b.dataset.act === "spend") openSpendTerror();
+    if (b.dataset.act === "reset") nightOp({ terror: { set: 0 }, resetUsed: true, reason: "Новая сцена" });
+  });
+}
+
+// ── Создание Ужаса (гл. IV) ───────────────────────────────────────────────
+/** «Tech-Use−10 или Security+0» → [{key, label, mod}] */
+function parseTest(str) {
+  return [...String(str).matchAll(/([A-Z][A-Za-z-]+)\s*([+−-]\d+)/g)].filter(m => SKILL[m[1]])
+    .map(m => ({ key: SKILL[m[1]], label: m[1], mod: Number(m[2].replace("−", "-")) }));
+}
+const cultureOf = (a) => nlCulture(a) || a?.items?.some(i => i.type === "trait" && /^Вестник Ночи/.test(i.name));
+
+export async function openCreateTerror(actorArg = null) {
+  const NL = await nlData();
+  const st = sceneState();
+  const actor = actorArg || myActor();
+  if (!actor) return ui.notifications.warn("Выберите токен Повелителя Ночи (или назначьте персонажа игроку).");
+  const rows = NL.terror.actions.map((a, i) => {
+    const viaTab = /^Приговор/.test(a.name);
+    const used = st.used.includes(a.name) || viaTab, opts = parseTest(a.test);
+    return `<label class="nlw-act ${used ? "used" : ""}"><input type="radio" name="nla" value="${i}" ${used ? "disabled" : ""}/>
+      <b>${esc(a.name)}</b><span>${esc(a.what)}</span><em>${opts.length ? esc(a.test) : "автоматически"} · <strong>+${a.terror}</strong>${viaTab ? " · через вкладку НОЧЬ → Приговоры" : used ? " · уже в этой сцене" : ""}</em></label>`;
+  }).join("");
+  const sign = actor.items.some(i => i.type === "gear" && /Кровавый Знак/i.test(i.name));
+  const content = `<div class="nlw-dlg">
+    <p class="nlw-who">${esc(actor.name)}${cultureOf(actor) ? " · «Тактика Террора»: +2 Успеха" : ""}${hasTalent(actor, "Night Haunter's Mark") ? " · Метка Ночного Призрака: вдвое быстрее, 3+ Успеха → ещё +1" : ""}</p>
+    <div class="nlw-list">${rows}</div>
+    <div class="nlw-row"><label>Доп. модификатор</label><input type="number" name="mod" value="0"/></div>
+    ${sign ? `<label class="nlw-chk"><input type="checkbox" name="sign" checked/> Кровавый Знак: +10 к Знаку Ночи</label>` : ""}
+    <p class="nlw-hint">Каждый Успех сверх первого через один даёт ещё +1 Ужас. Одно действие — раз за сцену.</p></div>`;
+  const res = await foundry.applications.api.DialogV2.prompt({
+    window: { title: "Создать ужас — Liber Noctis", icon: "fa-solid fa-skull" }, classes: ["warhammer-dbc"], content, rejectClose: false,
+    ok: { label: "Бросок", callback: (ev, btn) => ({ i: btn.form.elements.nla?.value, mod: Number(btn.form.elements.mod.value) || 0, sign: !!btn.form.elements.sign?.checked }) }
+  });
+  if (!res || res.i == null || res.i === "") return;
+  const act = NL.terror.actions[Number(res.i)];
+  const opts = parseTest(act.test);
+  if (!opts.length) {
+    await nightOp({ terror: act.terror, used: act.name, reason: `${act.name} (${actor.name})` });
+    return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: card(act, actor, `Автоматически: <b>+${act.terror}</b> Ужаса.`) });
+  }
+  // Лучший из вариантов теста по навыку персонажа.
+  const pick = opts.map(o => ({ ...o, total: (Number(actor.system?.skills?.[o.key]?.total) || 0) + o.mod })).sort((a, b) => b.total - a.total)[0];
+  const signMod = res.sign && /Знак Ночи/.test(act.name) ? 10 : 0;
+  const target = pick.total + res.mod + signMod;
+  const roll = await new Roll("1d100").evaluate();
+  const charKey = { intimidate: "wp", interrogate: "wp", techUse: "int", security: "int", stealth: "ag" }[pick.key];
+  const t = evalTest(roll.total, target, testOpts(actor, charKey));
+  let gain = 0, deg = t.deg, lightNote = "";
+  if (t.success) {
+    if (cultureOf(actor)) deg += 2;
+    gain = act.terror + Math.floor((deg - 1) / 2) + (deg >= 3 && hasTalent(actor, "Night Haunter's Mark") ? 1 : 0);
+    const op = { terror: gain, used: act.name, reason: `${act.name} (${actor.name}): ${deg} Усп.` };
+    // «Гасите свет» (гл. IV): успех также делает сцену на шаг темнее!
+    if (/Гасите свет/i.test(act.name)) {
+      const curL = sceneState().light, nextL = LIGHT_ORDER[Math.min(LIGHT_ORDER.length - 1, LIGHT_ORDER.indexOf(curL) + 1)];
+      if (nextL && nextL !== curL) { op.light = nextL; lightNote = `<br>Свет сцены: ${LIGHT[curL]?.label || curL} → <b>${LIGHT[nextL].label}</b>.`; }
+    }
+    await nightOp(op);
+  }
+  ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
+    content: card(act, actor, `${pick.label} ${pick.mod >= 0 ? "+" : ""}${pick.mod}${res.mod ? ` ${res.mod > 0 ? "+" : ""}${res.mod}` : ""}${signMod ? " +10 (Кровавый Знак)" : ""} → Предел <b>${target}</b>, бросок <b>${roll.total}</b><br>
+      ${t.success ? `<span class="ok">Успех: ${deg} Усп.${cultureOf(actor) ? " (с «Тактикой Террора»)" : ""} → <b>+${gain}</b> Ужаса</span>${lightNote}` : `<span class="bad">Провал: ${t.deg} Пров. — жертвы ничего не заметили</span>`}`)
+  });
+}
+function card(act, actor, body) {
+  return `<div class="wh-nl-card"><header>${gi("death-skull")}<b>${esc(act.name)}</b></header><div class="body"><i>${esc(act.what)}</i><br>${body}</div></div>`;
+}
+
+// ── Трата Ужаса ───────────────────────────────────────────────────────────
+export async function openSpendTerror(actorArg = null) {
+  const NL = await nlData();
+  const actor = actorArg || myActor();
+  const st = sceneState();
+  if (!st.terror) return ui.notifications.warn("Ужас сцены равен 0 — тратить нечего.");
+  const choice = await foundry.applications.api.DialogV2.wait({
+    window: { title: "Потратить Ужас", icon: "fa-solid fa-droplet" },
+    classes: ["warhammer-dbc"],
+    content: `<p class="nlw-hint">${esc(NL.terror.spend)}</p>`,
+    buttons: [
+      { action: "fear", label: "Fear (1) на атаку", icon: "fa-solid fa-ghost" },
+      { action: "reroll", label: "Переброс Intimidate", icon: "fa-solid fa-dice" }
+    ], rejectClose: false
+  });
+  if (!choice) return;
+  const label = choice === "fear" ? "цель атаки проходит тест Страха как от Fear (1)" : "переброс проваленного теста Intimidate";
+  await nightOp({ terror: -1, reason: `Трата: ${label}${actor ? ` (${actor.name})` : ""}` });
+  ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="wh-nl-card"><header>${gi("drop")}<b>Трата Ужаса</b></header><div class="body">${esc(actor?.name || "Повелитель Ночи")}: ${label}. Ужас сцены: <b>${st.terror - 1}</b>.</div></div>` });
+}

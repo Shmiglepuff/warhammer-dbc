@@ -1,0 +1,83 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ВКЛАДКА «РАЗВИТИЕ» — компактные таблицы: цена в одну строку,
+   узкие числовые поля, строки ~26px, ровные колонки.
+   ═══════════════════════════════════════════════════════════════════════ */
+.wh-cog.wh-cog.wh-holo .advance-cog { --adv-row: 26px; }
+
+/* Верхний ряд: склонности · таланты · опыт */
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-top { grid-template-columns: 1fr 1.25fr 1fr; gap: 8px; }
+/* Высоту задаёт панель (340px, flex), прокрутка — только тело списка */
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-top > .stat-panel { height: 300px; min-height: 300px; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-top .panel-scroll { max-height: none; flex: 1 1 auto; min-height: 0; }
+/* Склонности: сетка в две колонки, все 8 видны без прокрутки */
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .panel-scroll { overflow: visible; padding: 4px; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes :is(table, tbody) { display: block; width: 100%; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tbody { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr { display: flex; align-items: center; gap: 3px; min-width: 0; background: rgba(0, 0, 0, 0.25); border: 1px solid color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 15%, transparent); }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.apt-general-row,
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.items-empty { grid-column: 1 / -1; justify-content: flex-start; border: none; background: none; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes td { display: block; height: auto; padding: 2px; border: none; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-general-row td { height: auto; padding: 3px 6px; white-space: normal; line-height: 1.35; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-general { font-weight: 700; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-general-note { opacity: .75; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes td.apt-char-del-cell { width: auto; flex: none; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-char-select { width: 100%; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-top td { padding: 1px 3px; height: 24px; }
+.wh-cog.wh-cog.wh-holo .advance-cog .apt-char-select { height: 22px; font-size: calc(11.5px + var(--wfz, 0px)); }
+.wh-cog.wh-cog.wh-holo .advance-cog .advtal-bought-name { font-size: calc(11.5px + var(--wfz, 0px)); }
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.apt-char-remove, .advtal-remove, .advtal-item-remove, .grant-toggle) {
+  width: 20px; height: 20px; min-height: 0; padding: 0; font-size: calc(10px + var(--wfz, 0px)); line-height: 1; flex: none;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .apt-char-del-cell { width: 48px; white-space: nowrap; text-align: right; }
+.wh-cog.wh-cog.wh-holo .advance-cog .xp-row { min-height: 22px; padding: 1px 4px; font-size: calc(11px + var(--wfz, 0px)); }
+.wh-cog.wh-cog.wh-holo .advance-cog .xp-row input { width: 70px; height: 22px; }
+
+/* Нижний ряд: характеристики и навыки — две колонки */
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 8px; align-items: start; }
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.char-table-edit, .skills-advance-table) { table-layout: auto; width: 100%; border-collapse: collapse; }
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.char-table-edit, .skills-advance-table) th { padding: 3px 3px; font-size: calc(9.5px + var(--wfz, 0px)); white-space: nowrap; width: auto; }
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.char-table-edit, .skills-advance-table) td {
+  height: var(--adv-row); padding: 1px 3px; vertical-align: middle; font-size: calc(11.5px + var(--wfz, 0px)); white-space: nowrap;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.char-table-edit, .skills-advance-table) select {
+  height: 22px; min-width: 0; width: 100%; max-width: 128px; padding: 0 2px; font-size: calc(11px + var(--wfz, 0px));
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .char-table-edit input.char-input { width: 36px; height: 22px; padding: 0 2px; text-align: center; font-size: calc(12px + var(--wfz, 0px)); }
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.char-total-edit, .char-bonus-edit, .sa-total-cell) { text-align: center; font: 700 calc(12.5px + var(--wfz, 0px)) var(--cog-font-data); }
+.wh-cog.wh-cog.wh-holo .advance-cog .char-edit-name { width: 34px; text-align: center; }
+.wh-cog.wh-cog.wh-holo .advance-cog .sa-name-cell { white-space: normal; line-height: 1.15; }
+.wh-cog.wh-cog.wh-holo .advance-cog .sa-char-cell { text-align: center; font-size: calc(10.5px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
+.wh-cog.wh-cog.wh-holo .advance-cog .sa-char-cell select { width: 52px; }
+
+/* Цена: [категория][поле][★] строго в одну строку */
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.cte-cost-cell, .sa-cost-cell) { width: 1%; }
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.cte-cost-cell, .sa-cost-cell) > * { vertical-align: middle; }
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.cte-cost-cell, .sa-cost-cell) {
+  display: table-cell;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.cte-cost-cell, .sa-cost-cell) .adv-cat {
+  display: inline-grid; place-items: center; width: 16px; height: 16px; margin: 0 2px 0 0; padding: 0; font-size: calc(9px + var(--wfz, 0px));
+}
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.char-cost-input, .skill-cost-input, .group-skill-cost-input) {
+  display: inline-block; width: 52px; height: 22px; margin: 0 2px; padding: 0 3px; text-align: right; font-size: calc(12px + var(--wfz, 0px));
+}
+.wh-cog.wh-cog.wh-holo .advance-cog :is(.cte-cost-cell, .sa-cost-cell) .grant-toggle { display: inline-grid; place-items: center; margin: 0; }
+.wh-cog.wh-cog.wh-holo .advance-cog .grant-toggle.is-on { color: var(--c-120b04); background: var(--cog-amber); border-color: var(--cog-amber); box-shadow: 0 0 6px var(--cog-amber); }
+
+/* Групповые навыки */
+.wh-cog.wh-cog.wh-holo .advance-cog .group-skill-header-row td { height: 24px; padding: 2px 4px; font-size: calc(11px + var(--wfz, 0px)); background: rgba(var(--cr-b8924a), 0.1); }
+.wh-cog.wh-cog.wh-holo .advance-cog .group-skill-header-add .btn-add-small { width: 20px; height: 20px; min-height: 0; padding: 0; }
+.wh-cog.wh-cog.wh-holo .advance-cog .group-entry-name { padding-left: 14px; font-style: italic; }
+
+/* Прокрутка навыков — по высоте таблицы характеристик */
+.wh-cog.wh-cog.wh-holo .advance-cog .skills-advance-scroll { max-height: 340px; overflow-y: auto; }
+
+@container (max-width: 820px) {
+  .wh-cog.wh-cog.wh-holo .advance-cog .advance-top { grid-template-columns: 1fr 1fr; }
+  .wh-cog.wh-cog.wh-holo .advance-cog .advance-xp { grid-column: 1 / -1; }
+  .wh-cog.wh-cog.wh-holo .advance-cog .advance-bottom { grid-template-columns: 1fr; }
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-top .apt-char-name-cell { text-align: left; }
+/* Склонности: подпись в одну строку (base-select иначе переносит текст и он вылезает за 22px). */
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-char-select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-char-select selectedcontent { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

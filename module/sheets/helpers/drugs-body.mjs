@@ -1,0 +1,273 @@
+// module/sheets/helpers/drugs-body.mjs
+// Препараты, зависимости, психические расстройства, болезни, мутации/дары и медицинский когитатор (Тело).
+
+import { CHARACTERISTICS }                                from "../../constants/characteristics.mjs";
+import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS } from "../../constants/items.mjs";
+import { gearNameRu }                                     from "../../constants/gear-localization.mjs";
+import { buildBodyState, buildEcg, buildImplantsSvg,
+         buildBodyLayers, implantCatColor }               from "../../constants/body-map.mjs";
+import { VITALS, VITAL_MAX_STAGE }                        from "../../constants/vitals.mjs";
+import { IMPL_CAT }                                       from "./combat-gear.mjs";
+
+const DIS_GODS  = { "": "", nurgle: "Нургл", tzeentch: "Тзинч", slaanesh: "Слаанеш", khorne: "Кхорн", other: "Иное" };
+const DIS_SEV   = { light: "Лёгкая", severe: "Тяжёлая", deadly: "Смертельная" };
+const GOD_LABEL = { khorne: "Кхорн", slaanesh: "Слаанеш", nurgle: "Нургл", tzeentch: "Тзинч" };
+
+// ── Сводка специальных эффектов препарата ─────────────────────────────────────
+function _buildSpecialSummary(sys) {
+  const fx    = sys.specialEffects || {};
+  const lines = [];
+
+  if (fx.removesBleedingLevels > 0)
+    lines.push(`🩸 Снимает ${fx.removesBleedingLevels} ур. Кровотечения`);
+  if (fx.removesFatigueLevels > 0)
+    lines.push(`😓 Снимает ${fx.removesFatigueLevels} ур. Усталости`);
+  if (fx.removesWounds > 0)
+    lines.push(`❤️ Снимает ${fx.removesWounds} Ран`);
+  if (fx.healsWoundsPerRound)
+    lines.push(`❤️ Лечит ${fx.healsWoundsPerRound} Ран/раунд`);
+  if (fx.removesCondition)
+    lines.push(`Снимает: ${fx.removesCondition}`);
+  if (fx.grantsCondition)
+    lines.push(`🔴 Накладывает: ${fx.grantsCondition}`);
+  if (fx.immuneToPoisons)
+    lines.push(`🛡️ Иммунитет к ядам`);
+  if (fx.bonusVsPoisons && fx.bonusVsPoisons !== 0)
+    lines.push(`🛡️ Бонус против ядов: +${fx.bonusVsPoisons}`);
+  if (fx.counteractsDrugs)
+    lines.push(`🔄 Нейтрализует активные препараты`);
+  if (fx.removesRadiation)
+    lines.push(`☢️ Снимает радиацию`);
+  if (fx.reduceDamageOnHit && fx.reduceDamageOnHit !== 0)
+    lines.push(`🛡️ Уменьш. урон: −${fx.reduceDamageOnHit}`);
+  if (fx.noSleepNeeded)
+    lines.push(`💡 Не нужен сон`);
+  if (fx.noFatigueFromMarch)
+    lines.push(`🥾 Нет Усталости от марша`);
+  if (fx.customEffect)
+    lines.push(`📌 ${fx.customEffect}`);
+
+  return lines;
+}
+
+// ── Сводка специальных эффектов ПОСТ-эффекта ─────────────────────────────────
+function _buildAfterSpecialSummary(sys) {
+  const fx    = sys.afterEffectSpecial || {};
+  const lines = [];
+
+  if (fx.removesBleedingLevels > 0)
+    lines.push(`🩸 Снимает ${fx.removesBleedingLevels} ур. Кровотечения`);
+  if (fx.removesFatigueLevels > 0)
+    lines.push(`😓 Снимает ${fx.removesFatigueLevels} ур. Усталости`);
+  if (fx.removesWounds > 0)
+    lines.push(`❤️ Снимает ${fx.removesWounds} Ран`);
+  if (fx.grantsCondition) {
+    const lvl = fx.grantsConditionLevel ?? 1;
+    lines.push(`🔴 Накладывает${lvl > 1 ? ` ${lvl} ур.` : ""}: ${fx.grantsCondition}`);
+  }
+  if (fx.customEffect)
+    lines.push(`📌 ${fx.customEffect}`);
+
+  return lines;
+}
+
+// ── Строка модификаторов характеристик ───────────────────────────────────────
+function _buildStatModsDisplay(statMods) {
+  const parts = [];
+  for (const [k, v] of Object.entries(statMods || {})) {
+    if (v && v !== 0) {
+      parts.push(`${DRUG_CHAR_KEYS[k] ?? k} ${v > 0 ? "+" : ""}${v}`);
+    }
+  }
+  return parts.join(", ");
+}
+
+// ── Данные одного препарата ───────────────────────────────────────────────────
+function _buildDrugData(item) {
+  const s = item.system;
+
+  const isAfterEffect = (s.activeEffect?.isActive && s.activeEffect?.isAfterEffect) || false;
+
+  // Модификаторы для текущего режима (основной или пост)
+  const currentStatMods = isAfterEffect
+    ? (s.afterEffectStatMods || {})
+    : (s.statMods || {});
+
+  return {
+    id:              item.id,
+    name:            gearNameRu(item.name),
+    drugCategory:    s.drugCategory     || "medicine",
+    categoryLabel:   DRUG_CATEGORIES[s.drugCategory] ?? s.drugCategory,
+    deliveryMethod:  s.deliveryMethod   || "injection",
+    deliveryLabel:   DRUG_DELIVERY[s.deliveryMethod] ?? s.deliveryMethod,
+    quantity:        s.quantity         ?? 0,
+    weight:          s.weight           ?? 0,
+    totalWeight:     Math.round((s.weight || 0) * (s.quantity || 0) * 100) / 100,
+    duration:        s.duration         || "",
+    // Основной эффект
+    effect:          s.effect           || "",
+    statMods:        s.statMods         || {},
+    statModsDisplay: _buildStatModsDisplay(currentStatMods),
+    specialEffects:  s.specialEffects   || {},
+    specialSummary:  isAfterEffect
+      ? _buildAfterSpecialSummary(s)
+      : _buildSpecialSummary(s),
+    // Пост-эффект
+    hasAfterEffect:      s.hasAfterEffect           || false,
+    afterEffect:         s.afterEffect              || "",
+    afterEffectDice:     s.afterEffectDice          || "",
+    afterEffectStatMods: s.afterEffectStatMods      || {},
+    afterEffectSpecial:  s.afterEffectSpecial       || {},
+    // Состояние активности
+    isActive:        s.activeEffect?.isActive          || false,
+    isAfterEffect:   isAfterEffect,
+    isAfterActive:   isAfterEffect,
+    roundsRemaining: s.activeEffect?.roundsRemaining   || 0,
+    // Активный урон в характеристику (во время пост-эффекта)
+    charDamageDisplay: (isAfterEffect && s.activeEffect?.charDamageStat && (s.activeEffect?.charDamageAmount || 0) > 0)
+      ? `${CHARACTERISTICS[s.activeEffect.charDamageStat]?.abbr ?? s.activeEffect.charDamageStat.toUpperCase()} −${s.activeEffect.charDamageAmount}`
+      : "",
+    // Зависимость
+    addiction:         s.addiction                       || {},
+    hasAddiction:      s.addiction?.hasAddiction         || false,
+    isAddicted:        s.addiction?.isAddicted           || false,
+    addictionTestChar: (s.addiction?.testChar || "t").toLowerCase(),
+    addictionTestMod:  s.addiction?.testMod ?? 0,
+    // Яды
+    poisonVector:   s.poisonVector     || [],
+    poisonTestChar: s.poisonTestChar   || "t",
+    poisonTestMod:  s.poisonTestMod    || 0,
+    poisonEffect:   s.poisonEffect     || ""
+  };
+}
+
+// ── Зависимости: список фактических зависимостей персонажа ────────────────────
+function _buildAddictions(allItems) {
+  const result = [];
+
+  for (const item of allItems) {
+    if (item.type !== "drug") continue;
+    const s   = item.system;
+    const add = s.addiction || {};
+    // В панель «Зависимости» попадают только ФАКТИЧЕСКИЕ зависимости персонажа
+    if (!add.hasAddiction || !add.isAddicted) continue;
+
+    const testCharKey   = (add.testChar || "t").toLowerCase();
+    const testCharUpper = testCharKey.toUpperCase();
+    const testMod       = add.testMod ?? 0;
+
+    result.push({
+      id:           item.id,
+      name:         gearNameRu(item.name),
+      drugCategory: s.drugCategory || "medicine",
+      testCharKey,
+      testChar:     testCharUpper,
+      testMod,
+      frequency:    add.frequency || "",
+      penalty:      add.penalty   || "",
+      minDose:      add.minDose   || 0,
+      isAddicted:   add.isAddicted || false
+    });
+  }
+
+  return result;
+}
+
+/** Заполнить список препаратов (вкладки Снаряжение и Тело). */
+export function applyDrugsContext(context, allItems) {
+  const allDrugs      = allItems.filter(i => i.type === "drug").map(_buildDrugData);
+  context.gearDrugs   = allDrugs;
+  context.activeDrugs = allDrugs.filter(d => d.isActive);
+}
+
+/** Заполнить контекст вкладки «Тело» (зависимости, расстройства, болезни, мед-когитатор, мутации и дары). */
+export function applyBodyEffectsContext(context, actor, system, allItems) {
+  context.addictions = _buildAddictions(allItems);
+
+  context.mentalDisorders = allItems.filter(i => i.type === "mentalDisorder").map(i => {
+    const abbr = CHARACTERISTICS[i.system.testChar]?.abbr ?? "W";
+    const mod  = i.system.testMod || 0;
+    return {
+      id: i.id, name: gearNameRu(i.name),
+      desc:        i.system.description || "",
+      testLabel:   `${abbr}${mod >= 0 ? "+" : ""}${mod}`,
+      testCharKey: i.system.testChar || "wp",
+      testMod:     mod
+    };
+  });
+
+  context.diseases = allItems.filter(i => i.type === "disease").map(i => {
+    const s = i.system;
+    return {
+      id: i.id, name: gearNameRu(i.name),
+      isWarp:        s.diseaseType === "warp",
+      typeLabel:     s.diseaseType === "warp" ? "Варп" : "Обычная",
+      severityLabel: DIS_SEV[s.severity] || "",
+      godLabel:      DIS_GODS[s.god] || "",
+      symptoms:      s.symptoms || "",
+      vectors:       s.vectors || "",
+      incubation:    s.incubation || "",
+      cure:          s.cure || "",
+      active:        !!s.active
+    };
+  });
+
+  // ── ТЕЛО (медицинский когитатор) ───────────────────────────────────────────
+  // На фигуре показываем ТОЛЬКО хирургически установленные импланты (флаг),
+  // а не всё, что лежит в снаряжении. Установка — через окно хирургикона.
+  const implItems = allItems.filter(i => i.type === "implant" && i.getFlag?.("warhammer-dbc", "installed"));
+  const rawImplants = implItems.map(i => {
+    const side = i.getFlag?.("warhammer-dbc", "bodySide");
+    return {
+      name:      gearNameRu(i.name),
+      category:  i.system.category || "cybernetic",
+      installed: i.system.installed || "",
+      side:      side === "left" || side === "right" ? side : undefined
+    };
+  });
+  const bodyState = buildBodyState(rawImplants);
+  const legend    = bodyState.cats.map(c => ({ label: IMPL_CAT[c] ?? c, color: implantCatColor(c) }));
+  const deceased  = !!actor.getFlag?.("warhammer-dbc", "deceased");
+  const impl      = buildImplantsSvg(bodyState, system.bodyType || "male");
+
+  context.body = {
+    layers:         buildBodyLayers(bodyState, system.bodyType || "male"),
+    implantsBack:   impl.back,
+    implantsFront:  impl.front,
+    skinColor:      bodyState.overlays.skin ? implantCatColor(bodyState.overlays.skin) : "",
+    mechMark:       rawImplants.some(i => /cyber-?mantle|кибер-?мантия/i.test(i.name)),
+    ecg:            buildEcg(system, deceased),
+    legend,
+    mechCount:      bodyState.mechadendrites,
+    conditionCount: context.activeConditions.length,
+    diseaseCount:   context.diseases.length,
+    disorderCount:  context.mentalDisorders.length,
+    drugCount:      context.activeDrugs.length,
+    // Жизненные потребности (корбук 483): Голод/Жажда/Сон
+    life: VITALS.map(v => {
+      const val = Math.max(0, Math.min(VITAL_MAX_STAGE, Math.round(Number(system.vitals?.[v.key]) || 0)));
+      const st  = v.stages[val];
+      return {
+        key: v.key, label: v.label, icon: v.icon, tone: v.tone, action: v.action,
+        stage: val, max: VITAL_MAX_STAGE, stageLabel: st.label, fx: st.fx,
+        pen: st.pen, scope: v.scope,
+        pips: [1, 2, 3].map(n => ({ on: n <= val })),
+        alert: val > 0, crit: val >= VITAL_MAX_STAGE
+      };
+    })
+  };
+
+  // Мутации и Дары Богов — вкладка «Тело».
+  const allMut = allItems.filter(i => i.type === "mutation");
+  context.abilityMutations = allMut.filter(i => !i.system.god).map(i => ({
+    id:      i.id,
+    name:    i.name,
+    benefit: i.system.benefit || i.system.description || ""
+  }));
+  context.godGifts = allMut.filter(i => !!i.system.god).map(i => ({
+    id:       i.id,
+    name:     i.name,
+    godLabel: GOD_LABEL[i.system.god] || i.system.god,
+    benefit:  i.system.benefit || i.system.description || ""
+  }));
+}

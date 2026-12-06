@@ -1,0 +1,463 @@
+// module/sheets/ship/actions-combat.mjs — общие приказы/диалоги мостика, турели, таран, абордаж, криты и орбитальный обстрел.
+import { SHIP_WEAPON_ARCS } from "../../constants/ship.mjs";
+import { getShipCrit, SHIP_MANEUVERS, SHIP_LONG_ACTIONS } from "../../constants/ship-combat.mjs";
+import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
+import { evalTest, signedDeg } from "../../helpers/test.mjs";
+import { beginTargeting } from "../../combat/aim.mjs";
+import { voidTerror, isNightShip } from "../../nightlords/void-hunt.mjs";
+import { esc } from "../../helpers/html.mjs";
+import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
+import { ICO } from "./constants.mjs";
+import { resolveOfficerStat } from "./officers-drop.mjs";
+
+export const ShipActionsCombatMixin = {
+  /** Степени успеха по общим правилам теста (стр. 25: 1–5 успех, 96+ провал, Предел ≤0 — провал); 0 — провал. */
+  _dos(rv, thr) {
+    const t = evalTest(rv, thr);
+    return t.success ? t.deg : 0;
+  },
+
+  _chat(html, rolls = []) {
+    return ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+      content: `<div class="wh-roll-result">${html}</div>`,
+      rolls,
+      sound: CONFIG.sounds.dice
+    }, chatMode()));
+  },
+
+  /** Цель-корабль из game.user.targets (не сам корабль). */
+  _orderTarget() {
+    return [...(game.user?.targets ?? [])].find(t => {
+      const a = t.actor ?? t.document?.actor;
+      return a?.type === "ship" && a.id !== this.actor.id;
+    }) || null;
+  },
+
+  /**
+   * Окно приказа корабля (тот же вид, что окно стрельбы): карточка приказа и цели, кнопка выбора
+   * цели перекрестием, сетка полей, живой порог с разбивкой, правила под спойлером.
+   * cfg: { title, gi, name, sub, chips[], target:bool, tgtChips(tgtActor)->[], fields (HTML), rules, fireLabel,
+   *        total(v)->{total, parts:[[label, value]], extra}, onFire(html), reopen() }
+   */
+  _orderDialog(cfg) {
+    const tok = cfg.target ? this._orderTarget() : null;
+    const tgt = tok ? (tok.actor ?? tok.document?.actor) : null;
+    const chip = (c) => Array.isArray(c) ? `<span class="${c[2] || ""}">${esc(String(c[0]))} <b>${esc(String(c[1]))}</b></span>` : `<span>${esc(String(c))}</span>`;
+    const tgtCard = !cfg.target ? "" : `
+          <div class="sfd-arrow"><i class="wh-gi gi-crosshair"></i></div>
+          <div class="sfd-card sfd-tgt ${tgt ? "" : "none"}">
+            ${tgt ? `<img src="${esc(tok.document?.texture?.src || tgt.img || "")}" alt=""/>
+            <div class="sfd-ttl"><b>${esc(tok.name || tgt.name)}</b><small>${esc(tgt.system.shipClass || "")}</small></div>
+            <div class="sfd-chips">${(cfg.tgtChips?.(tgt) || []).map(chip).join("")}</div>`
+            : `<i class="wh-gi gi-targeted"></i><div class="sfd-ttl"><b>Цель не выбрана</b><small>«Выбрать цель» — перекрестие на карте.</small></div>`}
+          </div>`;
+    const content = `
+      <div class="wh-ship-fire sfd">
+        <div class="sfd-top ${cfg.target ? "" : "solo"}">
+          <div class="sfd-card sfd-gun">
+            <i class="wh-gi gi-${cfg.gi || "megaphone"}"></i>
+            <div class="sfd-ttl"><b>${esc(cfg.name)}</b><small>${esc(cfg.sub || this.actor.name)}</small></div>
+            <div class="sfd-chips">${(cfg.chips || []).map(chip).join("")}</div>
+          </div>${tgtCard}
+        </div>
+        <div class="sfd-grid">${cfg.fields || ""}</div>
+        <div class="sfd-total"><span>${esc(cfg.totalLabel || "Порог")}</span><b id="od-total">—</b><small id="od-break"></small></div>
+        ${cfg.rules ? `<details class="sfd-rules"><summary>Правила</summary>${cfg.rules}</details>` : ""}
+      </div>`;
+    const buttons = {};
+    if (cfg.target && canvas?.ready) {
+      buttons.retarget = {
+        icon: '<i class="fas fa-crosshairs"></i>',
+        label: tgt ? "Сменить цель" : "Выбрать цель",
+        callback: () => setTimeout(() => beginTargeting(this.actor, null, () => cfg.reopen(), cfg.name), 50)
+      };
+    }
+    buttons.fire = { icon: `<i class="fas ${cfg.fireIcon || "fa-burst"}"></i>`, label: cfg.fireLabel || "Выполнить", callback: html => cfg.onFire(html, tgt) };
+    buttons.cancel = { label: "Отмена" };
+    new Dialog({
+      title: cfg.title, content, buttons, default: "fire",
+      render: html => {
+        const upd = () => {
+          const v = (id) => parseInt(html.find(id).val()) || 0;
+          const r = cfg.total?.(v, html) || { total: 0, parts: [] };
+          html.find("#od-total").text(r.total);
+          html.find("#od-break").html((r.parts || []).filter(([, x], i) => i === 0 || x).map(([l, x], i) => `${esc(l)} ${i === 0 ? x : x > 0 ? `+${x}` : `−${-x}`}`).join(" · ") + (r.extra ? ` · ${r.extra}` : ""));
+        };
+        html.find("input, select").on("input change", upd);
+        upd();
+      }
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-attack-dialog", "wh-ship-fire-dialog"], width: cfg.width || 520 }).render(true);
+  },
+
+  /** Поле сетки окна приказа. */
+  _odField(id, label, value, { wide = false, min = null, type = "number", options = null, note = "" } = {}) {
+    const ctrl = options
+      ? `<select id="${id}">${options.map(([v, l, sel]) => `<option value="${esc(String(v))}" ${sel ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`
+      : `<input id="${id}" type="${type}" value="${esc(String(value))}"${min != null ? ` min="${min}"` : ""}/>`;
+    return `<label class="${wide ? "wide" : ""}"><span>${esc(label)}${note ? ` <em>${esc(note)}</em>` : ""}</span>${ctrl}</label>`;
+  },
+
+  // ── Турели: защита от торпед / малых судов ──────────────────────────────────
+  _showTurretDialog() {
+    const tr = Number(this.actor.system.derived?.chars?.turretRating) || 0;
+    this._orderDialog({
+      title: "Турели — защита", gi: "checked-shield", name: "Турели", sub: "Защита от торпед и малых судов", chips: [["TR", tr]],
+      fields: this._odField("tr-bs", "BS (CR корабля)", 30) + this._odField("tr-tr", "Оснащённость турелями (TR)", tr)
+        + this._odField("tr-mod", "Доп. модификатор", 0, { note: "эскорт −10" }) + this._odField("tr-in", "Входящих торпед/судов", 1, { min: 1 }),
+      total: v => ({ total: v("#tr-bs") + v("#tr-tr") * 5 + v("#tr-mod"), parts: [["BS", v("#tr-bs")], ["TR×5", v("#tr-tr") * 5], ["мод.", v("#tr-mod")]] }),
+      rules: "Бросок BS + 5×TR. Успех = 1 сбитие + 1 за каждые 2 доп. успеха. Каждое сбитие уничтожает 1 торпеду или 1 судно эскадрильи. Эскорт-истребители дают −10 к BS.",
+      fireLabel: "Огонь турелей!", fireIcon: "fa-shield-halved", reopen: () => this._showTurretDialog(),
+      onFire: async html => {
+        const bs = parseInt(html.find("#tr-bs").val()) || 0, trv = parseInt(html.find("#tr-tr").val()) || 0;
+        const md = parseInt(html.find("#tr-mod").val()) || 0, inc = parseInt(html.find("#tr-in").val()) || 1;
+        const thr = bs + trv * 5 + md;
+        const r = await new Roll("1d100").evaluate();
+        const dos = this._dos(r.total, thr);
+        const kills = dos > 0 ? Math.min(inc, 1 + Math.floor((dos - 1) / 2)) : 0;
+        await this._chat(`<div class="roll-header">${ICO.shield} Турели — ${esc(this.actor.name)}</div>
+          <div class="roll-threshold">BS ${bs} + TR×5 ${trv * 5}${md ? ` ${md >= 0 ? "+" : ""}${md}` : ""} → Порог <b>${thr}</b></div>
+          <div class="roll-dice">${ICO.dice} 1d100: <b>${r.total}</b> (${dos} ст.)</div>
+          <div class="roll-outcome">${kills > 0 ? `<span class="roll-success">Сбито: <b>${kills}</b> из ${inc} — уменьшите залп/волну.</span>` : `<span class="roll-failure">Турели промахнулись.</span>`}</div>`, [r]);
+      }
+    });
+  },
+
+  // ── Таран ──────────────────────────────────────────────────────────────────
+  _showRamDialog() {
+    const der = this.actor.system.derived || {};
+    const mn  = Number(der.chars?.manoeuvrability) || 0;
+    const RAM_DICE = { transport: "1d5", raider: "1d5", frigate: "1d10", lightCruiser: "2d5" };
+    const dice = RAM_DICE[this.actor.system.shipType] || "2d10";
+    const prowArm = Number(der.chars?.armour) || 0;
+    this._orderDialog({
+      title: "Таран", gi: "rocket", name: "Таран", sub: `Урон ${dice} + лобовая броня ${prowArm}`, chips: [["MN", mn], ["Броня", prowArm]],
+      target: true, tgtChips: t => [["Броня", Number(t.system.derived?.chars?.armour) || 0], ["Прочность", `${t.system.hullIntegrity?.value ?? 0}`]],
+      fields: this._odField("rm-op", "Operate (Voidship) рулевого", 35) + this._odField("rm-mn", "Манёвренность (MN)", mn) + this._odField("rm-mod", "Доп. модификатор", 0),
+      total: v => ({ total: v("#rm-op") + v("#rm-mn") - 20 + v("#rm-mod"), parts: [["Operate", v("#rm-op")], ["MN", v("#rm-mn")], ["таран", -20], ["мод.", v("#rm-mod")]] }),
+      rules: `Тест Operate + MN − 20. Урон цели: ${dice} + лобовая броня (щиты не спасают). Таранящий получает 1d5 + броня цели (сквозь щиты) — применяется к нему сразу, с потерями экипажа.`,
+      fireLabel: "Таранить!", fireIcon: "fa-angles-up", reopen: () => this._showRamDialog(),
+      onFire: async (html, tgt) => {
+        const tgtArm = tgt ? (Number(tgt.system.derived?.chars?.armour) || 0) : 0;
+        await this._resolveRam(parseInt(html.find("#rm-op").val()) || 0, parseInt(html.find("#rm-mn").val()) || 0, parseInt(html.find("#rm-mod").val()) || 0, dice, prowArm, tgt, tgtArm);
+      }
+    });
+  },
+
+  async _resolveRam(op, mn, mod, dice, prowArm, tgt, tgtArm) {
+    const threshold = op + mn - 20 + mod;
+    const roll = await (new Roll("1d100")).evaluate();
+    const hit  = evalTest(roll.total, threshold).success;
+    const rollMode = chatMode();
+    const allRolls = [roll];
+    let body = "";
+    if (!hit) {
+      body = `<div class="roll-outcome"><span class="roll-failure">Промах — таран не удался.</span></div>`;
+    } else {
+      const dmgR = await (new Roll(dice)).evaluate(); allRolls.push(dmgR);
+      const selfR = await (new Roll("1d5")).evaluate(); allRolls.push(selfR);
+      const ramDmg  = dmgR.total + prowArm;                 // цели (сквозь щиты)
+      const selfDmg = selfR.total + tgtArm;                 // таранящему (сквозь щиты)
+      // Урон таранящему применяем сразу к себе (+ CP/CM по общим правилам).
+      const cur = Number(this.actor.system.hullIntegrity?.value) || 0;
+      const next = Math.max(0, cur - selfDmg); const lost = cur - next;
+      const cp = Number(this.actor.system.crew?.population) || 0, cm = Number(this.actor.system.crew?.morale) || 0;
+      await this.actor.update({ "system.hullIntegrity.value": next, "system.crew.population": Math.max(0, cp - lost), "system.crew.morale": Math.max(0, cm - lost) });
+      body = `
+        <div class="roll-outcome"><span class="roll-success">${ICO.hit} Таран удался!</span></div>
+        <div class="roll-damage-section">
+          <div class="roll-damage-label">${ICO.dmg} Урон цели: <b>${ramDmg}</b> (${dice} ${dmgR.total} + броня ${prowArm}, щиты не спасают)</div>
+          <button class="wh-ship-dmg-btn" type="button" data-hi="${ramDmg}">${ICO.dmg} Применить ${ramDmg} → отмеченной цели</button>
+        </div>
+        <div class="roll-threshold" style="font-size:0.85em;">Таранящий получил <b>${selfDmg}</b> Прочности (1d5 ${selfR.total} + броня цели ${tgtArm}): ${cur} → ${next}${lost ? `, экипаж −${lost} CP/CM` : ""}.</div>`;
+    }
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+      content: `<div class="wh-roll-result">
+        <div class="roll-header">Таран — ${esc(this.actor.name)}${tgt ? ` → ${esc(tgt.name)}` : ""}</div>
+        <div class="roll-threshold">Operate+MN−20: <b>${op}</b> +${mn} −20${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""} → Порог <b>${threshold}</b></div>
+        <div class="roll-dice">${ICO.dice} 1d100: <b>${roll.total}</b></div>
+        ${body}</div>`,
+      rolls: allRolls, sound: CONFIG.sounds.dice
+    }, rollMode));
+  },
+
+  // ── Абордаж ────────────────────────────────────────────────────────────────
+  _showBoardingDialog() {
+    const my = this.actor.system, myDer = this.actor.system.derived || {};
+    const tTok = this._orderTarget(); const tgtA = tTok ? (tTok.actor ?? tTok.document?.actor) : null;
+    const tDer = tgtA?.system.derived || {};
+    const g = (o, p, d = 0) => Number(foundry.utils.getProperty(o, p)) || d;
+    const nl = isNightShip(this.actor) && voidTerror(this.actor) ? voidTerror(this.actor) : 0;
+    const bonus = (v) => {
+      const cpDiff = Math.floor(Math.abs(v("#bd-mcp") - v("#bd-tcp")) / 10) * 10, hiDiff = Math.floor(Math.abs(v("#bd-mhi") - v("#bd-thi")) / 10) * 10;
+      return {
+        my: (v("#bd-mcp") >= v("#bd-tcp") ? cpDiff : 0) + (v("#bd-mhi") >= v("#bd-thi") ? hiDiff : 0) + v("#bd-mtr") * 10,
+        tg: (v("#bd-tcp") > v("#bd-mcp") ? cpDiff : 0) + (v("#bd-thi") > v("#bd-mhi") ? hiDiff : 0) + v("#bd-ttr") * 10
+      };
+    };
+    this._orderDialog({
+      title: "Абордаж — встречный Command", gi: "two-shadows", name: "Абордаж", sub: "Встречный тест Command", chips: [["CP", g(my, "crew.population")], ["Прочн.", g(my, "hullIntegrity.value")], ["TR", g(myDer, "chars.turretRating")]],
+      target: true, tgtChips: t => [["CP", g(t.system, "crew.population")], ["Прочн.", g(t.system, "hullIntegrity.value")], ["TR", g(t.system.derived || {}, "chars.turretRating")]],
+      fields: this._odField("bd-mc", "Наш Command", 40) + this._odField("bd-tc", "Command цели", 40)
+        + this._odField("bd-mcp", "Наш CP", g(my, "crew.population")) + this._odField("bd-tcp", "CP цели", tgtA ? g(tgtA.system, "crew.population") : 0)
+        + this._odField("bd-mhi", "Наша прочность", g(my, "hullIntegrity.value")) + this._odField("bd-thi", "Прочность цели", tgtA ? g(tgtA.system, "hullIntegrity.value") : 0)
+        + this._odField("bd-mtr", "Наш TR", g(myDer, "chars.turretRating")) + this._odField("bd-ttr", "TR цели", tgtA ? g(tDer, "chars.turretRating") : 0)
+        + (nl ? `<label class="wide sfd-check"><input id="bd-nl" type="checkbox" checked/><span>Ведёт Повелитель Ночи — Ужас пустоты ${nl}: +${nl * 5} к Command, жертва теряет ещё 1 CM за Успех</span></label>` : ""),
+      totalLabel: "Наш порог",
+      total: (v, html) => {
+        const b = bonus(v); const nlB = html.find("#bd-nl").is(":checked") ? nl * 5 : 0;
+        return { total: v("#bd-mc") + b.my + nlB, parts: [["Command", v("#bd-mc")], ["преимущества", b.my], ["Ужас", nlB]], extra: `цель ${v("#bd-tc") + b.tg}` };
+      },
+      rules: "Сначала сцепка: Operate(Voidship)+MN−20. Затем встречный Command. Модификаторы: +10×TR; +10 за каждые 10 разницы CP; +10 за каждые 10 разницы Прочности — большему. За каждый чистый успех: −1d5 CP и −1d5 CM ИЛИ −1 Прочности проигравшему.",
+      fireLabel: "Абордаж!", fireIcon: "fa-people-arrows", reopen: () => this._showBoardingDialog(),
+      onFire: async (html, tgt) => {
+        const v = id => parseInt(html.find(id).val()) || 0;
+        await this._resolveBoarding({
+          mc: v("#bd-mc"), tc: v("#bd-tc"), mcp: v("#bd-mcp"), tcp: v("#bd-tcp"),
+          mhi: v("#bd-mhi"), thi: v("#bd-thi"), mtr: v("#bd-mtr"), ttr: v("#bd-ttr"), tgt,
+          nlTerror: html.find("#bd-nl").is(":checked") ? voidTerror(this.actor) : 0
+        });
+      }
+    });
+  },
+
+  async _resolveBoarding(o) {
+    // Бонусы: TR (обеим сторонам как их турели), разница CP/HI даёт +10/10 большему.
+    const cpDiff = Math.floor(Math.abs(o.mcp - o.tcp) / 10) * 10;
+    const hiDiff = Math.floor(Math.abs(o.mhi - o.thi) / 10) * 10;
+    // Liber Noctis: абордаж под началом Повелителя Ночи — +5 за пункт Ужаса пустоты.
+    const nlBonus = (o.nlTerror || 0) * 5;
+    const myMod = (o.mcp >= o.tcp ? cpDiff : 0) + (o.mhi >= o.thi ? hiDiff : 0) + o.mtr * 10 + nlBonus;
+    const tgMod = (o.tcp >  o.mcp ? cpDiff : 0) + (o.thi >  o.mhi ? hiDiff : 0) + o.ttr * 10;
+    const myThr = o.mc + myMod, tgThr = o.tc + tgMod;
+    const r1 = await (new Roll("1d100")).evaluate(), r2 = await (new Roll("1d100")).evaluate();
+    // Встречный тест: разница степеней со знаком (стр. 25 — 1–5/96+ учитываются).
+    const myDeg = signedDeg(r1.total, myThr);
+    const tgDeg = signedDeg(r2.total, tgThr);
+    const net = myDeg - tgDeg;
+    const winner = net > 0 ? this.actor.name : net < 0 ? (o.tgt?.name || "цель") : "ничья";
+    const netAbs = Math.abs(net);
+    const rollMode = chatMode();
+    const loserIsTarget = net > 0;
+    const applyBtn = (net !== 0 && o.tgt) ? `
+        <div class="roll-damage-section">
+          <div class="roll-damage-label">За каждый успех (${netAbs}): −1d5 CP и −1d5 CM ИЛИ −1 Прочности проигравшему.</div>
+          ${loserIsTarget ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${netAbs}">${ICO.dmg} Применить ${netAbs} Прочности → отмеченной цели</button>` : `<div class="roll-threshold" style="font-size:0.82em;">Проиграл ваш корабль — примените урон/потери к себе вручную.</div>`}
+        </div>` : "";
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+      content: `<div class="wh-roll-result">
+        <div class="roll-header">${ICO.hit} Абордаж — встречный Command</div>
+        <div class="roll-threshold">Мы: <b>${o.mc}</b>${myMod ? `+${myMod}` : ""}→${myThr}, бросок <b>${r1.total}</b> (${myDeg} ст.)</div>
+        <div class="roll-threshold">Цель: <b>${o.tc}</b>${tgMod ? `+${tgMod}` : ""}→${tgThr}, бросок <b>${r2.total}</b> (${tgDeg} ст.)</div>
+        <div class="roll-outcome">${net === 0 ? `<span class="roll-failure">Ничья — абордаж продолжается в следующем СХ.</span>` : `<span class="roll-success">Победил: <b>${esc(winner)}</b> — чистых успехов ${netAbs}.</span>`}</div>
+        ${applyBtn}
+        ${nlBonus ? `<div class="roll-threshold">Ведёт Повелитель Ночи: +${nlBonus} от Ужаса пустоты.${net > 0 ? ` Жертва теряет ещё <b>${netAbs} CM</b> сверх обычного.` : ""}</div>` : ""}
+        <div class="roll-threshold" style="font-size:0.8em;">Проигравший делает бросок CM: ≤ — держится (снова тест), провал — сдаётся.</div>
+      </div>`,
+      rolls: [r1, r2], sound: CONFIG.sounds.dice
+    }, rollMode));
+  },
+
+  // ── Критическое попадание по кораблю ───────────────────────────────────────
+  async _rollShipCrit() {
+    const crippled = !!this.actor.system.derived?.crippled;
+    const content = `<div style="padding:6px;">
+      <div class="atk-dlg-row"><label>Режим броска:</label>
+        <select id="sc-mode">
+          <option value="d5" ${crippled ? "" : "selected"}>Обычный крит (1d5)</option>
+          <option value="idx" ${crippled ? "selected" : ""}>По урону полуразрушенного (1–11)</option>
+        </select>
+      </div>
+      <div class="atk-dlg-row"><label>Индекс (если 1–11):</label><input id="sc-idx" type="number" min="1" max="11" value="6"/></div>
+    </div>`;
+    new Dialog({
+      title: `Критический эффект — ${this.actor.name}`,
+      content,
+      buttons: {
+        ok: {
+          label: "Определить крит", icon: '<i class="fas fa-burst"></i>',
+          callback: async html => {
+            const mode = html.find("#sc-mode").val();
+            let val = 1, rolls = [];
+            if (mode === "idx") {
+              val = Math.max(1, Math.min(11, parseInt(html.find("#sc-idx").val()) || 1));
+            } else {
+              const r = await (new Roll("1d5")).evaluate();
+              val = r.total; rolls = [r];
+            }
+            const ce = getShipCrit(val);
+            await ChatMessage.create(applyChatMode({
+              speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+              content: `<div class="wh-roll-result"><div class="roll-header">Критическое попадание (корабль)</div>
+                <div class="roll-dice">${mode === "idx" ? `Индекс пробития: <b>${val}</b>` : `1d5 = <b>${val}</b>`}</div>
+                <div class="roll-outcome"><span class="roll-success">${esc(ce?.name || "")}</span></div>
+                <div class="roll-distort-desc">${esc(ce?.text || "")}</div></div>`,
+              rolls, sound: CONFIG.sounds.dice
+            }, chatMode()));
+          }
+        },
+        cancel: { label: "Отмена" }
+      },
+      default: "ok"
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo"] }).render(true);
+  },
+
+  /** Исполняемый бросок Манёвра или Длительного Действия мостика с автоподстановкой офицера. */
+  _showBridgeActionDialog(act, kind) {
+    const der = this.actor.system.derived || {};
+    const chars = der.chars || {};
+    const cr = Number(this.actor.system.crew?.rating) || 30;
+    const penCmd = Number(der.penalties?.command) || 0;
+    const postRe = act.post ? new RegExp(act.post, "i") : null;
+    const statKey = /tech|scrutiny|nav|deceive/i.test(act.test) ? ["int", "per"]
+      : /operate/i.test(act.test) ? "ag"
+      : /command|charm|intimidate/i.test(act.test) ? "fel"
+      : "wp";
+    const off = resolveOfficerStat(this.actor, postRe, statKey, { fallback: cr });
+    const base = off.value;
+    const who = off.actor ? `${off.name} (${off.title})` : `Экипаж (CR ${cr})`;
+    const shipMod = act.shipStat === "mn" ? (Number(chars.manoeuvrability) || 0)
+      : act.shipStat === "dt" ? (Number(chars.detection) || 0)
+      : act.shipStat === "cmd" ? penCmd
+      : act.shipStat === "cr" ? Math.floor(cr / 10) * 5
+      : 0;
+    this._orderDialog({
+      title: `${kind === "maneuver" ? "Манёвр" : "Действие"}: ${act.name}`,
+      gi: kind === "maneuver" ? "compass" : "sliders",
+      name: act.name, sub: `${who} · ${act.test}`,
+      chips: [[act.shipStat ? act.shipStat.toUpperCase() : "Мод", shipMod + (act.mod || 0)]],
+      fields: this._odField("ba-base", `База (${who})`, base)
+        + this._odField("ba-ship", "Бонус корабля (MN/DT/CR/мораль)", shipMod)
+        + this._odField("ba-mod", "Сложность / прочее", act.mod || 0),
+      totalLabel: "Порог теста",
+      total: v => ({ total: v("#ba-base") + v("#ba-ship") + v("#ba-mod"),
+        parts: [["база", v("#ba-base")], ["корабль", v("#ba-ship")], ["мод", v("#ba-mod")]] }),
+      rules: act.desc,
+      fireLabel: "Выполнить!", fireIcon: "fa-dice-d20",
+      reopen: () => this._showBridgeActionDialog(act, kind),
+      onFire: async html => {
+        const v = id => parseInt(html.find(id).val()) || 0;
+        const thr = v("#ba-base") + v("#ba-ship") + v("#ba-mod");
+        const r = await new Roll("1d100").evaluate();
+        const res = evalTest(r.total, thr);
+        await this._chat(`<div class="roll-header">${esc(act.name)} — ${esc(this.actor.name)}</div>
+          <div class="roll-threshold">${esc(who)} · ${esc(act.test)} → порог <b>${thr}</b> · 1d100: <b>${r.total}</b></div>
+          <div class="roll-outcome">${res.success
+            ? `<span class="roll-success">Успех (${res.deg} СУ)</span>`
+            : `<span class="roll-failure">Провал (${res.deg} СП)</span>`}</div>
+          <div class="roll-distort-desc">${esc(act.desc)}</div>`, [r]);
+      }
+    });
+  },
+
+  /** Орбитальный обстрел планеты (Книга Битв, стр. 15, 19). */
+  _showOrbitalBombardDialog() {
+    const cr = Number(this.actor.system.crew?.rating) || 30;
+    this._orderDialog({
+      title: `Орбитальный обстрел — ${this.actor.name}`,
+      gi: "meteor", name: "Орбитальный обстрел планеты", sub: "Книга Битв, стр. 15, 19",
+      chips: [["CR", cr]],
+      fields: `<div class="shx-od-field"><label>Тип батареи</label><select id="ob-type">
+          <option value="macro">Макробатарея (40+5d10 Числ. / 4d10+5, Pen 4)</option>
+          <option value="lance">Лэнс-батарея (75+5d10 Числ. / 5d10+10 Э, Pen 6)</option>
+        </select></div>`
+        + this._odField("ob-op", "Operate (Voidships) −40", cr - 40)
+        + this._odField("ob-bs", "BS канонира −40", cr - 40),
+      totalLabel: "Порог BS",
+      total: v => ({ total: v("#ob-bs"), parts: [["BS", v("#ob-bs")]] }),
+      rules: "Два теста (−40): выход на орбиту (Operate) и наведение (BS). При провале снос 2d10 + СП км. Пережившие обстрел формирования без теста Command −40 обращаются в бегство.",
+      fireLabel: "Огонь с орбиты!", fireIcon: "fa-meteor",
+      reopen: () => this._showOrbitalBombardDialog(),
+      onFire: async html => {
+        const type = html.find("#ob-type").val();
+        const opThr = parseInt(html.find("#ob-op").val()) || 0;
+        const bsThr = parseInt(html.find("#ob-bs").val()) || 0;
+        const rOp = await new Roll("1d100").evaluate(), rBs = await new Roll("1d100").evaluate();
+        const tOp = evalTest(rOp.total, opThr), tBs = evalTest(rBs.total, bsThr);
+        const rolls = [rOp, rBs];
+        const fails = (tOp.success ? 0 : tOp.deg) + (tBs.success ? 0 : tBs.deg);
+        let scatterHtml = "";
+        if (fails > 0) {
+          const rSc = await new Roll(`2d10+${fails}`).evaluate();
+          rolls.push(rSc);
+          scatterHtml = `<div class="roll-failure">Снос точки удара: <b>${rSc.total} км</b> (2d10 + ${fails} СП)</div>`;
+        }
+        const armyRoll = await new Roll(type === "lance" ? "75+5d10" : "40+5d10").evaluate();
+        const soloRoll = await new Roll(type === "lance" ? "5d10+10" : "4d10+5").evaluate();
+        rolls.push(armyRoll, soloRoll);
+        await this._chat(`<div class="roll-header">☄️ Орбитальный обстрел — ${esc(this.actor.name)}</div>
+          <div class="roll-threshold">Выход (Operate): ${rOp.total}/${opThr} (${tOp.success ? `Успех ${tOp.deg}` : `Провал ${tOp.deg}`}) · Огонь (BS): ${rBs.total}/${bsThr} (${tBs.success ? `Успех ${tBs.deg}` : `Провал ${tBs.deg}`})</div>
+          ${scatterHtml || `<div class="roll-outcome"><span class="roll-success">Прямое накрытие квадрата!</span></div>`}
+          <div class="roll-damage-section">
+            <div>По Формированию (Книга Битв): <b>−${armyRoll.total} Численности</b> (пережившие — Command −40 или бегство)</div>
+            <div>По одиночным целям: <b>${soloRoll.total}</b> ${type === "lance" ? "E, Pen 6" : "X, Pen 4"}</div>
+          </div>`, rolls);
+      }
+    });
+  }
+};
+
+/** Слушатели действий мостика, щитов/прочности, инициативы и боевых приказов. */
+export function bindCombatActionsListeners(sheet, html) {
+  // Схема корабля: клик по дуге — к её орудиям на вкладке «Бой».
+  html.find("[data-arc-go]").on("click", ev => {
+    const key = ev.currentTarget.dataset.arcGo;
+    const sec = sheet.element?.querySelector?.(`.shx-arcsec[data-arc="${key}"]`);
+    if (!sec) {
+      ui.notifications.info(`${SHIP_WEAPON_ARCS[key] || key}: у корпуса нет слотов и орудий на этой позиции.`);
+      return;
+    }
+    sheet.activateLegacyTab?.("combat");
+    setTimeout(() => {
+      sec.scrollIntoView({ block: "start", behavior: "smooth" });
+      sec.classList.remove("flash"); void sec.offsetWidth; sec.classList.add("flash");
+    }, 60);
+  });
+
+  // Исполняемые Манёвры и Длительные Действия мостика (Книга Пустоты v.2, стр. 131–137).
+  html.find(".ship-bridge-roll").on("click", ev => {
+    const kind = ev.currentTarget.dataset.kind;
+    const key  = ev.currentTarget.dataset.key;
+    const src  = kind === "maneuver" ? SHIP_MANEUVERS : SHIP_LONG_ACTIONS;
+    const act  = src.find(x => x.key === key);
+    if (act) sheet._showBridgeActionDialog(act, kind);
+  });
+
+  // Орбитальный обстрел планеты (Книга Битв, стр. 15, 19).
+  html.find(".ship-orbital-bombard").on("click", () => sheet._showOrbitalBombardDialog());
+
+  // Пустотные щиты: клик по лампочкам — схлопнуть / восстановить.
+  html.find("[data-shx-shields]").on("click", () => {
+    if (sheet.isEditable) sheet.actor.update({ "system.voidShieldsDown": !sheet.actor.system.voidShieldsDown });
+  });
+
+  // Прочность: колесо мыши по шкале — ±1.
+  html.find("[data-shx-hi]").each((_, el) => el.addEventListener("wheel", ev => {
+    if (!sheet.isEditable) return;
+    ev.preventDefault();
+    const max = Number(sheet.actor.system.derived?.hullIntegrityMax) || 0;
+    const now = Number(sheet.actor.system.hullIntegrity?.value) || 0;
+    const next = Math.max(0, Math.min(max, now + (ev.deltaY < 0 ? 1 : -1)));
+    if (next !== now) sheet.actor.update({ "system.hullIntegrity.value": next });
+  }, { passive: false }));
+
+  // Инициатива: 1d10 + бонус DT корабля.
+  html.find(".ship-init-roll").click(async () => {
+    const dt = sheet.actor.system.derived?.chars?.detection || 0;
+    const r  = await (new Roll(`1d10 + ${dt}`)).evaluate();
+    const rollMode = chatMode();
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor: sheet.actor }),
+      content: `<div class="wh-roll-result"><div class="roll-header">Инициатива корабля</div>
+        <div class="roll-dice">1d10 + DT ${dt} = <b>${r.total}</b></div></div>`,
+      rolls: [r], sound: CONFIG.sounds.dice
+    }, rollMode));
+  });
+
+  html.find(".ship-crit-roll").click(() => sheet._rollShipCrit());
+  html.find(".ship-ram-roll").click(() => sheet._showRamDialog());
+  html.find(".ship-board-roll").click(() => sheet._showBoardingDialog());
+  html.find(".ship-turret-roll").click(() => sheet._showTurretDialog());
+}

@@ -1,0 +1,187 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WARHAMMER DBC — ПЛАВНЫЕ АНИМАЦИИ КОГИТАТОРА (cogitator-motion.css)
+   • Только GPU-свойства (transform, opacity, box-shadow/border-color),
+     140–240ms cubic-bezier(0.22, 1, 0.36, 1) — никаких скачков лейаута.
+   • Три режима через html.wh-motion-full / wh-motion-subtle / wh-motion-off
+     + автоматическое уважение @media (prefers-reduced-motion: reduce).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --wh-ease-cog: cubic-bezier(0.22, 1, 0.36, 1);
+  --wh-dur-fast: 90ms;
+  --wh-dur-mid:  120ms;
+  --wh-dur-card: 140ms;
+}
+
+@keyframes whCogTabEnter {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes whCogFadeOnly {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes whCogChatEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes whCogScanReveal {
+  from { opacity: 0.35; transform: scale(0.97); }
+  to   { opacity: 1;    transform: scale(1); }
+}
+
+/* ── 1. Вкладки, каналы когитатора и подвкладки боя/тела ── */
+html.wh-motion-full .wh-cog .tab.active,
+html.wh-motion-full .wh-cog .cbx-pane.active,
+html.wh-motion-full .wh-cog .bcx-pane.active {
+  animation: whCogTabEnter var(--wh-dur-mid) var(--wh-ease-cog) both;
+}
+
+html.wh-motion-subtle .wh-cog .tab.active,
+html.wh-motion-subtle .wh-cog .cbx-pane.active,
+html.wh-motion-subtle .wh-cog .bcx-pane.active {
+  animation: whCogFadeOnly var(--wh-dur-fast) var(--wh-ease-cog) both;
+}
+
+.wh-cog .sheet-tabs .item,
+.wh-cog .cbx-subtab,
+.wh-cog .bcx-subtab,
+.wh-cog .whc-mode-btn,
+.wh-cog .whc-fate-pip,
+.wh-cog .cbx-loc,
+.wh-cog .cbx-stance,
+.wh-cog .bcx-cond {
+  transition:
+    color var(--wh-dur-fast) var(--wh-ease-cog),
+    border-color var(--wh-dur-fast) var(--wh-ease-cog),
+    background-color var(--wh-dur-fast) var(--wh-ease-cog),
+    box-shadow var(--wh-dur-fast) var(--wh-ease-cog),
+    transform var(--wh-dur-fast) var(--wh-ease-cog);
+}
+
+.wh-cog .whc-fate-pip:active,
+.wh-cog .whc-mode-btn:active,
+.wh-cog .cbx-react:active,
+.chat-message .wh-roll-result.cc .cc-acts > button:active {
+  transform: translateY(1px);
+}
+
+/* ── 2. Мастер создания (шаги, карточки, живой био-скан) ── */
+html.wh-motion-full .wh-cgn .cgt-scan-wire {
+  animation: whCogScanReveal var(--wh-dur-mid) var(--wh-ease-cog) both;
+}
+html.wh-motion-subtle .wh-cgn .cgt-scan-wire {
+  animation: whCogFadeOnly var(--wh-dur-fast) var(--wh-ease-cog) both;
+}
+
+.wh-cgn .cg-step,
+.wh-cgn .cg-card,
+.wh-cgn .cg-apt-card {
+  transition:
+    border-color var(--wh-dur-fast) var(--wh-ease-cog),
+    box-shadow var(--wh-dur-fast) var(--wh-ease-cog),
+    transform var(--wh-dur-fast) var(--wh-ease-cog),
+    opacity var(--wh-dur-fast) var(--wh-ease-cog);
+}
+
+/* ── 3. Карта сектора, Звёздные системы и Нексус сцен ── */
+.wh-scene-nexus .wh-nx-card,
+.wh-scene-nexus .wh-nx-btn,
+.wh-scene-nexus .wh-nx-tools button,
+#wh-sector .sx-tabs a,
+#wh-sector .sx-tool,
+#wh-sector .sx-handle,
+.wh-cog .ssx-orb i {
+  transition:
+    border-color var(--wh-dur-fast) var(--wh-ease-cog),
+    box-shadow var(--wh-dur-fast) var(--wh-ease-cog),
+    color var(--wh-dur-fast) var(--wh-ease-cog),
+    transform var(--wh-dur-fast) var(--wh-ease-cog),
+    opacity var(--wh-dur-fast) var(--wh-ease-cog);
+}
+
+html.wh-motion-full #wh-sector .sx-ihead {
+  animation: whCogTabEnter var(--wh-dur-mid) var(--wh-ease-cog) both;
+}
+html.wh-motion-subtle #wh-sector .sx-ihead {
+  animation: whCogFadeOnly var(--wh-dur-fast) var(--wh-ease-cog) both;
+}
+
+/* ── 4. Крафт / Кузница Механикус ── */
+.wh-cwx .cwx-pcard,
+.wh-cwx .cwx-cat,
+.wh-cwx .cwx-modes button,
+.wh-cwx .cwx-groups button,
+.wh-cwx .cwx-new button {
+  transition:
+    border-color var(--wh-dur-fast) var(--wh-ease-cog),
+    box-shadow var(--wh-dur-fast) var(--wh-ease-cog),
+    color var(--wh-dur-fast) var(--wh-ease-cog),
+    transform var(--wh-dur-fast) var(--wh-ease-cog);
+}
+
+/* ── 5. Новые карточки в чате (навешивается одноразовым классом .wh-chat-enter) ── */
+html.wh-motion-full .chat-message.wh-chat-enter {
+  animation: whCogChatEnter var(--wh-dur-card) var(--wh-ease-cog) both;
+}
+html.wh-motion-subtle .chat-message.wh-chat-enter {
+  animation: whCogFadeOnly var(--wh-dur-mid) var(--wh-ease-cog) both;
+}
+
+.chat-message .wh-roll-result.cc .cc-acts > button {
+  transition:
+    border-color var(--wh-dur-fast) var(--wh-ease-cog),
+    box-shadow var(--wh-dur-fast) var(--wh-ease-cog),
+    transform var(--wh-dur-fast) var(--wh-ease-cog);
+}
+
+/* ── 6. Режим отключения анимаций и prefers-reduced-motion ── */
+html.wh-motion-off .wh-cog .tab.active,
+html.wh-motion-off .wh-cog .cbx-pane.active,
+html.wh-motion-off .wh-cog .bcx-pane.active,
+html.wh-motion-off .wh-cgn .cgt-scan-wire,
+html.wh-motion-off #wh-sector .sx-ihead,
+html.wh-motion-off .chat-message.wh-chat-enter,
+html.wh-motion-off .whc-term-pill.is-critical,
+body.wh-anim-off .wh-cog .tab.active,
+body.wh-anim-off .wh-cog .cbx-pane.active,
+body.wh-anim-off .wh-cog .bcx-pane.active,
+body.wh-anim-off .wh-cgn .cgt-scan-wire,
+body.wh-anim-off #wh-sector .sx-ihead,
+body.wh-anim-off .chat-message.wh-chat-enter {
+  animation: none !important;
+}
+
+html.wh-motion-off .wh-cog *,
+html.wh-motion-off .wh-scene-nexus *,
+html.wh-motion-off #wh-sector *,
+html.wh-motion-off .wh-cwx *,
+body.wh-anim-off .wh-cog *,
+body.wh-anim-off .wh-scene-nexus *,
+body.wh-anim-off #wh-sector *,
+body.wh-anim-off .wh-cwx * {
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wh-cog .tab.active,
+  .wh-cog .cbx-pane.active,
+  .wh-cog .bcx-pane.active,
+  .wh-cgn .cgt-scan-wire,
+  #wh-sector .sx-ihead,
+  .chat-message.wh-chat-enter {
+    animation: none !important;
+  }
+  .wh-cog .sheet-tabs .item,
+  .wh-cog .cbx-subtab,
+  .wh-cog .bcx-subtab,
+  .wh-cog .whc-mode-btn,
+  .wh-cog .whc-fate-pip,
+  .wh-scene-nexus .wh-nx-card,
+  .wh-cwx .cwx-pcard {
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,577 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ВСПЛЫВАЮЩИЕ ОКНА В ГРАФИКЕ КОГИТАТОРА
+   Все окна, у которых нет своего корпуса (.wh-cog): диалоги V1/V2, подтверждения,
+   окна ядра Foundry. Чугунный корпус, латунная табличка-шапка с аквилой,
+   фосфорное стекло с развёрткой. Плюс подсказки, уведомления, контекстные меню
+   и выпадающие списки. Подключается последним — перебивает cogitator-global.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --pp-iron-0: var(--c-0b0907);
+  --pp-iron-1: var(--c-15110c);
+  --pp-iron-2: var(--c-221b12);
+  --pp-brass-0: var(--c-3a2a10);
+  --pp-brass-1: var(--c-7a5c28);
+  --pp-brass-2: var(--c-b8924a);
+  --pp-brass-3: var(--c-e6c983);
+  --pp-glass-0: var(--c-020a06);
+  --pp-glass-1: var(--c-04140c);
+  --pp-glass-3: var(--c-0b2e1e);
+  --pp-phos: var(--c-9dffc9);
+  --pp-phos-hi: var(--c-dcfff0);
+  --pp-phos-mid: var(--c-5fd39a);
+  --pp-phos-dim: var(--c-3d8d65);
+  --pp-phos-line: rgba(var(--cr-5fd39a), 0.32);
+  --pp-amber: var(--c-ffbf52);
+  --pp-red: #ff5a4d;
+  --pp-font-engrave: var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif);
+  --pp-font-label: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif);
+  --pp-plate: linear-gradient(180deg, var(--c-5a4319) 0%, var(--c-dcbb72) 11%, var(--c-c9a55c) 38%, var(--c-b38e48) 70%, var(--c-8a6a30) 90%, var(--c-4e3a16) 100%);
+  --pp-scan: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
+}
+
+/* ── Корпус окна ─────────────────────────────────────────────────────────── */
+:is(.app.window-app, .application.window):not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide),
+:is(.app.window-app, .application:not(#sidebar, #hotbar, #players, #scene-controls, #scene-navigation, #chat-notifications, #notifications, #fps, #pause, .wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide)) {
+  background: linear-gradient(180deg, var(--pp-iron-2) 0%, var(--pp-iron-1) 40%, var(--pp-iron-0) 100%) !important;
+  border: 1px solid #000000 !important;
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px var(--pp-brass-1),
+    0 0 0 2px var(--c-0a0805),
+    0 8px 20px rgba(0, 0, 0, 0.72) !important;
+  color: var(--pp-phos);
+}
+
+/* ── Шапка: латунная табличка ────────────────────────────────────────────── */
+:is(.app.window-app, .application):not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) > .window-header {
+  position: relative;
+  background: var(--pp-plate) !important;
+  border: none !important;
+  border-bottom: 2px solid var(--c-050403) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--cr-ffecb8), 0.55), inset 0 -1px 0 rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.6);
+  color: var(--c-23180a) !important;
+  gap: 4px;
+}
+/* Аквила-чеканка слева от заголовка */
+:is(.app.window-app, .application):not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) > .window-header::before {
+  content: "";
+  position: static; inset: auto; opacity: 1; transform: none;
+  flex: 0 0 38px; width: 38px; height: 15px; margin-right: 4px; align-self: center;
+  background: linear-gradient(180deg, var(--c-1c1306), var(--c-3a2a0e));
+  -webkit-mask: url("../../assets/aquila-white.png") center / contain no-repeat;
+          mask: url("../../assets/aquila-white.png") center / contain no-repeat;
+  filter: drop-shadow(0 1px 0 rgba(var(--cr-ffecb8), 0.5));
+}
+:is(.app.window-app, .application):not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) > .window-header .window-icon { display: none; }
+:is(.app.window-app, .application):not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) > .window-header .window-title {
+  font-family: var(--pp-font-engrave);
+  font-variant: small-caps;
+  font-weight: 700;
+  font-size: calc(15px + var(--wfz2, 0px));
+  letter-spacing: 0.1em;
+  color: var(--c-140d03) !important;
+  /* гравировка: светлый блик снизу, без тёмной тени сверху (она и «размывала» буквы) */
+  text-shadow: 0 1px 0 rgba(var(--cr-fff4d2), 0.75);
+}
+/* Кнопки шапки V1 (текст + иконка) — гравировка по латуни */
+:is(.app.window-app):not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) > .window-header .header-button {
+  color: var(--c-2a1c08) !important;
+  font: 600 calc(12px + var(--wfz, 0px)) var(--pp-font-label);
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 0 rgba(var(--cr-ffecb8), 0.45);
+}
+:is(.app.window-app):not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) > .window-header .header-button:hover { color: #000000 !important; text-shadow: 0 0 6px rgba(var(--cr-ffecb8), 0.9); }
+/* Кнопки шапки V2 — чугунные заклёпки */
+.application:not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) > .window-header :is(.header-control, .header-button) {
+  width: 22px; height: 22px; min-height: 22px; padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--c-0b0805) !important;
+  background: radial-gradient(circle at 35% 30%, var(--c-5a4a32) 0%, var(--c-241b10) 55%, var(--c-0d0a06) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--cr-ffe6aa), 0.35), 0 1px 1px rgba(0, 0, 0, 0.6);
+  color: var(--c-d9bd7a) !important;
+  font-size: calc(11px + var(--wfz, 0px));
+}
+.application:not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) > .window-header :is(.header-control, .header-button):hover {
+  color: var(--pp-amber) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--cr-ffe6aa), 0.45), 0 0 6px rgba(var(--cr-ffbf52), 0.6);
+}
+/* Свёрнутое окно — одна табличка */
+:is(.app.window-app, .application).minimized:not(.wh-cog, .wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) { box-shadow: 0 0 0 1px var(--pp-brass-1), 0 6px 16px rgba(0, 0, 0, 0.7) !important; }
+
+/* ── Экран: фосфорное стекло (у окон без собственного оформления содержимого) ── */
+:is(.app.window-app, .application):not(.wh-cog, .wh-sx-dlg, .wh-sx-win, .wh-cogterm, .wh-bestiary-dialog, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) > .window-content {
+  margin: 5px 6px 6px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--pp-glass-1) 0%, var(--pp-glass-0) 100%) !important;
+  box-shadow:
+    0 0 0 1px #000000,
+    0 0 0 2px rgba(var(--cr-b8924a), 0.45) !important;
+  color: var(--pp-phos) !important;
+  contain: layout style;
+  overscroll-behavior: contain;
+}
+body.wh-anim-full :is(.app.window-app, .application):not(.wh-cog, .wh-sx-dlg, .wh-sx-win, .wh-cogterm, .wh-bestiary-dialog, .wh-theme-menu, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) > .window-content {
+  background:
+    var(--pp-scan),
+    radial-gradient(ellipse at 50% 30%, var(--pp-glass-3) 0%, var(--pp-glass-1) 60%, var(--pp-glass-0) 100%) !important;
+}
+/* Латунные окна картографа (диалоги протектората, Нексус) — только корпус и табличка */
+.app.wh-sx-dlg > .window-content, .application.wh-sx-dlg > .window-content,
+.app.wh-sx-win > .window-content, .application.wh-sx-win > .window-content {
+  margin: 5px 6px 6px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #000000, 0 0 0 2px var(--c-2b2116), 0 0 0 3px rgba(var(--cr-b8924a), 0.45), inset 0 0 22px rgba(0, 0, 0, 0.75) !important;
+}
+
+/* ── Диалоги: текст, поля, кнопки ────────────────────────────────────────── */
+:is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) {
+  --wh-text: var(--pp-phos);
+  --wh-border: var(--c-1f6f4a);
+}
+:is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) .dialog-content { color: var(--pp-phos); font-size: calc(13.5px + var(--wfz2, 0px)); line-height: 1.45; }
+:is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) .dialog-content :is(p, li) { color: var(--pp-phos); }
+:is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) .dialog-content :is(b, strong, h1, h2, h3, h4) { color: var(--pp-phos-hi); }
+:is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) .dialog-content :is(h1, h2, h3, h4) {
+  font-family: var(--pp-font-engrave); font-variant: small-caps; letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--pp-phos-line);
+}
+:is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) :is(label, .form-group > label) { color: var(--pp-phos-mid); }
+:is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) .hint, :is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) .notes { color: var(--pp-phos-dim); }
+:is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) :is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), select, textarea) {
+  background: rgba(var(--cr-020c07), 0.85) !important;
+  border: 1px solid rgba(var(--cr-5fd39a), 0.38) !important;
+  border-radius: 2px;
+  color: var(--pp-phos-hi) !important;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+:is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) :is(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--pp-phos) !important;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.6), 0 0 6px rgba(var(--cr-9dffc9), 0.35);
+}
+:is(.app.dialog, .application.dialog):not(.wh-cog, .wh-sx-dlg, .wh-bestiary-dialog, .wda-dialog, .wda-twf-dialog, .wh-nl-guide) :is(input[type=checkbox], input[type=radio], input[type=range]) { accent-color: var(--pp-phos-mid); }
+
+/* Кнопки ответа диалога — латунная окантовка, тёмная клавиша */
+:is(.app.dialog .dialog-buttons, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .dialog-buttons) {
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--pp-phos-line);
+}
+:is(.app.dialog .dialog-buttons, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .dialog-buttons) button {
+  min-height: 30px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  background: linear-gradient(180deg, var(--c-1b150d), var(--c-0c0906)) !important;
+  border: 1px solid var(--pp-brass-1) !important;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(var(--cr-e6c983), 0.18), 0 1px 2px rgba(0, 0, 0, 0.7) !important;
+  color: var(--pp-brass-3) !important;
+  font: 600 calc(12.5px + var(--wfz, 0px)) var(--pp-font-label);
+  letter-spacing: 0.08em; text-transform: uppercase;
+  cursor: pointer;
+}
+:is(.app.dialog .dialog-buttons, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .dialog-buttons) button i { color: var(--pp-brass-2); }
+:is(.app.dialog .dialog-buttons, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .dialog-buttons) button:hover {
+  border-color: var(--pp-brass-2) !important;
+  color: var(--c-fff3d0) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--cr-e6c983), 0.3), 0 0 8px rgba(var(--cr-e6c983), 0.35) !important;
+}
+:is(.app.dialog .dialog-buttons, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .dialog-buttons) button:focus-visible { outline: 1px solid var(--pp-brass-3); outline-offset: 1px; }
+/* Кнопка по умолчанию (V1 .default, V2 submit) — фосфорная клавиша */
+:is(.app.dialog .dialog-buttons button.default, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer button[type=submit], .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer button.default) {
+  background: linear-gradient(180deg, var(--c-0f3a26), var(--c-062014)) !important;
+  border-color: var(--pp-phos-mid) !important;
+  color: var(--pp-phos-hi) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--cr-dcfff0), 0.2), 0 0 6px rgba(var(--cr-5fd39a), 0.25) !important;
+}
+:is(.app.dialog .dialog-buttons button.default, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer button[type=submit], .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer button.default) i { color: var(--pp-phos); }
+:is(.app.dialog .dialog-buttons button.default, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer button[type=submit], .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer button.default):hover {
+  border-color: var(--pp-phos) !important; color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(var(--cr-dcfff0), 0.3), 0 0 10px rgba(var(--cr-9dffc9), 0.5) !important;
+}
+/* Опасные ответы (Удалить / Нет при удалении) — красная клавиша */
+:is(.app.dialog .dialog-buttons, .application.dialog:not(.wda-dialog, .wda-twf-dialog, .wh-bestiary-dialog, .wh-sx-dlg) .form-footer) button:is([data-button=delete], [data-action=delete], [data-button=yes].danger, .danger) {
+  border-color: var(--c-8e2018) !important; color: #ffb4a8 !important;
+}
+
+/* ── Выпадающие списки: единый настраиваемый select по всей Foundry (Chrome 135+) ──
+   Охватывает все окна, диалоги, сайдбар, HUD, Картограф, виджеты, Кузницу и Мастер создания.
+   Листы персонажей/кораблей на корпусе .wh-cog.wh-themed переопределяют палитру ниже на --th-*. */
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select,
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) ::picker(select) {
+  appearance: base-select;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 8px;
+  color-scheme: dark;
+  transition: border-color .14s, box-shadow .14s, background .14s;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select selectedcontent {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select::picker-icon {
+  color: var(--pp-brass-2);
+  font-size: calc(10px + var(--wfz, 0px));
+  margin-left: auto;
+  padding-left: 4px;
+  transition: rotate .15s;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select:open::picker-icon { rotate: 180deg; }
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) ::picker(select) {
+  margin-top: 3px;
+  min-width: anchor-size(width);
+  max-height: min(360px, 60vh);
+  padding: 4px 0;
+  background: linear-gradient(180deg, var(--c-120e09), var(--c-070504));
+  border: 1px solid var(--pp-brass-1);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #000000, 0 12px 28px rgba(0, 0, 0, 0.85);
+  color: var(--pp-phos);
+  scrollbar-color: var(--pp-brass-1) transparent;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option {
+  padding: 5px 12px 5px 9px;
+  min-height: 0; line-height: 1.35;
+  background: var(--c-120e09);
+  color: var(--c-cfe9d8) !important;
+  font: 400 calc(13px + var(--wfz2, 0px))/1.35 var(--pp-font-label); letter-spacing: 0.02em;
+  border-left: 2px solid transparent;
+  transition: background .1s, color .1s, border-color .1s;
+}
+@supports (appearance: base-select) {
+  :is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option {
+    background: transparent !important;
+  }
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option::checkmark {
+  color: var(--pp-brass-3);
+  font-size: 0.85em;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option:is(:hover, :focus-visible) {
+  background: rgba(var(--cr-9dffc9), 0.11) !important;
+  color: #ffffff !important;
+  border-left-color: var(--pp-brass-3);
+  outline: none;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option:checked {
+  color: var(--pp-brass-3) !important;
+  font-weight: 600;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option:disabled {
+  color: color-mix(in srgb, var(--pp-phos, #cfe9d8) 64%, #000000) !important;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select option[value=""] {
+  color: var(--pp-phos-dim) !important;
+  font-style: italic;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select optgroup {
+  background: transparent !important;
+  color: var(--pp-brass-2) !important;
+  /* подпись группы рисует сам optgroup; пункты ниже возвращают свой шрифт */
+  font: 700 calc(10.5px + var(--wfz, 0px))/1.3 var(--pp-font-label); letter-spacing: 0.16em; text-transform: uppercase;
+}
+:is(.application, .app.window-app, dialog, #sidebar, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget) select optgroup option {
+  font: 400 calc(13px + var(--wfz2, 0px))/1.35 var(--pp-font-label); letter-spacing: 0.02em; text-transform: none;
+}
+:is(.app.dialog, .application.dialog, .wh-sx-dlg, .wh-sx-win, .wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, #wh-sector) select optgroup legend {
+  padding: 6px 8px 2px;
+  min-height: 0; line-height: 1.3;
+  font: 700 calc(10.5px + var(--wfz, 0px))/1.3 var(--pp-font-label); letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--pp-brass-2);
+  border-top: 1px solid rgba(var(--cr-b8924a), 0.25);
+}
+/* В латунных окнах картографа пункты — цветом кости, акцент — латунь */
+:is(.wh-sx-dlg, .wh-sx-win, .wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, #wh-sector) select option { color: var(--c-d6c9a3) !important; }
+:is(.wh-sx-dlg, .wh-sx-win, .wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, #wh-sector) select option:is(:hover, :focus-visible) { background: rgba(var(--cr-d9bd7a), 0.12) !important; border-left-color: var(--c-d9bd7a); }
+:is(.wh-sx-dlg, .wh-sx-win, .wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, #wh-sector) select option:checked { color: var(--c-f1dfae) !important; }
+:is(.wh-sx-dlg, .wh-sx-win, .wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, #wh-sector) select option::checkmark { color: var(--c-d9bd7a); }
+
+/* ── Подсказки ───────────────────────────────────────────────────────────── */
+#tooltip, aside#tooltip, .locked-tooltip {
+  background: var(--pp-scan), linear-gradient(180deg, var(--c-071a10), var(--c-030c07)) !important;
+  color: var(--pp-phos-hi) !important;
+  border: 1px solid var(--u-rim, var(--pp-brass-1)) !important;
+  border-radius: 2px !important;
+  box-shadow: 0 0 0 1px #000000, 0 6px 18px rgba(0, 0, 0, 0.8), inset 0 0 12px rgba(0, 0, 0, 0.6) !important;
+  font-family: var(--pp-font-label);
+  font-size: calc(13px + var(--wfz2, 0px));
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 4px rgba(var(--cr-9dffc9), 0.25);
+}
+
+/* ── Уведомления: латунная табличка с индикатором слева ──────────────────── */
+#notifications .notification {
+  --nt: var(--pp-phos);
+  position: relative;
+  padding: 8px 30px 8px 40px;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--nt) 14%, transparent), transparent 45%),
+    linear-gradient(180deg, var(--c-1c160e), var(--c-0b0806)) !important;
+  border: 1px solid #000000 !important;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--u-rim, var(--pp-brass-1)), inset 0 1px 0 rgba(var(--cr-e6c983), 0.18), 0 8px 22px rgba(0, 0, 0, 0.75) !important;
+  color: var(--c-e8dcc0) !important;
+  font-family: var(--pp-font-label);
+  font-size: calc(14px + var(--wfz2, 0px));
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 #000000;
+}
+#notifications .notification.info { --nt: var(--pp-phos); }
+#notifications .notification.success { --nt: var(--c-7dff8a); }
+#notifications .notification.warning { --nt: var(--pp-amber); }
+#notifications .notification.error { --nt: var(--pp-red); }
+#notifications .notification::before {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--nt) !important;
+  text-shadow: 0 0 8px var(--nt);
+}
+/* Полоса-индикатор по левому краю */
+#notifications .notification::after {
+  content: "";
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--nt);
+  box-shadow: 0 0 8px var(--nt);
+}
+#notifications .notification p { margin: 0; color: inherit !important; }
+#notifications .notification .close,
+#notifications .notification :is(.notification-close, [data-action=close]) { color: var(--pp-brass-2) !important; }
+#notifications .notification .pct { background: color-mix(in srgb, var(--nt) 30%, transparent) !important; }
+
+/* ── Контекстные меню ядра и системы ─────────────────────────────────────── */
+#context-menu, nav#context-menu, menu#context-menu, .context-menu, .wh-context-menu {
+  background: linear-gradient(180deg, var(--c-16110b), var(--c-080604)) !important;
+  border: 1px solid #000000 !important;
+  border-radius: 2px !important;
+  box-shadow: 0 0 0 1px var(--u-rim, var(--pp-brass-1)), 0 10px 28px rgba(0, 0, 0, 0.85) !important;
+  color: var(--c-d6dfcf) !important;
+}
+:is(#context-menu, .context-menu) :is(.context-item, li), .wh-context-menu .wh-ctx-item {
+  color: var(--c-d6dfcf) !important;
+  font-family: var(--pp-font-label);
+  border-bottom: 1px solid rgba(var(--cr-b8924a), 0.14) !important;
+  border-left: 2px solid transparent;
+  background: transparent !important;
+}
+:is(#context-menu, .context-menu) :is(.context-item, li) i { color: var(--pp-brass-2) !important; }
+:is(#context-menu, .context-menu) :is(.context-item, li):hover, .wh-context-menu .wh-ctx-item:hover {
+  background: rgba(var(--cr-9dffc9), 0.08) !important;
+  color: #ffffff !important;
+  border-left-color: var(--pp-phos);
+}
+:is(#context-menu, .context-menu) :is(.context-item, li):hover i { color: var(--pp-phos) !important; }
+.wh-context-menu .wh-ctx-delete:hover { background: rgba(255, 90, 77, 0.12) !important; color: #ffb4a8 !important; border-left-color: var(--pp-red); }
+
+/* ── Экономия анимаций и аппаратный скролл (module/helpers/perf.mjs) ─────────
+   Без универсального селектора «:not(.wh-live) *» — переключение активного окна
+   больше не вызывает пересчёт стилей по 2000+ узлам при каждом клике.
+   В режиме «Экономно» (по умолчанию) убираем z-index:50 оверлей развёртки
+   поверх .window-content, чтобы Chromium включил аппаратную прокрутку листов. */
+body:not(.wh-anim-full) .application.wh-cog.wh-cog > .window-content::after {
+  display: none !important;
+}
+body:not(.wh-anim-full) .application.wh-cog.wh-cog .whc-led,
+body:not(.wh-anim-full) .application.wh-cog.wh-cog > .window-content::before,
+html.wh-theme-chaos body:not(.wh-anim-full) .application.wh-cog.wh-cog .whc-led,
+html.wh-theme-chaos body:not(.wh-anim-full) .application.wh-cog.wh-cog .whc-seal-wax::after,
+html.wh-theme-chaos body:not(.wh-anim-full) .wh-cog .cg-frame::after,
+html.wh-theme-night body:not(.wh-anim-full) .application.wh-cog.wh-cog > .window-content::before,
+html.wh-theme-night body:not(.wh-anim-full) .wh-cog .cg-frame::after {
+  animation: none !important;
+}
+.wh-cog .sheet-body, .wh-cog .bcx-pane, .wh-cog .horde-body, .wh-cog .skills-advance-scroll, .wh-battle-hq .bhq-body {
+  contain: layout style;
+  overscroll-behavior: contain;
+}
+.application.wh-cog > .whc-casing {
+  contain: layout style;
+}
+.application.wh-cog > .window-content {
+  contain: layout style;
+}
+/* Пропуск отрисовки внеэкранных карточек чата, оружия, способностей и сцен Нексуса (без потери качества) */
+#chat-log .chat-message {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+.wh-cog .wpx-card,
+.wh-cog .abx-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 74px;
+}
+.wh-nx-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 136px;
+}
+/* В режиме «Экономно» фоновые окна не тратят GPU на зацикленные анимации */
+body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live):not(:hover) *,
+body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live):not(:hover) *::before,
+body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live):not(:hover) *::after,
+body.wh-dragging .wh-drag-target *,
+body.wh-dragging .wh-drag-target *::before,
+body.wh-dragging .wh-drag-target *::after {
+  animation-play-state: paused !important;
+}
+body.wh-anim-off *, body.wh-anim-off *::before, body.wh-anim-off *::after {
+  animation-iteration-count: 1 !important;
+  animation-duration: 0.001s !important;
+  transition-duration: 0.001s !important;
+}
+
+/* ── Быстрый перенос и изменение размера окон (module/helpers/perf.mjs) ──────
+   На время перетаскивания отключаем :hover у фоновых окон и панелей HUD и
+   выносим переносимое окно на GPU-слой (transform: translate3d, без Layout/Paint). */
+body.wh-dragging :is(.app.window-app, .application):not(.wh-drag-target),
+body.wh-dragging :is(#wh-hud, #wh-env-widget, #wh-sector, #sidebar, #players, #scene-controls, #scene-navigation) {
+  pointer-events: none !important;
+}
+body.wh-dragging .wh-drag-target.wh-drag-move {
+  will-change: transform;
+}
+body.wh-dragging .wh-drag-target > .window-content::after {
+  display: none !important;
+}
+
+
+/* ── Тяжёлые зацикленные анимации (свечения, тени, фильтры, сдвиг фона) ──
+   перерисовывают элемент каждый кадр и тянут FPS сцены, пока окно открыто.
+   В режиме «Экономно» и «Выключить» они стоят (свечение остаётся статичным);
+   идут только в режиме «Полностью». Список собран скриптом по @keyframes,
+   меняющим не transform/opacity. Пауза не затронута. */
+body:not(.wh-anim-full) #wh-sector .sx-course { animation: none !important; }
+body:not(.wh-anim-full) #wh-sector .sx-mapwrap.coursing .sx-sys .core { animation: none !important; }
+body:not(.wh-anim-full) #wh-sector .sx-sys.hit .core { animation: none !important; }
+body:not(.wh-anim-full) .cog-scrapcode { animation: none !important; }
+body:not(.wh-anim-full) .haem-mark-core { animation: none !important; }
+body:not(.wh-anim-full) .hx-state-broken .hx-state { animation: none !important; }
+body:not(.wh-anim-full) .t-gravityRiptide { animation: none !important; }
+body:not(.wh-anim-full) .t-radiationField { animation: none !important; }
+body:not(.wh-anim-full) .t-signal i { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .bc-life-row.is-crit { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .bc-vital.is-alert { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .body-photo .bp-beat.is-aug { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .chaos-patron-opt.sel .chaos-patron-sigil { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .character-sheet .fate-pip.on { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .character-sheet .panel-title { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .character-sheet .sheet-tabs .item.active { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .daemon-sigil { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .dp-ascend-btn { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .dp-epithet { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .dp-favor-value { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .dp-gift-owned { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .dp-pip.on { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .dp-rune { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .dp-sigil-mask { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .nav-tab .nav-empty-eye { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .nav-tab .nav-eye-iris { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .nlt-root .nlt-node.next .dot { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .poss-sigil-mask { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .psy-conduit.overload .psy-orb { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .psy-flow-track { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .psy-orb { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .sheet-header.chaos-aligned::before { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .sheet-header.loyalist-aligned::before { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .sheet-header.renegade-aligned::before { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc .tech-tab .tech-sigil-mask { animation: none !important; }
+body:not(.wh-anim-full) .warhammer-dbc.demon-prince-sheet .sheet-tabs .item.dp-tab-apotheosis { animation: none !important; }
+body:not(.wh-anim-full) .wh-cog .cg-frame-scan { animation: none !important; }
+body:not(.wh-anim-full) .wh-cog .pcx-hero.is-overload { animation: none !important; }
+body:not(.wh-anim-full) .wh-cog .pcx-orb-core { animation: none !important; }
+body:not(.wh-anim-full) .wh-cog .shx-alert.crit { animation: none !important; }
+body:not(.wh-anim-full) .wh-cog .shx-hi.wrecked { animation: none !important; }
+body:not(.wh-anim-full) .wh-cog .ssx-orb:is(.t-anomaly, .t-gravityRiptide, .t-radiationField, .t-signal) i { animation: none !important; }
+body:not(.wh-anim-full) .wh-cog .vhx .vhx-mag.empty { animation: none !important; }
+body:not(.wh-anim-full) .wh-env-w-row.danger,
+body:not(.wh-anim-full) .wh-env-w-led { animation: none !important; }
+body:not(.wh-anim-full) .wh-veil-fx.lvl-inf .wh-veil-haze,
+body:not(.wh-anim-full) .wh-veil-fx.lvl-inf::before,
+body:not(.wh-anim-full) .wh-veil-fx.lvl-inf .wh-veil-scanlines { animation: none !important; }
+body:not(.wh-anim-full) .application.wh-cog.wh-cog > .window-content::before { animation: none !important; display: none !important; }
+body:not(.wh-anim-full) .application.wh-cog.wh-cog .whc-led,
+body:not(.wh-anim-full) .application.wh-cog.wh-cog .whc-seal-wax::after,
+body:not(.wh-anim-full) .wh-cog .shx-sweep,
+body:not(.wh-anim-full) .wh-cog .shx-dpgauge.daemon .shx-dpfill,
+body:not(.wh-anim-full) .wh-cog .bs-o-heart,
+body:not(.wh-anim-full) .wh-cog .bs-sweep,
+body:not(.wh-anim-full) .wh-cog .cg-dossier-tag::after,
+body:not(.wh-anim-full) .wh-cog .cg-candle.on::before,
+body:not(.wh-anim-full) .whs-flag.crit,
+body:not(.wh-anim-full) .whx-lamps span.bad,
+body:not(.wh-anim-full) .whv-gun.empty .whv-mag { animation: none !important; }
+body:not(.wh-anim-full) .wh-cog .shx-sweep { will-change: auto !important; display: none !important; }
+body:not(.wh-anim-full) .whc-bar.crit > i { animation: none !important; }
+body:not(.wh-anim-full) .wv-readout-num { animation: none !important; }
+body:not(.wh-anim-full) .wv-rift { animation: none !important; }
+
+/* Поля выпадающих списков в окнах нового стиля: глобальная тема красит
+   .wh-holo select зелёным через !important — перебиваем тем же оружием. */
+.warhammer-dbc:is(.wh-veil, .wh-cwx, .wh-cog-manager, .wh-cgn, .wh-sx-dlg, .wh-sx-win) select {
+  background: linear-gradient(180deg, rgba(var(--cr-140f0a), 0.92), rgba(var(--cr-060504), 0.92)) !important;
+  color: var(--c-e8dcc0) !important;
+  border: 1px solid rgba(var(--cr-b8924a), 0.4) !important;
+}
+.warhammer-dbc:is(.wh-veil, .wh-cwx, .wh-cog-manager, .wh-cgn, .wh-sx-dlg, .wh-sx-win) select:hover { border-color: rgba(var(--cr-e6c983), 0.7) !important; }
+.warhammer-dbc:is(.wh-veil, .wh-cwx, .wh-cog-manager, .wh-cgn, .wh-sx-dlg, .wh-sx-win) select:focus { outline: none; border-color: var(--c-e6c983) !important; box-shadow: 0 0 8px rgba(var(--cr-e6c983), 0.3); }
+.warhammer-dbc:is(.wh-veil, .wh-cwx, .wh-cog-manager, .wh-cgn, .wh-sx-dlg, .wh-sx-win) select option { background: transparent !important; }
+.warhammer-dbc:is(.wh-veil, .wh-cog-manager, .wh-sx-dlg) :is(input[type=text], input[type=number], input[type=search], textarea) {
+  background: rgba(var(--cr-060504), 0.75) !important; color: var(--c-e8dcc0) !important; border: 1px solid rgba(var(--cr-b8924a), 0.35) !important;
+}
+.warhammer-dbc:is(.wh-veil, .wh-cog-manager, .wh-sx-dlg) :is(input, textarea)::placeholder { color: rgba(var(--cr-e8dcc0), 0.35) !important; }
+.warhammer-dbc:is(.wh-veil, .wh-cog-manager, .wh-sx-dlg) :is(input, textarea):focus { outline: none; border-color: var(--c-e6c983) !important; box-shadow: 0 0 8px rgba(var(--cr-e6c983), 0.3); }
+.warhammer-dbc.wh-veil input[type=checkbox] { accent-color: var(--c-c79bff); }
+
+/* ── Выпадающие списки в ЛИСТАХ на корпусе когитатора ──────────────────────
+   Тот же настраиваемый select, но в цветах темы листа (--th-*): у Хаоса/ксеносов
+   список сам перекрашивается. Окна со своей латунной схемой исключены. */
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select,
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) ::picker(select) { appearance: base-select !important; }
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select {
+  align-items: center; min-height: 0; color-scheme: dark;
+}
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select::picker-icon {
+  color: var(--th-acc, var(--c-4dffa6)); font-size: calc(9px + var(--wfz, 0px)); margin-left: auto; padding-left: 4px; transition: rotate .15s;
+}
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select:open::picker-icon { rotate: 180deg; }
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) ::picker(select) {
+  margin-top: 2px; max-height: min(380px, 60vh); padding: 3px 0; min-width: anchor-size(width);
+  background: linear-gradient(180deg, var(--th-bg1, var(--c-071a10)), var(--th-bg00, var(--c-020805)));
+  border: 1px solid var(--th-mid, var(--c-2f8a5c)); border-radius: 2px;
+  box-shadow: 0 0 0 1px #000000, 0 0 14px -4px var(--th-acc, var(--c-4dffa6)), 0 12px 30px rgba(0, 0, 0, 0.85);
+  color: var(--th-text, var(--c-cfe9d8));
+  scrollbar-color: var(--th-mid, var(--c-2f8a5c)) transparent;
+}
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option {
+  padding: 4px 12px 4px 8px; min-height: 0; line-height: 1.35;
+  background: var(--th-bg1, var(--c-071a10)); color: var(--th-text, var(--c-cfe9d8)) !important;
+  font: 400 calc(13px + var(--wfz2, 0px))/1.35 var(--pp-font-label); letter-spacing: .02em; text-transform: none;
+  border-left: 2px solid transparent;
+}
+@supports (appearance: base-select) {
+  :is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option {
+    background: transparent !important;
+  }
+}
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option::checkmark { color: var(--th-acc, var(--c-4dffa6)); }
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 13%, transparent) !important; color: #ffffff !important;
+  border-left-color: var(--th-acc, var(--c-4dffa6)); outline: none;
+}
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option:checked { color: var(--th-text-hi, var(--c-eafff4)) !important; font-weight: 700; }
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option:disabled { color: color-mix(in srgb, var(--th-text, var(--c-cfe9d8)) 64%, #000000) !important; }
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select option[value=""] { color: color-mix(in srgb, var(--th-text, var(--c-cfe9d8)) 55%, #000000) !important; font-style: italic; }
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select optgroup {
+  background: transparent !important; color: var(--th-acc, var(--c-4dffa6)) !important;
+  font: 700 calc(10.5px + var(--wfz, 0px))/1.3 var(--pp-font-label); letter-spacing: .16em; text-transform: uppercase;
+}
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select optgroup legend {
+  padding: 7px 8px 3px; min-height: 0; color: var(--th-acc, var(--c-4dffa6));
+  border-top: 1px solid color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 25%, transparent);
+}
+:is(.app, .application).wh-cog.wh-cog:not(.wh-cgn, .wh-veil, .wh-cog-manager, .wh-cwx, .wh-sx-dlg, .wh-sx-win) select optgroup option { padding-left: 14px; }

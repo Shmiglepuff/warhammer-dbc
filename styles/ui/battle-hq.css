@@ -1,0 +1,212 @@
+/* styles/ui/battle-hq.css — Штаб Битв (строгая геометрия прокрутки AGENTS.md + темы) */
+.wh-battle-hq .window-content {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.wh-battle-hq .bhq-root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: transparent;
+  color: var(--c-d6ffe9);
+  font-family: var(--wf-body, inherit);
+}
+.wh-battle-hq .bhq-head {
+  flex: 0 0 auto;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid rgba(var(--cr-78ffbe), 0.28);
+  background: linear-gradient(180deg, rgba(var(--cr-102e1f), 0.72), rgba(var(--cr-08160f), 0.52));
+}
+.wh-battle-hq .bhq-title {
+  font-family: var(--wf-engrave, "Palatino Linotype", Georgia, serif);
+  font-size: calc(16px + var(--wfz2, 0px));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--c-eafff4);
+  margin-bottom: 8px;
+}
+.wh-battle-hq .bhq-title i { color: var(--c-78ffbe); margin-right: 6px; }
+.wh-battle-hq .bhq-title small {
+  font-family: var(--wf-body, inherit);
+  font-weight: 400;
+  color: var(--c-7fc4a6);
+  font-size: calc(12px + var(--wfz, 0px));
+  margin-left: 8px;
+  letter-spacing: 0.02em;
+}
+.wh-battle-hq .bhq-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.wh-battle-hq .bhq-tab {
+  background: rgba(var(--cr-0a1e16), 0.65);
+  border: 1px solid rgba(var(--cr-78ffbe), 0.3);
+  color: var(--c-9fe8c4);
+  padding: 5px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: var(--wf-label, inherit);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+.wh-battle-hq .bhq-tab:hover {
+  border-color: rgba(var(--cr-78ffbe), 0.7);
+  color: var(--c-eafff4);
+}
+.wh-battle-hq .bhq-tab.active {
+  background: rgba(var(--cr-1e5a42), 0.55);
+  border-color: var(--c-78ffbe);
+  color: var(--c-eafff4);
+  font-weight: 700;
+  box-shadow: 0 0 8px rgba(var(--cr-78ffbe), 0.25);
+}
+.wh-battle-hq .bhq-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  contain: layout style;
+  overscroll-behavior: contain;
+}
+.wh-battle-hq .bhq-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 14px;
+  font-size: calc(12px + var(--wfz, 0px));
+  color: var(--c-7fc4a6);
+  border-top: 1px solid rgba(var(--cr-78ffbe), 0.25);
+  background: rgba(var(--cr-06140e), 0.72);
+}
+.wh-battle-hq .bhq-sec-title {
+  font-family: var(--wf-label, inherit);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: calc(12px + var(--wfz, 0px));
+  letter-spacing: 0.08em;
+  color: var(--c-8cf0a0);
+  margin-bottom: 8px;
+}
+.wh-battle-hq .bhq-builder,
+.wh-battle-hq .bhq-clash,
+.wh-battle-hq .bhq-orders,
+.wh-battle-hq .bhq-events {
+  background: rgba(var(--cr-081811), 0.55);
+  border: 1px solid rgba(var(--cr-78ffbe), 0.24);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.wh-battle-hq .bhq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.wh-battle-hq .bhq-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: calc(12px + var(--wfz, 0px));
+  color: var(--c-9fe8c4);
+}
+.wh-battle-hq .bhq-grid label.bhq-cb {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  align-self: end;
+  padding-bottom: 4px;
+}
+.wh-battle-hq .bhq-grid input,
+.wh-battle-hq .bhq-grid select {
+  background: rgba(var(--cr-06140e), 0.85);
+  border: 1px solid rgba(var(--cr-78ffbe), 0.32);
+  color: var(--c-eafff4);
+  padding: 4px 6px;
+  border-radius: 3px;
+}
+.wh-battle-hq .bhq-grid option {
+  background: var(--c-081811);
+  color: var(--c-eafff4);
+}
+.wh-battle-hq .bhq-preview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(var(--cr-78ffbe), 0.2);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  color: var(--c-d6ffe9);
+  flex-wrap: wrap;
+}
+.wh-battle-hq .bhq-btn {
+  background: rgba(var(--cr-143c2c), 0.72);
+  border: 1px solid rgba(var(--cr-78ffbe), 0.42);
+  color: var(--c-eafff4);
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: calc(12px + var(--wfz, 0px));
+  transition: border-color 0.14s, background 0.14s;
+}
+.wh-battle-hq .bhq-btn:hover {
+  border-color: var(--c-78ffbe);
+  background: rgba(var(--cr-1e5a42), 0.8);
+}
+.wh-battle-hq .bhq-btn.primary {
+  background: rgba(var(--cr-1e5a42), 0.82);
+  border-color: var(--c-78ffbe);
+  font-weight: 700;
+}
+.wh-battle-hq .bhq-btn.danger {
+  background: rgba(var(--cr-5a1414), 0.75);
+  border-color: var(--c-e06363);
+  color: #ffdcd8;
+}
+.wh-battle-hq .bhq-mini {
+  background: rgba(var(--cr-143c2c), 0.82);
+  border: 1px solid rgba(var(--cr-78ffbe), 0.35);
+  color: var(--c-eafff4);
+  padding: 1px 5px;
+  margin-left: 2px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: calc(11px + var(--wfz, 0px));
+}
+.wh-battle-hq .bhq-roster { display: flex; flex-direction: column; gap: 8px; }
+.wh-battle-hq .bhq-card {
+  background: rgba(var(--cr-0a1e16), 0.72);
+  border: 1px solid rgba(var(--cr-78ffbe), 0.28);
+  border-left: 4px solid var(--c-78ffbe);
+  border-radius: 5px;
+  padding: 8px 10px;
+}
+.wh-battle-hq .bhq-card.side-enemy { border-left-color: var(--c-e05a5a); }
+.wh-battle-hq .bhq-card.warn { border-color: rgba(var(--cr-f0b478), 0.65); }
+.wh-battle-hq .bhq-card-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.wh-battle-hq .bhq-card-h small { display: block; color: var(--c-7fc4a6); font-size: calc(11.5px + var(--wfz, 0px)); }
+.wh-battle-hq .bhq-card-acts { display: flex; gap: 4px; flex-wrap: wrap; }
+.wh-battle-hq .bhq-stats { display: flex; gap: 12px; flex-wrap: wrap; font-size: calc(12.5px + var(--wfz, 0px)); color: var(--c-d6ffe9); }
+.wh-battle-hq .bhq-clash-run { margin: 12px 0 8px; }
+.wh-battle-hq .bhq-note,
+.wh-battle-hq .bhq-empty { font-size: calc(12px + var(--wfz, 0px)); color: var(--c-7fc4a6); padding: 6px 2px; }
+.wh-battle-hq .bhq-reflist { display: flex; flex-direction: column; gap: 6px; }
+.wh-battle-hq .bhq-ref {
+  padding: 7px 9px;
+  background: rgba(var(--cr-06140e), 0.68);
+  border: 1px solid rgba(var(--cr-78ffbe), 0.22);
+  border-radius: 4px;
+  font-size: calc(12.5px + var(--wfz, 0px));
+}
+.wh-battle-hq .bhq-ref b { color: var(--c-8cf0a0); }
+.wh-battle-hq .bhq-ref p { margin: 4px 0 0; color: var(--c-bdf0d6); }

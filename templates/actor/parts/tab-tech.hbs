@@ -1,0 +1,132 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     ВКЛАДКА «ТЕХ» — КОНСОЛЬ КУЗНИЦЫ
+     Шапка: сигил, Когниция и Катушка Потенции, Tech-Use. Энергосистемы,
+     Железо и ноосферные действия — компактные полосы. Техночудеса —
+     карточки с порогом, ценой ⚙/⚡, Железом, поддержанием и компиляцией.
+     Классы кнопок/полей прежние — обработчики листа работают как раньше.
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="tab tech-tab tcx" data-tab="tech" data-group="primary">
+
+  <div class="tech-binary" aria-hidden="true"><span>01001101 01000101 01000011 01001000 00101111 11000010 10101111 01000001 01010110 01000101 00100000 01001111 01001101 01001110 01001001 01010011 01010011 01001001 01000001 01001000</span><span>01001101 01000101 01000011 01001000 00101111 11000010 10101111 01000001 01010110 01000101 00100000 01001111 01001101 01001110 01001001 01010011 01010011 01001001 01000001 01001000</span></div>
+
+  {{!-- ── Шапка ── --}}
+  <div class="tcx-hero">
+    <div class="tech-sigil tcx-sigil" data-tooltip="Adeptus Mechanicus">
+      <div class="tech-sigil-cog"></div>
+      <div class="tech-sigil-mask"></div>
+    </div>
+
+    <div class="tcx-gauge tcx-cog">
+      <div class="tcx-g-head">{{{techIcon "cognition"}}} <span>КОГНИЦИЯ</span>
+        <button type="button" class="cognition-rest-btn tcx-mini" data-tooltip="Начало Хода: +½ Int.b Когниции">↻ +{{system.cognition.regen}}</button>
+      </div>
+      <div class="tcx-g-read"><input type="number" class="cognition-input" value="{{system.cognition.value}}" min="0"/><span>/</span><b data-tooltip="Пул = Int.b">{{system.cognition.max}}</b></div>
+      <div class="tcx-g-pips">{{#each cognition.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}{{#unless cognition.pips.length}}<em>— пул 0 —</em>{{/unless}}</div>
+    </div>
+
+    <div class="tcx-gauge tcx-en">
+      <div class="tcx-g-head">{{{techIcon "energy"}}} <span>КАТУШКА ПОТЕНЦИИ</span>
+        {{#if system.energy.bonusMax}}<em class="tcx-bonus" data-tooltip="Бонус от имплантов (Мотивные Банки и т.п.)">+{{system.energy.bonusMax}} = {{system.energy.maxTotal}}</em>{{/if}}
+      </div>
+      <div class="tcx-g-read"><input type="number" class="energy-input" value="{{system.energy.value}}" min="0"/><span>/</span><input type="number" class="energy-max-input" value="{{system.energy.max}}" min="0" data-tooltip="База максимума Катушки Потенции"/></div>
+      <div class="tcx-g-cells">{{#each energy.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}{{#unless energy.pips.length}}<em>— катушка не установлена —</em>{{/unless}}</div>
+    </div>
+
+    <div class="tcx-skill" data-tooltip="Навык Tech-Use: базовый порог активации Техночудес (Ментальное)">
+      <small>TECH-USE</small><b>{{techUse}}</b>
+      <button type="button" class="tech-scan-btn tcx-mini" data-tooltip="Ноосферное Сканирование (Tech-Use+0)"><i class="fa-solid fa-satellite-dish"></i> Скан</button>
+    </div>
+  </div>
+
+  {{!-- ── Энергосистемы и Железо ── --}}
+  {{#if (or techGenActions.length techToggles.length techFocusList.length)}}
+  <div class="tcx-strip">
+    {{#if techGenActions.length}}
+    <div class="tcx-strip-sec"><span class="tcx-strip-l">Генерация</span>
+      {{#each techGenActions as |g|}}
+      <button type="button" class="tech-gen-btn tcx-chipbtn" data-item-id="{{g.itemId}}" data-gen-idx="{{g.genIdx}}"
+              data-res="{{g.res}}" data-amount="{{g.amount}}" data-from-cog="{{g.fromCognition}}"
+              data-tooltip="{{g.implant}}: {{g.label}}">{{g.label}}</button>
+      {{/each}}
+    </div>
+    {{/if}}
+    {{#if techToggles.length}}
+    <div class="tcx-strip-sec"><span class="tcx-strip-l">Системы</span>
+      {{#each techToggles as |t|}}
+      <label class="tech-toggle tcx-switch {{#if t.active}}is-active{{/if}}" data-tooltip="{{t.implant}}: {{t.note}}">
+        <input type="checkbox" class="tech-toggle-cb" data-item-id="{{t.itemId}}" {{#if t.active}}checked{{/if}}/>
+        <span class="tcx-led"></span><span>{{t.label}}</span>
+      </label>
+      {{/each}}
+    </div>
+    {{/if}}
+    {{#if techFocusList.length}}
+    <div class="tcx-strip-sec" data-tooltip="Технофокусы служат «Железом» для Техночудес. Качество даёт модификатор к связанным тестам."><span class="tcx-strip-l">Железо</span>
+      {{#each techFocusList as |f|}}<span class="tcx-iron q-{{f.quality}}">{{f.implant}} <b>{{f.mod}}</b></span>{{/each}}
+    </div>
+    {{/if}}
+  </div>
+  {{/if}}
+
+  {{!-- ── Техночудеса: дисциплина → школа → цена ── --}}
+  <div class="tcx-bar">
+    <span class="tcx-bar-t"><i class="fa-solid fa-gears"></i> ТЕХНОЧУДЕСА <b>{{techMiracles.length}}</b></span>
+    {{#if techMultiDisc}}
+    <div class="tcx-types">
+      <button type="button" class="tcx-type cg-raw" data-disc-f="all">Все</button>
+      {{#each techDiscs as |d|}}<button type="button" class="tcx-type cg-raw" data-disc-f="{{d.key}}">{{d.label}} <b>{{d.count}}</b></button>{{/each}}
+    </div>
+    {{/if}}
+    <button type="button" class="tech-add-btn tcx-add" data-tooltip="Добавить Техночудо"><i class="fa-solid fa-plus"></i> Чудо</button>
+  </div>
+
+  {{#if techMiracles.length}}
+  {{#each techGroups as |g|}}
+  <section class="pgx-sec pgx-tech" data-disc="{{g.key}}" style="--dc:{{g.color}}">
+    <header class="pgx-sec-h" data-fold="tech:{{g.key}}"><i class="pgx-caret fa-solid fa-chevron-down"></i><span class="pgx-sec-t">{{g.label}}</span><b>{{g.count}}</b></header>
+    <div class="pgx-sec-body">
+      {{#each g.subs as |sub|}}
+      {{#if sub.label}}<div class="pgx-sub">{{sub.label}} <small>{{sub.items.length}}</small></div>{{/if}}
+      {{#each sub.items as |m|}}
+      <article class="pgx-row item-row {{#if m.sustained}}is-sus{{/if}} {{#if m.ironMissing}}no-iron{{/if}}" data-item-id="{{m.id}}" data-disc="{{m.discKey}}" style="--tc:{{m.typeColor}}">
+        <div class="pgx-main">
+          <span class="pgx-glyph" data-tooltip="{{m.typeLabel}}"><i class="fa-solid {{m.typeIcon}}"></i></span>
+          <span class="pgx-name"><b>{{m.nameRu}}</b><small>{{#if m.typeLine}}{{m.typeLine}}{{else}}{{m.typeLabel}}{{/if}}</small></span>
+          <span class="pgx-cost" data-tooltip="Цена: Когниция / Энергия"><i class="c">⚙{{m.cognitionCost}}</i>{{#if m.energyCost}}<i class="e">⚡{{m.energyCost}}</i>{{/if}}</span>
+          <span class="pgx-thr" data-tooltip="Порог теста Tech-Use (без Железа и Усталости)"><small>TU≤</small>{{m.threshold}}</span>
+          <span class="pgx-meta"><span>{{m.actionLabel}}</span><span>{{m.range}}</span>{{#if m.iron.length}}<span class="pgx-iron {{#if m.ironMissing}}miss{{else}}ok{{/if}}" data-tooltip="Железо: {{#each m.iron as |r|}}{{r.label}}{{#if r.ok}} ✓{{else}} ✗{{/if}}; {{/each}}"><i class="fa-solid fa-microchip"></i> {{#if m.ironMissing}}нет Железа{{else}}Железо{{/if}}</span>{{/if}}</span>
+          {{#if m.canSustain}}
+          <label class="pgx-tgl {{#if m.sustained}}on{{/if}}" data-tooltip="Процесс ({{m.process}}), действие: {{m.sustainActionLabel}}"><input type="checkbox" class="tech-sustain-cb" data-item-id="{{m.id}}" {{#if m.sustained}}checked{{/if}}/><i class="fa-solid fa-infinity"></i></label>
+          {{else}}<span class="pgx-tgl-na"></span>{{/if}}
+          {{#if m.isSlavo}}<button type="button" class="tech-compile-btn pgx-tgl {{#if m.compiled}}on{{/if}}" data-item-id="{{m.id}}" data-tooltip="Славословие: {{#if m.compiled}}скомпилировано{{else}}скомпилировать (X×5 минут){{/if}}"><i class="fa-solid fa-microchip"></i></button>{{else}}<span class="pgx-tgl-na"></span>{{/if}}
+          <label class="pgx-xp" data-tooltip="Цена изучения в опыте"><input type="number" class="tech-cost-input" data-item-id="{{m.id}}" value="{{m.cost}}" min="0"/><span>XP</span></label>
+          <button type="button" class="tech-activate-btn pgx-go" data-item-id="{{m.id}}" data-tooltip="Активировать (тест Tech-Use)" {{#if m.ironMissing}}disabled{{/if}}><i class="fa-solid fa-gear"></i> Активировать</button>
+        </div>
+        <div class="pgx-body">
+          {{#if m.iron.length}}<div class="tcx-ironreq"><span>Железо:</span>{{#each m.iron as |r|}}<em class="{{#if r.ok}}ok{{else}}miss{{/if}}"><i class="fa-solid {{#if r.ok}}fa-check{{else}}fa-xmark{{/if}}"></i> {{r.label}}</em>{{/each}}{{#if m.process}} <span class="pgx-proc">Процесс: {{m.process}}</span>{{/if}}</div>{{/if}}
+          {{#if m.damage}}<div class="pgx-dmg">Урон: {{m.damage}}{{#if m.penetration}} · Пб {{m.penetration}}{{/if}}</div>{{/if}}
+          {{#if m.effect}}{{m.effect}}{{else}}<em>Описание не заполнено.</em>{{/if}}
+        </div>
+      </article>
+      {{/each}}
+      {{/each}}
+    </div>
+  </section>
+  {{/each}}
+  {{else}}
+  <div class="tcx-empty">
+    <span class="tech-empty-cog" aria-hidden="true">⚙</span>
+    <b class="tcx-empty-title">Банк техночудес пуст</b>
+    <span class="tcx-empty-hint">Загрузите чудо из архива Кузницы или перетащите его из библиотеки</span>
+    <div class="tcx-empty-acts">
+      <button type="button" class="tech-add-btn tcx-add" data-tooltip="Добавить Техночудо"><i class="fa-solid fa-plus"></i> Добавить чудо</button>
+    </div>
+  </div>
+  {{/if}}
+
+  {{!-- ── Ноосфера ── --}}
+  <div class="tcx-noos">
+    <span class="tcx-strip-l"><i class="fa-solid fa-network-wired"></i> Ноосфера</span>
+    {{#each noosphereActions as |a|}}<span class="tcx-noos-a" data-tooltip="{{a.desc}}">{{a.label}}</span>{{/each}}
+  </div>
+</div>{{!-- /tab tech --}}

@@ -1,0 +1,377 @@
+// module/combat/attack/card-builder.mjs
+// Этап 4 конвейера атаки: сборка HTML-карточки атаки, флагов и публикация сообщения в чат.
+
+import { MELEE_STANCES, MELEE_TECHNIQUES }              from "../../constants/combat.mjs";
+import { _degWord, _buildAmmoModString, applyChatMode } from "../../helpers/utils.mjs";
+import { buildPropertyChatBlock, buildTargetEffectButtons } from "../weapon-properties.mjs";
+import { buildQualityChatBlock }                        from "../../constants/quality.mjs";
+import { isSplinter, splinterReminders }                from "../../constants/drukhari-splinter.mjs";
+import { testNotes }                                    from "../../helpers/test.mjs";
+import { esc }                                          from "../../helpers/html.mjs";
+
+/**
+ * Формирует HTML-карточку атаки, выставляет флаг перезарядки при необходимости,
+ * сохраняет контекст атаки/целей во флагах и публикует ChatMessage.
+ */
+export async function publishAttackCard(actor, item, profile, hitResult, dmgResult, { charKey, threshold, rofMode, aimTarget, opts = {} }) {
+  const sys = item.system || profile.sys;
+  const {
+    isThrown, isGrenade, isMelee, isPsyker,
+    profile: P, effDmgType, dmgSubtypeTag,
+    loadedAmmo, ammoSys, ammoDmgType, ammoSpecial,
+    offNote, tfx, wProps, wp,
+    effMagMax, effRofSemi, effRofFull, hasMag,
+    shortRange, pointBlank, band, maximalOn
+  } = profile;
+
+  const {
+    roll, twinRoll, rv, rollMode, test, helplessAuto, hit, twinBoth, deg,
+    locRoll, hitLocLabel, targetIsVehicle, locForHit, hitsCount, rofLabel,
+    ammoSpent, ammoWarning
+  } = hitResult;
+
+  const {
+    forceBonus, pen, dtLabel, addSb, sbEff, taintedAdd, bftbgBonus,
+    damageRolls, allRolls, sprayJammed, talentBonusRolls
+  } = dmgResult;
+
+  // Эффекты, открывающиеся по Порче владельца (стр. 220, Чёрная Булава):
+  // печатаем только те, что уже доступны при текущей Cor, — остальные молчат.
+  const corVal   = Number(actor.system?.corruption?.value ?? 0);
+  const corNotes = (sys.corEffects || [])
+    .filter(e => corVal >= (Number(e.cor) || 0))
+    .map(e => `<div class="roll-wprop-note">Порча ${e.cor}+: ${e.text}</div>`)
+    .join("");
+
+  const hitLines = damageRolls.map((d, i) => {
+    const loc    = locForHit(i);
+    const extStr = d.hasExtreme ? `
+      <div class="roll-extreme-block">
+        <b>Экстремальный урон</b> · d5: ${d.extremeLevel}
+        ${d.critEffect ? `<div class="roll-crit-effect">${d.critEffect}</div>` : ""}
+      </div>` : "";
+    const bonusStr = d.bonusNote
+      ? `<span class="roll-bonus-dice">+${d.bonusNote} Меткое</span>` : "";
+    const talentBonusStr = talentBonusRolls.length
+      ? `<span class="roll-bonus-dice">${talentBonusRolls.map(r => `${esc(r.formula)}: +${r.total}`).join(", ")}</span>` : "";
+    const dosSwapStr = d.dosSwapGain > 0
+      ? `<span class="roll-bonus-dice" data-tooltip="Правило стр. 34: можно заменить 1 куб урона на Успехи (${deg}) → итого ${d.total + d.dosSwapGain}">замена на СУ: ${d.total + d.dosSwapGain}</span>` : "";
+    const deflStr = "";
+    const deflLine = d.deflagrateNote ? `
+      <div class="roll-wprop-note">Выгорание (${wp.deflagrateRating}): все в ${wp.deflagrateRating} м от цели, КРОМЕ неё, получают
+        <b>${d.deflagrateNote}</b> X(Fr), Pen 0 (как от Взрыва). Если у цели в этой части тела AP &lt; 2 — она сама получает ${wp.deflagrateRating} непоглощаемого E.
+        <button class="wh-apply-dmg-btn" type="button" data-damage="${d.deflagrateNote}" data-penetration="0"
+          data-damage-type="blast" data-hit-location="Торс" data-weapon-name="${esc(item.name)} (Выгорание)"
+          data-attacker="${esc(actor.name)}">Выгорание ${d.deflagrateNote} → окружающим</button>
+      </div>` : "";
+    const msStr = d.msPenalty
+      ? `<span class="roll-hit-pen">−${d.msPenalty} мульти-удар</span>` : "";
+    return `<div class="roll-hit-line">
+      <span class="roll-hit-idx">Попадание ${i + 1}</span>
+      <span class="roll-hit-dmg">${d.total}</span>
+      <span class="roll-hit-loc">${loc}</span>
+      ${bonusStr || talentBonusStr || dosSwapStr || deflStr || msStr ? `<span class="roll-hit-extra">${bonusStr}${talentBonusStr}${dosSwapStr}${deflStr}${msStr}</span>` : ""}
+    </div>${extStr}${deflLine}`;
+  }).join("");
+
+  let suppressionHtml = "";
+  if (rofMode === "suppression") {
+    // Тест Подавления срабатывает ВСЕГДА, даже при промахе (стр. 35): −10 для полуавто, −20 для авто.
+    const supPen = effRofFull > 0 ? "−20" : "−10";
+    const supCap = effRofFull || effRofSemi || 1;
+    suppressionHtml = `<div class="roll-suppression">
+      Подавление: все в секторе 45° проходят тест Подавления (${supPen})
+      ${hit ? `<br>ГМ распределяет <b>${hitsCount}</b> попадан${hitsCount === 1 ? "ие" : hitsCount < 5 ? "ия" : "ий"} в торс по случайным целям в секторе (нечётные Успехи, макс. RoF ${supCap})` : ""}
+    </div>`;
+  }
+  const sprayJamHtml = sprayJammed
+    ? `<div class="roll-allout-note">⚠️ Спрей-клин (на 1-м кубе урона выпало 9${wp.reliabilityScore <= -1 ? "/8" : ""}): после этого залпа оружие заклинило (нужен Расклин)!</div>`
+    : "";
+
+  const allOutNote = opts.isAllOut
+    ? `<div class="roll-allout-note">Полная атака — до начала следующего Хода нельзя совершать Физические Избегания (Уклонение и Парирование).</div>`
+    : (rofMode === "careful"
+      ? `<div class="roll-allout-note">Осторожная атака — до начала следующего Хода все Физические Избегания атакующего +10.</div>`
+      : "");
+
+  const techOpts      = opts.techniqueOpts || {};
+  const fallbackTech  = (!techOpts.techniqueLabel && (opts.isLightning || opts.isSwift))
+    ? MELEE_TECHNIQUES[opts.isLightning ? "lightning" : "swift"]
+    : null;
+  const techLbl       = techOpts.techniqueLabel || fallbackTech?.label || "";
+  const techChatNote  = techOpts.chatNote || fallbackTech?.chatNote || "";
+  const techniqueHtml = techLbl ? `
+    <div class="roll-technique-block">
+      Приём: <b>${techLbl}</b>
+      ${techOpts.stanceLabel ? ` | Стойка: <b>${techOpts.stanceLabel}</b>` : ""}
+      ${techChatNote ? `<div class="roll-technique-note">${techChatNote}</div>` : ""}
+    </div>` : "";
+
+  const aimingNote = opts.aimingLabel
+    ? `<div class="roll-aiming-note">${opts.aimingLabel}</div>` : "";
+
+  let ammoInfoHtml = "";
+  if (!isMelee && !isThrown) {
+    const modStr = loadedAmmo ? _buildAmmoModString(ammoSys) : "";
+    const magCur = sys.magazineCur ?? "?";
+    const magMax = effMagMax ?? sys.magazineMax ?? "?";
+    ammoInfoHtml = `
+      <div class="roll-ammo-block${!loadedAmmo ? " roll-ammo-none" : ""}">
+        Боеприпасы: <b>${loadedAmmo ? esc(loadedAmmo.name) : "стандартные"}</b>
+        ${modStr ? `<span class="roll-ammo-mods">(${modStr})</span>` : ""}
+        ${hasMag ? `| Магазин: <b>${magCur}/${magMax}</b>` : ""}
+        ${ammoSpent > 0 ? `<span class="roll-ammo-spent">(израсходовано: ${ammoSpent})</span>` : ""}
+        ${ammoSpecial ? `<div class="roll-ammo-special">${ammoSpecial}</div>` : ""}
+        ${(opts.ammoCondLabels || []).length
+          ? `<div class="roll-ammo-cond">Учтено: ${opts.ammoCondLabels.join("; ")}</div>` : ""}
+      </div>
+      ${ammoWarning}`;
+  }
+
+  // Модификаторы Избеганий цели: приём, Агрессивная стойка атакующего (−10 к
+  // Избеганиям от его рукопашных атак, стр. 38), Критический Успех атаки (−30, стр. 34),
+  // Широкая очередь (−20 только к Уклонению, стр. 35), Рассеивание в упор/на короткой (−20 к Избеганиям, стр. 170).
+  const atkStanceMod   = isMelee ? (MELEE_STANCES[actor.system.meleeStance || "standard"]?.targetEvadeMod ?? 0) : 0;
+  // Чарующее Присутствие (Слаанеш, Книга Хаоса): все враги −10 на Избегания против атак демона.
+  const alluringMod    = ((actor.type === "daemon" && actor.system.allegiance === "slaanesh")
+    || actor.items?.some(i => i.type === "trait" && /Alluring Presence|Чарующее Присутствие/i.test(i.name))) ? -10 : 0;
+  const critOnlyMod    = test.critSuccess ? -30 : 0;
+  const wideBurstMod   = (rofMode === "wideSemi" || rofMode === "wideFull") ? -20 : 0;
+  const scatterEvMod   = (!isMelee && wp.scatter && (shortRange || pointBlank)) ? -20 : 0;
+  const targetDodgeMod = (techOpts.targetDodgeMod ?? 0) <= -900 ? -999 : (techOpts.targetDodgeMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + wideBurstMod + scatterEvMod;
+  const targetParryMod = (techOpts.targetParryMod ?? 0) <= -900 ? -999 : (techOpts.targetParryMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + scatterEvMod;
+
+  // Избегание не встречное (стр. 33): Успех отменяет по одному попаданию за Успех;
+  // от Cheap Shot каждое попадание стоит 2 Успеха (стр. 166).
+  const evadeHits   = Math.max(1, hitsCount || 1);
+  const evadeCost   = wp.cheapShot ? 2 : 1;
+  const cannotDodge = targetDodgeMod <= -900;
+  // Стрелковые атаки и Гибкое оружие нельзя парировать (стр. 33, 167).
+  const cannotParry = !isMelee || wp.flexible || targetParryMod <= -900;
+  const atkSizeVal  = Number(actor.system?.sizeTotal ?? actor.system?.size) || 0;
+
+  const defenseButtons = hit ? `
+    <div class="roll-defense-section">
+      <div class="roll-section-head">Защита цели <span class="roll-head-hint">— выберите токен защищающегося</span></div>
+      <div class="roll-defense-btns">
+        ${cannotDodge
+          ? `<button class="wh-dodge-btn wh-dodge-disabled" disabled>
+               Уклонение (невозможно)
+             </button>`
+          : `<button class="wh-dodge-btn" type="button" data-extra-mod="${targetDodgeMod}" data-hits="${evadeHits}" data-cost="${evadeCost}">
+               Уклонение${targetDodgeMod !== 0 ? ` (${targetDodgeMod >= 0 ? "+" : ""}${targetDodgeMod})` : ""}
+             </button>`
+        }
+        ${cannotParry
+          ? `<button class="wh-parry-btn wh-dodge-disabled" disabled>
+               Парирование (невозможно${!isMelee ? " — выстрел" : wp.flexible ? " — Гибкое" : ""})
+             </button>`
+          : `<button class="wh-parry-btn" type="button" data-extra-mod="${targetParryMod}" data-hits="${evadeHits}" data-cost="${evadeCost}"
+               data-attacker-size="${atkSizeVal}" data-power-field="${wp.powerField ? 1 : 0}">
+               Парирование${targetParryMod !== 0 ? ` (${targetParryMod >= 0 ? "+" : ""}${targetParryMod})` : ""}
+             </button>`
+        }
+        ${targetIsVehicle
+          ? `<button class="wh-swerve-btn" type="button" data-extra-mod="${critOnlyMod}" data-hits="${evadeHits}" data-cost="${evadeCost}"
+               data-tooltip="Техника: Operate − Размер×10">Вираж</button>`
+          : ""}
+      </div>
+      ${techOpts.chatNote && (targetDodgeMod !== 0 || targetParryMod !== 0 || cannotDodge)
+        ? `<div class="roll-defense-note">${techOpts.chatNote}</div>` : ""}
+    </div>` : "";
+
+  // Цели атаки запоминаются в карточке: Применить/Уклонение работают и без
+  // повторного выбора токена. Токен атакующего — для стороны брони техники.
+  const targetDocs        = [...(game.user?.targets ?? [])].map(t => t.document).filter(Boolean);
+  const attackerTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";
+  const targetLine        = targetDocs.length
+    ? `<div class="roll-target-line"><i class="fa-solid fa-crosshairs"></i> Цель: ${targetDocs.map(t => `<b>${esc(t.name)}</b>`).join(", ")}</div>` : "";
+
+  // Подвид урона из строки профиля («1d10 I(Cr)», «2d10 E(El)»): влияет на броню
+  // при применении (Cr — без Мягкой и ½ шлема, El — без Проводящей; стр. 42).
+  const dmgSubtype = (P?.damageSubtype || sys.damageSubtype || "") || dmgSubtypeTag
+    || ((String(ammoDmgType || "")).match(/\((Cr|Fr|El|Fl|Ls|Tx)\)/i) || [])[1] || "";
+
+  // Доп. попадания по Орде (стр. 54): Blast(X) +X, Flame +1, Power Field +1,
+  // Spray +Rng/5 (▼). Применяются, только если цель урона — Орда.
+  const hordeHits = (wProps.find(p => p.key === "blast")?.rating || 0)
+    + (wProps.some(p => p.key === "flame") ? 1 : 0)
+    + (wp.powerField ? 1 : 0)
+    + (wp.spray ? Math.floor((Number(sys.range) || 0) / 5) : 0);
+
+  // Кнопка применения урона (только если было попадание и есть урон)
+  const applyDmgButtons = (hit && damageRolls.length > 0) ? damageRolls.map((d, i) => {
+    const loc = locForHit(i);
+    return `<button class="wh-apply-dmg-btn" type="button"
+      data-damage="${d.total}"
+      data-penetration="${pen}"
+      data-damage-type="${ammoDmgType || effDmgType}"
+      data-hit-location="${loc}"
+      data-vehicle-side="${opts.vehicleSide || ""}"
+      data-weapon-name="${esc(item.name)}"
+      data-attacker="${esc(actor.name)}"
+      data-attacker-token="${attackerTokenUuid}"
+      data-felling="${wp.fellingRating}"
+      data-primitive="${wp.primitive ? 1 : 0}"
+      data-ignore-shield="${wp.ignoreShield ? 1 : 0}"
+      data-ignore-hand-shield="${wp.ignoreHandShield ? 1 : 0}"
+      data-warp-soak="${wp.warpSoak ? 1 : 0}"
+      data-lance="${wp.lance ? 1 : 0}"
+      data-power-field="${wp.powerField ? 1 : 0}"
+      data-melta="${wp.melta || wp.meltaShort ? 1 : 0}"
+      data-sanctified="${wp.sanctified ? 1 : 0}"
+      data-force="${forceBonus > 0 ? 1 : 0}"
+      data-extreme="${d.hasExtreme ? 1 : 0}"
+      data-extreme-level="${d.extremeLevel || 0}"
+      data-ignore-deflector="${(wp.sanctified || forceBonus > 0 || wp.warpSoak) ? 1 : 0}"
+      data-point-blank="${(isMelee || pointBlank) ? 1 : 0}"
+      data-devastating="${wp.devastatingRating || 0}"
+      data-horde-hits="${hordeHits}"
+      data-melee-size="${isMelee ? (Number(actor.system?.sizeTotal ?? actor.system?.size) || 0) : -99}"
+      data-ignore-dome="${techOpts.ignoreDome ? 1 : 0}"
+      data-cover="${isMelee ? 0 : (Number(opts.cover) || 0)}"
+      data-blast="${wProps.some(p => p.key === "blast") ? 1 : 0}"
+      data-helpless="${helplessAuto ? 1 : 0}"
+      data-crit-bonus="${tfx.critBonus || 0}"
+      data-stun-only="${techOpts.stunOnly ? 1 : 0}"
+      data-change-rating="${wp.changeRating || 0}"
+      data-bane-rating="${wp.baneRating || 0}"
+      data-distortion="${wp.distortionRating > 0 ? 1 : 0}"
+      data-subtype="${dmgSubtype}">
+      ${techOpts.stunOnly ? `Оглушение ${i + 1}: <b>${d.total}</b> → ${loc}` : `Применить урон ${i + 1}: <b>${d.total}</b> → ${loc}`}
+    </button>`;
+  }).join("") : "";
+
+  const applyDmgSection = applyDmgButtons ? `
+    <div class="roll-apply-dmg-section">
+      <div class="roll-section-head">Применить к цели <span class="roll-head-hint">— ${targetDocs.length ? "цель запомнена" : "выберите токен"}</span></div>
+      ${applyDmgButtons}
+      ${damageRolls.length > 1 ? `<button class="wh-apply-all-btn" type="button" data-tooltip="Все непробитые защитой попадания по очереди — к цели атаки">Применить всё (${damageRolls.length})</button>` : ""}
+      <button class="wh-auto-resolve-btn" type="button" data-tooltip="1 клик: цель автоматически выбирает лучшую защиту (если есть Реакции), бросает её и получает оставшийся урон со щитами и бронёй">⚡ Авто-резолв</button>
+    </div>` : "";
+
+  const hitCountNote  = hitsCount > 1 ? ` (${hitsCount} попадани${hitsCount < 5 ? "я" : "й"})` : "";
+  const meleeBaseLbl  = ({ melee: "Стандартная", careful: "Осторожная", charge: "Натиск", allout: "Полная", fullatk: "Полная", free: "Свободная" })[rofMode] || "Рукопашная";
+  const meleeSuffix   = opts.isLightning ? " · Молниеносная" : (opts.isSwift ? " · Быстрая" : "");
+  const modeLine      = isMelee ? `${meleeBaseLbl}${meleeSuffix}` : (rofMode === "throw" ? "Бросок" : rofLabel);
+  const grenadeFumble = (isGrenade && !isMelee && test.critFail)
+    ? `<div class="roll-allout-note">Критический Промах гранатой: она падает под ноги броску и взрывается!</div>` : "";
+  const outcomeHtml   = (hit
+    ? `<span class="roll-success">Попадание — ${deg} ${_degWord(deg)}${hitCountNote}</span>`
+    : `<span class="roll-failure">Промах — ${deg} ${_degWord(deg)}</span>`)
+    + (twinRoll ? `<div class="roll-threshold" style="font-size:0.85em;">Спаренное: броски ${roll.total} и ${twinRoll.total}${twinBoth ? " — оба успешны, +1 попадание" : ""}</div>` : "")
+    + testNotes(test)
+    + (helplessAuto ? `<div class="roll-threshold" style="font-size:0.85em;">Цель Беспомощна: попадание автоматическое, урон ×2 до Поглощения.</div>` : "");
+  const aimNote = aimTarget?.value
+    ? `<div class="roll-aim-note">Прицел: <b>${aimTarget.label.replace(/\s*\(.*\)/, "")}</b></div>`
+    : "";
+  const sbNote = addSb
+    ? `, S.b +${sbEff}${wp.mightySB ? " (Могучее ×2)" : wp.containedSB ? " (Сдержанное)" : ""}`
+    : "";
+  const taintedNote = (taintedAdd ? `, Порча +${taintedAdd}` : "")
+    + (bftbgBonus ? `, Кровь Богу Крови +${bftbgBonus}` : "")
+    + (talentBonusRolls.length ? `, ${talentBonusRolls.map(r => `${esc(r.formula)} +${r.total}`).join(", ")}` : "");
+  const damageSection = damageRolls.length > 0 ? `
+    <div class="roll-damage-section">
+      <div class="roll-section-head">Урон</div>
+      <div class="roll-damage-meta">${dtLabel} · Пробитие ${pen}${sbNote}${taintedNote}</div>
+      ${hitLines}
+    </div>` : "";
+
+  // Блок особых свойств и кнопки эффектов на цель
+  const wPropsBlock      = buildPropertyChatBlock(wProps);
+  const targetEffectBtns = buildTargetEffectButtons(wProps, { hit, netDamageKnown: false });
+
+  // Выжигание Души: для Психосилового оружия в руках псайкера при попадании
+  const soulBurnBtn = (hit && wp.forcePR && isPsyker) ? `
+    <div class="roll-wprop-effects">
+      <button class="wh-soulburn-btn" type="button" data-attacker-id="${actor.id}">
+        Выжигание Души (выберите токен цели)
+      </button>
+    </div>` : "";
+
+  // Перезарядка: пометить, что оружие требует подзарядки (Recharge или Максимальный режим)
+  let rechargeNote = "";
+  if ((wp.recharge || maximalOn) && !isMelee) {
+    await item.update({ "system.needsRecharge": true });
+    rechargeNote = `<div class="roll-allout-note">Перезарядка: следующий ход — подзарядка (стрелять можно раз в 2 хода).</div>`;
+  }
+  const maximalNote = maximalOn
+    ? `<div class="roll-allout-note">Максимальный режим: +1d10 урона, +2 Проб., Взрыв(2), ×2 расход, Перезарядка.</div>`
+    : "";
+
+  // Просмотр кубов (#7) — стандартные «коробочки» Foundry, разворачиваемые кликом
+  const renderedDice = (await Promise.all(allRolls.map(r => r.render()))).join("");
+  const diceDetails = `
+    <details class="roll-dice-details">
+      <summary>Показать кубы</summary>
+      ${renderedDice}
+    </details>`;
+
+  const messageData = applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `
+      <div class="wh-roll-result">
+        ${techniqueHtml}
+        ${aimingNote}
+        ${ammoInfoHtml}
+        <div class="roll-header">${esc(item.name)}</div>
+        ${opts.attackNote
+          ? `<details class="roll-collapsible roll-note-collapsible">
+               <summary class="roll-section-head"><span class="roll-sum-title">Хват и приёмы</span></summary>
+               <div class="roll-threshold" style="font-size:0.82em;">${opts.attackNote}</div>
+             </details>`
+          : ""}
+        ${wPropsBlock}
+        ${buildQualityChatBlock(item)}
+        ${isSplinter(sys) ? splinterReminders() : ""}
+        <div class="roll-statline">
+          <span class="roll-stat"><label>Порог</label><b>${threshold}</b></span>
+          <span class="roll-stat"><label>Режим</label><b>${modeLine}</b></span>
+          <span class="roll-stat"><label>Бросок</label><b>${rv}</b></span>
+        </div>
+        <div class="roll-outcome">${outcomeHtml}</div>
+        ${targetLine}
+        ${hit && hitsCount > 0
+          ? `<div class="roll-location">Место попадания: <b>${hitLocLabel}</b> (${locRoll})</div>`
+          : ""}
+        ${aimNote}
+        ${damageSection}
+        ${maximalNote}
+        ${offNote ? `<div class="roll-wprop-note">${offNote}</div>` : ""}
+        ${tfx.notes.length ? `<div class="roll-wprop-note">Таланты: ${tfx.notes.join(" · ")}</div>` : ""}
+        ${corNotes}
+        ${band ? `<div class="roll-wprop-note">Дистанция: ${band.label}${band.dice ? ` (+${band.dice}d10 урона)` : ""}${band.dmg ? ` (+${band.dmg} урона)` : ""}${band.pen ? ` (+${band.pen} Проб.)` : ""}</div>` : ""}
+        ${wp.devastatingRating ? `<div class="roll-wprop-note">Опустошительное (${wp.devastatingRating}): по Орде +${wp.devastatingRating} урона в Магнитуду</div>` : ""}
+        ${wp.wreckerRating ? `<div class="roll-wprop-note">Крушитель (${wp.wreckerRating}): +${wp.wreckerRating}d10 по земле/камню/рокриту/стеклу, AP таких укрытий вдвое меньше</div>` : ""}
+        ${wp.ordnance ? `<div class="roll-wprop-note">Артиллерия: все прочие атаки стрелка до начала его следующего Хода получают ${wp.otherAttacksMod}</div>` : ""}
+        ${suppressionHtml}
+        ${sprayJamHtml}
+        ${grenadeFumble}
+        ${allOutNote}
+        ${rechargeNote}
+        ${diceDetails}
+        ${defenseButtons}
+        ${applyDmgSection}
+        ${soulBurnBtn}
+        ${targetEffectBtns}
+      </div>`,
+    rolls: allRolls,
+    sound: CONFIG.sounds.dice
+  }, rollMode);
+
+  // Сохраняем контекст атаки, чтобы переброс/+10 за Очко Судьбы могли
+  // повторить именно эту атаку целиком (с местом попадания, уроном, защитой).
+  const { forcedRoll, ...storedOpts } = opts;
+  messageData.flags = foundry.utils.mergeObject(messageData.flags || {}, {
+    "warhammer-dbc": {
+      attack: {
+        actorId: actor.id, itemId: item.id, charKey,
+        threshold, rofMode, aimTarget: aimTarget ?? null, opts: storedOpts
+      },
+      targets: targetDocs.map(t => t.uuid)
+    }
+  });
+
+  await ChatMessage.create(messageData);
+}

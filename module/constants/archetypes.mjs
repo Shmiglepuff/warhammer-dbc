@@ -1,0 +1,566 @@
+// module/constants/archetypes.mjs
+//
+// Архетипы для Мастера создания. race — к какой расе/группе относится
+// ("astartes" | "human"; далее добавим "mechanicus", "psyker" и др.).
+// charBonus — бонусные характеристики (для людских архетипов). skills/talents/
+// gear — текст (с выборами «или»); wounds — формула стартовых Ран.
+// trait — особый архетипный Трейт. Применение — Мастером создания.
+
+export const ARCHETYPES = {
+
+  // ═══════════════════════════ КОСМОДЕСАНТНИКИ ════════════════════════════
+  champion: {
+    name: "Чемпион", race: "astartes", wounds: "15+1d5", charBonus: {},
+    skills:  "Command, Scholastic Lore (любой 1), Charm или Deceive, Intimidate или Scrutiny",
+    talents: "Iron Discipline или Protege, Air of Authority или Disturbing Voice, Minion (Низший, Человек) или Sure Strike",
+    gear:    "L. Power Weapon (до R3, Good.Q)",
+    trait: { name: "Inspiring Presence / Вдохновляющее Присутствие",
+      benefit: "Может позволять союзникам/подчинённым в пределах видимости использовать его Очки Бесчестья; переданное очко даёт другому персонажу переброс теста." },
+    desc: "Один из отрядных лидеров легиона."
+  },
+  raptor: {
+    name: "Раптор", race: "astartes", wounds: "15+1d5", charBonus: {},
+    skills:  "Acrobatics или Stealth, Intimidate или Survival, Operate (Aeronautica) +10",
+    talents: "Two Weapon Wielder (Melee), Two Weapon Wielder (Ranged), Raptor или Reaper",
+    gear:    "2× L. Chain Weapon (до R1), Jump Pack (Raptor pattern), 6× L. Frag Grenades",
+    trait: { name: "Sky Predator / Хищник Небес",
+      benefit: "В Ход, когда Раптор совершает Натиск с полёта, может заменить до 2 кубиков урона от рукопашных атак Успехами на попадание." },
+    desc: "Один из воздушных штурмовиков легиона."
+  },
+  chosen: {
+    name: "Избранный", race: "astartes", wounds: "16+1d5", charBonus: {},
+    skills:  "Intimidate или Security, Stealth или Common Lore (War) +10, Dodge +10 или Parry +10",
+    talents: "Lightning Reflexes, Leap Up или Rapid Reload, Disarm или Double Tap, Sure Strike или Deadeye Shot",
+    gear:    "L. Chain Weapon (до R1) или L. Flamer, L. Meltagun или L. Plasmagun",
+    trait: { name: "Cold Killer / Хладнокровный Убийца",
+      benefit: "При нанесении Экстремального Урона бросает d5 на Критический Результат 2 раза и выбирает один из результатов." },
+    desc: "Элитный оружейный специалист легиона."
+  },
+  executioner: {
+    name: "Палач", race: "astartes", wounds: "17+1d5", charBonus: {},
+    skills:  "Intimidate или Scrutiny, Acrobatics или Athletics +10, Dodge +10 или Parry +10",
+    talents: "Blade Reader или Disarm, Berserk Charge или Flesh Render, Counter Attack или Swift Attack",
+    gear:    "L. Chain Weapon (до R1, Best.Q) или L. Power Weapon (до R3), 3 модификации для оружия (до R3)",
+    trait: { name: "Single Combat / Бой Один На Один",
+      benefit: "Против одного противника без союзников: +1 Успех на успешные тесты WS, S и A; Unnatural Characteristic на встречные WS; правило «ничьей» при проигрыше не применяется." },
+    desc: "Мастер-дуэлянт легиона."
+  },
+  seeker: {
+    name: "Искатель", race: "astartes", wounds: "16+1d5", charBonus: {},
+    skills:  "Security или Tech-Use, Acrobatics или Stealth, Awareness +10 или Dodge +10",
+    talents: "Deadeye Shot, Rapid Reload, Chamber In или Trick Shooter, Covering Fire или Hip Shooting",
+    gear:    "L. Combi-Bolter / L. Storm Bolter / L. Stalker Bolter / Atrox Bolt Rifle; +Ammo Selector, 4 магазина болтов до R2 и 2 до R3; L. Combi-Flamer (Best.Q) / L. Combi-Melta (Good.Q) / L. Combi-Plasma / L. Auxiliary Grenade Launcher (Best.Q)",
+    trait: { name: "Bolter Virtuoso / Болтерный Виртуоз",
+      benefit: "Всё болт-оружие в руках Искателя получает ещё один дополнительный кубик на урон и отбрасывает один с наименьшим результатом, даже на альтернативных профилях (приклад, штык, из подствольника и т.д.)." },
+    desc: "Ветеран-стрелок легиона."
+  },
+  havoc: {
+    name: "Хавок", race: "astartes", wounds: "16+1d5", charBonus: {},
+    skills:  "Tech-Use, Stealth или Trade (Weaponsmith) +10, Awareness +10 или Dodge +10",
+    talents: "Rapid Reload, Technical Knock, Hip Shooting или Saturation Fire",
+    gear:    "L. Heavy Bolter / L. Plasma Cannon / L. Multimelta / L. Autocannon, Backpack Feed или Heavy Power Cable",
+    trait: { name: "Fire Point / Огневая Точка",
+      benefit: "Потратив Очко Бесчестия на переброс стрелковой атаки, может перебрасывать все стрелковые атаки, пока не сдвинется с места (кроме Отскока), не заляжет или не будет сбит с ног. Может перебрасывать стрельбу из тяжёлого оружия даже с покровительством Нургла." },
+    desc: "Специалист по тяжёлому оружию легиона."
+  },
+  apothecary: {
+    name: "Апотекарий", race: "astartes", wounds: "15+1d5", charBonus: {},
+    skills:  "For. Lore (Astartes Implants), Trade (Chymist), Athletics +10, Medicae +10",
+    talents: "Frontline Medic, Restitching, Sure Strike, Fast Stitches или Precise Blow",
+    gear:    "L. Chain Weapon (до R1), Narthecium (Good.Q), 20 доз Химии до R1",
+    trait: { name: "Legion Surgery / Хирургия Легиона",
+      benefit: "Провалив любой тест на лечение или работу с геносеменем, может потратить Очко Бесчестия, чтобы автоматически пройти его с 1 Успехом. Если Первой помощью поднял Раны десантника в Замедленной Анимации хотя бы до −7, может потратить 1 Очко Бесчестия, чтобы пробудить его из анабиоза." },
+    desc: "Боевой медик легиона."
+  },
+  outcast: {
+    name: "Изгой", race: "astartes", wounds: "17+1d5", charBonus: {},
+    skills:  "Survival +10, Acrobatics или Stealth, Commerce или Security",
+    talents: "Blind Fighting или Wallop, Catfall или Iron Jaw, Combat Master или Hunker Down, Breacher или Hip Shooting",
+    gear:    "L. Chain Weapon (до R1) или L. Shotgun, 8 L. Гранат или Бомб до R2, Chameleoline Cloak (Good.Q) или L. Boarding Shield (Good.Q)",
+    trait: { name: "Scrounge / Наскрести",
+      benefit: "Тратит смену работы и Очко Бесчестия, чтобы добыть 2d10 расходных материалов (магазинов боеприпасов, гранат, химии и т.п.) до R1." },
+    desc: "Одинокий волк без банды и дома."
+  },
+  techmarine: {
+    name: "Технодесантник", race: "astartes", wounds: "17+1d5", charBonus: {},
+    skills:  "Linguistics (Binary Cant), For. Lore (Mechanicus), Trade (Armourer, Weaponsmith), Tech-Use +10",
+    talents: "500хр на Техночудеса, Blessing of Steel, Mechadendrite Use (Weapon, Utility)",
+    gear:    "Mechanicum Implants, L. Power Weapon (до R3, Good.Q), 1 Мехадендрит (R3 или R2 Good.Q), Combi-Tool (Good.Q)",
+    grantsImplants: true, isTechpriest: true,
+    trait: { name: "Emergency Maintenance / Экстренное Обслуживание",
+      benefit: "Тратит Очко Бесчестья и полное действие, чтобы починить повреждения оружия/брони/снаряжения Легиона (обычно требующие 1 смены работы)." },
+    desc: "Тех-адепт и мастер машин легиона."
+  },
+  sorcerer: {
+    name: "Чародей", race: "astartes", wounds: "15+1d5", charBonus: {},
+    skills:  "Psyniscience, Schol. Lore (Occult), Deceive или Scrutiny, For. Lore (Warp, Daemons and Psykers)",
+    talents: "Psy Rating (×2), 500хр на Психосилы, Meditation или Warp Sense",
+    gear:    "L. Bolt Pistol, L. Force Weapon (до R4)",
+    isPsyker: true, psykerClass: "bound", startCor: 1,
+    trait: { name: "Sorcerer / Чародей",
+      benefit: "Получает Трейт Psyker с PR2 и +1 Cor. В расчёте психической силы считается Связанным." },
+    desc: "Боевой псайкер легиона."
+  },
+
+  // ═══════════════════════════════ ЛЮДИ ═══════════════════════════════════
+  apostate: {
+    name: "Отступник", race: "human", wounds: "9+1d5", charBonus: { fel: 5, int: 2 },
+    skills:  "Linguistics (High Gothic, True Tongue), Awareness, Charm, Command, Deceive, Inquiry, Scrutiny, Schol. Lore (любые 3), Forbidden Lore (любые 3), Dodge или Parry, Interrogate или Sleight of Hand, Intimidate или Commerce, Security/Stealth/Logic, Charm+10 или Deceive+10, Command+10 или Inquiry+10",
+    talents: "Air of Authority, Hatred (любые 2), Peer (любые 2), Cover Up (суммарно на 10 Inf без траты Inf), Total Recall, Unshakeable Will, Weapon Training (любые 3), Clues From the Crowd/Light Sleeper/Unremarkable, Disturbing Voice/Field Execution/Radiant Presence, Decadence/Polyglot/Mimic, Inspire Wrath/Iron Discipline/Minion (Средний)",
+    gear:    "Autopistol (Best.Q)/Laspistol (Good.Q)/Blast Pistol, Chain Weapon (до R1, Good.Q)/Power Weapon (до R2), Full Flak Armour/Mesh Armour, Cogitator (Best.Q)/Loud Hailer (Best.Q)/Hololith (Good.Q), Disguise Kit (Best.Q)/Torture Tools (Best.Q)/Unholy Tomes",
+    trait: { name: "Serpent's Tongue / Змеиный Язык",
+      benefit: "При провале социального/командного/допроса теста может потратить Очко Бесчестья, чтобы вместо этого преуспеть на 1 Успех. Игнорирует требования по Inf для Миньонов-людей." },
+    desc: "Знания, связи и навыки решают задачи словом, а не насилием."
+  },
+  heresiarch: {
+    name: "Ересиарх", race: "human", wounds: "9+1d5", charBonus: { int: 5, wp: 2 },
+    skills:  "Linguistics (Battle Cant, True Tongue), Awareness, Charm, Command+10, Deceive+10, Inquiry, Scrutiny, Schol. Lore (Occult)+10, For. Lore (Heresy, Warp)+10, For. Lore (Daemons)+20, Dodge или Parry, Interrogate или Intimidate, Inquiry+10 или Scrutiny+10",
+    talents: "Erudite Infernal, Hatred (Ecclesiarchy), Jaded, Peer (Daemons), Total Recall, Melee Training (любые 2), Weapon Training (любые 3), Scapegoat, Unholy Devotion, Minion (Высший, Демон), Foresight/Rite Puzzler/Wisdom of the Ancients",
+    gear:    "Autopistol (Good.Q)/Laspistol, Runic Weapon (Прим., Best.Q)/Sacrificial Athame, Full Flak Armour (Good.Q)/Light Carapace, 1 Мистическое Снаряжение или Инструмент (до R3), 2× Unholy Tomes (на разные темы), Записи Ритуалов на суммарную Редкость 11 (не выше R3 каждый)",
+    trait: { name: "Cult Leader / Лидер Культа",
+      benefit: "Имеет фанатичный культ: добровольные жертвы для ритуалов и ассистенты с нужными Навыками на +10 (восстановить культ — Очко Бесчестия и день работы). В тестах ритуалов может использовать I вместо W или W вместо I, а при «правильной» характеристике получает Преимущество. Игнорирует требования по Inf для Миньонов-демонов." },
+    desc: "Лидер собственного культа, опытный оккультист."
+  },
+  renegade: {
+    name: "Ренегат", race: "human", wounds: "10+1d5", charBonus: { bs: 5, ws: 2 },
+    skills:  "Athletics, Awareness, Dodge, Parry, Common Lore (War)+10, Schol. Lore (Tactica Imperialis), Operate (Surface), Command или Intimidate, Survival или Stealth, Tech-Use или Medicae, Dodge+10 или Parry+10",
+    talents: "Jaded, Quick Draw, Rapid Reload, Weapon Training (любые 6), Catfall/Combat Sense, Chamber In/Double Tap/Trick Shooter, Sure Strike/Deadeye Shot/Marksman, Double Team/Disarm/Takedown, Two Weapon Wielder (любой 1)/Hip Shooting, Bayonet Charge/Covering Fire, Dragoon/Tracking Aim",
+    gear:    "Lasgun (Best.Q)/Bolter (Good.Q)/Plasma Gun/Heavy Flamer, Combi-Flamer/Auxiliary Grenade Launcher/Long-Las, Laspistol (Best.Q)/Bolt Pistol (Good.Q), Chain Weapon (до R1, Good.Q)/Power Weapon (до R2), 6 модификаций для оружия (до R2), Tempestus Carapace (Good.Q)/Xeno Mesh + Cameleoline Cloak, 4 модификации для брони (до R2), Rebreather (Best.Q)/Magnoculars (Best.Q)/Stummer, Medkit (Best.Q)/Recoil Glove (Good.Q)/Vox Caster",
+    trait: { name: "Adroit / Искусный",
+      benefit: "Выбирает одну Характеристику (кроме Inf и Cor): все успешные тесты на неё (в т.ч. навыки через неё) получают +1 Успех." },
+    desc: "Опытный профессиональный солдат — павший штурмовик или элитный боец армий Хаоса."
+  },
+  pirate: {
+    name: "Пират", race: "human", wounds: "10+1d5", charBonus: { ws: 5, bs: 2 },
+    skills:  "Acrobatics, Awareness, Dodge+10, Parry, Stealth, Common Lore (Imperial Fleet, Tech), Operate (Aeronautica), Commerce или Intimidate, Interrogate или Security, Trade (Technomat, Voidfarer), Awareness+10 или Parry+10",
+    talents: "Ambidextrous, Jaded, Quick Draw, Two Weapon Wielder (Melee, Ranged), Melee Training (любые 3), Weapon Training (любые 4), Lightning Reflexes/Drop and Roll, Catfall/Pirouette, Blind Fighting/Steady Footwork/Street Fighting, Double Team/Disarm/Takedown, Close Quarters/Plasma Expertise/Wallop, Gun Guard/Sideblade/Knife Fighter",
+    gear:    "Vox-Legi Shotgun (+Pistol Grip)/Bolt Revolver/Plasma Pistol, Chain Weapon (до R1, Good.Q)/Power Weapon (до R2), Shock Weapon/Snare Gun (Good.Q)/Webber, 6 модификаций для оружия (до R2), Xeno Mesh (+Void) + Void Suit Helmet, 3 модификации для брони (до R2), Recoil Glove (Best.Q)/Mag-Boots (Good.Q)/Gravchute, Rebreather (Best.Q)/Photo-Visor (Best.Q)/Chem Injector (Good.Q)",
+    trait: { name: "Take Everything / Забирай Всё",
+      benefit: "Преимущество на все тесты поиска/оценки трофеев. Несёт предметы до своего веса Ношения независимо от разгрузки (всё считается на удобных разгрузках)." },
+    desc: "Заработал навыки и славу на борту корабля — Имперский Флот, Вольный Торговец или банда Хаоса."
+  },
+  savage: {
+    name: "Дикарь", race: "human", wounds: "11+1d5", charBonus: { t: 5, s: 2 },
+    skills:  "Acrobatics, Athletics, Awareness, Dodge, Navigation (Surface)+10, Parry+10, Survival+10, Schol. Lore (Beasts), Command/Commerce/Intimidate, Interrogate или Scrutiny, Stealth или Sleight of Hand, Awareness+10 или Athletics+10",
+    talents: "Frenzy, Heightened Senses (любые 2), Quick Draw, Skilled Rider, Battle Rage, Resistance (любые 2), Melee Training (любые 4), Weapon Training (любые 3), Catfall/Iron Jaw, Defensive Rider/Trot, Blind Fighting/Bodyguard/Steady Footwork, Disarm/Takedown/Sure Strike, Double Team/High Guard/Unarmed Warrior, Cleave/Tenacity/Wrestler",
+    gear:    "3 стандартных Примитивных рукопашных или стрелковых оружия (Best.Q), 6 Throwing Knife (+Mono)/6 Throwing Axe (+Mono), Chain Weapon (до R1, Good.Q)/Power Weapon (до R2), 9 модификаций для оружия (до R2), Xeno Hides (+Jack Chains, Best.Q) + Carapace Helm, Скакун до R1 и набор брони до R1 (базово)",
+    trait: { name: "Survivor / Выживальщик",
+      benefit: "При провале не-атакующего теста S/T/A/P может потратить Очко Бесчестья — вместо этого преуспеть на 1 Успех. Игнорирует требования по Inf для Миньонов-зверей." },
+    desc: "Мастер выживания вне цивилизации — джунгли миров смерти или токсичные пустоши."
+  },
+  noble: {
+    name: "Благородный", race: "human", wounds: "11+1d5", charBonus: { ag: 5, fel: 2 },
+    skills:  "Linguistics (High Gothic), Acrobatics, Athletics, Awareness, Charm, Dodge+10, Parry+10, Schol. Lore (Heraldry), Command или Intimidate, Logic или Tech-Use, Stealth или Survival, Acrobatics+10 или Athletics+10",
+    talents: "Flip, Peer (Nobility), Quick Draw, Sure Strike, Deflect Shot, Swift Attack, Melee Training (любые 3), Weapon Training (любые 4), Ambidextrous/Leap Up, Catfall/Pirouette, Minion (Низший, Человек)/Radiant Presence, Blind Fighting/Decadence/Jaded, Exotic Weapon Training (1 любое)/Takedown/Disarm, Counter Attack/Precise Blow/Two Weapon Wielder (Melee)",
+    gear:    "2 любых рукопашных оружия R1 (Best.Q)/R2 (Good.Q)/R3, Hotshot Pistol (Best.Q)/Orthlak Duel Revolver (Good.Q)/Needler Pistol, Digital Laser (Good.Q)/Digital Plasma/Digital Needler, 9 модификаций для оружия (до R3), Tempestus Carapace (Best.Q)/Light Power Armour (Good.Q), 5 модификаций или Систем для брони (до R3)",
+    trait: { name: "Noble Eugenics / Благородная Евгеника",
+      benefit: "Выбирает 2 Характеристики — они становятся дружественными в плане продвижений и остаются такими, независимо от Покровительства." },
+    desc: "Из рода Имперских или Хаоситских аристократов, Рыцарского дома или династии Вольного Торговца."
+  },
+
+  // ═══════════════════════════════ МЕХАНИКУС ══════════════════════════════
+  skitarii: {
+    name: "Скитарий", race: "mechanicus", wounds: "11+1d5", charBonus: { per: 5, t: 2 },
+    grantsWarPlate: true,
+    skills:  "Linguistics (Binary Cant), Athletics, Awareness+10, Dodge, Parry, Tech-Use, Common Lore (War, Tech), Operate (Aeronautica, Surface), Command или Intimidate, Security или Stealth, Dodge+10 или Parry+10",
+    talents: "Combat Sense, Cold Hearted, Jaded, Quick Draw, Rapid Reload, Melee Training (любые 2), Weapon Training (любые 3), Exotic Weapon Training (любые 3), Ambidextrous/Technical Knock, Bodyguard/Disarm/Double Team, Die Hard/Iron Jaw/Orthoproxy, Sure Strike/Deadeye Shot/Marksman, Two Weapon Wielder (любой 1)/Scanning Advance, Reposition/Hunker Down",
+    gear:    "Radium Carbine (Best.Q)/Galvanic Rifle (Best.Q)/Arc Rifle, Radium Pistol (Best.Q)/Flechette Blaster (Good.Q)/Phosphor Pistol, Taser Goad (Good.Q)/Transonic Blade (Good.Q)/Power Weapon (до R2), 7 модификаций для оружия (до R2), Skitarii War Plate (нельзя поменять), 2 Модуля Кибернетики Скитария (R1 Good.Q или R2), +1 к Качеству 3 предметов",
+    trait: { name: "Data Acquisition / Получение Данных",
+      benefit: "Преимущество на тесты Awareness. Коды командования для Боевых Лат Скитария не работают на него." },
+    desc: "Техно-страж Механикума, выравнившийся на цифровых путях своих господ."
+  },
+  heretek: {
+    name: "Техножрец", race: "mechanicus", wounds: "12+1d5", charBonus: { int: 5, t: 2 },
+    grantsImplants: true, isTechpriest: true,
+    skills:  "Linguistics (Binary Cant), Logic, Tech-Use+10, Awareness или Medicae, Dodge или Parry, Commerce или Security, Com. Lore (Tech)+20, For. Lore (Mechanicum)+10, For. Lore (Archeotech/Xenos/Warp), Schol. Lore (Chymistry/Numerology), Trade (Armourer, Weaponsmith), Trade (Engineer/Chymist)",
+    talents: "750хр на Техночудеса, Die Hard, Technical Knock, Weapon Training (любые 4), Exotic Weapon Training (любое 1), Mechadendrite Use (Weapon, Utility), Apocrypha Coil/Virtual Memory, Meditation/Total Recall, Armour-Monger/Weapon-Tech, Minion (Низший, Машина)/Cold Hearted",
+    gear:    "Hotshot Pistol (Good.Q)/Bolt Pistol/Phosphor Blast Pistol, Poleaxe (Best.Q +Mono)/Power Axe/Arc Maul, Enforcer Carapace + Vulcanized Cloak, 4 Бионики/Кибернетики (до R2 Good.Q или до R1 Best.Q), 3 Кибернетики Механикум (до R2), 2 Мехадендрита (R3/R2 Good.Q/R1 Best.Q), Cogitator (Best.Q) + Retinal Display, Combi-Tool (Good.Q)",
+    trait: { name: "Master of Machines / Повелитель Машин",
+      benefit: "Игнорирует требования по Inf для Миньонов-машин." },
+    desc: "Жрец Бога-Машины: предатель и беглец из Адептус Механикус, либо адепт Тёмных Механикус Хаоса."
+  },
+
+  // ════════════════════════════════ ПСАЙКЕРЫ ══════════════════════════════
+  witch: {
+    name: "Ведьма", race: "human", wounds: "8+1d5", charBonus: { wp: 5, per: 2 },
+    isPsyker: true, psykerClass: "unbound", startCor: "1d5",
+    skills:  "Awareness, Psyniscience, For. Lore (Warp, Daemons and Psykers), Deceive или Intimidate, Dodge или Parry",
+    talents: "Psy Rating (×3), 1000хр на Психосилы, Jaded, Warp Sense, Weapon Training (Primary), Weapon Training (Las/SP/Shock), Child of the Warp или Sacrifice",
+    gear:    "Laspistol/Stub Revolver, Sword (Good.Q)/Neural Whip, Knife (+Mono), Flak Uniform + Flak Vest, Psy-focus",
+    trait: { name: "Chaos Psyker / Псайкер Хаоса",
+      benefit: "Получает Трейт Psyker с PR3 и +1d5 Cor. В расчёте психической силы считается Несвязанным." },
+    desc: "Свободный псайкер, развивший дары без Имперского Санкционирования."
+  },
+  renegadePsyker: {
+    name: "Псайкер", race: "human", wounds: "7+1d5", charBonus: { wp: 10, int: -3 },
+    isPsyker: true, psykerClass: "bound", startCor: 1,
+    skills:  "Awareness, Psyniscience+10, Scrutiny, Schol. Lore (Occult), For. Lore (Warp, Daemons and Psykers)+10, Dodge или Parry",
+    talents: "Psy Rating (×2), 1000хр на Психосилы, Jaded, Warp Sense, Weapon Training (Primary), Resistance (Psychic Powers), Strong Minded или Warp Whisper",
+    gear:    "Force Staff, Knife (+Mono), Flak Uniform",
+    trait: { name: "Imperial Sanctioning / Имперское Санкционирование",
+      benefit: "Получает Трейт Psyker с PR2 и +1 Cor. Считается Связанным. Тратя Очко Бесчестия на переброс Феномена, может бесплатно перебросить и вызванный им Прорыв. Начинает со случайным неизлечимым ментальным расстройством (тяжесть не ниже −2)." },
+    desc: "Беглец, переживший ужасы Имперского Санкционирования, сохранив рассудок."
+  },
+  numen: {
+    name: "Нумен", race: "human", wounds: "10+1d5", charBonus: {},
+    charChoice: "+5 к одной Характеристике и +2 к другой (по выбору)",
+    skills:  "Awareness, Dodge, Parry, Common Lore (любые 2), Schol. Lore (любые 2), For. Lore (любые 2), Acrobatics или Athletics, Charm или Intimidate, Medicae или Tech-Use, Stealth или Security",
+    talents: "Jaded, 12 Талантов 1 уровня, 2 Таланта 2 уровня",
+    gear:    "2 любых рукопашных оружия R0(Best.Q)/R1(Good.Q)/R2, 1 любое стрелковое R0(Best.Q)/R1(Good.Q)/R2, Полный комплект брони R0(Best.Q)/R1(Good.Q)/R2, 6 модификаций для оружия (до R2), 3 модификации для брони (до R2)",
+    trait: { name: "Divinely Gifted / Божественно Одарённый",
+      benefit: "Выбирает 1 дополнительную мутацию/субмутацию (кроме Доспеха Богов и Знания Веков). На покровительстве Бога может вместо этого выбрать 1 Дар. + Fated Path: при создании выбирает один Элитный Архетип — не обязан сюжетно обосновывать продвижения к нему (учителя и материалы сами появляются, ГМ идёт навстречу); получает на него скидку 1000 xp, всегда берёт по базовой цене, и он не увеличивает цену других Элитных Архетипов." },
+    desc: "У Богов на вас большие планы — и они не спрашивают согласия."
+  },
+
+  // ═══════════════════════ АЗУРИАНЕ — ОТСТУПНИКИ ═══════════════════════════
+  aelEshairr: {
+    name: "Эшаирр (Рейнджер)", race: "azuriane", group: "Отступники",
+    wounds: "10+1d5",
+    skills: "Athletics+10, Awareness+10, Common Lore (War)+10, Forbidden Lore (любые 2), Medicae+10, Scholastic Lore (любые 2), Stealth+10, Tech-Use, Trade (Armourer) или Trade (Weaponsmith)",
+    talents: "Deadeye Shot, Tracking Aim, Marksman, Melee Training (любые 3), Quick Draw, Rapid Reload, Weapon Training (любые 5), Sharpshooter или Covering Fire или Tank Hunter",
+    gear: "Shuriken Pistol (Best.Q) или Twin Shuriken Pistol (Good.Q) или Monofilament Pistol (Good.Q) или Star Pistol; Chain Weapon (до R1, Good.Q) или Power Weapon (до R2); Eldar Lasgun (Best.Q, +2 мода до R2) или Ranger Rifle (Good.Q); Eldar Raider Armor (Good.Q) или Ranger Mesh Armor; Runes of Deception (Good.Q) или Runes of Fleetness (Good.Q) или Spectral Wings; Medkit (Best.Q); Disguise Kit (Best.Q) или Cogitator (Best.Q) или Hololith (Best.Q)",
+    charBonus: { bs: 5 }, charChoice: "+2 к одной Характеристике (на выбор)",
+    infRoll: "3d5+10", requiredPath: "Путь Изгоя",
+    trait: { name: "Preferred Strike / Предпочтительный Удар",
+      benefit: "Доп. куб урона для переброса за каждый −10 от Сочленений цели (макс 3). Талант-снижение штрафа не уменьшает кубы. До ½ P.b раз/битву. Только Винтовка+." },
+    desc: "Виртуоз дальнего боя, мастер своей винтовки."
+  },
+  aelAnherit: {
+    name: "Анхерит (Наёмник)", race: "azuriane", group: "Отступники",
+    wounds: "10+1d5",
+    skills: "Athletics+10, Charm+10, Forbidden Lore (любые 2)+10, Medicae, Parry, Scholastic Lore (любые 2), Stealth+10, Tech-Use, Medicae+10 или Parry+10",
+    talents: "Melee Training (любые 4), Quick Draw, Rapid Reload, Weapon Training (любые 5), Peer (любой 1), Double Team или Disarm или Takedown, Sure Strike или Deadeye Shot или Marksman, Two Weapon Wielder (любой 1) или Hip Shooting",
+    gear: "Любое человеческое оружие до R2 (не Legion); Shuriken Pistol (Best.Q) или Twin Shuriken Pistol (Good.Q); Chain Weapon (до R1, Good.Q) или Power Weapon (до R2); Shuriken Catapult (Best.Q) или Monofilament Rifle (Good.Q) или Dragon's Breath Flamer (Good.Q) или Lasblaster; Eldar Raider Armor (Best.Q) или Eldar Void Armor; 1 Руна до R1 (Good.Q) или 1 Руна до R2; Medkit (Best.Q) или Photo-Visor (Best.Q) и Preysense Visor (Best.Q) или Spectral Wings",
+    charBonus: { fel: 3 }, charChoice: "+3 к WS или BS (на выбор)",
+    infRoll: "3d5+16", requiredPath: "Путь Изгоя",
+    trait: { name: "Adaptive Xenos / Адаптивный Ксенос",
+      benefit: "В людском облике (шлем/капюшон + не-эльдарская броня/плащ >70%) и на Низком Готике — нет штрафов на общение с людьми. Не докупает владение имперским оружием при наличии эльдарского аналога; не повышает редкость имперского снаряжения и пользуется без подгонки (кроме бионики/аугментики/силовой брони)." },
+    desc: "Эльдар, привыкший к людским армиям."
+  },
+  aelAnrathe: {
+    name: "Анратхе (Корсар)", race: "azuriane", group: "Отступники",
+    wounds: "10+1d5",
+    skills: "Awareness+10, Dodge+10, Parry, Forbidden Lore (любые 2), Operate (Aeronautica), Scholastic Lore (любое 1), Trade (Technomat), Trade (Voidfarer), Tech-Use, Commerce или Intimidate, Navigation (Stellar) или Parry+10",
+    talents: "Ambidextrous, Quick Draw, Two Weapon Wielder (Melee, Ranged), Melee Training (любые 4), Weapon Training (любые 4), Pirouette, Close Quarters или Plasma Expertise или Wallop, Gun Guard или Sideblade или Knife Fighter",
+    gear: "Shuriken Pistol (Best.Q) или Star Pistol; Chain Weapon (до R1, Good.Q) или Power Weapon (до R2); Shuriken Catapult (Best.Q) или Swooping Hawk Lasblaster (Good.Q) или Cloudsweeper или Lasblaster; Eldar Void Armor (Good.Q) или Броня до R2 (Good.Q) или Броня до R1 (Best.Q); Spectral Wings или Corsair Jet Pack (Best.Q); Chem Injector (Good.Q) или Medkit (Best.Q) или 10 Химии до R1",
+    charBonus: { t: 5 }, charChoice: "+3 к WS или BS (на выбор)",
+    infRoll: "3d5+10", requiredPath: "Путь Изгоя или Путь Мореплавателя",
+    trait: { name: "Bragging Wealth / Бахвальное Богатство",
+      benefit: "+15 на оценку ценности, поиск трофеев и взлом замков. При провале поиска ценностей — находит 1d5+1 расходников. До I.b вещей всегда в Удобной разгрузке; их можно доставать/возвращать 3 раза/битву за Свободное действие. Только эльдарское снаряжение и предметы с Compact, не Тяжёлое." },
+    desc: "Корсар, кичащийся своим богатством."
+  },
+  aelBrathai: {
+    name: "Братхай (Дипломат)", race: "azuriane", group: "Отступники",
+    wounds: "9+1d5",
+    skills: "Charm+10, Commerce, Command+10, Inquiry, Intimidate, Scrutiny, Deceive+10, Forbidden Lore (любые 2), Commerce+10 или Inquiry+10, Intimidate+10 или Scrutiny+10",
+    talents: "Clues from the Crowds, Cold Hearted, Peer (любые 3), Radiant Presence, Rancor, Iron Discipline, Polyglot или Mimic или Camaraderie, Unremarkable или Cover Up",
+    gear: "Shuriken Pistol (Good.Q) или Twin Shuriken Pistol; Chain Weapon (до R1, Best.Q) или Power Weapon (до R2, Good.Q); Shuriken Weapon (до R1, Good.Q) или Eldar Las Weapon (до R1) или Monofilament Weapon (до R1); Eldar Raider Armor (Best.Q) или Eldar Void Armor; Cogitator (Best.Q) или Loud Hailer (Best.Q); Disguise Kit (Good.Q)",
+    charBonus: { fel: 5 }, charChoice: "+2 к одной Характеристике (на выбор)",
+    infRoll: "3d5+13", requiredPath: "Путь Изгоя или Путь Дипломата",
+    trait: { name: "Lying Speech Of A Liar / Лживые Речи Лжеца",
+      benefit: "Преимущество на соц. тесты, пока собеседник не знает, что он эльдар (или относится нейтрально/положительно). Может «обращать» броски Deceive (менять местами десятки/единицы). Провал Deceive/Scrutiny против него даёт ему +1 успех на соц. тесты против этого существа на неделю (не складывается)." },
+    desc: "Мастер обмана и красноречия."
+  },
+  aelManuidra: {
+    name: "Мануидра (Ассасин)", race: "azuriane", group: "Отступники",
+    wounds: "9+1d5",
+    skills: "Acrobatics+20, Athletics+10, Deceive, Dodge+10, Forbidden Lore (Underworld)+10, Forbidden Lore (любые 2), Scholastic Lore (любое 1), Stealth+10, Survival+10, Tech-Use, Interrogate или Sleight of Hand",
+    talents: "Backstab, Close Quarters, Deep Detox, Melee Training (любые 3), Lightning Reflexes, Paranoia, Poisoner, Weapon Training (любые 3), Slip Away или Speed Awareness или Sixth Sense",
+    gear: "Needler Pistol (Best.Q); Scorpion Tail (Good.Q, без тренировки) или Power Agonizer (Sword); Needler Rifle (Good.Q); Ranger Mesh Armor или Eldar Raider Armor; Crystallizer; Forgery Kit (Good.Q) или Comm Leach (Best.Q) или Auspex Spoofer (Good.Q); Runes of Fleetness (Good.Q) или Runes of Evasion (Good.Q) или Runes of Deception (Good.Q); 10 Ядов/Наркотиков до R2",
+    charBonus: { ag: 3, ws: 3 },
+    infRoll: "3d5+10", requiredPath: "Путь Изгоя или Путь Жалящего Скорпиона",
+    trait: { name: "Experimental Serum / Экспериментальная Сыворотка",
+      benefit: "Может создавать Яды и Наркотики с вектором Рана/Инъекция из любых других, повышая редкость итогового (по усмотрению ГМа)." },
+    desc: "Мастер ядов и токсинов."
+  },
+  aelDhan: {
+    name: "Дхан (Лидер)", race: "azuriane", group: "Отступники",
+    wounds: "9+1d5",
+    skills: "Charm+10, Command+10, Deceive+10, Forbidden Lore (Underworld)+10, Forbidden Lore (любые 2), Interrogate, Scrutiny, Scholastic Lore (любые 3), Command+20 или Charm+20, Interrogate+10 или Scrutiny+10",
+    talents: "Polyglot, Good Reputation (своя банда), Air of Authority, Battle Signs, Radiant Presence, Duty Above All, Melee Training (любые 3), Minion (Высший, Человек, ×2), Weapon Training (любые 4), Adjutant или Frontline Commander или Fan Out!",
+    gear: "Pistol Lasblaster или Star Pistol; Power Weapon (до R2); Eldar Void Armor (Good.Q); Loud Hailer (Best.Q); Translator Rod (Best.Q); Disguise Kit (Good.Q)",
+    charBonus: { fel: 5, int: 2 },
+    infRoll: "4d5+13", requiredPath: "Путь Изгоя или Путь Дипломата",
+    trait: { name: "Master of Minds of Mon-Keigh / Повелитель Разумов Мон-Кей",
+      benefit: "Если Люди под его командованием не знают его природы (или признают лидером) — за Очко Судьбы даёт им Fearless (с инстинктом самосохранения) до конца Битвы/Сцены. Игнорирует требования по характеристикам для Миньона-Человека." },
+    desc: "Манипулятор разумами низших рас."
+  },
+  aelRiossaibha: {
+    name: "Риоссаибха (Пустотный Мечтатель)", race: "azuriane", group: "Отступники",
+    wounds: "8+1d5",
+    skills: "Awareness+10, Psyniscience+10, Scrutiny, Scholastic Lore (любые 2), Forbidden Lore (Warp, Daemons and Psykers)+10, Navigation (Stellar)+10, Navigation (Warp)+10, Deceive или Intimidate",
+    talents: "Psy Rating (×3), Calm Winds, Divine Protection, Don't Trust Your Eyes, Fearless, Melee Training (любые 2), Resistance (Psychic Powers), Warp Sense, Weapon Training (любые 2), Strong Minded или Warp Whisper",
+    talentsNote: "Плюс 1000 опыта на психосилы.",
+    gear: "Lasblaster Pistol; Wraithbone Staff (Good.Q) или Wraithbone Weapon (до R2); Eldar Void Armor; 1 Руна до R2; Psychestone (Good.Q)",
+    charBonus: { wp: 10, per: 3 }, charChoice: "−5 к WS, BS или I (на выбор)",
+    infRoll: "4d5+10", requiredPath: "Путь Изгоя или Путь Мореплавателя",
+    trait: { name: "Lord of the Streams / Владыка Потоков",
+      benefit: "Тест W−30: проводит суда Эльдар сквозь потоки Варпа (быстрее имперских прыжков, но на короткие дистанции/множество коротких). Navigation Stellar и Warp может использовать через W или P." },
+    desc: "Проводник кораблей сквозь Варп без глубоких пси-навыков."
+  },
+
+  // ═══════════════════ АЗУРИАНЕ — ЖИТЕЛИ МИРА-КОРАБЛЯ ═══════════════════════
+  aelAethLira: {
+    name: "Аэтх-Лира (Принц)", race: "azuriane", group: "Жители Мира-Корабля",
+    wounds: "10+1d5",
+    skills: "Athletics+10, Charm, Dodge+10, Forbidden Lore (любые 2)+10, Parry+10, Scholastic Lore (Heraldry)+10, Scholastic Lore (любые 2), Command или Intimidate, Logic или Tech-Use",
+    talents: "Ambidextrous, Deadeye Shot, Deflect Shot, Peer (Eldar Nobility), Melee Training (любые 4), Pirouette, Quick Draw, Sure Strike, Swift Attack, Weapon Training (любые 4), Blind Fighting или Decadence, Counter Attack или Precise Blow или Two Weapon Wielder (Both), Exotic Weapon Training (любое 1) или Takedown или Disarm, Radiant Presence или Leap Up",
+    gear: "2 любых рукопашных оружия R1 (Best.Q) или R2 (Good.Q) или R3; 2 любых стрелковых оружия R1 (Best.Q) или R2 (Good.Q) или R3; Eldar Void Armor (Best.Q); 2 элемента снаряжения до R3",
+    charBonus: { ag: 5, fel: 3 },
+    infRoll: "4d5+16", requiredPath: "Любой (нужен талант Lost Nobility)",
+    trait: { name: "The Blood of Heroes / Кровь Героев",
+      benefit: "Раз/битву за Свободное действие тест W+10: при успехе — Unnatural Characteristic (+1) на выбор до конца битвы. Можно сменить раз/битву за Свободное действие тестом W−10." },
+    desc: "Достопочтенный Принц с кровью древних героев."
+  },
+  aelEsdainn: {
+    name: "Эсдаинн (Варлок)", race: "azuriane", group: "Жители Мира-Корабля",
+    wounds: "10+1d5",
+    skills: "Awareness+10, Command+10, Charm+10, Forbidden Lore (Warp, Daemons and Psykers)+10, Parry+10, Psyniscience+10, Scholastic Lore (любые 2), Scrutiny, Tech-Use, Command+20 или Charm+20",
+    talents: "Psy Rating (×3), Ambidextrous, Eldar Weapon Training, Fast Weaving, Quick Draw, Secrets of the Seers, Sure Strike, Swift Attack, Warp Sense, Wisdom of the Ancients, Counter Attack или Precise Blow или Two Weapon Wielder (Both), Psychic Spite или Warp Conduit или Unburdened",
+    talentsNote: "Плюс 1100 опыта на психосилы.",
+    gear: "Power/Wraithbone Weapon (до R3, Best.Q); Shuriken Pistol (Best.Q) или Twin Shuriken Pistol (Good.Q) или Pistol Lasblaster или Star Pistol или Dragon's Breath Pistol; Eldar Void Armor (Best.Q) или Rune Armor или Aspect Armor; 2 Руны до R2; Psychestone (Good.Q)",
+    charBonus: { wp: 6, ws: 2 },
+    infRoll: "3d5+10", requiredPath: "Путь Варлока",
+    trait: { name: "The Inevitable / Неизбежное",
+      benefit: "При попадании в рукопашной за Очко Судьбы — состязание W+20 vs W+0; при успехе все атаки им и союзниками по этой цели в след. раунде получают +½ тPR (окр.▼) успехов. Не повторять на той же цели за бой." },
+    desc: "Псайкер-воин, обрекающий врагов на гибель."
+  },
+  aelIdainn: {
+    name: "Идаинн (Провидец)", race: "azuriane", group: "Жители Мира-Корабля",
+    wounds: "9+1d5",
+    skills: "Awareness+10, Command+20, Common Lore (любые 2), Forbidden Lore (Warp, Daemons and Psykers)+10, Forbidden Lore (любые 2), Psyniscience+10, Scholastic Lore (Occult)+10, Tech-Use, Scholastic Lore (любые 3)",
+    talents: "Psy Rating (×3), Fast Weaving, Meditation, Melee Training (любые 3), Warp Sense, Weapon Training (любые 3), Wisdom of the Ancients, Psychic Spite или Warp Conduit или Unburdened",
+    talentsNote: "Плюс 1250 опыта на психосилы.",
+    gear: "Power/Wraithbone Weapon (до R3, Best.Q); Twin Shuriken Pistol (Best.Q) или Pistol Lasblaster (Good.Q); Farseer Armour; Rune Armor; 2 Руны до R2 и 1 Руна до R3; Psychestone (Best.Q); записи Ритуалов на суммарную Редкость 11 (не выше R3 каждый)",
+    charBonus: { wp: 10, int: 3, s: -5 },
+    infRoll: "4d5+16", requiredPath: "Путь Провидца",
+    trait: { name: "The Predicted Solution / Предсказанное Решение",
+      benefit: "Раз/раунд, когда враг избегает его атаку или он промахнулся — реакция + тест W−30 (как манифестация): превращает свои провалы в успехи, а успехи врага в провалы." },
+    desc: "Провидец, видящий ход событий наперёд."
+  },
+  aelTainn: {
+    name: "Таинн (Духовидец)", race: "azuriane", group: "Жители Мира-Корабля",
+    wounds: "8+1d5",
+    skills: "Awareness, Common Lore (Tech)+10, Dodge+10, Forbidden Lore (Bonesinger)+10, Logic, Security, Tech-Use+20, Trade (Armourer)+10, Trade (Mason)+10, Trade (Weaponsmith)+10",
+    talents: "Psy Rating (×3), Armour-Monger, Melee Training (любые 2), Slow Shift, Minion (Высший, Машина, ×2), Weapon Training (любые 3), Weapon-Tech, Workaholic",
+    talentsNote: "Плюс 1100 опыта на психосилы.",
+    gear: "Power/Wraithbone Weapon (до R2, Good.Q); Shuriken Pistol (Best.Q) или Twin Shuriken Pistol; Void Armor (Good.Q) или Rune Armor; Shuriken Catapult или Guardian Shuriken Catapult; Combi-Tool (Best.Q) или Psychestone (Best.Q); Combi-Tool (Good.Q) или Psychestone (Good.Q)",
+    charBonus: { wp: 7, int: 3 }, charChoice: "−5 к WS или BS (на выбор)",
+    infRoll: "3d5+10", requiredPath: "Путь Духовидца",
+    trait: { name: "The Silent Guard / Безмолвная Стража",
+      benefit: "Игнорирует требования по характеристикам для Миньонов-машин из психокости; погибшего миньона воскрешает за смену. Стартовые миньоны — Призрачные Воители. Раз/сессию за Очко Судьбы — воскресить павшего миньона с полным хитами." },
+    desc: "Повелитель психокостяной стражи."
+  },
+  aelIrikiar: {
+    name: "Ирикиар (Воин Храма)", race: "azuriane", group: "Жители Мира-Корабля",
+    wounds: "11+1d5",
+    skills: "Athletics+10, Awareness+10, Common Lore (War)+10, Common Lore (любое 1), Dodge+10, Forbidden Lore (свой Аспект)+20, Forbidden Lore (любые 2), Parry+10, Tech-Use, Command+10 или Intimidate+10, Dodge+20 или Parry+20, Survival+10 или Stealth+10",
+    talents: "Ambidextrous, Cold Hearted, Combat Sense, Eldar Weapon Training, Bodyguard или Disarm или Double Team, Chamber In или Double Tap или Trick Shooter, Quick Draw или Rapid Reload, Die Hard или Iron Jaw, Sure Strike или Deadeye Shot или Marksman, Two Weapon Wielder (любой 1) или Reposition",
+    gear: "1 любое рукопашное оружие до R3 (Good.Q, кроме оружия Экзархов); 2 любых стрелковых оружия до R3 (Good.Q, кроме оружия Экзархов); Аспектная Броня своего Аспекта",
+    charBonus: {}, charChoice: "+5 и +2 к WS/BS/S/T/I (по выбору)",
+    infRoll: "2d5+10", requiredPath: "Путь Воина",
+    trait: { name: "Dedication to the Shrine / Приверженность Храму",
+      benefit: "В начале сессии избирает один Путь Воина и одну Характеристику (кроме Inf/Cor): все успешные тесты на неё +1 Успех. +20 на обслуживание оружия/брони выбранного Аспекта." },
+    desc: "Воин Аспектного Храма."
+  },
+  aelVeavarath: {
+    name: "Веаваратх (Певец Кости)", race: "azuriane", group: "Жители Мира-Корабля",
+    wounds: "8+1d5",
+    skills: "Athletics+10, Common Lore (любые 2), Forbidden Lore (Bonesinger)+10, Forbidden Lore (любые 2), Tech-Use+10, Trade (Musician)+10, Trade (любые 2), Parry+10 или Dodge+10",
+    talents: "Psy Rating (×2), Melee Training (любые 3), Weapon Training (любые 3), Die Hard или Iron Jaw, Quick Draw или Rapid Reload",
+    gear: "Wraithbone Weapon (до R3, Best.Q); Shuriken Pistol (Good.Q); Rune Armor (Good.Q); Isitha Kasra; Bonesinger Pattern (×3); Runes of Bonesinger",
+    charBonus: { fel: 3, wp: 3, int: 3 },
+    infRoll: "3d5+9", requiredPath: "Путь Певца Кости",
+    trait: { name: "A Thousand Songs / Тысяча Песен",
+      benefit: "При провале теста крафта — за Очко Судьбы вместо этого преуспеть на F.b успехов. Игнорирует требования по характеристикам для Миньонов-машин из психокости." },
+    desc: "Меланхоличный мастер психокости."
+  },
+  aelAeldarii: {
+    name: "Аэльдарии (Гражданин)", race: "azuriane", group: "Жители Мира-Корабля",
+    wounds: "10+1d5",
+    skills: "Awareness+10, Dodge+10, Parry+10, Common Lore (любые 3), Scholastic Lore (любые 3), Forbidden Lore (любые 2), Acrobatics+20 или Athletics+10, Charm+10 или Intimidate+10, Medicae+10 или Tech-Use+10, Stealth+10 или Security+10",
+    talentsNote: "7 Талантов 1-го уровня, 3 Таланта 2-го и 1 Талант 3-го — на выбор. Таланты «Смелости» недоступны до 2500 XP; теряет стартовый Jaded.",
+    gear: "1 любое рукопашное оружие R0 (Best.Q) или R1 (Good.Q) или R2; 1 любое стрелковое оружие R0 (Best.Q) или R1 (Good.Q) или R2; Eldar Raider Armor (Best.Q) или Guardian Armor",
+    charBonus: {}, charChoice: "+6 к одной Характеристике, +3 к другой (по выбору)",
+    infRoll: "1d5+5", requiredPath: "Любой",
+    trait: { name: "Just Civilian / Просто Гражданский + Взор Судьбы",
+      benefit: "Знает 2 Пути на выбор (можно начать следовать в любой момент). +1 Очко Судьбы к максимуму; избирает Элитный Архетип, сохраняющий цену; Сжечь Судьбу — снизить его цену на 1500 (мин. 500); избранные Элитные не требуют учителей/обучения." },
+    desc: "Обычный гражданин с минимальными боевыми навыками, но под взором Богов."
+  },
+
+  // ─────────────────────────── ДРУКХАРИ ───────────────────────────
+  drFreebooter: {
+    name: "Вольный Стрелок", race: "drukhari", group: "Друкхари",
+    skills:  "Athletics+10, Awareness+10, Common Lore (War)+10, Medicae+10, Stealth+10, Tech-Use, Tech-Use+10 или Dodge+10, Trade (Armourer) или Trade (Weaponsmith)",
+    talents: "Ambidextrous, Cold Hearted, Combat Sense, Bodyguard или Disarm или Double Team, Chamber In или Double Tap или Trick Shooter, Quick Draw или Rapid Reload, Die Hard или Iron Jaw, Sure Strike или Deadeye Shot или Marksman, Two Weapon Wielder (любой 1) или Reposition",
+    gear:    "Splinter Rifle (Good.Q) или Splinter Pistol; 1 любое стрелковое оружие R0 (Best.Q) или R1 (Good.Q) или R2; 2 Hekatrii Blade (Best.Q)",
+    charBonus: { ws: 3, bs: 3 }, infRoll: "3d5+16", wounds: "10+1d5",
+    trait: { name: "Fully Armed / Во Всеоружии",
+      benefit: "Не-тяжёлое оружие с модом Custom Grip на разгрузках считается удобным; −1 ОД (до ½) к перезарядке, +1 надёжность и ½ веса такого оружия." },
+    desc: "Наёмное оружие Комморага, мастер своего арсенала."
+  },
+  drAssassin: {
+    name: "Убийца", race: "drukhari", group: "Друкхари",
+    skills:  "Acrobatics+20, Athletics, Deceive, Dodge+10, Forbidden Lore (Underworld)+10, Stealth+10, Survival+10, Tech-Use, Interrogate или Sleight of Hand",
+    talents: "Ambidextrous, Backstab, Blind Fighting, Blade Juggler, Cold Hearted, Close Quarters, Combat Sense, Knife Fighter или Riding the Momentum, Reposition или Preternatural Speed",
+    gear:    "2 Hekatrii Blade (Best.Q); 2 Punch Dagger (Best.Q); Wychsuit (Good.Q)",
+    charBonus: { ag: 3, per: 3 }, infRoll: "4d5+13", wounds: "10+1d5",
+    trait: { name: "Quiet Elimination / Тихое Устранение",
+      benefit: "Атака врасплох: +1 куб урона, цель гибнет беззвучно. Только ножи/игольчатые/осколочные пистолеты — +10 к атаке." },
+    desc: "Ловкий убийца с улиц Тёмного Города."
+  },
+  drOutcast: {
+    name: "Неприкаянный", race: "drukhari", group: "Друкхари",
+    skills:  "Awareness+10, Dodge+10, Parry+10, Common Lore (любые 2), Scholastic Lore (любое 1), Forbidden Lore (любое 1), Acrobatics+20 или Athletics+10, Charm+10 или Intimidate+10, Medicae+10 или Tech-Use+10, Stealth+10 или Security+10",
+    talents: "7 талантов 1 уровня, 2 таланта 2 уровня, 1 талант 3 уровня (на выбор)",
+    gear:    "1 любое рукопашное оружие R0 (Best.Q) или R1 (Good.Q) или R2; 1 любое стрелковое оружие R0 (Best.Q) или R1 (Good.Q) или R2",
+    charBonus: { t: 3, s: 3 }, infRoll: "1d5+5", wounds: "11+1d5",
+    trait: { name: "Couldn't Hurt / Не Помешает",
+      benefit: "В начале сессии находит 1d5+P.b расходников. +20 на поиск ценного/спрятанного у погибших. Обычно недоступны Кабал/Культ/Ковен." },
+    desc: "Скиталец со дна Комморага, ищущий своё место."
+  },
+  drCourtier: {
+    name: "Придворный", race: "drukhari", group: "Друкхари",
+    skills:  "Charm+10, Command+10, Common Lore (Intrigue)+10, Deceive+10, Forbidden Lore (Underworld)+10, Interrogate+10, Scrutiny+10, Command+20 или Charm+20, Interrogate+20 или Scrutiny+20",
+    talents: "Air of Authority, Clues from the Crowds, Face in a Crowd, Mimic, Peer (3 организации на выбор), Pity the Weak, Radiant Presence, Minion (Высший, Человек, ×2)",
+    gear:    "Splinter Swarm Pistol; Loud Hailer (Best.Q); Translator Rod (Best.Q); Disguise Kit (Good.Q)",
+    charBonus: { fel: 5, t: -3 }, infRoll: "4d5+16", wounds: "9+1d5",
+    trait: { name: "Sophisticated Speech / Утончённая Речь",
+      benefit: "+15 на соц. тесты при знании фракции собеседника (+10). Может потратить 1 Очко Боли, чтобы преуспеть в провальном соц. тесте против друкхари (×2 против Архонта)." },
+    desc: "Посол меж звеньями Комморага (доступен Истиннорождённому)."
+  },
+  drDuelist: {
+    name: "Дуэлянт", race: "drukhari", group: "Друкхари",
+    skills:  "Athletics+10, Awareness+10, Common Lore (War)+10, Dodge+10, Parry+10, Command+10 или Intimidate+10, Dodge+20 или Parry+20, Survival+10 или Stealth+10",
+    talents: "Bodyguard, Blade Binding, Disarm, Leap Up, Quick Draw, Reaper, Steady Footwork, Sure Strike, Blade Reader или Deflect Shot",
+    gear:    "Monomolecular Blade (Best.Q); 3 модификации для оружия (до R3)",
+    charBonus: { ws: 3, ag: 3 }, infRoll: "3d5+12", wounds: "10+1d5",
+    trait: { name: "Sophisticated Combat / Утончённый Бой",
+      benefit: "+1 успех на WS/A при числ. превосходстве врага; переброс WS/A в бою 1-на-1. Если WS противника ниже — Unnatural WS (+1)." },
+    desc: "Мастер клинка с очень дорогим оружием."
+  },
+  drPitFighter: {
+    name: "Боец Ямы", race: "drukhari", group: "Друкхари",
+    skills:  "Athletics+20, Acrobatics+20, Awareness+10, Dodge+10, Parry+10, Survival+10 или Stealth+10",
+    talents: "Die Hard, Everything a Weapon, Headcracker, Iron Jaw, Precise Blow, Roundhouse Kick, Street Fighting, Sure Strike, Whack",
+    gear:    "Xenohide Tunic (Best.Q) или Wychsuit (Best.Q); 1 любое рукопашное оружие R2 или 2 любых рукопашных R0; 1 любое стрелковое оружие R2 или 2 любых стрелковых R0",
+    charBonus: { ws: 3, ag: 3 }, infRoll: "3d5+14", wounds: "11+1d5",
+    trait: { name: "The Old Days / Старые Деньки",
+      benefit: "Обезоружив противника — сразу безоружный удар. +20 vs Snare/Monofilament. Переброс физ. избегания против зверей/чудовищ. Элитный архетип Гладиатор стоит на 1000 опыта дешевле, и его покупка не увеличивает цену других элитных архетипов." },
+    desc: "Гладиатор арен, разорвавший свои оковы."
+  },
+  drAlchemist: {
+    name: "Алхимик", race: "drukhari", group: "Друкхари",
+    skills:  "Tech-Use+10, Medicae+10, Scholastic Lore (Chymistry)+10, Tech-Use+20 или Medicae+20, Trade (Weaponsmith) или Trade (Armourer), Trade (Chymist)+10 или Trade (Stylist)+10, 1 Scholastic Lore на выбор",
+    talents: "But a Scratch, Degustator, Fast Stitches, Restitching, Snake Eater, Deadeye Shot или Sure Strike",
+    gear:    "Drukhari Pistol Needler (Good.Q) или Drukhari Autogun (Best.Q); Surgical Kit (Best.Q) или Chemical Laboratory (Best.Q) или Chemistry Analyzer (Best.Q); 20 доз друкхарийской химии до R1; 10 единиц химических реагентов; 3 рецепта Алхимии R1 и 1 рецепт R2 или 3 генетических шаблона R1 и 1 генетический шаблон R2; 4 биоимпланта (до R2 Good.Q или до R1 Best.Q) или Enzyme Vat (Good.Q, 2-й эффект)",
+    charBonus: { int: 3, t: 3 }, infRoll: "3d5+13", wounds: "9+1d5",
+    trait: { name: "It Won't Hurt… / Будет Не Больно…",
+      benefit: "Первая Помощь без анестезии: цель получает 1d5 Усталости, но восстанавливает столько же Ран; Алхимик получает 1 Очко Боли. Имея друкхарийскую аптечку или лучшие инструменты, может тестом Medicae(I)−20−5×Отрицательные Раны воскресить только что аккуратно убитое тело. Жертва получает 3d10 урона во все характеристики и даёт Алхимику 2 Очка Боли +1 за каждую характеристику, упавшую до 0. Если T жертвы упало до 0, она не погибает, а входит в агонизирующее состояние: нескончаемая боль во всём теле без потери сознания." },
+    desc: "Хирург и мастер алхимических таинств Комморага."
+  },
+  drKabalite: {
+    name: "Кабалит", race: "drukhari", group: "Друкхари",
+    skills:  "Athletics+10, Awareness+10, Common Lore (War)+10, Common Lore (любой 1), Dodge+10, Parry+10, Dodge+20 или Parry+20",
+    talents: "Ambidextrous, Cold Hearted, Combat Sense, Bodyguard или Disarm или Double Team, Chamber In или Double Tap или Trick Shooter, Quick Draw или Rapid Reload, Sure Strike или Deadeye Shot или Marksman, Two Weapon Wielder (любой 1) или Reposition",
+    gear:    "Splinter Rifle (Best.Q) или Blaster",
+    charBonus: { ws: 3, bs: 3 }, infRoll: "3d5+15", wounds: "11+1d5",
+    trait: { name: "Reliable Soldier / Надёжный Вояка",
+      benefit: "Выбирает по одному типу рукопашного и стрелкового оружия: +2 Dmg, +1 Pen, +1 надёжность." },
+    desc: "Воин под стягом одного из кабалов Комморага."
+  },
+
+  hqMime: {
+    name: "Феис-Дистаур (Младший Мим)", race: "harlequin", group: "Арлекины",
+    charBonus: {}, infRoll: "",
+    skills:  "Acrobatics+20, Athletics, Awareness, Common Lore (Fian), Common Lore (любые 3), Forbidden Lore (SercamBelach)+20, Forbidden Lore (Rillietann)+20, Linguistics (LamEldannar Harlequins)+10, Linguistics (Low Gothic), Trade (Calligraphy, Carpenter, Dancer, Instructor, Jeweler, Mason, Musician, Stylist)+10, Survival, Stealth",
+    talents: "Ambidextrous, Catfall, Combat Master, Dexterity Technique, Dexterous Fighter, Disarm, Eldar Weapon Training, Eldanesh Technique, Exotic Weapon Training (любые 5), Fast And Swift, Flip, Heightened Senses (любые 3), Jaded, Jumper, Nimble Blade, Pirouette, Preternatural Speed, Precise Blow, Rapid Reload, Speed Awareness, Sprint, Sure Strike, Two Weapon Wielder (Both), Ultanesh Technique",
+    gear:    "3 элемента Снаряжения и Инструментов до R1 (3 Good.Q и 1 Best.Q или 2 Best.Q); Agaith; Dathedhi; Geirgilath",
+    trait: { name: "Myriad Masks / Мириада Масок",
+      benefit: "Выбирает одну из трёх масок. Маска Света: +3 к SPD и Инициативе; быстрая/молниеносная атака всегда даёт +1 попадание к успешной атаке (даже сверх лимитов атак/успехов). Маска Сумерек: реакцией тест W+10 против любой вражеской атаки в радиусе A.b м — рывок к противнику и перенаправление атаки в сторону (ещё одна реакция на тест «парирования»). Маска Ночи: первый экстремальный урон или критический эффект полностью игнорируется и передаётся источнику (критический — вдвое, окр.▲); атаки по противнику, которому он нанёс экстремальный урон, получают +1 урона за каждый экстремальный урон/крит. эффект до конца битвы. Маску можно сменить раз в месяц (по согласию Мастера Труппы или дару Цегораха)." },
+    desc: "Мимы — арлекины, ещё не определившиеся с ролью; молча исполняют приказы Актёров Труппы и берут числом и проворством, а не качеством."
+  },
+
+  // ── Экзодиты («Ответвления», стр. 280-284) ─────────────────────────────────
+  exBeastmaster: {
+    name: "Погонщик", race: "exodite", group: "Экзодиты",
+    charBonus: { per: 3, int: 3 }, wounds: "11+1d5", infRoll: "",
+    skills:  "Medicae+10, Stealth+10, Survival+20 или Scholastic Lore (Beasts)+20",
+    talents: "Quick Draw, Skilled Rider, Saddle Jump, Iron Jaw, Defensive Rider, Trot, Double Team или High Guard, Cleave или Tenacity или Wrestler",
+    gear:    "3 стандартных Примитивных рукопашных или стрелковых оружия (Best.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Wraith Weapon (до R1, Good.Q) или Power Weapon (до R2); 9 модификаций оружия (до R2); Броня Эльдар до R2; 2 скакуна до R2 с бронёй до R1",
+    trait: { name: "Favorite Beast / Любимый Зверь",
+      benefit: "Перед сессией выбирает одного из своих зверей и даёт ему трейт Touched By The Fate (+1)." },
+    desc: "Владыка животных и стай рептилий: ухаживает, приручает и натравливает их на врагов."
+  },
+  exArtisan: {
+    name: "Ремесленник", race: "exodite", group: "Экзодиты",
+    charBonus: { int: 6 }, wounds: "10+1d5", infRoll: "",
+    skills:  "Common Lore (Tech)+10, Trade (Armourer)+10, Trade (Weaponsmith)+10, Tech-Use+10",
+    skillsNote: "Все Trade от расы повышаются до +10, а уже бывшие +10 — до +20.",
+    talents: "Total Recall, Workaholic, Foresight, Fabricator, Iron Jaw, Tenacity, Double Team или High Guard",
+    gear:    "3 стандартных Примитивных рукопашных или стрелковых оружия (Best.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Wraith Weapon (до R1, Good.Q) или Power Weapon (до R2); Броня Эльдар до R2; Combi-Tool (Best.Q)",
+    trait: { name: "Ancient Traditions / Древние Традиции",
+      benefit: "При крафте — 1 Очко Судьбы: успех теста с I.b×2 успехами; или 2 Очка Судьбы: в конце крафта качество предмета +1. Эффекты не складываются." },
+    desc: "Один из сотен ремесленников племени; хранит знания о древних технологиях империи аэльдари."
+  },
+  exDragonWarrior: {
+    name: "Драконий Воин", race: "exodite", group: "Экзодиты",
+    charBonus: { ws: 5 }, charChoice: "+3 к S, T или BS (по книге «+3 S/T/BS»)", wounds: "13+1d5", infRoll: "",
+    skills:  "Scrutiny+10, Dodge+10, Parry+10, Command+10 или Intimidate+10",
+    talents: "Berserk Charge, Bodyguard, Counter Attack, Swift Attack, Skilled Rider, Saddle Jump, Cleave или Tenacity",
+    gear:    "1 оружие типа Меч или Копьё до R3 (Good.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Aspect Armour (Good.Q) или Ghostplate Armour (Good.Q); любой Раптор с бронёй до R1",
+    trait: { name: "Professional Horseman / Профессиональный Всадник",
+      benefit: "Проваленный тест WS, S или P — можно потратить Очко Судьбы и преуспеть с 1 успехом." },
+    desc: "Элитный воин племени верхом на малом завре, с оружием, переданным по наследству."
+  },
+  exHunter: {
+    name: "Охотник", race: "exodite", group: "Экзодиты",
+    charBonus: { per: 5, bs: 3 }, wounds: "11+1d5", infRoll: "",
+    skills:  "Awareness+20, Navigation (Surface)+20, Survival+20, Scholastic Lore (Beasts)+20",
+    talents: "Aim Focus, Blind Fighting, Deadeye Shot, Die Hard, Light Sleeper, Pirouette, Snake Eater",
+    gear:    "Wraithbone Bow (Good.Q) или Wraithbone Longbow (Good.Q) или Wraithbone Crossbow (Good.Q) или Wraithbone Hand Crossbow (Good.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Ranger Mesh Armour (Good.Q)",
+    trait: { name: "Precise Hunting / Точная Охота",
+      benefit: "Очко Судьбы: выбранная цель — до конца боя/сцены в начале хода получает полу-прицеливание против всех зверей и этой цели. Ещё 1 ОС — полное прицеливание." },
+    desc: "Загоняет добычу в высокой траве и под кронами — от динозавра до феникса."
+  },
+  exDragonPrince: {
+    name: "Драконий Принц", race: "exodite", group: "Экзодиты",
+    charBonus: { fel: 5, int: 3 }, wounds: "12+1d5", infRoll: "",
+    skills:  "Charm+10, Command+10, Deceive+10, Parry+10 или Dodge+10, Scholastic Lore (Heraldry)+10",
+    talents: "Air of Authority, Counter Attack, Iron Discipline, Protege, Lost Nobility, Skilled Rider, Saddle Jump",
+    gear:    "2 любых рукопашных оружия R1 (Best.Q) или R2 (Good.Q) или R3; 2 любых стрелковых оружия R1 (Best.Q) или R2 (Good.Q) или R3; Rune Armor (Good.Q); 2 элемента снаряжения до R3; скакун до R3 с бронёй до R2",
+    trait: { name: "Hereditary Nobility / Наследственная Благородность",
+      benefit: "WS и F дружественны в расчёте продвижения, несмотря на покровительство. +5 на тесты с оружием типа Копьё или Меч." },
+    desc: "Наследник Драконьего Лорда, отправившийся к звёздам со своим верным завром."
+  },
+  // docx «Ответвлений»: Мировой Певец переименован в Певца Камня, цифры пересмотрены.
+  exWorldsinger: {
+    name: "Певец Камня", race: "exodite", group: "Экзодиты", isPsyker: true,
+    charBonus: { wp: 10, ws: -5, bs: -5 }, wounds: "10+1d5", infRoll: "",
+    skills:  "Forbidden Lore (Warp, Daemons and Psykers)+10, Psyniscience+20, Scholastic Lore (Occult)+10, Trade (Armourer)+10, Trade (Mason)+10, Trade (Weaponsmith)+10",
+    talents: "Psy Rating (×3), Fast Weaving, Total Recall, Warp Sense, Wisdom of the Ancients",
+    talentsNote: "Плюс 1250 опыта на психосилы.",
+    gear:    "Power/Wraithbone Weapon (до R3, Best.Q); Farseer Armour (Good.Q); 2 Руны до R2 и 1 Руна до R3; Psychestone (Best.Q); записи Ритуалов на суммарную Редкость 11 (не выше R3 каждый)",
+    trait: { name: "Knowing Forests / Знание Лесов",
+      benefit: "В начале сессии может взять трейт любого псайкерского архетипа эльдар (Пустотный Мечтатель, Провидец, Варлок, Духовидец, Певец Кости); новый трейт заменяет прошлый. Не может призывать Психокость, пока не получит Forbidden Lore (Bonesinger)+20 — до тех пор призывает лишь Психодерево (регенерация раз в 24 часа, в остальном как психокость). Фокус Дисциплины Мирового Певца." },
+    desc: "Начинающий мировой певец (певец камня): его таинства чаще служат боевым практикам."
+  },
+  exExile: {
+    name: "Изгнанник", race: "exodite", group: "Экзодиты",
+    charBonus: {}, charChoice: "+6 к одной Характеристике и +3 к другой", wounds: "11+1d5", infRoll: "",
+    skills:  "Dodge+10, Parry+10, Common Lore (любые 3), Scholastic Lore (любые 2), Forbidden Lore (любые 2), Charm или Intimidate, Medicae или Tech-Use",
+    talentsNote: "12 Талантов 1-го уровня, 3 Таланта 2-го уровня и 1 Талант 3-го уровня — на выбор.",
+    trait: { name: "Eternal Exile / Вечное Изгнание",
+      benefit: "+1 Очко Судьбы. Выбирает два Элитных Архетипа, которые сохраняют свою цену при покупке других; можно Сжечь Очко Судьбы, чтобы удешевить один из них на 1500 (не ниже 500). Им не нужны учителя или долгое обучение." },
+    desc: "Совершил непростительный грех и отвязан от Мирового Духа — ищет новый дом."
+  },
+
+};
+
+// «Книга Трона»: архетипы лоялистов используют тот же Мастер создания.
+import { LOYALIST_ARCHETYPES } from "./loyalists.mjs";
+Object.assign(ARCHETYPES, LOYALIST_ARCHETYPES);
+
+// «Liber Noctis»: архетипы Повелителей Ночи (только легион VIII) и смертных слуг Легиона.
+import { NL_ARCHETYPES } from "../nightlords/chargen.mjs";
+Object.assign(ARCHETYPES, NL_ARCHETYPES);

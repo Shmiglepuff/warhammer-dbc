@@ -1,0 +1,357 @@
+// module/nightlords/library.mjs
+// ════════════════════════════════════════════════════════════════════════
+//  Liber Noctis → предметы компендиумов: таланты, черты, оружие, снаряжение,
+//  модификации брони, узлы кораблей, Элитные Архетипы, архетипы, герои.
+//  Всё строится из module/constants/nightlords-data.mjs (генерируется из книги).
+//  Модуль тяжёлый — импортируется только сидерами и мастером создания.
+// ════════════════════════════════════════════════════════════════════════
+import { NL } from "../constants/nightlords-data.mjs";
+import { parseShipProps } from "../constants/ship-components.mjs";
+import { NL_ORIGINS, NL_CLOAKED_ORIGINS, NL_ARCHETYPES, cloakedTraitData } from "./chargen.mjs";
+import { applyCatalogOverlay } from "../constants/catalog/apply-catalog.mjs";
+
+const SRC = "Liber Noctis";
+const ROOT = "Повелители Ночи";
+const ICON = "systems/warhammer-dbc/assets/item-icons";
+const FX0 = { charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [], armourAll: 0, fearRating: 0, sizeMod: 0, initMod: 0, speedMod: 0 };
+const num = (s) => Number(String(s ?? "").replace(",", ".").replace(/[^\d.\-]/g, "")) || 0;
+const CH_KEY = { WS: "ws", BS: "bs", S: "s", T: "t", A: "ag", I: "int", P: "per", W: "wp", F: "fel" };
+
+// ── Таланты: Таланты Ужаса и Рока (гл. IV) ─────────────────────────────────
+export const NL_TALENTS_LIBRARY = NL.talents.map(t => ({
+  name: t.name, type: "talent", img: "icons/svg/terror.svg",
+  folderParent: ROOT, folder: t.group,
+  system: {
+    description: "", notes: `${SRC}, гл. IV`, benefit: t.benefit, tier: t.tier,
+    requirement: t.requirement, aptitudes: t.aptitudes, god: t.god, specialization: "",
+    effects: { charBonusStat: "", charBonusValue: 0, initMod: 0, fearRating: 0 }
+  }
+}));
+
+// ── Черты ────────────────────────────────────────────────────────────────
+const trait = (name, benefit, folder, extra = {}) => ({
+  name, type: "trait", img: extra.img || "icons/svg/upgrade.svg", folderParent: ROOT, folder,
+  system: { description: "", notes: extra.notes || "", benefit, source: extra.source || SRC,
+    hasRating: false, rating: 0, hasRating2: false, rating2: 0, effects: { ...FX0, ...(extra.effects || {}) } }
+});
+
+/** Черта Происхождения (гл. III): прибавки к значениям характеристик — эффектами. */
+export function originTrait(o) {
+  const vb = Object.entries(o.charValue || {}).map(([stat, value]) => ({ stat, value }));
+  return o.cloaked
+    ? trait(`Путь во тьму: ${o.name}`, o.text, "Приёмные Сыны", { effects: { charValueBonuses: vb }, source: `${SRC}, гл. III` })
+    : trait(`Происхождение: ${o.name}`, o.text, "Происхождения", { effects: { charValueBonuses: vb }, source: `${SRC}, гл. III` });
+}
+export { NL_ORIGINS };
+
+// ── Некрокузнец: Стадии (Liber Noctis, гл. VI) ──────────────────────────────
+// Каждая Стадия выдаётся вкладкой НОЧЬ набором черт с флагом nlNecro = номер:
+// сама Стадия (текст и Unnatural) + Machine с НАКОПЛЕННЫМ значением (лист берёт
+// лучший Machine, поэтому 2 → 3 → 4 → 5 → 10 без сложения) + новые трейты.
+const NECRO = "Некрокузнец";
+const necroSrc = { source: `${SRC}, Элитный Архетип «Некрокузнец»` };
+const unnat = (stat, n) => ({ charBonuses: [{ stat, value: n }] });
+const machine = (n) => trait(`Machine (${n}) / Машина (${n})`, `Machine (${n}): +${n} AP во всех зонах (не складывается с Natural Armour); остальное — по трейту Machine корбука. Значение растёт со Стадиями Некрокузнеца.`, NECRO, { ...necroSrc, effects: { armourAll: n } });
+const stageTrait = (n, extra = {}) => {
+  const st = NL.necroStages.find(x => x.stage === n);
+  return trait(`Стадия ${n}: ${st.name}`, st.text, NECRO, { ...necroSrc, ...extra });
+};
+export const NL_NECRO_GRANTS = {
+  1: [stageTrait(1), machine(2),
+      trait("Regeneration / Регенерация", "Regeneration по трейту корбука с рейтингом I.b/2 (окр. ▼); со Стадии 3 — I.b/2 (окр. ▼) + 2. Работает независимо от Machine.", NECRO, necroSrc),
+      trait("Deadly Natural Weapons / Смертоносное Естественное Оружие", "Deadly Natural Weapons (T.b; руки и ноги) по трейту корбука — оружие из живого металла.", NECRO, necroSrc)],
+  2: [stageTrait(2, { effects: unnat("int", 2) }), machine(3)],
+  3: [stageTrait(3, { effects: unnat("t", 2) }), machine(4),
+      trait("From Beyond / Из-за Грани", "From Beyond по трейту корбука.", NECRO, necroSrc)],
+  4: [stageTrait(4, { effects: unnat("ag", 2) }), machine(5)],
+  5: [stageTrait(5, { effects: unnat("s", 2) }), machine(10),
+      trait("Undying / Неумирающий", "Undying по трейту корбука.", NECRO, necroSrc)]
+};
+/** Плоский список черт Стадий — для компендиума черт. */
+export const NL_NECRO_TRAITS = Object.values(NL_NECRO_GRANTS).flat().filter((t, i, arr) => arr.findIndex(x => x.name === t.name) === i);
+/** Фрейм Расхитителя Гробниц (новая редакция: без отдельного +2 AP, броня идёт от Machine Стадий). */
+// Лежит в папке элитки, чтобы окно Становления выдало его вместе с трейтами архетипа.
+export const NL_NECRO_FRAME = { ...trait("Фрейм Расхитителя Гробниц", NL.necroFrame, NECRO), folderParent: "Элитные архетипы" };
+/** Устаревшие записи прежних версий — сидер убирает их из компендиумов. */
+export const NL_NECRO_OBSOLETE = {
+  traits: [
+    "Фрейм Хранителя Гробниц", "Идеал Паттерна", "Идеал Энергии", "Идеал Сети",
+    "Идеал Энграммы", "Идеал Династии", "Пять Идеалов", "Протоколы Вмешательства"
+  ],
+  talents: [
+    "Command Hijack / Перехват Команд",
+    "Standing Protocol / Постоянный Протокол",
+    "Tomb Salvage / Гробничная Разборка",
+    "Diagnostic Incision / Диагностический Разрез",
+    "Dormant Reactor / Спящий Реактор",
+    "Override Command / Протокол Подчинения",
+    "Choir of the Tomb / Хор Гробницы",
+    "Living Lattice / Живая Решётка",
+    "Forge of the Dead Kings / Кузница Мёртвых Королей",
+    "Overclock Core / Форсаж Ядра",
+    "Stolen Rites of the Cryptek / Похищенные Таинства Криптека",
+    "Dynastic Ghost / Призрак Династии",
+    "Tomb Relay / Гробничный Ретранслятор"
+  ]
+};
+/** Повелитель Когтя v13: записи прежней версии — только из папки элитки (одноимённые черты других архетипов не трогаем). */
+export const NL_CLAWLORD_OBSOLETE = {
+  folder: "Повелитель Когтя",
+  traits: ["Коготь", "Власть до первой слабости (изъян)"],
+  talents: ["No Fallen Left / Никого не оставить", "Night Tactics / Ночная Тактика", "Blooded Pack / Стая Крови", "Sentence the Rival / Приговор Сопернику", "Vox of the Hunt / Вокс Охоты"]
+};
+
+// ── Таинства Криптеков → Техночудеса (⚙ = Данные, ⚡ = Энергия) ─────────────
+const ACT = { "Полное": "full", "Полудействие": "half", "Реакция": "reaction" };
+export const NL_CRYPTEK_RITES = (NL.necroRites || []).map(r => {
+  const sc = Number((r.sustain.match(/(\d+)⚡/) || [])[1]) || 0;
+  const cog = r.cognition + 1; // Похищенные Таинства: +1 Когниция к каждой активации
+  // Шапка в формате Техночудес (tech-header.mjs): Поддержание Таинства — это Процесс.
+  const hdr = `[Железо: — · Цена: ${cog}К${r.energy ? `+${r.energy}Э` : ""} · Процесс: ${r.sustain} · Тип: ${r.types}]`;
+  const arrow = /Antimaterial Arrow/.test(r.name);
+  return {
+    name: r.name, type: "techPower", img: "icons/svg/sun.svg", folder: ["ТАИНСТВА КРИПТЕКОВ (Некрокузнец)"],
+    system: {
+      description: "", notes: `${SRC}, гл. VI · Общие Таинства Криптеков (Стадия 4, 1000 xp)`, discipline: "", subtype: "Таинства Криптеков", cost: 1000,
+      miracleType: r.action === "Реакция" ? "compensator" : "imperative", extraTypes: [], iron: "",
+      rating: 1, cognitionCost: cog, energyCost: r.energy, sustainCost: sc, sustainAction: "free",
+      testSkill: "techUse", testMod: r.testMod, action: ACT[r.action] || "half", sustained: false, compiled: false,
+      range: r.range, damage: arrow ? "2d10+I.b" : "", damageType: "energy", penetration: 0,
+      effect: `${hdr} ${r.text} Цена уже включает +1⚙ Похищенных Таинств; Провал теста активации — 1 Безумие. ⚙ здесь — Данные Криптека (1 к 1).`,
+      effects: { charBonusStat: "", charBonusValue: 0, charBonuses: [] }
+    }
+  };
+});
+
+export const NL_TRAITS_LIBRARY = [
+  ...NL_ORIGINS.map(originTrait),
+  ...NL_CLOAKED_ORIGINS.map(originTrait),
+  (() => { const t = cloakedTraitData(); return { ...trait(t.name, t.system.benefit, "Приёмные Сыны"), img: t.img }; })(),
+  ...NL.servant.traits.map(t => trait(t.name, t.benefit, "Слуги Легиона")),
+  ...NL.heritage.map(([n, b]) => trait(`Наследие Легиона: ${n}`, b, "Наследие Легиона")),
+  NL_NECRO_FRAME,
+  ...NL_NECRO_TRAITS
+];
+
+// ── Оружие (гл. VII) ─────────────────────────────────────────────────────
+const WTYPE = { Chain: "chain", Power: "power", Primary: "lowtech", Shock: "shock", Bolt: "bolt", Las: "laser" };
+const DTYPE = { R: "rending", E: "energy", I: "impact", X: "blast" };
+const PROP_KEY = {
+  "Tearing": "tearing", "Felling": "felling", "Power Field": "powerField", "Precise": "precise", "Imprecise": "imprecise",
+  "Crippling": "crippling", "Flexible": "flexible", "Snare": "snare", "Concussive": "concussive", "Proven": "proven",
+  "Razor Sharp": "razorSharp", "[Legion]": "legion", "Legion": "legion", "Accurate": "accurate", "Reliable": "reliable"
+};
+export function parseWeaponProps(str) {
+  const out = [];
+  for (const tok of String(str || "").split(",").map(s => s.trim()).filter(Boolean)) {
+    const m = tok.match(/^(.*?)\s*\((\d+)\)$/);
+    const name = (m ? m[1] : tok).trim(), key = PROP_KEY[name];
+    if (key) out.push(m ? { key, rating: Number(m[2]) } : { key });
+  }
+  return out;
+}
+const dmg = (s) => { const m = String(s).match(/^(\S+)\s+([A-Z])/); return { damage: m ? m[1] : s, damageType: DTYPE[m?.[2]] || "impact" }; };
+const nice = (n) => n.replace(/^L\.\s*/, "").replace(/\s*\(пара\)/, "").replace(/\s*\[Легион\]/, "").trim();
+const weaponName = (w) => /\[Легион\]|^L\./.test(w.name) && w.group === "Bolt" ? `${nice(w.name)} (Астартес)` : nice(w.name);
+
+function meleeWeapon(w, over = {}) {
+  const d = dmg(w.dmg), reach = String(w.rng).split(/[–-]/).map(Number);
+  const props = [...parseWeaponProps(w.props), ...(over.props || [])];
+  const merged = new Map(props.map(p => [p.key, p]));
+  return {
+    name: over.name || weaponName(w), type: "weapon", img: `${ICON}/${over.icon || (w.type === "Глефа" ? "weapon-spear" : w.type === "Кнут" ? "weapon-whip" : w.type === "Топор" ? "weapon-axe" : "weapon-melee")}.svg`,
+    folder: ["Повелители Ночи", over.relic ? "Реликвии" : "Оружие"],
+    system: {
+      weaponClass: "melee", weaponType: WTYPE[w.group] || "lowtech", range: reach[reach.length - 1] || 0, balance: num(w.bl),
+      grips: String(w.grip).replace(/\[([^\]]+)\]/, "($1)"), profileLabel: w.type,
+      rof_single: 0, rof_semi: 0, rof_full: 0, magazineCur: 0, magazineMax: 0, reload: "–",
+      ...d, penetration: num(w.pen), quality: "common", availability: over.r ?? num(w.r), weight: num(w.wt),
+      special: `${w.type}; Хват ${w.grip}; Досягаемость ${w.rng}.${over.special ? " " + over.special : ""}`,
+      description: over.desc || w.desc, weaponProps: [...merged.values()],
+      ...(over.relic ? { legacyWeapon: true } : {})
+    }
+  };
+}
+function rangedWeapon(w) {
+  const d = dmg(w.dmg), rof = String(w.rof).split("/").map(x => x === "S" ? 1 : num(x));
+  return {
+    name: weaponName(w), type: "weapon", img: `${ICON}/${w.cls === "пистолет" ? "weapon-pistol" : "weapon-basic"}.svg`,
+    folder: ["Повелители Ночи", "Оружие"],
+    system: {
+      weaponClass: w.cls === "пистолет" ? "pistol" : "basic", weaponType: WTYPE[w.group] || "bolt", range: num(w.rng), balance: 0,
+      rof_single: rof[0] || 0, rof_semi: rof[1] || 0, rof_full: rof[2] || 0, magazineCur: num(w.clip), magazineMax: num(w.clip), reload: String(num(w.rld) || 1),
+      ...d, penetration: num(w.pen), quality: "common", availability: num(w.r), weight: num(w.wt),
+      special: "", description: w.desc, weaponProps: parseWeaponProps(w.props)
+    }
+  };
+}
+const byKey = (k) => NL.arsenal.melee.find(w => w.key === k);
+const relic = (n) => NL.arsenal.relics.find(r => r.name === n);
+const _NL_WEAPONS = [
+  ...NL.arsenal.melee.map(w => meleeWeapon(w)),
+  ...NL.arsenal.ranged.map(rangedWeapon),
+  meleeWeapon(byKey("Когти Ночи"), { name: "Коготь Последней Ночи", relic: true, r: relic("Коготь Последней Ночи").r,
+    props: [{ key: "proven", rating: 3 }], desc: relic("Коготь Последней Ночи").text }),
+  meleeWeapon(byKey("Нострамская Пилоглефа"), { name: "Эхо «Шёпота Ночи»", relic: true, r: relic("Эхо «Шёпота Ночи»").r,
+    props: [{ key: "proven", rating: 3 }, { key: "felling", rating: 2 }], desc: relic("Эхо «Шёпота Ночи»").text })
+];
+export const NL_WEAPONS = applyCatalogOverlay(_NL_WEAPONS, { pack: "weapons", extra: [] });
+
+// ── Броня, снаряжение, реликвии ──────────────────────────────────────────
+const ARMOR_MODS = {
+  "Силовая Броня Нострамо": { group: "general", effects: {} },
+  "Шлем Ужаса":             { group: "helmet", effects: {} },
+  "Рогатый Шлем Атраментара": { group: "helmet", effects: { apHead: 1 } },
+  "Шлем Тсагуальсы":        { group: "helmet", effects: {}, relic: true }
+};
+const armorMod = (name, text, r, wt, o) => ({
+  name, type: "armorMod", img: "icons/svg/upgrade.svg", folderParent: ROOT, folder: o.relic ? "Реликвии" : "Броня и шлемы",
+  system: { description: text, notes: SRC, category: "armor", modGroup: o.group, requirement: "", installedOn: "", weight: wt, availability: r,
+    quality: "common", activatable: false, active: false,
+    effects: { apAll: 0, apHead: 0, apBody: 0, apArms: 0, apLegs: 0, apVsEnergy: 0, apVsImpact: 0, apVsRending: 0, apVsBlast: 0, maxAgilityMod: 0, addProps: [], charBonuses: [], ...o.effects } }
+});
+const gearItem = (name, text, r, wt, folder, extra = {}) => ({
+  name, type: "gear", img: extra.img || "icons/svg/item-bag.svg", folderParent: ROOT, folder,
+  system: { gearCategory: extra.cat || "misc", availability: r, weight: wt, quantity: 1, quality: "common", description: text, effect: text,
+    reminder: extra.reminder || "", worn: extra.worn || "", isRig: false, itemSize: "", linkedWeapon: "", qualityEffects: { poor: "", good: "", best: "" }, bonuses: [] }
+});
+const _NL_ARMOR_MODS = [
+  ...NL.arsenal.armour.filter(a => ARMOR_MODS[a.name]).map(a => armorMod(a.name, `${a.kind}. ${a.effect}`, num(a.r), num(a.wt), ARMOR_MODS[a.name])),
+  armorMod("Шлем Тсагуальсы", relic("Шлем Тсагуальсы").text, relic("Шлем Тсагуальсы").r, 2, ARMOR_MODS["Шлем Тсагуальсы"])
+];
+export const NL_ARMOR_MODS = applyCatalogOverlay(_NL_ARMOR_MODS, { pack: "armor-mods", extra: [] });
+const _NL_GEAR = [
+  ...NL.arsenal.armour.filter(a => !ARMOR_MODS[a.name]).map(a => gearItem(a.name, `${a.kind}. ${a.effect}`, num(a.r), num(a.wt), "Броня и шлемы", { worn: a.kind })),
+  ...NL.arsenal.gear.map(g => gearItem(g.name, g.effect, num(g.r), 1, "Снаряжение", {
+    cat: /Ранец/.test(g.name) ? "mobility" : "misc",
+    reminder: /Визгун|Глушитель/.test(g.name) ? "Использование — кнопкой на вкладке НОЧЬ (считает заряды за сцену)." : "" })),
+  ...["Знамя Нострамо", "Обломок Короны Нокс"].map(n => gearItem(n, relic(n).text, relic(n).r, n === "Знамя Нострамо" ? 6 : 0.5, "Реликвии", { cat: "mystic" }))
+];
+export const NL_GEAR = applyCatalogOverlay(_NL_GEAR, { pack: "gear", extra: [] });
+
+// ── Корабли (гл. VIII) ───────────────────────────────────────────────────
+const shipProps = (s) => parseShipProps(String(s || "").replace(/−/g, "-").replace(/\(\+(\d)/g, "($1"));
+const HULLS = { "Все": "Все" };
+const _NL_SHIP_COMPONENTS = [
+  ...NL.fleet.components.map(c => {
+    const { shipProps: sp, notes } = shipProps(c.aspects.replace(/,?\s*Особое/, ""));
+    return {
+      name: c.name, type: "component", img: "icons/svg/item-bag.svg", folder: ["Повелители Ночи", "Узлы Легиона"],
+      system: { kind: "supplemental", power: c.power, space: c.space, sp: c.sp, rarity: c.r, quality: "common", hulls: HULLS[c.hulls] || c.hulls,
+        aspects: c.aspects, description: c.text, notes: [SRC, ...notes].join(". "), essential: false, external: /External/.test(c.aspects),
+        damaged: false, lcBonus: 0, pcBonus: 0, modChar: "", modValue: 0, shipProps: sp }
+    };
+  }),
+  ...[["Предыстория", NL.fleet.backgrounds], ["Странность духа машины", NL.fleet.quirks]].flatMap(([kind, rows]) => rows.map(r => {
+    const props = (r.text.match(/(?:[A-Z][a-z]+ ){0,2}[A-Z][a-z]+ \([^)]*\)/g) || []).join(", ");
+    const { shipProps: sp, notes } = shipProps(props);
+    return {
+      name: `${kind}: ${r.name}`, type: "component", img: "icons/svg/book.svg", folder: ["Повелители Ночи", kind === "Предыстория" ? "Предыстории кораблей" : "Странности духа машины"],
+      system: { kind: "history", power: 0, space: 0, sp: 0, rarity: 0, quality: "common", hulls: "Все", aspects: props,
+        description: r.text, notes: `${SRC}, гл. VIII · d10: ${r.roll}${notes.length ? ". " + notes.join("; ") : ""}`,
+        essential: false, external: false, damaged: false, lcBonus: 0, pcBonus: 0, modChar: "", modValue: 0, shipProps: sp }
+    };
+  }))
+];
+export const NL_SHIP_COMPONENTS = applyCatalogOverlay(_NL_SHIP_COMPONENTS, { pack: "ship-components", extra: [] });
+
+export { NL_ARCHETYPES };
+
+// ── Элитные Архетипы (вынесены в elites.mjs ради лёгкого старта) ────────────
+export { NL_ELITES } from "./elites.mjs";
+
+// ── Герои (гл. XI) → Бестиарий ───────────────────────────────────────────
+const RANK = (v) => v >= 30 ? "expert" : v >= 20 ? "veteran" : v >= 10 ? "trained" : "knows";
+const SKILL_KEY = {
+  Awareness: "awareness", Acrobatics: "acrobatics", Athletics: "athletics", Intimidate: "intimidate", Interrogate: "interrogate",
+  Stealth: "stealth", Command: "command", Scrutiny: "scrutiny", Parry: "parry", Dodge: "dodge", Deceive: "deceive", Charm: "charm",
+  Medicae: "medicae", Psyniscience: "psyniscience", Survival: "survival", Security: "security", "Tech-Use": "techUse", Logic: "logic"
+};
+const UN = { S: "s", T: "t", A: "ag", P: "per", WS: "ws", BS: "bs", I: "int", W: "wp", F: "fel" };
+const UN_RU = { s: "Сверхъестественная Сила", t: "Сверхъестественная Стойкость", ag: "Сверхъестественная Ловкость", per: "Сверхъестественное Восприятие", ws: "Сверхъестественный Ближний Бой", bs: "Сверхъестественная Стрельба", int: "Сверхъестественный Интеллект", wp: "Сверхъестественная Сила Воли", fel: "Сверхъестественное Товарищество" };
+function heroTraits(line) {
+  const out = [];
+  for (const raw of String(line || "").split(/,\s*(?![^(]*\))/)) {
+    const tok = raw.trim(); if (!tok) continue;
+    let m;
+    if ((m = tok.match(/^Unnatural (WS|BS|S|T|A|I|P|W|F) \((\d+)\)/))) {
+      const k = UN[m[1]];
+      out.push({ inline: { name: `Unnatural ${m[1]} (${m[2]}) / ${UN_RU[k]} (${m[2]})`, type: "trait", img: "icons/svg/item-bag.svg",
+        system: { benefit: `+${m[2]} к Бонусу характеристики.`, source: SRC, hasRating: true, rating: Number(m[2]), effects: { ...FX0, charBonusStat: k, charBonusValue: Number(m[2]) } } } });
+    } else if ((m = tok.match(/^Fear \((\d+)\)/))) {
+      out.push({ inline: { name: `Fear (${m[1]}) / Страх (${m[1]})`, type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: "Внушает Страх.", source: SRC, hasRating: true, rating: Number(m[1]), effects: { ...FX0, fearRating: Number(m[1]) } } } });
+    } else if ((m = tok.match(/^Size \((\d+)\)/))) {
+      out.push({ inline: { name: `Size (${m[1]}) / Размер (${m[1]})`, type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: `Размер +${m[1]}.`, source: SRC, hasRating: true, rating: Number(m[1]), effects: { ...FX0, sizeMod: Number(m[1]) } } } });
+    } else if (/^Dark Sight$/i.test(tok)) {
+      out.push({ inline: { name: "Dark Sight / Ночное Зрение", type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: "Видит во тьме так же хорошо, как на свету: нет штрафов за слабый свет и тьму (корбук, стр. 108).", source: SRC, hasRating: false, rating: 0, effects: { ...FX0 } } } });
+    } else {
+      out.push({ inline: { name: tok, type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: tok, source: SRC, hasRating: false, rating: 0, effects: { ...FX0 } } } });
+    }
+  }
+  return out;
+}
+function heroWeapons(line) {
+  const kit = [];
+  const RU = { "Bolt Pistol": "Болт Пистолет (Астартес)", "Lightning Claws": "Молниевые Когти", "Astartes Combat Knife": "Боевой Нож Астартес", "Bolter": "Болтер (Астартес)" };
+  for (const part of String(line || "").split(/(?<!\bL)\.\s+(?=[«A-ZА-Я])/)) {
+    const m = part.match(/^(.*?):\s*(\d+d\d+(?:[+−-]\d+)?)\s*([REIX])\b(?:\s*\(с S\.b[^)]*\))?(?:,\s*Pen\s*(\d+))?(?:,\s*(S\/[\d–-]+\/[\d–-]+))?(?:,\s*(.*))?$/);
+    if (!m) {
+      // Голое имя снаряжения корбука («L. Bolter», «Narthecium») — из компендиума.
+      const bare = part.replace(/^L\.\s*/, "").replace(/\.$/, "").trim();
+      if (/^(Bolter|Bolt Pistol)$/.test(bare)) kit.push({ pack: "weapons", q: [RU[bare]], equipped: true });
+      continue;
+    }
+    let name = m[1].split(" — ")[0].replace(/\s*\([^)]*\)\s*$/, "").replace(/^L\.\s*/, "").trim();
+    name = RU[name] ? RU[name].replace(" (Астартес)", "") : name;
+    const props = parseWeaponProps((m[6] || "").replace(/\.$/, ""));
+    const ranged = !!m[5] || /Bolt|Болт|Bolter/i.test(name);
+    kit.push({ inline: { name: name.replace(/^L\.\s*/, ""), type: "weapon", img: `${ICON}/${ranged ? "weapon-basic" : "weapon-melee"}.svg`,
+      system: { weaponClass: ranged ? (/Pistol|Пистолет/i.test(name) ? "pistol" : "basic") : "melee", weaponType: ranged ? "bolt" : /Когт|Claw|Клинок|Blade|глеф/i.test(name) ? "power" : "chain",
+        range: ranged ? (/Pistol|Пистолет/i.test(name) ? 30 : 100) : 2, damage: m[2].replace("−", "-"), damageType: DTYPE[m[3]] || "impact", penetration: Number(m[4]) || 0,
+        rof_single: ranged ? 1 : 0, rof_semi: ranged ? Number((m[5] || "S/2").split("/")[1]) || 2 : 0, rof_full: 0, magazineMax: ranged ? 24 : 0, magazineCur: ranged ? 24 : 0,
+        reload: ranged ? "1" : "–", equipped: true, weaponProps: props, special: part.trim(), legacyWeapon: /реликт/i.test(part) } } });
+  }
+  return kit;
+}
+const ASTARTES_BASE = [
+  { inline: { name: "Nimble / Проворный", type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: "Атакующим по нему −Ag.b к попаданию.", source: "раса", hasRating: true, rating: 10, effects: { ...FX0 } } } },
+  { inline: { name: "Size (1) / Размер (1)", type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: "Размер +1.", source: "раса", hasRating: true, rating: 1, effects: { ...FX0, sizeMod: 1 } } } },
+  { inline: { name: "Gene-Seed / Геносемя", type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: "Органы Астартес (корбук, стр. 485). Повелители Ночи: Оккулоб и Меланохром.", source: "раса", hasRating: false, rating: 0, effects: { ...FX0 } } } }
+];
+export const NL_BESTIARY = NL.heroes.map(h => {
+  const ap = num(String(h.line["Броня"] || "").split(/[\s(]/)[0]);
+  const skills = {};
+  for (const s of String(h.line["Навыки"] || "").split(/,\s*(?![^(]*\))/)) {
+    const m = s.trim().match(/^([A-Za-z-]+)(?:\s*\([^)]*\))?\s*\+?(\d+)?$/);
+    if (m && SKILL_KEY[m[1]]) skills[SKILL_KEY[m[1]]] = { rank: RANK(Number(m[2]) || 0), cost: 0, total: 0 };
+  }
+  const chars = Object.fromEntries(Object.entries(h.chars).map(([k, v]) => [k, { base: v, advance: 0, supernatural: 0, improvement: "none", total: v, bonus: Math.floor(v / 10), cost: 0 }]));
+  const talents = String(h.line["Таланты"] || "").split(/,\s*(?![^(]*\))/).map(t => t.trim()).filter(Boolean)
+    .map(t => ({ pack: "talents", q: [t.replace(/\s*\(.*\)$/, "")] }));
+  const notes = [`<p><b>${h.sub}</b></p>`, ...h.traits.map(([n, b]) => `<p><b>${n}.</b> ${b}</p>`),
+    `<p><i>Статблок — Liber Noctis, гл. XI. Оружие: ${h.line["Оружие"] || "—"}</i></p>`].join("");
+  const astartes = !/Октавия/.test(h.name);
+  return {
+    name: h.name, folderParent: "Повелители Ночи", folder: "Герои Легиона",
+    img: `systems/warhammer-dbc/assets/nightlords/${h.img}`,
+    system: { race: astartes ? "astartes" : "human", alignment: /Октавия|Вариэль/.test(h.name) ? "renegade" : "heretic", size: 0,
+      geneSeed: { origin: "", legion: astartes && !/Вариэль/.test(h.name) ? "VIII" : "", chapter: "" },
+      characteristics: chars, wounds: { value: num(h.wounds), max: num(h.wounds), critical: 0, firstAidUsed: false },
+      fate: { value: 3, max: 3 }, skills, notes, eliteArchetype: "" },
+    kit: [
+      ...(astartes ? ASTARTES_BASE.filter(t => !(/Size/.test(t.inline.name) && /Size \(/.test(h.line["Трейты"] || ""))) : []),
+      ...heroTraits(h.line["Трейты"]),
+      ...h.traits.map(([n, b]) => ({ inline: { name: n, type: "trait", img: "icons/svg/upgrade.svg", system: { benefit: b, source: `${SRC}, ${h.name}`, hasRating: false, rating: 0, effects: { ...FX0 } } } })),
+      ...heroWeapons(h.line["Оружие"]),
+      ...(/Октавия/.test(h.name) ? [
+        { pack: "weapons", q: ["Лазпистолет", "Laspistol"], equipped: true },
+        { pack: "weapons", q: ["Нож", "Knife"], equipped: false },
+        { pack: "navigator-powers", q: ["The Lidless Stare"] },
+        { pack: "navigator-powers", q: ["Held in my Gaze"] }
+      ] : []),
+      ...(ap ? [{ inline: { name: `Доспех: ${h.name}`, type: "armor", img: `${ICON}/armor.svg`,
+        system: { armorType: ap >= 12 ? "power" : "power", head: ap, body: ap, leftArm: ap, rightArm: ap, leftLeg: ap, rightLeg: ap, maxAgility: 100, equipped: true, special: h.line["Броня"] } } }] : []),
+      ...talents
+    ]
+  };
+});

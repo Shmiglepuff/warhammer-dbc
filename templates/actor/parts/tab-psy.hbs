@@ -1,0 +1,127 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     ВКЛАДКА «ПСИ» — ВАРП-ПРОВОДНИК
+     Шапка: орб тPR/бPR с зарядами, показатели и рунные действия.
+     Ниже — поддерживаемые силы и карточки психосил с порогом психотеста.
+     Классы кнопок/полей прежние — обработчики листа работают как раньше.
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="tab psy-tab pcx psy-theme-{{psyker.themeKey}}" data-tab="psy" data-group="primary">
+  <div class="psy-veil-bg" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  {{!-- ── Шапка ── --}}
+  <div class="pcx-hero {{#if psyker.overload}}is-overload{{/if}}">
+    <div class="pcx-orb" data-tooltip="Текущий Пси-Рейтинг (тPR) из базового (бPR)">
+      <span class="pcx-orb-ring r1"></span><span class="pcx-orb-ring r2"></span>
+      <span class="pcx-orb-core">
+        <b class="pcx-orb-num">{{system.psyker.currentRating}}</b>
+        <small class="pcx-orb-sub">тPR / {{system.psyker.rating}}</small>
+      </span>
+    </div>
+    <div class="pcx-mid">
+      <div class="pcx-title"><span class="pcx-psi">Ψ</span> ПСАЙКЕР <span class="pcx-nature">{{psyker.natureLabel}}</span></div>
+      <div class="pcx-pips" data-tooltip="Заряды Варпа: светятся доступные (≤ тPR), гаснут ушедшие на поддержание">
+        {{#each psyker.prPips as |p|}}<i class="{{#if p.charged}}on{{/if}}"></i>{{/each}}
+        {{#unless psyker.prPips.length}}<span class="pcx-dim">— нет Psy Rating —</span>{{/unless}}
+      </div>
+      <div class="pcx-fields">
+        <label class="pcx-f"><span>Природа Дара</span>
+          {{#if psyker.isEldar}}<em class="pcx-static" data-tooltip="Аэльдари: фиксированная Природа Дара">Древнее Мастерство</em>
+          {{else}}<select class="psy-class-select">
+            <option value="bound" {{#if (eq system.psyker.class "bound")}}selected{{/if}}>Связанный</option>
+            <option value="unbound" {{#if (eq system.psyker.class "unbound")}}selected{{/if}}>Несвязанный</option>
+            <option value="daemonic" {{#if (eq system.psyker.class "daemonic")}}selected{{/if}}>Демонический</option>
+          </select>{{/if}}
+        </label>
+        <label class="pcx-f pcx-f-num"><span>бPR</span><input type="number" class="psy-rating-input" value="{{system.psyker.rating}}" min="0" data-tooltip="Равен уровню Таланта Psy Rating"/></label>
+        <div class="pcx-f pcx-f-num" data-tooltip="Сумма цен поддержания активных сил"><span>Поддерж.</span><b>{{system.psyker.sustain}}</b></div>
+        {{#if psyker.hasPsyniscience}}<div class="pcx-f pcx-f-num" data-tooltip="Навык Психонаука (Пси-чутьё)"><span>Психонаука</span><b>{{psyker.psyniscience}}</b></div>{{/if}}
+      </div>
+    </div>
+    <div class="pcx-acts">
+      <button type="button" class="psy-action-btn psy-sense-btn pcx-rune" data-tooltip="Пси-чутьё (Psyniscience), полудействие, Ментальное"><i class="fa-solid fa-eye"></i><span>Пси-чутьё</span></button>
+      <button type="button" class="psy-action-btn psy-hood-btn pcx-rune" data-tooltip="Пси-капюшон (Реакция): встречный тест W+PR×5, чтобы погасить вражескую психосилу"><i class="fa-solid fa-shield-halved"></i><span>Пси-капюшон</span></button>
+      <button type="button" class="psy-action-btn psy-soulburn-btn pcx-rune" data-tooltip="Выжигание Души (свободное действие): после попадания Force-оружием — тест W+PR×5, урон в характеристику"><i class="fa-solid fa-fire-flame-curved"></i><span>Выжигание Души</span></button>
+    </div>
+  </div>
+
+  <details class="pcx-rules">
+    <summary><i class="fa-solid fa-book-skull"></i> Правила псайкера: бPR, тPR, эPR, психотест</summary>
+    <div class="psy-hint">
+      <b>бPR</b> = уровень Таланта Psy Rating. <b>тPR</b> = бPR − поддерживаемые силы (при 0 нельзя манифестировать новые). <b>эPR</b> — эффективный PR силы при манифестации (по умолчанию = тPR; его можно снизить независимо для психотеста, урона и дальности, минимум 1 — задаётся в окне манифестации). Психотест: <b>+5×эPR</b> по дару <b>{{psyker.natureLabel}}</b>. Режим и Путь Силы выбираются при манифестации. Порог на карточке — при эPR = тPR.
+    </div>
+    {{#if psyker.isEldar}}
+    <div class="psy-hint psy-hint-eldar"> <b>Псайкана Аэльдари:</b>
+      <ul>
+        <li>Режимы: <b>Безопасный</b> (эPR=½тPR ▲, авто-успех, успехи=тPR, без Феноменов); <b>Обычный</b> (эPR=тPR, Феномен лишь при крит. провале или дубле 66 на успехе); <b>Усиленный</b> (эPR=тPR+1..4, +15 к Феномену за пункт; Феномен при провале или дубле).</li>
+        <li>Может поддерживать до <b>W.b</b> психосил (вместо I.b) через тип <b>Цикл</b>.</li>
+        <li>Если чистый W.b выше W.b Парии/Источника Тени-в-Варпе — вычитает (W.b+3) из своего эPR и манифестирует, игнорируя рассеивание.</li>
+        <li>При тPR ниже 0 не развеивает силы против воли (1 непоглощаемый E урон/ход; при 0 ран — насильно развеивает).</li>
+        <li>Не-Видящий и не-Риоссаибх при манифестации силы с бPR 3+ всегда вызывает Феномен <b>+30</b>; Прорыв не выше 60. Обходится двумя из: F.L (Warp/Daemons)+20, F.L (Psykers)+30, S.L (Occult)+20, I 50, W 60.</li>
+        <li>Изначальный фокус <b>Тауматургии</b>; «чистые» версии Колдовства (без Cor); недоступна <b>Астропатия</b>.</li>
+      </ul>
+    </div> {{/if}}
+  </details>
+
+  {{!-- ── Поддерживаемые силы ── --}}
+  {{#if psyker.sustained.length}}
+  <div class="pcx-sustain">
+    <span class="pcx-sustain-l"><i class="fa-solid fa-infinity"></i> Поддерживается</span>
+    {{#each psyker.sustained as |p|}}
+    <label class="pcx-sus-chip" style="--dc:{{p.discColor}}" data-tooltip="Снять поддержание: {{p.name}}">
+      <input type="checkbox" class="psy-sustain-cb" data-item-id="{{p.id}}" checked/>
+      <span>{{p.nameRu}}</span><b>−{{p.sustainCost}}</b><i class="fa-solid fa-xmark"></i>
+    </label>
+    {{/each}}
+  </div>
+  {{/if}}
+
+  {{!-- ── Психосилы: дисциплина → школа → PR ── --}}
+  <div class="pcx-bar">
+    <span class="pcx-bar-t"><i class="fa-solid fa-hat-wizard"></i> ПСИХОСИЛЫ <b>{{psyPowers.length}}</b></span>
+    {{#if psyker.multiDisc}}
+    <div class="pcx-discs">
+      <button type="button" class="pcx-disc cg-raw" data-disc-f="all">Все</button>
+      {{#each psyker.disciplines as |d|}}<button type="button" class="pcx-disc cg-raw" data-disc-f="{{d.key}}" style="--dc:{{d.color}}">{{d.label}} <b>{{d.count}}</b></button>{{/each}}
+    </div>
+    {{/if}}
+    <button type="button" class="psy-add-btn pcx-add" data-tooltip="Добавить психосилу"><i class="fa-solid fa-plus"></i> Сила</button>
+  </div>
+
+  {{#if psyPowers.length}}
+  {{#each psyker.groups as |g|}}
+  <section class="pgx-sec" data-disc="{{g.key}}" style="--dc:{{g.color}}">
+    <header class="pgx-sec-h" data-fold="psy:{{g.key}}"><i class="pgx-caret fa-solid fa-chevron-down"></i><span class="pgx-sec-t">{{g.label}}</span><b>{{g.count}}</b></header>
+    <div class="pgx-sec-body">
+      {{#each g.subs as |sub|}}
+      {{#if sub.label}}<div class="pgx-sub">{{sub.label}} <small>{{sub.items.length}}</small></div>{{/if}}
+      {{#each sub.items as |p|}}
+      <article class="pgx-row item-row {{#if p.isSustained}}is-sus{{/if}}" data-item-id="{{p.id}}" data-disc="{{p.discKey}}">
+        <div class="pgx-main">
+          <span class="pgx-glyph" data-tooltip="{{p.typeLabel}}"><i class="fa-solid {{p.typeIcon}}"></i></span>
+          <span class="pgx-name"><b>{{p.nameRu}}</b>{{#if p.nameEn}}<small>{{p.nameEn}}</small>{{/if}}</span>
+          <span class="pgx-pr" data-tooltip="Требуемый PR для изучения">PR {{p.prRequired}}</span>
+          <span class="pgx-thr" data-tooltip="Порог психотеста при эPR = тPR">{{#if p.threshold}}<small>{{p.testAbbr}}≤</small>{{p.threshold}}{{else}}<small>{{p.testAbbr}}</small>{{/if}}</span>
+          <span class="pgx-meta"><span>{{p.typeLabel}}{{#if p.targeted}} <i class="fa-solid fa-crosshairs" data-tooltip="Нужна цель"></i>{{/if}}</span><span>{{p.actionLabel}}</span><span>{{p.range}}</span>{{#if p.damage}}<span class="pgx-dmg">{{p.damage}}{{#if p.penetration}} Пб{{p.penetration}}{{/if}}</span>{{/if}}</span>
+          {{#if p.sustainable}}
+          <label class="pgx-tgl {{#if p.isSustained}}on{{/if}}" data-tooltip="{{#if p.isSustained}}Поддерживается — снять{{else}}Поддерживать{{/if}} (−{{p.sustainCost}} к тPR, действие: {{p.sustainActionLabel}})"><input type="checkbox" class="psy-sustain-cb" data-item-id="{{p.id}}" {{#if p.isSustained}}checked{{/if}}/><i class="fa-solid fa-infinity"></i></label>
+          {{else}}<span class="pgx-tgl-na"></span>{{/if}}
+          <label class="pgx-xp" data-tooltip="Цена в опыте (идёт в «Потрачено на Психосилы»)"><input type="number" class="psy-cost-input" data-item-id="{{p.id}}" value="{{p.cost}}" min="0"/><span>XP</span></label>
+          <button type="button" class="psy-manifest-btn pgx-go" data-item-id="{{p.id}}" data-tooltip="Манифестировать (психотест)"><i class="fa-solid fa-hand-sparkles"></i> Манифест</button>
+        </div>
+        <div class="pgx-body">{{#if p.effect}}{{p.effect}}{{else}}<em>Описание не заполнено.</em>{{/if}}</div>
+      </article>
+      {{/each}}
+      {{/each}}
+    </div>
+  </section>
+  {{/each}}
+  {{else}}
+  <div class="pcx-empty">
+    <span class="psy-empty-sigil" aria-hidden="true">✧</span>
+    <b class="pcx-empty-title">Варп безмолвен</b>
+    <span class="pcx-empty-hint">Добавьте психосилу из библиотеки или перетащите её прямо на лист</span>
+    <div class="pcx-empty-acts">
+      <button type="button" class="psy-add-btn pcx-add" data-tooltip="Добавить психосилу"><i class="fa-solid fa-plus"></i> Добавить силу</button>
+    </div>
+  </div>
+  {{/if}}
+</div>{{!-- /tab psy --}}

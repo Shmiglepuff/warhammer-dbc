@@ -1,0 +1,24 @@
+<div class="wh-surgeon-window"> {{#if missing}}
+  <div class="wh-surg-missing">Актор не найден.</div> {{else}}
+  <div class="wh-surg-head"> <span class="wh-surg-title"><i class="fa-solid fa-screwdriver-wrench"></i> ◄ ХИРУРГЕОН · ИМПЛАНТАЦИЯ ►</span> <span class="wh-surg-sub">SUBJECT // {{actorName}} · аугметика: {{implantTotal}}</span> </div>
+
+  <div class="wh-surg-body">
+    {{!-- ── ЛЕВАЯ КОЛОНКА СИСТЕМ ─────────────────────────────── --}}
+    <div class="wh-surg-col wh-surg-col-l"> {{#each systemsL as |sys|}}
+      {{> "systems/warhammer-dbc/templates/apps/surgeon-slot.hbs"}}
+    {{/each}}
+    </div>
+
+    {{!-- ── ФИГУРА ПО ЦЕНТРУ ─────────────────────────────────── --}}
+    <div class="wh-surg-figure bsx-stage">{{{bioscan.svg}}}
+      <div class="wh-surg-legend">наведи на систему — подсветка на скане · клик по метке — к слоту</div>
+    </div>
+
+    {{!-- ── ПРАВАЯ КОЛОНКА СИСТЕМ ────────────────────────────── --}}
+    <div class="wh-surg-col wh-surg-col-r"> {{#each systemsR as |sys|}}
+      {{> "systems/warhammer-dbc/templates/apps/surgeon-slot.hbs"}}
+    {{/each}}
+    </div>
+  </div>
+  {{/if}}
+</div>

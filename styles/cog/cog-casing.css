@@ -1,0 +1,244 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ИМПЕРСКИЙ КОГИТАТОР — корпус окна (ApplicationV2, класс .wh-cog)
+   Чугунный корпус с латунной окантовкой и заклёпками, латунная табличка-шапка
+   с гравировкой, фосфорный ЭЛТ-экран (развёртка, шум, виньетка, блик стекла),
+   печать чистоты и лента литаний внизу.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.application.wh-cog.wh-cog {
+  /* ── Палитра ── */
+  --cog-iron-0: var(--c-0b0907);
+  --cog-iron-1: var(--c-15110c);
+  --cog-iron-2: var(--c-221b12);
+  --cog-iron-3: var(--c-33281a);
+  --cog-brass-0: var(--c-3a2a10);
+  --cog-brass-1: var(--c-7a5c28);
+  --cog-brass-2: var(--c-b8924a);
+  --cog-brass: var(--cog-brass-2);
+  --cog-brass-3: var(--c-e6c983);
+  --cog-glass-0: var(--c-020a06);
+  --cog-glass-1: var(--th-bg0, var(--c-04140c));
+  --cog-glass-2: var(--th-bg1, var(--c-072116));
+  --cog-glass-3: var(--th-bg2, var(--c-0b2e1e));
+  --cog-phos:     var(--th-phos, var(--c-9dffc9));
+  --cog-phos-hi:  var(--th-phos-hi, var(--c-dcfff0));
+  --cog-phos-mid: var(--th-phos-mid, var(--c-5fd39a));
+  --cog-phos-dim: var(--th-phos-dim, var(--c-3d8d65));
+  --cog-phos-line: color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 32%, transparent);
+  --cog-phos-faint: color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 10%, transparent);
+  --cog-amber:  var(--c-ffbf52);
+  --cog-amber-dim: var(--c-a8742a);
+  --cog-red:    #ff5a4d;
+  --cog-red-dim:var(--c-8e2018);
+  --cog-cyan:   var(--c-74e8ff);
+  --cog-wax:    var(--c-8b1210);
+  --cog-parch:  var(--c-d8c79c);
+
+  /* ── Шрифты (системные, с кириллицей) ── */
+  --cog-font-engrave: var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, "Georgia", serif);
+  --cog-font-label:   var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", "Roboto Condensed", sans-serif);
+  --cog-font-data:    var(--wf-data, "Consolas", "Lucida Console", "Courier New", monospace);
+
+  /* ── Текстуры (чистые CSS-градиенты вместо CPU-фильтров feTurbulence) ── */
+  --cog-noise: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 4px);
+  --cog-grime: radial-gradient(ellipse at 18% 12%, rgba(0, 0, 0, 0.28), transparent 55%), radial-gradient(ellipse at 86% 88%, rgba(0, 0, 0, 0.34), transparent 58%);
+
+  background:
+    linear-gradient(180deg, var(--cog-iron-2) 0%, var(--cog-iron-1) 40%, var(--cog-iron-0) 100%);
+  border: 1px solid #000000;
+  border-radius: 3px;
+  contain: layout style;
+  box-shadow:
+    0 0 0 1px var(--cog-brass-1),
+    0 0 0 2px var(--c-0a0805),
+    0 8px 18px rgba(0, 0, 0, 0.68),
+    inset 0 0 0 1px rgba(var(--cr-e6c983), 0.16);
+  color: var(--cog-phos);
+  overflow: visible;
+}
+
+/* ── Шапка: латунная табличка с гравировкой ─────────────────────────────── */
+.application.wh-cog.wh-cog > .window-header {
+  position: relative;
+  min-height: 34px;
+  padding: 0 10px 0 58px;
+  border: none;
+  border-bottom: 2px solid var(--c-050403);
+  background:
+    var(--cog-noise),
+    linear-gradient(180deg,
+      var(--c-5a4319) 0%, var(--c-dcbb72) 11%, var(--c-c9a55c) 38%, var(--c-b38e48) 70%, var(--c-8a6a30) 90%, var(--c-4e3a16) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(var(--cr-ffecb8), 0.55),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+    0 2px 6px rgba(0, 0, 0, 0.6);
+  color: var(--c-23180a);
+}
+/* Двуглавый орёл слева — маска из assets/aquila-white.png, «чеканка» */
+.application.wh-cog.wh-cog > .window-header::before {
+  content: "";
+  position: absolute; left: 10px; top: 50%;
+  width: 40px; height: 16px; transform: translateY(-50%);
+  background: linear-gradient(180deg, var(--c-1c1306), var(--c-3a2a0e));
+  -webkit-mask: url("../../assets/aquila-white.png") center / contain no-repeat;
+          mask: url("../../assets/aquila-white.png") center / contain no-repeat;
+  filter: drop-shadow(0 1px 0 rgba(var(--cr-ffecb8), 0.5));
+}
+/* Гравированная риска по нижнему краю таблички */
+.application.wh-cog.wh-cog > .window-header::after {
+  content: "";
+  position: absolute; left: 40px; right: 120px; bottom: 4px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--cr-23180a), 0.55) 15%, rgba(var(--cr-23180a), 0.55) 85%, transparent);
+  box-shadow: 0 1px 0 rgba(var(--cr-ffecb8), 0.35);
+  pointer-events: none;
+}
+.application.wh-cog.wh-cog > .window-header .window-icon { display: none; }
+.application.wh-cog.wh-cog > .window-header .window-title {
+  font-family: var(--cog-font-engrave);
+  font-variant: small-caps;
+  font-weight: 700;
+  font-size: calc(15px + var(--wfz2, 0px));
+  letter-spacing: 0.14em;
+  color: var(--c-24190a);
+  text-shadow: 0 1px 0 rgba(var(--cr-ffecb8), 0.55), 0 -1px 0 rgba(0, 0, 0, 0.35);
+  margin: 0;
+}
+/* Кнопки шапки — чугунные кнопки-заклёпки */
+.application.wh-cog.wh-cog > .window-header .header-control {
+  width: 22px; height: 22px; min-height: 22px; padding: 0;
+  margin-left: 4px;
+  border-radius: 50%;
+  border: 1px solid var(--c-0b0805);
+  background: radial-gradient(circle at 35% 30%, var(--c-5a4a32) 0%, var(--c-241b10) 55%, var(--c-0d0a06) 100%);
+  box-shadow: inset 0 1px 0 rgba(var(--cr-ffe6aa), 0.35), 0 1px 1px rgba(0, 0, 0, 0.6);
+  color: var(--c-d9bd7a);
+  font-size: calc(11px + var(--wfz, 0px));
+}
+.application.wh-cog.wh-cog > .window-header .header-control:hover {
+  color: var(--cog-amber);
+  box-shadow: inset 0 1px 0 rgba(var(--cr-ffe6aa), 0.45), 0 0 6px rgba(var(--cr-ffbf52), 0.6);
+}
+
+/* ── Экран: фосфорное стекло с развёрткой ───────────────────────────────── */
+.application.wh-cog.wh-cog > .window-content {
+  position: relative;
+  margin: 6px 8px 22px 8px;
+  padding: 0;
+  border-radius: 6px / 10px;
+  background:
+    linear-gradient(180deg, var(--cog-glass-2) 0%, var(--cog-glass-1) 55%, var(--cog-glass-0) 100%);
+  box-shadow:
+    0 0 0 1px #000000,
+    0 0 0 3px var(--c-2b2116),
+    0 0 0 4px rgba(var(--cr-b8924a), 0.55),
+    inset 0 0 12px rgba(0, 0, 0, 0.72);
+  color: var(--cog-phos);
+  overflow: hidden;
+  contain: layout style;
+}
+/* Строки развёртки + виньетка + блик — поверх контента (только в режиме «Полностью») */
+.application.wh-cog.wh-cog > .window-content::after {
+  content: "";
+  position: absolute; inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  border-radius: inherit;
+  background:
+    linear-gradient(115deg, rgba(var(--cr-dcfff0), 0.04) 0%, transparent 32%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.42) 100%);
+}
+/* Бегущая полоса развёртки */
+.application.wh-cog.wh-cog > .window-content::before {
+  content: "";
+  position: absolute; left: 0; right: 0; top: -20%;
+  height: 18%;
+  pointer-events: none;
+  z-index: 51;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 3.5%, transparent) 45%, color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 6%, transparent) 50%, transparent);
+  animation: cogSweep 9s linear infinite;
+}
+@keyframes cogSweep { from { transform: translateY(0); } to { transform: translateY(700%); } }
+@media (prefers-reduced-motion: reduce) {
+  .application.wh-cog.wh-cog > .window-content::before { animation: none; display: none; }
+}
+
+/* ── Заклёпки по углам корпуса ──────────────────────────────────────────── */
+.application.wh-cog.wh-cog .whc-casing { position: absolute; inset: 0; pointer-events: none; z-index: 60; }
+.application.wh-cog.wh-cog .whc-rivet {
+  position: absolute; width: 9px; height: 9px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--c-f2dca0) 0%, var(--c-a07c3a) 35%, var(--c-4a3412) 75%, var(--c-1a1206) 100%);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.application.wh-cog.wh-cog .whc-rivet.tl { left: 4px; top: 40px; }
+.application.wh-cog.wh-cog .whc-rivet.tr { right: 4px; top: 40px; }
+.application.wh-cog.wh-cog .whc-rivet.bl { left: 4px; bottom: 5px; }
+.application.wh-cog.wh-cog .whc-rivet.br { right: 20px; bottom: 5px; }
+
+/* ── Печать чистоты: красный воск + две пергаментные ленты ───────────────── */
+.application.wh-cog.wh-cog .whc-seal {
+  position: absolute;
+  right: -17px; top: 46px;
+  width: 34px; height: 34px;
+  z-index: 61;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.65));
+}
+.application.wh-cog.wh-cog .whc-seal-wax {
+  position: absolute; inset: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 32%, var(--c-e0483c) 0%, var(--c-a5160f) 30%, var(--c-6e0b08) 70%, var(--c-3d0604) 100%);
+  box-shadow: inset 0 0 0 3px rgba(var(--cr-3c0402), 0.55), inset 0 0 0 5px rgba(var(--cr-e65a46), 0.25);
+  clip-path: polygon(50% 0%, 61% 5%, 72% 3%, 79% 12%, 90% 15%, 92% 27%, 100% 36%, 96% 49%, 100% 61%, 92% 70%, 91% 83%, 79% 86%, 71% 97%, 59% 94%, 49% 100%, 39% 94%, 28% 97%, 20% 87%, 9% 83%, 7% 71%, 0% 61%, 4% 49%, 0% 37%, 8% 28%, 9% 15%, 20% 12%, 28% 3%, 39% 6%);
+}
+.application.wh-cog.wh-cog .whc-seal-wax::after {
+  content: "";
+  position: absolute; inset: 9px;
+  background: linear-gradient(180deg, var(--c-4a0805), var(--c-8a1510));
+  -webkit-mask: url("../../assets/aquila-white.png") center / contain no-repeat;
+          mask: url("../../assets/aquila-white.png") center / contain no-repeat;
+  filter: drop-shadow(0 1px 0 rgba(255, 140, 120, 0.35));
+}
+.application.wh-cog.wh-cog .whc-seal-ribbon {
+  position: absolute; top: 24px; width: 10px; height: 40px; z-index: -1;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 4px, rgba(var(--cr-3c2814), 0.45) 4px 5px),
+    linear-gradient(90deg, var(--c-b9a56f), var(--cog-parch) 45%, var(--c-a8935f));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%);
+  box-shadow: inset 0 0 0 1px rgba(var(--cr-503c1e), 0.4);
+}
+.application.wh-cog.wh-cog .whc-seal-ribbon.a { left: 7px;  transform: rotate(6deg); }
+.application.wh-cog.wh-cog .whc-seal-ribbon.b { left: 17px; transform: rotate(-4deg); height: 50px; }
+
+/* ── Нижняя лента: индикатор, литания, бинарный кант ────────────────────── */
+.application.wh-cog.wh-cog .whc-footer {
+  position: absolute; left: 16px; right: 34px; bottom: 3px; height: 15px;
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--cog-font-data);
+  font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: 0.12em;
+  color: rgba(var(--cr-e6c983), 0.62);
+  text-shadow: 0 1px 0 #000000;
+  white-space: nowrap; overflow: hidden;
+}
+.application.wh-cog.wh-cog .whc-led {
+  width: 6px; height: 6px; border-radius: 50%; flex: none;
+  background: var(--cog-phos);
+  box-shadow: 0 0 6px var(--cog-phos), 0 0 2px #ffffff;
+  animation: cogLed 2.6s steps(1) infinite;
+}
+@keyframes cogLed { 0%, 70% { opacity: 1; } 71%, 76% { opacity: 0.25; } 77%, 100% { opacity: 1; } }
+.application.wh-cog.wh-cog .whc-litany { flex: none; font-family: var(--cog-font-engrave); font-variant: small-caps; letter-spacing: 0.18em; }
+.application.wh-cog.wh-cog .whc-cant {
+  flex: 1; min-width: 0; overflow: hidden; opacity: 0.45;
+  -webkit-mask: linear-gradient(90deg, #000000 70%, transparent);
+          mask: linear-gradient(90deg, #000000 70%, transparent);
+}
+
+/* Ручка изменения размера — латунный уголок */
+.application.wh-cog.wh-cog .window-resize-handle {
+  right: 2px; bottom: 2px; width: 14px; height: 14px; z-index: 62;
+  background: linear-gradient(135deg, transparent 50%, var(--cog-brass-2) 50%, var(--cog-brass-1) 75%, transparent 75%);
+  opacity: 0.85;
+}
+
+/* Свёрнутое окно — только табличка */
+.application.wh-cog.wh-cog.minimized .whc-casing { display: none; }

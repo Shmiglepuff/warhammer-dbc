@@ -1,0 +1,852 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WARHAMMER 40,000: ROGUE TRADER — ЕДИНЫЙ ВИЗУАЛЬНЫЙ ЯЗЫК СИСТЕМЫ
+   Гримдарк-эстетика кованого металла, потёртого античного золота, пергаментной
+   кости и живописных геральдических эмблем во всех трёх темах:
+     • Империум   — кованый оружейный сланец, античная латунь, изумрудный когитатор
+     • Скверна    — почерневшая бронза, алые/божественные угли (все 5 Богов Хаоса)
+     • Нострамо   — полуночная сталь, костяное серебро, алый акцент и гроза
+   Без тяжёлого backdrop-filter (сохраняет 60 FPS поверх WebGL-канваса Foundry).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 0. Токены материала Rogue Trader для всех 3 тем (+ 5 акцентов Хаоса) ── */
+html {
+  --rt-shell-0: #060908;
+  --rt-shell-1: #0c1210;
+  --rt-shell-2: #141d19;
+  --rt-well:    #050907;
+  --rt-plate:   #0d1512;
+  --rt-plate-2: #15211b;
+  --rt-rim-lo:  #4d3a18;
+  --rt-rim:     #b69049;
+  --rt-rim-hi:  #e8ca82;
+  --rt-line:    rgba(182, 144, 73, 0.34);
+  --rt-line-hi: rgba(232, 202, 130, 0.62);
+  --rt-title:   #f3e6c8;
+  --rt-bone:    #e7dec9;
+  --rt-muted:   #97b3a4;
+  --rt-acc:     #5bf0a8;
+  --rt-acc-hi:  #b5ffda;
+  --rt-acc-glow: rgba(91, 240, 168, 0.36);
+  --rt-wax:     #8f1814;
+  --rt-sigil-url: url("../../assets/rogue-trader/icons/rt-aquila.webp");
+}
+
+html.wh-theme-chaos {
+  --rt-shell-0: #090404;
+  --rt-shell-1: #130807;
+  --rt-shell-2: #200d0b;
+  --rt-well:    #080303;
+  --rt-plate:   #150908;
+  --rt-plate-2: #220f0d;
+  --rt-rim-lo:  #3a1b10;
+  --rt-rim:     #9e683c;
+  --rt-rim-hi:  #dca068;
+  --rt-line:    color-mix(in srgb, var(--wt-acc, #e2412f) 34%, rgba(158, 104, 60, 0.45));
+  --rt-line-hi: color-mix(in srgb, var(--wt-acc, #e2412f) 66%, #e8c49a);
+  --rt-title:   #f6e7d4;
+  --rt-bone:    #ebd9c5;
+  --rt-muted:   #b89582;
+  --rt-acc:     var(--wt-acc, #e2412f);
+  --rt-acc-hi:  color-mix(in srgb, var(--wt-acc, #e2412f) 72%, #ffffff);
+  --rt-acc-glow: color-mix(in srgb, var(--wt-acc, #e2412f) 46%, transparent);
+  --rt-sigil-url: url("../../assets/elite-icons/elite-khorne.webp");
+}
+html.wh-theme-chaos.wh-accent-nurgle {
+  --rt-shell-0: #060a05; --rt-shell-1: #0d140a; --rt-shell-2: #162111;
+  --rt-well:    #050904; --rt-plate:   #10190c; --rt-plate-2: #1a2714;
+  --rt-rim-lo:  #2c3314; --rt-rim:     #8f934a; --rt-rim-hi:  #cfd478;
+  --rt-title:   #eef3dc; --rt-bone:    #dfe7c8; --rt-muted:   #9fb083;
+  --rt-sigil-url: url("../../assets/elite-icons/elite-nurgle.webp");
+}
+html.wh-theme-chaos.wh-accent-tzeentch {
+  --rt-shell-0: #080512; --rt-shell-1: #110a20; --rt-shell-2: #1c1232;
+  --rt-well:    #070410; --rt-plate:   #130c24; --rt-plate-2: #1f1438;
+  --rt-rim-lo:  #4c3614; --rt-rim:     #cfa24c; --rt-rim-hi:  #f2d38a;
+  --rt-title:   #f2ebff; --rt-bone:    #e3d7f8; --rt-muted:   #a796ca;
+  --rt-sigil-url: url("../../assets/elite-icons/elite-tzeentch.webp");
+}
+html.wh-theme-chaos.wh-accent-slaanesh {
+  --rt-shell-0: #0b040c; --rt-shell-1: #160918; --rt-shell-2: #241026;
+  --rt-well:    #09030a; --rt-plate:   #190a1b; --rt-plate-2: #28112a;
+  --rt-rim-lo:  #441a3c; --rt-rim:     #c496b8; --rt-rim-hi:  #f0c8e4;
+  --rt-title:   #f9e8f6; --rt-bone:    #ecd6e9; --rt-muted:   #bf92b8;
+  --rt-sigil-url: url("../../assets/elite-icons/elite-slaanesh.webp");
+}
+html.wh-theme-chaos.wh-accent-undivided {
+  --rt-shell-0: #090705; --rt-shell-1: #130f0a; --rt-shell-2: #201911;
+  --rt-well:    #070504; --rt-plate:   #16110b; --rt-plate-2: #241c13;
+  --rt-rim-lo:  #463216; --rt-rim:     #c49c52; --rt-rim-hi:  #ecd08d;
+  --rt-title:   #f5ebd5; --rt-bone:    #e8dac0; --rt-muted:   #b4a082;
+  --rt-sigil-url: url("../../assets/elite-icons/elite-chaos-undivided.webp");
+}
+
+html.wh-theme-night {
+  --rt-shell-0: #050812;
+  --rt-shell-1: #0a1124;
+  --rt-shell-2: #121d3b;
+  --rt-well:    #040710;
+  --rt-plate:   #0c142a;
+  --rt-plate-2: #152242;
+  --rt-rim-lo:  #28375d;
+  --rt-rim:     #c6bca4;
+  --rt-rim-hi:  #efe6d0;
+  --rt-line:    rgba(198, 188, 164, 0.30);
+  --rt-line-hi: rgba(200, 40, 50, 0.72);
+  --rt-title:   #f3ebda;
+  --rt-bone:    #e6ddc8;
+  --rt-muted:   #9aa6c2;
+  --rt-acc:     #d4323c;
+  --rt-acc-hi:  #93c8ff;
+  --rt-acc-glow: rgba(143, 196, 255, 0.40);
+  --rt-sigil-url: url("../../assets/elite-icons/elite-nightlords.webp");
+}
+
+/* ── 1. Живописные геральдические эмблемы и медальоны (Мастер, Записи, Ночь) ── */
+/* Универсальная рамка-щит для новых .webp иконок вместо плоского вектора */
+.wh-cgn.wh-cog.wh-holo .cg-icon-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 0;
+  background: #060708;
+}
+
+/* Медальон расы в Мастере (восьмиугольный латунный реликварий) */
+.wh-cgn.wh-cog.wh-holo .cg-medal:has(> .cg-icon-img) {
+  padding: 2px;
+  border-radius: 0;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  background: linear-gradient(155deg, var(--rt-rim-hi), var(--rt-rim) 48%, var(--rt-rim-lo) 100%);
+  box-shadow: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.85));
+}
+.wh-cgn.wh-cog.wh-holo .cg-medal:has(> .cg-icon-img) .ring {
+  display: none;
+}
+.wh-cgn.wh-cog.wh-holo .cg-medal:has(> .cg-icon-img) > .cg-icon-img {
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  filter: contrast(1.06) saturate(1.04);
+}
+.wh-cgn.wh-cog.wh-holo .cg-card.on .cg-medal:has(> .cg-icon-img) {
+  background: linear-gradient(155deg, #fff1c2, var(--rt-rim-hi) 42%, var(--rt-rim) 100%);
+  filter: drop-shadow(0 0 10px var(--rt-acc-glow)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+}
+
+/* Знак архетипа в сетке Мастера — на всю площадь гранёного щита */
+.wh-cgn.wh-cog.wh-holo .cg-arch .ico:has(> .cg-icon-img) {
+  width: 46px;
+  height: 46px;
+  padding: 2px;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  background: linear-gradient(160deg, var(--rt-rim-hi), var(--rt-rim-lo));
+}
+.wh-cgn.wh-cog.wh-holo .cg-arch .ico:has(> .cg-icon-img)::before {
+  display: none;
+}
+.wh-cgn.wh-cog.wh-holo .cg-arch .ico > .cg-icon-img {
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  filter: contrast(1.06);
+}
+.wh-cgn.wh-cog.wh-holo .cg-arch.on .ico:has(> .cg-icon-img) {
+  background: linear-gradient(160deg, #fff1c2, var(--rt-rim-hi) 50%, var(--rt-rim));
+}
+
+/* Знак субрасы в Мастере */
+.wh-cgn.wh-cog.wh-holo .cg-subhead > .cg-icon-img {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  padding: 1.5px;
+  background: linear-gradient(155deg, var(--rt-rim-hi), var(--rt-rim-lo));
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  object-fit: cover;
+}
+
+/* Шаг II Мастера: Мировоззрение (Лоялист / Ренегат / Хаосит) — живописные гербы */
+.wh-cgn.wh-cog.wh-holo .cg-align {
+  border: 1px solid color-mix(in srgb, var(--ac) 42%, var(--rt-rim-lo));
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--ac) 14%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well) 78%);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.12), 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.wh-cgn.wh-cog.wh-holo .cg-align .sig.is-crest {
+  width: 104px;
+  height: 112px;
+  padding: 3px;
+  overflow: visible;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ac) 75%, #fff0c8), color-mix(in srgb, var(--ac) 45%, #1a1109));
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.85));
+}
+.wh-cgn.wh-cog.wh-holo .cg-align .sig.is-crest img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+  background: #060708;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  filter: contrast(1.06);
+}
+.wh-cgn.wh-cog.wh-holo .cg-aligns.with-virtues .cg-align .sig.is-crest {
+  width: 82px;
+  height: 88px;
+}
+.wh-cgn.wh-cog.wh-holo .cg-aligns.with-virtues .cg-align .sig.is-crest img {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Шаг II Мастера: Добродетели Императора — живописные гербы */
+.wh-cgn.wh-cog.wh-holo .cg-virtue .sig.is-crest {
+  width: 56px;
+  height: 60px;
+  padding: 2px;
+  margin-bottom: 4px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--vc) 70%, #fff0c8), color-mix(in srgb, var(--vc) 35%, #161008));
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.82));
+  display: block;
+}
+.wh-cgn.wh-cog.wh-holo .cg-virtue .sig.is-crest img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 0;
+  background: #060708;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+}
+
+/* Вкладка «Записи»: карточки Богов Хаоса и Добродетелей Императора */
+.warhammer-dbc .chaos-patron-opt {
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--pg) 34%, var(--rt-rim-lo));
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--pg) 16%, transparent), transparent 65%),
+    linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.1), 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+.warhammer-dbc .chaos-patron-crest {
+  display: block;
+  width: 58px;
+  height: 62px;
+  padding: 2px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--pg) 76%, #fff1cc), color-mix(in srgb, var(--pg) 35%, #140c08));
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  filter: drop-shadow(0 4px 9px rgba(0, 0, 0, 0.85));
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+.warhammer-dbc .chaos-patron-crest img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 0;
+  background: #07080a;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+}
+.warhammer-dbc .chaos-patron-opt:hover .chaos-patron-crest {
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 10px var(--pgl, rgba(184, 146, 74, 0.55))) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.9));
+}
+.warhammer-dbc .chaos-patron-opt.sel .chaos-patron-crest {
+  background: linear-gradient(160deg, #fff3cf, var(--pg) 58%, color-mix(in srgb, var(--pg) 55%, #000));
+  filter: drop-shadow(0 0 12px var(--pgl, rgba(184, 146, 74, 0.7)));
+}
+
+/* Герб Liber Noctis (Повелители Ночи) в рамке-щите */
+.nlt-mark img, .nlg-mark img, .nlw-mark img, .cg-nl-head img {
+  object-fit: cover !important;
+  padding: 1.5px;
+  background: linear-gradient(160deg, #ede4ce, #586a94 55%, #8c1922) !important;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+}
+
+/* ── 2. Экран первичной настройки (setup-welcome) — живописный фон Rogue Trader ── */
+.warhammer-dbc .wh-setup-welcome {
+  background:
+    radial-gradient(ellipse at 50% 44%, color-mix(in srgb, var(--rt-rim) 12%, transparent), transparent 64%),
+    var(--rt-shell-0) !important;
+}
+.warhammer-dbc .wh-setup-welcome::before {
+  background: url("../../assets/themes/banner-imperium.webp") center right / cover no-repeat !important;
+  opacity: 0.72 !important;
+  mix-blend-mode: normal !important;
+  filter: contrast(1.06) saturate(1.04) brightness(0.84) !important;
+  -webkit-mask-image: linear-gradient(105deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.78) 46%, rgba(0, 0, 0, 0.95) 100%) !important;
+          mask-image: linear-gradient(105deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.78) 46%, rgba(0, 0, 0, 0.95) 100%) !important;
+}
+html.wh-theme-chaos .warhammer-dbc .wh-setup-welcome::before {
+  background-image: url("../../assets/themes/banner-chaos.webp") !important;
+  opacity: 0.72 !important;
+  filter: contrast(1.08) saturate(1.06) brightness(0.82) !important;
+}
+html.wh-theme-night .warhammer-dbc .wh-setup-welcome::before {
+  background-image: url("../../assets/themes/banner-night.webp") !important;
+  opacity: 0.76 !important;
+  filter: contrast(1.08) saturate(1.05) brightness(0.86) !important;
+}
+
+/* Карточка-декрет Rogue Trader */
+.warhammer-dbc .wh-setup-frame {
+  border: 1px solid var(--rt-rim) !important;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--rt-rim) 13%, transparent), transparent 58%),
+    linear-gradient(180deg, color-mix(in srgb, var(--rt-plate-2) 92%, #000), color-mix(in srgb, var(--rt-shell-0) 96%, #000)) !important;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.9),
+    0 24px 64px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 236, 184, 0.24),
+    inset 0 0 0 1px rgba(255, 236, 184, 0.08) !important;
+}
+html.wh-theme-chaos .warhammer-dbc .wh-setup-frame {
+  border: 1px solid var(--rt-line-hi) !important;
+}
+html.wh-theme-night .warhammer-dbc .wh-setup-frame {
+  border: 1px solid #3c5080 !important;
+  border-top: 2px solid #c82832 !important;
+  border-bottom: 2px solid #c82832 !important;
+}
+
+/* Верхняя гравированная балка в духе Rogue Trader: тёмная кованая бронза с золотой строкой */
+.warhammer-dbc .wh-setup-bar {
+  background:
+    linear-gradient(90deg, transparent, rgba(232, 202, 130, 0.14) 50%, transparent),
+    linear-gradient(180deg, #251d11 0%, #151009 55%, #0c0905 100%) !important;
+  border-bottom: 1px solid var(--rt-rim) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.26), 0 2px 10px rgba(0, 0, 0, 0.7);
+  color: var(--rt-rim-hi) !important;
+  text-shadow: 0 1px 3px #000000 !important;
+}
+html.wh-theme-chaos .warhammer-dbc .wh-setup-bar {
+  background:
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--wt-acc, #e2412f) 18%, transparent) 50%, transparent),
+    linear-gradient(180deg, var(--rt-shell-2), var(--rt-shell-0)) !important;
+  border-bottom: 1px solid var(--rt-line-hi) !important;
+  color: var(--rt-title) !important;
+}
+html.wh-theme-night .warhammer-dbc .wh-setup-bar {
+  background:
+    linear-gradient(90deg, transparent, rgba(143, 196, 255, 0.14) 50%, transparent),
+    linear-gradient(180deg, #16264e 0%, #091024 100%) !important;
+  border-bottom: 1px solid rgba(200, 40, 50, 0.65) !important;
+  color: #efe6d2 !important;
+}
+
+/* Геральдический щит в центре Setup Welcome (живописный, вместо плоской маски!) */
+.warhammer-dbc .wh-setup-sigil,
+html.wh-theme-chaos .warhammer-dbc .wh-setup-sigil,
+html.wh-theme-night .warhammer-dbc .wh-setup-sigil {
+  position: relative;
+  width: 92px !important;
+  height: 98px !important;
+  padding: 3px;
+  -webkit-mask: none !important;
+          mask: none !important;
+  background: linear-gradient(160deg, var(--rt-rim-hi) 0%, var(--rt-rim) 46%, var(--rt-rim-lo) 100%) !important;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 14px var(--rt-acc-glow)) !important;
+}
+.warhammer-dbc .wh-setup-sigil::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  background: #060708;
+  background-image: var(--rt-sigil-url);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+}
+
+.warhammer-dbc .wh-setup-frame h1 {
+  color: var(--rt-title) !important;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95) !important;
+}
+.warhammer-dbc .wh-setup-description {
+  color: var(--rt-bone) !important;
+  opacity: 0.88;
+}
+.warhammer-dbc .wh-setup-hint {
+  color: var(--rt-muted) !important;
+}
+.warhammer-dbc .wh-setup-manual {
+  border-color: var(--rt-line) !important;
+  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  color: var(--rt-bone) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.14), 0 3px 10px rgba(0, 0, 0, 0.6);
+}
+.warhammer-dbc .wh-setup-manual:hover {
+  border-color: var(--rt-rim-hi) !important;
+  color: var(--rt-title) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 0 12px var(--rt-acc-glow);
+}
+
+/* ── 3. Окно «Тема интерфейса» (#wh-theme-menu) — живописные баннеры и гербы ── */
+.wtm-card {
+  border-width: 1px !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 238, 190, 0.16);
+}
+.wtm-imperium::before,
+.wtm-chaos::before,
+.wtm-night::before {
+  mix-blend-mode: normal !important;
+  opacity: 0.78 !important;
+  filter: contrast(1.06) saturate(1.04) brightness(0.76) !important;
+  background-position: right center !important;
+  -webkit-mask-image: linear-gradient(95deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.85) 54%, #000 100%);
+          mask-image: linear-gradient(95deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.85) 54%, #000 100%);
+}
+.wtm-imperium .wtm-bar {
+  background: linear-gradient(180deg, #271f11 0%, #151009 62%, #0c0905 100%) !important;
+  color: #f2dfb0 !important;
+  border-bottom: 1px solid #b8924a !important;
+  text-shadow: 0 1px 3px #000;
+}
+.wtm-chaos .wtm-bar {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wtm-c, #e2412f) 24%, #1e0d0b), #0e0505) !important;
+  color: #f6e7d4 !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--wtm-c, #e2412f) 62%, #8a5a34) !important;
+}
+.wtm-night .wtm-bar {
+  background: linear-gradient(180deg, #172a58, #080d1c) !important;
+  color: #f2e8d2 !important;
+  border-bottom: 1px solid rgba(200, 40, 50, 0.65) !important;
+}
+.wtm-desc {
+  color: #f0e6d2;
+  max-width: 68%;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.96), 0 0 2px #000 !important;
+}
+.wtm-card .wtm-sigil {
+  right: 12px !important;
+  top: 12px !important;
+  width: 64px !important;
+  height: 68px !important;
+  padding: 2px;
+  opacity: 1 !important;
+  -webkit-mask: none !important;
+          mask: none !important;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.92)) !important;
+}
+.wtm-card .wtm-sigil::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background-color: #060708;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
+}
+.wtm-imperium .wtm-sigil {
+  background: linear-gradient(160deg, #f0d797, #9c7732 55%, #3d2c10) !important;
+}
+.wtm-imperium .wtm-sigil::before {
+  background-image: url("../../assets/rogue-trader/icons/rt-aquila.webp");
+}
+.wtm-chaos .wtm-sigil {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--wtm-c, #e2412f) 70%, #ffd9b0), #401a10) !important;
+}
+.wtm-chaos .wtm-sigil::before {
+  background-image: url("../../assets/elite-icons/elite-chaos-undivided.webp");
+}
+html.wh-accent-khorne .wtm-chaos .wtm-sigil::before    { background-image: url("../../assets/elite-icons/elite-khorne.webp"); }
+html.wh-accent-nurgle .wtm-chaos .wtm-sigil::before    { background-image: url("../../assets/elite-icons/elite-nurgle.webp"); }
+html.wh-accent-tzeentch .wtm-chaos .wtm-sigil::before  { background-image: url("../../assets/elite-icons/elite-tzeentch.webp"); }
+html.wh-accent-slaanesh .wtm-chaos .wtm-sigil::before  { background-image: url("../../assets/elite-icons/elite-slaanesh.webp"); }
+html.wh-accent-undivided .wtm-chaos .wtm-sigil::before { background-image: url("../../assets/elite-icons/elite-chaos-undivided.webp"); }
+.wtm-night .wtm-sigil {
+  background: linear-gradient(160deg, #efe6d0, #4a5f90 55%, #8a1620) !important;
+}
+.wtm-night .wtm-sigil::before {
+  background-image: url("../../assets/elite-icons/elite-nightlords.webp");
+}
+
+/* ── 4. Экран паузы (#pause) оставлен в оригинальном виде (styles/themes/ui.css) ── */
+
+/* ── 5. Корпус окон и шапка в стиле Rogue Trader (кованое железо + античное золото) ── */
+.application.wh-cog.wh-cog {
+  background: linear-gradient(180deg, var(--rt-shell-2) 0%, var(--rt-shell-1) 36%, var(--rt-shell-0) 100%);
+  box-shadow:
+    0 0 0 1px var(--rt-rim),
+    0 0 0 2px #050504,
+    0 14px 36px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 236, 184, 0.22);
+}
+
+/* Шапка Империума: благородная тёмная кованая бронза с позолоченным текстом во всех окнах Foundry */
+html:not(.wh-theme-chaos):not(.wh-theme-night) :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header {
+  background:
+    linear-gradient(90deg, rgba(232, 202, 130, 0.14), rgba(232, 202, 130, 0.04) 36%, transparent 72%),
+    linear-gradient(180deg, #272014 0%, #17130c 52%, #0e0b07 100%) !important;
+  border-bottom: 1px solid #b8924a !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 184, 0.34),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.85),
+    0 3px 12px rgba(0, 0, 0, 0.72) !important;
+  color: #f3e6c8 !important;
+}
+html:not(.wh-theme-chaos):not(.wh-theme-night) :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header .window-title {
+  color: #f4e6c6 !important;
+  text-shadow: 0 1px 4px #000000, 0 0 12px rgba(232, 202, 130, 0.25) !important;
+}
+html:not(.wh-theme-chaos):not(.wh-theme-night) :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header::before {
+  background: linear-gradient(180deg, #f5dfa2, #b8924a) !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9)) !important;
+}
+html:not(.wh-theme-chaos):not(.wh-theme-night) :is(.app.window-app, .application):not(.wh-bestiary-dialog, .wh-sx-win, .wh-sx-dlg) > .window-header :is(.header-control, .header-button) {
+  color: #e8ca82 !important;
+}
+html:not(.wh-theme-chaos):not(.wh-theme-night) .application.wh-cog.wh-cog > .window-header::after {
+  background: linear-gradient(90deg, transparent, rgba(232, 202, 130, 0.42) 18%, rgba(232, 202, 130, 0.42) 82%, transparent);
+  box-shadow: none;
+}
+
+/* Внутренний экран окна: богатая матовая глубина без грязного налёта скан-линий */
+.application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--rt-rim) 8%, transparent), transparent 46%),
+    linear-gradient(180deg, var(--rt-shell-2) 0%, var(--rt-shell-1) 48%, var(--rt-shell-0) 100%);
+  box-shadow:
+    0 0 0 1px #000000,
+    0 0 0 2px var(--rt-shell-2),
+    0 0 0 3px color-mix(in srgb, var(--rt-rim) 62%, transparent),
+    inset 0 0 22px rgba(0, 0, 0, 0.72);
+}
+.application.wh-cog.wh-cog > .window-content::after {
+  background:
+    linear-gradient(125deg, rgba(255, 244, 214, 0.025) 0%, transparent 32%),
+    radial-gradient(ellipse at 50% 50%, transparent 66%, rgba(0, 0, 0, 0.46) 100%) !important;
+}
+
+/* Левая навигационная рейка вкладок — Rogue Trader Dossier Spine */
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs {
+  background: linear-gradient(180deg, var(--rt-well), var(--rt-shell-0));
+  border-right: 1px solid var(--rt-rim) !important;
+  box-shadow: inset -6px 0 14px rgba(0, 0, 0, 0.45);
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item {
+  border-color: var(--rt-line);
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+  color: var(--rt-bone);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.08);
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item:hover {
+  border-color: var(--rt-rim);
+  color: var(--rt-title);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rt-rim) 16%, var(--rt-plate-2)), var(--rt-plate));
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active {
+  border-color: var(--rt-rim-hi);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--rt-rim) 24%, var(--rt-plate-2)), var(--rt-plate-2) 72%, var(--rt-plate));
+  color: var(--rt-title);
+  text-shadow: 0 1px 4px #000, 0 0 10px var(--rt-acc-glow);
+  box-shadow: inset 3px 0 0 var(--rt-rim-hi), inset 0 1px 0 rgba(255, 240, 200, 0.2);
+}
+
+/* ── 6. Шапка листа персонажа, реликварий портрета и плашки характеристик ── */
+.wh-cog.wh-cog .cg-head.sheet-header {
+  background:
+    radial-gradient(ellipse at 14% 50%, color-mix(in srgb, var(--rt-rim) 12%, transparent), transparent 52%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-shell-1)) !important;
+  border-bottom: 1px solid var(--rt-rim) !important;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.7), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* Реликварий портрета (.cg-frame / .cg-portrait / .cg-frame-scan) оставлен в оригинальном виде (cog-character.css) */
+.wh-cog.wh-cog.wh-holo .window-content input.cg-name {
+  color: var(--rt-title) !important;
+  border-bottom-color: var(--rt-line) !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9) !important;
+}
+.wh-cog .cg-k {
+  color: var(--rt-rim-hi) !important;
+  opacity: 0.86;
+}
+.wh-cog .cg-meter {
+  border: 1px solid var(--rt-line) !important;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.08), inset 0 0 14px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Плашки характеристик (WS, BS, S, T, Ag, Int, Per, WP, Fel) — литые плашки Rogue Trader */
+.wh-cog .stx-char {
+  border: 1px solid var(--rt-line) !important;
+  border-top: 2px solid var(--rt-rim) !important;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--rt-rim) 14%, var(--rt-plate-2)) 0%, var(--rt-plate) 34%, var(--rt-well) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.16),
+    inset 0 0 16px rgba(0, 0, 0, 0.7),
+    0 3px 8px rgba(0, 0, 0, 0.48) !important;
+  transition: border-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
+}
+.wh-cog .stx-char:hover {
+  border-color: var(--rt-rim-hi) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 212, 0.24),
+    0 0 14px var(--rt-acc-glow),
+    0 4px 12px rgba(0, 0, 0, 0.65) !important;
+}
+.wh-cog .stx-abbr {
+  color: var(--rt-rim-hi) !important;
+  letter-spacing: 0.12em;
+}
+.wh-cog .stx-total {
+  color: var(--rt-title) !important;
+  text-shadow: 0 0 10px var(--rt-acc-glow), 0 2px 3px #000000 !important;
+}
+.wh-cog .stx-name {
+  color: var(--rt-muted) !important;
+}
+.wh-cog .stx-foot {
+  border-top: 1px solid var(--rt-line) !important;
+  background: rgba(0, 0, 0, 0.32);
+}
+.wh-cog .stx-bonus {
+  background: linear-gradient(180deg, var(--rt-rim-hi), var(--rt-rim) 65%, var(--rt-rim-lo)) !important;
+  color: #140e06 !important;
+  text-shadow: 0 1px 0 rgba(255, 246, 214, 0.45);
+}
+.wh-cog .stx-meter {
+  border: 1px solid var(--rt-line) !important;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.08), inset 0 0 14px rgba(0, 0, 0, 0.68) !important;
+}
+.wh-cog .stx-m-title {
+  color: var(--rt-rim-hi) !important;
+}
+
+/* ── 7. Панели, заголовки разделов, таблицы, поля ввода и кнопки ── */
+.wh-cog.wh-cog.wh-holo :is(.panel-title, .tech-panel-title, .poss-panel-title) {
+  border-bottom: 1px solid var(--rt-line) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--rt-rim) 22%, var(--rt-plate-2)) 0%, color-mix(in srgb, var(--rt-rim) 6%, var(--rt-plate)) 52%, transparent 100%) !important;
+  color: var(--rt-title) !important;
+  text-shadow: 0 1px 3px #000000 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.14);
+}
+.wh-cog.wh-cog.wh-holo :is(.panel-title, .tech-panel-title, .poss-panel-title)::before {
+  background: linear-gradient(135deg, var(--rt-rim-hi), var(--rt-rim)) !important;
+  box-shadow: 0 0 6px var(--rt-acc-glow) !important;
+}
+
+.wh-cog.wh-cog.wh-holo :is(.stat-panel, .effects-subsection, .notes-section-panel, .ability-section-panel,
+  .tech-panel, .poss-panel, .gear-cat, .bcx-card) {
+  --cb: var(--rt-rim-hi);
+  background:
+    linear-gradient(var(--cb), var(--cb)) top left / 11px 1px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) top left / 1px 11px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) top right / 11px 1px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) top right / 1px 11px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) bottom left / 11px 1px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) bottom left / 1px 11px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) bottom right / 11px 1px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) bottom right / 1px 11px no-repeat,
+    linear-gradient(180deg, var(--rt-plate), var(--rt-well)) !important;
+  border: 1px solid var(--rt-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.08), inset 0 0 22px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* Поля ввода и выпадающие списки — чёткая контрастная кость на обсидиане */
+.wh-cog.wh-cog.wh-holo .window-content :is(input[type="text"], input[type="number"], input:not([type]), input[type="search"], select, textarea) {
+  background: linear-gradient(180deg, var(--rt-well), var(--rt-plate)) !important;
+  border: 1px solid var(--rt-line) !important;
+  color: var(--rt-title) !important;
+  text-shadow: none !important;
+}
+.wh-cog.wh-cog.wh-holo .window-content :is(input, select, textarea):focus {
+  border-color: var(--rt-rim-hi) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 0 1px var(--rt-line-hi), 0 0 10px var(--rt-acc-glow) !important;
+}
+
+/* Тактильные кованые кнопки с латунной фаской */
+.wh-cog.wh-cog.wh-holo .window-content button:not(.cg-raw):not(.wh-sel-opt) {
+  border: 1px solid var(--rt-line) !important;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--rt-rim) 18%, var(--rt-plate-2)) 0%, var(--rt-plate) 54%, var(--rt-well) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.2), 0 2px 5px rgba(0, 0, 0, 0.62) !important;
+  color: var(--rt-title) !important;
+}
+.wh-cog.wh-cog.wh-holo .window-content button:not(.cg-raw):not(.wh-sel-opt):hover:not(:disabled) {
+  border-color: var(--rt-rim-hi) !important;
+  color: #ffffff !important;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--rt-rim) 32%, var(--rt-plate-2)) 0%, var(--rt-plate-2) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 246, 214, 0.34), 0 0 12px var(--rt-acc-glow) !important;
+}
+
+/* Строки навыков — комфортная пергаментно-костяная читаемость */
+.wh-cog.wh-cog .stx-skills .skill-name {
+  color: var(--rt-bone);
+}
+.wh-cog.wh-cog .stx-skills .skill-row[data-rank="0"] .skill-name {
+  color: var(--rt-muted);
+}
+.wh-cog.wh-cog .stx-skills .skill-total {
+  color: var(--rt-title);
+}
+.wh-cog.wh-cog .stx-skills .skill-row:hover {
+  background: color-mix(in srgb, var(--rt-rim) 11%, transparent);
+}
+.wh-cog.wh-cog.wh-holo .stx-skills .skill-group-header {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rt-rim) 22%, transparent), transparent 82%);
+  color: var(--rt-rim-hi);
+  border-bottom: 1px solid var(--rt-line);
+}
+
+/* Карточки в Мастере создания (расы, архетипы, субрасы, детальная колонка) */
+.wh-cgn.wh-cog.wh-holo .cg-detail {
+  border-color: var(--rt-line);
+  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.14), 0 8px 24px rgba(0, 0, 0, 0.52);
+}
+.wh-cgn.wh-cog.wh-holo .cg-card {
+  border-color: var(--rt-line);
+  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 184, 0.08), 0 3px 10px rgba(0, 0, 0, 0.42);
+}
+.wh-cgn.wh-cog.wh-holo .cg-card b {
+  color: var(--rt-title);
+}
+.wh-cgn.wh-cog.wh-holo .cg-card:hover {
+  border-color: var(--rt-rim);
+}
+.wh-cgn.wh-cog.wh-holo .cg-card.on {
+  border-color: var(--rt-rim-hi);
+  box-shadow: 0 0 0 1px var(--rt-line-hi), 0 0 20px var(--rt-acc-glow), inset 0 1px 0 rgba(255, 244, 210, 0.22);
+}
+
+/* ── 8. Боевой HUD (#wh-hud) — командный пульт Rogue Trader ── */
+.whx-bar {
+  border: 1px solid var(--rt-rim) !important;
+  border-bottom: none !important;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--rt-rim) 14%, var(--rt-shell-2)) 0%, var(--rt-shell-1) 46%, var(--rt-shell-0) 100%) !important;
+  box-shadow:
+    0 -8px 28px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi) 26%, transparent),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.72) !important;
+}
+.whx-bar::before {
+  background: linear-gradient(90deg, transparent, var(--rt-rim) 10%, var(--rt-rim-hi) 50%, var(--rt-rim) 90%, transparent) !important;
+}
+html.wh-theme-chaos .whx-bar::before {
+  background: linear-gradient(90deg, transparent, var(--rt-rim) 12%, var(--wt-acc, var(--rt-rim-hi)) 50%, var(--rt-rim) 88%, transparent) !important;
+}
+html.wh-theme-night .whx-bar::before {
+  background: linear-gradient(90deg, transparent, var(--rt-rim) 14%, #c82832 50%, var(--rt-rim) 86%, transparent) !important;
+}
+.whx-cell {
+  border: 1px solid var(--rt-line) !important;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi) 10%, transparent), inset 0 0 16px rgba(0, 0, 0, 0.75) !important;
+}
+.whx-frame:not(.wound-wounded):not(.wound-nearcrit):not(.wound-critical) {
+  background: linear-gradient(145deg, var(--rt-rim-hi), var(--rt-rim) 50%, var(--rt-rim-lo)) !important;
+}
+.whx-frame {
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
+}
+.whx-frame.wound-wounded {
+  background: linear-gradient(145deg, #f2d57c, #b89132) !important;
+}
+.whx-frame.wound-nearcrit {
+  background: linear-gradient(145deg, #f2944d, #a84918) !important;
+}
+.whx-frame.wound-critical {
+  background: linear-gradient(145deg, #ff6b60, #9c1a18) !important;
+}
+.whx-frame img {
+  background: #060708;
+  filter: contrast(1.06);
+}
+.whx-name {
+  color: var(--rt-title) !important;
+}
+.whx-tab {
+  border: 1px solid var(--rt-line) !important;
+  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  color: var(--rt-bone) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi) 12%, transparent);
+}
+.whx-tab:hover {
+  border-color: var(--rt-rim-hi) !important;
+  color: var(--rt-title) !important;
+}
+.whx-tab.active {
+  border-color: var(--hw-crt, var(--rt-rim-hi)) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hw-crt, var(--rt-rim-hi)) 20%, var(--rt-plate-2)), color-mix(in srgb, var(--hw-crt, var(--rt-rim-hi)) 8%, var(--rt-well))) !important;
+  color: var(--hw-crt-hi, var(--rt-title)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hw-crt, var(--rt-rim-hi)) 36%, transparent), 0 0 8px var(--hw-crt-glow, transparent) !important;
+}
+.whx-tab.alert:not(.active) {
+  border-color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 75%, var(--rt-rim)) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wh-fail, #ff6b6b) 18%, var(--rt-plate-2)), var(--rt-well)) !important;
+  color: #ffc2bc !important;
+}
+.whx-drawer {
+  border: 1px solid var(--rt-rim) !important;
+  border-bottom: none !important;
+  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-shell-0)) !important;
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.85), inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi) 24%, transparent) !important;
+}
+
+/* ── 9. Сайдбар, чат-вокс-лог, хотбар и системные панели Foundry ── */
+#sidebar #sidebar-content {
+  border-color: var(--rt-line) !important;
+  background:
+    linear-gradient(90deg, transparent 0 12px, var(--rt-rim) 12px 14px, transparent 14px),
+    linear-gradient(180deg, var(--rt-shell-2), var(--rt-shell-0)) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.82), inset 0 0 32px rgba(0, 0, 0, 0.5) !important;
+}
+#sidebar .directory-list .directory-item .entry-name,
+#sidebar .directory-list .document-name {
+  color: var(--rt-bone);
+}
+#sidebar .directory-list .directory-item .thumbnail {
+  border: 1px solid var(--rt-line);
+  background: #060708;
+}
+
+#chat .chat-log .chat-message,
+#chat-notifications .chat-message {
+  border: 1px solid var(--rt-line) !important;
+  border-left: 3px solid var(--rt-rim) !important;
+  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi) 14%, transparent), 0 4px 12px rgba(0, 0, 0, 0.55) !important;
+  color: var(--rt-bone);
+}
+#chat .chat-log .chat-message .message-sender,
+#chat-notifications .chat-message .message-sender {
+  color: var(--rt-title) !important;
+}
+html.wh-theme-chaos #chat .chat-log .chat-message {
+  border-left-color: var(--wt-acc, #e2412f) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--wt-acc, #e2412f) 10%, transparent), transparent 40%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+}
+html.wh-theme-night #chat .chat-log .chat-message {
+  border-left-color: #c82832 !important;
+  background:
+    linear-gradient(90deg, rgba(143, 196, 255, 0.08), transparent 40%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+}
+
+#players,
+#hotbar #action-bar .slot,
+#scene-navigation .scene-navigation-menu li.ui-control {
+  border-color: var(--rt-line) !important;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.1), 0 4px 14px rgba(0, 0, 0, 0.62) !important;
+}

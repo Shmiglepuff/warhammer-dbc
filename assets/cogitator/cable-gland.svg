@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 88" fill="none">
+  <defs>
+    <linearGradient id="glMetal" x1="0" y1="0" x2="36" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#171410"/>
+      <stop offset="40%" stop-color="#3c3429"/>
+      <stop offset="72%" stop-color="#211d17"/>
+      <stop offset="100%" stop-color="#0b0907"/>
+    </linearGradient>
+    <linearGradient id="glBrass" x1="0" y1="0" x2="0" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5d461d"/>
+      <stop offset="25%" stop-color="#e5c57a"/>
+      <stop offset="50%" stop-color="#9b7634"/>
+      <stop offset="78%" stop-color="#d8b66c"/>
+      <stop offset="100%" stop-color="#3a2a10"/>
+    </linearGradient>
+    <linearGradient id="glHose" x1="0" y1="0" x2="18" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#121413"/>
+      <stop offset="45%" stop-color="#2f3330"/>
+      <stop offset="100%" stop-color="#090a09"/>
+    </linearGradient>
+  </defs>
+  <!-- Heavy mounting flange attached to right side (flips via scaleX for left side) -->
+  <rect x="24" y="6" width="11" height="76" rx="2" fill="url(#glMetal)" stroke="url(#glBrass)" stroke-width="1.4"/>
+  <!-- Flange mounting screws -->
+  <circle cx="29.5" cy="14" r="2.4" fill="url(#glBrass)" stroke="#090705" stroke-width="0.9"/>
+  <circle cx="29.5" cy="74" r="2.4" fill="url(#glBrass)" stroke="#090705" stroke-width="0.9"/>
+  <!-- Upper & Lower hex brass gland nuts -->
+  <rect x="14" y="19" width="10" height="18" rx="1.5" fill="url(#glBrass)" stroke="#0b0805" stroke-width="1.1"/>
+  <line x1="17" y1="20" x2="17" y2="36" stroke="#36260d" stroke-width="1"/>
+  <line x1="21" y1="20" x2="21" y2="36" stroke="#36260d" stroke-width="1"/>
+  <rect x="14" y="51" width="10" height="18" rx="1.5" fill="url(#glBrass)" stroke="#0b0805" stroke-width="1.1"/>
+  <line x1="17" y1="52" x2="17" y2="68" stroke="#36260d" stroke-width="1"/>
+  <line x1="21" y1="52" x2="21" y2="68" stroke="#36260d" stroke-width="1"/>
+  <!-- Ribbed armored conduits looping out and tucking cleanly -->
+  <path d="M14 28 C4 28, 3 36, 3 44 C3 52, 4 60, 14 60" stroke="#080807" stroke-width="9" stroke-linecap="butt"/>
+  <path d="M14 28 C4 28, 3 36, 3 44 C3 52, 4 60, 14 60" stroke="url(#glHose)" stroke-width="6.5"/>
+  <path d="M14 28 C4 28, 3 36, 3 44 C3 52, 4 60, 14 60" stroke="#9e7a3a" stroke-opacity="0.45" stroke-width="6" stroke-dasharray="2 3"/>
+  <!-- Center status conduit pin -->
+  <rect x="18" y="40" width="6" height="8" rx="1" fill="#1b1814" stroke="#b69049" stroke-width="0.9"/>
+  <circle cx="21" cy="44" r="1.6" fill="#5bf0a8"/>
+</svg>

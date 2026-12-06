@@ -1,0 +1,1380 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ПУЛЬТ НАСТРОЕК WARHAMMER DBC (.wh-settings-hub)
+   Адаптируется ко всем 3 темам (Империум, Скверна + 5 Богов, Нострамо)
+   и всем 3 режимам экрана через токены --rt-* / --u-* / --wf-*.
+   Без backdrop-filter для стабильных 60 FPS поверх WebGL-канваса.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#wh-settings-hub.wh-settings-hub {
+  min-width: 680px;
+  min-height: 480px;
+  border: 1px solid var(--rt-line-hi, var(--u-rim, #b69049));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(0, 0, 0, 0.65);
+  background: var(--rt-shell-0, #060908);
+  color: var(--rt-bone, #e7dec9);
+}
+
+#wh-settings-hub .window-content {
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  background: var(--rt-shell-0, #060908);
+}
+
+/* Изолируем все кнопки пульта от глобальных правил Foundry (button { height: 32px; border; box-shadow }) */
+#wh-settings-hub.wh-settings-hub button {
+  height: auto !important;
+  line-height: 1.28 !important;
+  box-shadow: none;
+  margin: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 600;
+}
+
+/* ── Основная сетка: рейка + сцена + строка статуса ── */
+.wh-settings-hub .whs-shell {
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 44px;
+  grid-template-areas:
+    "rail stage"
+    "foot foot";
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background:
+    radial-gradient(90% 55% at 80% 0%, color-mix(in srgb, var(--rt-acc, #5bf0a8) 6%, transparent), transparent 65%),
+    var(--rt-shell-1, #0c1210);
+  font-family: var(--wf-body, "WH PT Serif", Georgia, serif);
+}
+
+/* ── Левая командная рейка ── */
+.wh-settings-hub .whs-rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 12px 12px;
+  min-height: 0;
+  background: linear-gradient(180deg, var(--rt-shell-0, #060908) 0%, color-mix(in srgb, var(--rt-shell-1, #0c1210) 75%, #000) 100%);
+  border-right: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  overflow-y: auto;
+}
+
+.wh-settings-hub .whs-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 2px 6px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--rt-line, rgba(182, 144, 73, 0.34)) 65%, transparent);
+}
+.wh-settings-hub .whs-brand-sigil {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  border: 1px solid var(--rt-line-hi, rgba(232, 202, 130, 0.5));
+  background:
+    var(--rt-sigil-url, url("../../assets/rogue-trader/icons/rt-aquila.webp")) center / cover no-repeat,
+    var(--rt-well, #050907);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+.wh-settings-hub .whs-brand-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wh-settings-hub .whs-brand-txt strong {
+  font-family: var(--wf-engrave, "WH Forum", Georgia, serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--rt-title, #f3e6c8);
+  letter-spacing: 0.03em;
+}
+.wh-settings-hub .whs-brand-txt span {
+  font-family: var(--wf-label, sans-serif);
+  font-size: 11.5px;
+  color: var(--rt-muted, #97b3a4);
+}
+
+/* Поиск */
+.wh-settings-hub .whs-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.wh-settings-hub .whs-search-ico {
+  position: absolute;
+  left: 10px;
+  font-size: 12px;
+  color: var(--rt-muted, #97b3a4);
+  pointer-events: none;
+}
+.wh-settings-hub .whs-search {
+  width: 100%;
+  height: 34px;
+  padding: 0 30px 0 30px !important;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34)) !important;
+  border-radius: 4px !important;
+  background: var(--rt-well, #050907) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 13px;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+.wh-settings-hub .whs-search::placeholder {
+  color: color-mix(in srgb, var(--rt-muted, #97b3a4) 72%, transparent);
+}
+.wh-settings-hub .whs-search::-webkit-search-cancel-button,
+.wh-settings-hub .whs-search::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+.wh-settings-hub .whs-search:focus {
+  outline: none;
+  border-color: var(--rt-acc, #5bf0a8) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rt-acc, #5bf0a8) 22%, transparent) !important;
+}
+.wh-settings-hub .whs-kbd {
+  position: absolute;
+  right: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  border-radius: 3px;
+  background: var(--rt-plate, #0d1512);
+  color: var(--rt-muted, #97b3a4);
+  font-family: var(--wf-data, monospace);
+  font-size: 10.5px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+#wh-settings-hub .whs-search-clear {
+  position: absolute;
+  right: 5px;
+  width: 22px;
+  height: 22px !important;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 3px;
+  background: transparent !important;
+  color: var(--rt-muted, #97b3a4) !important;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+#wh-settings-hub .whs-search-clear:hover {
+  color: var(--rt-title, #f3e6c8) !important;
+}
+
+/* Навигация */
+.wh-settings-hub .whs-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1 1 auto;
+}
+.wh-settings-hub .whs-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.wh-settings-hub .whs-nav-heading {
+  padding: 0 8px 4px;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--rt-rim, #b69049);
+  letter-spacing: 0.04em;
+}
+#wh-settings-hub .whs-nav-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid transparent !important;
+  border-radius: 4px;
+  background: transparent !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+#wh-settings-hub .whs-nav-btn i {
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--rt-muted, #97b3a4);
+  transition: color 0.12s;
+}
+#wh-settings-hub .whs-nav-label {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#wh-settings-hub .whs-nav-btn:hover {
+  background: color-mix(in srgb, var(--rt-plate-2, #15211b) 72%, transparent) !important;
+  border-color: color-mix(in srgb, var(--rt-line, rgba(182, 144, 73, 0.34)) 55%, transparent) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+#wh-settings-hub .whs-nav-btn:hover i {
+  color: var(--rt-rim-hi, #e8ca82);
+}
+#wh-settings-hub .whs-nav-btn.is-active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rt-acc, #5bf0a8) 14%, var(--rt-plate, #0d1512)), var(--rt-plate, #0d1512)) !important;
+  border-color: color-mix(in srgb, var(--rt-acc, #5bf0a8) 42%, var(--rt-line, rgba(182, 144, 73, 0.34))) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--rt-acc, #5bf0a8) !important;
+}
+#wh-settings-hub .whs-nav-btn.is-active i {
+  color: var(--rt-acc-hi, #b5ffda);
+}
+.wh-settings-hub .whs-nav-count {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 16%, var(--rt-well, #050907));
+  border: 1px solid color-mix(in srgb, var(--rt-acc, #5bf0a8) 42%, transparent);
+  color: var(--rt-acc-hi, #b5ffda);
+  font-family: var(--wf-data, monospace);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+/* Низ левой рейки */
+.wh-settings-hub .whs-rail-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--rt-line, rgba(182, 144, 73, 0.34)) 65%, transparent);
+}
+#wh-settings-hub .whs-filter-mod,
+#wh-settings-hub .whs-foundry-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34)) !important;
+  background: var(--rt-plate, #0d1512) !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+#wh-settings-hub .whs-filter-mod span:first-of-type,
+#wh-settings-hub .whs-foundry-btn span {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#wh-settings-hub .whs-filter-mod.is-on {
+  border-color: var(--rt-acc, #5bf0a8) !important;
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 14%, var(--rt-plate, #0d1512)) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+#wh-settings-hub .whs-foundry-btn {
+  background: transparent !important;
+  border-color: color-mix(in srgb, var(--rt-line, rgba(182, 144, 73, 0.34)) 55%, transparent) !important;
+  color: var(--rt-muted, #97b3a4) !important;
+  font-size: 12px;
+}
+#wh-settings-hub .whs-foundry-btn:hover,
+#wh-settings-hub .whs-filter-mod:hover {
+  border-color: var(--rt-line-hi, #e8ca82) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+
+/* ── Правая основная область ── */
+.wh-settings-hub .whs-stage {
+  grid-area: stage;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 26px 22px;
+  overscroll-behavior: contain;
+}
+.wh-settings-hub .whs-stage-inner {
+  max-width: 740px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.wh-settings-hub .whs-stage-head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+}
+.wh-settings-hub .whs-stage-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wh-settings-hub .whs-stage-head h2 {
+  margin: 0 0 5px;
+  border: 0;
+  padding: 0;
+  font-family: var(--wf-engrave, "WH Forum", Georgia, serif);
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--rt-title, #f3e6c8);
+  letter-spacing: 0.02em;
+}
+.wh-settings-hub .whs-stage-head p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--rt-muted, #97b3a4);
+  max-width: 64ch;
+}
+
+/* ── Блоки и заголовки подгрупп ── */
+.wh-settings-hub .whs-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wh-settings-hub .whs-block.is-dimmed {
+  opacity: 0.55;
+  transition: opacity 0.16s;
+}
+.wh-settings-hub .whs-group-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wh-settings-hub .whs-group-title {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  font-family: var(--wf-engrave, "WH Forum", Georgia, serif);
+  font-size: 16.5px;
+  font-weight: 600;
+  color: var(--rt-rim-hi, #e8ca82);
+  letter-spacing: 0.02em;
+}
+.wh-settings-hub .whs-group-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: var(--rt-plate, #0d1512);
+  color: var(--rt-muted, #97b3a4);
+  font-family: var(--wf-label, sans-serif);
+  font-size: 11.5px;
+}
+.wh-settings-hub .whs-group-note {
+  margin: -4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--rt-muted, #97b3a4);
+}
+
+/* ── Пластина списка настроек (чистые разделители без «коробок на каждый тумблер») ── */
+.wh-settings-hub .whs-list {
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  border-radius: 6px;
+  background: var(--rt-plate, #0d1512);
+  overflow: hidden;
+}
+.wh-settings-hub .whs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 13px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--rt-line, rgba(182, 144, 73, 0.34)) 45%, transparent);
+  transition: background 0.12s;
+}
+.wh-settings-hub .whs-row:last-child {
+  border-bottom: 0;
+}
+.wh-settings-hub .whs-row:hover {
+  background: color-mix(in srgb, var(--rt-plate-2, #15211b) 60%, transparent);
+}
+.wh-settings-hub .whs-row.is-locked {
+  opacity: 0.78;
+}
+.wh-settings-hub .whs-row-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.wh-settings-hub .whs-row-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.wh-settings-hub .whs-mod-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rt-acc, #5bf0a8);
+  box-shadow: 0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.5));
+  flex: 0 0 auto;
+}
+.wh-settings-hub .whs-row-label {
+  font-family: var(--wf-label, sans-serif);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--rt-title, #f3e6c8);
+  line-height: 1.25;
+}
+.wh-settings-hub .whs-row-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.44;
+  color: var(--rt-muted, #97b3a4);
+  max-width: 58ch;
+}
+.wh-settings-hub .whs-sec-chip {
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: var(--rt-well, #050907);
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  color: var(--rt-rim-hi, #e8ca82);
+  font-family: var(--wf-label, sans-serif);
+  font-size: 11px;
+}
+.wh-settings-hub .whs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 11px;
+}
+.wh-settings-hub .whs-badge.is-lock {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  color: var(--rt-rim, #b69049);
+}
+.wh-settings-hub .whs-badge.is-reload {
+  background: rgba(232, 176, 75, 0.1);
+  border: 1px solid rgba(232, 176, 75, 0.38);
+  color: #f0c66c;
+}
+.wh-settings-hub .whs-row-ctl {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Кнопка сброса одной настройки */
+#wh-settings-hub .whs-reset-one {
+  width: 26px;
+  height: 26px !important;
+  padding: 0;
+  border: 1px solid transparent !important;
+  border-radius: 4px;
+  background: transparent !important;
+  color: var(--rt-muted, #97b3a4) !important;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0.55;
+  transition: opacity 0.12s, color 0.12s, border-color 0.12s, background 0.12s;
+}
+#wh-settings-hub .whs-row:hover .whs-reset-one,
+#wh-settings-hub .whs-reset-one:focus-visible {
+  opacity: 1;
+}
+#wh-settings-hub .whs-reset-one:hover {
+  color: var(--rt-rim-hi, #e8ca82) !important;
+  border-color: var(--rt-line, rgba(182, 144, 73, 0.34)) !important;
+  background: var(--rt-well, #050907) !important;
+}
+
+/* ── Механический тумблер (role="switch") ── */
+#wh-settings-hub .whs-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 9px 3px 4px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34)) !important;
+  border-radius: 999px;
+  background: var(--rt-well, #050907) !important;
+  color: var(--rt-muted, #97b3a4) !important;
+  cursor: pointer;
+  min-width: 84px;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.wh-settings-hub .whs-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.wh-settings-hub .whs-switch-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rt-plate-2, #15211b) 75%, #000);
+  border: 1px solid color-mix(in srgb, var(--rt-line, rgba(182, 144, 73, 0.34)) 80%, transparent);
+  transition: background 0.16s, border-color 0.16s;
+}
+.wh-settings-hub .whs-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--rt-muted, #97b3a4);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s, box-shadow 0.16s;
+}
+.wh-settings-hub .whs-switch-txt {
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 28px;
+  text-align: center;
+}
+#wh-settings-hub .whs-switch.is-on {
+  border-color: color-mix(in srgb, var(--rt-acc, #5bf0a8) 58%, var(--rt-line, #b69049)) !important;
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 12%, var(--rt-well, #050907)) !important;
+  color: var(--rt-acc-hi, #b5ffda) !important;
+}
+.wh-settings-hub .whs-switch.is-on .whs-switch-track {
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 28%, var(--rt-well, #050907));
+  border-color: var(--rt-acc, #5bf0a8);
+}
+.wh-settings-hub .whs-switch.is-on .whs-switch-thumb {
+  transform: translateX(16px);
+  background: var(--rt-acc-hi, #b5ffda);
+  box-shadow: 0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.65));
+}
+
+/* ── Сегментированные кнопки ── */
+.wh-settings-hub .whs-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 5px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: var(--rt-well, #050907);
+}
+#wh-settings-hub .whs-seg-btn {
+  min-height: 28px;
+  padding: 5px 11px;
+  border: 1px solid transparent !important;
+  border-radius: 3px;
+  background: transparent !important;
+  color: var(--rt-muted, #97b3a4) !important;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+#wh-settings-hub .whs-seg-btn:hover:not(:disabled) {
+  color: var(--rt-title, #f3e6c8) !important;
+}
+#wh-settings-hub .whs-seg-btn.is-on {
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 18%, var(--rt-plate-2, #15211b)) !important;
+  border-color: color-mix(in srgb, var(--rt-acc, #5bf0a8) 58%, transparent) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  box-shadow: 0 0 10px -4px var(--rt-acc-glow, rgba(91, 240, 168, 0.55)) !important;
+}
+#wh-settings-hub .whs-seg-btn:disabled {
+  cursor: not-allowed;
+}
+
+/* ── 3 большие иллюстрированные карты тем (главный акцент окна) ── */
+.wh-settings-hub .whs-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.wh-settings-hub .whs-theme-card {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  border: 1.5px solid transparent;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.wh-settings-hub .whs-theme-card:hover {
+  transform: translateY(-2px);
+}
+.wh-settings-hub .whs-theme-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: right center;
+  mix-blend-mode: screen;
+  opacity: 0.24;
+}
+.wh-settings-hub .whs-tc-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 42px;
+  padding: 7px 11px;
+}
+.wh-settings-hub .whs-tc-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+.wh-settings-hub .whs-tc-active {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.52);
+  font-family: var(--wf-label, sans-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.wh-settings-hub .whs-tc-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 126px;
+  padding: 11px 12px;
+}
+.wh-settings-hub .whs-tc-desc {
+  max-width: 67%;
+  font-size: 12.5px;
+  line-height: 1.38;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
+}
+.wh-settings-hub .whs-tc-sigil {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 46px;
+  height: 46px;
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+  opacity: 0.86;
+  pointer-events: none;
+}
+.wh-settings-hub .whs-tc-swatches {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+}
+.wh-settings-hub .whs-tc-swatches i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.wh-settings-hub .whs-tc-imperium {
+  background: linear-gradient(155deg, #0b2418 0%, #05110b 100%);
+  color: #e4faee;
+  border-color: #1e5c40;
+}
+.wh-settings-hub .whs-tc-imperium::before {
+  background-image: url("../../assets/themes/banner-imperium.webp");
+  filter: sepia(0.45) hue-rotate(85deg) saturate(0.85);
+}
+.wh-settings-hub .whs-tc-imperium .whs-tc-top {
+  background: linear-gradient(180deg, #5a4319, #dcbb72 20%, #b38e48 75%, #4e3a16);
+  color: #191105;
+  font-family: "WH Forum", Georgia, serif;
+}
+.wh-settings-hub .whs-tc-imperium .whs-tc-active { color: #8dffca; }
+.wh-settings-hub .whs-tc-imperium .whs-tc-sigil {
+  height: 28px;
+  background: #4dffa6;
+  -webkit-mask-image: url("../../assets/aquila-white.png");
+  mask-image: url("../../assets/aquila-white.png");
+}
+.wh-settings-hub .whs-tc-imperium.is-on {
+  border-color: #4dffa6;
+  box-shadow: 0 0 22px -6px #4dffa6;
+}
+
+.wh-settings-hub .whs-tc-chaos {
+  --wtm-c: var(--wtm-chaos-acc, #e2412f);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--wtm-c) 15%, #1a0b09) 0%, #0e0505 100%);
+  color: #f4e3d2;
+  border-color: color-mix(in srgb, var(--wtm-c) 52%, #180806);
+}
+.wh-settings-hub .whs-tc-chaos::before {
+  background-image: url("../../assets/themes/banner-chaos.webp");
+  filter: sepia(0.55) saturate(0.9);
+}
+.wh-settings-hub .whs-tc-chaos .whs-tc-top {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wtm-c) 24%, #24100c), #140605);
+  color: #f6e6d6;
+  border-bottom: 1px solid color-mix(in srgb, var(--wtm-c) 45%, transparent);
+  font-family: "WH Cormorant SC", Georgia, serif;
+}
+.wh-settings-hub .whs-tc-chaos .whs-tc-active { color: color-mix(in srgb, var(--wtm-c) 82%, #fff); }
+.wh-settings-hub .whs-tc-chaos .whs-tc-sigil {
+  background: var(--wtm-c);
+  -webkit-mask-image: url("../../assets/Chaos.png");
+  mask-image: url("../../assets/Chaos.png");
+}
+.wh-settings-hub .whs-tc-chaos.is-on {
+  border-color: var(--wtm-c);
+  box-shadow: 0 0 22px -6px var(--wtm-c);
+}
+
+.wh-settings-hub .whs-tc-night {
+  background: linear-gradient(155deg, #101c3d 0%, #060a15 100%);
+  color: #eee5d0;
+  border-color: #24345e;
+}
+.wh-settings-hub .whs-tc-night::before {
+  background-image: url("../../assets/themes/banner-night.webp");
+  filter: saturate(0.25) brightness(0.95);
+}
+.wh-settings-hub .whs-tc-night .whs-tc-top {
+  background: linear-gradient(180deg, #172a5c, #070b16);
+  color: #efe6d2;
+  border-bottom: 1px solid rgba(143, 196, 255, 0.25);
+  font-family: "WH Playfair Display SC", Georgia, serif;
+}
+.wh-settings-hub .whs-tc-night .whs-tc-active { color: #ff7c84; }
+.wh-settings-hub .whs-tc-night .whs-tc-sigil {
+  background: #e6dcc6;
+  -webkit-mask-image: url("../../assets/NightLords.png");
+  mask-image: url("../../assets/NightLords.png");
+}
+.wh-settings-hub .whs-tc-night.is-on {
+  border-color: #c82832;
+  box-shadow: 0 0 22px -6px #c82832;
+}
+
+/* Панель акцентов Скверны */
+.wh-settings-hub .whs-accent-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: var(--rt-plate, #0d1512);
+}
+.wh-settings-hub .whs-accent-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wh-settings-hub .whs-accent-sub {
+  font-size: 12px;
+  color: var(--rt-muted, #97b3a4);
+}
+.wh-settings-hub .whs-god-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wh-settings-hub .whs-god-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 31px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: var(--rt-well, #050907);
+  color: var(--rt-bone, #e7dec9);
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+}
+.wh-settings-hub .whs-god-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 6px var(--whs-god);
+}
+.wh-settings-hub .whs-god-btn:hover {
+  border-color: var(--whs-god);
+  background: color-mix(in srgb, var(--whs-god) 14%, var(--rt-well, #050907));
+}
+.wh-settings-hub .whs-god-btn.is-on {
+  border-color: var(--whs-god);
+  background: color-mix(in srgb, var(--whs-god) 22%, var(--rt-well, #050907));
+  color: #fff;
+  box-shadow: 0 0 12px -3px var(--whs-god);
+}
+
+/* Превью режимов экрана и типографики */
+.wh-settings-hub .whs-screen-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+#wh-settings-hub .whs-screen-card {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34)) !important;
+  background: var(--rt-plate, #0d1512) !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+#wh-settings-hub .whs-screen-card:hover {
+  border-color: var(--sc-b) !important;
+}
+#wh-settings-hub .whs-screen-card.is-on {
+  border-color: var(--sc-b) !important;
+  background: color-mix(in srgb, var(--sc-b) 11%, var(--rt-plate, #0d1512)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sc-b) 55%, transparent) !important;
+}
+.wh-settings-hub .whs-sc-swatch {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  background: var(--sc-bg);
+  border: 1px solid var(--sc-b);
+  color: var(--sc-fg);
+  display: grid;
+  place-items: center;
+  font-family: var(--wf-data, monospace);
+  font-size: 13px;
+  font-weight: 700;
+}
+.wh-settings-hub .whs-sc-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wh-settings-hub .whs-sc-meta strong {
+  font-family: var(--wf-label, sans-serif);
+  font-size: 13.5px;
+  color: var(--rt-title, #f3e6c8);
+}
+.wh-settings-hub .whs-sc-meta small {
+  font-size: 11.5px;
+  color: var(--rt-muted, #97b3a4);
+}
+.wh-settings-hub .whs-type-sample {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 5px;
+  border: 1px dashed var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: var(--rt-well, #050907);
+  color: var(--rt-bone, #e7dec9);
+  line-height: 1.45;
+}
+.wh-settings-hub .whs-sample-tag {
+  flex: 0 0 auto;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 11.5px;
+  color: var(--rt-rim, #b69049);
+}
+
+/* ── Микшер звука и пульт проверки сигналов ── */
+.wh-settings-hub .whs-slider-ctl {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wh-settings-hub .whs-range-wrap {
+  position: relative;
+  width: 150px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+}
+.wh-settings-hub .whs-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--rt-acc, #5bf0a8) var(--whs-pct, 50%), var(--rt-well, #050907) var(--whs-pct, 50%));
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  outline: none;
+  cursor: pointer;
+}
+.wh-settings-hub .whs-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--rt-rim-hi, #e8ca82);
+  border: 2px solid var(--rt-shell-0, #060908);
+  box-shadow: 0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.45));
+  cursor: pointer;
+}
+.wh-settings-hub .whs-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--rt-rim-hi, #e8ca82);
+  border: 2px solid var(--rt-shell-0, #060908);
+  cursor: pointer;
+}
+.wh-settings-hub .whs-range-val {
+  min-width: 42px;
+  text-align: right;
+  font-family: var(--wf-data, monospace);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--rt-title, #f3e6c8);
+}
+.wh-settings-hub .whs-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: var(--rt-well, #050907);
+  color: var(--rt-bone, #e7dec9);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 11.5px;
+  transition: border-color 0.12s, color 0.12s, background 0.12s;
+}
+.wh-settings-hub .whs-icon-btn:hover:not(:disabled) {
+  border-color: var(--rt-acc, #5bf0a8);
+  color: var(--rt-acc-hi, #b5ffda);
+}
+.wh-settings-hub .whs-mute-btn.is-muted {
+  color: #e87c74;
+  border-color: rgba(232, 124, 116, 0.45);
+}
+
+.wh-settings-hub .whs-soundboard {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.wh-settings-hub .whs-pad-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: var(--rt-plate, #0d1512);
+  color: var(--rt-bone, #e7dec9);
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, color 0.12s, transform 0.08s;
+}
+.wh-settings-hub .whs-pad-btn:hover {
+  border-color: var(--rt-acc, #5bf0a8);
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 12%, var(--rt-plate, #0d1512));
+  color: var(--rt-title, #f3e6c8);
+}
+.wh-settings-hub .whs-pad-btn:active {
+  transform: translateY(1px);
+}
+
+/* ── Быстрые пресеты ── */
+.wh-settings-hub .whs-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wh-settings-hub .whs-presets-title {
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12px;
+  color: var(--rt-muted, #97b3a4);
+}
+.wh-settings-hub .whs-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+#wh-settings-hub .whs-preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 10px 13px;
+  border-radius: 5px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34)) !important;
+  background: var(--rt-plate, #0d1512) !important;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+#wh-settings-hub .whs-preset-btn:hover:not(:disabled) {
+  border-color: var(--rt-line-hi, #e8ca82) !important;
+}
+#wh-settings-hub .whs-preset-btn.is-on {
+  border-color: var(--rt-acc, #5bf0a8) !important;
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 12%, var(--rt-plate, #0d1512)) !important;
+  box-shadow: inset 3px 0 0 var(--rt-acc, #5bf0a8) !important;
+}
+.wh-settings-hub .whs-preset-name {
+  font-family: var(--wf-label, sans-serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--rt-title, #f3e6c8);
+}
+.wh-settings-hub .whs-preset-hint {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--rt-muted, #97b3a4);
+}
+
+/* ── Баннер для игроков на мировых разделах ── */
+.wh-settings-hub .whs-gm-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 5px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: color-mix(in srgb, var(--rt-rim, #b69049) 9%, var(--rt-plate, #0d1512));
+  color: var(--rt-bone, #e7dec9);
+  font-size: 13px;
+}
+.wh-settings-hub .whs-gm-banner i {
+  color: var(--rt-rim-hi, #e8ca82);
+}
+
+/* ── Библиотеки компендиумов ── */
+.wh-settings-hub .whs-seed-grid {
+  list-style: none;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: var(--rt-plate, #0d1512);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 14px;
+}
+.wh-settings-hub .whs-seed-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12.5px;
+  color: var(--rt-muted, #97b3a4);
+}
+.wh-settings-hub .whs-seed-item.is-done {
+  color: var(--rt-bone, #e7dec9);
+}
+.wh-settings-hub .whs-seed-item.is-done i {
+  color: var(--rt-acc, #5bf0a8);
+}
+.wh-settings-hub .whs-seed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wh-settings-hub .whs-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 13px;
+  border-radius: 4px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: var(--rt-plate, #0d1512);
+  color: var(--rt-title, #f3e6c8);
+  font-family: var(--wf-label, sans-serif);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+.wh-settings-hub .whs-action-btn:hover:not(:disabled) {
+  border-color: var(--rt-line-hi, #e8ca82);
+  background: var(--rt-plate-2, #15211b);
+}
+.wh-settings-hub .whs-action-btn.is-primary {
+  border-color: var(--rt-acc, #5bf0a8);
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 18%, var(--rt-plate, #0d1512));
+  color: var(--rt-acc-hi, #b5ffda);
+}
+.wh-settings-hub .whs-action-btn.is-danger {
+  border-color: rgba(226, 86, 74, 0.5);
+  color: #f6a69e;
+}
+.wh-settings-hub .whs-action-btn.is-danger:hover:not(:disabled) {
+  background: rgba(226, 86, 74, 0.16);
+  border-color: #f06e62;
+}
+.wh-settings-hub .whs-link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--rt-acc-hi, #b5ffda);
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12.5px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* Пустой результат поиска */
+.wh-settings-hub .whs-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 46px 20px;
+  text-align: center;
+  color: var(--rt-muted, #97b3a4);
+}
+.wh-settings-hub .whs-empty i {
+  font-size: 28px;
+  opacity: 0.45;
+}
+.wh-settings-hub .whs-empty p {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* ── Нижняя строка статуса и перезагрузки ── */
+.wh-settings-hub .whs-footer {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 18px;
+  background: var(--rt-shell-0, #060908);
+  border-top: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12.5px;
+  color: var(--rt-muted, #97b3a4);
+}
+.wh-settings-hub .whs-footer.is-reload {
+  background: linear-gradient(90deg, rgba(232, 176, 75, 0.14), var(--rt-shell-0, #060908) 70%);
+  border-top-color: rgba(232, 176, 75, 0.55);
+  color: #f5d896;
+}
+.wh-settings-hub .whs-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.wh-settings-hub .whs-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rt-muted, #97b3a4);
+  flex: 0 0 auto;
+}
+.wh-settings-hub .whs-status-dot.is-saved {
+  background: var(--rt-acc, #5bf0a8);
+  box-shadow: 0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.7));
+}
+.wh-settings-hub .whs-status-dot.is-warn {
+  background: #f2b84b;
+  box-shadow: 0 0 8px rgba(242, 184, 75, 0.7);
+}
+.wh-settings-hub .whs-reload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 4px;
+  border: 1px solid rgba(242, 184, 75, 0.7);
+  background: rgba(242, 184, 75, 0.18);
+  color: #fff2cc;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wh-settings-hub .whs-reload-btn:hover {
+  background: rgba(242, 184, 75, 0.3);
+}
+#wh-settings-hub .whs-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--rt-line, rgba(182, 144, 73, 0.34)) 65%, transparent) !important;
+  background: transparent !important;
+  color: var(--rt-muted, #97b3a4) !important;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 12px;
+  cursor: pointer;
+}
+#wh-settings-hub .whs-ghost-btn:hover {
+  border-color: var(--rt-line-hi, #e8ca82) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  background: var(--rt-plate, #0d1512) !important;
+}
+
+/* Видимый фокус клавиатуры (WCAG 2.2 AA) */
+.wh-settings-hub :is(button, input):focus-visible {
+  outline: 2px solid var(--rt-acc-hi, #b5ffda);
+  outline-offset: 2px;
+}
+
+/* ── Кнопка запуска в правом сайдбаре Foundry (#settings) ── */
+#settings .whs-sidebar-launch {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto !important;
+  min-height: 46px !important;
+  margin: 0 0 8px !important;
+  padding: 8px 11px !important;
+  line-height: 1.2 !important;
+  border: 1px solid var(--rt-line-hi, var(--u-rim, #b69049)) !important;
+  border-radius: 4px !important;
+  background:
+    linear-gradient(95deg, color-mix(in srgb, var(--rt-acc, var(--u-acc)) 14%, var(--u-bg2)), var(--u-bg)) !important;
+  color: var(--rt-title, var(--u-text)) !important;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 3px 0 0 var(--rt-acc, var(--u-acc)), 0 2px 10px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+#settings .whs-sidebar-launch:hover {
+  border-color: var(--rt-acc, var(--u-acc)) !important;
+  box-shadow: inset 3px 0 0 var(--rt-acc-hi, var(--u-acc)), 0 0 14px -4px var(--rt-acc-glow, var(--u-glow));
+}
+#settings .whs-sl-sigil {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.45));
+  background: var(--rt-sigil-url, url("../../assets/rogue-trader/icons/rt-aquila.webp")) center / cover no-repeat;
+}
+#settings .whs-sl-text {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+#settings .whs-sl-text strong {
+  font-family: var(--wf-engrave, "WH Forum", Georgia, serif);
+  font-size: 13px;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  color: var(--rt-title, var(--u-text));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings .whs-sl-text small {
+  font-family: var(--wf-label, sans-serif);
+  font-size: 10.5px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: var(--rt-muted, var(--u-dim));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#settings .whs-sl-arr {
+  color: var(--rt-acc-hi, var(--u-acc));
+  font-size: 11px;
+}
+
+/* ── Баннер в стандартном окне SettingsConfig Foundry ── */
+.whs-config-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 5px;
+  border: 1px solid var(--rt-line-hi, #b69049);
+  background: linear-gradient(95deg, color-mix(in srgb, var(--rt-acc, #5bf0a8) 12%, var(--rt-plate, #0d1512)), var(--rt-shell-0, #060908));
+}
+.whs-cb-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.whs-cb-copy strong {
+  font-family: var(--wf-engrave, "WH Forum", Georgia, serif);
+  font-size: 15px;
+  color: var(--rt-title, #f3e6c8);
+}
+.whs-cb-copy span {
+  font-size: 12.5px;
+  color: var(--rt-muted, #97b3a4);
+}
+.whs-cb-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 4px;
+  border: 1px solid var(--rt-acc, #5bf0a8) !important;
+  background: color-mix(in srgb, var(--rt-acc, #5bf0a8) 20%, var(--rt-plate, #0d1512)) !important;
+  color: var(--rt-acc-hi, #b5ffda) !important;
+  font-family: var(--wf-label, sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ── Адаптивность на узком окне и prefers-reduced-motion ── */
+@media (max-width: 820px) {
+  .wh-settings-hub .whs-shell { grid-template-columns: 204px minmax(0, 1fr); }
+  .wh-settings-hub .whs-theme-grid,
+  .wh-settings-hub .whs-screen-grid { grid-template-columns: 1fr; }
+  .wh-settings-hub .whs-soundboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wh-settings-hub * { transition: none !important; }
+}

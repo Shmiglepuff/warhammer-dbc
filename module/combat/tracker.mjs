@@ -1,0 +1,308 @@
+// module/combat/tracker.mjs
+// ─────────────────────────────────────────────────────────────────────────────
+//  Трекер боя WH: в каждой строке — полоска Ран / Магнитуды / Структуры и
+//  Усталость; сверху — «карта хода» текущего участника: его состояния с
+//  пояснениями, напоминания (пустой магазин, подзарядка, лежит, горит) и
+//  быстрые действия (атака оружием с прицеливанием, встать, потушиться,
+//  пропустить / закончить Ход). Чужие враги показывают игрокам только
+//  описательное состояние без чисел.
+// ─────────────────────────────────────────────────────────────────────────────
+import { statusInfo, WH_STATUSES } from "./statuses.mjs";
+import { evalTest, testOpts } from "../helpers/test.mjs";
+import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { _reloadWeapon } from "./reload.mjs";
+import { getTurnBudget, setTurnBudget, spendAP, executeQuickAttack, isAutoCombatResolveOn } from "./auto-combat.mjs";
+import { gi } from "../helpers/gi.mjs";
+import { esc } from "../helpers/html.mjs";
+
+const SYS = "warhammer-dbc";
+
+/** Жизненные показатели актора для полоски. */
+function vitals(actor) {
+  const s = actor?.system || {};
+  switch (actor?.type) {
+    case "horde": {
+      const v = Number(s.magnitude?.value) || 0, m = Number(s.magnitude?.start) || v || 1;
+      return { label: "Магнитуда", v, m, crit: 0, icon: "two-shadows" };
+    }
+    case "vehicle": {
+      const v = Number(s.structure?.value) || 0, m = Number(s.structure?.max) || v || 1;
+      return { label: "Структура", v, m, crit: Number(s.structure?.critical) || 0, icon: "battle-tank" };
+    }
+    case "ship": {
+      const h = s.hullIntegrity || s.hull || {};
+      const v = Number(h.value) || 0, m = Number(h.max) || v || 1;
+      return { label: "Прочность", v, m, crit: 0, icon: "spaceship" };
+    }
+    default: {
+      const v = Number(s.wounds?.value) || 0, m = Number(s.wounds?.max) || v || 1;
+      const thr = (Number(s.characteristics?.t?.bonus) || 0) + (Number(s.characteristics?.wp?.bonus) || 0);
+      return { label: "Раны", v, m, crit: Number(s.wounds?.critical) || 0, icon: "heart-beats",
+        fat: Number(s.fatigue?.value) || 0, fatMax: thr };
+    }
+  }
+}
+/** Словесное состояние для чужих глаз. */
+function vagueState(vt) {
+  if (vt.crit > 0) return "Критическое";
+  const p = vt.v / vt.m;
+  return p >= 1 ? "Невредим" : p > 0.6 ? "Задет" : p > 0.25 ? "Ранен" : "Тяжело ранен";
+}
+const canSee = (actor) => game.user.isGM || actor?.isOwner;
+
+/** Ключ отношения токена (friendly / neutral / hostile) для цветовой каймы портрета. */
+function dispositionKey(cb, actor) {
+  const d = cb?.token?.disposition ?? actor?.prototypeToken?.disposition;
+  if (d === 1) return "friendly";
+  if (d === -1) return "hostile";
+  if (d === 0 || d === -2) return "neutral";
+  return actor?.hasPlayerOwner ? "friendly" : "neutral";
+}
+
+function vitalsHtml(actor, cb = null, isActive = false) {
+  const vt = vitals(actor);
+  const pct = Math.max(0, Math.min(100, Math.round(vt.v / vt.m * 100)));
+  const tone = vt.crit > 0 ? "crit" : pct > 60 ? "ok" : pct > 25 ? "mid" : "low";
+  const see = canSee(actor);
+  const num = see ? `${vt.v}/${vt.m}${vt.crit ? ` <b class="whc-crit">−${vt.crit}</b>` : ""}` : vagueState(vt);
+  const fat = see && vt.fat ? `<span class="whc-fat" data-tooltip="Усталость ${vt.fat}${vt.fatMax ? ` из ${vt.fatMax} (порог потери сознания)` : ""}">${gi("battery-25", { cls: "gi-sm" })}${vt.fat}</span>` : "";
+  let reactMini = "";
+  const combatStarted = Boolean(cb?.combat?.started ?? game.combat?.started);
+  if (see && cb && combatStarted && !isActive && ["character", "daemon", "demonPrince"].includes(actor.type)) {
+    const b = getTurnBudget(cb);
+    if (b.reactMax > 0) {
+      const spent = b.react <= 0;
+      const tip = `Реакции в этом Раунде: ${b.react}/${b.reactMax}`;
+      reactMini = `<span class="whc-react-mini${spent ? " is-spent" : " has-react"}" data-tooltip="${esc(tip)}"><i class="whc-rm-pip" aria-hidden="true"></i>${b.react}</span>`;
+    }
+  }
+  return `<div class="whc-vitals" data-tooltip="${esc(vt.label)}"><div class="whc-bar ${tone}"><i style="width:${vt.crit ? 100 : pct}%"></i></div>
+    <span class="whc-num">${gi(vt.icon, { cls: "gi-sm" })}${num}</span>${fat}${reactMini}</div>`;
+}
+
+/** Состояния с пояснениями (из значков актора). */
+function conditionChips(actor) {
+  const c = actor.system?.conditions || {};
+  const ids = new Set();
+  for (const e of actor.effects) for (const id of e.statuses ?? []) ids.add(id);
+  return [...ids].map(id => {
+    const s = statusInfo(id); if (!s) return "";
+    const n = s.rounds && Number(c[s.rounds]) > 0 ? ` ${c[s.rounds]}р` : s.level && Number(c[s.level]) > 0 ? ` ${c[s.level]}` : "";
+    return `<span class="whc-chip" data-tooltip="${esc(`${s.name}${n}: ${s.hint}`)}"><img src="${s.img}" alt="">${esc(s.name)}${n}</span>`;
+  }).join("");
+}
+
+/** Оружие для быстрой атаки. */
+function quickWeapons(actor) {
+  const ws = actor.items.filter(i => i.type === "weapon");
+  if (actor.type === "character" || actor.type === "daemon" || actor.type === "demonPrince") return ws.filter(i => i.system.equipped);
+  return ws;
+}
+
+function reminders(actor) {
+  const out = [];
+  const c = actor.system?.conditions || {};
+  if (c.unconscious) out.push({ t: "Без сознания — Ход пропускается.", bad: true });
+  else if (c.stunned) out.push({ t: `Оглушён${Number(c.stunnedRounds) ? ` (${c.stunnedRounds} р.)` : ""} — без Действий и Реакций.`, bad: true });
+  if (c.pinned) out.push({ t: "Подавлен: в укрытии — одно Полудействие и −20 BS." });
+  for (const w of quickWeapons(actor)) {
+    const s = w.system || {};
+    const ranged = !["melee", "thrown"].includes(s.weaponClass);
+    if (ranged && Number(s.magazineMax) > 0 && !(Number(s.magazineCur) > 0)) out.push({ t: `${w.name}: магазин пуст — перезарядка.`, bad: true });
+    if (s.needsRecharge) out.push({ t: `${w.name}: подзарядка — в этот Ход не стреляет.` });
+  }
+  if (actor.system?.meleeStance && actor.system.meleeStance !== "standard") {
+    const st = CONFIG.WARHAMMER?.MELEE_STANCES?.[actor.system.meleeStance];
+    if (st) out.push({ t: `Стойка: ${st.label || actor.system.meleeStance}.` });
+  }
+  const ap = actor.getFlag?.(SYS, "activePrayer");
+  if (ap?.id && Number(ap.rounds) > 0) {
+    const pName = actor.items?.get(ap.id)?.name || "Молитва";
+    out.push({ t: `Молитва «${pName}» (${ap.rounds} р.).` });
+  }
+  const nlT = Number(canvas?.scene?.getFlag?.(SYS, "night")?.terror) || 0;
+  if (nlT >= 3) out.push({ t: `Ужас сцены ${nlT}/10${nlT >= 9 ? " (рядовые бегут, приказы W−10)" : nlT >= 6 ? " (Орды −1d5 Магнитуды)" : " (−10 Страх/Подавление против VIII)"}.` });
+  return out;
+}
+
+function turnPanel(combat) {
+  const cb = combat?.combatant;
+  if (!combat?.started || !cb) return "";
+  const actor = cb.actor;
+  const own = actor && canSee(actor);
+  const idx = combat.turns.findIndex(t => t.id === cb.id);
+  const next = combat.turns.slice(idx + 1).concat(combat.turns.slice(0, idx)).find(t => !t.defeated);
+  const c = actor?.system?.conditions || {};
+  const budget = getTurnBudget(cb);
+  const autoOn = isAutoCombatResolveOn();
+  const aimState = actor?.system?.aiming || "none";
+  const acts = [];
+  if (own && actor) {
+    for (const w of quickWeapons(actor).slice(0, 4)) {
+      const s = w.system || {};
+      const ranged = !["melee", "thrown"].includes(s.weaponClass);
+      const dry = ranged && Number(s.magazineMax) > 0 && !(Number(s.magazineCur) > 0);
+      const label = w.name.split(" / ").pop().replace(/\s*\(.*\)\s*$/, "");
+      if (dry) {
+        acts.push(`<button type="button" class="whc-act" data-whc="reload" data-item="${w.id}" data-tooltip="Перезарядить: ${esc(w.name)}">${gi("reload-gun-barrel", { cls: "gi-sm" })}${esc(label)}</button>`);
+      } else {
+        acts.push(`<button type="button" class="whc-act" data-whc="attack" data-item="${w.id}" data-tooltip="ЛКМ — выбрать цель и диалог атаки · Shift+ЛКМ — ⚡ Быстрая атака по текущей цели">${gi(ranged ? "crosshair" : "crossed-swords", { cls: "gi-sm" })}${esc(label)}</button>`);
+      }
+    }
+    if (["character", "daemon", "demonPrince"].includes(actor.type)) {
+      const aimLbl = aimState === "half" ? "Прицел +10" : aimState === "full" ? "Прицел +20" : "Прицел";
+      acts.push(`<button type="button" class="whc-act ${aimState !== "none" ? "whc-on" : ""}" data-whc="aim" data-tooltip="Цикл прицеливания: Нет → ½Д (+10) → ПД (+20)">${gi("targeted", { cls: "gi-sm" })}${aimLbl}</button>`);
+    }
+    if (c.prone) acts.push(`<button type="button" class="whc-act" data-whc="stand" data-tooltip="Полудействие (1 ОД)">${gi("run", { cls: "gi-sm" })}Встать</button>`);
+    if (c.burning) acts.push(`<button type="button" class="whc-act" data-whc="douse" data-tooltip="Полудействие, тест A−20">${gi("fire-extinguisher", { cls: "gi-sm" })}Потушиться</button>`);
+    acts.push(`<button type="button" class="whc-act" data-whc="command" data-tooltip="Командный Пульт">${gi("megaphone", { cls: "gi-sm" })}</button>`);
+    acts.push(`<button type="button" class="whc-act" data-whc="sheet" data-tooltip="Открыть лист">${gi("id-card", { cls: "gi-sm" })}</button>`);
+    acts.push(`<button type="button" class="whc-act whc-end" data-whc="end">${gi("fast-forward-button", { cls: "gi-sm" })}${c.stunned || c.unconscious ? "Пропустить Ход" : "Конец Хода"}</button>`);
+  }
+  const apPips = Array.from({ length: Math.max(1, budget.apMax) }, (_, i) =>
+    `<i class="whc-pip ${i < budget.ap ? "on" : ""}" data-whc="set-ap" data-val="${i + 1 === budget.ap ? i : i + 1}" data-tooltip="ОД (полудействия): клик — изменить"></i>`).join("");
+  const rPips = Array.from({ length: Math.max(1, budget.reactMax) }, (_, i) =>
+    `<i class="whc-pip react ${i < budget.react ? "on" : ""}" data-whc="set-react" data-val="${i + 1 === budget.react ? i : i + 1}" data-tooltip="Реакции в этом Раунде: клик — изменить"></i>`).join("");
+  const budgetBar = (own && actor && ["character", "daemon", "demonPrince"].includes(actor.type)) ? `
+    <div class="whc-budget">
+      <span class="whc-bgrp"><small>ОД</small>${apPips}<b>${budget.ap}/${budget.apMax}</b></span>
+      <span class="whc-bgrp"><small>Реакц.</small>${rPips}<b>${budget.react}/${budget.reactMax}</b></span>
+      ${game.user.isGM ? `<button type="button" class="whc-auto-pill ${autoOn ? "on" : ""}" data-whc="toggle-auto" data-tooltip="Авто-применение оставшегося урона после Уклонения/Парирования">⚡ Авто-бой: ${autoOn ? "ВКЛ" : "ВЫКЛ"}</button>` : ""}
+    </div>` : "";
+  const rem = own && actor ? reminders(actor) : [];
+  return `<section class="whc-turn" data-combatant-id="${cb.id}">
+    <div class="whc-turn-head">
+      <img src="${esc(cb.img || actor?.img || "icons/svg/mystery-man.svg")}" alt="">
+      <div class="whc-turn-id"><small>Раунд ${combat.round} · Ход ${idx + 1}/${combat.turns.length}</small><b>${esc(cb.name)}</b>
+        ${actor ? vitalsHtml(actor, cb, true) : ""}</div>
+    </div>
+    ${budgetBar}
+    ${actor ? `<div class="whc-chips">${conditionChips(actor)}</div>` : ""}
+    ${rem.length ? `<ul class="whc-rem">${rem.map(r => `<li class="${r.bad ? "bad" : ""}">${esc(r.t)}</li>`).join("")}</ul>` : ""}
+    ${acts.length ? `<div class="whc-acts">${acts.join("")}</div>` : ""}
+    ${next ? `<div class="whc-next">Следующий: <b>${esc(next.name)}</b></div>` : ""}
+  </section>`;
+}
+
+async function onAction(ev, combat) {
+  const btn = ev.target.closest("[data-whc]"); if (!btn) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const actor = combat?.combatant?.actor; if (!actor) return;
+  const kind = btn.dataset.whc;
+  if (kind === "end") return combat.nextTurn();
+  if (kind === "sheet") return actor.sheet.render(true);
+  if (kind === "command") return game.warhammerDBC?.openCommandConsole?.(actor.id);
+  if (kind === "toggle-auto" && game.user.isGM) {
+    const cur = isAutoCombatResolveOn();
+    await game.settings.set(SYS, "autoCombatResolve", !cur);
+    return rerender();
+  }
+  if (kind === "set-ap") {
+    await setTurnBudget(combat.combatant, { ap: Number(btn.dataset.val) || 0 });
+    return rerender();
+  }
+  if (kind === "set-react") {
+    await setTurnBudget(combat.combatant, { react: Number(btn.dataset.val) || 0 });
+    return rerender();
+  }
+  if (kind === "aim") {
+    const cur = actor.system?.aiming || "none";
+    const next = cur === "none" ? "half" : cur === "half" ? "full" : "none";
+    await actor.update({ "system.aiming": next });
+    if (next === "half" || next === "full") await spendAP(actor, 1);
+    return rerender();
+  }
+  if (kind === "stand") {
+    await spendAP(actor, 1);
+    return actor.update({ "system.conditions.prone": false });
+  }
+  if (kind === "douse") {
+    const fat = (actor.system.fatigue?.value ?? 0) >= 1 ? -10 : 0;
+    const thr = (Number(actor.system.characteristics?.ag?.total) || 0) - 20 + fat;
+    const r = await new Roll("1d100").evaluate();
+    const res = evalTest(r.total, thr, testOpts(actor, "ag"));
+    // Потушить себя (стр. 43): полудействие, персонаж падает на землю (Лежит).
+    const upd = { "system.conditions.prone": true };
+    if (res.success) upd["system.conditions.burning"] = false;
+    await actor.update(upd);
+    return ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [r],
+      content: `<div class="wh-roll-result"><div class="roll-header">Потушить себя — ${esc(actor.name)}</div>
+        <div class="roll-threshold">A−20${fat ? " −10 (уст.)" : ""}: порог <b>${thr}</b>, бросок <b>${r.total}</b></div>
+        <div class="roll-outcome">${res.success ? `<span class="roll-success">Пламя сбито (персонаж лежит)</span>` : `<span class="roll-failure">Всё ещё горит (персонаж лежит)</span>`}</div></div>` }, chatMode()));
+  }
+  if (kind === "reload") {
+    const item = actor.items.get(btn.dataset.item); if (!item) return;
+    await spendAP(actor, 1);
+    return _reloadWeapon(actor, item);
+  }
+  if (kind === "attack") {
+    const item = actor.items.get(btn.dataset.item); if (!item) return;
+    if (ev.shiftKey && ["character", "daemon", "demonPrince"].includes(actor.type)) {
+      return executeQuickAttack(actor, item);
+    }
+    const sheet = actor.sheet;
+    const go = () => actor.type === "horde" ? sheet._hordeAttackDialog?.(item.id)
+      : actor.type === "vehicle" ? sheet._showVehicleFireDialog?.(item)
+      : sheet._showAttackDialog?.(item);
+    const { beginTargeting } = await import("./aim.mjs");
+    return beginTargeting(actor, item, go);
+  }
+}
+
+let _rerender = null;
+const rerender = () => {
+  if (!ui.combat?.rendered) return;
+  clearTimeout(_rerender);
+  _rerender = setTimeout(() => { if (ui.combat?.rendered) ui.combat.render(); }, 120);
+};
+const inCombat = (actor) => !!actor && (game.combat?.combatants ?? []).some(c =>
+  actor.token ? c.tokenId === actor.token.id : c.actor === actor
+);
+
+export function registerTracker() {
+  Hooks.on("renderCombatTracker", (app, html) => {
+    const root = html instanceof HTMLElement ? html : html?.[0];
+    const combat = app.viewed ?? game.combat;
+    if (!root || !combat) return;
+    for (const li of root.querySelectorAll("li.combatant[data-combatant-id]")) {
+      const cb = combat.combatants.get(li.dataset.combatantId);
+      const actor = cb?.actor;
+      if (cb || actor) li.dataset.disp = dispositionKey(cb, actor);
+      if (!actor || li.querySelector(".whc-vitals")) continue;
+      const isActive = combat.started && combat.combatant?.id === cb.id;
+      li.querySelector(".token-name .name")?.insertAdjacentHTML("afterend", vitalsHtml(actor, cb, isActive));
+      li.classList.add(`whc-type-${actor.type}`);
+    }
+    root.querySelector(".whc-turn")?.remove();
+    const panel = turnPanel(combat);
+    const list = root.querySelector("ol.combat-tracker");
+    if (panel && list) {
+      list.insertAdjacentHTML("beforebegin", panel);
+      root.querySelector(".whc-turn").addEventListener("click", ev => onAction(ev, combat));
+    }
+  });
+  // Раны/состояния/ОД участника боя меняются — обновить трекер.
+  Hooks.on("updateActor", (actor) => { if (!ui.combat?.rendered) return; if (inCombat(actor)) rerender(); });
+  Hooks.on("updateCombatant", () => rerender());
+  for (const h of ["createActiveEffect", "deleteActiveEffect"]) Hooks.on(h, (eff) => { if (inCombat(eff.parent)) rerender(); });
+  Hooks.on("updateItem", (item) => { if (item.type === "weapon" && inCombat(item.parent)) rerender(); });
+
+  // Подзарядка (стр. 170): выстрел → следующий Ход оружие заряжается → потом снова готово.
+  Hooks.on("combatTurnChange", async (combat, prior, current) => {
+    if (game.users.activeGM?.id !== game.user.id) return;
+    const prev = combat.combatants.get(prior?.combatantId)?.actor;
+    const next = combat.combatants.get(current?.combatantId)?.actor;
+    try {
+      if (prev) {
+        const done = prev.items.filter(i => i.type === "weapon" && i.system.needsRecharge && i.getFlag(SYS, "rechargeArmed"));
+        if (done.length) await prev.updateEmbeddedDocuments("Item", done.map(i => ({ _id: i.id, "system.needsRecharge": false, [`flags.${SYS}.rechargeArmed`]: false })));
+      }
+      if (next) {
+        const arm = next.items.filter(i => i.type === "weapon" && i.system.needsRecharge && !i.getFlag(SYS, "rechargeArmed"));
+        if (arm.length) await next.updateEmbeddedDocuments("Item", arm.map(i => ({ _id: i.id, [`flags.${SYS}.rechargeArmed`]: true })));
+      }
+    } catch (e) { console.error("Warhammer DBC | Подзарядка:", e); }
+  });
+}
+
+export { WH_STATUSES };

@@ -1,0 +1,291 @@
+// tools/build-release.mjs
+// Собирает чистый релизный каталог Foundry (dist/warhammer-dbc) без books/,
+// _audit_backup/, tests/, .tmp/ и служебного мусора.
+// Оптимизация под Radmin VPN и быстрое открытие окон:
+//  • разворачивает все 98 @import из styles/warhammer-dbc.css в ОДИН файл (99 → 2 HTTP-запроса);
+//  • вырезает неиспользуемые --c-*/--cr-* токены из tokens.css (меньше нагрузка на StyleResolver);
+//  • безопасно минифицирует итоговый CSS без потери качества и с пересчётом всех url(...).
+import fs from "node:fs";
+import path from "node:path";
+
+const root = process.cwd();
+const outDir = path.join(root, "dist", "warhammer-dbc");
+
+const ALLOW_FILES = ["system.json", "warhammer-dbc.mjs", "critical-tables.mjs"];
+const ALLOW_DIRS = ["module", "templates", "lang", "packs", "assets"];
+const SKIP_DIRS = new Set(["books", "_audit_backup", "tests", "tools", "graphify-out", ".git", ".tmp", ".claude", ".kimi-temp", ".kimi-tmp", "_agent-inbox", "dist", "node_modules"]);
+
+function dirSize(dir) {
+  if (!fs.existsSync(dir)) return { bytes: 0, files: 0 };
+  let bytes = 0, files = 0;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      const sub = dirSize(p);
+      bytes += sub.bytes;
+      files += sub.files;
+    } else {
+      bytes += fs.statSync(p).size;
+      files++;
+    }
+  }
+  return { bytes, files };
+}
+
+function copyDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  let bytes = 0, files = 0;
+  for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
+    const sp = path.join(src, ent.name);
+    const dp = path.join(dst, ent.name);
+    if (ent.isDirectory()) {
+      const sub = copyDir(sp, dp);
+      bytes += sub.bytes;
+      files += sub.files;
+    } else {
+      fs.copyFileSync(sp, dp);
+      bytes += fs.statSync(sp).size;
+      files++;
+    }
+  }
+  return { bytes, files };
+}
+
+function walkFiles(dir, ext = null) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, ent.name);
+    if (ent.isDirectory()) out.push(...walkFiles(p, ext));
+    else if (!ext || p.endsWith(ext)) out.push(p);
+  }
+  return out;
+}
+
+/** Собирает множество всех реально используемых --c- и --cr- токенов по всему проекту. */
+function collectUsedColorTokens() {
+  const used = new Set();
+  const scanFiles = [
+    ...walkFiles(path.join(root, "styles"), ".css").filter(f => !f.endsWith(path.join("themes", "tokens.css"))),
+    ...walkFiles(path.join(root, "templates"), ".hbs"),
+    ...walkFiles(path.join(root, "module"), ".mjs")
+  ];
+  for (const f of scanFiles) {
+    const src = fs.readFileSync(f, "utf8");
+    for (const m of src.matchAll(/--(?:c|cr)-[a-z0-9]+/g)) used.add(m[0]);
+  }
+  return used;
+}
+
+/** Переписывает относительные url(...) из подпапки CSS относительно styles/. */
+function rewriteRelativeUrls(css, relDirPosix) {
+  if (!relDirPosix || relDirPosix === ".") return css;
+  return css.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (full, q, raw) => {
+    const trimmed = raw.trim();
+    if (!trimmed || /^(?:data:|https?:|\/\/|\/|#)/i.test(trimmed)) return full;
+    const rewritten = path.posix.normalize(path.posix.join(relDirPosix, trimmed));
+    return `url(${q}${rewritten}${q})`;
+  });
+}
+
+/** Удаляет неиспользуемые --c- и --cr- объявления из tokens.css (ускоряет наследование :root в Chromium). */
+function pruneUnusedTokens(css, usedTokens) {
+  let pruned = 0;
+  const out = css.replace(/^\s*(--(?:c|cr)-[a-z0-9]+)\s*:[^;]+;\s*$/gm, (line, name) => {
+    if (usedTokens.has(name)) return line;
+    pruned++;
+    return "";
+  });
+  return { css: out, pruned };
+}
+
+/**
+ * Безопасная минификация CSS: сохраняет все строковые литералы ("...", '...'),
+ * пробелы в calc()/color-mix()/медиа-запросах и селекторах потомков; убирает
+ * комментарии и лишние пробелы вокруг { } ; ( ).
+ */
+function minifyCssSafe(css) {
+  const parts = [];
+  let i = 0;
+  const n = css.length;
+  let quote = "";
+  let inSpace = false;
+  let lastCh = "";
+
+  const pushCh = ch => { parts.push(ch); lastCh = ch; };
+
+  while (i < n) {
+    const ch = css[i];
+    const next = css[i + 1];
+
+    if (quote) {
+      pushCh(ch);
+      if (ch === "\\" && i + 1 < n) {
+        pushCh(next);
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = "";
+      i++;
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      if (inSpace && parts.length && !"{};(,".includes(lastCh)) pushCh(" ");
+      inSpace = false;
+      quote = ch;
+      pushCh(ch);
+      i++;
+      continue;
+    }
+
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < n && !(css[i] === "*" && css[i + 1] === "/")) i++;
+      i += 2;
+      inSpace = true;
+      continue;
+    }
+
+    if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n" || ch === "\f") {
+      inSpace = true;
+      i++;
+      continue;
+    }
+
+    if (ch === "{" || ch === "}" || ch === ";" || ch === ")") {
+      if (ch === "}" && lastCh === ";") parts.pop();
+      inSpace = false;
+      pushCh(ch);
+      i++;
+      continue;
+    }
+
+    if (inSpace && parts.length && !"{};(,".includes(lastCh)) {
+      pushCh(" ");
+    }
+    inSpace = false;
+    pushCh(ch);
+    i++;
+  }
+  return parts.join("").trim();
+}
+
+/** Рекурсивно склеивает @import внутри entryCss относительно stylesDir. */
+function bundleCssEntry(entryFile, stylesDir, usedTokens, stats, visited = new Set()) {
+  const full = path.resolve(entryFile);
+  if (visited.has(full)) return "";
+  visited.add(full);
+  stats.sourceFiles++;
+  let raw = fs.readFileSync(full, "utf8");
+  stats.sourceBytes += Buffer.byteLength(raw);
+
+  if (full.endsWith(path.join("themes", "tokens.css")) && usedTokens) {
+    const res = pruneUnusedTokens(raw, usedTokens);
+    raw = res.css;
+    stats.prunedTokenDecls += res.pruned;
+  }
+
+  const fileDir = path.dirname(full);
+  const relDirPosix = path.relative(stylesDir, fileDir).split(path.sep).join("/");
+
+  const importRe = /@import\s+(?:url\(\s*(['"]?)([^)'"]+)\1\s*\)|(['"])([^'"]+)\3)\s*;/g;
+  let result = "";
+  let lastIdx = 0;
+  let m;
+  while ((m = importRe.exec(raw))) {
+    const chunk = raw.slice(lastIdx, m.index);
+    if (chunk) result += rewriteRelativeUrls(chunk, relDirPosix);
+    const targetRel = m[2] || m[4];
+    const targetFull = path.resolve(fileDir, targetRel);
+    if (!fs.existsSync(targetFull)) {
+      throw new Error(`Missing CSS @import target: ${targetRel} (from ${path.relative(root, full)})`);
+    }
+    result += "\n" + bundleCssEntry(targetFull, stylesDir, usedTokens, stats, visited) + "\n";
+    lastIdx = importRe.lastIndex;
+  }
+  const tail = raw.slice(lastIdx);
+  if (tail) result += rewriteRelativeUrls(tail, relDirPosix);
+  return result;
+}
+
+function buildOptimizedStyles() {
+  const stylesSrc = path.join(root, "styles");
+  const stylesDst = path.join(outDir, "styles");
+  fs.mkdirSync(stylesDst, { recursive: true });
+
+  const usedTokens = collectUsedColorTokens();
+  const stats = { sourceFiles: 0, sourceBytes: 0, outFiles: 0, outBytes: 0, prunedTokenDecls: 0 };
+
+  for (const entryName of ["warhammer-dbc.css", "automation.css"]) {
+    const srcPath = path.join(stylesSrc, entryName);
+    if (!fs.existsSync(srcPath)) continue;
+    const flattened = bundleCssEntry(srcPath, stylesSrc, usedTokens, stats);
+    const minified = minifyCssSafe(flattened);
+
+    // Self-check: no residual @import, balanced braces
+    if (/@import\s+/i.test(minified)) {
+      throw new Error(`CSS bundle ${entryName} still contains @import!`);
+    }
+    let open = 0, close = 0, q = "";
+    for (let i = 0; i < minified.length; i++) {
+      const c = minified[i];
+      if (q) { if (c === "\\") i++; else if (c === q) q = ""; continue; }
+      if (c === '"' || c === "'") { q = c; continue; }
+      if (c === "{") open++; else if (c === "}") close++;
+    }
+    if (open !== close) {
+      throw new Error(`CSS bundle ${entryName} has unbalanced braces: open=${open} close=${close}`);
+    }
+
+    const dstPath = path.join(stylesDst, entryName);
+    fs.writeFileSync(dstPath, minified, "utf8");
+    stats.outFiles++;
+    stats.outBytes += Buffer.byteLength(minified);
+  }
+  return stats;
+}
+
+if (fs.existsSync(outDir)) fs.rmSync(outDir, { recursive: true, force: true });
+fs.mkdirSync(outDir, { recursive: true });
+
+let copiedBytes = 0, copiedFiles = 0;
+for (const f of ALLOW_FILES) {
+  const sp = path.join(root, f);
+  if (!fs.existsSync(sp)) continue;
+  fs.copyFileSync(sp, path.join(outDir, f));
+  copiedBytes += fs.statSync(sp).size;
+  copiedFiles++;
+}
+for (const d of ALLOW_DIRS) {
+  const sp = path.join(root, d);
+  if (!fs.existsSync(sp)) continue;
+  const sub = copyDir(sp, path.join(outDir, d));
+  copiedBytes += sub.bytes;
+  copiedFiles += sub.files;
+}
+
+const cssStats = buildOptimizedStyles();
+copiedBytes += cssStats.outBytes;
+copiedFiles += cssStats.outFiles;
+
+const skipped = [];
+for (const ent of fs.readdirSync(root, { withFileTypes: true })) {
+  if (!ent.isDirectory()) continue;
+  if (SKIP_DIRS.has(ent.name) && !ALLOW_DIRS.includes(ent.name)) {
+    const st = dirSize(path.join(root, ent.name));
+    if (st.files > 0) skipped.push({ name: ent.name, ...st });
+  }
+}
+
+console.log(`Release staged at ${outDir}: ${copiedFiles} files (${(copiedBytes / (1024 * 1024)).toFixed(2)} MB).`);
+console.log(
+  `CSS bundled & minified: ${cssStats.sourceFiles} files (${(cssStats.sourceBytes / 1024).toFixed(1)} KB)`
+  + ` -> ${cssStats.outFiles} files (${(cssStats.outBytes / 1024).toFixed(1)} KB), pruned ${cssStats.prunedTokenDecls} unused token declarations.`
+);
+if (skipped.length) {
+  console.log("Excluded non-runtime directories:");
+  for (const s of skipped) {
+    console.log(`  - ${s.name}: ${s.files} files (${(s.bytes / (1024 * 1024)).toFixed(2)} MB)`);
+  }
+}

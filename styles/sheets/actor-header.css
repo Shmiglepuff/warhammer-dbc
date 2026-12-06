@@ -1,0 +1,367 @@
+/* ═══════════════════════════════════════════════════════
+   Warhammer DBC — Шапка и вкладки персонажа
+═══════════════════════════════════════════════════════ */
+
+.warhammer-dbc .sheet-header {
+  display: flex;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 2px solid var(--wh-red);
+  flex-shrink: 0;
+  background: var(--wh-parchment);
+}
+
+/* ── Темизация по мировоззрению (акцент + баннер) ───────────── */
+.warhammer-dbc.wh-align-loyalist .sheet-header { border-left: 5px solid var(--c-b8932e); }
+.warhammer-dbc.wh-align-renegade .sheet-header { border-left: 5px solid var(--c-6f6f6f); }
+.warhammer-dbc.wh-align-heretic  .sheet-header { border-left: 5px solid var(--c-8b1a1a); }
+
+.warhammer-dbc.wh-align-heretic .sheet-header { background: linear-gradient(90deg, rgba(var(--cr-8b1a1a), 0.1), var(--wh-parchment) 60%); }
+.warhammer-dbc.wh-align-renegade .sheet-header { background: linear-gradient(90deg, rgba(var(--cr-5a5a5a), 0.1), var(--wh-parchment) 60%); }
+
+/* ── Эмблема мировоззрения на заднем плане шапки ────────────── */
+.warhammer-dbc .sheet-header.chaos-aligned,
+.warhammer-dbc .sheet-header.loyalist-aligned,
+.warhammer-dbc .sheet-header.renegade-aligned { position: relative; overflow: hidden; }
+.warhammer-dbc .sheet-header.chaos-aligned::before,
+.warhammer-dbc .sheet-header.loyalist-aligned::before,
+.warhammer-dbc .sheet-header.renegade-aligned::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  opacity: 0.1;
+}
+.warhammer-dbc .sheet-header.chaos-aligned > *,
+.warhammer-dbc .sheet-header.loyalist-aligned > *,
+.warhammer-dbc .sheet-header.renegade-aligned > * { position: relative; z-index: 1; }
+
+/* Хаосит — сигил Бога-покровителя (меняется в Записях; Неделимый — звезда
+   Хаоса). Сигил и размер приходят из CHAOS_PATRONS через --patron-sigil /
+   --patron-sigil-size, цвет — --patron-tint: у Богов их цвет, у Неделимого
+   акцент темы интерфейса. Шапка больше не крутится hue-rotate'ом (темы на
+   токенах), поэтому знак красится сразу в готовый цвет. Дыхание/свечение —
+   через decorSigilBreath (actor-decor.css). */
+.warhammer-dbc .sheet-header.chaos-aligned::before {
+  background-color: var(--patron-tint, var(--gc, var(--c-b5905a)));
+  color: var(--patron-tint, var(--gc, var(--c-b5905a))); /* currentColor для свечения из decorSigilBreath */
+  -webkit-mask: var(--patron-sigil, url("/systems/warhammer-dbc/assets/Chaos.png")) right center / auto var(--patron-sigil-size, 150%) no-repeat;
+  mask: var(--patron-sigil, url("/systems/warhammer-dbc/assets/Chaos.png")) right center / auto var(--patron-sigil-size, 150%) no-repeat;
+}
+/* Лоялист — золотая аквила (симметричный водяной знак по центру) */
+.warhammer-dbc .sheet-header.loyalist-aligned::before {
+  background-color: var(--c-e8c14a);
+  -webkit-mask: url("/systems/warhammer-dbc/assets/aquila-white.png") center / auto 92% no-repeat;
+  mask: url("/systems/warhammer-dbc/assets/aquila-white.png") center / auto 92% no-repeat;
+  opacity: 0.08;
+}
+/* Ренегат — череп (приглушённый серый) */
+.warhammer-dbc .sheet-header.renegade-aligned::before {
+  background-color: var(--c-b0b0b0);
+  -webkit-mask: url("/systems/warhammer-dbc/assets/renegade.png") right center / auto 155% no-repeat;
+  mask: url("/systems/warhammer-dbc/assets/renegade.png") right center / auto 155% no-repeat;
+}
+
+/* Бейдж-полоска мировоззрения */
+.warhammer-dbc .align-label { display: flex; flex-direction: column; gap: 2px; }
+.warhammer-dbc .alignment-select { font-family: inherit; }
+/* Имя и метка «Имя» у Хаосита: шапка hue-rotate'ится в цвет Бога, поэтому
+   красим их в когитаторную зелень — фильтр сам доводит до читаемого цвета
+   Бога (иначе фикс. красный проворачивался в грязно-фиолетовый). */
+.warhammer-dbc.wh-align-heretic .character-sheet .actor-name,
+.warhammer-dbc.wh-align-heretic .character-sheet .header-name-row .header-label {
+  color: var(--th-acc, var(--c-4dffa6));
+}
+
+/* Кнопка Мастера создания — компактная, прижата вправо */
+.warhammer-dbc .char-wizard-btn {
+  width: auto;
+  flex: 0 0 auto;
+  margin-left: auto;
+  align-self: center;
+  padding: 2px 9px;
+  background: var(--wh-panel-dark, var(--c-2a1c10));
+  color: var(--wh-text-light, var(--c-e8d5a3));
+  border: 1px solid var(--wh-border, var(--c-7a5c2e));
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition: background 0.12s;
+}
+.warhammer-dbc .char-wizard-btn:hover { background: var(--c-5a2a0e); }
+
+/* Мировоззрение в шапке — компактнее */
+.warhammer-dbc .align-label { font-size: 0.82em; gap: 3px; }
+.warhammer-dbc .alignment-select { font-size: 0.95em; padding: 1px 3px; }
+
+.warhammer-dbc .portrait-block { flex-shrink: 0; }
+
+.warhammer-dbc .profile-img {
+  width: 90px;
+  height: 90px;
+  object-fit: cover;
+  border: 2px solid var(--wh-red);
+  cursor: pointer;
+  background: var(--c-3a3a3a);
+  display: block;
+}
+
+.warhammer-dbc .header-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.warhammer-dbc .header-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.warhammer-dbc .header-label {
+  font-weight: bold;
+  font-size: 0.85em;
+  color: var(--wh-red);
+  white-space: nowrap;
+}
+
+.warhammer-dbc .actor-name {
+  flex: 1;
+  font-size: 1.4em;
+  font-weight: bold;
+  border: none;
+  border-bottom: 1px solid var(--wh-red);
+  background: transparent;
+  color: var(--wh-text);
+  padding: 2px 4px;
+}
+
+.warhammer-dbc .header-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 4px 12px;
+  align-items: start;
+  grid-auto-flow: row dense;
+}
+
+/* Ячейки-ресурсы (Судьба / Мёртвое Могущество / Усталость) — всегда в правой колонке */
+.warhammer-dbc .header-grid > .fate-cell { grid-column: 3; }
+
+.warhammer-dbc .header-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Субраса: контролы (select + Дом/Происхождение) стопкой под лейблом */
+.warhammer-dbc .header-cell-subrace { align-items: flex-start; }
+.warhammer-dbc .subrace-controls {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.warhammer-dbc .subrace-controls select,
+.warhammer-dbc .subrace-controls input[type="text"] {
+  width: 100%;
+  background: var(--wh-input-bg);
+  border: 1px solid var(--wh-border-light);
+  padding: 2px 5px;
+  font-family: inherit;
+  font-size: 0.85em;
+  color: var(--wh-text);
+}
+
+.warhammer-dbc .header-cell > label {
+  font-size: 0.82em;
+  font-weight: bold;
+  color: var(--wh-text-mid);
+  white-space: nowrap;
+  min-width: 58px;
+}
+
+.warhammer-dbc .header-cell input[type="text"],
+.warhammer-dbc .header-cell select {
+  flex: 1;
+  background: var(--wh-input-bg);
+  border: 1px solid var(--wh-border-light);
+  padding: 2px 5px;
+  font-family: inherit;
+  font-size: 0.85em;
+  color: var(--wh-text);
+}
+
+/* ── Ячейка судьбы / усталости ── */
+.warhammer-dbc .fate-cell {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.warhammer-dbc .fate-cell > label {
+  min-width: unset;
+  font-size: 0.78em;
+  color: var(--wh-red);
+  font-weight: bold;
+}
+
+.warhammer-dbc .fate-values {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.warhammer-dbc .fate-values input {
+  width: 36px;
+  text-align: center;
+  font-weight: bold;
+  background: var(--wh-input-bg);
+  border: 1px solid var(--wh-border-light);
+  font-family: inherit;
+  padding: 2px;
+}
+
+.warhammer-dbc .header-checks {
+  display: flex;
+  gap: 16px;
+  margin-top: 2px;
+  align-items: center;
+}
+
+.warhammer-dbc .checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.88em;
+  cursor: pointer;
+}
+
+/* ── Вкладки ── */
+.warhammer-dbc .sheet-tabs {
+  display: flex;
+  background: var(--wh-red-tab);
+  flex-shrink: 0;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.warhammer-dbc .sheet-tabs .item {
+  flex: 1;
+  text-align: center;
+  padding: 7px 4px;
+  font-size: 0.76em;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  color: var(--c-e0d0c0);
+  cursor: pointer;
+  border-right: 1px solid var(--c-5a0e0e);
+  border-bottom: none;
+  transition: background 0.15s;
+}
+
+.warhammer-dbc .sheet-tabs .item:last-child { border-right: none; }
+.warhammer-dbc .sheet-tabs .item:hover { background: var(--wh-red); color: #ffffff; }
+.warhammer-dbc .sheet-tabs .item.active {
+  background: var(--wh-panel-dark);
+  color: var(--wh-text-light);
+}
+
+/* ══════════════════════════════════════════════════════
+   Усталость в шапке — компактный блок
+══════════════════════════════════════════════════════ */
+
+.warhammer-dbc .fatigue-cell {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+/* Лейбл: "Усталость" + бейдж штрафа */
+.warhammer-dbc .fatigue-cell > label,
+.warhammer-dbc .fatigue-label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: unset;
+  font-size: 0.78em;
+  color: var(--wh-red);
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+/* Бейдж «−10» — появляется при усталости ≥ 1 */
+.warhammer-dbc .fatigue-penalty-badge {
+  display: inline-block;
+  background: #8b0000;
+  color: #ffffff;
+  font-size: 0.68em;
+  font-weight: bold;
+  padding: 0 3px;
+  border-radius: 2px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+/* Поле значения — красное при > 0. Цвет тема-зависимый (var(--wh-red)):
+   тёмно-красный на пергаменте, яркий на когитаторе — иначе на тёмных темах
+   (зелёный когитатор, лист хаосита) число нечитаемо. */
+.warhammer-dbc .fatigue-value-input.fatigue-nonzero {
+  color: var(--wh-red) !important;
+  font-weight: bold;
+}
+
+/* Ряд кнопок: компактные квадратики */
+.warhammer-dbc .fatigue-btns {
+  display: flex;
+  gap: 2px;
+  margin-top: 2px;
+  justify-content: flex-end;
+}
+
+.warhammer-dbc .fatigue-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--wh-parchment);
+  border: 1px solid var(--wh-border);
+  border-radius: 2px;
+  cursor: pointer;
+  font-size: 0.68em;
+  font-family: inherit;
+  font-weight: bold;
+  padding: 0 5px;
+  height: 18px;
+  color: var(--wh-text-mid);
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+  line-height: 1;
+}
+
+.warhammer-dbc .fatigue-btn:hover {
+  background: rgba(139, 0, 0, 0.1);
+  color: var(--wh-red);
+  border-color: var(--wh-red);
+}
+
+/* +1 / −1 — ещё компактнее, чисто квадрат */
+.warhammer-dbc .fatigue-add-btn,
+.warhammer-dbc .fatigue-remove-btn {
+  width: 18px;
+  padding: 0;
+  font-size: 0.9em;
+}
+
+/* Кнопка «Сон» — зелёный акцент */
+.warhammer-dbc .fatigue-btn-sleep {
+  border-color: oklch(from var(--c-388e3c) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
+  color: oklch(from var(--c-2e7d32) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
+}
+.warhammer-dbc .fatigue-btn-sleep:hover {
+  background: oklch(from rgba(var(--cr-388e3c), 0.12) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
+  color: oklch(from var(--c-1b5e20) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
+  border-color: oklch(from var(--c-2e7d32) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)));
+}

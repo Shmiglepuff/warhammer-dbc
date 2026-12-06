@@ -1,0 +1,291 @@
+// module/sheets/helpers/combat-gear.mjs
+// Боевые карточки оружия, силовые щиты и вкладка «Снаряжение» (оружие, броня, моды, инвентарь, импланты).
+
+import { WEAPON_CLASSES, DAMAGE_TYPES, WEAPON_TYPES,
+         WEAPON_MOD_GROUPS, ARMOR_MOD_GROUPS }     from "../../constants/items.mjs";
+import { MELEE_STANCES }                           from "../../constants/combat.mjs";
+import { shieldCoverageLabel }                     from "../../combat/hand-shield.mjs";
+import { gearNameRu }                              from "../../constants/gear-localization.mjs";
+import { effectiveRange, getModEffects }           from "../../combat/weapon-mods.mjs";
+import { qualityEffects }                          from "../../constants/quality.mjs";
+import { _buildAmmoModString }                     from "../../helpers/utils.mjs";
+import { SHIELD_STATUS }                           from "../../constants/shield-enums.mjs";
+
+export const IMPL_CAT = {
+  mechanicus: "Механикус", mechEnergy: "Механикус", mechFocus: "Механикус",
+  mechOther: "Механикус", mechadendrite: "Механикус", bionic: "Бионика",
+  cybernetic: "Кибернетика", psybernetic: "Псибернетика", archeotech: "Археотех",
+  skitarii: "Скитарии", bioimplant: "Биоимплант", necrodermal: "Гробничная"
+};
+
+const IMPL_QUAL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q" };
+
+/** Собрать данные силовых щитов и встроенных дефлекторов имплантов. */
+export function buildShieldData(actor) {
+  // Собираем щиты из двух источников: предметы forcefield (state в system.*) и
+  // импланты со встроенным дефлектором (state в system.shield.*, напр. Боевые Латы).
+  const sources = [];
+  for (const i of actor.items.contents) {
+    if (i.type === "forcefield") sources.push({ item: i, s: i.system });
+    else if (i.type === "implant" && i.system.shield?.enabled)
+      sources.push({ item: i, s: i.system.shield });
+  }
+  const allShields = sources.map(({ item: i, s }) => {
+    const status = SHIELD_STATUS[s.status] || SHIELD_STATUS.inactive;
+    return {
+      id:                i.id,
+      name:              gearNameRu(i.name),
+      shieldNature:      s.shieldNature       || "technological",
+      shieldType:        s.shieldType         || "dome",
+      ratingMin:         s.ratingMin          ?? 0,
+      ratingMax:         s.ratingMax          ?? 0,
+      overloadThreshold: s.overloadThreshold  ?? 0,
+      isSpecialRating:   s.isSpecialRating    || false,
+      currentRating:     s.currentRating      ?? 0,
+      equipped:          s.equipped           || false,
+      status:            s.status             || "inactive",
+      statusKey:         s.status             || "inactive",
+      statusLabel:       status.label,
+      statusIcon:        status.icon,
+      statusCss:         status.css,
+      needsRepair:       (s.status === "overloaded" || s.status === "damaged"),
+      weight:            s.weight             ?? (i.system.weight ?? 0),
+      quality:           s.quality            || i.system.quality || "common"
+    };
+  });
+
+  const activeRaw    = allShields.find(s => s.equipped && s.status === "active");
+  const activeShield = activeRaw
+    ? { ...activeRaw, overloadMax: activeRaw.currentRating + activeRaw.overloadThreshold }
+    : null;
+
+  const inactiveShields = allShields.filter(s => s.status === "inactive");
+
+  return { gearForcefields: allShields, activeShield, inactiveShields };
+}
+
+/** Заполнить контекст боевых карточек оружия для вкладки «Бой». */
+export function applyCombatWeaponsContext(context, actor, system, allItems) {
+  const equippedWeapons = allItems.filter(i => i.type === "weapon" && i.system.equipped);
+
+  const makeCombatWeapon = (i) => {
+    const s      = i.system;
+    const melee  = s.weaponClass === "melee" || s.weaponClass === "thrown";
+    const ck     = melee ? "ws" : "bs";
+    const stance = system.meleeStance || "standard";
+    const stBon  = melee ? (MELEE_STANCES[stance]?.wsBonus ?? 0) : 0;
+
+    const compatAmmo = melee ? [] : allItems
+      .filter(item =>
+        item.type === "ammo" &&
+        (item.system.weaponTypes || []).some(t =>
+          t === s.weaponType || t === s.weaponClass || t === "any"
+        )
+      )
+      .map(item => ({
+        id:       item.id,
+        name:     gearNameRu(item.name),
+        quantity: item.system.quantity || 0,
+        loaded:   item.id === s.loadedAmmoId,
+        modStr:   _buildAmmoModString(item.system)
+      }));
+
+    // ── Эффекты установленных модификаций ────────────────────────────────────
+    const modFx       = getModEffects(actor, i);
+    const hasMods     = modFx.names.length > 0;
+    const effRange    = effectiveRange(actor, i, modFx).eff;   // моды + заряженный патрон
+    const effClipMax  = Math.round((s.magazineMax || 0) * (modFx.clipMult || 1)) + (modFx.clipMod || 0);
+    const effPen      = (s.penetration || 0) + (modFx.penMod || 0);
+    // Качество: рукопашное Best — +1 урон; рукопашное — мод теста (Poor −10/Good +5/Best +10)
+    const qAuto       = qualityEffects(i).auto;
+    const qDmgMod     = melee ? (qAuto.damageMod || 0) : 0;
+    const qTestMod    = melee ? (qAuto.testMod   || 0) : 0;
+    const totalDmgMod = (modFx.damageMod || 0) + qDmgMod;
+    const dmgSuffix   = totalDmgMod ? ` ${totalDmgMod > 0 ? "+" : ""}${totalDmgMod}` : "";
+
+    const magLow   = !melee && (s.magazineCur || 0) > 0
+                     && (s.magazineCur || 0) <= Math.ceil((effClipMax || 1) * 0.25);
+    const magEmpty = !melee && (s.magazineCur || 0) === 0 && (effClipMax || 0) > 0;
+
+    // Карточка оружия: имя «English / Русский», особые свойства списком, магазин.
+    const slash = i.name.indexOf("/");
+    const nmRu  = gearNameRu(i.name);
+    const nmEn  = nmRu !== i.name ? (slash > 0 ? i.name.slice(0, slash).trim() : i.name) : "";
+    const specialList = String(s.special || "").split(";").map(x => x.trim()).filter(Boolean);
+    return {
+      id: i.id, name: gearNameRu(i.name), img: i.img,
+      nameRu: nmRu, nameEn: nmEn, specialList,
+      isMelee: melee, ckLabel: melee ? "WS" : "BS",
+      magPct: effClipMax ? Math.max(0, Math.min(100, Math.round((s.magazineCur || 0) / effClipMax * 100))) : 0,
+      weaponClass:     WEAPON_CLASSES[s.weaponClass] ?? s.weaponClass,
+      weaponType:      s.weaponType,
+      weaponTypeLabel: WEAPON_TYPES[s.weaponType] ?? s.weaponType ?? "",
+      range:           effRange,
+      balance:         (s.balance || 0) + (modFx.balanceMod || 0),
+      damage:          (s.damage || "") + dmgSuffix,
+      damageType:      DAMAGE_TYPES[s.damageType] ?? s.damageType,
+      penetration:     effPen,
+      rof:             `${s.rof_single}/${s.rof_semi + (modFx.rofSemiMod || 0)}/${s.rof_full + (modFx.rofFullMod || 0)}`,
+      magazineCur:     s.magazineCur || 0,
+      magazineMax:     effClipMax || 0,
+      special:         s.special,
+      // Ручной щит (стр. 215): AP, прикрываемые зоны и состояние «поднят».
+      // С моделями данных v14 shieldAP есть у всех клинков (0) — щит лишь при AP или зонах.
+      isShield:        (Number(s.shieldAP) || 0) > 0 || !!String(s.shieldZones ?? "").trim(),
+      shieldAP:        s.shieldAP ?? 0,
+      shieldHand:      i.getFlag?.("warhammer-dbc", "shieldHand") || "left",
+      shieldRaised:    !!i.getFlag?.("warhammer-dbc", "shieldRaised"),
+      shieldCoverage:  s.shieldAP != null ? shieldCoverageLabel(i) : "",
+      hasMods,
+      modNames:        modFx.names.join(", "),
+      attackThreshold: (system.characteristics[ck]?.total ?? 0) + (s.attackBonus || 0) + stBon + (modFx.attackMod || 0) + qTestMod,
+      compatAmmo, magLow, magEmpty
+    };
+  };
+
+  context.combatMeleeWeapons = equippedWeapons
+    .filter(i => i.system.weaponClass === "melee" || i.system.weaponClass === "thrown")
+    .map(makeCombatWeapon);
+  context.combatRangedWeapons = equippedWeapons
+    .filter(i => i.system.weaponClass !== "melee" && i.system.weaponClass !== "thrown")
+    .map(makeCombatWeapon);
+}
+
+/** Заполнить контекст вкладки «Снаряжение». */
+export function applyGearContext(context, allItems) {
+  // Моды показываются вложенно под носителем (оружием/бронёй), на который они
+  // установлены (installedOn); не установленные — в отдельном «свободном» списке
+  // с выпадашкой целей для инлайн-установки прямо из окна снаряжения.
+  const weaponItems = allItems.filter(i => i.type === "weapon");
+  const armorItems  = allItems.filter(i => i.type === "armor");
+  const weaponIds   = new Set(weaponItems.map(w => w.id));
+  const armorIds    = new Set(armorItems.map(a => a.id));
+
+  const weaponModView = (i) => {
+    const cat = i.system.category || "ranged";
+    return {
+      id: i.id, name: gearNameRu(i.name),
+      groupLabel:  WEAPON_MOD_GROUPS[cat]?.[i.system.modGroup] ?? "",
+      weight:      i.system.weight ?? 0,
+      quality:     i.system.quality || "common",
+      benefit:     i.system.description || "",
+      installedOn: i.system.installedOn || ""
+    };
+  };
+  const armorModView = (i) => {
+    const cat = i.system.category || "armor";
+    return {
+      id: i.id, name: gearNameRu(i.name),
+      groupLabel:  ARMOR_MOD_GROUPS[cat]?.[i.system.modGroup] ?? "",
+      weight:      i.system.weight ?? 0,
+      powerSystem: cat === "powerSystem",
+      activatable: !!i.system.activatable,
+      active:      !!i.system.active,
+      benefit:     i.system.description || "",
+      installedOn: i.system.installedOn || ""
+    };
+  };
+
+  const allWeaponMods = allItems.filter(i => i.type === "weaponMod");
+  const allArmorMods  = allItems.filter(i => i.type === "armorMod");
+
+  // Цели установки (мемоизируем один раз): моды оружия → любое оружие;
+  // моды брони → любая броня, а системы силовой брони — «Силовая» или «Аспектная».
+  const weaponTargets     = weaponItems.map(w => ({ id: w.id, name: gearNameRu(w.name), equipped: w.system.equipped ?? false }));
+  const armorTargetsAll   = armorItems.map(a => ({ id: a.id, name: gearNameRu(a.name), equipped: a.system.equipped ?? false }));
+  const armorTargetsPower = armorItems.filter(a => a.system.armorType === "power" || a.system.armorType === "aspect")
+    .map(a => ({ id: a.id, name: gearNameRu(a.name), equipped: a.system.equipped ?? false }));
+
+  context.gearWeapons = weaponItems.map(i => ({
+    id: i.id, name: gearNameRu(i.name), img: i.img, equipped: i.system.equipped ?? false,
+    isMelee:     ["melee", "thrown"].includes(i.system.weaponClass) && !Number(i.system.magazineMax),
+    weaponClass: WEAPON_CLASSES[i.system.weaponClass] ?? i.system.weaponClass,
+    weaponType:  WEAPON_TYPES[i.system.weaponType] ?? i.system.weaponType,
+    damage:      i.system.damage,
+    damageType:  DAMAGE_TYPES[i.system.damageType] ?? i.system.damageType,
+    magazineCur: i.system.magazineCur,
+    magazineMax: i.system.magazineMax,
+    weight:      i.system.weight,
+    mods:        allWeaponMods.filter(m => m.system.installedOn === i.id).map(weaponModView)
+  }));
+
+  // Свободные моды оружия (не установлены или носитель удалён)
+  context.gearWeaponModsFree = allWeaponMods
+    .filter(m => !weaponIds.has(m.system.installedOn))
+    .map(m => ({ ...weaponModView(m), targets: weaponTargets, noTargets: weaponTargets.length === 0 }));
+
+  context.gearAmmo = allItems.filter(i => i.type === "ammo").map(i => ({
+    id: i.id, name: gearNameRu(i.name), img: i.img,
+    weaponTypes: (i.system.weaponTypes || []).join(", "),
+    quantity:    i.system.quantity,
+    weight:      i.system.weight,
+    totalWeight: Math.round((i.system.weight || 0) * (i.system.quantity || 0) * 100) / 100
+  }));
+
+  context.gearArmor = armorItems.map(i => ({
+    id:        i.id,
+    name:      gearNameRu(i.name),
+    img:       i.img,
+    equipped:  i.system.equipped   ?? false,
+    armorType: i.system.armorType  ?? "simple",
+    isPower:   ["power", "aspect"].includes(i.system.armorType),
+    head:      i.system.head       ?? 0,
+    body:      i.system.body       ?? 0,
+    leftArm:   i.system.leftArm    ?? 0,
+    rightArm:  i.system.rightArm   ?? 0,
+    leftLeg:   i.system.leftLeg    ?? 0,
+    rightLeg:  i.system.rightLeg   ?? 0,
+    weight:    i.system.weight     ?? 0,
+    stacks:    i.system.stacks     ?? false,
+    mods:      allArmorMods.filter(m => m.system.installedOn === i.id).map(armorModView)
+  }));
+
+  // Свободные моды/системы брони (не установлены или носитель удалён).
+  // Системам силовой брони предлагаются только цели «Силовая»; если таких нет —
+  // noTargets, и в шаблоне выводится подсказка.
+  context.gearArmorModsFree = allArmorMods
+    .filter(m => !armorIds.has(m.system.installedOn))
+    .map(m => {
+      const v = armorModView(m);
+      const targets = v.powerSystem ? armorTargetsPower : armorTargetsAll;
+      return { ...v, targets, noTargets: targets.length === 0 };
+    });
+
+  // ── Прочее снаряжение ───────────────────────────────────────────────────────
+  context.gearGear = allItems.filter(i => i.type === "gear").map(i => ({
+    id: i.id, name: gearNameRu(i.name), img: i.img,
+    quantity:    i.system.quantity,
+    weight:      i.system.weight,
+    totalWeight: Math.round((i.system.weight || 0) * (i.system.quantity || 0) * 100) / 100
+  }));
+
+  context.gearTools = allItems.filter(i => i.type === "tool").map(i => ({
+    id: i.id, name: gearNameRu(i.name), img: i.img,
+    quantity: i.system.quantity,
+    weight:   i.system.weight
+  }));
+
+  context.gearCybernetics = allItems.filter(i => i.type === "cybernetic").map(i => ({
+    id: i.id, name: gearNameRu(i.name),
+    installed: i.system.installed,
+    quality:   i.system.quality,
+    weight:    i.system.weight
+  }));
+
+  // ── Импланты (Механикус/Бионика/Кибернетика) ────────────────────────────────
+  context.gearImplants = allItems.filter(i => i.type === "implant").map(i => ({
+    id: i.id, name: gearNameRu(i.name), img: i.img,
+    category:  IMPL_CAT[i.system.category] ?? i.system.category ?? "",
+    quality:   IMPL_QUAL[i.system.quality] ?? i.system.quality ?? "",
+    installed: i.system.installed || "",
+    effect:    i.system.effect || ""
+  }));
+}
+
+/** Заполнить контекст силовых полей (используется во вкладках Снаряжение и Бой). */
+export function applyShieldsContext(context, actor) {
+  const shieldData        = buildShieldData(actor);
+  context.gearForcefields = shieldData.gearForcefields;
+  context.activeShield    = shieldData.activeShield;
+  context.inactiveShields = shieldData.inactiveShields;
+}

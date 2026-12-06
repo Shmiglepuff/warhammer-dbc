@@ -1,0 +1,1592 @@
+/* styles/automation.css
+ * Warhammer DBC — Automation & Extensions Suite
+ * Grimdark / Cogitator palette + строгая геометрия прокрутки AGENTS.md
+ * (1500×1000 и уменьшенный экран 1192×831, Foundry VTT v13/v14 ApplicationV2).
+ */
+
+/* ── Токены палитры ──────────────────────────────────────────────────────── */
+
+.wda-window,
+.wda-dialog,
+.wda-twf-dialog,
+.wda-card,
+.wda-chat-actions {
+  --wda-bg: var(--u-bg, #06120c);
+  --wda-surface: var(--u-bg2, #0b1c13);
+  --wda-surface-deep: color-mix(in srgb, var(--wda-bg) 74%, #000000);
+  --wda-border: color-mix(in srgb, var(--u-rim, #b8924a) 38%, transparent);
+  --wda-border-strong: color-mix(in srgb, var(--u-rim, #b8924a) 68%, transparent);
+  --wda-phosphor: var(--u-acc-hi, var(--u-acc, #6ee7b7));
+  --wda-crimson: #c0392b;
+  --wda-crimson-bright: #e74c3c;
+  --wda-gold: var(--u-rim, #e0b861);
+  --wda-text: var(--u-text, #e5e9ef);
+  --wda-muted: var(--u-dim, #93a1b2);
+  --wda-accent: var(--wda-phosphor);
+  --wda-accent-soft: color-mix(in srgb, var(--wda-accent) 16%, transparent);
+  --wda-header-art: url("../assets/themes/banner-imperium.webp");
+}
+
+/* Темы богов / архетипов */
+.wda-theme-nurgle {
+  --wda-accent: #8dc655;
+  --wda-accent-soft: rgba(141, 198, 85, 0.16);
+}
+.wda-theme-khorne {
+  --wda-accent: #e04f3f;
+  --wda-accent-soft: rgba(192, 57, 43, 0.2);
+}
+.wda-theme-tzeentch {
+  --wda-accent: #56b8ff;
+  --wda-accent-soft: rgba(86, 184, 255, 0.16);
+}
+.wda-theme-chaos {
+  --wda-accent: var(--wda-gold);
+  --wda-accent-soft: color-mix(in srgb, var(--wda-gold) 18%, transparent);
+}
+.wda-theme-arbites {
+  --wda-accent: var(--wda-phosphor);
+  --wda-accent-soft: color-mix(in srgb, var(--wda-phosphor) 15%, transparent);
+}
+
+/* Адаптация под глобальные темы системы warhammer-dbc (все 3 темы + 5 акцентов Скверны) */
+html.wh-theme-chaos :is(.wda-window, .wda-dialog, .wda-twf-dialog, .wda-card, .wda-chat-actions) {
+  --wda-bg: var(--u-bg, #110606);
+  --wda-surface: var(--u-bg2, #1d0b09);
+  --wda-surface-deep: color-mix(in srgb, var(--u-bg, #110606) 72%, #000000);
+  --wda-gold: color-mix(in srgb, var(--u-rim, #8a5a34) 72%, #ffffff);
+  --wda-phosphor: var(--u-acc-hi, var(--wt-acc, #e2412f));
+  --wda-accent: var(--wt-acc, #e2412f);
+  --wda-accent-soft: color-mix(in srgb, var(--wda-accent) 18%, transparent);
+  --wda-border: color-mix(in srgb, var(--u-line, #5a1d16) 80%, transparent);
+  --wda-border-strong: color-mix(in srgb, var(--wda-accent) 58%, transparent);
+  --wda-header-art: url("../assets/themes/banner-chaos.webp");
+}
+html.wh-theme-night :is(.wda-window, .wda-dialog, .wda-twf-dialog, .wda-card, .wda-chat-actions) {
+  --wda-bg: var(--u-bg, #060a15);
+  --wda-surface: var(--u-bg2, #0d152b);
+  --wda-surface-deep: #050811;
+  --wda-gold: #e6dcc6;
+  --wda-phosphor: #8fc4ff;
+  --wda-accent: #8fc4ff;
+  --wda-accent-soft: rgba(143, 196, 255, 0.16);
+  --wda-border: rgba(154, 168, 196, 0.34);
+  --wda-border-strong: rgba(200, 40, 50, 0.62);
+  --wda-header-art: url("../assets/themes/banner-night.webp");
+}
+
+/* ── Строгая геометрия ApplicationV2 (AGENTS.md) ─────────────────────────── */
+
+.wda-window {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  border: 1px solid var(--wda-border-strong);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78);
+}
+
+.wda-window .window-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  background: var(--wda-bg);
+  color: var(--wda-text);
+}
+
+.wda-window .wda-shell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at top right, var(--wda-accent-soft), transparent 46%),
+    linear-gradient(180deg, color-mix(in srgb, var(--wda-gold) 6%, transparent) 0%, transparent 120px),
+    var(--wda-bg);
+  color: var(--wda-text);
+  font-family: var(--wf-label, var(--u-font, "Bahnschrift SemiCondensed", sans-serif));
+}
+
+/* ── Шапка и вкладки (фиксированы, не сжимаются) ─────────────────────────── */
+
+.wda-header {
+  position: relative;
+  overflow: hidden;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(95deg, var(--wda-surface-deep) 0%, color-mix(in srgb, var(--wda-surface) 92%, var(--wda-surface-deep)) 100%);
+  border-bottom: 1px solid var(--wda-border-strong);
+  min-width: 0;
+}
+.wda-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--wda-header-art) right center / cover no-repeat;
+  opacity: 0.16;
+  mix-blend-mode: screen;
+}
+.wda-header > * {
+  position: relative;
+  z-index: 1;
+}
+
+.wda-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wda-title-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--wda-gold);
+  letter-spacing: 0.02em;
+}
+
+.wda-title-main i {
+  color: var(--wda-accent);
+}
+
+.wda-actor-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--wda-border);
+  color: var(--wda-text);
+}
+
+.wda-subtitle {
+  font-size: 11.5px;
+  color: var(--wda-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wda-header-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wda-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 12px;
+  background: rgba(0, 0, 0, 0.25);
+  border-bottom: 1px solid var(--wda-border);
+}
+
+.wda-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--wda-border);
+  border-radius: 3px;
+  background: var(--wda-surface);
+  color: var(--wda-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.wda-tab:hover {
+  color: var(--wda-text);
+  border-color: var(--wda-gold);
+}
+
+.wda-tab.is-active {
+  color: var(--wda-gold);
+  border-color: var(--wda-accent);
+  background: var(--wda-accent-soft);
+}
+
+/* ── Прокручиваемое тело (единственная область скролла) ─────────────────── */
+
+.wda-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--u-rim, var(--cog-brass-2, #b8924a)) var(--wda-surface-deep);
+}
+
+/* ── Подвал (фиксирован, всегда виден) ──────────────────────────────────── */
+
+.wda-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--wda-surface-deep);
+  border-top: 1px solid var(--wda-border-strong);
+}
+
+.wda-footer-hint {
+  font-size: 11px;
+  color: var(--wda-muted);
+}
+
+/* ── Панели и бейджи ─────────────────────────────────────────────────────── */
+
+.wda-panel {
+  background: var(--wda-surface);
+  border: 1px solid var(--wda-border);
+  border-radius: 4px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wda-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wda-panel-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--wda-gold);
+}
+
+.wda-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--wda-accent-soft);
+  border: 1px solid var(--wda-accent);
+  color: var(--wda-accent);
+}
+
+/* ── Стадии Пакта и таблица лимитов ──────────────────────────────────────── */
+
+.wda-stage-bar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.wda-stage-btn {
+  padding: 5px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--wda-border);
+  border-radius: 3px;
+  background: var(--wda-surface-deep);
+  color: var(--wda-muted);
+  cursor: pointer;
+}
+
+.wda-stage-btn:hover {
+  border-color: var(--wda-gold);
+  color: var(--wda-text);
+}
+
+.wda-stage-btn.is-active {
+  background: var(--wda-accent-soft);
+  border-color: var(--wda-accent);
+  color: var(--wda-accent);
+  box-shadow: inset 0 0 8px var(--wda-accent-soft);
+}
+
+.wda-caps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 6px;
+}
+
+.wda-cap-pill {
+  background: var(--wda-surface-deep);
+  border: 1px solid var(--wda-border);
+  border-radius: 3px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wda-cap-lbl {
+  font-size: 10.5px;
+  color: var(--wda-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.wda-cap-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--wda-accent);
+}
+
+.wda-cap-val.is-danger {
+  color: var(--wda-crimson-bright);
+}
+
+/* ── Счётчики и шкалы точек (pips) ───────────────────────────────────────── */
+
+.wda-counters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wda-counter-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  background: var(--wda-surface-deep);
+  border: 1px solid rgba(184, 150, 80, 0.22);
+  border-radius: 3px;
+}
+
+.wda-counter-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+
+.wda-counter-num {
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--wda-gold);
+}
+
+.wda-counter-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wda-step-btn {
+  flex: 0 0 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--wda-border);
+  border-radius: 3px;
+  background: var(--wda-surface);
+  color: var(--wda-gold);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wda-step-btn:hover {
+  border-color: var(--wda-gold);
+  background: rgba(224, 184, 97, 0.14);
+}
+
+.wda-pips {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.wda-pip {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 2px;
+  border: 1px solid var(--wda-border-strong);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.12s ease;
+}
+
+.wda-pip:hover {
+  transform: scale(1.1);
+}
+
+.wda-pip.is-on {
+  background: var(--wda-accent);
+  border-color: var(--wda-accent);
+  box-shadow: 0 0 6px var(--wda-accent-soft);
+}
+
+/* ── Тумблеры и списки (Заклятые Враги / Отмеченная Добыча) ──────────────── */
+
+.wda-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--wda-border);
+}
+
+.wda-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wda-toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wda-toggle-info strong {
+  font-size: 12.5px;
+  color: var(--wda-text);
+}
+
+.wda-toggle-info small {
+  font-size: 11px;
+  color: var(--wda-muted);
+  line-height: 1.3;
+}
+
+.wda-toggle-btn {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 3px;
+  border: 1px solid var(--wda-border);
+  background: var(--wda-surface-deep);
+  color: var(--wda-muted);
+  cursor: pointer;
+}
+
+.wda-toggle-btn.is-on {
+  border-color: var(--wda-accent);
+  background: var(--wda-accent-soft);
+  color: var(--wda-accent);
+}
+
+.wda-toggle-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.wda-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wda-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: var(--wda-surface-deep);
+  border: 1px solid var(--wda-border);
+  font-size: 12px;
+}
+
+.wda-tag-del {
+  background: transparent;
+  border: 0;
+  color: var(--wda-crimson-bright);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.wda-list-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wda-input,
+.wda-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--wda-border);
+  border-radius: 3px;
+  background: var(--wda-surface-deep);
+  color: var(--wda-text);
+  font-size: 12px;
+}
+
+/* ── Кнопки трат ─────────────────────────────────────────────────────────── */
+
+.wda-spend-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 7px;
+}
+
+.wda-spend-btn {
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--wda-border);
+  border-radius: 4px;
+  background: var(--wda-surface-deep);
+  color: var(--wda-text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.wda-spend-btn:hover:not(:disabled) {
+  border-color: var(--wda-accent);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.wda-spend-btn:disabled,
+.wda-spend-btn.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wda-spend-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--wda-gold);
+}
+
+.wda-cost-badge {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--wda-accent-soft);
+  border: 1px solid var(--wda-accent);
+  color: var(--wda-accent);
+}
+
+.wda-spend-desc {
+  font-size: 11.5px;
+  color: var(--wda-muted);
+  line-height: 1.35;
+}
+
+.wda-stage-lock {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--wda-crimson-bright);
+}
+
+/* ── Менеджер Миньонов и Кибермастифов ───────────────────────────────────── */
+
+.wda-validation-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.wda-validation-banner.is-error {
+  background: rgba(192, 57, 43, 0.22);
+  border: 1px solid var(--wda-crimson-bright);
+  color: #ffd5d0;
+}
+
+.wda-validation-banner.is-warn {
+  background: rgba(224, 184, 97, 0.16);
+  border: 1px solid var(--wda-gold);
+  color: #f7e4b4;
+}
+
+.wda-minion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wda-minion-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  background: var(--wda-surface);
+  border: 1px solid var(--wda-border);
+  border-radius: 4px;
+  min-width: 0;
+}
+
+.wda-minion-card.is-mastiff {
+  border-left: 3px solid var(--wda-phosphor);
+}
+
+.wda-minion-avatar {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--wda-border-strong);
+  background: var(--wda-surface-deep);
+}
+
+.wda-minion-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wda-minion-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wda-minion-name {
+  font-size: 13.5px;
+  color: var(--wda-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wda-role-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--wda-border);
+  color: var(--wda-gold);
+}
+
+.wda-role-badge.is-mastiff {
+  border-color: var(--wda-accent);
+  color: var(--wda-accent);
+  background: var(--wda-accent-soft);
+}
+
+.wda-sync-toggle {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--wda-muted);
+  cursor: pointer;
+}
+
+.wda-hp-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wda-hp-bar {
+  flex: 1 1 auto;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--wda-surface-deep);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.wda-hp-fill {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.wda-hp-fill.is-ok   { background: var(--wda-phosphor); }
+.wda-hp-fill.is-warn { background: var(--wda-gold); }
+.wda-hp-fill.is-crit { background: var(--wda-crimson-bright); }
+
+.wda-hp-text {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  color: var(--wda-muted);
+}
+
+.wda-crit-text {
+  color: var(--wda-crimson-bright);
+  font-weight: 700;
+}
+
+.wda-cond-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.wda-cond-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(192, 57, 43, 0.22);
+  border: 1px solid rgba(231, 76, 60, 0.55);
+  color: #ffc7c0;
+}
+
+.wda-minion-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 196px;
+}
+
+/* ── Универсальные кнопки и пустые состояния ─────────────────────────────── */
+
+.wda-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 3px;
+  border: 1px solid var(--wda-border);
+  background: var(--wda-surface);
+  color: var(--wda-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wda-btn:hover:not(:disabled) {
+  border-color: var(--wda-gold);
+  color: var(--wda-gold);
+}
+
+.wda-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wda-btn-sm {
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.wda-btn-accent {
+  border-color: var(--wda-accent);
+  color: var(--wda-accent);
+  background: var(--wda-accent-soft);
+}
+
+.wda-btn-warn {
+  border-color: var(--wda-gold);
+  color: var(--wda-gold);
+}
+
+.wda-btn-danger {
+  border-color: rgba(192, 57, 43, 0.7);
+  color: #ff9c92;
+  background: rgba(192, 57, 43, 0.16);
+}
+
+.wda-empty {
+  padding: 20px 14px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--wda-muted);
+  border: 1px dashed var(--wda-border);
+  border-radius: 4px;
+}
+
+.wda-muted {
+  font-size: 11.5px;
+  color: var(--wda-muted);
+}
+
+/* ── Карточки чата и панель быстрых кнопок в чате ────────────────────────── */
+
+.wda-card {
+  border-left: 3px solid var(--wda-accent);
+  background: var(--wda-bg);
+  color: var(--wda-text);
+  padding: 7px 9px;
+  border-radius: 3px;
+}
+
+.wda-card-footer {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid var(--wda-border);
+  font-size: 11px;
+  color: var(--wda-gold);
+  opacity: 0.9;
+}
+
+.wda-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--rt-line, var(--wda-border));
+}
+
+.wda-chat-actions button,
+.wda-chat-btn {
+  flex: 1 1 auto;
+  min-width: 92px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 8px;
+  font-family: var(--wf-label, inherit);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+  border: 1px solid var(--rt-rim, var(--wda-border-strong));
+  background: linear-gradient(180deg, var(--rt-plate-2, var(--wda-surface)), var(--rt-well, var(--wda-bg)));
+  color: var(--rt-title, var(--wda-gold));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi, #e6c983) 16%, transparent);
+  cursor: pointer;
+}
+
+.wda-chat-actions button:hover:not(:disabled),
+.wda-chat-btn:hover:not(:disabled) {
+  border-color: var(--hw-crt, var(--wda-accent));
+  color: var(--hw-crt-hi, var(--wda-accent));
+  box-shadow: 0 0 8px var(--hw-crt-glow, var(--wda-accent-soft));
+}
+
+.wda-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.wda-btn-row .wda-btn {
+  flex: 1 1 auto;
+}
+
+.wda-frenzy-on,
+.wda-fear-request-card,
+.wda-fear-result-card {
+  --wda-accent: var(--wda-crimson-bright);
+  --wda-accent-soft: rgba(192, 57, 43, 0.18);
+}
+
+.wda-psy-opposed-card,
+.wda-deny-witch-card,
+.wda-psy-null-card {
+  --wda-accent: #56b8ff;
+  --wda-accent-soft: rgba(86, 184, 255, 0.16);
+}
+
+.wda-ablative-card,
+.wda-undo-card,
+.wda-turn-start-card,
+.wda-turn-end-card {
+  --wda-accent: var(--wda-phosphor);
+  --wda-accent-soft: color-mix(in srgb, var(--wda-phosphor) 15%, transparent);
+}
+
+.wda-counter-card,
+.wda-reroll-card,
+.wda-twf-card,
+.wda-elite-gear-card {
+  --wda-accent: var(--wda-gold);
+  --wda-accent-soft: rgba(224, 184, 97, 0.16);
+}
+
+/* ── Диалоги DialogV2 (Two-Weapon Fighting и общие формы WDA) ────────────── */
+
+.wda-dialog,
+.wda-twf-dialog {
+  border: 1px solid var(--wda-border-strong);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78);
+}
+
+.wda-dialog .window-content,
+.wda-twf-dialog .window-content {
+  background: var(--wda-bg);
+  color: var(--wda-text);
+  font-family: var(--wf-label, var(--u-font, "Bahnschrift SemiCondensed", sans-serif));
+}
+
+.wda-twf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 2px;
+  min-width: 0;
+}
+
+.wda-twf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wda-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wda-field label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--wda-gold);
+}
+
+.wda-field select,
+.wda-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--wda-border);
+  border-radius: 3px;
+  background: var(--wda-surface-deep);
+  color: var(--wda-text);
+  font-size: 12.5px;
+}
+
+.wda-field select:focus,
+.wda-field input:focus {
+  outline: none;
+  border-color: var(--wda-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--wda-accent) 28%, transparent);
+}
+
+#wda-twf-preview,
+.wda-twf-summary {
+  background: var(--wda-surface);
+  border: 1px solid var(--wda-border);
+  border-left: 3px solid var(--wda-gold);
+  border-radius: 4px;
+  padding: 9px 10px;
+  min-width: 0;
+}
+
+.wda-twf-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.wda-twf-stats b {
+  color: var(--wda-phosphor);
+}
+
+.wda-twf-talents,
+.wda-twf-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.wda-twf-note {
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--wda-border);
+  font-size: 11.5px;
+  color: var(--wda-muted);
+  line-height: 1.35;
+}
+
+.wda-twf-warn {
+  padding: 7px 9px;
+  border-radius: 3px;
+  background: rgba(192, 57, 43, 0.2);
+  border: 1px solid var(--wda-crimson-bright);
+  color: #ffd5d0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wda-dialog .form-footer,
+.wda-twf-dialog .form-footer {
+  display: flex;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wda-border);
+}
+
+.wda-dialog .form-footer button,
+.wda-twf-dialog .form-footer button {
+  border: 1px solid var(--wda-border-strong);
+  background: var(--wda-surface);
+  color: var(--wda-gold);
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.wda-dialog .form-footer button:hover,
+.wda-twf-dialog .form-footer button:hover {
+  border-color: var(--wda-accent);
+  color: var(--wda-accent);
+  background: var(--wda-accent-soft);
+}
+
+/* ── Адаптивность для уменьшенного экрана 1192×831 и узких окон ──────────── */
+
+@media (max-width: 1280px), (max-height: 860px) {
+  .wda-header {
+    padding: 8px 10px;
+    flex-wrap: wrap;
+  }
+
+  .wda-scroll {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .wda-footer {
+    padding: 6px 10px;
+  }
+
+  .wda-stage-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .wda-minion-card {
+    flex-wrap: wrap;
+  }
+
+  .wda-minion-actions {
+    width: 100%;
+    max-width: none;
+    justify-content: flex-start;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Foundry v14 UI Polish: центровка «Заполнить вручную», единые выпадающие списки,
+   описание выбираемых талантов в мастере, диалоги без кнопок / Элитный реестр,
+   и сброс высоты кнопок Foundry v14 для .wda-spend-btn.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Кнопки с переменной высотой против foundry2 button height ─────────── */
+.wda-spend-btn {
+  height: auto !important;
+  min-height: 52px;
+}
+
+.wda-pip {
+  height: 16px !important;
+  min-height: 16px !important;
+}
+
+.wda-step-btn {
+  height: 24px !important;
+  min-height: 24px !important;
+}
+
+.wda-stage-btn,
+.wda-toggle-btn,
+.wda-tag-del,
+.wda-tab {
+  height: auto;
+  min-height: 0;
+}
+
+/* ── 2. Запасной центровочный гард для «Заполнить вручную» ─────────────── */
+.warhammer-dbc .wh-setup-frame .wh-setup-manual {
+  margin-inline: auto;
+}
+
+/* ── 3. Диалоги V2 без кнопок и Элитный реестр ──────────────────────────── */
+.wh-dialog-no-buttons footer.form-footer,
+.wh-elite-picker-dialog footer.form-footer {
+  display: none !important;
+}
+
+.wh-elite-picker-dialog .window-content {
+  display: flex !important;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.wh-elite-picker-dialog .dialog-form,
+.wh-elite-picker-dialog .dialog-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.wh-elite-picker-dialog .wh-elite-picker {
+  position: relative;
+  inset: auto;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* ── 4. Единый системный стиль выпадающих списков (<select> + .wh-sel-popup) ─── */
+:is(.warhammer-dbc, .wh-cog, .wh-cgn, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) select {
+  --color-select-option-bg: var(--u-bg2, #0d1610);
+  color-scheme: dark;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  height: auto;
+  line-height: 1.3;
+  padding: 3px 9px;
+  border-radius: var(--u-r, 2px);
+  border: 1px solid color-mix(in srgb, var(--u-rim, #b8924a) 55%, var(--u-line, #1f5c40));
+  background: linear-gradient(180deg, var(--u-bg2, #0d1a12), var(--u-bg, #050b07));
+  color: var(--u-text, #e6dcc0);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+
+/* Когда подключён универсальный Warhammer-список (Firefox / Chrome / Electron) */
+body.wh-select-skin :is(.warhammer-dbc, .wh-cog, .wh-cgn, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget, #sidebar, #settings, #chat-controls) select:not([multiple]):not([data-native-select="true"]) {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  padding-right: 24px !important;
+  background-color: var(--u-bg, #050b07) !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23d4b46e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, var(--u-bg2, #0d1a12), var(--u-bg, #050b07)) !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-position: right 8px center, 0 0 !important;
+  background-size: 9px 6px, 100% 100% !important;
+}
+
+/* Убираем дублирующуюся стрелку ::picker-icon в Chromium 135+ при активном wh-select-skin */
+body.wh-select-skin select:not([multiple]):not([data-native-select="true"])::picker-icon {
+  display: none !important;
+  content: none !important;
+}
+body.wh-select-skin ::picker(select) {
+  appearance: auto !important;
+}
+
+html.wh-theme-night body.wh-select-skin :is(.warhammer-dbc, .wh-cog, .wh-cgn, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg, #wh-hud, #wh-sector, #wh-nl-widget, #wh-env-widget, #sidebar, #settings, #chat-controls) select:not([multiple]):not([data-native-select="true"]) {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c8d4e6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, var(--u-bg2, #0a1020), var(--u-bg, #050811)) !important;
+}
+
+/* Компактный селект стойки внутри нижнего боевого HUD — без двойной рамки и вертикального обрезания */
+body.wh-select-skin #wh-hud .whx-stance select:not([multiple]):not([data-native-select="true"]) {
+  min-height: 0 !important;
+  height: 100% !important;
+  padding: 0 18px 0 3px !important;
+  border: none !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23d4b46e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 4px center !important;
+  background-size: 8px 5px !important;
+}
+html.wh-theme-night body.wh-select-skin #wh-hud .whx-stance select:not([multiple]):not([data-native-select="true"]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c8d4e6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+}
+
+body.wh-select-skin select.wh-sel-open {
+  border-color: var(--u-acc-hi, var(--u-rim, #e6c983)) !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 8px var(--u-glow, rgba(230, 201, 131, 0.35)) !important;
+}
+
+/* Всплывающее тематическое меню .wh-sel-popup (top-layer, работает во всех браузерах) */
+.wh-sel-popup {
+  position: fixed;
+  z-index: 999999;
+  margin: 0;
+  padding: 0;
+  inset: auto;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--u-r, 2px);
+  border: 1px solid var(--u-rim, #b8924a);
+  background-color: #060d09;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, color-mix(in srgb, var(--u-bg2, #0e1812) 98%, #040906), color-mix(in srgb, var(--u-bg, #050a07) 98%, #020503));
+  color: var(--u-text, #e6dcc0);
+  box-shadow:
+    0 0 0 1px #000000,
+    inset 0 1px 0 color-mix(in srgb, var(--u-hi, #e6c983) 22%, transparent),
+    0 0 18px -4px var(--u-glow, rgba(184, 146, 74, 0.35)),
+    0 14px 34px rgba(0, 0, 0, 0.92);
+  font-family: var(--pp-font-label, "Bahnschrift", "Segoe UI", sans-serif);
+  animation: whSelIn .11s cubic-bezier(.22, .61, .36, 1);
+}
+
+@keyframes whSelIn {
+  from { opacity: 0; transform: translateY(-3px); }
+  to   { opacity: 1; transform: none; }
+}
+.wh-sel-popup.is-above { animation-name: whSelInUp; }
+@keyframes whSelInUp {
+  from { opacity: 0; transform: translateY(3px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.wh-sel-popup.is-sheet-themed {
+  border-color: var(--th-mid, var(--u-rim, #2f8a5c));
+  background-color: #040c08;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, color-mix(in srgb, var(--th-bg1, var(--u-bg2, #071a10)) 98%, #030a06), color-mix(in srgb, var(--th-bg00, var(--u-bg, #020805)) 98%, #010503));
+  color: var(--th-text, var(--u-text, #cfe9d8));
+  box-shadow:
+    0 0 0 1px #000000,
+    0 0 16px -4px var(--th-acc, var(--u-glow, rgba(77, 255, 166, 0.3))),
+    0 14px 34px rgba(0, 0, 0, 0.92);
+}
+
+.wh-sel-popup.wh-theme-chaos {
+  border-radius: 1px;
+  border-color: color-mix(in srgb, var(--u-acc, #b83232) 70%, var(--u-rim, #8a5a30));
+  background-color: #090506;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--u-acc, #b83232) 14%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--u-bg2, #180e0f), var(--u-bg, #090506));
+}
+
+.wh-sel-popup.wh-theme-night {
+  border-radius: 2px;
+  border-color: color-mix(in srgb, var(--u-rim, #7b93b8) 78%, var(--u-acc, #b82934));
+  background-color: #050812;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(120, 150, 210, 0.1), transparent 62%),
+    linear-gradient(180deg, var(--u-bg2, #0b1121), var(--u-bg, #050812));
+}
+
+.wh-sel-popup .wh-sel-list {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 0;
+  max-height: inherit;
+  scrollbar-width: thin;
+  scrollbar-color: var(--u-rim, #8a6a30) transparent;
+}
+
+.wh-sel-popup .wh-sel-group {
+  padding: 7px 11px 3px;
+  margin-top: 3px;
+  font-size: calc(10px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--u-acc-hi, var(--u-rim, #e6c983));
+  border-top: 1px solid color-mix(in srgb, var(--u-rim, #b8924a) 28%, transparent);
+  user-select: none;
+}
+.wh-sel-popup .wh-sel-group:first-child {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 4px;
+}
+.wh-sel-popup.is-sheet-themed .wh-sel-group {
+  color: var(--th-acc, var(--u-acc-hi, #4dffa6));
+  border-top-color: color-mix(in srgb, var(--th-acc, #4dffa6) 24%, transparent);
+}
+
+.wh-sel-popup .wh-sel-opt {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 27px;
+  padding: 4px 12px 4px 9px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: calc(12.5px + var(--wfz2, 0px));
+  line-height: 1.32;
+  letter-spacing: 0.02em;
+  color: var(--u-text, #d9e6dc);
+  border-left: 2px solid transparent;
+  transition: background .08s, color .08s, border-color .08s;
+}
+.wh-sel-popup.is-sheet-themed .wh-sel-opt {
+  color: var(--th-text, #cfe9d8);
+}
+.wh-sel-popup .wh-sel-opt.is-grouped {
+  padding-left: 16px;
+}
+.wh-sel-popup .wh-sel-opt.is-empty {
+  color: color-mix(in srgb, var(--u-text, #d9e6dc) 62%, #000000);
+  font-style: italic;
+}
+.wh-sel-popup .wh-sel-opt.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.wh-sel-popup .wh-sel-check {
+  flex: 0 0 12px;
+  width: 12px;
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--u-acc-hi, var(--u-rim, #e6c983));
+}
+.wh-sel-popup.is-sheet-themed .wh-sel-check {
+  color: var(--th-acc, #4dffa6);
+}
+.wh-sel-popup .wh-sel-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wh-sel-popup .wh-sel-opt.is-selected {
+  color: var(--u-acc-hi, var(--u-rim, #f2dca0));
+  background: color-mix(in srgb, var(--u-acc, #b8924a) 15%, transparent);
+  font-weight: 700;
+}
+.wh-sel-popup.is-sheet-themed .wh-sel-opt.is-selected {
+  color: var(--th-text-hi, #eafff4);
+  background: color-mix(in srgb, var(--th-acc, #4dffa6) 14%, transparent);
+}
+.wh-sel-popup .wh-sel-opt.is-active:not(.is-disabled),
+.wh-sel-popup .wh-sel-opt:hover:not(.is-disabled) {
+  background: color-mix(in srgb, var(--u-acc-hi, var(--u-rim, #e6c983)) 20%, var(--u-bg2, #13110c));
+  color: #ffffff;
+  border-left-color: var(--u-acc-hi, var(--u-rim, #e6c983));
+}
+.wh-sel-popup.is-sheet-themed .wh-sel-opt.is-active:not(.is-disabled),
+.wh-sel-popup.is-sheet-themed .wh-sel-opt:hover:not(.is-disabled) {
+  background: color-mix(in srgb, var(--th-acc, #4dffa6) 18%, var(--th-bg1, #071a10));
+  color: #ffffff;
+  border-left-color: var(--th-acc, #4dffa6);
+}
+
+:is(.warhammer-dbc, .wh-cog, .wh-cgn, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) select:hover:not(:disabled) {
+  border-color: var(--u-acc-hi, var(--u-rim, #e6c983));
+}
+
+:is(.warhammer-dbc, .wh-cog, .wh-cgn, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) select:focus {
+  outline: none;
+  border-color: var(--u-acc-hi, var(--u-rim, #e6c983));
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65), 0 0 8px var(--u-glow, rgba(230, 201, 131, 0.28));
+}
+
+/* Фолбэк для нативных списков (если список не перехвачен, напр. multiple) */
+:is(.warhammer-dbc, .wh-cog, .wh-cgn, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) select option {
+  padding: 5px 11px;
+  min-height: 0;
+  line-height: 1.35;
+  background-color: var(--u-bg2, #0d1610) !important;
+  color: var(--u-text, #d9e6dc) !important;
+  border-left: 2px solid transparent;
+}
+
+:is(.warhammer-dbc, .wh-cog, .wh-cgn, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) select option:checked {
+  color: var(--u-acc-hi, var(--u-rim, #f2dca0)) !important;
+  background-color: var(--u-bg, #070d09) !important;
+  font-weight: 600;
+}
+
+:is(.warhammer-dbc, .wh-cog, .wh-cgn, .wda-window, .wda-dialog, .wda-twf-dialog, .wh-elite-picker-dialog, .wh-elite-become-dlg) select optgroup {
+  background-color: var(--u-bg, #060a07) !important;
+  color: var(--u-rim, #b8924a) !important;
+}
+
+/* Внутри листов богов/ксеносов (.wh-cog.wh-themed) — палитра листа, а не глобальная тема */
+.wh-cog.wh-themed select {
+  border-color: var(--th-line, var(--cog-phos-line));
+  background: linear-gradient(180deg, var(--th-bg1, #0d1a12), var(--th-bg00, #050b07));
+  color: var(--th-text, #e6dcc0);
+}
+.wh-cog.wh-themed select option { background-color: var(--th-bg1, #071a10) !important; color: var(--th-text, #cfe9d8) !important; }
+.wh-cog.wh-themed select optgroup {
+  background-color: var(--th-bg00, #020805) !important;
+  color: var(--th-acc, #4dffa6) !important;
+}
+
+/* Внутри компактных таблиц листа сохраняем компактную высоту <select> */
+.wh-cog.wh-cog.wh-holo :is(.advance-cog, .items-table, .gear-table, .skills-advance-table) select {
+  min-height: 22px;
+  padding: 1px 6px;
+}
+
+/* ── 5. Мастер создания: чтение описаний выбираемых талантов ────────────── */
+.wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview:not(.wild) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-training-choice.wild.has-preview .cg-talent-info {
+  grid-column: 1 / -1;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview > label {
+  display: grid;
+  grid-template-columns: minmax(165px, .72fr) minmax(220px, 1fr);
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview > label > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-info {
+  padding: 8px 10px;
+  border: 1px solid var(--ph-line, color-mix(in srgb, var(--th-phos-mid, #5fd39a) 28%, transparent));
+  border-left: 2px solid var(--br, #b8924a);
+  border-radius: 2px;
+  background: var(--cog-glass-0, rgba(0, 0, 0, 0.34));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-cur-head,
+.wh-cgn.wh-cog.wh-holo .cg-talent-alt-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-cur-head b,
+.wh-cgn.wh-cog.wh-holo .cg-talent-alt-head b {
+  font: 700 calc(12px + var(--wfz, 0px))/1.25 var(--fe, Georgia, serif);
+  color: var(--br-hi, #e6c983);
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-alt-head em {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--ph, #5fd39a) 55%, transparent);
+  background: color-mix(in srgb, var(--ph, #5fd39a) 16%, transparent);
+  color: var(--ph-hi, #dcfff0);
+  font: 700 calc(9.5px + var(--wfz, 0px)) var(--fd, monospace);
+  font-style: normal;
+  text-transform: uppercase;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-info p {
+  margin: 0;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  line-height: 1.45;
+  color: var(--ph-mid, #9fd8b8);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-alts {
+  border-top: 1px dashed var(--ph-line, color-mix(in srgb, var(--ph, #5fd39a) 26%, transparent));
+  padding-top: 5px;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-alts > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--br, #b8924a);
+  font: 600 calc(11px + var(--wfz, 0px)) var(--fl, sans-serif);
+  letter-spacing: 0.04em;
+  list-style: none;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-alts > summary::-webkit-details-marker {
+  display: none;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-alts > summary:hover {
+  color: var(--br-hi, #e6c983);
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-alt-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-alt {
+  padding: 7px 9px;
+  border: 1px solid var(--ph-line, color-mix(in srgb, var(--ph, #5fd39a) 22%, transparent));
+  background: var(--cog-glass-1, rgba(4, 18, 11, 0.55));
+  border-radius: 2px;
+}
+
+.wh-cgn.wh-cog.wh-holo .cg-talent-alt.on {
+  border-color: color-mix(in srgb, var(--br-hi, #e6c983) 65%, transparent);
+  background: color-mix(in srgb, var(--br, #b8924a) 12%, var(--cog-glass-1, rgba(4, 18, 11, 0.55)));
+}
+
+@media (max-width: 680px) {
+  .wh-cgn.wh-cog.wh-holo .cg-training-choice.has-preview > label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

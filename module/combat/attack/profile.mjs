@@ -1,0 +1,229 @@
+// module/combat/attack/profile.mjs
+// Этап 1 конвейера атаки: сборка эффективного профиля оружия, свойств, модов, боеприпасов, талантов и качества.
+
+import { resolveWeaponPropsList, aggregateAuto } from "../weapon-properties.mjs";
+import { getModEffects, mergeWeaponPropEntries } from "../weapon-mods.mjs";
+import { qualityEffects }                        from "../../constants/quality.mjs";
+import { splinterFullAutoTearing }               from "../../constants/drukhari-splinter.mjs";
+import { talentRollFx }                          from "../../constants/talent-mechanics.mjs";
+
+const MELEE_MODES = new Set(["melee", "charge", "allout", "careful", "fullatk", "free"]);
+
+/**
+ * Собирает эффективный профиль атаки с учётом выбранного режима, хвата, модификаций,
+ * боеприпасов, выключенного состояния, талантов, качества и дистанционных полос.
+ */
+export function buildAttackProfile(actor, item, rofMode, opts = {}) {
+  const sys = item.system;
+  // Метательное (стр. 35): бросок — стрелковая атака BS (S.b×3 м, +S.b к урону,
+  // не заклинивает); в рукопашной им можно бить как рукопашным (WS).
+  // Граната — тоже бросок BS, но без +S.b; при Крит. Провале падает под ноги.
+  const isThrown  = sys.weaponClass === "thrown";
+  const isGrenade = isThrown && sys.weaponType === "grenade";
+  const isMelee   = sys.weaponClass === "melee" || (isThrown && MELEE_MODES.has(rofMode));
+  const chars     = actor.system.characteristics || {};
+
+  // Выбранный профиль атаки (стр. 207-221): переопределяет урон/тип/пробитие.
+  const profile     = opts.profile || null;
+  let   effDamage   = (profile && profile.damage)     ? profile.damage     : sys.damage;
+  const effDmgType  = (profile && profile.damageType) ? profile.damageType : sys.damageType;
+  const effPen0     = profile ? (Number(profile.penetration) || 0) : (Number(sys.penetration) || 0);
+
+  // Хвост типа урона в строке («1d10+2 I(Cr)») отделяем ДО прибавок, иначе
+  // «1d10+2 I(Cr)+3» ломает формулу; подвид (Cr/El/…) сохраняем для брони.
+  const typeTag       = String(effDamage || "").match(/\s+([REIXCРЕИ])(?:\(([A-Za-z]+)\))?\s*$/);
+  const dmgSubtypeTag = typeTag?.[2] || "";
+  if (typeTag) effDamage = String(effDamage).slice(0, typeTag.index).trim();
+
+  // Плоский мод урона от хвата (стр. 39): 2р как вторичный +3, Кулачный −2 и т.п.
+  const gripDmgFlat = Number(opts.gripDmgFlat) || 0;
+  if (gripDmgFlat && effDamage) effDamage = `${effDamage}${gripDmgFlat > 0 ? "+" : ""}${gripDmgFlat}`;
+
+  // ── Особые свойства оружия (+ от установленных модификаций) ───────────────
+  // Если выбран доп. профиль со своими свойствами (Крюк/Посох) — берём их
+  // вместо базовых (у профилей разные наборы: Devastating vs Primitive и т.п.).
+  const modFx = getModEffects(actor, item);
+  // Заряженный боеприпас нужен уже здесь: он может добавлять свойства оружия.
+  const loadedAmmo = sys.loadedAmmoId ? actor.items.get(sys.loadedAmmoId) : null;
+  const propSource = (profile && Array.isArray(profile.weaponProps) && profile.weaponProps.length)
+    ? { system: { weaponProps: profile.weaponProps } }
+    : item;
+  const mergedEntries = mergeWeaponPropEntries(propSource, modFx);
+
+  // Хват может добавлять свойства (Бл → Precise, Хв → Cheap Shot; стр. 39)
+  for (const gk of (opts.gripProps || [])) {
+    if (!mergedEntries.some(x => x.key === gk)) mergedEntries.push({ key: gk, rating: 0, rating2: 0 });
+  }
+
+  // Свойства от боеприпаса (стр. 203): постоянные (Шип → Crippling, Токс →
+  // Toxic, Инферно → Flame) плюс ОТМЕЧЕННЫЕ игроком условные (Razor Sharp у
+  // Свистка против одушевлённых, Sanctified у Фароса против псайкеров).
+  const ammoAll = [
+    ...(loadedAmmo?.system?.properties || []),
+    ...((opts.ammoCondProps || []).map(k => ({ key: k, rating: 0, rating2: 0 })))
+  ];
+  for (const p of ammoAll) {
+    const key = typeof p === "string" ? p : p.key;
+    if (!key) continue;
+    const rating  = typeof p === "string" ? 0 : (p.rating  || 0);
+    const rating2 = typeof p === "string" ? 0 : (p.rating2 || 0);
+    const ex = mergedEntries.find(x => x.key === key);
+    if (ex) {   // уже есть у оружия — берём больший рейтинг
+      if (typeof ex.rating !== "string" && typeof rating !== "string") {
+        ex.rating = Math.max(ex.rating || 0, rating);
+      }
+      if (typeof ex.rating2 !== "string" && typeof rating2 !== "string") {
+        ex.rating2 = Math.max(ex.rating2 || 0, rating2);
+      }
+    } else {
+      mergedEntries.push({ key, rating, rating2 });
+    }
+  }
+
+  // Свойства, появляющиеся только в двуручном хвате (стр. 211, 220):
+  // Силовая Булава и Кистень, оба Крозиуса — «в 2р Хвате получает Concussive (0)».
+  if (String(opts.gripKey || "") === "2р") {
+    for (const g of (sys.gripProps2h || [])) {
+      const e = (typeof g === "string") ? { key: g, rating: 0, rating2: 0 } : { rating: 0, rating2: 0, ...g };
+      if (e.key && !mergedEntries.some(x => x.key === e.key)) mergedEntries.push(e);
+    }
+  }
+
+  // ── Выключенное оружие (стр. 209-211) ────────────────────────────────────
+  // Цепное теряет 2 урона, 1 пробитие и Рвущее; шоковое считается примитивным
+  // с −2 урона; силовое работает как свой примитивный аналог (offProfile).
+  // Сюда же попадает подавление полем Haywire — правило то же самое.
+  const wType     = sys.weaponType || "";
+  const canOff    = ["chain", "shock", "power"].includes(wType);
+  const weaponOff = canOff && !!opts.weaponOff;
+  let offDmgMod = 0, offPenMod = 0, offNote = "";
+  if (weaponOff) {
+    const drop = { chain: ["tearing"], shock: ["shocking"], power: ["powerField"] }[wType] || [];
+    for (const k of drop) {
+      const i = mergedEntries.findIndex(x => x.key === k);
+      if (i >= 0) mergedEntries.splice(i, 1);
+    }
+    if (wType !== "chain" && !mergedEntries.some(x => x.key === "primitive")) {
+      mergedEntries.push({ key: "primitive", rating: 0, rating2: 0 });
+    }
+    if (wType === "chain") {
+      offDmgMod = -2;
+      offPenMod = -1;
+      offNote = "Оружие выключено: −2 урона, −1 Пробитие, без Рвущего.";
+    } else if (wType === "shock") {
+      offDmgMod = -2;
+      offNote = "Оружие выключено: считается соответствующим примитивным, −2 урона.";
+    } else {
+      const op = sys.offProfile;
+      if (op?.damage) {
+        effDamage = String(op.damage).replace(/\s+[REIXCРЕИ](?:\([A-Za-z]+\))?\s*$/, "").trim();
+        if (gripDmgFlat) effDamage = `${effDamage}${gripDmgFlat > 0 ? "+" : ""}${gripDmgFlat}`;
+        offPenMod = (Number(op.penetration) || 0) - effPen0;
+        offNote = `Оружие выключено: работает как «${op.name}» (${op.damage}, Проб. ${Number(op.penetration) || 0}).`;
+      } else {
+        offNote = "Оружие выключено: работает как соответствующее примитивное оружие.";
+      }
+    }
+  }
+
+  // Осколочное оружие: длинная очередь рвёт плоть — добавляем Tearing к этому
+  // выстрелу до сборки свойств, чтобы он попал и в формулу урона, и в карточку.
+  if (splinterFullAutoTearing(sys, rofMode) && !mergedEntries.some(x => x.key === "tearing")) {
+    mergedEntries.push({ key: "tearing" });
+  }
+
+  // ── Таланты (реестр механик): свойства/урон/Pen/Успехи/Надёжность ─────────
+  const tfx = (actor.type === "character" || actor.type === "npc")
+    ? talentRollFx({
+        actor, weapon: item, isMelee, rofMode, maximal: !!opts.maximal,
+        props: resolveWeaponPropsList(mergedEntries), hit: true, toggles: opts.talentToggles || []
+      })
+    : { dmg: 0, pen: 0, deg: 0, reliability: 0, props: [], tearingExtra: 0, critBonus: 0, bonusDice: 0, bonusFormulas: [], notes: [] };
+  for (const tp of tfx.props) {
+    const ex = mergedEntries.find(x => x.key === tp.key);
+    if (ex) ex.rating = Math.max(Number(ex.rating) || 0, tp.rating || 0);
+    else mergedEntries.push({ rating2: 0, ...tp });
+  }
+
+  const wProps = resolveWeaponPropsList(mergedEntries);
+  const wp     = aggregateAuto(wProps);
+  wp.reliabilityScore += (modFx.reliabilityMod || 0) + tfx.reliability;
+  if (tfx.tearingExtra) wp.tearingExtra = tfx.tearingExtra;
+
+  // ── Качество оружия ──────────────────────────────────────────────────────
+  // Стрелковое: ±Надёжность; Рукопашное Best: +1 урон; Best: теряет Primitive.
+  // (Мод теста для рукопашного применяется в _showAttackDialog → threshold.)
+  const qAuto = qualityEffects(item).auto;
+  if (!isMelee) wp.reliabilityScore += qAuto.reliabilityMod || 0;
+  if (qAuto.losesPrimitive) wp.primitive = false;
+  // Приём «Оглушить» игнорирует Primitive (стр. 38).
+  if (opts.techniqueOpts?.ignorePrimitive) wp.primitive = false;
+  // Психосиловое оружие в руках НЕ-псайкера (стр. 167): теряет Reinforced и становится Primitive (если не Best.Q).
+  const isPsyker = !!actor.system.isPsyker;
+  if (wp.forcePR && !isPsyker) {
+    wp.reinforced = false;
+    if (!qAuto.losesPrimitive) wp.primitive = true;
+  }
+
+  // Эффективные параметры магазина и RoF с учётом модификаций
+  const effMagMax  = Math.max(0, Math.round((sys.magazineMax || 0) * (modFx.clipMult || 1)) + (modFx.clipMod || 0));
+  const effRofSemi = Math.max(0, (sys.rof_semi || 0) + (modFx.rofSemiMod || 0));
+  const effRofFull = Math.max(0, (sys.rof_full || 0) + (modFx.rofFullMod || 0));
+  const hasMag     = effMagMax > 0;
+
+  // Мельта/Рассеивание зависят от дистанции — флаг приходит из диалога
+  const shortRange = !!opts.shortRange;
+  // В упор / в рукопашной (Рассеивание даёт +1d10 только здесь, стр. 170)
+  const pointBlank = !!opts.pointBlank;
+  // Выбранная полоса дальности (у оружия со своими бонусами по дистанции).
+  const bandList   = Array.isArray(sys.rangeBands) ? sys.rangeBands : [];
+  const band       = bandList[Number(opts.bandIdx)] || null;
+  // Максимальный режим (Maximal) — флаг из диалога
+  const maximalOn  = !!(opts.maximal && wp.maximal);
+
+  const ammoSys     = loadedAmmo?.system;
+  const ammoDmgMod  = ammoSys?.damageMod         ?? 0;
+  const ammoPenMod  = ammoSys?.penetrationMod    ?? 0;
+  const ammoRngMult = ammoSys?.rangeMultiplier   ?? 1;
+  const ammoRngAdd  = ammoSys?.rangeMod          ?? 0;
+  const ammoDmgType = ammoSys?.damageTypeOverride || "";
+  const ammoSpecial = ammoSys?.special           || "";
+
+  return {
+    sys,
+    chars,
+    isThrown,
+    isGrenade,
+    isMelee,
+    isPsyker,
+    profile,
+    effDamage,
+    effDmgType,
+    effPen0,
+    dmgSubtypeTag,
+    modFx,
+    loadedAmmo,
+    ammoSys,
+    ammoDmgMod,
+    ammoPenMod,
+    ammoRngMult,
+    ammoRngAdd,
+    ammoDmgType,
+    ammoSpecial,
+    offDmgMod,
+    offPenMod,
+    offNote,
+    tfx,
+    wProps,
+    wp,
+    qAuto,
+    effMagMax,
+    effRofSemi,
+    effRofFull,
+    hasMag,
+    shortRange,
+    pointBlank,
+    band,
+    maximalOn
+  };
+}

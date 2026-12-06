@@ -1,0 +1,45 @@
+{
+  "GAME": {
+    "Paused": "Нет места отдыху"
+  },
+  "TYPES": {
+    "Actor": {
+      "character": "Персонаж",
+      "ship": "Корабль",
+      "starSystem": "Звёздная система",
+      "horde": "Орда",
+      "vehicle": "Техника",
+      "daemon": "Демон",
+      "demonPrince": "Демон-Принц"
+    },
+    "Item": {
+      "celestialBody": "Небесное тело",
+      "weapon": "Оружие",
+      "weaponMod": "Модификация оружия",
+      "ammo": "Боеприпасы",
+      "armor": "Броня",
+      "armorMod": "Модификация брони",
+      "forcefield": "Силовое поле",
+      "gear": "Снаряжение",
+      "drug": "Препарат",
+      "tool": "Инструмент",
+      "cybernetic": "Кибернетика",
+      "talent": "Талант",
+      "ability": "Способность",
+      "mutation": "Мутация",
+      "trait": "Черта",
+      "implant": "Имплант",
+      "psychicPower": "Психосила",
+      "techPower": "Техночудо",
+      "navigatorPower": "Сила навигатора",
+      "mentalDisorder": "Ментальное расстройство",
+      "vehicleGear": "Оснащение техники",
+      "vehicleTrait": "Черта техники",
+      "smallCraft": "Малое судно",
+      "component": "Корабельный узел",
+      "cargo": "Груз",
+      "torpedo": "Торпеда",
+      "disease": "Болезнь"
+    }
+  }
+}

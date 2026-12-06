@@ -1,0 +1,271 @@
+// module/boot/init.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
+import { refreshEnvWidget, refreshEnvironment } from "../apps/environment.mjs";
+import { refreshSceneNexus } from "./ui.mjs";
+import { refreshSectorDrawer, registerSectorSettings } from "../apps/sector-drawer.mjs";
+import { refreshVeilOverlay } from "../apps/veil-overlay.mjs";
+import { refreshVeilWindow } from "../apps/veil.mjs";
+import { registerTurnEffects } from "../combat/turn-effects.mjs";
+import { registerAutoCombat } from "../combat/auto-combat.mjs";
+import { registerCommandSystem } from "../combat/command.mjs";
+import { registerStatuses } from "../combat/statuses.mjs";
+import { registerCritFx } from "../combat/crit-fx.mjs";
+import { registerTracker } from "../combat/tracker.mjs";
+import { registerInitiative } from "../combat/initiative.mjs";
+import { AMMO_CATEGORIES } from "../constants/ammo.mjs";
+import { CHARACTERISTICS, IMPROVEMENTS, IMPROVEMENT_BONUS, SKILL_RANKS } from "../constants/characteristics.mjs";
+import { BALANCE_PARRY_MOD, HIT_LOCATIONS, MELEE_STANCES, MELEE_TECHNIQUES } from "../constants/combat.mjs";
+import { AVAILABILITY, DAMAGE_TYPES, ITEM_TYPES, WEAPON_CLASSES } from "../constants/items.mjs";
+import { RACES, SUBRACES } from "../constants/races.mjs";
+import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../constants/skills.mjs";
+import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
+import { registerDataModels } from "../data/models.mjs";
+import { WarhammerActor } from "../documents/actor.mjs";
+import { WarhammerItem } from "../documents/item.mjs";
+import { registerGameIcons } from "../helpers/gi.mjs";
+import { registerLoyalEngines } from "../loyalists/engine.mjs";
+import { registerThroneHooks } from "../loyalists/fate.mjs";
+import { registerLoyalistMechanics } from "../loyalists/boot.mjs";
+import { registerTalentAptFix } from "../seed/talent-apt-fix.mjs";
+import { registerHandlebarsHelpers } from "../helpers/handlebars.mjs";
+import { HOT_TEMPLATES, ensureTemplates, scheduleDeferredTemplateWarmup } from "../helpers/template-loader.mjs";
+import { installPackCache } from "../helpers/pack-cache.mjs";
+import { installPerf } from "../helpers/perf.mjs";
+import { installScrollKeeper } from "../helpers/scroll-keeper.mjs";
+import { registerToadSettings } from "../helpers/toad-rules.mjs";
+import { WarhammerCharacterSheet } from "../sheets/actor-sheet.mjs";
+import { WarhammerDaemonSheet } from "../sheets/daemon-sheet.mjs";
+import { WarhammerDemonPrinceSheet } from "../sheets/demon-prince-sheet.mjs";
+import { WarhammerHordeSheet } from "../sheets/horde-sheet.mjs";
+import { WarhammerItemSheet } from "../sheets/item-sheet.mjs";
+import { WarhammerShipSheet } from "../sheets/ship-sheet.mjs";
+import { WarhammerStarSystemSheet } from "../sheets/star-system-sheet.mjs";
+import { WarhammerVehicleSheet } from "../sheets/vehicle-sheet.mjs";
+
+// ─── Инициализация ────────────────────────────────────────────────────────────
+
+Hooks.once("init", () => {
+  console.log("Warhammer DBC | Инициализация");
+
+  // ── Загрузка горячих партиалов (12 вместо 49 на старте — быстрый вход по Radmin VPN) ──
+  ensureTemplates(HOT_TEMPLATES);
+  Hooks.once("ready", () => scheduleDeferredTemplateWarmup(4, 3000));
+
+  registerHandlebarsHelpers();
+  installScrollKeeper();   // прокрутка всех окон переживает перерисовку
+  installPerf();           // экономия анимаций: фоновые окна на паузе
+  // Пикеры, мастер создания и Библиотека снаряжения — без задержки (прогрев в простое, по одному паку).
+  installPackCache(["warhammer-dbc.talents", "warhammer-dbc.traits", "warhammer-dbc.implants", "warhammer-dbc.weapons", "warhammer-dbc.armor", "warhammer-dbc.gear", "warhammer-dbc.tools"]);
+
+  CONFIG.Actor.documentClass = WarhammerActor;
+  CONFIG.Item.documentClass  = WarhammerItem;
+  // Модели данных system (TypeDataModel) вместо устаревшего template.json (v14).
+  registerDataModels();
+  // Состояния по ходам боя (Кровотечение, Горение, счётчики Оглушения…).
+  registerTurnEffects();
+  // Состояния листа ↔ значки токена/трекера.
+  registerStatuses();
+  registerGameIcons();
+  registerLoyalEngines();
+  registerThroneHooks();
+  registerLoyalistMechanics();
+  registerTalentAptFix();
+  registerCritFx();
+  registerTracker();
+  registerInitiative();
+
+  // Инициатива 1d10 + A.b (стр. 32); при равенстве первым ходит тот, у кого
+  // выше A — тай-брейк в дробной части (@initTie = A/100).
+  CONFIG.Combat.initiative = {
+    formula: "1d10 + @initiative + @initiativeMod + @initTie",
+    decimals: 2
+  };
+
+  CONFIG.WARHAMMER = {
+    RACES, SUBRACES, CHARACTERISTICS, IMPROVEMENTS,
+    IMPROVEMENT_BONUS, SKILL_RANKS, SKILLS_DEF, GROUP_SKILLS_DEF,
+    ITEM_TYPES, WEAPON_CLASSES, DAMAGE_TYPES, AVAILABILITY,
+    HIT_LOCATIONS, MELEE_TECHNIQUES, MELEE_STANCES,
+    BALANCE_PARRY_MOD, AMMO_CATEGORIES, WEAPON_PROPERTIES
+  };
+
+  // ── Регистрация листов (только новый API v13) ─────────────────────────────
+
+  // Базовые листы ядра (V1/V2) — убираем, чтобы по умолчанию были листы системы.
+  for (const cls of [foundry.appv1?.sheets?.ActorSheet, foundry.applications?.sheets?.ActorSheetV2].filter(Boolean)) {
+    try { foundry.documents.collections.Actors.unregisterSheet("core", cls); } catch (e) { /* не зарегистрирован */ }
+  }
+  foundry.documents.collections.Actors.registerSheet("warhammer-dbc",
+    WarhammerCharacterSheet, {
+      types: ["character"], makeDefault: true, label: "Лист персонажа WH"
+    }
+  );
+  foundry.documents.collections.Actors.registerSheet("warhammer-dbc",
+    WarhammerShipSheet, {
+      types: ["ship"], makeDefault: true, label: "Лист корабля WH"
+    }
+  );
+  foundry.documents.collections.Actors.registerSheet("warhammer-dbc",
+    WarhammerStarSystemSheet, {
+      types: ["starSystem"], makeDefault: true, label: "Лист звёздной системы WH"
+    }
+  );
+  foundry.documents.collections.Actors.registerSheet("warhammer-dbc",
+    WarhammerHordeSheet, {
+      types: ["horde"], makeDefault: true, label: "Лист орды WH"
+    }
+  );
+  foundry.documents.collections.Actors.registerSheet("warhammer-dbc",
+    WarhammerVehicleSheet, {
+      types: ["vehicle"], makeDefault: true, label: "Лист техники WH"
+    }
+  );
+  foundry.documents.collections.Actors.registerSheet("warhammer-dbc",
+    WarhammerDaemonSheet, {
+      types: ["daemon"], makeDefault: true, label: "Лист демона WH"
+    }
+  );
+  foundry.documents.collections.Actors.registerSheet("warhammer-dbc",
+    WarhammerDemonPrinceSheet, {
+      types: ["demonPrince"], makeDefault: true, label: "Лист Демон-Принца WH"
+    }
+  );
+
+  for (const cls of [foundry.appv1?.sheets?.ItemSheet, foundry.applications?.sheets?.ItemSheetV2].filter(Boolean)) {
+    try { foundry.documents.collections.Items.unregisterSheet("core", cls); } catch (e) { /* не зарегистрирован */ }
+  }
+  foundry.documents.collections.Items.registerSheet("warhammer-dbc",
+    WarhammerItemSheet, {
+      makeDefault: true, label: "Лист предмета WH"
+    }
+  );
+
+  // Настройка: убрать серую рамку у заметок-пинов на сцене.
+  game.settings.register("warhammer-dbc", "hideNoteFrame", {
+    name: "Заметки сцены без рамки",
+    hint: "Убирает серую подложку-рамку у иконок заметок (журнал-пинов) на карте.",
+    scope: "world", config: true, type: Boolean, default: false,
+    onChange: () => { try { canvas?.notes?.placeables?.forEach(n => n.draw()); } catch (e) {} }
+  });
+
+  // Подробное отладочное логирование сидера и служебных операций в консоль.
+  game.settings.register("warhammer-dbc", "debugLogging", {
+    name: "Отладочные логи (Warhammer DBC)",
+    hint: "Печатать подробные логи заливки компендиумов и диагностики в консоль браузера.",
+    scope: "world", config: true, type: Boolean, default: false
+  });
+
+  // Опциональные правила псайкеров «Жабьей Книги» (Феномены/Прорывы, цена PR, опц. правила 1-3).
+  registerToadSettings();
+
+  // Версия разложенных по папкам компендиумов (одноразовая миграция раскладки)
+  game.settings.register("warhammer-dbc", "packFoldersVersion", {
+    scope: "world", config: false, type: Number, default: 0
+  });
+
+  // Версия проставленных хватов рукопашному оружию (одноразовая миграция)
+  game.settings.register("warhammer-dbc", "weaponGripsVersion", {
+    scope: "world", config: false, type: Number, default: 0
+  });
+
+  // Столица протектората Вольного Торговца (id актёра-системы)
+  game.settings.register("warhammer-dbc", "protectorateCapital", {
+    scope: "world", config: false, type: String, default: ""
+  });
+  // Династия игрока-ВТ (отображается на его планетах как владение)
+  game.settings.register("warhammer-dbc", "playerDynasty", {
+    scope: "world", config: false, type: String, default: ""
+  });
+  game.settings.register("warhammer-dbc", "dynastyCrest", {  // путь к картинке герба
+    scope: "world", config: false, type: String, default: ""
+  });
+  game.settings.register("warhammer-dbc", "dynastyMotto", {  // девиз
+    scope: "world", config: false, type: String, default: ""
+  });
+  // Список известных династий Вольных Торговцев (для выбора при генерации)
+  game.settings.register("warhammer-dbc", "dynasties", {
+    scope: "world", config: false, type: Array, default: []
+  });
+  // Дефолтный сектор и список регионов для систем
+  game.settings.register("warhammer-dbc", "defaultSector", {
+    scope: "world", config: false, type: String, default: "",
+    onChange: () => { try { refreshSectorDrawer(); } catch (e) {} }
+  });
+  game.settings.register("warhammer-dbc", "regions", {
+    scope: "world", config: false, type: Array, default: [],
+    onChange: () => { try { refreshSectorDrawer(); } catch (e) {} }
+  });
+  // Карта сектора (Картограф): контуры секторов/субсекторов/зон, маршруты, позиции систем.
+  registerSectorSettings();
+  // Прочие траты протектората (ручные): { resKey: amount }
+  game.settings.register("warhammer-dbc", "protectorateOtherCosts", {
+    scope: "world", config: false, type: Object, default: {}
+  });
+  // Контракты протектората: [{ id, name, cost: {resKey: amount}, gain: "услуги/текст" }]
+  game.settings.register("warhammer-dbc", "protectorateContracts", {
+    scope: "world", config: false, type: Array, default: []
+  });
+  // Стратегическое состояние Протектората (Патент, ФП, склады, указы, очереди, кризисы, летопись).
+  game.settings.register("warhammer-dbc", "protectorateState", {
+    scope: "world", config: false, type: Object, default: {},
+    onChange: () => { try { refreshSectorDrawer(); } catch (e) {} }
+  });
+  // Штаб Битв («Книга Битв»): ростер формирований масштабного сражения.
+  game.settings.register("warhammer-dbc", "battleFormations", {
+    scope: "world", config: false, type: Array, default: []
+  });
+  // Командование (DoomBC, стр. 51–52): отряды, Слаженность, Риск, Присутствие и активные Команды.
+  registerCommandSystem();
+  // Боевой Режиссёр: учёт ОД/Реакций, авто-резолв атак, авто-фокус хода, авто-отметка павших.
+  registerAutoCombat();
+  // Нексус Сцен: именованные группы сцен + общая Завеса группы.
+  // [{ id, name, color, order, sceneIds:[], veil:{...} }]
+  game.settings.register("warhammer-dbc", "sceneGroups", {
+    scope: "world", config: false, type: Array, default: [],
+    onChange: () => {
+      try { refreshSceneNexus(); } catch (e) {}
+      try { refreshVeilOverlay(); } catch (e) {}
+      try { refreshVeilWindow(); } catch (e) {}
+      try { refreshEnvWidget(); } catch (e) {}
+      try { refreshEnvironment(); } catch (e) {}
+    }
+  });
+
+  // Голографические зелёные иконки заметок (для звёздных карт).
+  try {
+    const base = "systems/warhammer-dbc/assets/map-icons/";
+    foundry.utils.mergeObject(CONFIG.JournalEntry.noteIcons, {
+      "Голо · Система":    base + "system.svg",
+      "Голо · Звезда":     base + "star.svg",
+      "Голо · Планета":    base + "planet.svg",
+      "Голо · Станция":    base + "station.svg",
+      "Голо · Аномалия":   base + "anomaly.svg",
+      "Голо · Флот":       base + "fleet.svg",
+      "Голо · Точка":      base + "waypoint.svg",
+      "Игроки · Золото":   base + "player-gold.svg",
+      "Игроки · Красный":  base + "player-red.svg",
+      "Игроки · Синий":    base + "player-blue.svg",
+      "Игроки · Зелёный":  base + "player-green.svg"
+    });
+  } catch (e) { console.warn("warhammer-dbc | noteIcons", e); }
+});
+
+// Прямой переход с заметки-пина звёздной системы на лист актёра (минуя журнал).
+// Срабатывает ТОЛЬКО если у журнала заметки выставлен наш флаг systemActorUuid —
+// обычные журналы открываются как прежде.
+Hooks.once("setup", () => {
+  try {
+    const NoteCls = foundry.canvas?.placeables?.Note ?? globalThis.Note;
+    if (!NoteCls?.prototype?._onClickLeft2) return;
+    const orig = NoteCls.prototype._onClickLeft2;
+    NoteCls.prototype._onClickLeft2 = function (event) {
+      try {
+        const uuid = this.document?.entry?.getFlag?.("warhammer-dbc", "systemActorUuid");
+        if (uuid) {
+          fromUuid(uuid).then(a => a?.sheet?.render(true)).catch(() => {});
+          return;
+        }
+      } catch (e) { /* падаем к обычному поведению журнала */ }
+      return orig.call(this, event);
+    };
+  } catch (e) { console.warn("warhammer-dbc | note→actor patch", e); }
+});

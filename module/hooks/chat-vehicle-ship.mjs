@@ -1,0 +1,88 @@
+// module/hooks/chat-vehicle-ship.mjs
+// Обработчики кнопок урона технике и пустотным кораблям в карточках чата.
+
+/** Выбирает отмеченный (target) корабль, иначе выделенный на сцене токен корабля. */
+function _resolveTargetShip() {
+  const targeted = [...(game.user?.targets ?? [])]
+    .map(t => t.actor ?? t.document?.actor).find(a => a?.type === "ship");
+  const selected = (canvas.tokens?.controlled ?? [])
+    .map(t => t.actor).find(a => a?.type === "ship");
+  return targeted || selected || null;
+}
+
+/** Применение урона Прочности к кораблю-цели. */
+async function _applyShipHullDamage(dmg) {
+  const actor = _resolveTargetShip();
+  if (!actor) return ui.notifications.warn("⚠️ Отметьте (target) или выберите токен корабля-цели!");
+  if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
+
+  const d    = Number(dmg) || 0;
+  const cur  = actor.system.hullIntegrity?.value ?? 0;
+  const next = Math.max(0, cur - d);
+  const lost = cur - next;                       // фактически снятая Прочность
+  const cp   = Number(actor.system.crew?.population) || 0;
+  const cm   = Number(actor.system.crew?.morale) || 0;
+  // За каждое потерянное очко Прочности экипаж теряет 1 CP и 1 CM с учётом crewMods (Weak/Enduring Spirit, Tempered/Weak Flesh).
+  const cMods = actor.system.derived?.crewMods || {};
+  const cpDelta = lost > 0 ? Math.max(0, lost + (Number(cMods.cpLoss) || 0)) : 0;
+  const cmDelta = lost > 0 ? Math.max(0, lost + (Number(cMods.cmLoss) || 0)) : 0;
+  await actor.update({
+    "system.hullIntegrity.value": next,
+    "system.crew.population":     Math.max(0, cp - cpDelta),
+    "system.crew.morale":         Math.max(0, cm - cmDelta)
+  });
+  const half = next === 0 ? " — ПОЛУРАЗРУШЕН!" : "";
+  ui.notifications.info(`${actor.name}: Прочность ${cur} → ${next} (−${d})${lost ? `, экипаж −${cpDelta} CP / −${cmDelta} CM` : ""}${half}`);
+}
+
+/** Привязывает обработчики урона Ходовой техники, Прочности и пустотных щитов кораблей. */
+export function bindVehicleShipHandlers(html) {
+  // Непоглощаемый урон в Ходовую техники (Трудный Ландшафт) → Структура
+  html.querySelectorAll(".wh-vehicle-track-dmg-btn").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const ds = ev.currentTarget.dataset;
+      const actor = game.actors.get(ds.actorId);
+      if (!actor) return ui.notifications.warn("⚠️ Машина не найдена.");
+      if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение машины (требуется владелец или ГМ).");
+
+      const dmg = parseInt(ds.dmg || "0") || 0;
+      const cur = Number(actor.system.structure?.value) || 0;
+      const curCrit = Number(actor.system.structure?.critical) || 0;
+      const next = Math.max(0, cur - dmg);
+      const overflow = Math.max(0, dmg - cur);
+      const chType = actor.system.chassis?.type || "tracked";
+      const spdAdd = chType === "wheeled" ? (await new Roll("1d5").evaluate()).total
+        : (chType === "tracked" && overflow > 0 ? overflow : 0);
+      const curSpdDmg = Number(actor.system.chassis?.spdDamage) || 0;
+      const curManDmg = Number(actor.system.chassis?.manoeuvreDamage) || 0;
+      await actor.update({
+        "system.structure.value": next,
+        "system.structure.critical": curCrit + overflow,
+        "system.chassis.spdDamage": curSpdDmg + spdAdd,
+        ...(chType === "wheeled" && dmg > 0 ? { "system.chassis.manoeuvreDamage": curManDmg + 10 } : {})
+      });
+      ui.notifications.info(`${actor.name}: Ходовая повреждена — Структура ${cur} → ${next} (−${dmg})${spdAdd ? `, −${spdAdd} SPD` : ""}.`);
+    });
+  });
+
+  // Применение урона Прочности к выбранному кораблю-цели
+  html.querySelectorAll(".wh-ship-dmg-btn").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      await _applyShipHullDamage(parseInt(ev.currentTarget.dataset.hi || "0"));
+    });
+  });
+
+  // Отметить пустотные щиты корабля-цели схлопнутыми (VS = 0)
+  html.querySelectorAll(".wh-ship-vs-btn").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const actor = _resolveTargetShip();
+      if (!actor) return ui.notifications.warn("⚠️ Отметьте или выберите токен корабля-цели!");
+      if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
+      await actor.update({ "system.voidShieldsDown": true });
+      ui.notifications.info(`${actor.name}: пустотные щиты схлопнуты (VS = 0). Восстановите на листе, когда накопятся.`);
+    });
+  });
+}

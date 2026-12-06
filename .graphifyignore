@@ -1,0 +1,11 @@
+books/
+_audit_backup/
+tests/
+tools/
+graphify-out/
+.tmp/
+.claude/
+.kimi-temp/
+.kimi-tmp/
+_agent-inbox/
+dist/

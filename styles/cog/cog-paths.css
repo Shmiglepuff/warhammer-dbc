@@ -1,0 +1,246 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ПУТИ АЭЛЬДАРИ (вкладка «Способности», .apx) — карточки Путей по Книге
+   Аэльдари: ступени градаций, Дружественные/Запретные навыки, хронология
+   даров по градациям, кнопки автоматизации. Цвета — от темы листа (--th-*),
+   поэтому у Аэльдари/Друхари/Иннари лист сам перекрашивает карточки.
+   ═══════════════════════════════════════════════════════════════════════ */
+.warhammer-dbc .apx {
+  --pa: var(--cg, var(--th-acc, var(--c-4dffa6)));
+  --pa-dim: color-mix(in srgb, var(--pa) 45%, #000000);
+  --pa-soft: color-mix(in srgb, var(--pa) 14%, transparent);
+  --pa-txt: color-mix(in srgb, var(--pa) 30%, #ffffff);
+  --px: #ff6b6b;
+  --px-soft: rgba(255, 90, 90, 0.12);
+  --pg: var(--c-e8c26a);
+}
+.warhammer-dbc .apx { container-type: inline-size; }
+.warhammer-dbc .apx .apx-list { display: flex; flex-direction: column; gap: 10px; padding: 8px; }
+
+/* ── Карточка ─────────────────────────────────────────────────────────── */
+.warhammer-dbc .apx .apx-card {
+  position: relative; border: 1px solid var(--pa-dim); border-radius: 6px; padding: 8px 10px 8px 12px;
+  background:
+    radial-gradient(ellipse at 0% 0%, var(--pa-soft), transparent 55%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.5));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+.warhammer-dbc .apx .apx-card::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: linear-gradient(180deg, var(--pa), var(--pa-dim)); opacity: .45;
+}
+.warhammer-dbc .apx .apx-card.active { border-color: color-mix(in srgb, var(--pa) 70%, #000000); box-shadow: 0 0 14px -6px var(--pa), inset 0 0 0 1px rgba(255, 255, 255, 0.04); }
+.warhammer-dbc .apx .apx-card.active::before { opacity: 1; box-shadow: 0 0 10px var(--pa); }
+.warhammer-dbc .apx .apx-card:not(.active) { filter: saturate(.7); }
+.warhammer-dbc .apx .apx-card.empty { border-style: dashed; }
+
+/* Шапка */
+.warhammer-dbc .apx .apx-head { display: flex; align-items: center; gap: 8px; }
+.warhammer-dbc .apx .apx-emblem {
+  flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%;
+  color: var(--pa-txt); font-size: calc(15px + var(--wfz2, 0px));
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--pa) 30%, #000000), #000000 75%);
+  border: 1px solid var(--pa-dim); box-shadow: 0 0 10px -3px var(--pa), inset 0 0 8px rgba(0, 0, 0, 0.8);
+}
+.warhammer-dbc .apx .apx-card.active .apx-emblem i { animation: apx-glow 3.2s ease-in-out infinite; }
+@keyframes apx-glow { 0%,100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
+.warhammer-dbc .apx .apx-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.warhammer-dbc .apx .apx-title select.path-sel {
+  width: 100%; font-weight: 700; font-size: 1.02em; letter-spacing: .03em; color: var(--pa-txt);
+  background: rgba(0, 0, 0, 0.35); border: 1px solid var(--pa-dim); border-radius: 3px; padding: 2px 6px; height: auto;
+}
+.warhammer-dbc .apx .apx-title small { font-size: .74em; letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--pa) 55%, var(--c-888888)); padding-left: 2px; }
+
+.warhammer-dbc .apx button.cg-raw {
+  font-family: inherit; cursor: pointer; line-height: 1.2; height: auto; margin: 0;
+  transition: background .15s, border-color .15s, box-shadow .15s, color .15s;
+}
+.warhammer-dbc .apx .apx-cur {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 12px;
+  font-size: .78em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.18); color: var(--c-aaaabb);
+}
+.warhammer-dbc .apx .apx-cur.on { background: var(--pa-soft); border-color: var(--pa); color: var(--pa-txt); box-shadow: 0 0 8px -3px var(--pa); }
+.warhammer-dbc .apx .apx-cur:hover { border-color: var(--pa); color: #ffffff; }
+.warhammer-dbc .apx .apx-x {
+  flex: none; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border-radius: 50%;
+  background: transparent; border: 1px solid rgba(255, 110, 110, 0.35); color: var(--c-ee8888);
+}
+.warhammer-dbc .apx .apx-x:hover { background: rgba(var(--cr-c82828), 0.4); color: #ffffff; border-color: #ff6666; }
+
+/* Ступени градаций */
+.warhammer-dbc .apx .apx-steps { display: flex; margin: 8px 0 4px; counter-reset: apx; }
+.warhammer-dbc .apx .apx-step {
+  position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 0 2px; background: none; border: none; color: var(--c-8a8f99); font-size: .72em; letter-spacing: .05em; text-transform: uppercase;
+}
+.warhammer-dbc .apx .apx-step span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.warhammer-dbc .apx .apx-step::before {
+  content: ""; position: absolute; top: 7px; left: -50%; right: 50%; height: 2px; background: rgba(255, 255, 255, 0.12); z-index: 0;
+}
+.warhammer-dbc .apx .apx-step:first-child::before { display: none; }
+.warhammer-dbc .apx .apx-step i {
+  position: relative; z-index: 1; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--c-111111); border: 2px solid rgba(255, 255, 255, 0.22); transition: transform .15s, box-shadow .15s;
+}
+.warhammer-dbc .apx .apx-step:hover i { transform: scale(1.2); border-color: var(--pa); }
+.warhammer-dbc .apx .apx-step:hover { color: var(--pa-txt); }
+.warhammer-dbc .apx .apx-step.reached { color: var(--pa-txt); }
+.warhammer-dbc .apx .apx-step.reached::before { background: var(--pa); box-shadow: 0 0 6px var(--pa); }
+.warhammer-dbc .apx .apx-step.reached i { background: var(--pa-dim); border-color: var(--pa); }
+.warhammer-dbc .apx .apx-step.cur i { background: var(--pa); box-shadow: 0 0 0 3px var(--pa-soft), 0 0 12px var(--pa); }
+.warhammer-dbc .apx .apx-step.cur { font-weight: 700; color: #ffffff; }
+.warhammer-dbc .apx .apx-step.lost { color: #ff9a9a; }
+.warhammer-dbc .apx .apx-step.lost i { border-color: var(--px); background: #440000; }
+.warhammer-dbc .apx .apx-step.lost.reached::before { background: var(--px); box-shadow: 0 0 6px var(--px); }
+
+/* Лор / требование / особое */
+.warhammer-dbc .apx .apx-lore {
+  margin: 6px 0 4px; font-size: .86em; line-height: 1.45; font-style: italic; color: color-mix(in srgb, var(--pa) 25%, var(--c-cccccc));
+  border-left: 2px solid var(--pa-dim); padding-left: 8px; cursor: help;
+}
+.warhammer-dbc .apx .apx-req, .warhammer-dbc .apx .apx-special {
+  display: flex; gap: 7px; align-items: baseline; margin: 4px 0; padding: 4px 8px; border-radius: 3px; font-size: .82em; line-height: 1.4;
+}
+.warhammer-dbc .apx .apx-req { background: rgba(var(--cr-e8c26a), 0.08); border: 1px solid rgba(var(--cr-e8c26a), 0.3); color: var(--c-ecd9a8); }
+.warhammer-dbc .apx .apx-req i { color: var(--pg); }
+.warhammer-dbc .apx .apx-special { background: var(--px-soft); border: 1px solid rgba(255, 90, 90, 0.35); color: #ffc4c4; }
+.warhammer-dbc .apx .apx-special i { color: var(--px); }
+
+/* Дружественные / Запретные */
+.warhammer-dbc .apx .apx-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.warhammer-dbc .apx .apx-skills.dim { opacity: .5; }
+.warhammer-dbc .apx .apx-skills.dim::after { content: none; }
+.warhammer-dbc .apx .apx-sk { border-radius: 4px; padding: 6px 7px; min-width: 0; }
+.warhammer-dbc .apx .apx-sk.f { background: var(--pa-soft); border: 1px solid color-mix(in srgb, var(--pa) 35%, transparent); }
+.warhammer-dbc .apx .apx-sk.x { background: var(--px-soft); border: 1px solid rgba(255, 90, 90, 0.3); }
+.warhammer-dbc .apx .apx-sk h5 {
+  margin: 0 0 5px; padding: 0; border: none; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
+  font-size: .76em; letter-spacing: .1em; text-transform: uppercase; font-weight: 700;
+}
+.warhammer-dbc .apx .apx-sk.f h5 { color: var(--pa-txt); }
+.warhammer-dbc .apx .apx-sk.x h5 { color: #ff9e9e; }
+.warhammer-dbc .apx .apx-sk h5 em { font-style: normal; font-weight: 400; letter-spacing: .02em; text-transform: none; opacity: .65; font-size: .95em; }
+.warhammer-dbc .apx .apx-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.warhammer-dbc .apx .apx-chip {
+  display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 7px; border-radius: 10px; font-size: .8em; line-height: 1.35;
+}
+.warhammer-dbc .apx .apx-sk.f .apx-chip { background: rgba(0, 0, 0, 0.35); border: 1px solid color-mix(in srgb, var(--pa) 45%, transparent); color: var(--pa-txt); }
+.warhammer-dbc .apx .apx-sk.x .apx-chip { background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 100, 100, 0.45); color: #ffc0c0; }
+.warhammer-dbc .apx .apx-chip.wide { border-style: dashed !important; font-style: italic; }
+.warhammer-dbc .apx .apx-chip small { opacity: .65; font-size: .88em; }
+.warhammer-dbc .apx .apx-none { opacity: .4; }
+.warhammer-dbc .apx .apx-slots { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.warhammer-dbc .apx .apx-slots select {
+  flex: 1 1 140px; min-width: 0; font-size: .8em; height: auto; padding: 2px 5px; border-radius: 10px;
+  background: rgba(0, 0, 0, 0.4); border: 1px dashed rgba(255, 255, 255, 0.3); color: var(--c-dddddd);
+}
+.warhammer-dbc .apx .apx-sk.f .apx-slots select { border-color: var(--pa); }
+.warhammer-dbc .apx .apx-sk.x .apx-slots select { border-color: var(--px); }
+
+/* Хронология градаций */
+.warhammer-dbc .apx .apx-grades { position: relative; margin: 6px 0 2px; padding-left: 14px; }
+.warhammer-dbc .apx .apx-grades::before {
+  content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 2px; background: rgba(255, 255, 255, 0.1);
+}
+.warhammer-dbc .apx .apx-grade { position: relative; margin: 0 0 4px; }
+.warhammer-dbc .apx .apx-grade > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 3px 6px; border-radius: 3px; color: var(--c-9aa0aa);
+}
+.warhammer-dbc .apx .apx-grade > summary::-webkit-details-marker { display: none; }
+.warhammer-dbc .apx .apx-grade > summary:hover { background: rgba(255, 255, 255, 0.04); }
+.warhammer-dbc .apx .apx-grade .dot {
+  position: absolute; left: -13px; top: 8px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--c-111111); border: 2px solid rgba(255, 255, 255, 0.25);
+}
+.warhammer-dbc .apx .apx-grade b { font-size: .82em; letter-spacing: .1em; text-transform: uppercase; }
+.warhammer-dbc .apx .apx-grade.reached > summary { color: var(--pa-txt); }
+.warhammer-dbc .apx .apx-grade.reached .dot { background: var(--pa-dim); border-color: var(--pa); }
+.warhammer-dbc .apx .apx-grade.cur .dot { background: var(--pa); box-shadow: 0 0 8px var(--pa); }
+.warhammer-dbc .apx .apx-grade.cur b { color: #ffffff; }
+.warhammer-dbc .apx .apx-grade.lost .dot { border-color: var(--px); background: #440000; }
+.warhammer-dbc .apx .apx-grade.lost b { color: #ff9a9a; }
+.warhammer-dbc .apx .apx-grade:not(.reached) > ul { opacity: .6; }
+.warhammer-dbc .apx .gifts { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.warhammer-dbc .apx .gt {
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 3px; font-size: .74em; line-height: 1.55;
+  background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.15); color: var(--c-ccccdd);
+}
+.warhammer-dbc .apx .gt i { font-size: .85em; opacity: .8; }
+.warhammer-dbc .apx .gt.s { border-color: color-mix(in srgb, var(--pa) 50%, transparent); color: var(--pa-txt); }
+.warhammer-dbc .apx .gt.t { border-color: rgba(var(--cr-e8c26a), 0.5); color: var(--c-f0d898); }
+.warhammer-dbc .apx .gt.r { border-color: rgba(var(--cr-a08cff), 0.5); color: var(--c-cfc4ff); }
+.warhammer-dbc .apx .gt.u { border-color: rgba(var(--cr-78c8ff), 0.55); color: var(--c-bfe6ff); font-weight: 700; }
+.warhammer-dbc .apx .apx-grade ul { margin: 2px 0 6px; padding: 0 0 0 4px; list-style: none; }
+.warhammer-dbc .apx .apx-grade li {
+  position: relative; margin: 3px 0; padding: 3px 8px 3px 20px; font-size: .84em; line-height: 1.45; color: var(--c-d4d8de);
+  border-radius: 3px; background: rgba(0, 0, 0, 0.22);
+}
+.warhammer-dbc .apx .apx-grade li::before {
+  font-family: "Font Awesome 7 Pro"; font-weight: 900; position: absolute; left: 6px; top: 4px; font-size: .78em;
+}
+.warhammer-dbc .apx .apx-grade li.k-grant::before   { content: "\f005"; color: var(--pg); }
+.warhammer-dbc .apx .apx-grade li.k-active::before  { content: "\f0e7"; color: var(--c-7cc8ff); }
+.warhammer-dbc .apx .apx-grade li.k-leader::before  { content: "\f024"; color: var(--c-ffae6a); }
+.warhammer-dbc .apx .apx-grade li.k-passive::before { content: "\f111"; color: var(--pa); font-size: .5em; top: 8px; left: 8px; }
+.warhammer-dbc .apx .apx-grade li b, .warhammer-dbc .apx .apx-grade li strong { color: #ffffff; }
+
+.warhammer-dbc .apx details.apx-extra, .warhammer-dbc .apx details.apx-rules {
+  margin: 6px 0 0; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 4px; background: rgba(0, 0, 0, 0.2);
+}
+.warhammer-dbc .apx details.apx-rules { margin: 4px 8px 8px; }
+.warhammer-dbc .apx details.apx-extra > summary, .warhammer-dbc .apx details.apx-rules > summary {
+  cursor: pointer; padding: 4px 8px; font-size: .78em; letter-spacing: .08em; text-transform: uppercase; color: var(--c-bbbbbb);
+  display: flex; gap: 6px; align-items: center;
+}
+.warhammer-dbc .apx details.apx-extra > summary i { color: var(--pg); }
+.warhammer-dbc .apx details.apx-extra p { margin: 0; padding: 4px 10px 8px; font-size: .84em; line-height: 1.45; color: var(--c-d8d8d8); white-space: pre-line; }
+.warhammer-dbc .apx details.apx-rules ul { margin: 0; padding: 2px 12px 8px 26px; font-size: .82em; line-height: 1.5; color: var(--c-c8ccd2); }
+
+/* Подвал: автоматизация */
+.warhammer-dbc .apx .apx-foot {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.warhammer-dbc .apx .apx-auto { font-size: .78em; color: var(--pa-txt); display: inline-flex; gap: 5px; align-items: center; }
+.warhammer-dbc .apx .apx-legend { flex: 1 1 auto; font-size: .7em; color: var(--c-888888); display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.warhammer-dbc .apx .apx-legend .k { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-left: 4px; }
+.warhammer-dbc .apx .apx-legend .k.grant { background: var(--pg); }
+.warhammer-dbc .apx .apx-legend .k.active { background: var(--c-7cc8ff); }
+.warhammer-dbc .apx .apx-legend .k.leader { background: var(--c-ffae6a); }
+.warhammer-dbc .apx .apx-legend .k.passive { background: var(--pa); }
+.warhammer-dbc .apx .apx-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 3px; font-size: .8em; font-weight: 700;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pa) 22%, #000000), rgba(0, 0, 0, 0.5));
+  border: 1px solid var(--pa-dim); color: var(--pa-txt);
+}
+.warhammer-dbc .apx .apx-btn:hover { border-color: var(--pa); color: #ffffff; box-shadow: 0 0 10px -3px var(--pa); }
+.warhammer-dbc .apx .apx-btn[data-plost] { background: linear-gradient(180deg, rgba(var(--cr-781e1e), 0.5), rgba(0, 0, 0, 0.5)); border-color: rgba(255, 90, 90, 0.45); color: #ffc0c0; }
+.warhammer-dbc .apx .apx-btn[data-plost]:hover { border-color: var(--px); box-shadow: 0 0 10px -3px var(--px); }
+.warhammer-dbc .apx .apx-empty { padding: 10px 4px 4px; text-align: center; color: var(--c-999999); font-size: .86em; display: flex; gap: 8px; justify-content: center; align-items: center; }
+
+@container (max-width: 560px) {
+  .warhammer-dbc .apx .apx-skills { grid-template-columns: 1fr; }
+}
+
+/* Карточка чата: бросок «Шанс Заблудиться», дары, Порча за запретный навык */
+.wh-path-card {
+  border: 1px solid var(--c-4a8a6a); border-left: 3px solid var(--c-4dffa6); border-radius: 4px; padding: 6px 9px;
+  background: linear-gradient(180deg, rgba(var(--cr-0a281c), 0.9), rgba(var(--cr-040e0a), 0.95)); color: var(--c-d8f0e4); font-size: calc(13px + var(--wfz2, 0px)); line-height: 1.45;
+}
+.wh-path-card > b:first-child { display: block; margin-bottom: 3px; color: var(--c-8affc4); letter-spacing: .04em; text-transform: uppercase; font-size: .92em; }
+.wh-path-card div { margin: 2px 0; }
+.wh-path-card.lost { border-color: var(--c-8a3a3a); border-left-color: #ff5a5a; background: linear-gradient(180deg, rgba(var(--cr-320a0a), 0.9), rgba(var(--cr-100404), 0.95)); color: #ffd6d6; }
+.wh-path-card.lost > b:first-child { color: #ff9a9a; }
+.wh-path-card.forbidden { border-color: var(--c-7a3a5a); border-left-color: var(--c-e04a8a); background: linear-gradient(180deg, rgba(var(--cr-2c0a1e), 0.9), rgba(var(--cr-0e040a), 0.95)); color: var(--c-f6d0e4); }
+.wh-path-card.forbidden > b:first-child { color: #ff8ac4; }
+
+/* Метки Путей в таблице навыков (вкладка «Развитие») */
+.warhammer-dbc .path-mark {
+  display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; vertical-align: middle;
+  border-radius: 50%; font-size: calc(9px + var(--wfz, 0px)); cursor: help;
+}
+.warhammer-dbc .path-mark.pm-f  { background: color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 20%, transparent); color: var(--th-acc, var(--c-4dffa6)); border: 1px solid color-mix(in srgb, var(--th-acc, var(--c-4dffa6)) 55%, transparent); }
+.warhammer-dbc .path-mark.pm-x  { background: rgba(255, 90, 90, 0.16); color: #ff7a7a; border: 1px solid rgba(255, 90, 90, 0.55); }
+.warhammer-dbc .path-mark.pm-fx { background: rgba(255, 90, 90, 0.16); color: #ffb0d0; border: 1px solid var(--c-e04a8a); }

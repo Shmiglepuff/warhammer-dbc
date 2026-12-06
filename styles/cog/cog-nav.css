@@ -1,0 +1,30 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   НАВИГАЦИЯ СЦЕН: ванильный выпадающий список убран, вместо стрелки —
+   кнопка «Нексус» (хук renderSceneNavigation в warhammer-dbc.mjs).
+   ═══════════════════════════════════════════════════════════════════════ */
+/* Ванильная навигация убрана целиком: список сцен, плашки активной и просматриваемой сцены. */
+#scene-navigation #scene-navigation-inactive,
+#scene-navigation #scene-navigation-active,
+#scene-navigation #scene-navigation-viewed { display: none !important; }
+
+#scene-navigation #scene-navigation-expand.wh-nav-nexus {
+  width: auto; height: 26px; top: 3px; padding: 0 10px; gap: 6px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  font: 600 calc(11px + var(--wfz, 0px)) "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--c-e6c983); text-decoration: none; white-space: nowrap;
+  border: 1px solid rgba(var(--cr-b8924a), 0.6); border-radius: 3px;
+  background: linear-gradient(180deg, rgba(var(--cr-e6c983), 0.14), rgba(0, 0, 0, 0.55)), var(--c-120e08);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(var(--cr-e6c983), 0.25);
+  pointer-events: auto;
+}
+#scene-navigation #scene-navigation-expand.wh-nav-nexus i { font-size: calc(12px + var(--wfz, 0px)); color: var(--c-d9bd7a); transform: none; }
+#scene-navigation #scene-navigation-expand.wh-nav-nexus:hover {
+  color: #ffffff; border-color: var(--c-ffbf52); box-shadow: 0 0 10px rgba(var(--cr-ffbf52), 0.4), inset 0 1px 0 rgba(var(--cr-e6c983), 0.25);
+}
+
+/* Кнопка — в потоке справа от плашки сцены, а не абсолютом поверх неё. */
+#scene-navigation:has(.wh-nav-nexus) { flex-direction: row; align-items: flex-start; gap: 6px; }
+#scene-navigation #scene-navigation-active { order: 1; }
+#scene-navigation #scene-navigation-expand.wh-nav-nexus { position: static; order: 2; margin-top: 3px; }
+/* Ванильное «гашение» области (faded-ui) кнопке не нужно — она всегда видна. */
+#scene-navigation:has(.wh-nav-nexus) { opacity: 1 !important; }

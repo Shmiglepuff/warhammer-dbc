@@ -1,0 +1,295 @@
+// module/sheets/helpers/abilities.mjs
+// Таланты, способности, черты, Вера (Книга Трона), стремления, геносемя/физиология и легион/культура.
+
+import { CHARACTERISTICS, APTITUDES } from "../../constants/characteristics.mjs";
+import { organRows }                  from "../../helpers/physiology.mjs";
+import { esc }                        from "../../helpers/html.mjs";
+import { buildLegionOptions, getLegion,
+         buildChapterOptions, getChapter,
+         buildCultureLegionOptions, resolveCulture } from "../../constants/legions.mjs";
+import { ASPIRATIONS, ASPIRATION_TABLES, LOYAL_ASPIRATION_TABLES,
+         aspirationById }             from "../../constants/aspirations.mjs";
+import { gearNameRu }                 from "../../constants/gear-localization.mjs";
+import { IMPERIAL_FAITH_TRADITIONS }  from "../../constants/imperial-faith.mjs";
+import { TALENT_MECH }                from "../../constants/talent-mechanics.mjs";
+import { splitName }                  from "../../constants/power-colors.mjs";
+
+// Карта «полное имя таланта → тип (папка компендиума)» + порядок типов — для
+// группировки талантов на листе (стр. 62-105). Берётся из индекса компендиума
+// «Таланты» (он грузится ядром при старте), поэтому учитывает и папки, которые
+// ГМ переставил сам. Пересобирается, когда меняется число записей/папок.
+let _talentType = null;
+function talentTypeMap() {
+  const pack = game.packs?.get("warhammer-dbc.talents");
+  const key = `${pack?.index?.size ?? 0}/${pack?.folders?.size ?? 0}`;
+  if (_talentType?.key === key) return _talentType;
+  const byName = new Map(), order = new Map();
+  const folders = [...(pack?.folders ?? [])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.name.localeCompare(b.name, "ru"));
+  folders.forEach((f, i) => order.set(f.name, i));
+  for (const e of pack?.index ?? []) {
+    const f = e.folder ? pack.folders.get(e.folder) : null;
+    if (f) byName.set(e.name, f.name);
+  }
+  return (_talentType = { key, byName, order });
+}
+
+// Описание абзацами; уже размеченный HTML (черты Книги Трона и т.п.) — как есть.
+function paras(t) {
+  const txt = String(t || "").trim();
+  if (!txt) return "";
+  if (/<(p|b|i|em|strong|br|ul|li)\b/i.test(txt)) return txt;
+  return txt.split(/\n{2,}|\n(?=[•\-—*])/).map(x => `<p>${esc(x).replace(/\n/g, "<br>")}</p>`).join("");
+}
+
+const ROMAN = ["", "I", "II", "III", "IV", "V"];
+// Где реестр механик (talent-mechanics.mjs) учитывает талант сам.
+const MECH_WHERE = {
+  test: "тесты навыков", hit: "окно атаки", roll: "бросок атаки", toggle: "окно атаки (галочка)",
+  aim: "прицельные атаки", reroll: "памятка о перебросе", psy: "психосилы", fatigue: "Усталость",
+  dmgIn: "входящий урон", onAdd: "при получении", combatReroll: "переброс в бою"
+};
+const mechTags = (name) => {
+  const m = TALENT_MECH[String(name).split(" / ")[0].trim()];
+  return m ? [...new Set(Object.keys(m).map(k => MECH_WHERE[k]).filter(Boolean))] : [];
+};
+
+/** Заполнить таланты и способности для вкладки «Способности». */
+export function applyAbilitiesTalentsContext(context, allItems) {
+  const tTypeMap = talentTypeMap();
+  context.abilityTalents = allItems.filter(i => i.type === "talent"
+    && !["Чудо Веры", "Молитва Воодушевления"].includes(i.system.specialization)).map(i => {
+    const e  = i.system.effects || {};
+    const fx = [];
+    if (e.charBonusStat && (e.charBonusValue || 0) !== 0)
+      fx.push(`💪 ${e.charBonusValue > 0 ? "+" : ""}${e.charBonusValue} к ${(CHARACTERISTICS[e.charBonusStat]?.abbr ?? e.charBonusStat)}`);
+    if (e.initMod)    fx.push(`⚡ ${e.initMod > 0 ? "+" : ""}${e.initMod} Иниц.`);
+    if (e.fearRating) fx.push(`😱 Страх ${e.fearRating}`);
+    const nm = splitName(i.name);
+    const aptList = (i.system.aptitudes || []).map(k => APTITUDES[k] ?? k);
+    return {
+      id:             i.id,
+      name:           i.name,
+      nameRu:         nm.ru, nameEn: nm.en,
+      tier:           i.system.tier || 1,
+      tierRoman:      ROMAN[i.system.tier || 1] || String(i.system.tier || 1),
+      aptList,
+      search:         [i.name, aptList.join(" "), i.system.requirement || "", i.system.specialization || ""].join(" ").toLowerCase(),
+      god:            i.system.god || "",
+      specialization: i.system.specialization || "",
+      requirement:    /^(нет|none|—|-)?$/i.test(String(i.system.requirement || "").trim()) ? "" : i.system.requirement,
+      aptitudes:      ((i.system.aptitudes || []).filter(Boolean).length ? i.system.aptitudes : ["general"]).map(k => APTITUDES[k] ?? k).join(", "),
+      effectSummary:  fx.join(" · "),
+      benefit:        i.system.benefit || i.system.description || "",
+      benefitHtml:    paras(i.system.benefit || i.system.description || ""),
+      auto:           mechTags(i.name).join(", "),
+      typeGroup:      tTypeMap.byName.get(i.name) || "Прочие"
+    };
+  });
+
+  // Группировка талантов по типам корбука (стр. 62-105) для читаемого списка.
+  const gm = new Map();
+  for (const t of context.abilityTalents) {
+    if (!gm.has(t.typeGroup)) gm.set(t.typeGroup, []);
+    gm.get(t.typeGroup).push(t);
+  }
+  context.abilityTalentGroups = [...gm.entries()]
+    .sort((a, b) => (tTypeMap.order.get(a[0]) ?? 999) - (tTypeMap.order.get(b[0]) ?? 999))
+    .map(([label, items]) => ({ label, items: items.sort((x, y) => (x.tier - y.tier) || x.name.localeCompare(y.name, "ru")) }));
+
+  // Группировка по уровню (по умолчанию: 12 групп по одному таланту читаются хуже, чем 3 уровня).
+  const byName = (x, y) => x.nameRu.localeCompare(y.nameRu, "ru");
+  context.abilityTalentTiers = [1, 2, 3].map(n => ({
+    key: n, label: `${ROMAN[n]} уровень`,
+    items: context.abilityTalents.filter(t => n === 3 ? t.tier >= 3 : t.tier === n).sort(byName)
+  })).filter(g => g.items.length);
+
+  // «Рядом в группе» — соседи по типу корбука (O(N) через карту групп вместо O(N²)).
+  for (const [, grpItems] of gm) {
+    for (const t of grpItems) {
+      t.related = grpItems.filter(o => o !== t).map(o => ({ id: o.id, name: o.nameRu, tier: o.tierRoman }));
+    }
+  }
+
+  context.abilityAbilities = allItems.filter(i => i.type === "ability").map(i => ({
+    id:      i.id,
+    name:    i.name,
+    benefit: i.system.benefit || ""
+  }));
+}
+
+/** Заполнить флаги Веры (всегда — для панели вкладок) и карточки Чудес/Молитв (только при needFaith). */
+export function applyFaithContext(context, actor, system, allItems, needFaith) {
+  context.hasTrueFaith    = !!system.hasTrueFaith;
+  context.inNullField     = !!system.conditions?.nullField;
+  context.faithCorBlocked = (system.corruption?.value || 0) > 20;
+  context.faithNoFate     = (system.fate?.value || 0) < 1;
+  context.faithFateBonus  = system.hasTrueFaith ? 3 : 0;
+  const faithLore = (system.groupSkills?.commonLore || []).some(skill =>
+    /imperial creed|имперск(?:ий|ого)\s+(?:культ|вер)/i.test(String(skill.specialty || "")));
+  context.faithHasLore = faithLore;
+  const hasFaithItems = allItems.some(i => i.type === "talent"
+    && (i.system.specialization === "Чудо Веры" || i.system.specialization === "Молитва Воодушевления"));
+  context.showFaith = system.alignment === "loyalist" && (context.hasTrueFaith || faithLore
+    || !!system.imperialFaith?.tradition || hasFaithItems);
+
+  if (!needFaith) return;
+
+  const tradKey = system.imperialFaith?.traditionKey || "";
+  context.faithTraditions = IMPERIAL_FAITH_TRADITIONS.map(t => ({ key: t.key, name: t.name, selected: t.key === tradKey }));
+  context.faithIsSaints   = tradKey === "saints";
+  const activePrayer = actor.getFlag?.("warhammer-dbc", "activePrayer") || null;
+  const roundsWord = n => (n % 10 === 1 && n % 100 !== 11) ? "Раунд" : ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) ? "Раунда" : "Раундов";
+  const activeItem = activePrayer && actor.items.get(activePrayer.id);
+  context.faithActive = activeItem && activePrayer.rounds > 0
+    ? { name: gearNameRu(activeItem.name), rounds: activePrayer.rounds, roundsWord: roundsWord(activePrayer.rounds), allies: activePrayer.allies || 0 }
+    : null;
+
+  const FAITH_META = /Действие:\s*(.+?)\s*Поддержание:\s*(.+?)\s*·?\s*Дальность:\s*(.+?)\s*Тип:\s*([^\n]+?)\.?\s*(?:\n|$)/;
+  const faithCard = i => {
+    const name = gearNameRu(i.name), miracle = i.system.specialization === "Чудо Веры";
+    let lockReason = "";
+    if (miracle && !context.hasTrueFaith) lockReason = "Нужна Истинная Вера";
+    else if (miracle && context.faithCorBlocked) lockReason = "Порча выше 20";
+    else if (miracle && context.inNullField) lockReason = "Нуль-поле блокирует Чудо";
+    else if (miracle && context.faithNoFate) lockReason = "Нет Очков Судьбы";
+    if (!miracle && !faithLore) lockReason = "Нужны Общие Знания (Имперский Культ)";
+    let text = String(i.system.benefit || i.system.description || "Описание не заполнено.");
+    let chips = [], source = "";
+    if (miracle) {
+      const meta = text.match(FAITH_META);
+      if (meta) {
+        chips = [meta[1], meta[3], meta[4]].map(s => s.replace(/[.·]+$/, "").trim()).filter(s => s && s !== "–");
+        if (meta[2] && !/^нет/i.test(meta[2].trim())) chips.splice(1, 0, `↻ ${meta[2].replace(/[.·]+$/, "").trim()}`);
+        text = text.replace(meta[0], "");
+      }
+      const src = text.match(/◆\s*Источник:[^\n]*/);
+      if (src) { source = src[0].replace(/^◆\s*/, ""); text = text.replace(src[0], ""); }
+      text = text.replace(/Чудо Веры, не психосила:[^\n]*/g, "");
+    } else {
+      text = text.replace(/\n*Полное действие · Common Lore \(Imperial Creed\)\+0 · раз за сцену\.?/, "");
+    }
+    text = text.replace(/\n{3,}/g, "\n\n").trim();
+    const short = text.split(/(?<=[.!])\s/)[0];
+    return {
+      id: i.id, name, search: `${i.name} ${name}`.toLocaleLowerCase("ru"),
+      text, short: short.length > 110 ? `${short.slice(0, 107)}…` : short,
+      chips, source, notes: i.system.notes || "", locked: !!lockReason, lockReason,
+      active: !!activeItem && activeItem.id === i.id && context.faithActive
+    };
+  };
+  const byName = (a, b) => a.name.localeCompare(b.name, "ru");
+  context.faithMiracles = allItems.filter(i => i.type === "talent" && i.system.specialization === "Чудо Веры").map(faithCard).sort(byName);
+  context.faithPrayers  = allItems.filter(i => i.type === "talent" && i.system.specialization === "Молитва Воодушевления").map(faithCard).sort(byName);
+}
+
+/** Заполнить стремления (вкладка «Записи»). */
+export function applyAspirationsContext(context, system) {
+  const aspTables = system.alignment === "loyalist" ? LOYAL_ASPIRATION_TABLES : ASPIRATION_TABLES;
+  context.aspirationGroups = aspTables.map(t => ({
+    label:   t.label,
+    entries: ASPIRATIONS[t.key].map(e => ({ id: `${t.key}:${e.n}`, name: e.name, mods: e.mods }))
+  }));
+  context.aspirations = (Array.isArray(system.aspirations) ? system.aspirations : []).map((a, idx) => {
+    if (a && a.custom) return { idx, custom: true, id: "", name: a.name || "Своё", mods: a.mods || "", desc: a.desc || "" };
+    const e = aspirationById(a?.id || a);
+    return { idx, custom: false, id: a?.id || a || "", name: e?.name || "—", mods: e?.mods || "", desc: e?.desc || "" };
+  });
+}
+
+/** Заполнить черты (трейты) и статистику способностей (вкладки Способности / Гемункул). */
+export function applyTraitsContext(context, allItems) {
+  context.traits = allItems.filter(i => i.type === "trait").map(i => {
+    const s  = i.system;
+    const e  = s.effects || {};
+    const fx = [];
+    if (e.charBonusStat && (e.charBonusValue || 0) !== 0)
+      fx.push(`💪 ${e.charBonusValue > 0 ? "+" : ""}${e.charBonusValue} к ${(CHARACTERISTICS[e.charBonusStat]?.abbr ?? e.charBonusStat)}`);
+    if (e.armourAll)  fx.push(`🛡️ +${e.armourAll} AP`);
+    if (e.fearRating) fx.push(`😱 Страх ${e.fearRating}`);
+    if (e.sizeMod)    fx.push(`📏 Размер ${e.sizeMod > 0 ? "+" : ""}${e.sizeMod}`);
+
+    let ratingStr = "";
+    if (s.hasRating)  ratingStr += `(${s.rating}`;
+    if (s.hasRating2) ratingStr += `${s.hasRating ? "/" : "("}${s.rating2}`;
+    if (ratingStr)    ratingStr += ")";
+
+    if (Array.isArray(e.charBonuses)) for (const cb of e.charBonuses) if (cb?.stat && cb.value)
+      fx.push(`💪 ${cb.value > 0 ? "+" : ""}${cb.value} к бонусу ${(CHARACTERISTICS[cb.stat]?.abbr ?? cb.stat)}`);
+    if (Array.isArray(e.charValueBonuses)) for (const cb of e.charValueBonuses) if (cb?.stat && cb.value)
+      fx.push(`${cb.value > 0 ? "+" : ""}${cb.value} ${(CHARACTERISTICS[cb.stat]?.abbr ?? cb.stat)}`);
+    if (e.initMod)    fx.push(`⚡ ${e.initMod > 0 ? "+" : ""}${e.initMod} Иниц.`);
+
+    const nm  = splitName(i.name);
+    const src = String(s.source || "");
+    const fl  = i.flags?.["warhammer-dbc"] || {};
+    const group = (fl.eliteGrant || fl.nlNecro || /Элитный архетип/i.test(src)) ? "Элитный архетип"
+      : /^(Происхождение|Путь во тьму|Наследие Легиона|Полк|Обет|Малый Ордос)/i.test(nm.ru) || fl.loyalAffil ? "Происхождение и наследие"
+      : /Unnatural|Сверхъест|Size|Размер|Nimble|Amphib|Gene-?Seed|Геносем|Dark Sight|Тёмное Зрение|Machine|Машина|From Beyond|Daemonic|Демонич/i.test(i.name) ? "Природа тела"
+      : "Прочие черты";
+    return {
+      id:            i.id,
+      name:          i.name,
+      nameRu:        nm.ru, nameEn: nm.en,
+      search:        `${i.name} ${s.benefit || ""}`.toLowerCase().slice(0, 600),
+      ratingDisplay: ratingStr,
+      effectSummary: fx.join(" · "),
+      benefit:       s.benefit || "",
+      benefitHtml:   paras(s.benefit || s.description || ""),
+      source:        src, group
+    };
+  });
+
+  const ORDER = ["Природа тела", "Элитный архетип", "Происхождение и наследие", "Прочие черты"];
+  const gm = new Map(ORDER.map(k => [k, []]));
+  for (const t of context.traits) gm.get(t.group).push(t);
+  context.abilityTraitGroups = [...gm.entries()].filter(([, v]) => v.length)
+    .map(([label, items]) => ({ label, items: items.sort((a, b) => a.nameRu.localeCompare(b.nameRu, "ru")) }));
+
+  const T = context.abilityTalents || [];
+  context.abilityStats = {
+    t1: T.filter(t => t.tier === 1).length, t2: T.filter(t => t.tier === 2).length, t3: T.filter(t => t.tier >= 3).length,
+    auto: T.filter(t => t.auto).length + context.traits.filter(t => t.effectSummary).length,
+    talents: T.length, traits: context.traits.length
+  };
+}
+
+/** Заполнить данные геносемени, физиологии Астартес и выбора Легиона/Ордена/Культуры. */
+export function applyGeneSeedContext(context, actor, system, allItems, need) {
+  context.isAstartes     = system.race === "astartes";
+  context.geneSeedOrgans = (context.isAstartes && need("abilities")) ? organRows(actor) : [];
+
+  // Сводка авто-эффектов физиологии (считает актор: system.physio / system.nimble).
+  const ph = system.physio || {}, d = ph.delta || {}, out = [];
+  const sg = (n) => (n > 0 ? "+" : "−") + Math.abs(n);
+  const AB = { ws: "WS", bs: "BS", s: "S", t: "T", ag: "A", int: "I", per: "P", wp: "W", fel: "F" };
+  for (const [k, v] of Object.entries(ph.val || {})) if (v) out.push(`${AB[k] || k} ${sg(v)}`);
+  if (ph.init)     out.push(`Инициатива ${sg(ph.init)}`);
+  if (d.s)         out.push(`Unnatural S ${sg(d.s)}`);
+  if (d.t)         out.push(`Unnatural T ${sg(d.t)}`);
+  if (d.size)      out.push(`Размер ${sg(d.size)}`);
+  if (ph.carapace) out.push("торс без брони AP 4");
+  if (ph.bleedD20) out.push("Кровотечение d20");
+  const nb = system.nimble;
+  if (nb?.base) out.push(`Nimble ${nb.value}${nb.note ? ` (${nb.note})` : ""}`);
+  context.geneSeedAuto      = out.join(" · ");
+  context.geneSeedLostCount = (ph.lost || []).length;
+  context.geneSeedOrigin    = system.geneSeed?.origin || "";
+
+  if (need("notes") || need("abilities")) {
+    context.legionOptions   = buildLegionOptions(system.geneSeed?.legion || "");
+    context.selectedLegion  = getLegion(system.geneSeed?.legion || "");
+    context.chapterOptions  = buildChapterOptions(system.geneSeed?.legion || "", system.geneSeed?.chapter || "");
+    context.selectedChapter = getChapter(system.geneSeed?.legion || "", system.geneSeed?.chapter || "");
+    // Культура — независимый выбор (можно перенять у другого легиона, стр. 489-506)
+    context.cultureLegionOptions  = buildCultureLegionOptions(system.geneSeed?.cultureLegion || "");
+    context.cultureChapterOptions = buildChapterOptions(system.geneSeed?.cultureLegion || "", system.geneSeed?.cultureChapter || "");
+    context.hasCultureOverride    = !!system.geneSeed?.cultureLegion;
+    context.resolvedCulture       = system.geneSeed?.cultureLegion
+      ? resolveCulture(system.geneSeed.cultureLegion, system.geneSeed?.cultureChapter) : null;
+  }
+
+  // Применены ли уже расовые Черты (для подсказки кнопки)
+  if (need("abilities")) {
+    context.hasGeneSeedTrait = allItems.some(i => i.type === "trait" && /Gene-Seed|Геносемя/i.test(i.name));
+  }
+}

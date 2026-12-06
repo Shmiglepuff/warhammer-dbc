@@ -1,0 +1,96 @@
+// module/boot/weapon-twins.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
+import { packIndex } from "../helpers/pack-cache.mjs";
+
+/* ═══════════════ ДВУПРОФИЛЬНЫЕ ПРЕДМЕТЫ (снаряжение + оружие) ═══════════════
+ * Часть снаряжения и инструментов имеет собственный боевой профиль
+ * (Нартеций, Нуль Жезл, Икона Хаоса…). Он лежит отдельным предметом в
+ * компендиуме оружия, а исходный предмет ссылается на него полем
+ * system.linkedWeapon. Здесь эта пара живёт как одно целое: добавили один —
+ * появился второй, удалили любой — ушли оба.
+ *
+ * Связь держится на флагах:
+ *   twinId — у носителя (снаряжение/инструмент): id его боевого профиля;
+ *   twinOf — у боевого профиля: id носителя.
+ * Хуки, а не обработчик кнопки, — чтобы работали ВСЕ пути добавления:
+ * библиотека, перетаскивание из компендиума, копирование листа.
+ */
+const TWIN_FLAG = "warhammer-dbc";
+// id, чьё удаление мы инициировали сами: их хук должен промолчать, иначе
+// пара начнёт удалять друг друга по кругу.
+const _twinDeleting = new Set();
+
+/**
+ * Ссылка на боевой профиль по имени предмета — запасной путь из библиотек,
+ * если в предмете нет поля linkedWeapon. Библиотеки грузятся лениво и один раз:
+ * компендиумы — главный источник, сюда доходят только старые предметы.
+ */
+let _twinByName = null;
+async function _twinLinkByName(name) {
+  if (!_twinByName) {
+    const [{ GEAR_LIBRARY }, { TOOLS_LIBRARY }, { IMPLANT_LIBRARY }] = await Promise.all([
+      import("../constants/gear-library.mjs"), import("../constants/tools-library.mjs"), import("../constants/implants.mjs")]);
+    _twinByName = new Map();
+    for (const d of [...GEAR_LIBRARY, ...TOOLS_LIBRARY, ...IMPLANT_LIBRARY]) {
+      const w = d.system?.linkedWeapon;
+      if (w) _twinByName.set(d.name, w);
+    }
+  }
+  return _twinByName.get(name) || "";
+}
+
+/** Ищет предмет оружия в компендиуме по точному имени. */
+async function _twinLookup(name) {
+  const pack = game.packs.get("warhammer-dbc.weapons");
+  if (!pack) return null;
+  const idx = await packIndex("warhammer-dbc.weapons");
+  const hit = idx.find(e => e.name === name);
+  return hit ? await pack.getDocument(hit._id) : null;
+}
+
+Hooks.on("createItem", async (item, options, userId) => {
+  if (game.user.id !== userId) return;
+  const actor = item.parent;
+  if (!(actor instanceof Actor)) return;
+  // Ссылку берём из предмета, а если её там нет — из библиотеки по имени.
+  // Компендиум мог быть засеян до появления поля, и полагаться только на
+  // него нельзя: пара просто молча не создавалась бы.
+  const link = item.system?.linkedWeapon
+    || (["gear", "tool", "implant"].includes(item.type) ? await _twinLinkByName(item.name) : "");
+  if (!link) return;
+  // Сам боевой профиль второго профиля не порождает.
+  if (item.getFlag(TWIN_FLAG, "twinOf")) return;
+  // Уже есть пара (перетащили лист целиком / повторный хук) — не плодим.
+  if (actor.items.some(i => i.getFlag(TWIN_FLAG, "twinOf") === item.id)) return;
+  if (actor.items.some(i => i.name === link && i.id !== item.id)) return;
+
+  const doc = await _twinLookup(link);
+  if (!doc) {
+    return ui.notifications?.warn(
+      `«${item.name}»: боевой профиль «${link}» не найден в компендиуме оружия.`);
+  }
+  const obj = doc.toObject();
+  delete obj._id;
+  foundry.utils.setProperty(obj, `flags.${TWIN_FLAG}.twinOf`, item.id);
+  const [made] = await actor.createEmbeddedDocuments("Item", [obj]);
+  if (made) await item.setFlag(TWIN_FLAG, "twinId", made.id);
+});
+
+Hooks.on("deleteItem", async (item, options, userId) => {
+  if (game.user.id !== userId) return;
+  const actor = item.parent;
+  if (!(actor instanceof Actor)) return;
+  // Это удаление затеяли мы сами — второй раз по кругу не идём.
+  if (_twinDeleting.delete(item.id)) return;
+  const partnerId = item.getFlag(TWIN_FLAG, "twinId")
+                 || item.getFlag(TWIN_FLAG, "twinOf");
+  if (!partnerId) return;
+  const partner = actor.items.get(partnerId);
+  if (!partner) return;
+  _twinDeleting.add(partnerId);
+  try {
+    await actor.deleteEmbeddedDocuments("Item", [partnerId]);
+  } catch (err) {
+    _twinDeleting.delete(partnerId);
+    console.error("Warhammer DBC | не удалось удалить парный предмет", err);
+  }
+});

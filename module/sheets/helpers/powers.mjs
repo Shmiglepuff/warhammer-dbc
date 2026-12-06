@@ -1,0 +1,291 @@
+// module/sheets/helpers/powers.mjs
+// Психосилы, силы Навигатора, сводка Псайкера и Техночудеса / ресурсы Техножреца.
+
+import { CHARACTERISTICS }                                     from "../../constants/characteristics.mjs";
+import { DAMAGE_TYPES }                                        from "../../constants/items.mjs";
+import { PSY_POWER_TYPES, PSY_ACTIONS, PSY_NATURES }           from "../../constants/psyker.mjs";
+import { AELDARI_RACES }                                       from "../../constants/races.mjs";
+import { TECH_MIRACLE_TYPES, TECH_ACTIONS, NOOSPHERE_ACTIONS } from "../../constants/tech.mjs";
+import { PSY_DISCIPLINES, TECH_DISCIPLINES }                   from "../../constants/disciplines.mjs";
+import { implantMech }                                         from "../../constants/implant-mechanics.mjs";
+import { gearNameRu }                                          from "../../constants/gear-localization.mjs";
+import { techMeta }                                            from "../../constants/tech-header.mjs";
+import { DISC_COLOR, PSY_ICON, PSY_TARGETED,
+         TECH_COLOR, TECH_ICON, splitName }                    from "../../constants/power-colors.mjs";
+
+const PSY_ABBR = { wp: "WP", int: "Int", per: "Per", fel: "Fel", cor: "Cor", psyniscience: "Псин" };
+const RES_LABEL = { cognition: "Когниция", energy: "Энергия" };
+const IRON_MOD  = { poor: "−10", common: "0", good: "+5", best: "+10" };
+
+/**
+ * Группировка сил для вкладок «Пси»/«Тех»: дисциплина (в порядке словаря) →
+ * школа-подтип (в порядке словаря подтипов) → сортировка внутри.
+ * @returns {Array<{key,label,color,count,subs:Array<{label,items}>}>}
+ */
+function groupPowers(list, DICT, discOf, subOf, cmp, colorOf) {
+  const order  = Object.keys(DICT);
+  const byDisc = new Map();
+  for (const it of list) {
+    const k = discOf(it) || "none";
+    if (!byDisc.has(k)) byDisc.set(k, []);
+    byDisc.get(k).push(it);
+  }
+  return [...byDisc.entries()]
+    .sort((a, b) => {
+      const ia = order.indexOf(a[0]), ib = order.indexOf(b[0]);
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+    })
+    .map(([key, items]) => {
+      const subOrder = DICT[key]?.subtypes || [];
+      const bySub    = new Map();
+      for (const it of items) {
+        const sk = subOf(it) || "";
+        if (!bySub.has(sk)) bySub.set(sk, []);
+        bySub.get(sk).push(it);
+      }
+      const subs = [...bySub.entries()]
+        .sort((a, b) => {
+          if (!a[0]) return 1; if (!b[0]) return -1;
+          const ia = subOrder.indexOf(a[0]), ib = subOrder.indexOf(b[0]);
+          return ((ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib)) || a[0].localeCompare(b[0], "ru");
+        })
+        .map(([label, arr]) => ({ label, items: arr.sort(cmp) }));
+      return { key, label: DICT[key]?.label || "Без дисциплины", color: colorOf(key), count: items.length, subs };
+    });
+}
+
+/** Заполнить психосилы (вкладки ПСИ / Бой / Развитие). */
+export function applyPsyPowersContext(context, actor, allItems) {
+  context.abilityPsychicPowers = allItems.filter(i => i.type === "psychicPower").map(i => ({
+    id:   i.id,
+    name: gearNameRu(i.name),
+    cost: i.system.cost || 0
+  }));
+  const _psyTpr   = Number(actor.system.psyker?.currentRating) || 0;
+  const _psyChars = actor.system.characteristics ?? {};
+
+  context.psyPowers = allItems.filter(i => i.type === "psychicPower").map(i => {
+    const s         = i.system;
+    const nm        = splitName(i.name);
+    const stdChar   = (s.testChar && s.testChar !== "cor" && s.testChar !== "psyniscience") ? s.testChar : null;
+    const charVal   = stdChar && _psyChars[stdChar] ? (_psyChars[stdChar].total || 0) : 0;
+    const threshold = stdChar ? (charVal + 5 * _psyTpr + (Number(s.testMod) || 0)) : null;
+    return {
+      id:                 i.id,
+      name:               i.name,
+      nameRu:             nm.ru, nameEn: nm.en,
+      discKey:            s.discipline || "none",
+      discColor:          DISC_COLOR[s.discipline] || "#9dffc9",
+      typeIcon:           PSY_ICON[s.powerType] || "fa-eye",
+      targeted:           PSY_TARGETED.has(s.powerType),
+      typeLabel:          PSY_POWER_TYPES[s.powerType] ?? s.powerType ?? "",
+      testAbbr:           PSY_ABBR[s.testChar] ?? (s.testChar || "").toUpperCase(),
+      threshold,
+      prRequired:         s.prRequired ?? 0,
+      cost:               s.cost ?? 0,
+      disciplineLabel:    PSY_DISCIPLINES[s.discipline]?.label ?? "",
+      subtype:            s.subtype || "",
+      actionLabel:        PSY_ACTIONS[s.action] ?? s.action ?? "",
+      range:              s.range || "—",
+      sustainable:        s.sustainable || false,
+      isSustained:        s.isSustained || false,
+      sustainCost:        s.sustainCost ?? 1,
+      sustainActionLabel: PSY_ACTIONS[s.sustainAction] ?? s.sustainAction ?? "Свободное",
+      damage:             s.damage || "",
+      damageType:         DAMAGE_TYPES[s.damageType] ?? s.damageType ?? "",
+      penetration:        s.penetration ?? 0,
+      effect:             s.effect || s.description || ""
+    };
+  });
+}
+
+/** Заполнить силы Навигатора (вкладка НАВ). */
+export function applyNavigatorPowersContext(context, system, allItems) {
+  context.navigatorPowers = allItems.filter(i => i.type === "navigatorPower").map(i => {
+    const s    = i.system;
+    const abbr = CHARACTERISTICS[s.testChar]?.abbr ?? s.testChar ?? "";
+    const mod  = s.testMod || 0;
+    const nm   = splitName(i.name);
+    return {
+      id: i.id, name: gearNameRu(i.name), nameRu: nm.ru, nameEn: nm.en,
+      threshold:   (system.characteristics?.[s.testChar]?.total ?? 0) + mod,
+      testAbbr:    abbr,
+      testLabel:   `${abbr}${mod >= 0 ? "+" : ""}${mod}${s.opposed ? " встр." : ""}`,
+      actionLabel: PSY_ACTIONS[s.action] ?? s.action ?? "",
+      range:       s.range || "—",
+      requirement: s.requirement || "",
+      powerKind:   s.powerKind || "",
+      sustainable: s.sustainable || false,
+      isSustained: s.isSustained || false,
+      effect:      s.effect || s.description || ""
+    };
+  });
+}
+
+/** Заполнить сводку Псайкера (вкладка ПСИ при system.isPsyker). */
+export function applyPsykerContext(context, system) {
+  const isEldarPsyker = AELDARI_RACES.includes(system.race);
+  const psyBPR = system.psyker?.rating ?? 0;
+  const psyTPR = system.psyker?.currentRating ?? 0;
+  context.psyker = {
+    class:           system.psyker?.class || "bound",
+    isEldar:         isEldarPsyker,
+    themeKey:        isEldarPsyker ? "eldar" : (system.psyker?.class || "bound"),
+    natureLabel:     isEldarPsyker ? "Древнее Мастерство"
+                                   : (PSY_NATURES[system.psyker?.class]?.label ?? "Связанный"),
+    rating:          psyBPR,
+    currentRating:   psyTPR,
+    sustain:         system.psyker?.sustain ?? 0,
+    // Проводник Варпа: пипсы 1..бPR — заряжённые (доступны, ≤тPR) / истощённые (на поддержание).
+    prPips:          Array.from({ length: Math.min(12, Math.max(0, psyBPR)) },
+                       (_, i) => ({ charged: (i + 1) <= psyTPR })),
+    overload:        psyTPR < 0,
+    psyniscience:    system.skills?.psyniscience?.total ?? 0,
+    hasPsyniscience: system.skills?.psyniscience?.total != null,
+    sustained:       context.psyPowers.filter(p => p.isSustained),
+    // Фильтр дисциплин — только встречающиеся у персонажа.
+    disciplines:     [...new Map(context.psyPowers.map(p => [p.discKey,
+      { key: p.discKey, label: p.disciplineLabel || "Без дисциплины", color: p.discColor }])).values()]
+      .map(d => ({ ...d, count: context.psyPowers.filter(p => p.discKey === d.key).length }))
+  };
+  context.psyker.multiDisc = context.psyker.disciplines.length > 1;
+  context.psyker.groups    = groupPowers(
+    context.psyPowers,
+    PSY_DISCIPLINES,
+    p => p.discKey,
+    p => p.subtype,
+    (a, b) => (a.prRequired - b.prRequired) || a.nameRu.localeCompare(b.nameRu, "ru"),
+    key => DISC_COLOR[key] || "#9dffc9"
+  );
+}
+
+/** Заполнить техночудеса и ресурсы Техножреца (вкладка ТЕХ). */
+export function applyTechContext(context, system, allItems) {
+  context.abilityTechPowers = allItems.filter(i => i.type === "techPower").map(i => ({
+    id:   i.id,
+    name: gearNameRu(i.name)
+  }));
+
+  if (!system.isTechpriest) return;
+
+  const _techSk = system.skills?.techUse?.total ?? -20;
+  const _focus  = [
+    ...allItems.filter(i => i.type === "implant" && i.getFlag?.("warhammer-dbc", "installed"))
+      .map(i => ({ name: i.name, quality: i.system.quality || "common" })),
+    ...(system.techFocus || [])
+  ];
+  const ironCheck = (raw) => {
+    const reqs = String(raw || "").split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+    return reqs.map(req => {
+      const rl = req.toLowerCase();
+      const ok = _focus.some(f => {
+        const fl = f.name.toLowerCase();
+        return fl.includes(rl) || fl.split("/").some(pp => pp.trim() && rl.includes(pp.trim()));
+      });
+      return { label: req, ok };
+    });
+  };
+
+  context.techMiracles = allItems.filter(i => i.type === "techPower").map(i => {
+    const s    = i.system;
+    const nm   = splitName(i.name);
+    const meta = techMeta(s);
+    const iron = ironCheck(meta.iron);
+    return {
+      id:                 i.id,
+      name:               i.name,
+      nameRu:             nm.ru, nameEn: nm.en,
+      typeKey:            s.miracleType || "other",
+      discKey:            s.discipline || "none",
+      typeColor:          TECH_COLOR[s.miracleType] || "#ff9a3c",
+      typeIcon:           TECH_ICON[s.miracleType] || "fa-gear",
+      threshold:          _techSk + (Number(s.testMod) || 0),
+      iron, ironMissing:  iron.some(x => !x.ok),
+      isSlavo:            meta.isSlavo,
+      process:            meta.process,
+      typeLine:           meta.typeLine,
+      compiled:           !!s.compiled,
+      canSustain:         meta.canProcess,
+      typeLabel:          TECH_MIRACLE_TYPES[s.miracleType]?.label ?? s.miracleType ?? "",
+      disciplineLabel:    TECH_DISCIPLINES[s.discipline]?.label ?? "",
+      subtype:            s.subtype || "",
+      rating:             s.rating ?? 0,
+      cognitionCost:      s.cognitionCost ?? 0,
+      energyCost:         s.energyCost ?? 0,
+      cost:               s.cost ?? 0,
+      sustainCost:        s.sustainCost ?? 0,
+      sustainActionLabel: TECH_ACTIONS[s.sustainAction] ?? s.sustainAction ?? "Свободное",
+      actionLabel:        TECH_ACTIONS[s.action] ?? s.action ?? "",
+      range:              s.range || "—",
+      damage:             s.damage || "",
+      damageType:         DAMAGE_TYPES[s.damageType] ?? s.damageType ?? "",
+      penetration:        s.penetration ?? 0,
+      sustained:          s.sustained || false,
+      effect:             meta.body
+    };
+  });
+
+  const cogVal = system.cognition?.value ?? 0, cogMax = system.cognition?.max ?? 0;
+  context.cognition = {
+    value: cogVal, max: cogMax, regen: system.cognition?.regen ?? 0,
+    pips: Array.from({ length: Math.min(14, Math.max(0, cogMax)) }, (_, i) => ({ on: (i + 1) <= cogVal }))
+  };
+  const enVal      = system.energy?.value ?? 0;
+  const enMaxTotal = system.energy?.maxTotal ?? (system.energy?.max ?? 0);
+  context.energy = {
+    value:    enVal,
+    max:      system.energy?.max ?? 0,
+    bonusMax: system.energy?.bonusMax ?? 0,
+    maxTotal: enMaxTotal,
+    pips:     Array.from({ length: Math.min(16, Math.max(0, enMaxTotal)) }, (_, i) => ({ on: (i + 1) <= enVal }))
+  };
+  context.noosphereActions = NOOSPHERE_ACTIONS;
+  context.techUse          = _techSk;
+  context.techTypes = [...new Map(context.techMiracles.map(m => [m.typeKey,
+    { key: m.typeKey, label: (m.typeLabel || "").replace(/\s*\(X\)/, ""), color: m.typeColor }])).values()]
+    .map(t => ({ ...t, count: context.techMiracles.filter(m => m.typeKey === t.key).length }));
+  context.techMultiType = context.techTypes.length > 1;
+  context.techGroups = groupPowers(
+    context.techMiracles,
+    TECH_DISCIPLINES,
+    m => m.discKey,
+    m => m.subtype,
+    (a, b) => (a.cognitionCost - b.cognitionCost) || a.nameRu.localeCompare(b.nameRu, "ru"),
+    () => "#ff9a3c"
+  );
+  context.techDiscs     = context.techGroups.map(g => ({ key: g.key, label: g.label, count: g.count, color: g.color }));
+  context.techMultiDisc = context.techGroups.length > 1;
+
+  const techGen = [], techToggles = [], techFocusList = [];
+  for (const it of allItems) {
+    if (it.type !== "implant" || !it.getFlag?.("warhammer-dbc", "installed")) continue;
+    const mech = implantMech(it.name);
+    if (!mech) continue;
+    const q = it.system.quality || "common";
+    if (Array.isArray(mech.gen)) {
+      mech.gen.forEach((g, gi) => {
+        techGen.push({
+          itemId: it.id, genIdx: gi,
+          implant: it.name.split("/")[0].trim(),
+          res: g.res, resLabel: RES_LABEL[g.res] || g.res,
+          amount: g.amount, label: g.label,
+          fromCognition: g.fromCognition ?? 0
+        });
+      });
+    }
+    if (mech.toggle) {
+      techToggles.push({
+        itemId: it.id,
+        implant: it.name.split("/")[0].trim(),
+        label: mech.toggle.label, note: mech.toggle.note || "",
+        active: !!it.getFlag?.("warhammer-dbc", "techActive")
+      });
+    }
+    if (mech.ironFocus) {
+      techFocusList.push({ implant: it.name.split("/")[0].trim(), quality: q, mod: IRON_MOD[q] ?? "0" });
+    }
+  }
+  context.techGenActions = techGen;
+  context.techToggles    = techToggles;
+  context.techFocusList  = techFocusList;
+}

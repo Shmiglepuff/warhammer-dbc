@@ -1,0 +1,453 @@
+{
+  "id": "warhammer-dbc",
+  "title": "Warhammer DBC",
+  "description": "Система для Warhammer 40k — DBC (Doom BC). Объединяет Rogue Trader, Dark Heresy и другие линейки.",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "14"
+  },
+  "authors": [
+    {
+      "name": "Warhammer DBC Community"
+    }
+  ],
+  "esmodules": [
+    "warhammer-dbc.mjs"
+  ],
+  "styles": [
+    "styles/warhammer-dbc.css",
+    "styles/automation.css"
+  ],
+  "languages": [
+    {
+      "lang": "ru",
+      "name": "Русский",
+      "path": "lang/ru.json"
+    },
+    {
+      "lang": "en",
+      "name": "English (DBC)",
+      "path": "lang/en.json"
+    }
+  ],
+  "documentTypes": {
+    "Actor": {
+      "character": {},
+      "ship": {},
+      "starSystem": {},
+      "horde": {},
+      "vehicle": {},
+      "daemon": {},
+      "demonPrince": {}
+    },
+    "Item": {
+      "weapon": {},
+      "weaponMod": {},
+      "ammo": {},
+      "armor": {},
+      "armorMod": {},
+      "forcefield": {},
+      "gear": {},
+      "drug": {},
+      "tool": {},
+      "cybernetic": {},
+      "talent": {},
+      "ability": {},
+      "trait": {},
+      "psychicPower": {},
+      "techPower": {},
+      "implant": {},
+      "mutation": {},
+      "navigatorPower": {},
+      "mentalDisorder": {},
+      "component": {},
+      "cargo": {},
+      "torpedo": {},
+      "disease": {},
+      "celestialBody": {},
+      "vehicleGear": {},
+      "vehicleTrait": {},
+      "smallCraft": {}
+    }
+  },
+  "packs": [
+    {
+      "name": "chemistry",
+      "label": "Химия — Библиотека (DBC)",
+      "path": "packs/chemistry",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "traits",
+      "label": "Черты — Библиотека (DBC)",
+      "path": "packs/traits",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "talents",
+      "label": "Таланты — Библиотека (DBC)",
+      "path": "packs/talents",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "implants",
+      "label": "Импланты — Библиотека (DBC)",
+      "path": "packs/implants",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "weapons",
+      "label": "Оружие — Библиотека (DBC)",
+      "path": "packs/weapons",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "ammunition",
+      "label": "Боеприпасы — Библиотека (DBC)",
+      "path": "packs/ammunition",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "armor",
+      "label": "Броня — Библиотека (DBC)",
+      "path": "packs/armor",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "shields",
+      "label": "Силовые щиты — Библиотека (DBC)",
+      "path": "packs/shields",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "ship-components",
+      "label": "Корабельные узлы — Библиотека (DBC)",
+      "path": "packs/ship-components",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "vehicle-equipment",
+      "label": "Снаряжение техники — Библиотека (DBC)",
+      "path": "packs/vehicle-equipment",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "vehicle-traits",
+      "label": "Черты техники — Библиотека (DBC)",
+      "path": "packs/vehicle-traits",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "vehicle-weapons",
+      "label": "Орудия техники — Библиотека (DBC)",
+      "path": "packs/vehicle-weapons",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "vehicles",
+      "label": "Техника — Библиотека (DBC)",
+      "path": "packs/vehicles",
+      "type": "Actor",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "NONE",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "small-craft",
+      "label": "Малые суда (МЛА) — Библиотека (DBC)",
+      "path": "packs/small-craft",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "diseases",
+      "label": "Болезни — Библиотека (DBC)",
+      "path": "packs/diseases",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "armour-systems",
+      "label": "Системы силовой брони — Библиотека (DBC)",
+      "path": "packs/armour-systems",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "armor-mods",
+      "label": "Модификации брони — Библиотека (DBC)",
+      "path": "packs/armor-mods",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "weapon-mods",
+      "label": "Модификации оружия — Библиотека (DBC)",
+      "path": "packs/weapon-mods",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "psychic-powers",
+      "label": "Псайкана — Библиотека (DBC)",
+      "path": "packs/psychic-powers",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "tech-powers",
+      "label": "Техночудеса — Библиотека (DBC)",
+      "path": "packs/tech-powers",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "navigator-powers",
+      "label": "Силы навигатора — Библиотека (DBC)",
+      "path": "packs/navigator-powers",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "gear",
+      "label": "Снаряжение — Библиотека (DBC)",
+      "path": "packs/gear",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "tools",
+      "label": "Инструменты — Библиотека (DBC)",
+      "path": "packs/tools",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "bestiary",
+      "label": "Бестиарий — Библиотека (DBC)",
+      "path": "packs/bestiary",
+      "type": "Actor",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "NONE",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    },
+    {
+      "name": "mutations",
+      "label": "Мутации и Дары Богов — Библиотека (DBC)",
+      "path": "packs/mutations",
+      "type": "Item",
+      "system": "warhammer-dbc",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER",
+        "GAMEMASTER": "OWNER"
+      }
+    }
+  ],
+  "packFolders": [
+    {
+      "name": "Warhammer DBC",
+      "sorting": "m",
+      "packs": [],
+      "folders": [
+        {
+          "name": "Арсенал",
+          "sorting": "m",
+          "packs": [
+            "weapons",
+            "ammunition",
+            "armor",
+            "shields",
+            "armour-systems",
+            "armor-mods",
+            "weapon-mods",
+            "gear",
+            "tools",
+            "chemistry",
+            "implants"
+          ]
+        },
+        {
+          "name": "Продвижение",
+          "sorting": "m",
+          "packs": [
+            "traits",
+            "talents"
+          ]
+        },
+        {
+          "name": "Псайкана и Мистика",
+          "sorting": "m",
+          "packs": [
+            "psychic-powers",
+            "tech-powers",
+            "navigator-powers"
+          ]
+        },
+        {
+          "name": "Порча и Хаос",
+          "sorting": "m",
+          "packs": [
+            "diseases",
+            "mutations"
+          ]
+        },
+        {
+          "name": "Корабли и техника",
+          "sorting": "m",
+          "packs": [
+            "ship-components",
+            "vehicle-equipment",
+            "vehicle-traits",
+            "vehicle-weapons",
+            "vehicles",
+            "small-craft"
+          ]
+        },
+        {
+          "name": "Другое",
+          "sorting": "m",
+          "packs": [
+            "bestiary"
+          ]
+        }
+      ]
+    }
+  ],
+  "grid": {
+    "type": 1,
+    "distance": 1,
+    "units": "м"
+  },
+  "primaryTokenAttribute": "wounds",
+  "secondaryTokenAttribute": "fate"
+}

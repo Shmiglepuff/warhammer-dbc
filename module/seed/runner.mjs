@@ -1,0 +1,237 @@
+// module/seed/runner.mjs
+// ════════════════════════════════════════════════════════════════════════════
+//  Заливка встроенных библиотек в компендиумы.
+//
+//  Компендиумы — главный источник данных: после первой заливки ГМ правит
+//  предметы прямо в Foundry, и система их не перезаписывает.
+//   • Сидер запускается, только если изменился хотя бы один его файл-библиотека
+//     (ETag с сервера Foundry: размер + время изменения) — обычная загрузка мира
+//     не трогает компендиумы вовсе. Библиотеки грузятся лениво и только у ГМа.
+//   • По умолчанию сидер лишь ДОБАВЛЯЕТ недостающее (seedMode.sync = false):
+//     правки, перекладка по папкам и удаления существующего выключены.
+//   • Перезаписать существующее из библиотек — вручную: Настройки → «Библиотеки
+//     компендиумов» → «Синхронизировать» (или game.warhammerDBC.seed({ sync: true })).
+// ════════════════════════════════════════════════════════════════════════════
+import { registerDerivedActorProvider, DERIVED_ACTOR_PROVIDERS } from "../data/derived/character.mjs";
+
+const NS = "warhammer-dbc";
+const SEEDERS = [];
+const _lockedPacksToRestore = new Set();
+/** Режим текущего прогона; читается сидерами (module/seed/libraries.mjs). */
+export const seedMode = { sync: false, changed: 0 };
+
+/** Безопасно разблокировать пак на время заливки, запомнив исходный статус блокировки. */
+export async function unlockSeedPack(pack) {
+  if (!pack) return;
+  if (pack.locked) _lockedPacksToRestore.add(pack.collection);
+  if (pack.locked) await pack.configure({ locked: false });
+  if (pack.locked) await pack.configure({ locked: false });
+}
+
+/** Выполнить fn с временной разблокировкой пака и возвратом исходной блокировки. */
+export async function withUnlockedPack(pack, fn) {
+  if (!pack) return undefined;
+  const wasLocked = !!pack.locked;
+  if (wasLocked) await unlockSeedPack(pack);
+  try {
+    return await fn();
+  } finally {
+    if (wasLocked && !pack.locked) {
+      await pack.configure({ locked: true }).catch(e => console.warn(`Warhammer DBC | Re-lock ${pack.collection}:`, e));
+      _lockedPacksToRestore.delete(pack.collection);
+    }
+  }
+}
+
+async function _restoreTrackedLocks() {
+  if (!_lockedPacksToRestore.size) return;
+  const ids = [..._lockedPacksToRestore];
+  _lockedPacksToRestore.clear();
+  for (const id of ids) {
+    const p = globalThis.game?.packs?.get?.(id);
+    if (p && !p.locked) {
+      await p.configure({ locked: true }).catch(e => console.warn(`Warhammer DBC | Re-lock ${id}:`, e));
+    }
+  }
+}
+
+/** files — имена в module/constants/, по ним считается подпись сидера. */
+export function registerSeeder(id, files, run) { SEEDERS.push({ id, files, run }); }
+
+const fileUrl = f => foundry.utils.getRoute(`systems/${NS}/module/${f.includes("/") ? f : `constants/${f}`}`);
+async function etag(f, cache) {
+  if (cache?.has(f)) return cache.get(f);
+  const p = fetch(fileUrl(f), { method: "HEAD", cache: "no-store" })
+    .then(r => {
+      if (!r.ok) {
+        console.warn(`Warhammer DBC | Missing seeder watch file (${r.status}): ${f}`);
+        return "";
+      }
+      return r.headers.get("etag") || r.headers.get("last-modified") || String(r.headers.get("content-length") || "");
+    })
+    .catch(() => "");
+  if (cache) cache.set(f, p);
+  return p;
+}
+const SEED_CODE_FILES = [
+  "seed/libraries.mjs",
+  "seed/libraries/common.mjs",
+  "seed/libraries/items-core.mjs",
+  "seed/libraries/mods-talents.mjs",
+  "seed/libraries/nightlords-implants.mjs",
+  "seed/libraries/arsenal-equipment.mjs",
+  "seed/libraries/arsenal-powers.mjs",
+  "seed/libraries/actors.mjs"
+];
+/** Подпись = ETag'и библиотек сидера + самого кода заливки (дедуплицируем общие файлы в прогоне). */
+async function signature(seeder, cache) {
+  const files = [...new Set([...seeder.files, ...SEED_CODE_FILES])];
+  const tags = await Promise.all(files.map(f => etag(f, cache)));
+  return tags.join("|");
+}
+
+let _busy = false;
+let _libsPromise = null;
+/** Ленивая загрузка 117 КБ определений сидеров ТОЛЬКО у ГМа (игроки по Radmin VPN их не качают). */
+async function ensureSeedersLoaded() {
+  if (!_libsPromise) {
+    _libsPromise = import("./libraries.mjs").catch(err => { _libsPromise = null; throw err; });
+  }
+  return _libsPromise;
+}
+/**
+ * Прогон сидеров. force — без проверки подписей; sync — разрешить правки
+ * существующего; only — массив id. Возвращает число отработавших сидеров.
+ */
+export async function runSeeding({ force = false, sync = false, only = null, quiet = false } = {}) {
+  if (!game.user.isGM || _busy) return 0;
+  _busy = true;
+  await ensureSeedersLoaded();
+  const saved = foundry.utils.deepClone(game.settings.get(NS, "seedSignatures") || {});
+  const etagCache = new Map();
+  let ran = 0;
+  const t0 = performance.now();
+  let changed = 0;
+  try {
+    seedMode.sync = !!sync;
+    seedMode.changed = 0;
+    for (const s of SEEDERS) {
+      if (only && !only.includes(s.id)) continue;
+      const sig = await signature(s, etagCache);
+      if (!force && sig && saved[s.id] === sig) continue;
+      try {
+        await s.run();
+        saved[s.id] = sig;
+        ran++;
+      } catch (e) { console.error(`Warhammer DBC | Сидер «${s.id}»:`, e); }
+      // Уступаем цикл событий между сидерами, чтобы интерфейс не фризил.
+      await new Promise(r => setTimeout(r, 16));
+    }
+    changed = seedMode.changed;
+    // Записываем настройку мира только если что-то реально обновилось (иначе на каждый
+    // вход ГМа летит лишняя запись в БД и рассылка сокета всем клиентам).
+    if (ran > 0) await game.settings.set(NS, "seedSignatures", saved);
+  } finally {
+    seedMode.sync = false;
+    seedMode.changed = 0;
+    _busy = false;
+  }
+  // Раскладку по книгам гоняем только если реально добавили/синхронизировали записи,
+  // иначе она поднимает getDocuments() по всем 17 компендиумам впустую.
+  try {
+    if (ran && (sync || changed > 0)) {
+      try { const { organizeLibraries } = await import("./organize.mjs"); await organizeLibraries({ quiet: true }); }
+      catch (e) { console.error("Warhammer DBC | Раскладка по книгам:", e); }
+    }
+  } finally {
+    await _restoreTrackedLocks();
+  }
+  if (ran) {
+    console.log(`Warhammer DBC | Заливка библиотек: ${ran} сидер(ов), ${Math.round(performance.now() - t0)} мс${sync ? " (синхронизация)" : ""}.`);
+    if (!quiet) ui.notifications?.info(`Warhammer DBC: библиотеки ${sync ? "синхронизированы" : "обновлены"} (${ran}).`);
+  }
+  return ran;
+}
+
+export function seederIds() { return SEEDERS.map(s => s.id); }
+
+/** Ленивый статус всех 15 встроенных сидеров для окна настроек (только у ГМа). */
+export async function getSeederStatuses() {
+  if (!globalThis.game?.user?.isGM) return [];
+  await ensureSeedersLoaded();
+  const saved = game.settings.get(NS, "seedSignatures") || {};
+  return SEEDERS.map(s => ({ id: s.id, files: s.files, done: Boolean(saved[s.id]) }));
+}
+
+// ── Окно «Библиотеки компендиумов» (меню настроек) ─────────────────────────
+const { ApplicationV2 } = foundry.applications.api;
+class SeedMenu extends ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    id: "wh-seed-menu",
+    classes: ["warhammer-dbc", "dialog", "wh-seed-menu"],
+    window: { title: "Библиотеки компендиумов", icon: "fa-solid fa-books" },
+    position: { width: 480 }
+  };
+  async _renderHTML() {
+    await ensureSeedersLoaded();
+    const saved = game.settings.get(NS, "seedSignatures") || {};
+    const LABEL = {
+      chemistry: "Химия", gear: "Снаряжение", tools: "Инструменты", traits: "Черты",
+      "traits+mutations": "Черты рас, мутации и Дары", diseases: "Болезни", "armour-systems": "Системы силовой брони",
+      "armor-mods+weapon-mods": "Модификации брони и оружия", talents: "Таланты", implants: "Импланты",
+      arsenal: "Оружие, броня, щиты, боеприпасы, психосилы, техночудеса, корабли", vehicles: "Техника", bestiary: "Бестиарий", nightlords: "Повелители Ночи (Liber Noctis)",
+      "navigator-powers": "Силы Навигатора"
+    };
+    const rows = SEEDERS.map(s => `<li data-tooltip="${s.files.join(", ")}"><i class="fa-solid ${saved[s.id] ? "fa-circle-check" : "fa-circle-dot"}"></i> ${LABEL[s.id] || s.id}</li>`).join("");
+    return `<div class="dialog-content standard-form" style="display:flex;flex-direction:column;gap:10px;padding:4px 2px">
+      <p>Компендиумы — главный источник: правьте предметы прямо в Foundry, система их не перезапишет. При обновлении библиотек системы недостающее добавляется само.</p>
+      <ul style="list-style:none;margin:0;padding:0;font-size:12px;line-height:1.7">${rows}</ul>
+      <div class="dialog-buttons form-footer">
+        <button type="button" data-act="add"><i class="fa-solid fa-plus"></i>Добавить недостающее</button>
+        <button type="button" data-act="sync"><i class="fa-solid fa-rotate"></i>Синхронизировать…</button>
+        <button type="button" data-act="organize" data-tooltip="Верхний уровень каждого компендиума — книги: Корбук, Книга Трона, Liber Noctis, Книга Пустоты, Книга Аэльдари, Ответвления, Жабья Книга, DoomBC Machines"><i class="fa-solid fa-book-bookmark"></i>Разложить по книгам</button>
+      </div></div>`;
+  }
+  _replaceHTML(result, content) { content.innerHTML = result; }
+  _onRender() {
+    this.element.querySelector('[data-act="add"]')?.addEventListener("click", async () => {
+      await runSeeding({ force: true }); this.render();
+    });
+    this.element.querySelector('[data-act="organize"]')?.addEventListener("click", async () => {
+      const { organizeLibraries } = await import("./organize.mjs");
+      const r = await organizeLibraries();
+      if (!r.moved) ui.notifications.info("Библиотеки уже разложены по книгам.");
+    });
+    this.element.querySelector('[data-act="sync"]')?.addEventListener("click", async () => {
+      const ok = await foundry.applications.api.DialogV2.confirm({
+        window: { title: "Синхронизировать компендиумы?" },
+        content: "<p>Существующие записи компендиумов будут <b>перезаписаны</b> данными встроенных библиотек (статы, тексты, иконки, папки). Ваши правки в этих записях пропадут.</p>"
+      });
+      if (ok) { await runSeeding({ force: true, sync: true }); this.render(); }
+    });
+  }
+}
+
+Hooks.once("init", () => {
+  game.settings.register(NS, "seedSignatures", { scope: "world", config: false, type: Object, default: {} });
+  game.settings.registerMenu(NS, "seedMenu", {
+    name: "Библиотеки компендиумов",
+    label: "Открыть",
+    hint: "Добавить недостающие записи из встроенных библиотек или перезаписать существующие (синхронизация).",
+    icon: "fa-solid fa-books", type: SeedMenu, restricted: true
+  });
+});
+
+// Автозаливка: только активный ГМ, после отрисовки интерфейса.
+Hooks.once("ready", () => {
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, {
+    seed: runSeeding,
+    seederIds,
+    organizeLibraries: (o) => import("./organize.mjs").then(m => m.organizeLibraries(o)),
+    registerDerivedActorProvider,
+    DERIVED_ACTOR_PROVIDERS
+  });
+  if (!game.user.isGM || (game.users.activeGM && game.users.activeGM !== game.user)) return;
+  setTimeout(() => runSeeding(), 1500);
+  import("./organize.mjs").then(m => m.ensurePackFolders()).catch(e => console.warn("Warhammer DBC | Папки компендиумов:", e));
+});

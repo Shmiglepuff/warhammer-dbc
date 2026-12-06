@@ -1,0 +1,94 @@
+/* ═══════════════════════════════════════════════════════
+   Warhammer DBC — Контекстное меню
+═══════════════════════════════════════════════════════ */
+
+.wh-context-menu {
+  position: fixed;
+  z-index: 10000;
+  background: linear-gradient(180deg, var(--rt-plate-2, var(--c-0a1c12)), var(--rt-well, #070a08));
+  border: 1px solid var(--rt-rim, var(--c-2f9e6a));
+  border-radius: 3px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(255, 236, 188, 0.16);
+  min-width: 190px;
+  overflow: hidden;
+}
+
+.wh-ctx-head {
+  padding: 6px 12px;
+  font: 700 10.5px/1.2 var(--wf-data, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rt-rim-hi, #e6c983);
+  background: rgba(0, 0, 0, 0.42);
+  border-bottom: 1px solid var(--rt-line, rgba(var(--cr-2f9e6a), 0.35));
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wh-ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--rt-bone, var(--c-c6ffe0));
+  border-bottom: 1px solid var(--rt-line, rgba(var(--cr-2f9e6a), 0.25));
+  transition: background 0.12s, color 0.12s;
+  user-select: none;
+}
+.wh-ctx-item i { width: 14px; text-align: center; color: var(--rt-rim-hi, var(--c-4dffa6)); }
+
+.wh-ctx-item:last-child { border-bottom: none; }
+.wh-ctx-item:hover { background: color-mix(in srgb, var(--hw-crt, #4dffa6) 16%, transparent); color: var(--rt-title, #ffffff); }
+.wh-ctx-sep { height: 1px; background: var(--rt-line, rgba(var(--cr-2f9e6a), 0.4)); margin: 2px 0; padding: 0; }
+.wh-ctx-rename:hover { color: var(--c-6fe6ff); }
+.wh-ctx-delete i { color: #e87068; }
+.wh-ctx-delete:hover { background: rgba(160, 26, 26, 0.45); color: #ffb4ae; }
+
+/* ── Контекстные меню ядра Foundry — в едином стиле когитатора ── */
+#context-menu, .context-menu, nav#context-menu, menu#context-menu {
+  background: linear-gradient(180deg, var(--rt-plate-2, var(--c-0a1c12)), var(--rt-well, #070a08)) !important;
+  border: 1px solid var(--rt-rim, var(--c-2f9e6a)) !important;
+  color: var(--rt-bone, var(--c-c6ffe0)) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(255, 236, 188, 0.14) !important;
+}
+#context-menu .context-item, .context-menu .context-item,
+#context-menu li, .context-menu li,
+#context-menu .context-menu-item, .context-menu .context-menu-item {
+  color: var(--rt-bone, var(--c-c6ffe0)) !important;
+}
+#context-menu .context-item:hover, .context-menu .context-item:hover,
+#context-menu li:hover, .context-menu li:hover,
+#context-menu .context-menu-item:hover, .context-menu .context-menu-item:hover {
+  background: color-mix(in srgb, var(--hw-crt, #4dffa6) 16%, transparent) !important; color: var(--rt-title, #ffffff) !important;
+}
+#context-menu i, .context-menu i { color: var(--rt-rim-hi, var(--c-4dffa6)) !important; }
+
+/* ── Диалог переименования ── */
+.wh-rename-dialog .dialog-buttons { display: flex; gap: 8px; margin-top: 8px; }
+
+.wh-rename-dialog .dialog-button {
+  flex: 1;
+  padding: 5px;
+  font-family: var(--wf-engrave, "Book Antiqua", Palatino, serif);
+  font-size: 0.9em;
+  cursor: pointer;
+  border: 1px solid var(--wh-border);
+  border-radius: 3px;
+  background: var(--wh-parchment2);
+  color: var(--wh-text);
+  transition: background 0.15s;
+}
+
+.wh-rename-dialog .dialog-button:hover { background: var(--wh-input-bg); }
+
+.wh-rename-dialog .dialog-button[data-button="ok"] {
+  background: var(--wh-panel-dark);
+  color: var(--wh-text-light);
+  border-color: var(--wh-panel-dark);
+}
+
+.wh-rename-dialog .dialog-button[data-button="ok"]:hover { background: var(--wh-red); }

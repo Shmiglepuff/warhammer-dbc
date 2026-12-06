@@ -1,0 +1,110 @@
+// module/hooks/chat-abilities.mjs
+// Обработчики особых кнопок способностей и пси-реакций в карточках чата.
+
+import { rollPsyOpposed }          from "../combat/psy-opposed.mjs";
+import { evalTest, testOpts }      from "../helpers/test.mjs";
+import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { esc }                     from "../helpers/html.mjs";
+import { defenderActor }           from "./dataset.mjs";
+
+/** Привязывает обработчики Сус-ан Мембраны, Насмешки Над Жизнью и встречных пси-тестов. */
+export function bindChatAbilityHandlers(message, html) {
+  // Сус-ан Мембрана (стр. 487): W+30 — замедленная анимация вместо смерти.
+  html.querySelectorAll(".wh-susan-btn").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const ds = ev.currentTarget.dataset;
+      const actor = (ds.tokenId && canvas.tokens?.get(ds.tokenId)?.actor) || game.actors.get(ds.actorId);
+      if (!actor) return;
+      if (!actor.isOwner) return ui.notifications.warn("Бросок делает владелец персонажа или ГМ.");
+      const thr  = (actor.system.characteristics?.wp?.total ?? 0) + 30;
+      const roll = await new Roll("1d100").evaluate();
+      const r    = evalTest(roll.total, thr, testOpts(actor, "wp"));
+      if (r.success) await actor.update({ "system.conditions.unconscious": true });
+      btn.disabled = true;
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
+        content: `<div class="wh-roll-result"><div class="roll-header">Сус-ан Мембрана — ${esc(actor.name)}</div>
+          <div class="roll-threshold">W+30: порог <b>${thr}</b>, бросок <b>${roll.total}</b></div>
+          <div class="roll-outcome">${r.success
+            ? `<span class="roll-success">Замедленная анимация</span> — без сознания и Беспомощен. Диагноз −60 (For.Lore (Astartes Implants) снимает); вывод — апотекарион, Medicae−40, 12−Успехи ч (мин. 3).`
+            : `<span class="roll-failure">Мембрана не сработала</span> — смерть.`}</div></div>`
+      }, chatMode()));
+    });
+  });
+
+  // Насмешка Над Жизнью (Нургл, Книга Хаоса): раз в Раунд при падении < 0 Ран — T+10 → остаться на 0 Ран.
+  html.querySelectorAll(".wh-mockery-btn").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const ds = ev.currentTarget.dataset;
+      const actor = (ds.tokenId && canvas.tokens?.get(ds.tokenId)?.actor) || game.actors.get(ds.actorId);
+      if (!actor) return;
+      if (!actor.isOwner) return ui.notifications.warn("Бросок делает владелец демона или ГМ.");
+      const thr  = (actor.system.characteristics?.t?.total ?? 0) + 10;
+      const roll = await new Roll("1d100").evaluate();
+      const r    = evalTest(roll.total, thr, testOpts(actor, "t"));
+      if (r.success) await actor.update({ "system.wounds.value": 0, "system.wounds.critical": 0 });
+      btn.disabled = true;
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
+        content: `<div class="wh-roll-result"><div class="roll-header">☣️ Насмешка Над Жизнью — ${esc(actor.name)}</div>
+          <div class="roll-threshold">T+10: порог <b>${thr}</b>, бросок <b>${roll.total}</b></div>
+          <div class="roll-outcome">${r.success
+            ? `<span class="roll-success">Успех (${r.deg} СУ)!</span> Отрицательные Раны отменены — демон остаётся на <b>0</b> Ранах.`
+            : `<span class="roll-failure">Провал (${r.deg} СП)</span> — критический урон остаётся в силе.`}</div></div>`
+      }, chatMode()));
+    });
+  });
+
+  // Встречный тест цели против психосилы (стр. 25)
+  html.querySelectorAll(".wh-psy-oppose-btn").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      await rollPsyOpposed(ev.currentTarget.dataset);
+    });
+  });
+
+  // Реакция «Вмешательство» против манифестации психосилы (Жабья Книга Псайкеров).
+  html.querySelectorAll(".wh-psy-interfere-btn").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const actor = defenderActor(message);
+      if (!actor) return ui.notifications.warn("⚠️ Выберите токен персонажа, выполняющего Вмешательство.");
+      const ds = ev.currentTarget.dataset;
+      const casterDeg = parseInt(ds.casterDeg || "0") || 0;
+      const pName = ds.powerName || "психосила";
+      const tals = new Set((actor.items || []).filter(i => i.type === "talent").map(i => i.name.toLowerCase()));
+      const hasStop = [...tals].some(n => n.includes("stop grumbling") || n.includes("не бухти"));
+      const hasWits = [...tals].some(n => n.includes("battle of the wits") || n.includes("битва умов"));
+      const hasCntr = [...tals].some(n => n.includes("countermeasure") || n.includes("контрмера"));
+      const pr = Number(actor.system.psyker?.currentRating) || 0;
+      if (pr <= 0 && !hasStop) {
+        return ui.notifications.warn(`${actor.name}: для Вмешательства нужен Пси-Рейтинг > 0 или талант «Stop Grumbling! / Не Бухти!».`);
+      }
+      const statKey = (pr <= 0 && hasStop) ? "ws" : "wp";
+      const base = Number(actor.system.characteristics?.[statKey]?.total) || 0;
+      const thr = base + (statKey === "wp" ? pr * 5 : 0);
+      const r = await new Roll("1d100").evaluate();
+      const res = evalTest(r.total, thr, testOpts(actor, statKey));
+      const removed = res.success ? res.deg : 0;
+      const left = Math.max(0, casterDeg - removed);
+      const notes = [];
+      if (hasStop && pr <= 0) notes.push("Не Бухти! (через WS, без Пси-Рейтинга)");
+      if (hasWits) notes.push("Битва Умов (без рукопашной атаки)");
+      if (hasCntr) notes.push("Контрмера (можно совместить с Пси-Капюшоном за ту же Реакцию)");
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        content: `<div class="wh-roll-result">
+          <div class="roll-header">⚔️ Вмешательство — ${esc(actor.name)} → ${esc(pName)}</div>
+          <div class="roll-threshold">${statKey.toUpperCase()} <b>${base}</b>${statKey === "wp" ? ` + 5×тPR(${pr})` : ""} → порог <b>${thr}</b> · 1d100: <b>${r.total}</b></div>
+          <div class="roll-outcome">${res.success
+            ? `<span class="roll-success">Снято ${removed} СУ → у манифестации осталось <b>${left}</b>${left === 0 ? " (СИЛА СОРВАНА!)" : ""}</span>`
+            : `<span class="roll-failure">Провал (${res.deg} СП) — манифестация не нарушена (осталось ${casterDeg} СУ).</span>`}</div>
+          ${notes.length ? `<div class="dmg-tb-note">${notes.join(" · ")}</div>` : ""}
+        </div>`,
+        rolls: [r], sound: CONFIG.sounds.dice
+      }, chatMode()));
+    });
+  });
+}

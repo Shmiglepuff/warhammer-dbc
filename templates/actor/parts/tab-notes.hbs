@@ -1,0 +1,185 @@
+<div class="tab notes-cog" data-tab="notes" data-group="primary">
+
+  {{!-- Телосложение задаёт набор PNG-масок фигуры на вкладке «ТЕЛО». --}}
+  <div class="notes-section-panel body-type-panel">
+    <div class="panel-title">ТЕЛОСЛОЖЕНИЕ</div>
+    <div class="body-type-grid">
+      {{#each bodyTypes as |b|}}
+      <label class="body-type-opt {{#if b.selected}}sel{{/if}}">
+        <input type="radio" name="system.bodyType" value="{{b.key}}" {{#if b.selected}}checked{{/if}}/>
+        <span class="body-type-name">{{b.label}}</span>
+      </label>
+      {{/each}}
+    </div>
+    <div class="body-type-note">Определяет силуэт на вкладке «ТЕЛО» и в Хирургиконе. «Другое» использует
+      нейтральный набор — отдельной графики под него нет.</div>
+  </div>
+  {{#if showPatronPicker}}
+  <div class="notes-section-panel chaos-patron-panel">
+    <div class="panel-title">ПОКРОВИТЕЛЬ ХАОСА</div>
+    <div class="chaos-patron-grid">
+      {{#each chaosPatrons as |p|}}
+      <label class="chaos-patron-opt {{#if p.selected}}sel{{/if}}" data-tooltip="{{p.label}}" style="--pg:{{p.color}};--pgs:{{p.gc2}};--pgl:{{p.glow}}">
+        <input type="radio" name="system.patronGod" value="{{p.key}}" {{#if p.selected}}checked{{/if}}/>
+        <span class="chaos-patron-crest"><img src="{{p.crest}}" alt="" loading="lazy"/></span>
+        <span class="chaos-patron-name">{{p.label}}</span>
+      </label>
+      {{/each}}
+    </div>
+    <div class="chaos-patron-note">Выбор Бога окрашивает лист и определяет преимущество/недостаток Очков Бесчестия (корбук 438).</div>
+    {{#if canRedeem}}<div class="loy-actions"><button type="button" class="loy-redeem" data-tooltip="Искупление и возвращение к Трону (Книга Трона, гл. VII; Порча не выше 60)"><i class="fa-solid fa-dove"></i> Искупление</button></div>{{/if}}
+  </div>
+  {{/if}}
+  {{#if showVirtuePicker}}
+  <div class="notes-section-panel chaos-patron-panel loyal-virtue-panel">
+    <div class="panel-title">ДОБРОДЕТЕЛЬ ИМПЕРАТОРА</div>
+    <div class="chaos-patron-grid">
+      {{#each loyalVirtues as |v|}}
+      <label class="chaos-patron-opt {{#if v.selected}}sel{{/if}}" data-tooltip="{{v.label}} — отражение: {{v.mirror}}. {{v.focus}}" style="--pg:{{v.color}};--pgs:{{v.gc2}};--pgl:{{v.glow}}">
+        <input type="radio" name="system.virtue" value="{{v.key}}" {{#if v.selected}}checked{{/if}}/>
+        <span class="chaos-patron-crest"><img src="{{v.crest}}" alt="" loading="lazy"/></span>
+        <span class="chaos-patron-name">{{v.label}}</span>
+      </label>
+      {{/each}}
+    </div>
+    <div class="chaos-patron-note">{{#if loyalVirtue}}<b>{{loyalVirtue.label}}</b> (отражение: {{loyalVirtue.mirror}}). {{loyalVirtue.focus}}<br/>Очки Судьбы: {{loyalVirtue.fate}}{{else}}Добродетель не выбрана. Она определяет Знамения, Прегрешения и траты Очков Судьбы (Книга Трона, глава I).{{/if}}</div>
+    <div class="loy-row">
+      <div class="loy-mindset"><span class="loy-k">Мировоззрение</span>
+        {{#each loyalMindsets as |m|}}<label class="loy-chip {{#if m.selected}}on{{/if}}" data-tooltip="{{m.text}}"><input type="radio" name="system.loyalMindset" value="{{m.key}}" {{#if m.selected}}checked{{/if}}/>{{m.label}}</label>{{/each}}
+      </div>
+      <label class="loy-origin"><span class="loy-k">Происхождение</span>
+        <select name="system.loyalOrigin"><option value="">—</option>{{#each loyalOrigins as |o|}}<option value="{{o.name}}" {{#if o.selected}}selected{{/if}}>{{o.roll}}. {{o.name}}</option>{{/each}}</select>
+      </label>
+    </div>
+    {{#if loyalAffil}}
+    <div class="loy-row"><label class="loy-origin"><span class="loy-k">{{loyalAffil.label}}</span>
+      <select class="loy-affil" data-kind="{{loyalAffil.kind}}"><option value="">—</option>{{#each loyalAffil.options as |o|}}<option value="{{o.name}}" {{#if o.selected}}selected{{/if}}>{{o.name}}</option>{{/each}}</select></label></div>
+    {{#if loyalAffil.entry}}<div class="loy-origin-text"><b>{{loyalAffil.entry.feature}}.</b> {{loyalAffil.entry.text}}{{#if loyalAffil.entry.friendly}} <em>Дружественны: {{loyalAffil.entry.friendly}}</em>{{/if}}</div>{{/if}}
+    {{/if}}
+    {{#if loyalOrigin}}<div class="loy-origin-text"><b>{{loyalOrigin.feature}}.</b> {{loyalOrigin.text}} <em>({{loyalOrigin.modsText}})</em></div>{{/if}}
+    {{#if godProperty}}
+    <div class="loy-claim" data-tooltip="Книга Трона, гл. II: +1 за Порчу, Ярость/болезнь/излишество/Феномен, Прегрешение Добродетели-отражения; +2 за встречу с демоном Бога. −1d5 Экзорцизм, −1 исповедь в месяц.">
+      <span class="loy-k">Собственность Бога · {{godProperty.god}}</span>
+      <span class="loy-pips">{{#each godProperty.pips as |p|}}<i class="{{#if p.on}}on{{/if}}" data-claim-set="{{p.n}}"></i>{{/each}}</span><b>{{godProperty.claim}}</b>
+      <button type="button" class="loy-claim-dec" data-tooltip="−1 Притязание"><i class="fa-solid fa-minus"></i></button>
+      <button type="button" class="loy-claim-inc" data-tooltip="+1 Притязание"><i class="fa-solid fa-plus"></i></button>
+      <button type="button" class="loy-trial" data-tooltip="Испытание: 1d10 ≤ Притязания — «Тирания Бога»"><i class="wh-gi gi-d10"></i> Испытание</button>
+    </div>
+    {{/if}}
+    <div class="loy-signs" data-tooltip="Книга Трона, гл. VII «Порча среди Чистых». Порча сейчас: {{loyalCor}}">
+      <div class="loy-signs-title">ЗНАКИ СКВЕРНЫ <small>Порча {{loyalCor}}</small></div>
+      {{#each loyalSigns as |s|}}<div class="loy-sign {{#if s.on}}on{{/if}}"><b>{{s.cor}}+</b><span><em>{{s.name}}</em> {{s.text}}</span></div>{{/each}}
+    </div>
+    {{#if saint}}
+    <div class="loy-saint {{#if saint.isSaint}}is-saint{{/if}} {{#if saint.dimmed}}dimmed{{/if}}">
+      <div class="loy-signs-title">СВЯТОСТЬ <small>Чудес Веры: {{saint.miracles}}</small>
+        {{#if isGM}}<span class="loy-saint-cnt"><a class="loy-saint-mir" data-d="-1" data-tooltip="−1 Чудо при свидетелях"><i class="fa-solid fa-minus"></i></a><a class="loy-saint-mir" data-d="1" data-tooltip="+1 Чудо при свидетелях"><i class="fa-solid fa-plus"></i></a></span>{{/if}}</div>
+      <div class="loy-saint-steps">{{#each saint.steps as |s|}}<div class="loy-saint-step {{#if s.on}}on{{/if}} {{#if s.next}}next{{/if}}" data-tooltip="{{s.cond}}. {{s.fx}}"><i class="wh-gi gi-sun"></i><b>{{s.name}}</b></div>{{/each}}</div>
+      {{#if saint.next}}<div class="loy-saint-checks"><span class="loy-k">К ступени «{{saint.next.name}}»</span>{{#each saint.checks as |c|}}<span class="loy-saint-chk {{#if c.ok}}ok{{/if}}"><i class="{{c.icon}}"></i>{{c.text}}</span>{{/each}}</div>{{/if}}
+      {{#if saint.dimmed}}<div class="loy-saint-dim">Порча на Святом: Святая Природа и Сосуд Императора не действуют, пока он не очистится.</div>{{/if}}
+      {{#if isGM}}<div class="loy-actions">
+        {{#if saint.next}}<button type="button" class="loy-saint-adv"><i class="wh-gi gi-sunbeams"></i> {{saint.advLabel}}</button>{{/if}}
+        {{#if saint.isSaint}}<button type="button" class="loy-saint-ret" data-tooltip="Неугасимый: Святой погиб — возвращение через 1d10 дней, −1d10 Влияния"><i class="wh-gi gi-angel-wings"></i> Возвращение</button>
+        <button type="button" class="loy-saint-hunt" data-tooltip="Бремя Святости: раз в сессию 1d10, на 1–3 по следу идёт Высший Демон или культ"><i class="wh-gi gi-d10"></i> След в Варпе</button>{{/if}}
+      </div>{{/if}}
+    </div>
+    {{/if}}
+    <div class="loy-actions">
+      <button type="button" class="loy-purify" data-tooltip="Очищение (Книга Трона, гл. VI–VII): Покаяние, Экзорцизм или Святыня — смыть Порчу и ослабить Притязание"><i class="wh-gi gi-chalice-drops"></i> Очищение</button>
+      <button type="button" class="loy-sin" data-tooltip="Прегрешение против Добродетели / Веры (Книга Трона, гл. I): −1 Очко Судьбы, без очков — 1 Порча"><i class="wh-gi gi-scales"></i> Прегрешение</button>
+      {{#if isGM}}<button type="button" class="loy-omen" data-tooltip="Даровать Знамение Добродетели (ГМ, гл. I): Unnatural-бонусы и таланты"><i class="wh-gi gi-sun"></i> Знамение</button>{{/if}}
+      <button type="button" class="loy-fall" data-tooltip="Падение к Богу-отражению Добродетели или Богу-хозяину (Книга Трона, гл. VII)"><i class="wh-gi gi-death-skull"></i> Падение</button>
+    </div>
+  </div>
+  {{/if}}
+  {{#if isAstartes}}
+  <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">ПРОИСХОЖДЕНИЕ И ЛЕГИОН (АСТАРТЕС)</div>
+    <div class="origin-grid">
+      <div class="origin-row"> <label class="origin-label">Легион (геносемя)</label> <select name="system.geneSeed.legion" class="origin-select">{{{legionOptions}}}</select> </div>
+      <div class="origin-row"> <label class="origin-label">Орден / Банда</label> <select name="system.geneSeed.chapter" class="origin-select">{{{chapterOptions}}}</select> </div>
+      <div class="origin-row"> <label class="origin-label" data-tooltip="Геносемя ты сохраняешь, а культуру можно перенять у другого легиона (напр. Повелитель Ночи в Чёрном Легионе). .">Культура (легион)</label> <select name="system.geneSeed.cultureLegion" class="origin-select">{{{cultureLegionOptions}}}</select> </div>
+      {{#if hasCultureOverride}}<div class="origin-row"> <label class="origin-label">Культура (орден)</label> <select name="system.geneSeed.cultureChapter" class="origin-select">{{{cultureChapterOptions}}}</select> </div>{{/if}}
+      {{#if selectedLegion}}<div class="origin-row"> <button type="button" class="legion-apply-btn" data-tooltip="Создать Черты «Геносемя/Культура/Проклятье» легиона (с авто-эффектами, где есть числовые бонусы)">Применить легион/орден</button> </div>{{/if}}
+      {{#if selectedLegion}}
+      <div class="origin-info legion-info">
+        <div class="legion-info-title">{{selectedLegion.num}} — {{selectedLegion.name}}{{#if selectedChapter}} · {{selectedChapter.name}}{{/if}}</div>
+        {{#if selectedChapter}}
+        <div class="legion-block"><span class="legion-block-key">Геносемя:</span> {{selectedChapter.geneseed}}</div>
+        {{#if resolvedCulture}}<div class="legion-block"><span class="legion-block-key">Культура ({{resolvedCulture.name}}):</span> {{resolvedCulture.culture}}</div>{{else}}<div class="legion-block"><span class="legion-block-key">Культура:</span> {{selectedChapter.culture}}</div>{{/if}}
+        <div class="legion-block legion-curse"><span class="legion-block-key">Проклятье:</span> {{selectedChapter.curse}}</div>
+        <div class="legion-block legion-parent"><span class="legion-block-key">Легион-основатель ({{selectedLegion.name}}):</span> Геносемя — {{selectedLegion.geneseed}} Культура — {{selectedLegion.culture}} Проклятье — {{selectedLegion.curse}}</div>
+        {{else}}
+        <div class="legion-block"><span class="legion-block-key">Геносемя:</span> {{selectedLegion.geneseed}}</div>
+        {{#if resolvedCulture}}<div class="legion-block"><span class="legion-block-key">Культура ({{resolvedCulture.name}}):</span> {{resolvedCulture.culture}}</div>{{else}}<div class="legion-block"><span class="legion-block-key">Культура:</span> {{selectedLegion.culture}}</div>{{/if}}
+        <div class="legion-block legion-curse"><span class="legion-block-key">Проклятье:</span> {{selectedLegion.curse}}</div>
+        {{/if}}
+      </div>
+      {{/if}}
+    </div>
+    <div class="gene-seed-hint">Выберите Легион — его мутации Геносемени, Культура и Проклятье показываются как справка (применяйте эффекты вручную/через Черты). Орден/Банда могут отличаться от легиона геносемени. Числовые бонусы расы применяются кнопкой «Применить расовые бонусы» на вкладке СПОСОБНОСТИ.</div>
+  </div> {{/if}}
+  {{#if showWorldOrigin}}
+  <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">ПРОИСХОЖДЕНИЕ (АЭЛЬДАРИ)</div>
+    <div class="origin-grid"> <div class="origin-row"> <label class="origin-label">Мир-Корабль</label> <select name="system.world" class="origin-select">{{{worldOptions}}}</select> </div>
+      {{#if selectedWorld}}<div class="origin-info"> <div class="origin-chars">{{selectedWorld.chars}}</div> <div class="origin-special">{{selectedWorld.special}}</div> </div>{{/if}}
+      <div class="origin-row"> <label class="origin-label">Корсарская Банда</label> <select name="system.band" class="origin-select">{{{bandOptions}}}</select> </div>
+      {{#if selectedBand}}<div class="origin-info"> <div class="origin-chars">{{selectedBand.chars}}</div> <div class="origin-special">{{selectedBand.special}}</div> </div>{{/if}}
+    </div>
+    <div class="gene-seed-hint">Модификаторы характеристик применяются в Базу при создании персонажа (вручную). Особенность — справка для отыгрыша.</div>
+  </div> {{/if}}
+  {{#if isDrukhari}}
+  <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">ПРОИСХОЖДЕНИЕ (ДРУКХАРИ)</div>
+    <div class="origin-grid"> <div class="origin-row"> <label class="origin-label">Кабал / Культ / Ковен</label> <select name="system.drukhariFaction" class="origin-select">{{{drukhariFactionOptions}}}</select> </div>
+      {{#if selectedDrukhariFaction}}<div class="origin-info"> <div class="origin-chars">{{selectedDrukhariFaction.chars}}</div> <div class="origin-special">{{selectedDrukhariFaction.special}}</div> </div>{{/if}}
+      <div class="origin-row"> <label class="origin-label">Район Комморага</label> <select name="system.drukhariDistrict" class="origin-select">{{{drukhariDistrictOptions}}}</select> </div>
+      {{#if selectedDrukhariDistrict}}<div class="origin-info"> <div class="origin-chars">{{selectedDrukhariDistrict.chars}}</div> <div class="origin-special">{{selectedDrukhariDistrict.special}}</div> </div>{{/if}}
+    </div>
+    <div class="gene-seed-hint">Выберите ОДНО из: Кабал, Культ Ведьм или Ковен Гемункулов — и отдельно Район Комморага (берётся вместе с фракцией). Модификаторы характеристик применяются в Базу при создании (вручную); особенность — справка.</div>
+  </div> {{/if}}
+  {{#if isHarlequin}}
+  <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">МАСКА (АРЛЕКИН)</div>
+    <div class="origin-grid"> <div class="origin-row"> <label class="origin-label">Маска (труппа)</label> <select name="system.harlequinMasque" class="origin-select">{{{masqueOptions}}}</select> </div>
+      {{#if selectedMasque}}<div class="origin-info"> <div class="origin-chars">{{selectedMasque.chars}}</div> <div class="origin-special">{{selectedMasque.special}}</div> </div>{{/if}}
+    </div>
+    <div class="gene-seed-hint">Маска (труппа) определяет бонусы характеристик и особый эффект. Бонусы характеристик применяются в Базу вручную при создании; особенность — справка. Это не то же, что Мириада Масок (Света/Сумерек/Ночи) из Черты «Myriad Masks».</div>
+  </div> {{/if}}
+
+  <div class="notes-section-panel"> <div class="panel-title">БИОГРАФИЯ</div> <div class="bio-grid"> <label>Пол<input type="text" name="system.bio.gender" value="{{system.bio.gender}}"/></label> <label>Возраст<input type="number" name="system.bio.age" value="{{system.bio.age}}"/></label> <label>Рост<input type="text" name="system.bio.height" value="{{system.bio.height}}"/></label> <label>Сложение<input type="text" name="system.bio.build" value="{{system.bio.build}}"/></label> <label>Волосы<input type="text" name="system.bio.hair" value="{{system.bio.hair}}"/></label> </div> </div> <div class="notes-section-panel"> <div class="panel-title">СТРЕМЛЕНИЯ <span class="aspir-hint">// до 3 из Гордости / Мотивации / Позора</span>
+      <button type="button" class="aspir-add-btn" data-tooltip="Добавить стремление (до 3)">＋</button> </div>
+    <table class="items-table aspir-table"> <tbody>
+      {{#each aspirations as |a|}}
+      <tr class="aspir-row" data-index="{{a.idx}}">
+        <td class="aspir-sel-cell">
+          {{#if a.custom}}
+          <div class="aspir-custom"><input type="text" class="aspir-custom-name" data-index="{{a.idx}}" value="{{a.name}}" placeholder="Своё стремление"/><input type="text" class="aspir-custom-mods" data-index="{{a.idx}}" value="{{a.mods}}" placeholder="Модификаторы (+5 F, −5 W…)"/></div>
+          {{else}}
+          <select class="aspir-select" data-index="{{a.idx}}"> <option value="">— выбрать —</option>
+            {{#each ../aspirationGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.entries as |e|}}<option value="{{e.id}}" {{#if (eq e.id a.id)}}selected{{/if}}>{{e.name}} ({{e.mods}})</option>{{/each}}</optgroup>{{/each}}
+            <option value="__custom__">Своё…</option>
+          </select>
+          {{/if}}
+        </td>
+        <td class="aspir-mods-cell">{{a.mods}}</td>
+        <td class="aspir-del-cell"><button type="button" class="aspir-remove" data-index="{{a.idx}}" data-tooltip="Удалить">✕</button></td>
+      </tr>
+      {{/each}}
+      {{#unless aspirations.length}}<tr class="items-empty"><td colspan="3"><em>Выбери до 3 стремлений кнопкой ＋</em></td></tr>{{/unless}}
+    </tbody> </table>
+    <div class="gene-seed-hint" style="padding:3px 4px 0;">Модификаторы — справка (к Базе вручную; часто «или»/«по выбору»). «Своё…» — свой вариант.</div>
+  </div><div class="notes-section-panel"> <div class="panel-title">ЗАПИСИ</div> <textarea name="system.notes" class="notes-textarea" placeholder="Записи...">{{system.notes}}</textarea> </div>
+  <div class="notes-section-panel"> <div class="panel-title">СТАТУС</div>
+    <div class="status-checks">
+      {{#if (eq actor.type "character")}}<label class="checkbox-label"> <input type="checkbox" name="system.isPsyker" {{#if system.isPsyker}}checked{{/if}}/> <span>Пси-Пробуждение</span> </label>{{/if}}{{!-- у демонов чекбокс в шапке: два одноимённых поля писали массив --}}
+      <label class="checkbox-label"> <input type="checkbox" name="system.craftAvailable" {{#if system.craftAvailable}}checked{{/if}}/> <span>Доступен для крафта</span> </label>
+      <label class="checkbox-label" data-tooltip="Маловажный NPC (рядовой солдат и т.п.) не наносит Экстремальный Урон, если оружие не Extreme и нет Командного Присутствия (стр. 34)."> <input type="checkbox" name="system.minorNpc" {{#if system.minorNpc}}checked{{/if}}/> <span>Маловажный NPC</span> </label>
+      {{#unless isAeldari}}
+      <label class="checkbox-label"> <input type="checkbox" name="system.isTechpriest" {{#if system.isTechpriest}}checked{{/if}}/> <span>Техножрец</span> </label>
+      <label class="checkbox-label"> <input type="checkbox" name="system.isRogueTrader" {{#if system.isRogueTrader}}checked{{/if}}/> <span>Вольный торговец</span> </label>
+      {{/unless}}
+      {{#if isHeretic}}
+      <label class="checkbox-label checkbox-possessed" data-tooltip="Двойной Дух: в теле еретика живёт низший демон. Открывает вкладку ОДЕРЖИМОСТЬ."> <input type="checkbox" name="system.possessed" {{#if system.possessed}}checked{{/if}}/> <span>Одержимый</span> </label>
+      {{/if}}
+    </div>
+    {{#if isHeretic}}<div class="gene-seed-hint">«Одержимый» — архетип Двойного Духа (Cor→демоническая сила): открывает вкладку ОДЕРЖИМОСТЬ рядом с ТЕЛО.</div>{{/if}}
+    {{#unless isAeldari}}<div class="gene-seed-hint">«Вольный торговец» добавляет характеристику «Фактор Прибыли» (под Влиянием на вкладке ПОКАЗАТЕЛИ).</div>{{/unless}}
+  </div> </div>{{!-- /tab notes --}}

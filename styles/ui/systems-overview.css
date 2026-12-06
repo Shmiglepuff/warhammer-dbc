@@ -1,0 +1,321 @@
+/* ═══════════════════════════════════════════════════════
+   Обзор звёздных систем + Протекторат (когитатор)
+═══════════════════════════════════════════════════════ */
+
+.wh-systems-overview .window-content { background: var(--u-bg, var(--c-06120c)); color: var(--u-text, var(--c-c6ffe0)); padding: 0; position: relative; min-height: 0; overflow: hidden; }
+
+.wh-so { position: absolute; inset: 0; min-height: 0; display: flex; flex-direction: column; }
+
+.wh-so-tabs {
+  display: flex; gap: 0; border-bottom: 1px solid var(--c-2f9e6a); flex: 0 0 auto;
+}
+.wh-so-tabs .item {
+  flex: 1; text-align: center; padding: 8px 10px; cursor: pointer;
+  color: var(--c-7fe0a8); font-weight: bold; letter-spacing: 0.1em; font-size: 0.86em;
+  border-right: 1px solid rgba(var(--cr-2f9e6a), 0.3);
+}
+.wh-so-tabs .item:last-child { border-right: none; }
+.wh-so-tabs .item.active {
+  color: var(--c-04100a); background: var(--c-2f9e6a); text-shadow: none;
+}
+.wh-so-tabs .item:hover:not(.active) { color: var(--c-4dffa6); }
+
+.wh-so-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 12px; }
+.wh-so-body .tab { display: none; }
+.wh-so-body .tab.active { display: block; }
+
+/* Таблицы */
+.wh-so-table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+.wh-so-table thead th {
+  text-align: left; padding: 5px 8px; color: var(--c-9af2c4); font-size: 0.82em;
+  letter-spacing: 0.06em; border-bottom: 1px solid var(--c-2f9e6a); background: rgba(var(--cr-0f3a26), 0.5);
+}
+.wh-so-table td { padding: 5px 8px; border-bottom: 1px solid rgba(var(--cr-2f9e6a), 0.18); }
+.wh-so-table tr:hover td { background: rgba(var(--cr-4dffa6), 0.06); }
+.wh-so-c { text-align: center; }
+.wh-so-name a { color: var(--c-d8ffe8); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.wh-so-name a:hover { color: var(--c-4dffa6); text-shadow: 0 0 6px rgba(var(--cr-4dffa6), 0.5); }
+.wh-so-ico { width: 22px; height: 22px; border: 1px solid var(--c-2f9e6a); border-radius: 3px; background: var(--c-0a1c12); }
+
+/* Бейджи */
+.wh-so-badge {
+  display: inline-block; font-size: 0.74em; padding: 1px 6px; border-radius: 8px;
+  border: 1px solid; margin: 0 2px; letter-spacing: 0.03em;
+}
+.wh-so-known   { color: var(--c-bdffdd); border-color: var(--c-2f9e6a); background: rgba(var(--cr-2f9e6a), 0.15); }
+.wh-so-unknown { color: var(--c-8a8a8a); border-color: var(--c-4a4a4a); background: rgba(var(--cr-505050), 0.12); }
+.wh-so-prot    { color: var(--c-ffd98a); border-color: var(--c-b8932e); background: rgba(var(--cr-b8932e), 0.15); }
+
+/* Кнопки действий */
+.wh-so-actions { white-space: nowrap; }
+.wh-so-actions button, .wh-so-add-btn {
+  background: var(--c-0e2a1c); color: var(--c-d8ffe8); border: 1px solid var(--c-2f9e6a); border-radius: 3px;
+  padding: 3px 12px; margin: 0; cursor: pointer; font-size: 0.82em; font-weight: bold;
+  width: auto; height: auto; min-height: 0; flex: 0 0 auto; line-height: 1.3;   /* компактно: не растягиваться на всю ширину */
+}
+.wh-so-actions button:hover, .wh-so-add-btn:hover { background: var(--c-15492f); box-shadow: 0 0 6px rgba(var(--cr-4dffa6), 0.4); }
+.wh-so-actions button:disabled { opacity: 0.4; cursor: default; }
+.wh-so-danger { color: #ff8a8a !important; border-color: var(--c-b8453a) !important; }
+
+/* Панели протектората */
+.wh-so-panel {
+  margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--c-1f6f4a); border-radius: 5px;
+  background: rgba(var(--cr-0a1c12), 0.6);
+}
+.wh-so-panel-title {
+  font-size: 0.74em; letter-spacing: 0.14em; color: var(--c-7fe0a8); font-weight: bold;
+  margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid rgba(var(--cr-2f9e6a), 0.35);
+}
+.wh-so-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wh-so-add label { color: var(--c-9af2c4); font-size: 0.86em; }
+.wh-so-add-select {
+  background: var(--c-0c2418); color: var(--c-d8ffe8); border: 1px solid var(--c-2f9e6a); border-radius: 3px; padding: 3px 6px; min-width: 180px;
+}
+.wh-so-dim { color: var(--c-7a9a8a); font-style: italic; }
+
+.wh-so-capital-row td { background: rgba(var(--cr-b8932e), 0.08); }
+.wh-so-capital-mark { color: var(--c-ffd24d); }
+
+/* Ресурсы */
+.wh-so-res-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.wh-so-res {
+  display: flex; align-items: center; gap: 7px; padding: 5px 9px;
+  border: 1px solid var(--c-1f6f4a); border-left: 3px solid var(--c-2f9e6a); border-radius: 4px; background: rgba(var(--cr-0f3a26), 0.4);
+}
+.wh-so-res-raw         { border-left-color: var(--c-4dffa6); }
+.wh-so-res-manufactured{ border-left-color: var(--c-5ab0ff); }
+.wh-so-res-special     { border-left-color: var(--c-c06fff); }
+.wh-so-res-ico { width: 20px; height: 20px; }
+.wh-so-res-lbl { flex: 1; color: var(--c-c6ffe0); font-size: 0.86em; }
+.wh-so-res-val { font-weight: bold; color: var(--c-eafff4); font-size: 1.05em; }
+
+.wh-so-empty { color: var(--c-7fbf9f); font-style: italic; padding: 14px; text-align: center; }
+.wh-so-note { margin-top: 8px; font-size: 0.78em; color: var(--c-7fbf9f); line-height: 1.4; font-style: italic; }
+
+/* Династии */
+.wh-so-dyn-input, .wh-so-dynlist-input {
+  background: var(--c-0c2418); color: var(--c-d8ffe8); border: 1px solid var(--c-2f9e6a); border-radius: 3px; padding: 3px 7px; min-width: 200px;
+}
+.wh-so-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.wh-so-chip {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 0.84em; color: var(--c-ffd98a);
+  border: 1px solid var(--c-b8932e); background: rgba(var(--cr-b8932e), 0.12); border-radius: 10px; padding: 1px 8px;
+}
+.wh-so-chip a { color: #ff8a8a; cursor: pointer; font-weight: bold; }
+
+/* Дерево система → планеты */
+.wh-so-sys { margin-bottom: 8px; border: 1px solid rgba(var(--cr-2f9e6a), 0.35); border-radius: 4px; overflow: hidden; }
+.wh-so-sys-capital { border-color: var(--c-b8932e); }
+.wh-so-sys-head {
+  display: flex; align-items: center; gap: 8px; padding: 5px 9px;
+  background: rgba(var(--cr-0f3a26), 0.55); border-bottom: 1px solid rgba(var(--cr-2f9e6a), 0.25);
+}
+.wh-so-sys-name { color: var(--c-d8ffe8); font-weight: bold; cursor: pointer; }
+.wh-so-sys-name:hover { color: var(--c-4dffa6); }
+.wh-so-sys-actions { margin-left: auto; display: flex; gap: 4px; }
+.wh-so-sys-actions button {
+  background: var(--c-0e2a1c); color: var(--c-d8ffe8); border: 1px solid var(--c-2f9e6a); border-radius: 3px;
+  padding: 1px 7px; cursor: pointer; font-size: 0.8em;
+}
+.wh-so-sys-actions button:disabled { opacity: 0.4; cursor: default; }
+.wh-so-noplanets { padding: 5px 9px; font-size: 0.82em; }
+
+.wh-so-planets { padding: 4px 9px 7px; }
+.wh-so-planet {
+  display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 3px; cursor: context-menu;
+}
+.wh-so-planet:hover { background: rgba(var(--cr-4dffa6), 0.07); }
+.wh-so-planet-name { color: var(--c-c6ffe0); font-size: 0.88em; min-width: 130px; }
+.wh-so-extr-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.wh-so-extr {
+  display: inline-flex; align-items: center; gap: 3px; font-size: 0.82em; padding: 1px 6px;
+  border: 1px dashed var(--c-4a6a5a); border-radius: 8px; color: var(--c-8fbfa8); background: rgba(var(--cr-283c32), 0.3);
+}
+.wh-so-extr img { width: 15px; height: 15px; opacity: 0.55; }
+.wh-so-extr.on {
+  border: 1px solid var(--c-4dffa6); border-style: solid; color: var(--c-eafff4); background: rgba(var(--cr-2f9e6a), 0.22);
+  box-shadow: 0 0 6px rgba(var(--cr-4dffa6), 0.3);
+}
+.wh-so-extr.on img { opacity: 1; }
+
+/* Контекстное меню экстракциумов */
+.wh-extr-menu {
+  background: var(--c-0a1c12); border: 1px solid var(--c-2f9e6a); border-radius: 4px; min-width: 220px;
+  box-shadow: 0 0 14px rgba(0, 0, 0, 0.6), 0 0 7px rgba(var(--cr-2f9e6a), 0.3); overflow: hidden;
+}
+.wh-extr-head {
+  background: linear-gradient(180deg, var(--c-0e3a26), var(--c-04100a)); color: var(--c-c6ffe0); padding: 6px 10px;
+  font-size: 0.74em; font-weight: bold; letter-spacing: 0.1em; text-transform: uppercase; border-bottom: 1px solid var(--c-2f9e6a);
+}
+.wh-extr-item {
+  display: flex; align-items: center; gap: 7px; padding: 7px 10px; cursor: pointer; color: var(--c-d8ffe8);
+  border-top: 1px solid rgba(var(--cr-2f9e6a), 0.25); font-size: 0.88em;
+}
+.wh-extr-item img { width: 17px; height: 17px; }
+.wh-extr-item span { flex: 1; }
+.wh-extr-item b { font-size: 0.82em; color: var(--c-7fe0a8); }
+.wh-extr-item:hover { background: rgba(var(--cr-4dffa6), 0.12); }
+.wh-extr-item.on b { color: #ff9a9a; }
+.wh-extr-none { padding: 8px 10px; color: var(--c-7fbf9f); font-style: italic; font-size: 0.85em; }
+
+/* Диалог экстракциумов (из листа системы) */
+.ss-extr-form { padding: 4px 2px; }
+.ss-extr-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-bottom: 1px solid rgba(var(--cr-2f9e6a), 0.2); color: var(--c-d8ffe8); cursor: pointer; }
+.ss-extr-row:last-child { border-bottom: none; }
+.ss-extr-row img { width: 18px; height: 18px; }
+.ss-extr-row span { flex: 1; }
+.ss-extr-row b { color: var(--c-eafff4); }
+
+/* Династия (герб + поля) */
+.wh-so-dyn-panel { display: flex; gap: 12px; align-items: flex-start; }
+.wh-so-crest-box { flex: 0 0 auto; }
+.wh-so-crest { width: 72px; height: 72px; object-fit: contain; border: 1px solid var(--c-2f9e6a); border-radius: 5px; background: var(--c-0a1c12); }
+.wh-so-crest-empty { display: flex; align-items: center; justify-content: center; color: var(--c-4a6a5a); font-size: 0.8em; font-style: italic; }
+.wh-so-dyn-fields { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.wh-so-dyn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.wh-so-dyn-input, .wh-so-motto-input { flex: 1; min-width: 160px; background: var(--c-0c2418); color: var(--c-eafff4); border: 1px solid var(--c-2f9e6a); border-radius: 3px; padding: 4px 8px; }
+.wh-so-dyn-input { font-weight: bold; }
+.wh-so-motto-input { font-style: italic; }
+.wh-so-dyn-name-disp { color: var(--c-ffd98a); font-weight: bold; font-size: 1.05em; }
+.wh-so-dyn-motto-disp { color: var(--c-9fe8c0); font-style: italic; font-size: 0.9em; }
+
+/* Тэги улучшений в дереве */
+.wh-so-imp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; }
+.wh-so-imp-tag { font-size: 0.74em; color: var(--c-ffd98a); border: 1px solid var(--c-6a5a2a); background: rgba(var(--cr-785f28), 0.18); border-radius: 7px; padding: 1px 6px; cursor: help; display: inline-flex; align-items: center; gap: 3px; }
+.wh-so-imp-ico { width: 12px; height: 12px; border: none; flex: 0 0 auto; }
+/* Цветовые акценты по категории улучшения */
+.wh-so-imp-tag[data-cat="raw"]         { color: var(--c-e6c98a); border-color: var(--c-7a5f2a); background: rgba(var(--cr-966e28), 0.16); }
+.wh-so-imp-tag[data-cat="manufactory"] { color: var(--c-f0b280); border-color: var(--c-7a4a26); background: rgba(var(--cr-965028), 0.16); }
+.wh-so-imp-tag[data-cat="infra"]       { color: var(--c-8ce0e0); border-color: var(--c-2a6a6a); background: rgba(var(--cr-287878), 0.16); }
+.wh-so-imp-tag[data-cat="military"]    { color: var(--c-f0968a); border-color: var(--c-7a3028); background: rgba(var(--cr-963228), 0.16); }
+.wh-so-imp-tag[data-cat="faith"]       { color: var(--c-f0da8a); border-color: var(--c-7a6620); background: rgba(var(--cr-967d28), 0.16); }
+.wh-so-imp-tag[data-cat="research"]    { color: var(--c-9cc0f0); border-color: var(--c-2a4a7a); background: rgba(var(--cr-285096), 0.16); }
+.wh-so-imp-tag[data-cat="decree"]      { color: var(--c-cfa8ea); border-color: var(--c-4a2f6a); background: rgba(var(--cr-5f378c), 0.16); }
+.wh-so-imp-tag[data-cat="arcane"]      { color: var(--c-c49af0); border-color: var(--c-452a7a); background: rgba(var(--cr-502d96), 0.16); }
+.wh-so-planet-capital { background: rgba(var(--cr-b8932e), 0.1); border-radius: 3px; }
+.wh-so-planet-dim { opacity: 0.75; }
+.wh-so-pop { font-size: 0.72em; color: var(--c-bdffdd); border: 1px solid var(--c-2f9e6a); background: rgba(var(--cr-2f9e6a), 0.15); border-radius: 7px; padding: 0 6px; }
+.wh-so-unpop { font-size: 0.72em; color: var(--c-8a8a8a); border: 1px solid var(--c-4a4a4a); background: rgba(var(--cr-505050), 0.12); border-radius: 7px; padding: 0 6px; }
+.wh-so-unscouted { font-size: 0.78em; color: var(--c-8a8a8a); font-style: italic; }
+
+/* Баланс */
+.wh-so-bal { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+.wh-so-bal thead th { text-align: left; padding: 4px 8px; color: var(--c-9af2c4); font-size: 0.8em; border-bottom: 1px solid var(--c-2f9e6a); }
+.wh-so-bal td { padding: 4px 8px; border-bottom: 1px solid rgba(var(--cr-2f9e6a), 0.15); }
+.wh-so-bal-name { display: flex; align-items: center; gap: 6px; color: var(--c-c6ffe0); }
+.wh-so-bal-name img { width: 18px; height: 18px; }
+.wh-so-inc { color: var(--c-6fe0a0); }
+.wh-so-exp { color: #ff9a7a; }
+.wh-so-balv { font-weight: bold; }
+.wh-so-pos { color: var(--c-4dffa6); }
+.wh-so-neg { color: #ff6a6a; }
+.wh-so-bal-cat th { text-align: left; padding: 6px 8px 3px; font-size: 0.75em; letter-spacing: 0.08em; color: var(--c-5fc98e); font-family: 'Oswald', sans-serif; background: rgba(var(--cr-00ff64), 0.06); border-bottom: 1px solid rgba(var(--cr-2f9e6a), 0.3); }
+
+/* Другие траты */
+.wh-so-other-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.wh-so-other-cell { display: flex; align-items: center; gap: 5px; border: 1px solid var(--c-1f6f4a); border-radius: 4px; padding: 3px 6px; background: rgba(var(--cr-0f3a26), 0.4); }
+.wh-so-other-cell img { width: 18px; height: 18px; }
+.wh-so-other-input { width: 100%; background: var(--c-0c2418); color: var(--c-eafff4); border: 1px solid var(--c-2f9e6a); border-radius: 3px; padding: 2px 4px; }
+
+/* Контракты — горизонтальная раскладка карточек */
+.wh-so-contracts { display: flex; flex-wrap: wrap; gap: 8px; }
+.wh-so-contract { flex: 1 1 240px; max-width: 340px; box-sizing: border-box; border: 1px solid var(--c-1f6f4a); border-left: 3px solid var(--c-4dffa6); border-radius: 4px; padding: 5px 8px; background: rgba(var(--cr-0f3a26), 0.35); }
+.wh-so-contract-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wh-so-contract-name { font-weight: bold; color: var(--c-eafff4); }
+.wh-so-contract-tools { display: flex; gap: 4px; flex: 0 0 auto; }
+.wh-so-contract-tools button { background: rgba(var(--cr-0c2418), 0.8); color: var(--c-9fe8c4); border: 1px solid var(--c-2f9e6a); border-radius: 3px; cursor: pointer; width: 22px; height: 20px; line-height: 1; padding: 0; }
+.wh-so-contract-tools button:hover { background: var(--c-15492f); }
+.wh-so-contract-del:hover { color: #ff8a7a; border-color: var(--c-aa3333); }
+.wh-so-contract-cost { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.wh-so-contract-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 0.78em; border-radius: 7px; padding: 0 6px; }
+.wh-so-contract-chip.cost { color: var(--c-f0968a); border: 1px solid var(--c-6a3a30); background: rgba(var(--cr-783228), 0.16); }
+.wh-so-contract-chip.gain { color: var(--c-8cf0a0); border: 1px solid var(--c-2a6a45); background: rgba(var(--cr-287846), 0.16); }
+.wh-so-contract-chip img { width: 13px; height: 13px; border: none; }
+.wh-so-contract-gain { margin-top: 4px; font-size: 0.85em; color: var(--c-9fe8c4); font-style: italic; }
+
+/* Справка */
+.wh-so-help p { margin: 4px 0; line-height: 1.5; color: var(--c-c6ffe0); }
+.wh-so-help ul { margin: 4px 0 4px 0; padding-left: 18px; }
+.wh-so-help li { margin: 3px 0; line-height: 1.45; color: var(--c-bfeed6); }
+.wh-so-help b { color: var(--c-eafff4); }
+.wh-help-note { font-size: 0.9em; color: var(--c-7fbf9f); font-style: italic; }
+.wh-help-inc { color: var(--c-8cf0a0); font-weight: bold; }
+.wh-help-exp { color: var(--c-f0968a); font-weight: bold; }
+.wh-help-formula { display: inline-block; margin: 3px 6px 3px 0; padding: 3px 9px; font-family: var(--wf-data, "Consolas", monospace);
+  font-size: 0.9em; color: var(--c-eafff4); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--c-2f9e6a); border-radius: 4px; }
+.wh-help-formula.wh-help-exp { border-color: var(--c-6a3a30); color: var(--c-f0b0a4); }
+.wh-help-formula.wh-help-inc { border-color: var(--c-2a6a45); color: var(--c-a4f0be); }
+.wh-help-chains { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.wh-help-tithe { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 0.88em; }
+.wh-help-tithe th { text-align: left; color: var(--c-7fe0a8); border-bottom: 1px solid var(--c-2f9e6a); padding: 3px 8px; }
+.wh-help-tithe td { padding: 2px 8px; border-bottom: 1px solid rgba(var(--cr-2f9e6a), 0.18); color: var(--c-d6ffe8); }
+.wh-help-tithe tr:hover td { background: rgba(var(--cr-2f9e6a), 0.1); }
+
+/* Подсекции ПКМ-меню */
+.wh-extr-sub { padding: 4px 10px 2px; font-size: 0.66em; letter-spacing: 0.12em; color: var(--c-7fe0a8); border-top: 1px solid rgba(var(--cr-2f9e6a), 0.25); }
+/* Список улучшений в ПКМ-меню — компактный, прокручиваемый */
+.wh-imp-list { max-height: 190px; overflow-y: auto; overflow-x: hidden; }
+.wh-imp-list::-webkit-scrollbar { width: 7px; }
+.wh-imp-list::-webkit-scrollbar-thumb { background: var(--c-2f9e6a); border-radius: 4px; }
+.wh-extr-item.wh-imp-row { padding: 4px 10px; font-size: 0.8em; gap: 6px; align-items: center; }
+.wh-imp-row .wh-imp-name { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; }
+.wh-imp-row .wh-imp-name img { width: 14px; height: 14px; border: none; flex: 0 0 auto; }
+.wh-imp-row .wh-imp-txt { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.wh-imp-tools { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: 0 0 auto; margin-left: auto; width: 42px; }
+.wh-imp-tools b { cursor: pointer; padding: 0; font-size: 0.95em; line-height: 1; }
+.wh-imp-edit:hover { color: var(--c-4dffa6); text-shadow: 0 0 5px rgba(var(--cr-4dffa6), 0.6); }
+.wh-imp-del:hover { color: #ff5a4a !important; }
+
+/* Своё улучшение */
+.ss-imp-custom { margin-top: 8px; border-top: 1px dashed rgba(var(--cr-2f9e6a), 0.4); padding-top: 8px; }
+.ss-imp-res-head { display: grid; grid-template-columns: 1fr 70px 70px; gap: 6px; font-size: 0.72em; letter-spacing: 0.06em; color: var(--c-7fe0a8); padding: 0 2px 3px; }
+.ss-imp-res-head span:first-child { text-align: left; }
+.ss-imp-res-head span { text-align: center; }
+/* Диалоги Протектората: ресурсы в улучшениях, контрактах и десятине */
+.ss-imp-res-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px;
+  margin-top: 8px; max-height: 240px; overflow-y: auto; padding-right: 2px;
+}
+.ss-imp-res-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 7px;
+  border: 1px solid color-mix(in srgb, var(--wh-border, var(--u-line, #2f9e6a)) 50%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--wh-input-bg, var(--u-bg2, #0c2418)) 65%, transparent);
+}
+.ss-imp-res-name {
+  display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1 1 auto;
+  font-size: 12px; color: var(--wh-text, var(--u-text, #c6ffe0));
+}
+.ss-imp-res-name img { width: 16px; height: 16px; border: none; flex: 0 0 auto; }
+.ss-imp-res-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-imp-res-inputs { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.ss-imp-res-inputs input {
+  width: 46px; text-align: center; padding: 2px 4px; font-size: 12px;
+  background: var(--wh-input-dark, var(--u-bg, #06120c)); color: var(--wh-text-dark, var(--u-text, #eafff4));
+  border: 1px solid var(--wh-border, var(--u-line, #2f9e6a)); border-radius: 3px;
+}
+.ss-contract-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; margin-top: 4px;
+}
+.ss-contract-res {
+  display: flex; align-items: center; gap: 5px; padding: 3px 6px; font-size: 12px;
+  color: var(--wh-text, var(--u-text, #c6ffe0));
+  border: 1px solid color-mix(in srgb, var(--wh-border, var(--u-line, #2f9e6a)) 42%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--wh-input-bg, var(--u-bg2, #0c2418)) 55%, transparent);
+}
+.ss-contract-res img { width: 15px; height: 15px; border: none; flex: 0 0 auto; }
+.ss-contract-res span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-contract-res input {
+  width: 48px; text-align: center; padding: 2px 4px; font-size: 12px;
+  background: var(--wh-input-dark, var(--u-bg, #06120c)); color: var(--wh-text-dark, var(--u-text, #eafff4));
+  border: 1px solid var(--wh-border, var(--u-line, #2f9e6a)); border-radius: 3px;
+}
+.ss-tithe-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; margin-top: 6px;
+}
+.ss-tithe-res {
+  display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;
+  color: var(--wh-text, var(--u-text, #c6ffe0));
+}
+.ss-tithe-res img { width: 15px; height: 15px; border: none; flex: 0 0 auto; }

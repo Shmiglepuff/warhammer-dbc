@@ -1,0 +1,175 @@
+/* ═══════════════════════════════════════════════════════
+   Warhammer DBC — Лист демона (демоническая шапка)
+   Цвет бога задаётся переменной --gc на .daemon-header.
+═══════════════════════════════════════════════════════ */
+
+.warhammer-dbc.daemon-sheet { --gc: var(--c-b477ff); --gc2: var(--c-5c2d91); --glow: rgba(var(--cr-b477ff), 0.9); --dp-hue: 113deg; }
+
+/* ── Единый сдвиг тона: зелёный терминал вкладок → цвет Бога (как у Принца) ── */
+.warhammer-dbc.daemon-sheet .stats-cog,
+.warhammer-dbc.daemon-sheet .combat-cog,
+.warhammer-dbc.daemon-sheet .abil-cog,
+.warhammer-dbc.daemon-sheet .gear-cog,
+.warhammer-dbc.daemon-sheet .advance-cog,
+.warhammer-dbc.daemon-sheet .notes-cog {
+}
+/* Псайкер-вкладка красится в цвет Бога (демоничность = цвет покровителя) */
+.warhammer-dbc.daemon-sheet .psy-tab {
+  --pc: var(--gc); --pc2: var(--gc2, var(--gc));
+  --pc-soft: color-mix(in srgb, var(--gc) 15%, transparent);
+}
+
+/* ── Фон всего листа: глубина Имматериума в цвете Бога ── */
+.wh-daemon .window-content,
+.warhammer-dbc.daemon-sheet {
+  background:
+    radial-gradient(140% 90% at 85% -10%, color-mix(in srgb, var(--gc2) 26%, transparent), transparent 55%),
+    radial-gradient(120% 100% at -10% 110%, color-mix(in srgb, var(--gc) 14%, transparent), transparent 50%),
+    linear-gradient(165deg, var(--c-0d0714) 0%, var(--c-070310) 45%, var(--c-0a0516) 100%);
+  color: var(--c-d9cff0);
+}
+
+/* ── Шапка ──────────────────────────────────────────── */
+.warhammer-dbc .daemon-header {
+  position: relative; overflow: hidden;
+  display: grid; grid-template-columns: 72px 1fr auto; gap: 12px; align-items: center;
+  padding: 10px 12px; border-radius: 8px; margin-bottom: 6px;
+  background: linear-gradient(180deg, var(--c-120a20), var(--c-080412));
+  border: 1px solid color-mix(in srgb, var(--gc) 45%, var(--c-1a1030)); border-left: 4px solid var(--gc);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6), 0 0 22px -6px var(--glow);
+}
+.warhammer-dbc .daemon-header > *:not(.daemon-warp-layer) { position: relative; z-index: 1; }
+/* Клубящийся варп за шапкой */
+.warhammer-dbc .daemon-warp-layer {
+  position: absolute; inset: -40%; pointer-events: none; opacity: 0.55; z-index: 0;
+  background:
+    radial-gradient(35% 45% at 30% 40%, color-mix(in srgb, var(--gc) 30%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 75% 60%, color-mix(in srgb, var(--gc2) 38%, transparent), transparent 72%);
+  animation: daemonWarp 18s ease-in-out infinite;
+}
+.warhammer-dbc .daemon-warp-b {
+  animation-duration: 24s; animation-direction: reverse; opacity: 0.4;
+  background:
+    radial-gradient(30% 50% at 60% 30%, color-mix(in srgb, var(--gc2) 30%, transparent), transparent 70%),
+    radial-gradient(45% 35% at 20% 75%, color-mix(in srgb, var(--gc) 22%, transparent), transparent 75%);
+}
+@keyframes daemonWarp { 0%,100% { transform: rotate(0deg) scale(1); } 33% { transform: rotate(4deg) scale(1.12); } 66% { transform: rotate(-3deg) scale(1.05); } }
+
+.warhammer-dbc .daemon-sigil {
+  width: 66px; height: 66px; border-radius: 50%; cursor: pointer; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle, color-mix(in srgb, var(--gc) 16%, transparent), transparent 72%);
+  animation: daemonSigil 4s ease-in-out infinite;
+}
+@keyframes daemonSigil { 0%,100% { filter: drop-shadow(0 0 6px var(--gc)); } 50% { filter: drop-shadow(0 0 12px var(--gc)); } }
+/* Сигил — силуэт PNG, залитый цветом бога (без чёрной подложки/рамки) */
+.warhammer-dbc .daemon-sigil-mask {
+  width: 88%; height: 88%; background: var(--gc);
+  filter: drop-shadow(0 0 4px var(--gc));
+}
+/* Пользовательский аватар вместо сигила */
+.warhammer-dbc .daemon-avatar {
+  width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--gc) 60%, transparent);
+  box-shadow: 0 0 10px -2px var(--glow);
+}
+
+.warhammer-dbc .daemon-id { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.warhammer-dbc .daemon-name {
+  font-size: 1.35em; font-weight: 800; letter-spacing: 0.02em; color: var(--c-ece0ff);
+  background: transparent; border: none; border-bottom: 1px solid transparent; padding: 1px 2px;
+}
+.warhammer-dbc .daemon-name:focus { outline: none; border-bottom-color: var(--gc); }
+.warhammer-dbc .daemon-portfolio {
+  width: 100%; font-size: 0.85em; font-style: italic; color: var(--c-b7abd8);
+  background: transparent; border: none; padding: 0 2px;
+}
+.warhammer-dbc .daemon-portfolio:focus { outline: none; color: var(--c-e7ddff); }
+.warhammer-dbc .daemon-selrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.warhammer-dbc .daemon-selrow label {
+  display: flex; flex-direction: column; font-size: 0.66em; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--c-8a7fb0); gap: 1px;
+}
+.warhammer-dbc .daemon-selrow select, .warhammer-dbc .daemon-inst input {
+  background: rgba(0, 0, 0, 0.4); border: 1px solid var(--c-2a1e44); color: var(--c-d9cff0);
+  border-radius: 4px; padding: 2px 5px; font-size: 1.15em; min-width: 96px;
+}
+.warhammer-dbc .daemon-inst input { min-width: 52px; width: 52px; text-align: center; }
+
+.warhammer-dbc .daemon-vitals { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; min-width: 120px; }
+.warhammer-dbc .daemon-vrow { display: flex; gap: 6px; font-size: 0.82em; color: var(--c-9a8fc0); }
+.warhammer-dbc .daemon-vrow b { color: var(--c-ece0ff); }
+.warhammer-dbc .daemon-vrow.small { font-size: 0.72em; color: var(--c-7a6fa0); text-align: right; max-width: 150px; }
+.warhammer-dbc .daemon-btns { display: flex; gap: 4px; margin-top: 4px; }
+.warhammer-dbc .daemon-btns button {
+  padding: 3px 8px; font-size: 0.74em; font-weight: 600; cursor: pointer; border-radius: 4px;
+  background: color-mix(in srgb, var(--gc) 22%, var(--c-140b22)); color: var(--c-f0e6ff);
+  border: 1px solid var(--gc); white-space: nowrap;
+}
+.warhammer-dbc .daemon-btns button:hover { filter: brightness(1.15); }
+
+/* ── Полоса: Истинное Имя + божественный трейт ──────── */
+.warhammer-dbc .daemon-strip {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;
+  padding: 6px 10px; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--c-2a1e44); border-radius: 5px;
+}
+.warhammer-dbc .daemon-truename {
+  display: flex; align-items: center; gap: 6px; font-size: 0.72em; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--c-8a7fb0); flex-shrink: 0;
+}
+.warhammer-dbc .daemon-truename input[type=text] {
+  background: rgba(0, 0, 0, 0.4); border: 1px solid var(--c-2a1e44); color: var(--c-ffd9a0);
+  border-radius: 4px; padding: 2px 6px; font-size: 1.25em; min-width: 150px; text-transform: none; letter-spacing: 0;
+}
+.warhammer-dbc .daemon-tn-cb { display: inline-flex; align-items: center; gap: 3px; }
+.warhammer-dbc .daemon-psy-cb { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78em; color: var(--c-b7abd8); flex-shrink: 0; }
+.warhammer-dbc .daemon-psy-cb input { accent-color: var(--gc); }
+.warhammer-dbc .daemon-divine { font-size: 0.82em; line-height: 1.4; color: var(--c-cfc3ea); flex: 1; min-width: 200px; }
+.warhammer-dbc .daemon-divine b { color: var(--gc); }
+
+/* ── Вкладка Демонология ────────────────────────────── */
+.warhammer-dbc .daemon-note { font-size: 0.86em; line-height: 1.5; color: var(--c-c9bfe4); margin: 2px 0; }
+.warhammer-dbc .daemon-inf-range { font-size: 0.72em; color: var(--c-8a7fb0); font-weight: 400; }
+.warhammer-dbc .daemon-reflist { display: flex; flex-direction: column; gap: 5px; }
+.warhammer-dbc .daemon-ref {
+  font-size: 0.84em; line-height: 1.45; padding: 4px 8px; border-radius: 4px;
+  background: rgba(var(--cr-b477ff), 0.06); border-left: 2px solid var(--gc, var(--c-6a5a9a));
+}
+.warhammer-dbc .daemon-ref b { color: var(--c-e7ddff); }
+.warhammer-dbc .daemon-lore-tab .daemon-ref { --gc: var(--c-6a5a9a); }
+
+/* Чат-карточка демона */
+.wh-daemon-card { border-left: 3px solid var(--c-b477ff); }
+
+/* Кнопки листа демона (.cg-raw) с защитой от раздувания Foundry v14 button height */
+.warhammer-dbc .daemon-sheet :is(.daemon-bftbg-add, .daemon-bftbg-reset, .daemon-barrier-toggle, .daemon-gifts-btn, .daemon-gift-del) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  width: auto; height: auto; min-height: 0; margin: 0; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--gc, #b477ff) 55%, transparent);
+  border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gc, #b477ff) 20%, #0a0510), #07030a);
+  color: #f3ecff;
+  font-family: var(--cog-font-label, var(--wf-label, sans-serif));
+  font-weight: 700; line-height: 1.25;
+  transition: border-color .15s, box-shadow .15s, background .15s, color .15s;
+}
+.warhammer-dbc .daemon-sheet :is(.daemon-bftbg-add, .daemon-bftbg-reset) {
+  padding: 2px 7px; font-size: calc(10.5px + var(--wfz, 0px));
+}
+.warhammer-dbc .daemon-sheet .daemon-barrier-toggle {
+  padding: 3px 9px; font-size: calc(11px + var(--wfz, 0px)); letter-spacing: .04em;
+}
+.warhammer-dbc .daemon-sheet .daemon-gifts-btn {
+  padding: 4px 12px; font-size: calc(11.5px + var(--wfz, 0px)); letter-spacing: .05em; text-transform: uppercase;
+}
+.warhammer-dbc .daemon-sheet .daemon-gift-del {
+  flex: 0 0 auto; width: 20px; height: 20px; padding: 0; font-size: calc(10px + var(--wfz, 0px));
+  color: #ffb0a8; border-color: rgba(255, 90, 77, 0.45); background: rgba(60, 8, 8, 0.45);
+}
+.warhammer-dbc .daemon-sheet :is(.daemon-bftbg-add, .daemon-bftbg-reset, .daemon-barrier-toggle, .daemon-gifts-btn):hover {
+  border-color: var(--gc, #b477ff); color: #ffffff;
+  box-shadow: 0 0 10px var(--glow, rgba(180, 119, 255, 0.45));
+}
+.warhammer-dbc .daemon-sheet .daemon-gift-del:hover {
+  border-color: #ff5a4d; color: #ffffff; background: rgba(160, 24, 18, 0.7);
+}

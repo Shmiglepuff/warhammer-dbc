@@ -1,0 +1,294 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ИНТЕРФЕЙС FOUNDRY ПО ТЕМАМ: панель сцены, сайдбар и его вкладки, чат,
+   игроки, навигация по сценам, хотбар, уведомления, прокрутка.
+   Общие переменные --u-* на <html>; форма кнопок — --u-clip:
+     Империум — латунная плашка с фосфорным значком;
+     Скверна  — гранёная бронза (срезанные углы), угли;
+     Нострамо — щит (остриё вниз), кость и кровь.
+   ═══════════════════════════════════════════════════════════════════════ */
+html {
+  --u-bg: #06120c; --u-bg2: #0b1c13; --u-line: #1f5c40; --u-hi: #3fae7a;
+  --u-text: #d4f7e3; --u-dim: #86c4a2; --u-acc: #9dffc9; --u-acc-hi: #9dffc9; --u-ink: #04140c;
+  --u-rim: #b8924a; --u-rim2: #5a4319; --u-glow: rgba(157, 255, 201, 0.45);
+  --u-r: 3px; --u-clip: none;
+  --u-font: var(--wf-label, "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif);
+  --u-head: var(--wf-engrave, "Palatino Linotype", Georgia, serif);
+}
+html.wh-theme-chaos {
+  --u-bg: #110606; --u-bg2: #1d0b09; --u-line: #5a1d16; --u-hi: #a0352a;
+  --u-text: #efdcc8; --u-dim: #c09a86; --u-acc: var(--wt-acc); --u-acc-hi: color-mix(in srgb, var(--wt-acc) 78%, #fff); --u-ink: #140403;
+  --u-rim: #8a5a34; --u-rim2: #2a1008; --u-glow: color-mix(in srgb, var(--wt-acc) 50%, transparent);
+  --u-r: 0px; --u-clip: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+html.wh-theme-chaos.wh-accent-khorne {
+  --u-bg: #120606; --u-bg2: #1e0b09; --u-line: #662018; --u-hi: #b53a2a;
+  --u-rim: #965e36; --u-rim2: #38140b;
+}
+html.wh-theme-chaos.wh-accent-nurgle {
+  --u-bg: #081007; --u-bg2: #111d0d; --u-line: #344e1e; --u-hi: #6d9434;
+  --u-text: #e6eed4; --u-dim: #a8b98a; --u-ink: #0a1405;
+  --u-rim: #888a46; --u-rim2: #242910;
+}
+html.wh-theme-chaos.wh-accent-tzeentch {
+  --u-bg: #0f0818; --u-bg2: #1a102a; --u-line: #543678; --u-hi: #875ac2;
+  --u-text: #ebe2ff; --u-dim: #a995cc; --u-ink: #070d1a;
+  --u-rim: #d6aa52; --u-rim2: #4c3614;
+}
+html.wh-theme-chaos.wh-accent-slaanesh {
+  --u-bg: #120612; --u-bg2: #1f0c20; --u-line: #63245a; --u-hi: #b5459e;
+  --u-text: #f3ddf0; --u-dim: #c696be; --u-ink: #1a0518;
+  --u-rim: #c498b8; --u-rim2: #361230;
+}
+html.wh-theme-chaos.wh-accent-undivided {
+  --u-bg: #0f0b08; --u-bg2: #1b140e; --u-line: #543e22; --u-hi: #a8823c;
+  --u-text: #efe2cc; --u-dim: #b8a384; --u-ink: #161006;
+  --u-rim: #c8a258; --u-rim2: #362612;
+}
+html.wh-theme-night {
+  --u-bg: #060a15; --u-bg2: #0d152b; --u-line: #24345e; --u-hi: #4a6aa8;
+  --u-text: #e6dcc6; --u-dim: #a7b0c6; --u-acc: #c82832; --u-acc-hi: #f25c66; --u-ink: #ffffff;
+  --u-rim: #c9bfa6; --u-rim2: #3a4866; --u-glow: rgba(143, 196, 255, 0.45);
+  --u-r: 3px; --u-clip: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%);
+}
+
+/* ── Отключаем тяжелейший backdrop-filter ядра Foundry v14 поверх WebGL-канваса ──
+   Все панели и окна уже имеют собственные плотные тёмные фоны; blur поверх #board
+   заставляет Chromium на каждый кадр движения токенов/окон/скролла вычитывать
+   весь WebGL-фреймбуфер и размывать его (падение 60 → 8–12 FPS). */
+:is(.application, .app.window-app, dialog, dialog#menu,
+    #sidebar, #sidebar-content, #sidebar .sidebar-tab,
+    #hotbar, #hotbar .slot, #players, #scene-navigation, #scene-navigation .ui-control,
+    #scene-controls, #scene-controls .ui-control, #notifications .notification,
+    #tooltip, aside#tooltip, .locked-tooltip, #context-menu, .faded-ui,
+    .window-header, .window-content) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#sidebar .directory-list, #chat .chat-log {
+  contain: layout style;
+  overscroll-behavior: contain;
+}
+/* У ГМа в сайдбаре сотни актёров/предметов/сцен и длинный лог чата:
+   пропускаем раскладку и отрисовку строк за пределами видимой области прокрутки. */
+#sidebar .directory-list .directory-item.document {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+#chat .chat-log .chat-message {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
+}
+
+/* ── Кнопки-значки: панель сцены, вкладки сайдбара, хотбар ── */
+/* Размер кнопок не трогаем: ширину панели Foundry считает от своего --control-size,
+   а #scene-controls режет всё, что шире (overflow: hidden). */
+#scene-controls .ui-control, #sidebar-tabs .ui-control, #hotbar .hotbar-controls .ui-control {
+  background: linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
+  color: var(--u-dim) !important;
+  border: 1px solid var(--u-line) !important;
+  border-radius: var(--u-r) !important;
+  clip-path: var(--u-clip);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(0, 0, 0, 0.5) !important;
+  transition: color .15s, background .15s, border-color .15s, transform .1s;
+}
+#scene-controls .ui-control:hover, #sidebar-tabs .ui-control:hover, #hotbar .hotbar-controls .ui-control:hover {
+  color: var(--u-acc-hi, var(--u-acc)) !important; border-color: var(--u-hi) !important;
+  background: linear-gradient(180deg, var(--u-bg2), var(--u-bg2)) !important;
+}
+#scene-controls .ui-control:active, #sidebar-tabs .ui-control:active { transform: translateY(1px); }
+#scene-controls .ui-control:is(.active, [aria-pressed="true"]), #sidebar-tabs .ui-control.active {
+  color: var(--u-ink) !important; border-color: var(--u-acc) !important;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--u-acc) 90%, #fff), var(--u-acc) 70%) !important;
+  box-shadow: 0 0 10px var(--u-glow), inset 0 0 0 1px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* ── Сайдбар ── */
+#sidebar #sidebar-content {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--u-rim) 55%, transparent) 0 2px, transparent 2px),
+    linear-gradient(180deg, color-mix(in srgb, var(--u-bg2) 96%, transparent), color-mix(in srgb, var(--u-bg) 96%, transparent)) !important;
+  border: 1px solid var(--u-line) !important;
+  border-radius: var(--u-r) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(0, 0, 0, 0.35) !important;
+  color: var(--u-text);
+}
+#sidebar .directory-header, #sidebar .directory-footer { border-color: var(--u-line) !important; }
+#sidebar .directory-list .directory-item:hover { background: color-mix(in srgb, var(--u-acc) 8%, transparent) !important; }
+#sidebar .directory-list .directory-item .entry-name, #sidebar .directory-list .document-name { font-family: var(--u-font); letter-spacing: .02em; }
+#sidebar .header-actions button, #sidebar .directory-footer button {
+  background: var(--u-bg2) !important; color: var(--u-text) !important; border: 1px solid var(--u-line) !important;
+  border-radius: var(--u-r) !important; clip-path: var(--u-clip); font-family: var(--u-font); letter-spacing: .04em;
+}
+html.wh-theme-night #sidebar .header-actions button, html.wh-theme-night #sidebar .directory-footer button { clip-path: none; }
+#sidebar .header-actions button:hover, #sidebar .directory-footer button:hover { border-color: var(--u-acc-hi, var(--u-acc)) !important; color: var(--u-acc-hi, var(--u-acc)) !important; }
+
+/* ── Чат: карточки сообщений ── */
+#chat .chat-log .chat-message, #chat-notifications .chat-message {
+  background: linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
+  border: 1px solid var(--u-line) !important;
+  border-left: 3px solid var(--u-hi) !important;
+  border-radius: var(--u-r) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+  color: var(--u-text);
+}
+#chat .chat-log .chat-message .message-header, #chat-notifications .chat-message .message-header {
+  border-bottom: 1px solid color-mix(in srgb, var(--u-line) 70%, transparent);
+  padding-bottom: 3px; margin-bottom: 4px;
+}
+#chat .chat-log .chat-message .message-sender, #chat-notifications .chat-message .message-sender {
+  font-family: var(--u-head) !important; color: var(--u-text) !important; letter-spacing: .04em;
+}
+#chat .chat-log .chat-message .message-metadata { font-family: var(--u-font); color: var(--u-dim) !important; }
+#chat .chat-log .chat-message.whisper { border-left-color: #8a6ac8 !important; }
+#chat .chat-log .chat-message.blind { border-left-color: #c8a04a !important; }
+/* Империум: латунная кромка сверху */
+html:not(.wh-theme-chaos):not(.wh-theme-night) #chat .chat-log .chat-message { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--u-rim) 45%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45) !important; }
+/* Скверна: срезанный угол и тлеющий край (clip-path на каждой карточке — только в полном режиме) */
+html.wh-theme-chaos #chat .chat-log .chat-message {
+  border-radius: 0 !important; border-left-color: var(--wt-acc) !important;
+  background: radial-gradient(120% 60% at 0% 100%, color-mix(in srgb, var(--wt-acc) 9%, transparent), transparent 60%), linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
+}
+html.wh-theme-chaos body.wh-anim-full #chat .chat-log .chat-message {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+/* Нострамо: кровавая черта и костяной заголовок */
+html.wh-theme-night #chat .chat-log .chat-message {
+  border-left-color: var(--u-acc) !important;
+  background: radial-gradient(140% 50% at 100% 0%, rgba(143, 196, 255, 0.06), transparent 55%), linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
+}
+
+/* Поле ввода чата */
+#chat #chat-message, #chat-message {
+  background: var(--u-bg) !important; color: var(--u-text) !important;
+  border: 1px solid var(--u-line) !important; border-radius: var(--u-r) !important;
+}
+#chat #chat-message:focus { border-color: var(--u-hi) !important; box-shadow: 0 0 8px var(--u-glow) !important; }
+
+/* ── Игроки ── */
+#players {
+  background: linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
+  border: 1px solid var(--u-line) !important; border-radius: var(--u-r) !important;
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--u-rim) 55%, transparent), 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+}
+#players .player-name { font-family: var(--u-font); letter-spacing: .03em; }
+
+/* ── Навигация по сценам ── */
+#scene-navigation .scene-navigation-menu li.ui-control {
+  background: linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
+  border: 1px solid var(--u-line) !important; border-radius: var(--u-r) !important;
+  color: var(--u-text) !important; font-family: var(--u-font); letter-spacing: .04em;
+}
+#scene-navigation .scene-navigation-menu li.ui-control:hover { border-color: var(--u-hi) !important; color: var(--u-acc-hi, var(--u-acc)) !important; }
+#scene-navigation .scene-navigation-menu li.ui-control.view { border-color: var(--u-acc) !important; box-shadow: 0 0 8px var(--u-glow) !important; }
+#scene-navigation .scene-navigation-menu li.ui-control.active { box-shadow: inset 3px 0 0 var(--u-acc) !important; }
+
+/* ── Настройки и панель чата в сайдбаре ── */
+#settings button {
+  background: var(--u-bg2) !important; color: var(--u-text) !important;
+  border: 1px solid var(--u-line) !important; border-radius: var(--u-r) !important;
+  font-family: var(--u-font); letter-spacing: .04em;
+}
+#settings button:hover { border-color: var(--u-acc-hi, var(--u-acc)) !important; color: var(--u-acc-hi, var(--u-acc)) !important; }
+#settings h4, #settings .settings-header {
+  color: var(--u-acc-hi, var(--u-acc)) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--u-line) 70%, transparent) !important;
+}
+#chat-controls .chat-control-icon, #chat-controls select {
+  background: var(--u-bg2) !important; color: var(--u-text) !important;
+  border: 1px solid var(--u-line) !important; border-radius: var(--u-r) !important;
+}
+#chat-controls select option { background: var(--u-bg2); color: var(--u-text); }
+
+/* ── Хотбар ── */
+#hotbar #action-bar .slot {
+  background: linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
+  border: 1px solid var(--u-line) !important; border-radius: var(--u-r) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5) !important;
+}
+#hotbar #action-bar .slot:hover { border-color: var(--u-hi) !important; box-shadow: 0 0 8px var(--u-glow) !important; }
+#hotbar #action-bar .slot .key { color: var(--u-dim) !important; font-family: var(--wf-data, monospace); }
+
+/* ── Уведомления ── */
+#notifications .notification {
+  background: linear-gradient(90deg, var(--u-bg2), var(--u-bg)) !important;
+  color: var(--u-text) !important; border: 1px solid var(--u-line) !important; border-left: 4px solid var(--u-hi) !important;
+  border-radius: var(--u-r) !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6) !important; font-family: var(--u-font);
+}
+#notifications .notification.warning { border-left-color: #e0a640 !important; }
+#notifications .notification.error { border-left-color: #e2412f !important; }
+#notifications .notification.success { border-left-color: var(--u-acc) !important; }
+
+/* ── Прокрутка ── */
+html { scrollbar-color: var(--u-hi) transparent; }
+::-webkit-scrollbar-thumb { background: var(--u-line); border: 1px solid var(--u-hi); border-radius: var(--u-r); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ── Выделение текста ── */
+::selection { background: color-mix(in srgb, var(--u-acc) 35%, transparent); color: inherit; }
+
+/* Foundry заводит #sidebar-content под колонку вкладок (margin-left: −12px):
+   прячем левые 12px панели через прямоугольный clip-path: inset() вместо CSS mask —
+   без отдельной offscreen-поверхности поверх WebGL-канваса. */
+#sidebar #sidebar-content {
+  padding-left: 12px !important;
+  clip-path: inset(0 0 0 12px);
+  background:
+    linear-gradient(90deg, transparent 0 12px, color-mix(in srgb, var(--u-rim) 55%, transparent) 12px 14px, transparent 14px),
+    linear-gradient(180deg, color-mix(in srgb, var(--u-bg2) 96%, transparent), color-mix(in srgb, var(--u-bg) 96%, transparent)) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ФЛАЖКИ И ПЕРЕКЛЮЧАТЕЛИ — единый вид во всём интерфейсе.
+   Ядро v14 рисует их значками Font Awesome через ::before, а общие стили
+   полей ввода тянули сам элемент до высоты строки и красили фон — выходил
+   «столбик» со съехавшей точкой. Здесь: квадрат 15px с галкой и круглый
+   переключатель с точкой, цвета — акцент текущей темы (--u-*).
+   Скрытые элементы (display:none / opacity:0) остаются скрытыми.
+   ═══════════════════════════════════════════════════════════════════════ */
+input[type="checkbox"], input[type="radio"] {
+  -webkit-appearance: none !important; appearance: none !important;
+  box-sizing: border-box !important; width: 15px !important; height: 15px !important;
+  min-width: 15px !important; min-height: 15px !important; max-width: 15px !important; max-height: 15px !important;
+  margin: 0 5px 0 0 !important; padding: 0 !important; flex: 0 0 15px !important; align-self: center;
+  display: inline-grid; place-content: center; vertical-align: middle; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--u-hi) 75%, transparent) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--u-bg2) 90%, #000), var(--u-bg)) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85) !important;
+  transform: none !important; font-size: 0 !important; line-height: 0 !important; color: transparent !important;
+  transition: border-color .12s, box-shadow .12s, background .12s;
+}
+input[type="checkbox"] { border-radius: 3px !important; }
+input[type="radio"] { border-radius: 50% !important; }
+input[type="checkbox"]::after, input[type="radio"]::after { content: none !important; display: none !important; }
+/* Галка — правое и нижнее рёбра рамки, повёрнутые на 45°: ровная при любом масштабе. */
+input[type="checkbox"]::before {
+  content: "" !important; display: block !important; position: static !important; box-sizing: border-box;
+  width: 5px !important; height: 9px !important; margin: -2px 0 0 !important; padding: 0 !important;
+  border: solid var(--u-ink) !important; border-width: 0 2px 2px 0 !important; border-radius: 0 0 1px 0;
+  background: none !important; font-size: 0 !important; transform: rotate(45deg) scale(0); transition: transform .1s;
+}
+input[type="radio"]::before {
+  content: "" !important; display: block !important; position: static !important;
+  width: 7px !important; height: 7px !important; margin: 0 !important; border: 0 !important; border-radius: 50%;
+  background: var(--u-acc) !important; font-size: 0 !important; transform: scale(0); transition: transform .1s;
+  box-shadow: 0 0 6px var(--u-glow);
+}
+input[type="checkbox"]:hover:not(:disabled), input[type="radio"]:hover:not(:disabled) { border-color: var(--u-acc) !important; }
+input[type="checkbox"]:checked {
+  border-color: var(--u-acc) !important;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--u-acc) 85%, #fff), var(--u-acc) 75%) !important;
+  box-shadow: 0 0 6px var(--u-glow) !important;
+}
+input[type="checkbox"]:checked::before { transform: rotate(45deg) scale(1); }
+input[type="radio"]:checked { border-color: var(--u-acc) !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 6px var(--u-glow) !important; }
+input[type="radio"]:checked::before { transform: scale(1); }
+input[type="checkbox"]:indeterminate::before { width: 8px !important; height: 2px !important; margin: 0 !important; border: 0 !important; background: var(--u-acc) !important; transform: none; }
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 1px solid var(--u-acc); outline-offset: 2px; }
+input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .45; cursor: default; }
+
+/* Металл уровней талантов (I бронза · II серебро · III золото) — одинаков во всех темах. */
+html { --wh-tier1: #c8834a; --wh-tier2: #c9d3dc; --wh-tier3: #ffcf5a; }
+
+/* Выпадающие списки не переносят выбранный текст на вторую строку (в узком
+   окне от «Левый борт (ЛБ)» оставались обрывки) — режут многоточием. */
+select { white-space: nowrap !important; text-overflow: ellipsis; overflow: hidden; }

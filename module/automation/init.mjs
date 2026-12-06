@@ -1,0 +1,386 @@
+// module/automation/init.mjs
+// Точка входа встроенной автоматизации Warhammer DBC (Foundry VTT v13–v14).
+// Нативно интегрирует расширенные механики в пространство `warhammer-dbc` с обратной совместимостью для `globalThis.wda`.
+
+import {
+  NS,
+  MODULE_ID,
+  LEGACY_MODULE_ID,
+  getSetting
+} from "./core/utils.mjs";
+import * as derivedCharacterMod from "../data/derived/character.mjs";
+import * as talentMechanicsMod from "../constants/talent-mechanics.mjs";
+import {
+  applyDerivedEnhancements,
+  buildActorAbilityIndex,
+  applyActiveEffectsToDerived,
+  applyFrenzyDerived,
+  toggleFrenzy,
+  registerDerivedEnhancements
+} from "./core/derived-effects.mjs";
+import {
+  getAblativeLayers,
+  totalAblativeWounds,
+  addAblativeLayer,
+  removeAblativeLayer,
+  consumeAblativeLayers,
+  consumeAllAblativePools,
+  getDamageSnapshots,
+  undoDamageFromSnapshot,
+  registerAblativeHooks
+} from "./combat/ablative-undo.mjs";
+import {
+  calcDetailedReactions,
+  spendTypedReaction,
+  getTypedReactions,
+  resetTypedReactions,
+  consumeActorReaction,
+  checkTypedReactionAvailable,
+  guardAndConsumeReactionOnClick,
+  computeAccurateDefenseScores,
+  chooseAccurateBestDefense,
+  registerReactionHooks
+} from "./combat/reaction-tracker.mjs";
+import {
+  resolveRegenerationTick,
+  resolveStuffOfNightmares,
+  resolveUndyingStatus,
+  handleTurnStartAutomation,
+  handleTurnEndAutomation,
+  registerTurnAutomation
+} from "./combat/turn-automation.mjs";
+import {
+  calcTwoWeaponPenalty,
+  reloadActionCost,
+  canQuickDraw,
+  collectTwoWeaponPairs,
+  openTwoWeaponDialog
+} from "./combat/two-weapon.mjs";
+import {
+  detectRerollCandidates,
+  executeTalentReroll,
+  buildEnhancedPsyOpposedData,
+  rollEnhancedPsyOpposed,
+  rollDenyTheWitch,
+  requestFearTestCard,
+  registerChatActions
+} from "./combat/chat-actions.mjs";
+import {
+  EXTRA_TALENT_MECH,
+  hasDarkSightUniversal,
+  rollBonusDiceFormula,
+  registerTalentPack
+} from "./rules/talent-pack.mjs";
+import * as eliteGearMod from "./rules/elite-gear.mjs";
+import {
+  CORE_ELITE_ENGINES,
+  getEngineDefsForActor,
+  getEngineState,
+  spendEngineAction,
+  openEliteEngineHub
+} from "./apps/elite-engine-hub.mjs";
+import {
+  getLinkedMinions,
+  linkMinion,
+  unlinkMinion,
+  validateZagonshchikPackLimits,
+  computeSharedInitiativeOrder,
+  syncPackInitiativeInCombat,
+  openMinionManager
+} from "./apps/minion-manager.mjs";
+import {
+  buildHotbarMacroSpec,
+  executeWeaponMacro,
+  executeSkillMacro,
+  executePowerMacro,
+  executeDrugMacro,
+  executeItemMacro,
+  executeCustomAction,
+  registerSceneControlButtons,
+  registerHotbarMacros
+} from "./apps/hotbar-macros.mjs";
+
+const {
+  parseGearTokens,
+  resolveGearFromPacks,
+  grantResolvedEliteGear
+} = eliteGearMod;
+
+const ZAGONSHCHIK_ELITE = eliteGearMod.ZAGONSHCHIK_ELITE ?? null;
+
+const CUSTOM_ELITES = eliteGearMod.CUSTOM_ELITES
+  ?? (ZAGONSHCHIK_ELITE ? [ZAGONSHCHIK_ELITE] : []);
+
+export const AUTOMATION_SETTINGS_DEF = [
+  {
+    key: "enableActiveEffects",
+    name: "Автоматика ActiveEffect и Ярости (Frenzy)",
+    hint: "Применять ActiveEffect (характеристики, броня, инициатива, скорость) и состояние Frenzy/Battle Rage в расчётах персонажа.",
+    default: true
+  },
+  {
+    key: "autoAbsorbAblative",
+    name: "Автопоглощение слоями Аблативных Ран",
+    hint: "Списывать входящий урон в первую очередь из временных слоёв Аблативных Ран актора (Вирус Жизни, психосилы, щиты).",
+    default: true
+  },
+  {
+    key: "enableUndoDamage",
+    name: "Кнопка «Откатить урон» на карточках",
+    hint: "Сохранять снапшоты Ран/Критов/Состояний до 10 шагов назад и добавлять кнопку отката в чат.",
+    default: true
+  },
+  {
+    key: "enableTypedReactions",
+    name: "Раздельные Реакции (Step Aside / Wall of Steel)",
+    hint: "Отслеживать раздельный пул Реакций (Уклонение / Парирование / Прочие) с учётом Step Aside и Wall of Steel на карточках защиты.",
+    default: true
+  },
+  {
+    key: "enableTurnAutomation",
+    name: "Автоматика ходов (Regeneration, Stuff of Nightmares, Undying)",
+    hint: "Автоматически выполнять тики Регенерации, снятие Кровотечения/Оглушения/Ядов и отсчёт Undying на смене хода (только у активного ГМа).",
+    default: true
+  },
+  {
+    key: "enableTalentPack",
+    name: "Расширенный пакет талантов (+43 таланта/черты и реальный 1d5)",
+    hint: "Добавляет в TALENT_MECH и провайдеры атак/тестов более 40 боевых, защитных и элитных механик.",
+    default: true
+  },
+  {
+    key: "enableCustomElites",
+    name: "Кастомная элитка «Загонщик» (3000 XP)",
+    hint: "Включает сбалансированного падшего Арбитра-кинолога «Загонщик» и авто-выдачу снаряжения из реестра ELITE_ARCHETYPES.",
+    default: true
+  },
+  {
+    key: "enableChatActions",
+    name: "Кнопки действий в чате (Контратака, Перебросы, Deny the Witch)",
+    hint: "Добавляет интерактивные кнопки на карточки атак, парирований и психосил.",
+    default: true
+  },
+  {
+    key: "enableHotbarMacros",
+    name: "Хотбар-макросы (hotbarDrop) и кнопки панели сцены",
+    hint: "Позволяет перетаскивать оружие, навыки, силы и действия на панель макросов и добавляет кнопки Хаба Элиток и Менеджера Миньонов.",
+    default: true
+  }
+];
+
+/** Зарегистрировать все 9 мировых настроек автоматизации под пространством `warhammer-dbc`. */
+export function registerAutomationSettings() {
+  const settings = globalThis.game?.settings;
+  if (typeof settings?.register !== "function") return;
+  for (const s of AUTOMATION_SETTINGS_DEF) {
+    settings.register(NS, s.key, {
+      name: s.name,
+      hint: s.hint,
+      scope: "world",
+      config: true,
+      type: Boolean,
+      default: s.default
+    });
+  }
+}
+
+/** Собрать публичный API автоматизации (`game.warhammerDBC.automation` и `globalThis.wda`). */
+export function buildAutomationApi() {
+  const api = {
+    id: MODULE_ID,
+    // Derived & Frenzy
+    applyDerivedEnhancements,
+    buildActorAbilityIndex,
+    applyActiveEffectsToDerived,
+    applyFrenzyDerived,
+    toggleFrenzy,
+    // Ablative & Undo
+    getAblativeLayers,
+    totalAblativeWounds,
+    addAblativeLayer,
+    removeAblativeLayer,
+    consumeAblativeLayers,
+    consumeAllAblativePools,
+    getDamageSnapshots,
+    undoDamageFromSnapshot,
+    // Reactions & Defense
+    calcDetailedReactions,
+    spendTypedReaction,
+    getTypedReactions,
+    resetTypedReactions,
+    consumeActorReaction,
+    checkTypedReactionAvailable,
+    guardAndConsumeReactionOnClick,
+    computeAccurateDefenseScores,
+    chooseAccurateBestDefense,
+    // Turn automation
+    resolveRegenerationTick,
+    resolveStuffOfNightmares,
+    resolveUndyingStatus,
+    handleTurnStartAutomation,
+    handleTurnEndAutomation,
+    // Two-weapon & reload
+    calcTwoWeaponPenalty,
+    reloadActionCost,
+    canQuickDraw,
+    collectTwoWeaponPairs,
+    openTwoWeaponDialog,
+    openTwoWeaponAttack: openTwoWeaponDialog,
+    // Chat actions & Psy / Fear
+    detectRerollCandidates,
+    executeTalentReroll,
+    buildEnhancedPsyOpposedData,
+    rollEnhancedPsyOpposed,
+    rollDenyTheWitch,
+    requestFearTestCard,
+    triggerFearAura: requestFearTestCard,
+    // Rules & Elite gear
+    EXTRA_TALENT_MECH,
+    hasDarkSightUniversal,
+    rollBonusDiceFormula,
+    ZAGONSHCHIK_ELITE,
+    CUSTOM_ELITES,
+    parseGearTokens,
+    resolveGearFromPacks,
+    grantResolvedEliteGear,
+    // UI Apps
+    CORE_ELITE_ENGINES,
+    getEngineDefsForActor,
+    getEngineState,
+    spendEngineAction,
+    openEliteEngineHub,
+    getLinkedMinions,
+    linkMinion,
+    unlinkMinion,
+    validateZagonshchikPackLimits,
+    computeSharedInitiativeOrder,
+    syncPackInitiativeInCombat,
+    openMinionManager,
+    // Hotbar macros
+    buildHotbarMacroSpec,
+    executeWeaponMacro,
+    executeSkillMacro,
+    executePowerMacro,
+    executeDrugMacro,
+    executeItemMacro,
+    executeCustomAction,
+    registerSceneControlButtons
+  };
+
+  if (typeof eliteGearMod.seedCustomElitesToCompendiums === "function") {
+    api.seedCustomElitesToCompendiums = eliteGearMod.seedCustomElitesToCompendiums;
+  }
+
+  return api;
+}
+
+let _initialized = false;
+
+/** Инициализация встроенной автоматизации (вызывается на хуке `ready`). */
+export async function initializeAutomation() {
+  const legacyActive = Boolean(globalThis.game?.modules?.get?.(LEGACY_MODULE_ID)?.active);
+  if (legacyActive) {
+    console.warn(`${NS} | Обнаружен активный внешний модуль '${LEGACY_MODULE_ID}'. Встроенная автоматизация пропущена во избежание дублирования хуков.`);
+    if (!globalThis.game?.user || globalThis.game.user.isGM) {
+      globalThis.ui?.notifications?.warn?.(
+        "Модуль 'warhammer-dbc-automation' теперь встроен в систему warhammer-dbc — отключите внешний модуль, чтобы избежать дублирования хуков."
+      );
+    }
+    return null;
+  }
+
+  if (_initialized) return globalThis.game?.warhammerDBC?.automation ?? buildAutomationApi();
+  _initialized = true;
+
+  const api = buildAutomationApi();
+  const g = globalThis.game;
+  if (g) {
+    g.warhammerDBC ??= {};
+    g.warhammerDBC.automation = api;
+    Object.assign(g.warhammerDBC, {
+      openEliteEngineHub,
+      openMinionManager,
+      openTwoWeaponDialog,
+      toggleFrenzy,
+      requestFearTestCard,
+      addAblativeLayer,
+      undoDamageFromSnapshot,
+      spendTypedReaction,
+      calcDetailedReactions
+    });
+  }
+  globalThis.wda = api;
+
+  if (getSetting("enableActiveEffects", true)) {
+    registerDerivedEnhancements(derivedCharacterMod);
+  }
+  if (getSetting("enableTalentPack", true)) {
+    registerTalentPack(talentMechanicsMod);
+  }
+  if (getSetting("enableCustomElites", true) && typeof eliteGearMod.registerCustomElites === "function") {
+    // Элитные архетипы (~1 МБ) не грузим на старте у игроков: Загонщик уже прошит в elite-archetypes.mjs,
+    // а дозаливка в компендиумы нужна только активному ГМу.
+    if (g?.user?.isGM && (!g.users?.activeGM || g.users.activeGM === g.user)) {
+      import("../constants/elite-archetypes.mjs")
+        .then(async eliteArchetypesMod => {
+          eliteGearMod.registerCustomElites(eliteArchetypesMod);
+          if (typeof eliteGearMod.seedCustomElitesToCompendiums === "function") {
+            await eliteGearMod.seedCustomElitesToCompendiums();
+          }
+        })
+        .catch(err => console.warn(`${NS} | Заливка кастомных элиток в компендиумы:`, err));
+    }
+  }
+  if (getSetting("autoAbsorbAblative", true) || getSetting("enableUndoDamage", true)) {
+    registerAblativeHooks();
+  }
+  if (getSetting("enableTypedReactions", true)) {
+    registerReactionHooks();
+  }
+  if (getSetting("enableTurnAutomation", true)) {
+    registerTurnAutomation();
+  }
+  if (getSetting("enableChatActions", true)) {
+    registerChatActions();
+  }
+  if (getSetting("enableHotbarMacros", true)) {
+    registerHotbarMacros();
+  }
+
+  // Пересчитать производные данные загруженных актёров + непривязанных токенов ТОЛЬКО активной/просматриваемой сцены
+  // (не инстанциируем сотни синтетических актёров из десятков неактивных сцен на старте).
+  try {
+    const seen = new Set();
+    for (const actor of g?.actors?.contents ?? []) {
+      if (!actor || seen.has(actor.uuid)) continue;
+      seen.add(actor.uuid);
+      if (typeof actor.prepareData === "function") actor.prepareData();
+    }
+    const activeScene = globalThis.canvas?.scene || g?.scenes?.viewed || g?.scenes?.active || null;
+    if (activeScene) {
+      for (const tokDoc of activeScene.tokens?.contents ?? activeScene.tokens ?? []) {
+        const actor = tokDoc?.actor;
+        if (!actor || tokDoc?.actorLink || seen.has(actor.uuid)) continue;
+        seen.add(actor.uuid);
+        if (typeof actor.prepareData === "function") actor.prepareData();
+      }
+    }
+  } catch (err) {
+    console.warn(`${NS} | Пересчёт актёров при старте:`, err);
+  }
+
+  console.log(`${NS} | Встроенная автоматизация Warhammer DBC инициализирована.`);
+  return api;
+}
+
+if (typeof globalThis.Hooks?.once === "function") {
+  globalThis.Hooks.once("init", () => {
+    registerAutomationSettings();
+  });
+
+  globalThis.Hooks.once("ready", () => {
+    void initializeAutomation().catch(err => {
+      console.error(`${NS} | Ошибка инициализации автоматизации:`, err);
+    });
+  });
+}

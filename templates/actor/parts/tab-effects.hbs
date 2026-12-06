@@ -1,0 +1,338 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     ВКЛАДКА «ТЕЛО» — МЕДИКЭ-КОГИТАТОР
+     Монитор жизненных показателей сверху · био-скан с бронёй по локациям ·
+     медицинский журнал с подвкладками (без длинной прокрутки).
+     Классы кнопок прежние — обработчики листа работают как раньше.
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="tab body-tab" data-tab="effects" data-group="primary">
+<div class="bcx">
+
+  {{!-- ═══════════ Монитор жизненных показателей ═══════════ --}}
+  <div class="bcx-strip">
+    <div class="bc-ecg bcx-ecg ecg--{{body.ecg.key}}">
+      <div class="bc-ecg-head">
+        <span class="bc-ecg-title"><i class="fa-solid fa-heart-pulse"></i> КАРДИО</span>
+        <span class="bc-ecg-status">{{body.ecg.label}}</span>
+        <label class="bc-ecg-death" data-tooltip="Констатация смерти — остановить кардиомонитор"><input type="checkbox" class="bc-death-toggle" {{#if body.ecg.dead}}checked{{/if}}/> смерть</label>
+      </div>
+      <div class="bc-ecg-screen">
+        <svg class="bc-ecg-wave" viewBox="0 0 300 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="ecgSweep-{{actor.id}}" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+              <stop offset="0.70" stop-color="#fff" stop-opacity="0"/>
+              <stop offset="0.95" stop-color="#fff" stop-opacity="0.95"/>
+              <stop offset="1" stop-color="#fff" stop-opacity="1"/>
+            </linearGradient>
+            <mask id="ecgMask-{{actor.id}}"><rect class="bc-ecg-sweep" x="-300" y="0" width="300" height="80" fill="url(#ecgSweep-{{actor.id}})"/></mask>
+          </defs>
+          <path class="bc-ecg-base" d="{{body.ecg.path}}"/>
+          <g mask="url(#ecgMask-{{actor.id}})"><path class="bc-ecg-lead" d="{{body.ecg.path}}"/></g>
+          <rect class="bc-ecg-bar" x="-1.5" y="0" width="3" height="80"/>
+        </svg>
+      </div>
+      <div class="bc-ecg-read"><span class="bc-ecg-bpm">{{body.ecg.bpm}} <small>уд/мин</small></span></div>
+    </div>
+
+    <div class="bcx-readouts">
+      <div class="bcx-box-head">
+        <span class="bcx-box-title"><i class="fa-solid fa-gauge-high"></i> ПОКАЗАТЕЛИ</span>
+        <span class="bcx-box-code">BIO // VITAL</span>
+      </div>
+      <div class="bcx-ro-grid">
+        <div class="bcx-ro bcx-ro-wounds {{#if body.ecg.crit}}is-crit{{/if}}" data-tooltip="Раны (правятся на вкладке «Бой»)">
+          <span class="bcx-ro-k">Раны</span>
+          <span class="bcx-ro-v"><b>{{body.ecg.value}}</b><small>/{{body.ecg.max}}</small></span>
+          <span class="bcx-ro-bar"><i style="width:{{body.ecg.pct}}%"></i></span>
+          {{#if body.ecg.crit}}<span class="bcx-ro-crit">КРИТ −{{body.ecg.crit}}</span>{{/if}}
+        </div>
+        <div class="bcx-ro bcx-ro-fat {{#if fatigueValue}}is-warn{{/if}}" data-tooltip="Усталость: −10 ко всем тестам, кроме T/Inf; на пороге T.b + W.b — потеря сознания">
+          <span class="bcx-ro-k">Усталость</span>
+          <span class="bcx-ro-v"><b>{{fatigueValue}}</b><small>/{{fatigueThreshold}}</small></span>
+          <span class="bcx-ro-bar"><i style="width:{{fatiguePct}}%"></i></span>
+        </div>
+        <div class="bcx-ro bcx-ro-tb" data-tooltip="Бонус Стойкости — входит в Поглощение каждой части тела">
+          <span class="bcx-ro-k">T.b</span>
+          <span class="bcx-ro-v"><b>{{absorption.toughnessBonus}}</b></span>
+          <span class="bcx-ro-tag">поглощ. AP + T.b</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="bc-life bcx-life">
+      <div class="bcx-box-head">
+        <span class="bcx-box-title"><i class="fa-solid fa-droplet"></i> ЖИЗНЕОБЕСП.</span>
+        <span class="bcx-box-code">BIO // NEEDS</span>
+      </div>
+      <div class="bcx-life-list">
+        {{#each body.life as |v|}}
+        <div class="bc-life-row {{#if v.alert}}is-alert{{/if}} {{#if v.crit}}is-crit{{/if}}" style="--vc:{{v.tone}}" data-tooltip="{{v.label}}: {{v.stageLabel}} — {{v.fx}}">
+          <span class="bc-life-ic">{{v.icon}}</span>
+          <span class="bc-life-lbl">{{v.label}}</span>
+          <span class="bc-life-pips">{{#each v.pips as |p|}}<i class="bc-life-pip {{#if p.on}}on{{/if}}"></i>{{/each}}</span>
+          {{#if v.pen}}<span class="bc-life-pen" data-tooltip="Авто-дебафф к характеристикам">−{{v.pen}}</span>{{/if}}
+          <span class="bc-life-ctl">
+            <button type="button" class="bc-life-btn cg-raw" data-vital-adj="{{v.key}}" data-dir="-1" data-tooltip="Легче">−</button>
+            <button type="button" class="bc-life-btn cg-raw" data-vital-adj="{{v.key}}" data-dir="1" data-tooltip="Хуже">+</button>
+            <button type="button" class="bc-life-btn bc-life-ok cg-raw" data-vital-reset="{{v.key}}" data-tooltip="{{v.action}} — сбросить">✓</button>
+          </span>
+        </div>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+
+  {{!-- ═══════════ Основная часть: био-скан + журнал ═══════════ --}}
+  <div class="bcx-main">
+
+    {{!-- ── Био-скан: схема тела, плашки мест попадания, метки имплантов ── --}}
+    <div class="bc-figure-panel bcx-figure bsx">
+      <div class="bcx-fig-head">
+        <span class="bcx-fig-title">◄ БИО-СКАН ►</span>
+        <span class="bcx-fig-serial">SUBJ // {{dossier.number}}</span>
+        <button type="button" class="bc-surgeon-btn bsx-surg cg-raw" data-tooltip="Хирургеон — установка/снятие имплантов"><i class="fa-solid fa-screwdriver-wrench"></i></button>
+      </div>
+      <div class="bsx-stage">{{{bioscan.svg}}}</div>
+      <div class="bsx-foot"><span>d100 — место попадания</span><span>Поглощение = AP + T.b {{absorption.toughnessBonus}}</span></div>
+    </div>
+
+    {{!-- ── Медицинский журнал ── --}}
+    <div class="bcx-journal">
+      <nav class="bcx-subtabs">
+        <button type="button" class="bcx-subtab cg-raw" data-bsub="cond"><i class="fa-solid fa-triangle-exclamation"></i><span>Состояния</span>{{#if activeConditions.length}}<b class="bcx-badge">{{activeConditions.length}}</b>{{/if}}</button>
+        <button type="button" class="bcx-subtab cg-raw" data-bsub="aug"><i class="fa-solid fa-microchip"></i><span>Аугметика</span>{{#if bioscan.count}}<b class="bcx-badge">{{bioscan.count}}</b>{{/if}}</button>
+        <button type="button" class="bcx-subtab cg-raw" data-bsub="drug"><i class="fa-solid fa-syringe"></i><span>Препараты</span>{{#if activeDrugs.length}}<b class="bcx-badge">{{activeDrugs.length}}</b>{{/if}}</button>
+        <button type="button" class="bcx-subtab cg-raw" data-bsub="dis"><i class="fa-solid fa-biohazard"></i><span>Болезни</span>{{#if diseases.length}}<b class="bcx-badge">{{diseases.length}}</b>{{/if}}</button>
+        <button type="button" class="bcx-subtab cg-raw" data-bsub="mind"><i class="fa-solid fa-brain"></i><span>Психика</span>{{#if body.mindCount}}<b class="bcx-badge">{{body.mindCount}}</b>{{/if}}</button>
+        <button type="button" class="bcx-subtab cg-raw" data-bsub="mut"><i class="fa-solid fa-dna"></i><span>Мутации</span>{{#if body.mutCount}}<b class="bcx-badge">{{body.mutCount}}</b>{{/if}}</button>
+      </nav>
+
+      {{!-- ── Состояния: сетка переключателей ── --}}
+      <div class="bcx-pane" data-bsub="cond">
+        <div class="bcx-pane-hint">Клик по плашке — включить/снять. Число — уровень или раунды. Подсказка — правило (стр. 43).</div>
+        <div class="bcx-cond-grid">
+          {{#each conditionGrid as |c|}}
+          <div class="bcx-cond {{#if c.on}}is-on{{/if}}" style="--cond-color:{{c.color}};" data-tooltip="{{c.hint}}">
+            <button type="button" class="bcx-cond-toggle cg-raw" data-condition="{{c.key}}">
+              <span class="bcx-cond-ic">{{{c.svg}}}</span>
+              <span class="bcx-cond-name">{{c.label}}</span>
+            </button>
+            {{#if c.hasLevel}}{{#if c.on}}<input type="number" class="condition-level-input bcx-cond-lvl" data-condition="{{c.key}}" value="{{c.level}}" min="0" data-tooltip="Уровень / Раунды"/>{{/if}}{{/if}}
+          </div>
+          {{/each}}
+        </div>
+      </div>
+
+      {{!-- ── Аугметика: импланты по местам установки (номера = метки на скане) ── --}}
+      <div class="bcx-pane" data-bsub="aug">
+        <div class="bcx-sec"><span class="bcx-sec-t">Установлено · {{bioscan.count}}</span>
+          <button type="button" class="bc-surgeon-btn bsx-surg-wide" data-tooltip="Открыть хирургеон — установка/снятие имплантов"><i class="fa-solid fa-screwdriver-wrench"></i> Хирургеон</button>
+        </div>
+        {{#if bioscan.groups.length}}
+        <div class="bsx-aug-list">
+          {{#each bioscan.groups as |g|}}
+          <div class="bsx-aug-group" data-n="{{g.n}}" style="--c:{{g.color}}">
+            <div class="bsx-aug-head"><span class="bsx-aug-n">{{g.n}}</span><span class="bsx-aug-loc">{{g.label}}</span></div>
+            {{#each g.items as |it|}}
+            <div class="bsx-aug-item" data-item-id="{{it.id}}" data-tooltip="{{it.full}}">
+              <i class="bsx-aug-dot" style="background:{{it.color}}"></i>
+              <span class="bsx-aug-name">{{it.name}}</span>
+              <span class="bsx-aug-cat" style="color:{{it.color}}">{{it.catLabel}}</span>
+            </div>
+            {{/each}}
+          </div>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="conditions-empty">Плоть не тронута аугметикой. Импланты ставятся через Хирургеон.</div>
+        {{/if}}
+      </div>
+
+      {{!-- ── Препараты ── --}}
+      <div class="bcx-pane" data-bsub="drug">
+        {{#if activeDrugs.length}}
+        <div class="bcx-sec"><span class="bcx-sec-t">Действуют сейчас</span></div>
+        {{#each activeDrugs as |drug|}}
+        <div class="effect-card effect-card-drug {{#if drug.isAfterEffect}}effect-card-after{{/if}}" data-item-id="{{drug.id}}">
+          <div class="effect-card-header">
+            <span class="effect-name">{{drug.name}}</span>
+            {{#if drug.isAfterEffect}}<span class="effect-state-badge effect-state-after">пост-эффект</span>{{else}}<span class="effect-state-badge">активен</span>{{/if}}
+            <span class="effect-category">{{drug.categoryLabel}}</span>
+            {{#if drug.deliveryLabel}}<span class="effect-delivery">· {{drug.deliveryLabel}}</span>{{/if}}
+            {{#if drug.roundsRemaining}}<span class="effect-rounds">{{drug.roundsRemaining}} ход.</span>{{else if drug.duration}}{{#unless drug.isAfterEffect}}<span class="effect-duration">{{drug.duration}}</span>{{/unless}}{{/if}}
+            <button type="button" class="effect-deactivate-btn" data-item-id="{{drug.id}}" data-tooltip="Завершить действие">✕</button>
+          </div>
+          {{#if drug.statModsDisplay}}<div class="effect-stat-mods">{{drug.statModsDisplay}}</div>{{/if}}
+          {{#if drug.charDamageDisplay}}<div class="effect-char-damage">Урон в характеристику: {{drug.charDamageDisplay}}</div>{{/if}}
+          {{#if drug.effect}}<div class="effect-desc">{{drug.effect}}</div>{{/if}}
+          {{#if drug.specialSummary}}<div class="effect-special-list">{{#each drug.specialSummary as |line|}}<div class="effect-special-line">{{line}}</div>{{/each}}</div>{{/if}}
+          {{#if drug.hasAfterEffect}}
+            {{#if drug.isAfterEffect}}
+            <div class="effect-after effect-after-running">Пост-эффект активен{{#if drug.afterEffect}}: {{drug.afterEffect}}{{/if}}</div>
+            {{else}}
+            {{#if drug.afterEffect}}<div class="effect-after">Пост-эффект: {{drug.afterEffect}}{{#if drug.afterEffectDice}} [{{drug.afterEffectDice}}]{{/if}}</div>{{/if}}
+            <div class="effect-card-actions"><button type="button" class="effect-trigger-after-btn" data-item-id="{{drug.id}}" data-tooltip="Завершить основной эффект и перейти к пост-эффекту">Запустить пост-эффект</button></div>
+            {{/if}}
+          {{/if}}
+        </div>
+        {{/each}}
+        {{/if}}
+
+        <div class="bcx-sec"><span class="bcx-sec-t">Аптечка</span></div>
+        {{#if gearDrugs.length}}
+        <table class="items-table effects-drug-table">
+          <thead><tr><th class="col-wide">Препарат</th><th>Категория</th><th>Приём</th><th>Длит.</th><th>Шт.</th><th></th></tr></thead>
+          <tbody>
+          {{#each gearDrugs as |drug|}}
+            <tr class="drug-apply-row {{#if drug.isActive}}drug-row-active{{/if}}">
+              <td class="drug-name-cell">
+                <span class="drug-name-link" data-item-id="{{drug.id}}">{{drug.name}}</span>
+                {{#if drug.isActive}}<span class="drug-active-dot" data-tooltip="Активен · {{drug.roundsRemaining}} ход.">●</span>{{/if}}
+                {{#if drug.hasAddiction}}<button type="button" class="addiction-test-btn drug-name-test-btn" data-item-id="{{drug.id}}" data-char="{{drug.addictionTestChar}}" data-mod="{{drug.addictionTestMod}}" data-tooltip="Тест Зависимости">Зав.</button>{{/if}}
+              </td>
+              <td>{{drug.categoryLabel}}</td>
+              <td>{{drug.deliveryLabel}}</td>
+              <td class="drug-duration-cell">{{#if drug.duration}}<span class="drug-duration-text" data-tooltip="Бросается автоматически при применении">{{drug.duration}}</span>{{else}}—{{/if}}</td>
+              <td class="drug-qty-cell">{{drug.quantity}}</td>
+              <td><div class="drug-apply-actions">
+                <button type="button" class="drug-apply-btn" data-item-id="{{drug.id}}" {{#if (eq drug.quantity 0)}}disabled{{/if}} data-tooltip="Применить на себе: {{drug.name}}">На себе</button>
+                <button type="button" class="drug-apply-other-btn" data-item-id="{{drug.id}}" {{#if (eq drug.quantity 0)}}disabled{{/if}} data-tooltip="Применить на выделенной/нацеленной цели">На цели</button>
+              </div></td>
+            </tr>
+          {{/each}}
+          </tbody>
+        </table>
+        {{else}}
+        <div class="effects-empty">Нет препаратов в снаряжении</div>
+        {{/if}}
+      </div>
+
+      {{!-- ── Болезни ── --}}
+      <div class="bcx-pane" data-bsub="dis">
+        <div class="bcx-sec"><span class="bcx-sec-t">Болезни</span><button type="button" class="disease-add-btn" data-tooltip="Добавить болезнь">＋ Болезнь</button></div>
+        {{#if diseases.length}}
+        <div class="diseases-list">
+          {{#each diseases as |dis|}}
+          <div class="effect-card effect-card-disease {{#if dis.active}}effect-card-disease-active{{/if}}" data-item-id="{{dis.id}}">
+            <div class="effect-card-header">
+              <span class="effect-icon">☣</span>
+              <span class="effect-name disease-name-link" data-item-id="{{dis.id}}">{{dis.name}}</span>
+              <span class="effect-category">{{dis.typeLabel}}</span>
+              {{#if dis.severityLabel}}<span class="effect-category">{{dis.severityLabel}}</span>{{/if}}
+              {{#if dis.godLabel}}<span class="effect-category disease-god">{{dis.godLabel}}</span>{{/if}}
+              {{#if dis.active}}<span class="effect-state-badge effect-state-disease">активна</span>{{/if}}
+              <button type="button" class="disease-active-toggle effect-disease-toggle" data-item-id="{{dis.id}}" data-tooltip="Переключить активность">{{#if dis.active}}⏸{{else}}▶{{/if}}</button>
+              <button type="button" class="disease-remove-btn" data-item-id="{{dis.id}}" data-tooltip="Снять болезнь">✕</button>
+            </div>
+            {{#if dis.symptoms}}<div class="effect-desc"><b>Симптомы:</b> {{dis.symptoms}}</div>{{/if}}
+            {{#if dis.vectors}}<div class="disease-line"><b>Векторы:</b> {{dis.vectors}}</div>{{/if}}
+            {{#if dis.incubation}}<div class="disease-line"><b>Инкубация:</b> {{dis.incubation}}</div>{{/if}}
+            {{#if dis.cure}}<div class="disease-line disease-cure"><b>Излечение:</b> {{dis.cure}}</div>{{/if}}
+          </div>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="conditions-empty">Здоров. Перетащите болезнь из библиотеки или нажмите «＋ Болезнь».</div>
+        {{/if}}
+      </div>
+
+      {{!-- ── Психика: расстройства и зависимости ── --}}
+      <div class="bcx-pane" data-bsub="mind">
+        <div class="bcx-sec"><span class="bcx-sec-t">Ментальные расстройства</span>
+          <span class="panel-btn-group">
+            <button type="button" class="panel-mini-btn disorder-roll-btn" data-tooltip="Случайное расстройство (d100)">🎲 d100</button>
+            <button type="button" class="panel-mini-btn disorder-add-btn" data-tooltip="Добавить расстройство из списка">＋</button>
+          </span>
+        </div>
+        {{#if mentalDisorders.length}}
+        <div class="disorders-list">
+          {{#each mentalDisorders as |d|}}
+          <div class="effect-card" data-item-id="{{d.id}}">
+            <div class="effect-card-header">
+              <span class="effect-name disorder-name-link" data-item-id="{{d.id}}">{{d.name}}</span>
+              <span class="addiction-test">Тест: <b>{{d.testLabel}}</b></span>
+              <button type="button" class="disorder-test-btn" data-item-id="{{d.id}}" data-tooltip="Бросок теста расстройства">Тест</button>
+              <button type="button" class="disorder-remove-btn" data-item-id="{{d.id}}" data-tooltip="Снять расстройство">✕</button>
+            </div>
+            {{#if d.desc}}<div class="effect-desc">{{d.desc}}</div>{{/if}}
+          </div>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="conditions-empty">Разум ясен. Расстройств нет.</div>
+        {{/if}}
+
+        <div class="bcx-sec"><span class="bcx-sec-t">Зависимости</span></div>
+        {{#if addictions.length}}
+        <div class="addictions-list">
+          {{#each addictions as |add|}}
+          <div class="addiction-entry" data-item-id="{{add.id}}">
+            <div class="addiction-header">
+              <span class="addiction-name">{{add.name}}</span>
+              <span class="addiction-status-on">● зависим</span>
+              <span class="addiction-test">Тест: <b>{{add.testChar}}{{#if add.testMod}}{{signedNum add.testMod}}{{/if}}</b></span>
+              {{#if add.frequency}}<span class="addiction-freq">{{add.frequency}}</span>{{/if}}
+              <button type="button" class="addiction-test-btn" data-item-id="{{add.id}}" data-char="{{add.testCharKey}}" data-mod="{{add.testMod}}" data-tooltip="Тест на срыв зависимости (успех — избавление)">Тест</button>
+              <button type="button" class="addiction-remove-btn" data-item-id="{{add.id}}" data-tooltip="Снять зависимость вручную">✕</button>
+            </div>
+            {{#if add.minDose}}<div class="addiction-dose">Мин. опасная доза/нед.: <b>{{add.minDose}}</b></div>{{/if}}
+            {{#if add.penalty}}<div class="addiction-penalty">Штраф зависимости: {{add.penalty}}</div>{{/if}}
+          </div>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="conditions-empty">Зависимостей нет.</div>
+        {{/if}}
+      </div>
+
+      {{!-- ── Мутации и Дары ── --}}
+      <div class="bcx-pane" data-bsub="mut">
+        <div class="bcx-sec"><span class="bcx-sec-t">Мутации</span>
+          <span class="panel-btn-group">
+            <button type="button" class="mutation-roll-btn" data-tooltip="Бросок 1d100 по таблице Общих Мутаций (стр. 440)">🎲 d100</button>
+            <button type="button" class="mutation-add-btn" data-tooltip="Добавить мутацию из компендиума">＋</button>
+          </span>
+        </div>
+        <table class="items-table">
+          <tbody>
+          {{#if abilityMutations.length}}
+            {{#each abilityMutations as |m|}}
+            <tr class="item-row" data-item-id="{{m.id}}">
+              <td class="ability-toggle-cell"><button type="button" class="ability-detail-toggle" data-item-id="{{m.id}}" data-tooltip="Показать/скрыть описание">▸</button></td>
+              <td class="item-name-cell">{{m.name}}</td>
+            </tr>
+            <tr class="ability-detail-row" data-item-id="{{m.id}}" style="display:none;"><td colspan="2"><div class="ability-detail-text">{{#if m.benefit}}{{m.benefit}}{{else}}—{{/if}}</div></td></tr>
+            {{/each}}
+          {{else}}
+            <tr class="items-empty"><td colspan="2"><em>Плоть чиста. Мутаций нет.</em></td></tr>
+          {{/if}}
+          </tbody>
+        </table>
+
+        <div class="bcx-sec"><span class="bcx-sec-t">Дары Богов</span>
+          <span class="panel-btn-group">
+            <button type="button" class="godgift-roll-btn" data-tooltip="Бросок по таблице Даров своего Бога (стр. 453-460)">🎲 d100</button>
+            <button type="button" class="godgift-add-btn" data-tooltip="Добавить Дар из компендиума">＋</button>
+          </span>
+        </div>
+        <table class="items-table">
+          <tbody>
+          {{#if godGifts.length}}
+            {{#each godGifts as |g|}}
+            <tr class="item-row" data-item-id="{{g.id}}">
+              <td class="ability-toggle-cell"><button type="button" class="ability-detail-toggle" data-item-id="{{g.id}}" data-tooltip="Показать/скрыть описание">▸</button></td>
+              <td class="item-name-cell">{{g.name}}</td>
+              <td class="godgift-god">{{g.godLabel}}</td>
+            </tr>
+            <tr class="ability-detail-row" data-item-id="{{g.id}}" style="display:none;"><td colspan="3"><div class="ability-detail-text">{{#if g.benefit}}{{g.benefit}}{{else}}—{{/if}}</div></td></tr>
+            {{/each}}
+          {{else}}
+            <tr class="items-empty"><td colspan="3"><em>Даров нет.</em></td></tr>
+          {{/if}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+</div>

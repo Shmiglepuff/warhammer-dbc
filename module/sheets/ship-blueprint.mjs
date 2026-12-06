@@ -1,0 +1,173 @@
+// module/sheets/ship-blueprint.mjs
+// ════════════════════════════════════════════════════════════════════════
+//  «Верфь» листа корабля: модель сверху с маркерами узлов, гнёзда узлов
+//  (корпус, обязательные, орудия по дугам с вместимостью корпуса, улучшения)
+//  и инспектор выбранного узла / пустого гнезда (подбор из библиотеки —
+//  заполняется после отрисовки, см. ship-sheet.mjs → _bpFillCandidates).
+//  Координаты маркеров — доли картинки: y 0 = нос, 1 = корма.
+// ════════════════════════════════════════════════════════════════════════
+import { SHIP_MODELS } from "../constants/ship-models.mjs";
+import { shipModelFor } from "../constants/ship-tokens.mjs";
+import { effectiveWeapon, shipQualityMods, QUALITY_LABELS } from "../constants/ship-quality.mjs";
+import { SHIP_PROPERTIES } from "../constants/ship-properties.mjs";
+
+const SPOT = {
+  augur: [0.5, 0.07], bridge: [0.5, 0.3], voidShield: [0.5, 0.42], gellar: [0.5, 0.52],
+  lifeSustainer: [0.5, 0.6], quarters: [0.5, 0.67], hold: [0.5, 0.75], warp: [0.5, 0.83], drive: [0.5, 0.93],
+  supplemental: [0.5, 0.5], other: [0.5, 0.5]
+};
+const ARC_SPOT = { prow: [0.5, 0.15], dorsal: [0.5, 0.37], port: [0.18, 0.47], star: [0.82, 0.47], keel: [0.5, 0.58], "": [0.5, 0.25] };
+export const ESSENTIAL = ["bridge", "augur", "voidShield", "gellar", "lifeSustainer", "quarters", "warp", "drive"];
+const GI = { drive: "rocket-thruster", warp: "vortex", gellar: "magic-shield", voidShield: "energy-shield", bridge: "watchtower",
+  lifeSustainer: "lungs", quarters: "night-sleep", augur: "radar-dish", weapon: "crosshair", hold: "cargo-crate",
+  supplemental: "spanner", other: "cog", hull: "space-shuttle" };
+const WT_GI = { macrobattery: "bright-explosion", lance: "lightning-helix", nova: "sun", torpedo: "rocket", bay: "jet-fighter", other: "crosshair" };
+const ARC_ABBR = { prow: "Н", dorsal: "НП", port: "ЛБ", star: "ПБ", keel: "К" };
+const ARC_LABEL = { prow: "Нос", dorsal: "Надпалубная", port: "Левый борт", star: "Правый борт", keel: "Киль" };
+export const BLUEPRINT_ICONS = GI;
+
+const down = (s) => !!s.damaged || (s.status && s.status !== "intact");
+const propText = (p) => { const d = SHIP_PROPERTIES[p.key]; if (!d) return ""; return d.label + (d.rating ? ` (${p.rating ?? 0}${d.rating2 ? `/${p.rating2 ?? 0}` : ""})` : ""); };
+
+/** Модель для схем: {key, src, w, h, label} или null. */
+export function blueprintModel(actor) { return shipModelFor(actor); }
+
+/**
+ * Верфь: sel — выбранное {t:"node", id} | {t:"slot", kind, arc}.
+ * arcs — context.shx.arcs (used/max по дугам).
+ */
+export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
+  const model = shipModelFor(actor);
+  const comps = actor.items.filter(i => i.type === "component");
+  const hull = comps.find(i => i.system.kind === "hull") || null;
+  const node = (it, extra = {}) => ({
+    id: it.id, name: it.name, kind: it.system.kind, kindLabel: KIND_LABELS[it.system.kind] || it.system.kind,
+    gi: it.system.kind === "weapon" ? (WT_GI[it.system.weapon?.wType] || "crosshair") : (GI[it.system.kind] || "cog"),
+    down: down(it.system), external: !!it.system.external, quality: it.system.quality || "common",
+    sel: sel?.t === "node" && sel.id === it.id, ...extra
+  });
+
+  // ── маркеры на корпусе ──
+  const pins = [], used = {};
+  const place = (key, base) => {
+    const n = used[key] = (used[key] || 0) + 1;
+    if (n === 1) return base;
+    const k = Math.ceil((n - 1) / 2) * 0.15 * ((n % 2) ? 1 : -1);
+    return [Math.max(0.08, Math.min(0.92, base[0] + k)), base[1] + 0.015 * (n - 1)];
+  };
+  let num = 0, supIdx = 0;
+  const numOf = new Map();
+  const order = [...ESSENTIAL, "weapon", "hold", "supplemental", "other"];
+  const sorted = comps.filter(i => i.system.kind !== "hull").sort((a, b) => order.indexOf(a.system.kind) - order.indexOf(b.system.kind));
+  for (const it of sorted) {
+    const k = it.system.kind;
+    let pos;
+    if (k === "weapon") { const arc = it.system.weapon?.arc || ""; pos = place(`w:${arc}`, ARC_SPOT[arc] || ARC_SPOT[""]); }
+    else if (!SPOT[k] || k === "supplemental" || k === "other") { pos = [(supIdx % 2) ? 0.7 : 0.3, 0.2 + (supIdx % 8) * 0.085]; supIdx++; }
+    else pos = place(k, SPOT[k]);
+    numOf.set(it.id, ++num);
+    pins.push({ ...node(it), n: num, x: +(pos[0] * 100).toFixed(1), y: +(pos[1] * 100).toFixed(1) });
+  }
+  const withN = (it, extra) => ({ ...node(it, extra), n: numOf.get(it.id) });
+
+  // ── гнёзда ──
+  const essential = ESSENTIAL.map(k => {
+    const list = comps.filter(i => i.system.kind === k).map(i => withN(i));
+    return { kind: k, label: KIND_LABELS[k] || k, gi: GI[k], items: list,
+      empty: !list.length, sel: sel?.t === "slot" && sel.kind === k && !sel.arc };
+  });
+  const weapons = ["prow", "dorsal", "port", "star", "keel"].map(arc => {
+    const a = arcs[arc] || {}, max = Number(a.max) || 0;
+    const list = comps.filter(i => i.system.kind === "weapon" && i.system.weapon?.arc === arc && i.system.weapon?.wType !== "bay").map(i => withN(i));
+    const free = Math.max(0, max - list.length);
+    return { arc, abbr: ARC_ABBR[arc], label: ARC_LABEL[arc], max, items: list, free: Array.from({ length: free }, () => ({})),
+      over: list.length > max, show: max > 0 || list.length > 0, sel: sel?.t === "slot" && sel.arc === arc };
+  }).filter(g => g.show);
+  const loose = comps.filter(i => i.system.kind === "weapon" && (!ARC_ABBR[i.system.weapon?.arc] || i.system.weapon?.wType === "bay")).map(i => withN(i));
+  const extras = comps.filter(i => ["supplemental", "hold", "other"].includes(i.system.kind)).map(i => withN(i));
+
+  // ── инспектор ──
+  let insp = null;
+  if (sel?.t === "node") {
+    const it = actor.items.get(sel.id);
+    if (it) {
+      const s = it.system, qm = shipQualityMods(s), isW = s.kind === "weapon", w = isW ? effectiveWeapon(s) : null;
+      const pw = (Number(s.power) || 0) + (qm.power || 0);
+      insp = {
+        t: "node", ...withN(it), img: it.img, isHull: s.kind === "hull", isWeapon: isW,
+        qualityLabel: QUALITY_LABELS[s.quality || "common"] || "Common",
+        power: pw, powerMode: pw > 0 ? "потребляет" : pw < 0 ? "вырабатывает" : "—",
+        space: (Number(s.space) || 0) + (qm.space || 0), sp: (Number(s.sp) || 0) + (qm.sp || 0),
+        status: s.status || "intact", damaged: !!s.damaged, essentialKind: ESSENTIAL.includes(s.kind),
+        props: (s.shipProps || []).map(propText).filter(Boolean), aspects: s.aspects || "",
+        weapon: w ? { wType: w.wType, s: w.strength ?? 0, dmg: w.damage || "—", crit: w.crit ?? 0, rng: w.range ?? 0, arc: s.weapon?.arc || "" } : null,
+        arcs: Object.entries(ARC_ABBR).map(([k, ab]) => ({ key: k, abbr: ab, label: ARC_LABEL[k], on: s.weapon?.arc === k })),
+        hull: s.kind === "hull" ? { space: s.hull?.spaceMax ?? 0, power: s.hull?.powerGen ?? 0, hi: s.hull?.hullIntegrity ?? 0, turn: s.hull?.turnArc || "—", wc: s.hull?.weaponCapacity || "—" } : null,
+        replaceKind: s.kind, replaceArc: isW ? (s.weapon?.arc || "") : ""
+      };
+    }
+  } else if (sel?.t === "slot") {
+    const kind = sel.kind || "weapon";
+    insp = { t: "slot", kind, arc: sel.arc || "", gi: GI[kind] || "cog",
+      label: sel.arc ? `Орудие · ${ARC_LABEL[sel.arc]}` : (KIND_LABELS[kind] || kind) };
+  }
+
+  const emptyPins = essential.filter(e => e.empty).map(e => ({ kind: e.kind, label: e.label, gi: e.gi, x: SPOT[e.kind][0] * 100, y: SPOT[e.kind][1] * 100, sel: e.sel }));
+  spreadPins([...pins, ...emptyPins], model ? model.w / model.h : 1 / 3);
+
+  return {
+    model, hasModel: !!model, aspect: model ? `${model.w} / ${model.h}` : "1 / 3",
+    hull: hull ? withN(hull, { sel: sel?.t === "node" && sel.id === hull.id }) : null,
+    pins, essential, weapons, loose, extras, insp, emptyPins,
+    models: Object.entries(SHIP_MODELS).filter(([, m]) => m.cls !== "craft").map(([k, m]) => ({ key: k, label: m.label, faction: m.faction })),
+    modelGroups: (() => {
+      const FAC = { nightlords: "Повелители Ночи (VIII легион)", imperial: "Имперский флот", mechanicus: "Адептус Механикус", astartes: "Адептус Астартес", chaos: "Хаос",
+        khorne: "Хаос — Кхорн", nurgle: "Хаос — Нургл", slaanesh: "Хаос — Слаанеш", tzeentch: "Хаос — Тзинч",
+        aeldari: "Аэльдари", drukhari: "Друкхари", necron: "Некроны", ork: "Орки", tau: "Тау", tyranid: "Тираниды" };
+      const g = new Map();
+      for (const [k, m] of Object.entries(SHIP_MODELS)) {
+        if (m.cls === "craft") continue;
+        const f = FAC[m.faction] || m.faction;
+        if (!g.has(f)) g.set(f, []);
+        g.get(f).push({ key: k, label: m.label + (m.src.includes("/bfg/") ? " ·А2" : "") });
+      }
+      return [...g].map(([label, list]) => ({ label, list: list.sort((a, b) => a.label.localeCompare(b.label, "ru")) }));
+    })()
+  };
+}
+
+/** Картинка модели в координатах SVG схемы «Мостика» (viewBox −50 −20 220 290, корпус по оси x=60). */
+/**
+ * Разводит маркеры, чтобы кружки не наслаивались: итеративное отталкивание в пикселях
+ * эталонной схемы (высота 640, ширина по пропорциям модели), координаты остаются в %.
+ * Маркер тянется к своему месту пружиной — уходит ровно настолько, насколько нужно.
+ */
+function spreadPins(list, aspect) {
+  if (list.length < 2) return;
+  const H = 640, W = Math.max(160, H * aspect), D = 40, SIDE = Math.max(60, W * 0.4);
+  const P = list.map(p => ({ p, x: p.x / 100 * W, y: p.y / 100 * H, ax: p.x / 100 * W, ay: p.y / 100 * H }));
+  for (let it = 0; it < 120; it++) {
+    let moved = false;
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+      const a = P[i], b = P[j];
+      let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d >= D) continue;
+      if (d < 0.01) { dx = (j % 2 ? 1 : -1); dy = 0.3; d = Math.hypot(dx, dy); }
+      const push = (D - d) / 2 + 0.5, ux = dx / d, uy = dy / d;
+      a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push; moved = true;
+    }
+    for (const q of P) {
+      q.x += (q.ax - q.x) * 0.04; q.y += (q.ay - q.y) * 0.04;   // пружина к месту узла
+      q.x = Math.min(W + SIDE, Math.max(-SIDE, q.x));   // узкий корпус — можно уйти на поле по бокам q.y = Math.min(H - 16, Math.max(16, q.y));
+    }
+    if (!moved && it > 4) break;
+  }
+  for (const q of P) { q.p.x = +(q.x / W * 100).toFixed(1); q.p.y = +(q.y / H * 100).toFixed(1); }
+}
+
+export function schemImage(model) {
+  if (!model) return null;
+  const H = 236, W = Math.min(150, H * model.w / model.h);
+  const h = W < H * model.w / model.h ? W * model.h / model.w : H;
+  return { src: model.src, x: +(60 - W / 2).toFixed(1), y: +(125 - h / 2).toFixed(1), w: +W.toFixed(1), h: +h.toFixed(1) };
+}

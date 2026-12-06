@@ -1,0 +1,209 @@
+// module/loyalists/boot.mjs
+// ════════════════════════════════════════════════════════════════════════
+//  Книга Трона — интеграция в движок бросков (зеркало module/nightlords/boot.mjs):
+//   • TEST_MOD_PROVIDERS: активные Молитвы, Безумие (гражданские), Пуританин/Радикал,
+//     Санкционированный псайкер, Почитаемый, имперское снаряжение и Происхождения;
+//   • ATTACK_CTX_PROVIDERS + ROLL_FX_PROVIDERS: Живой Святой (Сосуд Императора),
+//     Sanctified Flesh, Клятва Моментус (Кустодий), активные боевые Молитвы,
+//     заряды Элитного Двигателя;
+//   • PSY_FX_PROVIDERS: заряды Элитного Двигателя, Связанный Душой, Руны Сигиллитов;
+//   • loyalFearMods(actor): Молитвы, Чётки, Мир-Храм, Unshakeable Faith.
+// ════════════════════════════════════════════════════════════════════════
+import { TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS, ROLL_FX_PROVIDERS, PSY_FX_PROVIDERS } from "../constants/talent-mechanics.mjs";
+import { isLoyalist, insanityOf, corOf } from "./corruption.mjs";
+import { peekLoyalEngineCharge, takeLoyalEngineCharge } from "./engine.mjs";
+
+const SYS = "warhammer-dbc";
+const SOCIAL = new Set(["charm", "command", "commerce", "deceive", "inquiry", "interrogate", "intimidate", "scrutiny"]);
+const hasItem = (a, rx, type = null) => a?.items?.some(i => (!type || i.type === type) && rx.test(i.name));
+const _chargeQueues = new WeakMap();
+
+function queueChargeTake(actor, kind) {
+  if (!actor) return;
+  const prev = _chargeQueues.get(actor) || Promise.resolve();
+  const next = prev
+    .then(() => takeLoyalEngineCharge(actor, kind))
+    .catch(err => console.error("Warhammer DBC | takeLoyalEngineCharge:", err));
+  _chargeQueues.set(actor, next);
+  return next;
+}
+
+/** Возвращает активную Молитву { item, rounds, allies } или null. */
+export function activePrayerOf(actor) {
+  const f = actor?.getFlag?.(SYS, "activePrayer");
+  if (!f?.id || !(Number(f.rounds) > 0)) return null;
+  const item = actor.items?.get(f.id);
+  return item ? { item, rounds: Number(f.rounds) || 0, allies: Number(f.allies) || 0 } : null;
+}
+
+/** Модификаторы Книги Трона для тестов Страха / Шока / Подавления. */
+export function loyalFearMods(actor) {
+  if (!actor || actor.type !== "character") return [];
+  const out = [];
+  const ap = activePrayerOf(actor);
+  if (ap) {
+    const n = ap.item.name;
+    if (/Стойкост|Непоколеб|Гимн|Крестов|Молитва|Литани/i.test(n))
+      out.push({ label: `Молитва «${n}» (${ap.rounds} р.) — Книга Трона`, mod: 10, auto: true });
+  }
+  if (isLoyalist(actor) && /Мир-Храм/i.test(String(actor.system?.loyalOrigin || "")))
+    out.push({ label: "Мир-Храм: +10 против Страха демонов/колдовства (Книга Трона)", mod: 10, auto: false });
+  if (hasItem(actor, /Чётки|Rosarius|Chaplet/i, "gear"))
+    out.push({ label: "Чётки: +10 к Страху / переброс 1/сцену (Книга Трона)", mod: 10, auto: false });
+  return out;
+}
+
+export function registerLoyalistMechanics() {
+  // ── 1. Модификаторы тестов навыков и характеристик ──────────────────────
+  TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
+    if (!actor || actor.type !== "character") return [];
+    const out = [];
+    const loyal = isLoyalist(actor);
+    const sys = actor.system || {};
+
+    // Активная Молитва Воодушевления
+    const ap = activePrayerOf(actor);
+    if (ap) {
+      const pn = ap.item.name;
+      if (skillKey === "command" && /Пастыр|Воодушев|Команд/i.test(pn))
+        out.push({ key: "loy-pr-cmd", label: `Молитва «${pn}»`, mod: 10, auto: true });
+      if (skillKey === "survival" && /Странник|Пут/i.test(pn))
+        out.push({ key: "loy-pr-surv", label: `Молитва «${pn}»`, mod: 10, auto: true });
+      if (skillKey === "medicae" && /Милосерд|Исцел/i.test(pn))
+        out.push({ key: "loy-pr-med", label: `Молитва «${pn}»`, mod: 10, auto: true });
+      if (charKey === "wp" && /Изгнан|Очищ/i.test(pn))
+        out.push({ key: "loy-pr-wp", label: `Молитва «${pn}» (против Варпа/демонов)`, mod: 10, auto: false });
+    }
+
+    if (loyal) {
+      // Безумие: −5 к Charm и Inquiry с гражданскими за каждые 20 Безумия (гл. VII)
+      const insPen = Math.floor(insanityOf(actor) / 20) * 5;
+      if (insPen > 0 && (skillKey === "charm" || skillKey === "inquiry"))
+        out.push({ key: "loy-ins-civ", label: `Безумие (${insanityOf(actor)}): с гражданскими`, mod: -insPen, auto: false });
+      if (insanityOf(actor) >= 60 && charKey === "wp")
+        out.push({ key: "loy-ins-60", label: "Безумие 60+: против Одержимости / Тирании Бога", mod: -10, auto: false });
+
+      // Пуританин / Радикал (гл. II)
+      if (sys.loyalMindset === "puritan" && charKey === "wp")
+        out.push({ key: "loy-pur-cor", label: "Пуританин: сопротивление Порче", mod: 10, auto: false });
+      if (sys.loyalMindset === "radical" && SOCIAL.has(skillKey))
+        out.push({ key: "loy-rad-soc", label: "Радикал: общение с пуританами", mod: -10, auto: false });
+
+      // Санкционированный псайкер: −10 социальные с обычными имперцами (гл. V)
+      if ((sys.isPsyker || Number(sys.psyker?.rating) > 0) && SOCIAL.has(skillKey) && skillKey !== "intimidate")
+        out.push({ key: "loy-sanc-soc", label: "Санкционированный псайкер: с обычными имперцами", mod: -10, auto: false });
+
+      // Традиция Веры «Путь Очищения»
+      if (sys.imperialFaith?.traditionKey === "purification" && skillKey === "intimidate")
+        out.push({ key: "loy-faith-pur", label: "Путь Очищения: против еретиков и мутантов", mod: 10, auto: false });
+
+      // Почитаемый (гл. VII): +10 к Реквизиции у Экклезиархии и Сороритас
+      if ((Number(sys.sainthood) || 0) >= 1 && charKey === "inf")
+        out.push({ key: "loy-ven-inf", label: "Почитаемый: Реквизиция у Экклезиархии / Сороритас", mod: 10, auto: false });
+
+      // Происхождение (гл. II)
+      const orig = String(sys.loyalOrigin || "");
+      if (/Мир-Кузница/i.test(orig) && charKey === "inf")
+        out.push({ key: "loy-orig-forge", label: "Мир-Кузница: Реквизиция у Механикус", mod: 10, auto: false });
+      if (/Мир Смерти/i.test(orig) && skillKey === "survival")
+        out.push({ key: "loy-orig-dw", label: "Мир Смерти: враждебная среда", mod: 10, auto: false });
+      if (/Мир-Улей/i.test(orig) && (skillKey === "stealth" || skillKey === "awareness"))
+        out.push({ key: "loy-orig-hive", label: "Мир-Улей: в толпе и переходах улья", mod: 10, auto: false });
+    }
+
+    // Имперское снаряжение (гл. VIII)
+    if ((skillKey === "stealth" || skillKey === "acrobatics") && hasItem(actor, /Синскин|Synskin/i))
+      out.push({ key: "loy-synskin", label: "Синскин", mod: 10, auto: true });
+    if (skillKey === "intimidate" && hasItem(actor, /Шлем-Череп|Skull Helm/i))
+      out.push({ key: "loy-skullhelm", label: "Шлем-Череп", mod: 10, auto: true });
+    if (skillKey === "commonLore" && hasItem(actor, /Священный Текст|Священное Писание|Sacred Text/i))
+      out.push({ key: "loy-sacredtext", label: "Священный Текст (Имперский Культ)", mod: 10, auto: false });
+    if (charKey === "inf" && hasItem(actor, /Инсигния Ордоса|Розетта|Значок Арбитра|Патент Вольного/i))
+      out.push({ key: "loy-insignia", label: "Имперская инсигния / Ордер (Давление и Реквизиция)", mod: 10, auto: false });
+
+    return out;
+  });
+
+  // ── 2. Модификаторы атак (окно атаки) ──────────────────────────────────
+  ATTACK_CTX_PROVIDERS.push((actor, weapon, { isMelee }, res) => {
+    if (!actor || actor.type !== "character") return;
+    const sys = actor.system || {};
+
+    // Кустодий — Клятва Моментус (+10 к атакам по цели Клятвы)
+    if (hasItem(actor, /Клятва Моментус|Oath of Momentus/i, "trait"))
+      res.hit.push({ key: "loy-cust-oath", label: "Клятва Моментус (цель Клятвы)", mod: 10, auto: false });
+
+    // Живой Святой (Сосуд Императора, Cor 0): +1d10 против демонов
+    if ((Number(sys.sainthood) || 0) >= 3 && corOf(actor) === 0)
+      res.toggles.push({ key: "loy-saint-vessel", label: "Сосуд Императора: цель — демон (+1d10 урона, Sanctified)" });
+
+    // Активная боевая Молитва
+    const ap = activePrayerOf(actor);
+    if (ap && isMelee && /Ненавист|Ярост|Гнев|Крестов/i.test(ap.item.name))
+      res.hit.push({ key: "loy-pr-melee", label: `Молитва «${ap.item.name}»`, mod: 10, auto: true });
+
+    // Заряд Элитного Двигателя
+    const ch = peekLoyalEngineCharge(actor);
+    if (ch?.atkHit)
+      res.hit.push({ key: "loy-eng-hit", label: `Двигатель (${ch.name})`, mod: ch.atkHit, auto: true });
+    if (ch?.atkDice || ch?.atkPen)
+      res.toggles.push({ key: "loy-eng-atk", label: `Двигатель (${ch.name}): ${[ch.atkDice ? `+${ch.atkDice}d10 урон` : "", ch.atkPen ? `+${ch.atkPen} Pen` : ""].filter(Boolean).join(", ")}` });
+  });
+
+  // ── 3. Эффекты броска атаки (урон / Pen / свойства) ─────────────────────
+  ROLL_FX_PROVIDERS.push((ctx) => {
+    const { actor, weapon, toggles = [] } = ctx;
+    if (!actor || actor.type !== "character") return null;
+    const out = [];
+    const sys = actor.system || {};
+
+    // Живой Святой: всё оружие Sanctified (при Cor 0), против демонов +1d10
+    if ((Number(sys.sainthood) || 0) >= 3 && corOf(actor) === 0) {
+      const vsDaemon = toggles.includes("loy-saint-vessel");
+      out.push({
+        props: [{ key: "sanctified" }],
+        bonusDice: vsDaemon ? 1 : 0,
+        label: vsDaemon ? "Сосуд Императора: Sanctified, +1d10 по демону" : "Сосуд Императора: Sanctified"
+      });
+    } else if (!weapon && hasItem(actor, /Sanctified Flesh|Освящённая Плоть/i, "trait")) {
+      out.push({ props: [{ key: "sanctified" }], label: "Sanctified Flesh: безоружный удар освящён" });
+    }
+
+    // Заряд Элитного Двигателя
+    const ch = peekLoyalEngineCharge(actor);
+    if (ch && (ch.atkDice || ch.atkPen || ch.atkHit)) {
+      if (toggles.includes("loy-eng-atk") || ch.atkHit) {
+        out.push({ bonusDice: ch.atkDice || 0, pen: ch.atkPen || 0, label: `${ch.name}` });
+        // Снимаем асинхронно по очереди актора, чтобы заряд не сработал дважды
+        queueChargeTake(actor, "atk");
+      }
+    }
+    return out;
+  });
+
+  // ── 4. Психосилы (Элитный Двигатель + Книга Трона гл. V) ───────────────
+  PSY_FX_PROVIDERS.push((actor, power, fx) => {
+    if (!actor || actor.type !== "character") return;
+    const ch = peekLoyalEngineCharge(actor);
+    if (ch && (ch.psyEpr || ch.psyPhen || ch.psyTest)) {
+      fx.ePR = (fx.ePR || 0) + (ch.psyEpr || 0);
+      fx.phenMod += ch.psyPhen || 0;
+      fx.testMod += ch.psyTest || 0;
+      fx.notes.push(`${ch.name}: ${[ch.psyEpr ? `+${ch.psyEpr} эPR` : "", ch.psyTest ? `+${ch.psyTest} тест` : "", ch.psyPhen ? `${ch.psyPhen} Феномены` : ""].filter(Boolean).join(", ")}`);
+    }
+    if (hasItem(actor, /Soul Bound|Связанный Душой/i, "trait")) {
+      fx.phenMod -= 10;
+      fx.notes.push("Связанный Душой: −10 к Феноменам");
+    }
+  });
+
+  // Снимаем пси-заряд после реальной манифестации (хук на создание сообщения с психосилой)
+  Hooks.on("createChatMessage", (msg) => {
+    const actor = game.actors?.get(msg.speaker?.actor);
+    if (!actor?.isOwner) return;
+    const ch = peekLoyalEngineCharge(actor);
+    if (ch && (ch.psyEpr || ch.psyPhen || ch.psyTest) && /Психосила:|Психотест/i.test(msg.content || "")) {
+      queueChargeTake(actor, "psy");
+    }
+  });
+}

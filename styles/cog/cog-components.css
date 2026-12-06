@@ -1,0 +1,342 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   ИМПЕРСКИЙ КОГИТАТОР — общие компоненты экрана (все листы с .wh-cog.wh-holo)
+   Меняем облик (цвета, шрифты, рамки, текстуры), не трогая размеры и раскладку
+   старых блоков — логика и вёрстка вкладок остаются рабочими.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.wh-cog.wh-cog.wh-holo {
+  --wh-text: var(--cog-phos);
+  --wh-text-mid: var(--cog-phos-mid);
+  --wh-text-dark: var(--cog-phos-hi);
+  --wh-text-light: var(--cog-phos-hi);
+  --wh-border: color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 32%, transparent);
+  --wh-border-light: color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 50%, transparent);
+  --wh-panel-bg: color-mix(in srgb, var(--th-bg0, var(--c-04140c)) 72%, transparent);
+  --wh-input-bg: var(--c-020c07);
+  --wh-accent: var(--cog-phos);
+  --wh-link: var(--cog-cyan);
+  font-family: var(--cog-font-label);
+  counter-reset: cogpanel;
+}
+
+/* ── Скроллбары: тонкая латунь ─────────────────────────────────────────── */
+.wh-cog.wh-holo .window-content * { scrollbar-width: thin; scrollbar-color: var(--cog-brass-1) rgba(0, 0, 0, 0.35); }
+.wh-cog.wh-holo .window-content ::-webkit-scrollbar { width: 8px; height: 8px; }
+.wh-cog.wh-holo .window-content ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.35); }
+.wh-cog.wh-holo .window-content ::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, var(--cog-brass-0), var(--cog-brass-2), var(--cog-brass-0));
+  border-radius: 4px; border: 1px solid #000000;
+}
+
+/* ── Заголовок панели: гравированная полоса с «адресом» Λ-NN ──────────── */
+.wh-cog.wh-cog.wh-holo .panel-title,
+.wh-cog.wh-cog.wh-holo .tech-panel-title,
+.wh-cog.wh-cog.wh-holo .poss-panel-title {
+  counter-increment: cogpanel;
+  position: relative;
+  display: flex; align-items: center; gap: 8px;
+  min-height: 22px;
+  padding: 3px 54px 3px 22px;
+  border: none;
+  border-bottom: 1px solid rgba(var(--cr-e6c983), 0.28);
+  background:
+    linear-gradient(90deg, rgba(var(--cr-b8924a), 0.22) 0%, rgba(var(--cr-b8924a), 0.06) 45%, transparent 100%);
+  font-family: var(--cog-font-engrave);
+  font-variant: small-caps;
+  font-weight: 700;
+  font-size: calc(13px + var(--wfz2, 0px));
+  letter-spacing: 0.16em;
+  color: var(--cog-brass-3);
+  text-shadow: 0 0 6px rgba(var(--cr-e6c983), 0.25), 0 1px 0 #000000;
+}
+.wh-cog.wh-cog.wh-holo .panel-title::before,
+.wh-cog.wh-cog.wh-holo .tech-panel-title::before,
+.wh-cog.wh-cog.wh-holo .poss-panel-title::before {
+  content: "";
+  position: absolute; left: 7px; top: 50%;
+  width: 7px; height: 7px; transform: translateY(-50%) rotate(45deg);
+  background: var(--cog-brass-2);
+  box-shadow: 0 0 6px rgba(var(--cr-e6c983), 0.55);
+}
+.wh-cog.wh-cog.wh-holo .panel-title::after,
+.wh-cog.wh-cog.wh-holo .tech-panel-title::after,
+.wh-cog.wh-cog.wh-holo .poss-panel-title::after {
+  content: "Λ-" counter(cogpanel, decimal-leading-zero);
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  font-family: var(--cog-font-data); font-variant: normal;
+  font-size: calc(9px + var(--wfz, 0px)); letter-spacing: 0.1em; font-weight: 400;
+  color: rgba(var(--cr-e6c983), 0.45);
+}
+/* Заголовки со своим содержимым справа (кнопки, метки) — без адреса */
+.wh-cog.wh-cog.wh-holo :is(.panel-title, .tech-panel-title, .poss-panel-title):has(> :not(i))::after { display: none; }
+.wh-cog.wh-cog.wh-holo :is(.panel-title, .tech-panel-title, .poss-panel-title):has(> :not(i)) { padding-right: 8px; }
+/* Кнопки внутри заголовка — справа, перед адресом */
+.wh-cog.wh-cog.wh-holo .panel-title button { margin-left: auto; }
+.wh-cog.wh-cog.wh-holo .panel-title button ~ button { margin-left: 2px; }
+
+/* ── Панели-инфопланшеты: стекло + угловые скобы (без псевдоэлементов) ── */
+.wh-cog.wh-cog.wh-holo :is(.stat-panel, .effects-subsection, .notes-section-panel, .ability-section-panel,
+  .tech-panel, .poss-panel, .effects-section-panel, .gear-cat, .bcx-card) {
+  --cb: color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 55%, transparent);
+  background:
+    linear-gradient(var(--cb), var(--cb)) top left / 12px 1px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) top left / 1px 12px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) top right / 12px 1px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) top right / 1px 12px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) bottom left / 12px 1px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) bottom left / 1px 12px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) bottom right / 12px 1px no-repeat,
+    linear-gradient(var(--cb), var(--cb)) bottom right / 1px 12px no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--th-bg2, var(--c-0b2e1e)) 55%, transparent), rgba(var(--cr-020c07), 0.75));
+  border: 1px solid color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 16%, transparent);
+  border-radius: 2px;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
+}
+/* Вложенные панели — без второго стекла */
+.wh-cog.wh-cog.wh-holo :is(.effects-section-panel) { background: none; border: none; box-shadow: none; }
+
+/* ── Таблицы ───────────────────────────────────────────────────────────── */
+.wh-cog.wh-cog.wh-holo .items-table,
+.wh-cog.wh-cog.wh-holo .gear-table {
+  border-collapse: collapse;
+  background: transparent;
+  font-family: var(--cog-font-label);
+  color: var(--cog-phos);
+}
+.wh-cog.wh-cog.wh-holo .items-table th,
+.wh-cog.wh-cog.wh-holo .gear-table th {
+  background: rgba(var(--cr-b8924a), 0.08);
+  color: rgba(var(--cr-e6c983), 0.8);
+  font-family: var(--cog-font-label);
+  font-size: calc(10px + var(--wfz, 0px)); font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  border: none;
+  border-bottom: 1px dashed rgba(var(--cr-e6c983), 0.3);
+}
+.wh-cog.wh-cog.wh-holo .items-table td,
+.wh-cog.wh-cog.wh-holo .gear-table td {
+  border: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 8%, transparent);
+  color: var(--cog-phos);
+}
+.wh-cog.wh-cog.wh-holo .items-table tbody tr:nth-child(even) td,
+.wh-cog.wh-cog.wh-holo .gear-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 2.5%, transparent); }
+.wh-cog.wh-cog.wh-holo .items-table tbody tr:hover td,
+.wh-cog.wh-cog.wh-holo .gear-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 9%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 12%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 12%, transparent);
+}
+.wh-cog.wh-cog.wh-holo .items-table tbody tr:hover td:first-child { box-shadow: inset 2px 0 0 var(--cog-phos), inset 0 1px 0 color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 12%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 12%, transparent); }
+.wh-cog.wh-cog.wh-holo :is(.items-empty td, .items-empty em, .conditions-empty, .effects-empty) {
+  color: var(--cog-phos-dim) !important;
+  font-family: var(--cog-font-data); font-style: normal; font-size: calc(11px + var(--wfz, 0px));
+}
+.wh-cog.wh-cog.wh-holo :is(.items-empty td, .conditions-empty, .effects-empty)::before { content: "∅ "; opacity: 0.7; }
+
+/* ── Поля ввода: утопленные в корпус, данные моноширинным фосфором ──── */
+.wh-cog.wh-cog.wh-holo .window-content :is(input[type="text"], input[type="number"], input:not([type]), input[type="search"], select, textarea) {
+  background: linear-gradient(180deg, var(--c-010804), var(--c-031109));
+  border: 1px solid color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 26%, transparent);
+  border-radius: 2px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  color: var(--cog-phos-hi);
+  font-family: var(--cog-font-data);
+  text-shadow: 0 0 4px color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 35%, transparent);
+}
+.wh-cog.wh-cog.wh-holo .window-content :is(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--cog-amber);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(var(--cr-ffbf52), 0.35), 0 0 8px rgba(var(--cr-ffbf52), 0.35);
+}
+.wh-cog.wh-cog.wh-holo .window-content :is(input, select, textarea):disabled,
+.wh-cog.wh-cog.wh-holo .window-content input[readonly] { color: var(--cog-phos-dim); }
+.wh-cog.wh-cog.wh-holo .window-content input[type="checkbox"] { accent-color: var(--cog-amber); }
+.wh-cog.wh-cog.wh-holo .window-content option { background: var(--th-bg00, var(--c-031109)); color: var(--cog-phos-hi); }
+.wh-cog.wh-cog.wh-holo .window-content optgroup { background: var(--c-010804); color: var(--cog-brass-3); }
+
+/* ── Кнопки: латунные клавиши ──────────────────────────────────────────── */
+.wh-cog.wh-cog.wh-holo .window-content button:not(.cg-raw) {
+  border: 1px solid rgba(var(--cr-b8924a), 0.55);
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, rgba(var(--cr-e6c983), 0.16) 0%, rgba(var(--cr-7a5c28), 0.18) 45%, rgba(0, 0, 0, 0.25) 100%),
+    var(--c-120e08);
+  box-shadow: inset 0 1px 0 rgba(var(--cr-ffecb8), 0.18), 0 1px 0 rgba(0, 0, 0, 0.6);
+  color: var(--cog-brass-3);
+  font-family: var(--cog-font-label);
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 0 #000000;
+  transition: color .12s, box-shadow .12s, border-color .12s;
+}
+.wh-cog.wh-cog.wh-holo .window-content button:not(.cg-raw):hover:not(:disabled) {
+  color: var(--cog-phos-hi);
+  border-color: var(--cog-phos-mid);
+  box-shadow: inset 0 1px 0 rgba(var(--cr-ffecb8), 0.2), 0 0 8px color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 45%, transparent);
+}
+.wh-cog.wh-cog.wh-holo .window-content button:not(.cg-raw):active:not(:disabled) { transform: translateY(1px); }
+.wh-cog.wh-cog.wh-holo .window-content button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Опасные действия — красный индикатор */
+.wh-cog.wh-cog.wh-holo .window-content button:is([class*="remove"], [class*="delete"], [class*="deactivate"]):not(.cg-raw) {
+  color: #ff9a8f; border-color: rgba(255, 90, 77, 0.45);
+}
+.wh-cog.wh-cog.wh-holo .window-content button:is([class*="remove"], [class*="delete"], [class*="deactivate"]):not(.cg-raw):hover {
+  color: #ffffff; border-color: var(--cog-red); box-shadow: 0 0 8px rgba(255, 90, 77, 0.55);
+}
+
+/* ── Общий текст ────────────────────────────────────────────────────────── */
+.wh-cog.wh-cog.wh-holo .window-content :is(label, th) { font-family: var(--cog-font-label); }
+.wh-cog.wh-cog.wh-holo .window-content a { color: var(--cog-cyan); }
+.wh-cog.wh-cog.wh-holo .window-content a:hover { color: #ffffff; text-shadow: 0 0 6px var(--cog-cyan); }
+
+/* ── Вкладки V1-листов (.sheet-tabs): ряд латунных клавиш-рун ───────────── */
+.wh-cog.wh-cog.wh-holo .sheet-tabs {
+  display: flex; flex-wrap: nowrap; gap: 3px; justify-content: flex-start;
+  margin: 0; padding: 5px 8px 0;
+  border: none;
+  border-bottom: 2px solid rgba(var(--cr-b8924a), 0.45);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.35));
+}
+.wh-cog.wh-cog.wh-holo .sheet-tabs .item {
+  position: relative;
+  flex: 1 1 0;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 28px;
+  padding: 6px 5px 5px;
+  border: 1px solid rgba(var(--cr-b8924a), 0.35);
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  background:
+    linear-gradient(180deg, rgba(var(--cr-e6c983), 0.1), rgba(0, 0, 0, 0.35)),
+    var(--c-0d0a06);
+  color: rgba(var(--cr-e6c983), 0.7);
+  font-family: var(--cog-font-engrave); font-variant: small-caps; font-weight: 700;
+  font-size: calc(11.5px + var(--wfz, 0px)); letter-spacing: 0.06em;
+  text-shadow: 0 1px 0 #000000;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: color .15s, background .15s;
+}
+.wh-cog.wh-cog.wh-holo .sheet-tabs .item:hover { color: var(--cog-brass-3); background: linear-gradient(180deg, rgba(var(--cr-e6c983), 0.2), rgba(0, 0, 0, 0.3)), var(--c-120e08); }
+.wh-cog.wh-cog.wh-holo .sheet-tabs .item.active {
+  padding-left: 14px; padding-right: 14px;
+  color: var(--cog-phos-hi);
+  border-color: color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 55%, transparent);
+  background:
+    radial-gradient(ellipse at 50% 120%, color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 35%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--th-bg2, var(--c-0b2e1e)) 90%, transparent), color-mix(in srgb, var(--th-bg0, var(--c-04140c)) 95%, transparent));
+  text-shadow: 0 0 8px color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 65%, transparent);
+}
+/* Лампа-индикатор активной вкладки */
+.wh-cog.wh-cog.wh-holo .sheet-tabs .item.active::after {
+  content: "";
+  position: absolute; top: 3px; right: 4px; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--cog-amber); box-shadow: 0 0 6px var(--cog-amber);
+}
+.wh-cog.wh-cog.wh-holo .sheet-tabs .item i { font-size: calc(12px + var(--wfz, 0px)); opacity: 0.85; }
+
+/* Содержимое вкладок V1: показываем только активную + изоляция раскладки и плавное проявление (GPU) */
+.wh-cog .tab[data-tab] { contain: layout style; }
+.wh-cog .tab[data-tab]:not(.active) { display: none; }
+.wh-cog .tab[data-tab].active { animation: whTabIn .12s cubic-bezier(.22, .61, .36, 1); }
+@keyframes whTabIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to   { opacity: 1; transform: none; }
+}
+.wh-cog .character-sheet > .sheet-body { contain: layout style; }
+
+/* ═══════════════ «Фишечки» когитатора ═══════════════ */
+
+/* Включение экрана при открытии окна: мгновенный GPU-отклик (opacity + transform, без filter/clip-path) */
+.application.wh-cog.wh-cog > .window-content > [data-application-part] {
+  animation: cogBoot .10s cubic-bezier(.22, .61, .36, 1);
+  transform-origin: center top;
+}
+@keyframes cogBoot {
+  from { opacity: 0; transform: translateY(3px); }
+  to   { opacity: 1; transform: none; }
+}
+/* Перерисовка после правки не должна мигать — анимируем только первое открытие */
+.application.wh-cog.wh-cog.whc-booted > .window-content > [data-application-part] { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .application.wh-cog > .window-content > [data-application-part],
+  .wh-cog .tab[data-tab].active { animation: none; }
+}
+
+/* Мигающий курсор в служебных строках */
+.wh-cog .cg-dossier-tag::after { content: "▌"; margin-left: 4px; animation: cogCaret 1s steps(1) infinite; }
+@keyframes cogCaret { 50% { opacity: 0; } }
+
+/* Маркер-курсор у строки таблицы под указателем */
+.wh-cog.wh-cog.wh-holo :is(.items-table, .gear-table) tbody tr:hover td:first-child { position: relative; }
+.wh-cog.wh-cog.wh-holo :is(.items-table, .gear-table) tbody tr:hover td:first-child::before {
+  content: "►"; position: absolute; left: -1px; top: 50%; transform: translateY(-50%);
+  font-size: calc(8px + var(--wfz, 0px)); color: var(--cog-amber); text-shadow: 0 0 4px var(--cog-amber);
+}
+
+/* Флажки — единый вид для всей системы: themes/core-ui.css. */
+
+/* Записи — пергамент с чернилами */
+.wh-cog.wh-cog.wh-holo .window-content textarea.notes-textarea,
+.wh-cog.wh-cog.wh-holo .window-content .notes-section-panel textarea {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 21px, rgba(var(--cr-5a3c19), 0.22) 21px 22px),
+    radial-gradient(ellipse at 30% 20%, rgba(var(--cr-fff5d2), 0.55), transparent 60%),
+    var(--cog-noise),
+    linear-gradient(180deg, var(--c-d9c89a), var(--c-c6b07a));
+  background-blend-mode: normal, normal, multiply, normal;
+  color: var(--c-2b1a08);
+  font-family: var(--cog-font-engrave);
+  font-size: calc(13.5px + var(--wfz2, 0px)); line-height: 22px;
+  text-shadow: none;
+  border: 1px solid var(--c-6b5124);
+  box-shadow: inset 0 0 22px rgba(var(--cr-5a370f), 0.45), 0 2px 6px rgba(0, 0, 0, 0.6);
+  padding: 4px 10px;
+}
+.wh-cog.wh-cog.wh-holo .window-content .notes-section-panel textarea::placeholder { color: rgba(var(--cr-3c280f), 0.55) !important; }
+
+/* Боковой «код» заголовка (// PSY, // COR): мелкая гравировка справа, не ломает узкие панели */
+.wh-cog.wh-cog.wh-holo .panel-title .side-code {
+  margin-left: auto; padding-left: 6px; flex: none;
+  font-size: calc(9.5px + var(--wfz, 0px)); letter-spacing: .12em; opacity: .6; white-space: nowrap;
+  font-family: var(--cog-font-data, monospace); color: var(--cog-brass-3, var(--c-c9a35a));
+}
+.wh-cog.wh-cog.wh-holo .panel-title:has(> .side-code) { overflow: hidden; padding-right: 8px; }
+/* В узкой боковой колонке код уходит отдельной строкой-гравировкой под заголовок */
+.wh-cog.wh-cog.wh-holo .panel-side > .panel-title:has(> .side-code) { flex-wrap: wrap; row-gap: 0; }
+.wh-cog.wh-cog.wh-holo .panel-side > .panel-title > .side-code { flex-basis: 100%; margin-left: 0; padding-left: 0; font-size: calc(9.5px + var(--wfz, 0px)); line-height: 1.1; }
+
+/* Вкладки, не являющиеся .sheet-tabs (орда и др.): иконка + подпись с зазором */
+.wh-cog.wh-cog .tabs .item:has(> i + span) { display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.wh-cog.wh-cog .tabs .item:has(> i + span) > i { margin: 0; }
+/* Много вкладок: активная берёт ширину по подписи, остальные делят остаток */
+.wh-cog.wh-cog.wh-holo .sheet-tabs:has(> .item:nth-child(7)) .item.active { flex: 0 1 auto; }
+
+/* ── Сворачиваемые панели (клик по заголовку) ─────────────────────────── */
+.wh-cog.wh-cog.wh-holo .panel-title.cg-foldable { cursor: pointer; user-select: none; }
+.wh-cog.wh-cog.wh-holo .panel-title.cg-foldable:hover { color: var(--cog-phos-hi); }
+.wh-cog .cg-fold-caret { order: 99; margin-left: auto; font-size: calc(10px + var(--wfz, 0px)); opacity: .6; transition: transform .15s; }
+.wh-cog .panel-title:has(> button) .cg-fold-caret { margin-left: 6px; }
+.wh-cog .cg-fold > .panel-title .cg-fold-caret { transform: rotate(-90deg); opacity: .9; color: var(--cog-amber); }
+.wh-cog .cg-fold > :not(.panel-title) { display: none !important; }
+.wh-cog .cg-fold { min-height: 0 !important; height: auto !important; }
+
+/* ── Снаряжение: строка нагрузки и фильтр категорий ──────────────────── */
+.wh-cog .gear-cog .gx-top { display: flex; align-items: stretch; gap: 8px; margin-bottom: 6px; }
+.wh-cog .gear-cog .gx-top .gear-load-panel { flex: 1 1 auto; margin: 0; }
+.wh-cog .gear-cog .gx-top .gear-add-row { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 3px; margin: 0; }
+.wh-cog.wh-cog.wh-holo .gear-cog .gx-top .gear-add-btn { height: 22px; min-height: 0; padding: 0 10px; font-size: calc(10.5px + var(--wfz, 0px)); width: 100%; }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-load { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 4px 8px; }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-load .gl-bar { margin: 0; }
+.wh-cog .gx-filter { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+.wh-cog .gx-chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; min-height: 0; padding: 0 9px; cursor: pointer;
+  border: 1px solid rgba(var(--cr-b8924a), 0.4); border-radius: 11px; background: var(--c-0d0a06);
+  font: calc(10.5px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .08em; text-transform: uppercase; color: rgba(var(--cr-e6c983), 0.75);
+}
+.wh-cog .gx-chip b { font: 700 calc(9.5px + var(--wfz, 0px)) var(--cog-font-data); color: var(--cog-phos); }
+.wh-cog .gx-chip:hover { color: var(--cog-brass-3); border-color: var(--cog-brass-2); }
+.wh-cog .gx-chip.active { color: var(--c-120b04); background: var(--cog-amber); border-color: var(--cog-amber); box-shadow: 0 0 8px rgba(var(--cr-ffbf52), 0.45); }
+.wh-cog .gx-chip.active b { color: var(--c-120b04); }
+.wh-cog .gx-chip.is-empty:not(.active) { opacity: .45; }
+.wh-cog .gear-cat.gx-hidden { display: none; }
+.wh-cog .gear-cat.gx-solo.collapsed .gear-cat-body { display: block; }
+.wh-cog.wh-cog.wh-holo .gear-cog td.implant-effect-cell { text-align: left; font-size: calc(11px + var(--wfz, 0px)); line-height: 1.3; color: var(--cog-phos); }

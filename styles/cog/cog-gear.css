@@ -1,0 +1,89 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ВКЛАДКА «СНАРЯЖЕНИЕ» — читаемые таблицы: миниатюры, названия слева,
+   вложенные модификации как ветка под носителем, итоги по категории.
+   ═══════════════════════════════════════════════════════════════════════ */
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-table { table-layout: auto; }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-table td { height: 30px; padding: 2px 6px; font-size: calc(11.5px + var(--wfz, 0px)); vertical-align: middle; }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-table th { font-size: calc(9.5px + var(--wfz, 0px)); padding: 3px 6px; }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-table td.item-name-cell,
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-table th:nth-child(2) { text-align: left; }
+.wh-cog.wh-cog.wh-holo .gear-cog td.item-name-cell { font-weight: 600; color: var(--cog-phos-hi); white-space: normal; overflow-wrap: anywhere; }
+.wh-cog .gx-img {
+  width: 24px; height: 24px; margin: 0 8px 0 0; vertical-align: middle; object-fit: contain;
+  border: 1px solid rgba(var(--cr-b8924a), 0.35); background: rgba(0, 0, 0, 0.5); padding: 1px;
+}
+.wh-cog .gx-mag { font-family: var(--cog-font-data); }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-host-row.has-mods td { border-bottom: none; }
+
+/* Модификации под носителем — ветка */
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-modsub-row td { height: 24px; padding: 1px 6px; font-size: calc(11px + var(--wfz, 0px)); background: rgba(var(--cr-ffbf52), 0.04); }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-modsub-arrow { color: var(--cog-amber); text-align: right; font-size: calc(12px + var(--wfz, 0px)); }
+.wh-cog.wh-cog.wh-holo .gear-cog td.gear-modsub-main { text-align: left; border-left: 2px solid rgba(var(--cr-ffbf52), 0.45); }
+.wh-cog .gear-modsub-name { font-weight: 600; color: var(--c-ffe3c2); }
+.wh-cog .gear-modsub-group { margin-left: 6px; font-size: calc(10px + var(--wfz, 0px)); font-style: italic; color: var(--cog-phos-dim); }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-mod-uninstall { float: right; height: 18px; min-height: 0; padding: 0 7px; font-size: calc(10px + var(--wfz, 0px)); }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-modsub-toggle { width: 18px; height: 18px; min-height: 0; padding: 0; margin-right: 4px; font-size: calc(9.5px + var(--wfz, 0px)); }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-mods-toggle { height: 18px; min-height: 0; padding: 0 6px; margin-left: 6px; font-size: calc(10px + var(--wfz, 0px)); }
+
+/* Свободные модификации */
+.wh-cog .gear-cog .gear-free-block { margin-top: 6px; padding: 4px 6px; border: 1px dashed rgba(var(--cr-ffbf52), 0.35); background: rgba(var(--cr-ffbf52), 0.03); }
+.wh-cog .gear-cog .gear-free-title { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .12em; text-transform: uppercase; color: var(--cog-amber); margin-bottom: 3px; }
+
+/* Заголовок категории — латунная плашка */
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-cat-head {
+  border: 1px solid rgba(var(--cr-b8924a), 0.35);
+  background: linear-gradient(90deg, rgba(var(--cr-b8924a), 0.16), rgba(0, 0, 0, 0.2) 60%);
+}
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-cat-title { font-family: var(--cog-font-engrave); font-variant: small-caps; letter-spacing: .16em; color: var(--cog-brass-3); }
+.wh-cog.wh-cog.wh-holo .gear-cog img.gx-img { display: inline-block !important; float: none; max-width: none; }
+.wh-cog.wh-cog.wh-holo .gear-cog td.gear-modsub-main { display: table-cell !important; white-space: normal; overflow-wrap: anywhere; }
+.wh-cog.wh-cog.wh-holo .gear-cog td.gear-modsub-main > * { vertical-align: middle; }
+/* Пустая категория — только заголовок, приглушённый */
+.wh-cog .gear-cog .gear-cat.gx-emptycat:not(.gx-solo) > .gear-cat-body { display: none; }
+.wh-cog .gear-cog .gear-cat.gx-emptycat:not(.gx-solo) > .gear-cat-head { opacity: .5; }
+.wh-cog .gear-cog .gear-cat.gx-emptycat { margin-bottom: 3px; }
+.wh-cog.wh-cog.wh-holo .gear-cog td.gear-modsub-main > :is(button, span) { display: inline-flex !important; align-items: center; vertical-align: middle; margin-top: 0; margin-bottom: 0; }
+.wh-cog.wh-cog.wh-holo .gear-cog td.gear-modsub-main > .gear-mod-uninstall { float: none; margin-left: 10px; }
+
+/* Единое пустое состояние категорий снаряжения */
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-table tbody tr.items-empty td {
+  height: auto; padding: 8px; border-bottom: none; text-align: left;
+  background: transparent; color: var(--rt-muted, var(--cog-phos-dim)) !important;
+}
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-table tbody tr.items-empty td::before { content: none; }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-table tbody tr.items-empty:hover td,
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-table tbody tr.items-empty:hover td:first-child {
+  background: transparent; box-shadow: none; cursor: default;
+}
+.wh-cog .gear-cog .gx-empty {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
+  padding: 10px 12px; border-radius: 2px;
+  border: 1px dashed var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-well, #050907) 92%, transparent), color-mix(in srgb, var(--rt-plate, #0d1512) 58%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.06), inset 0 0 16px rgba(0, 0, 0, 0.5);
+}
+.wh-cog .gear-cog .gx-empty-ic {
+  flex: none; width: 28px; height: 28px; display: inline-grid; place-items: center;
+  border-radius: 2px; border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  background: color-mix(in srgb, var(--rt-plate-2, #15211b) 76%, transparent);
+  color: var(--rt-rim-hi, var(--cog-brass-3)); font-size: 12px; opacity: 0.88;
+}
+.wh-cog .gear-cog .gx-empty-txt {
+  flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 1px;
+}
+.wh-cog .gear-cog .gx-empty-txt b {
+  font-family: var(--cog-font-label); font-size: calc(12px + var(--wfz, 0px)); font-weight: 600;
+  letter-spacing: 0.04em; color: var(--rt-bone, var(--cog-phos)); line-height: 1.2;
+}
+.wh-cog .gear-cog .gx-empty-txt small {
+  font-family: var(--cog-font-data, var(--wf-data, monospace)); font-size: calc(10px + var(--wfz, 0px));
+  color: var(--rt-muted, var(--cog-phos-dim)); line-height: 1.3;
+}
+.wh-cog .gear-cog .gx-empty-acts {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-left: auto;
+}
+.wh-cog.wh-cog.wh-holo .gear-cog .gx-empty-btn {
+  width: auto; min-width: 0; height: 24px; min-height: 0; margin: 0; padding: 0 9px;
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  font-family: var(--cog-font-label); font-size: calc(11px + var(--wfz, 0px)); font-weight: 600;
+}

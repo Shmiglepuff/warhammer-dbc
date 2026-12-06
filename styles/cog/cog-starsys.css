@@ -1,0 +1,153 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ЛИСТ ЗВЁЗДНОЙ СИСТЕМЫ (.shx.ssx) — каркас листа корабля (cog-ship.css)
+   + схема орбит и строки тел в стиле когитатора.
+   ═══════════════════════════════════════════════════════════════════════ */
+.wh-cog .ssx { --life: var(--c-7dff6a); }
+.wh-cog.wh-cog.wh-holo .ssx .shx-head { grid-template-columns: 104px minmax(0, 1fr) 300px; }
+
+/* Реликварий со звездой */
+.wh-cog .ssx-reliq { position: relative; width: 104px; height: 104px; padding: 4px;
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  background: linear-gradient(135deg, var(--cog-brass-3), var(--cog-brass-1) 60%, var(--cog-brass-0)); }
+.wh-cog.wh-cog.wh-holo .ssx-reliq img { width: 100%; height: 100%; object-fit: cover; display: block; margin: 0; border: none; cursor: pointer;
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 35%, var(--c-02060a)), var(--c-02060a) 70%); }
+.wh-cog .ssx-glyph { position: absolute; right: 12px; bottom: 12px; width: 28px; height: 28px; pointer-events: none; }
+.wh-cog .ssx-glyph i { position: absolute; inset: 4px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffffff, var(--c) 45%, color-mix(in srgb, var(--c) 40%, #000000)); box-shadow: 0 0 12px var(--c); }
+.wh-cog .ssx-glyph i.b { inset: auto; right: -2px; top: -2px; width: 11px; height: 11px; }
+.wh-cog.wh-cog.wh-holo .ssx .shx-idgrid input[readonly] { color: var(--cog-phos-mid); background: rgba(0, 0, 0, 0.25); border-style: dashed; }
+
+/* Статус в шапке */
+.wh-cog .ssx-status { gap: 6px; }
+.wh-cog .ssx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 4px; }
+.wh-cog .ssx-kpis span { display: flex; flex-direction: column; align-items: center; padding: 3px 2px; border: 1px solid rgba(var(--cr-5fd39a), 0.25); border-top: 2px solid var(--cog-phos-mid); background: rgba(0, 0, 0, 0.4); }
+.wh-cog .ssx-kpis b { font: 700 18px var(--cog-font-data); color: #ffffff; line-height: 1.1; }
+.wh-cog .ssx-kpis b em { font-size: calc(11px + var(--wfz, 0px)); font-style: normal; color: var(--cog-phos-dim); }
+.wh-cog .ssx-kpis small { font: 600 calc(8.5px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .1em; text-transform: uppercase; color: var(--cog-phos-dim); }
+.wh-cog .ssx-inh { display: flex; flex-wrap: wrap; gap: 3px; }
+.wh-cog .ssx-fac { --fc: var(--c-e6c983); padding: 0 7px; font: 600 calc(10.5px + var(--wfz, 0px)) var(--cog-font-label); color: var(--fc); border: 1px solid color-mix(in srgb, var(--fc) 50%, transparent); background: color-mix(in srgb, var(--fc) 8%, transparent); }
+.wh-cog .ssx-fac.f-mechanicus { --fc: #ff5a4d; } .wh-cog .ssx-fac.f-astartes { --fc: var(--c-9fb7d6); } .wh-cog .ssx-fac.f-rogueTrader { --fc: var(--c-ffbf52); }
+.wh-cog .ssx-fac.f-humans { --fc: var(--c-4fd6c8); } .wh-cog .ssx-fac.f-xenos { --fc: var(--c-7dff6a); } .wh-cog .ssx-fac.f-pirates { --fc: var(--c-ff8c3a); }
+.wh-cog .ssx-fac.f-heretics { --fc: var(--c-d0304a); } .wh-cog .ssx-fac.f-uncharted, .wh-cog .ssx-fac.f-uninhabited { --fc: var(--c-8fa79a); }
+.wh-cog .ssx-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.wh-cog .ssx-tg { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 24px; padding: 0 8px; cursor: pointer; text-decoration: none;
+  font: 600 calc(10.5px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .04em; color: var(--cog-phos-dim); border: 1px solid rgba(var(--cr-5fd39a), 0.3); background: rgba(0, 0, 0, 0.4); }
+.wh-cog .ssx-tg:hover { color: #ffffff; border-color: var(--cog-amber); }
+.wh-cog .ssx-tg.on { color: var(--cog-phos-hi); border-color: var(--cog-phos-mid); background: rgba(var(--cr-4dffa6), 0.1); }
+.wh-cog .ssx-tg.gold.on { color: var(--cog-amber); border-color: var(--cog-amber); background: rgba(var(--cr-ffbf52), 0.12); }
+.wh-cog .ssx-tg.map { color: var(--cy); border-color: rgba(var(--cr-74e8ff), 0.45); }
+
+/* Кнопки инструментов в заголовке */
+.wh-cog .ssx .ssx-tools { display: inline-flex; gap: 3px; }
+.wh-cog.wh-cog.wh-holo .ssx .ssx-tools .shx-hbtn { padding: 0 7px; }
+
+/* ── Схема орбит ── */
+.wh-cog .ssx-orrery { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 0; margin-bottom: 8px; border: 1px solid rgba(var(--cr-5fd39a), 0.18);
+  background: radial-gradient(ellipse at 0% 50%, rgba(var(--cr-ffd65a), 0.08), transparent 40%), var(--c-02060a); }
+.wh-cog .ssx-suns { display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px; border-right: 1px solid rgba(var(--cr-5fd39a), 0.15); }
+.wh-cog .ssx-sun { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.wh-cog .ssx-sun i { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffffff, var(--c) 42%, color-mix(in srgb, var(--c) 35%, #000000)); box-shadow: 0 0 22px var(--c), 0 0 50px color-mix(in srgb, var(--c) 40%, transparent); }
+.wh-cog .ssx-sun.c-blackHole i { background: radial-gradient(circle, #000000 45%, var(--c) 52%, transparent 70%); }
+.wh-cog .ssx-sun + .ssx-sun i { width: 30px; height: 30px; }
+.wh-cog .ssx-sun b { font: 700 calc(12px + var(--wfz, 0px)) var(--cog-font-engrave); color: var(--cog-brass-3); }
+.wh-cog .ssx-sun small { font-size: calc(9.5px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
+.wh-cog .ssx-zones { display: flex; min-width: 0; }
+.wh-cog .ssx-zone { --zc: var(--c-74e8ff); flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 6px 6px 8px; border-right: 1px dashed rgba(var(--cr-5fd39a), 0.15);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--zc) 7%, transparent), transparent 40%); }
+.wh-cog .ssx-zone:last-child { border-right: none; }
+.wh-cog .ssx-zone.z-innerCauldron { --zc: var(--c-ff8c3a); } .wh-cog .ssx-zone.z-primaryBiosphere { --zc: var(--c-7dff6a); } .wh-cog .ssx-zone.z-outerReaches { --zc: var(--c-74e8ff); }
+.wh-cog .ssx-zone > small { font: 700 calc(9px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--zc); opacity: .85; margin-bottom: 4px; }
+.wh-cog .ssx-orbs { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 6px; padding-top: 4px; }
+.wh-cog .ssx-orbs::before { content: ""; position: absolute; left: 0; right: 0; top: 26px; border-top: 1px dashed color-mix(in srgb, var(--zc) 35%, transparent); pointer-events: none; }
+.wh-cog .ssx-orb { --oc: var(--c-9fb7d6); position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 58px; cursor: pointer; text-decoration: none; }
+.wh-cog .ssx-orb i { position: relative; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffffff, var(--oc) 40%, color-mix(in srgb, var(--oc) 35%, #000000)); box-shadow: 0 0 6px color-mix(in srgb, var(--oc) 60%, transparent); transition: transform .12s; }
+.wh-cog .ssx-orb i em { position: absolute; right: -6px; top: -6px; min-width: 13px; height: 13px; display: grid; place-items: center; font: 700 calc(8.5px + var(--wfz, 0px)) var(--cog-font-data); font-style: normal; color: var(--c-04140d); background: var(--c-cfe9ff); border-radius: 7px; padding: 0 2px; }
+.wh-cog .ssx-orb span { max-width: 58px; font: 600 calc(9.5px + var(--wfz, 0px)) var(--cog-font-label); line-height: 1.1; text-align: center; color: var(--cog-phos-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wh-cog .ssx-orb:hover i { transform: scale(1.18); }
+.wh-cog .ssx-orb:hover span { color: #ffffff; }
+/* Тип тела → размер/цвет */
+.wh-cog .ssx-orb.t-planet { --oc: var(--c-6fb7ff); }
+.wh-cog .ssx-orb.t-gasGiant { --oc: var(--c-e0b47a); } .wh-cog .ssx-orb.t-gasGiant i { width: 32px; height: 32px; }
+.wh-cog .ssx-orb.t-moon { --oc: var(--c-b8c2c8); } .wh-cog .ssx-orb.t-moon i { width: 14px; height: 14px; }
+.wh-cog .ssx-orb.t-station i, .wh-cog .ssx-orb.t-derelict i, .wh-cog .ssx-orb.t-warpGate i { border-radius: 3px; width: 16px; height: 16px; }
+.wh-cog .ssx-orb.t-station { --oc: var(--c-74e8ff); } .wh-cog .ssx-orb.t-derelict { --oc: var(--c-8fa79a); } .wh-cog .ssx-orb.t-warpGate { --oc: var(--c-b06cff); }
+.wh-cog .ssx-orb:is(.t-asteroidBelt, .t-asteroidField, .t-asteroidCluster, .t-dustCloud) i { width: 30px; height: 10px; border-radius: 5px; background: repeating-linear-gradient(90deg, var(--c-8f8f86) 0 3px, transparent 3px 6px); box-shadow: none; }
+.wh-cog .ssx-orb:is(.t-anomaly, .t-gravityRiptide, .t-radiationField, .t-signal) { --oc: var(--c-ffbf52); }
+.wh-cog .ssx-orb:is(.t-anomaly, .t-gravityRiptide, .t-radiationField, .t-signal) i { animation: ssxPulse 1.8s ease-in-out infinite; }
+@keyframes ssxPulse { 50% { box-shadow: 0 0 14px var(--oc); } }
+.wh-cog .ssx-orb.life i { box-shadow: 0 0 0 2px var(--life), 0 0 10px var(--life); }
+.wh-cog .ssx-orb[class*=" o-"] i::after { content: ""; position: absolute; left: 50%; bottom: -7px; translate: -50% 0; width: 6px; height: 6px; border-radius: 50%; background: var(--own, var(--c-e6c983)); }
+.wh-cog .ssx-orb.o-mechanicus { --own: #ff5a4d; } .wh-cog .ssx-orb.o-astartes { --own: var(--c-9fb7d6); } .wh-cog .ssx-orb.o-chaos { --own: var(--c-d0304a); }
+.wh-cog .ssx-orb.o-xenos { --own: var(--c-7dff6a); } .wh-cog .ssx-orb.o-rogueTrader { --own: var(--c-ffbf52); } .wh-cog .ssx-orb.o-humans { --own: var(--c-4fd6c8); }
+.wh-cog .ssx-orb.o-abandoned, .wh-cog .ssx-orb.o-unknown { --own: var(--c-7a8a96); }
+.wh-cog .ssx-orb.unk i { filter: grayscale(1) brightness(.6); }
+.wh-cog .ssx-orb.pl-hidden span { font-style: italic; color: var(--cog-phos-dim); }
+
+/* ── Группы звёзд и строки тел ── */
+.wh-cog.wh-cog.wh-holo .ssx .ss-star-head { gap: 10px; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-star-toggle { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; }
+.wh-cog .ssx .ss-star-group.ss-collapsed .ss-star-toggle i { transform: rotate(-90deg); }
+.wh-cog .ssx .ss-star-group.ss-collapsed .ss-star-inner { display: none; }
+.wh-cog .ssx .ss-star-group.ss-collapsed { padding-bottom: 0; }
+.wh-cog .ssx .ss-star-group.ss-collapsed .ss-star-head { margin-bottom: 0; border-bottom: none; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-star-line { display: inline-flex; align-items: baseline; gap: 6px; cursor: context-menu; }
+.wh-cog .ssx .ss-star-line .ssx-dot { width: 12px; height: 12px; border-radius: 50%; align-self: center; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-star-line .ss-body-name { font: 700 calc(13px + var(--wfz2, 0px)) var(--cog-font-engrave); color: var(--cog-brass-3); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-star-line .ss-body-type { font: calc(10.5px + var(--wfz, 0px)) var(--cog-font-label); color: var(--cog-phos-dim); }
+.wh-cog .ssx .ss-star-note { margin: 0 0 6px; font-size: calc(11px + var(--wfz, 0px)); font-style: italic; color: var(--cog-phos-dim); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-zone-title { --zc: var(--c-74e8ff); margin: 8px 0 3px; padding: 2px 8px; font: 700 calc(10px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .16em; text-transform: uppercase;
+  color: var(--zc); border: none; border-left: 3px solid var(--zc); background: linear-gradient(90deg, color-mix(in srgb, var(--zc) 12%, transparent), transparent 70%); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-zone-title.z-innerCauldron { --zc: var(--c-ff8c3a); } .wh-cog.wh-cog.wh-holo .ssx .ss-zone-title.z-primaryBiosphere { --zc: var(--c-7dff6a); }
+.wh-cog .ssx .ss-body-list { display: flex; flex-direction: column; gap: 3px; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-row { margin: 0; padding: 5px 8px; cursor: pointer; border: 1px solid rgba(var(--cr-5fd39a), 0.15); border-left: 3px solid rgba(var(--cr-5fd39a), 0.4); background: rgba(0, 0, 0, 0.3); border-radius: 0; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-row:hover { background: rgba(var(--cr-4dffa6), 0.05); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-row.ss-child { margin-left: 18px; border-left-color: rgba(var(--cr-b8c4c8), 0.4); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-row.ss-pl-hidden { border-left-color: var(--c-7a8a96); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-row.ss-pl-scouted { border-left-color: var(--cog-phos-mid); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-row.ss-pl-revealed { border-left-color: var(--cog-amber); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-row.ssx-flash { animation: ssxFlash 1.3s ease-out; }
+@keyframes ssxFlash { 0% { box-shadow: 0 0 0 2px var(--cog-amber), 0 0 16px rgba(var(--cr-ffbf52), 0.6); } 100% { box-shadow: none; } }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 0; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-icon { width: 18px; text-align: center; font-size: calc(14px + var(--wfz2, 0px)); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-name { font: 600 calc(13px + var(--wfz2, 0px)) var(--cog-font-label); color: var(--cog-phos-hi); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-type { font-size: calc(10.5px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-life { padding: 0 6px; font: 700 calc(9px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .1em; color: var(--c-04140d); background: var(--life); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-tithe { font-size: calc(10.5px + var(--wfz, 0px)); color: var(--cog-amber); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-scout-flag { margin-left: auto; color: var(--cog-phos-dim); font-size: calc(11px + var(--wfz, 0px)); }
+.wh-cog.wh-cog.wh-holo .ssx .body-reveal { width: 24px; height: 22px; min-height: 0; padding: 0; margin: 0; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-caret { color: var(--cog-phos-dim); font-size: calc(10px + var(--wfz, 0px)); transition: transform .15s; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-row.ss-open .ss-body-caret { transform: rotate(180deg); color: var(--cog-amber); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-summary { margin-top: 2px; font-size: calc(11px + var(--wfz, 0px)); color: var(--cog-phos-mid); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-res-line { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-res-pill { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; font-size: calc(10.5px + var(--wfz, 0px)); border: 1px solid rgba(var(--cr-5fd39a), 0.2); background: rgba(0, 0, 0, 0.3); border-radius: 0; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-res-pill b { font-family: var(--cog-font-data); color: #ffffff; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-res-pill-ico { width: 12px; height: 12px; border: none; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-dossier { display: none; margin-top: 5px; padding: 6px 9px; font-size: calc(11.5px + var(--wfz, 0px)); line-height: 1.5; border-left: 2px solid var(--cog-brass-2); background: rgba(0, 0, 0, 0.35); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-row.ss-open .ss-body-dossier { display: block; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-dossier-desc { color: var(--cog-phos-hi); white-space: pre-wrap; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-dossier-lore { margin-top: 6px; padding-top: 5px; border-top: 1px dashed rgba(var(--cr-ffbf52), 0.3); color: var(--c-ffe2b0); white-space: pre-wrap; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-dossier-lore::before { content: "Истинная природа: "; font-weight: 700; color: var(--cog-amber); }
+.wh-cog.wh-cog.wh-holo .ssx .ss-pl-dim { opacity: .6; }
+.wh-cog.wh-cog.wh-holo .ssx .ss-dossier-nodata { font-family: var(--cog-font-data); letter-spacing: .2em; color: var(--cog-phos-dim); }
+
+/* ── Сводка ── */
+.wh-cog .ssx-features { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; }
+.wh-cog .ssx-feature { position: relative; display: flex; align-items: center; gap: 7px; margin: 0; padding: 6px 9px; cursor: pointer; font: 600 calc(11.5px + var(--wfz, 0px)) var(--cog-font-label); color: var(--cog-phos-dim); border: 1px solid rgba(var(--cr-5fd39a), 0.2); background: rgba(0, 0, 0, 0.3); }
+.wh-cog .ssx-feature input { position: absolute; opacity: 0; pointer-events: none; }
+.wh-cog .ssx-feature i { color: rgba(var(--cr-9dffc9), 0.2); }
+.wh-cog .ssx-feature.on, .wh-cog .ssx-feature:has(input:checked) { color: var(--cog-phos-hi); border-color: var(--cog-phos-mid); background: rgba(var(--cr-4dffa6), 0.08); }
+.wh-cog .ssx-feature:has(input:checked) i { color: var(--cog-phos); }
+.wh-cog .ssx-feature:is(.f-warpTurbulence, .f-illOmened, .f-pirateDen):has(input:checked) { color: var(--cog-amber); border-color: var(--cog-amber); background: rgba(var(--cr-ffbf52), 0.08); }
+.wh-cog .ssx-feature:is(.f-warpTurbulence, .f-illOmened, .f-pirateDen):has(input:checked) i { color: var(--cog-amber); }
+.wh-cog .ssx-res { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; }
+.wh-cog .ssx-resc { position: relative; display: flex; align-items: center; gap: 7px; padding: 5px 9px 7px; overflow: hidden; border: 1px solid rgba(var(--cr-5fd39a), 0.22); background: rgba(0, 0, 0, 0.35); }
+.wh-cog .ssx-resc img { width: 18px; height: 18px; border: none; }
+.wh-cog .ssx-resc small { flex: 1; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--cog-phos-mid); }
+.wh-cog .ssx-resc b { font: 700 calc(16px + var(--wfz2, 0px)) var(--cog-font-data); color: #ffffff; }
+.wh-cog .ssx-resbar { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(min(var(--v), 300) / 300 * 100%); background: linear-gradient(90deg, var(--cog-phos-dim), var(--cog-phos)); }
+.wh-cog .ssx-counts { display: flex; flex-wrap: wrap; gap: 5px; }
+.wh-cog .ssx-counts span { display: flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px solid rgba(var(--cr-5fd39a), 0.22); background: rgba(0, 0, 0, 0.35); }
+.wh-cog .ssx-counts i { font-style: normal; color: var(--cog-phos-mid); }
+.wh-cog .ssx-counts b { font: 700 calc(15px + var(--wfz2, 0px)) var(--cog-font-data); color: #ffffff; }
+.wh-cog .ssx-counts small { font-size: calc(10.5px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
+.wh-cog.wh-cog.wh-holo .ssx .shx-notes textarea { min-height: 160px; }

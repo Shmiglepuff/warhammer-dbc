@@ -1,0 +1,212 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     ЛИСТ ЗВЁЗДНОЙ СИСТЕМЫ — в стиле «Тактического мостика» (.shx + .ssx).
+     Вкладки: Орбиты (схема орбит + тела по звёздам/зонам) · Сводка · Записи.
+     Классы-крючки (ss-*, body-*, system-*) прежние — см. star-system-sheet.mjs.
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="warhammer-dbc shx ssx star-system-sheet">
+
+  <header class="shx-head">
+    <div class="ssx-reliq" style="--c:{{ssx.color}}">
+      <img src="{{actor.img}}" data-edit="img" data-action="editImage" data-tooltip="Изображение системы"/>
+      <span class="ssx-glyph"><i></i>{{#if ssx.binary}}<i class="b"></i>{{/if}}</span>
+    </div>
+
+    <div class="shx-idf">
+      <input class="shx-name" type="text" name="name" value="{{actor.name}}" placeholder="Название системы"/>
+      <div class="shx-idgrid">
+        <label><span>Сектор</span><input type="text" name="system.sector" value="{{system.sector}}" placeholder="напр. Коронус"/></label>
+        <label><span>Субсектор</span>
+          <select name="system.region">
+            <option value="">— вне субсектора —</option>
+            {{#each regions}}<option value="{{this}}" {{#if (eq this ../system.region)}}selected{{/if}}>{{this}}</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Главная звезда</span><input type="text" name="system.dominantStar" value="{{system.dominantStar}}"/></label>
+        <label><span>Звёзды</span><input type="text" value="{{ssx.starLabel}}{{#if system.starConfig}} · {{system.starConfig}}{{/if}}" readonly tabindex="-1"/></label>
+      </div>
+    </div>
+
+    <div class="shx-status ssx-status">
+      <div class="ssx-kpis">
+        <span data-tooltip="Тел в системе"><b>{{ssx.total}}</b><small>тел</small></span>
+        <span data-tooltip="Звёзд"><b>{{ssx.stars}}</b><small>звёзд</small></span>
+        <span data-tooltip="Обитаемых тел"><b>{{ssx.habitable}}</b><small>обитаемых</small></span>
+        {{#if isGM}}<span data-tooltip="Разведано игроками"><b>{{ssx.scouted}}<em>/{{ssx.bodiesNoStar}}</em></b><small>разведано</small></span>{{/if}}
+      </div>
+      {{#if ssx.inhabitants.length}}<div class="ssx-inh">{{#each ssx.inhabitants as |h|}}<span class="ssx-fac f-{{h.key}}">{{h.label}}</span>{{/each}}{{#if xenosLabel}}<span class="ssx-fac f-xenos">{{xenosLabel}}</span>{{/if}}</div>{{/if}}
+      <div class="ssx-actions">
+        {{#if isGM}}
+        <a class="ssx-tg {{#if ssx.discovered}}on{{/if}}" data-act="ss-disc" data-tooltip="{{#if ssx.discovered}}Открыта игрокам — нажмите, чтобы скрыть{{else}}Скрыта от игроков — нажмите, чтобы открыть{{/if}}"><i class="fa-solid {{#if ssx.discovered}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>{{#if ssx.discovered}}Открыта{{else}}Скрыта{{/if}}</a>
+        <a class="ssx-tg gold {{#if ssx.prot}}on{{/if}}" data-act="ss-prot" data-tooltip="Входит ли система в протекторат"><i class="fa-solid fa-crown"></i>{{#if ssx.prot}}Протекторат{{else}}Не в протекторате{{/if}}</a>
+        {{#if ssx.canComplete}}<a class="ssx-tg" data-act="ss-complete" data-tooltip="Генератор: планеты, луны, пояса, станции и сигналы вокруг звезды; главному миру — физика, десятина, ресурсы, оборона, улучшения"><i class="fa-solid fa-wand-magic-sparkles"></i>Достроить</a>{{/if}}
+        {{else}}{{#if ssx.prot}}<span class="ssx-tg gold on"><i class="fa-solid fa-crown"></i>Протекторат</span>{{/if}}{{/if}}
+        <a class="ssx-tg map" data-act="ss-map" data-tooltip="Войти в систему на карте сектора"><i class="fa-solid fa-map-location-dot"></i>На карте</a>
+      </div>
+    </div>
+  </header>
+
+  <nav class="sheet-tabs ship-tabs tabs" data-group="primary">
+    <a class="item" data-tab="overview" data-tooltip="Орбиты"><i class="wh-gi gi-orbital" aria-hidden="true"></i><span>ОРБИТЫ</span></a>
+    <a class="item" data-tab="summary" data-tooltip="Сводка"><i class="wh-gi gi-chart" aria-hidden="true"></i><span>СВОДКА</span></a>
+    <a class="item" data-tab="notes" data-tooltip="Записи"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЗАПИСИ</span></a>
+  </nav>
+
+  <section class="sheet-body">
+
+    {{!-- ═════════════ ОРБИТЫ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="overview" data-group="primary">
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-circle-nodes"></i><span>Схема орбит</span><em>клик по телу — досье · ПКМ — лист</em>
+          <span class="shx-addpost ssx-tools">
+            <button type="button" class="body-create shx-hbtn" data-tooltip="Добавить тело вручную"><i class="fa-solid fa-plus"></i>Тело</button>
+            <button type="button" class="system-generate shx-hbtn" data-tooltip="Сгенерировать систему"><i class="fa-solid fa-dice"></i>Генератор</button>
+            {{#if isGM}}<button type="button" class="system-anomaly shx-hbtn" data-tooltip="Добавить аномалию"><i class="fa-solid fa-atom"></i></button>
+            <button type="button" class="system-encounter shx-hbtn" data-tooltip="Добавить встречу"><i class="fa-solid fa-satellite-dish"></i></button>{{/if}}
+            <button type="button" class="system-journal shx-hbtn" data-tooltip="{{#if hasJournal}}Открыть журнал-пин{{else}}Создать журнал-пин на сцене{{/if}}"><i class="fa-solid fa-map-pin"></i></button>
+            <button type="button" class="system-clear shx-hbtn warn" data-tooltip="Удалить все тела"><i class="fa-solid fa-trash"></i></button>
+          </span>
+        </header>
+
+        {{#each starGroups as |g|}}
+        <div class="ssx-orrery">
+          <div class="ssx-suns">
+            {{#each g.stars as |st|}}<span class="ssx-sun c-{{st.starClass}}" style="--c:{{st.color}}" data-tooltip="{{st.name}} · {{st.classLabel}}"><i></i><b>{{st.name}}</b><small>{{st.classLabel}}</small></span>{{/each}}
+          </div>
+          <div class="ssx-zones">
+            {{#each g.zones as |z|}}
+            <div class="ssx-zone z-{{z.key}}">
+              <small>{{z.label}}</small>
+              <div class="ssx-orbs">
+                {{#each z.rows as |r|}}{{#unless r.isChild}}
+                <a class="ssx-orb t-{{r.bodyType}} {{#if r.ownerKey}}o-{{r.ownerKey}}{{/if}} {{#if r.lifeWorld}}life{{/if}} {{#if r.unscouted}}unk{{/if}} {{#if r.plState}}pl-{{r.plState}}{{/if}}" data-orb="{{r.id}}" data-tooltip="{{r.name}} · {{r.typeLabel}}{{#if r.owner}} · {{r.owner.label}}{{/if}}{{#if r.moons}} · спутников: {{r.moons}}{{/if}}">
+                  <i>{{#if r.moons}}<em>{{r.moons}}</em>{{/if}}</i><span>{{r.name}}</span>
+                </a>
+                {{/unless}}{{/each}}
+              </div>
+            </div>
+            {{/each}}
+            {{#unless g.zones.length}}<div class="shx-empty">Нет тел на орбите.</div>{{/unless}}
+          </div>
+        </div>
+        {{/each}}
+        {{#unless starGroups.length}}{{#unless orphanZones.length}}
+        <div class="shx-empty">Тел нет. Добавьте вручную («+ Тело») или нажмите «Генератор».</div>
+        {{/unless}}{{/unless}}
+      </section>
+
+      {{!-- Строка тела (переиспользуется в зонах звёзд и «прочих объектах») --}}
+      {{#*inline "bodyRow"}}
+      <div class="ss-body-row body-row{{#if isChild}} ss-child{{/if}}{{#if revealed}} ss-revealed{{/if}}{{#if unscouted}} ss-unscouted{{/if}}{{#if hasDossier}} ss-has-dossier{{/if}}{{#if plState}} ss-pl-{{plState}}{{/if}} t-{{bodyType}}" data-item-id="{{id}}" data-depth="{{depth}}" data-tooltip="ЛКМ — описание · ПКМ — действия">
+        <div class="ss-body-line" style="padding-left:{{pad}}px;">
+          {{#if isChild}}<span class="ss-branch">↳</span>{{/if}}
+          <span class="ss-body-icon">{{icon}}</span>
+          <span class="ss-body-name">{{name}}</span>
+          {{#if lifeWorld}}<span class="ss-life" data-tooltip="Планета с жизнью">ЖИЗНЬ</span>{{/if}}
+          {{#if owner}}<span class="ss-owner ss-owner-{{owner.key}}">{{owner.label}}</span>{{/if}}
+          {{#if tithe}}<span class="ss-tithe" data-tooltip="Имперская десятина">🏛 {{tithe}}</span>{{/if}}
+          <span class="ss-body-type">{{typeLabel}}{{#if presence}} · {{presence}}{{/if}}{{#if parentName}} · спутник {{parentName}}{{/if}}</span>
+          {{#if showScout}}<span class="ss-scout-flag" data-tooltip="{{#if scouted}}Разведано — видно игрокам{{else}}Не разведано игроками{{/if}}"><i class="fas {{#if scouted}}fa-binoculars{{else}}fa-question{{/if}}"></i></span>{{/if}}
+          {{#if showLock}}<button type="button" class="body-reveal" data-tooltip="{{#if revealed}}Тайны видны игрокам — нажмите, чтобы скрыть{{else}}Тайны скрыты — нажмите, чтобы раскрыть{{/if}}"><i class="fas {{#if revealed}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></button>{{/if}}
+          {{#if hasDossier}}<span class="ss-body-caret"><i class="fas fa-chevron-down"></i></span>{{/if}}
+        </div>
+        {{#if summary}}<div class="ss-body-summary" style="padding-left:{{pad}}px;">{{summary}}</div>{{/if}}
+        {{#if resChips.length}}<div class="ss-res-line" style="padding-left:{{pad}}px;">{{#each resChips}}<span class="ss-res-pill" data-tooltip="{{label}}">{{#if icon}}<img class="ss-res-pill-ico" src="{{icon}}"/>{{/if}}<span class="ss-res-pill-lbl">{{label}}</span><b>{{value}}</b></span>{{/each}}</div>{{/if}}
+        {{#if impChips.length}}<div class="ss-body-improvements" style="padding-left:{{pad}}px;"><span class="ss-imp-tag">Развитие</span> {{#each impChips}}<span class="ss-imp-chip{{#if dim}} ss-imp-dim{{/if}}" data-cat="{{cat}}" data-tooltip="{{tip}}" data-tooltip-direction="UP">{{#if catSvg}}<img class="ss-imp-ico" src="{{catSvg}}" alt="{{catLabel}}"/>{{/if}}{{name}}{{#if flag}} {{flag}}{{/if}}</span>{{/each}}</div>{{/if}}
+        {{#if unscouted}}<div class="ss-body-summary ss-unscouted-note" style="padding-left:{{pad}}px;">❔ Не разведано</div>{{/if}}
+        {{#if hasDossier}}
+        <div class="ss-body-dossier" style="margin-left:{{pad}}px;">
+          {{#if dossier.blocked}}<div class="ss-dossier-nodata">НЕТ ДАННЫХ</div>{{else}}
+            {{#if dossier.desc}}<div class="ss-dossier-desc{{#if dossier.descDim}} ss-pl-dim{{/if}}">{{dossier.desc}}</div>{{/if}}
+            {{#if dossier.lore}}<div class="ss-dossier-lore{{#if dossier.loreDim}} ss-pl-dim{{/if}}">{{dossier.lore}}</div>{{/if}}
+            {{#unless dossier.desc}}{{#unless dossier.lore}}<div class="ss-dossier-nodata">Нет дополнительных сведений.</div>{{/unless}}{{/unless}}
+          {{/if}}
+        </div>
+        {{/if}}
+      </div>
+      {{/inline}}
+
+      {{#each starGroups as |g|}}
+      <section class="shx-panel ss-star-group">
+        <header class="shx-ph ss-star-head">
+          <button type="button" class="ss-star-toggle" data-tooltip="Свернуть/развернуть"><i class="fas fa-chevron-down"></i></button>
+          {{#each g.stars as |st|}}
+          <span class="ss-star-line" data-item-id="{{st.id}}" data-tooltip="ПКМ — действия со звездой" style="--c:{{st.color}}">
+            <i class="ssx-dot"></i><span class="ss-body-name">{{st.name}}</span><span class="ss-body-type">{{st.classLabel}}</span>
+          </span>
+          {{/each}}
+        </header>
+        <div class="ss-star-inner">
+          {{#if g.note}}<div class="ss-star-note">{{g.note}}</div>{{/if}}
+          {{#each g.zones as |z|}}
+          <div class="ss-zone-title z-{{z.key}}">{{z.label}}</div>
+          <div class="ss-body-list">{{#each z.rows}}{{> bodyRow}}{{/each}}</div>
+          {{/each}}
+          {{#unless g.zones.length}}<div class="shx-empty">Нет тел на орбите.</div>{{/unless}}
+        </div>
+      </section>
+      {{/each}}
+
+      {{#if orphanZones.length}}
+      <section class="shx-panel ss-star-group">
+        <header class="shx-ph ss-star-head">
+          <button type="button" class="ss-star-toggle"><i class="fas fa-chevron-down"></i></button>
+          <span class="ss-star-line"><span class="ss-body-name">Прочие объекты</span><span class="ss-body-type">без звезды-хозяина</span></span>
+        </header>
+        <div class="ss-star-inner">
+          {{#each orphanZones as |z|}}
+          <div class="ss-zone-title z-{{z.key}}">{{z.label}}</div>
+          <div class="ss-body-list">{{#each z.rows}}{{> bodyRow}}{{/each}}</div>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+    </div>
+
+    {{!-- ═════════════ СВОДКА ═════════════ --}}
+    <div class="tab ship-tab" data-tab="summary" data-group="primary">
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-star-of-life"></i><span>Особенности системы</span><em>{{#if isGM}}отметьте подходящие{{/if}}</em></header>
+        <div class="ssx-features">
+          {{#each featureOptions as |f|}}
+          <label class="ssx-feature {{#if f.active}}on{{/if}} f-{{f.key}}"><input type="checkbox" class="system-feature-cb" data-key="{{f.key}}" {{#if f.active}}checked{{/if}}/><i class="fa-solid fa-circle-check"></i>{{f.label}}</label>
+          {{/each}}
+        </div>
+      </section>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-gem"></i><span>Ресурсы системы</span><em>суммарное изобилие{{#unless isGM}} · разведанные тела{{/unless}}</em></header>
+        {{#if resourceSummary.length}}
+        <div class="ssx-res">
+          {{#each resourceSummary}}<span class="ssx-resc">{{#if icon}}<img src="{{icon}}" alt=""/>{{/if}}<small>{{label}}</small><b>{{value}}</b><i class="ssx-resbar" style="--v:{{value}}"></i></span>{{/each}}
+        </div>
+        {{else}}<div class="shx-empty">Ресурсов не обнаружено{{#unless isGM}} — тела не разведаны{{/unless}}.</div>{{/if}}
+        <div class="shx-hintline">Изобилие — условный рейтинг богатства месторождений: 25 скудно · 50 умеренно · 75 богато · 90+ колоссально.</div>
+      </section>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-shapes"></i><span>Состав системы</span></header>
+        <div class="ssx-counts">{{#each typeCounts}}<span data-tooltip="{{label}}"><i>{{icon}}</i><b>{{count}}</b><small>{{label}}</small></span>{{/each}}</div>
+      </section>
+    </div>
+
+    {{!-- ═════════════ ЗАПИСИ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="notes" data-group="primary">
+      <section class="shx-panel shx-notes">
+        <header class="shx-ph"><i class="fa-solid fa-feather"></i><span>Описание</span></header>
+        <textarea name="system.description" placeholder="Описание системы…">{{system.description}}</textarea>
+      </section>
+      <section class="shx-panel shx-notes">
+        <header class="shx-ph"><i class="fa-solid fa-route"></i><span>Варп-маршруты · точка Мандевиля</span></header>
+        <textarea name="system.warpRoutes" placeholder="Маршруты, опасности перехода…">{{system.warpRoutes}}</textarea>
+      </section>
+      {{#if isGM}}
+      <section class="shx-panel shx-notes">
+        <header class="shx-ph"><i class="fa-solid fa-user-secret"></i><span>Заметки ГМа</span></header>
+        <textarea name="system.gmNotes" placeholder="Тайны, зацепки…">{{system.gmNotes}}</textarea>
+      </section>
+      {{/if}}
+    </div>
+
+  </section>
+</div>

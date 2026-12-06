@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 340" fill="none">
+  <defs>
+    <pattern id="hmGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" stroke="#5bf0a8" stroke-opacity="0.11" stroke-width="0.7"/>
+    </pattern>
+    <linearGradient id="hmBody" x1="160" y1="24" x2="160" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5bf0a8" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#5bf0a8" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#b8924a" stop-opacity="0.16"/>
+    </linearGradient>
+    <radialGradient id="hmGlow" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#5bf0a8" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#050a07" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Background Auspex Grid & Reticle -->
+  <rect x="4" y="4" width="312" height="332" rx="3" fill="#050a08" stroke="#b8924a" stroke-opacity="0.45" stroke-width="1"/>
+  <rect x="6" y="6" width="308" height="328" fill="url(#hmGrid)"/>
+  <rect x="6" y="6" width="308" height="328" fill="url(#hmGlow)"/>
+  <!-- Corner registration marks -->
+  <path d="M12 28 V12 H28 M292 12 H308 V28 M308 312 V328 H292 M28 328 H12 V312" stroke="#e6c983" stroke-opacity="0.65" stroke-width="1.4"/>
+  <!-- Center anatomical vertical axis & calibration rings -->
+  <line x1="160" y1="16" x2="160" y2="324" stroke="#5bf0a8" stroke-opacity="0.24" stroke-dasharray="3 4"/>
+  <circle cx="160" cy="136" r="68" stroke="#e6c983" stroke-opacity="0.16" stroke-dasharray="4 4"/>
+  <circle cx="160" cy="136" r="96" stroke="#5bf0a8" stroke-opacity="0.12"/>
+
+  <!-- Callout Leader Lines + Zone Range Chips -->
+  <g stroke="#e6c983" stroke-opacity="0.72" stroke-width="1" font-family="Consolas, monospace" font-size="9.5" fill="#f2e4c2">
+    <!-- Head -->
+    <polyline points="141,46 84,34 18,34" fill="none"/>
+    <circle cx="141" cy="46" r="2.2" fill="#e6c983"/>
+    <text x="18" y="29" stroke="none" font-weight="700">01-10 ГОЛОВА</text>
+    <!-- Body -->
+    <polyline points="184,116 236,68 302,68" fill="none"/>
+    <circle cx="184" cy="116" r="2.2" fill="#e6c983"/>
+    <text x="302" y="63" text-anchor="end" stroke="none" font-weight="700">31-70 КОРПУС</text>
+    <!-- Right Arm -->
+    <polyline points="100,152 68,152 18,152" fill="none"/>
+    <circle cx="100" cy="152" r="2.2" fill="#e6c983"/>
+    <text x="18" y="147" stroke="none" font-weight="700">11-20 П.РУКА</text>
+    <!-- Left Arm -->
+    <polyline points="220,152 252,152 302,152" fill="none"/>
+    <circle cx="220" cy="152" r="2.2" fill="#e6c983"/>
+    <text x="302" y="147" text-anchor="end" stroke="none" font-weight="700">21-30 Л.РУКА</text>
+    <!-- Right Leg -->
+    <polyline points="134,274 80,292 18,292" fill="none"/>
+    <circle cx="134" cy="274" r="2.2" fill="#e6c983"/>
+    <text x="18" y="287" stroke="none" font-weight="700">71-85 П.НОГА</text>
+    <!-- Left Leg -->
+    <polyline points="186,274 240,292 302,292" fill="none"/>
+    <circle cx="186" cy="274" r="2.2" fill="#e6c983"/>
+    <text x="302" y="287" text-anchor="end" stroke="none" font-weight="700">86-00 Л.НОГА</text>
+  </g>
+</svg>

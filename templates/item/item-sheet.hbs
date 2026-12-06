@@ -1,0 +1,129 @@
+<div class="warhammer-dbc item-sheet {{item.type}}-sheet ix"{{#if ixQuality}} data-quality="{{ixQuality.key}}"{{/if}}>
+
+  {{!-- ── Шапка: реликварий, тип, имя, сводка ключевых параметров ── --}}
+  <header class="item-sheet-header ix-head">
+    <div class="ix-reliq"><img class="profile-img item-img" src="{{item.img}}" data-edit="img" data-action="editImage" data-tooltip="Сменить изображение"/></div>
+    <div class="ix-head-main">
+      <div class="ix-type">
+        <span class="ix-type-meta"><i class="fa-solid {{ixIcon}}"></i> {{ixTypeLabel}}{{#if ixOwner}} <span class="ix-owner">· {{ixOwner}}</span>{{/if}}</span>
+        {{#if ixQuality}}<span class="ix-q-badge q-{{ixQuality.key}}" data-tooltip="{{ixQuality.hint}}">{{ixQuality.label}}</span>{{/if}}
+      </div>
+      <input name="name" type="text" value="{{item.name}}" placeholder="Название предмета" class="item-name-input ix-name"/>
+      {{#if ixSummary.length}}
+      <div class="ix-sum">{{#each ixSummary as |s|}}<span{{#if s.cls}} class="ix-s-{{s.cls}}"{{/if}}{{#if s.t}} data-tooltip="{{s.t}}"{{/if}}><small>{{s.k}}</small><b>{{s.v}}</b></span>{{/each}}</div>
+      {{/if}}
+    </div>
+  </header>
+
+  <nav class="sheet-tabs tabs ix-tabs" data-group="item-primary">
+    <a class="item active" data-tab="info" data-tooltip="Параметры"><i class="wh-gi gi-settings-knobs" aria-hidden="true"></i><span>ПАРАМЕТРЫ</span></a>
+    <a class="item" data-tab="desc" data-tooltip="Описание"><i class="wh-gi gi-quill" aria-hidden="true"></i><span>ОПИСАНИЕ</span></a>
+    <a class="item" data-tab="notes" data-tooltip="Записи"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЗАПИСИ</span></a>
+  </nav>
+
+  <div class="sheet-body">
+
+    <div class="tab active" data-tab="info" data-group="item-primary">
+
+{{#if (eq item.type "weapon")}}
+{{> "systems/warhammer-dbc/templates/item/parts/weapon.hbs"}}
+{{/if}}
+{{#if (eq item.type "weaponMod")}}
+{{> "systems/warhammer-dbc/templates/item/parts/weapon.hbs"}}
+{{/if}}
+{{#if (eq item.type "ammo")}}
+{{> "systems/warhammer-dbc/templates/item/parts/ammo.hbs"}}
+{{/if}}
+{{#if (eq item.type "armor")}}
+{{> "systems/warhammer-dbc/templates/item/parts/armor.hbs"}}
+{{/if}}
+{{#if (eq item.type "armorMod")}}
+{{> "systems/warhammer-dbc/templates/item/parts/armor.hbs"}}
+{{/if}}
+{{#if (eq item.type "forcefield")}}
+{{> "systems/warhammer-dbc/templates/item/parts/shield.hbs"}}
+{{/if}}
+{{#if (eq item.type "drug")}}
+{{> "systems/warhammer-dbc/templates/item/parts/drug.hbs"}}
+{{/if}}
+{{#if (eq item.type "gear")}}
+{{> "systems/warhammer-dbc/templates/item/parts/gear.hbs"}}
+{{/if}}
+{{#if (eq item.type "tool")}}
+{{> "systems/warhammer-dbc/templates/item/parts/gear.hbs"}}
+{{/if}}
+{{#if (eq item.type "cybernetic")}}
+{{> "systems/warhammer-dbc/templates/item/parts/gear.hbs"}}
+{{/if}}
+{{#if (eq item.type "talent")}}
+{{> "systems/warhammer-dbc/templates/item/parts/talent.hbs"}}
+{{/if}}
+{{#if (eq item.type "ability")}}
+{{> "systems/warhammer-dbc/templates/item/parts/talent.hbs"}}
+{{/if}}
+{{#if (eq item.type "mutation")}}
+{{> "systems/warhammer-dbc/templates/item/parts/talent.hbs"}}
+{{/if}}
+{{#if (eq item.type "mentalDisorder")}}
+{{> "systems/warhammer-dbc/templates/item/parts/talent.hbs"}}
+{{/if}}
+{{#if (eq item.type "trait")}}
+{{> "systems/warhammer-dbc/templates/item/parts/trait.hbs"}}
+{{/if}}
+{{#if (eq item.type "implant")}}
+{{> "systems/warhammer-dbc/templates/item/parts/implant.hbs"}}
+{{/if}}
+{{#if (eq item.type "psychicPower")}}
+{{> "systems/warhammer-dbc/templates/item/parts/psychic-power.hbs"}}
+{{/if}}
+{{#if (eq item.type "techPower")}}
+{{> "systems/warhammer-dbc/templates/item/parts/tech-power.hbs"}}
+{{/if}}
+{{#if (eq item.type "navigatorPower")}}
+{{> "systems/warhammer-dbc/templates/item/parts/navigator-power.hbs"}}
+{{/if}}
+{{#if (eq item.type "component")}}
+{{> "systems/warhammer-dbc/templates/item/parts/component.hbs"}}
+{{/if}}
+{{#if (eq item.type "cargo")}}
+{{> "systems/warhammer-dbc/templates/item/parts/cargo.hbs"}}
+{{/if}}
+{{#if (eq item.type "torpedo")}}
+{{> "systems/warhammer-dbc/templates/item/parts/torpedo.hbs"}}
+{{/if}}
+{{#if (eq item.type "disease")}}
+{{> "systems/warhammer-dbc/templates/item/parts/disease.hbs"}}
+{{/if}}
+{{#if (eq item.type "celestialBody")}}
+{{> "systems/warhammer-dbc/templates/item/parts/celestial-body.hbs"}}
+{{/if}}
+{{#if (eq item.type "vehicleGear")}}
+{{> "systems/warhammer-dbc/templates/item/parts/vehicle-gear.hbs"}}
+{{/if}}
+{{#if (eq item.type "vehicleTrait")}}
+{{> "systems/warhammer-dbc/templates/item/parts/vehicle-trait.hbs"}}
+{{/if}}
+{{#if (eq item.type "smallCraft")}}
+{{> "systems/warhammer-dbc/templates/item/parts/small-craft.hbs"}}
+{{/if}}
+
+    </div>
+
+    <div class="tab" data-tab="desc" data-group="item-primary">
+      <div class="item-section ix-desc">
+        <div class="item-section-title">ОПИСАНИЕ</div>
+        <textarea name="system.description" class="item-textarea item-textarea-tall"
+                  placeholder="Описание, правила, флавор…">{{system.description}}</textarea>
+      </div>
+    </div>
+
+    <div class="tab" data-tab="notes" data-group="item-primary">
+      <div class="item-section">
+        <div class="item-section-title">ЗАМЕТКИ</div>
+        <textarea name="system.notes" class="item-textarea item-textarea-tall"
+                  placeholder="Заметки...">{{system.notes}}</textarea>
+      </div>
+    </div>
+
+  </div>
+</div>

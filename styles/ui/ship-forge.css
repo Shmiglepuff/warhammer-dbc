@@ -1,0 +1,49 @@
+/* Кузница → Верфь: генератор кораблей (module/apps/ship-forge.mjs). */
+.wh-bestiary .sf-yard .bf-console-head .wh-gi { width: 16px; height: 16px; color: var(--bf-gold); }
+.wh-bestiary .bf-tabs .wh-gi { width: 14px; height: 14px; vertical-align: -2px; }
+.wh-bestiary .sf-out { min-height: 0; overflow-y: auto; padding: 14px; }
+.wh-bestiary .sf-out .bf-preview-empty .wh-gi { width: 42px; height: 42px; color: var(--bf-gold); opacity: .6; }
+.sf-plan { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+.sf-model { display: flex; flex-direction: column; gap: 8px; align-items: stretch; position: sticky; top: 0; }
+.sf-model img { display: block; width: 100%; max-height: 560px; object-fit: contain; border: 1px solid var(--bf-line);
+  background: radial-gradient(ellipse at center, rgba(var(--cr-74bcae), 0.12), transparent 70%), repeating-linear-gradient(0deg, rgba(var(--cr-c7a96a), 0.05) 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, rgba(var(--cr-c7a96a), 0.05) 0 1px, transparent 1px 24px), var(--c-070a0b); padding: 10px; }
+.sf-nomodel { height: 300px; display: grid; place-items: center; color: var(--bf-muted); border: 1px dashed var(--bf-line); }
+.sf-model-acts { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 4px; }
+.sf-model-acts select { min-width: 0; height: 30px; }
+.wh-bestiary .sf-plan button[data-action="sf-reroll"] { width: 30px; height: 28px; padding: 0; display: inline-grid; place-items: center; border: 1px solid var(--bf-line); background: rgba(0, 0, 0, 0.25); color: var(--bf-gold); cursor: pointer; }
+.wh-bestiary .sf-plan button[data-action="sf-reroll"]:hover { color: var(--bf-gold-hi); border-color: var(--bf-gold); }
+.sf-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sf-title { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 6px; align-items: center; }
+.sf-title input { height: 36px; font: 600 calc(20px + var(--wfz, 0px)) Georgia, serif; color: var(--bf-gold-hi); background: transparent; border: 0; border-bottom: 1px solid var(--bf-line); }
+.sf-sub { color: var(--bf-muted); font-size: calc(12.5px + var(--wfz, 0px)); }
+.sf-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sf-stats > span { display: flex; flex-direction: column; padding: 6px 8px; border: 1px solid var(--bf-line); border-top: 2px solid var(--bf-gold); background: rgba(0, 0, 0, 0.25); min-width: 0; }
+.sf-stats small { font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .06em; text-transform: uppercase; color: var(--bf-muted); }
+.sf-stats b { font: 700 calc(15px + var(--wfz, 0px)) Consolas, monospace; color: var(--bf-text); }
+.sf-stats em { font-style: normal; font-size: calc(10.5px + var(--wfz, 0px)); color: var(--bf-muted); }
+.sf-stats > span.bad { border-top-color: var(--bf-red); }
+.sf-stats > span.bad b { color: #ff8a7a; }
+.sf-stats > span.warp { border-top-color: var(--c-9a4dd0); }
+.sf-warn { padding: 6px 10px; border-left: 3px solid var(--bf-red); background: rgba(var(--cr-a74d43), 0.12); color: #ffb0a0; font-size: calc(12px + var(--wfz, 0px)); }
+.sf-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sf-cols section { min-width: 0; border: 1px solid var(--bf-line); background: rgba(0, 0, 0, 0.2); padding: 6px 8px; }
+.sf-cols header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 6px 0 4px; font-size: calc(11px + var(--wfz, 0px)); letter-spacing: .08em; text-transform: uppercase; color: var(--bf-gold); }
+.sf-cols header:first-child { margin-top: 0; }
+.sf-cols ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.sf-cols li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto auto; gap: 6px; align-items: baseline; padding: 3px 4px; border-bottom: 1px dashed rgba(var(--cr-c7a96a), 0.12); font-size: calc(12px + var(--wfz, 0px)); }
+.sf-cols li > span { color: var(--bf-muted); font-size: calc(10.5px + var(--wfz, 0px)); }
+.sf-cols li > b { font-weight: 500; color: var(--bf-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-cols li > em { font-style: normal; font-size: calc(10px + var(--wfz, 0px)); color: var(--bf-muted); }
+.sf-cols li > em.q-good { color: var(--c-8fd0a0); } .sf-cols li > em.q-best { color: var(--bf-gold-hi); } .sf-cols li > em.q-poor { color: var(--c-c88070); }
+.sf-cols li.dmg > b { color: #ff9a8a; text-decoration: line-through; text-decoration-color: rgba(255, 90, 77, 0.6); }
+.sf-dmg { font-style: normal; color: #ff5a4d; font-weight: 700; }
+.sf-cols ul.sf-cargo li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.sf-cols ul.sf-cargo li > em { color: var(--bf-muted); }
+@container (max-width: 1100px) { .sf-cols { grid-template-columns: 1fr 1fr; } .sf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* две колонки узлов, трюм во всю ширину — названия не обрезаются */
+.sf-plan { grid-template-columns: 220px minmax(0, 1fr); }
+.sf-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sf-cols section:nth-child(3) { grid-column: 1 / -1; }
+.sf-cols section:nth-child(3) ul.sf-cargo { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 3px 10px; }
+.sf-cols li { grid-template-columns: 84px minmax(0, 1fr) auto auto; }
+.wh-bestiary .sf-yard .bf-gen-actions { display: grid; grid-template-columns: 1fr; gap: 6px; }

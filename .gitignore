@@ -1,0 +1,13 @@
+# Build artifacts & dependencies
+dist/
+node_modules/
+.tmp/
+_audit_backup/
+*.log
+
+# Graphify ephemeral cache & timestamped backups (keep graph.html, graph.json, GRAPH_REPORT.md)
+graphify-out/cache/
+graphify-out/20??-??-??/
+graphify-out/.graphify_*.json
+graphify-out/.graphify_*.sig
+graphify-out/.graphify_root

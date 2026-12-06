@@ -1,0 +1,155 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     HUD КОРАБЛЯ (v3, «тактический пост», каркас HUD v3 — классы whx-*).
+     Слева направо — по порядку решения игрока в бою:
+       1) Плот: силуэт судна, кольцо пустотных щитов, компас дуг (что может
+          стрелять), корпус и тревоги;
+       2) Ход и экипаж: ARM/TR/SPD/MN/DT/поворот + CP/CM всегда на виду;
+       3) Батареи по дугам — огонь в один клик;
+       4) Приказы (огонь/сближение/урон) и выдвижные панели.
+     Обработчики — module/apps/ship-hud.mjs (wireShipHud).
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="whx-bar whx-ship whs3" data-open="{{drawer}}">
+  <i class="whx-rivet l"></i><i class="whx-rivet r"></i>
+
+  {{!-- ── 1. Плот ── --}}
+  <div class="whx-cell whs-plotcell">
+    <div class="whs-plot {{#if vsDown}}vs-down{{/if}} {{#if hi.crippled}}crippled{{/if}}">
+      {{#each arcCompass as |a|}}<i class="whs-wedge w-{{a.pos}} st-{{a.state}}" data-arc-hl="{{a.key}}"
+        data-tooltip="{{a.label}}: {{#if (eq a.state 'none')}}орудий нет{{else}}{{a.ready}} к бою{{#if a.down}}, {{a.down}} не работает{{/if}}{{/if}}"><b>{{a.abbr}}</b></i>{{/each}}
+      <a class="whs-hull" data-ship-open data-tooltip="Открыть лист: {{name}}">
+        {{#if model}}<img class="noborder" src="{{model}}" alt=""/>{{else}}<img class="noborder whs-hull-img" src="{{img}}" alt=""/>{{/if}}
+      </a>
+      <span class="whs-ring" data-ship-shields data-tooltip="Пустотные щиты {{vsNow}}/{{vsBase}}{{#if vsDown}} — СХЛОПНУТЫ{{/if}}. Клик — {{#if vsDown}}восстановить{{else}}схлопнуть{{/if}}">
+        {{#each shields as |s|}}<i class="{{#if s.on}}on{{/if}}" style="--a:{{s.a}}deg"></i>{{/each}}
+      </span>
+    </div>
+    <div class="whs-idbox">
+      <a class="whx-name" data-ship-open>{{name}}</a>
+      {{#if shipClass}}<div class="whs-class">{{shipClass}}</div>{{/if}}
+      <div class="whs-hi3" style="--wc:{{hi.color}}" data-ship-hi data-tooltip="Прочность корпуса. Колесо мыши — ±1">
+        <div class="whs-hi-n"><span class="whx-k">КОРПУС</span><b>{{hi.value}}</b><small>/{{hi.max}}</small></div>
+        <div class="whx-segs whs-segs">{{#each hi.segs as |sg|}}<i class="{{#if sg.on}}on{{/if}}"></i>{{/each}}</div>
+      </div>
+      <div class="whs-vsline {{#if vsDown}}down{{/if}}"><span class="whx-k">ЩИТЫ</span><b>{{vsNow}}</b><small>/{{vsBase}}</small>{{#if aimer}}<em data-tooltip="Целеуказатель корабля">+{{aimer}} BS</em>{{/if}}</div>
+      {{#if alerts.length}}<div class="whs-alerts">{{#each alerts as |al|}}<span class="{{al.cls}}" {{#if al.tip}}data-tooltip="{{al.tip}}"{{/if}}>{{al.t}}</span>{{/each}}</div>{{/if}}
+    </div>
+  </div>
+
+  {{!-- ── 2. Ход и экипаж ── --}}
+  <div class="whx-cell whs-helm">
+    <div class="whs-stats3">
+      <span class="red" data-tooltip="Броня — вычитается из урона каждого попадания"><small>ARM</small><b>{{chars.armour}}</b></span>
+      <span class="red" data-tooltip="Класс турелей — сбивает торпеды и малые суда"><small>TR</small><b>{{chars.turretRating}}</b></span>
+      <span data-tooltip="Скорость — ПЕ за ход"><small>SPD</small><b>{{chars.speed}}</b></span>
+      <span data-tooltip="Манёвренность — к тестам пилотирования"><small>MN</small><b>{{chars.manoeuvrability}}</b></span>
+      <span data-tooltip="Обнаружение — инициатива и ауспик"><small>DT</small><b>{{chars.detection}}</b></span>
+      <span data-tooltip="Угол поворота"><small>ПОВ</small><b>{{turnArc}}</b></span>
+    </div>
+    <a class="whs-crew3 {{#if crew.mutiny}}mutiny{{/if}}" data-drawer="crew" data-tooltip="Экипаж — открыть панель{{#if crew.rating}} · выучка: {{crew.rating}}{{/if}}">
+      <span style="--wc:{{crew.cpColor}}"><small>CP</small><i class="whs-bar"><i style="width:{{crew.cpPct}}%"></i></i><b>{{crew.cp}}</b></span>
+      <span style="--wc:{{crew.cmColor}}"><small>CM</small><i class="whs-bar"><i style="width:{{crew.cmPct}}%"></i></i><b>{{crew.cm}}</b></span>
+    </a>
+  </div>
+
+  {{!-- ── 3. Батареи по дугам ── --}}
+  <div class="whx-cell whs-guns3">
+    <div class="whs-guns-h"><span class="whx-k">БАТАРЕИ</span><em>{{gunsReady}} к бою</em>{{#if gunsDown}}<em class="bad">{{gunsDown}} не работает</em>{{/if}}<span class="whs-hint">клик — огонь · ПКМ — лист</span></div>
+    {{#if arcRows.length}}
+    <div class="whs-arcrows">
+      {{#each arcRows as |a|}}
+      <div class="whs-arcrow st-{{a.state}}" data-arc-row="{{a.key}}">
+        <span class="whs-arctag" data-tooltip="{{a.label}}">{{a.abbr}}</span>
+        <div class="whs-arcguns">
+          {{#each a.guns as |g|}}
+          <button type="button" class="whs-gun3 gun-{{g.wKey}} {{#if g.down}}down{{/if}}" data-fire-id="{{g.id}}"
+                  data-tooltip="{{g.name}} · {{g.arcLabel}}<br>S {{g.strength}} · урон {{g.damage}} · крит {{g.crit}} · {{g.range}} ПЕ{{#if g.down}}<br>УЗЕЛ НЕ РАБОТАЕТ{{/if}}">
+            <i class="wh-gi {{g.icon}}"></i>
+            <span class="whs-gun-n">{{g.name}}</span>
+            <span class="whs-gun-m">S{{g.strength}}·{{g.damage}}·{{g.range}}</span>
+          </button>
+          {{/each}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{else}}<div class="whx-dr-empty">Орудий нет — поставьте их на «Верфи» листа корабля.</div>{{/if}}
+  </div>
+
+  {{!-- ── 4. Приказы и панели ── --}}
+  <div class="whx-cell whs-orders">
+    <div class="whs-ogrp">
+      <button type="button" data-ship-act="init" data-tooltip="Инициатива: 1d10 + DT"><i class="wh-gi gi-d10"></i><span>Иниц.</span></button>
+      <button type="button" data-ship-act="salvo" class="fire" data-tooltip="Залп всех макробатарей дуги"><i class="wh-gi gi-bright-explosion"></i><span>Залп</span></button>
+      <button type="button" data-ship-act="turret" data-tooltip="Турели — защита от торпед и малых судов"><i class="wh-gi gi-checked-shield"></i><span>Турели</span></button>
+      <button type="button" data-ship-act="ram" data-tooltip="Таран"><i class="wh-gi gi-rocket"></i><span>Таран</span></button>
+      <button type="button" data-ship-act="board" data-tooltip="Абордаж"><i class="wh-gi gi-two-shadows"></i><span>Абордаж</span></button>
+      <button type="button" data-ship-act="crit" class="crit" data-tooltip="Бросок по таблице критических попаданий"><i class="wh-gi gi-explosion-rays"></i><span>Крит</span></button>
+    </div>
+    <div class="whs-tabs3">
+      {{#if nightHunt}}<a class="whx-tab {{#if (eq drawer 'nlhunt')}}active{{/if}}" data-drawer="nlhunt" data-tooltip="Liber Noctis: Охота в пустоте (Ужас {{nightHunt.terror}}/5)"><i class="wh-gi gi-batwing-emblem"></i><span>Охота</span>{{#if nightHunt.terror}}<b class="whx-badge">{{nightHunt.terror}}</b>{{/if}}</a>{{/if}}
+      <a class="whx-tab {{#if crew.mutiny}}alert{{/if}} {{#if (eq drawer 'crew')}}active{{/if}}" data-drawer="crew" data-tooltip="Экипаж: CP {{crew.cp}} · CM {{crew.cm}}"><i class="wh-gi gi-conversation"></i><span>Экипаж</span>{{#if crew.penalties.length}}<b class="whx-badge">{{crew.penalties.length}}</b>{{/if}}</a>
+      <a class="whx-tab {{#if nodesDown}}alert{{/if}} {{#if (eq drawer 'nodes')}}active{{/if}}" data-drawer="nodes" data-tooltip="Узлы корабля и повреждения"><i class="wh-gi gi-cog"></i><span>Узлы</span>{{#if nodesDown}}<b class="whx-badge">{{nodesDown}}</b>{{/if}}</a>
+      <a class="whx-tab {{#if supplies.empty}}alert{{/if}} {{#if (eq drawer 'hold')}}active{{/if}}" data-drawer="hold" data-tooltip="Трюм, пассажиры, запасы"><i class="wh-gi gi-cargo-crate"></i><span>Трюм</span>{{#if lc.over}}<b class="whx-badge">!</b>{{/if}}</a>
+      <a class="whx-tab {{#if (eq drawer 'man')}}active{{/if}}" data-drawer="man" data-tooltip="Манёвры — справка"><i class="wh-gi gi-path-distance"></i><span>Манёвры</span></a>
+    </div>
+  </div>
+
+  {{!-- ═════ Выдвижные панели ═════ --}}
+  <div class="whx-drawer" data-panel="crew">
+    <div class="whx-dr-h"><i class="wh-gi gi-conversation"></i>ЭКИПАЖ{{#if crew.rating}}<small>выучка: {{crew.rating}}</small>{{/if}}</div>
+    <div class="whs-crewbars">
+      <div style="--wc:{{crew.cpColor}}"><span class="whx-k">CP</span><span class="whs-bar"><i style="width:{{crew.cpPct}}%"></i></span><b>{{crew.cp}}</b><small>%</small></div>
+      <div style="--wc:{{crew.cmColor}}"><span class="whx-k">CM</span><span class="whs-bar"><i style="width:{{crew.cmPct}}%"></i></span><b>{{crew.cm}}</b><small>/{{crew.cmMax}}</small></div>
+    </div>
+    {{#each crew.penalties as |p|}}<div class="whs-pen {{#if p.mutiny}}mutiny{{/if}}"><b>{{p.t}}</b><span>{{p.fx}}</span></div>{{else}}<div class="whx-dr-empty">Экипаж в порядке — штрафов нет.</div>{{/each}}
+    <div class="whs-drbtns">
+      <button type="button" data-ship-act="mutiny"><i class="wh-gi gi-mailed-fist"></i>Тест бунта</button>
+      <button type="button" data-ship-act="quell"><i class="wh-gi gi-gavel"></i>Подавить</button>
+      <button type="button" data-ship-act="morale"><i class="wh-gi gi-heart-plus"></i>Мораль</button>
+      <button type="button" data-ship-act="recruit"><i class="wh-gi gi-upgrade"></i>Пополнить</button>
+    </div>
+  </div>
+
+  <div class="whx-drawer" data-panel="nodes">
+    <div class="whx-dr-h"><i class="wh-gi gi-cog"></i>УЗЛЫ<small>клик по значку — повреждён / исправен</small></div>
+    <div class="whs-nodes">
+      {{#each nodes as |n|}}
+      <div class="whs-node {{#if n.down}}down{{/if}}">
+        <a class="whs-node-tg" data-node-toggle="{{n.id}}" data-tooltip="{{#if n.down}}Повреждён — отметить исправным{{else}}Исправен — отметить повреждённым{{/if}}"><i class="fa-solid {{#if n.down}}fa-triangle-exclamation{{else}}{{n.icon}}{{/if}}"></i></a>
+        <a class="whs-node-n" data-node-open="{{n.id}}">{{n.name}}</a>
+      </div>
+      {{else}}<div class="whx-dr-empty">Узлов нет.</div>{{/each}}
+    </div>
+  </div>
+
+  <div class="whx-drawer" data-panel="hold">
+    <div class="whx-dr-h"><i class="wh-gi gi-cargo-crate"></i>ТРЮМ И ЗАПАСЫ</div>
+    <div class="whs-holds">
+      {{#if lc}}<div class="{{#if lc.over}}over{{/if}}"><span class="whx-k">ТРЮМ LC</span><span class="whs-bar"><i style="width:{{lc.pct}}%"></i></span><b>{{lc.used}}<small>/{{lc.max}}</small></b></div>{{/if}}
+      {{#if pc}}<div class="{{#if pc.over}}over{{/if}}"><span class="whx-k">ПАССАЖИРЫ</span><span class="whs-bar"><i style="width:{{pc.pct}}%"></i></span><b>{{pc.aboard}}<small>/{{pc.max}}</small></b></div>{{/if}}
+      {{#if supplies}}<div class="{{#if supplies.empty}}over{{else if supplies.low}}low{{/if}}"><span class="whx-k">ЗАПАСЫ</span><span class="whs-bar"><i style="width:{{supplies.pct}}%"></i></span><b>{{supplies.value}}<small>/{{supplies.max}} мес.</small></b>
+        <a class="whs-mini" data-supplies="-1" data-tooltip="Прошёл месяц">−1</a><a class="whs-mini" data-supplies="1" data-tooltip="Пополнить на месяц">+1</a></div>{{/if}}
+    </div>
+    {{#if defilement.value}}<div class="whx-dr-note"><em>Осквернение {{defilement.value}} DP</em>{{#if defilement.next}}следующий порог {{defilement.next}} DP{{/if}}{{#if defilement.isDaemon}} · ДЕМОНИЧЕСКИЙ КОРАБЛЬ{{/if}}</div>{{/if}}
+    {{#if overBudget}}<div class="whx-dr-note"><em>Перегруз</em>не сходится энергия, пространство или очки корабля</div>{{/if}}
+  </div>
+
+  <div class="whx-drawer whs-man" data-panel="man">
+    <div class="whx-dr-h"><i class="wh-gi gi-path-distance"></i>МАНЁВРЫ<small>справка</small></div>
+    {{#each maneuvers as |m|}}<div class="whs-man-row"><b>{{m.name}}</b><em>{{m.test}}</em><span>{{m.desc}}</span></div>{{/each}}
+  </div>
+
+  {{#if nightHunt}}
+  <div class="whx-drawer" data-panel="nlhunt">
+    <div class="whx-dr-h"><i class="wh-gi gi-batwing-emblem"></i>ОХОТА В ПУСТОТЕ <small>Ужас пустоты {{nightHunt.terror}}/5 · +{{nightHunt.terror}}×5 Command на Абордаже</small></div>
+    <div class="whs-drbtns">
+      <button type="button" data-ship-act="nlDark"><i class="wh-gi gi-blindfold"></i>Погасить огни (+1)</button>
+      {{#if nightHunt.vox}}<button type="button" data-ship-act="nlWail"><i class="wh-gi gi-radio-tower"></i>Вопль в эфире</button>{{/if}}
+      {{#if nightHunt.cages}}<button type="button" data-ship-act="nlCages"><i class="wh-gi gi-falling"></i>Клетки Распятых</button>{{/if}}
+      {{#if nightHunt.takers}}<button type="button" data-ship-act="nlTakers"><i class="wh-gi gi-crossed-chains"></i>Похитители</button>{{/if}}
+      {{#if nightHunt.seer}}<button type="button" data-ship-act="nlSeer"><i class="wh-gi gi-all-seeing-eye"></i>Келья Провидца</button>{{/if}}
+      <button type="button" data-ship-act="nlReset"><i class="wh-gi gi-cycle"></i>Сброс</button>
+    </div>
+  </div>
+  {{/if}}
+</div>

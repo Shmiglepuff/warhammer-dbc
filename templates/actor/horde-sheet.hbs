@@ -1,0 +1,198 @@
+<div class="wh-horde hx hx-state-{{d.state}} {{#if isGM}}is-gm{{/if}}">
+
+  {{!-- ── Шапка: портрет, имя, вид/фракция, состояние ── --}}
+  <header class="hx-head">
+    <div class="hx-portrait" data-tooltip="Кликните, чтобы выбрать изображение">
+      <img class="horde-portrait" src="{{actor.img}}" alt="{{actor.name}}"/>
+    </div>
+    <div class="hx-id">
+      <span class="hx-kicker">Орда · {{d.magSizeLabel}}</span>
+      <input type="text" name="name" value="{{actor.name}}" class="hx-name" placeholder="Название орды"/>
+      <div class="hx-sub">
+        <input type="text" name="system.speciesName" value="{{system.speciesName}}" placeholder="Вид / существа"/>
+        <input type="text" name="system.faction" value="{{system.faction}}" placeholder="Фракция"/>
+        <input type="text" name="system.descriptor" value="{{system.descriptor}}" class="hx-desc" placeholder="Краткое описание"/>
+      </div>
+    </div>
+    <div class="hx-state" data-tooltip="{{d.pct}}% стартовой Магнитуды">
+      <span class="hx-state-dot"></span>
+      <b>{{stateLabel}}</b>
+    </div>
+  </header>
+
+  <div class="hx-main">
+
+    {{!-- ── Рельс: Магнитуда ── --}}
+    <aside class="hx-rail">
+      <span class="hx-cap">Магнитуда — вместо Ран</span>
+      <div class="hx-ring">
+        <svg viewBox="0 0 236 236" aria-hidden="true">
+          <circle class="hx-ring-track" cx="118" cy="118" r="100"></circle>
+          <circle class="hx-ring-fill" cx="118" cy="118" r="100" stroke-dasharray="{{ring.dash}} 629"></circle>
+          {{#each ring.ticks as |t|}}<line class="hx-ring-tick {{t.cls}}" x1="118" y1="4" x2="118" y2="34" transform="rotate({{t.deg}} 118 118)"></line>{{/each}}
+        </svg>
+        <div class="hx-ring-core">
+          <input type="number" name="system.magnitude.value" value="{{system.magnitude.value}}" class="hx-mag" min="0" data-tooltip="Текущая Магнитуда"/>
+          <label class="hx-mag-of">из <input type="number" name="system.magnitude.start" value="{{system.magnitude.start}}" min="0" data-tooltip="Стартовая Магнитуда"/></label>
+          <span class="hx-mag-pct">{{d.pct}}% боеготовности</span>
+        </div>
+      </div>
+
+      <div class="hx-mag-btns">
+        <button type="button" data-mag="dmg" class="hx-btn hx-btn-dmg" data-tooltip="Урон в Магнитуду (Shift ×5)"><span class="hi hi-arrow-down"></span> Потери</button>
+        <button type="button" data-mag="heal" class="hx-btn hx-btn-heal" data-tooltip="Восстановить Магнитуду (Shift ×5)"><span class="hi hi-arrow-up"></span> Пополнение</button>
+      </div>
+      <div class="hx-mag-btns hx-mag-btns-sm">
+        <button type="button" data-mag="psych" class="hx-btn hx-btn-dmg" data-tooltip="Психологический урон (Shift ×5)"><span class="hi hi-skull"></span> Псих −</button>
+        <button type="button" data-mag="psychheal" class="hx-btn hx-btn-heal" data-tooltip="Лечить психологический урон"><span class="hi hi-skull"></span> Псих +</button>
+        <button type="button" data-mag="reset" class="hx-btn" data-tooltip="Сброс к стартовой"><span class="hi hi-reset"></span></button>
+      </div>
+
+      <div class="hx-thresholds">
+        <div class="hx-th {{#if (eq d.state 'weakened')}}on{{/if}}{{#if (eq d.state 'broken')}}past{{/if}}">
+          <span class="hx-th-k">50%</span><span class="hx-th-n">{{d.halfThreshold}}</span><span class="hx-th-v">Ослаблена: −10 к W</span>
+        </div>
+        <div class="hx-th hx-th-red {{#if (eq d.state 'broken')}}on{{/if}}">
+          <span class="hx-th-k">25%</span><span class="hx-th-n">{{d.quarterThreshold}}</span><span class="hx-th-v">{{#if d.immune}}Несломляема{{else}}Сломлена — рассыпается{{/if}}</span>
+        </div>
+        <div class="hx-th hx-th-soft" data-tooltip="Урон за раунд не меньше этого → тест W+Магнитуда">
+          <span class="hx-th-k">Раунд</span><span class="hx-th-n">{{d.massDamageThreshold}}</span><span class="hx-th-v">Массивный урон</span>
+        </div>
+      </div>
+
+      <div class="hx-chips">
+        <span class="hx-chip" data-tooltip="Лечится тестами Командования/социалки"><span class="hi hi-skull"></span> Псих <b>{{d.psychDamage}}</b></span>
+        <span class="hx-chip"><span class="hi hi-arrow-down"></span> Потери <b>{{d.lost}}</b></span>
+        {{#if d.immune}}<span class="hx-chip hx-chip-acc">✦ Несломляема</span>{{/if}}
+        <label class="hx-chip hx-toggle" data-tooltip="Иммунна к псих. урону, не может быть Сломлена"><input type="checkbox" name="system.immuneFear" {{checked system.immuneFear}}/> авто-Страх</label>
+      </div>
+    </aside>
+
+    {{!-- ── Основная часть с вкладками ── --}}
+    <section class="hx-pane">
+      <nav class="horde-tabs hx-tabs tabs">
+        <a class="item" data-tab="battle"><i class="fa-solid fa-crosshairs"></i><span>Бой</span></a>
+        <a class="item" data-tab="traits"><i class="fa-solid fa-dna"></i><span>Черты</span></a>
+        <a class="item" data-tab="notes"><i class="fa-solid fa-scroll"></i><span>Заметки</span></a>
+        <a class="item" data-tab="rules"><i class="fa-solid fa-book"></i><span>Правила</span></a>
+      </nav>
+
+      <div class="horde-body hx-body">
+
+        {{!-- ── БОЙ ── --}}
+        <div class="tab" data-tab="battle">
+          <div class="hx-tiles">
+            <div class="hx-tile hx-tile-acc" data-tooltip="{{d.magSizeLabel}}"><span>Размер</span><b>{{d.magSize}}</b></div>
+            <div class="hx-tile"><span>Бонус урона</span><b>{{d.magDamageStr}}</b></div>
+            <div class="hx-tile"><span>Целей бл.</span><b>{{d.meleeTargets}}</b></div>
+            <div class="hx-tile"><span>Выстрелов</span><b>{{d.rangedShots}}</b></div>
+            <div class="hx-tile"><span>W / Страх</span><b>+{{d.psychTestBonus}}</b></div>
+            <label class="hx-tile hx-tile-in" data-tooltip="Враги в ближнем бою уменьшают число выстрелов"><span>Врагов в бл.</span><input type="number" name="system.enemiesInMelee" value="{{system.enemiesInMelee}}" min="0"/></label>
+          </div>
+
+          <div class="hx-chars">
+            {{#each chars as |c|}}
+            <div class="hx-char">
+              <button type="button" class="hx-char-roll" data-char-roll="{{c.key}}" data-tooltip="Бросок {{c.label}}">
+                <span class="hx-char-k">{{c.abbr}}</span><b class="hx-char-v">{{c.total}}</b>
+              </button>
+              <div class="hx-char-in">
+                <input type="number" name="system.characteristics.{{c.key}}.base" value="{{c.base}}" data-tooltip="База"/>
+                <input type="number" name="system.characteristics.{{c.key}}.advance" value="{{c.advance}}" class="adv" data-tooltip="Продвижение"/>
+              </div>
+            </div>
+            {{/each}}
+          </div>
+
+          <div class="hx-split">
+            <div class="hx-panel hx-weapons">
+              <div class="hx-panel-h"><span>Оружие</span><em>выстрелов: {{d.rangedShots}} · целей бл.: {{d.meleeTargets}}</em>
+                <button type="button" class="hx-add" data-item-create="weapon" data-tooltip="Добавить оружие">＋</button></div>
+              {{#each weapons as |w|}}
+              <div class="hx-wrow">
+                <span class="hx-wname"><b>{{w.name}}</b><small>{{w.cls}}{{#if w.sys.range}} · {{w.sys.range}} м{{/if}}{{#if w.sys.special}} · {{w.sys.special}}{{/if}}</small></span>
+                <span class="hx-wdmg">{{w.sys.damage}}{{#if w.sys.penetration}}<small>Пб {{w.sys.penetration}}</small>{{/if}}</span>
+                <span class="hx-wtools">
+                  <a class="hx-ico" data-item-edit="{{w.id}}" data-tooltip="Открыть"><span class="hi hi-pencil"></span></a>
+                  <a class="hx-ico hx-ico-del" data-item-delete="{{w.id}}" data-tooltip="Удалить"><span class="hi hi-x"></span></a>
+                </span>
+                <button type="button" class="hx-attack" data-weapon-roll="{{w.id}}"><span class="hi hi-die"></span> Атака</button>
+              </div>
+              {{else}}<div class="hx-empty">Оружия нет — перетащите или добавьте ＋</div>{{/each}}
+            </div>
+
+            <div class="hx-side">
+              <div class="hx-panel hx-def">
+                <div class="hx-panel-h"><span>Защита и движение</span></div>
+                <div class="hx-def-grid">
+                  <label><span>Поглощение</span><input type="number" name="system.absorption" value="{{system.absorption}}" min="0" data-tooltip="Броня + бонус Стойкости. Попадания — в торс."/></label>
+                  <label><span>Размер сущ.</span><input type="number" name="system.sizeMod" value="{{system.sizeMod}}" data-tooltip="Для SPD: 0 = человек"/></label>
+                </div>
+                <div class="hx-move" data-tooltip="Полуход / Ход / Натиск / Бег">
+                  <span><small>½</small>{{system.movement.halfMove}}</span><span><small>Ход</small>{{system.movement.move}}</span><span><small>Нат</small>{{system.movement.charge}}</span><span><small>Бег</small>{{system.movement.run}}</span>
+                </div>
+              </div>
+              <div class="hx-panel hx-dmgnote">
+                <div class="hx-panel-h"><span>Урон по орде</span></div>
+                <p>Все попадания — в торс. Пробившее Поглощение ({{system.absorption}}) = 1 Магнитуды.</p>
+                <ul><li><b>Blast (X)</b> +X попаданий</li><li><b>Flame, Power Field</b> +1</li><li><b>Spray</b> +Rng/5</li></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {{!-- ── ЧЕРТЫ ── --}}
+        <div class="tab" data-tab="traits">
+          <div class="hx-panel">
+            <div class="hx-panel-h"><span>Черты и таланты</span><button type="button" class="hx-add" data-item-create="talent" data-tooltip="Добавить черту">＋</button></div>
+            {{#each talents as |t|}}
+            <div class="hx-trow">
+              <span class="hx-tname">{{t.name}}</span>
+              <span class="hx-tdesc">{{t.summary}}</span>
+              <span class="hx-wtools">
+                <a class="hx-ico" data-item-edit="{{t.id}}" data-tooltip="Открыть"><span class="hi hi-pencil"></span></a>
+                <a class="hx-ico hx-ico-del" data-item-delete="{{t.id}}" data-tooltip="Удалить"><span class="hi hi-x"></span></a>
+              </span>
+            </div>
+            {{else}}<div class="hx-empty">Черт нет.</div>{{/each}}
+          </div>
+          <div class="hx-panel">
+            <div class="hx-panel-h"><span>Особые правила орды</span></div>
+            <textarea name="system.traits" class="hx-text" placeholder="Особые правила этой орды…">{{system.traits}}</textarea>
+          </div>
+        </div>
+
+        {{!-- ── ЗАМЕТКИ ── --}}
+        <div class="tab" data-tab="notes">
+          <div class="hx-panel">
+            <div class="hx-panel-h"><span>Заметки</span></div>
+            <textarea name="system.notes" class="hx-text tall" placeholder="Описание, тактика, лор…">{{system.notes}}</textarea>
+          </div>
+          {{#if isGM}}
+          <div class="hx-panel hx-gm">
+            <div class="hx-panel-h"><span>Заметки ГМа</span><em>только Мастер</em></div>
+            <textarea name="system.gmNotes" class="hx-text" placeholder="Секреты, условия восстановления Магнитуды…">{{system.gmNotes}}</textarea>
+          </div>
+          {{/if}}
+        </div>
+
+        {{!-- ── ПРАВИЛА ── --}}
+        <div class="tab" data-tab="rules">
+          <div class="hx-panel hx-rules">
+            <div class="hx-panel-h"><span>Правила орд</span></div>
+            <p><b>Действия.</b> Орда действует как один персонаж: обычный запас ОД и действия, но большая площадь. Не может Избегать, но имеет Реакции (тратит только в свой Ход на особые действия). Характеристики — как у членов; вместо Ран — Магнитуда.</p>
+            <p><b>Магнитуда</b> — размер и боеготовность, не буквальное число существ. Задаёт Размер (для атак по орде и Stealth, но не SPD): 10–29→2, 30–59→3, 60–89→4, 90–119→5, 120+→6.</p>
+            <p><b>Урон.</b> Все попадания — в торс. Пробившее Поглощение = 1 урона в Магнитуду (мощный одиночный урон неэффективен). Доп. попадания: Blast(X) +X, Flame +1, Power Field +1, Spray +Rng/5. Размер 1+ против существ Размера ≤0: +1 попадание за успешное рукопашное. Обездвиживающие/оглушающие эффекты могут наносить урон в Магнитуду по решению ГМа.</p>
+            <p><b>Психологический урон.</b> Эффекты, подрывающие волю, наносят урон в Магнитуду. Массивный урон за раунд (25%+ стартовой) → тест <b>W+Магнитуда</b>, иначе Провалы×3 урона. Провалы Страха ×2, Запугивания ×1 (бонус к тестам = Магнитуда). Flame + провал A+0 → доп. психологический урон вместо Горения. Лечится тестами Командования/социалки. Авто-проходящие Страх/Запугивание — иммунны.</p>
+            <p><b>Сломленная Орда.</b> Потеря >50% → −10 к тестам W и 10−W.b часов без лечения псих. урона. 25% и ниже → Орда Сломлена и рассыпается. Несломляемые сражаются до последнего.</p>
+            <p><b>Контроль.</b> Орда получает лишь эффекты 1 и 3 Командного Присутствия; тесты Командования лишь лечат псих. урон. Смещающие эффекты не действуют. Подавление работает с бонусом = Магнитуда.</p>
+            <p><b>Атаки.</b> В ближнем — до Магн./5 (мин.1) целей в контакте обычным числом атак; без бонусов за численность; только Обычная Атака / Стандартная Стойка / Базовый Хват. Стрельба — до (Магн./10) − (враги в бл./2), можно стрелять и бить одним действием. От атак Орды нельзя Избегать. Нет Прицеливания/Избирательных, игнор Крит. Провалов. Магн. 10–19 → +1d10 урона, 20+ → +2d10. Промах = попадание без бонусных кубов (можно Избегать). Мощное оружие (расчёты) стреляет отдельно и вычитается из Магнитуды.</p>
+            <p><b>Орда vs Орда.</b> В ближнем считает врага как число персонажей = клеткам контакта. Стрельба — по обычным правилам.</p>
+            <p><b>Прячась в Орде.</b> Не-избирательный выстрел в персонажа в союзной орде: чётный бросок — в персонажа, нечётный — в Орду. Очередь: каждое нечётное попадание (1,3,5…) — в Орду.</p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+</div>

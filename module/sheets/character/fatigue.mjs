@@ -1,0 +1,168 @@
+// module/sheets/character/fatigue.mjs — методы листа персонажа (рефакторинг 2026-10-26)
+import { rollIcon } from "../../constants/roll-icons.mjs";
+import { applyChatMode, chatMode } from "../../helpers/utils.mjs";
+import { CONDITIONS_DEF } from "../sheet-helpers.mjs";
+import { Dialog } from "./shared.mjs";
+import { esc } from "../../helpers/html.mjs";
+
+export class FatigueMixin {
+  async _addFatigue(amount = 1) {
+    const system   = this.actor.system;
+    const tb        = system.characteristics?.t?.bonus  ?? 0;
+    const wb        = system.characteristics?.wp?.bonus ?? 0;
+    const threshold = Number(system.fatigue?.max) || (tb + wb);
+    const current  = system.fatigue?.value ?? 0;
+    const newVal   = current + amount;
+
+    const updates = {
+      "system.fatigue.value": newVal
+    };
+
+    if (threshold > 0 && newVal >= threshold) {
+      const unconsciousMinutes = Math.max(1, 10 - tb);
+      updates["system.conditions.unconscious"] = true;
+
+      await this.actor.update(updates);
+
+      const rollMode = chatMode();
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+        content: `<div class="wh-roll-result">
+          <div class="roll-header">${rollIcon("warn","#ff6b6b")}${esc(this.actor.name)} — Потеря сознания!</div>
+          <div class="roll-threshold">
+            Усталость: <b>${newVal}</b> ≥ порог (<b>${threshold}</b>) — превышен.
+          </div>
+          <div class="roll-outcome">
+            <span class="roll-failure">
+              Персонаж без сознания <b>${unconsciousMinutes}</b> мин.
+              (10 − ${tb} = ${unconsciousMinutes}, мин. 1)
+            </span>
+          </div>
+          <div class="roll-threshold" style="font-size:0.85em;">
+            После прихода в себя Усталость снижается до порога − 1 = <b>${Math.max(0, threshold - 1)}</b> (стр. 43).
+          </div>
+        </div>`
+      }, rollMode));
+
+      ui.notifications.warn(`${this.actor.name} потерял сознание на ${unconsciousMinutes} минут!`);
+    } else {
+      await this.actor.update(updates);
+      if (newVal >= 1 && current < 1) {
+        ui.notifications.info(`${this.actor.name}: Усталость 1+ — штраф −10 на все тесты (кроме T, Inf, Cor).`);
+      }
+    }
+  }
+
+  async _removeFatigue(amount = 1) {
+    const system   = this.actor.system;
+    const current  = system.fatigue?.value ?? 0;
+    const tb        = system.characteristics?.t?.bonus  ?? 0;
+    const wb        = system.characteristics?.wp?.bonus ?? 0;
+    const threshold = Number(system.fatigue?.max) || (tb + wb);
+    // Стр. 43: при выходе из обморока от Усталости её уровень падает до (порог − 1).
+    let newVal = Math.max(0, current - amount);
+    if (system.conditions?.unconscious && threshold > 0 && current >= threshold) {
+      newVal = Math.max(0, Math.min(newVal, threshold - 1));
+    }
+
+    const updates = {
+      "system.fatigue.value": newVal
+    };
+
+    if (system.conditions?.unconscious && newVal < threshold) {
+      updates["system.conditions.unconscious"] = false;
+    }
+
+    await this.actor.update(updates);
+  }
+
+  async _fatiguePeriodRest() {
+    const current = this.actor.system.fatigue?.value ?? 0;
+    if (current <= 0) {
+      ui.notifications.info(`${this.actor.name}: Усталость и так 0.`);
+      return;
+    }
+    await this._removeFatigue(1);
+
+    const rollMode = chatMode();
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+      content: `<div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("spark","#4dffa6")}${esc(this.actor.name)} — Час отдыха</div>
+        <div class="roll-outcome">
+          <span class="roll-success">Снята 1 Усталость. Осталось: <b>${Math.max(0, current - 1)}</b></span>
+        </div>
+      </div>`
+    }, rollMode));
+  }
+
+  async _fatigueSleep() {
+    const current = this.actor.system.fatigue?.value ?? 0;
+    const tb      = this.actor.system.characteristics?.t?.bonus  ?? 0;
+    const wb      = this.actor.system.characteristics?.wp?.bonus ?? 0;
+
+    await this.actor.update({
+      "system.fatigue.value":          0,
+      "system.conditions.unconscious": false
+    });
+
+    const rollMode = chatMode();
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+      content: `<div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("spark","#4dffa6")}${esc(this.actor.name)} — Полноценный сон</div>
+        <div class="roll-outcome">
+          <span class="roll-success">Вся Усталость снята (было: <b>${current}</b>).</span>
+        </div>
+      </div>`
+    }, rollMode));
+  }
+
+  // ── Диалог добавления состояния ───────────────────────────────────────────
+
+  _showAddConditionDialog() {
+    const conds = this.actor.system.conditions || {};
+    const inactive = Object.entries(CONDITIONS_DEF)
+      .filter(([key]) => !conds[key])
+      .map(([key, def]) =>
+        `<label class="add-cond-label" style="--cond-color:${def.color || "#4dffa6"};">
+          <input type="checkbox" class="add-cond-cb" data-condition="${key}"/>
+          <span class="add-cond-icon">${def.svg || def.icon}</span>
+          <span class="add-cond-name">${def.label}</span>
+        </label>`
+      ).join("");
+
+    if (!inactive) {
+      ui.notifications.info("Все состояния уже активны!");
+      return;
+    }
+
+    new Dialog({
+      title: "Добавить состояние",
+      content: `
+        <div class="wh-add-condition-form">
+          <div class="add-cond-list">${inactive}</div>
+        </div>`,
+      buttons: {
+        add: {
+          icon: '<i class="fas fa-plus"></i>',
+          label: "Добавить",
+          callback: async html => {
+            const updates = {};
+            html.find(".add-cond-cb:checked").each((_, cb) => {
+              const key = cb.dataset.condition;
+              updates[`system.conditions.${key}`] = true;
+            });
+            if (Object.keys(updates).length > 0) {
+              await this.actor.update(updates);
+            }
+          }
+        },
+        cancel: { label: "Отмена" }
+      },
+      default: "add"
+    }, { classes: ["dialog", "wh-add-condition-dialog", "warhammer-dbc", "wh-holo"], width: 360 }).render(true);
+  }
+
+  // ── Диалог атаки ─────────────────────────────────────────────────────────
+}

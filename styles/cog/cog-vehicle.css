@@ -1,0 +1,103 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   ЛИСТ ТЕХНИКИ (.shx.vhx) — общий каркас с листом корабля (cog-ship.css),
+   здесь только своё: схема брони, ходовая, орудия с установкой, места.
+   ═══════════════════════════════════════════════════════════════════════ */
+.wh-cog .vhx .tone-ok, .wh-cog .vhx .shx-tag.ok { --tc: var(--ok); }
+.wh-cog .vhx .shx-tag.ok { color: var(--ok); border-color: rgba(var(--cr-4dffa6), 0.45); }
+.wh-cog .vhx .shx-tag.cy { color: var(--cy); border-color: rgba(var(--cr-74e8ff), 0.5); }
+.wh-cog .vhx .shx-tag.warp { color: var(--c-e2c8ff); border-color: rgba(var(--cr-c08bff), 0.55); }
+.wh-cog.wh-cog.wh-holo .vhx .shx-hi-v input.max { width: 44px; font-size: calc(14px + var(--wfz2, 0px)); color: var(--cog-phos-mid); }
+.wh-cog .vhx .shx-defrow .shx-mini { flex: 1; }
+.wh-cog .vhx .vhx-crit { margin: 0; cursor: text; }
+.wh-cog.wh-cog.wh-holo .vhx .vhx-crit input { width: 40px; height: 16px; padding: 0; text-align: center; font: 700 calc(13px + var(--wfz2, 0px)) var(--cog-font-data); color: var(--bad); background: transparent; border: none; }
+.wh-cog .vhx-shields { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* Схема брони: вид сверху, поля AP по сторонам */
+.wh-cog .vhx-schem { position: relative; width: 100%; aspect-ratio: 200 / 260; }
+.wh-cog .vhx-schem-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wh-cog .vhx-schem-svg .hull { fill: url(#vhxHull); stroke: var(--c-9dffc9); stroke-width: 1.4; filter: drop-shadow(0 0 6px rgba(var(--cr-4dffa6), 0.45)); }
+.wh-cog .vhx-schem-svg .track { fill: var(--c-0a1f15); stroke: rgba(var(--cr-9dffc9), 0.5); stroke-width: 1; stroke-dasharray: 3 2; }
+.wh-cog .vhx-schem-svg .turret { fill: var(--c-0a2a1c); stroke: var(--cog-amber); stroke-width: 1.4; }
+.wh-cog .vhx-schem-svg .barrel { fill: var(--c-0a2a1c); stroke: var(--cog-amber); stroke-width: 1.2; }
+.wh-cog .vhx-schem-svg .rib { stroke: rgba(var(--cr-04140d), 0.7); fill: none; }
+.wh-cog .vhx-schem-svg .side-band { stroke-width: 4; stroke-linecap: round; fill: none; opacity: .75; }
+.wh-cog .vhx-schem-svg .side-band.front { stroke: var(--ok); filter: drop-shadow(0 0 4px var(--ok)); }
+.wh-cog .vhx-schem-svg .side-band.side  { stroke: var(--warn); }
+.wh-cog .vhx-schem-svg .side-band.rear  { stroke: var(--bad); }
+.wh-cog.wh-cog.wh-holo .vhx .vhx-arm {
+  position: absolute; translate: -50% -50%; margin: 0; display: flex; flex-direction: column; align-items: center;
+  padding: 2px 6px 3px; border: 1px solid rgba(var(--cr-ffbf52), 0.5); background: rgba(var(--cr-020c0a), 0.88); min-width: 58px;
+}
+.wh-cog .vhx .vhx-arm small { font: 700 calc(9px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--cog-amber); }
+.wh-cog.wh-cog.wh-holo .vhx .vhx-arm input { width: 50px; height: 26px; padding: 0; text-align: center; font: 700 20px var(--cog-font-data); color: #ffffff; background: transparent; border: none; border-bottom: 1px dashed rgba(var(--cr-9dffc9), 0.25); }
+.wh-cog .vhx .vhx-arm b { font: 700 20px var(--cog-font-data); color: rgba(255, 255, 255, 0.55); line-height: 26px; }
+.wh-cog .vhx .vhx-arm.ghost { border-style: dashed; opacity: .75; }
+.wh-cog .vhx .vhx-arm.front { left: 50%; top: 8%; border-color: rgba(var(--cr-4dffa6), 0.6); }
+.wh-cog .vhx .vhx-arm.left  { left: 12%; top: 50%; }
+.wh-cog .vhx .vhx-arm.right { left: 88%; top: 50%; }
+.wh-cog .vhx .vhx-arm.rear  { left: 50%; top: 93%; border-color: rgba(255, 90, 77, 0.6); }
+
+/* Ходовая */
+.wh-cog .vhx-drive { display: grid; grid-template-columns: minmax(150px, 1.4fr) repeat(5, minmax(0, 1fr)); gap: 6px; align-items: end; margin-bottom: 8px; }
+.wh-cog .vhx .vhx-num { display: flex; flex-direction: column; align-items: center; gap: 1px; margin: 0; padding: 2px 0 3px; border: 1px solid rgba(var(--cr-5fd39a), 0.3); background: rgba(0, 0, 0, 0.4); }
+.wh-cog .vhx .vhx-num small { font: 700 calc(9px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .1em; text-transform: uppercase; color: var(--cog-amber); }
+.wh-cog.wh-cog.wh-holo .vhx .vhx-num input { width: 100%; height: 24px; padding: 0; text-align: center; font: 700 17px var(--cog-font-data); color: #ffffff; background: transparent; border: none; }
+.wh-cog .vhx .vhx-num.bad small { color: var(--bad); }
+.wh-cog .vhx .vhx-derived { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.wh-cog .vhx .vhx-derived .shx-char b { font-size: 22px; }
+
+/* Состояния и черты */
+.wh-cog .vhx-states { display: flex; flex-wrap: wrap; gap: 5px; }
+.wh-cog .vhx-state { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; font-size: calc(11.5px + var(--wfz, 0px)); border: 1px solid rgba(var(--cr-ffbf52), 0.5); background: rgba(var(--cr-ffbf52), 0.08); color: var(--c-ffe2b0); }
+.wh-cog .vhx-state.veh-state-effect { border-color: rgba(255, 90, 77, 0.55); background: rgba(255, 90, 77, 0.1); color: #ffc8c0; }
+.wh-cog .vhx-state i { font-size: calc(10px + var(--wfz, 0px)); }
+.wh-cog .vhx-state .veh-state-del { color: var(--cog-phos-dim); cursor: pointer; padding: 0 3px; }
+.wh-cog .vhx-state .veh-state-del:hover { color: var(--bad); }
+.wh-cog.wh-cog.wh-holo .vhx .veh-state-add-bar select { width: 230px; }
+.wh-cog .vhx-traits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.wh-cog .vhx-traits > .shx-empty { grid-column: 1 / -1; }
+.wh-cog.wh-cog.wh-holo .vhx .vhx-trait { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 5px 8px; border: 1px solid rgba(var(--cr-5fd39a), 0.22); border-left: 2px solid var(--cog-amber); background: rgba(0, 0, 0, 0.3); }
+.wh-cog .vhx-trait-main { flex: 1; min-width: 0; }
+.wh-cog .vhx .veh-trait-name { font: 600 calc(12.5px + var(--wfz, 0px)) var(--cog-font-label); color: var(--cog-brass-3); cursor: pointer; }
+.wh-cog .vhx .veh-trait-name:hover { color: #ffffff; }
+.wh-cog .vhx-trait-b { margin-top: 2px; font-size: calc(10.5px + var(--wfz, 0px)); line-height: 1.35; color: var(--cog-phos-mid); }
+.wh-cog .vhx .veh-trait-del { color: var(--cog-phos-dim); cursor: pointer; }
+.wh-cog .vhx .veh-trait-del:hover { color: var(--bad); }
+
+/* Орудия: строка + раскрываемая установка */
+.wh-cog .vhx-gun { border-bottom: 1px solid rgba(var(--cr-5fd39a), 0.12); }
+.wh-cog .vhx-gun:last-of-type { border-bottom: none; }
+.wh-cog.wh-cog.wh-holo .vhx .vhx-gun .shx-gun { grid-template-columns: 38px minmax(0, 1fr) auto 118px 92px; border-bottom: none; }
+.wh-cog.wh-cog.wh-holo .vhx .vhx-gun-img { width: 38px; height: 38px; object-fit: contain; margin: 0; cursor: pointer; border: 1px solid rgba(var(--cr-ffbf52), 0.4); background: radial-gradient(circle, rgba(var(--cr-ffbf52), 0.1), rgba(0, 0, 0, 0.5)); }
+.wh-cog .vhx .vhx-gun.is-std .vhx-gun-img { border-color: rgba(var(--cr-4dffa6), 0.5); }
+.wh-cog .vhx .vhx-mag { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; padding: 2px 6px; cursor: pointer; text-decoration: none; border: 1px solid rgba(var(--cr-74e8ff), 0.35); background: rgba(0, 0, 0, 0.35); }
+.wh-cog .vhx .vhx-mag b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wh-cog.wh-cog.wh-holo .vhx .vhx-gun.veh-weapon-row { margin: 0 0 6px; padding: 0; border: 1px solid rgba(var(--cr-5fd39a), 0.2); border-radius: 0; background: rgba(0, 0, 0, 0.22); }
+.wh-cog .vhx .vhx-mag:hover { border-color: var(--cy); }
+.wh-cog .vhx .vhx-mag-bar { height: 5px; background: rgba(var(--cr-74e8ff), 0.1); }
+.wh-cog .vhx .vhx-mag-bar i { display: block; height: 100%; background: var(--cy); box-shadow: 0 0 5px var(--cy); }
+.wh-cog .vhx .vhx-mag b { font: 700 calc(12px + var(--wfz, 0px)) var(--cog-font-data); color: #ffffff; }
+.wh-cog .vhx .vhx-mag small { font: calc(9.5px + var(--wfz, 0px)) var(--cog-font-data); color: var(--cog-phos-dim); }
+.wh-cog .vhx .vhx-mag.empty { border-color: rgba(255, 90, 77, 0.6); animation: shxPulse 1.6s ease-in-out infinite; }
+.wh-cog .vhx .vhx-mag.empty b { color: var(--bad); }
+.wh-cog .vhx .vhx-mag.melee { cursor: default; align-items: center; justify-content: center; font-size: calc(11px + var(--wfz, 0px)); color: var(--cog-phos-mid); }
+.wh-cog .vhx .vhx-mount { margin: 0 8px 6px 56px; }
+.wh-cog .vhx .vhx-mount > summary { list-style: none; cursor: pointer; font-size: calc(10.5px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
+.wh-cog .vhx .vhx-mount > summary::-webkit-details-marker { display: none; }
+.wh-cog .vhx .vhx-mount > summary i { margin-right: 5px; color: var(--cog-amber); }
+.wh-cog .vhx .vhx-mount > summary:hover { color: var(--cog-phos-hi); }
+.wh-cog .vhx-mount-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 8px; align-items: end; margin-top: 6px; padding: 6px 8px; border: 1px dashed rgba(var(--cr-5fd39a), 0.25); background: rgba(0, 0, 0, 0.25); }
+.wh-cog .vhx .vhx-tip { cursor: help; opacity: .8; }
+
+/* Места экипажа */
+.wh-cog .vhx .vhx-role { padding-left: 4px; font: 600 calc(9.5px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--cog-amber); }
+.wh-cog .vhx .vhx-role i { margin-right: 4px; }
+.wh-cog .vhx .vhx-bs { font: 700 calc(10px + var(--wfz, 0px)) var(--cog-font-data); color: var(--cy); }
+.wh-cog .vhx .veh-add-bar { display: inline-flex; gap: 4px; align-items: center; }
+.wh-cog.wh-cog.wh-holo .vhx .veh-add-bar select { width: 140px; height: 22px; font-size: calc(11px + var(--wfz, 0px)); }
+.wh-cog.wh-cog.wh-holo .vhx .veh-add-bar input { width: 44px; height: 22px; text-align: center; }
+.wh-cog .vhx .vhx-hitgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 3px; padding: 4px; }
+.wh-cog .vhx .vhx-hitgrid > div { display: flex; gap: 8px; padding: 2px 6px; font-size: calc(11px + var(--wfz, 0px)); border: 1px solid rgba(var(--cr-5fd39a), 0.15); }
+.wh-cog .vhx .vhx-hitgrid b { color: var(--cog-amber); font-family: var(--cog-font-data); }
+.wh-cog .vhx .vhx-dmg-hint { margin: 0 0 8px; }
+.wh-cog.wh-cog.wh-holo .vhx .shx-notes textarea { min-height: 200px; }

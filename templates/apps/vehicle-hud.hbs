@@ -1,0 +1,110 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     HUD ТЕХНИКИ (каркас HUD v3 — классы whx-*, общие с кораблём whs-*).
+     Обработчики — module/apps/vehicle-hud.mjs (wireVehicleHud).
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="whx-bar whx-ship whx-veh" data-open="{{drawer}}">
+  <i class="whx-rivet l"></i><i class="whx-rivet r"></i>
+
+  {{!-- ── Машина ── --}}
+  <div class="whx-cell whx-id whs-id">
+    <a class="whx-frame whs-frame {{#if struct.dead}}wound-critical{{/if}}" data-veh-open data-tooltip="Открыть лист: {{name}}"><img class="noborder" src="{{img}}" alt=""/></a>
+    <div class="whx-id-info">
+      <a class="whx-name" data-veh-open>{{name}}</a>
+      {{#if cls}}<div class="whs-class">{{cls}}</div>{{/if}}
+      <div class="whs-hi" style="--wc:{{struct.color}}" data-veh-struct data-tooltip="Структура. Колесо мыши — ±1">
+        <span class="whx-k">СТРУКТ.</span><b>{{struct.value}}</b><small>/{{struct.max}}</small>
+        {{#if struct.crit}}<span class="whs-flag crit" data-tooltip="Критический урон">✚{{struct.crit}}</span>
+        {{else if struct.dead}}<span class="whs-flag crit">УНИЧТОЖЕНА</span>
+        {{else if halfWrecked}}<span class="whs-flag crit">ПОЛУРАЗР.</span>{{/if}}
+      </div>
+      <div class="whx-segs whs-segs" style="--wc:{{struct.color}}">{{#each struct.segs as |sg|}}<i class="{{#if sg.on}}on{{/if}}"></i>{{/each}}</div>
+    </div>
+  </div>
+
+  {{!-- ── Броня и ход ── --}}
+  <div class="whx-cell whs-def whv-def">
+    <div class="whv-arm">
+      <span class="f" data-tooltip="Лобовая броня"><small>ЛОБ</small><b>{{armour.front}}</b></span>
+      <span class="s" data-tooltip="Бортовая броня (и крыша)"><small>БОРТ</small><b>{{armour.side}}</b></span>
+      <span class="r" data-tooltip="Кормовая броня (и днище)"><small>КОРМА</small><b>{{armour.rear}}</b></span>
+    </div>
+    <div class="whs-stats">
+      <span data-tooltip="Эффективная скорость"><small>SPD</small><b>{{move.spd}}</b></span>
+      <span data-tooltip="Малый ход, м"><small>МАЛ</small><b>{{move.small}}</b></span>
+      <span data-tooltip="Полный ход, м"><small>ПОЛН</small><b>{{move.full}}</b></span>
+    </div>
+    {{#if deflector}}<div class="whv-shield" data-tooltip="Щит-дефлектор: попадание отражается на 1d100 ≤ {{deflector}}"><i class="fa-solid fa-shield"></i> Дефлектор 1–{{deflector}}</div>{{/if}}
+    {{#if flicker}}<div class="whv-shield warp" data-tooltip="Мерцающие Поля: стрелковые атаки дальше «в упор» −20"><i class="fa-solid fa-wand-sparkles"></i> Мерцание −20</div>{{/if}}
+  </div>
+
+  {{!-- ── Орудия (всегда на виду) ── --}}
+  <div class="whx-cell whs-guns">
+    <div class="whs-guns-h"><span class="whx-k">ОРУДИЯ</span>{{#if gunsEmpty}}<em class="bad">пустых магазинов: {{gunsEmpty}}</em>{{/if}}</div>
+    {{#if weapons.length}}
+    <div class="whs-gunlist">
+      {{#each weapons as |w|}}
+      <div class="whv-gun {{#if w.empty}}empty{{/if}}">
+        <button type="button" class="whs-gun" data-vfire="{{w.id}}"
+                data-tooltip="{{w.name}} · {{w.damage}} Пр {{w.pen}}{{#unless w.isMelee}} · {{w.range}} м · магазин {{w.cur}}/{{w.max}}, БК {{w.reloads}}{{/unless}}{{#if w.operator}} · оператор {{w.operator}}{{else}} · без оператора{{/if}}<br>Клик — огонь, ПКМ — лист орудия">
+          <img class="whv-gun-img noborder" src="{{w.img}}" alt=""/>
+          <span class="whs-gun-body"><span class="whs-gun-n">{{w.name}}</span><span class="whs-gun-m">{{w.damage}} · Пр {{w.pen}}{{#unless w.isMelee}} · {{w.range}}м{{/unless}}</span></span>
+        </button>
+        {{#unless w.isMelee}}
+        <a class="whv-mag" data-vreload="{{w.id}}" data-tooltip="Перезарядить из боекомплекта (БК {{w.reloads}})">
+          <span class="whv-mag-bar"><i style="--h:{{w.magPct}}%"></i></span><b>{{w.cur}}</b><i class="fa-solid fa-rotate"></i>
+        </a>
+        {{/unless}}
+      </div>
+      {{/each}}
+    </div>
+    {{else}}<div class="whx-dr-empty">Орудий нет — добавьте их на листе техники.</div>{{/if}}
+  </div>
+
+  {{!-- ── Командование ── --}}
+  <div class="whx-cell whs-cmd whv-cmd">
+    <div class="whs-acts whv-acts">
+      <button type="button" data-veh-act="ram"     data-tooltip="Таран"><i class="fa-solid fa-truck-monster"></i><span>Таран</span></button>
+      <button type="button" data-veh-act="terrain" data-tooltip="Трудный ландшафт — тест Operate"><i class="fa-solid fa-mountain"></i><span>Ландшафт</span></button>
+      <button type="button" data-veh-act="repair"  data-tooltip="Ремонт"><i class="fa-solid fa-wrench"></i><span>Ремонт</span></button>
+    </div>
+    <div class="whs-tabs whv-tabs">
+      <a class="whx-tab {{#unless crewFilled}}alert{{/unless}} {{#if (eq drawer 'vcrew')}}active{{/if}}" data-drawer="vcrew" data-tooltip="Экипаж: {{crewFilled}}/{{stations.length}}"><i class="fa-solid fa-users"></i><span>Экипаж</span><b class="whv-cnt">{{crewFilled}}/{{stations.length}}</b></a>
+      <a class="whx-tab {{#if states.length}}alert{{/if}} {{#if (eq drawer 'vstate')}}active{{/if}}" data-drawer="vstate" data-tooltip="Поломки и эффекты"><i class="fa-solid fa-screwdriver-wrench"></i><span>Поломки</span>{{#if states.length}}<b class="whx-badge">{{states.length}}</b>{{/if}}</a>
+      <a class="whx-tab {{#if (eq drawer 'vmove')}}active{{/if}}" data-drawer="vmove" data-tooltip="Ходовая и манёвр"><i class="fa-solid fa-gauge-high"></i><span>Ход</span></a>
+    </div>
+  </div>
+
+  {{!-- ═════ Выдвижные панели ═════ --}}
+  <div class="whx-drawer" data-panel="vcrew">
+    <div class="whx-dr-h"><i class="fa-solid fa-users"></i>ЭКИПАЖ<small>{{crewFilled}} из {{stations.length}} мест занято</small></div>
+    <div class="whv-crew">
+      {{#each stations as |s|}}
+      <div class="whv-st {{#if s.occupied}}on{{/if}}">
+        {{#if s.occupied}}<img class="noborder" src="{{s.img}}" alt=""/>{{else}}<span class="whv-st-slot"><i class="fa-solid {{s.icon}}"></i></span>{{/if}}
+        <div><small><i class="fa-solid {{s.icon}}"></i> {{s.label}}</small><b>{{#if s.occupied}}{{s.name}}{{else}}— пусто —{{/if}}</b></div>
+        {{#if s.bs}}<em>BS {{s.bs}}</em>{{/if}}
+      </div>
+      {{else}}<div class="whx-dr-empty">Мест нет — создайте их на листе техники.</div>{{/each}}
+    </div>
+  </div>
+
+  <div class="whx-drawer" data-panel="vstate">
+    <div class="whx-dr-h"><i class="fa-solid fa-screwdriver-wrench"></i>ПОЛОМКИ И ЭФФЕКТЫ<small>отметить новые — на листе</small></div>
+    {{#each states as |s|}}
+    <div class="whs-pen {{#if (eq s.kind 'effect')}}mutiny{{/if}}"><b>{{#if (eq s.kind 'effect')}}ЭФФЕКТ{{else}}ПОЛОМКА{{/if}}</b><span>{{s.label}}{{#if s.note}} — {{s.note}}{{/if}} <a class="whs-mini" data-state-del="{{s.id}}" data-tooltip="Снять">✕</a></span></div>
+    {{else}}<div class="whx-dr-empty">Повреждений нет — машина в строю.</div>{{/each}}
+  </div>
+
+  <div class="whx-drawer" data-panel="vmove">
+    <div class="whx-dr-h"><i class="fa-solid fa-gauge-high"></i>ХОДОВАЯ<small>{{move.chassis}}</small></div>
+    <div class="whs-stats whv-movegrid">
+      <span><small>ЭФФ. SPD</small><b>{{move.spd}}</b></span>
+      <span><small>МАЛЫЙ ХОД</small><b>{{move.small}} м</b></span>
+      <span><small>ПОЛНЫЙ ХОД</small><b>{{move.full}} м</b></span>
+      <span><small>МАНЁВР</small><b>{{signedNum move.man}}</b></span>
+      <span><small>ВИРАЖ</small><b>{{signedNum move.swerve}}</b></span>
+      <span><small>ХОДОВАЯ</small><b>{{#if move.spdDamage}}−{{move.spdDamage}} SPD{{else}}цела{{/if}}</b></span>
+    </div>
+    {{#if move.note}}<div class="whx-dr-note">{{move.note}}</div>{{/if}}
+  </div>
+</div>

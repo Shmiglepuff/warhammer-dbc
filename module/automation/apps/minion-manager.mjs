@@ -1,0 +1,901 @@
+// module/automation/apps/minion-manager.mjs
+// Менеджер Миньонов и Кибермастифов (Owner ↔ Minion Linker & Tactical Console).
+// Чистая доменная логика отделена от ApplicationV2 и 100% тестируема в Node.js.
+
+import {
+  MODULE_ID,
+  esc,
+  clamp,
+  isActiveGM,
+  setFlag,
+  getAutoFlag,
+  actorItems,
+  actorHasElite,
+  postChatCard
+} from "../core/utils.mjs";
+
+const MASTIFF_NAME_RE = /кибер[- ]?мастиф|cyber[- ]?mastiff|\bmastiff\b|мастиф/i;
+const FORBIDDEN_WEAPON_TYPES = new Set(["plasma", "melta"]);
+const FORBIDDEN_WEAPON_CLASSES = new Set(["heavy", "stationary", "launcher"]);
+const FORBIDDEN_WEAPON_NAME_RE = /\bplasma\b|\bmelta\b|плазм|мельт|турель|turret/i;
+
+const CONDITION_LABELS = {
+  bleeding: "Кровотечение",
+  burning: "Горение",
+  stunned: "Оглушён",
+  prone: "Лежит",
+  pinned: "Подавлен",
+  unconscious: "Без сознания",
+  helpless: "Беспомощен",
+  stupor: "Ступор",
+  poisoned: "Отравлен",
+  blinded: "Ослеплён",
+  deafened: "Оглушён (слух)",
+  frenzied: "Ярость",
+  grappled: "В захвате",
+  addicted: "Зависимость",
+  fear: "Страх",
+  shock: "Шок",
+  dead: "Мёртв"
+};
+
+const ROLE_LABELS = {
+  mastiff: "Кибермастиф",
+  bodyguard: "Телохранитель",
+  scout: "Разведчик",
+  gunner: "Стрелок",
+  minion: "Миньон"
+};
+
+function normalizeMinionEntry(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const uuid = String(raw.uuid || "").trim();
+  if (!uuid) return null;
+  const role = String(raw.role || (raw.isMastiff ? "mastiff" : "minion")).trim() || "minion";
+  const isMastiff = Boolean(raw.isMastiff || role === "mastiff" || MASTIFF_NAME_RE.test(String(raw.alias || "")));
+  return {
+    uuid,
+    alias: String(raw.alias || "").trim(),
+    role: isMastiff && role === "minion" ? "mastiff" : role,
+    initiativeSync: raw.initiativeSync !== false,
+    isMastiff
+  };
+}
+
+/**
+ * Проверить право редактировать актора (владелец или активный ГМ).
+ * Для чистых Node-моков без `isOwner` и без `globalThis.game` разрешает мутации.
+ */
+export function canEditActor(actor) {
+  if (!actor) return false;
+  if (actor.isOwner === undefined && globalThis.game == null) return true;
+  return Boolean(actor.isOwner) || isActiveGM();
+}
+
+function actorInstanceKey(actor) {
+  return String(actor?.uuid || actor?.id || actor?._id || "").trim();
+}
+
+function sanitizeDomId(raw) {
+  return String(raw || "").replace(/[^a-zA-Z0-9_-]/g, "-");
+}
+
+function docMatchesUuid(doc, targetUuid) {
+  if (!doc || !targetUuid) return false;
+  const target = String(targetUuid).trim();
+  if (!target) return false;
+  const docUuid = String(doc.uuid || "").trim();
+  const tokUuid = String(doc.token?.uuid || "").trim();
+  if (docUuid && docUuid === target) return true;
+  if (tokUuid && tokUuid === target) return true;
+  if (target.includes(".Token.") || docUuid.includes(".Token.")) return false;
+  const docId = String(doc.id || doc._id || "").trim();
+  return Boolean(docId && (target === docId || target === `Actor.${docId}`));
+}
+
+function isSameActorReference(ownerActor, candidateUuid) {
+  if (!ownerActor || !candidateUuid) return false;
+  const cand = String(candidateUuid).trim();
+  if (!cand) return false;
+  const ownerUuid = String(ownerActor.uuid || "").trim();
+  const ownerTokUuid = String(ownerActor.token?.uuid || "").trim();
+  const ownerId = String(ownerActor.id || ownerActor._id || "").trim();
+  if (ownerUuid && cand === ownerUuid) return true;
+  if (ownerTokUuid && cand === ownerTokUuid) return true;
+  // Два разных несвязанных токена одного прототипа имеют разные .Token. UUID — это разные акторы.
+  if (ownerUuid.includes(".Token.") && cand.includes(".Token.")) return false;
+  if (ownerId && (cand === ownerId || cand === `Actor.${ownerId}`)) return true;
+  if (ownerId && !ownerUuid.includes(".Token.") && cand.endsWith(`.Actor.${ownerId}`)) return true;
+  return false;
+}
+
+/**
+ * Прочитать список привязанных миньонов из флага `warhammer-dbc.minions`
+ * (с фоллбэком на legacy `warhammer-dbc-automation`).
+ * @returns {Array<{ uuid: string, alias: string, role: string, initiativeSync: boolean, isMastiff: boolean }>}
+ */
+export function getLinkedMinions(ownerActor) {
+  const raw = getAutoFlag(ownerActor, "minions");
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    const norm = normalizeMinionEntry(item);
+    if (norm) out.push(norm);
+  }
+  return out;
+}
+
+/**
+ * Привязать миньона к хозяину. Проверяет права, запрещает дубликаты и самопривязку.
+ */
+export async function linkMinion(ownerActor, { uuid, alias = "", role = "minion", initiativeSync = true, isMastiff = false } = {}) {
+  const existing = getLinkedMinions(ownerActor);
+  if (!ownerActor) {
+    return { ok: false, reason: "no-owner", minions: existing };
+  }
+  if (!canEditActor(ownerActor)) {
+    globalThis.ui?.notifications?.warn?.(`Нет прав для изменения списка миньонов «${ownerActor.name}».`);
+    return { ok: false, reason: "no-permission", minions: existing };
+  }
+  const cleanUuid = String(uuid || "").trim();
+  if (!cleanUuid) {
+    return { ok: false, reason: "invalid-uuid", minions: existing };
+  }
+  if (isSameActorReference(ownerActor, cleanUuid)) {
+    return { ok: false, reason: "self-link", minions: existing };
+  }
+  if (existing.some(m => m.uuid === cleanUuid)) {
+    return { ok: false, reason: "duplicate", minions: existing };
+  }
+
+  const entry = normalizeMinionEntry({
+    uuid: cleanUuid,
+    alias,
+    role,
+    initiativeSync,
+    isMastiff
+  });
+  const updated = [...existing, entry];
+  await setFlag(ownerActor, MODULE_ID, "minions", updated);
+  return { ok: true, entry, minions: updated };
+}
+
+/**
+ * Отвязать миньона от хозяина по UUID.
+ */
+export async function unlinkMinion(ownerActor, uuid) {
+  const existing = getLinkedMinions(ownerActor);
+  if (!ownerActor) {
+    return { ok: false, reason: "no-owner", minions: existing };
+  }
+  if (!canEditActor(ownerActor)) {
+    globalThis.ui?.notifications?.warn?.(`Нет прав для отвязки миньонов «${ownerActor.name}».`);
+    return { ok: false, reason: "no-permission", minions: existing };
+  }
+  const cleanUuid = String(uuid || "").trim();
+  if (!cleanUuid || !existing.some(m => m.uuid === cleanUuid)) {
+    return { ok: false, reason: "not-found", minions: existing };
+  }
+  const updated = existing.filter(m => m.uuid !== cleanUuid);
+  await setFlag(ownerActor, MODULE_ID, "minions", updated);
+  return { ok: true, removedUuid: cleanUuid, minions: updated };
+}
+
+/**
+ * Переключить синхронизацию инициативы для конкретного привязанного миньона.
+ */
+export async function setMinionInitiativeSync(ownerActor, uuid, enabled) {
+  const existing = getLinkedMinions(ownerActor);
+  if (!ownerActor) {
+    return { ok: false, reason: "no-owner", minions: existing };
+  }
+  if (!canEditActor(ownerActor)) {
+    globalThis.ui?.notifications?.warn?.(`Нет прав для изменения настроек миньонов «${ownerActor.name}».`);
+    return { ok: false, reason: "no-permission", minions: existing };
+  }
+  const cleanUuid = String(uuid || "").trim();
+  let found = false;
+  const updated = existing.map(m => {
+    if (m.uuid !== cleanUuid) return m;
+    found = true;
+    return { ...m, initiativeSync: Boolean(enabled) };
+  });
+  if (!found) return { ok: false, reason: "not-found", minions: existing };
+  await setFlag(ownerActor, MODULE_ID, "minions", updated);
+  return { ok: true, minions: updated };
+}
+
+/**
+ * Максимум Реакций хозяина на раунд (аналогично warhammer-dbc: база 1 + Step Aside + Wall of Steel).
+ */
+export function calcOwnerReactions(ownerActor) {
+  if (!ownerActor) return 0;
+  const c = ownerActor.system?.conditions || {};
+  if (c.unconscious || c.stunned || c.helpless || c.stupor || c.dead) return 0;
+  let reactions = 1;
+  for (const item of actorItems(ownerActor)) {
+    if (item?.type !== "talent") continue;
+    const name = String(item.name || "");
+    if (/\bStep Aside\b|Шаг в Сторону/i.test(name)) reactions += 1;
+    if (/\bWall of Steel\b|Стена Стали/i.test(name)) reactions += 1;
+  }
+  return reactions;
+}
+
+function isDocDefeated(doc) {
+  if (!doc) return false;
+  const sys = doc.system || {};
+  if (sys.conditions?.dead || sys.conditions?.unconscious) return true;
+  if (doc.defeated) return true;
+  if (sys.minorNpc && Number.isFinite(Number(sys.wounds?.value)) && Number(sys.wounds.value) <= 0) {
+    return true;
+  }
+  return false;
+}
+
+function findResolvedDocForLink(link, resolvedMinionDocs) {
+  if (!Array.isArray(resolvedMinionDocs) || !link) return null;
+  // Сначала точное совпадение UUID (критично для двух несвязанных кибермастифов с общим id прототипа)
+  for (const raw of resolvedMinionDocs) {
+    const doc = raw?.actor ?? raw;
+    if (!doc) continue;
+    const rawUuid = String(raw?.uuid || "").trim();
+    const docUuid = String(doc.uuid || "").trim();
+    const tokUuid = String(doc.token?.uuid || "").trim();
+    if ((rawUuid && rawUuid === link.uuid) || (docUuid && docUuid === link.uuid) || (tokUuid && tokUuid === link.uuid)) {
+      return doc;
+    }
+  }
+  if (link.uuid.includes(".Token.")) return null;
+  for (const raw of resolvedMinionDocs) {
+    const doc = raw?.actor ?? raw;
+    if (!doc) continue;
+    const docId = String(doc.id || doc._id || "");
+    if (docId && (link.uuid === docId || link.uuid === `Actor.${docId}`)) {
+      return doc;
+    }
+  }
+  return null;
+}
+
+/**
+ * Проверить балансные ограничения Option B для элитного архетипа «Загонщик»:
+ *  • Максимум 2 активных кибермастифа в бою (`activeMastiffs <= 2`).
+ *  • Предупреждение о запрещённом тяжёлом / плазменном / мельта-турельном оружии у кибермастифов.
+ *  • Общий лимит Реакций стаи (`<= ownerReactions`).
+ *  • Лимит Размера цели для Триангуляции Ствола (`targetSize <= 1` при 1 мастифе, `<= 2` при 2 мастифах).
+ */
+export function validateZagonshchikPackLimits(ownerActor, linkedMinions = null, resolvedMinionDocs = [], opts = {}) {
+  const links = Array.isArray(linkedMinions) ? linkedMinions.map(normalizeMinionEntry).filter(Boolean) : getLinkedMinions(ownerActor);
+  const isZagonshchik = actorHasElite(ownerActor, /загонщик|zagonshchik/i);
+  const ownerReactions = Number.isFinite(Number(opts.ownerReactions))
+    ? Math.max(0, Math.trunc(Number(opts.ownerReactions)))
+    : calcOwnerReactions(ownerActor);
+
+  const errors = [];
+  const warnings = [];
+  const forbiddenWeapons = [];
+  let activeMastiffs = 0;
+
+  for (const link of links) {
+    const doc = findResolvedDocForLink(link, resolvedMinionDocs);
+    const isMastiff = Boolean(link.isMastiff || link.role === "mastiff" || MASTIFF_NAME_RE.test(doc?.name || link.alias || ""));
+    if (!isMastiff) continue;
+
+    if (!isDocDefeated(doc)) {
+      activeMastiffs += 1;
+    }
+
+    if (doc) {
+      for (const item of actorItems(doc)) {
+        if (item?.type !== "weapon") continue;
+        const wType = String(item.system?.weaponType || "").toLowerCase().trim();
+        const wClass = String(item.system?.weaponClass || "").toLowerCase().trim();
+        const wName = String(item.name || "");
+        const isPlasmaOrMelta = FORBIDDEN_WEAPON_TYPES.has(wType) || FORBIDDEN_WEAPON_NAME_RE.test(wName);
+        const isHeavyTurret = FORBIDDEN_WEAPON_CLASSES.has(wClass);
+
+        if (isPlasmaOrMelta || isHeavyTurret) {
+          const entry = {
+            minionUuid: link.uuid,
+            minionName: doc.name || link.alias || link.uuid,
+            weaponName: wName || "Оружие",
+            weaponType: wType,
+            weaponClass: wClass
+          };
+          forbiddenWeapons.push(entry);
+          warnings.push({
+            code: isPlasmaOrMelta ? "forbidden-mastiff-weapon" : "forbidden-mastiff-heavy-weapon",
+            severity: "warning",
+            ...entry,
+            message: `Кибермастиф «${entry.minionName}»: недопустимое тяжёлое/плазменное/мельта-вооружение («${entry.weaponName}»).`
+          });
+        }
+      }
+    }
+  }
+
+  const maxActiveMastiffs = 2;
+  if (activeMastiffs > maxActiveMastiffs) {
+    errors.push({
+      code: "mastiff-cap-exceeded",
+      severity: "error",
+      activeMastiffs,
+      maxActiveMastiffs,
+      message: `Превышен лимит активных кибермастифов в бою: ${activeMastiffs} (максимум ${maxActiveMastiffs} по правилам «Загонщика»).`
+    });
+  }
+
+  const packReactionCap = ownerReactions;
+  if (opts.usedPackReactions != null && Number(opts.usedPackReactions) > packReactionCap) {
+    warnings.push({
+      code: "pack-reactions-exceeded",
+      severity: "warning",
+      usedPackReactions: Number(opts.usedPackReactions),
+      packReactionCap,
+      message: `Реакции стаи (${opts.usedPackReactions}) превышают общий лимит Реакций хозяина (${packReactionCap}).`
+    });
+  }
+
+  // Триангуляция Ствола: 1 мастиф → Размер цели ≤ 1; 2 мастифа → Размер цели ≤ 2 (свыше 2 мастифов кап всё равно 2).
+  const effectiveMastiffsForTriangulation = Math.min(activeMastiffs, maxActiveMastiffs);
+  const triangulationMaxSize = effectiveMastiffsForTriangulation >= 2
+    ? 2
+    : (effectiveMastiffsForTriangulation === 1 ? 1 : 0);
+
+  let triangulationValid = effectiveMastiffsForTriangulation > 0;
+  if (opts.targetSize != null && Number.isFinite(Number(opts.targetSize))) {
+    const tSize = Number(opts.targetSize);
+    if (effectiveMastiffsForTriangulation === 0) {
+      triangulationValid = false;
+      warnings.push({
+        code: "triangulation-no-mastiff",
+        severity: "warning",
+        targetSize: tSize,
+        triangulationMaxSize,
+        message: "Триангуляция Ствола невозможна: в строю нет активных кибермастифов."
+      });
+    } else if (tSize > triangulationMaxSize) {
+      triangulationValid = false;
+      warnings.push({
+        code: "triangulation-size-exceeded",
+        severity: "warning",
+        targetSize: tSize,
+        triangulationMaxSize,
+        message: `Триангуляция Ствола недоступна для цели Размера ${tSize}: с ${effectiveMastiffsForTriangulation} мастиф(ами) макс. Размер цели — ${triangulationMaxSize}.`
+      });
+    }
+  }
+
+  return {
+    isZagonshchik,
+    valid: errors.length === 0,
+    ok: errors.length === 0 && warnings.length === 0,
+    activeMastiffs,
+    maxActiveMastiffs,
+    ownerReactions,
+    packReactionCap,
+    triangulationMaxSize,
+    triangulationValid,
+    forbiddenWeapons,
+    errors,
+    warnings
+  };
+}
+
+/**
+ * Рассчитать синхронизированный порядок инициативы для привязанных миньонов:
+ * каждый миньон с `initiativeSync !== false` получает `ownerInit - 0.01 * (idx + 1)`,
+ * чтобы ходить единым блоком сразу вслед за хозяином.
+ */
+export function computeSharedInitiativeOrder(ownerInit, linkedMinions = []) {
+  if (ownerInit == null || ownerInit === "") return [];
+  const baseInit = Number(ownerInit);
+  if (!Number.isFinite(baseInit) || !Array.isArray(linkedMinions)) return [];
+  const synced = linkedMinions
+    .map(normalizeMinionEntry)
+    .filter(m => m && m.initiativeSync !== false);
+
+  return synced.map((m, idx) => ({
+    uuid: m.uuid,
+    alias: m.alias,
+    role: m.role,
+    isMastiff: m.isMastiff,
+    order: idx + 1,
+    initiative: Number((baseInit - 0.01 * (idx + 1)).toFixed(2))
+  }));
+}
+
+/**
+ * Разрешить документ актора по UUID (работает для Actor.<id> и несвязанных Scene.<s>.Token.<t>.Actor.<id>).
+ */
+export async function resolveMinionActor(uuid) {
+  const cleanUuid = String(uuid || "").trim();
+  if (!cleanUuid) return null;
+  try {
+    if (typeof globalThis.fromUuid === "function") {
+      const doc = await globalThis.fromUuid(cleanUuid);
+      if (doc) return doc.actor ?? doc;
+    }
+    if (typeof globalThis.fromUuidSync === "function") {
+      const doc = globalThis.fromUuidSync(cleanUuid);
+      if (doc) return doc.actor ?? doc;
+    }
+  } catch {
+    // Фоллбэк ниже
+  }
+  if (cleanUuid.includes(".Token.")) {
+    const placeables = globalThis.canvas?.tokens?.placeables || [];
+    for (const tok of placeables) {
+      if (tok?.actor?.uuid === cleanUuid || tok?.document?.uuid === cleanUuid || tok?.document?.actor?.uuid === cleanUuid) {
+        return tok.actor ?? tok.document?.actor ?? null;
+      }
+    }
+    return null;
+  }
+  const actors = globalThis.game?.actors;
+  if (actors) {
+    const cleanId = cleanUuid.replace(/^Actor\./, "");
+    return actors.get?.(cleanId) || actors.find?.(a => a.uuid === cleanUuid || a.id === cleanId) || null;
+  }
+  return null;
+}
+
+/**
+ * Применить общую инициативу стаи в активном Combat Tracker Foundry.
+ * Сопоставляет участников СНАЧАЛА по точному UUID (`actor.uuid` / `token.uuid`), чтобы
+ * два несвязанных кибермастифа от одного прототипа оба получили свои раздельные слоты инициативы.
+ */
+export async function syncPackInitiativeInCombat(ownerActor, combat = globalThis.game?.combat) {
+  if (!ownerActor || !combat?.combatants) {
+    globalThis.ui?.notifications?.warn?.("Нет активного боя для синхронизации инициативы.");
+    return { ok: false, reason: "no-combat", updated: [] };
+  }
+  const combatants = [...combat.combatants];
+  const ownerUuid = String(ownerActor.uuid || "").trim();
+  const ownerTokUuid = String(ownerActor.token?.uuid || "").trim();
+  const ownerIsToken = ownerUuid.includes(".Token.");
+
+  let ownerCombatant = combatants.find(c =>
+    (ownerUuid && (c.actor?.uuid === ownerUuid || c.token?.uuid === ownerUuid))
+    || (ownerTokUuid && c.token?.uuid === ownerTokUuid)
+  );
+  if (!ownerCombatant && !ownerIsToken) {
+    ownerCombatant = combatants.find(c =>
+      c.actorId === ownerActor.id || c.actor?.id === ownerActor.id
+    );
+  }
+  if (!ownerCombatant || ownerCombatant.initiative == null || ownerCombatant.initiative === "" || !Number.isFinite(Number(ownerCombatant.initiative))) {
+    globalThis.ui?.notifications?.warn?.(`У «${ownerActor.name}» ещё не брошена инициатива в текущем бою.`);
+    return { ok: false, reason: "no-owner-initiative", updated: [] };
+  }
+
+  const linked = getLinkedMinions(ownerActor);
+  const plan = computeSharedInitiativeOrder(ownerCombatant.initiative, linked);
+  const updated = [];
+  const usedCombatantIds = new Set([ownerCombatant.id]);
+
+  for (const item of plan) {
+    const doc = await resolveMinionActor(item.uuid);
+    const isTokenLink = item.uuid.includes(".Token.");
+
+    // 1) Точное совпадение по UUID (actor.uuid или token.uuid)
+    let cb = combatants.find(c =>
+      !usedCombatantIds.has(c.id) && (c.actor?.uuid === item.uuid || c.token?.uuid === item.uuid)
+    );
+    // 2) Совпадение по UUID разрешённого документа (если ссылка была Token-UUID, а у комбатанта actor.uuid)
+    if (!cb && doc) {
+      const dUuid = String(doc.uuid || "").trim();
+      const dTokUuid = String(doc.token?.uuid || "").trim();
+      if (dUuid || dTokUuid) {
+        cb = combatants.find(c =>
+          !usedCombatantIds.has(c.id) && (
+            (dUuid && (c.actor?.uuid === dUuid || c.token?.uuid === dUuid))
+            || (dTokUuid && c.token?.uuid === dTokUuid)
+          )
+        );
+      }
+    }
+    // 3) Фоллбэк по actorId ТОЛЬКО для обычных (не .Token.) ссылок
+    if (!cb && !isTokenLink) {
+      cb = combatants.find(c =>
+        !usedCombatantIds.has(c.id) && (
+          (doc?.id && (c.actorId === doc.id || c.actor?.id === doc.id))
+          || `Actor.${c.actorId}` === item.uuid
+        )
+      );
+    }
+
+    if (!cb) continue;
+    const canModifyCb = isActiveGM() || Boolean(cb.isOwner) || (cb.isOwner === undefined && globalThis.game == null);
+    if (!canModifyCb) continue;
+
+    usedCombatantIds.add(cb.id);
+    if (typeof combat.setInitiative === "function") {
+      await combat.setInitiative(cb.id, item.initiative);
+    } else if (typeof cb.update === "function") {
+      await cb.update({ initiative: item.initiative });
+    }
+    updated.push({
+      combatantId: cb.id,
+      uuid: item.uuid,
+      name: cb.name || doc?.name || item.alias,
+      initiative: item.initiative
+    });
+  }
+
+  if (updated.length > 0) {
+    await postChatCard({
+      actor: ownerActor,
+      title: "Синхронизация Инициативы Стаи",
+      subtitle: `${esc(ownerActor.name)} (Иниц. ${esc(ownerCombatant.initiative)})`,
+      lines: updated.map(u => `${esc(u.name)} → <strong>${esc(u.initiative)}</strong>`),
+      cls: "wda-theme-arbites"
+    });
+  } else {
+    globalThis.ui?.notifications?.info?.("Среди привязанных миньонов нет участников в текущем бою.");
+  }
+
+  return { ok: true, ownerInitiative: ownerCombatant.initiative, updated };
+}
+
+// ── UI: ApplicationV2 (ленивое создание класса — безопасно для Node.js) ──────
+
+let _MinionManagerClass = null;
+const _openManagers = new Map();
+
+function extractActiveConditions(actor) {
+  const conds = actor?.system?.conditions || {};
+  const out = [];
+  for (const [k, v] of Object.entries(conds)) {
+    if (!v) continue;
+    out.push({ key: k, label: CONDITION_LABELS[k] || k });
+  }
+  return out;
+}
+
+/**
+ * Собрать класс ApplicationV2 для Менеджера Миньонов и Кибермастифов.
+ * Возвращает null вне Foundry VTT (Node-тесты).
+ */
+export function createMinionManagerClass() {
+  const Base = globalThis.foundry?.applications?.api?.ApplicationV2;
+  if (!Base) return null;
+  if (_MinionManagerClass) return _MinionManagerClass;
+
+  class MinionManager extends Base {
+    static DEFAULT_OPTIONS = {
+      id: "wda-minion-manager",
+      classes: ["warhammer-dbc", "wda-window", "wda-minion-manager"],
+      window: {
+        title: "Менеджер Миньонов и Кибермастифов",
+        resizable: true,
+        icon: "fa-solid fa-paw"
+      },
+      position: { width: 780, height: 660 }
+    };
+
+    constructor(ownerActor, opts = {}) {
+      const ownerKey = actorInstanceKey(ownerActor);
+      super({ ...opts, id: ownerKey ? `wda-minions-${sanitizeDomId(ownerKey)}` : "wda-minion-manager" });
+      this._owner = ownerActor || null;
+      this._ownerKey = ownerKey;
+      this._hooks = [];
+    }
+
+    get title() {
+      const name = this._owner?.name ? ` — ${this._owner.name}` : "";
+      return `Миньоны и Кибермастифы${name}`;
+    }
+
+    _ensureHooks() {
+      if (this._hooks.length > 0 || !globalThis.Hooks?.on) return;
+      const onActor = (doc) => {
+        if (!this.rendered || !this._owner || !doc) return;
+        const ownerKey = actorInstanceKey(this._owner);
+        const docKey = actorInstanceKey(doc);
+        if (ownerKey && docKey && ownerKey === docKey) {
+          this.render();
+          return;
+        }
+        const linked = getLinkedMinions(this._owner);
+        if (linked.some(m => docMatchesUuid(doc, m.uuid))) {
+          this.render();
+        }
+      };
+      const onCombat = () => { if (this.rendered) this.render(); };
+      this._hooks.push(["updateActor", globalThis.Hooks.on("updateActor", onActor)]);
+      this._hooks.push(["updateCombat", globalThis.Hooks.on("updateCombat", onCombat)]);
+      this._hooks.push(["updateCombatant", globalThis.Hooks.on("updateCombatant", onCombat)]);
+    }
+
+    async close(options = {}) {
+      if (globalThis.Hooks?.off) {
+        for (const [name, id] of this._hooks) {
+          globalThis.Hooks.off(name, id);
+        }
+      }
+      this._hooks = [];
+      const key = this._ownerKey || actorInstanceKey(this._owner);
+      if (key) _openManagers.delete(key);
+      return super.close(options);
+    }
+
+    async _renderHTML() {
+      this._ensureHooks();
+      const owner = this._owner;
+      if (!owner) {
+        return `<div class="wda-shell"><div class="wda-empty">Выберите токен или актора-хозяина, чтобы открыть Менеджер Миньонов.</div></div>`;
+      }
+
+      const editable = canEditActor(owner);
+      const links = getLinkedMinions(owner);
+      const resolvedPairs = await Promise.all(
+        links.map(async link => ({ link, doc: await resolveMinionActor(link.uuid) }))
+      );
+      const resolvedDocs = resolvedPairs.map(p => p.doc).filter(Boolean);
+      const validation = validateZagonshchikPackLimits(owner, links, resolvedDocs);
+
+      const showPackBanner = validation.isZagonshchik || validation.activeMastiffs > 0 || validation.errors.length > 0 || validation.warnings.length > 0;
+      const alertsHtml = showPackBanner ? `
+        <section class="wda-panel wda-pack-status">
+          <div class="wda-caps-grid">
+            <div class="wda-cap-pill">
+              <span class="wda-cap-lbl">Активные мастифы</span>
+              <strong class="wda-cap-val ${validation.activeMastiffs > validation.maxActiveMastiffs ? "is-danger" : ""}">${esc(validation.activeMastiffs)} / ${esc(validation.maxActiveMastiffs)}</strong>
+            </div>
+            <div class="wda-cap-pill">
+              <span class="wda-cap-lbl">Реакции стаи</span>
+              <strong class="wda-cap-val">≤ ${esc(validation.packReactionCap)}</strong>
+            </div>
+            <div class="wda-cap-pill">
+              <span class="wda-cap-lbl">Триангуляция (Размер)</span>
+              <strong class="wda-cap-val">${validation.triangulationMaxSize > 0 ? `≤ ${esc(validation.triangulationMaxSize)}` : "—"}</strong>
+            </div>
+          </div>
+          ${validation.errors.map(err => `
+            <div class="wda-validation-banner is-error">
+              <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              <span>${esc(err.message)}</span>
+            </div>`).join("")}
+          ${validation.warnings.map(warn => `
+            <div class="wda-validation-banner is-warn">
+              <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+              <span>${esc(warn.message)}</span>
+            </div>`).join("")}
+        </section>` : "";
+
+      const cardsHtml = resolvedPairs.length
+        ? resolvedPairs.map(({ link, doc }) => {
+            const displayName = doc?.name || link.alias || "(недоступный актор)";
+            const img = doc?.img || "icons/svg/mystery-man.svg";
+            const wCur = Number(doc?.system?.wounds?.value ?? 0);
+            const wMax = Math.max(1, Number(doc?.system?.wounds?.max ?? 1));
+            const crit = Number(doc?.system?.wounds?.critical ?? (wCur < 0 ? Math.abs(wCur) : 0));
+            const hpPct = clamp(Math.round((Math.max(0, wCur) / wMax) * 100), 0, 100);
+            const hpState = hpPct <= 25 || crit > 0 ? "is-crit" : (hpPct <= 55 ? "is-warn" : "is-ok");
+            const conds = extractActiveConditions(doc);
+            const roleLabel = ROLE_LABELS[link.role] || link.role;
+            const canRollMinion = Boolean(doc) && canEditActor(doc);
+
+            return `
+              <article class="wda-minion-card ${link.isMastiff ? "is-mastiff" : ""}" data-minion-uuid="${esc(link.uuid)}">
+                <img class="wda-minion-avatar" src="${esc(img)}" alt="${esc(displayName)}">
+                <div class="wda-minion-main">
+                  <div class="wda-minion-head">
+                    <strong class="wda-minion-name">${esc(displayName)}</strong>
+                    <span class="wda-role-badge ${link.isMastiff ? "is-mastiff" : ""}">${esc(roleLabel)}</span>
+                    <label class="wda-sync-toggle" title="Синхронизировать инициативу сразу после хозяина">
+                      <input type="checkbox" data-wda-sync-toggle="${esc(link.uuid)}" ${link.initiativeSync ? "checked" : ""} ${!editable ? "disabled" : ""}>
+                      <span>Иниц.</span>
+                    </label>
+                  </div>
+                  <div class="wda-hp-wrap">
+                    <div class="wda-hp-bar">
+                      <div class="wda-hp-fill ${hpState}" style="width:${hpPct}%"></div>
+                    </div>
+                    <span class="wda-hp-text">Раны: <strong>${esc(wCur)} / ${esc(wMax)}</strong>${crit > 0 ? ` · <span class="wda-crit-text">Крит ${esc(crit)}</span>` : ""}</span>
+                  </div>
+                  <div class="wda-cond-badges">
+                    ${conds.length
+                      ? conds.map(c => `<span class="wda-cond-badge">${esc(c.label)}</span>`).join("")
+                      : `<span class="wda-muted">Без активных состояний</span>`}
+                  </div>
+                </div>
+                <div class="wda-minion-actions">
+                  <button type="button" class="wda-btn wda-btn-sm" data-wda-minion-roll="${esc(link.uuid)}" title="Быстрый бросок атаки / Бдительности" ${!canRollMinion ? "disabled" : ""}>
+                    <i class="fa-solid fa-dice-d20" aria-hidden="true"></i> Бросок
+                  </button>
+                  <button type="button" class="wda-btn wda-btn-sm" data-wda-minion-target="${esc(link.uuid)}" title="Выбрать / сфокусировать токен" ${!doc ? "disabled" : ""}>
+                    <i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Токен
+                  </button>
+                  <button type="button" class="wda-btn wda-btn-sm" data-wda-minion-sheet="${esc(link.uuid)}" title="Открыть лист актора" ${!doc ? "disabled" : ""}>
+                    <i class="fa-solid fa-id-card" aria-hidden="true"></i> Лист
+                  </button>
+                  <button type="button" class="wda-btn wda-btn-sm wda-btn-danger" data-wda-minion-unlink="${esc(link.uuid)}" title="Отвязать миньона" ${!editable ? "disabled" : ""}>
+                    <i class="fa-solid fa-link-slash" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </article>`;
+          }).join("")
+        : `<div class="wda-empty">Пока нет привязанных миньонов. Выделите токен миньона на сцене и нажмите «Привязать выделенный токен».</div>`;
+
+      return `
+        <div class="wda-shell wda-theme-arbites">
+          <header class="wda-header">
+            <div class="wda-title-block">
+              <div class="wda-title-main">
+                <i class="fa-solid fa-paw" aria-hidden="true"></i>
+                <span>Тактическая Консоль Стаи</span>
+                <span class="wda-actor-chip">${esc(owner.name)}</span>
+              </div>
+              <div class="wda-subtitle">Привязано миньонов: ${esc(links.length)}${validation.isZagonshchik ? " · Режим «Загонщик» (Option B)" : ""}${!editable ? " · только чтение" : ""}</div>
+            </div>
+            <div class="wda-header-actions">
+              <button type="button" class="wda-btn wda-btn-accent" data-wda-link-selected ${!editable ? "disabled" : ""}>
+                <i class="fa-solid fa-link" aria-hidden="true"></i> Привязать выделенный токен
+              </button>
+              <button type="button" class="wda-btn" data-wda-sync-init ${!editable ? "disabled" : ""}>
+                <i class="fa-solid fa-stopwatch" aria-hidden="true"></i> Синхронизировать Инициативу
+              </button>
+            </div>
+          </header>
+
+          <div class="wda-scroll">
+            ${alertsHtml}
+            <section class="wda-minion-list">
+              ${cardsHtml}
+            </section>
+          </div>
+
+          <footer class="wda-footer">
+            <span class="wda-footer-hint">Миньоны с галочкой «Иниц.» получают инициативу сразу после хозяина (−0.01).</span>
+            <button type="button" class="wda-btn" data-wda-close>Закрыть</button>
+          </footer>
+        </div>`;
+    }
+
+    _replaceHTML(result, content) {
+      const prevScrollTop = content.querySelector(".wda-scroll")?.scrollTop ?? 0;
+      content.innerHTML = result;
+      const nextScroll = content.querySelector(".wda-scroll");
+      if (nextScroll && prevScrollTop > 0) nextScroll.scrollTop = prevScrollTop;
+    }
+
+    _onRender() {
+      const root = this.element;
+      if (!root || !this._owner) return;
+      const owner = this._owner;
+
+      root.querySelector("[data-wda-link-selected]")?.addEventListener("click", async (ev) => {
+        ev.preventDefault();
+        const controlled = globalThis.canvas?.tokens?.controlled || [];
+        const targets = controlled.filter(t => t?.actor && !isSameActorReference(owner, t.actor.uuid || t.actor.id));
+        if (!targets.length) {
+          globalThis.ui?.notifications?.warn?.("Выделите на сцене хотя бы один токен миньона (кроме самого хозяина).");
+          return;
+        }
+        let added = 0;
+        for (const tok of targets) {
+          const a = tok.actor;
+          const isMastiff = MASTIFF_NAME_RE.test(a.name || "");
+          const res = await linkMinion(owner, {
+            uuid: a.uuid || `Actor.${a.id}`,
+            alias: a.name || "",
+            role: isMastiff ? "mastiff" : "minion",
+            initiativeSync: true,
+            isMastiff
+          });
+          if (res.ok) added += 1;
+        }
+        if (added > 0) {
+          globalThis.ui?.notifications?.info?.(`Привязано миньонов: ${added}.`);
+          this.render();
+        } else {
+          globalThis.ui?.notifications?.warn?.("Выделенные токены уже привязаны.");
+        }
+      });
+
+      root.querySelector("[data-wda-sync-init]")?.addEventListener("click", async (ev) => {
+        ev.preventDefault();
+        await syncPackInitiativeInCombat(owner);
+      });
+
+      root.querySelectorAll("[data-wda-sync-toggle]").forEach(chk => {
+        chk.addEventListener("change", async (ev) => {
+          await setMinionInitiativeSync(owner, chk.dataset.wdaSyncToggle, ev.currentTarget.checked);
+        });
+      });
+
+      root.querySelectorAll("[data-wda-minion-unlink]").forEach(btn => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          await unlinkMinion(owner, btn.dataset.wdaMinionUnlink);
+          this.render();
+        });
+      });
+
+      root.querySelectorAll("[data-wda-minion-sheet]").forEach(btn => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          const doc = await resolveMinionActor(btn.dataset.wdaMinionSheet);
+          doc?.sheet?.render?.(true);
+        });
+      });
+
+      root.querySelectorAll("[data-wda-minion-target]").forEach(btn => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          const doc = await resolveMinionActor(btn.dataset.wdaMinionTarget);
+          const tok = doc?.token?.object || doc?.getActiveTokens?.()?.[0];
+          if (!tok) {
+            globalThis.ui?.notifications?.warn?.("Токен этого миньона не найден на текущей сцене.");
+            return;
+          }
+          if (ev.shiftKey) {
+            tok.setTarget?.(!tok.isTargeted, { releaseOthers: false });
+          } else {
+            tok.control?.({ releaseOthers: true });
+            globalThis.canvas?.animatePan?.({ x: tok.center.x, y: tok.center.y, duration: 250 });
+          }
+        });
+      });
+
+      root.querySelectorAll("[data-wda-minion-roll]").forEach(btn => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          const doc = await resolveMinionActor(btn.dataset.wdaMinionRoll);
+          if (!doc) return;
+          const weapon = actorItems(doc).find(i => i.type === "weapon" && i.system?.equipped)
+            || actorItems(doc).find(i => i.type === "weapon");
+          if (weapon && typeof doc.sheet?._showAttackDialog === "function") {
+            doc.sheet._showAttackDialog(weapon);
+            return;
+          }
+          const perTotal = Number(doc.system?.characteristics?.per?.total ?? doc.system?.characteristics?.ws?.total ?? 30);
+          if (typeof doc.sheet?._rollSkill === "function") {
+            doc.sheet._rollSkill("Бдительность", perTotal, "per");
+            return;
+          }
+          doc.sheet?.render?.(true);
+        });
+      });
+
+      root.querySelector("[data-wda-close]")?.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        this.close();
+      });
+    }
+  }
+
+  _MinionManagerClass = MinionManager;
+  return _MinionManagerClass;
+}
+
+/**
+ * Открыть Менеджер Миньонов и Кибермастифов для указанного (или активного) актора.
+ */
+export function openMinionManager(ownerActor = null, opts = {}) {
+  const target = ownerActor
+    || globalThis.canvas?.tokens?.controlled?.[0]?.actor
+    || globalThis.game?.user?.character
+    || null;
+  if (!target) {
+    globalThis.ui?.notifications?.warn?.("Выберите токен или назначьте персонажа для открытия Менеджера Миньонов.");
+    return null;
+  }
+  const ManagerClass = createMinionManagerClass();
+  if (!ManagerClass) return null;
+
+  const ownerKey = actorInstanceKey(target);
+  let inst = ownerKey ? _openManagers.get(ownerKey) : null;
+  if (!inst) {
+    inst = new ManagerClass(target, opts);
+    if (ownerKey) _openManagers.set(ownerKey, inst);
+  } else {
+    inst._owner = target;
+    inst._ownerKey = ownerKey;
+  }
+  inst.render({ force: true });
+  return inst;
+}

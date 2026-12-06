@@ -1,0 +1,432 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { AELDARI_WEAPONS, MECHADENDRITE_WEAPONS } from "../module/constants/aeldari-weapons.mjs";
+import { IMPERIAL_WEAPONS, IMPERIAL_ARMOR, IMPERIAL_GEAR } from "../module/constants/imperial-arsenal.mjs";
+import { AELDARI_ARMOR } from "../module/constants/aeldari-armor.mjs";
+import { AMMO_LIBRARY } from "../module/constants/ammo-library.mjs";
+import { SHIELD_COMPENDIUM, ELDAR_SHIELDS, SHIELD_NATURES, SHIELD_TYPES } from "../module/constants/shields.mjs";
+import { POWER_ARMOUR_SYSTEMS } from "../module/constants/power-armour-systems.mjs";
+import { ARMOR_MODS_LIBRARY } from "../module/constants/armor-mods-library.mjs";
+import { WEAPON_MODS_LIBRARY } from "../module/constants/weapon-mods-library.mjs";
+import { GEAR_LIBRARY } from "../module/constants/gear-library.mjs";
+import { TOOLS_LIBRARY } from "../module/constants/tools-library.mjs";
+import { CHEMISTRY_LIBRARY } from "../module/constants/chemistry-library.mjs";
+import { IMPLANT_LIBRARY } from "../module/constants/implants.mjs";
+import { SHIP_COMPONENTS, SHIP_EQUIPMENT } from "../module/constants/ship-components.mjs";
+import { SMALL_CRAFT } from "../module/constants/small-craft.mjs";
+import { VEHICLE_EQUIPMENT } from "../module/constants/vehicle-equipment.mjs";
+import { VEHICLE_WEAPONS } from "../module/constants/vehicle-weapons-library.mjs";
+import { VEHICLE_LIBRARY } from "../module/constants/vehicle-library.mjs";
+import { NL_WEAPONS, NL_ARMOR_MODS, NL_GEAR, NL_SHIP_COMPONENTS } from "../module/nightlords/library.mjs";
+
+import { WEAPON_PROPERTIES } from "../module/constants/weapon-properties.mjs";
+import { SHIP_PROPERTIES } from "../module/constants/ship-properties.mjs";
+import {
+  WEAPON_CLASSES,
+  WEAPON_TYPES,
+  DAMAGE_TYPES,
+  ARMOR_PROPERTIES,
+  GEAR_CATEGORIES,
+  TOOL_CATEGORIES,
+  DRUG_DELIVERY
+} from "../module/constants/items.mjs";
+import { AMMO_CATEGORIES } from "../module/constants/ammo.mjs";
+import { ITEM_QUALITY } from "../module/constants/quality.mjs";
+import { SYSTEM_DEFAULTS } from "../module/data/defaults.mjs";
+import { BOOKS } from "../module/seed/organize.mjs";
+import { ALL_ITEMS, ALL_VEHICLES } from "../../warhammer-dbc-items-catalog/index.mjs";
+
+const ITEM_LIBRARIES = [
+  ["AELDARI_WEAPONS", AELDARI_WEAPONS],
+  ["MECHADENDRITE_WEAPONS", MECHADENDRITE_WEAPONS],
+  ["IMPERIAL_WEAPONS", IMPERIAL_WEAPONS],
+  ["IMPERIAL_ARMOR", IMPERIAL_ARMOR],
+  ["IMPERIAL_GEAR", IMPERIAL_GEAR],
+  ["AELDARI_ARMOR", AELDARI_ARMOR],
+  ["AMMO_LIBRARY", AMMO_LIBRARY],
+  ["POWER_ARMOUR_SYSTEMS", POWER_ARMOUR_SYSTEMS],
+  ["ARMOR_MODS_LIBRARY", ARMOR_MODS_LIBRARY],
+  ["WEAPON_MODS_LIBRARY", WEAPON_MODS_LIBRARY],
+  ["GEAR_LIBRARY", GEAR_LIBRARY],
+  ["TOOLS_LIBRARY", TOOLS_LIBRARY],
+  ["CHEMISTRY_LIBRARY", CHEMISTRY_LIBRARY],
+  ["IMPLANT_LIBRARY", IMPLANT_LIBRARY],
+  ["SHIP_COMPONENTS", SHIP_COMPONENTS],
+  ["SHIP_EQUIPMENT", SHIP_EQUIPMENT],
+  ["SMALL_CRAFT", SMALL_CRAFT],
+  ["VEHICLE_EQUIPMENT", VEHICLE_EQUIPMENT],
+  ["VEHICLE_WEAPONS", VEHICLE_WEAPONS],
+  ["NL_WEAPONS", NL_WEAPONS],
+  ["NL_ARMOR_MODS", NL_ARMOR_MODS],
+  ["NL_GEAR", NL_GEAR],
+  ["NL_SHIP_COMPONENTS", NL_SHIP_COMPONENTS]
+];
+
+const VALID_ITEM_TYPES = new Set(Object.keys(SYSTEM_DEFAULTS.Item || {}));
+const VALID_BOOKS = new Set(Object.keys(BOOKS));
+const VALID_ARMOR_TYPES = new Set(["simple", "flak", "mesh", "carapace", "power", "aspect"]);
+const VALID_DAMAGE_SUBTYPES = new Set(["", "Cr", "Fr", "El", "Fl", "Ls", "Tx"]);
+const HTML_TAG_RE = /<[a-z][\s\S]*>/i;
+
+const normText = (s) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+const cleanCatalogName = (name, type) => {
+  let n = String(name ?? "").trim().replace(/^R:\s*[–\-]\s*\|\s*/i, "");
+  if (type === "component") n = n.replace(/\s*\[Корпуса \/ [^\]]+\]$/, "");
+  return n;
+};
+
+function isPlainObj(v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+
+function collectInvalidNumbers(val, prefix, out) {
+  if (typeof val === "number") {
+    if (!Number.isFinite(val)) out.push(`${prefix}=${String(val)}`);
+    return;
+  }
+  if (Array.isArray(val)) {
+    for (let i = 0; i < val.length; i++) collectInvalidNumbers(val[i], `${prefix}[${i}]`, out);
+    return;
+  }
+  if (val && typeof val === "object") {
+    for (const [k, sub] of Object.entries(val)) {
+      collectInvalidNumbers(sub, `${prefix}.${k}`, out);
+    }
+  }
+}
+
+test("1. Количества библиотек и 0 потерянных записей из warhammer-dbc-items-catalog", () => {
+  assert.ok(GEAR_LIBRARY.length >= 308, `GEAR_LIBRARY.length=${GEAR_LIBRARY.length} < 308`);
+  assert.ok(VEHICLE_WEAPONS.length >= 241, `VEHICLE_WEAPONS.length=${VEHICLE_WEAPONS.length} < 241`);
+  assert.ok(VEHICLE_EQUIPMENT.length >= 94, `VEHICLE_EQUIPMENT.length=${VEHICLE_EQUIPMENT.length} < 94`);
+  assert.ok(IMPLANT_LIBRARY.length >= 271, `IMPLANT_LIBRARY.length=${IMPLANT_LIBRARY.length} < 271`);
+  assert.ok(VEHICLE_LIBRARY.length >= 105, `VEHICLE_LIBRARY.length=${VEHICLE_LIBRARY.length} < 105`);
+  assert.equal(SMALL_CRAFT.length, 11, `SMALL_CRAFT.length=${SMALL_CRAFT.length} !== 11`);
+
+  const liveByTypeName = new Set();
+  for (const [, arr] of ITEM_LIBRARIES) {
+    for (const item of arr) {
+      liveByTypeName.add(`${item.type || ""}|${normText(item.name)}`);
+    }
+  }
+  const liveShieldNames = new Set([...SHIELD_COMPENDIUM, ...ELDAR_SHIELDS].map(s => normText(s.name)));
+
+  const missingItems = [];
+  for (const catItem of ALL_ITEMS) {
+    const cname = cleanCatalogName(catItem.name, catItem.type);
+    if (catItem.type === "forcefield") {
+      if (!liveShieldNames.has(normText(cname)) && !liveByTypeName.has(`forcefield|${normText(cname)}`)) {
+        missingItems.push(`${catItem._book}|${catItem.type}|${catItem.name}`);
+      }
+    } else if (!liveByTypeName.has(`${catItem.type}|${normText(cname)}`)) {
+      missingItems.push(`${catItem._book}|${catItem.type}|${catItem.name}`);
+    }
+  }
+  assert.deepEqual(missingItems, [], `Потерянные предметы каталога (${missingItems.length}): ${missingItems.slice(0, 10).join("; ")}`);
+
+  const liveVehicles = new Set(VEHICLE_LIBRARY.map(v => normText(v.name)));
+  const missingVehicles = ALL_VEHICLES.filter(v => !liveVehicles.has(normText(v.name))).map(v => v.name);
+  assert.deepEqual(missingVehicles, [], `Потерянная техника каталога: ${missingVehicles.join("; ")}`);
+});
+
+test("2. Базовая схема, типы, имена, книги, описания и отсутствие HTML/NaN/невалидных чисел", () => {
+  const issues = [];
+
+  for (const [libName, arr] of ITEM_LIBRARIES) {
+    for (const item of arr) {
+      const s = item?.system;
+      const id = `${libName} -> ${item?.name ?? "<unnamed>"}`;
+
+      if (!item?.type || item.type === "vehicleWeapon" || !VALID_ITEM_TYPES.has(item.type)) {
+        issues.push(`${id}: invalid type=${JSON.stringify(item?.type)}`);
+      }
+      if (typeof item?.name !== "string" || !item.name.trim() || /^R:\s*[–\-]\s*\|/i.test(item.name)) {
+        issues.push(`${id}: invalid name=${JSON.stringify(item?.name)}`);
+      }
+      if ("_book" in (item || {})) {
+        issues.push(`${id}: leaked top-level _book=${JSON.stringify(item._book)}`);
+      }
+      if (!isPlainObj(s)) {
+        issues.push(`${id}: missing system object`);
+        continue;
+      }
+
+      const badNums = [];
+      collectInvalidNumbers(s, "system", badNums);
+      if (badNums.length) issues.push(`${id}: non-finite numbers: ${badNums.join(", ")}`);
+
+      for (const tf of ["description", "notes", "effect", "benefit", "special", "aspects"]) {
+        if (typeof s[tf] === "string" && HTML_TAG_RE.test(s[tf])) {
+          issues.push(`${id}: HTML tag in system.${tf}=${JSON.stringify(s[tf].slice(0, 80))}`);
+        }
+      }
+
+      if (typeof s.description !== "string" || !s.description.trim()) {
+        issues.push(`${id}: empty system.description`);
+      }
+      if (!VALID_BOOKS.has(s.book)) {
+        issues.push(`${id}: invalid system.book=${JSON.stringify(s.book)}`);
+      }
+    }
+  }
+
+  for (const [libName, arr] of [["SHIELD_COMPENDIUM", SHIELD_COMPENDIUM], ["ELDAR_SHIELDS", ELDAR_SHIELDS]]) {
+    for (const sh of arr) {
+      const id = `${libName} -> ${sh?.name ?? "<unnamed>"}`;
+      if (typeof sh?.name !== "string" || !sh.name.trim() || /^R:\s*[–\-]\s*\|/i.test(sh.name)) {
+        issues.push(`${id}: invalid name=${JSON.stringify(sh?.name)}`);
+      }
+      if ("_book" in (sh || {})) {
+        issues.push(`${id}: leaked top-level _book=${JSON.stringify(sh._book)}`);
+      }
+      const badNums = [];
+      collectInvalidNumbers(sh, "shield", badNums);
+      if (badNums.length) issues.push(`${id}: non-finite numbers: ${badNums.join(", ")}`);
+      if (typeof sh?.description !== "string" || !sh.description.trim() || HTML_TAG_RE.test(sh.description)) {
+        issues.push(`${id}: invalid description=${JSON.stringify(sh?.description)}`);
+      }
+      if (!VALID_BOOKS.has(sh?.book)) {
+        issues.push(`${id}: invalid book=${JSON.stringify(sh?.book)}`);
+      }
+    }
+  }
+
+  assert.deepEqual(issues, [], `Нарушения базовой схемы (${issues.length}):\n${issues.slice(0, 30).join("\n")}`);
+});
+
+test("3. Строгие enum-контракты, свойства, rangeBands, damage, типы полей и availability", () => {
+  const issues = [];
+
+  for (const [libName, arr] of ITEM_LIBRARIES) {
+    for (const item of arr) {
+      const s = item?.system || {};
+      const id = `${libName}/${item?.type} -> ${item?.name}`;
+
+      if (s.quality !== undefined && !ITEM_QUALITY[s.quality]) {
+        issues.push(`${id}: invalid quality=${JSON.stringify(s.quality)}`);
+      }
+
+      if (s.availability !== undefined) {
+        if (!Number.isInteger(s.availability) || s.availability < -5 || s.availability > 9) {
+          issues.push(`${id}: invalid availability=${JSON.stringify(s.availability)}`);
+        } else if (s.availability > 5 && !["core", "noctis", "throne"].includes(s.book)) {
+          issues.push(`${id}: unexpected availability > 5 (${s.availability}) in book=${s.book}`);
+        }
+      }
+
+      if (item.type === "weapon") {
+        if (!WEAPON_CLASSES[s.weaponClass]) issues.push(`${id}: invalid weaponClass=${JSON.stringify(s.weaponClass)}`);
+        if (s.weaponType === "vehicle" || !WEAPON_TYPES[s.weaponType]) {
+          issues.push(`${id}: invalid weaponType=${JSON.stringify(s.weaponType)}`);
+        }
+        if (s.damageType === "explosive" || !DAMAGE_TYPES[s.damageType]) {
+          issues.push(`${id}: invalid damageType=${JSON.stringify(s.damageType)}`);
+        }
+        if (s.damageSubtype !== undefined && !VALID_DAMAGE_SUBTYPES.has(s.damageSubtype)) {
+          issues.push(`${id}: invalid damageSubtype=${JSON.stringify(s.damageSubtype)}`);
+        }
+        if (!Array.isArray(s.rangeBands)) {
+          issues.push(`${id}: system.rangeBands must be Array, got ${typeof s.rangeBands}`);
+        }
+        if (typeof s.damage === "string" && s.damage.length > 0 && /\s/.test(s.damage)) {
+          issues.push(`${id}: whitespace in system.damage=${JSON.stringify(s.damage)}`);
+        }
+        if (s.weaponProps !== undefined) {
+          if (!Array.isArray(s.weaponProps)) {
+            issues.push(`${id}: weaponProps not Array`);
+          } else {
+            for (const p of s.weaponProps) {
+              if (!isPlainObj(p) || !WEAPON_PROPERTIES[p.key]) {
+                issues.push(`${id}: invalid weaponProp=${JSON.stringify(p)}`);
+              }
+            }
+          }
+        }
+      }
+
+      if (item.type === "weaponMod" && s.effects?.addProps !== undefined) {
+        for (const p of s.effects.addProps) {
+          if (!isPlainObj(p) || !WEAPON_PROPERTIES[p.key]) {
+            issues.push(`${id}: invalid weaponMod.effects.addProps entry=${JSON.stringify(p)}`);
+          }
+        }
+      }
+
+      if (item.type === "ammo") {
+        if (s.ammoCategory === "special" || !AMMO_CATEGORIES[s.ammoCategory]) {
+          issues.push(`${id}: invalid ammoCategory=${JSON.stringify(s.ammoCategory)}`);
+        }
+        if (s.properties !== undefined) {
+          for (const p of s.properties) {
+            if (!isPlainObj(p) || !WEAPON_PROPERTIES[p.key]) {
+              issues.push(`${id}: invalid ammo.properties entry=${JSON.stringify(p)}`);
+            }
+          }
+        }
+      }
+
+      if (item.type === "armor") {
+        if (!VALID_ARMOR_TYPES.has(s.armorType)) {
+          issues.push(`${id}: invalid armorType=${JSON.stringify(s.armorType)}`);
+        }
+        if (s.properties !== undefined) {
+          for (const p of s.properties) {
+            if (typeof p !== "string" || !ARMOR_PROPERTIES[p]) {
+              issues.push(`${id}: invalid armor.properties entry=${JSON.stringify(p)}`);
+            }
+          }
+        }
+      }
+
+      if (item.type === "armorMod" && s.effects?.addProps !== undefined) {
+        for (const p of s.effects.addProps) {
+          if (typeof p !== "string" || !ARMOR_PROPERTIES[p]) {
+            issues.push(`${id}: invalid armorMod.effects.addProps entry=${JSON.stringify(p)}`);
+          }
+        }
+      }
+
+      if (item.type === "gear") {
+        if (s.gearCategory === "rune" || s.gearCategory === "general" || !GEAR_CATEGORIES[s.gearCategory]) {
+          issues.push(`${id}: invalid gearCategory=${JSON.stringify(s.gearCategory)}`);
+        }
+        if (s.worn !== undefined && typeof s.worn !== "string") {
+          issues.push(`${id}: gear.worn must be string, got ${typeof s.worn} (${JSON.stringify(s.worn)})`);
+        }
+      }
+
+      if (item.type === "tool") {
+        if (!TOOL_CATEGORIES[s.toolCategory]) {
+          issues.push(`${id}: invalid toolCategory=${JSON.stringify(s.toolCategory)}`);
+        }
+      }
+
+      if (item.type === "drug") {
+        if (s.deliveryMethod === "Жидкость" || s.deliveryMethod === "oral" || !DRUG_DELIVERY[s.deliveryMethod]) {
+          issues.push(`${id}: invalid deliveryMethod=${JSON.stringify(s.deliveryMethod)}`);
+        }
+        if (s.addiction !== undefined && !isPlainObj(s.addiction)) {
+          issues.push(`${id}: drug.addiction must be plain object, got ${typeof s.addiction}`);
+        }
+      }
+
+      if (item.type === "implant") {
+        if (s.installed !== undefined && typeof s.installed !== "string") {
+          issues.push(`${id}: implant.installed must be string, got ${typeof s.installed}`);
+        }
+        if (!isPlainObj(s.effects)) {
+          issues.push(`${id}: implant.effects must be plain object, got ${Array.isArray(s.effects) ? "array" : typeof s.effects}`);
+        }
+      }
+
+      if (item.type === "component" && s.shipProps !== undefined) {
+        for (const p of s.shipProps) {
+          if (!isPlainObj(p) || !SHIP_PROPERTIES[p.key]) {
+            issues.push(`${id}: invalid component.shipProps entry=${JSON.stringify(p)}`);
+          }
+        }
+      }
+    }
+  }
+
+  for (const [libName, arr] of [["SHIELD_COMPENDIUM", SHIELD_COMPENDIUM], ["ELDAR_SHIELDS", ELDAR_SHIELDS]]) {
+    for (const sh of arr) {
+      const id = `${libName} -> ${sh?.name}`;
+      if (!SHIELD_NATURES[sh.shieldNature]) issues.push(`${id}: invalid shieldNature=${JSON.stringify(sh.shieldNature)}`);
+      if (!SHIELD_TYPES[sh.shieldType]) issues.push(`${id}: invalid shieldType=${JSON.stringify(sh.shieldType)}`);
+      if (!Number.isInteger(sh.availability) || sh.availability < -5 || sh.availability > 5) {
+        issues.push(`${id}: invalid availability=${JSON.stringify(sh.availability)}`);
+      }
+    }
+  }
+
+  assert.deepEqual(issues, [], `Нарушения контрактов схемы (${issues.length}):\n${issues.slice(0, 30).join("\n")}`);
+});
+
+test("4. Точечные регрессии: техника Аэльдари, броня/гранаты/оружие корбука, артефакты Друкхари, МЛА и корпуса", () => {
+  // 9 орудий техники Аэльдари/Друкхари сохранили профили техники (не пехотные)
+  const expectedVehRanges = {
+    "Bright Lance / Сияющее Копье": 800,
+    "Scatter Laser / Рассеивающий Лазер": 500,
+    "Starcannon / Звездная Пушка": 500,
+    "Pulse Laser / Импульсный Лазер": 600,
+    "Shuriken Cannon / Сюрикен Пушка": 300,
+    "Eldar Rocket Launcher / Эльдарская Ракетница": 500,
+    "Dragon’s Breath Flamer / Огнемет Драконьего Дыхания": 60,
+    "Heavy Dragon’s Breath Flamer / Тяжелый Огнемет Драконьего Дыхания": 80
+  };
+  for (const [name, expectedRange] of Object.entries(expectedVehRanges)) {
+    const found = VEHICLE_WEAPONS.filter(w => w.name === name);
+    assert.ok(found.length >= 1, `${name} должен присутствовать в VEHICLE_WEAPONS`);
+    for (const w of found) {
+      assert.equal(w.system.range, expectedRange, `${name}: ожидалась дальность ${expectedRange}`);
+      assert.equal(w.system.weight, 0, `${name}: вес орудия техники не должен перезаписываться пехотным`);
+    }
+  }
+  const disintegrator = VEHICLE_WEAPONS.find(w => w.name === "Disintegrator Cannon / Дезинтегратор");
+  assert.ok(disintegrator, "Disintegrator Cannon / Дезинтегратор должен присутствовать в VEHICLE_WEAPONS");
+  assert.ok(disintegrator.system.range >= 150 && disintegrator.system.range !== 250, `Disintegrator Cannon range=${disintegrator.system.range}`);
+  assert.equal(disintegrator.system.weight, 0);
+
+  // Мантия Смеющегося Бога & Броня Экзарха: AP >= 0 по всем 6 локациям
+  for (const armorName of ["Мантия Смеющегося Бога", "Броня Экзарха"]) {
+    const a = AELDARI_ARMOR.find(x => x.name === armorName);
+    assert.ok(a, `${armorName} должна присутствовать в AELDARI_ARMOR`);
+    for (const loc of ["head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg"]) {
+      assert.ok(a.system[loc] >= 0, `${armorName}.${loc}=${a.system[loc]} < 0`);
+    }
+  }
+
+  // Прочие точечные правки оружия и техники
+  const allInfantryWeapons = [...AELDARI_WEAPONS, ...MECHADENDRITE_WEAPONS, ...IMPERIAL_WEAPONS, ...NL_WEAPONS];
+  const findW = (arr, name) => {
+    const w = arr.find(x => x.name === name);
+    assert.ok(w, `${name} не найден`);
+    return w;
+  };
+
+  assert.equal(findW(allInfantryWeapons, "Граната: Ядовитая Осколкбомба").system.weight, 0.2);
+  assert.equal(findW(VEHICLE_WEAPONS, "Psychic Lance / Психическое Копье").system.range, 300);
+  assert.notEqual(findW(VEHICLE_WEAPONS, "Anvilus Heavy Autocannon / Тяжелая Автопушка Анвилус").system.special, "Very");
+  assert.equal(findW(VEHICLE_WEAPONS, "Decimator Claw / Клешня Дециматора + Тяжелый Огнемет").system.weaponClass, "melee");
+
+  // Исправления корбука
+  assert.equal(findW(allInfantryWeapons, "Тяжёлый Болт Пистолет").system.penetration, 5);
+  assert.equal(findW(allInfantryWeapons, "Тяжёлая Болт Винтовка").system.rof_semi, 3);
+  const plasmaAstartes = findW(allInfantryWeapons, "Плазменный Пистолет (Астартес)");
+  assert.equal(plasmaAstartes.system.penetration, 8);
+  assert.equal(plasmaAstartes.system.magazineMax, 12);
+  assert.equal(findW(allInfantryWeapons, "Нанитный Репликатор").system.damage, "2d10+3");
+  assert.equal(findW(allInfantryWeapons, "Сейсмическая Пушка").system.magazineMax, 60);
+
+  // Отсутствие утекшей дальности в availability
+  assert.equal(findW(allInfantryWeapons, "Ядовитый Пистолет").system.availability, 2);
+  assert.equal(findW(allInfantryWeapons, "Плюющийся Ядом").system.availability, 3);
+
+  // 3 артефакта Друкхари имеют book === "aeldari-branches"
+  for (const name of [
+    "Vexator Mask / Маска Мучителя",
+    "Parasite's Kiss / Поцелуй Паразита",
+    "Helm of Spite / Шлем Злобы"
+  ]) {
+    const item = GEAR_LIBRARY.find(x => x.name === name);
+    assert.ok(item, `${name} не найден в GEAR_LIBRARY`);
+    assert.equal(item.system.book, "aeldari-branches", `${name}.system.book=${item.system.book}`);
+  }
+
+  // Все 11 SMALL_CRAFT имеют непустые описания без «Скорость: 0, Манёвренность: 0»
+  assert.equal(SMALL_CRAFT.length, 11);
+  for (const sc of SMALL_CRAFT) {
+    assert.ok(typeof sc.system.description === "string" && sc.system.description.trim().length > 0, `${sc.name}: пустое описание`);
+    assert.ok(!sc.system.description.includes("Скорость: 0, Манёвренность: 0"), `${sc.name}: утекло нулевое описание`);
+  }
+
+  // Дубликаты корпусов Опустошение и Голиаф сохраняют чистые имена без суффикса [Корпуса / ...]
+  const allComponents = [...SHIP_COMPONENTS, ...SHIP_EQUIPMENT, ...NL_SHIP_COMPONENTS];
+  assert.equal(allComponents.filter(c => c.name === "Опустошение").length, 2);
+  assert.equal(allComponents.filter(c => c.name === "Голиаф").length, 2);
+  for (const c of allComponents) {
+    assert.ok(!/\[Корпуса \//.test(c.name), `${c.name}: содержит утекший суффикс [Корпуса / ...]`);
+  }
+});

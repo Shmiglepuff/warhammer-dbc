@@ -1,0 +1,55 @@
+// module/apps/chargen/commit.mjs
+// Финализация мастера создания персонажа: сбор итогового payload и запись в реестр через sheet._applyCreation().
+
+import { walksPaths } from "./constants.mjs";
+
+export class CharGenCommitMixin {
+  async _create() {
+    if (this._busy || this._firstBlocked() >= 0) return;
+    this._busy = true;
+    const S = this.S;
+    const file = this.element.querySelector(".cg-file");
+    file?.classList.add("stamping");
+    try {
+      const upd = {};
+      if (S.name && S.name !== this.actor.name) upd.name = S.name;
+      if (S.img && S.img !== this.actor.img) upd.img = S.img;
+      if (this._needsVirtue() && S.virtue) upd["system.virtue"] = S.virtue;
+      if (Object.keys(upd).length) await this.actor.update(upd);
+      await this._prepareTraining();
+      await this._preparePsyPowers();
+      await this._prepareTechPowers();
+      const { skillPicks, talentPicks } = this._trainingPicks();
+      await this._prepareGear();
+      const gearLibraryPicks = new Map((this._gearPlan?.requests || [])
+        .filter(req => (S.gearRefs[req.index] || []).length)
+        .map(req => [req.index, { refs: [...S.gearRefs[req.index]], qty: req.qty, quality: req.quality, qualities: req.qualities, tierQualities: req.tierQualities }]));
+      await this.sheet._applyCreation({
+        raceKey: S.raceKey, subraceKey: S.subKey, alignment: this._noAlign() ? "loyalist" : S.align,
+        paths: walksPaths(S) ? S.paths : null,
+        archKey: S.archKey, ynnariPast: S.ynnariPast, harlequinPast: S.harlequinPast,
+        navigatorHouse: this.navigatorHouse ? { key: this.navigatorHouse.key, mutationKey: S.navigatorMutation } : null,
+        charRolls: this._rollVals(),
+        aptitudes: [...(S.aptitudes || [])],
+        faith: this._faithEligible()
+          ? { key: S.faith, patronSaint: S.patronSaint.trim(), prayers: [...S.prayers], miracle: S.miracle }
+          : null,
+        geneSeed: S.raceKey === "astartes" ? { legion: S.legion, chapter: S.chapter, cultureLegion: S.cultLegion, cultureChapter: S.cultChapter, nlOrigin: this._nlState().any ? S.nlOrigin : "" } : null,
+        gearPicks: [...S.gearPicks], gearLibraryPicks, skillPicks, talentPicks, psychicPicks: [...S.psyPicks], techPicks: [...(S.techPicks || [])],
+        infValue: this._infValue(), gearPointPicks: S.gp.map(c => ({ ref: c.ref, quality: c.quality })),
+        loyal: S.align === "loyalist" && !this._noAlign() ? {
+          mindset: S.loyMindset, origin: this._loyalOriginAllowed() ? S.loyOrigin : "",
+          mods: Object.entries(this._affilMods()).reduce((m, [k, v]) => ({ ...m, [k]: (m[k] || 0) + v }), { ...this._loyalOriginMods() }),
+          affil: this._affilKind() && S.loyAffil ? { kind: this._affilKind(), name: S.loyAffil } : null
+        } : null
+      });
+      this._dropDraft();
+      await new Promise(r => setTimeout(r, 900));
+      this.close();
+    } catch (e) {
+      console.error("warhammer-dbc | chargen", e);
+      ui.notifications.error("Не удалось внести персонажа в реестр — подробности в консоли.");
+      file?.classList.remove("stamping");
+    } finally { this._busy = false; }
+  }
+}

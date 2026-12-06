@@ -1,0 +1,53 @@
+{{!-- Общая полоса Очков Бесчестия / Судьбы (корбук 438 / Книга Трона). Контекст = infamyContext(). --}}
+<div class="dp-ip-strip {{#if loyal}}is-loyal{{/if}} {{#if showCounter}}has-counter{{/if}}">
+  <div class="dp-ip-main">
+    <span class="dp-ip-label"><i class="wh-gi gi-fleur-de-lys"></i> {{#if title}}{{title}}{{else}}ОЧКИ БЕСЧЕСТИЯ{{/if}}</span>
+    {{#if showCounter}}
+    <div class="dp-ip-center">
+      <div class="dp-ip-counter">
+        <button type="button" class="dp-ip-minus cg-raw" data-tooltip="−1">−</button>
+        <span class="dp-ip-value">{{ip}}<span class="dp-ip-max">/{{ipMax}}</span></span>
+        <button type="button" class="dp-ip-plus cg-raw" data-tooltip="+1">+</button>
+      </div>
+      <div class="dp-ip-pips">{{#each ipPips as |on|}}<span class="dp-ip-pip {{#if on}}on{{/if}}"></span>{{/each}}</div>
+    </div>
+    <button type="button" class="dp-ip-restore cg-raw" data-tooltip="Восстановить до максимума (конец сессии)"><i class="wh-gi gi-cycle"></i></button>
+    {{else}}
+    <span class="dp-ip-bound" data-tooltip="{{#if boundHint}}{{boundHint}}{{else}}Тратится из пула «Очки Бесчестия» в шапке (над Усталостью){{/if}}">пул в шапке ↑</span>
+    {{/if}}
+  </div>
+
+  <div class="dp-ip-actions">
+    {{#each ipAbilities as |a|}}
+    <button type="button" class="dp-ip-spend cg-raw {{#unless a.available}}dis{{/unless}}" data-ability="{{a.key}}" data-tooltip="{{a.desc}}{{#unless a.available}} — {{a.reason}}{{/unless}}" {{#unless a.available}}disabled{{/unless}}><span class="dp-ip-ic">{{a.icon}}</span>{{a.label}}</button>
+    {{/each}}
+    {{#if patronAbility}}
+    <button type="button" class="dp-ip-spend dp-ip-patron cg-raw" data-ability="{{patronAbility.key}}" data-tooltip="{{patronAbility.desc}}"><span class="dp-ip-ic">{{patronAbility.icon}}</span>{{patronAbility.label}}</button>
+    {{/if}}
+  </div>
+
+  {{#if (or loyalDeath patronage.adv)}}
+  <details class="dp-ip-extra">
+    <summary class="dp-ip-extra-sum">
+      <span class="dp-ip-extra-caret" aria-hidden="true">▸</span>
+      <span class="dp-ip-extra-tag">{{#if loyalDeath}}Спасение от смерти · Добродетель{{else}}Покровительство{{/if}}</span>
+      {{#if patronage.adv}}<span class="dp-ip-extra-preview">{{patronage.adv}}</span>{{/if}}
+    </summary>
+    <div class="dp-ip-extra-body">
+      {{#if loyalDeath}}
+      <div class="dp-ip-faith">
+        <button type="button" class="dp-ip-spend loy-fate cg-raw" data-fate="escape" data-tooltip="Чудесное Спасение (Книга Трона, гл. I): при смерти — навсегда −(1d10+10) Влияния и +1d10 Безумия; эффект, вызвавший смерть, игнорируется. Влияние 0 — не сработает."><i class="wh-gi gi-sparkles"></i> Чудесное Спасение</button>
+        <button type="button" class="dp-ip-spend loy-fate cg-raw" data-fate="protect" data-tooltip="Божественная Защита: при смерти — навсегда −(1d5+5) Влияния и +1d5 Безумия, чудом выжить. С Inf 50+ — очнуться на имперском корабле, в соборе или крепости Ордена."><i class="wh-gi gi-checked-shield"></i> Божественная Защита</button>
+        <button type="button" class="dp-ip-spend loy-fate cg-raw" data-fate="martyr" data-tooltip="Мученичество: мог спастись, но принял смерть ради долга — союзники восстанавливают Очки Судьбы и до конца боя получают +10 против Страха, Шока и Подавления."><i class="wh-gi gi-candle-light"></i> Мученичество</button>
+      </div>
+      {{/if}}
+      {{#if patronage.adv}}
+      <div class="dp-ip-patronage">
+        <span class="dp-ip-adv">＋ {{patronage.adv}}</span>
+        {{#if patronage.dis}}<span class="dp-ip-dis">－ {{patronage.dis}}</span>{{/if}}
+      </div>
+      {{/if}}
+    </div>
+  </details>
+  {{/if}}
+</div>

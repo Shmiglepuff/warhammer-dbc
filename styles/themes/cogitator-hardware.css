@@ -1,0 +1,1898 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   КОГИТАТОР · АППАРАТНЫЙ ТЕРМИНАЛ (Этапы 2–4)
+   Промышленный корпус с угловыми скобами, кабельными вводами и шестернёй,
+   верхняя строка состояния + режимы экрана (Люминофор / Логис / Контраст),
+   канальные вкладки 01 // ..., тактильные капсулы Судьбы, диодные навыки,
+   тактическая схема зон попадания, оружейные ячейки, реактивность состояний,
+   живая телеметрия и Таро в Мастере, вокс-ленты чата и шестерня паузы.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Токены режимов экрана (Люминофор / Янтарный логис / Высокий контраст) ── */
+html {
+  --hw-crt:      #5bf0a8;
+  --hw-crt-hi:   #c6ffe2;
+  --hw-crt-dim:  #74bd98;
+  --hw-crt-glow: rgba(91, 240, 168, 0.36);
+  --hw-crt-bg:   rgba(11, 40, 26, 0.42);
+  --hw-wire-flt: saturate(1.1) brightness(1.08);
+}
+html.wh-theme-chaos {
+  --hw-crt:      var(--wt-acc, #e2412f);
+  --hw-crt-hi:   color-mix(in srgb, var(--wt-acc, #e2412f) 74%, #ffffff);
+  --hw-crt-dim:  #b8937e;
+  --hw-crt-glow: color-mix(in srgb, var(--wt-acc, #e2412f) 44%, transparent);
+  --hw-crt-bg:   color-mix(in srgb, var(--wt-acc, #e2412f) 14%, #120706);
+  --hw-wire-flt: hue-rotate(-118deg) saturate(1.25) brightness(1.02);
+}
+html.wh-theme-chaos.wh-accent-nurgle   { --hw-wire-flt: hue-rotate(-42deg) saturate(1.05) brightness(1.02); }
+html.wh-theme-chaos.wh-accent-tzeentch { --hw-wire-flt: hue-rotate(62deg) saturate(1.2) brightness(1.08); }
+html.wh-theme-chaos.wh-accent-slaanesh { --hw-wire-flt: hue-rotate(155deg) saturate(1.2) brightness(1.04); }
+html.wh-theme-chaos.wh-accent-undivided { --hw-wire-flt: hue-rotate(-88deg) saturate(0.85) brightness(1.04); }
+
+html.wh-theme-night {
+  --hw-crt:      #8fc4ff;
+  --hw-crt-hi:   #e3f1ff;
+  --hw-crt-dim:  #8d9dc0;
+  --hw-crt-glow: rgba(143, 196, 255, 0.42);
+  --hw-crt-bg:   rgba(16, 30, 64, 0.48);
+  --hw-wire-flt: hue-rotate(74deg) saturate(1.08) brightness(1.08);
+}
+
+/* Режим «Янтарный логис» — тёплый логис-люминофор Адептус Механикус */
+html.wh-mode-amber {
+  --hw-crt:      #ffb845;
+  --hw-crt-hi:   #ffecc2;
+  --hw-crt-dim:  #c99c58;
+  --hw-crt-glow: rgba(255, 184, 69, 0.44);
+  --hw-crt-bg:   rgba(46, 30, 8, 0.44);
+  --hw-wire-flt: hue-rotate(-96deg) saturate(1.35) brightness(1.12);
+  --rt-acc:      #ffb845;
+  --rt-acc-hi:   #ffecc2;
+  --rt-acc-glow: rgba(255, 184, 69, 0.4);
+}
+html.wh-mode-amber .application.wh-cog.wh-cog > .window-content {
+  background:
+    radial-gradient(ellipse at 24% 0%, rgba(255, 184, 69, 0.10), transparent 52%),
+    linear-gradient(180deg, #17120a 0%, #100c06 50%, #080603 100%) !important;
+}
+html.wh-mode-amber .wh-cog .stx-total,
+html.wh-mode-amber .wh-cog .cbx-loc b {
+  color: #ffecc2 !important;
+  text-shadow: 0 0 10px rgba(255, 184, 69, 0.55), 0 2px 3px #000 !important;
+}
+
+/* Режим «Высокий контраст» — максимальная читаемость всех цифр и подписей */
+html.wh-mode-contrast {
+  --hw-crt:      #ffffff;
+  --hw-crt-hi:   #ffffff;
+  --hw-crt-dim:  #d5dce2;
+  --hw-crt-glow: rgba(255, 255, 255, 0.25);
+  --hw-crt-bg:   #050608;
+  --hw-wire-flt: grayscale(1) contrast(1.45) brightness(1.22);
+  --rt-shell-0:  #020304;
+  --rt-shell-1:  #07090b;
+  --rt-shell-2:  #0f1216;
+  --rt-well:     #010203;
+  --rt-plate:    #090b0e;
+  --rt-plate-2:  #12161b;
+  --rt-rim:      #e5c678;
+  --rt-rim-hi:   #fff1c2;
+  --rt-line:     rgba(232, 202, 130, 0.62);
+  --rt-title:    #ffffff;
+  --rt-bone:     #f5f7fa;
+  --rt-muted:    #c9d1d9;
+}
+html.wh-mode-contrast .application.wh-cog.wh-cog > .window-content::after,
+html.wh-mode-contrast .application.wh-cog.wh-cog > .window-content::before {
+  display: none !important;
+}
+
+/* ── 2. Промышленный корпус когитатора: текстура, скобы, кабельные вводы, шестерня ── */
+.application.wh-cog.wh-cog {
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, var(--rt-shell-2) 92%, transparent), color-mix(in srgb, var(--rt-shell-0) 96%, transparent)),
+    url("../../assets/cogitator/metal-grain.webp");
+  background-size: auto, 280px 280px;
+}
+/* Минимальные размеры листов через CSS-переменные, чтобы не мешать сворачиванию/закрытию V2 */
+.application.warhammer-dbc:not(.minimizing):not(.minimized):not(.maximizing) {
+  min-width: var(--wh-min-w, 0px);
+  min-height: var(--wh-min-h, 0px);
+}
+
+/* Угловые скобы (выходят на 7px за край корпуса, pointer-events: none) */
+.application.wh-cog.wh-cog .whc-bezel {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  z-index: 64;
+  background: url("../../assets/cogitator/bezel-corner.svg") center / contain no-repeat;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+}
+.application.wh-cog.wh-cog .whc-bezel.tl { left: -7px; top: -7px; }
+.application.wh-cog.wh-cog .whc-bezel.tr { right: -7px; top: -7px; transform: scaleX(-1); }
+.application.wh-cog.wh-cog .whc-bezel.bl { left: -7px; bottom: -7px; transform: scaleY(-1); }
+.application.wh-cog.wh-cog .whc-bezel.br { right: -7px; bottom: -7px; transform: scale(-1); opacity: 0.78; }
+
+html.wh-theme-chaos .application.wh-cog.wh-cog .whc-bezel {
+  filter: sepia(0.35) hue-rotate(-24deg) saturate(1.15) brightness(0.88) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
+}
+html.wh-theme-night .application.wh-cog.wh-cog .whc-bezel {
+  filter: saturate(0.28) brightness(1.05) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
+}
+
+/* Кабельные вводы на левом и правом бортах корпуса */
+.application.wh-cog.wh-cog .whc-gland {
+  position: absolute;
+  top: 52%;
+  width: 24px;
+  height: 60px;
+  margin-top: -30px;
+  pointer-events: none;
+  z-index: 59;
+  background: url("../../assets/cogitator/cable-gland.svg") center / contain no-repeat;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+}
+.application.wh-cog.wh-cog .whc-gland.l { left: -17px; }
+.application.wh-cog.wh-cog .whc-gland.r { right: -17px; transform: scaleX(-1); }
+html.wh-theme-night .application.wh-cog.wh-cog .whc-gland {
+  filter: saturate(0.25) brightness(1.06) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.9));
+}
+
+/* Выступающая шестерня и сургучная печать отключены по запросу (чистый контур корпуса) */
+.application.wh-cog.wh-cog .whc-cog-lug,
+.application.wh-cog.wh-cog .whc-seal {
+  display: none !important;
+}
+
+/* ── 3. Верхняя строка состояния терминала (ID, LINK, INTEGRITY, XP, Режим экрана) ── */
+.application.wh-cog.wh-cog > .whc-term-bar {
+  position: relative;
+  z-index: 4;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-height: 27px;
+  margin: 0 8px;
+  padding: 3px 9px;
+  border-bottom: 1px solid var(--rt-line);
+  border-left: 1px solid var(--rt-line);
+  border-right: 1px solid var(--rt-line);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 8%, transparent), transparent 40%, color-mix(in srgb, var(--rt-rim) 8%, transparent)),
+    linear-gradient(180deg, #111613, #070a08);
+  font-family: var(--wf-data, Consolas, monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--rt-bone);
+}
+html.wh-theme-chaos .application.wh-cog.wh-cog > .whc-term-bar {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--wt-acc, #e2412f) 12%, transparent), transparent 45%),
+    linear-gradient(180deg, #1a0b0a, #0b0404);
+}
+html.wh-theme-night .application.wh-cog.wh-cog > .whc-term-bar {
+  background:
+    linear-gradient(90deg, rgba(143, 196, 255, 0.1), transparent 45%),
+    linear-gradient(180deg, #0f1933, #060b18);
+}
+.application.wh-cog.wh-cog.minimized > .whc-term-bar { display: none; }
+
+.whc-term-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.whc-term-id i { font-style: normal; color: var(--rt-rim); }
+.whc-term-id b { color: var(--rt-title); font-weight: 700; }
+
+.whc-term-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hw-crt) 36%, transparent);
+  background: color-mix(in srgb, var(--hw-crt) 9%, #040706);
+  color: var(--hw-crt-hi);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.whc-led-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hw-crt);
+  box-shadow: 0 0 6px var(--hw-crt);
+  flex: 0 0 auto;
+}
+.whc-term-pill.is-int.is-warning {
+  border-color: rgba(255, 184, 69, 0.68);
+  background: rgba(255, 160, 38, 0.16);
+  color: #ffe1a3;
+}
+.whc-term-pill.is-int.is-warning .whc-led-dot {
+  background: #ffb845;
+  box-shadow: 0 0 7px #ffb845;
+}
+.whc-term-pill.is-int.is-critical {
+  border-color: rgba(255, 82, 72, 0.85);
+  background: rgba(190, 26, 22, 0.34);
+  color: #ffd0cc;
+  animation: whcCritPulse 1.4s ease-in-out infinite;
+}
+.whc-term-pill.is-int.is-critical .whc-led-dot {
+  background: #ff4c40;
+  box-shadow: 0 0 8px #ff4c40;
+}
+.whc-term-pill.is-warp {
+  border-color: rgba(188, 118, 255, 0.62);
+  background: rgba(122, 54, 186, 0.22);
+  color: #ecd8ff;
+}
+.whc-term-pill.is-warp .whc-led-dot {
+  background: #c78aff;
+  box-shadow: 0 0 7px #c78aff;
+}
+.whc-term-spacer { flex: 1 1 auto; }
+
+/* Кнопка-счётчик Опыта в верхней планке терминала */
+.whc-term-xp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  border-radius: 2px;
+  border: 1px solid var(--rt-rim);
+  background: linear-gradient(180deg, rgba(232, 202, 130, 0.18), rgba(16, 12, 6, 0.85));
+  color: var(--rt-title);
+  font-family: var(--wf-data, Consolas, monospace);
+  font-size: 10.5px;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+.whc-term-xp .whc-tk { color: var(--rt-rim-hi); font-weight: 700; }
+.whc-term-xp b { color: var(--hw-crt-hi); font-weight: 700; }
+.whc-term-xp small { color: var(--rt-muted); font-size: 9.5px; }
+.whc-term-xp:hover {
+  border-color: var(--rt-rim-hi);
+  box-shadow: 0 0 10px var(--hw-crt-glow);
+}
+
+/* Трёхпозиционный аппаратный переключатель режима экрана */
+.whc-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px;
+  border-radius: 2px;
+  border: 1px solid var(--rt-line);
+  background: rgba(0, 0, 0, 0.65);
+  gap: 2px;
+}
+.whc-mode-btn {
+  height: 18px;
+  min-height: 0;
+  width: auto;
+  margin: 0;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 1px;
+  background: transparent;
+  color: var(--rt-muted);
+  font-family: var(--wf-label, sans-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.12s, background 0.12s, border-color 0.12s;
+}
+.whc-mode-btn:hover { color: var(--rt-title); }
+.whc-mode-btn.is-on {
+  border-color: var(--hw-crt);
+  background: color-mix(in srgb, var(--hw-crt) 22%, #070b09);
+  color: var(--hw-crt-hi);
+  box-shadow: inset 0 0 6px var(--hw-crt-glow);
+}
+
+/* Сдвигаем внутренний экран вплотную под строку терминала */
+.application.wh-cog.wh-cog:has(> .whc-term-bar) > .window-content {
+  margin-top: 4px;
+}
+
+/* ── 4. Физические модульные вкладки / селекторы каналов (01 // ..., 02 // ...) ── */
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) {
+  grid-template-columns: 188px minmax(0, 1fr);
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs {
+  counter-reset: tabch;
+  padding: 8px 6px 10px 6px;
+  gap: 4px;
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item {
+  counter-increment: tabch;
+  position: relative;
+  min-height: 36px;
+  padding: 0 10px 0 10px !important;
+  gap: 6px;
+  border: 1px solid var(--rt-line);
+  border-right: 2px solid var(--rt-rim-lo);
+  border-radius: 3px 0 0 3px;
+  background:
+    linear-gradient(180deg, rgba(255, 238, 190, 0.07), transparent 45%),
+    linear-gradient(90deg, var(--rt-plate-2), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.12), 0 2px 5px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item::before {
+  content: counter(tabch, decimal-leading-zero) " //";
+  flex: 0 0 auto;
+  font-family: var(--wf-data, Consolas, monospace);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--rt-rim);
+  opacity: 0.85;
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item:hover {
+  transform: translateX(2px);
+  border-color: var(--rt-rim-hi);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 210, 0.22), 0 0 10px var(--hw-crt-glow);
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active {
+  border-color: var(--hw-crt);
+  border-right-color: transparent;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 22%, var(--rt-plate-2)), var(--rt-plate) 78%);
+  box-shadow: inset 3px 0 0 var(--hw-crt), inset 0 1px 0 rgba(255, 246, 214, 0.24), 0 0 12px var(--hw-crt-glow);
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active::before {
+  color: var(--hw-crt-hi);
+  opacity: 1;
+}
+.wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active::after {
+  width: 6px;
+  height: 6px;
+  background: var(--hw-crt);
+  box-shadow: 0 0 8px var(--hw-crt);
+}
+@container (max-width: 860px) {
+  .wh-cog.wh-cog.wh-holo .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item::before {
+    display: none;
+  }
+}
+
+/* ── 5. Этап 3: Тактильные аппаратные элементы управления ── */
+/* 5a. Капсулы / предохранители Очков Судьбы (активная светится / израсходованная OFFLINE) */
+.wh-cog .cg-fuses.cg-candles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.wh-cog .cg-fuse.cg-candle {
+  position: relative;
+  width: 14px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid var(--rt-rim);
+  background: linear-gradient(180deg, #2a2216 0%, #090c0a 22%, #050706 78%, #2a2216 100%);
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.9), 0 1px 2px #000;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.wh-cog .cg-fuse.cg-candle::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 4px;
+  bottom: 4px;
+  transform: none !important;
+  border-radius: 1.5px;
+  background: repeating-linear-gradient(-45deg, rgba(255, 90, 77, 0.25) 0 2px, rgba(0, 0, 0, 0.7) 2px 4px);
+  opacity: 0.75;
+  animation: none !important;
+  filter: none !important;
+}
+.wh-cog .cg-fuse.cg-candle.is-spent::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  top: 50%;
+  height: 1px;
+  background: rgba(255, 92, 80, 0.65);
+  transform: rotate(-32deg);
+}
+.wh-cog .cg-fuse.cg-candle.on {
+  border-color: var(--hw-crt);
+  box-shadow: 0 0 8px var(--hw-crt-glow), inset 0 0 6px var(--hw-crt-glow);
+}
+.wh-cog .cg-fuse.cg-candle.on::before {
+  background: linear-gradient(180deg, #ffffff 0%, var(--hw-crt-hi) 26%, var(--hw-crt) 78%, var(--rt-rim-hi) 100%);
+  opacity: 1;
+  box-shadow: 0 0 8px var(--hw-crt);
+}
+.wh-cog .cg-fuse.cg-candle:hover { transform: translateY(-1px); border-color: var(--rt-rim-hi); }
+
+/* 5b. Плашки характеристик — утопленные цифровые индикаторы (как на референсе) */
+.wh-cog .stx-total {
+  display: inline-block;
+  min-width: 54px;
+  margin: 2px 0;
+  padding: 2px 6px;
+  text-align: center;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hw-crt) 28%, rgba(0, 0, 0, 0.8));
+  background: linear-gradient(180deg, #030605, #08110d);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.92), inset 0 0 10px color-mix(in srgb, var(--hw-crt) 10%, transparent);
+  color: var(--hw-crt-hi) !important;
+  text-shadow: 0 0 10px var(--hw-crt-glow), 0 1px 2px #000 !important;
+}
+.wh-cog .stx-char.is-debuffed .stx-total {
+  border-color: rgba(255, 86, 74, 0.72);
+  background: linear-gradient(180deg, #160504, #260a08);
+  color: #ffb2aa !important;
+  text-shadow: 0 0 10px rgba(255, 86, 74, 0.7) !important;
+}
+
+/* 5c. Уровни навыков (.stx-pips) оставлены в оригинальном виде — ромбики из styles/cog/cog-stats.css */
+
+/* 5d. Физические тумблеры и клавиши состояний (ON / STANDBY) */
+.wh-cog.wh-cog .cbx .cbx-stance {
+  position: relative;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 6px 4px;
+  border: 1px solid var(--rt-line);
+  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.14), 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.wh-cog.wh-cog .cbx .cbx-stance::after {
+  content: "STANDBY";
+  font: 700 8px/1 var(--wf-data, monospace);
+  letter-spacing: 0.1em;
+  color: var(--rt-muted);
+  opacity: 0.68;
+}
+.wh-cog.wh-cog .cbx .cbx-stance.stance-active {
+  border-color: var(--hw-crt) !important;
+  box-shadow: inset 0 0 12px var(--hw-crt-glow), 0 0 10px var(--hw-crt-glow) !important;
+}
+.wh-cog.wh-cog .cbx .cbx-stance.stance-active::after {
+  content: "● ON";
+  color: var(--hw-crt-hi);
+  opacity: 1;
+}
+
+.wh-cog .bcx-cond {
+  position: relative;
+  border: 1px solid var(--rt-line);
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+}
+.wh-cog .bcx-cond::after {
+  content: "STBY";
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  font: 700 8px/1 var(--wf-data, monospace);
+  letter-spacing: 0.08em;
+  color: var(--rt-muted);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.wh-cog .bcx-cond.is-on::after {
+  content: "● ON";
+  color: var(--cond-color, var(--hw-crt-hi));
+  opacity: 1;
+}
+
+/* ── 6. Тактическая схема зон поражения (hit-matrix) и оружейные ячейки ── */
+.wh-cog .cbx-summary {
+  display: grid;
+  grid-template-columns: minmax(192px, 1fr) minmax(356px, 2.05fr) minmax(168px, 0.9fr) !important;
+  grid-template-rows: auto auto;
+  gap: 8px;
+  align-items: stretch;
+}
+.wh-cog .cbx-wounds { grid-column: 1; grid-row: 1; }
+.wh-cog .cbx-move   { grid-column: 1; grid-row: 2; }
+.wh-cog .cbx-armor  { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; }
+.wh-cog .cbx-def    {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 7px;
+  border-color: var(--rt-rim) !important;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well)) !important;
+}
+.wh-cog .cbx-def > .cbx-card-h {
+  padding-bottom: 5px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--rt-line);
+}
+.wh-cog .cbx-def-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wh-cog .cbx-def .cbx-react {
+  height: auto;
+  min-height: 40px;
+  padding: 5px 6px 5px 8px;
+  gap: 8px;
+  border: 1px solid var(--rt-rim) !important;
+  border-left: 3px solid var(--hw-crt) !important;
+  border-radius: 3px;
+  background:
+    linear-gradient(95deg, color-mix(in srgb, var(--hw-crt) 12%, transparent), transparent 55%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.14), 0 3px 8px rgba(0, 0, 0, 0.55);
+  color: var(--rt-title) !important;
+}
+.wh-cog .cbx-def .cbx-react:hover {
+  border-color: var(--hw-crt) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.2), 0 0 12px var(--hw-crt-glow) !important;
+}
+.wh-cog .cbx-def .cbx-r-ico {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--rt-line);
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--hw-crt);
+}
+.wh-cog .cbx-def .cbx-r-ico i { color: inherit; width: 14px; height: 14px; font-size: 13px; }
+.wh-cog .cbx-def .cbx-r-tx {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+.wh-cog .cbx-def .cbx-r-tx strong {
+  font: 700 11.5px/1.15 var(--wf-label, sans-serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rt-title);
+}
+.wh-cog .cbx-def .cbx-r-tx small {
+  font: 500 9px/1.1 var(--wf-data, monospace);
+  letter-spacing: 0.04em;
+  color: var(--rt-muted);
+}
+.wh-cog .cbx-def .cbx-r-val {
+  min-width: 34px;
+  padding: 3px 5px;
+  text-align: center;
+  border: 1px solid color-mix(in srgb, var(--hw-crt) 42%, var(--rt-line));
+  border-radius: 2px;
+  background: rgba(3, 8, 6, 0.85);
+  font: 700 16px/1 var(--wf-data, monospace) !important;
+  color: var(--hw-crt-hi) !important;
+  text-shadow: 0 0 8px var(--hw-crt-glow) !important;
+}
+.wh-cog .cbx-def-status {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--rt-line);
+}
+.wh-cog .cbx-def-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.wh-cog .cbx-def-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 4px;
+  border: 1px solid var(--rt-line);
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.42);
+}
+.wh-cog .cbx-def-kpi span {
+  font: 600 8px/1 var(--wf-data, monospace);
+  letter-spacing: 0.08em;
+  color: var(--rt-muted);
+}
+.wh-cog .cbx-def-kpi b {
+  margin-top: 2px;
+  font: 700 13.5px/1.1 var(--wf-data, monospace);
+  color: var(--rt-title);
+}
+.wh-cog .cbx-def-stance {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--rt-line);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+  color: var(--rt-bone);
+  cursor: pointer;
+}
+.wh-cog .cbx-def-stance:hover {
+  border-color: var(--rt-rim-hi);
+  color: var(--rt-title);
+}
+.wh-cog .cbx-def-stance span {
+  font: 600 8.5px/1 var(--wf-data, monospace);
+  letter-spacing: 0.08em;
+  color: var(--rt-muted);
+}
+.wh-cog .cbx-def-stance b {
+  margin-left: auto;
+  font: 700 10.5px/1 var(--wf-label, sans-serif);
+  letter-spacing: 0.04em;
+  color: var(--rt-rim-hi);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wh-cog .cbx-def-stance i { font-size: 9px; color: var(--rt-muted); }
+.wh-cog .cbx-def-flag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 1px solid var(--rt-line);
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.46);
+  font: 700 8.5px/1.1 var(--wf-data, monospace);
+  letter-spacing: 0.07em;
+  color: var(--hw-crt-dim);
+}
+.wh-cog .cbx-def-flag.is-shield {
+  border-color: var(--hw-crt);
+  background: color-mix(in srgb, var(--hw-crt) 14%, #050a07);
+  color: var(--hw-crt-hi);
+  box-shadow: inset 0 0 8px var(--hw-crt-glow);
+}
+.wh-cog .cbx-def-flag.is-crit {
+  border-color: #e04238;
+  background: rgba(140, 18, 18, 0.34);
+  color: #ffb8b0;
+}
+
+@container (max-width: 840px) {
+  .wh-cog .cbx-summary { grid-template-columns: 1fr 1fr !important; grid-template-rows: auto; }
+  .wh-cog .cbx-wounds { grid-column: 1; grid-row: auto; }
+  .wh-cog .cbx-def    { grid-column: 2; grid-row: auto; }
+  .wh-cog .cbx-armor  { grid-column: 1 / -1; grid-row: auto; }
+  .wh-cog .cbx-move   { grid-column: 1 / -1; grid-row: auto; }
+}
+
+.wh-cog .cbx-hit-matrix {
+  border-color: var(--rt-rim) !important;
+  background:
+    radial-gradient(ellipse at 50% 45%, var(--hw-crt-bg), transparent 72%),
+    linear-gradient(180deg, var(--rt-plate), var(--rt-well)) !important;
+}
+.wh-cog .cbx-matrix-wrap {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(82px, 0.92fr) minmax(132px, 1.25fr) minmax(82px, 0.92fr);
+  gap: 6px;
+  align-items: center;
+  min-height: 178px;
+}
+.wh-cog .cbx-matrix-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.wh-cog .cbx-hit-matrix .cbx-loc {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: baseline;
+  gap: 0 4px;
+  padding: 4px 6px;
+  border: 1px solid color-mix(in srgb, var(--hw-crt) 34%, var(--rt-line));
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(6, 14, 10, 0.88), rgba(2, 6, 4, 0.96));
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72);
+  text-align: left;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+.wh-cog .cbx-hit-matrix .cbx-loc:hover {
+  border-color: var(--hw-crt);
+  box-shadow: 0 0 10px var(--hw-crt-glow), inset 0 0 8px var(--hw-crt-glow);
+}
+.wh-cog .cbx-loc-rng {
+  grid-column: 1;
+  grid-row: 1;
+  font: 700 8.5px/1 var(--wf-data, monospace);
+  color: var(--rt-rim-hi);
+  letter-spacing: 0.05em;
+}
+.wh-cog .cbx-hit-matrix .cbx-loc-k {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 10px;
+  color: var(--rt-bone);
+}
+.wh-cog .cbx-hit-matrix .cbx-loc b {
+  grid-column: 2;
+  grid-row: 1;
+  font: 700 17px/1 var(--wf-data, monospace);
+  color: var(--hw-crt-hi);
+  text-shadow: 0 0 8px var(--hw-crt-glow);
+}
+.wh-cog .cbx-hit-matrix .cbx-loc small {
+  grid-column: 2;
+  grid-row: 2;
+  font: 600 9px/1 var(--wf-data, monospace);
+  color: var(--hw-crt-dim);
+  text-align: right;
+}
+
+.wh-cog .cbx-matrix-scan {
+  position: relative;
+  height: 176px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hw-crt) 35%, transparent);
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--hw-crt) 7%, transparent) 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 7%, transparent) 0 1px, transparent 1px 16px),
+    radial-gradient(ellipse at 50% 48%, var(--hw-crt-bg), #030706 78%);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.wh-cog .cbx-matrix-wire {
+  position: relative;
+  z-index: 1;
+  height: 94%;
+  width: auto;
+  max-width: 94%;
+  object-fit: contain;
+  border: 0;
+  mix-blend-mode: screen;
+  filter: var(--hw-wire-flt) drop-shadow(0 0 8px var(--hw-crt-glow));
+}
+.wh-cog .cbx-matrix-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 0;
+  opacity: 0.24;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.wh-cog .cbx-matrix-code {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--hw-crt) 55%, transparent);
+  background: rgba(3, 8, 6, 0.86);
+  font: 700 8.5px/1.15 var(--wf-data, monospace);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--hw-crt-hi);
+  pointer-events: none;
+  text-shadow: 0 0 6px var(--hw-crt-glow);
+}
+
+.wh-cog .cbx-integrity-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--rt-line);
+  background: rgba(0, 0, 0, 0.48);
+  font: 600 9.5px/1 var(--wf-data, monospace);
+  letter-spacing: 0.08em;
+  color: var(--rt-muted);
+}
+.wh-cog .cbx-integrity-strip b { color: var(--hw-crt-hi); }
+
+/* Оружейные ячейки терминала (кованая рамка с заклёпками, как OMNISSIAH'S WRATH на референсе) */
+.wh-cog .wpx-list { counter-reset: wpnslot; }
+.wh-cog .wpx-card {
+  counter-increment: wpnslot;
+  position: relative;
+  border: 1px solid var(--rt-rim) !important;
+  border-left: 3px solid var(--wc, var(--rt-rim-hi)) !important;
+  border-radius: 3px;
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--wc, var(--rt-rim)) 11%, transparent), transparent 44%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.16), 0 4px 12px rgba(0, 0, 0, 0.62) !important;
+  padding: 8px 10px 8px 10px;
+}
+.wh-cog .wpx-card::before {
+  content: "WPN-0" counter(wpnslot);
+  position: absolute;
+  top: -7px;
+  right: 10px;
+  padding: 1px 6px;
+  border: 1px solid var(--rt-rim);
+  background: var(--rt-shell-0);
+  font: 700 8.5px/1 var(--wf-data, monospace);
+  letter-spacing: 0.1em;
+  color: var(--rt-rim-hi);
+}
+.wh-cog .wpx-card .wpx-ru { color: var(--rt-title) !important; }
+.wh-cog .wpx-card .wpx-atk {
+  border-color: var(--rt-rim-hi) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wc, var(--rt-rim)) 35%, #24190c), #120c05) !important;
+  color: var(--rt-title) !important;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.wh-cog .wpx-card .wpx-atk:hover:not(:disabled) {
+  box-shadow: 0 0 12px var(--hw-crt-glow) !important;
+  border-color: var(--hw-crt) !important;
+}
+
+/* ── 7. Реактивное поведение терминала (Раны / Порча / Вкладка Пси-Варпа) ── */
+@keyframes whcCritPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 76, 64, 0.45); opacity: 1; }
+  50%      { box-shadow: 0 0 10px 1px rgba(255, 76, 64, 0.72); opacity: 0.86; }
+}
+
+/* Предупреждение о целостности */
+.application.wh-cog[data-integrity="warning"] {
+  box-shadow:
+    0 0 0 1px #e09c38,
+    0 0 0 2px #050504,
+    0 14px 36px rgba(0, 0, 0, 0.84),
+    0 0 18px -4px rgba(255, 168, 52, 0.35);
+}
+
+/* Критическая целостность (Раны ≤ 25% или Крит > 0) */
+.application.wh-cog[data-integrity="critical"] {
+  box-shadow:
+    0 0 0 1px #e04238,
+    0 0 0 2px #050504,
+    0 14px 38px rgba(0, 0, 0, 0.88),
+    0 0 26px -4px rgba(255, 68, 58, 0.52);
+}
+.application.wh-cog[data-integrity="critical"] > .whc-term-bar {
+  border-bottom-color: rgba(255, 82, 72, 0.72);
+  background:
+    linear-gradient(90deg, rgba(195, 28, 22, 0.28), transparent 55%),
+    linear-gradient(180deg, #1a0909, #090303);
+}
+.application.wh-cog[data-integrity="critical"] .cbx-hit-matrix {
+  border-color: rgba(255, 82, 72, 0.78) !important;
+}
+
+/* Варп-дрейф (Порча / Безумие ≥ 15 / 40 / 70): сдержанное смещение акцентов без потери читаемости */
+.application.wh-cog[data-warp-drift="high"] > .whc-term-bar,
+.application.wh-cog[data-warp-drift="critical"] > .whc-term-bar {
+  background:
+    linear-gradient(90deg, rgba(152, 78, 240, 0.18), rgba(40, 185, 130, 0.08) 48%, rgba(152, 78, 240, 0.14)),
+    linear-gradient(180deg, #140e1c, #08060c);
+}
+.application.wh-cog[data-warp-drift="high"] > .whc-term-bar:hover .whc-term-id b,
+.application.wh-cog[data-warp-drift="critical"] > .whc-term-bar:hover .whc-term-id b {
+  text-shadow: -1px 0 rgba(196, 118, 255, 0.8), 1px 0 rgba(78, 255, 178, 0.75);
+}
+
+/* Переход на вкладку Психосил / Одержимости / Варпа — плавный эфирный акцент */
+.application.wh-cog.whc-warp-channel {
+  --hw-crt:      #c68cff;
+  --hw-crt-hi:   #f1e2ff;
+  --hw-crt-dim:  #ae91cc;
+  --hw-crt-glow: rgba(198, 140, 255, 0.42);
+  --hw-crt-bg:   rgba(56, 24, 96, 0.42);
+}
+
+/* ── 8. Этап 4: Мастер создания (Живая телеметрия + Био-скан + 3D Таро + штамп фиксации) ── */
+.wh-cgn.wh-cog.wh-holo .cg-root {
+  grid-template-columns: 224px minmax(0, 1fr) 224px;
+}
+.wh-cgn.wh-cog.wh-holo .cg-step .cg-step-code {
+  display: block;
+  font: 700 8.5px/1 var(--wf-data, monospace);
+  font-style: normal;
+  letter-spacing: 0.14em;
+  color: var(--rt-muted);
+  margin-bottom: 1px;
+}
+.wh-cgn.wh-cog.wh-holo .cg-step.cur .cg-step-code {
+  color: var(--hw-crt-hi);
+  text-shadow: 0 0 6px var(--hw-crt-glow);
+}
+.wh-cgn.wh-cog.wh-holo .cg-step.done .cg-step-code {
+  color: var(--rt-rim-hi);
+}
+.wh-cgn.wh-cog.wh-holo .cg-card.on::after {
+  content: "ЗАФИКС.";
+  width: auto;
+  height: auto;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font: 700 8.5px/1 var(--wf-data, monospace);
+  letter-spacing: 0.08em;
+  background: linear-gradient(180deg, var(--rt-rim-hi), var(--rt-rim));
+  color: #161006;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+
+/* Живой голографический био-скан субъекта в правой телеметрии */
+.wh-cgn .cgt-scan {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 112px;
+  padding: 5px 6px 19px;
+  border: 1px solid color-mix(in srgb, var(--hw-crt) 45%, var(--rt-rim));
+  border-radius: 3px;
+  background:
+    radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--hw-crt) 14%, transparent), rgba(3, 8, 6, 0.94) 72%),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px),
+    #030806;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.85), inset 0 0 8px var(--hw-crt-glow);
+  overflow: hidden;
+}
+.wh-cgn .cgt-scan-wire {
+  display: block;
+  height: 86px;
+  max-height: 100%;
+  width: auto;
+  max-width: 92%;
+  object-fit: contain;
+  border: 0;
+  mix-blend-mode: screen;
+  filter: var(--hw-wire-flt) drop-shadow(0 0 6px var(--hw-crt-glow));
+}
+.wh-cgn .cgt-scan-code {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--hw-crt) 48%, transparent);
+  background: rgba(3, 8, 6, 0.88);
+  font: 700 8px/1.1 var(--wf-data, monospace);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--hw-crt-hi);
+}
+
+/* Правая закреплённая панель живой телеметрии субъекта */
+.wh-cgn.wh-cog.wh-holo .cg-telem {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 11px;
+  border-left: 1px solid var(--rt-rim);
+  background: linear-gradient(180deg, var(--rt-well), var(--rt-shell-0));
+  box-shadow: inset 6px 0 16px rgba(0, 0, 0, 0.45);
+}
+.wh-cgn .cgt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rt-line);
+  font: 700 10px/1 var(--wf-data, monospace);
+  letter-spacing: 0.14em;
+  color: var(--rt-rim-hi);
+}
+.wh-cgn .cgt-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hw-crt);
+  box-shadow: 0 0 8px var(--hw-crt);
+}
+.wh-cgn .cgt-id {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 9px;
+  border: 1px solid var(--rt-line);
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+}
+.wh-cgn .cgt-id b {
+  font: 700 14px/1.15 var(--wf-engrave, serif);
+  color: var(--rt-title);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wh-cgn .cgt-id small {
+  font-size: 11px;
+  color: var(--rt-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wh-cgn .cgt-align-pill {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--rt-line);
+  background: color-mix(in srgb, var(--hw-crt) 10%, #050806);
+  font: 700 9.5px/1.2 var(--wf-data, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--hw-crt-hi);
+}
+.wh-cgn .cgt-k {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+  font: 700 9.5px/1 var(--wf-data, monospace);
+  letter-spacing: 0.12em;
+  color: var(--rt-rim-hi);
+}
+.wh-cgn .cgt-k em { font-style: normal; color: var(--hw-crt-hi); }
+
+.wh-cgn .cgt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.wh-cgn .cgt-st {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 2px;
+  border: 1px solid var(--rt-line);
+  background: #040706;
+  font-family: var(--wf-data, monospace);
+}
+.wh-cgn .cgt-st.is-set {
+  border-color: var(--hw-crt);
+  box-shadow: inset 0 0 8px var(--hw-crt-glow);
+}
+.wh-cgn .cgt-st span { font-size: 9px; color: var(--rt-rim-hi); font-weight: 700; }
+.wh-cgn .cgt-st b { font-size: 15px; line-height: 1.1; color: var(--hw-crt-hi); }
+.wh-cgn .cgt-st em { font-style: normal; font-size: 8.5px; color: var(--rt-muted); }
+
+.wh-cgn .cgt-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.wh-cgn .cgt-metrics > div {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+  border: 1px solid var(--rt-line);
+  background: var(--rt-plate);
+}
+.wh-cgn .cgt-metrics span { font-size: 9.5px; color: var(--rt-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.wh-cgn .cgt-metrics b { font: 700 13px/1.2 var(--wf-data, monospace); color: var(--rt-title); }
+.wh-cgn .cgt-metrics > div.is-bad { border-color: #e04238; }
+.wh-cgn .cgt-metrics > div.is-bad b { color: #ff8e84; }
+
+/* Интерактивная 3D-карта Имперского Таро */
+.wh-cgn .cgt-tarot-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 184px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  perspective: 780px;
+  cursor: pointer;
+}
+.wh-cgn .cgt-tarot-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+.wh-cgn .cgt-tarot-card.is-decoded .cgt-tarot-inner {
+  transform: rotateY(180deg);
+}
+.wh-cgn .cgt-tarot-back,
+.wh-cgn .cgt-tarot-front {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 4px;
+  border: 1px solid var(--rt-rim);
+  overflow: hidden;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.78);
+}
+.wh-cgn .cgt-tarot-back img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 0;
+}
+.wh-cgn .cgt-tarot-cta {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  padding: 4px 6px;
+  text-align: center;
+  border: 1px solid var(--rt-rim-hi);
+  background: rgba(8, 10, 9, 0.88);
+  color: var(--rt-title);
+  font: 700 10px/1 var(--wf-data, monospace);
+  letter-spacing: 0.14em;
+}
+.wh-cgn .cgt-tarot-front {
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 10px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 20%, color-mix(in srgb, var(--rt-rim) 24%, transparent), transparent 64%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+}
+.wh-cgn .cgt-tarot-cipher {
+  position: absolute;
+  inset: 4px;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  object-fit: contain;
+  border: 0;
+  opacity: 0.16;
+  pointer-events: none;
+  z-index: 0;
+}
+.wh-cgn .cgt-tarot-front > :not(.cgt-tarot-cipher) {
+  position: relative;
+  z-index: 1;
+}
+.wh-cgn .cgt-tf-num {
+  padding: 2px 10px;
+  border: 1px solid var(--rt-rim);
+  font: 700 13px/1 var(--wf-engrave, serif);
+  color: var(--rt-rim-hi);
+  letter-spacing: 0.14em;
+}
+.wh-cgn .cgt-tarot-front b {
+  font: 700 14.5px/1.15 var(--wf-engrave, serif);
+  color: var(--rt-title);
+}
+.wh-cgn .cgt-tarot-front p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.38;
+  color: var(--rt-bone);
+}
+.wh-cgn .cgt-tarot-front small {
+  margin-top: auto;
+  font: 600 9.5px/1 var(--wf-data, monospace);
+  color: var(--hw-crt-hi);
+}
+
+@media (max-width: 1080px) {
+  .wh-cgn.wh-cog.wh-holo .cg-root { grid-template-columns: 204px minmax(0, 1fr); }
+  .wh-cgn.wh-cog.wh-holo .cg-telem { display: none; }
+}
+
+/* ── 9. Карточки чата как телеметрические распечатки когитатора ── */
+#chat .chat-log .chat-message .wh-roll-result,
+#chat-notifications .chat-message .wh-roll-result {
+  position: relative;
+  border: 1px solid var(--rt-line) !important;
+  border-top: 2px solid var(--rt-rim) !important;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.015) 0 1px, transparent 1px 18px),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi) 18%, transparent), 0 3px 10px rgba(0, 0, 0, 0.55) !important;
+}
+.chat-message .wh-roll-result.cc .cc-dice {
+  border-color: var(--rt-rim) !important;
+  border-left: 3px solid var(--wh-ok, var(--hw-crt)) !important;
+  background: var(--rt-well, var(--u-bg)) !important;
+  font-variant-numeric: tabular-nums;
+}
+.chat-message .wh-roll-result.cc .cc-res.is-fail .cc-dice {
+  border-color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 55%, var(--rt-line)) !important;
+  border-left-color: var(--wh-fail, #ff6b6b) !important;
+}
+.chat-message .wh-roll-result.cc .cc-res.is-crit .cc-dice {
+  border-color: color-mix(in srgb, var(--wh-crit, #ffd978) 72%, var(--rt-rim)) !important;
+  border-left-color: var(--wh-crit, #ffd978) !important;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--wh-crit, #ffd978) 18%, transparent);
+}
+.chat-message .wh-roll-result.cc .cc-res.is-fumble .cc-dice {
+  border-color: color-mix(in srgb, var(--wh-fumble, #ff3e4d) 78%, var(--rt-line)) !important;
+  border-left-color: var(--wh-fumble, #ff3e4d) !important;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--wh-fumble, #ff3e4d) 20%, transparent);
+}
+.chat-message .wh-roll-result.cc .cc-acts > button {
+  min-height: 24px;
+  border: 1px solid var(--rt-rim) !important;
+  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  color: var(--rt-title) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi) 18%, transparent);
+}
+.chat-message .wh-roll-result.cc .cc-acts > button.wh-auto-resolve-btn {
+  border-color: var(--hw-crt) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hw-crt) 22%, var(--rt-plate-2)), color-mix(in srgb, var(--hw-crt) 10%, var(--rt-well))) !important;
+  color: var(--hw-crt-hi) !important;
+}
+.chat-message .wh-roll-result.cc .cc-acts > button:is(.wh-dodge-btn, .wh-parry-btn, .wh-swerve-btn) {
+  border-color: color-mix(in srgb, var(--rt-rim-hi) 75%, var(--hw-crt)) !important;
+}
+.chat-message .wh-roll-result.cc .cc-acts > button:is(.wh-soulburn-btn, .wh-susan-btn, .wh-mockery-btn) {
+  border-color: color-mix(in srgb, var(--wh-fail, #ff6b6b) 65%, var(--rt-rim)) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wh-fail, #ff6b6b) 18%, var(--rt-plate-2)), var(--rt-well)) !important;
+  color: #ffd0ca !important;
+}
+.chat-message .wh-roll-result.cc .cc-acts > button:is(.wh-dodge-disabled, :disabled) {
+  opacity: 0.44 !important;
+  border-color: var(--rt-line) !important;
+  color: var(--rt-muted) !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+}
+.chat-message .wh-roll-result.cc .cc-acts > button:hover:not(:disabled):not(.wh-dodge-disabled) {
+  border-color: var(--hw-crt) !important;
+  box-shadow: 0 0 8px var(--hw-crt-glow) !important;
+}
+
+/* ── 10. Экран паузы оставлен в оригинальном виде (styles/themes/ui.css) ── */
+
+/* ── 11. Глобальные акценты Foundry: фокус и скроллбары в металле/люминофоре ── */
+.warhammer-dbc :focus-visible,
+.wh-cog :focus-visible,
+#sidebar :focus-visible,
+#scene-controls :focus-visible {
+  outline: 1px solid var(--hw-crt) !important;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hw-crt) 28%, transparent);
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.42); }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--rt-rim), var(--rt-rim-lo));
+  border: 1px solid #090806;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--rt-rim-hi), var(--rt-rim));
+}
+
+/* ── 12. Этап 4–5: Нексус сцен, Карта сектора/систем, Крафт и Журналы/Корабли/Орды ── */
+
+/* 12a. Нексус сцен («Узел управления локациями / Матрица секторов») */
+:is(.app, .application).wh-sx-win {
+  border: 1px solid var(--rt-rim) !important;
+  box-shadow: 0 0 0 1px #060504, 0 18px 46px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 236, 188, 0.2) !important;
+}
+:is(.window-app, .application).wh-scene-nexus > .window-content {
+  background:
+    linear-gradient(180deg, rgba(10, 12, 11, 0.9), rgba(6, 7, 7, 0.96)),
+    url("../../assets/cogitator/metal-grain.webp") center / 380px repeat !important;
+}
+.wh-scene-nexus .wh-nx-status {
+  border-bottom: 1px solid var(--rt-rim);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 8%, transparent), transparent 46%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.14);
+}
+.wh-scene-nexus .wh-nx-here-lbl {
+  font-family: var(--wf-data, monospace);
+  color: var(--hw-crt-dim);
+}
+.wh-scene-nexus .wh-nx-group {
+  border: 1px solid var(--rt-line);
+  border-left: 3px solid var(--gc, var(--rt-rim-hi));
+  background: linear-gradient(180deg, rgba(16, 18, 16, 0.85), rgba(8, 10, 9, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.08), 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+.wh-scene-nexus .wh-nx-card {
+  border: 1px solid var(--rt-line);
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.1), 0 4px 12px rgba(0, 0, 0, 0.65);
+}
+.wh-scene-nexus .wh-nx-card:hover {
+  border-color: var(--hw-crt);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hw-crt) 45%, transparent), 0 6px 16px rgba(0, 0, 0, 0.72);
+}
+.wh-scene-nexus .wh-nx-card.here {
+  border-color: var(--hw-crt);
+  box-shadow: 0 0 0 1px var(--hw-crt), 0 0 16px var(--hw-crt-glow);
+}
+.wh-scene-nexus .wh-nx-b {
+  font-family: var(--wf-data, monospace);
+  letter-spacing: 0.08em;
+  border-radius: 2px;
+}
+.wh-scene-nexus .wh-nx-b.cur {
+  background: color-mix(in srgb, var(--hw-crt) 22%, #06140c);
+  border-color: var(--hw-crt);
+  color: var(--hw-crt-hi);
+  box-shadow: 0 0 8px var(--hw-crt-glow);
+}
+.wh-scene-nexus .wh-nx-b.act {
+  background: rgba(42, 28, 8, 0.9);
+  border-color: var(--rt-rim-hi);
+  color: var(--rt-title);
+}
+.wh-scene-nexus .wh-nx-b.shut {
+  background: rgba(58, 12, 14, 0.92);
+  border-color: #e04238;
+  color: #ffb8b2;
+}
+.wh-scene-nexus .wh-nx-veil {
+  font-family: var(--wf-data, monospace);
+  border-radius: 2px;
+}
+
+/* 12b. Карта галактики / сектора и Звёздные системы (Ауспик-навигатор + nav-grid.svg) */
+#wh-sector .sx-panel {
+  border: 2px solid var(--rt-rim);
+  border-top: 0;
+  background:
+    linear-gradient(180deg, rgba(10, 12, 11, 0.94), rgba(5, 7, 6, 0.98)),
+    url("../../assets/cogitator/metal-grain.webp") center / 380px repeat;
+  box-shadow: 0 18px 54px rgba(0, 0, 0, 0.92), inset 0 -1px 0 var(--rt-rim-hi);
+}
+#wh-sector .sx-handle {
+  border: 1px solid var(--rt-rim);
+  border-top: 0;
+  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-shell-0));
+  color: var(--rt-title);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.85), 0 0 10px var(--hw-crt-glow);
+}
+#wh-sector .sx-handle:hover {
+  border-color: var(--hw-crt);
+  color: var(--hw-crt-hi);
+}
+#wh-sector .sx-head {
+  border-bottom: 1px solid var(--rt-rim);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 8%, transparent), transparent 44%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+}
+#wh-sector .sx-mapwrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.24;
+  mix-blend-mode: screen;
+  background: url("../../assets/cogitator/nav-grid.svg") center / 420px 360px repeat;
+}
+#wh-sector .sx-insp {
+  border-left: 1px solid var(--rt-rim);
+  background:
+    linear-gradient(180deg, var(--rt-plate), var(--rt-shell-0));
+  box-shadow: inset 6px 0 18px rgba(0, 0, 0, 0.55);
+}
+#wh-sector .sx-stats span {
+  border-color: var(--rt-line);
+  background: rgba(4, 8, 6, 0.72);
+}
+#wh-sector .sx-stats b {
+  color: var(--hw-crt-hi);
+}
+.wh-cog .ssx-orrery {
+  position: relative;
+  border-color: var(--rt-rim);
+  background:
+    url("../../assets/cogitator/nav-grid.svg") center / 340px 290px repeat,
+    radial-gradient(ellipse at 0% 50%, color-mix(in srgb, var(--hw-crt) 12%, transparent), transparent 44%),
+    #030807;
+}
+
+/* 12c. Кузница / Мастерская крафта (.wh-cwx) — аппаратный стенд Механикус */
+.wh-cwx.wh-cog.wh-holo .cwx-rail {
+  border-right: 1px solid var(--rt-rim);
+  background:
+    linear-gradient(180deg, rgba(12, 14, 13, 0.9), rgba(6, 8, 7, 0.96)),
+    url("../../assets/cogitator/metal-grain.webp") center / 340px repeat;
+}
+.wh-cwx.wh-cog.wh-holo .cwx-pcard {
+  border: 1px solid var(--rt-line);
+  border-left: 3px solid color-mix(in srgb, var(--mc) 65%, transparent);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.1), 0 3px 10px rgba(0, 0, 0, 0.55);
+}
+.wh-cwx.wh-cog.wh-holo .cwx-pcard.active {
+  border-color: var(--mc);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--mc) 18%, transparent), 0 0 14px color-mix(in srgb, var(--mc) 24%, transparent);
+}
+.wh-cwx.wh-cog.wh-holo .cwx-core {
+  border-bottom: 1px solid var(--rt-rim);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--mc) 10%, transparent), transparent 40%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.14), 0 8px 18px -8px rgba(0, 0, 0, 0.88);
+}
+.wh-cwx.wh-cog.wh-holo .cwx-panel {
+  border: 1px solid var(--rt-line);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.1), 0 4px 12px rgba(0, 0, 0, 0.52);
+}
+
+/* 12d. Журналы / Кодекс и Листы Корабля / Техники / Орды */
+.journal-sheet .journal-sidebar,
+.journal-entry .journal-sidebar {
+  border-right: 1px solid var(--rt-rim);
+  background: linear-gradient(180deg, var(--rt-well), var(--rt-shell-0));
+}
+.journal-sheet .journal-entry-content,
+.journal-entry .journal-entry-content {
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+  color: var(--rt-bone);
+}
+.journal-sheet .journal-entry-page h1,
+.journal-sheet .journal-entry-page h2,
+.journal-entry .journal-entry-page h1,
+.journal-entry .journal-entry-page h2 {
+  border-bottom: 1px solid var(--rt-rim);
+  color: var(--rt-title);
+  font-family: var(--wf-engrave, serif);
+}
+.journal-sheet .journal-entry-page blockquote,
+.journal-entry .journal-entry-page blockquote {
+  border-left: 3px solid var(--hw-crt);
+  background: color-mix(in srgb, var(--hw-crt) 8%, var(--rt-shell-0));
+  padding: 8px 12px;
+  color: var(--rt-bone);
+}
+.wh-cog.wh-cog.wh-holo .shx-head,
+.wh-horde.hx .hx-head {
+  border-bottom: 1px solid var(--rt-rim);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 9%, transparent), transparent 44%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+}
+.wh-cog.wh-cog.wh-holo .shx-reliq,
+.wh-cog .ssx-reliq {
+  background: linear-gradient(135deg, var(--rt-rim-hi), var(--rt-rim) 58%, var(--rt-rim-lo));
+}
+
+/* ── 13. Эргономика, быстрый поиск, интерактивные зоны, листы предметов и трекер боя ── */
+.wh-search-hide { display: none !important; }
+
+/* Поиск навыков в шапке блока «НАВЫКИ» */
+.wh-cog .stx-skills .panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wh-cog .stx-skill-search {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--rt-line);
+  border-radius: 2px;
+  background: rgba(3, 8, 6, 0.78);
+  color: var(--rt-muted);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.wh-cog .stx-skills .stx-trained-toggle {
+  margin-left: 0 !important;
+}
+.wh-cog .stx-skill-search:focus-within {
+  border-color: var(--hw-crt);
+  box-shadow: 0 0 8px var(--hw-crt-glow);
+  color: var(--hw-crt-hi);
+}
+.wh-cog .stx-skill-search i { font-size: 10px; opacity: 0.75; }
+.wh-cog .stx-skill-q {
+  width: 138px;
+  height: 18px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--hw-crt-hi) !important;
+  font: 500 11px/1 var(--wf-data, monospace) !important;
+}
+.wh-cog .stx-skill-q::placeholder { color: var(--rt-muted); opacity: 0.75; }
+
+/* Поиск и фильтр «Экип.» в панели снаряжения */
+.wh-cog .gx-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.wh-cog .gx-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--rt-line);
+  border-radius: 2px;
+  background: rgba(3, 8, 6, 0.78);
+  color: var(--rt-muted);
+}
+.wh-cog .gx-search:focus-within {
+  border-color: var(--hw-crt);
+  box-shadow: 0 0 8px var(--hw-crt-glow);
+  color: var(--hw-crt-hi);
+}
+.wh-cog .gx-search i { font-size: 10px; opacity: 0.75; }
+.wh-cog .gx-search-q {
+  width: 146px;
+  height: 20px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--hw-crt-hi) !important;
+  font: 500 11.5px/1 var(--wf-data, monospace) !important;
+}
+.wh-cog .gx-eq-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--rt-line);
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+  color: var(--rt-muted);
+  font: 700 10.5px/1 var(--wf-data, monospace);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.wh-cog .gx-eq-toggle:hover { border-color: var(--rt-rim-hi); color: var(--rt-title); }
+.wh-cog .gx-eq-toggle.active {
+  border-color: var(--hw-crt);
+  background: color-mix(in srgb, var(--hw-crt) 16%, #050c08);
+  color: var(--hw-crt-hi);
+  box-shadow: 0 0 8px var(--hw-crt-glow);
+}
+
+/* Интерактивные зоны схемы попаданий (клик → быстрый урон в зону) */
+.wh-cog .cbx-loc[data-zone] { cursor: pointer; }
+.wh-cog .cbx-loc[data-zone]:hover {
+  border-color: var(--hw-crt) !important;
+  box-shadow: inset 0 0 10px var(--hw-crt-glow), 0 0 8px var(--hw-crt-glow);
+  transform: translateY(-1px);
+}
+.wh-cog .cbx-loc[data-zone]:active { transform: translateY(0); }
+
+/* Диалог быстрого урона в зону (.wh-zone-dmg-dlg) */
+.wh-zone-dmg-dlg {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 2px;
+}
+.wh-zone-dmg-dlg .whz-summary {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 5px;
+}
+.wh-zone-dmg-dlg .whz-summary > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 6px;
+  border: 1px solid var(--rt-line);
+  background: rgba(3, 8, 6, 0.72);
+  text-align: center;
+}
+.wh-zone-dmg-dlg .whz-summary span {
+  font: 600 8.5px/1.1 var(--wf-data, monospace);
+  letter-spacing: 0.08em;
+  color: var(--rt-muted);
+}
+.wh-zone-dmg-dlg .whz-summary b {
+  margin-top: 2px;
+  font: 700 14px/1.15 var(--wf-data, monospace);
+  color: var(--rt-title);
+}
+.wh-zone-dmg-dlg .whz-summary > div.is-hi {
+  border-color: var(--hw-crt);
+  box-shadow: inset 0 0 10px var(--hw-crt-glow);
+}
+.wh-zone-dmg-dlg .whz-summary > div.is-hi b { color: var(--hw-crt-hi); }
+.wh-zone-dmg-dlg .whz-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--hw-crt) 45%, transparent);
+  background: color-mix(in srgb, var(--hw-crt) 9%, #050a07);
+  font-size: 11.5px;
+  color: var(--hw-crt-hi);
+}
+.wh-zone-dmg-dlg .whz-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.wh-zone-dmg-dlg .whz-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.wh-zone-dmg-dlg .whz-grid label > span {
+  font: 600 9.5px/1 var(--wf-data, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rt-rim-hi);
+}
+.wh-zone-dmg-dlg .whz-note {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--rt-muted);
+}
+
+/* Листы предметов (.ix) и трекер боя (.whc-turn) — гармония когитатора */
+.wh-cog.wh-cog.wh-holo .ix-head {
+  border-bottom: 1px solid var(--rt-rim);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--hw-crt) 8%, transparent), transparent 45%),
+    linear-gradient(180deg, var(--rt-plate-2), var(--rt-well));
+}
+.wh-cog.wh-cog.wh-holo .ix .item-section {
+  border-color: var(--rt-line);
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well));
+}
+.wh-cog.wh-cog.wh-holo .ix .item-section-title {
+  color: var(--rt-title);
+  border-bottom-color: var(--rt-rim);
+}
+.whc-turn {
+  border-color: var(--rt-rim) !important;
+  border-left: 3px solid var(--hw-crt) !important;
+  background: linear-gradient(180deg, var(--rt-plate-2), var(--rt-well)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi) 16%, transparent), 0 4px 12px rgba(0, 0, 0, 0.55) !important;
+}
+.wh-fast-tag {
+  display: inline;
+  margin-left: 4px;
+  color: var(--rt-rim-hi);
+  font-size: 0.8em;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+/* ── 14. Блок «СКЛОННОСТИ» (06 // РАЗВИТИЕ): плотные читаемые слоты без обрезки и пустоты ── */
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes {
+  display: flex;
+  flex-direction: column;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes > .panel-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-count {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--rt-line);
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.45);
+  font: 700 10px/1.2 var(--wf-data, monospace);
+  letter-spacing: 0.06em;
+  color: var(--hw-crt-hi);
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .panel-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 6px;
+  scrollbar-width: thin;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tbody {
+  display: grid;
+  grid-template-columns: 1fr !important;
+  gap: 2px;
+  counter-reset: aptslot;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.apt-general-row {
+  display: block;
+  width: 100%;
+  margin-bottom: 1px;
+  border: 1px solid var(--rt-rim) !important;
+  border-left: 3px solid var(--rt-rim-hi) !important;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--rt-rim) 20%, transparent), rgba(0, 0, 0, 0.35) 70%),
+    var(--rt-well) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.14);
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.apt-general-row:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.14) !important;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.apt-general-row td {
+  display: block;
+  width: 100%;
+  height: auto !important;
+  padding: 3px 7px !important;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-gen-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-lock-ico {
+  font-size: 9.5px;
+  color: var(--rt-rim-hi);
+  opacity: 0.85;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-general {
+  font: 700 11px/1.1 var(--wf-engrave, serif);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rt-title);
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-general-note {
+  margin-left: auto;
+  font: 600 9.5px/1 var(--wf-data, monospace);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--rt-muted);
+  opacity: 0.9;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.apt-slot-row {
+  counter-increment: aptslot;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: 21px;
+  padding: 0 2px 0 0;
+  border: 1px solid var(--rt-line) !important;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--rt-plate), var(--rt-well)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 188, 0.07);
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.apt-slot-row::before {
+  content: counter(aptslot, decimal-leading-zero);
+  flex: none;
+  width: 24px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--rt-line);
+  background: rgba(0, 0, 0, 0.42);
+  font: 700 9.5px/1 var(--wf-data, monospace);
+  color: var(--rt-muted);
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.apt-slot-row:hover {
+  border-color: var(--rt-rim-hi) !important;
+  box-shadow: inset 0 0 8px var(--hw-crt-glow) !important;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.apt-slot-row:hover::before {
+  color: var(--hw-crt-hi);
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes tr.apt-slot-row td {
+  height: 20px !important;
+  padding: 0 !important;
+  border: none !important;
+  display: flex;
+  align-items: center;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes td.apt-char-name-cell {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-char-select {
+  width: 100%;
+  height: 20px !important;
+  padding: 0 6px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--rt-bone) !important;
+  font: 600 11.5px/1 var(--wf-label, sans-serif) !important;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes td.apt-char-del-cell {
+  flex: none;
+  width: 22px !important;
+  justify-content: center;
+  border-left: 1px solid color-mix(in srgb, var(--rt-line) 65%, transparent) !important;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-char-remove {
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  border: none !important;
+  background: transparent !important;
+  color: var(--rt-muted);
+  opacity: 0.72;
+  transition: color 0.12s, opacity 0.12s;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-char-remove:hover {
+  color: #ff7e74 !important;
+  opacity: 1;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-legend {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--rt-line);
+  background: rgba(0, 0, 0, 0.46);
+  font: 600 9.5px/1 var(--wf-data, monospace);
+  color: var(--rt-muted);
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-legend .adv-cat {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  font-size: 9px;
+}
+
+/* Уважение режима экономии анимаций и prefers-reduced-motion */
+body.wh-anim-off .whc-term-pill.is-critical { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .whc-term-pill.is-critical { animation: none !important; }
+  .wh-cgn .cgt-tarot-inner { transition: none !important; }
+}

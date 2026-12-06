@@ -1,0 +1,188 @@
+{{#if (eq item.type "implant")}}
+<div class="item-section">
+  <div class="item-section-title">ПАРАМЕТРЫ ИМПЛАНТА</div>
+  <div class="weapon-row">
+    <label class="wr-label">Категория</label>
+    <select name="system.category" class="wr-select-sm">
+      <option value="mechanicus"   {{#if (eq system.category "mechanicus")}}selected{{/if}}>Механикус</option>
+      <option value="mechEnergy"   {{#if (eq system.category "mechEnergy")}}selected{{/if}}>Механикум: Энергосистема</option>
+      <option value="mechFocus"    {{#if (eq system.category "mechFocus")}}selected{{/if}}>Механикум: Технофокус</option>
+      <option value="mechOther"    {{#if (eq system.category "mechOther")}}selected{{/if}}>Механикум: Прочее</option>
+      <option value="mechadendrite" {{#if (eq system.category "mechadendrite")}}selected{{/if}}>Мехадендрит</option>
+      <option value="skitarii"     {{#if (eq system.category "skitarii")}}selected{{/if}}>Скитарии</option>
+      <option value="cybernetic"   {{#if (eq system.category "cybernetic")}}selected{{/if}}>Кибернетика</option>
+      <option value="bionic"       {{#if (eq system.category "bionic")}}selected{{/if}}>Бионика</option>
+      <option value="psybernetic"  {{#if (eq system.category "psybernetic")}}selected{{/if}}>Псибернетика</option>
+      <option value="archeotech"   {{#if (eq system.category "archeotech")}}selected{{/if}}>Археотех</option>
+      <option value="bioimplant"   {{#if (eq system.category "bioimplant")}}selected{{/if}}>Биоимплант (Друкхари)</option>
+      <option value="necrodermal"  {{#if (eq system.category "necrodermal")}}selected{{/if}}>Гробничная кибернетика (Некрокузнец)</option>
+    </select>
+    <label class="wr-label">Качество</label>
+    <select name="system.quality" class="wr-select-sm">
+      <option value="poor"   {{#if (eq system.quality "poor")}}selected{{/if}}>Низкое (Poor.Q)</option>
+      <option value="common" {{#if (eq system.quality "common")}}selected{{/if}}>Обычное (Comm.Q)</option>
+      <option value="good"   {{#if (eq system.quality "good")}}selected{{/if}}>Хорошее (Good.Q)</option>
+      <option value="best"   {{#if (eq system.quality "best")}}selected{{/if}}>Высшее (Best.Q)</option>
+      {{#if system.drukhari}}<option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Ремесленное (Arts.Q)</option>{{/if}}
+    </select>
+    <label class="wr-label">Установлен</label>
+    <input type="text" name="system.installed" value="{{system.installed}}" class="wr-input-md" placeholder="часть тела"/>
+  </div>
+</div>
+<div class="item-section">
+  <div class="item-section-title">ЭФФЕКТ</div>
+  <textarea name="system.effect" class="item-textarea" placeholder="Что даёт имплант...">{{system.effect}}</textarea>
+</div>
+
+{{#if implantMech.any}}
+<div class="item-section implant-mech">
+  <div class="item-section-title">МЕХАНИКА <span class="implant-mech-tag">роспись</span></div>
+  {{#if implantMech.auto.length}}
+  <div class="implant-mech-auto"> <span class="implant-mech-lbl">Авто:</span> {{#each implantMech.auto as |a|}}<span class="implant-mech-chip">{{a}}</span>{{/each}}
+  </div> {{/if}}
+  {{#if implantMech.traits.length}}
+  <div class="implant-mech-row"> <span class="implant-mech-lbl">Трейты:</span> {{#each implantMech.traits as |t|}}<span class="implant-mech-chip is-trait">{{t}}</span>{{/each}}
+  </div> {{/if}}
+  {{#if implantMech.skills.length}}
+  <div class="implant-mech-row"> <span class="implant-mech-lbl">Навыки:</span> {{#each implantMech.skills as |s|}}<span class="implant-mech-chip is-skill">{{s}}</span>{{/each}}
+  </div> {{/if}}
+  {{#if implantMech.note}}<div class="implant-mech-note">{{implantMech.note}}</div>{{/if}}
+  {{#if implantMech.q}}
+  <div class="implant-mech-q"> {{#if implantMech.q.poor}}<div class="implant-mech-qrow"><b class="q-poor">Poor.Q</b> {{implantMech.q.poor}}</div>{{/if}}
+    {{#if implantMech.q.good}}<div class="implant-mech-qrow"><b class="q-good">Good.Q</b> {{implantMech.q.good}}</div>{{/if}}
+    {{#if implantMech.q.best}}<div class="implant-mech-qrow"><b class="q-best">Best.Q</b> {{implantMech.q.best}}</div>{{/if}}
+  </div> {{/if}}
+</div> {{/if}}
+
+<div class="item-section">
+  <div class="item-section-title">АВТО-ЭФФЕКТЫ</div>
+  <div class="trait-fx-hint">Заполняйте только то, что применяется автоматически к листу (как у Черт). Остальные правила — в поле «Эффект».</div>
+  <div class="drug-fx-grid">
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">💪 Бонус к характеристике</span>
+      <select name="system.effects.charBonusStat" class="drug-fx-select">
+        <option value=""    {{#if (eq system.effects.charBonusStat "")}}selected{{/if}}>— нет —</option>
+        <option value="ws"  {{#if (eq system.effects.charBonusStat "ws")}}selected{{/if}}>WS</option>
+        <option value="bs"  {{#if (eq system.effects.charBonusStat "bs")}}selected{{/if}}>BS</option>
+        <option value="s"   {{#if (eq system.effects.charBonusStat "s")}}selected{{/if}}>S</option>
+        <option value="t"   {{#if (eq system.effects.charBonusStat "t")}}selected{{/if}}>T</option>
+        <option value="ag"  {{#if (eq system.effects.charBonusStat "ag")}}selected{{/if}}>Ag</option>
+        <option value="int" {{#if (eq system.effects.charBonusStat "int")}}selected{{/if}}>Int</option>
+        <option value="per" {{#if (eq system.effects.charBonusStat "per")}}selected{{/if}}>Per</option>
+        <option value="wp"  {{#if (eq system.effects.charBonusStat "wp")}}selected{{/if}}>WP</option>
+        <option value="fel" {{#if (eq system.effects.charBonusStat "fel")}}selected{{/if}}>Fel</option>
+      </select>
+      <span class="drug-fx-lbl">+ к бонусу</span>
+      <input type="number" name="system.effects.charBonusValue" value="{{system.effects.charBonusValue}}" class="drug-fx-num"/>
+    </div>
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">🛡️ +AP везде</span>
+      <input type="number" name="system.effects.armourAll" value="{{system.effects.armourAll}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">📏 Размер</span>
+      <input type="number" name="system.effects.sizeMod" value="{{system.effects.sizeMod}}" class="drug-fx-num"/>
+    </div>
+    <div class="drug-fx-row" data-tooltip="Пер-локационная броня (интегрированная, как Боевые Латы Скитарии). Складывается с носимой бронёй.">
+      <span class="drug-fx-lbl">🪖 AP голова</span>
+      <input type="number" name="system.effects.apHead" value="{{system.effects.apHead}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">🎽 AP тело</span>
+      <input type="number" name="system.effects.apBody" value="{{system.effects.apBody}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">💪 AP руки</span>
+      <input type="number" name="system.effects.apArms" value="{{system.effects.apArms}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">🦵 AP ноги</span>
+      <input type="number" name="system.effects.apLegs" value="{{system.effects.apLegs}}" min="0" class="drug-fx-num"/>
+    </div>
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">😱 Рейтинг Страха</span>
+      <input type="number" name="system.effects.fearRating" value="{{system.effects.fearRating}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">⚡ Инициатива (±)</span>
+      <input type="number" name="system.effects.initMod" value="{{system.effects.initMod}}" class="drug-fx-num"/>
+      <span class="drug-fx-lbl" data-tooltip="Прибавка к базовой скорости (SPD)">🏃 Скорость (SPD ±)</span>
+      <input type="number" name="system.effects.speedMod" value="{{system.effects.speedMod}}" class="drug-fx-num"/>
+    </div>
+  </div>
+
+  {{!-- Доп. бонусы к БОНУСУ характеристики (Unnatural) — суммируются с одиночным выше --}}
+  <div class="weapon-props-section">
+    <div class="weapon-props-head">
+      <label class="wr-label" data-tooltip="Прибавка к бонусу характеристики (Unnatural)">Бонусы к бонусу хар-к (Unnatural)</label>
+      <select class="cbonus-add">
+        <option value="">＋ характеристика…</option>
+        {{#each charBonusOptions as |c|}}
+        <option value="{{c.key}}">{{c.abbr}} — {{c.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{#if charBonusesActive.length}}
+    <div class="weapon-props-list">
+      {{#each charBonusesActive as |cb|}}
+      <div class="wprop-chip">
+        <span class="wprop-name">{{cb.abbr}}</span>
+        <input type="number" class="cbonus-value" data-stat="{{cb.stat}}" value="{{cb.value}}" data-tooltip="Прибавка к бонусу характеристики (Unnatural)"/>
+        <button type="button" class="wprop-remove cbonus-remove" data-stat="{{cb.stat}}" data-tooltip="Убрать">✕</button>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>
+
+  {{!-- Бонусы к ЗНАЧЕНИЮ характеристики (обычный +X, не Unnatural) --}}
+  <div class="weapon-props-section">
+    <div class="weapon-props-head">
+      <label class="wr-label" data-tooltip="Обычная прибавка к значению характеристики (как +S/+W от брони)">Бонусы к значению хар-к (+X)</label>
+      <select class="cvbonus-add">
+        <option value="">＋ характеристика…</option>
+        {{#each charBonusOptions as |c|}}
+        <option value="{{c.key}}">{{c.abbr}} — {{c.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{#if charValueBonusesActive.length}}
+    <div class="weapon-props-list">
+      {{#each charValueBonusesActive as |cb|}}
+      <div class="wprop-chip">
+        <span class="wprop-name">{{cb.abbr}}</span>
+        <input type="number" class="cvbonus-value" data-stat="{{cb.stat}}" value="{{cb.value}}" data-tooltip="Прибавка к значению характеристики (+X)"/>
+        <button type="button" class="wprop-remove cvbonus-remove" data-stat="{{cb.stat}}" data-tooltip="Убрать">✕</button>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>
+  <div class="trait-fx-hint">«К бонусу (Unnatural)» прибавляется к бонусу характеристики; «к значению (+X)» — к самому значению (и автоматически меняет бонус). Одиночный «Бонус к характеристике» выше — это бонус (Unnatural).</div>
+</div>
+
+<div class="item-section">
+  <div class="item-section-title">ВСТРОЕННЫЙ ЩИТ / ДЕФЛЕКТОР</div>
+  <div class="trait-fx-hint">Даёт импланту силовое поле (напр. Атомантическое Укрепление Боевых Лат Скитарии). При включении появляется в списке щитов на вкладке СНАРЯЖЕНИЕ и бросается по обычным правилам щитов.</div>
+  <div class="weapon-row">
+    <label class="wr-label">
+      <input type="checkbox" name="system.shield.enabled" {{#if system.shield.enabled}}checked{{/if}}/>
+      Есть щит
+    </label>
+    <label class="wr-label">Тип</label>
+    <select name="system.shield.shieldType" class="wr-select-sm">
+      <option value="deflector"   {{#if (eq system.shield.shieldType "deflector")}}selected{{/if}}>Дефлектор</option>
+      <option value="dome"        {{#if (eq system.shield.shieldType "dome")}}selected{{/if}}>Купол</option>
+      <option value="penetrating" {{#if (eq system.shield.shieldType "penetrating")}}selected{{/if}}>Сквозной</option>
+    </select>
+    <label class="wr-label">Природа</label>
+    <select name="system.shield.shieldNature" class="wr-select-sm">
+      <option value="technological" {{#if (eq system.shield.shieldNature "technological")}}selected{{/if}}>Технологический</option>
+      <option value="warp"          {{#if (eq system.shield.shieldNature "warp")}}selected{{/if}}>Чародейский</option>
+    </select>
+  </div>
+  <div class="weapon-row">
+    <label class="wr-label" data-tooltip="Минимальный рейтинг при активации">Рейтинг мин</label>
+    <input type="number" name="system.shield.ratingMin" value="{{system.shield.ratingMin}}" min="1" class="drug-fx-num"/>
+    <label class="wr-label" data-tooltip="Максимальный рейтинг при активации">Рейтинг макс</label>
+    <input type="number" name="system.shield.ratingMax" value="{{system.shield.ratingMax}}" min="1" class="drug-fx-num"/>
+    <label class="wr-label" data-tooltip="0 = не перегружается (как дефлектор Боевых Лат)">Порог перегрузки</label>
+    <input type="number" name="system.shield.overloadThreshold" value="{{system.shield.overloadThreshold}}" min="0" class="drug-fx-num"/>
+    <label class="wr-label">
+      <input type="checkbox" name="system.shield.isSpecialRating" {{#if system.shield.isSpecialRating}}checked{{/if}}/>
+      Особый рейтинг
+    </label>
+  </div>
+  <div class="trait-fx-hint">Статус: <b>{{system.shield.status}}</b>, текущий рейтинг: <b>{{system.shield.currentRating}}</b> (управляется со вкладки СНАРЯЖЕНИЕ).</div>
+</div>
+{{/if}}

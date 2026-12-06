@@ -1,0 +1,175 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     КОРАБЕЛЬНЫЙ УЗЕЛ — «паспорт узла» (cmx). Поля и классы-крючки прежние:
+     shipprop-*, comp-quality-pick — см. module/sheets/item-sheet.mjs.
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="cmx kind-{{system.kind}}">
+
+  {{!-- ── Вид узла: плитки ── --}}
+  <section class="cmx-card">
+    <header class="cmx-h"><i class="wh-gi gi-cog"></i><span>Вид узла</span><em>{{cmx.kindLabel}}</em></header>
+    <div class="cmx-kinds">
+      {{#each cmx.kinds as |k|}}
+      <label class="cmx-kind {{#if k.on}}on{{/if}} {{#if k.essential}}ess{{/if}}" data-tooltip="{{k.label}}{{#if k.essential}} — обязательный узел корабля{{/if}}">
+        <input type="radio" name="system.kind" value="{{k.key}}" {{#if k.on}}checked{{/if}}/>
+        <i class="wh-gi gi-{{k.gi}}"></i><span>{{k.short}}</span>
+      </label>
+      {{/each}}
+    </div>
+  </section>
+
+  {{!-- ── Паспорт: энергия, пространство, очки, редкость ── --}}
+  <section class="cmx-card">
+    <header class="cmx-h"><i class="wh-gi gi-processor"></i><span>Паспорт</span>
+      <em>{{#if cmx.isHull}}корпус задаёт бюджеты корабля{{else}}{{cmx.powerMode}}{{/if}}</em></header>
+    <div class="cmx-tiles">
+      {{#unless cmx.isHull}}
+      <label class="cmx-tile {{cmx.powerTone}}" data-tooltip="Энергия: больше 0 — потребляет, меньше 0 — вырабатывает">
+        <i class="wh-gi gi-lightning-helix"></i><small>Энергия</small>
+        <input type="number" name="system.power" value="{{system.power}}"/>
+        <em>{{cmx.powerMode}}</em>
+      </label>
+      <label class="cmx-tile" data-tooltip="Пространство корпуса, которое занимает узел">
+        <i class="wh-gi gi-cargo-crate"></i><small>Пространство</small>
+        <input type="number" name="system.space" value="{{system.space}}"/><em>SPC</em>
+      </label>
+      {{/unless}}
+      <label class="cmx-tile" data-tooltip="Очки корабля (SP) — цена узла">
+        <i class="wh-gi gi-laurel-crown"></i><small>Очки корабля</small>
+        <input type="number" name="system.sp" value="{{system.sp}}"/><em>SP</em>
+      </label>
+      <label class="cmx-tile" data-tooltip="Редкость (R) — для Реквизиции">
+        <i class="wh-gi gi-cut-diamond"></i><small>Редкость</small>
+        <input type="number" name="system.rarity" value="{{system.rarity}}"/><em>R</em>
+      </label>
+      {{#unless cmx.isHull}}
+      <label class="cmx-tile" data-tooltip="Грузоподъёмность, которую узел добавляет кораблю">
+        <i class="wh-gi gi-cargo-crate"></i><small>Трюм</small>
+        <input type="number" name="system.lcBonus" value="{{system.lcBonus}}" min="0"/><em>+LC</em>
+      </label>
+      <label class="cmx-tile" data-tooltip="Пассажировместимость, которую узел добавляет кораблю">
+        <i class="wh-gi gi-two-shadows"></i><small>Пассажиры</small>
+        <input type="number" name="system.pcBonus" value="{{system.pcBonus}}" min="0"/><em>+PC</em>
+      </label>
+      {{/unless}}
+    </div>
+    <label class="cmx-line" data-tooltip="Классы корпусов, на которые ставится узел: «Все» или через запятую">
+      <span>Корпуса</span><input type="text" name="system.hulls" value="{{system.hulls}}" placeholder="Все / Крейсеры, Линейные крейсеры…"/>
+    </label>
+  </section>
+
+  {{!-- ── Качество ── --}}
+  <section class="cmx-card">
+    <header class="cmx-h"><i class="wh-gi gi-cut-diamond"></i><span>Качество</span>
+      {{#if quality.show}}<em>SP {{#if (gt quality.sp 0)}}+{{/if}}{{quality.sp}}{{#if quality.need}} · выберите ещё {{quality.need}}{{/if}}</em>{{/if}}</header>
+    <div class="cmx-seg">
+      {{#each cmx.qualities as |q|}}
+      <label class="{{#if q.on}}on{{/if}} q-{{q.key}}"><input type="radio" name="system.quality" value="{{q.key}}" {{#if q.on}}checked{{/if}}/>{{q.label}}</label>
+      {{/each}}
+    </div>
+    {{#if quality.show}}
+    <div class="comp-quality cmx-quality {{#if quality.need}}incomplete{{/if}}">
+      {{#if quality.custom}}
+        <div class="cq-note">У узла свои зависимости от качества — они заменяют общие. Меняется только цена в SP.</div>
+      {{else}}
+        {{#if quality.fixed.length}}<div class="cq-fixed">Всегда: {{#each quality.fixed}}{{this.label}}{{#unless @last}}, {{/unless}}{{/each}}</div>{{/if}}
+        {{#if quality.options.length}}
+        <div class="cq-opts">
+          {{#each quality.options as |o|}}
+          <label class="cq-opt {{#if o.on}}on{{/if}}"><input type="checkbox" class="comp-quality-pick" data-key="{{o.key}}" {{#if o.on}}checked{{/if}}/>{{o.label}}</label>
+          {{/each}}
+        </div>
+        {{/if}}
+        <div class="cq-result">Итог: Энергия {{quality.effPower}} · SPC {{quality.effSpace}} · SP {{quality.effSp}}
+          {{#if quality.isWeapon}} · S {{quality.effS}} · {{quality.effDmg}} · крит {{quality.effCrit}} · дальн. {{quality.effRng}}{{/if}}</div>
+      {{/if}}
+      <label class="cq-custom"><input type="checkbox" name="system.qualityCustom" {{#if system.qualityCustom}}checked{{/if}}/> У узла свои зависимости от качества</label>
+    </div>
+    {{/if}}
+  </section>
+
+  {{!-- ── Корпус ── --}}
+  {{#if cmx.isHull}}
+  <section class="cmx-card">
+    <header class="cmx-h"><i class="wh-gi gi-space-shuttle"></i><span>Корпус</span><em>бюджеты и ходовые характеристики</em></header>
+    <div class="cmx-tiles">
+      <label class="cmx-tile"><i class="wh-gi gi-cargo-crate"></i><small>Пространство</small><input type="number" name="system.hull.spaceMax" value="{{system.hull.spaceMax}}"/><em>SPC</em></label>
+      <label class="cmx-tile"><i class="wh-gi gi-lightning-helix"></i><small>Выработка</small><input type="number" name="system.hull.powerGen" value="{{system.hull.powerGen}}"/><em>P.Gen</em></label>
+      <label class="cmx-tile"><i class="wh-gi gi-checked-shield"></i><small>Прочность</small><input type="number" name="system.hull.hullIntegrity" value="{{system.hull.hullIntegrity}}"/><em>HI</em></label>
+      <label class="cmx-tile"><i class="wh-gi gi-cycle"></i><small>Поворот</small><input type="text" name="system.hull.turnArc" value="{{system.hull.turnArc}}"/><em>T</em></label>
+    </div>
+    <div class="cmx-tiles six">
+      {{#each cmx.hullChars as |c|}}
+      <label class="cmx-tile sm" data-tooltip="{{c.label}}"><small>{{c.abbr}}</small><input type="number" name="system.chars.{{c.key}}" value="{{c.value}}"/></label>
+      {{/each}}
+    </div>
+    <label class="cmx-line" data-tooltip="Сколько орудий на каждой позиции: Н — нос, НП — надпалубная, ЛБ/ПБ — борта, К — киль">
+      <span>Орудийная оснащённость</span><input type="text" name="system.hull.weaponCapacity" value="{{system.hull.weaponCapacity}}" placeholder="Н1, ПБ1, ЛБ1"/>
+    </label>
+  </section>
+  {{/if}}
+
+  {{!-- ── Орудие ── --}}
+  {{#if cmx.isWeapon}}
+  <section class="cmx-card cmx-gun">
+    <header class="cmx-h"><i class="wh-gi gi-crosshair"></i><span>Орудие</span><em>{{cmx.wtypeLabel}}</em></header>
+    <div class="cmx-seg wide">
+      {{#each cmx.wtypes as |w|}}
+      <label class="{{#if w.on}}on{{/if}}"><input type="radio" name="system.weapon.wType" value="{{w.key}}" {{#if w.on}}checked{{/if}}/><i class="wh-gi gi-{{w.gi}}"></i>{{w.label}}</label>
+      {{/each}}
+    </div>
+    <div class="cmx-arcs">
+      <div class="cmx-arcship">
+        {{#each cmx.arcs as |a|}}
+        <label class="cmx-arc a-{{a.key}} {{#if a.on}}on{{/if}}" data-tooltip="{{a.label}}"><input type="radio" name="system.weapon.arc" value="{{a.key}}" {{#if a.on}}checked{{/if}}/>{{a.abbr}}</label>
+        {{/each}}
+        <i class="wh-gi gi-space-shuttle cmx-arcship-ico"></i>
+      </div>
+      <div class="cmx-tiles">
+        <label class="cmx-tile" data-tooltip="{{#if cmx.isTorpedo}}Число пусковых труб — торпед в залпе{{else}}Сила — число бросков на попадание{{/if}}"><i class="wh-gi gi-bullets"></i><small>{{#if cmx.isTorpedo}}Трубы{{else}}Сила{{/if}}</small><input type="number" name="system.weapon.strength" value="{{system.weapon.strength}}"/><em>S</em></label>
+        {{#unless cmx.isTorpedo}}
+        <label class="cmx-tile"><i class="wh-gi gi-bright-explosion"></i><small>Урон</small><input type="text" name="system.weapon.damage" value="{{system.weapon.damage}}"/><em>dmg</em></label>
+        <label class="cmx-tile"><i class="wh-gi gi-skull-crossed-bones"></i><small>Крит</small><input type="number" name="system.weapon.crit" value="{{system.weapon.crit}}"/><em>crit</em></label>
+        {{/unless}}
+        <label class="cmx-tile"><i class="wh-gi gi-path-distance"></i><small>Дальность</small><input type="number" name="system.weapon.range" value="{{system.weapon.range}}"/><em>ПЕ</em></label>
+      </div>
+    </div>
+    {{#if cmx.isTorpedo}}<p class="cmx-hint">Урон, Крит, Дальность и Terminal Penetration берутся от боеголовки торпеды; у самого аппарата урона нет.</p>{{/if}}
+  </section>
+  {{/if}}
+
+  {{!-- ── Свойства ── --}}
+  <section class="cmx-card">
+    <header class="cmx-h"><i class="wh-gi gi-sparkles"></i><span>Свойства</span><em>{{shipPropsActive.length}} шт.</em></header>
+    <div class="cmx-props">
+      {{#each shipPropsActive as |p|}}
+      <div class="cmx-prop" data-tooltip="{{p.def.desc}}">
+        <span>{{p.def.label}}</span>
+        {{#if p.def.rating}}<input type="number" class="shipprop-rating" data-key="{{p.key}}" data-field="rating" value="{{p.rating}}" data-tooltip="Рейтинг X"/>{{/if}}
+        {{#if p.def.rating2}}<b>/</b><input type="number" class="shipprop-rating" data-key="{{p.key}}" data-field="rating2" value="{{p.rating2}}" data-tooltip="Рейтинг Y"/>{{/if}}
+        <button type="button" class="shipprop-remove" data-key="{{p.key}}" data-tooltip="Удалить свойство"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      {{/each}}
+      <select class="shipprop-add-select cmx-prop-add">
+        <option value="">+ свойство…</option>
+        {{#each shipPropsAvailable as |d|}}<option value="{{d.key}}">{{d.label}} ({{d.en}})</option>{{/each}}
+      </select>
+    </div>
+    <textarea name="system.aspects" class="cmx-notes" placeholder="Особые правила узла, которых нет в списке свойств…">{{system.aspects}}</textarea>
+  </section>
+
+  {{!-- ── Состояние ── --}}
+  {{#unless cmx.isHull}}
+  <section class="cmx-card">
+    <header class="cmx-h"><i class="wh-gi gi-hazard-sign"></i><span>Состояние</span><em>{{cmx.statusHint}}</em></header>
+    <div class="cmx-seg status">
+      {{#each cmx.statuses as |s|}}
+      <label class="{{#if s.on}}on{{/if}} st-{{s.key}}"><input type="radio" name="system.status" value="{{s.key}}" {{#if s.on}}checked{{/if}}/><i class="wh-gi gi-{{s.gi}}"></i>{{s.label}}</label>
+      {{/each}}
+    </div>
+    <div class="cmx-flags">
+      <label class="cmx-flag {{#if system.essential}}on{{/if}}" data-tooltip="Обязательный узел: без него корабль не летает"><input type="checkbox" name="system.essential" {{#if system.essential}}checked{{/if}}/><i class="wh-gi gi-checked-shield"></i>Обязательный</label>
+      <label class="cmx-flag {{#if system.external}}on{{/if}}" data-tooltip="Внешний: стоит снаружи корпуса, первым принимает попадания"><input type="checkbox" name="system.external" {{#if system.external}}checked{{/if}}/><i class="wh-gi gi-radar-dish"></i>Внешний</label>
+    </div>
+  </section>
+  {{/unless}}
+</div>

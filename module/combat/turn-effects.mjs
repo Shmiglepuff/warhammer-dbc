@@ -1,0 +1,319 @@
+// module/combat/turn-effects.mjs
+// ─────────────────────────────────────────────────────────────────────────────
+//  Автоматизация состояний по ходам боя (DoomBC, стр. 42-43, 36).
+//   Конец Хода персонажа:
+//    • Кровотечение — d10 (−1 за уровень Обескровливания): 0 и ниже — смерть,
+//      1–5 — +1 уровень Обескровливания;
+//    • Горение — 1d10 E(Fl), игнорирует броню; непоглощённый урон → +1
+//      Усталости, иначе тест T+0 или +1 Усталости;
+//    • Оглушение / Ослепление — счётчик раундов −1, на нуле снимается;
+//    • Подавление — тест W+0, при успехе снимается (+30, если по нему и
+//      соратникам в 10 м не стреляли — учитывает ГМ).
+//   Начало Хода:
+//    • Горение — тест W+0 (Мораль), при провале паникует и теряет Ход;
+//    • Оглушение / Без сознания — напоминание, что Ход пропускается.
+//  Работает только у активного ГМа; отключается настройкой мира.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { evalTest, testOpts, testNotes } from "../helpers/test.mjs";
+import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { applyDamageToActor } from "./damage.mjs";
+import { tickVehicleFire } from "./vehicle.mjs";
+import { getCommandModifiers, onCommandTurnStart } from "./command.mjs";
+import { rollIcon } from "../constants/roll-icons.mjs";
+import { physiology } from "../helpers/physiology.mjs";
+import { techMeta } from "../constants/tech-header.mjs";
+import { addFatigue } from "./fatigue.mjs";
+export { addFatigue };
+import { esc } from "../helpers/html.mjs";
+import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
+import {
+  resolveStuffOfNightmares,
+  resolveUndyingStatus,
+  resolveRegenerationTick,
+  actorHasUndying
+} from "../automation/combat/turn-automation.mjs";
+import { getSetting, postChatCard } from "../automation/core/utils.mjs";
+
+const SETTING = "turnEffects";
+
+/** Тест характеристики актора без диалога (Усталость, таланты и Unnatural учтены). */
+async function quickTest(actor, charKey, mod = 0) {
+  const total = actor.system.characteristics?.[charKey]?.total ?? 0;
+  // Усталость −10 кроме T/Inf/Cor; Tireless / Mental Fortitude / Feast of Fear / Stuff of Nightmares (стр. 43, 67).
+  const fat   = evaluateFatiguePenalty(actor, charKey).penalty;
+  const haem  = charKey === "t" ? -5 * (Number(actor.system.conditions?.haemorrhagingLevel) || 0) : 0;
+  const thr   = total + mod + fat + haem;
+  const roll  = await new Roll("1d100").evaluate();
+  const r     = evalTest(roll.total, thr, testOpts(actor, charKey));
+  return { roll, thr, ...r };
+}
+
+// addFatigue перенесена в combat/fatigue.mjs для разрыва цикла crit-fx -> turn-effects -> damage -> crit-fx.
+
+async function post(actor, title, lines, rolls) {
+  if (!lines.length) return;
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<div class="wh-roll-result">
+      <div class="roll-header">${rollIcon("warn", "#ffb84d")}${title} — ${esc(actor.name)}</div>
+      ${lines.map(l => `<div class="roll-threshold">${l}</div>`).join("")}
+    </div>`,
+    rolls
+  }, chatMode()));
+}
+
+/** Эффекты конца Хода. */
+export async function endOfTurn(actor) {
+  const c = actor.system.conditions;
+  if (!c) return;
+  const lines = [], rolls = [], upd = {};
+
+  // Кровотечение (стр. 43). Орган Ларрамана / Йигори / Арлекин — d20 (стр. 486).
+  if (c.bleeding) {
+    const lvl  = Number(c.haemorrhagingLevel) || 0;
+    const die  = physiology(actor).bleedD20 ? "1d20" : "1d10";
+    const roll = await new Roll(die).evaluate(); rolls.push(roll);
+    const v    = roll.total - lvl;
+    if (v <= 0) {
+      lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = <b>${v}</b> — <span class="roll-failure">персонаж умирает от потери крови</span> (Чудесное Спасение / Божественная Защита — стр. 50).`);
+    } else if (v <= 5) {
+      upd["system.conditions.haemorrhaging"] = true;
+      upd["system.conditions.haemorrhagingLevel"] = lvl + 1;
+      const lim = physiology(actor).astartes ? 10 : 5;
+      let koNote = "";
+      if (lvl + 1 > lim && !c.unconscious) {
+        const koTest = await quickTest(actor, "wp");
+        rolls.push(koTest.roll);
+        if (!koTest.success) {
+          upd["system.conditions.unconscious"] = true;
+          koNote = ` Превышен лимит ${lim}: тест W (${koTest.thr}) — ${koTest.roll.total}, <span class="roll-failure">потеря сознания!</span>`;
+        } else {
+          koNote = ` Превышен лимит ${lim}: тест W (${koTest.thr}) — ${koTest.roll.total}, держится в сознании (повтор раз в минуту).`;
+        }
+      }
+      lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = ${v} → Обескровливание <b>${lvl + 1}</b> (−${lvl + 1} к тестам смерти, −${5 * (lvl + 1)} к тестам T).${koNote}`);
+    } else {
+      lines.push(`🩸 Кровотечение: ${die.slice(1)} = ${roll.total}${lvl ? ` − ${lvl}` : ""} = ${v} — без последствий в этот Ход.`);
+    }
+  }
+
+  // Счётчики раундов
+  for (const [flag, field, label] of [["stunned", "stunnedRounds", "Оглушение"], ["blinded", "blindedRounds", "Ослепление"]]) {
+    if (!c[flag]) continue;
+    const left = (Number(c[field]) || 0) - 1;
+    if (left <= 0) {
+      upd[`system.conditions.${flag}`] = false;
+      upd[`system.conditions.${field}`] = 0;
+      lines.push(`${label} прошло.`);
+    } else {
+      upd[`system.conditions.${field}`] = left;
+      lines.push(`${label}: осталось раундов — <b>${left}</b>.`);
+    }
+  }
+  if (Object.keys(upd).length) await actor.update(upd);
+
+  // Горение (стр. 43): урон игнорирует броню
+  if (c.burning) {
+    const roll = await new Roll("1d10").evaluate(); rolls.push(roll);
+    const tb   = actor.system.absorption?.toughnessBonus ?? actor.system.characteristics?.t?.bonus ?? 0;
+    const dmgRes = await applyDamageToActor(actor, {
+      rawDamage: roll.total, penetration: 999, damageType: "energy", hitLocation: "Торс",
+      attackerName: "Огонь", weaponName: "Горение", ignoreShield: true, ignoreArmor: true, rearAttack: false, subtype: "Fl"
+    });
+    const net = dmgRes?.netDamage ?? Math.max(0, roll.total - tb);
+    if (net > 0) {
+      const f = await addFatigue(actor, 1);
+      lines.push(`🔥 Горение: ${roll.total} E(Fl) без брони → непоглощено ${net}, +1 Усталости (${f.val}${f.ko ? " — без сознания!" : ""}).`);
+    } else {
+      const t = await quickTest(actor, "t"); rolls.push(t.roll);
+      if (!t.success) {
+        const f = await addFatigue(actor, 1);
+        lines.push(`🔥 Горение: урон поглощён, тест T (${t.thr}) — бросок ${t.roll.total}, провал → +1 Усталости (${f.val}${f.ko ? " — без сознания!" : ""}).`);
+      } else lines.push(`🔥 Горение: урон поглощён, тест T (${t.thr}) — бросок ${t.roll.total}, выдержал жар.`);
+    }
+    lines.push(`Потушить себя — полудействие, тест A−20; союзник в контакте — полудействие, A+0.`);
+  }
+
+  // Книга Трона, гл. VI: авто-отсчёт активной Молитвы Воодушевления в конце хода.
+  const ap = actor.getFlag?.("warhammer-dbc", "activePrayer");
+  if (ap?.id && Number(ap.rounds) > 0) {
+    const left = Number(ap.rounds) - 1;
+    const pName = esc(actor.items?.get(ap.id)?.name || "Молитва");
+    if (left <= 0) {
+      await actor.unsetFlag("warhammer-dbc", "activePrayer");
+      lines.push(`Молитва «${pName}» завершилась.`);
+    } else {
+      await actor.setFlag("warhammer-dbc", "activePrayer", { ...ap, rounds: left });
+      lines.push(`Молитва «${pName}»: осталось раундов — <b>${left}</b>.`);
+    }
+  }
+
+  // Подавление (стр. 36)
+  if (c.pinned) {
+    // Книга Трона, гл. I: Мученичество союзника (+10) и активная Молитва (+10) против Подавления.
+    const martyr = await import("../loyalists/fate.mjs").then(m => m.martyrBonus(actor)).catch(() => 0);
+    const prBonus = (ap?.id && Number(ap.rounds) > 0) ? 10 : 0;
+    // Командование (стр. 51–52): Укрепление Морали, Блистательное Присутствие, W Командира (#3), В Самое Пекло.
+    const cmdM = getCommandModifiers(actor, { kind: "morale" });
+    const myW = actor.system.characteristics?.wp?.total ?? 0;
+    const cmdWDelta = (cmdM.presence.willpower && cmdM.presence.commanderW > myW) ? (cmdM.presence.commanderW - myW) : 0;
+    const cmdBonus = cmdM.moraleBonus + cmdWDelta;
+    if (cmdM.moraleAutoPass) {
+      await actor.update({ "system.conditions.pinned": false });
+      lines.push(`📌 Подавление: <span class="roll-success">авто-успех (В Самое Пекло) — Подавление снято</span>.`);
+    } else {
+      const t = await quickTest(actor, "wp", martyr + prBonus + cmdBonus); rolls.push(t.roll);
+      if (t.success) {
+        await actor.update({ "system.conditions.pinned": false });
+        lines.push(`📌 Подавление: тест W (${t.thr}${cmdBonus ? `, Команд. +${cmdBonus}` : ""}) — ${t.roll.total}, <span class="roll-success">преодолено</span>.`);
+      } else {
+        lines.push(`📌 Подавление: тест W (${t.thr}${cmdBonus ? `, Команд. +${cmdBonus}` : ""}) — ${t.roll.total}, провал.${cmdM.moraleReroll ? " (Есть переброс Морали от Командования!)" : ""} Если по нему и соратникам в 10 м с прошлого Хода не стреляли, ГМ может пересчитать с +30 (порог ${t.thr + 30}).`);
+      }
+    }
+  }
+
+  await post(actor, "Конец Хода", lines, rolls);
+}
+
+/** Эффекты начала Хода. */
+export async function startOfTurn(actor) {
+  const c = actor.system.conditions;
+  if (!c) return;
+  const lines = [], rolls = [];
+  if (c.unconscious) lines.push(`😵 Без сознания — Ход пропускается (Беспомощен).`);
+  else if (c.stunned) lines.push(`💫 Оглушён — не может совершать Действия и Реакции в этот Ход.`);
+  // Затянуть Кровотечение тестом T+0 (Орган Ларрамана, Йигори, Нага, Сслит).
+  if (c.bleeding && !c.unconscious && physiology(actor).bleedStop) {
+    const t = await quickTest(actor, "t"); rolls.push(t.roll);
+    if (t.success) await actor.update({ "system.conditions.bleeding": false });
+    lines.push(t.success
+      ? `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, <span class="roll-success">кровь свернулась</span>, Кровотечение снято.`
+      : `🩸 Кровотечение: тест T (${t.thr}) — ${t.roll.total}, не удалось затянуть.`);
+  }
+  if (c.burning && !c.unconscious) {
+    const t = await quickTest(actor, "wp"); rolls.push(t.roll);
+    lines.push(t.success
+      ? `🔥 Горит: тест Морали W (${t.thr}) — ${t.roll.total}, держит себя в руках.`
+      : `🔥 Горит: тест Морали W (${t.thr}) — ${t.roll.total}, <span class="roll-failure">паника — проводит Ход, вопя и катаясь</span>.`);
+  }
+  if (c.pinned && !c.unconscious) lines.push(`📌 Подавлен: в укрытии — только одно ОД и −20 BS; вне укрытия — все действия на поиск укрытия.`);
+
+  // Техножрец (стр. 367): в начале Хода регенерация Когниции (½I.b ▲) минус цена поддерживаемых Процессов и скомпилированных Славословий.
+  if (actor.system.isTechpriest && !c.unconscious) {
+    const cog = actor.system.cognition || { value: 0, max: 0, regen: 0 };
+    const regen = Number(cog.regen) || Math.ceil((actor.system.characteristics?.int?.bonus ?? 0) / 2);
+    let upkeep = 0;
+    const upNames = [];
+    for (const it of (actor.items || [])) {
+      if (it.type !== "techPower") continue;
+      if (it.system?.sustained && (Number(it.system.sustainCost) || 0) > 0) {
+        upkeep += Number(it.system.sustainCost) || 0;
+        upNames.push(it.name.split("/")[0].trim());
+      } else if (it.system?.compiled) {
+        const tm = techMeta(it.system);
+        const slCost = Math.ceil((tm.slavoX || 1) / 2);
+        upkeep += slCost;
+        upNames.push(`${it.name.split("/")[0].trim()} (Славосл.)`);
+      }
+    }
+    const curCog = Number(cog.value) || 0;
+    const maxCog = Number(cog.max) || 0;
+    const nextCog = Math.max(0, Math.min(maxCog, curCog + regen - upkeep));
+    if (nextCog !== curCog || upkeep > 0) {
+      await actor.update({ "system.cognition.value": nextCog });
+      lines.push(`⚙️ Когниция: ${curCog} + ${regen} (реген)${upkeep ? ` − ${upkeep} (${upNames.join(", ")})` : ""} → <b>${nextCog}/${maxCog}</b>.`);
+    }
+  }
+  // Командование (стр. 51–52): истечение активной команды командира, снятие 1-раундовой блокировки Морали, напоминания.
+  try {
+    const cmdLines = await onCommandTurnStart(actor);
+    if (cmdLines?.length) lines.push(...cmdLines);
+  } catch (e) { console.warn("Warhammer DBC | Командование startOfTurn:", e); }
+
+  await post(actor, "Начало Хода", lines, rolls);
+}
+
+export function registerTurnEffects() {
+  game.settings.register("warhammer-dbc", SETTING, {
+    name: "Автоматизация состояний по ходам",
+    hint: "Кровотечение, Горение, счётчики Оглушения/Ослепления и выход из Подавления обрабатываются автоматически в начале и конце Хода (DoomBC, стр. 36, 43).",
+    scope: "world", config: true, type: Boolean, default: true
+  });
+
+  Hooks.on("combatTurnChange", async (combat, prior, current) => {
+    const turnFxOn = game.settings.get("warhammer-dbc", SETTING);
+    const autoTurnOn = Boolean(getSetting("enableTurnAutomation", true));
+    if (!turnFxOn && !autoTurnOn) return;
+    if (game.users.activeGM?.id !== game.user.id) return;
+    try {
+      const isUndyingEligible = (cb) => autoTurnOn && cb?.actor
+        && !["vehicle", "ship", "horde"].includes(cb.actor.type)
+        && actorHasUndying(cb.actor);
+      // Побеждённые и мёртвые (значок «Мёртв») — без эффектов хода (кроме существ с чертой Undying).
+      const live = (cb) => cb && cb.actor
+        && cb.actor.type !== "vehicle" && cb.actor.type !== "ship"
+        && ((!cb.defeated && !cb.actor.statuses?.has?.("dead")) || isUndyingEligible(cb));
+      const prevC = combat.combatants.get(prior?.combatantId), nextC = combat.combatants.get(current?.combatantId);
+
+      if (live(prevC)) {
+        const isCharLike = !["vehicle", "ship", "horde"].includes(prevC.actor.type);
+        const stuffEnd = (autoTurnOn && isCharLike)
+          ? await resolveStuffOfNightmares(prevC.actor, { round: combat.round, combatant: prevC })
+          : null;
+        if (turnFxOn) await endOfTurn(prevC.actor);
+        const undying = (autoTurnOn && isCharLike)
+          ? await resolveUndyingStatus(prevC.actor, { round: combat.round, combatant: prevC })
+          : null;
+        if ((stuffEnd?.triggered && stuffEnd.note) || (undying?.triggered && undying.note)) {
+          const lines = [];
+          const rolls = [];
+          if (stuffEnd?.triggered && stuffEnd.note) lines.push(esc(stuffEnd.note));
+          if (undying?.triggered && undying.note) {
+            lines.push(undying.warnGM ? `<span class="roll-failure">${esc(undying.note)}</span>` : esc(undying.note));
+            if (undying.rollObj) rolls.push(undying.rollObj);
+          }
+          await postChatCard({
+            actor: prevC.actor,
+            title: `⚙ Конец хода (Авто) — ${prevC.actor.name || "Персонаж"}`,
+            lines,
+            rolls,
+            cls: undying?.warnGM ? "wda-turn-end-card wda-warn-gm" : "wda-turn-end-card"
+          });
+          if (undying?.warnGM) {
+            ui.notifications?.warn?.(`Undying (${prevC.actor.name}): обратный отсчёт достиг 0!`);
+          }
+        }
+      }
+
+      if (live(nextC)) {
+        const isCharLike = !["vehicle", "ship", "horde"].includes(nextC.actor.type);
+        const stuffStart = (autoTurnOn && isCharLike)
+          ? await resolveStuffOfNightmares(nextC.actor, { round: combat.round, combatant: nextC })
+          : null;
+        if (turnFxOn) await startOfTurn(nextC.actor);
+        const regen = (autoTurnOn && isCharLike)
+          ? await resolveRegenerationTick(nextC.actor, { round: combat.round, combatant: nextC })
+          : null;
+        if ((stuffStart?.triggered && stuffStart.note) || (regen?.triggered && regen.note)) {
+          const lines = [];
+          const rolls = [];
+          if (stuffStart?.triggered && stuffStart.note) lines.push(esc(stuffStart.note));
+          if (regen?.triggered && regen.note) {
+            lines.push(esc(regen.note));
+            if (regen.rollObj) rolls.push(regen.rollObj);
+          }
+          await postChatCard({
+            actor: nextC.actor,
+            title: `⚙ Начало хода (Авто) — ${nextC.actor.name || "Персонаж"}`,
+            lines,
+            rolls,
+            cls: "wda-turn-start-card"
+          });
+        }
+      }
+
+      if (turnFxOn && nextC && !nextC.defeated && nextC.actor?.type === "vehicle") await tickVehicleFire(nextC.actor);
+    } catch (e) { console.error("Warhammer DBC | Эффекты хода:", e); }
+  });
+}

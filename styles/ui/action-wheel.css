@@ -1,0 +1,401 @@
+/* Колесо действий (module/apps/action-wheel.mjs) — тактическое радиальное меню
+   с плотным читаемым фоном (чистый RGBA без backdrop-filter blur для стабильных 60 FPS). */
+.wh-aw {
+  --aw-accent: var(--c-e6c983);
+  --aw-accent-rgb: 230, 201, 131;
+  --aw-rim-rgb: 184, 146, 74;
+  --aw-text: var(--c-eef6f1);
+  --aw-muted: var(--c-9ddbc2);
+  --aw-meta: var(--c-7fe6ff);
+  --aw-glass-bg: rgba(var(--cr-07100d), 0.88);
+  --aw-glass-hover: rgba(var(--cr-122a21), 0.95);
+  --aw-glass-on: rgba(var(--cr-3a2a10), 0.97);
+  --aw-card-bg: linear-gradient(180deg, rgba(var(--cr-101815), 0.93), rgba(var(--cr-060c0a), 0.89));
+  --aw-card-hover: linear-gradient(180deg, rgba(var(--cr-382a10), 0.98), rgba(var(--cr-120f09), 0.95));
+  --aw-hub-bg: rgba(var(--cr-050b09), 0.94);
+  --aw-panel-bg: rgba(var(--cr-060c0a), 0.94);
+  position: fixed; left: 0; top: 0; z-index: 90; width: 0; height: 0;
+  pointer-events: none; contain: layout style;
+  font-family: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif);
+}
+
+/* Фракционные темы колеса */
+.wh-aw.theme-loyal {
+  --aw-accent: var(--c-ffe098);
+  --aw-accent-rgb: 255, 224, 152;
+  --aw-rim-rgb: 212, 170, 84;
+  --aw-glass-bg: rgba(var(--cr-100e09), 0.88);
+  --aw-glass-hover: rgba(var(--cr-2c2310), 0.95);
+  --aw-glass-on: rgba(var(--cr-4a3612), 0.97);
+  --aw-card-bg: linear-gradient(180deg, rgba(var(--cr-1c170d), 0.93), rgba(var(--cr-0b0a07), 0.89));
+  --aw-card-hover: linear-gradient(180deg, rgba(var(--cr-463413), 0.98), rgba(var(--cr-181208), 0.95));
+  --aw-hub-bg: rgba(var(--cr-0c0a06), 0.94);
+  --aw-panel-bg: rgba(var(--cr-0e0c08), 0.94);
+}
+.wh-aw.theme-night {
+  --aw-accent: var(--c-90b8ff);
+  --aw-accent-rgb: 144, 184, 255;
+  --aw-rim-rgb: 102, 136, 210;
+  --aw-muted: var(--c-c2d4ff);
+  --aw-meta: #ff9090;
+  --aw-glass-bg: rgba(var(--cr-080c18), 0.89);
+  --aw-glass-hover: rgba(var(--cr-141e38), 0.96);
+  --aw-glass-on: rgba(var(--cr-44121c), 0.97);
+  --aw-card-bg: linear-gradient(180deg, rgba(var(--cr-101628), 0.93), rgba(var(--cr-080b16), 0.9));
+  --aw-card-hover: linear-gradient(180deg, rgba(var(--cr-48141e), 0.98), rgba(var(--cr-120c18), 0.96));
+  --aw-hub-bg: rgba(var(--cr-060914), 0.95);
+  --aw-panel-bg: rgba(var(--cr-080b16), 0.95);
+}
+.wh-aw.theme-ship {
+  --aw-accent: var(--c-82e8ff);
+  --aw-accent-rgb: 130, 232, 255;
+  --aw-rim-rgb: 90, 178, 204;
+  --aw-muted: var(--c-a6f2ff);
+  --aw-glass-bg: rgba(var(--cr-061016), 0.88);
+  --aw-glass-hover: rgba(var(--cr-0e2a36), 0.95);
+  --aw-glass-on: rgba(var(--cr-163e4c), 0.97);
+  --aw-card-bg: linear-gradient(180deg, rgba(var(--cr-0c1a22), 0.93), rgba(var(--cr-050d12), 0.89));
+  --aw-card-hover: linear-gradient(180deg, rgba(var(--cr-183e4c), 0.98), rgba(var(--cr-09161e), 0.95));
+  --aw-hub-bg: rgba(var(--cr-040c11), 0.94);
+  --aw-panel-bg: rgba(var(--cr-060f14), 0.94);
+}
+
+@keyframes awReveal {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.wh-aw .aw-shell {
+  position: relative; width: 0; height: 0;
+  animation: awReveal 115ms cubic-bezier(.22, 1, .36, 1);
+}
+
+/* ── SVG-диск колеса ── */
+.wh-aw .aw-svg {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
+  overflow: visible; pointer-events: none;
+}
+.wh-aw .aw-halo-outer {
+  fill: none; stroke: rgba(var(--aw-rim-rgb), 0.34);
+  stroke-width: 3; stroke-dasharray: 1.5 9;
+}
+.wh-aw .aw-halo {
+  fill: none; stroke: rgba(var(--aw-accent-rgb), 0.56);
+  stroke-width: 1.3; stroke-dasharray: 5 4;
+}
+.wh-aw .aw-seg { pointer-events: all; cursor: pointer; }
+.wh-aw .aw-seg path {
+  fill: var(--aw-glass-bg);
+  stroke: rgba(var(--aw-rim-rgb), 0.68);
+  stroke-width: 1.35; transition: fill .12s ease, stroke .12s ease, stroke-width .12s ease;
+}
+.wh-aw .aw-seg:hover path {
+  fill: var(--aw-glass-hover);
+  stroke: rgba(var(--aw-accent-rgb), 0.92);
+}
+.wh-aw .aw-seg.on path {
+  fill: var(--aw-glass-on);
+  stroke: var(--aw-accent); stroke-width: 2.2;
+}
+.wh-aw .aw-seg.seg-faith path { stroke: rgba(var(--cr-ffda78), 0.78); }
+.wh-aw .aw-seg.seg-night path,
+.wh-aw .aw-seg.seg-voidhunt path { stroke: rgba(var(--cr-dc4c5c), 0.78); }
+.wh-aw .aw-seg.empty { opacity: .4; }
+
+.wh-aw .aw-seg-in {
+  width: 86px; height: 50px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--aw-muted); pointer-events: none; text-align: center;
+}
+.wh-aw .aw-seg-in .wh-gi { width: 22px; height: 22px; }
+.wh-aw .aw-seg-in span {
+  font-size: calc(10.5px + var(--wfz, 0px)); font-weight: 700; line-height: 1.05;
+  letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
+  color: var(--aw-text); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+.wh-aw .aw-seg.on .aw-seg-in { color: var(--aw-accent); }
+.wh-aw .aw-seg.on .aw-seg-in span { color: var(--c-fff8e6); }
+.wh-aw .aw-seg.seg-faith .aw-seg-in { color: var(--c-ffe098); }
+.wh-aw .aw-seg.seg-night .aw-seg-in,
+.wh-aw .aw-seg.seg-voidhunt .aw-seg-in { color: #ff8e96; }
+
+/* ── Центральный хаб с кольцом ХП и бюджетом ОД ── */
+.wh-aw .aw-hub {
+  fill: var(--aw-hub-bg);
+  stroke: rgba(var(--aw-rim-rgb), 0.68); stroke-width: 1.6;
+  pointer-events: all;
+}
+.wh-aw .aw-hub-track {
+  fill: none; stroke: rgba(255, 255, 255, 0.14); stroke-width: 3.5;
+}
+.wh-aw .aw-hub-hp {
+  fill: none; stroke: var(--c-4dffa6); stroke-width: 3.5; stroke-linecap: round;
+  transition: stroke-dashoffset .22s ease, stroke .2s ease;
+}
+.wh-aw .aw-hub-hp.warn { stroke: var(--c-ffbf52); }
+.wh-aw .aw-hub-hp.bad  { stroke: #ff5a4d; }
+
+.wh-aw .aw-hubin {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
+  width: 112px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  text-align: center; pointer-events: none;
+}
+.wh-aw .aw-hubin b {
+  font-size: calc(11.5px + var(--wfz, 0px)); font-weight: 700; line-height: 1.1;
+  color: var(--aw-accent); max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+.wh-aw .aw-hubin small {
+  font-size: calc(9.5px + var(--wfz, 0px)); color: var(--aw-text);
+  font-family: var(--wf-data, Consolas, monospace); line-height: 1.05;
+}
+.wh-aw .aw-hub-ap {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
+  border-radius: 999px; background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(var(--aw-rim-rgb), 0.4);
+  pointer-events: all;
+}
+.wh-aw .aw-hub-ap .aw-ap {
+  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(var(--aw-accent-rgb), 0.45);
+}
+.wh-aw .aw-hub-ap .aw-ap.on {
+  background: var(--aw-accent); border-color: var(--aw-accent);
+  box-shadow: 0 0 5px rgba(var(--aw-accent-rgb), 0.65);
+}
+.wh-aw .aw-hub-ap .aw-re {
+  display: inline-block; width: 6px; height: 6px; transform: rotate(45deg);
+  background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(var(--cr-6fe6ff), 0.55);
+}
+.wh-aw .aw-hub-ap .aw-re.on {
+  background: var(--c-6fe6ff); border-color: var(--c-6fe6ff);
+  box-shadow: 0 0 5px rgba(var(--cr-6fe6ff), 0.7);
+}
+.wh-aw .aw-hub-ap .aw-ap-sep {
+  font-size: 9.5px; color: rgba(255, 255, 255, 0.45); line-height: 1;
+}
+
+.wh-aw .aw-pill {
+  display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px;
+  border-radius: 999px; font-size: 9.5px; font-weight: 700; line-height: 1.25;
+  font-family: var(--wf-data, Consolas, monospace);
+  background: rgba(var(--aw-accent-rgb), 0.18);
+  border: 1px solid rgba(var(--aw-accent-rgb), 0.48);
+  color: var(--aw-accent);
+}
+.wh-aw .aw-pill .wh-gi { width: 10px; height: 10px; }
+.wh-aw .aw-pill.night { background: rgba(var(--cr-d23444), 0.28); border-color: rgba(var(--cr-f0606e), 0.68); color: #ffb4ba; }
+.wh-aw .aw-pill.bad   { background: rgba(255, 90, 77, 0.28); border-color: rgba(255, 90, 77, 0.68); color: #ffb0a8; }
+
+.wh-aw .aw-hubbtns { display: flex; gap: 5px; margin-top: 2px; pointer-events: all; }
+.wh-aw .aw-hubbtns button {
+  width: 24px; height: 22px; min-height: 0; padding: 0; margin: 0; display: grid; place-items: center;
+  border-radius: 6px; border: 1px solid rgba(var(--aw-rim-rgb), 0.62);
+  background: rgba(0, 0, 0, 0.62); color: var(--aw-accent); cursor: pointer;
+  transition: background .12s, border-color .12s, color .12s;
+}
+.wh-aw .aw-hubbtns button .wh-gi { width: 13px; height: 13px; }
+.wh-aw .aw-hubbtns button:hover {
+  color: #ffffff; border-color: var(--aw-accent); background: rgba(var(--aw-accent-rgb), 0.26);
+}
+.wh-aw .aw-hubbtns .aw-pin.on {
+  color: var(--c-140d04); background: var(--aw-accent); border-color: var(--aw-accent);
+  box-shadow: 0 0 10px rgba(var(--aw-accent-rgb), 0.55);
+}
+.wh-aw.pinned .aw-halo { stroke: var(--aw-accent); stroke-dasharray: none; stroke-width: 2; }
+
+/* ── Стабильная тактическая панель действий ── */
+.wh-aw .aw-subs { position: absolute; left: 0; top: 0; pointer-events: none; }
+.wh-aw .aw-panel {
+  position: absolute; top: 0; transform: translateY(-50%); pointer-events: all;
+  display: flex; flex-direction: column; gap: 7px; padding: 10px 10px 8px;
+  border: 1px solid rgba(var(--aw-rim-rgb), 0.82); border-radius: 12px;
+  background: var(--aw-panel-bg);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.wh-aw .aw-panel.right { left: calc(144px + 18px); }
+.wh-aw .aw-panel.left  { right: calc(144px + 18px); }
+
+.wh-aw .aw-panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 0 2px 6px;
+  border-bottom: 1px solid rgba(var(--aw-rim-rgb), 0.35);
+}
+.wh-aw .aw-panel-h {
+  display: flex; align-items: center; gap: 6px; margin: 0;
+  font-size: calc(11.5px + var(--wfz, 0px)); font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase;
+  color: var(--aw-accent);
+}
+.wh-aw .aw-panel-h .wh-gi { width: 16px; height: 16px; }
+
+.wh-aw .aw-tgt-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 6px 2px 8px; border-radius: 999px;
+  background: rgba(var(--cr-d23444), 0.28);
+  border: 1px solid rgba(255, 118, 128, 0.65);
+  color: #ffd5d8; font-size: 10.5px; line-height: 1.15;
+  font-family: var(--wf-data, Consolas, monospace);
+}
+.wh-aw .aw-tgt-pill i { color: #ff7e88; font-size: 10px; }
+.wh-aw .aw-tgt-pill b { color: #ffffff; font-weight: 700; }
+.wh-aw .aw-tgt-clr {
+  display: inline-grid; place-items: center;
+  width: 16px; height: 16px; padding: 0; margin: 0 0 0 2px;
+  border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(0, 0, 0, 0.45); color: #ffb8be; font-size: 12px; line-height: 1;
+}
+.wh-aw .aw-tgt-clr:hover { background: rgba(255, 90, 90, 0.75); color: #ffffff; }
+
+.wh-aw .aw-panel-body {
+  display: flex; flex-direction: column; gap: 8px;
+  max-height: min(440px, 56vh); overflow-y: auto; padding-right: 2px;
+}
+.wh-aw .aw-grp { display: flex; flex-direction: column; gap: 4px; }
+.wh-aw .aw-grp-h {
+  font-size: 9.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+  color: rgba(var(--aw-accent-rgb), 0.78); padding: 0 2px;
+}
+.wh-aw .aw-panel-grid {
+  display: grid; grid-template-columns: repeat(var(--cols, 2), 196px); gap: 6px;
+}
+.wh-aw .aw-panel-grid[style*="--cols:3"] {
+  grid-template-columns: repeat(3, 146px);
+}
+.wh-aw .aw-panel-grid.mini3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ── Карточки действий в панели ── */
+.wh-aw .aw-sub {
+  position: relative; box-sizing: border-box;
+  width: 100%; min-height: 48px; margin: 0; padding: 6px 8px 6px 7px;
+  pointer-events: all; text-align: left; line-height: 1.15;
+  display: flex; flex-direction: row; align-items: center; gap: 7px;
+  border-radius: 8px; border: 1px solid rgba(var(--aw-rim-rgb), 0.62);
+  background: var(--aw-card-bg);
+  color: var(--aw-text);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: border-color .12s, background .12s, box-shadow .12s;
+}
+.wh-aw .aw-sub-main {
+  flex: 1 1 auto; min-width: 0; min-height: 0; height: auto; width: auto;
+  margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; color: inherit; font: inherit; text-align: left;
+  display: flex; align-items: center; gap: 7px; cursor: pointer;
+}
+.wh-aw .aw-sub.compact .aw-sub-main { gap: 5px; }
+.wh-aw .aw-sub-main:focus-visible { outline: 1px solid var(--aw-accent); outline-offset: 2px; border-radius: 4px; }
+.wh-aw .aw-sub.off .aw-sub-main { cursor: not-allowed; }
+.wh-aw .aw-sub.in-panel { position: relative; left: auto; top: auto; transform: none; }
+.wh-aw .aw-sub.compact { min-height: 36px; padding: 4px 6px; gap: 5px; }
+.wh-aw .aw-sub.on { border-color: rgba(var(--cr-4dffa6), 0.88); }
+.wh-aw .aw-sub:hover {
+  border-color: var(--aw-accent);
+  background: var(--aw-card-hover);
+  box-shadow: 0 0 12px rgba(var(--aw-accent-rgb), 0.34), 0 6px 14px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.wh-aw .aw-sub.off { opacity: .45; cursor: not-allowed; border-color: rgba(255, 90, 77, 0.55); }
+
+.wh-aw .aw-sub .aw-ic {
+  flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px;
+  background: rgba(var(--aw-accent-rgb), 0.14);
+  border: 1px solid rgba(var(--aw-accent-rgb), 0.36);
+}
+.wh-aw .aw-sub.compact .aw-ic { width: 22px; height: 22px; border-radius: 5px; }
+.wh-aw .aw-sub .aw-ic .wh-gi { width: 19px; height: 19px; color: var(--aw-accent); }
+.wh-aw .aw-sub.compact .aw-ic .wh-gi { width: 14px; height: 14px; }
+.wh-aw .aw-sub .aw-ic img { width: 22px; height: 22px; object-fit: contain; border: 0; }
+.wh-aw .aw-sub.on .aw-ic { background: rgba(var(--cr-4dffa6), 0.2); border-color: rgba(var(--cr-4dffa6), 0.72); }
+.wh-aw .aw-sub.on .aw-ic .wh-gi { color: var(--c-4dffa6); }
+
+.wh-aw .aw-sub .aw-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wh-aw .aw-sub .aw-t b {
+  font-weight: 700; font-size: calc(11px + var(--wfz, 0px)); line-height: 1.15;
+  color: var(--c-f6f2e8); white-space: normal; word-break: normal; overflow-wrap: break-word; hyphens: auto;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.wh-aw .aw-sub.compact .aw-t b { font-size: calc(10px + var(--wfz, 0px)); -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; display: block; }
+.wh-aw .aw-sub .aw-meta {
+  display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap;
+}
+.wh-aw .aw-sub .aw-meta em {
+  font-style: normal; font-size: calc(9.5px + var(--wfz, 0px)); line-height: 1.1;
+  color: var(--aw-meta); font-family: var(--wf-data, Consolas, monospace);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+
+/* Горячая клавиша аккуратно в левом верхнем углу иконки — не крадёт ширину текста */
+.wh-aw .aw-key {
+  position: absolute; top: 2px; left: 2px; z-index: 2;
+  font-size: 9.5px; font-weight: 800; line-height: 1; padding: 1px 3px;
+  border-radius: 3px; font-family: var(--wf-data, Consolas, monospace);
+  color: var(--aw-accent);
+  background: rgba(0, 0, 0, 0.78);
+  border: 1px solid rgba(var(--aw-accent-rgb), 0.38);
+  pointer-events: none;
+}
+
+/* Шильдик стоимости действия (½Д / ПД / Своб / Реакц) */
+.wh-aw .aw-cost {
+  flex: none; align-self: flex-start;
+  padding: 1px 5px; border-radius: 4px;
+  font-size: 9.5px; font-weight: 800; letter-spacing: .03em; line-height: 1.25;
+  font-family: var(--wf-data, Consolas, monospace);
+  border: 1px solid rgba(var(--aw-rim-rgb), 0.45);
+  background: rgba(var(--aw-accent-rgb), 0.16); color: var(--aw-accent);
+}
+.wh-aw .aw-cost-full  { background: rgba(var(--cr-ff8252), 0.22); color: var(--c-ffb996); border-color: rgba(var(--cr-ff8252), 0.58); }
+.wh-aw .aw-cost-react { background: rgba(var(--cr-60e0ff), 0.22); color: var(--c-9ceeff); border-color: rgba(var(--cr-60e0ff), 0.58); }
+.wh-aw .aw-cost-free  { background: rgba(var(--cr-4dffa6), 0.18); color: var(--c-9effcc); border-color: rgba(var(--cr-4dffa6), 0.5); }
+.wh-aw .aw-sub.compact .aw-cost { display: none; }
+
+/* Кнопка мгновенной быстрой атаки ⚡ на карточке оружия */
+.wh-aw .aw-qatk {
+  flex: none; width: 24px; height: 24px; min-height: 0; padding: 0;
+  display: inline-grid; place-items: center;
+  border-radius: 6px; cursor: pointer;
+  background: rgba(var(--cr-ffb840), 0.22);
+  border: 1px solid rgba(var(--cr-ffc65c), 0.68);
+  color: var(--c-ffd570); font-size: 11px;
+  transition: background .12s, transform .1s, color .12s;
+}
+.wh-aw .aw-qatk:hover {
+  background: var(--c-ffbf47); color: var(--c-161006); border-color: var(--c-ffe399);
+  transform: scale(1.08);
+}
+
+/* Цветной шильдик дуги орудия корабля */
+.wh-aw .aw-arc {
+  flex: none; padding: 1px 5px; border-radius: 4px;
+  font-size: 9.5px; font-weight: 800; letter-spacing: .04em; line-height: 1.15;
+  font-family: var(--wf-data, Consolas, monospace);
+  background: rgba(var(--aw-rim-rgb), 0.24); color: var(--c-ffe4ae);
+  border: 1px solid rgba(var(--aw-rim-rgb), 0.55);
+}
+.wh-aw .aw-arc-prow   { background: rgba(var(--cr-ffbf52), 0.22); color: var(--c-ffd98a); border-color: rgba(var(--cr-ffbf52), 0.65); }
+.wh-aw .aw-arc-port   { background: rgba(255, 90, 90, 0.24);  color: #ffa6a6; border-color: rgba(255, 90, 90, 0.65); }
+.wh-aw .aw-arc-star   { background: rgba(var(--cr-56d8ff), 0.22); color: var(--c-9eeaff); border-color: rgba(var(--cr-56d8ff), 0.65); }
+.wh-aw .aw-arc-dorsal { background: rgba(var(--cr-b07cff), 0.24); color: var(--c-d6bcff); border-color: rgba(var(--cr-b07cff), 0.65); }
+.wh-aw .aw-arc-keel   { background: rgba(var(--cr-6dffb0), 0.22); color: var(--c-a8ffd0); border-color: rgba(var(--cr-6dffb0), 0.65); }
+
+.wh-aw .aw-dot {
+  position: absolute; bottom: 4px; right: 5px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--c-4dffa6); box-shadow: 0 0 6px rgba(var(--cr-4dffa6), 0.85);
+}
+
+/* ── Встроенная строка-подсказка в подвале панели ── */
+.wh-aw .aw-panel-foot {
+  padding: 6px 8px 2px;
+  border-top: 1px solid rgba(var(--aw-rim-rgb), 0.32);
+  display: flex; flex-direction: column; gap: 2px;
+  max-width: 400px;
+}
+.wh-aw .aw-panel-foot:empty { display: none; }
+.wh-aw .aw-panel-foot b {
+  font-size: calc(11px + var(--wfz, 0px)); color: var(--aw-accent); letter-spacing: .02em;
+}
+.wh-aw .aw-panel-foot span {
+  font-size: calc(10px + var(--wfz, 0px)); line-height: 1.3; color: var(--c-d7e4dd);
+}

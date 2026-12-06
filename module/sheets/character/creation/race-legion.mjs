@@ -1,0 +1,182 @@
+// module/sheets/character/creation/race-legion.mjs
+// Применение расы, Прошлого (Иннари/Арлекин), Легиона/ордена, геносемени и базовых бросков мастера создания.
+
+import { ARCHETYPES } from "../../../constants/archetypes.mjs";
+import { getChapter, getLegion, resolveCulture } from "../../../constants/legions.mjs";
+import { RACES, SUBRACE_DATA } from "../../../constants/races.mjs";
+import { resolveGeneMuts } from "../../../constants/gene-seed.mjs";
+import { physiology, betcherSpitData } from "../../../helpers/physiology.mjs";
+import { Dialog, ruSkillString } from "../shared.mjs";
+import { esc } from "../../../helpers/html.mjs";
+
+export class RaceLegionCreationMixin {
+  /** Бросает формулу стартовых Ран вида "15+1d5". */
+  async _rollWoundsFormula(formula) {
+    if (!formula) return 0;
+    try { return (await new Roll(String(formula)).evaluate()).total; }
+    catch (e) { console.warn("wounds formula:", formula, e); return 0; }
+  }
+
+  /** Применяет расовые бонусы (характеристики только в пустые поля + расовые Черты). */
+  async _applyRaceData(raceKey) {
+    const race = RACES[raceKey];
+    if (!race) return;
+    const chars = this.actor.system.characteristics;
+    const upd = {};
+    for (const [k, v] of Object.entries(race.chars || {})) {
+      if ((chars[k]?.base || 0) === 0) upd[`system.characteristics.${k}.base`] = v;
+    }
+    if (Object.keys(upd).length) await this.actor.update(upd);
+    const n  = await this._createTraitsFromList(race.traits || [], race.label || raceKey);
+    const nt = await this._applyStartingTalents(race.talents || [], race.label || raceKey);
+    ui.notifications.info(`🧬 ${race.label}: характеристик ${Object.keys(upd).length}, Черт ${n}, Талантов ${nt}.`);
+  }
+
+  // Совместимость: кнопка геносемени применяет расу Астартес
+  async _applyAstartesRace() {
+    const r = await this._applyRaceData("astartes");
+    await this._syncGeneOrganItems();
+    return r;
+  }
+
+  /**
+   * Предметы от органов Геносемени: «Кислотный Плевок» Железы Бетчера (стр. 487)
+   * есть, пока орган работает (не утрачен и не выключен мутацией легиона).
+   */
+  async _syncGeneOrganItems() {
+    const NS = "warhammer-dbc";
+    const p = physiology(this.actor);
+    const spit = this.actor.items.filter(i => i.getFlag(NS, "geneOrgan") === "betcher");
+    if (p.betcher && !spit.length) await this.actor.createEmbeddedDocuments("Item", [betcherSpitData()]);
+    else if (!p.betcher && spit.length) await this.actor.deleteEmbeddedDocuments("Item", spit.map(i => i.id));
+  }
+
+  /** Иннари: бонусы Прошлого (бывшей расы) + Черты Иннари. */
+  async _applyYnnari() {
+    const past = this.actor.system.ynnariPast;
+    if (past && RACES[past]) await this._applyRaceData(past);  // бонусы изначальной расы
+    const n = await this._createTraitsFromList(RACES.ynnari.traits || [], "Иннари");
+    ui.notifications.info(`Иннари: применены Черты Иннари (${n})${past ? ` и бонусы Прошлого (${RACES[past]?.label})` : ""}.`);
+  }
+
+  /** Арлекин: бонусы Прошлого (изначальной расы) + Черты Арлекина. */
+  async _applyHarlequin() {
+    const past = this.actor.system.harlequinPast;
+    if (past && RACES[past]) await this._applyRaceData(past);  // бонусы изначальной расы
+    const n = await this._createTraitsFromList(RACES.harlequin.traits || [], "Арлекин");
+    ui.notifications.info(`Арлекин: применены Черты Арлекина (${n})${past ? ` и бонусы Прошлого (${RACES[past]?.label})` : ""}.`);
+  }
+
+  /**
+   * Применяет легион/орден: создаёт Черты «Геносемя/Культура/Проклятье» с текстом
+   * (и авто-эффектами, где есть числовые бонусы — Unnatural и т.п.). Повторный
+   * запуск обновляет: старые легион-Черты (source «Легион») удаляются.
+   */
+  async _applyLegion() {
+    const gs = this.actor.system.geneSeed || {};
+    const legion  = getLegion(gs.legion || "");
+    if (!legion) return ui.notifications.warn("Сначала выберите Легион на вкладке «Записи».");
+    const chapter = getChapter(gs.legion || "", gs.chapter || "");
+    const effName = chapter ? `${legion.num} ${chapter.name}` : `${legion.num} ${legion.name}`;
+    const geneseed = chapter ? chapter.geneseed : legion.geneseed;
+    const curse    = chapter ? chapter.curse    : legion.curse;
+    const effects  = (chapter && chapter.effects) || legion.effects || null;
+    const choices  = (chapter && chapter.curseChoices) || legion.curseChoices || null;
+    const noCurse  = !curse || /^(нет проклятья|—)/i.test(curse.trim());
+
+    // Культура может быть перенята у другого легиона/банды (геносемя сохраняется).
+    const cul = (gs.cultureLegion && resolveCulture(gs.cultureLegion, gs.cultureChapter))
+              || { name: effName, culture: (chapter ? chapter.culture : legion.culture) };
+
+    const baseList = [
+      { name: `Геносемя: ${effName}`, benefit: geneseed, effects: effects ? { charBonuses: effects.charBonuses || [], armourAll: effects.armourAll || 0, fearRating: effects.fearRating || 0, sizeMod: effects.sizeMod || 0 } : undefined },
+      { name: `Культура: ${cul.name}`, benefit: cul.culture }
+    ];
+
+    const apply = async (curseEntry) => {
+      // Удаляем прежние легион-Черты (source «Легион»), чтобы переприменить.
+      const old = this.actor.items.filter(i => i.type === "trait" && i.system?.source === "Легион").map(i => i.id);
+      if (old.length) await this.actor.deleteEmbeddedDocuments("Item", old);
+      // Мутации Геносемени (gene-seed.mjs): трейты (Dark Sight Повелителей Ночи…) и Раны.
+      const muts = resolveGeneMuts(legion, chapter);
+      const list = [...baseList, ...muts.traits];
+      if (curseEntry) list.push({ name: `Проклятье: ${curseEntry.name}`, benefit: curseEntry.text });
+      const n = await this._createTraitsFromList(list, "Легион");
+      // Раны от мутации (Бископея Имперских Кулаков +5): прежняя прибавка снимается.
+      const prevW = Number(this.actor.getFlag("warhammer-dbc", "legionWounds")) || 0;
+      const dW = (muts.wounds || 0) - prevW;
+      if (dW) {
+        const w = this.actor.system.wounds || {};
+        await this.actor.update({
+          "system.wounds.max": Math.max(0, (w.max || 0) + dW),
+          "system.wounds.value": Math.max(0, (w.value || 0) + dW),
+          "flags.warhammer-dbc.legionWounds": muts.wounds || 0
+        });
+      }
+      await this._syncGeneOrganItems();
+      ui.notifications.info(`Легион применён: ${effName}. Создано Черт: ${n}${effects ? " (числовые бонусы Геносемени применены)" : ""}.`);
+    };
+
+    // Если у проклятья есть варианты — даём выбрать.
+    if (choices && choices.length) {
+      const buttons = {};
+      choices.forEach((ch, i) => {
+        buttons[`c${i}`] = { label: ch.name, callback: () => apply(ch) };
+      });
+      buttons.none = { label: "Без проклятья", callback: () => apply(null) };
+      new Dialog({
+        title: `Проклятье: ${effName}`,
+        content: `<div style="padding:6px;font-size:0.9em;">Выберите проклятье:<ul style="margin:6px 0 0;padding-left:16px;">${choices.map(ch => `<li><b>${esc(ch.name)}</b> — ${esc(ch.text)}</li>`).join("")}</ul></div>`,
+        buttons, default: "c0"
+      }, { width: 460 }).render(true);
+      return;
+    }
+
+    await apply(noCurse ? null : { name: effName, text: curse });
+  }
+
+  /** Резолвит объекты расы/архетипа/субрасы/«Прошлого» по выбранным ключам мастера. */
+  _resolveCreation({ raceKey, subraceKey, archKey, ynnariPast, harlequinPast }) {
+    const race = RACES[raceKey];
+    const arch = ARCHETYPES[archKey];
+    const sub  = SUBRACE_DATA[subraceKey];
+    const pastKey = raceKey === "ynnari" ? ynnariPast
+                  : raceKey === "harlequin" ? harlequinPast : "";
+    let past = (pastKey && RACES[pastKey]) ? RACES[pastKey] : null;
+    // Если у расы свои характеристики (Арлекин — как Мим), от Прошлого остаются
+    // только расовые Черты: ни характеристик, ни навыков, ни талантов.
+    if (past && race?.chars) past = { label: past.label, traits: past.traits };
+    return { race, arch, sub, past, pastKey };
+  }
+
+  /** Плоская база характеристик до броска: раса (+ Прошлое) + архетип + субраса. */
+  _creationCharSum({ race, past, arch, sub }) {
+    const sum = {};
+    for (const [k, v] of Object.entries(race?.chars    || {})) sum[k] = (sum[k] || 0) + v;
+    for (const [k, v] of Object.entries(past?.chars    || {})) sum[k] = (sum[k] || 0) + v;
+    for (const [k, v] of Object.entries(arch?.charBonus || {})) sum[k] = (sum[k] || 0) + v;
+    for (const [k, v] of Object.entries(sub?.charMods   || {})) sum[k] = (sum[k] || 0) + v;
+    return sum;
+  }
+
+  /** Число бонусных бросков расы (по выбранным ключам мастера). */
+  _creationBonusRolls(raceKey, pastKey = "") {
+    const r = RACES[raceKey];
+    // Иннари своих характеристик не имеют — броски берутся от Прошлого.
+    return Number(r?.chars ? r.bonusRolls : RACES[pastKey]?.bonusRolls) || 0;
+  }
+
+  /** Один комплект метода «Генерация»: 9 (+бонус) бросков 2d10, берём 9 старших. */
+  _rollCharSet(bonusRolls = 0) {
+    const d = () => 1 + Math.floor(Math.random() * 10);
+    const r2 = () => d() + d();
+    const vals = Array.from({ length: 9 + bonusRolls }, r2).sort((a, b) => b - a).slice(0, 9);
+    return { vals, sum: vals.reduce((s, v) => s + v, 0) };
+  }
+
+  /** Мастер создания — окно «Реестр Империума» (module/apps/chargen.mjs). */
+  async _showCreationWizard() { (await import("../../../apps/chargen.mjs")).openCharGen(this); }
+
+  /** Перевод строки навыков на русский (для окна мастера создания). */
+  _ruSkills(str) { return ruSkillString(str); }
+}

@@ -1,0 +1,327 @@
+import { talentTestMods } from "../constants/talent-mechanics.mjs";
+import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
+import { SKILL_RANKS }    from "../constants/characteristics.mjs";
+import { MELEE_STANCES, BALANCE_PARRY_MOD, weaponEffectiveBalance } from "../constants/combat.mjs";
+import { qualityEffects } from "../constants/quality.mjs";
+import { handWeaponIds }  from "./hand-shield.mjs";
+import { _degWord }       from "../helpers/utils.mjs";
+import { evalTest, testOpts, testNotes } from "../helpers/test.mjs";
+import { resolveWeaponPropsList, aggregateAuto } from "./weapon-properties.mjs";
+import { getModEffects, mergeWeaponPropEntries }  from "./weapon-mods.mjs";
+import { rollIcon }       from "../constants/roll-icons.mjs";
+import { getCommandModifiers } from "./command.mjs";
+import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { esc } from "../helpers/html.mjs";
+
+// ─── Избегание (стр. 33) ──────────────────────────────────────────────────────
+// Уклонение/Парирование — НЕ встречный тест: после попадания цель бросает
+// Dodge(A)/Parry(WS); при Успехе попадание становится промахом. Против атаки с
+// несколькими попаданиями каждый Успех отменяет одно попадание (от Cheap Shot —
+// по 2 Успеха за попадание). Крит. Успех атаки даёт −30 (приходит в extraMod).
+
+/** Сколько попаданий отменено и HTML-итог. hits — попаданий в атаке. */
+export function evasionOutcome(test, hits = 1, cost = 1, verb = "Уклонение") {
+  hits = Math.max(1, Number(hits) || 1);
+  cost = Math.max(1, Number(cost) || 1);
+  if (!test.success) {
+    return { evaded: 0, html: `<span class="roll-failure">${verb} провалено — ${test.deg} ${_degWord(test.deg)}. Попадания проходят.</span>` };
+  }
+  const evaded = Math.min(hits, Math.floor(test.deg / cost));
+  const left   = hits - evaded;
+  const costNote = cost > 1 ? ` (по ${cost} Успеха за попадание — Запрещённый Приём)` : "";
+  if (evaded <= 0) {
+    return { evaded, html: `<span class="roll-failure">${rollIcon("warn","#ffb84d")}${verb} удалось (${test.deg} ${_degWord(test.deg)}), но Успехов не хватает ни на одно попадание${costNote}.</span>` };
+  }
+  if (left === 0) {
+    return { evaded, html: `<span class="roll-success">${verb} успешно — ${test.deg} ${_degWord(test.deg)}! ${hits > 1 ? `Отменены все ${hits} попадания.` : "Атака промахивается."}</span>` };
+  }
+  return { evaded, html: `<span class="roll-success">${verb} успешно — ${test.deg} ${_degWord(test.deg)}: отменено ${evaded} из ${hits} попаданий${costNote}, проходит ${left}.</span>` };
+}
+
+/** Общие ситуативные модификаторы Избегания защищающегося. */
+function _evadeSituational(actor, charKey, skillKey = "") {
+  const parts = [];
+  let mod = 0;
+  // Таланты (реестр механик): безусловные — в порог, ситуативные — подсказкой.
+  const tips = [];
+  if (skillKey && (actor.type === "character" || actor.type === "daemon" || actor.type === "demonPrince")) {
+    for (const t of talentTestMods(actor, { skillKey })) {
+      if (!t.mod) continue;
+      if (t.auto) { mod += t.mod; parts.push(`${t.talent} ${t.mod >= 0 ? "+" : ""}${t.mod}`); }
+      else tips.push(`${t.label} (${t.mod >= 0 ? "+" : ""}${t.mod})`);
+    }
+  }
+  const c = actor.system.conditions || {};
+  // Усталость: −10 на все тесты, кроме T/Inf/Cor (стр. 43). Tireless / Mental Fortitude / Feast of Fear / Stuff of Nightmares.
+  const fatEval = evaluateFatiguePenalty(actor, charKey);
+  if (fatEval.penalty !== 0) { mod += fatEval.penalty; parts.push("усталость −10"); }
+  // Лежачий: −20 на WS и Dodge (стр. 32)
+  if (c.prone) { mod -= 20; parts.push("лежит −20"); }
+  // Ослеплён (стр. 43): −30 на физические Избегания (WS/Dodge).
+  if (c.blinded) { mod -= 30; parts.push("ослеплён −30"); }
+  // Командование (стр. 51–52): Прикрытие (+Усп×3), Общая Команда: Избегания, Воодушевление, Личная Команда.
+  try {
+    const cmd = getCommandModifiers(actor, { kind: "evade", skillKey });
+    if (cmd.evadeBonus > 0) {
+      mod += cmd.evadeBonus;
+      parts.push(`Командование +${cmd.evadeBonus}${cmd.evadeSources.length ? ` (${cmd.evadeSources.join(", ")})` : ""}`);
+    }
+    if (cmd.parrySizeBonus > 0 && skillKey === "parry") tips.push("Прикрытие: можно Парировать врагов на +1 Размер больше");
+    if (cmd.coverReactionShare) tips.push("Прикрытие: можно использовать Реакции/Отскок соратников в 3 м (с их разрешения)");
+  } catch (e) { console.warn("warhammer-dbc | evade command modifiers:", e); }
+  return { mod, parts, tips };
+}
+
+/** Пилот/мехвод для защитных бросков Шагохода (DoomBC Machines, стр. 3). */
+function walkerPilot(vehicle) {
+  const crew = Array.isArray(vehicle.system?.stations) ? vehicle.system.stations : [];
+  const seat = ["pilot", "driver", "commander"].map(r => crew.find(s => s.role === r && s.uuid)).find(Boolean);
+  if (!seat) return null;
+  let op = null;
+  try { op = fromUuidSync(seat.uuid); } catch (e) { op = null; }
+  op = op?.actor ?? op;
+  return op && op !== vehicle ? op : null;
+}
+
+export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
+  if (actor.type === "vehicle") {
+    if (!actor.system?.derived?.walker) {
+      return ui.notifications.warn(`${actor.name}: обычная техника использует Вираж (Operate − Размер×10), а не Уклонение.`);
+    }
+    const pilot = walkerPilot(actor);
+    if (!pilot) return ui.notifications.warn(`${actor.name}: назначьте Пилота на место экипажа для Уклонения Шагохода.`);
+    const sizePen = -(Number(actor.system.size) || 0) * 10 + (Number(actor.system.derived?.damagePenalty) || 0);
+    return _performDodge(pilot, extraMod + sizePen, hits, cost);
+  }
+  const c = actor.system.conditions || {};
+  if (c.stunned || c.unconscious || c.helpless || c.stupor) {
+    return ui.notifications.warn(`${actor.name} не может совершать Реакции (Оглушён / Беспомощен / Ступор / без сознания).`);
+  }
+  const agTotal    = actor.system.characteristics.ag?.total ?? 0;
+  const dodgeSkill = actor.system.skills?.dodge;
+  const rankBonus  = SKILL_RANKS[dodgeSkill?.rank ?? "untrained"]?.bonus ?? -20;
+  const stance     = actor.system.meleeStance || "standard";
+  const stBonus    = MELEE_STANCES[stance]?.dodgeBonus ?? 0;
+  const armorAgiMod = actor.system.armorQualityMods?.agiMod ?? 0;
+  // Клонирующее Поле / Голо-Поле Эльдар / Рассеивающее Поле брони (Nimble).
+  const cloneBonus = actor.system.cloneField?.bonus ?? 0;
+  const holoBonus  = actor.system.holoField?.dodgeBonus ?? 0;
+  const fieldNimbleBonus = Number(actor.system.fieldNimble) || 0;
+  const sit        = _evadeSituational(actor, "ag", "dodge");
+  const threshold  = agTotal + rankBonus + stBonus + armorAgiMod + extraMod + cloneBonus + holoBonus + fieldNimbleBonus + sit.mod;
+
+  const roll     = await new Roll("1d100").evaluate();
+  const rv       = roll.total;
+  const test     = evalTest(rv, threshold, testOpts(actor, "ag"));
+  const out      = evasionOutcome(test, hits, cost, "Уклонение");
+  const rollMode = chatMode();
+
+  const modParts = [];
+  if (rankBonus !== -20) modParts.push(`навык ${rankBonus >= 0 ? "+" : ""}${rankBonus}`);
+  if (stBonus   !== 0)   modParts.push(`стойка ${stBonus >= 0 ? "+" : ""}${stBonus}`);
+  if (armorAgiMod !== 0) modParts.push(`броня (Poor.Q) ${armorAgiMod}`);
+  if (extraMod  !== 0)   modParts.push(`атака ${extraMod >= 0 ? "+" : ""}${extraMod}`);
+  if (cloneBonus !== 0)  modParts.push(`клон-поле +${cloneBonus}`);
+  if (holoBonus !== 0)   modParts.push(`Голо-Поле +${holoBonus}`);
+  if (fieldNimbleBonus !== 0) modParts.push(`Рассеивающее поле +${fieldNimbleBonus}`);
+  modParts.push(...sit.parts);
+
+  const messageData = applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `
+      <div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("run")}Уклонение — ${esc(actor.name)}</div>
+        <div class="roll-threshold">
+          Ag: <b>${agTotal}</b>${modParts.length ? ` (${modParts.join(", ")})` : ""}
+          → Порог: <b>${threshold}</b>
+        </div>
+        ${hits > 1 ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Попаданий в атаке: <b>${hits}</b> — каждый Успех отменяет одно${cost > 1 ? ` (×${cost})` : ""}</div>` : ""}
+        <div class="roll-dice">Бросок: <b>${rv}</b></div>
+        <div class="roll-outcome">${out.html}</div>
+        ${testNotes(test)}
+        ${sit.tips?.length ? `<div class="roll-threshold" style="font-size:0.82em;">Можно учесть (решает ГМ): ${sit.tips.join("; ")}</div>` : ""}
+      </div>`,
+    rolls: [roll],
+    sound: CONFIG.sounds.dice
+  }, rollMode);
+
+  await ChatMessage.create(messageData);
+  return { ok: true, evaded: out.evaded, left: Math.max(0, (Number(hits) || 1) - out.evaded), test, actor, verb: "Уклонение" };
+}
+
+export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { unarmedAttack = false, attackerSize = null, attackerPowerField = false } = {}) {
+  if (actor.type === "vehicle") {
+    if (!actor.system?.derived?.walker) {
+      return ui.notifications.warn(`${actor.name}: Парирование доступно только Шагоходам.`);
+    }
+    const pilot = walkerPilot(actor);
+    if (!pilot) return ui.notifications.warn(`${actor.name}: назначьте Пилота на место экипажа для Парирования Шагохода.`);
+    const sizePen = -(Number(actor.system.size) || 0) * 10 + (Number(actor.system.derived?.damagePenalty) || 0);
+    return _performParry(pilot, extraMod + sizePen, hits, cost, { unarmedAttack, attackerSize, attackerPowerField });
+  }
+  const c = actor.system.conditions || {};
+  if (c.stunned || c.unconscious || c.helpless || c.stupor) {
+    return ui.notifications.warn(`${actor.name} не может совершать Реакции (Оглушён / Беспомощен / Ступор / без сознания).`);
+  }
+
+  const wsTotal    = actor.system.characteristics.ws?.total ?? 0;
+  const parrySkill = actor.system.skills?.parry;
+  const rankBonus  = SKILL_RANKS[parrySkill?.rank ?? "untrained"]?.bonus ?? -20;
+
+  // Проверка разницы Размеров (стр. 33): на 1/2/3 больше требуется Parry +10/+20/+30; на 4+ — невозможно.
+  const defSize = Number(actor.system?.sizeTotal ?? actor.system?.size) || 0;
+  const sizeDiff = (attackerSize !== null && Number.isFinite(Number(attackerSize)) && Number(attackerSize) > -90)
+    ? (Number(attackerSize) - defSize) : 0;
+  if (sizeDiff >= 4) {
+    return ui.notifications.warn(`${actor.name} не может парировать атаку цели, превосходящей его на ${sizeDiff} Размера (4+ — невозможно).`);
+  }
+  const reqRankBonus = sizeDiff > 0 ? sizeDiff * 10 : -20;
+  if (sizeDiff > 0 && rankBonus < reqRankBonus) {
+    return ui.notifications.warn(`${actor.name}: для парирования цели на +${sizeDiff} Размера нужен навык Парирование +${reqRankBonus} (сейчас ${rankBonus >= 0 ? "+" : ""}${rankBonus}).`);
+  }
+
+  // Выбор парирующего оружия: приоритет активных рук (HUD), затем экипированное рукопашное, затем стрелковое (стр. 40).
+  const { mainId, offId } = handWeaponIds(actor);
+  const equippedWeapons = [...(actor.items ?? [])].filter(i => i.type === "weapon" && i.system?.equipped);
+  const meleeWeapons = equippedWeapons.filter(i => i.system.weaponClass === "melee" || i.system.weaponClass === "thrown");
+  const meleeWeapon = meleeWeapons.find(w => w.id === mainId)
+    || meleeWeapons.find(w => w.id === offId)
+    || meleeWeapons[0] || null;
+  const rangedFallback = !meleeWeapon
+    ? (equippedWeapons.find(w => w.id === mainId) || equippedWeapons.find(w => w.id === offId) || equippedWeapons[0] || null)
+    : null;
+  const parryWeapon = meleeWeapon || rangedFallback;
+
+  // Эффекты модификаций парирующего оружия (баланс, Защитное/Power Field и т.п.)
+  const modFx = getModEffects(actor, parryWeapon);
+  let balance;
+  if (meleeWeapon) {
+    balance = weaponEffectiveBalance(meleeWeapon, { balanceMod: modFx.balanceMod || 0 });
+  } else if (rangedFallback) {
+    // Стр. 40: стрелковое оружие в ближнем бою: пистолеты/одноручные — Баланс −1, тяжёлые/двуручные — Баланс −2.
+    balance = (rangedFallback.system?.weaponClass === "pistol") ? -1 : -2;
+  } else {
+    // Безоружный кулак (стр. 40): Баланс −1.
+    balance = -1;
+  }
+  const balanceKey = String(Math.max(-2, Math.min(2, balance)));
+  const balanceMod = BALANCE_PARRY_MOD[balanceKey];
+
+  // Баланс −2 (или иное значение, помеченное null) — оружием нельзя парировать
+  if (balanceMod === null) {
+    const rollMode = chatMode();
+    const messageData = applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `
+        <div class="wh-roll-result">
+          <div class="roll-header">${rollIcon("sword")}Парирование — ${esc(actor.name)}</div>
+          ${parryWeapon
+            ? `<div style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);margin-bottom:2px;">
+                 Оружие: ${parryWeapon.name} (Баланс ${balance >= 0 ? "+" : ""}${balance})
+               </div>`
+            : ""
+          }
+          <div class="roll-outcome">
+            <span class="roll-failure">${rollIcon("ban","#ff6b6b")}Этим оружием нельзя парировать (Баланс ${balance >= 0 ? "+" : ""}${balance}).</span>
+          </div>
+        </div>`
+    }, rollMode);
+
+    await ChatMessage.create(messageData);
+    return;
+  }
+
+  const stance    = actor.system.meleeStance || "standard";
+  const stBonus   = MELEE_STANCES[stance]?.parryBonus ?? 0;
+  // Качество рукопашного оружия (стр. 165): Poor −10 / Good +5 / Best +10 на тесты с ним (включая Парирование).
+  const qTestMod  = meleeWeapon ? (qualityEffects(meleeWeapon).auto.testMod || 0) : 0;
+
+  // Свойства парирующего оружия (+ модификации): Защитное (+15), Дуэлянтское (+10), Силовое поле, Укреплённое
+  const parryProps = parryWeapon ? resolveWeaponPropsList(mergeWeaponPropEntries(parryWeapon, modFx)) : [];
+  const pwp         = aggregateAuto(parryProps);
+  const defBonus    = (pwp.defensive ? 15 : 0) + (pwp.duelingWeapon ? 10 : 0);
+  // Безоружный бой (стр. 40): вооружённый +20 против безоружной атаки,
+  // безоружный −20 против полноценного оружия (если атака не безоружная).
+  const armsMod = parryWeapon
+    ? (unarmedAttack ? 20 : 0)
+    : (unarmedAttack ? 0 : -20);
+  const sit = _evadeSituational(actor, "ws", "parry");
+
+  const threshold = wsTotal + rankBonus + (balanceMod ?? 0) + qTestMod + stBonus + defBonus + extraMod + armsMod + sit.mod;
+
+  const roll     = await new Roll("1d100").evaluate();
+  const rv       = roll.total;
+  const test     = evalTest(rv, threshold, testOpts(actor, "ws"));
+  const out      = evasionOutcome(test, hits, cost, "Парирование");
+  const parried  = out.evaded > 0;
+  const rollMode = chatMode();
+
+  const modParts = [];
+  if (rankBonus !== -20) modParts.push(`навык ${rankBonus >= 0 ? "+" : ""}${rankBonus}`);
+  if (balanceMod !== 0)  modParts.push(`баланс ${balanceMod >= 0 ? "+" : ""}${balanceMod}`);
+  if (qTestMod !== 0)    modParts.push(`качество ${qTestMod >= 0 ? "+" : ""}${qTestMod}`);
+  if (stBonus !== 0)     modParts.push(`стойка ${stBonus >= 0 ? "+" : ""}${stBonus}`);
+  if (defBonus !== 0)    modParts.push(`Защитное +${defBonus}`);
+  if (extraMod !== 0)    modParts.push(`атака ${extraMod >= 0 ? "+" : ""}${extraMod}`);
+  if (armsMod !== 0)     modParts.push(armsMod > 0 ? "против безоружного +20" : "безоружный −20");
+  modParts.push(...sit.parts);
+
+  // Силовое поле:
+  // 1) у защищающегося — на 1–75 оружие противника (без Power Field / Reinforced) уничтожено;
+  // 2) у атакующего — при парировании НЕ-силовым/НЕ-укреплённым оружием 1–75 уничтожает оружие защищающегося!
+  const allRolls = [roll];
+  let powerFieldNote = "";
+  if (parried && pwp.powerField && !attackerPowerField) {
+    const pfRoll = await new Roll("1d100").evaluate();
+    allRolls.push(pfRoll);
+    const destroyed = pfRoll.total <= 75;
+    powerFieldNote += `
+      <div class="roll-defense-note">
+        ${rollIcon("bolt","#6fe6ff")}Ваше Силовое поле — бросок: <b>${pfRoll.total}</b> →
+        ${destroyed
+          ? `<span class="roll-success">оружие противника <b>уничтожено</b> (если без Power Field / Reinforced)!</span>`
+          : `<span class="roll-failure">оружие противника уцелело (76+).</span>`}
+      </div>`;
+  }
+  if (parried && attackerPowerField && parryWeapon && !pwp.powerField && !pwp.reinforced) {
+    const pfAtkRoll = await new Roll("1d100").evaluate();
+    allRolls.push(pfAtkRoll);
+    const destroyed = pfAtkRoll.total <= 75;
+    powerFieldNote += `
+      <div class="roll-defense-note">
+        ${rollIcon("bolt","#ff9d4d")}Силовое поле атакующего — бросок: <b>${pfAtkRoll.total}</b> →
+        ${destroyed
+          ? `<span class="roll-failure">оружие <b>${esc(parryWeapon.name)}</b> <b>уничтожено</b>!</span>`
+          : `<span class="roll-success">оружие <b>${esc(parryWeapon.name)}</b> уцелело (76+).</span>`}
+      </div>`;
+  }
+
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `
+      <div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("sword")}Парирование — ${esc(actor.name)}</div>
+        <div class="roll-threshold">
+          WS: <b>${wsTotal}</b>${modParts.length ? ` (${modParts.join(", ")})` : ""}
+          → Порог: <b>${threshold}</b>
+        </div>
+        ${hits > 1 ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Попаданий в атаке: <b>${hits}</b> — каждый Успех отменяет одно${cost > 1 ? ` (×${cost})` : ""}</div>` : ""}
+        ${parryWeapon
+          ? `<div style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);margin-bottom:2px;">
+               Оружие: ${parryWeapon.name} (Баланс ${balance >= 0 ? "+" : ""}${balance})
+             </div>`
+          : `<div style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);margin-bottom:2px;">
+               Безоружно (Баланс −1)
+             </div>`
+        }
+        <div class="roll-dice">Бросок: <b>${rv}</b></div>
+        <div class="roll-outcome">${out.html}</div>
+        ${testNotes(test)}
+        <div class="roll-threshold" style="font-size:0.78em;opacity:0.8;">Парирование противника на 1/2/3 Размера больше требует Parry +10/+20/+30; на 4+ — невозможно.</div>
+        ${powerFieldNote}
+        ${sit.tips?.length ? `<div class="roll-threshold" style="font-size:0.82em;">Можно учесть (решает ГМ): ${sit.tips.join("; ")}</div>` : ""}
+      </div>`,
+    rolls: allRolls, sound: CONFIG.sounds.dice
+  }, rollMode));
+  return { ok: true, evaded: out.evaded, left: Math.max(0, (Number(hits) || 1) - out.evaded), test, actor, verb: "Парирование" };
+}

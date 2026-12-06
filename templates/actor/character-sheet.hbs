@@ -1,0 +1,37 @@
+<div class="warhammer-dbc character-sheet"{{#if isHeretic}} style="--gc:{{chaosPatron.color}};--gc2:{{chaosPatron.gc2}};--glow:{{chaosPatron.glow}};--dp-hue:{{chaosPatron.hue}};--dp-sat:{{chaosPatron.sat}};--dp-bright:{{chaosPatron.bright}};--patron-star:{{chaosPatron.star}};--patron-tint:{{chaosPatron.tint}};--patron-sigil:url('/{{chaosPatron.sigil}}');--patron-sigil-size:{{chaosPatron.sigilSize}}"{{/if}}>
+  {{#if setupWelcome}}
+  {{> "systems/warhammer-dbc/templates/actor/parts/setup-welcome.hbs"}}
+  {{else}}
+  {{> "systems/warhammer-dbc/templates/actor/parts/header.hbs"}}
+
+  {{#if infamy}}{{> "systems/warhammer-dbc/templates/actor/parts/infamy-strip.hbs" infamy}}{{/if}}
+
+  <nav class="sheet-tabs tabs" data-group="primary"> <a class="item" data-tab="stats" data-tooltip="Показатели"><i class="wh-gi gi-vitruvian-man" aria-hidden="true"></i><span>ПОКАЗАТЕЛИ</span></a> <a class="item" data-tab="combat" data-tooltip="Бой"><i class="wh-gi gi-crosshair" aria-hidden="true"></i><span>БОЙ</span></a> <a class="item" data-tab="effects" data-tooltip="Тело"><i class="wh-gi gi-heart-beats" aria-hidden="true"></i><span>ТЕЛО</span></a> {{#if possessed}}<a class="item tab-possession-link" data-tab="possession" style="--gc:{{possession.meta.color}}" data-tooltip="Одержимость"><i class="wh-gi gi-daemon-skull" aria-hidden="true"></i><span>ОДЕРЖИМОСТЬ</span></a>{{/if}} {{#if nightTab}}<a class="item tab-night-link" data-tab="night" data-tooltip="Ночь — Liber Noctis"><i class="wh-gi gi-bat-wing" aria-hidden="true"></i><span>НОЧЬ</span></a>{{/if}} {{#if isHaemonculus}}<a class="item tab-haem-link" data-tab="haemonculus" data-tooltip="Гемункул"><i class="wh-gi gi-syringe" aria-hidden="true"></i><span>ГЕМУНКУЛ</span></a>{{/if}} <a class="item" data-tab="abilities" data-tooltip="Способности"><i class="wh-gi gi-laurel-crown" aria-hidden="true"></i><span>СПОСОБНОСТИ</span></a> {{#if showFaith}}<a class="item" data-tab="faith" data-tooltip="Имперская Вера"><i class="wh-gi gi-prayer" aria-hidden="true"></i><span>ВЕРА</span></a>{{/if}} {{#if system.isPsyker}}
+    <a class="item" data-tab="psy" data-tooltip="Пси"><i class="wh-gi gi-third-eye" aria-hidden="true"></i><span>ПСИ</span></a> {{/if}}
+    {{#if system.isTechpriest}}
+    <a class="item" data-tab="tech" data-tooltip="Тех"><i class="wh-gi gi-cog" aria-hidden="true"></i><span>ТЕХ</span></a> {{/if}}
+    {{#if (eq system.subrace "navigator")}}
+    <a class="item" data-tab="nav" data-tooltip="Нав"><i class="wh-gi gi-compass" aria-hidden="true"></i><span>НАВ</span></a> {{/if}}
+    <a class="item" data-tab="gear" data-tooltip="Снаряжение"><i class="wh-gi gi-knapsack" aria-hidden="true"></i><span>СНАРЯЖЕНИЕ</span></a> <a class="item" data-tab="advance" data-tooltip="Развитие"><i class="wh-gi gi-upgrade" aria-hidden="true"></i><span>РАЗВИТИЕ</span></a> <a class="item" data-tab="notes" data-tooltip="Записи"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЗАПИСИ</span></a> </nav> <div class="sheet-body"> {{> "systems/warhammer-dbc/templates/actor/parts/tab-stats.hbs"}}
+{{#if whTabOn.combat}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-combat.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="combat" data-group="primary" data-lazy="1"></div>{{/if}}
+{{#if whTabOn.abilities}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-abilities.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="abilities" data-group="primary" data-lazy="1"></div>{{/if}}
+{{#if showFaith}}{{#if whTabOn.faith}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-faith.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="faith" data-group="primary" data-lazy="1"></div>{{/if}}{{/if}}
+{{#if system.isPsyker}}
+{{#if whTabOn.psy}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-psy.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="psy" data-group="primary" data-lazy="1"></div>{{/if}}
+{{/if}}
+{{#if system.isTechpriest}}
+{{#if whTabOn.tech}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-tech.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="tech" data-group="primary" data-lazy="1"></div>{{/if}}
+{{/if}}
+{{#if (eq system.subrace "navigator")}}
+{{#if whTabOn.nav}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-nav.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="nav" data-group="primary" data-lazy="1"></div>{{/if}}
+{{/if}}
+{{#if whTabOn.gear}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-gear.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="gear" data-group="primary" data-lazy="1"></div>{{/if}}
+{{#if whTabOn.advance}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-advance.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="advance" data-group="primary" data-lazy="1"></div>{{/if}}
+{{#if whTabOn.notes}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-notes.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="notes" data-group="primary" data-lazy="1"></div>{{/if}}
+{{#if whTabOn.effects}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-effects.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="effects" data-group="primary" data-lazy="1"></div>{{/if}}
+{{#if possessed}}{{#if whTabOn.possession}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-possession.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="possession" data-group="primary" data-lazy="1"></div>{{/if}}{{/if}}
+{{#if isHaemonculus}}{{#if whTabOn.haemonculus}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-haemonculus.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="haemonculus" data-group="primary" data-lazy="1"></div>{{/if}}{{/if}}
+{{#if nightTab}}<div class="tab nlt-tab" data-tab="night" data-group="primary"><div class="nlt-root"></div></div>{{/if}}
+  </div>
+  {{/if}}
+</div>

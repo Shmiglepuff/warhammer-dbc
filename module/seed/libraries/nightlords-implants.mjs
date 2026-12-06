@@ -1,0 +1,244 @@
+// module/seed/libraries/nightlords-implants.mjs — сидеры Liber Noctis (Повелители Ночи) и библиотеки имплантов.
+import { registerSeeder, seedMode } from "../runner.mjs";
+import {
+  CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, IMPLANT_SYNC_KEYS,
+  SHIP_COMPONENT_SYNC_KEYS, TECH_POWER_SYNC_KEYS, seedLog,
+  _valEqual, _diffSystemFields, _diffEffects, _withSlug,
+  _matchesWantPath, _ensureWeaponFolder, _unlockPack, _fillModLibrary
+} from "./common.mjs";
+
+export function registerNightlordsAndImplantSeeders() {
+  // ─── «Liber Noctis»: Повелители Ночи ───────────────────────────────────────
+  // Таланты Ужаса/Рока, черты (Происхождения, слуги, Некрокузнец), оружие и
+  // реликвии, модификации брони, снаряжение, узлы и предыстории кораблей.
+  registerSeeder("nightlords", ["nightlords-data.mjs", "nightlords/library.mjs", "nightlords/chargen.mjs", "ship-components.mjs", "elite-archetypes.mjs", ...CATALOG_WATCH_FILES], async () => {
+    const L = await import("../../nightlords/library.mjs");
+    if (!game.user.isGM) return;
+    await _fillModLibrary("warhammer-dbc.talents", L.NL_TALENTS_LIBRARY);
+    await _fillModLibrary("warhammer-dbc.traits", L.NL_TRAITS_LIBRARY);
+    // Элитные таланты и черты книги — тут же, чтобы синхронизация «nightlords» доносила правки книги,
+    // не трогая остальные элитки (общий сидер talents/traits+mutations их тоже добавляет).
+    const { ELITE_TALENTS_LIBRARY, ELITE_TRAITS_LIBRARY } = await import("../../constants/elite-archetypes.mjs");
+    const nlElite = new Set(L.NL_ELITES.map(e => e.name));
+    await _fillModLibrary("warhammer-dbc.talents", ELITE_TALENTS_LIBRARY.filter(t => nlElite.has(t.folder)));
+    await _fillModLibrary("warhammer-dbc.traits", ELITE_TRAITS_LIBRARY.filter(t => nlElite.has(t.folder)));
+    await _fillModLibrary("warhammer-dbc.armor-mods", L.NL_ARMOR_MODS);
+    await _fillModLibrary("warhammer-dbc.gear", L.NL_GEAR);
+
+    // Некрокузнец: записи прежней версии (Пять Идеалов, Фрейм Хранителя Гробниц, Перехват Команд как талант).
+    for (const [packId, names] of [["warhammer-dbc.traits", L.NL_NECRO_OBSOLETE.traits], ["warhammer-dbc.talents", L.NL_NECRO_OBSOLETE.talents]]) {
+      try {
+        const pack = game.packs.get(packId); if (!pack || !seedMode.sync) continue;
+        const gone = (await pack.getIndex()).filter(e => names.includes(e.name)).map(e => e._id);
+        if (gone.length) {
+          await _unlockPack(pack);
+          await Item.deleteDocuments(gone, { pack: pack.collection });
+          seedMode.changed += gone.length;
+          seedLog(`Warhammer DBC | Некрокузнец: убрано устаревших записей из ${packId}: ${gone.length}.`);
+        }
+      } catch (e) { console.error("Warhammer DBC | Некрокузнец — чистка:", e); }
+    }
+    // Повелитель Когтя v13: убрать прежние черты и таланты — только в папке элитки.
+    for (const [packId, names] of [["warhammer-dbc.traits", L.NL_CLAWLORD_OBSOLETE.traits], ["warhammer-dbc.talents", L.NL_CLAWLORD_OBSOLETE.talents]]) {
+      try {
+        const pack = game.packs.get(packId); if (!pack || !seedMode.sync) continue;
+        const idx = await pack.getIndex({ fields: ["folder"] });
+        const fid = new Set((pack.folders?.contents ?? []).filter(f => f.name === L.NL_CLAWLORD_OBSOLETE.folder).map(f => f.id));
+        const gone = idx.filter(e => names.includes(e.name) && fid.has(e.folder)).map(e => e._id);
+        if (gone.length) {
+          await _unlockPack(pack);
+          await Item.deleteDocuments(gone, { pack: pack.collection });
+          seedMode.changed += gone.length;
+          seedLog(`Warhammer DBC | Повелитель Когтя: убрано устаревших записей из ${packId}: ${gone.length}.`);
+        }
+      } catch (e) { console.error("Warhammer DBC | Повелитель Когтя — чистка:", e); }
+    }
+    for (const [packId, list, syncKeys, defType] of [
+      ["warhammer-dbc.weapons", L.NL_WEAPONS, WEAPON_SYNC_KEYS, "weapon"],
+      ["warhammer-dbc.ship-components", L.NL_SHIP_COMPONENTS, SHIP_COMPONENT_SYNC_KEYS, "component"],
+      ["warhammer-dbc.tech-powers", L.NL_CRYPTEK_RITES, TECH_POWER_SYNC_KEYS, "techPower"]
+    ]) {
+      try {
+        const pack = game.packs.get(packId); if (!pack) continue;
+        await _unlockPack(pack);
+        const cache = {};
+        if (!seedMode.sync) {
+          const index = await pack.getIndex(), have = new Set(index.map(e => e.name));
+          const toAdd = [];
+          for (const d of list) {
+            if (have.has(d.name)) continue;
+            const sys = defType === "weapon" ? _withSlug(d, "weapon") : d.system;
+            toAdd.push({ name: d.name, type: d.type, img: d.img, folder: await _ensureWeaponFolder(pack, d.folder, cache), system: sys });
+          }
+          if (toAdd.length) {
+            await Item.createDocuments(toAdd, { pack: pack.collection });
+            seedMode.changed += toAdd.length;
+            seedLog(`Warhammer DBC | Liber Noctis → ${packId}: добавлено ${toAdd.length}.`);
+          }
+          continue;
+        }
+        const docs = await pack.getDocuments();
+        const byName = new Map(docs.map(d => [d.name, d]));
+        const toAdd = [], toUpdate = [];
+        for (const d of list) {
+          const wantSys = defType === "weapon" ? _withSlug(d, "weapon") : (d.system || {});
+          const ex = byName.get(d.name);
+          if (!ex) {
+            toAdd.push({ name: d.name, type: d.type, img: d.img, folder: await _ensureWeaponFolder(pack, d.folder, cache), system: wantSys });
+            continue;
+          }
+          const upd = { _id: ex.id };
+          if (d.folder && !_matchesWantPath(pack, ex, d.folder)) {
+            upd.folder = await _ensureWeaponFolder(pack, d.folder, cache);
+          }
+          _diffSystemFields(ex.system, wantSys, syncKeys, upd);
+          if (defType === "techPower" && _diffEffects(ex.system?.effects, wantSys.effects)) {
+            upd["system.effects"] = wantSys.effects;
+          }
+          if (Object.keys(upd).length > 1) toUpdate.push(upd);
+        }
+        if (toAdd.length) {
+          await Item.createDocuments(toAdd, { pack: pack.collection });
+          seedMode.changed += toAdd.length;
+        }
+        if (toUpdate.length) {
+          await Item.updateDocuments(toUpdate, { pack: pack.collection });
+          seedMode.changed += toUpdate.length;
+        }
+        if (toAdd.length || toUpdate.length) {
+          seedLog(`Warhammer DBC | Liber Noctis → ${packId}: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
+        }
+      } catch (e) { console.error(`Warhammer DBC | Liber Noctis → ${packId}:`, e); }
+    }
+  });
+
+  // ─── Библиотека Имплантов: вложенная структура (Адептус Механикус → …) ──────
+  // Всё, что связано с Механикус/Механикум/Скитариями/мехадендритами — в одной
+  // родительской папке с подпапками. Старые плоские папки мигрируются и удаляются.
+  registerSeeder("implants", ["implants.mjs", "necro-implants.mjs", "nightlords-data.mjs", "drukhari-bio.mjs", ...CATALOG_WATCH_FILES], async () => {
+    const { IMPLANT_LIBRARY } = await import("../../constants/implants.mjs");
+    if (!game.user.isGM) return;
+    const pack = game.packs.get("warhammer-dbc.implants");
+    if (!pack) { console.warn("Warhammer DBC | Компендиум 'implants' не найден."); return; }
+
+    const MECH = "Адептус Механикус";
+    const IMPL_PATHS = {
+      mechanicus:    [MECH, "Импланты Механикус"],
+      skitarii:      [MECH, "Кибернетика Скитарии"],
+      mechEnergy:    [MECH, "Кибернетика Механикум", "Энергосистемы"],
+      mechFocus:     [MECH, "Кибернетика Механикум", "Технофокусы"],
+      mechOther:     [MECH, "Кибернетика Механикум", "Прочее"],
+      mechadendrite: [MECH, "Мехадендриты"],
+      bionic:        ["Бионика"],
+      cybernetic:    ["Кибернетика"],
+      psybernetic:   ["Псибернетика"],
+      archeotech:    ["Археотех"],
+      bioimplant:    ["Биоимпланты (Друкхари)"],
+      necrodermal:   ["Гробничная кибернетика (Некрокузнец)"]
+    };
+    const pathFor = cat => IMPL_PATHS[cat] || ["Кибернетика"];
+    // Старые плоские папки верхнего уровня — удаляем после миграции (если пусты).
+    const LEGACY = new Set(["Механикус", "Импланты Механикус", "Кибернетика Механикум",
+      "Кибернетика Скитарии", "Мехадендриты", "Механикум — Энергосистемы",
+      "Механикум — Технофокусы", "Механикум — Прочее"]);
+
+    // Путь папки предмета: явный folderPath из данных (для подпапок биоимплантов)
+    // имеет приоритет над папкой по категории.
+    const libByName = new Map(IMPLANT_LIBRARY.map(d => [d.name, d]));
+    const pathOfDoc = d => {
+      const entry = libByName.get(d.name);
+      return (entry && Array.isArray(entry.folderPath) && entry.folderPath.length)
+        ? entry.folderPath : pathFor(d.system?.category);
+    };
+
+    try {
+      const cache = {};
+      if (!seedMode.sync) {
+        const index = await pack.getIndex();
+        const existing = new Set(index.map(e => e.name));
+        const missing = IMPLANT_LIBRARY.filter(d => !existing.has(d.name));
+        if (!missing.length) return;
+        await _unlockPack(pack);
+        const toAdd = [];
+        for (const d of missing) {
+          const path = Array.isArray(d.folderPath) && d.folderPath.length ? d.folderPath : pathFor(d.system?.category);
+          const folder = await _ensureWeaponFolder(pack, path, cache);
+          toAdd.push({ name: d.name, type: d.type, img: d.img, system: _withSlug(d, d.type || "implant"), folder });
+        }
+        await Item.createDocuments(toAdd, { pack: pack.collection });
+        seedMode.changed += toAdd.length;
+        seedLog(`Warhammer DBC | Импланты: добавлено ${toAdd.length}.`);
+        return;
+      }
+      await _unlockPack(pack);
+      let docs = await pack.getDocuments();
+      const byName = new Map(docs.map(d => [d.name, d]));
+
+      // 1) Добавляем недостающие в правильные вложенные папки.
+      const toAdd = [];
+      for (const d of IMPLANT_LIBRARY) {
+        if (byName.has(d.name)) continue;
+        const path = Array.isArray(d.folderPath) && d.folderPath.length ? d.folderPath : pathFor(d.system?.category);
+        const folder = await _ensureWeaponFolder(pack, path, cache);
+        toAdd.push({ name: d.name, type: d.type, img: d.img, system: _withSlug(d, d.type || "implant"), folder });
+      }
+      if (toAdd.length) {
+        await _unlockPack(pack);
+        await Item.createDocuments(toAdd, { pack: pack.collection });
+        seedMode.changed += toAdd.length;
+        docs = await pack.getDocuments();
+      }
+
+      // 2) Миграция: переносим в правильные вложенные папки (не вытаскивая из папок книг)
+      //    и синхронизируем поля существующих имплантов, сохраняя quality и flags.installed.
+      const updates = [];
+      for (const d of docs) {
+        if (d.type !== "implant") continue;
+        const wantPath = pathOfDoc(d);
+        const upd = { _id: d.id };
+        if (!_matchesWantPath(pack, d, wantPath)) {
+          const target = await _ensureWeaponFolder(pack, wantPath, cache);
+          if ((d.folder?.id ?? null) !== target) upd.folder = target;
+        }
+        const entry = libByName.get(d.name);
+        if (entry) {
+          const wantSys = _withSlug(entry, "implant");
+          _diffSystemFields(d.system, wantSys, IMPLANT_SYNC_KEYS, upd);
+          if (_diffEffects(d.system?.effects, wantSys.effects)) upd["system.effects"] = wantSys.effects;
+          if (wantSys.shield !== undefined && !_valEqual(d.system?.shield, wantSys.shield)) {
+            upd["system.shield"] = wantSys.shield;
+          }
+        }
+        if (Object.keys(upd).length > 1) updates.push(upd);
+      }
+      if (updates.length) {
+        await _unlockPack(pack);
+        await Item.updateDocuments(updates, { pack: pack.collection });
+        seedMode.changed += updates.length;
+      }
+
+      // 3) Удаляем старые пустые плоские папки верхнего уровня.
+      const keep         = new Set(Object.values(cache));
+      const fresh        = await pack.getDocuments();
+      const usedFolders  = new Set(fresh.map(d => d.folder?.id).filter(Boolean));
+      const folders      = pack.folders?.contents ?? [];
+      const usedAsParent = new Set(folders.map(f => f.folder?.id).filter(Boolean));
+      const toDelete = folders
+        .filter(f => (f.folder?.id ?? null) === null && LEGACY.has(f.name)
+                  && !keep.has(f.id) && !usedFolders.has(f.id) && !usedAsParent.has(f.id))
+        .map(f => f.id);
+      if (toDelete.length) {
+        await _unlockPack(pack);
+        await Folder.deleteDocuments(toDelete, { pack: pack.collection });
+      }
+
+      const parts = [];
+      if (toAdd.length)    parts.push(`добавлено ${toAdd.length}`);
+      if (updates.length)  parts.push(`обновлено ${updates.length}`);
+      if (toDelete.length) parts.push(`удалено папок ${toDelete.length}`);
+      if (parts.length) seedLog(`Warhammer DBC | Импланты: ${parts.join(", ")}.`);
+    } catch (e) {
+      console.error("Warhammer DBC | Не удалось обновить библиотеку имплантов:", e);
+    }
+  });
+}

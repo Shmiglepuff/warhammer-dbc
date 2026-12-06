@@ -1,0 +1,92 @@
+// ════════════════════════════════════════════════════════════════════════
+//  КАРТОГРАФ СЕКТОРА — вкладка «Протекторат» и ленивая загрузка v2-консоли.
+// ════════════════════════════════════════════════════════════════════════
+
+import { StarSystemsOverview } from "../systems-overview.mjs";
+import { captureScroll } from "../../helpers/scroll-keeper.mjs";
+import { D, CB, setOpenFlag } from "./state-storage.mjs";
+
+// Ленивая подгрузка движка и UI Протектората (нулевая нагрузка на старте Foundry).
+let _protUI = null;
+let _protEng = null;
+let _protLoading = null;
+let _ov = null;
+
+export function getProtUI() { return _protUI; }
+export function getProtEng() { return _protEng; }
+
+export function ensureProtLoaded() {
+  if (_protUI && _protEng) return true;
+  if (!_protLoading) {
+    _protLoading = Promise.all([import("../protectorate-ui.mjs"), import("../protectorate-engine.mjs")])
+      .then(([u, e]) => { _protUI = u; _protEng = e; CB.refresh(); })
+      .catch(err => { console.error("warhammer-dbc | lazy protectorate load", err); _protLoading = null; });
+  }
+  return false;
+}
+
+export function overview() {
+  return (_ov ??= new StarSystemsOverview());
+}
+
+/** Отрисовка вкладки Протектората с сохранением прокрутки. */
+export function renderProtectorateTab(el, ctx) {
+  const prot = el.querySelector(".sx-prot");
+  if (!prot) return;
+  const restore = captureScroll(prot);
+  if (ensureProtLoaded()) {
+    prot.innerHTML = _protUI.renderProtectorateView(D, ctx.A);
+  } else {
+    prot.innerHTML = `<div class="px-empty"><i class="fa-solid fa-crown"></i><b>Загрузка консоли Протектората…</b></div>`;
+  }
+  restore();
+}
+
+/** Делегирование клика `[data-pact]` консоли Протектората. */
+export async function handleProtClick(pa, ctx) {
+  if (!_protUI) return;
+  await _protUI.handleProtectorateAction(pa.dataset.pact, pa, D, {
+    render: () => CB.refresh(),
+    openMapSystem: id => { D.tab = "map"; CB.focusSystem(id); },
+    atlasData: ctx?.A
+  });
+}
+
+/** Делегирование `change` для `[data-pfield]` / `[data-pbool]`. */
+export async function handleProtChange(target) {
+  if (!_protUI) return false;
+  if (!target.dataset.pfield && !target.dataset.pbool) return false;
+  await _protUI.handleProtectorateFieldChange(target, () => CB.refresh());
+  return true;
+}
+
+/** Делегирование `submit` для `form[data-pform]`. */
+export async function handleProtSubmit(form) {
+  if (_protUI) await _protUI.handleProtectorateSubmit(form, D, () => CB.refresh());
+}
+
+/** Контекстное меню планеты Протектората (`[data-pactor]`). */
+export function handleProtContextMenu(ev, pl) {
+  ev.preventDefault();
+  const data = overview().getData();
+  if (data.canManage) overview()._planetMenu(ev, pl.dataset.pactor, pl.dataset.pitem);
+}
+
+/** Снабжение или ремонт корабля у системы Протектората с карты. */
+export async function handleShipProtDock(act, A) {
+  const sh = game.actors.get(D.sel?.id);
+  const sid = A.ships?.[D.sel?.id]?.sys;
+  const sy = sid ? game.actors.get(sid) : null;
+  if (!sh || !sy) return;
+  const eng = await import("../protectorate-engine.mjs");
+  if (act === "ship-resupply-map") await eng.resupplyShipAtProtectorate(sh, sy);
+  else await eng.repairShipAtProtectorate(sh, sy);
+  CB.refresh();
+}
+
+/** Открыть шторку сразу на «Протекторате» (замена старого окна «Обзор звёздных систем»). */
+export function openProtectorate() {
+  setOpenFlag(true);
+  D.tab = "prot";
+  CB.refresh();
+}

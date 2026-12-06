@@ -1,0 +1,121 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   БИО-СКАН (вкладка «ТЕЛО») — сегментная схема тела в SVG.
+   Сегменты: плоть — бледный фосфор, аугметика — цвет категории (--c).
+   Плашки мест попадания по бокам, метки имплантов — латунные шестигранники.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.wh-cog .bcx-main { grid-template-columns: 380px minmax(0, 1fr); }
+
+.wh-cog .bsx .bcx-fig-head { align-items: center; gap: 8px; }
+.wh-cog .bsx .bcx-fig-serial { margin-left: auto; }
+.wh-cog.wh-cog .bsx .bsx-surg.bc-surgeon-btn {
+  flex: none; min-height: 0; flex-direction: row;
+  width: 24px; height: 22px; padding: 0; display: grid; place-items: center;
+  border: 1px solid rgba(var(--cr-b8924a), 0.5); border-radius: 3px;
+  background: linear-gradient(180deg, var(--c-3a2d18), var(--c-160f07)); color: var(--cog-brass-3); font-size: calc(11px + var(--wfz, 0px)); cursor: pointer;
+}
+.wh-cog .bsx-surg.bc-surgeon-btn:hover { color: var(--cog-phos-hi); border-color: var(--cog-phos-mid); }
+
+.wh-cog .bsx-stage { position: relative; padding: 4px 0 0; }
+.wh-cog .bs-svg { display: block; width: 100%; height: auto; max-height: 480px; margin: 0 auto; overflow: visible; }
+
+/* Фон и разметка (единицы холста 1000×1600) */
+.wh-cog .bs-grid-line { fill: none; stroke: color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 8%, transparent); stroke-width: 2; }
+.wh-cog .bs-reticle { fill: none; stroke: rgba(var(--cr-e6c983), 0.45); stroke-width: 4; }
+.wh-cog .bs-axis { stroke: color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 10%, transparent); stroke-width: 2; stroke-dasharray: 6 12; }
+.wh-cog .bs-watermark { opacity: .06; }
+
+/* Части тела — обработанные PNG через маски */
+.wh-cog .bs-part { --c: oklch(from var(--c-6fe0a8) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
+.wh-cog .bs-part .bs-fill { fill: var(--c); fill-opacity: .10; transition: fill-opacity .2s; }
+.wh-cog .bs-part .bs-line { fill: var(--c); fill-opacity: .7; }
+.wh-cog .bs-part.is-aug .bs-fill { fill-opacity: .30; }
+.wh-cog .bs-part.is-aug .bs-line { fill-opacity: 1; }
+.wh-cog .bs-body { filter: drop-shadow(0 0 3px oklch(from rgba(var(--cr-6fe0a8), 0.35) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)))); }
+.wh-cog .bs-body.has-skin { filter: drop-shadow(0 0 2px var(--skin)) drop-shadow(0 0 6px var(--skin)); }
+.wh-cog .bs-part.is-aug { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 70%, transparent)); }
+.wh-cog .bs-svg.is-armored .bs-part .bs-line { fill-opacity: 1; }
+.wh-cog .bs-scanline { fill: color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 7%, transparent); }
+
+/* Органы */
+.wh-cog .bs-organ { --c: oklch(from var(--c-2f8f5e) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); }
+.wh-cog .bs-organ .bs-fill { fill: var(--c); fill-opacity: .06; }
+.wh-cog .bs-organ .bs-line { fill: var(--c); fill-opacity: .55; }
+.wh-cog .bs-organ.is-aug .bs-fill { fill-opacity: .4; }
+.wh-cog .bs-organ.is-aug .bs-line { fill-opacity: 1; }
+.wh-cog .bs-organ.is-aug { filter: drop-shadow(0 0 5px var(--c)); }
+.wh-cog .bs-o-heart { transform-box: fill-box; transform-origin: 56% 25%; animation: bsBeat 1.1s ease-in-out infinite; }
+@keyframes bsBeat { 0%, 60%, 100% { transform: scale(1); } 20% { transform: scale(1.012); } 35% { transform: scale(.996); } }
+.wh-cog .bs-spine { fill: none; stroke: var(--c); stroke-width: 7; stroke-dasharray: 16 8; filter: drop-shadow(0 0 4px var(--c)); }
+.wh-cog .bs-eye circle { fill: rgba(0, 0, 0, 0.6); stroke: var(--c); stroke-width: 4; filter: drop-shadow(0 0 5px var(--c)); }
+.wh-cog .bs-eye .bs-core { fill: var(--c); stroke: none; }
+.wh-cog .bs-resp rect, .wh-cog .bs-resp path { fill: color-mix(in srgb, var(--c) 25%, transparent); stroke: var(--c); stroke-width: 4; }
+.wh-cog .bs-resp path { fill: none; stroke-width: 2.5; }
+
+/* Механодендриты */
+.wh-cog .bs-mech-arm { fill: none; stroke: var(--c); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 18 7; opacity: .85; }
+.wh-cog .bs-mech-tip { fill: var(--c-120b04); stroke: var(--c); stroke-width: 4; }
+.wh-cog .bs-mech { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 70%, transparent)); }
+
+/* Плашки мест попадания */
+.wh-cog .bs-plate { cursor: help; }
+.wh-cog .bs-pl-box { fill: rgba(var(--cr-020a06), 0.9); stroke: color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 40%, transparent); stroke-width: 3; }
+.wh-cog .bs-pl-tick { fill: none; stroke: var(--cog-brass-2); stroke-width: 5; }
+.wh-cog .bs-pl-name { font-family: var(--cog-font-label); font-size: 31px; letter-spacing: .1em; fill: var(--cog-brass-3); }
+.wh-cog .bs-pl-range { font-family: var(--cog-font-data); font-size: 26px; fill: var(--cog-phos-dim); }
+.wh-cog .bs-pl-abs { font-family: var(--cog-font-data); font-size: 78px; font-weight: 700; fill: var(--cog-phos-hi); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 50%, transparent)); }
+.wh-cog .bs-pl-ap { font-family: var(--cog-font-data); font-size: 30px; fill: var(--cog-phos-mid); }
+.wh-cog .bs-leader { fill: none; stroke: rgba(var(--cr-e6c983), 0.55); stroke-width: 3; stroke-dasharray: 10 6; }
+.wh-cog .bs-leader-dot { fill: var(--cog-amber); }
+.wh-cog .bs-plate:hover .bs-pl-box { stroke: var(--cog-amber); fill: rgba(var(--cr-1e1406), 0.94); }
+.wh-cog .bs-plate:hover .bs-leader { stroke: var(--cog-amber); stroke-dasharray: none; }
+/* Наведение на плашку — подсветка части тела */
+.wh-cog .bs-svg:has(.bs-plate[data-loc="head"]:hover)     .bs-part[data-loc="head"],
+.wh-cog .bs-svg:has(.bs-plate[data-loc="body"]:hover)     .bs-part[data-loc="body"],
+.wh-cog .bs-svg:has(.bs-plate[data-loc="rightArm"]:hover) .bs-part[data-loc="rightArm"],
+.wh-cog .bs-svg:has(.bs-plate[data-loc="leftArm"]:hover)  .bs-part[data-loc="leftArm"],
+.wh-cog .bs-svg:has(.bs-plate[data-loc="rightLeg"]:hover) .bs-part[data-loc="rightLeg"],
+.wh-cog .bs-svg:has(.bs-plate[data-loc="leftLeg"]:hover)  .bs-part[data-loc="leftLeg"] { --c: var(--c-ffbf52); }
+.wh-cog .bs-svg:has(.bs-plate:hover) .bs-part:is(:hover, [data-loc]) .bs-fill { transition: fill-opacity .2s; }
+
+/* Метки имплантов */
+.wh-cog .bs-mark { cursor: pointer; }
+.wh-cog .bs-mark polygon { fill: var(--c-140d05); stroke: var(--c); stroke-width: 5; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 70%, transparent)); transition: transform .15s; transform-box: fill-box; transform-origin: center; }
+.wh-cog .bs-mark text { font-family: var(--cog-font-data); font-size: 30px; font-weight: 700; fill: var(--c); pointer-events: none; }
+.wh-cog .bs-pin { stroke: var(--c); stroke-width: 3; stroke-dasharray: 7 5; opacity: .85; }
+.wh-cog .bs-pin-dot { fill: var(--c); }
+.wh-cog .bs-mark:hover polygon, .wh-cog .bs-mark.is-hot polygon { fill: var(--c); transform: scale(1.25); }
+.wh-cog .bs-mark:hover text, .wh-cog .bs-mark.is-hot text { fill: var(--c-120b04); }
+
+/* Развёртка сканера */
+.wh-cog .bs-sweep { animation: bsSweep 6s linear infinite; pointer-events: none; }
+@keyframes bsSweep { from { transform: translateY(0); } to { transform: translateY(1650px); } }
+@media (prefers-reduced-motion: reduce) { .wh-cog .bs-sweep { display: none; } .wh-cog .bs-o-heart { animation: none; } }
+
+.wh-cog .bsx-foot {
+  display: flex; justify-content: space-between; gap: 8px; padding: 4px 2px 0; margin-top: 2px;
+  border-top: 1px dashed color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 18%, transparent);
+  font-family: var(--cog-font-data); font-size: calc(9.5px + var(--wfz, 0px)); color: var(--cog-phos-dim);
+}
+
+/* ── Подвкладка «Аугметика» ─────────────────────────────────────────── */
+.wh-cog.wh-cog .bsx-surg-wide.bc-surgeon-btn { flex: none; min-height: 0; flex-direction: row; justify-content: center; margin-left: auto; height: 22px; padding: 0 10px; font-size: calc(11px + var(--wfz, 0px)); display: inline-flex; align-items: center; gap: 6px; }
+.wh-cog .bsx-aug-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; padding: 4px 0; }
+.wh-cog .bsx-aug-group {
+  border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-left: 3px solid var(--c);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 10%, transparent), transparent 60%), rgba(var(--cr-020a06), 0.6);
+  padding: 3px 6px 4px; transition: background .15s, border-color .15s;
+}
+.wh-cog .bsx-aug-group.is-hot { border-color: var(--c); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 24%, transparent), transparent 80%), rgba(var(--cr-020a06), 0.7); }
+.wh-cog .bsx-aug-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.wh-cog .bsx-aug-n {
+  display: inline-grid; place-items: center; width: 17px; height: 17px; flex: none;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  background: var(--c); color: var(--c-120b04); font: 700 calc(9.5px + var(--wfz, 0px)) var(--cog-font-data);
+}
+.wh-cog .bsx-aug-loc { font-family: var(--cog-font-label); font-size: calc(10px + var(--wfz, 0px)); letter-spacing: .12em; text-transform: uppercase; color: var(--cog-brass-3); }
+.wh-cog .bsx-aug-item { display: flex; align-items: center; gap: 6px; padding: 1px 0 1px 4px; cursor: pointer; font-size: calc(11.5px + var(--wfz, 0px)); line-height: 1.35; }
+.wh-cog .bsx-aug-item:hover .bsx-aug-name { color: var(--cog-phos-hi); text-decoration: underline dotted; }
+.wh-cog .bsx-aug-dot { width: 6px; height: 6px; flex: none; transform: rotate(45deg); }
+.wh-cog .bsx-aug-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cog-phos); }
+.wh-cog .bsx-aug-cat { flex: none; font-size: calc(9.5px + var(--wfz, 0px)); opacity: .85; font-family: var(--cog-font-label); letter-spacing: .05em; }
