@@ -9,6 +9,15 @@
 //   • Безопасен для Node-тестов (все обращения к DOM / AudioContext защищены).
 // ═══════════════════════════════════════════════════════════════════════════
 
+import {
+  SAFE_LOOKAHEAD_SEC,
+  MIN_ATTACK_SEC,
+  MIN_BURST_DUR_SEC,
+  createDeterministicNoiseData,
+  getDeterministicNoiseOffset,
+  isAudioContextReady
+} from "./audio-dsp.mjs";
+
 const NS = "warhammer-dbc";
 const MAX_CONCURRENT = 4;
 
@@ -36,23 +45,24 @@ export const COGITATOR_CUES = Object.freeze({
 
 /** Выравнивание воспринимаемой громкости всех 12 сигналов к общему уровню с sfx.mjs. */
 export const CUE_LEVEL_TRIM = Object.freeze({
-  "channel-switch": 1.33,
-  "step-select":    1.82,
-  "step-confirm":   1.45,
-  "map-ping":       1.51,
-  "map-select":     1.62,
-  "craft-slot":     1.22,
-  "craft-run":      2.19,
-  "craft-complete": 1.40,
-  "roll-dispatch":  2.37,
-  "chat-card":      2.82,
-  "alert-warn":     1.72,
-  "alert-critical": 1.48
+  "channel-switch": 1.15,
+  "step-select":    1.35,
+  "step-confirm":   1.25,
+  "map-ping":       1.32,
+  "map-select":     1.38,
+  "craft-slot":     1.12,
+  "craft-run":      1.75,
+  "craft-complete": 1.25,
+  "roll-dispatch":  1.65,
+  "chat-card":      1.95,
+  "alert-warn":     1.42,
+  "alert-critical": 1.28
 });
 
 let _ctx = null;
 let _masterOut = null;
 let _noiseBuf = null;
+let _noiseSlot = 0;
 let _activeVoices = 0;
 let _lastGlobalTs = 0;
 const _lastCueTs = new Map();
@@ -169,28 +179,22 @@ function ensureAudioContext() {
   if (!_ctx) {
     _ctx = new AC();
     if (typeof _ctx.createDynamicsCompressor === "function") {
+      // Предохранительный лимитер (-6 dB): одиночные сигналы проходят линейно,
+      // ограничиваются только наложения нескольких голосов.
       const comp = _ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.knee.value = 10;
-      comp.ratio.value = 5;
+      comp.threshold.value = -6;
+      comp.knee.value = 6;
+      comp.ratio.value = 8;
       comp.attack.value = 0.002;
-      comp.release.value = 0.10;
+      comp.release.value = 0.06;
       comp.connect(_ctx.destination);
       _masterOut = comp;
     } else {
       _masterOut = _ctx.destination;
     }
-    const len = Math.floor(_ctx.sampleRate * 0.4);
-    _noiseBuf = _ctx.createBuffer(1, len, _ctx.sampleRate);
-    const data = _noiseBuf.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0;
-    for (let i = 0; i < len; i++) {
-      const w = Math.random() * 2 - 1;
-      b0 = 0.99 * b0 + w * 0.08;
-      b1 = 0.96 * b1 + w * 0.14;
-      b2 = 0.85 * b2 + w * 0.25;
-      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + w * 0.22) * 0.65));
-    }
+    const noiseData = createDeterministicNoiseData("cogitator", 0.5, _ctx.sampleRate, 0xC0617A70);
+    _noiseBuf = _ctx.createBuffer(1, noiseData.length, _ctx.sampleRate);
+    _noiseBuf.getChannelData(0).set(noiseData);
   }
   if (_ctx.state === "suspended") {
     _ctx.resume?.().catch(() => {});
@@ -221,7 +225,7 @@ function tone(a, t0, { type = "triangle", f0 = 320, f1 = null, dur = 0.08, gain 
   hpF.type = "highpass";
   hpF.frequency.setValueAtTime(hp, t0);
   env.gain.setValueAtTime(0.0001, t0);
-  env.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + Math.min(0.008, dur * 0.2));
+  env.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + Math.max(MIN_ATTACK_SEC, Math.min(0.008, dur * 0.25)));
   env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   osc.connect(hpF);
   hpF.connect(filt);
@@ -233,26 +237,29 @@ function tone(a, t0, { type = "triangle", f0 = 320, f1 = null, dur = 0.08, gain 
 
 function clickNoise(a, t0, { dur = 0.025, bp = 1100, q = 1.8, gain = 0.25 }) {
   if (!_noiseBuf) return;
+  const safeDur = Math.max(MIN_BURST_DUR_SEC, dur);
   const src = a.createBufferSource();
   src.buffer = _noiseBuf;
+  src.loop = true;
   const filt = a.createBiquadFilter();
   filt.type = "bandpass";
   filt.frequency.setValueAtTime(bp, t0);
   filt.Q.setValueAtTime(q, t0);
   const env = a.createGain();
   env.gain.setValueAtTime(0.0001, t0);
-  env.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + 0.003);
-  env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  env.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + MIN_ATTACK_SEC);
+  env.gain.exponentialRampToValueAtTime(0.0001, t0 + safeDur);
   src.connect(filt);
   filt.connect(env);
   env.connect(_masterOut || a.destination);
-  src.start(t0, Math.random() * 0.2, dur + 0.02);
+  const off = getDeterministicNoiseOffset(_noiseBuf.duration, safeDur, _noiseSlot++);
+  src.start(t0, off, safeDur + 0.02);
 }
 
 function synthCue(a, cue, baseGain, jit) {
   const g = baseGain * (CUE_LEVEL_TRIM[cue] ?? 1);
-  const t = a.currentTime + 0.003;
-  const j = f => jitter(f, jit);
+  const t = a.currentTime + SAFE_LOOKAHEAD_SEC;
+  const j = f => jitter(f, Math.min(0.025, Number(jit) || 0));
   switch (cue) {
     case "channel-switch":
       clickNoise(a, t, { dur: 0.026, bp: j(980), q: 2.2, gain: g * 0.72 });
@@ -328,7 +335,7 @@ export function play(cue, { volumeScale = 1, pitchJitter = 0.04 } = {}) {
   if (_activeVoices >= MAX_CONCURRENT) return false;
 
   const a = ensureAudioContext();
-  if (!a) return false;
+  if (!a || !isAudioContextReady(a)) return false;
 
   _lastGlobalTs = now;
   _lastCueTs.set(cue, now);
@@ -383,6 +390,42 @@ export function _resetAudioStateForTests() {
 }
 
 /**
+ * Определяет, какой контекстный сигнал когитатора соответствует DOM-элементу клика.
+ * Используется и самим cogitator-audio.mjs, и themes.mjs (чтобы исключить двойной клик).
+ * @param {Element|null} target
+ * @returns {string|null}
+ */
+export function resolveCogitatorClickCue(target) {
+  if (!target || typeof target.closest !== "function") return null;
+  if (target.closest("#board, .editor-content, [contenteditable], [data-no-click-sfx]")) return null;
+  if (target.closest(".sheet-tabs .item, .cbx-subtab, .bcx-subtab, .whc-mode-btn, .sx-tabs a, #sidebar-tabs .ui-control, .whs-nav-btn")) {
+    return "channel-switch";
+  }
+  if (target.closest(".wh-cgn .cgt-tarot-card, .wh-cgn .cg-btn.pri, .wh-cgn [data-act='create']")) {
+    return "step-confirm";
+  }
+  if (target.closest(".wh-cgn .cg-step, .wh-cgn .cg-card, .wh-cgn .cg-sub, .wh-cgn .cg-align, .wh-cgn .cg-virtue, .wh-cgn .cg-apt-card")) {
+    return "step-select";
+  }
+  if (target.closest("#wh-sector .sx-sys, #wh-sector [data-id], .ssx-orb, .wh-nx-card, .wh-nx-go, .wh-nx-tools button")) {
+    return "map-select";
+  }
+  if (target.closest(".wh-cwx .cwx-finish, .wh-cwx [data-act='finish'], .wh-cwx [data-act='complete']")) {
+    return "craft-complete";
+  }
+  if (target.closest(".wh-cwx .cwx-roll, .wh-cwx [data-act='shift'], .wh-cwx [data-act='roll'], .wh-cwx .cwx-new button")) {
+    return "craft-run";
+  }
+  if (target.closest(".wh-cwx .cwx-pcard, .wh-cwx .cwx-modes button, .wh-cwx .cwx-groups button, .wh-cwx .cwx-cats button, .wh-cwx .cwx-kinds button")) {
+    return "craft-slot";
+  }
+  if (target.closest(".char-roll, .skill-roll, .weapon-attack-roll, .cbx-dodge-btn, .cbx-parry-btn, .psy-manifest-btn, .tech-activate-btn, .whx-fire, .whx-rbtn, .wh-dodge-btn, .wh-parry-btn, .wh-apply-dmg-btn")) {
+    return "roll-dispatch";
+  }
+  return null;
+}
+
+/**
  * Подключает делегированные триггеры UI и хуки чата Foundry (вызывается на ready).
  * Не меняет ни одной игровой формулы или обработчика листа.
  */
@@ -425,46 +468,12 @@ export function initCogitatorAudio() {
 
   // Один делегированный слушатель кликов по осмысленным элементам когитатора
   document.addEventListener("click", ev => {
-    if (!ev.isTrusted) return;
+    if (!ev.isTrusted || !isCogAudioEnabled()) return;
     const t = ev.target instanceof Element ? ev.target : null;
-    if (!t || t.closest("#board, .editor-content, [contenteditable]")) return;
-
-    // 1. Вкладки / селекторы каналов / режимы экрана
-    if (t.closest(".sheet-tabs .item, .cbx-subtab, .bcx-subtab, .whc-mode-btn, .sx-tabs a, #sidebar-tabs .ui-control, .whs-nav-btn")) {
-      play("channel-switch");
-      return;
-    }
-    // 2. Мастер создания: фиксация / Таро / выбор карточки
-    if (t.closest(".wh-cgn .cgt-tarot-card, .wh-cgn .cg-btn.pri, .wh-cgn [data-act='create']")) {
-      play("step-confirm");
-      return;
-    }
-    if (t.closest(".wh-cgn .cg-step, .wh-cgn .cg-card, .wh-cgn .cg-sub, .wh-cgn .cg-align, .wh-cgn .cg-virtue, .wh-cgn .cg-apt-card")) {
-      play("step-select");
-      return;
-    }
-    // 3. Карта сектора и Нексус сцен
-    if (t.closest("#wh-sector .sx-sys, #wh-sector [data-id], .ssx-orb, .wh-nx-card, .wh-nx-go, .wh-nx-tools button")) {
-      play("map-select");
-      return;
-    }
-    // 4. Кузница / Крафт
-    if (t.closest(".wh-cwx .cwx-finish, .wh-cwx [data-act='finish'], .wh-cwx [data-act='complete']")) {
-      play("craft-complete");
-      return;
-    }
-    if (t.closest(".wh-cwx .cwx-roll, .wh-cwx [data-act='shift'], .wh-cwx [data-act='roll'], .wh-cwx .cwx-new button")) {
-      play("craft-run");
-      return;
-    }
-    if (t.closest(".wh-cwx .cwx-pcard, .wh-cwx .cwx-modes button, .wh-cwx .cwx-groups button, .wh-cwx .cwx-cats button, .wh-cwx .cwx-kinds button")) {
-      play("craft-slot");
-      return;
-    }
-    // 5. Отправка бросков и тактических действий
-    if (t.closest(".char-roll, .skill-roll, .weapon-attack-roll, .cbx-dodge-btn, .cbx-parry-btn, .psy-manifest-btn, .tech-activate-btn, .whx-fire, .whx-rbtn, .wh-dodge-btn, .wh-parry-btn, .wh-apply-dmg-btn")) {
-      play("roll-dispatch");
-    }
+    const cue = resolveCogitatorClickCue(t);
+    if (!cue) return;
+    ev.__whAudioHandled = true;
+    play(cue);
   }, { capture: true, passive: true });
 
   // События чата: проигрываем звук ТОЛЬКО для новых сообщений (не при стартовой загрузке истории)
@@ -506,5 +515,6 @@ export const CogitatorAudio = Object.freeze({
   registerAudioBuffer,
   applyMotionMode,
   effectiveCueGain,
+  resolveCogitatorClickCue,
   COGITATOR_CUES
 });

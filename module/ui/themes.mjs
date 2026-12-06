@@ -7,6 +7,7 @@
 //  коротким синтезированным звуком (module/ui/sfx.mjs).
 // ════════════════════════════════════════════════════════════════════════
 import { playSfx, playUiSfx } from "./sfx.mjs";
+import { isCogAudioEnabled, resolveCogitatorClickCue } from "./cogitator-audio.mjs";
 import { SCREEN_MODES, currentScreenMode, setScreenMode, registerScreenModeSetting } from "./cogitator-terminal.mjs";
 
 const NS = "warhammer-dbc";
@@ -148,10 +149,13 @@ const TABLIKE = "[data-tab], .tabs .item, .sheet-tabs .item, #sidebar-tabs .ui-c
 let _lastClick = 0;
 const clicksOn = () => { try { return game.settings.get(NS, "uiClicks"); } catch (e) { return false; } };
 document.addEventListener("click", (ev) => {
-  if (!ev.isTrusted || !clicksOn()) return;
-  // Если звуковой движок когитатора уже отыграл контекстный сигнал на этот клик — не дублируем.
+  if (!ev.isTrusted || !clicksOn() || ev.__whAudioHandled) return;
+  const target = ev.target instanceof Element ? ev.target : null;
+  // Если элемент обслуживается движком когитатора (независимо от порядка слушателей) —
+  // не дублируем звук, чтобы клик не звучал вдвое громче.
+  if (isCogAudioEnabled() && resolveCogitatorClickCue(target)) return;
   if (performance.now() - (globalThis.__whCogAudioTs || 0) < 60) return;
-  const el = ev.target instanceof Element ? ev.target.closest(CLICKABLE) : null;
+  const el = target ? target.closest(CLICKABLE) : null;
   if (!el || el.disabled || el.dataset.noClickSfx !== undefined || el.closest("#board, .editor-content, [contenteditable]")) return;
   _lastClick = performance.now();
   const t = currentTheme();

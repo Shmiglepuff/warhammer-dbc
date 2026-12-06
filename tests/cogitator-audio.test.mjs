@@ -6,11 +6,22 @@ import {
   MOTION_MODES,
   effectiveCueGain,
   applyMotionMode,
+  resolveCogitatorClickCue,
   play,
   playCue,
   _resetAudioStateForTests
 } from "../module/ui/cogitator-audio.mjs";
 import { SFX_NAMES, SFX_LEVEL_TRIM } from "../module/ui/sfx.mjs";
+import {
+  SAFE_LOOKAHEAD_SEC,
+  MIN_ATTACK_SEC,
+  MIN_BURST_DUR_SEC,
+  computeRms,
+  createDeterministicNoiseData,
+  createDeterministicIrData,
+  getDeterministicNoiseOffset,
+  isAudioContextReady
+} from "../module/ui/audio-dsp.mjs";
 
 const REQUIRED_CUES = [
   "channel-switch",
@@ -113,4 +124,59 @@ test("loudness normalization tables cover every cue in cogitator-audio.mjs and e
     const trim = SFX_LEVEL_TRIM[name];
     assert.ok(typeof trim === "number" && trim > 0 && trim <= 3, `Invalid SFX_LEVEL_TRIM for ${name}: ${trim}`);
   }
+});
+
+test("deterministic DSP noise and IR have uniform RMS across 44.1kHz, 48kHz, and 96kHz sample rates", () => {
+  assert.ok(SAFE_LOOKAHEAD_SEC >= 0.01);
+  assert.ok(MIN_ATTACK_SEC >= 0.003);
+  assert.ok(MIN_BURST_DUR_SEC >= 0.012);
+
+  for (const kind of ["white", "pink", "brown", "cogitator"]) {
+    const r44 = computeRms(createDeterministicNoiseData(kind, 1.0, 44100, 0x12345));
+    const r48 = computeRms(createDeterministicNoiseData(kind, 1.0, 48000, 0x12345));
+    const r96 = computeRms(createDeterministicNoiseData(kind, 1.0, 96000, 0x12345));
+    assert.ok(Math.abs(r44 - 0.26) < 0.01, `${kind} @44.1kHz RMS drift: ${r44}`);
+    assert.ok(Math.abs(r48 - 0.26) < 0.01, `${kind} @48kHz RMS drift: ${r48}`);
+    assert.ok(Math.abs(r96 - 0.26) < 0.01, `${kind} @96kHz RMS drift: ${r96}`);
+    // Identical across repeated calls (deterministic PRNG)
+    const a = createDeterministicNoiseData(kind, 0.25, 48000, 0x9999);
+    const b = createDeterministicNoiseData(kind, 0.25, 48000, 0x9999);
+    assert.deepEqual(a, b);
+  }
+
+  // Deterministic IR L2 energy matches across sample rates
+  const l2 = ch => Math.sqrt(ch.reduce((s, x) => s + x * x, 0));
+  const ir44 = createDeterministicIrData({ dur: 0.34, sampleRate: 44100, seed: 777 });
+  const ir48 = createDeterministicIrData({ dur: 0.34, sampleRate: 48000, seed: 777 });
+  const ir96 = createDeterministicIrData({ dur: 0.34, sampleRate: 96000, seed: 777 });
+  assert.ok(Math.abs(l2(ir44[0]) - l2(ir48[0])) < 0.02);
+  assert.ok(Math.abs(l2(ir96[0]) - l2(ir48[0])) < 0.02);
+
+  // Deterministic cyclic noise offsets stay within buffer bounds
+  for (let i = 0; i < 16; i++) {
+    const off = getDeterministicNoiseOffset(1.5, 0.02, i);
+    assert.ok(off >= 0 && off <= 1.44);
+  }
+});
+
+test("isAudioContextReady unlocks suspended context silently and prevents burst clicks", () => {
+  let resumed = false;
+  const suspendedCtx = { state: "suspended", resume() { resumed = true; return Promise.resolve(); } };
+  assert.equal(isAudioContextReady(suspendedCtx), false);
+  assert.equal(resumed, true);
+  assert.equal(isAudioContextReady({ state: "running" }), true);
+  assert.equal(isAudioContextReady(null), false);
+});
+
+test("resolveCogitatorClickCue identifies cogitator controls so themes.mjs never double-fires", () => {
+  const mockEl = (selectors) => ({
+    closest(sel) {
+      return selectors.some(s => sel.includes(s)) ? {} : null;
+    }
+  });
+  assert.equal(resolveCogitatorClickCue(mockEl([".sheet-tabs .item"])), "channel-switch");
+  assert.equal(resolveCogitatorClickCue(mockEl([".char-roll"])), "roll-dispatch");
+  assert.equal(resolveCogitatorClickCue(mockEl(["[data-no-click-sfx]", ".sheet-tabs .item"])), null);
+  assert.equal(resolveCogitatorClickCue(mockEl([".ordinary-btn"])), null);
+  assert.equal(resolveCogitatorClickCue(null), null);
 });
