@@ -148,7 +148,7 @@ export const LEADERSHIP_TALENTS = [
   { key: "battleSigns",        re: /\bBattle Signs\b|Боевые Жесты/i,                tier: 1, label: "Battle Signs / Боевые Жесты",              summary: "Беззвучные Короткие Команды жестами (1/Раунд в поле зрения)" },
   { key: "fieldExecution",     re: /\bField Execution\b|Полевая Казнь/i,            tier: 1, label: "Field Execution / Полевая Казнь",          summary: "Intimidate vs W и казнь сломленного → остальные сбрасывают Шок/Подавление/панику" },
   { key: "radiantPresence",    re: /\bRadiant Presence\b|Блистательное Присутствие/i, tier: 1, label: "Radiant Presence / Блистательное Присутствие", summary: "+10 на тесты Морали союзникам, видящим/слышащим персонажа" },
-  { key: "rally",              re: /^Rally\b|\/?\s*Сплотить\b/i,                    tier: 1, label: "Rally / Сплотить",                         summary: "За Реакцию при Риск 3+ тест Command(W)+0 отменяет потерю Слаженности" },
+  { key: "rally",              re: /^Rally\b|(?<![а-яёa-z0-9_])Сплотить(?=$|[^а-яёa-z0-9_])/i, tier: 1, label: "Rally / Сплотить",                         summary: "За Реакцию при Риск 3+ тест Command(W)+0 отменяет потерю Слаженности" },
   { key: "rancor",             re: /\bRancor\b|Злопамятность/i,                     tier: 1, label: "Rancor / Злопамятность",                   summary: "+10 на Команды и +1 к Max.У против Ненавистных врагов" },
   { key: "warChant",           re: /\bWar Chant\b|Боевая Песнь/i,                   tier: 1, label: "War Chant / Боевая Песнь",                 summary: "Все 3 Присутствия (W.b×2 / ×20), переброс Морали, +1 Усп. поющим, +3/поющий к Intimidate" },
   { key: "backToBack",         re: /\bBack to Back\b|Спиной к Спине/i,              tier: 2, label: "Back to Back / Спиной к Спине",            summary: "При успешной Команде даёт Fanatic себе и до ⌈F.b/2⌉ подчинённым" },
@@ -191,7 +191,8 @@ export function skillRankMod(actor, skillKey) {
 
 /** Количество ступеней продвижения выше +0 (0..3) для простого или группового навыка. */
 export function skillAdvancesAboveZero(actor, skillKey) {
-  const s = actor?.system?.skills?.[skillKey];
+  const grp = actor?.system?.groupSkills?.[skillKey];
+  const s = (Array.isArray(grp) && grp.length) ? grp : (actor?.system?.skills?.[skillKey] ?? grp);
   if (!s) return 0;
   const rankSteps = (r) => {
     const b = SKILL_RANKS[r]?.bonus;

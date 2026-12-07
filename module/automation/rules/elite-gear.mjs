@@ -484,6 +484,35 @@ export async function seedCustomElitesToCompendiums(elites = CUSTOM_ELITES, opts
 // ═══════════════════════════════════════════════════════════════════════════
 
 const NON_ALIAS_NOTES = /^(?:(?:poor|common|good|best)\.?\s*q(?:uality)?|компаньон[ыа]?|companion[s]?|шт\.?|x\d+|×\d+|\+\w+)$/i;
+const QUALITY_TAG_RE = /\(\s*(poor|common|good|best)\.?\s*q(?:uality)?\s*\)/i;
+const ALL_GEAR_CATEGORIES = [
+  "weapons",
+  "armor",
+  "shields",
+  "gear",
+  "tools",
+  "implants",
+  "ammunition",
+  "chemistry",
+  "armour-systems",
+  "armor-mods",
+  "weapon-mods"
+];
+
+/** Извлечь качество предмета (`poor` | `common` | `good` | `best` | `null`) из строки снаряжения. */
+export function extractGearQuality(text) {
+  const s = String(text || "");
+  const m = s.match(QUALITY_TAG_RE);
+  if (m) return m[1].toLowerCase();
+  if (/плох\w*\s+качеств/i.test(s)) return "poor";
+  if (/хорош\w*\s+качеств/i.test(s)) return "good";
+  if (/лучш\w*\s+качеств/i.test(s)) return "best";
+  return null;
+}
+
+function stripInlineQualityTags(str) {
+  return String(str || "").replace(/\s*\(\s*(?:poor|common|good|best)\.?\s*q(?:uality)?\s*\)\s*/gi, " ").replace(/\s+/g, " ").trim();
+}
 
 /** Разбить строку по запятым/точкам с запятой верхнего уровня (уважая вложенные скобки). */
 function splitTopLevelGear(str) {
@@ -728,7 +757,7 @@ export function resolveGearFromPacks(gearString, packDocsMap) {
   }
 
   // Индексируем документы всех переданных паков в стабильном порядке приоритета категорий
-  const preferredOrder = ["weapons", "armor", "gear", "tools", "implants"];
+  const preferredOrder = ALL_GEAR_CATEGORIES;
   const allKeys = Object.keys(packDocsMap);
   const orderedKeys = [
     ...preferredOrder.filter(k => allKeys.includes(k)),
@@ -750,13 +779,8 @@ export function resolveGearFromPacks(gearString, packDocsMap) {
   if (!indexedDocs.length) return { matched, unmatched: tokens };
 
   for (const token of tokens) {
-    const primaryQueries = [token.name];
-    if (token.name.includes(" / ")) {
-      for (const p of token.name.split(" / ")) {
-        if (p.trim()) primaryQueries.push(p.trim());
-      }
-    }
-
+    // Поддержка альтернатив вида "Vox-Legi Shotgun (Good.Q) или Arcus Shock Maul"
+    const alternatives = token.name.split(/\s+(?:или|or)\s+/i).map(s => s.trim()).filter(Boolean);
     const aliasQueries = [];
     if (token.alias) {
       const aliasParts = [token.alias, ...token.alias.split(/[,/]/)]
@@ -768,28 +792,48 @@ export function resolveGearFromPacks(gearString, packDocsMap) {
     }
 
     let winner = null;
-    for (const entry of indexedDocs) {
-      const m = evaluateCandidateMatch(primaryQueries, aliasQueries, entry.candidates);
-      if (!m) continue;
-      if (!winner || m.score > winner.score ||
-        (m.score === winner.score && MATCH_PRIORITY[m.matchType] > MATCH_PRIORITY[winner.matchType])) {
-        winner = {
-          packKey: entry.packKey,
-          doc: entry.doc,
-          matchType: m.matchType,
-          score: m.score
-        };
+    for (const altRaw of (alternatives.length ? alternatives : [token.name])) {
+      const altQuality = extractGearQuality(altRaw) || extractGearQuality(token.raw);
+      const cleanAlt = stripInlineQualityTags(altRaw);
+      const primaryQueries = [cleanAlt];
+      if (cleanAlt !== altRaw) primaryQueries.push(altRaw);
+      if (cleanAlt.includes(" / ")) {
+        for (const p of cleanAlt.split(" / ")) {
+          if (p.trim()) primaryQueries.push(p.trim());
+        }
+      }
+      // Описательный хвост вроде "Arbites Carapace со спиленной аквилой"
+      const flavorSplit = cleanAlt.match(/^(.+?)\s+со?\s+[а-яё]/i);
+      if (flavorSplit && flavorSplit[1].trim().length >= 4) {
+        primaryQueries.push(flavorSplit[1].trim());
+      }
+
+      for (const entry of indexedDocs) {
+        const m = evaluateCandidateMatch(primaryQueries, aliasQueries, entry.candidates);
+        if (!m) continue;
+        if (!winner || m.score > winner.score ||
+          (m.score === winner.score && MATCH_PRIORITY[m.matchType] > MATCH_PRIORITY[winner.matchType])) {
+          winner = {
+            packKey: entry.packKey,
+            doc: entry.doc,
+            matchType: m.matchType,
+            score: m.score,
+            quality: altQuality
+          };
+        }
       }
     }
 
     if (winner) {
-      matched.push({
+      const rec = {
         token,
         doc: winner.doc,
         packKey: winner.packKey,
         matchType: winner.matchType,
         qty: token.qty
-      });
+      };
+      if (winner.quality) rec.quality = winner.quality;
+      matched.push(rec);
     } else {
       unmatched.push(token);
     }
@@ -816,8 +860,7 @@ export async function grantResolvedEliteGear(actor, gearString, {
 
   let packsMap = packDocsMap;
   if (!packsMap && globalThis.game?.packs) {
-    const categories = ["weapons", "armor", "gear", "tools", "implants"];
-    const entries = await Promise.all(categories.map(async cat => {
+    const entries = await Promise.all(ALL_GEAR_CATEGORIES.map(async cat => {
       const id = `${NS}.${cat}`;
       const pack = globalThis.game.packs.get(id);
       if (!pack || typeof pack.getDocuments !== "function") return [cat, []];
@@ -834,6 +877,10 @@ export async function grantResolvedEliteGear(actor, gearString, {
     const base = typeof m.doc.toObject === "function" ? m.doc.toObject() : { ...m.doc };
     delete base._id;
     base.system = { ...(base.system || {}) };
+    const quality = m.quality || extractGearQuality(m.token?.raw);
+    if (quality) {
+      base.system.quality = quality;
+    }
     if (grantFlag) {
       base.flags = {
         ...(base.flags || {}),

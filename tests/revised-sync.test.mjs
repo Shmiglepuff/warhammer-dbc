@@ -138,7 +138,7 @@ test("4. Сигиллит (гл. V): TOAD_ELITES, двигатель, лимит
     intVal: 90,
     pr: 5,
     eliteArchetype: "Сигиллит",
-    groupSkills: { forbiddenLore: [{ specialty: "Археотех", rank: "veteran" }] },
+    groupSkills: { forbiddenLore: [{ specialty: "Археотех", rank: "expert" }] },
     items: [
       { type: "talent", name: "Rune Library / Библиотека Рун" },
       { type: "talent", name: "Rune Library / Библиотека Рун" },
@@ -153,7 +153,7 @@ test("4. Сигиллит (гл. V): TOAD_ELITES, двигатель, лимит
     intVal: 40,
     pr: 4,
     eliteArchetype: "Сигиллит",
-    groupSkills: { forbiddenLore: [{ specialty: "Archeotech", rank: "expert" }] }
+    groupSkills: { forbiddenLore: [{ specialty: "Archeotech", rank: "veteran" }] }
   });
   assert.equal(sigilliteTurnGain(expertActor), 3, "ceil(4/2)=2 + FL(Archeotech)+20 (+1) = 3");
 });

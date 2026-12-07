@@ -4,7 +4,8 @@ import { HIT_LOCATIONS }  from "../constants/combat.mjs";
 import { DAMAGE_TYPES }   from "../constants/items.mjs";
 import { _degWord }       from "../helpers/utils.mjs";
 import { getCriticalEffect } from "../../critical-tables.mjs";
-import { applyCriticalEffects } from "./crit-fx.mjs";
+import { applyCriticalEffects, isLethalCritEffect } from "./crit-fx.mjs";
+import { fieldModeEffects, fieldSuitFor } from "../constants/drukhari-armor-fields.mjs";
 import { talentDamageIn } from "../constants/talent-mechanics.mjs";
 import { SHIELD_STATUS }  from "../constants/shield-enums.mjs";
 import { applyShieldOverloadQuality } from "../constants/quality.mjs";
@@ -13,13 +14,13 @@ import { applyDamageToVehicle } from "./vehicle.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { physiology } from "../helpers/physiology.mjs";
-import { validateDamageRelay } from "../helpers/socket-auth.mjs";
+import { validateDamageRelay, sendGmRequest, registerGmRequestHandler, installGmRelay } from "../helpers/socket-auth.mjs";
 import { esc } from "../helpers/html.mjs";
 import { consumeAllAblativePools, captureActorDamageState, recordDamageSnapshot } from "../automation/combat/ablative-undo.mjs";
 import { suppressRegeneration, detectRegenSuppressingDamage, getRegenerationRating } from "../automation/combat/turn-automation.mjs";
 import { getSetting } from "../automation/core/utils.mjs";
 import { isHelmetOffEffective, resolveActorPowerArmour } from "../constants/power-armour-history.mjs";
-const { DialogV2 } = foundry.applications.api;
+const getDialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
 
 function _resolveDamageAttacker(damageData) {
   if (damageData?.attackerActor) return damageData.attackerActor;
@@ -63,7 +64,8 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
     if (i.type === "forcefield" && i.system.equipped && i.system.status === "active") {
       s = i.system; qual = i.system.quality || "common";
     } else if (i.type === "implant" && i.getFlag?.("warhammer-dbc", "installed") && i.system.shield?.status === "active") {
-      s = i.system.shield; p = "system.shield."; qual = i.system.quality || "common";
+      // Качество импланта не влияет на порог перегрузки встроенного щита (синхронно с shield.mjs).
+      s = i.system.shield; p = "system.shield."; qual = "common";
     }
     if (!s) continue;
     const nat = s.shieldNature || "technological";
@@ -90,12 +92,30 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
   // Защитное Поле друкхарийской брони (Психокостяной Тканый 1–25/5, Призрачная Броня 1–35/1).
   if (!ignoreDome && actor.system?.fieldShield) {
     const fs = actor.system.fieldShield;
+    const armorItems = actor.items?.contents ?? [];
+    const hasFieldSuit = armorItems.some(i => i.type === "armor" && i.system?.equipped && fieldSuitFor(i));
+    const activeFieldArmor = hasFieldSuit
+      ? armorItems.find(i => i.type === "armor" && i.system?.equipped && fieldModeEffects(i).shield)
+      : null;
+    const fieldAllowed = hasFieldSuit ? Boolean(activeFieldArmor) : !fs.overloaded;
     const fRating = Number(fs.ratingMax) || 0;
-    if (fRating > 0 && (!picked || (picked.s.currentRating ?? 0) < fRating)) {
+    if (fieldAllowed && fRating > 0 && (!picked || (picked.s.currentRating ?? 0) < fRating)) {
       picked = {
-        item: { name: `Защитное поле брони (1–${fRating}/${fs.overload ?? 0})`, update: async () => {} },
+        item: {
+          name: `Защитное поле брони (1–${fRating}/${fs.overload ?? 0})`,
+          update: async () => {
+            if (activeFieldArmor) {
+              await activeFieldArmor.update({
+                "system.fieldMode": "",
+                "flags.warhammer-dbc.fieldShieldOverloadedAt": Date.now()
+              });
+            } else {
+              fs.overloaded = true;
+            }
+          }
+        },
         s: { currentRating: fRating, overloadThreshold: Number(fs.overload) || 0, shieldType: "dome", shieldNature: "technological" },
-        p: "", qual: "common"
+        p: "", qual: "common", isFieldArmor: true
       };
     }
   }
@@ -134,11 +154,16 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
 
   // ── Обновляем статус щита если перегружен ────────────────────────────────
   if (overloaded) {
-    await shieldItem.update({
-      [p + "status"]:        "overloaded",
-      [p + "equipped"]:      false,
-      [p + "currentRating"]: 0
-    });
+    if (picked.isFieldArmor) {
+      await shieldItem.update({});
+    } else {
+      const ovPatch = {
+        [p + "status"]:   "overloaded",
+        [p + "equipped"]: false
+      };
+      if (!s.isSpecialRating) ovPatch[p + "currentRating"] = 0;
+      await shieldItem.update(ovPatch);
+    }
   }
 
   // ── Тип щита для отображения ──────────────────────────────────────────────
@@ -170,7 +195,7 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
           ${overloaded ? "Щит поглотил удар и перегрузился" : blocked ? "Щит поглотил удар" : "Бросок щита"}
         </div>
         <div class="roll-threshold">
-          ${shieldItem.name}
+          ${esc(shieldItem.name)}
         </div>
         <div class="roll-outcome">
           <span class="${resultClass}">${resultLabel}</span>
@@ -325,7 +350,10 @@ export async function applyDamageToActor(actor, damageData) {
     let apSet = absorption.armorOnly;
     if (sub === "cr" && absorption.noSoft)        { apSet = absorption.noSoft;   armorNotes.push("I(Cr): Мягкая броня не работает"); }
     if (sub === "el" && absorption.noConductive)  { apSet = absorption.noConductive; armorNotes.push("E(El): Проводящая броня не работает"); }
-    // Мк III «Железный» (стр. 234): по задней арке 180° работает второй профиль AP.
+    armorAP = apSet ? (apSet[armorKey] ?? 0)
+                    : (absorption[armorKey] ?? 0) - (absorption.toughnessBonus ?? 0);
+    // Мк III «Железный» (стр. 234): по задней арке 180° работает второй профиль AP
+    // (не отменяет потерю мягкой/проводящей брони от I(Cr)/E(El)).
     if (absorption.rear && !isJoint && !isEye) {
       const rear = damageData.rearAttack ?? await foundry.applications.api.DialogV2.confirm({
         window: { title: `Атака по ${actor.name}` },
@@ -333,10 +361,12 @@ export async function applyDamageToActor(actor, damageData) {
         content: `<p>На цели броня с ослабленным тылом. Атака пришла с <b>задней арки 180°</b>?</p>`,
         rejectClose: false
       });
-      if (rear) { apSet = absorption.rear; armorNotes.push("Атака с тыла: второй профиль AP"); }
+      if (rear) {
+        const rearAp = absorption.rear[armorKey] ?? armorAP;
+        armorAP = Math.min(armorAP, rearAp);
+        armorNotes.push("Атака с тыла: второй профиль AP");
+      }
     }
-    armorAP = apSet ? (apSet[armorKey] ?? 0)
-                    : (absorption[armorKey] ?? 0) - (absorption.toughnessBonus ?? 0);
     if (armorKey === "head" && actor.items?.some?.(i => i.type === "armor" && i.system?.equipped && isHelmetOffEffective(i))) {
       armorNotes.push("Шлем снят (0 AP брони)");
     }
@@ -462,10 +492,11 @@ export async function applyDamageToActor(actor, damageData) {
   const actorUpdate = {};
 
   // Аблативные Раны брони (сверхброня, стр. 235) тратятся РАНЬШЕ настоящих и проверки ухода в минус.
+  // Не работают против игнора брони, Distortion, Unsoakable и Warp Weapon.
   let ablativeLine = "";
   let armorAblativeAbsorbed = 0;
   const pierced = netDamage;
-  if (netDamage > 0 && !damageData.ignoreArmor) {
+  if (netDamage > 0 && !damageData.ignoreArmor && !distortion && !unsoakable && !warpSoak) {
     // Незакрытые части (AP «Х» = 0, напр. голова Центуриона) или снятый шлем аблативные Раны не берут.
     const abl = actor.items.find(i => i.type === "armor" && i.system.equipped
       && !(armorKey === "head" && isHelmetOffEffective(i))
@@ -485,9 +516,9 @@ export async function applyDamageToActor(actor, damageData) {
     }
   }
 
-  // Временные аблативные слои (ablativeLayers + ActiveEffect aeAblative)
+  // Временные аблативные слои (ablativeLayers + ActiveEffect aeAblative) — не поглощают Distortion / Unsoakable.
   let tempAblativeAbsorbed = 0;
-  if (netDamage > 0 && getSetting("autoAbsorbAblative", true)) {
+  if (netDamage > 0 && !distortion && !unsoakable && getSetting("autoAbsorbAblative", true)) {
     const ablRes = consumeAllAblativePools(actor, netDamage);
     if (ablRes.absorbed > 0) {
       tempAblativeAbsorbed = ablRes.absorbed;
@@ -603,23 +634,22 @@ export async function applyDamageToActor(actor, damageData) {
 
   // Сус-ан Мембрана (стр. 487): смертельный крит при Ранах не ниже −15 —
   // тест W+30, при успехе вместо смерти замедленная анимация.
-  const deadly = critEffect && /умира|умереть|убива|погиба|мертв|мёртв|не способна пережить|не удается пережить|уходит жизнь|смерт|труп|прекращает сво[её] существование|Голова цели взрывается|разрывает цель в|превращает цель в кровавое/i.test(critEffect)
-    && !/рискуя умереть|от умирающего/i.test(critEffect);
+  const deadly = Boolean(critEffect && isLethalCritEffect(critEffect));
   const susan  = deadly && newCritical <= 15 && actor.type === "character" && phys.susan;
   // Насмешка Над Жизнью (Нургл, Книга Хаоса): раз в Раунд при падении ниже 0 Ран (не от Свящ./Нестабильности) — T+10 → остаться на 0 Ран.
   const mockery = gotCritical && !sanctified && (
     (actor.type === "daemon" && actor.system.allegiance === "nurgle")
     || actor.items?.some(i => i.type === "trait" && /Mockery of Life|Насмешка Над Жизнью/i.test(i.name))
   );
-  // Последствия крита — сразу на цель (Усталость, Оглушение, сбит с ног…).
-  const critFx = critEffect ? await applyCriticalEffects(actor, critEffect, { noDeath: susan }) : { html: "", rolls: [] };
+  // Последствия крита — сразу на цель (Усталость, Оглушение, сбит с ног…), но смерть откладываем до теста Sus-an / Mockery.
+  const critFx = critEffect ? await applyCriticalEffects(actor, critEffect, { noDeath: susan || mockery }) : { html: "", rolls: [] };
   const critLine = gotCritical ? `
     <div class="dmg-critical-block">
       <b>Критический урон</b> · отрицательные раны: <b>${newCritical}</b>
       ${critEffect ? `<div class="roll-crit-effect">${critEffect}</div>` : ""}
       ${critFx.html}
-      ${susan ? `<button type="button" class="wh-susan-btn" data-actor-id="${actor.id}" data-token-id="${actor.token?.id || ""}">${rollIcon("heart", "#8fd0ff")}Сус-ан Мембрана: тест W+30</button>` : ""}
-      ${mockery ? `<button type="button" class="wh-mockery-btn" data-actor-id="${actor.id}" data-token-id="${actor.token?.id || ""}">${rollIcon("skull", "#8ec957")}Насмешка Над Жизнью: тест T+10 (остаться на 0 Ран)</button>` : ""}
+      ${susan ? `<button type="button" class="wh-susan-btn" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-token-id="${esc(actor.token?.id || "")}">${rollIcon("heart", "#8fd0ff")}Сус-ан Мембрана: тест W+30</button>` : ""}
+      ${mockery ? `<button type="button" class="wh-mockery-btn" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-token-id="${esc(actor.token?.id || "")}" data-lethal="${deadly ? 1 : 0}">${rollIcon("skull", "#8ec957")}Насмешка Над Жизнью: тест T+10 (остаться на 0 Ран)</button>` : ""}
     </div>` : "";
 
   // Пометка — щит не сработал (для информации в сообщении)
@@ -642,7 +672,7 @@ export async function applyDamageToActor(actor, damageData) {
         <div class="roll-header">Урон → ${esc(actor.name)}</div>
         <div class="roll-damage-meta">
           Источник: <b>${esc(attackerName || "?")}</b>${weaponName ? ` (${esc(weaponName)})` : ""}
-          · Место: <b>${hitLocation}</b> · Тип: <b>${dtLabel}</b> · Урон: <b>${rawDamage}</b>
+          · Место: <b>${esc(hitLocation)}</b> · Тип: <b>${esc(dtLabel)}</b> · Урон: <b>${rawDamage}</b>
         </div>
         ${armorBreakdown}
         ${shieldFailNote}
@@ -677,10 +707,12 @@ export async function applyDamageToActor(actor, damageData) {
     }
   }
 
-  // Авто-отметка павших (рядовые NPC на 0 Ран или смерть от критического урона)
+  // Авто-отметка павших (рядовые NPC на 0 Ран или смерть от критического урона;
+  // откладывается, если актор ещё должен бросить Sus-an Membrane или Mockery of Life).
   try {
-    const died = gotCritical && /смерт|умирает|погибает|мгновенн/i.test(String(critEffect || ""));
-    if (died || (netDamage > 0 && newWounds <= 0 && actor.system?.minorNpc)) {
+    const deferDeath = Boolean(susan || mockery);
+    const died = Boolean(gotCritical && deadly && !deferDeath);
+    if (died || (!deferDeath && netDamage > 0 && newWounds <= 0 && actor.system?.minorNpc)) {
       const { maybeMarkDefeated } = await import("./auto-combat.mjs");
       await maybeMarkDefeated(actor, { diedFromCrit: died });
     }
@@ -692,19 +724,42 @@ export async function applyDamageToActor(actor, damageData) {
 // Попадания по Орде всегда в торс. Попадание, пробившее Поглощение Орды,
 // снимает 1 Магнитуду (сколько бы урона ни прошло). Доп. попадания: Blast(X),
 // Flame, Power Field, Spray (приходят в hordeHits), Опустошительное (X) — +X.
-/** Одно попадание по Орде: сколько Магнитуды снимает (без записи). */
+/** Единый расчёт одного попадания по Орде (для одиночного удара и залпа). */
 function hordeHit(actor, d) {
   const sys   = actor.system;
-  const tb    = sys.characteristics?.t?.bonus ?? 0;
-  const absorb = Number(sys.absorption) || 0;
-  const ap    = Math.max(0, absorb - tb);
-  const effAP = d.warpSoak ? 0 : Math.max(0, (d.lance && ap > 20 ? 20 : ap) - (d.penetration || 0));
-  const soak  = d.warpSoak ? (sys.characteristics?.wp?.bonus ?? 0) : effAP + tb;
-  const raw   = (d.rawDamage || 0) * (d.helpless ? 2 : 1);
-  const pierced = raw > soak;
+  let tb      = sys.characteristics?.t?.bonus ?? 0;
+  if ((d.felling || 0) > 0) {
+    tb = Math.max(0, tb - Math.min(d.felling, Math.max(0, unnaturalRating(actor, "t"))));
+  }
+  const absorb = Number(sys.absorption) || 0;          // «Броня + T.b» с листа Орды
+  let ap      = Math.max(0, absorb - (sys.characteristics?.t?.bonus ?? 0));
+  if (d.primitive && ap > 0) ap += Math.min(ap, 6);
+  const effPen = Math.max(0, Number(d.penetration) || 0);
+  let soak;
+  if (d.distortion || d.unsoakable) {
+    soak = 0;
+  } else if (d.warpSoak) {
+    soak = sys.characteristics?.wp?.bonus ?? 0;
+  } else if (d.ignoreArmor) {
+    soak = tb;
+  } else {
+    const effAP = Math.max(0, (d.lance && ap > 20 ? 20 : ap) - effPen);
+    soak = effAP + tb;
+  }
+  const raw   = (Number(d.rawDamage) || 0) * (d.helpless ? 2 : 1);
+  const pierced = (d.distortion || d.unsoakable) ? (raw > 0 || !!d.extreme) : (raw > soak || !!d.extreme);
+  // Рукопашник Размера 1+ против Орды существ Размера 0 и меньше: +1 попадание (стр. 54).
   const bigVsSmall = Number.isFinite(d.meleeSize) && d.meleeSize >= 1 && (Number(sys.sizeMod) || 0) <= 0;
   const hits  = 1 + (Number(d.hordeHits) || 0) + (bigVsSmall ? 1 : 0);
   return { raw, soak, pierced, hits, bigVsSmall, magLoss: pierced ? hits + (Number(d.devastating) || 0) : 0 };
+}
+
+async function _finalizeHordeDefeat(actor, start, next, broken) {
+  if (!(start > 0 && (next <= 0 || broken))) return;
+  try {
+    const { maybeMarkDefeated } = await import("./auto-combat.mjs");
+    await maybeMarkDefeated(actor, { diedFromCrit: next <= 0 });
+  } catch (e) { console.warn("warhammer-dbc | horde maybeMarkDefeated:", e); }
 }
 
 /** Залп по Орде (несколько попаданий одной атаки) — одна запись и одна карточка. */
@@ -719,7 +774,8 @@ export async function applyVolleyToHorde(actor, list) {
   const cur = Number(sys.magnitude?.value) || 0, next = Math.max(0, cur - magLoss);
   if (magLoss) await actor.update({ "system.magnitude.value": next });
   const start = Number(sys.magnitude?.start) || 0;
-  const broken = start > 0 && next <= start * 0.25 && !sys.immuneFear;
+  const broken = start > 0 && next <= Math.floor(start * 0.25) && !sys.immuneFear;
+  const isFlame = list.some(d => String(d.subtype || "").toLowerCase() === "fl" || /огн|flame/i.test(String(d.weaponName || "")));
   await ChatMessage.create(applyChatMode({
     speaker: { alias: "Система" },
     content: `<div class="wh-roll-result">
@@ -729,33 +785,24 @@ export async function applyVolleyToHorde(actor, list) {
       <div class="roll-outcome">${magLoss ? `<span class="roll-failure">−${magLoss} Магнитуды${paHordeBonus ? ` (вкл. +${paHordeBonus} Наслаждение смертью)` : ""}</span>` : `<span class="roll-success">Залп поглощён</span>`}</div>
       <div class="roll-damage-meta">Магнитуда: <b>${cur}</b> → <b>${next}</b>${start ? ` из ${start}` : ""}</div>
       ${next <= 0 && start ? `<div class="roll-threshold" style="font-weight:bold;">Орда уничтожена.</div>` : broken ? `<div class="roll-threshold" style="color:#ff7a7a;font-weight:bold;">Орда Сломлена (≤25% Магнитуды) и рассыпается.</div>` : ""}
-      ${(start && magLoss >= Math.ceil(start * 0.25)) ? `<div class="roll-threshold">Массивный урон (25%+ за раунд): тест W+Магнитуда, иначе Провалы×3 урона в Магнитуду.</div>` : ""}
+      ${(!sys.immuneFear && start && magLoss >= Math.ceil(start * 0.25)) ? `<div class="roll-threshold">Массивный урон (25%+ за раунд): тест W+Магнитуда, иначе Провалы×3 псих. урона в Магнитуду.</div>` : ""}
+      ${(!sys.immuneFear && magLoss > 0 && isFlame) ? `<div class="roll-threshold">Огонь против Орды (стр. 54): тест A+0 или дополнительно −${magLoss} псих. Магнитуды.</div>` : ""}
     </div>`
   }, chatMode()));
+  if (magLoss) await _finalizeHordeDefeat(actor, start, next, broken);
 }
 
 async function applyDamageToHorde(actor, d) {
   const sys   = actor.system;
-  let tb      = sys.characteristics?.t?.bonus ?? 0;
-  if ((d.felling || 0) > 0) tb = Math.max(0, tb - Math.min(d.felling, Math.max(0, unnaturalRating(actor, "t"))));
-  const absorb = Number(sys.absorption) || 0;          // «Броня + T.b» с листа Орды
-  let ap      = Math.max(0, absorb - (sys.characteristics?.t?.bonus ?? 0));
-  if (d.primitive && ap > 0) ap += Math.min(ap, 6);
-  const effAP = d.warpSoak ? 0 : Math.max(0, (d.lance && ap > 20 ? 20 : ap) - (d.penetration || 0));
-  const soak  = d.warpSoak ? (sys.characteristics?.wp?.bonus ?? 0) : effAP + tb;
-  const raw   = (d.rawDamage || 0) * (d.helpless ? 2 : 1);
-  const pierced = raw > soak || !!d.extreme;
-  // Рукопашник Размера 1+ против Орды существ Размера 0 и меньше: +1 попадание (стр. 54).
-  const bigVsSmall = Number.isFinite(d.meleeSize) && d.meleeSize >= 1 && (Number(sys.sizeMod) || 0) <= 0;   // sizeMod — Размер существ Орды
-  const hits  = 1 + (Number(d.hordeHits) || 0) + (bigVsSmall ? 1 : 0);
-  const atk = _resolveDamageAttacker(d);
+  const r     = hordeHit(actor, d);
+  const atk   = _resolveDamageAttacker(d);
   const paHordeBonus = Number(d.hordeMagBonus) || (atk ? (resolveActorPowerArmour(atk).hordeMagBonus || 0) : 0);
-  const magLoss = pierced ? hits + (Number(d.devastating) || 0) + paHordeBonus : 0;
+  const magLoss = r.pierced ? r.magLoss + paHordeBonus : 0;
   const cur   = Number(sys.magnitude?.value) || 0;
   const next  = Math.max(0, cur - magLoss);
   if (magLoss) await actor.update({ "system.magnitude.value": next });
   const start = Number(sys.magnitude?.start) || 0;
-  const broken = start > 0 && next <= start * 0.25 && !sys.immuneFear;
+  const broken = start > 0 && next <= Math.floor(start * 0.25) && !sys.immuneFear;
   const isFlame = String(d.subtype || "").toLowerCase() === "fl" || /огн|flame/i.test(String(d.weaponName || ""));
   const rollMode = chatMode();
   await ChatMessage.create(applyChatMode({
@@ -763,54 +810,81 @@ async function applyDamageToHorde(actor, d) {
     content: `
       <div class="wh-roll-result">
         <div class="roll-header">Урон → Орда ${esc(actor.name)}</div>
-        <div class="roll-damage-meta">Источник: <b>${esc(d.attackerName || "?")}</b>${d.weaponName ? ` (${esc(d.weaponName)})` : ""} · Урон: <b>${raw}</b> · Поглощение: <b>${soak}</b></div>
-        <div class="roll-outcome">${pierced
-          ? `<span class="roll-failure">Пробито: −${magLoss} Магнитуды (${hits} попад.${bigVsSmall ? `, вкл. +1 за Размер` : ""}${d.devastating ? ` + Опустошительное ${d.devastating}` : ""}${paHordeBonus ? ` + ${paHordeBonus} Наслаждение смертью` : ""})</span>`
+        <div class="roll-damage-meta">Источник: <b>${esc(d.attackerName || "?")}</b>${d.weaponName ? ` (${esc(d.weaponName)})` : ""} · Урон: <b>${r.raw}</b> · Поглощение: <b>${r.soak}</b></div>
+        <div class="roll-outcome">${r.pierced
+          ? `<span class="roll-failure">Пробито: −${magLoss} Магнитуды (${r.hits} попад.${r.bigVsSmall ? `, вкл. +1 за Размер` : ""}${d.devastating ? ` + Опустошительное ${d.devastating}` : ""}${paHordeBonus ? ` + ${paHordeBonus} Наслаждение смертью` : ""})</span>`
           : `<span class="roll-success">Урон поглощён</span>`}</div>
         <div class="roll-damage-meta">Магнитуда: <b>${cur}</b> → <b>${next}</b>${start ? ` из ${start}` : ""}</div>
-        ${broken ? `<div class="roll-threshold" style="color:#ff7a6b;font-weight:bold;">Орда Сломлена (≤25% Магнитуды) и рассыпается.</div>` : ""}
+        ${next <= 0 && start ? `<div class="roll-threshold" style="font-weight:bold;">Орда уничтожена.</div>` : broken ? `<div class="roll-threshold" style="color:#ff7a6b;font-weight:bold;">Орда Сломлена (≤25% Магнитуды) и рассыпается.</div>` : ""}
         ${(!sys.immuneFear && start && magLoss >= Math.ceil(start * 0.25)) ? `<div class="roll-threshold">Массивный урон (25%+ за раунд): тест W+Магнитуда, иначе Провалы×3 псих. урона в Магнитуду.</div>` : ""}
-        ${(!sys.immuneFear && pierced && isFlame) ? `<div class="roll-threshold">Огонь против Орды (стр. 54): тест A+0 или дополнительно −${magLoss} псих. Магнитуды.</div>` : ""}
+        ${(!sys.immuneFear && r.pierced && isFlame) ? `<div class="roll-threshold">Огонь против Орды (стр. 54): тест A+0 или дополнительно −${magLoss} псих. Магнитуды.</div>` : ""}
       </div>`
   }, rollMode));
+  if (magLoss) await _finalizeHordeDefeat(actor, start, next, broken);
 }
 
 // ─── Ретрансляция: игрок бьёт чужого NPC — урон пишет активный ГМ ────────────
-const SOCK = "system.warhammer-dbc";
-/** Применить урон к токену: свой — сразу, чужой — через активного ГМа. */
+/** Применить урон к токену: свой — сразу, чужой — через активного ГМа (User-флаг релей). */
 export async function applyDamageToToken(token, damageData, { attackMessageId = "" } = {}) {
   const doc = token?.document ?? token;
   const actor = token?.actor ?? doc?.actor;
-  if (!actor) return;
+  if (!actor) return false;
   const list = (Array.isArray(damageData) ? damageData : [damageData]).map(d => ({ ...d, targetTokenUuid: doc?.uuid || "" }));
-  if (actor.isOwner) return applyDamageList(actor, list);
-  if (!game.users.activeGM) return ui.notifications.warn("Нужен ГМ в игре, чтобы применить урон к чужому персонажу.");
-  game.socket.emit(SOCK, {
-    action: "whApplyDamage",
+  if (actor.isOwner) {
+    await applyDamageList(actor, list);
+    return true;
+  }
+  if (!game.users.activeGM) {
+    ui.notifications.warn("Нужен ГМ в игре, чтобы применить урон к чужому персонажу.");
+    return false;
+  }
+  const sent = await sendGmRequest("whApplyDamage", {
     tokenUuid: doc.uuid,
     damageData: list,
-    userId: game.user.id,
     attackMessageId
   });
-  ui.notifications.info(`Урон отправлен ГМу → ${doc.name}`);
+  if (sent) {
+    ui.notifications.info(`Урон отправлен ГМу → ${doc.name}`);
+    return true;
+  }
+  return false;
 }
 /** Несколько попаданий: Орде — одним залпом, остальным — по очереди. */
 async function applyDamageList(actor, list) {
   if (actor.type === "horde" && list.length > 1) return applyVolleyToHorde(actor, list);
-  for (const d of list) await applyDamageToActor(actor, d);
+  let items = list;
+  // Мк III с тыльной бронёй: спрашиваем про заднюю арку 1 раз на весь залп, а не N модальных окон.
+  if (actor.type !== "horde" && actor.type !== "vehicle" && list.length > 1 && actor.system?.absorption?.rear) {
+    const needsRearPrompt = list.some(d =>
+      d.rearAttack === undefined && !d.ignoreArmor && !d.distortion && !d.unsoakable && !d.warpSoak
+      && d.hitLocation !== "Сочленение / Шея" && d.hitLocation !== "Глаз (Голова)"
+    );
+    if (needsRearPrompt) {
+      const rear = await getDialogV2().confirm({
+        window: { title: `Атака по ${actor.name}` },
+        classes: ["warhammer-dbc"],
+        content: `<p>На цели броня с ослабленным тылом. Залп (${list.length} попад.) пришёл с <b>задней арки 180°</b>?</p>`,
+        rejectClose: false
+      });
+      items = list.map(d => (d.rearAttack === undefined ? { ...d, rearAttack: Boolean(rear) } : d));
+    }
+  }
+  for (const d of items) await applyDamageToActor(actor, d);
 }
 export function registerDamageRelay() {
-  game.socket.on(SOCK, async (msg) => {
-    if (msg?.action !== "whApplyDamage" || game.user !== game.users.activeGM) return;
+  installGmRelay();
+  registerGmRequestHandler("whApplyDamage", async (msg, requester) => {
+    if (!requester || typeof msg?.tokenUuid !== "string" || !msg.tokenUuid) return;
     const doc = await fromUuid(msg.tokenUuid);
     const actor = doc?.actor;
     const message = msg.attackMessageId ? game.messages?.get(msg.attackMessageId) : null;
-    const check = validateDamageRelay(msg, {
+    const tokenScene = doc?.parent?.tokens ? doc.parent : null;
+    const check = validateDamageRelay({ ...msg, userId: requester.id }, {
       users: game.users,
       actor,
       message,
       combat: game.combat,
-      scene: canvas?.scene
+      scene: tokenScene ?? canvas?.scene
     });
     if (!check.ok) {
       console.warn(`Warhammer DBC | whApplyDamage отклонён: ${check.reason}`, msg);
@@ -846,18 +920,17 @@ export function vehicleSideFrom(vehToken, fromToken) {
 const SIDE_RU = { front: "Лобовая", side: "Бортовая", rear: "Кормовая" };
 
 // ─── Диалог применения урона ──────────────────────────────────────────────────
-export async function showApplyDamageDialog(damageData, { targets: storedTargets = [] } = {}) {
+export async function showApplyDamageDialog(damageData, { targets: storedTargets = [], attackMessageId = "" } = {}) {
   const candidates = damageCandidates(storedTargets);
 
   if (candidates.length === 0) {
     ui.notifications.warn("⚠️ Выберите или отметьте токен цели!");
-    return;
+    return false;
   }
 
   // Один токен — применяем без диалога
   if (candidates.length === 1) {
-    await applyDamageToToken(candidates[0], damageData);
-    return;
+    return Boolean(await applyDamageToToken(candidates[0], damageData, { attackMessageId }));
   }
 
   // Несколько токенов — диалог выбора
@@ -866,16 +939,17 @@ export async function showApplyDamageDialog(damageData, { targets: storedTargets
     return `<option value="${i}">${esc(name)}</option>`;
   }).join("");
 
-  await DialogV2.wait({
+  let applied = false;
+  await getDialogV2().wait({
     window: { title: "Применить урон к..." },
     classes: ["warhammer-dbc", "dialog", "wh-damage-dialog"],
     position: { width: 340 },
     content: `
       <div style="padding:8px;">
         <div style="margin-bottom:6px;font-size:0.9em;">
-          Урон: <b>${damageData.rawDamage}</b> |
-          Место: <b>${damageData.hitLocation}</b> |
-          Тип: <b>${DAMAGE_TYPES[damageData.damageType] || damageData.damageType}</b>
+          Урон: <b>${esc(damageData.rawDamage)}</b> |
+          Место: <b>${esc(damageData.hitLocation)}</b> |
+          Тип: <b>${esc(DAMAGE_TYPES[damageData.damageType] || damageData.damageType)}</b>
         </div>
         <select id="dmg-target" name="target" style="width:100%;padding:4px;">
           ${options}
@@ -889,7 +963,7 @@ export async function showApplyDamageDialog(damageData, { targets: storedTargets
         default: true,
         callback: async (_ev, btn) => {
           const idx = parseInt(btn.form?.querySelector("#dmg-target")?.value) || 0;
-          await applyDamageToToken(candidates[idx], damageData);
+          applied = Boolean(await applyDamageToToken(candidates[idx], damageData, { attackMessageId }));
         }
       },
       {
@@ -897,11 +971,16 @@ export async function showApplyDamageDialog(damageData, { targets: storedTargets
         icon: "fas fa-users",
         label: "Всем",
         callback: async () => {
-          for (const token of candidates) await applyDamageToToken(token, damageData);
+          let okAny = false;
+          for (const token of candidates) {
+            if (await applyDamageToToken(token, damageData, { attackMessageId })) okAny = true;
+          }
+          applied = okAny;
         }
       },
       { action: "cancel", label: "Отмена" }
     ],
     rejectClose: false
   });
+  return applied;
 }

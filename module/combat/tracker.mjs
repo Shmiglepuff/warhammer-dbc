@@ -12,6 +12,7 @@ import { evalTest, testOpts } from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { _reloadWeapon } from "./reload.mjs";
 import { getTurnBudget, setTurnBudget, spendAP, executeQuickAttack, isAutoCombatResolveOn } from "./auto-combat.mjs";
+import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 
@@ -36,7 +37,7 @@ function vitals(actor) {
     }
     default: {
       const v = Number(s.wounds?.value) || 0, m = Number(s.wounds?.max) || v || 1;
-      const thr = (Number(s.characteristics?.t?.bonus) || 0) + (Number(s.characteristics?.wp?.bonus) || 0);
+      const thr = Number(s.fatigue?.max) || ((Number(s.characteristics?.t?.bonus) || 0) + (Number(s.characteristics?.wp?.bonus) || 0));
       return { label: "Раны", v, m, crit: Number(s.wounds?.critical) || 0, icon: "heart-beats",
         fat: Number(s.fatigue?.value) || 0, fatMax: thr };
     }
@@ -217,13 +218,17 @@ async function onAction(ev, combat) {
     return actor.update({ "system.conditions.prone": false });
   }
   if (kind === "douse") {
-    const fat = (actor.system.fatigue?.value ?? 0) >= 1 ? -10 : 0;
+    const fat = evaluateFatiguePenalty(actor, "ag").penalty;
     const thr = (Number(actor.system.characteristics?.ag?.total) || 0) - 20 + fat;
     const r = await new Roll("1d100").evaluate();
     const res = evalTest(r.total, thr, testOpts(actor, "ag"));
-    // Потушить себя (стр. 43): полудействие, персонаж падает на землю (Лежит).
+    // Потушить себя (стр. 43): полудействие (1 ОД), персонаж падает на землю (Лежит).
+    await spendAP(actor, 1);
     const upd = { "system.conditions.prone": true };
-    if (res.success) upd["system.conditions.burning"] = false;
+    if (res.success) {
+      upd["system.conditions.burning"] = false;
+      if (actor.getFlag?.(SYS, "burningFormula")) upd[`flags.${SYS}.-=burningFormula`] = null;
+    }
     await actor.update(upd);
     return ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [r],
       content: `<div class="wh-roll-result"><div class="roll-header">Потушить себя — ${esc(actor.name)}</div>
@@ -232,8 +237,9 @@ async function onAction(ev, combat) {
   }
   if (kind === "reload") {
     const item = actor.items.get(btn.dataset.item); if (!item) return;
-    await spendAP(actor, 1);
-    return _reloadWeapon(actor, item);
+    const reloaded = await _reloadWeapon(actor, item);
+    if (reloaded) await spendAP(actor, 1);
+    return reloaded;
   }
   if (kind === "attack") {
     const item = actor.items.get(btn.dataset.item); if (!item) return;
@@ -268,7 +274,8 @@ export function registerTracker() {
       const cb = combat.combatants.get(li.dataset.combatantId);
       const actor = cb?.actor;
       if (cb || actor) li.dataset.disp = dispositionKey(cb, actor);
-      if (!actor || li.querySelector(".whc-vitals")) continue;
+      if (!actor) continue;
+      li.querySelector(".whc-vitals")?.remove();
       const isActive = combat.started && combat.combatant?.id === cb.id;
       li.querySelector(".token-name .name")?.insertAdjacentHTML("afterend", vitalsHtml(actor, cb, isActive));
       li.classList.add(`whc-type-${actor.type}`);
@@ -287,9 +294,12 @@ export function registerTracker() {
   for (const h of ["createActiveEffect", "deleteActiveEffect"]) Hooks.on(h, (eff) => { if (inCombat(eff.parent)) rerender(); });
   Hooks.on("updateItem", (item) => { if (item.type === "weapon" && inCombat(item.parent)) rerender(); });
 
-  // Подзарядка (стр. 170): выстрел → следующий Ход оружие заряжается → потом снова готово.
+  // Подзарядка (стр. 170): выстрел → следующий Ход оружие заряжается → потом снова готово (только при движении боя вперёд).
   Hooks.on("combatTurnChange", async (combat, prior, current) => {
     if (game.users.activeGM?.id !== game.user.id) return;
+    const pr = Number(prior?.round ?? 0), cr = Number(current?.round ?? 0);
+    const pt = Number(prior?.turn ?? -1), ct = Number(current?.turn ?? -1);
+    if (!(cr > pr || (cr === pr && ct > pt))) return;
     const prev = combat.combatants.get(prior?.combatantId)?.actor;
     const next = combat.combatants.get(current?.combatantId)?.actor;
     try {

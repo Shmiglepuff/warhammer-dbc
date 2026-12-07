@@ -10,7 +10,7 @@ import { LOYAL_ENGINES } from "./engines.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
-import { actorEliteList, hasElite } from "../helpers/elites.mjs";
+import { actorEliteList } from "../helpers/elites.mjs";
 
 const SYS = "warhammer-dbc";
 const RESET_LABEL = { combat: "Новый бой", earn: "Новый бой", scene: "Новая сцена", session: "Новая сессия" };
@@ -44,7 +44,7 @@ export function sigilliteStartRunes(actor) {
 }
 
 /** Прирост Рун Сигиллита в начале его Хода (стр. 169): ½ бPR (▲) + (+1 при FL Archeotech+20, +2 при +30/Mastery). */
-const GROUP_RANK_ADV = { knows: 0, trained: 10, expert: 20, veteran: 30, master: 40 };
+const GROUP_RANK_ADV = { knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 };
 export function sigilliteTurnGain(actor) {
   const bpr = Math.max(1, Number(actor?.system?.psyker?.rating) || 1);
   let archBonus = 0;
@@ -57,8 +57,8 @@ export function sigilliteTurnGain(actor) {
     const rStr = typeof sp?.rank === "string" ? sp.rank.toLowerCase() : "";
     const adv = (rStr in GROUP_RANK_ADV) ? GROUP_RANK_ADV[rStr] : (Number(sp?.adv ?? sp?.bonus ?? -1));
     const rankNum = Number(sp?.rank ?? sp?.level ?? 0) || 0;
-    if (sp?.mastery || rStr === "master" || rStr === "veteran" || rankNum >= 4 || adv >= 30) archBonus = Math.max(archBonus, 2);
-    else if (rStr === "expert" || rankNum >= 3 || adv >= 20) archBonus = Math.max(archBonus, 1);
+    if (sp?.mastery || rStr === "master" || rStr === "expert" || rankNum >= 4 || adv >= 30) archBonus = Math.max(archBonus, 2);
+    else if (rStr === "veteran" || rankNum >= 3 || adv >= 20) archBonus = Math.max(archBonus, 1);
   }
   return Math.ceil(bpr / 2) + archBonus;
 }
@@ -161,69 +161,92 @@ export function peekLoyalEngineCharge(actor) {
   return actor?.getFlag?.(SYS, "lengCharge") || null;
 }
 
+const _spendBusy = new WeakSet();
+
 export async function spendEngine(actor, i) {
   const e = engineOf(actor); const s = e?.spends?.[i]; if (!s) return;
-  const cost = s.cost === 0 ? 0 : (Number(s.cost) || 1);
-  const v = engineValue(actor);
-  if (cost > 0 && v < cost) return ui.notifications.warn(`${e.label}: нужно ${cost}, есть ${v}.`);
-  if (cost > 0) await setEngineValue(actor, v - cost);
-  const fx = inferSpendFx(s);
-  const extra = [], rolls = [];
+  if (_spendBusy.has(actor)) return;
+  _spendBusy.add(actor);
+  try {
+    const cost = s.cost === 0 ? 0 : (Number(s.cost) || 1);
+    const v = engineValue(actor);
+    if (cost > 0 && v < cost) return ui.notifications.warn(`${e.label}: нужно ${cost}, есть ${v}.`);
+    if (cost > 0) await setEngineValue(actor, v - cost);
+    const fx = inferSpendFx(s);
+    const extra = [], rolls = [];
 
-  if (fx.resetZero) {
-    await setEngineValue(actor, 0);
-    extra.push(`Боевой запас Рун сброшен: <b>${v} → 0</b>.`);
-  }
-  if (fx.clearFatigue) {
-    const f = Number(actor.system.fatigue?.value) || 0;
-    if (f > 0) {
-      await actor.update({ "system.fatigue.value": Math.max(0, f - fx.clearFatigue) });
-      extra.push(`Усталость: <b>${f} → ${Math.max(0, f - fx.clearFatigue)}</b>.`);
+    if (fx.resetZero) {
+      await setEngineValue(actor, 0);
+      extra.push(`Боевой запас Рун сброшен: <b>${v} → 0</b>.`);
     }
-  }
-  if (fx.healDice) {
-    const r = await new Roll(fx.healDice).evaluate(); rolls.push(r);
-    const w = Number(actor.system.wounds?.value) || 0, wm = Number(actor.system.wounds?.max) || w;
-    const nw = Math.min(wm, w + r.total);
-    if (nw > w) await actor.update({ "system.wounds.value": nw });
-    extra.push(`Лечение (${fx.healDice}): <b>+${r.total}</b> Ран (${w} → ${nw}).`);
-  }
-  if (fx.psyEpr || fx.psyPhen || fx.psyTest || fx.atkDice || fx.atkPen || fx.atkHit) {
-    await actor.setFlag(SYS, "lengCharge", { ...fx, name: s.name });
-    const parts = [];
-    if (fx.psyEpr) parts.push(`+${fx.psyEpr} эPR`);
-    if (fx.psyPhen) parts.push(`${fx.psyPhen} Феномены`);
-    if (fx.psyTest) parts.push(`+${fx.psyTest} психотест`);
-    if (fx.atkHit) parts.push(`+${fx.atkHit} попадание`);
-    if (fx.atkDice) parts.push(`+${fx.atkDice}d10 урон`);
-    if (fx.atkPen) parts.push(`+${fx.atkPen} Pen`);
-    extra.push(`Заряд готов на следующий бросок: <b>${parts.join(", ")}</b>.`);
-  }
+    if (fx.clearFatigue) {
+      const f = Number(actor.system.fatigue?.value) || 0;
+      if (f > 0) {
+        const nextF = Math.max(0, f - fx.clearFatigue);
+        await actor.update({
+          "system.fatigue.value": nextF,
+          "system.conditions.fatigued": nextF > 0,
+          "system.conditions.fatiguedLevel": nextF
+        });
+        extra.push(`Усталость: <b>${f} → ${nextF}</b>.`);
+      }
+    }
+    if (fx.healDice) {
+      const r = await new Roll(fx.healDice).evaluate(); rolls.push(r);
+      const w = Number(actor.system.wounds?.value) || 0, wm = Number(actor.system.wounds?.max) || w;
+      const nw = Math.min(wm, w + r.total);
+      if (nw > w) await actor.update({ "system.wounds.value": nw });
+      extra.push(`Лечение (${fx.healDice}): <b>+${r.total}</b> Ран (${w} → ${nw}).`);
+    }
+    if (fx.psyEpr || fx.psyPhen || fx.psyTest || fx.atkDice || fx.atkPen || fx.atkHit) {
+      const prevCharge = actor.getFlag(SYS, "lengCharge");
+      if (prevCharge?.name) {
+        extra.push(`Предыдущий неиспользованный заряд («${esc(prevCharge.name)}») заменён.`);
+      }
+      await actor.setFlag(SYS, "lengCharge", { ...fx, name: s.name });
+      const parts = [];
+      if (fx.psyEpr) parts.push(`+${fx.psyEpr} эPR`);
+      if (fx.psyPhen) parts.push(`${fx.psyPhen} Феномены`);
+      if (fx.psyTest) parts.push(`+${fx.psyTest} психотест`);
+      if (fx.atkHit) parts.push(`+${fx.atkHit} попадание`);
+      if (fx.atkDice) parts.push(`+${fx.atkDice}d10 урон`);
+      if (fx.atkPen) parts.push(`+${fx.atkPen} Pen`);
+      extra.push(`Заряд готов на следующий бросок: <b>${parts.join(", ")}</b>.`);
+    }
 
-  const footer = cost > 0
-    ? `${esc(e.trait)}: −${cost} ${esc(e.label)} (осталось ${v - cost} / ${engineMax(actor)}).`
-    : `${esc(e.trait)} · Особая механика архетипа.`;
-  await ChatMessage.create(applyChatMode({
-    speaker: ChatMessage.getSpeaker({ actor }), rolls,
-    sound: rolls.length ? CONFIG.sounds.dice : undefined,
-    content: `<div class="wh-roll-result wh-leng-card"><div class="roll-header">${gi(e.icon)} ${esc(s.name)}</div>
-      <div class="roll-threshold">${esc(s.text)}</div>
-      ${extra.map(l => `<div class="roll-outcome">${l}</div>`).join("")}
-      <div class="roll-threshold" style="opacity:.75">${footer}</div></div>`
-  }, chatMode()));
+    const footer = cost > 0
+      ? `${esc(e.trait)}: −${cost} ${esc(e.label)} (осталось ${v - cost} / ${engineMax(actor)}).`
+      : `${esc(e.trait)} · Особая механика архетипа.`;
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }), rolls,
+      sound: rolls.length ? CONFIG.sounds.dice : undefined,
+      content: `<div class="wh-roll-result wh-leng-card"><div class="roll-header">${gi(e.icon)} ${esc(s.name)}</div>
+        <div class="roll-threshold">${esc(s.text)}</div>
+        ${extra.map(l => `<div class="roll-outcome">${l}</div>`).join("")}
+        <div class="roll-threshold" style="opacity:.75">${footer}</div></div>`
+    }, chatMode()));
+  } finally {
+    _spendBusy.delete(actor);
+  }
 }
 
 export function wireEngine(html, actor) {
+  if (!actor?.isOwner) return;
   const root = html?.[0] ?? html; if (!root?.querySelector) return;
   const card = root.querySelector(".leng-card"); if (!card) return;
-  const on = (sel, fn) => card.querySelectorAll(sel).forEach(el => el.addEventListener("click", ev => { ev.preventDefault(); if (!el.disabled) fn(el.dataset); }));
-  on("[data-leng-pip]", d => { const n = Number(d.lengPip); setEngineValue(actor, engineValue(actor) === n ? n - 1 : n); });
+  const on = (sel, fn) => card.querySelectorAll(sel).forEach(el => el.addEventListener("click", async ev => {
+    ev.preventDefault();
+    if (el.disabled || el.dataset.busy === "1") return;
+    el.dataset.busy = "1";
+    try { await fn(el.dataset); } finally { delete el.dataset.busy; }
+  }));
+  on("[data-leng-pip]", d => { const n = Number(d.lengPip); return setEngineValue(actor, engineValue(actor) === n ? n - 1 : n); });
   on("[data-leng-mode]", d => setEngineMode(actor, Number(d.lengMode)));
   on('[data-leng="gain"]', () => setEngineValue(actor, engineValue(actor) + 1));
   on('[data-leng="reset"]', () => {
     const e = engineOf(actor);
     const val = e?.start === "sigillite" ? sigilliteStartRunes(actor) : (e?.reset === "earn" ? 0 : engineMax(actor));
-    setEngineValue(actor, val);
+    return setEngineValue(actor, val);
   });
   on("[data-leng-spend]", d => spendEngine(actor, Number(d.lengSpend)));
 }
@@ -232,7 +255,12 @@ export function wireEngine(html, actor) {
 export function registerLoyalEngines() {
   Hooks.on("updateCombat", async (combat, diff) => {
     if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
-    if (diff.round === 1 && (combat.previous?.round ?? 0) < 1) {
+    const prevRound = combat.previous?.round ?? 0;
+    const prevTurn  = combat.previous?.turn ?? -1;
+    const curRound  = combat.round ?? 0;
+    const curTurn   = combat.turn ?? -1;
+    const movedForward = (curRound > prevRound) || (curRound === prevRound && curTurn > prevTurn);
+    if (diff.round === 1 && prevRound < 1) {
       for (const c of combat.combatants) {
         const a = c.actor, e = engineOf(a);
         if (!e || !["combat", "earn"].includes(e.reset)) continue;
@@ -240,9 +268,9 @@ export function registerLoyalEngines() {
         await setEngineValue(a, initVal);
       }
     }
-    if (diff.turn !== undefined || diff.round !== undefined) {
+    if (movedForward && (diff.turn !== undefined || diff.round !== undefined)) {
       const a = combat.combatant?.actor;
-      if (a && hasElite(a, /сигиллит/i)) {
+      if (a && engineOf(a) === SIGILLITE_ENGINE) {
         await setEngineValue(a, engineValue(a) + sigilliteTurnGain(a));
       }
     }

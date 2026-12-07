@@ -1,6 +1,7 @@
 import { signedDeg } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
-const { DialogV2 } = foundry.applications.api;
+import { sendGmRequest } from "../helpers/socket-auth.mjs";
+const { DialogV2 } = globalThis.foundry?.applications?.api ?? {};
 // ════════════════════════════════════════════════════════════════════════
 //  Когитаторы — постоянные терминалы-консоли (Warhammer DBC).
 //  • Каждый когитатор = JournalEntry с данными во флаге warhammer-dbc.cogitator.
@@ -14,7 +15,6 @@ import { COG_PRESETS, COG_SECURITY, generateCogitator } from "./cogitator-gen.mj
 import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
 const NS = "warhammer-dbc";
 const FLAG = "cogitator";
-const SOCK = "system.warhammer-dbc";
 const secMod = (key) => (COG_SECURITY.find(s => s.key === key) || COG_SECURITY[2]).mod;
 const secLabel = (key) => (COG_SECURITY.find(s => s.key === key) || COG_SECURITY[2]).label;
 
@@ -123,18 +123,66 @@ async function createCogitator(folderId) {
   return JournalEntry.create({ name: "Когитатор: " + data.title, folder: folderId || root?.id || null, flags: { [NS]: { [FLAG]: data } } });
 }
 
-// Обычный сегмент: экранируем; при clickable — легаси-токены links → кликабельные.
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function safeCssColor(val, fallback) {
+  const s = String(val ?? "").trim();
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) return s;
+  if (/^(?:rgb|hsl)a?\(\s*[0-9.,%\s/+-]+\)$/i.test(s)) return s;
+  if (/^[a-z]{3,20}$/i.test(s)) return s;
+  return fallback;
+}
+function safeCssFont(val) {
+  const s = String(val ?? "").trim();
+  if (!s) return "";
+  return /^[a-zA-Z0-9\s,'"-]{1,80}$/.test(s) ? s.replace(/["<>]/g, "") : "";
+}
+function safeCssSize(val) {
+  const s = String(val ?? "").trim();
+  if (!s) return "";
+  return /^\d{1,3}(?:\.\d{1,2})?(?:px|rem|em|%)$/.test(s) ? s : "";
+}
+function buildCogStyle(d, page) {
+  const fg = safeCssColor(page?.color || d?.theme?.fg, "#33ff66");
+  const bg = safeCssColor(d?.theme?.bg, "#020a04");
+  const accent = safeCssColor(d?.theme?.accent, "#8dffb0");
+  const parts = [`--cog-fg:${fg}`, `--cog-bg:${bg}`, `--cog-accent:${accent}`];
+  const font = safeCssFont(d?.theme?.font);
+  if (font) parts.push(`--cog-font:${font}`);
+  const size = safeCssSize(d?.theme?.size);
+  if (size) parts.push(`--cog-size:${size}`);
+  return parts.join("; ") + ";";
+}
+function safeImgUrl(url) {
+  const s = String(url ?? "").trim();
+  if (!s) return "";
+  if (/^(?:javascript|vbscript|data:(?!image\/(?:png|jpeg|webp|gif|avif);))/i.test(s)) return "";
+  return s;
+}
+
+// Обычный сегмент: экранируем; при clickable — легаси-токены links → кликабельные
+// за один проход по открытому тексту, чтобы короткие токены ("1", "a", "data") не рвали HTML-теги.
 function renderPlain(text, links, clickable) {
-  let html = esc(text);
-  if (clickable) {
-    for (const link of links) {
-      const tok = (link.token || "").trim();
-      if (!tok || !link.target) continue;
-      const safe = esc(tok);
-      html = html.split(safe).join(`<a class="cog-link" data-target="${link.target}">${safe}</a>`);
-    }
+  const raw = String(text ?? "");
+  if (!clickable || !Array.isArray(links) || !links.length) return esc(raw);
+  const map = new Map();
+  for (const link of links) {
+    const tok = String(link?.token || "").trim();
+    if (!tok || !link?.target || map.has(tok)) continue;
+    map.set(tok, String(link.target));
   }
-  return html;
+  if (!map.size) return esc(raw);
+  const tokens = [...map.keys()].sort((a, b) => b.length - a.length);
+  const re = new RegExp(tokens.map(escapeRegex).join("|"), "g");
+  let out = "", last = 0, m;
+  while ((m = re.exec(raw))) {
+    if (m.index > last) out += esc(raw.slice(last, m.index));
+    const tok = m[0];
+    out += `<a class="cog-link" data-target="${esc(map.get(tok))}">${esc(tok)}</a>`;
+    last = re.lastIndex;
+  }
+  if (last < raw.length) out += esc(raw.slice(last));
+  return out;
 }
 // Рендер тела: маркеры 【L:page:cmd】текст【/L】 (ссылка) и 【TP】текст【/TP】 (техножрец →
 // прочим двоичный код). opts: { clickable, qualifies }.
@@ -150,7 +198,7 @@ function renderBody(page, opts = {}) {
     out += renderPlain(raw.slice(last, m.index), links, clickable);
     if (m[3] !== undefined) {                       // ссылка
       const inner = esc(m[3]);
-      out += clickable ? `<a class="cog-link" data-target="${m[1]}">${inner}</a>` : inner;
+      out += clickable ? `<a class="cog-link" data-target="${esc(m[1])}">${inner}</a>` : inner;
     } else if (m[4] !== undefined) {                // техножрец → бинарь
       out += qualifies ? `<span class="cog-tp">${esc(m[4])}</span>`
                        : `<span class="cog-binary" data-tooltip="Бинарный Кант">${esc(toBinary(m[4]))}</span>`;
@@ -192,12 +240,21 @@ export class CogitatorManager extends WhAppBase {
       .map(j => {
         const d = getCog(j);
         const start = d?.pages?.find(p => p.id === d.startPage) || d?.pages?.[0];
-        const preview = String(start?.body || "")
-          .replace(/【B】[\s\S]*?【\/B】/g, "[ЗАБЛОКИРОВАНО]")
-          .replace(/【L:[^】]*】|【\/L】|【TP】|【\/TP】|【S】|【\/S】/g, "")
-          .split("\n").slice(0, 9).join("\n");
+        const qualifies = isGM || userQualifiesBinary(d);
+        let preview;
+        if (!isGM && start?.locked) {
+          preview = "[ДОСТУП ЗАКРЫТ]";
+        } else {
+          let rawPrev = String(start?.body || "")
+            .replace(/【B】[\s\S]*?【\/B】/g, "[ЗАБЛОКИРОВАНО]");
+          if (!qualifies) rawPrev = rawPrev.replace(/【TP】[\s\S]*?【\/TP】/g, "[БИНАРНЫЙ КАНТ]");
+          if (!isGM) rawPrev = rawPrev.replace(/【S】[\s\S]*?【\/S】/g, "[СКРАПКОД]");
+          preview = rawPrev
+            .replace(/【L:[^】]*】|【\/L】|【TP】|【\/TP】|【S】|【\/S】/g, "")
+            .split("\n").slice(0, 9).join("\n");
+        }
         return { id: j.id, title: d?.title || j.name, pages: d?.pages?.length || 0,
-          preview, fg: d?.theme?.fg || "#33ff66", bg: d?.theme?.bg || "#020a04",
+          preview, fg: safeCssColor(d?.theme?.fg, "#33ff66"), bg: safeCssColor(d?.theme?.bg, "#020a04"),
           icon: COG_PRESETS[d?.preset]?.icon || "fa-terminal", sec: secLabel(d?.security).toLowerCase(),
           casting: CogCast.isCasting(j.id),
           playerAccess: (j.ownership?.default ?? 0) >= L.OBSERVER, folderId: j.folder?.id || "" };
@@ -283,8 +340,8 @@ export class CogitatorManager extends WhAppBase {
   }
   async _promptCreate(root) {
     const subs = cogSubfolders(root).sort((a, b) => a.name.localeCompare(b.name, "ru"));
-    const opts = [`<option value="${root?.id || ""}">КОГИТАТОРЫ (корень)</option>`,
-      ...subs.map(f => `<option value="${f.id}">${esc(f.name)}</option>`)].join("");
+    const opts = [`<option value="${esc(root?.id || "")}">КОГИТАТОРЫ (корень)</option>`,
+      ...subs.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`)].join("");
     const res = await DialogV2.prompt({
       classes: ["warhammer-dbc"],
       window: { title: "Новый когитатор" },
@@ -323,6 +380,8 @@ export class CogitatorConsole extends WhAppBase {
     if (edit && game.user.isGM) this._initDraft();
   }
   _initDraft() {
+    this._stopLockTimer();
+    this._stopScrap();
     this.draft = foundry.utils.deepClone(getCog(this.journal)) || defaultCogitator();
     this.selectedPageId = this.draft.startPage || this.draft.pages[0]?.id;
     this.mode = "edit";
@@ -413,7 +472,7 @@ export class CogitatorConsole extends WhAppBase {
   }
   async _linkDialog(ta, page, s, e) {
     const sel = ta.value.slice(s, e);
-    const opts = this.draft.pages.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+    const opts = this.draft.pages.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
     const res = await DialogV2.prompt({
       classes: ["warhammer-dbc"],
       window: { title: "Сделать ссылкой" },
@@ -435,7 +494,7 @@ export class CogitatorConsole extends WhAppBase {
     this.render(false);
   }
   async _passwordDialog(page) {
-    const opts = this.draft.pages.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+    const opts = this.draft.pages.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
     const res = await DialogV2.prompt({
       classes: ["warhammer-dbc"],
       window: { title: "Пароль / скрытая команда" },
@@ -540,8 +599,8 @@ export class CogitatorConsole extends WhAppBase {
     this.render(false);
   }
 
-  // Сохранение записи дневника. ГМ/владелец пишет напрямую; игрок — через сокет ГМу.
-  _saveDiary(text) {
+  // Сохранение записи дневника. ГМ/владелец пишет напрямую; игрок — через защищённый запрос ГМу.
+  async _saveDiary(text) {
     const j = this.journal; if (!j) return;
     const d = getCog(j);
     const page = this._page(d, this.currentPageId);
@@ -553,26 +612,33 @@ export class CogitatorConsole extends WhAppBase {
       const pg = pages.find(p => p.id === page.id); if (!pg) return;
       if (shared) pg.inputText = val;
       else { (pg.entries ||= {})[game.user.id] = val; }
-      j.update({ [`flags.${NS}.${FLAG}.pages`]: pages });   // хук updateJournalEntry перерисует консоли
+      await j.update({ [`flags.${NS}.${FLAG}.pages`]: pages });   // хук updateJournalEntry перерисует консоли
     } else {
-      game.socket.emit("system.warhammer-dbc", {
-        action: "cogitatorDiary", journalId: this.journalId,
-        pageId: page.id, text: val, shared, userId: game.user.id
-      });
-      this.cmdMsg = "> ЗАПИСЬ ОТПРАВЛЕНА";
+      try {
+        await sendGmRequest("cogitatorDiary", {
+          journalId: this.journalId,
+          pageId: page.id,
+          text: val
+        });
+        this.cmdMsg = "> ЗАПИСЬ ОТПРАВЛЕНА";
+      } catch (err) {
+        console.warn("warhammer-dbc | cogitatorDiary:", err);
+        this.cmdMsg = "> ОШИБКА ПЕРЕДАЧИ ЗАПИСИ";
+      }
       this.render(false);
     }
   }
 
   _stopScrap() { if (this._scrapTimer) { clearInterval(this._scrapTimer); this._scrapTimer = null; } }
+  _stopLockTimer() { if (this._lockTimer) { clearInterval(this._lockTimer); this._lockTimer = null; } }
   async close(options) {
     this._closeBodyMenu?.();
     this._stopScrap();
-    clearInterval(this._lockTimer);
-    this._lockTimer = null;
+    this._stopLockTimer();
     const castEl = document.getElementById("wh-cog-cast");
     if (castEl?._scrap) { clearInterval(castEl._scrap); castEl._scrap = null; }
     if (CogCast.isCasting(this.journalId)) CogCast.stop();
+    if (_consoles.get(this.journalId) === this) _consoles.delete(this.journalId);
     this._booted = false; this._typedPage = null;
     return super.close(options);
   }
@@ -614,7 +680,6 @@ export class CogitatorConsole extends WhAppBase {
     const d = getCog(j);
     if (!this.currentPageId) this.currentPageId = d?.startPage || d?.pages?.[0]?.id || null;
     const page = this._page(d, this.currentPageId);
-    const fg = page?.color || d?.theme?.fg || "#33ff66";
     const asPlayer = isGM && this.asPlayer;
     const qualifies = asPlayer ? false : userQualifiesBinary(d);
     const gmView = isGM && !asPlayer;
@@ -640,12 +705,12 @@ export class CogitatorConsole extends WhAppBase {
       hackable: d?.hackable !== false && (hasSecrets || this.unlocked.has(page?.id)),
       secLabel: secLabel(d?.security), lockLeft: this._lockLeft(), alarm: this._alarm,
       found: this.foundPage === page?.id ? this.found : [],
-      imageUrl: page?.image || "",
+      imageUrl: safeImgUrl(page?.image || ""),
       bodyHtml: renderBody(page, { clickable: !!d?.clickableTokens, qualifies, gmView, unlocked: this.unlocked.has(page?.id) }),
       inputPage, inputShared, inputValue, diaryEntries,
       prompt: (page?.prompt ?? "ВВЕДИТЕ КОМАНДУ:"),
       cmdMsg: this.cmdMsg || "",
-      style: `--cog-fg:${fg}; --cog-bg:${d?.theme?.bg || "#020a04"}; --cog-accent:${d?.theme?.accent || "#8dffb0"};`,
+      style: buildCogStyle(d, page),
       crt: !!d?.theme?.crt
     };
   }
@@ -656,6 +721,7 @@ export class CogitatorConsole extends WhAppBase {
     const titleEl = this.element?.querySelector?.(".window-title");
     if (titleEl && this.options?.title) titleEl.textContent = this.options.title;
     this._stopScrap();   // сброс таймера скрапкода перед каждой перерисовкой
+    this._stopLockTimer();
 
     // Навигация по ссылкам-токенам (просмотр, запасной способ — клик).
     el.querySelectorAll(".cog-link[data-target]").forEach(a => a.addEventListener("click", () => {
@@ -683,13 +749,14 @@ export class CogitatorConsole extends WhAppBase {
       // Тревога после неудачного взлома — вспышка один раз.
       if (this._alarm) { this._alarm = false; screen?.classList.add("cog-alarm"); }
       // Обратный отсчёт блокировки.
-      clearInterval(this._lockTimer);
+      this._stopLockTimer();
       if (this._lockLeft() > 0) {
         this._lockTimer = setInterval(() => {
+          if (!this.rendered) { this._stopLockTimer(); return; }
           const t = el.querySelector(".cog-lock b");
           const left = this._lockLeft();
           if (t) t.textContent = left;
-          if (left <= 0) { clearInterval(this._lockTimer); this.cmdMsg = "> БЛОКИРОВКА СНЯТА"; this.render(false); }
+          if (left <= 0) { this._stopLockTimer(); this.cmdMsg = "> БЛОКИРОВКА СНЯТА"; this.render(false); }
         }, 1000);
       }
       el.querySelector("[data-act=hack]")?.addEventListener("click", () => this._hack());
@@ -943,54 +1010,65 @@ function typeOut(root) {
 }
 
 // ── Трансляция «всем на экран» ───────────────────────────────────────────────
-// ГМ отправляет игрокам уже отрисованную страницу (две версии: для знающих
-// Бинарный Кант и для прочих) — сырые данные журнала, включая закрытые блоки,
-// не передаются. Игроки видят полноэкранный монитор; навигацию ведёт ГМ.
+// ГМ записывает состояние трансляции (только IDs, без сырого HTML!) в скрытую
+// мировую настройку `cogCastState` (scope: "world", запись строго только ГМ).
+// Клиенты игроков загружают JournalEntry локально и рендерят его безопасным
+// экранированным рендерером.
 export const CogCast = {
   journalId: null,
   _lastPage: null,
   isCasting(jid) { return !!this.journalId && (!jid || this.journalId === jid); },
-  _payload(app) {
-    const d = getCog(app.journal);
-    const page = app._page(d, app.currentPageId);
-    const fg = page?.color || d?.theme?.fg || "#33ff66";
-    const tpUsers = game.users.filter(u => !u.isGM && ((d?.binaryAccess?.users || []).includes(u.id)
-      || (d?.binaryAccess?.techpriest !== false && game.actors.some(a => a.type === "character" && a.testUserPermission(u, "OWNER") && a.system?.isTechpriest)))).map(u => u.id);
-    return {
-      journalId: app.journalId, pageId: page?.id, title: d?.title || app.journal?.name || "КОГИТАТОР",
-      style: `--cog-fg:${fg}; --cog-bg:${d?.theme?.bg || "#020a04"}; --cog-accent:${d?.theme?.accent || "#8dffb0"};`,
-      crt: !!d?.theme?.crt, image: page?.image || "",
-      htmlTp: renderBody(page, { clickable: false, qualifies: true }),
-      htmlPlain: renderBody(page, { clickable: false, qualifies: false }),
-      tpUsers
-    };
+  _saveState(payload) {
+    if (!game.user?.isGM) return;
+    game.settings.set(NS, "cogCastState", payload).catch(err => {
+      console.warn("warhammer-dbc | cogCastState:", err);
+    });
   },
   start(app) {
+    if (!game.user?.isGM) return;
     this.journalId = app.journalId; this._lastPage = null;
+    const j = app.journal;
+    const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+    if (j && (j.ownership?.default ?? 0) < L.OBSERVER) {
+      ui.notifications?.warn(`Когитатор «${getCog(j)?.title || j.name}» скрыт от игроков — откройте доступ, чтобы игроки видели содержимое трансляции.`);
+    }
     this.page(app, true);
-    ui.notifications.info(`Когитатор «${getCog(app.journal)?.title || ""}» выведен на экраны игроков.`);
+    ui.notifications.info(`Когитатор «${getCog(j)?.title || ""}» выведен на экраны игроков.`);
   },
   page(app, force = false) {
-    if (!this.isCasting(app.journalId)) return;
+    if (!game.user?.isGM || !this.isCasting(app.journalId)) return;
     if (!force && this._lastPage === app.currentPageId) return;
     this._lastPage = app.currentPageId;
-    game.socket.emit(SOCK, { action: "cogCast", op: force ? "open" : "page", userId: game.user.id, data: this._payload(app) });
+    const d = getCog(app.journal);
+    const page = app._page(d, app.currentPageId);
+    this._saveState({
+      op: force ? "open" : "page",
+      journalId: app.journalId,
+      pageId: page?.id || "",
+      crt: !!d?.theme?.crt,
+      ts: Date.now()
+    });
   },
   stop() {
     if (!this.journalId) return;
-    game.socket.emit(SOCK, { action: "cogCast", op: "close", userId: game.user.id });
     this.journalId = null; this._lastPage = null;
+    this._saveState({ op: "close", ts: Date.now() });
   }
 };
 
 /** Полноэкранный монитор у игрока (не окно Foundry — поверх сцены). */
-export function castShow(op, data) {
+export function castShow(op, data = {}) {
   let el = document.getElementById("wh-cog-cast");
   if (op === "close") {
     if (el) {
       if (el._scrap) { clearInterval(el._scrap); el._scrap = null; }
+      if (el._typeTimer) { clearTimeout(el._typeTimer); el._typeTimer = null; }
+      if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
       el.classList.add("power-off");
-      setTimeout(() => el.remove(), 520);
+      el._closeTimer = setTimeout(() => {
+        el._closeTimer = null;
+        el.remove();
+      }, 520);
     }
     document.getElementById("wh-cog-cast-pill")?.remove();
     return;
@@ -1000,17 +1078,30 @@ export function castShow(op, data) {
     el = document.createElement("div");
     el.id = "wh-cog-cast";
     document.body.appendChild(el);
+  } else {
+    if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
+    if (el._typeTimer) { clearTimeout(el._typeTimer); el._typeTimer = null; }
   }
-  const html = (data.tpUsers || []).includes(game.user.id) ? data.htmlTp : data.htmlPlain;
+  const j = data?.journalId ? game.journal?.get(data.journalId) : null;
+  const d = j ? getCog(j) : null;
+  const page = d ? (d.pages?.find(p => p.id === data.pageId) || d.pages?.[0] || null) : null;
+  const title = d?.title || j?.name || data?.title || "КОГИТАТОР";
+  const style = buildCogStyle(d, page);
+  const crt = d ? !!d.theme?.crt : !!data?.crt;
+  const image = safeImgUrl(page?.image || "");
+  const qualifies = d ? userQualifiesBinary(d) : false;
+  const html = page
+    ? renderBody(page, { clickable: false, qualifies, gmView: false, unlocked: false })
+    : esc("СИГНАЛ КОГИТАТОРА НЕДОСТУПЕН (НЕТ ДОСТУПА К ЖУРНАЛУ).");
   el.classList.remove("min", "power-off");
   el.innerHTML = `
     <div class="cast-veil"></div>
     <div class="cast-monitor">
       <div class="cast-bezel">
-        <div class="cast-head"><span class="led"></span><b>${esc(data.title)}</b><em>ТРАНСЛЯЦИЯ ГМ</em>
+        <div class="cast-head"><span class="led"></span><b>${esc(title)}</b><em>ТРАНСЛЯЦИЯ ГМ</em>
           <button type="button" class="cast-min" data-tooltip="Свернуть"><i class="fa-solid fa-window-minimize"></i></button></div>
-        <div class="cog-screen ${data.crt ? "cog-crt" : ""} cast-screen ${fresh ? "power-on" : ""}" style="${data.style}">
-          ${data.image ? `<div class="cog-image-frame"><img class="cog-image" src="${esc(data.image)}" alt=""/></div>` : ""}
+        <div class="cog-screen ${crt ? "cog-crt" : ""} cast-screen ${fresh ? "power-on" : ""}" style="${esc(style)}">
+          ${image ? `<div class="cog-image-frame"><img class="cog-image" src="${esc(image)}" alt=""/></div>` : ""}
           <pre class="cog-body">${html}</pre>
         </div>
         <div class="cast-foot"><span>+++ ЗАПРОС ПРИНЯТ · ПОЖАЛУЙСТА, ОЖИДАЙТЕ +++</span><span class="rivets"><i></i><i></i><i></i></span></div>
@@ -1032,21 +1123,29 @@ export function castShow(op, data) {
   if (el._scrap) { clearInterval(el._scrap); el._scrap = null; }
   const scraps = el.querySelectorAll(".cog-scrapcode[data-len]");
   if (scraps.length) el._scrap = setInterval(() => scraps.forEach(s => { s.textContent = scrapText(Number(s.dataset.len) || 40); }), 140);
-  setTimeout(() => typeOut(body), fresh ? 450 : 0);
+  el._typeTimer = setTimeout(() => { el._typeTimer = null; typeOut(body); }, fresh ? 450 : 0);
 }
 
-Hooks.once("ready", () => {
-  game.socket.on(SOCK, (msg) => {
-    if (msg?.action !== "cogCast" || game.user.isGM) return;
-    if (!game.users.get(msg.userId)?.isGM) return;   // трансляцию ведёт только ГМ
-    castShow(msg.op, msg.data || {});
+if (typeof Hooks !== "undefined") {
+  Hooks.once("init", () => {
+    if (typeof game === "undefined" || !game.settings) return;
+    if (game.settings.settings?.has?.(`${NS}.cogCastState`)) return;
+    game.settings.register(NS, "cogCastState", {
+      scope: "world",
+      config: false,
+      type: Object,
+      default: null,
+      onChange: (val) => {
+        if (!game.user?.isGM && val) castShow(val.op, val);
+      }
+    });
   });
-});
+}
 
 // ── Быстрый генератор ───────────────────────────────────────────────────────
 async function quickGenerate() {
   const presets = Object.entries(COG_PRESETS).map(([k, p], i) => `
-    <label class="cgq-preset" style="--pc:${p.theme.fg}">
+    <label class="cgq-preset" style="--pc:${esc(safeCssColor(p.theme.fg, "#33ff66"))}">
       <input type="radio" name="preset" value="${k}" ${i === 0 ? "checked" : ""}/>
       <span class="ic"><i class="fa-solid ${p.icon}"></i></span><b>${p.label}</b><small>${p.desc}</small>
     </label>`).join("");
@@ -1058,7 +1157,7 @@ async function quickGenerate() {
       <label>Где стоит / владелец<input type="text" name="owner" placeholder="авто"/></label>
     </div>
     <div class="cgq-row">
-      <label>Разделов<input type="range" name="pages" min="2" max="6" value="4"/><b>4</b></label>
+      <label>Разделов<input type="range" name="pages" min="2" max="5" value="4"/><b>4</b></label>
       <label>Защита<select name="security">${sec}</select></label>
     </div>
     <div class="cgq-flags">
@@ -1128,7 +1227,18 @@ export function openCogitator(journalId, edit = false) {
 
 // Живое обновление открытых консолей при изменении журнала (дневники, правки ГМ).
 // В режиме правки не перерисовываем — чтобы не затирать черновик.
-Hooks.on("updateJournalEntry", (doc) => {
-  const app = _consoles.get(doc.id);
-  if (app?.rendered && app.mode !== "edit") app.render(false);
-});
+if (typeof Hooks !== "undefined") {
+  Hooks.on("updateJournalEntry", (doc) => {
+    const app = _consoles.get(doc.id);
+    if (app?.rendered && app.mode !== "edit") app.render(false);
+  });
+  Hooks.on("deleteJournalEntry", (doc) => {
+    const app = _consoles.get(doc.id);
+    if (app) {
+      _consoles.delete(doc.id);
+      if (app.rendered) app.close();
+    }
+    if (CogCast.isCasting(doc.id)) CogCast.stop();
+    _refreshManager();
+  });
+}

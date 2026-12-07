@@ -53,15 +53,18 @@ export class WhDialog {
   }
 
   _buildButtons() {
-    const src = this.data.buttons || {};
+    const src = this.data.buttons;
     const def = this.data.default;
+    const entries = Array.isArray(src)
+      ? src.map((btn, i) => [btn?.action || `btn${i}`, btn])
+      : Object.entries(src || {});
     const out = [];
-    for (const [action, btn] of Object.entries(src)) {
+    for (const [action, btn] of entries) {
       if (!btn || btn.condition === false) continue;
       const entry = {
         action,
         label: btn.label || action,
-        default: action === def
+        default: btn.default !== undefined ? Boolean(btn.default) : action === def
       };
       const iconCls = parseIconClass(btn.icon);
       if (iconCls) entry.icon = iconCls;
@@ -86,23 +89,15 @@ export class WhDialog {
       throw new Error("DialogV2 is unavailable in globalThis.foundry.applications.api");
     }
     if (this._v2?.rendered) {
-      const rawContent = String(this.data.content || "");
-      const cleanHtml = globalThis.foundry?.utils?.cleanHTML;
-      const content = typeof cleanHtml === "function" ? cleanHtml(rawContent) : rawContent;
+      const content = String(this.data.content || "");
       const builtButtons = this._buildButtons();
       if (this._v2.options) {
         this._v2.options.content = content;
         if (this._v2.options.window && this.data.title !== undefined) {
           this._v2.options.window.title = this.data.title || "";
         }
-        const btnMap = {};
-        for (const b of builtButtons) {
-          btnMap[b.action] = b;
-          if (this._v2.options.actions && DialogV2._onClickButton) {
-            this._v2.options.actions[b.action] = DialogV2._onClickButton;
-          }
-        }
-        this._v2.options.buttons = btnMap;
+        // Foundry v13/v14 DialogV2 хранит options.buttons как массив (Array), а не plain object.
+        this._v2.options.buttons = builtButtons;
       }
       if (this._v2.config) {
         this._v2.config.content = content;
@@ -117,7 +112,7 @@ export class WhDialog {
 
     const d = this.data;
     const o = this.options;
-    const owner = this;
+    let closeFired = false;
 
     class LegacyBridgeDialogV2 extends DialogV2 {
       async _onRender(context, renderOpts) {
@@ -133,7 +128,10 @@ export class WhDialog {
           ? (closeOpts.animate === undefined ? { ...closeOpts, animate: false } : closeOpts)
           : { animate: false };
         const res = super.close ? await super.close(next) : undefined;
-        if (typeof d.close === "function") d.close(wrapHtml(el));
+        if (!closeFired && typeof d.close === "function") {
+          closeFired = true;
+          d.close(wrapHtml(el));
+        }
         return res;
       }
     }
@@ -144,7 +142,8 @@ export class WhDialog {
     if (o.top !== undefined) pos.top = o.top;
     if (o.left !== undefined) pos.left = o.left;
 
-    const hasCallerButtons = Object.values(d.buttons || {}).some(b => b && b.condition !== false);
+    const rawBtns = Array.isArray(d.buttons) ? d.buttons : Object.values(d.buttons || {});
+    const hasCallerButtons = rawBtns.some(b => b && b.condition !== false);
     const classes = normalizeClasses([
       ...(Array.isArray(o.classes) ? o.classes : typeof o.classes === "string" ? o.classes.split(/\s+/) : []),
       ...(hasCallerButtons ? [] : ["wh-dialog-no-buttons"])
@@ -162,7 +161,6 @@ export class WhDialog {
       buttons,
       rejectClose: false
     });
-    owner._v2 = this._v2;
     this._v2.render({ force: !!force });
     return this;
   }

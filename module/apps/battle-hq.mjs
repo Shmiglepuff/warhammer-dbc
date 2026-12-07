@@ -64,10 +64,12 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _prepareContext() {
     const roster = loadRoster();
-    if (!this._clash.attackerId && roster[0]) this._clash.attackerId = roster[0].id;
-    if (!this._clash.defenderId && roster[1]) this._clash.defenderId = roster[1].id;
-    else if (!this._clash.defenderId && roster[0]) this._clash.defenderId = roster[0].id;
-    if (!this._orderPick.formationId && roster[0]) this._orderPick.formationId = roster[0].id;
+    const hasId = (id) => Boolean(id && roster.some(f => f.id === id));
+    if (!hasId(this._clash.attackerId)) this._clash.attackerId = roster[0]?.id || "";
+    if (!hasId(this._clash.defenderId)) {
+      this._clash.defenderId = (roster[1] && roster[1].id !== this._clash.attackerId ? roster[1].id : roster[0]?.id) || "";
+    }
+    if (!hasId(this._orderPick.formationId)) this._orderPick.formationId = roster[0]?.id || "";
 
     const preview = buildFormation(this._builder);
     const enriched = roster.map(f => {
@@ -150,7 +152,11 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
     // Действия с формированиями в ростере
     el.querySelectorAll("[data-del-id]").forEach(btn => btn.addEventListener("click", async () => {
       const id = btn.dataset.delId;
-      if (!(await saveRoster(loadRoster().filter(f => f.id !== id)))) return;
+      const next = loadRoster().filter(f => f.id !== id);
+      if (!(await saveRoster(next))) return;
+      if (this._clash.attackerId === id) this._clash.attackerId = next[0]?.id || "";
+      if (this._clash.defenderId === id) this._clash.defenderId = next[1]?.id || next[0]?.id || "";
+      if (this._orderPick.formationId === id) this._orderPick.formationId = next[0]?.id || "";
       this.render();
     }));
 
@@ -257,6 +263,10 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _runClash() {
+    if (!game.user?.isGM) {
+      ui.notifications?.warn("Только ГМ может проводить столкновения формирований.");
+      return;
+    }
     const list = loadRoster();
     const c = this._clash;
     const defender = list.find(f => f.id === c.defenderId);
@@ -321,23 +331,31 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _issueOrder() {
+    if (!game.user?.isGM) {
+      ui.notifications?.warn("Только ГМ может отдавать приказы формированиям.");
+      return;
+    }
     const list = loadRoster();
     const f = list.find(x => x.id === this._orderPick.formationId);
     const ord = BATTLE_ORDERS.find(o => o.key === this._orderPick.orderKey);
     if (!f || !ord) return ui.notifications.warn("Выберите формирование и приказ.");
 
     const mPen = f.isTitan ? 0 : -5 * Math.floor(Math.max(0, f.moraleMax - f.morale) / 20);
-    f.order = ord.key;
-    if (!(await saveRoster(list))) return;
-
     const rolls = [];
     let outcome = `<span>Приказ отдан (тест не требуется).</span>`;
+    let orderPassed = true;
     if (ord.test) {
       const thr = f.trainingSkill + ord.mod + mPen + (Number(this._orderPick.extraMod) || 0);
       const r = await new Roll("1d100").evaluate();
       rolls.push(r);
       const res = evalTest(r.total, thr);
-      outcome = `Порог (${f.trainingSkill}${ord.mod ? ` ${ord.mod}` : ""}${mPen ? ` ${mPen} истощ.` : ""}${this._orderPick.extraMod ? ` ${this._orderPick.extraMod >= 0 ? "+" : ""}${this._orderPick.extraMod}` : ""}): <b>${thr}</b> · 1d100: <b>${r.total}</b> → ${res.success ? `<span class="roll-success">Успех (${res.deg} СУ)</span>` : `<span class="roll-failure">Провал (${res.deg} СП)</span>`}`;
+      orderPassed = res.success;
+      outcome = `Порог (${f.trainingSkill}${ord.mod ? ` ${ord.mod}` : ""}${mPen ? ` ${mPen} истощ.` : ""}${this._orderPick.extraMod ? ` ${this._orderPick.extraMod >= 0 ? "+" : ""}${this._orderPick.extraMod}` : ""}): <b>${thr}</b> · 1d100: <b>${r.total}</b> → ${res.success ? `<span class="roll-success">Успех (${res.deg} СУ)</span>` : `<span class="roll-failure">Провал (${res.deg} СП — приказ не принят)</span>`}`;
+    }
+
+    if (orderPassed) {
+      f.order = ord.key;
+      if (!(await saveRoster(list))) return;
     }
 
     await ChatMessage.create(applyChatMode({

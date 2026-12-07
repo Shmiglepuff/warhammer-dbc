@@ -314,10 +314,11 @@ export const ShipCrewCargoDefileMixin = {
     if (way === "inf") {
       const n = Math.max(1, parseInt(html.find("#cr-inf").val()) || 1);
       const die = moralePerInfluence(this.actor.system.shipType);
-      const r = await new Roll(`${n}${die}`).evaluate();
+      const formula = /^\d+/.test(die) ? die.replace(/^\d+/, String(n)) : `${n}${die}`;
+      const r = await new Roll(formula).evaluate();
       await this._adjustCrew({ cm: r.total });
       await say("Дары экипажу",
-        `<div class="roll-dice">Потрачено Inf: <b>${n}</b> · ${n}${die} = <b>+${r.total}</b> CM</div>
+        `<div class="roll-dice">Потрачено Inf: <b>${n}</b> · ${esc(formula)} = <b>+${r.total}</b> CM</div>
          <div class="roll-threshold">Предел CM: ${caps.cmMax}.</div>`, [r]);
 
     } else if (way === "rally") {
@@ -453,7 +454,7 @@ export function bindCrewCargoDefileListeners(sheet, html) {
   html.find(".cargo-roll").click(ev => sheet._rollCargoEvent(ev.currentTarget.dataset.kind));
 
   // ── Трюм: работа с партиями прямо в списке ──────────────────────────
-  const cargoOf = (ev) => sheet.actor.items.get($(ev.currentTarget).closest("[data-item-id]").data("itemId"));
+  const cargoOf = (ev) => sheet.actor.items.get(ev.currentTarget.closest("[data-item-id]")?.dataset.itemId);
 
   // Сворачивание категории груза (состояние живёт до перерисовки листа).
   html.find(".cargo-group-head").click(ev => {

@@ -94,9 +94,9 @@ export function injectVoidHunt(sheet, root) {
   const deck = tab.querySelector(".shx-deck");
   if (deck) deck.after(sec); else tab.prepend(sec);
   if (!edit) return;
-  sec.querySelector('[data-nlv="inc"]')?.addEventListener("click", () => setVoid(ship, { terror: Math.min(MAX, t + 1) }));
-  sec.querySelector('[data-nlv="dec"]')?.addEventListener("click", () => setVoid(ship, { terror: Math.max(0, t - 1) }));
-  sec.querySelector('[data-nlv="reset"]')?.addEventListener("click", () => setVoid(ship, { terror: 0, wail: false }));
+  sec.querySelector('[data-nlv="inc"]')?.addEventListener("click", () => stepVoidTerror(ship, 1));
+  sec.querySelector('[data-nlv="dec"]')?.addEventListener("click", () => stepVoidTerror(ship, -1));
+  sec.querySelector('[data-nlv="reset"]')?.addEventListener("click", () => resetVoidTerror(ship));
   sec.querySelector('[data-nlv="wail"]')?.addEventListener("click", () => wailDialog(ship));
   sec.querySelector('[data-nlv="cages"]')?.addEventListener("click", () => cages(ship));
   sec.querySelector('[data-nlv="takers"]')?.addEventListener("click", () => takers(ship));
@@ -151,7 +151,10 @@ export async function cages(ship) {
   for (const s of tg) {
     const r = await new Roll("1d5").evaluate(); rolls.push(r);
     const ap = await loseCM([s], r.total);
-    rows.push(`<div class="roll-threshold"><b>${esc(s.name)}</b>: −${r.total} CM.</div>${applied(ap).replace(/Применено: [^<]*\.?/, "")}`);
+    const manualNote = ap.manual.length
+      ? `<div class="roll-threshold">Нет прав — ГМ, примените вручную: ${ap.manual.map(esc).join(", ")}.</div>`
+      : "";
+    rows.push(`<div class="roll-threshold"><b>${esc(s.name)}</b>: −${r.total} CM.</div>${manualNote}`);
   }
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor: ship }), rolls,

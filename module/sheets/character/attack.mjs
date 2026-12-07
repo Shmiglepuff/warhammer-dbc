@@ -547,12 +547,12 @@ export class AttackMixin {
       <div class="av-mod-block a3-cmd-block">
         <div class="av-mod-head">Командование</div>
         <div class="av-mod-grid">
-          ${cmdAtk.bonus > 0 ? `<label class="attack-mod-check"><input type="checkbox" class="atk-mod-cb" data-value="${cmdAtk.bonus}" data-label="Командование" checked/><span>${cmdAtk.bonusSource}</span></label>` : ""}
+          ${cmdAtk.bonus > 0 ? `<label class="attack-mod-check"><input type="checkbox" class="atk-mod-cb" data-value="${cmdAtk.bonus}" data-label="Командование" checked/><span>${esc(cmdAtk.bonusSource)}</span></label>` : ""}
           ${cmdMaxBid > 0 ? `<label class="attack-mod-check"><input type="checkbox" id="atk-bring-it-down" class="atk-mod-cb" data-value="-20" data-label="Валите Это!"/><span>Валите Это! (−20 попадание → +1d10 урона по Размер 2+)</span></label>` : ""}
           ${cmdAtk.presence.extreme ? `<div class="a3-note">Командное Присутствие #1: разрешён Экстремальный Урон.</div>` : ""}
           ${cmdAtk.extraAimHalf && !isMelee ? `<div class="a3-note">Залповый Огонь: доступно доп. полудействие на Прицеливание (+Подавление цели при 3+ стрелках).</div>` : ""}
           ${cmdAtk.syncOnslaught && isMelee ? `<div class="a3-note">Синхронный Натиск: после удара — Давление свободным действием (+10 за соратника в контакте).</div>` : ""}
-          ${cmdAtk.grantedTalent ? `<div class="a3-note">Особая Тактика: временный талант <b>${cmdAtk.grantedTalent}</b>.</div>` : ""}
+          ${cmdAtk.grantedTalent ? `<div class="a3-note">Особая Тактика: временный талант <b>${esc(cmdAtk.grantedTalent)}</b>.</div>` : ""}
         </div>
       </div>` : "";
 
@@ -567,10 +567,10 @@ export class AttackMixin {
         </div>` : ""}
 
         <div class="a3-head">
-          <img class="a3-img" src="${item.img}" alt=""/>
+          <img class="a3-img" src="${esc(item.img)}" alt=""/>
           <div class="a3-title">
             <div class="a3-name">${esc(nameRu)}</div>
-            <div class="a3-sub">${forceMelee ? "в упор / приклад" : (WEAPON_CLASSES[sys.weaponClass] || "")}${sys.damage ? ` · <b>${sys.damage}</b>` : ""}${sys.penetration ? ` · Пб ${sys.penetration}` : ""}${!isMelee && sys.range ? ` · ${sys.range} м` : ""}</div>
+            <div class="a3-sub">${forceMelee ? "в упор / приклад" : esc(WEAPON_CLASSES[sys.weaponClass] || "")}${sys.damage ? ` · <b>${esc(sys.damage)}</b>` : ""}${sys.penetration ? ` · Пб ${sys.penetration}` : ""}${!isMelee && sys.range ? ` · ${sys.range} м` : ""}</div>
             <div class="a3-badges">${stanceBonusNote}${ammoBadge}${fatigueBadge}${drugAtkBadge}</div>
           </div>
           <div class="a3-dial" data-tooltip="Итоговый порог теста">
@@ -629,52 +629,61 @@ export class AttackMixin {
       </div>`;
 
     let autoFail = false;
-    const doRoll = async (html) => {
+    const doRoll = async (rootEl) => {
+      const root = rootEl?.[0] ?? rootEl;
+      const q = sel => root?.querySelector?.(sel) ?? null;
+      const qAll = sel => root?.querySelectorAll?.(sel) ?? [];
       if (autoFail) {
-        await ChatMessage.create({
+        await ChatMessage.create(applyChatMode({
           speaker: ChatMessage.getSpeaker({ actor: this.actor }),
           content: `<div class="wh-roll-result">
             <div class="roll-header">${rollIcon("sword")}${esc(item.name)}</div>
             <div class="roll-outcome">
               <span class="roll-failure">Автоматический провал (Ослеплён)</span>
             </div></div>`
-        });
+        }, chatMode()));
         return null;
       }
 
-      const selectedChar = html.find("#atk-char").val();
-      const threshold    = parseInt(html.find("#atk-threshold").val()) || 0;
-      const modifier     = parseInt(html.find("#atk-modifier").val())  || 0;
-      const rofMode      = html.find("input[name='atk-rof']:checked").val() || rofModes[0]?.value;
-      const rofBonus     = parseInt(html.find("input[name='atk-rof']:checked").data("bonus")) || 0;
-      const aimVal       = html.find("#atk-aim").val();
-      const aimPenalty   = parseInt(html.find("#atk-aim option:selected").data("penalty")) || 0;
+      const selectedChar = q("#atk-char")?.value;
+      const threshold    = parseInt(q("#atk-threshold")?.value) || 0;
+      const modifier     = parseInt(q("#atk-modifier")?.value)  || 0;
+      const rofChecked   = q("input[name='atk-rof']:checked");
+      const rofMode      = rofChecked?.value || rofModes[0]?.value;
+      const rofBonus     = parseInt(rofChecked?.dataset.bonus) || 0;
+      const aimSel       = q("#atk-aim");
+      const aimVal       = aimSel?.value;
+      const aimPenalty   = parseInt(aimSel?.options?.[aimSel.selectedIndex]?.dataset?.penalty) || 0;
       const aimTarget    = aimTargets.find(t => t.value === aimVal);
-      const newAiming    = html.find("input[name='atk-aiming']:checked").val() || "none";
-      const pointBlank   = html.find("#atk-pointblank").is(":checked")
-                        || html.find(`.atk-mod-cb[data-label="Дистанция в упор"]`).is(":checked");
+      const newAiming    = q("input[name='atk-aiming']:checked")?.value || "none";
+      const pointBlank   = Boolean(q("#atk-pointblank")?.checked)
+                        || Boolean(q('.atk-mod-cb[data-label="Дистанция в упор"]')?.checked);
 
       let modSum = 0;
-      html.find(".atk-mod-cb:not([data-autofail]):checked").each((_, cb) => {
-        modSum += parseInt($(cb).data("value")) || 0;
+      const thrownMeleeNow = isThrown && (rofMode === "melee" || rofMode === "charge");
+      qAll(".atk-mod-cb:not([data-autofail]):checked").forEach(cb => {
+        modSum += parseInt(cb.dataset.value) || 0;
       });
+      if (thrownMeleeNow) {
+        qAll(".atk-mod-cb[data-autofail='true']:checked").forEach(() => { modSum -= 30; });
+      }
       // Отмеченные условные эффекты боеприпаса (стр. 203): бонус к тесту
       // плюс урон и свойства, которые нужно передать в сам бросок.
       const ammoCondSel = [];
-      html.find(".atk-ammo-cond:checked").each((_, cb) => {
+      qAll(".atk-ammo-cond:checked").forEach(cb => {
         modSum += parseInt(cb.dataset.atk) || 0;
         const c = ammoConds[parseInt(cb.dataset.idx)];
         if (c) ammoCondSel.push(c);
       });
-      html.find(".atk-tal-cb:checked:not(:disabled)").each((_, cb) => { modSum += parseInt(cb.dataset.value) || 0; });
-      const talentToggles = html.find(".atk-tal-toggle:checked").map((_, cb) => cb.dataset.key).get();
+      qAll(".atk-tal-cb:checked:not(:disabled)").forEach(cb => { modSum += parseInt(cb.dataset.value) || 0; });
+      const talentToggles = [...qAll(".atk-tal-toggle:checked")].map(cb => cb.dataset.key);
       const ammoCondDmg = ammoCondSel.reduce((n, c) => n + (c.dmg || 0), 0);
       const ammoCondProps = ammoCondSel.flatMap(c => c.wp || []);
 
       const techPreSwift = !!techniqueOpts.isSwift;
       const techPreLight = !!techniqueOpts.isLightning;
-      const isSwift      = techPreSwift || html.find("#atk-swift").is(":checked");
-      const isLightning  = techPreLight || html.find("#atk-lightning").is(":checked");
+      const isSwift      = techPreSwift || Boolean(q("#atk-swift")?.checked);
+      const isLightning  = techPreLight || Boolean(q("#atk-lightning")?.checked);
       // Быстрая/Молниеносная — приёмы (стр. 72-73): −10 / −20; только один.
       // Если приём уже передан через techniqueOpts, его штраф уже учтён в techBonus.
       const isAllOut    = rofMode === "allout" || techniqueOpts.baseKey === "fullatk";
@@ -701,12 +710,12 @@ export class AttackMixin {
 
       await this.actor.update({ "system.aiming": "none" });
 
-      const shortRange = html.find("#atk-shortrange").is(":checked");
-      const bandIdx    = Number(html.find("#atk-band").val() ?? -1);
-      const weaponOff  = html.find("#atk-weaponoff").is(":checked");
-      const maximal    = html.find("#atk-maximal").is(":checked");
+      const shortRange = Boolean(q("#atk-shortrange")?.checked);
+      const bandIdx    = Number(q("#atk-band")?.value ?? -1);
+      const weaponOff  = Boolean(q("#atk-weaponoff")?.checked);
+      const maximal    = Boolean(q("#atk-maximal")?.checked);
 
-      const vehicleSide = aimTarget?.forceRear ? "rear" : (tgtIsVehicle ? (html.find("#atk-veh-side").val() || "") : "");
+      const vehicleSide = aimTarget?.forceRear ? "rear" : (tgtIsVehicle ? (q("#atk-veh-side")?.value || "") : "");
       // Профиль атаки + хват выбраны в HUD (см. начало метода): применяем молча.
       await _executeAttackRoll(
         this.actor, item, selectedChar, finalThreshold, rofMode, aimTarget,
@@ -714,8 +723,8 @@ export class AttackMixin {
           isSwift, isLightning, isAllOut,
           techniqueOpts: effectiveTechOpts,
           shortRange, maximal, bandIdx, pointBlank, vehicleSide,
-          cover: parseInt(html.find("#atk-cover").val()) || 0,
-          helpless: html.find("#atk-helpless").is(":checked"),
+          cover: parseInt(q("#atk-cover")?.value) || 0,
+          helpless: Boolean(q("#atk-helpless")?.checked),
           aimed: newAiming !== "none" && !(wp.noAim || (vehDef.blockAim && !pointBlank)),
           profile: atkProfile, attackNote,
           weaponOff, gripKey,
@@ -730,7 +739,7 @@ export class AttackMixin {
             ? (newAiming === "half" ? "Полу-прицеливание (+10)" : "Полное прицеливание (+20)")
             : "",
           commandPresence: !!cmdAtk.presence.extreme,
-          bringItDownDice: html.find("#atk-bring-it-down").is(":checked") ? 1 : 0
+          bringItDownDice: q("#atk-bring-it-down")?.checked ? 1 : 0
         }
       );
       return true;
@@ -741,68 +750,81 @@ export class AttackMixin {
       if (!root || root.dataset.a3Wired) return;
       root.dataset.a3Wired = "1";
       decorateCogFrame(root);
-      const html = $(root);
+      const q = sel => root.querySelector(sel);
+      const qAll = sel => root.querySelectorAll(sel);
       const updateTotal = () => {
+        const rofSelVal = q("input[name='atk-rof']:checked")?.value;
+        const thrownMeleeNow = isThrown && (rofSelVal === "melee" || rofSelVal === "charge");
         autoFail = false;
-        html.find(".atk-mod-cb[data-autofail='true']:checked").each(() => { autoFail = true; });
+        if (!thrownMeleeNow && q(".atk-mod-cb[data-autofail='true']:checked")) {
+          autoFail = true;
+        }
         if (autoFail) {
-          html.find("#atk-total-display").text("ПРОВАЛ").addClass("is-fail");
-          html.find("#atk-breakdown").html(`<span class="a3-bd bad">Ослеплён — авто-провал</span>`);
+          const disp = q("#atk-total-display");
+          if (disp) { disp.textContent = "ПРОВАЛ"; disp.classList.add("is-fail"); }
+          const bd = q("#atk-breakdown");
+          if (bd) bd.innerHTML = `<span class="a3-bd bad">Ослеплён — авто-провал</span>`;
           return;
         }
-        const ck     = html.find("#atk-char").val();
-        const cTot   = this.actor.system.characteristics[ck]?.total ?? 0;
-        const base   = cTot + (sys.attackBonus || 0) + wpAttackMod + techBonus + stanceBonus + ammoAtkMod + gripWs;
-        const mod    = parseInt(html.find("#atk-modifier").val())  || 0;
-        const swiftCb = html.find("#atk-swift").is(":checked");
-        const lightCb = html.find("#atk-lightning").is(":checked");
+        const ck      = q("#atk-char")?.value;
+        const cTot    = this.actor.system.characteristics[ck]?.total ?? 0;
+        const base    = cTot + (sys.attackBonus || 0) + wpAttackMod + techBonus + stanceBonus + ammoAtkMod + gripWs;
+        const mod     = parseInt(q("#atk-modifier")?.value)  || 0;
+        const swiftCb = Boolean(q("#atk-swift")?.checked);
+        const lightCb = Boolean(q("#atk-lightning")?.checked);
         // Быстрая / Молниеносная Атака разрешают только Стандартную и Осторожную базу.
         if (isMelee && !techniqueOpts.techniqueLabel) {
           const restrictBase = swiftCb || lightCb;
-          html.find("input[name='atk-rof']").each((_, el) => {
+          qAll("input[name='atk-rof']").forEach(el => {
             const bad = restrictBase && (el.value === "charge" || el.value === "allout");
             el.disabled = bad;
             if (bad && el.checked) {
               el.checked = false;
-              html.find("input[name='atk-rof'][value='melee']").prop("checked", true);
+              const meleeRof = q("input[name='atk-rof'][value='melee']");
+              if (meleeRof) meleeRof.checked = true;
             }
           });
         }
-        const $rof   = html.find("input[name='atk-rof']:checked");
-        const rofBon = parseInt($rof.data("bonus")) || 0;
-        const aimPen = parseInt(html.find("#atk-aim option:selected").data("penalty"))    || 0;
-        const pbOn   = html.find("#atk-pointblank").is(":checked")
-                    || html.find(`.atk-mod-cb[data-label="Дистанция в упор"]`).is(":checked");
+        const rofEl  = q("input[name='atk-rof']:checked");
+        const rofBon = parseInt(rofEl?.dataset.bonus) || 0;
+        const aimSel = q("#atk-aim");
+        const aimPen = parseInt(aimSel?.options?.[aimSel.selectedIndex]?.dataset?.penalty) || 0;
+        const pbOn   = Boolean(q("#atk-pointblank")?.checked)
+                    || Boolean(q('.atk-mod-cb[data-label="Дистанция в упор"]')?.checked);
         if (vehDef.blockAim) {
-          html.find("input[name='atk-aiming']").each((_, el) => {
+          qAll("input[name='atk-aiming']").forEach(el => {
             const dis = !pbOn && el.value !== "none";
             el.disabled = dis;
             if (dis && el.checked) {
               el.checked = false;
-              html.find("input[name='atk-aiming'][value='none']").prop("checked", true);
+              const noneAim = q("input[name='atk-aiming'][value='none']");
+              if (noneAim) noneAim.checked = true;
             }
           });
         }
         // Меткое (стр. 166): одиночные выстрелы получают удвоенный бонус Прицеливания.
-        const accX2  = (wp.accurate && $rof.val() === "single") ? 2 : 1;
+        const accX2  = (wp.accurate && rofEl?.value === "single") ? 2 : 1;
         const aimBon = (wp.noAim || (vehDef.blockAim && !pbOn)) ? 0
-                     : (parseInt(html.find("input[name='atk-aiming']:checked").data("bonus")) || 0) * accX2;
+                     : (parseInt(q("input[name='atk-aiming']:checked")?.dataset.bonus) || 0) * accX2;
         const extra  = (!techniqueOpts.isSwift && !techniqueOpts.isLightning)
                      ? (lightCb ? -20 : (swiftCb ? -10 : 0))
                      : 0;
         let modsSit = 0;
-        html.find(".atk-mod-cb:not([data-autofail]):checked").each((_, cb) => {
-          modsSit += parseInt($(cb).data("value")) || 0;
+        qAll(".atk-mod-cb:not([data-autofail]):checked").forEach(cb => {
+          modsSit += parseInt(cb.dataset.value) || 0;
         });
+        if (thrownMeleeNow) {
+          qAll(".atk-mod-cb[data-autofail='true']:checked").forEach(() => { modsSit -= 30; });
+        }
         // Условные модификаторы боеприпаса (стр. 203) — считаем отдельно,
         // чтобы сводка ситуативных не приписывала себе патронные бонусы.
         let modsAmmo = 0;
-        html.find(".atk-ammo-cond:checked").each((_, cb) => {
+        qAll(".atk-ammo-cond:checked").forEach(cb => {
           modsAmmo += parseInt(cb.dataset.atk) || 0;
         });
         // Таланты с привязкой к режиму (Berserk Charge — только Натиск).
-        const rofNow = $rof.val();
-        html.find(".atk-tal-cb").each((_, cb) => {
+        const rofNow = rofEl?.value;
+        qAll(".atk-tal-cb").forEach(cb => {
           const rf = (cb.dataset.rof || "").split(",").filter(Boolean);
           if (!rf.length) return;
           const ok = rf.includes(rofNow);
@@ -810,74 +832,99 @@ export class AttackMixin {
           if (cb.dataset.auto === "1") cb.checked = ok;
         });
         let modsTal = 0;
-        html.find(".atk-tal-cb:checked:not(:disabled)").each((_, cb) => { modsTal += parseInt(cb.dataset.value) || 0; });
+        qAll(".atk-tal-cb:checked:not(:disabled)").forEach(cb => { modsTal += parseInt(cb.dataset.value) || 0; });
         const mods  = modsSit + modsAmmo + modsTal;
         const total = base + aimBon + mod + mods + rofBon + aimPen + extra;
-        html.find("#atk-threshold").val(base + aimBon);
-        html.find("#atk-total-display").text(total).removeClass("is-fail");
+        const thrEl = q("#atk-threshold");
+        if (thrEl) thrEl.value = String(base + aimBon);
+        const disp = q("#atk-total-display");
+        if (disp) { disp.textContent = String(total); disp.classList.remove("is-fail"); }
 
         // Расшифровка порога — из чего он сложился.
         const parts = [[CHARACTERISTICS[ck]?.abbr ?? ck, cTot, true],
           ["Оружие", (sys.attackBonus || 0) + wpAttackMod], ["Хват", gripWs], ["Стойка", stanceBonus],
-          ["Приём", techBonus], ["Боеприпас", ammoAtkMod], [$rof.data("short") || "Режим", rofBon],
+          ["Приём", techBonus], ["Боеприпас", ammoAtkMod], [rofEl?.dataset.short || "Режим", rofBon],
           ["Прицел", aimBon], ["Цель прицела", aimPen], ["Ситуации", modsSit], ["Боеприпас (усл.)", modsAmmo], ["Таланты", modsTal],
           ["Особая атака", extra], ["Доп.", mod]];
-        html.find("#atk-breakdown").html(parts
-          .filter(([, v, keep]) => keep || v)
-          .map(([n, v, first]) => `<span class="a3-bd ${first ? "base" : (v > 0 ? "pos" : "neg")}">${n} <b>${first ? v : sgn(v)}</b></span>`)
-          .join("") + `<span class="a3-bd eq">= <b>${total}</b></span>`);
+        const bd = q("#atk-breakdown");
+        if (bd) {
+          bd.innerHTML = parts
+            .filter(([, v, keep]) => keep || v)
+            .map(([n, v, first]) => `<span class="a3-bd ${first ? "base" : (v > 0 ? "pos" : "neg")}">${n} <b>${first ? v : sgn(v)}</b></span>`)
+            .join("") + `<span class="a3-bd eq">= <b>${total}</b></span>`;
+        }
 
         // Блок ситуативных свёрнут по умолчанию — его сводка видна в заголовке.
-        const picked = html.find(".atk-mod-cb:checked");
-        const names  = picked.map((_, cb) =>
-          ($(cb).closest("label").text() || "").trim().replace(/\s+/g, " ")).get();
-        const $hint = html.find(".av-adv-hint");
-        if (picked.length) {
-          $hint.addClass("is-active")
-               .text(`— активно ${picked.length}${modsSit ? ` (${sgn(modsSit)})` : ""}: ${names.join(", ")}`);
-        } else {
-          $hint.removeClass("is-active").text("— разверни, если нужны");
+        const picked = [...qAll(".atk-mod-cb:checked")];
+        const names  = picked.map(cb =>
+          (cb.closest("label")?.textContent || "").trim().replace(/\s+/g, " "));
+        const hint = q(".av-adv-hint");
+        if (hint) {
+          if (picked.length) {
+            hint.classList.add("is-active");
+            hint.textContent = `— активно ${picked.length}${modsSit ? ` (${sgn(modsSit)})` : ""}: ${names.join(", ")}`;
+          } else {
+            hint.classList.remove("is-active");
+            hint.textContent = "— разверни, если нужны";
+          }
         }
-        html.find(".attack-mod-check, .avc-row").each((_, l) => l.classList.toggle("is-on", !!l.querySelector("input:checked")));
+        qAll(".attack-mod-check, .avc-row").forEach(l => l.classList.toggle("is-on", !!l.querySelector("input:checked")));
       };
-      html.find("#atk-char, #atk-aim").on("change", updateTotal);
-      html.find("#atk-modifier").on("input", updateTotal);
-      // Метательное: режим «рукопашная» переключает характеристику на WS, бросок — на BS.
-      if (isThrown) html.find("input[name='atk-rof']").on("change", ev => {
-        html.find("#atk-char").val(ev.currentTarget.dataset.char || "bs");
-      });
+      qAll("#atk-char, #atk-aim").forEach(el => el.addEventListener("change", updateTotal));
+      q("#atk-modifier")?.addEventListener("input", updateTotal);
+      // Метательное: режим «рукопашная» переключает характеристику на WS и сбрасывает стрелковые дистанции.
+      if (isThrown) qAll("input[name='atk-rof']").forEach(el => el.addEventListener("change", ev => {
+        const modeVal = ev.currentTarget.value;
+        const asMelee = modeVal === "melee" || modeVal === "charge";
+        const charSel = q("#atk-char");
+        if (charSel) charSel.value = ev.currentTarget.dataset.char || "bs";
+        if (asMelee) {
+          for (const lbl of ["Дистанция в упор", "Короткая дистанция", "Боевая дистанция", "Дальняя дистанция", "Экстремальная дистанция", "Стрельба в рукопашную"]) {
+            const cb = q(`.atk-mod-cb[data-label="${lbl}"]`);
+            if (cb) cb.checked = false;
+          }
+          qAll("#atk-shortrange, #atk-pointblank").forEach(cb => { cb.checked = false; });
+          qAll(".a3-rz[data-rz]").forEach(z => z.classList.remove("is-on"));
+        }
+        const rangeBar = q(".a3-range");
+        if (rangeBar) rangeBar.style.display = asMelee ? "none" : "";
+      }));
       // Быстрая и Молниеносная взаимоисключающие.
-      html.find("#atk-swift").on("change", ev => { if (ev.currentTarget.checked) html.find("#atk-lightning").prop("checked", false); });
-      html.find("#atk-lightning").on("change", ev => { if (ev.currentTarget.checked) html.find("#atk-swift").prop("checked", false); });
-      html.find(".atk-mod-cb, .atk-ammo-cond, .atk-tal-cb, .atk-tal-toggle, input[name='atk-rof'], input[name='atk-aiming'], #atk-swift, #atk-lightning, #atk-shortrange, #atk-pointblank, #atk-weaponoff, #atk-maximal, #atk-helpless")
-          .on("change", updateTotal);
+      q("#atk-swift")?.addEventListener("change", ev => {
+        if (ev.currentTarget.checked) { const lt = q("#atk-lightning"); if (lt) lt.checked = false; }
+      });
+      q("#atk-lightning")?.addEventListener("change", ev => {
+        if (ev.currentTarget.checked) { const sw = q("#atk-swift"); if (sw) sw.checked = false; }
+      });
+      qAll(".atk-mod-cb, .atk-ammo-cond, .atk-tal-cb, .atk-tal-toggle, input[name='atk-rof'], input[name='atk-aiming'], #atk-swift, #atk-lightning, #atk-shortrange, #atk-pointblank, #atk-weaponoff, #atk-maximal, #atk-helpless")
+        .forEach(el => el.addEventListener("change", updateTotal));
       // Шкала дистанции: клик выбирает зону = соответствующий модификатор (повторный — снимает).
       const RZ = { pb: "Дистанция в упор", sh: "Короткая дистанция", cb: "Боевая дистанция", lg: "Дальняя дистанция", ex: "Экстремальная дистанция" };
-      const rzCb = k => root.querySelector(`.atk-mod-cb[data-label="${RZ[k]}"]`);
+      const rzCb = k => q(`.atk-mod-cb[data-label="${RZ[k]}"]`);
       let lastVehPb = false;
       const syncRz = () => {
-        root.querySelectorAll(".a3-rz[data-rz]").forEach(z => z.classList.toggle("is-on", !!rzCb(z.dataset.rz)?.checked));
+        qAll(".a3-rz[data-rz]").forEach(z => z.classList.toggle("is-on", !!rzCb(z.dataset.rz)?.checked));
         if (vehDef.blockAim || vehDef.sizeDelta) {
-          const isPb = !!rzCb("pb")?.checked || !!root.querySelector("#atk-pointblank")?.checked;
+          const isPb = !!rzCb("pb")?.checked || !!q("#atk-pointblank")?.checked;
           if (isPb !== lastVehPb) {
             lastVehPb = isPb;
             for (const vk of ["veh_holo", "veh_holo_size"]) {
-              const cb = root.querySelector(`.atk-mod-cb[data-veh-key="${vk}"]`);
+              const cb = q(`.atk-mod-cb[data-veh-key="${vk}"]`);
               if (cb) cb.checked = !isPb;
             }
           }
         }
       };
-      root.querySelectorAll(".a3-rz[data-rz]").forEach(z => z.addEventListener("click", () => {
+      qAll(".a3-rz[data-rz]").forEach(z => z.addEventListener("click", () => {
         const on = !rzCb(z.dataset.rz)?.checked;
         for (const k of Object.keys(RZ)) { const cb = rzCb(k); if (cb) cb.checked = on && k === z.dataset.rz; }
-        const sr = root.querySelector("#atk-shortrange");
+        const sr = q("#atk-shortrange");
         if (sr) sr.checked = on && (z.dataset.rz === "pb" || z.dataset.rz === "sh");
-        const pb = root.querySelector("#atk-pointblank");
+        const pb = q("#atk-pointblank");
         if (pb) pb.checked = on && z.dataset.rz === "pb";
         syncRz(); updateTotal();
       }));
-      html.find(".atk-mod-cb").on("change", syncRz);
+      qAll(".atk-mod-cb").forEach(el => el.addEventListener("change", syncRz));
       // Автоподбор зоны по расстоянию между токенами стрелка и единственной цели.
       const autoZone = (() => {
         if (!atkRange || !canvas?.ready) return null;
@@ -934,11 +981,12 @@ export class AttackMixin {
       content: holder,
       buttons: [
         { action: "roll", label: "Бросок!", icon: "fa-solid fa-dice-d20", default: true, class: "a3-roll",
-          callback: (_ev, _btn, dialog) => doRoll($(dialog.element)) },
+          callback: (_ev, _btn, dialog) => doRoll(dialog.element) },
         ...(canvas?.ready ? [{ action: "retarget", label: _tTok ? "Сменить цель" : "Выбрать цель", icon: "fa-solid fa-crosshairs", class: "a3-retarget",
           callback: () => "retarget" }] : []),
         { action: "cancel", label: "Отмена", icon: "fa-solid fa-xmark", type: "button", class: "a3-cancel" }
       ],
+      rejectClose: false,
       render: (_ev, dialog) => wire(dialog)
     });
     if (result === "retarget") {
@@ -1055,7 +1103,7 @@ export class AttackMixin {
               data-hit-location="${hitLocLabel}" data-melee-size="${atkSize}"
               data-primitive="${techDef.ignorePrimitive ? 0 : 1}" data-extreme="${hasExtreme ? 1 : 0}"
               data-stun-only="${techDef.stunOnly ? 1 : 0}"
-              data-weapon-name="${techDef.label}" data-attacker="${esc(this.actor.name)}">
+              data-weapon-name="${esc(techDef.label)}" data-attacker="${esc(this.actor.name)}">
               Применить урон: ${dmgRoll.total} → ${hitLocLabel}
             </button>
           </div>`;

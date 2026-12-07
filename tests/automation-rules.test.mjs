@@ -198,7 +198,7 @@ test("EXTRA_TALENT_MECH содержит 35+ талантов, НЕ дублир
   }
 });
 
-test("Frenzy, Hard Target, Two-Weapon Wielder строго note-only (mod: 0); Step Aside — только Dodge", () => {
+test("Frenzy, Hard Target, Two-Weapon Wielder строго note-only (mod: 0); Step Aside — Уклонение и Парирование", () => {
   for (const name of ["Frenzy", "Hard Target", "Two-Weapon Wielder", "Two Weapon Wielder"]) {
     const def = EXTRA_TALENT_MECH[name];
     assert.ok(def, `Талант ${name} должен существовать`);
@@ -210,13 +210,13 @@ test("Frenzy, Hard Target, Two-Weapon Wielder строго note-only (mod: 0); S
     }
   }
 
-  assert.match(EXTRA_TALENT_MECH["Hard Target"].test[0].note, /−20|[-−]20/);
+  assert.match(EXTRA_TALENT_MECH["Hard Target"].test[0].note, /−10|[-−]10/);
 
   const stepAside = EXTRA_TALENT_MECH["Step Aside"];
-  assert.deepEqual(stepAside.test[0].skill, ["dodge"]);
+  assert.deepEqual(stepAside.test[0].skill, ["dodge", "parry"]);
   assert.equal(stepAside.test[0].mod, 0);
   assert.match(stepAside.test[0].note, /Уклонение|Dodge/i);
-  assert.doesNotMatch(stepAside.test[0].note, /Парирован/i);
+  assert.match(stepAside.test[0].note, /Парирован|Parry/i);
 });
 
 test("Каждая запись EXTRA_TALENT_MECH соответствует схеме TALENT_MECH без невалидных ключей", () => {

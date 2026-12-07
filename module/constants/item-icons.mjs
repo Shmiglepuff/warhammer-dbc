@@ -45,7 +45,7 @@ function sorceryIcon(subtype = "") {
   const s = String(subtype);
   if (/Разруш/i.test(s))                 return "psy-sorcery-destruction";
   if (/Искаж/i.test(s))                  return "psy-sorcery-distortion";
-  if (/Т[её]мн\w*\s*слав/i.test(s))      return "psy-sorcery-darkglory";
+  if (/Т[её]мн[а-яё]*\s*слав/i.test(s))      return "psy-sorcery-darkglory";
   if (/Порч/i.test(s))                   return "psy-sorcery-corruption";
   if (/Призыв/i.test(s))                 return "psy-sorcery-summon";
   if (/Клинок/i.test(s))                 return "psy-sorcery-blade";

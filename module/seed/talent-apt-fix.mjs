@@ -9,19 +9,32 @@
 //      лишний опыт возвращается сам (spentTalents суммирует cost).
 //  Делает активный ГМ один раз (настройка мира talentAptFix).
 // ════════════════════════════════════════════════════════════════════════
-import { charAptitudeSet, talentCostXP, dynamicAptKind } from "../constants/advancement.mjs";
+import { charAptitudeSet, specialTalentCostXP, talentCostXP, dynamicAptKind, virtueCatForItem } from "../constants/advancement.mjs";
 import { cultureCat } from "../constants/legions.mjs";
+import { affilEntry } from "../loyalists/throne.mjs";
 import { cultFxOf, talentGroupOf } from "../sheets/character/shared.mjs";
 import { psyRatingTalentCost } from "../helpers/toad-rules.mjs";
 import { esc } from "../helpers/html.mjs";
+import { withUnlockedPack } from "./libraries/common.mjs";
 
 const NS = "warhammer-dbc";
 const VERSION = 1;
 const empty = (i) => !(i.system?.aptitudes || []).filter(Boolean).length;
 
+function loyalAffilFriendly(actor, name) {
+  const raw = String(actor?.system?.loyalAffil || "");
+  if (!raw || !name) return false;
+  const idx = raw.indexOf(":");
+  if (idx < 0) return false;
+  const entry = affilEntry(raw.slice(0, idx), raw.slice(idx + 1));
+  if (!entry?.friendly) return false;
+  const low = String(name).toLowerCase();
+  return String(entry.friendly).split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
+    .some(tok => low.includes(tok) || tok.includes(low.split(" / ")[0].trim()));
+}
+
 export function registerTalentAptFix() {
   game.settings.register(NS, "talentAptFix", { scope: "world", config: false, type: Number, default: 0 });
-  Hooks.once("ready", () => setTimeout(runTalentAptFix, 4000));
 }
 
 export async function runTalentAptFix({ force = false } = {}) {
@@ -35,8 +48,9 @@ export async function runTalentAptFix({ force = false } = {}) {
       const docs = await pack.getDocuments();
       const upd = docs.filter(d => d.type === "talent" && empty(d)).map(d => ({ _id: d.id, "system.aptitudes": ["general"] }));
       if (upd.length) {
-        if (pack.locked) await pack.configure({ locked: false });
-        await Item.updateDocuments(upd, { pack: pack.collection });
+        await withUnlockedPack(pack, async () => {
+          await Item.updateDocuments(upd, { pack: pack.collection });
+        });
         packFixed = upd.length;
       }
     }
@@ -51,8 +65,12 @@ export async function runTalentAptFix({ force = false } = {}) {
         const u = { _id: it.id, "system.aptitudes": ["general"] };
         const s = it.system;
         if (s.purchased && !s.granted && !s.aptSource && !dynamicAptKind(it.name) && psyRatingTalentCost(a, it.name) == null) {
-          const cost = talentCostXP(s.tier, ["general"], apts, cultureCat("talent", it.name, talentGroupOf(it.name), cultFxOf(a)));
-          if (Number(s.cost) !== cost) { delta += (Number(s.cost) || 0) - cost; u["system.cost"] = cost; }
+          const cultCat = cultureCat("talent", it.name, talentGroupOf(it.name), cultFxOf(a))
+            || (loyalAffilFriendly(a, it.name) ? "ally" : null)
+            || virtueCatForItem(a, s.god || s.virtue);
+          const cost = specialTalentCostXP(a, it.name) ?? talentCostXP(s.tier, ["general"], apts, cultCat);
+          const curCost = Number(s.cost) || 0;
+          if (cost < curCost) { delta += curCost - cost; u["system.cost"] = cost; }
         }
         upd.push(u);
       }

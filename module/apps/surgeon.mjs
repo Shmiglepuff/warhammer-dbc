@@ -57,6 +57,19 @@ const NS_INST = "installed"; // флаг «хирургически устано
 // «English / Русский» → русская часть (полное имя — в подсказке).
 const ruName = (n = "") => (n.includes(" / ") ? n.split(" / ").slice(1).join(" / ") : n);
 const kindOf = (item) => classifyImplant(item.name, item.system?.installed)?.kind || null;
+const _surgeonWinId = (actor) => "wh-surgeon-" + String(actor?.uuid || actor?.id || "").replace(/[^A-Za-z0-9_-]/g, "-");
+const _canEditActor = (actor) => !!(actor && (game.user?.isGM || actor.isOwner));
+
+function _resolveActor(actorUuid, actorId) {
+  if (actorUuid && typeof fromUuidSync === "function") {
+    try {
+      const doc = fromUuidSync(actorUuid);
+      if (doc) return doc.actor ?? doc;
+      if (actorUuid.includes(".Token.")) return null;
+    } catch (e) { /* игнорируем некорректный uuid */ }
+  }
+  return game.actors?.get(actorId) ?? null;
+}
 
 export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
@@ -73,12 +86,13 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       width: Math.min(1080, (globalThis.innerWidth || 1200) - 60),
       height: Math.min(760, (globalThis.innerHeight || 900) - 60)
     };
-    super(foundry.utils.mergeObject({ id: "wh-surgeon-" + actor.id, position: pos }, options, { inplace: false }));
+    super(foundry.utils.mergeObject({ id: _surgeonWinId(actor), position: pos }, options, { inplace: false }));
     this.actorId = actor.id;
+    this.actorUuid = actor.uuid || (actor.id ? `Actor.${actor.id}` : "");
     this._lib = null;
     this._hookIds = [];
   }
-  get actor() { return game.actors.get(this.actorId); }
+  get actor() { return _resolveActor(this.actorUuid, this.actorId); }
   get title() { return `Хирургеон — ${this.actor?.name || ""}`; }
 
   async _prepareContext(options) {
@@ -89,7 +103,12 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     // Импланты меняются и с листа (снятие, правка) — окно перерисовывается само.
-    const mine = (item) => item?.parent?.id === this.actorId && item.type === "implant";
+    const mine = (item) => {
+      if (item?.type !== "implant") return false;
+      const p = item.parent;
+      if (!p) return false;
+      return this.actorUuid ? (p.uuid === this.actorUuid) : (p.id === this.actorId);
+    };
     const refresh = foundry.utils.debounce(() => this.rendered && this.render(), 120);
     for (const h of ["createItem", "updateItem", "deleteItem"])
       this._hookIds.push([h, Hooks.on(h, (item) => { if (mine(item)) refresh(); })]);
@@ -139,7 +158,7 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       return { id: i.id, name: i.name, installed: i.system.installed || "", category: i.system.category || "cybernetic",
                side: (side === "left" || side === "right") ? side : undefined };
     });
-    const bioscan = buildBioscan({ uid: "surg-" + actor.id, implants: raw, absorption: actor.system.absorption || {},
+    const bioscan = buildBioscan({ uid: "surg-" + String(actor.uuid || actor.id).replace(/[^A-Za-z0-9_-]/g, "-"), implants: raw, absorption: actor.system.absorption || {},
       bodyType: actor.system.bodyType || "male", plates: false,
       mechMark: raw.some(i => /cyber-?mantle|кибер-?мантия/i.test(i.name)) });
 
@@ -215,66 +234,76 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
 
     // Имплантировать: «own:<id>» — установить имеющийся (флаг); «lib:<uuid>» — создать из компендиума и установить.
     el.querySelectorAll("[data-install]").forEach(sel => sel.addEventListener("change", async e => {
+      const actor = this.actor;
+      if (!_canEditActor(actor)) { e.target.value = ""; return; }
       const v = e.target.value; if (!v) return;
       const [src, ref] = v.split(/:(.+)/);
       // Для парной системы (глаза/руки/ноги) сразу занимаем свободную сторону,
       // чтобы два одинаковых импланта не висели без Л/П и не путались.
       const sysId = e.target.dataset.install;   // data-install="{{id}}" — id системы
       const sysDef = SYSTEMS.find(s => s.id === sysId);
-      const freeSide = () => {
-        if (!sysDef?.sideable) return null;
+      const freeSide = (a) => {
+        if (!sysDef?.sideable || !a) return null;
         const kset = new Set(sysDef.kinds);
-        const used = new Set(this.actor.items
+        const used = new Set(a.items
           .filter(i => i.type === "implant" && kset.has(kindOf(i)) && i.getFlag(NS, NS_INST))
           .map(i => i.getFlag(NS, "bodySide")).filter(Boolean));
         return used.has("left") ? (used.has("right") ? null : "right") : "left";
       };
       if (src === "own") {
-        const item = this.actor.items.get(ref);
+        const item = actor.items.get(ref);
         if (item) {
-          const side = item.getFlag(NS, "bodySide") ? null : freeSide();
+          const side = item.getFlag(NS, "bodySide") ? null : freeSide(actor);
           await item.setFlag(NS, NS_INST, true);
           if (side) await item.setFlag(NS, "bodySide", side);
           ui.notifications?.info(`🔧 Имплантировано: ${item.name}`);
         }
       } else if (src === "lib") {
-        const doc = await fromUuid(ref); if (!doc) return;
+        const doc = await fromUuid(ref);
+        const liveActor = this.actor;
+        if (!doc || doc.type !== "implant" || !_canEditActor(liveActor)) return;
         const obj = doc.toObject(); delete obj._id;
         foundry.utils.setProperty(obj, `flags.${NS}.${NS_INST}`, true);
-        const side = freeSide();
+        const side = freeSide(liveActor);
         if (side) foundry.utils.setProperty(obj, `flags.${NS}.bodySide`, side);
-        await this.actor.createEmbeddedDocuments("Item", [obj]);
+        await liveActor.createEmbeddedDocuments("Item", [obj]);
         ui.notifications?.info(`🔧 Имплантировано: ${doc.name}${side ? (side === "left" ? " (левый)" : " (правый)") : ""}`);
       }
-      this.render();
+      if (this.rendered) this.render();
     }));
 
     // Извлечь имплант (снять установку — предмет остаётся в снаряжении).
     el.querySelectorAll("[data-remove]").forEach(b => b.addEventListener("click", async () => {
-      const item = this.actor.items.get(b.dataset.remove); if (!item) return;
+      const actor = this.actor;
+      if (!_canEditActor(actor)) return;
+      const item = actor.items.get(b.dataset.remove); if (!item) return;
       await item.unsetFlag(NS, NS_INST);
       ui.notifications?.info(`Имплант извлечён (в снаряжении): ${item.name}`);
-      this.render();
+      if (this.rendered) this.render();
     }));
 
     // Сторона Л/П.
     el.querySelectorAll("[data-side-btn]").forEach(b => b.addEventListener("click", async () => {
-      const item = this.actor.items.get(b.dataset.item); if (!item) return;
-      const side = b.dataset.sideBtn, cur = item.getFlag(NS, "bodySide");
+      const actor = this.actor;
+      if (!_canEditActor(actor)) return;
+      const item = actor.items.get(b.dataset.item); if (!item) return;
+      const side = b.dataset.sideBtn;
+      if (side !== "left" && side !== "right") return;
+      const cur = item.getFlag(NS, "bodySide");
       if (cur === side) await item.unsetFlag(NS, "bodySide"); else await item.setFlag(NS, "bodySide", side);
-      this.render();
+      if (this.rendered) this.render();
     }));
 
     // Открыть лист импланта.
     el.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => {
-      this.actor.items.get(b.dataset.open)?.sheet?.render(true);
+      this.actor?.items?.get(b.dataset.open)?.sheet?.render(true);
     }));
   }
 }
 
 export function openSurgeon(actor) {
   if (!actor) return null;
-  const existing = foundry.applications.instances.get("wh-surgeon-" + actor.id);
+  const existing = foundry.applications.instances.get(_surgeonWinId(actor));
   if (existing) { existing.render({ force: true }); existing.bringToFront?.(); return existing; }
   const app = new SurgeonWindow(actor);
   app.render({ force: true });

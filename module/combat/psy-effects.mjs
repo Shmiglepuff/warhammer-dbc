@@ -11,7 +11,7 @@
 // ═════════════════════════════════════════════════════════════════════════════
 
 import { psyExpr, psyValue, resolvePsyProps } from "./psy-formula.mjs";
-import { esc, NS, SOCK } from "../helpers/html.mjs";
+import { esc, NS } from "../helpers/html.mjs";
 import { CHARACTERISTICS } from "../constants/characteristics.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../constants/skills.mjs";
 import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
@@ -19,7 +19,7 @@ import { CONDITIONS_DEF } from "../sheets/helpers/conditions.mjs";
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { applyChatMode, chatMode, _degWord } from "../helpers/utils.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
-import { isPlainObject } from "../helpers/socket-auth.mjs";
+import { validatePsyApply, sendGmRequest, registerGmRequestHandler, installGmRelay } from "../helpers/socket-auth.mjs";
 
 const CHAR_KEYS = new Set(["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel", "inf"]);
 
@@ -52,7 +52,7 @@ const REROLL_LABELS = Object.freeze({
 });
 
 const ALLOWED_PSY_KINDS = new Set([
-  "heal", "ablative", "buff", "condition", "charDamage", "fear", "veil"
+  "heal", "ablative", "buff", "debuff", "condition", "charDamage", "fear", "veil"
 ]);
 
 function _sgn(n) {
@@ -931,7 +931,7 @@ export async function applyPsyEffectToActor(targetActor, payload = {}) {
     let healed = 0;
 
     if (payload.healFormula) {
-      healed = Math.max(0, await _rollOrEvalInt(payload.healFormula, rolls));
+      healed = Math.max(0, Math.min(100, await _rollOrEvalInt(payload.healFormula, rolls)));
       if (healed > 0) {
         let curW = Number(targetActor.system?.wounds?.value) || 0;
         let curC = Number(targetActor.system?.wounds?.critical) || 0;
@@ -957,7 +957,7 @@ export async function applyPsyEffectToActor(targetActor, payload = {}) {
       if (String(payload.clearFatigue).toLowerCase() === "all") {
         nextFat = 0;
       } else {
-        const drop = Math.max(0, await _rollOrEvalInt(payload.clearFatigue, rolls));
+        const drop = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.clearFatigue, rolls)));
         nextFat = Math.max(0, curFat - drop);
       }
       upd["system.fatigue.value"] = nextFat;
@@ -991,9 +991,12 @@ export async function applyPsyEffectToActor(targetActor, payload = {}) {
   if (kind === "ablative") {
     const amount = Math.max(
       0,
-      payload.ablativeFormula
-        ? await _rollOrEvalInt(payload.ablativeFormula, rolls)
-        : (Math.round(Number(payload.value) || 0))
+      Math.min(
+        100,
+        payload.ablativeFormula
+          ? await _rollOrEvalInt(payload.ablativeFormula, rolls)
+          : (Math.round(Number(payload.value) || 0))
+      )
     );
     if (amount <= 0) return { ok: false, reason: "Нулевой размер аблативного щита." };
     let durRounds = Number(payload.durationRounds) || 0;
@@ -1020,7 +1023,7 @@ export async function applyPsyEffectToActor(targetActor, payload = {}) {
   }
 
   // ── 5. Бафф / Дебафф (Foundry ActiveEffect) ──────────────────────────────
-  if (kind === "buff") {
+  if (kind === "buff" || kind === "debuff") {
     const aeData = payload.effectData
       ? (globalThis.foundry?.utils?.deepClone?.(payload.effectData) ?? structuredClone(payload.effectData))
       : buildPsyActiveEffectData(
@@ -1099,7 +1102,7 @@ export async function applyPsyEffectToActor(targetActor, payload = {}) {
         let detail = "";
         if (lvlField) {
           const valSource = cnd.rounds || cnd.level || "";
-          const n = valSource ? Math.max(1, await _rollOrEvalInt(valSource, rolls)) : 1;
+          const n = valSource ? Math.max(1, Math.min(50, await _rollOrEvalInt(valSource, rolls))) : 1;
           const cur = Number(targetActor.system?.conditions?.[lvlField]) || 0;
           upd[`system.conditions.${lvlField}`] = Math.max(cur, n);
           detail = ` (${cnd.rounds ? `${n} р.` : `ур. ${n}`})`;
@@ -1108,7 +1111,7 @@ export async function applyPsyEffectToActor(targetActor, payload = {}) {
       }
 
       if (payload.corTarget) {
-        const corAdd = Math.max(0, await _rollOrEvalInt(payload.corTarget, rolls));
+        const corAdd = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.corTarget, rolls)));
         if (corAdd > 0) {
           const cur = Number(targetActor.system?.corruption?.value) || 0;
           upd["system.corruption.value"] = cur + corAdd;
@@ -1116,7 +1119,7 @@ export async function applyPsyEffectToActor(targetActor, payload = {}) {
         }
       }
       if (payload.insanityTarget) {
-        const insAdd = Math.max(0, await _rollOrEvalInt(payload.insanityTarget, rolls));
+        const insAdd = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.insanityTarget, rolls)));
         if (insAdd > 0) {
           const cur = Number(targetActor.system?.insanity?.value) || 0;
           upd["system.insanity.value"] = cur + insAdd;
@@ -1127,7 +1130,7 @@ export async function applyPsyEffectToActor(targetActor, payload = {}) {
       if (Object.keys(upd).length) await targetActor.update(upd);
 
       if (payload.fatigueTarget) {
-        const fatAdd = Math.max(0, await _rollOrEvalInt(payload.fatigueTarget, rolls));
+        const fatAdd = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.fatigueTarget, rolls)));
         if (fatAdd > 0) {
           const { addFatigue } = await import("./fatigue.mjs");
           const f = await addFatigue(targetActor, fatAdd);
@@ -1146,9 +1149,15 @@ export async function applyPsyEffectToActor(targetActor, payload = {}) {
   if (kind === "charDamage") {
     const stat = String(payload.charDamageStat || "").toLowerCase();
     if (!CHAR_KEYS.has(stat)) return { ok: false, reason: `Некорректная характеристика: ${stat}` };
-    const amount = payload.amount != null && Number.isFinite(Number(payload.amount)) && Number(payload.amount) > 0
-      ? Math.round(Number(payload.amount))
-      : Math.max(0, await _rollOrEvalInt(payload.charDamageFormula, rolls));
+    const amount = Math.max(
+      0,
+      Math.min(
+        50,
+        payload.amount != null && Number.isFinite(Number(payload.amount)) && Number(payload.amount) > 0
+          ? Math.round(Number(payload.amount))
+          : Math.max(0, await _rollOrEvalInt(payload.charDamageFormula, rolls))
+      )
+    );
     if (amount <= 0) return { ok: false, reason: "Нулевой урон характеристике." };
     const cur = Number(targetActor.system?.charDamage?.[stat]) || 0;
     await targetActor.update({ [`system.charDamage.${stat}`]: cur + amount });
@@ -1165,9 +1174,9 @@ export async function applyPsyEffectToActor(targetActor, payload = {}) {
 
 /**
  * Диспетчер применения пси-эффекта: если текущий клиент — ГМ или владеет целью,
- * применяет сразу; иначе отправляет сокет-запрос `"whPsyApply"` активному ГМу.
+ * применяет сразу; иначе отправляет запрос `"whPsyApply"` активному ГМу через аутентифицированный GM-релей.
  */
-export async function dispatchPsyApply({ targetActorUuids = [], payload = {} } = {}) {
+export async function dispatchPsyApply({ targetActorUuids = [], payload = {}, messageId = "" } = {}) {
   const kind = String(payload?.kind || "");
   if (!ALLOWED_PSY_KINDS.has(kind)) return { ok: false, reason: "Invalid psy apply kind" };
   const isGM = Boolean(globalThis.game?.user?.isGM);
@@ -1178,12 +1187,12 @@ export async function dispatchPsyApply({ targetActorUuids = [], payload = {} } =
       globalThis.ui?.notifications?.warn?.("Нужен активный ГМ для изменения Завесы сцены.");
       return { ok: false, reason: "No active GM" };
     }
-    globalThis.game.socket.emit(SOCK, {
-      action: "whPsyApply",
+    const sent = await sendGmRequest("whPsyApply", {
       targetActorUuids: [],
       payload,
-      userId: globalThis.game.user.id
+      ...(messageId ? { messageId } : {})
     });
+    if (!sent) return { ok: false, reason: "No active GM" };
     globalThis.ui?.notifications?.info?.("Запрос на изменение Завесы отправлен ГМу.");
     return { ok: true, relayed: true };
   }
@@ -1213,13 +1222,14 @@ export async function dispatchPsyApply({ targetActorUuids = [], payload = {} } =
     if (!globalThis.game?.users?.activeGM) {
       globalThis.ui?.notifications?.warn?.("Нужен активный ГМ, чтобы применить психосилу к чужому персонажу.");
     } else {
-      globalThis.game.socket.emit(SOCK, {
-        action: "whPsyApply",
+      const sent = await sendGmRequest("whPsyApply", {
         targetActorUuids: remoteUuids,
         payload,
-        userId: globalThis.game.user.id
+        ...(messageId ? { messageId } : {})
       });
-      globalThis.ui?.notifications?.info?.(`Эффект психосилы отправлен ГМу (${remoteUuids.length}).`);
+      if (sent) {
+        globalThis.ui?.notifications?.info?.(`Эффект психосилы отправлен ГМу (${remoteUuids.length}).`);
+      }
     }
   }
 
@@ -1229,65 +1239,65 @@ export async function dispatchPsyApply({ targetActorUuids = [], payload = {} } =
 let _psySocketRegistered = false;
 
 /**
- * Регистрирует на активном ГМе обработчик сокет-сообщений `"whPsyApply"` с валидацией.
+ * Регистрирует на активном ГМе обработчик запросов `"whPsyApply"` с полной валидацией (`validatePsyApply`).
  */
 export function registerPsySocketHandler() {
   if (_psySocketRegistered) return;
-  if (typeof globalThis.game?.socket?.on !== "function") return;
   _psySocketRegistered = true;
+  installGmRelay();
 
-  globalThis.game.socket.on(SOCK, async (msg) => {
-    if (msg?.action !== "whPsyApply") return;
-    if (globalThis.game?.user !== globalThis.game?.users?.activeGM) return;
-
-    const requester = globalThis.game?.users?.get?.(msg.userId);
+  registerGmRequestHandler("whPsyApply", async (msg, requester) => {
     if (!requester) {
-      console.warn("Warhammer DBC | whPsyApply отклонён: неизвестный userId");
-      return;
-    }
-    if (!isPlainObject(msg.payload)) {
-      console.warn("Warhammer DBC | whPsyApply отклонён: некорректный payload");
-      return;
-    }
-    const kind = String(msg.payload.kind || "");
-    if (!ALLOWED_PSY_KINDS.has(kind)) {
-      console.warn(`Warhammer DBC | whPsyApply отклонён: запрещённый kind '${kind}'`);
+      console.warn("Warhammer DBC | whPsyApply отклонён: неизвестный отправитель");
       return;
     }
 
-    // Проверка участия отправителя (не-ГМ должен владеть персонажем или кастером/токеном сцены)
-    if (!requester.isGM) {
-      let authorized = Boolean(requester.character);
-      if (!authorized && msg.payload.casterActorUuid && typeof globalThis.fromUuid === "function") {
-        const casterDoc = await fromUuid(msg.payload.casterActorUuid).catch(() => null);
-        const casterActor = casterDoc?.actor ?? casterDoc;
-        if (casterActor?.testUserPermission?.(requester, "OWNER")) authorized = true;
-      }
-      if (!authorized) {
-        const combatants = globalThis.game?.combat?.combatants ?? [];
-        for (const c of combatants) {
-          if (c?.actor?.testUserPermission?.(requester, "OWNER")) { authorized = true; break; }
-        }
-      }
-      if (!authorized) {
-        console.warn("Warhammer DBC | whPsyApply отклонён: отправитель не владеет участником сцены/боя");
-        return;
-      }
-    }
-
-    const sanitizedPayload = { ...msg.payload, kind };
-    if (kind === "veil") {
-      await applyPsyEffectToActor(null, sanitizedPayload);
-      return;
-    }
-
-    const rawUuids = Array.isArray(msg.targetActorUuids) ? msg.targetActorUuids.slice(0, 30) : [];
-    for (const uuid of rawUuids) {
+    const rawUuids = Array.isArray(msg?.targetActorUuids) ? msg.targetActorUuids : [];
+    const resolvedTargets = [];
+    for (const uuid of rawUuids.slice(0, 31)) {
       if (typeof uuid !== "string" || !uuid) continue;
-      const doc = await fromUuid(uuid).catch(() => null);
+      const doc = typeof globalThis.fromUuid === "function"
+        ? await fromUuid(uuid).catch(() => null)
+        : null;
       const actor = doc?.actor ?? (doc?.system ? doc : null);
-      if (!actor) continue;
-      await applyPsyEffectToActor(actor, sanitizedPayload);
+      const token = doc?.actor ? doc : null;
+      if (actor) resolvedTargets.push({ uuid, actor, token });
+    }
+
+    const message = msg?.messageId ? globalThis.game?.messages?.get?.(msg.messageId) : null;
+    const viewed = requester.viewedScene ? globalThis.game?.scenes?.get?.(requester.viewedScene) : null;
+    const viewedAllowed = Boolean(viewed && (viewed.active || viewed.testUserPermission?.(requester, "OBSERVER")));
+    const scene = (viewedAllowed ? viewed : null)
+      ?? globalThis.canvas?.scene
+      ?? globalThis.game?.scenes?.active
+      ?? null;
+
+    const check = validatePsyApply({ ...msg, userId: requester.id }, {
+      users: globalThis.game?.users,
+      targets: resolvedTargets,
+      message,
+      combat: globalThis.game?.combat ?? null,
+      scene,
+      validConditions: CONDITIONS_DEF,
+      resolveUuid: globalThis.fromUuidSync
+    });
+    if (!check.ok) {
+      console.warn(`Warhammer DBC | whPsyApply отклонён: ${check.reason}`, msg);
+      return;
+    }
+
+    if (check.kind === "veil") {
+      await applyPsyEffectToActor(null, check.payload);
+      return;
+    }
+
+    if (!resolvedTargets.length && check.kind === "fear") {
+      await applyPsyEffectToActor(null, check.payload);
+      return;
+    }
+
+    for (const t of resolvedTargets) {
+      await applyPsyEffectToActor(t.actor, check.payload);
     }
   });
 }

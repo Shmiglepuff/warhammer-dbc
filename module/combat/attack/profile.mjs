@@ -26,7 +26,7 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   // Выбранный профиль атаки (стр. 207-221): переопределяет урон/тип/пробитие.
   const profile     = opts.profile || null;
   let   effDamage   = (profile && profile.damage)     ? profile.damage     : sys.damage;
-  const effDmgType  = (profile && profile.damageType) ? profile.damageType : sys.damageType;
+  let   effDmgType  = (profile && profile.damageType) ? profile.damageType : sys.damageType;
   const effPen0     = profile ? (Number(profile.penetration) || 0) : (Number(sys.penetration) || 0);
 
   // Хвост типа урона в строке («1d10+2 I(Cr)») отделяем ДО прибавок, иначе
@@ -43,6 +43,8 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   // Если выбран доп. профиль со своими свойствами (Крюк/Посох) — берём их
   // вместо базовых (у профилей разные наборы: Devastating vs Primitive и т.п.).
   const modFx = getModEffects(actor, item);
+  // Психический бафф оружия (weaponBuff) может переопределять тип и подвид урона.
+  if (modFx.damageType) effDmgType = modFx.damageType;
   // Заряженный боеприпас нужен уже здесь: он может добавлять свойства оружия.
   const loadedAmmo = sys.loadedAmmoId ? actor.items.get(sys.loadedAmmoId) : null;
   const propSource = (profile && Array.isArray(profile.weaponProps) && profile.weaponProps.length)
@@ -133,7 +135,7 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   }
 
   // ── Таланты (реестр механик): свойства/урон/Pen/Успехи/Надёжность ─────────
-  const tfx = (actor.type === "character" || actor.type === "npc")
+  const tfx = ["character", "daemon", "demonPrince"].includes(actor.type)
     ? talentRollFx({
         actor, weapon: item, isMelee, rofMode, maximal: !!opts.maximal,
         props: resolveWeaponPropsList(mergedEntries), hit: true, toggles: opts.talentToggles || []
@@ -143,6 +145,19 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     const ex = mergedEntries.find(x => x.key === tp.key);
     if (ex) ex.rating = Math.max(Number(ex.rating) || 0, tp.rating || 0);
     else mergedEntries.push({ rating2: 0, ...tp });
+  }
+
+  // Максимальный режим (Maximal, стр. 168): добавляет Blast (2) до сборки свойств,
+  // чтобы сработали попадание в Торс, доп. попадания по Орде и data-blast для укрытий.
+  if (opts.maximal && mergedEntries.some(x => x.key === "maximal")) {
+    const exBlast = mergedEntries.find(x => x.key === "blast");
+    if (exBlast) {
+      if (typeof exBlast.rating !== "string") {
+        exBlast.rating = Math.max(Number(exBlast.rating) || 0, 2);
+      }
+    } else {
+      mergedEntries.push({ key: "blast", rating: 2, rating2: 0 });
+    }
   }
 
   const wProps = resolveWeaponPropsList(mergedEntries);

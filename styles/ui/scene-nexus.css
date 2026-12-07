@@ -11,8 +11,9 @@
 .wh-sx-win .window-header .window-title { font-size: calc(16px + var(--wfz2, 0px)); text-shadow: 0 1px 0 #000000; }
 .wh-sx-win .window-header a, .wh-sx-win .window-header button { color: var(--bone-dim); }
 .wh-sx-win .window-header a:hover, .wh-sx-win .window-header button:hover { color: #ffffff; }
-.wh-scene-nexus .window-content { padding: 0; color: var(--bone); background: radial-gradient(ellipse at 50% 0%, rgba(var(--cr-d9bd7a), 0.05), transparent 60%), linear-gradient(180deg, var(--c-0e0a06), var(--c-060504)); }
-.wh-nx { display: flex; flex-direction: column; height: 100%; font-family: var(--f-label); }
+.wh-scene-nexus .window-content { position: relative; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 0; color: var(--bone); background: radial-gradient(ellipse at 50% 0%, rgba(var(--cr-d9bd7a), 0.05), transparent 60%), linear-gradient(180deg, var(--c-0e0a06), var(--c-060504)); }
+.wh-scene-nexus [data-application-part="main"] { position: absolute; inset: 0; min-height: 0; display: flex; flex-direction: column; }
+.wh-nx { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; font-family: var(--f-label); }
 
 /* ── Шапка ── */
 .wh-nx-status { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-bottom: 1px solid rgba(var(--cr-a8843f), 0.45);

@@ -425,18 +425,21 @@ export class GearGrantCreationMixin {
         default: "ok", close: () => resolve(),
         render: html => {
           html.find(".fgc-request").each((_, el) => {
-            const box = $(el), qty = Number(el.dataset.qty) || 1;
-            const checks = box.find(".fgc-option input[type=checkbox]");
+            const qty = Number(el.dataset.qty) || 1;
+            const checks = [...el.querySelectorAll(".fgc-option input[type=checkbox]")];
+            const countEl = el.querySelector(".fgc-count");
             const update = () => {
-              const n = checks.filter(":checked").length;
-              box.find(".fgc-count").text(`${n} / ${qty}`);
-              checks.each((__, input) => { input.disabled = n >= qty && !input.checked; });
+              const n = checks.filter(input => input.checked).length;
+              if (countEl) countEl.textContent = `${n} / ${qty}`;
+              for (const input of checks) input.disabled = n >= qty && !input.checked;
             };
-            box.find(".fgc-search").on("input", ev => {
+            el.querySelector(".fgc-search")?.addEventListener("input", ev => {
               const q = String(ev.currentTarget.value || "").toLowerCase().trim();
-              box.find(".fgc-option").each((__, row) => { row.hidden = !!q && !row.dataset.search.includes(q); });
+              el.querySelectorAll(".fgc-option").forEach(row => {
+                row.hidden = !!q && !(row.dataset.search || "").includes(q);
+              });
             });
-            checks.on("change", update);
+            for (const input of checks) input.addEventListener("change", update);
             update();
           });
         }

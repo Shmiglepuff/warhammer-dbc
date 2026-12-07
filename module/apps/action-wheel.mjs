@@ -77,6 +77,7 @@ const ruShort = (n, max = 28) => shortName(splitName(n).ru || n, max);
 function closeAfter(fn) { return { run: fn, close: true }; }
 function keepOpen(fn) { return { run: fn, close: false }; }
 
+let _rangeTimer = null, _rangeBindTimer = null, _rangeOff = null;
 function showRange(token, meters, label, color = 0x74e8ff) {
   clearRange();
   if (!canvas?.ready || !token) return;
@@ -91,11 +92,23 @@ function showRange(token, meters, label, color = 0x74e8ff) {
   t.anchor.set(0.5, 1); t.position.set(0, -(px + token.w / 2) - 6); g.addChild(t);
   (canvas.controls || canvas.stage).addChild(g);
   RING = g;
-  const off = () => { clearRange(); canvas.stage?.off?.("pointerdown", off); };
-  setTimeout(() => canvas.stage?.once?.("pointerdown", off), 50);
-  setTimeout(clearRange, 12000);
+  const off = () => { clearRange(); };
+  _rangeOff = off;
+  _rangeBindTimer = setTimeout(() => {
+    _rangeBindTimer = null;
+    if (RING === g) canvas?.stage?.once?.("pointerdown", off);
+  }, 50);
+  _rangeTimer = setTimeout(() => {
+    _rangeTimer = null;
+    clearRange();
+  }, 12000);
 }
-function clearRange() { if (RING) { RING.destroy({ children: true }); RING = null; } }
+function clearRange() {
+  if (_rangeBindTimer) { clearTimeout(_rangeBindTimer); _rangeBindTimer = null; }
+  if (_rangeTimer) { clearTimeout(_rangeTimer); _rangeTimer = null; }
+  if (_rangeOff) { canvas?.stage?.off?.("pointerdown", _rangeOff); _rangeOff = null; }
+  if (RING) { RING.destroy({ children: true }); RING = null; }
+}
 
 /* ── Сектор Книги Трона (Вера и Элитный Двигатель) ───────────────────── */
 function faithSector(actor) {
@@ -340,7 +353,15 @@ function charSectors(actor, token) {
     items: powers.map(p => ({
       label: ruShort(p.name, 26), sub: p.system.isSustained ? "активна" : `PR ${p.system.prRequired || 0}`, gi: "lightning-helix", on: !!p.system.isSustained,
       tip: `${p.name}${p.system.isSustained ? " · поддерживается" : ""}`,
-      ...closeAfter(() => { const m = () => sh._showManifestDialog?.(p); if (PSY_TARGETED.has(p.system.powerType) && canvas?.ready) beginTargeting(actor, p, m); else m(); })
+      ...closeAfter(() => {
+        const m = () => sh._showManifestDialog?.(p);
+        const tMode = String(p.system?.targetMode || "").trim();
+        const needsTarget = (tMode === "self" || tMode === "weapon")
+          ? false
+          : (tMode === "enemy" || tMode === "ally" ? true : PSY_TARGETED.has(p.system.powerType));
+        if (needsTarget && canvas?.ready) beginTargeting(actor, p, m);
+        else m();
+      })
     }))
   });
 
@@ -657,7 +678,8 @@ function wheelHtml() {
 }
 
 function targetPillHtml() {
-  const tgt = [...(game.user?.targets ?? [])].find(t => t?.actor?.id !== W?.actor?.id);
+  const selfKey = W?.actor?.uuid || W?.actor?.id;
+  const tgt = [...(game.user?.targets ?? [])].find(t => t !== W?.token && (t?.actor?.uuid || t?.actor?.id) !== selfKey);
   if (!tgt) return "";
   let distStr = "";
   if (W?.token?.center && tgt.center && canvas?.grid?.measurePath) {
@@ -1098,12 +1120,24 @@ function onOutside(ev) {
 }
 function onKey(ev) {
   if (!W) return;
-  if (ev.key === "Escape") { ev.stopPropagation(); closeWheel(); return; }
-  // Горячие клавиши 1–9: выполнить действие активного сектора (если фокус не в поле ввода)
-  if (/^[1-9]$/.test(ev.key) && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
-    const tag = document.activeElement?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable) return;
-    const idx = Number(ev.key) - 1;
+  if (ev.key === "Escape") {
+    if (ev.defaultPrevented) return;
+    const active = document.activeElement;
+    if (active && (active.matches?.("input, textarea, select, [contenteditable]") || active.closest?.("[contenteditable]"))) return;
+    if (document.getElementById("wh-select-popup")?.classList.contains("is-open")) return;
+    if (document.querySelector("dialog[open], .application.dialog, .app.dialog, .dialog.window-app, [role='dialog']:not(#wh-action-wheel), [role='alertdialog'], #context-menu")) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    closeWheel();
+    return;
+  }
+  // Горячие клавиши 1–9 (и Shift+1–9 для переключения секторов через физический ev.code Digit1..9)
+  const dm = /^(?:Digit|Numpad)([1-9])$/.exec(ev.code || "") || /^([1-9])$/.exec(ev.key || "");
+  if (dm && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+    const active = document.activeElement;
+    const tag = active?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable || active?.closest?.("[contenteditable]")) return;
+    const idx = Number(dm[1]) - 1;
     if (ev.shiftKey) {
       if (idx < W.sectors.length) { ev.preventDefault(); ev.stopPropagation(); setActive(idx); }
     } else if (W.active != null && W.sectors[W.active]?.items?.[idx]) {
@@ -1179,13 +1213,17 @@ export function registerActionWheel() {
     hint: "ПКМ по токену персонажа, корабля или техники открывает полупрозрачное радиальное колесо действий. Стандартное меню Foundry — Shift+ПКМ или «Ещё → Меню Foundry».",
     scope: "client", config: true, type: Boolean, default: true
   });
-  const C = foundry.applications?.hud?.TokenHUD;
+  const C = CONFIG.Token?.hudClass ?? foundry.applications?.hud?.TokenHUD;
   if (!C || C.prototype._whWheel) return;
   const orig = C.prototype.bind;
-  C.prototype.bind = function (object, ...rest) {
-    if (useWheel(object)) { this.close?.(); openWheel(object); return this; }
+  C.prototype.bind = async function (object, ...rest) {
+    if (useWheel(object)) {
+      try { await this.close?.(); } catch (e) { /* ignore */ }
+      openWheel(object);
+      return this;
+    }
     BYPASS = false;
-    return orig.call(this, object, ...rest);
+    return await orig.call(this, object, ...rest);
   };
   C.prototype._whWheel = true;
   Hooks.on("canvasPan", () => schedulePosition());
@@ -1195,6 +1233,17 @@ export function registerActionWheel() {
   });
   Hooks.on("deleteToken", doc => { if (W?.token?.document === doc) closeWheel(); });
   Hooks.on("updateToken", doc => { if (W?.token?.document === doc) requestAnimationFrame(() => { position(); syncArcs(); }); });
-  const refresh = (doc) => { if (W && (doc === W.actor || doc?.parent === W.actor)) { const a = W.active; render(); W.active = null; setActive(a); } };
-  Hooks.on("updateActor", refresh); Hooks.on("updateItem", refresh); Hooks.on("createActiveEffect", refresh); Hooks.on("deleteActiveEffect", refresh);
+  const sameWheelActor = (doc) => {
+    if (!W?.actor || !doc) return false;
+    const a = doc === W.actor ? doc : doc?.parent;
+    if (!a) return false;
+    return (W.actor.uuid && a.uuid) ? a.uuid === W.actor.uuid : a === W.actor;
+  };
+  const refresh = (doc) => { if (W && sameWheelActor(doc)) render(); };
+  Hooks.on("updateActor", refresh);
+  Hooks.on("createItem", refresh);
+  Hooks.on("updateItem", refresh);
+  Hooks.on("deleteItem", refresh);
+  Hooks.on("createActiveEffect", refresh);
+  Hooks.on("deleteActiveEffect", refresh);
 }

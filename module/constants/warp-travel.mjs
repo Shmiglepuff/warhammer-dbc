@@ -126,7 +126,10 @@ export const WARP_STORMS = [
 
 // ── Помощники ────────────────────────────────────────────────────────────
 export function lookupTable(table, roll) {
-  return table.find(r => roll >= r.min && roll <= r.max) || table[table.length - 1];
+  if (!Array.isArray(table) || !table.length) return null;
+  const r = Number(roll);
+  if (!Number.isFinite(r) || r < table[0].min) return table[0];
+  return table.find(row => r >= row.min && r <= row.max) || table[table.length - 1];
 }
 export function degWord(n) {
   const a = Math.abs(n);

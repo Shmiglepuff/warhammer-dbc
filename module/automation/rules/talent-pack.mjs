@@ -7,6 +7,7 @@ import {
   NS,
   actorItems,
   actorHasElite,
+  getSetting,
   getFlag,
   getAutoFlag,
   hasItemBySlugOrPattern,
@@ -86,8 +87,8 @@ export const EXTRA_TALENT_MECH = {
   "Counter Attack": {
     hit: [{
       melee: true,
-      mod: -20,
-      when: "Контратака после успешного Парирования (свободная рукопашная атака)"
+      mod: -10,
+      when: "Контратака после успешного Парирования (свободная базовая рукопашная атака, WS −10, 1/Раунд)"
     }]
   },
   "Combat Master": {
@@ -119,7 +120,7 @@ export const EXTRA_TALENT_MECH = {
     hit: [{
       melee: true,
       mod: 0,
-      when: "Ураган Смерти: Полное действие — одиночная атака по всем смежным врагам (до WS.b)"
+      when: "Ураган Смерти: +½WS.b (окр.▲) урона Величине (Magnitude) Орды в рукопашной"
     }]
   },
   "Thunder Charge": {
@@ -127,17 +128,8 @@ export const EXTRA_TALENT_MECH = {
       melee: true,
       rof: ["charge"],
       mod: 0,
-      when: "Громовой Натиск: сбивание с ног (Knockdown) и удары по целям на пути натиска"
-    }],
-    toggle: {
-      melee: true,
-      label: "Громовой Натиск: Натиск — Knockdown и доп. удары по пути натиска",
-      fx: (actor) => ({
-        dmg: Math.max(1, half(bonus(actor, "s"))),
-        props: [{ key: "concussive", rating: 0 }],
-        label: "Громовой Натиск: Knockdown / таранный удар"
-      })
-    }
+      when: "Громовой Натиск: Напролом (Overrun) наносит урон и сбивает с ног (Knockdown) при 5+ степенях провала цели"
+    }]
   },
   "Furious Assault": {
     hit: [{
@@ -166,10 +158,14 @@ export const EXTRA_TALENT_MECH = {
     }]
   },
   "Street Fighting": {
-    roll: ({ isMelee, weapon }) =>
-      (isMelee && isUnarmedOrKnife(weapon))
-        ? { critBonus: 2, label: "Уличный Боец: +2 к Криту (безоружный / нож)" }
-        : null
+    roll: ({ actor, isMelee, weapon }) => {
+      if (!isMelee || !isUnarmedOrKnife(weapon)) return null;
+      const critBonus = Math.min(5, Math.max(1, half(bonus(actor, "ws"))));
+      return {
+        critBonus,
+        label: `Уличный Боец: +${critBonus} к Криту (½WS.b, макс. 5; безоружный / нож)`
+      };
+    }
   },
   "Blind Fighting": {
     hit: [{
@@ -196,9 +192,9 @@ export const EXTRA_TALENT_MECH = {
   },
   "Frenzy": {
     test: [{
-      char: ["ws", "bs", "s", "t", "int", "wp", "fel"],
+      char: ["ws", "bs", "s", "int", "wp", "fel"],
       mod: 0,
-      note: "Ярость: при активном состоянии Ярости автоматически действуют +10 WS/S/T/W и −20 BS/I/F, иммунитет к Страху и Подавлению (без Парирования и Бегства)."
+      note: "Ярость: при активном состоянии Ярости действуют +10 WS/S/W и −20 BS/I/F, иммунитет к Усталости, Оглушению, Страху и Подавлению (без Избеганий и Бегства)."
     }]
   },
   "Battle Rage": {
@@ -206,12 +202,12 @@ export const EXTRA_TALENT_MECH = {
       {
         skill: ["parry"],
         mod: 0,
-        note: "Боевой Гнев: позволяет Парировать, находясь в Ярости."
+        note: "Боевая Ярость: позволяет Парировать, находясь в Ярости (штрафы −20 I/F сохраняются)."
       },
       {
         char: ["wp"],
         mod: 0,
-        note: "Боевой Гнев: позволяет перебросить проваленный тест W для выхода из Ярости."
+        note: "Боевая Ярость: позволяет перебросить проваленный тест W для выхода из Ярости."
       }
     ],
     reroll: "тест Силы Воли (W) для выхода из Ярости"
@@ -244,7 +240,7 @@ export const EXTRA_TALENT_MECH = {
     test: [{
       skill: ["dodge"],
       mod: 0,
-      note: "Трудная Цель: после Натиска или Бега стрелковые атаки противников по носителю получают штраф −20 BS до начала его следующего Хода."
+      note: "Трудная Цель: после Натиска или Бега стрелковые атаки противников по носителю получают штраф −10 BS до начала его следующего Хода."
     }]
   },
   "Sprint": {
@@ -309,45 +305,45 @@ export const EXTRA_TALENT_MECH = {
   "Iron Discipline": {
     test: [{
       skill: ["command"],
-      mod: 10,
-      when: "Железная Дисциплина: отряд может перебросить проваленные тесты Страха и Подавления"
+      mod: 0,
+      note: "Железная Дисциплина: подчинённые в видимости могут перебросить проваленные тесты Морали (Страх и Подавление)."
     }],
     reroll: "проваленные тесты Страха и Подавления для подчинённых в видимости"
   },
   "Air of Authority": {
     test: [{
       skill: ["command"],
-      mod: 10,
-      when: "Аура Власти: действует на 1d10+F.b целей (включая неподчинённых)"
+      mod: 0,
+      note: "Аура Власти: Командование действует на F.b×20 целей (включая неподчинённых)."
     }]
   },
   "Inspire Wrath": {
     test: [{
-      skill: ["command"],
-      mod: 10,
-      when: "Вдохновить Гнев: наделяет союзников талантом Hatred (Ненависть)"
+      skill: ["charm"],
+      mod: 0,
+      note: "Вдохновить Гнев: тест Charm+0 наделяет союзников талантом Hatred (Ненависть)."
     }]
   },
   "Master Orator": {
     test: [{
       skill: ["charm", "command"],
-      mod: 10,
-      when: "Мастер Оратор: воздействует на толпу ×10 от обычного числа целей"
+      mod: 0,
+      note: "Мастер Оратор: воздействует на толпу ×10 от обычного числа целей."
     }]
   },
   "Paranoia": {
     test: [{
       skill: ["awareness"],
       char: ["per"],
-      mod: 20,
-      when: "Паранойя: заметить скрытую угрозу или засаду (+2 к Инициативе)"
+      mod: 0,
+      note: "Паранойя: +2 к Инициативе и тайные проверки ГМа на обнаружение скрытых угроз."
     }]
   },
   "Step Aside": {
     test: [{
-      skill: ["dodge"],
+      skill: ["dodge", "parry"],
       mod: 0,
-      note: "Шаг в Сторону: 1 дополнительная Реакция в Раунд — только на Уклонение (Dodge-only)."
+      note: "Шаг в Сторону: +1 дополнительная Реакция в Раунд на Избегание (Уклонение или Парирование)."
     }]
   },
 
@@ -602,10 +598,9 @@ export function rollBonusDiceFormula(formula, rollFn) {
 }
 
 /**
- * Безопасно модернизировать toggle-таланты с `bonusDiceFormula` (а также legacy
- * аппроксимацию `"Sacred Flame"` `+3` → реальный `1d5`), сохраняя совместимость с
- * нативным `bonusFormula: "1d5"` в `talent-mechanics.mjs` + `attack.mjs`.
- * Идемпотентно: повторный вызов не оборачивает уже обновлённые `fx`.
+ * @deprecated Нативный конвейер `talent-mechanics.mjs` + `attack.mjs` уже поддерживает `bonusFormula: "1d5"`.
+ * Оставлено для обратной совместимости с внешними/тестовыми `bonusDiceFormula` toggle-записями;
+ * по умолчанию НЕ вызывается при стартовой регистрации `registerTalentPack`.
  */
 export function upgradeToggleDiceFormulas(talentMech, { rollFn } = {}) {
   const upgraded = [];
@@ -699,8 +694,8 @@ export function wdaTestModProvider(actor, { skillKey = "", charKey = "", lightKe
     });
   }
 
-  // 2) Пассивки элитного архетипа «Загонщик»
-  if (actorHasElite(actor, /Загонщик|Zagonshchik/i)) {
+  // 2) Пассивки элитного архетипа «Загонщик» (только если включён enableCustomElites)
+  if (getSetting("enableCustomElites", true) && actorHasElite(actor, /Загонщик|Zagonshchik/i)) {
     if (skillKey === "survival" || skillKey === "awareness") {
       out.push({
         key: "wda#zagon-track",
@@ -780,7 +775,7 @@ export function wdaAttackCtxProvider(actor, weapon, { isMelee = false } = {}, re
   }
 
   // 3) Пассивки элитного архетипа «Загонщик» (фланговая травля стаи)
-  if (actorHasElite(actor, /Загонщик|Zagonshchik/i)) {
+  if (getSetting("enableCustomElites", true) && actorHasElite(actor, /Загонщик|Zagonshchik/i)) {
     if (!res.hit.some(h => h.key === "wda#zagon-flank")) {
       res.hit.push({
         key: "wda#zagon-flank",
@@ -819,7 +814,7 @@ export function wdaRollFxProvider(ctx) {
   }
 
   // 2) Загонщик: Согласованная травля стаи (+2 Dmg при активной галочке)
-  if (toggles.includes("wda#zagon-focus") && actorHasElite(actor, /Загонщик|Zagonshchik/i)) {
+  if (toggles.includes("wda#zagon-focus") && getSetting("enableCustomElites", true) && actorHasElite(actor, /Загонщик|Zagonshchik/i)) {
     out.push({
       dmg: 2,
       label: "Загонщик: Согласованная травля стаи (+2 Dmg)"
@@ -918,7 +913,7 @@ export function registerTalentPack(talentMod = DEFAULT_TALENT_MOD, opts = {}) {
       result.addedTalents.push(key);
     }
 
-    if (opts.upgradeDice !== false) {
+    if (opts.upgradeDice === true || typeof opts.rollFn === "function") {
       result.upgradedDiceTalents = upgradeToggleDiceFormulas(mech, { rollFn: opts.rollFn });
     }
   }

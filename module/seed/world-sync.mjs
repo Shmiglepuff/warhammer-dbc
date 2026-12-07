@@ -83,9 +83,9 @@ export const ITEM_RENAMES = Object.freeze({
 
 /**
  * Поля system.<key>, синхронизируемые на предметах ГОТОВЫХ АКТЁРОВ.
- * Намеренно исключены все поля состояния экземпляра:
+ * Намеренно исключены все поля состояния экземпляра и потраченного опыта:
  * equipped, installed, magazineCur, ablative.value, quantity, quality,
- * loadedAmmoId, installedOn, granted, rating/rating2, specialization (особая логика),
+ * loadedAmmoId, installedOn, granted, cost, xpCost, rating/rating2, specialization (особая логика),
  * sustained, active, status, currentRating, stage, damaged, notes пользователя.
  */
 export const ACTOR_SYNC_KEYS = Object.freeze({
@@ -154,7 +154,7 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
   ]),
   talent: Object.freeze([
     "tier", "aptitudes", "requirement", "benefit", "description", "god",
-    "book", "source", "slug", "weaponProps", "testChar", "testMod", "cost"
+    "book", "source", "slug", "weaponProps", "testChar", "testMod"
   ]),
   trait: Object.freeze([
     "description", "benefit", "requirement", "source", "book", "slug",
@@ -170,7 +170,7 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
     "houserule", "fanmade", "poxFamily", "book", "source"
   ]),
   psychicPower: Object.freeze([
-    "cost", "prRequired", "testMod", "testChar", "action", "range", "powerType",
+    "prRequired", "testMod", "testChar", "action", "range", "powerType",
     "extraTypes", "requirement", "duration", "targetMode", "maxTargets",
     "sustainable", "sustainCost", "sustainAction", "damage", "damageType",
     "penetration", "effect", "description", "discipline", "subtype",
@@ -182,10 +182,10 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
     "miracleType", "rating", "cognitionCost", "energyCost", "sustainCost", "sustainAction",
     "testSkill", "testMod", "action", "range", "damage", "damageType",
     "penetration", "effect", "description", "discipline", "subtype",
-    "iron", "cost", "extraTypes", "book", "source"
+    "iron", "extraTypes", "book", "source"
   ]),
   navigatorPower: Object.freeze([
-    "description", "xpCost", "requirement", "action", "sustainable",
+    "description", "requirement", "action", "sustainable",
     "testChar", "testMod", "opposed", "range", "powerKind",
     "damage", "damageType", "penetration", "effect", "book", "source"
   ]),
@@ -231,6 +231,60 @@ export function ruHalf(name) {
   if (slash < 0) return "";
   return normSyncName(raw.slice(slash + 1));
 }
+
+function halfTokens(s) {
+  return normSyncName(s)
+    .split(/[^a-zа-я0-9]+/i)
+    .filter(w => w.length >= 3)
+    .map(w => w.slice(0, 4));
+}
+
+function halvesCompatible(a, b) {
+  const na = normSyncName(a);
+  const nb = normSyncName(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  const ta = halfTokens(na);
+  const tb = halfTokens(nb);
+  if (!ta.length || !tb.length) return na === nb;
+  const setB = new Set(tb);
+  const overlap = ta.filter(t => setB.has(t)).length;
+  if (overlap === 0) return false;
+  return overlap / Math.max(ta.length, tb.length) >= 0.4;
+}
+
+const TRAIT_FX0 = Object.freeze({
+  charBonusStat: "",
+  charBonusValue: 0,
+  charBonuses: [],
+  charValueBonuses: [],
+  armourAll: 0,
+  naturalArmour: 0,
+  apAll: 0,
+  apHead: 0,
+  apBody: 0,
+  apArms: 0,
+  apLegs: 0,
+  fearRating: 0,
+  sizeMod: 0,
+  initMod: 0,
+  speedMod: 0,
+  woundsBonus: 0
+});
+
+const TRAIT_SYSTEM_RESET = Object.freeze({
+  slug: "",
+  description: "",
+  benefit: "",
+  book: "",
+  source: "",
+  requirement: "",
+  hasRating: false,
+  rating: 0,
+  hasRating2: false,
+  rating2: 0,
+  weaponProps: []
+});
 
 function deepEqual(a, b) {
   if (a === b) return true;
@@ -532,14 +586,27 @@ export function resolveCanonicalItem(item, catalog, { actorType = "" } = {}) {
   if (exact) return { canonical: exact, renamed: false };
 
   // Фоллбэк по английской или русской половине (если пара однозначна).
+  // Если имя предмета содержит « / » (двуязычное или кастомное «База / Именное»),
+  // допускаем совпадение ТОЛЬКО с каноническими записями, которые тоже содержат « / »
+  // и не расходятся по второй половине (так «Болтер / Именной болтер капитана» не
+  // перезапишется стоковым «Болтер»).
+  const itemHasSlash = String(item.name).includes(" / ");
   const ek = enHalf(item.name);
+  const rk = ruHalf(item.name);
   if (ek) {
-    const byEn = pickBestCandidate(item, bucket.en.get(ek), { actorType });
+    let pool = bucket.en.get(ek);
+    if (itemHasSlash && pool?.length) {
+      pool = pool.filter(c => String(c.name || "").includes(" / ") && halvesCompatible(rk, ruHalf(c.name)));
+    }
+    const byEn = pickBestCandidate(item, pool, { actorType });
     if (byEn) return { canonical: byEn, renamed: false };
   }
-  const rk = ruHalf(item.name);
   if (rk) {
-    const byRu = pickBestCandidate(item, bucket.ru.get(rk), { actorType });
+    let pool = bucket.ru.get(rk);
+    if (itemHasSlash && pool?.length) {
+      pool = pool.filter(c => String(c.name || "").includes(" / ") && halvesCompatible(ek, enHalf(c.name)));
+    }
+    const byRu = pickBestCandidate(item, pool, { actorType });
     if (byRu) return { canonical: byRu, renamed: false };
   }
 
@@ -998,16 +1065,27 @@ export function planActorSync(actor, catalog, { syncItems = true, syncElites = t
         }
 
         // Атомарная замена 1-в-1 (устаревший спец-трейт → новый), чтобы избежать лишних delete+create.
+        // Явно обнуляем все механические поля (effects/FX0, hasRating/rating, weaponProps),
+        // чтобы глубокий merge Foundry не оставлял «призрачных» ключей старой черты.
         while (unmatchedOwnedSpecial.length && missingTraits.length) {
           const oldIt = unmatchedOwnedSpecial.shift();
           const newTr = missingTraits.shift();
           const oldId = oldIt.id ?? oldIt._id;
           handledEliteTraitIds.add(oldId);
+          const newSys = cloneVal(newTr.system || {});
+          const resetSystem = {
+            ...cloneVal(TRAIT_SYSTEM_RESET),
+            ...newSys,
+            effects: {
+              ...cloneVal(TRAIT_FX0),
+              ...(newSys.effects && typeof newSys.effects === "object" ? newSys.effects : {})
+            }
+          };
           mergeItemUpdate({
             _id: oldId,
             name: newTr.name,
             img: newTr.img || eliteEmblemPath(arch),
-            system: cloneVal(newTr.system),
+            system: resetSystem,
             [`flags.${NS}.eliteGrant`]: newName
           });
           stats.eliteTraitsUpdated++;
@@ -1248,10 +1326,12 @@ export async function syncActorFromLibraries(actor, {
     || plan.itemDeletes.length > 0;
 
   if (!dryRun && changed) {
+    // Сначала применяем actorPatch (вкл. woundsDelta), и только потом itemUpdates (eliteMarker.wounds),
+    // чтобы частичный сбой записи не мог навсегда потерять дельту Ран.
+    if (hasActorPatch) await actor.update(plan.actorPatch);
     if (plan.itemUpdates.length) await actor.updateEmbeddedDocuments("Item", plan.itemUpdates);
     if (plan.itemCreates.length) await actor.createEmbeddedDocuments("Item", plan.itemCreates);
     if (plan.itemDeletes.length) await actor.deleteEmbeddedDocuments("Item", plan.itemDeletes);
-    if (hasActorPatch) await actor.update(plan.actorPatch);
   }
 
   if (notify) {
@@ -1288,8 +1368,22 @@ export async function syncWorldActors({
   toVersion = ""
 } = {}) {
   const g = globalThis.game;
-  if (!g?.user?.isGM) return { actorsChecked: 0, actorsUpdated: 0, itemsUpdated: 0, elitesSynced: 0, errors: 0 };
-  if (_worldSyncBusy) return { actorsChecked: 0, actorsUpdated: 0, itemsUpdated: 0, elitesSynced: 0, errors: 0, busy: true };
+  if (!g?.user?.isGM) {
+    if (reason === "manual" && !quiet) {
+      globalThis.ui?.notifications?.warn("Синхронизацию актёров мира может запускать только ГМ.");
+    }
+    return { actorsChecked: 0, actorsUpdated: 0, tokensUpdated: 0, itemsUpdated: 0, elitesSynced: 0, errors: 0 };
+  }
+  const activeGM = g.users?.activeGM;
+  if (activeGM && activeGM !== g.user && activeGM.id !== g.user.id) {
+    if (!quiet) {
+      globalThis.ui?.notifications?.warn(
+        `Синхронизацию актёров должен выполнять активный ГМ (${activeGM.name || activeGM.id}), чтобы избежать гонки записей.`
+      );
+    }
+    return { actorsChecked: 0, actorsUpdated: 0, tokensUpdated: 0, itemsUpdated: 0, elitesSynced: 0, errors: 0, skippedNonActiveGM: true };
+  }
+  if (_worldSyncBusy) return { actorsChecked: 0, actorsUpdated: 0, tokensUpdated: 0, itemsUpdated: 0, elitesSynced: 0, errors: 0, busy: true };
 
   _worldSyncBusy = true;
   const t0 = performance.now();

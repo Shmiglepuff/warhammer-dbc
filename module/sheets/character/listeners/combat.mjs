@@ -44,7 +44,7 @@ export function openZoneDamageDialog(actor, zoneKey) {
             <option value="impact">Ударный (I)</option>
             <option value="rending">Разрывающий (R)</option>
             <option value="energy">Энергетический (E)</option>
-            <option value="explosive">Взрывной (X)</option>
+            <option value="blast">Взрывной (X)</option>
           </select>
         </label>
         <label><span>Источник (опц.)</span><input type="text" name="source" placeholder="Падение / Ловушка / Огонь"/></label>

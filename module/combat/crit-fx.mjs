@@ -11,10 +11,20 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { addFatigue } from "./fatigue.mjs";
+import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
 
 const SETTING = "critAutoApply";
 const CHAR = { T: "t", A: "ag", W: "wp", S: "s", P: "per", I: "int", "І": "int", F: "fel", WS: "ws", BS: "bs" };
 const DICE = String.raw`(\d+d\d+|\d+)`;
+
+const LETHAL_CRIT_RE = /умира|умереть|убива|погиба|мертв|мёртв|не способна пережить|не удается пережить|уходит жизнь|смерт|труп|прекращает сво[её] существование|Голова цели взрывается|разрывает цель в|превращает цель в кровавое|мгновенн/i;
+const LETHAL_EXCLUDE_RE = /рискуя умереть|от умирающего/i;
+
+/** Единая проверка смертельности текста Критического эффекта (разделяется с damage.mjs). */
+export function isLethalCritEffect(text) {
+  const s = String(text || "");
+  return Boolean(s && LETHAL_CRIT_RE.test(s) && !LETHAL_EXCLUDE_RE.test(s));
+}
 
 /** Действия одного куска текста (без условий). */
 function effectsIn(text) {
@@ -23,17 +33,19 @@ function effectsIn(text) {
   // Касается других существ («Любой в радиусе…», «персонаж … должен») — не цели.
   if (/Любой|персонаж равного|существа должны/i.test(t)) return ops;
   let m;
-  if (!/за каждый/.test(t) && (m = t.match(new RegExp(`${DICE}\\s+(?:уровн\\S*\\s+)?Усталост`)))) ops.push({ op: "fatigue", n: m[1] });
+  if (!/за каждый/.test(t) && (m = t.match(new RegExp(`${DICE}\\s+(?:уров(?:ень|н\\S*)\\s+)?Усталост`)))) ops.push({ op: "fatigue", n: m[1] });
   if ((m = t.match(new RegExp(`Оглуш\\S*\\s+(?:ее\\s+|её\\s+|цель\\s+)?на\\s+${DICE}\\s+[Рр]аунд`)))) ops.push({ op: "stun", n: m[1] });
   else if (/Оглуша\S*\s+на 1 Раунд|Оглушает на 1 Раунд/.test(t)) ops.push({ op: "stun", n: "1" });
   if ((m = t.match(new RegExp(`[Оо]слеп\\S*\\s+(?:ее\\s+|её\\s+|цель\\s+)?на\\s+${DICE}\\s+[Рр]аунд`)))) ops.push({ op: "blind", n: m[1] });
+  else if (/[Оо]слеп\S*\s+(?:ее\s+|её\s+|цель\s+)?на\s+Провалы\s+[Рр]аунд/.test(t)) ops.push({ op: "blind", n: "dop" });
+  else if ((m = t.match(new RegExp(`[Оо]слеп\\S*\\s+(?:ее\\s+|её\\s+|цель\\s+)?на\\s+${DICE}\\s+час`)))) ops.push({ op: "blind", n: "hours", raw: m[1] });
+  else if (/перманентно\s+[Оо]слеп/i.test(t)) ops.push({ op: "blind", n: "perm" });
   if (/с ног|на землю|упасть|валит с ног/i.test(t) && !/То, что было|падает на землю в \d|валится на землю.*умира|умира/i.test(t)) ops.push({ op: "prone" });
   if (/Кровотечени/.test(t)) ops.push({ op: "bleed" });
   if ((m = t.match(/(\d+)\s+Обескровливани/))) ops.push({ op: "haem", n: m[1] });
   if (/Загор/.test(t)) ops.push({ op: "burn" });
   if (/потерять сознание|теряет сознание|потеряет сознание/.test(t)) ops.push({ op: "ko" });
-  if (/умира|умереть|убива|погиба|не способна пережить|не удается пережить|уходит жизнь|смерт|труп|прекращает сво[её] существование|Голова цели взрывается|разрывает цель в|превращает цель в кровавое/i.test(t)
-    && !/от умирающего|рискуя умереть/i.test(t)) ops.push({ op: "dead" });
+  if (isLethalCritEffect(t)) ops.push({ op: "dead" });
   return ops;
 }
 
@@ -70,7 +82,7 @@ const OP_LABEL = { fatigue: "Усталость", stun: "Оглушение", bl
   haem: "Обескровливание", burn: "Горит", ko: "Без сознания", dead: "Смерть" };
 
 /** Применить действия; вернуть строки для карточки. */
-async function applyOps(actor, ops, rolls) {
+async function applyOps(actor, ops, rolls, { deg = 1 } = {}) {
   const lines = [], upd = {};
   const c = actor.system.conditions || {};
   for (const o of ops) {
@@ -89,17 +101,30 @@ async function applyOps(actor, ops, rolls) {
         break;
       }
       case "blind": {
-        const r = await rollN(o.n); if (r.roll) rolls.push(r.roll);
         upd["system.conditions.blinded"] = true;
-        upd["system.conditions.blindedRounds"] = Math.max(Number(c.blindedRounds) || 0, r.v);
-        lines.push(`Ослеплён на ${r.v} р.`);
+        if (o.n === "perm") {
+          upd["system.conditions.blindedRounds"] = 0;
+          lines.push("перманентно Ослеплён");
+        } else if (o.n === "hours") {
+          const r = await rollN(o.raw || "1"); if (r.roll) rolls.push(r.roll);
+          upd["system.conditions.blindedRounds"] = 0;
+          lines.push(`Ослеплён на ${r.v} ч.`);
+        } else if (o.n === "dop") {
+          const v = Math.max(1, Number(deg) || 1);
+          upd["system.conditions.blindedRounds"] = Math.max(Number(c.blindedRounds) || 0, upd["system.conditions.blindedRounds"] || 0, v);
+          lines.push(`Ослеплён на ${v} р. (по Провалам)`);
+        } else {
+          const r = await rollN(o.n); if (r.roll) rolls.push(r.roll);
+          upd["system.conditions.blindedRounds"] = Math.max(Number(c.blindedRounds) || 0, upd["system.conditions.blindedRounds"] || 0, r.v);
+          lines.push(`Ослеплён на ${r.v} р.`);
+        }
         break;
       }
       case "prone": upd["system.conditions.prone"] = true; lines.push("сбит с ног"); break;
       case "bleed": upd["system.conditions.bleeding"] = true; lines.push("Кровотечение"); break;
       case "haem":
         upd["system.conditions.haemorrhaging"] = true;
-        upd["system.conditions.haemorrhagingLevel"] = (Number(c.haemorrhagingLevel) || 0) + (Number(o.n) || 1);
+        upd["system.conditions.haemorrhagingLevel"] = (upd["system.conditions.haemorrhagingLevel"] ?? (Number(c.haemorrhagingLevel) || 0)) + (Number(o.n) || 1);
         lines.push(`+${o.n} Обескровливания`);
         break;
       case "burn": upd["system.conditions.burning"] = true; lines.push("загорается"); break;
@@ -142,14 +167,14 @@ export async function applyCriticalEffects(actor, critText, opts = {}) {
     }
     const { char, label, mod } = step.test;
     const base = Number(actor.system.characteristics?.[char]?.total) || 0;
-    const fatPen = ((actor.system.fatigue?.value || 0) > 0 && !["t", "inf", "cor"].includes(char)) ? -10 : 0;
+    const fatPen = evaluateFatiguePenalty(actor, char).penalty;
     const haemPen = (char === "t" && actor.system.conditions?.haemorrhaging) ? -5 * (Number(actor.system.conditions.haemorrhagingLevel) || 0) : 0;
     const thr = base + mod + fatPen + haemPen;
     const r = await new Roll("1d100").evaluate(); rolls.push(r);
     const res = evalTest(r.total, thr, testOpts(actor, char));
     if (res.success) rows.push(`<li>Тест ${label}${mod >= 0 ? "+" : "−"}${Math.abs(mod)} (${thr}): ${r.total} — <span class="roll-success">устоял</span> (${ops.map(o => OP_LABEL[o.op]).join(", ")} — нет)</li>`);
     else {
-      const lines = await applyOps(actor, ops, rolls);
+      const lines = await applyOps(actor, ops, rolls, { deg: res.deg });
       rows.push(`<li>Тест ${label}${mod >= 0 ? "+" : "−"}${Math.abs(mod)} (${thr}): ${r.total} — <span class="roll-failure">провал</span> → ${lines.join(", ")}</li>`);
     }
   }

@@ -103,13 +103,13 @@
           <header class="shx-ph"><i class="fa-solid fa-shield-halved"></i><span>Броня</span><em>AP по сторонам</em></header>
           <div class="vhx-schem">
             <svg class="vhx-schem-svg" viewBox="0 0 200 260" aria-hidden="true">
-              <defs><linearGradient id="vhxHull" x1="0" x2="1"><stop offset="0" stop-color="#0e3a26"/><stop offset=".5" stop-color="#1d6b47"/><stop offset="1" stop-color="#0e3a26"/></linearGradient></defs>
+              <defs><linearGradient id="vhxHull-{{actor.id}}" x1="0" x2="1"><stop offset="0" stop-color="#0e3a26"/><stop offset=".5" stop-color="#1d6b47"/><stop offset="1" stop-color="#0e3a26"/></linearGradient></defs>
               <path class="side-band front" d="M52 40 H148"/>
               <path class="side-band side" d="M40 60 V200 M160 60 V200"/>
               <path class="side-band rear" d="M52 222 H148"/>
               <rect class="track" x="44" y="54" width="20" height="152" rx="5"/>
               <rect class="track" x="136" y="54" width="20" height="152" rx="5"/>
-              <path class="hull" d="M66 48 L134 48 L142 64 L142 196 L134 214 L66 214 L58 196 L58 64 Z"/>
+              <path class="hull" fill="url(#vhxHull-{{actor.id}})" d="M66 48 L134 48 L142 64 L142 196 L134 214 L66 214 L58 196 L58 64 Z"/>
               <circle class="turret" cx="100" cy="128" r="24"/>
               <path class="barrel" d="M96 104 V58 H104 V104"/>
               <path class="rib" d="M66 168 H134 M66 186 H134"/>

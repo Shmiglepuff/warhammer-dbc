@@ -25,7 +25,9 @@ import {
   createDeterministicNoiseData,
   createDeterministicIrData,
   getDeterministicNoiseOffset,
-  isAudioContextReady
+  isAudioContextReady,
+  getSharedAudioContext,
+  wireAudioContextUnlock
 } from "./audio-dsp.mjs";
 
 const NS = "warhammer-dbc";
@@ -99,21 +101,15 @@ function buildIR(a, opts) {
 function wireUnlockOnce() {
   if (_unlockWired || !globalThis.document) return;
   _unlockWired = true;
-  const unlock = () => {
-    try {
-      if (vol() > 0) ac();
-    } catch { /* ignore */ }
-  };
-  document.addEventListener("pointerdown", unlock, { capture: true, passive: true, once: true });
-  document.addEventListener("keydown", unlock, { capture: true, passive: true, once: true });
+  wireAudioContextUnlock(() => vol() > 0, ac);
 }
 wireUnlockOnce();
 
 function ac() {
-  if (!ctx) {
-    const C = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!C) return null;
-    ctx = new C();
+  const shared = getSharedAudioContext();
+  if (!shared) return null;
+  if (ctx !== shared) {
+    ctx = shared;
     bufs = buildNoiseBuffers(ctx);
 
     // Мастер-шина: мягкая сатурация → тёплый фильтр → предохранительный лимитер →
@@ -158,7 +154,7 @@ function ac() {
     comp.release.value = 0.06;
 
     const master = ctx.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = Math.max(0, Math.min(1, vol() * 0.62));
 
     dry.connect(sat);
     roomSend.connect(roomConv); roomConv.connect(roomWet); roomWet.connect(sat);
@@ -167,7 +163,6 @@ function ac() {
 
     bus = { dry, room: roomSend, hall: hallSend, master };
   }
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
   return ctx;
 }
 
@@ -176,15 +171,34 @@ function makeOut(a, nominalGain, { room = 0.16, hall = 0 } = {}) {
   const g = a.createGain();
   g.gain.value = nominalGain;
   g.connect(bus.dry);
+  let r = null;
+  let h = null;
   if (room > 0) {
-    const r = a.createGain(); r.gain.value = room;
+    r = a.createGain(); r.gain.value = room;
     g.connect(r); r.connect(bus.room);
   }
   if (hall > 0) {
-    const h = a.createGain(); h.gain.value = hall;
+    h = a.createGain(); h.gain.value = hall;
     g.connect(h); h.connect(bus.hall);
   }
+  g._whPending = 0;
+  g._whDisconnect = () => {
+    try { g.disconnect(); r?.disconnect(); h?.disconnect(); } catch { /* ignore */ }
+  };
   return g;
+}
+
+function trackVoiceEnd(src, dst, nodes) {
+  if (dst && typeof dst._whPending === "number") dst._whPending++;
+  src.onended = () => {
+    for (const n of nodes) {
+      try { n?.disconnect?.(); } catch { /* ignore */ }
+    }
+    if (dst && typeof dst._whPending === "number") {
+      dst._whPending = Math.max(0, dst._whPending - 1);
+      if (dst._whPending === 0) dst._whDisconnect?.();
+    }
+  };
 }
 
 // ── Примитивы физического моделирования ──────────────────────────────────────
@@ -202,6 +216,7 @@ function thump(a, dst, { t = 0, f0 = 150, f1 = 55, dur = 0.055, gain = 0.35, att
   g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
   g.gain.setValueAtTime(0, now + dur + 0.004);
   o.connect(g); g.connect(dst);
+  trackVoiceEnd(o, dst, [o, g]);
   o.start(now); o.stop(now + dur + 0.02);
 }
 
@@ -235,13 +250,15 @@ function noiseBurst(a, dst, {
   g.gain.setValueAtTime(0, now + safeDur + 0.005);
 
   src.connect(flt); flt.connect(g);
+  let p = null;
   if (pan && a.createStereoPanner) {
-    const p = a.createStereoPanner();
+    p = a.createStereoPanner();
     p.pan.value = pan;
     g.connect(p); p.connect(dst);
   } else {
     g.connect(dst);
   }
+  trackVoiceEnd(src, dst, [src, flt, g, p]);
   src.start(now, off);
   src.stop(now + safeDur + 0.02);
 }
@@ -276,6 +293,7 @@ function modalStrike(a, dst, {
     g.gain.setValueAtTime(0, now + dur + 0.005);
 
     o.connect(g); g.connect(dst);
+    trackVoiceEnd(o, dst, [o, g]);
     o.start(now); o.stop(now + dur + 0.025);
   }
 }
@@ -302,6 +320,7 @@ function warmTone(a, dst, {
   g.gain.setValueAtTime(0, now + dur + 0.005);
 
   o.connect(flt); flt.connect(g); g.connect(dst);
+  trackVoiceEnd(o, dst, [o, flt, g]);
   o.start(now); o.stop(now + dur + 0.025);
 }
 
@@ -524,7 +543,7 @@ const _last = {};
 /** Звук интерфейса с защитой от частых повторов. */
 export function playUiSfx(name, gain = 1) {
   const now = performance.now();
-  if (now - (_last[name] || 0) < 55) return;
+  if (now - (_last[name] ?? -Infinity) < 55) return;
   _last[name] = now;
   playSfx(name, gain);
 }

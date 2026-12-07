@@ -305,8 +305,8 @@ export class CharGenGearDossierMixin {
   _dossierFaith() {
     if (!this._faithEligible()) return "";
     const S = this.S;
-    const prayers = (this._faithOptions?.get("Молитва Воодушевления") || []).filter(o => S.prayers.includes(o.id));
-    const miracle = (this._faithOptions?.get("Чудо Веры") || []).find(o => o.id === S.miracle);
+    const prayers = (this._cachedPrayerOptions?.() || this._faithOptions?.get("Молитва Воодушевления:all") || this._faithOptions?.get("Молитва Воодушевления") || []).filter(o => S.prayers.includes(o.id));
+    const miracle = (this._cachedMiracleOptions?.() || this._faithOptions?.get("Чудо Веры:c1") || this._faithOptions?.get("Чудо Веры") || []).find(o => o.id === S.miracle);
     return `<h5>Вера <em>${esc(imperialFaithByKey(S.faith)?.name || "традиция не выбрана")}</em></h5>
       <div class="cg-traits">${prayers.map(o => `<span class="cg-trait" data-tooltip="${esc(o.benefit)}"><i class="fa-solid fa-book-open"></i> ${esc(o.name)}</span>`).join("")}
       ${miracle ? `<span class="cg-trait" data-tooltip="${esc(miracle.benefit)}"><i class="fa-solid fa-sun"></i> ${esc(miracle.name)}</span>` : ""}</div>

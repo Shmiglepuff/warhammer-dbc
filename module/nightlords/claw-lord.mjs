@@ -119,25 +119,33 @@ async function preyFell(actor, feared = false) {
   say(actor, feared ? "Добыча пала в Страхе" : "Добыча пала",
     `<b>${esc(st.prey.name)}</b> повержен. Рейтинг Страха ${esc(actor.name)} до конца битвы <b>+1 (до макс. Fear 2)</b>, Ужас сцены <b>+1</b>.${restored > 0 ? ` Восстановлено Приказов: <b>+${restored}</b> (до макс. ${max}).` : " Запас Приказов полон."}`);
 }
+const _giveBusy = new WeakSet();
+
 async function give(actor, key, spend) {
   const o = (spend ? SPENDS : ORDERS).find(x => x.key === key); if (!o) return;
-  const st = clawState(actor), r = eliteRes(actor, "Повелитель Когтя"), have = resValue(actor, r), cost = o.cost ?? 1;
-  if (have < cost) return ui.notifications.warn(`Не хватает Приказов (${have}/${cost}).`);
-  if (o.once && st[o.key]) return ui.notifications.warn(`«${o.name}» — раз за бой.`);
-  const n = givenNow(st);
-  if (!spend && n >= 2) return ui.notifications.warn("За Раунд — не больше двух Приказов.");
-  if (o.fate) {
-    const fate = Number(actor.system?.fate?.value) || 0;
-    if (fate < o.fate) return ui.notifications.warn("Нужно Очко Бесчестия.");
-    await actor.update({ "system.fate.value": fate - o.fate });
+  if (_giveBusy.has(actor)) return;
+  _giveBusy.add(actor);
+  try {
+    const st = clawState(actor), r = eliteRes(actor, "Повелитель Когтя"), have = resValue(actor, r), cost = o.cost ?? 1;
+    if (have < cost) return ui.notifications.warn(`Не хватает Приказов (${have}/${cost}).`);
+    if (o.once && st[o.key]) return ui.notifications.warn(`«${o.name}» — раз за бой.`);
+    const n = givenNow(st);
+    if (!spend && n >= 2) return ui.notifications.warn("За Раунд — не больше двух Приказов.");
+    if (o.fate) {
+      const fate = Number(actor.system?.fate?.value) || 0;
+      if (fate < o.fate) return ui.notifications.warn("Нужно Очко Бесчестия.");
+      await actor.update({ "system.fate.value": fate - o.fate });
+    }
+    if (!spend) { st.rnd = roundKey(); st.given = n + 1; }
+    if (o.once) st[o.key] = true;
+    await save(actor, st);
+    await setRes(actor, r, have - cost);
+    const act = spend ? "трата вне лимита" : n === 0 ? "свободное действие" : "полудействие";
+    const orderTitle = spend ? o.name : `Приказ: «${o.name}»`;
+    say(actor, orderTitle, `${o.text}<br><small>Приказов −${cost}${o.fate ? ", Очко Бесчестия −1" : ""} · ${act}. Действует на Астартес в Командном Присутствии в момент отдачи.</small>`);
+  } finally {
+    _giveBusy.delete(actor);
   }
-  if (!spend) { st.rnd = roundKey(); st.given = n + 1; }
-  if (o.once) st[o.key] = true;
-  await save(actor, st);
-  await setRes(actor, r, have - cost);
-  const act = spend ? "трата вне лимита" : n === 0 ? "свободное действие" : "полудействие";
-  const orderTitle = spend ? o.name : `Приказ: «${o.name}»`;
-  say(actor, orderTitle, `${o.text}<br><small>Приказов −${cost}${o.fate ? ", Очко Бесчестия −1" : ""} · ${act}. Действует на Астартес в Командном Присутствии в момент отдачи.</small>`);
 }
 
 export function wireClaw(root, actor, on) {

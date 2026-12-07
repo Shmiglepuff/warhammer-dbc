@@ -18,6 +18,7 @@
 import { evalTest, testOpts, testNotes } from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { applyDamageToActor } from "./damage.mjs";
+import { markDead } from "./crit-fx.mjs";
 import { tickVehicleFire } from "./vehicle.mjs";
 import { getCommandModifiers, onCommandTurnStart } from "./command.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
@@ -35,7 +36,7 @@ import {
   resolveRegenerationTick,
   actorHasUndying
 } from "../automation/combat/turn-automation.mjs";
-import { getSetting, postChatCard } from "../automation/core/utils.mjs";
+import { getSetting, getAutoFlag, postChatCard } from "../automation/core/utils.mjs";
 
 const SETTING = "turnEffects";
 
@@ -72,7 +73,9 @@ async function quickTest(actor, charKey, mod = 0) {
   const total = actor.system.characteristics?.[charKey]?.total ?? 0;
   // Усталость −10 кроме T/Inf/Cor; Tireless / Mental Fortitude / Feast of Fear / Stuff of Nightmares (стр. 43, 67).
   const fat   = evaluateFatiguePenalty(actor, charKey).penalty;
-  const haem  = charKey === "t" ? -5 * (Number(actor.system.conditions?.haemorrhagingLevel) || 0) : 0;
+  const haem  = (charKey === "t" && actor.system.conditions?.haemorrhaging)
+    ? -5 * (Number(actor.system.conditions?.haemorrhagingLevel) || 0)
+    : 0;
   const thr   = total + mod + fat + haem;
   const roll  = await new Roll("1d100").evaluate();
   const r     = evalTest(roll.total, thr, testOpts(actor, charKey));
@@ -128,10 +131,12 @@ export async function endOfTurn(actor) {
     }
   }
 
-  // Счётчики раундов
+  // Счётчики раундов (0 = постоянное/без счётчика — не снимаем автоматически)
   for (const [flag, field, label] of [["stunned", "stunnedRounds", "Оглушение"], ["blinded", "blindedRounds", "Ослепление"]]) {
     if (!c[flag]) continue;
-    const left = (Number(c[field]) || 0) - 1;
+    const curLeft = Number(c[field]) || 0;
+    if (curLeft <= 0) continue;
+    const left = curLeft - 1;
     if (left <= 0) {
       upd[`system.conditions.${flag}`] = false;
       upd[`system.conditions.${field}`] = 0;
@@ -143,9 +148,11 @@ export async function endOfTurn(actor) {
   }
   if (Object.keys(upd).length) await actor.update(upd);
 
-  // Горение (стр. 43): урон игнорирует броню
+  // Горение (стр. 43): урон игнорирует броню (учитывает особую формулу Flame, напр. 2d10)
   if (c.burning) {
-    const roll = await new Roll("1d10").evaluate(); rolls.push(roll);
+    const rawBurnF = String(actor.getFlag?.("warhammer-dbc", "burningFormula") || "").trim();
+    const burnFormula = /^\d{1,2}d\d{1,2}(?:\s*[+-]\s*\d{1,3})?$/i.test(rawBurnF) ? rawBurnF : "1d10";
+    const roll = await new Roll(burnFormula).evaluate(); rolls.push(roll);
     const tb   = actor.system.absorption?.toughnessBonus ?? actor.system.characteristics?.t?.bonus ?? 0;
     const dmgRes = await applyDamageToActor(actor, {
       rawDamage: roll.total, penetration: 999, damageType: "energy", hitLocation: "Торс",
@@ -338,15 +345,25 @@ export function registerTurnEffects() {
   });
 
   Hooks.on("combatTurnChange", async (combat, prior, current) => {
+    const pr = Number(prior?.round ?? 0), cr = Number(current?.round ?? 0);
+    const pt = Number(prior?.turn ?? -1), ct = Number(current?.turn ?? -1);
+    const isForward = cr > pr || (cr === pr && ct > pt);
+    if (!isForward) return;
+
     const turnFxOn = game.settings.get("warhammer-dbc", SETTING);
     const autoTurnOn = Boolean(getSetting("enableTurnAutomation", true));
     if (!turnFxOn && !autoTurnOn) return;
     if (game.users.activeGM?.id !== game.user.id) return;
     try {
-      const isUndyingEligible = (cb) => autoTurnOn && cb?.actor
-        && !["vehicle", "ship", "horde"].includes(cb.actor.type)
-        && actorHasUndying(cb.actor);
-      // Побеждённые и мёртвые (значок «Мёртв») — без эффектов хода (кроме существ с чертой Undying).
+      const isUndyingEligible = (cb) => {
+        if (!autoTurnOn || !cb?.actor || ["vehicle", "ship", "horde"].includes(cb.actor.type)) return false;
+        if (!actorHasUndying(cb.actor)) return false;
+        // Если обратный отсчёт Undying уже истёк (0), существо окончательно погибло и больше не тикает.
+        const stored = getAutoFlag(cb.actor, "undyingRounds");
+        if (stored !== undefined && stored !== null && Number(stored) <= 0) return false;
+        return true;
+      };
+      // Побеждённые и мёртвые (значок «Мёртв») — без эффектов хода (кроме существ с активным Undying).
       const live = (cb) => cb && cb.actor
         && cb.actor.type !== "vehicle" && cb.actor.type !== "ship"
         && ((!cb.defeated && !cb.actor.statuses?.has?.("dead")) || isUndyingEligible(cb));
@@ -361,6 +378,9 @@ export function registerTurnEffects() {
         const undying = (autoTurnOn && isCharLike)
           ? await resolveUndyingStatus(prevC.actor, { round: combat.round, combatant: prevC })
           : null;
+        if (undying?.expired) {
+          await markDead(prevC.actor);
+        }
         if ((stuffEnd?.triggered && stuffEnd.note) || (undying?.triggered && undying.note)) {
           const lines = [];
           const rolls = [];

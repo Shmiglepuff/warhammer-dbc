@@ -22,6 +22,16 @@ function _sstate(item) {
     : { sys: item.system,             p: "system." };
 }
 
+/** Патч выключения/перегрузки: для щитов с особым рейтингом (isSpecialRating) не затираем currentRating в 0. */
+function _deactivatePatch(p, sys, status = "inactive") {
+  const patch = {
+    [p + "status"]:   status,
+    [p + "equipped"]: false
+  };
+  if (!sys?.isSpecialRating) patch[p + "currentRating"] = 0;
+  return patch;
+}
+
 // ── Вкл/выкл щит ─────────────────────────────────────────────────────────────
 
 export async function _toggleShield(actor, item) {
@@ -30,11 +40,7 @@ export async function _toggleShield(actor, item) {
 
   // Перегружен/повреждён — только выключить
   if (status === "overloaded" || status === "damaged") {
-    await item.update({
-      [p + "status"]:        "inactive",
-      [p + "equipped"]:      false,
-      [p + "currentRating"]: 0
-    });
+    await item.update(_deactivatePatch(p, sys, "inactive"));
     await _shieldChatMsg(actor, item,
       `${rollIcon("shield","#ff6b6b")}Щит деактивирован`,
       `${esc(item.name)} выключен вручную.`,
@@ -45,11 +51,7 @@ export async function _toggleShield(actor, item) {
 
   if (status === "active") {
     // Выключить
-    await item.update({
-      [p + "status"]:        "inactive",
-      [p + "equipped"]:      false,
-      [p + "currentRating"]: 0
-    });
+    await item.update(_deactivatePatch(p, sys, "inactive"));
     await _shieldChatMsg(actor, item,
       `${rollIcon("shield","#ff6b6b")}Щит деактивирован`,
       `${esc(item.name)} выключен.`,
@@ -59,15 +61,18 @@ export async function _toggleShield(actor, item) {
     // Включить. Рейтинг щита ФИКСИРОВАН (это верхняя граница диапазона «1–X»,
     // а не результат броска) — стр. 240. Бросок d100 делается только при
     // получении попадания (_rollShieldActivation), а не при активации.
-    let rating = sys.currentRating || 0;
+    let rating = Number(sys.currentRating) || 0;
 
     if (!sys.isSpecialRating) {
       const max = sys.ratingMax || 35;
       // Рейтинг не может быть > 99 (с перегрузкой) или > 90 (без)
       const cap = (sys.overloadThreshold > 0) ? 99 : 90;
       rating = Math.min(max, cap);
+    } else if (rating <= 0 && (Number(sys.ratingMax) || 0) > 0) {
+      // Фолбэк для старых предметов, у которых особый рейтинг ранее обнулился
+      rating = Number(sys.ratingMax);
     }
-    // Особый рейтинг (Мерцающие Робы 1–PR×9 и т.п.) — берём как есть из currentRating.
+    // Особый рейтинг (Мерцающие Робы 1–PR×9 и т.п.) — сохраняется между включениями.
 
     // Правило одной природы: одновременно активен только один щит каждой
     // природы. Включение второго перегружаемого не-дефлекторного щита той же
@@ -76,11 +81,7 @@ export async function _toggleShield(actor, item) {
     // перегрузку не вызывают: прежний просто выключается.
     const conflict = await _enforceSingleShieldPerNature(actor, item, sys);
     if (conflict.selfOverload) {
-      await item.update({
-        [p + "status"]:        "overloaded",
-        [p + "equipped"]:      false,
-        [p + "currentRating"]: 0
-      });
+      await item.update(_deactivatePatch(p, sys, "overloaded"));
       await _shieldChatMsg(actor, item,
         `${rollIcon("warn","#ffb84d")}Взаимная перегрузка`,
         `${esc(item.name)} перегрузился при попытке активировать второй ${_shieldNatureLabel(sys.shieldNature).toLowerCase()} щит той же природы — оба требуют обслуживания.`,
@@ -96,7 +97,10 @@ export async function _toggleShield(actor, item) {
         "shield-msg-active"
       );
     } else {
-      const effOv = applyShieldOverloadQuality(sys.overloadThreshold || 0, item.system.quality || "common");
+      const effOv = applyShieldOverloadQuality(
+        sys.overloadThreshold || 0,
+        item.type === "forcefield" ? (item.system.quality || "common") : "common"
+      );
       await _shieldChatMsg(actor, item,
         `${rollIcon("shield","#4dffa6")}Щит активирован`,
         `${esc(item.name)} — рейтинг <b>1–${rating}</b>${effOv > 0
@@ -114,20 +118,24 @@ export async function _toggleShield(actor, item) {
   }
 }
 
-// Разруливает уже активные щиты той же природы при включении нового (стр. 240).
-// Дефлектор с любой из сторон конфликта сосуществует — перегрузки нет. Между
-// двумя перегружаемыми не-дефлекторными щитами одной природы — взаимная
-// перегрузка (оба выбывают, включая новый → возвращаем selfOverload). Прочие
-// конфликтующие щиты (неперегружаемые не-дефлекторы) просто выключаются.
-// Не-выключаемые источники (импланты/трейты/техночудеса) сюда не попадают.
+// Разруливает уже активные щиты той же природы при включении нового (стр. 240),
+// включая установленные импланты со встроенным щитом.
+// Дефлектор с любой из сторон конфликта сосуществует без перегрузки (прежний
+// просто выключается). Между двумя перегружаемыми не-дефлекторными щитами
+// одной природы — взаимная перегрузка (оба выбывают, включая новый → selfOverload).
 async function _enforceSingleShieldPerNature(actor, newItem, newSys) {
   const nature = newSys.shieldNature || "technological";
-  const others = actor.items.contents.filter(i =>
-    i.id !== newItem.id &&
-    i.type === "forcefield" &&
-    (i.system.status === "active") &&
-    (i.system.shieldNature || "technological") === nature
-  );
+  const others = (actor.items?.contents ?? []).filter(i => {
+    if (i.id === newItem.id) return false;
+    if (i.type === "forcefield") {
+      return i.system?.status === "active" && (i.system.shieldNature || "technological") === nature;
+    }
+    if (i.type === "implant" && i.getFlag?.("warhammer-dbc", "installed")) {
+      const sh = i.system?.shield;
+      return sh?.status === "active" && (sh.shieldNature || "technological") === nature;
+    }
+    return false;
+  });
   if (!others.length) return { selfOverload: false };
 
   const newDeflector = newSys.shieldType === "deflector";
@@ -135,16 +143,16 @@ async function _enforceSingleShieldPerNature(actor, newItem, newSys) {
   let selfOverload = false;
 
   for (const other of others) {
-    const os = other.system;
+    const { sys: os, p: op } = _sstate(other);
     const otherDeflector = os.shieldType === "deflector";
     const otherOverloads = (os.overloadThreshold || 0) > 0;
     // Дефлектор с любой стороны: не вызывает перегрузки, но по стр. 240 активным
     // остаётся только один щит каждой природы — прежний просто выключается.
     if (newDeflector || otherDeflector) {
-      await other.update({ "system.status": "inactive", "system.equipped": false, "system.currentRating": 0 });
+      await other.update(_deactivatePatch(op, os, "inactive"));
       await _shieldChatMsg(actor, other,
         `${rollIcon("shield","#ff6b6b")}Щит выключен`,
-        `${other.name} выключен без перегрузки (Дефлектор): активен только один ${_shieldNatureLabel(nature).toLowerCase()} щит.`,
+        `${esc(other.name)} выключен без перегрузки (Дефлектор): активен только один ${_shieldNatureLabel(nature).toLowerCase()} щит.`,
         "shield-msg-off"
       );
       continue;
@@ -153,18 +161,18 @@ async function _enforceSingleShieldPerNature(actor, newItem, newSys) {
     if (newOverloads && otherOverloads) {
       // Взаимная перегрузка: гаснут оба.
       selfOverload = true;
-      await other.update({ "system.status": "overloaded", "system.equipped": false, "system.currentRating": 0 });
+      await other.update(_deactivatePatch(op, os, "overloaded"));
       await _shieldChatMsg(actor, other,
         `${rollIcon("warn","#ffb84d")}Взаимная перегрузка`,
-        `${other.name} перегружен: активирован второй ${_shieldNatureLabel(nature).toLowerCase()} щит той же природы.`,
+        `${esc(other.name)} перегружен: активирован второй ${_shieldNatureLabel(nature).toLowerCase()} щит той же природы.`,
         "shield-msg-overload"
       );
     } else {
       // Хотя бы один неперегружаемый — прежний просто выключается.
-      await other.update({ "system.status": "inactive", "system.equipped": false, "system.currentRating": 0 });
+      await other.update(_deactivatePatch(op, os, "inactive"));
       await _shieldChatMsg(actor, other,
         `${rollIcon("shield","#ff6b6b")}Щит выключен`,
-        `${other.name} выключен: одновременно активен только один ${_shieldNatureLabel(nature).toLowerCase()} щит.`,
+        `${esc(other.name)} выключен: одновременно активен только один ${_shieldNatureLabel(nature).toLowerCase()} щит.`,
         "shield-msg-off"
       );
     }
@@ -209,11 +217,7 @@ export async function _rollShieldActivation(actor, item) {
                 но результат попал в рейтинг перегрузки (≤ ${threshold}).
                 Щит отключён, требует обслуживания перед повторной активацией.`;
     msgCss   = "shield-msg-overload";
-    await item.update({
-      [p + "status"]:        "overloaded",
-      [p + "equipped"]:      false,
-      [p + "currentRating"]: 0
-    });
+    await item.update(_deactivatePatch(p, sys, "overloaded"));
 
   } else if (absorbed) {
     msgTitle = `${rollIcon("shield","#4dffa6")}Щит поглотил удар!`;
@@ -254,12 +258,8 @@ export async function _rollShieldActivation(actor, item) {
 // ── Ремонт щита ───────────────────────────────────────────────────────────────
 
 export async function _repairShield(actor, item) {
-  const { p } = _sstate(item);
-  await item.update({
-    [p + "status"]:        "inactive",
-    [p + "equipped"]:      false,
-    [p + "currentRating"]: 0
-  });
+  const { sys, p } = _sstate(item);
+  await item.update(_deactivatePatch(p, sys, "inactive"));
   await _shieldChatMsg(actor, item,
     `${rollIcon("wrench","#6fe6ff")}Щит отремонтирован`,
     `${esc(item.name)} восстановлен и готов к активации.`,

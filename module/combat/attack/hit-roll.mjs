@@ -54,6 +54,18 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
   const hit      = test.success;
   const twinBoth = !!twinRoll && hit && evalTest(twinRoll.total, threshold, tOpts).success;
 
+  const effBaseAmmo = (() => {
+    switch (rofMode) {
+      case "single":      return 1;
+      case "semi":
+      case "wideSemi":    return effRofSemi || 1;
+      case "full":
+      case "wideFull":    return effRofFull || 1;
+      case "suppression": return Math.max(effRofSemi || 0, effRofFull || 0) || 1;
+      default:            return _getAmmoSpent(item, rofMode);
+    }
+  })();
+
   // ── Заклинивание (стр. 35): Критический Провал стрелкового оружия ──────────
   // Надёжность 0 → 96+, Ненадёжное 91+, Очень ненадёжное 81+, Надёжное — 100,
   // Очень надёжное — никогда. Спрей клинит по кубу урона, а не по d100.
@@ -63,7 +75,7 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
   if (jammed) {
     const overheat = wProps.some(p => p.key === "overheats");
     // Клин портит 2×RoF боеприпасов в магазине (стр. 35); при Перегреве клина нет.
-    const rofN    = rofMode === "single" ? 1 : (_getAmmoSpent(item, rofMode) || 1);
+    const rofN    = rofMode === "single" ? 1 : (effBaseAmmo || 1);
     const spoiled = overheat ? 0 : Math.min(sys.magazineCur || 0, 2 * rofN);
     if (spoiled > 0 && !opts.skipAmmo) {
       await item.update({ "system.magazineCur": (sys.magazineCur || 0) - spoiled });
@@ -71,6 +83,9 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
     const jamText = overheat
       ? `Перегрев! Вместо Клина оружие бьёт по стрелку — попадание собственным профилем в руку, что его держит (случайную, если держал двумя).`
       : `Оружие заклинило! Нужен Расклин (полное действие, Tech-Use+0 или Trade(Weaponsmith)+0).`;
+    const targetDocs = [...(game.user?.targets ?? [])].map(t => t.document).filter(Boolean);
+    const attackerTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";
+    const { forcedRoll, ...storedOpts } = opts;
     const jamData = applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `
@@ -88,7 +103,25 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
       rolls: twinRoll ? [roll, twinRoll] : [roll],
       sound: CONFIG.sounds.dice
     }, rollMode);
+    jamData.flags = foundry.utils.mergeObject(jamData.flags || {}, {
+      "warhammer-dbc": {
+        attack: {
+          actorId: actor.id, actorUuid: actor.uuid || "", tokenUuid: attackerTokenUuid,
+          itemId: item.id, charKey, threshold, rofMode, aimTarget: aimTarget ?? null, opts: storedOpts
+        },
+        targets: targetDocs.map(t => t.uuid)
+      }
+    });
     await ChatMessage.create(jamData);
+    if (!opts.forcedRoll && !opts.skipAP) {
+      try {
+        const { spendAP, actionCostForRof } = await import("../auto-combat.mjs");
+        const cost = actionCostForRof(rofMode, { isSwift: !!opts.isSwift, isLightning: !!opts.isLightning });
+        if (cost > 0) await spendAP(actor, cost);
+      } catch (e) {
+        console.warn("warhammer-dbc | jam spendAP:", e);
+      }
+    }
     return { jammed: true };
   }
 
@@ -197,10 +230,12 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
       : ((hitsCount > 1 && i >= 2) ? "Торс" : hitLocLabel);
   };
 
-  // Тратим патроны (оружие без магазина 0/0 патроны не тратит)
+  // Тратим патроны (оружие без магазина 0/0 патроны не тратит).
+  // Шторм (X) умножает расход только на очередях, не на одиночных выстрелах (стр. 170).
   let ammoWarning = "";
   if (!isMelee && !isThrown && rofMode !== "melee" && hasMag) {
-    ammoSpent = _getAmmoSpent(item, rofMode) * (wp.ammoMult || 1) * (maximalOn ? 2 : 1);
+    const stormAmmoMult = (wp.storm && isBurstRof) ? (wp.stormRating || 2) : 1;
+    ammoSpent = effBaseAmmo * (wp.ammoMult || 1) * stormAmmoMult * (maximalOn ? 2 : 1);
     // При перебросе/+10 за Очко Судьбы это тот же выстрел — патроны не тратятся повторно.
     if (ammoSpent > 0 && !opts.skipAmmo) {
       const curMag = sys.magazineCur || 0;

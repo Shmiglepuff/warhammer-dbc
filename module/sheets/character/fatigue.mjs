@@ -5,6 +5,47 @@ import { CONDITIONS_DEF } from "../sheet-helpers.mjs";
 import { Dialog } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
 
+// Двусторонняя синхронизация system.fatigue.value ↔ system.conditions.fatigued / fatiguedLevel.
+let _fatigueSyncInstalled = false;
+function installFatigueSyncHook() {
+  if (_fatigueSyncInstalled || typeof globalThis.Hooks?.on !== "function") return;
+  _fatigueSyncInstalled = true;
+  globalThis.Hooks.on("preUpdateActor", (actor, change) => {
+    if (actor?.type !== "character") return;
+    const fu = globalThis.foundry?.utils;
+    if (!fu) return;
+    const hasFat  = fu.hasProperty(change, "system.fatigue.value");
+    const hasCond = fu.hasProperty(change, "system.conditions.fatigued");
+    const hasLvl  = fu.hasProperty(change, "system.conditions.fatiguedLevel");
+    if (!hasFat && !hasCond && !hasLvl) return;
+
+    const curFat  = Math.max(0, Number(actor.system?.fatigue?.value) || 0);
+    const curCond = Boolean(actor.system?.conditions?.fatigued);
+    const curLvl  = Math.max(0, Number(actor.system?.conditions?.fatiguedLevel) || 0);
+
+    const nextFat  = hasFat  ? Math.max(0, Number(fu.getProperty(change, "system.fatigue.value")) || 0) : curFat;
+    const nextCond = hasCond ? Boolean(fu.getProperty(change, "system.conditions.fatigued")) : curCond;
+    const nextLvl  = hasLvl  ? Math.max(0, Number(fu.getProperty(change, "system.conditions.fatiguedLevel")) || 0) : curLvl;
+
+    const fatChanged  = hasFat  && nextFat  !== curFat;
+    const condChanged = hasCond && nextCond !== curCond;
+    const lvlChanged  = hasLvl  && nextLvl  !== curLvl;
+
+    if (fatChanged || (hasFat && !condChanged && !lvlChanged)) {
+      fu.setProperty(change, "system.conditions.fatigued", nextFat > 0);
+      fu.setProperty(change, "system.conditions.fatiguedLevel", nextFat);
+    } else if (condChanged) {
+      const synced = nextCond ? Math.max(1, lvlChanged ? nextLvl : (curLvl || curFat || 1)) : 0;
+      fu.setProperty(change, "system.fatigue.value", synced);
+      fu.setProperty(change, "system.conditions.fatiguedLevel", synced);
+    } else if (lvlChanged) {
+      fu.setProperty(change, "system.fatigue.value", nextLvl);
+      fu.setProperty(change, "system.conditions.fatigued", nextLvl > 0);
+    }
+  });
+}
+installFatigueSyncHook();
+
 export class FatigueMixin {
   async _addFatigue(amount = 1) {
     const system   = this.actor.system;
@@ -15,7 +56,9 @@ export class FatigueMixin {
     const newVal   = current + amount;
 
     const updates = {
-      "system.fatigue.value": newVal
+      "system.fatigue.value": newVal,
+      "system.conditions.fatigued": newVal > 0,
+      "system.conditions.fatiguedLevel": Math.max(0, newVal)
     };
 
     if (threshold > 0 && newVal >= threshold) {
@@ -66,7 +109,9 @@ export class FatigueMixin {
     }
 
     const updates = {
-      "system.fatigue.value": newVal
+      "system.fatigue.value": newVal,
+      "system.conditions.fatigued": newVal > 0,
+      "system.conditions.fatiguedLevel": Math.max(0, newVal)
     };
 
     if (system.conditions?.unconscious && newVal < threshold) {
@@ -102,8 +147,10 @@ export class FatigueMixin {
     const wb      = this.actor.system.characteristics?.wp?.bonus ?? 0;
 
     await this.actor.update({
-      "system.fatigue.value":          0,
-      "system.conditions.unconscious": false
+      "system.fatigue.value":            0,
+      "system.conditions.fatigued":      false,
+      "system.conditions.fatiguedLevel": 0,
+      "system.conditions.unconscious":   false
     });
 
     const rollMode = chatMode();
@@ -151,7 +198,19 @@ export class FatigueMixin {
             const updates = {};
             html.find(".add-cond-cb:checked").each((_, cb) => {
               const key = cb.dataset.condition;
+              const def = CONDITIONS_DEF[key];
               updates[`system.conditions.${key}`] = true;
+              if (def?.hasLevel && def.levelField) {
+                const cur = Number(this.actor.system.conditions?.[def.levelField]) || 0;
+                const nextLvl = Math.max(1, cur);
+                updates[`system.conditions.${def.levelField}`] = nextLvl;
+                if (key === "fatigued") {
+                  const curFat = Number(this.actor.system.fatigue?.value) || 0;
+                  const synced = Math.max(nextLvl, curFat);
+                  updates["system.fatigue.value"] = synced;
+                  updates[`system.conditions.${def.levelField}`] = synced;
+                }
+              }
             });
             if (Object.keys(updates).length > 0) {
               await this.actor.update(updates);

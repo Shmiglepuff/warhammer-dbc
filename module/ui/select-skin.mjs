@@ -139,6 +139,29 @@ function syncThemeTokens(popup, select) {
   }
 }
 
+function isOptionDisabled(opt) {
+  if (!opt) return true;
+  if (opt.disabled) return true;
+  const parent = opt.parentElement;
+  if (parent && parent.tagName === "OPTGROUP" && parent.disabled) return true;
+  try {
+    if (typeof opt.matches === "function" && opt.matches(":disabled")) return true;
+  } catch { /* ignore */ }
+  return false;
+}
+
+function resolvePopupHost(select) {
+  try {
+    const modal = select?.closest?.("dialog:modal");
+    if (modal && modal.isConnected) return modal;
+  } catch { /* fallback if :modal unsupported */ }
+  try {
+    const openDialog = select?.closest?.("dialog[open]");
+    if (openDialog && openDialog.isConnected) return openDialog;
+  } catch { /* ignore */ }
+  return document.body;
+}
+
 function buildOptionsDOM(popup, select) {
   popup.innerHTML = "";
   _items = [];
@@ -147,16 +170,20 @@ function buildOptionsDOM(popup, select) {
 
   const addOption = (opt, indented = false) => {
     if (opt.hidden) return;
+    const disabled = isOptionDisabled(opt);
+    const itemIdx = _items.length;
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.id = `wh-sel-opt-${itemIdx}`;
     btn.className = "wh-sel-opt";
     if (indented) btn.classList.add("is-grouped");
-    if (opt.disabled) btn.classList.add("is-disabled");
+    if (disabled) btn.classList.add("is-disabled");
     if (opt.value === "") btn.classList.add("is-empty");
     if (opt.selected) btn.classList.add("is-selected");
-    btn.disabled = !!opt.disabled;
+    btn.disabled = disabled;
     btn.setAttribute("role", "option");
     btn.setAttribute("aria-selected", opt.selected ? "true" : "false");
+    if (disabled) btn.setAttribute("aria-disabled", "true");
     btn.dataset.optIndex = String(opt.index);
 
     const mark = document.createElement("span");
@@ -170,9 +197,8 @@ function buildOptionsDOM(popup, select) {
 
     btn.append(mark, label);
 
-    const itemIdx = _items.length;
     btn.addEventListener("pointerenter", () => {
-      if (!opt.disabled) setActiveItem(itemIdx, false);
+      if (!isOptionDisabled(opt)) setActiveItem(itemIdx, false);
     });
     btn.addEventListener("mousedown", (ev) => {
       ev.preventDefault();
@@ -181,7 +207,7 @@ function buildOptionsDOM(popup, select) {
     btn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      if (opt.disabled) return;
+      if (isOptionDisabled(opt)) return;
       commitOption(opt.index);
     });
 
@@ -194,6 +220,7 @@ function buildOptionsDOM(popup, select) {
       if (child.hidden) continue;
       const grp = document.createElement("div");
       grp.className = "wh-sel-group";
+      if (child.disabled) grp.classList.add("is-disabled");
       grp.setAttribute("role", "presentation");
       grp.textContent = child.label || "";
       list.append(grp);
@@ -211,6 +238,7 @@ function buildOptionsDOM(popup, select) {
 function setActiveItem(idx, scroll = true) {
   if (!_items.length) {
     _focusIdx = -1;
+    _activeSelect?.removeAttribute?.("aria-activedescendant");
     return;
   }
   const bounded = Math.max(0, Math.min(_items.length - 1, idx));
@@ -218,6 +246,9 @@ function setActiveItem(idx, scroll = true) {
     _items[i].btn.classList.toggle("is-active", i === bounded);
   }
   _focusIdx = bounded;
+  if (_activeSelect && _items[bounded]?.btn?.id) {
+    _activeSelect.setAttribute("aria-activedescendant", _items[bounded].btn.id);
+  }
   if (scroll) {
     _items[bounded].btn.scrollIntoView({ block: "nearest" });
   }
@@ -228,7 +259,7 @@ function findNextEnabled(start, delta) {
   let i = start;
   for (let steps = 0; steps < _items.length; steps++) {
     i = (i + delta + _items.length) % _items.length;
-    if (!_items[i].opt.disabled) return i;
+    if (!isOptionDisabled(_items[i].opt)) return i;
   }
   return -1;
 }
@@ -261,7 +292,7 @@ function positionPopup(popup, select) {
 
   let top = openUp
     ? Math.max(margin, rect.top - pRect.height - gap)
-    : Math.min(vh - margin - pRect.height, rect.bottom + gap);
+    : Math.max(margin, Math.min(vh - margin - pRect.height, rect.bottom + gap));
 
   popup.style.left = `${Math.round(left)}px`;
   popup.style.top = `${Math.round(top)}px`;
@@ -273,6 +304,8 @@ export function closeSelectPopup({ restoreFocus = false } = {}) {
   if (_activeSelect) {
     _activeSelect.classList.remove("wh-sel-open");
     _activeSelect.removeAttribute("aria-expanded");
+    _activeSelect.removeAttribute("aria-controls");
+    _activeSelect.removeAttribute("aria-activedescendant");
   }
   _activeSelect = null;
   _items = [];
@@ -285,6 +318,9 @@ export function closeSelectPopup({ restoreFocus = false } = {}) {
     } catch { /* ignore */ }
     _popup.classList.remove("is-open", "is-above");
     _popup.style.display = "none";
+    if (document.body && _popup.parentNode && _popup.parentNode !== document.body) {
+      document.body.append(_popup);
+    }
   }
   if (restoreFocus && prev?.isConnected) {
     try { prev.focus({ preventScroll: true }); } catch { /* ignore */ }
@@ -300,10 +336,9 @@ function commitOption(optIndex) {
   const opt = select.options?.[optIndex];
   const prevValue = select.value;
   const prevIdx = select.selectedIndex;
-  if (opt && !opt.disabled) {
+  if (opt && !isOptionDisabled(opt)) {
     select.selectedIndex = optIndex;
     opt.selected = true;
-    select.value = opt.value;
   }
   closeSelectPopup({ restoreFocus: true });
   if (select.value !== prevValue || select.selectedIndex !== prevIdx) {
@@ -312,33 +347,46 @@ function commitOption(optIndex) {
   }
 }
 
-function ensurePopup() {
-  if (_popup && _popup.isConnected) return _popup;
-  const el = document.createElement("div");
-  el.id = "wh-select-popup";
-  el.className = "wh-sel-popup";
-  el.setAttribute("role", "listbox");
-  el.style.display = "none";
-  if ("popover" in HTMLElement.prototype) {
-    el.setAttribute("popover", "manual");
+function ensurePopup(host = document.body) {
+  const targetHost = host && host.isConnected ? host : document.body;
+  if (!_popup) {
+    const el = document.createElement("div");
+    el.id = "wh-select-popup";
+    el.className = "wh-sel-popup";
+    el.setAttribute("role", "listbox");
+    el.style.display = "none";
+    if ("popover" in HTMLElement.prototype) {
+      el.setAttribute("popover", "manual");
+    }
+    _popup = el;
   }
-  document.body.append(el);
-  _popup = el;
-  return el;
+  if (_popup.parentNode !== targetHost) {
+    try {
+      if (typeof _popup.hidePopover === "function" && _popup.matches(":popover-open")) {
+        _popup.hidePopover();
+      }
+    } catch { /* ignore */ }
+    targetHost.append(_popup);
+  }
+  return _popup;
 }
 
 export function openSelectPopup(select) {
-  if (!isSkinnedSelect(select)) return false;
+  if (!isSkinnedSelect(select) || !select.isConnected) return false;
   if (_activeSelect === select && _popup?.classList.contains("is-open")) {
     closeSelectPopup({ restoreFocus: true });
     return true;
   }
   closeSelectPopup();
 
-  const popup = ensurePopup();
+  // Монтируем меню внутри ближайшего открытого modal <dialog> (top-layer!),
+  // иначе модальная инертность блокирует клики по выпадающему списку в DialogV2.
+  const host = resolvePopupHost(select);
+  const popup = ensurePopup(host);
   _activeSelect = select;
   select.classList.add("wh-sel-open");
   select.setAttribute("aria-expanded", "true");
+  select.setAttribute("aria-controls", popup.id);
 
   syncThemeTokens(popup, select);
   buildOptionsDOM(popup, select);
@@ -352,7 +400,7 @@ export function openSelectPopup(select) {
   popup.classList.add("is-open");
   positionPopup(popup, select);
 
-  const selectedItemIdx = _items.findIndex(it => it.opt.selected && !it.opt.disabled);
+  const selectedItemIdx = _items.findIndex(it => it.opt.selected && !isOptionDisabled(it.opt));
   const startIdx = selectedItemIdx >= 0 ? selectedItemIdx : findNextEnabled(-1, 1);
   if (startIdx >= 0) setActiveItem(startIdx, true);
 
@@ -360,14 +408,21 @@ export function openSelectPopup(select) {
 }
 
 function onDocumentMouseDown(ev) {
-  if (ev.button !== 0) return;
   const target = ev.target;
+  if (_activeSelect && !_activeSelect.isConnected) {
+    closeSelectPopup();
+  }
+  if (ev.button !== 0) {
+    if (_activeSelect && !(_popup && target instanceof Node && _popup.contains(target))) {
+      closeSelectPopup();
+    }
+    return;
+  }
   if (_popup && target instanceof Node && _popup.contains(target)) return;
 
   const select = target instanceof Element ? target.closest("select") : null;
   if (select && isSkinnedSelect(select)) {
     ev.preventDefault();
-    ev.stopPropagation();
     try { select.focus({ preventScroll: true }); } catch { /* ignore */ }
     openSelectPopup(select);
     return;
@@ -376,6 +431,20 @@ function onDocumentMouseDown(ev) {
   if (_activeSelect) {
     closeSelectPopup();
   }
+}
+
+function onDocumentContextMenu() {
+  if (_activeSelect) {
+    closeSelectPopup();
+  }
+}
+
+function onDocumentTouchStart(ev) {
+  if (!_activeSelect) return;
+  const target = ev.target;
+  if (_popup && target instanceof Node && _popup.contains(target)) return;
+  if (target instanceof Node && _activeSelect.contains(target)) return;
+  closeSelectPopup();
 }
 
 function onDocumentClick(ev) {
@@ -430,10 +499,26 @@ function onDocumentKeyDown(ev) {
       if (last >= 0) setActiveItem(last, true);
       return;
     }
+    if (ev.key === "PageDown") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const targetIdx = Math.min(_items.length - 1, (_focusIdx < 0 ? 0 : _focusIdx) + 8);
+      const next = findNextEnabled(targetIdx - 1, 1);
+      if (next >= 0) setActiveItem(next, true);
+      return;
+    }
+    if (ev.key === "PageUp") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const targetIdx = Math.max(0, (_focusIdx < 0 ? 0 : _focusIdx) - 8);
+      const prev = findNextEnabled(targetIdx + 1, -1);
+      if (prev >= 0) setActiveItem(prev, true);
+      return;
+    }
     if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();
       ev.stopPropagation();
-      if (_focusIdx >= 0 && _items[_focusIdx] && !_items[_focusIdx].opt.disabled) {
+      if (_focusIdx >= 0 && _items[_focusIdx] && !isOptionDisabled(_items[_focusIdx].opt)) {
         commitOption(_items[_focusIdx].opt.index);
       } else {
         closeSelectPopup({ restoreFocus: true });
@@ -445,7 +530,7 @@ function onDocumentKeyDown(ev) {
       _typeBuf += ev.key.toLowerCase();
       clearTimeout(_typeTimer);
       _typeTimer = setTimeout(() => { _typeBuf = ""; }, 650);
-      const hit = _items.findIndex(it => !it.opt.disabled && (it.opt.textContent || "").trim().toLowerCase().startsWith(_typeBuf));
+      const hit = _items.findIndex(it => !isOptionDisabled(it.opt) && (it.opt.textContent || "").trim().toLowerCase().startsWith(_typeBuf));
       if (hit >= 0) {
         ev.preventDefault();
         setActiveItem(hit, true);
@@ -470,10 +555,22 @@ function onViewportChange(ev) {
     closeSelectPopup();
     return;
   }
-  if (ev?.type === "scroll" && _popup && ev.target instanceof Node && _popup.contains(ev.target)) {
-    return; // скролл внутри самого списка
+  if (ev?.type === "scroll") {
+    const t = ev.target;
+    if (_popup && t instanceof Node && _popup.contains(t)) {
+      return; // скролл внутри самого списка
+    }
+    const affectsSelect = t === document || t === window
+      || (t instanceof Node && t.contains(_activeSelect));
+    if (!affectsSelect) return; // игнорируем прокрутку чата и посторонних панелей
   }
   closeSelectPopup();
+}
+
+function onAppLifecycle() {
+  if (_activeSelect && !_activeSelect.isConnected) {
+    closeSelectPopup();
+  }
 }
 
 export function initSelectSkin() {
@@ -481,9 +578,17 @@ export function initSelectSkin() {
   _installed = true;
   document.body?.classList?.add("wh-select-skin");
   document.addEventListener("mousedown", onDocumentMouseDown, true);
+  document.addEventListener("contextmenu", onDocumentContextMenu, true);
+  document.addEventListener("touchstart", onDocumentTouchStart, { capture: true, passive: true });
   document.addEventListener("click", onDocumentClick, true);
   document.addEventListener("keydown", onDocumentKeyDown, true);
   window.addEventListener("resize", onViewportChange, { passive: true });
   window.addEventListener("blur", onViewportChange, { passive: true });
   document.addEventListener("scroll", onViewportChange, true);
+  if (globalThis.Hooks?.on) {
+    Hooks.on("renderApplicationV2", onAppLifecycle);
+    Hooks.on("closeApplicationV2", onAppLifecycle);
+    Hooks.on("renderApplication", onAppLifecycle);
+    Hooks.on("closeApplication", onAppLifecycle);
+  }
 }

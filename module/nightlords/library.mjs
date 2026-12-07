@@ -285,6 +285,22 @@ const SKILL_KEY = {
   Stealth: "stealth", Command: "command", Scrutiny: "scrutiny", Parry: "parry", Dodge: "dodge", Deceive: "deceive", Charm: "charm",
   Medicae: "medicae", Psyniscience: "psyniscience", Survival: "survival", Security: "security", "Tech-Use": "techUse", Logic: "logic"
 };
+const GROUP_SKILL_KEY = {
+  "Common Lore":     { key: "commonLore",     char: "int" },
+  "Scholastic Lore": { key: "scholasticLore", char: "int" },
+  "Forbidden Lore":  { key: "forbiddenLore",  char: "int" },
+  "Linguistics":     { key: "linguistics",    char: "int" },
+  "Navigation":      { key: "navigation",     char: "int" },
+  "Operate":         { key: "operate",        char: "ag"  },
+  "Trade":           { key: "trade",          char: "int" }
+};
+const RATED_TRAIT_RU = {
+  "Daemonic": "Демонический",
+  "Flyer": "Летун",
+  "Deadly Natural Weapons": "Смертоносное Естественное Оружие",
+  "Regeneration": "Регенерация",
+  "Natural Armour": "Естественная Броня"
+};
 const UN = { S: "s", T: "t", A: "ag", P: "per", WS: "ws", BS: "bs", I: "int", W: "wp", F: "fel" };
 const UN_RU = { s: "Сверхъестественная Сила", t: "Сверхъестественная Стойкость", ag: "Сверхъестественная Ловкость", per: "Сверхъестественное Восприятие", ws: "Сверхъестественный Ближний Бой", bs: "Сверхъестественная Стрельба", int: "Сверхъестественный Интеллект", wp: "Сверхъестественная Сила Воли", fel: "Сверхъестественное Товарищество" };
 function heroTraits(line) {
@@ -292,16 +308,23 @@ function heroTraits(line) {
   for (const raw of String(line || "").split(/,\s*(?![^(]*\))/)) {
     const tok = raw.trim(); if (!tok) continue;
     let m;
-    if ((m = tok.match(/^Unnatural (WS|BS|S|T|A|I|P|W|F) \((\d+)\)/))) {
+    if ((m = tok.match(/^Unnatural (WS|BS|S|T|A|I|P|W|F) \(\+?(\d+)\)/))) {
       const k = UN[m[1]];
       out.push({ inline: { name: `Unnatural ${m[1]} (${m[2]}) / ${UN_RU[k]} (${m[2]})`, type: "trait", img: "icons/svg/item-bag.svg",
         system: { benefit: `+${m[2]} к Бонусу характеристики.`, source: SRC, hasRating: true, rating: Number(m[2]), effects: { ...FX0, charBonusStat: k, charBonusValue: Number(m[2]) } } } });
-    } else if ((m = tok.match(/^Fear \((\d+)\)/))) {
+    } else if ((m = tok.match(/^Fear \(\+?(\d+)\)/))) {
       out.push({ inline: { name: `Fear (${m[1]}) / Страх (${m[1]})`, type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: "Внушает Страх.", source: SRC, hasRating: true, rating: Number(m[1]), effects: { ...FX0, fearRating: Number(m[1]) } } } });
-    } else if ((m = tok.match(/^Size \((\d+)\)/))) {
+    } else if ((m = tok.match(/^Size \(\+?(\d+)\)/))) {
       out.push({ inline: { name: `Size (${m[1]}) / Размер (${m[1]})`, type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: `Размер +${m[1]}.`, source: SRC, hasRating: true, rating: Number(m[1]), effects: { ...FX0, sizeMod: Number(m[1]) } } } });
     } else if (/^Dark Sight$/i.test(tok)) {
       out.push({ inline: { name: "Dark Sight / Ночное Зрение", type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: "Видит во тьме так же хорошо, как на свету: нет штрафов за слабый свет и тьму (корбук, стр. 108).", source: SRC, hasRating: false, rating: 0, effects: { ...FX0 } } } });
+    } else if ((m = tok.match(/^([^()]+?)\s*\(\+?(\d+)\)$/))) {
+      const baseName = m[1].trim(), rating = Number(m[2]);
+      const ru = RATED_TRAIT_RU[baseName];
+      const fullName = ru ? `${baseName} (${rating}) / ${ru} (${rating})` : `${baseName} (${rating})`;
+      const fx = baseName === "Natural Armour" ? { ...FX0, armourAll: rating } : { ...FX0 };
+      out.push({ inline: { name: fullName, type: "trait", img: "icons/svg/item-bag.svg",
+        system: { benefit: tok, source: SRC, hasRating: true, rating, effects: fx } } });
     } else {
       out.push({ inline: { name: tok, type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: tok, source: SRC, hasRating: false, rating: 0, effects: { ...FX0 } } } });
     }
@@ -311,22 +334,28 @@ function heroTraits(line) {
 function heroWeapons(line) {
   const kit = [];
   const RU = { "Bolt Pistol": "Болт Пистолет (Астартес)", "Lightning Claws": "Молниевые Когти", "Astartes Combat Knife": "Боевой Нож Астартес", "Bolter": "Болтер (Астартес)" };
+  const parseRofPart = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
   for (const part of String(line || "").split(/(?<!\bL)\.\s+(?=[«A-ZА-Я])/)) {
     const m = part.match(/^(.*?):\s*(\d+d\d+(?:[+−-]\d+)?)\s*([REIX])\b(?:\s*\(с S\.b[^)]*\))?(?:,\s*Pen\s*(\d+))?(?:,\s*(S\/[\d–-]+\/[\d–-]+))?(?:,\s*(.*))?$/);
     if (!m) {
       // Голое имя снаряжения корбука («L. Bolter», «Narthecium») — из компендиума.
       const bare = part.replace(/^L\.\s*/, "").replace(/\.$/, "").trim();
       if (/^(Bolter|Bolt Pistol)$/.test(bare)) kit.push({ pack: "weapons", q: [RU[bare]], equipped: true });
+      else if (/^Narthecium$/i.test(bare)) kit.push({ pack: "gear", q: ["Нартециум", "Narthecium"] });
       continue;
     }
     let name = m[1].split(" — ")[0].replace(/\s*\([^)]*\)\s*$/, "").replace(/^L\.\s*/, "").trim();
     name = RU[name] ? RU[name].replace(" (Астартес)", "") : name;
     const props = parseWeaponProps((m[6] || "").replace(/\.$/, ""));
     const ranged = !!m[5] || /Bolt|Болт|Bolter/i.test(name);
+    const rofParts = ranged ? (m[5] ? m[5].split("/") : ["S", "2", "–"]) : ["0", "0", "0"];
+    const rofSingle = ranged ? (rofParts[0] === "S" ? 1 : parseRofPart(rofParts[0])) : 0;
+    const rofSemi   = ranged ? parseRofPart(rofParts[1]) : 0;
+    const rofFull   = ranged ? parseRofPart(rofParts[2]) : 0;
     kit.push({ inline: { name: name.replace(/^L\.\s*/, ""), type: "weapon", img: `${ICON}/${ranged ? "weapon-basic" : "weapon-melee"}.svg`,
       system: { weaponClass: ranged ? (/Pistol|Пистолет/i.test(name) ? "pistol" : "basic") : "melee", weaponType: ranged ? "bolt" : /Когт|Claw|Клинок|Blade|глеф/i.test(name) ? "power" : "chain",
         range: ranged ? (/Pistol|Пистолет/i.test(name) ? 30 : 100) : 2, damage: m[2].replace("−", "-"), damageType: DTYPE[m[3]] || "impact", penetration: Number(m[4]) || 0,
-        rof_single: ranged ? 1 : 0, rof_semi: ranged ? Number((m[5] || "S/2").split("/")[1]) || 2 : 0, rof_full: 0, magazineMax: ranged ? 24 : 0, magazineCur: ranged ? 24 : 0,
+        rof_single: rofSingle, rof_semi: rofSemi, rof_full: rofFull, magazineMax: ranged ? 24 : 0, magazineCur: ranged ? 24 : 0,
         reload: ranged ? "1" : "–", equipped: true, weaponProps: props, special: part.trim(), legacyWeapon: /реликт/i.test(part) } } });
   }
   return kit;
@@ -343,24 +372,35 @@ export const NL_BESTIARY = NL.heroes.map(h => {
   const psyMatch = String(h.line["Трейты"] || "").match(/Psyker\s*\([^)]*PR\s*(\d+)\)/i);
   const psyPr = psyMatch ? Number(psyMatch[1]) || 0 : 0;
   const skills = {};
+  const groupSkills = {};
   for (const s of String(h.line["Навыки"] || "").split(/,\s*(?![^(]*\))/)) {
-    const m = s.trim().match(/^([A-Za-z-]+)(?:\s*\([^)]*\))?\s*\+?(\d+)?$/);
-    if (m && SKILL_KEY[m[1]]) skills[SKILL_KEY[m[1]]] = { rank: RANK(Number(m[2]) || 0), cost: 0, total: 0 };
+    const m = s.trim().match(/^([A-Za-z][A-Za-z -]*?)(?:\s*\(([^)]*)\))?\s*(?:\+(\d+))?$/);
+    if (!m) continue;
+    const skName = m[1].trim(), specsRaw = m[2]?.trim() || "", bonus = Number(m[3]) || 0;
+    if (GROUP_SKILL_KEY[skName]) {
+      const g = GROUP_SKILL_KEY[skName];
+      const list = (groupSkills[g.key] ??= []);
+      const specs = specsRaw ? specsRaw.split(/,\s*/).map(x => x.trim()).filter(Boolean) : [""];
+      for (const sp of specs) list.push({ specialty: sp, rank: RANK(bonus), char: g.char, cost: 0, total: 0 });
+    } else if (SKILL_KEY[skName]) {
+      skills[SKILL_KEY[skName]] = { rank: RANK(bonus), cost: 0, total: 0 };
+    }
   }
   const chars = Object.fromEntries(Object.entries(h.chars).map(([k, v]) => [k, { base: v, advance: 0, supernatural: 0, improvement: "none", total: v, bonus: Math.floor(v / 10), cost: 0 }]));
   const talents = String(h.line["Таланты"] || "").split(/,\s*(?![^(]*\))/).map(t => t.trim()).filter(Boolean)
     .map(t => ({ pack: "talents", q: [t.replace(/\s*\(.*\)$/, "")] }));
   const notes = [`<p><b>${h.sub}</b></p>`, ...h.traits.map(([n, b]) => `<p><b>${n}.</b> ${b}</p>`),
     `<p><i>Статблок — Liber Noctis, гл. XI. Оружие: ${h.line["Оружие"] || "—"}</i></p>`].join("");
-  const astartes = !/Октавия/.test(h.name);
+  const isOctavia = /Октавия/.test(h.name);
+  const astartes = !isOctavia;
   return {
     name: h.name, folderParent: "Повелители Ночи", folder: "Герои Легиона",
     img: `systems/warhammer-dbc/assets/nightlords/${h.img}`,
-    system: { race: astartes ? "astartes" : "human", alignment: /Октавия|Вариэль/.test(h.name) ? "renegade" : "heretic", size: 0,
+    system: { race: astartes ? "astartes" : "human", subrace: isOctavia ? "navigator" : "", alignment: /Октавия|Вариэль/.test(h.name) ? "renegade" : "heretic", size: 0,
       geneSeed: { origin: "", legion: astartes && !/Вариэль/.test(h.name) ? "VIII" : "", chapter: "" },
       ...(psyPr ? { isPsyker: true, psyker: { class: "unbound", rating: psyPr, currentRating: psyPr, sustain: 0 } } : {}),
       characteristics: chars, wounds: { value: num(h.wounds), max: num(h.wounds), critical: 0, firstAidUsed: false },
-      fate: { value: 3, max: 3 }, skills, notes, eliteArchetype: "" },
+      fate: { value: 3, max: 3 }, skills, groupSkills, notes, eliteArchetype: "" },
     kit: [
       ...(astartes ? ASTARTES_BASE.filter(t => !(/Size/.test(t.inline.name) && /Size \(/.test(h.line["Трейты"] || ""))) : []),
       ...heroTraits(h.line["Трейты"]),
@@ -368,14 +408,14 @@ export const NL_BESTIARY = NL.heroes.map(h => {
         system: { benefit: `Естественная броня ${natArmorMatch[1]} AP во всех зонах.`, source: SRC, hasRating: true, rating: Number(natArmorMatch[1]), effects: { ...FX0, armourAll: Number(natArmorMatch[1]) } } } }] : []),
       ...h.traits.map(([n, b]) => ({ inline: { name: n, type: "trait", img: "icons/svg/upgrade.svg", system: { benefit: b, source: `${SRC}, ${h.name}`, hasRating: false, rating: 0, effects: { ...FX0 } } } })),
       ...heroWeapons(h.line["Оружие"]),
-      ...(/Октавия/.test(h.name) ? [
+      ...(isOctavia ? [
         { pack: "weapons", q: ["Лазпистолет", "Laspistol"], equipped: true },
         { pack: "weapons", q: ["Нож", "Knife"], equipped: false },
         { pack: "navigator-powers", q: ["The Lidless Stare"] },
         { pack: "navigator-powers", q: ["Held in my Gaze"] }
       ] : []),
       ...(ap ? [{ inline: { name: `Доспех: ${h.name}`, type: "armor", img: `${ICON}/armor.svg`,
-        system: { armorType: ap >= 12 ? "power" : "power", head: ap, body: ap, leftArm: ap, rightArm: ap, leftLeg: ap, rightLeg: ap, maxAgility: 100, equipped: true, special: h.line["Броня"] } } }] : []),
+        system: { armorType: "power", head: ap, body: ap, leftArm: ap, rightArm: ap, leftLeg: ap, rightLeg: ap, maxAgility: 100, equipped: true, special: h.line["Броня"] } } }] : []),
       ...talents
     ]
   };

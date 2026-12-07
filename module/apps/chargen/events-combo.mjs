@@ -72,8 +72,11 @@ export class CharGenEventsComboMixin {
     el.addEventListener("drop", ev => {
       const t = ev.target.closest?.("[data-char], [data-pool]"); if (!t) return;
       ev.preventDefault();
-      const vi = Number(ev.dataTransfer.getData("text/plain"));
-      if (Number.isNaN(vi)) return;
+      const raw = ev.dataTransfer.getData("text/plain").trim();
+      if (!raw) return;
+      const vi = Number(raw);
+      const vals = this.S.sets?.[this.S.active] || [];
+      if (!Number.isInteger(vi) || vi < 0 || vi >= vals.length) return;
       if (t.dataset.char) this._assign(t.dataset.char, vi);
       else { const k = CH.find(c => this.S.assign[c] === vi); if (k) delete this.S.assign[k]; }
       this.render();
@@ -190,6 +193,7 @@ export class CharGenEventsComboMixin {
     if (d.race) {
       if (d.race === S.raceKey) return;
       S.raceKey = d.race; S.subKey = ""; S.navigatorHouse = ""; S.navigatorMutation = ""; S.ynnariPast = ""; S.harlequinPast = "";
+      S.infArch = null; S.loyAffil = ""; S.loyOrigin = ""; S.loyPick = [];
       this._syncAspirationTables?.();
       this._dropUnavailableArch();
       this._invalidateGear();
@@ -218,10 +222,21 @@ export class CharGenEventsComboMixin {
     if (d.loyMind) { S.loyMindset = d.loyMind; return this.render(); }
     if (d.loyOrigin != null) { S.loyOrigin = S.loyOrigin === d.loyOrigin ? "" : d.loyOrigin; S.loyPick = []; return this.render(); }
     if (d.virtue) { S.virtue = S.virtue === d.virtue ? "" : d.virtue; return this.render(); }
-    if (d.align) { S.align = d.align; this._syncAspirationTables?.(); this._dropUnavailableArch(); this._invalidateGear(); return this.render(); }
+    if (d.align) {
+      S.align = d.align;
+      S.infArch = null;
+      S.loyAffil = "";
+      if (S.align !== "loyalist") {
+        S.loyOrigin = ""; S.loyPick = []; S.virtue = "";
+        S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
+      }
+      this._syncAspirationTables?.(); this._dropUnavailableArch(); this._invalidateGear();
+      return this.render();
+    }
     if (d.agroup != null) { S.archGroup = d.agroup; return this.render(); }
     if (d.arch) {
       S.archKey = d.arch;
+      S.infArch = null;
       this._invalidateGear();
       S.prayers = S.prayers.slice(0, this._prayerCount());
       if (!this._startingMiracle()) S.miracle = "";
@@ -276,7 +291,7 @@ export class CharGenEventsComboMixin {
       case "prev": return this._go(this._stepDir(-1));
       case "next": return this._go(this._stepDir(1));
       case "clear": S.assign = {}; S.armed = null; return this.render();
-      case "auto-order": S.assign = {}; CH.forEach((k, i) => { S.assign[k] = i; }); S.armed = null; return this.render();
+      case "auto-order": S.assign = {}; CH.forEach((k, i) => { S.assign[k] = i; }); S.armed = null; S.rolled = true; return this.render();
       case "auto-arch": this._autoAssign(); return this.render();
       case "apt-auto": this._autoAptitudes(); return this.render();
       case "apt-clear": S.aptitudes = []; S.aptSwapSlot = null; return this.render();
@@ -352,15 +367,16 @@ export class CharGenEventsComboMixin {
     if (t.matches("[data-cult]")) { S.cultLegion = t.value; S.cultChapter = ""; this._nlRevalidate(); this._invalidateTraining(); this.render(); }
     else if (t.matches("[data-cultch]")) { S.cultChapter = t.value; this._invalidateTraining(); this.render(); }
     else if (t.matches("[data-agroup-select]")) { S.archGroup = t.value; this.render(); }
-    else if (t.matches("[data-skill-choice]")) { S.skillChoices[Number(t.dataset.skillChoice)] = t.value; this._refreshTraining(); }
-    else if (t.matches("[data-talent-choice]")) { S.talentChoices[Number(t.dataset.talentChoice)] = t.value; this._refreshTraining(); }
-    else if (this._updateTrainingWild(t)) { this._refreshTraining(); }
+    else if (t.matches("[data-skill-choice]")) { S.skillChoices[Number(t.dataset.skillChoice)] = t.value; this._refreshTraining(); this._saveDraft(); }
+    else if (t.matches("[data-talent-choice]")) { S.talentChoices[Number(t.dataset.talentChoice)] = t.value; this._refreshTraining(); this._saveDraft(); }
+    else if (this._updateTrainingWild(t)) { this._refreshTraining(); this._saveDraft(); }
     else if (t.matches("[data-psy-power]")) {
       const id = t.dataset.psyPower, at = S.psyPicks.indexOf(id);
       const option = this._psyOptions.find(item => item.id === id);
       if (t.checked && at < 0 && option && this._psySpent() + option.cost <= this._psyGrant()) S.psyPicks.push(id);
       if (!t.checked && at >= 0) S.psyPicks.splice(at, 1);
       this._refreshTraining();
+      this._saveDraft();
     }
     else if (t.matches("[data-tech-power]")) {
       S.techPicks ||= [];
@@ -369,6 +385,7 @@ export class CharGenEventsComboMixin {
       if (t.checked && at < 0 && option && this._techSpent() + option.cost <= this._techGrant()) S.techPicks.push(id);
       if (!t.checked && at >= 0) S.techPicks.splice(at, 1);
       this._refreshTraining();
+      this._saveDraft();
     }
     else if (t.matches("[data-loy-pick]")) { (S.loyPick ||= [])[Number(t.dataset.loyPick)] = t.value; this.render(); }
     else if (t.matches("[data-aspir-slot]")) {
@@ -429,10 +446,12 @@ export class CharGenEventsComboMixin {
       const block = this._blocker(this.S.step);
       const next = this.element.querySelector('[data-act="next"]');
       if (next) next.disabled = !!block;
+      this._saveDraft();
       return;
     }
     if (this._updateTrainingWild(t)) {
       this._refreshTraining();
+      this._saveDraft();
       const combo = t.closest?.(".cg-combo");
       if (combo) this._openCombo(combo);
       return;
@@ -577,6 +596,7 @@ export class CharGenEventsComboMixin {
       input.value = val;
       this._updateTrainingWild(input);
       this._refreshTraining();
+      this._saveDraft();
     }
     this._closeCombo();
   }

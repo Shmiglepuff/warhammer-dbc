@@ -5,41 +5,145 @@ import { rollIcon }                from "../constants/roll-icons.mjs";
 import { evalTest, testOpts }      from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc }                     from "../helpers/html.mjs";
+import { sendGmRequest, registerGmRequestHandler, installGmRelay } from "../helpers/socket-auth.mjs";
 
-function _resolveActorById(id) {
-  return game.actors?.get(id)
-    ?? canvas.tokens?.placeables?.find(t => t.actor?.id === id)?.actor
+let _soulBurnRelayReady = false;
+
+function _hasOwnerPerm(doc, user) {
+  if (!doc || !user) return false;
+  if (typeof doc.testUserPermission === "function") return !!doc.testUserPermission(user, "OWNER");
+  return (doc.ownership?.[user.id] ?? doc.ownership?.default ?? 0) >= 3;
+}
+
+function _isVisibleOnSceneOrCombat(actor, token) {
+  if (!actor) return false;
+  if (token?.hidden === true || actor.hidden === true || actor.token?.hidden === true) return false;
+  const scene = token?.parent?.tokens ? token.parent : (globalThis.canvas?.scene ?? globalThis.game?.scenes?.active ?? null);
+  const combat = globalThis.game?.combat ?? null;
+  if (!scene && !combat) return true;
+  for (const t of (scene?.tokens ?? [])) {
+    if (!t || t.hidden) continue;
+    if (token && (t === token || (t.uuid && t.uuid === token.uuid))) return true;
+    if (actor.id && (t.actor?.id === actor.id || t.actorId === actor.id)) return true;
+  }
+  for (const c of (combat?.combatants ?? [])) {
+    if (!c || c.hidden || c.token?.hidden) continue;
+    if (actor.id && (c.actor?.id === actor.id || c.actorId === actor.id)) return true;
+  }
+  return false;
+}
+
+async function _applySoulBurnDamageToTarget(target, dmg) {
+  const amount = Math.max(0, Math.min(200, Math.round(Number(dmg) || 0)));
+  if (!target || amount <= 0) return null;
+  if (target.type === "horde") {
+    const curM = Number(target.system?.magnitude?.value) || 0;
+    const nextM = Math.max(0, curM - 1);
+    await target.update({ "system.magnitude.value": nextM });
+    return { isHorde: true, curM, nextM };
+  }
+  if (target.type === "vehicle") {
+    const curS = Number(target.system?.structure?.value) || 0;
+    const curC = Number(target.system?.structure?.critical) || 0;
+    const newS = Math.max(0, curS - amount);
+    const newC = curC + Math.max(0, amount - curS);
+    await target.update({ "system.structure.value": newS, "system.structure.critical": newC });
+    return { isVehicle: true, curS, newS, curC, newC };
+  }
+  const curW = target.system.wounds?.value ?? 0;
+  const curC = target.system.wounds?.critical ?? 0;
+  let newW = curW, newC = curC;
+  if (curW >= amount) newW = curW - amount;
+  else { newC = curC + (amount - curW); newW = 0; }
+  await target.update({ "system.wounds.value": newW, "system.wounds.critical": newC, "system.wounds.firstAidUsed": false });
+  return { curW, newW, curC, newC };
+}
+
+export function registerSoulBurnRelay() {
+  if (_soulBurnRelayReady) return;
+  _soulBurnRelayReady = true;
+  installGmRelay();
+  registerGmRequestHandler("whSoulBurn", async (msg, requester) => {
+    if (!requester || typeof msg?.targetUuid !== "string" || !msg.targetUuid) return;
+    const rawDmg = Number(msg.dmg);
+    if (!Number.isFinite(rawDmg) || rawDmg <= 0) return;
+    const dmg = Math.max(1, Math.min(200, Math.round(rawDmg)));
+    const doc = typeof globalThis.fromUuid === "function" ? await fromUuid(msg.targetUuid).catch(() => null) : null;
+    const target = doc?.actor ?? (doc?.system ? doc : null);
+    const token = doc?.actor ? doc : null;
+    if (!target) return;
+
+    if (!requester.isGM) {
+      let authorized = _hasOwnerPerm(target, requester);
+      if (!authorized && typeof msg.attackerUuid === "string" && msg.attackerUuid && typeof globalThis.fromUuid === "function") {
+        const atkDoc = await fromUuid(msg.attackerUuid).catch(() => null);
+        const atkActor = atkDoc?.actor ?? atkDoc;
+        if (_hasOwnerPerm(atkActor, requester)) authorized = true;
+      }
+      if (!authorized) {
+        const scene = globalThis.canvas?.scene ?? globalThis.game?.scenes?.active ?? null;
+        for (const t of (scene?.tokens ?? [])) {
+          if (_hasOwnerPerm(t?.actor, requester)) { authorized = true; break; }
+        }
+      }
+      if (!authorized || (!_hasOwnerPerm(target, requester) && !_isVisibleOnSceneOrCombat(target, token))) {
+        console.warn("Warhammer DBC | whSoulBurn отклонён: недостаточно прав или цель скрыта", msg);
+        return;
+      }
+    }
+    await _applySoulBurnDamageToTarget(target, dmg);
+  });
+}
+
+if (typeof globalThis.Hooks?.once === "function") {
+  globalThis.Hooks.once("ready", () => registerSoulBurnRelay());
+}
+
+function _resolveActor(id, uuid = "") {
+  if (uuid && typeof globalThis.fromUuidSync === "function") {
+    try {
+      const doc = fromUuidSync(uuid);
+      const a = doc?.actor ?? doc;
+      if (a) return a;
+    } catch { /* ignore */ }
+  }
+  return canvas.tokens?.placeables?.find(t => t.actor?.id === id)?.actor
+    ?? game.actors?.get(id)
     ?? null;
 }
 
 /** Привязывает обработчик кнопки «Выжигание Души» в карточках чата. */
 export function bindSoulBurnHandlers(html) {
+  registerSoulBurnRelay();
   html.querySelectorAll(".wh-soulburn-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      await _resolveSoulBurn(ev.currentTarget.dataset.attackerId);
+      const ds = ev.currentTarget.dataset;
+      await _resolveSoulBurn(ds.attackerId, ds.attackerUuid || "");
     });
   });
 }
 
 /** Инициирует Выжигание Души от псайкера по отмеченной/выбранной цели. */
-export async function _resolveSoulBurn(attackerId) {
-  const attacker = _resolveActorById(attackerId);
+export async function _resolveSoulBurn(attackerId, attackerUuid = "") {
+  const attacker = _resolveActor(attackerId, attackerUuid);
   if (!attacker) return ui.notifications.warn("⚠️ Не найден псайкер-источник.");
 
   const targets  = [...(game.user.targets ?? [])];
   const selected = canvas.tokens?.controlled ?? [];
-  const target   = targets[0]?.actor
-                 ?? selected.find(t => t.actor && t.actor.id !== attackerId)?.actor
-                 ?? selected[0]?.actor;
+  const targetTok = targets[0]
+                 ?? selected.find(t => t.actor && t.actor !== attacker)
+                 ?? selected[0]
+                 ?? null;
+  const target = targetTok?.actor ?? null;
   if (!target) return ui.notifications.warn("⚠️ Отметьте или выберите токен цели!");
 
-  await _executeSoulBurn(attacker, target);
+  await _executeSoulBurn(attacker, target, targetTok);
 }
 
 // Опозный тест W+tPR×5 vs W+tPR×5. При победе псайкера — d10 непоглощаемого
 // E Dmg за каждый чистый Успех, напрямую в Раны цели (минуя броню и T.b).
-async function _executeSoulBurn(attacker, target) {
+async function _executeSoulBurn(attacker, target, targetTok = null) {
   const rollMode = chatMode();
   const allRolls = [];
 
@@ -80,21 +184,35 @@ async function _executeSoulBurn(attacker, target) {
     const dmg   = dRoll.total;
     const curW  = target.system.wounds?.value    ?? 0;
     const curC  = target.system.wounds?.critical ?? 0;
-    // Непоглощаемый урон напрямую в Раны (затем в Критические)
     let newW = curW, newC = curC;
     if (curW >= dmg) newW = curW - dmg;
     else { newC = curC + (dmg - curW); newW = 0; }
-    await target.update({ "system.wounds.value": newW, "system.wounds.critical": newC, "system.wounds.firstAidUsed": false });
+
+    let relayTag = "";
+    if (target.isOwner) {
+      await _applySoulBurnDamageToTarget(target, dmg);
+    } else if (game.users?.activeGM) {
+      const targetUuid = targetTok?.document?.uuid || target.token?.uuid || target.uuid || "";
+      const sent = targetUuid
+        ? await sendGmRequest("whSoulBurn", { targetUuid, dmg, attackerUuid: attacker.uuid || "" })
+        : false;
+      relayTag = sent ? " (отправлено ГМу)" : " (не удалось отправить ГМу)";
+    } else {
+      ui.notifications?.warn("Нужен активный ГМ, чтобы применить урон Выжигания Души к чужому персонажу.");
+      relayTag = " (требуется ГМ)";
+    }
 
     const maxW   = target.system.wounds?.max ?? 0;
     const isDaemon = target.type === "daemon" || target.type === "demonPrince"
       || target.items?.some(i => i.type === "trait" && /^Daemonic\b|Демонический/i.test(i.name));
     const deathThreshold = maxW + (isDaemon ? 1 : 7);   // стр. 290: живые −(Макс+7), демоны −(Макс+1)
-    const soulDestroyed  = newC >= deathThreshold;
+    const soulDestroyed  = target.type !== "horde" && target.type !== "vehicle" && newC >= deathThreshold;
     dmgNote = `
       <div class="roll-damage-section">
-        <div class="roll-damage-label">${rollIcon("fire","#ff8a3a")}Непоглощаемый E урон: <b>${dmg}</b> (${net}d10 за ${net} Успех(ов))</div>
-        <div class="roll-threshold">Раны: <b>${curW}</b> → <b>${newW}</b>${newC > curC ? ` | Крит. раны: <b>${newC}</b>` : ""}</div>
+        <div class="roll-damage-label">${rollIcon("fire","#ff8a3a")}Непоглощаемый E урон: <b>${dmg}</b> (${net}d10 за ${net} Успех(ов))${relayTag}</div>
+        ${target.type === "horde"
+          ? `<div class="roll-threshold">Орда: −1 Магнитуды</div>`
+          : `<div class="roll-threshold">Раны: <b>${curW}</b> → <b>${newW}</b>${newC > curC ? ` | Крит. раны: <b>${newC}</b>` : ""}</div>`}
         ${soulDestroyed ? `<div class="roll-threshold" style="color:#ff7a6b;"><b>${rollIcon("skull","#ff6b6b")}Душа разорвана на куски — цель уничтожена!</b></div>` : ""}
       </div>`;
   }

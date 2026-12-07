@@ -40,15 +40,42 @@ function _nexusNotify(requester, kind, text) {
   }
 }
 
+const MAX_TELEPORT_TOKENS = 50;
+const _inFlightTeleport = new Set();
+
 // data: { fromSceneId, toSceneId, tokenIds:[] }; requester — User-инициатор.
 export async function execSceneTeleport(data, requester) {
+  const lockedKeys = [];
   try {
+    if (!requester || !data || typeof data !== "object") return;
     const from = game.scenes.get(data.fromSceneId);
     const to   = game.scenes.get(data.toSceneId);
     if (!from || !to) { console.warn("Нексус: сцена не найдена", data); return; }
     if (from.id === to.id) return;
     const nx = sceneNexus(to);
-    if (!requester.isGM && !nx.open) { ui.notifications?.warn(`Нексус: переход на «${to.name}» закрыт.`); return; }
+    if (!requester.isGM) {
+      const canAccessFrom = Boolean(
+        from.active
+        || requester.viewedScene === from.id
+        || from.testUserPermission?.(requester, "OBSERVER")
+      );
+      if (!canAccessFrom) {
+        console.warn("Warhammer DBC | Нексус: отказ — нет доступа к исходной сцене", { from: from.id, by: requester.name });
+        _nexusNotify(requester, "warn", "Нексус: нет доступа к исходной сцене.");
+        return;
+      }
+      if (!nx.open) {
+        console.warn("Warhammer DBC | Нексус: отказ — целевая сцена закрыта", { to: to.id, by: requester.name });
+        _nexusNotify(requester, "warn", `Нексус: переход на «${to.name}» закрыт.`);
+        return;
+      }
+    }
+
+    const rawIds = Array.isArray(data.tokenIds) ? data.tokenIds : [];
+    const uniqueIds = [...new Set(rawIds.filter(id => typeof id === "string" && id.length > 0))].slice(0, MAX_TELEPORT_TOKENS);
+    if (rawIds.length > MAX_TELEPORT_TOKENS) {
+      console.warn(`Warhammer DBC | Нексус: число токенов ограничено до ${MAX_TELEPORT_TOKENS}`, { total: rawIds.length, by: requester.name });
+    }
 
     const grid = to.grid?.size || 100;
     const cx = Number(to.width)  || (grid * 20);
@@ -57,15 +84,30 @@ export async function execSceneTeleport(data, requester) {
       ? { x: nx.entry.x, y: nx.entry.y }
       : { x: Math.round(cx / 2), y: Math.round(cy / 2) };
 
-    console.log("Warhammer DBC | Нексус: приём телепорта", { from: from.name, to: to.name, tokenIds: data.tokenIds, by: requester.name });
+    console.log("Warhammer DBC | Нексус: приём телепорта", { from: from.name, to: to.name, tokenIds: uniqueIds, by: requester.name });
 
     const news = [], dels = [];
-    let i = 0, missing = 0;
-    for (const tid of (Array.isArray(data.tokenIds) ? data.tokenIds : [])) {
+    let i = 0, missing = 0, denied = 0, busy = 0;
+    for (const tid of uniqueIds) {
+      const lockKey = `${from.id}:${tid}`;
+      if (_inFlightTeleport.has(lockKey)) { busy++; continue; }
       const tok = from.tokens.get(tid);
       if (!tok) { missing++; console.warn("Нексус: токен не найден на сцене-источнике", tid); continue; }
-      // Проверку прав НЕ делаем блокирующей: игрок смог выделить токен → владеет им.
-      // Перемещение всё равно исполняет ГМ (полные права), так что это безопасно.
+      if (!requester.isGM) {
+        const ownsTok = Boolean(
+          tok.actor?.testUserPermission?.(requester, "OWNER")
+          || tok.testUserPermission?.(requester, "OWNER")
+        );
+        if (tok.hidden || !ownsTok) {
+          denied++;
+          console.warn("Warhammer DBC | Нексус: отклонён телепорт чужого или скрытого токена", {
+            tid, name: tok.name, hidden: !!tok.hidden, by: requester.name
+          });
+          continue;
+        }
+      }
+      _inFlightTeleport.add(lockKey);
+      lockedKeys.push(lockKey);
       const obj = tok.toObject();
       delete obj._id;
       obj.x = base.x + (i % 4) * grid;
@@ -73,21 +115,37 @@ export async function execSceneTeleport(data, requester) {
       news.push(obj); dels.push(tid); i++;
     }
     if (!news.length) {
-      const text = missing ? "Нексус: токен не найден на исходной сцене."
+      if (busy && !denied && !missing) return;
+      const text = denied ? "Нексус: нельзя перемещать чужие или скрытые токены."
+                 : missing ? "Нексус: токен не найден на исходной сцене."
                            : "Нексус: не передано ни одного токена.";
       _nexusNotify(requester, "warn", text);
       return;
     }
 
     const created = await to.createEmbeddedDocuments("Token", news);
-    await from.deleteEmbeddedDocuments("Token", dels);
+    try {
+      await from.deleteEmbeddedDocuments("Token", dels);
+    } catch (delErr) {
+      // Откатываем созданные копии на целевой сцене, чтобы не допустить дублирования токенов.
+      const createdIds = (created || []).map(t => t.id).filter(Boolean);
+      if (createdIds.length) {
+        try { await to.deleteEmbeddedDocuments("Token", createdIds); } catch (rbErr) { console.warn("Нексус: ошибка отката", rbErr); }
+      }
+      throw delErr;
+    }
 
     // Дать ПУТЕШЕСТВЕННИКУ (и только ему) право видеть целевую сцену для view().
-    // Персональное право (ownership.<userId>), а не default — остальные игроки
-    // скрытую сцену по-прежнему не видят.
+    // Персональное право (ownership.<userId>) фиксируем в grantedUsers, чтобы при закрытии сцены отозвать.
     if (!requester.isGM && !to.testUserPermission(requester, "OBSERVER")) {
-      try { await to.update({ [`ownership.${requester.id}`]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER }); }
-      catch (e) { console.warn("Нексус: не удалось выдать право просмотра", e); }
+      try {
+        const prevGranted = Array.isArray(nx.grantedUsers) ? nx.grantedUsers : [];
+        const nextGranted = prevGranted.includes(requester.id) ? prevGranted : [...prevGranted, requester.id];
+        await to.update({
+          [`ownership.${requester.id}`]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER,
+          [`flags.${NEXUS_SCOPE}.${SCENE_FLAG}.grantedUsers`]: nextGranted
+        });
+      } catch (e) { console.warn("Нексус: не удалось выдать право просмотра", e); }
     }
 
     ui.notifications?.info(`Нексус: ${created.length} токен(ов) → «${to.name}» (${requester.name}).`);
@@ -99,6 +157,8 @@ export async function execSceneTeleport(data, requester) {
   } catch (e) {
     console.error("Warhammer DBC | Нексус телепорт:", e);
     _nexusNotify(requester, "error", `Нексус: ошибка перемещения — ${e?.message || e}`);
+  } finally {
+    for (const k of lockedKeys) _inFlightTeleport.delete(k);
   }
 }
 
@@ -243,23 +303,25 @@ export class SceneNexus extends WhAppBase {
     if (!controlled.length) { ui.notifications?.warn("Сначала выберите токен на текущей сцене."); return; }
     if (!game.user.isGM && !sceneNexus(to).open) { ui.notifications?.warn("Этот переход закрыт Мастером."); return; }
 
-    const payload = {
-      action: "sceneTeleport", userId: game.user.id,
-      fromSceneId: from.id, toSceneId: to.id, tokenIds: controlled.map(t => t.id)
+    const reqData = {
+      fromSceneId: from.id,
+      toSceneId: to.id,
+      tokenIds: controlled.map(t => t.id)
     };
 
     // Создание токенов в Foundry доступно ТОЛЬКО ГМу (даже OWNER на сцене не даёт
     // игроку это право — сервер отклоняет). Поэтому: ГМ делает локально, игрок —
-    // через активного ГМа по сокету.
+    // через активного ГМа через флаг своего User-документа.
     if (game.user.isGM) {
-      await execSceneTeleport(payload, game.user);
+      await execSceneTeleport(reqData, game.user);
       return;
     }
     if (!game.users.activeGM) { ui.notifications?.error("Нет активного Мастера — перемещение невозможно."); return; }
     // Надёжный канал: пишем запрос во флаг СВОЕГО User-документа. Активный ГМ
-    // выполнит перенос по хуку updateUser (сырой сокет в этом мире не доходил).
+    // выполнит перенос по хуку updateUser (сервер Foundry аутентифицирует владельца флага).
     await game.user.setFlag(NEXUS_SCOPE, "nexusReq", {
-      fromSceneId: from.id, toSceneId: to.id, tokenIds: controlled.map(t => t.id), ts: Date.now()
+      ...reqData,
+      ts: Date.now()
     });
     ui.notifications?.info(`Перемещение на «${to.name}»…`);
   }
@@ -300,11 +362,21 @@ export class SceneNexus extends WhAppBase {
   // игроков нет). Создание токена делает ГМ. Закрытие → NONE.
   async _toggleOpen(sceneId) {
     const sc = game.scenes.get(sceneId); if (!sc) return;
-    const open = !sceneNexus(sc).open;
+    const nx = sceneNexus(sc);
+    const open = !nx.open;
     const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
     const upd = { [`flags.${NEXUS_SCOPE}.${SCENE_FLAG}.open`]: open };
-    if (open) { upd["ownership.default"] = L.OBSERVER; upd["navigation"] = false; }
-    else       { upd["ownership.default"] = L.NONE; }
+    if (open) {
+      upd["ownership.default"] = L.OBSERVER;
+      upd["navigation"] = false;
+    } else {
+      upd["ownership.default"] = L.NONE;
+      const granted = Array.isArray(nx.grantedUsers) ? nx.grantedUsers : [];
+      for (const uid of granted) {
+        if (typeof uid === "string" && uid) upd[`ownership.${uid}`] = L.NONE;
+      }
+      if (granted.length) upd[`flags.${NEXUS_SCOPE}.${SCENE_FLAG}.grantedUsers`] = [];
+    }
     await sc.update(upd);
     this.render();
   }
@@ -472,7 +544,7 @@ export class SceneNexus extends WhAppBase {
       window: { title },
       classes: ["warhammer-dbc", "wh-sx-dlg"],
       position: { width: 380 },
-      content: `<div class="ss-gen"><label class="ss-gen-field"><span>${title}</span><input type="text" id="nx-txt" name="txt" value="${String(value || "").replace(/"/g, "&quot;")}" autofocus/></label></div>`,
+      content: `<div class="ss-gen"><label class="ss-gen-field"><span>${esc(title)}</span><input type="text" id="nx-txt" name="txt" value="${esc(value || "")}" autofocus/></label></div>`,
       ok: { icon: "fas fa-check", label: "OK", callback: (_ev, btn) => (btn.form?.querySelector("#nx-txt")?.value || "").trim() },
       rejectClose: false
     });

@@ -134,7 +134,8 @@ export class HealingMixin {
 
     if (mode === "sacrifice") {
       // Ритуальное Жертвоприношение (Книга Хаоса): тест For.Lore(Daemons)+20 → 1d5 + СУ Ран.
-      const flItem = (medic.system.groupSkills || []).find(g => g.group === "forbiddenLore" && /daemon|демон/i.test(g.spec || ""));
+      const flList = Array.isArray(medic.system.groupSkills?.forbiddenLore) ? medic.system.groupSkills.forbiddenLore : [];
+      const flItem = flList.find(g => /daemon|демон/i.test(g.specialty || ""));
       const flTotal = flItem?.total ?? ((medic.system.characteristics?.int?.total ?? 20) - 20);
       const eff = flTotal + 20 + mod;
       const roll = await new Roll("1d100").evaluate(); rolls.push(roll);

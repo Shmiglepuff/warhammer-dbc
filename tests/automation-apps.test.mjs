@@ -820,7 +820,7 @@ test("QA Regression #15: executeSkillMacro preserves derived .total (misc/trait/
 
     const fr = await executeCustomAction("frenzy", "sk-1");
     assert.equal(fr.ok, true);
-    assert.ok(posted[0].content.includes("+10 WS, S, T, W; −20 BS, I, F"));
+    assert.ok(posted[0].content.includes("+10 WS, S, W; −20 BS, I, F"));
 
     const fear = await executeCustomAction("fear-aura", "sk-1");
     assert.equal(fear.ok, true);

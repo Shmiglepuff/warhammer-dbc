@@ -180,7 +180,7 @@ export function applyCombatContext(item, context) {
       "":        "— (стандарт I(Cr))",
       impact:    "Ударный (I)",
       rending:   "Разрывной (R)",
-      explosive: "Взрывной (X)",
+      blast:     "Взрывной (X)",
       energy:    "Энергетический (E)"
     };
     context.hasActiveGearEffects = Object.values(sys.effects).some(v =>

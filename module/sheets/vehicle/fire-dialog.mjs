@@ -87,7 +87,8 @@ function computeTargetVehicleDefense(targetActor, isMelee) {
 export function showVehicleFireDialog(actor, item) {
   const sys = item.system;
   const vm = sys.vehicleMount || {};
-  const isMelee = sys.weaponClass === "melee" || sys.weaponClass === "thrown";
+  const isMelee = sys.weaponClass === "melee";
+  const isThrown = sys.weaponClass === "thrown";
 
   const statKey = isMelee ? "ws" : "bs";
   const statLabel = isMelee ? "WS оператора" : "BS оператора";
@@ -114,6 +115,8 @@ export function showVehicleFireDialog(actor, item) {
   const rofModes = [];
   if (isMelee) {
     rofModes.push({ value: "melee", label: "Рукопашная (±0)", bonus: 0 });
+  } else if (isThrown) {
+    rofModes.push({ value: "throw", label: "Бросок (±0)", bonus: 0 });
   } else {
     if ((sys.rof_single ?? 0) > 0 || (!sys.rof_semi && !sys.rof_full)) {
       rofModes.push({ value: "single", label: "Одиночный (+10)", bonus: 10 });

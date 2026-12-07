@@ -8,6 +8,7 @@
 
 import { esc } from "../helpers/html.mjs";
 import { hasElite, actorEliteList } from "../helpers/elites.mjs";
+import { sendGmRequest } from "../helpers/socket-auth.mjs";
 export { esc };
 export const SYS = "warhammer-dbc";
 export const SOCK = "system.warhammer-dbc";
@@ -84,15 +85,17 @@ export function terrorTier(scene, shift = 0) {
 }
 
 /**
- * Изменение состояния сцены. ГМ пишет сам, игрок просит активного ГМа через сокет.
+ * Изменение состояния сцены. ГМ пишет сам, игрок просит активного ГМа через аутентифицированный GM-релей.
  * op: { terror?: ±число | {set}, light?, used?: имя действия, acted?: true, reason, by }
  */
 export async function nightOp(op, scene = canvas?.scene ?? game.scenes?.viewed) {
-  if (!scene) return;
+  if (!scene) return false;
   if (!game.user.isGM) {
-    if (!game.users.activeGM) return ui.notifications.warn("Нужен ГМ в игре, чтобы менять Ужас сцены.");
-    game.socket.emit(SOCK, { action: "nightOp", sceneId: scene.id, op, userId: game.user.id });
-    return;
+    if (!game.users.activeGM) {
+      ui.notifications.warn("Нужен ГМ в игре, чтобы менять Ужас сцены.");
+      return false;
+    }
+    return sendGmRequest("nightOp", { sceneId: scene.id, op });
   }
   return applyNightOp(scene, op);
 }
@@ -136,7 +139,8 @@ export async function applyNightOp(scene, op) {
     const order = ["bright", "normal", "dim", "dark"];
     const darker = order.indexOf(op.light) > order.indexOf(oldLight);
     const bright = op.light === "bright";
-    const darkRoundKey = `${game.combat?.id || scene.id}:${game.combat?.round ?? st.round ?? 0}`;
+    const inCombat = !!game.combat?.started;
+    const darkRoundKey = inCombat ? `${game.combat.id}:${game.combat.round ?? 0}` : null;
     if (darker || bright) {
       for (const tok of scene.tokens) {
         const a = tok.actor;
@@ -148,8 +152,10 @@ export async function applyNightOp(scene, op) {
           if (resValue(a, er) > 0) await setRes(a, er, 0);
         } else if (darker) {
           const con = a.getFlag?.(SYS, "nlCon") || {};
-          if (con.lastDarkGain === darkRoundKey) continue;
-          await a.setFlag(SYS, "nlCon", { ...con, lastDarkGain: darkRoundKey });
+          if (darkRoundKey) {
+            if (con.lastDarkGain === darkRoundKey) continue;
+            await a.setFlag(SYS, "nlCon", { ...con, lastDarkGain: darkRoundKey });
+          }
           await setRes(a, er, resValue(a, er) + 1);
         }
       }

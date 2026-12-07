@@ -193,7 +193,11 @@ export class WarhammerSettingsApp extends ApplicationV2 {
     if (!el) return;
 
     // ── Глобальный шорткат `/` и `Ctrl+K` внутри окна → фокус в поиск ──
-    if (!this._keyHandler) {
+    if (!this._keyHandler || this._keyEl !== el) {
+      if (this._keyHandler && this._keyEl) {
+        this._keyEl.removeEventListener("keydown", this._keyHandler);
+      }
+      this._keyEl = el;
       this._keyHandler = (ev) => {
         if (!this.element) return;
         const target = ev.target;
@@ -412,9 +416,12 @@ export class WarhammerSettingsApp extends ApplicationV2 {
         const ran = await mod.runSeeding({ force: true });
         this._seeders = await mod.getSeederStatuses();
         this._lastSavedText = ran ? `Добавлены записи из ${ran} библиотек (${nowTimeStr()})` : "Все библиотеки уже актуальны";
+      } catch (err) {
+        console.error("warhammer-dbc | Ошибка заполнения библиотек:", err);
+        ui.notifications?.error(`Ошибка заполнения библиотек: ${err?.message || err}`);
       } finally {
         this._seedBusy = false;
-        this.render();
+        if (this.rendered) this.render();
       }
     });
 
@@ -427,9 +434,12 @@ export class WarhammerSettingsApp extends ApplicationV2 {
         const r = await organizeLibraries();
         if (!r?.moved) ui.notifications?.info("Библиотеки уже разложены по книгам.");
         this._lastSavedText = r?.moved ? `Библиотеки разложены по книгам (${nowTimeStr()})` : "Раскладка по книгам уже актуальна";
+      } catch (err) {
+        console.error("warhammer-dbc | Ошибка раскладки библиотек:", err);
+        ui.notifications?.error(`Ошибка раскладки библиотек: ${err?.message || err}`);
       } finally {
         this._seedBusy = false;
-        this.render();
+        if (this.rendered) this.render();
       }
     });
 
@@ -447,9 +457,12 @@ export class WarhammerSettingsApp extends ApplicationV2 {
         await mod.runSeeding({ force: true, sync: true });
         this._seeders = await mod.getSeederStatuses();
         this._lastSavedText = `Компендиумы синхронизированы (${nowTimeStr()})`;
+      } catch (err) {
+        console.error("warhammer-dbc | Ошибка синхронизации компендиумов:", err);
+        ui.notifications?.error(`Ошибка синхронизации компендиумов: ${err?.message || err}`);
       } finally {
         this._seedBusy = false;
-        this.render();
+        if (this.rendered) this.render();
       }
     });
 
@@ -469,9 +482,12 @@ export class WarhammerSettingsApp extends ApplicationV2 {
         this._lastSavedText = touched
           ? `Обновлено актёров: ${rep.actorsUpdated}${rep.tokensUpdated ? `, токенов: ${rep.tokensUpdated}` : ""} (${nowTimeStr()})`
           : `Все персонажи уже актуальны (${nowTimeStr()})`;
+      } catch (err) {
+        console.error("warhammer-dbc | Ошибка обновления актёров мира:", err);
+        ui.notifications?.error(`Ошибка обновления актёров: ${err?.message || err}`);
       } finally {
         this._seedBusy = false;
-        this.render();
+        if (this.rendered) this.render();
       }
     });
 
@@ -484,6 +500,15 @@ export class WarhammerSettingsApp extends ApplicationV2 {
     el.querySelector('[data-act="open-foundry-settings"]')?.addEventListener("click", () => {
       game.settings?.sheet?.render?.({ force: true }) ?? game.settings?.sheet?.render?.(true);
     });
+  }
+
+  _onClose(options) {
+    if (this._keyHandler && this._keyEl) {
+      this._keyEl.removeEventListener("keydown", this._keyHandler);
+    }
+    this._keyHandler = null;
+    this._keyEl = null;
+    if (super._onClose) super._onClose(options);
   }
 }
 

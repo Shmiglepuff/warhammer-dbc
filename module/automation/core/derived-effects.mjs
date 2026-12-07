@@ -11,12 +11,14 @@ import {
   extractTraitRating,
   getFlag,
   isActiveGM,
+  isDuplicateSustainedPsyEffect,
   postChatCard,
   toSlug,
   unsetFlag
 } from "./utils.mjs";
 import { registerDerivedActorProvider } from "../../data/derived/character.mjs";
 import { isHelmetModSuppressed } from "../../constants/power-armour-history.mjs";
+import { _calcMaxCarry } from "../../helpers/utils.mjs";
 
 /** Ключи характеристик DoomBC. */
 export const CHAR_KEYS = Object.freeze([
@@ -145,8 +147,8 @@ const DEFAULT_CHANGE_PRIORITIES = Object.freeze({
 const VALID_AE_TYPES = new Set(Object.keys(DEFAULT_CHANGE_PRIORITIES));
 
 function getEffectModes() {
-  const types = globalThis.CONST?.ACTIVE_EFFECT_CHANGE_TYPES;
-  const legacy = !types ? globalThis.CONST?.ACTIVE_EFFECT_MODES : null;
+  const types = globalThis.CONST?.ACTIVE_EFFECT_CHANGE_TYPES ?? null;
+  const legacy = globalThis.CONST?.ACTIVE_EFFECT_MODES ?? null;
   const legacyByNum = {
     [legacy?.CUSTOM    ?? DEFAULT_AE_MODES.CUSTOM]:    "custom",
     [legacy?.MULTIPLY  ?? DEFAULT_AE_MODES.MULTIPLY]:  "multiply",
@@ -155,14 +157,22 @@ function getEffectModes() {
     [legacy?.UPGRADE   ?? DEFAULT_AE_MODES.UPGRADE]:   "upgrade",
     [legacy?.OVERRIDE  ?? DEFAULT_AE_MODES.OVERRIDE]:  "override"
   };
+  const resolvePriority = (key) => {
+    const raw = types?.[key];
+    if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+    if (raw && typeof raw === "object" && typeof raw.priority === "number" && Number.isFinite(raw.priority)) {
+      return raw.priority;
+    }
+    return DEFAULT_CHANGE_PRIORITIES[key];
+  };
   const priorities = {
-    custom:    types?.custom    ?? DEFAULT_CHANGE_PRIORITIES.custom,
-    multiply:  types?.multiply  ?? DEFAULT_CHANGE_PRIORITIES.multiply,
-    add:       types?.add       ?? DEFAULT_CHANGE_PRIORITIES.add,
-    subtract:  types?.subtract  ?? DEFAULT_CHANGE_PRIORITIES.subtract,
-    downgrade: types?.downgrade ?? DEFAULT_CHANGE_PRIORITIES.downgrade,
-    upgrade:   types?.upgrade   ?? DEFAULT_CHANGE_PRIORITIES.upgrade,
-    override:  types?.override  ?? DEFAULT_CHANGE_PRIORITIES.override
+    custom:    resolvePriority("custom"),
+    multiply:  resolvePriority("multiply"),
+    add:       resolvePriority("add"),
+    subtract:  resolvePriority("subtract"),
+    downgrade: resolvePriority("downgrade"),
+    upgrade:   resolvePriority("upgrade"),
+    override:  resolvePriority("override")
   };
   return {
     CUSTOM: "custom",
@@ -318,9 +328,10 @@ function resolveFrenzyState(actor, system = actor?.system) {
     return true;
   }
   const src = actor?._source?.system?.conditions?.frenzied;
-  if (typeof src === "boolean") return src;
+  if (src === true) return true;
   const flag = getFlag(actor, "frenzied");
   if (flag !== undefined && flag !== null) return Boolean(flag);
+  if (typeof src === "boolean") return src;
   return Boolean(sysCond?.frenzied);
 }
 
@@ -426,6 +437,16 @@ function detectMentalFortitude(actor, index = null) {
   return false;
 }
 
+function detectFortitudeOmen(actor, system = actor?.system) {
+  const corVal = Number(system?.corruption?.value) || 0;
+  if (corVal > 20 || Boolean(getFlag(actor, "omenFrozen"))) return false;
+  for (const item of actorItems(actor)) {
+    if (!item) continue;
+    if (getFlag(item, "loyalOmen") === "fortitude") return true;
+  }
+  return false;
+}
+
 function recomputeFatigueMax(actor, system, index = null) {
   if (!system?.fatigue || typeof system.fatigue !== "object") return;
   const chars = system.characteristics;
@@ -433,7 +454,47 @@ function recomputeFatigueMax(actor, system, index = null) {
   const tb = chars.t ? getCharState(chars.t).bonus : 0;
   const wb = chars.wp ? getCharState(chars.wp).bonus : 0;
   const hasMentalFort = detectMentalFortitude(actor, index);
-  system.fatigue.max = Math.max(0, tb + wb * (hasMentalFort ? 2 : 1));
+  const hasFortitudeOmen = detectFortitudeOmen(actor, system);
+  system.fatigue.max = Math.max(0, tb + wb * (hasMentalFort ? 2 : 1) + (hasFortitudeOmen ? tb : 0));
+}
+
+function computeMovementScale(actor, system) {
+  let scale = 1;
+  const items = actorItems(actor);
+  if (items.some(i => i?.type === "trait" && (toSlug(i.name) === "quadruped" || /Quadruped|Четвероног/i.test(String(i.name || ""))))) {
+    scale *= 2;
+  }
+  if (items.some(i => i?.type === "trait" && (toSlug(i.name) === "amorphous" || /Amorphous|Аморфн/i.test(String(i.name || ""))))) {
+    scale *= 0.5;
+  }
+  if (items.some(i => i?.type === "mutation" && getFlag(i, "navigatorMutation.key") === "witheredBody")) {
+    scale *= 0.5;
+  }
+  if (system?.conditions?.prone) {
+    scale *= 0.5;
+  }
+  return scale;
+}
+
+function applySpeedDeltaToMovement(actor, system, rawDelta) {
+  if (!rawDelta || !system?.movement || typeof system.movement !== "object") return;
+  const mv = system.movement;
+  const baseSpd = resolveBaseSpeed(actor, mv);
+  // Не сдвигаем обездвиженного актора (базовая скорость 0)
+  if (baseSpd > 0) {
+    const isProne = Boolean(system.conditions?.prone);
+    const isRapidStrike = system.meleeStance === "rapidstrike";
+    const chargeBlocked = isProne || isRapidStrike || (Number(mv.charge) || 0) === 0;
+    const runBlocked = isProne || isRapidStrike || (Number(mv.run) || 0) === 0;
+
+    const scaledDelta = rawDelta * computeMovementScale(actor, system);
+    const nextSpd = Math.max(0.5, Math.round((baseSpd + scaledDelta) * 100) / 100);
+    mv.spd = nextSpd;
+    mv.halfMove = nextSpd;
+    mv.move = Math.round(nextSpd * 2 * 100) / 100;
+    mv.charge = chargeBlocked ? 0 : Math.round(nextSpd * 3 * 100) / 100;
+    mv.run = runBlocked ? 0 : Math.round(nextSpd * 6 * 100) / 100;
+  }
 }
 
 function applyAgBonusDeltaToInitiativeAndMovement(actor, system, deltaAgBonus) {
@@ -443,22 +504,30 @@ function applyAgBonusDeltaToInitiativeAndMovement(actor, system, deltaAgBonus) {
     system.initiative = Math.round(Number(system.initiative) + deltaAgBonus);
   }
 
-  if (system.movement && typeof system.movement === "object") {
-    const mv = system.movement;
-    const baseSpd = resolveBaseSpeed(actor, mv);
-    // Не сдвигаем обездвиженного актора (базовая скорость 0)
-    if (baseSpd > 0) {
-      const isProne = Boolean(system.conditions?.prone);
-      const isRapidStrike = system.meleeStance === "rapidstrike";
-      const chargeBlocked = isProne || isRapidStrike || (Number(mv.charge) || 0) === 0;
-      const runBlocked = isProne || isRapidStrike || (Number(mv.run) || 0) === 0;
+  applySpeedDeltaToMovement(actor, system, deltaAgBonus);
+}
 
-      const nextSpd = Math.max(0.5, Math.round((baseSpd + deltaAgBonus) * 100) / 100);
-      mv.spd = nextSpd;
-      mv.halfMove = nextSpd;
-      mv.move = Math.round(nextSpd * 2 * 100) / 100;
-      mv.charge = chargeBlocked ? 0 : Math.round(nextSpd * 3 * 100) / 100;
-      mv.run = runBlocked ? 0 : Math.round(nextSpd * 6 * 100) / 100;
+function propagateSecondaryCharPools(actor, system, { deltaSb = 0, deltaTb = 0, deltaWb = 0, deltaIb = 0 } = {}) {
+  const chars = system?.characteristics;
+  if (!chars || typeof chars !== "object") return;
+  if ((deltaSb || deltaTb) && system.encumbrance && typeof system.encumbrance === "object"
+    && system.encumbrance.max !== undefined) {
+    const sb = chars.s ? getCharState(chars.s).bonus : 0;
+    const tb = chars.t ? getCharState(chars.t).bonus : 0;
+    system.encumbrance.max = _calcMaxCarry(sb + tb);
+  }
+  if (deltaWb && system.deadMight && typeof system.deadMight === "object"
+    && system.deadMight.max !== undefined) {
+    const wb = chars.wp ? getCharState(chars.wp).bonus : 0;
+    system.deadMight.max = Math.max(0, wb * 3);
+  }
+  if (deltaIb && system.cognition && typeof system.cognition === "object") {
+    const ib = chars.int ? getCharState(chars.int).bonus : 0;
+    if (system.cognition.max !== undefined) {
+      system.cognition.max = Math.max(0, (Number(system.cognition.max) || 0) + deltaIb);
+    }
+    if (system.cognition.regen !== undefined) {
+      system.cognition.regen = Math.ceil(ib / 2);
     }
   }
 }
@@ -586,6 +655,35 @@ function captureDerivedSnapshot(system) {
       }
     : null;
 
+  const hasEncumbrance = Boolean(system?.encumbrance && typeof system.encumbrance === "object");
+  const encumbrance = hasEncumbrance
+    ? {
+        ref: system.encumbrance,
+        hadMax: Object.prototype.hasOwnProperty.call(system.encumbrance, "max"),
+        max: system.encumbrance.max
+      }
+    : null;
+
+  const hasDeadMight = Boolean(system?.deadMight && typeof system.deadMight === "object");
+  const deadMight = hasDeadMight
+    ? {
+        ref: system.deadMight,
+        hadMax: Object.prototype.hasOwnProperty.call(system.deadMight, "max"),
+        max: system.deadMight.max
+      }
+    : null;
+
+  const hasCognition = Boolean(system?.cognition && typeof system.cognition === "object");
+  const cognition = hasCognition
+    ? {
+        ref: system.cognition,
+        hadMax: Object.prototype.hasOwnProperty.call(system.cognition, "max"),
+        max: system.cognition.max,
+        hadRegen: Object.prototype.hasOwnProperty.call(system.cognition, "regen"),
+        regen: system.cognition.regen
+      }
+    : null;
+
   return {
     chars,
     hasAbsorption, absorption,
@@ -599,7 +697,10 @@ function captureDerivedSnapshot(system) {
     hasWounds, wounds,
     hasSkills, skills,
     hasGroupSkills, groupSkills,
-    hasFatigue, fatigue
+    hasFatigue, fatigue,
+    hasEncumbrance, encumbrance,
+    hasDeadMight, deadMight,
+    hasCognition, cognition
   };
 }
 
@@ -687,6 +788,21 @@ function matchesDerivedFingerprint(system, post) {
   if (post.hasFatigue) {
     if (!system.fatigue || system.fatigue !== post.fatigue.ref) return false;
     if (system.fatigue.max !== post.fatigue.max) return false;
+  }
+
+  if (post.hasEncumbrance) {
+    if (!system.encumbrance || system.encumbrance !== post.encumbrance.ref) return false;
+    if (system.encumbrance.max !== post.encumbrance.max) return false;
+  }
+
+  if (post.hasDeadMight) {
+    if (!system.deadMight || system.deadMight !== post.deadMight.ref) return false;
+    if (system.deadMight.max !== post.deadMight.max) return false;
+  }
+
+  if (post.hasCognition) {
+    if (!system.cognition || system.cognition !== post.cognition.ref) return false;
+    if (system.cognition.max !== post.cognition.max || system.cognition.regen !== post.cognition.regen) return false;
   }
 
   return true;
@@ -804,6 +920,23 @@ function restoreDerivedSnapshot(system, base) {
     if (base.fatigue.hadMax) system.fatigue.max = base.fatigue.max;
     else delete system.fatigue.max;
   }
+
+  if (base.hasEncumbrance && system.encumbrance && typeof system.encumbrance === "object") {
+    if (base.encumbrance.hadMax) system.encumbrance.max = base.encumbrance.max;
+    else delete system.encumbrance.max;
+  }
+
+  if (base.hasDeadMight && system.deadMight && typeof system.deadMight === "object") {
+    if (base.deadMight.hadMax) system.deadMight.max = base.deadMight.max;
+    else delete system.deadMight.max;
+  }
+
+  if (base.hasCognition && system.cognition && typeof system.cognition === "object") {
+    if (base.cognition.hadMax) system.cognition.max = base.cognition.max;
+    else delete system.cognition.max;
+    if (base.cognition.hadRegen) system.cognition.regen = base.cognition.regen;
+    else delete system.cognition.regen;
+  }
 }
 
 // ── 1. Индекс способностей актора ───────────────────────────────────────────
@@ -871,6 +1004,9 @@ export function buildActorAbilityIndex(actor) {
       const slugs = normalizeItemSlugs(item, TRAIT_PATTERNS);
       for (const s of slugs) addToIndexMap(traits, s, item);
       if (itemMatchesDarkSight(item)) index.hasDarkSight = true;
+    } else if (type === "ability" || type === "mutation") {
+      const slugs = normalizeItemSlugs(item, TRAIT_PATTERNS);
+      if (slugs.includes("regeneration")) addToIndexMap(traits, "regeneration", item);
     } else if (type === "implant") {
       if (isImplantInstalled(item)) {
         const slugs = normalizeItemSlugs(item);
@@ -896,10 +1032,11 @@ export function buildActorAbilityIndex(actor) {
     index.hasDarkSight = true;
   }
 
-  // Regeneration: максимум из черт Regeneration и активной регенерации Гемункула (Stage 1+).
+  // Regeneration: максимум из черт/способностей/мутаций Regeneration (кроме Wraithbone) и Гемункула (Stage 1+).
   let maxRegen = Math.max(0, Number(actor.system?.haemActive?.regen) || 0);
   for (const item of (traits.get("regeneration") || [])) {
-    const rating = Math.max(0, extractTraitRating(item, 0));
+    if (/Wraithbone/i.test(String(item?.name || ""))) continue;
+    const rating = Math.max(1, extractTraitRating(item, 1));
     if (rating > maxRegen) maxRegen = rating;
   }
   index.regeneration = maxRegen;
@@ -944,6 +1081,7 @@ function collectActiveChanges(actor, modes) {
   let seq = 0;
   for (const effect of actorEffects(actor)) {
     if (!effect || effect.disabled === true || effect.isSuppressed === true) continue;
+    if (isDuplicateSustainedPsyEffect(actor, effect)) continue;
     const changes = Array.isArray(effect.system?.changes)
       ? effect.system.changes
       : (Array.isArray(effect.changes) ? effect.changes : []);
@@ -1132,9 +1270,11 @@ function applyActiveEffectsCore(actor, system, index = null) {
     ? system.characteristics
     : null;
 
+  let deltaSb = 0;
   let deltaTb = 0;
   let deltaWb = 0;
   let deltaAgB = 0;
+  let deltaIb = 0;
 
   if (chars) {
     const rawMaxAg = system.armorMaxAg;
@@ -1191,9 +1331,11 @@ function applyActiveEffectsCore(actor, system, index = null) {
       charDeltas[stat] = { totalDelta, bonusDelta };
       if (totalDelta) charTotalDeltas[stat] = totalDelta;
 
-      if (stat === "t") deltaTb = bonusDelta;
+      if (stat === "s") deltaSb = bonusDelta;
+      else if (stat === "t") deltaTb = bonusDelta;
       else if (stat === "wp") deltaWb = bonusDelta;
       else if (stat === "ag") deltaAgB = bonusDelta;
+      else if (stat === "int") deltaIb = bonusDelta;
     }
 
     // Пропагация дельт характеристик в зависимые производные поля:
@@ -1201,9 +1343,13 @@ function applyActiveEffectsCore(actor, system, index = null) {
     propagateCharDeltasToSkills(system, charTotalDeltas);
     // 2) Поглощение при изменении T.b
     if (deltaTb) applyToughnessBonusDeltaToAbsorption(system, deltaTb);
-    // 3) Порог Усталости при изменении T.b или W.b
+    // 3) Порог Усталости при изменении T.b или W.b (с сохранением Знамения Стойкости)
     if (deltaTb || deltaWb) recomputeFatigueMax(actor, system, index);
-    // 4) Инициатива и движение при изменении A.b (ДО явных AE wda.init / wda.spd!)
+    // 4) Вторичные пулы (переносимый вес, deadMight, когниция)
+    if (deltaSb || deltaTb || deltaWb || deltaIb) {
+      propagateSecondaryCharPools(actor, system, { deltaSb, deltaTb, deltaWb, deltaIb });
+    }
+    // 5) Инициатива и движение при изменении A.b (ДО явных AE wda.init / wda.spd!)
     if (deltaAgB) applyAgBonusDeltaToInitiativeAndMovement(actor, system, deltaAgB);
   }
 
@@ -1229,10 +1375,18 @@ function applyActiveEffectsCore(actor, system, index = null) {
 
         if (ch.mode === modes.ADD || ch.mode === modes.SUBTRACT) {
           const delta = ch.mode === modes.SUBTRACT ? -ch.value : ch.value;
-          const newArmor = Math.max(0, Math.round(oldArmor + delta));
-          armorDelta = newArmor - oldArmor;
-          abs.armorOnly[targetLoc] = newArmor;
-          abs[targetLoc] = Math.max(0, Math.round(oldAbs + armorDelta));
+          if (targetsArmorOnly) {
+            const newArmor = Math.max(0, Math.round(oldArmor + delta));
+            armorDelta = newArmor - oldArmor;
+            abs.armorOnly[targetLoc] = newArmor;
+            abs[targetLoc] = Math.max(0, Math.round(oldAbs + armorDelta));
+          } else {
+            const newAbs = Math.max(0, Math.round(oldAbs + delta));
+            const newArmor = Math.max(0, Math.round(oldArmor + delta));
+            armorDelta = newArmor - oldArmor;
+            abs[targetLoc] = newAbs;
+            abs.armorOnly[targetLoc] = newArmor;
+          }
         } else if (targetsArmorOnly) {
           const newArmor = Math.max(0, Math.round(applyNumericMode(oldArmor, ch.mode, ch.value, modes)));
           armorDelta = newArmor - oldArmor;
@@ -1297,15 +1451,17 @@ function applyActiveEffectsCore(actor, system, index = null) {
     mv.run = runBlocked ? 0 : Math.round(spd * 6 * 100) / 100;
   }
 
-  // ── 2e. Аблативные раны от ActiveEffect ───────────────────────────────────
+  // ── 2e. Аблативные раны от ActiveEffect (с учётом уже потраченного aeAblativeUsed) ──
   let aeAblative = 0;
   if (ablativeChanges.length > 0) {
     for (const ch of ablativeChanges) {
       aeAblative = applyNumericMode(aeAblative, ch.mode, ch.value, modes);
     }
     aeAblative = Math.max(0, Math.round(aeAblative));
+    const aeUsed = Math.max(0, Math.floor(Number(getFlag(actor, "aeAblativeUsed")) || 0));
+    const aeRemaining = Math.max(0, aeAblative - aeUsed);
     if (system.wounds && typeof system.wounds === "object") {
-      system.wounds.ablative = aeAblative;
+      system.wounds.ablative = aeRemaining;
     }
   }
 
@@ -1313,6 +1469,12 @@ function applyActiveEffectsCore(actor, system, index = null) {
   //        Размер (wda.size), Реакции (wda.reactions), PR (wda.pr), Щит (wda.forceField) ─
   let aeFlyer = 0;
   if (flyerChanges.length > 0) {
+    const existingFlyer = Math.max(
+      Number(index?.flyer) || 0,
+      Number(system.psyFlyerRating) || 0,
+      Number(system.movement?.flyer?.spd) || 0
+    );
+    aeFlyer = existingFlyer;
     for (const ch of flyerChanges) {
       aeFlyer = applyNumericMode(aeFlyer, ch.mode, ch.value, modes);
     }
@@ -1355,8 +1517,12 @@ function applyActiveEffectsCore(actor, system, index = null) {
       newSize = applyNumericMode(newSize, ch.mode, ch.value, modes);
     }
     newSize = Math.round(newSize);
+    const sizeDelta = newSize - oldSize;
     system.sizeTotal = newSize;
-    system.sizeMod = (Number(system.sizeMod) || 0) + (newSize - oldSize);
+    system.sizeMod = (Number(system.sizeMod) || 0) + sizeDelta;
+    if (sizeDelta && speedChanges.length === 0) {
+      applySpeedDeltaToMovement(actor, system, sizeDelta);
+    }
   }
 
   let aeReactions = 0;
@@ -1385,11 +1551,13 @@ function applyActiveEffectsCore(actor, system, index = null) {
 
   let aeForceField = 0;
   if (forceFieldChanges.length > 0) {
+    const existingFF = Number(system.psyForceField?.rating) || 0;
+    aeForceField = existingFF;
     for (const ch of forceFieldChanges) {
       aeForceField = applyNumericMode(aeForceField, ch.mode, ch.value, modes);
     }
     aeForceField = Math.max(0, Math.min(100, Math.round(aeForceField)));
-    if (aeForceField > (Number(system.psyForceField?.rating) || 0)) {
+    if (aeForceField > existingFF) {
       const ffObj = { rating: aeForceField, label: "Пси-щит (ActiveEffect)" };
       system.psyForceField = ffObj;
       system.derived ??= {};
@@ -1462,15 +1630,17 @@ function applyFrenzyCore(actor, system, index = null) {
     return false;
   }
 
+  // По канону DoomBC: Ярость даёт +10 WS, S, W (БЕЗ +10 T!) и −20 BS, I, F;
+  // Боевой Гнев (Battle Rage) открывает Парирование и +30 к выходу при верной гибели,
+  // но НЕ снимает штраф −20 к I и F.
   const hasBattleRage = detectBattleRage(actor, index);
   const mods = {
     ws: 10,
     s: 10,
-    t: 10,
     wp: 10,
     bs: -20,
-    int: hasBattleRage ? 0 : -20,
-    fel: hasBattleRage ? 0 : -20
+    int: -20,
+    fel: -20
   };
 
   const chars = system.characteristics && typeof system.characteristics === "object"
@@ -1479,8 +1649,9 @@ function applyFrenzyCore(actor, system, index = null) {
 
   if (chars) {
     const charTotalDeltas = {};
-    let deltaTb = 0;
+    let deltaSb = 0;
     let deltaWb = 0;
+    let deltaIb = 0;
 
     for (const [stat, delta] of Object.entries(mods)) {
       if (!delta) continue;
@@ -1497,21 +1668,24 @@ function applyFrenzyCore(actor, system, index = null) {
       const totalDelta = newTotal - state.total;
       const bonusDelta = newBonus - state.bonus;
       if (totalDelta) charTotalDeltas[stat] = totalDelta;
-      if (stat === "t") deltaTb = bonusDelta;
+      if (stat === "s") deltaSb = bonusDelta;
       else if (stat === "wp") deltaWb = bonusDelta;
+      else if (stat === "int") deltaIb = bonusDelta;
     }
 
     propagateCharDeltasToSkills(system, charTotalDeltas);
-    if (deltaTb) applyToughnessBonusDeltaToAbsorption(system, deltaTb);
-    if (deltaTb || deltaWb) recomputeFatigueMax(actor, system, index);
+    if (deltaWb) recomputeFatigueMax(actor, system, index);
+    if (deltaSb || deltaWb || deltaIb) {
+      propagateSecondaryCharPools(actor, system, { deltaSb, deltaWb, deltaIb });
+    }
   }
 
   system.wda.frenzyActive = true;
   system.wda.frenzyCanParry = hasBattleRage;
   system.wda.frenzyMods = mods;
   system.wda.frenzyNote = hasBattleRage
-    ? "Ярость (Боевая Ярость): +10 WS/S/T/W, −20 BS (без штрафа I/F, Парирование доступно)"
-    : "Ярость: +10 WS/S/T/W, −20 BS/I/F (нельзя Избегать)";
+    ? "Ярость (Боевой Гнев / Боевая Ярость): +10 WS/S/W, −20 BS/I/F (иммунитет к Оглушению, Страху и −10 Усталости; Парирование доступно, +30 к выходу при верной гибели)"
+    : "Ярость: +10 WS/S/W, −20 BS/I/F (иммунитет к Оглушению, Страху и −10 Усталости; нельзя Избегать)";
 
   return true;
 }
@@ -1616,8 +1790,11 @@ export function applyMovementAndAblativeDerived(actor, system = actor?.system, i
   const aeAblative = system.wda.aeAblative !== undefined
     ? Math.max(0, Number(system.wda.aeAblative) || 0)
     : computeStandaloneAeAblative(actor);
+  const aeUsed = Math.max(0, Math.floor(Number(getFlag(actor, "aeAblativeUsed")) || 0));
+  const aeRemaining = Math.max(0, aeAblative - aeUsed);
 
-  const ablativeTotal = layersSum + aeAblative;
+  const ablativeTotal = layersSum + aeRemaining;
+  system.wda.aeAblativeRemaining = aeRemaining;
   system.wda.ablativeLayers = layers;
   system.wda.ablativeTotal = ablativeTotal;
 
@@ -1713,7 +1890,7 @@ export async function toggleFrenzy(actor, forceState = null) {
 
   if (nextState) {
     const penaltyLine = hasBattleRage
-      ? "<b>Штрафы:</b> −20 BS (Боевая Ярость: без штрафа к I и F, Парирование доступно)"
+      ? "<b>Штрафы:</b> −20 BS, −20 I, −20 F (Боевой Гнев / Боевая Ярость: Парирование доступно, Уклонение запрещено)"
       : "<b>Штрафы:</b> −20 BS, −20 I, −20 F (нельзя Избегать)";
 
     await postChatCard({
@@ -1721,10 +1898,12 @@ export async function toggleFrenzy(actor, forceState = null) {
       title: "Ярость активирована",
       subtitle: `${safeName} впадает в боевую Ярость!`,
       lines: [
-        "<b>Бонусы:</b> +10 WS, +10 S, +10 T, +10 W",
+        "<b>Бонусы:</b> +10 WS, +10 S, +10 W (игнорирует −10 Усталости, иммунитет к Оглушению и Морали)",
         penaltyLine
       ],
-      footer: "Выход из Ярости: тест W+0 (1 попытка в Ход).",
+      footer: hasBattleRage
+        ? "Выход из Ярости: тест W+0 (1 попытка в Ход; +30 при почти верной гибели)."
+        : "Выход из Ярости: тест W+0 (1 попытка в Ход).",
       cls: "wda-frenzy-on"
     });
   } else {

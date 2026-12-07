@@ -60,7 +60,13 @@ export const EXPECTED_BOOK_KEYS = Object.freeze([
   "aeldari-branches",
   "aeldari-tech",
   "toad",
-  "machines"
+  "machines",
+  "houserules"
+]);
+
+export const DEFAULT_TRAIT_ONLY_ELITES = Object.freeze([
+  "Гемункул",
+  "Бичеватель"
 ]);
 
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "graphify-out"]);
@@ -718,12 +724,20 @@ export function validateBooksCrossCheck(booksRegistry, entries) {
 
 /**
  * Pure validator for `ELITE_ARCHETYPES`.
+ * Recognizes intentionally trait-only elites (`Гемункул`, `Бичеватель`),
+ * externally-linked Aeldari elites (`elite-archetypes-aeldari.mjs`), and
+ * elites with external progression stages (e.g. `Некрокузнец` in `nightlords-data.mjs`).
+ *
  * @param {Array<object>} elites
+ * @param {{ traitOnlyElites?: Iterable<string>, externalTalentElites?: Iterable<string> }} [externalContext]
  */
-export function validateElites(elites) {
+export function validateElites(elites, externalContext = {}) {
   const errors = [];
   const warnings = [];
   const list = Array.isArray(elites) ? elites : [];
+
+  const traitOnlySet = new Set(externalContext.traitOnlyElites ?? DEFAULT_TRAIT_ONLY_ELITES);
+  const externalTalentSet = new Set(externalContext.externalTalentElites ?? []);
 
   const seenNames = new Map();
   const duplicateNames = [];
@@ -731,6 +745,7 @@ export function validateElites(elites) {
   const unparsedReq = [];
   const emptyTraits = [];
   const emptyTalents = [];
+  const externalOrTraitOnlyTalents = [];
   const malformedTraits = [];
   const malformedTalents = [];
   let withXpCount = 0;
@@ -772,7 +787,8 @@ export function validateElites(elites) {
     }
 
     // Traits tuple check: [name: string, text: string]
-    if (!Array.isArray(e.traits) || e.traits.length === 0) {
+    const hasInlineTraits = Array.isArray(e.traits) && e.traits.length > 0;
+    if (!hasInlineTraits) {
       emptyTraits.push(name || `#${idx}`);
       warnings.push({ section: "elites", message: `Elite '${name || `#${idx}`}' has empty traits[]` });
     } else {
@@ -787,8 +803,13 @@ export function validateElites(elites) {
     }
 
     // Talents tuple check: [name: string, tier: number, req: string, text: string]
-    if (!Array.isArray(e.talents) || e.talents.length === 0) {
-      emptyTalents.push(name || `#${idx}`);
+    const hasInlineTalents = Array.isArray(e.talents) && e.talents.length > 0;
+    if (!hasInlineTalents) {
+      if (traitOnlySet.has(name) || externalTalentSet.has(name)) {
+        externalOrTraitOnlyTalents.push(name || `#${idx}`);
+      } else {
+        emptyTalents.push(name || `#${idx}`);
+      }
     } else {
       for (let ti = 0; ti < e.talents.length; ti++) {
         const t = e.talents[ti];
@@ -813,7 +834,7 @@ export function validateElites(elites) {
     const suffix = emptyTalents.length > 5 ? `, +${emptyTalents.length - 5} more` : "";
     warnings.push({
       section: "elites",
-      message: `${emptyTalents.length} elite archetype(s) have empty talents[] (${sample}${suffix})`
+      message: `${emptyTalents.length} elite archetype(s) have empty talents[] without external talent/stage data (${sample}${suffix})`
     });
   }
 
@@ -828,6 +849,7 @@ export function validateElites(elites) {
       totalTalents,
       emptyTraitsCount: emptyTraits.length,
       emptyTalentsCount: emptyTalents.length,
+      externalOrTraitOnlyTalentsCount: externalOrTraitOnlyTalents.length,
       duplicateNames,
       malformedTraitsCount: malformedTraits.length,
       malformedTalentsCount: malformedTalents.length
@@ -964,85 +986,394 @@ export function validateTalentMech(talentMech) {
   };
 }
 
-const NAME_EXPR_RE = /(?:^|[^A-Za-z0-9_])(?:[A-Za-z0-9_$]+(?:\?\.|\.)name|name(?!\s*=\s*["']))(?:$|[^A-Za-z0-9_])/;
-const SAFE_ESC_RE = /\b(?:esc|escHtml|escapeHtml|escapeHTML|nightCard|tbl|chip|chargenIcon)\s*\(/;
-const SAFE_CALL_ALL_ARGS = new Set(["esc", "escHtml", "escapeHtml", "escapeHTML", "tbl", "chip", "chargenIcon"]);
+const NAME_EXPR_RE = /(?:^|[^A-Za-z0-9_])(?:[A-Za-z0-9_$]+(?:\?\.|\.)name|name(?!\s*(?:=\s*["']|:(?!:))))(?:$|[^A-Za-z0-9_])/;
+const DANGEROUS_INNER_HTML_RE = /(?:^|[^A-Za-z0-9_])(?:[A-Za-z0-9_$]+(?:\?\.|\.)(?:name|description|benefit|notes|bio|biography|target|special|effect|textContent|innerText)|(?:name|rawHtml|userInput)(?!\s*(?:=\s*["']|:(?!:))))(?:$|[^A-Za-z0-9_])/;
+const SAFE_CALL_ALL_ARGS = new Set([
+  "esc", "escHtml", "escapeHtml", "escapeHTML",
+  "cleanHTML", "enrichHTML",
+  "tbl", "chip", "chargenIcon", "ixRow", "ixFrame"
+]);
 const SAFE_CALL_FIRST_ARG = new Set(["nightCard"]);
+const NON_EMITTING_METHODS = new Set([
+  "has", "includes", "sort", "filter", "find", "some", "every",
+  "indexOf", "get", "test", "localeCompare"
+]);
+
+const HBS_SAFE_HELPER_RE = /^(?:veilIcon|techIcon|craftIcon|gi)\b/;
+const HBS_SAFE_ICON_PROP_RE = /^(?:@root\.)?(?:[A-Za-z0-9_]+\.)*(?:icon|iconHtml|svg|modeIcon|weatherIcon|ico[A-Z][A-Za-z0-9_]*)$/;
+const HBS_SAFE_OPTIONS_PROP_RE = /^(?:@root\.)?(?:[A-Za-z0-9_]+\.)*[A-Za-z0-9_]+Options$/;
+const HBS_SANITIZED_FIELDS = new Set(["t.benefitHtml", "tr.benefitHtml", "bodyHtml"]);
+const HBS_FILE_SCOPED_SAFE = new Map([
+  ["templates/actor/parts/tab-abilities.hbs", new Set(["it.html"])],
+  ["templates/actor/parts/tab-haemonculus.hbs", new Set(["b"])]
+]);
 
 /**
- * Extract top-level `${...}` interpolations on a single line using balanced
- * brace matching (respecting quoted strings and nested template literals).
+ * Auto-detect simple local escaping arrow helpers defined in a file, e.g.
+ * `const row = (k, v) => v ? \`<div>\${esc(v)}</div>\` : "";`.
  */
-function extractTemplateInterpolations(line) {
-  const out = [];
-  const len = line.length;
+function detectLocalEscWrappers(cleaned) {
+  const out = new Set();
+  const re = /\bconst\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*\([^)]*\)\s*=>\s*([^\n;]+)/g;
+  let m;
+  while ((m = re.exec(cleaned)) !== null) {
+    if (/\b(?:esc|escHtml|escapeHtml|escapeHTML|cleanHTML)\s*\(/.test(m[2])) {
+      out.add(m[1]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Extract all template literals (including multiline and nested templates) from
+ * comment-stripped JS source, returning static chunks and `${...}` interpolations
+ * with exact character offsets in `cleaned`.
+ */
+function extractAllTemplateLiterals(cleaned) {
+  const templates = [];
+  const len = cleaned.length;
   let i = 0;
+  let prevTokenType = "punct";
+  let prevChar = "";
+
+  const canStartRegex = () => prevTokenType === "punct" || prevTokenType === "keyword";
+
+  function skipQuoted(quote) {
+    i++;
+    while (i < len) {
+      const c = cleaned[i];
+      if (c === "\\") { i += 2; continue; }
+      if (c === quote || c === "\n") { i++; break; }
+      i++;
+    }
+  }
+
+  function skipRegex() {
+    i++;
+    let inClass = false;
+    while (i < len) {
+      const c = cleaned[i];
+      i++;
+      if (c === "\\") { if (i < len) i++; continue; }
+      if (c === "[") inClass = true;
+      else if (c === "]") inClass = false;
+      else if (c === "/" && !inClass) break;
+      else if (c === "\n") break;
+    }
+  }
+
+  function scanTemplate(startPos) {
+    const chunks = [];
+    const interps = [];
+    let chunkStart = i;
+    while (i < len) {
+      const ch = cleaned[i];
+      const next = i + 1 < len ? cleaned[i + 1] : "";
+      if (ch === "\\") { i += 2; continue; }
+      if (ch === "$" && next === "{") {
+        chunks.push(cleaned.slice(chunkStart, i));
+        const interpOffset = i;
+        i += 2;
+        const exprStart = i;
+        let depth = 1;
+        let subPrev = "punct";
+        while (i < len && depth > 0) {
+          const c = cleaned[i];
+          if (c === "'" || c === '"') {
+            skipQuoted(c);
+            subPrev = "value";
+            continue;
+          }
+          if (c === "/" && (subPrev === "punct" || subPrev === "keyword")) {
+            skipRegex();
+            subPrev = "value";
+            continue;
+          }
+          if (c === "`") {
+            const nestedStart = i;
+            i++;
+            scanTemplate(nestedStart);
+            subPrev = "value";
+            continue;
+          }
+          if (c === "{") { depth++; subPrev = "punct"; i++; continue; }
+          if (c === "}") {
+            depth--;
+            if (depth === 0) break;
+            subPrev = "value";
+            i++;
+            continue;
+          }
+          if (/[A-Za-z_$]/.test(c)) {
+            const ws = i;
+            while (i < len && /[A-Za-z0-9_$]/.test(cleaned[i])) i++;
+            subPrev = REGEX_PRECEDING_KEYWORDS.has(cleaned.slice(ws, i)) ? "keyword" : "value";
+            continue;
+          }
+          if (/\s/.test(c)) { i++; continue; }
+          if (/[0-9]/.test(c)) {
+            while (i < len && /[0-9a-fA-FxXoObB._]/.test(cleaned[i])) i++;
+            subPrev = "value";
+            continue;
+          }
+          subPrev = (c === ")" || c === "]" || c === "}") ? "value" : (REGEX_PRECEDING_PUNCT.has(c) ? "punct" : "value");
+          i++;
+        }
+        const exprEnd = i;
+        interps.push({ offset: interpOffset, expr: cleaned.slice(exprStart, exprEnd) });
+        if (i < len && cleaned[i] === "}") i++;
+        chunkStart = i;
+        continue;
+      }
+      if (ch === "`") {
+        chunks.push(cleaned.slice(chunkStart, i));
+        i++;
+        templates.push({ start: startPos, end: i, chunks, interps });
+        return;
+      }
+      i++;
+    }
+  }
 
   while (i < len) {
-    if (line[i] === "$" && line[i + 1] === "{") {
-      const start = i;
-      i += 2;
-      const exprStart = i;
-      const braceStack = [1];
-      let inNestedTemplate = false;
-      while (i < len && braceStack.length > 0) {
-        const ch = line[i];
-        const next = i + 1 < len ? line[i + 1] : "";
-        if (inNestedTemplate) {
-          if (ch === "\\") { i += 2; continue; }
-          if (ch === "$" && next === "{") {
-            braceStack.push(1);
-            inNestedTemplate = false;
-            i += 2;
-            continue;
-          }
-          if (ch === "`") {
-            inNestedTemplate = false;
-            i++;
-            continue;
-          }
-          i++;
-          continue;
-        }
-        if (ch === "'" || ch === '"') {
-          const q = ch;
-          i++;
-          while (i < len) {
-            if (line[i] === "\\") { i += 2; continue; }
-            if (line[i] === q) { i++; break; }
-            i++;
-          }
-          continue;
-        }
-        if (ch === "`") {
-          inNestedTemplate = true;
-          i++;
-          continue;
-        }
-        if (ch === "{") {
-          braceStack[braceStack.length - 1]++;
-          i++;
-          continue;
-        }
-        if (ch === "}") {
-          const top = braceStack[braceStack.length - 1];
-          if (top > 1) {
-            braceStack[braceStack.length - 1] = top - 1;
-            i++;
-          } else {
-            braceStack.pop();
-            if (braceStack.length > 0) inNestedTemplate = true;
-            i++;
-          }
-          continue;
-        }
-        i++;
-      }
-      const exprEnd = braceStack.length === 0 ? i - 1 : len;
-      out.push({ start, end: i, expr: line.slice(exprStart, exprEnd) });
+    const ch = cleaned[i];
+    if (ch === "'" || ch === '"') {
+      skipQuoted(ch);
+      prevTokenType = "value";
+      prevChar = ch;
       continue;
     }
+    if (ch === "/" && canStartRegex()) {
+      skipRegex();
+      prevTokenType = "value";
+      prevChar = "/";
+      continue;
+    }
+    if (ch === "`") {
+      const startPos = i;
+      i++;
+      scanTemplate(startPos);
+      prevTokenType = "value";
+      prevChar = "`";
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(ch)) {
+      const ws = i;
+      while (i < len && /[A-Za-z0-9_$]/.test(cleaned[i])) i++;
+      const word = cleaned.slice(ws, i);
+      prevTokenType = REGEX_PRECEDING_KEYWORDS.has(word) ? "keyword" : "value";
+      prevChar = word[word.length - 1];
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (ch === "\n" && prevChar === ";") prevTokenType = "punct";
+      i++;
+      continue;
+    }
+    if (/[0-9]/.test(ch)) {
+      while (i < len && /[0-9a-fA-FxXoObB._]/.test(cleaned[i])) i++;
+      prevTokenType = "value";
+      prevChar = "0";
+      continue;
+    }
+    prevTokenType = (ch === ")" || ch === "]" || ch === "}") ? "value" : (REGEX_PRECEDING_PUNCT.has(ch) ? "punct" : "value");
+    prevChar = ch;
     i++;
+  }
+  return templates;
+}
+
+/**
+ * Strip nested template literals from an outer `${...}` expression so each
+ * nested template is audited independently without double-reporting.
+ */
+function stripNestedTemplates(expr) {
+  let out = "";
+  let i = 0;
+  const n = expr.length;
+  function consumeTpl() {
+    while (i < n) {
+      const c = expr[i];
+      if (c === "\\") { i += 2; continue; }
+      if (c === "$" && expr[i + 1] === "{") {
+        i += 2;
+        let depth = 1;
+        while (i < n && depth > 0) {
+          const ch = expr[i];
+          if (ch === "'" || ch === '"') {
+            const q = ch; i++;
+            while (i < n) { if (expr[i] === "\\") { i += 2; continue; } if (expr[i] === q || expr[i] === "\n") { i++; break; } i++; }
+            continue;
+          }
+          if (ch === "`") { i++; consumeTpl(); continue; }
+          if (ch === "{") depth++;
+          else if (ch === "}") depth--;
+          i++;
+        }
+        continue;
+      }
+      if (c === "`") { i++; return; }
+      i++;
+    }
+  }
+  while (i < n) {
+    const c = expr[i];
+    if (c === "'" || c === '"') {
+      const q = c;
+      out += c;
+      i++;
+      while (i < n) {
+        if (expr[i] === "\\") { out += expr.slice(i, i + 2); i += 2; continue; }
+        out += expr[i];
+        if (expr[i] === q || expr[i] === "\n") { i++; break; }
+        i++;
+      }
+      continue;
+    }
+    if (c === "`") {
+      i++;
+      consumeTpl();
+      out += " __TPL__ ";
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+/**
+ * Extract only executable JS code parts from an expression (masking quoted strings
+ * and static template literal chunks, while retaining all `${...}` interpolations).
+ */
+function extractDynamicCodeParts(expr) {
+  let out = "";
+  let i = 0;
+  const n = expr.length;
+  function scanTpl() {
+    while (i < n) {
+      const c = expr[i];
+      if (c === "\\") { i += 2; continue; }
+      if (c === "$" && expr[i + 1] === "{") {
+        i += 2;
+        out += " ";
+        let depth = 1;
+        while (i < n && depth > 0) {
+          const ch = expr[i];
+          if (ch === "'" || ch === '"') {
+            const q = ch; i++;
+            while (i < n) { if (expr[i] === "\\") { i += 2; continue; } if (expr[i] === q || expr[i] === "\n") { i++; break; } i++; }
+            out += " __STR__ ";
+            continue;
+          }
+          if (ch === "`") { i++; scanTpl(); continue; }
+          if (ch === "{") { depth++; out += ch; i++; continue; }
+          if (ch === "}") { depth--; if (depth > 0) out += ch; i++; continue; }
+          out += ch;
+          i++;
+        }
+        out += " ";
+        continue;
+      }
+      if (c === "`") { i++; return; }
+      i++;
+    }
+  }
+  while (i < n) {
+    const c = expr[i];
+    if (c === "'" || c === '"') {
+      const q = c; i++;
+      while (i < n) { if (expr[i] === "\\") { i += 2; continue; } if (expr[i] === q || expr[i] === "\n") { i++; break; } i++; }
+      out += " __STR__ ";
+      continue;
+    }
+    if (c === "`") { i++; scanTpl(); continue; }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+/**
+ * Strip balanced calls to known HTML-escaping wrappers and non-emitting
+ * predicate/comparator methods (`.sort()`, `.filter()`, `.has()`, etc.)
+ * so mixed expressions like `${esc(a.name) + b.name}` STILL flag `b.name`.
+ */
+function stripSafeAndPredicateCalls(expr, extraSafe = new Set()) {
+  const safeAll = new Set([...SAFE_CALL_ALL_ARGS, ...extraSafe]);
+  let out = "";
+  let i = 0;
+  const n = expr.length;
+  while (i < n) {
+    if (expr[i] === "'" || expr[i] === '"') {
+      const q = expr[i];
+      out += expr[i++];
+      while (i < n) {
+        if (expr[i] === "\\") { out += expr.slice(i, i + 2); i += 2; continue; }
+        out += expr[i];
+        if (expr[i] === q || expr[i] === "\n") { i++; break; }
+        i++;
+      }
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(expr[i])) {
+      const start = i;
+      while (i < n && /[A-Za-z0-9_$]/.test(expr[i])) i++;
+      const word = expr.slice(start, i);
+      const isMethod = start > 0 && expr[start - 1] === ".";
+      let j = i;
+      while (j < n && /\s/.test(expr[j])) j++;
+      if (expr[j] === "(" && (safeAll.has(word) || SAFE_CALL_FIRST_ARG.has(word) || (isMethod && (NON_EMITTING_METHODS.has(word) || word === "map" || word === "flatMap")))) {
+        let depth = 1;
+        j++;
+        const argsStart = j;
+        let firstComma = -1;
+        while (j < n && depth > 0) {
+          const c = expr[j];
+          if (c === "'" || c === '"' || c === "`") {
+            const q = c; j++;
+            while (j < n) {
+              if (expr[j] === "\\") { j += 2; continue; }
+              if (expr[j] === q) { j++; break; }
+              j++;
+            }
+            continue;
+          }
+          if (c === "(") depth++;
+          else if (c === ")") depth--;
+          else if (c === "," && depth === 1 && firstComma < 0) firstComma = j;
+          j++;
+        }
+        const innerArgs = expr.slice(argsStart, j - 1);
+        if (isMethod && (word === "map" || word === "flatMap")) {
+          // If the `.map(...)` callback solely returns a nested template literal (`__TPL__`),
+          // that nested template is already scanned independently; don't false-positive on
+          // arrow parameter names (`name => __TPL__`) or local setup vars (`const name = ...; return __TPL__;`).
+          const returnsOnlyNestedTpl =
+            /=>\s*(?:\(\s*)?__TPL__(?:\s*\))?\s*$/.test(innerArgs) ||
+            /=>\s*\{[\s\S]*\breturn\s+__TPL__\s*;?\s*\}\s*$/.test(innerArgs);
+          if (returnsOnlyNestedTpl) {
+            out += `${word}(__TPL__)`;
+            i = j;
+            continue;
+          }
+          // Otherwise, inspect inside `.map(...)` normally (e.g. `.map(x => x.name)` WILL be caught!).
+          out += word;
+          continue;
+        }
+        if (SAFE_CALL_FIRST_ARG.has(word)) {
+          const rest = firstComma >= 0 ? expr.slice(firstComma + 1, j - 1) : "";
+          out += rest ? `(__SAFE__, ${stripSafeAndPredicateCalls(rest, extraSafe)})` : " __SAFE__ ";
+        } else {
+          out += isMethod ? `${word}()` : " __SAFE__ ";
+        }
+        i = j;
+        continue;
+      }
+      out += word;
+      continue;
+    }
+    out += expr[i++];
   }
   return out;
 }
@@ -1052,7 +1383,7 @@ function extractTemplateInterpolations(line) {
  * HTML-escaping wrapper (any arg for `esc`/`tbl`/`chip`/`chargenIcon`, or arg 0
  * for `nightCard(title, body)`).
  */
-function isInsideSafeWrapperCall(line, offset) {
+function isInsideSafeWrapperCall(line, offset, extraSafe = new Set()) {
   const callStack = [];
   let inTemplate = false;
   for (let i = 0; i < offset; i++) {
@@ -1094,7 +1425,7 @@ function isInsideSafeWrapperCall(line, offset) {
     }
   }
   return callStack.some(c =>
-    SAFE_CALL_ALL_ARGS.has(c.name) || (SAFE_CALL_FIRST_ARG.has(c.name) && c.argIdx === 0)
+    SAFE_CALL_ALL_ARGS.has(c.name) || extraSafe.has(c.name) || (SAFE_CALL_FIRST_ARG.has(c.name) && c.argIdx === 0)
   );
 }
 
@@ -1160,51 +1491,174 @@ function findTernaryQuestion(rawExpr) {
   return { expr, idx: -1 };
 }
 
+/** Strip Handlebars comments `{{!-- ... --}}` and `{{! ... }}` preserving line breaks. */
+function stripHbsComments(src) {
+  return String(src || "")
+    .replace(/\{\{!--[\s\S]*?--\}\}/g, m => m.replace(/[^\r\n]/g, " "))
+    .replace(/\{\{![^}]*\}\}/g, m => m.replace(/[^\r\n]/g, " "));
+}
+
+/** Check whether a Handlebars `{{{expr}}}` triple-stache is an explicitly safe helper/icon/sanitized field. */
+function isSafeHbsTripleStache(expr, relPath) {
+  const e = String(expr || "").trim();
+  if (!e) return true;
+  if (HBS_SAFE_HELPER_RE.test(e)) return true;
+  if (HBS_SAFE_ICON_PROP_RE.test(e)) return true;
+  if (HBS_SAFE_OPTIONS_PROP_RE.test(e)) return true;
+  if (HBS_SANITIZED_FIELDS.has(e)) return true;
+  const scoped = HBS_FILE_SCOPED_SAFE.get(toPosix(relPath));
+  if (scoped && scoped.has(e)) return true;
+  return false;
+}
+
 /**
- * Heuristic scanner for HTML-tag template lines containing raw `${...name}`
- * interpolations without `esc(...)` / `escHtml(...)` / `escapeHTML(...)`.
+ * Heuristic XSS scanner across `.mjs` and `.hbs` sources:
+ * 1. Single-line AND multiline HTML template literals containing unescaped `${...name}`
+ *    (catching mixed expressions like `${esc(a.name) + b.name}`).
+ * 2. Unescaped `.innerHTML =` / `.insertAdjacentHTML(...)` with dynamic user/doc fields.
+ * 3. Dangerous unescaped `{{{...}}}` triple-stache outputs in `.hbs` templates
+ *    (allowing safe SVG/icon helpers, `<option>` builders, and audited pre-sanitized fields).
  *
  * @param {Array<{ relPath: string, content: string }>} files
+ * @param {{ hbsFiles?: Array<{ relPath: string, content: string }> }} [opts]
  */
-export function scanXssHeuristics(files) {
+export function scanXssHeuristics(files, { hbsFiles = [] } = {}) {
   const hits = [];
   const fileMap = new Map();
+  const seenLoc = new Set();
+  const byKind = { htmlTemplate: 0, innerHtml: 0, hbsTripleStache: 0 };
 
-  for (const { relPath, content } of files || []) {
-    const lines = String(content || "").split(/\r?\n/);
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith("//") || trimmed.startsWith("*")) continue;
-      if (!/<[a-zA-Z][^>]*>/.test(line)) continue;
+  const recordHit = (relPath, lineNum, kind, expr, snippet) => {
+    const normRel = toPosix(relPath);
+    const key = `${normRel}:${lineNum}:${kind}`;
+    if (seenLoc.has(key)) return;
+    seenLoc.add(key);
+    hits.push({
+      file: normRel,
+      line: lineNum,
+      location: `${normRel}:${lineNum}`,
+      kind,
+      expr,
+      snippet: String(snippet || "").trim().slice(0, 120)
+    });
+    if (kind === "html-template") byKind.htmlTemplate++;
+    else if (kind === "inner-html") byKind.innerHtml++;
+    else if (kind === "hbs-triple-stache") byKind.hbsTripleStache++;
 
-      const interps = extractTemplateInterpolations(line);
-      for (const match of interps) {
-        const expr = match.expr.trim();
-        if (!NAME_EXPR_RE.test(expr)) continue;
-        if (SAFE_ESC_RE.test(expr)) continue;
-        if (isInsideSafeWrapperCall(line, match.start)) continue;
-        const { expr: unwrapped, idx: ternaryIdx } = findTernaryQuestion(expr);
-        if (ternaryIdx >= 0) {
-          const branches = unwrapped.slice(ternaryIdx + 1);
-          if (!NAME_EXPR_RE.test(branches)) continue;
-        }
+    const rec = fileMap.get(normRel) || { file: normRel, count: 0, lines: [] };
+    rec.count++;
+    rec.lines.push(lineNum);
+    fileMap.set(normRel, rec);
+  };
+
+  const mjsList = [];
+  const hbsList = [...(hbsFiles || [])];
+  for (const f of files || []) {
+    if (toPosix(f?.relPath).endsWith(".hbs")) hbsList.push(f);
+    else mjsList.push(f);
+  }
+
+  for (const { relPath, content } of mjsList) {
+    const raw = String(content || "");
+    const rawLines = raw.split(/\r?\n/);
+    const cleaned = stripComments(raw);
+    const localWrappers = detectLocalEscWrappers(cleaned);
+
+    // 1) Single-line & multiline HTML template literals
+    const templates = extractAllTemplateLiterals(cleaned);
+    const tplHitLines = new Set();
+    for (const tpl of templates) {
+      const staticHtml = tpl.chunks.join("");
+      if (!/<[a-zA-Z][a-zA-Z0-9-]*(?:\s|>|\/)/.test(staticHtml)) continue;
+      for (const interp of tpl.interps) {
+        const rawExpr = interp.expr.trim();
+        if (!rawExpr) continue;
+        const withoutNested = stripNestedTemplates(rawExpr);
+        const { expr: unwrapped, idx: ternaryIdx } = findTernaryQuestion(withoutNested);
         if (/^[^{}]*(?:===|!==|==|!=)[^{}]*$/.test(unwrapped) && ternaryIdx < 0) continue;
+        const targetExpr = ternaryIdx >= 0 ? unwrapped.slice(ternaryIdx + 1) : unwrapped;
+        const residual = stripSafeAndPredicateCalls(targetExpr, localWrappers);
+        if (!NAME_EXPR_RE.test(residual)) continue;
 
-        const lineNum = i + 1;
-        hits.push({
-          file: relPath,
-          line: lineNum,
-          location: `${relPath}:${lineNum}`,
-          expr,
-          snippet: trimmed.slice(0, 120)
-        });
-        const rec = fileMap.get(relPath) || { file: relPath, count: 0, lines: [] };
-        rec.count++;
-        rec.lines.push(lineNum);
-        fileMap.set(relPath, rec);
-        break;
+        const lineNum = lineAtOffset(cleaned, interp.offset);
+        const lineStart = cleaned.lastIndexOf("\n", interp.offset - 1) + 1;
+        const linePrefixEnd = cleaned.indexOf("\n", interp.offset);
+        const curLine = cleaned.slice(lineStart, linePrefixEnd < 0 ? cleaned.length : linePrefixEnd);
+        const col = interp.offset - lineStart;
+        if (isInsideSafeWrapperCall(curLine, col, localWrappers)) continue;
+        // Also check enclosing call right before the template literal start (for multiline args)
+        const tplLineStart = cleaned.lastIndexOf("\n", tpl.start - 1) + 1;
+        const tplLine = cleaned.slice(tplLineStart, tpl.start);
+        if (isInsideSafeWrapperCall(tplLine, tplLine.length, localWrappers)) continue;
+
+        tplHitLines.add(lineNum);
+        recordHit(relPath, lineNum, "html-template", rawExpr.replace(/\s+/g, " ").slice(0, 100), rawLines[lineNum - 1] || "");
       }
+    }
+
+    // 2) Unescaped .innerHTML = / .insertAdjacentHTML(...) with dynamic variables
+    const sinkRe = /\.(?:innerHTML\s*\+?=\s*|insertAdjacentHTML\s*\(\s*["'][^"']+["']\s*,\s*)/g;
+    let sm;
+    while ((sm = sinkRe.exec(cleaned)) !== null) {
+      const rhsStart = sm.index + sm[0].length;
+      let i = rhsStart;
+      let paren = 0, brace = 0, bracket = 0;
+      while (i < cleaned.length) {
+        const c = cleaned[i];
+        if (c === "'" || c === '"') {
+          const q = c; i++;
+          while (i < cleaned.length) {
+            if (cleaned[i] === "\\") { i += 2; continue; }
+            if (cleaned[i] === q || cleaned[i] === "\n") { i++; break; }
+            i++;
+          }
+          continue;
+        }
+        if (c === "`") {
+          i++;
+          let td = 0;
+          while (i < cleaned.length) {
+            if (cleaned[i] === "\\") { i += 2; continue; }
+            if (cleaned[i] === "$" && cleaned[i + 1] === "{") { td++; i += 2; continue; }
+            if (td > 0 && cleaned[i] === "{") { td++; i++; continue; }
+            if (td > 0 && cleaned[i] === "}") { td--; i++; continue; }
+            if (td === 0 && cleaned[i] === "`") { i++; break; }
+            i++;
+          }
+          continue;
+        }
+        if (c === "(") paren++;
+        else if (c === ")") { if (paren === 0) break; paren--; }
+        else if (c === "{") brace++;
+        else if (c === "}") { if (brace === 0) break; brace--; }
+        else if (c === "[") bracket++;
+        else if (c === "]") { if (bracket === 0) break; bracket--; }
+        else if (c === ";" && paren === 0 && brace === 0 && bracket === 0) break;
+        i++;
+      }
+      const rhs = cleaned.slice(rhsStart, i).trim();
+      if (!rhs) continue;
+      const dynCode = extractDynamicCodeParts(rhs);
+      const residual = stripSafeAndPredicateCalls(dynCode, localWrappers);
+      if (!DANGEROUS_INNER_HTML_RE.test(residual)) continue;
+      const lineNum = lineAtOffset(cleaned, sm.index);
+      if (tplHitLines.has(lineNum)) continue;
+      recordHit(relPath, lineNum, "inner-html", rhs.replace(/\s+/g, " ").slice(0, 100), rawLines[lineNum - 1] || "");
+    }
+  }
+
+  // 3) Handlebars `.hbs` dangerous triple-stache `{{{...}}}`
+  for (const { relPath, content } of hbsList) {
+    const raw = String(content || "");
+    const rawLines = raw.split(/\r?\n/);
+    const cleanHbs = stripHbsComments(raw);
+    const tripleRe = /\{\{\{([^}]+)\}\}\}/g;
+    let tm;
+    while ((tm = tripleRe.exec(cleanHbs)) !== null) {
+      const expr = tm[1].trim();
+      if (isSafeHbsTripleStache(expr, relPath)) continue;
+      const lineNum = lineAtOffset(cleanHbs, tm.index);
+      recordHit(relPath, lineNum, "hbs-triple-stache", `{{{${expr}}}}`, rawLines[lineNum - 1] || "");
     }
   }
 
@@ -1212,8 +1666,164 @@ export function scanXssHeuristics(files) {
   return {
     totalHits: hits.length,
     filesAffected: perFile.length,
+    hbsFilesScanned: hbsList.length,
+    byKind,
     perFile,
     hits
+  };
+}
+
+/**
+ * Strip CSS block comments (`/* ... *\/`) preserving newlines and string literals.
+ */
+export function stripCssComments(css) {
+  let out = "";
+  const n = css.length;
+  let i = 0;
+  let quote = "";
+  while (i < n) {
+    const ch = css[i];
+    const next = css[i + 1];
+    if (quote) {
+      out += ch;
+      if (ch === "\\" && i + 1 < n) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = "";
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      out += ch;
+      i++;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < n && !(css[i] === "*" && css[i + 1] === "/")) {
+        if (css[i] === "\n") out += "\n";
+        i++;
+      }
+      i += 2;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+/**
+ * Pure validator checking that every `var(--c-*)` / `var(--cr-*)` reference
+ * across stylesheets exists in `tokens.css`.
+ *
+ * @param {string} tokensCss
+ * @param {Array<{ relPath: string, content: string }>} cssFiles
+ */
+export function validateCssTokensFromSources(tokensCss, cssFiles) {
+  const errors = [];
+  const warnings = [];
+  const definedTokens = new Set();
+  const cleanTokens = stripCssComments(String(tokensCss || ""));
+  for (const m of cleanTokens.matchAll(/(--(?:c|cr)-[a-z0-9-]+)\s*:\s*([^;{}]+)(?:;|(?=\}))/gi)) {
+    definedTokens.add(m[1]);
+  }
+
+  const undefinedTokens = [];
+  let totalRefs = 0;
+  for (const { relPath, content } of cssFiles || []) {
+    const clean = stripCssComments(String(content || ""));
+    const normRel = toPosix(relPath);
+    for (const m of clean.matchAll(/var\(\s*(--(?:c|cr)-[a-z0-9-]+)(?:\s*,|\s*\))/gi)) {
+      totalRefs++;
+      const tok = m[1];
+      if (!definedTokens.has(tok)) {
+        const line = lineAtOffset(clean, m.index);
+        undefinedTokens.push({ file: normRel, line, token: tok });
+        errors.push({
+          section: "cssTokens",
+          message: `Undefined CSS custom property '${tok}' (missing from styles/themes/tokens.css)`,
+          file: normRel,
+          line
+        });
+      }
+    }
+  }
+
+  return {
+    metrics: {
+      definedCount: definedTokens.size,
+      cssFilesScanned: (cssFiles || []).length,
+      totalRefs,
+      undefinedTokens
+    },
+    errors,
+    warnings
+  };
+}
+
+/**
+ * Pure validator verifying every key in `ITEM_PATCHES` resolves to a real item
+ * in the corresponding library (accounting for renames via `patch.name` already
+ * applied on module import).
+ *
+ * @param {Record<string, Record<string, object>>} itemPatches
+ * @param {Map<string, Set<string>>} keysByPack
+ */
+export function validateItemPatches(itemPatches, keysByPack) {
+  const errors = [];
+  const warnings = [];
+  const deadKeys = [];
+  let checked = 0;
+
+  for (const [pack, map] of Object.entries(itemPatches || {})) {
+    const keys = keysByPack.get(pack);
+    if (!keys) {
+      deadKeys.push({ pack, key: "(unknown pack)" });
+      warnings.push({
+        section: "catalog",
+        message: `ITEM_PATCHES references unknown pack '${pack}'`,
+        file: "module/constants/catalog/item-patches.mjs"
+      });
+      continue;
+    }
+    for (const [patchKey, patchVal] of Object.entries(map || {})) {
+      checked++;
+      if (keys.has(patchKey)) continue;
+      let matchedViaRename = false;
+      if (patchVal?.name) {
+        const parts = patchKey.split("|");
+        if (parts.length === 2 && keys.has(`${parts[0]}|${patchVal.name}`)) matchedViaRename = true;
+        else if (parts.length === 3 && keys.has(`${parts[0]}|${patchVal.name}|${parts[2]}`)) matchedViaRename = true;
+        else if (keys.has(patchVal.name)) matchedViaRename = true;
+      }
+      if (!matchedViaRename) {
+        deadKeys.push({ pack, key: patchKey });
+      }
+    }
+  }
+
+  if (deadKeys.length > 0) {
+    const sample = deadKeys.slice(0, 5).map(d => `${d.pack}:${d.key}`).join(", ");
+    const suffix = deadKeys.length > 5 ? `, +${deadKeys.length - 5} more` : "";
+    warnings.push({
+      section: "catalog",
+      message: `${deadKeys.length} dead ITEM_PATCHES key(s) do not match any library item (${sample}${suffix})`,
+      file: "module/constants/catalog/item-patches.mjs"
+    });
+  }
+
+  return {
+    metrics: {
+      checked,
+      deadCount: deadKeys.length,
+      deadKeys
+    },
+    errors,
+    warnings
   };
 }
 
@@ -1222,6 +1832,7 @@ export function scanXssHeuristics(files) {
  * - jQuery `.find(` selector calls & `$(` calls
  * - `WhDialog` vs raw `new Dialog(` (AppV1) & `DialogV2`
  * - `Hooks.on("ready")` / `Hooks.once("ready")` & `Hooks.on("updateActor")`
+ * - Deprecated `Hooks.on("renderChatMessage")` / `Hooks.once("renderChatMessage")`
  *
  * @param {Array<{ relPath: string, content: string }>} files
  */
@@ -1237,7 +1848,9 @@ export function scanV14Readiness(files) {
   let hooksReadyOnce = 0;
   let hooksUpdateActorOn = 0;
   let hooksUpdateActorOnce = 0;
+  let deprecatedRenderChatMessage = 0;
   const rawNewDialogFiles = [];
+  const deprecatedRenderChatMessageFiles = [];
 
   const cleanedFiles = (files || []).map(f => ({
     relPath: toPosix(f.relPath),
@@ -1303,9 +1916,17 @@ export function scanV14Readiness(files) {
     hooksReadyOnce += (clean.match(/\bHooks\.once\s*\(\s*["']ready["']/g) || []).length;
     hooksUpdateActorOn += (clean.match(/\bHooks\.on\s*\(\s*["']updateActor["']/g) || []).length;
     hooksUpdateActorOnce += (clean.match(/\bHooks\.once\s*\(\s*["']updateActor["']/g) || []).length;
+
+    const depChatMatches = clean.match(/\bHooks\.(?:on|once)\s*\(\s*["']renderChatMessage["']/g);
+    const depChatCount = depChatMatches ? depChatMatches.length : 0;
+    if (depChatCount > 0) {
+      deprecatedRenderChatMessage += depChatCount;
+      deprecatedRenderChatMessageFiles.push({ file: relPath, count: depChatCount });
+    }
   }
 
   rawNewDialogFiles.sort((a, b) => b.count - a.count || a.file.localeCompare(b.file));
+  deprecatedRenderChatMessageFiles.sort((a, b) => b.count - a.count || a.file.localeCompare(b.file));
 
   return {
     jqueryFind,
@@ -1321,22 +1942,31 @@ export function scanV14Readiness(files) {
     hooksReadyTotal: hooksReadyOn + hooksReadyOnce,
     hooksUpdateActorOn,
     hooksUpdateActorOnce,
-    hooksUpdateActorTotal: hooksUpdateActorOn + hooksUpdateActorOnce
+    hooksUpdateActorTotal: hooksUpdateActorOn + hooksUpdateActorOnce,
+    deprecatedRenderChatMessage,
+    deprecatedRenderChatMessageFiles
   };
+}
+
+/**
+ * Recursively collect files with extension `ext` under `dir` (read-only).
+ */
+function walkFilesByExt(dir, ext, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(ent.name)) continue;
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) walkFilesByExt(full, ext, out);
+    else if (ent.isFile() && ent.name.endsWith(ext)) out.push(full);
+  }
+  return out;
 }
 
 /**
  * Recursively collect `.mjs` files under `dir` (read-only).
  */
 function walkMjsFiles(dir, out = []) {
-  if (!fs.existsSync(dir)) return out;
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP_DIRS.has(ent.name)) continue;
-    const full = path.join(dir, ent.name);
-    if (ent.isDirectory()) walkMjsFiles(full, out);
-    else if (ent.isFile() && ent.name.endsWith(".mjs")) out.push(full);
-  }
-  return out;
+  return walkFilesByExt(dir, ".mjs", out);
 }
 
 /**
@@ -1520,9 +2150,27 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
   const vehiclePatchesRel = "module/constants/catalog/vehicle-patches.mjs";
   const organizeRel = "module/seed/organize.mjs";
 
+  const aeldariElitesRel = "module/constants/elite-archetypes-aeldari.mjs";
+  const nlDataRel = "module/constants/nightlords-data.mjs";
+  const patchLibPaths = [
+    "module/constants/aeldari-armor.mjs",
+    "module/constants/shields.mjs",
+    "module/constants/power-armour-systems.mjs",
+    "module/constants/armor-mods-library.mjs",
+    "module/constants/gear-library.mjs",
+    "module/constants/tools-library.mjs",
+    "module/constants/chemistry-library.mjs",
+    "module/constants/implants.mjs",
+    "module/constants/ship-components.mjs",
+    "module/constants/small-craft.mjs",
+    "module/constants/vehicle-equipment.mjs"
+  ];
+
   const [
     wpLoad,
     elitesLoad,
+    aeldariElitesLoad,
+    nlDataLoad,
     tmLoad,
     dwRes,
     blRes,
@@ -1532,10 +2180,12 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
     newItemsRes,
     vehiclePatchesRes,
     organizeRes,
-    ...arrayLibLoads
+    ...restLoads
   ] = await Promise.all([
     safeImport(path.join(root, "module/constants/weapon-properties.mjs")),
     safeImport(path.join(root, "module/constants/elite-archetypes.mjs")),
+    safeImport(path.join(root, aeldariElitesRel)),
+    safeImport(path.join(root, nlDataRel)),
     safeImport(path.join(root, "module/constants/talent-mechanics.mjs")),
     safeImport(path.join(root, dwRel)),
     safeImport(path.join(root, blRel)),
@@ -1545,8 +2195,15 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
     safeImport(path.join(root, newItemsRel)),
     safeImport(path.join(root, vehiclePatchesRel)),
     safeImport(path.join(root, organizeRel)),
-    ...arrayLibSpecs.map(s => safeImport(path.join(root, s.rel)))
+    ...arrayLibSpecs.map(s => safeImport(path.join(root, s.rel))),
+    ...patchLibPaths.map(rel => safeImport(path.join(root, rel)))
   ]);
+
+  const arrayLibLoads = restLoads.slice(0, arrayLibSpecs.length);
+  const patchLibLoads = restLoads.slice(arrayLibSpecs.length);
+  const loadedMods = new Map();
+  for (let i = 0; i < arrayLibSpecs.length; i++) loadedMods.set(arrayLibSpecs[i].rel, arrayLibLoads[i]);
+  for (let i = 0; i < patchLibPaths.length; i++) loadedMods.set(patchLibPaths[i], patchLibLoads[i]);
 
   const weaponEntries = [];
   const bookEntries = [];
@@ -1648,6 +2305,8 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
   const catalogStats = {
     itemPatchesPacks: 0,
     itemPatchesEntries: 0,
+    deadItemPatches: 0,
+    deadItemPatchKeys: [],
     newItemsPacks: 0,
     newItemsEntries: 0,
     vehiclePatchesEntries: 0
@@ -1686,6 +2345,53 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
         }
       }
     }
+
+    // Cross-check ITEM_PATCHES keys against real libraries to flag dead patches
+    const modOf = (rel) => loadedMods.get(rel)?.mod || {};
+    const patchPackSpecs = [
+      { pack: "weapons", libs: [modOf("module/constants/aeldari-weapons.mjs").AELDARI_WEAPONS, modOf("module/constants/aeldari-weapons.mjs").MECHADENDRITE_WEAPONS, modOf("module/constants/imperial-arsenal.mjs").IMPERIAL_WEAPONS, modOf("module/nightlords/library.mjs").NL_WEAPONS], type: "weapon" },
+      { pack: "vehicle-weapons", libs: [modOf("module/constants/vehicle-weapons-library.mjs").VEHICLE_WEAPONS], type: "weapon" },
+      { pack: "armor", libs: [modOf("module/constants/aeldari-armor.mjs").AELDARI_ARMOR, modOf("module/constants/imperial-arsenal.mjs").IMPERIAL_ARMOR], type: "armor" },
+      { pack: "ammunition", libs: [modOf("module/constants/ammo-library.mjs").AMMO_LIBRARY], type: "ammo" },
+      { pack: "shields", libs: [modOf("module/constants/shields.mjs").SHIELD_COMPENDIUM, modOf("module/constants/shields.mjs").ELDAR_SHIELDS], type: "forcefield", isRawShield: true },
+      { pack: "armour-systems", libs: [modOf("module/constants/power-armour-systems.mjs").POWER_ARMOUR_SYSTEMS], type: "armorMod" },
+      { pack: "armor-mods", libs: [modOf("module/constants/armor-mods-library.mjs").ARMOR_MODS_LIBRARY, modOf("module/nightlords/library.mjs").NL_ARMOR_MODS], type: "armorMod" },
+      { pack: "weapon-mods", libs: [modOf("module/constants/weapon-mods-library.mjs").WEAPON_MODS_LIBRARY], type: "weaponMod" },
+      { pack: "gear", libs: [modOf("module/constants/gear-library.mjs").GEAR_LIBRARY, modOf("module/constants/imperial-arsenal.mjs").IMPERIAL_GEAR, modOf("module/nightlords/library.mjs").NL_GEAR], type: "gear" },
+      { pack: "tools", libs: [modOf("module/constants/tools-library.mjs").TOOLS_LIBRARY], type: "tool" },
+      { pack: "chemistry", libs: [modOf("module/constants/chemistry-library.mjs").CHEMISTRY_LIBRARY], type: "drug" },
+      { pack: "implants", libs: [modOf("module/constants/implants.mjs").IMPLANT_LIBRARY], type: "implant" },
+      { pack: "ship-components", libs: [modOf("module/constants/ship-components.mjs").SHIP_COMPONENTS, modOf("module/constants/ship-components.mjs").SHIP_EQUIPMENT, modOf("module/nightlords/library.mjs").NL_SHIP_COMPONENTS], type: null },
+      { pack: "small-craft", libs: [modOf("module/constants/small-craft.mjs").SMALL_CRAFT], type: "smallCraft" },
+      { pack: "vehicle-equipment", libs: [modOf("module/constants/vehicle-equipment.mjs").VEHICLE_EQUIPMENT], type: "vehicleGear" }
+    ];
+    const normTxt = (s) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+    const normFld = (f) => Array.isArray(f) ? f.map(normTxt).filter(Boolean).join("/") : normTxt(f);
+    const keysByPack = new Map();
+    for (const spec of patchPackSpecs) {
+      const keys = new Set();
+      for (const lib of spec.libs) {
+        for (const item of lib || []) {
+          if (!item?.name) continue;
+          if (spec.isRawShield) {
+            keys.add(item.name);
+            keys.add(normTxt(item.name));
+          } else {
+            const t = item.type || spec.type || "";
+            keys.add(`${t}|${item.name}`);
+            keys.add(item.name);
+            const fk = normFld(item.folder);
+            if (fk) keys.add(`${t}|${item.name}|${fk}`);
+          }
+        }
+      }
+      keysByPack.set(spec.pack, keys);
+    }
+    const patchCheck = validateItemPatches(patches, keysByPack);
+    catalogStats.deadItemPatches = patchCheck.metrics.deadCount;
+    catalogStats.deadItemPatchKeys = patchCheck.metrics.deadKeys;
+    errors.push(...patchCheck.errors);
+    warnings.push(...patchCheck.warnings);
   } else if (itemPatchesRes.error) {
     warnings.push({ section: "libraries", message: `Could not import ${itemPatchesRel}: ${itemPatchesRes.error.message}`, file: itemPatchesRel });
   }
@@ -1801,7 +2507,19 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
   } else if (elitesLoad.error) {
     errors.push({ section: "elites", message: `Failed to import elite-archetypes.mjs: ${elitesLoad.error.message}` });
   } else {
-    const eliteCheck = validateElites(elitesLoad.mod.ELITE_ARCHETYPES);
+    const externalTalentElites = new Set();
+    if (!aeldariElitesLoad.missing && !aeldariElitesLoad.error && Array.isArray(aeldariElitesLoad.mod?.AELDARI_ELITES)) {
+      for (const ae of aeldariElitesLoad.mod.AELDARI_ELITES) {
+        if (ae?.name) externalTalentElites.add(ae.name.trim());
+      }
+    }
+    if (!nlDataLoad.missing && !nlDataLoad.error && Array.isArray(nlDataLoad.mod?.NL?.necroStages) && nlDataLoad.mod.NL.necroStages.length > 0) {
+      externalTalentElites.add("Некрокузнец");
+    }
+    const eliteCheck = validateElites(elitesLoad.mod.ELITE_ARCHETYPES, {
+      traitOnlyElites: DEFAULT_TRAIT_ONLY_ELITES,
+      externalTalentElites
+    });
     elitesSection = eliteCheck.metrics;
     errors.push(...eliteCheck.errors);
     warnings.push(...eliteCheck.warnings);
@@ -1820,12 +2538,17 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
     warnings.push(...tmCheck.warnings);
   }
 
-  // ── 4. HTML Escaping / XSS Heuristic Scanner ────────────────────────────
-  const xssSection = scanXssHeuristics(moduleFileCache);
+  // ── 4. HTML Escaping / XSS Heuristic Scanner (.mjs + .hbs) ──────────────
+  const hbsAbs = walkFilesByExt(path.join(root, "templates"), ".hbs").sort();
+  const hbsFileCache = hbsAbs.map(absPath => ({
+    relPath: toPosix(path.relative(root, absPath)),
+    content: fs.readFileSync(absPath, "utf8")
+  }));
+  const xssSection = scanXssHeuristics(moduleFileCache, { hbsFiles: hbsFileCache });
   if (xssSection.totalHits > 0) {
     warnings.push({
       section: "xss",
-      message: `${xssSection.totalHits} potential unescaped \${...name} HTML template interpolation(s) across ${xssSection.filesAffected} file(s)`
+      message: `${xssSection.totalHits} potential unescaped HTML/XSS sink(s) across ${xssSection.filesAffected} file(s) (templates=${xssSection.byKind.htmlTemplate}, innerHTML=${xssSection.byKind.innerHtml}, hbs=${xssSection.byKind.hbsTripleStache})`
     });
   }
 
@@ -1836,6 +2559,29 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
       section: "v14Readiness",
       message: `${v14Section.rawNewDialog} raw AppV1 'new Dialog(' call(s) remaining across ${v14Section.rawNewDialogFiles.length} file(s)`
     });
+  }
+  if (v14Section.deprecatedRenderChatMessage > 0) {
+    warnings.push({
+      section: "v14Readiness",
+      message: `${v14Section.deprecatedRenderChatMessage} deprecated 'renderChatMessage' hook registration(s) across ${v14Section.deprecatedRenderChatMessageFiles.length} file(s) (use 'renderChatMessageHTML')`
+    });
+  }
+
+  // ── 6. CSS Custom Properties (--c-* / --cr-*) Validation ────────────────
+  let cssTokensSection = null;
+  const stylesDir = path.join(root, "styles");
+  const tokensCssPath = path.join(stylesDir, "themes", "tokens.css");
+  if (fs.existsSync(stylesDir) && fs.existsSync(tokensCssPath)) {
+    const tokensCss = fs.readFileSync(tokensCssPath, "utf8");
+    const cssAbs = walkFilesByExt(stylesDir, ".css").sort();
+    const cssFiles = cssAbs.map(absPath => ({
+      relPath: toPosix(path.relative(root, absPath)),
+      content: fs.readFileSync(absPath, "utf8")
+    }));
+    const cssCheck = validateCssTokensFromSources(tokensCss, cssFiles);
+    cssTokensSection = cssCheck.metrics;
+    errors.push(...cssCheck.errors);
+    warnings.push(...cssCheck.warnings);
   }
 
   return {
@@ -1856,7 +2602,8 @@ export async function auditSystem(targetDir = DEFAULT_TARGET_DIR) {
         talentMechanics: talentMechSection
       },
       xss: xssSection,
-      v14Readiness: v14Section
+      v14Readiness: v14Section,
+      cssTokens: cssTokensSection
     },
     durationMs: Date.now() - startedAt
   };
@@ -1926,7 +2673,7 @@ export function formatReport(report) {
     }
     if (libs.catalog) {
       const cat = libs.catalog;
-      lines.push(`  Catalog Overlays  : itemPatches=${cat.itemPatchesEntries} (${cat.itemPatchesPacks} packs), newItems=${cat.newItemsEntries} (${cat.newItemsPacks} packs), vehiclePatches=${cat.vehiclePatchesEntries}`);
+      lines.push(`  Catalog Overlays  : itemPatches=${cat.itemPatchesEntries} (${cat.itemPatchesPacks} packs, dead=${cat.deadItemPatches ?? 0}), newItems=${cat.newItemsEntries} (${cat.newItemsPacks} packs), vehiclePatches=${cat.vehiclePatchesEntries}`);
     }
     if (libs.books) {
       const bk = libs.books;
@@ -1940,7 +2687,7 @@ export function formatReport(report) {
     if (el) {
       lines.push(`  ELITE_ARCHETYPES  : ${el.count} elites (${el.totalTraits} traits, ${el.totalTalents} talents)`);
       lines.push(`    XP parsed=${el.withXpCount}, GM-note=${el.withGmNoteCount}, unparsed=${el.unparsedReqCount}, missingReq=${el.missingReqCount}`);
-      lines.push(`    Duplicates=${el.duplicateNames.length}, emptyTraits=${el.emptyTraitsCount}, emptyTalents=${el.emptyTalentsCount}, malformed=${el.malformedTraitsCount + el.malformedTalentsCount}`);
+      lines.push(`    Duplicates=${el.duplicateNames.length}, emptyTraits=${el.emptyTraitsCount}, emptyTalents=${el.emptyTalentsCount} (external/trait-only=${el.externalOrTraitOnlyTalentsCount ?? 0}), malformed=${el.malformedTraitsCount + el.malformedTalentsCount}`);
     }
     const tm = libs.talentMechanics;
     if (tm) {
@@ -1956,9 +2703,10 @@ export function formatReport(report) {
   const xss = report.sections?.xss;
   if (xss) {
     lines.push("");
-    lines.push("[4] HTML Escaping / XSS Heuristic Scanner");
+    lines.push("[4] HTML Escaping / XSS Heuristic Scanner (.mjs + .hbs)");
     lines.push(sub);
-    lines.push(`  Raw \${...name} in HTML templates : ${xss.totalHits} hit(s) across ${xss.filesAffected} file(s)`);
+    const bk = xss.byKind || {};
+    lines.push(`  Potential XSS sinks : ${xss.totalHits} hit(s) across ${xss.filesAffected} file(s) (templates=${bk.htmlTemplate ?? 0}, innerHTML=${bk.innerHtml ?? 0}, hbs=${bk.hbsTripleStache ?? 0}; ${xss.hbsFilesScanned ?? 0} .hbs scanned)`);
     for (const rec of xss.perFile.slice(0, 12)) {
       const previewLines = rec.lines.slice(0, 6).join(",");
       const extra = rec.lines.length > 6 ? ",..." : "";
@@ -1979,6 +2727,17 @@ export function formatReport(report) {
     lines.push(`  Dialogs                    : WhDialog=${v14.whDialog} (${v14.whDialogFiles} files), DialogV2=${v14.dialogV2}, raw AppV1 'new Dialog('=${v14.rawNewDialog} (${v14.rawNewDialogFiles.length} files)`);
     lines.push(`  Hooks("ready")             : total=${v14.hooksReadyTotal} (on=${v14.hooksReadyOn}, once=${v14.hooksReadyOnce})`);
     lines.push(`  Hooks("updateActor")       : total=${v14.hooksUpdateActorTotal} (on=${v14.hooksUpdateActorOn}, once=${v14.hooksUpdateActorOnce})`);
+    lines.push(`  Deprecated renderChatMsg   : ${v14.deprecatedRenderChatMessage ?? 0} (${v14.deprecatedRenderChatMessageFiles?.length ?? 0} files)`);
+  }
+
+  const css = report.sections?.cssTokens;
+  if (css) {
+    lines.push("");
+    lines.push("[6] CSS Custom Properties (--c-* / --cr-*) Validation");
+    lines.push(sub);
+    lines.push(`  Defined tokens   : ${css.definedCount} (in styles/themes/tokens.css)`);
+    lines.push(`  Styles scanned   : ${css.cssFilesScanned} (.css, ${css.totalRefs} token refs)`);
+    lines.push(`  Undefined tokens : ${css.undefinedTokens.length}`);
   }
 
   lines.push("");

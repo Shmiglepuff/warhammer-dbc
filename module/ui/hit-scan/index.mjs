@@ -10,10 +10,20 @@ export { SCAN_BASE, SCAN_PROFILES, SUBRACE_SIGNATURES };
 
 const RE_TERMINATOR = /терминат|terminator|indomitus|индомит|cataphract|катафракт|tartaros|тартарос|сатурнин|saturnine|dreadnought armou?r/i;
 const RE_PRIMARIS   = /примарис|primaris|mk\s*[xх]\b|tacticus|тактикус|gravis|гравис|phobos|фобос/i;
-const RE_NIGHTLORDS = /night\s*lord|повелител\w*\s+ноч|нострам|nostram|claw\s*lord|повелител\w*\s+когт|viii\b|8-?й\s+легион/i;
+const RE_NIGHTLORDS = /night\s*lord|повелител[а-яё]*\s+ноч|нострам|nostram|claw\s*lord|повелител[а-яё]*\s+когт|viii\b|8-?й\s+легион/i;
 const RE_MECHANICUS = /техножрец|магос|механикус|скитари|еретех|некрокузн|tech-?priest|magos|mechanicus|skitarii|heretek|dark\s*mech/i;
 const RE_SORORITAS  = /сестр|сороритас|канонисс|целестин|репенти|госпитальер|sororitas|sister|adepta/i;
 const RE_PSYKER     = /псайкер|астропат|навигатор|колдун|библиар|провид|ведьм|чернокниж|psyker|navigator|astropath|sorcerer|librarian|witch|warlock/i;
+
+const SUBRACE_SIGNATURES_LOWER = Object.fromEntries(
+  Object.entries(SUBRACE_SIGNATURES).map(([k, v]) => [k.toLowerCase(), v])
+);
+
+function findSubraceSignature(sub) {
+  const raw = String(sub || "").trim();
+  if (!raw) return null;
+  return SUBRACE_SIGNATURES[raw] || SUBRACE_SIGNATURES_LOWER[raw.toLowerCase()] || null;
+}
 
 function itemArray(actor) {
   const raw = actor?.items;
@@ -32,8 +42,12 @@ function hasEquippedArmor(actor, equippedArmors, previewMode) {
       || (Number(s.leftArm) || 0) > 0 || (Number(s.rightArm) || 0) > 0
       || (Number(s.leftLeg) || 0) > 0 || (Number(s.rightLeg) || 0) > 0;
   })) return true;
-  const ao = actor?.system?.absorption?.armorOnly || {};
-  return Object.values(ao).some(v => (Number(v) || 0) > 0);
+  // Учитываем только ручную броню (system.armor), исключая Чёрный Панцирь,
+  // природную броню черт/имплантов и щиты, которые попадают в absorption.armorOnly.
+  const manual = actor?.system?.armor || {};
+  return (Number(manual.head) || 0) > 0 || (Number(manual.body) || 0) > 0
+    || (Number(manual.leftArm) || 0) > 0 || (Number(manual.rightArm) || 0) > 0
+    || (Number(manual.leftLeg) || 0) > 0 || (Number(manual.rightLeg) || 0) > 0;
 }
 
 function resolveAstartesKey(sys, equippedArmors, roleStr) {
@@ -79,7 +93,7 @@ function resolveProfileKey(actor, equippedArmors) {
   if (race === "sslyth")    return "sslyth";
 
   if (race === "beastman") {
-    const subSig = SUBRACE_SIGNATURES[sub];
+    const subSig = findSubraceSignature(sub);
     if (subSig?.profile && SCAN_PROFILES[subSig.profile]) return subSig.profile;
     const god = String(sys.patronGod || "").toLowerCase();
     if (god === "khorne")   return "beastman-khorngor";
@@ -90,12 +104,12 @@ function resolveProfileKey(actor, equippedArmors) {
   }
 
   if (race === "drukhari") {
-    const subSig = SUBRACE_SIGNATURES[sub];
+    const subSig = findSubraceSignature(sub);
     if (subSig?.profile && SCAN_PROFILES[subSig.profile]) return subSig.profile;
     return "drukhari";
   }
   if (race === "azuriane") {
-    const subSig = SUBRACE_SIGNATURES[sub];
+    const subSig = findSubraceSignature(sub);
     if (subSig?.profile && SCAN_PROFILES[subSig.profile]) return subSig.profile;
     return "azuriane";
   }
@@ -103,12 +117,12 @@ function resolveProfileKey(actor, equippedArmors) {
   if (race === "harlequin") return "harlequin";
   if (race === "exodite")   return "exodite";
   if (race === "halfeldar") {
-    const subSig = SUBRACE_SIGNATURES[sub];
+    const subSig = findSubraceSignature(sub);
     if (subSig?.profile && SCAN_PROFILES[subSig.profile]) return subSig.profile;
     return "halfEldar";
   }
 
-  const humanSub = SUBRACE_SIGNATURES[sub];
+  const humanSub = findSubraceSignature(sub);
   if (humanSub?.profile && SCAN_PROFILES[humanSub.profile]) return humanSub.profile;
 
   if (sys.isTechpriest || RE_MECHANICUS.test(roleStr)) {
@@ -132,9 +146,13 @@ export function resolveHitScan(actor, opts = {}) {
   const key = resolveProfileKey(actor, equippedArmors);
   const profile = SCAN_PROFILES[key] || SCAN_PROFILES.human;
   const isArmored = hasEquippedArmor(actor, equippedArmors, Boolean(opts.previewMode));
-  const src = isArmored ? profile.src : (profile.bareSrc || profile.src);
+  let resolvedBareSrc = profile.bareSrc || profile.src;
+  if (String(sys.bodyType || "").toLowerCase() === "female" && resolvedBareSrc.endsWith("scan-human-bare.webp")) {
+    resolvedBareSrc = `${SCAN_BASE}/scan-human-female-bare.webp`;
+  }
+  const src = isArmored ? profile.src : resolvedBareSrc;
 
-  const subSig = SUBRACE_SIGNATURES[sys.subrace || ""];
+  const subSig = findSubraceSignature(sys.subrace);
   const align = String(sys.alignment || "loyalist").toLowerCase();
   let code = profile.code;
   if (subSig && !code.includes(subSig.tag)) {
@@ -145,7 +163,7 @@ export function resolveHitScan(actor, opts = {}) {
   } else if (key === "psyker" && (align === "heretic" || align === "chaos")) {
     code = "CHAOS // SORCERER";
   }
-  if (!isArmored && profile.bareSrc !== profile.src) {
+  if (!isArmored && resolvedBareSrc !== profile.src) {
     code = `${code.split("//")[0].trim()} // BARE`;
   }
 
@@ -156,7 +174,7 @@ export function resolveHitScan(actor, opts = {}) {
   return {
     key,
     src,
-    bareSrc: profile.bareSrc || profile.src,
+    bareSrc: resolvedBareSrc,
     armoredSrc: profile.src,
     isArmored,
     code,

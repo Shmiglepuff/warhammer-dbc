@@ -68,7 +68,7 @@ export function createBestiaryBuilders(cfg = {}) {
       system: {
         weaponClass: o[weaponClassKey] || "melee",
         weaponType: o[weaponTypeKey] || defaultWeaponType,
-        [rangeKey === "rng" ? "range" : "range"]: o[rangeKey] ?? 1,
+        range: o[rangeKey] ?? 1,
         balance: o[balanceKey] || 0,
         rof_single: o.rof?.[0] || 0, rof_semi: o.rof?.[1] || 0, rof_full: o.rof?.[2] || 0,
         damage: o[dmgKey] || defaultWeaponDamage,

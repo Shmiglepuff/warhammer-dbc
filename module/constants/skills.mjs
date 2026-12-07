@@ -38,6 +38,7 @@ export const GROUP_SKILLS_DEF = {
 export const SKILL_SPECIALTY_RU = {
   // Общие знания (Common Lore)
   "adeptus arbites": "Адептус Арбитес",
+  "arbites": "Адептус Арбитес",
   "adeptus astra telepathica": "Адептус Астра Телепатика",
   "astra telepathica": "Адептус Астра Телепатика",
   "adeptus administratum": "Администратум",
@@ -213,20 +214,44 @@ export function ruSpecialty(raw) {
   return s;
 }
 
+/** Разбивает специализацию на нормализованные канонические ключи (RU + EN алиасы) без ложных подстрочных совпадений. */
+function _specCanonicalSet(raw) {
+  const set = new Set();
+  const addAtom = (atom) => {
+    const n = _normSpec(atom);
+    if (!n) return;
+    set.add(n);
+    const r = _normSpec(ruSpecialty(atom));
+    if (r) {
+      set.add(r);
+      const enSet = SKILL_SPECIALTY_EN.get(r);
+      if (enSet) for (const en of enSet) set.add(en);
+    }
+    const directEn = SKILL_SPECIALTY_EN.get(n);
+    if (directEn) for (const en of directEn) set.add(en);
+  };
+  const s = String(raw || "").trim();
+  if (!s) return set;
+  addAtom(s);
+  // Поддержка составных специализаций вида «Warp, Daemons and Psykers», «Xenos: Necrontyr», «Ремесло (Оружейник)», «Armourer и Weaponsmith».
+  const parts = s.split(/[,;:/()&]+|\s+(?:и|and)\s+/i).map(p => p.trim()).filter(Boolean);
+  if (parts.length > 1) {
+    for (const p of parts) addAtom(p);
+  }
+  return set;
+}
+
 /**
  * Совпадает ли специализация на листе (have) с требуемой (want) — работает в обе стороны
  * для русского и английского («Оружейник» ↔ «Weaponsmith», «Механикум» ↔ «Mechanicum»/«Mechanicus»).
+ * Требует точного совпадения (или совпадения атомарной части составной записи) после EN↔RU нормализации,
+ * чтобы короткие имена вроде «War»/«Warp», «Tech»/«Archeotech», «Ork»/«Earthworks» не давали ложных срабатываний.
  */
 export function specialtyMatches(have, want) {
-  const nh = _normSpec(have), nw = _normSpec(want);
-  if (!nh || !nw) return false;
-  if (nh === nw || nh.includes(nw) || nw.includes(nh)) return true;
-  const rh = _normSpec(ruSpecialty(have)), rw = _normSpec(ruSpecialty(want));
-  if (rh === rw || rh.includes(rw) || rw.includes(rh)) return true;
-  const enH = SKILL_SPECIALTY_EN.get(rh);
-  if (enH && (enH.has(nw) || [...enH].some(x => x.includes(nw) || nw.includes(x)))) return true;
-  const enW = SKILL_SPECIALTY_EN.get(rw);
-  if (enW && (enW.has(nh) || [...enW].some(x => x.includes(nh) || nh.includes(x)))) return true;
+  const setH = _specCanonicalSet(have);
+  const setW = _specCanonicalSet(want);
+  if (!setH.size || !setW.size) return false;
+  for (const tok of setW) if (setH.has(tok)) return true;
   return false;
 }
 

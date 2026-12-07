@@ -186,7 +186,8 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
         save: {
           icon: '<i class="fas fa-check"></i>', label: "Сохранить",
           callback: async html => {
-            const picked = [...html[0].querySelectorAll('input[name="gift"]:checked')].map(el => el.value);
+            const root = html?.[0] ?? html;
+            const picked = [...(root?.querySelectorAll?.('input[name="gift"]:checked') ?? [])].map(el => el.value);
             await this.actor.update({ "system.gifts": picked });
           }
         },
@@ -275,11 +276,20 @@ Hooks.on("preCreateActor", (actor, data) => {
   const m = allegianceMeta(alg);
   // Демоны по умолчанию — Демонические псайкеры (кроме Кхорна: он ненавидит колдовство).
   const isKhorne = alg === "khorne";
-  actor.updateSource({
-    img: m.sigil,
-    prototypeToken: { texture: { src: m.sigil, tint: m.color }, actorLink: true },
-    system: { isPsyker: !isKhorne, psyker: { class: "daemonic" } }
-  });
+  const defaultImg = globalThis.CONST?.DEFAULT_TOKEN || "icons/svg/mystery-man.svg";
+  const patch = {};
+  if (!data?.img || data.img === defaultImg) patch.img = m.sigil;
+  const protoPatch = {};
+  const protoSrc = data?.prototypeToken?.texture?.src;
+  if (!protoSrc || protoSrc === defaultImg) protoPatch.texture = { src: m.sigil, tint: m.color };
+  if (data?.prototypeToken?.actorLink === undefined) protoPatch.actorLink = true;
+  if (Object.keys(protoPatch).length) patch.prototypeToken = protoPatch;
+  const sysPatch = {};
+  if (data?.system?.isPsyker === undefined) sysPatch.isPsyker = !isKhorne;
+  else if (isKhorne && data.system.isPsyker) sysPatch.isPsyker = false;
+  if (!data?.system?.psyker?.class) sysPatch.psyker = { class: "daemonic" };
+  if (Object.keys(sysPatch).length) patch.system = sysPatch;
+  if (Object.keys(patch).length) actor.updateSource(patch);
 });
 
 Hooks.on("updateActor", async (actor, changes, _options, userId) => {

@@ -19,12 +19,16 @@ export class WarhammerItem extends Item {
     if (nr === oldR) return allowed;
     const fx = this.system.effects || {};
     for (const k of ["charBonusValue", "armourAll", "fearRating"]) {
-      if ((Number(fx[k]) || 0) === oldR && (k !== "charBonusValue" || fx.charBonusStat)) {
+      const curVal = Number(fx[k]) || 0;
+      const tracksRating = k === "charBonusValue"
+        ? (Boolean(fx.charBonusStat) && curVal === oldR)
+        : (oldR > 0 && curVal === oldR);
+      if (tracksRating) {
         if (foundry.utils.getProperty(changed, `system.effects.${k}`) === undefined)
           foundry.utils.setProperty(changed, `system.effects.${k}`, nr);
       }
     }
-    if (Array.isArray(fx.charBonuses) && foundry.utils.getProperty(changed, "system.effects.charBonuses") === undefined) {
+    if (oldR > 0 && Array.isArray(fx.charBonuses) && foundry.utils.getProperty(changed, "system.effects.charBonuses") === undefined) {
       const list = fx.charBonuses.map(cb => ((Number(cb?.value) || 0) === oldR ? { ...cb, value: nr } : cb));
       if (list.some((cb, i) => cb !== fx.charBonuses[i]))
         foundry.utils.setProperty(changed, "system.effects.charBonuses", list);

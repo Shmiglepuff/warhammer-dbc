@@ -10,6 +10,8 @@
 //  Плюс типо-специфичные эффекты на использование предмета.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { esc } from "../helpers/html.mjs";
+
 /** Базовый реестр качества. acqMod — модификатор сложности добычи/крафта/улучшения. */
 export const ITEM_QUALITY = {
   poor:    { key: "poor",    label: "Низкое",     abbr: "Poor.Q", acqMod:  10 },
@@ -169,8 +171,24 @@ export function qualityEffects(item) {
 }
 
 /** Применяет модификатор Перегрузки щита от качества с клампом до мин. 1. */
-export function applyShieldOverloadQuality(baseOverload, q) {
-  const { auto } = qualityEffects({ type: "forcefield", system: { quality: q } });
+export function applyShieldOverloadQuality(baseOverload, q, item = null) {
+  const qual = normQuality(q ?? item?.system?.quality);
+  const sys = item && typeof item === "object"
+    ? {
+        ...(item.system || {}),
+        quality: qual,
+        ...(item.drukhari !== undefined ? { drukhari: !!item.drukhari } : {}),
+        ...(item.eldar !== undefined ? { eldar: !!item.eldar } : {}),
+        ...(item.source !== undefined ? { source: item.source } : {})
+      }
+    : { quality: qual, ...(qual === "artisan" ? { drukhari: true } : {}) };
+  const synth = {
+    type: "forcefield",
+    name: item?.name || "",
+    folder: item?.folder || null,
+    system: sys
+  };
+  const { auto } = qualityEffects(synth);
   if (typeof auto.overloadMod !== "number") return baseOverload;
   if (baseOverload <= 0) return baseOverload; // 0 = не перегружается — не трогаем
   const v = baseOverload + auto.overloadMod;
@@ -203,7 +221,7 @@ export function buildQualityChatBlock(item) {
   const spec = itemSpecificQuality(item);
   const lines = [];
   for (const r of reminders) lines.push(`<div class="roll-wprop">${r}</div>`);
-  if (spec) lines.push(`<div class="roll-wprop"><b>${info.abbr}:</b> ${spec}</div>`);
+  if (spec) lines.push(`<div class="roll-wprop"><b>${esc(info.abbr)}:</b> ${esc(spec)}</div>`);
   if (!lines.length) return "";
   // Свёрнуто по умолчанию (как и свойства оружия) — карточка боя и так длинная.
   return `

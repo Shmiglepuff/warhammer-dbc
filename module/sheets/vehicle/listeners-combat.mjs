@@ -7,6 +7,7 @@ import { openLibraryBrowser } from "../../apps/library-browser.mjs";
 import { evalTest } from "../../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { openContextMenu } from "../v2/dom-compat.mjs";
 
 const GEAR_IMG = "systems/warhammer-dbc/assets/actor-icons/vehicle.svg";
 
@@ -171,21 +172,25 @@ export function bindVehicleCombatListeners(sheet, html) {
     ev.preventDefault();
     ev.stopPropagation();
     sheet._closeCtxMenu();
-    const id = $(ev.currentTarget).data("item-id");
+    const id = ev.currentTarget.dataset.itemId;
     const item = actor.items.get(id);
     if (!item) return;
-    const menu = $(`
-      <div class="wh-context-menu">
+    const ctx = openContextMenu({
+      html: `<div class="wh-context-menu">
         <div class="wh-ctx-item wh-ctx-edit">Редактировать</div>
         <div class="wh-ctx-item wh-ctx-delete">Удалить</div>
-      </div>`).css({ top: `${ev.clientY}px`, left: `${ev.clientX}px`, position: "fixed" });
-    $("body").append(menu);
-    sheet._whCtxTimer = setTimeout(() => {
-      sheet._whCtxTimer = null;
-      $(document).one("click.wh-ctx", () => sheet._closeCtxMenu());
-    }, 50);
-    menu.find(".wh-ctx-edit").on("click", e2 => { e2.stopPropagation(); sheet._closeCtxMenu(); item.sheet.render(true); });
-    menu.find(".wh-ctx-delete").on("click", e2 => { e2.stopPropagation(); sheet._closeCtxMenu(); item.delete(); });
+      </div>`,
+      x: ev.clientX,
+      y: ev.clientY,
+      delay: 50
+    });
+    if (!ctx) return;
+    ctx.menu.querySelector(".wh-ctx-edit")?.addEventListener("click", e2 => {
+      e2.stopPropagation(); sheet._closeCtxMenu(); item.sheet.render(true);
+    });
+    ctx.menu.querySelector(".wh-ctx-delete")?.addEventListener("click", e2 => {
+      e2.stopPropagation(); sheet._closeCtxMenu(); item.delete();
+    });
   });
 
   // ── Снаряжение техники ──

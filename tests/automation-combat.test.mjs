@@ -552,49 +552,50 @@ test("registerAblativeHooks: уважает whAblativeHandled / whSkipUndo, enab
 //  2. TYPED REACTIONS & ACCURATE BEST-DEFENSE (reaction-tracker.mjs)
 // ═════════════════════════════════════════════════════════════════════════════
 
-test("calcDetailedReactions, spendTypedReaction & guardAndConsumeReactionOnClick (CRITICAL #4)", async () => {
+test("calcDetailedReactions, spendTypedReaction & guardAndConsumeReactionOnClick (DoomBC Step Aside = evadeOnly)", async () => {
+  // Step Aside по правилам DoomBC даёт +1 Реакцию Уклонения ИЛИ Парирования (evadeOnly)
   const dodger = makeActor({ items: [talent("Step Aside / Шаг в Сторону")] });
   const pDodge = calcDetailedReactions(dodger);
-  assert.deepEqual(pDodge, { base: 1, dodgeOnly: 1, parryOnly: 0, total: 2 });
+  assert.equal(pDodge.base, 1);
+  assert.equal(pDodge.evadeOnly, 1);
+  assert.equal(pDodge.total, 2);
 
   const g1 = await guardAndConsumeReactionOnClick(dodger, "parry", { silent: true });
   assert.equal(g1.allowed, true);
-  assert.equal(g1.spentSlot, "base");
+  assert.equal(g1.spentSlot, "evadeOnly");
 
-  const g2 = await guardAndConsumeReactionOnClick(dodger, "parry", { silent: true });
-  assert.equal(g2.allowed, false);
-  assert.equal(g2.blocked, true);
+  const g2 = await guardAndConsumeReactionOnClick(dodger, "dodge", { silent: true });
+  assert.equal(g2.allowed, true);
+  assert.equal(g2.spentSlot, "base");
 
-  const g3 = await guardAndConsumeReactionOnClick(dodger, "dodge", { silent: true });
-  assert.equal(g3.allowed, true);
-  assert.equal(g3.spentSlot, "dodgeOnly");
+  const g3 = await guardAndConsumeReactionOnClick(dodger, "parry", { silent: true });
+  assert.equal(g3.allowed, false);
+  assert.equal(g3.blocked, true);
   assert.equal(getTypedReactions(dodger).total, 0);
 
-  const parrier = makeActor({ items: [talent("Wall of Steel / Стена Стали")] });
-  const w1 = await guardAndConsumeReactionOnClick(parrier, "dodge", { silent: true });
-  assert.equal(w1.spentSlot, "base");
-  const w2 = await guardAndConsumeReactionOnClick(parrier, "dodge", { silent: true });
-  assert.equal(w2.allowed, false);
-  assert.equal(w2.blocked, true);
-  const w3 = await guardAndConsumeReactionOnClick(parrier, "parry", { silent: true });
-  assert.equal(w3.allowed, true);
-  assert.equal(w3.spentSlot, "parryOnly");
+  // Wall of Steel не даёт фальшивых доп. реакций; Оборон. стойка даёт +1 evadeOnly
+  const defStance = makeActor({ system: { meleeStance: "defensive" } });
+  const pDef = calcDetailedReactions(defStance);
+  assert.equal(pDef.evadeOnly, 1);
+  assert.equal(pDef.total, 2);
 
-  assert.equal(spendTypedReaction({ base: 0, dodgeOnly: 1, parryOnly: 1 }, "other").ok, false);
+  assert.equal(spendTypedReaction({ base: 0, evadeOnly: 1, dodgeOnly: 0, parryOnly: 0 }, "other").ok, false);
 
   const stunned = makeActor({
-    items: [talent("Step Aside"), talent("Wall of Steel")],
+    items: [talent("Step Aside")],
     system: { conditions: { stunned: true } }
   });
-  assert.deepEqual(calcDetailedReactions(stunned), { base: 0, dodgeOnly: 0, parryOnly: 0, total: 0 });
+  assert.equal(calcDetailedReactions(stunned).total, 0);
 
   // Элитные доп. реакции через legacy-флаг warhammer-dbc-automation + warhammer-dbc
   const eliteLegacy = makeActor({
-    items: [talent("Step Aside"), talent("Wall of Steel")],
+    items: [talent("Step Aside")],
     flags: { [LEGACY_MODULE_ID]: { eliteReactions: { base: 1 } } }
   });
   const resetPool = await resetTypedReactions(eliteLegacy);
-  assert.deepEqual(resetPool, { base: 2, dodgeOnly: 1, parryOnly: 1, total: 4 });
+  assert.equal(resetPool.base, 2);
+  assert.equal(resetPool.evadeOnly, 1);
+  assert.equal(resetPool.total, 3);
 });
 
 test("evaluateFatiguePenalty (HIGH #11): каноничные правила Tireless (физика) и Mental Fortitude (≤ W.b на всё)", () => {
@@ -1094,8 +1095,8 @@ test("buildEnhancedPsyOpposedData + rollEnhancedPsyOpposed + rollDenyTheWitch (�
     }
   });
 
-  // 50 - 10 (base) + 20 (Orthoproxy) + 20 (Bastion 4*5) + 10 (Psychic Hood Training с надетым капюшоном) = 90
-  // Revised Книга Трона: Deny the Witch не даёт плоского +10, а позволяет Пси-Капюшон без капюшона (−10, W.b×5 м).
+  // 50 - 10 (base) + 20 (Orthoproxy) + 20 (Bastion 4*5) = 80
+  // Psychic Hood Training (+10) действует ТОЛЬКО на реакцию Пси-Капюшона (Deny the Witch), не на обычные встречные психотесты!
   const data = buildEnhancedPsyOpposedData(inquisitor, {
     charKey: "wp",
     baseMod: -10,
@@ -1103,9 +1104,10 @@ test("buildEnhancedPsyOpposedData + rollEnhancedPsyOpposed + rollDenyTheWitch (�
     isMindControl: true,
     isHated: true
   });
-  assert.equal(data.threshold, 90);
+  assert.equal(data.threshold, 80);
   assert.equal(data.advantage, true);
   assert.ok(data.notes.some(n => /Deny the Witch/i.test(n)));
+  assert.ok(data.notes.some(n => /Psychic Hood Training/i.test(n)));
 
   // Без Психического Капюшона Psychic Hood Training не даёт +10
   const noHoodInq = makeActor({
@@ -1120,7 +1122,7 @@ test("buildEnhancedPsyOpposedData + rollEnhancedPsyOpposed + rollDenyTheWitch (�
   assert.ok(noHoodData.notes.some(n => /требует надетого Психического Капюшона/i.test(n)));
 
   inquisitor.system.fatigue.value = 6;
-  assert.equal(buildEnhancedPsyOpposedData(inquisitor, { charKey: "wp", isPsyPower: true }).threshold, 70);
+  assert.equal(buildEnhancedPsyOpposedData(inquisitor, { charKey: "wp", isPsyPower: true }).threshold, 60);
   inquisitor.system.fatigue.value = 2;
 
   const tirelessPsy = makeActor({
@@ -1149,7 +1151,7 @@ test("buildEnhancedPsyOpposedData + rollEnhancedPsyOpposed + rollDenyTheWitch (�
 
   const librarian = makeActor({
     items: [
-      { id: "g1", type: "gear", name: "Psychic Hood / Психический Капюшон", system: {} },
+      { id: "g1", type: "gear", name: "Psychic Hood / Психический Капюшон", system: { equipped: true } },
       talent("Psychic Hood Training"),
       talent("Step Aside")
     ],
@@ -1164,10 +1166,11 @@ test("buildEnhancedPsyOpposedData + rollEnhancedPsyOpposed + rollDenyTheWitch (�
     rollFn: () => 25,
     silent: true
   });
-  assert.equal(denyWin.data.threshold, 75);
+  // 50 (WP) + min(20, 3*5 + 10) = 70 (суммарный бонус капюшона и Psychic Hood Training не выше +20)
+  assert.equal(denyWin.data.threshold, 70);
   assert.equal(denyWin.denied, true);
   assert.equal(getTypedReactions(librarian).base, 0);
-  assert.equal(getTypedReactions(librarian).dodgeOnly, 1);
+  assert.equal(getTypedReactions(librarian).evadeOnly, 1);
 
   const denyBlocked = await rollDenyTheWitch(librarian, { casterDeg: 2, rollFn: () => 10, silent: true });
   assert.equal(denyBlocked.ok, false);
@@ -1250,12 +1253,13 @@ test("MEDIUM #19 + Frenzy flag (native + legacy): performCounterAttack и Fear A
     }
   });
 
+  // По DoomBC Counter Attack: −10 (не −20), не тратит Реакцию, но ограничен 1/раунд
   const calc = computeCounterAttackThreshold(duelist, sword, { wpAttackMod: 5 });
-  assert.equal(calc.threshold, 15);
+  assert.equal(calc.threshold, 25);
 
   const ca1 = await performCounterAttack(duelist, { weapon: sword, wpAttackMod: 5, rollFn: () => 12, silent: true });
   assert.equal(ca1.ok, true);
-  assert.equal(ca1.threshold, 15);
+  assert.equal(ca1.threshold, 25);
   assert.equal(ca1.test.success, true);
 
   const ca2 = await performCounterAttack(duelist, { weapon: sword, rollFn: () => 5, silent: true });

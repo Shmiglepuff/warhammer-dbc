@@ -24,7 +24,7 @@ export class WarhammerItemSheet extends WhItemSheetBase {
 
   getData() {
     const context  = super.getData();
-    context.system = this.item.system;
+    context.system = foundry.utils.deepClone(this.item.system);
     Object.assign(context, buildItemHeader(this.item));
 
     context.system.balanceStr      = String(context.system.balance      ?? "0");
@@ -54,15 +54,14 @@ export class WarhammerItemSheet extends WhItemSheetBase {
 
   activateListeners(html) {
     wrapIxFields(html[0] ?? html);
-    bindCombatFieldMode(this, html);
-
     super.activateListeners(html);
 
-    bindShipQualityListeners(this, html);
     // Голо-тема для листа небесного тела (планеты/станции).
     if (this.item.type === "celestialBody") this.element?.classList?.add("wh-holo");
     if (!this.isEditable) return;
 
+    bindCombatFieldMode(this, html);
+    bindShipQualityListeners(this, html);
     bindMetaListeners(this, html);
     bindCombatListeners(this, html);
   }

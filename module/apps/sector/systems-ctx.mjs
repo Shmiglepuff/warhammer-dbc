@@ -5,7 +5,8 @@
 import { SYSTEM_FEATURES, INHABITANTS, RESOURCE_TYPES } from "../../constants/star-system.mjs";
 import { JOURNEY_DURATION } from "../../constants/warp-travel.mjs";
 import { effRes, visibleImps } from "../../constants/star-view.mjs";
-import { fleetList, canCommand, orbitShip } from "../sector-fleet.mjs";
+import { fleetList, canCommand, orbitShip, planCourse } from "../sector-fleet.mjs";
+import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 import { NS, ROUTE_KINDS, atlas, saveAtlas } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
 
@@ -98,28 +99,99 @@ export async function assignRegions(A, onlyId = null) {
   if (updates.length) await Actor.updateDocuments(updates);
 }
 
-/** Действие игрока над своим кораблём — исполняет активный Мастер (сокет). */
-export function fleetRequest(op, payload) {
-  game.socket.emit("system.warhammer-dbc", { action: "sectorFleet", op, ...payload, userId: game.user.id });
+/** Действие игрока над своим кораблём — исполняет активный Мастер (защищённый запрос). */
+export function fleetRequest(op, payload = {}) {
+  if (op === "plan" && payload?.plan && typeof payload.plan === "object") {
+    const pl = payload.plan;
+    const routeIds = Array.isArray(pl.legs) ? pl.legs.map(l => String(l?.routeId || "")).filter(Boolean) : [];
+    return sendGmRequest("sectorFleet", {
+      op: "plan",
+      ship: String(pl.ship || payload.ship || ""),
+      to: String(pl.to || payload.to || ""),
+      direct: !!pl.direct,
+      routeIds
+    });
+  }
+  return sendGmRequest("sectorFleet", { op, ...payload });
 }
 
 /** Обработчик сокета на стороне активного Мастера (см. warhammer-dbc.mjs). */
 export async function handleSectorFleetSocket(data, requester) {
-  if (!game.user.isGM) return;
+  if (!game.user.isGM || (game.users?.activeGM && game.user !== game.users.activeGM)) return;
+  if (!data || !requester) return;
   const A = atlas();
-  const shipId = data.op === "plan" ? data.plan?.ship : data.ship;
+  const rawPlan = data.op === "plan" && data.plan && typeof data.plan === "object" ? data.plan : null;
+  const shipId = data.op === "plan" ? String(data.ship || rawPlan?.ship || "") : String(data.ship || "");
   const ship = game.actors.get(shipId);
-  if (!ship || !A.ships[shipId] || !canCommand(ship, requester)) return;
+  if (!ship || !A.ships?.[shipId] || !canCommand(ship, requester)) return;
   if (data.op === "plan") {
-    const pl = data.plan;
-    if (!pl?.legs?.length || pl.legs[0].a !== A.ships[shipId].sys) return;
-    A.plan = { ...pl, by: requester.id };
+    const from = A.ships[shipId].sys;
+    const to = String(data.to || rawPlan?.to || "");
+    const direct = !!(data.direct ?? rawPlan?.direct);
+    if (!from || !to || from === to) return;
+
+    // Строим узлы с учётом прав запросившего пользователя.
+    const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+    const isReqGM = !!requester.isGM;
+    const nodes = {};
+    for (const a of game.actors.filter(x => x.type === "starSystem")) {
+      if (!A.pos?.[a.id]) continue;
+      if (!isReqGM && a.id !== from && !a.testUserPermission(requester, L.OBSERVER)) continue;
+      nodes[a.id] = { id: a.id, kind: "system", name: a.name, pos: A.pos[a.id], region: (a.system.region || "").trim() };
+    }
+    for (const w of (A.worlds || [])) {
+      if (!isReqGM && w.gmOnly) continue;
+      nodes[w.id] = { id: w.id, kind: "world", name: w.name, pos: [w.x, w.y], region: w.sub || "" };
+    }
+    if (!nodes[from] || !nodes[to]) return;
+
+    // Допустимые маршруты для запросившего пользователя (игрок не может использовать скрытые gmOnly маршруты).
+    const allowedRoutes = (A.routes || []).filter(r => r && nodes[r.a] && nodes[r.b] && (isReqGM || !r.gmOnly));
+    let routePool = allowedRoutes;
+
+    // Если клиент указал routeIds — валидируем каждый отрезок против A.routes и проверяем связность from → to.
+    const reqRouteIds = Array.isArray(data.routeIds)
+      ? data.routeIds.map(id => String(id || "")).filter(Boolean)
+      : (Array.isArray(rawPlan?.legs) ? rawPlan.legs.map(l => String(l?.routeId || "")).filter(Boolean) : []);
+    if (!direct && reqRouteIds.length) {
+      const byRouteId = new Map(allowedRoutes.map(r => [r.id, r]));
+      const picked = [];
+      const seen = new Set();
+      let cur = from, validChain = true;
+      for (const rid of reqRouteIds) {
+        const r = byRouteId.get(rid);
+        if (!r || seen.has(rid)) { validChain = false; break; }
+        const next = r.a === cur ? r.b : r.b === cur ? r.a : null;
+        if (!next) { validChain = false; break; }
+        seen.add(rid);
+        picked.push(r);
+        cur = next;
+      }
+      if (validChain && cur === to && picked.length) routePool = picked;
+    }
+
+    // Полностью пересчитываем курс на стороне ГМа (формулы, дистанции, опасности зон A.zones).
+    // Любые клиентские formula/hazards/kind/est полностью игнорируются.
+    const plan = planCourse({ A: { ...A, routes: routePool }, nodes, inPoly }, from, to, { direct });
+    if (!plan?.legs?.length) return;
+    for (const leg of plan.legs) {
+      if (leg.routeId) {
+        const real = allowedRoutes.find(r =>
+          r.id === leg.routeId && ((r.a === leg.a && r.b === leg.b) || (r.a === leg.b && r.b === leg.a))
+        );
+        if (!real) return;
+      }
+    }
+
+    A.plan = { ...plan, ship: shipId, by: requester.id };
     await saveAtlas(A);
-    ui.notifications.info(`${requester.name} проложил курс «${ship.name}» → ${game.actors.get(pl.to)?.name || "?"}. Карта сектора → корабль → «Начать варп-переход».`);
+    ui.notifications.info(`${requester.name} проложил курс «${ship.name}» → ${nodes[to]?.name || game.actors.get(to)?.name || "?"}. Карта сектора → корабль → «Начать варп-переход».`);
   } else if (data.op === "clearPlan") {
     if (A.plan?.ship === shipId) { A.plan = null; await saveAtlas(A); }
   } else if (data.op === "orbit") {
     const sysA = game.actors.get(data.sys);
-    if (sysA?.items.get(data.body)) await orbitShip({ A, saveAtlas }, shipId, sysA, data.body);
+    if (sysA && A.ships[shipId].sys === sysA.id && sysA.items.get(data.body)) {
+      await orbitShip({ A, saveAtlas }, shipId, sysA, data.body);
+    }
   }
 }

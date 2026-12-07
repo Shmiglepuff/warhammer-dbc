@@ -151,15 +151,16 @@ export function radEffect(lvl) {
 export function defaultEnv() {
   return { weather: "clear", weatherText: "", temp: 20, gravity: 1, rad: 0, note: "" };
 }
+const _hasNum = (v) => v != null && String(v).trim() !== "" && Number.isFinite(Number(v));
 export function normalizeEnv(raw) {
   const d = defaultEnv();
   if (!raw) return d;
   return {
     weather:     raw.weather || d.weather,
     weatherText: raw.weatherText || "",
-    temp:        Number.isFinite(Number(raw.temp)) ? Number(raw.temp) : d.temp,
-    gravity:     Number.isFinite(Number(raw.gravity)) ? Number(raw.gravity) : d.gravity,
-    rad:         Math.max(0, Math.min(10, Math.round(Number(raw.rad) || 0))),
+    temp:        _hasNum(raw.temp) ? Number(raw.temp) : d.temp,
+    gravity:     _hasNum(raw.gravity) ? Number(raw.gravity) : d.gravity,
+    rad:         _hasNum(raw.rad) ? Math.max(0, Math.min(10, Math.round(Number(raw.rad)))) : d.rad,
     note:        raw.note || ""
   };
 }

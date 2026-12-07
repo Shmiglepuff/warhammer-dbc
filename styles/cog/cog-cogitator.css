@@ -56,7 +56,7 @@
 .wh-cog-hackmsg b i { margin-right: 4px; }
 
 /* ── Менеджер: карточки-превью ──────────────────────────────────────── */
-.wh-cog-manager .wh-cog-mgr { height: 100%; display: flex; flex-direction: column; }
+.wh-cog-manager .wh-cog-mgr { position: absolute; inset: 0; min-height: 0; display: flex; flex-direction: column; }
 .wh-cog-manager .wh-cog-mgr-head { flex: none; display: flex; gap: 8px; align-items: stretch; padding: 10px 12px; border-bottom: 1px solid rgba(var(--cr-b8924a), 0.3); }
 .wh-cog-manager .cgm-quick { flex: 1; display: flex; align-items: center; gap: 12px; padding: 8px 14px; cursor: pointer; text-align: left; height: auto;
   border: 1px solid var(--c-b8924a); border-radius: 2px; background: linear-gradient(180deg, var(--c-e2c27a), var(--c-b8924a) 55%, var(--c-7a5c28)); color: var(--c-1c1306); box-shadow: 0 0 14px rgba(var(--cr-e6c983), 0.25); }
@@ -68,7 +68,7 @@
   background: rgba(var(--cr-020c07), 0.7); color: var(--c-9dffc9); font: 700 calc(12px + var(--wfz, 0px)) var(--cog-font-label, sans-serif); letter-spacing: .08em; text-transform: uppercase; }
 .wh-cog-manager .cgm-btn:hover { border-color: var(--c-9dffc9); color: #ffffff; box-shadow: 0 0 10px rgba(var(--cr-9dffc9), 0.3); }
 .wh-cog-manager .cgm-btn.cast-on { color: #ff8a8a; border-color: rgba(255, 90, 77, 0.6); background: rgba(var(--cr-3c0604), 0.5); }
-.wh-cog-manager .wh-cog-mgr-list { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.wh-cog-manager .wh-cog-mgr-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
 .wh-cog-manager .wh-cog-folder { border: 1px solid rgba(var(--cr-5fd39a), 0.18); background: rgba(var(--cr-020a06), 0.5); border-radius: 2px; }
 .wh-cog-manager .wh-cog-folder-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; list-style: none;
   font: 700 calc(12px + var(--wfz, 0px)) var(--cog-font-label, sans-serif); letter-spacing: .14em; text-transform: uppercase; color: var(--c-e6c983); border-bottom: 1px solid rgba(var(--cr-5fd39a), 0.12); }
@@ -109,7 +109,7 @@
 .wh-cog-manager .wh-cog-empty i { font-size: 32px; opacity: .5; }
 
 /* ── Трансляция у игроков: полноэкранный монитор ────────────────────── */
-#wh-cog-cast { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; pointer-events: auto; }
+#wh-cog-cast { position: fixed; inset: 0; z-index: var(--z-wh-cast, 1000); display: grid; place-items: center; pointer-events: auto; }
 #wh-cog-cast.min { display: none; }
 #wh-cog-cast .cast-veil { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.88)); animation: castFade .4s ease-out; }
 #wh-cog-cast .cast-monitor { position: relative; width: min(980px, 88vw); height: min(720px, 84vh); animation: castIn .5s cubic-bezier(.2,.8,.2,1); }
@@ -131,7 +131,7 @@
 @keyframes castIn { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes castPower { 0% { transform: scaleY(.01) scaleX(.6); filter: brightness(3); } 40% { transform: scaleY(.01) scaleX(1); } 100% { transform: none; filter: none; } }
 @keyframes castOff { 0% { transform: none; } 60% { transform: scaleY(.01); filter: brightness(3); } 100% { transform: scale(0, .01); opacity: 0; } }
-#wh-cog-cast-pill { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 9001; display: inline-flex; align-items: center; gap: 8px; width: auto; height: auto;
+#wh-cog-cast-pill { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: calc(var(--z-wh-cast, 1000) + 1); display: inline-flex; align-items: center; gap: 8px; width: auto; height: auto;
   padding: 6px 16px; cursor: pointer; font: 700 calc(11px + var(--wfz, 0px)) "Bahnschrift", sans-serif; letter-spacing: .16em; color: #ffd0d0; background: rgba(var(--cr-280404), 0.9); border: 1px solid #ff5a4d; border-radius: 2px; box-shadow: 0 0 14px rgba(255, 90, 77, 0.4); }
 
 /* ── Диалог быстрого генератора ─────────────────────────────────────── */

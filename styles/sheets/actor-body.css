@@ -107,51 +107,7 @@
 
 .warhammer-dbc .bc-figure-stage { position: relative; padding: 6px 0; min-height: 300px; }
 
-/* ── Фигура из PNG-деталей (маска по alpha → окраска частей) ─────────── */
-.warhammer-dbc .body-photo { position: relative; width: 100%; max-width: 340px; aspect-ratio: 5 / 8; margin: 0 auto; z-index: 1; overflow: hidden; }
-.warhammer-dbc .body-photo .bp {
-  position: absolute; inset: 0; pointer-events: none;
-  background: var(--bp-col, var(--bc-flesh));
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  -webkit-mask-position: center; mask-position: center;
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
-  -webkit-mask-mode: alpha; mask-mode: alpha;
-  opacity: 0.95;
-}
-body.wh-anim-full .warhammer-dbc .body-photo .bp {
-  filter: drop-shadow(0 0 1.5px var(--bp-col));
-}
-/* Аугментированная часть — ярче, со свечением категории */
-.warhammer-dbc .body-photo .bp.is-aug {
-  opacity: 1;
-  filter: drop-shadow(0 0 4px var(--bp-col));
-  animation: bpPulse 2.6s ease-in-out infinite;
-}
-body.wh-anim-full .warhammer-dbc .body-photo .bp.is-aug {
-  filter: drop-shadow(0 0 3px var(--bp-col)) drop-shadow(0 0 7px var(--bp-col));
-}
-@keyframes bpPulse { 0%,100% { opacity: 0.92; } 50% { opacity: 1; } }
-/* Органы (сердце/лёгкие/мозг) — приглушены, если без импланта */
-.warhammer-dbc .body-photo .bp-organ { opacity: 0.55; }
-.warhammer-dbc .body-photo .bp-organ.is-aug { opacity: 1; }
-/* Сердце «бьётся» лёгкой пульсацией */
-.warhammer-dbc .body-photo .bp-beat { animation: bpHeart 1s ease-in-out infinite; transform-origin: 50% 28%; }
-.warhammer-dbc .body-photo .bp-beat.is-aug { animation: bpHeart 1s ease-in-out infinite, bpPulseGlow 1s ease-in-out infinite; }
-@keyframes bpHeart { 0%,100% { transform: scale(0.985); } 15% { transform: scale(1.02); } 35% { transform: scale(0.995); } }
-@keyframes bpPulseGlow { 0%,100% { filter: drop-shadow(0 0 2px var(--bp-col)); } 15% { filter: drop-shadow(0 0 8px var(--bp-col)); } }
-
-/* ── Кожа: свечение-обводка ТОЛЬКО контура тела (части, не органы/импланты) ── */
-.warhammer-dbc .body-photo.has-skin .bp:not(.bp-organ) {
-  filter: drop-shadow(0 0 3px var(--skin));
-}
-body.wh-anim-full .warhammer-dbc .body-photo.has-skin .bp:not(.bp-organ) {
-  filter: drop-shadow(0 0 1.5px var(--bp-col)) drop-shadow(0 0 4px var(--skin)) drop-shadow(0 0 2px var(--skin));
-}
-
-/* ── Визуал имплантов (SVG-оверлей поверх/за PNG-телом) ─────────────── */
-.warhammer-dbc .body-photo .body-implants { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: visible; }
-/* Слой ЗА телом (механодендриты из-за спины) — DOM-первый, ниже тела, приглушён/размыт как «за спиной» */
-.warhammer-dbc .body-photo .body-implants-back { z-index: 0; opacity: 0.62; filter: blur(0.7px) brightness(0.9); }
+/* ── Визуал имплантов (SVG-оверлей) ──────────────────────────────────── */
 /* Тултип-зоны глифов — включаем наведение */
 .warhammer-dbc .body-implants .imp-tipwrap { pointer-events: auto; cursor: help; }
 /* Кости (скелетные импланты) */
@@ -274,15 +230,6 @@ body.wh-anim-full .warhammer-dbc .body-photo.has-skin .bp:not(.bp-organ) {
 }
 @keyframes impSway { 0%,100% { transform: rotate(calc(var(--sway) * -2deg)); } 50% { transform: rotate(calc(var(--sway) * 2.5deg)); } }
 
-/* Сканирующая полоса поверх фигуры */
-.warhammer-dbc .body-photo .body-photo-scan {
-  position: absolute; left: 0; right: 0; top: 0; height: 26%; z-index: 3; pointer-events: none; will-change: transform;
-  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--bc-teal) 14%, transparent) 60%, color-mix(in srgb, var(--bc-teal) 28%, transparent));
-  border-bottom: 1px solid color-mix(in srgb, var(--bc-teal) 40%, transparent);
-  animation: bpScan 4.2s ease-in-out infinite;
-}
-/* Полоса 26% высоты: −100% → 100/26 = 384.6% своей высоты (transform, без перерасчёта раскладки) */
-@keyframes bpScan { 0% { transform: translateY(-100%); opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { transform: translateY(384.6%); opacity: 0; } }
 /* Голо-сетка на фоне фигуры */
 .warhammer-dbc .bc-figure-grid {
   position: absolute; inset: 0; pointer-events: none; opacity: 0.5;

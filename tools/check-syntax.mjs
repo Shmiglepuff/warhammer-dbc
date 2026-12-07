@@ -9,9 +9,24 @@ const execFileAsync = promisify(execFile);
 const root = process.cwd();
 const files = [];
 
+const SKIP_DIRS = new Set([
+  "dist",
+  "build",
+  "out",
+  "node_modules",
+  ".git",
+  "graphify-out",
+  ".tmp",
+  "_audit_backup",
+  ".claude",
+  ".kimi-temp",
+  ".kimi-tmp",
+  "_agent-inbox"
+]);
+
 function walk(dir) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (ent.name === "graphify-out" || ent.name === "node_modules" || ent.name === ".git") continue;
+    if (SKIP_DIRS.has(ent.name)) continue;
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) walk(full);
     else if (ent.name.endsWith(".mjs")) files.push(full);

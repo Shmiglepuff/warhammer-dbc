@@ -11,7 +11,7 @@
 import { CRAFT_CATEGORIES, CRAFT_QUALITY, CRAFT_TOOLS, RARITY_LABELS, RARITY_ORDER,
          RESEARCH_KINDS, CRAFT_MATERIALS, bankFromTable, rarityDiff,
          buildAvailableSkills, findSkillOption, suggestOption,
-         computeCombined, bankFor, degreesOfSuccess, reqSkillLabel } from "../constants/craft.mjs";
+         computeCombined, bankFor, reqSkillLabel, resolveSkillTotal } from "../constants/craft.mjs";
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
 import { talentFatigueRules } from "../constants/talent-mechanics.mjs";
@@ -43,6 +43,24 @@ const MODE_META = {
   research: { label: "Исследование",   icon: "research" },
   bio:      { label: "Биолаборатория", icon: "bio" }
 };
+
+const BIO_SKILL_REQ = {
+  medicae:   { skill: "medicae" },
+  chymistry: { group: "scholasticLore", spec: "Chymistry" },
+  chymist:   { group: "trade", spec: "Chymist" }
+};
+
+/** Разрешить базовый порог навыка Биолаборатории (учитывает groupSkills для Scholastic Lore / Trade). */
+export function resolveBioSkillBase(crafter, bioSkillKey) {
+  const skillDef = BIO_TEST_SKILLS.find(k => k.key === bioSkillKey) || BIO_TEST_SKILLS[0];
+  const req = BIO_SKILL_REQ[skillDef.key] || { skill: skillDef.skills?.[0] || "medicae" };
+  const resolved = resolveSkillTotal(crafter, req);
+  if (resolved?.total != null && Number.isFinite(Number(resolved.total))) {
+    return Number(resolved.total);
+  }
+  const intVal = Number(crafter?.system?.characteristics?.int?.total ?? 25);
+  return intVal - 20;
+}
 
 function _crafterChoices() {
   return game.actors
@@ -133,7 +151,12 @@ export class CraftWorkshop extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   _proj(pid) { return this.projects.find(p => p.id === pid) || null; }
-  _crafter(proj) { return game.actors.get(proj.crafterId) || null; }
+  _crafter(proj) {
+    const a = game.actors?.get(proj?.crafterId) || null;
+    if (!a) return null;
+    if (!game.user?.isGM && !a.isOwner) return null;
+    return a;
+  }
   _reqs(proj, category) {
     if (proj.mode === "research") return [{ group: "forbiddenLore" }];
     return category?.req || [];
@@ -458,13 +481,18 @@ export class CraftWorkshop extends HandlebarsApplicationMixin(ApplicationV2) {
 
     // Тест идёт через I: и Medicae, и обе химические связки книга вешает на Интеллект.
     const skillDef = BIO_TEST_SKILLS.find(k => k.key === proj.bioSkill) || BIO_TEST_SKILLS[0];
-    const base = crafter.system?.skills?.[skillDef.skills[0]]?.total
-              ?? crafter.system?.characteristics?.int?.total ?? 25;
-    const limit = Math.max(1, base + vm.mod);
+    const base = resolveBioSkillBase(crafter, skillDef.key);
+    let fatigueMod = 0;
+    if ((crafter?.system?.fatigue?.value ?? 0) >= 1) {
+      const fRule = talentFatigueRules(crafter);
+      if (!fRule.ignorePenalty && !fRule.mentalOnly) fatigueMod = -10;
+    }
+    const limit = Math.max(1, base + vm.mod + fatigueMod);
 
     const roll = await new Roll("1d100").evaluate();
     const rv = roll.total;
-    const dos = degreesOfSuccess(rv, limit);
+    const tRes = evalTest(rv, limit, testOpts(crafter, "int"));
+    const dos = tRes.success ? tRes.deg : -tRes.deg;
 
     let outcome, resultQuality = proj.bioTarget, advance = 0;
     if (dos >= 5)       { outcome = BIO_OUTCOMES[0]; advance = 1;
@@ -481,17 +509,20 @@ export class CraftWorkshop extends HandlebarsApplicationMixin(ApplicationV2) {
     }]);
 
     const qLbl = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q" }[resultQuality] || resultQuality;
+    const targetLbl = vm.targets.find(t => t.selected)?.label || "";
     this._fx = { pid, bio: true, dos, rv, limit, ok: dos > 0, crit: outcome.key === "critFail", label: outcome.label };
     const cls = outcome.key.startsWith("crit") ? (dos >= 5 ? "good" : "bad") : (dos >= 1 ? "good" : "mid");
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: crafter }),
+      rolls: [roll],
+      sound: CONFIG.sounds?.dice,
       content: `<div class="wh-craft-msg wh-bio-msg">
         <div class="wh-craft-msg-head">${craftIcon("bio")}Цикл роста — ${esc(crafter.name)}</div>
-        <div class="wh-bio-msg-what">${proj.bioImplant} · цель ${vm.targets.find(t => t.selected)?.label || ""}</div>
+        <div class="wh-bio-msg-what">${esc(proj.bioImplant)} · цель ${esc(targetLbl)}</div>
         <div class="wh-craft-msg-roll">1d100 = <b>${rv}</b> против <b>${limit}</b>
-          (${skillDef.label} ${vm.modSign}${vm.mod})</div>
-        <div class="wh-bio-msg-out ${cls}"><b>${outcome.label}</b> · ${Math.abs(dos)} ст. — итог: <b>${qLbl}</b></div>
-        <div class="wh-bio-msg-text">${outcome.text}</div>
+          (${esc(skillDef.label)} ${vm.modSign}${vm.mod}${fatigueMod ? ` · усталость ${fatigueMod}` : ""})</div>
+        <div class="wh-bio-msg-out ${cls}"><b>${esc(outcome.label)}</b> · ${Math.abs(dos)} ст. — итог: <b>${esc(qLbl)}</b></div>
+        <div class="wh-bio-msg-text">${esc(outcome.text)}</div>
         <div class="wh-bio-msg-cycle">Цикл ${proj.bioCycle} из ${vm.cycles}${proj.bioCycle >= vm.cycles ? " — СБОР УРОЖАЯ" : ""}</div>
       </div>`
     }, chatMode()));
@@ -532,13 +563,15 @@ export class CraftWorkshop extends HandlebarsApplicationMixin(ApplicationV2) {
       await crafter.update({ "system.fatigue.value": fat + 1 });
     } catch (e) { console.warn("warhammer-dbc | craft fatigue", e); }
 
-    const skillList = R.combined.rows.map(r => `${r.label}: ${r.isPrimary ? `<b>${r.total}</b> (лимит)` : `${r.total}`}${r.synergy ? ` +${r.synergy} син.` : ""}`).join("; ");
+    const skillList = R.combined.rows.map(r => `${esc(r.label)}: ${r.isPrimary ? `<b>${r.total}</b> (лимит)` : `${r.total}`}${r.synergy ? ` +${r.synergy} син.` : ""}`).join("; ");
     const critFailWarn = tRes.critFail
       ? `<div class="wh-craft-roll-line fail"><b>Критический провал!</b> По правилам крафта (стр. 467) теряется 5–15 накопленных Успехов (или портится деталь — по решению ГМа).</div>`
       : "";
     const rollMode = chatMode();
     const msg = applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: crafter }),
+      rolls: [roll],
+      sound: CONFIG.sounds?.dice,
       content: `
         <div class="wh-craft-msg">
           <div class="wh-craft-msg-head">${rollIcon("wrench","#6fe6ff")}${proj.mode === "research" ? "Смена исследования" : "Смена крафта"} — ${esc(crafter.name)}</div>

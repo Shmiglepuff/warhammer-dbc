@@ -32,15 +32,18 @@ export const TEXT_SIZES = { 0: "Как было", 1: "Крупнее", 2: "Кр�
 const currentTextSize = () => { try { return game.settings.get(NS, "uiTextSize"); } catch (e) { return early("uiTextSize", "1"); } };
 
 export function applyTheme(theme = currentTheme(), accent = currentAccent(), size = currentTextSize()) {
-  const el = document.documentElement;
+  const el = globalThis.document?.documentElement;
+  if (!el) return;
   for (const c of [...el.classList]) if (/^wh-(theme|accent|fz)-/.test(c)) el.classList.remove(c);
   el.classList.add(`wh-theme-${THEMES[theme] ? theme : "imperium"}`, `wh-accent-${ACCENTS[accent] ? accent : "khorne"}`,
     `wh-fz-${TEXT_SIZES[size] ? size : "1"}`);
   decoratePause();
 }
-applyTheme(early("uiTheme", "imperium"), early("uiAccent", "khorne"), early("uiTextSize", "1"));
+if (globalThis.document) {
+  applyTheme(early("uiTheme", "imperium"), early("uiAccent", "khorne"), early("uiTextSize", "1"));
+}
 
-Hooks.once("init", () => {
+globalThis.Hooks?.once?.("init", () => {
   game.settings.register(NS, "uiTheme", {
     name: "Тема интерфейса", hint: "Облик всей системы на этом компьютере: Империум, Скверна или Нострамо.",
     scope: "client", config: false, type: String, default: "imperium",
@@ -72,10 +75,13 @@ Hooks.once("init", () => {
     name: "Звуки нажатий", hint: "Щелчки кнопок и вкладок в стиле темы (громкость — «Звуки интерфейса»).",
     scope: "client", config: true, type: Boolean, default: true
   });
-  game.settings.registerMenu(NS, "uiThemeMenu", {
-    name: "Тема интерфейса", label: "Выбрать тему", hint: "Империум, Скверна или Нострамо — у каждого игрока своя.",
-    icon: "fa-solid fa-palette", type: ThemeMenu, restricted: false
-  });
+  const ThemeMenuCtor = getThemeMenuClass();
+  if (ThemeMenuCtor) {
+    game.settings.registerMenu(NS, "uiThemeMenu", {
+      name: "Тема интерфейса", label: "Выбрать тему", hint: "Империум, Скверна или Нострамо — у каждого игрока своя.",
+      icon: "fa-solid fa-palette", type: ThemeMenuCtor, restricted: false
+    });
+  }
   registerScreenModeSetting();
   applyTheme();
 });
@@ -85,11 +91,13 @@ Hooks.once("init", () => {
 // действительно на паузе и только для текущей темы — при снятой паузе в слоях
 // композитора над WebGL-канвасом не висит ни одного скрытого анимационного узла.
 function decoratePause(pausedArg) {
-  const fig = document.getElementById("pause");
+  const fig = globalThis.document?.getElementById?.("pause");
   if (!fig) return;
   const isPaused = typeof pausedArg === "boolean"
     ? pausedArg
-    : (Boolean(globalThis.game?.paused) || fig.classList.contains("paused"));
+    : (typeof globalThis.game?.paused === "boolean"
+      ? globalThis.game.paused
+      : fig.classList.contains("paused"));
   let fx = fig.querySelector(".whp-fx");
   if (!isPaused) {
     if (fx) fx.textContent = "";
@@ -133,114 +141,144 @@ function decoratePause(pausedArg) {
     <div class="whp-sigil"><span class="whp-eye l"></span><span class="whp-eye r"></span></div>
     <div class="whp-text"><b>${th.pause.title}</b><em>${th.pause.sub}</em><small><span class="whp-dot"></span>${th.pause.status}</small></div>`;
 }
-Hooks.on("renderGamePause", () => decoratePause());
 let _wasPaused = null;
-Hooks.on("pauseGame", (paused) => {
-  decoratePause(paused);
-  if (_wasPaused === null) { _wasPaused = paused; return; }
-  if (paused !== _wasPaused) playSfx(paused ? `pause-${currentTheme()}` : "unpause");
-  _wasPaused = paused;
-});
-Hooks.once("ready", () => { _wasPaused = game.paused; decoratePause(game.paused); });
+if (globalThis.Hooks) {
+  Hooks.on("renderGamePause", () => decoratePause());
+  Hooks.on("pauseGame", (paused) => {
+    decoratePause(paused);
+    if (_wasPaused === null) { _wasPaused = paused; return; }
+    if (paused !== _wasPaused) playSfx(paused ? `pause-${currentTheme()}` : "unpause");
+    _wasPaused = paused;
+  });
+  Hooks.once("ready", () => { _wasPaused = game.paused; decoratePause(game.paused); });
+}
 
 // ── Звуки нажатий: один делегированный слушатель на документ ─────────────
 const CLICKABLE = "button, a.item, a.control, a[data-action], [data-action], [data-tab], .ui-control, .header-control, .item-control, input[type=checkbox], input[type=radio], summary";
 const TABLIKE = "[data-tab], .tabs .item, .sheet-tabs .item, #sidebar-tabs .ui-control";
-let _lastClick = 0;
+let _lastUserGestureTs = -Infinity;
 const clicksOn = () => { try { return game.settings.get(NS, "uiClicks"); } catch (e) { return false; } };
-document.addEventListener("click", (ev) => {
-  if (!ev.isTrusted || !clicksOn() || ev.__whAudioHandled) return;
-  const target = ev.target instanceof Element ? ev.target : null;
-  // Если элемент обслуживается движком когитатора (независимо от порядка слушателей) —
-  // не дублируем звук, чтобы клик не звучал вдвое громче.
-  if (isCogAudioEnabled() && resolveCogitatorClickCue(target)) return;
-  if (performance.now() - (globalThis.__whCogAudioTs || 0) < 60) return;
-  const el = target ? target.closest(CLICKABLE) : null;
-  if (!el || el.disabled || el.dataset.noClickSfx !== undefined || el.closest("#board, .editor-content, [contenteditable]")) return;
-  _lastClick = performance.now();
-  const t = currentTheme();
-  playUiSfx(`${el.matches(TABLIKE) ? "tab" : "click"}-${THEMES[t] ? t : "imperium"}`, 1);
-}, { capture: true, passive: true });
-// Открытие окна системы — только сразу после своего клика (не от действий других игроков).
-Hooks.on("renderApplicationV2", (app, element, context, options) => {
-  if (!options?.isFirstRender || !clicksOn() || performance.now() - _lastClick > 700) return;
-  const cls = app.options?.classes || [];
-  if (!cls.includes("warhammer-dbc") && !cls.includes("wh-cog")) return;
-  const t = currentTheme();
-  playUiSfx(`open-${THEMES[t] ? t : "imperium"}`, 1);
-});
-
-// ── Окно «Тема интерфейса» ─────────────────────────────────────────────────
-const { ApplicationV2 } = foundry.applications.api;
-class ThemeMenu extends ApplicationV2 {
-  static DEFAULT_OPTIONS = {
-    id: "wh-theme-menu", classes: ["warhammer-dbc", "wh-theme-menu"],
-    window: { title: "Тема интерфейса", icon: "fa-solid fa-palette" }, position: { width: 820, height: "auto" }
+if (globalThis.document) {
+  const markGesture = (ev) => {
+    if (ev?.isTrusted) _lastUserGestureTs = performance.now();
   };
-  async _renderHTML() {
-    const cur = currentTheme(), acc = currentAccent();
-    const accColor = ACCENTS[acc]?.[1] || ACCENTS.khorne[1];
-    let vol = 0.5; try { vol = game.settings.get(NS, "uiSfx"); } catch (e) { /* нет */ }
-    const fz = currentTextSize(), clicks = clicksOn();
-    const cards = Object.entries(THEMES).map(([k, t]) => {
-      const swatches = k === "chaos" ? t.swatches.map((c, idx) => idx === 2 ? accColor : c) : t.swatches;
-      const style = k === "chaos" ? ` style="--wtm-chaos-acc:${accColor}"` : "";
-      return `<button type="button" class="wtm-card wtm-${k} ${k === cur ? "on" : ""}" data-theme="${k}" aria-pressed="${k === cur}"${style}>
-        <span class="wtm-bar">${t.label}</span>
-        <span class="wtm-body"><span class="wtm-desc">${t.desc}</span>
-          <span class="wtm-sw">${swatches.map(c => `<i style="background:${c}"></i>`).join("")}</span>
-          <span class="wtm-sigil"></span>${k === cur ? `<span class="wtm-on">Выбрано</span>` : ""}</span></button>`;
-    }).join("");
-    const gods = Object.entries(ACCENTS).map(([k, [n, c]]) => `<button type="button" class="wtm-god ${k === acc ? "on" : ""}" data-accent="${k}" aria-pressed="${k === acc}" style="--wtm-g:${c}"><i style="background:${c}"></i>${n}</button>`).join("");
-    return `<div class="wtm-root">
-      <p class="wtm-lead">Облик всей системы на этом компьютере. Тема — ваша личная: у других игроков может быть своя. Листы персонажей больше не перекрашиваются от их настроек.</p>
-      <div class="wtm-cards">${cards}</div>
-      <div class="wtm-row"><span class="wtm-k">Акцент Скверны</span><span class="wtm-gods">${gods}</span></div>
-      <div class="wtm-row"><span class="wtm-k">Режим экрана</span><span class="wtm-gods">${SCREEN_MODES.map(m =>
-        `<button type="button" class="wtm-god ${m.key === currentScreenMode() ? "on" : ""}" data-screen-mode-opt="${m.key}" aria-pressed="${m.key === currentScreenMode()}">${m.title}</button>`).join("")}</span></div>
-      <div class="wtm-row"><span class="wtm-k">Размер текста</span><span class="wtm-gods">${Object.entries(TEXT_SIZES).map(([k, n]) =>
-        `<button type="button" class="wtm-god ${String(k) === String(fz) ? "on" : ""}" data-fz="${k}" aria-pressed="${String(k) === String(fz)}"><span style="font-size:${11 + Number(k) * 2}px">Аа</span> ${n}</button>`).join("")}</span></div>
-      <div class="wtm-row"><label class="wtm-k" for="wtm-clicks">Звуки нажатий</label><input id="wtm-clicks" type="checkbox" ${clicks ? "checked" : ""}></div>
-      <div class="wtm-row"><label class="wtm-k" for="wtm-vol">Звуки интерфейса</label><input id="wtm-vol" type="range" min="0" max="1" step="0.05" value="${vol}"><span class="wtm-vol">${Math.round(vol * 100)}%</span></div>
-      <div class="wtm-row"><span class="wtm-k">Прослушать</span><span class="wtm-gods">
-        <button type="button" class="wtm-god" data-sfx-test="click" data-no-click-sfx>Клик</button>
-        <button type="button" class="wtm-god" data-sfx-test="tab" data-no-click-sfx>Вкладка</button>
-        <button type="button" class="wtm-god" data-sfx-test="open" data-no-click-sfx>Окно</button>
-        <button type="button" class="wtm-god" data-sfx-test="pause" data-no-click-sfx><i class="fa-solid fa-volume-high"></i> Пауза</button>
-        <button type="button" class="wtm-god" data-sfx-test="unpause" data-no-click-sfx>Старт</button>
-      </span></div>
-    </div>`;
-  }
-  _replaceHTML(html, content) { content.innerHTML = html; }
-  _onRender() {
-    const el = this.element;
-    el.querySelectorAll("[data-theme]").forEach(b => b.addEventListener("click", async () => {
-      await game.settings.set(NS, "uiTheme", b.dataset.theme); playSfx(`pause-${b.dataset.theme}`); this.render();
-    }));
-    el.querySelectorAll("[data-accent]").forEach(b => b.addEventListener("click", async () => {
-      await game.settings.set(NS, "uiAccent", b.dataset.accent); if (currentTheme() !== "chaos") await game.settings.set(NS, "uiTheme", "chaos"); this.render();
-    }));
-    el.querySelectorAll("[data-screen-mode-opt]").forEach(b => b.addEventListener("click", async () => {
-      await setScreenMode(b.dataset.screenModeOpt); this.render();
-    }));
-    el.querySelectorAll("[data-fz]").forEach(b => b.addEventListener("click", async () => {
-      await game.settings.set(NS, "uiTextSize", b.dataset.fz); this.render();
-    }));
-    el.querySelector("#wtm-clicks")?.addEventListener("change", ev => game.settings.set(NS, "uiClicks", ev.target.checked));
-    const vol = el.querySelector("#wtm-vol");
-    vol?.addEventListener("input", () => { el.querySelector(".wtm-vol").textContent = `${Math.round(vol.value * 100)}%`; });
-    vol?.addEventListener("change", () => game.settings.set(NS, "uiSfx", Number(vol.value)));
-    el.querySelectorAll("[data-sfx-test]").forEach(b => b.addEventListener("click", () => {
-      const kind = b.dataset.sfxTest;
-      playSfx(`${kind}-${currentTheme()}`, 1);
-    }));
-  }
+  document.addEventListener("pointerdown", markGesture, { capture: true, passive: true });
+  document.addEventListener("dblclick", markGesture, { capture: true, passive: true });
+  document.addEventListener("click", (ev) => {
+    if (!ev.isTrusted) return;
+    _lastUserGestureTs = performance.now();
+    if (!clicksOn() || ev.__whAudioHandled) return;
+    const target = ev.target instanceof Element ? ev.target : null;
+    // Если элемент обслуживается движком когитатора (независимо от порядка слушателей) —
+    // не дублируем звук, чтобы клик не звучал вдвое громче.
+    if (isCogAudioEnabled() && resolveCogitatorClickCue(target)) return;
+    if (performance.now() - (globalThis.__whCogAudioTs || -Infinity) < 60) return;
+    const el = target ? target.closest(CLICKABLE) : null;
+    if (!el || el.disabled || el.closest("#board, .editor-content, [contenteditable], [data-no-click-sfx]")) return;
+    const t = currentTheme();
+    playUiSfx(`${el.matches(TABLIKE) ? "tab" : "click"}-${THEMES[t] ? t : "imperium"}`, 1);
+  }, { capture: true, passive: true });
+}
+// Открытие окна системы — только сразу после своего жеста (включая двойной клик по токену на #board).
+if (globalThis.Hooks) {
+  Hooks.on("renderApplicationV2", (app, element, context, options) => {
+    if (!options?.isFirstRender || !clicksOn() || performance.now() - _lastUserGestureTs > 700) return;
+    const cls = app.options?.classes || [];
+    if (!cls.includes("warhammer-dbc") && !cls.includes("wh-cog")) return;
+    const t = currentTheme();
+    playUiSfx(`open-${THEMES[t] ? t : "imperium"}`, 1);
+  });
+}
+
+// ── Окно «Тема интерфейса» (ленивая фабрика, безопасная для Node) ──────────
+let _ThemeMenuClass = null;
+function getThemeMenuClass() {
+  if (_ThemeMenuClass) return _ThemeMenuClass;
+  const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2;
+  if (!ApplicationV2) return null;
+  _ThemeMenuClass = class ThemeMenu extends ApplicationV2 {
+    static DEFAULT_OPTIONS = {
+      id: "wh-theme-menu", classes: ["warhammer-dbc", "wh-theme-menu"],
+      window: { title: "Тема интерфейса", icon: "fa-solid fa-palette" }, position: { width: 820, height: "auto" }
+    };
+    render(options = {}, _options = {}) {
+      // Перенаправляем системное меню настроек Foundry в единый пульт настроек (вкладка «Внешний вид»)
+      if (!options?._whFallback) {
+        import("../apps/system-settings.mjs")
+          .then(m => m.openSystemSettings({ tab: "appearance" }))
+          .catch(() => super.render({ ...(typeof options === "object" ? options : { force: Boolean(options) }), _whFallback: true }, _options));
+        return this;
+      }
+      return super.render(options, _options);
+    }
+    async _renderHTML() {
+      const cur = currentTheme(), acc = currentAccent();
+      const accColor = ACCENTS[acc]?.[1] || ACCENTS.khorne[1];
+      let vol = 0.5; try { vol = game.settings.get(NS, "uiSfx"); } catch (e) { /* нет */ }
+      const fz = currentTextSize(), clicks = clicksOn();
+      const cards = Object.entries(THEMES).map(([k, t]) => {
+        const swatches = k === "chaos" ? t.swatches.map((c, idx) => idx === 2 ? accColor : c) : t.swatches;
+        const style = k === "chaos" ? ` style="--wtm-chaos-acc:${accColor}"` : "";
+        return `<button type="button" class="wtm-card wtm-${k} ${k === cur ? "on" : ""}" data-theme="${k}" aria-pressed="${k === cur}"${style}>
+          <span class="wtm-bar">${t.label}</span>
+          <span class="wtm-body"><span class="wtm-desc">${t.desc}</span>
+            <span class="wtm-sw">${swatches.map(c => `<i style="background:${c}"></i>`).join("")}</span>
+            <span class="wtm-sigil"></span>${k === cur ? `<span class="wtm-on">Выбрано</span>` : ""}</span></button>`;
+      }).join("");
+      const gods = Object.entries(ACCENTS).map(([k, [n, c]]) => `<button type="button" class="wtm-god ${k === acc ? "on" : ""}" data-accent="${k}" aria-pressed="${k === acc}" style="--wtm-g:${c}"><i style="background:${c}"></i>${n}</button>`).join("");
+      return `<div class="wtm-root">
+        <p class="wtm-lead">Облик всей системы на этом компьютере. Тема — ваша личная: у других игроков может быть своя. Листы персонажей больше не перекрашиваются от их настроек.</p>
+        <div class="wtm-cards">${cards}</div>
+        <div class="wtm-row"><span class="wtm-k">Акцент Скверны</span><span class="wtm-gods">${gods}</span></div>
+        <div class="wtm-row"><span class="wtm-k">Режим экрана</span><span class="wtm-gods">${SCREEN_MODES.map(m =>
+          `<button type="button" class="wtm-god ${m.key === currentScreenMode() ? "on" : ""}" data-screen-mode-opt="${m.key}" aria-pressed="${m.key === currentScreenMode()}">${m.title}</button>`).join("")}</span></div>
+        <div class="wtm-row"><span class="wtm-k">Размер текста</span><span class="wtm-gods">${Object.entries(TEXT_SIZES).map(([k, n]) =>
+          `<button type="button" class="wtm-god ${String(k) === String(fz) ? "on" : ""}" data-fz="${k}" aria-pressed="${String(k) === String(fz)}"><span style="font-size:${11 + Number(k) * 2}px">Аа</span> ${n}</button>`).join("")}</span></div>
+        <div class="wtm-row"><label class="wtm-k" for="wtm-clicks">Звуки нажатий</label><input id="wtm-clicks" type="checkbox" ${clicks ? "checked" : ""}></div>
+        <div class="wtm-row"><label class="wtm-k" for="wtm-vol">Звуки интерфейса</label><input id="wtm-vol" type="range" min="0" max="1" step="0.05" value="${vol}"><span class="wtm-vol">${Math.round(vol * 100)}%</span></div>
+        <div class="wtm-row"><span class="wtm-k">Прослушать</span><span class="wtm-gods">
+          <button type="button" class="wtm-god" data-sfx-test="click" data-no-click-sfx>Клик</button>
+          <button type="button" class="wtm-god" data-sfx-test="tab" data-no-click-sfx>Вкладка</button>
+          <button type="button" class="wtm-god" data-sfx-test="open" data-no-click-sfx>Окно</button>
+          <button type="button" class="wtm-god" data-sfx-test="pause" data-no-click-sfx><i class="fa-solid fa-volume-high"></i> Пауза</button>
+          <button type="button" class="wtm-god" data-sfx-test="unpause" data-no-click-sfx>Старт</button>
+        </span></div>
+      </div>`;
+    }
+    _replaceHTML(html, content) { content.innerHTML = html; }
+    _onRender() {
+      const el = this.element;
+      el.querySelectorAll("[data-theme]").forEach(b => b.addEventListener("click", async () => {
+        await game.settings.set(NS, "uiTheme", b.dataset.theme); playSfx(`pause-${b.dataset.theme}`); this.render({ _whFallback: true });
+      }));
+      el.querySelectorAll("[data-accent]").forEach(b => b.addEventListener("click", async () => {
+        await game.settings.set(NS, "uiAccent", b.dataset.accent); if (currentTheme() !== "chaos") await game.settings.set(NS, "uiTheme", "chaos"); this.render({ _whFallback: true });
+      }));
+      el.querySelectorAll("[data-screen-mode-opt]").forEach(b => b.addEventListener("click", async () => {
+        await setScreenMode(b.dataset.screenModeOpt); this.render({ _whFallback: true });
+      }));
+      el.querySelectorAll("[data-fz]").forEach(b => b.addEventListener("click", async () => {
+        await game.settings.set(NS, "uiTextSize", b.dataset.fz); this.render({ _whFallback: true });
+      }));
+      el.querySelector("#wtm-clicks")?.addEventListener("change", ev => game.settings.set(NS, "uiClicks", ev.target.checked));
+      const vol = el.querySelector("#wtm-vol");
+      vol?.addEventListener("input", () => { el.querySelector(".wtm-vol").textContent = `${Math.round(vol.value * 100)}%`; });
+      vol?.addEventListener("change", () => game.settings.set(NS, "uiSfx", Number(vol.value)));
+      el.querySelectorAll("[data-sfx-test]").forEach(b => b.addEventListener("click", () => {
+        const kind = b.dataset.sfxTest;
+        playSfx(`${kind}-${currentTheme()}`, 1);
+      }));
+    }
+  };
+  return _ThemeMenuClass;
 }
 export const openThemeMenu = () => {
   import("../apps/system-settings.mjs")
     .then(m => m.openSystemSettings({ tab: "appearance" }))
     .catch(() => {
+      const ThemeMenu = getThemeMenuClass();
+      if (!ThemeMenu) return;
       const existing = foundry.applications.instances.get("wh-theme-menu");
-      (existing ?? new ThemeMenu()).render({ force: true });
+      (existing ?? new ThemeMenu()).render({ force: true, _whFallback: true });
     });
 };

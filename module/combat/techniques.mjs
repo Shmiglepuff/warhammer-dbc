@@ -1,7 +1,7 @@
 import { GRIPS, MELEE_STANCES, MELEE_TECHNIQUES, gripEffects, parseGrips } from "../constants/combat.mjs";
 import { CHARACTERISTICS }                  from "../constants/characteristics.mjs";
 import { qualityEffects }                   from "../constants/quality.mjs";
-import { talentFatigueRules }               from "../constants/talent-mechanics.mjs";
+import { evaluateFatiguePenalty }           from "../automation/combat/reaction-tracker.mjs";
 import { getModEffects }                    from "./weapon-mods.mjs";
 import { handWeaponIds }                    from "./hand-shield.mjs";
 import { _degWord }                         from "../helpers/utils.mjs";
@@ -28,46 +28,52 @@ export async function _showContestDialog(actor, techDef, weapon = null) {
   const defaultChar = isKnock ? "s" : "ws";
   const baseVal     = isKnock ? athTotal : wsTotal;
 
-  // Автомодификаторы (стр. 32, 38-39, 43, 68): Усталость, Стойка, Лёжа, Хват, Оружие
-  const autoNotes = [];
-  let autoMod = 0;
-  const fatVal = actor.system.fatigue?.value ?? 0;
-  if (fatVal >= 1) {
-    const fRule = talentFatigueRules(actor);
-    const fatImm = fRule.ignorePenalty || (fRule.mentalOnly && defaultChar !== "s" && defaultChar !== "ws");
-    if (!fatImm) { autoMod -= 10; autoNotes.push("усталость −10"); }
-  }
-  const stance = actor.system.meleeStance || "standard";
-  if (defaultChar === "ws") {
-    const stWs = MELEE_STANCES[stance]?.wsBonus ?? 0;
-    if (stWs) { autoMod += stWs; autoNotes.push(`стойка ${stWs > 0 ? "+" : ""}${stWs}`); }
-    if (actor.system.conditions?.prone) { autoMod -= 20; autoNotes.push("лежит −20"); }
-  } else if (defaultChar === "s" && stance === "springing") {
-    autoMod -= 10; autoNotes.push("Пружинящая стойка −10");
-  }
-  if (weapon) {
-    const grips = parseGrips(weapon.system?.grips);
-    const prim = grips[0] || "";
-    const gripKey = weapon.getFlag?.("warhammer-dbc", "hudGrip") || prim;
-    const isSec = !!prim && gripKey !== prim;
-    const gDef = GRIPS[gripKey] ? gripEffects(gripKey, isSec) : null;
-    if (defaultChar === "ws") {
-      const qMod = qualityEffects(weapon).auto.testMod || 0;
-      const mMod = getModEffects(actor, weapon).attackMod || 0;
-      const wBon = (Number(weapon.system?.attackBonus) || 0) + qMod + mMod;
-      if (wBon) { autoMod += wBon; autoNotes.push(`оружие ${wBon > 0 ? "+" : ""}${wBon}`); }
-      if (isFeint && gripKey === "Об") {
-        autoMod += 10; autoNotes.push("Обратный хват (Финт) +10");
-      } else if (gDef?.ws) {
-        autoMod += gDef.ws; autoNotes.push(`хват ${gDef.ws > 0 ? "+" : ""}${gDef.ws}`);
-      }
-      if (isDisarm && /whip|flail|кнут|цеп|кистен|плёт/i.test(`${weapon.name} ${weapon.system?.weaponType || ""}`)) {
-        autoMod += 10; autoNotes.push("кнут/кистень +10");
-      }
-    } else if (isKnock && gripKey === "2р" && isSec) {
-      autoMod += 10; autoNotes.push("хват 2р (вторичный) +10");
+  // Автомодификаторы (стр. 32, 38-39, 43, 68): Усталость, Стойка, Лёжа, Хват, Оружие.
+  // Вынесено в функцию, чтобы корректно пересчитываться при смене характеристики в диалоге.
+  const computeAutoForChar = (charKey) => {
+    const notes = [];
+    let mod = 0;
+    const fatEval = evaluateFatiguePenalty(actor, charKey);
+    if (fatEval.penalty !== 0) {
+      mod += fatEval.penalty;
+      notes.push("усталость −10");
     }
-  }
+    const stance = actor.system.meleeStance || "standard";
+    if (charKey === "ws") {
+      const stWs = MELEE_STANCES[stance]?.wsBonus ?? 0;
+      if (stWs) { mod += stWs; notes.push(`стойка ${stWs > 0 ? "+" : ""}${stWs}`); }
+      if (actor.system.conditions?.prone) { mod -= 20; notes.push("лежит −20"); }
+    } else if (charKey === "s" && stance === "springing") {
+      mod -= 10; notes.push("Пружинящая стойка −10");
+    }
+    if (weapon) {
+      const grips = parseGrips(weapon.system?.grips);
+      const prim = grips[0] || "";
+      const gripKey = weapon.getFlag?.("warhammer-dbc", "hudGrip") || prim;
+      const isSec = !!prim && gripKey !== prim;
+      const gDef = GRIPS[gripKey] ? gripEffects(gripKey, isSec) : null;
+      if (charKey === "ws") {
+        const qMod = qualityEffects(weapon).auto.testMod || 0;
+        const mMod = getModEffects(actor, weapon).attackMod || 0;
+        const wBon = (Number(weapon.system?.attackBonus) || 0) + qMod + mMod;
+        if (wBon) { mod += wBon; notes.push(`оружие ${wBon > 0 ? "+" : ""}${wBon}`); }
+        if (isFeint && gripKey === "Об") {
+          mod += 10; notes.push("Обратный хват (Финт) +10");
+        } else if (gDef?.ws) {
+          mod += gDef.ws; notes.push(`хват ${gDef.ws > 0 ? "+" : ""}${gDef.ws}`);
+        }
+        if (isDisarm && /whip|flail|кнут|цеп|кистен|плёт/i.test(`${weapon.name} ${weapon.system?.weaponType || ""}`)) {
+          mod += 10; notes.push("кнут/кистень +10");
+        }
+      } else if (isKnock && charKey === "s" && gripKey === "2р" && isSec) {
+        mod += 10; notes.push("хват 2р (вторичный) +10");
+      }
+    }
+    return { mod, notes };
+  };
+  let lastAuto = computeAutoForChar(defaultChar);
+  const autoMod = lastAuto.mod;
+  const autoNotes = lastAuto.notes;
 
   // Строим опции для выбора характеристики
   const charOptions = Object.entries(CHARACTERISTICS).map(([key, meta]) => {
@@ -93,9 +99,7 @@ export async function _showContestDialog(actor, techDef, weapon = null) {
         <div class="atk-range-info" style="margin-bottom:8px;">
           ${techDef.note}
         </div>
-        ${autoNotes.length
-          ? `<div class="atk-range-info" style="margin-bottom:6px;font-size:0.84em;">Учтено автоматически: <b>${autoNotes.join(", ")}</b></div>`
-          : ""}
+        <div id="contest-auto-notes" class="atk-range-info" style="margin-bottom:6px;font-size:0.84em;${autoNotes.length ? "" : "display:none;"}">Учтено автоматически: <b>${autoNotes.join(", ")}</b></div>
 
         <div class="atk-dlg-row">
           <label>Характеристика:</label>
@@ -172,11 +176,21 @@ export async function _showContestDialog(actor, techDef, weapon = null) {
     },
     default: "roll",
     render: html => {
-      // При смене характеристики — обновляем базовое значение
+      // При смене характеристики — обновляем базовое значение и пересчитываем автомодификаторы
       html.find("#contest-char").on("change", ev => {
         const key = ev.currentTarget.value;
         const val = (isKnock && key === "s") ? athTotal : (actor.system.characteristics[key]?.total ?? 0);
         html.find("#contest-self").val(val);
+        const nextAuto = computeAutoForChar(key);
+        const curMod = parseInt(html.find("#contest-mod").val()) || 0;
+        html.find("#contest-mod").val(curMod - lastAuto.mod + nextAuto.mod);
+        lastAuto = nextAuto;
+        const notesEl = html.find("#contest-auto-notes");
+        if (nextAuto.notes.length) {
+          notesEl.show().find("b").text(nextAuto.notes.join(", "));
+        } else {
+          notesEl.hide().find("b").text("");
+        }
         _updateTotal(html);
       });
       html.find("#contest-mod").on("input", () => _updateTotal(html));

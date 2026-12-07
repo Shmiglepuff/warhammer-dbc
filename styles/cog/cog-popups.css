@@ -456,7 +456,6 @@ body:not(.wh-anim-full) .t-radiationField { animation: none !important; }
 body:not(.wh-anim-full) .t-signal i { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .bc-life-row.is-crit { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .bc-vital.is-alert { animation: none !important; }
-body:not(.wh-anim-full) .warhammer-dbc .body-photo .bp-beat.is-aug { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .chaos-patron-opt.sel .chaos-patron-sigil { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .character-sheet .fate-pip.on { animation: none !important; }
 body:not(.wh-anim-full) .warhammer-dbc .character-sheet .panel-title { animation: none !important; }

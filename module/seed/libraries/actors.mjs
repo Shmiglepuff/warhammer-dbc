@@ -14,7 +14,7 @@ export function registerActorSeeders() {
   // орудия привязываются к первому месту своей роли.
   registerSeeder("vehicles", [
     "vehicle-library.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs",
-    "vehicle-equipment.mjs", "aeldari-vehicles-ext.mjs",
+    "vehicle-equipment.mjs",
     "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs",
     ...CATALOG_WATCH_FILES
   ], async () => {
@@ -338,7 +338,7 @@ export function registerActorSeeders() {
         seedLog(`Warhammer DBC | Техника: добавлено ${toAdd.length}, обновлено ${migrated} машин.`);
         ui.notifications?.info(`Warhammer DBC: техника — добавлено ${toAdd.length}, обновлено ${migrated}.`);
       }
-    } catch (e) { console.error("Warhammer DBC | Не удалось заполнить «Технику»:", e); }
+    } catch (e) { console.error("Warhammer DBC | Не удалось заполнить «Технику»:", e); throw e; }
   });
 
   // ─── Автозаполнение Бестиария (Actor-компендиум) ────────────────────────────
@@ -502,6 +502,7 @@ export function registerActorSeeders() {
       }
     } catch (e) {
       console.error("Warhammer DBC | Не удалось заполнить бестиарий:", e);
+      throw e;
     }
   });
 }

@@ -8,11 +8,11 @@
 // ════════════════════════════════════════════════════════════════════════
 import { TALENT_MECH, TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS, ROLL_FX_PROVIDERS, PSY_FX_PROVIDERS } from "../constants/talent-mechanics.mjs";
 import { gi } from "../helpers/gi.mjs";
-import { validateNightOp } from "../helpers/socket-auth.mjs";
+import { validateNightOp, registerGmRequestHandler, sendGmRequest, installGmRelay } from "../helpers/socket-auth.mjs";
 import { hasElite } from "../helpers/elites.mjs";
 import { isHelmetModSuppressed } from "../constants/power-armour-history.mjs";
 import {
-  SYS, SOCK, LIGHT, sceneState, terrorTier, applyNightOp, nightOp, nlFlags, openSentences, trophyStats,
+  SYS, LIGHT, sceneState, terrorTier, applyNightOp, nightOp, nlFlags, openSentences, trophyStats,
   isNightLord, isCloaked, isServant, isNecrosmith, nlBlood, hasDarkSight, fearless, hasTalent, esc, eliteRes, eliteResList, resValue, setRes
 } from "./core.mjs";
 
@@ -80,7 +80,7 @@ TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
   if (hasElite(actor, "Контекар") && skillKey === "charm")
     out.push({ key: "nl#cont-blood", talent: "Кровь выше Крови", label: "Кровь выше Крови: с рядовыми легионерами и Приёмными Сынами", mod: -10, auto: false });
   // Гордыня Ночного Призрака (гл. V): Повелитель Ночи с Покровительством одного из 4 Богов
-  const godPatron = String(actor.system?.chaosGod || actor.system?.patron || "").toLowerCase();
+  const godPatron = String(actor.system?.patronGod || actor.system?.chaosGod || actor.system?.patron || "").toLowerCase();
   if (isNightLord(actor) && actor.system?.alignment === "heretic" && ["khorne", "nurgle", "tzeentch", "slaanesh"].includes(godPatron) && (skillKey === "charm" || skillKey === "command"))
     out.push({ key: "nl#pride-god", talent: "Гордыня Ночного Призрака", label: "Гордыня Ночного Призрака (слуга одного из Богов): с другими Повелителями Ночи", mod: -10, auto: false });
   // Некрокузнец: Фрейм, базовые трейты и бонусы Стадий II–V (Liber Noctis Revised, гл. VI)
@@ -296,13 +296,13 @@ export function nightFearMods(actor) {
   return out;
 }
 
-// ── Сокет и хуки ──────────────────────────────────────────────────────────
+// ── GM-релей и хуки ───────────────────────────────────────────────────────
 Hooks.once("ready", () => {
-  game.socket.on(SOCK, async (msg) => {
-    if (msg?.action !== "nightOp") return;
-    if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
-    const scene = game.scenes.get(msg.sceneId);
-    const check = validateNightOp(msg, {
+  installGmRelay();
+  registerGmRequestHandler("nightOp", async (msg, requester) => {
+    if (!requester) return;
+    const scene = game.scenes.get(msg?.sceneId);
+    const check = validateNightOp({ ...msg, userId: requester.id }, {
       users: game.users,
       scene,
       actors: game.actors?.contents ?? [],
@@ -315,6 +315,14 @@ Hooks.once("ready", () => {
     }
     const by = check.requester?.name || "?";
     await applyNightOp(scene, { ...check.op, by });
+  });
+  registerGmRequestHandler("nlChatBtnDone", async (payload, requester) => {
+    if (!requester || typeof payload?.msgId !== "string" || typeof payload?.btnKey !== "string") return;
+    const m = game.messages?.get(payload.msgId);
+    if (!m || !/data-nl-terror/i.test(m.content || "")) return;
+    const key = payload.btnKey.slice(0, 80);
+    const cur = m.getFlag?.(SYS, "nlTerrorDone") || {};
+    if (!cur[key]) await m.setFlag(SYS, "nlTerrorDone", { ...cur, [key]: true });
   });
   import("./widget.mjs").then(m => m.refreshNightWidget());
 });
@@ -341,14 +349,21 @@ Hooks.on("createChatMessage", (msg) => {
 Hooks.on("updateCombat", async (combat, diff) => {
   if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
   const scene = combat.scene || canvas.scene; if (!scene) return;
+  const prevRound = combat.previous?.round ?? 0;
+  const prevTurn  = combat.previous?.turn ?? -1;
+  const curRound  = combat.round ?? 0;
+  const curTurn   = combat.turn ?? -1;
+  const movedForward = (curRound > prevRound) || (curRound === prevRound && curTurn > prevTurn);
   const st = sceneState(scene);
-  if ("round" in diff && diff.round > 1) {
+  if ("round" in diff && diff.round > 1 && curRound > prevRound) {
     if (!st.acted && st.terror > 0) {
-      await applyNightOp(scene, { terror: -1, round: diff.round, reason: "Раунд без нового ужаса: Ужас гаснет" });
-      ChatMessage.create({ content: nightCard("Ужас гаснет", `Ни один Повелитель Ночи не атаковал и не создал нового ужаса. Ужас сцены: <b>${st.terror - 1}</b>.`) });
+      const res = await applyNightOp(scene, { terror: -1, round: diff.round, reason: "Раунд без нового ужаса: Ужас гаснет" });
+      if (res && res.after < res.before) {
+        ChatMessage.create({ content: nightCard("Ужас гаснет", `Ни один Повелитель Ночи не атаковал и не создал нового ужаса. Ужас сцены: <b>${res.after}</b>.`) });
+      }
     } else await applyNightOp(scene, { round: diff.round });
   }
-  if (!("turn" in diff || "round" in diff)) return;
+  if (!movedForward || !("turn" in diff || "round" in diff)) return;
   // Начало боя: Повелители Когтя получают полный запас Приказов (гл. VI).
   if (diff.round === 1 && (combat.previous?.round ?? 0) < 1) {
     for (const c of combat.combatants) {
@@ -394,14 +409,31 @@ export function nightCard(title, body, extra = "") {
 
 // Кнопки в карточках «Ночь».
 Hooks.on("renderChatMessageHTML", (msg, html) => {
-  for (const b of html.querySelectorAll?.("[data-nl-terror]") ?? []) {
+  const usedMap = msg.getFlag?.(SYS, "nlTerrorDone") || {};
+  const sceneUsed = sceneState().used || [];
+  const btns = [...(html.querySelectorAll?.("[data-nl-terror]") ?? [])];
+  btns.forEach((b, idx) => {
+    const btnKey = b.dataset.used || `btn${idx}`;
+    if (usedMap[btnKey] || (b.dataset.used && sceneUsed.includes(b.dataset.used))) {
+      b.disabled = true;
+      b.classList.add("done");
+      return;
+    }
     b.addEventListener("click", async (ev) => {
       ev.preventDefault();
+      if (b.disabled) return;
+      b.disabled = true;
       const d = Number(b.dataset.nlTerror) || 0;
-      await nightOp({ terror: d, reason: b.dataset.reason || "Карточка чата", used: b.dataset.used || undefined });
-      b.disabled = true; b.classList.add("done");
+      const ok = await nightOp({ terror: d, reason: b.dataset.reason || "Карточка чата", used: b.dataset.used || undefined });
+      if (!ok) { b.disabled = false; return; }
+      b.classList.add("done");
+      if (msg.isOwner || game.user.isGM) {
+        await msg.setFlag(SYS, "nlTerrorDone", { ...usedMap, [btnKey]: true }).catch(() => {});
+      } else {
+        await sendGmRequest("nlChatBtnDone", { msgId: msg.id, btnKey }).catch(() => {});
+      }
     });
-  }
+  });
 });
 
 export { nightOp };

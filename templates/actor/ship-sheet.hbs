@@ -80,8 +80,8 @@
             <div class="shx-sweep-wrap" aria-hidden="true"><i class="shx-sweep"></i></div>
             <svg class="shx-schem-svg" viewBox="-50 -20 220 290" aria-hidden="true">
               <defs>
-                <linearGradient id="shxHull" x1="0" x2="1"><stop offset="0" class="h-a"/><stop offset=".5" class="h-b"/><stop offset="1" class="h-a"/></linearGradient>
-                <linearGradient id="shxSweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="s-0"/><stop offset="1" class="s-1"/></linearGradient>
+                <linearGradient id="shxHull-{{actor.id}}" x1="0" x2="1"><stop offset="0" class="h-a"/><stop offset=".5" class="h-b"/><stop offset="1" class="h-a"/></linearGradient>
+                <linearGradient id="shxSweep-{{actor.id}}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="s-0"/><stop offset="1" class="s-1"/></linearGradient>
               </defs>
               {{!-- Радар: кольца дальности, перекрестье, вращающийся луч (только transform) --}}
               <g class="radar">
@@ -98,7 +98,7 @@
               {{#if shx.schemImg}}
               <image class="hull-img" href="{{shx.schemImg.src}}" x="{{shx.schemImg.x}}" y="{{shx.schemImg.y}}" width="{{shx.schemImg.w}}" height="{{shx.schemImg.h}}" preserveAspectRatio="xMidYMid meet"/>
               {{else}}
-              <path class="hull" d="M60 6 L71 34 L73 62 L83 72 L83 150 L91 168 L91 200 L80 214 L78 236 L42 236 L40 214 L29 200 L29 168 L37 150 L37 72 L47 62 L49 34 Z"/>
+              <path class="hull" fill="url(#shxHull-{{actor.id}})" d="M60 6 L71 34 L73 62 L83 72 L83 150 L91 168 L91 200 L80 214 L78 236 L42 236 L40 214 L29 200 L29 168 L37 150 L37 72 L47 62 L49 34 Z"/>
               <path class="rib" d="M49 62 H71 M43 90 H77 M43 120 H77 M43 150 H77 M37 185 H83"/>
               <path class="rib" d="M60 14 V230"/>
               <rect class="tower" x="50" y="172" width="20" height="28" rx="2"/>

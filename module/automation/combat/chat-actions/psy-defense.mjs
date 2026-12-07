@@ -7,6 +7,7 @@ import {
   formatSigned,
   getFlag,
   getAutoFlag,
+  findItemsBySlugOrPattern,
   hasItemBySlugOrPattern,
   evaluateDice,
   postChatCard
@@ -40,14 +41,32 @@ function actorHasNullField(actor) {
   });
 }
 
-/** Проверить наличие Психического Капюшона (Psychic Hood) на акторе. */
+/** Проверить, активен / надет / установлен ли предмет Психического Капюшона. */
+function isPsychicHoodItemActive(actor, item) {
+  if (!item) return false;
+  const sys = item.system || {};
+  if (sys.equipped === false || sys.worn === false) return false;
+  if (sys.activatable && !sys.active) return false;
+  if ((item.type === "implant" || item.type === "cybernetic") && sys.installed === false) return false;
+  if (item.type === "armorMod" && sys.installedOn) {
+    const items = actor?.items;
+    const host = typeof items?.get === "function"
+      ? items.get(sys.installedOn)
+      : [...(items || [])].find(x => x.id === sys.installedOn);
+    if (host && host.system?.equipped === false) return false;
+  }
+  return true;
+}
+
+/** Проверить наличие надетого/активного Психического Капюшона (Psychic Hood) на акторе. */
 function actorHasPsychicHood(actor, override = null) {
   if (override !== null && override !== undefined) return Boolean(override);
-  return hasItemBySlugOrPattern(actor, {
+  const matches = findItemsBySlugOrPattern(actor, {
     slug: "psychic-hood",
-    pattern: /\bPsychic Hood\b|Психический Капюшон|Пси-капюшон/i,
+    pattern: /\bPsychic Hood\b|Психическ(?:ий|ого)\s+Капюшон|Пси-Капюшон/i,
     types: ["gear", "armor", "armorMod", "implant", "cybernetic", "tool", "ability"]
   });
+  return matches.some(it => isPsychicHoodItemActive(actor, it));
 }
 
 /**
@@ -57,6 +76,7 @@ export function buildEnhancedPsyOpposedData(actor, {
   charKey = "wp",
   baseMod = 0,
   isPsyPower = true,
+  isDenyTheWitch = false,
   isMindControl = false,
   isInterrogate = false,
   isHated = false,
@@ -73,6 +93,16 @@ export function buildEnhancedPsyOpposedData(actor, {
   const currentPR = Math.max(0, Number(sys.psyker?.currentRating ?? sys.psyker?.rating ?? 0) || 0);
   const autoNullify = Boolean(isPsyPower && actorHasNullField(actor));
   const psychicHood = actorHasPsychicHood(actor, hasPsychicHood);
+  const hasDenyTheWitch = hasItemBySlugOrPattern(actor, {
+    slug: "deny-the-witch",
+    pattern: /\bDeny the Witch\b|Отвергнуть Ведьму|Отринуть Ведьму/i,
+    types: ["talent", "ability"]
+  });
+  const hasPsychicHoodTraining = hasItemBySlugOrPattern(actor, {
+    slug: "psychic-hood-training",
+    pattern: /\bPsychic Hood Training\b|Капюшон Либрариума|Обучение Пси-Капюшону|Тренировка Пси-Капюшона/i,
+    types: ["talent", "ability"]
+  });
 
   const mods = [];
   const notes = [];
@@ -114,27 +144,22 @@ export function buildEnhancedPsyOpposedData(actor, {
         mods.push({ key: "bastion", label: `Bastion of Iron Will (+${currentPR}×5)`, value: val });
       }
 
-      const hasHood = (actor.items || []).some(i =>
-        ["gear", "armor", "armorMod", "implant"].includes(i.type)
-        && /Psychic Hood|Психическ(?:ий|ого)\s+Капюшон|Пси-Капюшон/i.test(i.name || "")
-      );
-      if (hasItemBySlugOrPattern(actor, { slug: "deny-the-witch", pattern: /\bDeny the Witch\b|Отвергнуть Ведьму|Отринуть Ведьму/i, types: ["talent", "ability"] })) {
+      if (hasDenyTheWitch) {
         const wpB = Number(sys.characteristics?.wp?.bonus) || Math.floor((Number(sys.characteristics?.wp?.total) || 0) / 10);
-        if (!hasHood) {
+        if (!psychicHood) {
           notes.push(`Deny the Witch: действие Пси-Капюшон без Капюшона со штрафом −10 на дистанции ${wpB * 5} м (W.b×5 м).`);
         } else {
           notes.push("Deny the Witch: позволяет применять действие Пси-Капюшон без Капюшона (−10, W.b×5 м).");
         }
       }
 
-      if (hasItemBySlugOrPattern(actor, { slug: "psychic-hood-training", pattern: /\bPsychic Hood Training\b|Капюшон Либрариума|Обучение Пси-Капюшону|Тренировка Пси-Капюшона/i, types: ["talent", "ability"] })) {
+      if (hasPsychicHoodTraining) {
         const bPR = Number(sys.psyker?.rating) || 0;
-        if (hasHood) {
-          totalMod += 10;
-          mods.push({ key: "psychicHoodTraining", label: "Psychic Hood Training (кап +20)", value: 10 });
-          notes.push(`Psychic Hood Training: +10 к Пси-Капюшону (суммарный бонус капюшона/талантов не выше +20), дальность +${bPR * 5} м (+бPR×5 м).`);
-        } else {
+        if (!psychicHood) {
           notes.push("Psychic Hood Training: требует надетого Психического Капюшона (без него не работает).");
+        } else if (!isDenyTheWitch) {
+          // По правилам DoomBC Psychic Hood Training работает ТОЛЬКО для действия Пси-Капюшона (Deny the Witch), не на обычные встречные психотесты.
+          notes.push(`Psychic Hood Training: +10 к реакции Пси-Капюшона (суммарный бонус капюшона/таланта не выше +20), дальность +${bPR * 5} м (+бPR×5 м).`);
         }
       }
 
@@ -169,6 +194,8 @@ export function buildEnhancedPsyOpposedData(actor, {
     advantage,
     autoNullify,
     hasPsychicHood: psychicHood,
+    hasDenyTheWitch,
+    hasPsychicHoodTraining,
     hasBastion,
     currentPR,
     mods,
@@ -327,17 +354,11 @@ export async function rollDenyTheWitch(defenderActor, {
     charKey: "wp",
     baseMod: 0,
     isPsyPower: true,
+    isDenyTheWitch: true,
     isMindControl,
     isHated,
     hasPsychicHood
   });
-
-  if (data.hasPsychicHood && data.currentPR > 0 && !data.hasBastion) {
-    const hoodVal = data.currentPR * 5;
-    data.totalMod += hoodVal;
-    data.threshold += hoodVal;
-    data.mods.push({ key: "psychicHood", label: `Пси-Капюшон (+${data.currentPR}×5)`, value: hoodVal });
-  }
 
   if (data.autoNullify) {
     if (!silent) {
@@ -360,6 +381,49 @@ export async function rollDenyTheWitch(defenderActor, {
       margin: 99,
       data
     };
+  }
+
+  // Право на реакцию «Отринуть Ведьму»: требуется надетый Психический Капюшон или талант Deny the Witch
+  if (!data.hasPsychicHood && !data.hasDenyTheWitch) {
+    const reason = "Для «Отринуть Ведьму» требуется надетый Психический Капюшон или талант Deny the Witch.";
+    if (!silent) globalThis.ui?.notifications?.warn?.(`${defenderActor.name}: ${reason}`);
+    return {
+      ok: false,
+      blocked: true,
+      denied: false,
+      autoNullify: false,
+      reason,
+      data
+    };
+  }
+
+  if (!data.hasPsychicHood && data.hasDenyTheWitch) {
+    data.totalMod -= 10;
+    data.threshold -= 10;
+    data.mods.push({ key: "denyNoHood", label: "Deny the Witch (без Пси-Капюшона)", value: -10 });
+  } else if (data.hasPsychicHood) {
+    let hoodBonusAdded = 0;
+    if (!data.hasBastion && data.currentPR > 0) {
+      hoodBonusAdded = data.hasPsychicHoodTraining
+        ? Math.min(20, data.currentPR * 5)
+        : data.currentPR * 5;
+      if (hoodBonusAdded > 0) {
+        data.totalMod += hoodBonusAdded;
+        data.threshold += hoodBonusAdded;
+        data.mods.push({ key: "psychicHood", label: `Пси-Капюшон (+${data.currentPR}×5)`, value: hoodBonusAdded });
+      }
+    }
+    if (data.hasPsychicHoodTraining) {
+      const existingHoodOrBastion = data.hasBastion ? (data.currentPR * 5) : hoodBonusAdded;
+      const trainingBonus = Math.max(0, Math.min(10, 20 - existingHoodOrBastion));
+      if (trainingBonus > 0) {
+        data.totalMod += trainingBonus;
+        data.threshold += trainingBonus;
+        data.mods.push({ key: "psychicHoodTraining", label: "Psychic Hood Training (кап +20)", value: trainingBonus });
+      }
+      const bPR = Number(defenderActor.system?.psyker?.rating) || 0;
+      data.notes.push(`Psychic Hood Training: +${trainingBonus} к Пси-Капюшону (суммарный бонус капюшона/талантов не выше +20), дальность +${bPR * 5} м (+бPR×5 м).`);
+    }
   }
 
   let reactionResult = null;

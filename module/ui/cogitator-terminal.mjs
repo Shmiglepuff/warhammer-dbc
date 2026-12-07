@@ -112,13 +112,30 @@ export function evaluateTerminalState(actor) {
     : actor.type === "horde" ? "HORDE"
     : "ENTITY";
 
-  // ── Целостность (Раны / Крит / Усталость) ──
-  const wVal = Number(sys.wounds?.value ?? sys.hull?.value ?? 0);
-  const wMax = Number(sys.wounds?.max ?? sys.hull?.max ?? 0);
-  const wCrit = Number(sys.wounds?.critical ?? 0);
+  // ── Целостность (Раны / Корпус корабля / Структура техники / Магнитуда Орды) ──
+  let wVal = 0;
+  let wMax = 0;
+  let wCrit = 0;
+  if (actor.type === "ship") {
+    wVal = Number(sys.hullIntegrity?.value ?? sys.hull?.value ?? 0);
+    wMax = Number(sys.hullIntegrity?.max || sys.derived?.hullIntegrityMax || sys.hull?.max || 0);
+    wCrit = Number(sys.hullIntegrity?.critical ?? 0);
+  } else if (actor.type === "vehicle") {
+    wVal = Number(sys.structure?.value ?? 0);
+    wMax = Number(sys.structure?.max ?? 0);
+    wCrit = Number(sys.structure?.critical ?? 0);
+  } else if (actor.type === "horde") {
+    wVal = Number(sys.magnitude?.value ?? 0);
+    wMax = Number(sys.magnitude?.start ?? sys.magnitude?.max ?? 0);
+    wCrit = 0;
+  } else {
+    wVal = Number(sys.wounds?.value ?? sys.hullIntegrity?.value ?? sys.structure?.value ?? sys.magnitude?.value ?? 0);
+    wMax = Number(sys.wounds?.max ?? sys.hullIntegrity?.max ?? sys.structure?.max ?? sys.magnitude?.start ?? 0);
+    wCrit = Number(sys.wounds?.critical ?? sys.structure?.critical ?? 0);
+  }
   const fVal = Number(sys.fatigue?.value ?? 0);
   const fMax = Number(sys.fatigue?.max ?? 0);
-  const isDead = Boolean(sys.dead || sys.conditions?.dead);
+  const isDead = Boolean(sys.dead || sys.conditions?.dead || (actor.type === "horde" && wMax > 0 && wVal <= 0));
 
   let integrity = "nominal";
   let integrityLabel = "OPTIMAL";

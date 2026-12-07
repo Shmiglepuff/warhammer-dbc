@@ -258,7 +258,8 @@ export const SYSTEM_DEFAULTS = {
       },
       "fate": {
         "value": 0,
-        "max": 0
+        "max": 0,
+        "burned": 0
       },
       "faithPoints": {
         "value": 0,
@@ -698,7 +699,8 @@ export const SYSTEM_DEFAULTS = {
       },
       "fate": {
         "value": 0,
-        "max": 0
+        "max": 0,
+        "burned": 0
       },
       "faithPoints": {
         "value": 0,
@@ -1150,7 +1152,8 @@ export const SYSTEM_DEFAULTS = {
       },
       "fate": {
         "value": 0,
-        "max": 0
+        "max": 0,
+        "burned": 0
       },
       "faithPoints": {
         "value": 0,
@@ -1672,6 +1675,10 @@ export const SYSTEM_DEFAULTS = {
         "commandBonus": 0,
         "repairBonus": 0,
         "autonomous": false,
+        "autonomousOperate": 0,
+        "autonomousBS": 0,
+        "autonomousAwareness": 0,
+        "deflector": 0,
         "deflectorDaemonic": false,
         "deflectorShield": false,
         "flickerfield": false,
@@ -1688,8 +1695,10 @@ export const SYSTEM_DEFAULTS = {
         "volatile": false,
         "heroicPresence": false,
         "flyer": false,
+        "flyerRating": 0,
         "fearRating": 0,
-        "ignoreCrewCrits": false
+        "ignoreCrewCrits": false,
+        "grantTraits": []
       }
     },
     "celestialBody": {
@@ -1863,6 +1872,7 @@ export const SYSTEM_DEFAULTS = {
       "weaponClass": "melee",
       "weaponType": "laser",
       "range": 0,
+      "reach": "",
       "balance": 0,
       "grips": "",
       "profileLabel": "",
@@ -2107,7 +2117,17 @@ export const SYSTEM_DEFAULTS = {
         "apVsBlast": 0,
         "maxAgilityMod": 0,
         "addProps": [],
-        "charBonuses": []
+        "charBonusStat": "",
+        "charBonusValue": 0,
+        "charBonuses": [],
+        "charValueBonuses": [],
+        "armourAll": 0,
+        "naturalArmour": 0,
+        "fearRating": 0,
+        "sizeMod": 0,
+        "initMod": 0,
+        "speedMod": 0,
+        "woundsBonus": 0
       },
       "drukhari": false,
       "weaponProps": [],
@@ -2172,6 +2192,7 @@ export const SYSTEM_DEFAULTS = {
       "itemSize": "",
       "bonuses": [],
       "drukhari": false,
+      "eldar": false,
       "folderPath": [],
       "installed": "",
       "toolCategory": ""
@@ -2332,6 +2353,8 @@ export const SYSTEM_DEFAULTS = {
       "worn": ""
     },
     "talent": {
+      "book": "",
+      "source": "",
       "slug": "",
       "description": "",
       "notes": "",
@@ -2349,9 +2372,20 @@ export const SYSTEM_DEFAULTS = {
       "effects": {
         "charBonusStat": "",
         "charBonusValue": 0,
+        "charBonuses": [],
+        "charValueBonuses": [],
+        "armourAll": 0,
+        "naturalArmour": 0,
+        "apAll": 0,
+        "apHead": 0,
+        "apBody": 0,
+        "apArms": 0,
+        "apLegs": 0,
         "initMod": 0,
         "fearRating": 0,
-        "speedMod": 0
+        "sizeMod": 0,
+        "speedMod": 0,
+        "woundsBonus": 0
       },
       "weaponProps": [],
       "testChar": "",
@@ -2420,6 +2454,8 @@ export const SYSTEM_DEFAULTS = {
       "tier": 0
     },
     "navigatorPower": {
+      "book": "",
+      "source": "",
       "description": "",
       "notes": "",
       "xpCost": 0,
@@ -2454,10 +2490,17 @@ export const SYSTEM_DEFAULTS = {
         "charBonuses": [],
         "charValueBonuses": [],
         "armourAll": 0,
+        "naturalArmour": 0,
+        "apAll": 0,
+        "apHead": 0,
+        "apBody": 0,
+        "apArms": 0,
+        "apLegs": 0,
         "fearRating": 0,
         "sizeMod": 0,
         "initMod": 0,
-        "speedMod": 0
+        "speedMod": 0,
+        "woundsBonus": 0
       },
       "weaponProps": [],
       "requirement": ""
@@ -2481,6 +2524,8 @@ export const SYSTEM_DEFAULTS = {
         "charBonuses": [],
         "charValueBonuses": [],
         "armourAll": 0,
+        "naturalArmour": 0,
+        "apAll": 0,
         "apHead": 0,
         "apBody": 0,
         "apArms": 0,
@@ -2488,7 +2533,8 @@ export const SYSTEM_DEFAULTS = {
         "fearRating": 0,
         "sizeMod": 0,
         "initMod": 0,
-        "speedMod": 0
+        "speedMod": 0,
+        "woundsBonus": 0
       },
       "shield": {
         "enabled": false,
@@ -2602,6 +2648,8 @@ export const SYSTEM_DEFAULTS = {
       }
     },
     "techPower": {
+      "book": "",
+      "source": "",
       "description": "",
       "notes": "",
       "discipline": "",
@@ -2628,7 +2676,20 @@ export const SYSTEM_DEFAULTS = {
       "effects": {
         "charBonusStat": "",
         "charBonusValue": 0,
-        "charBonuses": []
+        "charBonuses": [],
+        "charValueBonuses": [],
+        "armourAll": 0,
+        "naturalArmour": 0,
+        "apAll": 0,
+        "apHead": 0,
+        "apBody": 0,
+        "apArms": 0,
+        "apLegs": 0,
+        "fearRating": 0,
+        "sizeMod": 0,
+        "initMod": 0,
+        "speedMod": 0,
+        "woundsBonus": 0
       }
     }
   }

@@ -270,7 +270,7 @@ export function refreshEnvWidget() {
       el = document.createElement("div");
       el.id = "wh-env-widget";
       document.body.appendChild(el);
-      if (localStorage.getItem("wh-env-collapsed") === "1") el.classList.add("collapsed");
+      try { if (localStorage.getItem("wh-env-collapsed") === "1") el.classList.add("collapsed"); } catch (e) {}
     }
     el._endDrag?.();
     el.classList.toggle("gm", game.user.isGM);

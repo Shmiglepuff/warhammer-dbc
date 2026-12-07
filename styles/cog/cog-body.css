@@ -164,7 +164,6 @@
 
 .wh-cog .bcx-fig-stage { position: relative; padding: 6px 0; }
 .wh-cog .bcx-fig-core { padding: 0 66px; min-height: 0; }
-.wh-cog .bcx-fig-core .body-photo { max-width: 210px; }
 .wh-cog .bcx-leaders { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; overflow: visible; }
 .wh-cog .bcx-leaders polyline { fill: none; stroke: rgba(var(--cr-e6c983), 0.55); stroke-width: .35; vector-effect: non-scaling-stroke; stroke-dasharray: 3 2; }
 .wh-cog .bcx-leaders circle { fill: var(--cog-amber); filter: drop-shadow(0 0 2px var(--cog-amber)); }

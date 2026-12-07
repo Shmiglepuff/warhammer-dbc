@@ -30,6 +30,11 @@
   --wh-xp-current:   var(--c-1a7a1a);
   --wh-accent:       var(--c-8b1a1a);
   --wh-panel-bg:     var(--c-d6c9a8);
+
+  /* Семантическая шкала слоёв оверлеев поверх шкалы Foundry (--z-index-*) */
+  --z-wh-cast:       calc(var(--z-index-window, 100) + 900);
+  --z-wh-menu:       calc(var(--z-index-tooltip, 9999) - 10);
+  --z-wh-select:     calc(var(--z-index-tooltip, 9999) - 5);
 }
 /* ── Когитатор-тема (зелёный терминал) — система целиком ──
    Двойной .wh-holo поднимает приоритет над расовыми палитрами. */

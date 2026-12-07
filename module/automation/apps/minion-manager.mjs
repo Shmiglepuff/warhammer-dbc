@@ -18,13 +18,16 @@ import { calcDetailedReactions } from "../combat/reaction-tracker.mjs";
 const MASTIFF_NAME_RE = /кибер[- ]?мастиф|cyber[- ]?mastiff|\bmastiff\b|мастиф/i;
 const FORBIDDEN_WEAPON_TYPES = new Set(["plasma", "melta"]);
 const FORBIDDEN_WEAPON_CLASSES = new Set(["heavy", "stationary", "launcher"]);
-const FORBIDDEN_WEAPON_NAME_RE = /\bplasma\b|\bmelta\b|плазм|мельт|турель|turret/i;
+const FORBIDDEN_WEAPON_NAME_RE = /\bplasma\b|\bmelta\b|плазм|мельт/i;
 
 const CONDITION_LABELS = {
   bleeding: "Кровотечение",
+  haemorrhaging: "Обескровливание",
   burning: "Горение",
+  onFire: "В огне",
   stunned: "Оглушён",
   prone: "Лежит",
+  knockedDown: "Сбит с ног",
   pinned: "Подавлен",
   unconscious: "Без сознания",
   helpless: "Беспомощен",
@@ -35,10 +38,27 @@ const CONDITION_LABELS = {
   frenzied: "Ярость",
   grappled: "В захвате",
   addicted: "Зависимость",
+  fatigued: "Усталость",
+  exhausted: "Истощение",
   fear: "Страх",
   shock: "Шок",
   dead: "Мёртв"
 };
+
+const CONDITION_COUNTERS = {
+  stunned: { key: "stunnedRounds", suffix: " р." },
+  blinded: { key: "blindedRounds", suffix: " р." },
+  haemorrhaging: { key: "haemorrhagingLevel", prefix: "ур. " },
+  bleeding: { key: "bleedingLevel", prefix: "ур. " },
+  burning: { key: "burningLevel", prefix: "ур. " },
+  fatigued: { key: "fatiguedLevel", prefix: "ур. " },
+  radiation: { key: "radiationLevel", prefix: "ур. " }
+};
+
+function isActorDead(doc) {
+  if (!doc) return false;
+  return Boolean(doc.statuses?.has?.("dead")) || Boolean(doc.system?.conditions?.dead);
+}
 
 const ROLE_LABELS = {
   mastiff: "Кибермастиф",
@@ -207,19 +227,19 @@ export async function setMinionInitiativeSync(ownerActor, uuid, enabled) {
 }
 
 /**
- * Максимум Реакций хозяина на раунд (аналогично warhammer-dbc: база 1 + Step Aside + Wall of Steel).
+ * Максимум Реакций хозяина на раунд (аналогично warhammer-dbc: база 1 + Step Aside / Defensive Stance и др.).
  */
 export function calcOwnerReactions(ownerActor) {
   if (!ownerActor) return 0;
   const c = ownerActor.system?.conditions || {};
-  if (c.unconscious || c.stunned || c.helpless || c.stupor || c.dead) return 0;
+  if (isActorDead(ownerActor) || c.unconscious || c.stunned || c.helpless || c.stupor) return 0;
   return calcDetailedReactions(ownerActor).total;
 }
 
 function isDocDefeated(doc) {
   if (!doc) return false;
   const sys = doc.system || {};
-  if (sys.conditions?.dead || sys.conditions?.unconscious) return true;
+  if (isActorDead(doc) || sys.conditions?.unconscious) return true;
   if (doc.defeated) return true;
   if (sys.minorNpc && Number.isFinite(Number(sys.wounds?.value)) && Number(sys.wounds.value) <= 0) {
     return true;
@@ -543,11 +563,65 @@ const _openManagers = new Map();
 function extractActiveConditions(actor) {
   const conds = actor?.system?.conditions || {};
   const out = [];
+  if (isActorDead(actor)) {
+    out.push({ key: "dead", label: CONDITION_LABELS.dead });
+  }
   for (const [k, v] of Object.entries(conds)) {
-    if (!v) continue;
-    out.push({ key: k, label: CONDITION_LABELS[k] || k });
+    if (k === "dead") continue;
+    // Отфильтровываем числовые счётчики (stunnedRounds, haemorrhagingLevel и т.д.) — выводим только активные булевые флаги.
+    if (v !== true) continue;
+    let label = CONDITION_LABELS[k];
+    if (!label) continue;
+    const ctr = CONDITION_COUNTERS[k];
+    if (ctr) {
+      const cnt = Number(conds[ctr.key]) || 0;
+      if (cnt > 0) {
+        label = `${label} (${ctr.prefix || ""}${cnt}${ctr.suffix || ""})`;
+      }
+    }
+    out.push({ key: k, label });
   }
   return out;
+}
+
+let _cleanupHooksRegistered = false;
+
+/**
+ * Очистить устаревшие ссылки на удалённого актора/токена из списков миньонов всех акторов мира.
+ */
+export async function pruneDeletedMinionLinks(deletedDoc) {
+  if (!deletedDoc || !isActiveGM()) return 0;
+  const actors = globalThis.game?.actors;
+  if (!actors) return 0;
+  const targetDoc = deletedDoc.actor ?? deletedDoc;
+  const deletedUuids = new Set(
+    [deletedDoc.uuid, targetDoc?.uuid, deletedDoc.id, targetDoc?.id ? `Actor.${targetDoc.id}` : ""]
+      .map(s => String(s || "").trim())
+      .filter(Boolean)
+  );
+  if (deletedUuids.size === 0) return 0;
+
+  let pruned = 0;
+  for (const owner of actors) {
+    const links = getLinkedMinions(owner);
+    if (!links.length) continue;
+    const kept = links.filter(m => !deletedUuids.has(m.uuid) && !docMatchesUuid(targetDoc, m.uuid));
+    if (kept.length !== links.length) {
+      await setFlag(owner, MODULE_ID, "minions", kept);
+      pruned += (links.length - kept.length);
+    }
+  }
+  return pruned;
+}
+
+/**
+ * Зарегистрировать глобальные хуки очистки устаревших ссылок миньонов на `deleteActor`/`deleteToken`.
+ */
+export function registerMinionCleanupHooks() {
+  if (_cleanupHooksRegistered || typeof globalThis.Hooks?.on !== "function") return;
+  _cleanupHooksRegistered = true;
+  globalThis.Hooks.on("deleteActor", (doc) => { void pruneDeletedMinionLinks(doc); });
+  globalThis.Hooks.on("deleteToken", (doc) => { void pruneDeletedMinionLinks(doc); });
 }
 
 /**
@@ -584,13 +658,22 @@ export function createMinionManagerClass() {
       return `Миньоны и Кибермастифы${name}`;
     }
 
+    _matchesOwner(doc) {
+      if (!this._owner || !doc) return false;
+      const ownerKey = actorInstanceKey(this._owner);
+      const docKey = actorInstanceKey(doc);
+      if (ownerKey && docKey && ownerKey === docKey) return true;
+      const tokActorKey = doc.actor ? actorInstanceKey(doc.actor) : "";
+      if (ownerKey && tokActorKey && ownerKey === tokActorKey) return true;
+      if (this._owner.token?.id && doc.id && this._owner.token.id === doc.id) return true;
+      return false;
+    }
+
     _ensureHooks() {
       if (this._hooks.length > 0 || !globalThis.Hooks?.on) return;
       const onActor = (doc) => {
         if (!this.rendered || !this._owner || !doc) return;
-        const ownerKey = actorInstanceKey(this._owner);
-        const docKey = actorInstanceKey(doc);
-        if (ownerKey && docKey && ownerKey === docKey) {
+        if (this._matchesOwner(doc)) {
           this.render();
           return;
         }
@@ -599,10 +682,33 @@ export function createMinionManagerClass() {
           this.render();
         }
       };
+      const onDelete = async (doc) => {
+        if (!this._owner || !doc) return;
+        if (this._matchesOwner(doc)) {
+          this.close();
+          return;
+        }
+        const linked = getLinkedMinions(this._owner);
+        const matched = linked.find(m => docMatchesUuid(doc.actor ?? doc, m.uuid) || m.uuid === doc.uuid);
+        if (matched) {
+          if (canEditActor(this._owner)) {
+            await unlinkMinion(this._owner, matched.uuid);
+          }
+          if (this.rendered) this.render();
+        }
+      };
       const onCombat = () => { if (this.rendered) this.render(); };
       this._hooks.push(["updateActor", globalThis.Hooks.on("updateActor", onActor)]);
+      this._hooks.push(["deleteActor", globalThis.Hooks.on("deleteActor", onDelete)]);
+      this._hooks.push(["deleteToken", globalThis.Hooks.on("deleteToken", onDelete)]);
       this._hooks.push(["updateCombat", globalThis.Hooks.on("updateCombat", onCombat)]);
+      this._hooks.push(["deleteCombat", globalThis.Hooks.on("deleteCombat", onCombat)]);
       this._hooks.push(["updateCombatant", globalThis.Hooks.on("updateCombatant", onCombat)]);
+      this._hooks.push(["deleteCombatant", globalThis.Hooks.on("deleteCombatant", onCombat)]);
+    }
+
+    _renderIfNoHook() {
+      if (this._hooks.length === 0) this.render();
     }
 
     async close(options = {}) {
@@ -786,7 +892,7 @@ export function createMinionManagerClass() {
         }
         if (added > 0) {
           globalThis.ui?.notifications?.info?.(`Привязано миньонов: ${added}.`);
-          this.render();
+          this._renderIfNoHook();
         } else {
           globalThis.ui?.notifications?.warn?.("Выделенные токены уже привязаны.");
         }
@@ -807,7 +913,7 @@ export function createMinionManagerClass() {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           await unlinkMinion(owner, btn.dataset.wdaMinionUnlink);
-          this.render();
+          this._renderIfNoHook();
         });
       });
 
@@ -848,9 +954,10 @@ export function createMinionManagerClass() {
             doc.sheet._showAttackDialog(weapon);
             return;
           }
-          const perTotal = Number(doc.system?.characteristics?.per?.total ?? doc.system?.characteristics?.ws?.total ?? 30);
+          const perFallback = (Number(doc.system?.characteristics?.per?.total ?? doc.system?.characteristics?.ws?.total ?? 30) || 30) - 20;
+          const awTotal = Number(doc.system?.skills?.awareness?.total ?? perFallback);
           if (typeof doc.sheet?._rollSkill === "function") {
-            doc.sheet._rollSkill("Бдительность", perTotal, "per");
+            doc.sheet._rollSkill("Бдительность", awTotal, "per");
             return;
           }
           doc.sheet?.render?.(true);

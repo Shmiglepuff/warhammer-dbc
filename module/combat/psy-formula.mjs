@@ -70,9 +70,9 @@ export function safeMathEval(expr) {
       if (peek() === ")") pos++;
       return v;
     }
-    const fnMatch = s.slice(pos).match(/^(ceil|floor|round|max|min)\(/);
+    const fnMatch = s.slice(pos).match(/^(ceil|floor|round|max|min)\(/i);
     if (fnMatch) {
-      const fn = fnMatch[1];
+      const fn = fnMatch[1].toLowerCase();
       pos += fn.length + 1;
       const args = [parseExpr()];
       while (peek() === ",") {
@@ -120,13 +120,16 @@ export function psyExpr(expr, ctx = {}) {
   if (/^[–−—-]$/.test(s)) return "0";
   if (s === "∞") return "999";
 
-  // Снимаем хвостовой кэп «, макс. N» → min(..., N)
+  // Снимаем хвостовой кэп «, макс. N» / «, максимум +N» → min(..., N)
   let capVal = null;
-  const capMatch = s.match(/,\s*макс\.?\s*(\d+)\s*$/i);
+  const capMatch = s.match(/,\s*макс(?:имум)?\.?\s*\+?(\d+)\s*$/i);
   if (capMatch) {
     capVal = Number(capMatch[1]);
     s = s.slice(0, capMatch.index).trim();
   }
+  s = s
+    .replace(/окр\.?\s*вверх/gi, "окр.▲")
+    .replace(/окр\.?\s*вниз/gi, "окр.▼");
 
   const effPR = Number(pr) || 0;
   const bPR = basePR != null ? Number(basePR) || 0 : (Number(actor?.system?.psyker?.rating) || effPR);
@@ -173,16 +176,17 @@ export function psyExpr(expr, ctx = {}) {
   s = resolveCharFormula(s, charObj, corB);
 
   // Сжимаем пробелы; группируем «2*PRd10» → «(2*PR)d10» и «Xd10» до подстановки
+  // Сначала подставляем Успехи/Провалы/Размер, чтобы регистронезависимый [PП][RР] не задел кириллическое «Провал».
   s = s
     .replace(/\s+/g, "")
-    .replace(/(\d+)\*([бbэeтt]?[PП][RР]|[XХ])d(\d+)/gi, "($1*$2)d$3")
-    .replace(/([бb])[PП][RР]/gi, `(${bPR})`)
-    .replace(/([эe])[PП][RР]/gi, `(${effPR})`)
-    .replace(/([тt])[PП][RР]/gi, `(${tPR})`)
-    .replace(/[PП][RР]/g, `(${effPR})`)
     .replace(/Успех(?:и|ов|а)?|СУ|DoS/gi, `(${Number(deg) || 0})`)
     .replace(/Провал(?:ы|ов|а)?|СП|DoF/gi, `(${Number(dof) || 0})`)
-    .replace(/Размер|Size/gi, `(${actorSize})`);
+    .replace(/Размер|Size/gi, `(${actorSize})`)
+    .replace(/(\d+)\*([бbэeтt]?[PП][RР]|[XХ])d(\d+)/gi, "($1*$2)d$3")
+    .replace(/(?<![A-Za-zА-Яа-яЁё])([бb])[PП][RР](?=$|[^A-Za-zА-Яа-яЁё]|[dDкК]\d)/gi, `(${bPR})`)
+    .replace(/(?<![A-Za-zА-Яа-яЁё])([эe])[PП][RР](?=$|[^A-Za-zА-Яа-яЁё]|[dDкК]\d)/gi, `(${effPR})`)
+    .replace(/(?<![A-Za-zА-Яа-яЁё])([тt])[PП][RР](?=$|[^A-Za-zА-Яа-яЁё]|[dDкК]\d)/gi, `(${tPR})`)
+    .replace(/(?<![A-Za-zА-Яа-яЁё])[PП][RР](?=$|[^A-Za-zА-Яа-яЁё]|[dDкК]\d)/gi, `(${effPR})`);
 
   if (x != null && Number.isFinite(Number(x))) {
     const xv = `(${Number(x)})`;
@@ -191,48 +195,58 @@ export function psyExpr(expr, ctx = {}) {
       .replace(/(?<![A-Za-zА-Яа-яЁё])[XХ](?![A-Za-zА-Яа-яЁё])/g, xv);
   }
 
-  // Обработка всех вариантов ½ (в том числе «½(окр.▲)(6)», «½(6)(окр.▲)», «½(6)▲», «½(6)(окр.▼)», «½(6)»)
+  // Сворачивает безкубовые скобки и вызовы ceil/floor/round/min/max (до 8 проходов).
+  const collapseParenMath = (str) => {
+    let cur = str;
+    for (let i = 0; i < 8 && /(?:ceil|floor|round|min|max|\()/i.test(cur); i++) {
+      const next = cur.replace(/(ceil|floor|round|min|max)?\(([\d.+\-*/,]+)\)/gi, (m, fn, inner) => {
+        const exprToEval = fn ? `${fn.toLowerCase()}(${inner})` : inner;
+        const v = safeMathEval(exprToEval);
+        return Number.isFinite(v) ? String(v) : m;
+      });
+      if (next === cur) break;
+      cur = next;
+    }
+    return cur;
+  };
+
+  // Предварительно сворачиваем подвыражения в скобках («½(PR)» → «½5», «½(PR+2)» → «½6»)
+  s = collapseParenMath(s);
+
+  // Обработка всех вариантов ½ (в том числе «½(окр.▲)(6)», «½(6)(окр.▲)», «½6окр.▲», «½(6)▲», «½6», «½-2»)
+  const NUM_AFTER_HALF = "(\\(-?\\d+(?:\\.\\d+)?\\)|-?\\d+(?:\\.\\d+)?)";
+  const NUM_BEFORE_ROUND = "(\\(-?\\d+(?:\\.\\d+)?\\)|\\d+(?:\\.\\d+)?)";
   s = s
-    .replace(/½\(окр\.▲\)(\(\d+\)|\d+)/g, "ceil($1/2)")
-    .replace(/½\(окр\.▼\)(\(\d+\)|\d+)/g, "floor($1/2)")
-    .replace(/½(\(\d+\)|\d+)\(окр\.▲\)/g, "ceil($1/2)")
-    .replace(/½(\(\d+\)|\d+)\(окр\.▼\)/g, "floor($1/2)")
-    .replace(/½(\(\d+\)|\d+)▲/g, "ceil($1/2)")
-    .replace(/½(\(\d+\)|\d+)▼/g, "floor($1/2)")
-    .replace(/½(\(\d+\)|\d+)/g, "floor($1/2)")
-    .replace(/(\(\d+\)|\d+)▲/g, "ceil($1)")
-    .replace(/(\(\d+\)|\d+)▼/g, "floor($1)")
+    .replace(new RegExp(`½(?:\\(окр\\.▲\\)|окр\\.▲|▲)${NUM_AFTER_HALF}`, "gi"), "ceil($1/2)")
+    .replace(new RegExp(`½(?:\\(окр\\.▼\\)|окр\\.▼|▼)${NUM_AFTER_HALF}`, "gi"), "floor($1/2)")
+    .replace(new RegExp(`½${NUM_AFTER_HALF}(?:\\(окр\\.▲\\)|окр\\.▲|▲)`, "gi"), "ceil($1/2)")
+    .replace(new RegExp(`½${NUM_AFTER_HALF}(?:\\(окр\\.▼\\)|окр\\.▼|▼)`, "gi"), "floor($1/2)")
+    .replace(new RegExp(`½${NUM_AFTER_HALF}`, "g"), "floor($1/2)")
+    .replace(new RegExp(`${NUM_BEFORE_ROUND}(?:\\(окр\\.▲\\)|окр\\.▲|▲)`, "gi"), "ceil($1)")
+    .replace(new RegExp(`${NUM_BEFORE_ROUND}(?:\\(окр\\.▼\\)|окр\\.▼|▼)`, "gi"), "floor($1)")
     // Сокращения вроде «2d10» с русской «к» → «2d10»
     .replace(/(\d|\))к(\d+)/gi, "$1d$2");
 
-  // Сворачиваем все безкубовые функции и скобки в числа (до 8 проходов)
-  for (let i = 0; i < 8 && /(?:ceil|floor|round|min|max|\()/.test(s); i++) {
-    const next = s.replace(/(ceil|floor|round|min|max)?\(([\d.+\-*/,]+)\)/g, (m, fn, inner) => {
-      const exprToEval = fn ? `${fn}(${inner})` : inner;
-      const v = safeMathEval(exprToEval);
-      return Number.isFinite(v) ? String(v) : m;
-    });
-    if (next === s) break;
-    s = next;
-  }
+  // Сворачиваем все оставшиеся безкубовые функции и скобки в числа
+  s = collapseParenMath(s);
 
   // Остались неизвестные символы? (допускаем d в кубах и имена функций ceil/floor/round/min/max)
   const checkClean = s
-    .replace(/\b(?:ceil|floor|round|min|max)\b/g, "")
-    .replace(/\d*d\d+/g, "");
-  if (/[A-Za-zА-Яа-яЁё?]/.test(checkClean)) return null;
+    .replace(/\b(?:ceil|floor|round|min|max)\b/gi, "")
+    .replace(/\d*d\d+/gi, "");
+  if (/[A-Za-zА-Яа-яЁё?½▲▼]/.test(checkClean)) return null;
 
   // Если всё выражение чистое число без кубов — досчитываем и применяем макс.-кэп
   if (!/\d*d\d+/i.test(s)) {
     const val = safeMathEval(s);
-    if (Number.isFinite(val)) {
-      const rounded = Math.round(val);
-      return String(capVal != null ? Math.min(capVal, rounded) : rounded);
-    }
+    if (!Number.isFinite(val)) return null;
+    const rounded = Math.round(val);
+    return String(capVal != null ? Math.min(capVal, rounded) : rounded);
   } else {
-    // Упрощаем умножения/деления в не-кубовых слагаемых (напр. "3d10+5*3" → "3d10+15")
+    // Упрощаем умножения/деления в не-кубовых слагаемых (напр. "3d10+5*3" → "3d10+15"),
+    // не трогая множители перед кубами ("1d10+2*35d5" не должно откатываться на "2*3" + "5d5").
     s = s
-      .replace(/([+-])(\d+(?:\.\d+)?(?:[*/]\d+(?:\.\d+)?)+)(?!d)/g, (_, sign, term) => {
+      .replace(/([+-])(\d+(?:\.\d+)?(?:[*/]\d+(?:\.\d+)?)+)(?![\d.dD])/g, (_, sign, term) => {
         const v = safeMathEval(term);
         return Number.isFinite(v) ? `${sign}${Math.round(v)}` : `${sign}${term}`;
       })
@@ -292,8 +306,11 @@ export function parsePsyProps(str) {
     const e = { key, rating: 0 };
     if (m) {
       const inner = m[2].trim();
-      // Разделитель второго рейтинга: "/" или ", " (для Haywire (0, PR), Toxic (PR, 2d10+PR))
-      const parts = inner.includes("/")
+      // Разделитель второго рейтинга: "/" только для свойств с rating2 (Arc, Extreme, Linger),
+      // чтобы формулы вроде «Felling (PR/2)» не разбивались на два рейтинга;
+      // или ", " (для Haywire (0, PR), Toxic (PR, 2d10+PR)).
+      const hasRating2Slash = Boolean(WEAPON_PROPERTIES[key]?.rating2);
+      const parts = (hasRating2Slash && inner.includes("/"))
         ? inner.split("/").map(x => x.trim())
         : (inner.includes(",") && !/макс/i.test(inner) ? inner.split(",").map(x => x.trim()) : [inner]);
       const r1 = parts[0] || "";

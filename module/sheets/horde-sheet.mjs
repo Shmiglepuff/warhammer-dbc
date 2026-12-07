@@ -122,10 +122,19 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     const start = Number(s.magnitude?.start) || 0;
     const cur   = Number(s.magnitude?.value) || 0;
     const psych = Number(s.psychDamage) || 0;
-    const newVal   = Math.max(0, cur + dMag);
+    let effMag   = dMag;
+    let effPsych = dPsych;
+    // Снятие психологического урона восстанавливает Магнитуду только в пределах имеющегося psychDamage.
+    if (dPsych < 0) {
+      const healed = Math.min(psych, -dPsych);
+      if (healed <= 0) return;
+      effPsych = -healed;
+      effMag   = dMag > 0 ? Math.min(dMag, healed) : dMag;
+    }
+    const newVal   = Math.max(0, cur + effMag);
     const cap = start > 0 ? start : Infinity;
     const clamped  = Math.min(newVal, cap);
-    const newPsych = Math.max(0, psych + dPsych);
+    const newPsych = Math.max(0, psych + effPsych);
     await this.actor.update({ "system.magnitude.value": clamped, "system.psychDamage": newPsych });
   }
 
@@ -158,14 +167,15 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `<div class="wh-roll-result">
-        <div class="roll-header">${esc(this.actor.name)} — ${meta?.label || key}</div>
-        <div class="roll-threshold">${meta?.abbr || key}: Порог <b>${val}</b>${weak ? ` (−10: Орда ослаблена потерями)` : ""}</div>
+        <div class="roll-header">${esc(this.actor.name)} — ${esc(meta?.label || key)}</div>
+        <div class="roll-threshold">${esc(meta?.abbr || key)}: Порог <b>${val}</b>${weak ? ` (−10: Орда ослаблена потерями)` : ""}</div>
         <div class="roll-dice">Бросок: <b>${rv}</b></div>
         <div class="roll-outcome">${success
           ? `<span class="roll-success">Успех (${deg} ст.)</span>`
           : `<span class="roll-failure">Провал (${deg} ст.)</span>`}</div>
       </div>`,
-      rolls: [roll]
+      rolls: [roll],
+      sound: CONFIG.sounds.dice
     }, chatMode()));
   }
 
@@ -185,26 +195,26 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     const wProps = resolveWeaponPropsList(mergeWeaponPropEntries(w, modFx));
     const wpBadges = wProps.map(p => {
       const r = p.def.rating ? ` (${p.rating ?? 0})` : "";
-      return `<span class="atk-wprop-badge" data-tooltip="${(p.def.desc || "").replace(/"/g, "&quot;")}">${p.def.label}${r}</span>`;
+      return `<span class="atk-wprop-badge" data-tooltip="${esc(p.def.desc || "")}">${esc(p.def.label)}${esc(r)}</span>`;
     }).join("");
 
     const rangedModsHtml = !isMelee ? HORDE_RANGED_MODS.map((m, i) =>
-      `<label class="attack-mod-check"><input type="radio" name="h-range" class="h-mod" data-value="${m.value}" ${i === 2 ? "checked" : ""}/><span>${m.label}</span></label>`).join("") : "";
+      `<label class="attack-mod-check"><input type="radio" name="h-range" class="h-mod" data-value="${m.value}" ${i === 2 ? "checked" : ""}/><span>${esc(m.label)}</span></label>`).join("") : "";
     const commonModsHtml = HORDE_COMMON_MODS.map(m => {
       const v = isMelee ? m.melee : m.ranged;
-      return `<label class="attack-mod-check"><input type="checkbox" class="h-mod" data-value="${v}"/><span>${m.label} (${v >= 0 ? "+" : ""}${v})</span></label>`;
+      return `<label class="attack-mod-check"><input type="checkbox" class="h-mod" data-value="${v}"/><span>${esc(m.label)} (${v >= 0 ? "+" : ""}${v})</span></label>`;
     }).join("");
 
     const rangeInfo = (!isMelee && sys.range > 0)
-      ? `<div class="atk-range-info"><div class="atk-range-title">Дистанции (Rng = ${sys.range}м)</div>
+      ? `<div class="atk-range-info"><div class="atk-range-title">Дистанции (Rng = ${esc(sys.range)}м)</div>
           <div class="atk-range-grid"><span class="atr-zone atr-pb">В упор →+30</span><span class="atr-zone atr-sh">Кор. →+10</span><span class="atr-zone atr-cb">Боевая →±0</span><span class="atr-zone atr-lg">Дальняя →−10</span><span class="atr-zone atr-ex">Экстр. →−30</span></div></div>` : "";
 
     const content = `<div class="wh-attack-form wh-horde-attack">
-      <div class="atk-dlg-header"><span class="atk-weapon-name">${esc(w.name)}</span><span class="atk-weapon-class">${WEAPON_CLASSES[sys.weaponClass] || ""}</span></div>
-      <div class="atk-horde-info">Орда · целей: <b>${targets}</b> · Магнитуда даёт <b>${d.magDamageStr}</b> к урону при попадании. Прицеливания и Избирательных атак у Орд нет.</div>
+      <div class="atk-dlg-header"><span class="atk-weapon-name">${esc(w.name)}</span><span class="atk-weapon-class">${esc(WEAPON_CLASSES[sys.weaponClass] || "")}</span></div>
+      <div class="atk-horde-info">Орда · целей: <b>${esc(targets)}</b> · Магнитуда даёт <b>${esc(d.magDamageStr)}</b> к урону при попадании. Прицеливания и Избирательных атак у Орд нет.</div>
       ${wpBadges ? `<div class="atk-dlg-modifiers"><div class="atk-mods-title">Свойства оружия</div><div class="atk-wprops-list">${wpBadges}</div></div>` : ""}
       ${rangeInfo}
-      <div class="atk-dlg-row"><label>Характеристика:</label><span class="atk-horde-char">${meta?.abbr || key} (${charVal})</span></div>
+      <div class="atk-dlg-row"><label>Характеристика:</label><span class="atk-horde-char">${esc(meta?.abbr || key)} (${charVal})</span></div>
       <div class="atk-dlg-row"><label>Базовый порог:</label><input id="h-threshold" type="number" value="${charVal}"/></div>
       <div class="atk-dlg-row"><label>Доп. модификатор:</label><input id="h-modifier" type="number" value="0"/></div>
       ${!isMelee ? `<div class="atk-dlg-modifiers"><div class="atk-mods-title">Дистанция</div><div class="atk-mods-list">${rangedModsHtml}</div></div>` : ""}
@@ -258,9 +268,10 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     const hit = ht.success;                            // «промах» у Орды — тоже урон, но без кубов Магнитуды и его можно Избегать
     const deg = ht.deg;
 
-    // Место попадания (по перевёрнутым цифрам, как в обычной атаке).
-    const rvStr = String(rv).padStart(2, "0");
-    const locRoll = Math.min(Math.max(parseInt(rvStr.split("").reverse().join("")) || 1, 1), 100);
+    // Место попадания (по перевёрнутым цифрам, как в обычной атаке; 100 → «00» → 100).
+    const locRoll = rv === 100
+      ? 100
+      : Math.min(Math.max(parseInt(String(rv).padStart(2, "0").split("").reverse().join(""), 10) || 100, 1), 100);
     const hitLoc = (HIT_LOCATIONS.find(l => locRoll >= l.min && locRoll <= l.max)?.label) || "Торс";
 
     // Урон: база + S.b (рукопашная) + кубы Магнитуды (только при попадании).
@@ -286,12 +297,12 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     // (обычное попадание Орды Избегать нельзя — это шквал/навал).
     const targetDocs = [...(game.user?.targets ?? [])].map(t => t.document).filter(Boolean);
     const attackerTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";
-    const applyBtn = `<button class="wh-apply-dmg-btn" type="button" data-attacker-token="${attackerTokenUuid}"
-      data-damage="${dmgRoll.total}" data-penetration="${pen}" data-damage-type="${dtype}"
-      data-hit-location="${hitLoc}" data-weapon-name="${esc(w.name)}" data-attacker="${esc(actor.name)}"
+    const applyBtn = `<button class="wh-apply-dmg-btn" type="button" data-attacker-token="${esc(attackerTokenUuid)}"
+      data-damage="${dmgRoll.total}" data-penetration="${pen}" data-damage-type="${esc(dtype)}"
+      data-hit-location="${esc(hitLoc)}" data-weapon-name="${esc(w.name)}" data-attacker="${esc(actor.name)}"
       data-felling="${wp.fellingRating || 0}" data-primitive="${wp.primitive ? 1 : 0}"
       data-ignore-hand-shield="${wp.ignoreHandShield ? 1 : 0}" data-warp-soak="${wp.warpSoak ? 1 : 0}">
-      Применить урон: <b>${dmgRoll.total}</b> → ${hitLoc}</button>`;
+      Применить урон: <b>${dmgRoll.total}</b> → ${esc(hitLoc)}</button>`;
     const dodgeBtn = !hit
       ? `<div class="roll-defense-section"><div class="roll-section-head">Защита цели <span class="roll-head-hint">— промах Орды можно Избегать</span></div>
            <div class="roll-defense-btns"><button class="wh-dodge-btn" type="button" data-extra-mod="0" data-hits="1">Уклонение</button>
@@ -307,14 +318,14 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
       content: `<div class="wh-roll-result horde-atk">
         ${buildPropertyChatBlock(wProps)}
         <div class="roll-header">${esc(actor.name)} — ${esc(w.name)}</div>
-        <div class="roll-threshold">${meta?.abbr || key}: Порог <b>${threshold}</b> · целей: <b>${targets}</b> · бросок <b>${rv}</b></div>
+        <div class="roll-threshold">${esc(meta?.abbr || key)}: Порог <b>${threshold}</b> · целей: <b>${esc(targets)}</b> · бросок <b>${rv}</b></div>
         <div class="roll-outcome">${hit
           ? `<span class="roll-success">Попадание — ${deg} ${_degWord(deg)}, шквал накрывает цель</span>`
           : `<span class="roll-failure">Промах = попадание без бонусов Магнитуды (можно Избегать)</span>`}</div>
         ${targetDocs.length ? `<div class="roll-target-line"><i class="fa-solid fa-crosshairs"></i> Цель: ${targetDocs.map(t => `<b>${esc(t.name)}</b>`).join(", ")}</div>` : ""}
         <div class="roll-damage-section">
-          <div class="roll-damage-meta">${dtLabel} · Пробитие ${pen}${isMelee ? `, S.b +${sbEff}` : ""}${magNote}</div>
-          <div class="roll-damage-line"><b>${hitLoc}</b>: <b class="roll-dmg-big">${dmgRoll.total}</b> <span class="horde-dmg-formula">= ${fullFormula}${diceParts ? ` → ${diceParts}` : ""}</span></div>
+          <div class="roll-damage-meta">${esc(dtLabel)} · Пробитие ${pen}${isMelee ? `, S.b +${sbEff}` : ""}${magNote}</div>
+          <div class="roll-damage-line"><b>${esc(hitLoc)}</b>: <b class="roll-dmg-big">${dmgRoll.total}</b> <span class="horde-dmg-formula">= ${esc(fullFormula)}${diceParts ? ` → ${esc(diceParts)}` : ""}</span></div>
         </div>
         ${targetEffectBtns}
         <div class="roll-apply-dmg-section"><div class="roll-section-head">Применить к цели <span class="roll-head-hint">— ${targetDocs.length ? "цель запомнена" : "выберите токен"}</span></div>${applyBtn}</div>

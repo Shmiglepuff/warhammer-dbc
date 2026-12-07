@@ -868,7 +868,7 @@
 /* ── Контекстное меню Очков Судьбы (ПКМ по карточке броска) ── */
 .wh-fate-context-menu {
   position: fixed;
-  z-index: 10000;
+  z-index: var(--z-wh-menu, 9989);
   min-width: 236px;
   overflow: hidden;
   border: 1px solid var(--rt-rim, var(--u-hi, #b69049));

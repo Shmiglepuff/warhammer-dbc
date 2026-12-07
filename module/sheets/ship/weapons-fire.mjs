@@ -6,12 +6,15 @@ import { evalTest } from "../../helpers/test.mjs";
 import { beginTargeting } from "../../combat/aim.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
-import { WTYPE_LABELS, ICO } from "./constants.mjs";
+import { WTYPE_LABELS, ICO, isNodeDown } from "./constants.mjs";
 import { resolveOfficerStat } from "./officers-drop.mjs";
 
 export const ShipWeaponsFireMixin = {
   // Диалог стрельбы (в стиле атаки персонажа).
   _showFireDialog(item) {
+    if (isNodeDown(item.system)) {
+      return ui.notifications.warn(`Орудие «${item.name}» выведено из строя (повреждено, обесточено или уничтожено).`);
+    }
     // Профиль с учётом качества узла: Good/Best.Q правят Урон, Силу, Крит и Дальность.
     const w   = effectiveWeapon(item.system);
     const der = this.actor.system.derived || {};
@@ -68,7 +71,7 @@ export const ShipWeaponsFireMixin = {
             <div class="sfd-ttl"><b>${esc(tgtTok?.name || tgt.name)}</b><small>${esc(tgt.system.shipClass || "")}</small></div>
             <div class="sfd-chips">
               <span class="${tgtVSdown ? "bad" : ""}">Щиты <b>${tgtVSdown ? "схлопнуты" : tgtVS}</b></span><span>Броня <b>${tgtArm}</b></span>
-              ${geo.dist != null ? `<span>Дист. <b>${geo.dist}${geo.unit}</b></span>` : ""}
+              ${geo.dist != null ? `<span>Дист. <b>${geo.dist}${esc(geo.unit)}</b></span>` : ""}
               ${geo.arcOk == null ? "" : `<span class="${geo.arcOk ? "good" : "bad"}">${geo.arcOk ? "В дуге" : "Вне дуги"}</span>`}
             </div>` : `<i class="wh-gi gi-targeted"></i><div class="sfd-ttl"><b>Цель не выбрана</b><small>Нажмите «Выбрать цель» — щиты, броня и дистанция подставятся.</small></div>`}
           </div>
@@ -124,9 +127,11 @@ export const ShipWeaponsFireMixin = {
           let nav = 0;
           const torpId = html.find("#sf-torp").val();
           if (torpId) { const t = this.actor.items.get(torpId); nav = Number(torpedoProfile(t?.system?.warhead, t?.system?.navSystem)?.navTR) || 0; }
+          const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
           const parts = [["BS", v("#sf-bs")], ["прицел", v("#sf-aim")], ["дальность", v("#sf-range")], ["мод.", v("#sf-mod")]];
           if (isNova) parts.push(["нова", -20]);
           if (nav) parts.push(["наведение", nav]);
+          if (penBS) parts.push(["штраф", penBS]);
           const total = parts.reduce((s2, [, x]) => s2 + x, 0);
           html.find("#sf-total").text(Math.max(0, total));
           html.find("#sf-break").text(parts.filter(([, x]) => x).map(([l, x]) => `${l} ${x > 0 && l !== "BS" ? "+" : ""}${x}`).join(" · "));
@@ -141,6 +146,9 @@ export const ShipWeaponsFireMixin = {
   /** Огонь из орудия: перекрестие + подсветка дуги/дальности на карте → клик по цели → окно стрельбы. */
   _aimAndFire(item) {
     if (!item) return;
+    if (isNodeDown(item.system)) {
+      return ui.notifications.warn(`Орудие «${item.name}» выведено из строя (повреждено, обесточено или уничтожено).`);
+    }
     const tok = this.actor.getActiveTokens?.()[0];
     if (!canvas?.ready || !tok) return this._showFireDialog(item);
     let stopOverlay = null;
@@ -182,7 +190,7 @@ export const ShipWeaponsFireMixin = {
       out.band = d <= rng / 2 ? 10 : d <= rng ? 0 : -10;
       if (d > rng * 2) { out.outOfRange = true; out.note = `Цель в ${out.dist} ПЕ — больше двойной дальности орудия (${rng * 2} ПЕ).`; }
     } else if (rng > 0) {
-      out.note = `Шкала сцены — «${units || "клетки"}», не ПЕ: полосу дальности выберите вручную (дальность орудия ${rng} ПЕ).`;
+      out.note = `Шкала сцены — «${esc(units || "клетки")}», не ПЕ: полосу дальности выберите вручную (дальность орудия ${rng} ПЕ).`;
     }
     const arc = item.system.weapon?.arc || "";
     if (arc) {
@@ -206,7 +214,10 @@ export const ShipWeaponsFireMixin = {
   },
 
   async _resolveShipAttack(item, o) {
-    const w     = item.system.weapon || {};
+    if (isNodeDown(item.system)) {
+      return ui.notifications.warn(`Орудие «${item.name}» выведено из строя.`);
+    }
+    const w     = effectiveWeapon(item.system);
     const wt    = w.wType || "macrobattery";
     const S     = Number(w.strength) || 1;
     // Торпеда (боеголовка + наведение) — переопределяет урон/крит/TP/рейтинг наведения.
@@ -277,10 +288,10 @@ export const ShipWeaponsFireMixin = {
         totalHI = dmgParts.reduce((a, b) => a + (ignoreArmour ? b : Math.max(0, b - effArmour)), 0);
       }
 
-      // Критическое попадание
+      // Критическое попадание (только если хотя бы одно попадание прошло сквозь щиты)
       let critSection = "";
       let critRollVal = 0;
-      const critHappens = (wt !== "nova" && wt !== "torpedo" && critN && deg >= critN);
+      const critHappens = hitsAfter > 0 && (wt !== "nova" && wt !== "torpedo" && critN && deg >= critN);
       if (critHappens || critByNova > 0) {
         const cr = await (new Roll("1d5")).evaluate();
         allRolls.push(cr);
@@ -332,7 +343,7 @@ export const ShipWeaponsFireMixin = {
         <div class="wh-roll-result">
           <div class="roll-header">${ICO.torp} ${esc(item.name)} — Стрельба</div>
           <div class="roll-threshold">${subline}</div>
-          <div class="roll-threshold">BS ${o.bs}${o.aim ? ` +${o.aim} приц.` : ""}${o.range ? ` ${o.range > 0 ? "+" : ""}${o.range} дальн.` : ""}${o.mod ? ` ${o.mod > 0 ? "+" : ""}${o.mod}` : ""}${novaPenalty ? ` ${novaPenalty} нова` : ""} → Порог <b>${threshold}</b></div>
+          <div class="roll-threshold">BS ${o.bs}${o.aim ? ` ${o.aim > 0 ? "+" : ""}${o.aim} приц.` : ""}${o.range ? ` ${o.range > 0 ? "+" : ""}${o.range} дальн.` : ""}${o.mod ? ` ${o.mod > 0 ? "+" : ""}${o.mod}` : ""}${novaPenalty ? ` ${novaPenalty} нова` : ""}${navTR ? ` ${navTR > 0 ? "+" : ""}${navTR} навед.` : ""}${penBS ? ` ${penBS > 0 ? "+" : ""}${penBS} штраф` : ""} → Порог <b>${threshold}</b></div>
           <div class="roll-dice">${ICO.dice} 1d100: <b>${rv}</b></div>
           ${body}
         </div>`,
@@ -348,18 +359,19 @@ export const ShipWeaponsFireMixin = {
   // ── Залп макробатарей (объединённый огонь) ──────────────────────────────────
   _showSalvoDialog() {
     const macros = this.actor.items.filter(i => i.type === "component" && i.system.kind === "weapon"
-      && i.system.weapon?.wType === "macrobattery" && !i.system.damaged);
-    if (macros.length < 2) return ui.notifications.info("Для залпа нужно ≥ 2 неповреждённых макробатарей.");
+      && i.system.weapon?.wType === "macrobattery" && !isNodeDown(i.system));
+    if (macros.length < 2) return ui.notifications.info("Для залпа нужно ≥ 2 исправных макробатарей.");
     const { value: gunBS, name: gunName } = resolveOfficerStat(
       this.actor, /канонир/i, "bs", { fallback: 35, preferRe: /мастер/i }
     );
     const aimer = this.actor.system.derived?.aimer || 0;
+    const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
     const tTok = this._orderTarget(); const tgtA = tTok ? (tTok.actor ?? tTok.document?.actor) : null;
     const tgtVS  = tgtA && !tgtA.system.voidShieldsDown ? (Number(tgtA.system.derived?.chars?.voidShields) || 0) : 0;
     const tgtArm = tgtA ? (Number(tgtA.system.derived?.chars?.armour) || 0) : 0;
     const ARC = { prow: "Нос", dorsal: "Хребет", port: "ЛБ", star: "ПБ", keel: "Киль" };
     const list = macros.map(m => {
-      const w = m.system.weapon || {};
+      const w = effectiveWeapon(m.system);
       const own = (m.system.shipProps || []).filter(p => p.key === "aimer").reduce((a, p) => a + (Number(p.rating) || 0), 0);
       return `<label class="sfd-pick"><input type="checkbox" class="salvo-w" value="${m.id}" checked/><span><b>${esc(m.name)}</b><small>${ARC[w.arc] || "—"} · S${w.strength || 0} · ${esc(w.damage || "—")} · крит ${w.crit || 0}${own ? ` · приц +${own}` : ""}</small></span></label>`;
     }).join("");
@@ -371,7 +383,7 @@ export const ShipWeaponsFireMixin = {
         + this._odField("sv-bs", "BS канонира", gunBS, { note: gunName }) + this._odField("sv-aim", "Прицел (Aimer)", aimer)
         + this._odField("sv-range", "Дальность", 0, { wide: true, options: [[10, "Ближе ½ дальности (+10)"], [0, "В пределах дальности (0)", true], [-10, "Дальше дальности (−10)"]] })
         + this._odField("sv-mod", "Доп. модификатор", 0) + this._odField("sv-vs", "Щиты цели", tgtVS, { min: 0 }) + this._odField("sv-arm", "Броня цели", tgtArm, { min: 0 }),
-      total: v => ({ total: v("#sv-bs") + v("#sv-aim") + v("#sv-range") + v("#sv-mod"), parts: [["BS", v("#sv-bs")], ["прицел", v("#sv-aim")], ["дальность", v("#sv-range")], ["мод.", v("#sv-mod")]], extra: "у каждой батареи + свой прицел" }),
+      total: v => ({ total: v("#sv-bs") + v("#sv-aim") + v("#sv-range") + v("#sv-mod") + penBS, parts: [["BS", v("#sv-bs")], ["прицел", v("#sv-aim")], ["дальность", v("#sv-range")], ["мод.", v("#sv-mod")], ...(penBS ? [["штраф", penBS]] : [])], extra: "у каждой батареи + свой прицел" }),
       totalLabel: "Порог на батарею",
       rules: "Макробатареи бьют одну цель: попадания и урон складываются, щиты гасят слабейшие попадания, броня вычитается из суммы, крит — один на весь залп.",
       fireLabel: "Залп!", fireIcon: "fa-burst", reopen: () => this._showSalvoDialog(),
@@ -390,16 +402,22 @@ export const ShipWeaponsFireMixin = {
   async _resolveSalvo(ids, o) {
     const rollMode = chatMode();
     const allRolls = [];
+    const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
+    const halfS = !!this.actor.system.derived?.penalties?.strengthHalved;
     const cleanDmg = (raw) => { const m = String(raw || "").match(/\(?\d*\s*d\s*\d+\s*(?:[+\-]\s*\d+)?\)?\s*(?:[*x×]\s*\d+)?/i); return (m ? m[0] : raw || "1d10").replace(/\s+/g, "").replace(/[x×]/i, "*") || "1d10"; };
     const hits = []; let critEligible = false; const lines = [];
     for (const id of ids) {
-      const it = this.actor.items.get(id); if (!it) continue;
-      const w = it.system.weapon || {}; const S = Number(w.strength) || 1; const critN = Number(w.crit) || 0;
+      const it = this.actor.items.get(id); if (!it || isNodeDown(it.system)) continue;
+      const w = effectiveWeapon(it.system);
+      const rawS = Number(w.strength) || 1;
+      const S = halfS ? Math.max(1, Math.floor(rawS / 2)) : rawS;
+      const critN = Number(w.crit) || 0;
       const own = (it.system.shipProps || []).filter(p => p.key === "aimer").reduce((a, p) => a + (Number(p.rating) || 0), 0);
-      const thr = o.bs + o.aim + o.range + o.mod + own;
+      const thr = o.bs + o.aim + o.range + o.mod + own + penBS;
       const roll = await new Roll("1d100").evaluate(); allRolls.push(roll);
-      if (roll.total > thr) { lines.push(`<div class="roll-threshold" style="font-size:0.82em;opacity:.8;">${esc(it.name)}: ${roll.total} > ${thr} — промах</div>`); continue; }
-      const deg = Math.floor((thr - roll.total) / 10) + 1;
+      const test = evalTest(roll.total, thr);
+      if (!test.success) { lines.push(`<div class="roll-threshold" style="font-size:0.82em;opacity:.8;">${esc(it.name)}: ${roll.total} vs ${thr} — промах</div>`); continue; }
+      const deg = test.deg;
       const wHits = Math.min(deg, S);
       if (critN && deg >= critN) critEligible = true;
       const dmgF = cleanDmg(w.damage); const wDmgs = [];
@@ -412,7 +430,8 @@ export const ShipWeaponsFireMixin = {
     const sumDmg = passed.reduce((a, b) => a + b, 0);
     let totalHI = Math.max(0, sumDmg - o.armour);
     let critSection = "";
-    if (critEligible) {
+    const doCrit = critEligible && passed.length > 0;
+    if (doCrit) {
       const cr = await new Roll("1d5").evaluate(); allRolls.push(cr);
       const ce = getShipCrit(cr.total);
       if (totalHI === 0) totalHI = 1;
@@ -424,12 +443,12 @@ export const ShipWeaponsFireMixin = {
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `<div class="wh-roll-result">
         <div class="roll-header">${ICO.crit} Залп макробатарей — ${esc(this.actor.name)}${o.tgt ? ` → ${esc(o.tgt.name)}` : ""}</div>
-        <div class="roll-threshold">BS ${o.bs}${o.aim ? ` +${o.aim} приц.` : ""}${o.range ? ` ${o.range > 0 ? "+" : ""}${o.range} дальн.` : ""}${o.mod ? ` ${o.mod > 0 ? "+" : ""}${o.mod}` : ""}</div>
+        <div class="roll-threshold">BS ${o.bs}${o.aim ? ` ${o.aim > 0 ? "+" : ""}${o.aim} приц.` : ""}${o.range ? ` ${o.range > 0 ? "+" : ""}${o.range} дальн.` : ""}${o.mod ? ` ${o.mod > 0 ? "+" : ""}${o.mod}` : ""}${penBS ? ` ${penBS > 0 ? "+" : ""}${penBS} штраф` : ""}</div>
         ${lines.join("")}
         <div class="roll-threshold">Всего попаданий: <b>${hits.length}</b>${shieldsUsed ? ` ${ICO.shield} −щиты ${shieldsUsed} = <b>${passed.length}</b>` : ""} · броня −${o.armour}</div>
         <div class="roll-damage-section">
           <div class="roll-damage-label">${ICO.dmg} Урон Прочности: <b>${totalHI}</b></div>
-          ${(totalHI > 0 || critEligible) ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}">${ICO.dmg} Применить ${totalHI} → отмеченной цели</button>` : ""}
+          ${(totalHI > 0 || doCrit) ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}">${ICO.dmg} Применить ${totalHI} → отмеченной цели</button>` : ""}
         </div>
         ${critSection}${vsNote}
       </div>`,

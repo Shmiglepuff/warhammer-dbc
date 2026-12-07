@@ -1,11 +1,15 @@
 // module/automation/combat/chat-actions/counter-attack.mjs
-// Контратака (−20) после успешного Парирования с полным расчётом модов, свойств и Реакции.
+// Контратака (−10, 1/Раунд, без траты Реакции) после успешного Парирования.
 
 import {
   NS,
+  MODULE_ID,
   esc,
   formatSigned,
   getFlag,
+  setFlag,
+  unsetFlag,
+  getAutoFlag,
   actorItems,
   hasItemBySlugOrPattern,
   evaluateDice,
@@ -21,12 +25,56 @@ import {
 import { evalD100Test } from "../turn-automation.mjs";
 import { degWord, failWord, unnaturalForChar, critFailThreshold } from "./card-parser.mjs";
 
+const FLAG_COUNTER_USED = "counterAttackUsed";
+
 const QUALITY_MELEE_MOD = Object.freeze({
   poor: -10,
   common: 0,
   good: 5,
   best: 10
 });
+
+function canWriteActor(actor) {
+  if (!actor) return false;
+  if (Boolean(globalThis.game?.user?.isGM)) return true;
+  if (actor.isOwner === true) return true;
+  if (actor.isOwner === false) return false;
+  return !globalThis.game?.user;
+}
+
+function resolveCounterContext(opts = {}) {
+  const combat = globalThis.game?.combat;
+  return {
+    round: opts.round !== undefined ? opts.round : (combat?.started ? combat.round : null),
+    combatId: opts.combatId !== undefined ? opts.combatId : (combat?.started ? (combat.id || null) : null),
+    messageId: opts.messageId !== undefined ? opts.messageId : null
+  };
+}
+
+/** Проверить, доступна ли Контратака (лимит 1/Раунд по правилам DoomBC). */
+export function isCounterAttackAvailable(actor, opts = {}) {
+  if (!actor) return false;
+  const used = getAutoFlag(actor, FLAG_COUNTER_USED);
+  if (!used || typeof used !== "object") return true;
+  const ctx = resolveCounterContext(opts);
+  if (ctx.round != null && used.round != null) {
+    if (ctx.combatId && used.combatId && ctx.combatId !== used.combatId) return true;
+    return used.round !== ctx.round;
+  }
+  if (ctx.round != null && used.round == null) return true;
+  if (ctx.round == null && used.round != null) return true;
+  if (ctx.round == null && ctx.messageId != null && used.messageId != null) {
+    return used.messageId !== ctx.messageId;
+  }
+  if (ctx.round == null && ctx.messageId != null && used.messageId == null) return true;
+  return false;
+}
+
+/** Сбросить трекер использованной Контратаки. */
+export async function resetCounterAttackUsage(actor) {
+  if (!actor || !canWriteActor(actor)) return;
+  await unsetFlag(actor, MODULE_ID, FLAG_COUNTER_USED);
+}
 
 /** Проверка наличия таланта Counter Attack / Контратака. */
 export function hasCounterAttack(actor) {
@@ -50,7 +98,7 @@ function localModAttackMod(actor, weapon) {
 }
 
 /**
- * Чистый расчёт порога Контратаки (свободная рукопашная атака после успешного Парирования, WS −20).
+ * Чистый расчёт порога Контратаки (базовая рукопашная атака после успешного Парирования, WS −10, 1/Раунд).
  */
 export function computeCounterAttackThreshold(actor, weapon, opts = {}) {
   const wsTotal = Number(actor?.system?.characteristics?.ws?.total ?? actor?.system?.characteristics?.ws?.value ?? 0) || 0;
@@ -67,7 +115,7 @@ export function computeCounterAttackThreshold(actor, weapon, opts = {}) {
   const blindedPen = cond.blinded ? -30 : 0;
 
   const threshold = wsTotal + atkBonus + qMod + modAttackMod + wpAttackMod
-    + stanceWsBonus + fat.penalty + pronePen + blindedPen - 20;
+    + stanceWsBonus + fat.penalty + pronePen + blindedPen - 10;
 
   return {
     wsTotal,
@@ -83,11 +131,21 @@ export function computeCounterAttackThreshold(actor, weapon, opts = {}) {
   };
 }
 
-/** Выполнить Контратаку (свободная рукопашная атака со штрафом −20) после успешного Парирования. */
+/**
+ * Выполнить Контратаку (базовая рукопашная атака со штрафом −10 после успешного Парирования).
+ * По правилам DoomBC НЕ тратит Реакцию/действия, но ограничена 1/Раунд.
+ */
 export async function performCounterAttack(actor, opts = {}) {
   if (!actor) return { ok: false, reason: "Актор не найден." };
 
-  const consumeReaction = opts.consumeReaction !== undefined ? Boolean(opts.consumeReaction) : true;
+  const enforceLimit = opts.enforceLimit !== undefined ? Boolean(opts.enforceLimit) : true;
+  if (enforceLimit && !isCounterAttackAvailable(actor, opts)) {
+    const reason = "Контратака уже использована в этом Раунде (лимит 1/Раунд).";
+    if (!opts.silent) globalThis.ui?.notifications?.warn?.(`${actor.name}: ${reason}`);
+    return { ok: false, blocked: true, reason };
+  }
+
+  const consumeReaction = opts.consumeReaction !== undefined ? Boolean(opts.consumeReaction) : false;
   let reactionResult = null;
   if (consumeReaction) {
     reactionResult = await guardAndConsumeReactionOnClick(actor, "other", {
@@ -99,11 +157,26 @@ export async function performCounterAttack(actor, opts = {}) {
     }
   }
 
+  if (enforceLimit && !opts.dryRun && canWriteActor(actor)) {
+    const ctx = resolveCounterContext(opts);
+    await setFlag(actor, MODULE_ID, FLAG_COUNTER_USED, {
+      round: ctx.round,
+      combatId: ctx.combatId,
+      messageId: ctx.messageId,
+      ts: Date.now()
+    });
+  }
+
   const items = actorItems(actor);
   const equippedMelee = items.filter(i => i.type === "weapon" && i.system?.equipped
     && (i.system?.weaponClass === "melee" || i.system?.weaponClass === "thrown"));
   const mainId = getFlag(actor, NS, "hudMainHand");
-  const weapon = opts.weapon || equippedMelee.find(w => w.id === mainId) || equippedMelee[0] || null;
+  const offId = getFlag(actor, NS, "hudOffHand");
+  const weapon = opts.weapon
+    || equippedMelee.find(w => w.id === mainId)
+    || equippedMelee.find(w => w.id === offId)
+    || equippedMelee[0]
+    || null;
 
   let modAttackMod = opts.modAttackMod;
   let wpAttackMod = opts.wpAttackMod;
@@ -126,7 +199,7 @@ export async function performCounterAttack(actor, opts = {}) {
 
   if (!opts.rollFn && weapon && typeof _executeAttackRoll === "function" && typeof globalThis.Roll === "function") {
     await _executeAttackRoll(actor, weapon, "ws", calc.threshold, "free", null, {
-      attackNote: "Контратака (свободная атака после успешного Парирования, WS −20)"
+      attackNote: "Контратака (базовая атака после успешного Парирования, WS −10, 1/Раунд, без траты Реакции)"
     });
     return { ok: true, usedSystem: true, threshold: calc.threshold, calc, reaction: reactionResult };
   }
@@ -146,10 +219,10 @@ export async function performCounterAttack(actor, opts = {}) {
 
     await postChatCard({
       actor,
-      title: `⚔ Контратака (−20) — ${actor.name}`,
+      title: `⚔ Контратака (−10) — ${actor.name}`,
       subtitle: weapon ? `Оружие: ${esc(weapon.name)}` : "Безоружная контратака",
       lines: [
-        `WS ${esc(calc.wsTotal)} − 20${modBits.length ? ` (${esc(modBits.join(", "))})` : ""} → Порог: <b>${esc(calc.threshold)}</b>`,
+        `WS ${esc(calc.wsTotal)} − 10${modBits.length ? ` (${esc(modBits.join(", "))})` : ""} → Порог: <b>${esc(calc.threshold)}</b>`,
         `Бросок: <b>${esc(dice.total)}</b> — ${test.success
           ? `<span class="roll-success">Попадание (${esc(test.deg)} ${esc(degWord(test.deg))})</span>`
           : `<span class="roll-failure">Промах (${esc(test.deg)} ${esc(failWord(test.deg))})</span>`}`

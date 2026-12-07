@@ -393,7 +393,7 @@ export function prepareVehicleData(actor, system = actor.system) {
     const txt = typeof s === "string" ? s : String(s?.label || s?.name || s?.key || "");
     if (/Критическ.*Поврежд/i.test(txt)) damagePenalty -= 20;
     else if (/Тяж[её]л.*Поврежд/i.test(txt)) damagePenalty -= 10;
-    if (/^Пожар\b|\bПожар(?!отуш)/i.test(txt) && !/Последствия Пожара/i.test(txt)) { onFire = true; damagePenalty -= 20; }
+    if (/(?:^|[^а-яёa-z0-9_])Пожар(?!отуш)/i.test(txt) && !/Последствия Пожара/i.test(txt)) { onFire = true; damagePenalty -= 20; }
     else if (/Последствия Пожара/i.test(txt)) damagePenalty -= 10;
     if (/Прицельн.*Уничтож/i.test(txt)) firePenalty -= 20;
     if (/Ходовая.*(Сломан|Уничтож)/i.test(txt)) tracksBroken = true;

@@ -1,7 +1,9 @@
 // tools/import-catalog.mjs
 // Генератор каталожных оверлеев warhammer-dbc/module/constants/catalog/{item-patches,new-items,vehicle-patches}.mjs
-// из внешнего каталога warhammer-dbc-items-catalog/index.mjs и сверенных машин.
-// Запуск из корня warhammer-dbc/: node tools/import-catalog.mjs
+// из внешнего каталога <source>/index.mjs и (опционально) сверенных машин.
+// Использование:
+//   node tools/import-catalog.mjs --source <dir> [--vehicles <json>]
+//   WH_CATALOG_DIR=<dir> node tools/import-catalog.mjs
 
 globalThis.__DBC_RAW_CONSTANTS__ = true;
 
@@ -11,9 +13,68 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const CATALOG_DIR = path.resolve(ROOT, "..", "warhammer-dbc-items-catalog");
 const OUT_DIR = path.join(ROOT, "module", "constants", "catalog");
-const FALLBACK_VEHICLES_JSON = "C:/Users/User/.gemini/antigravity/brain/335896fe-1b84-4ba7-af84-4a52df44e417/scratch/item_audit/reconciled_aeldari_vehicles.json";
+
+function printUsage(stream = process.stdout) {
+  stream.write(
+    [
+      "Usage: node tools/import-catalog.mjs --source <catalog-dir> [--vehicles <vehicles.json>]",
+      "",
+      "Options:",
+      "  --source <dir>      Path to external items catalog directory containing index.mjs",
+      "                      (or set environment variable WH_CATALOG_DIR)",
+      "  --vehicles <file>   Optional JSON file with reconciled vehicles (or WH_VEHICLES_JSON)",
+      "  -h, --help          Show this help message"
+    ].join("\n") + "\n"
+  );
+}
+
+function parseArgs(argv) {
+  const opts = {
+    source: process.env.WH_CATALOG_DIR || "",
+    vehicles: process.env.WH_VEHICLES_JSON || "",
+    help: false
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--help" || arg === "-h") {
+      opts.help = true;
+    } else if (arg === "--source" || arg === "--catalog") {
+      if (i + 1 < argv.length) opts.source = argv[++i];
+    } else if (arg.startsWith("--source=")) {
+      opts.source = arg.slice("--source=".length);
+    } else if (arg.startsWith("--catalog=")) {
+      opts.source = arg.slice("--catalog=".length);
+    } else if (arg === "--vehicles") {
+      if (i + 1 < argv.length) opts.vehicles = argv[++i];
+    } else if (arg.startsWith("--vehicles=")) {
+      opts.vehicles = arg.slice("--vehicles=".length);
+    }
+  }
+  return opts;
+}
+
+const cli = parseArgs(process.argv.slice(2));
+if (cli.help) {
+  printUsage(process.stdout);
+  process.exit(0);
+}
+
+if (!cli.source) {
+  process.stderr.write("Error: catalog source directory is required (--source <dir> or WH_CATALOG_DIR).\n\n");
+  printUsage(process.stderr);
+  process.exit(1);
+}
+
+const CATALOG_DIR = path.resolve(cli.source);
+const CATALOG_ENTRY = path.join(CATALOG_DIR, "index.mjs");
+if (!fs.existsSync(CATALOG_ENTRY)) {
+  process.stderr.write(`Error: catalog entry not found: ${CATALOG_ENTRY}\n\n`);
+  printUsage(process.stderr);
+  process.exit(1);
+}
+
+const VEHICLES_JSON = cli.vehicles ? path.resolve(cli.vehicles) : "";
 
 const { SYSTEM_DEFAULTS } = await import(pathToFileURL(path.join(ROOT, "module/data/defaults.mjs")).href);
 const { WEAPON_PROPERTIES } = await import(pathToFileURL(path.join(ROOT, "module/constants/weapon-properties.mjs")).href);
@@ -22,11 +83,11 @@ const { AMMO_CATEGORIES } = await import(pathToFileURL(path.join(ROOT, "module/c
 const { MECH_SLUGS } = await import(pathToFileURL(path.join(ROOT, "module/constants/mech-slugs.mjs")).href);
 const { CRAFT_KINDS } = await import(pathToFileURL(path.join(ROOT, "module/constants/small-craft.mjs")).href);
 
-const catalogMod = await import(pathToFileURL(path.join(CATALOG_DIR, "index.mjs")).href);
+const catalogMod = await import(pathToFileURL(CATALOG_ENTRY).href);
 const ALL_ITEMS = catalogMod.ALL_ITEMS || [];
 let ALL_VEHICLES = catalogMod.ALL_VEHICLES || [];
-if (!ALL_VEHICLES.length && fs.existsSync(FALLBACK_VEHICLES_JSON)) {
-  ALL_VEHICLES = JSON.parse(fs.readFileSync(FALLBACK_VEHICLES_JSON, "utf8"))
+if (!ALL_VEHICLES.length && VEHICLES_JSON && fs.existsSync(VEHICLES_JSON)) {
+  ALL_VEHICLES = JSON.parse(fs.readFileSync(VEHICLES_JSON, "utf8"))
     .map(v => ({ ...v, _book: "aeldari-tech" }));
 }
 
@@ -203,13 +264,8 @@ function buildSmallCraftDescription(item, book) {
 }
 
 function isBrokenComponentDesc(item) {
-  const s = item.system || {};
-  const d = String(s.description || "");
-  if (!/^Корабельный узел из книги/.test(d)) return false;
-  if (/Редкость \(R\): 0\b/.test(d) && (Number(s.rarity) || 0) !== 0) return true;
-  if (/все корпуса/i.test(d) && s.hulls && !/^все$/i.test(String(s.hulls).trim())) return true;
-  if (s.weapon && (Number(s.weapon.strength) > 0 || s.weapon.damage) && !/Урон:/i.test(d)) return true;
-  return true; // пересобрать все синтезированные описания компонентов чисто и единообразно
+  // Пересобираем все синтезированные описания корабельных узлов чисто и единообразно.
+  return /^Корабельный узел из книги/.test(String(item?.system?.description || ""));
 }
 
 function buildComponentDescription(item) {

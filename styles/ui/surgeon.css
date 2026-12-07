@@ -33,7 +33,6 @@
     var(--c-041109);
   box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.6);
 }
-.wh-surgeon .wh-surg-figure .body-photo { max-width: 320px; }
 
 /* Карточка системы-слота */
 .wh-surgeon .wh-surg-slot {

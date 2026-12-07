@@ -6,11 +6,11 @@ import {
   MODULE_ID,
   getFlag,
   getAutoFlag,
-  isActiveGM
+  isActiveGM,
+  unescapeHtmlEntities
 } from "../../core/utils.mjs";
 import {
   getDamageSnapshots,
-  popDamageSnapshot,
   undoDamageFromSnapshot,
   claimRecentSnapshotByName
 } from "../ablative-undo.mjs";
@@ -23,7 +23,7 @@ import {
 import { detectRerollCandidates, executeTalentReroll } from "./rerolls.mjs";
 import { rollDenyTheWitch } from "./psy-defense.mjs";
 import { resolveFearTest } from "./fear.mjs";
-import { hasCounterAttack, performCounterAttack } from "./counter-attack.mjs";
+import { hasCounterAttack, isCounterAttackAvailable, performCounterAttack } from "./counter-attack.mjs";
 
 const FLAG_UNDO_REF = "undoRef";
 
@@ -119,7 +119,7 @@ export function registerChatActions() {
     if (!content || /wh-apply-dmg-btn/i.test(content)) return;
     const headerMatch = content.match(/<div\s+class="roll-header"[^>]*>[\s\S]*?Урон\s*(?:→|->|&rarr;)\s*([^<]+)/i)
       || content.match(/Урон\s*(?:→|->|&rarr;)\s*([^<\n]+)/i);
-    const targetName = headerMatch?.[1]?.trim();
+    const targetName = unescapeHtmlEntities(headerMatch?.[1] || "").trim();
     if (!targetName) return;
 
     const claimed = claimRecentSnapshotByName(targetName, 15000);
@@ -169,35 +169,36 @@ export function registerChatActions() {
         undoBtn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           undoBtn.disabled = true;
-          const popped = await popDamageSnapshot(targetActor, exactSnap.id);
-          if (!popped) {
-            undoBtn.textContent = "Снимок уже использован";
+          const res = await undoDamageFromSnapshot(targetActor, exactSnap.id);
+          if (!res?.ok) {
+            undoBtn.textContent = res?.reason === "already-used" ? "Снимок уже использован" : "Нет прав / ошибка отката";
             return;
           }
-          await undoDamageFromSnapshot(targetActor, popped);
           undoBtn.textContent = "✓ Урон откачен";
         });
         buttons.push(undoBtn);
       }
     }
 
-    // ── B. Кнопка «⚔ Контратака (−20)» на успешном Парировании ──────────────
+    // ── B. Кнопка «⚔ Контратака (−10)» на успешном Парировании ──────────────
     const isParryCard = /Парирование/i.test(headerText);
     const parrySuccess = isParryCard && Boolean(card.querySelector(".roll-outcome .roll-success"));
     if (parrySuccess) {
-      const parryName = headerText.replace(/^.*Парирование\s*[—–-]\s*/i, "").trim();
+      const parryName = unescapeHtmlEntities(headerText.replace(/^.*Парирование\s*[—–-]\s*/i, "")).trim();
       const parryActor = findActorFromMessage(message, parryName);
-      if (parryActor && hasCounterAttack(parryActor) && (isGM || parryActor.isOwner)) {
+      const msgId = message?.id || null;
+      if (parryActor && hasCounterAttack(parryActor) && (isGM || parryActor.isOwner)
+        && isCounterAttackAvailable(parryActor, { messageId: msgId })) {
         const cntrBtn = document.createElement("button");
         cntrBtn.type = "button";
         cntrBtn.className = "wda-btn wda-counter-attack-btn";
-        cntrBtn.textContent = "⚔ Контратака (−20)";
+        cntrBtn.textContent = "⚔ Контратака (−10)";
         cntrBtn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           cntrBtn.disabled = true;
-          const res = await performCounterAttack(parryActor);
+          const res = await performCounterAttack(parryActor, { messageId: msgId });
           if (res?.blocked) {
-            cntrBtn.disabled = false;
+            cntrBtn.textContent = "Лимит 1/Раунд исчерпан";
             return;
           }
           cntrBtn.textContent = "✓ Контратака выполнена";
@@ -270,15 +271,25 @@ export function registerChatActions() {
         rrBtn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           rrBtn.disabled = true;
-          const charKey = atkFlag?.charKey || (cardKind === "bleeding" ? "t" : (["fear", "pinning", "morale"].includes(cardKind) ? "wp" : "ws"));
-          await executeTalentReroll(actingActor, cand, {
+          const charKey = atkFlag?.charKey || (
+            cardKind === "dodge" ? "ag"
+              : (cardKind === "bleeding" ? "t"
+                : (["fear", "pinning", "morale", "psy"].includes(cardKind) ? "wp" : "ws"))
+          );
+          const res = await executeTalentReroll(actingActor, cand, {
             cardKind,
             weapon,
             messageId: msgId,
             charKey,
+            rofMode: atkFlag?.rofMode,
+            alreadyIncremented: cardKind === "bleeding",
             threshold: parsedThr ?? (Number(actingActor.system?.characteristics?.[charKey]?.total) || 0),
             contextLabel: headerText
           });
+          if (res?.blocked) {
+            rrBtn.textContent = `Лимит исчерпан (${cand.label})`;
+            return;
+          }
           rrBtn.textContent = `✓ Переброс (${cand.label})`;
         });
         buttons.push(rrBtn);

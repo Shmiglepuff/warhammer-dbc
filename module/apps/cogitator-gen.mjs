@@ -127,7 +127,8 @@ export function generateCogitator(opts = {}) {
   const ctx = { binary: !!P.binary, scrap: !!P.scrap || !!opts.damaged, secret: opts.secret !== false };
   const title = (opts.title || `${P.label} ${hex(3)}`).toUpperCase();
   const owner = opts.owner || pick(PLACES);
-  const count = Math.max(2, Math.min(6, Number(opts.pages) || 4));
+  const maxSections = Array.isArray(P.sections) && P.sections.length ? P.sections.length : 5;
+  const count = Math.max(2, Math.min(maxSections, Number(opts.pages) || 4));
   const sectionKeys = P.sections.slice(0, count);
 
   const home = { id: rid(), name: "Главное меню" };

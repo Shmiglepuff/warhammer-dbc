@@ -586,6 +586,7 @@ export function wireSectorDrawer(el) {
     D.drag.moved = true;
     const m = D.drag.mode, t = D.drag.tgt;
     if (m === "pan") {
+      if (!svg.clientWidth) return;
       const kk = D.drag.view0.w / svg.clientWidth;
       setView({ x: D.drag.view0.x - dx * kk, y: D.drag.view0.y - dy * kk, w: D.drag.view0.w }, false);
     } else if (m === "sys") {
@@ -597,6 +598,7 @@ export function wireSectorDrawer(el) {
       const g = svg.querySelector(`.sx-label[data-id="${t.id}"]`);
       g?.setAttribute("x", p[0]); g?.setAttribute("y", p[1]);
     } else if (m === "vtx") {
+      if (!D.editShape) return;
       const c = svg.querySelectorAll(".sx-vtx")[t.i];
       c?.setAttribute("cx", p[0]); c?.setAttribute("cy", p[1]);
       const shp = svg.querySelector(`[data-k="${D.editShape.kind}"][data-id="${D.editShape.id}"]`);
@@ -625,7 +627,7 @@ export function wireSectorDrawer(el) {
       const A = atlas();
       if (drag.mode === "sys") { A.pos[t.id] = [Math.round(p[0]), Math.round(p[1])]; await saveAtlas(A); await assignRegions(A, t.id); }
       else if (drag.mode === "label") { const l = A.labels.find(x => x.id === t.id); if (l) { l.x = Math.round(p[0]); l.y = Math.round(p[1]); await saveAtlas(A); } }
-      else if (drag.mode === "vtx") {
+      else if (drag.mode === "vtx" && D.editShape) {
         const shp = findShape(A, D.editShape.kind, D.editShape.id);
         if (shp) { shp.poly[t.i] = [Math.round(p[0]), Math.round(p[1])]; await saveAtlas(A); if (D.editShape.kind === "subsector") await assignRegions(A); }
       }
@@ -654,7 +656,7 @@ export function wireSectorDrawer(el) {
   });
 
   document.addEventListener("keydown", ev => {
-    if (!D.open || ev.target.closest?.("input, textarea, select")) return;
+    if (!D.open || ev.target?.isContentEditable || ev.target?.closest?.("input, textarea, select, [contenteditable]")) return;
     if (!editing() && ev.key === "Escape") {
       if (D.ruler) { D.ruler = false; D.rulerFrom = null; D.rulerTo = null; CB.refresh(); ev.stopPropagation(); }
       else if (D.course) { D.course = null; CB.refresh(); ev.stopPropagation(); }

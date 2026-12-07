@@ -8,6 +8,8 @@
 //  game.warhammerDBC.organizeLibraries(), и сам после каждой заливки библиотек.
 //  Идемпотентно: запись, уже лежащая в папке своей книги, не трогается.
 // ════════════════════════════════════════════════════════════════════════════
+import { withUnlockedPack } from "./runner.mjs";
+
 const NS = "warhammer-dbc";
 /** Максимальная глубина папок в компендиуме Foundry: CONST.FOLDER_MAX_DEPTH - 1 (в v13/v14 = 3). */
 function packMaxDepth(pack) {
@@ -251,67 +253,75 @@ export async function organizePack(pack, sets) {
   // Один источник на пак — уровень книги не нужен; только чистка пустых папок.
   if (books.size < 2) return { moved: 0, cleaned: await cleanEmpty(pack, docs) };
 
-  if (pack.locked) await pack.configure({ locked: false });
-  // Папки книг: корбук первым, остальные по порядку ORDER.
-  const bookFolder = {};
-  for (const key of ORDER.filter(k => books.has(k))) {
-    const name = BOOKS[key];
-    let f = folders().find(x => !x.folder && x.name === name);
-    if (!f) [f] = await Folder.createDocuments([{ name, type: pack.documentName, sorting: "a", sort: ORDER.indexOf(key) * 1000 }], { pack: pack.collection });
-    else if (f.sorting !== "a" || f.sort !== ORDER.indexOf(key) * 1000) await f.update({ sorting: "a", sort: ORDER.indexOf(key) * 1000 });
-    bookFolder[key] = f.id;
-  }
-  map = byId();
-  const pathCache = new Map();
-  const ensurePath = async (bookKey, segs) => {
-    let parent = bookFolder[bookKey], key = bookKey;
-    for (const name of segs) {
-      key += `/${name}`;
-      if (pathCache.has(key)) { parent = pathCache.get(key); continue; }
-      let f = folders().find(x => x.name === name && (x.folder?.id ?? x.folder) === parent);
-      if (!f) [f] = await Folder.createDocuments([{ name, type: pack.documentName, folder: parent, sorting: "a" }], { pack: pack.collection });
-      pathCache.set(key, f.id); parent = f.id;
+  return await withUnlockedPack(pack, async () => {
+    // Папки книг: корбук первым, остальные по порядку ORDER.
+    const bookFolder = {};
+    for (const key of ORDER.filter(k => books.has(k))) {
+      const name = BOOKS[key];
+      let f = folders().find(x => !x.folder && x.name === name);
+      if (!f) [f] = await Folder.createDocuments([{ name, type: pack.documentName, sorting: "a", sort: ORDER.indexOf(key) * 1000 }], { pack: pack.collection });
+      else if (f.sorting !== "a" || f.sort !== ORDER.indexOf(key) * 1000) await f.update({ sorting: "a", sort: ORDER.indexOf(key) * 1000 });
+      bookFolder[key] = f.id;
     }
-    return parent;
-  };
+    map = byId();
+    const pathCache = new Map();
+    const ensurePath = async (bookKey, segs) => {
+      let parent = bookFolder[bookKey], key = bookKey;
+      for (const name of segs) {
+        key += `/${name}`;
+        if (pathCache.has(key)) { parent = pathCache.get(key); continue; }
+        let f = folders().find(x => x.name === name && (x.folder?.id ?? x.folder) === parent);
+        if (!f) [f] = await Folder.createDocuments([{ name, type: pack.documentName, folder: parent, sorting: "a" }], { pack: pack.collection });
+        pathCache.set(key, f.id); parent = f.id;
+      }
+      return parent;
+    };
 
-  const maxDepth = packMaxDepth(pack);
-  const updates = [];
-  for (const e of entries) {
-    const bookName = BOOKS[e.book];
-    const hasRedundantBookRoot = e.names.length > 1 && BOOK_ROOTS[e.book]?.test(e.names[1]);
-    if (e.names[0] === bookName && e.names.length <= maxDepth && !hasRedundantBookRoot) continue; // уже на месте и в пределах глубины Foundry
-    let segs = [...e.names];
-    while (segs.length && (BOOK_ROOTS[e.book]?.test(segs[0]) || BOOK_NAMES.has(segs[0]))) segs.shift();
-    // Глубина компендиума Foundry ограничена pack.maxFolderDepth (= 3): книга + не больше maxDepth−1 уровней, хвост склеивается.
-    if (segs.length > maxDepth - 1) segs = [...segs.slice(0, maxDepth - 2), segs.slice(maxDepth - 2).join(" · ")];
-    const target = await ensurePath(e.book, segs);
-    if (target !== (e.d.folder?.id ?? null)) updates.push({ _id: e.d.id, folder: target });
-  }
-  if (updates.length) {
-    const cls = pack.documentClass;
-    for (let i = 0; i < updates.length; i += 200) await cls.updateDocuments(updates.slice(i, i + 200), { pack: pack.collection });
-  }
-  const cleaned = await cleanEmpty(pack, updates.length ? null : docs);
-  // Подпапки — по алфавиту.
-  const fix = folders().filter(f => f.folder && f.sorting !== "a").map(f => ({ _id: f.id, sorting: "a" }));
-  if (fix.length) await Folder.updateDocuments(fix, { pack: pack.collection });
-  return { moved: updates.length, cleaned };
+    const maxDepth = packMaxDepth(pack);
+    const updates = [];
+    for (const e of entries) {
+      const bookName = BOOKS[e.book];
+      const hasRedundantBookRoot = e.names.length > 1 && BOOK_ROOTS[e.book]?.test(e.names[1]);
+      if (e.names[0] === bookName && e.names.length <= maxDepth && !hasRedundantBookRoot) continue; // уже на месте и в пределах глубины Foundry
+      let segs = [...e.names];
+      while (segs.length && (BOOK_ROOTS[e.book]?.test(segs[0]) || BOOK_NAMES.has(segs[0]))) segs.shift();
+      // Глубина компендиума Foundry ограничена pack.maxFolderDepth (= 3): книга + не больше maxDepth−1 уровней, хвост склеивается.
+      if (segs.length > maxDepth - 1) segs = [...segs.slice(0, maxDepth - 2), segs.slice(maxDepth - 2).join(" · ")];
+      const target = await ensurePath(e.book, segs);
+      if (target !== (e.d.folder?.id ?? null)) updates.push({ _id: e.d.id, folder: target });
+    }
+    if (updates.length) {
+      const cls = pack.documentClass;
+      for (let i = 0; i < updates.length; i += 200) await cls.updateDocuments(updates.slice(i, i + 200), { pack: pack.collection });
+    }
+    const cleaned = await cleanEmpty(pack, updates.length ? null : docs);
+    // Подпапки — по алфавиту.
+    const fix = folders().filter(f => f.folder && f.sorting !== "a").map(f => ({ _id: f.id, sorting: "a" }));
+    if (fix.length) await Folder.updateDocuments(fix, { pack: pack.collection });
+    return { moved: updates.length, cleaned };
+  });
 }
 
 /** Удалить пустые папки (снизу вверх). На первом проходе переиспользуем уже загруженные docs. */
 async function cleanEmpty(pack, initialDocs = null) {
   let removed = 0;
-  for (let pass = 0; pass < 6; pass++) {
+  const findEmpty = async (pass) => {
     const docs = (pass === 0 && initialDocs) ? initialDocs : await pack.getDocuments();
     const used = new Set(docs.map(d => d.folder?.id).filter(Boolean));
     const fl = pack.folders.contents;
     const hasChild = new Set(fl.map(f => f.folder?.id ?? f.folder).filter(Boolean));
-    const empty = fl.filter(f => !used.has(f.id) && !hasChild.has(f.id));
-    if (!empty.length) break;
-    if (pack.locked) await pack.configure({ locked: false });
-    await Folder.deleteDocuments(empty.map(f => f.id), { pack: pack.collection });
-    removed += empty.length;
-  }
+    return fl.filter(f => !used.has(f.id) && !hasChild.has(f.id));
+  };
+  const firstEmpty = await findEmpty(0);
+  if (!firstEmpty.length) return 0;
+  await withUnlockedPack(pack, async () => {
+    let empty = firstEmpty;
+    for (let pass = 0; pass < 6; pass++) {
+      if (pass > 0) empty = await findEmpty(pass);
+      if (!empty.length) break;
+      await Folder.deleteDocuments(empty.map(f => f.id), { pack: pack.collection });
+      removed += empty.length;
+    }
+  });
   return removed;
 }

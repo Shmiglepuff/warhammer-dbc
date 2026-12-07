@@ -147,8 +147,9 @@ function splitTop(s) {
 export function skillFromEnglish(str) {
   const s = norm(str);
   if (EN_FLAT[s]) return { skill: EN_FLAT[s] };
+  const raw = String(str ?? "");
   const m = s.match(/^([a-z .\-]+?)\s*\((.+)\)$/);
-  if (m && EN_GROUP[m[1].trim()]) return { group: EN_GROUP[m[1].trim()], spec: String(str).slice(String(str).indexOf("(") + 1, -1).trim() };
+  if (m && EN_GROUP[m[1].trim()]) return { group: EN_GROUP[m[1].trim()], spec: raw.slice(raw.indexOf("(") + 1, raw.lastIndexOf(")")).trim() };
   if (EN_GROUP[s]) return { group: EN_GROUP[s], spec: "" };
   return null;
 }
@@ -190,8 +191,8 @@ export function gradeFacts(desc) {
       : /раз в (бой|раунд|сцену|ход|битву|день|сессию)|за (полудействие|полное действие|свободное действие|реакцию)|может пройти тест/i.test(s) ? "active"
       : /получает (навык|талант|трейт|фокус|Unnatural|бонус|свойство)/i.test(s) ? "grant" : "passive";
     const html = esc(s)
-      .replace(/([+−\-–]\s?\d+(?:\s?×\s?[A-Za-zА-Яа-я.]+)?|×\s?\d+|\d+d\d+(?:\s?[+−-]\s?\d+)?|\b\d+\s?(?:метр\w*|час\w*|ход\w*|раунд\w*))/g, `<b class="n">$1</b>`)
-      .replace(/(?<![A-Za-zА-Яа-яЁё.])([A-Z][a-z][A-Za-z'\-]*(?:\s(?:of|and|the)?\s?[A-Z][A-Za-z'\-]+)*(?:\s?\([^)]*\))?)/g, `<em>$1</em>`);
+      .replace(/([+−\-–]\s?\d+(?:\s?×\s?[A-Za-zА-Яа-я.]+)?|×\s?\d+|\d+d\d+(?:\s?[+−-]\s?\d+)?|\b\d+\s?(?:метр[А-Яа-яЁё]*|час[А-Яа-яЁё]*|ход[А-Яа-яЁё]*|раунд[А-Яа-яЁё]*))/g, `<b class="n">$1</b>`)
+      .replace(/(?<![A-Za-zА-Яа-яЁё.])([A-Z][a-z](?:[A-Za-z'’\-]|&#39;)*(?:\s(?:of|and|the)?\s?[A-Z](?:[A-Za-z'’\-]|&#39;)+)*(?:\s?\([^)]*\))?)/g, `<em>$1</em>`);
     return { html, kind };
   });
   return { skills, talents, traits, unnatural, items };

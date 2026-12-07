@@ -89,8 +89,9 @@ const ARMOR_PARTS = [
 
 /* ── Чей персонаж на панели ────────────────────────────────────────────── */
 
-// Панель обслуживает и персонажей, и корабли: у корабля своя раскладка.
-const HUD_TYPES = ["character", "ship", "vehicle"];
+// Панель обслуживает и персонажей (включая демонов и Демон-Принцев), и корабли/технику.
+const CHAR_TYPES = new Set(["character", "daemon", "demonPrince"]);
+const HUD_TYPES = ["character", "daemon", "demonPrince", "ship", "vehicle"];
 
 export function hudActor() {
   if (!game.user) return null;
@@ -104,8 +105,9 @@ export function hudActor() {
   // управляет судном, оставаясь тем же персонажем.
   const t = canvas?.tokens?.controlled?.[0]?.actor;
   if ((t?.type === "ship" || t?.type === "vehicle") && t.isOwner) return t;
-  if (mine?.type === "character") return mine;
-  const own = game.actors?.filter(a => (a.type === "character" || a.type === "ship") && a.isOwner) ?? [];
+  if (CHAR_TYPES.has(mine?.type)) return mine;
+  if (CHAR_TYPES.has(t?.type) && t.isOwner) return t;
+  const own = game.actors?.filter(a => (CHAR_TYPES.has(a.type) || a.type === "ship") && a.isOwner) ?? [];
   return own.length === 1 ? own[0] : null;
 }
 
@@ -460,7 +462,7 @@ let _lastActorKey = null, _lastHtml = "", _lastRenderedKey = null;
 let _boardDown = false, _pendingAfterBoard = false;
 
 function _hudActorKey(actor) {
-  return actor ? `${actor.type}:${actor.id}` : "idle";
+  return actor ? `${actor.type}:${actor.uuid || actor.id}` : "idle";
 }
 
 /** Склеивает частые события (например, парные controlToken при клике/перетаскивании токена ГМом). */
@@ -530,7 +532,8 @@ export async function refreshHUD() {
 /* ── Клики ─────────────────────────────────────────────────────────────── */
 
 export function openSheet(actor, tab = "main") {
-  const sheet = actor.sheet;
+  const sheet = actor?.sheet;
+  if (!sheet) return;
   // ApplicationV2-листы (LegacySheetMixin): вкладка запоминается и включается при рендере.
   if (typeof sheet.activateLegacyTab === "function") {
     if (sheet.rendered) sheet.activateLegacyTab(tab);
@@ -745,7 +748,13 @@ export function initHUD() {
   document.body.classList.add("wh-hud-on");
   refreshHUD();
 
-  const mine = (a) => a?.id && a.id === hudActor()?.id;
+  const mine = (a) => {
+    const cur = hudActor();
+    if (!a || !cur) return false;
+    const aKey = a.uuid || a.id;
+    const cKey = cur.uuid || cur.id;
+    return Boolean(aKey && aKey === cKey);
+  };
   Hooks.on("updateActor", (a) => { if (mine(a)) scheduleHUD(); });
   for (const h of ["createItem", "updateItem", "deleteItem"])
     Hooks.on(h, (it) => { if (mine(it.parent)) scheduleHUD(); });

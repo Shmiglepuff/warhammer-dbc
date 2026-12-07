@@ -57,7 +57,9 @@ export function armorTrainingFits(t, s, terminator) {
   if (s.drukhari) return /друкх|drukh/.test(t);
   if (terminator && /термин|termin/.test(t)) return true;
   switch (s.armorType) {
-    case "power":    return /силов|power/.test(t);
+    case "power":
+    case "terminator":
+    case "exosuit":  return /силов|power/.test(t);
     case "carapace": return /панцир|carapace/.test(t);
     case "flak":     return /флак|flak/.test(t);
     case "simple":   return /примит|primitive/.test(t);
@@ -130,6 +132,10 @@ export function prepareCharacterData(actor, system = actor.system) {
     system.paths = Object.values(system.paths);
   }
 
+  // Вычисляем бонусы Безумия и Порчи заранее, чтобы формулы поддерживаемых психосил видели актуальные значения.
+  system.insanityBonus   = Math.floor((Number(system.insanity?.value)   || 0) / 10);
+  system.corruptionBonus = Math.floor((Number(system.corruption?.value) || 0) / 10);
+
   // ── Модификаторы от активных препаратов ────────────────────────────────
   const drugCharMods = {};
   for (const item of items) {
@@ -190,6 +196,9 @@ export function prepareCharacterData(actor, system = actor.system) {
   let psyForceFieldLabel = "";
   const psySpecialTags = new Set();
   const sustainedSelfPowers = [];
+  const corValNow = Number(system.corruption?.value) || 0;
+  const saintSuppressed = corValNow > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
+  const omenSuppressed  = corValNow > 20 || !!_getFlag(actor, "warhammer-dbc", "omenFrozen");
 
   for (const item of items) {
     const t = item.type;
@@ -205,10 +214,9 @@ export function prepareCharacterData(actor, system = actor.system) {
       !isHelmetModSuppressed(modHostArmor, item)
     );
     if (t !== "trait" && t !== "implant" && t !== "talent" && !isActivePower && !isActiveArmorMod) continue;
-    const saintSuppressed = (Number(system.corruption?.value) || 0) > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
     if (_getFlag(item, "warhammer-dbc", "saintNature") && saintSuppressed) continue;
     const omenKey = _getFlag(item, "warhammer-dbc", "loyalOmen");
-    if (omenKey && ((Number(system.corruption?.value) || 0) > 20 || !!_getFlag(actor, "warhammer-dbc", "omenFrozen"))) continue;
+    if (omenKey && omenSuppressed) continue;
     if (omenKey === "fortitude") hasFortitudeOmen = true;
     if (t === "implant" && !_getFlag(item, "warhammer-dbc", "installed")) continue;
 
@@ -242,7 +250,7 @@ export function prepareCharacterData(actor, system = actor.system) {
       }
     }
 
-    // Поддерживаемые психосилы: масштабирование по PR/Успехам через evaluatePsyEffects
+    // Поддерживаемые психосилы (проход 1): модификаторы характеристик; не-хар-к эффекты считаются в проходе 2 на финальных бонусах.
     if (t === "psychicPower") {
       if ((item.system?.effects?.targetScope || "self") === "enemies") continue;
       const preActorView = {
@@ -266,19 +274,6 @@ export function prepareCharacterData(actor, system = actor.system) {
       for (const cb of pev.charValueBonuses) {
         traitCharValueBonus[cb.stat] = (traitCharValueBonus[cb.stat] || 0) + cb.value;
       }
-      if (pev.armourAll) traitArmourAll += pev.armourAll;
-      if (pev.initMod) traitInitMod += pev.initMod;
-      if (pev.speedMod) traitSpeedMod += pev.speedMod;
-      if (pev.flyerRating > psyFlyerRating) psyFlyerRating = pev.flyerRating;
-      if (pev.woundsBonus) traitWoundsBonus += pev.woundsBonus;
-      if (pev.fearRating > traitFearRating) traitFearRating = pev.fearRating;
-      if (pev.sizeMod) traitSizeMod += pev.sizeMod;
-      if (pev.extraReactions > 0) psyExtraReactions += pev.extraReactions;
-      if (pev.forceFieldRating > psyForceFieldRating) {
-        psyForceFieldRating = pev.forceFieldRating;
-        psyForceFieldLabel = item.name || "Пси-щит";
-      }
-      for (const tag of pev.specialTags) psySpecialTags.add(tag);
       sustainedSelfPowers.push(item);
       continue;
     }
@@ -400,14 +395,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   // ── Хоумрул усиления Астартес (включается отдельно по 4 тумблерам в настройках) ─
   const hrAstartes = actorType === "character" ? getAstartesHouseruleMods(actor) : { active: false, reactions: 0, unAg: 0, init: 0, wounds: 0 };
   system.houseruleMods = hrAstartes;
-  const woundsBonusTotal = traitWoundsBonus + hrAstartes.wounds;
-  system.traitWoundsBonus = traitWoundsBonus;
   system.houseruleWoundsBonus = hrAstartes.wounds;
-  system.woundsBonusTotal = woundsBonusTotal;
-  if (system.wounds && woundsBonusTotal) {
-    const baseW = Number(actor?._source?.system?.wounds?.max ?? system.wounds.max) || 0;
-    system.wounds.max = Math.max(0, baseW + woundsBonusTotal);
-  }
 
   // ── Одержимый: авто-эффекты Проявления (DoomBC 129-132) ─────────────────
   system.possessionActive = null;
@@ -443,9 +431,14 @@ export function prepareCharacterData(actor, system = actor.system) {
     const hFlesh = hStage >= 1 && Array.isArray(system.haemonculus?.flesh) ? system.haemonculus.flesh : [];
     const hWarp  = hStage >= 4 && Array.isArray(system.haemonculus?.warp)  ? system.haemonculus.warp  : [];
     for (const e of hFlesh) {
+      if (e.key === "size") {
+        const rawSize = (e.ranks === undefined || e.ranks === null || e.ranks === "") ? 1 : Number(e.ranks);
+        const signedRk = Number.isFinite(rawSize) ? rawSize : 1;
+        traitSizeMod += Math.max(-1, Math.min(2, signedRk));
+        continue;
+      }
       const rk = Math.max(1, Number(e.ranks) || 1);
       if (e.key === "natArmour") natArmourAP = Math.max(natArmourAP, rk);
-      else if (e.key === "size") traitSizeMod += Math.max(-1, Math.min(2, rk));
       else if (e.key === "unnatural" && e.stat && e.stat !== "int") traitCharBonus[e.stat] = (traitCharBonus[e.stat] || 0) + rk;
     }
     for (const e of hWarp) {
@@ -583,10 +576,13 @@ export function prepareCharacterData(actor, system = actor.system) {
     if (s.auramite) hasAuramite = true;
     armorCharBonus.s  += s.strengthBonus || 0;
     armorCharBonus.wp += s.wpBonus       || 0;
-    const terminator = s.armorType === "power" && s.apSecond?.kind === "super";
+    const terminator = s.armorType === "terminator" || s.armorType === "exosuit" || (s.armorType === "power" && s.apSecond?.kind === "super");
     const trained = trainings.some(t => armorTrainingFits(t, s, terminator));
     const giant   = gracefulGiant && terminator;
-    const cap = (Number(s.maxAgility) || 100) + (qualityEffects(item).auto.maxAgiMod || 0)
+    // В листах и пресетах maxAgility <= 0 / пусто означает «без ограничения Ловкости» (100).
+    const rawMaxAg = (s.maxAgility === undefined || s.maxAgility === null || s.maxAgility === "") ? 100 : Number(s.maxAgility);
+    const baseMaxAg = (Number.isFinite(rawMaxAg) && rawMaxAg > 0) ? rawMaxAg : 100;
+    const cap = baseMaxAg + (qualityEffects(item).auto.maxAgiMod || 0)
               + (getArmorModEffects(actor, item).maxAgilityMod || 0)
               + (trained ? 10 : 0) + (giant ? 10 : 0);
     if (cap < 100) armorMaxAg = Math.min(armorMaxAg, Math.max(0, cap));
@@ -595,6 +591,7 @@ export function prepareCharacterData(actor, system = actor.system) {
     armorUnS = Math.max(armorUnS, Number(s.unS) || 0);
     if (Number(s.sizeMin) > 0) armorSize = Math.max(armorSize ?? -99, Number(s.sizeMin));
   }
+  const baseFearRating = traitFearRating;
   if (paInitMod) {
     traitInitMod += paInitMod;
     system.talentInitMod = traitInitMod;
@@ -634,6 +631,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   };
   system.armorCharBonus = armorCharBonus;
   system.armorMaxAg = Number.isFinite(armorMaxAg) ? armorMaxAg : null;
+  system.armorUnS = armorUnS;
   system.auramite = hasAuramite;
 
   // ── Характеристики ────────────────────────────────────────────────────
@@ -642,7 +640,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   for (const [key, char] of Object.entries(chars)) {
     const impBonus = IMPROVEMENT_BONUS[char.improvement] || 0;
     const drugMod  = drugCharMods[key] || 0;
-    const traitMod = key === "s" ? Math.max(traitCharBonus.s || 0, armorUnS) : (traitCharBonus[key] || 0);
+    const traitMod = (key === "s" && armorUnS > 0) ? Math.max(traitCharBonus.s || 0, armorUnS) : (traitCharBonus[key] || 0);
     const pathMod  = pathPassives.charBonus[key] || 0;
     const armorMod = armorCharBonus[key] || 0;
     const valueMod = traitCharValueBonus[key] || 0;
@@ -653,18 +651,13 @@ export function prepareCharacterData(actor, system = actor.system) {
     char.vitalMod   = vitalMod;
     char.total   = (char.base || 0) + (char.advance || 0) + impBonus + drugMod + armorMod + valueMod - dmgMod - vitalMod;
     char.uncapped = char.total;
+    if (char.total < 0) char.total = 0;
     if (key !== "inf" && char.total > 100) char.total = 100;
     if (key === "ag" && system.armorMaxAg != null && char.total > system.armorMaxAg) {
       char.armorCapped = char.total;
       char.total = system.armorMaxAg;
     }
     char.bonus = Math.floor(char.total / 10) + (char.supernatural || 0) + traitMod + pathMod;
-  }
-
-  if (system.haemActive?.stage >= 1) {
-    const ib = chars.int?.bonus || 0;
-    system.haemActive.woundBonus = ib;
-    system.haemActive.regen      = Math.ceil(ib / 2);
   }
 
   // ── Интоксикация ──────────────────────────────────────────────────────
@@ -675,7 +668,7 @@ export function prepareCharacterData(actor, system = actor.system) {
     if (cm) {
       for (const [key, c] of Object.entries(chars)) {
         c.total = Math.max(0, (c.total || 0) + cm);
-        const trB = key === "s" ? Math.max(traitCharBonus.s || 0, armorUnS || 0) : (traitCharBonus[key] || 0);
+        const trB = (key === "s" && armorUnS > 0) ? Math.max(traitCharBonus.s || 0, armorUnS) : (traitCharBonus[key] || 0);
         c.bonus = Math.floor(c.total / 10) + (c.supernatural || 0) + trB + (pathPassives.charBonus[key] || 0);
       }
     }
@@ -683,7 +676,25 @@ export function prepareCharacterData(actor, system = actor.system) {
     system.intoxication = null;
   }
 
-  // Повторная оценка зависящих от финальных бонусов характеристик формул поддерживаемых психосил (напр. Левитация = W.b)
+  // Гемункул: бонус к Ранам и Регенерации от финального I.b (учитывая интоксикацию).
+  if (system.haemActive?.stage >= 1) {
+    const ib = Math.max(0, chars.int?.bonus || 0);
+    system.haemActive.woundBonus = ib;
+    system.haemActive.regen      = Math.ceil(ib / 2);
+  }
+
+  // Проход 2 оценки поддерживаемых психосил на финальных бонусах характеристик (с полным сбросом).
+  let psyArmourAll = 0;
+  let psyInitMod = 0;
+  let psySpeedMod = 0;
+  let psyWoundsBonus = 0;
+  let psyFearRating = 0;
+  let psySizeMod = 0;
+  psyFlyerRating = 0;
+  psyExtraReactions = 0;
+  psyForceFieldRating = 0;
+  psyForceFieldLabel = "";
+  psySpecialTags.clear();
   for (const pItem of sustainedSelfPowers) {
     const pevFinal = evaluatePsyEffects(pItem, {
       pr: Number(pItem.system?.manifestedEPR) || psyCurPR || psyBasePR,
@@ -692,12 +703,48 @@ export function prepareCharacterData(actor, system = actor.system) {
       deg: Number(pItem.system?.manifestedDoS) || 1,
       actor
     });
+    if (pevFinal.armourAll) psyArmourAll += pevFinal.armourAll;
+    if (pevFinal.initMod) psyInitMod += pevFinal.initMod;
+    if (pevFinal.speedMod) psySpeedMod += pevFinal.speedMod;
     if (pevFinal.flyerRating > psyFlyerRating) psyFlyerRating = pevFinal.flyerRating;
+    if (pevFinal.woundsBonus) psyWoundsBonus += pevFinal.woundsBonus;
+    if (pevFinal.fearRating > psyFearRating) psyFearRating = pevFinal.fearRating;
+    if (pevFinal.sizeMod) psySizeMod += pevFinal.sizeMod;
+    if (pevFinal.extraReactions > 0) psyExtraReactions += pevFinal.extraReactions;
     if (pevFinal.forceFieldRating > psyForceFieldRating) {
       psyForceFieldRating = pevFinal.forceFieldRating;
       psyForceFieldLabel = pItem.name || "Пси-щит";
     }
+    for (const tag of pevFinal.specialTags) psySpecialTags.add(tag);
   }
+  if (psyArmourAll) traitArmourAll += psyArmourAll;
+  if (psyInitMod) {
+    traitInitMod += psyInitMod;
+    system.talentInitMod = traitInitMod;
+  }
+  if (psySpeedMod) {
+    traitSpeedMod += psySpeedMod;
+    system.traitSpeedMod = traitSpeedMod;
+  }
+  if (psySizeMod) traitSizeMod += psySizeMod;
+  if (psyFearRating > 0) {
+    const combinedFear = Math.max(baseFearRating, psyFearRating);
+    traitFearRating = paFearRating > 0 ? Math.min(4, combinedFear + paFearRating) : combinedFear;
+    system.fearRating = clawFear > 0
+      ? Math.max(traitFearRating, Math.min(2, traitFearRating + clawFear))
+      : traitFearRating;
+  }
+  if (psyWoundsBonus) traitWoundsBonus += psyWoundsBonus;
+
+  const haemWoundsBonus = system.haemActive?.woundBonus || 0;
+  const woundsBonusTotal = traitWoundsBonus + hrAstartes.wounds + haemWoundsBonus;
+  system.traitWoundsBonus = traitWoundsBonus;
+  system.woundsBonusTotal = woundsBonusTotal;
+  if (system.wounds && (woundsBonusTotal !== 0 || actor?._source?.system?.wounds?.max != null)) {
+    const baseW = Number(actor?._source?.system?.wounds?.max ?? system.wounds.max) || 0;
+    system.wounds.max = Math.max(0, baseW + woundsBonusTotal);
+  }
+
   system.psyFlyerRating = psyFlyerRating;
   system.psyExtraReactions = psyExtraReactions;
   const psyFF = psyForceFieldRating > 0
@@ -712,19 +759,16 @@ export function prepareCharacterData(actor, system = actor.system) {
     system.corruption.limit = 100 + (pathPassives.corLimit || 0);
   }
 
-  system.insanityBonus   = Math.floor((system.insanity?.value   || 0) / 10);
-  system.corruptionBonus = Math.floor((system.corruption?.value || 0) / 10);
-
   // Порог Усталости = T.b + W.b (с Mental Fortitude: T.b + 2×W.b; со Знамением Стойкости: +T.b).
   if (system.fatigue) {
     const hasMentalFort = items.some(i => itemHasMech(i, "mental-fortitude"));
     const tbF = chars.t?.bonus ?? 0;
     const wbF = chars.wp?.bonus ?? 0;
-    system.fatigue.max = tbF + wbF * (hasMentalFort ? 2 : 1) + (hasFortitudeOmen ? tbF : 0);
+    system.fatigue.max = Math.max(0, tbF + wbF * (hasMentalFort ? 2 : 1) + (hasFortitudeOmen ? tbF : 0));
   }
 
   if (system.deadMight) {
-    system.deadMight.max = (chars.wp?.bonus ?? 0) * 3;
+    system.deadMight.max = Math.max(0, (chars.wp?.bonus ?? 0) * 3);
     if ((system.deadMight.value ?? 0) > system.deadMight.max) {
       system.deadMight.value = system.deadMight.max;
     }
@@ -743,6 +787,9 @@ export function prepareCharacterData(actor, system = actor.system) {
     let base = actor?._source?.system?.fate?.max ?? system.fate.max ?? 0;
     const corNow = Number(system.corruption?.value) || 0;
     const saintSup = corNow > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
+    const burned = Math.max(0, Number(system.fate?.burned) || 0);
+    const fateMaxMod = Number(_getFlag(actor, "warhammer-dbc", "fateMaxMod")) || 0;
+    let computedMax = base;
     if (system.alignment === "loyalist") {
       // Touched by the Fate не складывается из нескольких источников — берётся максимум (Книга Трона Revised, гл. I, стр. 9).
       let touched = items.filter(i => itemHasMech(i, "touched-by-fate") && !(_getFlag(i, "warhammer-dbc", "saintNature") && saintSup))
@@ -754,10 +801,9 @@ export function prepareCharacterData(actor, system = actor.system) {
       const saintBlood = (system.subrace === "saintBlood" || items.some(i => itemHasMech(i, "saint-blood"))) ? 1 : 0;
       const blessed = (corNow <= 20 && items.some(i => itemHasMech(i, "blessed"))) ? 1 : 0;
       const indepCap = Math.min(2, goldBlood + saintBlood + blessed);
-      base = Math.max(base, (chars.inf?.bonus ?? 0) + touched + indepCap);
-      system.fate.max = base;
+      computedMax = Math.max(base, (chars.inf?.bonus ?? 0) + touched + indepCap);
       // Знак Скверны «Тень на душе» (Cor 40+): −1 к максимуму Очков Судьбы (до минимума 1, стр. 194).
-      if (corNow >= 40) system.fate.max = Math.max(1, system.fate.max - 1);
+      if (corNow >= 40) computedMax = Math.max(1, computedMax - 1);
     } else {
       const heir = system.subrace === "heir" ? 1 : 0;
       const stepchild = (system.race === "beastman" && system.subrace !== "tzaangor") ? 1 : 0;
@@ -766,8 +812,19 @@ export function prepareCharacterData(actor, system = actor.system) {
       const calcInfMax = Math.max(1, (chars.inf?.bonus ?? 0) + heir - stepchild - blunted);
       base = Math.max(base, calcInfMax);
       const blessed = items.some(i => itemHasMech(i, "blessed")) ? 1 : 0;
-      system.fate.max = base + blessed;
+      computedMax = base + blessed;
     }
+    // Постоянные штрафы/модификаторы (сжигание Очков Судьбы и «Пустая Оболочка» Некрокузнеца Стадий 3/5)
+    // применяются ПОСЛЕ расчёта базы, чтобы авто-порог от Inf.b их не откатывал.
+    let finalMax = computedMax;
+    if (fateMaxMod !== 0) {
+      const modFloor = (finalMax > 0 && fateMaxMod < 0) ? 1 : 0;
+      finalMax = Math.max(modFloor, finalMax + fateMaxMod);
+    }
+    if (burned > 0) {
+      finalMax = Math.max(0, finalMax - burned);
+    }
+    system.fate.max = Math.max(0, finalMax);
   }
   if (system.race === "drukhari" && system.fate) {
     const wb = chars.wp?.bonus ?? 0;
@@ -777,7 +834,7 @@ export function prepareCharacterData(actor, system = actor.system) {
     const psyPain = system.isPsyker ? 2 * (Number(system.psyker?.rating) || 0) : 0;
     const archMult = (/Архонт|Archon|Повелитель Боли|Master of Pain/i.test(String(system.archetype || ""))
       || hasElite(actor, /Архонт|Archon|Повелитель Боли|Master of Pain/i)) ? 2 : 1;
-    system.fate.max = (wb * (1 + bottomless) + touchedPain + psyPain) * archMult;
+    system.fate.max = Math.max(0, (wb * (1 + bottomless) + touchedPain + psyPain) * archMult);
     if ((system.fate.value ?? 0) > system.fate.max) system.fate.value = system.fate.max;
     system.painActive  = true;
     system.fateMaxAuto = true;
@@ -878,8 +935,11 @@ export function prepareCharacterData(actor, system = actor.system) {
       armorSuper[k] = Math.max(armorSuper[k], Number(ap2[SECOND_KEY[k]]) || 0);
     }
     if (ap2.kind === "rear") for (const k of LOCS) {
-      if (k === "head" && itemHelmetOff) continue;
-      armorRear[k]  = Math.max(armorRear[k] ?? 0, (Number(ap2[SECOND_KEY[k]]) || 0) + (ap[k] - (s[k] || 0)));
+      if (k === "head" && itemHelmetOff) {
+        armorRear[k] = armorRear[k] ?? 0;
+        continue;
+      }
+      armorRear[k]  = Math.max(armorRear[k] ?? 0, (Number(ap2[SECOND_KEY[k]]) || 0) + (ap[k] - (Number(s[k]) || 0)));
     }
   }
 
@@ -901,7 +961,7 @@ export function prepareCharacterData(actor, system = actor.system) {
 
   const natural = Object.fromEntries(LOCS.map(k => [k, traitArmourAll + traitArmorLoc[k]]));
   const withNat = (acc, useShield = true) => Object.fromEntries(LOCS.map(k =>
-    [k, Math.max(acc[k], armorManual[k] || 0, carapaceAP[k] || 0) + (useShield ? (shieldAP[k] || 0) : 0) + natural[k]]));
+    [k, Math.max(0, Math.max(acc[k] || 0, armorManual[k] || 0, carapaceAP[k] || 0) + (useShield ? (shieldAP[k] || 0) : 0) + natural[k] - apPen)]));
 
   system.absorption = {
     head:           armorAP.head     + tb,
@@ -946,7 +1006,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   }
 
   // ── Вес ───────────────────────────────────────────────────────────────
-  const POWER_ARMOR_TYPES = new Set(["power", "aspect"]);
+  const POWER_ARMOR_TYPES = new Set(["power", "aspect", "terminator", "exosuit"]);
   let totalWeight = 0;
   for (const item of items) {
     const s = item.system || {};
@@ -955,7 +1015,9 @@ export function prepareCharacterData(actor, system = actor.system) {
       continue;
     }
     if (["gear", "drug", "tool", "ammo"].includes(item.type)) {
-      totalWeight += w * (parseInt(s.quantity) || 1);
+      const rawQty = (s.quantity === undefined || s.quantity === null || s.quantity === "") ? 1 : Number(s.quantity);
+      const qty = Number.isFinite(rawQty) ? Math.max(0, Math.floor(rawQty)) : 1;
+      totalWeight += w * qty;
     } else {
       totalWeight += w;
     }
@@ -1046,6 +1108,8 @@ export function prepareCharacterData(actor, system = actor.system) {
       charge: psyFlyerRating * 3,
       run: psyFlyerRating * 6
     };
+  } else if (system.movement.flyer && typeof system.movement.flyer === "object") {
+    delete system.movement.flyer;
   }
 
   // ── Инициатива ────────────────────────────────────────────────────────

@@ -22,7 +22,7 @@ export class CharGenTrainingPowersMixin {
     const granted = [race?.skills, past?.skills, sub?.skills, arch?.skills].filter(Boolean).join(", ");
     if (/Common Lore\s*\([^)]*Imperial Creed/i.test(granted)) return true;
     // Происхождения (Мир-Храм, Схола Прогениум) и культура XVII дают Common Lore (Imperial Creed).
-    if (/Мир-Храм|Схола Прогениум/i.test(String(this.S.loyOrigin || ""))) return true;
+    if (!this._regimentSelected?.() && /Мир-Храм|Схола Прогениум/i.test(String(this.S.loyOrigin || ""))) return true;
     if (this.S.raceKey === "astartes" && (this.S.cultLegion === "XVII" || this.S.legion === "XVII")) return true;
     return (this.actor.system.groupSkills?.commonLore || []).some(skill => /Имперск(?:ий|ого) (?:Культ|Вер)|Imperial Creed/i.test(skill.specialty || ""));
   }
@@ -47,6 +47,12 @@ export class CharGenTrainingPowersMixin {
     this._faithOptions.set(cacheKey, options);
     return options;
   }
+  _cachedFaithOptions(specialization, { circleOneOnly = false } = {}) {
+    const cacheKey = `${specialization}:${circleOneOnly ? "c1" : "all"}`;
+    return this._faithOptions?.get(cacheKey) || this._faithOptions?.get(specialization) || [];
+  }
+  _cachedPrayerOptions() { return this._cachedFaithOptions("Молитва Воодушевления"); }
+  _cachedMiracleOptions() { return this._cachedFaithOptions("Чудо Веры", { circleOneOnly: true }); }
   async _faithPrayerOptions() { return this._faithTalentOptions("Молитва Воодушевления"); }
   /** Стартовые бесплатные Чудеса (Сестра Битвы, Проповедник, Кровь Святого) — ТОЛЬКО I Круг (стр. 187). */
   async _faithMiracleOptions() { return this._faithTalentOptions("Чудо Веры", { circleOneOnly: true }); }
@@ -479,8 +485,8 @@ export class CharGenTrainingPowersMixin {
       <p>Традиция доступна персонажу с <b>Общие знания (Имперский Культ)</b>. Этот навык может дать раса, Прошлое, субраса или архетип.</p>
       <p class="cg-hint">После получения этого навыка Молитвы и Чудеса доступны на отдельной вкладке «Вера».</p></div>`;
     const selected = imperialFaithByKey(S.faith), count = this._prayerCount();
-    const prayers = this._faithOptions?.get("Молитва Воодушевления") || [];
-    const miracles = this._faithOptions?.get("Чудо Веры") || [];
+    const prayers = this._cachedPrayerOptions();
+    const miracles = this._cachedMiracleOptions();
     let detail = null, detailKind = "";
     if (S.faithDetail?.kind === "tradition") {
       const tradition = imperialFaithByKey(S.faithDetail.id);

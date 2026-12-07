@@ -25,13 +25,13 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
   const pr         = actor.system.psyker?.rating ?? 0;
   const forceBonus = (wp.forcePR && isPsyker) ? Math.min(pr, 10) : 0;
 
-  let pen = effPen0 + ammoPenMod + (modFx.penMod || 0) + offPenMod + (qAuto.penMod || 0);
+  let pen = Math.max(0, effPen0 + ammoPenMod + (modFx.penMod || 0) + offPenMod + (qAuto.penMod || 0));
   // Бритвенно острое: 3+ СУ → ×2 Пробитие | Мельта: короткая дист. → ×2 Пробитие
   if (wp.razorSharp && hit && deg >= 3) pen *= 2;
   if (wp.meltaShort && (shortRange || pointBlank)) pen *= 2;
   if (maximalOn) pen += 2;                      // Максимальный режим: +2 Пробитие
   if (band?.pen) pen += Number(band.pen) || 0;  // Полоса дальности: +Пробитие
-  pen += forceBonus + tfx.pen;
+  pen = Math.max(0, pen + forceBonus + tfx.pen);
 
   const dtLabel = DAMAGE_TYPES[ammoDmgType || effDmgType] || ammoDmgType || effDmgType;
   const sb      = chars.s?.bonus ?? 0;
@@ -119,22 +119,11 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
   const damageRolls = [];
   const allRolls    = twinRoll ? [roll, twinRoll] : [roll];
   let sprayJammed   = false;
-  let talentBonusFormulaDmg = 0;
-  const talentBonusRolls = [];
+  const bonusFormulas = Array.isArray(tfx.bonusFormulas)
+    ? tfx.bonusFormulas.map(f => String(f || "").trim()).filter(Boolean)
+    : [];
 
   if (hit && hitsCount > 0 && (effDamage || isMelee)) {
-    if (Array.isArray(tfx.bonusFormulas) && tfx.bonusFormulas.length) {
-      for (const f of tfx.bonusFormulas) {
-        const bf = String(f || "").trim();
-        if (!bf) continue;
-        const bRoll = await new Roll(bf).evaluate();
-        allRolls.push(bRoll);
-        const rolledVal = Number(bRoll.total) || 0;
-        talentBonusFormulaDmg += rolledVal;
-        talentBonusRolls.push({ formula: bf, total: rolledVal });
-      }
-    }
-
     for (let i = 0; i < hitsCount; i++) {
       let dmgRoll = await new Roll(dmgFormula).evaluate();
       allRolls.push(dmgRoll);
@@ -146,6 +135,17 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
         const second = await new Roll(dmgFormula).evaluate();
         allRolls.push(second);
         if (second.total > dmgRoll.total) dmgRoll = second;
+      }
+
+      // Бонусные формулы талантов (Omnissiah's Vengeance, Raze and Ruin и т.п.) бросаются отдельно для каждого попадания.
+      let hitTalentFormulaDmg = 0;
+      const hitTalentRolls = [];
+      for (const bf of bonusFormulas) {
+        const bRoll = await new Roll(bf).evaluate();
+        allRolls.push(bRoll);
+        const rolledVal = Number(bRoll.total) || 0;
+        hitTalentFormulaDmg += rolledVal;
+        hitTalentRolls.push({ formula: bf, total: rolledVal });
       }
 
       // Спрей: заклинивание по 1-му кубу урона (стр. 170): 9 — клин (8–9 при Ненадёжном, никогда при Надёжном+).
@@ -176,7 +176,7 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
 
       // Доп. кубы Меткого — только к первому попаданию.
       // Эльдарское Меткое: на 5 СУ 1-й доп. куб может дать Экстремальный урон, на 6+ СУ — оба.
-      let total     = dmgRoll.total + talentBonusFormulaDmg;
+      let total     = dmgRoll.total + hitTalentFormulaDmg;
       let bonusNote = 0;
       if (i === 0 && accurateDice > 0) {
         const bRoll = await new Roll(`${accurateDice}d10`).evaluate();
@@ -205,8 +205,9 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
 
       // Мульти-удар (стр. 169): каждое попадание после первого получает
       // накапливающийся штраф −3 к урону (−3 на 2-е, −6 на 3-е, −9 на 4-е …).
+      // Не применяется к Быстрой/Молниеносной атаке (там своё правило попаданий).
       let msPenalty = 0;
-      if (wp.multiStrikeRating > 0 && i > 0) {
+      if (wp.multiStrikeRating > 0 && !opts.isSwift && !opts.isLightning && i > 0) {
         msPenalty = 3 * i;
         total = Math.max(0, total - msPenalty);
       }
@@ -229,9 +230,14 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
 
       // Замена 1 куба урона на число Успехов (стр. 34): подсказываем возможную прибавку.
       const dosSwapGain = (Number.isFinite(lowestDie) && deg > lowestDie) ? (deg - lowestDie) : 0;
-      damageRolls.push({ total, extremeLevel, hasExtreme, critEffect, bonusNote, deflagrateNote, msPenalty, dosSwapGain });
+      damageRolls.push({
+        total, extremeLevel, hasExtreme, critEffect, bonusNote, deflagrateNote,
+        msPenalty, dosSwapGain, talentBonusRolls: hitTalentRolls
+      });
     }
   }
+
+  const talentBonusRolls = damageRolls[0]?.talentBonusRolls || [];
 
   return {
     forceBonus,

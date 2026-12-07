@@ -122,7 +122,7 @@ export function normGearKey(name) {
     .trim();
 }
 
-function matchesGearName(installedName, candidateName) {
+export function matchesGearName(installedName, candidateName) {
   const cKey = normGearKey(candidateName);
   if (!cKey) return false;
   const parts = String(installedName || "").split("/").map(normGearKey).filter(Boolean);
@@ -289,7 +289,8 @@ function resolveDefenseBadges(actor, sys, derived) {
   const apVsLaserCover = Number(d.apVsLaserCover)
     || activeGear.reduce((s, g) => s + (Number(g.system?.effects?.apVsLaserCover) || 0), 0);
   const vsMax = Number(d.voidShieldsMax) || Number(sys.voidShields?.max) || 0;
-  const vsActive = Number(d.voidShieldsActive ?? sys.voidShields?.count ?? vsMax) || 0;
+  const vsRaw = sys.voidShields?.count ?? d.voidShieldsActive ?? vsMax;
+  const vsActive = vsMax > 0 ? Math.max(0, Math.min(vsMax, Number(vsRaw) || 0)) : 0;
 
   const badges = [];
   if (hasHolo) {
@@ -623,13 +624,14 @@ export function prepareVehicleContext(sheet, context) {
     .map(i => {
       const s = i.system;
       const vm = s.vehicleMount || {};
-      const isMelee = s.weaponClass === "melee" || s.weaponClass === "thrown";
+      const isMelee = s.weaponClass === "melee";
+      const isThrown = s.weaponClass === "thrown";
       const stOp = stations.find(x => x.id === vm.stationId);
       return {
-        id: i.id, name: i.name, img: i.img, isMelee,
+        id: i.id, name: i.name, img: i.img, isMelee, isThrown,
         magPct: (Number(s.magazineMax) || 0) > 0
           ? Math.max(0, Math.min(100, Math.round((Number(s.magazineCur) || 0) / Number(s.magazineMax) * 100))) : 0,
-        magEmpty: !isMelee && (Number(s.magazineMax) || 0) > 0 && !(Number(s.magazineCur) > 0),
+        magEmpty: !isMelee && !isThrown && (Number(s.magazineMax) || 0) > 0 && !(Number(s.magazineCur) > 0),
         damage: s.damage || "—",
         pen: s.penetration || 0,
         range: s.range || 0,

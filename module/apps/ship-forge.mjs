@@ -8,6 +8,7 @@ import { SHIP_MODELS, HULL_MODEL, CHAOS_HULLS, MODEL_FALLBACK } from "../constan
 import { CARGO_TYPES, CREW_RATING_TABLE } from "../constants/ship.mjs";
 import { esc } from "../helpers/html.mjs";
 import { packIndex } from "../helpers/pack-cache.mjs";
+import { defaultSceneCenter } from "./bestiary-engine.mjs";
 
 const PACK = "warhammer-dbc.ship-components";
 
@@ -247,7 +248,8 @@ function genComps(r, lib, opts, hull, { onlyWeapons = false, keep = null } = {})
     return w;
   };
   if (opts.role === "trader" && !comps.some(c => c.kind === "hold")) {
-    const holds = supPool.filter(e => e.kind === "hold" && used().space + e.space <= space0);
+    const pLeft = produced() - powerUse();
+    const holds = supPool.filter(e => e.kind === "hold" && used().space + e.space <= space0 && Math.max(0, e.power) <= pLeft);
     if (holds.length) add(wpick(r, holds, e => 1 + e.lc));
   }
   for (let n = 0; n < want; n++) {
@@ -294,16 +296,27 @@ export async function sfRollPlan(opts, part = "all") {
   const seed = opts.seed || foundry.utils.randomID(8);
   const prev = opts.plan;
   const r = rngFrom(part === "all" ? seed : `${seed}:${part}:${foundry.utils.randomID(4)}`);
-  const f = FACTIONS[opts.faction], cond = CONDITIONS[opts.cond];
-  const hull = part === "all" || !prev ? (lib.hulls.find(h => h.id === opts.hull) || pick(r, hullPool(lib, opts))) : prev.hull;
+  const effOpts = (prev && part !== "all")
+    ? {
+        ...opts,
+        faction: prev.faction || opts.faction,
+        cat: prev.cat || opts.cat,
+        role: prev.role || opts.role,
+        cond: prev.cond || opts.cond
+      }
+    : opts;
+  const f = FACTIONS[effOpts.faction] || FACTIONS.imperial, cond = CONDITIONS[effOpts.cond] || CONDITIONS.veteran;
+  const hull = part === "all" || !prev ? (lib.hulls.find(h => h.id === effOpts.hull) || pick(r, hullPool(lib, effOpts))) : prev.hull;
   if (!hull) return null;
-  const plan = prev && part !== "all" ? { ...prev } : { seed, hull };
-  if (part === "all" || part === "name") plan.name = genName(r, opts);
-  if (part === "all" || part === "model") plan.model = pickModel(r, opts, hull);
-  if (part === "all" || part === "comps") plan.comps = genComps(r, lib, opts, hull);
-  if (part === "weapons") plan.comps = [...plan.comps.filter(c => c.kind !== "weapon"), ...genComps(r, lib, opts, hull, { onlyWeapons: true, keep: plan.comps }).filter(c => c.kind === "weapon")];
+  const plan = prev && part !== "all"
+    ? { ...prev, faction: effOpts.faction, cat: effOpts.cat, role: effOpts.role, cond: effOpts.cond }
+    : { seed, hull, faction: effOpts.faction, cat: effOpts.cat, role: effOpts.role, cond: effOpts.cond };
+  if (part === "all" || part === "name") plan.name = genName(r, effOpts);
+  if (part === "all" || part === "model") plan.model = pickModel(r, effOpts, hull);
+  if (part === "all" || part === "comps") plan.comps = genComps(r, lib, effOpts, hull);
+  if (part === "weapons") plan.comps = [...plan.comps.filter(c => c.kind !== "weapon"), ...genComps(r, lib, effOpts, hull, { onlyWeapons: true, keep: plan.comps }).filter(c => c.kind === "weapon")];
   const lcMax = (Number(hull.hull?.spaceMax) || 0) + plan.comps.reduce((s, c) => s + (c.lc || 0), 0);
-  if (part === "all" || part === "cargo" || part === "comps") plan.cargo = genCargo(r, opts, lcMax);
+  if (part === "all" || part === "cargo" || part === "comps") plan.cargo = genCargo(r, effOpts, lcMax);
   if (part === "all") {
     const hiMax = Number(hull.hull?.hullIntegrity) || 0;
     plan.hi = { max: hiMax, value: Math.max(1, Math.round(hiMax * rint(r, cond.hi) / 100)) };
@@ -311,7 +324,7 @@ export async function sfRollPlan(opts, part = "all") {
     plan.crew = { population: rint(r, cond.pop), morale: rint(r, cond.mor), rating: CREW_RATING_TABLE[ri]?.label || "Умелый" };
     plan.origin = pick(r, f.origin);
     plan.dp = f.dp ? rint(r, f.dp) : 0;
-    plan.supplies = rint(r, opts.cond === "wreck" ? [0, 2] : [2, 6]);
+    plan.supplies = rint(r, effOpts.cond === "wreck" ? [0, 2] : [2, 6]);
   }
   plan.lcMax = lcMax;
   plan.sp = plan.comps.reduce((s, c) => s + (c.sp || 0), 0) + (Number(hull.sp) || 0);
@@ -329,7 +342,10 @@ function planHtml(sf) {
   const p = sf.plan;
   if (!p) return `<div class="bf-preview-empty"><i class="wh-gi gi-anchor"></i><b>Здесь появится корабль</b><span>Выберите параметры слева и нажмите «Заложить корабль».</span></div>`;
   const m = p.model ? SHIP_MODELS[p.model] : null;
-  const cat = SF_CATS.find(c => c[0] === sf.cat);
+  const pCatKey = p.cat || sf.cat;
+  const pFacKey = p.faction || sf.faction;
+  const cat = SF_CATS.find(c => c[0] === pCatKey);
+  const fac = FACTIONS[pFacKey] || FACTIONS.imperial;
   const ess = p.comps.filter(c => ESSENTIAL.includes(c.kind));
   const weps = p.comps.filter(c => c.kind === "weapon");
   const sup = p.comps.filter(c => c.kind === "supplemental" || c.kind === "hold");
@@ -344,7 +360,7 @@ function planHtml(sf) {
     </div>
     <div class="sf-info">
       <div class="sf-title"><input type="text" data-sf="name" value="${esc(p.name)}"/><button type="button" data-action="sf-reroll" data-value="name" data-tooltip="Другое имя"><i class="fa-solid fa-dice"></i></button></div>
-      <div class="sf-sub">${esc(cat?.[3] || "")} «${esc(p.hull.name)}» · ${esc(FACTIONS[sf.faction].label)} · ${esc(p.origin || "")}</div>
+      <div class="sf-sub">${esc(cat?.[3] || "")} «${esc(p.hull.name)}» · ${esc(fac.label)} · ${esc(p.origin || "")}</div>
       <div class="sf-stats">
         <span><small>Прочность</small><b>${p.hi.value}/${p.hi.max}</b></span>
         <span class="${p.space.used > p.space.max ? "bad" : ""}"><small>Пространство</small><b>${p.space.used}/${p.space.max}</b></span>
@@ -382,8 +398,8 @@ export function shipForgeView(sf) {
       <div class="bf-cp-field"><span>Отношение</span>${seg("sf-rel", [["auto", "Авто"], ["player", "Игроки"], ["ally", "Союзник"], ["neutral", "Нейтрал"], ["enemy", "Враг"]], sf.relation)}</div>
       <label><span>Seed</span><div class="bf-seed"><input type="text" data-sf="seed" value="${esc(sf.seed)}" placeholder="случайный"><button type="button" data-action="sf-seed" data-tooltip="Новый seed"><i class="fa-solid fa-rotate"></i></button></div></label>
       <div class="bf-gen-checks"><label><input type="checkbox" data-sf="placeToken" ${sf.placeToken ? "checked" : ""}><span>Поставить токен на сцену</span></label></div>
-      <div class="bf-gen-actions"><button type="button" data-action="sf-roll"><i class="fa-solid fa-dice-d20"></i> Заложить корабль</button>
-        <button type="button" class="bf-primary" data-action="sf-create" ${sf.plan ? "" : "disabled"}><i class="wh-gi gi-anchor"></i> Спустить на воду</button></div>
+      <div class="bf-gen-actions"><button type="button" data-action="sf-roll" ${sf.busy ? "disabled" : ""}><i class="fa-solid fa-dice-d20"></i> Заложить корабль</button>
+        <button type="button" class="bf-primary" data-action="sf-create" ${(sf.plan && !sf.busy) ? "" : "disabled"}><i class="wh-gi gi-anchor"></i> Спустить на воду</button></div>
     </section>
     <section class="bf-gen-info sf-out">${planHtml(sf)}</section>
   </div>`;
@@ -396,10 +412,29 @@ async function yardFolder() {
 }
 
 export async function sfCreate(sf) {
-  const p = sf.plan; if (!p) return null;
-  const pack = game.packs.get(PACK);
-  const f = FACTIONS[sf.faction], cat = SF_CATS.find(c => c[0] === sf.cat);
-  const rel = sf.relation !== "auto" ? sf.relation : (f.side === "chaos" || f.xenos || sf.faction === "nightlords") ? "enemy" : sf.role === "trader" ? "neutral" : "ally";
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Верфь доступна только ГМ.");
+    return null;
+  }
+  if (!sf?.plan) return null;
+  const pack = game.packs?.get(PACK);
+  if (!pack) {
+    ui.notifications?.error("Верфь: компендиум узлов корабля не найден.");
+    return null;
+  }
+  // Делаем снимок плана и настроек перед асинхронными операциями, чтобы правки UI не рассинхронизировали сборку.
+  const p = foundry.utils.deepClone(sf.plan);
+  const factionKey = p.faction || sf.faction || "imperial";
+  const catKey = p.cat || sf.cat || "Крейсеры";
+  const roleKey = p.role || sf.role || "warship";
+  const condKey = p.cond || sf.cond || "veteran";
+  const relationOpt = sf.relation || "auto";
+  const placeToken = !!sf.placeToken;
+  const f = FACTIONS[factionKey] || FACTIONS.imperial;
+  const cat = SF_CATS.find(c => c[0] === catKey);
+  const roleObj = ROLES[roleKey] || ROLES.warship;
+  const condObj = CONDITIONS[condKey] || CONDITIONS.veteran;
+  const rel = relationOpt !== "auto" ? relationOpt : (f.side === "chaos" || f.xenos || factionKey === "nightlords") ? "enemy" : roleKey === "trader" ? "neutral" : "ally";
   const ids = [...new Set([p.hull.id, ...p.comps.map(c => c.id)].filter(Boolean))];
   const fetched = await Promise.all(ids.map(id => pack.getDocument(id)));
   const byId = new Map(ids.map((id, i) => [id, fetched[i]]));
@@ -415,26 +450,26 @@ export async function sfCreate(sf) {
   }
   for (const c of p.cargo.items) items.push({ name: c.label, type: "cargo", system: { cargoType: c.key, lc: c.lc, quantity: c.qty, quality: c.quality, rarity: c.rarity, baseRarity: c.base, description: c.desc, origin: p.origin } });
   const model = p.model ? SHIP_MODELS[p.model] : null;
-  const notes = [`<p><b>Верфь Кузницы</b> · ${esc(f.label)} · ${esc(ROLES[sf.role].label)} · состояние: ${esc(CONDITIONS[sf.cond].label)} · seed ${esc(p.seed)}</p>`,
+  const notes = [`<p><b>Верфь Кузницы</b> · ${esc(f.label)} · ${esc(roleObj.label)} · состояние: ${esc(condObj.label)} · seed ${esc(p.seed)}</p>`,
     p.comps.filter(c => c.kind === "history").map(c => `<p>${esc(c.name)}</p>`).join("")].join("");
   const folder = await yardFolder();
   const actor = await Actor.create({
     name: p.name, type: "ship", img: model?.src || "icons/svg/anchor.svg", folder: folder?.id,
     system: {
       shipType: cat?.[1] || "cruiser", shipRelation: rel, shipModel: p.model || "auto", origin: p.origin,
-      supplies: { value: p.supplies }, defilement: p.dp, crewIsChaos: f.side === "chaos" || sf.faction === "nightlords",
+      supplies: { value: p.supplies }, defilement: p.dp, crewIsChaos: f.side === "chaos" || factionKey === "nightlords",
       hullIntegrity: { value: p.hi.value, max: p.hi.max }, spMax: Math.ceil((p.sp + 2) / 5) * 5,
       crew: { population: p.crew.population, morale: p.crew.morale, moraleMax: 100, rating: p.crew.rating }, notes
     },
     items
   });
   if (!actor) return null;
-  // Качество меняет размер/энергию узлов: если лист показывает перебор — Poor → Comm, затем снять доп. узел.
+  // Качество меняет размер/энергию узлов: при переборе поднимаем Poor → Comm (никогда не понижаем Good/Best!), затем снимаем доп. узел.
   for (let guard = 0; guard < 24; guard++) {
     const d = actor.system.derived || {};
     if ((d.space?.free ?? 0) >= 0 && (d.power?.free ?? 0) >= 0) break;
     const comps = actor.items.filter(i => i.type === "component" && i.system.kind !== "hull");
-    const poor = comps.find(i => i.system.quality === "poor") || comps.find(i => i.system.quality !== "common");
+    const poor = comps.find(i => i.system.quality === "poor");
     if (poor) { await poor.update({ "system.quality": "common" }); continue; }
     const extra = comps.filter(i => ["supplemental", "hold"].includes(i.system.kind)).pop();
     if (!extra) break;
@@ -444,8 +479,8 @@ export async function sfCreate(sf) {
   const spent = Number(actor.system.derived?.sp?.spent) || 0;
   if (spent > (Number(actor.system.spMax) || 0)) await actor.update({ "system.spMax": Math.ceil(spent / 5) * 5 });
   try { const { applyShipIdentity } = await import("../boot/tokens.mjs"); await applyShipIdentity(actor); } catch (e) { console.warn(e); }
-  if (sf.placeToken && canvas?.scene) {
-    const c = canvas.stage?.pivot ?? { x: canvas.dimensions.width / 2, y: canvas.dimensions.height / 2 };
+  if (placeToken && canvas?.ready && canvas.scene) {
+    const c = defaultSceneCenter();
     const td = await actor.getTokenDocument({ x: Math.round(c.x), y: Math.round(c.y) });
     await canvas.scene.createEmbeddedDocuments("Token", [td.toObject()]);
   }

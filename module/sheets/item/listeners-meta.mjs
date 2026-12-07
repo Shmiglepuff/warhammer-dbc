@@ -36,12 +36,13 @@ export async function assembleTorpedo(item, n) {
   ui.notifications.info(`Собрано торпед: ${n}. Списано из грузов: ${whLabel} ×${n}${navNeeded ? `, ${navLabel} ×${n}` : ""}.`);
 }
 
-/** Галочки модификаторов качества корабельного узла (привязываются до проверки isEditable). */
+/** Галочки модификаторов качества корабельного узла (привязываются после проверки isEditable). */
 export function bindShipQualityListeners(sheet, html) {
   const item = sheet.item;
   // Качество узла: галочки модификаторов. Лишние сверх лимита сбрасываем —
   // иначе тихо применились бы только первые, а вид говорил бы обратное.
   html.find(".comp-quality-pick").change(async ev => {
+    ev.stopPropagation();
     const def  = qualityOptionsFor(item.system);
     const lim  = def.pick || 0;
     const keys = Array.from(html.find(".comp-quality-pick"))
@@ -72,6 +73,7 @@ export function bindMetaListeners(sheet, html) {
   // Для других предметов — ручной handler через класс .availability-select
   if (item.type !== "drug") {
     html.find(".availability-select").on("change", ev => {
+      ev.stopPropagation();
       item.update({ "system.availability": parseInt(ev.currentTarget.value) });
     });
   } else {
@@ -85,6 +87,7 @@ export function bindMetaListeners(sheet, html) {
 
   // ── Свойства узла корабля ──────────────────────────────────────────────────
   html.find(".shipprop-add-select").on("change", async ev => {
+    ev.stopPropagation();
     const key = ev.currentTarget.value;
     if (!key) return;
     const props = foundry.utils.deepClone(item.system.shipProps || []);
@@ -99,6 +102,7 @@ export function bindMetaListeners(sheet, html) {
     await item.update({ "system.shipProps": props });
   });
   html.find(".shipprop-rating").on("change", async ev => {
+    ev.stopPropagation();
     const key   = ev.currentTarget.dataset.key;
     const field = ev.currentTarget.dataset.field;
     const val   = parseInt(ev.currentTarget.value) || 0;
@@ -110,6 +114,7 @@ export function bindMetaListeners(sheet, html) {
   // ── Бонусы характеристик и доп. типы (НЕ для psychicPower — ими управляет psy-constructor.mjs) ──
   if (item.type !== "psychicPower") {
     html.find(".cbonus-add").on("change", async ev => {
+      ev.stopPropagation();
       const stat = ev.currentTarget.value;
       if (!stat) return;
       const arr = foundry.utils.deepClone(item.system.effects?.charBonuses || []);
@@ -124,6 +129,7 @@ export function bindMetaListeners(sheet, html) {
       await item.update({ "system.effects.charBonuses": arr });
     });
     html.find(".cbonus-value").on("change", async ev => {
+      ev.stopPropagation();
       const stat = ev.currentTarget.dataset.stat;
       const val  = parseInt(ev.currentTarget.value) || 0;
       const arr  = foundry.utils.deepClone(item.system.effects?.charBonuses || []);
@@ -133,6 +139,7 @@ export function bindMetaListeners(sheet, html) {
 
     // ── Бонусы к ЗНАЧЕНИЮ характеристики (обычный +X, не Unnatural) ──────────
     html.find(".cvbonus-add").on("change", async ev => {
+      ev.stopPropagation();
       const stat = ev.currentTarget.value;
       if (!stat) return;
       const arr = foundry.utils.deepClone(item.system.effects?.charValueBonuses || []);
@@ -147,6 +154,7 @@ export function bindMetaListeners(sheet, html) {
       await item.update({ "system.effects.charValueBonuses": arr });
     });
     html.find(".cvbonus-value").on("change", async ev => {
+      ev.stopPropagation();
       const stat = ev.currentTarget.dataset.stat;
       const val  = parseInt(ev.currentTarget.value) || 0;
       const arr  = foundry.utils.deepClone(item.system.effects?.charValueBonuses || []);
@@ -156,6 +164,7 @@ export function bindMetaListeners(sheet, html) {
 
     // ── Доп. типы техночуда ──────────────────────────────────────────────────
     html.find(".xtype-add-select").on("change", async ev => {
+      ev.stopPropagation();
       const type = ev.currentTarget.value;
       if (!type) return;
       const arr = foundry.utils.deepClone(item.system.extraTypes || []);
@@ -170,6 +179,7 @@ export function bindMetaListeners(sheet, html) {
       await item.update({ "system.extraTypes": arr });
     });
     html.find(".xtype-x").on("change", async ev => {
+      ev.stopPropagation();
       const type = ev.currentTarget.dataset.type;
       const val  = parseInt(ev.currentTarget.value) || 0;
       const arr  = foundry.utils.deepClone(item.system.extraTypes || []);
@@ -180,6 +190,7 @@ export function bindMetaListeners(sheet, html) {
 
   // ── Талант: склонности ─────────────────────────────────────────────────────
   html.find(".apt-add").on("change", async ev => {
+    ev.stopPropagation();
     const key = ev.currentTarget.value;
     if (!key) return;
     const arr = foundry.utils.deepClone(item.system.aptitudes || []);
@@ -192,7 +203,8 @@ export function bindMetaListeners(sheet, html) {
   });
 
   // ── Яд: чекбоксы вектора доставки ──────────────────────────────────────────
-  html.find(".poison-vector-cb").on("change", () => {
+  html.find(".poison-vector-cb").on("change", ev => {
+    ev.stopPropagation();
     const vectors = [];
     html.find(".poison-vector-cb:checked").each((_, cb) => vectors.push(cb.dataset.vector));
     item.update({ "system.poisonVector": vectors });
@@ -200,6 +212,7 @@ export function bindMetaListeners(sheet, html) {
 
   // ── Зависимость: показать/скрыть блок ──────────────────────────────────────
   html.find(".drug-addiction-toggle").on("change", ev => {
+    ev.stopPropagation();
     item.update({ "system.addiction.hasAddiction": ev.currentTarget.checked });
   });
 }

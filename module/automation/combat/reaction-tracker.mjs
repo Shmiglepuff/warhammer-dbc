@@ -11,9 +11,11 @@ import {
   getAutoFlag,
   getSetting,
   actorItems,
-  hasItemBySlugOrPattern
+  hasItemBySlugOrPattern,
+  isDuplicateSustainedPsyEffect
 } from "../core/utils.mjs";
 import { getAstartesHouseruleMods } from "../../helpers/houserules.mjs";
+import { talentTestMods } from "../../constants/talent-mechanics.mjs";
 
 const FLAG_TYPED_REACTIONS = "typedReactions";
 const FLAG_ELITE_REACTIONS = "eliteReactions";
@@ -66,6 +68,49 @@ function findCombatantForActor(actor) {
   return combat.combatants?.find?.(c => c.actorId === actor.id) || null;
 }
 
+/** Проверка права записи флагов документа (владелец или ГМ; чистые Node-моки без game разрешены). */
+function canWriteDoc(doc) {
+  if (!doc) return false;
+  if (Boolean(globalThis.game?.user?.isGM)) return true;
+  if (doc.isOwner === true) return true;
+  if (doc.isOwner === false) return false;
+  return !globalThis.game?.user;
+}
+
+/** Определить контекст активного боя (чтобы не блокировать игроков вне боя устаревшими флагами). */
+function getActiveCombatScope() {
+  const g = globalThis.game;
+  if (!g) return { inFoundry: false, active: false, combatId: null, round: null };
+  const combat = g.combat;
+  if (!combat?.started) {
+    return { inFoundry: true, active: false, combatId: null, round: null };
+  }
+  return {
+    inFoundry: true,
+    active: true,
+    combatId: combat.id || null,
+    round: Number.isFinite(Number(combat.round)) ? Number(combat.round) : null
+  };
+}
+
+/** Проверить, активна ли на акторе Ярость (Frenzy). */
+export function isFrenziedActor(actor) {
+  if (!actor) return false;
+  if (actor.system?.conditions?.frenzied === true) return true;
+  if (actor._source?.system?.conditions?.frenzied === true) return true;
+  const flag = getAutoFlag(actor, "frenzied");
+  return flag === true;
+}
+
+/** Проверить наличие таланта Battle Rage / Боевой Гнев (позволяет Парировать в Ярости). */
+export function actorHasBattleRage(actor) {
+  return hasItemBySlugOrPattern(actor, {
+    slug: "battle-rage",
+    pattern: /Battle\s*Rage|Боевой\s*Гнев|Боевая\s*Ярость/i,
+    types: ["talent", "ability"]
+  });
+}
+
 /** Проверка состояний, полностью блокирующих Реакции. */
 export function isReactionBlockedByCondition(actor) {
   const c = actor?.system?.conditions || {};
@@ -74,7 +119,7 @@ export function isReactionBlockedByCondition(actor) {
 
 /** Извлечь дополнительные элитные/психические Реакции из флагов, поддерживаемых психосил и ActiveEffect актора. */
 function readExtraReactionBonuses(actor) {
-  const out = { base: 0, dodgeOnly: 0, parryOnly: 0 };
+  const out = { base: 0, evadeOnly: 0, dodgeOnly: 0, parryOnly: 0 };
   const sources = [
     getAutoFlag(actor, FLAG_ELITE_REACTIONS),
     getAutoFlag(actor, FLAG_EXTRA_REACTIONS),
@@ -86,6 +131,7 @@ function readExtraReactionBonuses(actor) {
       out.base += Math.max(0, Math.floor(src));
     } else if (typeof src === "object") {
       out.base += Math.max(0, Math.floor(Number(src.base) || 0));
+      out.evadeOnly += Math.max(0, Math.floor(Number(src.evadeOnly) || 0));
       out.dodgeOnly += Math.max(0, Math.floor(Number(src.dodgeOnly) || 0));
       out.parryOnly += Math.max(0, Math.floor(Number(src.parryOnly) || 0));
     }
@@ -104,6 +150,7 @@ function readExtraReactionBonuses(actor) {
   }
 
   // ActiveEffect wda.reactions: используем предрассчитанное system.wda.aeReactions либо прямой фоллбэк по эффектам
+  // с дедупликацией против уже учтённых поддерживаемых психосил на самом кастере.
   if (actor?.system?.wda?.aeReactions !== undefined && actor?.system?.wda?.aeReactions !== null) {
     out.base += Math.max(0, Math.floor(Number(actor.system.wda.aeReactions) || 0));
   } else {
@@ -113,6 +160,7 @@ function readExtraReactionBonuses(actor) {
       : (Array.isArray(efColl?.contents) ? efColl.contents : (efColl && typeof efColl[Symbol.iterator] === "function" ? [...efColl] : []));
     for (const ef of effects) {
       if (!ef || ef.disabled === true || ef.isSuppressed === true) continue;
+      if (isDuplicateSustainedPsyEffect(actor, ef)) continue;
       const changes = Array.isArray(ef.system?.changes)
         ? ef.system.changes
         : (Array.isArray(ef.changes) ? ef.changes : []);
@@ -137,11 +185,12 @@ function readExtraReactionBonuses(actor) {
 
 /** Синхронизировать combatant.flags[NS].turnBudget при наличии (для согласованности с auto-combat.mjs). */
 async function syncCombatantTurnBudget(combatant, nextPool) {
-  if (!combatant || !nextPool) return;
+  if (!combatant || !nextPool || !canWriteDoc(combatant)) return;
   const budget = getFlag(combatant, NS, "turnBudget");
   if (!budget || typeof budget !== "object") return;
   const typed = {
     base: nextPool.base,
+    evadeOnly: nextPool.evadeOnly || 0,
     dodgeOnly: nextPool.dodgeOnly,
     parryOnly: nextPool.parryOnly
   };
@@ -155,13 +204,16 @@ async function syncCombatantTurnBudget(combatant, nextPool) {
 // ── Типизированные пулы Реакций ──────────────────────────────────────────────
 
 /**
- * Рассчитать детальный пул Реакций актора на Раунд.
- * Step Aside даёт слот ТОЛЬКО для Уклонения; Wall of Steel — ТОЛЬКО для Парирования.
- * @returns {{ base: number, dodgeOnly: number, parryOnly: number, total: number }}
+ * Рассчитать детальный пул Реакций актора на Раунд по правилам DoomBC:
+ *  • Step Aside даёт 1 дополнительную Реакцию на Избегание (`evadeOnly` — и Уклонение, и Парирование).
+ *  • Защитная стойка (`defensive`) даёт +1 Реакцию на Избегание рукопашных атак (`evadeOnly`).
+ *  • В состоянии Ярости (Frenzy) без Battle Rage Избегание запрещено (спец. слоты Избегания обнуляются);
+ *    с Battle Rage разрешено Парирование (Уклонение всё ещё запрещено).
+ * @returns {{ base: number, evadeOnly: number, dodgeOnly: number, parryOnly: number, total: number }}
  */
 export function calcDetailedReactions(actor) {
   if (!actor || isReactionBlockedByCondition(actor)) {
-    return { base: 0, dodgeOnly: 0, parryOnly: 0, total: 0 };
+    return { base: 0, evadeOnly: 0, dodgeOnly: 0, parryOnly: 0, total: 0 };
   }
 
   const hasStepAside = hasItemBySlugOrPattern(actor, {
@@ -169,11 +221,7 @@ export function calcDetailedReactions(actor) {
     pattern: /\bStep Aside\b|Шаг в Сторону/i,
     types: ["talent", "ability"]
   });
-  const hasWallOfSteel = hasItemBySlugOrPattern(actor, {
-    slug: "wall-of-steel",
-    pattern: /\bWall of Steel\b|Стена Стали/i,
-    types: ["talent", "ability"]
-  });
+  const defStanceReact = actor.system?.meleeStance === "defensive" ? 1 : 0;
 
   const extra = readExtraReactionBonuses(actor);
   const hrReact = getAstartesHouseruleMods(actor).reactions || 0;
@@ -181,34 +229,49 @@ export function calcDetailedReactions(actor) {
     actor.type === "vehicle"
     && Boolean(actor.system?.derived?.extraSwerveReaction || actor.system?.derived?.traitFlags?.extraSwerveReaction)
   ) ? 1 : 0;
+
+  const frenzied = isFrenziedActor(actor);
+  const battleRage = frenzied ? actorHasBattleRage(actor) : false;
+
   const base = 1 + extra.base + hrReact;
-  const dodgeOnly = (hasStepAside ? 1 : 0) + extra.dodgeOnly + vehSwerveReact;
-  const parryOnly = (hasWallOfSteel ? 1 : 0) + extra.parryOnly;
+  let evadeOnly = (hasStepAside ? 1 : 0) + defStanceReact + extra.evadeOnly;
+  let dodgeOnly = extra.dodgeOnly + vehSwerveReact;
+  let parryOnly = extra.parryOnly;
+
+  if (frenzied && !battleRage) {
+    evadeOnly = 0;
+    dodgeOnly = 0;
+    parryOnly = 0;
+  } else if (frenzied && battleRage) {
+    dodgeOnly = 0;
+  }
 
   return {
     base,
+    evadeOnly,
     dodgeOnly,
     parryOnly,
-    total: base + dodgeOnly + parryOnly
+    total: base + evadeOnly + dodgeOnly + parryOnly
   };
 }
 
 /**
- * Чистое списание Реакции из типизированного пула.
- * - `"dodge"`: сначала тратит `dodgeOnly`, затем `base` (НИКОГДА `parryOnly`).
- * - `"parry"`: сначала тратит `parryOnly`, затем `base` (НИКОГДА `dodgeOnly`).
- * - `"other"`: тратит только `base`.
- * @param {{ base?: number, dodgeOnly?: number, parryOnly?: number }} pool
- * @param {"dodge"|"parry"|"other"} kind
- * @returns {{ ok: boolean, spentSlot: "dodgeOnly"|"parryOnly"|"base"|null, nextPool: object, reason: string }}
+ * Чистое списание Реакции из типизированного пула:
+ *  - `"dodge"` / `"swerve"`: сначала `dodgeOnly`, затем `evadeOnly` (Step Aside), затем `base` (НИКОГДА `parryOnly`).
+ *  - `"parry"`: сначала `parryOnly`, затем `evadeOnly` (Step Aside / Защитная стойка), затем `base` (НИКОГДА `dodgeOnly`).
+ *  - `"other"`: тратит только `base`.
+ * @param {{ base?: number, evadeOnly?: number, dodgeOnly?: number, parryOnly?: number }} pool
+ * @param {"dodge"|"parry"|"swerve"|"other"} kind
+ * @returns {{ ok: boolean, spentSlot: "dodgeOnly"|"parryOnly"|"evadeOnly"|"base"|null, nextPool: object, reason: string }}
  */
 export function spendTypedReaction(pool, kind = "other") {
   const cur = {
     base: Math.max(0, Math.floor(Number(pool?.base) || 0)),
+    evadeOnly: Math.max(0, Math.floor(Number(pool?.evadeOnly) || 0)),
     dodgeOnly: Math.max(0, Math.floor(Number(pool?.dodgeOnly) || 0)),
     parryOnly: Math.max(0, Math.floor(Number(pool?.parryOnly) || 0))
   };
-  cur.total = cur.base + cur.dodgeOnly + cur.parryOnly;
+  cur.total = cur.base + cur.evadeOnly + cur.dodgeOnly + cur.parryOnly;
 
   const normKind = String(kind || "other").trim().toLowerCase();
   const next = { ...cur };
@@ -218,6 +281,9 @@ export function spendTypedReaction(pool, kind = "other") {
     if (next.dodgeOnly > 0) {
       next.dodgeOnly -= 1;
       spentSlot = "dodgeOnly";
+    } else if (next.evadeOnly > 0) {
+      next.evadeOnly -= 1;
+      spentSlot = "evadeOnly";
     } else if (next.base > 0) {
       next.base -= 1;
       spentSlot = "base";
@@ -227,7 +293,7 @@ export function spendTypedReaction(pool, kind = "other") {
         spentSlot: null,
         nextPool: cur,
         reason: cur.parryOnly > 0
-          ? "Слот «Стена Стали» (Парирование) нельзя потратить на Уклонение."
+          ? "Специализированный слот Парирования нельзя потратить на Уклонение."
           : "Нет доступных Реакций для Уклонения."
       };
     }
@@ -235,6 +301,9 @@ export function spendTypedReaction(pool, kind = "other") {
     if (next.parryOnly > 0) {
       next.parryOnly -= 1;
       spentSlot = "parryOnly";
+    } else if (next.evadeOnly > 0) {
+      next.evadeOnly -= 1;
+      spentSlot = "evadeOnly";
     } else if (next.base > 0) {
       next.base -= 1;
       spentSlot = "base";
@@ -244,7 +313,7 @@ export function spendTypedReaction(pool, kind = "other") {
         spentSlot: null,
         nextPool: cur,
         reason: cur.dodgeOnly > 0
-          ? "Слот «Шаг в Сторону» (Уклонение) нельзя потратить на Парирование."
+          ? "Специализированный слот Уклонения/Виража нельзя потратить на Парирование."
           : "Нет доступных Реакций для Парирования."
       };
     }
@@ -257,58 +326,110 @@ export function spendTypedReaction(pool, kind = "other") {
         ok: false,
         spentSlot: null,
         nextPool: cur,
-        reason: "Нет базовой Реакции (специализированные слоты Уклонения/Парирования не подходят)."
+        reason: "Нет базовой Реакции (слот «Шаг в Сторону» / специализированные слоты Избегания не подходят)."
       };
     }
   }
 
-  next.total = next.base + next.dodgeOnly + next.parryOnly;
+  next.total = next.base + next.evadeOnly + next.dodgeOnly + next.parryOnly;
   return { ok: true, spentSlot, nextPool: next, reason: "" };
 }
 
-/** Прочитать текущий пул Реакций (с участника боя или с актора), ограниченный максимумом. */
+/** Проверка запрета на Избегание из-за состояния Ярости (Frenzy / Battle Rage). */
+function checkFrenzyReactionBlock(actor, kind) {
+  if (!isFrenziedActor(actor)) return null;
+  const normKind = String(kind || "other").trim().toLowerCase();
+  if (normKind === "dodge" || normKind === "swerve") {
+    return "В состоянии Ярости (Frenzy) нельзя совершать Уклонение.";
+  }
+  if (normKind === "parry" && !actorHasBattleRage(actor)) {
+    return "В состоянии Ярости (Frenzy) нельзя Парировать (нужен талант Battle Rage / Боевой Гнев).";
+  }
+  return null;
+}
+
+/** Прочитать текущий пул Реакций (с участника боя или с актора), привязанный к активному бою. */
 export function getTypedReactions(actor, combatant = null) {
   const maxPool = calcDetailedReactions(actor);
+  const scope = getActiveCombatScope();
+  // Вне активного боя в Foundry не применяем устаревшие флаги прошлых боёв
+  if (scope.inFoundry && !scope.active && !combatant) {
+    return { ...maxPool, max: maxPool };
+  }
+
   const holder = combatant || actor;
   const saved = getAutoFlag(holder, FLAG_TYPED_REACTIONS)
     ?? (combatant ? getFlag(combatant, NS, "turnBudget")?.typed : undefined);
   if (!saved || typeof saved !== "object") {
     return { ...maxPool, max: maxPool };
   }
+  if (scope.active) {
+    if (saved.combatId && scope.combatId && saved.combatId !== scope.combatId) {
+      return { ...maxPool, max: maxPool };
+    }
+    if (saved.round != null && scope.round != null) {
+      const savedR = Number(saved.round);
+      if (Number.isFinite(savedR) && (scope.round < savedR || scope.round > savedR + 1)) {
+        return { ...maxPool, max: maxPool };
+      }
+    }
+  }
+
   const base = clamp(saved.base ?? maxPool.base, 0, maxPool.base);
+  const evadeOnly = clamp(saved.evadeOnly ?? maxPool.evadeOnly, 0, maxPool.evadeOnly);
   const dodgeOnly = clamp(saved.dodgeOnly ?? maxPool.dodgeOnly, 0, maxPool.dodgeOnly);
   const parryOnly = clamp(saved.parryOnly ?? maxPool.parryOnly, 0, maxPool.parryOnly);
   return {
     base,
+    evadeOnly,
     dodgeOnly,
     parryOnly,
-    total: base + dodgeOnly + parryOnly,
+    total: base + evadeOnly + dodgeOnly + parryOnly,
     max: maxPool
+  };
+}
+
+function tagPoolWithCombatScope(pool) {
+  const scope = getActiveCombatScope();
+  if (!scope.active) return { ...pool };
+  return {
+    ...pool,
+    combatId: scope.combatId,
+    round: scope.round
   };
 }
 
 /** Сбросить пул Реакций участника боя / актора на начало хода. */
 export async function resetTypedReactions(actor, combatant = null) {
   const maxPool = calcDetailedReactions(actor);
-  if (combatant) {
-    await setFlag(combatant, MODULE_ID, FLAG_TYPED_REACTIONS, maxPool);
+  const tagged = tagPoolWithCombatScope(maxPool);
+  if (combatant && canWriteDoc(combatant)) {
+    await setFlag(combatant, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
   }
-  if (actor) {
-    await setFlag(actor, MODULE_ID, FLAG_TYPED_REACTIONS, maxPool);
+  if (actor && canWriteDoc(actor)) {
+    await setFlag(actor, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
   }
   return maxPool;
 }
 
 /** Потратить Реакцию выбранного типа и сохранить обновлённый пул. */
 export async function consumeActorReaction(actor, kind = "other", combatant = null) {
+  const frenzyErr = checkFrenzyReactionBlock(actor, kind);
+  if (frenzyErr) {
+    return { ok: false, spentSlot: null, nextPool: getTypedReactions(actor, combatant), reason: frenzyErr };
+  }
   const current = getTypedReactions(actor, combatant);
   const res = spendTypedReaction(current, kind);
-  if (res.ok) {
-    if (combatant) {
-      await setFlag(combatant, MODULE_ID, FLAG_TYPED_REACTIONS, res.nextPool);
+  const scope = getActiveCombatScope();
+  if (res.ok && (!scope.inFoundry || scope.active || combatant)) {
+    const tagged = tagPoolWithCombatScope(res.nextPool);
+    if (combatant && canWriteDoc(combatant)) {
+      await setFlag(combatant, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
       await syncCombatantTurnBudget(combatant, res.nextPool);
     }
-    if (actor) await setFlag(actor, MODULE_ID, FLAG_TYPED_REACTIONS, res.nextPool);
+    if (actor && canWriteDoc(actor)) {
+      await setFlag(actor, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
+    }
   }
   return res;
 }
@@ -318,6 +439,10 @@ export function checkTypedReactionAvailable(actor, kind = "other", combatant = n
   if (!actor) return { ok: false, spentSlot: null, nextPool: null, reason: "Актор не найден." };
   const cb = combatant || findCombatantForActor(actor);
   const pool = getTypedReactions(actor, cb);
+  const frenzyErr = checkFrenzyReactionBlock(actor, kind);
+  if (frenzyErr) {
+    return { ok: false, spentSlot: null, nextPool: pool, reason: frenzyErr, combatant: cb };
+  }
   return { ...spendTypedReaction(pool, kind), combatant: cb };
 }
 
@@ -328,6 +453,18 @@ export async function guardAndConsumeReactionOnClick(actor, kind = "other", opts
   if (!actor) {
     return { allowed: false, blocked: true, spentSlot: null, nextPool: null, reason: "Актор не найден." };
   }
+  const frenzyErr = checkFrenzyReactionBlock(actor, kind);
+  if (frenzyErr) {
+    if (!opts.silent) globalThis.ui?.notifications?.warn?.(`${actor.name}: ${frenzyErr}`);
+    return {
+      allowed: false,
+      blocked: true,
+      spentSlot: null,
+      nextPool: getTypedReactions(actor, opts.combatant),
+      reason: frenzyErr
+    };
+  }
+
   const enabled = opts.enforce !== undefined
     ? Boolean(opts.enforce)
     : Boolean(getSetting("enableTypedReactions", true));
@@ -336,6 +473,18 @@ export async function guardAndConsumeReactionOnClick(actor, kind = "other", opts
   }
 
   const cb = opts.combatant || findCombatantForActor(actor);
+  const scope = getActiveCombatScope();
+  // Вне активного боя в Foundry не списываем и не блокируем постоянный флаг на акторе
+  if (scope.inFoundry && !scope.active && !cb) {
+    return {
+      allowed: true,
+      blocked: false,
+      spentSlot: null,
+      nextPool: calcDetailedReactions(actor),
+      reason: ""
+    };
+  }
+
   const current = getTypedReactions(actor, cb);
   const res = spendTypedReaction(current, kind);
 
@@ -353,11 +502,14 @@ export async function guardAndConsumeReactionOnClick(actor, kind = "other", opts
   }
 
   if (!opts.dryRun) {
-    if (cb) {
-      await setFlag(cb, MODULE_ID, FLAG_TYPED_REACTIONS, res.nextPool);
+    const tagged = tagPoolWithCombatScope(res.nextPool);
+    if (cb && canWriteDoc(cb)) {
+      await setFlag(cb, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
       await syncCombatantTurnBudget(cb, res.nextPool);
     }
-    await setFlag(actor, MODULE_ID, FLAG_TYPED_REACTIONS, res.nextPool);
+    if (canWriteDoc(actor)) {
+      await setFlag(actor, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
+    }
   }
 
   return {
@@ -386,6 +538,10 @@ export function evaluateFatiguePenalty(actor, charKey, opts = {}) {
   const k = String(charKey || "").toLowerCase();
   if (EXEMPT_FATIGUE_CHARS.has(k)) {
     return { penalty: 0, immune: true, reason: "Характеристика не штрафуется Усталостью" };
+  }
+
+  if (isFrenziedActor(actor)) {
+    return { penalty: 0, immune: true, reason: "Ярость (Frenzy): игнорирует штраф −10 от Усталости" };
   }
 
   const hasStuff = hasItemBySlugOrPattern(actor, {
@@ -603,7 +759,9 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
     }
     let swerveOk = !der.swerveDisabled;
     if (swerveOk && reactionPool) {
-      const hasSwerveSlot = (Number(reactionPool.dodgeOnly) || 0) > 0 || (Number(reactionPool.base) || 0) > 0;
+      const hasSwerveSlot = (Number(reactionPool.dodgeOnly) || 0) > 0
+        || (Number(reactionPool.evadeOnly) || 0) > 0
+        || (Number(reactionPool.base) || 0) > 0;
       if (!hasSwerveSlot) {
         swerveOk = false;
         breakdown.dodgeBlockedReason = "Нет доступного слота Реакции для Виража.";
@@ -647,9 +805,24 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
   let canDodge = Boolean(rawCanDodge) && dodgeMod > -900;
   let canParry = Boolean(rawCanParry) && parryMod > -900;
 
+  if (isFrenziedActor(actor)) {
+    if (canDodge) {
+      canDodge = false;
+      breakdown.dodgeBlockedReason = "В состоянии Ярости (Frenzy) нельзя Уклоняться.";
+    }
+    if (canParry && !actorHasBattleRage(actor)) {
+      canParry = false;
+      breakdown.parryBlockedReason = "В состоянии Ярости (Frenzy) нельзя Парировать (нужен Battle Rage / Боевой Гнев).";
+    }
+  }
+
   if (reactionPool) {
-    const hasDodgeSlot = (Number(reactionPool.dodgeOnly) || 0) > 0 || (Number(reactionPool.base) || 0) > 0;
-    const hasParrySlot = (Number(reactionPool.parryOnly) || 0) > 0 || (Number(reactionPool.base) || 0) > 0;
+    const hasDodgeSlot = (Number(reactionPool.dodgeOnly) || 0) > 0
+      || (Number(reactionPool.evadeOnly) || 0) > 0
+      || (Number(reactionPool.base) || 0) > 0;
+    const hasParrySlot = (Number(reactionPool.parryOnly) || 0) > 0
+      || (Number(reactionPool.evadeOnly) || 0) > 0
+      || (Number(reactionPool.base) || 0) > 0;
     if (canDodge && !hasDodgeSlot) {
       canDodge = false;
       breakdown.dodgeBlockedReason = "Нет доступного слота Реакции для Уклонения.";
@@ -676,9 +849,12 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
     const fat = evaluateFatiguePenalty(actor, "ag", { nightTerror, nightShift });
 
     let talentBonus = 0;
-    if (hasItemBySlugOrPattern(actor, { slug: "chaotic-pattern", pattern: /\bChaotic Pattern\b|Хаотичный паттерн/i, types: ["talent"] })) {
-      talentBonus += 10;
-      breakdown.dodge.push("Chaotic Pattern +10");
+    if (["character", "daemon", "demonPrince"].includes(actor.type)) {
+      for (const t of talentTestMods(actor, { skillKey: "dodge" })) {
+        if (!t.auto || !t.mod) continue;
+        talentBonus += Number(t.mod) || 0;
+        breakdown.dodge.push(`${t.talent || t.label} ${t.mod >= 0 ? "+" : ""}${t.mod}`);
+      }
     }
 
     const cmd = (Number(commandBonus) || 0) + (Number(commandDodgeBonus) || 0);
@@ -728,14 +904,23 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
         const fat = evaluateFatiguePenalty(actor, "ws", { nightTerror, nightShift });
 
         let talentBonus = 0;
-        const inDefStance = stanceKey === "defensive";
-        if (inDefStance && hasItemBySlugOrPattern(actor, { slug: "shield-stance", pattern: /\bShield Stance\b|Стойка Щита/i, types: ["talent"] })) {
-          talentBonus += 10;
-          breakdown.parry.push("Shield Stance +10");
+        let hasWallOfIronFaithAuto = false;
+        if (["character", "daemon", "demonPrince"].includes(actor.type)) {
+          for (const t of talentTestMods(actor, { skillKey: "parry" })) {
+            if (!t.auto || !t.mod) continue;
+            talentBonus += Number(t.mod) || 0;
+            if (/Wall of Iron Faith/i.test(String(t.talent || t.key || ""))) hasWallOfIronFaithAuto = true;
+            breakdown.parry.push(`${t.talent || t.label} ${t.mod >= 0 ? "+" : ""}${t.mod}`);
+          }
         }
-        if (inDefStance && hasItemBySlugOrPattern(actor, { slug: "virtuoso-of-protection", pattern: /\bVirtuoso of Protection\b|Виртуоз Защиты/i, types: ["talent"] })) {
-          talentBonus += 20;
-          breakdown.parry.push("Virtuoso of Protection +20");
+        const inDefOrCover = stanceKey === "defensive" || stanceKey === "covering";
+        if (!hasWallOfIronFaithAuto && inDefOrCover && hasItemBySlugOrPattern(actor, {
+          slug: "wall-of-iron-faith",
+          pattern: /\bWall of Iron Faith\b|Стена Стойкости|\bShield Stance\b|Стойка Щита/i,
+          types: ["talent"]
+        })) {
+          talentBonus += 10;
+          breakdown.parry.push("Wall of Iron Faith +10");
         }
 
         const cmd = (Number(commandBonus) || 0) + (Number(commandParryBonus) || 0);

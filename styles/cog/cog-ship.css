@@ -148,7 +148,7 @@
 .wh-cog .shx-schem-svg .z.on { fill: rgba(var(--cr-ffbf52), 0.09); stroke: rgba(var(--cr-ffbf52), 0.45); stroke-dasharray: none; }
 .wh-cog .shx-schem-svg .z-keel { fill: none; }
 .wh-cog .shx-schem-svg .z-keel.on { fill: none; stroke: rgba(var(--cr-ffbf52), 0.35); stroke-dasharray: 5 4; }
-.wh-cog .shx-schem-svg .hull { fill: url(#shxHull); stroke: var(--c-9dffc9); stroke-width: 1.4; filter: drop-shadow(0 0 6px rgba(var(--cr-4dffa6), 0.45)); }
+.wh-cog .shx-schem-svg .hull { stroke: var(--c-9dffc9); stroke-width: 1.4; filter: drop-shadow(0 0 6px rgba(var(--cr-4dffa6), 0.45)); }
 .wh-cog .shx-schem-svg .rib { stroke: rgba(var(--cr-04140d), 0.7); stroke-width: 1; fill: none; }
 .wh-cog .shx-schem-svg .tower { fill: var(--c-0a2a1c); stroke: var(--c-9dffc9); stroke-width: 1; }
 .wh-cog .shx-schem-svg .mount { fill: var(--c-0a2a1c); stroke: var(--cog-amber); stroke-width: 1.2; }

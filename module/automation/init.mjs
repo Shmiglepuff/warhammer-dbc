@@ -23,6 +23,7 @@ import {
   totalAblativeWounds,
   addAblativeLayer,
   removeAblativeLayer,
+  expireAblativeLayers,
   consumeAblativeLayers,
   consumeAllAblativePools,
   getDamageSnapshots,
@@ -100,6 +101,8 @@ import {
   validateZagonshchikPackLimits,
   computeSharedInitiativeOrder,
   syncPackInitiativeInCombat,
+  pruneDeletedMinionLinks,
+  registerMinionCleanupHooks,
   openMinionManager
 } from "./apps/minion-manager.mjs";
 import {
@@ -146,8 +149,8 @@ export const AUTOMATION_SETTINGS_DEF = [
   },
   {
     key: "enableTypedReactions",
-    name: "Раздельные Реакции (Step Aside / Wall of Steel)",
-    hint: "Отслеживать раздельный пул Реакций (Уклонение / Парирование / Прочие) с учётом Step Aside и Wall of Steel на карточках защиты.",
+    name: "Раздельные Реакции (Step Aside / Избегание)",
+    hint: "Отслеживать раздельный пул Реакций (Базовые / Избегание / Уклонение) с учётом Step Aside и Защитной стойки на карточках защиты.",
     default: true
   },
   {
@@ -158,7 +161,7 @@ export const AUTOMATION_SETTINGS_DEF = [
   },
   {
     key: "enableTalentPack",
-    name: "Расширенный пакет талантов (+43 таланта/черты и реальный 1d5)",
+    name: "Расширенный пакет талантов (+43 таланта/черты)",
     hint: "Добавляет в TALENT_MECH и провайдеры атак/тестов более 40 боевых, защитных и элитных механик.",
     default: true
   },
@@ -213,6 +216,7 @@ export function buildAutomationApi() {
     totalAblativeWounds,
     addAblativeLayer,
     removeAblativeLayer,
+    expireAblativeLayers,
     consumeAblativeLayers,
     consumeAllAblativePools,
     getDamageSnapshots,
@@ -278,6 +282,7 @@ export function buildAutomationApi() {
     validateZagonshchikPackLimits,
     computeSharedInitiativeOrder,
     syncPackInitiativeInCombat,
+    pruneDeletedMinionLinks,
     openMinionManager,
     // Hotbar macros
     buildHotbarMacroSpec,
@@ -298,9 +303,19 @@ export function buildAutomationApi() {
 }
 
 let _initialized = false;
+let _coreProvidersRegistered = false;
 
 /** Инициализация встроенной автоматизации (вызывается на хуке `ready`). */
 export async function initializeAutomation() {
+  // Базовые провайдеры Силовой Брони и Психосил являются частью ядра системы и
+  // должны регистрироваться всегда, даже если активен устаревший внешний модуль.
+  if (!_coreProvidersRegistered) {
+    _coreProvidersRegistered = true;
+    registerPowerArmourProviders(talentMechanicsMod);
+    registerPsyProviders(talentMechanicsMod);
+    registerPsySocketHandler();
+  }
+
   const legacyActive = Boolean(globalThis.game?.modules?.get?.(LEGACY_MODULE_ID)?.active);
   if (legacyActive) {
     console.warn(`${NS} | Обнаружен активный внешний модуль '${LEGACY_MODULE_ID}'. Встроенная автоматизация пропущена во избежание дублирования хуков.`);
@@ -327,6 +342,7 @@ export async function initializeAutomation() {
       toggleFrenzy,
       requestFearTestCard,
       addAblativeLayer,
+      expireAblativeLayers,
       undoDamageFromSnapshot,
       spendTypedReaction,
       calcDetailedReactions
@@ -340,9 +356,6 @@ export async function initializeAutomation() {
   if (getSetting("enableTalentPack", true)) {
     registerTalentPack(talentMechanicsMod);
   }
-  registerPowerArmourProviders(talentMechanicsMod);
-  registerPsyProviders(talentMechanicsMod);
-  registerPsySocketHandler();
   if (getSetting("enableCustomElites", true) && typeof eliteGearMod.registerCustomElites === "function") {
     // Элитные архетипы (~1 МБ) не грузим на старте у игроков: Загонщик уже прошит в elite-archetypes.mjs,
     // а дозаливка в компендиумы нужна только активному ГМу.
@@ -372,6 +385,7 @@ export async function initializeAutomation() {
   if (getSetting("enableHotbarMacros", true)) {
     registerHotbarMacros();
   }
+  registerMinionCleanupHooks();
 
   // Пересчитать производные данные загруженных актёров + непривязанных токенов ТОЛЬКО активной/просматриваемой сцены
   // (не инстанциируем сотни синтетических актёров из десятков неактивных сцен на старте).

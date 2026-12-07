@@ -151,15 +151,29 @@ const ASPIR_LEGACY = { pride: "Гордость", motivation: "Мотиваци�
 function migrateCharacterLike(source) {
   const asp = source.aspirations;
   if (asp && typeof asp === "object" && !Array.isArray(asp)) {
-    if (source.profitFactor === undefined && asp.profitFactor !== undefined) {
-      source.profitFactor = Number(asp.profitFactor) || 0;
+    const hasLegacyKey =
+      "pride" in asp ||
+      "motivation" in asp ||
+      "influence" in asp ||
+      "profitFactor" in asp;
+    if (hasLegacyKey) {
+      if (source.profitFactor === undefined && asp.profitFactor !== undefined) {
+        source.profitFactor = Number(asp.profitFactor) || 0;
+      }
+      const list = [];
+      for (const [k, label] of Object.entries(ASPIR_LEGACY)) {
+        const txt = String(asp[k] ?? "").trim();
+        if (txt) list.push({ custom: true, name: `${label}: ${txt}`, mods: "", desc: "" });
+      }
+      source.aspirations = list;
+    } else {
+      const keys = Object.keys(asp);
+      if (keys.length && keys.every(k => /^\d+$/.test(k))) {
+        source.aspirations = keys.sort((a, b) => Number(a) - Number(b)).map(k => asp[k]);
+      } else {
+        source.aspirations = Object.values(asp);
+      }
     }
-    const list = [];
-    for (const [k, label] of Object.entries(ASPIR_LEGACY)) {
-      const txt = String(asp[k] ?? "").trim();
-      if (txt) list.push({ custom: true, name: `${label}: ${txt}`, mods: "", desc: "" });
-    }
-    source.aspirations = list;
   }
   return source;
 }

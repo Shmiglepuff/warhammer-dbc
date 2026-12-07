@@ -20,7 +20,7 @@ import { esc } from "../helpers/html.mjs";
 
 const NS = "warhammer-dbc";
 const RES_KEYS = Object.keys(RESOURCE_TYPES);
-const RAW_KEYS = RES_KEYS.filter(k => RESOURCE_TYPES[k].group === "raw");
+const RAW_KEYS = RES_KEYS.filter(k => RESOURCE_TYPES[k].cat === "raw");
 const CORE_ECON_KEYS = ["plasteel", "provisions", "weapons", "tech", "promethium", "ore"];
 const CRIT_DEFICIT_KEYS = ["provisions", "manpower", "plasteel", "promethium"];
 
@@ -57,7 +57,7 @@ export function normalizeProtectorateState(raw = null) {
     edicts: { ...defaultEdicts(), ...(raw.edicts || {}) },
     stockpile: { ...base.stockpile, ...(raw.stockpile || {}) },
     worlds: { ...(raw.worlds || {}) },
-    queues: Array.isArray(raw.queues) ? raw.queues.map(q => ({ ...q })) : [],
+    queues: Array.isArray(raw.queues) ? raw.queues.map(q => ({ ...q, ...(q?.cost ? { cost: { ...q.cost } } : {}) })) : [],
     crises: Array.isArray(raw.crises) ? raw.crises.map(c => ({ ...c })) : [],
     history: Array.isArray(raw.history) ? raw.history.slice(0, 24) : []
   };
@@ -133,15 +133,15 @@ export function collectEdictModifiers(state) {
     const opt = axis.options[optKey];
     if (!opt?.fx) continue;
     const fx = opt.fx;
-    if (fx.titheMul) mods.titheMul *= fx.titheMul;
-    if (fx.prodMul) mods.prodMul *= fx.prodMul;
-    if (fx.provMul) mods.provMul *= fx.provMul;
-    if (fx.milProdMul) mods.milProdMul *= fx.milProdMul;
-    if (fx.techMul) mods.techMul *= fx.techMul;
-    if (fx.rareMul) mods.rareMul *= fx.rareMul;
-    if (fx.fleetUpkeepMul) mods.fleetUpkeepMul *= fx.fleetUpkeepMul;
-    if (fx.weaponsUpkeepMul) mods.weaponsUpkeepMul *= fx.weaponsUpkeepMul;
-    if (fx.oreUpkeepMul) mods.oreUpkeepMul *= fx.oreUpkeepMul;
+    if (fx.titheMul != null) mods.titheMul *= fx.titheMul;
+    if (fx.prodMul != null) mods.prodMul *= fx.prodMul;
+    if (fx.provMul != null) mods.provMul *= fx.provMul;
+    if (fx.milProdMul != null) mods.milProdMul *= fx.milProdMul;
+    if (fx.techMul != null) mods.techMul *= fx.techMul;
+    if (fx.rareMul != null) mods.rareMul *= fx.rareMul;
+    if (fx.fleetUpkeepMul != null) mods.fleetUpkeepMul *= fx.fleetUpkeepMul;
+    if (fx.weaponsUpkeepMul != null) mods.weaponsUpkeepMul *= fx.weaponsUpkeepMul;
+    if (fx.oreUpkeepMul != null) mods.oreUpkeepMul *= fx.oreUpkeepMul;
     if (fx.orderDrift) mods.orderDrift += fx.orderDrift;
     if (fx.defBonus) mods.defBonus += fx.defBonus;
     if (fx.pfMod) mods.pfMod += fx.pfMod;
@@ -194,7 +194,7 @@ export function computeSupplyNetwork({ systemIds = [], routes = [], capitalSysId
   while (q.length) {
     q.sort((a, b) => dist.get(a).cost - dist.get(b).cost);
     const u = q.shift();
-    if (u !== hub && blockadedSys.has(u)) continue; // блокада обрывает транзит через систему
+    if (blockadedSys.has(u)) continue; // блокада (включая столицу) обрывает транзит через систему
     const du = dist.get(u);
     for (const e of (adj.get(u) || [])) {
       const nc = du.cost + e.cost;
@@ -342,8 +342,16 @@ export function computeProtectorateSnapshot({
       const band = orderBandFor(order);
 
       const bodyCrises = [...sysCrises.filter(c => !c.bodyId || c.bodyId === b.id), ...(crisesByBody.get(b.id) || []).filter(c => c.sysId !== sys.id)];
-      const crisisOutMul = bodyCrises.reduce((m, c) => m * (Number(c.effect?.outputMul) || 1), 1);
-      const crisisTechMul = bodyCrises.reduce((m, c) => m * (Number(c.effect?.techMul) || 1), 1);
+      const crisisOutMul = bodyCrises.reduce((m, c) => {
+        const raw = c.effect?.outputMul;
+        const n = raw == null ? 1 : Number(raw);
+        return m * (Number.isFinite(n) ? Math.max(0, n) : 1);
+      }, 1);
+      const crisisTechMul = bodyCrises.reduce((m, c) => {
+        const raw = c.effect?.techMul;
+        const n = raw == null ? 1 : Number(raw);
+        return m * (Number.isFinite(n) ? Math.max(0, n) : 1);
+      }, 1);
 
       const milCount = imps.filter(im => im.cat === "military").length;
       const hasShipyard = b.bodyType === "station" || imps.some(im => SHIPYARD_RE.test(im.name || ""));
@@ -367,9 +375,10 @@ export function computeProtectorateSnapshot({
       for (const k of RAW_KEYS) {
         const ab = Number(res[k]) || 0;
         if (!hasExtractium(extr, k) || ab <= 0) continue;
-        const out = Math.max(1, Math.round(ab * sup.eff * band.outputMul * crisisOutMul));
+        const exMul = sup.eff * band.outputMul * crisisOutMul;
+        const out = exMul <= 0 ? 0 : Math.max(1, Math.round(ab * exMul));
         addInc(k, out, breakdown.extractiums);
-        worldProd[k] = (worldProd[k] || 0) + out;
+        if (out > 0) worldProd[k] = (worldProd[k] || 0) + out;
         addExp("manpower", 5, breakdown.extractiums);
       }
 
@@ -388,15 +397,17 @@ export function computeProtectorateSnapshot({
         const { gives, spends } = improvementFlow(im);
         for (const [k, v] of Object.entries(gives)) {
           let m = effMul;
-          if (RESOURCE_TYPES[k]?.group === "product") m *= mods.prodMul;
+          if (RESOURCE_TYPES[k]?.cat === "product") m *= mods.prodMul;
           if (k === "provisions") m *= mods.provMul;
           if (k === "plasteel" || k === "weapons") m *= mods.milProdMul;
           if (k === "tech") m *= mods.techMul * crisisTechMul;
           if (k === "archeotech" || k === "xenotech") m *= mods.rareMul;
-          const val = Math.max(1, Math.round(v * m));
+          const val = m <= 0 ? 0 : Math.max(1, Math.round(v * m));
           addInc(k, val, breakdown.improvements);
-          worldProd[k] = (worldProd[k] || 0) + val;
-          if (k === "manpower") mpIncome += val;
+          if (val > 0) {
+            worldProd[k] = (worldProd[k] || 0) + val;
+            if (k === "manpower") mpIncome += val;
+          }
         }
         for (const [k, v] of Object.entries(spends)) {
           let uMul = 1;
@@ -707,9 +718,10 @@ export function resolveCycleTransition(snapshot, rawState, opts = {}) {
 //  6. Орбитальное снабжение и ремонт кораблей (чистые расчёты)
 // ════════════════════════════════════════════════════════════════════════
 
-export function computeShipResupplyCost(currentSupplies, wantMonths = null) {
+export function computeShipResupplyCost(currentSupplies, wantMonths = null, maxSupplies = SHIP_MAX_SUPPLIES) {
   const cur = Math.max(0, Number(currentSupplies) || 0);
-  const maxAdd = Math.max(0, SHIP_MAX_SUPPLIES - cur);
+  const cap = Math.max(1, Number(maxSupplies) || SHIP_MAX_SUPPLIES);
+  const maxAdd = Math.max(0, cap - cur);
   const add = wantMonths == null ? maxAdd : clamp(Math.round(Number(wantMonths) || 0), 0, maxAdd);
   return {
     months: add,
@@ -783,6 +795,10 @@ export function getProtectorateState() {
 }
 
 export async function saveProtectorateState(next) {
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Изменять состояние Протектората может только Мастер.");
+    return null;
+  }
   const norm = normalizeProtectorateState(next);
   invalidateProtectorateCache();
   await game.settings.set(NS, "protectorateState", norm);
@@ -799,20 +815,31 @@ export function extractLiveInputs(atlasData = null) {
   const contracts  = game.settings.get(NS, "protectorateContracts") || [];
   const state      = getProtectorateState();
 
+  const isGM = !!game.user?.isGM;
   const systems = game.actors
-    .filter(a => a.type === "starSystem" && a.system?.inProtectorate)
+    .filter(a => a.type === "starSystem" && a.system?.inProtectorate && (isGM || a.visible !== false))
     .sort((a, b) => a.name.localeCompare(b.name, "ru"))
     .map(a => {
       const bodies = a.items
-        .filter(i => i.type === "celestialBody" && i.system.bodyType !== "star")
+        .filter(i => {
+          if (i.type !== "celestialBody" || i.system.bodyType === "star") return false;
+          if (isGM) return true;
+          const s = i.system;
+          const hasPop = !!(s.population?.size || (Number(s.resources?.manpower) || 0) > 0);
+          const visibleImps = (s.improvements || []).filter(im => !im.hidden && !im.gmOnly);
+          const isCapital = capitalRef === `${a.id}.${i.id}`;
+          if (s.scouted === false && !hasPop && !visibleImps.length && !isCapital) return false;
+          return true;
+        })
         .map(b => {
           const s = b.system;
           const hasPop = !!(s.population?.size || (Number(s.resources?.manpower) || 0) > 0);
+          const imps = isGM ? (s.improvements || []) : (s.improvements || []).filter(im => !im.hidden && !im.gmOnly);
           return {
             id: b.id, name: b.name, bodyType: s.bodyType, worldClass: s.worldClass || "",
             hasPop, tithe: s.tithe || "", titheExempt: s.titheExempt || [],
             resources: s.resources || {}, extractiums: s.extractiums || {},
-            improvements: s.improvements || []
+            improvements: imps
           };
         });
       return { id: a.id, name: a.name, region: a.system.region || "", starClass: a.system.dominantStar || "", bodies };
@@ -823,14 +850,16 @@ export function extractLiveInputs(atlasData = null) {
     .filter(a => a.type === "ship")
     .map(a => {
       const pos = fleetMap[a.id] || {};
+      const s = a.system || {};
       return {
         id: a.id, name: a.name,
-        shipType: a.system?.shipType || "frigate",
-        rel: a.system?.shipRelation || "neutral",
+        shipType: s.shipType || "frigate",
+        rel: s.shipRelation || "neutral",
         sysId: pos.sys || "", bodyId: pos.body || "",
-        supplies: Number(a.system?.supplies?.value) || 0,
-        hullValue: Number(a.system?.hullIntegrity?.value) || 0,
-        hullMax: Number(a.system?.hullIntegrity?.max) || 0
+        supplies: Number(s.supplies?.value) || 0,
+        suppliesMax: Number(s.derived?.supplies?.max) || Number(s.supplies?.max) || SHIP_MAX_SUPPLIES,
+        hullValue: Number(s.hullIntegrity?.value) || 0,
+        hullMax: Number(s.derived?.hullIntegrityMax) || Number(s.hullIntegrity?.max) || 0
       };
     });
 
@@ -844,6 +873,7 @@ export function extractLiveInputs(atlasData = null) {
 export function getLiveProtectorate(atlasData = null) {
   const inputs = extractLiveInputs(atlasData);
   const sig = JSON.stringify([
+    !!game.user?.isGM,
     inputs.capitalRef,
     inputs.state.cycle,
     inputs.state.daysInCycle,
@@ -852,14 +882,21 @@ export function getLiveProtectorate(atlasData = null) {
     inputs.state.warrant,
     inputs.state.edicts,
     inputs.state.stockpile,
-    inputs.state.queues.length,
-    inputs.state.crises.map(c => c.id),
-    Object.keys(inputs.state.worlds).map(k => [k, inputs.state.worlds[k].tier, inputs.state.worlds[k].order, inputs.state.worlds[k].garrison]),
+    inputs.state.queues,
+    inputs.state.crises,
+    inputs.state.worlds,
     inputs.otherCosts,
-    inputs.contracts.length,
-    inputs.routes.length,
-    inputs.systems.map(s => [s.id, s.bodies.map(b => [b.id, b.tithe, b.titheExempt.length, b.improvements.length, extractiumList(b.extractiums).length])]),
-    inputs.ships.map(s => [s.id, s.rel, s.sysId, s.supplies, s.hullValue])
+    inputs.contracts,
+    inputs.routes,
+    inputs.systems.map(s => [
+      s.id, s.name, s.region, s.starClass,
+      s.bodies.map(b => [
+        b.id, b.name, b.bodyType, b.worldClass, b.hasPop,
+        b.tithe, b.titheExempt, b.resources,
+        extractiumList(b.extractiums), b.improvements
+      ])
+    ]),
+    inputs.ships.map(s => [s.id, s.name, s.shipType, s.rel, s.sysId, s.bodyId, s.supplies, s.suppliesMax, s.hullValue, s.hullMax])
   ]);
   if (sig === _cacheSig && _cacheSnap) return _cacheSnap;
   _cacheSnap = computeProtectorateSnapshot(inputs);
@@ -881,6 +918,7 @@ export async function addDaysToCycle(days) {
 
 /** Синхронизировать ФП Протектората на листы персонажей Вольных Торговцев. */
 export async function syncProfitFactorToActors(effectivePF) {
+  if (!game.user?.isGM) return 0;
   const pf = Math.max(1, Math.round(Number(effectivePF) || 1));
   const rts = game.actors.filter(a => a.type === "character" && a.system?.isRogueTrader);
   let count = 0;
@@ -950,8 +988,10 @@ export async function executeProtectorateCycle({ advanceWorldTime = false, syncP
 /** Выполнить Тест Фактора Прибыли (Приобретение). */
 export async function performAcquisitionRoll(opts = {}) {
   const snap = getLiveProtectorate();
-  const calc = computeAcquisitionTarget(snap.pf.effective, opts);
-  const stockKey = opts.stockpileKey || "plasteel";
+  const isGM = !!game.user?.isGM;
+  const safeOpts = isGM ? opts : { ...opts, burnPf: 0, stockpileSteps: 0 };
+  const calc = computeAcquisitionTarget(snap.pf.effective, safeOpts);
+  const stockKey = safeOpts.stockpileKey || "plasteel";
 
   if (calc.stockpileCost > 0 && (snap.state.stockpile[stockKey] || 0) < calc.stockpileCost) {
     ui.notifications?.warn(`На складе недостаточно ресурса «${RESOURCE_TYPES[stockKey]?.label || stockKey}» (нужно ${calc.stockpileCost}).`);
@@ -961,8 +1001,8 @@ export async function performAcquisitionRoll(opts = {}) {
   const roll = await new Roll("1d100").evaluate();
   const res = evalTest(roll.total, calc.target);
 
-  // Списываем временное сжигание ФП и/или ресурсы складов (только если есть права на запись настройки или ГМ)
-  if ((calc.burnPf > 0 || calc.stockpileCost > 0) && game.user?.isGM) {
+  // Списываем временное сжигание ФП и/или ресурсы складов (только ГМ)
+  if ((calc.burnPf > 0 || calc.stockpileCost > 0) && isGM) {
     const st = getProtectorateState();
     if (calc.burnPf > 0) st.pf.tempBurn += calc.burnPf;
     if (calc.stockpileCost > 0) st.stockpile[stockKey] = Math.max(0, (st.stockpile[stockKey] || 0) - calc.stockpileCost);
@@ -994,11 +1034,28 @@ export async function performAcquisitionRoll(opts = {}) {
 
 /** Поставить постройку улучшения или экстракциума в очередь (или построить мгновенно в режиме песочницы). */
 export async function enqueueBuild(sysActor, bodyItem, { kind, label, cat = "", payload = {} }, { instant = false } = {}) {
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Строительство и списание ресурсов складов Протектората выполняет Мастер.");
+    return false;
+  }
   const st = getProtectorateState();
   const useInstant = instant || st.sandboxMode;
   const spec = kind === "extractium" ? EXTRACTIUM_BUILD : buildSpecForCategory(cat);
 
   if (!useInstant) {
+    if (kind === "improvement") {
+      const snap = getLiveProtectorate();
+      const w = snap.systems.find(s => s.id === sysActor.id)?.bodies.find(b => b.id === bodyItem.id);
+      const maxImps = w?.tier?.maxImps;
+      if (Number.isFinite(maxImps)) {
+        const existingImps = (bodyItem.system?.improvements || []).length;
+        const queuedImps = st.queues.filter(q => q.bodyId === bodyItem.id && q.kind === "improvement").length;
+        if (existingImps + queuedImps >= maxImps) {
+          ui.notifications?.warn(`${bodyItem.name}: достигнут лимит улучшений уровня «${w.tier.label}» (${existingImps + queuedImps}/${maxImps}). Повысьте статус мира или включите «Песочницу».`);
+          return false;
+        }
+      }
+    }
     if (!canAffordStockpile(st.stockpile, spec.cost)) {
       const need = Object.entries(spec.cost).map(([k, v]) => `${RESOURCE_TYPES[k]?.label || k} ${v}`).join(", ");
       ui.notifications?.warn(`Недостаточно ресурсов на складе (${need}). Включите «Песочницу» или накопите склады.`);
@@ -1007,6 +1064,7 @@ export async function enqueueBuild(sysActor, bodyItem, { kind, label, cat = "", 
     st.stockpile = deductStockpile(st.stockpile, spec.cost);
     st.queues.push({
       id: rid(), sysId: sysActor.id, bodyId: bodyItem.id, kind, label, cat, payload,
+      cost: { ...(spec.cost || {}) },
       cyclesLeft: spec.cycles, cyclesTotal: spec.cycles
     });
     await saveProtectorateState(st);
@@ -1030,6 +1088,10 @@ export async function enqueueBuild(sysActor, bodyItem, { kind, label, cat = "", 
 
 /** Повысить уровень развития колонии (Аванпост → Колония → Провинция → Оплот). */
 export async function upgradeColonyTier(sysActor, bodyItem, { instant = false } = {}) {
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Повышение уровня колонии выполняет Мастер.");
+    return false;
+  }
   const snap = getLiveProtectorate();
   const w = snap.systems.find(s => s.id === sysActor.id)?.bodies.find(b => b.id === bodyItem.id);
   if (!w) return false;
@@ -1049,7 +1111,7 @@ export async function upgradeColonyTier(sysActor, bodyItem, { instant = false } 
     st.queues.push({
       id: rid(), sysId: sysActor.id, bodyId: bodyItem.id, kind: "tier",
       label: `Повышение: ${bodyItem.name} → ${nextTier.label}`, cat: "infra",
-      payload: { tier: nextKey }, cyclesLeft: 2, cyclesTotal: 2
+      payload: { tier: nextKey }, cost: { ...(nextTier.upgradeCost || {}) }, cyclesLeft: 2, cyclesTotal: 2
     });
     await saveProtectorateState(st);
     ui.notifications?.info(`${bodyItem.name}: запущено повышение до «${nextTier.label}» (2 ц.).`);
@@ -1064,6 +1126,10 @@ export async function upgradeColonyTier(sysActor, bodyItem, { instant = false } 
 
 /** Усмирение / стабилизация порядка на мире (+15 Порядка). */
 export async function pacifyWorld(bodyId, { instant = false } = {}) {
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Усмирение миров Протектората выполняет Мастер.");
+    return false;
+  }
   const st = getProtectorateState();
   const useInstant = instant || st.sandboxMode;
   if (!useInstant) {
@@ -1083,6 +1149,10 @@ export async function pacifyWorld(bodyId, { instant = false } = {}) {
 
 /** Колонизировать незаселённое тело из Протектората (тратя ресурсы складов или в песочнице). */
 export async function colonizeBodyFromProtectorate(sysActor, bodyItem, { worldClass = "frontier", instant = false } = {}) {
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Колонизацию миров из Протектората выполняет Мастер.");
+    return false;
+  }
   const st = getProtectorateState();
   const useInstant = instant || st.sandboxMode;
   if (!useInstant) {
@@ -1104,6 +1174,10 @@ export async function colonizeBodyFromProtectorate(sysActor, bodyItem, { worldCl
 
 /** Разрешить активный кризис Протектората выбранным способом. */
 export async function resolveProtectorateCrisis(crisisId, optionKey, atlasData = null) {
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Разрешение кризисов Протектората выполняет Мастер.");
+    return false;
+  }
   const st = getProtectorateState();
   const idx = st.crises.findIndex(c => c.id === crisisId);
   if (idx < 0) return false;
@@ -1152,17 +1226,24 @@ export async function resolveProtectorateCrisis(crisisId, optionKey, atlasData =
 
 /** Пополнить припасы корабля в системе Протектората из складов. */
 export async function resupplyShipAtProtectorate(shipActor, sysActor, wantMonths = null) {
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Снабжение корабля со складов Протектората выполняет Мастер.");
+    return false;
+  }
   if (!shipActor || !sysActor?.system?.inProtectorate) return false;
   const st = getProtectorateState();
-  const calc = computeShipResupplyCost(shipActor.system?.supplies?.value, wantMonths);
-  if (calc.months <= 0) { ui.notifications?.info(`${shipActor.name}: припасы уже полны (${SHIP_MAX_SUPPLIES} мес.).`); return false; }
-  if (!st.sandboxMode && !canAffordStockpile(st.stockpile, calc.cost)) {
+  const useSandbox = !!game.user.isGM && !!st.sandboxMode;
+  const maxSupplies = Number(shipActor.system?.derived?.supplies?.max) || Number(shipActor.system?.supplies?.max) || SHIP_MAX_SUPPLIES;
+  const calc = computeShipResupplyCost(shipActor.system?.supplies?.value, wantMonths, maxSupplies);
+  if (calc.months <= 0) { ui.notifications?.info(`${shipActor.name}: припасы уже полны (${maxSupplies} мес.).`); return false; }
+  if (!useSandbox && !canAffordStockpile(st.stockpile, calc.cost)) {
     ui.notifications?.warn(`На складах недостаточно Провизии (нужно ${calc.cost.provisions}).`);
     return false;
   }
-  if (!st.sandboxMode) {
+  if (!useSandbox) {
     st.stockpile = deductStockpile(st.stockpile, calc.cost);
-    await saveProtectorateState(st);
+    const saved = await saveProtectorateState(st);
+    if (!saved) return false;
   }
   const nextVal = (Number(shipActor.system?.supplies?.value) || 0) + calc.months;
   await shipActor.update({ "system.supplies.value": nextVal });
@@ -1172,28 +1253,35 @@ export async function resupplyShipAtProtectorate(shipActor, sysActor, wantMonths
 
 /** Доковый ремонт корпуса корабля в системе Протектората из складов. */
 export async function repairShipAtProtectorate(shipActor, sysActor, wantPoints = null) {
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Ремонт корабля со складов Протектората выполняет Мастер.");
+    return false;
+  }
   if (!shipActor || !sysActor?.system?.inProtectorate) return false;
   const snap = getLiveProtectorate();
   const sysView = snap.systems.find(s => s.id === sysActor.id);
   const hasShipyard = !!sysView?.bodies.some(b => b.hasShipyard);
+  const hullMax = Number(shipActor.system?.derived?.hullIntegrityMax) || Number(shipActor.system?.hullIntegrity?.max) || 0;
   const calc = computeShipRepairCost(
     shipActor.system?.hullIntegrity?.value,
-    shipActor.system?.hullIntegrity?.max,
+    hullMax,
     wantPoints,
     { hasShipyard, repairDiscount: snap.mods.repairDiscount }
   );
   if (calc.points <= 0) { ui.notifications?.info(`${shipActor.name}: корпус не требует ремонта.`); return false; }
   const st = getProtectorateState();
-  if (!st.sandboxMode && !canAffordStockpile(st.stockpile, calc.cost)) {
+  const useSandbox = !!game.user.isGM && !!st.sandboxMode;
+  if (!useSandbox && !canAffordStockpile(st.stockpile, calc.cost)) {
     const need = Object.entries(calc.cost).map(([k, v]) => `${RESOURCE_TYPES[k]?.label || k} ${v}`).join(", ");
     ui.notifications?.warn(`На складах недостаточно материалов для ремонта (${need}).`);
     return false;
   }
-  if (!st.sandboxMode) {
+  if (!useSandbox) {
     st.stockpile = deductStockpile(st.stockpile, calc.cost);
-    await saveProtectorateState(st);
+    const saved = await saveProtectorateState(st);
+    if (!saved) return false;
   }
-  const nextVal = Math.min(Number(shipActor.system?.hullIntegrity?.max) || 0, (Number(shipActor.system?.hullIntegrity?.value) || 0) + calc.points);
+  const nextVal = Math.min(hullMax, (Number(shipActor.system?.hullIntegrity?.value) || 0) + calc.points);
   await shipActor.update({ "system.hullIntegrity.value": nextVal });
   ui.notifications?.info(`${shipActor.name}: восстановлено +${calc.points} прочности корпуса${hasShipyard ? " (скидка верфи)" : ""}.`);
   return true;

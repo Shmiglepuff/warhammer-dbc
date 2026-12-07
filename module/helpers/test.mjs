@@ -16,22 +16,30 @@
  * @param {number} [o.critFailAt=96] нижняя граница Критического Провала
  *                                   (Отравление снижает её на 10, стр. 43)
  * @returns {{success:boolean, deg:number, critSuccess:boolean, critFail:boolean,
- *            autoFail:boolean, unnaturalDeg:number}}
+ *            autoFail:boolean, unnaturalDeg:number, critFailAt:number}}
  */
 export function evalTest(rv, threshold, { unnatural = 0, critFailAt = 96 } = {}) {
-  const autoFail    = threshold <= 0;
-  const critSuccess = !autoFail && rv <= 5;
-  const critFail    = rv >= critFailAt;
-  let success = !autoFail && !critFail && (rv <= threshold || critSuccess);
+  const rollVal = Number(rv);
+  const thrVal  = Number(threshold);
+  const cfRaw   = Number(critFailAt);
+  const cfAt    = Number.isFinite(cfRaw) ? cfRaw : 96;
+  if (!Number.isFinite(rollVal) || !Number.isFinite(thrVal)) {
+    return { success: false, deg: 1, critSuccess: false, critFail: false, autoFail: true, unnaturalDeg: 0, critFailAt: cfAt };
+  }
+  const autoFail    = thrVal <= 0;
+  const critSuccess = !autoFail && rollVal <= 5;
+  const critFail    = rollVal >= cfAt;
+  let success = !autoFail && !critFail && (rollVal <= thrVal || critSuccess);
   let deg;
   if (success) {
-    deg = Math.max(1, Math.floor((threshold - rv) / 10) + 1);
+    deg = Math.max(1, Math.floor((thrVal - rollVal) / 10) + 1);
   } else {
-    deg = Math.max(1, Math.floor((rv - threshold) / 10) + 1);
+    deg = Math.max(1, Math.floor((rollVal - thrVal) / 10) + 1);
   }
-  const unnaturalDeg = success ? Math.max(0, Math.floor((Number(unnatural) || 0) / 2)) : 0;
+  const unRaw = Number(unnatural);
+  const unnaturalDeg = success && Number.isFinite(unRaw) ? Math.max(0, Math.floor(unRaw / 2)) : 0;
   deg += unnaturalDeg;
-  return { success, deg, critSuccess, critFail, autoFail, unnaturalDeg };
+  return { success, deg, critSuccess, critFail, autoFail, unnaturalDeg, critFailAt: cfAt };
 }
 
 /** Степени со знаком по правилам теста (стр. 25): +N — успех, −N — провал. */
@@ -53,14 +61,18 @@ export function testOpts(actor, charKey) {
 
 /**
  * Рейтинг Unnatural по характеристике актора: Черты/импланты/Дары (traitCharBonus),
- * Пути Аэльдари (pathCharBonus) и ручное поле supernatural на характеристике.
+ * бонус силовой брони (armorUnS для Силы), Пути Аэльдари (pathCharBonus) и ручное
+ * поле supernatural на характеристике.
  * Daemonic (+T.b) в этот пул не входит — он хранится отдельно (daemonicTb).
  */
 export function unnaturalRating(actor, charKey) {
   const s = actor?.system;
   if (!s || !charKey) return 0;
   const k = String(charKey).toLowerCase();
-  return (Number(s.traitCharBonus?.[k]) || 0) - (k === "t" ? (Number(s.daemonicTb) || 0) : 0)
+  const rawTrait = Number(s.traitCharBonus?.[k]) || 0;
+  const armorUnS = k === "s" ? (Number(s.armorUnS) || 0) : 0;
+  const baseTrait = (k === "s" && armorUnS > 0) ? Math.max(rawTrait, armorUnS) : rawTrait;
+  return baseTrait - (k === "t" ? (Number(s.daemonicTb) || 0) : 0)
        + (Number(s.pathCharBonus?.[k]) || 0)
        + (Number(s.characteristics?.[k]?.supernatural) || 0);
 }
@@ -88,7 +100,8 @@ export async function rollTest(threshold, { unnatural = 0, critFailAt = 96, mode
     pick.other = (pick.roll === r1) ? r2.total : r1.total;
   }
   pick.assistDeg = 0;
-  if (pick.success && assistants > 0) { pick.assistDeg = assistants; pick.deg += assistants; }
+  const assistN = Math.max(0, Math.floor(Number(assistants) || 0));
+  if (pick.success && assistN > 0) { pick.assistDeg = assistN; pick.deg += assistN; }
   pick.rolls = rolls;
   pick.mode = mode;
   return pick;
@@ -99,7 +112,7 @@ export function testNotes(r) {
   const out = [];
   if (r.autoFail)    out.push(`<span class="roll-failure">Предел ≤ 0 — автоматический провал</span>`);
   if (r.critSuccess) out.push(`<span class="roll-success roll-crit-success">Критический Успех (1–5)</span>`);
-  if (r.critFail)    out.push(`<span class="roll-failure roll-crit-fail">Критический Провал (96+)</span>`);
+  if (r.critFail)    out.push(`<span class="roll-failure roll-crit-fail">Критический Провал (${r.critFailAt ?? 96}+)</span>`);
   if (r.unnaturalDeg) out.push(`<span class="roll-success">Unnatural: +${r.unnaturalDeg} Успех.</span>`);
   if (r.assistDeg)    out.push(`<span class="roll-success">Ассистенты: +${r.assistDeg} Успех.</span>`);
   if (r.mode === "adv") out.push(`Преимущество (второй бросок: ${r.other})`);

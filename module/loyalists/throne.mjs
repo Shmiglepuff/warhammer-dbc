@@ -34,13 +34,21 @@ export const claimOf = (actor) => Math.max(0, Math.min(10, Number(actor?.system?
 
 const card = (title, body) => `<div class="wh-roll-result loy-card"><div class="roll-header">${gi("linked-rings")} ${title}</div>${body}<div class="roll-threshold" style="font-size:.8em;opacity:.75">Книга Трона, гл. II · Собственность Бога</div></div>`;
 
-/** Притязание ±n (0–10) с карточкой в чат. */
-export async function shiftClaim(actor, n, reason = "") {
-  const cur = claimOf(actor), next = Math.max(0, Math.min(10, cur + n));
-  if (next === cur) return;
-  await actor.update({ "system.godClaim": next });
-  if (reason) ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), whisper: ChatMessage.getWhisperRecipients("GM").map(u => u.id),
-    content: card(`Притязание ${GOD_RU[godOwner(actor)] || "Бога"}: ${cur} → ${next}`, `<div class="roll-outcome">${esc(reason)}</div>`) });
+const _claimQueues = new WeakMap();
+
+/** Притязание ±n (0–10) с карточкой в чат (сериализовано на актора во избежание гонки RMW). */
+export function shiftClaim(actor, n, reason = "") {
+  if (!actor || !n) return Promise.resolve();
+  const prev = _claimQueues.get(actor) || Promise.resolve();
+  const nextJob = prev.catch(() => {}).then(async () => {
+    const cur = claimOf(actor), next = Math.max(0, Math.min(10, cur + n));
+    if (next === cur) return;
+    await actor.update({ "system.godClaim": next });
+    if (reason) ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), whisper: ChatMessage.getWhisperRecipients("GM").map(u => u.id),
+      content: card(`Притязание ${GOD_RU[godOwner(actor)] || "Бога"}: ${cur} → ${next}`, `<div class="roll-outcome">${esc(reason)}</div>`) });
+  });
+  _claimQueues.set(actor, nextJob);
+  return nextJob;
 }
 
 /** Испытание (Книга Трона Revised, гл. II, VII): 1d10 ≤ Притязания (+2 при Знаке «Голос» Cor 60+, без двойного броска). */
@@ -97,7 +105,8 @@ Hooks.once("init", () => {
 Hooks.once("ready", () => {
   if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
   const owners = game.actors.filter(a => a.hasPlayerOwner && godOwner(a));
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   if (!owners.length || game.settings.get(SYS, "throneTrialDay") === today) return;
   setTimeout(async () => {
     const { DialogV2 } = foundry.applications.api;
@@ -105,8 +114,10 @@ Hooks.once("ready", () => {
       classes: ["warhammer-dbc"],
       content: `<p>Собственность Бога (Книга Трона, гл. II): бросить Испытание для ${owners.map(a => `<b>${esc(a.name)}</b> (Притязание ${claimOf(a)})`).join(", ")}?</p>`,
       rejectClose: false });
-    await game.settings.set(SYS, "throneTrialDay", today);
-    if (ok) for (const a of owners) await rollTrial(a);
+    if (ok) {
+      await game.settings.set(SYS, "throneTrialDay", today);
+      for (const a of owners) await rollTrial(a);
+    }
   }, 3000);
 });
 

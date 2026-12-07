@@ -4,6 +4,50 @@
 import { esc } from "../../helpers/html.mjs";
 export { esc };
 
+/** Декодировать базовые HTML-сущности, созданные `esc()` в карточках чата. */
+export function unescapeHtmlEntities(str) {
+  return String(str ?? "")
+    .replace(/&rarr;/gi, "→")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&#x0*27;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&");
+}
+
+/**
+ * Проверить, дублирует ли `psyEffect` ActiveEffect уже поддерживаемую `psychicPower`
+ * на самом акторе-кастере (во избежание двойного наложения бонусов/брони/реакций).
+ */
+export function isDuplicateSustainedPsyEffect(actor, effect) {
+  if (!actor || !effect) return false;
+  const pe = effect.flags?.[NS]?.psyEffect || effect.flags?.["warhammer-dbc"]?.psyEffect;
+  if (!pe || typeof pe !== "object") return false;
+
+  const sustainedIds = new Set();
+  const sustainedNames = new Set();
+  for (const item of actorItems(actor)) {
+    if (!item || item.type !== "psychicPower" || !item.system?.isSustained) continue;
+    if ((item.system?.effects?.targetScope || "self") === "enemies") continue;
+    if (item.id) sustainedIds.add(String(item.id));
+    if (item._id) sustainedIds.add(String(item._id));
+    if (item.uuid) sustainedIds.add(String(item.uuid));
+    const nm = String(item.name || "").trim().toLowerCase();
+    if (nm) sustainedNames.add(nm);
+  }
+  if (sustainedIds.size === 0 && sustainedNames.size === 0) return false;
+
+  const sameCaster = !pe.casterActorUuid || !actor.uuid || String(pe.casterActorUuid) === String(actor.uuid);
+  if (pe.powerId && sustainedIds.has(String(pe.powerId)) && sameCaster) return true;
+  if (effect.origin && sustainedIds.has(String(effect.origin))) return true;
+  if (sameCaster) {
+    const pName = String(pe.powerName || effect.name || "").trim().toLowerCase();
+    if (pName && sustainedNames.has(pName)) return true;
+  }
+  return false;
+}
+
 export const NS = "warhammer-dbc";
 export const MODULE_ID = NS;
 export const SYSTEM_ID = NS;

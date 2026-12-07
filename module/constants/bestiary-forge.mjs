@@ -274,7 +274,7 @@ function parseMods(raw) {
   const out = {};
   const key = { WS: "ws", BS: "bs", S: "s", T: "t", A: "ag", I: "int", P: "per", W: "wp", F: "fel" };
   for (const part of String(raw || "").split(",")) {
-    const m = part.match(/([+–-])\s*(\d+)\s*(?:Cor\s*)?(WS|BS|S|T|A|I|P|W|F)(?:\s*\/\s*(WS|BS|S|T|A|I|P|W|F))?/i);
+    const m = part.match(/([+–−-])\s*(\d+)\s*(?:Cor\s*)?(WS|BS|S|T|A|I|P|W|F)(?:\s*\/\s*(WS|BS|S|T|A|I|P|W|F))?/i);
     if (!m) continue;
     const value = (m[1] === "+" ? 1 : -1) * Number(m[2]);
     for (const k of [m[3], m[4]].filter(Boolean)) out[key[k.toUpperCase()]] = (out[key[k.toUpperCase()]] || 0) + value;
@@ -338,10 +338,11 @@ function drukhariEntries() {
     for (const [k, v] of Object.entries(role.c || {})) c[k] += v;
     for (const [k, v] of Object.entries(parseMods(origin.chars))) if (c[k] != null) c[k] += v;
     const extra = { size: role.size || 0, fate: 0, corruption: 20, drukhariFaction: origin.id,
+      ...(kind === "coven" && role.id === "wrack" ? { subrace: "wrack" } : {}),
       ...(role.haem ? { archetype: "Гемункул", haemonculus: { stage: role.haem, flesh: [], warp: [] } } : {}) };
     const family = { kabal: "Кабалы", wych: "Культы Ведьм", coven: "Ковены" }[kind];
     out.push(asVariant(record(`dru:${kind}:${origin.id}:${role.id}`, `${role.name} · ${origin.label}`, "Друкхари", origin.label, role.role, role.threat,
-      baseSystem(kind === "coven" && role.id === "wrack" ? "wrack" : "drukhari", "renegade", c, 18 + (role.wounds || 0), DRU_SK, extra),
+      baseSystem("drukhari", "renegade", c, 18 + (role.wounds || 0), DRU_SK, extra),
       [...DRU_CORE, ability(`Происхождение: ${origin.label}`, origin.special, 3), ...role.kit], role.tactics, origin.chars, ["друкхари", kind, role.id]),
       `dru:${kind}:${role.id}`, role.name, `${family} — базовые профили`, origin.label, family));
   }
@@ -455,7 +456,7 @@ function otherEntries() {
     ["harlequin", "Арлекин-Труппер", "Арлекины", "Труппа Цегораха", 5, "Акробатический штурмовик", "Танцует через линию огня, использует голо-поле и наносит серию атак с обеих рук.", "harlequin", { ws: 62, bs: 56, s: 35, t: 35, ag: 66, int: 42, per: 50, wp: 52, fel: 43 }, 23, [unnat("ws", 4, "Мастерство Боя"), unnat("bs", 4, "Меткость"), unnat("ag", 4, "Ловкость"), unnat("wp", 4, "Воля"), gun("Сюрикен Пистолет Арлекинов"), melee("Поцелуй Арлекина"), armor("Мантия Смеющегося Бога"), tal("Lightning Attack"), tal("Step Aside"), tal("Combat Master")]],
     ["deathjester", "Шут Смерти", "Арлекины", "Труппа Цегораха", 5, "Тяжёлая поддержка", "Перемещается независимо, высмеивает жертву и уничтожает её крикуном из неожиданного сектора.", "harlequin", { ws: 51, bs: 65, s: 35, t: 35, ag: 62, int: 44, per: 56, wp: 53, fel: 38 }, 22, [unnat("bs", 4, "Меткость"), unnat("ag", 4, "Ловкость"), gun("Сюрикенная Пушка Шута Смерти (Крикун)"), armor("Мантия Смеющегося Бога"), tal("Mighty Shot"), tal("Deadeye Shot"), fear(1)]],
     ["solitaire", "Солитер", "Арлекины", "Труппа Цегораха", 6, "Легендарный убийца", "Движется как вспышка, проходит весь отряд насквозь и выбирает самую сильную цель без колебаний.", "harlequin", { ws: 78, bs: 63, s: 42, t: 42, ag: 79, int: 47, per: 60, wp: 66, fel: 20 }, 32, [unnat("ws", 6, "Мастерство Боя"), unnat("ag", 6, "Ловкость"), unnat("wp", 4, "Воля"), gun("Сюрикен Пистолет Арлекинов"), melee("Поцелуй Арлекина"), melee("Силовой Меч Арлекинов"), armor("Мантия Смеющегося Бога"), tal("Lightning Attack"), tal("Blademaster"), tal("Step Aside"), fear(3)]],
-    ["mandrake", "Мандрагора-Тенеткач", "Комморраг", "Мандрагоры", 5, "Теневой убийца", "Появляется из тени, бьёт по изолированной цели и исчезает до ответного залпа.", "mandrake", { ws: 53, bs: 50, s: 39, t: 40, ag: 61, int: 35, per: 52, wp: 49, fel: 25 }, 24, [...DRU_CORE, melee("Мономолекулярный Клинок"), armor("Туника из Ксеношкуры"), nat(2), tal("Swift Attack"), tal("Hard Target"), fear(1), ability("Теневой Переход", "Перемещается между тенями по правилам Мандрагор; тьма является естественным укрытием.", 4)]],
+    ["mandrake", "Мандрагора-Тенеткач", "Комморраг", "Мандрагоры", 5, "Теневой убийца", "Появляется из тени, бьёт по изолированной цели и исчезает до ответного залпа.", "drukhari", { ws: 53, bs: 50, s: 39, t: 40, ag: 61, int: 35, per: 52, wp: 49, fel: 25 }, 24, [...DRU_CORE, melee("Мономолекулярный Клинок"), armor("Туника из Ксеношкуры"), nat(2), tal("Swift Attack"), tal("Hard Target"), fear(1), ability("Теневой Переход", "Перемещается между тенями по правилам Мандрагор; тьма является естественным укрытием.", 4)]],
     ["sslyth", "Сслит-Телохранитель", "Комморраг", "Наёмники", 4, "Тяжёлый телохранитель", "Прикрывает нанимателя четырьмя руками, стреляет без потери темпа и перехватывает рукопашников.", "sslyth", { ws: 49, bs: 48, s: 49, t: 52, ag: 42, int: 30, per: 42, wp: 39, fel: 24 }, 35, [unnat("s", 4, "Сила"), unnat("t", 4, "Стойкость"), nat(3), size(1), gun("Осколкарабин"), melee("Мономолекулярный Клинок"), armor("Кабалитская Броня"), tal("Two Weapon Wielder"), tal("True Grit")]],
     ["cybermastiff", "Кибермастиф", "Империум", "Адептус Арбитрес", 3, "Миньон-зверь и ищейка (без Bestial)", "Идёт по следу, сбивает беглеца с ног и держит мёртвой хваткой до прихода арбитра; Верность = P Проводника. Навыки: Awareness+10, Survival+10, Athletics+0, Dodge+0, Stealth+0.", "human", { ws: 35, bs: 1, s: 35, t: 35, ag: 30, int: 10, per: 40, wp: 25, fel: 5 }, 12,
       [{ inline: { name: "Встроенный панцирь Кибермастифа", type: "armor", img: "icons/svg/item-bag.svg", system: { armorType: "carapace", head: 2, body: 2, leftArm: 2, rightArm: 2, leftLeg: 2, rightLeg: 2, maxAgility: 100, quality: "common", availability: 3, weight: 0, special: "Встроенный панцирь AP 2 (вместе с Machine (2) даёт AP 4 во всех зонах)." } }, equipped: true },
@@ -465,7 +466,7 @@ function otherEntries() {
        trait("Machine (2) / Машина (2)", "Машина: +2 AP везде (со встроенным панцирем AP 2 — итого AP 4), иммунитет к ядам и удушью (без Bestial).", { armourAll: 2 }, 2),
        trait("Quadruped / Четвероногий", "Скорость движения удвоена."),
        trait("Dark-Sight / Тёмное Зрение", "Видит в темноте без штрафов."),
-       tal("Heightened Senses (Smell, Hearing)"), tal("Takedown"), tal("Sprint")]],
+       tal("Heightened Senses"), tal("Takedown"), tal("Sprint")]],
     ["cybermastiff-renegade", "Кибермастиф-Ренегат", "Отступники", "Загонщик", 3, "Обычный Миньон (Двойной Контур: Зверь / Машина)", "Перепрошитый кибермастиф Загонщика без имперских кодов безопасности. В «Звере» (Лояльность=P): Bestial, +2 SPD, Unnatural P(+2), преследование при Выходе из боя. В «Машине» (Лояльность=I): From Beyond, Sturdy, −1 SPD, телеметрия снимает штрафы тьмы/дыма/лёгкого укрытия в 5 м. Навыки: Awareness+10, Athletics, Survival+10 (в «Звере»).", "human", { ws: 35, bs: 20, s: 40, t: 40, ag: 40, int: 15, per: 45, wp: 30, fel: 5 }, 12,
       [{ inline: { name: "Панцирный кожух Кибермастифа-Ренегата", type: "armor", img: "icons/svg/item-bag.svg", system: { armorType: "carapace", head: 2, body: 2, leftArm: 2, rightArm: 2, leftLeg: 2, rightLeg: 2, maxAgility: 100, quality: "common", availability: 2, weight: 0, special: "Панцирный кожух AP 2 + Machine (2) = AP 4/4/4/4 (Погл. 8/8/8/8 при T.b 4)." } }, equipped: true },
        { inline: { name: "Укус Кибермастифа-Ренегата", type: "weapon", img: "icons/svg/item-bag.svg", system: { weaponClass: "melee", weaponType: "primitive", range: 0, balance: 0, rof_single: 0, rof_semi: 0, rof_full: 0, damage: "1d10+3", damageType: "rending", penetration: 2, magazineCur: 0, magazineMax: 0, reload: "–", quality: "common", availability: 0, weight: 0, special: "Естественное оружие (Core стр. 108–109): 1d10+3 R, Pen 2, Reinforced, Tearing", weaponProps: [{ key: "reinforced", rating: 0, rating2: 0 }, { key: "tearing", rating: 0, rating2: 0 }] } }, equipped: true },
@@ -489,6 +490,7 @@ function otherEntries() {
   ];
   return defs.map(([id, name, faction, subfaction, threat, role, tactics, race, c, wounds, kit]) => record(`other:${id}`, name, faction, subfaction, role, threat,
     baseSystem(race, faction === "Империум" ? "loyalist" : faction === "Арлекины" || faction === "Экзодиты" ? "renegade" : "heretic", c, wounds, HUMAN_SK, { fate: threat >= 5 ? 1 : 0, size: c.ws > 60 ? 1 : 0,
+      ...(id === "mandrake" ? { subrace: "mandrake" } : {}),
       isPsyker: ["weirdboy", "zoanthrope"].includes(id), psyker: ["weirdboy", "zoanthrope"].includes(id) ? { class: "unbound", rating: id === "zoanthrope" ? 6 : 4, currentRating: id === "zoanthrope" ? 6 : 4, sustain: 0 } : undefined }),
     kit, tactics, "", [faction, id]));
 }
@@ -642,7 +644,7 @@ const PSY_SETS = {
   nurgle: ["Nurgle's Rot / Гниль Нургла", "Putrefying Embrace / Гнилостные Объятья", "Inviolable Flesh / Нерушимая Плоть", "Vile Contagion / Гнусное Заражение", "Rain of Foulness / Отвратный Дождь"],
   slaanesh: ["Hellshriek / Адский Вопль", "Lash of Submission / Плеть Подчинения", "Symphony of Pain / Симфония Боли", "Celeritous Senses / Стремительные Чувства", "Acquiescence / Уступчивость"],
   chaos: ["Doombolt / Снаряд Рока", "Warptime / Искажение Времени", "Wind of Chaos / Ветер Хаоса", "Hex of Decrepitude / Проклятье Дряхлости", "Diabolic Strength / Дьявольская Сила", "Dark Summoning / Тёмный Призыв"],
-  greyKnight: ["Hammerhand / Руки-Молот", "Sanctuary / Святилище", "Purge Soul / Очищение Души", "Cleansing Flame / Очищающее Пламя", "Banishment / Изгнание"],
+  greyKnight: ["Hammerhand / Молоторукий", "Sanctuary / Святилище", "Purge Soul / Очищение Души", "Cleansing Flame / Очищающее Пламя", "Banishment / Изгнание"],
   librarian: ["Might of Heroes / Мощь Героев", "Psychic Fortress / Психическая Крепость", "Null Zone / Нуль Зона", "Force Dome / Силовой Купол", "Heroic Smite / Героическое Сокрушение", "Iron Arm / Железная Рука"],
   inquisition: ["Castigation / Кара", "Purgatus / Очищение", "Dominate / Доминация", "Mental Interrogation / Психический Допрос", "Psychic Fortitude / Психическая Стойкость"],
   astropath: ["Sending / Послание", "Astral Telepathy / Астральная Телепатия", "Psychic Scream / Психический Крик", "Mind Probe / Чтение Разума", "Astral Aegis / Астральная Эгида"],

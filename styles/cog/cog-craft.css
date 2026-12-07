@@ -5,8 +5,8 @@
    Анимации — только transform/opacity (см. perf-scroll).
    Префикс .wh-cwx.wh-cog.wh-holo — сильнее общих правил cog-components.
    ═══════════════════════════════════════════════════════════════════════ */
-.wh-cwx .window-content { padding: 0 !important; overflow: hidden; }
-.wh-cwx [data-application-part="main"] { height: 100%; }
+.wh-cwx .window-content { position: relative; min-height: 0; padding: 0 !important; overflow: hidden; display: flex; flex-direction: column; }
+.wh-cwx [data-application-part="main"] { position: absolute; inset: 0; min-height: 0; display: flex; flex-direction: column; }
 .wh-cwx.wh-cog.wh-holo .cwx {
   --ok: var(--c-4dffa6); --warn: var(--c-ffbf52); --bad: #ff5a4d; --cy: var(--c-74e8ff); --bio: var(--c-b4ff6a); --res: var(--c-74e8ff);
   --ph: var(--cog-phos, var(--c-9dffc9)); --ph-hi: var(--cog-phos-hi, var(--c-dcfff0)); --ph-mid: var(--cog-phos-mid, var(--c-5fd39a)); --ph-dim: var(--cog-phos-dim, var(--c-3d8d65));

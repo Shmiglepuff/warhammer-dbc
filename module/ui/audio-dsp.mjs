@@ -218,3 +218,57 @@ export function isAudioContextReady(audioCtx) {
   }
   return false;
 }
+
+let _sharedCtx = null;
+
+/**
+ * Возвращает единый ленивый AudioContext для sfx.mjs и cogitator-audio.mjs,
+ * чтобы не плодить лишние аппаратные контексты поверх Foundry game.audio.
+ */
+export function getSharedAudioContext() {
+  if (_sharedCtx && _sharedCtx.state === "closed") _sharedCtx = null;
+  if (!_sharedCtx) {
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AC) return null;
+    _sharedCtx = new AC();
+  }
+  if (_sharedCtx.state === "suspended") {
+    try { _sharedCtx.resume?.().catch?.(() => {}); } catch { /* ignore */ }
+  }
+  return _sharedCtx;
+}
+
+/**
+ * Подключает слушатели жеста пользователя (pointerdown/keydown) для разблокировки
+ * AudioContext и снимает их ТОЛЬКО после того, как контекст действительно перешёл
+ * в состояние "running" (а не по { once: true }, который терялся при выключенном звуке).
+ */
+export function wireAudioContextUnlock(shouldUnlock, ensureCtx) {
+  if (!globalThis.document) return () => {};
+  let active = true;
+  const detach = () => {
+    if (!active) return;
+    active = false;
+    document.removeEventListener("pointerdown", unlock, true);
+    document.removeEventListener("keydown", unlock, true);
+  };
+  const unlock = () => {
+    try {
+      if (typeof shouldUnlock === "function" && !shouldUnlock()) return;
+      const ctx = typeof ensureCtx === "function" ? ensureCtx() : getSharedAudioContext();
+      if (!ctx) return;
+      if (ctx.state === "running") {
+        detach();
+        return;
+      }
+      if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+        Promise.resolve(ctx.resume()).then(() => {
+          if (ctx.state === "running") detach();
+        }).catch(() => {});
+      }
+    } catch { /* ignore */ }
+  };
+  document.addEventListener("pointerdown", unlock, { capture: true, passive: true });
+  document.addEventListener("keydown", unlock, { capture: true, passive: true });
+  return detach;
+}

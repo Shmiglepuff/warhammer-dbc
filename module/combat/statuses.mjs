@@ -74,7 +74,8 @@ function wanted(actor) {
   const out = new Map();
   if (c) for (const s of SYNCED) {
     let on = !!c[s.key];
-    if (s.id === "fatigued") on = on || (Number(actor.system.fatigue?.value) || 0) > 0;
+    // Источник истины для усталости — fatigue.value > 0 (иначе conditions.fatigued залипает после отдыха).
+    if (s.id === "fatigued") on = (Number(actor.system.fatigue?.value) || 0) > 0;
     out.set(s.id, on);
   }
   const dead = autoDead(actor);
@@ -86,6 +87,7 @@ const hasStatus = (actor, id) => actor.effects.some(e => e.statuses?.has(id));
 
 const _syncLocks = new Set();
 const _syncPending = new Set();
+const _syncingStatusKeys = new Set();
 
 /** Привести значки к листу. Вызывает только активный ГМ. */
 export async function syncStatuses(actor) {
@@ -97,9 +99,21 @@ export async function syncStatuses(actor) {
   }
   _syncLocks.add(lockKey);
   try {
+    const fatigueOn = (Number(actor.system?.fatigue?.value) || 0) > 0;
+    if (actor.system?.conditions && !!actor.system.conditions.fatigued !== fatigueOn) {
+      await actor.update({ "system.conditions.fatigued": fatigueOn }, { whStatusSync: true });
+    }
     for (const [id, on] of wanted(actor)) {
       const have = actor.effects.filter(e => e.statuses?.has(id));
-      if (on && !have.length) await actor.toggleStatusEffect(id, { active: true, overlay: id === "dead" });
+      if (on && !have.length) {
+        const sKey = `${lockKey}::${id}`;
+        _syncingStatusKeys.add(sKey);
+        try {
+          await actor.toggleStatusEffect(id, { active: true, overlay: id === "dead" });
+        } finally {
+          _syncingStatusKeys.delete(sKey);
+        }
+      }
       else if (!on && have.length) await actor.deleteEmbeddedDocuments("ActiveEffect", have.map(e => e.id), { whStatusSync: true });
       else if (have.length > 1) await actor.deleteEmbeddedDocuments("ActiveEffect", have.slice(1).map(e => e.id), { whStatusSync: true });
     }
@@ -125,8 +139,10 @@ async function statusToSheet(effect, on, options, userId) {
   if (userId !== game.user.id || options?.whStatusSync) return;
   const actor = effect.parent;
   if (!(actor instanceof Actor) || !actor.system?.conditions) return;
+  const lockKey = actor.uuid || actor.id;
   const upd = {};
   for (const id of effect.statuses ?? []) {
+    if (_syncingStatusKeys.has(`${lockKey}::${id}`)) continue;
     const s = BY_ID.get(id);
     if (!s?.key) continue;
     if (id === "fatigued") {
@@ -140,6 +156,10 @@ async function statusToSheet(effect, on, options, userId) {
     if (s.rounds && on && !(Number(actor.system.conditions[s.rounds]) > 0)) upd[`system.conditions.${s.rounds}`] = 1;
     if (s.rounds && !on && Number(actor.system.conditions[s.rounds]) !== 0) upd[`system.conditions.${s.rounds}`] = 0;
     if (s.level && on && !(Number(actor.system.conditions[s.level]) > 0)) upd[`system.conditions.${s.level}`] = 1;
+    if (s.level && !on && Number(actor.system.conditions[s.level]) !== 0) upd[`system.conditions.${s.level}`] = 0;
+    if (id === "burning" && !on && actor.getFlag?.(SYS, "burningFormula")) {
+      upd[`flags.${SYS}.-=burningFormula`] = null;
+    }
   }
   if (Object.keys(upd).length) await actor.update(upd, { whStatusSync: true });
 }

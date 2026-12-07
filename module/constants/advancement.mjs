@@ -75,8 +75,8 @@ const clampIdx = (v, max) => Math.max(0, Math.min(max, (parseInt(v) || 0)));
 // Культура легиона может объявить Навык или Талант дружественным/враждебным
 // «независимо от Покровительства» — это перебивает обычный подсчёт склонностей.
 // cultCat: "ally" | "enemy" | null (см. legions.mjs → cultureCat).
-export function talentCostXP(tier, itemApts, charApts, cultCat = null) {
-  const cat = cultCat || aptitudeCat(charApts, itemApts);
+export function talentCostXP(tier, itemApts, charApts, cultCat = null, actor = null, itemGodOrVirtue = "") {
+  const cat = cultCat || (actor ? virtueCatForItem(actor, itemGodOrVirtue) : null) || aptitudeCat(charApts, itemApts);
   return TALENT_COST[cat][clampIdx((parseInt(tier) || 1) - 1, 2)];
 }
 
@@ -84,10 +84,11 @@ export function talentCostXP(tier, itemApts, charApts, cultCat = null) {
 export function specialTalentCostXP(actor, talentName) {
   const s = String(talentName || "");
   if (/Sound Constitution|Крепкое Здоровье/i.test(s)) {
+    const isLoyalist = actor?.system?.alignment === "loyalist";
     const pg = String(actor?.system?.patronGod || "").toLowerCase();
     const vt = String(actor?.system?.virtue || "").toLowerCase();
-    const isNurgle = pg === "nurgle" || /нургл|nurgle/i.test(pg);
-    const isFortitude = actor?.system?.alignment === "loyalist" && (vt === "fortitude" || /стойкост/i.test(vt));
+    const isNurgle = !isLoyalist && (pg === "nurgle" || /нургл|nurgle/i.test(pg));
+    const isFortitude = isLoyalist && (vt === "fortitude" || /стойкост/i.test(vt));
     return (isNurgle || isFortitude) ? 70 : 100;
   }
   return null;
@@ -126,16 +127,28 @@ export function virtueCatForItem(actor, itemGodOrVirtue) {
   if (VIRTUE_OPPOSITE[v] === norm) return "enemy";
   return "neutral";
 }
-export function charCostXP(stepIndex, charKey, charApts, actor = null) {
-  if (actor && virtueXpModeEnabled() && actor?.system?.alignment === "loyalist") {
-    const v = String(actor?.system?.virtue || "faith").toLowerCase();
-    const cat = VIRTUE_CHAR_ALLY[v]?.has(charKey) ? "ally" : (VIRTUE_CHAR_ENEMY[v]?.has(charKey) ? "enemy" : "neutral");
-    return CHAR_COST[cat][clampIdx(stepIndex, 4)];
-  }
-  return CHAR_COST[aptitudeCat(charApts, CHAR_APTITUDES[charKey] || [])][clampIdx(stepIndex, 4)];
+export function virtueCatForChar(actor, charKey) {
+  if (!actor || !virtueXpModeEnabled() || actor?.system?.alignment !== "loyalist") return null;
+  const v = String(actor?.system?.virtue || "faith").toLowerCase();
+  if (v === "faith") return "neutral";
+  if (VIRTUE_CHAR_ALLY[v]?.has(charKey)) return "ally";
+  if (VIRTUE_CHAR_ENEMY[v]?.has(charKey)) return "enemy";
+  return "neutral";
 }
-export function skillCostXP(rankIndex, itemApts, charApts, cultCat = null) {
-  const cat = cultCat || aptitudeCat(charApts, itemApts);
+export function virtueCatForSkill(actor, itemAptsOrCharKey, { alwaysFriendly = false, itemGodOrVirtue = "" } = {}) {
+  if (!actor || !virtueXpModeEnabled() || actor?.system?.alignment !== "loyalist") return null;
+  if (alwaysFriendly) return "ally";
+  if (itemGodOrVirtue) return virtueCatForItem(actor, itemGodOrVirtue);
+  const list = Array.isArray(itemAptsOrCharKey) ? itemAptsOrCharKey : [itemAptsOrCharKey];
+  const charKey = list.find(k => k && k in CHAR_APTITUDES);
+  return charKey ? virtueCatForChar(actor, charKey) : "neutral";
+}
+export function charCostXP(stepIndex, charKey, charApts, actor = null) {
+  const cat = virtueCatForChar(actor, charKey) || aptitudeCat(charApts, CHAR_APTITUDES[charKey] || []);
+  return CHAR_COST[cat][clampIdx(stepIndex, 4)];
+}
+export function skillCostXP(rankIndex, itemApts, charApts, cultCat = null, actor = null, opts = {}) {
+  const cat = cultCat || virtueCatForSkill(actor, itemApts, opts) || aptitudeCat(charApts, itemApts);
   return SKILL_COST[cat][clampIdx(rankIndex, 3)];
 }
 

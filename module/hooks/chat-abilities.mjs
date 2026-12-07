@@ -3,11 +3,23 @@
 
 import { rollPsyOpposed }          from "../combat/psy-opposed.mjs";
 import { dispatchPsyApply }        from "../combat/psy-effects.mjs";
-import { guardAndConsumeReactionOnClick } from "../automation/combat/reaction-tracker.mjs";
+import { markDead }                from "../combat/crit-fx.mjs";
+import { guardAndConsumeReactionOnClick, evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
 import { evalTest, testOpts }      from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc }                     from "../helpers/html.mjs";
 import { defenderActor, storedTargets } from "./dataset.mjs";
+
+function _resolveAbilityActor(ds) {
+  if (ds.actorUuid && typeof globalThis.fromUuidSync === "function") {
+    try {
+      const doc = fromUuidSync(ds.actorUuid);
+      const a = doc?.actor ?? doc;
+      if (a) return a;
+    } catch { /* ignore */ }
+  }
+  return (ds.tokenId && canvas.tokens?.get(ds.tokenId)?.actor) || game.actors.get(ds.actorId) || null;
+}
 
 /** Привязывает обработчики Сус-ан Мембраны, Насмешки Над Жизнью и встречных пси-тестов. */
 export function bindChatAbilityHandlers(message, html) {
@@ -16,18 +28,23 @@ export function bindChatAbilityHandlers(message, html) {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       const ds = ev.currentTarget.dataset;
-      const actor = (ds.tokenId && canvas.tokens?.get(ds.tokenId)?.actor) || game.actors.get(ds.actorId);
+      const actor = _resolveAbilityActor(ds);
       if (!actor) return;
       if (!actor.isOwner) return ui.notifications.warn("Бросок делает владелец персонажа или ГМ.");
-      const thr  = (actor.system.characteristics?.wp?.total ?? 0) + 30;
+      const fatPen = evaluateFatiguePenalty(actor, "wp").penalty;
+      const thr  = (actor.system.characteristics?.wp?.total ?? 0) + 30 + fatPen;
       const roll = await new Roll("1d100").evaluate();
       const r    = evalTest(roll.total, thr, testOpts(actor, "wp"));
-      if (r.success) await actor.update({ "system.conditions.unconscious": true });
+      if (r.success) {
+        await actor.update({ "system.conditions.unconscious": true, "system.conditions.helpless": true });
+      } else {
+        await markDead(actor);
+      }
       btn.disabled = true;
       await ChatMessage.create(applyChatMode({
         speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
         content: `<div class="wh-roll-result"><div class="roll-header">Сус-ан Мембрана — ${esc(actor.name)}</div>
-          <div class="roll-threshold">W+30: порог <b>${thr}</b>, бросок <b>${roll.total}</b></div>
+          <div class="roll-threshold">W+30${fatPen ? ` (${fatPen} уст.)` : ""}: порог <b>${thr}</b>, бросок <b>${roll.total}</b></div>
           <div class="roll-outcome">${r.success
             ? `<span class="roll-success">Замедленная анимация</span> — без сознания и Беспомощен. Диагноз −60 (For.Lore (Astartes Implants) снимает); вывод — апотекарион, Medicae−40, 12−Успехи ч (мин. 3).`
             : `<span class="roll-failure">Мембрана не сработала</span> — смерть.`}</div></div>`
@@ -40,21 +57,38 @@ export function bindChatAbilityHandlers(message, html) {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       const ds = ev.currentTarget.dataset;
-      const actor = (ds.tokenId && canvas.tokens?.get(ds.tokenId)?.actor) || game.actors.get(ds.actorId);
+      const actor = _resolveAbilityActor(ds);
       if (!actor) return;
       if (!actor.isOwner) return ui.notifications.warn("Бросок делает владелец демона или ГМ.");
-      const thr  = (actor.system.characteristics?.t?.total ?? 0) + 10;
+      const haemPen = actor.system.conditions?.haemorrhaging
+        ? -5 * (Number(actor.system.conditions?.haemorrhagingLevel) || 0)
+        : 0;
+      const thr  = (actor.system.characteristics?.t?.total ?? 0) + 10 + haemPen;
       const roll = await new Roll("1d100").evaluate();
       const r    = evalTest(roll.total, thr, testOpts(actor, "t"));
-      if (r.success) await actor.update({ "system.wounds.value": 0, "system.wounds.critical": 0 });
+      if (r.success) {
+        await actor.update({ "system.wounds.value": 0, "system.wounds.critical": 0 });
+        if (actor.statuses?.has?.("dead") || actor.effects?.some?.(e => e.statuses?.has?.("dead"))) {
+          await actor.toggleStatusEffect?.("dead", { active: false });
+        }
+        const tokId = actor.token?.id;
+        const cbs = (game.combat?.combatants ?? []).filter(c =>
+          (tokId ? c.tokenId === tokId : c.actorId === actor.id) && c.defeated
+        );
+        if (cbs.length && game.user.isGM) {
+          await game.combat.updateEmbeddedDocuments("Combatant", cbs.map(c => ({ _id: c.id, defeated: false })));
+        }
+      } else if (ds.lethal === "1") {
+        await markDead(actor);
+      }
       btn.disabled = true;
       await ChatMessage.create(applyChatMode({
         speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
         content: `<div class="wh-roll-result"><div class="roll-header">☣️ Насмешка Над Жизнью — ${esc(actor.name)}</div>
-          <div class="roll-threshold">T+10: порог <b>${thr}</b>, бросок <b>${roll.total}</b></div>
+          <div class="roll-threshold">T+10${haemPen ? ` (${haemPen} обескр.)` : ""}: порог <b>${thr}</b>, бросок <b>${roll.total}</b></div>
           <div class="roll-outcome">${r.success
             ? `<span class="roll-success">Успех (${r.deg} СУ)!</span> Отрицательные Раны отменены — демон остаётся на <b>0</b> Ранах.`
-            : `<span class="roll-failure">Провал (${r.deg} СП)</span> — критический урон остаётся в силе.`}</div></div>`
+            : `<span class="roll-failure">Провал (${r.deg} СП)</span> — критический урон остаётся в силе${ds.lethal === "1" ? " (смерть)" : ""}.`}</div></div>`
       }, chatMode()));
     });
   });
@@ -71,7 +105,8 @@ export function bindChatAbilityHandlers(message, html) {
   html.querySelectorAll(".wh-psy-interfere-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      const actor = defenderActor(message);
+      const sel = canvas.tokens?.controlled?.[0]?.actor;
+      const actor = sel?.isOwner ? sel : defenderActor(message);
       if (!actor) return ui.notifications.warn("⚠️ Выберите токен персонажа, выполняющего Вмешательство.");
       const ds = ev.currentTarget.dataset;
       const casterDeg = parseInt(ds.casterDeg || "0") || 0;

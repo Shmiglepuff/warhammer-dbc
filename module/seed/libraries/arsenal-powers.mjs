@@ -20,6 +20,7 @@ const ICON_PACKS = [
 export async function seedArsenalPowers() {
   const { PSYCHIC_POWERS_LIBRARY } = await import("../../constants/psychic-powers-library.mjs");
   const { TECH_POWERS_LIBRARY } = await import("../../constants/tech-powers-library.mjs");
+  const failures = [];
 
   // ── Псайкана (психосилы) ──
   try {
@@ -40,7 +41,12 @@ export async function seedArsenalPowers() {
       }
     } else {
       await _unlockPack(pack);
-      await _purgeMalformedFolders(pack);
+      const psyJoinedFolders = new Set(
+        PSYCHIC_POWERS_LIBRARY
+          .filter(p => Array.isArray(p.folder) && p.folder.length > 1)
+          .map(p => p.folder.join(","))
+      );
+      await _purgeMalformedFolders(pack, psyJoinedFolders);
       const docs   = await pack.getDocuments();
       const byName = new Map(docs.map(d => [d.name, d]));
       const cache  = {};
@@ -73,7 +79,7 @@ export async function seedArsenalPowers() {
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Псайкана: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека Псайканы:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека Псайканы:", e); failures.push(e); }
 
   // ── Техночудеса ──
   try {
@@ -118,7 +124,7 @@ export async function seedArsenalPowers() {
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Техночудеса: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека Техночудес:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека Техночудес:", e); failures.push(e); }
 
   // ── Миграция иконок (только при ручной синхронизации — иначе грузит все Item-паки на старте) ──
   if (seedMode.sync) try {
@@ -140,7 +146,9 @@ export async function seedArsenalPowers() {
       seedMode.changed += total;
       seedLog(`Warhammer DBC | Иконки предметов: обновлено ${total}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Миграция иконок:", e); }
+  } catch (e) { console.error("Warhammer DBC | Миграция иконок:", e); failures.push(e); }
+
+  if (failures.length) throw failures[0];
 }
 
 /** Сидер сил навигатора («Книга Пустоты», стр. 181–184) — регистрируется последним. */
@@ -188,6 +196,7 @@ export function registerNavigatorPowersSeeder() {
       }
     } catch (e) {
       console.error("Warhammer DBC | Не удалось заполнить силы навигатора:", e);
+      throw e;
     }
   });
 }

@@ -3,8 +3,10 @@
 
 import { bindArmorHistoryListeners }   from "./armor-history.mjs";
 import { bindPsyConstructorListeners } from "./psy-constructor.mjs";
+import { applyChatMode, chatMode }     from "../../helpers/utils.mjs";
+import { esc }                         from "../../helpers/html.mjs";
 
-/** Привязка режима поля друкхарийской брони (вызывается до super.activateListeners). */
+/** Привязка режима поля друкхарийской брони (вызывается после проверки isEditable). */
 export function bindCombatFieldMode(sheet, html) {
   // Режим поля друкхарийской брони — ровно один активный.
   (html[0] ?? html).querySelectorAll("[data-field-mode]").forEach(n =>
@@ -24,17 +26,20 @@ export function bindCombatListeners(sheet, html) {
 
   // ── Баланс ─────────────────────────────────────────────────────────────────
   html.find(".balance-select").on("change", ev => {
+    ev.stopPropagation();
     item.update({ "system.balance": parseInt(ev.currentTarget.value) });
   });
 
   // ── Тип брони и хоумрулы силовой брони ─────────────────────────────────────
   html.find(".armor-type-select").on("change", ev => {
+    ev.stopPropagation();
     item.update({ "system.armorType": ev.currentTarget.value });
   });
   bindArmorHistoryListeners(sheet, html);
 
   // ── Особые свойства оружия ─────────────────────────────────────────────────
   html.find(".wprop-add-select").on("change", async ev => {
+    ev.stopPropagation();
     const key = ev.currentTarget.value;
     if (!key) return;
     const props = foundry.utils.deepClone(item.system.weaponProps || []);
@@ -58,7 +63,8 @@ export function bindCombatListeners(sheet, html) {
       // d10: 1-6 оружие уничтожено, 7-10 → Руническое Оружие. В обоих случаях
       // демоническое усиление снимается — восстанавливаем ИСХОДНЫЕ свойства
       // оружия (снимок при осквернении), НЕ трогая родные (немагические) свойства.
-      const r = (await new Roll("1d10").evaluate()).total;
+      const roll = await new Roll("1d10").evaluate();
+      const r = roll.total;
       const runic = r >= 7;
       // База: снимок исходных свойств (если есть), иначе — текущие как есть
       // (fallback для старых осквернённых предметов — чтобы не потерять родные).
@@ -85,9 +91,12 @@ export function bindCombatListeners(sheet, html) {
         update["system.daemonWeapon.prePen"] = 0;
       }
       await item.update(update);
-      ChatMessage.create({
-        content: `<div class="wh-poss-card" style="--gc:#b477ff"><div class="wh-poss-card-h">Освобождение демона — d10: ${r}</div><div class="wh-poss-card-r">${runic ? "<b>7-10:</b> оружие стало <b>Руническим</b> (родные свойства + Reinforced + Tainted, эхо силы)." : "<b>1-6:</b> оружие <b>уничтожено</b>, оставив искорёженные куски (демоническое усиление снято)."}</div></div>`
-      });
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor: item.parent ?? undefined }),
+        content: `<div class="wh-poss-card" style="--gc:#b477ff"><div class="wh-poss-card-h">Освобождение демона (${esc(item.name)}) — d10: ${r}</div><div class="wh-poss-card-r">${runic ? "<b>7-10:</b> оружие стало <b>Руническим</b> (родные свойства + Reinforced + Tainted, эхо силы)." : "<b>1-6:</b> оружие <b>уничтожено</b>, оставив искорёженные куски (демоническое усиление снято)."}</div></div>`,
+        rolls: [roll],
+        sound: CONFIG.sounds.dice
+      }, chatMode()));
     };
     const ok = await foundry.applications.api.DialogV2.confirm({
       window: { title: "Освободить демона" },
@@ -101,6 +110,7 @@ export function bindCombatListeners(sheet, html) {
   });
 
   html.find(".wprop-rating").on("change", async ev => {
+    ev.stopPropagation();
     const key   = ev.currentTarget.dataset.key;
     const field = ev.currentTarget.dataset.field;
     const val   = parseInt(ev.currentTarget.value) || 0;
@@ -110,6 +120,7 @@ export function bindCombatListeners(sheet, html) {
   });
   // Рейтинг-бросок (например, Дуга/Arc: 2-е значение — формула кубика, напр. «2d10»).
   html.find(".wprop-rating-dice").on("change", async ev => {
+    ev.stopPropagation();
     const key   = ev.currentTarget.dataset.key;
     const field = ev.currentTarget.dataset.field;
     const val   = ev.currentTarget.value.trim();
@@ -131,6 +142,7 @@ export function bindCombatListeners(sheet, html) {
     await item.update({ "system.profiles": arr });
   });
   html.find(".wprofile-field").on("change", async ev => {
+    ev.stopPropagation();
     const i     = profIdxOf(ev.currentTarget);
     const field = ev.currentTarget.dataset.field;
     const arr   = foundry.utils.deepClone(item.system.profiles || []);
@@ -140,6 +152,7 @@ export function bindCombatListeners(sheet, html) {
   });
   // Свойства конкретного профиля (свой блок Devastating/Primitive и т.п.)
   html.find(".wprofile-prop-add").on("change", async ev => {
+    ev.stopPropagation();
     const key = ev.currentTarget.value;
     if (!key) return;
     const i   = profIdxOf(ev.currentTarget);
@@ -159,6 +172,7 @@ export function bindCombatListeners(sheet, html) {
     await item.update({ "system.profiles": arr });
   });
   html.find(".wprofile-prop-rating").on("change", async ev => {
+    ev.stopPropagation();
     const i     = profIdxOf(ev.currentTarget);
     const key   = ev.currentTarget.dataset.key;
     const field = ev.currentTarget.dataset.field;
@@ -174,6 +188,7 @@ export function bindCombatListeners(sheet, html) {
 
   // ── Модификация оружия: даруемые/убираемые свойства ────────────────────────
   html.find(".modprop-add").on("change", async ev => {
+    ev.stopPropagation();
     const key = ev.currentTarget.value;
     if (!key) return;
     const arr = foundry.utils.deepClone(item.system.effects?.addProps || []);
@@ -188,6 +203,7 @@ export function bindCombatListeners(sheet, html) {
     await item.update({ "system.effects.addProps": arr });
   });
   html.find(".modprop-rating").on("change", async ev => {
+    ev.stopPropagation();
     const key   = ev.currentTarget.dataset.key;
     const field = ev.currentTarget.dataset.field;
     const val   = parseInt(ev.currentTarget.value) || 0;
@@ -196,6 +212,7 @@ export function bindCombatListeners(sheet, html) {
     if (p) { p[field] = val; await item.update({ "system.effects.addProps": arr }); }
   });
   html.find(".modrem-add").on("change", async ev => {
+    ev.stopPropagation();
     const key = ev.currentTarget.value;
     if (!key) return;
     const arr = foundry.utils.deepClone(item.system.effects?.removeProps || []);
@@ -208,7 +225,8 @@ export function bindCombatListeners(sheet, html) {
   });
 
   // ── Модификация брони: даруемые свойства (чекбоксы) ────────────────────────
-  html.find(".armormod-prop-cb").on("change", () => {
+  html.find(".armormod-prop-cb").on("change", ev => {
+    ev.stopPropagation();
     const props = [];
     html.find(".armormod-prop-cb:checked").each((_, cb) => props.push(cb.dataset.prop));
     item.update({ "system.effects.addProps": props });
@@ -216,6 +234,7 @@ export function bindCombatListeners(sheet, html) {
 
   // ── Особенности брони (как у оружия: добавление чипами) ────────────────────
   html.find(".aprop-add-select").on("change", async ev => {
+    ev.stopPropagation();
     const key = ev.currentTarget.value;
     if (!key) return;
     const props = [...(item.system.properties || [])];
@@ -231,7 +250,8 @@ export function bindCombatListeners(sheet, html) {
   });
 
   // ── Типы боеприпасов ───────────────────────────────────────────────────────
-  html.find(".ammo-type-cb").on("change", () => {
+  html.find(".ammo-type-cb").on("change", ev => {
+    ev.stopPropagation();
     const types = [];
     html.find(".ammo-type-cb:checked").each((_, cb) => types.push(cb.dataset.type));
     item.update({ "system.weaponTypes": types });
@@ -239,12 +259,15 @@ export function bindCombatListeners(sheet, html) {
 
   // ── Силовой щит ────────────────────────────────────────────────────────────
   html.find(".shield-nature-select").on("change", ev => {
+    ev.stopPropagation();
     item.update({ "system.shieldNature": ev.currentTarget.value });
   });
   html.find(".shield-type-select").on("change", ev => {
+    ev.stopPropagation();
     item.update({ "system.shieldType": ev.currentTarget.value });
   });
   html.find(".shield-special-rating-cb").on("change", ev => {
+    ev.stopPropagation();
     item.update({ "system.isSpecialRating": ev.currentTarget.checked });
   });
 }

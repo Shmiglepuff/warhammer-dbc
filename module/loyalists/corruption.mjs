@@ -76,11 +76,21 @@ Hooks.on("updateActor", async (actor, change, options, userId) => {
   const { cor, ins, salvation } = options.whLoyalOld;
   const newCor = corOf(actor), newIns = insanityOf(actor);
   const signs = LOYAL_SIGNS.filter(s => cor < s.cor && newCor >= s.cor);
-  if (signs.length) ChatMessage.create({
-    speaker: ChatMessage.getSpeaker({ actor }), whisper: ChatMessage.getWhisperRecipients("GM").map(u => u.id).concat(game.user.id),
-    content: card(`Знак Скверны: ${esc(actor.name)}`, signs.map(s => `<div class="roll-outcome"><b>Cor ${s.cor}+ — ${esc(s.name)}.</b> ${s.text}</div>`).join("")
-      + (signs.some(s => s.cor === 100) ? `<div class="roll-threshold">Откройте вкладку «Записи» → «Падение».</div>` : ""))
-  });
+  if (signs.length) {
+    const ownerIds = (game.users?.contents ?? game.users ?? [])
+      .filter(u => u && !u.isGM && actor.testUserPermission?.(u, "OWNER"))
+      .map(u => u.id);
+    const recipients = [...new Set([
+      ...ChatMessage.getWhisperRecipients("GM").map(u => u.id),
+      ...ownerIds,
+      game.user.id
+    ])];
+    ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }), whisper: recipients,
+      content: card(`Знак Скверны: ${esc(actor.name)}`, signs.map(s => `<div class="roll-outcome"><b>Cor ${s.cor}+ — ${esc(s.name)}.</b> ${s.text}</div>`).join("")
+        + (signs.some(s => s.cor === 100) ? `<div class="roll-threshold">Откройте вкладку «Записи» → «Падение».</div>` : ""))
+    });
+  }
   // Персистим уже пройденные пороги Безумия, чтобы повторное пересечение после лечения не запускало тест заново.
   const crossed = Array.isArray(actor.getFlag(SYS, "insanityCrossed")) ? [...actor.getFlag(SYS, "insanityCrossed")] : [];
   const steps = INSANITY_STEPS.filter(t => ins < t && newIns >= t && !crossed.includes(t));
@@ -136,6 +146,7 @@ export async function openFall(actor) {
   const sacredItems = actor.items.filter(i =>
     FALL_STRIP_RX.test(i.name)
     || i.getFlag?.(SYS, "saintNature")
+    || i.getFlag?.(SYS, "loyalAffil")
     || (i.type === "talent" && i.system?.specialization === "Чудо Веры")
   );
   const omenItem = actor.items.find(i => i.type === "trait" && i.getFlag?.(SYS, "loyalOmen"));
@@ -161,7 +172,7 @@ export async function openFall(actor) {
   if (!res) return;
   await actor.update({
     "system.alignment": "heretic", "system.patronGod": res.god, "system.virtue": "",
-    "system.loyalMindset": "", "system.sainthood": 0, "system.faithPoints.value": 0,
+    "system.loyalMindset": "", "system.loyalAffil": "", "system.sainthood": 0, "system.faithPoints.value": 0,
     "system.corruption.value": forced ? 10 : Math.max(10, cor),
     "system.failureCorruption": 0, "system.failureCleanseHalf": 0,
     [`flags.${SYS}.omenFrozen`]: false, [`flags.${SYS}.faithLocked`]: false, [`flags.${SYS}.saintSuppressed`]: false,
@@ -195,9 +206,13 @@ export async function openFall(actor) {
 
 // ── Искупление (стр. 197) ────────────────────────────────────────────────
 export async function openRedemption(actor) {
-  if (actor?.type !== "character" || actor.system.alignment === "loyalist") return;
+  if (!actor) return;
+  if (actor.type === "demonPrince") {
+    return ui.notifications.warn("Искупление невозможно для Демон-Принца и Одержимого (Книга Трона Revised, стр. 197).");
+  }
+  if (actor.type !== "character" || actor.system.alignment === "loyalist") return;
   const cor = corOf(actor), god = actor.system.patronGod || "undivided", virtue = loyalVirtueByKey(unmirror(god));
-  if (actor.type === "demonPrince" || actor.system.possessed) {
+  if (actor.system.possessed) {
     return ui.notifications.warn("Искупление невозможно для Демон-Принца и Одержимого (Книга Трона Revised, стр. 197).");
   }
   const hasMark = actor.items.some(i => i.getFlag?.(SYS, "chaosMark") || /Метка\s+(Кхорна|Тзинча|Нургла|Слаанеш|Бога|Хаоса)|Mark of /i.test(i.name));
@@ -225,7 +240,7 @@ export async function openRedemption(actor) {
   if (!ok) return;
   const chaosGifts = actor.items.filter(i => /^Дар:\s/i.test(i.name) || (i.type === "psychicPower" && /Кхорн|Тзинч|Нургл|Слаанеш/i.test(i.system?.discipline || "")));
   await actor.update({
-    "system.alignment": "loyalist", "system.virtue": virtue?.key || "faith",
+    "system.alignment": "loyalist", "system.patronGod": "", "system.virtue": virtue?.key || "faith",
     "system.characteristics.inf.base": newInf,
     [`flags.${SYS}.redeemed`]: { god, at: Date.now() }
   });
@@ -244,24 +259,38 @@ export async function openPurification(actor) {
   const floor = isSaintPath ? 0 : 10;
   const owner = await import("./throne.mjs").then(m => m.godOwner(actor)).catch(err => { console.warn("warhammer-dbc | openPurification godOwner:", err); return null; });
   const hasExorcist = actor.items.some(i => i.type === "talent" && /^Exorcist|Экзорцист/i.test(i.name));
+  const faithLocked = !!actor.getFlag?.(SYS, "faithLocked");
+  const omenFrozen = !!actor.getFlag?.(SYS, "omenFrozen");
+  const saintSuppressed = !!actor.getFlag?.(SYS, "saintSuppressed");
+  const activeLocks = [
+    faithLocked ? "блокировка Веры и Чудес" : "",
+    omenFrozen ? "заморозка Знамения" : "",
+    saintSuppressed ? "подавление Святой Природы" : ""
+  ].filter(Boolean);
+  const canRedeemTransgression = game.user.isGM && activeLocks.length > 0;
+  const virtueOpts = LOYAL_VIRTUES.map(v => `<option value="${v.key}" ${v.key === (actor.system.virtue || "faith") ? "selected" : ""}>${esc(v.label)}</option>`).join("");
   const { DialogV2 } = foundry.applications.api;
   const mode = await DialogV2.wait({
     window: { title: `Очищение — ${actor.name}`, icon: "fa-solid fa-sun" }, classes: ["warhammer-dbc"], rejectClose: false,
     content: `<div class="loy-dlg">
       <p>Текущая Порча: <b>${cor}</b>${failCor ? ` (в т.ч. от Провала: <b>${failCor}</b>, очищается 2:1${half ? ", остаток ½" : ""})` : ""}${owner ? ` · Притязание: <b>${Number(actor.system.godClaim) || 0}</b>` : ""} · Порог: <b>Cor ${floor}</b>${isSaintPath ? " (путь Святости)" : ""}.</p>
+      ${activeLocks.length ? `<p><b>Активные кары Тяжкого Прегрешения:</b> ${activeLocks.join(", ")}.</p>` : ""}
       <ul class="loy-list">
         <li><b>Покаяние</b> (1 мес., тест <b>W+0</b>): снимает <b>1 Порчу за каждый Успех</b> (не ниже Cor ${floor}). Самоистязание: +10 W (цена — 1 неснижаемая Усталость и −10 физ. тестам на неделю).</li>
         ${owner ? "<li><b>Исповедь</b> (1/мес., тест W+0): −1 Притязание Бога-хозяина (отдельно от Покаяния).</li>" : ""}
         <li><b>Очищающий Экзорцизм</b> (1 час, 1/мес., тест <b>Scholastic Lore (Imperial Creed) (W)+0</b> или <b>Common Lore (Imperial Creed) (W)−10</b>; внешний потолок +30): снимает <b>1d5 Порчи ИЛИ 1d5 Притязания</b>${hasExorcist ? " (+1 от Exorcist)" : ""} — не ниже Cor ${floor}.</li>
         <li><b>Святыня / Паломничество</b>: −1d10 Порчи (однажды на святыне, до 0).</li>
+        ${canRedeemTransgression ? "<li><b>Искупление Прегрешения (ГМ)</b>: снимает блокировку Веры, заморозку Знамения и подавление Святой Природы, при необходимости возвращая Добродетель.</li>" : ""}
       </ul>
       <label class="checkbox"><input type="checkbox" name="flagellate"/> Самоистязание при Покаянии (+10 W)</label>
-      ${owner ? `<label class="checkbox" style="margin-top:4px"><input type="checkbox" name="exClaim"/> Экзорцизм направить на снятие Притязания (вместо Порчи)</label>` : ""}</div>`,
+      ${owner ? `<label class="checkbox" style="margin-top:4px"><input type="checkbox" name="exClaim"/> Экзорцизм направить на снятие Притязания (вместо Порчи)</label>` : ""}
+      ${canRedeemTransgression ? `<label style="display:block;margin-top:6px">Добродетель после Искупления Прегрешения: <select name="restoreVirtue">${virtueOpts}</select></label>` : ""}</div>`,
     buttons: [
       { action: "penance", label: "Покаяние (W+0)", icon: "fa-solid fa-dove", default: true, callback: (e, b) => ({ mode: "penance", flagellate: b.form.elements.flagellate?.checked }) },
       ...(owner ? [{ action: "confess", label: "Исповедь (−1 Притяз.)", icon: "fa-solid fa-book", callback: () => ({ mode: "confess" }) }] : []),
       { action: "exorcism", label: "Экзорцизм", icon: "fa-solid fa-sun", callback: (e, b) => ({ mode: "exorcism", exClaim: b.form.elements.exClaim?.checked }) },
       { action: "shrine", label: "Святыня (−1d10)", icon: "fa-solid fa-church", callback: () => ({ mode: "shrine" }) },
+      ...(canRedeemTransgression ? [{ action: "atone", label: "Искупление Прегрешения (ГМ)", icon: "fa-solid fa-sparkles", callback: (e, b) => ({ mode: "atone", restoreVirtue: b.form.elements.restoreVirtue?.value }) }] : []),
       { action: "cancel", label: "Отмена" }
     ]
   });
@@ -335,8 +364,20 @@ export async function openPurification(actor) {
     const next = Math.max(0, cor - removed);
     await actor.update({ "system.corruption.value": next, "system.failureCorruption": Math.max(0, failCur - remFail), "system.failureCleanseHalf": halfNext }, { whNoClaim: true });
     lines.push(`Паломничество к Святыне (1d10 = ${clean.total}): Порча <b>−${removed}</b> (${cor} → ${next}).`);
+  } else if (mode.mode === "atone" && game.user.isGM) {
+    const upd = {
+      [`flags.${SYS}.faithLocked`]: false,
+      [`flags.${SYS}.omenFrozen`]: false,
+      [`flags.${SYS}.saintSuppressed`]: false
+    };
+    const nextVirtue = mode.restoreVirtue && loyalVirtueByKey(mode.restoreVirtue) ? mode.restoreVirtue : null;
+    const virtueChanged = !!(nextVirtue && nextVirtue !== actor.system.virtue);
+    if (virtueChanged) upd["system.virtue"] = nextVirtue;
+    await actor.update(upd);
+    const vLabel = virtueChanged ? ` Добродетель возвращена: <b>${esc(loyalVirtueByKey(nextVirtue).label)}</b>.` : "";
+    lines.push(`<b>Искупление Прегрешения подтверждено ГМом.</b> Сняты ограничения: ${activeLocks.join(", ")}.${vLabel}`);
   }
-  ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls, sound: CONFIG.sounds.dice,
+  ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined,
     content: card(`Очищение: ${esc(actor.name)}`, lines.map(l => `<div class="roll-outcome">${l}</div>`).join("")) }, chatMode()));
 }
 

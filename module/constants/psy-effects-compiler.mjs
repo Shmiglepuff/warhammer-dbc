@@ -6,7 +6,7 @@
 //  Чистый листовой модуль без глобалов Foundry и DOM — 100% тестируется в Node.
 // ═════════════════════════════════════════════════════════════════════════════
 
-import { parsePsyProps } from "../combat/psy-formula.mjs";
+import { parsePsyProps, psyExpr } from "../combat/psy-formula.mjs";
 
 const CHAR_TOKEN_MAP = Object.freeze({
   ws: "ws", bs: "bs",
@@ -21,24 +21,24 @@ const CHAR_TOKEN_MAP = Object.freeze({
 });
 
 const EXTRA_TYPE_PATTERNS = Object.freeze([
-  { key: "unseen",        label: "Незримое",        re: /Незрим\w*/i },
-  { key: "indirect",      label: "Непрямое",        re: /Непрям\w*/i },
-  { key: "concentration", label: "Концентрация",    re: /Концентрац\w*|Сосредоточен\w*/i },
-  { key: "reaction",      label: "Реагирование",    re: /Реагирован\w*/i },
-  { key: "physical",      label: "Физическое",      re: /Физическ\w*/i },
-  { key: "melee",         label: "Рукопашное",      re: /Рукопашн\w*/i },
-  { key: "biomanip",      label: "Биоманипуляция",  re: /Биоманипуляц\w*/i },
-  { key: "trueFlesh",     label: "Истинная Плоть",  re: /Истинн\w*\s+Плоть/i },
+  { key: "unseen",        label: "Незримое",        re: /Незрим[а-яё]*/i },
+  { key: "indirect",      label: "Непрямое",        re: /Непрям[а-яё]*/i },
+  { key: "concentration", label: "Концентрация",    re: /Концентрац[а-яё]*|Сосредоточен[а-яё]*/i },
+  { key: "reaction",      label: "Реагирование",    re: /Реагирован[а-яё]*/i },
+  { key: "physical",      label: "Физическое",      re: /Физическ[а-яё]*/i },
+  { key: "melee",         label: "Рукопашное",      re: /Рукопашн[а-яё]*/i },
+  { key: "biomanip",      label: "Биоманипуляция",  re: /Биоманипуляц[а-яё]*/i },
+  { key: "trueFlesh",     label: "Истинная Плоть",  re: /Истинн[а-яё]*\s+Плоть/i },
   { key: "fleshContact",  label: "Контакт Плоти",   re: /Контакт\s+Плот/i },
-  { key: "openFlame",     label: "Открытое Пламя",  re: /Открыт\w*\s+Плам/i },
-  { key: "personalFlame", label: "Личное Пламя",    re: /Личн\w*\s+Плам/i },
-  { key: "grounding",     label: "Заземление",      re: /Заземлен\w*/i },
-  { key: "geneLegacy",    label: "Генное Наследие", re: /Генн\w*\s+Наслед/i },
-  { key: "bloodSac",      label: "Кровавая Жертва", re: /Кровав\w*\s+Жертв\w*(?:\s*\(([^)]+)\))?/i, captureX: true },
-  { key: "facet",         label: "Грань",           re: /\bГрань\b/i },
-  { key: "crystal",       label: "Кристалл",        re: /\bКристалл\b/i },
+  { key: "openFlame",     label: "Открытое Пламя",  re: /Открыт[а-яё]*\s+Плам/i },
+  { key: "personalFlame", label: "Личное Пламя",    re: /Личн[а-яё]*\s+Плам/i },
+  { key: "grounding",     label: "Заземление",      re: /Заземлен[а-яё]*/i },
+  { key: "geneLegacy",    label: "Генное Наследие", re: /Генн[а-яё]*\s+Наслед/i },
+  { key: "bloodSac",      label: "Кровавая Жертва", re: /Кровав[а-яё]*\s+Жертв[а-яё]*(?:\s*\(([^)]+)\))?/i, captureX: true },
+  { key: "facet",         label: "Грань",           re: /(?<![а-яёa-z0-9_])Грань(?![а-яёa-z0-9_])/i },
+  { key: "crystal",       label: "Кристалл",        re: /(?<![а-яёa-z0-9_])Кристалл(?![а-яёa-z0-9_])/i },
   { key: "squadSecret",   label: "Секрет Отряда",   re: /Секрет\s+Отряда(?:\s*\(([^)]+)\))?/i, captureX: true },
-  { key: "minor",         label: "Малая",           re: /\bМалая\b|Малые\s+психосил/i }
+  { key: "minor",         label: "Малая",           re: /(?<![а-яёa-z0-9_])Малая(?![а-яёa-z0-9_])|Малые\s+психосил/i }
 ]);
 
 /** Создаёт чистую копию базового блока system.effects. */
@@ -96,6 +96,19 @@ export function createEmptyPsyEffects() {
   };
 }
 
+const VALIDATION_CTX = Object.freeze({
+  pr: 5, basePR: 5, currentPR: 5, deg: 3, dof: 2, size: 1, x: 2,
+  bonuses: { ws: 4, bs: 4, s: 4, t: 4, ag: 4, int: 4, per: 4, wp: 5, fel: 4, inf: 4, cor: 2, ins: 1 }
+});
+
+/** Проверяет, что извлечённая формула валидно разбирается движком psyExpr(). */
+function isValidFormula(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return false;
+  const res = psyExpr(s, VALIDATION_CTX);
+  return res !== null && !/NaN|undefined/.test(res);
+}
+
 /** Нормализует токен формулы (убирает типографику, пробелы, кириллические ПР/Х). */
 function cleanFormula(raw) {
   return String(raw || "")
@@ -107,13 +120,18 @@ function cleanFormula(raw) {
     .replace(/([эe])[PП][RР]/gi, "PR")
     .replace(/([тt])[PП][RР]/gi, "тPR")
     .replace(/ПР/g, "PR")
-    .replace(/½\s*\(окр\.▲\)\s*PR/gi, "½PR(окр.▲)")
-    .replace(/½\s*PR\s*\(окр\.▲\)/gi, "½PR(окр.▲)")
+    .replace(/окр\.?\s*вверх/gi, "окр.▲")
+    .replace(/окр\.?\s*вниз/gi, "окр.▼")
+    .replace(/,\s*максимум\s*\+?(\d+)/gi, ", макс. $1")
+    .replace(/½\s*\(\s*окр\.\s*▲\s*\)\s*PR/gi, "½PR(окр.▲)")
+    .replace(/½\s*PR\s*,?\s*\(\s*окр\.\s*▲\s*\)/gi, "½PR(окр.▲)")
+    .replace(/½\s*PR\s*,?\s*окр\.\s*▲/gi, "½PR(окр.▲)")
     .replace(/½\s*PR\s*▲/gi, "½PR(окр.▲)")
-    .replace(/½\s*\(окр\.▼\)\s*PR/gi, "½PR(окр.▼)")
-    .replace(/½\s*PR\s*\(окр\.▼\)/gi, "½PR(окр.▼)")
+    .replace(/½\s*\(\s*окр\.\s*▼\s*\)\s*PR/gi, "½PR(окр.▼)")
+    .replace(/½\s*PR\s*,?\s*\(\s*окр\.\s*▼\s*\)/gi, "½PR(окр.▼)")
+    .replace(/½\s*PR\s*,?\s*окр\.\s*▼/gi, "½PR(окр.▼)")
     .replace(/½\s*PR\s*▼/gi, "½PR(окр.▼)")
-    .replace(/½\s*Успех(?:и|ов|а)?\s*\(окр\.▲\)/gi, "½Успехи(окр.▲)")
+    .replace(/½\s*Успех(?:и|ов|а)?\s*\(\s*окр\.\s*▲\s*\)/gi, "½Успехи(окр.▲)")
     .replace(/½\s*Успех(?:и|ов|а)?\s*▲/gi, "½Успехи(окр.▲)")
     .replace(/\s+/g, " ")
     .replace(/^\+/, "")
@@ -571,6 +589,37 @@ const CURATED_PSY_OVERRIDES = Object.freeze({
       targetScope: "aoe",
       corGain: "1d10"
     }
+  },
+  "Might Of Titan / Могущество Титана": {
+    targetMode: "ally",
+    effects: {
+      targetScope: "allies",
+      charBonuses: [{ stat: "s", value: 0, formula: "min(4,½PR(окр.▲))" }]
+    }
+  },
+  "Psyphon / Псифон": {
+    charDamageStat: "wp",
+    charDamageFormula: "2d10",
+    targetMode: "enemy",
+    effects: {
+      targetScope: "self",
+      charBonuses: [{ stat: "wp", value: 1, formula: "" }]
+    }
+  },
+  "Fatal Precognition / Роковое Предсказание": {
+    targetMode: "enemy",
+    effects: {
+      targetScope: "enemies",
+      fearRating: 0,
+      fearFormula: "",
+      fearAura: false,
+      specialTags: ["unsoakable"],
+      testMods: [{ scope: "all", label: "Роковое Предсказание", mod: 0, formula: "-PR", adv: false, dis: false }],
+      inflictConditions: [
+        { key: "stupor", rounds: "Провалы", level: "", resistChar: "wp", resistMod: -30, note: "Добровольно впасть в Ступор на число Провалов (макс. PR) или нести штраф −PR и получать PR непоглощаемого X урона в Голову" },
+        { key: "bleeding", rounds: "", level: "1", resistChar: "wp", resistMod: -30, note: "Кровоизлияние в мозг (органические цели)" }
+      ]
+    }
   }
 });
 
@@ -605,6 +654,13 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
   const { book, source } = detectBookAndSource(power, bookHint);
   if (!sys.book) sys.book = book;
   if (!sys.source) sys.source = source;
+
+  // Уважаем ручные правки игрока/ГМа: если autoGenerated явно выставлен в false,
+  // не перезаписываем настроенные эффекты, targetMode и кураторские поля.
+  if (sys.effects?.autoGenerated === false) {
+    power.system = sys;
+    return power;
+  }
 
   // 2. Разделение шапки (первое предложение до Психотест/Треб./Профиль) и механического тела
   const firstPeriod = fx.indexOf(".");
@@ -653,11 +709,11 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
 
   // 7. Длительность («Длительное (X)» или «на PR Раундов / до начала след. Хода»)
   if (!sys.duration) {
-    const durHdr = header.match(/Длительн\w*\s*\(([^)]+)\)/i);
+    const durHdr = header.match(/Длительн[а-яё]*\s*\(([^)]+)\)/i);
     if (durHdr) {
       sys.duration = durHdr[1].trim();
     } else {
-      const durBody = fxNorm.match(/(?:в течение|на|длится|поддерживается только|сохраняется на)\s+((?:[½\d]+(?:d\d+)?|\d+\s*[×*]\s*PR|PR(?:\s*[×*]\s*\d+)?|Успех(?:и|ов)?|W\.b|T\.b)\s*(?:Раунд\w*|Ход\w*|минут\w*|час\w*|дн\w*|недел\w*|месяц\w*))/i);
+      const durBody = fxNorm.match(/(?:в течение|на|длится|поддерживается только|сохраняется на)\s+((?:[½\d]+(?:d\d+)?|\d+\s*[×*]\s*PR|PR(?:\s*[×*]\s*\d+)?|Успех(?:и|ов)?|W\.b|T\.b)\s*(?:Раунд[а-яё]*|Ход[а-яё]*|минут[а-яё]*|час[а-яё]*|дн[а-яё]*|недел[а-яё]*|месяц[а-яё]*))/i);
       if (durBody) sys.duration = durBody[1].trim();
       else if (/до начала след(?:ующего|\.)\s+Хода/i.test(fx)) sys.duration = "1 Раунд";
       else if (sys.sustainable) sys.duration = "Поддержание";
@@ -675,12 +731,13 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
 
   // 9. Урон характеристике (charDamageStat / charDamageFormula)
   if (!sys.charDamageStat) {
-    const cdM = body.match(/(\d+d\d+(?:\s*[+-]\s*(?:PR|Успех\w*|\d+))?|\bPR\b)\s*(?:ед\.?\s*)?(?:урона\s+)?в\s+(WS|BS|Inf|WP|[WTSAIPFТСАР])\b(?![.\w])/i);
+    const cdM = body.match(/(\d+d\d+(?:\s*[+-]\s*(?:PR|Успех[а-яё]*|\d+))?|\bPR\b)\s*(?:ед\.?\s*)?(?:урона\s+)?в\s+(WS|BS|Inf|WP|[WTSAIPFТСАР])(?![.а-яёa-z0-9_])/i);
     if (cdM && !/псайкер\s+получает|сам\s+псайкер|владелец\s+получает/i.test(body.slice(Math.max(0, cdM.index - 35), cdM.index))) {
       const st = normStat(cdM[2]);
-      if (st) {
+      const cdFormula = cleanFormula(cdM[1]);
+      if (st && isValidFormula(cdFormula)) {
         sys.charDamageStat = st;
-        sys.charDamageFormula = cleanFormula(cdM[1]);
+        sys.charDamageFormula = cdFormula;
       }
     }
   }
@@ -688,7 +745,7 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
   // 10. Вариации броска (variants) для альтернативных психотестов или режимов А:/Б:
   if (!Array.isArray(sys.variants) || !sys.variants.length) {
     const variants = [];
-    const altTestM = fxNorm.match(/Психотест\s+[A-Za-zА-Яа-я]+([+-]\d+)\s*\/\s*([A-Za-zА-Яа-я\s()]+)([+-]\d+)/i);
+    const altTestM = fxNorm.match(/Психотест\s+[A-Za-zА-Яа-яЁё]+([+-]\d+)\s*\/\s*([A-Za-zА-Яа-яЁё\s()]+)([+-]\d+)/i);
     if (altTestM) {
       const altMod = Number(altTestM[3]) || 0;
       variants.push({
@@ -697,8 +754,8 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
         note: `Альтернативный тест: ${altTestM[2].trim()}${altMod >= 0 ? "+" : ""}${altMod}`
       });
     }
-    const modeAM = body.match(/\bА:\s*([^.;]+)/);
-    const modeBM = body.match(/\bБ:\s*([^.;]+)/);
+    const modeAM = body.match(/(?<![а-яёa-z0-9_])А:\s*([^.;]+)/);
+    const modeBM = body.match(/(?<![а-яёa-z0-9_])Б:\s*([^.;]+)/);
     if (modeAM && modeBM) {
       variants.push(
         { label: `Режим А: ${modeAM[1].trim().slice(0, 42)}`, testMod: 0, note: modeAM[1].trim() },
@@ -711,14 +768,14 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
   // 11. Компиляция структурированного объекта system.effects
   const ef = { ...createEmptyPsyEffects(), ...(sys.effects || {}), weaponBuff: { ...createEmptyPsyEffects().weaponBuff, ...(sys.effects?.weaponBuff || {}) } };
   const rangeStr = String(sys.range || "").trim();
-  const isSelfRange = /^Сам\b/i.test(rangeStr);
+  const isSelfRange = /^Сам(?=$|[^а-яёa-z0-9_])/i.test(rangeStr);
   const isAura = sys.powerType === "aura" || /Аура/i.test(rangeStr) || /Аура/i.test(header);
   const isAttackish = ["attack", "psychicShoot", "psychicBlade"].includes(sys.powerType) || Boolean(sys.shootSubtype) || Boolean(sys.damage) || Boolean(sys.opposed?.char);
 
   // targetScope и targetMode
   if (isSelfRange && !isAura && !isAttackish) {
     ef.targetScope = "self";
-    sys.targetMode = sys.powerType === "psychicBlade" ? "weapon" : "self";
+    sys.targetMode = "self";
   } else if (sys.powerType === "summon") {
     ef.targetScope = "aoe";
     sys.targetMode = "summon";
@@ -739,11 +796,12 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
     sys.targetMode = "utility";
   }
 
-  // 11a. Unnatural характеристики
-  const unRe = /Unnatural\s+(WS|BS|S|T|A|Ag|I|Int|P|Per|W|WP|F|Fel)(?:\s*\/\s*(WS|BS|S|T|A|Ag|I|Int|P|Per|W|WP|F|Fel))?(?:\s*\/\s*(WS|BS|S|T|A|Ag|I|Int|P|Per|W|WP|F|Fel))?\s*\(\s*\+?([^)]+)\)/gi;
+  // 11a. Unnatural характеристики (поддержка вложенных скобок вроде «Unnatural S (+½ (окр. ▲) PR)»)
+  const unRe = /Unnatural\s+(WS|BS|S|T|A|Ag|I|Int|P|Per|W|WP|F|Fel)(?:\s*\/\s*(WS|BS|S|T|A|Ag|I|Int|P|Per|W|WP|F|Fel))?(?:\s*\/\s*(WS|BS|S|T|A|Ag|I|Int|P|Per|W|WP|F|Fel))?\s*\(\s*\+?((?:[^()]|\([^()]*\))+)\)/gi;
   for (const m of body.matchAll(unRe)) {
     const rawVal = cleanFormula(m[4]);
     const isNum = /^-?\d+$/.test(rawVal);
+    if (!isNum && !isValidFormula(rawVal)) continue;
     for (const st of [m[1], m[2], m[3]].filter(Boolean)) {
       addCharBonus(ef.charBonuses, st, isNum ? Number(rawVal) : 0, isNum ? "" : rawVal);
     }
@@ -752,38 +810,46 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
   for (const m of body.matchAll(unPlusRe)) {
     const rawVal = cleanFormula(m[1]);
     const isNum = /^-?\d+$/.test(rawVal);
+    if (!isNum && !isValidFormula(rawVal)) continue;
     addCharBonus(ef.charBonuses, m[2], isNum ? Number(rawVal) : 0, isNum ? "" : rawVal);
   }
 
   // 11b. Плоские / PR-масштабируемые бонусы к значениям характеристик (+10 к WS, +PR×5 к S)
-  const charValRe = /(?:получа(?:ет|ют)|даёт|дает|бонус|штраф)\s+([+-](?:\d+(?:\s*[×*]\s*PR)?|PR(?:\s*[×*]\s*\d+)?))\s+(?:к|на)\s+(WS|BS|S|T|A|I|P|W|F|Inf)\b(?![.\w]|-|\+)/gi;
+  const charValRe = /(?:получа(?:ет|ют)|даёт|дает|бонус|штраф)\s+([+-](?:\d+(?:\s*[×*]\s*PR)?|PR(?:\s*[×*]\s*\d+)?))\s+(?:к|на)\s+(WS|BS|S|T|A|I|P|W|F|Inf)(?![.а-яёa-z0-9_]|-|\+)/gi;
   for (const m of body.matchAll(charValRe)) {
     const raw = cleanFormula(m[1]);
     const isNum = /^-?\d+$/.test(raw);
+    if (!isNum && !isValidFormula(raw)) continue;
     addCharBonus(ef.charValueBonuses, m[2], isNum ? Number(raw) : 0, isNum ? "" : raw);
   }
 
   // 11c. Броня (+AP / +ОБ)
   if (!ef.armourAll && !ef.armourFormula) {
-    const apM = body.match(/(?:\+|дополнительн\w*\s+)(\d+|½\s*PR(?:\s*\(окр\.▲\))?|PR(?:\s*[×*]\s*\d+)?)\s*(?:AP|ОБ)\b/i);
+    const apM = body.match(/(?:\+|дополнительн[а-яё]*\s+)(\d+|½\s*PR(?:\s*\(окр\.\s*▲\))?|PR(?:\s*[×*]\s*\d+)?)\s*(?:AP|ОБ)(?![а-яёa-z0-9_])/i);
     if (apM && !/стены|бастион|укрыти|пробива|игнорир|снижа/i.test(body.slice(Math.max(0, apM.index - 28), apM.index))) {
       const f = cleanFormula(apM[1]);
       if (/^\d+$/.test(f)) ef.armourAll = Number(f);
-      else ef.armourFormula = f;
+      else if (isValidFormula(f)) ef.armourFormula = f;
     }
   }
 
   // 11d. Аблативные раны и Силовые поля
   if (!ef.ablativeFormula) {
-    const ablM = body.match(/(\d+d\d+(?:\s*\+\s*PR)?|\d+\s*[×*]\s*PR|PR\s*[×*]\s*\d+|½\s*PR(?:\s*\(окр\.▲\))?|\bPR\b|\d+)\s+(?:дополнительн\w*\s+)?аблативн\w*\s+ран/i);
-    if (ablM) ef.ablativeFormula = cleanFormula(ablM[1]);
+    const ablM = body.match(/(?:\+)?(\d+d\d+(?:\s*\+\s*PR)?|\d+\s*[×*]\s*PR|PR\s*[×*]\s*\d+|½\s*PR(?:\s*\(окр\.\s*▲\))?|\bPR\b|T\.b|W\.b|\d+)\s+(?:дополнительн[а-яё]*\s+)?аблативн[а-яё]*\s+ран/i);
+    if (ablM) {
+      const f = cleanFormula(ablM[1]);
+      if (isValidFormula(f)) ef.ablativeFormula = f;
+    }
   }
   if (!ef.forceFieldFormula) {
-    const ffM = body.match(/(?:силов\w*\s+(?:поле|щит)|щит-купол|защитн\w*\s+поле|поле\s+с\s+рейтингом)[^.;]{0,35}?1-\s*(?:<([^>]+)>|(\d+(?:\+\d+\s*[×*]\s*PR)?|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))/i);
-    if (ffM) ef.forceFieldFormula = cleanFormula(ffM[1] || ffM[2]);
+    const ffM = body.match(/(?:силов[а-яё]*\s+(?:поле|щит)|щит-купол|защитн[а-яё]*\s+поле|поле\s+с\s+рейтингом)[^.;]{0,35}?1-\s*(?:<([^>]+)>|(\d+(?:\+\d+\s*[×*]\s*PR)?|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))/i);
+    if (ffM) {
+      const f = cleanFormula(ffM[1] || ffM[2]);
+      if (isValidFormula(f)) ef.forceFieldFormula = f;
+    }
   }
   if (!ef.phenomenaMod) {
-    const phM = body.match(/([+-−]\d+)\s+(?:к|на)\s+(?:броск\w*\s+)?Феномен/i);
+    const phM = body.match(/([+-−]\d+)\s+(?:к|на)\s+(?:броск[а-яё]*\s+)?Феномен/i);
     if (phM) ef.phenomenaMod = Number(phM[1].replace("−", "-")) || 0;
   }
   if (!ef.veilDelta) {
@@ -793,15 +859,25 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
 
   // 11e. Исцеление Ран / снятие Усталости / снятие Состояний
   if (!ef.healFormula) {
-    const healM = body.match(/(?:восстанавлива(?:ет|ют)|исцеля(?:ет|ют)|излечива(?:ет|ют)|лечит)\s+(?:цели\s+|себе\s+|до\s+)?(\d+d\d+(?:\s*\+\s*(?:PR|W\.b|Успех\w*|\d+))?|\d+\s*[×*]\s*PR|PR\s*[×*]\s*\d+|\bPR\b|W\.b|\d+)\s+(?:потерянных\s+|полученных\s+)?Ран/i);
+    const healM = body.match(/(?:восстанавлива(?:ет|ют)|исцеля(?:ет|ют)|излечива(?:ет|ют)|лечит)\s+(?:цели\s+|себе\s+|до\s+)?(\d+d\d+(?:\s*\+\s*(?:PR|W\.b|Успех[а-яё]*|\d+))?|\d+\s*[×*]\s*PR|PR\s*[×*]\s*\d+|\bPR\b|W\.b|\d+)\s+(?:потерянных\s+|полученных\s+)?Ран/i);
     if (healM) {
-      ef.healFormula = cleanFormula(healM[1]);
-      if (ef.targetScope === "enemies") ef.targetScope = "allies";
+      const f = cleanFormula(healM[1]);
+      if (isValidFormula(f)) {
+        ef.healFormula = f;
+        if (ef.targetScope === "enemies") ef.targetScope = "allies";
+      }
     }
   }
   if (!ef.clearFatigue) {
-    const cfM = body.match(/(?:снима(?:ет|ют)|убира(?:ет|ют)|избавля(?:ет|ют)\s+от|исцеля(?:ет|ют))\s+(?:все\s+очки\s+|всю\s+|(\d+|PR|½\s*PR(?:\s*\(окр\.▲\))?)\s+(?:очк\w*\s+)?)Усталост/i);
-    if (cfM) ef.clearFatigue = cfM[1] ? cleanFormula(cfM[1]) : "all";
+    const cfM = body.match(/(?:снима(?:ет|ют)|убира(?:ет|ют)|избавля(?:ет|ют)\s+от|исцеля(?:ет|ют))\s+(?:все\s+очки\s+|всю\s+|(\d+|PR|½\s*PR(?:\s*\(окр\.\s*▲\))?)\s+(?:очк[а-яё]*\s+)?)Усталост/i);
+    if (cfM) {
+      if (cfM[1]) {
+        const f = cleanFormula(cfM[1]);
+        if (isValidFormula(f)) ef.clearFatigue = f;
+      } else {
+        ef.clearFatigue = "all";
+      }
+    }
   }
   if (/снима(?:ет|ют)|излечива(?:ет|ют)|останавлива(?:ет|ют)/i.test(body)) {
     if (/кровотечен/i.test(body) && /останавлива|снима|излечива/i.test(body)) addUniqueTag(ef.clearConditions, "bleeding");
@@ -810,14 +886,20 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
     if (/оглуш/i.test(body) && /снима|излечива|избавл/i.test(body)) addUniqueTag(ef.clearConditions, "stunned");
   }
 
-  // 11f. Страх (Fear)
-  const fearM = body.match(/(?:Fear|Страх(?:а|у|ом)?)\s*\(\s*\+?([^)]+)\)/i);
+  // 11f. Страх (Fear) — с поддержкой вложенных скобок и валидацией формулы
+  const fearM = body.match(/(?:Fear|Страх(?:а|у|ом)?)\s*\(\s*\+?((?:[^()]|\([^()]*\))+)\)/i);
   if (fearM) {
     const f = cleanFormula(fearM[1]);
-    if (/^\d+$/.test(f)) ef.fearRating = Math.max(ef.fearRating, Number(f));
-    else if (!ef.fearFormula) ef.fearFormula = f;
-    if (/пройти\s+тест\s+(?:против\s+)?Страх|проверк\w*\s+Страх|должн\w*\s+пройти\s+Страх/i.test(body)) {
-      ef.fearAura = true;
+    if (/^\d+$/.test(f)) {
+      ef.fearRating = Math.max(ef.fearRating, Number(f));
+      if (/пройти\s+тест\s+(?:против\s+)?Страх|проверк[а-яё]*\s+Страх|должн[а-яё]*\s+пройти\s+Страх/i.test(body)) {
+        ef.fearAura = true;
+      }
+    } else if (!ef.fearFormula && isValidFormula(f)) {
+      ef.fearFormula = f;
+      if (/пройти\s+тест\s+(?:против\s+)?Страх|проверк[а-яё]*\s+Страх|должн[а-яё]*\s+пройти\s+Страх/i.test(body)) {
+        ef.fearAura = true;
+      }
     }
   } else if (/тест\s+(?:против\s+)?Страха\s+(\d)/i.test(body)) {
     const fm2 = body.match(/тест\s+(?:против\s+)?Страха\s+(\d)/i);
@@ -826,28 +908,31 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
   }
 
   // 11g. Полёт / Скорость / Инициатива / Реакции / Регенерация
-  const flyM = body.match(/Flyer\s*\(([^)]+)\)/i);
-  if (flyM && !ef.flyerFormula) ef.flyerFormula = cleanFormula(flyM[1]);
+  const flyM = body.match(/Flyer\s*\(((?:[^()]|\([^()]*\))+)\)/i);
+  if (flyM && !ef.flyerFormula) {
+    const f = cleanFormula(flyM[1]);
+    if (isValidFormula(f)) ef.flyerFormula = f;
+  }
 
-  const initM = body.match(/([+-](?:\d+|PR|½\s*PR(?:\s*\(окр\.▲\))?))\s+к\s+Инициатив/i);
+  const initM = body.match(/([+-](?:\d+|PR|½\s*PR(?:\s*\(окр\.\s*▲\))?))\s+к\s+Инициатив/i);
   if (initM && !ef.initMod && !ef.initFormula) {
     const f = cleanFormula(initM[1]);
     if (/^-?\d+$/.test(f)) ef.initMod = Number(f);
-    else ef.initFormula = f;
+    else if (isValidFormula(f)) ef.initFormula = f;
   }
 
-  const spdM = body.match(/([+-](?:\d+|PR|½\s*PR(?:\s*\(окр\.▲\))?))\s+к\s+(?:скорости|SPD|Передвижен)/i);
+  const spdM = body.match(/([+-](?:\d+|PR|½\s*PR(?:\s*\(окр\.\s*▲\))?))\s+к\s+(?:скорости|SPD|Передвижен)/i);
   if (spdM && !ef.speedMod && !ef.speedFormula) {
     const f = cleanFormula(spdM[1]);
     if (/^-?\d+$/.test(f)) ef.speedMod = Number(f);
-    else ef.speedFormula = f;
+    else if (isValidFormula(f)) ef.speedFormula = f;
   }
 
-  if (/\+1\s+(?:дополнительн\w*\s+)?Реакци/i.test(body) && !ef.extraReactions) {
+  if (/\+1\s+(?:дополнительн[а-яё]*\s+)?Реакци/i.test(body) && !ef.extraReactions) {
     ef.extraReactions = 1;
   }
 
-  const regenM = body.match(/Regeneration\s*\(([^)]+)\)/i);
+  const regenM = body.match(/Regeneration\s*\(((?:[^()]|\([^()]*\))+)\)/i);
   if (regenM && !ef.grantedTraits.includes("Regeneration")) {
     ef.grantedTraits = ef.grantedTraits ? `${ef.grantedTraits}, Regeneration (${regenM[1].trim()})` : `Regeneration (${regenM[1].trim()})`;
   }
@@ -862,30 +947,30 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
   // 11h. Накладываемые состояния + спасброски (нормализация кириллицы Т/А/Р/С)
   const findResistNear = (idx) => {
     const win = body.slice(Math.max(0, idx - 65), Math.min(body.length, idx + 65));
-    const rm = win.match(/(?:тест|проверк\w*|пройти|провал\w*)\s+(?:на\s+)?([WTSAIPFТСАР])([+-]\d+)/i);
+    const rm = win.match(/(?:тест|проверк[а-яё]*|пройти|провал[а-яё]*)\s+(?:на\s+)?([WTSAIPFТСАР])([+-]\d+)/i);
     if (!rm) return { resistChar: "", resistMod: 0 };
     return { resistChar: normStat(rm[1]), resistMod: Number(rm[2]) || 0 };
   };
   const findRoundsNear = (idx) => {
     const win = body.slice(idx, Math.min(body.length, idx + 55));
-    const dm = win.match(/на\s+(\d+d\d+(?:\+\d+)?|PR|½\s*PR(?:\s*\(окр\.▲\))?|Успех\w*|\d+)\s*(?:Раунд|Ход)/i);
+    const dm = win.match(/на\s+(\d+d\d+(?:\+\d+)?|PR|½\s*PR(?:\s*\(окр\.\s*▲\))?|Успех[а-яё]*|\d+)\s*(?:Раунд|Ход)/i);
     return dm ? cleanFormula(dm[1]) : "";
   };
 
   const COND_PATTERNS = [
-    { key: "stunned",        re: /(?:Оглушен\w*|Оглушён\w*|Stunned)/i },
-    { key: "blinded",        re: /(?:Ослеплен\w*|Ослеплён\w*|Blinded)/i },
-    { key: "deafened",       re: /(?:Оглох\w*|Оглушён\w* звуком|Deafened)/i },
-    { key: "prone",          re: /(?:сбит\w*\s+с\s+ног|пада(?:ет|ют)\s+ниц|Prone|Knockdown)/i },
-    { key: "pinned",         re: /(?:тест\s+Подавлен|Подавлен\w*\s*\(|Pinned)/i },
+    { key: "stunned",        re: /(?:Оглушен[а-яё]*|Оглушён[а-яё]*|Stunned)/i },
+    { key: "blinded",        re: /(?:Ослеплен[а-яё]*|Ослеплён[а-яё]*|Blinded)/i },
+    { key: "deafened",       re: /(?:Оглох[а-яё]*|Оглушён[а-яё]* звуком|Deafened)/i },
+    { key: "prone",          re: /(?:сбит[а-яё]*\s+с\s+ног|пада(?:ет|ют)\s+ниц|Prone|Knockdown)/i },
+    { key: "pinned",         re: /(?:тест\s+Подавлен|Подавлен[а-яё]*\s*\(|Pinned)/i },
     { key: "burning",        re: /(?:воспламеня|загора(?:ет|ют)ся|получа(?:ет|ют)\s+Горение|поджига)/i },
     { key: "bleeding",       re: /(?:получа(?:ет|ют)\s+Кровотечен|или\s+Кровотечен|вызыва(?:ет|ют)\s+Кровотечен)/i },
     { key: "haemorrhaging",  re: /(?:Кровоизлиян)/i },
     { key: "unconscious",    re: /(?:теря(?:ет|ют)\s+сознан|без\s+сознан|Unconscious)/i },
-    { key: "helpless",       re: /(?:Беспомощн\w*|Парализован\w*|Helpless)/i },
+    { key: "helpless",       re: /(?:Беспомощн[а-яё]*|Парализован[а-яё]*|Helpless)/i },
     { key: "stupor",         re: /(?:Ступор)/i },
     { key: "hallucinogenic", re: /(?:Галлюцинац|Hallucinogenic)/i },
-    { key: "poisoned",       re: /(?:Отравлен\w*|Poisoned)/i }
+    { key: "poisoned",       re: /(?:Отравлен[а-яё]*|Poisoned)/i }
   ];
 
   // Проверяем, не относится ли состояние исключительно к самому псайкеру («при завершении псайкер теряет сознание»)
@@ -900,52 +985,62 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
   }
 
   // Усталость цели
-  const fatTgtM = body.match(/цел[иья]\s+получа(?:ет|ют)\s+(\d+d\d+|\d+|PR|T\.b|W\.b)\s+(?:очк\w*\s+)?Усталост/i);
+  const fatTgtM = body.match(/цел[иья]\s+получа(?:ет|ют)\s+(\d+d\d+|\d+|PR|T\.b|W\.b)\s+(?:очк[а-яё]*\s+)?Усталост/i);
   if (fatTgtM && !ef.fatigueTarget) {
-    ef.fatigueTarget = cleanFormula(fatTgtM[1]);
-    addCondition(ef.inflictConditions, { key: "fatigued", level: ef.fatigueTarget });
+    const f = cleanFormula(fatTgtM[1]);
+    if (isValidFormula(f)) {
+      ef.fatigueTarget = f;
+      addCondition(ef.inflictConditions, { key: "fatigued", level: ef.fatigueTarget });
+    }
   }
 
   // Порча / Безумие цели
-  const corTgtM = body.match(/цел[иья]\s+получа(?:ет|ют)\s+(\d+d\d+(?:\+\d+)?|\d+|PR)\s+(?:очк\w*\s+)?(?:Порчи|Cor)\b/i);
-  if (corTgtM && !ef.corTarget) ef.corTarget = cleanFormula(corTgtM[1]);
-  const insTgtM = body.match(/цел[иья]\s+получа(?:ет|ют)\s+(\d+d\d+(?:\+\d+)?|\d+|PR)\s+(?:очк\w*\s+)?(?:Безумия|Ins)\b/i);
-  if (insTgtM && !ef.insanityTarget) ef.insanityTarget = cleanFormula(insTgtM[1]);
+  const corTgtM = body.match(/цел[иья]\s+получа(?:ет|ют)\s+(\d+d\d+(?:\+\d+)?|\d+|PR)\s+(?:очк[а-яё]*\s+)?(?:Порчи|Cor)(?![а-яёa-z0-9_])/i);
+  if (corTgtM && !ef.corTarget) {
+    const f = cleanFormula(corTgtM[1]);
+    if (isValidFormula(f)) ef.corTarget = f;
+  }
+  const insTgtM = body.match(/цел[иья]\s+получа(?:ет|ют)\s+(\d+d\d+(?:\+\d+)?|\d+|PR)\s+(?:очк[а-яё]*\s+)?(?:Безумия|Ins)(?![а-яёa-z0-9_])/i);
+  if (insTgtM && !ef.insanityTarget) {
+    const f = cleanFormula(insTgtM[1]);
+    if (isValidFormula(f)) ef.insanityTarget = f;
+  }
 
   // 11i. Модификаторы тестов (скрытность, внимательность, командование, уклонение, мораль, атаки)
   const testScopePatterns = [
-    { scope: "stealth",    re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?тест\w*\s+(?:Скрытност|Stealth)/i, label: "Скрытность" },
-    { scope: "awareness",  re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?тест\w*\s+(?:Внимательност|Awareness)/i, label: "Внимательность" },
-    { scope: "command",    re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?тест\w*\s+(?:Командован|Command)/i, label: "Командование" },
-    { scope: "evade",      re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?(?:тест\w*\s+)?(?:Избеган|Уклонен|Dodge|Parry)/i, label: "Избегание" },
-    { scope: "fear",       re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?тест\w*\s+(?:Страх|Морал|Подавлен)/i, label: "Страх / Мораль" },
-    { scope: "attack",     re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?(?:тест\w*\s+)?(?:атак|попадан)/i, label: "Атаки" }
+    { scope: "stealth",    re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?тест[а-яё]*\s+(?:Скрытност|Stealth)/i, label: "Скрытность" },
+    { scope: "awareness",  re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?тест[а-яё]*\s+(?:Внимательност|Awareness)/i, label: "Внимательность" },
+    { scope: "command",    re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?тест[а-яё]*\s+(?:Командован|Command)/i, label: "Командование" },
+    { scope: "evade",      re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?(?:тест[а-яё]*\s+)?(?:Избеган|Уклонен|Dodge|Parry)/i, label: "Избегание" },
+    { scope: "fear",       re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?тест[а-яё]*\s+(?:Страх|Морал|Подавлен)/i, label: "Страх / Мораль" },
+    { scope: "attack",     re: /([+-](?:\d+|PR\s*[×*]\s*\d+|\d+\s*[×*]\s*PR))\s+(?:к|на)\s+(?:все\s+)?(?:тест[а-яё]*\s+)?(?:атак|попадан)/i, label: "Атаки" }
   ];
   for (const tp of testScopePatterns) {
     const m = body.match(tp.re);
     if (!m) continue;
     const f = cleanFormula(m[1]);
     const isNum = /^-?\d+$/.test(f);
+    if (!isNum && !isValidFormula(f)) continue;
     addTestMod(ef.testMods, { scope: tp.scope, label: tp.label, mod: isNum ? Number(f) : 0, formula: isNum ? "" : f });
   }
-  if (/Преимущество\s+на\s+(?:все\s+)?тест\w*\s+Морал/i.test(body)) {
+  if (/Преимущество\s+на\s+(?:все\s+)?тест[а-яё]*\s+Морал/i.test(body)) {
     addTestMod(ef.testMods, { scope: "fear", label: "Преимущество (Мораль)", mod: 0, adv: true });
   }
 
   // 11j. Психоклинки и баффы оружия
   if (sys.powerType === "psychicBlade" || /оружие\s+получа(?:ет|ют)\s+свойство|наделя(?:ет|ют)\s+оружие/i.test(body)) {
     ef.weaponBuff.enabled = true;
-    const wbDmg = body.match(/\+(PR|½\s*PR(?:\s*\(окр\.▲\))?|\d+)\s+(?:к\s+)?(?:урону|Dmg)/i);
+    const wbDmg = body.match(/\+(PR|½\s*PR(?:\s*\(окр\.\s*▲\))?|\d+)\s+(?:к\s+)?(?:урону|Dmg)/i);
     if (wbDmg && !ef.weaponBuff.damageFormula && !ef.weaponBuff.damageMod) {
       const f = cleanFormula(wbDmg[1]);
       if (/^\d+$/.test(f)) ef.weaponBuff.damageMod = Number(f);
-      else ef.weaponBuff.damageFormula = f;
+      else if (isValidFormula(f)) ef.weaponBuff.damageFormula = f;
     }
-    const wbPen = body.match(/\+(PR|½\s*PR(?:\s*\(окр\.▲\))?|\d+)\s+(?:к\s+)?(?:пробити|Pen)/i);
+    const wbPen = body.match(/\+(PR|½\s*PR(?:\s*\(окр\.\s*▲\))?|\d+)\s+(?:к\s+)?(?:пробити|Pen)/i);
     if (wbPen && !ef.weaponBuff.penFormula && !ef.weaponBuff.penMod) {
       const f = cleanFormula(wbPen[1]);
       if (/^\d+$/.test(f)) ef.weaponBuff.penMod = Number(f);
-      else ef.weaponBuff.penFormula = f;
+      else if (isValidFormula(f)) ef.weaponBuff.penFormula = f;
     }
     if (!ef.weaponBuff.addProps.length) {
       if (/\bForce\b/i.test(body)) ef.weaponBuff.addProps.push({ key: "force", rating: 0 });
@@ -959,22 +1054,22 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
   if (/телепорт|переносится\s+мгновенно|шаг\s+сквозь\s+тени/i.test(body)) addUniqueTag(ef.specialTags, "teleport");
   if (sys.powerType === "summon" || /призыва(?:ет|ют)\s+/i.test(body)) addUniqueTag(ef.specialTags, "summon");
   if (/развеива|отменя(?:ет|ют)\s+(?:психосил|эффект|феномен)|Завес/i.test(body)) addUniqueTag(ef.specialTags, "dispel");
-  if (/демон\w*|варп-существ|нестабильност/i.test(body)) addUniqueTag(ef.specialTags, "antiDaemon");
+  if (/демон[а-яё]*|варп-существ|нестабильност/i.test(body)) addUniqueTag(ef.specialTags, "antiDaemon");
   if (/ксенос/i.test(body)) addUniqueTag(ef.specialTags, "antiXenos");
   if (sys.discipline === "divination" || /прорицан|предвид|аугур|обнаружива/i.test(body)) addUniqueTag(ef.specialTags, "divination");
-  if (sys.discipline === "chronomancy" || /стазис|отматыва|времен\w*\s+петл/i.test(body)) addUniqueTag(ef.specialTags, "time");
-  if (/\bПЕ\b|Звездн\w*\s+Систем|корабл\w*|плазменн\w*\s+двигател/i.test(body + " " + rangeStr)) addUniqueTag(ef.specialTags, "void");
+  if (sys.discipline === "chronomancy" || /стазис|отматыва|времен[а-яё]*\s+петл/i.test(body)) addUniqueTag(ef.specialTags, "time");
+  if (/(?<![а-яёa-z0-9_])ПЕ(?![а-яёa-z0-9_])|Звездн[а-яё]*\s+Систем|корабл[а-яё]*|плазменн[а-яё]*\s+двигател/i.test(body + " " + rangeStr)) addUniqueTag(ef.specialTags, "void");
   if (isAura) addUniqueTag(ef.specialTags, "aura");
-  if (/контрол\w*\s+(?:разум|действи)|подчиня(?:ет|ют)|внуша(?:ет|ют)/i.test(body)) addUniqueTag(ef.specialTags, "mindControl");
+  if (/контрол[а-яё]*\s+(?:разум|действи)|подчиня(?:ет|ют)|внуша(?:ет|ют)/i.test(body)) addUniqueTag(ef.specialTags, "mindControl");
   if (/невидим|скрыт\s+от\s+взгляд|маскировк/i.test(body)) addUniqueTag(ef.specialTags, "invisibility");
   if (/непоглощаем/i.test(body)) addUniqueTag(ef.specialTags, "unsoakable");
-  if (/игнориру\w*\s+брон/i.test(body)) addUniqueTag(ef.specialTags, "ignoreArmor");
-  if (/игнориру\w*\s+стойкост/i.test(body)) addUniqueTag(ef.specialTags, "ignoreToughness");
+  if (/игнориру[а-яё]*\s+брон/i.test(body)) addUniqueTag(ef.specialTags, "ignoreArmor");
+  if (/игнориру[а-яё]*\s+стойкост/i.test(body)) addUniqueTag(ef.specialTags, "ignoreToughness");
   if (/автоматически\s+попада|не\s+требует\s+броска\s+попадан/i.test(body)) addUniqueTag(ef.specialTags, "autoHit");
   if (/воскреша|возвраща(?:ет|ют)\s+к\s+жизни/i.test(body)) addUniqueTag(ef.specialTags, "resurrect");
   if (/психофокус/i.test(body)) addUniqueTag(ef.specialTags, "forceFocus");
-  if (/техник|машин\w*|Haywire|ЭМИ|заклинива/i.test(body)) addUniqueTag(ef.specialTags, "techDisrupt");
-  if (sys.discipline === "bloodMagic" || /Кровав\w*\s+Жертв/i.test(fx)) addUniqueTag(ef.specialTags, "bloodSacrifice");
+  if (/техник|машин[а-яё]*|Haywire|ЭМИ|заклинива/i.test(body)) addUniqueTag(ef.specialTags, "techDisrupt");
+  if (sys.discipline === "bloodMagic" || /Кровав[а-яё]*\s+Жертв/i.test(fx)) addUniqueTag(ef.specialTags, "bloodSacrifice");
 
   // 12. Применяем кураторские переопределения (если есть)
   const ov = CURATED_PSY_OVERRIDES[power.name];

@@ -42,7 +42,7 @@ export const TALENT_MECH = {
   "Shield Drill":      { test: [{ skill: ["parry"], mod: 10, when: "союзник со щитом в 2 м (не суммируется)" }] },
   "Living Wall":       { test: [{ skill: ["dodge", "parry"], mod: 10, when: "Подопечный или союзная Целестинка в 3 м (не складывается)" }] },
   // ── Внимательность / Стойкость / Смелость / Скорость ──────────────────────
-  "Heightened Senses": { test: [{ skill: ["awareness"], char: ["per"], mod: 10, when: (t) => `тест чувства «${t.spec || "выбранного"}»` }] },
+  "Heightened Senses": { test: [{ skill: ["awareness"], char: ["per"], mod: 10, when: (a, t) => `тест чувства «${(t || a)?.spec || "выбранного"}»` }] },
   "Taster":            { test: [{ skill: ["awareness"], char: ["per"], mod: 20, when: "нюх" }, { skill: ["awareness"], char: ["per"], mod: 40, when: "вкус — распознать яд" }] },
   "Sentry":            { test: [{ skill: ["awareness"], adv: true, when: "Awareness свободным действием" }] },
   "Analytical Eye":    { test: [{ skill: ["awareness"], degX2: true, when: "через I, не свободным действием — Успехи ×2" }] },
@@ -51,7 +51,7 @@ export const TALENT_MECH = {
   "Light Sleeper":     { test: [{ skill: ["awareness"], char: ["per"], note: "Во сне считается бодрствующим." }] },
   "Catfall":           { test: [{ skill: ["acrobatics"], mod: 20, when: "Группирование" }] },
   "Decadence":         { test: [{ char: ["t", "wp"], mod: 10, when: "против наркотиков / Зависимости" }] },
-  "Resistance":        { test: [{ char: ["t", "wp", "ag"], mod: 10, when: (t) => `сопротивление: ${t.spec || "специализация"}` }] },
+  "Resistance":        { test: [{ char: ["t", "wp", "ag"], mod: 10, when: (a, t) => `сопротивление: ${(t || a)?.spec || "специализация"}` }] },
   "Tempered Cocoon":   { test: [{ char: ["t"], mod: 10, adv: true, when: "против жара, холода, вакуума" }] },
   "Thumper":           { test: [{ char: ["t"], adv: true, when: "против Оглушения ударной волной" }] },
   "Fireman":           { test: [{ char: ["ag"], mod: 30, when: "тушение себя или других" }] },
@@ -59,7 +59,7 @@ export const TALENT_MECH = {
   "Iron Jaw":          { test: [{ char: ["t"], note: "Оглушён: тест T+0, чтобы игнорировать." }] },
   "Nerves of Steel":   { reroll: "тесты на Подавление" },
   "Unshakeable Will":  { reroll: "тесты Морали" },
-  "Hatred":            { hit: [{ melee: true, mod: 10, when: (t) => `цель Ненавистна${t.spec ? ` (${t.spec})` : ""}` }],
+  "Hatred":            { hit: [{ melee: true, mod: 10, when: (a, t) => `цель Ненавистна${(t || a)?.spec ? ` (${(t || a).spec})` : ""}` }],
                          reroll: "Подавление/Страх/Шок/Панику и встречные социальные против Ненавистных" },
   "Sound Constitution":{ onAdd: { woundsMax: 1 } },
   "Psy Rating":        { onAdd: { psyRating: 1 } },
@@ -72,9 +72,9 @@ export const TALENT_MECH = {
   "Disturbing Voice":  { test: [{ skill: ["intimidate"], mod: 10, auto: true }, { skill: SOCIAL.filter(s => s !== "intimidate"), mod: -10, when: "с пугливыми (гражданские, дети, звери)" }] },
   "Clues from the Crowds": { test: [{ skill: ["inquiry"], mod: 10, when: "сутки расспросов в улье" }] },
   "Cold Hearted":      { test: [{ char: ["wp"], mod: 20, when: "встречный против Charm" }] },
-  "Peer":              { test: [{ skill: SOCIAL, mod: 10, when: (t) => `с группой: ${t.spec || "Peer"}` }] },
-  "Good Reputation":   { test: [{ skill: SOCIAL, mod: 10, when: (t) => `с группой: ${t.spec || "репутация"}` }] },
-  "Enemy":             { test: [{ skill: SOCIAL, mod: -10, when: (t) => `с группой-врагом: ${t.spec || "Enemy"} (−10 за уровень)` }] },
+  "Peer":              { test: [{ skill: SOCIAL, mod: (_a, t) => 10 * (t?.maxSpecRanks || t?.ranks || 1), when: (a, t) => `с группой: ${(t || a)?.spec || "Peer"}` }] },
+  "Good Reputation":   { test: [{ skill: SOCIAL, mod: 10, when: (a, t) => `с группой: ${(t || a)?.spec || "репутация"}` }] },
+  "Enemy":             { test: [{ skill: SOCIAL, mod: (_a, t) => -10 * (t?.maxSpecRanks || t?.ranks || 1), when: (a, t) => `с группой-врагом: ${(t || a)?.spec || "Enemy"} (−10 за уровень)` }] },
   "Pity the Weak":     { test: [{ skill: ["command", "commerce", "deceive", "intimidate"], mod: 10, when: "против более слабых" },
                                 { skill: ["charm", "logic"], mod: -10, when: "против более слабых" }] },
   "Rancor":            { test: [{ skill: ["command"], mod: 10, when: "Команда против Ненавистных / на защиту от них" }] },
@@ -210,14 +210,27 @@ export function ownedTalents(actor) {
     const full = String(i.name);
     let en = full.split(" / ")[0].trim().replace(/[’‘`]/g, "'");
     const pm = en.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
-    let spec = i.system?.specialization || "";
-    if (pm) { en = pm[1].trim(); spec = spec || pm[2]; }
+    let spec = String(i.system?.specialization || "").trim();
+    if (pm) { en = pm[1].trim(); spec = spec || pm[2].trim(); }
     const slugKey = _resolveTalentKeyBySlug(i.system?.slug);
     const key = slugKey || en;
     const mech = TALENT_MECH[key];
-    const rec = out.get(key) || { en: key, name: full, ru: full.split(" / ")[1] || full, spec, ranks: 0, mech, items: [] };
-    rec.ranks += 1; rec.items.push(i);
-    out.set(key, rec);
+    let rec = out.get(key);
+    if (!rec) {
+      rec = {
+        en: key, name: full, ru: full.split(" / ")[1] || full,
+        spec: "", specs: [], specCounts: Object.create(null), maxSpecRanks: 0,
+        ranks: 0, mech, items: []
+      };
+      out.set(key, rec);
+    }
+    if (spec && !rec.specs.includes(spec)) rec.specs.push(spec);
+    rec.spec = rec.specs.join(", ");
+    const specKey = spec.toLowerCase();
+    rec.specCounts[specKey] = (rec.specCounts[specKey] || 0) + 1;
+    if (rec.specCounts[specKey] > rec.maxSpecRanks) rec.maxSpecRanks = rec.specCounts[specKey];
+    rec.ranks += 1;
+    rec.items.push(i);
   }
   return out;
 }
@@ -316,9 +329,11 @@ export function talentPsyFx(actor, power, opts = {}) {
   const isPush = opts?.mode === "push";
   for (const t of ownedTalents(actor).values()) {
     const p = t.mech?.psy; if (!p) continue;
-    if (p.focus) {
-      const specs = t.items.map(i => (i.system?.specialization || i.name.match(/\(([^)]*)\)/)?.[1] || "").toLowerCase()).filter(Boolean);
-      if (specs.some(s => pn.includes(s) || s.includes(pn.split(" / ").pop()))) {
+    if (p.focus && pn) {
+      const specs = t.items.map(i => (i.system?.specialization || i.name.match(/\(([^)]*)\)/)?.[1] || "").trim().toLowerCase()).filter(Boolean);
+      const ruPart = pn.split(" / ").pop().trim();
+      const enPart = pn.split(" / ")[0].trim();
+      if (specs.some(s => pn.includes(s) || (ruPart && s.includes(ruPart)) || (enPart && s.includes(enPart)))) {
         fx.testMod += p.focus; fx.phenMod -= p.focus; fx.notes.push(`${t.ru}: +${p.focus} к психотесту, −${p.focus} к Феноменам`);
       }
     }

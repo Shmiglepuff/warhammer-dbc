@@ -88,7 +88,7 @@
 /* Схема брони: вид сверху, поля AP по сторонам */
 .wh-cog .vhx-schem { position: relative; width: 100%; aspect-ratio: 200 / 260; }
 .wh-cog .vhx-schem-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.wh-cog .vhx-schem-svg .hull { fill: url(#vhxHull); stroke: var(--c-9dffc9); stroke-width: 1.4; filter: drop-shadow(0 0 6px rgba(var(--cr-4dffa6), 0.45)); }
+.wh-cog .vhx-schem-svg .hull { stroke: var(--c-9dffc9); stroke-width: 1.4; filter: drop-shadow(0 0 6px rgba(var(--cr-4dffa6), 0.45)); }
 .wh-cog .vhx-schem-svg .track { fill: var(--c-0a1f15); stroke: rgba(var(--cr-9dffc9), 0.5); stroke-width: 1; stroke-dasharray: 3 2; }
 .wh-cog .vhx-schem-svg .turret { fill: var(--c-0a2a1c); stroke: var(--cog-amber); stroke-width: 1.4; }
 .wh-cog .vhx-schem-svg .barrel { fill: var(--c-0a2a1c); stroke: var(--cog-amber); stroke-width: 1.2; }

@@ -256,18 +256,20 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
 
     const gifts = foundry.utils.deepClone(this.actor.system.dp?.gifts || []);
     const owned = gifts.filter(g => g.key === key).length;
+    if (def.unique && owned) return ui.notifications.warn("Этот Дар можно взять только один раз.");
     let cost = dpGiftCost(def, owned);
     let x = 0;
 
     if (def.variable) {
-      x = Number(await foundry.applications.api.DialogV2.prompt({
+      const rawX = Number(await foundry.applications.api.DialogV2.prompt({
         window: { title: def.label },
         classes: ["warhammer-dbc", "wh-holo"],
         rejectClose: false,
-        content: `<p>${def.text}</p><label>X (Фавор): <input type="number" name="x" value="1" min="1" autofocus/></label>`,
+        content: `<p>${def.text}</p><label>X (Фавор): <input type="number" name="x" value="1" min="1" step="1" autofocus/></label>`,
         ok: { label: "Взять дар", callback: (_ev, btn) => btn.form.elements.x.value }
       }).catch(() => 0));
-      if (!x || x < 1) return;
+      x = Math.floor(rawX);
+      if (!Number.isInteger(x) || x < 1) return;
       cost = x;
     }
 
@@ -279,7 +281,8 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
     }
     if (def.key === "chaosArmour") {
       extra.armourMod = await this._pickChoice("Броня Хаоса — модификация",
-        { spikes: "Шипы", reflec: "Отражающая", ceramite: "Керамит", ablative: "Аблативная" }) || "ceramite";
+        { spikes: "Шипы", reflec: "Отражающая", ceramite: "Керамит", ablative: "Аблативная" });
+      if (!extra.armourMod) return;
     }
 
     const favor = Math.max(0, Number(this.actor.system.dp?.favor) || 0);
@@ -319,8 +322,8 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
       notes.push("Бесчестие +5 (до 100), +1 слог Истинного Имени. Эффекты, использовавшие старое Имя, разорваны.");
     }
 
-    // Предметы-автоматика (броня / щит / оружие / трейты).
-    const built = await this._buildGiftItems(def, giftId, favor, x, extra);
+    // Предметы-автоматика (броня / щит / оружие / трейты) — передаём оставшийся после покупки Фавор.
+    const built = await this._buildGiftItems(def, giftId, Math.max(0, favor - cost), x, extra);
     (built.notes || []).forEach(n => notes.push(n));
 
     if (removeItemIds.length) await this.actor.deleteEmbeddedDocuments("Item", removeItemIds);
@@ -388,7 +391,9 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
           notes: ["Создан щит «Демоническая Аура» 1-30 (не перегружается)."] };
       case "warpflameHalo": {
         const rmax = 10 * Math.max(1, favorAtBuy);
-        return { items: [shield("Нимб Варп-Пламени", rmax, `Не перегружающийся чародейский щит-купол 1-${rmax} (10×Фавор на момент взятия). Пока активен — все рукопашные атаки получают Flame.`)],
+        const haloShield = shield("Нимб Варп-Пламени", rmax, `Не перегружающийся чародейский щит-купол 1-${rmax} (10×текущий Фавор). Пока активен — все рукопашные атаки получают Flame.`);
+        haloShield.flags["warhammer-dbc"].dpGiftKey = "warpflameHalo";
+        return { items: [haloShield],
           notes: [`Создан щит «Нимб Варп-Пламени» 1-${rmax}.`] };
       }
       case "daemonFlight":
@@ -515,13 +520,16 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
                 <label>Союзная Характеристика: <select name="ally">${opts}</select></label>`,
       ok: { label: "Возвыситься", callback: (_ev, btn) => btn.form.elements.ally.value }
     }).catch(() => null);
-    if (ally === null) return;
+    if (!ally) return;
 
     const flag = { "warhammer-dbc": { dpAscension: true } };
     // Демоническая Мощь: значения S/T (+10) и союзная (+10) через charValueBonuses.
     const mightBonuses = [{ stat: "s", value: DP_MIGHT.s }, { stat: "t", value: DP_MIGHT.t }];
-    if (ally && ally !== "s" && ally !== "t") mightBonuses.push({ stat: ally, value: DP_MIGHT.ally });
-    else mightBonuses.find(b => b.stat === ally).value += DP_MIGHT.ally; // союзная = S или T → усилить
+    if (ally !== "s" && ally !== "t") mightBonuses.push({ stat: ally, value: DP_MIGHT.ally });
+    else {
+      const existingStat = mightBonuses.find(b => b.stat === ally);
+      if (existingStat) existingStat.value += DP_MIGHT.ally; // союзная = S или T → усилить
+    }
 
     const items = [{
       name: "Демоническая Мощь (Возвышение)", type: "trait", img: "icons/svg/aura.svg",
@@ -584,16 +592,37 @@ const DP_SIGILS = new Set(DP_GODS.map(g => dpGodMeta(g.key).sigil));
 Hooks.on("preCreateActor", (actor, data) => {
   if ((data?.type || actor?.type) !== "demonPrince") return;
   const m = dpGodMeta(data?.system?.allegiance || "undivided");
-  actor.updateSource({
-    img: m.sigil,
-    prototypeToken: { texture: { src: m.sigil, tint: m.color }, actorLink: true }
-  });
+  const defaultImg = globalThis.CONST?.DEFAULT_TOKEN || "icons/svg/mystery-man.svg";
+  const patch = {};
+  if (!data?.img || data.img === defaultImg) patch.img = m.sigil;
+  const protoPatch = {};
+  const protoSrc = data?.prototypeToken?.texture?.src;
+  if (!protoSrc || protoSrc === defaultImg) protoPatch.texture = { src: m.sigil, tint: m.color };
+  if (data?.prototypeToken?.actorLink === undefined) protoPatch.actorLink = true;
+  if (Object.keys(protoPatch).length) patch.prototypeToken = protoPatch;
+  if (Object.keys(patch).length) actor.updateSource(patch);
 });
 
 Hooks.on("updateActor", async (actor, changes, _options, userId) => {
-  if (actor.type !== "demonPrince" || changes?.system?.allegiance === undefined) return;
+  if (actor.type !== "demonPrince") return;
   const activeGM = game.users.activeGM;
   if (activeGM ? activeGM !== game.user : userId !== game.user.id) return;
+  // Синхронизация рейтинга щита «Нимб Варп-Пламени» с текущим Фавором (10×текущий Фавор).
+  if (foundry.utils.hasProperty(changes, "system.dp.favor")) {
+    try {
+      const haloGiftIds = new Set((actor.system.dp?.gifts || []).filter(g => g.key === "warpflameHalo").map(g => g.id));
+      const curFavor = Math.max(0, Number(actor.system.dp?.favor) || 0);
+      const rmax = 10 * Math.max(1, curFavor);
+      const shieldUpd = actor.items
+        .filter(i => i.type === "forcefield" && (i.getFlag?.("warhammer-dbc", "dpGiftKey") === "warpflameHalo" || haloGiftIds.has(i.getFlag?.("warhammer-dbc", "dpGift"))))
+        .filter(i => Number(i.system?.ratingMax) !== rmax || Number(i.system?.currentRating) !== rmax)
+        .map(i => ({ _id: i.id, "system.ratingMax": rmax, "system.currentRating": rmax }));
+      if (shieldUpd.length) await actor.updateEmbeddedDocuments("Item", shieldUpd);
+    } catch (err) {
+      console.warn("warhammer-dbc | demonPrince warpflameHalo sync:", err);
+    }
+  }
+  if (changes?.system?.allegiance === undefined) return;
   try {
     const m = dpGodMeta(actor.system.allegiance);
     const upd = {};

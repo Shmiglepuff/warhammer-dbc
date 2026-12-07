@@ -647,7 +647,7 @@ export const TOAD_PSY_RAW = [
 []
 ],
 [
-"Gaze of Ynnead / Взор Иннеада",
+"Gaze of Ynnead / Взор Иннеада (Жаба)",
 [
 "ЖАБЬЯ КНИГА",
 "Дисциплины Эльдар",
@@ -674,7 +674,7 @@ export const TOAD_PSY_RAW = [
 []
 ],
 [
-"Word of Phoenix / Слово Феникса",
+"Word of Phoenix / Слово Феникса (Жаба)",
 [
 "ЖАБЬЯ КНИГА",
 "Дисциплины Эльдар",

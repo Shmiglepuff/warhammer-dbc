@@ -9,6 +9,7 @@ import { ipCard, VIRTUE_MIRROR } from "../apps/infamy-points.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { packIndex } from "../helpers/pack-cache.mjs";
+import { sendGmRequest, registerGmRequestHandler } from "../helpers/socket-auth.mjs";
 
 const SYS = "warhammer-dbc";
 const DialogV2 = () => foundry.applications.api.DialogV2;
@@ -92,11 +93,15 @@ export async function burnFate(actor) {
       failed ? "<b>Влияние упало до 0 — эффект сжигания не срабатывает!</b>" : "Эффект сжигания Очка Судьбы вступил в силу."
     ], [r]);
   } else {
-    const curMax = Number(actor._source?.system?.fate?.max ?? actor.system.fate?.max) || 0;
+    const curMax = Number(actor.system.fate?.max) || 0;
+    if (curMax <= 0) return ui.notifications.warn("Максимум Очков Судьбы уже равен 0.");
+    const curBurned = Math.max(0, Number(actor.system.fate?.burned) || 0);
     const curVal = Number(actor.system.fate?.value) || 0;
-    await actor.update({ "system.fate.max": Math.max(0, curMax - 1), "system.fate.value": Math.max(0, curVal - 1) });
+    const nextMax = Math.max(0, curMax - 1);
+    const nextVal = Math.min(nextMax, Math.max(0, curVal - 1));
+    await actor.update({ "system.fate.burned": curBurned + 1, "system.fate.value": nextVal });
     await post(actor, `${gi("flame")} Сжигание Очка Судьбы — ${esc(actor.name)}`, [
-      "С согласия ГМа максимум Очков Судьбы уменьшен на 1 навсегда."
+      `С согласия ГМа максимум Очков Судьбы уменьшен на 1 навсегда (${curMax} → ${nextMax}).`
     ]);
   }
 }
@@ -125,7 +130,8 @@ export async function martyrdom(actor) {
   if (!ok) return;
   const combat = game.combat?.id || "";
   const rolls = [];
-  const restored = [];
+  const applied = [];
+  const gmPending = [];
   for (const a of eligible) {
     const r = await new Roll("1d5").evaluate(); rolls.push(r);
     const cur = Number(a.system.fate?.value) || 0;
@@ -138,9 +144,24 @@ export async function martyrdom(actor) {
         [`flags.${SYS}.martyrInspired`]: combat || "scene",
         [`flags.${SYS}.martyrScene`]: sceneId
       });
+      applied.push(`<b>${esc(a.name)}</b> (+${r.total} → ${next}/${cap})`);
+    } else {
+      gmPending.push({ actorUuid: a.uuid, name: a.name, rolled: r.total, next, cap });
     }
-    restored.push(`<b>${esc(a.name)}</b> (+${r.total} → ${next}/${cap})`);
   }
+  let relayed = false;
+  if (gmPending.length) {
+    relayed = await sendGmRequest("loyalMartyrdom", {
+      martyrActorUuid: actor.uuid,
+      sceneId,
+      combatId: combat || "scene",
+      targets: gmPending.map(p => ({ actorUuid: p.actorUuid, rolled: p.rolled }))
+    });
+  }
+  const restored = [
+    ...applied,
+    ...gmPending.map(p => `<b>${esc(p.name)}</b> (+${p.rolled} → ${p.next}/${p.cap}${relayed ? "" : ", <i>ГМ применит вручную</i>"})`)
+  ];
   await post(actor, `${gi("candle-light")} Мученичество — ${esc(actor.name)}`, [
     "Гибель становится примером. ГМ может превратить одну значимую вещь павшего в реликвию (гл. VI).",
     restored.length ? `Восстановлено 1d5 Очков Судьбы${martyrGift ? " (+1 макс. — Дар Мученика)" : ""}: ${restored.join(", ")}. До конца боя — <b>+10</b> против Страха, Шока и Подавления.` : "Свидетелей среди доступных союзников нет."
@@ -192,16 +213,28 @@ export async function transgression(actor) {
     }
   }
   if (failCorGain > 0) upd["system.corruption.value"] = cor + failCorGain;
-  if (Object.keys(upd).length) await actor.update(upd, { whFailureCor: failCorGain > 0 });
+  // Подавляем авто-хук whClaimCor в throne.mjs и рассчитываем итоговый сдвиг Притязания атомарно ниже.
+  if (Object.keys(upd).length) await actor.update(upd, { whFailureCor: failCorGain > 0, whNoClaim: true });
   // Гл. VII: тяжкое Прегрешение откатывает ступень святости; Святой платит −1d10 (или −2d10 и гасит Святую Природу при тяжком).
   const sx = await import("./saint.mjs").then(m => m.onTransgression(actor, !!res.grave)).catch(() => ({ lines: [], rolls: [] }));
   lines.push(...(sx.lines || []));
   rolls.push(...(sx.rolls || []));
-  // Собственность Бога (гл. II): Прегрешение Добродетели-отражения хозяина — +1 Притязание.
+  // Собственность Бога (гл. II): +1 за полученную Порчу и +1 за Прегрешение Добродетели-отражения — одним атомарным обновлением.
   try {
     const th = await import("./throne.mjs");
     const owner = th.godOwner(actor);
-    if (owner && VIRTUE_MIRROR[v.key] === owner) { await th.shiftClaim(actor, 1, "Прегрешение Добродетели-отражения"); lines.push("Бог-хозяин доволен: <b>+1 Притязание</b>."); }
+    if (owner) {
+      const corGained = (Number(actor.system.corruption?.value) || 0) > cor;
+      const mirrorHit = VIRTUE_MIRROR[v.key] === owner;
+      const claimDelta = (corGained ? 1 : 0) + (mirrorHit ? 1 : 0);
+      if (claimDelta > 0) {
+        const reasons = [];
+        if (corGained) reasons.push("Получена Порча — Бог крепче держит своё.");
+        if (mirrorHit) reasons.push("Прегрешение Добродетели-отражения.");
+        await th.shiftClaim(actor, claimDelta, reasons.join(" "));
+        if (mirrorHit) lines.push("Бог-хозяин доволен: <b>+1 Притязание</b>.");
+      }
+    }
   } catch (e) { console.warn("Warhammer DBC | Прегрешение → Притязание:", e); }
   await post(actor, `${gi("scales")} Прегрешение — ${esc(actor.name)}`, lines, rolls);
 }
@@ -261,13 +294,56 @@ export async function grantOmen(actor) {
 
 // ── Pure Soul / Чистая Душа (X) (гл. IV) + Порча от Провала + очистка Мученичества ──
 export function registerThroneHooks() {
-  Hooks.on("preUpdateActor", (actor, change, options) => {
+  registerGmRequestHandler("loyalMartyrdom", async (payload, requester) => {
+    if (!requester || !payload || typeof payload !== "object") return;
+    const martyrDoc = typeof payload.martyrActorUuid === "string" ? await fromUuid(payload.martyrActorUuid).catch(() => null) : null;
+    const martyr = martyrDoc?.actor ?? martyrDoc;
+    if (!martyr || martyr.type !== "character" || martyr.system?.alignment !== "loyalist") return;
+    if (!requester.isGM && !martyr.testUserPermission?.(requester, "OWNER")) return;
+    const infTotal = Number(martyr.system.characteristics?.inf?.total ?? martyr.system.characteristics?.inf?.base) || 0;
+    if (infTotal < 10) return;
+    const martyrGift = martyr.items.some(i => i.type === "talent" && /Martyr'?s Gift|Дар Мученика/i.test(i.name));
+    const sceneId = typeof payload.sceneId === "string" && payload.sceneId ? payload.sceneId : (canvas?.scene?.id || "no-scene");
+    const combatId = typeof payload.combatId === "string" && payload.combatId ? payload.combatId : (game.combat?.id || "scene");
+    const targets = Array.isArray(payload.targets) ? payload.targets.slice(0, 20) : [];
+    for (const entry of targets) {
+      if (!entry || typeof entry.actorUuid !== "string") continue;
+      const rolled = Math.max(1, Math.min(5, Math.round(Number(entry.rolled) || 0)));
+      const doc = await fromUuid(entry.actorUuid).catch(() => null);
+      const ally = doc?.actor ?? doc;
+      if (!ally || ally.id === martyr.id || ally.type !== "character" || ally.system?.alignment !== "loyalist") continue;
+      if (ally.getFlag?.(SYS, "martyrScene") === sceneId) continue;
+      const cur = Number(ally.system.fate?.value) || 0;
+      const max = Number(ally.system.fate?.max) || 0;
+      const cap = martyrGift ? max + 1 : max;
+      const next = Math.min(cap, cur + rolled);
+      await ally.update({
+        "system.fate.value": next,
+        [`flags.${SYS}.martyrInspired`]: combatId,
+        [`flags.${SYS}.martyrScene`]: sceneId
+      });
+    }
+  });
+
+  Hooks.on("preUpdateActor", (actor, change, options, userId) => {
     const next = foundry.utils.getProperty(change, "system.corruption.value");
     if (next == null) return;
     const cur = Number(actor.system.corruption?.value) || 0;
     let d = Number(next) - cur;
     if (!(d > 0)) return;
-    const isFailureCor = !!options?.whFailureCor;
+    const isLoyal = actor?.type === "character" && actor.system?.alignment === "loyalist";
+    const isCursedLegion = isLoyal && actor.system?.race === "astartes" && ["III", "XII", "XIV", "XV"].includes(actor.system?.geneSeed?.legion);
+    // Знак Скверны «Голос» (Cor 60+): у обычного лоялиста (не Сына Проклятого Легиона) вся дальнейшая Порча считается Порчей от Провала.
+    const isFailureCor = !!options?.whFailureCor || (isLoyal && cur >= 60 && !isCursedLegion);
+    // Живой Святой (гл. VII, стр. 198): иммунен к обычной Порче, получает только Порчу от Провала.
+    const isLivingSaint = isLoyal && (Number(actor.system?.sainthood) || 0) >= 3;
+    if (!options?.whNoPure && isLivingSaint && !isFailureCor) {
+      foundry.utils.setProperty(change, "system.corruption.value", cur);
+      if (actor.isOwner && game.user.id === userId) {
+        ui.notifications.info(`${actor.name}: Живой Святой — иммунитет к обычной Порче (действует только Порча от Провала).`);
+      }
+      return;
+    }
     if (!options?.whNoPure) {
       const pure = actor.items.filter(i => i.type === "trait" && /^Pure Soul|Чистая Душа/i.test(i.name))
         .reduce((s, i) => s + (Number(i.system?.rating) || Number(/\((\d+)\)/.exec(i.name)?.[1]) || 1), 0);
@@ -277,7 +353,7 @@ export function registerThroneHooks() {
         const got = Math.max(minGain, d - pure);
         if (got !== d) {
           foundry.utils.setProperty(change, "system.corruption.value", cur + got);
-          if (actor.isOwner && game.user.id === (options?.userId ?? game.user.id)) {
+          if (actor.isOwner && game.user.id === userId) {
             ui.notifications.info(`${actor.name}: Чистая Душа — Порча +${got} вместо +${d}${isFailureCor ? " (Порча от Провала, мин. 1)" : ""}.`);
           }
           d = got;
@@ -291,9 +367,15 @@ export function registerThroneHooks() {
   });
   Hooks.on("deleteCombat", async (combat) => {
     if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
-    for (const a of game.actors ?? []) {
+    const seen = new Set();
+    const clear = async (a) => {
+      if (!a || seen.has(a)) return;
+      seen.add(a);
       const f = a.getFlag?.(SYS, "martyrInspired");
       if (f && (f === combat.id || f === "scene")) await a.unsetFlag(SYS, "martyrInspired");
-    }
+    };
+    for (const a of game.actors ?? []) await clear(a);
+    for (const c of combat.combatants ?? []) await clear(c.actor);
+    for (const t of (combat.scene ?? canvas?.scene)?.tokens ?? []) await clear(t.actor);
   });
 }

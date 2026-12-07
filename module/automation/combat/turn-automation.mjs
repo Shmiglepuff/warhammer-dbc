@@ -9,6 +9,7 @@ import {
   NS,
   MODULE_ID,
   esc,
+  unescapeHtmlEntities,
   getFlag,
   setFlag,
   unsetFlag,
@@ -25,6 +26,67 @@ import {
 
 const FLAG_REGEN_SUPPRESSED = "regenSuppressed";
 const FLAG_UNDYING_ROUNDS = "undyingRounds";
+
+/** Проверить, находится ли актор в состоянии Ярости (нативное conditions.frenzied или legacy-флаг). */
+function isFrenziedActor(actor) {
+  if (!actor) return false;
+  if (actor.system?.conditions?.frenzied === true) return true;
+  if (actor._source?.system?.conditions?.frenzied === true) return true;
+  return getAutoFlag(actor, "frenzied") === true;
+}
+
+/** Разобрать сохранённое состояние Undying (поддерживает и `{ remaining, expired }`, и legacy-число). */
+function parseUndyingState(raw) {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "object") {
+    const rem = Number(raw.remaining);
+    if (!Number.isFinite(rem)) return null;
+    const cleanRem = Math.max(0, Math.floor(rem));
+    return { remaining: cleanRem, expired: Boolean(raw.expired) || cleanRem <= 0 };
+  }
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return null;
+  const cleanRem = Math.max(0, Math.floor(num));
+  return { remaining: cleanRem, expired: cleanRem <= 0 };
+}
+
+/** Проверить, истёк ли обратный отсчёт Undying (0 раундов / expired: true). */
+export function isUndyingExpired(actor) {
+  if (!actor) return false;
+  const state = parseUndyingState(getAutoFlag(actor, FLAG_UNDYING_ROUNDS));
+  return Boolean(state && (state.expired || state.remaining <= 0));
+}
+
+/** Удалить `<div class="...">...</div>` с произвольной вложенностью внутренних `<div>`. */
+function stripDivBlocksByClass(html, classNames) {
+  let out = String(html || "");
+  if (!out || !classNames?.length) return out;
+  const openRe = new RegExp(`<div\\b[^>]*class="[^"]*\\b(?:${classNames.join("|")})\\b[^"]*"[^>]*>`, "gi");
+  let safety = 0;
+  while (safety++ < 32) {
+    openRe.lastIndex = 0;
+    const m = openRe.exec(out);
+    if (!m) break;
+    const startIdx = m.index;
+    let pos = startIdx + m[0].length;
+    let depth = 1;
+    const tagRe = /<(\/?)div\b[^>]*>/gi;
+    tagRe.lastIndex = pos;
+    let endIdx = out.length;
+    while (depth > 0) {
+      const tm = tagRe.exec(out);
+      if (!tm) {
+        endIdx = out.length;
+        break;
+      }
+      if (tm[1] === "/") depth -= 1;
+      else depth += 1;
+      if (depth === 0) endIdx = tm.index + tm[0].length;
+    }
+    out = out.slice(0, startIdx) + " " + out.slice(endIdx);
+  }
+  return out;
+}
 
 /**
  * Чистая оценка броска d100 по правилам DoomBC (стр. 25):
@@ -164,8 +226,7 @@ export function detectRegenSuppressingDamage(htmlText, message = null) {
 
   if (/Варп-Оружие|\bWarp\s*Weapon\b/i.test(txt)) return "warp";
 
-  const sanitized = txt
-    .replace(/<div\s+class="dmg-absorption-detail"[^>]*>[\s\S]*?<\/div>/gi, " ")
+  const sanitized = stripDivBlocksByClass(txt, ["dmg-absorption-detail", "dmg-critical-block"])
     .replace(/Источник\s*:\s*<b>[\s\S]*?<\/b>/gi, "Источник:")
     .replace(/Мукраноид[^\n<·]*/gi, " ")
     .replace(/AP\s*брони[^\n<]*/gi, " ")
@@ -214,9 +275,28 @@ export async function resolveRegenerationTick(actor, opts = {}) {
 
   const allowCritHeal = opts.allowCriticalHeal !== undefined
     ? Boolean(opts.allowCriticalHeal)
-    : actorHasUndying(actor);
+    : (actorHasUndying(actor) && !isUndyingExpired(actor));
   const canHealCrit = allowCritHeal && prevWounds === 0 && prevCritical > 0;
   const missing = Math.max(0, maxWounds - prevWounds);
+
+  // Окончательно погибший Undying (отсчёт достиг 0) больше не регенерирует
+  if (isUndyingExpired(actor) && prevWounds <= 0 && prevCritical > 0) {
+    return {
+      triggered: false,
+      suppressed: false,
+      success: false,
+      healed: 0,
+      critHealed: 0,
+      prevWounds,
+      nextWounds: prevWounds,
+      prevCritical,
+      nextCritical: prevCritical,
+      roll: null,
+      threshold: 0,
+      updates: {},
+      note: ""
+    };
+  }
 
   if (missing <= 0 && !canHealCrit) {
     return {
@@ -261,16 +341,22 @@ export async function resolveRegenerationTick(actor, opts = {}) {
     };
   }
 
-  const tTotal = Number(actor.system?.characteristics?.t?.total ?? actor.system?.characteristics?.t?.value ?? 0) || 0;
+  const tChar = actor.system?.characteristics?.t || {};
+  const tTotal = Number(tChar.total ?? tChar.value ?? 0) || 0;
   const haemPen = -5 * (Number(actor.system?.conditions?.haemorrhagingLevel) || 0);
   const threshold = tTotal + haemPen + (Number(opts.mod) || 0);
-  const unT = Math.max(
+  const daemonicTb = Number(actor.system?.daemonicTb) || 0;
+  const legacyUnT = Math.max(
     0,
     (Number(actor.system?.traitCharBonus?.t) || 0)
-      - (Number(actor.system?.daemonicTb) || 0)
+      - daemonicTb
       + (Number(actor.system?.pathCharBonus?.t) || 0)
-      + (Number(actor.system?.characteristics?.t?.supernatural) || 0)
+      + (Number(tChar.supernatural) || 0)
   );
+  const derivedUnT = (tChar.bonus !== undefined && tChar.bonus !== null && Number.isFinite(Number(tChar.bonus)))
+    ? Math.max(0, (Number(tChar.bonus) - Math.floor(tTotal / 10)) - daemonicTb)
+    : 0;
+  const unT = Math.max(legacyUnT, derivedUnT);
 
   const dice = await evaluateDice("1d100", { rollFn: opts.rollFn });
   const roll = dice.total;
@@ -351,12 +437,53 @@ export function sanitizeStuffOfNightmaresChanges(actor, changes) {
   };
 
   checkBoolField("bleeding", "bleeding");
+  checkBoolField("haemorrhaging", "haemorrhaging");
   checkBoolField("stunned", "stunned");
   checkBoolField("poisoned", "poisoned");
 
-  const flatRounds = "system.conditions.stunnedRounds";
-  if (Object.prototype.hasOwnProperty.call(changes, flatRounds) && (Number(changes[flatRounds]) || 0) > 0) {
-    changes[flatRounds] = 0;
+  const checkNumField = (field, label) => {
+    const flatKey = `system.conditions.${field}`;
+    if (Object.prototype.hasOwnProperty.call(changes, flatKey) && (Number(changes[flatKey]) || 0) > 0) {
+      changes[flatKey] = 0;
+      if (!blocked.includes(label)) blocked.push(label);
+    }
+    if (changes.system?.conditions && Object.prototype.hasOwnProperty.call(changes.system.conditions, field) && (Number(changes.system.conditions[field]) || 0) > 0) {
+      changes.system.conditions[field] = 0;
+      if (!blocked.includes(label)) blocked.push(label);
+    }
+  };
+  checkNumField("stunnedRounds", "stunned");
+  checkNumField("haemorrhagingLevel", "haemorrhaging");
+
+  return { blocked, modified: blocked.length > 0 };
+}
+
+/**
+ * Превентивная санитация `changes` в `preUpdateActor` для Ярости (Frenzy):
+ * по правилам DoomBC персонаж в Ярости не может быть Оглушён (stunned / stunnedRounds).
+ */
+export function sanitizeFrenzyStunChanges(actor, changes) {
+  if (!actor || !changes || typeof changes !== "object") {
+    return { blocked: [], modified: false };
+  }
+  const becomingFrenzied = changes["system.conditions.frenzied"] === true
+    || changes.system?.conditions?.frenzied === true;
+  const leavingFrenzy = changes["system.conditions.frenzied"] === false
+    || changes.system?.conditions?.frenzied === false;
+  const willBeFrenzied = becomingFrenzied || (!leavingFrenzy && isFrenziedActor(actor));
+  if (!willBeFrenzied) return { blocked: [], modified: false };
+
+  const blocked = [];
+  if (Object.prototype.hasOwnProperty.call(changes, "system.conditions.stunned") && changes["system.conditions.stunned"]) {
+    changes["system.conditions.stunned"] = false;
+    blocked.push("stunned");
+  }
+  if (changes.system?.conditions && Object.prototype.hasOwnProperty.call(changes.system.conditions, "stunned") && changes.system.conditions.stunned) {
+    changes.system.conditions.stunned = false;
+    if (!blocked.includes("stunned")) blocked.push("stunned");
+  }
+  if (Object.prototype.hasOwnProperty.call(changes, "system.conditions.stunnedRounds") && (Number(changes["system.conditions.stunnedRounds"]) || 0) > 0) {
+    changes["system.conditions.stunnedRounds"] = 0;
     if (!blocked.includes("stunned")) blocked.push("stunned");
   }
   if (changes.system?.conditions && Object.prototype.hasOwnProperty.call(changes.system.conditions, "stunnedRounds") && (Number(changes.system.conditions.stunnedRounds) || 0) > 0) {
@@ -364,7 +491,44 @@ export function sanitizeStuffOfNightmaresChanges(actor, changes) {
     if (!blocked.includes("stunned")) blocked.push("stunned");
   }
 
+  // Если Ярость только что включилась, а на акторе уже висело Оглушение — сразу снимаем его
+  if (becomingFrenzied && (actor.system?.conditions?.stunned || (Number(actor.system?.conditions?.stunnedRounds) || 0) > 0)) {
+    const usesFlat = Object.keys(changes).some(k => k.includes("."));
+    if (usesFlat) {
+      changes["system.conditions.stunned"] = false;
+      changes["system.conditions.stunnedRounds"] = 0;
+    } else {
+      changes.system ??= {};
+      changes.system.conditions ??= {};
+      changes.system.conditions.stunned = false;
+      changes.system.conditions.stunnedRounds = 0;
+    }
+    if (!blocked.includes("stunned")) blocked.push("stunned");
+  }
+
   return { blocked, modified: blocked.length > 0 };
+}
+
+/** Авто-снятие Оглушения с персонажа в Ярости (Frenzy). */
+export async function resolveFrenzyStunClear(actor, opts = {}) {
+  if (!actor || !isFrenziedActor(actor)) {
+    return { triggered: false, cleared: [], updates: {}, note: "" };
+  }
+  const c = actor.system?.conditions || {};
+  if (!c.stunned && !(Number(c.stunnedRounds) || 0) > 0) {
+    return { triggered: false, cleared: [], updates: {}, note: "" };
+  }
+  const updates = {
+    "system.conditions.stunned": false,
+    "system.conditions.stunnedRounds": 0
+  };
+  await applyActorUpdates(actor, updates, { dryRun: opts.dryRun });
+  return {
+    triggered: true,
+    cleared: ["stunned"],
+    updates,
+    note: "Ярость (Frenzy): автоматически снято Оглушение."
+  };
 }
 
 /**
@@ -384,6 +548,11 @@ export async function resolveStuffOfNightmares(actor, opts = {}) {
     updates["system.conditions.bleeding"] = false;
     cleared.push("bleeding");
   }
+  if (c.haemorrhaging || (Number(c.haemorrhagingLevel) || 0) > 0) {
+    updates["system.conditions.haemorrhaging"] = false;
+    updates["system.conditions.haemorrhagingLevel"] = 0;
+    cleared.push("haemorrhaging");
+  }
   if (c.stunned || (Number(c.stunnedRounds) || 0) > 0) {
     updates["system.conditions.stunned"] = false;
     updates["system.conditions.stunnedRounds"] = 0;
@@ -400,7 +569,12 @@ export async function resolveStuffOfNightmares(actor, opts = {}) {
 
   await applyActorUpdates(actor, updates, { dryRun: opts.dryRun });
 
-  const labels = { bleeding: "Кровотечение", stunned: "Оглушение", poisoned: "Отравление" };
+  const labels = {
+    bleeding: "Кровотечение",
+    haemorrhaging: "Обескровливание",
+    stunned: "Оглушение",
+    poisoned: "Отравление"
+  };
   const clearedRu = cleared.map(k => labels[k] || k).join(", ");
   const note = `Stuff of Nightmares: автоматически сняты состояния — ${clearedRu}.`;
 
@@ -440,8 +614,9 @@ export async function resolveUndyingStatus(actor, opts = {}) {
   const storedRaw = opts.undyingRounds !== undefined
     ? opts.undyingRounds
     : getAutoFlag(actor, FLAG_UNDYING_ROUNDS);
-  const hasStored = storedRaw !== undefined && storedRaw !== null && Number.isFinite(Number(storedRaw));
-  const stored = hasStored ? Math.max(0, Math.floor(Number(storedRaw))) : null;
+  const parsedState = parseUndyingState(storedRaw);
+  const hasStored = parsedState !== null;
+  const stored = hasStored ? parsedState.remaining : null;
 
   if (!hasStored && !isLethal) {
     return {
@@ -451,15 +626,20 @@ export async function resolveUndyingStatus(actor, opts = {}) {
       expired: false,
       warnGM: false,
       prevRounds: null,
+      remaining: null,
       remainingRounds: null,
       roll: null,
       note: ""
     };
   }
 
-  if (hasStored && critical <= 0 && !isLethal) {
+  // Стабилизация: критические раны полностью вылечены (даже если статус dead ещё висит)
+  if (hasStored && critical <= 0 && (!isLethal || wounds > 0)) {
     if (!opts.dryRun) {
       await unsetFlag(actor, MODULE_ID, FLAG_UNDYING_ROUNDS);
+      if (getAutoFlag(actor, "undyingLethal") !== undefined) {
+        await unsetFlag(actor, MODULE_ID, "undyingLethal");
+      }
     }
     return {
       triggered: true,
@@ -468,9 +648,26 @@ export async function resolveUndyingStatus(actor, opts = {}) {
       expired: false,
       warnGM: false,
       prevRounds: stored,
+      remaining: null,
       remainingRounds: null,
       roll: null,
       note: `Undying: критические ранения устранены (Раны ${wounds}) — отсчёт гибели снят.`
+    };
+  }
+
+  // Отсчёт уже достиг 0 на предыдущем ходу: больше не тикаем и не спамим ГМа
+  if (hasStored && (parsedState.expired || stored <= 0)) {
+    return {
+      triggered: false,
+      active: false,
+      started: false,
+      expired: true,
+      warnGM: false,
+      prevRounds: 0,
+      remaining: 0,
+      remainingRounds: 0,
+      roll: null,
+      note: ""
     };
   }
 
@@ -483,7 +680,7 @@ export async function resolveUndyingStatus(actor, opts = {}) {
     const expired = remaining <= 0;
 
     if (!opts.dryRun) {
-      await setFlag(actor, MODULE_ID, FLAG_UNDYING_ROUNDS, remaining);
+      await setFlag(actor, MODULE_ID, FLAG_UNDYING_ROUNDS, { remaining, expired });
     }
 
     const rWord = pluralRu(remaining, "раунд", "раунда", "раундов");
@@ -493,11 +690,12 @@ export async function resolveUndyingStatus(actor, opts = {}) {
 
     return {
       triggered: true,
-      active: true,
+      active: !expired,
       started: true,
       expired,
       warnGM: expired,
       prevRounds: null,
+      remaining,
       remainingRounds: remaining,
       roll: initial,
       rollObj: dice.roll,
@@ -509,7 +707,10 @@ export async function resolveUndyingStatus(actor, opts = {}) {
   const expired = next <= 0;
 
   if (!opts.dryRun) {
-    await setFlag(actor, MODULE_ID, FLAG_UNDYING_ROUNDS, next);
+    await setFlag(actor, MODULE_ID, FLAG_UNDYING_ROUNDS, { remaining: next, expired });
+    if (expired && getAutoFlag(actor, "undyingLethal") !== undefined) {
+      await unsetFlag(actor, MODULE_ID, "undyingLethal");
+    }
   }
 
   const rWord = pluralRu(next, "раунд", "раунда", "раундов");
@@ -519,11 +720,12 @@ export async function resolveUndyingStatus(actor, opts = {}) {
 
   return {
     triggered: true,
-    active: true,
+    active: !expired,
     started: false,
     expired,
     warnGM: expired,
     prevRounds: stored,
+    remaining: next,
     remainingRounds: next,
     roll: null,
     rollObj: null,
@@ -540,11 +742,13 @@ export async function handleTurnStartAutomation(actor, opts = {}) {
   }
 
   const stuff = await resolveStuffOfNightmares(actor, opts);
+  const frenzyStun = await resolveFrenzyStunClear(actor, opts);
   const regen = await resolveRegenerationTick(actor, opts);
 
   const lines = [];
   const rolls = [];
   if (stuff.triggered && stuff.note) lines.push(esc(stuff.note));
+  if (frenzyStun.triggered && frenzyStun.note) lines.push(esc(frenzyStun.note));
   if (regen.triggered && regen.note) {
     lines.push(esc(regen.note));
     if (regen.rollObj) rolls.push(regen.rollObj);
@@ -570,11 +774,13 @@ export async function handleTurnEndAutomation(actor, opts = {}) {
   }
 
   const stuff = await resolveStuffOfNightmares(actor, opts);
+  const frenzyStun = await resolveFrenzyStunClear(actor, opts);
   const undying = await resolveUndyingStatus(actor, opts);
 
   const lines = [];
   const rolls = [];
   if (stuff.triggered && stuff.note) lines.push(esc(stuff.note));
+  if (frenzyStun.triggered && frenzyStun.note) lines.push(esc(frenzyStun.note));
   if (undying.triggered && undying.note) {
     lines.push(
       undying.warnGM
@@ -615,6 +821,7 @@ export function registerTurnAutomation() {
     if (!isActiveGM() && !isOwnerInitiator) return;
     if (!getSetting("enableTurnAutomation", true)) return;
     sanitizeStuffOfNightmaresChanges(actor, changes);
+    sanitizeFrenzyStunChanges(actor, changes);
   });
 
   // Фоллбэк авто-подавления Регенерации для карточек урона, не обработанных напрямую в damage.mjs
@@ -627,7 +834,7 @@ export function registerTurnAutomation() {
     if (!reason) return;
 
     const headerMatch = content.match(/Урон\s*(?:→|->|&rarr;)\s*([^<]+)/i);
-    const targetName = headerMatch?.[1]?.trim();
+    const targetName = unescapeHtmlEntities(headerMatch?.[1]?.trim() || "");
     if (!targetName) return;
 
     const actor = resolveActorByName(targetName);

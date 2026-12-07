@@ -72,13 +72,14 @@ export function shipModelSquare(hullName, category) {
 
 // shipType актора → категория корпуса (для снятия неоднозначности по имени).
 const SHIPTYPE_CATEGORY = {
-  transport:    "Транспорты",
-  raider:       "Рейдеры",
-  frigate:      "Фрегаты",
-  lightCruiser: "Лёгкие крейсеры",
-  cruiser:      "Крейсеры",
-  grandCruiser: "Гранд-крейсеры",
-  battleship:   "Линкоры"
+  transport:     "Транспорты",
+  raider:        "Рейдеры",
+  frigate:       "Фрегаты",
+  lightCruiser:  "Лёгкие крейсеры",
+  cruiser:       "Крейсеры",
+  battlecruiser: "Линейные крейсеры",
+  grandCruiser:  "Гранд-крейсеры",
+  battleship:    "Линкоры"
 };
 
 // Имя корпуса → множество категорий (предвычислено в ship-hull-categories.mjs).

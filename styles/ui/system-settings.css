@@ -6,15 +6,20 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 #wh-settings-hub.wh-settings-hub {
-  min-width: 680px;
-  min-height: 480px;
   border: 1px solid var(--rt-line-hi, var(--u-rim, #b69049));
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(0, 0, 0, 0.65);
   background: var(--rt-shell-0, #060908);
   color: var(--rt-bone, #e7dec9);
 }
 
+#wh-settings-hub.wh-settings-hub:not(.minimizing):not(.minimized):not(.maximizing) {
+  min-width: 640px;
+  min-height: 360px;
+}
+
 #wh-settings-hub .window-content {
+  position: relative;
+  min-height: 0;
   padding: 0 !important;
   overflow: hidden !important;
   display: flex;
@@ -35,14 +40,14 @@
 
 /* ── Основная сетка: рейка + сцена + строка статуса ── */
 .wh-settings-hub .whs-shell {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-columns: 244px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) 44px;
   grid-template-areas:
     "rail stage"
     "foot foot";
-  width: 100%;
-  height: 100%;
   min-height: 0;
   background:
     radial-gradient(90% 55% at 80% 0%, color-mix(in srgb, var(--rt-acc, #5bf0a8) 6%, transparent), transparent 65%),

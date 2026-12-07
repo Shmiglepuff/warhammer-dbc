@@ -24,7 +24,7 @@ function _resFmt(obj) {
 // HTML-подсказка улучшения (для data-tooltip): категория, описание, НЕТТО «даёт / тратит».
 function _impTooltip(imp, cat) {
   const lines = [`<b>${esc(imp.name)}</b>${cat ? ` — <i>${cat.label}</i>` : ""}`];
-  if (imp.desc) lines.push(imp.desc);
+  if (imp.desc) lines.push(esc(imp.desc));
   const { gives, spends } = improvementFlow(imp);
   const g = _resFmt(gives), s = _resFmt(spends);
   if (g) lines.push(`<span style="color:#8cf0a0;">Даёт: ${g}</span>`);
@@ -329,7 +329,7 @@ export class StarSystemsOverview extends WhAppBase {
     });
     el.querySelector(".wh-so-reglist-add")?.addEventListener("click", async () => {
       const v = (el.querySelector(".wh-so-reglist-input")?.value || "").trim(); if (!v) return;
-      const list = game.settings.get("warhammer-dbc", "regions") || [];
+      const list = [...(game.settings.get("warhammer-dbc", "regions") || [])];
       if (!list.includes(v)) { list.push(v); list.sort((a,b) => a.localeCompare(b, "ru")); await set("regions", list); }
       this.render();
     });
@@ -341,7 +341,7 @@ export class StarSystemsOverview extends WhAppBase {
     // Список династий
     el.querySelector(".wh-so-dynlist-add")?.addEventListener("click", async () => {
       const v = (el.querySelector(".wh-so-dynlist-input")?.value || "").trim(); if (!v) return;
-      const list = game.settings.get("warhammer-dbc", "dynasties") || [];
+      const list = [...(game.settings.get("warhammer-dbc", "dynasties") || [])];
       if (!list.includes(v)) { list.push(v); await set("dynasties", list); }
       this.render();
     });
@@ -387,10 +387,14 @@ export class StarSystemsOverview extends WhAppBase {
   }
 
   // Контекстное меню планеты: Экстракциумы · Построить улучшение · Столица
-  _planetMenu(ev, actorId, itemId) {
+  _planetMenu(ev, actorId, itemId, onRefresh = null) {
     const actor = game.actors.get(actorId);
     const item  = actor?.items.get(itemId);
     if (!item) return;
+    const doRefresh = () => {
+      if (typeof onRefresh === "function") onRefresh();
+      else if (this.rendered) this.render();
+    };
     const base = item.system.resources || {};
     const inst  = Array.isArray(item.system.extractiums) ? [...item.system.extractiums] : [];
     // Экстракциум качает СОБСТВЕННОЕ сырьё планеты (базовое изобилие), сырьё улучшений — отдельно.
@@ -425,7 +429,7 @@ export class StarSystemsOverview extends WhAppBase {
         it.addEventListener("click", async () => {
           cleanup();
           await item.update({ "system.extractiums": on ? inst.filter(x => x !== k) : [...inst, k] });
-          this.render();
+          doRefresh();
         });
         menu.appendChild(it);
       }
@@ -441,13 +445,13 @@ export class StarSystemsOverview extends WhAppBase {
         it.setAttribute("data-tooltip", _impTooltip(imp, cat));
         it.innerHTML = `<span class="wh-imp-name">${cat ? `<img src="${cat.svg}"/>` : ""}<span class="wh-imp-txt">${esc(imp.name)}</span></span><span class="wh-imp-tools"><b class="wh-imp-edit" data-tooltip="Изменить улучшение">✎</b><b class="wh-imp-del" data-tooltip="Удалить" style="color:#f66;">✕</b></span>`;
         it.querySelector(".wh-imp-edit").addEventListener("click", ev => {
-          ev.stopPropagation(); cleanup(); this._editImprovementDialog(actor, item, imp);
+          ev.stopPropagation(); cleanup(); this._editImprovementDialog(actor, item, imp, doRefresh);
         });
         it.querySelector(".wh-imp-del").addEventListener("click", async ev => {
           ev.stopPropagation();
           cleanup();
           await item.update({ "system.improvements": item.system.improvements.filter(x => x.id !== imp.id) });
-          this.render();
+          doRefresh();
         });
         listBox.appendChild(it);
       }
@@ -457,18 +461,20 @@ export class StarSystemsOverview extends WhAppBase {
     const sep = document.createElement("div"); sep.className = "wh-extr-sub"; sep.textContent = "ДЕЙСТВИЯ"; menu.appendChild(sep);
     const build = document.createElement("div"); build.className = "wh-extr-item";
     build.innerHTML = `<span>🏗 Построить улучшение…</span>`;
-    build.addEventListener("click", () => { cleanup(); this._buildImprovementDialog(actor, item); });
+    build.addEventListener("click", () => { cleanup(); this._buildImprovementDialog(actor, item, doRefresh); });
     menu.appendChild(build);
     // Десятина
     const tithe = document.createElement("div"); tithe.className = "wh-extr-item";
     tithe.innerHTML = `<span>🏛 Десятина…</span>`;
-    tithe.addEventListener("click", () => { cleanup(); this._titheDialog(actor, item); });
+    tithe.addEventListener("click", () => { cleanup(); this._titheDialog(actor, item, doRefresh); });
     menu.appendChild(tithe);
-    // Назначить столицей
-    const cap = document.createElement("div"); cap.className = "wh-extr-item";
-    cap.innerHTML = `<span>★ Назначить столицей</span>`;
-    cap.addEventListener("click", async () => { cleanup(); await game.settings.set("warhammer-dbc", "protectorateCapital", `${actorId}.${itemId}`); this.render(); });
-    menu.appendChild(cap);
+    // Назначить столицей (мировая настройка — только Мастер)
+    if (game.user.isGM) {
+      const cap = document.createElement("div"); cap.className = "wh-extr-item";
+      cap.innerHTML = `<span>★ Назначить столицей</span>`;
+      cap.addEventListener("click", async () => { cleanup(); await game.settings.set("warhammer-dbc", "protectorateCapital", `${actorId}.${itemId}`); doRefresh(); });
+      menu.appendChild(cap);
+    }
 
     document.body.appendChild(menu);
     timer = setTimeout(() => {
@@ -706,5 +712,8 @@ let _instance = null;
 export function openSystemsOverview() {
   import("./sector-drawer.mjs").then(m => m.openProtectorate());
 }
-// Авто-обновление открытого окна при изменении систем/планет
-export function refreshSystemsOverview() { if (_instance?.rendered) _instance.render(false); }
+// Авто-обновление открытого окна (и новой шторки Протектората) при изменении систем/планет
+export function refreshSystemsOverview() {
+  if (_instance?.rendered) _instance.render(false);
+  import("./sector-drawer.mjs").then(m => m.refreshSectorDrawer?.()).catch(() => {});
+}

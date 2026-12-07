@@ -169,7 +169,19 @@ function layout(actor, isGM) {
   const ringSort = list => list.sort((a, b) => hashStr(a.id) - hashStr(b.id)).sort((a, b) => (a.system.bodyType === "gasGiant") - (b.system.bodyType === "gasGiant"));
 
   const statics = [], belts = [];
-  const top = bodies.filter(b => !isStar(b) && (groupOf(b.system.parentId) || !byId.has(b.system.parentId)));
+  const isInCycle = b => {
+    const seen = new Set([b.id]);
+    let pid = b.system.parentId;
+    while (pid && byId.has(pid) && !isStar(byId.get(pid))) {
+      if (seen.has(pid)) return true;
+      seen.add(pid);
+      pid = byId.get(pid).system.parentId;
+    }
+    return false;
+  };
+  const directTopIds = new Set(bodies.filter(b => !isStar(b) && (groupOf(b.system.parentId) || !byId.has(b.system.parentId) || isInCycle(b))).map(b => b.id));
+  const canHostMoons = b => b && directTopIds.has(b.id) && ORBITING.has(b.system.bodyType) && b.system.bodyType !== "asteroidBelt";
+  const top = bodies.filter(b => !isStar(b) && (directTopIds.has(b.id) || !canHostMoons(byId.get(b.system.parentId))));
   // ── Главная группа: орбиты подряд, шаг по «следу»; зоны растягиваются под содержимое ──
   const g0 = groups[0];
   const mine0 = top.filter(b => (groupOf(b.system.parentId) || g0) === g0);
@@ -346,7 +358,12 @@ export function systemLayerHTML(actor, opts = {}) {
   }).join("");
 
   // ── Орбиты тел (вращаются), луны и станции — вокруг своих планет ──
-  const kids = pid => L.bodies.filter(b => !isStar(b) && b.system.parentId === pid);
+  const topIdSet = new Set([
+    ...L.groups.flatMap(g => g.orbits.map(o => o.b.id)),
+    ...L.belts.map(o => o.b.id),
+    ...L.statics.map(s => s.b.id)
+  ]);
+  const kids = pid => L.bodies.filter(b => !isStar(b) && !topIdSet.has(b.id) && b.system.parentId === pid);
   const orbitsHTML = L.groups.flatMap(gr => gr.orbits.map(o => {
     const b = o.b, s = b.system, size = Math.round(bodySize(s, o.main) * (gr.gi > 0 ? 0.55 : 1));
     const dur = orbitDur(o.r * (gr.gi > 0 ? 3 : 1)), del = phaseDelay(dur, hashStr(b.id));
@@ -507,18 +524,48 @@ function moveHTML(b, opts) {
 export function bodiesListHTML(actor, isGM, sel, sysId = actor.id) {
   const bodies = actor.items.filter(i => i.type === "celestialBody" && !isStar(i));
   if (!bodies.length) return ixNote("Тела системы не занесены в каталог.");
+  const byId = new Map(bodies.map(b => [b.id, b]));
+  const isInCycle = b => {
+    const seen = new Set([b.id]);
+    let pid = b.system.parentId;
+    while (pid && byId.has(pid)) {
+      if (seen.has(pid)) return true;
+      seen.add(pid);
+      pid = byId.get(pid).system.parentId;
+    }
+    return false;
+  };
+  const zoneKey = b => (b.system.zone && ZONE_ORDER.includes(b.system.zone)) ? b.system.zone : "";
+  const roots = bodies.filter(b => !byId.has(b.system.parentId) || isInCycle(b));
+  const rootIds = new Set(roots.map(b => b.id));
+  const shown = new Set();
+  const rowFor = (b, indent = false) => {
+    if (shown.has(b.id)) return "";
+    shown.add(b.id);
+    const mk = masked(b, isGM), s = b.system;
+    const own = (isGM || s.scouted) ? ownerInfo(s) : null;
+    const childBodies = bodies.filter(m => !rootIds.has(m.id) && m.system.parentId === b.id);
+    const row = ixRow({
+      icon: bodyIcon(b, isGM),
+      name: `${indent ? "↳ " : ""}${esc(mk ? "Неопознанный сигнал" : b.name)}`,
+      on: sel === b.id,
+      data: { "sv-body": b.id, sys: sysId },
+      meta: `${own ? `<i class="own-dot own-${own.key}"></i>` : ""}${esc(mk ? "" : (s.worldClass && (isGM || s.scouted) ? WORLD_CLASSES[s.worldClass] : BODY_TYPES[s.bodyType]?.label || ""))}${childBodies.length ? ` · ${childBodies.length}☾` : ""}`
+    });
+    return row + childBodies.map(k => rowFor(k, true)).join("");
+  };
   const out = [];
   for (const z of [...ZONE_ORDER, ""]) {
-    const zb = bodies.filter(b => (b.system.zone || "") === z && !bodies.some(p => p.id === b.system.parentId));
+    const zb = roots.filter(b => zoneKey(b) === z);
     if (!zb.length) continue;
     out.push(`<details class="ix-grp" open><summary>${z ? ZONES[z] : "Прочие орбиты"}<em>${zb.length}</em></summary>`);
-    for (const b of zb) {
-      const mk = masked(b, isGM), s = b.system;
-      const own = (isGM || s.scouted) ? ownerInfo(s) : null;
-      const n = bodies.filter(m => m.system.parentId === b.id).length;
-      out.push(ixRow({ icon: bodyIcon(b, isGM), name: esc(mk ? "Неопознанный сигнал" : b.name), on: sel === b.id, data: { "sv-body": b.id, sys: sysId },
-        meta: `${own ? `<i class="own-dot own-${own.key}"></i>` : ""}${esc(mk ? "" : (s.worldClass && (isGM || s.scouted) ? WORLD_CLASSES[s.worldClass] : BODY_TYPES[s.bodyType]?.label || ""))}${n ? ` · ${n}☾` : ""}` }));
-    }
+    for (const b of zb) out.push(rowFor(b, false));
+    out.push(`</details>`);
+  }
+  const stray = bodies.filter(b => !shown.has(b.id));
+  if (stray.length) {
+    out.push(`<details class="ix-grp" open><summary>Прочие орбиты<em>${stray.length}</em></summary>`);
+    for (const b of stray) out.push(rowFor(b, false));
     out.push(`</details>`);
   }
   return out.join("");

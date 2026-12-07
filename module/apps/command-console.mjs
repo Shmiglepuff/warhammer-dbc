@@ -80,9 +80,10 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
     const sq = squads.find(s => s.id === this._squadId) || null;
     const canManage = sq ? canManageSquad(sq) : game.user.isGM;
 
-    // Список доступных актёров (персонажи, демоны, орды)
+    // Список доступных актёров (персонажи, демоны, орды), скрывая от игроков невидимых NPC ГМа
     const allActors = (game.actors?.contents || [])
       .filter(a => ["character", "daemon", "demonPrince", "horde"].includes(a.type))
+      .filter(a => game.user.isGM || a.visible)
       .sort((a, b) => a.name.localeCompare(b.name, "ru"));
     const leaderActors = allActors.filter(a => a.type !== "horde");
 
@@ -135,7 +136,13 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
       if (!this._specialForm.brokenTargetId || !members.some(m => m.actorId === this._specialForm.brokenTargetId)) this._specialForm.brokenTargetId = firstSubId;
       if (!this._specialForm.execVictimId || !members.some(m => m.actorId === this._specialForm.execVictimId)) this._specialForm.execVictimId = firstSubId;
       if (!this._specialForm.briefTargetId || !members.some(m => m.actorId === this._specialForm.briefTargetId)) this._specialForm.briefTargetId = firstSubId;
-      if (hordes.length && (!this._specialForm.hordeActorId || !hordes.some(h => h.actorId === this._specialForm.hordeActorId))) this._specialForm.hordeActorId = hordes[0].actorId;
+      if (hordes.length) {
+        if (!this._specialForm.hordeActorId || !hordes.some(h => h.actorId === this._specialForm.hordeActorId)) {
+          this._specialForm.hordeActorId = hordes[0].actorId;
+        }
+      } else {
+        this._specialForm.hordeActorId = "";
+      }
 
       // Сводка активной команды
       let activeSummary = "";
@@ -282,12 +289,17 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
     // Создать новый отряд
     el.querySelector("[data-cc-new-squad]")?.addEventListener("click", async () => {
       const controlled = canvas?.tokens?.controlled?.[0]?.actor;
-      const defaultCmd = controlled && controlled.type !== "horde" ? controlled.id : (game.user.character?.id || "");
+      const usableControlled = controlled && controlled.type !== "horde" && (game.user.isGM || controlled.isOwner) ? controlled : null;
+      const defaultCmd = usableControlled ? usableControlled.id : (game.user.character?.id || "");
       const squads = loadCommandSquads();
       const sq = createSquadTemplate({
-        name: controlled ? `Отряд ${controlled.name}` : `Отряд ${squads.length + 1}`,
+        name: usableControlled ? `Отряд ${usableControlled.name}` : `Отряд ${squads.length + 1}`,
         commanderId: defaultCmd
       });
+      if (!canManageSquad(sq)) {
+        ui.notifications?.warn("Для создания отряда нужен подконтрольный вам персонаж-командир.");
+        return;
+      }
       squads.push(sq);
       if (await saveCommandSquads(squads)) {
         this._squadId = sq.id;
@@ -302,8 +314,10 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
       const squads = loadCommandSquads();
       const idx = squads.findIndex(s => s.id === this._squadId);
       if (idx < 0 || !canManageSquad(squads[idx])) return;
+      const deletedId = squads[idx].id;
       squads.splice(idx, 1);
-      await saveCommandSquads(squads);
+      const ok = await saveCommandSquads(squads, { deleteId: deletedId });
+      if (!ok) return;
       this._squadId = squads[0]?.id || "";
       this.render();
     });
@@ -419,9 +433,21 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
 
     // Переброс Адъютанта
     el.querySelector("[data-cc-spend-adj]")?.addEventListener("click", async () => {
-      await mutateSquad(this._squadId, s => ({ ...s, adjutantUsed: (Number(s.adjutantUsed) || 0) + 1 }));
-      ui.notifications?.info("Использован переброс Адъютанта — повторите нужный бросок Командования.");
-      this.render();
+      const sq = loadCommandSquads().find(s => s.id === this._squadId);
+      if (!sq) return;
+      const adjActors = (sq.members || [])
+        .map(m => game.actors?.get(m.actorId))
+        .filter(a => a && detectLeadershipTalents(a).flags.adjutant);
+      const adjLeft = Math.max(0, adjutantRerollLimit(adjActors) - (Number(sq.adjutantUsed) || 0));
+      if (adjLeft <= 0) {
+        ui.notifications?.warn("Перебросы Адъютанта в этом бою исчерпаны.");
+        return;
+      }
+      const updated = await mutateSquad(this._squadId, s => ({ ...s, adjutantUsed: (Number(s.adjutantUsed) || 0) + 1 }));
+      if (updated) {
+        ui.notifications?.info("Использован переброс Адъютанта — повторите нужный бросок Командования.");
+        this.render();
+      }
     });
 
     // Поля особых действий
@@ -475,6 +501,7 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
       this.render();
     });
     el.querySelector("[data-cc-horde-heal]")?.addEventListener("click", async () => {
+      if (!this._specialForm.hordeActorId) return;
       await rollHordePsychRecovery(this._squadId, this._specialForm.hordeActorId);
       this.render();
     });
@@ -533,13 +560,19 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
       const tokens = canvas?.tokens?.controlled || [];
       if (!tokens.length) { ui.notifications?.warn("Выделите токены подчинённых на сцене."); return; }
       let added = 0;
+      let dupUnlinked = 0;
       await mutateSquad(this._squadId, s => {
         const existing = new Set((s.members || []).map(m => m.actorId));
         const nextMembers = [...(s.members || [])];
         for (const tk of tokens) {
           const a = tk.actor;
-          if (!a || a.id === s.commanderId || existing.has(a.id)) continue;
+          if (!a || !(game.user.isGM || a.visible)) continue;
           if (!["character", "daemon", "demonPrince", "horde"].includes(a.type)) continue;
+          if (a.id === s.commanderId) continue;
+          if (existing.has(a.id)) {
+            if (tk.document && !tk.document.actorLink) dupUnlinked++;
+            continue;
+          }
           existing.add(a.id);
           nextMembers.push({ actorId: a.id, refusesAuthority: false, moraleBroken: false, singing: false });
           added++;
@@ -547,6 +580,9 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
         return { ...s, members: nextMembers };
       });
       if (added) ui.notifications?.info(`Добавлено в отряд: ${added}.`);
+      if (dupUnlinked) {
+        ui.notifications?.warn(`Пропущено ${dupUnlinked} непривязанных токенов с общим базовым актёром (в отряд добавляется базовый актёр один раз).`);
+      }
       this.render();
     });
 
@@ -577,6 +613,7 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
           members: (s.members || []).filter(m => m.actorId !== aid),
           protegeActorId: s.protegeActorId === aid ? "" : s.protegeActorId
         }));
+        if (this._specialForm.hordeActorId === aid) this._specialForm.hordeActorId = "";
         this.render();
       });
     });

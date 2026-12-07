@@ -16,7 +16,7 @@ const ARSENAL_WATCH_FILES = [
   "aeldari-psy-library.mjs", "toad-psy-library.mjs", "shields.mjs",
   "ship-components.mjs", "small-craft.mjs", "tech-powers-library.mjs",
   "vehicle-equipment.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs",
-  "aeldari-vehicles-ext.mjs", "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs",
+  "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs",
   ...CATALOG_WATCH_FILES
 ];
 
@@ -32,6 +32,7 @@ export async function seedArsenalEquipment() {
   const { VEHICLE_EQUIPMENT } = await import("../../constants/vehicle-equipment.mjs");
   const { VEHICLE_TRAITS } = await import("../../constants/vehicle-traits.mjs");
   const { VEHICLE_WEAPONS } = await import("../../constants/vehicle-weapons-library.mjs");
+  const failures = [];
 
   // ── Оружие ──
   try {
@@ -78,7 +79,7 @@ export async function seedArsenalEquipment() {
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Оружие: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека оружия:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека оружия:", e); failures.push(e); }
 
   // ── Боеприпасы ──
   try {
@@ -127,7 +128,7 @@ export async function seedArsenalEquipment() {
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Боеприпасы: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека боеприпасов:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека боеприпасов:", e); failures.push(e); }
 
   // ── Броня ──
   try {
@@ -180,7 +181,7 @@ export async function seedArsenalEquipment() {
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Броня: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека брони:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека брони:", e); failures.push(e); }
 
   // ── Силовые щиты ──
   try {
@@ -250,7 +251,7 @@ export async function seedArsenalEquipment() {
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Щиты: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека щитов:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека щитов:", e); failures.push(e); }
 
   // ── Корабельные узлы ──
   try {
@@ -342,7 +343,7 @@ export async function seedArsenalEquipment() {
         }
       }
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека корабельных узлов:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека корабельных узлов:", e); failures.push(e); }
 
   // ── Снаряжение техники ──
   try {
@@ -404,7 +405,7 @@ export async function seedArsenalEquipment() {
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Снаряжение техники: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека снаряжения техники:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека снаряжения техники:", e); failures.push(e); }
 
   // ── Орудия техники ──
   try {
@@ -450,7 +451,7 @@ export async function seedArsenalEquipment() {
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Орудия техники: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека орудий техники:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека орудий техники:", e); failures.push(e); }
 
   // ── Черты техники ──
   try {
@@ -490,7 +491,7 @@ export async function seedArsenalEquipment() {
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Черты техники: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека черт техники:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека черт техники:", e); failures.push(e); }
 
   // ── Малые суда (МЛА) ──
   try {
@@ -538,7 +539,9 @@ export async function seedArsenalEquipment() {
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Малые суда: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
-  } catch (e) { console.error("Warhammer DBC | Библиотека малых судов:", e); }
+  } catch (e) { console.error("Warhammer DBC | Библиотека малых судов:", e); failures.push(e); }
+
+  if (failures.length) throw failures[0];
 }
 
 // Все библиотеки арсенала заполняются ПОСЛЕДОВАТЕЛЬНО в одном сидере, чтобы

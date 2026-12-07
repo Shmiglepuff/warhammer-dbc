@@ -22,8 +22,6 @@ export function registerCoreItemSeeders() {
       return;
     }
 
-    await _unlockPack(pack);
-
     const FOLDER_MAP = {
       medicine: "Медикаменты",
       narcotic: "Наркотики",
@@ -39,28 +37,34 @@ export function registerCoreItemSeeders() {
     ];
 
     try {
+      const index = await pack.getIndex();
+      const existingNames = new Set(index.map(e => e.name));
+      const missingItems = CHEMISTRY_LIBRARY.filter(d => !existingNames.has(d.name));
+      if (!missingItems.length && !seedMode.sync) return;
+
+      await _unlockPack(pack);
+
       const folderByName = {};
       for (const f of (pack.folders?.contents ?? [])) {
         if (!f.folder) folderByName[f.name] = f.id;
       }
-      const missing = Object.values(FOLDER_MAP).filter(n => !folderByName[n]);
-      if (missing.length) {
-        const created = await Folder.createDocuments(
-          missing.map(name => ({ name, type: "Item", sorting: "m" })),
-          { pack: pack.collection }
-        );
-        for (const f of created) folderByName[f.name] = f.id;
+      if (seedMode.sync) {
+        const missing = Object.values(FOLDER_MAP).filter(n => !folderByName[n]);
+        if (missing.length) {
+          const created = await Folder.createDocuments(
+            missing.map(name => ({ name, type: "Item", sorting: "m" })),
+            { pack: pack.collection }
+          );
+          for (const f of created) folderByName[f.name] = f.id;
+        }
       }
 
       const folderNameFor = d => d.folder || FOLDER_MAP[d.system?.drugCategory] || "Медикаменты";
       const cache = {};
       const libByName = new Map(CHEMISTRY_LIBRARY.map(d => [d.name, d]));
 
-      const index = await pack.getIndex();
-      const existingNames = new Set(index.map(e => e.name));
       const toAdd = [];
-      for (const d of CHEMISTRY_LIBRARY) {
-        if (existingNames.has(d.name)) continue;
+      for (const d of missingItems) {
         const fn = folderNameFor(d);
         const fid = folderByName[fn] ?? await _ensureWeaponFolder(pack, [fn], cache);
         toAdd.push({ ...d, folder: fid ?? null });
@@ -95,6 +99,7 @@ export function registerCoreItemSeeders() {
       }
     } catch (e) {
       console.error("Warhammer DBC | Не удалось заполнить библиотеку химии:", e);
+      throw e;
     }
   });
 
@@ -110,7 +115,6 @@ export function registerCoreItemSeeders() {
       console.warn("Warhammer DBC | Компендиум 'gear' не найден.");
       return;
     }
-    await _unlockPack(pack);
 
     const FOLDER_MAP = { ...GEAR_CATEGORIES }; // key → RU имя папки
     const wantPathFor = (d) => {
@@ -120,17 +124,26 @@ export function registerCoreItemSeeders() {
     };
 
     try {
+      const index = await pack.getIndex();
+      const existingNames = new Set(index.map(e => e.name));
+      const missingItems = GEAR_LIBRARY.filter(d => !existingNames.has(d.name));
+      if (!missingItems.length && !seedMode.sync) return;
+
+      await _unlockPack(pack);
+
       const folderByName = {};
       for (const f of (pack.folders?.contents ?? [])) {
         if (!f.folder) folderByName[f.name] = f.id;
       }
-      const missing = Object.values(FOLDER_MAP).filter(n => !folderByName[n]);
-      if (missing.length) {
-        const created = await Folder.createDocuments(
-          missing.map(name => ({ name, type: "Item", sorting: "m" })),
-          { pack: pack.collection }
-        );
-        for (const f of created) folderByName[f.name] = f.id;
+      if (seedMode.sync) {
+        const missing = Object.values(FOLDER_MAP).filter(n => !folderByName[n]);
+        if (missing.length) {
+          const created = await Folder.createDocuments(
+            missing.map(name => ({ name, type: "Item", sorting: "m" })),
+            { pack: pack.collection }
+          );
+          for (const f of created) folderByName[f.name] = f.id;
+        }
       }
 
       const cache = {};
@@ -140,11 +153,8 @@ export function registerCoreItemSeeders() {
       };
 
       const libByName = new Map(GEAR_LIBRARY.map(d => [d.name, d]));
-      const index = await pack.getIndex();
-      const existingNames = new Set(index.map(e => e.name));
       const toAdd = [];
-      for (const d of GEAR_LIBRARY) {
-        if (existingNames.has(d.name)) continue;
+      for (const d of missingItems) {
         const folderId = await ensurePathId(wantPathFor(d));
         toAdd.push({ ...d, system: _withSlug(d, d.type || "gear"), folder: folderId });
       }
@@ -180,6 +190,7 @@ export function registerCoreItemSeeders() {
       }
     } catch (e) {
       console.error("Warhammer DBC | Не удалось заполнить библиотеку снаряжения:", e);
+      throw e;
     }
   });
 
@@ -195,7 +206,6 @@ export function registerCoreItemSeeders() {
       console.warn("Warhammer DBC | Компендиум 'tools' не найден.");
       return;
     }
-    await _unlockPack(pack);
 
     const FOLDER_MAP = { ...TOOL_CATEGORIES }; // key → RU имя папки
     const wantPathFor = (d) => {
@@ -205,17 +215,27 @@ export function registerCoreItemSeeders() {
     };
 
     try {
+      if (!seedMode.sync) {
+        const index0 = await pack.getIndex();
+        const existing0 = new Set(index0.map(e => e.name));
+        if (!TOOLS_LIBRARY.some(d => !existing0.has(d.name))) return;
+      }
+
+      await _unlockPack(pack);
+
       const folderByName = {};
       for (const f of (pack.folders?.contents ?? [])) {
         if (!f.folder) folderByName[f.name] = f.id;
       }
-      const missing = Object.values(FOLDER_MAP).filter(n => !folderByName[n]);
-      if (missing.length) {
-        const created = await Folder.createDocuments(
-          missing.map(name => ({ name, type: "Item", sorting: "m" })),
-          { pack: pack.collection }
-        );
-        for (const f of created) folderByName[f.name] = f.id;
+      if (seedMode.sync) {
+        const missing = Object.values(FOLDER_MAP).filter(n => !folderByName[n]);
+        if (missing.length) {
+          const created = await Folder.createDocuments(
+            missing.map(name => ({ name, type: "Item", sorting: "m" })),
+            { pack: pack.collection }
+          );
+          for (const f of created) folderByName[f.name] = f.id;
+        }
       }
 
       const cache = {};
@@ -277,6 +297,7 @@ export function registerCoreItemSeeders() {
       }
     } catch (e) {
       console.error("Warhammer DBC | Не удалось заполнить библиотеку инструментов:", e);
+      throw e;
     }
   });
 
@@ -291,7 +312,6 @@ export function registerCoreItemSeeders() {
       console.warn("Warhammer DBC | Компендиум 'traits' не найден.");
       return;
     }
-    await _unlockPack(pack);
 
     const BASE_TRAIT_SYNC_KEYS = [
       "description", "benefit", "source", "book", "slug",
@@ -304,6 +324,9 @@ export function registerCoreItemSeeders() {
       const toAdd = TRAIT_LIBRARY
         .filter(d => !existing.has(d.name))
         .map(d => ({ ...d, system: _withSlug(d, d.type || "trait") }));
+      if (!toAdd.length && !seedMode.sync) return;
+
+      await _unlockPack(pack);
       if (toAdd.length) {
         await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
@@ -338,6 +361,7 @@ export function registerCoreItemSeeders() {
       }
     } catch (e) {
       console.error("Warhammer DBC | Не удалось заполнить библиотеку черт:", e);
+      throw e;
     }
   });
 
@@ -364,7 +388,6 @@ export function registerCoreItemSeeders() {
     const packId = "warhammer-dbc.diseases";
     const pack = game.packs.get(packId);
     if (!pack) { console.warn("Warhammer DBC | Компендиум 'diseases' не найден."); return; }
-    await _unlockPack(pack);
     const DISEASE_SYNC_KEYS = [
       "diseaseType", "severity", "god", "contagion", "incubation",
       "symptoms", "vectors", "cure", "description", "notes",
@@ -378,6 +401,12 @@ export function registerCoreItemSeeders() {
       return [baseFolder];
     };
     try {
+      if (!seedMode.sync) {
+        const idx0 = await pack.getIndex();
+        const have0 = new Set(idx0.map(e => e.name));
+        if (!DISEASE_LIBRARY.some(d => !have0.has(d.name))) return;
+      }
+      await _unlockPack(pack);
       const cache = {};
       await _applyRenames(pack);
       const index = await pack.getIndex();
@@ -417,6 +446,7 @@ export function registerCoreItemSeeders() {
       }
     } catch (e) {
       console.error("Warhammer DBC | Не удалось заполнить библиотеку болезней:", e);
+      throw e;
     }
   });
 
@@ -426,26 +456,29 @@ export function registerCoreItemSeeders() {
     if (!game.user.isGM) return;
     const pack = game.packs.get("warhammer-dbc.armour-systems");
     if (!pack) { console.warn("Warhammer DBC | Компендиум 'armour-systems' не найден."); return; }
-    await _unlockPack(pack);
     const PAS_SYNC_KEYS = [
       "description", "notes", "availability", "weight", "modGroup",
       "category", "requirement", "activatable", "book", "source"
     ];
     try {
+      const index = await pack.getIndex();
+      const existing = new Set(index.map(e => e.name));
+      const missingItems = POWER_ARMOUR_SYSTEMS.filter(d => !existing.has(d.name));
+      if (!missingItems.length && !seedMode.sync) return;
+
+      await _unlockPack(pack);
       const byName = {};
       for (const f of (pack.folders?.contents ?? [])) {
         if (!f.folder) byName[f.name] = f.id;
       }
-      const wanted = [...new Set(POWER_ARMOUR_SYSTEMS.map(d => d.folder).filter(Boolean))];
+      const folderSrc = seedMode.sync ? POWER_ARMOUR_SYSTEMS : missingItems;
+      const wanted = [...new Set(folderSrc.map(d => d.folder).filter(Boolean))];
       const missing = wanted.filter(n => !byName[n]);
       if (missing.length) {
         const created = await Folder.createDocuments(missing.map(name => ({ name, type: "Item", sorting: "m" })), { pack: pack.collection });
         for (const f of created) byName[f.name] = f.id;
       }
-      const index = await pack.getIndex();
-      const existing = new Set(index.map(e => e.name));
-      const toAdd = POWER_ARMOUR_SYSTEMS
-        .filter(d => !existing.has(d.name))
+      const toAdd = missingItems
         .map(d => ({ name: d.name, type: d.type, img: d.img, folder: byName[d.folder] ?? null, system: d.system }));
       if (toAdd.length) {
         await _batchCreate(Item, toAdd, pack);
@@ -477,6 +510,7 @@ export function registerCoreItemSeeders() {
       }
     } catch (e) {
       console.error("Warhammer DBC | Не удалось заполнить библиотеку систем силовой брони:", e);
+      throw e;
     }
   });
 }

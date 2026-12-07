@@ -5,18 +5,30 @@
 import {
   MODULE_ID,
   esc,
+  formatSigned,
   setFlag,
   unsetFlag,
   getAutoFlag,
+  actorItems,
   hasItemBySlugOrPattern,
   evaluateDice,
   postChatCard
 } from "../../core/utils.mjs";
+import { _executeAttackRoll } from "../../../combat/attack.mjs";
+import { getModEffects } from "../../../combat/weapon-mods.mjs";
 import { evalD100Test } from "../turn-automation.mjs";
 import { isKnifeWeapon, isSwordWeapon } from "../two-weapon.mjs";
 import { degWord, failWord, unnaturalForChar, critFailThreshold } from "./card-parser.mjs";
 
 const FLAG_REROLLS_USED = "rerollsUsed";
+
+function canWriteActor(actor) {
+  if (!actor) return false;
+  if (Boolean(globalThis.game?.user?.isGM)) return true;
+  if (actor.isOwner === true) return true;
+  if (actor.isOwner === false) return false;
+  return !globalThis.game?.user;
+}
 
 /** Реестр талантов бесплатного переброса. */
 export const REROLL_TALENTS = Object.freeze([
@@ -106,9 +118,10 @@ export const REROLL_TALENTS = Object.freeze([
 
 /** Определить контекст раунда/сцены/сообщения. */
 function resolveUsageContext(opts = {}) {
+  const combat = globalThis.game?.combat;
   return {
-    round: opts.round !== undefined ? opts.round : (globalThis.game?.combat?.started ? globalThis.game.combat.round : null),
-    combatId: opts.combatId !== undefined ? opts.combatId : (globalThis.game?.combat?.id || null),
+    round: opts.round !== undefined ? opts.round : (combat?.started ? combat.round : null),
+    combatId: opts.combatId !== undefined ? opts.combatId : (combat?.started ? (combat.id || null) : null),
     sceneId: opts.sceneId !== undefined ? opts.sceneId : (globalThis.canvas?.scene?.id || null),
     messageId: opts.messageId !== undefined ? opts.messageId : null
   };
@@ -126,15 +139,22 @@ export function isRerollAvailable(actor, talentKey, limitScope = "round", opts =
     if (ctx.sceneId != null && used.sceneId != null) {
       return used.sceneId !== ctx.sceneId;
     }
+    if ((ctx.sceneId != null) !== (used.sceneId != null)) return true;
+    if (ctx.messageId != null && used.messageId != null) {
+      return used.messageId !== ctx.messageId;
+    }
     return false;
   }
   if (ctx.round != null && used.round != null) {
     if (ctx.combatId && used.combatId && ctx.combatId !== used.combatId) return true;
     return used.round !== ctx.round;
   }
+  if (ctx.round != null && used.round == null) return true;
+  if (ctx.round == null && used.round != null) return true;
   if (ctx.round == null && ctx.messageId != null && used.messageId != null) {
     return used.messageId !== ctx.messageId;
   }
+  if (ctx.round == null && ctx.messageId != null && used.messageId == null) return true;
   return false;
 }
 
@@ -153,13 +173,15 @@ export async function markRerollUsed(actor, talentKey, opts = {}) {
     count: prevCount + 1,
     ts: Date.now()
   };
-  await setFlag(actor, MODULE_ID, FLAG_REROLLS_USED, nextMap);
+  if (canWriteActor(actor)) {
+    await setFlag(actor, MODULE_ID, FLAG_REROLLS_USED, nextMap);
+  }
   return nextMap[talentKey];
 }
 
 /** Сбросить трекер использованных перебросов (всех, только раундовых или только сценовых). */
 export async function resetRerollUsage(actor, scope = "all") {
-  if (!actor) return;
+  if (!actor || !canWriteActor(actor)) return;
   if (scope === "all") {
     await unsetFlag(actor, MODULE_ID, FLAG_REROLLS_USED);
     return;
@@ -214,6 +236,14 @@ export function detectRerollCandidates(actor, cardKind = "any", opts = {}) {
 export async function executeTalentReroll(actor, candidate, opts = {}) {
   if (!actor || !candidate?.key) return { ok: false, reason: "Нет данных для переброса." };
   const cardKind = String(opts.cardKind || "").toLowerCase();
+  const talentDef = REROLL_TALENTS.find(t => t.key === candidate.key);
+  const limitScope = candidate.limitScope || talentDef?.limitScope || "round";
+
+  if (opts.skipAvailabilityCheck !== true && !isRerollAvailable(actor, candidate.key, limitScope, opts)) {
+    const reason = `Переброс «${candidate.label || candidate.name || candidate.key}» уже использован (${limitScope === "scene" ? "1/сцену" : "1/раунд"}).`;
+    if (!opts.silent) globalThis.ui?.notifications?.warn?.(`${actor.name || "Персонаж"}: ${reason}`);
+    return { ok: false, blocked: true, reason, candidate };
+  }
 
   await markRerollUsed(actor, candidate.key, opts);
 
@@ -221,18 +251,30 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
   if (cardKind === "bleeding" || (candidate.key === "die-hard" && opts.isBleeding)) {
     const bleedD20 = Boolean(actor.system?.physio?.bleedD20);
     const dieFormula = bleedD20 ? "1d20" : "1d10";
-    const haemLvl = Number(actor.system?.conditions?.haemorrhagingLevel) || 0;
+    const curHaemLvl = Math.max(0, Number(actor.system?.conditions?.haemorrhagingLevel) || 0);
+    // turn-effects.mjs уже увеличил haemorrhagingLevel на +1 до публикации карточки;
+    // при alreadyIncremented вычитаем 1, чтобы не штрафовать переброс дважды, и при успехе откатываем +1.
+    const haemLvl = opts.alreadyIncremented ? Math.max(0, curHaemLvl - 1) : curHaemLvl;
     const dice = await evaluateDice(dieFormula, { rollFn: opts.rollFn });
     const modifiedRoll = dice.total - haemLvl;
     const survived = modifiedRoll > 0;
     const noHaem = modifiedRoll > 5;
+
+    let revertedHaemorrhaging = false;
+    if (opts.alreadyIncremented && noHaem && curHaemLvl > 0 && !opts.dryRun && typeof actor.update === "function" && canWriteActor(actor)) {
+      const nextLvl = Math.max(0, curHaemLvl - 1);
+      const patch = { "system.conditions.haemorrhagingLevel": nextLvl };
+      if (nextLvl === 0) patch["system.conditions.haemorrhaging"] = false;
+      await actor.update(patch);
+      revertedHaemorrhaging = true;
+    }
 
     if (!opts.silent) {
       const outcomeHtml = !survived
         ? `<span class="roll-failure">Смерть от потери крови (${esc(modifiedRoll)} ≤ 0)</span>`
         : (!noHaem
           ? `<span class="roll-failure">+1 уровень Обескровливания (${esc(modifiedRoll)})</span>`
-          : `<span class="roll-success">Без последствий в этот Ход (${esc(modifiedRoll)} > 5)</span>`);
+          : `<span class="roll-success">Без последствий в этот Ход (${esc(modifiedRoll)} > 5)${revertedHaemorrhaging ? " — уровень Обескровливания откачен" : ""}</span>`);
       await postChatCard({
         actor,
         title: `✨ Переброс Кровотечения: ${candidate.label} — ${actor.name || "Персонаж"}`,
@@ -254,32 +296,83 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
       haemLvl,
       survived,
       noHaem,
+      revertedHaemorrhaging,
       candidate
     };
   }
 
   // ── Вариант B: Переброс урона ножом (Knife Fighter) ──
   if (candidate.rerollType === "damage" || candidate.key === "knife-fighter") {
-    const rawDmg = String(opts.weapon?.system?.damage || opts.damageFormula || "1d10")
+    const weapon = opts.weapon || null;
+    const rawDmg = String(weapon?.system?.damage || opts.damageFormula || "1d10")
       .replace(/\s+[REIXCРЕИ](?:\([^)]*\))?\s*$/i, "")
       .trim() || "1d10";
     const dice = await evaluateDice(rawDmg, { rollFn: opts.rollFn });
+    const wClass = String(weapon?.system?.weaponClass || "melee").toLowerCase();
+    const isMelee = !weapon || wClass === "melee" || wClass === "thrown";
+    const sbBonus = isMelee
+      ? (Number(actor.system?.characteristics?.s?.bonus) || Math.floor((Number(actor.system?.characteristics?.s?.total) || 0) / 10))
+      : 0;
+    let modDmgBonus = 0;
+    let modPenBonus = 0;
+    if (weapon) {
+      try {
+        const mfx = getModEffects(actor, weapon);
+        modDmgBonus = Number(mfx?.dmgMod) || 0;
+        modPenBonus = Number(mfx?.penMod) || 0;
+      } catch {
+        if (weapon.id) {
+          for (const it of actorItems(actor)) {
+            if (it.type === "weaponMod" && it.system?.installedOn === weapon.id) {
+              modDmgBonus += Number(it.system?.effects?.dmgMod) || 0;
+              modPenBonus += Number(it.system?.effects?.penMod) || 0;
+            }
+          }
+        }
+      }
+    }
+    const totalDamage = Math.max(0, dice.total + sbBonus + modDmgBonus);
+    const pen = Math.max(0, (Number(weapon?.system?.penetration) || 0) + modPenBonus);
+    const dmgType = String(weapon?.system?.damageType || "rending");
+    const hitLoc = String(opts.hitLocation || "Торс");
+
     if (!opts.silent) {
+      const parts = [`куб <b>${esc(dice.total)}</b>`];
+      if (sbBonus) parts.push(`S.b ${esc(formatSigned(sbBonus))}`);
+      if (modDmgBonus) parts.push(`моды ${esc(formatSigned(modDmgBonus))}`);
+      const applyBtn = `<button class="wh-apply-dmg-btn" type="button"
+        data-damage="${esc(totalDamage)}"
+        data-penetration="${esc(pen)}"
+        data-damage-type="${esc(dmgType)}"
+        data-hit-location="${esc(hitLoc)}"
+        data-weapon-name="${esc(weapon?.name || candidate.label)}"
+        data-attacker="${esc(actor.name || "Персонаж")}">Применить урон: <b>${esc(totalDamage)}</b> (Pen ${esc(pen)}) → ${esc(hitLoc)}</button>`;
       await postChatCard({
         actor,
         title: `✨ Переброс урона: ${candidate.label} — ${actor.name || "Персонаж"}`,
-        subtitle: opts.weapon?.name ? `Оружие: ${esc(opts.weapon.name)}` : "",
+        subtitle: weapon?.name ? `Оружие: ${esc(weapon.name)}` : "",
         lines: [
-          `Формула урона: <b>${esc(rawDmg)}</b> · Новый результат: <b>${esc(dice.total)}</b>`
+          `Формула: <b>${esc(rawDmg)}</b> (${parts.join(" · ")}) → Итого урон: <b>${esc(totalDamage)}</b>`,
+          `<div class="roll-apply-dmg-section">${applyBtn}</div>`
         ],
         rolls: [dice.roll],
         cls: "wda-reroll-card"
       });
     }
-    return { ok: true, rollType: "damage", formula: rawDmg, roll: dice.total, candidate };
+    return {
+      ok: true,
+      rollType: "damage",
+      formula: rawDmg,
+      roll: dice.total,
+      sbBonus,
+      modDmgBonus,
+      totalDamage,
+      pen,
+      candidate
+    };
   }
 
-  // ── Вариант C: Стандартный тест 1d100 ──
+  // ── Вариант C: Стандартный тест 1d100 (и полноценный переброс атаки через конвейер) ──
   const charKey = String(opts.charKey || "ws").toLowerCase();
   const threshold = Number(opts.threshold ?? actor.system?.characteristics?.[charKey]?.total ?? 0) || 0;
 
@@ -289,8 +382,19 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
     critFailAt: critFailThreshold(actor, charKey)
   });
 
+  if (!opts.rollFn && opts.weapon && ["melee", "ranged", "attack"].includes(cardKind)
+    && typeof _executeAttackRoll === "function" && typeof globalThis.Roll === "function") {
+    const rofMode = opts.rofMode || (cardKind === "melee" ? "melee" : "single");
+    await _executeAttackRoll(actor, opts.weapon, charKey, threshold, rofMode, null, {
+      forcedRoll: dice.total,
+      skipAmmo: true,
+      attackNote: `Переброс (${candidate.label || candidate.name})`
+    });
+    return { ok: true, usedSystem: true, rollType: "1d100", roll: dice.total, threshold, test, candidate };
+  }
+
   if (!opts.silent) {
-    const scopeLabel = candidate.limitScope === "scene" ? "1/сцену" : "1/раунд";
+    const scopeLabel = limitScope === "scene" ? "1/сцену" : "1/раунд";
     const outcomeHtml = test.success
       ? `<span class="roll-success">Успех — ${esc(test.deg)} ${esc(degWord(test.deg))}</span>`
       : `<span class="roll-failure">Провал — ${esc(test.deg)} ${esc(failWord(test.deg))}</span>`;

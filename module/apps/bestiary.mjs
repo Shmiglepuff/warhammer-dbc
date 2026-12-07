@@ -27,6 +27,7 @@ let dialog = null;
 let root = null;
 let state = null;
 let kitToken = 0;
+let searchTimer = null;
 
 function initialState(options = {}) {
   return {
@@ -123,7 +124,7 @@ function header() {
 
 // ── Левая колонка: фильтры и дерево ───────────────────────────────────────────
 function seg(name, value, label, current) {
-  return `<button type="button" data-action="${esc(name)}" data-value="${esc(value)}" class="${String(value) === String(current) ? "on" : ""}">${label}</button>`;
+  return `<button type="button" data-action="${esc(name)}" data-value="${esc(value)}" class="${String(value) === String(current) ? "on" : ""}">${esc(label)}</button>`;
 }
 function treeHtml() {
   const base = baseFiltered();
@@ -516,7 +517,6 @@ function select(id) {
 }
 
 function wire() {
-  let searchTimer = null;
   root.addEventListener("input", event => {
     const target = event.target;
     if (target.dataset.filter === "query") {
@@ -581,16 +581,42 @@ function wire() {
     }
     // ── Верфь ──
     else if (action === "sf-roll" || action === "sf-reroll") {
-      const sf = state.sf; sf.busy = true;
-      if (action === "sf-roll") sf.plan = null;
-      sf.plan = await sfRollPlan(sf, action === "sf-roll" ? "all" : value);
-      sf.busy = false; draw();
+      const sf = state.sf;
+      if (sf.busy) return;
+      sf.busy = true; draw();
+      try {
+        if (action === "sf-roll") sf.plan = null;
+        sf.plan = await sfRollPlan(sf, action === "sf-roll" ? "all" : value);
+      } catch (err) {
+        console.error("Warhammer DBC | Верфь:", err);
+        ui.notifications.error(`Верфь: ${err.message || "ошибка генерации корабля"}`);
+      } finally {
+        sf.busy = false; draw();
+      }
     }
     else if (action === "sf-cond") { state.sf.cond = value; draw(); }
-    else if (action === "sf-fill") { state.sf.fill = value; if (state.sf.plan) state.sf.plan = await sfRollPlan(state.sf, "cargo"); draw(); }
+    else if (action === "sf-fill") {
+      state.sf.fill = value;
+      if (state.sf.plan) {
+        try { state.sf.plan = await sfRollPlan(state.sf, "cargo"); }
+        catch (err) { console.error("Warhammer DBC | Верфь груз:", err); ui.notifications.error(`Верфь: ${err.message || "ошибка генерации груза"}`); }
+      }
+      draw();
+    }
     else if (action === "sf-rel") { state.sf.relation = value; draw(); }
     else if (action === "sf-seed") { state.sf.seed = foundry.utils.randomID(8); draw(); }
-    else if (action === "sf-create") { el.disabled = true; try { await sfCreate(state.sf); } finally { el.disabled = false; } }
+    else if (action === "sf-create") {
+      const sf = state.sf;
+      if (sf.busy) return;
+      sf.busy = true; el.disabled = true;
+      try { await sfCreate(sf); }
+      catch (err) {
+        console.error("Warhammer DBC | Верфь создание:", err);
+        ui.notifications.error(`Верфь: ${err.message || "не удалось спустить корабль на воду"}`);
+      } finally {
+        sf.busy = false; el.disabled = false; draw();
+      }
+    }
     else if (action === "source") { state.source = value; state.faction = ""; state.origin = ""; state.limit = LIST_STEP; drawBrowse(); }
     else if (action === "threat") { state.threat = number(value); state.limit = LIST_STEP; drawBrowse(); }
     else if (action === "faction") {
@@ -640,8 +666,17 @@ function wire() {
     else if (action === "gen-reroll") {
       const i = number(el.dataset.index), old = state.generated[i];
       if (old) {
-        const base = catalog().filter(e => e.forge && e.faction === old.faction && e.subfaction === old.subfaction && e.role === old.role);
-        const alt = generateBestiary(base.length ? base : catalog(), { threat: old.threat, count: 1, seed: foundry.utils.randomID(8), variance: state.gen.variance });
+        const forgeOnly = catalog().filter(e => e.forge);
+        const sameRole = forgeOnly.filter(e => e.faction === old.faction && e.subfaction === old.subfaction && e.role === old.role);
+        const sameSub  = forgeOnly.filter(e => e.faction === old.faction && e.subfaction === old.subfaction);
+        const sameFac  = forgeOnly.filter(e => e.faction === old.faction);
+        const withoutOld = (arr) => arr.filter(e => e.id !== old.id);
+        const pool = withoutOld(sameRole).length ? withoutOld(sameRole)
+          : withoutOld(sameSub).length ? withoutOld(sameSub)
+          : withoutOld(sameFac).length ? withoutOld(sameFac)
+          : sameFac.length ? sameFac
+          : withoutOld(forgeOnly).length ? withoutOld(forgeOnly) : forgeOnly;
+        const alt = generateBestiary(pool, { threat: old.threat, count: 1, seed: foundry.utils.randomID(8), variance: state.gen.variance });
         if (alt[0]) state.generated[i] = alt[0];
         draw();
       }
@@ -669,7 +704,16 @@ export function openBestiary(options = {}) {
     ui.notifications.warn("Кузница Бестиария доступна только ГМ.");
     return null;
   }
-  if (dialog?.rendered) { dialog.bringToFront(); return dialog; }
+  if (dialog?.rendered) {
+    if (options.tab && state && options.tab !== state.tab) {
+      state.tab = options.tab;
+      draw();
+      if (state.tab === "catalog") loadKit();
+      else if (state.tab === "ships") loadShipLib().then(() => draw()).catch(e => ui.notifications.error(`Верфь: ${e.message}`));
+    }
+    dialog.bringToFront();
+    return dialog;
+  }
   state = initialState(options);
   const selected = selectedBase();
   state.detailThreat = selected.threat;
@@ -682,9 +726,18 @@ export function openBestiary(options = {}) {
       root = html.find("#wh-bestiary-root")[0];
       if (!root.dataset.wired) { root.dataset.wired = "1"; wire(); }
       draw();
-      loadKit();
+      if (state.tab === "ships") {
+        loadShipLib().then(() => draw()).catch(e => ui.notifications.error(`Верфь: ${e.message}`));
+      } else {
+        loadKit();
+      }
     },
-    close: () => { root = null; dialog = null; }
+    close: () => {
+      clearTimeout(searchTimer);
+      searchTimer = null;
+      root = null;
+      dialog = null;
+    }
   }, {
     classes: ["dialog", NS, "wh-holo", "wh-bestiary-dialog"],
     width: Math.min(1400, window.innerWidth - 60),

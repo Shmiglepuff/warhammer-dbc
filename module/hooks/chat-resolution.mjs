@@ -15,30 +15,41 @@ import { checkTypedReactionAvailable } from "../automation/combat/reaction-track
 import { getSetting }                  from "../automation/core/utils.mjs";
 import { storedTargets, defenderActor, dmgFromDataset } from "./dataset.mjs";
 
+function _resolveDefender(message) {
+  const sel = canvas.tokens?.controlled?.[0]?.actor;
+  if (sel?.isOwner) return sel;
+  return defenderActor(message);
+}
+
 /** Обновляет визуальный статус отбитых/применённых попаданий и баннер резолюции. */
 function _renderResolutionBanner(message, html) {
   const res = message?.getFlag?.("warhammer-dbc", "resolution");
   if (!res) return;
 
   const card = html.querySelector(".wh-roll-result");
+  const isMultiTarget = Boolean(res.byTarget && Object.keys(res.byTarget).length > 1);
   const dmgBtns = [...html.querySelectorAll(".wh-apply-dmg-btn")];
   const ev = Math.max(0, Number(res.evaded) || 0);
-  dmgBtns.forEach((b, idx) => {
-    if (idx < ev) {
-      b.classList.add("wh-evaded");
-      b.disabled = true;
-      b.title = `Отбито (${res.verb})`;
-    } else if (res.applied) {
-      b.classList.add("wh-applied");
-    }
-  });
+  if (!isMultiTarget) {
+    dmgBtns.forEach((b, idx) => {
+      if (idx < ev) {
+        b.classList.add("wh-evaded");
+        b.disabled = true;
+        b.title = `Отбито (${res.verb})`;
+      } else if (res.applied) {
+        b.classList.add("wh-applied");
+      }
+    });
+  } else if (res.applied) {
+    dmgBtns.forEach(b => b.classList.add("wh-applied"));
+  }
 
   const allBtn = html.querySelector(".wh-apply-all-btn");
   if (allBtn) {
-    if (res.applied || res.left <= 0) {
+    if (res.applied || (!isMultiTarget && res.left <= 0)) {
       allBtn.disabled = true;
-      allBtn.textContent = res.left <= 0 ? "Отбито" : "Применено";
-    } else {
+      allBtn.textContent = (!isMultiTarget && res.left <= 0) ? "Отбито" : "Применено";
+    } else if (!isMultiTarget) {
       allBtn.textContent = `Применить оставшиеся (${res.left})`;
     }
   }
@@ -50,15 +61,19 @@ function _renderResolutionBanner(message, html) {
   }
 
   if (card && !card.querySelector(".wh-res-banner")) {
-    const tone = res.left <= 0 ? "ok" : (res.applied ? "done" : "warn");
-    const safeDefName = esc(res.defenderName);
-    const safeVerb = esc(res.verb);
-    const txt = res.left <= 0
-      ? `${safeDefName} (${safeVerb}): все ${res.totalHits} попад. отбиты!`
-      : `${safeDefName} (${safeVerb}): отбито ${res.evaded}/${res.totalHits}, прошло ${res.left}${res.applied ? " · урон применён" : ""}`;
+    const entries = isMultiTarget ? Object.values(res.byTarget) : [res];
+    const allEvaded = entries.every(e => (Number(e.left) || 0) <= 0);
+    const tone = allEvaded ? "ok" : (res.applied ? "done" : "warn");
+    const txt = entries.map(e => {
+      const safeDefName = esc(e.defenderName);
+      const safeVerb = esc(e.verb);
+      return (Number(e.left) || 0) <= 0
+        ? `${safeDefName} (${safeVerb}): все ${e.totalHits} попад. отбиты!`
+        : `${safeDefName} (${safeVerb}): отбито ${e.evaded}/${e.totalHits}, прошло ${e.left}${e.applied ? " · урон применён" : ""}`;
+    }).join(" · ");
     const banner = document.createElement("div");
     banner.className = `wh-res-banner ${tone}`;
-    banner.innerHTML = `<i class="fa-solid ${res.left <= 0 ? "fa-shield-halved" : "fa-bolt"}"></i><span>${txt}</span>`;
+    banner.innerHTML = `<i class="fa-solid ${allEvaded ? "fa-shield-halved" : "fa-bolt"}"></i><span>${txt}</span>`;
     const acts = card.querySelector(".cc-acts");
     if (acts) acts.before(banner); else card.append(banner);
   }
@@ -72,7 +87,7 @@ export function bindChatResolutionHandlers(message, html) {
   html.querySelectorAll(".wh-dodge-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      const defender = defenderActor(message);
+      const defender = _resolveDefender(message);
       if (!defender) {
         return ui.notifications.warn("⚠️ Выберите токен защищающегося персонажа на сцене!");
       }
@@ -94,7 +109,7 @@ export function bindChatResolutionHandlers(message, html) {
   html.querySelectorAll(".wh-parry-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      const defender = defenderActor(message);
+      const defender = _resolveDefender(message);
       if (!defender) {
         return ui.notifications.warn("⚠️ Выберите токен защищающегося персонажа на сцене!");
       }
@@ -122,7 +137,7 @@ export function bindChatResolutionHandlers(message, html) {
   html.querySelectorAll(".wh-swerve-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      const defender = defenderActor(message);
+      const defender = _resolveDefender(message);
       if (!defender) {
         return ui.notifications.warn("⚠️ Выберите токен машины на сцене!");
       }
@@ -151,8 +166,11 @@ export function bindChatResolutionHandlers(message, html) {
   html.querySelectorAll(".wh-apply-dmg-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      await showApplyDamageDialog(dmgFromDataset(ev.currentTarget.dataset), { targets: storedTargets(message) });
-      ev.currentTarget.classList.add("wh-applied");
+      const applied = await showApplyDamageDialog(dmgFromDataset(ev.currentTarget.dataset), {
+        targets: storedTargets(message),
+        attackMessageId: message.id
+      });
+      if (applied) ev.currentTarget.classList.add("wh-applied");
     });
   });
 

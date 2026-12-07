@@ -29,6 +29,62 @@ function vehicleOperator(actor) {
   return op && op !== actor ? op : null;
 }
 
+/** Вычисляет дельту Инициативы от активных ActiveEffect (`wda.init` / `system.initiative`). */
+function _aeInitDelta(actor, baseInit) {
+  if (Number.isFinite(Number(actor?.system?.wda?.aeInit))) {
+    return Number(actor.system.wda.aeInit);
+  }
+  const effects = actor?.effects;
+  if (!effects) return 0;
+  const list = Array.isArray(effects) ? effects : (Array.isArray(effects.contents) ? effects.contents : [...effects]);
+  if (!list.length) return 0;
+
+  const sustainedNames = new Set();
+  for (const it of (actor.items ?? [])) {
+    if (it?.type === "psychicPower" && it.system?.isSustained && (it.system?.effects?.targetScope || "self") !== "enemies") {
+      if (it.name) sustainedNames.add(String(it.name));
+    }
+  }
+
+  const changes = [];
+  let seq = 0;
+  const legacyMap = { 0: "custom", 1: "multiply", 2: "add", 3: "downgrade", 4: "upgrade", 5: "override" };
+  const prioMap = { custom: 0, multiply: 10, add: 20, subtract: 20, downgrade: 30, upgrade: 40, override: 50 };
+  for (const ef of list) {
+    if (!ef || ef.disabled === true || ef.isSuppressed === true) continue;
+    const peName = ef.flags?.[SYS]?.psyEffect?.powerName;
+    if (peName && sustainedNames.has(String(peName))) continue;
+    const rawChanges = Array.isArray(ef.system?.changes)
+      ? ef.system.changes
+      : (Array.isArray(ef.changes) ? ef.changes : []);
+    for (const ch of rawChanges) {
+      const key = typeof ch?.key === "string" ? ch.key.trim() : "";
+      if (key !== "wda.init" && key !== "system.initiative") continue;
+      const val = Number(ch.value);
+      if (!Number.isFinite(val)) continue;
+      const mode = (typeof ch.type === "string" && ch.type.trim())
+        ? ch.type.trim().toLowerCase()
+        : (legacyMap[Number(ch.mode)] ?? "add");
+      if (!mode || mode === "custom") continue;
+      const priority = Number.isFinite(Number(ch.priority)) ? Number(ch.priority) : (prioMap[mode] ?? 20);
+      changes.push({ mode, value: val, priority, seq: seq++ });
+    }
+  }
+  if (!changes.length) return 0;
+  changes.sort((a, b) => (a.priority - b.priority) || (a.seq - b.seq));
+
+  let cur = Number(baseInit) || 0;
+  for (const ch of changes) {
+    if (ch.mode === "add") cur += ch.value;
+    else if (ch.mode === "subtract") cur -= ch.value;
+    else if (ch.mode === "multiply") cur *= ch.value;
+    else if (ch.mode === "downgrade") cur = Math.min(cur, ch.value);
+    else if (ch.mode === "upgrade") cur = Math.max(cur, ch.value);
+    else if (ch.mode === "override") cur = ch.value;
+  }
+  return Math.round(cur) - (Number(baseInit) || 0);
+}
+
 /** Состав броска Инициативы: { dice, bonus, tie, parts[] } (null — по ядру). */
 export function initiativePlan(actor) {
   if (!actor) return null;
@@ -37,7 +93,7 @@ export function initiativePlan(actor) {
   if (actor.type === "ship") {
     const dt = Number(actor.system?.derived?.dt ?? actor.system?.detection) || 0;
     const dtBonus = Math.floor(Math.max(0, dt) / 10);
-    return { dice: "1d10", bonus: dtBonus, tie: Math.max(0, dt) / 100, parts: [`DT ${dt} (бонус +${dtBonus})`] };
+    return { dice: "1d10", bonus: dtBonus, tie: Math.min(999, Math.max(0, dt)) / 1000, parts: [`DT ${dt} (бонус +${dtBonus})`] };
   }
   if (actor.type === "vehicle") {
     const op = vehicleOperator(actor);
@@ -45,7 +101,7 @@ export function initiativePlan(actor) {
       const der = actor.system?.derived || {};
       if (der.autonomous && der.autonomousBS > 0) {
         const ab = Math.floor(der.autonomousBS / 10);
-        return { dice: "1d10", bonus: ab, tie: der.autonomousBS / 100, parts: [`Автопилот (BS ${der.autonomousBS} → +${ab})`] };
+        return { dice: "1d10", bonus: ab, tie: Math.min(999, Math.max(0, der.autonomousBS)) / 1000, parts: [`Автопилот (BS ${der.autonomousBS} → +${ab})`] };
       }
       return { dice: "1d10", bonus: 0, tie: 0, parts: ["без экипажа — только 1d10"] };
     }
@@ -54,7 +110,8 @@ export function initiativePlan(actor) {
   }
   const ch = actor.system?.characteristics || {};
   const b = (k) => Number(ch[k]?.bonus) || 0;
-  const tie = (Number(ch.ag?.total) || 0) / 100;
+  // Дробная часть /1000 гарантирует, что при Ag ≥ 100 тайбрейк не переполняет целую часть Инициативы.
+  const tie = Math.min(999, Math.max(0, Number(ch.ag?.total) || 0)) / 1000;
   if (actor.type === "horde") return { dice: "1d10", bonus: b("ag"), tie, parts: [`A.b ${b("ag")}`] };
 
   const tal = ownedTalents(actor);
@@ -90,7 +147,10 @@ export function initiativePlan(actor) {
   // Хоумрул Астартес: +4 к Инициативе.
   const hrInit = getAstartesHouseruleMods(actor).init || 0;
   if (hrInit) parts.push(`Астартес (хоумрул) +${hrInit}`);
-  return { dice: lr ? "2d10kh" : "1d10", bonus: best.v + tmod + fieldMod + fast + clawInit + hrInit, tie, parts };
+  // Модификаторы ActiveEffect (`wda.init` / `system.initiative`, включая баффы психосил).
+  const aeInit = _aeInitDelta(actor, b("ag") + tmod + hrInit);
+  if (aeInit) parts.push(`эффекты ${aeInit >= 0 ? "+" : ""}${aeInit}`);
+  return { dice: lr ? "2d10kh" : "1d10", bonus: best.v + tmod + fieldMod + fast + clawInit + hrInit + aeInit, tie, parts };
 }
 
 /** Участник боя с инициативой по правилам системы. */
@@ -100,7 +160,7 @@ export class WhCombatant extends BaseCombatant {
     if (formula) return super.getInitiativeRoll(formula);
     const plan = initiativePlan(this.actor);
     if (!plan) return super.getInitiativeRoll(formula);
-    const f = `${plan.dice} + ${plan.bonus} + ${plan.tie.toFixed(2)}`;
+    const f = `${plan.dice} + ${plan.bonus} + ${plan.tie.toFixed(3)}`;
     return Roll.create(f, this.actor?.getRollData?.() ?? {});
   }
 }
@@ -133,7 +193,12 @@ export function registerInitiative() {
     const combat = cb.parent; if (!combat) return;
     const set = pending.get(combat.id) || { ids: new Set(), t: null };
     set.ids.add(cb.id); clearTimeout(set.t);
-    set.t = setTimeout(() => { pending.delete(combat.id); autoRollInitiative(combat, [...set.ids]); }, 250);
+    set.t = setTimeout(() => {
+      pending.delete(combat.id);
+      if (game.combats?.has?.(combat.id)) {
+        autoRollInitiative(combat, [...set.ids]).catch(err => console.warn("warhammer-dbc | autoRollInitiative:", err));
+      }
+    }, 250);
     pending.set(combat.id, set);
   });
   // Старт боя — добросить тех, кто остался без Инициативы.
@@ -149,6 +214,6 @@ export function registerInitiative() {
     const actor = (sp.scene && sp.token && game.scenes.get(sp.scene)?.tokens.get(sp.token)?.actor) || game.actors.get(sp.actor);
     const plan = initiativePlan(actor);
     if (!plan) return;
-    msg.updateSource({ flavor: `${msg.flavor || ""}<div class="wh-init-parts">${plan.parts.join(" · ")}${plan.tie ? ` · ничья — по A (${Math.round(plan.tie * 100)})` : ""}</div>` });
+    msg.updateSource({ flavor: `${msg.flavor || ""}<div class="wh-init-parts">${plan.parts.join(" · ")}${plan.tie ? ` · ничья — по A (${Math.round(plan.tie * 1000)})` : ""}</div>` });
   });
 }

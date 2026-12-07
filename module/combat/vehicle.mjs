@@ -77,7 +77,7 @@ export async function _performSwerve(actor, extraMod = 0, hits = 1, cost = 1) {
       </div>`,
     rolls, sound: CONFIG.sounds.dice
   }, rollMode));
-  return { ok: true, evaded: out.evaded, left: out.left, test, actor, verb: "Вираж", rerolled };
+  return { ok: true, evaded: out.evaded, left: Math.max(0, (Number(hits) || 1) - out.evaded), test, actor, verb: "Вираж", rerolled };
 }
 
 // ─── Тест Трудного Ландшафта ──────────────────────────────────────────────────
@@ -163,7 +163,7 @@ async function _resolveTerrain(actor, operate, terrainMod, manMod, extraMod) {
       <div class="roll-outcome"><span class="roll-failure">Провал — ${dop} ${_degWord(dop)}${critFail ? " (Крит.Провал!)" : ""}.</span></div>
       <div class="roll-damage-section">
         <div class="roll-damage-label">${rollIcon("blood","#ff6b6b")}Непоглощаемый урон в Ходовую: <b>${dop}</b></div>
-        <button class="wh-vehicle-track-dmg-btn" type="button" data-actor-id="${esc(actor.id)}" data-dmg="${dop}">
+        <button class="wh-vehicle-track-dmg-btn" type="button" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-dmg="${dop}">
           Применить ${dop} урона в Ходовую (Структура)
         </button>
       </div>
@@ -331,13 +331,14 @@ export async function applyDamageToVehicle(actor, damageData) {
   // Пустотные Щиты (Void Shields, стр. 10): AP 30 / 20 Структуры каждый, ловят атаки > 5 м.
   const vsCount = Number(der.voidShieldsActive) || 0;
   let vsAbsorbed = false, vsHtml = "";
-  if (vsCount > 0 && !pointBlank && !damageData.ignoreShield) {
+  if (vsCount > 0 && !pointBlank && !damageData.ignoreShield && !distortion) {
     const vsStruct = Number(actor.system.voidShields?.activeStructure ?? 20);
-    const vsEffAP = Math.max(0, 30 - (Number(penetration) || 0));
+    const vsPen = Math.max(0, Number(penetration) || 0);
+    const vsEffAP = Math.max(0, 30 - vsPen);
     const vsNet = Math.max(0, (Number(rawDamage) || 0) - vsEffAP);
     if (vsNet < vsStruct) {
       await actor.update({ "system.voidShields.activeStructure": vsStruct - vsNet });
-      vsHtml = `<div class="dmg-absorption-detail">Пустотный Щит (<b>${vsCount}</b> акт.) · AP 30 − Проб. ${penetration} = ${vsEffAP} → структура щита <b>${vsStruct} → ${vsStruct - vsNet}</b> (удар остановлен).</div>`;
+      vsHtml = `<div class="dmg-absorption-detail">Пустотный Щит (<b>${vsCount}</b> акт.) · AP 30 − Проб. ${vsPen} = ${vsEffAP} → структура щита <b>${vsStruct} → ${vsStruct - vsNet}</b> (удар остановлен).</div>`;
     } else {
       const nextCount = Math.max(0, vsCount - 1);
       await actor.update({ "system.voidShields.count": nextCount, "system.voidShields.activeStructure": 20 });
@@ -348,7 +349,7 @@ export async function applyDamageToVehicle(actor, damageData) {
 
   // Щит-дефлектор 1-X (Atomantic Shielding / Daemonic Possession / Аэльдари): бросок до брони.
   const deflector = Number(der.deflector) || 0;
-  const ignoreDefl = !!(damageData.ignoreDeflector && tf.deflectorDaemonic);
+  const ignoreDefl = !!(distortion || damageData.ignoreShield || (damageData.ignoreDeflector && tf.deflectorDaemonic));
   let deflectRoll = null, deflected = false;
   if (!vsAbsorbed && deflector > 0 && !ignoreDefl) {
     const dr = await new Roll("1d100").evaluate();
@@ -394,7 +395,9 @@ export async function applyDamageToVehicle(actor, damageData) {
     }
   }
   if (distortion) { ap = 0; extraNotes.push("Деформирование (Distortion): игнорирует AP и щиты."); }
-  const effPen = (Number(penetration) || 0) + (Number(changeRating) || 0);
+  else if (damageData.unsoakable) { ap = 0; extraNotes.push("Непоглощаемый урон: игнорирует броню."); }
+  else if (damageData.ignoreArmor) { ap = 0; extraNotes.push("Игнорирует броню."); }
+  const effPen = Math.max(0, (Number(penetration) || 0) + (Number(changeRating) || 0));
   if (changeRating > 0) extraNotes.push(`Перемены (Тзинч): +${changeRating} Pen против техники.`);
   const effAP   = Math.max(0, ap - effPen);
   let net     = (vsAbsorbed || deflected) ? 0 : Math.max(0, (Number(rawDamage) || 0) - effAP);
@@ -486,7 +489,7 @@ export async function applyDamageToVehicle(actor, damageData) {
         ${vsHtml}
         ${!vsAbsorbed && deflector > 0 ? `<div class="dmg-absorption-detail">
           ${tf.deflectorDaemonic ? "Колдовской" : "Технологический"} щит-дефлектор <b>1–${deflector}</b>
-          ${ignoreDefl ? ` → <span class="roll-failure">ИГНОРИРУЕТСЯ (Свящ./Психо/Варп)</span>` : `· 1d100: <b>${deflectRoll}</b> → ${deflected ? `<span class="roll-success">ОТРАЖЕНО</span>` : `<span class="roll-failure">пробит</span>`}`}
+          ${ignoreDefl ? ` → <span class="roll-failure">ИГНОРИРУЕТСЯ (${distortion ? "Деформирование" : damageData.ignoreShield ? "игнор щита" : "Свящ./Психо/Варп"})</span>` : `· 1d100: <b>${deflectRoll}</b> → ${deflected ? `<span class="roll-success">ОТРАЖЕНО</span>` : `<span class="roll-failure">пробит</span>`}`}
         </div>` : ""}
         ${!vsAbsorbed ? `<div class="dmg-absorption-detail">
           AP ${esc(sideLabel)}: <b>${ap}</b>${effPen > 0 ? ` − Проб. <b>${effPen}</b> = <b>${effAP}</b>` : ""} = Поглощение <b>${effAP}</b>
@@ -565,7 +568,7 @@ export async function showRepairDialog(actor) {
   const stateOpts = states.length
     ? `<div class="atk-dlg-row"><label>Снять поломку при Успехе:</label>
          <select id="rp-state"><option value="">— не снимать —</option>
-           ${states.map(s => `<option value="${s.id}">${s.label}</option>`).join("")}
+           ${states.map(s => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join("")}
          </select></div>`
     : "";
 
@@ -631,7 +634,7 @@ async function _resolveRepair(actor, { skill, cond, pace, mod, per, stateId }) {
 
     body = `<div class="roll-outcome"><span class="roll-success">Успех — ${deg} ${_degWord(deg)}. Восстановлено Структуры: <b>+${gain}</b>.</span></div>
       <div class="roll-damage-meta">Структура: <b>${curVal}${curCrit ? `/крит ${curCrit}` : ""}</b> → <b>${newVal}${newCrit ? `/крит ${newCrit}` : ""}</b>${structMax ? ` (макс. ${structMax})` : ""}</div>
-      ${clearedLabel ? `<div class="roll-allout-note">Снята поломка: <b>${clearedLabel}</b>.</div>` : ""}`;
+      ${clearedLabel ? `<div class="roll-allout-note">Снята поломка: <b>${esc(clearedLabel)}</b>.</div>` : ""}`;
   } else {
     body = `<div class="roll-outcome"><span class="roll-failure">Провал — ${deg} ${_degWord(deg)}${critFail ? " (Крит.Провал!)" : ""}. Структура не восстановлена.</span></div>
       ${critFail ? `<div class="roll-allout-note">Крит. Провал: ГМ может усугубить поломку или потратить материалы впустую.</div>` : ""}`;

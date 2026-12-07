@@ -260,16 +260,16 @@ export class PsyMixin {
   // Живой предпросмотр окна манифестации: пилюли режима + пересчёт порога/эPR/Феномена.
   _wirePsyManifestPreview(html, m, dlg = null) {
     const el = html[0] ?? html;
-    const $ = (sel) => el.querySelector(sel);
-    const modeInput = $("#psy-mode");
+    const q = (sel) => el.querySelector(sel);
+    const modeInput = q("#psy-mode");
 
     const recalc = () => {
       const mode  = modeInput.value || "normal";
-      const mPR0  = parseInt($("#psy-pr")?.value) || 0;
-      const prMod = parseInt($("#psy-pr-mod")?.value) || 0;
-      const mod   = parseInt($("#psy-mod")?.value) || 0;
-      const path  = $("#psy-path")?.value || "";
-      const varIdx = parseInt($("#psy-variant")?.value ?? "-1");
+      const mPR0  = parseInt(q("#psy-pr")?.value) || 0;
+      const prMod = parseInt(q("#psy-pr-mod")?.value) || 0;
+      const mod   = parseInt(q("#psy-mod")?.value) || 0;
+      const path  = q("#psy-path")?.value || "";
+      const varIdx = parseInt(q("#psy-variant")?.value ?? "-1");
       const pMR = Math.max(0, mPR0 + prMod);
 
       let ePR = pMR, phenText = "", eprSuffix = "", pushPart = 0;
@@ -277,7 +277,7 @@ export class PsyMixin {
       else if (mode === "normal") { ePR = pMR; phenText = m.isEldar ? "Феномен: дубль 66 / крит-провал" : "Феномен: дубль / 99"; }
       else {
         let pb = 0;
-        if (m.natData.pushBonusType === "choice" || m.isEldar) pb = parseInt($("#psy-push-bonus")?.value) || 1;
+        if (m.natData.pushBonusType === "choice" || m.isEldar) pb = parseInt(q("#psy-push-bonus")?.value) || 1;
         else if (m.natData.pushBonusType === "roll") { pb = 0; eprSuffix = `+${m.natData.pushFormula || "1d5"}`; }
         else pb = m.natData.pushBonus || 0;
         ePR = pMR + pb;
@@ -295,19 +295,19 @@ export class PsyMixin {
       // Опц. правило 3 Жабы: эPR → тест по +10, PR Усиления — по +5, без обычных +5 за эPR.
       let eprBonus = 5 * ePR, splitN = 0;
       if (m.split) {
-        const inp = $("#psy-split");
+        const inp = q("#psy-split");
         const cap = Math.max(0, Math.min(ePR - pushPart, ePR - 1));
         splitN = Math.max(0, Math.min(cap, parseInt(inp?.value) || 0));
         if (inp) inp.max = cap;
         eprBonus = 10 * splitN + 5 * pushPart;
-        const eff = $("#pm-split-eff");
+        const eff = q("#pm-split-eff");
         if (eff) eff.textContent = `эффект: эPR ${ePR - splitN}`;
       }
       const thr = m.charVal + eprBonus + mod + pathTest + m.powerMod + varMod + (m.fatigueMod || 0);
 
-      $("#pm-thr").textContent = thr;
-      $("#pm-epr").textContent = m.split && splitN ? `${ePR - splitN}${eprSuffix} (+${splitN} в тест)` : `${ePR}${eprSuffix}`;
-      const phenEl = $("#pm-phen");
+      q("#pm-thr").textContent = thr;
+      q("#pm-epr").textContent = m.split && splitN ? `${ePR - splitN}${eprSuffix} (+${splitN} в тест)` : `${ePR}${eprSuffix}`;
+      const phenEl = q("#pm-phen");
       phenEl.textContent = phenText;
       phenEl.classList.toggle("danger", mode === "push");
       phenEl.classList.toggle("safe", mode === "safe");
@@ -320,7 +320,7 @@ export class PsyMixin {
       modeInput.value = b.dataset.mode;
       // Поле «Усиление» актуально только в Усиленном режиме.
       const pushLbl = el.querySelector(".pm-push-lbl");
-      const pushSel = $("#psy-push-bonus");
+      const pushSel = q("#psy-push-bonus");
       if (pushLbl && pushSel) { const on = b.dataset.mode === "push"; pushLbl.style.opacity = pushSel.style.opacity = on ? "1" : "0.4"; }
       recalc();
     }));
@@ -431,6 +431,8 @@ export class PsyMixin {
     // Liber Noctis: заряд Теней Колдуна Нострамо (+5 к манифестации / −10 к Феноменам) — на эту силу.
     const shadowCh = await import("../../nightlords/elite-consoles.mjs").then(m => m.takeShadowCharge(this.actor)).catch(() => ({ test: 0, phen: 0, note: "" }));
     phenMod += shadowCh.phen;
+    // Книга Трона: снимаем накопленный пси-заряд Элитного Двигателя напрямую (работает и для несвязанных токенов).
+    await import("../../loyalists/engine.mjs").then(m => m.takeLoyalEngineCharge(this.actor, "psy")).catch(() => null);
     const pathLabel = PATH.label || "";
     // Проверка Телесной Конверсии: недоступна Астартес, демонам и одержимым (стр. 291).
     let corpusAllowed = !!PATH.corpusConversion;
@@ -537,14 +539,14 @@ export class PsyMixin {
         const legacyLing = this.actor.system.skills?.linguistics;
         const lSpecs = Array.isArray(gLing) ? gLing
           : (Array.isArray(legacyLing?.specs) ? legacyLing.specs : (Array.isArray(legacyLing?.specializations) ? legacyLing.specializations : []));
-        const rankAdv = { knows: 0, trained: 10, expert: 20, veteran: 30, master: 40 };
+        const rankAdv = { knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 };
         for (const sp of lSpecs) {
           if (!/fenris|фенрис/i.test(sp?.specialty || sp?.name || sp?.spec || "")) continue;
           const rStr = typeof sp?.rank === "string" ? sp.rank.toLowerCase() : "";
           const adv = (rStr in rankAdv) ? rankAdv[rStr] : (Number(sp?.adv ?? sp?.bonus ?? -1));
           const rankNum = Number(sp?.rank ?? sp?.level ?? 0) || 0;
           if (sp?.mastery || rStr === "master" || rankNum >= 5 || adv >= 40) nativeSoilBonus = Math.max(nativeSoilBonus, 15);
-          else if (rStr === "expert" || rStr === "veteran" || rankNum >= 3 || adv >= 20) nativeSoilBonus = Math.max(nativeSoilBonus, 10);
+          else if (rStr === "veteran" || rStr === "expert" || rankNum >= 3 || adv >= 20) nativeSoilBonus = Math.max(nativeSoilBonus, 10);
           else if (rStr === "knows" || rStr === "trained" || rankNum >= 1 || adv >= 0) nativeSoilBonus = Math.max(nativeSoilBonus, 5);
         }
         if (nativeSoilBonus) nativeSoilNote = `Родная Землюшка (Linguistics Fenrisian): <b>+${nativeSoilBonus}</b> к психотесту`;
@@ -600,6 +602,11 @@ export class PsyMixin {
     const astralFatigue = /Астральн(ая Телепатия|ый Слушатель)|Astral (Telepathy|Listener)/i.test(item.name);
     const astralDistort = /Астральн(ая Телепатия|ый Слушатель)|Astral (Telepathy|Listener)|Толкование Снов|Dream Deciphering/i.test(item.name);
     let { success, deg } = evalTest(rv, threshold, { ...testOpts(this.actor, fatKey), unnatural: unKey ? unnaturalRating(this.actor, unKey) : 0 });
+    // Книга Аэльдари (docx): Безопасный режим — авто-успех до проверок последствий успеха, число успехов = ½ тPR (окр. ▲).
+    if (opts.eldar && opts.mode === "safe") {
+      success = true;
+      deg = Math.max(1, Math.ceil(mPR / 2));
+    }
     const allRolls = focusRoll ? [roll, focusRoll] : [roll];
 
     // Книга Трона Revised (стр. 132): Запретные дисциплины лоялистов.
@@ -629,7 +636,10 @@ export class PsyMixin {
           loyalNotes.push(`<b>Чистая Демонология (Cor ${curCorVal} ≥ 30):</b> обжигает псайкера по правилам корбука (стр. 309).`);
         }
       } else if (disc === "bloodMagic") {
-        const isIX = /Кровав\w*\s+Ангел|Blood\s+Angel|Сангвин|IX/i.test(`${this.actor.system.chapter || ""} ${this.actor.system.legion || ""} ${this.actor.system.archetype || ""}`);
+        const gs = this.actor.system.geneSeed || {};
+        const isIX = /Кровав\w*\s+Ангел|Blood\s+Angel|Сангвин|\bIX\b/i.test(
+          `${gs.chapter || ""} ${gs.legion || ""} ${gs.cultureChapter || ""} ${gs.cultureLegion || ""} ${this.actor.system.chapter || ""} ${this.actor.system.legion || ""} ${this.actor.system.archetype || ""}`
+        );
         if (isIX) {
           loyalNotes.push(`Сангвинария (IX Легион): без Порчи при использовании крови врагов в бою (−10 соц. тесты с пуританами при раскрытии).`);
         } else if (success) {
@@ -637,12 +647,6 @@ export class PsyMixin {
           loyalNotes.push(`<b>Магия Крови (приравнена к Колдовству):</b> только Радикалам; <b>+1 Порча от Провала</b>.`);
         }
       }
-    }
-
-    // Книга Аэльдари (docx): Безопасный режим — авто-успех, число успехов = ½ тPR (окр. ▲).
-    if (opts.eldar && opts.mode === "safe") {
-      success = true;
-      deg = Math.max(1, Math.ceil(mPR / 2));
     }
     // Книга Трона Revised, гл. V (стр. 183–184): Астропатия — цена и искажение посланий.
     if (astralFatigue) {
@@ -804,8 +808,9 @@ export class PsyMixin {
     }
 
     // ── Оценка структурированных эффектов психосилы, сводные бейджи и 1-клик действия ─
-    const psyEval = evaluatePsyEffects(item, fCtx);
-    const durInfo = resolvePsyDurationRounds(sys.duration, fCtx);
+    const effectCtx = { ...fCtx, pr: ePR };
+    const psyEval = evaluatePsyEffects(item, effectCtx);
+    const durInfo = resolvePsyDurationRounds(sys.duration, effectCtx);
     const summaryChips = buildPsySummaryChips(psyEval, sys);
     const psyChipsSection = summaryChips.length
       ? `<div class="wh-psy-chips">${summaryChips.map(ch => `<span class="wh-psy-chip wh-psy-chip-${esc(ch.tone)}">${esc(ch.text)}</span>`).join("")}</div>`
@@ -867,7 +872,7 @@ export class PsyMixin {
         await item.update({
           "system.isSustained": true,
           "system.cycleFree": cycleFree,
-          "system.manifestedEPR": damagePR,
+          "system.manifestedEPR": ePR,
           "system.manifestedBPR": basePR,
           "system.manifestedDoS": deg
         });
@@ -876,7 +881,7 @@ export class PsyMixin {
           : ` — тPR −${sys.sustainCost ?? 1}${cyc > 0 ? ` (Цикл ${cyc}: ${ePR < cyc ? `нужен эPR ${cyc}+` : `лимит ½I.b = ${freeMax} занят`})` : ""}`}. Снять — в листе или HUD.</div>`;
       } else {
         await item.update({
-          "system.manifestedEPR": damagePR,
+          "system.manifestedEPR": ePR,
           "system.manifestedBPR": basePR,
           "system.manifestedDoS": deg
         });
@@ -1036,7 +1041,8 @@ export class PsyMixin {
           psyCast: {
             itemId: item.id,
             actorUuid: this.actor.uuid || "",
-            pr: damagePR,
+            pr: ePR,
+            damagePR,
             basePR,
             deg: success ? deg : 0
           }
@@ -1054,7 +1060,7 @@ export class PsyMixin {
           ${aspectsDiffer ? `<div class="roll-threshold" style="font-size:0.82em;">эPR по аспектам: тест <b>${ePR}</b>${isDamaging ? ` · урон <b>${damagePR}</b>` : ""} · дальность <b>${rangePR}</b></div>` : ""}
           ${sys.range ? `<div class="roll-threshold" style="font-size:0.82em;">Дальность: ${esc(String(sys.range).replace(/\bPR\b/gi, rangePR))}</div>` : ""}
           <div class="roll-threshold">
-            ${charAbbr}: <b>${charVal}</b> ${splitOn ? `+ ${eprTest} (эPR → тест)` : `+ 5×${ePR}`}${opts.modifier ? ` ${opts.modifier >= 0 ? "+" : ""}${opts.modifier}` : ""}${pathTestMod ? ` ${pathTestMod >= 0 ? "+" : ""}${pathTestMod} (Путь)` : ""}${variantMod ? ` ${variantMod >= 0 ? "+" : ""}${variantMod} (Вариация)` : ""}${fatigueMod ? ` −10 (Усталость)` : ""}
+            ${charAbbr}: <b>${charVal}</b> ${splitOn ? `+ ${eprTest} (эPR → тест)` : `+ 5×${ePR}`}${opts.modifier ? ` ${opts.modifier >= 0 ? "+" : ""}${opts.modifier}` : ""}${pathTestMod ? ` ${pathTestMod >= 0 ? "+" : ""}${pathTestMod} (Путь)` : ""}${nativeSoilBonus ? ` +${nativeSoilBonus} (Родная Землюшка)` : ""}${astroTestMod ? ` ${astroTestMod >= 0 ? "+" : ""}${astroTestMod} (Астропатия)` : ""}${powerMod ? ` ${powerMod >= 0 ? "+" : ""}${powerMod} (Сила/Таланты)` : ""}${variantMod ? ` ${variantMod >= 0 ? "+" : ""}${variantMod} (Вариация)` : ""}${fatigueMod ? ` ${fatigueMod} (Усталость)` : ""}${shadowCh.test ? ` ${shadowCh.test >= 0 ? "+" : ""}${shadowCh.test} (Тень)` : ""}${eldarCorPen ? ` ${eldarCorPen} (Порча)` : ""}
             → Порог: <b>${threshold}</b>
           </div>
           ${variant ? `<div class="roll-threshold" style="font-size:0.82em;">Вариация: <b>${esc(variant.label || "—")}</b>${variant.note ? ` — ${esc(variant.note)}` : ""}</div>` : ""}
@@ -1065,7 +1071,7 @@ export class PsyMixin {
           ${loyalNotes.length ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-brass-3, #e6c983);">Книга Трона: ${loyalNotes.join(" · ")}</div>` : ""}
           ${focusNote}
           ${psyChipsSection}
-          <div class="roll-dice">Психотест: <b>${rv}</b></div>
+          <div class="roll-dice">${(opts.eldar && opts.mode === "safe") ? "Психотест: <b>Авто-успех</b> (Безопасный режим)" : `Психотест: <b>${rv}</b>`}</div>
           <div class="roll-outcome">
             ${success
               ? `<span class="roll-success">Манифестация удалась — ${deg} ${_degWord(deg)}</span>`

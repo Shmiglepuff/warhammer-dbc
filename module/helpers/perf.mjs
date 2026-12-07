@@ -15,8 +15,10 @@ const WIN = ".app.window-app, .application";
 let _live = null;
 let _dragWin = null;
 let _dragActive = false;
+let _cancelActiveGpuDrag = null;
 
 function markLive(win) {
+  if (_live && !_live.isConnected) _live = null;
   if (!win || win === _live) return;
   _live?.classList.remove("wh-live");
   _live = win;
@@ -25,7 +27,7 @@ function markLive(win) {
 
 function endDrag() {
   if (_dragActive) {
-    document.body.classList.remove("wh-dragging");
+    globalThis.document?.body?.classList?.remove("wh-dragging");
     _dragActive = false;
   }
   if (_dragWin) {
@@ -46,6 +48,12 @@ export function installFastWindowClose() {
   proto._whFastClose = true;
   const origClose = proto.close;
   proto.close = function (options) {
+    const el = this.element?.[0] ?? this.element;
+    if (el && _dragWin && (el === _dragWin || !_dragWin.isConnected)) {
+      if (typeof _cancelActiveGpuDrag === "function") _cancelActiveGpuDrag();
+      else endDrag();
+    }
+    if (el && _live === el) _live = null;
     const next = options && typeof options === "object"
       ? (options.animate === undefined ? { ...options, animate: false } : options)
       : { animate: false };
@@ -110,6 +118,42 @@ function installGpuWindowDrag() {
         _dragActive = true;
         st.el.classList.add("wh-drag-target", "wh-drag-move");
         document.body.classList.add("wh-dragging");
+
+        const detachFallbacks = () => {
+          window.removeEventListener("blur", abortDrag);
+          window.removeEventListener("pointercancel", abortDrag, true);
+          window.removeEventListener("mouseup", onFallbackMouseUp);
+          window.removeEventListener("keydown", onFallbackKeyDown, true);
+        };
+        const abortDrag = () => {
+          detachFallbacks();
+          if (_cancelActiveGpuDrag === abortDrag) _cancelActiveGpuDrag = null;
+          if (this._whDrag !== st) {
+            endDrag();
+            return;
+          }
+          this._whDrag = null;
+          if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
+          st.el.style.transform = st.origTransform;
+          endDrag();
+        };
+        const onFallbackMouseUp = () => {
+          // Ждём микрозадачу, чтобы штатный proto[mUp] успел применить setPosition;
+          // если mUp не сработал (окно/слушатель потерян), снимаем wh-dragging принудительно.
+          queueMicrotask(() => {
+            if (this._whDrag === st) abortDrag();
+          });
+        };
+        const onFallbackKeyDown = (kev) => {
+          if (kev.key === "Escape") abortDrag();
+        };
+        st.detachFallbacks = detachFallbacks;
+        st.abortDrag = abortDrag;
+        _cancelActiveGpuDrag = abortDrag;
+        window.addEventListener("blur", abortDrag, { passive: true });
+        window.addEventListener("pointercancel", abortDrag, { capture: true, passive: true });
+        window.addEventListener("mouseup", onFallbackMouseUp, { passive: true });
+        window.addEventListener("keydown", onFallbackKeyDown, { capture: true, passive: true });
       }
       // Не даём утащить шапку окна за пределы экрана (как в ядре Foundry).
       const maxTop = Math.max(0, window.innerHeight - 32);
@@ -120,7 +164,8 @@ function installGpuWindowDrag() {
         st.raf = requestAnimationFrame(() => {
           st.raf = 0;
           if (!this._whDrag) return;
-          st.el.style.transform = `translate3d(${st.dx}px, ${st.dy}px, 0)`;
+          const tx = `translate3d(${st.dx}px, ${st.dy}px, 0)`;
+          st.el.style.transform = st.origTransform ? `${st.origTransform} ${tx}` : tx;
         });
       }
     };
@@ -129,6 +174,8 @@ function installGpuWindowDrag() {
       const st = this._whDrag;
       this._whDrag = null;
       if (st) {
+        st.detachFallbacks?.();
+        if (_cancelActiveGpuDrag === st.abortDrag) _cancelActiveGpuDrag = null;
         if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
         st.el.style.transform = st.origTransform;
         endDrag();
@@ -164,12 +211,14 @@ function watchWindowResize(ev) {
   const cleanup = () => {
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", cleanup, true);
+    window.removeEventListener("mouseup", cleanup, true);
     window.removeEventListener("pointercancel", cleanup, true);
     window.removeEventListener("blur", cleanup);
     endDrag();
   };
   window.addEventListener("pointermove", onMove, { capture: true, passive: true });
   window.addEventListener("pointerup", cleanup, { capture: true, passive: true });
+  window.addEventListener("mouseup", cleanup, { capture: true, passive: true });
   window.addEventListener("pointercancel", cleanup, { capture: true, passive: true });
   window.addEventListener("blur", cleanup, { passive: true });
 }
@@ -197,12 +246,13 @@ export function installPerf() {
 
   // Активное окно — то, с которым взаимодействовали последним, или только что открытое.
   document.addEventListener("pointerdown", ev => {
-    markLive(ev.target.closest?.(WIN));
+    const target = ev.target;
+    markLive(target?.closest?.(WIN));
     watchWindowResize(ev);
+    // Подсказка поля не должна висеть поверх раскрытого списка select.
+    if (target?.closest?.("select")) game.tooltip?.deactivate();
   }, { capture: true, passive: true });
-  document.addEventListener("focusin", ev => markLive(ev.target.closest?.(WIN)), true);
-  // Подсказка поля не должна висеть поверх раскрытого списка select.
-  document.addEventListener("pointerdown", ev => { if (ev.target.closest?.("select")) game.tooltip?.deactivate(); }, { capture: true, passive: true });
+  document.addEventListener("focusin", ev => markLive(ev.target?.closest?.(WIN)), true);
   const onRender = (app) => {
     const el = app.element?.[0] ?? app.element;
     if (el instanceof HTMLElement && !el.classList.contains("wh-live") && el.matches(WIN)) {
@@ -210,6 +260,16 @@ export function installPerf() {
       if (!el.dataset.whSeen) { el.dataset.whSeen = "1"; markLive(el); }
     }
   };
+  const onClose = (app) => {
+    const el = app?.element?.[0] ?? app?.element;
+    if (_live && (_live === el || !_live.isConnected)) _live = null;
+    if (_dragWin && (_dragWin === el || !_dragWin.isConnected)) {
+      if (typeof _cancelActiveGpuDrag === "function") _cancelActiveGpuDrag();
+      else endDrag();
+    }
+  };
   Hooks.on("renderApplicationV2", onRender);
   Hooks.on("renderApplication", onRender);
+  Hooks.on("closeApplicationV2", onClose);
+  Hooks.on("closeApplication", onClose);
 }

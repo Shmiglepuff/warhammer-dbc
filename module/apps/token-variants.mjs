@@ -1,4 +1,5 @@
 import { WhDialog as Dialog } from "../helpers/dialog.mjs";
+import { esc } from "../helpers/html.mjs";
 // ─────────────────────────────────────────────────────────────────────────────
 //  ВАРИАНТЫ ТОКЕНА — «в шлеме / без шлема» и прочие облики.
 //
@@ -51,10 +52,10 @@ export function showVariantPalette(tokenDoc) {
   }
 
   const cards = list.map(v => `
-    <button type="button" class="tv-card ${v.img === cur ? "on" : ""}" data-img="${v.img}"
-            data-tooltip="${v.label || ""}">
-      <img src="${v.img}"/>
-      <span class="tv-card-lbl">${v.label || "Без названия"}</span>
+    <button type="button" class="tv-card ${v.img === cur ? "on" : ""}" data-img="${esc(v.img)}"
+            data-tooltip="${esc(v.label || "")}">
+      <img src="${esc(v.img)}"/>
+      <span class="tv-card-lbl">${esc(v.label || "Без названия")}</span>
     </button>`).join("");
 
   const dlg = new Dialog({
@@ -88,13 +89,16 @@ export function showVariantManager(actor) {
 
   const draw = () => {
     const list = tokenVariants(actor);
-    const rows = list.length ? list.map((v, i) => `
+    const rows = list.length ? list.map((v, i) => {
+      const base = String(v.img || "").split("/").pop() || "";
+      return `
       <div class="tvm-row" data-idx="${i}">
-        <img src="${v.img}"/>
-        <input type="text" class="tvm-label" value="${v.label || ""}" placeholder="Название облика"/>
-        <span class="tvm-path" data-tooltip="${v.img}">${v.img.split("/").pop()}</span>
+        <img src="${esc(v.img)}"/>
+        <input type="text" class="tvm-label" value="${esc(v.label || "")}" placeholder="Название облика"/>
+        <span class="tvm-path" data-tooltip="${esc(v.img)}">${esc(base)}</span>
         <button type="button" class="tvm-del" data-tooltip="Убрать из набора">✕</button>
-      </div>`).join("") : `<div class="tvm-empty">Набор пуст. Добавьте картинки токенов.</div>`;
+      </div>`;
+    }).join("") : `<div class="tvm-empty">Набор пуст. Добавьте картинки токенов.</div>`;
 
     return `<div class="wh-token-variants-mgr">
       <div class="tvm-hint">Игроки увидят эти облики в меню своего токена и смогут
@@ -129,7 +133,12 @@ function wireManager(html, actor, dlg, draw) {
   };
   const newId = () => foundry.utils.randomID(8);
   // Имя файла без расширения — сносная подпись по умолчанию.
-  const labelFromPath = (p) => decodeURIComponent(p.split("/").pop() || "").replace(/\.[^.]+$/, "");
+  const labelFromPath = (p) => {
+    const raw = String(p || "").split("/").pop() || "";
+    let decoded = raw;
+    try { decoded = decodeURIComponent(raw); } catch { decoded = raw; }
+    return decoded.replace(/\.[^.]+$/, "");
+  };
 
   html.find(".tvm-del").click(async ev => {
     const i = Number(ev.currentTarget.closest(".tvm-row").dataset.idx);
@@ -158,11 +167,12 @@ function wireManager(html, actor, dlg, draw) {
   });
 
   html.find(".tvm-add-folder").click(() => {
-    new (FP())({
+    const picker = new (FP())({
       type: "folder",
-      callback: async (path) => {
+      callback: async (path, fp) => {
+        const source = fp?.activeSource || picker?.activeSource || "data";
         let res;
-        try { res = await FP().browse("data", path); }
+        try { res = await FP().browse(source, path); }
         catch (e) { return ui.notifications.error("Не удалось прочитать папку: " + e.message); }
         const imgs = (res?.files || []).filter(f => /\.(webp|png|jpe?g|gif|svg|avif)$/i.test(f));
         if (!imgs.length) return ui.notifications.warn("В папке нет картинок.");

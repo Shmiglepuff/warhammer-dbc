@@ -1,4 +1,5 @@
 // module/sheets/ship/officers-drop.mjs — офицерский ростер, drag-and-drop посадка и резолв характеристик офицеров.
+import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 
 /**
  * Найти характеристику подходящего офицера по регулярному выражению должности.
@@ -39,8 +40,7 @@ export const ShipOfficersMixin = {
     if (this.actor.isOwner) { await this.actor.update({ "system.officers": officers }); return true; }
     const gm = game.users.activeGM;
     if (!gm) { ui.notifications.warn("Нужен активный ГМ, чтобы занять должность на чужом корабле."); return false; }
-    game.socket.emit("system.warhammer-dbc", { action: "shipOfficers", shipUuid: this.actor.uuid, officers, userId: game.user.id });
-    return true;
+    return sendGmRequest("shipOfficers", { shipUuid: this.actor.uuid, officers });
   },
 
   async _onDropActor(event, data) {

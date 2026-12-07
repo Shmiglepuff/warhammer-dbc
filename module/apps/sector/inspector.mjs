@@ -258,16 +258,16 @@ function inspShip(f, ctx) {
   const where = f.inWarp ? "В Имматериуме" : ctx.byId[f.sys]?.name || "—";
   const bodyName = f.body && ctx.byId[f.sys] ? ctx.byId[f.sys].actor.items.get(f.body)?.name : "";
   const navI = shipNavigator(a), nav = navI ? navSkill(navI.actor) : null;
-  const sup = Number(sys.supplies?.value) || 0, supMax = Number(sys.derived?.supplies?.max) || 6;
+  const sup = Number(sys.supplies?.value) || 0, supMax = Number(sys.derived?.supplies?.max) || Number(sys.supplies?.max) || 6;
   const plan = (D.plan?.ship === f.id ? D.plan : null) || (ctx.A.plan?.ship === f.id ? ctx.A.plan : null);
   const shared = !!plan && plan === ctx.A.plan;
   const KIND = { stable: "Стабильный", unstable: "Нестабильный", perilous: "Гибельный", uncharted: "Неизведанный" };
   const sysNode = f.sys ? ctx.byId[f.sys] : null;
   const inProt = !!sysNode?.prot && !f.inWarp && (isGM || f.canMove);
-  const hullV = Number(sys.hullIntegrity?.value) || 0, hullM = Number(sys.hullIntegrity?.max) || 0;
+  const hullV = Number(sys.hullIntegrity?.value) || 0, hullM = Number(sys.derived?.hullIntegrityMax) || Number(sys.hullIntegrity?.max) || 0;
   const protDockHtml = inProt ? ixSec("Снабжение Протектората", `
     <div class="sx-btns">
-      <button type="button" data-act="ship-resupply-map" data-tooltip="Пополнить запасы из складов Протектората (Провизия)"><i class="fa-solid fa-boxes-packing"></i>Припасы (${sup}/12)</button>
+      <button type="button" data-act="ship-resupply-map" data-tooltip="Пополнить запасы из складов Протектората (Провизия)"><i class="fa-solid fa-boxes-packing"></i>Припасы (${sup}/${supMax})</button>
       ${hullM > hullV ? `<button type="button" data-act="ship-repair-map" data-tooltip="Ремонт корпуса из складов Протектората (Пласталь и Техника)"><i class="fa-solid fa-wrench"></i>Ремонт (${hullV}/${hullM})</button>` : ""}
     </div>`) : "";
   const tabShip = `

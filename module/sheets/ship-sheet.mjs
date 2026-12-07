@@ -54,26 +54,22 @@ export class WarhammerShipSheet extends WhActorSheetBase {
     if (!this.isEditable) return;
 
     bindOfficerEditListeners(this, html);
-
-    // Авто-удаление израсходованных грузов (количество 0) — например потраченных
-    // боеголовок/систем наведения. Торпеды-сборки не трогаем (это переиспользуемый профиль).
-    const spent = this.actor.items
-      .filter(i => i.type === "cargo" && (Number(i.system.quantity) || 0) <= 0)
-      .map(i => i.id);
-    if (spent.length) { this.actor.deleteEmbeddedDocuments("Item", spent); return; }
-
-    // У торпедных аппаратов урона нет (он от боеголовки) — чистим устаревшее значение.
-    const badTorp = this.actor.items
-      .filter(i => i.type === "component" && i.system.weapon?.wType === "torpedo" && (i.system.weapon?.damage || "") !== "")
-      .map(i => ({ _id: i.id, "system.weapon.damage": "" }));
-    if (badTorp.length) { this.actor.updateEmbeddedDocuments("Item", badTorp); return; }
-
     bindShipyardListeners(this, html);
     bindCrewCargoDefileListeners(this, html);
     bindCombatActionsListeners(this, html);
     bindWeaponsFireListeners(this, html);
     bindHangarListeners(this, html);
   }
+}
+
+// У торпедных аппаратов урона нет (он задаётся боеголовкой) — чистим поле при создании/правке.
+if (typeof globalThis.Hooks?.on === "function") {
+  globalThis.Hooks.on("preCreateItem", (item, data) => {
+    if ((data?.type || item?.type) !== "component") return;
+    if (data?.system?.weapon?.wType === "torpedo" && (data?.system?.weapon?.damage || "") !== "") {
+      item.updateSource({ "system.weapon.damage": "" });
+    }
+  });
 }
 
 Object.assign(

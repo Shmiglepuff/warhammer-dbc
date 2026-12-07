@@ -6,6 +6,7 @@ import { WarhammerItemSheet } from "../../item-sheet.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { chatMode, applyChatMode } from "../../../helpers/utils.mjs";
 import { clampMenuPosition, buildItemChatHtml } from "../qol-helpers.mjs";
+import { openContextMenu } from "../../v2/dom-compat.mjs";
 
 export { clampMenuPosition, buildItemChatHtml };
 
@@ -45,49 +46,43 @@ export function bindItems(html) {
   // ── Контекстное меню предметов (с защитой от выхода за край, отправкой в чат и подтверждением удаления) ──
   html.find(".item-row").on("contextmenu", ev => {
     ev.preventDefault(); ev.stopPropagation();
-    $(".wh-context-menu").remove();
-    $(document).off("click.wh-ctx keydown.wh-ctx");
-    const itemId = $(ev.currentTarget).data("item-id");
+    const itemId = ev.currentTarget.dataset.itemId;
     const item   = this.actor.items.get(itemId);
     if (!item) return;
-    const menu = $(`
-      <div class="wh-context-menu" role="menu">
+    const ctx = openContextMenu({
+      html: `<div class="wh-context-menu" role="menu">
         <div class="wh-ctx-head" title="${esc(item.name)}">${esc(item.name)}</div>
         <div class="wh-ctx-item wh-ctx-edit" role="menuitem"><i class="fa-solid fa-pen-to-square"></i><span>Редактировать</span></div>
         <div class="wh-ctx-item wh-ctx-chat" role="menuitem"><i class="fa-solid fa-comment-dots"></i><span>Отправить в чат</span></div>
         <div class="wh-ctx-item wh-ctx-dup" role="menuitem"><i class="fa-solid fa-copy"></i><span>Дублировать</span></div>
         <div class="wh-ctx-sep"></div>
         <div class="wh-ctx-item wh-ctx-delete" role="menuitem" title="Shift+клик — удалить без подтверждения"><i class="fa-solid fa-trash"></i><span>Удалить</span></div>
-      </div>
-    `).css({ top: ev.clientY + "px", left: ev.clientX + "px", position: "fixed" });
-    $("body").append(menu);
-    const rect = menu[0].getBoundingClientRect();
-    const pos = clampMenuPosition(ev.clientX, ev.clientY, rect.width || 200, rect.height || 160, window.innerWidth, window.innerHeight);
-    menu.css({ left: `${pos.left}px`, top: `${pos.top}px` });
+      </div>`,
+      x: ev.clientX,
+      y: ev.clientY,
+      delay: 30,
+      escape: true,
+      clamp: rect => clampMenuPosition(ev.clientX, ev.clientY, rect.width || 200, rect.height || 160, window.innerWidth, window.innerHeight)
+    });
+    if (!ctx) return;
 
-    const closeMenu = () => { menu.remove(); $(document).off("click.wh-ctx keydown.wh-ctx"); };
-    setTimeout(() => {
-      $(document).one("click.wh-ctx", closeMenu);
-      $(document).on("keydown.wh-ctx", ke => { if (ke.key === "Escape") closeMenu(); });
-    }, 30);
-
-    menu.find(".wh-ctx-edit").on("click", ev2 => {
-      ev2.stopPropagation(); closeMenu();
+    ctx.menu.querySelector(".wh-ctx-edit")?.addEventListener("click", ev2 => {
+      ev2.stopPropagation(); ctx.close();
       const sheet = item.sheet;
       if (sheet) { sheet.render(true); }
       else { new WarhammerItemSheet(item).render(true); }
     });
 
-    menu.find(".wh-ctx-chat").on("click", async ev2 => {
-      ev2.stopPropagation(); closeMenu();
+    ctx.menu.querySelector(".wh-ctx-chat")?.addEventListener("click", async ev2 => {
+      ev2.stopPropagation(); ctx.close();
       await ChatMessage.create(applyChatMode({
         speaker: ChatMessage.getSpeaker({ actor: this.actor }),
         content: buildItemChatHtml(item)
       }, chatMode()));
     });
 
-    menu.find(".wh-ctx-dup").on("click", async ev2 => {
-      ev2.stopPropagation(); closeMenu();
+    ctx.menu.querySelector(".wh-ctx-dup")?.addEventListener("click", async ev2 => {
+      ev2.stopPropagation(); ctx.close();
       const raw = item.toObject();
       delete raw._id;
       raw.name = `${item.name} (копия)`;
@@ -99,8 +94,8 @@ export function bindItems(html) {
       ui.notifications.info(`Создана копия: ${raw.name}`);
     });
 
-    menu.find(".wh-ctx-delete").on("click", async ev2 => {
-      ev2.stopPropagation(); closeMenu();
+    ctx.menu.querySelector(".wh-ctx-delete")?.addEventListener("click", async ev2 => {
+      ev2.stopPropagation(); ctx.close();
       if (ev2.shiftKey) { await item.delete(); return; }
       const ok = await foundry.applications.api.DialogV2.confirm({
         window: { title: "Удаление предмета", icon: "fa-solid fa-trash" },
@@ -114,8 +109,8 @@ export function bindItems(html) {
   });
 
   html.find(".shield-row").on("dblclick", ev => {
-    if ($(ev.target).closest("button").length) return;
-    const itemId = $(ev.currentTarget).data("item-id");
+    if (ev.target.closest("button")) return;
+    const itemId = ev.currentTarget.dataset.itemId;
     const item   = this.actor.items.get(itemId);
     if (item) item.sheet.render(true);
   });

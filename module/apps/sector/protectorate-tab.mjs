@@ -2,7 +2,7 @@
 //  КАРТОГРАФ СЕКТОРА — вкладка «Протекторат» и ленивая загрузка v2-консоли.
 // ════════════════════════════════════════════════════════════════════════
 
-import { StarSystemsOverview } from "../systems-overview.mjs";
+import { StarSystemsOverview, canManageProtectorate } from "../systems-overview.mjs";
 import { captureScroll } from "../../helpers/scroll-keeper.mjs";
 import { D, CB, setOpenFlag } from "./state-storage.mjs";
 
@@ -68,8 +68,7 @@ export async function handleProtSubmit(form) {
 /** Контекстное меню планеты Протектората (`[data-pactor]`). */
 export function handleProtContextMenu(ev, pl) {
   ev.preventDefault();
-  const data = overview().getData();
-  if (data.canManage) overview()._planetMenu(ev, pl.dataset.pactor, pl.dataset.pitem);
+  if (canManageProtectorate()) overview()._planetMenu(ev, pl.dataset.pactor, pl.dataset.pitem, () => CB.refresh());
 }
 
 /** Снабжение или ремонт корабля у системы Протектората с карты. */

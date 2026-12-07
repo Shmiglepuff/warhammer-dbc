@@ -19,6 +19,9 @@
 import { syncTerminalCasing } from "../../ui/cogitator-terminal.mjs";
 import { ensureItemPartTemplate, ensureActorTabTemplate } from "../../helpers/template-loader.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { wrapLegacyDom } from "./dom-compat.mjs";
+
+export { wrapLegacyDom };
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
@@ -80,7 +83,7 @@ const pickOf = (arr, seed) => arr[seed % arr.length];
  * Окну нужны классы `wh-cog` (+ `wh-holo` для компонентов).
  */
 export function decorateCogFrame(el, litany = randomLitany(), seed = Math.floor(Math.random() * 1e5)) {
-  if (!el || el.querySelector(":scope > .whc-casing")) return;
+  if (!el || typeof document === "undefined" || el.querySelector(":scope > .whc-casing")) return;
   const casing = document.createElement("div");
   casing.className = "whc-casing wh-gi-skip";
   casing.innerHTML = `
@@ -119,17 +122,39 @@ export function LegacySheetMixin(Base) {
           if (!ok) return;
           const { syncActorFromLibraries } = await import("../../seed/world-sync.mjs");
           await syncActorFromLibraries(this.document, { notify: true });
+        },
+        toggleLockSync: async function () {
+          const doc = this.document;
+          if (!doc || !this.isEditable) return;
+          if (doc.documentName !== "Actor" && doc.documentName !== "Item") return;
+          if (!game.user?.isGM && !doc.isOwner) return;
+          const locked = Boolean(doc.getFlag?.("warhammer-dbc", "lockSync"));
+          if (locked) await doc.unsetFlag("warhammer-dbc", "lockSync");
+          else await doc.setFlag("warhammer-dbc", "lockSync", true);
+          ui.notifications?.info(locked
+            ? `«${doc.name}»: защита от авто-синхронизации снята.`
+            : `«${doc.name}»: защищено от синхронизации с библиотеками.`);
+          this._syncLockSyncChrome?.();
         }
       }
     };
 
     _getHeaderControls() {
       const controls = super._getHeaderControls ? [...super._getHeaderControls()] : [];
-      if (this.document?.documentName === "Actor" && this.isEditable) {
+      const doc = this.document;
+      if (doc?.documentName === "Actor" && this.isEditable) {
         controls.push({
           icon: "fa-solid fa-rotate",
           label: "Обновить из библиотек",
           action: "syncFromLibraries"
+        });
+      }
+      if ((doc?.documentName === "Actor" || doc?.documentName === "Item") && this.isEditable && (game.user?.isGM || doc.isOwner)) {
+        const locked = Boolean(doc.getFlag?.("warhammer-dbc", "lockSync"));
+        controls.push({
+          icon: locked ? "fa-solid fa-lock" : "fa-solid fa-lock-open",
+          label: locked ? "Защищено от синхронизации" : "Защитить от авто-синхронизации",
+          action: "toggleLockSync"
         });
       }
       return controls;
@@ -294,11 +319,11 @@ export function LegacySheetMixin(Base) {
 
     /** Базовые V1-обработчики: первичная настройка и правка картинки. */
     activateListeners(html) {
+      if (!this.isEditable || typeof html?.find !== "function") return;
       html.find(".setup-manual-start").on("click", async ev => {
         ev.preventDefault();
         await this.document.setFlag("warhammer-dbc", "setupDone", true);
       });
-      if (!this.isEditable) return;
       html.find("img[data-edit]").each((_, img) => {
         if (img.dataset.action) return;          // уже обработано V2 (data-action="editImage")
         img.addEventListener("click", ev => this._legacyEditImage(ev, img));
@@ -330,7 +355,8 @@ export function LegacySheetMixin(Base) {
       const part = this.element.querySelector('[data-application-part="sheet"]') ?? this.element;
       this._decorateFrame();
       this._activateLegacyTabs(part);
-      this.activateListeners($(part));
+      const wrapped = wrapLegacyDom(part);
+      this.activateListeners(wrapped);
     }
 
     // ── Вкладки V1 ──────────────────────────────────────────────────────────
@@ -366,11 +392,13 @@ export function LegacySheetMixin(Base) {
             if (typeof this._hydrateLazyTab === "function") this._hydrateLazyTab(lazyPane, tab);
             else this.render({ force: true });
           }
-          this.element.setAttribute(`data-tab-${String(group).toLowerCase().replace(/[^a-z0-9-]/g, "")}`, tab);
+          if (tab) {
+            this.element.setAttribute(`data-tab-${String(group).toLowerCase().replace(/[^a-z0-9-]/g, "")}`, tab);
+          }
           if (group === "primary") {
             syncTerminalCasing(this.element, {
               actor: this.document || null,
-              activeTab: tab,
+              activeTab: tab || "",
               onXpClick: () => this.activateLegacyTab("advance")
             });
           }
@@ -392,9 +420,50 @@ export function LegacySheetMixin(Base) {
     }
 
     // ── Корпус когитатора ───────────────────────────────────────────────────
+    /** Кнопка защиты от авто-синхронизации (flags.warhammer-dbc.lockSync) в шапке окна. */
+    _syncLockSyncChrome() {
+      const el = this.element;
+      if (!el || typeof el.querySelector !== "function" || typeof document === "undefined") return;
+      const header = el.querySelector(":scope > .window-header");
+      if (!header) return;
+      const doc = this.document;
+      const canLock = (doc?.documentName === "Actor" || doc?.documentName === "Item")
+        && this.isEditable && (game.user?.isGM || doc.isOwner);
+      const existing = header.querySelector(":scope > .wh-lock-sync-btn");
+      if (!canLock) { existing?.remove(); return; }
+      const locked = Boolean(doc.getFlag?.("warhammer-dbc", "lockSync"));
+      const label = locked ? "Защищено от синхронизации" : "Защитить от авто-синхронизации";
+      const iconCls = locked ? "fa-solid fa-lock" : "fa-solid fa-lock-open";
+      let btn = existing;
+      if (!btn) {
+        btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "header-control icon wh-lock-sync-btn";
+        btn.dataset.action = "toggleLockSync";
+        const firstCtrl = header.querySelector(":scope > .header-control");
+        if (firstCtrl) firstCtrl.before(btn);
+        else header.appendChild(btn);
+      }
+      btn.className = `header-control icon wh-lock-sync-btn ${iconCls}${locked ? " is-locked" : ""}`;
+      btn.setAttribute("data-tooltip", label);
+      btn.setAttribute("aria-label", label);
+      btn.setAttribute("aria-pressed", locked ? "true" : "false");
+      btn.style.color = locked ? "var(--cog-amber, #f5b942)" : "";
+
+      // Синхронизируем пункт в выпадающем меню шапки, если оно уже отрендерено.
+      const menuBtn = el.querySelector('.controls-dropdown [data-action="toggleLockSync"]');
+      if (menuBtn) {
+        const ico = menuBtn.querySelector("i");
+        if (ico) ico.className = iconCls;
+        const lbl = menuBtn.querySelector(".control-label");
+        if (lbl) lbl.textContent = label;
+      }
+    }
+
     /** Латунная шапка: заклёпки, табличка, печать чистоты, строка состояния терминала и литания внизу. */
     _decorateFrame() {
       decorateCogFrame(this.element, this._litany, this._cantSeed);
+      this._syncLockSyncChrome();
       syncTerminalCasing(this.element, {
         actor: this.document || null,
         activeTab: this._legacyTabs?.primary || "",

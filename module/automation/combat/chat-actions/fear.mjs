@@ -13,6 +13,7 @@ import {
   evaluateDice,
   postChatCard
 } from "../../core/utils.mjs";
+import { getCommandModifiers } from "../../../combat/command.mjs";
 import { evaluateFatiguePenalty } from "../reaction-tracker.mjs";
 import { evalD100Test } from "../turn-automation.mjs";
 import { degWord, failWord, unnaturalForChar, critFailThreshold } from "./card-parser.mjs";
@@ -61,23 +62,55 @@ export async function resolveFearTest(actor, {
 } = {}) {
   const ratingNum = clamp(Number(fearRating) || 1, 1, 4);
   const rDef = FEAR_RATINGS[ratingNum] || FEAR_RATINGS[1];
-  const important = isImportant !== null ? Boolean(isImportant) : Boolean(actor?.hasPlayerOwner);
+  const sys = actor?.system || {};
+  const infamy = Number(sys.characteristics?.inf?.total ?? sys.characteristics?.inf?.value ?? 0) || 0;
+  const important = isImportant !== null
+    ? Boolean(isImportant)
+    : Boolean(
+      actor?.hasPlayerOwner
+      || (!sys.minorNpc && (actor?.type === "demonPrince" || infamy >= 20))
+    );
 
-  const wp = Number(actor?.system?.characteristics?.wp?.total ?? actor?.system?.characteristics?.wp?.value ?? 0) || 0;
-  const infamy = Number(actor?.system?.characteristics?.inf?.total ?? actor?.system?.characteristics?.inf?.value ?? 0) || 0;
-  const myFear = Number(actor?.system?.fearRating) || 0;
+  const rawWp = Number(sys.characteristics?.wp?.total ?? sys.characteristics?.wp?.value ?? 0) || 0;
+  const myFear = Number(sys.fearRating) || 0;
 
-  const isFrenzied = Boolean(getAutoFlag(actor, "frenzied")) || Boolean(actor?.system?.conditions?.frenzied);
-  const fearImmune = hasItemBySlugOrPattern(actor, {
+  let cmdMods = null;
+  try {
+    if (actor && globalThis.game?.settings) {
+      cmdMods = getCommandModifiers(actor, { kind: "morale" });
+    }
+  } catch {
+    cmdMods = null;
+  }
+
+  const wp = (cmdMods?.presence?.willpower && Number(cmdMods.presence.commanderW) > rawWp)
+    ? Number(cmdMods.presence.commanderW)
+    : rawWp;
+  const cmdBonus = Number(cmdMods?.moraleBonus) || 0;
+
+  const isFrenzied = Boolean(getAutoFlag(actor, "frenzied")) || Boolean(sys.conditions?.frenzied);
+  const paFearless = Boolean(sys.powerArmour?.fearless);
+  const diseaseFearless = Boolean(sys.expandedDiseaseMods?.fearless);
+  const sysImmuneFear = Boolean(sys.immuneFear);
+  const traitImmuneFear = hasItemBySlugOrPattern(actor, {
     pattern: /^(?:From Beyond|Stuff of Nightmares|Дары Цегораха|The Reborn|Fearless|Бесстрашн|Существо из Кошмаров|Из-За Грани)/i,
     types: ["trait", "talent", "ability"]
-  }) || isFrenzied;
+  });
 
   let autoPass = false;
   let autoPassReason = "";
-  if (fearImmune) {
+  if (isFrenzied) {
     autoPass = true;
-    autoPassReason = isFrenzied ? "Иммунитет к Страху (Ярость / Frenzy)" : "Иммунитет к Страху (черта/талант)";
+    autoPassReason = "Иммунитет к Страху (Ярость / Frenzy)";
+  } else if (paFearless) {
+    autoPass = true;
+    autoPassReason = "Иммунитет к Страху (Силовая броня / Бесстрашие)";
+  } else if (diseaseFearless || sysImmuneFear || traitImmuneFear) {
+    autoPass = true;
+    autoPassReason = "Иммунитет к Страху (черта/талант/эффект)";
+  } else if (cmdMods?.moraleAutoPass) {
+    autoPass = true;
+    autoPassReason = "Командование: В Самое Пекло (авто-успех Морали)";
   } else if (myFear >= ratingNum) {
     autoPass = true;
     autoPassReason = `Собственный рейтинг Страха (${myFear} ≥ ${ratingNum})`;
@@ -88,16 +121,22 @@ export async function resolveFearTest(actor, {
 
   const fat = evaluateFatiguePenalty(actor, "wp");
   const ratingMod = important ? rDef.important : rDef.normal;
-  const threshold = wp + ratingMod + (Number(extraMod) || 0) + fat.penalty;
+  const threshold = wp + ratingMod + (Number(extraMod) || 0) + cmdBonus + fat.penalty;
 
-  const dice = await evaluateDice("1d100", { rollFn });
-  const test = evalD100Test(dice.total, threshold, {
-    unnatural: unnaturalForChar(actor, "wp"),
-    critFailAt: critFailThreshold(actor, "wp")
-  });
-  const success = autoPass || test.success;
-  const dof = success ? 0 : test.deg;
-  const rolls = [dice.roll].filter(Boolean);
+  // При autoPass НЕ бросаем фантомный 1d100 (избегаем ложных 3D-кубов и лишних бросков).
+  let dice = null;
+  let test = null;
+  const rolls = [];
+  if (!autoPass) {
+    dice = await evaluateDice("1d100", { rollFn });
+    test = evalD100Test(dice.total, threshold, {
+      unnatural: unnaturalForChar(actor, "wp"),
+      critFailAt: critFailThreshold(actor, "wp")
+    });
+    if (dice.roll) rolls.push(dice.roll);
+  }
+  const success = autoPass || Boolean(test?.success);
+  const dof = success ? 0 : (test?.deg || 0);
 
   let shockRoll = null;
   let shockTotal = null;
@@ -119,10 +158,10 @@ export async function resolveFearTest(actor, {
 
   if (!silent && actor) {
     const lines = [
-      `Источник: <b>${esc(sourceName)}</b> (${esc(rDef.label)}) · Порог WP: <b>${esc(threshold)}</b>`,
+      `Источник: <b>${esc(sourceName)}</b> (${esc(rDef.label)}) · Порог WP: <b>${esc(threshold)}</b>${cmdBonus ? ` (Командование ${esc(formatSigned(cmdBonus))})` : ""}`,
       autoPass
         ? `<span class="roll-success">Автоматический успех — ${esc(autoPassReason)}</span>`
-        : `Бросок 1d100: <b>${esc(dice.total)}</b> — ${success
+        : `Бросок 1d100: <b>${esc(dice?.total)}</b> — ${success
           ? `<span class="roll-success">Выдержал Страх (${esc(test.deg)} ${esc(degWord(test.deg))})</span>`
           : `<span class="roll-failure">Провал Страха (${esc(dof)} ${esc(failWord(dof))})</span>`}`
     ];
@@ -145,7 +184,7 @@ export async function resolveFearTest(actor, {
     autoPass,
     autoPassReason,
     success,
-    roll: dice.total,
+    roll: dice ? dice.total : null,
     threshold,
     dof,
     shockRoll,

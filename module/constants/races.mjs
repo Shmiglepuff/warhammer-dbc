@@ -127,7 +127,7 @@ export const RACES = {
     skills: "Acrobatics+10, Athletics, Awareness, Common Lore (Druchii), Common Lore (любые 2), Dodge, Deceive, Inquiry, Linguistics (LamEldannar Druchii), Linguistics (Low Gothic), Stealth, Survival, Scrutiny, Scholastic Lore (любое 1), Intimidate",
     talents: ["Catfall, Decadence, Heightened Senses (любые 3), Light Sleeper, Resistance (Poisons), Jaded, Melee Training (любые 3), Weapon Training (любые 4)"],
     gear: "5 элементов Снаряжения и Инструментов до R1; стрелковое оружие до R1; Hekatarii Blade; Xenomesh Armour (Good.Q) или Kabalite Armour, или Wychsuit",
-    archetypes: ["freeShooter", "assassin", "forsaken", "duelist", "pitFighter", "alchemist", "kabalite"],
+    archetypes: ["drFreebooter", "drAssassin", "drOutcast", "drDuelist", "drPitFighter", "drAlchemist", "drKabalite"],
     archExclude: ["drCourtier"],   // Придворный — только Истиннорождённым
     desc: "Тёмные аэльдари Комморры (Недорождённые); питаются чужой болью, копят Очки Боли. Субрасы: Истиннорождённый, Мандрагора, Развалина." },
   ynnari:    { label: "Иннари",     subraces: [],
@@ -166,7 +166,8 @@ export const RACES = {
     fateRoll: "1d10: 1-3 → 1, 4-6 → 2, 7-9 → 3, 10 → 4",
     traits: [
       { name: "Дары Цегораха / Базовые Черты Арлекина",
-        benefit: "From Beyond. Natural Weapons (A.b, Кулаки; Proven 3, Extreme 8). Nimble (+10). Soul-Bound (Цегорах, защита Чёрной Библиотеки). Unnatural WS (+4), Unnatural BS (+4), Unnatural W (+4), Unnatural Init (+6; при равной инициативе ходит первым), Unnatural A (8/+4), Unnatural P (8/+4), Unnatural Senses (A.b×5). Сохраняет трейты прошлых архетипов. Автопроходит любые тесты против Страха (даже сверхъестественного). Теряет штрафы Illiengau (Эльдар) и Dorchacarrec (Друкхари), но сохраняет бонусы. Им труднее манипулировать; угрозы расе/камням душ/поглощению Хаосом не действуют — душа всегда возвращается к Цегораху.", effects: {} },
+        benefit: "From Beyond. Natural Weapons (A.b, Кулаки; Proven 3, Extreme 8). Nimble (+10). Soul-Bound (Цегорах, защита Чёрной Библиотеки). Unnatural WS (+4), Unnatural BS (+4), Unnatural W (+4), Unnatural Init (+6; при равной инициативе ходит первым), Unnatural A (8/+4), Unnatural P (8/+4), Unnatural Senses (A.b×5). Сохраняет трейты прошлых архетипов. Автопроходит любые тесты против Страха (даже сверхъестественного). Теряет штрафы Illiengau (Эльдар) и Dorchacarrec (Друкхари), но сохраняет бонусы. Им труднее манипулировать; угрозы расе/камням душ/поглощению Хаосом не действуют — душа всегда возвращается к Цегораху.",
+        effects: { charBonuses: [{ stat: "ws", value: 4 }, { stat: "bs", value: 4 }, { stat: "wp", value: 4 }, { stat: "ag", value: 4 }, { stat: "per", value: 4 }], initMod: 6 } },
       { name: "Acrobatic Mastery / Акробатическое Мастерство",
         benefit: "Полудвижение SPD×2, Полное SPD×4, Натиск SPD×8, Бег SPD×14 (со Sprint — удвоение самого Бега, SPD×28). +2 Реакции. Неограниченное число атак и контратак за ход (пока есть ОД/Реакции). Trade(Dancer)(A) вместо BS для метательного (вкл. гранаты) и вместо WS для Финтов/Давления. +Unnatural A успехов к успешным тестам Acrobatics, +2 успеха к проваленным. Перебрасывает Acrobatics/Stealth/Sleight of Hand. Может делать Быструю/Молниеносную атаку с каждой руки. Избирательные атаки: первые ½ A.b (▲) попаданий — в выбранную часть. Улучшенный уворот: тратя 2 Реакции — авто-успех уворота/парирования с A.b/WS.b успехами; накапливает успехи уворота. Эльдарские пистолеты получают Eldar Accurate/Eldar Precise. При экстрем. уроне может потратить до 5 Очков Судьбы, +4 за каждое. Синхронизация инициативы и обзора с союзниками-арлекинами в радиусе W/F м. Повторное прицеливание Свободным действием, пока атаки наносят непоглощённый урон; +2 Dmg (до +10) по той же цели после попадания.", effects: {} },
       { name: "Distorted Body / Искажённое Тело",
@@ -204,6 +205,7 @@ export const RACES = {
   sslyth: {
     label: "Сслиты", subraces: [],
     chars: { ws:30, bs:30, s:30, t:35, ag:30, int:25, per:30, wp:25, fel:20 },
+    size: 1,
     woundsMod: 15,
     bonusRolls: 2, bonusPoints: 10, charShift: 1,
     fateRoll: "1d10: 1-5 → 1, 6-10 → 2",
@@ -214,7 +216,7 @@ export const RACES = {
               "Heightened Senses (любые 2), Resistance (Poisons), Two Weapon Wielder (All), Unarmed Warrior"],
     gear: "4 элемента Снаряжения и Инструментов до R1; Splinter Rifle (Best.Q) или Shardcarabine (Good.Q); " +
           "3 Splinter Pistol; Monomolecular Blade; Kabalite Armour",
-    archetypes: ["freeShooter", "duelist", "assassin", "forsaken", "pitFighter"],
+    archetypes: ["drFreebooter", "drDuelist", "drAssassin", "drOutcast", "drPitFighter"],
     // «Ответвления», стр. 14: Вольный Стрелок, Дуэлянт, Убийца, Неприкаянный, Боец Ямы.
     archOnly: ["drFreebooter", "drDuelist", "drAssassin", "drOutcast", "drPitFighter"],
     traits: [
@@ -675,6 +677,7 @@ export const SUBRACE_DATA = {
     ]
   },
   wrack: {
+    archOnly: ["drAssassin", "drAlchemist", "drOutcast", "drPitFighter"],
     label: "Развалина", cost: 2000, parent: "drukhari",
     effect: "Гемаколит, хирургически перестроенный Гемункулами. +5 S/T. Таланты Ambidextrous, Bulging Biceps, Resistance (Cold, Heat, Poisons), Unarmed Warrior. Архетипы: Убийца, Алхимик, Неприкаянный, Боец Ямы. Элитный архетип Гемункул вдвое дешевле.",
     charMods: { s: 5, t: 5 },

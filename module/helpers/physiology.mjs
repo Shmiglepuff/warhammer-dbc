@@ -22,7 +22,7 @@ const ORGAN_LOSS = {
   haemastamen: { s: 1, t: 1 }
 };
 
-const ARMOR_POWER = new Set(["power"]);
+const ARMOR_POWER = new Set(["power", "terminator", "exosuit"]);
 
 /** Сводка физиологии актора. Дёшево: только чтение system и items. */
 export function physiology(actor) {
@@ -85,13 +85,15 @@ export function effectiveNimble(actor, phys = physiology(actor)) {
   let value = Math.max(0, base + (phys.astartes ? phys.delta.nimble : 0));
   let note = "";
   const worn = (actor.items ?? []).filter(i => i.type === "armor" && i.system?.equipped);
-  const power = worn.find(i => ARMOR_POWER.has(i.system.armorType));
+  const power = worn.find(i => i.system.armorType === "terminator" || i.system.armorType === "exosuit")
+    || worn.find(i => ARMOR_POWER.has(i.system.armorType));
   if (power) {
     const s = power.system;
+    const isTermOrExo = s.armorType === "terminator" || s.armorType === "exosuit";
     const isDragonScale = /Dragon\s*Scale|Драконья Чешуя/i.test(power.name);
     // Книга Трона Revised (стр. 201, 214): Броня Аурамита сохраняет Nimble (10) Кустодия без Чёрного Панциря (терминатор Аллари — нет).
-    const isAuramiteStd = (!!s.auramite || /Броня Аурамита|Auramite/i.test(power.name)) && s.apSecond?.kind !== "super";
-    const heavy = !isDragonScale && !isAuramiteStd && (s.apSecond?.kind === "super" || (Number(s.unS) || 0) > 0 || (Number(s.sizeMin) || 0) > 1);
+    const isAuramiteStd = (!!s.auramite || /Броня Аурамита|Auramite/i.test(power.name)) && !isTermOrExo && s.apSecond?.kind !== "super";
+    const heavy = !isDragonScale && !isAuramiteStd && (isTermOrExo || s.apSecond?.kind === "super" || (Number(s.unS) || 0) > 0 || (Number(s.sizeMin) || 0) > 1);
     if (isDragonScale) {
       note = "Драконья Чешуя сохраняет Nimble (стр. 233)";
     } else if (isAuramiteStd) {

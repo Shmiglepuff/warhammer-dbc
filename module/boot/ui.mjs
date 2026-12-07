@@ -111,7 +111,7 @@ Hooks.on("renderPlayerList", () => refreshSceneNexus());
 Hooks.on("updateUser", async (user, changes) => {
   try {
     const req = foundry.utils.getProperty(changes, "flags.warhammer-dbc.nexusReq");
-    if (req && game.user === game.users.activeGM) {
+    if (req && typeof req === "object" && game.user === game.users.activeGM) {
       await user.unsetFlag("warhammer-dbc", "nexusReq");   // очистить до выполнения (без циклов)
       await execSceneTeleport({ fromSceneId: req.fromSceneId, toSceneId: req.toSceneId, tokenIds: req.tokenIds }, user);
     }
@@ -187,7 +187,6 @@ Hooks.on("getSceneControlButtons", (controls) => {
     // «залипает» активной и повторный клик не вызывает onChange (окно не открыть).
     const CRAFT_ICON = "fa-solid fa-hammer";
     const COG_ICON = "fa-solid fa-terminal";
-    const TAROT_ICON = "fa-solid fa-wand-sparkles";
     const VEIL_ICON = "fa-solid fa-hand-sparkles";
     const NEXUS_ICON = "fa-solid fa-diagram-project";
     const triggerVeil = () => {
@@ -224,10 +223,6 @@ Hooks.on("getSceneControlButtons", (controls) => {
     };
     const triggerCog = () => {
       openCogitatorManager();
-      setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
-    };
-    const triggerTarot = () => {
-      openTarotReader();
       setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
     };
     if (Array.isArray(controls)) {

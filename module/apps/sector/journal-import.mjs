@@ -153,9 +153,10 @@ function prettyTitle(t) {
 }
 
 function parseWorldPage(html) {
-  const div = document.createElement("div");
-  div.innerHTML = String(html || "").replace(/<\/(p|h\d|li|div|tr)>/g, "</$1>\n").replace(/<br\s*\/?>/g, "\n");
-  const t = div.innerText;
+  const src = String(html || "").replace(/<\/(p|h\d|li|div|tr)>/gi, "</$1>\n").replace(/<br\s*\/?>/gi, "\n");
+  const doc = new DOMParser().parseFromString(src, "text/html");
+  doc.querySelectorAll("script, style").forEach(el => el.remove());
+  const t = doc.body?.textContent || "";
   const re = /(\d+)\.\s*([^\n]+?)\s*\n?\s*Тип:\s*([^\n]+?)\s*\n?\s*Население:\s*([^\n]+?)\s*\n?\s*Пояснение:\s*([\s\S]*?)(?=\n\s*\d+\.\s|\n\s*\(Примечание|$)/g;
   const out = [];
   let m;
@@ -221,10 +222,20 @@ export async function importJournal(journalId) {
   if (!groups.length) { ui.notifications.warn("В журнале не найдено записей миров."); return; }
   let sector = A.sectors[0];
   if (!sector) { sector = { id: rid(), name: sectorName, poly: blobPoly([W / 2, H / 2], 940, 545, hashStr(j.id), 26, 0.04), desc: "" }; A.sectors.push(sector); }
+  const polyXs = sector.poly.map(p => p[0]), polyYs = sector.poly.map(p => p[1]);
+  const minX = Math.min(...polyXs) + 40, maxX = Math.max(...polyXs) - 40;
+  const minY = Math.min(...polyYs) + 40, maxY = Math.max(...polyYs) - 40;
+  for (const g of groups) {
+    g.anchor = [
+      Math.max(minX, Math.min(maxX, g.anchor[0])),
+      Math.max(minY, Math.min(maxY, g.anchor[1]))
+    ];
+  }
   const sites = [...groups.map(g => g.anchor), ...A.subsectors.map(s => centroid(s.poly))];
   groups.forEach((g, gi) => {
     let cell = sector.poly.map(p => [...p]);
     sites.forEach((s, si) => { if (si !== gi) cell = clipHalf(cell, g.anchor, s); });
+    if (cell.length < 3) cell = sector.poly.map(p => [...p]);
     g.cell = cell.map(p => p.map(Math.round));
   });
   const root = game.folders.find(f => f.type === "Actor" && f.name === `Сектор ${sectorName}`)
@@ -268,11 +279,21 @@ export async function importJournal(journalId) {
       };
     });
     const created = await Actor.createDocuments(docs.map(d => d.data), { keepEmbeddedIds: true });
-    // Порядок возвращённых документов не гарантирован — сопоставляем по имени.
+    // Порядок возвращённых документов не гарантирован — сопоставляем через очередь на имя (поддерживает дубликаты).
+    const byName = new Map();
+    for (const d of docs) {
+      const list = byName.get(d.data.name) || [];
+      list.push(d);
+      byName.set(d.data.name, list);
+    }
+    const fallbackPt = centroid(g.cell);
     for (const a of created) {
-      const d = docs.find(x => x.data.name === a.name);
+      const d = byName.get(a.name)?.shift();
       if (!d) continue;
-      A.pos[a.id] = d.meta.pos;
+      const pos = Array.isArray(d.meta.pos) && Number.isFinite(d.meta.pos[0]) && Number.isFinite(d.meta.pos[1])
+        ? d.meta.pos
+        : fallbackPt;
+      A.pos[a.id] = pos;
       A.flags[a.id] = { journal: d.meta.page, key: d.meta.prof.key, lost: d.meta.prof.lost };
     }
     made += created.length;

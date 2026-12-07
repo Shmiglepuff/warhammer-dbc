@@ -5,6 +5,7 @@ import { openLibraryBrowser } from "../../apps/library-browser.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { KIND_LABELS } from "./constants.mjs";
+import { openContextMenu } from "../v2/dom-compat.mjs";
 
 const SHIPYARD_INDEX_FIELDS = [
   "system.kind", "system.power", "system.space", "system.sp", "system.hulls",
@@ -169,24 +170,25 @@ export function bindShipyardListeners(sheet, html) {
   // Правый клик по строке узла — контекстное меню (Редактировать / Удалить).
   html.find(".ship-comp-row, .cargo-row, .torpedo-row").on("contextmenu", ev => {
     ev.preventDefault(); ev.stopPropagation();
-    $(".wh-context-menu").remove();
-    const id   = $(ev.currentTarget).data("item-id");
+    const id   = ev.currentTarget.dataset.itemId;
     const item = sheet.actor.items.get(id);
     if (!item) return;
-    const menu = $(`
-      <div class="wh-context-menu">
+    const ctx = openContextMenu({
+      html: `<div class="wh-context-menu">
         <div class="wh-ctx-item wh-ctx-edit">Редактировать</div>
         <div class="wh-ctx-item wh-ctx-delete">Удалить</div>
-      </div>
-    `).css({ top: ev.clientY + "px", left: ev.clientX + "px", position: "fixed" });
-    $("body").append(menu);
-    setTimeout(() => { $(document).one("click.wh-ctx", () => menu.remove()); }, 50);
-    menu.find(".wh-ctx-edit").on("click", ev2 => {
-      ev2.stopPropagation(); menu.remove(); $(document).off("click.wh-ctx");
+      </div>`,
+      x: ev.clientX,
+      y: ev.clientY,
+      delay: 50
+    });
+    if (!ctx) return;
+    ctx.menu.querySelector(".wh-ctx-edit")?.addEventListener("click", ev2 => {
+      ev2.stopPropagation(); ctx.close();
       item.sheet.render(true);
     });
-    menu.find(".wh-ctx-delete").on("click", ev2 => {
-      ev2.stopPropagation(); menu.remove(); $(document).off("click.wh-ctx");
+    ctx.menu.querySelector(".wh-ctx-delete")?.addEventListener("click", ev2 => {
+      ev2.stopPropagation(); ctx.close();
       item.delete();
     });
   });

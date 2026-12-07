@@ -17,7 +17,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const sys = item.system || profile.sys;
   const {
     isThrown, isGrenade, isMelee, isPsyker,
-    profile: P, effDmgType, dmgSubtypeTag,
+    profile: P, effDmgType, dmgSubtypeTag, modFx,
     loadedAmmo, ammoSys, ammoDmgType, ammoSpecial,
     offNote, tfx, wProps, wp,
     effMagMax, effRofSemi, effRofFull, hasMag,
@@ -40,7 +40,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const corVal   = Number(actor.system?.corruption?.value ?? 0);
   const corNotes = (sys.corEffects || [])
     .filter(e => corVal >= (Number(e.cor) || 0))
-    .map(e => `<div class="roll-wprop-note">Порча ${e.cor}+: ${e.text}</div>`)
+    .map(e => `<div class="roll-wprop-note">Порча ${esc(e.cor)}+: ${esc(e.text)}</div>`)
     .join("");
 
   const hitLines = damageRolls.map((d, i) => {
@@ -52,11 +52,11 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       </div>` : "";
     const bonusStr = d.bonusNote
       ? `<span class="roll-bonus-dice">+${d.bonusNote} Меткое</span>` : "";
-    const talentBonusStr = talentBonusRolls.length
-      ? `<span class="roll-bonus-dice">${talentBonusRolls.map(r => `${esc(r.formula)}: +${r.total}`).join(", ")}</span>` : "";
+    const hitTalentRolls = Array.isArray(d.talentBonusRolls) ? d.talentBonusRolls : talentBonusRolls;
+    const talentBonusStr = hitTalentRolls.length
+      ? `<span class="roll-bonus-dice">${hitTalentRolls.map(r => `${esc(r.formula)}: +${r.total}`).join(", ")}</span>` : "";
     const dosSwapStr = d.dosSwapGain > 0
       ? `<span class="roll-bonus-dice" data-tooltip="Правило стр. 34: можно заменить 1 куб урона на Успехи (${deg}) → итого ${d.total + d.dosSwapGain}">замена на СУ: ${d.total + d.dosSwapGain}</span>` : "";
-    const deflStr = "";
     const deflLine = d.deflagrateNote ? `
       <div class="roll-wprop-note">Выгорание (${wp.deflagrateRating}): все в ${wp.deflagrateRating} м от цели, КРОМЕ неё, получают
         <b>${d.deflagrateNote}</b> X(Fr), Pen 0 (как от Взрыва). Если у цели в этой части тела AP &lt; 2 — она сама получает ${wp.deflagrateRating} непоглощаемого E.
@@ -70,7 +70,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       <span class="roll-hit-idx">Попадание ${i + 1}</span>
       <span class="roll-hit-dmg">${d.total}</span>
       <span class="roll-hit-loc">${loc}</span>
-      ${bonusStr || talentBonusStr || dosSwapStr || deflStr || msStr ? `<span class="roll-hit-extra">${bonusStr}${talentBonusStr}${dosSwapStr}${deflStr}${msStr}</span>` : ""}
+      ${bonusStr || talentBonusStr || dosSwapStr || msStr ? `<span class="roll-hit-extra">${bonusStr}${talentBonusStr}${dosSwapStr}${msStr}</span>` : ""}
     </div>${extStr}${deflLine}`;
   }).join("");
 
@@ -121,9 +121,9 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         ${modStr ? `<span class="roll-ammo-mods">(${modStr})</span>` : ""}
         ${hasMag ? `| Магазин: <b>${magCur}/${magMax}</b>` : ""}
         ${ammoSpent > 0 ? `<span class="roll-ammo-spent">(израсходовано: ${ammoSpent})</span>` : ""}
-        ${ammoSpecial ? `<div class="roll-ammo-special">${ammoSpecial}</div>` : ""}
+        ${ammoSpecial ? `<div class="roll-ammo-special">${esc(ammoSpecial)}</div>` : ""}
         ${(opts.ammoCondLabels || []).length
-          ? `<div class="roll-ammo-cond">Учтено: ${opts.ammoCondLabels.join("; ")}</div>` : ""}
+          ? `<div class="roll-ammo-cond">Учтено: ${opts.ammoCondLabels.map(esc).join("; ")}</div>` : ""}
       </div>
       ${ammoWarning}`;
   }
@@ -187,10 +187,10 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const targetLine        = targetDocs.length
     ? `<div class="roll-target-line"><i class="fa-solid fa-crosshairs"></i> Цель: ${targetDocs.map(t => `<b>${esc(t.name)}</b>`).join(", ")}</div>` : "";
 
-  // Подвид урона из строки профиля («1d10 I(Cr)», «2d10 E(El)»): влияет на броню
-  // при применении (Cr — без Мягкой и ½ шлема, El — без Проводящей; стр. 42).
-  const dmgSubtype = (P?.damageSubtype || sys.damageSubtype || "") || dmgSubtypeTag
-    || ((String(ammoDmgType || "")).match(/\((Cr|Fr|El|Fl|Ls|Tx)\)/i) || [])[1] || "";
+  // Подвид урона из строки профиля («1d10 I(Cr)», «2d10 E(El)») или пси-баффа оружия:
+  // влияет на броню при применении (Cr — без Мягкой и ½ шлема, El — без Проводящей; стр. 42).
+  const ammoSub = ((String(ammoDmgType || "")).match(/\((Cr|Fr|El|Fl|Ls|Tx|Ac)\)/i) || [])[1] || "";
+  const dmgSubtype = ammoSub || (modFx?.damageSubtype || "") || (P?.damageSubtype || sys.damageSubtype || "") || dmgSubtypeTag || "";
 
   // Доп. попадания по Орде (стр. 54): Blast(X) +X, Flame +1, Power Field +1,
   // Spray +Rng/5 (▼). Применяются, только если цель урона — Орда.
@@ -205,12 +205,12 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
     return `<button class="wh-apply-dmg-btn" type="button"
       data-damage="${d.total}"
       data-penetration="${pen}"
-      data-damage-type="${ammoDmgType || effDmgType}"
-      data-hit-location="${loc}"
-      data-vehicle-side="${opts.vehicleSide || ""}"
+      data-damage-type="${esc(ammoDmgType || effDmgType)}"
+      data-hit-location="${esc(loc)}"
+      data-vehicle-side="${esc(opts.vehicleSide || "")}"
       data-weapon-name="${esc(item.name)}"
       data-attacker="${esc(actor.name)}"
-      data-attacker-token="${attackerTokenUuid}"
+      data-attacker-token="${esc(attackerTokenUuid)}"
       data-felling="${wp.fellingRating}"
       data-primitive="${wp.primitive ? 1 : 0}"
       data-ignore-shield="${wp.ignoreShield ? 1 : 0}"
@@ -218,7 +218,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-warp-soak="${wp.warpSoak ? 1 : 0}"
       data-lance="${wp.lance ? 1 : 0}"
       data-power-field="${wp.powerField ? 1 : 0}"
-      data-melta="${wp.melta || wp.meltaShort ? 1 : 0}"
+      data-melta="${wp.meltaShort ? 1 : 0}"
       data-sanctified="${wp.sanctified ? 1 : 0}"
       data-force="${forceBonus > 0 ? 1 : 0}"
       data-extreme="${d.hasExtreme ? 1 : 0}"
@@ -237,7 +237,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-change-rating="${wp.changeRating || 0}"
       data-bane-rating="${wp.baneRating || 0}"
       data-distortion="${wp.distortionRating > 0 ? 1 : 0}"
-      data-subtype="${dmgSubtype}">
+      data-subtype="${esc(dmgSubtype)}">
       ${techOpts.stunOnly ? `Оглушение ${i + 1}: <b>${d.total}</b> → ${loc}` : `Применить урон ${i + 1}: <b>${d.total}</b> → ${loc}`}
     </button>`;
   }).join("") : "";
@@ -263,18 +263,21 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
     + testNotes(test)
     + (helplessAuto ? `<div class="roll-threshold" style="font-size:0.85em;">Цель Беспомощна: попадание автоматическое, урон ×2 до Поглощения.</div>` : "");
   const aimNote = aimTarget?.value
-    ? `<div class="roll-aim-note">Прицел: <b>${aimTarget.label.replace(/\s*\(.*\)/, "")}</b></div>`
+    ? `<div class="roll-aim-note">Прицел: <b>${esc(aimTarget.label.replace(/\s*\(.*\)/, ""))}</b></div>`
     : "";
   const sbNote = addSb
     ? `, S.b +${sbEff}${wp.mightySB ? " (Могучее ×2)" : wp.containedSB ? " (Сдержанное)" : ""}`
     : "";
+  const talentFormulaMeta = damageRolls.length > 1 && talentBonusRolls.length
+    ? `, ${talentBonusRolls.map(r => `+${esc(r.formula)}/попад.`).join(", ")}`
+    : (talentBonusRolls.length ? `, ${talentBonusRolls.map(r => `${esc(r.formula)} +${r.total}`).join(", ")}` : "");
   const taintedNote = (taintedAdd ? `, Порча +${taintedAdd}` : "")
     + (bftbgBonus ? `, Кровь Богу Крови +${bftbgBonus}` : "")
-    + (talentBonusRolls.length ? `, ${talentBonusRolls.map(r => `${esc(r.formula)} +${r.total}`).join(", ")}` : "");
+    + talentFormulaMeta;
   const damageSection = damageRolls.length > 0 ? `
     <div class="roll-damage-section">
       <div class="roll-section-head">Урон</div>
-      <div class="roll-damage-meta">${dtLabel} · Пробитие ${pen}${sbNote}${taintedNote}</div>
+      <div class="roll-damage-meta">${esc(dtLabel)} · Пробитие ${pen}${sbNote}${taintedNote}</div>
       ${hitLines}
     </div>` : "";
 
@@ -285,7 +288,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   // Выжигание Души: для Психосилового оружия в руках псайкера при попадании
   const soulBurnBtn = (hit && wp.forcePR && isPsyker) ? `
     <div class="roll-wprop-effects">
-      <button class="wh-soulburn-btn" type="button" data-attacker-id="${actor.id}">
+      <button class="wh-soulburn-btn" type="button" data-attacker-id="${esc(actor.id)}" data-attacker-uuid="${esc(actor.uuid || "")}">
         Выжигание Души (выберите токен цели)
       </button>
     </div>` : "";
@@ -338,10 +341,10 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         ${aimNote}
         ${damageSection}
         ${maximalNote}
-        ${offNote ? `<div class="roll-wprop-note">${offNote}</div>` : ""}
-        ${tfx.notes.length ? `<div class="roll-wprop-note">Таланты: ${tfx.notes.join(" · ")}</div>` : ""}
+        ${offNote ? `<div class="roll-wprop-note">${esc(offNote)}</div>` : ""}
+        ${tfx.notes.length ? `<div class="roll-wprop-note">Таланты: ${tfx.notes.map(esc).join(" · ")}</div>` : ""}
         ${corNotes}
-        ${band ? `<div class="roll-wprop-note">Дистанция: ${band.label}${band.dice ? ` (+${band.dice}d10 урона)` : ""}${band.dmg ? ` (+${band.dmg} урона)` : ""}${band.pen ? ` (+${band.pen} Проб.)` : ""}</div>` : ""}
+        ${band ? `<div class="roll-wprop-note">Дистанция: ${esc(band.label)}${band.dice ? ` (+${band.dice}d10 урона)` : ""}${band.dmg ? ` (+${band.dmg} урона)` : ""}${band.pen ? ` (+${band.pen} Проб.)` : ""}</div>` : ""}
         ${wp.devastatingRating ? `<div class="roll-wprop-note">Опустошительное (${wp.devastatingRating}): по Орде +${wp.devastatingRating} урона в Магнитуду</div>` : ""}
         ${wp.wreckerRating ? `<div class="roll-wprop-note">Крушитель (${wp.wreckerRating}): +${wp.wreckerRating}d10 по земле/камню/рокриту/стеклу, AP таких укрытий вдвое меньше</div>` : ""}
         ${wp.ordnance ? `<div class="roll-wprop-note">Артиллерия: все прочие атаки стрелка до начала его следующего Хода получают ${wp.otherAttacksMod}</div>` : ""}
@@ -366,7 +369,8 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   messageData.flags = foundry.utils.mergeObject(messageData.flags || {}, {
     "warhammer-dbc": {
       attack: {
-        actorId: actor.id, itemId: item.id, charKey,
+        actorId: actor.id, actorUuid: actor.uuid || "", tokenUuid: attackerTokenUuid,
+        itemId: item.id, charKey,
         threshold, rofMode, aimTarget: aimTarget ?? null, opts: storedOpts
       },
       targets: targetDocs.map(t => t.uuid)

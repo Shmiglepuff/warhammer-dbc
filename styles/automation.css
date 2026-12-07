@@ -1255,7 +1255,7 @@ body.wh-select-skin select.wh-sel-open {
 /* Всплывающее тематическое меню .wh-sel-popup (top-layer, работает во всех браузерах) */
 .wh-sel-popup {
   position: fixed;
-  z-index: 999999;
+  z-index: var(--z-wh-select, 9994);
   margin: 0;
   padding: 0;
   inset: auto;

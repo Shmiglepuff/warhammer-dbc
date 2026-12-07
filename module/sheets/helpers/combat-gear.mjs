@@ -81,13 +81,14 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
   const equippedWeapons = allItems.filter(i => i.type === "weapon" && i.system.equipped);
 
   const makeCombatWeapon = (i) => {
-    const s      = i.system;
-    const melee  = s.weaponClass === "melee" || s.weaponClass === "thrown";
-    const ck     = melee ? "ws" : "bs";
-    const stance = system.meleeStance || "standard";
-    const stBon  = melee ? (MELEE_STANCES[stance]?.wsBonus ?? 0) : 0;
+    const s        = i.system;
+    const melee    = s.weaponClass === "melee";
+    const isThrown = s.weaponClass === "thrown";
+    const ck       = melee ? "ws" : "bs";
+    const stance   = system.meleeStance || "standard";
+    const stBon    = melee ? (MELEE_STANCES[stance]?.wsBonus ?? 0) : 0;
 
-    const compatAmmo = melee ? [] : allItems
+    const compatAmmo = (melee || isThrown) ? [] : allItems
       .filter(item =>
         item.type === "ammo" &&
         (item.system.weaponTypes || []).some(t =>
@@ -115,9 +116,9 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
     const totalDmgMod = (modFx.damageMod || 0) + qDmgMod;
     const dmgSuffix   = totalDmgMod ? ` ${totalDmgMod > 0 ? "+" : ""}${totalDmgMod}` : "";
 
-    const magLow   = !melee && (s.magazineCur || 0) > 0
+    const magLow   = !melee && !isThrown && (s.magazineCur || 0) > 0
                      && (s.magazineCur || 0) <= Math.ceil((effClipMax || 1) * 0.25);
-    const magEmpty = !melee && (s.magazineCur || 0) === 0 && (effClipMax || 0) > 0;
+    const magEmpty = !melee && !isThrown && (s.magazineCur || 0) === 0 && (effClipMax || 0) > 0;
 
     // Карточка оружия: имя «English / Русский», особые свойства списком, магазин.
     const slash = i.name.indexOf("/");
@@ -127,7 +128,7 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
     return {
       id: i.id, name: gearNameRu(i.name), img: i.img,
       nameRu: nmRu, nameEn: nmEn, specialList,
-      isMelee: melee, ckLabel: melee ? "WS" : "BS",
+      isMelee: melee, isThrown, ckLabel: melee ? "WS" : "BS",
       magPct: effClipMax ? Math.max(0, Math.min(100, Math.round((s.magazineCur || 0) / effClipMax * 100))) : 0,
       weaponClass:     WEAPON_CLASSES[s.weaponClass] ?? s.weaponClass,
       weaponType:      s.weaponType,
@@ -156,10 +157,10 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
   };
 
   context.combatMeleeWeapons = equippedWeapons
-    .filter(i => i.system.weaponClass === "melee" || i.system.weaponClass === "thrown")
+    .filter(i => i.system.weaponClass === "melee")
     .map(makeCombatWeapon);
   context.combatRangedWeapons = equippedWeapons
-    .filter(i => i.system.weaponClass !== "melee" && i.system.weaponClass !== "thrown")
+    .filter(i => i.system.weaponClass !== "melee")
     .map(makeCombatWeapon);
 
   const pa = system.powerArmour || {};

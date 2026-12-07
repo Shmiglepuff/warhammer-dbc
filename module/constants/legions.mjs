@@ -149,7 +149,7 @@ export const LEGIONS = [
         geneseed: "Как у Белых Шрамов.",
         culture: "«Гасящие Свет» — Intimidate, Stealth и Fastest Hand, Blind Fighting, Street Fighting, Knife Fighter, Sideblade, Don’t Trust Your Eyes дружественны; Tech-Use, Security и Cleave, Frenzy, Covering Fire, Plasma Expertise, Weapon-Tech, Plasma Mastery враждебны. Stealth, Hatred (Mechanicus). Стартовое Primary/SP/Bolt и не-силовая броня +1 Качество.",
         curse: "«Опьянение Битвой» — как у Белых Шрамов." ,
-        cult: { friendlySkills: ["Intimidate", "Stealth"], friendlyTalents: ["Fastest Hand", "Blind Fighting", "Street Fighting", "Knife Fighter", "Sideblade", "Trust Your Eyes"],
+        cult: { friendlySkills: ["Intimidate", "Stealth"], friendlyTalents: ["Fastest Hand", "Blind Fighting", "Street Fighting", "Knife Fighter", "Sideblade", "Don't Trust Your Eyes"],
                 hostileSkills: ["Tech-Use", "Security"], hostileTalents: ["Cleave", "Frenzy", "Covering Fire", "Plasma Expertise", "Weapon-Tech", "Plasma Mastery"],
                 grantSkills: ["Stealth"], grantTalents: ["Hatred (Adeptus Mechanicus)"] } }),
       C("destroyers", "Уничтожители", {
@@ -698,9 +698,9 @@ export const LEGIONS = [
         geneseed: "Как у Гвардии Ворона. Меланохром — белая просвечивающая кожа, белые волосы. Сус-ан Мембрана — раз/сутки исцеляет 2×СУ Ран (в конце след. Хода; засекается как Биомантия). Прогеноиды — 80% несовместимости вне евгенической программы.",
         culture: "«За Гранью Смерти» — Intimidate и Combat Sense, Never Die, Pain Is An Illusion, Hero’s Sleep, Mind Killer дружественны; Inquiry и True Grit, Crushing Blow, Frenzy, Deadeye Shot, Sharpshooter, Frontline Commander враждебны. Forbidden Lore (Psykers)+10, Resistance (Psychic Powers), Don’t Trust Your Eyes, Strong Minded.",
         curse: "«Пепельная Слепота» — как у Гвардии Ворона." ,
-        cult: { friendlySkills: ["Intimidate"], friendlyTalents: ["Combat Sense", "Never Die", "Pain Is an Illusion", "Hero", "Mind Killer"],
+        cult: { friendlySkills: ["Intimidate"], friendlyTalents: ["Combat Sense", "Never Die", "Pain Is an Illusion", "Hero's Sleep", "Mind Killer"],
                 hostileSkills: ["Inquiry"], hostileTalents: ["True Grit", "Crushing Blow", "Frenzy", "Deadeye Shot", "Sharpshooter", "Frontline Commander"],
-                grantSkills: ["Forbidden Lore (Psykers)+10"], grantTalents: ["Resistance", "Trust Your Eyes", "Strong Minded"] } }),
+                grantSkills: ["Forbidden Lore (Psykers)+10"], grantTalents: ["Resistance (Psychic Powers)", "Don't Trust Your Eyes", "Strong Minded"] } }),
       C("raptors", "Рапторы", {
         geneseed: "Как у Гвардии Ворона.",
         culture: "«Полевое Ремесло» — Awareness, Stealth, Survival и Deadeye Shot, Sharpshooter, Crack Shot, Mighty Shot дружественны; Charm, Commerce, Inquiry и Sure Strike, Precise Blow, Crippling Strike, Crushing Blow враждебны. Раз/сцену — переброс Survival. Good.Q Хамелеолиновый Плащ и Тепловые Банки для брони как старт.",
@@ -828,7 +828,7 @@ const CULT = {
           hT:["Iron Jaw","Armour-Monger","Hunker Down","Tireless","True Grit","Frenzy","Fearless"],
           gS:["Stealth"], gT:["Rapid Reaction","Double Team"] },
   XX:   { fS:["Command","Deceive"],
-          fT:["Paranoia","Bodyguard","Disarm","Takedown","On This Mark","Target Selection","Iron Discipline","Bring It Down","Mimic","Neural Triggers"],
+          fT:["Paranoia","Bodyguard","Disarm","Takedown","On This Mark","Target Selection","Iron Discipline","Bring It Down!","Mimic","Neural Triggers"],
           hT:["группа:Берсерк"], gS:["Deceive","Linguistics (Battle Cant)"], gT:["Combat Formation","Double Team"] }
 };
 for (const lg of LEGIONS) {

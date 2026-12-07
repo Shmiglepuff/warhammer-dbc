@@ -12,6 +12,38 @@ import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
 
 const NS = "warhammer-dbc";
 const FLAG = "stowage";
+const _rigWinId = (actor) => "wh-rig-" + String(actor?.uuid || actor?.id || "").replace(/[^A-Za-z0-9_-]/g, "-");
+const _canEditActor = (actor) => !!(actor && (game.user?.isGM || actor.isOwner));
+
+function _resolveActor(actorUuid, actorId) {
+  if (actorUuid && typeof fromUuidSync === "function") {
+    try {
+      const doc = fromUuidSync(actorUuid);
+      if (doc) return doc.actor ?? doc;
+      if (actorUuid.includes(".Token.")) return null;
+    } catch (e) { /* игнорируем некорректный uuid */ }
+  }
+  return game.actors?.get(actorId) ?? null;
+}
+
+function _rigIdOfLoc(loc) {
+  if (typeof loc !== "string" || !loc) return "";
+  if (loc.startsWith("bp:")) return loc.slice(3);
+  return loc.split(":")[0] || "";
+}
+
+/** Проверяет, создаст ли помещение `itemId` в `targetLoc` цикл вложения разгрузок (A → B → A или A → A). */
+export function wouldCreateCycle(itemId, targetLoc, stow = {}) {
+  if (!itemId || !targetLoc) return false;
+  let curRigId = _rigIdOfLoc(targetLoc);
+  const visited = new Set([itemId]);
+  while (curRigId) {
+    if (visited.has(curRigId)) return true;
+    visited.add(curRigId);
+    curRigId = _rigIdOfLoc(stow[curRigId]);
+  }
+  return false;
+}
 
 export class RigManager extends WhAppBase {
   static get defaultOptions() {
@@ -23,41 +55,109 @@ export class RigManager extends WhAppBase {
     });
   }
   constructor(actor, options = {}) {
-    super(foundry.utils.mergeObject({ id: "wh-rig-" + actor.id }, options, { inplace: false }));
+    super(foundry.utils.mergeObject({ id: _rigWinId(actor) }, options, { inplace: false }));
     this.actorId = actor.id;
+    this.actorUuid = actor.uuid || (actor.id ? `Actor.${actor.id}` : "");
+    this._hookIds = [];
   }
-  get actor() { return game.actors.get(this.actorId); }
+  get actor() { return _resolveActor(this.actorUuid, this.actorId); }
   get title() { return `Разгрузка — ${this.actor?.name || ""}`; }
+
+  async _onFirstRender(context, options) {
+    if (super._onFirstRender) await super._onFirstRender(context, options);
+    const sameActor = (a) => {
+      if (!a) return false;
+      return this.actorUuid ? (a.uuid === this.actorUuid) : (a.id === this.actorId);
+    };
+    const refresh = foundry.utils.debounce(() => this.rendered && this.render(false), 120);
+    for (const h of ["createItem", "updateItem", "deleteItem"]) {
+      this._hookIds.push([h, Hooks.on(h, (item) => { if (sameActor(item?.parent)) refresh(); })]);
+    }
+    this._hookIds.push(["updateActor", Hooks.on("updateActor", (a) => { if (sameActor(a)) refresh(); })]);
+  }
+
+  _onClose(options) {
+    for (const [h, id] of this._hookIds || []) Hooks.off(h, id);
+    this._hookIds = [];
+    if (super._onClose) super._onClose(options);
+  }
 
   // ВАЖНО: update() рекурсивно МЕРЖИТ объекты флага, поэтому удаление ключа —
   // только через синтаксис `-=`, иначе «убрать из слота» не работает.
   async _assign(itemId, location) {
-    await this.actor.update({ [`flags.${NS}.${FLAG}.${itemId}`]: location });
-    this.render(false);
+    const actor = this.actor;
+    if (!_canEditActor(actor) || !itemId || !location) return;
+    const item = actor.items?.get(itemId);
+    if (!item) return;
+    const stow = actor.getFlag(NS, FLAG) || {};
+    if (wouldCreateCycle(itemId, location, stow)) {
+      ui.notifications?.warn("Нельзя поместить разгрузку внутрь самой себя или создать циклическое вложение.");
+      return;
+    }
+    await actor.update({ [`flags.${NS}.${FLAG}.${itemId}`]: location });
+    if (this.rendered) this.render(false);
   }
   async _unassign(itemId) {
-    await this.actor.update({ [`flags.${NS}.${FLAG}.-=${itemId}`]: null });
-    this.render(false);
+    const actor = this.actor;
+    if (!_canEditActor(actor) || !itemId) return;
+    await actor.update({ [`flags.${NS}.${FLAG}.-=${itemId}`]: null });
+    if (this.rendered) this.render(false);
   }
   async _clearSlot(slotId) {
-    const stow = this.actor.getFlag(NS, FLAG) || {};
+    const actor = this.actor;
+    if (!_canEditActor(actor) || !slotId) return;
+    const stow = actor.getFlag(NS, FLAG) || {};
     const upd = {};
     for (const [iid, loc] of Object.entries(stow)) if (loc === slotId) upd[`flags.${NS}.${FLAG}.-=${iid}`] = null;
-    if (Object.keys(upd).length) { await this.actor.update(upd); this.render(false); }
+    if (Object.keys(upd).length) {
+      await actor.update(upd);
+      if (this.rendered) this.render(false);
+    }
   }
 
   getData() {
     const actor = this.actor;
     if (!actor) return { missing: true };
-    const stow = this.actor.getFlag(NS, FLAG) || {};
+    const stow = actor.getFlag(NS, FLAG) || {};
     const items = actor.items;
 
     const stowable = items.filter(i => STOWABLE_TYPES.includes(i.type));
     const rigs = items.filter(i => i.type === "gear" && i.system?.isRig);
 
-    // Занятые локации (для списка «не размещено»).
+    // Первый проход: собираем все валидные слоты/контейнеры и реально занятые предметы,
+    // чтобы исчезнувшие слоты или дубликаты в одном слоте возвращались в «Не размещено».
     const locOf = (id) => stow[id];
     const validLocs = new Set();
+    const claimedItemIds = new Set();
+    const rigSlotsMap = new Map();
+    const slotOccupant = new Map();
+    const containerItems = new Map();
+
+    for (const rig of rigs) {
+      if (isContainerRig(rig)) {
+        const loc = `bp:${rig.id}`;
+        validLocs.add(loc);
+        const inBp = stowable.filter(i => i.id !== rig.id && locOf(i.id) === loc && !wouldCreateCycle(i.id, loc, stow));
+        containerItems.set(rig.id, inBp);
+        for (const i of inBp) claimedItemIds.add(i.id);
+      } else {
+        const expanded = expandSlots(rig);
+        rigSlotsMap.set(rig.id, expanded);
+        for (const sl of expanded) {
+          validLocs.add(sl.id);
+          const occ = stowable.find(i => i.id !== rig.id && !claimedItemIds.has(i.id) && locOf(i.id) === sl.id && !wouldCreateCycle(i.id, sl.id, stow));
+          if (occ) {
+            slotOccupant.set(sl.id, occ);
+            claimedItemIds.add(occ.id);
+          }
+        }
+      }
+    }
+
+    const isAssigned = (item) => {
+      const loc = locOf(item.id);
+      return Boolean(loc && validLocs.has(loc) && claimedItemIds.has(item.id));
+    };
 
     const wt = (i) => Number(i.system?.weight) || 0;
     const wsum = (arr) => Math.round(arr.reduce((a, i) => a + wt(i), 0) * 100) / 100;
@@ -69,23 +169,20 @@ export class RigManager extends WhAppBase {
       const backSlot = !!rig.system?.rig?.backSlot;
       if (isContainerRig(rig)) {
         const loc = `bp:${rig.id}`;
-        const inBp = stowable.filter(i => locOf(i.id) === loc);
-        validLocs.add(loc);
+        const inBp = containerItems.get(rig.id) || [];
         const contents = inBp.map(i => ({ id: i.id, name: i.name, size: itemSizeStr(i), weight: wt(i) }));
         const addable = stowable
-          .filter(i => i.id !== rig.id && !_isValidLoc(locOf(i.id), rigs))
+          .filter(i => i.id !== rig.id && !isAssigned(i) && !wouldCreateCycle(i.id, loc, stow))
           .map(i => ({ id: i.id, name: i.name, size: itemSizeStr(i) }));
         return { id: rig.id, name: rig.name, container: true, comfortHint, canQuickDraw, backSlot,
           contents, addable, count: contents.length, weight: wsum(inBp) };
       }
       const inRig = [];
-      const slots = expandSlots(rig).map(sl => {
-        validLocs.add(sl.id);
-        const occId = Object.keys(stow).find(iid => stow[iid] === sl.id);
-        const occ = occId ? items.get(occId) : null;
+      const slots = (rigSlotsMap.get(rig.id) || []).map(sl => {
+        const occ = slotOccupant.get(sl.id) || null;
         if (occ) inRig.push(occ);
         const opts = occ ? [] : stowable
-          .filter(i => i.id !== rig.id && !_isValidLoc(locOf(i.id), rigs) && fits(itemSizeStr(i), sl.size))
+          .filter(i => i.id !== rig.id && !isAssigned(i) && !wouldCreateCycle(i.id, sl.id, stow) && fits(itemSizeStr(i), sl.size))
           .map(i => ({ id: i.id, name: i.name, size: itemSizeStr(i) }));
         return { id: sl.id, size: sl.size, note: sl.note, isMag: sl.isMag,
           item: occ ? { id: occ.id, name: occ.name, weight: wt(occ) } : null, opts };
@@ -95,9 +192,9 @@ export class RigManager extends WhAppBase {
         isMagAny: slots.some(s => s.isMag) };
     });
 
-    // Не размещено: стоуимые предметы без валидной локации.
-    const unassigned = stowable
-      .filter(i => !_isValidLoc(locOf(i.id), rigs))
+    // Не размещено: стоуимые предметы без валидной/занятой локации.
+    const unassignedItems = stowable.filter(i => !isAssigned(i));
+    const unassigned = unassignedItems
       .map(i => ({ id: i.id, name: i.name, type: ITEM_TYPES[i.type] || i.type, size: itemSizeStr(i), weight: wt(i) }))
       .sort((a, b) => a.name.localeCompare(b.name, "ru"));
 
@@ -107,7 +204,7 @@ export class RigManager extends WhAppBase {
     return {
       actorName: actor.name, hasRigs: rigViews.length > 0, rigs: rigViews, unassigned,
       backConflict: backCount > 1,
-      unassignedWeight: wsum(stowable.filter(i => !_isValidLoc(locOf(i.id), rigs)))
+      unassignedWeight: wsum(unassignedItems)
     };
   }
 
@@ -131,16 +228,10 @@ export class RigManager extends WhAppBase {
   }
 }
 
-// Валидна ли локация (слот существующей разгрузки или её рюкзак).
-function _isValidLoc(loc, rigs) {
-  if (!loc) return false;
-  if (loc.startsWith("bp:")) return rigs.some(r => r.id === loc.slice(3));
-  const rigId = loc.split(":")[0];
-  return rigs.some(r => r.id === rigId);
-}
-
 export function openRigManager(actor) {
   if (!actor) return null;
+  const existing = foundry.applications?.instances?.get?.(_rigWinId(actor));
+  if (existing) { existing.render({ force: true }); existing.bringToFront?.(); return existing; }
   const app = new RigManager(actor);
   app.render(true);
   return app;

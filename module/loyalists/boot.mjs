@@ -43,9 +43,12 @@ export function loyalFearMods(actor) {
   const ap = activePrayerOf(actor);
   if (ap) {
     const n = ap.item.name;
-    if (/Император Защищает|Только Смерть Освобождает|Гимн Крестового|Плач Покаяния|Гимн Стойкост/i.test(n)) {
+    if (/Император Защищает|Только Смерть Освобождает|Гимн Крестового|Плач Покаяния|Псалом Непоколебимых|Гимн Стойкост/i.test(n)) {
       const note = /Гимн Крестового/i.test(n) ? " (во время Натиска)" : "";
       out.push({ label: `Молитва «${n}»${note} (${ap.rounds} р.) — Книга Трона`, mod: 10, auto: !note });
+    }
+    if (/Рука Милосердия/i.test(n)) {
+      out.push({ label: `Молитва «${n}» (при виде раненых союзников, ${ap.rounds} р.) — Книга Трона`, mod: 10, auto: false });
     }
   }
   if (isLoyalist(actor) && /Мир-Храм/i.test(String(actor.system?.loyalOrigin || "")))
@@ -74,6 +77,8 @@ export function registerLoyalistMechanics() {
         out.push({ key: "loy-pr-med", label: `Молитва «${pn}»`, mod: 10, auto: true });
       if (charKey === "wp" && /Изгнан|Очищ/i.test(pn))
         out.push({ key: "loy-pr-wp", label: `Молитва «${pn}» (против Варпа/демонов)`, mod: 10, auto: false });
+      if (charKey === "t" && /Молитва Мученика/i.test(pn))
+        out.push({ key: "loy-pr-martyr", label: `Молитва «${pn}» (Усталость/Оглушение/Яды/Болезни/Кровотечение)`, mod: 10, auto: false });
     }
 
     if (loyal) {
@@ -206,12 +211,15 @@ export function registerLoyalistMechanics() {
     }
   });
 
-  // Снимаем пси-заряд после реальной манифестации (хук на создание сообщения с психосилой)
-  Hooks.on("createChatMessage", (msg) => {
-    const actor = game.actors?.get(msg.speaker?.actor);
+  // Снимаем пси-заряд после реальной манифестации (хук на создание карточки с психосилой; резерв на случай внешних кастов)
+  Hooks.on("createChatMessage", (msg, _options, userId) => {
+    if (userId && userId !== game.user.id) return;
+    const actor = ChatMessage.getSpeakerActor?.(msg.speaker) ?? game.actors?.get(msg.speaker?.actor);
     if (!actor?.isOwner) return;
     const ch = peekLoyalEngineCharge(actor);
-    if (ch && (ch.psyEpr || ch.psyPhen || ch.psyTest) && /Психосила:|Психотест/i.test(msg.content || "")) {
+    if (!ch || !(ch.psyEpr || ch.psyPhen || ch.psyTest)) return;
+    const isPsyCard = !!msg.getFlag?.(SYS, "psyCast") || /wh-roll-result[\s\S]*(?:Психосила:|Психотест)/i.test(msg.content || "");
+    if (isPsyCard) {
       queueChargeTake(actor, "psy");
     }
   });

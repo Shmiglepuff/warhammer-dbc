@@ -11,8 +11,12 @@ import {
   findItemsBySlugOrPattern,
   hasItemBySlugOrPattern,
   evaluateDice,
+  pluralRu,
   postChatCard
 } from "../core/utils.mjs";
+import { parseGrips, MELEE_STANCES } from "../../constants/combat.mjs";
+import { talentAttackContext } from "../../constants/talent-mechanics.mjs";
+import { getCommandModifiers } from "../../combat/command.mjs";
 import { _executeAttackRoll } from "../../combat/attack.mjs";
 import { getModEffects, mergeWeaponPropEntries } from "../../combat/weapon-mods.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "../../combat/weapon-properties.mjs";
@@ -88,10 +92,13 @@ export function isOneHandedWeapon(weapon) {
   if (cls === "pistol" || cls === "thrown") return true;
   if (cls === "basic") return false;
   if (sys.twoHanded === true) return false;
-  const grips = String(sys.grips || "").trim();
+  const grips = String(sys.grips ?? sys.grip ?? "").trim();
   if (grips) {
-    const has1h = /1р|П\+Л|П|Л|Кл/i.test(grips);
-    const has2h = /2р/i.test(grips);
+    const tokens = parseGrips(grips);
+    const has1h = tokens.some(t => ["1р", "П+Л", "П", "Л", "Кл"].includes(t))
+      || /(?:^|[\s(,[\]/])(?:1р|1h|П\+Л|П|Л|Кл)(?=$|[\s),[\]/])/i.test(grips);
+    const has2h = tokens.includes("2р")
+      || /(?:^|[\s(,[\]/])(?:2р|2h)(?=$|[\s),[\]/])/i.test(grips);
     if (has2h && !has1h) return false;
   }
   return true;
@@ -167,7 +174,7 @@ export function calcTwoWeaponPenalty(actor, primaryWeapon, offhandWeapon) {
       offHandPenalty: 0,
       dualBasePenalty: 0,
       offhandExtraPenalty: 0,
-      hasTwoWeaponWielder: hasTWW || true,
+      hasTwoWeaponWielder: hasTWW,
       hasTwoWeaponMaster: true,
       hasAmbidextrous,
       canCombineAction: true,
@@ -270,10 +277,20 @@ function parseReloadToHalfActions(rawReload) {
   if (/^(?:free|0|свобод[а-яё.]*)/i.test(low)) return 0;
   if (/^(?:¼|1\/4|0[.,]25)(?:\b|\s|$)/i.test(low)) return 0.5;
   if (/^(?:½|1\/2|0[.,]5|half(?:\s+action)?|пд\.?|полуд[а-яё.]*)(?:\b|\s|$)/i.test(low)) return 1;
-  if (/^(?:full(?:\s+action)?|д\.?|полн[а-яё.]*)(?:\s+(?:action|actions|действ[а-яё.]*))?$/i.test(low)) return 2;
+  if (/^(?:full(?:\s+action)?|д\.?|пол(?:н[а-яё.]*)?\.?)(?:\s+(?:action|actions|действ[а-яё.]*))?$/i.test(low)) return 2;
+
+  const halfMatch = low.match(
+    /^(\d+(?:[.,]\d+)?)\s*(?:half(?:\s+actions?)?|пд\.?|полуд[а-яё.]*)$/i
+  );
+  if (halfMatch) {
+    const num = parseFloat(halfMatch[1].replace(",", "."));
+    if (Number.isFinite(num) && num >= 0) {
+      return Math.round(num);
+    }
+  }
 
   const fullMatch = low.match(
-    /^(\d+(?:[.,]\d+)?)\s*(?:full(?:\s+actions?)?|полн[а-яё.]*(?:\s+действ[а-яё.]*)?|д\.?|actions?|ход[а-яё.]*)?$/i
+    /^(\d+(?:[.,]\d+)?)\s*(?:full(?:\s+actions?)?|пол(?:н[а-яё.]*)?\.?(?:\s+действ[а-яё.]*)?|д\.?|actions?|ход[а-яё.]*)?$/i
   );
   if (fullMatch) {
     const num = parseFloat(fullMatch[1].replace(",", "."));
@@ -290,8 +307,10 @@ function formatReloadLabel(halfActions) {
   if (halfActions < 1) return "¼ действия";
   if (halfActions === 1) return "Полудействие (Half)";
   if (halfActions === 2) return "Полное действие (Full)";
-  if (halfActions % 2 === 0) return `${halfActions / 2} Полных (${halfActions / 2} Full)`;
-  return `${Math.floor(halfActions / 2)} Полных + Полудействие`;
+  const fulls = Math.floor(halfActions / 2);
+  const fullWord = pluralRu(fulls, "Полное", "Полных", "Полных");
+  if (halfActions % 2 === 0) return `${fulls} ${fullWord} (${fulls} Full)`;
+  return `${fulls} ${fullWord} + Полудействие`;
 }
 
 /**
@@ -474,14 +493,21 @@ export function computeTwoWeaponAttackThreshold(actor, weapon, handPenalty = 0, 
   const fat = evaluateFatiguePenalty(actor, charKey);
   const cond = actor?.system?.conditions || {};
   const pronePen = (isMelee && cond.prone) ? -20 : 0;
+  const pinnedPen = (!isMelee && cond.pinned) ? -20 : 0;
   const blinded = Boolean(cond.blinded);
   const autoFailBlinded = !isMelee && blinded;
   const blindedPen = blinded ? (isMelee ? -30 : -99) : 0;
+  const talentMod = Number(opts.talentMod) || 0;
+  const commandBonus = Number(opts.commandBonus) || 0;
+  const aimBonus = Number(opts.aimBonus) || 0;
+  const rangeMod = Number(opts.rangeMod) || 0;
+  const defensiveBlocked = Boolean(MELEE_STANCES[actor?.system?.meleeStance || "standard"]?.noAttack);
 
   const threshold = autoFailBlinded
     ? 0
     : statTotal + atkBonus + qMod + modAttackMod + wpAttackMod + ammoMod
-      + stanceBonus + rofBonus + fat.penalty + pronePen + blindedPen
+      + stanceBonus + rofBonus + fat.penalty + pronePen + pinnedPen + blindedPen
+      + talentMod + commandBonus + aimBonus + rangeMod
       + (Number(handPenalty) || 0) + (Number(extraMod) || 0);
 
   return {
@@ -497,7 +523,13 @@ export function computeTwoWeaponAttackThreshold(actor, weapon, handPenalty = 0, 
     rofBonus,
     fatiguePenalty: fat.penalty,
     pronePen,
+    pinnedPen,
     blindedPen,
+    talentMod,
+    commandBonus,
+    aimBonus,
+    rangeMod,
+    defensiveBlocked,
     autoFailBlinded,
     threshold
   };
@@ -507,6 +539,11 @@ export function computeTwoWeaponAttackThreshold(actor, weapon, handPenalty = 0, 
 
 /** Выполнить одну из парных атак через _executeAttackRoll системы или фоллбэк-карточку. */
 async function runSingleHandAttack(actor, weapon, handPenalty, extraMod, handLabel) {
+  if (MELEE_STANCES[actor?.system?.meleeStance || "standard"]?.noAttack) {
+    const reason = `${actor.name}: в Защитной стойке нельзя совершать парную атаку.`;
+    globalThis.ui?.notifications?.warn?.(reason);
+    return { ok: false, blocked: true, reason };
+  }
   const ready = validateRangedAttackReady(weapon);
   if (!ready.ok) {
     globalThis.ui?.notifications?.warn?.(ready.reason);
@@ -515,6 +552,9 @@ async function runSingleHandAttack(actor, weapon, handPenalty, extraMod, handLab
 
   let modAttackMod;
   let wpAttackMod = 0;
+  let talentMod = 0;
+  let commandBonus = 0;
+  const isMelee = isMeleeWeapon(weapon);
   try {
     const modFx = getModEffects(actor, weapon);
     modAttackMod = Number(modFx?.attackMod) || 0;
@@ -524,10 +564,26 @@ async function runSingleHandAttack(actor, weapon, handPenalty, extraMod, handLab
   } catch {
     // Фоллбэк без Foundry global (foundry.utils.deepClone)
   }
+  try {
+    const tCtx = talentAttackContext(actor, weapon, { isMelee });
+    for (const h of (tCtx?.hit || [])) {
+      if (h?.auto && Number.isFinite(Number(h.mod))) talentMod += Number(h.mod);
+    }
+  } catch {
+    // Фоллбэк без провайдеров
+  }
+  try {
+    const cmd = getCommandModifiers(actor, { kind: "attack", isMelee });
+    commandBonus = Number(cmd?.bonus) || 0;
+  } catch {
+    // Вне Foundry
+  }
 
   const calc = computeTwoWeaponAttackThreshold(actor, weapon, handPenalty, extraMod, {
     modAttackMod,
-    wpAttackMod
+    wpAttackMod,
+    talentMod,
+    commandBonus
   });
 
   if (typeof _executeAttackRoll === "function" && typeof globalThis.Roll === "function") {
@@ -559,6 +615,12 @@ async function runSingleHandAttack(actor, weapon, handPenalty, extraMod, handLab
  */
 export async function openTwoWeaponDialog(actor) {
   if (!actor) return null;
+  if (MELEE_STANCES[actor.system?.meleeStance || "standard"]?.noAttack) {
+    globalThis.ui?.notifications?.warn?.(
+      `${actor.name}: в Защитной стойке нельзя совершать парную атаку двумя руками.`
+    );
+    return null;
+  }
   const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
   if (!DialogV2) {
     globalThis.ui?.notifications?.warn?.("DialogV2 недоступен в текущей среде.");
@@ -664,6 +726,12 @@ export async function openTwoWeaponDialog(actor) {
             return null;
           }
           const pen = calcTwoWeaponPenalty(actor, mainW, offW);
+          if (!pen.canCombineAction) {
+            globalThis.ui?.notifications?.warn?.(
+              `${actor.name}: без таланта Two-Weapon Wielder нельзя объединять атаки двумя руками в одно действие.`
+            );
+            return { ok: false, blocked: true, reason: "no-tww", penalty: pen };
+          }
           const r1 = await runSingleHandAttack(actor, mainW, pen.mainHandPenalty, extraMod, "Основная рука");
           const r2 = await runSingleHandAttack(actor, offW, pen.offHandPenalty, extraMod, "Неосновная рука");
           return { penalty: pen, mainResult: r1, offResult: r2 };

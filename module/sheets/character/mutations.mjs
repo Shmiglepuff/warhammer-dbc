@@ -123,7 +123,7 @@ export class MutationMixin {
           delete data.folder; delete data.folderParent;
           await this.actor.createEmbeddedDocuments("Item", [data]);
           ui.notifications.info(`Добавлено: ${name}`);
-          $(ev.currentTarget).closest(".pick-row").addClass("just-added");
+          ev.currentTarget.closest(".pick-row")?.classList.add("just-added");
         });
         const toggle = (r) => {
           const d = r.querySelector(".pick-desc"), e = r.querySelector(".pick-exp");

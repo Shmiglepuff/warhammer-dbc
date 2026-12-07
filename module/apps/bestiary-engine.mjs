@@ -280,12 +280,15 @@ export async function createBestiaryActor(record, { folder = null, placeToken = 
   const actor = await Actor.create(data);
   if (placeToken && canvas?.ready && canvas.scene) {
     const pt = position || defaultSceneCenter();
-    const token = (await canvas.scene.createEmbeddedDocuments("Token", [{
-      name: actor.name, actorId: actor.id, x: pt.x, y: pt.y,
-      width: tokDim, height: tokDim,
-      texture: { src: tokImg }, disposition: -1,
-      actorLink: false, hidden: false
-    }]))[0];
+    const td = typeof actor.getTokenDocument === "function"
+      ? (await actor.getTokenDocument({ x: pt.x, y: pt.y, hidden: false })).toObject()
+      : {
+          name: actor.name, actorId: actor.id, x: pt.x, y: pt.y,
+          width: tokDim, height: tokDim,
+          texture: { src: tokImg }, disposition: -1,
+          actorLink: false, hidden: false
+        };
+    const token = (await canvas.scene.createEmbeddedDocuments("Token", [td]))[0];
     canvas.tokens?.get(token?.id)?.control?.({ releaseOthers: true });
   }
   return { actor, missing };
@@ -333,6 +336,7 @@ export async function createBestiaryHorde(record, { magnitude = 30, folder = nul
     chars[k] = { base, advance: 0, total: base, bonus: Math.floor(base / 10) };
   }
   const mag = Math.max(10, Math.min(100, Number(magnitude) || 30));
+  const allHordeTraitNames = hordeItems.filter(i => i.type === "trait" || i.type === "talent").map(i => i.name || "").join(", ");
   const traitsSummary = hordeItems.filter(i => i.type === "trait").map(i => i.name.split(" / ")[0]).slice(0, 8).join(", ");
   const hordeName = `Орда: ${record.name}`;
   const art = resolveBestiaryArt(record);
@@ -350,7 +354,7 @@ export async function createBestiaryHorde(record, { magnitude = 30, folder = nul
       absorption: soak.total,
       sizeMod: Number(record.system?.size) || 0,
       enemiesInMelee: 0,
-      immuneFear: record.type === "daemon" || /синапсис|бесстраш|fearless|undying|from beyond/i.test(traitsSummary),
+      immuneFear: record.type === "daemon" || /синапсис|synapse|бесстраш|fearless|undying|from beyond|из-за грани/i.test(allHordeTraitNames),
       traits: traitsSummary,
       notes: String(record.system?.notes || ""),
       gmNotes: `Создано Кузницей Бестиария как Орда (Магнитуда ${mag}, Поглощение ${soak.total} = T.b ${soak.tb} + AP ${soak.ap}).`
@@ -362,10 +366,13 @@ export async function createBestiaryHorde(record, { magnitude = 30, folder = nul
   const actor = await Actor.create(data);
   if (placeToken && canvas?.ready && canvas.scene) {
     const pt = position || defaultSceneCenter();
-    const token = (await canvas.scene.createEmbeddedDocuments("Token", [{
-      name: actor.name, actorId: actor.id, x: pt.x, y: pt.y, width: 2, height: 2,
-      texture: { src: tokImg }, disposition: -1, actorLink: false, hidden: false
-    }]))[0];
+    const td = typeof actor.getTokenDocument === "function"
+      ? (await actor.getTokenDocument({ x: pt.x, y: pt.y, hidden: false })).toObject()
+      : {
+          name: actor.name, actorId: actor.id, x: pt.x, y: pt.y, width: 2, height: 2,
+          texture: { src: tokImg }, disposition: -1, actorLink: false, hidden: false
+        };
+    const token = (await canvas.scene.createEmbeddedDocuments("Token", [td]))[0];
     canvas.tokens?.get(token?.id)?.control?.({ releaseOthers: true });
   }
   return { actor, missing };
@@ -378,6 +385,8 @@ export async function createBestiaryHorde(record, { magnitude = 30, folder = nul
 export async function syncExistingBestiaryArt() {
   if (!game.user?.isGM) throw new Error("Обновлять портреты Бестиария может только ГМ.");
   let packUpdated = 0, worldUpdated = 0;
+
+  const isSystemArt = (src) => !src || String(src).startsWith(`systems/${NS}/`) || /^icons\//.test(String(src));
 
   const pack = game.packs?.get(`${NS}.bestiary`);
   if (pack) {
@@ -394,7 +403,7 @@ export async function syncExistingBestiaryArt() {
         const wantDim = bestiaryTokenDim(recLike);
         const curTok = a.prototypeToken?.texture?.src || "";
         const needImg = isPlaceholderArt(a.img);
-        const needTok = isPlaceholderArt(curTok) || curTok === a.img;
+        const needTok = isPlaceholderArt(curTok) || (curTok === a.img && isSystemArt(curTok) && !/\/tokens\//.test(curTok));
         const needDim = wantDim === 1.5 && (Number(a.prototypeToken?.width) !== 1.5 || Number(a.prototypeToken?.height) !== 1.5);
         if (needImg || needTok || needDim) {
           const u = { _id: a.id };
@@ -426,7 +435,7 @@ export async function syncExistingBestiaryArt() {
     const wantDim = bestiaryTokenDim(recLike);
     const curTok = a.prototypeToken?.texture?.src || "";
     const needImg = isPlaceholderArt(a.img);
-    const needTok = isPlaceholderArt(curTok) || (flag && curTok === a.img && !/\/tokens\//.test(curTok));
+    const needTok = isPlaceholderArt(curTok) || (flag && curTok === a.img && isSystemArt(curTok) && !/\/tokens\//.test(curTok));
     const needDim = wantDim === 1.5 && (Number(a.prototypeToken?.width) !== 1.5 || Number(a.prototypeToken?.height) !== 1.5);
     if (needImg || needTok || needDim) {
       const u = { _id: a.id };

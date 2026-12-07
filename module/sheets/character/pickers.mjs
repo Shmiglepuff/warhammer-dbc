@@ -360,7 +360,7 @@ export class PickerMixin {
           await this.actor.createEmbeddedDocuments("Item", [obj]);
           ui.notifications.info(kind === "talent" && obj.system?.cost
             ? `Куплено: ${d.name} (−${obj.system.cost} XP)` : `Добавлено: ${d.name}`);
-          $(ev.currentTarget).closest(".pick-row").addClass("just-added");
+          ev.currentTarget.closest(".pick-row")?.classList.add("just-added");
         });
         const toggle = row => {
           const desc = row.querySelector(".pick-desc");
@@ -638,7 +638,7 @@ export class PickerMixin {
         html.find(".gp-tab").on("click", ev => {
           const idx = ev.currentTarget.dataset.tab;
           html.find(".gp-tab").removeClass("is-on");
-          $(ev.currentTarget).addClass("is-on");
+          ev.currentTarget.classList.add("is-on");
           html.find(".gp-pane").each((_, p) => { p.style.display = p.dataset.pane === idx ? "" : "none"; });
         });
         html.find(".pick-add").on("click", async ev => {
@@ -648,7 +648,7 @@ export class PickerMixin {
           const obj = doc.toObject(); delete obj._id;
           await this.actor.createEmbeddedDocuments("Item", [obj]);
           ui.notifications.info(`Добавлено: ${doc.name}`);
-          $(ev.currentTarget).closest(".pick-row").addClass("just-added");
+          ev.currentTarget.closest(".pick-row")?.classList.add("just-added");
         });
         const toggle = (r) => {
           const d = r.querySelector(".pick-desc"), e = r.querySelector(".pick-exp");

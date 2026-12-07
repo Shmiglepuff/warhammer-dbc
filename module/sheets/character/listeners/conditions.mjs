@@ -1,52 +1,25 @@
 // module/sheets/character/listeners/conditions.mjs — слушатели листа персонажа (рефакторинг 2026-10-26)
-// Вызывается из activateListeners как bindConditions.call(sheet, html) — `this` = лист.
+// Вызывается из activateListeners / _bindTabListeners как:
+//   • bindConditionsUI.call(sheet, html) — только чтение / UI (до проверки isEditable, для всех вкладок);
+//   • bindConditions.call(sheet, html)   — мутирующие обработчики (после проверки isEditable).
 import { _performDodge, _performParry } from "../../../combat/defense.mjs";
 import { CONDITIONS_DEF } from "../../sheet-helpers.mjs";
+import { paras } from "../../helpers/abilities.mjs";
 import { esc } from "../../../helpers/html.mjs";
 
-export function bindConditions(html) {
-  const rootEl = html[0] ?? html;
+/**
+ * Немутирующие UI-слушатели (доступны наблюдателям и при ленивой достройке вкладок).
+ * Дедупликация по `dataset.whBound` гарантирует отсутствие дублей при повторном вызове.
+ */
+export function bindConditionsUI(html) {
+  const rootEl = html?.[0] ?? html;
+  if (!rootEl || typeof rootEl.querySelector !== "function") return;
   const qMatch = (el, sel) => (el?.matches?.(sel) ? el : el?.querySelector?.(sel)) ?? null;
 
-  // ── Состояния ─────────────────────────────────────────────────────────
-  html.find(".conditions-add-btn").click(ev => {
-    ev.preventDefault();
-    this._showAddConditionDialog();
-  });
-
-  // Переключатель типа тела (муж./жен.) на вкладке ТЕЛО.
-  html.find(".bc-sex-toggle").click(async ev => {
-    ev.preventDefault();
-    const cur = ev.currentTarget.dataset.bodytype || "male";
-    await this.actor.setFlag("warhammer-dbc", "bodyType", cur === "female" ? "male" : "female");
-  });
-
-  // Открыть окно имплантации (хирургеон).
-  html.find(".bc-surgeon-btn").click(ev => { ev.preventDefault(); import("../../../apps/surgeon.mjs").then(m => m.openSurgeon(this.actor)); });
-
-  // Жизненные потребности: изменить стадию Голода/Жажды/Сна (0-3).
-  const _setVital = async (key, val) => {
-    const v = Math.max(0, Math.min(3, Math.round(Number(val) || 0)));
-    await this.actor.update({ [`system.vitals.${key}`]: v });
-  };
-  html.find("[data-vital-adj]").on("click", ev => {
-    ev.preventDefault();
-    const b = ev.currentTarget;
-    const key = b.dataset.vitalAdj;
-    const cur = Math.round(Number(this.actor.system.vitals?.[key]) || 0);
-    _setVital(key, cur + Number(b.dataset.dir));
-  });
-  html.find("[data-vital-reset]").on("click", ev => { ev.preventDefault(); _setVital(ev.currentTarget.dataset.vitalReset, 0); });
-
-  // ── Одержимый: Проявить / Заключить (полудействие + тест Cor+20) ──────────
-  html.find(".poss-manifest-btn").on("click", async ev => {
-    ev.preventDefault();
-    await this._toggleManifest();
-  });
-
   // Всплывающие подсказки при наведении на импланты/органы фигуры.
-  const figPanel = html.find(".bc-figure-panel")[0];
-  if (figPanel) {
+  const figPanel = qMatch(rootEl, ".bc-figure-panel");
+  if (figPanel && !figPanel.dataset.whBound) {
+    figPanel.dataset.whBound = "1";
     let tipEl = figPanel.querySelector(".bc-imp-tip");
     if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "bc-imp-tip"; figPanel.appendChild(tipEl); }
     let panelRect = null;
@@ -66,43 +39,30 @@ export function bindConditions(html) {
     });
   }
 
-  // Констатация смерти — останавливает кардиомонитор (плоская линия).
-  html.find(".bc-death-toggle").change(async ev => {
-    await this.actor.setFlag("warhammer-dbc", "deceased", ev.currentTarget.checked);
-  });
-
-  // Выбор стороны (Л/П) для имплантов конечностей/глаз в реестре аугметики.
-  html.find(".bc-side-btn").click(async ev => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
-    if (!item) return;
-    const side = ev.currentTarget.dataset.side;
-    const cur  = item.getFlag("warhammer-dbc", "bodySide");
-    if (cur === side) await item.unsetFlag("warhammer-dbc", "bodySide");
-    else await item.setFlag("warhammer-dbc", "bodySide", side);
-  });
-
   // Сворачиваемые панели: клик по заголовку (не по кнопкам/полям в нём) — свернуть.
   // Состояние на клиенте: ключ «вкладка:заголовок».
   {
     let folded;
     try { folded = new Set(JSON.parse(localStorage.getItem("wh-cog-fold") || "[]")); } catch (e) { folded = new Set(); }
     const save = () => { try { localStorage.setItem("wh-cog-fold", JSON.stringify([...folded])); } catch (e) { /* приватный режим */ } };
-    const panelTitles = rootEl?.matches?.(".tab")
+    const panelTitles = rootEl.matches?.(".tab")
       ? rootEl.querySelectorAll(".panel-title")
-      : rootEl?.querySelectorAll(".sheet-body .tab .panel-title") || [];
+      : rootEl.querySelectorAll(".sheet-body .tab .panel-title");
     panelTitles.forEach(title => {
+      if (title.dataset.whBound) return;
       const panel = title.parentElement;
       if (!panel || panel.children.length < 2 || panel.classList.contains("tab")) return;
+      title.dataset.whBound = "1";
       const tab = title.closest(".tab[data-tab]")?.dataset.tab || "";
       const text = [...title.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(" ").replace(/\s+/g, " ").trim()
         || title.textContent.replace(/\s+/g, " ").trim().slice(0, 40);
       const key = `${tab}:${text}`;
       title.classList.add("cg-foldable");
-      const caret = document.createElement("i");
-      caret.className = "cg-fold-caret fa-solid fa-chevron-down";
-      title.appendChild(caret);
+      if (!title.querySelector(":scope > .cg-fold-caret")) {
+        const caret = document.createElement("i");
+        caret.className = "cg-fold-caret fa-solid fa-chevron-down";
+        title.appendChild(caret);
+      }
       panel.classList.toggle("cg-fold", folded.has(key));
       title.addEventListener("click", ev => {
         if (ev.target.closest("button, input, select, a, label, textarea")) return;
@@ -117,7 +77,8 @@ export function bindConditions(html) {
   // Способности: кодекс — список слева (группы, фильтры), досье выбранного справа.
   {
     const root = qMatch(rootEl, ".abx2");
-    if (root) {
+    if (root && !root.dataset.whBound) {
+      root.dataset.whBound = "1";
       this._abilQuery ??= "";
       this._abilTier ??= "";
       this._abilKind ??= "all";
@@ -168,7 +129,7 @@ export function bindConditions(html) {
         q.addEventListener("input", () => { this._abilQuery = q.value; apply(); });
         q.addEventListener("keydown", ev => {
           if (ev.key === "Enter") ev.preventDefault();
-          if (ev.key === "ArrowDown") { ev.preventDefault(); const v = visible(); if (v[0]) { select(v[0].dataset.itemId, { scroll: true }); list.focus(); } }
+          if (ev.key === "ArrowDown") { ev.preventDefault(); const v = visible(); if (v[0]) { select(v[0].dataset.itemId, { scroll: true }); list?.focus(); } }
         });
         q.addEventListener("change", ev => ev.stopPropagation());
       }
@@ -206,7 +167,7 @@ export function bindConditions(html) {
       root.querySelectorAll(".abx-chat").forEach(b => b.addEventListener("click", ev => {
         ev.preventDefault();
         const it = this.actor.items.get(b.dataset.id); if (!it) return;
-        const body = root.querySelector(`.abx-doc[data-doc="${it.id}"] .abx-text`)?.innerHTML || "";
+        const body = paras(it.system?.benefit || it.system?.description || "");
         ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this.actor }),
           content: `<div class="wh-roll-result abx-chatcard"><div class="roll-header"><i class="fa-solid ${it.type === "trait" ? "fa-dna" : "fa-star"}"></i> ${esc(it.name)}</div><div class="abx-chat-body">${body}</div></div>` });
       }));
@@ -215,7 +176,7 @@ export function bindConditions(html) {
     }
   }
 
-  // Пси/Тех: силы по секциям дисциплин — фильтр, сворачивание секций,
+  // Пси/Тех/Нав: силы по секциям дисциплин — фильтр, сворачивание секций,
   // раскрытие описания строки. Редактирование — по ПКМ (меню .item-row).
   {
     let folded;
@@ -223,7 +184,8 @@ export function bindConditions(html) {
     const saveFold = () => { try { localStorage.setItem("wh-cog-powfold", JSON.stringify([...folded])); } catch (e) { /* приватный режим */ } };
     for (const [grid, stateKey] of [[".pcx", "_psyDisc"], [".tcx", "_techDisc"], [".nav-tab", "_navDisc"]]) {
       const root = qMatch(rootEl, grid);
-      if (!root) continue;
+      if (!root || root.dataset.whBound) continue;
+      root.dataset.whBound = "1";
       this._cardOpen ??= new Set();
       this[stateKey] ??= "all";
       const secs = [...root.querySelectorAll(".pgx-sec[data-disc]")];
@@ -258,9 +220,10 @@ export function bindConditions(html) {
   // Показатели: фильтр «только обученные» + мгновенный поиск навыков (без перерисовки листа).
   {
     const panel = qMatch(rootEl, ".stx-skills");
-    const btn = panel?.querySelector(".stx-trained-toggle");
-    const qInp = panel?.querySelector(".stx-skill-q");
-    if (panel) {
+    if (panel && !panel.dataset.whBound) {
+      panel.dataset.whBound = "1";
+      const btn = panel.querySelector(".stx-trained-toggle");
+      const qInp = panel.querySelector(".stx-skill-q");
       let on = false;
       try { on = localStorage.getItem("wh-cog-skill-trained") === "1"; } catch (e) { /* приватный режим */ }
       if (qInp && this._skillSearch) qInp.value = this._skillSearch;
@@ -303,18 +266,22 @@ export function bindConditions(html) {
   {
     const gtab = qMatch(rootEl, ".tab.gear-cog");
     const cats = gtab ? [...gtab.querySelectorAll(":scope > section.gear-cat")] : [];
-    if (cats.length) {
-      const nav = document.createElement("nav");
-      nav.className = "gx-filter";
-      const chip = (key, label, count) => `<button type="button" class="gx-chip cg-raw${count === "0" ? " is-empty" : ""}" data-gf="${key}">${label}${count != null ? `<b>${count}</b>` : ""}</button>`;
-      nav.innerHTML =
-        `<label class="gx-search" data-tooltip="Быстрый поиск по всему снаряжению (Esc — сброс)"><i class="fa-solid fa-magnifying-glass"></i><input type="search" class="gx-search-q" placeholder="Поиск снаряжения…" autocomplete="off"/></label>`
-        + `<button type="button" class="gx-eq-toggle cg-raw" data-tooltip="Показать только экипированное / установленное снаряжение"><i class="fa-solid fa-shield-halved"></i> Экип.</button>`
-        + chip("all", "Все")
-        + cats.map(c => chip(c.dataset.cat,
-          c.querySelector(".gear-cat-title")?.textContent.trim() || c.dataset.cat,
-          c.querySelector(".gear-cat-count")?.textContent.trim())).join("");
-      cats[0].before(nav);
+    if (gtab && cats.length && !gtab.dataset.whBound) {
+      gtab.dataset.whBound = "1";
+      let nav = gtab.querySelector(":scope > nav.gx-filter");
+      if (!nav) {
+        nav = document.createElement("nav");
+        nav.className = "gx-filter";
+        const chip = (key, label, count) => `<button type="button" class="gx-chip cg-raw${count === "0" ? " is-empty" : ""}" data-gf="${esc(key)}">${esc(label)}${count != null ? `<b>${esc(count)}</b>` : ""}</button>`;
+        nav.innerHTML =
+          `<label class="gx-search" data-tooltip="Быстрый поиск по всему снаряжению (Esc — сброс)"><i class="fa-solid fa-magnifying-glass"></i><input type="search" class="gx-search-q" placeholder="Поиск снаряжения…" autocomplete="off"/></label>`
+          + `<button type="button" class="gx-eq-toggle cg-raw" data-tooltip="Показать только экипированное / установленное снаряжение"><i class="fa-solid fa-shield-halved"></i> Экип.</button>`
+          + chip("all", "Все")
+          + cats.map(c => chip(c.dataset.cat,
+            c.querySelector(".gear-cat-title")?.textContent.trim() || c.dataset.cat,
+            c.querySelector(".gear-cat-count")?.textContent.trim())).join("");
+        cats[0].before(nav);
+      }
       const qInp = nav.querySelector(".gx-search-q");
       const eqBtn = nav.querySelector(".gx-eq-toggle");
       if (qInp && this._gearSearch) qInp.value = this._gearSearch;
@@ -372,12 +339,136 @@ export function bindConditions(html) {
   }
 
   // Шапка-досье: свернуть/развернуть (без перерисовки).
-  html.find(".cg-collapse").on("click", ev => {
+  {
+    const collapseBtn = qMatch(rootEl, ".cg-collapse");
+    if (collapseBtn && !collapseBtn.dataset.whBound) {
+      collapseBtn.dataset.whBound = "1";
+      collapseBtn.addEventListener("click", ev => {
+        ev.preventDefault();
+        const head = (this.element instanceof HTMLElement ? this.element : rootEl)?.querySelector?.(".cg-head");
+        if (!head) return;
+        const min = !head.classList.contains("is-min");
+        head.classList.toggle("is-min", min);
+        try { localStorage.setItem("wh-cog-head-min", min ? "1" : "0"); } catch (e) { /* приватный режим */ }
+      });
+    }
+  }
+
+  // «Бой»: подвкладки (без перерисовки, состояние помним).
+  {
+    const subtabs = [...rootEl.querySelectorAll(".cbx-subtab")];
+    if (subtabs.length) {
+      const setSub = (sub) => {
+        if (!rootEl.querySelector(`.cbx-subtab[data-csub="${sub}"]`)) sub = "weapons";
+        this._combatSub = sub;
+        rootEl.querySelectorAll(".cbx-subtab").forEach(b => b.classList.toggle("active", b.dataset.csub === sub));
+        rootEl.querySelectorAll(".cbx-pane").forEach(p => p.classList.toggle("active", p.dataset.csub === sub));
+      };
+      setSub(this._combatSub || "weapons");
+      for (const b of subtabs) {
+        if (b.dataset.whBound) continue;
+        b.dataset.whBound = "1";
+        b.addEventListener("click", ev => { ev.preventDefault(); setSub(ev.currentTarget.dataset.csub); });
+      }
+    }
+  }
+
+  // «Тело»: подвкладки медицинского журнала + подсветка/переход аугметики (без перерисовки).
+  {
+    const subtabs = [...rootEl.querySelectorAll(".bcx-subtab[data-bsub]")];
+    const setSub = (sub) => {
+      this._bodySub = sub;
+      rootEl.querySelectorAll(".bcx-subtab[data-bsub]").forEach(b => b.classList.toggle("active", b.dataset.bsub === sub));
+      rootEl.querySelectorAll(".bcx-pane[data-bsub]").forEach(p => p.classList.toggle("active", p.dataset.bsub === sub));
+    };
+    if (subtabs.length) {
+      setSub(this._bodySub || "cond");
+      for (const b of subtabs) {
+        if (b.dataset.whBound) continue;
+        b.dataset.whBound = "1";
+        b.addEventListener("click", ev => { ev.preventDefault(); setSub(ev.currentTarget.dataset.bsub); });
+      }
+    }
+    const hot = (n, on) => rootEl.querySelectorAll(`.bs-mark[data-n="${n}"], .bsx-aug-group[data-n="${n}"]`)
+      .forEach(el => el.classList.toggle("is-hot", on));
+    rootEl.querySelectorAll(".bsx-aug-group, .bs-mark").forEach(el => {
+      if (el.dataset.whBound) return;
+      el.dataset.whBound = "1";
+      el.addEventListener("mouseenter", () => hot(el.dataset.n, true));
+      el.addEventListener("mouseleave", () => hot(el.dataset.n, false));
+      if (el.classList.contains("bs-mark")) {
+        el.addEventListener("click", () => {
+          setSub("aug");
+          rootEl.querySelector(`.bsx-aug-group[data-n="${el.dataset.n}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        });
+      }
+    });
+    rootEl.querySelectorAll(".bsx-aug-item[data-item-id]").forEach(el => {
+      if (el.dataset.whBound) return;
+      el.dataset.whBound = "1";
+      el.addEventListener("click", ev => {
+        this.actor.items.get(ev.currentTarget.dataset.itemId)?.sheet.render(true);
+      });
+    });
+  }
+}
+
+/**
+ * Мутирующие слушатели состояний, жизненных потребностей, тела и реакций.
+ * Вызывается строго ПОСЛЕ `if (!this.isEditable) return;`.
+ */
+export function bindConditions(html) {
+  // ── Состояния ─────────────────────────────────────────────────────────
+  html.find(".conditions-add-btn").click(ev => {
     ev.preventDefault();
-    const head = html[0].querySelector(".cg-head");
-    const min = !head.classList.contains("is-min");
-    head.classList.toggle("is-min", min);
-    try { localStorage.setItem("wh-cog-head-min", min ? "1" : "0"); } catch (e) { /* приватный режим */ }
+    this._showAddConditionDialog();
+  });
+
+  // Переключатель типа тела (муж./жен.) на вкладке ТЕЛО.
+  html.find(".bc-sex-toggle").click(async ev => {
+    ev.preventDefault();
+    const cur = ev.currentTarget.dataset.bodytype || this.actor.system.bodyType || "male";
+    await this.actor.update({ "system.bodyType": cur === "female" ? "male" : "female" });
+  });
+
+  // Открыть окно имплантации (хирургеон).
+  html.find(".bc-surgeon-btn").click(ev => { ev.preventDefault(); import("../../../apps/surgeon.mjs").then(m => m.openSurgeon(this.actor)); });
+
+  // Жизненные потребности: изменить стадию Голода/Жажды/Сна (0-3).
+  const _setVital = async (key, val) => {
+    const v = Math.max(0, Math.min(3, Math.round(Number(val) || 0)));
+    await this.actor.update({ [`system.vitals.${key}`]: v });
+  };
+  html.find("[data-vital-adj]").on("click", ev => {
+    ev.preventDefault();
+    const b = ev.currentTarget;
+    const key = b.dataset.vitalAdj;
+    const cur = Math.round(Number(this.actor.system.vitals?.[key]) || 0);
+    _setVital(key, cur + Number(b.dataset.dir));
+  });
+  html.find("[data-vital-reset]").on("click", ev => { ev.preventDefault(); _setVital(ev.currentTarget.dataset.vitalReset, 0); });
+
+  // ── Одержимый: Проявить / Заключить (полудействие + тест Cor+20) ──────────
+  html.find(".poss-manifest-btn").on("click", async ev => {
+    ev.preventDefault();
+    await this._toggleManifest();
+  });
+
+  // Констатация смерти — останавливает кардиомонитор (плоская линия).
+  html.find(".bc-death-toggle").change(async ev => {
+    await this.actor.setFlag("warhammer-dbc", "deceased", ev.currentTarget.checked);
+  });
+
+  // Выбор стороны (Л/П) для имплантов конечностей/глаз в реестре аугметики.
+  html.find(".bc-side-btn").click(async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (!item) return;
+    const side = ev.currentTarget.dataset.side;
+    const cur  = item.getFlag("warhammer-dbc", "bodySide");
+    if (cur === side) await item.unsetFlag("warhammer-dbc", "bodySide");
+    else await item.setFlag("warhammer-dbc", "bodySide", side);
   });
 
   // «Тело»: клик по плашке состояния — включить/снять (уровень по умолчанию 1).
@@ -393,47 +484,10 @@ export function bindConditions(html) {
     }
     await this.actor.update(upd);
   });
+
   // «Бой»: быстрые реакции (одно попадание; модификаторы ситуации — в самих бросках).
   html.find(".cbx-dodge-btn").on("click", ev => { ev.preventDefault(); _performDodge(this.actor); });
   html.find(".cbx-parry-btn").on("click", ev => { ev.preventDefault(); _performParry(this.actor); });
-
-  // «Бой»: подвкладки (без перерисовки, состояние помним).
-  {
-    const root = html[0];
-    const setSub = (sub) => {
-      if (!root.querySelector(`.cbx-subtab[data-csub="${sub}"]`)) sub = "weapons";
-      this._combatSub = sub;
-      root.querySelectorAll(".cbx-subtab").forEach(b => b.classList.toggle("active", b.dataset.csub === sub));
-      root.querySelectorAll(".cbx-pane").forEach(p => p.classList.toggle("active", p.dataset.csub === sub));
-    };
-    if (root.querySelector(".cbx-subtab")) setSub(this._combatSub || "weapons");
-    html.find(".cbx-subtab").on("click", ev => { ev.preventDefault(); setSub(ev.currentTarget.dataset.csub); });
-  }
-  // «Тело»: подвкладки медицинского журнала (без перерисовки, состояние помним).
-  {
-    const root = html[0];
-    const setSub = (sub) => {
-      this._bodySub = sub;
-      root.querySelectorAll(".bcx-subtab[data-bsub]").forEach(b => b.classList.toggle("active", b.dataset.bsub === sub));
-      root.querySelectorAll(".bcx-pane[data-bsub]").forEach(p => p.classList.toggle("active", p.dataset.bsub === sub));
-    };
-    if (root.querySelector(".bcx-subtab[data-bsub]")) setSub(this._bodySub || "cond");
-    html.find(".bcx-subtab[data-bsub]").on("click", ev => { ev.preventDefault(); setSub(ev.currentTarget.dataset.bsub); });
-    // Аугметика ↔ метки био-скана: подсветка при наведении, клик по метке — к списку.
-    const hot = (n, on) => root.querySelectorAll(`.bs-mark[data-n="${n}"], .bsx-aug-group[data-n="${n}"]`)
-      .forEach(el => el.classList.toggle("is-hot", on));
-    root.querySelectorAll(".bsx-aug-group, .bs-mark").forEach(el => {
-      el.addEventListener("mouseenter", () => hot(el.dataset.n, true));
-      el.addEventListener("mouseleave", () => hot(el.dataset.n, false));
-    });
-    root.querySelectorAll(".bs-mark").forEach(el => el.addEventListener("click", () => {
-      setSub("aug");
-      root.querySelector(`.bsx-aug-group[data-n="${el.dataset.n}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }));
-    html.find(".bsx-aug-item[data-item-id]").on("click", ev => {
-      this.actor.items.get(ev.currentTarget.dataset.itemId)?.sheet.render(true);
-    });
-  }
 
   html.find(".condition-remove-btn").click(async ev => {
     ev.preventDefault();

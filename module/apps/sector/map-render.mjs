@@ -28,9 +28,11 @@ const STAR_BRIGHT = new Set(["blueGiant", "supergiant", "whiteStar", "pulsar", "
 //  Камера карты и слоя системы
 // ════════════════════════════════════════════════════════════════════════
 export function svgPoint(svg, ev) {
+  const ctm = svg?.getScreenCTM?.();
+  if (!ctm) return [0, 0];
   const pt = svg.createSVGPoint();
   pt.x = ev.clientX; pt.y = ev.clientY;
-  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const p = pt.matrixTransform(ctm.inverse());
   return [p.x, p.y];
 }
 

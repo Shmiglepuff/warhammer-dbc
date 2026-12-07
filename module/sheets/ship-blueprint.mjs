@@ -158,7 +158,8 @@ function spreadPins(list, aspect) {
     }
     for (const q of P) {
       q.x += (q.ax - q.x) * 0.04; q.y += (q.ay - q.y) * 0.04;   // пружина к месту узла
-      q.x = Math.min(W + SIDE, Math.max(-SIDE, q.x));   // узкий корпус — можно уйти на поле по бокам q.y = Math.min(H - 16, Math.max(16, q.y));
+      q.x = Math.min(W + SIDE, Math.max(-SIDE, q.x));           // узкий корпус — можно уйти на поле по бокам
+      q.y = Math.min(H - 16, Math.max(16, q.y));
     }
     if (!moved && it > 4) break;
   }

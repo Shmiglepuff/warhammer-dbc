@@ -94,14 +94,15 @@ export function spFromInfluence(inf) {
 
 // Класс судна (категория корпуса) — для группировки/отыгрыша.
 export const SHIP_TYPES = {
-  transport:  "Транспорт",
-  raider:     "Рейдер",
-  frigate:    "Фрегат",
-  lightCruiser:"Лёгкий крейсер",
-  cruiser:    "Крейсер",
-  grandCruiser:"Гранд-крейсер",
-  battleship: "Линкор",
-  other:      "Прочее"
+  transport:     "Транспорт",
+  raider:        "Рейдер",
+  frigate:       "Фрегат",
+  lightCruiser:  "Лёгкий крейсер",
+  cruiser:       "Крейсер",
+  battlecruiser: "Линейный крейсер",
+  grandCruiser:  "Гранд-крейсер",
+  battleship:    "Линкор",
+  other:         "Прочее"
 };
 
 // ── Грузы (Cargo / Load Capacity) ──────────────────────────────────────────
@@ -187,21 +188,8 @@ export function crewActiveRows(table, value) {
   return table.filter(r => Number.isFinite(v) && v <= r.t);
 }
 
-// Краткая справка по ключевым свойствам кораблей/узлов (для подсказок).
-export const SHIP_PROPERTIES = {
-  "Aimer (X)":        "Тесты BS из лэнсов, нова-орудий и макробатарей получают +X (на узле — только из него).",
-  "Archeotech":       "Сложное оборудование: штраф к Tech-Use при ремонте (−20, или −10 c FL(Archeotech)).",
-  "Armored (X)":      "Корабль бронирован тяжелее класса: +X к Броне (иногда только с указанной дуги).",
-  "Breathing Heat (X)":"Плазменные двигатели вырабатывают дополнительно +X энергии.",
-  "Chain Reaction (Y)":"При крите 1–2 от этого орудия критический эффект бьёт по Y узлам.",
-  "Clumsy (X)":       "Корабль неуклюж: −X к Манёвренности.",
-  "Dreadnought":      "Сверхтяжёлый корпус (особые правила постройки/повреждений).",
-  "Fast":             "Корабль быстрее своего класса.",
-  "Hybrid Ship":      "Узлы другого класса доступны кораблю (см. перечень в скобках).",
-  "In-build":         "Узел встроен в корпус по умолчанию (не тратит SP/Пространство, в указанной пропорции).",
-  "Limited":          "Доступ к свойству/узлу ограничен (см. скобки).",
-  "Vicious Design (X)":"Жестокая конструкция (часто друкхари): особые эффекты на экипаж/врага."
-};
+// Канонический реестр свойств узлов корабля живёт в ship-properties.mjs.
+export { SHIP_PROPERTIES } from "./ship-properties.mjs";
 
 // ── Грузы: механики книги (раздел «Грузы») ──────────────────────────────────
 
@@ -225,7 +213,9 @@ export const CARGO_QUALITY_R = { poor: -1, common: 0, good: 1, best: 2 };
 export function cargoRarity(sys) {
   const t = getCargoType(sys?.cargoType);
   const manual = Number(sys?.rarity);
-  if (Number.isFinite(manual) && sys?.rarityManual) return manual;
+  if (sys?.rarityManual && sys?.rarity !== "" && sys?.rarity != null && Number.isFinite(manual)) {
+    return { value: manual, known: true, min: manual, max: manual };
+  }
   let base = 0, known = false;
   if (t && t.rMin != null) { base = Math.round((t.rMin + t.rMax) / 2); known = true; }
   let r = base + (CARGO_QUALITY_R[sys?.quality] ?? 0);

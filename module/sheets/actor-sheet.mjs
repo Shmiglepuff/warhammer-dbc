@@ -45,13 +45,13 @@ import { RollMixin } from "./character/rolls.mjs";
 import { SanityMixin } from "./character/sanity.mjs";
 import { XENO_THEMES, _applyEffectExtras, _charLabel, _computeWoundHealing, _groupGifts, applyMixins } from "./character/shared.mjs";
 import { CONDITIONS_DEF, buildGetData } from "./sheet-helpers.mjs";
-import { WhActorSheetBase } from "./v2/legacy-sheet.mjs";
+import { WhActorSheetBase, wrapLegacyDom } from "./v2/legacy-sheet.mjs";
 import { bindGeneral } from "./character/listeners/general.mjs";
 import { bindAdvance } from "./character/listeners/advance.mjs";
 import { bindPaths } from "./character/listeners/paths.mjs";
 import { bindPowers } from "./character/listeners/powers.mjs";
 import { bindItems } from "./character/listeners/items.mjs";
-import { bindConditions } from "./character/listeners/conditions.mjs";
+import { bindConditions, bindConditionsUI } from "./character/listeners/conditions.mjs";
 import { bindCombat } from "./character/listeners/combat.mjs";
 import { esc } from "../helpers/html.mjs";
 import { ensureActorTabTemplate } from "../helpers/template-loader.mjs";
@@ -730,9 +730,9 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       if (!next) { this.render({ force: true }); return; }
       if (this._legacyTabs?.primary === tab) next.classList.add("active");
       pane.replaceWith(next);
-      this._bindTabListeners($(next), tab);
+      this._bindTabListeners(wrapLegacyDom(next), tab);
       if (!this.isEditable) {
-        const SAFE_VIEW_SEL = ".panel-title, [data-fold], [data-disc-f], .abx-open, .gx-chip, .gx-search-q, .gx-eq-toggle, .stx-skill-q, .stx-trained-toggle, .gear-mods-toggle, .cbx-subtab, .bcx-subtab";
+        const SAFE_VIEW_SEL = ".panel-title, [data-fold], [data-disc-f], .abx-q, .abx-kind, .abx-tier, .abx-autof, .abx-grp, .abx-group-h, .abx-open, .abx-chat, .gx-chip, .gx-search-q, .gx-eq-toggle, .stx-skill-q, .stx-trained-toggle, .gear-mods-toggle, .cbx-subtab, .bcx-subtab, .haem-step-head";
         next.querySelectorAll("input, select, textarea, button").forEach(el => {
           if (el.matches(SAFE_VIEW_SEL)) return;
           el.disabled = true;
@@ -782,28 +782,35 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     this._bindTabListeners(html);
   }
 
+  _cleanupNavEye() {
+    if (this._navEyeCancel) {
+      this._navEyeCancel();
+      this._navEyeCancel = null;
+    }
+    if (this._navEyeHandler) {
+      const target = this._navEyeTarget || (this.element instanceof HTMLElement ? this.element : null);
+      target?.removeEventListener("mousemove", this._navEyeHandler);
+      this._navEyeHandler = null;
+      this._navEyeTarget = null;
+    }
+  }
+
+  close(options) {
+    this._cleanupNavEye();
+    return super.close(options);
+  }
+
+  _onClose(options) {
+    this._cleanupNavEye();
+    super._onClose?.(options);
+  }
+
   /** Слушатели содержимого вкладок (вызывается и при полном рендере, и для одной ленивой вкладки). */
   _bindTabListeners(html, onlyTab = null) {
     const has = (t) => !onlyTab || onlyTab === t;
-    // Выбор Элитного архетипа: список фильтруется по расе персонажа, но поле
-    // остаётся текстовым — свой архетип можно просто вписать руками.
-    if (has("abilities") || has("notes")) {
-      html.find(".elite-pick-btn").click(() => this._showElitePicker($(this.element)));
-    }
 
-    // ── Вкладка ГЕМУНКУЛ ──────────────────────────────────────────────────
+    // ── Вкладка ГЕМУНКУЛ: раскрытие описаний ступеней (только чтение) ──────
     if (has("haemonculus")) {
-      html.find(".haem-advance-btn").click(() => this._haemStep(1));
-      html.find(".haem-descend-btn").click(() => this._haemStep(-1));
-      html.find(".haem-toggle-btn").click(ev => {
-        const d = ev.currentTarget.dataset;
-        this._haemToggleTrait(d.kind, d.key);
-      });
-      html.find(".haem-rank-btn").click(ev => {
-        const d = ev.currentTarget.dataset;
-        this._haemRank(d.kind, d.key, Number(d.delta));
-      });
-      // Ступень раскрывается по клику на заголовок — все описания сразу не влезают.
       html.find(".haem-step-head").click(ev => {
         const step = ev.currentTarget.closest(".haem-step");
         const body = step.querySelector(".haem-step-body");
@@ -813,8 +820,6 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       });
     }
 
-    if (has("abilities")) wireEngine(html, this.actor);
-
     // ── Третий Глаз навигатора: зрачок следит за курсором ──────────────────
     const eyeMove = has("nav") ? html.find(".nav-eye-move")[0] : null;
     const eyeSvg  = has("nav") ? html.find(".nav-eye")[0] : null;
@@ -822,9 +827,12 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       const rootEl = this.element instanceof HTMLElement ? this.element : html[0];
       const MAX = 11; // user-units (svg)
       let eyeRaf = 0, lastX = 0, lastY = 0;
+      const isHidden = () => !eyeSvg.isConnected
+        || !eyeSvg.closest(".tab.active")
+        || eyeSvg.getBoundingClientRect().width === 0;
       const updateEye = () => {
         eyeRaf = 0;
-        if (!eyeSvg.isConnected || !eyeSvg.offsetParent) return;
+        if (isHidden()) return;
         const r = eyeSvg.getBoundingClientRect();
         if (!r.width) return;
         let dx = (lastX - (r.left + r.width / 2)) / (r.width / 2);
@@ -834,12 +842,14 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
         eyeMove.style.transform = `translate(${(dx * MAX).toFixed(2)}px, ${(dy * MAX).toFixed(2)}px)`;
       };
       const onEye = (ev) => {
-        if (!eyeSvg.offsetParent) return;
+        if (isHidden()) return;
         lastX = ev.clientX; lastY = ev.clientY;
         if (!eyeRaf) eyeRaf = requestAnimationFrame(updateEye);
       };
-      if (this._navEyeHandler) rootEl?.removeEventListener("mousemove", this._navEyeHandler);
+      this._cleanupNavEye();
       this._navEyeHandler = onEye;
+      this._navEyeTarget = rootEl;
+      this._navEyeCancel = () => { if (eyeRaf) { cancelAnimationFrame(eyeRaf); eyeRaf = 0; } };
       rootEl?.addEventListener("mousemove", onEye, { passive: true });
     }
 
@@ -890,7 +900,35 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       });
     }
 
+    // Немутирующие UI-контролы (кодекс, фильтры, подвкладки, сворачиваемые панели) —
+    // работают для наблюдателей и для всех ленивых вкладок.
+    if (!onlyTab || ["stats", "combat", "effects", "abilities", "gear", "psy", "tech", "nav", "advance", "notes", "faith", "haemonculus", "possession"].includes(onlyTab)) {
+      bindConditionsUI.call(this, html);
+    }
+
     if (!this.isEditable) return;
+
+    // Выбор Элитного архетипа: список фильтруется по расе персонажа, но поле
+    // остаётся текстовым — свой архетип можно просто вписать руками.
+    if (has("abilities") || has("notes")) {
+      html.find(".elite-pick-btn").click(() => this._showElitePicker(wrapLegacyDom(this.element)));
+    }
+
+    // ── Вкладка ГЕМУНКУЛ (мутирующие кнопки) ──────────────────────────────
+    if (has("haemonculus")) {
+      html.find(".haem-advance-btn").click(() => this._haemStep(1));
+      html.find(".haem-descend-btn").click(() => this._haemStep(-1));
+      html.find(".haem-toggle-btn").click(ev => {
+        const d = ev.currentTarget.dataset;
+        this._haemToggleTrait(d.kind, d.key);
+      });
+      html.find(".haem-rank-btn").click(ev => {
+        const d = ev.currentTarget.dataset;
+        this._haemRank(d.kind, d.key, Number(d.delta));
+      });
+    }
+
+    if (has("abilities")) wireEngine(html, this.actor);
 
     // Привязки по темам — module/sheets/character/listeners/*.mjs (при ленивой достройке
     // одной вкладки запускаем только нужные ей биндеры, без 192 пустых .find()).

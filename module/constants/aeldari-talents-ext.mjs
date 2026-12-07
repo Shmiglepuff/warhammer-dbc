@@ -164,7 +164,7 @@ export const AELDARI_TALENTS_EXT = [
 "book": "branch"
 },
 {
-"name": "Volunteer Actor / Доброволец Актер",
+"name": "Volunteer Actor / Доброволец Актёр",
 "tier": 1,
 "god": "Неделимый",
 "apts": "",

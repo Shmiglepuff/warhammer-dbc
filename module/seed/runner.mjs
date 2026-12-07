@@ -36,8 +36,10 @@ export async function withUnlockedPack(pack, fn) {
   try {
     return await fn();
   } finally {
-    if (wasLocked && !pack.locked) {
-      await pack.configure({ locked: true }).catch(e => console.warn(`Warhammer DBC | Re-lock ${pack.collection}:`, e));
+    if (wasLocked) {
+      if (!pack.locked) {
+        await pack.configure({ locked: true }).catch(e => console.warn(`Warhammer DBC | Re-lock ${pack.collection}:`, e));
+      }
       _lockedPacksToRestore.delete(pack.collection);
     }
   }
@@ -87,6 +89,7 @@ const SEED_CODE_FILES = [
 async function signature(seeder, cache) {
   const files = [...new Set([...seeder.files, ...SEED_CODE_FILES])];
   const tags = await Promise.all(files.map(f => etag(f, cache)));
+  if (tags.every(t => !t)) return "";
   return tags.join("|");
 }
 
@@ -103,51 +106,74 @@ async function ensureSeedersLoaded() {
  * Прогон сидеров. force — без проверки подписей; sync — разрешить правки
  * существующего; only — массив id. Возвращает число отработавших сидеров.
  */
-export async function runSeeding({ force = false, sync = false, only = null, quiet = false } = {}) {
-  if (!game.user.isGM || _busy) return 0;
+export async function runSeeding({ force = false, sync = false, only = null, quiet = false, report = null } = {}) {
+  if (!game?.user?.isGM || _busy) return 0;
   _busy = true;
-  await ensureSeedersLoaded();
-  const saved = foundry.utils.deepClone(game.settings.get(NS, "seedSignatures") || {});
-  const etagCache = new Map();
   let ran = 0;
-  const t0 = performance.now();
+  let errors = 0;
   let changed = 0;
+  const t0 = performance.now();
   try {
-    seedMode.sync = !!sync;
-    seedMode.changed = 0;
-    for (const s of SEEDERS) {
-      if (only && !only.includes(s.id)) continue;
-      const sig = await signature(s, etagCache);
-      if (!force && sig && saved[s.id] === sig) continue;
-      try {
-        await s.run();
-        saved[s.id] = sig;
-        ran++;
-      } catch (e) { console.error(`Warhammer DBC | Сидер «${s.id}»:`, e); }
-      // Уступаем цикл событий между сидерами, чтобы интерфейс не фризил.
-      await new Promise(r => setTimeout(r, 16));
+    await ensureSeedersLoaded();
+    const saved = foundry.utils.deepClone(game.settings.get(NS, "seedSignatures") || {});
+    const etagCache = new Map();
+    try {
+      seedMode.sync = !!sync;
+      seedMode.changed = 0;
+      for (const s of SEEDERS) {
+        if (only && !only.includes(s.id)) continue;
+        const sig = await signature(s, etagCache);
+        if (!force && sig && saved[s.id] === sig) continue;
+        try {
+          const res = await s.run();
+          const failed = Boolean(res && typeof res === "object" && (Number(res.errors) > 0 || res.ok === false));
+          if (failed) {
+            errors += Number(res.errors) || 1;
+            console.error(`Warhammer DBC | Сидер «${s.id}» завершился с ошибками (${res.errors ?? 1}).`);
+          } else {
+            if (sig) saved[s.id] = sig;
+            ran++;
+          }
+        } catch (e) {
+          errors++;
+          console.error(`Warhammer DBC | Сидер «${s.id}»:`, e);
+        }
+        // Уступаем цикл событий между сидерами, чтобы интерфейс не фризил.
+        await new Promise(r => setTimeout(r, 16));
+      }
+      changed = seedMode.changed;
+      // Записываем настройку мира только если что-то реально обновилось (иначе на каждый
+      // вход ГМа летит лишняя запись в БД и рассылка сокета всем клиентам).
+      if (ran > 0) await game.settings.set(NS, "seedSignatures", saved);
+    } finally {
+      seedMode.sync = false;
+      seedMode.changed = 0;
     }
-    changed = seedMode.changed;
-    // Записываем настройку мира только если что-то реально обновилось (иначе на каждый
-    // вход ГМа летит лишняя запись в БД и рассылка сокета всем клиентам).
-    if (ran > 0) await game.settings.set(NS, "seedSignatures", saved);
-  } finally {
-    seedMode.sync = false;
-    seedMode.changed = 0;
-    _busy = false;
-  }
-  // Раскладку по книгам гоняем только если реально добавили/синхронизировали записи,
-  // иначе она поднимает getDocuments() по всем 17 компендиумам впустую.
-  try {
+    // Раскладку по книгам гоняем только если реально добавили/синхронизировали записи,
+    // иначе она поднимает getDocuments() по всем 17 компендиумам впустую.
     if (ran && (sync || changed > 0)) {
-      try { const { organizeLibraries } = await import("./organize.mjs"); await organizeLibraries({ quiet: true }); }
-      catch (e) { console.error("Warhammer DBC | Раскладка по книгам:", e); }
+      try {
+        const { organizeLibraries } = await import("./organize.mjs");
+        await organizeLibraries({ quiet: true });
+      } catch (e) {
+        errors++;
+        console.error("Warhammer DBC | Раскладка по книгам:", e);
+      }
     }
   } finally {
-    await _restoreTrackedLocks();
+    try {
+      await _restoreTrackedLocks();
+    } finally {
+      _busy = false;
+    }
+  }
+  if (report && typeof report === "object") {
+    report.ran = ran;
+    report.changed = changed;
+    report.errors = errors;
   }
   if (ran) {
-    console.log(`Warhammer DBC | Заливка библиотек: ${ran} сидер(ов), ${Math.round(performance.now() - t0)} мс${sync ? " (синхронизация)" : ""}.`);
+    console.log(`Warhammer DBC | Заливка библиотек: ${ran} сидер(ов), ${Math.round(performance.now() - t0)} мс${sync ? " (синхронизация)" : ""}${errors ? `, ошибок: ${errors}` : ""}.`);
     if (!quiet) ui.notifications?.info(`Warhammer DBC: библиотеки ${sync ? "синхронизированы" : "обновлены"} (${ran}).`);
   }
   return ran;
@@ -164,7 +190,7 @@ export async function getSeederStatuses() {
 }
 
 // ── Окно «Библиотеки компендиумов» (меню настроек) ─────────────────────────
-const { ApplicationV2 } = foundry.applications.api;
+const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 class SeedMenu extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
     id: "wh-seed-menu",
@@ -235,24 +261,39 @@ export async function runStartupSync() {
 
   if (autoOn && curVer && prevVer !== curVer) {
     try {
-      await runSeeding({ force: true, sync: true, quiet: true });
+      // Неразрушающий аддитивный режим (sync: false): ручные правки ГМа в компендиумах не перезаписываются.
+      const seedReport = { ran: 0, changed: 0, errors: 0 };
+      await runSeeding({ force: true, sync: false, quiet: true, report: seedReport });
       const { syncWorldActors } = await import("./world-sync.mjs");
-      await syncWorldActors({
+      const actorReport = await syncWorldActors({
         reason: "upgrade",
         fromVersion: prevVer,
         toVersion: curVer
       });
-      await game.settings.set(NS, "worldSyncVersion", curVer);
+      const totalErrors = (Number(seedReport.errors) || 0) + (Number(actorReport?.errors) || 0);
+      if (totalErrors === 0 && !actorReport?.busy && !actorReport?.skippedNonActiveGM) {
+        await game.settings.set(NS, "worldSyncVersion", curVer);
+      } else {
+        console.warn(`Warhammer DBC | Автообновление v${curVer} завершилось с ошибками (seed=${seedReport.errors}, actors=${actorReport?.errors ?? 0}); worldSyncVersion не сохранён.`);
+      }
     } catch (e) {
       console.error("Warhammer DBC | Автообновление мира при смене версии:", e);
       ui.notifications?.error("Warhammer DBC: ошибка автообновления персонажей (см. консоль F12).");
     }
-    return;
+  } else {
+    await runSeeding();
   }
 
-  await runSeeding();
+  // Последовательно запускаем разовую миграцию склонностей талантов после сидинга (без гонки с setTimeout).
+  try {
+    const { runTalentAptFix } = await import("./talent-apt-fix.mjs");
+    await runTalentAptFix();
+  } catch (e) {
+    console.error("Warhammer DBC | Починка склонностей талантов:", e);
+  }
 }
 
+if (globalThis.Hooks?.once) {
 Hooks.once("init", () => {
   game.settings.register(NS, "seedSignatures", { scope: "world", config: false, type: Object, default: {} });
   game.settings.register(NS, "worldSyncVersion", { scope: "world", config: false, type: String, default: "" });
@@ -284,3 +325,4 @@ Hooks.once("ready", () => {
   setTimeout(() => runStartupSync(), 1500);
   import("./organize.mjs").then(m => m.ensurePackFolders()).catch(e => console.warn("Warhammer DBC | Папки компендиумов:", e));
 });
+}

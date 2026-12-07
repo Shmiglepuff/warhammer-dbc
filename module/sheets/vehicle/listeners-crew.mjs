@@ -1,7 +1,8 @@
 // module/sheets/vehicle/listeners-crew.mjs
 // Посадка и управление местами экипажа на листе техники (включая drag-drop от игроков-не-владельцев).
+import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 
-/** Сохранить массив мест напрямую (владелец) или по сокету через активного ГМа. */
+/** Сохранить массив мест напрямую (владелец) или через аутентифицированный GM-релей. */
 export async function persistVehicleStations(actor, stations) {
   if (actor.isOwner) {
     await actor.update({ "system.stations": stations });
@@ -12,13 +13,10 @@ export async function persistVehicleStations(actor, stations) {
     ui.notifications.warn("Нужен активный ГМ на сессии, чтобы занять место в чужой технике.");
     return false;
   }
-  game.socket.emit("system.warhammer-dbc", {
-    action: "vehicleStations",
+  return sendGmRequest("vehicleStations", {
     vehicleUuid: actor.uuid,
-    stations,
-    userId: game.user.id
+    stations
   });
-  return true;
 }
 
 /** Перетаскивание актора или токена на лист → посадка на станцию. */

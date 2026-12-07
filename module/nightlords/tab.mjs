@@ -272,38 +272,45 @@ function wire(app, root, actor, NL) {
     const lightSupp = actor.items.find(i => i.type === "gear" && /Глушитель Света/i.test(i.name));
     const qty = Number(lightSupp?.system?.quantity ?? 0);
     if (lightSupp && qty < 1) return ui.notifications.warn("Глушители Света закончились.");
-    if (lightSupp && qty > 0) await lightSupp.update({ "system.quantity": qty - 1 });
     const dur = await new Roll("1d5").evaluate();
-    await nightOp({ light: "dark", usedPush: sceneKey(actor, "lightsupp"), reason: `Глушитель Света (${actor.name}): ${dur.total} раунд.`, logAlways: true });
+    const ok = await nightOp({ light: "dark", usedPush: sceneKey(actor, "lightsupp"), reason: `Глушитель Света (${actor.name}): ${dur.total} раунд.`, logAlways: true });
+    if (!ok) return;
+    if (lightSupp && qty > 0) await lightSupp.update({ "system.quantity": qty - 1 });
     ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [dur], content: nightCard("Глушитель Света", `${esc(actor.name)} бросает гранату «Глушитель Света»: все источники света в <b>10 м</b> гаснут на <b>${dur.total} Раунд(ов)</b> (осталось: ${Math.max(0, qty - 1)} шт.).`) });
   });
   on('[data-nl="title-call"]', async () => {
-    await nightOp({ used: sceneKey(actor, "title") });
+    const ok = await nightOp({ used: sceneKey(actor, "title") });
+    if (!ok) return;
     say(actor, `«${nlFlags(actor).title}»`, `${esc(actor.name)} называет себя. Враг, слышавший о нём, проходит <b>тест Страха +0</b>.`);
   });
 
   // Таланты Ужаса и Охоты
   on('[data-nl="killlight"]', () => killTheLight(actor));
   on('[data-nl="harvest"]', async () => {
-    await nightOp({ terror: 1, used: combatKey(actor, "harvest"), reason: `Жатва Криков (${actor.name})` });
+    const ok = await nightOp({ terror: 1, used: combatKey(actor, "harvest"), reason: `Жатва Криков (${actor.name})` });
+    if (!ok) return;
     say(actor, "Жатва Криков", `Сломленный враг пал от руки ${esc(actor.name)}: Ужас сцены <b>+1</b>.`);
   });
   on('[data-nl="raise"]', async () => {
     const top = [...nlFlags(actor).trophies].sort((a, b) => (Number(b.inf) || 0) - (Number(a.inf) || 0))[0];
-    await nightOp({ used: sceneKey(actor, "raise") });
+    const ok = await nightOp({ used: sceneKey(actor, "raise") });
+    if (!ok) return;
     say(actor, "Свежёванный трофей", `${esc(actor.name)} поднимает «${esc(top?.name)}». Враги в 10 м с Inf ниже <b>${Number(top?.inf) || 0}</b> проходят <b>тест Страха (1)</b>.`);
   });
   on('[data-nl="vox"]', async () => {
-    await nightOp({ usedPush: sceneKey(actor, "vox") });
+    const ok = await nightOp({ usedPush: sceneKey(actor, "vox") });
+    if (!ok) return;
     say(actor, "Вокс-визг", `Вражеские персонажи в 20 м проходят <b>тест Шока${hasTalent(actor, "Vox Scream") ? " −10" : " +0"}</b>.${hasTalent(actor, "Vox Scream") && sceneState().terror >= 3 ? " Ужас 3+: до конца следующего Раунда вражеские офицеры не отдают приказов по воксу, Командное Присутствие — 10 м." : ""}`);
   });
   on('[data-nl="lord"]', async () => {
-    await nightOp({ terror: { set: Math.max(3, sceneState().terror) }, reason: `Повелитель Страха (${actor.name})` });
+    const ok = await nightOp({ terror: { set: Math.max(3, sceneState().terror) }, reason: `Повелитель Страха (${actor.name})` });
+    if (!ok) return;
     await setNl(actor, { once: { ...(nlFlags(actor).once || {}), lord: new Date().toDateString() } });
     say(actor, "Повелитель Страха", `Бой начинается с <b>Ужасом 3</b>. Пороги для Когтя ${esc(actor.name)} — 2/5/8 (выставьте в виджете).`);
   });
   on('[data-nl="suppress"]', async () => {
-    await nightOp({ terror: -2, used: sceneKey(actor, "suppress"), reason: `Повелитель Страха: Подавление (${actor.name})` });
+    const ok = await nightOp({ terror: -2, used: sceneKey(actor, "suppress"), reason: `Повелитель Страха: Подавление (${actor.name})` });
+    if (!ok) return;
     say(actor, "Повелитель Страха", `${esc(actor.name)} тратит <b>2 Ужаса</b>: выбранный вражеский отряд или Орда немедленно проходит <b>тест Подавления</b>.`);
   });
 
@@ -350,7 +357,8 @@ function wire(app, root, actor, NL) {
   });
   on('[data-nl="tr-scene"]', async () => {
     const n = trophyStats(actor).terror;
-    await nightOp({ terror: n, used: sceneKey(actor, "trophy"), reason: `Трофеи ${actor.name}` });
+    const ok = await nightOp({ terror: n, used: sceneKey(actor, "trophy"), reason: `Трофеи ${actor.name}` });
+    if (!ok) return;
     say(actor, "Трофеи на виду", `Враги видят трофеи ${esc(actor.name)}: Ужас сцены <b>+${n}</b>.`);
   });
 
@@ -472,9 +480,11 @@ async function rollVision(actor, NL) {
   const vs = rolls.map(r => NL.visions.find(x => x.roll === r.total));
   let pick = 0;
   if (twice) {
-    pick = await DialogV2().wait({ window: { title: "Взгляд Отца" }, classes: ["warhammer-dbc"], rejectClose: false,
+    const choice = await DialogV2().wait({ window: { title: "Взгляд Отца" }, classes: ["warhammer-dbc"], rejectClose: false,
       content: `<p>Выберите видение. Второе ГМ держит в тайне.</p>`,
-      buttons: vs.map((v, i) => ({ action: `v${i}`, label: `${v.roll}. ${v.name}`, callback: () => i })) }) ?? 0;
+      buttons: vs.map((v, i) => ({ action: `v${i}`, label: `${v.roll}. ${v.name}`, callback: () => i })) });
+    if (choice == null || typeof choice !== "number") return;
+    pick = choice;
   }
   const v = vs[pick];
   await setNl(actor, { vision: { roll: v.roll, spent: false, at: Date.now() } });
@@ -552,9 +562,10 @@ async function necroStep(actor, NL, d) {
     const insRoll = await new Roll("1d5").evaluate();
     const upd = { "system.insanity.value": (Number(actor.system?.insanity?.value) || 0) + insRoll.total };
     if (next === 3 || next === 5) {
+      const curMod = Number(actor.getFlag?.(SYS, "fateMaxMod")) || 0;
       const fMax = Number(actor.system?.fate?.max) || 1;
       const newMax = Math.max(1, fMax - 1);
-      upd["system.fate.max"] = newMax;
+      upd[`flags.${SYS}.fateMaxMod`] = curMod - 1;
       if ((Number(actor.system?.fate?.value) || 0) > newMax) upd["system.fate.value"] = newMax;
     }
     await actor.update(upd);
@@ -564,6 +575,10 @@ async function necroStep(actor, NL, d) {
     const names = new Set((NL_NECRO_GRANTS[cur] || []).map(t => t.name));
     const gone = actor.items.filter(i => Number(i.getFlag(SYS, "nlNecro")) === cur || (names.has(i.name) && i.type === "trait" && !i.getFlag(SYS, "nlNecro")));
     if (gone.length) await actor.deleteEmbeddedDocuments("Item", gone.map(i => i.id));
+    if (cur === 3 || cur === 5) {
+      const curMod = Number(actor.getFlag?.(SYS, "fateMaxMod")) || 0;
+      if (curMod < 0) await actor.update({ [`flags.${SYS}.fateMaxMod`]: curMod + 1 });
+    }
   }
   await setNl(actor, { necroStage: next });
 }

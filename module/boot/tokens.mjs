@@ -68,7 +68,12 @@ Hooks.once("init", () => {
     name: "Вид токенов кораблей", hint: "Модель корабля сверху (по корпусу, можно сменить на листе) или прежний тактический значок с цветом отношения.",
     scope: "world", config: true, type: String, default: "model",
     choices: { model: "Модель корабля (вид сверху)", symbol: "Тактический значок" },
-    onChange: () => { for (const a of game.actors.filter(x => x.type === "ship")) applyShipIdentity(a); }
+    onChange: async () => {
+      if (game.users.activeGM !== game.user) return;
+      for (const a of game.actors.filter(x => x.type === "ship")) {
+        await applyShipIdentity(a);
+      }
+    }
   });
   game.settings.register("warhammer-dbc", "shipArtVersion", { scope: "world", config: false, type: Number, default: 0 });
 });
@@ -81,7 +86,31 @@ Hooks.once("ready", async () => {
   await game.settings.set("warhammer-dbc", "shipArtVersion", SHIP_ART_VERSION);
 });
 
-export async function applyShipIdentity(actor) {
+/** Системная (не кастомная) текстура корабля, которую безопасно заменять авто-подбором. */
+function _isSystemShipArt(src) {
+  if (!src) return true;
+  const s = String(src);
+  return /mystery-man\.svg$/i.test(s)
+    || s.startsWith("systems/warhammer-dbc/assets/ship-icons/")
+    || s.startsWith("systems/warhammer-dbc/assets/ships/")
+    || s === "systems/warhammer-dbc/assets/actor-icons/ship.svg";
+}
+
+function _buildShipTokenDiff(tok, id, fit, normTint, targetTint, { forceArt = false } = {}) {
+  const u = {};
+  let dirty = false;
+  const curSrc = tok?.texture?.src;
+  const canReplaceArt = forceArt || _isSystemShipArt(curSrc);
+  if (canReplaceArt && curSrc !== id.icon) { u["texture.src"] = id.icon; dirty = true; }
+  if (canReplaceArt && normTint(tok?.texture?.tint) !== targetTint) { u["texture.tint"] = id.tint; dirty = true; }
+  if (tok?.texture?.fit !== fit) { u["texture.fit"] = fit; dirty = true; }
+  if (tok?.width !== id.width) { u.width = id.width; dirty = true; }
+  if (tok?.height !== id.height) { u.height = id.height; dirty = true; }
+  if (tok?.disposition !== id.disposition) { u.disposition = id.disposition; dirty = true; }
+  return dirty ? u : null;
+}
+
+export async function applyShipIdentity(actor, { forceArt = false } = {}) {
   if (!actor || actor.type !== "ship") return;
   if (game.users.activeGM !== game.user) return;   // применяет ровно один ГМ
   const id = computeShipIdentity(actor);
@@ -90,31 +119,40 @@ export async function applyShipIdentity(actor) {
   const normTint = (v) => (v == null || v === "" ? null : String(v).toLowerCase());
   const targetTint = normTint(id.tint);
   try {
+    // Непривязанный токен корабля: обновляем ТОЛЬКО этот конкретный токен, не трогая
+    // базовый прототип и соседние непривязанные токены на сценах!
+    if (actor.isToken) {
+      const tok = actor.token;
+      if (tok) {
+        const diff = _buildShipTokenDiff(tok, id, fit, normTint, targetTint, { forceArt });
+        if (diff) await tok.update(diff);
+      }
+      if ((forceArt || _isSystemShipArt(actor.img)) && actor.img !== id.icon) {
+        await actor.update({ img: id.icon });
+      }
+      return;
+    }
+
     const pt = actor.prototypeToken;
     const actorUpd = {};
-    if (actor.img !== id.icon) actorUpd.img = id.icon;
-    if (pt?.texture?.src !== id.icon) actorUpd["prototypeToken.texture.src"] = id.icon;
-    if (normTint(pt?.texture?.tint) !== targetTint) actorUpd["prototypeToken.texture.tint"] = id.tint;
+    if ((forceArt || _isSystemShipArt(actor.img)) && actor.img !== id.icon) actorUpd.img = id.icon;
+    const ptCanArt = forceArt || _isSystemShipArt(pt?.texture?.src);
+    if (ptCanArt && pt?.texture?.src !== id.icon) actorUpd["prototypeToken.texture.src"] = id.icon;
+    if (ptCanArt && normTint(pt?.texture?.tint) !== targetTint) actorUpd["prototypeToken.texture.tint"] = id.tint;
     if (pt?.texture?.fit !== fit) actorUpd["prototypeToken.texture.fit"] = fit;
     if (pt?.width !== id.width) actorUpd["prototypeToken.width"] = id.width;
     if (pt?.height !== id.height) actorUpd["prototypeToken.height"] = id.height;
     if (pt?.disposition !== id.disposition) actorUpd["prototypeToken.disposition"] = id.disposition;
     if (Object.keys(actorUpd).length) await actor.update(actorUpd);
+
     for (const scene of game.scenes) {
-      // Все токены этого корабля (в т.ч. непривязанные) — токен-поля применяются напрямую.
-      const toks = scene.tokens.filter(t => t.actorId === actor.id);
+      // Только ПРИВЯЗАННЫЕ токены базового корабля (непривязанные живут независимо).
+      const toks = scene.tokens.filter(t => t.actorId === actor.id && t.actorLink);
       if (!toks.length) continue;
       const updates = [];
       for (const t of toks) {
-        const u = { _id: t.id };
-        let dirty = false;
-        if (t.texture?.src !== id.icon) { u["texture.src"] = id.icon; dirty = true; }
-        if (normTint(t.texture?.tint) !== targetTint) { u["texture.tint"] = id.tint; dirty = true; }
-        if (t.texture?.fit !== fit) { u["texture.fit"] = fit; dirty = true; }
-        if (t.width !== id.width) { u.width = id.width; dirty = true; }
-        if (t.height !== id.height) { u.height = id.height; dirty = true; }
-        if (t.disposition !== id.disposition) { u.disposition = id.disposition; dirty = true; }
-        if (dirty) updates.push(u);
+        const diff = _buildShipTokenDiff(t, id, fit, normTint, targetTint, { forceArt });
+        if (diff) updates.push({ _id: t.id, ...diff });
       }
       if (updates.length) await scene.updateEmbeddedDocuments("Token", updates);
     }
@@ -126,27 +164,52 @@ Hooks.on("createItem", (item) => { if (item.parent?.type === "ship" && _isHullCo
 Hooks.on("deleteItem", (item) => { if (item.parent?.type === "ship" && _isHullComp(item)) applyShipIdentity(item.parent); });
 Hooks.on("updateItem", (item, ch) => { if (item.parent?.type === "ship" && _isHullComp(item) && ch.name !== undefined) applyShipIdentity(item.parent); });
 Hooks.on("updateActor", (doc, ch) => {
-  if (doc.type === "ship" && (ch.system?.shipRelation !== undefined || ch.system?.shipType !== undefined || ch.system?.shipModel !== undefined)) applyShipIdentity(doc);
+  if (doc.type !== "ship") return;
+  const modelChanged = ch.system?.shipModel !== undefined;
+  if (modelChanged || ch.system?.shipRelation !== undefined || ch.system?.shipType !== undefined) {
+    applyShipIdentity(doc, { forceArt: modelChanged });
+  }
 });
 
 // ── Имя актора → имя токена; арт актора → текстура токена ────────────────────
-// В preUpdate дописываем изменения в прототип-токен той же операции.
-Hooks.on("preUpdateActor", (doc, changes) => {
-  if (typeof changes.name === "string") {
-    foundry.utils.setProperty(changes, "prototypeToken.name", changes.name);
+// В preUpdate дописываем изменения в прототип-токен только если у него не задан
+// свой отдельный кастомный арт / имя, и никогда для синтетических токенов.
+Hooks.on("preUpdateActor", (doc, changes, options) => {
+  if (doc.isToken) return;
+  if (options && typeof options === "object") {
+    options._whPrevName = doc.name;
+    options._whPrevImg  = doc.img;
   }
-  // Арт → токен для всех, кроме кораблей (у кораблей токен-иконка управляется классом корпуса).
-  if (typeof changes.img === "string" && doc.type !== "ship") {
-    foundry.utils.setProperty(changes, "prototypeToken.texture.src", changes.img);
+  if (typeof changes.name === "string" && !foundry.utils.hasProperty(changes, "prototypeToken.name")) {
+    const curPtName = doc.prototypeToken?.name;
+    if (!curPtName || curPtName === doc.name) {
+      foundry.utils.setProperty(changes, "prototypeToken.name", changes.name);
+    }
+  }
+  // Арт → токен для всех, кроме кораблей (у кораблей токен-иконка управляется классом корпуса),
+  // и ТОЛЬКО если прототип-токен ещё не имеет отдельного кастомного арта.
+  if (typeof changes.img === "string" && doc.type !== "ship" && !foundry.utils.hasProperty(changes, "prototypeToken.texture.src")) {
+    const curPtSrc = doc.prototypeToken?.texture?.src;
+    const isDefaultOrSynced = !curPtSrc || /mystery-man\.svg$/i.test(curPtSrc) || curPtSrc === doc.img;
+    if (isDefaultOrSynced) {
+      foundry.utils.setProperty(changes, "prototypeToken.texture.src", changes.img);
+    }
   }
 });
 
-// Размещённые (привязанные) токены тоже подхватывают новое имя/арт актора.
-Hooks.on("updateActor", async (doc, changes) => {
+// Размещённые (привязанные) токены тоже подхватывают новое имя/арт актора,
+// не затирая кастомный арт или кастомное имя, заданные вручную на токене.
+Hooks.on("updateActor", async (doc, changes, options) => {
   if (game.users.activeGM !== game.user) return;
-  const nameChanged = typeof changes.name === "string";
-  const imgChanged  = typeof changes.img === "string" && doc.type !== "ship";
+  if (doc.isToken) return;
+  const nameChanged = typeof changes.name === "string" && foundry.utils.hasProperty(changes, "prototypeToken.name");
+  const imgChanged  = typeof changes.img === "string" && doc.type !== "ship" && foundry.utils.hasProperty(changes, "prototypeToken.texture.src");
   if (!nameChanged && !imgChanged) return;
+  const prevName = options?._whPrevName;
+  const prevImg  = options?._whPrevImg;
+  const variants = Array.isArray(doc.getFlag?.("warhammer-dbc", "tokenVariants"))
+    ? new Set(doc.getFlag("warhammer-dbc", "tokenVariants").map(v => v?.img).filter(Boolean))
+    : null;
   for (const scene of game.scenes) {
     const toks = scene.tokens.filter(t => t.actorId === doc.id && t.actorLink);
     if (!toks.length) continue;
@@ -154,8 +217,19 @@ Hooks.on("updateActor", async (doc, changes) => {
     for (const t of toks) {
       const u = { _id: t.id };
       let dirty = false;
-      if (nameChanged && t.name !== changes.name) { u.name = changes.name; dirty = true; }
-      if (imgChanged && t.texture?.src !== changes.img) { u["texture.src"] = changes.img; dirty = true; }
+      if (nameChanged && t.name !== changes.name && (!t.name || prevName == null || t.name === prevName)) {
+        u.name = changes.name; dirty = true;
+      }
+      if (imgChanged && t.texture?.src !== changes.img) {
+        const curSrc = t.texture?.src;
+        const isDefault = !curSrc || /mystery-man\.svg$/i.test(curSrc);
+        const matchesPrev = prevImg != null
+          ? curSrc === prevImg
+          : (!/\/tokens\//.test(String(curSrc)) && !variants?.has(curSrc));
+        if (isDefault || matchesPrev) {
+          u["texture.src"] = changes.img; dirty = true;
+        }
+      }
       if (dirty) upd.push(u);
     }
     if (!upd.length) continue;

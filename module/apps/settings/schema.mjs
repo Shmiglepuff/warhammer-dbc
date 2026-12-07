@@ -596,6 +596,18 @@ export const SETTING_ITEMS = Object.freeze([
     keywords: "хотбар макросы панель сцены миньоны хаб элиток"
   },
   {
+    key: "loyalVirtueXpMode",
+    section: "rules",
+    subgroup: "core-modules",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Книга Трона: цена продвижений по Добродетелям",
+    desc: "Опциональное правило Книги Трона (гл. I, стр. 6, Приложение стр. 213): считать цену продвижений лоялистов по Добродетели (Доблесть↔Чистота и Стойкость↔Прозрение враждебны) вместо Склонностей.",
+    keywords: "книга трона лоялист добродетель доблесть чистота стойкость прозрение опыт xp продвижения"
+  },
+  {
     key: "toadPhenTables",
     section: "rules",
     subgroup: "toad",

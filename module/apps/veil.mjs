@@ -8,7 +8,6 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { evalTest, signedDeg } from "../helpers/test.mjs";
-import { specialtyMatches } from "../constants/skills.mjs";
 import { VEIL_FACTORS, VEIL_EVENTS, WARP_GODS, warpGod, defaultVeil, veilTotal, veilLevelInfo, veilNavMod }
   from "../constants/veil.mjs";
 import { RITUAL_TYPES, RITUAL_TYPES_MAP, TEST_CHARS, RITUAL_SUMMON_MODS, CURSE_FAMILIARITY,
@@ -639,13 +638,15 @@ export class VeilMystic extends WhAppBase {
       <div class="roll-outcome"><b>${rv}</b> vs Порог <b>${data.thresholdSigned}</b> → ${success
         ? `<span class="roll-success">Успех (${dos} ст.)</span>` : `<span class="roll-fail">Провал</span>`}</div>`;
     if (success) {
-      body += `<div class="dc-line">Демон вселён в оружие. Связывание установлено до <b>${Math.min(dos, Number(D.binding) || 0) || dos}</b> (≤ успехов).</div>
+      const hasBind = D.binding !== "" && D.binding != null && Number.isFinite(Number(D.binding));
+      const bindVal = hasBind ? Math.max(0, Number(D.binding)) : dos;
+      body += `<div class="dc-line">Демон вселён в оружие. Связывание установлено до <b>${Math.min(dos, bindVal)}</b> (≤ успехов).</div>
         <div class="dc-line">Нажмите «Осквернить» на панели, чтобы применить свойства к оружию.</div>`;
     } else {
       body += `<div class="dc-line">Демон вырывается: Сосуд уничтожен, +5 ко всем Хар-кам демона и +2 Раны за каждый Провал Часов. Отвращение Варпа. Участники с Cor&lt;75 получают +1d5+1 Порчи.</div>`;
     }
     body += `<div class="dc-foot">Цена: Ритуалист и ассистенты — 2d10 урона во все Характеристики; Феномен.</div></div>`;
-    await ChatMessage.create(applyChatMode({ content: body, speaker: { alias: "Кузница Душ" } }, chatMode()));
+    await ChatMessage.create(applyChatMode({ content: body, speaker: { alias: "Кузница Душ" }, rolls: [roll], sound: CONFIG.sounds?.dice }, chatMode()));
     this._defileLastSuccess = success ? { dos } : null;
     this.render(false);
   }
@@ -653,6 +654,14 @@ export class VeilMystic extends WhAppBase {
     const D = this.defile;
     const item = this._defileWeapon();
     if (!item) { ui.notifications?.warn("Осквернение: перетащите оружие-сосуд."); return; }
+    if (!game.user?.isGM && !item.isOwner) {
+      ui.notifications?.warn("Осквернение: у вас нет прав изменять это оружие.");
+      return;
+    }
+    if (item.pack && game.packs?.get(item.pack)?.locked) {
+      ui.notifications?.warn("Осквернение: предмет находится в заблокированном компендиуме.");
+      return;
+    }
     if (item.system?.daemonWeapon?.bound) { ui.notifications?.warn("Это оружие уже демоническое."); return; }
     const wb = Math.max(1, Number(D.demonWb) || 1);
     const binding = Math.max(0, Number(D.binding) || 0);
@@ -819,7 +828,12 @@ export class VeilMystic extends WhAppBase {
       el.querySelector(`[name=${name}]`)?.addEventListener("change", e => {
         R[key] = num ? (parseInt(e.target.value) || 0) : e.target.value; rr2();
       });
-    bindR("ritActor", "ritualistId"); bindR("ritType", "type"); bindR("ritSkill", "skillValue");
+    bindR("ritActor", "ritualistId"); bindR("ritType", "type");
+    el.querySelector("[name=ritSkill]")?.addEventListener("change", e => {
+      R.skillValue = e.target.value;
+      R.testChar = "";
+      rr2();
+    });
     bindR("ritChar", "testChar");
     bindR("ritGmMod", "gmMod", true); bindR("ritAssist", "assistants", true);
     bindR("ritAssistB", "assistBonus", true); bindR("ritNumMod", "numMod", true);
@@ -940,7 +954,7 @@ export class VeilMystic extends WhAppBase {
           <div class="roll-threshold">Навигация: <b>${base}</b> ${mod >= 0 ? "+" : ""}${mod} (завеса ${info.label}) → Порог: <b>${eff}</b></div>
           <div class="roll-dice">Бросок: <b>${rv}</b></div>
           <div class="roll-outcome">${success
-            ? `<span class="roll-success">Курс проложен — ${deg} ${deg === 1 ? "ст." : "ст."}</span>`
+            ? `<span class="roll-success">Курс проложен — ${deg} ст.</span>`
             : `<span class="roll-failure">Сбился с курса — ${deg} ст. (риск варп-инцидента)</span>`}</div>
         </div>`,
       rolls: [roll], sound: CONFIG.sounds.dice
@@ -972,14 +986,6 @@ export class VeilMystic extends WhAppBase {
     const J = this.journey;
     return (J.occulum === "damaged" ? -20 : J.occulum === "destroyed" ? -40 : 0)
       + (J.emergency ? -20 : 0) + (J.beaconMod || 0);
-  }
-  _groupTotal(actor, gkey, hints) {
-    const arr = actor?.system?.groupSkills?.[gkey] || [];
-    const hit = arr.find(e => {
-      const spec = e.specialty || e.name || "";
-      return hints.some(h => spec.toLowerCase().includes(h) || specialtyMatches(spec, h));
-    });
-    return hit?.total ?? null;
   }
   async _roll(eff) {
     const roll = await new Roll("1d100").evaluate();
@@ -1024,7 +1030,7 @@ export class VeilMystic extends WhAppBase {
     const res = await this._roll(base + mod);
     let body = `<div class="roll-threshold">Psyniscience: ${base}${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""} → Порог ${res.eff}</div><div class="roll-dice">Бросок: <b>${res.rv}</b></div>`;
     if (res.success) body += `<div class="roll-outcome"><span class="roll-success">Знамения ясны — ${res.deg} ${degWord(res.deg)}. Судно готово ко входу.</span></div>`;
-    else { const g = GUIDE_ESTIMATE[Math.floor(Math.random() * 5)]; body += `<div class="roll-outcome"><span class="roll-failure">Знамения смутны.</span></div><div class="roll-threshold">Оценка Проводника: длительность ${g.mult}, Астрономикон: ${esc(g.astro)}</div>`; }
+    else { const g = GUIDE_ESTIMATE[Math.floor(Math.random() * GUIDE_ESTIMATE.length)]; body += `<div class="roll-outcome"><span class="roll-failure">Знамения смутны.</span></div><div class="roll-threshold">Оценка Проводника: длительность ${g.mult}, Астрономикон: ${esc(g.astro)}</div>`; }
     await this._jPost(`${veilIcon("eye")} Чтение знамений — ${esc(a.name)}`, "stable", body, [res.roll]);
   }
   async _enterWarp() {
@@ -1053,12 +1059,13 @@ export class VeilMystic extends WhAppBase {
   async _directShip() {
     const a = this._journeyNav(); if (!a) { ui.notifications?.warn("Навигация: нет Проводника."); return; }
     const base = this._jSkillTotal(a, this.journey.navSkill) ?? -20;
-    const mod = this._occNavMod();
+    const vMod = veilNavMod(veilTotal(readVeil(currentScene())));
+    const mod = this._occNavMod() + vMod;
     const res = await this._roll(base + mod);
     const mult = jumpDurationMult(res.deg);
     const real = this.journey.baseDuration != null ? `≈ ${Math.ceil(this.journey.baseDuration * ({ "×1/4": .25, "×1/2": .5, "×3/4": .75, "×1": 1, "×2": 2, "×3": 3, "×4": 4 }[mult] || 1))} дн.` : "";
     await this._jPost(`${veilIcon("compass")} Направление корабля — ${esc(a.name)}`, "stable",
-      `<div class="roll-threshold">Navigation (Warp): ${base}${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""} → Порог ${res.eff}</div><div class="roll-dice">Бросок: <b>${res.rv}</b> → ${res.deg > 0 ? res.deg + " СУ" : Math.abs(res.deg) + " СП"}</div><div class="roll-outcome"><span class="${res.success ? "roll-success" : "roll-failure"}">Длительность прыжка: <b>${mult}</b> ${real}</span></div>`, [res.roll]);
+      `<div class="roll-threshold">Navigation (Warp): ${base}${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""}${vMod ? ` (вкл. завесу ${vMod >= 0 ? "+" : ""}${vMod})` : ""} → Порог ${res.eff}</div><div class="roll-dice">Бросок: <b>${res.rv}</b> → ${res.deg > 0 ? res.deg + " СУ" : Math.abs(res.deg) + " СП"}</div><div class="roll-outcome"><span class="${res.success ? "roll-success" : "roll-failure"}">Длительность прыжка: <b>${mult}</b> ${real}</span></div>`, [res.roll]);
   }
   async _warpEncounter() {
     const r = await new Roll("1d100").evaluate();
@@ -1079,17 +1086,26 @@ export class VeilMystic extends WhAppBase {
   async _exitWarp() {
     const a = this._journeyNav(); if (!a) { ui.notifications?.warn("Навигация: нет Проводника."); return; }
     const base = this._jSkillTotal(a, this.journey.navSkill) ?? -20;
-    const mod = this._occNavMod() - 20;
+    const vMod = veilNavMod(veilTotal(readVeil(currentScene())));
+    const mod = this._occNavMod() + vMod - 20;
     const res = await this._roll(base + mod);
-    let body = `<div class="roll-threshold">Navigation (Warp) −20: ${base} ${mod >= 0 ? "+" : ""}${mod} → Порог ${res.eff}</div><div class="roll-dice">Бросок: <b>${res.rv}</b></div>`;
+    let body = `<div class="roll-threshold">Navigation (Warp) −20: ${base} ${mod >= 0 ? "+" : ""}${mod}${vMod ? ` (вкл. завесу ${vMod >= 0 ? "+" : ""}${vMod})` : ""} → Порог ${res.eff}</div><div class="roll-dice">Бросок: <b>${res.rv}</b></div>`;
     if (res.success) body += `<div class="roll-outcome"><span class="roll-success">Точный выход — ${res.deg} ${degWord(res.deg)}.</span></div>`;
-    else { const er = await new Roll("1d100").evaluate(); const row = lookupTable(INACCURATE_EXIT, er.total); body += `<div class="roll-outcome"><span class="roll-failure">Отклонение от курса.</span></div><div class="roll-threshold">Неаккуратный выход (1d100: ${er.total}): ${esc(row.text)}</div>`; await this._jPost(`${veilIcon("door")} Выход из варпа — ${esc(a.name)}`, "torn", body, [res.roll, er]); return; }
+    else {
+      const er = await new Roll("1d100").evaluate();
+      const extra = 10 * Math.max(0, Math.abs(res.deg) - 1);
+      const total = er.total + extra;
+      const row = lookupTable(INACCURATE_EXIT, total);
+      body += `<div class="roll-outcome"><span class="roll-failure">Отклонение от курса (${Math.abs(res.deg)} ${degWord(Math.abs(res.deg))}).</span></div><div class="roll-threshold">Неаккуратный выход (1d100: ${er.total}${extra ? ` +${extra} = ${total}` : ""}): ${esc(row.text)}</div>`;
+      await this._jPost(`${veilIcon("door")} Выход из варпа — ${esc(a.name)}`, "torn", body, [res.roll, er]);
+      return;
+    }
     await this._jPost(`${veilIcon("door")} Выход из варпа — ${esc(a.name)}`, "stable", body, [res.roll]);
   }
   async _warpStorm() {
     const r = await new Roll("1d5").evaluate();
     const row = WARP_STORMS[r.total - 1] || WARP_STORMS[0];
-    if (game.user.isGM) veilShift(row.veil, `Варп-шторм (сила ${row.s})`);
+    if (game.user.isGM) await veilShift(row.veil, `Варп-шторм (сила ${row.s})`);
     await this._jPost(`${veilIcon("storm")} Варп-шторм — сила ${row.s}`, "infernal",
       `<div class="roll-dice">1d5: <b>${r.total}</b></div><div class="roll-threshold"><b>Астропатия:</b> ${esc(row.astro)}</div><div class="roll-threshold"><b>Путешествия:</b> ${esc(row.travel)}</div><div class="rf-veil">Завеса истончается на +${row.veil}.</div>`, [r]);
   }
@@ -1144,14 +1160,16 @@ export class VeilMystic extends WhAppBase {
     const kind = RITUAL_TYPES_MAP[R.type]?.failure || "phenomenon";
     if (kind === "none") return "";
     const prBonus = R.psyker ? Math.min(R.psykerBonus || 0, prMax) : 0;
-    const extra = Math.max(0, failures - 1) * (R.aversionPerFail || 5) + prBonus;
+    const perFail = (R.aversionPerFail !== "" && R.aversionPerFail != null && Number.isFinite(Number(R.aversionPerFail)))
+      ? Number(R.aversionPerFail) : 5;
+    const extra = Math.max(0, failures - 1) * perFail + prBonus;
     const extraTxt = extra ? ` +${extra}` : "";
 
     if (kind === "aversion") {
       const aRoll = await new Roll("1d100").evaluate(); allRolls.push(aRoll);
       const total = aRoll.total + extra;
       const a = lookupAversion(total);
-      if (a.veil && game.user.isGM) veilShift(a.veil, `Отвращение Варпа: ${a.name}`);
+      if (a.veil && game.user.isGM) await veilShift(a.veil, `Отвращение Варпа: ${a.name}`);
       return `<div class="wh-ritual-fail wv-tier-torn">
         <div class="rf-title">${veilIcon("spiral")} Отвращение Варпа: ${aRoll.total}${extraTxt} = <b>${total}</b> → ${esc(a.name)}</div>
         <div class="rf-text">${esc(a.text)}</div>
@@ -1205,7 +1223,7 @@ export class VeilMystic extends WhAppBase {
 let _veil = null;
 export function openVeilMystic(tab = null) {
   if (!_veil) _veil = new VeilMystic();
-  if (tab) _veil.state.tab = tab;
+  if (tab) _veil._uiState.tab = tab;
   _veil.render(true);
   return _veil;
 }

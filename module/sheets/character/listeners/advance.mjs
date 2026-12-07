@@ -9,6 +9,7 @@ import { psyRatingTalentCost } from "../../../helpers/toad-rules.mjs";
 import { affilEntry } from "../../../loyalists/throne.mjs";
 import { Dialog, cultFxOf, talentGroupOf } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
+import { openContextMenu, closeContextMenu } from "../../v2/dom-compat.mjs";
 
 function loyalAffilFriendly(actor, name) {
   const raw = String(actor?.system?.loyalAffil || "");
@@ -89,7 +90,7 @@ export function bindAdvance(html) {
       return ui.notifications.warn("Сначала выберите ранг навыка, потом помечайте его как выданный.");
     this.actor.update({
       [`system.skills.${key}.grantedRank`]: nextGranted,
-      [`system.skills.${key}.cost`]: skillCumCost(SKILLS_DEF[key], rank, null, nextGranted)
+      [`system.skills.${key}.cost`]: skillCumCost(SKILLS_DEF[key], rank, null, nextGranted, { skill: key })
     });
   });
 
@@ -131,7 +132,7 @@ export function bindAdvance(html) {
     if (!on && rank === "untrained")
       return ui.notifications.warn("Сначала выберите ранг навыка, потом помечайте его как выданный.");
     e.grantedRank = on ? "untrained" : rank;
-    e.cost = skillCumCost(GROUP_SKILLS_DEF[gk], rank, e.char, e.grantedRank);
+    e.cost = skillCumCost(GROUP_SKILLS_DEF[gk], rank, e.char, e.grantedRank, { group: gk, specialty: e.specialty || "", spec: e.specialty || "" });
     this.actor.update({ [`system.groupSkills.${gk}`]: entries });
   });
 
@@ -151,7 +152,7 @@ export function bindAdvance(html) {
     const _cc = cultureCat("skill", skillName, "", cultFxOf(this.actor))
       || (loyalAffilFriendly(this.actor, skillName) ? "ally" : null);
     // Пуританин (Книга Трона Revised, стр. 13): Forbidden Lore (Daemons, Warp, Heresy) всегда враждебны.
-    const specTxt = typeof id === "object" ? `${id?.group || ""} ${id?.specialty || ""} ${id?.skill || ""}` : String(id || "");
+    const specTxt = typeof id === "object" ? `${id?.group || ""} ${id?.specialty || id?.spec || ""} ${id?.skill || ""}` : String(id || "");
     const puritanHostile = this.actor.system.alignment === "loyalist" && this.actor.system.loyalMindset === "puritan"
       && /Forbidden Lore|Запретн/i.test(`${skillName} ${specTxt}`) && /Daemons|Warp|Heresy|Демон|Варп|Ерес/i.test(`${specTxt} ${skillName}`);
     // Дружественный навык текущего Пути Аэльдари — на ступень дружественнее (Книга Аэльдари).
@@ -169,7 +170,7 @@ export function bindAdvance(html) {
     if (!st.forbidden) return null;
     let gain = 0; for (let r = o + 1; r <= n; r++) gain += forbiddenCor(RANK_KEYS[r]);
     ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      content: `<div class="wh-path-card forbidden"><b>Запретный навык: ${label}</b><div>Путь «${st.sources.join(", ")}» запрещает этот навык — <b>+${gain} Порчи</b> (снимается медитацией вдвое дороже).</div></div>` });
+      content: `<div class="wh-path-card forbidden"><b>Запретный навык: ${esc(label)}</b><div>Путь «${esc(st.sources.join(", "))}» запрещает этот навык — <b>+${gain} Порчи</b> (снимается медитацией вдвое дороже).</div></div>` });
     return gain;
   };
 
@@ -230,7 +231,7 @@ export function bindAdvance(html) {
       const oldRank = entries[idx].rank;
       entries[idx].rank = el.value;
       const def = GROUP_SKILLS_DEF[el.dataset.group];
-      const pid = { group: el.dataset.group, spec: entries[idx].specialty || "" };
+      const pid = { group: el.dataset.group, specialty: entries[idx].specialty || "", spec: entries[idx].specialty || "" };
       entries[idx].cost = skillCumCost(def, el.value, entries[idx].char, entries[idx].grantedRank || "untrained", pid);
       corGain = forbiddenCorFor(pid, `${def?.label || el.dataset.group}${pid.spec ? ` (${pid.spec})` : ""}`, oldRank, el.value);
     }
@@ -251,27 +252,35 @@ export function bindAdvance(html) {
     const el      = ev.currentTarget;
     const entries = foundry.utils.deepClone(this.actor.system.groupSkills?.[el.dataset.group] ?? []);
     const idx     = parseInt(el.dataset.index);
-    if (entries[idx]) entries[idx].char = el.value;
+    if (entries[idx]) {
+      entries[idx].char = el.value;
+      if (entries[idx].rank && entries[idx].rank !== "untrained") {
+        const def = GROUP_SKILLS_DEF[el.dataset.group];
+        const pid = { group: el.dataset.group, specialty: entries[idx].specialty || "", spec: entries[idx].specialty || "" };
+        entries[idx].cost = skillCumCost(def, entries[idx].rank, entries[idx].char, entries[idx].grantedRank || "untrained", pid);
+      }
+    }
     this.actor.update({ [`system.groupSkills.${el.dataset.group}`]: entries });
   });
 
   // Контекстное меню групповых навыков
   html.find(".group-skill-entry-row").on("contextmenu", ev => {
     ev.preventDefault(); ev.stopPropagation();
-    $(".wh-context-menu").remove();
-    const row      = $(ev.currentTarget);
-    const groupKey = row.data("group");
-    const idx      = parseInt(row.data("index"));
-    const menu = $(`
-      <div class="wh-context-menu">
+    const rowEl    = ev.currentTarget;
+    const groupKey = rowEl.dataset.group;
+    const idx      = parseInt(rowEl.dataset.index);
+    const x = Math.max(4, Math.min(ev.clientX, (window.innerWidth || 1200) - 180));
+    const y = Math.max(4, Math.min(ev.clientY, (window.innerHeight || 800) - 90));
+    const ctx = openContextMenu({
+      html: `<div class="wh-context-menu">
         <div class="wh-ctx-item wh-ctx-rename">✏️ Переименовать</div>
         <div class="wh-ctx-item wh-ctx-delete">🗑️ Удалить</div>
-      </div>
-    `).css({ top: ev.clientY + "px", left: ev.clientX + "px", position: "fixed" });
-    $("body").append(menu);
-    setTimeout(() => { $(document).one("click.wh-ctx", () => menu.remove()); }, 50);
-    menu.find(".wh-ctx-rename").on("click", ev2 => {
-      ev2.stopPropagation(); menu.remove(); $(document).off("click.wh-ctx");
+      </div>`,
+      x, y, delay: 50, escape: true
+    });
+    if (!ctx) return;
+    ctx.menu.querySelector(".wh-ctx-rename")?.addEventListener("click", ev2 => {
+      ev2.stopPropagation(); closeContextMenu();
       const entries = this.actor.system.groupSkills?.[groupKey] ?? [];
       const current = entries[idx]?.specialty ?? "";
       this._showRenameDialog(current).then(newName => {
@@ -281,16 +290,15 @@ export function bindAdvance(html) {
         this.actor.update({ [`system.groupSkills.${groupKey}`]: updated });
       });
     });
-    menu.find(".wh-ctx-delete").on("click", ev2 => {
-      ev2.stopPropagation(); menu.remove(); $(document).off("click.wh-ctx");
+    ctx.menu.querySelector(".wh-ctx-delete")?.addEventListener("click", ev2 => {
+      ev2.stopPropagation(); closeContextMenu();
       const updated = foundry.utils.deepClone(this.actor.system.groupSkills?.[groupKey] ?? []);
       updated.splice(idx, 1);
       this.actor.update({ [`system.groupSkills.${groupKey}`]: updated });
     });
   });
   html.find(".skills-advance-scroll").on("scroll", () => {
-    $(".wh-context-menu").remove();
-    $(document).off("click.wh-ctx");
+    closeContextMenu();
   });
 
   // ── Снаряжение ────────────────────────────────────────────────────────
@@ -354,11 +362,16 @@ export function bindAdvance(html) {
       if (c?.improvement && c.improvement !== "none")
         upd[`system.characteristics.${k}.cost`] = charImpCost(k, c.improvement, c.grantedImp || "none");
     for (const [k, s] of Object.entries(this.actor.system.skills || {}))
-      if (s?.rank && s.rank !== "untrained") upd[`system.skills.${k}.cost`] = skillCumCost(SKILLS_DEF[k], s.rank, null, s.grantedRank || "untrained");
+      if (s?.rank && s.rank !== "untrained") upd[`system.skills.${k}.cost`] = skillCumCost(SKILLS_DEF[k], s.rank, null, s.grantedRank || "untrained", { skill: k });
     for (const [gk, arr2] of Object.entries(this.actor.system.groupSkills || {})) {
       if (!Array.isArray(arr2) || !arr2.length) continue;
       const def = GROUP_SKILLS_DEF[gk];
-      const nw = arr2.map(e => ({ ...e, cost: (e?.rank && e.rank !== "untrained") ? skillCumCost(def, e.rank, e.char, e.grantedRank || "untrained") : (e.cost || 0) }));
+      const nw = arr2.map(e => ({
+        ...e,
+        cost: (e?.rank && e.rank !== "untrained")
+          ? skillCumCost(def, e.rank, e.char, e.grantedRank || "untrained", { group: gk, specialty: e.specialty || "", spec: e.specialty || "" })
+          : (e.cost || 0)
+      }));
       upd[`system.groupSkills.${gk}`] = nw;
     }
     if (Object.keys(upd).length) await this.actor.update(upd);
@@ -374,8 +387,11 @@ export function bindAdvance(html) {
         const a = it.system.aptSource
           ? resolveTalentAptitudes(it.name, it.system.aptitudes || [], it.system.aptSource, defs)
           : (it.system.aptitudes || []);
-        return { _id: it.id, "system.cost": talentCostXP(it.system.tier, a, apts,
-        cultureCat("talent", it.name, talentGroupOf(it.name), cultFxOf(this.actor))) };
+        const cultCat = cultureCat("talent", it.name, talentGroupOf(it.name), cultFxOf(this.actor))
+          || (loyalAffilFriendly(this.actor, it.name) ? "ally" : null)
+          || virtueCatForItem(this.actor, it.system.god || it.system.virtue);
+        const cost = specialTalentCostXP(this.actor, it.name) ?? talentCostXP(it.system.tier, a, apts, cultCat);
+        return { _id: it.id, "system.cost": cost };
       });
     if (talUpd.length) await this.actor.updateEmbeddedDocuments("Item", talUpd);
   };

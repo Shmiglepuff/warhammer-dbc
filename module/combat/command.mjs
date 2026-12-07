@@ -18,9 +18,112 @@ import { rollTest, testOpts, testNotes } from "../helpers/test.mjs";
 import { _degWord, chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { esc } from "../helpers/html.mjs";
+import { sendGmRequest, registerGmRequestHandler, installGmRelay, isPlainObject } from "../helpers/socket-auth.mjs";
+import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
 
 const NS = "warhammer-dbc";
 export const COMMAND_SETTING = "commandSquads";
+const VALID_ROLES = new Set(["commander", "coordinator", "tamer"]);
+const VALID_PRESENCE_MODES = new Set(["extreme", "concentrate", "willpower"]);
+
+function _clampInt(v, lo, hi, fallback = 0) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(lo, Math.min(hi, Math.round(n)));
+}
+
+function _sanitizeSquadPayload(raw, prev = null) {
+  if (!isPlainObject(raw)) return null;
+  const id = typeof raw.id === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(raw.id)
+    ? raw.id
+    : (prev?.id || foundry.utils.randomID(10));
+  const commanderId = typeof raw.commanderId === "string" ? raw.commanderId.slice(0, 48) : (prev?.commanderId || "");
+  const leaderId = typeof raw.leaderId === "string" ? raw.leaderId.slice(0, 48) : (prev?.leaderId || "");
+  const cmdActor = commanderId ? game.actors?.get(commanderId) : null;
+  const hasCam = cmdActor ? detectLeadershipTalents(cmdActor).flags.camaraderie : false;
+  const baseCohesion = clampStartCohesion(Number(raw.baseCohesion ?? prev?.baseCohesion ?? 10) || 10, hasCam);
+  const cohesion = clampCohesion(Number(raw.cohesion ?? prev?.cohesion ?? baseCohesion) || 0);
+  const role = VALID_ROLES.has(raw.role) ? raw.role : (prev?.role || "commander");
+  const presenceMode = VALID_PRESENCE_MODES.has(raw.presenceMode) ? raw.presenceMode : (prev?.presenceMode || "extreme");
+
+  let pendingDetailed = null;
+  if (isPlainObject(raw.pendingDetailed)) {
+    pendingDetailed = {
+      dos: _clampInt(raw.pendingDetailed.dos, 0, 30, 0),
+      rawDos: _clampInt(raw.pendingDetailed.rawDos, 0, 30, 0),
+      ts: _clampInt(raw.pendingDetailed.ts, 0, Number.MAX_SAFE_INTEGER, Date.now())
+    };
+  }
+
+  let activeCommand = null;
+  if (isPlainObject(raw.activeCommand)) {
+    const ac = raw.activeCommand;
+    const kind = ac.kind === "detailed" ? "detailed" : "short";
+    activeCommand = {
+      kind,
+      subKind: typeof ac.subKind === "string" ? ac.subKind.slice(0, 32) : "",
+      dos: _clampInt(ac.dos, 0, 30, 0),
+      rawDos: _clampInt(ac.rawDos, 0, 30, 0),
+      generalCategory: typeof ac.generalCategory === "string" ? ac.generalCategory.slice(0, 32) : "",
+      generalCustom: typeof ac.generalCustom === "string" ? ac.generalCustom.slice(0, 80) : "",
+      targetActorId: typeof ac.targetActorId === "string" ? ac.targetActorId.slice(0, 48) : "",
+      targetName: typeof ac.targetName === "string" ? ac.targetName.slice(0, 120) : "",
+      voiceOfGod: Boolean(ac.voiceOfGod),
+      fromBriefing: Boolean(ac.fromBriefing),
+      issuedAt: _clampInt(ac.issuedAt, 0, Number.MAX_SAFE_INTEGER, Date.now()),
+      ...(isPlainObject(ac.picks) ? {
+        picks: {
+          courage: Boolean(ac.picks.courage),
+          rally: Boolean(ac.picks.rally),
+          volley: Boolean(ac.picks.volley),
+          cover: _clampInt(ac.picks.cover, 0, 15, 0),
+          onslaught: Boolean(ac.picks.onslaught),
+          tactics: typeof ac.picks.tactics === "string" ? ac.picks.tactics.slice(0, 80) : ""
+        }
+      } : {})
+    };
+  }
+
+  const members = [];
+  const seenMembers = new Set();
+  for (const m of (Array.isArray(raw.members) ? raw.members.slice(0, 50) : [])) {
+    if (!isPlainObject(m) || typeof m.actorId !== "string" || !m.actorId || seenMembers.has(m.actorId)) continue;
+    seenMembers.add(m.actorId);
+    members.push({
+      actorId: m.actorId.slice(0, 48),
+      refusesAuthority: Boolean(m.refusesAuthority),
+      moraleBroken: Boolean(m.moraleBroken),
+      singing: Boolean(m.singing),
+      adjutant: Boolean(m.adjutant),
+      backToBack: Boolean(m.backToBack)
+    });
+  }
+
+  return {
+    id,
+    name: String(raw.name || prev?.name || "Отряд").trim().slice(0, 120),
+    role,
+    commanderId,
+    leaderId,
+    baseCohesion,
+    cohesion,
+    risk: _clampInt(raw.risk, 1, 5, prev?.risk ?? 3),
+    presenceActive: Boolean(raw.presenceActive),
+    presenceMode,
+    warChantActive: Boolean(raw.warChantActive),
+    commandLost: Boolean(raw.commandLost),
+    heroicEndRounds: _clampInt(raw.heroicEndRounds, 0, 20, 0),
+    protegePenalty: Boolean(raw.protegePenalty),
+    protegeActorId: typeof raw.protegeActorId === "string" ? raw.protegeActorId.slice(0, 48) : "",
+    briefingCharges: _clampInt(raw.briefingCharges, 0, 20, 0),
+    briefingDos: _clampInt(raw.briefingDos, 1, 20, 1),
+    adjutantUsed: _clampInt(raw.adjutantUsed, 0, 10, 0),
+    voiceOfGodUsed: _clampInt(raw.voiceOfGodUsed, 0, 10, 0),
+    pendingDetailed,
+    activeCommand,
+    members
+  };
+}
 
 let _refreshers = new Set();
 export function registerCommandRefresher(fn) { _refreshers.add(fn); }
@@ -79,9 +182,9 @@ export function canManageSquad(squad, user = game.user) {
 
 /**
  * Сохранить массив отрядов: ГМ пишет напрямую в настройку мира;
- * игрок-командир отправляет запрос активному ГМу через user-флаг `commandReq`.
+ * игрок-командир отправляет запрос активному ГМу через аутентифицированный GM-релей (`whCommandReq`).
  */
-export async function saveCommandSquads(squads) {
+export async function saveCommandSquads(squads, { deleteId = "", deleteIds = null } = {}) {
   if (game.user.isGM) {
     await game.settings.set(NS, COMMAND_SETTING, squads);
     notifyCommandRefresh();
@@ -91,8 +194,22 @@ export async function saveCommandSquads(squads) {
     ui.notifications?.warn("Для сохранения состояния отряда нужен активный ГМ в сети.");
     return false;
   }
-  await game.user.setFlag(NS, "commandReq", { ts: Date.now(), squads });
-  return true;
+  const prev = loadCommandSquads();
+  const nextIds = new Set((Array.isArray(squads) ? squads : []).map(s => s?.id).filter(Boolean));
+  const autoDeleted = prev
+    .filter(s => s?.id && canManageSquad(s) && !nextIds.has(s.id))
+    .map(s => s.id);
+  const delList = [...new Set([
+    ...autoDeleted,
+    ...(Array.isArray(deleteIds) ? deleteIds : []),
+    ...(deleteId ? [deleteId] : [])
+  ].filter(id => typeof id === "string" && id))];
+  const payload = {
+    ts: Date.now(),
+    squads: Array.isArray(squads) ? squads : [],
+    ...(delList.length ? { deleteId: delList[0], deleteIds: delList } : {})
+  };
+  return Boolean(await sendGmRequest("whCommandReq", payload));
 }
 
 /** Точечное обновление одного отряда по id. */
@@ -128,6 +245,73 @@ export function squadsForMember(actor) {
   return loadCommandSquads().filter(s => (s.members || []).some(m => m.actorId === actor.id));
 }
 
+async function _applyCommandReq(req, user) {
+  if (!req || !user || game.user !== game.users.activeGM) return;
+  const current = loadCommandSquads();
+  const byId = new Map(current.map(s => [s.id, s]));
+  let changed = false;
+
+  const delIds = new Set();
+  if (typeof req.deleteId === "string" && req.deleteId) delIds.add(req.deleteId);
+  if (Array.isArray(req.deleteIds)) {
+    for (const d of req.deleteIds) if (typeof d === "string" && d) delIds.add(d);
+  }
+  for (const dId of delIds) {
+    const prev = byId.get(dId);
+    if (prev && canManageSquad(prev, user)) {
+      byId.delete(dId);
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(req.squads)) {
+    for (const rawSq of req.squads.slice(0, 50)) {
+      if (!isPlainObject(rawSq)) continue;
+      const prev = typeof rawSq.id === "string" ? byId.get(rawSq.id) : null;
+      if (prev && canManageSquad(prev, user)) {
+        const clean = _sanitizeSquadPayload(rawSq, prev);
+        if (clean) { byId.set(clean.id, clean); changed = true; }
+      } else if (!prev && canManageSquad(rawSq, user)) {
+        const clean = _sanitizeSquadPayload(rawSq, null);
+        if (clean) { byId.set(clean.id, clean); changed = true; }
+      }
+    }
+  }
+  if (changed) {
+    await game.settings.set(NS, COMMAND_SETTING, [...byId.values()]);
+  }
+}
+
+async function _applyCommandActorOp(req, user) {
+  if (!isPlainObject(req) || !user || game.user !== game.users.activeGM) return;
+  const sq = loadCommandSquads().find(s => s.id === req.squadId);
+  if (!sq || !canManageSquad(sq, user)) return;
+  const memberIds = new Set((sq.members || []).map(m => m.actorId));
+
+  if (req.op === "clearPinned" && Array.isArray(req.actorIds)) {
+    for (const aid of req.actorIds.slice(0, 50)) {
+      if (typeof aid !== "string" || !memberIds.has(aid)) continue;
+      const a = game.actors?.get(aid);
+      if (a?.system?.conditions?.pinned) {
+        await a.update({ "system.conditions.pinned": false });
+      }
+    }
+  } else if (req.op === "healHordePsych" && typeof req.hordeId === "string" && memberIds.has(req.hordeId)) {
+    const horde = game.actors?.get(req.hordeId);
+    if (!horde || horde.type !== "horde") return;
+    const psych = Math.max(0, Number(horde.system?.psychDamage) || 0);
+    const magVal = Number(horde.system?.magnitude?.value) || 0;
+    const magStart = Number(horde.system?.magnitude?.start) || magVal;
+    const reqHeal = _clampInt(req.healed, 0, Math.min(psych, 30), 0);
+    if (reqHeal > 0) {
+      await horde.update({
+        "system.psychDamage": Math.max(0, psych - reqHeal),
+        "system.magnitude.value": Math.min(magStart, magVal + reqHeal)
+      });
+    }
+  }
+}
+
 /** Зарегистрировать настройку мира и приём запросов от игроков-командиров (на init). */
 export function registerCommandSystem() {
   game.settings.register(NS, COMMAND_SETTING, {
@@ -135,21 +319,23 @@ export function registerCommandSystem() {
     onChange: () => notifyCommandRefresh()
   });
 
+  installGmRelay();
+  registerGmRequestHandler("whCommandReq", async (req, user) => {
+    try { await _applyCommandReq(req, user); }
+    catch (e) { console.error("Warhammer DBC | Командование whCommandReq:", e); }
+  });
+  registerGmRequestHandler("whCommandActorOp", async (req, user) => {
+    try { await _applyCommandActorOp(req, user); }
+    catch (e) { console.error("Warhammer DBC | Командование whCommandActorOp:", e); }
+  });
+
+  // Совместимость со старыми запросами через user-флаг commandReq
   Hooks.on("updateUser", async (user, changes) => {
     try {
       const req = foundry.utils.getProperty(changes, `flags.${NS}.commandReq`);
       if (!req || game.user !== game.users.activeGM) return;
       await user.unsetFlag(NS, "commandReq");
-      if (!Array.isArray(req.squads)) return;
-      // Валидируем: игрок может изменять только те отряды, где он владелец Командира/Лидера.
-      const current = loadCommandSquads();
-      const byId = new Map(current.map(s => [s.id, s]));
-      for (const nextSq of req.squads) {
-        const prev = byId.get(nextSq.id);
-        if (prev && canManageSquad(prev, user)) byId.set(nextSq.id, nextSq);
-        else if (!prev && canManageSquad(nextSq, user)) byId.set(nextSq.id, nextSq);
-      }
-      await game.settings.set(NS, COMMAND_SETTING, [...byId.values()]);
+      await _applyCommandReq(req, user);
     } catch (e) { console.error("Warhammer DBC | Командование updateUser:", e); }
   });
 }
@@ -192,7 +378,7 @@ export async function performCommandRoll(squad, {
   const riskInfo = resolveRiskCap(actor, { role, risk: squad.risk, rancor, useEloquence });
   const protPen = (squad.protegePenalty && !ignoreProtegePenalty) ? -30 : 0;
 
-  const fatiguePen = ((actor.system?.fatigue?.value ?? 0) >= 1 && !["t", "inf", "cor"].includes(baseInfo.charKey)) ? -10 : 0;
+  const fatiguePen = evaluateFatiguePenalty(actor, baseInfo.charKey).penalty;
   const eff = baseInfo.base + cohMod + riskInfo.testBonus + protPen + fatiguePen + (Number(extraMod) || 0);
 
   const test = await rollTest(eff, { ...testOpts(actor, baseInfo.charKey), mode });
@@ -359,17 +545,23 @@ export async function applyDetailedCommand(squadId, picks = {}) {
   const actor = game.actors?.get(sq.commanderId);
   const effectsLog = [];
 
-  // Храбрость (1 Усп.): автоматически снимает Подавление (pinned) с подчинённых!
-  if (picks.courage && game.user.isGM) {
+  // Храбрость (1 Усп.): автоматически снимает Подавление (pinned) с подчинённых (свои — сразу, чужие — через ГМа)!
+  if (picks.courage) {
+    const relayIds = [];
     for (const m of sq.members || []) {
       const a = game.actors?.get(m.actorId);
-      if (a?.system?.conditions?.pinned) {
-        await a.update({ "system.conditions.pinned": false });
-      }
+      if (!a?.system?.conditions?.pinned) continue;
+      if (game.user.isGM || a.isOwner) await a.update({ "system.conditions.pinned": false });
+      else relayIds.push(m.actorId);
     }
-    effectsLog.push("Храбрость: Подавление снято со всех подчинённых, выход из Шока и паники Горения, переброс Морали.");
-  } else if (picks.courage) {
-    effectsLog.push("Храбрость: авто-выход из Подавления/Шока/Горения, переброс Морали.");
+    if (relayIds.length && game.users?.activeGM) {
+      await sendGmRequest("whCommandActorOp", { op: "clearPinned", squadId, actorIds: relayIds });
+    }
+    effectsLog.push(
+      relayIds.length && !game.users?.activeGM
+        ? "Храбрость: авто-выход из Подавления/Шока/Горения, переброс Морали (для неподконтрольных бойцов требуется ГМ)."
+        : "Храбрость: Подавление снято со всех подчинённых, выход из Шока и паники Горения, переброс Морали."
+    );
   }
 
   // Сплочение (2 Усп.): +5 к Слаженности, если ниже стартовой на миссию.
@@ -418,8 +610,9 @@ export async function rollBriefing(squadId) {
   const cmdBase = commandBaseThreshold(actor, { role: "commander", charOverride: "int", useLivingLegend: false });
   const intVal = charTotal(actor, "int");
   const logBonus = skillRankMod(actor, "logic");
-  const thrCmd = cmdBase.base - 10;
-  const thrLog = intVal + logBonus - 10;
+  const fatPen = evaluateFatiguePenalty(actor, "int").penalty;
+  const thrCmd = cmdBase.base - 10 + fatPen;
+  const thrLog = intVal + logBonus - 10 + fatPen;
 
   const tCmd = await rollTest(thrCmd, testOpts(actor, "int"));
   const tLog = await rollTest(thrLog, testOpts(actor, "int"));
@@ -483,13 +676,17 @@ export async function rollObedienceOrder(squadId, targetActorId) {
   if (!cmd || !sub) { ui.notifications?.warn("Выберите Командира и подчинённого."); return null; }
 
   const base = commandBaseThreshold(cmd, { role: sq.role });
-  const tCmd = await rollTest(base.base, testOpts(cmd, base.charKey));
-  const wThr = charTotal(sub, "wp");
+  const cmdFat = evaluateFatiguePenalty(cmd, base.charKey).penalty;
+  const cmdThr = base.base + cmdFat;
+  const tCmd = await rollTest(cmdThr, testOpts(cmd, base.charKey));
+  const subFat = evaluateFatiguePenalty(sub, "wp").penalty;
+  const wThr = charTotal(sub, "wp") + subFat;
   const tSub = await rollTest(wThr, testOpts(sub, "wp"));
-  const cmdWins = (tCmd.success && !tSub.success) || (tCmd.success && tSub.success && tCmd.deg >= tSub.deg);
+  const cmdWins = (tCmd.success && !tSub.success)
+    || (tCmd.success && tSub.success && (tCmd.deg > tSub.deg || (tCmd.deg === tSub.deg && cmdThr > wThr)));
 
   const lines = [
-    `Командир ${esc(cmd.name)} (${base.charAbbr} ${base.base}): бросок <b>${tCmd.roll.total}</b> — ${tCmd.success ? `${tCmd.deg} Усп.` : `провал (${tCmd.deg})`}`,
+    `Командир ${esc(cmd.name)} (${base.charAbbr} ${cmdThr}): бросок <b>${tCmd.roll.total}</b> — ${tCmd.success ? `${tCmd.deg} Усп.` : `провал (${tCmd.deg})`}`,
     `Подчинённый ${esc(sub.name)} (W ${wThr}): бросок <b>${tSub.roll.total}</b> — ${tSub.success ? `${tSub.deg} Усп.` : `провал (${tSub.deg})`}`,
     cmdWins
       ? `<span class="roll-success"><b>${esc(sub.name)} вынужден выполнить приказ!</b></span>`
@@ -510,11 +707,19 @@ export async function rollHeroicEnd(squadId, enemyIntimidateThreshold = 40) {
   const cmd = game.actors?.get(sq.commanderId);
   if (!cmd) return null;
   const base = commandBaseThreshold(cmd, { role: "commander", charOverride: "wp", useLivingLegend: false });
-  const tCmd = await rollTest(base.base, testOpts(cmd, "wp"));
+  const cmdFat = evaluateFatiguePenalty(cmd, "wp").penalty;
+  const cmdThr = base.base + cmdFat;
+  const tCmd = await rollTest(cmdThr, testOpts(cmd, "wp"));
   const eThr = Number(enemyIntimidateThreshold) || 40;
   const tEn = await rollTest(eThr, {});
 
-  const netDos = tCmd.success ? (tEn.success ? tCmd.deg - tEn.deg : tCmd.deg) : -1;
+  let netDos = -1;
+  if (tCmd.success) {
+    if (!tEn.success) netDos = tCmd.deg;
+    else if (tCmd.deg > tEn.deg) netDos = tCmd.deg - tEn.deg;
+    else if (tCmd.deg === tEn.deg && cmdThr > eThr) netDos = 1;
+    else netDos = 0;
+  }
   const won = tCmd.success && netDos > 0;
   if (won) {
     await mutateSquad(squadId, s => ({ ...s, commandLost: false, presenceActive: true, heroicEndRounds: netDos }));
@@ -522,7 +727,7 @@ export async function rollHeroicEnd(squadId, enemyIntimidateThreshold = 40) {
     await mutateSquad(squadId, s => ({ ...s, commandLost: true, presenceActive: false, activeCommand: null, heroicEndRounds: 0 }));
   }
   const lines = [
-    `Командир Command(W) (${base.base}): бросок <b>${tCmd.roll.total}</b> — ${tCmd.success ? `${tCmd.deg} Усп.` : `провал`}`,
+    `Командир Command(W) (${cmdThr}): бросок <b>${tCmd.roll.total}</b> — ${tCmd.success ? `${tCmd.deg} Усп.` : `провал`}`,
     `Противник Intimidate(W) (${eThr}): бросок <b>${tEn.roll.total}</b> — ${tEn.success ? `${tEn.deg} Усп.` : `провал`}`,
     won
       ? `<span class="roll-success"><b>Героический Конец!</b> Командование сохраняется на <b>${netDos}</b> раунд(ов).${netDos >= 5 ? " 5+ Успехов — также можно отдать Короткую Команду как Подвигом (через W)!" : ""}</span>`
@@ -542,7 +747,8 @@ export async function rollBrokenSquadTest(squadId, memberActorId, commanderIntim
   const mods = getCommandModifiers(sub, { kind: "morale" });
   const baseW = (mods.presence.willpower && mods.presence.commanderW > charTotal(sub, "wp"))
     ? mods.presence.commanderW : charTotal(sub, "wp");
-  const thr = baseW + mods.moraleBonus;
+  const fatPen = evaluateFatiguePenalty(sub, "wp").penalty;
+  const thr = baseW + mods.moraleBonus + fatPen;
   const t = await rollTest(thr, testOpts(sub, "wp"));
   const intimDos = Math.max(0, Number(commanderIntimidateDos) || 0);
   const savedByFear = !t.success && intimDos > 0 && t.deg <= intimDos;
@@ -581,7 +787,8 @@ export async function rollHideCowardice(squadId, skill = "deceive", mod = 0) {
   if (!cmd) return null;
   const fVal = charTotal(cmd, "fel");
   const rBonus = skillRankMod(cmd, skill);
-  const thr = fVal + rBonus + (Number(mod) || 0);
+  const fatPen = evaluateFatiguePenalty(cmd, "fel").penalty;
+  const thr = fVal + rBonus + fatPen + (Number(mod) || 0);
   const t = await rollTest(thr, testOpts(cmd, "fel"));
   if (!t.success) {
     await mutateSquad(squadId, s => ({ ...s, commandLost: true, presenceActive: false, activeCommand: null }));
@@ -612,20 +819,26 @@ export async function rollHordePsychRecovery(squadId, hordeActorId) {
   const magVal = Number(horde.system?.magnitude?.value) || 0;
   const magStart = Number(horde.system?.magnitude?.start) || magVal;
   let healed = 0;
+  let relayedHeal = false;
+  let needsGmNote = false;
   if (r.test.success && psych > 0) {
     healed = Math.min(psych, Math.max(1, r.cappedDos * 2));
-    if (game.user.isGM) {
+    if (game.user.isGM || horde.isOwner) {
       await horde.update({
         "system.psychDamage": Math.max(0, psych - healed),
         "system.magnitude.value": Math.min(magStart, magVal + healed)
       });
+    } else if (game.users?.activeGM) {
+      relayedHeal = Boolean(await sendGmRequest("whCommandActorOp", { op: "healHordePsych", squadId, hordeId: hordeActorId, healed }));
+    } else {
+      needsGmNote = true;
     }
   }
   await postCommandChat(r.actor, `Контроль Орды: ${horde.name}`, [
     `${r.breakdown} → Порог: <b>${r.eff}</b> · Бросок: <b>${r.test.roll.total}</b>`,
     r.test.success
       ? (psych > 0
-        ? `<span class="roll-success">Успех (${r.cappedDos} Усп.): восстановлено <b>${healed}</b> Магнитуды из ${psych} психоурона.</span>`
+        ? `<span class="roll-success">Успех (${r.cappedDos} Усп.): восстановлено <b>${healed}</b> Магнитуды из ${psych} психоурона${relayedHeal ? " (отправлено ГМу)" : needsGmNote ? " (требуется ГМ для применения)" : ""}.</span>`
         : `<span class="roll-success">Успех (${r.cappedDos} Усп.), у Орды нет Психологического урона.</span>`)
       : `<span class="roll-failure">Провал (${r.test.deg}) — боевой дух Орды не восстановлен.</span>`
   ], r.test.rolls);
@@ -644,9 +857,11 @@ export async function rollRallyReaction(squadId) {
     return null;
   }
   const base = commandBaseThreshold(cmd, { role: "commander", charOverride: "wp", useLivingLegend: false });
-  const t = await rollTest(base.base, testOpts(cmd, "wp"));
+  const fatPen = evaluateFatiguePenalty(cmd, "wp").penalty;
+  const thr = base.base + fatPen;
+  const t = await rollTest(thr, testOpts(cmd, "wp"));
   await postCommandChat(cmd, `Сплотить / Rally (${sq.name})`, [
-    `Реакция Command(W)+0 (Порог ${base.base}) · Бросок: <b>${t.roll.total}</b>`,
+    `Реакция Command(W)+0 (Порог ${thr}) · Бросок: <b>${t.roll.total}</b>`,
     t.success
       ? `<span class="roll-success">Успех (${t.deg} Усп.) — потеря Слаженности отменена!</span>`
       : `<span class="roll-failure">Провал — Слаженность падает как обычно.</span>`
@@ -676,12 +891,16 @@ export async function triggerFieldExecution(squadId, victimActorId) {
   const cmd = game.actors?.get(sq.commanderId);
   const vic = game.actors?.get(victimActorId);
   if (!cmd) return null;
-  if (game.user.isGM) {
-    for (const m of sq.members || []) {
-      if (m.actorId === victimActorId) continue;
-      const a = game.actors?.get(m.actorId);
-      if (a?.system?.conditions?.pinned) await a.update({ "system.conditions.pinned": false });
-    }
+  const relayIds = [];
+  for (const m of sq.members || []) {
+    if (m.actorId === victimActorId) continue;
+    const a = game.actors?.get(m.actorId);
+    if (!a?.system?.conditions?.pinned) continue;
+    if (game.user.isGM || a.isOwner) await a.update({ "system.conditions.pinned": false });
+    else relayIds.push(m.actorId);
+  }
+  if (relayIds.length && game.users?.activeGM) {
+    await sendGmRequest("whCommandActorOp", { op: "clearPinned", squadId, actorIds: relayIds });
   }
   await mutateSquad(squadId, s => ({
     ...s,
@@ -708,7 +927,7 @@ export async function onCommandTurnStart(actor) {
       if (sq.activeCommand) {
         sq.activeCommand = null;
         dirty = true;
-        notes.push(`Командование (${sq.name}): предыдущая Команда завершилась (можно отдать новую).`);
+        notes.push(`Командование (${esc(sq.name)}): предыдущая Команда завершилась (можно отдать новую).`);
       }
       if (sq.pendingDetailed) { sq.pendingDetailed = null; dirty = true; }
       if (Number(sq.heroicEndRounds) > 0) {
@@ -717,7 +936,7 @@ export async function onCommandTurnStart(actor) {
         if (sq.heroicEndRounds <= 0) {
           sq.commandLost = true;
           sq.presenceActive = false;
-          notes.push(`Героический Конец (${sq.name}) завершился — Командование утрачено.`);
+          notes.push(`Героический Конец (${esc(sq.name)}) завершился — Командование утрачено.`);
         } else {
           notes.push(`Героический Конец (${esc(sq.name)}): осталось раундов — <b>${sq.heroicEndRounds}</b>.`);
         }
@@ -730,7 +949,7 @@ export async function onCommandTurnStart(actor) {
       if (mem.moraleBroken) {
         mem.moraleBroken = false;
         dirty = true;
-        notes.push(`Командование (${sq.name}): восстановлена способность получать Команды.`);
+        notes.push(`Командование (${esc(sq.name)}): восстановлена способность получать Команды.`);
       }
       if (sq.cohesion < 0 && !sq.commandLost) {
         notes.push(`⚠️ <b>Сломленный Отряд</b> (${esc(sq.name)}, Слаженность ${sq.cohesion}): если отряд проигрывает бой, пройдите тест Морали W+0.`);

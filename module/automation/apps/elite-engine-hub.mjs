@@ -7,6 +7,7 @@ import {
   esc,
   clamp,
   isActiveGM,
+  getSetting,
   setFlag,
   getAutoFlag,
   actorItems,
@@ -14,6 +15,7 @@ import {
   extractTraitRating,
   postChatCard
 } from "../core/utils.mjs";
+import { addAblativeLayer } from "../combat/ablative-undo.mjs";
 
 /**
  * Проверить право редактировать актора (владелец или активный ГМ).
@@ -193,6 +195,15 @@ export const CORE_ELITE_ENGINES = {
         cost: 3,
         minStage: 4,
         text: "Через Целительный Прожектор снять любой постоянный Критический Эффект (потерянные органы и конечности отрастают за секунды)."
+      },
+      {
+        id: "life-virus-injection",
+        name: "Инъекция Вируса Жизни (Аблативные Раны)",
+        counter: "injections",
+        cost: 1,
+        minStage: 0,
+        fx: { addAblativeFromCap: "ablativeWounds", ablativeLabel: "Вирус Жизни" },
+        text: "Ввести Вирус Жизни выбранной цели (отмеченный/выделенный токен, иначе себе): цель получает Аблативные Раны по текущей Стадии Пакта (7–12)."
       }
     ]
   },
@@ -653,8 +664,10 @@ export function resolveEngineDef(engineKeyOrDef) {
  */
 export function getEngineDefsForActor(actor) {
   if (!actor) return [];
+  const customEnabled = getSetting("enableCustomElites", true);
   const matched = [];
   for (const def of Object.values(CORE_ELITE_ENGINES)) {
+    if (def.slug === "zagonshchik" && !customEnabled) continue;
     if (actorHasElite(actor, def.matcher)) {
       matched.push(def);
     }
@@ -874,7 +887,9 @@ export async function resetEngineState(actor, engineKey) {
   const nextCounters = {};
   for (const cDef of def.counters) {
     const cap = Math.max(0, Number(cur.caps[cDef.capKey]) || 0);
-    nextCounters[cDef.key] = cDef.resetTo === "max" ? cap : 0;
+    nextCounters[cDef.key] = typeof cDef.resetTo === "number"
+      ? clamp(cDef.resetTo, 0, cap)
+      : (cDef.resetTo === "max" ? cap : 0);
   }
   const nextToggles = {};
   for (const tDef of (def.toggles || [])) {
@@ -987,7 +1002,7 @@ export async function spendEngineAction(actor, engineKey, spendIndex) {
 
   const counterKey = spend.counter || def.primaryCounter;
   const counterDef = def.counters.find(c => c.key === counterKey) || def.counters[0];
-  const cost = spend.cost === 0 ? 0 : Math.max(0, Number(spend.cost) || 1);
+  const cost = spend.cost != null ? Math.max(0, Number(spend.cost) || 0) : 1;
   const available = Number(cur.counters[counterKey]) || 0;
 
   if (cost > 0 && available < cost) {
@@ -1047,6 +1062,36 @@ export async function spendEngineAction(actor, engineKey, spendIndex) {
       effects.push(`Усталость снята: ${curFatigue} → 0`);
     } else if (curFatigue > 0) {
       effects.push(`Усталость к снятию: ${curFatigue} → 0`);
+    }
+  }
+  if (spend.fx?.addAblativeFromCap) {
+    const amount = Math.max(0, Number(nextState.caps?.[spend.fx.addAblativeFromCap]) || 0);
+    if (amount > 0) {
+      const targetTokens = [...(globalThis.game?.user?.targets ?? [])];
+      const fallbackTokens = targetTokens.length ? targetTokens : [...(globalThis.canvas?.tokens?.controlled ?? [])];
+      const recipients = fallbackTokens
+        .map(t => t?.actor ?? t?.document?.actor)
+        .filter(Boolean);
+      const uniqueTargets = recipients.length
+        ? [...new Map(recipients.map(a => [actorInstanceKey(a) || a, a])).values()]
+        : [actor];
+      const ablativeLabel = spend.fx.ablativeLabel || spend.name;
+      const granted = [];
+      for (const tgt of uniqueTargets) {
+        if (!canEditActor(tgt)) {
+          effects.push(`${tgt.name || "Цель"}: нет прав выдать +${amount} Аблативных Ран`);
+          continue;
+        }
+        await addAblativeLayer(tgt, {
+          label: ablativeLabel,
+          value: amount,
+          source: def.slug || "maester"
+        });
+        granted.push(tgt.name || "Цель");
+      }
+      if (granted.length) {
+        effects.push(`${ablativeLabel} (+${amount} Аблативных Ран): ${granted.join(", ")}`);
+      }
     }
   }
 
@@ -1120,7 +1165,7 @@ export function createEliteEngineHubClass() {
       this._actorKey = instKey;
       const actorDefs = actor ? getEngineDefsForActor(actor) : [];
       this._activeKey = opts.engineKey || actorDefs[0]?.key || Object.keys(CORE_ELITE_ENGINES)[0];
-      this._hookId = null;
+      this._hooks = [];
     }
 
     get title() {
@@ -1128,23 +1173,43 @@ export function createEliteEngineHubClass() {
       return `Элитные Двигатели${name}`;
     }
 
+    _matchesThisActor(doc) {
+      if (!this._actor || !doc) return false;
+      const myKey = actorInstanceKey(this._actor);
+      const docKey = actorInstanceKey(doc);
+      if (myKey && docKey && myKey === docKey) return true;
+      const tokActorKey = doc.actor ? actorInstanceKey(doc.actor) : "";
+      if (myKey && tokActorKey && myKey === tokActorKey) return true;
+      if (this._actor.token?.id && doc.id && this._actor.token.id === doc.id) return true;
+      return false;
+    }
+
     _ensureHooks() {
-      if (this._hookId != null || !globalThis.Hooks?.on) return;
-      this._hookId = globalThis.Hooks.on("updateActor", (doc) => {
+      if (this._hooks.length > 0 || !globalThis.Hooks?.on) return;
+      const onUpdate = (doc) => {
         if (!this._actor || !this.rendered) return;
-        const myKey = actorInstanceKey(this._actor);
-        const docKey = actorInstanceKey(doc);
-        if (myKey && docKey && myKey === docKey) {
-          this.render();
-        }
-      });
+        if (this._matchesThisActor(doc)) this.render();
+      };
+      const onDelete = (doc) => {
+        if (!this._actor) return;
+        if (this._matchesThisActor(doc)) this.close();
+      };
+      this._hooks.push(["updateActor", globalThis.Hooks.on("updateActor", onUpdate)]);
+      this._hooks.push(["deleteActor", globalThis.Hooks.on("deleteActor", onDelete)]);
+      this._hooks.push(["deleteToken", globalThis.Hooks.on("deleteToken", onDelete)]);
+    }
+
+    _renderIfNoHook() {
+      if (this._hooks.length === 0) this.render();
     }
 
     async close(options = {}) {
-      if (this._hookId != null && globalThis.Hooks?.off) {
-        globalThis.Hooks.off("updateActor", this._hookId);
-        this._hookId = null;
+      if (globalThis.Hooks?.off) {
+        for (const [name, id] of this._hooks) {
+          globalThis.Hooks.off(name, id);
+        }
       }
+      this._hooks = [];
       const key = this._actorKey || actorInstanceKey(this._actor);
       if (key) _openInstances.delete(key);
       return super.close(options);
@@ -1158,8 +1223,9 @@ export function createEliteEngineHubClass() {
       }
 
       const editable = canEditActor(actor);
+      const customEnabled = getSetting("enableCustomElites", true);
       const actorDefs = getEngineDefsForActor(actor);
-      const allDefs = Object.values(CORE_ELITE_ENGINES);
+      const allDefs = Object.values(CORE_ELITE_ENGINES).filter(d => customEnabled || d.slug !== "zagonshchik");
       const visibleDefs = actorDefs.length > 0 ? actorDefs : allDefs;
 
       if (!resolveEngineDef(this._activeKey)) {
@@ -1269,7 +1335,7 @@ export function createEliteEngineHubClass() {
         const cKey = sp.counter || def.primaryCounter;
         const cDef = def.counters.find(c => c.key === cKey);
         const curVal = Number(state.counters[cKey]) || 0;
-        const cost = Number(sp.cost) || 1;
+        const cost = sp.cost != null ? Math.max(0, Number(sp.cost) || 0) : 1;
         const stageLocked = def.hasStages && (Number(sp.minStage) || 0) > state.stage;
         let extraLack = false;
         const extraBadges = [];
@@ -1280,8 +1346,11 @@ export function createEliteEngineHubClass() {
             extraBadges.push(`${ev} ${eDef?.label || ek}`);
           }
         }
-        const disabled = !editable || stageLocked || curVal < cost || extraLack;
-        const costBadge = [`${cost} ${cDef?.label || cKey}`, ...extraBadges].join(" + ");
+        const disabled = !editable || stageLocked || (cost > 0 && curVal < cost) || extraLack;
+        const badgeParts = [];
+        if (cost > 0) badgeParts.push(`${cost} ${cDef?.label || cKey}`);
+        badgeParts.push(...extraBadges);
+        const costBadge = badgeParts.length ? badgeParts.join(" + ") : "Свободно / Тактика";
         return `
           <button type="button" class="wda-spend-btn ${disabled ? "is-disabled" : ""}" data-wda-spend="${idx}" ${disabled ? "disabled" : ""}>
             <div class="wda-spend-head">
@@ -1370,7 +1439,7 @@ export function createEliteEngineHubClass() {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           await setEngineStage(actor, key, Number(btn.dataset.wdaStage));
-          this.render();
+          this._renderIfNoHook();
         });
       });
 
@@ -1382,7 +1451,7 @@ export function createEliteEngineHubClass() {
           const curVal = getEngineState(actor, key)?.counters?.[cKey] ?? 0;
           const targetVal = curVal === clickedVal ? clickedVal - 1 : clickedVal;
           await updateEngineCounter(actor, key, cKey, targetVal, { exact: true });
-          this.render();
+          this._renderIfNoHook();
         });
       });
 
@@ -1390,7 +1459,7 @@ export function createEliteEngineHubClass() {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           await updateEngineCounter(actor, key, btn.dataset.wdaStep, Number(btn.dataset.delta));
-          this.render();
+          this._renderIfNoHook();
         });
       });
 
@@ -1398,7 +1467,7 @@ export function createEliteEngineHubClass() {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           await toggleEngineFlag(actor, key, btn.dataset.wdaToggle);
-          this.render();
+          this._renderIfNoHook();
         });
       });
 
@@ -1409,7 +1478,7 @@ export function createEliteEngineHubClass() {
           const inp = root.querySelector(`[data-wda-list-input="${lKey}"]`);
           if (!inp?.value?.trim()) return;
           await addEngineListEntry(actor, key, lKey, inp.value);
-          this.render();
+          this._renderIfNoHook();
         });
       });
 
@@ -1420,7 +1489,7 @@ export function createEliteEngineHubClass() {
           const lKey = inp.dataset.wdaListInput;
           if (!inp.value.trim()) return;
           await addEngineListEntry(actor, key, lKey, inp.value);
-          this.render();
+          this._renderIfNoHook();
         });
       });
 
@@ -1428,7 +1497,7 @@ export function createEliteEngineHubClass() {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           await removeEngineListEntry(actor, key, btn.dataset.wdaListDel, Number(btn.dataset.idx));
-          this.render();
+          this._renderIfNoHook();
         });
       });
 
@@ -1437,14 +1506,14 @@ export function createEliteEngineHubClass() {
           ev.preventDefault();
           if (btn.disabled) return;
           await spendEngineAction(actor, key, Number(btn.dataset.wdaSpend));
-          this.render();
+          this._renderIfNoHook();
         });
       });
 
       root.querySelector("[data-wda-reset]")?.addEventListener("click", async (ev) => {
         ev.preventDefault();
         await resetEngineState(actor, key);
-        this.render();
+        this._renderIfNoHook();
       });
 
       root.querySelector("[data-wda-close]")?.addEventListener("click", (ev) => {

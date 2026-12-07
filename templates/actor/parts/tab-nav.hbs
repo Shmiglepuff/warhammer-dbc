@@ -11,7 +11,7 @@
         <div class="nav-warp-swirl"></div>
         <svg class="nav-eye" viewBox="0 0 140 90" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <radialGradient id="navIris" cx="50%" cy="50%" r="50%">
+            <radialGradient id="navIris-{{actor.id}}" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stop-color="#000308"/>
               <stop offset="42%" stop-color="#000308"/>
               <stop offset="47%" stop-color="#b3a6ff"/>
@@ -19,15 +19,15 @@
               <stop offset="82%" stop-color="#2a1a6a"/>
               <stop offset="100%" stop-color="#05030f"/>
             </radialGradient>
-            <clipPath id="navEyeClip"><path d="M6 45 C 40 6, 100 6, 134 45 C 100 84, 40 84, 6 45 Z"/></clipPath>
+            <clipPath id="navEyeClip-{{actor.id}}"><path d="M6 45 C 40 6, 100 6, 134 45 C 100 84, 40 84, 6 45 Z"/></clipPath>
           </defs>
           {{!-- белок --}}
           <path class="nav-eye-sclera" d="M6 45 C 40 6, 100 6, 134 45 C 100 84, 40 84, 6 45 Z"/>
-          <g clip-path="url(#navEyeClip)">
+          <g clip-path="url(#navEyeClip-{{actor.id}})">
             <rect x="0" y="0" width="140" height="90" class="nav-eye-bg"/>
             {{!-- подвижный зрачок --}}
             <g class="nav-eye-move">
-              <circle class="nav-eye-iris" cx="70" cy="45" r="23" fill="url(#navIris)"/>
+              <circle class="nav-eye-iris" cx="70" cy="45" r="23" fill="url(#navIris-{{actor.id}})"/>
               <circle class="nav-eye-ring" cx="70" cy="45" r="23"/>
               <circle class="nav-eye-pupil" cx="70" cy="45" r="9.5"/>
               <circle class="nav-eye-glint" cx="62" cy="37" r="3.4"/>

@@ -8,7 +8,7 @@
 //  (Испытательный Срок, счётная книга, Кровавая Ладонь).
 //  Состояние — флаг nlCon {cid, sid, …}: боевое — по id боя, сценовое — по сцене.
 // ════════════════════════════════════════════════════════════════════════
-import { SYS, hasTalent, nightOp, esc, eliteRes, resValue, setRes, sceneState, LIGHT } from "./core.mjs";
+import { SYS, hasTalent, fearless, nightOp, esc, eliteRes, resValue, setRes, sceneState, LIGHT } from "./core.mjs";
 import { nightCard } from "./boot.mjs";
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { actorEliteList } from "../helpers/elites.mjs";
@@ -29,7 +29,7 @@ function load(actor) {
   const s = actor?.getFlag?.(SYS, "nlCon") || {};
   const out = { ...s };
   if (s.cid !== cid()) { Object.assign(out, { cid: cid(), ward: null, avengers: [], intercept: "", kills: 0, screech: false, alt: "ground", challenge: null, weak: "", wakeUsed: false }); }
-  if (s.sid !== sid()) { Object.assign(out, { sid: sid(), atlas: [], marks: [], ashes: [], hand: 0, weakUsed: false, nobleWrath: false, stormUsed: false }); }
+  if (s.sid !== sid()) { Object.assign(out, { sid: sid(), atlas: [], marks: [], ashes: [], hand: 0, weakUsed: false, nobleWrath: false, stormUsed: false, armorTerror: false, cloakTerror: false }); }
   for (const k of ["avengers", "atlas", "marks", "ashes", "ledger"]) out[k] = Array.isArray(out[k]) ? out[k] : [];
   return out;
 }
@@ -197,7 +197,7 @@ function sorcerer(actor, st) {
       ${btn("so-dark", "night-sky", "Погасить свет · 2", `Раз в Раунд Своб.: гасит немагический свет в бPR×5 м до конца Раунда (сейчас: ${LIGHT[light]?.label || light})`, light === "dark")}
       ${hasTalent(actor, "Nostraman Tempest") ? btn("so-storm", "lightning-storm", st.stormUsed ? "Гроза Нострамо · 3" : "Гроза Нострамо", "Раз за сцену (повтор — 3 Тени), Полудействие, W+0: в бPR×10 м (3 м) 1d10+бPR E, Pen 2, Shocking (можно Уклониться); Яркий свет на Раунд (без сгорания своих Теней), затем Тьма") : ""}
       ${hasTalent(actor, "Waking Nightmare") ? btn("so-wake", "screaming", st.wakeUsed ? "Кошмар Наяву (1 ОБ)" : "Кошмар Наяву", "Раз за бой (повтор — 1 ОБ), Полное: 2/3/4 Тени → враги в бPR×2 м тест Fear (1/2/3)") : ""}
-      ${hasTalent(actor, "Lord of Midnight") ? btn("so-midnight", "moon", "Владыка Полуночи", "Раз за сессию, Полное, 1 ОБ и тест W−10: Тьма в бPR×50 м, +3 Ужаса и Тени до макс. бPR") : ""}
+      ${hasTalent(actor, "Lord of Midnight") ? (() => { const mDone = st.midnightUsed === new Date().toDateString() || st.midnightUsed === true; return btn("so-midnight", "moon", mDone ? "Владыка Полуночи ✓" : "Владыка Полуночи", "Раз за сессию, Полное, 1 ОБ и тест W−10: Тьма в бPR×50 м, +3 Ужаса и Тени до макс. бPR", mDone); })() : ""}
     </div>
     <div class="nlc-sub"><small>Метки Кошмара (${st.marks.length}/${pr})</small> <span class="nlc-chips">${st.marks.map((m, i) => chip(m.name, "so-unmark", `data-i="${i}"`, "Снять Метку")).join("") || "<em>нет</em>"}</span>
       ${btn("so-mark", "evil-eyes", "+ Метка", "Враг провалил Страх перед колдуном или поражён его атакующей/ментальной силой")}
@@ -229,15 +229,28 @@ async function soAction(actor, st, act, d) {
   if (act === "so-wake") {
     const r = engine(actor, "Колдун Нострамо"), have = resValue(actor, r);
     if (have < 2) return ui.notifications.warn("Кошмар Наяву требует 2, 3 или 4 Тени.");
-    if (st.wakeUsed) {
-      const fate = Number(actor.system?.fate?.value) || 0;
-      if (fate < 1) return ui.notifications.warn("Повтор Кошмара Наяву в этом бою требует 1 Очко Бесчестия/Судьбы.");
-      await actor.update({ "system.fate.value": fate - 1 });
+    const isRepeat = !!st.wakeUsed;
+    const fate = Number(actor.system?.fate?.value) || 0;
+    if (isRepeat && fate < 1) return ui.notifications.warn("Повтор Кошмара Наяву в этом бою требует 1 Очко Бесчестия/Судьбы.");
+    let spent = 2;
+    if (have > 2) {
+      const maxSpend = Math.min(4, have);
+      const btns = [];
+      for (let n = 2; n <= maxSpend; n++) {
+        btns.push({ action: `s${n}`, label: `${n} Тени → Fear (${n - 1})`, default: n === maxSpend, callback: () => n });
+      }
+      spent = await foundry.applications.api.DialogV2.wait({
+        window: { title: "Кошмар Наяву" }, classes: ["warhammer-dbc"], rejectClose: false,
+        content: `<p>Выберите, сколько Теней потратить (доступно <b>${have}</b>${isRepeat ? "; повтор в этом бою также стоит <b>1 ОБ/ОС</b>" : ""}):</p>`,
+        buttons: btns
+      });
+      if (!spent) return;
     }
-    const spent = Math.min(4, have), fearLvl = spent - 1; // 2→Fear(1), 3→Fear(2), 4→Fear(3)
+    if (isRepeat) await actor.update({ "system.fate.value": fate - 1 });
+    const fearLvl = spent - 1; // 2→Fear(1), 3→Fear(2), 4→Fear(3)
     st.wakeUsed = true; await save(actor, st);
     await setRes(actor, r, have - spent);
-    return say(actor, "Кошмар Наяву", `Потрачено <b>${spent} Теней</b>${st.wakeUsed ? "" : ""}: каждый враг в ${pr * 2} м проходит <b>тест Fear (${fearLvl})</b> (варп-эффект; блокируется аурой Парии).`);
+    return say(actor, "Кошмар Наяву", `Потрачено <b>${spent} Теней</b>${isRepeat ? " и <b>1 ОБ/ОС</b>" : ""}: каждый враг в ${pr * 2} м проходит <b>тест Fear (${fearLvl})</b> (варп-эффект; блокируется аурой Парии).`);
   }
   if (act === "so-mark") {
     const t = target(); if (!t?.actor) return ui.notifications.warn("Выделите целью врага.");
@@ -254,9 +267,12 @@ async function soAction(actor, st, act, d) {
     return say(actor, "Шёпот смерти", `<b>${esc(m.name)}</b> (в ${pr * 10} м, без Fearless) слышит, как умрёт: <b>тест Страха (1)</b> (варп-эффект, 1 раз за сцену на цель).`);
   }
   if (act === "so-midnight") {
+    const today = new Date().toDateString();
+    if (st.midnightUsed === today || st.midnightUsed === true) return ui.notifications.warn("Владыка Полуночи — раз за сессию.");
     const fate = Number(actor.system?.fate?.value) || 0;
     if (fate < 1) return ui.notifications.warn("Владыка Полуночи требует 1 Очко Бесчестия/Судьбы.");
     await actor.update({ "system.fate.value": fate - 1 });
+    st.midnightUsed = today; await save(actor, st);
     const thr = (Number(actor.system?.characteristics?.wp?.total) || 0) - 10;
     const rt = await new Roll("1d100").evaluate();
     const res = evalTest(rt.total, thr, testOpts(actor, "wp"));
@@ -302,10 +318,14 @@ async function coAction(actor, st, act, d) {
     await nightOp({ terror: terrorGain, reason: `${isCover ? "Стереть в Пыль" : "Выжженная Земля"}: ${res.name}` });
     const t = target(), rolls = []; let horde = "";
     if (!isCover && t?.actor?.type === "horde") {
-      const r = await new Roll("1d5").evaluate(); rolls.push(r);
-      const mag = Number(t.actor.system.magnitude?.value ?? t.actor.system.magnitude) || 0;
-      if (t.actor.isOwner) await t.actor.update({ [t.actor.system.magnitude?.value != null ? "system.magnitude.value" : "system.magnitude"]: Math.max(0, mag - r.total) });
-      horde = ` Орда <b>${esc(t.name)}</b> (без Fearless/Mindless) теряет <b>${r.total}</b> Магнитуды.`;
+      if (fearless(t.actor)) {
+        horde = ` Орда <b>${esc(t.name)}</b> (Fearless/Mindless) иммунна к потере Магнитуды.`;
+      } else {
+        const r = await new Roll("1d5").evaluate(); rolls.push(r);
+        const mag = Number(t.actor.system.magnitude?.value ?? t.actor.system.magnitude) || 0;
+        if (t.actor.isOwner) await t.actor.update({ [t.actor.system.magnitude?.value != null ? "system.magnitude.value" : "system.magnitude"]: Math.max(0, mag - r.total) });
+        horde = ` Орда <b>${esc(t.name)}</b> теряет <b>${r.total}</b> Магнитуды${t.actor.isOwner ? "" : " (ГМ внесёт)"}.`;
+      }
     }
     const n = st.ashes.length;
     const realN = st.ashes.filter(x => typeof x === "string" || x?.real !== false).length;

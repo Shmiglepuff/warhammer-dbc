@@ -385,6 +385,27 @@ function findItemOnActor(actor, itemId) {
 }
 
 /**
+ * Проверить право запускать макросы от имени актора (владелец или ГМ).
+ * Для Node-моков без `isOwner` и без `game.user.isGM` разрешает выполнение.
+ */
+function canRunMacroForActor(actor) {
+  if (!actor) return false;
+  const user = globalThis.game?.user;
+  if (user?.isGM) return true;
+  if (actor.isOwner === true) return true;
+  if (actor.isOwner === false) return false;
+  if (typeof user?.isGM === "boolean") {
+    return user.character === actor || (user.character?.id != null && user.character.id === actor.id);
+  }
+  return true;
+}
+
+function denyMacroPermission(actor) {
+  globalThis.ui?.notifications?.warn?.(`Нет прав на выполнение макроса для «${actor?.name || "актора"}».`);
+  return { ok: false, reason: "no-permission" };
+}
+
+/**
  * Выполнить макрос оружия (обычная атака с диалогом, или быстрая атака при `quick: true` / Shift).
  */
 export async function executeWeaponMacro(actorRef, itemId, { quick = false } = {}) {
@@ -393,6 +414,7 @@ export async function executeWeaponMacro(actorRef, itemId, { quick = false } = {
     globalThis.ui?.notifications?.warn?.("Не найден актор для макроса оружия.");
     return { ok: false, reason: "no-actor" };
   }
+  if (!canRunMacroForActor(actor)) return denyMacroPermission(actor);
   const item = findItemOnActor(actor, itemId);
   if (!item) {
     globalThis.ui?.notifications?.warn?.(`Оружие не найдено у «${actor.name}».`);
@@ -439,6 +461,7 @@ export async function executeSkillMacro(actorRef, skillKey) {
     globalThis.ui?.notifications?.warn?.("Не найден актор для броска навыка.");
     return { ok: false, reason: "no-actor" };
   }
+  if (!canRunMacroForActor(actor)) return denyMacroPermission(actor);
   const rawKey = String(skillKey || "").trim();
   if (!rawKey) return { ok: false, reason: "no-skill" };
 
@@ -466,7 +489,7 @@ export async function executeSkillMacro(actorRef, skillKey) {
       if (hit.total != null && hit.total !== "" && Number.isFinite(Number(hit.total))) {
         derivedTotal = Number(hit.total);
       }
-      miscMod = Number(hit.misc) || 0;
+      miscMod = Number(hit.miscBonus ?? hit.misc) || 0;
     }
   } else if (sysSkills[baseKey]) {
     const entry = sysSkills[baseKey];
@@ -475,7 +498,7 @@ export async function executeSkillMacro(actorRef, skillKey) {
     if (entry.total != null && entry.total !== "" && Number.isFinite(Number(entry.total))) {
       derivedTotal = Number(entry.total);
     }
-    miscMod = Number(entry.misc) || 0;
+    miscMod = Number(entry.miscBonus ?? entry.misc) || 0;
   }
 
   const charTotal = Number(actor.system?.characteristics?.[charKey]?.total ?? actor.system?.characteristics?.[charKey]?.base ?? 0) || 0;
@@ -514,6 +537,7 @@ export async function executePowerMacro(actorRef, itemId) {
     globalThis.ui?.notifications?.warn?.("Не найден актор для активации силы.");
     return { ok: false, reason: "no-actor" };
   }
+  if (!canRunMacroForActor(actor)) return denyMacroPermission(actor);
   const item = findItemOnActor(actor, itemId);
   if (!item) {
     globalThis.ui?.notifications?.warn?.(`Сила не найдена у «${actor.name}».`);
@@ -547,6 +571,7 @@ export async function executeDrugMacro(actorRef, itemId) {
     globalThis.ui?.notifications?.warn?.("Не найден актор для применения препарата.");
     return { ok: false, reason: "no-actor" };
   }
+  if (!canRunMacroForActor(actor)) return denyMacroPermission(actor);
   const item = findItemOnActor(actor, itemId);
   if (!item) {
     globalThis.ui?.notifications?.warn?.(`Препарат не найден у «${actor.name}».`);
@@ -574,6 +599,7 @@ export async function executeItemMacro(actorRef, itemId, { openSheet = false } =
     globalThis.ui?.notifications?.warn?.("Не найден актор для макроса предмета.");
     return { ok: false, reason: "no-actor" };
   }
+  if (!canRunMacroForActor(actor)) return denyMacroPermission(actor);
   const item = findItemOnActor(actor, itemId);
   if (!item) {
     globalThis.ui?.notifications?.warn?.(`Предмет не найден у «${actor.name}».`);
@@ -602,6 +628,7 @@ export async function executeItemMacro(actorRef, itemId, { openSheet = false } =
  */
 export async function executeCustomAction(actionKey, actorRef = "") {
   const actor = await resolveActorForMacro(actorRef);
+  if (actor && !canRunMacroForActor(actor)) return denyMacroPermission(actor);
   const modApi = globalThis.game?.warhammerDBC?.automation ?? globalThis.wda ?? {};
 
   switch (actionKey) {
@@ -623,7 +650,7 @@ export async function executeCustomAction(actionKey, actorRef = "") {
         await postChatCard({
           actor,
           title: `Ярость (Frenzy): ${next ? "Активирована" : "Снята"}`,
-          lines: [next ? "Персонаж входит в боевое неистовство (+10 WS, S, T, W; −20 BS, I, F)." : "Боевая ярость угасает."],
+          lines: [next ? "Персонаж входит в боевое неистовство (+10 WS, S, W; −20 BS, I, F; иммунитет к Усталости, Оглушению, Страху и Подавлению)." : "Боевая ярость угасает."],
           cls: "wda-theme-khorne"
         });
         return { ok: true, active: next };

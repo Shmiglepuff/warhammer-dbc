@@ -1053,11 +1053,6 @@ export const ITEM_PATCHES = {
     }
   },
   "armor": {
-    "armor|Nemesis Dreadknight / Немезис Дредноут Рыцарь": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "armor|Боевой Доспех Парагон": {
       "system": {
         "book": "core",
@@ -1258,12 +1253,6 @@ export const ITEM_PATCHES = {
       "system": {
         "book": "core",
         "description": "Броня/защитное снаряжение из книги «DoomBC Core» [Имперское / Броня / Импровизированная]. Показатели AP: Г:4 / Т:4 / Р:4 / Н:4. Макс. Ловкость: 30. Свойства: Open, Sealed, Soft. Вес: 16 кг, R: 0."
-      }
-    },
-    "armor|Вратинская Броня": {
-      "system": {
-        "book": "throne",
-        "description": "AP 7/8/7/7, S +10, Sealed. Не мешает трейту Untouchable: пустота пария продолжает гасить психосилы и тревожить демонов. Wt 30, R 4."
       }
     },
     "armor|Вулканизированный Плащ": {
@@ -1552,12 +1541,6 @@ export const ITEM_PATCHES = {
       "system": {
         "book": "core",
         "description": "Броня/защитное снаряжение из книги «DoomBC Core» [Астартес / Броня / Силовая]. Показатели AP: Г:8 / Т:11 / Р:8 / Н:8. Бонус Силы: +20. Свойства: Gorget (6). Вес: 190 кг, R: 4. Особое: Бронированный горжет частично защищает голову.."
-      }
-    },
-    "armor|Мк X Гравис": {
-      "system": {
-        "book": "throne",
-        "description": "Тяжёлая модификация брони Примарис. AP 10/12/10/10, S +25, Max. A 60. +1 Размер. Позволяет стрелять из тяжёлого оружия без Закрепления."
       }
     },
     "armor|Мк X Примарис": {
@@ -2210,23 +2193,7 @@ export const ITEM_PATCHES = {
     },
     "armorMod|Горжет": {
       "system": {
-        "book": "core",
-        "effects": {
-          "addProps": [
-            "gorget"
-          ],
-          "apAll": 0,
-          "apArms": 0,
-          "apBody": 0,
-          "apHead": 0,
-          "apLegs": 0,
-          "apVsBlast": 0,
-          "apVsEnergy": 0,
-          "apVsImpact": 0,
-          "apVsRending": 0,
-          "charBonuses": [],
-          "maxAgilityMod": 0
-        }
+        "book": "core"
       }
     },
     "armorMod|Грав Рессоры": {
@@ -2973,16 +2940,6 @@ export const ITEM_PATCHES = {
     }
   },
   "gear": {
-    "gear|Aegis Modification / Модификация Эгида": {
-      "system": {
-        "book": "toad"
-      }
-    },
-    "gear|Aegis Pattern / Паттерн Эгида": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "gear|Amethyst of Distortion / Аметист Искажения": {
       "system": {
         "book": "core"
@@ -3075,11 +3032,6 @@ export const ITEM_PATCHES = {
       }
     },
     "gear|Blackstone Shard Amulet / Амулет из Чернокаменного Осколка": {
-      "system": {
-        "book": "toad"
-      }
-    },
-    "gear|Blessed / Благословенная": {
       "system": {
         "book": "toad"
       }
@@ -3237,11 +3189,6 @@ export const ITEM_PATCHES = {
         "book": "toad"
       }
     },
-    "gear|Empyreal Lance / Эмпирийное Копье": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "gear|Endless Grasp / Бесконечная Хватка": {
       "system": {
         "book": "core"
@@ -3347,11 +3294,6 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Hexagrammic Wards / Гексаграммические Обереги": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "gear|Hip Holster / Набедренная Кобура": {
       "system": {
         "book": "core"
@@ -3365,11 +3307,6 @@ export const ITEM_PATCHES = {
     "gear|Holo-Suit / Голо-Костюм Арлекина": {
       "system": {
         "book": "aeldari-branches"
-      }
-    },
-    "gear|Icon of Just / Икона Правосудия": {
-      "system": {
-        "book": "toad"
       }
     },
     "gear|Icon of Silence / Икона Тишины": {
@@ -3482,11 +3419,6 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Noctic Shield / Ноктиковый Щит": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "gear|Noctilith Sigil / Ноктилитовый Сигил": {
       "system": {
         "book": "toad"
@@ -3512,19 +3444,9 @@ export const ITEM_PATCHES = {
         "book": "toad"
       }
     },
-    "gear|Nullbot / Нульболт": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "gear|Obsidian Web / Обсидиановая Паутина": {
       "system": {
         "book": "core"
-      }
-    },
-    "gear|Old Nemesis Pattern / Старый Паттерн Немезис Оружия": {
-      "system": {
-        "book": "toad"
       }
     },
     "gear|Omni-Dimensional Whistle / Меж-Измеренческий Свисток": {
@@ -3547,11 +3469,6 @@ export const ITEM_PATCHES = {
         "book": "aeldari-branches"
       }
     },
-    "gear|Pentagrammic Wards / Пентаграммические Обереги": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "gear|Personal Teleporter / Персональный Телепортер": {
       "system": {
         "book": "toad"
@@ -3560,11 +3477,6 @@ export const ITEM_PATCHES = {
     "gear|Phantasm Grenade Launcher / Гранатомёт Фантазм": {
       "system": {
         "book": "aeldari-branches"
-      }
-    },
-    "gear|Phase-Steel / Фазовое Железо": {
-      "system": {
-        "book": "toad"
       }
     },
     "gear|Photo-Visor / Фото-Визор": {
@@ -3582,22 +3494,12 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Psi-Booster / Пси-Усилитель": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "gear|Psi-Occulum / Пси-Оккулюм": {
       "system": {
         "book": "core"
       }
     },
     "gear|Psi-Resonant Pentacle / Пси-Резонансный Пентакль": {
-      "system": {
-        "book": "toad"
-      }
-    },
-    "gear|Psi-Tracker / Психический Трекер": {
       "system": {
         "book": "toad"
       }
@@ -3618,11 +3520,6 @@ export const ITEM_PATCHES = {
       }
     },
     "gear|Psykana Collar / Психический Ошейник": {
-      "system": {
-        "book": "toad"
-      }
-    },
-    "gear|Purgatus / Пургатус": {
       "system": {
         "book": "toad"
       }
@@ -3765,11 +3662,6 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Simulacrum Nullifcatus / Симулякрум Нуллифкатус": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "gear|Skull Totem / Тотем Черепов": {
       "system": {
         "book": "core"
@@ -3857,11 +3749,6 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Truesilver Armour / Истинносеребренная Броня": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "gear|Undead Heart / Немертвое Сердце": {
       "system": {
         "book": "core"
@@ -3887,11 +3774,6 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Vortimer Pattern / Паттерн Вортимер": {
-      "system": {
-        "book": "toad"
-      }
-    },
     "gear|Vox Caster / Вокс Кастер": {
       "system": {
         "book": "core"
@@ -3911,11 +3793,6 @@ export const ITEM_PATCHES = {
       "system": {
         "availability": 3,
         "book": "aeldari"
-      }
-    },
-    "gear|Warp Stabilization Field / Поле Стабилизации Варпа": {
-      "system": {
-        "book": "toad"
       }
     },
     "gear|Webway Keystone / Ключ-Камень Паутины": {
@@ -9623,12 +9500,6 @@ export const ITEM_PATCHES = {
         "description": "Оружие (тяжёлое/бортовое, тип solid) из книги «DoomBC Machines» [Общие]. Характеристики: Дальность: 50 м, Режим огня: 1/–/–, Урон: 4d10+20 (Взрывной (X)), Пробитие: 10, Магазин: 1, Перезарядка: 3. Свойства: concussive(3), blast(10), ordnance, wrecker(3). Особые правила: Боезапас в укладке: 25."
       }
     },
-    "weapon|Disintegration Cannon / Дезинтегратор": {
-      "system": {
-        "book": "aeldari-tech",
-        "description": "Оружие (тяжёлое/бортовое, тип exotic) из книги «Книга Аэльдари» [Аэльдари]. Характеристики: Дальность: 500 м, Режим огня: –/5/8, Урон: 2d10+16 (Энергетический (E)), Пробитие: 12, Перезарядка: –. Свойства: blast(6), reliable. Особые правила: Боезапас: ∞ (энергия/подача). Особые Правила: Техника Небес – Этот скиммер был создан для войны в небесах. Может постоянно летать на Низкой высоте. Может летать на Приземленной, Низкой и Высокой высоте (совершая Смену Высоты полным действием, при этом двигаясь на от ½ до 1 SPD м). За каждый свой Размер больше 0 техника получает штраф –10 к Маневренности из-за не предрасположенности к полноценным воздушным боям. Пилот может перебрасывать все тесты на Вираж, Полный Ход и Хаотичное Маневрирование, а также получает +1 Реакцию, которую он может потратить только на Вираж. Голополе Эльдар – Техника оборудована эльдарским голополем, что мешает противнику стрелять по ней. Любые стрелковые атаки, совершаемые дальше, чем с дистанции в Упор по данному транспортному средству получают штраф –20. Размер техники в расчете бонусов для противников для стрельбы по ней уменьшается на –2, а размер техники никак не влияет на скрытность. По технике с голополем нельзя совершать Избирательные и Прицельные атаки. На Малом Ходу техника не издает звука (по крайней мере, пока не откроет огонь из орудий), не засекается ауспексами и техно-чувствами Механикум, а его корпус подогревается или охлаждается до температуры фона, скрывая его от тепловизоров. Подавитель – Тесты стрельбы на Подавление из этой техники получают бонус +30, а штраф от Подавления увеличивается на –10.."
-      }
-    },
     "weapon|Disintegrator Cannon / Дезинтегратор": {
       "system": {
         "book": "aeldari-tech",
@@ -10267,12 +10138,6 @@ export const ITEM_PATCHES = {
       "system": {
         "book": "aeldari-tech",
         "description": "Почти всегда устанавливаясь на технику, Импульсный Лазер объединяет невероятную скорострельность и пробивную способность. Два ствола импульсного лазера способны нанести огромные повреждения как вражеской пехоте, так и вражеской технике. По сравнению с Сияющим Копьем оно не обладает той же пробивной силой, но обладает дальностью стрельбы и скорострельностью."
-      }
-    },
-    "weapon|Pulse-Disintegration / Импульсный Дезинтегратор": {
-      "system": {
-        "book": "aeldari-tech",
-        "description": "Оружие (тяжёлое/бортовое, тип laser) из книги «Книга Аэльдари» [Аэльдари]. Характеристики: Дальность: 300 м, Режим огня: –/5/8, Урон: 2d10+16 (Энергетический (E)), Пробитие: 12, Перезарядка: †. Свойства: blast(6), reliable, storm(3). Особые правила: Боезапас: ∞ (энергия/подача)."
       }
     },
     "weapon|Punisher Gatling Cannon / Гатлинг-Пушка Каратель": {
@@ -12292,21 +12157,6 @@ export const ITEM_PATCHES = {
         "description": "Специализированный мехадендрит для термической и химической обработки поверхностей. Дает бонус +10 к тестам Tech-Use и Trade для ремонта техники, повышающийся до +30 для ее перекрашивания и прочих косметических модификаций. Может использоваться для стрельбы аналогично баллистическому мехадендриту, как Легион-Огнемет с Rng 5м, не тратящий стандартные боеприпасы, но имеет два бака для альтернативного топлива (которое он может тратить), между которыми и основным режимом он может переключаться за свободное действие."
       }
     },
-    "weapon|Gatling Psilencer / Гатлинг-Псиглушитель": {
-      "system": {
-        "book": "toad",
-        "damage": "2d10+6",
-        "damageType": "rending",
-        "description": "Оружие (тяжёлое/бортовое, тип exotic) из книги «Жабья Книга Псайкеров» [Жабья Книга / Арсенал Серых Рыцарей]. Характеристики: Дальность: 75 м, Режим огня: –/–/7, Урон: 2d10+6 (Разрывной (R)), Пробитие: 0, Магазин: 400, Перезарядка: –. Свойства: force, sanctified, storm. Особые правила: ◆ «Жабья Книга Псайкеров», автор — Жаба..",
-        "magazineCur": 400,
-        "magazineMax": 400,
-        "penetration": 0,
-        "range": 75,
-        "reload": "8",
-        "rof_full": 7,
-        "rof_single": 0
-      }
-    },
     "weapon|Gemynd Blaster / Гемюндский Бластер": {
       "system": {
         "book": "toad"
@@ -12316,33 +12166,6 @@ export const ITEM_PATCHES = {
       "system": {
         "availability": 4,
         "book": "toad"
-      }
-    },
-    "weapon|Heavy Incinerator / Тяжёлый Испепелитель": {
-      "system": {
-        "book": "toad",
-        "damage": "2d10+9",
-        "description": "Оружие (тяжёлое/бортовое, тип exotic) из книги «Жабья Книга Псайкеров» [Жабья Книга / Арсенал Серых Рыцарей]. Характеристики: Дальность: 60 м, Режим огня: 1/–/–, Урон: 2d10+9 (Энергетический (E)), Пробитие: 4, Магазин: 30, Перезарядка: –. Свойства: flame, sanctified, spray. Особые правила: Flame: 2d10. ◆ «Жабья Книга Псайкеров», автор — Жаба..",
-        "magazineCur": 30,
-        "magazineMax": 30,
-        "penetration": 4,
-        "range": 60,
-        "reload": "8"
-      }
-    },
-    "weapon|Heavy Psycannon / Тяжёлая Психопушка": {
-      "system": {
-        "book": "toad",
-        "damage": "3d10+12",
-        "damageType": "rending",
-        "description": "Оружие (тяжёлое/бортовое, тип exotic) из книги «Жабья Книга Псайкеров» [Жабья Книга / Арсенал Серых Рыцарей]. Характеристики: Дальность: 150 м, Режим огня: 1/4/7, Урон: 3d10+12 (Разрывной (R)), Пробитие: 6, Магазин: 200, Перезарядка: –. Свойства: force, sanctified, storm, tearing. Особые правила: Daemonbane. ◆ «Жабья Книга Псайкеров», автор — Жаба..",
-        "magazineCur": 200,
-        "magazineMax": 200,
-        "penetration": 6,
-        "range": 150,
-        "reload": "8",
-        "rof_full": 7,
-        "rof_semi": 4
       }
     },
     "weapon|Ionophoric Eradicator / Ионофорный Уничтожитель": {
@@ -12449,11 +12272,6 @@ export const ITEM_PATCHES = {
       "system": {
         "book": "core",
         "description": "Специализированный мехадендрит для резки и сварки корабельных корпусов и тяжелой техники. Позволяет разрезать до 3м листа металла или камня толщиной до 100 мм в Ход/5с, или сваривать до 0,3 м шва между двумя металлическими пластинами в Ход/5с с пропорциональным уменьшением скорости с увеличением толщины или уплотнением материала. Дает бонус +20 к тестам Tech-Use и Trade, которые требуют резки или сварки. Может использоваться для стрельбы аналогично баллистическому мехадендриту, как Легион-Плазменный Пистолет с Rng 5м, без свойства Maximal и не тратящий боеприпасы."
-      }
-    },
-    "weapon|Psychotroke / Психотронная": {
-      "system": {
-        "book": "toad"
       }
     },
     "weapon|Servo-Arm / Серво-Рука": {
@@ -13660,12 +13478,6 @@ export const ITEM_PATCHES = {
         "book": "aeldari-branches",
         "description": "Оружие (метательное/граната, тип exotic) из книги «Книга Аэльдари: Ответвления» [Азуриане / Стрелковое / Малые Аспекты]. Характеристики: Дальность: 5 м, Урон: 1d10+5+S.b (Разрывной (R)), Пробитие: 5, Перезарядка: –. Свойства: reinforced, piercing, powerField.",
         "range": 5
-      }
-    },
-    "weapon|Дротикомёт": {
-      "system": {
-        "book": "throne",
-        "description": "Пистолет Храма Ванус и Вененум. 30 м, S/–/–, 1d5 R, Pen 0, Clip 6, Rld 2. Каждый дротик несёт дозу яда из набора владельца (корбук, химия) вместо Toxic."
       }
     },
     "weapon|Дряньбомба": {
@@ -17652,12 +17464,6 @@ export const ITEM_PATCHES = {
       "system": {
         "book": "throne",
         "description": "Ручной щит Кустодиев из аурамита (Оружие Кустодиев): AP 6, Защита Р1+Т+(Г), Defensive, Reinforced; встроенный неперегружаемый тех-дефлектор 1–50 на атаки в закрытые зоны. Удар щитом: 1р, 0–3 м, 1d10+5 E, Pen 5, Power Field. Wt 8, R 5."
-      }
-    },
-    "weapon|Щит-Плита": {
-      "system": {
-        "book": "throne",
-        "description": "Щит Буллгрина. Ручной щит: AP 12, Защита Т+Р1+Р2+Н1+(Н2), Reinforced, Defensive. Пока Буллгрин неподвижен, союзники за ним получают +10 AP от стрельбы спереди. Удар: 1р, 0–1 м, 1d10+S.b I(Cr), Pen 2, Concussive (1)."
       }
     },
     "weapon|ЭМИ Граната": {

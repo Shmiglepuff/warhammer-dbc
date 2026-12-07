@@ -225,7 +225,7 @@ export class SanityMixin {
           if (!entry) return;
           const item = await this._createDisorderItem(entry);
           if (item) {
-            $(ev.currentTarget).closest(".pick-row").addClass("just-added");
+            ev.currentTarget.closest(".pick-row")?.classList.add("just-added");
             item.sheet?.render(true);
           }
         });

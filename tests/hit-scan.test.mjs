@@ -9,9 +9,35 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { RACES, SUBRACES } from "../module/constants/races.mjs";
+import { SYSTEM_DEFAULTS } from "../module/data/defaults.mjs";
+import { prepareCharacterData } from "../module/data/derived/character.mjs";
 import { SCAN_PROFILES, SUBRACE_SIGNATURES, resolveHitScan } from "../module/ui/hit-scan/index.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
+
+function makePreparedActor({ id = "prepared01", system = {}, items = [], flags = {} } = {}) {
+  const base = structuredClone(SYSTEM_DEFAULTS.Actor.character);
+  const merged = {
+    ...base,
+    ...system,
+    armor: { ...(base.armor || {}), ...(system.armor || {}) },
+    geneSeed: { ...(base.geneSeed || {}), ...(system.geneSeed || {}) }
+  };
+  const actor = {
+    id,
+    type: "character",
+    name: "Prepared Test Subject",
+    system: merged,
+    items,
+    effects: [],
+    flags,
+    getFlag(scope, key) {
+      return this.flags?.[scope]?.[key];
+    }
+  };
+  prepareCharacterData(actor);
+  return actor;
+}
 
 function makeActor({ system = {}, items = [], id = "actor01" } = {}) {
   return {
@@ -130,4 +156,130 @@ test("resolveHitScan switches cleanly between bare and armored WebP images based
   }));
   assert.equal(armoredMarine.isArmored, true);
   assert.ok(armoredMarine.src.endsWith("scan-astartes-khorne.webp"));
+});
+
+test("resolveHitScan on real prepareCharacterData actors: Black Carapace, Natural Armour & Shields do not falsely trigger armored scan", () => {
+  // 1. Unarmored Space Marine: real prepareCharacterData populates Black Carapace (armorOnly.body === 4)
+  const bareMarine = makePreparedActor({
+    id: "real-sm-bare",
+    system: { race: "astartes", alignment: "loyalist" },
+    items: []
+  });
+  assert.equal(bareMarine.system.physio?.carapace, true);
+  assert.equal(bareMarine.system.absorption.armorOnly.body, 4, "Black Carapace contributes 4 AP to body armorOnly");
+  const bareMarineScan = resolveHitScan(bareMarine);
+  assert.equal(bareMarineScan.key, "astartes");
+  assert.equal(bareMarineScan.isArmored, false);
+  assert.ok(bareMarineScan.src.endsWith("scan-astartes-bare.webp"));
+
+  // 2. Unarmored actor with Natural Armour trait: armorOnly > 0 on all zones, still bare
+  const naturalArmourActor = makePreparedActor({
+    id: "real-natural-bare",
+    system: { race: "human" },
+    items: [{
+      id: "tr-nat",
+      name: "Natural Armour / Природная Броня",
+      type: "trait",
+      system: { hasRating: true, rating: 4, effects: { armourAll: 4 } }
+    }]
+  });
+  assert.equal(naturalArmourActor.system.absorption.armorOnly.body, 4);
+  const natScan = resolveHitScan(naturalArmourActor);
+  assert.equal(natScan.isArmored, false);
+  assert.ok(natScan.src.endsWith("scan-human-bare.webp"));
+
+  // 3. Unarmored actor with equipped Hand Shield and Force Shield only: shieldArmor & armorOnly > 0, still bare
+  const shieldOnlyActor = makePreparedActor({
+    id: "real-shield-bare",
+    system: { race: "human" },
+    items: [
+      {
+        id: "w-shield",
+        name: "Боевой Щит / Combat Shield",
+        type: "weapon",
+        system: {
+          equipped: true,
+          weaponClass: "melee",
+          shieldAP: 4,
+          shieldZones: "Т+Р1",
+          weaponProps: [{ key: "defensive", rating: 0 }]
+        }
+      },
+      {
+        id: "ff-rosarius",
+        name: "Розарий / Rosarius",
+        type: "forcefield",
+        system: { equipped: true, active: true, protectionRating: 50, overload: 10 }
+      }
+    ]
+  });
+  assert.equal(shieldOnlyActor.system.shieldArmor.body, 4);
+  assert.equal(shieldOnlyActor.system.absorption.armorOnly.body, 4);
+  const shieldScan = resolveHitScan(shieldOnlyActor);
+  assert.equal(shieldScan.isArmored, false);
+  assert.ok(shieldScan.src.endsWith("scan-human-bare.webp"));
+
+  // 4. Space Marine with equipped Power Armor: armored scan
+  const armoredMarine = makePreparedActor({
+    id: "real-sm-pa",
+    system: { race: "astartes", alignment: "loyalist" },
+    items: [{
+      id: "ar-pa",
+      name: "Силовая Броня Mk-VII",
+      type: "armor",
+      system: { equipped: true, armorType: "power", head: 8, body: 10, leftArm: 8, rightArm: 8, leftLeg: 8, rightLeg: 8 }
+    }]
+  });
+  assert.ok(armoredMarine.system.absorption.armorOnly.body >= 10);
+  const paScan = resolveHitScan(armoredMarine);
+  assert.equal(paScan.key, "astartes");
+  assert.equal(paScan.isArmored, true);
+  assert.ok(paScan.src.endsWith("scan-astartes.webp"));
+});
+
+test("resolveHitScan on real prepareCharacterData actors: unarmored female Psyker & Techpriest use scan-human-female-bare.webp", () => {
+  const femPsyker = makePreparedActor({
+    id: "real-fem-psy",
+    system: { race: "human", bodyType: "female", isPsyker: true },
+    items: []
+  });
+  const psyScan = resolveHitScan(femPsyker);
+  assert.equal(psyScan.key, "psyker");
+  assert.equal(psyScan.isArmored, false);
+  assert.ok(psyScan.src.endsWith("scan-human-female-bare.webp"));
+
+  const femTech = makePreparedActor({
+    id: "real-fem-tech",
+    system: { race: "human", bodyType: "female", isTechpriest: true },
+    items: []
+  });
+  const techScan = resolveHitScan(femTech);
+  assert.equal(techScan.key, "mechanicus");
+  assert.equal(techScan.isArmored, false);
+  assert.ok(techScan.src.endsWith("scan-human-female-bare.webp"));
+
+  const femChaosTech = makePreparedActor({
+    id: "real-fem-chaos-tech",
+    system: { race: "human", bodyType: "female", isTechpriest: true, alignment: "heretic" },
+    items: []
+  });
+  const chaosTechScan = resolveHitScan(femChaosTech);
+  assert.equal(chaosTechScan.key, "mechanicus-chaos");
+  assert.equal(chaosTechScan.isArmored, false);
+  assert.ok(chaosTechScan.src.endsWith("scan-human-female-bare.webp"));
+
+  // Equipping armor switches female Techpriest to armored mechanicus silhouette
+  const armoredFemTech = makePreparedActor({
+    id: "real-fem-tech-armored",
+    system: { race: "human", bodyType: "female", isTechpriest: true },
+    items: [{
+      id: "ar-flak",
+      name: "Флак Броня",
+      type: "armor",
+      system: { equipped: true, armorType: "flak", head: 4, body: 4, leftArm: 4, rightArm: 4, leftLeg: 4, rightLeg: 4 }
+    }]
+  });
+  const armoredTechScan = resolveHitScan(armoredFemTech);
+  assert.equal(armoredTechScan.isArmored, true);
+  assert.ok(armoredTechScan.src.endsWith("scan-mechanicus.webp"));
 });

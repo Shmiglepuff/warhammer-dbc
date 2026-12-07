@@ -526,8 +526,8 @@ describe("applyFrenzyDerived", () => {
     assert.equal(actor.system.characteristics.ws.bonus, 5);
     assert.equal(actor.system.characteristics.s.total, 50);
     assert.equal(actor.system.characteristics.s.bonus, 7);
-    assert.equal(actor.system.characteristics.t.total, 55);
-    assert.equal(actor.system.characteristics.t.bonus, 8);
+    assert.equal(actor.system.characteristics.t.total, 45);
+    assert.equal(actor.system.characteristics.t.bonus, 7);
     assert.equal(actor.system.characteristics.wp.total, 50);
     assert.equal(actor.system.characteristics.wp.bonus, 5);
     assert.equal(actor.system.characteristics.bs.total, 15);
@@ -537,12 +537,12 @@ describe("applyFrenzyDerived", () => {
     assert.equal(actor.system.characteristics.fel.total, 10);
     assert.equal(actor.system.characteristics.fel.bonus, 1);
 
-    assert.equal(actor.system.absorption.toughnessBonus, 8);
-    assert.equal(actor.system.absorption.head, 12);
-    assert.equal(actor.system.absorption.body, 14);
+    assert.equal(actor.system.absorption.toughnessBonus, 7);
+    assert.equal(actor.system.absorption.head, 11);
+    assert.equal(actor.system.absorption.body, 13);
   });
 
-  it("с талантом Battle Rage / Боевая Ярость не штрафует I и F и включает frenzyCanParry", () => {
+  it("с талантом Battle Rage / Боевая Ярость включает frenzyCanParry, сохраняя штраф −20 I и F (DoomBC)", () => {
     const actor = makeActor({
       chars: {
         ws:  { total: 40, bonus: 4 },
@@ -563,8 +563,8 @@ describe("applyFrenzyDerived", () => {
     assert.equal(actor.system.wda.frenzyCanParry, true);
     assert.equal(actor.system.characteristics.ws.total, 50);
     assert.equal(actor.system.characteristics.bs.total, 15);
-    assert.equal(actor.system.characteristics.int.total, 38);
-    assert.equal(actor.system.characteristics.fel.total, 32);
+    assert.equal(actor.system.characteristics.int.total, 18);
+    assert.equal(actor.system.characteristics.fel.total, 12);
   });
 
   it("ограничивает характеристики Ярости диапазоном 0..100", () => {
@@ -707,9 +707,9 @@ describe("applyDerivedEnhancements (идемпотентность и устой
 
     applyDerivedEnhancements(actor, actor.system);
     assert.equal(actor.system.characteristics.ws.total, 55);
-    assert.equal(actor.system.characteristics.t.total, 60);
-    assert.equal(actor.system.characteristics.t.bonus, 8);
-    assert.equal(actor.system.absorption.body, 16);
+    assert.equal(actor.system.characteristics.t.total, 50);
+    assert.equal(actor.system.characteristics.t.bonus, 7);
+    assert.equal(actor.system.absorption.body, 15);
     assert.equal(actor.system.wda.ablativeTotal, 16);
 
     const snapshotAfterFirst = structuredClone(actor.system);
@@ -1042,19 +1042,19 @@ describe("продвинутые краевые случаи и интеграц
       };
 
       derivedCharacterMod.prepareCharacterData(actor, actor.system);
-      assert.equal(actor.system.characteristics.t.total, 60);
-      assert.equal(actor.system.characteristics.t.bonus, 10);
+      assert.equal(actor.system.characteristics.t.total, 50);
+      assert.equal(actor.system.characteristics.t.bonus, 9);
       assert.equal(actor.system.characteristics.ag.total, 50);
-      assert.equal(actor.system.absorption.body, 22);
+      assert.equal(actor.system.absorption.body, 21);
       assert.equal(actor._wdaIndex.hasDarkSight, true);
       assert.equal(actor.system.movement.flyer.run, 60);
       assert.equal(actor.system.wda.ablativeTotal, 15);
 
       actor.system.characteristics.t.base = 50;
       derivedCharacterMod.prepareCharacterData(actor, actor.system);
-      assert.equal(actor.system.characteristics.t.total, 70);
-      assert.equal(actor.system.characteristics.t.bonus, 11);
-      assert.equal(actor.system.absorption.body, 23);
+      assert.equal(actor.system.characteristics.t.total, 60);
+      assert.equal(actor.system.characteristics.t.bonus, 10);
+      assert.equal(actor.system.absorption.body, 22);
     } finally {
       unregister();
     }
@@ -1096,8 +1096,8 @@ describe("регрессионные тесты QA-аудита (Frenzy SchemaFi
     assert.equal(actor.system.conditions.frenzied, true);
     assert.equal(actor.system.wda.frenzyActive, true);
     assert.equal(actor.system.characteristics.ws.total, 50);
-    assert.equal(actor.system.characteristics.t.total, 50);
-    assert.equal(actor.system.absorption.body, 11);
+    assert.equal(actor.system.characteristics.t.total, 40);
+    assert.equal(actor.system.absorption.body, 10);
 
     // Нативное toggleFrenzy(false) снимает Ярость в system.conditions.frenzied И очищает legacy-флаг
     await toggleFrenzy(actor, false);
@@ -1227,14 +1227,14 @@ describe("регрессионные тесты QA-аудита (Frenzy SchemaFi
     assert.equal(actor.system.groupSkills.commonLore[0].total, 20);
     assert.equal(actor.system.groupSkills.commonLore[1].total, 50);
 
-    assert.equal(actor.system.fatigue.max, 15);
+    assert.equal(actor.system.fatigue.max, 14);
 
     assert.equal(actor.system.absorption.noSoft.head, 4);
     assert.equal(actor.system.absorption.noSoft.body, 9);
     assert.equal(actor.system.absorption.noConductive.body, 11);
     assert.equal(actor.system.absorption.noShield.leftArm, 4);
     assert.equal(actor.system.absorption.rear.body, 8);
-    assert.equal(actor.system.absorption.body, 16);
+    assert.equal(actor.system.absorption.body, 15);
 
     const snap = structuredClone(actor.system);
     applyDerivedEnhancements(actor, actor.system);

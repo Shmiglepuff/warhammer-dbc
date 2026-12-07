@@ -1,7 +1,9 @@
 // module/seed/libraries/common.mjs — общие хелперы, таблицы синхронизации и заполнитель паков.
-import { seedMode, unlockSeedPack } from "../runner.mjs";
+import { seedMode, unlockSeedPack, withUnlockedPack } from "../runner.mjs";
 import { BOOKS } from "../organize.mjs";
 import { inferMechSlug } from "../../constants/mech-slugs.mjs";
+
+export { withUnlockedPack };
 
 export const seedLog = (...args) => {
   let dbg = false;
@@ -18,6 +20,7 @@ export const BOOK_ROOT_STRIP_BY_NAME = new Map([
   [BOOKS.void,                /^Книга Пустоты$/i],
   [BOOKS.aeldari,             /^(?:Книга Аэльдари|АЭЛЬДАРИ)$/i],
   [BOOKS["aeldari-branches"], /^Книга Аэльдари:\s*Ответвления$/i],
+  [BOOKS["aeldari-tech"],     /^Книга Аэльдари:\s*Техника$/i],
   [BOOKS.machines,            /^DoomBC Machines$/i],
   [BOOKS.houserules,          /^Хоумрулы$/i]
 ]);
@@ -77,7 +80,7 @@ export const MUTATION_SYNC_KEYS = [
 
 export const IMPLANT_SYNC_KEYS = [
   "effect", "description", "availability", "weight", "category",
-  "installed", "linkedWeapon", "book", "source", "slug"
+  "linkedWeapon", "book", "source", "slug"
 ];
 
 export const SHIP_COMPONENT_SYNC_KEYS = [
@@ -250,18 +253,44 @@ export async function _ensureWeaponFolder(pack, pathArr, cache) {
   return parentId;
 }
 
-/** Битые папки от старого билдера с именем-массивом через запятую. */
-export async function _purgeMalformedFolders(pack) {
+const MALFORMED_PSY_FOLDER_RE = /^(?:ПСИХОСИЛЫ|ФУНДАМЕНТАЛЬНЫЕ ДИСЦИПЛИНЫ|БОЖЕСТВЕННЫЕ ДИСЦИПЛИНЫ|РЕДКИЕ ДИСЦИПЛИНЫ|АЭЛЬДАРИ|ЖАБЬЯ КНИГА),[^,\s][^,]*(?:,[^,\s][^,]*)*$/;
+
+/** Битые папки от старого билдера с именем-массивом через запятую (только точные исторические дисциплины, НИКОГДА deleteContents: true). */
+export async function _purgeMalformedFolders(pack, knownJoinedNames = null) {
   if (!seedMode.sync) return;
   // Гидратируем содержимое пака — иначе pack.folders.contents может быть пуст.
-  await pack.getDocuments();
-  const bad = (pack.folders?.contents ?? []).filter(f => f.name.includes(","));
-  if (bad.length) {
-    // Удаляем вместе с содержимым: внутри лежат лишь устаревшие дубли,
-    // канонические силы билдер пересоздаст в правильных вложенных папках.
-    await Folder.deleteDocuments(bad.map(f => f.id),
-      { pack: pack.collection, deleteSubfolders: true, deleteContents: true });
-    seedLog(`Warhammer DBC | Удалено битых папок с содержимым (${pack.collection}): ${bad.length}`);
+  const docs = await pack.getDocuments();
+  const isMalformed = (name) => {
+    const s = String(name || "");
+    if (knownJoinedNames instanceof Set && knownJoinedNames.has(s)) return true;
+    return MALFORMED_PSY_FOLDER_RE.test(s);
+  };
+  const bad = (pack.folders?.contents ?? []).filter(f => isMalformed(f.name));
+  if (!bad.length) return;
+  const badIds = new Set(bad.map(f => f.id));
+  // Сначала переносим все документы из битых папок в корень (folder: null), чтобы ничего не удалить.
+  const toEvacuate = docs
+    .filter(d => badIds.has(d.folder?.id ?? d.folder))
+    .map(d => ({ _id: d.id, folder: null }));
+  if (toEvacuate.length) {
+    const cls = pack.documentClass || Item;
+    await _batchUpdate(cls, toEvacuate, pack);
+  }
+  const childFolders = (pack.folders?.contents ?? [])
+    .filter(f => !badIds.has(f.id) && badIds.has(f.folder?.id ?? f.folder))
+    .map(f => ({ _id: f.id, folder: null }));
+  if (childFolders.length) {
+    await Folder.updateDocuments(childFolders, { pack: pack.collection });
+  }
+  // Удаляем только подтверждённо пустые битые папки (deleteContents: false).
+  const freshDocs = toEvacuate.length ? await pack.getDocuments() : docs;
+  const stillUsed = new Set(freshDocs.map(d => d.folder?.id ?? d.folder).filter(Boolean));
+  const stillParent = new Set((pack.folders?.contents ?? []).map(f => f.folder?.id ?? f.folder).filter(Boolean));
+  const emptyBad = bad.filter(f => !stillUsed.has(f.id) && !stillParent.has(f.id));
+  if (emptyBad.length) {
+    await Folder.deleteDocuments(emptyBad.map(f => f.id),
+      { pack: pack.collection, deleteSubfolders: false, deleteContents: false });
+    seedLog(`Warhammer DBC | Удалено битых папок (${pack.collection}): ${emptyBad.length} (перенесено документов: ${toEvacuate.length})`);
   }
 }
 
@@ -475,11 +504,13 @@ export async function _fillModLibrary(packId, library) {
       try {
         await _unlockPack(pack);
         await run();
+        return;
       } catch (e2) {
         console.error(`Warhammer DBC | Не удалось заполнить '${packId}' (повтор):`, e2);
+        throw e2;
       }
-    } else {
-      console.error(`Warhammer DBC | Не удалось заполнить '${packId}':`, e);
     }
+    console.error(`Warhammer DBC | Не удалось заполнить '${packId}':`, e);
+    throw e;
   }
 }

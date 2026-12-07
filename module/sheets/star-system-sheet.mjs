@@ -1,4 +1,5 @@
 import { WhActorSheetBase } from "./v2/legacy-sheet.mjs";
+import { openContextMenu, closeContextMenu } from "./v2/dom-compat.mjs";
 import { impVisible, visibleImps, impTooltip, effRes, titheLabel, isLifeWorld, ownerInfo, bodySummary,
          resourceChips, worldNames } from "../constants/star-view.mjs";
 import { focusSystemOnMap } from "../apps/sector-drawer.mjs";
@@ -37,7 +38,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     const isGM = game.user.isGM;
     context.isGM = isGM;
 
-    const regions = game.settings.get("warhammer-dbc", "regions") || [];
+    const regions = foundry.utils.deepClone(game.settings.get("warhammer-dbc", "regions") || []);
     const currentRegion = (sys.region || "").trim();
     if (currentRegion && !regions.includes(currentRegion)) {
       regions.unshift(currentRegion);
@@ -103,9 +104,13 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
         showScout: isGM
       };
     };
-    const flatten = (b, depth, parentName, out) => {
+    const renderedIds = new Set();
+    const flatten = (b, depth, parentName, out, visited = new Set()) => {
+      if (!b || visited.has(b.id)) return;
+      visited.add(b.id);
+      renderedIds.add(b.id);
       out.push(mk(b, depth, parentName));
-      for (const c of childrenOf(b.id)) flatten(c, depth + 1, b.name, out);
+      for (const c of childrenOf(b.id)) flatten(c, depth + 1, b.name, out, visited);
     };
     // Зоны для набора тел, орбитирующих вокруг звезды(звёзд).
     const zoneOrder = ["innerCauldron", "primaryBiosphere", "outerReaches"];
@@ -114,7 +119,9 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
       for (const z of [...zoneOrder, ""]) {
         const zb = orbiting.filter(b => (b.system.zone || "") === z);
         if (!zb.length) continue;
-        const rows = []; zb.forEach(b => flatten(b, 0, "", rows));
+        const rows = [];
+        const visited = new Set();
+        zb.forEach(b => flatten(b, 0, "", rows, visited));
         zones.push({ key: z, label: z ? ZONES[z] : "Прочие орбиты", rows });
       }
       return zones;
@@ -140,9 +147,11 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
         zones: buildZones(orbiting)
       });
     }
-    // Орфаны: тела без звезды-родителя (ручные, либо потерянная орбита).
+    // Орфаны: тела без звезды-родителя (ручные, потерянная орбита или циклические ссылки).
     const orphans = bodies.filter(b => !isStar(b) && (!b.system.parentId || !byId.has(b.system.parentId)));
     context.orphanZones = orphans.length ? buildZones(orphans) : [];
+    const cyclicOrphans = bodies.filter(b => !isStar(b) && !renderedIds.has(b.id));
+    if (cyclicOrphans.length) context.orphanZones.push(...buildZones(cyclicOrphans));
 
     const active = sys.systemFeatures || [];
     context.featureOptions = Object.entries(SYSTEM_FEATURES).map(([key, label]) => ({ key, label, active: active.includes(key) }));
@@ -194,7 +203,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     // Свернуть/развернуть группу звезды.
     html.on("click", ".ss-star-toggle", ev => {
       ev.preventDefault(); ev.stopPropagation();
-      $(ev.currentTarget).closest(".ss-star-group").toggleClass("ss-collapsed");
+      ev.currentTarget.closest(".ss-star-group")?.classList.toggle("ss-collapsed");
     });
     // Схема орбит: клик по телу — прокрутить к его строке и раскрыть досье.
     html.on("click", "[data-orb]", ev => {
@@ -212,11 +221,15 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     });
     // На карте сектора.
     html.on("click", "[data-act=ss-map]", ev => { ev.preventDefault(); focusSystemOnMap(this.actor.id); });
-    html.on("click", "[data-act=ss-complete]", ev => { ev.preventDefault(); completeSystem(this.actor); });
+    html.on("click", "[data-act=ss-complete]", ev => {
+      ev.preventDefault();
+      if (!game.user.isGM) return;
+      completeSystem(this.actor);
+    });
     // ЛКМ по строке тела — развернуть/свернуть досье.
     html.on("click", ".ss-body-row", ev => {
-      if ($(ev.target).closest(".body-reveal").length) return;
-      $(ev.currentTarget).toggleClass("ss-open");
+      if (ev.target.closest(".body-reveal")) return;
+      ev.currentTarget.classList.toggle("ss-open");
     });
     // Открытие листа тела по ПКМ (наблюдатель увидит его в режиме чтения).
     if (!this.isEditable) {
@@ -247,12 +260,14 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     });
     html.on("click", "[data-act=ss-prot]", ev => {
       ev.preventDefault();
+      if (!game.user.isGM) return;
       this.actor.update({ "system.inProtectorate": !this.actor.system.inProtectorate });
     });
 
     // Переключатель «показать игрокам» (только ГМ).
     html.on("click", ".body-reveal", ev => {
       ev.preventDefault(); ev.stopPropagation();
+      if (!game.user.isGM) return;
       const id = ev.currentTarget.closest("[data-item-id]")?.dataset.itemId;
       const item = this.actor.items.get(id);
       if (item) item.update({ "system.revealed": !item.system.revealed });
@@ -270,7 +285,8 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
       const extrBody = ["planet", "gasGiant", "moon", "station", "asteroid", "belt"].includes(bt);
       const scoutLbl  = item.system.scouted  ? "Скрыть разведку"   : "Разведать планету";
       const revealLbl = item.system.revealed ? "Скрыть тайны от игроков" : "Раскрыть тайны игрокам";
-      const menu = $(`<div class="wh-context-menu">
+      const ctx = openContextMenu({
+        html: `<div class="wh-context-menu">
           <div class="wh-ctx-item wh-ctx-edit">📖 Открыть лист</div>
           ${isGM ? `<div class="wh-ctx-item wh-ctx-scout">${item.system.scouted ? "🙈" : "🔭"} ${scoutLbl}</div>` : ""}
           ${isGM ? `<div class="wh-ctx-item wh-ctx-reveal">${item.system.revealed ? "🔒" : "👁"} ${revealLbl}</div>` : ""}
@@ -280,20 +296,25 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
           ${isGM ? `<div class="wh-ctx-item wh-ctx-colonize">👥 Заселить…</div>` : ""}
           ${isGM ? `<div class="wh-ctx-item wh-ctx-destroy">💥 Уничтожить цивилизацию</div>` : ""}
           ${isGM ? `<div class="wh-ctx-item wh-ctx-delete">🗑 Удалить</div>` : ""}
-        </div>`).css({ top: ev.clientY + "px", left: ev.clientX + "px", position: "fixed" });
-      $("body").append(menu);
-      this._whCtxTimer = setTimeout(() => {
-        this._whCtxTimer = null;
-        $(document).one("click.wh-ctx", () => this._closeCtxMenu());
-      }, 50);
-      menu.find(".wh-ctx-edit").on("click", e2 => { e2.stopPropagation(); this._closeCtxMenu(); item.sheet.render(true); });
-      menu.find(".wh-ctx-scout").on("click", e2 => { e2.stopPropagation(); this._closeCtxMenu(); item.update({ "system.scouted": !item.system.scouted }); });
-      menu.find(".wh-ctx-reveal").on("click", e2 => { e2.stopPropagation(); this._closeCtxMenu(); item.update({ "system.revealed": !item.system.revealed }); });
-      menu.find(".wh-ctx-extractium").on("click", e2 => { e2.stopPropagation(); this._closeCtxMenu(); this._extractiumDialog(item); });
-      menu.find(".wh-ctx-colony").on("click", e2 => { e2.stopPropagation(); this._closeCtxMenu(); this._colonyDevDialog(item); });
-      menu.find(".wh-ctx-colonize").on("click", e2 => { e2.stopPropagation(); this._closeCtxMenu(); this._colonizeDialog(item); });
-      menu.find(".wh-ctx-destroy").on("click", e2 => { e2.stopPropagation(); this._closeCtxMenu(); this._destroyCivilization(item); });
-      menu.find(".wh-ctx-delete").on("click", e2 => { e2.stopPropagation(); this._closeCtxMenu(); item.delete(); });
+        </div>`,
+        x: ev.clientX,
+        y: ev.clientY,
+        delay: 50
+      });
+      if (!ctx) return;
+      const onCtx = (sel, fn) => ctx.menu.querySelector(sel)?.addEventListener("click", e2 => {
+        e2.stopPropagation();
+        this._closeCtxMenu();
+        fn(e2);
+      });
+      onCtx(".wh-ctx-edit", () => item.sheet.render(true));
+      onCtx(".wh-ctx-scout", () => item.update({ "system.scouted": !item.system.scouted }));
+      onCtx(".wh-ctx-reveal", () => item.update({ "system.revealed": !item.system.revealed }));
+      onCtx(".wh-ctx-extractium", () => this._extractiumDialog(item));
+      onCtx(".wh-ctx-colony", () => this._colonyDevDialog(item));
+      onCtx(".wh-ctx-colonize", () => this._colonizeDialog(item));
+      onCtx(".wh-ctx-destroy", () => this._destroyCivilization(item));
+      onCtx(".wh-ctx-delete", () => item.delete());
     });
 
     html.find(".system-generate").click(() => this._generateDialog());
@@ -304,9 +325,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
   }
 
   _closeCtxMenu() {
-    if (this._whCtxTimer) { clearTimeout(this._whCtxTimer); this._whCtxTimer = null; }
-    $(document).off("click.wh-ctx");
-    $(".wh-context-menu").remove();
+    closeContextMenu();
   }
 
   async close(options) {
@@ -332,16 +351,16 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
   _colonizeDialog(item) {
     const fopts = Object.entries(INHABITANTS)
       .filter(([k]) => !["uncharted", "uninhabited"].includes(k))
-      .map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
-    const xopts = Object.entries(XENOS_SPECIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+      .map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
+    const xopts = Object.entries(XENOS_SPECIES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
     // Династии (для Вольных Торговцев): династия игрока + список из настроек
     const playerDyn = game.settings.get("warhammer-dbc", "playerDynasty") || "";
     const dynSet = new Set([playerDyn, ...(game.settings.get("warhammer-dbc", "dynasties") || [])].filter(Boolean));
     const dopts = `<option value="">— без династии —</option>` +
-      [...dynSet].map(d => `<option value="${d}" ${d === playerDyn ? "selected" : ""}>${d}</option>`).join("");
+      [...dynSet].map(d => `<option value="${esc(d)}" ${d === playerDyn ? "selected" : ""}>${esc(d)}</option>`).join("");
     // Класс мира (для имперских ветвей): «авто» или конкретный тип.
     const wcopts = `<option value="">— авто (по фракции/жизни) —</option>` +
-      Object.entries(WORLD_CLASSES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+      Object.entries(WORLD_CLASSES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
     const isPlanet = (item.system.bodyType || "planet") === "planet";
     new Dialog({
       title: `Заселить: ${item.name}`,
@@ -391,8 +410,8 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     if (!avail.length) { ui.notifications.info(`«${item.name}»: нет добываемых ресурсов.`); return; }
     const rows = avail.map(k => {
       const v = (Number(base[k]) || 0) + (impBonus[k] || 0);
-      return `<label class="ss-extr-row"><input type="checkbox" class="ss-extr-cb" data-res="${k}" ${inst.includes(k) ? "checked" : ""}/>
-        <img src="${RESOURCE_ICONS[k]}"/> <span>${RESOURCE_TYPES[k].label}</span> <b>${v}</b></label>`;
+      return `<label class="ss-extr-row"><input type="checkbox" class="ss-extr-cb" data-res="${esc(k)}" ${inst.includes(k) ? "checked" : ""}/>
+        <img src="${esc(RESOURCE_ICONS[k])}"/> <span>${esc(RESOURCE_TYPES[k].label)}</span> <b>${v}</b></label>`;
     }).join("");
     new Dialog({
       title: `Мобильные Экстракциумы — ${item.name}`,
@@ -432,8 +451,8 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     const imps = item.system.improvements || [];
     const rowsHtml = imps.map(im => {
       const bonus = Object.entries(RESOURCE_TYPES).filter(([k]) => Number(im.res?.[k]))
-        .map(([k, v]) => `${v.label} +${im.res[k]}`).join(", ");
-      return `<div class="ss-imp-row" data-id="${im.id}">
+        .map(([k, v]) => `${v.label} +${Number(im.res[k])}`).join(", ");
+      return `<div class="ss-imp-row" data-id="${esc(im.id)}">
         <div class="ss-imp-head">
           <b>${esc(im.name)}</b>
           <span class="ss-imp-tools">
@@ -442,14 +461,14 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
             <button type="button" class="imp-del" data-tooltip="Удалить">✕</button>
           </span>
         </div>
-        ${im.desc ? `<div class="ss-imp-desc">${im.desc}</div>` : ""}
-        ${bonus ? `<div class="ss-imp-bonus">${bonus}</div>` : ""}
+        ${im.desc ? `<div class="ss-imp-desc">${esc(im.desc)}</div>` : ""}
+        ${bonus ? `<div class="ss-imp-bonus">${esc(bonus)}</div>` : ""}
       </div>`;
     }).join("") || `<p class="ss-imp-empty">Улучшений пока нет.</p>`;
     const resInputs = Object.entries(RESOURCE_TYPES)
-      .map(([k, v]) => `<label class="ss-imp-res"><span>${v.label}</span><input type="number" data-res="${k}" value="0"/></label>`).join("");
+      .map(([k, v]) => `<label class="ss-imp-res"><span>${esc(v.label)}</span><input type="number" data-res="${esc(k)}" value="0"/></label>`).join("");
     const catOpts = `<option value="">— без категории —</option>` +
-      Object.entries(IMP_CATEGORIES).map(([k, def]) => `<option value="${k}">${def.label}</option>`).join("");
+      Object.entries(IMP_CATEGORIES).map(([k, def]) => `<option value="${esc(k)}">${esc(def.label)}</option>`).join("");
 
     const dlg = new Dialog({
       title: `Развитие колонии — ${item.name}`,
@@ -505,11 +524,11 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
   }
 
   _createBodyDialog() {
-    const opts = Object.entries(BODY_TYPES).map(([k, v]) => `<option value="${k}">${v.icon} ${v.label}</option>`).join("");
-    const zopts = `<option value="">— без зоны —</option>` + Object.entries(ZONES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+    const opts = Object.entries(BODY_TYPES).map(([k, v]) => `<option value="${esc(k)}">${esc(v.icon)} ${esc(v.label)}</option>`).join("");
+    const zopts = `<option value="">— без зоны —</option>` + Object.entries(ZONES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
     const popts = `<option value="">— звезда / система —</option>` +
-      this.actor.items.filter(i => i.type === "celestialBody").map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join("");
-    const xopts = `<option value="">—</option>` + Object.entries(XENOS_SPECIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+      this.actor.items.filter(i => i.type === "celestialBody").map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
+    const xopts = `<option value="">—</option>` + Object.entries(XENOS_SPECIES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
     new Dialog({
       title: "Добавить небесное тело",
       content: `<div class="wh-wizard-form" style="padding:6px;">
@@ -533,15 +552,15 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
 
   _generateDialog() {
     const inhRows = Object.entries(INHABITANTS).map(([k, v]) =>
-      `<label class="ss-gen-opt"><input type="checkbox" class="gen-inh" value="${k}"/><span>${v}</span></label>`).join("");
-    const xopts = Object.entries(XENOS_SPECIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
-    const scopts = `<option value="" selected>Случайно</option>` + Object.entries(STAR_CLASSES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
-    const wcopts = Object.entries(WORLD_CLASSES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+      `<label class="ss-gen-opt"><input type="checkbox" class="gen-inh" value="${esc(k)}"/><span>${esc(v)}</span></label>`).join("");
+    const xopts = Object.entries(XENOS_SPECIES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
+    const scopts = `<option value="" selected>Случайно</option>` + Object.entries(STAR_CLASSES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
+    const wcopts = Object.entries(WORLD_CLASSES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
     // Династии (для Вольных Торговцев): династия игрока + список из настроек.
     const playerDyn = game.settings.get("warhammer-dbc", "playerDynasty") || "";
     const dynSet = new Set([playerDyn, ...(game.settings.get("warhammer-dbc", "dynasties") || [])].filter(Boolean));
     const dopts = `<option value="">— без династии —</option>` +
-      [...dynSet].map(d => `<option value="${d}" ${d === playerDyn ? "selected" : ""}>${d}</option>`).join("");
+      [...dynSet].map(d => `<option value="${esc(d)}" ${d === playerDyn ? "selected" : ""}>${esc(d)}</option>`).join("");
     const wcList = [];   // очередь гарантированных классов миров
     new Dialog({
       title: "Генератор звёздной системы",
@@ -624,12 +643,20 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
         html.find('.gen-inh[value="rogueTrader"]').on("change", toggleDyn); toggleDyn();
         // Список обязательных миров (чипы с удалением).
         const renderWc = () => {
-          const box = html.find("#gen-wc-list");
-          box.empty();
+          const boxEl = html.find("#gen-wc-list")[0];
+          if (!boxEl) return;
+          boxEl.textContent = "";
           wcList.forEach((wc, idx) => {
-            const chip = $(`<span class="ss-gen-wc-chip">${WORLD_CLASSES[wc]}<button type="button" data-tooltip="Убрать">✕</button></span>`);
-            chip.find("button").on("click", () => { wcList.splice(idx, 1); renderWc(); });
-            box.append(chip);
+            const chip = document.createElement("span");
+            chip.className = "ss-gen-wc-chip";
+            chip.append(document.createTextNode(WORLD_CLASSES[wc] || wc));
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.dataset.tooltip = "Убрать";
+            btn.textContent = "✕";
+            btn.addEventListener("click", () => { wcList.splice(idx, 1); renderWc(); });
+            chip.appendChild(btn);
+            boxEl.appendChild(chip);
           });
         };
         html.find("#gen-wc-add").on("click", () => {
@@ -660,8 +687,8 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
         return;
       }
     }
-    const link = `@UUID[${this.actor.uuid}]{${this.actor.name}}`;
-    const sectorLine = sys.sector ? `<p><b>Сектор:</b> ${sys.sector}</p>` : "";
+    const link = `@UUID[${esc(this.actor.uuid)}]{${esc(this.actor.name)}}`;
+    const sectorLine = sys.sector ? `<p><b>Сектор:</b> ${esc(sys.sector)}</p>` : "";
     // Папка журналов «Системы» (создаётся при отсутствии).
     let folder = game.folders.find(f => f.type === "JournalEntry" && f.name === "Системы");
     if (!folder) folder = await Folder.create({ name: "Системы", type: "JournalEntry", sorting: "a" });

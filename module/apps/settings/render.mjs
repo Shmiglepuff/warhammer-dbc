@@ -9,6 +9,7 @@ import {
   SETTINGS_SECTIONS,
   SETTINGS_PRESETS,
   SETTING_ITEMS,
+  SETTING_MAP,
   SEEDER_LABELS,
   coerceSettingValue,
   isSettingModified,
@@ -175,10 +176,10 @@ function renderPresetStrip(presetGroup, values, { title, locked = false } = {}) 
 }
 
 function renderAppearanceSection(values, { themes, accents }) {
-  const curTheme = coerceSettingValue(SETTING_ITEMS[0], values.uiTheme);
-  const curAcc = coerceSettingValue(SETTING_ITEMS[1], values.uiAccent);
-  const curScreen = coerceSettingValue(SETTING_ITEMS[2], values.uiScreenMode);
-  const curSize = coerceSettingValue(SETTING_ITEMS[3], values.uiTextSize);
+  const curTheme = coerceSettingValue(SETTING_MAP.uiTheme, values.uiTheme);
+  const curAcc = coerceSettingValue(SETTING_MAP.uiAccent, values.uiAccent);
+  const curScreen = coerceSettingValue(SETTING_MAP.uiScreenMode, values.uiScreenMode);
+  const curSize = coerceSettingValue(SETTING_MAP.uiTextSize, values.uiTextSize);
   const accColor = accents[curAcc]?.[1] || "#e2412f";
 
   const themeCards = Object.entries(themes).map(([key, th]) => {
@@ -226,7 +227,7 @@ function renderAppearanceSection(values, { themes, accents }) {
     </button>`;
   }).join("");
 
-  const textSizeItem = SETTING_ITEMS.find(i => i.key === "uiTextSize");
+  const textSizeItem = SETTING_MAP.uiTextSize;
   const textSizePx = curSize === "2" ? 15.5 : curSize === "1" ? 14 : 12.5;
 
   return `<section class="whs-block">
@@ -256,7 +257,7 @@ function renderAppearanceSection(values, { themes, accents }) {
 function renderAudioSection(values) {
   const switches = SETTING_ITEMS.filter(i => i.section === "audio" && i.subgroup === "switches");
   const sliders = SETTING_ITEMS.filter(i => i.section === "audio" && i.subgroup === "mixer");
-  const audioOn = Boolean(coerceSettingValue(switches[0], values.cogAudioEnabled));
+  const audioOn = Boolean(coerceSettingValue(SETTING_MAP.cogAudioEnabled, values.cogAudioEnabled));
 
   const pads = AUDIO_SOUNDBOARD.map(p => `<button type="button" class="whs-pad-btn"
     ${p.kind === "theme" ? `data-sfx-theme="${esc(p.id)}"` : `data-sfx-cue="${esc(p.id)}"`}

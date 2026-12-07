@@ -15,7 +15,9 @@ import {
   MIN_BURST_DUR_SEC,
   createDeterministicNoiseData,
   getDeterministicNoiseOffset,
-  isAudioContextReady
+  isAudioContextReady,
+  getSharedAudioContext,
+  wireAudioContextUnlock
 } from "./audio-dsp.mjs";
 
 const NS = "warhammer-dbc";
@@ -64,7 +66,7 @@ let _masterOut = null;
 let _noiseBuf = null;
 let _noiseSlot = 0;
 let _activeVoices = 0;
-let _lastGlobalTs = 0;
+let _lastGlobalTs = -Infinity;
 const _lastCueTs = new Map();
 const _customBuffers = new Map();
 let _wired = false;
@@ -112,9 +114,10 @@ export function effectiveCueGain(bus = "ui", volumeScale = 1) {
 
 export function applyMotionMode(mode = readSetting("cogMotionMode", "full")) {
   const reduced = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
-  let m = MOTION_MODES[mode] ? mode : "full";
+  const validMode = MOTION_MODES[mode] ? mode : "full";
+  let m = validMode;
   if (reduced && m === "full") m = "subtle";
-  try { globalThis.localStorage?.setItem(`${NS}.cogMotionMode`, JSON.stringify(mode)); } catch { /* ignore */ }
+  try { globalThis.localStorage?.setItem(`${NS}.cogMotionMode`, JSON.stringify(validMode)); } catch { /* ignore */ }
   const root = globalThis.document?.documentElement;
   if (!root) return m;
   for (const c of [...root.classList]) if (c.startsWith("wh-motion-")) root.classList.remove(c);
@@ -174,10 +177,10 @@ export function registerCogitatorAudioSettings() {
 }
 
 function ensureAudioContext() {
-  const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-  if (!AC) return null;
-  if (!_ctx) {
-    _ctx = new AC();
+  const shared = getSharedAudioContext();
+  if (!shared) return null;
+  if (_ctx !== shared) {
+    _ctx = shared;
     if (typeof _ctx.createDynamicsCompressor === "function") {
       // Предохранительный лимитер (-6 dB): одиночные сигналы проходят линейно,
       // ограничиваются только наложения нескольких голосов.
@@ -195,9 +198,6 @@ function ensureAudioContext() {
     const noiseData = createDeterministicNoiseData("cogitator", 0.5, _ctx.sampleRate, 0xC0617A70);
     _noiseBuf = _ctx.createBuffer(1, noiseData.length, _ctx.sampleRate);
     _noiseBuf.getChannelData(0).set(noiseData);
-  }
-  if (_ctx.state === "suspended") {
-    _ctx.resume?.().catch(() => {});
   }
   return _ctx;
 }
@@ -231,6 +231,9 @@ function tone(a, t0, { type = "triangle", f0 = 320, f1 = null, dur = 0.08, gain 
   hpF.connect(filt);
   filt.connect(env);
   env.connect(_masterOut || a.destination);
+  osc.onended = () => {
+    try { osc.disconnect(); hpF.disconnect(); filt.disconnect(); env.disconnect(); } catch { /* ignore */ }
+  };
   osc.start(t0);
   osc.stop(t0 + dur + 0.02);
 }
@@ -252,6 +255,9 @@ function clickNoise(a, t0, { dur = 0.025, bp = 1100, q = 1.8, gain = 0.25 }) {
   src.connect(filt);
   filt.connect(env);
   env.connect(_masterOut || a.destination);
+  src.onended = () => {
+    try { src.disconnect(); filt.disconnect(); env.disconnect(); } catch { /* ignore */ }
+  };
   const off = getDeterministicNoiseOffset(_noiseBuf.duration, safeDur, _noiseSlot++);
   src.start(t0, off, safeDur + 0.02);
 }
@@ -337,26 +343,40 @@ export function play(cue, { volumeScale = 1, pitchJitter = 0.04 } = {}) {
   const a = ensureAudioContext();
   if (!a || !isAudioContextReady(a)) return false;
 
-  _lastGlobalTs = now;
-  _lastCueTs.set(cue, now);
-  globalThis.__whCogAudioTs = now;
-  _activeVoices++;
-  setTimeout(() => { _activeVoices = Math.max(0, _activeVoices - 1); }, Math.ceil(meta.dur * 1000) + 45);
+  const customBuf = _customBuffers.get(cue);
+  const voiceDurSec = (customBuf && Number.isFinite(customBuf.duration) && customBuf.duration > 0)
+    ? customBuf.duration
+    : meta.dur;
+  let voiceReleased = false;
+  const releaseVoice = () => {
+    if (voiceReleased) return;
+    voiceReleased = true;
+    _activeVoices = Math.max(0, _activeVoices - 1);
+  };
 
   try {
-    const customBuf = _customBuffers.get(cue);
     if (customBuf) {
       const src = a.createBufferSource();
       src.buffer = customBuf;
-      src.playbackRate.value = jitter(1, pitchJitter);
+      const rate = jitter(1, pitchJitter);
+      src.playbackRate.value = rate;
       const env = a.createGain();
       env.gain.value = gain;
       src.connect(env);
       env.connect(_masterOut || a.destination);
+      src.onended = () => {
+        try { src.disconnect(); env.disconnect(); } catch { /* ignore */ }
+        releaseVoice();
+      };
       src.start();
     } else {
       synthCue(a, cue, gain, pitchJitter);
     }
+    _lastGlobalTs = now;
+    _lastCueTs.set(cue, now);
+    globalThis.__whCogAudioTs = now;
+    _activeVoices++;
+    setTimeout(releaseVoice, Math.ceil(voiceDurSec * 1000) + 60);
     return true;
   } catch {
     return false;
@@ -384,7 +404,7 @@ export function triggerTransientClass(el, cls, timeoutMs = 320) {
 
 /** Сброс внутренних кулдаунов (для юнит-тестов). */
 export function _resetAudioStateForTests() {
-  _lastGlobalTs = 0;
+  _lastGlobalTs = -Infinity;
   _lastCueTs.clear();
   _activeVoices = 0;
 }
@@ -461,10 +481,8 @@ export function initCogitatorAudio() {
     globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.addEventListener?.("change", () => applyMotionMode());
   } catch { /* ignore */ }
 
-  // Разблокировка AudioContext на первом жесте пользователя
-  const unlock = () => { if (isCogAudioEnabled()) ensureAudioContext(); };
-  document.addEventListener("pointerdown", unlock, { capture: true, passive: true, once: true });
-  document.addEventListener("keydown", unlock, { capture: true, passive: true, once: true });
+  // Разблокировка AudioContext на жесте пользователя (снимается только при state === "running")
+  wireAudioContextUnlock(() => isCogAudioEnabled(), ensureAudioContext);
 
   // Один делегированный слушатель кликов по осмысленным элементам когитатора
   document.addEventListener("click", ev => {
@@ -476,10 +494,17 @@ export function initCogitatorAudio() {
     play(cue);
   }, { capture: true, passive: true });
 
-  // События чата: проигрываем звук ТОЛЬКО для новых сообщений (не при стартовой загрузке истории)
+  // События чата: проигрываем звук ТОЛЬКО для новых видимых пользователю сообщений
   if (globalThis.Hooks) {
     Hooks.on("createChatMessage", msg => {
       if (Date.now() - _readyAt < 1500) return;
+      if (msg?.visible === false) return;
+      if (msg?.blind && !globalThis.game?.user?.isGM) return;
+      const uid = globalThis.game?.user?.id;
+      const whisper = Array.isArray(msg?.whisper) ? msg.whisper : [];
+      if (whisper.length > 0 && msg?.visible !== true && uid && msg?.author?.id !== uid && !whisper.includes(uid)) {
+        return;
+      }
       if (msg?.id) {
         _freshMessages.add(msg.id);
         setTimeout(() => _freshMessages.delete(msg.id), 4000);
@@ -488,17 +513,17 @@ export function initCogitatorAudio() {
       const isCrit = /psy-peril|roll-critical-fail|CRITICAL INTEGRITY|Опасность Варпа/i.test(html);
       const isWarn = /psy-phenomenon|roll-failure|Феномен Варпа/i.test(html);
       if (isCrit) play("alert-critical");
-      else if (isWarn && msg?.author?.id === game.user?.id) play("alert-warn");
-      else if (msg?.author?.id === game.user?.id || /wh-roll-result/i.test(html)) play("chat-card");
+      else if (isWarn && msg?.author?.id === uid) play("alert-warn");
+      else if (msg?.author?.id === uid || /wh-roll-result/i.test(html)) play("chat-card");
     });
 
     const onChatRender = (msg, element) => {
       if (!msg?.id || !_freshMessages.has(msg.id)) return;
+      _freshMessages.delete(msg.id);
       const el = element instanceof HTMLElement ? element : element?.[0];
       if (el) triggerTransientClass(el, "wh-chat-enter", 300);
     };
     Hooks.on("renderChatMessageHTML", onChatRender);
-    Hooks.on("renderChatMessage", onChatRender);
   }
 
   // Публичный API для макросов и сторонних модулей

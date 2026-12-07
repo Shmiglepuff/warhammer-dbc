@@ -4,7 +4,7 @@
 
 .wh-context-menu {
   position: fixed;
-  z-index: 10000;
+  z-index: var(--z-wh-menu, 9989);
   background: linear-gradient(180deg, var(--rt-plate-2, var(--c-0a1c12)), var(--rt-well, #070a08));
   border: 1px solid var(--rt-rim, var(--c-2f9e6a));
   border-radius: 3px;

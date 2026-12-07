@@ -704,7 +704,9 @@ body.wh-aiming #board, body.wh-aiming canvas {
 .wh-wizard-form .wiz-legion select { flex: 1 1 auto; min-width: 0; }
 
 /* ══ Пикер добавления Талантов/Черт (группировка по типам корбука) ═══════ */
-.wh-item-picker-dialog .window-content { padding: 0; }
+.wh-item-picker-dialog .window-content { padding: 0; position: relative; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.wh-item-picker-dialog .dialog-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.wh-item-picker-dialog .dialog-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .wh-item-picker { display: block; }
 /* Поиск прилипает к верху окна при прокрутке (window-content — контейнер скролла) */
 .wh-item-picker .pick-search {
@@ -787,7 +789,8 @@ body.wh-aiming #board, body.wh-aiming canvas {
   color: var(--c-b8ffd8); border-left: 2px solid rgba(var(--cr-4dffa6), 0.3); background: rgba(0, 0, 0, 0.2); border-radius: 0 3px 3px 0;
 }
 .wh-item-picker .pick-hidden { display: none; }
-.wh-library-browser-dialog .window-content { overflow-y: auto; }
+.wh-library-browser-dialog .window-content { position: relative; min-height: 0; overflow: hidden; }
+.wh-library-browser-dialog .dialog-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .wh-library-browser .pick-library-empty { padding: 36px 20px; text-align: center; color: var(--wh-text, var(--c-b8ffd8)); opacity: .75; }
 .wh-library-browser .pick-library-empty i { display: block; margin-bottom: 10px; font-size: 2em; }
 .wh-library-browser .pick-row[hidden], .wh-library-browser .pick-group[hidden] { display: none; }
@@ -801,7 +804,7 @@ body.wh-aiming #board, body.wh-aiming canvas {
   border: 1px solid var(--c-7a5c2e); background: rgba(var(--cr-5a3c14), 0.35); color: var(--c-e8d9b5);
 }
 .wh-item-picker .pick-custom:hover { border-color: var(--c-c8a45a); color: var(--c-ffe9b0); }
-.wh-item-picker .pick-group-head { top: 34px; }
+.wh-item-picker:has(.pick-top) .pick-group-head { top: 44px; }
 .wh-item-picker .pick-cost { flex: 0 0 auto; font-size: .74em; font-weight: 700; padding: 1px 7px; border-radius: 8px; white-space: nowrap; }
 .wh-item-picker .pick-cost.cost-ally    { background: rgba(var(--cr-4dffa6), 0.2); color: var(--c-7fffba); }
 .wh-item-picker .pick-cost.cost-neutral { background: rgba(var(--cr-c8c878), 0.18); color: var(--c-dcd88a); }
@@ -1275,6 +1278,8 @@ body.wh-aiming #board, body.wh-aiming canvas {
 
 /* ── Окно Становления элитным архетипом (улучшенный гримдарк-макет под 3 темы) ── */
 .wh-elite-become-dlg .window-content {
+  position: relative;
+  min-height: 0;
   padding: 0 !important;
   display: flex;
   flex-direction: column;

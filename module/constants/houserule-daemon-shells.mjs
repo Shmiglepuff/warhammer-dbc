@@ -557,7 +557,7 @@ export const HR_DAEMON_SHELL_WEAPONS = [
     desc: "Кристаллическая пасть Эфирного Ската Тзинча (урон, Pen и Devastating растут с размером ската)."
   }),
   DW("Daemonic Breath / Демоническое Дыхание", {
-    r: 0, type: "psychic", rng: 490, rof: "S/–/–",
+    r: 0, type: "psychic", rng: 40, rof: "S/–/–",
     dmg: "1d10+10 E", pen: 4, clip: "∞", rld: "–",
     props: "Devastating (1), Recharge, Spray, Warp Weapon",
     desc: "Струя варп-пламени из пасти Эфирного Ската (усиливается с ростом габаритов ската)."
@@ -584,7 +584,7 @@ export const HR_DAEMON_SHELL_WEAPONS = [
   DW("Hand-Flamer / Демоническое Дыхание (Аурунтавр)", {
     r: 5, type: "flame", rng: 200, rof: "S/–/–",
     dmg: "4d10+9 E", pen: 6, clip: "∞", rld: "–",
-    props: "Flame (2), Recharge, Warp Weapon",
+    props: "Flame (2d10), Recharge, Warp Weapon",
     note: "Если рука-огнемёт ранит живое существо и не убивает его сразу, цель проходит тест W−10 или получает 1d10 Cor; против неживых целей при критическом уроне добавьте +1d5 к криту.",
     desc: "Исполинская изменчивая левая рука Аурунтавра, изрыгающая потоки радужного варп-пламени."
   }),

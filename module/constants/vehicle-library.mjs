@@ -248,7 +248,7 @@ const _VEHICLE_LIBRARY = [
     traits: ["Ceramite Plating", { name: "Daemonic Possession", rating: 50 }, "Damage Control", "Enclosed", "Heroic Presence", "Onslaught", "Reinforced Armour", "Sealed", "Super-Heavy", "Warded"],
     weapons: [
       { w: "Demolisher Cannon", role: "commander", mount: "hull", hArc: "Черепометатель / Ихор-пушка", vArc: "—", std: true },
-      { w: "Gatling Cannon", role: "commander", mount: "turret", hArc: "Гадес-гатлинг", vArc: "—", std: true }
+      { w: "Hades Gatling Cannon", role: "commander", mount: "turret", hArc: "Гадес-гатлинг", vArc: "—", std: true }
     ],
     lore: "Сверхтяжёлая демоническая машина Кхорна. Колоссальный бронзовый джаггернаут с Великим Секачом Кхорна (5d10+S.b R, Pen 14, Tearing, Wrecker 3) и котлами кипящей крови."
   }),

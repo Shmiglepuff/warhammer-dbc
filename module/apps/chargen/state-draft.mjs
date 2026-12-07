@@ -9,7 +9,7 @@ import { LEGIONS } from "../../constants/legions.mjs";
 import { nlOrigin, archAllowed, NL_LEGION } from "../../nightlords/chargen.mjs";
 import { resolveHitScan } from "../../ui/cogitator-terminal.mjs";
 import { AZURIANE_PATHS } from "../../constants/aeldari-paths.mjs";
-import { imperialFaithByKey, LOYAL_VIRTUES, loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
+import { IMPERIAL_FAITH_TRADITIONS, imperialFaithByKey, LOYAL_VIRTUES, loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
 import { NAVIGATOR_HOUSES, navigatorHouseByKey } from "../../constants/navigator-houses.mjs";
 import { originByKey } from "../../loyalists/throne.mjs";
 import { ASPIRATIONS, aspirationTablesFor } from "../../constants/aspirations.mjs";
@@ -125,26 +125,42 @@ export class CharGenStateDraftMixin {
     clearTimeout(this._draftTimer);
     this._draftTimer = setTimeout(() => {
       this._draftTimer = null;
-      try { localStorage.setItem(this._draftKey, JSON.stringify({ v: 2, at: Date.now(), S: this.S })); } catch (e) { /* хранилище недоступно */ }
+      const stepKey = STEPS[this.S.step]?.key || "origin";
+      try { localStorage.setItem(this._draftKey, JSON.stringify({ v: 3, at: Date.now(), stepKey, S: this.S })); } catch (e) { /* хранилище недоступно */ }
     }, 600);
   }
 
   _loadDraft() {
     try {
       const d = JSON.parse(localStorage.getItem(this._draftKey) || "null");
-      if (d?.v === 2 && d.S && RACES[d.S.raceKey]) {
+      if (d?.v === 3 && d.S && typeof d.S === "object" && RACES[d.S.raceKey]) {
         Object.assign(this.S, d.S);
-        this.S.aptitudes = [...new Set((Array.isArray(this.S.aptitudes) ? this.S.aptitudes : []).map(aptitudeKey).filter(k => k && k !== "general"))].slice(0, APT_MAX);
-        if (!Array.isArray(this.S.techPicks)) this.S.techPicks = [];
-        if (typeof this.S.techSearch !== "string") this.S.techSearch = "";
-        this.S.aspirAutoApply = this.S.aspirAutoApply !== false;
+        const S = this.S;
+        S.aptitudes = [...new Set((Array.isArray(S.aptitudes) ? S.aptitudes : []).map(aptitudeKey).filter(k => k && k !== "general"))].slice(0, APT_MAX);
+        if (!Array.isArray(S.gp)) S.gp = [];
+        if (!Array.isArray(S.sets) || !S.sets.length || !S.sets.every(row => Array.isArray(row))) this._newSets();
+        if (!S.assign || typeof S.assign !== "object" || Array.isArray(S.assign)) S.assign = {};
+        if (!S.gearRefs || typeof S.gearRefs !== "object" || Array.isArray(S.gearRefs)) S.gearRefs = {};
+        for (const [k, v] of Object.entries(S.gearRefs)) if (!Array.isArray(v)) S.gearRefs[k] = [];
+        if (!Array.isArray(S.gearPicks)) S.gearPicks = [];
+        if (!Array.isArray(S.skillChoices)) S.skillChoices = [];
+        if (!Array.isArray(S.talentChoices)) S.talentChoices = [];
+        if (!Array.isArray(S.psyPicks)) S.psyPicks = [];
+        if (!Array.isArray(S.techPicks)) S.techPicks = [];
+        if (!Array.isArray(S.prayers)) S.prayers = [];
+        if (!Array.isArray(S.loyPick)) S.loyPick = [];
+        S.paths = (Array.isArray(S.paths) ? S.paths : []).filter(p => p && AZURIANE_PATHS[p.key]).map(p => ({ key: p.key, grade: p.grade === "novice" ? "novice" : "next" }));
+        if (typeof S.techSearch !== "string") S.techSearch = "";
+        S.aspirAutoApply = S.aspirAutoApply !== false;
         this._syncAspirationTables?.();
-        this.S.divination = {
+        S.divination = {
           id: "", roll: 0, up: "", down: "", talent: "", autoApply: true,
-          ...(this.S.divination && typeof this.S.divination === "object" ? this.S.divination : {})
+          ...(S.divination && typeof S.divination === "object" ? S.divination : {})
         };
-        this.S.aptSwapSlot = null;
-        this.S.step = Math.max(0, Math.min(STEPS.length - 1, Number(this.S.step) || 0));
+        S.aptSwapSlot = null;
+        this._dropUnavailableArch();
+        const byKey = typeof d.stepKey === "string" ? STEPS.findIndex(st => st.key === d.stepKey) : -1;
+        S.step = byKey >= 0 ? byKey : Math.max(0, Math.min(STEPS.length - 1, Number(S.step) || 0));
         return d.at;
       }
     } catch (e) { /* битый черновик — игнор */ }
@@ -163,9 +179,17 @@ export class CharGenStateDraftMixin {
     const group = RACE_GROUPS.find(g => g.races.includes(S.raceKey)) || RACE_GROUPS[0];
     S.raceKey = rnd(group.races.filter(k => RACES[k])); S.subKey = ""; S.ynnariPast = ""; S.harlequinPast = "";
     S.navigatorHouse = ""; S.navigatorMutation = "";
+    S.loyOrigin = ""; S.loyPick = []; S.loyAffil = ""; S.virtue = "";
+    S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = ""; S.faithDetail = null;
+    S.legion = ""; S.chapter = ""; S.cultLegion = ""; S.cultChapter = ""; S.nlOrigin = "";
+    S.paths = [];
     if (S.raceKey === "ynnari") S.ynnariPast = "azuriane";
     if (S.raceKey === "harlequin") S.harlequinPast = "azuriane";
     if (S.raceKey === "astartes") { S.legion = rnd(LEGIONS).id; S.chapter = ""; S.cultLegion = ""; S.cultChapter = ""; }
+    if (walksPaths(S)) {
+      const pKeys = Object.keys(AZURIANE_PATHS);
+      if (pKeys.length) S.paths = [{ key: rnd(pKeys), grade: "next" }];
+    }
     // Мировоззрение — только такое, при котором у расы есть архетипы (Кустодий-хаосит без архетипа не нужен).
     if (!this._noAlign()) {
       const aligns = ["loyalist", "renegade", "heretic"].sort(() => (CONFIG.Dice.randomUniform?.() ?? Math.random()) - 0.5);
@@ -173,6 +197,25 @@ export class CharGenStateDraftMixin {
     }
     if (this._needsVirtue()) S.virtue = rnd(LOYAL_VIRTUES).key;
     const archs = this._archList(); S.archKey = archs.length ? rnd(archs)[0] : ""; S.archGroup = "";
+    if (this._faithEligible()) {
+      const trads = IMPERIAL_FAITH_TRADITIONS.filter(t => !t.patron);
+      const pickedTrad = rnd(trads.length ? trads : IMPERIAL_FAITH_TRADITIONS);
+      if (pickedTrad) {
+        S.faith = pickedTrad.key;
+        if (pickedTrad.patron) S.patronSaint = "Святой Друз";
+      }
+      const prayerOpts = await this._faithPrayerOptions?.() || [];
+      const needP = this._prayerCount?.() || 0;
+      const pPool = [...prayerOpts];
+      for (let k = 0; k < needP && pPool.length; k++) {
+        const idx = Math.floor((CONFIG.Dice.randomUniform?.() ?? Math.random()) * pPool.length);
+        S.prayers.push(pPool.splice(idx, 1)[0].id);
+      }
+      if (this._startingMiracle?.()) {
+        const mirOpts = await this._faithMiracleOptions?.() || [];
+        if (mirOpts.length) S.miracle = rnd(mirOpts).id;
+      }
+    }
     // Стремления (если разрешены расе) и Предсказание d100 (если хоумрул включён).
     S.aspirAutoApply = true;
     if (this._aspirationsAllowed()) {

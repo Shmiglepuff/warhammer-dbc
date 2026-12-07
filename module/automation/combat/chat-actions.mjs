@@ -4,7 +4,7 @@
 //   • rerolls.mjs        — таланты бесплатного переброса и трекинг лимитов
 //   • psy-defense.mjs    — усиленный встречный психотест и «Отринуть Ведьму»
 //   • fear.mjs           — Аура Страха и расчёт теста Страха / Шока
-//   • counter-attack.mjs — Контратака (−20) после успешного Парирования
+//   • counter-attack.mjs — Контратака (−10, 1/Раунд) после успешного Парирования
 //   • inject.mjs         — хуки createChatMessage и renderChatMessageHTML
 
 export {
@@ -37,6 +37,8 @@ export {
 
 export {
   hasCounterAttack,
+  isCounterAttackAvailable,
+  resetCounterAttackUsage,
   computeCounterAttackThreshold,
   performCounterAttack
 } from "./chat-actions/counter-attack.mjs";

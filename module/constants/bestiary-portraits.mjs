@@ -106,7 +106,7 @@ export function bestiaryArtKey(record) {
   }
 
   // ── 4. Тау и союзники ──
-  if (/\bтау\b|круут|веспид|tau/.test(txt)) {
+  if (/(?<![а-яёa-z0-9_])тау(?![а-яёa-z0-9_])|круут|веспид|tau/.test(txt)) {
     if (/кризис|стелс|xv25|бродсайд|xv88|скафандр|дрон/.test(nLow)) return "tau_battlesuit";
     if (/эфирный|круут|веспид/.test(nLow)) return "tau_ethereal";
     return "tau_firewarrior";
@@ -255,7 +255,7 @@ export function isAstartesBestiaryRecord(record) {
   const sub = String(record.subfaction || record.folder || "");
   const parent = String(record.folderParent || "");
   const meta = `${faction} ${sub} ${parent} ${name}`.toLowerCase();
-  if (/слуги|серв\b|культист|навигатор|октавия|септимус|дракон раптор|дредноут|хелбрут|облитератор|сервитор|обывател/.test(meta)) return false;
+  if (/слуги|(?<![а-яёa-z0-9_])серв(?![а-яёa-z0-9_])|культист|навигатор|октавия|септимус|дракон раптор|дредноут|хелбрут|облитератор|сервитор|обывател/.test(meta)) return false;
   if (record.system?.geneSeed?.legion) return true;
   if (tags.includes("астартес")) return true;
   if (/^(космодесант|космодесант хаоса|повелители ночи|серые рыцари|караул смерти)$/i.test(faction.trim())) return true;

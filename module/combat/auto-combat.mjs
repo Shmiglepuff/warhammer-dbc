@@ -13,12 +13,13 @@ import { MELEE_STANCES } from "../constants/combat.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "./weapon-properties.mjs";
 import { getModEffects, mergeWeaponPropEntries, effectiveRange } from "./weapon-mods.mjs";
 import { qualityEffects } from "../constants/quality.mjs";
+import { talentAttackContext } from "../constants/talent-mechanics.mjs";
 import { getCommandModifiers } from "./command.mjs";
 import { _performDodge, _performParry } from "./defense.mjs";
 import { _executeAttackRoll } from "./attack.mjs";
 import { applyDamageToToken, damageCandidates } from "./damage.mjs";
 import { _performSwerve } from "./vehicle.mjs";
-import { validateAttackResolution } from "../helpers/socket-auth.mjs";
+import { validateAttackResolution, sendGmRequest, registerGmRequestHandler, installGmRelay } from "../helpers/socket-auth.mjs";
 import {
   calcDetailedReactions,
   spendTypedReaction,
@@ -29,7 +30,6 @@ import {
 import { getSetting, setFlag } from "../automation/core/utils.mjs";
 
 const NS = "warhammer-dbc";
-const SOCK = "system.warhammer-dbc";
 
 // ── Чистая логика (покрыта автотестами) ───────────────────────────────────────
 
@@ -98,18 +98,19 @@ export function getTurnBudget(combatant) {
       apMax,
       react: reactMax,
       reactMax,
-      typed: { base: maxTyped.base, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly }
+      typed: { base: maxTyped.base, evadeOnly: maxTyped.evadeOnly || 0, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly }
     };
   }
   const typed = saved.typed
     ? {
         base: Math.max(0, Math.min(maxTyped.base, Number(saved.typed.base ?? maxTyped.base))),
+        evadeOnly: Math.max(0, Math.min(maxTyped.evadeOnly || 0, Number(saved.typed.evadeOnly ?? (maxTyped.evadeOnly || 0)))),
         dodgeOnly: Math.max(0, Math.min(maxTyped.dodgeOnly, Number(saved.typed.dodgeOnly ?? maxTyped.dodgeOnly))),
         parryOnly: Math.max(0, Math.min(maxTyped.parryOnly, Number(saved.typed.parryOnly ?? maxTyped.parryOnly)))
       }
-    : { base: maxTyped.base, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly };
+    : { base: maxTyped.base, evadeOnly: maxTyped.evadeOnly || 0, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly };
   const react = saved.typed
-    ? (typed.base + typed.dodgeOnly + typed.parryOnly)
+    ? (typed.base + (typed.evadeOnly || 0) + typed.dodgeOnly + typed.parryOnly)
     : Math.max(0, Math.min(reactMax, Number(saved.react ?? reactMax)));
   return {
     ap: Math.max(0, Math.min(apMax, Number(saved.ap ?? apMax))),
@@ -131,13 +132,14 @@ export async function setTurnBudget(combatant, patch) {
     const desired = maxTotal > 0 ? Math.min(maxTotal, rawTarget) : rawTarget;
     const t = {
       base: Math.max(0, Math.floor(Number(cur.typed?.base) || 0)),
+      evadeOnly: Math.max(0, Math.floor(Number(cur.typed?.evadeOnly) || 0)),
       dodgeOnly: Math.max(0, Math.floor(Number(cur.typed?.dodgeOnly) || 0)),
       parryOnly: Math.max(0, Math.floor(Number(cur.typed?.parryOnly) || 0))
     };
-    let curTotal = t.base + t.dodgeOnly + t.parryOnly;
+    let curTotal = t.base + t.evadeOnly + t.dodgeOnly + t.parryOnly;
     if (desired < curTotal) {
       let drop = curTotal - desired;
-      for (const k of ["parryOnly", "dodgeOnly", "base"]) {
+      for (const k of ["parryOnly", "dodgeOnly", "evadeOnly", "base"]) {
         const take = Math.min(t[k], drop);
         t[k] -= take;
         drop -= take;
@@ -145,7 +147,7 @@ export async function setTurnBudget(combatant, patch) {
       }
     } else if (desired > curTotal) {
       let add = desired - curTotal;
-      for (const k of ["base", "dodgeOnly", "parryOnly"]) {
+      for (const k of ["base", "evadeOnly", "dodgeOnly", "parryOnly"]) {
         const room = Math.max(0, (maxTyped[k] || 0) - t[k]);
         const give = Math.min(room, add);
         t[k] += give;
@@ -159,10 +161,11 @@ export async function setTurnBudget(combatant, patch) {
   if (next.typed) {
     next.typed = {
       base: Math.max(0, Math.floor(Number(next.typed.base) || 0)),
+      evadeOnly: Math.max(0, Math.floor(Number(next.typed.evadeOnly) || 0)),
       dodgeOnly: Math.max(0, Math.floor(Number(next.typed.dodgeOnly) || 0)),
       parryOnly: Math.max(0, Math.floor(Number(next.typed.parryOnly) || 0))
     };
-    next.react = next.typed.base + next.typed.dodgeOnly + next.typed.parryOnly;
+    next.react = next.typed.base + next.typed.evadeOnly + next.typed.dodgeOnly + next.typed.parryOnly;
   }
   if (combatant.isOwner || game.user.isGM) {
     await combatant.setFlag(NS, "turnBudget", next);
@@ -181,7 +184,7 @@ export async function resetTurnBudget(combatant) {
   if (!combatant?.actor) return null;
   const apMax = calcMaxAP(combatant.actor);
   const maxTyped = calcDetailedReactions(combatant.actor);
-  const typed = { base: maxTyped.base, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly };
+  const typed = { base: maxTyped.base, evadeOnly: maxTyped.evadeOnly || 0, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly };
   const next = { ap: apMax, apMax, react: maxTyped.total, reactMax: maxTyped.total, typed };
   if (combatant.isOwner || game.user.isGM) {
     await combatant.setFlag(NS, "turnBudget", next);
@@ -190,7 +193,24 @@ export async function resetTurnBudget(combatant) {
   return next;
 }
 
+const _suppressAPActors = new Map();
+
+/** Выполнить колбэк без списания ОД для указанного актора (переброс за Судьбу и т.п.). */
+export async function runWithoutAPSpend(actor, fn) {
+  const key = actor?.uuid || actor?.id || "__any__";
+  _suppressAPActors.set(key, (_suppressAPActors.get(key) || 0) + 1);
+  try {
+    return await fn();
+  } finally {
+    const left = (_suppressAPActors.get(key) || 1) - 1;
+    if (left <= 0) _suppressAPActors.delete(key);
+    else _suppressAPActors.set(key, left);
+  }
+}
+
 export async function spendAP(actor, cost = 1) {
+  const key = actor?.uuid || actor?.id || "__any__";
+  if ((_suppressAPActors.get(key) || 0) > 0) return null;
   const c = getCombatantForActor(actor);
   if (!c || cost <= 0) return null;
   const b = getTurnBudget(c);
@@ -217,7 +237,7 @@ export async function spendReaction(actor, cost = 1, kind = "other") {
         ui.notifications?.warn(`${actor.name}: ${res.reason}`);
         break;
       }
-      typed = { base: res.nextPool.base, dodgeOnly: res.nextPool.dodgeOnly, parryOnly: res.nextPool.parryOnly };
+      typed = { base: res.nextPool.base, evadeOnly: res.nextPool.evadeOnly || 0, dodgeOnly: res.nextPool.dodgeOnly, parryOnly: res.nextPool.parryOnly };
       nextReact = res.nextPool.total;
     }
   } else {
@@ -225,16 +245,16 @@ export async function spendReaction(actor, cost = 1, kind = "other") {
       ui.notifications?.warn(`${actor.name}: Реакции на этот Раунд уже потрачены (0/${b.reactMax}).`);
     }
     let rem = steps;
-    const order = kind === "dodge" ? ["dodgeOnly", "base", "parryOnly"]
-      : kind === "parry" ? ["parryOnly", "base", "dodgeOnly"]
-      : ["base", "dodgeOnly", "parryOnly"];
+    const order = kind === "dodge" ? ["dodgeOnly", "evadeOnly", "base", "parryOnly"]
+      : kind === "parry" ? ["parryOnly", "evadeOnly", "base", "dodgeOnly"]
+      : ["base", "evadeOnly", "dodgeOnly", "parryOnly"];
     for (const slot of order) {
       const take = Math.min(typed[slot] || 0, rem);
       typed[slot] = (typed[slot] || 0) - take;
       rem -= take;
       if (rem <= 0) break;
     }
-    nextReact = typed.base + typed.dodgeOnly + typed.parryOnly;
+    nextReact = typed.base + (typed.evadeOnly || 0) + typed.dodgeOnly + typed.parryOnly;
   }
 
   const updated = await setTurnBudget(c, { react: nextReact, typed });
@@ -288,7 +308,7 @@ export async function saveAttackResolution(message, resolution) {
     return;
   }
   if (game.users.activeGM) {
-    game.socket.emit(SOCK, { action: "whAttackResolution", messageId: message.id, resolution, userId: game.user.id });
+    await sendGmRequest("whAttackResolution", { messageId: message.id, resolution });
   }
 }
 
@@ -315,9 +335,27 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
   const { total, evaded, remaining } = computeRemainingHits(hits, defResult.evaded || 0);
   const autoApply = isAutoCombatResolveOn() && remaining.length > 0;
 
-  const resolution = {
+  const storedUuids = message?.getFlag?.(NS, "targets") || [];
+  const storedDocs = storedUuids.map(u => fromUuidSync(u)).filter(Boolean);
+  const matchedDoc = storedDocs.find(d => d?.actor === defender)
+    || (defender.token?.uuid ? storedDocs.find(d => d?.uuid === defender.token.uuid) : null)
+    || (!defender.token ? storedDocs.find(d => d?.actor?.id === defender.id) : null)
+    || null;
+  const targetTok = matchedDoc?.object
+    || defender.token?.object
+    || defender.getActiveTokens?.()[0]
+    || damageCandidates(storedUuids)[0];
+  const targetKey = matchedDoc?.uuid || targetTok?.document?.uuid || defender.token?.uuid || defender.uuid || defender.id;
+
+  const prevRes = message?.getFlag?.(NS, "resolution");
+  const byTarget = (prevRes?.byTarget && typeof prevRes.byTarget === "object")
+    ? { ...prevRes.byTarget }
+    : {};
+  const targetEntry = {
     defenderName: defender.name,
     defenderId: defender.id,
+    defenderUuid: defender.uuid || "",
+    defenderTokenUuid: matchedDoc?.uuid || defender.token?.uuid || "",
     verb: defResult.verb || "Защита",
     evaded,
     totalHits: total,
@@ -325,17 +363,20 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
     applied: autoApply || remaining.length === 0,
     ts: Date.now()
   };
+  if (targetKey) byTarget[targetKey] = targetEntry;
+  const allTargetsApplied = storedUuids.length > 1
+    ? storedUuids.every(u => byTarget[u]?.applied)
+    : targetEntry.applied;
+
+  const resolution = {
+    ...targetEntry,
+    applied: allTargetsApplied,
+    ...(Object.keys(byTarget).length > 1 || storedUuids.length > 1 ? { byTarget } : {})
+  };
   await saveAttackResolution(message, resolution);
 
-  if (autoApply) {
-    const storedUuids = message?.getFlag?.(NS, "targets") || [];
-    const targetTok = storedUuids.map(u => fromUuidSync(u)).find(d => d?.actor?.id === defender.id)?.object
-      || defender.token?.object
-      || defender.getActiveTokens?.()[0]
-      || damageCandidates(storedUuids)[0];
-    if (targetTok) {
-      await applyDamageToToken(targetTok, remaining, { attackMessageId: message.id });
-    }
+  if (autoApply && targetTok) {
+    await applyDamageToToken(targetTok, remaining, { attackMessageId: message.id });
   }
 }
 
@@ -347,15 +388,24 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
 export async function autoResolveAttackMessage(message, dmgFromDataset) {
   if (!message) return;
   const prevRes = message.getFlag?.(NS, "resolution");
-  if (prevRes?.applied) {
-    ui.notifications?.info("Эта атака уже полностью разрешена.");
-    return;
-  }
-
   const storedUuids = message.getFlag?.(NS, "targets") || [];
   const tokens = damageCandidates(storedUuids);
   if (!tokens.length) {
     return ui.notifications?.warn("⚠️ Отметьте или выберите токен цели для авто-резолва!");
+  }
+  const prevByTarget = (prevRes?.byTarget && typeof prevRes.byTarget === "object")
+    ? { ...prevRes.byTarget }
+    : {};
+  if (tokens.length <= 1 && prevRes?.applied) {
+    ui.notifications?.info("Эта атака уже полностью разрешена.");
+    return;
+  }
+  if (tokens.length > 1 && tokens.every(tok => {
+    const k = tok?.document?.uuid || tok?.uuid || tok?.actor?.uuid || tok?.actor?.id;
+    return k && prevByTarget[k]?.applied;
+  })) {
+    ui.notifications?.info("Эта атака уже полностью разрешена.");
+    return;
   }
 
   const doc = new DOMParser().parseFromString(message.content, "text/html");
@@ -376,14 +426,23 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
   for (const tok of tokens) {
     const actor = tok?.actor ?? tok?.document?.actor;
     if (!actor) continue;
+    const tokUuid = tok?.document?.uuid || tok?.uuid || "";
+    const tokKey = tokUuid || actor.uuid || actor.id;
+    if (tokens.length > 1 && prevByTarget[tokKey]?.applied) continue;
 
     let evaded = 0;
     let verb = "Без защиты";
 
     // Если защита уже была брошена вручную — используем её результат, не тратим вторую Реакцию.
-    if (prevRes && prevRes.defenderId === actor.id && !prevRes.applied) {
-      evaded = prevRes.evaded || 0;
-      verb = prevRes.verb || "Защита";
+    const matchedPrev = prevByTarget[tokKey]
+      || (prevRes && (
+        (prevRes.defenderTokenUuid && tokUuid && prevRes.defenderTokenUuid === tokUuid)
+        || (prevRes.defenderUuid && prevRes.defenderUuid === actor.uuid)
+        || (!prevRes.defenderTokenUuid && !prevRes.defenderUuid && prevRes.defenderId === actor.id)
+      ) ? prevRes : null);
+    if (matchedPrev && !matchedPrev.applied) {
+      evaded = matchedPrev.evaded || 0;
+      verb = matchedPrev.verb || "Защита";
     } else {
       const cb = getCombatantForActor(actor);
       const budget = cb ? getTurnBudget(cb) : { react: calcMaxReactions(actor), typed: calcDetailedReactions(actor) };
@@ -405,20 +464,26 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
       const pick = defChoice.pick;
 
       if (pick === "parry") {
-        await spendReaction(actor, 1, "parry");
         const r = await _performParry(actor, parryMod, hits.length, evCost, { unarmedAttack, attackerSize, attackerPowerField });
-        evaded = r?.evaded || 0;
-        verb = "Парирование";
+        if (r?.ok) {
+          await spendReaction(actor, 1, "parry");
+          evaded = r.evaded || 0;
+          verb = "Парирование";
+        }
       } else if (pick === "dodge") {
-        await spendReaction(actor, 1, "dodge");
         const r = await _performDodge(actor, dodgeMod, hits.length, evCost);
-        evaded = r?.evaded || 0;
-        verb = "Уклонение";
+        if (r?.ok) {
+          await spendReaction(actor, 1, "dodge");
+          evaded = r.evaded || 0;
+          verb = "Уклонение";
+        }
       } else if (pick === "swerve" && swerveBtn) {
-        await spendReaction(actor, 1, "other");
         const r = await _performSwerve(actor, parseInt(swerveBtn.dataset.extraMod || "0") || 0, hits.length, evCost);
-        evaded = r?.evaded || 0;
-        verb = "Вираж";
+        if (r?.ok) {
+          await spendReaction(actor, 1, "other");
+          evaded = r.evaded || 0;
+          verb = "Вираж";
+        }
       } else if (!canReact && actor.type !== "horde") {
         verb = "Нет Реакций";
       }
@@ -431,6 +496,8 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
     lastRes = {
       defenderName: actor.name,
       defenderId: actor.id,
+      defenderUuid: actor.uuid || "",
+      defenderTokenUuid: tokUuid,
       verb,
       evaded,
       totalHits: hits.length,
@@ -438,8 +505,14 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
       applied: true,
       ts: Date.now()
     };
+    if (tokKey) prevByTarget[tokKey] = lastRes;
   }
-  if (lastRes) await saveAttackResolution(message, lastRes);
+  if (lastRes) {
+    const payload = (tokens.length > 1 || Object.keys(prevByTarget).length > 1)
+      ? { ...lastRes, byTarget: prevByTarget }
+      : lastRes;
+    await saveAttackResolution(message, payload);
+  }
 }
 
 // ── «⚡ Быстрая атака» без диалога (Shift+Клик по оружию) ────────────────────
@@ -475,10 +548,13 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const ammoMod = loadedAmmo?.system?.attackMod ?? 0;
 
   // Авто-дистанция для стрельбы
+  const tCtx = ["character", "daemon", "demonPrince"].includes(actor.type)
+    ? talentAttackContext(actor, item, { isMelee })
+    : { hit: [], range: new Set() };
   let rangeMod = 0, pointBlank = false, shortRange = false;
   const atkTok = actor.token?.object ?? actor.getActiveTokens?.()[0] ?? null;
   if (!isMelee && tgt && atkTok && canvas?.grid?.measurePath) {
-    const rng = effectiveRange(actor, item);
+    const rng = effectiveRange(actor, item, modFx).eff;
     if (rng > 0) {
       const dist = canvas.grid.measurePath([atkTok.center, tgt.center])?.distance ?? 0;
       if (dist > rng * 3) {
@@ -486,12 +562,13 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
       }
       if (dist <= 3) { rangeMod = 30; pointBlank = true; }
       else if (dist <= rng / 2) { rangeMod = 10; shortRange = true; }
-      else if (dist > rng * 2) { rangeMod = -30; }
+      else if (dist > rng * 2) { rangeMod = wp.gyroStabilized ? -10 : -30; }
       else if (dist > rng) { rangeMod = -10; }
+      if (rangeMod < 0 && tCtx.range?.has("noLongPenalty")) rangeMod = 0;
     }
   }
 
-  // Модификаторы цели (Размер, Лежит, Оглушён, Беспомощен) + Командование + Усталость
+  // Модификаторы цели (Размер, Лежит, Оглушён, Беспомощен) + состояния атакующего + Таланты + Командование + Усталость
   let tgtMod = 0;
   let helpless = false;
   if (tgt?.actor) {
@@ -499,20 +576,29 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
     const sz = Number(ts.sizeTotal ?? ts.size) || 0;
     if (sz) tgtMod += sz * 10;
     if (ts.conditions?.stunned) tgtMod += 20;
-    if (ts.conditions?.prone) tgtMod += isMelee ? 10 : -10;
+    if (ts.conditions?.prone) tgtMod += isMelee ? 20 : (pointBlank ? 0 : -20);
     if (ts.conditions?.helpless || ts.conditions?.unconscious) helpless = true;
   }
+  const ac = actor.system?.conditions || {};
+  let atkCondMod = 0;
+  if (ac.blinded) atkCondMod += isMelee ? -30 : -999;
+  if (isMelee && ac.prone) atkCondMod -= 20;
+  if (!isMelee && ac.pinned) atkCondMod -= 20;
+
   const cmdAtk = getCommandModifiers(actor, { kind: "attack", isMelee });
   const fatPen = evaluateFatiguePenalty(actor, charKey).penalty;
   const rofMode = isMelee ? "melee" : (isThrown ? "throw" : "single");
   const rofBonus = isMelee ? 10 : 0; // Стандартная рукопашная +10, одиночный выстрел ±0
+  const talentHitMod = (tCtx.hit || [])
+    .filter(h => h.auto && (!h.rof || h.rof.includes(rofMode)))
+    .reduce((sum, h) => sum + (Number(h.mod) || 0), 0);
 
   const base = (actor.system?.characteristics?.[charKey]?.total ?? 0)
     + (sys.attackBonus || 0) + (wp.attackMod || 0) + (modFx.attackMod || 0) + qMod
-    + stanceBonus + aimBonus + ammoMod + rangeMod + tgtMod + (cmdAtk.bonus || 0) + fatPen + rofBonus;
+    + stanceBonus + aimBonus + ammoMod + rangeMod + tgtMod + atkCondMod + talentHitMod
+    + (cmdAtk.bonus || 0) + fatPen + rofBonus;
 
   if (curAim !== "none") await actor.update({ "system.aiming": "none" });
-  await spendAP(actor, 1);
 
   await _executeAttackRoll(actor, item, charKey, base, rofMode, null, {
     shortRange, pointBlank, helpless,
@@ -549,10 +635,13 @@ export function registerAutoCombat() {
     }
   });
 
-  Hooks.on("combatTurnChange", async (combat, _prior, current) => {
+  Hooks.on("combatTurnChange", async (combat, prior, current) => {
     const nextC = combat.combatants.get(current?.combatantId);
     if (!nextC) return;
-    if (game.users.activeGM?.id === game.user.id) {
+    const pr = Number(prior?.round ?? 0), cr = Number(current?.round ?? 0);
+    const pt = Number(prior?.turn ?? -1), ct = Number(current?.turn ?? -1);
+    const isForward = cr > pr || (cr === pr && ct > pt);
+    if (isForward && game.users.activeGM?.id === game.user.id) {
       await resetTurnBudget(nextC);
     }
     try {
@@ -566,12 +655,20 @@ export function registerAutoCombat() {
     } catch (e) { console.warn("warhammer-dbc | autoSelectTurnToken:", e); }
   });
 
-  // Сокет-ретрансляция обновления флага резолюции карточки атаки от игрока ГМу
+  // Аутентифицированная GM-ретрансляция обновления флага резолюции карточки атаки от игрока ГМу
   Hooks.once("ready", () => {
-    game.socket.on(SOCK, async (msg) => {
-      if (msg?.action !== "whAttackResolution" || game.user !== game.users.activeGM) return;
-      const m = game.messages?.get(msg.messageId);
-      const check = validateAttackResolution(msg, { users: game.users, message: m });
+    installGmRelay();
+    registerGmRequestHandler("whAttackResolution", async (msg, requester) => {
+      if (!requester) return;
+      const m = game.messages?.get(msg?.messageId);
+      const check = validateAttackResolution({ ...msg, userId: requester.id }, {
+        users: game.users,
+        message: m,
+        actors: game.actors,
+        resolveUuid: globalThis.fromUuidSync,
+        combat: game.combat,
+        scene: canvas?.scene
+      });
       if (!check.ok) {
         console.warn(`Warhammer DBC | whAttackResolution отклонён: ${check.reason}`, msg);
         return;

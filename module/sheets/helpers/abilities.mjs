@@ -34,11 +34,78 @@ function talentTypeMap() {
   return (_talentType = { key, byName, order });
 }
 
-// Описание абзацами; уже размеченный HTML (черты Книги Трона и т.п.) — как есть.
-function paras(t) {
+const SIMPLE_HTML_TAGS = new Set(["p", "b", "i", "em", "strong", "br", "ul", "li"]);
+const DROP_HTML_BLOCKS_RE = /<(script|style|iframe|object|embed|svg|math|template|noscript)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
+
+/**
+ * Строгий allowlist-санитайзер простого HTML для описаний способностей/черт.
+ * Пропускает ТОЛЬКО «голые» теги p/b/i/em/strong/br/ul/li без каких-либо атрибутов,
+ * вырезая опасные блоки целиком и любые обработчики событий / javascript:-ссылки.
+ */
+export function sanitizeSimpleHtml(raw) {
+  let s = String(raw ?? "");
+  if (!s) return "";
+  if (typeof globalThis.foundry?.utils?.cleanHTML === "function") {
+    try { s = String(globalThis.foundry.utils.cleanHTML(s) ?? ""); } catch { /* fallback ниже */ }
+  }
+  let prev;
+  do {
+    prev = s;
+    s = s.replace(/<!--[\s\S]*?-->/g, "");
+    s = s.replace(DROP_HTML_BLOCKS_RE, "");
+  } while (s !== prev);
+
+  let out = "";
+  let i = 0;
+  const n = s.length;
+  const escText = (chunk) => chunk.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  while (i < n) {
+    const lt = s.indexOf("<", i);
+    if (lt === -1) {
+      out += escText(s.slice(i));
+      break;
+    }
+    if (lt > i) out += escText(s.slice(i, lt));
+
+    let j = lt + 1;
+    let quote = "";
+    while (j < n) {
+      const ch = s[j];
+      if (quote) {
+        if (ch === quote) quote = "";
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === ">") {
+        break;
+      }
+      j++;
+    }
+    if (j >= n) {
+      out += "&lt;" + escText(s.slice(lt + 1));
+      break;
+    }
+
+    const inner = s.slice(lt + 1, j).trim();
+    const m = inner.match(/^(\/?)([a-z][a-z0-9]*)(?:[\s/]|$)/i);
+    if (m) {
+      const closing = m[1] === "/";
+      const tag = m[2].toLowerCase();
+      if (SIMPLE_HTML_TAGS.has(tag)) {
+        if (tag === "br") out += closing ? "" : "<br>";
+        else out += closing ? `</${tag}>` : `<${tag}>`;
+      }
+    }
+    i = j + 1;
+  }
+  return out;
+}
+
+// Описание абзацами; уже размеченный HTML (черты Книги Трона и т.п.) очищается allowlist-санитайзером.
+export function paras(t) {
   const txt = String(t || "").trim();
   if (!txt) return "";
-  if (/<(p|b|i|em|strong|br|ul|li)\b/i.test(txt)) return txt;
+  if (/<(p|b|i|em|strong|br|ul|li)\b/i.test(txt)) return sanitizeSimpleHtml(txt);
   return txt.split(/\n{2,}|\n(?=[•\-—*])/).map(x => `<p>${esc(x).replace(/\n/g, "<br>")}</p>`).join("");
 }
 

@@ -243,12 +243,21 @@ export async function openLibraryBrowser(actor, {
       });
       html.find("[data-custom]").on("click", async ev => {
         ev.preventDefault();
-        if (!custom) return;
-        const data = typeof custom.data === "function" ? await custom.data() : foundry.utils.deepClone(custom.data);
-        if (!data) return;
-        dialog.close();
-        const [created] = await actor.createEmbeddedDocuments("Item", [data]);
-        created?.sheet?.render(true);
+        const button = ev.currentTarget;
+        if (!custom || button.disabled) return;
+        button.disabled = true;
+        try {
+          const data = typeof custom.data === "function" ? await custom.data() : foundry.utils.deepClone(custom.data);
+          if (!data) return;
+          const [created] = await actor.createEmbeddedDocuments("Item", [data]);
+          dialog.close();
+          created?.sheet?.render(true);
+        } catch (error) {
+          console.error("Warhammer DBC | library browser custom", error);
+          ui.notifications?.error("Не удалось создать пользовательский предмет.");
+        } finally {
+          button.disabled = false;
+        }
       });
     }
   }, {

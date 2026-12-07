@@ -1,6 +1,7 @@
 // module/sheets/v2/legacy-app.mjs
 // Адаптер окон Application V1 -> ApplicationV2 + HandlebarsApplicationMixin (Foundry v13+/v14+).
 import { decorateCogFrame, randomLitany } from "./legacy-sheet.mjs";
+import { wrapLegacyDom } from "./dom-compat.mjs";
 
 function _api() {
   return globalThis.foundry?.applications?.api || {};
@@ -184,7 +185,7 @@ export function createWhAppBase() {
         decorateCogFrame(this.element, this._litany, this._cantSeed);
       }
       this._activateLegacyTabs(part);
-      const wrapped = typeof globalThis.$ === "function" ? globalThis.$(part) : part;
+      const wrapped = wrapLegacyDom(part);
       this.activateListeners(wrapped);
     }
   };

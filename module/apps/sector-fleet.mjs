@@ -314,11 +314,19 @@ async function inaccurate(v, leg, ctx) {
   if (v <= 50) { const r = await roll("1d10"); return { exitDays: r.total, exitNote: `${r.total} сут. в материуме до цели` }; }
   if (v <= 75) return { exitDays: 0, exitNote: "вышли у ближайшего значимого объекта рядом с целью" };
   if (v <= 100) {
-    const n = pickFrom(sysNodes.filter(x => x.region && x.region === target.region)) || pickFrom(sysNodes.sort((a, b) => dist(a.pos, target.pos) - dist(b.pos, target.pos)).slice(0, 3));
+    const sameReg = target?.region ? sysNodes.filter(x => x.region && x.region === target.region) : [];
+    const nearest = target?.pos
+      ? [...sysNodes].sort((a, b) => dist(a.pos, target.pos) - dist(b.pos, target.pos)).slice(0, 3)
+      : sysNodes;
+    const n = pickFrom(sameReg) || pickFrom(nearest);
     return { diverted: n?.id || null, exitNote: n ? `увело в систему ${n.name}` : "" };
   }
   if (v <= 120) {
-    const n = pickFrom(sysNodes.filter(x => x.region !== target.region).sort((a, b) => dist(a.pos, target.pos) - dist(b.pos, target.pos)).slice(0, 5));
+    const otherReg = target?.region ? sysNodes.filter(x => x.region !== target.region) : sysNodes;
+    const pool = target?.pos
+      ? [...otherReg].sort((a, b) => dist(a.pos, target.pos) - dist(b.pos, target.pos)).slice(0, 5)
+      : otherReg;
+    const n = pickFrom(pool);
     return { diverted: n?.id || null, exitNote: n ? `увело в соседний субсектор: ${n.name}` : "" };
   }
   if (v <= 140) {
@@ -373,6 +381,10 @@ export async function surveyRoute(ctx, routeId) {
   const ship = shipEntry?.actor;
   const navI = ship ? shipNavigator(ship) : null;
   const nav = navI ? navSkill(navI.actor) : null;
+  if (!nav && !game.user.isGM) {
+    ui.notifications?.warn("Для картографирования варп-маршрута на борту корабля должен быть Навигатор.");
+    return false;
+  }
   let surveyBonus = 0;
   try {
     const eng = await import("./protectorate-engine.mjs");
@@ -380,7 +392,7 @@ export async function surveyRoute(ctx, routeId) {
   } catch (e) { console.warn("warhammer-dbc | surveyRoute protectorate bonus:", e); }
 
   const veilMod = veilNavMod(currentVeilTotal());
-  const baseSkill = nav ? nav.total : 45;
+  const baseSkill = nav ? nav.total : 15;
   const target = baseSkill + veilMod + surveyBonus - 10;
   const r = await roll("1d100");
   const deg = degrees(r.total, target);
@@ -395,7 +407,7 @@ export async function surveyRoute(ctx, routeId) {
     rolls: [r],
     content: `<div class="wh-roll-result wh-warp-card sx-jump-card">
       <div class="roll-header">⟁ Разведка маршрута: ${esc(aName)} — ${esc(bName)}</div>
-      <div class="roll-threshold">Навигация ${baseSkill}${veilMod ? ` ${veilMod >= 0 ? "+" : ""}${veilMod} Завеса` : ""}${surveyBonus ? ` +${surveyBonus} Доктрина` : ""} −10 → порог <b>${target}</b> · бросок <b>${r.total}</b></div>
+      <div class="roll-threshold">Навигация ${baseSkill}${!nav ? " (без Навигатора)" : ""}${veilMod ? ` ${veilMod >= 0 ? "+" : ""}${veilMod} Завеса` : ""}${surveyBonus ? ` +${surveyBonus} Доктрина` : ""} −10 → порог <b>${target}</b> · бросок <b>${r.total}</b></div>
       <div class="roll-outcome">${upgraded
         ? `<b style="color:#9ab38a">Успех (${deg} СУ)!</b> Маршрут переведён в категорию <b>«${ROUTE_UP_LABEL[nextKind]}»</b>${game.user.isGM ? "." : " (подтвердите у Мастера)."}`
         : deg > 0
@@ -423,19 +435,25 @@ export async function auspexScanBody(sysActor, bodyItem, shipActor, atlasData = 
   const r = await roll("1d100");
   const deg = degrees(r.total, target);
   const ok = deg > 0;
-  if (ok && (game.user.isGM || sysActor.isOwner)) {
+  const canSave = game.user.isGM || sysActor.isOwner;
+  const saved = !!(ok && canSave);
+  if (saved) {
     const upd = { "system.scouted": true };
     if (deg >= 4 && game.user.isGM) upd["system.revealed"] = true;
     await bodyItem.update(upd);
   }
+  const revealName = game.user.isGM || !bodyItem.system.signal || saved;
+  const shownName = revealName ? bodyItem.name : "Неопознанный сигнал";
   await ChatMessage.create({
     speaker: { alias: `Ауспекс · ${shipActor?.name || "Сенсоры"}` },
     rolls: [r],
     content: `<div class="wh-roll-result wh-warp-card sx-jump-card">
-      <div class="roll-header">◎ Ауспекс-разведка: ${esc(bodyItem.system.signal && !ok ? "Неопознанный сигнал" : bodyItem.name)}</div>
+      <div class="roll-header">◎ Ауспекс-разведка: ${esc(shownName)}</div>
       <div class="roll-threshold">Обнаружение ${det} + 25${surveyBonus ? ` + ${surveyBonus} Доктрина` : ""} → порог <b>${target}</b> · бросок <b>${r.total}</b></div>
       <div class="roll-outcome">${ok
-        ? `<b style="color:#9ab38a">Сканирование успешно (${deg} СУ)!</b> Данные о теле «${esc(bodyItem.name)}» занесены в реестр${deg >= 4 ? " (вскрыты скрытые аномалии!)" : "."}`
+        ? saved
+          ? `<b style="color:#9ab38a">Сканирование успешно (${deg} СУ)!</b> Данные о теле «${esc(bodyItem.name)}» занесены в реестр${deg >= 4 && game.user.isGM ? " (вскрыты скрытые аномалии!)" : "."}`
+          : `<b style="color:#9ab38a">Сканирование успешно (${deg} СУ)!</b> Сенсоры получили телеметрию цели (подтвердите обновление реестра у Мастера).`
         : `<span class="bad">Помехи (${-deg} СП)</span> — сенсоры не пробили фон системы.`}</div>
     </div>`
   });

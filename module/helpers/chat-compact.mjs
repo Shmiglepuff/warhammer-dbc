@@ -13,6 +13,8 @@
  * Узлы ПЕРЕМЕЩАЮТСЯ, а не копируются: data-атрибуты и обработчики кнопок живы.
  */
 
+import { esc } from "./html.mjs";
+
 const D100_LABEL = /^(?:Бросок(?: d100)?|Новый бросок|Психотест|Результат|1d100)\s*[:=]?\s*$/i;
 
 const el = (tag, cls, html) => {
@@ -62,22 +64,27 @@ function compactCard(card) {
   const tags = [];
   const more = [];          // [{node, kind}]
   const addMore = (node, kind) => { if (node) more.push({ node, kind }); };
-  const tag = (html, cls = "", title = "") => tags.push(`<span class="cc-tag ${cls}"${title ? ` data-tooltip="${title.replace(/"/g, "&quot;")}"` : ""}>${html}</span>`);
+  const tag = (html, cls = "", title = "") => tags.push(
+    `<span class="cc-tag ${esc(cls)}"${title ? ` data-tooltip="${esc(title)}"` : ""}>${html}</span>`
+  );
 
   // ── Теги шапки ───────────────────────────────────────────────────────────
   for (const n of kids(card, ".roll-aiming-note")) {
-    const m = txt(n).match(/^(Полу|Полное)[^(]*\(([^)]+)\)/i);
-    tag(`<i class="fa-solid fa-crosshairs"></i>${m ? `${/полу/i.test(m[1]) ? "Полу" : "Полн."} ${m[2]}` : txt(n)}`, "cc-tag-aim", txt(n));
+    const noteTxt = txt(n);
+    const m = noteTxt.match(/^(Полу|Полное)[^(]*\(([^)]+)\)/i);
+    const label = m ? `${/полу/i.test(m[1]) ? "Полу" : "Полн."} ${m[2]}` : noteTxt;
+    tag(`<i class="fa-solid fa-crosshairs"></i>${esc(label)}`, "cc-tag-aim", noteTxt);
     n.remove();
   }
   for (const n of kids(card, ".roll-technique-block")) {
     const b = n.querySelector("b");
-    if (b) tag(`<i class="fa-solid fa-hand-fist"></i>${txt(b)}`, "cc-tag-tech", txt(n));
+    if (b) tag(`<i class="fa-solid fa-hand-fist"></i>${esc(txt(b))}`, "cc-tag-tech", txt(n));
     addMore(n, "приём");
   }
   for (const n of kids(card, ".roll-ammo-block")) {
-    const m = txt(n).match(/Магазин:\s*(\S+)/);
-    if (m) tag(`<i class="fa-solid fa-battery-half"></i>${m[1]}`, n.classList.contains("roll-ammo-none") ? "" : "cc-tag-ammo", txt(n));
+    const ammoTxt = txt(n);
+    const m = ammoTxt.match(/Магазин:\s*(\S+)/);
+    if (m) tag(`<i class="fa-solid fa-battery-half"></i>${esc(m[1])}`, n.classList.contains("roll-ammo-none") ? "" : "cc-tag-ammo", ammoTxt);
     addMore(n, "патроны");
   }
 
@@ -89,7 +96,7 @@ function compactCard(card) {
       const lab = txt(s.querySelector("label")), val = txt(s.querySelector("b"));
       if (/Порог/i.test(lab)) thrV = val;
       else if (/Бросок/i.test(lab)) rollV = val;
-      else if (val) tag(val, "cc-tag-mode", lab);
+      else if (val) tag(esc(val), "cc-tag-mode", lab);
     }
   }
   const outcome = kids(card, ".roll-outcome");
@@ -131,14 +138,16 @@ function compactCard(card) {
     if (hasCrit) resCls.push("is-crit");
     if (hasFumble) resCls.push("is-fumble");
     const res = el("div", resCls.join(" "));
-    res.append(el("div", "cc-dice", `<b>${rollV}</b>${thrV !== null ? `<small>/ ${thrV}</small>` : ""}`));
+    res.append(el("div", "cc-dice", `<b>${esc(rollV)}</b>${thrV !== null ? `<small>/ ${esc(thrV)}</small>` : ""}`));
     const col = el("div", "cc-out");
     col.append(out);
     const loc = kids(card, ".roll-location")[0];
     if (loc) {
       const b = loc.querySelector("b");
-      const roll = txt(loc).match(/\((\d+)\)\s*$/);
-      col.append(el("div", "cc-loc", `<i class="fa-solid fa-location-crosshairs"></i>${b ? b.innerHTML : txt(loc)}${roll ? ` <small>(${roll[1]})</small>` : ""}`));
+      const locTxt = txt(loc);
+      const roll = locTxt.match(/\((\d+)\)\s*$/);
+      const locLabel = b ? txt(b) : locTxt;
+      col.append(el("div", "cc-loc", `<i class="fa-solid fa-location-crosshairs"></i>${esc(locLabel)}${roll ? ` <small>(${esc(roll[1])})</small>` : ""}`));
       loc.remove();
     }
     res.append(col);
@@ -149,24 +158,25 @@ function compactCard(card) {
       // Ключевое из строк расчёта — в теги (психосилы: режим, эPR, дальность).
       const tt = txt(t);
       const mode = tt.match(/Режим:\s*([^|]+?)\s*(?:\||$)/);
-      if (mode) tag(mode[1], "cc-tag-mode", "Режим");
+      if (mode) tag(esc(mode[1]), "cc-tag-mode", "Режим");
       const epr = tt.match(/эPR\s*(\d+)/);
-      if (epr) tag(`эPR ${epr[1]}`, "cc-tag-pr", tt);
+      if (epr) tag(`эPR ${esc(epr[1])}`, "cc-tag-pr", tt);
       const rng = tt.match(/^Дальность:\s*(.{1,24})$/);
-      if (rng) tag(`<i class="fa-solid fa-ruler-horizontal"></i>${rng[1]}`, "", tt);
+      if (rng) tag(`<i class="fa-solid fa-ruler-horizontal"></i>${esc(rng[1])}`, "", tt);
       addMore(t, "расчёт");
     }
   }
 
   // ── Урон ─────────────────────────────────────────────────────────────────
-  const applySec = kids(card, ".roll-apply-dmg-section")[0];
-  const applyBtns = applySec ? [...applySec.querySelectorAll(".wh-apply-dmg-btn")] : [];
+  const applySecs = kids(card, ".roll-apply-dmg-section");
+  const applyBtns = applySecs.flatMap(sec => [...sec.querySelectorAll(".wh-apply-dmg-btn")]);
+  let btnIdx = 0;
   for (const sec of kids(card, ".roll-damage-section")) {
     sec.querySelectorAll(":scope > .roll-section-head").forEach(h => h.remove());
     sec.querySelectorAll(".roll-hit-line").forEach((line, i) => {
       const idx = line.querySelector(".roll-hit-idx");
       if (idx) idx.textContent = `#${i + 1}`;
-      const btn = applyBtns[i];
+      const btn = applyBtns[btnIdx++];
       if (btn) {
         btn.innerHTML = `<i class="fa-solid fa-crosshairs"></i>Применить`;
         btn.dataset.tooltip = "Применить урон к выбранному токену";
@@ -177,12 +187,12 @@ function compactCard(card) {
     sec.querySelectorAll(".roll-extreme-block").forEach(x => {
       const crit = x.querySelector(".roll-crit-effect");
       const lvl = txt(x).match(/d5:\s*(\d+)/);
-      const row = el("div", "cc-crit-head", `<i class="fa-solid fa-skull"></i>Экстремальный урон${lvl ? ` <b>${lvl[1]}</b>` : ""}`);
+      const row = el("div", "cc-crit-head", `<i class="fa-solid fa-skull"></i>Экстремальный урон${lvl ? ` <b>${esc(lvl[1])}</b>` : ""}`);
       x.replaceChildren(row, ...(crit ? [crit] : []));
       clamp(crit);
     });
   }
-  if (applySec) {
+  for (const applySec of applySecs) {
     applySec.querySelectorAll(".roll-section-head").forEach(h => h.remove());
     if (!applySec.querySelector("button")) applySec.remove();
   }
@@ -235,7 +245,7 @@ function compactCard(card) {
   if (more.length) {
     const kinds = [...new Set(more.map(m => m.kind))];
     const det = el("details", "cc-more");
-    det.append(el("summary", "", `<i class="fa-solid fa-circle-info"></i><span>Подробности</span><em>${kinds.join(" · ")}</em>`));
+    det.append(el("summary", "", `<i class="fa-solid fa-circle-info"></i><span>Подробности</span><em>${esc(kinds.join(" · "))}</em>`));
     for (const { node } of more) {
       if (node.matches("details.roll-collapsible")) node.open = true;
       det.append(node);

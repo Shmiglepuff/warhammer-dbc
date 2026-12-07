@@ -26,7 +26,7 @@ export const MECH_SLUGS = Object.freeze({
   "saint-blood":      { types: ["trait"],  pattern: /Saint Blood|Кровь Святого/i },
   "blunted":          { types: ["trait"],  pattern: /^Blunted\b|Притуплённый/i },
   "bottomless-soul":  { types: ["talent"], pattern: /Bottomless Soul|Бездонная Душа/i },
-  "armour-monger":    { types: ["talent"], pattern: /^Armour-Monger\b|Бронник\b/i },
+  "armour-monger":    { types: ["talent"], pattern: /^Armour-Monger\b|(?<![а-яёa-z0-9_])Бронник(?![а-яёa-z0-9_])/i },
   "hardened-skin":    { types: null,       pattern: /Затвердевшая Кожа|Hardened Skin/i },
   "artificer-armour": { types: ["armor"],  pattern: /Artificer|Мастерск|Реликтов/i },
   "transteel":        { types: ["armor"],  pattern: /Transteel|Транстал/i },

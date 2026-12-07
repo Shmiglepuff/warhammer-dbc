@@ -24,8 +24,8 @@ export async function _showAmmoSelectDialog(weapon, compatAmmo) {
     const options = compatAmmo.map(a => {
       const qty  = a.system.quantity || 0;
       const mods = _buildAmmoModString(a.system);
-      return `<option value="${a.id}" ${qty <= 0 ? "disabled" : ""}>
-        ${a.name} (${qty} маг.)${mods ? " — " + mods : ""}
+      return `<option value="${esc(a.id)}" ${qty <= 0 ? "disabled" : ""}>
+        ${esc(a.name)} (${qty} маг.)${mods ? " — " + esc(mods) : ""}
       </option>`;
     }).join("");
 
@@ -77,32 +77,42 @@ export async function _reloadWeapon(actor, weapon) {
   const sys    = weapon.system;
   const modFx  = getModEffects(actor, weapon);
   const maxMag = Math.max(0, Math.round((sys.magazineMax || 0) * (modFx.clipMult || 1)) + (modFx.clipMod || 0));
+  if (maxMag <= 0) {
+    ui.notifications.info(`${weapon.name}: не использует магазины.`);
+    return false;
+  }
   const curMag = sys.magazineCur || 0;
   const needed = maxMag - curMag;
 
   const compatAmmo = _getCompatibleAmmo(actor, weapon);
-  if (needed <= 0 && compatAmmo.length <= 1) {
-    ui.notifications.info(`${weapon.name}: магазин уже полон (${curMag}/${maxMag}).`);
-    return;
-  }
-
   if (!compatAmmo.length) {
     ui.notifications.warn(`Нет подходящих боеприпасов для ${weapon.name}!`);
-    return;
+    return false;
   }
 
   const loadedAmmoId = sys.loadedAmmoId;
-  let preferredAmmo  = (needed > 0 && loadedAmmoId)
-    ? compatAmmo.find(a => a.id === loadedAmmoId)
+  const availableAmmo = compatAmmo.filter(a => (a.system.quantity || 0) > 0);
+  if (!availableAmmo.length) {
+    ui.notifications.warn(`${weapon.name}: нет доступных боеприпасов в запасе!`);
+    return false;
+  }
+
+  if (needed <= 0 && !availableAmmo.some(a => a.id !== loadedAmmoId)) {
+    ui.notifications.info(`${weapon.name}: магазин уже полон (${curMag}/${maxMag}).`);
+    return false;
+  }
+
+  let preferredAmmo = (needed > 0 && loadedAmmoId)
+    ? compatAmmo.find(a => a.id === loadedAmmoId && (a.system.quantity || 0) > 0)
     : null;
 
-  if (!preferredAmmo && compatAmmo.length === 1) {
-    preferredAmmo = compatAmmo[0];
+  if (!preferredAmmo && availableAmmo.length === 1 && (needed > 0 || availableAmmo[0].id !== loadedAmmoId)) {
+    preferredAmmo = availableAmmo[0];
   }
 
   if (!preferredAmmo) {
     preferredAmmo = await _showAmmoSelectDialog(weapon, compatAmmo);
-    if (!preferredAmmo) return;
+    if (!preferredAmmo) return false;
   }
 
   const ammoSys = preferredAmmo.system;
@@ -110,7 +120,7 @@ export async function _reloadWeapon(actor, weapon) {
 
   if (ammoQty <= 0) {
     ui.notifications.warn(`${preferredAmmo.name}: нет боеприпасов!`);
-    return;
+    return false;
   }
 
   // По правилам системы: 1 предмет-боеприпас = 1 полный магазин. Перезарядка
@@ -142,4 +152,5 @@ export async function _reloadWeapon(actor, weapon) {
           : ""}
       </div>`
   }, chatMode()));
+  return true;
 }

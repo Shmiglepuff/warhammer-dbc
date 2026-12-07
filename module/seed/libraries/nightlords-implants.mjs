@@ -27,6 +27,7 @@ export function registerNightlordsAndImplantSeeders() {
     await _fillModLibrary("warhammer-dbc.gear", L.NL_GEAR);
 
     // Некрокузнец: записи прежней версии (Пять Идеалов, Фрейм Хранителя Гробниц, Перехват Команд как талант).
+    const failures = [];
     for (const [packId, names] of [["warhammer-dbc.traits", L.NL_NECRO_OBSOLETE.traits], ["warhammer-dbc.talents", L.NL_NECRO_OBSOLETE.talents]]) {
       try {
         const pack = game.packs.get(packId); if (!pack || !seedMode.sync) continue;
@@ -37,7 +38,7 @@ export function registerNightlordsAndImplantSeeders() {
           seedMode.changed += gone.length;
           seedLog(`Warhammer DBC | Некрокузнец: убрано устаревших записей из ${packId}: ${gone.length}.`);
         }
-      } catch (e) { console.error("Warhammer DBC | Некрокузнец — чистка:", e); }
+      } catch (e) { console.error("Warhammer DBC | Некрокузнец — чистка:", e); failures.push(e); }
     }
     // Liber Noctis Revised: убрать переименованные/слитые черты и таланты строго в папках соответствующих элиток.
     for (const grp of (L.NL_ELITES_OBSOLETE || [L.NL_CLAWLORD_OBSOLETE])) {
@@ -54,7 +55,7 @@ export function registerNightlordsAndImplantSeeders() {
             seedMode.changed += gone.length;
             seedLog(`Warhammer DBC | ${grp.folder}: убрано устаревших записей из ${packId}: ${gone.length}.`);
           }
-        } catch (e) { console.error(`Warhammer DBC | ${grp.folder} — чистка:`, e); }
+        } catch (e) { console.error(`Warhammer DBC | ${grp.folder} — чистка:`, e); failures.push(e); }
       }
     }
     for (const [packId, list, syncKeys, defType] of [
@@ -112,8 +113,9 @@ export function registerNightlordsAndImplantSeeders() {
         if (toAdd.length || toUpdate.length) {
           seedLog(`Warhammer DBC | Liber Noctis → ${packId}: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
         }
-      } catch (e) { console.error(`Warhammer DBC | Liber Noctis → ${packId}:`, e); }
+      } catch (e) { console.error(`Warhammer DBC | Liber Noctis → ${packId}:`, e); failures.push(e); }
     }
+    if (failures.length) throw failures[0];
   });
 
   // ─── Библиотека Имплантов: вложенная структура (Адептус Механикус → …) ──────
@@ -243,6 +245,7 @@ export function registerNightlordsAndImplantSeeders() {
       if (parts.length) seedLog(`Warhammer DBC | Импланты: ${parts.join(", ")}.`);
     } catch (e) {
       console.error("Warhammer DBC | Не удалось обновить библиотеку имплантов:", e);
+      throw e;
     }
   });
 }

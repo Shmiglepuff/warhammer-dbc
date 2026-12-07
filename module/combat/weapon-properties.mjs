@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
+import { esc } from "../helpers/html.mjs";
 
 /** Разрешает массив записей {key,rating,rating2} в список с .def из реестра. */
 export function resolveWeaponPropsList(list) {
@@ -90,8 +91,8 @@ export function aggregateAuto(props) {
       a.extraHits = au.extraHits;
       if (au.extraHits === "multiStrike") { a.multiStrike = true; a.multiStrikeRating = Math.max(a.multiStrikeRating, r); }
       if (au.extraHits === "twinLinked")  a.twinLinked = true;
-      // Шторм (X): ×X попаданий и ×X расход; без рейтинга — ×2 (стр. 170).
-      if (au.extraHits === "storm") { a.storm = true; a.stormRating = Math.max(a.stormRating, r || 2); a.ammoMult *= (r || 2); }
+      // Шторм (X): ×X попаданий и ×X расход ТОЛЬКО на очередях (учитывается в hit-roll.mjs, не на одиночных).
+      if (au.extraHits === "storm") { a.storm = true; a.stormRating = Math.max(a.stormRating, r || 2); }
     }
     if (au.ammoMult === null)            a.ammoMult *= Math.max(1, r || 1);
     else if (typeof au.ammoMult === "number") a.ammoMult *= au.ammoMult;
@@ -138,8 +139,6 @@ export function aggregateAuto(props) {
     if (au.arcing)         a.arcing = true;
     if (au.shrinkTemplate) a.shrinkTemplate = Math.max(a.shrinkTemplate, au.shrinkTemplate);
     if (au.difficultTerrain) a.difficultTerrain = Math.min(a.difficultTerrain, au.difficultTerrain);
-    // Hefty/Ogrynized снимают Primitive при рукопашном применении.
-    if (au.hefty) a.primitive = false;
     // ── Демонические свойства (Книга Хаоса) ──
     if (au.dreaming)  a.dreamingRating  = Math.max(a.dreamingRating, r);
     if (au.bane)      a.baneRating      = Math.max(a.baneRating, r);
@@ -160,29 +159,52 @@ export function aggregateAuto(props) {
     if (au.aspect)          a.aspect = true;
     if (au.witchsEdge)      a.witchsEdge = true;
   }
+  // Hefty/Ogrynized снимают Primitive независимо от порядка перечисления свойств.
+  if (a.hefty) a.primitive = false;
   return a;
 }
 
 /**
  * Преобразует формулу урона с учётом Рвущего и Проверенного.
- * Tearing  → +1 куб, оставить наибольшие N (khN).
- * Proven X → каждый куб не ниже X (minX).
+ * Tearing  → объединяет положительные кубы той же гранности, +extra куб(а), оставить наибольшие N (khN).
+ * Proven X → каждый куб урона в формуле не ниже X (minX).
  * Mighty/Contained обрабатываются вызывающей стороной (изменение S.b).
  */
 export function applyDamageDiceMods(formula, auto) {
   let f = String(formula || "");
-  const m = f.match(/(\d+)d(\d+)/);
-  if (!m) return f;
-  if (!auto.tearing && !(auto.provenRating > 0)) return f;
+  if (!auto?.tearing && !(auto?.provenRating > 0)) return f;
+  const firstMatch = f.match(/(\d+)d(\d+)(?![a-z])/i);
+  if (!firstMatch) return f;
 
-  const n     = parseInt(m[1], 10);
-  const faces = parseInt(m[2], 10);
-  const extra = auto.tearing ? Math.max(1, Number(auto.tearingExtra) || 1) : 0;   // Flesh Render: +2
-  const dice  = n + extra;
-  let term = `${dice}d${faces}`;
-  if (auto.provenRating > 0) term += `min${Math.min(auto.provenRating, faces)}`;
-  if (auto.tearing)          term += `kh${n}`;
-  return f.replace(/\d+d\d+/, term);
+  const primaryFaces = parseInt(firstMatch[2], 10);
+  const proven = Number(auto.provenRating) || 0;
+  const tearing = Boolean(auto.tearing);
+  const extra = tearing ? Math.max(1, Number(auto.tearingExtra) || 1) : 0;   // Flesh Render: +2
+
+  let mergedN = parseInt(firstMatch[1], 10);
+  let seenFirst = false;
+  f = f.replace(/([+-]\s*)?(\d+)d(\d+)(?![a-z])/gi, (_match, sign, nStr, facesStr) => {
+    const n = parseInt(nStr, 10);
+    const faces = parseInt(facesStr, 10);
+    if (!seenFirst) {
+      seenFirst = true;
+      return `${sign || ""}__PRIMARY_DIE__`;
+    }
+    const trimmedSign = String(sign || "").trim();
+    if (faces === primaryFaces && trimmedSign === "+") {
+      mergedN += n;
+      return "";
+    }
+    const provMod = proven > 0 ? `min${Math.min(proven, faces)}` : "";
+    return `${sign || ""}${n}d${faces}${provMod}`;
+  });
+
+  const dice = mergedN + extra;
+  let primaryTerm = `${dice}d${primaryFaces}`;
+  if (proven > 0) primaryTerm += `min${Math.min(proven, primaryFaces)}`;
+  if (tearing)    primaryTerm += `kh${mergedN}`;
+
+  return f.replace("__PRIMARY_DIE__", primaryTerm).replace(/\s{2,}/g, " ").trim();
 }
 
 /** Порог заклинивания по числовой Надёжности. null → клина нет. */
@@ -241,7 +263,7 @@ export function buildTargetEffectButtons(props, { hit, netDamageKnown = false, h
     const testMod = (te.testMod ?? 0) + (te.testPerRating ? te.testPerRating * r : 0);
 
     // Особые «зональные» эффекты без per-target теста — выводим как заметку
-    const INTERACTIVE_KINDS = new Set(["grav", "bane", "challenge", "monofilament", "vibro", "distortion"]);
+    const INTERACTIVE_KINDS = new Set(["grav", "bane", "challenge", "monofilament", "vibro", "distortion", "haywire"]);
     if (te.kind && !INTERACTIVE_KINDS.has(te.kind)) {
       btns.push(`<div class="roll-wprop-note">${fillRating(p.def.reminder || p.def.label, p)}</div>`);
       continue;
@@ -251,17 +273,20 @@ export function buildTargetEffectButtons(props, { hit, netDamageKnown = false, h
     // Эффекты «при непоглощённом уроне» показываем кнопку только если урон прошёл
     if (te.onUnsoaked && netDamageKnown && !hadUnsoaked) continue;
 
+    const rawRating = p.rating ?? "";
     const data = [
-      `data-wp-label="${p.def.label}"`,
-      `data-wp-kind="${te.kind ?? ""}"`,
-      `data-wp-condition="${te.condition ?? ""}"`,
-      `data-wp-test-char="${te.testChar ?? ""}"`,
+      `data-wp-key="${esc(p.key)}"`,
+      `data-wp-label="${esc(p.def.label)}"`,
+      `data-wp-kind="${esc(te.kind ?? "")}"`,
+      `data-wp-rating="${esc(rawRating)}"`,
+      `data-wp-condition="${esc(te.condition ?? "")}"`,
+      `data-wp-test-char="${esc(te.testChar ?? "")}"`,
       `data-wp-test-mod="${testMod}"`,
       `data-wp-level-per-dop="${te.levelPerDoP ? 1 : 0}"`,
       `data-wp-odd-dop="${te.oddDoP ? 1 : 0}"`,
       `data-wp-rounds="${te.rounds ? 1 : 0}"`,
       `data-wp-fixed-rounds="${te.fixedRounds ?? 0}"`,
-      `data-wp-damage="${te.damageFromRating ? (p.rating || "") : (te.damage ?? "")}"`
+      `data-wp-damage="${esc(te.damageFromRating ? (p.rating || "") : (te.damage ?? ""))}"`
     ].join(" ");
 
     const testStr = te.testChar

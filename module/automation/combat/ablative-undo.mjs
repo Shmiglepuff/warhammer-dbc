@@ -41,6 +41,103 @@ const LOCATION_TO_ARMOR = Object.freeze({
 const _pendingPreUpdate = new Map();
 const _recentSnapshots = [];
 const MAX_RECENT_CACHE = 40;
+const _undoInFlight = new Set();
+const _lastCombatRound = new Map();
+
+const UNDO_BOOL_CONDITIONS = Object.freeze([
+  "bleeding", "haemorrhaging", "stunned", "fatigued", "poisoned", "prone",
+  "unconscious", "blinded", "deafened", "burning", "radiation", "hallucinogenic",
+  "pinned", "crippling", "addicted", "nullField", "frenzied", "helpless", "stupor"
+]);
+
+const UNDO_NUM_CONDITIONS = Object.freeze([
+  "bleedingLevel", "haemorrhagingLevel", "stunnedRounds", "fatiguedLevel",
+  "blindedRounds", "burningLevel", "radiationLevel"
+]);
+
+/** Проверить права редактирования актора (владелец или ГМ; Node-моки без game разрешены). */
+function canEditActor(actor) {
+  if (!actor) return false;
+  if (Boolean(globalThis.game?.user?.isGM) || isActiveGM()) return true;
+  if (actor.isOwner === true) return true;
+  if (actor.isOwner === false) return false;
+  return !globalThis.game?.user;
+}
+
+function actorEffectsList(actor) {
+  const ef = actor?.effects;
+  if (!ef) return [];
+  if (Array.isArray(ef)) return ef;
+  if (Array.isArray(ef.contents)) return ef.contents;
+  if (typeof ef[Symbol.iterator] === "function") return [...ef];
+  return [];
+}
+
+function effectAblativeContribution(effect) {
+  if (!effect) return 0;
+  const changes = Array.isArray(effect.system?.changes)
+    ? effect.system.changes
+    : (Array.isArray(effect.changes) ? effect.changes : []);
+  let total = 0;
+  for (const ch of changes) {
+    const k = String(ch?.key || "").trim();
+    if (k !== "wda.ablative" && k !== "system.wounds.ablative") continue;
+    const val = Number(String(ch.value ?? "").trim().replace(/\u2212/g, "-"));
+    if (Number.isFinite(val) && val > 0) total += Math.floor(val);
+  }
+  return total;
+}
+
+function effectHasAblativeChange(effect) {
+  if (!effect) return false;
+  const changes = Array.isArray(effect.system?.changes)
+    ? effect.system.changes
+    : (Array.isArray(effect.changes) ? effect.changes : []);
+  return changes.some(ch => {
+    const k = String(ch?.key || "").trim();
+    return k === "wda.ablative" || k === "system.wounds.ablative";
+  });
+}
+
+function computeActorActiveAeAblative(actor) {
+  let sum = 0;
+  for (const ef of actorEffectsList(actor)) {
+    if (!ef || ef.disabled === true || ef.isSuppressed === true) continue;
+    sum += effectAblativeContribution(ef);
+  }
+  return Math.max(0, sum);
+}
+
+/**
+ * Синхронизировать / сбросить `aeAblativeUsed` при удалении, отключении, создании или обновлении
+ * ActiveEffect с `wda.ablative` / `system.wounds.ablative`.
+ */
+export async function reconcileAeAblativeUsed(actor, { mode = "sync", effect = null } = {}) {
+  if (!actor) return 0;
+  const curUsed = Math.max(0, Math.floor(Number(getAutoFlag(actor, FLAG_AE_USED)) || 0));
+  if (curUsed <= 0) return 0;
+
+  const activeRaw = computeActorActiveAeAblative(actor);
+  const effectVal = effectAblativeContribution(effect);
+
+  let nextUsed = curUsed;
+  if (activeRaw <= 0) {
+    nextUsed = 0;
+  } else if (mode === "deleted" || mode === "disabled") {
+    nextUsed = Math.max(0, Math.min(activeRaw, curUsed - effectVal));
+  } else if (mode === "created" || mode === "refreshed") {
+    // Новый или обновлённый щит всегда даёт полный свежий запас аблативных Ран
+    const otherRaw = Math.max(0, activeRaw - effectVal);
+    nextUsed = Math.min(curUsed, otherRaw);
+  } else {
+    nextUsed = Math.min(curUsed, activeRaw);
+  }
+
+  if (nextUsed !== curUsed) {
+    await setFlag(actor, MODULE_ID, FLAG_AE_USED, nextUsed);
+  }
+  return nextUsed;
+}
 
 /** Сгенерировать компактный уникальный идентификатор без браузерных зависимостей. */
 function generateId(prefix = "whu") {
@@ -199,7 +296,9 @@ export function getAeAblativeRemaining(actor) {
   } else if (actor.system?.wounds?.ablative !== undefined && actor.system?.wounds?.ablative !== null) {
     aeRaw = Math.max(0, Math.floor(Number(actor.system.wounds.ablative) || 0) - layersSum);
   }
-  const aeUsed = Math.max(0, Math.floor(Number(getAutoFlag(actor, FLAG_AE_USED)) || 0));
+  const aeUsed = aeRaw <= 0
+    ? 0
+    : Math.max(0, Math.floor(Number(getAutoFlag(actor, FLAG_AE_USED)) || 0));
   return {
     aeRaw,
     aeUsed,
@@ -396,22 +495,15 @@ export function captureActorDamageState(actor) {
       armorAblative.push({ id: String(it.id || ""), value: Math.max(0, Number(it.system.ablative.value) || 0) });
     }
   }
+  const conditions = {};
+  for (const k of UNDO_BOOL_CONDITIONS) conditions[k] = Boolean(c[k]);
+  for (const k of UNDO_NUM_CONDITIONS) conditions[k] = Number(c[k]) || 0;
   return {
     wounds: Number(sys.wounds?.value) || 0,
     critical: Number(sys.wounds?.critical) || 0,
+    firstAidUsed: Boolean(sys.wounds?.firstAidUsed),
     fatigue: Number(sys.fatigue?.value) || 0,
-    conditions: {
-      stunned: Boolean(c.stunned),
-      stunnedRounds: Number(c.stunnedRounds) || 0,
-      blinded: Boolean(c.blinded),
-      blindedRounds: Number(c.blindedRounds) || 0,
-      bleeding: Boolean(c.bleeding),
-      haemorrhaging: Boolean(c.haemorrhaging),
-      haemorrhagingLevel: Number(c.haemorrhagingLevel) || 0,
-      burning: Boolean(c.burning),
-      prone: Boolean(c.prone),
-      unconscious: Boolean(c.unconscious)
-    },
+    conditions,
     ablativeLayers: getAblativeLayers(actor).map(l => ({ ...l })),
     aeAblativeUsed: Math.max(0, Math.floor(Number(getAutoFlag(actor, FLAG_AE_USED)) || 0)),
     armorAblative,
@@ -447,6 +539,9 @@ export function appendSnapshotRing(existingList, snapshot, meta = {}) {
     id: String(meta.id || generateId("undo")),
     wounds: Number(snapshot?.wounds) || 0,
     critical: Number(snapshot?.critical) || 0,
+    ...(snapshot && Object.prototype.hasOwnProperty.call(snapshot, "firstAidUsed")
+      ? { firstAidUsed: Boolean(snapshot.firstAidUsed) }
+      : {}),
     fatigue: Number(snapshot?.fatigue) || 0,
     conditions: { ...(snapshot?.conditions || {}) },
     ablativeLayers: Array.isArray(snapshot?.ablativeLayers)
@@ -477,9 +572,12 @@ export async function recordDamageSnapshot(actor, snapshot, meta = {}, opts = {}
   return opts.returnRing ? { entry, next } : entry;
 }
 
-/** Извлечь (и удалить из буфера) конкретный снимок по id либо самый свежий снимок. */
-export async function popDamageSnapshot(actor, snapshotId = null) {
-  if (!actor) return null;
+/**
+ * Извлечь (и удалить из буфера вместе со всеми более поздними снимками) конкретный снимок по id либо самый свежий.
+ * Усечение более поздних снимков предотвращает скачок Ран вниз при внеочередном откате.
+ */
+export async function popDamageSnapshot(actor, snapshotId = null, opts = {}) {
+  if (!actor || !canEditActor(actor)) return null;
   const cur = getDamageSnapshots(actor);
   if (cur.length === 0) return null;
   let idx = cur.length - 1;
@@ -487,135 +585,193 @@ export async function popDamageSnapshot(actor, snapshotId = null) {
     idx = cur.findIndex(s => s.id === String(snapshotId));
     if (idx < 0) return null;
   }
-  const [removed] = cur.splice(idx, 1);
-  await setFlag(actor, MODULE_ID, FLAG_UNDO, cur);
-  return removed || null;
+  const removed = cur[idx];
+  const nextRing = cur.slice(0, idx);
+  if (opts.commit !== false) {
+    await setFlag(actor, MODULE_ID, FLAG_UNDO, nextRing);
+  }
+  return opts.returnRing ? { snapshot: removed || null, nextRing } : (removed || null);
 }
 
 /**
  * Восстановить состояние актора из снимка ОДНИМ атомарным `actor.update(...)`
- * (включая `ablativeLayers`, `aeAblativeUsed`, снятие статуса `dead` и флага `combatant.defeated`)
+ * (включая удаление/усечение `damageUndo`, `ablativeLayers`, `aeAblativeUsed`, `firstAidUsed`,
+ * все состояния, снятие статуса `dead` и флага `combatant.defeated`)
  * и опубликовать экранированное подтверждение в чат.
+ *
+ * Принимает либо готовый объект `snapshot`, либо строковый `snapshotId` (атомарное извлечение + откат).
  */
-export async function undoDamageFromSnapshot(actor, snapshot, opts = {}) {
-  if (!actor || !snapshot) {
+export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
+  if (!actor || !snapshotOrId) {
     return { ok: false, reason: "Нет снимка для отката урона." };
   }
-
-  const prevWounds = Number(actor.system?.wounds?.value) || 0;
-  const prevCritical = Number(actor.system?.wounds?.critical) || 0;
-  const cond = snapshot.conditions || {};
-  const restoredLayers = Array.isArray(snapshot.ablativeLayers)
-    ? snapshot.ablativeLayers.map(normalizeLayer).filter(Boolean)
-    : [];
-  const restoredAeUsed = Math.max(0, Math.floor(Number(snapshot.aeAblativeUsed) || 0));
-
-  const updateData = {
-    "system.wounds.value": Number(snapshot.wounds) || 0,
-    "system.wounds.critical": Number(snapshot.critical) || 0,
-    "system.conditions.stunned": Boolean(cond.stunned),
-    "system.conditions.stunnedRounds": Number(cond.stunnedRounds) || 0,
-    "system.conditions.blinded": Boolean(cond.blinded),
-    "system.conditions.blindedRounds": Number(cond.blindedRounds) || 0,
-    "system.conditions.bleeding": Boolean(cond.bleeding),
-    "system.conditions.haemorrhaging": Boolean(cond.haemorrhaging),
-    "system.conditions.haemorrhagingLevel": Number(cond.haemorrhagingLevel) || 0,
-    "system.conditions.burning": Boolean(cond.burning),
-    "system.conditions.prone": Boolean(cond.prone),
-    "system.conditions.unconscious": Boolean(cond.unconscious),
-    [`flags.${MODULE_ID}.${FLAG_ABLATIVE}`]: restoredLayers,
-    [`flags.${MODULE_ID}.${FLAG_AE_USED}`]: restoredAeUsed
-  };
-  if (actor.system?.fatigue || snapshot.fatigue !== undefined) {
-    updateData["system.fatigue.value"] = Number(snapshot.fatigue) || 0;
+  if (!canEditActor(actor)) {
+    return { ok: false, reason: "Нет прав на откат урона для этого актора." };
   }
 
-  if (typeof actor.update === "function") {
-    await actor.update(updateData, { whSkipUndo: true, wdaSkipUndo: true, whAblativeHandled: true });
-  } else {
-    // Прямая мутация для plain-объектов в изолированных unit-тестах
-    actor.system ??= {};
-    actor.system.wounds ??= {};
-    actor.system.wounds.value = updateData["system.wounds.value"];
-    actor.system.wounds.critical = updateData["system.wounds.critical"];
-    if ("system.fatigue.value" in updateData) {
-      actor.system.fatigue ??= {};
-      actor.system.fatigue.value = updateData["system.fatigue.value"];
-    }
-    actor.system.conditions ??= {};
-    for (const k of Object.keys(cond)) {
-      actor.system.conditions[k] = updateData[`system.conditions.${k}`];
-    }
-    await setFlag(actor, MODULE_ID, FLAG_ABLATIVE, restoredLayers);
-    await setFlag(actor, MODULE_ID, FLAG_AE_USED, restoredAeUsed);
+  const lockKey = String(actor.uuid || actor.id || "");
+  if (lockKey && _undoInFlight.has(lockKey)) {
+    return { ok: false, reason: "Откат урона уже выполняется." };
   }
+  if (lockKey) _undoInFlight.add(lockKey);
 
-  // Восстанавливаем system.ablative.value на модифицированных предметах брони
-  if (Array.isArray(snapshot.armorAblative) && snapshot.armorAblative.length > 0) {
-    const itemPatches = [];
-    for (const entry of snapshot.armorAblative) {
-      if (!entry?.id) continue;
-      const item = actor.items?.get?.(entry.id) ?? actorItems(actor).find(i => i.id === entry.id);
-      if (!item) continue;
-      const val = Math.max(0, Number(entry.value) || 0);
-      if (typeof actor.updateEmbeddedDocuments === "function") {
-        itemPatches.push({ _id: item.id, "system.ablative.value": val });
-      } else if (typeof item.update === "function") {
-        await item.update({ "system.ablative.value": val });
-      } else if (item.system?.ablative) {
-        item.system.ablative.value = val;
+  try {
+    let snapshot = null;
+    let nextUndoRing = null;
+
+    if (typeof snapshotOrId === "string" || opts.atomicPop === true) {
+      const targetId = typeof snapshotOrId === "string" ? snapshotOrId : snapshotOrId.id;
+      const cur = getDamageSnapshots(actor);
+      const idx = targetId ? cur.findIndex(s => s.id === String(targetId)) : (cur.length - 1);
+      if (idx < 0) {
+        return { ok: false, alreadyUsed: true, reason: "Снимок уже использован." };
+      }
+      snapshot = cur[idx];
+      nextUndoRing = cur.slice(0, idx);
+    } else {
+      snapshot = snapshotOrId;
+      // Если снимок всё ещё находится в буфере (не был предварительно снят popDamageSnapshot),
+      // атомарно удаляем его и усекаем более поздние записи в том же actor.update.
+      if (snapshot.id && opts.removeFromRing !== false) {
+        const cur = getDamageSnapshots(actor);
+        const idx = cur.findIndex(s => s.id === String(snapshot.id));
+        if (idx >= 0) {
+          nextUndoRing = cur.slice(0, idx);
+        }
       }
     }
-    if (itemPatches.length > 0) {
-      await actor.updateEmbeddedDocuments("Item", itemPatches);
+
+    const prevWounds = Number(actor.system?.wounds?.value) || 0;
+    const prevCritical = Number(actor.system?.wounds?.critical) || 0;
+    const cond = snapshot.conditions || {};
+    const restoredLayers = Array.isArray(snapshot.ablativeLayers)
+      ? snapshot.ablativeLayers.map(normalizeLayer).filter(Boolean)
+      : [];
+    const restoredAeUsed = Math.max(0, Math.floor(Number(snapshot.aeAblativeUsed) || 0));
+
+    const updateData = {
+      "system.wounds.value": Number(snapshot.wounds) || 0,
+      "system.wounds.critical": Number(snapshot.critical) || 0,
+      [`flags.${MODULE_ID}.${FLAG_ABLATIVE}`]: restoredLayers,
+      [`flags.${MODULE_ID}.${FLAG_AE_USED}`]: restoredAeUsed
+    };
+    if (Object.prototype.hasOwnProperty.call(snapshot, "firstAidUsed")) {
+      updateData["system.wounds.firstAidUsed"] = Boolean(snapshot.firstAidUsed);
     }
-  }
-
-  // Снимаем статус "dead" и флаг combatant.defeated, если до урона актор был жив
-  let clearedDead = false;
-  let clearedDefeated = false;
-  if (!snapshot.wasDead && actor.statuses?.has?.("dead") && typeof actor.toggleStatusEffect === "function") {
-    await actor.toggleStatusEffect("dead", { active: false });
-    clearedDead = true;
-  }
-  const cb = opts.combatant || findCombatantForActor(actor);
-  if (cb && cb.defeated && !snapshot.wasDefeated && typeof cb.update === "function") {
-    if (isActiveGM() || cb.isOwner) {
-      await cb.update({ defeated: false });
-      clearedDefeated = true;
+    for (const k of UNDO_BOOL_CONDITIONS) {
+      if (Object.prototype.hasOwnProperty.call(cond, k) || ["stunned", "blinded", "bleeding", "haemorrhaging", "burning", "prone", "unconscious"].includes(k)) {
+        updateData[`system.conditions.${k}`] = Boolean(cond[k]);
+      }
     }
+    for (const k of UNDO_NUM_CONDITIONS) {
+      if (Object.prototype.hasOwnProperty.call(cond, k) || ["stunnedRounds", "blindedRounds", "haemorrhagingLevel"].includes(k)) {
+        updateData[`system.conditions.${k}`] = Number(cond[k]) || 0;
+      }
+    }
+    if (actor.system?.fatigue || snapshot.fatigue !== undefined) {
+      updateData["system.fatigue.value"] = Number(snapshot.fatigue) || 0;
+    }
+    if (nextUndoRing !== null) {
+      updateData[`flags.${MODULE_ID}.${FLAG_UNDO}`] = nextUndoRing;
+    }
+
+    if (typeof actor.update === "function") {
+      await actor.update(updateData, { whSkipUndo: true, wdaSkipUndo: true, whAblativeHandled: true });
+    } else {
+      // Прямая мутация для plain-объектов в изолированных unit-тестах
+      actor.system ??= {};
+      actor.system.wounds ??= {};
+      actor.system.wounds.value = updateData["system.wounds.value"];
+      actor.system.wounds.critical = updateData["system.wounds.critical"];
+      if ("system.wounds.firstAidUsed" in updateData) {
+        actor.system.wounds.firstAidUsed = updateData["system.wounds.firstAidUsed"];
+      }
+      if ("system.fatigue.value" in updateData) {
+        actor.system.fatigue ??= {};
+        actor.system.fatigue.value = updateData["system.fatigue.value"];
+      }
+      actor.system.conditions ??= {};
+      for (const k of Object.keys(cond)) {
+        if (`system.conditions.${k}` in updateData) {
+          actor.system.conditions[k] = updateData[`system.conditions.${k}`];
+        }
+      }
+      await setFlag(actor, MODULE_ID, FLAG_ABLATIVE, restoredLayers);
+      await setFlag(actor, MODULE_ID, FLAG_AE_USED, restoredAeUsed);
+      if (nextUndoRing !== null) {
+        await setFlag(actor, MODULE_ID, FLAG_UNDO, nextUndoRing);
+      }
+    }
+
+    // Восстанавливаем system.ablative.value на модифицированных предметах брони
+    if (Array.isArray(snapshot.armorAblative) && snapshot.armorAblative.length > 0) {
+      const itemPatches = [];
+      for (const entry of snapshot.armorAblative) {
+        if (!entry?.id) continue;
+        const item = actor.items?.get?.(entry.id) ?? actorItems(actor).find(i => i.id === entry.id);
+        if (!item) continue;
+        const val = Math.max(0, Number(entry.value) || 0);
+        if (typeof actor.updateEmbeddedDocuments === "function") {
+          itemPatches.push({ _id: item.id, "system.ablative.value": val });
+        } else if (typeof item.update === "function") {
+          await item.update({ "system.ablative.value": val });
+        } else if (item.system?.ablative) {
+          item.system.ablative.value = val;
+        }
+      }
+      if (itemPatches.length > 0) {
+        await actor.updateEmbeddedDocuments("Item", itemPatches);
+      }
+    }
+
+    // Снимаем статус "dead" и флаг combatant.defeated, если до урона актор был жив
+    let clearedDead = false;
+    let clearedDefeated = false;
+    if (!snapshot.wasDead && actor.statuses?.has?.("dead") && typeof actor.toggleStatusEffect === "function") {
+      await actor.toggleStatusEffect("dead", { active: false });
+      clearedDead = true;
+    }
+    const cb = opts.combatant || findCombatantForActor(actor);
+    if (cb && cb.defeated && !snapshot.wasDefeated && typeof cb.update === "function") {
+      if (isActiveGM() || cb.isOwner) {
+        await cb.update({ defeated: false });
+        clearedDefeated = true;
+      }
+    }
+
+    const restoredAblativeTotal = totalAblativeWounds(restoredLayers)
+      + Math.max(0, getAeAblativeRemaining(actor).aeRaw - restoredAeUsed);
+    const lines = [
+      `Раны: <b>${esc(prevWounds)}</b> → <b>${esc(updateData["system.wounds.value"])}</b>` +
+        (prevCritical !== updateData["system.wounds.critical"]
+          ? ` · Крит: <b>${esc(prevCritical)}</b> → <b>${esc(updateData["system.wounds.critical"])}</b>`
+          : ""),
+      `Восстановлено состояний и Усталость: <b>${esc(snapshot.fatigue ?? 0)}</b>` +
+        (restoredAblativeTotal > 0 ? ` · Аблативных Ран: <b>${esc(restoredAblativeTotal)}</b>` : "") +
+        (clearedDead || clearedDefeated ? " · Статус «Мёртв»/«Побеждён» снят" : "")
+    ];
+
+    if (!opts.silent) {
+      await postChatCard({
+        actor,
+        title: `↩ Откат урона — ${actor.name || "Персонаж"}`,
+        subtitle: snapshot.meta?.reason ? `Причина: ${esc(snapshot.meta.reason)}` : "",
+        lines,
+        cls: "wda-undo-card"
+      });
+    }
+
+    return {
+      ok: true,
+      restored: snapshot,
+      updateData,
+      ablativeTotal: restoredAblativeTotal,
+      clearedDead,
+      clearedDefeated
+    };
+  } finally {
+    if (lockKey) _undoInFlight.delete(lockKey);
   }
-
-  const restoredAblativeTotal = totalAblativeWounds(restoredLayers)
-    + Math.max(0, getAeAblativeRemaining(actor).aeRaw - restoredAeUsed);
-  const lines = [
-    `Раны: <b>${esc(prevWounds)}</b> → <b>${esc(updateData["system.wounds.value"])}</b>` +
-      (prevCritical !== updateData["system.wounds.critical"]
-        ? ` · Крит: <b>${esc(prevCritical)}</b> → <b>${esc(updateData["system.wounds.critical"])}</b>`
-        : ""),
-    `Восстановлено состояний и Усталость: <b>${esc(snapshot.fatigue ?? 0)}</b>` +
-      (restoredAblativeTotal > 0 ? ` · Аблативных Ран: <b>${esc(restoredAblativeTotal)}</b>` : "") +
-      (clearedDead || clearedDefeated ? " · Статус «Мёртв»/«Побеждён» снят" : "")
-  ];
-
-  if (!opts.silent) {
-    await postChatCard({
-      actor,
-      title: `↩ Откат урона — ${actor.name || "Персонаж"}`,
-      subtitle: snapshot.meta?.reason ? `Причина: ${esc(snapshot.meta.reason)}` : "",
-      lines,
-      cls: "wda-undo-card"
-    });
-  }
-
-  return {
-    ok: true,
-    restored: snapshot,
-    updateData,
-    ablativeTotal: restoredAblativeTotal,
-    clearedDead,
-    clearedDefeated
-  };
 }
 
 // ── Упреждающий capture-перехват кнопок применения урона (для тестов/совместимости) ─
@@ -849,8 +1005,14 @@ export function interceptWoundLossWithAblative(actor, changes) {
   const rawNextWounds = readChangeValue(changes, "system.wounds.value");
   const rawNextCritical = readChangeValue(changes, "system.wounds.critical");
 
-  const nextWounds = rawNextWounds !== undefined ? (Number(rawNextWounds) || 0) : curWounds;
-  const nextCritical = rawNextCritical !== undefined ? (Number(rawNextCritical) || 0) : curCritical;
+  const parseFiniteChange = (raw, fallback) => {
+    if (raw === undefined || raw === null) return fallback;
+    if (typeof raw === "string" && raw.trim() === "") return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const nextWounds = parseFiniteChange(rawNextWounds, curWounds);
+  const nextCritical = parseFiniteChange(rawNextCritical, curCritical);
 
   const woundDrop = Math.max(0, curWounds - nextWounds);
   const critGain = Math.max(0, nextCritical - curCritical);
@@ -907,15 +1069,12 @@ export function interceptWoundLossWithAblative(actor, changes) {
   }
 
   const res = consumeAllAblativePools(actor, incomingLoss);
-  let adjWounds = curWounds;
-  let adjCritical = curCritical;
-  if (curWounds >= res.remainingDamage) {
-    adjWounds = curWounds - res.remainingDamage;
-  } else {
-    const overflow = res.remainingDamage - curWounds;
-    adjWounds = 0;
-    adjCritical = curCritical + overflow;
-  }
+  // Поглощаем раздельно critGain и woundDrop, чтобы прямая ручная правка крита
+  // при curWounds > 0 не перетекала в уменьшение обычных Ран.
+  const absorbedCrit = Math.min(critGain, res.absorbed);
+  const absorbedWound = Math.min(woundDrop, Math.max(0, res.absorbed - absorbedCrit));
+  const adjWounds = Math.max(0, curWounds - (woundDrop - absorbedWound));
+  const adjCritical = Math.max(0, curCritical + (critGain - absorbedCrit));
 
   return {
     isDamage: true,
@@ -1036,5 +1195,68 @@ export function registerAblativeHooks() {
       lines,
       cls: "wda-ablative-card"
     });
+  });
+
+  // Сброс / синхронизация aeAblativeUsed при изменении жизненного цикла ActiveEffect
+  const canReconcileEffect = (effect) => {
+    const actor = effect?.parent;
+    if (!actor || !actor.system) return null;
+    if (!isActiveGM() && !(actor.isOwner && !globalThis.game?.users?.activeGM)) return null;
+    return actor;
+  };
+
+  globalThis.Hooks.on("deleteActiveEffect", async (effect) => {
+    const actor = canReconcileEffect(effect);
+    if (!actor || !effectHasAblativeChange(effect)) return;
+    await reconcileAeAblativeUsed(actor, { mode: "deleted", effect });
+  });
+
+  globalThis.Hooks.on("createActiveEffect", async (effect) => {
+    const actor = canReconcileEffect(effect);
+    if (!actor || effect.disabled === true || !effectHasAblativeChange(effect)) return;
+    await reconcileAeAblativeUsed(actor, { mode: "created", effect });
+  });
+
+  globalThis.Hooks.on("updateActiveEffect", async (effect, changes) => {
+    const actor = canReconcileEffect(effect);
+    if (!actor) return;
+    const touchesAbl = effectHasAblativeChange(effect)
+      || Boolean(changes && ("changes" in changes || "system" in changes || "disabled" in changes));
+    if (!touchesAbl) return;
+    const mode = changes?.disabled === true
+      ? "disabled"
+      : (changes?.disabled === false || "changes" in (changes || {}) || changes?.system?.changes ? "refreshed" : "sync");
+    await reconcileAeAblativeUsed(actor, { mode, effect });
+  });
+
+  // Истечение временных аблативных слоёв (expiresRound) при переходе боя на следующий раунд
+  globalThis.Hooks.on("updateCombat", async (combat, changed) => {
+    if (!isActiveGM() || !combat?.started) return;
+    if (!Object.prototype.hasOwnProperty.call(changed || {}, "round")) return;
+    const nextRound = Number(combat.round);
+    if (!Number.isFinite(nextRound)) return;
+    const cid = String(combat.id || "default");
+    const prevRound = _lastCombatRound.get(cid) ?? 0;
+    _lastCombatRound.set(cid, nextRound);
+    if (nextRound <= prevRound) return;
+
+    const seen = new Set();
+    const list = Array.isArray(combat.combatants)
+      ? combat.combatants
+      : (combat.combatants?.contents || [...(combat.combatants || [])]);
+    for (const cb of list) {
+      const actor = cb?.actor;
+      if (!actor) continue;
+      const key = String(actor.uuid || actor.id || "");
+      if (key && seen.has(key)) continue;
+      if (key) seen.add(key);
+      if (getAblativeLayers(actor).some(l => l.expiresRound !== null)) {
+        await expireAblativeLayers(actor, nextRound);
+      }
+    }
+  });
+
+  globalThis.Hooks.on("deleteCombat", (combat) => {
+    if (combat?.id) _lastCombatRound.delete(String(combat.id));
   });
 }
