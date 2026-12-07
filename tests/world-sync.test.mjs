@@ -436,3 +436,15 @@ test("6. syncActorFromLibraries: проверяет права доступа (�
     globalThis.game = prevGame;
   }
 });
+
+test("7. planActorSync: автоматически очищает фантомные склонности leadership и inf у существующих персонажей", () => {
+  const catalog = buildCanonicalCatalog({});
+  const actor = {
+    name: "Кесарион",
+    type: "character",
+    system: { aptitudes: ["ws", "leadership", "offence", "inf", "Лидерство", "Влияние (Inf)"] },
+    items: []
+  };
+  const plan = planActorSync(actor, catalog);
+  assert.deepEqual(plan.actorPatch["system.aptitudes"], ["ws", "offence"]);
+});

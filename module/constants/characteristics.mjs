@@ -36,13 +36,11 @@ export const APTITUDES = {
   per:        "Восприятие (P)",
   wp:         "Воля (W)",
   fel:        "Товарищество (F)",
-  inf:        "Влияние (Inf)",
   offence:    "Нападение",
   defence:    "Защита",
   finesse:    "Искусность",
   fieldcraft: "Полевые навыки",
   knowledge:  "Знание",
-  leadership: "Лидерство",
   social:     "Социальное",
   tech:       "Техника",
   psyker:     "Псайкер",
@@ -56,9 +54,9 @@ const APT_STEMS = [
   ["wp", /вол|^w$|^wp$|willpower/], ["ws", /^ws$|рукоп|ближн|оружейн/], ["bs", /^bs$|стрел|баллист/],
   ["s", /^(s|сила|силы|strength)$/], ["t", /^t$|стойк|вынос|toughness/], ["ag", /^(ag|a)$|ловк|agility/],
   ["int", /^(int|i)$|^инт|intell/], ["per", /^(per|p)$|^восп|внимат|percep/],
-  ["fel", /^(fel|f)$|товар|общит|обаян|fellow/], ["inf", /^inf$|влиян|influen/],
+  ["fel", /^(fel|f)$|товар|общит|обаян|fellow/],
   ["offence", /напад|offen/], ["defence", /защит|defen/], ["finesse", /искус|изящ|изяще|finesse/],
-  ["fieldcraft", /^пол|fieldcraft/], ["knowledge", /знан|knowl/], ["leadership", /лидер|leader/],
+  ["fieldcraft", /^пол|fieldcraft/], ["knowledge", /знан|knowl/],
   ["social", /соц|social/], ["tech", /тех|^tec/], ["psyker", /псай|^пси|psyk|^psi|^psy$/], ["general", /^общ|general/]
 ];
 export function aptitudeKey(text) {

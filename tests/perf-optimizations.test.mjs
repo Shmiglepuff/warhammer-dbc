@@ -173,3 +173,14 @@ test("Chaos pause sigil stays upright (no whpSpin) and cogitator casing does not
   const cogRule = hwCss.match(/\.application\.wh-cog\.wh-cog\s*\{[^}]*\}/)?.[0] || "";
   assert.ok(!/transition\s*:/.test(cogRule), ".application.wh-cog.wh-cog must not override Foundry close/minimize transition");
 });
+
+test("Background tab reveal animations never freeze at opacity:0 and .wpx-card does not clip WPN-01 badge", () => {
+  const motionCss = fs.readFileSync(path.join(root, "styles/cogitator-motion.css"), "utf8");
+  assert.match(motionCss, /:not\(\[data-no-enter\]\)/, "Same-tab rerenders must skip whCogTabEnter");
+  assert.match(motionCss, /:not\(\.wh-live\):not\(:hover\)\s*:is\(\.tab\.active[\s\S]*?animation:\s*none\s*!important/,
+    "Background windows must disable reveal animation instead of pausing it at opacity:0");
+
+  const popCss = fs.readFileSync(path.join(root, "styles/cog/cog-popups.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const wpxCv = popCss.match(/\.wpx-card[\s\S]{0,120}content-visibility\s*:\s*auto/);
+  assert.equal(wpxCv, null, ".wpx-card must not use content-visibility:auto (contain:paint clips WPN-01 badge)");
+});

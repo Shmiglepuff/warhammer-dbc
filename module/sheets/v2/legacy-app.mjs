@@ -156,12 +156,18 @@ export function createWhAppBase() {
         if (!active || !names.has(active)) {
           active = names.has(cfg.initial) ? cfg.initial : items[0]?.dataset.tab;
         }
-        const apply = (tab) => {
+        const apply = (tab, { fromRender = false } = {}) => {
+          const sameTabRender = fromRender && this._legacyTabs[group] === tab;
           this._legacyTabs[group] = tab;
           for (const i of items) i.classList.toggle("active", i.dataset.tab === tab);
-          for (const p of getPanes()) p.classList.toggle("active", p.dataset.tab === tab);
+          for (const p of getPanes()) {
+            const isAct = p.dataset.tab === tab;
+            if (isAct && sameTabRender) p.dataset.noEnter = "1";
+            else delete p.dataset.noEnter;
+            p.classList.toggle("active", isAct);
+          }
         };
-        apply(active);
+        apply(active, { fromRender: true });
         for (const i of items) {
           i.addEventListener("click", ev => {
             ev.preventDefault();

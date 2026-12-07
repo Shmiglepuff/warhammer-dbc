@@ -5,6 +5,8 @@ import {
   charAptitudeSet, talentApts, aptitudeCat,
   charCostXP, skillCostXP, talentCostXP, specialTalentCostXP
 } from "../module/constants/advancement.mjs";
+import { APTITUDES, aptitudeKey } from "../module/constants/characteristics.mjs";
+import { APT_CHAR_KEYS, APT_SPEC_META } from "../module/apps/chargen/constants.mjs";
 
 test("charAptitudeSet всегда включает general и нормализует список", () => {
   const set = charAptitudeSet(["ws", "offence", ""]);
@@ -47,4 +49,16 @@ test("specialTalentCostXP: Sound Constitution 100 XP (70 XP у Нургла)", (
   assert.equal(specialTalentCostXP({ system: { patronGod: "khorne" } }, "Sound Constitution"), 100);
   assert.equal(specialTalentCostXP({ system: { patronGod: "nurgle" } }, "Крепкое Здоровье"), 70);
   assert.equal(specialTalentCostXP({ system: { patronGod: "nurgle" } }, "Mighty Shot"), null);
+});
+
+test("фантомные склонности leadership и inf удалены из APTITUDES, aptitudeKey и мастера создания", () => {
+  assert.equal("leadership" in APTITUDES, false, "Лидерство не существует как склонность");
+  assert.equal("inf" in APTITUDES, false, "Влияние не существует как склонность");
+  assert.equal(Object.keys(APTITUDES).length, 18, "Ровно 18 канонических склонностей (9 х-к + 8 спец. + Общее)");
+  assert.equal(aptitudeKey("leadership"), "");
+  assert.equal(aptitudeKey("Лидерство"), "");
+  assert.equal(aptitudeKey("inf"), "");
+  assert.equal(aptitudeKey("Влияние"), "");
+  assert.equal(APT_CHAR_KEYS.includes("inf"), false);
+  assert.equal(APT_SPEC_META.some(m => m.key === "leadership"), false);
 });

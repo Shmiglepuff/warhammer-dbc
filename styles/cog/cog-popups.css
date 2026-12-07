@@ -401,7 +401,7 @@ html.wh-theme-night body:not(.wh-anim-full) .wh-cog .cg-frame::after {
   content-visibility: auto;
   contain-intrinsic-size: auto 96px;
 }
-.wh-cog .wpx-card,
+/* У .wpx-card не ставим content-visibility:auto (contain:paint режет верхнюю плашку WPN-01). */
 .wh-cog .abx-card {
   content-visibility: auto;
   contain-intrinsic-size: auto 74px;

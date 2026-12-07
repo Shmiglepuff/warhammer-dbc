@@ -701,6 +701,15 @@ export function planActorSync(actor, catalog, { syncItems = true, syncElites = t
 
   const handledEliteTraitIds = new Set();
 
+  // ── 0. Очистка фантомных склонностей (leadership / inf — не существуют в книге) ─
+  if (actorType === "character" && Array.isArray(actor.system?.aptitudes) && actor.system.aptitudes.length) {
+    const PHANTOM_APT = /^(?:leadership|лидерство|inf|влияние(?:\s*\(inf\))?|influence)$/i;
+    const cleaned = actor.system.aptitudes.filter(a => !PHANTOM_APT.test(String(a || "").trim()));
+    if (cleaned.length !== actor.system.aptitudes.length) {
+      actorPatch["system.aptitudes"] = cleaned;
+    }
+  }
+
   // ── 1. Синхронизация Элитных Архетипов (только character) ──────────────────
   if (syncElites && actorType === "character") {
     const rawEntries = actorEliteEntries(actor);

@@ -34,16 +34,24 @@
 }
 
 /* ── 1. Вкладки, каналы когитатора и подвкладки боя/тела ── */
-html.wh-motion-full .wh-cog .tab.active,
+html.wh-motion-full .wh-cog .tab.active:not([data-no-enter]),
 html.wh-motion-full .wh-cog .cbx-pane.active,
 html.wh-motion-full .wh-cog .bcx-pane.active {
   animation: whCogTabEnter var(--wh-dur-mid) var(--wh-ease-cog) both;
 }
 
-html.wh-motion-subtle .wh-cog .tab.active,
+html.wh-motion-subtle .wh-cog .tab.active:not([data-no-enter]),
 html.wh-motion-subtle .wh-cog .cbx-pane.active,
 html.wh-motion-subtle .wh-cog .bcx-pane.active {
   animation: whCogFadeOnly var(--wh-dur-fast) var(--wh-ease-cog) both;
+}
+
+/* Фоновые и перетаскиваемые окна: разовые reveal-анимации (from opacity:0)
+   нельзя ставить на паузу (иначе вкладка застынет невидимой при фоновой
+   перерисовке после правки окна предмета поверх листа), отключаем их полностью. */
+body.wh-anim-focus :is(.app.window-app, .application):not(.wh-live):not(:hover) :is(.tab.active, .cbx-pane.active, .bcx-pane.active, .cgt-scan-wire, .sx-ihead),
+body.wh-dragging .wh-drag-target :is(.tab.active, .cbx-pane.active, .bcx-pane.active, .cgt-scan-wire, .sx-ihead) {
+  animation: none !important;
 }
 
 .wh-cog .sheet-tabs .item,

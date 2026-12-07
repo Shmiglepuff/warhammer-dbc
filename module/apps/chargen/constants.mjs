@@ -42,7 +42,7 @@ export const TAROT_CIPHERS = [
 ];
 
 export const APT_MAX = 8;
-export const APT_CHAR_KEYS = ["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel", "inf"];
+export const APT_CHAR_KEYS = ["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel"];
 
 export const APT_SPEC_META = [
   { key: "offence",    icon: "fa-khanda",          hint: "WS, S · атакующие таланты" },
@@ -50,7 +50,6 @@ export const APT_SPEC_META = [
   { key: "finesse",    icon: "fa-crosshairs",      hint: "BS, Ag · Ловкость рук, точность" },
   { key: "fieldcraft", icon: "fa-compass",         hint: "Per · Бдительность, Скрытность, Выживание" },
   { key: "knowledge",  icon: "fa-book-open",       hint: "Int · Логика, Запретные и Учёные знания" },
-  { key: "leadership", icon: "fa-crown",           hint: "Командные и ауровые таланты" },
   { key: "social",     icon: "fa-comments",        hint: "Fel · Обаяние, Обман, Дознание, Запугивание" },
   { key: "tech",       icon: "fa-gears",           hint: "Техпользование, Безопасность, аугметика" },
   { key: "psyker",     icon: "fa-brain",           hint: "WP · Психонаука, псайкерские таланты" }
@@ -58,7 +57,7 @@ export const APT_SPEC_META = [
 
 export const APT_CHAR_ICON = {
   ws: "fa-hand-fist", bs: "fa-bullseye", s: "fa-dumbbell", t: "fa-heart-pulse", ag: "fa-wind",
-  int: "fa-lightbulb", per: "fa-eye", wp: "fa-fire", fel: "fa-handshake", inf: "fa-chess-queen"
+  int: "fa-lightbulb", per: "fa-eye", wp: "fa-fire", fel: "fa-handshake"
 };
 
 export const STEPS = [

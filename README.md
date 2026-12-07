@@ -3,8 +3,8 @@
 Полноценная русскоязычная система для **Foundry VTT (v13 – v14)** по вселенной **Warhammer 40,000: Doom Black Crusade (DoomBC)**, объединяющая правила Хаоса, Лоялистов Империума, Повелителей Ночи, Аэльдари, пустотных перелётов, техники и масштабных битв.
 
 ![Foundry VTT](https://img.shields.io/badge/Foundry%20VTT-v13%20%E2%80%94%20v14-orange)
-![Version](https://img.shields.io/badge/version-0.2.1-emerald)
-![Tests](https://img.shields.io/badge/tests-189%20passing-brightgreen)
+![Version](https://img.shields.io/badge/version-0.2.2-emerald)
+![Tests](https://img.shields.io/badge/tests-192%20passing-brightgreen)
 ![Compendiums](https://img.shields.io/badge/compendiums-25%20packs-blue)
 
 ---
@@ -80,7 +80,7 @@
 ### Команды
 ```bash
 npm run check      # проверка синтаксиса всех .mjs файлов
-npm test           # запуск всех 189 юнит- и регрессионных тестов
+npm test           # запуск всех 192 юнит- и регрессионных тестов
 npm run validate   # граф импортов, поиск циклов, проверка 25 паков, 92 свойств, 9 книг, 151 элитки и XSS
 npm run release    # сборка оптимизированного релиза в dist/warhammer-dbc/
 ```
@@ -89,8 +89,8 @@ npm run release    # сборка оптимизированного релиз�
 В репозитории настроен GitHub Actions (`.github/workflows/release.yml`): при пуше тега вида `vX.Y.Z` автоматически прогоняются `check`, `test` и `validate`, собирается чистый минифицированный `warhammer-dbc.zip`, синхронизируются ссылки в `system.json` и публикуется GitHub Release с готовыми ассетами для 1-клик установки в Foundry VTT:
 
 ```bash
-git tag -a v0.2.1 -m "Release v0.2.1"
-git push origin v0.2.1
+git tag -a v0.2.2 -m "Release v0.2.2"
+git push origin v0.2.2
 ```
 
 ---

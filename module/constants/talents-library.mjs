@@ -10,7 +10,7 @@
  * Большинство Талантов ситуативны/дают приёмы — их правила в description.
  *
  * Склонности (Скл.) = aptitudes, определяющие цену в ХР. Метки оригинала
- * (WS/BS/S/T/A/I/P/W/F/Inf + FC/Fin/Def/Off/Gen/Soc/Knw/Tec/Psi) маппятся
+ * (WS/BS/S/T/A/I/P/W/F + FC/Fin/Def/Off/Gen/Soc/Knw/Tec/Psi) маппятся
  * на ключи APTITUDES.
  */
 
@@ -23,7 +23,7 @@ const IMG = "icons/svg/upgrade.svg";
 // Метки Скл. → ключи APTITUDES
 const APT = {
   WS: "ws", BS: "bs", S: "s", T: "t", A: "ag", I: "int", P: "per", W: "wp",
-  F: "fel", Inf: "inf", FC: "fieldcraft", Fin: "finesse", Def: "defence",
+  F: "fel", FC: "fieldcraft", Fin: "finesse", Def: "defence",
   Off: "offence", Gen: "general", Soc: "social", Knw: "knowledge",
   Tec: "tech", Psi: "psyker", Psy: "psyker"
 };

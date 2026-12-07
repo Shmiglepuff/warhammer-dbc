@@ -58,7 +58,7 @@ export class CharGenCharsAptitudesMixin {
       const pair = CHAR_APTITUDES[c] || [c];
       for (const a of pair) add(a);
     }
-    for (const fallback of ["defence", "offence", "finesse", "fieldcraft", "knowledge", "social", "leadership", "tech", "inf"]) add(fallback);
+    for (const fallback of ["defence", "offence", "finesse", "fieldcraft", "knowledge", "social", "tech", "psyker"]) add(fallback);
     this.S.aptitudes = picks.slice(0, APT_MAX);
   }
 
@@ -171,14 +171,14 @@ export class CharGenCharsAptitudesMixin {
     const tot = this._totals(), base = this._base(), bon = this.arch?.charBonus || {};
     const charCards = APT_CHAR_KEYS.map(k => {
       const on = picks.has(k), off = !on && full;
-      const val = k === "inf" ? this._infValue() : (tot[k] || base[k] || 0);
+      const val = tot[k] || base[k] || 0;
       const fav = (bon[k] || 0) > 0;
       const pair = CHAR_APTITUDES[k]?.[1];
       return `<a class="cg-apt-card ${on ? "on" : ""} ${off ? "limited" : ""} ${fav ? "fav" : ""}" data-apt="${k}">
         <span class="cg-apt-ico"><i class="fa-solid ${APT_CHAR_ICON[k] || "fa-circle"}"></i></span>
         <span class="cg-apt-tx">
           <b>${esc(CHARACTERISTICS[k]?.label || APTITUDES[k])}${fav ? ` <i class="fa-solid fa-star cg-apt-star" data-tooltip="Усилена архетипом"></i>` : ""}</b>
-          <small>${CHARACTERISTICS[k]?.abbr || k.toUpperCase()}${val ? ` · ${val}` : ""}${pair ? ` · пара: ${APTITUDES[pair]}` : " · социальное и реквизиция"}</small>
+          <small>${CHARACTERISTICS[k]?.abbr || k.toUpperCase()}${val ? ` · ${val}` : ""}${pair ? ` · пара: ${APTITUDES[pair]}` : ""}</small>
         </span>
         <span class="cg-apt-chk"><i class="fa-solid fa-check"></i></span>
       </a>`;

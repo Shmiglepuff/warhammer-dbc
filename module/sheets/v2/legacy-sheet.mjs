@@ -347,13 +347,19 @@ export function LegacySheetMixin(Base) {
         const names = new Set(items.map(i => i.dataset.tab));
         let active = this._legacyTabs[group];
         if (!active || !names.has(active)) active = names.has(cfg.initial) ? cfg.initial : items[0]?.dataset.tab;
-        const apply = (tab) => {
+        const apply = (tab, { fromRender = false } = {}) => {
           const prev = this._legacyTabs[group];
+          const sameTabRender = fromRender && prev === tab;
           this._legacyTabs[group] = tab;
           if (group === "primary" && prev && prev !== tab) this._whWarm = [tab, prev];
           const panes = getPanes();
           for (const i of items) i.classList.toggle("active", i.dataset.tab === tab);
-          for (const p of panes) p.classList.toggle("active", p.dataset.tab === tab);
+          for (const p of panes) {
+            const isAct = p.dataset.tab === tab;
+            if (isAct && sameTabRender) p.dataset.noEnter = "1";
+            else delete p.dataset.noEnter;
+            p.classList.toggle("active", isAct);
+          }
           const lazyPane = panes.find(p => p.dataset.tab === tab && p.dataset.lazy);
           if (lazyPane) {
             // Точечная достройка одной вкладки на месте без перерисовки всего окна.
@@ -370,7 +376,7 @@ export function LegacySheetMixin(Base) {
           }
           this._onLegacyTabChange?.(tab, group);
         };
-        apply(active);
+        apply(active, { fromRender: true });
         for (const i of items) i.addEventListener("click", ev => {
           ev.preventDefault();
           if (i.dataset.tab !== this._legacyTabs[group]) apply(i.dataset.tab);

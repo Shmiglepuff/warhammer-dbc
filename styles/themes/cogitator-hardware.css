@@ -827,10 +827,15 @@ html.wh-theme-night .application.wh-cog.wh-cog > .whc-term-bar {
 .wh-cog .cbx-integrity-strip b { color: var(--hw-crt-hi); }
 
 /* Оружейные ячейки терминала (кованая рамка с заклёпками, как OMNISSIAH'S WRATH на референсе) */
-.wh-cog .wpx-list { counter-reset: wpnslot; }
+.wh-cog .wpx-list {
+  counter-reset: wpnslot;
+  padding-top: 8px;
+  gap: 10px;
+}
 .wh-cog .wpx-card {
   counter-increment: wpnslot;
   position: relative;
+  overflow: visible;
   border: 1px solid var(--rt-rim) !important;
   border-left: 3px solid var(--wc, var(--rt-rim-hi)) !important;
   border-radius: 3px;
@@ -845,10 +850,11 @@ html.wh-theme-night .application.wh-cog.wh-cog > .whc-term-bar {
   position: absolute;
   top: -7px;
   right: 10px;
+  z-index: 1;
   padding: 1px 6px;
   border: 1px solid var(--rt-rim);
   background: var(--rt-shell-0);
-  font: 700 8.5px/1 var(--wf-data, monospace);
+  font: 700 8.5px/1.1 var(--wf-data, monospace);
   letter-spacing: 0.1em;
   color: var(--rt-rim-hi);
 }
