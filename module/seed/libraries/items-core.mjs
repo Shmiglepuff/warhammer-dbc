@@ -5,7 +5,7 @@ import {
   BOOK_FOLDER_NAMES, CATALOG_WATCH_FILES, GEAR_SYNC_KEYS, seedLog,
   _diffSystemFields, _diffEffects, _withSlug, _folderChainNames,
   _normalizeWantPath, _matchesWantPath, _applyRenames,
-  _ensureWeaponFolder, _unlockPack, _fillModLibrary
+  _ensureWeaponFolder, _unlockPack, _fillModLibrary, _batchCreate, _batchUpdate
 } from "./common.mjs";
 
 export function registerCoreItemSeeders() {
@@ -67,7 +67,7 @@ export function registerCoreItemSeeders() {
       }
 
       if (toAdd.length) {
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Библиотека химии: добавлено ${toAdd.length} предм.`);
         ui.notifications?.info(`Warhammer DBC: в библиотеку химии добавлено ${toAdd.length} предметов.`);
@@ -88,7 +88,7 @@ export function registerCoreItemSeeders() {
           if (Object.keys(upd).length > 1) updates.push(upd);
         }
         if (updates.length) {
-          await Item.updateDocuments(updates, { pack: pack.collection });
+          await _batchUpdate(Item, updates, pack);
           seedMode.changed += updates.length;
           seedLog(`Warhammer DBC | Библиотека химии: обновлено ${updates.length}.`);
         }
@@ -150,7 +150,7 @@ export function registerCoreItemSeeders() {
       }
 
       if (toAdd.length) {
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Библиотека снаряжения: добавлено ${toAdd.length} предм.`);
         ui.notifications?.info(`Warhammer DBC: в библиотеку снаряжения добавлено ${toAdd.length} предметов.`);
@@ -173,7 +173,7 @@ export function registerCoreItemSeeders() {
           if (Object.keys(patch).length > 1) updates.push(patch);
         }
         if (updates.length) {
-          await Item.updateDocuments(updates, { pack: pack.collection });
+          await _batchUpdate(Item, updates, pack);
           seedMode.changed += updates.length;
           seedLog(`Warhammer DBC | Библиотека снаряжения: обновлено ${updates.length}.`);
         }
@@ -233,7 +233,7 @@ export function registerCoreItemSeeders() {
           && /геносем/i.test(`${doc.system?.description || ""} ${doc.system?.effect || ""}`))
           .map(doc => ({ _id: doc.id, name: "Reductor / Редуктор (Астартес)" }));
         if (reductorFixes.length) {
-          await Item.updateDocuments(reductorFixes, { pack: pack.collection });
+          await _batchUpdate(Item, reductorFixes, pack);
           seedMode.changed += reductorFixes.length;
         }
       }
@@ -248,7 +248,7 @@ export function registerCoreItemSeeders() {
       }
 
       if (toAdd.length) {
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Библиотека инструментов: добавлено ${toAdd.length} предм.`);
         ui.notifications?.info(`Warhammer DBC: в библиотеку инструментов добавлено ${toAdd.length} предметов.`);
@@ -270,7 +270,7 @@ export function registerCoreItemSeeders() {
           if (Object.keys(patch).length > 1) updates.push(patch);
         }
         if (updates.length) {
-          await Item.updateDocuments(updates, { pack: pack.collection });
+          await _batchUpdate(Item, updates, pack);
           seedMode.changed += updates.length;
           seedLog(`Warhammer DBC | Библиотека инструментов: обновлено ${updates.length}.`);
         }
@@ -305,7 +305,7 @@ export function registerCoreItemSeeders() {
         .filter(d => !existing.has(d.name))
         .map(d => ({ ...d, system: _withSlug(d, d.type || "trait") }));
       if (toAdd.length) {
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Библиотека черт: добавлено ${toAdd.length} предм.`);
         ui.notifications?.info(`Warhammer DBC: в библиотеку черт добавлено ${toAdd.length}.`);
@@ -331,7 +331,7 @@ export function registerCoreItemSeeders() {
           if (Object.keys(upd).length > 1) updates.push(upd);
         }
         if (updates.length) {
-          await Item.updateDocuments(updates, { pack: pack.collection });
+          await _batchUpdate(Item, updates, pack);
           seedMode.changed += updates.length;
           seedLog(`Warhammer DBC | Библиотека черт: обновлено ${updates.length}.`);
         }
@@ -387,7 +387,7 @@ export function registerCoreItemSeeders() {
         .filter(d => !existing.has(d.name))
         .map(d => ({ name: d.name, type: d.type, img: d.img, folder: byName[d.folder] ?? null, system: d.system }));
       if (toAdd.length) {
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Библиотека болезней: добавлено ${toAdd.length}.`);
         ui.notifications?.info(`Warhammer DBC: в библиотеку болезней добавлено ${toAdd.length}.`);
@@ -408,7 +408,7 @@ export function registerCoreItemSeeders() {
           if (Object.keys(upd).length > 1) updates.push(upd);
         }
         if (updates.length) {
-          await Item.updateDocuments(updates, { pack: pack.collection });
+          await _batchUpdate(Item, updates, pack);
           seedMode.changed += updates.length;
           seedLog(`Warhammer DBC | Библиотека болезней: обновлено ${updates.length}.`);
         }
@@ -446,7 +446,7 @@ export function registerCoreItemSeeders() {
         .filter(d => !existing.has(d.name))
         .map(d => ({ name: d.name, type: d.type, img: d.img, folder: byName[d.folder] ?? null, system: d.system }));
       if (toAdd.length) {
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Библиотека систем силовой брони: добавлено ${toAdd.length}.`);
         ui.notifications?.info(`Warhammer DBC: систем силовой брони добавлено ${toAdd.length}.`);
@@ -468,7 +468,7 @@ export function registerCoreItemSeeders() {
           if (Object.keys(upd).length > 1) updates.push(upd);
         }
         if (updates.length) {
-          await Item.updateDocuments(updates, { pack: pack.collection });
+          await _batchUpdate(Item, updates, pack);
           seedMode.changed += updates.length;
           seedLog(`Warhammer DBC | Библиотека систем силовой брони: обновлено ${updates.length}.`);
         }

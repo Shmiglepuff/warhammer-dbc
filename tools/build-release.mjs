@@ -32,17 +32,20 @@ function dirSize(dir) {
   return { bytes, files };
 }
 
-function copyDir(src, dst) {
+const EPHEMERAL_PACK_FILES = new Set(["LOCK", "LOG", "LOG.old"]);
+
+function copyDir(src, dst, { skipEphemeralPacks = false } = {}) {
   fs.mkdirSync(dst, { recursive: true });
   let bytes = 0, files = 0;
   for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
     const sp = path.join(src, ent.name);
     const dp = path.join(dst, ent.name);
     if (ent.isDirectory()) {
-      const sub = copyDir(sp, dp);
+      const sub = copyDir(sp, dp, { skipEphemeralPacks });
       bytes += sub.bytes;
       files += sub.files;
     } else {
+      if (skipEphemeralPacks && EPHEMERAL_PACK_FILES.has(ent.name)) continue;
       fs.copyFileSync(sp, dp);
       bytes += fs.statSync(sp).size;
       files++;
@@ -260,9 +263,32 @@ for (const f of ALLOW_FILES) {
 for (const d of ALLOW_DIRS) {
   const sp = path.join(root, d);
   if (!fs.existsSync(sp)) continue;
-  const sub = copyDir(sp, path.join(outDir, d));
+  const sub = copyDir(sp, path.join(outDir, d), { skipEphemeralPacks: d === "packs" });
   copiedBytes += sub.bytes;
   copiedFiles += sub.files;
+}
+
+// Self-check: verify every compendium pack declared in system.json is staged with valid LevelDB files
+const manifest = JSON.parse(fs.readFileSync(path.join(root, "system.json"), "utf8"));
+const declaredPacks = Array.isArray(manifest.packs) ? manifest.packs : [];
+const missingPacks = [];
+for (const p of declaredPacks) {
+  const rel = String(p.path || "").replace(/^\.\//, "");
+  const packDir = path.join(outDir, rel);
+  if (!fs.existsSync(packDir)) {
+    missingPacks.push(`${p.name} (dir missing)`);
+    continue;
+  }
+  const files = fs.readdirSync(packDir);
+  const hasCurrent = files.includes("CURRENT");
+  const hasManifest = files.some(f => f.startsWith("MANIFEST-"));
+  const hasData = files.some(f => f.endsWith(".ldb") || f.endsWith(".log"));
+  if (!hasCurrent || !hasManifest || !hasData) {
+    missingPacks.push(`${p.name} (incomplete LevelDB: ${files.join(", ")})`);
+  }
+}
+if (missingPacks.length) {
+  throw new Error(`Release packs self-check failed (${missingPacks.length}/${declaredPacks.length}): ${missingPacks.join("; ")}`);
 }
 
 const cssStats = buildOptimizedStyles();

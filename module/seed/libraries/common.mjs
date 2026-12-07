@@ -188,6 +188,22 @@ export async function _unlockPack(pack) {
   return unlockSeedPack(pack);
 }
 
+/** Порционная запись в компендиум (избегаем переполнения буфера Socket.IO при 1000+ записях). */
+export async function _batchCreate(cls, list, pack, chunkSize = 80) {
+  if (!Array.isArray(list) || !list.length) return;
+  for (let i = 0; i < list.length; i += chunkSize) {
+    await cls.createDocuments(list.slice(i, i + chunkSize), { pack: pack.collection });
+  }
+}
+
+/** Порционное обновление записей компендиума (избегаем переполнения Socket.IO). */
+export async function _batchUpdate(cls, list, pack, chunkSize = 80) {
+  if (!Array.isArray(list) || !list.length) return;
+  for (let i = 0; i < list.length; i += chunkSize) {
+    await cls.updateDocuments(list.slice(i, i + chunkSize), { pack: pack.collection });
+  }
+}
+
 export async function _applyRenames(pack) {
   const map = RENAMES[pack.collection];
   if (!map || !seedMode.sync) return 0;
@@ -195,7 +211,7 @@ export async function _applyRenames(pack) {
   const ren = idx0.filter(e => map[e.name]).map(e => ({ _id: e._id, name: map[e.name] }));
   if (!ren.length) return 0;
   await _unlockPack(pack);
-  await Item.updateDocuments(ren, { pack: pack.collection });
+  await _batchUpdate(Item, ren, pack);
   seedMode.changed += ren.length;
   seedLog(`Warhammer DBC | ${pack.collection}: переименовано ${ren.length}.`);
   return ren.length;
@@ -352,7 +368,7 @@ export async function _fillModLibrary(packId, library) {
     }
     if (toAdd.length) {
       await _unlockPack(pack);
-      await Item.createDocuments(toAdd, { pack: pack.collection });
+      await _batchCreate(Item, toAdd, pack);
       seedMode.changed += toAdd.length;
       seedLog(`Warhammer DBC | ${packId}: добавлено ${toAdd.length}.`);
     }
@@ -401,7 +417,7 @@ export async function _fillModLibrary(packId, library) {
     }
     if (updates.length) {
       await _unlockPack(pack);
-      await Item.updateDocuments(updates, { pack: pack.collection });
+      await _batchUpdate(Item, updates, pack);
       seedMode.changed += updates.length;
       seedLog(`Warhammer DBC | ${packId}: обновлено ${updates.length}.`);
     }
@@ -418,7 +434,7 @@ export async function _fillModLibrary(packId, library) {
     }
     if (folderMoves.length) {
       await _unlockPack(pack);
-      await Item.updateDocuments(folderMoves, { pack: pack.collection });
+      await _batchUpdate(Item, folderMoves, pack);
       seedMode.changed += folderMoves.length;
       seedLog(`Warhammer DBC | ${packId}: перенесено ${folderMoves.length} в новые папки.`);
     }

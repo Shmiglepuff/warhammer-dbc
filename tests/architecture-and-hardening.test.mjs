@@ -94,3 +94,37 @@ test("auditSystem reports 0 errors, 0 broken imports, 0 static cycles, and 0 XSS
   assert.equal(report.sections.imports.cycles.length, 0);
   assert.equal(report.sections.xss.totalHits, 0, `Expected 0 XSS hits, found: ${JSON.stringify(report.sections.xss.perFile)}`);
 });
+
+test("all 25 compendium packs in system.json are bundled in packs/ with clean LevelDB files (no LOCK/LOG)", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "system.json"), "utf8"));
+  assert.equal(manifest.packs.length, 25);
+  for (const p of manifest.packs) {
+    const rel = String(p.path || "").replace(/^\.\//, "");
+    const dir = path.join(root, rel);
+    assert.ok(fs.existsSync(dir) && fs.statSync(dir).isDirectory(), `Missing bundled pack dir: ${rel}`);
+    const files = fs.readdirSync(dir);
+    assert.ok(files.includes("CURRENT"), `Pack ${p.name} missing CURRENT`);
+    assert.ok(files.some(f => f.startsWith("MANIFEST-")), `Pack ${p.name} missing MANIFEST-*`);
+    assert.ok(files.some(f => f.endsWith(".ldb")), `Pack ${p.name} missing compacted .ldb data`);
+    for (const ephem of ["LOCK", "LOG", "LOG.old"]) {
+      assert.ok(!files.includes(ephem), `Pack ${p.name} must not ship ephemeral ${ephem}`);
+    }
+  }
+});
+
+test("all seed/libraries/*.mjs batch writes use chunked _batchCreate/_batchUpdate (Socket.IO safe)", () => {
+  const libDir = path.join(root, "module/seed/libraries");
+  for (const f of fs.readdirSync(libDir).filter(x => x.endsWith(".mjs") && x !== "common.mjs")) {
+    const src = fs.readFileSync(path.join(libDir, f), "utf8");
+    const rawWrites = src.match(/\b(?:Item|Actor)\.(?:create|update)Documents\s*\(/g) || [];
+    assert.equal(rawWrites.length, 0, `seed/libraries/${f} must use _batchCreate/_batchUpdate instead of raw ${rawWrites.join(", ")}`);
+  }
+});
+
+test("DialogV2 in .wh-cog casing clamps to viewport and scrolls .dialog-content with pinned footer", () => {
+  const casingCss = fs.readFileSync(path.join(root, "styles/cog/cog-casing.css"), "utf8");
+  assert.match(casingCss, /\.application\.dialog\.wh-cog\.wh-cog\s*\{[^}]*max-height:\s*calc\(100vh\s*-\s*24px\)/s);
+  assert.match(casingCss, /\.application\.dialog\.wh-cog\.wh-cog:not\([^)]+\)\s+\.dialog-content\s*\{[^}]*overflow-y:\s*auto/s);
+  const attackCss = fs.readFileSync(path.join(root, "styles/cog/cog-attack.css"), "utf8");
+  assert.match(attackCss, /\.wh-atk3-dialog\s+\.form-footer\s*\{[^}]*grid-template-columns:/s);
+});

@@ -1,6 +1,6 @@
 // module/seed/libraries/mods-talents.mjs — сидеры модификаций брони/оружия и талантов.
 import { registerSeeder, seedMode } from "../runner.mjs";
-import { CATALOG_WATCH_FILES, seedLog, _unlockPack, _fillModLibrary } from "./common.mjs";
+import { CATALOG_WATCH_FILES, seedLog, _unlockPack, _fillModLibrary, _batchUpdate } from "./common.mjs";
 
 export function registerModAndTalentSeeders() {
   // ─── Автозаполнение библиотек модификаций брони и оружия ────────────────────
@@ -36,7 +36,7 @@ export function registerModAndTalentSeeders() {
           .filter(d => d.type === "talent" && !d.system.benefit && d.system.description)
           .map(d => ({ _id: d.id, "system.benefit": d.system.description, "system.description": "" }));
         if (updates.length) {
-          await Item.updateDocuments(updates, { pack: pack.collection });
+          await _batchUpdate(Item, updates, pack);
           seedMode.changed += updates.length;
           seedLog(`Warhammer DBC | Таланты: перенесено описаний в «ЧТО ДАЁТ»: ${updates.length}.`);
         }

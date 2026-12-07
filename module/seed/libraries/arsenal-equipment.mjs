@@ -6,7 +6,7 @@ import {
   SHIP_COMPONENT_SYNC_KEYS, seedLog,
   _diffSystemFields, _diffEffects, _withSlug, _folderChainNames,
   _normalizeWantPath, _matchesWantPath, _applyRenames,
-  _ensureWeaponFolder, _unlockPack, _indexMissing
+  _ensureWeaponFolder, _unlockPack, _indexMissing, _batchCreate, _batchUpdate
 } from "./common.mjs";
 
 const ARSENAL_WATCH_FILES = [
@@ -46,7 +46,7 @@ export async function seedArsenalEquipment() {
           const folderId = await _ensureWeaponFolder(pack, w.folder, cache);
           toAdd.push({ name: w.name, type: w.type, folder: folderId, system: _withSlug(w, w.type || "weapon") });
         }
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Оружие: добавлено ${toAdd.length}.`);
       }
@@ -72,8 +72,8 @@ export async function seedArsenalEquipment() {
         const folderId = await _ensureWeaponFolder(pack, w.folder, cache);
         toAdd.push({ name: w.name, type: w.type, folder: folderId, system: wantSys });
       }
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Оружие: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
@@ -92,7 +92,7 @@ export async function seedArsenalEquipment() {
           const folderId = await _ensureWeaponFolder(pack, a.folder, cache);
           toAdd.push({ name: a.name, type: a.type, img: a.img, folder: folderId, system: a.system });
         }
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Боеприпасы: добавлено ${toAdd.length}.`);
       }
@@ -121,8 +121,8 @@ export async function seedArsenalEquipment() {
         _diffSystemFields(ex.system, a.system, SYNC, upd);
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Боеприпасы: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
@@ -142,7 +142,7 @@ export async function seedArsenalEquipment() {
           const folderId = await _ensureWeaponFolder(pack, a.folder, cache);
           toAdd.push({ name: a.name, type: a.type, folder: folderId, system: _withSlug(a, a.type || "armor") });
         }
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Броня: добавлено ${toAdd.length}.`);
       }
@@ -174,8 +174,8 @@ export async function seedArsenalEquipment() {
         const folderId = await _ensureWeaponFolder(pack, a.folder, cache);
         toAdd.push({ name: a.name, type: a.type, folder: folderId, system: w });
       }
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Броня: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
@@ -221,7 +221,7 @@ export async function seedArsenalEquipment() {
         toAdd.push({ name: s.name, type: "forcefield", folder: folderId, system: sysFromShield(s, isEldar) });
       }
       if (toAdd.length) {
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Щиты: добавлено ${toAdd.length}.`);
       }
@@ -244,8 +244,8 @@ export async function seedArsenalEquipment() {
         _diffSystemFields(ex.system, wantSys, SHIELD_SYNC_KEYS, upd);
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Щиты: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
@@ -320,8 +320,8 @@ export async function seedArsenalEquipment() {
         }
       }
 
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Корабельные узлы/снаряжение: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
 
@@ -353,7 +353,7 @@ export async function seedArsenalEquipment() {
       if (missing.length) {
         await _unlockPack(pack);
         const toAdd = missing.map(e => ({ name: e.name, type: e.type, img: e.img, system: e.system }));
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Снаряжение техники: добавлено ${toAdd.length}.`);
       }
@@ -369,8 +369,8 @@ export async function seedArsenalEquipment() {
         _diffSystemFields(ex.system, e.system, VE_SYNC_KEYS, upd);
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Снаряжение техники: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
@@ -390,7 +390,7 @@ export async function seedArsenalEquipment() {
           const folderId = await _ensureWeaponFolder(pack, w.folder, cache);
           toAdd.push({ name: w.name, type: w.type, img: w.img, folder: folderId, system: _withSlug(w, w.type || "weapon") });
         }
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Орудия техники: добавлено ${toAdd.length}.`);
       }
@@ -415,8 +415,8 @@ export async function seedArsenalEquipment() {
         const folderId = await _ensureWeaponFolder(pack, w.folder, cache);
         toAdd.push({ name: w.name, type: w.type, img: w.img, folder: folderId, system: wantSys });
       }
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Орудия техники: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
@@ -436,7 +436,7 @@ export async function seedArsenalEquipment() {
       if (missing.length) {
         await _unlockPack(pack);
         const toAdd = missing.map(t => ({ name: t.name, type: t.type, img: t.img, system: t.system }));
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Черты техники: добавлено ${toAdd.length}.`);
       }
@@ -453,8 +453,8 @@ export async function seedArsenalEquipment() {
         if (_diffEffects(ex.system?.effects, t.system?.effects)) upd["system.effects"] = t.system.effects;
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Черты техники: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
@@ -477,7 +477,7 @@ export async function seedArsenalEquipment() {
           const folderId = await _ensureWeaponFolder(pack, c.folder, cache);
           toAdd.push({ name: c.name, type: c.type, img: c.img, folder: folderId, system: c.system });
         }
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Малые суда: добавлено ${toAdd.length}.`);
       }
@@ -501,8 +501,8 @@ export async function seedArsenalEquipment() {
         _diffSystemFields(ex.system, c.system, SC_SYNC_KEYS, upd);
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Малые суда: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }

@@ -853,15 +853,33 @@ export class AttackMixin {
         }
       }
       syncRz();
-      // Сворачивание «Ситуативные модификаторы» — подгоняем высоту окна.
-      root.querySelector(".av-adv")?.addEventListener("toggle", () => dialog.setPosition?.({ height: "auto" }));
+      const fitViewport = () => {
+        if (!dialog?.element) return;
+        const maxH = Math.max(320, (window.innerHeight || 900) - 24);
+        dialog.setPosition?.({ height: "auto" });
+        const rect = dialog.element.getBoundingClientRect?.();
+        if (!rect) return;
+        const clampedH = Math.min(rect.height, maxH);
+        const curTop = Number(dialog.position?.top ?? rect.top) || 12;
+        const safeTop = Math.max(12, Math.min(curTop, Math.max(12, (window.innerHeight || 900) - clampedH - 12)));
+        if (Math.abs(safeTop - curTop) > 1 || rect.height > maxH + 1) {
+          dialog.setPosition?.({ top: safeTop, height: rect.height > maxH ? maxH : "auto" });
+        }
+      };
+      // Сворачивание «Ситуативные модификаторы» — подгоняем высоту окна в пределах экрана.
+      root.querySelector(".av-adv")?.addEventListener("toggle", () => requestAnimationFrame(fitViewport));
       updateTotal();
+      requestAnimationFrame(() => {
+        fitViewport();
+        const scroller = dialog.element?.querySelector(".dialog-content");
+        if (scroller) scroller.scrollTop = 0;
+      });
     };
 
     const holder = document.createElement("div");
     holder.innerHTML = content;
     const result = await foundry.applications.api.DialogV2.wait({
-      window: { title: `Атака: ${item.name}`, icon: isMelee ? "fa-solid fa-hand-fist" : "fa-solid fa-crosshairs" },
+      window: { title: `Атака: ${item.name}`, icon: isMelee ? "fa-solid fa-hand-fist" : "fa-solid fa-crosshairs", resizable: true },
       classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-atk-dialog", "wh-atk3-dialog"],
       position: { width: 600, height: "auto" },
       content: holder,

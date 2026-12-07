@@ -138,9 +138,18 @@ export class RollMixin {
       root.querySelectorAll("input, select").forEach(el => el.addEventListener("input", upd));
       root.querySelectorAll("input, select").forEach(el => el.addEventListener("change", upd));
       upd();
+      requestAnimationFrame(() => {
+        const rect = dialog?.element?.getBoundingClientRect?.();
+        const maxH = Math.max(320, (window.innerHeight || 900) - 24);
+        if (!rect) return;
+        const safeTop = Math.max(12, Math.min(Number(dialog.position?.top ?? rect.top) || 12, Math.max(12, (window.innerHeight || 900) - Math.min(rect.height, maxH) - 12)));
+        if (rect.height > maxH + 1 || safeTop !== (dialog.position?.top ?? rect.top)) {
+          dialog.setPosition?.({ top: safeTop, height: rect.height > maxH ? maxH : "auto" });
+        }
+      });
     };
     return foundry.applications.api.DialogV2.wait({
-      window: { title: `Проверка: ${label}`, icon: "fa-solid fa-dice-d20" },
+      window: { title: `Проверка: ${label}`, icon: "fa-solid fa-dice-d20", resizable: true },
       classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-test-dialog"],
       position: { width: 520, height: "auto" },
       content: holder,

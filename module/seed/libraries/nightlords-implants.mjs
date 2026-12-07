@@ -4,7 +4,8 @@ import {
   CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, IMPLANT_SYNC_KEYS,
   SHIP_COMPONENT_SYNC_KEYS, TECH_POWER_SYNC_KEYS, seedLog,
   _valEqual, _diffSystemFields, _diffEffects, _withSlug,
-  _matchesWantPath, _ensureWeaponFolder, _unlockPack, _fillModLibrary
+  _matchesWantPath, _ensureWeaponFolder, _unlockPack, _fillModLibrary,
+  _batchCreate, _batchUpdate
 } from "./common.mjs";
 
 export function registerNightlordsAndImplantSeeders() {
@@ -74,7 +75,7 @@ export function registerNightlordsAndImplantSeeders() {
             toAdd.push({ name: d.name, type: d.type, img: d.img, folder: await _ensureWeaponFolder(pack, d.folder, cache), system: sys });
           }
           if (toAdd.length) {
-            await Item.createDocuments(toAdd, { pack: pack.collection });
+            await _batchCreate(Item, toAdd, pack);
             seedMode.changed += toAdd.length;
             seedLog(`Warhammer DBC | Liber Noctis → ${packId}: добавлено ${toAdd.length}.`);
           }
@@ -101,11 +102,11 @@ export function registerNightlordsAndImplantSeeders() {
           if (Object.keys(upd).length > 1) toUpdate.push(upd);
         }
         if (toAdd.length) {
-          await Item.createDocuments(toAdd, { pack: pack.collection });
+          await _batchCreate(Item, toAdd, pack);
           seedMode.changed += toAdd.length;
         }
         if (toUpdate.length) {
-          await Item.updateDocuments(toUpdate, { pack: pack.collection });
+          await _batchUpdate(Item, toUpdate, pack);
           seedMode.changed += toUpdate.length;
         }
         if (toAdd.length || toUpdate.length) {
@@ -168,7 +169,7 @@ export function registerNightlordsAndImplantSeeders() {
           const folder = await _ensureWeaponFolder(pack, path, cache);
           toAdd.push({ name: d.name, type: d.type, img: d.img, system: _withSlug(d, d.type || "implant"), folder });
         }
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Импланты: добавлено ${toAdd.length}.`);
         return;
@@ -187,7 +188,7 @@ export function registerNightlordsAndImplantSeeders() {
       }
       if (toAdd.length) {
         await _unlockPack(pack);
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         docs = await pack.getDocuments();
       }
@@ -216,7 +217,7 @@ export function registerNightlordsAndImplantSeeders() {
       }
       if (updates.length) {
         await _unlockPack(pack);
-        await Item.updateDocuments(updates, { pack: pack.collection });
+        await _batchUpdate(Item, updates, pack);
         seedMode.changed += updates.length;
       }
 

@@ -5,7 +5,7 @@ import {
   CATALOG_WATCH_FILES, TECH_POWER_SYNC_KEYS, seedLog,
   _diffSystemFields, _diffEffects, _matchesWantPath,
   _ensureWeaponFolder, _purgeMalformedFolders, _purgeEmptyFolders,
-  _unlockPack, _indexMissing
+  _unlockPack, _indexMissing, _batchCreate, _batchUpdate
 } from "./common.mjs";
 
 const ICON_PACKS = [
@@ -34,7 +34,7 @@ export async function seedArsenalPowers() {
           const folderId = await _ensureWeaponFolder(pack, p.folder, cache);
           toAdd.push({ name: p.name, type: p.type, img: p.img, folder: folderId, system: p.system });
         }
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Псайкана: добавлено ${toAdd.length}.`);
       }
@@ -66,8 +66,8 @@ export async function seedArsenalPowers() {
         if (_diffEffects(ex.system?.effects, p.system?.effects)) upd["system.effects"] = p.system.effects;
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       await _purgeEmptyFolders(pack);
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Псайкана: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
@@ -87,7 +87,7 @@ export async function seedArsenalPowers() {
           const folderId = await _ensureWeaponFolder(pack, p.folder, cache);
           toAdd.push({ name: p.name, type: p.type, img: p.img, folder: folderId, system: p.system });
         }
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Техночудеса: добавлено ${toAdd.length}.`);
       }
@@ -112,8 +112,8 @@ export async function seedArsenalPowers() {
         if (_diffEffects(ex.system?.effects, p.system?.effects)) upd["system.effects"] = p.system.effects;
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
-      if (toAdd.length)    { await Item.createDocuments(toAdd, { pack: pack.collection }); seedMode.changed += toAdd.length; }
-      if (toUpdate.length) { await Item.updateDocuments(toUpdate, { pack: pack.collection }); seedMode.changed += toUpdate.length; }
+      if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
+      if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Техночудеса: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }
@@ -133,7 +133,7 @@ export async function seedArsenalPowers() {
         const icon = itemIconFor(d.type, d.system);
         if (icon && icon !== d.img) upd.push({ _id: d.id, img: icon });
       }
-      if (upd.length) { await Item.updateDocuments(upd, { pack: pack.collection }); total += upd.length; }
+      if (upd.length) { await _batchUpdate(Item, upd, pack); total += upd.length; }
     }
     if (total) {
       seedMode.changed += total;
@@ -163,7 +163,7 @@ export function registerNavigatorPowersSeeder() {
       const existing = new Set(index.map(entry => entry.name));
       const toAdd = NAVIGATOR_POWER_LIBRARY.filter(item => !existing.has(item.name));
       if (toAdd.length) {
-        await Item.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Силы навигатора: добавлено ${toAdd.length}.`);
         ui.notifications?.info(`Warhammer DBC: добавлено сил навигатора: ${toAdd.length}.`);
@@ -180,7 +180,7 @@ export function registerNavigatorPowersSeeder() {
           if (Object.keys(upd).length > 1) updates.push(upd);
         }
         if (updates.length) {
-          await Item.updateDocuments(updates, { pack: pack.collection });
+          await _batchUpdate(Item, updates, pack);
           seedMode.changed += updates.length;
           seedLog(`Warhammer DBC | Силы навигатора: обновлено ${updates.length}.`);
         }

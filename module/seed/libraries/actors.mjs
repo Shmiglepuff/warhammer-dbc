@@ -2,7 +2,8 @@
 import { registerSeeder, seedMode } from "../runner.mjs";
 import {
   CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, seedLog,
-  _diffSystemFields, _diffEffects, _withSlug, _matchesWantPath, _unlockPack
+  _diffSystemFields, _diffEffects, _withSlug, _matchesWantPath, _unlockPack,
+  _batchCreate, _batchUpdate
 } from "./common.mjs";
 
 export function registerActorSeeders() {
@@ -139,7 +140,7 @@ export function registerActorSeeders() {
             items
           };
         });
-        await Actor.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Actor, toAdd, pack, 20);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Техника: добавлено ${toAdd.length}.`);
         ui.notifications?.info(`Warhammer DBC: техника — добавлено ${toAdd.length}.`);
@@ -263,7 +264,7 @@ export function registerActorSeeders() {
 
       if (toAdd.length) {
         await _unlockPack(pack);
-        await Actor.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Actor, toAdd, pack, 20);
         seedMode.changed += toAdd.length;
       }
       if (migrated) seedMode.changed += migrated;
@@ -383,7 +384,7 @@ export function registerActorSeeders() {
       }
       if (toAdd.length) {
         await _unlockPack(pack);
-        await Actor.createDocuments(toAdd, { pack: pack.collection });
+        await _batchCreate(Actor, toAdd, pack, 20);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Бестиарий: добавлено ${toAdd.length} акт.`);
         ui.notifications?.info(`Warhammer DBC: в бестиарий добавлено ${toAdd.length} существ.`);
@@ -428,7 +429,7 @@ export function registerActorSeeders() {
         }
         if (artUpdates.length) {
           await _unlockPack(pack);
-          await Actor.updateDocuments(artUpdates, { pack: pack.collection });
+          await _batchUpdate(Actor, artUpdates, pack, 20);
           seedMode.changed += artUpdates.length;
           seedLog(`Warhammer DBC | Бестиарий: обновлены портреты/токены у ${artUpdates.length} акт.`);
         }

@@ -4,6 +4,10 @@ node_modules/
 .tmp/
 _audit_backup/
 *.log
+!packs/**/*.log
+packs/*/LOCK
+packs/*/LOG
+packs/*/LOG.old
 
 # Graphify ephemeral cache & timestamped backups (keep graph.html, graph.json, GRAPH_REPORT.md)
 graphify-out/cache/

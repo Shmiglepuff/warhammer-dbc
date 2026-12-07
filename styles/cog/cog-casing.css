@@ -136,6 +136,40 @@
   overflow: hidden;
   contain: layout style;
 }
+
+/* ── Диалоги DialogV2 в корпусе когитатора: прокрутка контента при переполнении экрана ── */
+.application.dialog.wh-cog.wh-cog {
+  max-height: calc(100vh - 24px);
+  max-width: calc(100vw - 24px);
+}
+.application.dialog.wh-cog.wh-cog > .window-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.application.dialog.wh-cog.wh-cog > .window-content > .dialog-form,
+.application.dialog.wh-cog.wh-cog .dialog-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+.application.dialog.wh-cog.wh-cog:not(.wh-elite-become-dlg, .wh-elite-picker-dialog) .dialog-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.application.dialog.wh-cog.wh-cog .dialog-form > .form-footer {
+  flex: 0 0 auto;
+}
 /* Строки развёртки + виньетка + блик — поверх контента (только в режиме «Полностью») */
 .application.wh-cog.wh-cog > .window-content::after {
   content: "";
