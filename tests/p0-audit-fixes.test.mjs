@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 import {
   validateDamageRelay,
@@ -300,7 +303,7 @@ test("P0-4: sanitizeSimpleHtml / paras() вырезает XSS из описан�
 });
 
 test("P0-1: .github/workflows/release.yml не интерполирует github.event.inputs внутри run-скриптов", () => {
-  const wf = fs.readFileSync(path.resolve("C:/Users/User/Documents/antigravity/nifty-oppenheimer/warhammer-dbc/.github/workflows/release.yml"), "utf8");
+  const wf = fs.readFileSync(path.join(ROOT, ".github/workflows/release.yml"), "utf8");
   const lines = wf.split(/\r?\n/);
   let inRun = false;
   for (let i = 0; i < lines.length; i++) {

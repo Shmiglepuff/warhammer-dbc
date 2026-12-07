@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { resolveHitScan } from "../module/ui/hit-scan/index.mjs";
 import { computeSupplyNetwork, computeShipResupplyCost } from "../module/apps/protectorate-engine.mjs";
@@ -12,7 +13,7 @@ import { ELITE_ARCHETYPES } from "../module/constants/elite-archetypes.mjs";
 import { LEGIONS } from "../module/constants/legions.mjs";
 import { forgeCatalog } from "../module/constants/bestiary-forge.mjs";
 
-const ROOT = "C:/Users/User/Documents/antigravity/nifty-oppenheimer/warhammer-dbc";
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("P2-1: hit-scan не считает Чёрный Панцирь/естественную броню экипированной бронёй и корректно выбирает женский голый силуэт", () => {
   const unarmoredAstartes = {
