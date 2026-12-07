@@ -1,8 +1,13 @@
 // ════════════════════════════════════════════════════════════════════════
 //  Библиотека болезней (Warhammer DBC) для компендиума "warhammer-dbc.diseases".
-//  Папки: «Обычные болезни», «Варп-болезни». Перетаскиваются на лист персонажа
-//  как предметы типа "disease"; отображаются на вкладке «Эффекты».
+//  Базовые 14 болезней корбука + 35 болезней хоумрула «Расширенные Болезни»
+//  (итого 49 болезней). Перетаскиваются на лист персонажа как предметы типа
+//  "disease"; отображаются на вкладке «Эффекты».
 // ════════════════════════════════════════════════════════════════════════
+
+import { HR_DISEASE_LIBRARY, BLOOM_STRAINS } from "./houserule-diseases.mjs";
+
+export { HR_DISEASE_LIBRARY, BLOOM_STRAINS };
 
 const IMG = "icons/svg/biohazard.svg";
 
@@ -11,6 +16,12 @@ function D(name, o) {
   return {
     name, type: "disease", img: IMG, folder: o.folder,
     system: {
+      book: o.book || "core",
+      source: o.source || "Корбук DoomBC",
+      houserule: o.houserule || "",
+      fanmade: Boolean(o.fanmade),
+      poxFamily: Boolean(o.poxFamily),
+      strain: o.strain || "",
       diseaseType: o.type || "warp", severity: o.sev || "", god: o.god || "",
       contagion: o.contagion || "", incubation: o.incub || "",
       symptoms: o.symptoms || "", vectors: o.vectors || "", cure: o.cure || "",
@@ -22,7 +33,7 @@ function D(name, o) {
 const COMMON = "Обычные болезни";
 const WARP   = "Варп-болезни";
 
-export const DISEASE_LIBRARY = [
+const CORE_DISEASE_LIBRARY = [
   // ─────────────── Обычные болезни (шаблоны степеней) ───────────────
   D("Лёгкая болезнь", { folder: COMMON, type: "common", sev: "light",
     symptoms: "1 уровень Усталости (не снимается до выздоровления).",
@@ -95,5 +106,11 @@ export const DISEASE_LIBRARY = [
     cure: "Только в инкубацию/первую неделю: полноценный апотекарион, полная замена крови ≥10 раз за сутки, затем Medicae−60; при успехе — излечение." })
 ];
 
+export const DISEASE_LIBRARY = [
+  ...CORE_DISEASE_LIBRARY,
+  ...HR_DISEASE_LIBRARY
+];
+
+export const DISEASE_TYPES = { common: "Обычная болезнь", artificial: "Искусственная болезнь", warp: "Варп-болезнь" };
 export const DISEASE_GODS = { "": "—", nurgle: "Нургл", tzeentch: "Тзинч", slaanesh: "Слаанеш", khorne: "Кхорн", other: "Иное" };
 export const DISEASE_SEVERITY = { "": "—", light: "Лёгкая", severe: "Тяжёлая", deadly: "Смертельная" };

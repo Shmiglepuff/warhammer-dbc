@@ -3,8 +3,13 @@
 <div class="item-section">
   <div class="item-section-title">СТАТЫ</div>
   <div class="weapon-row">
-    <label class="wr-label">Установлено / активно</label>
-    <input type="checkbox" name="system.active" {{#if system.active}}checked{{/if}}/>
+    <label class="drug-fx-cb-label"><input type="checkbox" name="system.active" {{#if system.active}}checked{{/if}}/> Установлено / активно</label>
+    <label class="wr-label">Категория</label>
+    <select name="system.category" class="wr-select-sm">
+      {{#each vehicleGearCategories as |label key|}}
+      <option value="{{key}}" {{#if (eq @root.system.category key)}}selected{{/if}}>{{label}}</option>
+      {{/each}}
+    </select>
     <label class="wr-label">Качество</label>
     <select name="system.quality" class="wr-select-sm">
       <option value="poor"   {{#if (eq system.quality "poor")}}selected{{/if}}>Низкое</option>
@@ -29,6 +34,74 @@
       <option value="4"  {{#if (eq system.availabilityStr "4")}}selected{{/if}}>+4 Почти уникально</option>
       <option value="5"  {{#if (eq system.availabilityStr "5")}}selected{{/if}}>+5 Уникально</option>
     </select>
+    <label class="wr-label">Совместимость</label>
+    <input type="text" name="system.compatible" value="{{system.compatible}}" class="wr-input" placeholder="напр. Дредноуты, Аэльдари, Колёсная техника"/>
   </div>
 </div>
+
+<details class="item-section psy-ctor-sec ix-vg-fx" {{#if hasActiveGearEffects}}open{{/if}}>
+  <summary class="item-section-title">АВТО-ЭФФЕКТЫ<span class="psy-sec-hint">применяются к машине, пока оснащение активно</span></summary>
+  <div class="psy-sec-body">
+    <div class="ix-fx-group">
+      <div class="ix-fx-sub">Броня (AP)</div>
+      <div class="ix-fx-nums">
+        <label class="psy-mini-f"><span>Все стороны</span><input type="number" name="system.effects.apAll" value="{{system.effects.apAll}}"/></label>
+        <label class="psy-mini-f"><span>Лоб</span><input type="number" name="system.effects.apFront" value="{{system.effects.apFront}}"/></label>
+        <label class="psy-mini-f"><span>Борт</span><input type="number" name="system.effects.apSide" value="{{system.effects.apSide}}"/></label>
+        <label class="psy-mini-f"><span>Корма</span><input type="number" name="system.effects.apRear" value="{{system.effects.apRear}}"/></label>
+        <label class="psy-mini-f"><span>vs Демоны</span><input type="number" name="system.effects.apVsDaemons" value="{{system.effects.apVsDaemons}}"/></label>
+        <label class="psy-mini-f"><span>Лазер / Укр.</span><input type="number" name="system.effects.apVsLaserCover" value="{{system.effects.apVsLaserCover}}"/></label>
+      </div>
+    </div>
+
+    <div class="ix-fx-group">
+      <div class="ix-fx-sub">Движение, манёвр и защита от попаданий</div>
+      <div class="ix-fx-nums">
+        <label class="psy-mini-f"><span>SPD ±</span><input type="number" name="system.effects.spdMod" value="{{system.effects.spdMod}}"/></label>
+        <label class="psy-mini-f"><span>Манёвр ±</span><input type="number" name="system.effects.manoeuvreMod" value="{{system.effects.manoeuvreMod}}"/></label>
+        <label class="psy-mini-f"><span>Вираж ±</span><input type="number" name="system.effects.swerveMod" value="{{system.effects.swerveMod}}"/></label>
+        <label class="psy-mini-f"><span>Size (поп.) ±</span><input type="number" name="system.effects.sizeModHit" value="{{system.effects.sizeModHit}}"/></label>
+        <label class="psy-mini-f"><span>Стрельба по цели</span><input type="number" name="system.effects.rangedHitPenalty" value="{{system.effects.rangedHitPenalty}}"/></label>
+        <label class="psy-mini-f"><span>Ландшафт ±</span><input type="number" name="system.effects.terrainMod" value="{{system.effects.terrainMod}}"/></label>
+        <label class="psy-mini-f"><span>Крит ходовой ±</span><input type="number" name="system.effects.trackCritMod" value="{{system.effects.trackCritMod}}"/></label>
+      </div>
+    </div>
+
+    <div class="ix-fx-group">
+      <div class="ix-fx-sub">Поля, живучесть и флаговые свойства</div>
+      <div class="ix-fx-nums">
+        <label class="psy-mini-f"><span>Дефлектор 1–X</span><input type="number" name="system.effects.deflector" value="{{system.effects.deflector}}" min="0" max="100"/></label>
+        <label class="psy-mini-f"><span>Доп. броня (d10 ≥)</span><input type="number" name="system.effects.extraArmourSave" value="{{system.effects.extraArmourSave}}" min="0" max="10"/></label>
+        <label class="psy-mini-f"><span>Тушение +</span><input type="number" name="system.effects.fireResistBonus" value="{{system.effects.fireResistBonus}}"/></label>
+        <label class="psy-mini-f"><span>Командование +</span><input type="number" name="system.effects.commandBonus" value="{{system.effects.commandBonus}}"/></label>
+        <label class="psy-mini-f"><span>Ремонт +</span><input type="number" name="system.effects.repairBonus" value="{{system.effects.repairBonus}}"/></label>
+        <label class="psy-mini-f"><span>Страх (X)</span><input type="number" name="system.effects.fearRating" value="{{system.effects.fearRating}}" min="0"/></label>
+      </div>
+      <div class="ix-fx-checks" style="margin-top:6px;">
+        <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.holoField" {{#if system.effects.holoField}}checked{{/if}}/> Голополе (−20)</label>
+        <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.nightShield" {{#if system.effects.nightShield}}checked{{/if}}/> Ночной Щит</label>
+        <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.warded" {{#if system.effects.warded}}checked{{/if}}/> Ограждённая (Warded)</label>
+        <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.haywireImmune" {{#if system.effects.haywireImmune}}checked{{/if}}/> Иммунитет ЭМИ (Haywire)</label>
+        <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.deflectorDaemonic" {{#if system.effects.deflectorDaemonic}}checked{{/if}}/> Колдовской дефлектор</label>
+        <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.ignoreWheelSpdDmg" {{#if system.effects.ignoreWheelSpdDmg}}checked{{/if}}/> Без −SPD колёс от урона</label>
+      </div>
+    </div>
+
+    <div class="ix-fx-group">
+      <div class="ix-fx-sub">Таран</div>
+      <div class="ix-fx-nums">
+        <label class="psy-mini-f"><span>Тип урона Тарана</span>
+          <select name="system.effects.ramDamageType">
+            {{#each vehicleGearRamTypes as |label key|}}
+            <option value="{{key}}" {{#if (eq @root.system.effects.ramDamageType key)}}selected{{/if}}>{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="psy-mini-f"><span>Pen Тарана</span><input type="number" name="system.effects.ramPen" value="{{system.effects.ramPen}}" min="0"/></label>
+        <label class="psy-mini-f"><span>Доп. d10 Тарана</span><input type="number" name="system.effects.ramBonusDice" value="{{system.effects.ramBonusDice}}" min="0"/></label>
+        <label class="drug-fx-cb-label" style="align-self:end;padding-bottom:4px;"><input type="checkbox" name="system.effects.ramNoDodgeBonus" {{#if system.effects.ramNoDodgeBonus}}checked{{/if}}/> Без +20 уклонения от Тарана</label>
+      </div>
+    </div>
+  </div>
+</details>
 {{/if}}

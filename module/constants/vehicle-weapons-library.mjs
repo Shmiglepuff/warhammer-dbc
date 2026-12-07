@@ -1,80 +1,233 @@
 // ════════════════════════════════════════════════════════════════════════
 //  Библиотека Орудий Техники (Warhammer DBC) — компендиум «vehicle-weapons».
-//  Профили машинных орудий из DoomBC_Machines.pdf. Предметы type="weapon"
-//  с блоком vehicleMount (isMounted:true) — тянутся на лист техники.
+//  Профили машинных орудий из DoomBC_Machines.pdf и «Книги Техники Аэльдари».
+//  Предметы type="weapon" с блоком vehicleMount (isMounted:true) — тянутся
+//  на лист техники.
 //
 //  Свойства (props-строка) парсятся в СТРУКТУРНЫЕ system.weaponProps
-//  [{key,rating}] по реестру свойств оружия; нечисловые рейтинги (1d5, R)
-//  и памятки уходят в system.special. Билдер идемпотентен.
-//
-//  Наполняется батчами по мере переноса каталога. Батч 1 — общие имперские
-//  орудия (папка «Общие»), покрывающие большинство машин.
+//  [{key,rating,rating2}] по реестру WEAPON_PROPERTIES; нечисловые рейтинги
+//  (1d5, R, Ammo Selector) и памятки уходят в system.special.
 // ════════════════════════════════════════════════════════════════════════
 
-import { AEL_VWEAPONS_RAW } from "./aeldari-vehicles-ext.mjs";
+import { AELDARI_BOOK_WEAPONS } from "./aeldari-vehicles-book.mjs";
+import { HR_DAEMON_SHELL_WEAPONS } from "./houserule-daemon-shells.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "systems/warhammer-dbc/assets/actor-icons/vehicle.svg";
 
-// Имя свойства (как в справочнике) → ключ реестра weaponProps.
+// Имя свойства (как в справочнике) → ключ реестра WEAPON_PROPERTIES.
 const PKEY = {
-  "Reliable": "reliable", "Very Reliable": "veryReliable", "Unreliable": "unreliable",
-  "Twin-Linked": "twinLinked", "Twin–Linked": "twinLinked", "Tearing": "tearing",
-  "Flame": "flame", "Spray": "spray", "Linger": "linger", "Storm": "storm",
-  "Proven": "proven", "Blast": "blast", "Maximal": "maximal", "Overheats": "overheats",
-  "Melta": "melta", "Concussive": "concussive", "Ordnance": "ordnance", "Wrecker": "wrecker",
-  "Accurate": "accurate", "Imprecise": "imprecise", "Inaccurate": "inaccurate",
-  "Devastating": "devastating", "Razor Sharp": "razorSharp", "Hefty": "hefty",
-  "Recoil": "recoil", "Snare": "snare", "Piercing": "piercing", "Anti-Air": "antiAir",
-  "Anti–Air": "antiAir", "Rad": "rad", "Graviton": "grav", "Grav": "grav", "Haywire": "haywire",
-  "Felling": "felling", "Lance": "lance", "Scatter": "scatter", "Crippling": "crippling",
-  "Toxic": "toxic", "Corrosive": "corrosive", "Shocking": "shocking", "Sanctified": "sanctified",
-  "Warp Weapon": "warpWeapon", "Force": "force", "Deflagrate": "deflagrate",
-  "Arcing": "arcing", "Quad": "quad", "Multi-strike": "multiStrike", "Multi-Strike": "multiStrike",
-  "Power Field": "powerField", "Flexible": "flexible", "Crunch": "crunch", "Reinforced": "reinforced",
-  "Recharge": "recharge", "Extreme": "extreme", "Flush": "flush", "Contained": "contained",
-  "Arc": "arc", "Blinding": "blinding",
-  "Eldar Razor Sharp": "eldarRazorSharp", "Eldar Precise": "eldarPrecise", "Eldar Accurate": "eldarAccurate",
-  "Monofilament": "monofilament"
+  "Accurate": "accurate",
+  "Anti-Air": "antiAir", "Anti–Air": "antiAir",
+  "Arc": "arc",
+  "Arcing": "arcing",
+  "Aspect": "aspect",
+  "Bane": "bane",
+  "Blast": "blast",
+  "Blinding": "blinding",
+  "Carbine": "carbine",
+  "Challenge": "challenge",
+  "Change": "change",
+  "Cheap Shot": "cheapShot",
+  "Cognis": "cognis",
+  "Combi": "combi",
+  "Concussive": "concussive",
+  "Contained": "contained",
+  "Corrosive": "corrosive",
+  "Crippling": "crippling",
+  "Crunch": "crunch",
+  "Defensive": "defensive",
+  "Deflagrate": "deflagrate",
+  "Devastating": "devastating",
+  "Distortion": "distortion",
+  "Dreaming": "dreaming",
+  "Dueling Weapon": "duelingWeapon",
+  "Eldar Accurate": "eldarAccurate",
+  "Eldar Precise": "eldarPrecise",
+  "Eldar Razor Sharp": "eldarRazorSharp",
+  "Extreme": "extreme",
+  "Felling": "felling",
+  "Flame": "flame",
+  "Flexible": "flexible",
+  "Flush": "flush",
+  "Force": "force",
+  "Grav": "grav",
+  "Graviton": "graviton",
+  "Gyro-Stabilized": "gyroStabilized", "Gyro–Stabilized": "gyroStabilized",
+  "Hallucinogenic": "hallucinogenic",
+  "Haywire": "haywire",
+  "Hefty": "hefty",
+  "Imprecise": "imprecise",
+  "Impulse": "impulse",
+  "Inaccurate": "inaccurate", "Innacurate": "inaccurate",
+  "Independent": "independent",
+  "Lance": "lance",
+  "Legion": "legion",
+  "Linger": "linger",
+  "Maximal": "maximal",
+  "Melta": "melta",
+  "Mighty": "mighty",
+  "Monofilament": "monofilament",
+  "Multi-strike": "multiStrike", "Multi-Strike": "multiStrike", "Multi–Strike": "multiStrike",
+  "Ogrynized": "ogryned",
+  "Ordnance": "ordnance",
+  "Overheats": "overheats",
+  "Piercing": "piercing",
+  "Power Field": "powerField",
+  "Precise": "precise",
+  "Primitive": "primitive",
+  "Prisma": "prisma",
+  "Proven": "proven",
+  "Quad": "quad",
+  "Rad": "rad",
+  "Razor Sharp": "razorSharp",
+  "Recharge": "recharge",
+  "Recoil": "recoil",
+  "Reinforced": "reinforced",
+  "Reliable": "reliable",
+  "Resonant": "resonant",
+  "Revolver": "revolver",
+  "Sanctified": "sanctified",
+  "Scatter": "scatter",
+  "Shocking": "shocking",
+  "Smoke": "smoke",
+  "Snare": "snare",
+  "Spray": "spray",
+  "Step by Step": "stepByStep",
+  "Storm": "storm",
+  "Surge": "surge",
+  "Tainted": "tainted",
+  "Tearing": "tearing",
+  "Through Shot": "throughShot",
+  "Toxic": "toxic",
+  "Twin-Linked": "twinLinked", "Twin–Linked": "twinLinked",
+  "Unreliable": "unreliable",
+  "Very Reliable": "veryReliable",
+  "Very Unreliable": "veryUnreliable",
+  "Vibro": "vibro",
+  "Warp Weapon": "warpWeapon",
+  "Witch's Edge": "witchsEdge",
+  "Wrecker": "wrecker",
+  "Wrist": "wrist"
 };
 
 const rofParse = (s) => {
-  const part = x => { x = (x || "").trim();
+  const part = x => {
+    x = (x || "").trim();
     if (x === "S") return 1;
-    if (x === "" || x === "–" || x === "-") return 0;
-    return parseInt(x) || 0; };
+    if (x === "" || x === "–" || x === "-" || x === "—") return 0;
+    return parseInt(x, 10) || 0;
+  };
   const [a, b, c] = String(s || "").split("/");
   return { rof_single: part(a), rof_semi: part(b), rof_full: part(c) };
 };
+
 const dmgFormula = (d) => {
   if (!d) return "";
   const m = String(d).match(/^\d+d\d+(?:[+\-]\d+)*|^\d+/);
   return m ? m[0] : "";
 };
+
 const dtParse = (dmg) => {
   if (/\bR\b/.test(dmg)) return "rending";
   if (/\bC\b/.test(dmg)) return "chemical";
   if (/\bX\b/.test(dmg)) return "blast";
-  if (/\bE/.test(dmg))   return "energy";
-  if (/\bI/.test(dmg))   return "impact";
+  if (/\bE\b/.test(dmg)) return "energy";
+  if (/\bI\b/.test(dmg)) return "impact";
   return "impact";
 };
 
-// props-строка «Name (N), Name2, Name3 (1d5)» → {weaponProps, notes}
-function parseProps(str) {
-  const weaponProps = [], notes = [];
+const SUBTYPES = new Set(["Cr", "Fr", "El", "Fl", "Ls", "Tx"]);
+const dSubParse = (dmg) => {
+  const m = String(dmg || "").match(/\((Cr|Fr|El|Fl|Ls|Tx)\)/);
+  return m && SUBTYPES.has(m[1]) ? m[1] : "";
+};
+
+// Разбивает строку по запятым только вне круглых скобок (чтобы не рвать «Haywire (4, 4d5)», «Toxic (6, 3d10)»).
+function splitTopLevel(str) {
+  const out = [];
+  let cur = "";
+  let depth = 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    if (ch === "," && depth === 0) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+// props-строка «Name (N), Name2 (4, 4d5), Reliable +Ammo Selector» → {weaponProps, notes}
+export function parseProps(str) {
+  const weaponProps = [];
+  const notes = [];
+  const byKey = new Map();
   if (!str) return { weaponProps, notes };
-  for (let raw of String(str).split(",")) {
-    raw = raw.trim(); if (!raw) continue;
+
+  const addProp = (entry) => {
+    const ex = byKey.get(entry.key);
+    if (ex) {
+      if (entry.rating != null && (ex.rating == null || entry.rating > ex.rating)) ex.rating = entry.rating;
+      if (entry.rating2 != null && ex.rating2 == null) ex.rating2 = entry.rating2;
+      if (entry.ratingF && !ex.ratingF) ex.ratingF = entry.ratingF;
+      return;
+    }
+    byKey.set(entry.key, entry);
+    weaponProps.push(entry);
+  };
+
+  for (let raw of splitTopLevel(String(str))) {
+    raw = raw.replace(/\.+$/, "").trim();
+    if (!raw) continue;
+
+    // Отделяем «+Ammo Selector» от базового свойства (напр. «Reliable +Ammo Selector», «Twin-Linked +Ammo Selector»).
+    if (/\+\s*Ammo\s+Selector\b/i.test(raw)) {
+      notes.push("Ammo Selector");
+      raw = raw.replace(/\s*\+\s*Ammo\s+Selector\b/i, "").trim();
+      if (!raw) continue;
+    }
+
     const m = raw.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
-    const name = (m ? m[1] : raw).trim();
-    const rating = m ? m[2].trim() : null;
-    const key = PKEY[name];
-    if (!key) { notes.push(raw); continue; }               // незнакомое → памятка
-    if (rating == null) { weaponProps.push({ key }); continue; }
-    const num = /^-?\d+$/.test(rating) ? parseInt(rating) : null;
-    if (num != null) weaponProps.push({ key, rating: num });
-    else { weaponProps.push({ key }); notes.push(`${name} (${rating})`); }  // dice/букв. рейтинг
+    const name = (m ? m[1] : raw).trim().replace(/–/g, "-");
+    const ratingRaw = m ? m[2].trim() : null;
+    const key = PKEY[name] || PKEY[m ? m[1].trim() : raw];
+    if (!key) {
+      notes.push(raw);
+      continue;
+    }
+    if (ratingRaw == null) {
+      addProp({ key });
+      continue;
+    }
+
+    // Двухпараметрический рейтинг: «4, 4d5», «9, 6d5», «6, 3d10», «0, 4d5» или «6/2d10+6»
+    if (ratingRaw.includes(",") || ratingRaw.includes("/")) {
+      const sep = ratingRaw.includes(",") ? "," : "/";
+      const [p1, p2] = ratingRaw.split(sep).map(x => x.trim());
+      const entry = { key };
+      if (/^[+-]?\d+$/.test(p1)) entry.rating = parseInt(p1, 10);
+      else if (p1) entry.ratingF = p1;
+      if (/^[+-]?\d+$/.test(p2)) entry.rating2 = parseInt(p2, 10);
+      else if (p2) entry.rating2 = p2;
+      addProp(entry);
+      notes.push(`${name} (${ratingRaw})`);
+      continue;
+    }
+
+    // Однопараметрический рейтинг: число, «+3» или формула/буква («1d5», «2d10», «R»)
+    if (/^[+-]?\d+$/.test(ratingRaw)) {
+      addProp({ key, rating: parseInt(ratingRaw, 10) });
+      if (ratingRaw.startsWith("+")) notes.push(`${name} (${ratingRaw})`);
+    } else {
+      addProp({ key, ratingF: ratingRaw });
+      notes.push(`${name} (${ratingRaw})`);
+    }
   }
   return { weaponProps, notes };
 }
@@ -82,16 +235,16 @@ function parseProps(str) {
 // Клип: число | "1/40" (заряжено/запас) | "∞" | "" → {mag, note}
 function clipParse(c) {
   const s = String(c ?? "").trim();
-  if (s === "" ) return { mag: 0, note: "" };
+  if (s === "") return { mag: 0, note: "" };
   if (s === "∞") return { mag: 0, note: "Боезапас: ∞ (энергия/подача)" };
   if (s.includes("/")) {
     const [a, b] = s.split("/").map(x => x.trim());
-    return { mag: parseInt(a) || 0, note: b ? `Боезапас в укладке: ${b}` : "" };
+    return { mag: parseInt(a, 10) || 0, note: b ? `Боезапас в укладке: ${b}` : "" };
   }
-  return { mag: parseInt(s) || 0, note: "" };
+  return { mag: parseInt(s, 10) || 0, note: "" };
 }
 
-// Билдер орудия техники. o: {r,cls,type,rng,rof,dmg,pen,clip,rld,props,note,wt}
+// Билдер орудия техники. o: {r,cls,type,rng,rof,dmg,pen,clip,rld,props,note,wt,bl,book,source,desc,mount}
 function VW(folder, name, o) {
   const { weaponProps, notes } = parseProps(o.props || "");
   const clip = clipParse(o.clip);
@@ -106,6 +259,7 @@ function VW(folder, name, o) {
       ...rofParse(o.rof || ""),
       damage:      dmgFormula(o.dmg || ""),
       damageType:  dtParse(o.dmg || ""),
+      damageSubtype: dSubParse(o.dmg || ""),
       penetration: o.pen ?? 0,
       magazineCur: clip.mag, magazineMax: clip.mag,
       reload:      o.rld || "",
@@ -113,10 +267,11 @@ function VW(folder, name, o) {
       availability: o.r ?? 0,
       weight:      o.wt ?? 0,
       ...(o.book ? { book: o.book } : {}),
+      ...(o.source ? { source: o.source } : {}),
       ...(o.desc ? { description: o.desc } : {}),
       special:     notes.join(". "),
       weaponProps,
-      attackBonus: 0, balance: 0,
+      attackBonus: 0, balance: o.bl ?? 0,
       vehicleMount: { isMounted: true, mount: o.mount || "turret", reloads: 10 }
     }
   };
@@ -130,6 +285,8 @@ const DREAD  = ["Дредноуты"];
 const CHAOS  = ["Хаос"];
 const AIR    = ["Зенитное и авиация"];
 const ARTY   = ["Артиллерия"];
+
+const AEL_SOURCE = "Книга Техники Аэльдари";
 
 const _VEHICLE_WEAPONS = [
   // ─────────────── Стаб / авто ───────────────
@@ -251,8 +408,7 @@ const _VEHICLE_WEAPONS = [
   VW(ARTY, "Stormshard Mortar / Мортира Осколочный Шторм", { r:2, type:"solid", rng:1500, rof:"S/2/–", dmg:"2d10+4 X(Fr)", pen:2, clip:40, rld:"4", props:"Arcing, Blast (10), Quad" }),
   VW(ARTY, "Manticore Launcher / Пусковая Установка Мантикора", { r:3, type:"launcher", rng:4000, rof:"S/2/4", dmg:"", pen:0, clip:4, rld:"4×4", props:"", note:"Ракеты Мантикоры (5 т каждая), перезарядка только с машины снабжения. Профиль по типу ракеты." }),
 
-  // ═══════════════ БАТЧ 3: танковые варианты / ракетные / Хаос ═══════════════
-  // ── Танковые пушки (варианты Леман Русс и т.п.) ──
+  // ═══════════════ Танковые варианты / ракетные / Хаос ═══════════════
   VW(COMMON, "Eradicator Nova Cannon / Нова-Пушка Искоренитель", { r:3, type:"solid", rng:150, rof:"S/–/–", dmg:"2d10+6 X(Fr)", pen:4, clip:"1/32", rld:"2", props:"Blast (8), Flush, Rad (1d10), Tearing" }),
   VW(COMMON, "Plasma Destroyer / Плазменный Разрушитель", { r:4, type:"plasma", rng:180, rof:"S/3/–", dmg:"2d10+15 E", pen:10, clip:6, rld:"3", props:"Overheats, Blast (5), Maximal", note:"Трейт Volatile." }),
   VW(COMMON, "Vengeance Launcher / Ракетная Установка Отмщение", { r:3, type:"launcher", rng:300, rof:"S/2/4", dmg:"2d10+6 X(Fr)", pen:6, clip:20, rld:"–", props:"Blast (10), Tearing, Reliable" }),
@@ -291,42 +447,177 @@ const _VEHICLE_WEAPONS = [
   VW(CHAOS, "Magma Cutters / Магма-Резаки", { r:2, cls:"melee", type:"melta", rng:0, rof:"–/–/–", dmg:"2d10+13 E", pen:30, clip:0, rld:"–", props:"Contained, Imprecise, Multi-strike (2), Power Field", note:"Досягаемость 0–3. Против иммунных к Melta Pen→15. Прорезает дверь в стене/переборке за полудействие." }),
   VW(CHAOS, "Talons / Когти (Адский Змий)", { r:2, cls:"melee", type:"power", rng:0, rof:"–/–/–", dmg:"2d10+20 E", pen:6, clip:0, rld:"–", props:"Power Field", note:"Когти, досягаемость 0–3." }),
 
-  // ═══════════════════════════ ДРУКХАРИ (техника) ═══════════════════════════
+  // ═══════════════════════════ ДРУКХАРИ (сверенные с Книгой Техники Аэльдари) ═══════════════════════════
   // ── Осколочное (Toxic) ──
-  VW(DRU, "Splinter Pod / Ядострел", { r:-2, type:"splinter", rng:200, rof:"S/3/5", dmg:"1d10+4 R", pen:4, clip:240, rld:"1", props:"Twin-Linked, Toxic (4)" }),
-  VW(DRU, "Splinter Rifle / Осколочная Винтовка (техн.)", { r:0, type:"splinter", rng:200, rof:"S/3/5", dmg:"1d10+2 R", pen:4, clip:120, rld:"½", props:"Toxic (4)" }),
-  VW(DRU, "Twin Splinter Rifle / Сдвоенная Осколочная Винтовка", { r:1, type:"splinter", rng:200, rof:"S/3/5", dmg:"1d10+2 R", pen:4, clip:120, rld:"1", props:"Twin-Linked, Toxic (4)" }),
-  VW(DRU, "Splinter Cannon / Осколочная Пушка (техн.)", { r:2, type:"splinter", rng:100, rof:"S/3/5", dmg:"1d10+3 R", pen:4, clip:120, rld:"½", props:"Storm (3), Toxic (4), Very Reliable" }),
-  VW(DRU, "Shredder / Шреддер (техн.)", { r:2, type:"monofilament", rng:70, rof:"S/–/–", dmg:"1d10+8 R", pen:4, clip:5, rld:"2", props:"Blast (2), Eldar Razor Sharp, Imprecise, Monofilament (4), Tearing, Spray", note:"Провал Monofilament → +1 к свойству. Смертельный урон → паралич 12−T.b ч." }),
+  VW(DRU, "Splinter Pod / Ядострел", {
+    r:-1, type:"splinter", rng:150, rof:"S/3/5", dmg:"1d10+2 R", pen:2, clip:240, rld:"1",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Hefty (R), Inaccurate, Reliable, Storm (3), Toxic (2), Twin-Linked",
+    desc:"Осколочная капсула (Ядострел) скайборда «Геллион» (Книга Техники Аэльдари)."
+  }),
+  VW(DRU, "Splinter Rifle / Осколочная Винтовка (техн.)", {
+    r:0, type:"splinter", rng:200, rof:"S/3/5", dmg:"1d10+2 R", pen:2, clip:120, rld:"½",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Inaccurate, Reliable, Storm (3), Toxic (2)",
+    note:"На турели «Яда» также встречается прицельный вариант без Inaccurate/Storm (Reliable, Toxic (2)).",
+    desc:"Бортовая Осколочная Винтовка техники Друкхари (Книга Техники Аэльдари)."
+  }),
+  VW(DRU, "Twin Splinter Rifle / Сдвоенная Осколочная Винтовка", {
+    r:0, type:"splinter", rng:200, rof:"S/3/5", dmg:"1d10+2 R", pen:2, clip:120, rld:"½",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Inaccurate, Reliable, Storm (3), Toxic (2), Twin-Linked",
+    desc:"Сдвоенная бортовая Осколочная Винтовка «Яда» и авиации Друкхари (Книга Техники Аэльдари)."
+  }),
+  VW(DRU, "Splinter Cannon / Осколочная Пушка (техн.)", {
+    r:2, type:"splinter", rng:300, rof:"S/3/6", dmg:"1d10+4 R", pen:2, clip:120, rld:"½",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Inaccurate, Reliable, Storm (5), Toxic (2), Very Reliable",
+    desc:"Бортовая скорострельная Осколочная Пушка техники Друкхари (Книга Техники Аэльдари)."
+  }),
+  VW(DRU, "Shredder / Шреддер (техн.)", {
+    r:2, type:"monofilament", rng:140, rof:"S/–/–", dmg:"1d10+8 R", pen:4, clip:5, rld:"2",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Eldar Razor Sharp, Imprecise, Monofilament (4), Tearing, Spray",
+    note:"В начале хода за Свободное действие может заменить Spray на Arcing и Blast (2). Физическое избегание против Шреддера получает штраф −10. Если урон должен вызвать потерю конечностей или смерть, вместо этого жертва парализуется на 12−T.b часов (мин. 1).",
+    desc:"Бортовой мономолекулярный Шреддер техники Друкхари (Книга Техники Аэльдари)."
+  }),
   // ── Тёмносветовое (Lance) ──
-  VW(DRU, "Blaster / Бластер (техн.)", { r:2, type:"darklight", rng:40, rof:"S/–/–", dmg:"2d10+12 X", pen:4, clip:32, rld:"2", props:"Extreme (8), Felling (4), Lance, Proven (4)" }),
-  VW(DRU, "Dark Lance / Тёмное Копьё (техн.)", { r:4, type:"darklight", rng:120, rof:"S/–/–", dmg:"3d10+16 X", pen:6, clip:32, rld:"4", props:"Extreme (7), Felling (6), Lance, Proven (4)", note:"По Size ≤1: T−30 или ×2 урон (▲). Size 0 — не остаётся следа. В Рейдере/Опустошителе — R1 (интегрировано)." }),
-  VW(DRU, "Heat Lance / Тепловое Копьё (техн.)", { r:5, type:"darklight", rng:60, rof:"S/–/–", dmg:"5d10+20 X", pen:15, clip:32, rld:"4", props:"Deflagrate (12), Extreme (6), Felling (6), Melta, Lance, Proven (5)", note:"По Size ≤2: T−50 или ×2 урон. Size ≤1 непогл. → крит E 6." }),
-  // ── Дезинтеграторы (плазма Друкхари) ──
-  VW(DRU, "Disintegrator Cannon / Дезинтегратор", { r:4, type:"plasma", rng:150, rof:"–/5/8", dmg:"1d10+16 E", pen:11, clip:60, rld:"5", props:"Blast (6), Maximal, Reliable", note:"Погибший испаряется на атомы. В Рейдере/Опустошителе — R1 (интегрировано)." }),
-  VW(DRU, "Pulse Disintegrators / Импульсные Дезинтеграторы", { r:4, type:"plasma", rng:300, rof:"–/–/10", dmg:"2d10+12 E", pen:12, clip:"∞", rld:"–", props:"Storm (3)" }),
+  VW(DRU, "Blaster / Бластер (техн.)", {
+    r:2, type:"darklight", rng:80, rof:"S/–/–", dmg:"2d10+12 X", pen:10, clip:32, rld:"2",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Extreme (8), Felling (4), Lance, Proven (4)",
+    desc:"Бортовой тёмносветовый Бластер лёгкой техники Друкхари (Книга Техники Аэльдари)."
+  }),
+  VW(DRU, "Dark Lance / Тёмное Копьё (техн.)", {
+    r:3, type:"darklight", rng:240, rof:"S/–/–", dmg:"2d10+16 X", pen:10, clip:32, rld:"2",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Extreme (7), Felling (6), Lance, Proven (4)",
+    note:"На Рейдере интегрированное орудие считается R1 (при демонтаже получает Surge (15), Recharge, Very Unreliable).",
+    desc:"Тяжёлое тёмносветовое Тёмное Копьё техники и авиации Друкхари (Книга Техники Аэльдари)."
+  }),
+  VW(DRU, "Heat Lance / Тепловое Копьё (техн.)", {
+    r:4, type:"darklight", rng:120, rof:"S/–/–", dmg:"3d10+20 X", pen:10, clip:32, rld:"4",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Deflagrate (12), Extreme (6), Felling (6), Melta, Lance, Proven (5)",
+    note:"Если цель погибла от выстрела, Deflagrate получает +AP в точке попадания. Если цель Size 0 или меньше погибает от этого оружия, от неё не остаётся и следа.",
+    desc:"Термальное тёмносветовое Тепловое Копьё техники Друкхари (Книга Техники Аэльдари)."
+  }),
+  // ── Дезинтеграторы (плазма Друкхари, канонические — без дубликатов) ──
+  VW(DRU, "Disintegrator Cannon / Дезинтегратор", {
+    r:3, type:"plasma", rng:500, rof:"–/5/8", dmg:"2d10+16 E", pen:12, clip:60, rld:"5",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Blast (6), Reliable",
+    note:"Работает по правилам эльдарского плазменного оружия; погибший испаряется на атомы. На корсарской Гадюке «Звёздный Клык» боезапас ∞. На Рейдере интегрированное орудие — R1.",
+    desc:"Скорострельная плазменная пушка-дезинтегратор техники Друкхари и корсаров (Книга Техники Аэльдари)."
+  }),
+  VW(DRU, "Pulse Disintegrators / Импульсные Дезинтеграторы", {
+    r:4, type:"plasma", rng:300, rof:"–/5/8", dmg:"2d10+16 E", pen:12, clip:"∞", rld:"–",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Blast (6), Reliable, Storm (3)",
+    desc:"Главное импульсно-плазменное орудие тяжёлого скиммера Друкхари «Танталус» (Книга Техники Аэльдари)."
+  }),
   // ── Гранатомёты ──
-  VW(DRU, "Horrorfex / Хоррорфекс (техн.)", { r:4, type:"launcher", rng:300, rof:"S/–/–", dmg:"", pen:0, clip:1, rld:"1", props:"Imprecise", note:"Ускоренные гранаты: +2d10+14 I(Cr), Pen 0, Primitive к взрыву." }),
+  VW(DRU, "Horrorfex / Хоррорфекс (техн.)", {
+    r:3, type:"launcher", rng:600, rof:"S/–/–", dmg:"", pen:0, clip:12, rld:"2",
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Arcing, Imprecise",
+    note:"Стреляет гранатами. На Короткой дистанции ускоренная граната перед взрывом наносит 1d10+12 I(Cr), Pen 0, Primitive; в Упор — 2d10+12 I(Cr), Pen 0, Primitive. Вместо гранаты можно заряжать металлические болванки или шрапнель (на усмотрение ГМа).",
+    desc:"Ускоряющий бортовой гранатомёт техники Друкхари (Книга Техники Аэльдари)."
+  }),
   // ── Рукопашное (лезвия/косы) ──
-  VW(DRU, "Blades / Лезвия", { r:0, cls:"melee", type:"primitive", rng:0, rof:"–/–/–", dmg:"1d10+7 R", pen:6, clip:0, rld:"–", props:"", note:"Досягаемость 0–2. При Налёте бьёт по цели в радиусе; доп. попадание при Таране. На Рейдере/Опустошителе — 2d10+7." }),
-  VW(DRU, "Hellion Wings / Крылья Геллиона", { r:0, cls:"melee", type:"primitive", rng:0, rof:"–/–/–", dmg:"1d10+8 R", pen:4, clip:0, rld:"–", props:"", note:"Досягаемость 0–2. Крылья скайборда." }),
-  VW(DRU, "Grav-Talon / Грав-Коготь", { r:2, cls:"melee", type:"primitive", rng:0, rof:"–/–/–", dmg:"1d10+15 R", pen:7, clip:0, rld:"–", props:"Reinforced", note:"Досягаемость 0–6. Притягивает цель ≤450 кг / Size 1 (S+10) и прижимает к лезвию." }),
-  VW(DRU, "Scythevane / Огромные Косы", { r:3, cls:"melee", type:"power", rng:0, rof:"–/–/–", dmg:"3d10+10 R", pen:9, clip:0, rld:"–", props:"Power Field, Reinforced", note:"Досягаемость 0–3. За каждые 5 м Налёта +4 Dmg/+3 Pen; после 15 м — Melta против техники." }),
-  VW(DRU, "Scythes / Косы", { r:1, cls:"melee", type:"primitive", rng:0, rof:"–/–/–", dmg:"1d10+15 R", pen:0, clip:0, rld:"–", props:"Reinforced", note:"Досягаемость 0–6. При Налёте бьёт по цели в радиусе." })
+  VW(DRU, "Blades / Лезвия", {
+    r:0, cls:"melee", type:"primitive", rng:2, rof:"–/–/–", dmg:"1d10+7 R", pen:6, clip:0, rld:"–",
+    book:"aeldari-tech", source:"DoomBC Machines",
+    props:"", note:"Досягаемость 0–2. При Налёте бьёт по цели в радиусе; доп. попадание при Таране. На Рейдере/Опустошителе — 2d10+7.",
+    desc:"Бортовые лезвия скиммеров Друкхари для налётов и тарана."
+  }),
+  VW(DRU, "Hellion Wings / Крылья Геллиона", {
+    r:0, cls:"melee", type:"primitive", rng:2, rof:"–/–/–", dmg:"1d10+8 R", pen:4, clip:0, rld:"–",
+    book:"aeldari-tech", source:"DoomBC Machines",
+    props:"", note:"Досягаемость 0–2. Лезвия скайборда «Геллион».",
+    desc:"Зазубренные лезвия-крылья скайборда Геллионов."
+  }),
+  VW(DRU, "Grav-Talon / Грав-Коготь", {
+    r:2, cls:"melee", type:"primitive", rng:6, rof:"–/–/–", dmg:"1d10+15 R", pen:7, clip:0, rld:"–",
+    book:"aeldari-tech", source:"DoomBC Machines",
+    props:"Reinforced", note:"Досягаемость 0–6. Притягивает цель ≤450 кг / Size 1 (S+10) и прижимает к лезвию.",
+    desc:"Гравитационный коготь-захват джетбайка Друкхари."
+  }),
+  VW(DRU, "Scythevane / Огромные Косы", {
+    r:4, cls:"melee", type:"power", rng:3, rof:"–/–/–", dmg:"3d10+10 R", pen:14, clip:0, rld:"–", bl:-2,
+    book:"aeldari-tech", source:AEL_SOURCE,
+    props:"Extreme (9), Power Field, Proven (5), Reinforced",
+    note:"Досягаемость 0–3. Заменяет собой профиль при Таране, получая его бонусы. За каждые 5 м, пролетенных во время Тарана, получает +1 к Dmg и +2 к Pen. Вызывает Кровотечение при нанесении непоглощённого урона.",
+    desc:"Энергетические таранные косы корпуса «Танталуса» (Книга Техники Аэльдари)."
+  }),
+  VW(DRU, "Scythes / Косы", {
+    r:1, cls:"melee", type:"primitive", rng:6, rof:"–/–/–", dmg:"1d10+15 R", pen:0, clip:0, rld:"–",
+    book:"aeldari-tech", source:"DoomBC Machines",
+    props:"Reinforced", note:"Досягаемость 0–6. При Налёте бьёт по цели в радиусе.",
+    desc:"Бортовые косы скиммеров Друкхари."
+  })
 ];
 
-// Орудия машин из docx «Книги Аэльдари: Техника», которых не было в каталоге (aeldari-vehicles-ext.mjs).
-// Режимы огня (Сфокусированный/Рассеянный луч и т.п.) — памяткой в special.
-for (const w of AEL_VWEAPONS_RAW) {
-  const modes = (w.modes || []).map(m => `${m.label || "Режим"}: ${m.rng} · ${m.rof} · ${m.dmg} · Pen ${m.pen}${m.props ? " · " + m.props : ""}`);
-  const note = [w.mode0 ? `Основной профиль — ${w.mode0}` : "", ...modes, w.melee && w.form ? `Тип: ${w.form}, досягаемость ${w.reach}` : "", w.note]
-    .filter(Boolean).join(". ");
-  _VEHICLE_WEAPONS.push(VW(["Аэльдари"], w.name, {
-    r: w.r, cls: w.melee ? "melee" : "heavy", type: w.melee ? "exotic" : w.type,
-    rng: w.melee ? (parseInt(String(w.reach).match(/\d+(?=\D*$)/)?.[0]) || 0) : w.rng,
-    rof: w.rof, dmg: w.dmg, pen: parseInt(w.pen) || 0, clip: w.clip, rld: w.rld, props: w.props,
-    note, mount: "fixed"
-  }));
+// Добавляем все орудия из «Книги Техники Аэльдари» (aeldari-vehicles-book.mjs)
+const _baseNames = new Set(_VEHICLE_WEAPONS.map(w => w.name));
+const _aeldariAuthoritative = new Map();
+
+for (const w of _VEHICLE_WEAPONS) {
+  if (w.system?.book === "aeldari-tech") _aeldariAuthoritative.set(w.name, w);
 }
 
-export const VEHICLE_WEAPONS = applyCatalogOverlay(_VEHICLE_WEAPONS, { pack: "vehicle-weapons" });
+for (const w of AELDARI_BOOK_WEAPONS) {
+  if (_baseNames.has(w.name)) continue;
+  const built = VW(w.folder || ["Аэльдари"], w.name, {
+    r: w.r,
+    cls: w.cls || "heavy",
+    type: w.type || "exotic",
+    rng: w.rng ?? 0,
+    rof: w.rof || "",
+    dmg: w.dmg || "",
+    pen: w.pen ?? 0,
+    clip: w.clip ?? "",
+    rld: w.rld || "",
+    bl: w.bl ?? 0,
+    props: w.props || "",
+    note: w.note || "",
+    desc: w.desc || `Бортовое вооружение техники (${AEL_SOURCE}).`,
+    book: "aeldari-tech",
+    source: AEL_SOURCE,
+    mount: w.mount || "fixed"
+  });
+  _VEHICLE_WEAPONS.push(built);
+  _baseNames.add(w.name);
+  _aeldariAuthoritative.set(w.name, built);
+}
+
+// Прогоняем оверлей каталога (получаем book/descriptions имперских орудий и NEW_ITEMS["vehicle-weapons"]),
+// после чего восстанавливаем чистые сверенные профили и описания для орудий «Книги Техники Аэльдари»,
+// чтобы устаревшие патчи не возвращали старые характеристики и утекший текст «Особых Правил».
+const _overlaid = applyCatalogOverlay(_VEHICLE_WEAPONS, { pack: "vehicle-weapons" });
+
+const _DEDUP_REMOVED = new Set([
+  "Disintegration Cannon / Дезинтегратор",
+  "Pulse-Disintegration / Импульсный Дезинтегратор"
+]);
+
+export const VEHICLE_WEAPONS = [
+  ..._overlaid
+    .filter(w => !_DEDUP_REMOVED.has(w?.name))
+    .map(w => {
+      const auth = _aeldariAuthoritative.get(w?.name);
+      if (!auth) return w;
+      return {
+        ...w,
+        folder: auth.folder,
+        system: {
+          ...w.system,
+          ...auth.system,
+          weaponProps: auth.system.weaponProps.map(p => ({ ...p })),
+          rangeBands: Array.isArray(w.system?.rangeBands) ? w.system.rangeBands : [],
+          vehicleMount: { ...(w.system?.vehicleMount || {}), ...(auth.system.vehicleMount || {}) }
+        }
+      };
+    }),
+  ...HR_DAEMON_SHELL_WEAPONS
+];

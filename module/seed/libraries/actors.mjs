@@ -2,8 +2,8 @@
 import { registerSeeder, seedMode } from "../runner.mjs";
 import {
   CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, seedLog,
-  _diffSystemFields, _diffEffects, _withSlug, _matchesWantPath, _unlockPack,
-  _batchCreate, _batchUpdate
+  _diffSystemFields, _diffEffects, _withSlug, _matchesWantPath,
+  _ensureWeaponFolder, _unlockPack, _batchCreate, _batchUpdate
 } from "./common.mjs";
 
 export function registerActorSeeders() {
@@ -12,24 +12,52 @@ export function registerActorSeeders() {
   // (VEHICLE_WEAPONS/VEHICLE_TRAITS) по EN-подстроке — детерминированно, без
   // зависимости от порядка наполнения паков. Места (stations) создаются из crew,
   // орудия привязываются к первому месту своей роли.
-  registerSeeder("vehicles", ["vehicle-library.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs", "aeldari-vehicles-ext.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("vehicles", [
+    "vehicle-library.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs",
+    "vehicle-equipment.mjs", "aeldari-vehicles-ext.mjs",
+    "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs",
+    ...CATALOG_WATCH_FILES
+  ], async () => {
     const { VEHICLE_LIBRARY } = await import("../../constants/vehicle-library.mjs");
     const { VEHICLE_TRAITS } = await import("../../constants/vehicle-traits.mjs");
     const { VEHICLE_WEAPONS } = await import("../../constants/vehicle-weapons-library.mjs");
+    const { VEHICLE_EQUIPMENT } = await import("../../constants/vehicle-equipment.mjs");
     if (!game.user.isGM) return;
     const pack = game.packs.get("warhammer-dbc.vehicles");
     if (!pack) { console.warn("Warhammer DBC | Компендиум 'vehicles' не найден."); return; }
 
-    const lc = (s) => (s || "").toLowerCase();
-    // Резолв данных предмета по EN-подстроке имени «EN / RU».
-    const resolveWeapon = (token) => {
-      const t = lc(token);
-      return VEHICLE_WEAPONS.find(w => lc(w.name) === t)
-          || VEHICLE_WEAPONS.find(w => lc(w.name).includes(t));
+    const normTok = (s) => String(s || "")
+      .replace(/[’‘`]/g, "'")
+      .replace(/[–—−]/g, "-")
+      .replace(/ё/gi, "е")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+    const nameHalves = (name) => String(name || "").split("/").map(normTok).filter(Boolean);
+    const matchByToken = (list, token) => {
+      const t = normTok(token);
+      if (!t) return null;
+      return list.find(x => normTok(x.name) === t)
+          || list.find(x => nameHalves(x.name).includes(t))
+          || list.find(x => normTok(x.name).includes(t))
+          || null;
     };
-    const resolveTrait = (token) => {
-      const t = lc(token);
-      return VEHICLE_TRAITS.find(w => lc(w.name).includes(t));
+    // Резолв данных предмета по нормализованному EN/RU имени.
+    const resolveWeapon = (token) => matchByToken(VEHICLE_WEAPONS, token);
+    const resolveTrait  = (token) => matchByToken(VEHICLE_TRAITS, token);
+    let _vePackDocs = null;
+    const resolveGear = async (token) => {
+      const fromLib = matchByToken(VEHICLE_EQUIPMENT, token);
+      if (fromLib) return foundry.utils.deepClone(fromLib);
+      if (_vePackDocs === null) {
+        const vePack = game.packs.get("warhammer-dbc.vehicle-equipment");
+        _vePackDocs = vePack ? await vePack.getDocuments() : [];
+      }
+      const fromPack = matchByToken(_vePackDocs, token);
+      if (!fromPack) return null;
+      const o = fromPack.toObject();
+      delete o._id; delete o.folder; delete o.ownership;
+      return o;
     };
 
     // Один разъём = ОДНО орудие (стандартное, `w`) + список вариантов для свапа
@@ -59,19 +87,21 @@ export function registerActorSeeders() {
       return items;
     };
 
-    // Черты машины (копии из библиотеки или заглушки; рейтинг X — дефлектор и т.п.).
+    // Черты машины (копии из библиотеки или заглушки; рейтинг X и строковый ratingLabel).
     const buildTraits = (v) => {
       const items = [];
       for (const traitSpec of (v._traits || [])) {
         const isObj  = typeof traitSpec !== "string";
         const tk     = isObj ? traitSpec.name : traitSpec;
-        const r1 = isObj ? traitSpec.rating  : null;
-        const r2 = isObj ? traitSpec.rating2 : null;
-        const r3 = isObj ? traitSpec.rating3 : null;
+        const r1     = isObj ? traitSpec.rating  : null;
+        const r2     = isObj ? traitSpec.rating2 : null;
+        const r3     = isObj ? traitSpec.rating3 : null;
+        const rLabel = isObj ? (traitSpec.ratingLabel ?? "") : "";
         const applyRatings = (sys) => {
           if (r1 != null) { sys.hasRating  = true; sys.rating  = r1; }
           if (r2 != null) { sys.hasRating2 = true; sys.rating2 = r2; }
           if (r3 != null) { sys.hasRating3 = true; sys.rating3 = r3; }
+          if (rLabel)     { sys.hasRating  = true; sys.ratingLabel = String(rLabel); }
           return sys;
         };
         const src = resolveTrait(tk);
@@ -84,6 +114,26 @@ export function registerActorSeeders() {
           items.push({ name: tk, type: "vehicleTrait", img: "systems/warhammer-dbc/assets/actor-icons/vehicle.svg",
                        system: applyRatings({}) });
         }
+      }
+      return items;
+    };
+
+    // Штатное оснащение машины (`_gear`: Шипы, Вокс Кастер, Медные Руны Кхорна и др.).
+    const buildGear = async (v) => {
+      const items = [];
+      for (const gearSpec of (v._gear || [])) {
+        const isObj = typeof gearSpec !== "string";
+        const tk = isObj ? gearSpec.name : gearSpec;
+        const obj = await resolveGear(tk);
+        if (!obj) {
+          console.warn(`Warhammer DBC | Техника «${v.name}»: оснащение '${tk}' не найдено — пропущено.`);
+          continue;
+        }
+        delete obj.folder;
+        obj.system = obj.system || {};
+        if (isObj && gearSpec.active !== undefined) obj.system.active = Boolean(gearSpec.active);
+        else if (obj.system.active === undefined) obj.system.active = true;
+        items.push(obj);
       }
       return items;
     };
@@ -105,41 +155,44 @@ export function registerActorSeeders() {
     const VEH_STAT_KEYS = [
       "vehicleClass", "vehicleType", "origin", "manoeuvrability", "operate",
       "size", "chassis", "armour", "ammoReloads", "availability",
-      "notes", "gmNotes", "openTopped", "traits", "book", "source"
+      "notes", "gmNotes", "openTopped", "traits",
+      "book", "source", "houserule", "faction", "subfaction", "dimensions",
+      "lore", "factionRules", "specialRules", "options", "variants",
+      "availableEquipment", "daemonShell"
     ];
     const VEH_EMB_WEAPON_KEYS = WEAPON_SYNC_KEYS.filter(k => k !== "book" && k !== "source")
       .concat(["attackBonus", "book", "source"]);
     const VEH_EMB_TRAIT_KEYS = [
-      "description", "notes", "benefit", "hasRating", "rating",
-      "hasRating2", "rating2", "hasRating3", "rating3"
+      "description", "notes", "benefit", "hasRating", "rating", "ratingLabel",
+      "hasRating2", "rating2", "hasRating3", "rating3", "book", "source"
+    ];
+    const VEH_EMB_GEAR_KEYS = [
+      "availability", "description", "notes", "book", "source",
+      "houserule", "category", "compatible"
     ];
 
     try {
+      const folderCache = {};
       if (!seedMode.sync) {
         const index = await pack.getIndex();
         const existing = new Set(index.map(e => e.name));
         const missing = VEHICLE_LIBRARY.filter(v => !existing.has(v.name));
         if (!missing.length) return;
         await _unlockPack(pack);
-        const folders = pack.folders?.contents ?? [];
-        const idByName = {};
-        for (const f of folders) if (!f.folder) idByName[f.name] = f.id;
-        for (const fn of [...new Set(missing.map(v => v.folder).filter(Boolean))]) {
-          if (idByName[fn]) continue;
-          const [cf] = await Folder.createDocuments([{ name: fn, type: "Actor", sorting: "m" }], { pack: pack.collection });
-          idByName[fn] = cf.id;
-        }
-        const toAdd = missing.map(v => {
+        const toAdd = [];
+        for (const v of missing) {
+          const folderId = v.folder ? await _ensureWeaponFolder(pack, v.folder, folderCache) : null;
           const { stations, firstByRole } = buildStations(v);
-          const items = [...buildSlotWeapons(v, firstByRole), ...buildTraits(v)];
-          return {
+          const gearItems = await buildGear(v);
+          const items = [...buildSlotWeapons(v, firstByRole), ...buildTraits(v), ...gearItems];
+          toAdd.push({
             name: v.name, type: "vehicle",
             img: "systems/warhammer-dbc/assets/actor-icons/vehicle.svg",
-            folder: idByName[v.folder] ?? null,
+            folder: folderId,
             system: { ...v.system, stations },
             items
-          };
-        });
+          });
+        }
         await _batchCreate(Actor, toAdd, pack, 20);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Техника: добавлено ${toAdd.length}.`);
@@ -148,15 +201,6 @@ export function registerActorSeeders() {
       }
 
       await _unlockPack(pack);
-      const folders = pack.folders?.contents ?? [];
-      const idByName = {};
-      for (const f of folders) if (!f.folder) idByName[f.name] = f.id;
-      for (const fn of [...new Set(VEHICLE_LIBRARY.map(v => v.folder).filter(Boolean))]) {
-        if (idByName[fn]) continue;
-        const [cf] = await Folder.createDocuments([{ name: fn, type: "Actor", sorting: "m" }], { pack: pack.collection });
-        idByName[fn] = cf.id;
-      }
-
       const docs      = await pack.getDocuments();
       const byName    = new Map(docs.map(d => [d.name, d]));
       const vwByName  = new Map(VEHICLE_WEAPONS.map(w => [w.name, w]));
@@ -170,8 +214,8 @@ export function registerActorSeeders() {
         if (actor) {
           let changed = false;
           const actorUpd = {};
-          if (v.folder && !_matchesWantPath(pack, actor, [v.folder])) {
-            const wantFolder = idByName[v.folder] ?? null;
+          if (v.folder && !_matchesWantPath(pack, actor, v.folder)) {
+            const wantFolder = await _ensureWeaponFolder(pack, v.folder, folderCache);
             if ((actor.folder?.id ?? null) !== wantFolder) actorUpd.folder = wantFolder;
           }
           const curSys = actor.system || {}, wantSys = v.system || {};
@@ -189,6 +233,9 @@ export function registerActorSeeders() {
             }
           }
           if (wantSys.dreadnought) {
+            if (wantSys.dreadnought.enabled !== undefined && Boolean(curSys.dreadnought?.enabled) !== Boolean(wantSys.dreadnought.enabled)) {
+              actorUpd["system.dreadnought.enabled"] = Boolean(wantSys.dreadnought.enabled);
+            }
             if (wantSys.dreadnought.sanityMax !== undefined && curSys.dreadnought?.sanityMax !== wantSys.dreadnought.sanityMax) {
               actorUpd["system.dreadnought.sanityMax"] = wantSys.dreadnought.sanityMax;
             }
@@ -246,17 +293,36 @@ export function registerActorSeeders() {
           if (addTraits.length) { await actor.createEmbeddedDocuments("Item", addTraits); changed = true; }
           if (updTraits.length) { await actor.updateEmbeddedDocuments("Item", updTraits); changed = true; }
 
+          const wantGear = await buildGear(v);
+          if (wantGear.length) {
+            const curGear = actor.items.filter(i => i.type === "vehicleGear");
+            const curGearByName = new Map(curGear.map(g => [g.name, g]));
+            const addGear = [], updGear = [];
+            for (const wg of wantGear) {
+              const exG = curGearByName.get(wg.name);
+              if (!exG) { addGear.push(wg); continue; }
+              const u = { _id: exG.id };
+              _diffSystemFields(exG.system, wg.system, VEH_EMB_GEAR_KEYS, u);
+              if (_diffEffects(exG.system?.effects, wg.system?.effects)) u["system.effects"] = wg.system.effects;
+              if (Object.keys(u).length > 1) updGear.push(u);
+            }
+            if (addGear.length) { await actor.createEmbeddedDocuments("Item", addGear); changed = true; }
+            if (updGear.length) { await actor.updateEmbeddedDocuments("Item", updGear); changed = true; }
+          }
+
           if (changed) migrated++;
           continue;
         }
 
-        // ── Новой машины нет: создаём (места + орудия + черты) ──
+        // ── Новой машины нет: создаём (места + орудия + черты + оснащение) ──
+        const folderId = v.folder ? await _ensureWeaponFolder(pack, v.folder, folderCache) : null;
         const { stations, firstByRole } = buildStations(v);
-        const items = [...buildSlotWeapons(v, firstByRole), ...buildTraits(v)];
+        const gearItems = await buildGear(v);
+        const items = [...buildSlotWeapons(v, firstByRole), ...buildTraits(v), ...gearItems];
         toAdd.push({
           name: v.name, type: "vehicle",
           img: "systems/warhammer-dbc/assets/actor-icons/vehicle.svg",
-          folder: idByName[v.folder] ?? null,
+          folder: folderId,
           system: { ...v.system, stations },
           items
         });

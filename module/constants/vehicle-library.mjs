@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════════
 //  Библиотека Техники (Warhammer DBC) — компендиум-Actor «vehicles».
-//  Статблоки машин из DoomBC_Machines.pdf. Заводится ready-хуком
-//  (см. warhammer-dbc.mjs) неразрушающе по имени.
+//  Статблоки машин из DoomBC_Machines.pdf и «Книги Техники Аэльдари».
+//  Заводится ready-хуком (см. warhammer-dbc.mjs) неразрушающе по имени.
 //
 //  ОРУДИЯ и ЧЕРТЫ резолвятся из компендиумов «vehicle-weapons» и
 //  «vehicle-traits» по имени (гибко, по EN-подстроке) и вкладываются копиями;
@@ -11,19 +11,47 @@
 //  Формат записи оружия: { w:"EN name", role, mount, hArc, vArc, std?, alt? }
 //    alt: [ "EN name", ... ] — альтернативы на том же разъёме (не осн. комплект).
 //  crew: ["driver","gunner",...] или { role, n } для нескольких мест/пассажиров.
-//  Числа — стартовый ориентир для ГМа.
 // ════════════════════════════════════════════════════════════════════════
 
-import { AEL_VEHICLES_RAW } from "./aeldari-vehicles-ext.mjs";
-import { esc } from "../helpers/html.mjs";
+import { AELDARI_BOOK_VEHICLES } from "./aeldari-vehicles-book.mjs";
+import { HR_DAEMON_SHELL_VEHICLES } from "./houserule-daemon-shells.mjs";
 import { applyVehicleCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
-// Строитель записи машины. o: {cls,vtype,r,chassis,man,ap,struct,size,crew,traits,weapons,gear,notes}
+const FOLDER_FACTION = {
+  "Гражданские": "civilian",
+  "Гвардия": "imperial-guard",
+  "Легионы": "astartes",
+  "Хаос": "chaos",
+  "Демонические Машины": "daemon-engine",
+  "Дредноуты": "dreadnought",
+  "Механикус": "mechanicus",
+  "Орудийные Платформы": "emplacements",
+  "Азуриане": "asuryani",
+  "Друкхари": "drukhari",
+  "Арлекины": "harlequins",
+  "Экзодиты": "exodites"
+};
+
+// Строитель записи машины.
 const V = (folder, name, o) => ({
   name, folder,
   system: {
-    vehicleClass: o.cls || "", vehicleType: o.vtype || "other",
-    origin: o.origin || "", commander: "",
+    book: o.book || "machines",
+    source: o.source || "DoomBC Machines",
+    houserule: o.houserule || "",
+    faction: o.faction || FOLDER_FACTION[folder] || "",
+    subfaction: o.subfaction || folder || "",
+    dimensions: o.dimensions || "",
+    lore: o.lore || "",
+    factionRules: o.factionRules || [],
+    specialRules: o.specialRules || [],
+    options: o.options || [],
+    variants: o.variants || [],
+    availableEquipment: o.availableEquipment || [],
+    vehicleClass: o.cls || "",
+    vehicleType: o.vtype || "other",
+    origin: o.origin || "",
+    commander: "",
     manoeuvrability: o.man ?? 0,
     operate: o.operate ?? 0,
     size: o.size ?? 0,
@@ -37,24 +65,25 @@ const V = (folder, name, o) => ({
     structure: { value: o.struct ?? 0, max: o.struct ?? 0, critical: 0 },
     ammoReloads: 10,
     availability: o.r ?? 0,
-    notes: o.notes || "", gmNotes: ""
+    notes: o.notes || "",
+    gmNotes: ""
   },
   // «сырые» описания для сид-хука (резолв в предметы/места):
   _crew: o.crew || [],
   _traits: o.traits || [],
   _weapons: o.weapons || [],
+  _gear: o.gear || [],
   _rarity: o.r ?? 0
 });
 
-const GUARD  = "Гвардия";
-const LEGION = "Легионы";
-const CHAOS  = "Хаос";
-const DAEMON = "Демонические Машины";
-const DREAD  = "Дредноуты";
-const MECH   = "Механикус";
+const GUARD    = "Гвардия";
+const LEGION   = "Легионы";
+const CHAOS    = "Хаос";
+const DAEMON   = "Демонические Машины";
+const DREAD    = "Дредноуты";
+const MECH     = "Механикус";
 const PLATFORM = "Орудийные Платформы";
-const DRU    = "Друкхари";
-const CIV    = "Гражданские";
+const CIV      = "Гражданские";
 
 const _VEHICLE_LIBRARY = [
   // ─────────────── ГРАЖДАНСКИЕ МАШИНЫ (5) ───────────────
@@ -63,35 +92,35 @@ const _VEHICLE_LIBRARY = [
     chassis: { type: "wheeled", spd: 18 }, man: 10, ap: [8, 6, 6], struct: 12, size: 1,
     crew: ["driver", { role: "passenger", n: 3 }],
     traits: ["Enclosed"], weapons: [],
-    notes: "<p><b>Гражданский.</b> Типовой колёсный транспорт миров-ульев и цивилизованных планет.</p>"
+    lore: "Гражданский. Типовой колёсный транспорт миров-ульев и цивилизованных планет."
   }),
   V(CIV, "Тяжёлый грузовик / Cargo Hauler", {
     cls: "Грузовик", vtype: "transport", r: -2,
     chassis: { type: "wheeled", spd: 12 }, man: -10, ap: [12, 10, 8], struct: 24, size: 3,
     crew: ["driver", { role: "passenger", n: 16 }],
     traits: ["Enclosed", "Rugged"], weapons: [],
-    notes: "<p><b>Гражданский.</b> Массивный колёсный или полугусеничный грузовик для перевозки грузов и персонала.</p>"
+    lore: "Гражданский. Массивный колёсный или полугусеничный грузовик для перевозки грузов и персонала."
   }),
   V(CIV, "Гражданский мотоцикл / Civilian Bike", {
     cls: "Мотоцикл", vtype: "transport", r: -2,
     chassis: { type: "wheeled", spd: 25 }, man: 20, ap: [6, 4, 4], struct: 8, size: 0,
     crew: ["driver", { role: "passenger", n: 1 }],
     traits: ["Fast", "Open Topped"], weapons: [],
-    notes: "<p><b>Гражданский.</b> Лёгкий двухколёсный мотоцикл курьеров и уличных банд.</p>"
+    lore: "Гражданский. Лёгкий двухколёсный мотоцикл курьеров и уличных банд."
   }),
   V(CIV, "Гражданский скиммер / Speeder Car", {
     cls: "Скиммер", vtype: "skimmer", r: 1,
     chassis: { type: "skimmer", spd: 24 }, man: 15, ap: [10, 8, 8], struct: 14, size: 1,
     crew: ["pilot", { role: "passenger", n: 3 }],
-    traits: ["Enclosed", "Fast", "Skimmer"], weapons: [],
-    notes: "<p><b>Гражданский.</b> Антигравитационный спидер шпилей знати и магистратов.</p>"
+    traits: ["Enclosed", "Fast"], weapons: [],
+    lore: "Гражданский. Антигравитационный спидер шпилей знати и магистратов."
   }),
   V(CIV, "Планетарный чёлн / Lighter Shuttle", {
     cls: "Чёлн", vtype: "aircraft", r: 1,
     chassis: { type: "plane", spd: 40 }, man: 0, ap: [18, 16, 14], struct: 32, size: 4,
     crew: ["pilot", "copilot", { role: "passenger", n: 24 }],
-    traits: ["Enclosed", "Sealed", "Spacecraft"], weapons: [],
-    notes: "<p><b>Гражданский.</b> Орбитально-атмосферный грузопассажирский челнок.</p>"
+    traits: ["Enclosed", "Sealed", "Voidcraft"], weapons: [],
+    lore: "Гражданский. Орбитально-атмосферный грузопассажирский челнок."
   }),
 
   // ─────────────── ГВАРДИЯ: авиация и сверхтяжёлые ───────────────
@@ -99,12 +128,12 @@ const _VEHICLE_LIBRARY = [
     cls: "Валькирия", vtype: "aircraft", r: 3,
     chassis: { type: "plane", spd: 55 }, man: 15, ap: [30, 26, 22], struct: 45, size: 4,
     crew: ["pilot", "gunner", { role: "passenger", n: 12 }],
-    traits: ["Enclosed", "Hoverer", "Sealed"],
+    traits: ["Enclosed", "VTOL", "Sealed"],
     weapons: [
       { w: "Multilaser", role: "pilot", mount: "hull", hArc: "Лоб", vArc: "—", std: true, alt: ["Lascannon"] },
       { w: "Heavy Bolter", role: "gunner", mount: "sponson", hArc: "Борта ×2", vArc: "—", std: true }
     ],
-    notes: "<p><b>Аэронавтика / Гвардия.</b> Штурмовой десантный транспорт вертикального взлёта; несет 12 бойцов, грави-сброс и 2 ракетных блока.</p>"
+    lore: "Аэронавтика / Гвардия. Штурмовой десантный транспорт вертикального взлёта; несет 12 бойцов, грави-сброс и 2 ракетных блока."
   }),
   V(GUARD, "Бомбардировщик «Мародёр» / Marauder", {
     cls: "Мародёр", vtype: "aircraft", r: 4,
@@ -115,7 +144,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Twin Lascannon", role: "pilot", mount: "hull", hArc: "Лоб", vArc: "—", std: true },
       { w: "Twin Heavy Bolter", role: "gunner", mount: "turret", hArc: "360°", vArc: "—", std: true }
     ],
-    notes: "<p><b>Аэронавтика.</b> Тяжёлый стратегический бомбардировщик Имперского Флота; бомбоотсек на 12 тяжёлых авиабомб.</p>"
+    lore: "Аэронавтика. Тяжёлый стратегический бомбардировщик Имперского Флота; бомбоотсек на 12 тяжёлых авиабомб."
   }),
   V(GUARD, "Сверхтяжёлый танк «Бейнблейд» / Baneblade", {
     cls: "Бейнблейд", vtype: "tank", r: 5,
@@ -128,7 +157,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Twin Heavy Bolter", role: "gunner", mount: "sponson", hArc: "Борта ×2", vArc: "—", std: true },
       { w: "Lascannon", role: "gunner", mount: "sponson", hArc: "Борта ×2", vArc: "—", std: true }
     ],
-    notes: "<p><b>Гвардия (Сверхтяжёлый).</b> Легендарный 300-тонный сверхтяжёлый танк с орудием «Бейнблейд» (1200м, 6d10+14 X, Pen 12, Blast 15) и пушкой «Разрушитель» в корпусе.</p>"
+    lore: "Гвардия (Сверхтяжёлый). Легендарный 300-тонный сверхтяжёлый танк с орудием «Бейнблейд» (1200м, 6d10+14 X, Pen 12, Blast 15) и пушкой «Разрушитель» в корпусе."
   }),
 
   // ─────────────── ЛЕГИОНЫ / АСТАРТЕС: авиация, десант, спидеры ───────────────
@@ -136,44 +165,44 @@ const _VEHICLE_LIBRARY = [
     cls: "Громовой Ястреб", vtype: "aircraft", r: 5,
     chassis: { type: "plane", spd: 65 }, man: 10, ap: [42, 36, 32], struct: 95, size: 5,
     crew: ["pilot", "copilot", "gunner", { role: "passenger", n: 30 }],
-    traits: ["Ceramite Plating", "Damage Control", "Enclosed", "Heroic Presence", "Hoverer", "Reinforced Armour", "Sealed", "Spacecraft", "Super-Heavy"],
+    traits: ["Ceramite Plating", "Damage Control", "Enclosed", "Heroic Presence", "VTOL", "Reinforced Armour", "Sealed", "Voidcraft", "Super-Heavy"],
     weapons: [
       { w: "Battle Cannon", role: "pilot", mount: "hull", hArc: "Лоб (Турболазер/Пушка)", vArc: "—", std: true },
       { w: "Lascannon", role: "gunner", mount: "sponson", hArc: "Крылья ×2", vArc: "—", std: true },
       { w: "Twin Heavy Bolter", role: "gunner", mount: "turret", hArc: "×4", vArc: "—", std: true }
     ],
-    notes: "<p><b>Астартес.</b> Основной орбитально-атмосферный десантный штурмовик (30 космодесантников или 15 терминаторов).</p>"
+    lore: "Астартес. Основной орбитально-атмосферный десантный штурмовик (30 космодесантников или 15 терминаторов)."
   }),
   V(LEGION, "Штормовой Ворон / Stormraven Gunship", {
     cls: "Штормовой Ворон", vtype: "aircraft", r: 4,
     chassis: { type: "plane", spd: 60 }, man: 15, ap: [36, 32, 28], struct: 60, size: 4,
     crew: ["pilot", "gunner", { role: "passenger", n: 12 }],
-    traits: ["Ceramite Plating", "Enclosed", "Hoverer", "Sealed", "Spacecraft"],
+    traits: ["Ceramite Plating", "Enclosed", "VTOL", "Sealed", "Voidcraft"],
     weapons: [
       { w: "Twin Assault Cannon", role: "gunner", mount: "turret", hArc: "360°", vArc: "—", std: true, alt: ["Twin Lascannon", "Twin Plasma Cannon"] },
-      { w: "Twin Heavy Bolter", role: "pilot", mount: "hull", hArc: "Лоб", vArc: "—", std: true, alt: ["Twin Multi-Melta"] }
+      { w: "Twin Heavy Bolter", role: "pilot", mount: "hull", hArc: "Лоб", vArc: "—", std: true, alt: ["Twin Multimelta"] }
     ],
-    notes: "<p><b>Астартес.</b> Ударный десантный катер (12 Астартес + 1 Дредноут на кормовых захватах).</p>"
+    lore: "Астартес. Ударный десантный катер (12 Астартес + 1 Дредноут на кормовых захватах)."
   }),
   V(LEGION, "Десантная Капсула / Drop Pod", {
     cls: "Десантная Капсула", vtype: "transport", r: 3,
     chassis: { type: "immobile", spd: 0 }, man: 0, ap: [32, 32, 32], struct: 30, size: 3,
     crew: [{ role: "passenger", n: 10 }],
-    traits: ["Autonomous (35/35/35)", "Ceramite Plating", "Enclosed", "Immobile", "Orbital Deployment", "Sealed"],
+    traits: [{ name: "Autonomous", rating: 35, rating2: 35, rating3: 35 }, "Ceramite Plating", "Enclosed", "Immobile", "Orbital Deployment", "Sealed"],
     weapons: [
       { w: "Storm Bolter", role: "gunner", mount: "turret", hArc: "360°", vArc: "—", std: true }
     ],
-    notes: "<p><b>Астартес.</b> Орбитальная капсула прямого сброса: доставляет 10 космодесантников (или 1 Дредноут в модификации) сквозь плотный огонь ПВО.</p>"
+    lore: "Астартес. Орбитальная капсула прямого сброса: доставляет 10 космодесантников (или 1 Дредноут в модификации) сквозь плотный огонь ПВО."
   }),
   V(LEGION, "Лэнд Спидер / Land Speeder", {
     cls: "Лэнд Спидер", vtype: "skimmer", r: 3,
     chassis: { type: "skimmer", spd: 28 }, man: 20, ap: [22, 18, 16], struct: 22, size: 2,
     crew: ["pilot", "gunner"],
-    traits: ["Fast", "Open Topped", "Skimmer"],
+    traits: ["Fast", "Open Topped"],
     weapons: [
-      { w: "Heavy Bolter", role: "gunner", mount: "pintle", hArc: "Лоб 180°", vArc: "—", std: true, alt: ["Heavy Flamer", "Multi-Melta", "Assault Cannon"] }
+      { w: "Heavy Bolter", role: "gunner", mount: "pintle", hArc: "Лоб 180°", vArc: "—", std: true, alt: ["Heavy Flamer", "Multimelta", "Assault Cannon"] }
     ],
-    notes: "<p><b>Астартес.</b> Быстрый разведывательный антиграв-скиммер, способный действовать с орбитального сброса.</p>"
+    lore: "Астартес. Быстрый разведывательный антиграв-скиммер, способный действовать с орбитального сброса."
   }),
 
   // ─────────────── ДРЕДНОУТЫ: Дередео и Левиафан ───────────────
@@ -186,18 +215,18 @@ const _VEHICLE_LIBRARY = [
       { w: "Twin Autocannon", role: "pilot", mount: "hull", hArc: "Лоб (Анвилус)", vArc: "—", std: true, alt: ["Twin Lascannon", "Twin Plasma Cannon"] },
       { w: "Twin Heavy Bolter", role: "pilot", mount: "hull", hArc: "Корпус", vArc: "—", std: true, alt: ["Twin Heavy Flamer"] }
     ],
-    notes: "<p><b>Дредноут (Огневая поддержка / ПВО).</b> Реликтовый шагоход с батареей Анвилус и щитом «Айолос» (опциональный купол-дефлектор 1–40/10).</p>"
+    lore: "Дредноут (Огневая поддержка / ПВО). Реликтовый шагоход с батареей Анвилус и щитом «Айолос» (опциональный купол-дефлектор 1–40/10)."
   }),
   V(DREAD, "Осадный Дредноут «Левиафан» / Leviathan Dreadnought", {
     cls: "Левиафан", vtype: "walker", r: 5,
     chassis: { type: "walker", spd: 6, strength: 85, unnaturalS: 10 }, man: -10, ap: [46, 40, 30], struct: 72, size: 3,
     crew: ["pilot"],
-    traits: ["Atomantic Shielding (45)", "Ceramite Plating", "Damage Control", "Enclosed", "Heroic Presence", "Reinforced Armour", "Sealed", "Siege"],
+    traits: [{ name: "Atomantic Shielding", rating: 45 }, "Ceramite Plating", "Damage Control", "Enclosed", "Heroic Presence", "Reinforced Armour", "Sealed", "Siege"],
     weapons: [
       { w: "Twin Heavy Flamer", role: "pilot", mount: "hull", hArc: "Корпус ×2", vArc: "—", std: true },
       { w: "Melta Cannon", role: "pilot", mount: "hull", hArc: "Рука (Циклонич. мельта)", vArc: "—", std: true }
     ],
-    notes: "<p><b>Дредноут (Осадный).</b> Сверхтяжёлый шагоход Тёмной Эры с Атомантическим щитом (1–45), осадным буром/когтем (3d10+S.b E, Pen 12, Wrecker 2) и ускоренным износом Рассудка пилота.</p>"
+    lore: "Дредноут (Осадный). Сверхтяжёлый шагоход Тёмной Эры с Атомантическим щитом (1–45), осадным буром/когтем (3d10+S.b E, Pen 12, Wrecker 2) и ускоренным износом Рассудка пилота."
   }),
 
   // ─────────────── ДЕМОНИЧЕСКИЕ МАШИНЫ: Нургл и Кхорн ───────────────
@@ -205,23 +234,23 @@ const _VEHICLE_LIBRARY = [
     cls: "Чумной Ползун", vtype: "tank", r: 4,
     chassis: { type: "tracked", spd: 10 }, man: -5, ap: [42, 36, 30], struct: 60, size: 3,
     crew: ["driver"],
-    traits: ["Ceramite Plating", "Daemonic Possession (45)", "Damage Control", "Enclosed", "Reinforced Armour", "Sealed", "Warded"],
+    traits: ["Ceramite Plating", { name: "Daemonic Possession", rating: 45 }, "Damage Control", "Enclosed", "Reinforced Armour", "Sealed", "Warded"],
     weapons: [
       { w: "Demolisher Cannon", role: "driver", mount: "hull", hArc: "Мортира Чумного Залпа", vArc: "—", std: true },
       { w: "Heavy Flamer", role: "driver", mount: "sponson", hArc: "Чумные Плеватели ×2", vArc: "—", std: true }
     ],
-    notes: "<p><b>Демоническая машина Нургла.</b> Осадный чумной танк Гвардии Смерти с бульдозерным отвалом, мортирой с Toxic/Bane и демонической живучестью.</p>"
+    lore: "Демоническая машина Нургла. Осадный чумной танк Гвардии Смерти с бульдозерным отвалом, мортирой с Toxic/Bane и демонической живучестью."
   }),
   V(DAEMON, "Владыка Черепов Кхорна / Khorne Lord of Skulls", {
     cls: "Владыка Черепов", vtype: "tank", r: 5,
     chassis: { type: "tracked", spd: 12, strength: 95, unnaturalS: 16 }, man: -10, ap: [52, 46, 38], struct: 135, size: 5,
     crew: ["commander"],
-    traits: ["Ceramite Plating", "Daemonic Possession (50)", "Damage Control", "Enclosed", "Heroic Presence", "Onslaught", "Reinforced Armour", "Sealed", "Super-Heavy", "Warded"],
+    traits: ["Ceramite Plating", { name: "Daemonic Possession", rating: 50 }, "Damage Control", "Enclosed", "Heroic Presence", "Onslaught", "Reinforced Armour", "Sealed", "Super-Heavy", "Warded"],
     weapons: [
       { w: "Demolisher Cannon", role: "commander", mount: "hull", hArc: "Черепометатель / Ихор-пушка", vArc: "—", std: true },
       { w: "Gatling Cannon", role: "commander", mount: "turret", hArc: "Гадес-гатлинг", vArc: "—", std: true }
     ],
-    notes: "<p><b>Сверхтяжёлая демоническая машина Кхорна.</b> Колоссальный бронзовый джаггернаут с Великим Секачом Кхорна (5d10+S.b R, Pen 14, Tearing, Wrecker 3) и котлами кипящей крови.</p>"
+    lore: "Сверхтяжёлая демоническая машина Кхорна. Колоссальный бронзовый джаггернаут с Великим Секачом Кхорна (5d10+S.b R, Pen 14, Tearing, Wrecker 3) и котлами кипящей крови."
   }),
 
   // ─────────────── ГВАРДИЯ: разведка / лёгкие ───────────────
@@ -233,9 +262,7 @@ const _VEHICLE_LIBRARY = [
     weapons: [
       { w: "Heavy Flamer", role: "gunner", mount: "pintle", hArc: "−60°..+60°", vArc: "−8°..+30°", std: true }
     ],
-    notes: "<p><b>Гвардия.</b> Лёгкая колёсная машина разведки десантных полков, сбрасываемая с Валькирий. "
-         + "<b>Стабилизированная Подвеска</b> (Трудный Ландшафт как Малый Ход; 1d10 на 4+ игнор урона), "
-         + "<b>Гальванические Двигатели</b> (½ штрафа SPD от поломок Ходовой, электропитание/солнечные батареи).</p>"
+    lore: "Гвардия. Лёгкая колёсная машина разведки десантных полков, сбрасываемая с Валькирий. Стабилизированная Подвеска (Трудный Ландшафт как Малый Ход; 1d10 на 4+ игнор урона), Гальванические Двигатели (½ штрафа SPD от поломок Ходовой, электропитание/солнечные батареи)."
   }),
 
   V(GUARD, "Таурос Венатор", {
@@ -247,8 +274,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Twin Multilaser", role: "gunner", mount: "turret", hArc: "360°", vArc: "−8°..+30°", std: true,
         alt: ["Twin Lascannon"] }
     ],
-    notes: "<p><b>Гвардия.</b> Утяжелённый Таурос с собственным реактором и башенным орудием. "
-         + "<b>Стабилизированная Подвеска</b>, <b>Гальванические Двигатели</b> (реактор питает мультилазер).</p>"
+    lore: "Гвардия. Утяжелённый Таурос с собственным реактором и башенным орудием. Стабилизированная Подвеска, Гальванические Двигатели (реактор питает мультилазер)."
   }),
 
   V(GUARD, "Таурокс", {
@@ -261,9 +287,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Combi-Bolter", role: "commander", mount: "pintle", hArc: "−150°..+150°", vArc: "−35°..+90°",
         alt: ["Storm Bolter"] }
     ],
-    notes: "<p><b>Гвардия.</b> Быстрый гусеничный транспорт; уступает Химере в броне и вездеходности, но быстрее. "
-         + "<b>Квад-Траки</b> (переброс тестов Трудного Ландшафта), <b>Бойницы</b> (по 1 в каждом борту, 90°), "
-         + "<b>Зарядники</b> (10 батзарядников в отсеке). Снаряжение по умолчанию: Track Guards.</p>"
+    lore: "Гвардия. Быстрый гусеничный транспорт; уступает Химере в броне и вездеходности, но быстрее. Квад-Траки (переброс тестов Трудного Ландшафта), Бойницы (по 1 в каждом борту, 90°), Зарядники (10 батзарядников в отсеке). Снаряжение по умолчанию: Track Guards."
   }),
 
   // ─────────────── ГВАРДИЯ: шагоходы ───────────────
@@ -276,8 +300,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Bolter", role: "pilot", mount: "hull", hArc: "фикс.", vArc: "—", std: true,
         alt: ["Heavy Flamer", "Autocannon", "Lascannon", "Multilaser", "Missile Launcher"] }
     ],
-    notes: "<p><b>Гвардия.</b> Одноместный шагоход-разведчик десантных полков, высаживаемый с орбиты/Валькирий. "
-         + "Двигается и атакует как персонаж (S.b 9). <b>Орбитальная Высадка</b>. Оружие — в правой руке (выбор при реквизиции).</p>"
+    lore: "Гвардия. Одноместный шагоход-разведчик десантных полков, высаживаемый с орбиты/Валькирий. Двигается и атакует как персонаж (S.b 9). Орбитальная Высадка. Оружие — в правой руке (выбор при реквизиции)."
   }),
 
   // ─────────────── ГВАРДИЯ: БМП / транспорт ───────────────
@@ -294,9 +317,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Stubber", role: "commander", mount: "pintle", hArc: "360°", vArc: "−35°..+90°",
         alt: ["Combi-Bolter", "Storm Bolter"] }
     ],
-    notes: "<p><b>Гвардия.</b> Основная БМП Гвардии и армий Хаоса. <b>Огневой люк</b> (до 2 пассажиров/расчёт стреляют из люка), "
-         + "<b>Бойницы</b> (по 3 в каждом борту, лазганы по умолчанию), <b>Зарядники</b> (10). "
-         + "Опции: Продв. Системы Управления (Advanced Targeting), Командная Химера (Command & Control, пасс. до 6).</p>"
+    lore: "Гвардия. Основная БМП Гвардии и армий Хаоса. Огневой люк (до 2 пассажиров/расчёт стреляют из люка), Бойницы (по 3 в каждом борту, лазганы по умолчанию), Зарядники (10). Опции: Продв. Системы Управления (Advanced Targeting), Командная Химера (Command & Control, пасс. до 6)."
   }),
 
   V(GUARD, "Саламандра", {
@@ -308,8 +329,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Autocannon", role: "commander", mount: "fixed", hArc: "−11°..+11°", vArc: "−3°..+24°", std: true,
         alt: ["Heavy Bolter", "Heavy Flamer"] }
     ],
-    notes: "<p><b>Гвардия.</b> Лёгкая открытая разведмашина и командно-штабная (наводка артиллерии). "
-         + "Связист занимает пассажирское место. Быстрая, манёвренная.</p>"
+    lore: "Гвардия. Лёгкая открытая разведмашина и командно-штабная (наводка артиллерии). Связист занимает пассажирское место. Быстрая, манёвренная."
   }),
 
   V(GUARD, "Самаритянин", {
@@ -323,8 +343,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Stubber", role: "driver", mount: "pintle", hArc: "−150°..+150°", vArc: "−35°..+90°",
         alt: ["Combi-Bolter", "Storm Bolter"] }
     ],
-    notes: "<p><b>Гвардия.</b> Мобильный полевой госпиталь / эвакуация. Военврач, 2 санитара и 4 раненых — пассажиры. "
-         + "<b>Мобильный Госпиталь</b> (+10 Medicae, операции на Малом Ходу), <b>Стазис-капсулы</b> ×4 (−2 SPD за активную).</p>"
+    lore: "Гвардия. Мобильный полевой госпиталь / эвакуация. Военврач, 2 санитара и 4 раненых — пассажиры. Мобильный Госпиталь (+10 Medicae, операции на Малом Ходу), Стазис-капсулы ×4 (−2 SPD за активную)."
   }),
 
   V(GUARD, "Адская Гончая", {
@@ -340,9 +359,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Stubber", role: "commander", mount: "pintle", hArc: "360°", vArc: "−35°..+90°",
         alt: ["Combi-Bolter", "Storm Bolter"] }
     ],
-    notes: "<p><b>Гвардия.</b> Быстрый огнемётный танк для зачистки пехоты. Bane Wolf (Химическая Пушка), Devil Dog (Мельта-Пушка). "
-         + "<b>Питание от Бака</b>: урон в корму (1d10, 4+) пробивает бак — потеря зарядов, 7+ Пожар (для Инферно/Мельта); "
-         + "пустой бак снимает Volatile.</p>"
+    lore: "Гвардия. Быстрый огнемётный танк для зачистки пехоты. Bane Wolf (Химическая Пушка), Devil Dog (Мельта-Пушка). Питание от Бака: урон в корму (1d10, 4+) пробивает бак — потеря зарядов, 7+ Пожар (для Инферно/Мельта); пустой бак снимает Volatile."
   }),
 
   V(GUARD, "Аурокс", {
@@ -354,8 +371,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Stubber", role: "pilot", mount: "pintle", hArc: "360°", vArc: "−35°..+90°", std: true,
         alt: ["Heavy Flamer", "Combi-Bolter", "Bolter", "Storm Bolter"] }
     ],
-    notes: "<p><b>Гвардия / Хаос.</b> Основной БТР Великого Крестового Похода и Ереси, вытеснен Химерой; делит дизайн с Носорогом. "
-         + "<b>Огневой люк</b>. Опции: Керамитовая Броня, Двигатель Антиох (Fast, −10 Ман., ×2 штрафы SPD).</p>"
+    lore: "Гвардия / Хаос. Основной БТР Великого Крестового Похода и Ереси, вытеснен Химерой; делит дизайн с Носорогом. Огневой люк. Опции: Керамитовая Броня, Двигатель Антиох (Fast, −10 Ман., ×2 штрафы SPD)."
   }),
 
   // ─────────────── ГВАРДИЯ: боевые танки ───────────────
@@ -374,8 +390,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Bolter", role: "gunner", mount: "sponson", hArc: "борт", vArc: "—",
         alt: ["Multimelta", "Plasma Cannon"] }
     ],
-    notes: "<p><b>Гвардия.</b> Стандартный боевой танк — отличная лобовая броня и огневая мощь, прост в производстве и обучении. "
-         + "Варианты главного орудия: Искоренитель (Нова-Пушка) и Покоритель (охотник на танки). 2 спонсонных стрелка — при наличии спонсонов.</p>"
+    lore: "Гвардия. Стандартный боевой танк — отличная лобовая броня и огневая мощь, прост в производстве и обучении. Варианты главного орудия: Искоренитель (Нова-Пушка) и Покоритель (охотник на танки). 2 спонсонных стрелка — при наличии спонсонов."
   }),
 
   V(GUARD, "Боевой Танк Леман Русс «Разрушитель»", {
@@ -393,8 +408,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Bolter", role: "gunner", mount: "sponson", hArc: "борт", vArc: "—",
         alt: ["Multimelta", "Plasma Cannon"] }
     ],
-    notes: "<p><b>Гвардия.</b> Осадный паттерн Леман Русса: короткоствольные разрушительные орудия (Разрушитель/Каратель/Плазм-Разрушитель), "
-         + "толще борт/корма (35/25). <b>Осадная</b> (Siege). В этой книге у Русса два паттерна: стандартный и «Разрушитель».</p>"
+    lore: "Гвардия. Осадный паттерн Леман Русса: короткоствольные разрушительные орудия (Разрушитель/Каратель/Плазм-Разрушитель), толще борт/корма (35/25). Осадная (Siege). В этой книге у Русса два паттерна: стандартный и «Разрушитель»."
   }),
 
   // ─────────────── ГВАРДИЯ: артиллерия ───────────────
@@ -408,9 +422,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Bolter", role: "gunner", mount: "hull", hArc: "−25°..+25°", vArc: "−10°..+25°", alt: ["Heavy Flamer"] },
       { w: "Heavy Stubber", role: "driver", mount: "pintle", hArc: "−150°..+150°", vArc: "−35°..+90°", alt: ["Combi-Bolter", "Storm Bolter"] }
     ],
-    notes: "<p><b>Гвардия.</b> Основная тяжёлая САУ; способна на бомбардировку и прямую наводку по танкам. "
-         + "<b>Тяжёлая Артиллерия</b> (не стреляет в Ход движения кроме Поворота на месте), <b>Долет</b> (снаряды летят Rng/Ход). "
-         + "Опции: Закрытая Кабина (Enclosed, +2 корма AP, −Open Topped, −500м Rng), Легион-версия.</p>"
+    lore: "Гвардия. Основная тяжёлая САУ; способна на бомбардировку и прямую наводку по танкам. Тяжёлая Артиллерия (не стреляет в Ход движения кроме Поворота на месте), Долет (снаряды летят Rng/Ход). Опции: Закрытая Кабина (Enclosed, +2 корма AP, −Open Topped, −500м Rng), Легион-версия."
   }),
 
   V(GUARD, "Медуза (САУ)", {
@@ -423,7 +435,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Bolter", role: "gunner", mount: "hull", hArc: "−25°..+25°", vArc: "−10°..+25°", alt: ["Heavy Flamer"] },
       { w: "Heavy Stubber", role: "driver", mount: "pintle", hArc: "−150°..+150°", vArc: "−35°..+90°", alt: ["Combi-Bolter", "Storm Bolter"] }
     ],
-    notes: "<p><b>Гвардия.</b> Тяжёлая осадная САУ на шасси Василиска — специалист по крепостям и укреплениям. Меньше дальность, чем у Василиска.</p>"
+    lore: "Гвардия. Тяжёлая осадная САУ на шасси Василиска — специалист по крепостям и укреплениям. Меньше дальность, чем у Василиска."
   }),
 
   V(GUARD, "Гидра", {
@@ -435,8 +447,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Hydra Flak Autocannon", role: "commander", mount: "turret", hArc: "360°", vArc: "0°..+80°", std: true,
         alt: ["Stormshard Mortar"] }
     ],
-    notes: "<p><b>Гвардия.</b> Основная самоходная зенитка; выдаёт поток разрывных снарядов по авиации, эффективна и против лёгкой техники/пехоты. "
-         + "Связист — доп. место. На том же шасси/башне — САУ Виверна (Мортира Осколочный Шторм).</p>"
+    lore: "Гвардия. Основная самоходная зенитка; выдаёт поток разрывных снарядов по авиации, эффективна и против лёгкой техники/пехоты. Связист — доп. место. На том же шасси/башне — САУ Виверна (Мортира Осколочный Шторм)."
   }),
 
   V(GUARD, "Виверна", {
@@ -447,7 +458,7 @@ const _VEHICLE_LIBRARY = [
     weapons: [
       { w: "Stormshard Mortar", role: "commander", mount: "turret", hArc: "360°", vArc: "0°..+80°", std: true }
     ],
-    notes: "<p><b>Гвардия.</b> САУ на шасси Гидры для подавления укреплений ураганным огнём кассетных бомб (Мортира Осколочный Шторм).</p>"
+    lore: "Гвардия. САУ на шасси Гидры для подавления укреплений ураганным огнём кассетных бомб (Мортира Осколочный Шторм)."
   }),
 
   V(GUARD, "Мантикора", {
@@ -458,7 +469,7 @@ const _VEHICLE_LIBRARY = [
     weapons: [
       { w: "Manticore Launcher", role: "commander", mount: "turret", hArc: "360°", vArc: "0°..+45°", std: true }
     ],
-    notes: "<p><b>Гвардия.</b> Ракетная САУ дальнего действия (4000 м). Ракеты по 5 т, перезарядка только с машины снабжения.</p>"
+    lore: "Гвардия. Ракетная САУ дальнего действия (4000 м). Ракеты по 5 т, перезарядка только с машины снабжения."
   }),
 
   V(GUARD, "Троянец", {
@@ -470,8 +481,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Bolter", role: "gunner", mount: "hull", hArc: "−25°..+25°", vArc: "−10°..+25°", std: true, alt: ["Heavy Flamer"] },
       { w: "Heavy Stubber", role: "commander", mount: "pintle", hArc: "360°", vArc: "−35°..+90°", alt: ["Combi-Bolter", "Storm Bolter"] }
     ],
-    notes: "<p><b>Гвардия.</b> Инженерный танк: помогает в полевом ремонте и заряжает тяжёлые боеприпасы. "
-         + "Подъёмник грузит до ½ боекомплекта главного орудия; склад на 15 боекомплектов не-сверхтяжёлой техники.</p>"
+    lore: "Гвардия. Инженерный танк: помогает в полевом ремонте и заряжает тяжёлые боеприпасы. Подъёмник грузит до ½ боекомплекта главного орудия; склад на 15 боекомплектов не-сверхтяжёлой техники."
   }),
 
   // ═══════════════════════════ ЛЕГИОНЫ (Астартес; часто и Хаос) ═══════════════════════════
@@ -484,8 +494,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Combi-Bolter", role: "pilot", mount: "pintle", hArc: "360°", vArc: "−35°..+90°", std: true,
         alt: ["Storm Bolter", "Havoc Launcher"] }
     ],
-    notes: "<p><b>Легионы / Хаос.</b> Основной БТР Астартес. Два разъёма в люке (пилот и пассажир). "
-         + "<b>Неразрушимое Шасси</b>, <b>Саморемонт</b>. Основа для Секача, Хищника, Вихря, Поборника.</p>"
+    lore: "Легионы / Хаос. Основной БТР Астартес. Два разъёма в люке (пилот и пассажир). Неразрушимое Шасси, Саморемонт. Основа для Секача, Хищника, Вихря, Поборника."
   }),
 
   V(LEGION, "Секач", {
@@ -497,7 +506,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Twin Heavy Bolter", role: "pilot", mount: "turret", hArc: "360°", vArc: "−5°..+45°", std: true,
         alt: ["Twin Heavy Flamer", "Twin Lascannon", "Twin Assault Cannon"] }
     ],
-    notes: "<p><b>Легионы / Хаос.</b> Носорог с башенным спаренным орудием и уменьшенным десантом (Razorback).</p>"
+    lore: "Легионы / Хаос. Носорог с башенным спаренным орудием и уменьшенным десантом (Razorback)."
   }),
 
   V(LEGION, "Хищник", {
@@ -515,7 +524,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Combi-Bolter", role: "driver", mount: "pintle", hArc: "360°", vArc: "−35°..+90°",
         alt: ["Heavy Flamer", "Bolter", "Havoc Launcher"] }
     ],
-    notes: "<p><b>Легионы / Хаос.</b> Основной боевой танк Астартес: башенная автопушка/спар. лазпушка + спонсоны.</p>"
+    lore: "Легионы / Хаос. Основной боевой танк Астартес: башенная автопушка/спар. лазпушка + спонсоны."
   }),
 
   V(LEGION, "Поборник", {
@@ -527,7 +536,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Demolisher Cannon", role: "gunner", mount: "fixed", hArc: "−2°..+2°", vArc: "0°..+45°", std: true,
         alt: ["Vanquisher Battle Cannon"] }
     ],
-    notes: "<p><b>Легионы / Хаос.</b> Осадный танк (Vindicator): корпусная Пушка Разрушитель. <b>Осадная</b> (Siege).</p>"
+    lore: "Легионы / Хаос. Осадный танк (Vindicator): корпусная Пушка Разрушитель. Осадная (Siege)."
   }),
 
   V(LEGION, "Вихрь", {
@@ -539,7 +548,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Helios Launcher", role: "gunner", mount: "turret", hArc: "360°", vArc: "0°..+55°", std: true,
         alt: ["Castellan Launcher"] }
     ],
-    notes: "<p><b>Легионы / Хаос.</b> Ракетная САУ (Whirlwind) на шасси Носорога.</p>"
+    lore: "Легионы / Хаос. Ракетная САУ (Whirlwind) на шасси Носорога."
   }),
 
   V(LEGION, "Лэнд Рейдер", {
@@ -553,8 +562,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Twin Lascannon", role: "gunner", mount: "sponson", hArc: "борт", vArc: "—", std: true },
       { w: "Twin Lascannon", role: "gunner", mount: "sponson", hArc: "борт", vArc: "—", std: true }
     ],
-    notes: "<p><b>Легионы / Хаос.</b> Легендарный штурмовой танк-транспорт: спонсонные спар. лазпушки + корпусной спар. болтер. "
-         + "Броня 50 со всех сторон, <b>Штурмовая Рампа</b>, <b>Автономная</b> (50/50/50), +10 десанта.</p>"
+    lore: "Легионы / Хаос. Легендарный штурмовой танк-транспорт: спонсонные спар. лазпушки + корпусной спар. болтер. Броня 50 со всех сторон, Штурмовая Рампа, Автономная (50/50/50), +10 десанта."
   }),
 
   V(LEGION, "Спартанец", {
@@ -568,7 +576,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Quad Lascannon", role: "gunner", mount: "sponson", hArc: "борт", vArc: "—", std: true },
       { w: "Quad Lascannon", role: "gunner", mount: "sponson", hArc: "борт", vArc: "—", std: true }
     ],
-    notes: "<p><b>Легионы / Хаос.</b> Сверхтяжёлый штурмовой транспорт: спонсонные счетверённые лазпушки, десант до 25. <b>Сверхтяжёлая</b>.</p>"
+    lore: "Легионы / Хаос. Сверхтяжёлый штурмовой транспорт: спонсонные счетверённые лазпушки, десант до 25. Сверхтяжёлая."
   }),
 
   // ═══════════════════════════ ХАОС ═══════════════════════════
@@ -582,7 +590,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Stubber", role: "commander", mount: "pintle", hArc: "360°", vArc: "−35°..+90°",
         alt: ["Combi-Bolter", "Storm Bolter"] }
     ],
-    notes: "<p><b>Хаос.</b> Колёсный БТР Кровавого Договора и Сынов Сэка (Саббатские войны). Опция: Командная Машина (Command & Control, пасс. до 4).</p>"
+    lore: "Хаос. Колёсный БТР Кровавого Договора и Сынов Сэка (Саббатские войны). Опция: Командная Машина (Command & Control, пасс. до 4)."
   }),
 
   V(CHAOS, "АТ-70 Разоритель", {
@@ -597,7 +605,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Stubber", role: "commander", mount: "pintle", hArc: "360°", vArc: "−35°..+90°",
         alt: ["Combi-Bolter", "Storm Bolter"] }
     ],
-    notes: "<p><b>Хаос.</b> Дешёвый танк Кровавого Договора/Сынов Сэка — во всём уступает Леман Руссу, но кузницы Урдеша штампуют их тысячами. Давят числом.</p>"
+    lore: "Хаос. Дешёвый танк Кровавого Договора/Сынов Сэка — во всём уступает Леман Руссу, но кузницы Урдеша штампуют их тысячами. Давят числом."
   }),
 
   // ── Авиация Хаоса ──
@@ -610,9 +618,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Twin Hellstorm Autocannon", role: "pilot", mount: "hull", hArc: "−10°..+10°", vArc: "−10°..+10°", std: true },
       { w: "Twin Hellstorm Autocannon", role: "pilot", mount: "hull", hArc: "−10°..+10°", vArc: "−10°..+10°", std: true }
     ],
-    notes: "<p><b>Хаос — авиация.</b> Знаменитый истребитель Хаоса, убийственно быстр и подвижен. "
-         + "<b>Инфернальное Ядро</b> — не нуждается в топливе/боеприпасах; <b>Пространственный Скачок</b> (варп-телепорт). "
-         + "В ядре — малый демон (оболочка для вселения демона посильнее: +10 BS, +5 A).</p>"
+    lore: "Хаос — авиация. Знаменитый истребитель Хаоса, убийственно быстр и подвижен. Инфернальное Ядро — не нуждается в топливе/боеприпасах; Пространственный Скачок (варп-телепорт). В ядре — малый демон (оболочка для вселения демона посильнее: +10 BS, +5 A)."
   }),
 
   V(CHAOS, "Адский Коготь", {
@@ -625,8 +631,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Twin Hellstorm Autocannon", role: "gunner", mount: "hull", hArc: "−15°..+15°", vArc: "−15°..+15°", std: true,
         alt: ["Havoc Launcher"] }
     ],
-    notes: "<p><b>Хаос — авиация.</b> Бомбардировщик-штурмовик на технологии Адского Клинка, крупнее и лучше вооружён. "
-         + "<b>Инфернальное Ядро</b> (малый демон, без топлива). Несёт бомбы для наземных целей.</p>"
+    lore: "Хаос — авиация. Бомбардировщик-штурмовик на технологии Адского Клинка, крупнее и лучше вооружён. Инфернальное Ядро (малый демон, без топлива). Несёт бомбы для наземных целей."
   }),
 
   // ── Демон-движки (шагоходы; пилот — заточённый демон) ──
@@ -641,8 +646,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Reaper Autocannon", role: "pilot", mount: "hull", hArc: "рука", vArc: "—", std: true,
         alt: ["Twin Heavy Flamer", "Havoc Launcher"] }
     ],
-    notes: "<p><b>Хаос — демон-движок.</b> Шестиногий Defiler: 2 клешни + 2 руки со сменным оружием. "
-         + "Пилот — заточённый демон (<b>+5 WS</b>; WS/BS/A задаются ритуалом вселения). <b>Штурм</b>, <b>Многоногая (6)</b>.</p>"
+    lore: "Хаос — демон-движок. Шестиногий Defiler: 2 клешни + 2 руки со сменным оружием. Пилот — заточённый демон (+5 WS; WS/BS/A задаются ритуалом вселения). Штурм, Многоногая (6)."
   }),
 
   V(DAEMON, "Кузнизверг", {
@@ -658,8 +662,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Hades Autocannon", role: "pilot", mount: "hull", hArc: "рука", vArc: "—",
         alt: ["Ectoplasma Cannon"] }
     ],
-    notes: "<p><b>Хаос — демон-движок.</b> Forgefiend: артиллерийская платформа, 2 руки (обязательно одинаковые) + пасть. "
-         + "Пилот-демон (<b>+10 BS</b>, Covering Fire, Storm of Lead). <b>Штурм</b>, <b>Многоногая (4)</b>.</p>"
+    lore: "Хаос — демон-движок. Forgefiend: артиллерийская платформа, 2 руки (обязательно одинаковые) + пасть. Пилот-демон (+10 BS, Covering Fire, Storm of Lead). Штурм, Многоногая (4)."
   }),
 
   V(DAEMON, "Молотизверг", {
@@ -673,8 +676,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Daemon Power Fist", role: "pilot", mount: "hull", hArc: "—", vArc: "—", std: true,
         alt: ["Magma Cutters"] }
     ],
-    notes: "<p><b>Хаос — демон-движок.</b> Maulerfiend: штурмовой шагоход ближнего боя. Силовые кулаки или магма-резаки (прорезают переборки). "
-         + "Пилот-демон (<b>+10 WS</b>, Unarmed Master, Step Aside). <b>Штурм</b>, <b>Многоногая (6)</b>.</p>"
+    lore: "Хаос — демон-движок. Maulerfiend: штурмовой шагоход ближнего боя. Силовые кулаки или магма-резаки (прорезают переборки). Пилот-демон (+10 WS, Unarmed Master, Step Aside). Штурм, Многоногая (6)."
   }),
 
   V(DAEMON, "Адский Змий", {
@@ -688,8 +690,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Baleflamer", role: "pilot", mount: "pintle", hArc: "360°", vArc: "−90°..+90°", std: true,
         alt: ["Hades Autocannon"] }
     ],
-    notes: "<p><b>Хаос — демон-движок (летающий).</b> Heldrake: крылатый ужас-штурмовик. Когти + пасть (Бедствогнемёт/Аид). "
-         + "Пилот-демон (<b>+5 WS, +10 A</b>, Operate(Aeronautica)+10). <b>VTOL</b>, <b>Векторные Двигатели</b>, <b>Космолёт</b>.</p>"
+    lore: "Хаос — демон-движок (летающий). Heldrake: крылатый ужас-штурмовик. Когти + пасть (Бедствогнемёт/Аид). Пилот-демон (+5 WS, +10 A, Operate(Aeronautica)+10). VTOL, Векторные Двигатели, Космолёт."
   }),
 
   // ── Пример одержимой обычной машины (ритуал Машинной Одержимости) ──
@@ -702,10 +703,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Combi-Bolter", role: "pilot", mount: "pintle", hArc: "360°", vArc: "−35°..+90°", std: true,
         alt: ["Havoc Launcher"] }
     ],
-    notes: "<p><b>Хаос — одержимая машина.</b> Носорог с вселённым демоном (Ритуал Машинной Одержимости). "
-         + "<b>Демоническая Одержимость (15)</b>: колдовской щит-дефлектор 1–15 (обходится атаками, игнорирующими Daemonic), "
-         + "иммунитет к крит-эффектам экипажа, демон управляет всеми орудиями. Не требует топлива, оружие не тратит станд. боеприпасы. "
-         + "WS/BS/A демона задаются ритуалом; связан Владычеством.</p>"
+    lore: "Хаос — одержимая машина. Носорог с вселённым демоном (Ритуал Машинной Одержимости). Демоническая Одержимость (15): колдовской щит-дефлектор 1–15 (обходится атаками, игнорирующими Daemonic), иммунитет к крит-эффектам экипажа, демон управляет всеми орудиями. Не требует топлива, оружие не тратит станд. боеприпасы. WS/BS/A демона задаются ритуалом; связан Владычеством."
   }),
 
   // ═══════════════════════════ ДРЕДНОУТЫ ═══════════════════════════
@@ -724,9 +722,7 @@ const _VEHICLE_LIBRARY = [
         alt: ["Twin Autocannon", "Twin Heavy Bolter", "Reaper Autocannon", "Assault Cannon", "Missile Launcher", "Frag Cannon", "Lascannon", "Plasma Cannon", "Heavy Flamer"] },
       { w: "Kick", role: "pilot", mount: "hull", hArc: "ноги", vArc: "—" }
     ],
-    notes: "<p><b>Дредноут.</b> Кастраферрум — самый распространённый Дредноут: рукопашная рука (со встроенным орудием) + стрелковая рука. "
-         + "Пилот — умирающий герой в саркофаге. Чинится запчастями Носорога. <b>Штурм</b>, <b>Перезарядка на Земле</b>. "
-         + "Ногами атакует только без рукопашного оружия в руках.</p>"
+    lore: "Дредноут. Кастраферрум — самый распространённый Дредноут: рукопашная рука (со встроенным орудием) + стрелковая рука. Пилот — умирающий герой в саркофаге. Чинится запчастями Носорога. Штурм, Перезарядка на Земле. Ногами атакует только без рукопашного оружия в руках."
   }),
 
   V(DREAD, "Контемптор", {
@@ -743,8 +739,7 @@ const _VEHICLE_LIBRARY = [
         alt: ["Multimelta", "Twin Lascannon", "Twin Heavy Bolter", "Plasma Cannon", "Missile Launcher"] },
       { w: "Kick", role: "pilot", mount: "hull", hArc: "ноги", vArc: "—" }
     ],
-    notes: "<p><b>Дредноут.</b> Контемптор — древний ересианский образец: превосходит Кастраферрум, но дорог в снабжении. "
-         + "<b>Атоматические Щиты (40)</b> — технологический щит-дефлектор 1–40. <b>Мультиприцел</b>, <b>Штурм</b>.</p>"
+    lore: "Дредноут. Контемптор — древний ересианский образец: превосходит Кастраферрум, но дорог в снабжении. Атоматические Щиты (40) — технологический щит-дефлектор 1–40. Мультиприцел, Штурм."
   }),
 
   V(DREAD, "Хельбрут", {
@@ -761,9 +756,7 @@ const _VEHICLE_LIBRARY = [
         alt: ["Twin Autocannon", "Reaper Autocannon", "Twin Heavy Bolter", "Lascannon", "Plasma Cannon", "Missile Launcher", "Havoc Launcher", "Ectoplasma Cannon"] },
       { w: "Kick", role: "pilot", mount: "hull", hArc: "ноги", vArc: "—" }
     ],
-    notes: "<p><b>Дредноут (Хаос).</b> Хельбрут: саркофаг не отсоединить, пилот не в гибернации; Здравомыслие не ниже 10, "
-         + "не атакует своих в Ярости/Безумии (ур. 20/10). Встроенная Киберпривязь (управление — Хаосит Cor 30+). "
-         + "Варианты: Броненосец (AP Л/Б 43, Сейсм. Молот), Осадный (Siege), Фуриозо (+10 WS), Мортис (+10 BS).</p>"
+    lore: "Дредноут (Хаос). Хельбрут: саркофаг не отсоединить, пилот не в гибернации; Здравомыслие не ниже 10, не атакует своих в Ярости/Безумии (ур. 20/10). Встроенная Киберпривязь (управление — Хаосит Cor 30+). Варианты: Броненосец (AP Л/Б 43, Сейсм. Молот), Осадный (Siege), Фуриозо (+10 WS), Мортис (+10 BS)."
   }),
 
   // ═══════════════════════════ АДЕПТУС МЕХАНИКУС ═══════════════════════════
@@ -776,9 +769,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Taser Lance", role: "pilot", mount: "pintle", hArc: "−95°..+95°", vArc: "−65°..+90°", std: true,
         alt: ["Twin Multilaser", "Twin Missile Launcher", "Twin Cognis Autocannon", "Twin Cognis Lascannon", "Radium Jezzail"] }
     ],
-    notes: "<p><b>Адептус Механикус.</b> Двуногий шагоход-разведчик. Дракон (Sydonian Dragoon) — с Тазерной Пикой; "
-         + "Баллистарий — со спаренным орудием (сменить в дропдауне). Устойчив на длинных ногах, игнорирует Трудный Ландшафт. "
-         + "Пилот-скитарий + сервитор.</p>"
+    lore: "Адептус Механикус. Двуногий шагоход-разведчик. Дракон (Sydonian Dragoon) — с Тазерной Пикой; Баллистарий — со спаренным орудием (сменить в дропдауне). Устойчив на длинных ногах, игнорирует Трудный Ландшафт. Пилот-скитарий + сервитор."
   }),
 
   V(MECH, "Онагр Дюнокрав", {
@@ -792,8 +783,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Stubber", role: "pilot", mount: "pintle", hArc: "360°", vArc: "−35°..+90°",
         alt: ["Icarus Stormcannon"] }
     ],
-    notes: "<p><b>Адептус Механикус.</b> Онагр Дюнокрав — тяжёлый четырёхногий шагоход-платформа. "
-         + "Главное орудие в корпусе (Излучатель/Фосфорный Бластер/Нейтронный Лазер). <b>Многоногая (4)</b>, <b>Мультиприцел</b>.</p>"
+    lore: "Адептус Механикус. Онагр Дюнокрав — тяжёлый четырёхногий шагоход-платформа. Главное орудие в корпусе (Излучатель/Фосфорный Бластер/Нейтронный Лазер). Многоногая (4), Мультиприцел."
   }),
 
   V(MECH, "Скорпиус", {
@@ -806,7 +796,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Heavy Stubber", role: "gunner", mount: "sponson", hArc: "−135°..−45°", vArc: "−45°..+45°" },
       { w: "Heavy Stubber", role: "gunner", mount: "sponson", hArc: "+45°..+135°", vArc: "−45°..+45°" }
     ],
-    notes: "<p><b>Адептус Механикус.</b> Простой расходный БТР Скитариев на воздушной подушке (скиммер). Каждая пушка наводится вручную; остов легко восстановить.</p>"
+    lore: "Адептус Механикус. Простой расходный БТР Скитариев на воздушной подушке (скиммер). Каждая пушка наводится вручную; остов легко восстановить."
   }),
 
   V(MECH, "Скорпиус Дезинтегратор", {
@@ -820,7 +810,7 @@ const _VEHICLE_LIBRARY = [
         alt: ["Beleros Energy Cannon"] },
       { w: "Heavy Stubber", role: "gunner", mount: "coaxial", hArc: "соосн.", vArc: "—" }
     ],
-    notes: "<p><b>Адептус Механикус.</b> Лёгкий танк на шасси Скорпиус — мобильная огневая поддержка штурмовых волн Скитариев.</p>"
+    lore: "Адептус Механикус. Лёгкий танк на шасси Скорпиус — мобильная огневая поддержка штурмовых волн Скитариев."
   }),
 
   V(MECH, "Триарос", {
@@ -833,8 +823,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Volkite Charger", role: "gunner", mount: "pintle", hArc: "−120°..+15°", vArc: "−15°..+90°", std: true },
       { w: "Volkite Charger", role: "gunner", mount: "pintle", hArc: "−15°..+120°", vArc: "−15°..+90°", std: true }
     ],
-    notes: "<p><b>Адептус Механикус (Тагмата).</b> Бронетранспортёр техножреца (до 20 боевых сервиторов/автоматов). "
-         + "<b>Тяжёлый Вспышковый Щит</b> 1–45/10 (не сработав против взрыва/спрея — +10 AP). <b>Шоковый Таран</b> (+1d10 Dmg, Concussive 4, +10 лоб.AP).</p>"
+    lore: "Адептус Механикус (Тагмата). Бронетранспортёр техножреца (до 20 боевых сервиторов/автоматов). Тяжёлый Вспышковый Щит 1–45/10 (не сработав против взрыва/спрея — +10 AP). Шоковый Таран (+1d10 Dmg, Concussive 4, +10 лоб.AP)."
   }),
 
   V(MECH, "Карахнос", {
@@ -847,7 +836,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Lightning Blaster", role: "gunner", mount: "sponson", hArc: "−5°..−175°", vArc: "−32°..+42°", std: true },
       { w: "Lightning Blaster", role: "gunner", mount: "sponson", hArc: "+175°..+5°", vArc: "−32°..+42°", std: true }
     ],
-    notes: "<p><b>Адептус Механикус (Тагмата).</b> Боевой танк/противопехотная артиллерия на шасси Триароса: батарея радиологических ракет + молниевые бластеры.</p>"
+    lore: "Адептус Механикус (Тагмата). Боевой танк/противопехотная артиллерия на шасси Триароса: батарея радиологических ракет + молниевые бластеры."
   }),
 
   V(MECH, "Криос", {
@@ -861,8 +850,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Volkite Charger", role: "pilot", mount: "sponson", hArc: "−5°..−175°", vArc: "−32°..+42°" },
       { w: "Volkite Charger", role: "pilot", mount: "sponson", hArc: "+175°..+5°", vArc: "−32°..+42°" }
     ],
-    notes: "<p><b>Адептус Механикус (Тагмата).</b> Древний быстрый танк-эскадрон. <b>Тяжёлый Вспышковый Щит</b> 1–45/10. "
-         + "<b>Ноосферное Управление</b> (Импланты Механикум → I вместо A/BS), Гальванические Двигатели (переброс Ландшафта). Опция: Анбарический Коготь (разряд 3 м).</p>"
+    lore: "Адептус Механикус (Тагмата). Древний быстрый танк-эскадрон. Тяжёлый Вспышковый Щит 1–45/10. Ноосферное Управление (Импланты Механикум → I вместо A/BS), Гальванические Двигатели (переброс Ландшафта). Опция: Анбарический Коготь (разряд 3 м)."
   }),
 
   V(MECH, "Крот", {
@@ -873,8 +861,7 @@ const _VEHICLE_LIBRARY = [
     weapons: [
       { w: "Melta Drill", role: "pilot", mount: "hull", hArc: "−15°..+15°", vArc: "−10°..+25°", std: true }
     ],
-    notes: "<p><b>Адептус Механикус (Тагмата).</b> Продвинутая штурмовая дрель-транспорт — полноценный подземный ход, "
-         + "доставляет штурмовые команды в сердце вражеских крепостей. Механикум охотно «одалживает» Кроты союзникам.</p>"
+    lore: "Адептус Механикус (Тагмата). Продвинутая штурмовая дрель-транспорт — полноценный подземный ход, доставляет штурмовые команды в сердце вражеских крепостей. Механикум охотно «одалживает» Кроты союзникам."
   }),
 
   V(MECH, "Макрокарид", {
@@ -886,8 +873,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Mauler Bolt Cannon", role: "gunner", mount: "pintle", hArc: "360°", vArc: "−15°..+90°", std: true,
         alt: ["Heavy Flamer", "Multilaser", "Twin Rad Cleanser", "Multimelta", "Lascannon", "Plasma Cannon"] }
     ],
-    notes: "<p><b>Адептус Механикус (Тагмата).</b> Тяжелобронированный транспорт-исследователь (AP 50 со всех сторон): "
-         + "подбирает вооружение и модули под задачу. <b>Автономная</b> (50/50/50), <b>Командно-Штабная</b>.</p>"
+    lore: "Адептус Механикус (Тагмата). Тяжелобронированный транспорт-исследователь (AP 50 со всех сторон): подбирает вооружение и модули под задачу. Автономная (50/50/50), Командно-Штабная."
   }),
 
   // ═══════════════════════════ ОРУДИЙНЫЕ ПЛАТФОРМЫ (стр. 39-40) ═══════════════════════════
@@ -900,9 +886,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Twin Heavy Flamer", role: "gunner", mount: "turret", hArc: "360°", vArc: "−15°..+70°", std: true,
         alt: ["Twin Multilaser", "Twin Missile Launcher", "Twin Heavy Bolter", "Twin Plasma Cannon", "Twin Multimelta", "Twin Lascannon"] }
     ],
-    notes: "<p><b>Орудийная платформа.</b> Автоматическая турель (Дух Машины). <b>Экипаж не нужен</b> — "
-         + "<b>Автономная</b> (0/35/45): стреляет своим BS 35, замечает цели (Awareness 45). "
-         + "<b>Неподвижная</b>. Опция: Дистанционное Управление (пульт оператора).</p>"
+    lore: "Орудийная платформа. Автоматическая турель (Дух Машины). Экипаж не нужен — Автономная (0/35/45): стреляет своим BS 35, замечает цели (Awareness 45). Неподвижная. Опция: Дистанционное Управление (пульт оператора)."
   }),
 
   V(PLATFORM, "Сабля", {
@@ -914,7 +898,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Quad Heavy Stubber", role: "gunner", mount: "turret", hArc: "360°", vArc: "−35°..+83°", std: true,
         alt: ["Twin Multilaser", "Twin Autocannon", "Twin Heavy Bolter", "Twin Lascannon"] }
     ],
-    notes: "<p><b>Орудийная платформа.</b> Дешёвая турель обороны, выставляется массово. <b>Неподвижная</b>, требует стрелка.</p>"
+    lore: "Орудийная платформа. Дешёвая турель обороны, выставляется массово. Неподвижная, требует стрелка."
   }),
 
   V(PLATFORM, "Рапира", {
@@ -926,7 +910,7 @@ const _VEHICLE_LIBRARY = [
       { w: "Quad Multilaser", role: "pilot", mount: "hull", hArc: "−5°..+5°", vArc: "−10°..+65°", std: true,
         alt: ["Quad Heavy Bolter", "Quad-Gun", "Rapier Laser Array", "Graviton Cannon"] }
     ],
-    notes: "<p><b>Орудийная платформа.</b> Гусеничный самоходный лафет (медленный, SPD 5) с тяжёлым счетверённым орудием.</p>"
+    lore: "Орудийная платформа. Гусеничный самоходный лафет (медленный, SPD 5) с тяжёлым счетверённым орудием."
   }),
 
   V(PLATFORM, "Артиллерийская Платформа", {
@@ -938,147 +922,43 @@ const _VEHICLE_LIBRARY = [
       { w: "Earthshaker Cannon", role: "gunner", mount: "turret", hArc: "180°", vArc: "0°..+70°", std: true,
         alt: ["Medusa Siege Cannon"] }
     ],
-    notes: "<p><b>Орудийная платформа.</b> Неподвижная тяжёлая артиллерийская платформа (Сотрясатель/Медуза). Связист — пассажирское место.</p>"
-  }),
-
-  // ═══════════════════════════ ДРУКХАРИ (стр. 55+) ═══════════════════════════
-  // Все — скиммеры (Легкий Друкхарийский Скиммер: Низкая/Высокая высота свободно).
-  V(DRU, "Скайборд Геллиона", {
-    cls: "Hellion Skyboard", vtype: "skimmer", r: -2,
-    chassis: { type: "skimmer", spd: 36 }, man: 50, ap: [12, 12, 10], struct: 10, size: 0,
-    crew: ["pilot"],
-    traits: ["Advanced Controls", "Fast", "Fall Breaks", "Open Topped", "Rugged"],
-    weapons: [
-      { w: "Splinter Pod", role: "pilot", mount: "hull", hArc: "−10°..+10°", vArc: "−10°..+10°", std: true },
-      { w: "Hellion Wings", role: "pilot", mount: "hull", hArc: "корпус", vArc: "—", std: true }
-    ],
-    notes: "<p><b>Друкхари.</b> Гравидоска банд Геллионов — лёгкая, дешёвая, стремительная (SPD 36, Ман +50). "
-         + "<b>Крючковые Цепи</b> удерживают пилота. Крылья бьют при Налёте/Таране.</p>"
-  }),
-
-  V(DRU, "Реактивный Мотоцикл Разоритель", {
-    cls: "Reaver Jetbike", vtype: "skimmer", r: 0,
-    chassis: { type: "skimmer", spd: 35 }, man: 30, ap: [16, 16, 14], struct: 15, size: 1,
-    crew: ["pilot"],
-    traits: ["Advanced Controls", "Fast", "Fall Breaks", "Open Topped"],
-    weapons: [
-      { w: "Splinter Rifle / Осколочная Винтовка (техн.)", role: "pilot", mount: "hull", hArc: "−10°..+10°", vArc: "−45°..+10°", std: true,
-        alt: ["Shredder / Шреддер (техн.)", "Blaster / Бластер (техн.)", "Horrorfex / Хоррорфекс (техн.)", "Heat Lance / Тепловое Копьё (техн.)"] },
-      { w: "Blades / Лезвия", role: "pilot", mount: "hull", hArc: "корпус", vArc: "—", std: true,
-        alt: ["Grav-Talon / Грав-Коготь"] }
-    ],
-    notes: "<p><b>Друкхари.</b> Гравимотоцикл Разоритель — самый частый в Коммораге. Соперничает в небе с Бичевателями/Геллионами, "
-         + "превосходя в огне и скорости. Опция: Кластерные Калтропы (антиграв-гранаты).</p>"
-  }),
-
-  V(DRU, "Яд", {
-    cls: "Venom", vtype: "skimmer", r: 2,
-    chassis: { type: "skimmer", spd: 35 }, man: 30, ap: [22, 22, 18], struct: 25, size: 2,
-    crew: ["pilot", "gunner", { role: "passenger", n: 6 }],
-    traits: ["Advanced Controls", "Enclosed", "Fast", "Fall Breaks", "Sealed", { name: "Flickerfield" }],
-    weapons: [
-      { w: "Twin Splinter Rifle", role: "pilot", mount: "hull", hArc: "−10°..+10°", vArc: "−45°..+10°", std: true,
-        alt: ["Splinter Cannon / Осколочная Пушка (техн.)"] },
-      { w: "Splinter Cannon / Осколочная Пушка (техн.)", role: "gunner", mount: "turret", hArc: "360°", vArc: "−35°..+90°", std: true }
-    ],
-    notes: "<p><b>Друкхари.</b> Лёгкий скоростной транспорт элитного отряда (перевозит аристократию/чемпионов). "
-         + "Крайне манёвренный и скрытный. <b>Мерцающие Поля</b>. Гротеск занимает 5 мест.</p>"
-  }),
-
-  V(DRU, "Рейдер", {
-    cls: "Raider", vtype: "skimmer", r: 1,
-    chassis: { type: "skimmer", spd: 30 }, man: 25, ap: [24, 24, 20], struct: 35, size: 3,
-    crew: ["gunner", { role: "passenger", n: 10 }],
-    traits: ["Open Topped", "Fast", "Fall Breaks", { name: "Flickerfield" }],
-    weapons: [
-      { w: "Dark Lance / Тёмное Копьё (техн.)", role: "gunner", mount: "turret", hArc: "360°", vArc: "−35°..+90°", std: true,
-        alt: ["Disintegrator Cannon / Дезинтегратор"] },
-      { w: "Blades / Лезвия", role: "gunner", mount: "hull", hArc: "корпус", vArc: "—", std: true }
-    ],
-    notes: "<p><b>Друкхари.</b> Основной штурмовой транспорт-платформа (10 десанта). <b>Мерцающие Поля</b>, "
-         + "<b>Эфирные Паруса</b> (3 дня ускорения после выхода из Паутины). Интегрированное орудие — R1.</p>"
-  }),
-
-  V(DRU, "Опустошитель", {
-    cls: "Ravager", vtype: "skimmer", r: 3,
-    chassis: { type: "skimmer", spd: 30 }, man: 25, ap: [27, 26, 21], struct: 36, size: 3,
-    crew: ["pilot", { role: "gunner", n: 3 }],
-    traits: ["Advanced Targeting", "Open Topped", "Fast", "Fall Breaks", { name: "Flickerfield" }],
-    weapons: [
-      { w: "Dark Lance / Тёмное Копьё (техн.)", role: "gunner", mount: "turret", hArc: "360°", vArc: "−35°..+90°", std: true,
-        alt: ["Disintegrator Cannon / Дезинтегратор"] },
-      { w: "Dark Lance / Тёмное Копьё (техн.)", role: "gunner", mount: "turret", hArc: "360°", vArc: "−35°..+90°", std: true,
-        alt: ["Disintegrator Cannon / Дезинтегратор"] },
-      { w: "Dark Lance / Тёмное Копьё (техн.)", role: "gunner", mount: "turret", hArc: "360°", vArc: "−35°..+90°", std: true,
-        alt: ["Disintegrator Cannon / Дезинтегратор"] },
-      { w: "Blades / Лезвия", role: "pilot", mount: "hull", hArc: "корпус", vArc: "—", std: true }
-    ],
-    notes: "<p><b>Друкхари.</b> Летающая канонерка на шасси Рейдера: три башенных Тёмных Копья/Дезинтегратора. <b>Мерцающие Поля</b>.</p>"
-  }),
-
-  V(DRU, "Танталус", {
-    cls: "Tantalus", vtype: "skimmer", r: 4,
-    chassis: { type: "skimmer", spd: 25 }, man: 20, ap: [30, 30, 20], struct: 36, size: 3,
-    crew: ["pilot", { role: "gunner", n: 2 }, { role: "passenger", n: 16 }],
-    traits: ["Advanced Controls", "Open Topped", "Fast", "Fall Breaks", "Reinforced Armour", { name: "Flickerfield" }],
-    weapons: [
-      { w: "Pulse Disintegrators / Импульсные Дезинтеграторы", role: "gunner", mount: "hull", hArc: "+10°..−10°", vArc: "−45°..0°", std: true },
-      { w: "Pulse Disintegrators / Импульсные Дезинтеграторы", role: "gunner", mount: "hull", hArc: "+10°..−10°", vArc: "−45°..0°", std: true },
-      { w: "Scythevane / Огромные Косы", role: "pilot", mount: "hull", hArc: "корпус", vArc: "—", std: true }
-    ],
-    notes: "<p><b>Друкхари.</b> Тяжёлый штурмовой транспорт-катамаран (16 десанта). Импульсные Дезинтеграторы + Огромные Косы "
-         + "(заряжаются на Налёте). <b>Мерцающие Поля</b>, <b>Укреплённая Броня</b>.</p>"
-  }),
-
-  V(DRU, "Бритвокрылья", {
-    cls: "Razorwing", vtype: "aircraft", r: 2,
-    chassis: { type: "skimmer", spd: 50 }, man: 60, ap: [22, 21, 20], struct: 35, size: 3,
-    crew: ["pilot"],
-    traits: ["Advanced Targeting", "Advanced Controls", "Enclosed", "Fast", "Fall Breaks", "Vector Thrusters", "Voidcraft", "VTOL", "Sealed", "Multi-Targeter", { name: "Flickerfield" }],
-    weapons: [
-      { w: "Twin Splinter Rifle", role: "pilot", mount: "hull", hArc: "−10°..+10°", vArc: "−45°..0°", std: true },
-      { w: "Dark Lance / Тёмное Копьё (техн.)", role: "pilot", mount: "sponson", hArc: "−5°..+175°", vArc: "−15°..+15°", std: true,
-        alt: ["Disintegrator Cannon / Дезинтегратор"] },
-      { w: "Dark Lance / Тёмное Копьё (техн.)", role: "pilot", mount: "sponson", hArc: "−5°..+175°", vArc: "−15°..+15°", std: true,
-        alt: ["Disintegrator Cannon / Дезинтегратор"] }
-    ],
-    notes: "<p><b>Друкхари — авиация.</b> Истребитель Бритвокрылья — сверхбыстрый (SPD 50, Ман +60), <b>VTOL</b>/<b>Космолёт</b>. "
-         + "Спар. Осколочные + крыльевые Тёмные Копья/Дезинтеграторы + ракеты крыльев. <b>Мерцающие Поля</b>.</p>"
+    lore: "Орудийная платформа. Неподвижная тяжёлая артиллерийская платформа (Сотрясатель/Медуза). Связист — пассажирское место."
   })
-
 ];
 
-// Техника из docx «Книги Аэльдари: Техника»: Азуриане, Арлекины, Экзодиты и новые машины
-// Друкхари (aeldari-vehicles-ext.mjs). Слот = первое орудие (стандарт) + остальные как варианты.
-{
-  const FOLDER = { I: "Азуриане", II: DRU, III: "Арлекины", IV: "Экзодиты" };
-  const TANK_GROUPS = /Грав.Танки|Двигатели Ваула/i;
-  for (const r of AEL_VEHICLES_RAW) {
-    const sec = (r.section.match(/^([IVX]+)\./) || [])[1] || "I";
-    const ch = r.chassis || {};
-    const vtype = ch.type === "plane" ? "aircraft" : ch.type === "walker" ? "walker"
-      : TANK_GROUPS.test(r.group) ? "tank" : "skimmer";
-    const name = sec === "III" && r.ru === "Пустотный Ткач" ? "Пустотный Ткач Арлекинов" : r.ru;
-    // «Open Topped (0). Rugged» — две черты; нечисловой рейтинг «(½ для пассажиров…)» — в имя не идёт.
-    const traits = r.traits.flatMap(t => t.split(/\.\s+/)).map(t => {
-      const m = t.match(/^(.*?)\s*\((\d+)(?:\/(\d+))?(?:\/(\d+))?\)$/);
-      if (m) return { name: m[1], rating: +m[2], ...(m[3] ? { rating2: +m[3] } : {}), ...(m[4] ? { rating3: +m[4] } : {}) };
-      return t.replace(/\s*\([^)]*\)$/, "");
-    });
-    _VEHICLE_LIBRARY.push(V(FOLDER[sec] || "Азуриане", name, {
-      cls: r.en, vtype, r: r.r, man: r.man, ap: r.ap, struct: r.struct, size: r.size,
-      chassis: { type: ch.type || "skimmer", spd: ch.spd || 0, strength: ch.strength || 0, unnaturalS: ch.unnaturalS || 0 },
-      crew: r.crew, traits,
-      weapons: r.slots.map(s => ({
-        w: s.weapons[0], alt: s.weapons.slice(1), std: true,
-        role: s.role === "passenger" ? "gunner" : s.role, mount: s.mount, hArc: s.hArc, vArc: s.vArc
-      })),
-      notes: `<p><b>${esc(r.en)} · R${r.r}.</b> ${esc(r.lore)}</p>`
-        + (r.dims ? `<p><b>Габариты:</b> ${esc(r.dims)}</p>` : "")
-        + r.notes.map(n => `<p>${esc(n)}</p>`).join("")
-        + `<p><i>«Книга Аэльдари: Техника».</i></p>`
-    }));
-  }
+// ═══════════════════════════════════════════════════════════════════════════
+//  Книга Техники Аэльдари (40 машин: 26 Азуриане, 10 Друкхари, 3 Арлекины, 1 Экзодиты)
+// ═══════════════════════════════════════════════════════════════════════════
+for (const v of AELDARI_BOOK_VEHICLES) {
+  _VEHICLE_LIBRARY.push(V(v.folder, v.name, {
+    book: v.book,
+    source: v.source,
+    faction: v.faction,
+    subfaction: v.subfaction,
+    dimensions: v.dimensions,
+    lore: v.lore,
+    factionRules: v.factionRules,
+    specialRules: v.specialRules,
+    options: v.options,
+    variants: v.variants,
+    availableEquipment: v.availableEquipment,
+    cls: v.cls,
+    vtype: v.vtype,
+    r: v.r,
+    man: v.man,
+    ap: v.ap,
+    struct: v.struct,
+    size: v.size,
+    chassis: v.chassis,
+    crew: v.crew,
+    traits: v.traits,
+    weapons: v.weapons,
+    gear: v.defaultEquipment || [],
+    notes: ""
+  }));
 }
 
-export const VEHICLE_LIBRARY = applyVehicleCatalogOverlay(_VEHICLE_LIBRARY);
+export const VEHICLE_LIBRARY = [
+  ...applyVehicleCatalogOverlay(_VEHICLE_LIBRARY),
+  ...HR_DAEMON_SHELL_VEHICLES
+];

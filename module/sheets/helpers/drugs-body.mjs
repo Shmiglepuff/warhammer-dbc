@@ -10,7 +10,12 @@ import { VITALS, VITAL_MAX_STAGE }                        from "../../constants/
 import { IMPL_CAT }                                       from "./combat-gear.mjs";
 
 const DIS_GODS  = { "": "", nurgle: "Нургл", tzeentch: "Тзинч", slaanesh: "Слаанеш", khorne: "Кхорн", other: "Иное" };
+const DIS_TYPES = { common: "Обычная", artificial: "Искусственная", warp: "Варп" };
 const DIS_SEV   = { light: "Лёгкая", severe: "Тяжёлая", deadly: "Смертельная" };
+const BLOOM_STRAIN_LABELS = {
+  poksus: "Поксус", mortus: "Мортус", nekrosus: "Некросус",
+  dolorus: "Долорус", tentarus: "Тентарус", tekhnofag: "Технофаг"
+};
 const GOD_LABEL = { khorne: "Кхорн", slaanesh: "Слаанеш", nurgle: "Нургл", tzeentch: "Тзинч" };
 
 // ── Сводка специальных эффектов препарата ─────────────────────────────────────
@@ -201,9 +206,14 @@ export function applyBodyEffectsContext(context, actor, system, allItems) {
     return {
       id: i.id, name: gearNameRu(i.name),
       isWarp:        s.diseaseType === "warp",
-      typeLabel:     s.diseaseType === "warp" ? "Варп" : "Обычная",
+      isArtificial:  s.diseaseType === "artificial",
+      typeLabel:     DIS_TYPES[s.diseaseType] || "Обычная",
       severityLabel: DIS_SEV[s.severity] || "",
       godLabel:      DIS_GODS[s.god] || "",
+      fanmade:       Boolean(s.fanmade),
+      houserule:     Boolean(s.houserule),
+      poxFamily:     Boolean(s.poxFamily),
+      strainLabel:   BLOOM_STRAIN_LABELS[s.strain] || (s.strain || ""),
       symptoms:      s.symptoms || "",
       vectors:       s.vectors || "",
       incubation:    s.incubation || "",

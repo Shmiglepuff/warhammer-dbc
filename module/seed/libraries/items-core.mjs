@@ -357,8 +357,8 @@ export function registerCoreItemSeeders() {
     await _fillModLibrary("warhammer-dbc.mutations", GOD_GIFT_LIBRARY);
   });
 
-  // ─── Автозаполнение библиотеки Болезней (папки «Обычные»/«Варп») ────────────
-  registerSeeder("diseases", ["diseases.mjs", ...CATALOG_WATCH_FILES], async () => {
+  // ─── Автозаполнение библиотеки Болезней (базовые + хоумрул глубины ≤ 2) ─────
+  registerSeeder("diseases", ["diseases.mjs", "houserule-diseases.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { DISEASE_LIBRARY } = await import("../../constants/diseases.mjs");
     if (!game.user.isGM) return;
     const packId = "warhammer-dbc.diseases";
@@ -367,25 +367,27 @@ export function registerCoreItemSeeders() {
     await _unlockPack(pack);
     const DISEASE_SYNC_KEYS = [
       "diseaseType", "severity", "god", "contagion", "incubation",
-      "symptoms", "vectors", "cure", "description", "notes", "book", "source"
+      "symptoms", "vectors", "cure", "description", "notes",
+      "book", "source", "houserule", "fanmade", "poxFamily"
     ];
+    const diseaseFolderPath = (d) => {
+      const baseFolder = d.folder || (d.system?.diseaseType === "common" ? "Обычные болезни" : "Варп-болезни");
+      if (d.system?.houserule || d.system?.book === "houserules") {
+        return ["Хоумрулы", baseFolder];
+      }
+      return [baseFolder];
+    };
     try {
-      const byName = {};
-      for (const f of (pack.folders?.contents ?? [])) {
-        if (!f.folder) byName[f.name] = f.id;
-      }
-      const wanted = [...new Set(DISEASE_LIBRARY.map(d => d.folder).filter(Boolean))];
-      const missing = wanted.filter(n => !byName[n]);
-      if (missing.length) {
-        const created = await Folder.createDocuments(missing.map(name => ({ name, type: "Item", sorting: "m" })), { pack: pack.collection });
-        for (const f of created) byName[f.name] = f.id;
-      }
+      const cache = {};
       await _applyRenames(pack);
       const index = await pack.getIndex();
       const existing = new Set(index.map(e => e.name));
-      const toAdd = DISEASE_LIBRARY
-        .filter(d => !existing.has(d.name))
-        .map(d => ({ name: d.name, type: d.type, img: d.img, folder: byName[d.folder] ?? null, system: d.system }));
+      const toAdd = [];
+      for (const d of DISEASE_LIBRARY) {
+        if (existing.has(d.name)) continue;
+        const folderId = await _ensureWeaponFolder(pack, diseaseFolderPath(d), cache);
+        toAdd.push({ name: d.name, type: d.type, img: d.img, folder: folderId, system: d.system });
+      }
       if (toAdd.length) {
         await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
@@ -395,14 +397,14 @@ export function registerCoreItemSeeders() {
       if (seedMode.sync) {
         const libByName = new Map(DISEASE_LIBRARY.map(d => [d.name, d]));
         const docs = await pack.getDocuments();
-        const cache = {};
         const updates = [];
         for (const doc of docs) {
           const lib = libByName.get(doc.name);
           if (!lib) continue;
           const upd = { _id: doc.id };
-          if (lib.folder && !_matchesWantPath(pack, doc, [lib.folder])) {
-            upd.folder = byName[lib.folder] ?? await _ensureWeaponFolder(pack, [lib.folder], cache);
+          const wantPath = diseaseFolderPath(lib);
+          if (!_matchesWantPath(pack, doc, wantPath)) {
+            upd.folder = await _ensureWeaponFolder(pack, wantPath, cache);
           }
           _diffSystemFields(doc.system, lib.system, DISEASE_SYNC_KEYS, upd);
           if (Object.keys(upd).length > 1) updates.push(upd);

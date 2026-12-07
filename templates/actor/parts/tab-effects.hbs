@@ -209,7 +209,7 @@
 
       {{!-- ── Болезни ── --}}
       <div class="bcx-pane" data-bsub="dis">
-        <div class="bcx-sec"><span class="bcx-sec-t">Болезни</span><button type="button" class="disease-add-btn" data-tooltip="Добавить болезнь">＋ Болезнь</button></div>
+        <div class="bcx-sec"><span class="bcx-sec-t">Болезни</span><button type="button" class="disease-add-btn" data-tooltip="Выбрать болезнь из библиотеки">＋ Болезнь</button></div>
         {{#if diseases.length}}
         <div class="diseases-list">
           {{#each diseases as |dis|}}
@@ -217,9 +217,13 @@
             <div class="effect-card-header">
               <span class="effect-icon">☣</span>
               <span class="effect-name disease-name-link" data-item-id="{{dis.id}}">{{dis.name}}</span>
-              <span class="effect-category">{{dis.typeLabel}}</span>
+              <span class="effect-category {{#if dis.isArtificial}}disease-artificial{{/if}}">{{dis.typeLabel}}</span>
               {{#if dis.severityLabel}}<span class="effect-category">{{dis.severityLabel}}</span>{{/if}}
               {{#if dis.godLabel}}<span class="effect-category disease-god">{{dis.godLabel}}</span>{{/if}}
+              {{#if dis.fanmade}}<span class="effect-category disease-fanmade" data-tooltip="Авторская болезнь (В)">(В)</span>{{/if}}
+              {{#if dis.houserule}}<span class="effect-category disease-houserule" data-tooltip="Хоумрул: Расширенные Болезни">Хоумрул</span>{{/if}}
+              {{#if dis.poxFamily}}<span class="effect-category disease-pox" data-tooltip="Семейство Поксов">Поксы</span>{{/if}}
+              {{#if dis.strainLabel}}<span class="effect-category disease-strain" data-tooltip="Активный штамм «Цветения»">Штамм: {{dis.strainLabel}}</span>{{/if}}
               {{#if dis.active}}<span class="effect-state-badge effect-state-disease">активна</span>{{/if}}
               <button type="button" class="disease-active-toggle effect-disease-toggle" data-item-id="{{dis.id}}" data-tooltip="Переключить активность">{{#if dis.active}}⏸{{else}}▶{{/if}}</button>
               <button type="button" class="disease-remove-btn" data-item-id="{{dis.id}}" data-tooltip="Снять болезнь">✕</button>

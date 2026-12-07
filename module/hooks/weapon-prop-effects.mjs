@@ -8,6 +8,44 @@ import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { physiology }              from "../helpers/physiology.mjs";
 import { esc }                     from "../helpers/html.mjs";
 
+/** Таблица интенсивности ЭМИ / Haywire (DoomBC, стр. 167–168). */
+export function haywireTableResult(val) {
+  const v = Number(val) || 1;
+  if (v <= 2) {
+    return {
+      range: "1–2",
+      tier: "Незначительные помехи",
+      text: "Заметного эффекта нет (лёгкие помехи в вокс-связи и приборах)."
+    };
+  }
+  if (v <= 4) {
+    return {
+      range: "3–4",
+      tier: "Слабое нарушение",
+      text: "Все действия с электроникой, ауспексами, связью и управлением техникой получают штраф −10."
+    };
+  }
+  if (v <= 6) {
+    return {
+      range: "5–6",
+      tier: "Сильное нарушение",
+      text: "Все действия с электроникой и техникой получают штраф −20; силовое и шоковое оружие выключается (как Примитивное); силовые щиты снижают рейтинг вдвое (окр.▲)."
+    };
+  }
+  if (v <= 8) {
+    return {
+      range: "7–8",
+      tier: "Мёртвая зона",
+      text: "Вся электроника, силовая броня, ауспексы, воксы и энергооружие отключаются; силовые щиты гаснут; техника с электроприводами обездвиживается до спада поля."
+    };
+  }
+  return {
+    range: "9–10+",
+    tier: "Пробой / Выгорание",
+    text: "Как «Мёртвая зона», но электроника и цепи выгорают — приборы и узлы техники выходят из строя (требуется ремонт Tech-Use), кибернетика причиняет 1d5 Усталости."
+  };
+}
+
 /** Привязывает обработчик кнопок применения особых свойств оружия. */
 export function bindWeaponPropEffectHandlers(html) {
   html.querySelectorAll(".wh-wprop-apply-btn").forEach(btn => {
@@ -37,6 +75,49 @@ async function _applyWeaponPropEffect(ds) {
   const fixedRnd   = parseInt(ds.wpFixedRounds || "0");
   const dmgFormula = ds.wpDamage  || "";
   const rollMode   = chatMode();
+
+  // ЭМИ / Haywire (DoomBC, стр. 167–168): проверка иммунитета Психокости / haywireImmune
+  // у техники от технологических источников, иначе бросок 1d10 (+ рейтинг/мод) по таблице ЭМИ.
+  if (kind === "haywire") {
+    const isWarpOrPsy = ds.wpSource === "warp" || ds.wpSource === "psy"
+      || /варп|пси|warp|psy|деформ|distortion/i.test(label);
+    const vehDer = actor.type === "vehicle" ? (actor.system?.derived || {}) : null;
+    const isHaywireImmune = Boolean(
+      vehDer && (vehDer.haywireImmune || vehDer.wraithbone || vehDer.traitFlags?.haywireImmune || vehDer.traitFlags?.wraithbone)
+    );
+    if (actor.type === "vehicle" && isHaywireImmune && !isWarpOrPsy) {
+      const reason = (vehDer.wraithbone || vehDer.traitFlags?.wraithbone)
+        ? "Психокость (Wraithbone)"
+        : "Иммунитет к ЭМИ";
+      await ChatMessage.create(applyChatMode({
+        speaker: ChatMessage.getSpeaker({ actor }),
+        content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("bolt", "#6fe6ff")}${safeLabel} → ${esc(actor.name)}</div><div class="roll-outcome"><span class="roll-success">${esc(reason)} — иммунитет к технологическому Haywire!</span></div></div>`
+      }, rollMode));
+      return;
+    }
+    const ratingVal = parseInt(ds.wpRating || dmgFormula || "0", 10) || 0;
+    const haywireBonus = parseInt(ds.wpHaywireMod || "0", 10) || 0;
+    const hRoll = await new Roll("1d10").evaluate();
+    const hVal  = hRoll.total + haywireBonus;
+    const entry = haywireTableResult(hVal);
+    const radiusNote = ratingVal > 0 ? ` · Радиус сферы: <b>${ratingVal} м</b>` : "";
+    const warpNote = (actor.type === "vehicle" && isHaywireImmune && isWarpOrPsy)
+      ? `<div class="roll-threshold" style="font-size:0.85em;">Психокость не защищает от варп/пси-источника Haywire.</div>`
+      : "";
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("bolt", "#6fe6ff")}${safeLabel} → ${esc(actor.name)}</div>
+        <div class="roll-dice">1d10${haywireBonus ? ` ${haywireBonus > 0 ? "+" : ""}${haywireBonus}` : ""} = <b>${hVal}</b>${radiusNote}</div>
+        <div class="roll-outcome"><b>${esc(entry.tier)} (${esc(entry.range)}):</b> ${esc(entry.text)}</div>
+        ${warpNote}
+        <div class="roll-threshold" style="font-size:0.82em;opacity:.85;">Интенсивность поля снижается на 2 в конце каждого Хода.</div>
+      </div>`,
+      rolls: [hRoll],
+      sound: CONFIG.sounds.dice
+    }, rollMode));
+    return;
+  }
 
   // Погибель (Bane X, Нургл): техника автоматически получает X непоглощаемого урона.
   if (kind === "bane" && actor.type === "vehicle") {

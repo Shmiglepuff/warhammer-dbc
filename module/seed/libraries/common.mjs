@@ -18,7 +18,8 @@ export const BOOK_ROOT_STRIP_BY_NAME = new Map([
   [BOOKS.void,                /^Книга Пустоты$/i],
   [BOOKS.aeldari,             /^(?:Книга Аэльдари|АЭЛЬДАРИ)$/i],
   [BOOKS["aeldari-branches"], /^Книга Аэльдари:\s*Ответвления$/i],
-  [BOOKS.machines,            /^DoomBC Machines$/i]
+  [BOOKS.machines,            /^DoomBC Machines$/i],
+  [BOOKS.houserules,          /^Хоумрулы$/i]
 ]);
 
 export const CATALOG_WATCH_FILES = [
@@ -34,7 +35,7 @@ export const WEAPON_SYNC_KEYS = [
   "availability", "weight", "special", "description", "notes", "weaponProps",
   "rangeBands", "balance", "profiles", "profileLabel", "grips",
   "offProfile", "gripProps2h", "corEffects",
-  "shieldAP", "shieldZones", "shieldForm", "drukhari", "book", "source", "slug"
+  "shieldAP", "shieldZones", "shieldForm", "drukhari", "book", "source", "houserule", "slug"
 ];
 
 // Поля снаряжения и инструментов, которые подтягиваются из библиотеки.

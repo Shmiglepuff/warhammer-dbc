@@ -14,10 +14,11 @@ const CANONICAL_BOOKS = [
   "aeldari-branches",
   "aeldari-tech",
   "toad",
-  "machines"
+  "machines",
+  "houserules"
 ];
 
-test("BOOKS содержит все 9 канонических книг и normalizeBookKey нормализует ключи и алиасы", () => {
+test("BOOKS содержит все 10 канонических книг и normalizeBookKey нормализует ключи и алиасы", () => {
   assert.deepEqual(Object.keys(BOOKS), CANONICAL_BOOKS);
 
   for (const key of CANONICAL_BOOKS) {
@@ -30,6 +31,9 @@ test("BOOKS содержит все 9 канонических книг и norma
   assert.equal(normalizeBookKey("toad-psyker"), "toad");
   assert.equal(normalizeBookKey("void-ships"), "void");
   assert.equal(normalizeBookKey("aeldari-tech"), "aeldari-tech");
+  assert.equal(normalizeBookKey("houserule"), "houserules");
+  assert.equal(normalizeBookKey("hr"), "houserules");
+  assert.equal(normalizeBookKey("хоумрулы"), "houserules");
 
   assert.equal(normalizeBookKey("unknown-book"), "");
   assert.equal(normalizeBookKey(""), "");
@@ -106,9 +110,17 @@ test("bookOf соблюдает приоритет system.book, источник
     bookOf({ name: "Falcon Turret", type: "weapon", system: { source: "Книга Аэльдари: Техника" } }, "vehicle-weapons", "", sets),
     "aeldari-tech"
   );
+  assert.equal(
+    bookOf({ name: "Questor / Квестор", type: "vehicle", system: { houserule: "daemonShells" } }, "vehicles", "", sets),
+    "houserules"
+  );
+  assert.equal(
+    bookOf({ name: "Цветение", type: "disease", system: { book: "houserules", houserule: "expandedDiseases" } }, "diseases", "", sets),
+    "houserules"
+  );
 });
 
-test("stripBookFolderPrefix снимает ведущую папку любой из 9 книг и не трогает обычные категории", () => {
+test("stripBookFolderPrefix снимает ведущую папку любой из 10 книг и не трогает обычные категории", () => {
   for (const title of Object.values(BOOKS)) {
     assert.deepEqual(stripBookFolderPrefix([title, "Оружие", "Пистолеты"]), ["Оружие", "Пистолеты"]);
     assert.deepEqual(stripBookFolderPrefix([title.toUpperCase(), "Подпапка"]), ["Подпапка"]);

@@ -177,8 +177,12 @@ export function calcDetailedReactions(actor) {
 
   const extra = readExtraReactionBonuses(actor);
   const hrReact = getAstartesHouseruleMods(actor).reactions || 0;
+  const vehSwerveReact = (
+    actor.type === "vehicle"
+    && Boolean(actor.system?.derived?.extraSwerveReaction || actor.system?.derived?.traitFlags?.extraSwerveReaction)
+  ) ? 1 : 0;
   const base = 1 + extra.base + hrReact;
-  const dodgeOnly = (hasStepAside ? 1 : 0) + extra.dodgeOnly;
+  const dodgeOnly = (hasStepAside ? 1 : 0) + extra.dodgeOnly + vehSwerveReact;
   const parryOnly = (hasWallOfSteel ? 1 : 0) + extra.parryOnly;
 
   return {
@@ -210,7 +214,7 @@ export function spendTypedReaction(pool, kind = "other") {
   const next = { ...cur };
   let spentSlot = null;
 
-  if (normKind === "dodge") {
+  if (normKind === "dodge" || normKind === "swerve") {
     if (next.dodgeOnly > 0) {
       next.dodgeOnly -= 1;
       spentSlot = "dodgeOnly";
@@ -592,13 +596,39 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
   }
 
   if (actor.type === "vehicle") {
-    if (actor.system?.derived?.walker) {
+    const der = actor.system?.derived || {};
+    if (der.walker) {
       breakdown.vehicleMode = "walker";
-      return { dodgeScore: null, parryScore: null, canDodge: true, canParry: false, vehiclePick: "dodge", breakdown };
+      return { dodgeScore: null, parryScore: null, swerveScore: null, canDodge: true, canParry: false, vehiclePick: "dodge", breakdown };
     }
-    const swerveOk = !actor.system?.derived?.swerveDisabled;
+    let swerveOk = !der.swerveDisabled;
+    if (swerveOk && reactionPool) {
+      const hasSwerveSlot = (Number(reactionPool.dodgeOnly) || 0) > 0 || (Number(reactionPool.base) || 0) > 0;
+      if (!hasSwerveSlot) {
+        swerveOk = false;
+        breakdown.dodgeBlockedReason = "Нет доступного слота Реакции для Виража.";
+      }
+    }
+    const op = Number(der.effectiveOperate ?? actor.system?.operate) || 0;
+    const sMod = Number(der.swerveMod) || 0;
+    const swerveScore = swerveOk ? (op + sMod + (Number(dodgeMod) || 0)) : null;
     breakdown.vehicleMode = swerveOk ? "swerve" : "disabled";
-    return { dodgeScore: null, parryScore: null, canDodge: false, canParry: false, vehiclePick: swerveOk ? "swerve" : null, breakdown };
+    if (swerveOk) {
+      breakdown.dodge.push(`Operate ${op}`);
+      if (sMod) breakdown.dodge.push(`Вираж ${sMod > 0 ? "+" : ""}${sMod}`);
+      if (dodgeMod) breakdown.dodge.push(`атака ${dodgeMod > 0 ? "+" : ""}${dodgeMod}`);
+    } else if (!breakdown.dodgeBlockedReason) {
+      breakdown.dodgeBlockedReason = "Техника не может совершать Вираж.";
+    }
+    return {
+      dodgeScore: swerveScore,
+      parryScore: null,
+      swerveScore,
+      canDodge: false,
+      canParry: false,
+      vehiclePick: swerveOk ? "swerve" : null,
+      breakdown
+    };
   }
 
   if (isReactionBlockedByCondition(actor)) {
@@ -748,6 +778,7 @@ export function chooseAccurateBestDefense(actor, opts = {}) {
       pick: res.vehiclePick,
       dodgeScore: res.dodgeScore,
       parryScore: res.parryScore,
+      swerveScore: res.swerveScore ?? null,
       breakdown: res.breakdown
     };
   }

@@ -95,7 +95,7 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
     "availability", "weight", "special", "description", "weaponProps",
     "rangeBands", "balance", "profiles", "profileLabel", "grips",
     "offProfile", "gripProps2h", "corEffects",
-    "shieldAP", "shieldZones", "shieldForm", "drukhari", "book", "source", "slug"
+    "shieldAP", "shieldZones", "shieldForm", "drukhari", "houserule", "book", "source", "slug"
   ]),
   armor: Object.freeze([
     "armorType", "head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg",
@@ -166,7 +166,8 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
   ]),
   disease: Object.freeze([
     "diseaseType", "severity", "god", "contagion", "incubation",
-    "symptoms", "vectors", "cure", "description", "book", "source"
+    "symptoms", "vectors", "cure", "description",
+    "houserule", "fanmade", "poxFamily", "book", "source"
   ]),
   psychicPower: Object.freeze([
     "cost", "prRequired", "testMod", "testChar", "action", "range", "powerType",
@@ -197,10 +198,11 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
     "description", "rarity", "sp", "space", "book", "source"
   ]),
   vehicleGear: Object.freeze([
-    "description", "effect", "special", "availability", "weight", "book", "source"
+    "description", "availability", "category", "compatible",
+    "houserule", "book", "source", "effects"
   ]),
   vehicleTrait: Object.freeze([
-    "description", "benefit", "book", "source"
+    "description", "benefit", "ratingLabel", "book", "source", "effects"
   ])
 });
 
@@ -417,8 +419,23 @@ export function buildCanonicalCatalog(sources = {}) {
     for (const tn of grp.traits) set.add(normSyncName(tn));
   }
 
+  const vehicles = { exact: new Map(), en: new Map(), ru: new Map(), cls: new Map(), list: [] };
+  for (const v of (sources.vehicles || [])) {
+    if (!v?.name) continue;
+    vehicles.list.push(v);
+    const nk = normSyncName(v.name);
+    addToBucket(vehicles.exact, nk, v);
+    const ek = enHalf(v.name);
+    if (ek) addToBucket(vehicles.en, ek, v);
+    const rk = ruHalf(v.name);
+    if (rk) addToBucket(vehicles.ru, rk, v);
+    const ck = normSyncName(v.system?.vehicleClass || "");
+    if (ck) addToBucket(vehicles.cls, ck, v);
+  }
+
   return {
     byType,
+    vehicles,
     elitesByName,
     eliteTraitsByElite,
     eliteTalentsByElite,
@@ -557,6 +574,8 @@ function diffItemPatch(item, canonical, { renameName = false } = {}) {
 
   for (const k of keys) {
     if (want[k] === undefined) continue;
+    // Пустой ratingLabel в библиотеке vehicleTrait не должен затирать рейтинговую метку экземпляра (напр. "½" / "E").
+    if (typeKey === "vehicleTrait" && k === "ratingLabel" && !String(want[k] || "").trim()) continue;
     if (!deepEqual(cur[k], want[k])) {
       upd[`system.${k}`] = cloneVal(want[k]);
     }
@@ -597,7 +616,7 @@ function diffItemPatch(item, canonical, { renameName = false } = {}) {
   }
 
   // Эффекты (system.effects): пропускаем на параметрических чертах (Unnatural/Fear/Daemonic/Natural Armour).
-  if (want.effects && typeof want.effects === "object" && !isParametricTrait(item)) {
+  if (!("system.effects" in upd) && want.effects && typeof want.effects === "object" && !isParametricTrait(item)) {
     const differs = Object.entries(want.effects).some(([ek, ev]) => !deepEqual(cur.effects?.[ek], ev));
     if (differs) {
       upd["system.effects"] = { ...(cur.effects ? cloneVal(cur.effects) : {}), ...cloneVal(want.effects) };
@@ -663,6 +682,65 @@ function isFixedFreeTraitName(item, freeTokens) {
   return false;
 }
 
+// ── Сопоставление актёра Техники с канонической записью библиотеки ──────────
+
+const VEHICLE_ACTOR_META_KEYS = Object.freeze([
+  "book", "source", "houserule", "faction", "subfaction", "dimensions",
+  "lore", "factionRules", "specialRules", "availableEquipment"
+]);
+const VEHICLE_DAEMON_SHELL_STATIC_KEYS = Object.freeze([
+  "enabled", "god", "allowedDaemons", "modifiers", "resourceLabel", "resourceMax"
+]);
+
+function resolveCanonicalVehicle(actor, catalog) {
+  const vb = catalog?.vehicles;
+  if (!actor || !vb?.list?.length) return null;
+  const pickUnique = (arr) => (Array.isArray(arr) && arr.length === 1 ? arr[0] : null);
+  const nk = normSyncName(actor.name || "");
+  if (nk) {
+    const hit = pickUnique(vb.exact.get(nk));
+    if (hit) return hit;
+  }
+  const ek = enHalf(actor.name || "");
+  if (ek) {
+    const hit = pickUnique(vb.en.get(ek));
+    if (hit) return hit;
+  }
+  const rk = ruHalf(actor.name || "");
+  if (rk) {
+    const hit = pickUnique(vb.ru.get(rk));
+    if (hit) return hit;
+  }
+  const ck = normSyncName(actor.system?.vehicleClass || "");
+  if (ck) {
+    const hit = pickUnique(vb.cls.get(ck));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function mergeToggleableEntries(curList, wantList) {
+  const curArr = Array.isArray(curList) ? curList : [];
+  const activeById = new Map();
+  const activeByName = new Map();
+  for (const co of curArr) {
+    if (!co || typeof co !== "object") continue;
+    if (co.id) activeById.set(String(co.id), Boolean(co.active));
+    if (co.name) activeByName.set(normSyncName(co.name), Boolean(co.active));
+  }
+  return wantList.map(wo => {
+    const cloned = cloneVal(wo);
+    if (wo?.id && activeById.has(String(wo.id))) {
+      cloned.active = activeById.get(String(wo.id));
+    } else if (wo?.name && activeByName.has(normSyncName(wo.name))) {
+      cloned.active = activeByName.get(normSyncName(wo.name));
+    } else {
+      cloned.active = Boolean(wo?.active);
+    }
+    return cloned;
+  });
+}
+
 /**
  * Спланировать все обновления одного актёра (чистая функция, без записей в БД).
  * Возвращает { actorPatch, itemUpdates, itemCreates, itemDeletes, stats }.
@@ -671,6 +749,7 @@ export function planActorSync(actor, catalog, { syncItems = true, syncElites = t
   const stats = {
     itemsUpdated: 0,
     itemsRenamed: 0,
+    vehiclesSynced: 0,
     elitesSynced: 0,
     eliteTraitsAdded: 0,
     eliteTraitsUpdated: 0,
@@ -708,6 +787,51 @@ export function planActorSync(actor, catalog, { syncItems = true, syncElites = t
     const cleaned = actor.system.aptitudes.filter(a => !PHANTOM_APT.test(String(a || "").trim()));
     if (cleaned.length !== actor.system.aptitudes.length) {
       actorPatch["system.aptitudes"] = cleaned;
+    }
+  }
+
+  // ── 0b. Неразрушающая синхронизация метаданных Actor.vehicle из библиотеки ──
+  // Сохраняет structure.value, damageStates, stations, fireRounds, notes,
+  // пользовательские флаги active у options/variants и daemonShell.resourceValue.
+  if (actorType === "vehicle" && catalog.vehicles) {
+    const canonVeh = resolveCanonicalVehicle(actor, catalog);
+    if (canonVeh?.system) {
+      const curSys = actor.system || {};
+      const wantSys = canonVeh.system;
+      let vehChanged = false;
+      for (const k of VEHICLE_ACTOR_META_KEYS) {
+        if (wantSys[k] === undefined) continue;
+        if (!deepEqual(curSys[k], wantSys[k])) {
+          actorPatch[`system.${k}`] = cloneVal(wantSys[k]);
+          vehChanged = true;
+        }
+      }
+      if (Array.isArray(wantSys.options)) {
+        const mergedOpts = mergeToggleableEntries(curSys.options, wantSys.options);
+        if (!deepEqual(Array.isArray(curSys.options) ? curSys.options : [], mergedOpts)) {
+          actorPatch["system.options"] = mergedOpts;
+          vehChanged = true;
+        }
+      }
+      if (Array.isArray(wantSys.variants)) {
+        const mergedVars = mergeToggleableEntries(curSys.variants, wantSys.variants);
+        if (!deepEqual(Array.isArray(curSys.variants) ? curSys.variants : [], mergedVars)) {
+          actorPatch["system.variants"] = mergedVars;
+          vehChanged = true;
+        }
+      }
+      if (wantSys.daemonShell && typeof wantSys.daemonShell === "object") {
+        const curDS = curSys.daemonShell || {};
+        const wantDS = wantSys.daemonShell;
+        for (const dk of VEHICLE_DAEMON_SHELL_STATIC_KEYS) {
+          if (wantDS[dk] === undefined) continue;
+          if (!deepEqual(curDS[dk], wantDS[dk])) {
+            actorPatch[`system.daemonShell.${dk}`] = cloneVal(wantDS[dk]);
+            vehChanged = true;
+          }
+        }
+      }
+      if (vehChanged) stats.vehiclesSynced = 1;
     }
   }
 
@@ -1012,6 +1136,7 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
     vWepMod,
     vEqMod,
     vTrMod,
+    vLibMod,
     loyMod,
     possMod,
     eliteMod,
@@ -1040,6 +1165,7 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
     import("../constants/vehicle-weapons-library.mjs"),
     import("../constants/vehicle-equipment.mjs"),
     import("../constants/vehicle-traits.mjs"),
+    import("../constants/vehicle-library.mjs"),
     import("../constants/loyalists.mjs"),
     import("../constants/possession.mjs"),
     import("../constants/elite-archetypes.mjs"),
@@ -1088,6 +1214,7 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
     shipEquipment: shipMod.SHIP_EQUIPMENT || [],
     vehicleEquipment: vEqMod.VEHICLE_EQUIPMENT || [],
     vehicleTraits: vTrMod.VEHICLE_TRAITS || [],
+    vehicles: vLibMod.VEHICLE_LIBRARY || [],
     elites: eliteMod.ELITE_ARCHETYPES || [],
     eliteTraits: eliteMod.ELITE_TRAITS_LIBRARY || [],
     eliteTalents: eliteMod.ELITE_TALENTS_LIBRARY || [],

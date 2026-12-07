@@ -26,6 +26,8 @@ import { techMeta } from "../constants/tech-header.mjs";
 import { addFatigue } from "./fatigue.mjs";
 export { addFatigue };
 import { esc } from "../helpers/html.mjs";
+import { isExpandedDiseasesEnabled } from "../helpers/houserules.mjs";
+import { addAblativeLayer, getAblativeLayers } from "../automation/combat/ablative-undo.mjs";
 import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
 import {
   resolveStuffOfNightmares,
@@ -36,6 +38,34 @@ import {
 import { getSetting, postChatCard } from "../automation/core/utils.mjs";
 
 const SETTING = "turnEffects";
+
+const CHAOS_PATRON_RE = Object.freeze({
+  nurgle:   /\bnurgle\b|нургл/i,
+  khorne:   /\bkhorne\b|кхорн/i,
+  tzeentch: /\btzeentch\b|тзинч/i,
+  slaanesh: /\bslaanesh\b|слаанеш/i
+});
+const CHAOS_PATRON_ITEM_RE = /покровительств|метк|mark\s+of|посвящ|dedicated|devoted|patron|чемпион|champion|благослов|blessed\s+by|присяг/i;
+
+function _hasChaosPatron(actor, god) {
+  const g = String(god || "").trim().toLowerCase();
+  const re = CHAOS_PATRON_RE[g];
+  if (!re || !actor) return false;
+  const sys = actor.system || {};
+  for (const val of [sys.patronGod, sys.patron, sys.chaosGod, sys.allegiance, sys.alignment]) {
+    if (val && re.test(String(val))) return true;
+  }
+  const list = Array.isArray(actor.items) ? actor.items : [...(actor.items?.values?.() ?? actor.items ?? [])];
+  for (const it of list) {
+    if (!it || (it.type !== "trait" && it.type !== "talent" && it.type !== "mutation")) continue;
+    const slug = String(it.system?.slug || "").toLowerCase();
+    if (slug === `mark-of-${g}` || slug === `patron-${g}` || slug === `dedicated-${g}`) return true;
+    const nm = String(it.name || "");
+    if (re.test(nm) && (CHAOS_PATRON_ITEM_RE.test(nm) || it.system?.god === g)) return true;
+    if (it.system?.god === g && CHAOS_PATRON_ITEM_RE.test(nm)) return true;
+  }
+  return false;
+}
 
 /** Тест характеристики актора без диалога (Усталость, таланты и Unnatural учтены). */
 async function quickTest(actor, charKey, mod = 0) {
@@ -244,6 +274,53 @@ export async function startOfTurn(actor) {
       lines.push(`⚙️ Когниция: ${curCog} + ${regen} (реген)${upkeep ? ` − ${upkeep} (${upNames.join(", ")})` : ""} → <b>${nextCog}/${maxCog}</b>.`);
     }
   }
+  // Хоумрул «Расширенные Болезни»: тики и напоминания в начале Хода.
+  if (isExpandedDiseasesEnabled()) {
+    const activeDiseases = [...(actor.items || [])].filter(it => it.type === "disease" && it.system?.active === true);
+    if (activeDiseases.length) {
+      const isNurgle = _hasChaosPatron(actor, "nurgle");
+      for (const dis of activeDiseases) {
+        const nm = String(dis.name || "");
+        const isHr = dis.system?.houserule === "expandedDiseases";
+        if (!isHr && !/Бесконечное Нагноение|Стеклянная Чума|Чума Марионеток|Булькающий Рок/i.test(nm)) continue;
+
+        if (/Бесконечное Нагноение/i.test(nm) && !isNurgle) {
+          const tb = Math.max(0, Number(actor.system?.characteristics?.t?.bonus) || 0);
+          const cap = Math.min(49, tb * 7);
+          if (tb > 0 && cap > 0) {
+            const layerId = "disease-endless-festering";
+            const existing = getAblativeLayers(actor).find(l => l.id === layerId);
+            const prevVal = Number(existing?.value) || 0;
+            const nextVal = Math.min(cap, prevVal + tb);
+            if (nextVal > prevVal) {
+              await addAblativeLayer(actor, {
+                id: layerId,
+                label: "Бесконечное Нагноение",
+                value: nextVal,
+                source: "disease"
+              });
+              lines.push(`☣️ <b>${esc(nm)}</b>: +${nextVal - prevVal} аблативных ран (всего <b>${nextVal}/${cap}</b>).`);
+            } else {
+              lines.push(`☣️ <b>${esc(nm)}</b>: аблативные раны на максимуме (<b>${prevVal}/${cap}</b>).`);
+            }
+          }
+        }
+        if (/Стеклянная Чума/i.test(nm)) {
+          lines.push(`☣️ <b>${esc(nm)}</b>: +2 Усталости (без потери сознания от усталости) и тест <b>T−20</b> (−10 за прошлые провалы; 2 провала — конечность стекло, 8 — статуя).`);
+        }
+        if (/Чума Марионеток/i.test(nm)) {
+          lines.push(`☣️ <b>${esc(nm)}</b>: +1 Усталости и штраф <b>−20</b> на все тесты (раунды 1–6) / <b>−40</b> (раунды 7–12).`);
+        }
+        if (/Булькающий Рок/i.test(nm) && !isNurgle) {
+          const basePR = Number(actor.system?.psyker?.rating) || 0;
+          if (basePR >= 3) {
+            lines.push(`☣️ <b>${esc(nm)}</b> (бPR ${basePR}): при манифестации психосилы — тест <b>T+10</b> или непоглощаемый X-урон = эPR.`);
+          }
+        }
+      }
+    }
+  }
+
   // Командование (стр. 51–52): истечение активной команды командира, снятие 1-раундовой блокировки Морали, напоминания.
   try {
     const cmdLines = await onCommandTurnStart(actor);

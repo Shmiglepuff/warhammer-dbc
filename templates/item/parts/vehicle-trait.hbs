@@ -9,6 +9,8 @@
     {{#if system.hasRating2}}<input type="number" name="system.rating2" value="{{system.rating2}}" class="wr-input-xs"/>{{/if}}
     <label class="drug-fx-cb-label" style="margin-left:8px;"><input type="checkbox" name="system.hasRating3" {{#if system.hasRating3}}checked{{/if}}/> Z</label>
     {{#if system.hasRating3}}<input type="number" name="system.rating3" value="{{system.rating3}}" class="wr-input-xs"/>{{/if}}
+    <label class="wr-label" style="margin-left:8px;">Метка рейтинга</label>
+    <input type="text" name="system.ratingLabel" value="{{system.ratingLabel}}" class="wr-input-sm" placeholder="½, E, 0…" data-tooltip="Текстовая метка вместо числа (напр. ½ или E для Open Topped)"/>
   </div>
   <div class="drug-effect-row">
     <label class="drug-effect-label">Краткое преимущество</label>
@@ -18,38 +20,66 @@
 
 <div class="item-section">
   <div class="item-section-title">АВТО-ЭФФЕКТЫ</div>
-  <div class="trait-fx-hint">Заполняйте только то, что применяется автоматически к листу техники. Остальные правила — в Описании.</div>
-  <div class="drug-fx-grid">
-    <div class="drug-fx-row">
+  <div class="trait-fx-hint">Отмечайте только то, что применяется автоматически к листу техники. Полные правила — на вкладке «Описание».</div>
+
+  <div class="ix-fx-group">
+    <div class="ix-fx-sub">Движение, манёвр и шасси</div>
+    <div class="ix-fx-checks">
       <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.openTopped" {{#if system.effects.openTopped}}checked{{/if}}/> Open Topped (Налёт)</label>
-      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.critHalved" {{#if system.effects.critHalved}}checked{{/if}}/> ½ негатив. Структуры для крита</label>
-      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.reloadRapid" {{#if system.effects.reloadRapid}}checked{{/if}}/> Автозарядник (Rapid Reload)</label>
-    </div>
-    <div class="drug-fx-row">
       <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.noMove" {{#if system.effects.noMove}}checked{{/if}}/> Неподвижна</label>
       <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.swerveDisabled" {{#if system.effects.swerveDisabled}}checked{{/if}}/> Без Виража</label>
-      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.trackHitsToHull" {{#if system.effects.trackHitsToHull}}checked{{/if}}/> Ходовая → Корпус</label>
-    </div>
-    <div class="drug-fx-row">
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.swerveReroll" {{#if system.effects.swerveReroll}}checked{{/if}}/> Переброс Виража / манёвров</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.extraSwerveReaction" {{#if system.effects.extraSwerveReaction}}checked{{/if}}/> +1 Реакция на Вираж</label>
       <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.smallMoveOnly" {{#if system.effects.smallMoveOnly}}checked{{/if}}/> Только Малый Ход</label>
       <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.ignoreDifficultTerrain" {{#if system.effects.ignoreDifficultTerrain}}checked{{/if}}/> Игнор Трудного Ландшафта</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.flyer" {{#if system.effects.flyer}}checked{{/if}}/> Летун (Flyer)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.eldarWalker" {{#if system.effects.eldarWalker}}checked{{/if}}/> Шагоход Эльдар</label>
+    </div>
+  </div>
+
+  <div class="ix-fx-group">
+    <div class="ix-fx-sub">Поля, защита и корпус</div>
+    <div class="ix-fx-checks">
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.holoField" {{#if system.effects.holoField}}checked{{/if}}/> Голополе / Домино Поле</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.flickerfield" {{#if system.effects.flickerfield}}checked{{/if}}/> Мерцающее Поле (−20)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.nightShield" {{#if system.effects.nightShield}}checked{{/if}}/> Ночной Щит</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.warded" {{#if system.effects.warded}}checked{{/if}}/> Ограждённая (Warded)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.wraithbone" {{#if system.effects.wraithbone}}checked{{/if}}/> Психокость (Wraithbone)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.haywireImmune" {{#if system.effects.haywireImmune}}checked{{/if}}/> Иммунитет ЭМИ (Haywire)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.deflectorShield" {{#if system.effects.deflectorShield}}checked{{/if}}/> Щит-дефлектор (1–X)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.deflectorDaemonic" {{#if system.effects.deflectorDaemonic}}checked{{/if}}/> Колдовской дефлектор</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.voidShields" {{#if system.effects.voidShields}}checked{{/if}}/> Пустотные Щиты (X)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.ceramite" {{#if system.effects.ceramite}}checked{{/if}}/> Керамит (Ceramite)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.conductive" {{#if system.effects.conductive}}checked{{/if}}/> Проводящая (Conductive)</label>
       <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.siege" {{#if system.effects.siege}}checked{{/if}}/> Осадная (крыша/днище AR)</label>
     </div>
-    <div class="drug-fx-row">
-      <span class="drug-fx-lbl">Полный Ход ×SPD (0 = станд. ×2)</span>
-      <input type="number" name="system.effects.fullMoveSpdMult" value="{{system.effects.fullMoveSpdMult}}" min="0" class="drug-fx-num"/>
-      <span class="drug-fx-lbl">SPD ±</span>
-      <input type="number" name="system.effects.spdMod" value="{{system.effects.spdMod}}" class="drug-fx-num"/>
-      <span class="drug-fx-lbl">−Урон Ходовой (X)</span>
-      <input type="number" name="system.effects.spdDamageReduce" value="{{system.effects.spdDamageReduce}}" min="0" class="drug-fx-num"/>
+  </div>
+
+  <div class="ix-fx-group">
+    <div class="ix-fx-sub">Бой, экипаж и повреждения</div>
+    <div class="ix-fx-checks">
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.autonomous" {{#if system.effects.autonomous}}checked{{/if}}/> Автопилот (X/Y/Z)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.reloadRapid" {{#if system.effects.reloadRapid}}checked{{/if}}/> Автозарядник (Rapid Reload)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.critHalved" {{#if system.effects.critHalved}}checked{{/if}}/> ½ негатив. Структуры для крита</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.trackHitsToHull" {{#if system.effects.trackHitsToHull}}checked{{/if}}/> Ходовая → Корпус</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.damageControl" {{#if system.effects.damageControl}}checked{{/if}}/> Контроль повреждений</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.ignoreCrewCrits" {{#if system.effects.ignoreCrewCrits}}checked{{/if}}/> Иммун. критов экипажа</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.volatile" {{#if system.effects.volatile}}checked{{/if}}/> Взрывоопасная (Volatile)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.heroicPresence" {{#if system.effects.heroicPresence}}checked{{/if}}/> Героическое Присутствие</label>
     </div>
-    <div class="drug-fx-row">
-      <span class="drug-fx-lbl">Мод. Маневрирования (±)</span>
-      <input type="number" name="system.effects.manoeuvreMod" value="{{system.effects.manoeuvreMod}}" class="drug-fx-num"/>
-      <span class="drug-fx-lbl">Командование (+)</span>
-      <input type="number" name="system.effects.commandBonus" value="{{system.effects.commandBonus}}" class="drug-fx-num"/>
-      <span class="drug-fx-lbl">Ремонт (+)</span>
-      <input type="number" name="system.effects.repairBonus" value="{{system.effects.repairBonus}}" class="drug-fx-num"/>
+  </div>
+
+  <div class="ix-fx-group">
+    <div class="ix-fx-sub">Числовые модификаторы</div>
+    <div class="ix-fx-nums">
+      <label class="psy-mini-f"><span>Полн. Ход ×SPD</span><input type="number" name="system.effects.fullMoveSpdMult" value="{{system.effects.fullMoveSpdMult}}" min="0"/></label>
+      <label class="psy-mini-f"><span>SPD ±</span><input type="number" name="system.effects.spdMod" value="{{system.effects.spdMod}}"/></label>
+      <label class="psy-mini-f"><span>−Урон Ходовой</span><input type="number" name="system.effects.spdDamageReduce" value="{{system.effects.spdDamageReduce}}" min="0"/></label>
+      <label class="psy-mini-f"><span>Манёвр ±</span><input type="number" name="system.effects.manoeuvreMod" value="{{system.effects.manoeuvreMod}}"/></label>
+      <label class="psy-mini-f"><span>Вираж ±</span><input type="number" name="system.effects.swerveMod" value="{{system.effects.swerveMod}}"/></label>
+      <label class="psy-mini-f"><span>Командование +</span><input type="number" name="system.effects.commandBonus" value="{{system.effects.commandBonus}}"/></label>
+      <label class="psy-mini-f"><span>Ремонт +</span><input type="number" name="system.effects.repairBonus" value="{{system.effects.repairBonus}}"/></label>
+      <label class="psy-mini-f"><span>Страх (X)</span><input type="number" name="system.effects.fearRating" value="{{system.effects.fearRating}}" min="0"/></label>
     </div>
   </div>
 </div>

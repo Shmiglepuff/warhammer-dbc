@@ -166,7 +166,9 @@ export const SETTINGS_PRESETS = Object.freeze({
         hrAstartesWoundsBonus: false,
         hrDivinations: false,
         hrHelmetlessPowerArmour: false,
-        hrPowerArmourHistories: false
+        hrPowerArmourHistories: false,
+        hrDaemonShells: false,
+        hrExpandedDiseases: false
       }
     },
     {
@@ -183,7 +185,7 @@ export const SETTINGS_PRESETS = Object.freeze({
     {
       id: "hr-all",
       label: "Все хоумрулы",
-      hint: "Астартес + Предсказания d100 + Снятый шлем + Особенности силовой брони",
+      hint: "Астартес + Предсказания d100 + Снятый шлем + Особенности силовой брони + Демонические Оболочки + Расширенные Болезни",
       values: {
         hrAstartesExtraReaction: true,
         hrAstartesUnnaturalAg: true,
@@ -191,7 +193,9 @@ export const SETTINGS_PRESETS = Object.freeze({
         hrAstartesWoundsBonus: true,
         hrDivinations: true,
         hrHelmetlessPowerArmour: true,
-        hrPowerArmourHistories: true
+        hrPowerArmourHistories: true,
+        hrDaemonShells: true,
+        hrExpandedDiseases: true
       }
     }
   ]
@@ -747,6 +751,30 @@ export const SETTING_ITEMS = Object.freeze([
     label: "Особенности силовой брони Астартес",
     desc: "Включает 3 таблицы особенностей доспеха («История и особенности», «Шрамы войны», «Легенда», 1d5 + сдвиг на ½ Inf.b ▲) с авто-бонусами и переключателями статусов.",
     keywords: "хоумрул броня силовая астартес история шрамы войны легенда особенности"
+  },
+  {
+    key: "hrDaemonShells",
+    section: "rules",
+    subgroup: "houserules-content",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Демонические Оболочки (27 машин и 74 орудия)",
+    desc: "Открывает дополнительную библиотеку «Демонические Оболочки»: 27 демонических оболочек Хаоса (вкл. 4 посвящённых варианта Дробителя Душ), 74 профиля орудий и оснащение (Медные Руны Кхорна, Спонсонные Болтеры).",
+    keywords: "хоумрул демонические оболочки техника хаос квестор поработитель дробитель душ кхорн нургл тзинч слаанеш"
+  },
+  {
+    key: "hrExpandedDiseases",
+    section: "rules",
+    subgroup: "houserules-content",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Расширенные Болезни (35 болезней + 6 штаммов «Цветения»)",
+    desc: "Открывает дополнительную библиотеку «Расширенные Болезни»: 35 новых болезней (2 обычные, 6 искусственных, 24 варп-болезни и 3 из семейства Поксов) плюс 6 штаммов «Цветения».",
+    keywords: "хоумрул болезни чума нургл друкхари поксы геллерпокс цветение штаммы инфекции"
   },
 
   // ── Сцена и архив (world) ────────────────────────────────────────────────

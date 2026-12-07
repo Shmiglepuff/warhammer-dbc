@@ -592,3 +592,49 @@
   .wh-cog .ix .psy-variant-row,
   .wh-cog .ix .psy-tmod-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ── Сетки авто-эффектов черт и оснащения техники ── */
+.wh-cog .ix .ix-fx-group {
+  margin-bottom: 8px; padding: 6px 8px;
+  border: 1px dashed rgba(var(--cr-5fd39a), 0.24); background: rgba(0, 0, 0, 0.24);
+}
+.wh-cog .ix .ix-fx-group:last-child { margin-bottom: 0; }
+.wh-cog .ix .ix-fx-sub {
+  margin-bottom: 5px; font: 700 calc(9.5px + var(--wfz, 0px)) var(--cog-font-label);
+  letter-spacing: .12em; text-transform: uppercase; color: var(--cog-amber);
+}
+.wh-cog .ix .ix-fx-checks {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 4px 10px;
+}
+.wh-cog .ix .ix-fx-nums {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px 8px; align-items: end;
+}
+
+/* ── Болезни: бейджи хоумрула / (В) / Поксов и штаммы «Цветения» ── */
+.wh-cog .ix .ix-dis-badges { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.wh-cog .ix .ix-hr-badge,
+.wh-cog .ix .ix-fan-badge,
+.wh-cog .ix .ix-pox-badge {
+  padding: 1px 6px; border-radius: 2px; font: 700 calc(9px + var(--wfz, 0px))/1.3 var(--cog-font-data);
+  letter-spacing: .06em; text-transform: uppercase; font-variant: normal;
+}
+.wh-cog .ix .ix-hr-badge  { border: 1px solid rgba(var(--cr-c08bff), 0.55); background: rgba(var(--cr-c08bff), 0.16); color: #e2c8ff; }
+.wh-cog .ix .ix-fan-badge { border: 1px solid rgba(var(--cr-ffbf52), 0.55); background: rgba(var(--cr-ffbf52), 0.16); color: #ffe2a8; }
+.wh-cog .ix .ix-pox-badge { border: 1px solid rgba(110, 210, 95, 0.55); background: rgba(44, 110, 38, 0.24); color: #b7ffac; }
+.wh-cog .ix .ix-bloom-card {
+  display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 7px 9px;
+  border: 1px solid rgba(110, 210, 95, 0.42); border-left: 3px solid #6ee7a8;
+  background: rgba(14, 38, 22, 0.4); font-size: calc(11.5px + var(--wfz, 0px)); line-height: 1.45;
+  color: var(--cog-phos-hi);
+}
+.wh-cog .ix .ix-bloom-line b { color: var(--cog-amber); }
+.wh-cog .ix .ix-bloom-line.is-nurgle { padding-top: 5px; border-top: 1px dashed rgba(110, 210, 95, 0.3); color: #c6ffbd; }
+.wh-cog .ix .ix-bloom-line.is-nurgle b { color: #7dff9b; }
+
+/* ── Бейджи расширенных болезней на вкладке «Тело» персонажа ── */
+.effect-card-disease .disease-artificial { border: 1px solid rgba(116, 232, 255, 0.45); color: #9eefff; background: rgba(20, 74, 96, 0.3); }
+.effect-card-disease .disease-fanmade    { border: 1px solid rgba(255, 191, 82, 0.5); color: #ffe2a8; background: rgba(130, 88, 22, 0.28); font-weight: 700; }
+.effect-card-disease .disease-houserule  { border: 1px solid rgba(192, 139, 255, 0.5); color: #e2c8ff; background: rgba(94, 38, 135, 0.28); }
+.effect-card-disease .disease-pox        { border: 1px solid rgba(110, 210, 95, 0.5); color: #b7ffac; background: rgba(34, 88, 30, 0.3); }
+.effect-card-disease .disease-strain     { border: 1px solid rgba(110, 231, 168, 0.55); color: #9effcc; background: rgba(22, 92, 54, 0.35); font-weight: 600; }
+

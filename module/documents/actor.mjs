@@ -25,12 +25,13 @@ export class WarhammerActor extends Actor {
     data.initiative    ??= 0;
     data.initiativeMod ??= 0;
     data.initTie = (Number(this.system?.characteristics?.ag?.total) || 0) / 100;
-    // Техника ходит на Инициативе водителя (нет его — командира, стрелка).
+    // Техника ходит на Инициативе водителя или пилота (нет их — командира, стрелка).
     if (this.type === "vehicle") {
       const crew = Array.isArray(this.system?.stations) ? this.system.stations : [];
-      const seat = ["driver", "commander", "gunner"].map(r => crew.find(s => s.role === r && s.uuid)).find(Boolean);
+      const seat = ["driver", "pilot", "commander", "gunner"].map(r => crew.find(s => s.role === r && (s.uuid || s.actorUuid))).find(Boolean);
+      const seatUuid = seat?.uuid || seat?.actorUuid || "";
       let op = null;
-      try { op = seat ? fromUuidSync(seat.uuid) : null; } catch (e) { op = null; }
+      try { op = seatUuid ? fromUuidSync(seatUuid) : null; } catch (e) { op = null; }
       op = op?.actor ?? op;
       if (op && op !== this && op.getRollData) {
         const d = op.getRollData();

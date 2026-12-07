@@ -1,11 +1,18 @@
 {{#if (eq item.type "disease")}}
 <div class="item-section">
-  <div class="item-section-title">БОЛЕЗНЬ</div>
+  <div class="item-section-title">БОЛЕЗНЬ
+    <span class="ix-dis-badges">
+      {{#if isHouseruleDisease}}<span class="ix-hr-badge" data-tooltip="Хоумрул: Расширенные Болезни">Хоумрул</span>{{/if}}
+      {{#if system.fanmade}}<span class="ix-fan-badge" data-tooltip="Авторская болезнь (В)">(В)</span>{{/if}}
+      {{#if system.poxFamily}}<span class="ix-pox-badge" data-tooltip="Семейство Поксов">Семейство Поксов</span>{{/if}}
+    </span>
+  </div>
   <div class="weapon-row">
     <label class="wr-label">Тип</label>
     <select name="system.diseaseType" class="wr-select-sm">
-      <option value="warp"   {{#if (eq system.diseaseType "warp")}}selected{{/if}}>Варп-болезнь</option>
-      <option value="common" {{#if (eq system.diseaseType "common")}}selected{{/if}}>Обычная</option>
+      <option value="common"     {{#if (eq system.diseaseType "common")}}selected{{/if}}>Обычная болезнь</option>
+      <option value="artificial" {{#if (eq system.diseaseType "artificial")}}selected{{/if}}>Искусственная болезнь</option>
+      <option value="warp"       {{#if (eq system.diseaseType "warp")}}selected{{/if}}>Варп-болезнь</option>
     </select>
     <label class="wr-label">Степень</label>
     <select name="system.severity" class="wr-select-sm">
@@ -26,10 +33,41 @@
       <input type="checkbox" name="system.active" {{#if system.active}}checked{{/if}}/>
       Активна (поражает носителя)
     </label>
+    <label class="drug-fx-cb-label" data-tooltip="Авторская (фанатская) болезнь из хоумрула — помечается (В)">
+      <input type="checkbox" name="system.fanmade" {{#if system.fanmade}}checked{{/if}}/>
+      Авторская (В)
+    </label>
+    <label class="drug-fx-cb-label" data-tooltip="Принадлежит к семейству Поксов">
+      <input type="checkbox" name="system.poxFamily" {{#if system.poxFamily}}checked{{/if}}/>
+      Семейство Поксов
+    </label>
     <label class="wr-label">Инкубация</label>
     <input type="text" name="system.incubation" value="{{system.incubation}}" class="wr-input-md" placeholder="напр. 3/7 часов / нет"/>
   </div>
 </div>
+
+{{#if isBloomDisease}}
+<div class="item-section ix-bloom-section">
+  <div class="item-section-title">ШТАММ «ЦВЕТЕНИЯ»</div>
+  <div class="weapon-row">
+    <label class="wr-label">Активный штамм</label>
+    <select name="system.strain" class="wr-select">
+      <option value="" {{#unless system.strain}}selected{{/unless}}>— не выбран —</option>
+      {{#each bloomStrains as |st|}}
+      <option value="{{st.key}}" {{#if (eq @root.system.strain st.key)}}selected{{/if}}>{{st.label}}</option>
+      {{/each}}
+    </select>
+  </div>
+  {{#if selectedBloomStrain}}
+  <div class="ix-bloom-card">
+    <div class="ix-bloom-line"><b>Эффект штамма «{{selectedBloomStrain.label}}»:</b> {{selectedBloomStrain.effect}}</div>
+    <div class="ix-bloom-line is-nurgle"><b>Покровительство Нургла:</b> {{selectedBloomStrain.nurgleEffect}}</div>
+  </div>
+  {{else}}
+  <div class="trait-fx-hint">Выберите один из 6 штаммов «Цветения» (Поксус, Мортус, Некросус, Долорус, Тентарус, Технофаг), чтобы увидеть эффекты для обычных целей и последователей Нургла.</div>
+  {{/if}}
+</div>
+{{/if}}
 
 <div class="item-section">
   <div class="item-section-title">СИМПТОМЫ</div>

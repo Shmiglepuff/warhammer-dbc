@@ -5,7 +5,7 @@ import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS,
          GEAR_CATEGORIES, TOOL_CATEGORIES,
          RIG_COMFORT, RIG_SLOT_SIZES }           from "../../constants/items.mjs";
 import { implantMech }                           from "../../constants/implant-mechanics.mjs";
-import { DISEASE_GODS }                          from "../../constants/diseases.mjs";
+import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/diseases.mjs";
 import { TECH_MIRACLE_TYPES }                    from "../../constants/tech.mjs";
 import { SKILLS_DEF }                            from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }            from "../../constants/characteristics.mjs";
@@ -22,7 +22,12 @@ export function applyCharacterContext(item, context) {
 
   // ── Болезнь ────────────────────────────────────────────────────────────────
   if (item.type === "disease") {
-    context.diseaseGodOptions = DISEASE_GODS;
+    context.diseaseGodOptions   = DISEASE_GODS;
+    context.diseaseTypeOptions  = DISEASE_TYPES;
+    context.isHouseruleDisease  = Boolean(sys.houserule);
+    context.isBloomDisease      = /цветен/i.test(String(item.name || ""));
+    context.bloomStrains        = BLOOM_STRAINS;
+    context.selectedBloomStrain = BLOOM_STRAINS.find(s => s.key === sys.strain) || null;
   }
 
   // ── Имплант: роспись механик (авто-числовое + Качество + памятка) ──────────

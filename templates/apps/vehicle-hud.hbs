@@ -34,6 +34,7 @@
       <span data-tooltip="Полный ход, м"><small>ПОЛН</small><b>{{move.full}}</b></span>
     </div>
     {{#if deflector}}<div class="whv-shield" data-tooltip="Щит-дефлектор: попадание отражается на 1d100 ≤ {{deflector}}"><i class="fa-solid fa-shield"></i> Дефлектор 1–{{deflector}}</div>{{/if}}
+    {{#if holo}}<div class="whv-shield warp" data-tooltip="Голополе: стрельба дальше «в упор» −20; Size −2; нет Прицеливания/Избирательных"><i class="fa-solid fa-wand-sparkles"></i> Голополе −20</div>{{/if}}
     {{#if flicker}}<div class="whv-shield warp" data-tooltip="Мерцающие Поля: стрелковые атаки дальше «в упор» −20"><i class="fa-solid fa-wand-sparkles"></i> Мерцание −20</div>{{/if}}
   </div>
 
@@ -71,6 +72,7 @@
       <a class="whx-tab {{#unless crewFilled}}alert{{/unless}} {{#if (eq drawer 'vcrew')}}active{{/if}}" data-drawer="vcrew" data-tooltip="Экипаж: {{crewFilled}}/{{stations.length}}"><i class="fa-solid fa-users"></i><span>Экипаж</span><b class="whv-cnt">{{crewFilled}}/{{stations.length}}</b></a>
       <a class="whx-tab {{#if states.length}}alert{{/if}} {{#if (eq drawer 'vstate')}}active{{/if}}" data-drawer="vstate" data-tooltip="Поломки и эффекты"><i class="fa-solid fa-screwdriver-wrench"></i><span>Поломки</span>{{#if states.length}}<b class="whx-badge">{{states.length}}</b>{{/if}}</a>
       <a class="whx-tab {{#if (eq drawer 'vmove')}}active{{/if}}" data-drawer="vmove" data-tooltip="Ходовая и манёвр"><i class="fa-solid fa-gauge-high"></i><span>Ход</span></a>
+      <a class="whx-tab {{#if (eq drawer 'vrules')}}active{{/if}}" data-drawer="vrules" data-tooltip="Особые свойства, черты, опции и снаряжение ({{rulesTotal}})"><i class="fa-solid fa-bolt"></i><span>Свойства</span>{{#if rulesTotal}}<b class="whv-cnt">{{rulesTotal}}</b>{{/if}}</a>
     </div>
   </div>
 
@@ -106,5 +108,57 @@
       <span><small>ХОДОВАЯ</small><b>{{#if move.spdDamage}}−{{move.spdDamage}} SPD{{else}}цела{{/if}}</b></span>
     </div>
     {{#if move.note}}<div class="whx-dr-note">{{move.note}}</div>{{/if}}
+  </div>
+
+  <div class="whx-drawer" data-panel="vrules">
+    <div class="whx-dr-h"><i class="fa-solid fa-bolt"></i>СВОЙСТВА МАШИНЫ<small>{{rulesTotal}} записей</small><a class="whx-dr-link" data-veh-open><i class="fa-solid fa-arrow-up-right-from-square"></i> Лист</a></div>
+    {{#if rulesTotal}}
+      {{#if specialRules.length}}
+      <div class="whv-rules-sec">
+        <div class="whv-rules-sub">Особые правила</div>
+        {{#each specialRules as |r|}}
+        <div class="whv-rule-row"><b>{{r.name}}:</b><span>{{r.text}}</span></div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if factionRules.length}}
+      <div class="whv-rules-sec">
+        <div class="whv-rules-sub">Правила фракции</div>
+        {{#each factionRules as |r|}}
+        <div class="whv-rule-row is-faction"><b>{{r.name}}:</b><span>{{r.text}}</span></div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if vehTraits.length}}
+      <div class="whv-rules-sec">
+        <div class="whv-rules-sub">Черты техники</div>
+        {{#each vehTraits as |t|}}
+        <div class="whv-rule-row is-trait"><b>{{t.name}}</b>{{#if t.displayRating}}<em>({{t.displayRating}})</em>{{/if}}{{#if t.benefit}}<span>{{t.benefit}}</span>{{/if}}</div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if activeOptions.length}}
+      <div class="whv-rules-sec">
+        <div class="whv-rules-sub">Активные опции</div>
+        {{#each activeOptions as |o|}}
+        <div class="whv-rule-row"><b>{{o.name}}:</b><span>{{o.text}}</span></div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{#if activeGear.length}}
+      <div class="whv-rules-sec">
+        <div class="whv-rules-sub">Активное оснащение</div>
+        {{#each activeGear as |g|}}
+        <div class="whv-rule-row is-gear"><b>{{g.name}}:</b><span>{{g.desc}}</span></div>
+        {{/each}}
+      </div>
+      {{/if}}
+    {{else}}
+    <div class="whx-dr-empty">У машины нет особых правил, черт или активного оснащения.</div>
+    {{/if}}
   </div>
 </div>

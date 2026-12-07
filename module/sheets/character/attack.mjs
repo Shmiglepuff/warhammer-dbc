@@ -16,6 +16,7 @@ import { decorateCogFrame } from "../v2/legacy-sheet.mjs";
 import { _resolveCharFormula } from "./shared.mjs";
 import { beginTargeting } from "../../combat/aim.mjs";
 import { getCommandModifiers } from "../../combat/command.mjs";
+import { vehicleTargetAttackMods } from "../../combat/vehicle-defense.mjs";
 import { esc } from "../../helpers/html.mjs";
 
 export class AttackMixin {
@@ -87,9 +88,22 @@ export class AttackMixin {
     const ammoSys    = loadedAmmo?.system;
     const ammoAtkMod = ammoSys?.attackMod ?? 0;
 
+    // Состояние первой выбранной цели — нужно для штрафов сочленений, техники и защитных полей.
+    const tgtActor       = [...(game.user?.targets ?? [])][0]?.actor ?? null;
+    const tgtIsVehicle   = tgtActor?.type === "vehicle";
+    const tgtJointAimMod = tgtActor?.system?.armorQualityMods?.jointAimMod ?? 0;
+    const isLaserAttack  = !isMelee && (
+      String(atkProfile?.damageSubtype || sys.damageSubtype || "").toLowerCase() === "ls"
+      || sys.weaponType === "las"
+    );
+    const vehDef = tgtIsVehicle
+      ? vehicleTargetAttackMods(tgtActor, { isMelee, isPointBlank: false, isLaser: isLaserAttack })
+      : { hitMods: [], sizeDelta: 0, blockAim: false, blockCalledShot: false, notes: [] };
+    const noAimEffective = !!(wp.noAim || vehDef.blockAim);
+
     const techBonus = techniqueOpts.extraBonus ?? 0;
     const charBase  = (this.actor.system.characteristics[charKey]?.total ?? 0) + (sys.attackBonus || 0) + wpAttackMod + gripWs;
-    const charVal   = charBase + techBonus + stanceBonus + (wp.noAim ? 0 : aimingBonus) + ammoAtkMod;
+    const charVal   = charBase + techBonus + stanceBonus + (noAimEffective ? 0 : aimingBonus) + ammoAtkMod;
 
     // Штраф усталости (мод препаратов уже учтён в char.total)
     const hasFatigue = (this.actor.system.fatigue?.value ?? 0) >= 1;
@@ -141,11 +155,6 @@ export class AttackMixin {
         rofModes.push({ value: "suppression", label: "Стрельба на подавление (−20)", bonus: -20 });
     }
 
-    // Состояние первой выбранной цели — нужно и для штрафов сочленений (Good.Q/Best.Q броня) и для техники.
-    const tgtActor  = [...(game.user?.targets ?? [])][0]?.actor ?? null;
-    const tgtIsVehicle = tgtActor?.type === "vehicle";
-    const tgtJointAimMod = tgtActor?.system?.armorQualityMods?.jointAimMod ?? 0;
-
     // Точное (Precise): −20 к штрафу Избирательных по сочленениям и глазам.
     // Если цель — техника (DoomBC Machines, стр. 3), прицел идёт по частям машины!
     const csMod = wp.calledShotMod || 0;
@@ -165,8 +174,9 @@ export class AttackMixin {
           { value: "joint",  label: "Сочленение/Шея",         penalty: -40 + tgtJointAimMod, precise: true },
           { value: "eye",    label: "Глаз",                   penalty: -50 + tgtJointAimMod, precise: true }
         ];
-    // Неточное / Взрывное (Imprecise) / Рассеивание / Широкий Взмах: нельзя делать Избирательные попадания
-    if (wp.noCalledShot || techniqueOpts.noCalledShot) {
+    // Неточное / Взрывное (Imprecise) / Рассеивание / Широкий Взмах / Голополе/Мерцающее Поле цели:
+    // нельзя делать Избирательные попадания.
+    if (wp.noCalledShot || techniqueOpts.noCalledShot || vehDef.blockCalledShot) {
       aimTargets = [aimTargets[0]];
     } else if (techniqueOpts.forceHead) {
       // Приём «Оглушить» без Takedown: обязательно в голову, штраф −20 уже в techBonus
@@ -216,16 +226,17 @@ export class AttackMixin {
       .filter(i => i.type === "trait" && /Nimble|Проворн/i.test(i.name))
       .map(i => Number(i.system.rating) || 0), 0);
     const tgtNimble = Math.max(tgtNimbleBase, Number(tgtActor?.system?.fieldNimble) || 0);
-    const tgtFlicker = !!(tgtIsVehicle && !isMelee && tgtActor.system?.derived?.flickerfield);
-    const tgtHolo    = !!(!isMelee && tgtActor?.system?.holoField);
+    const tgtHolo    = !!(!isMelee && !tgtIsVehicle && tgtActor?.system?.holoField);
     const tgtClone   = Number(tgtActor?.system?.cloneField?.bonus) || 0;
-    const tgtSkimmerMelee = !!(tgtIsVehicle && isMelee && tgtActor.system?.derived?.skimmer);
     const effTgtSize = (!isMelee && wp.eldarPrecise && tgtSize < 0) ? 0 : tgtSize;
+    const postHoloRawSize = tgtSize + (vehDef.sizeDelta || 0);
+    const postHoloEffSize = (!isMelee && wp.eldarPrecise && postHoloRawSize < 0) ? 0 : postHoloRawSize;
+    const vehSizeDeltaMod = (postHoloEffSize - effTgtSize) * 10;
     const commonMods = [
-      ...(tgtFlicker ? [{ label: "Мерцающее Поле цели (Flickerfield)", value: -20, autoCheck: true }] : []),
+      ...vehDef.hitMods.map(m => ({ vehKey: m.key, label: m.label, value: m.mod, autoCheck: m.auto })),
+      ...(vehSizeDeltaMod !== 0 ? [{ vehKey: "veh_holo_size", label: `Поле цели: Размер ${vehDef.sizeDelta}`, value: vehSizeDeltaMod, autoCheck: true }] : []),
       ...(tgtHolo ? [{ label: "Голо-Поле Эльдар цели (Holo-Field)", value: -20, autoCheck: true }] : []),
       ...(tgtClone > 0 ? [{ label: `Клонирующее Поле цели (−${tgtClone})`, value: -tgtClone, autoCheck: true }] : []),
-      ...(tgtSkimmerMelee ? [{ label: "Скиммер в рукопашной", value: -10, autoCheck: true }] : []),
       ...(!isMelee && wp.impulse ? [{ label: "Импульсное (очередь; ×2 без движения)", value: 10 }] : []),
       ...(tgtNimble && !(tgtCond.stunned || tgtHelpless) ? [{ label: `Цель Проворна (Nimble ${tgtNimble})`, value: -tgtNimble, autoCheck: true }] : []),
       ...(!tgtNimble && tgtNimbleFx?.base && tgtNimbleFx.note ? [{ label: `Nimble цели снят: ${tgtNimbleFx.note}`, value: 0 }] : []),
@@ -283,13 +294,14 @@ export class AttackMixin {
       const isAF      = m.autofail === true;
       const isChecked = m.autoCheck === true;
       const dispVal   = isAF ? "провал" : (m.value >= 0 ? `+${m.value}` : `${m.value}`);
-      const note      = m.note ? ` [${m.note}]` : "";
+      const note      = m.note ? ` [${esc(m.note)}]` : "";
+      const vehAttr   = m.vehKey ? ` data-veh-key="${esc(m.vehKey)}"` : "";
       return `<label class="attack-mod-check${isChecked ? " atk-mod-auto" : ""}">
-        <input type="checkbox" class="atk-mod-cb"
-               data-value="${isAF ? 0 : m.value}" data-label="${m.label}"
+        <input type="checkbox" class="atk-mod-cb"${vehAttr}
+               data-value="${isAF ? 0 : m.value}" data-label="${esc(m.label)}"
                ${isAF    ? 'data-autofail="true"' : ""}
                ${isChecked ? "checked" : ""}/>
-        <span>${m.label} (${dispVal})${note}${isChecked ? " 😓" : ""}</span>
+        <span>${esc(m.label)} (${dispVal})${note}${isChecked ? " 😓" : ""}</span>
       </label>`;
     }).join("");
 
@@ -449,9 +461,11 @@ export class AttackMixin {
       return `<label class="a3-mode"><input type="radio" name="atk-rof" value="${mm.value}" data-bonus="${mm.bonus}" data-char="${mm.char || ""}" data-short="${title}" ${i === 0 ? "checked" : ""}/>`
         + `<span class="a3-mode-t">${title}${extra ? `<small>${extra}</small>` : ""}</span><b class="a3-mode-b">${mm.bonus ? sgn(mm.bonus) : "±0"}</b></label>`;
     }).join("");
-    const aimingPills = [["none", 0, "Нет"], ["half", 10, "Полу +10"], ["full", 20, "Полное +20"]].map(([v, bon, lbl]) =>
-      `<label class="a3-seg-i"><input type="radio" name="atk-aiming" value="${v}" data-bonus="${bon}" ${currentAiming === v ? "checked" : ""}/><span>${lbl}</span></label>`
-    ).join("");
+    const aimingPills = [["none", 0, "Нет"], ["half", 10, "Полу +10"], ["full", 20, "Полное +20"]].map(([v, bon, lbl]) => {
+      const blocked = vehDef.blockAim && v !== "none";
+      const checked = vehDef.blockAim ? (v === "none") : (currentAiming === v);
+      return `<label class="a3-seg-i"${blocked ? ' data-tooltip="Поле цели блокирует Прицеливание (кроме дистанции «в упор»)"' : ""}><input type="radio" name="atk-aiming" value="${v}" data-bonus="${bon}" ${checked ? "checked" : ""} ${blocked ? "disabled" : ""}/><span>${lbl}</span></label>`;
+    }).join("");
 
     const gripHasEffect = gripDef && (gripDef.ws || gripDef.dmgFlat || (gripDef.addProps?.length) || gripDef.sbHalf);
     const gripProfileNote = (atkProfile || gripHasEffect || gripList.length > 1) ? `
@@ -500,20 +514,30 @@ export class AttackMixin {
     // Карточка цели: кто выбран перекрестием и что про него важно для атаки.
     const _tgts = [...(game.user?.targets ?? [])];
     const _tTok = _tgts[0] || null;
+    const vehNotesList = [
+      ...(vehDef.blockAim || vehDef.blockCalledShot
+        ? ["Поле цели: Прицеливание и Избирательные атаки запрещены (работает дальше дистанции «в упор»)."]
+        : []),
+      ...vehDef.notes
+    ];
+    const vehNotesHtml = vehNotesList.length
+      ? `<div class="a3-note">${rollIcon("shield", "#8fd0ff")}${vehNotesList.map(n => esc(n)).join("<br>")}</div>`
+      : "";
     const tgtCardHtml = _tTok ? `
         <div class="a3-tgt">
           <img src="${esc(_tTok.document?.texture?.src || tgtActor?.img || "")}" alt=""/>
           <div class="a3-tgt-t"><small>Цель${_tgts.length > 1 ? ` (выбрано ${_tgts.length})` : ""}</small><b>${esc(_tTok.name || tgtActor?.name || "")}</b></div>
           <div class="a3-tgt-chips">
             <span id="a3-tgt-dist" class="hidden"></span>
-            ${tgtSize ? `<span class="${tgtSize > 0 ? "good" : "bad"}">Размер ${tgtSize > 0 ? "+" : ""}${tgtSize}</span>` : ""}
+            ${tgtSize ? `<span class="${tgtSize > 0 ? "good" : "bad"}">Размер ${tgtSize > 0 ? "+" : ""}${tgtSize}${vehDef.sizeDelta ? ` (${postHoloRawSize >= 0 ? "+" : ""}${postHoloRawSize})` : ""}</span>` : (vehDef.sizeDelta ? `<span class="bad">Размер ${vehDef.sizeDelta}</span>` : "")}
+            ${vehDef.blockAim ? `<span class="bad">Поле (без прицела)</span>` : ""}
             ${isMelee && tgtActor?.system?.meleeStance && tgtActor.system.meleeStance !== "standard" ? `<span>Стойка: ${esc(tgtStance?.label || "")}</span>` : ""}
             ${tgtNimble ? `<span class="bad">Проворна ${tgtNimble}</span>` : ""}
             ${tgtHelpless ? `<span class="good">Беспомощна</span>` : ""}
             ${tgtCond.stunned ? `<span class="good">Оглушена</span>` : ""}
             ${tgtCond.prone ? `<span>Лежит</span>` : ""}
           </div>
-        </div>` : `
+        </div>${vehNotesHtml}` : `
         <div class="a3-tgt none"><i class="fa-solid fa-crosshairs"></i><div class="a3-tgt-t"><small>Цель</small><b>не выбрана</b></div>
           <div class="a3-tgt-chips"><span>«Выбрать цель» — перекрестие на карте</span></div></div>`;
 
@@ -692,7 +716,7 @@ export class AttackMixin {
           shortRange, maximal, bandIdx, pointBlank, vehicleSide,
           cover: parseInt(html.find("#atk-cover").val()) || 0,
           helpless: html.find("#atk-helpless").is(":checked"),
-          aimed: newAiming !== "none" && !wp.noAim,
+          aimed: newAiming !== "none" && !(wp.noAim || (vehDef.blockAim && !pointBlank)),
           profile: atkProfile, attackNote,
           weaponOff, gripKey,
           gripProps: gripDef ? gripDef.addProps : [],
@@ -702,7 +726,7 @@ export class AttackMixin {
           // Условные эффекты боеприпаса, отмеченные игроком (стр. 203).
           ammoCondProps, ammoCondDmg, talentToggles,
           ammoCondLabels: ammoCondSel.map(c => c.label),
-          aimingLabel: (newAiming !== "none" && !wp.noAim)
+          aimingLabel: (newAiming !== "none" && !(wp.noAim || (vehDef.blockAim && !pointBlank)))
             ? (newAiming === "half" ? "Полу-прицеливание (+10)" : "Полное прицеливание (+20)")
             : "",
           commandPresence: !!cmdAtk.presence.extreme,
@@ -747,9 +771,21 @@ export class AttackMixin {
         const $rof   = html.find("input[name='atk-rof']:checked");
         const rofBon = parseInt($rof.data("bonus")) || 0;
         const aimPen = parseInt(html.find("#atk-aim option:selected").data("penalty"))    || 0;
+        const pbOn   = html.find("#atk-pointblank").is(":checked")
+                    || html.find(`.atk-mod-cb[data-label="Дистанция в упор"]`).is(":checked");
+        if (vehDef.blockAim) {
+          html.find("input[name='atk-aiming']").each((_, el) => {
+            const dis = !pbOn && el.value !== "none";
+            el.disabled = dis;
+            if (dis && el.checked) {
+              el.checked = false;
+              html.find("input[name='atk-aiming'][value='none']").prop("checked", true);
+            }
+          });
+        }
         // Меткое (стр. 166): одиночные выстрелы получают удвоенный бонус Прицеливания.
         const accX2  = (wp.accurate && $rof.val() === "single") ? 2 : 1;
-        const aimBon = wp.noAim ? 0
+        const aimBon = (wp.noAim || (vehDef.blockAim && !pbOn)) ? 0
                      : (parseInt(html.find("input[name='atk-aiming']:checked").data("bonus")) || 0) * accX2;
         const extra  = (!techniqueOpts.isSwift && !techniqueOpts.isLightning)
                      ? (lightCb ? -20 : (swiftCb ? -10 : 0))
@@ -818,7 +854,20 @@ export class AttackMixin {
       // Шкала дистанции: клик выбирает зону = соответствующий модификатор (повторный — снимает).
       const RZ = { pb: "Дистанция в упор", sh: "Короткая дистанция", cb: "Боевая дистанция", lg: "Дальняя дистанция", ex: "Экстремальная дистанция" };
       const rzCb = k => root.querySelector(`.atk-mod-cb[data-label="${RZ[k]}"]`);
-      const syncRz = () => root.querySelectorAll(".a3-rz[data-rz]").forEach(z => z.classList.toggle("is-on", !!rzCb(z.dataset.rz)?.checked));
+      let lastVehPb = false;
+      const syncRz = () => {
+        root.querySelectorAll(".a3-rz[data-rz]").forEach(z => z.classList.toggle("is-on", !!rzCb(z.dataset.rz)?.checked));
+        if (vehDef.blockAim || vehDef.sizeDelta) {
+          const isPb = !!rzCb("pb")?.checked || !!root.querySelector("#atk-pointblank")?.checked;
+          if (isPb !== lastVehPb) {
+            lastVehPb = isPb;
+            for (const vk of ["veh_holo", "veh_holo_size"]) {
+              const cb = root.querySelector(`.atk-mod-cb[data-veh-key="${vk}"]`);
+              if (cb) cb.checked = !isPb;
+            }
+          }
+        }
+      };
       root.querySelectorAll(".a3-rz[data-rz]").forEach(z => z.addEventListener("click", () => {
         const on = !rzCb(z.dataset.rz)?.checked;
         for (const k of Object.keys(RZ)) { const cb = rzCb(k); if (cb) cb.checked = on && k === z.dataset.rz; }

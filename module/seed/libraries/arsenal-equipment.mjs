@@ -16,7 +16,8 @@ const ARSENAL_WATCH_FILES = [
   "aeldari-psy-library.mjs", "toad-psy-library.mjs", "shields.mjs",
   "ship-components.mjs", "small-craft.mjs", "tech-powers-library.mjs",
   "vehicle-equipment.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs",
-  "aeldari-vehicles-ext.mjs", ...CATALOG_WATCH_FILES
+  "aeldari-vehicles-ext.mjs", "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs",
+  ...CATALOG_WATCH_FILES
 ];
 
 /** Последовательная заливка паков снаряжения/оружия/кораблей/техники в рамках сидера "arsenal". */
@@ -347,12 +348,32 @@ export async function seedArsenalEquipment() {
   try {
     const pack = game.packs.get("warhammer-dbc.vehicle-equipment");
     if (!pack) throw new Error("Компендиум 'vehicle-equipment' не найден.");
-    const VE_SYNC_KEYS = ["availability", "description", "notes", "book", "source"];
+    const VE_SYNC_KEYS = [
+      "availability", "description", "notes", "book", "source",
+      "houserule", "category", "compatible", "effects"
+    ];
+    const veFolderPath = (e) => {
+      const s = e.system || {};
+      if (s.book === "houserules" || s.houserule === "daemonShells") return ["Хоумрулы", "Демонические Оболочки"];
+      if (s.book === "throne") return ["Книга Трона"];
+      if (s.book === "aeldari-tech") {
+        const fArr = Array.isArray(e.folder) ? e.folder : [];
+        const isVariant = fArr.some(seg => /Вариант/i.test(String(seg || "")));
+        if (isVariant || s.category === "exodite") return ["Книга Аэльдари: Техника", "Опции и Варианты"];
+        if (s.category === "drukhari") return ["Книга Аэльдари: Техника", "Модификации Друкхари"];
+        return ["Книга Аэльдари: Техника", "Модификации Аэльдари"];
+      }
+      return ["DoomBC Machines"];
+    };
     if (!seedMode.sync) {
       const missing = await _indexMissing(pack, VEHICLE_EQUIPMENT);
       if (missing.length) {
         await _unlockPack(pack);
-        const toAdd = missing.map(e => ({ name: e.name, type: e.type, img: e.img, system: e.system }));
+        const cache = {}, toAdd = [];
+        for (const e of missing) {
+          const folderId = await _ensureWeaponFolder(pack, veFolderPath(e), cache);
+          toAdd.push({ name: e.name, type: e.type, img: e.img, folder: folderId, system: e.system });
+        }
         await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
         seedLog(`Warhammer DBC | Снаряжение техники: добавлено ${toAdd.length}.`);
@@ -361,11 +382,20 @@ export async function seedArsenalEquipment() {
       await _unlockPack(pack);
       const docs   = await pack.getDocuments();
       const byName = new Map(docs.map(d => [d.name, d]));
+      const cache  = {};
       const toAdd = [], toUpdate = [];
       for (const e of VEHICLE_EQUIPMENT) {
+        const wantPath = veFolderPath(e);
         const ex = byName.get(e.name);
-        if (!ex) { toAdd.push({ name: e.name, type: e.type, img: e.img, system: e.system }); continue; }
+        if (!ex) {
+          const folderId = await _ensureWeaponFolder(pack, wantPath, cache);
+          toAdd.push({ name: e.name, type: e.type, img: e.img, folder: folderId, system: e.system });
+          continue;
+        }
         const upd = { _id: ex.id };
+        if (!_matchesWantPath(pack, ex, wantPath)) {
+          upd.folder = await _ensureWeaponFolder(pack, wantPath, cache);
+        }
         _diffSystemFields(ex.system, e.system, VE_SYNC_KEYS, upd);
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
@@ -428,8 +458,8 @@ export async function seedArsenalEquipment() {
     if (!pack) throw new Error("Компендиум 'vehicle-traits' не найден.");
     const VT_SYNC_KEYS = [
       "description", "notes", "benefit", "availability",
-      "hasRating", "rating", "hasRating2", "rating2", "hasRating3", "rating3",
-      "book", "source"
+      "hasRating", "rating", "ratingLabel", "hasRating2", "rating2", "hasRating3", "rating3",
+      "book", "source", "effects"
     ];
     if (!seedMode.sync) {
       const missing = await _indexMissing(pack, VEHICLE_TRAITS);
@@ -450,7 +480,9 @@ export async function seedArsenalEquipment() {
         if (!ex) { toAdd.push({ name: t.name, type: t.type, img: t.img, system: t.system }); continue; }
         const upd = { _id: ex.id };
         _diffSystemFields(ex.system, t.system, VT_SYNC_KEYS, upd);
-        if (_diffEffects(ex.system?.effects, t.system?.effects)) upd["system.effects"] = t.system.effects;
+        if (!("system.effects" in upd) && _diffEffects(ex.system?.effects, t.system?.effects)) {
+          upd["system.effects"] = t.system.effects;
+        }
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
       if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }

@@ -5,6 +5,13 @@ import { _charLabel } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { UNKNOWN_ORIGIN_ROLLS, getArmourHistoryDef } from "../../../constants/power-armour-history.mjs";
 import { chatMode, applyChatMode } from "../../../helpers/utils.mjs";
+import { openLibraryBrowser } from "../../../apps/library-browser.mjs";
+
+const DISEASE_GROUP_LABELS = {
+  common: "Обычные болезни",
+  artificial: "Искусственные болезни",
+  warp: "Варп-болезни"
+};
 
 export function bindGeneral(html) {
   // ── Мастер создания / повторный выбор элитного архетипа ─────────────────
@@ -235,10 +242,18 @@ export function bindGeneral(html) {
     if (item) await item.update({ "system.active": !item.system.active });
   });
   html.find(".disease-add-btn").click(async () => {
-    const [it] = await this.actor.createEmbeddedDocuments("Item", [
-      { name: "Новая болезнь", type: "disease", system: { diseaseType: "warp" } }
-    ]);
-    it?.sheet.render(true);
+    await openLibraryBrowser(this.actor, {
+      title: "Библиотека — Болезни",
+      packs: ["warhammer-dbc.diseases"],
+      filter: d => d.type === "disease",
+      groupBy: d => d.system?.poxFamily
+        ? "Семейство Поксов"
+        : (DISEASE_GROUP_LABELS[d.system?.diseaseType] || "Болезни"),
+      custom: {
+        label: "Создать свою",
+        data: { name: "Новая болезнь", type: "disease", system: { diseaseType: "warp" } }
+      }
+    });
   });
   html.find(".corruption-roll").click(() => {
     const wp = this.actor.system.characteristics.wp?.total ?? 0;

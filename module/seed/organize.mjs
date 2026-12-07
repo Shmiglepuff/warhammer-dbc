@@ -27,9 +27,10 @@ export const BOOKS = {
   "aeldari-branches": "Книга Аэльдари: Ответвления",
   "aeldari-tech":     "Книга Аэльдари: Техника",
   toad:               "Жабья Книга Псайкеров",
-  machines:           "DoomBC Machines"
+  machines:           "DoomBC Machines",
+  houserules:         "Хоумрулы"
 };
-const ORDER = ["core", "throne", "noctis", "void", "aeldari", "aeldari-branches", "aeldari-tech", "toad", "machines"];
+const ORDER = ["core", "throne", "noctis", "void", "aeldari", "aeldari-branches", "aeldari-tech", "toad", "machines", "houserules"];
 
 const BOOK_KEY_ALIASES = {
   core:               "core",
@@ -44,7 +45,12 @@ const BOOK_KEY_ALIASES = {
   "aeldari-tech":     "aeldari-tech",
   toad:               "toad",
   "toad-psyker":      "toad",
-  machines:           "machines"
+  machines:           "machines",
+  houserules:         "houserules",
+  houserule:          "houserules",
+  hr:                 "houserules",
+  "хоумрулы":         "houserules",
+  "хоумрул":          "houserules"
 };
 
 /** Нормализовать ключ книги (алиасы/регистр/пробелы) → канонический ключ или "". */
@@ -63,7 +69,8 @@ const BOOK_ROOTS = {
   aeldari:            /^(?:Книга Аэльдари|АЭЛЬДАРИ)$/i,
   "aeldari-branches": /^Книга Аэльдари:\s*Ответвления$/i,
   "aeldari-tech":     /^Книга Аэльдари:\s*Техника$/i,
-  machines:           /^DoomBC Machines$/i
+  machines:           /^DoomBC Machines$/i,
+  houserules:         /^Хоумрулы$/i
 };
 const AELDARI_ROOT = /Азуриан|Аэльдари|Эльдар|Арлекин|Иннари|Экзодит|Корсар|Курноус|Друкхари|Drukhari|Гемункул|Кабал|Культ Ведьм/i;
 const AELDARI_BRANCH_ROOT = /Друкхари|Drukhari|Гемункул|Кабал|Культ Ведьм|Арлекин|Harlequin|Иннари|Ynnari|Экзодит|Exodite/i;
@@ -161,6 +168,7 @@ export function bookOf(doc, packName, rootName, sets) {
   const root = String(rootName || "");
   const t = sourceText(doc);
 
+  if (s.houserule || /^Хоумрул/i.test(src) || BOOK_ROOTS.houserules.test(root)) return "houserules";
   if (/Liber Noctis/i.test(t) || BOOK_ROOTS.noctis.test(root) || inSet(sets?.noctis, doc, packName)) return "noctis";
   if (/Жаб(ья|ьей) Книг/i.test(t) || BOOK_ROOTS.toad.test(root)) return "toad";
   if (/Книг[аиуе] Трона/i.test(t) || BOOK_ROOTS.throne.test(root) || inSet(sets?.throne, doc, packName)) return "throne";

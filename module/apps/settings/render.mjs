@@ -328,6 +328,7 @@ function renderRulesSection(values, { isGM }) {
   const coreMods = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "core-modules");
   const hrAstartes = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-astartes");
   const hrExtra = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-extra");
+  const hrContent = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-content");
   const toadItems = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "toad");
   const renderItem = (i) => i.kind === "segmented"
     ? renderSegmentedRow(i, values, { isGM })
@@ -354,6 +355,10 @@ function renderRulesSection(values, { isGM }) {
       <h4 class="whs-subgroup-title" style="margin:12px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78">Дополнения «Адептус Тяпляпус» (Предсказания и Силовая броня)</h4>
       <div class="whs-list">
         ${hrExtra.map(renderItem).join("")}
+      </div>
+      <h4 class="whs-subgroup-title" style="margin:12px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78">Дополнительные библиотеки (Хоумрулы)</h4>
+      <div class="whs-list">
+        ${hrContent.map(renderItem).join("")}
       </div>
     </section>
 

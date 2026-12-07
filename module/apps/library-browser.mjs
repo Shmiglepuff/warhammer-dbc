@@ -3,7 +3,41 @@ import { Dialog, centerPicker, pickerPos } from "../sheets/character/shared.mjs"
 import { gearNameRu } from "../constants/gear-localization.mjs";
 import { packDocs } from "../helpers/pack-cache.mjs";
 import { esc } from "../helpers/html.mjs";
+import { isHouseruleDocAllowed } from "../helpers/houserules.mjs";
 
+const DISEASE_TYPE_LABELS = {
+  common: "Обычная",
+  artificial: "Искусственная",
+  warp: "Варп"
+};
+const DISEASE_SEV_LABELS = {
+  light: "Лёгкая",
+  severe: "Тяжёлая",
+  deadly: "Смертельная"
+};
+const DISEASE_GOD_LABELS = {
+  nurgle: "Нургл",
+  tzeentch: "Тзинч",
+  slaanesh: "Слаанеш",
+  khorne: "Кхорн",
+  other: "Иное"
+};
+const VEH_GEAR_CAT_LABELS = {
+  general: "Общее",
+  dreadnought: "Дредноут",
+  throne: "Книга Трона",
+  aeldari: "Аэльдари",
+  drukhari: "Друкхари",
+  harlequin: "Арлекины",
+  exodite: "Экзодиты",
+  daemonShell: "Дем. оболочка"
+};
+const BOOK_SHORT_LABELS = {
+  machines: "Техника",
+  "aeldari-tech": "Аэльдари",
+  throne: "Книга Трона",
+  houserules: "Хоумрул"
+};
 
 export function itemDisplayName(name) {
   return gearNameRu(name);
@@ -23,6 +57,18 @@ function folderLabel(doc) {
 
 function descriptionOf(doc) {
   const s = doc.system || {};
+  if (doc.type === "disease") {
+    const lines = [];
+    if (s.symptoms) lines.push(`Симптомы: ${s.symptoms}`);
+    if (s.vectors) lines.push(`Векторы: ${s.vectors}`);
+    if (s.incubation) lines.push(`Инкубация: ${s.incubation}`);
+    if (s.cure) lines.push(`Излечение: ${s.cure}`);
+    if (s.description) lines.push(s.description);
+    if (lines.length) return lines.join("\n");
+  }
+  if (doc.type === "vehicleTrait" && s.benefit && s.description && s.benefit !== s.description) {
+    return `${s.benefit}\n\n${s.description}`;
+  }
   return s.benefit || s.description || s.notes || s.effect || "Описание не заполнено.";
 }
 
@@ -40,7 +86,39 @@ function metaOf(doc) {
     if (Number(s.power)) values.push(`Энергия ${s.power}`);
     if (Number(s.space)) values.push(`Место ${s.space}`);
   }
+  if (doc.type === "disease") {
+    const tLabel = DISEASE_TYPE_LABELS[s.diseaseType];
+    if (tLabel) values.push(tLabel);
+    if (DISEASE_SEV_LABELS[s.severity]) values.push(DISEASE_SEV_LABELS[s.severity]);
+    if (DISEASE_GOD_LABELS[s.god]) values.push(DISEASE_GOD_LABELS[s.god]);
+    if (s.poxFamily) values.push("Поксы");
+  }
+  if (doc.type === "vehicleGear") {
+    const cat = VEH_GEAR_CAT_LABELS[s.category];
+    if (cat) values.push(cat);
+    if (s.compatible) values.push(s.compatible);
+    const av = Number(s.availability);
+    if (Number.isFinite(av)) values.push(`R ${av > 0 ? `+${av}` : av}`);
+  }
+  if (doc.type === "vehicleTrait") {
+    const bk = BOOK_SHORT_LABELS[s.book];
+    if (bk) values.push(bk);
+    if (s.ratingLabel) values.push(`(${s.ratingLabel})`);
+    else if (s.hasRating) values.push(s.hasRating3 ? "(X/Y/Z)" : s.hasRating2 ? "(X/Y)" : "(X)");
+  }
   return values.join(" · ");
+}
+
+function badgesOf(doc) {
+  const s = doc.system || {};
+  const pills = [];
+  if (s.fanmade) {
+    pills.push(`<span class="pick-tag pick-tag-fan" data-tooltip="Авторская болезнь (В)">(В)</span>`);
+  }
+  if (s.houserule) {
+    pills.push(`<span class="pick-tag pick-tag-hr" data-tooltip="Контент хоумрула">Хоумрул</span>`);
+  }
+  return pills.join("");
 }
 
 /**
@@ -54,6 +132,7 @@ export async function openLibraryBrowser(actor, {
   groupBy = null,
   prepare = null,
   custom = null,
+  includeDisabledHouserules = false,
   empty = "В этой библиотеке пока нет доступных записей."
 } = {}) {
   const loadedPacks = await Promise.all(packs.map(async collection => {
@@ -68,6 +147,7 @@ export async function openLibraryBrowser(actor, {
   for (const entry of loadedPacks) {
     if (!entry) continue;
     for (const doc of entry.docs) {
+      if (!includeDisabledHouserules && !isHouseruleDocAllowed(doc)) continue;
       if (!filter || filter(doc)) documents.push({ doc, pack: entry.collection });
     }
   }
@@ -88,10 +168,13 @@ export async function openLibraryBrowser(actor, {
       const id = `${pack}|${doc.id}`;
       const name = itemDisplayName(doc.name);
       const meta = metaOf(doc);
-      return `<article class="pick-row" data-entry="${esc(id)}" data-search="${esc(`${doc.name} ${name} ${label}`.toLocaleLowerCase("ru"))}">
+      const badges = badgesOf(doc);
+      const searchStr = `${doc.name} ${name} ${label} ${meta} ${doc.system?.compatible || ""}`.toLocaleLowerCase("ru");
+      return `<article class="pick-row" data-entry="${esc(id)}" data-search="${esc(searchStr)}">
         <div class="pick-head">
           <button type="button" class="pick-exp" data-expand aria-label="Показать описание">▸</button>
           <span class="pick-name" data-expand data-tooltip="${esc(doc.name)}">${esc(name)}</span>
+          ${badges}
           ${meta ? `<span class="pick-req">${esc(meta)}</span>` : ""}
           <button type="button" class="pick-add" data-add="${esc(id)}" data-tooltip="Добавить: ${esc(name)}"><i class="fa-solid fa-plus"></i></button>
         </div>

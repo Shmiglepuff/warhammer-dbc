@@ -162,4 +162,29 @@ export function applyCombatContext(item, context) {
     }
     context.statusInfo = SHIELD_STATUS[sys.status] || SHIELD_STATUS.inactive;
   }
+
+  // ── Оснащение техники (vehicleGear) ────────────────────────────────────────
+  if (item.type === "vehicleGear") {
+    if (!sys.effects || typeof sys.effects !== "object") sys.effects = {};
+    context.vehicleGearCategories = {
+      general:     "Общее",
+      dreadnought: "Дредноут",
+      throne:      "Книга Трона",
+      aeldari:     "Аэльдари",
+      drukhari:    "Друкхари",
+      harlequin:   "Арлекины",
+      exodite:     "Экзодиты",
+      daemonShell: "Демоническая оболочка"
+    };
+    context.vehicleGearRamTypes = {
+      "":        "— (стандарт I(Cr))",
+      impact:    "Ударный (I)",
+      rending:   "Разрывной (R)",
+      explosive: "Взрывной (X)",
+      energy:    "Энергетический (E)"
+    };
+    context.hasActiveGearEffects = Object.values(sys.effects).some(v =>
+      Array.isArray(v) ? v.length > 0 : Boolean(v)
+    );
+  }
 }

@@ -17,6 +17,7 @@ import { vitalCharMods } from "../../constants/vitals.mjs";
 import { physiology, effectiveNimble } from "../../helpers/physiology.mjs";
 import {
   getAstartesHouseruleMods,
+  isExpandedDiseasesEnabled,
   isHelmetlessEnabled,
   isPowerArmourHistoriesEnabled
 } from "../../helpers/houserules.mjs";
@@ -79,6 +80,35 @@ function _findItem(actorItems, items, id) {
   if (!id) return undefined;
   if (typeof actorItems?.get === "function") return actorItems.get(id);
   return items.find(i => i?.id === id || i?._id === id);
+}
+
+const CHAOS_PATRON_RE = Object.freeze({
+  nurgle:   /\bnurgle\b|нургл/i,
+  khorne:   /\bkhorne\b|кхорн/i,
+  tzeentch: /\btzeentch\b|тзинч/i,
+  slaanesh: /\bslaanesh\b|слаанеш/i
+});
+const CHAOS_PATRON_ITEM_RE = /покровительств|метк|mark\s+of|посвящ|dedicated|devoted|patron|чемпион|champion|благослов|blessed\s+by|присяг/i;
+
+/** Проверить покровительство бога Хаоса (Nurgle/Khorne/Tzeentch/Slaanesh) по полям актёра и чертам/талантам. */
+export function _hasChaosPatron(actor, god) {
+  const g = String(god || "").trim().toLowerCase();
+  const re = CHAOS_PATRON_RE[g];
+  if (!re || !actor) return false;
+  const sys = actor.system || {};
+  for (const val of [sys.patronGod, sys.patron, sys.chaosGod, sys.allegiance, sys.alignment]) {
+    if (val && re.test(String(val))) return true;
+  }
+  const list = Array.isArray(actor.items) ? actor.items : [...(actor.items?.values?.() ?? actor.items ?? [])];
+  for (const it of list) {
+    if (!it || (it.type !== "trait" && it.type !== "talent" && it.type !== "mutation")) continue;
+    const slug = String(it.system?.slug || "").toLowerCase();
+    if (slug === `mark-of-${g}` || slug === `patron-${g}` || slug === `dedicated-${g}`) return true;
+    const nm = String(it.name || "");
+    if (re.test(nm) && (CHAOS_PATRON_ITEM_RE.test(nm) || it.system?.god === g)) return true;
+    if (it.system?.god === g && CHAOS_PATRON_ITEM_RE.test(nm)) return true;
+  }
+  return false;
 }
 
 /** Расчёт всех производных полей персонажа, демона, демон-принца и NPC. */
@@ -299,6 +329,74 @@ export function prepareCharacterData(actor, system = actor.system) {
     if (e.speedMod)   traitSpeedMod  += e.speedMod;
     if (e.woundsBonus) traitWoundsBonus += Number(e.woundsBonus) || 0;
   }
+  // ── Хоумрул «Расширенные Болезни» (только при включённом тумблере мира) ───
+  let diseaseAcrobaticsMod = 0;
+  let diseaseApAllPenalty = 0;
+  let diseaseFearless = false;
+  const diseaseNotes = [];
+  const isNurglePatron = isExpandedDiseasesEnabled() ? _hasChaosPatron(actor, "nurgle") : false;
+  if (isExpandedDiseasesEnabled()) {
+    for (const item of items) {
+      if (item.type !== "disease" || item.system?.active !== true) continue;
+      const nm = String(item.name || "");
+      const isHrDis = item.system?.houserule === "expandedDiseases";
+      if (!isHrDis && !/Бесконечное Нагноение|Ползучая Оспа|Ооазепокс|Цветение/i.test(nm)) continue;
+
+      // Бесконечное Нагноение: +5 T и +5 макс. Ран (даже для последователей Нургла).
+      if (/Бесконечное Нагноение/i.test(nm)) {
+        traitCharValueBonus.t = (traitCharValueBonus.t || 0) + 5;
+        traitWoundsBonus += 5;
+        diseaseNotes.push(`Бесконечное Нагноение: +5 T, +5 Ран${isNurglePatron ? " (дар Нургла)" : ""}`);
+      }
+      // Ползучая Оспа (не-Нургл): −1 SPD.
+      if (/Ползучая Оспа/i.test(nm) && !isNurglePatron) {
+        traitSpeedMod -= 1;
+        diseaseNotes.push("Ползучая Оспа: −1 SPD");
+      }
+      // Ооазепокс (не-Нургл): +20 к Акробатике.
+      if (/Ооазепокс/i.test(nm) && !isNurglePatron) {
+        diseaseAcrobaticsMod += 20;
+        diseaseNotes.push("Ооазепокс: +20 Акробатика");
+      }
+      // Цветение: эффекты и дары по штамму (item.system.strain).
+      if (/Цветение/i.test(nm)) {
+        const strain = String(item.system?.strain || "").trim().toLowerCase();
+        if (isNurglePatron) {
+          if (strain === "poksus") {
+            traitCharValueBonus.fel = (traitCharValueBonus.fel || 0) + 20;
+            traitCharValueBonus.wp  = (traitCharValueBonus.wp  || 0) + 20;
+            diseaseNotes.push("Цветение (Поксус, Нургл): +20 F/W (+49 против психосил и убеждения сдаться)");
+          } else if (strain === "nekrosus") {
+            natArmourAP += 1;
+            diseaseNotes.push("Цветение (Некросус, Нургл): +1 Естественная Броня (до 7 в бою)");
+          } else if (strain === "dolorus") {
+            diseaseFearless = true;
+            diseaseNotes.push("Цветение (Долорус, Нургл): Бесстрашие (иммунитет к Страху, Шоку, Подавлению и Боли)");
+          }
+        } else {
+          if (strain === "poksus") {
+            traitCharValueBonus.fel = (traitCharValueBonus.fel || 0) - 20;
+            traitCharValueBonus.wp  = (traitCharValueBonus.wp  || 0) - 20;
+            diseaseNotes.push("Цветение (Поксус): −20 F/W (соц.), макс. PR 7");
+          } else if (strain === "nekrosus") {
+            diseaseApAllPenalty += 1;
+            diseaseNotes.push("Цветение (Некросус): −1 AP всей брони (без T.b/Machine в поглощении)");
+          } else if (strain === "dolorus") {
+            diseaseNotes.push("Цветение (Долорус): при непоглощённом уроне — W+0 или Ступор (1+Провалы раундов)");
+          }
+        }
+      }
+    }
+  }
+  system.expandedDiseaseMods = {
+    active: diseaseNotes.length > 0,
+    isNurgle: isNurglePatron,
+    acrobaticsMod: diseaseAcrobaticsMod,
+    apPenalty: diseaseApAllPenalty,
+    fearless: diseaseFearless,
+    notes: diseaseNotes
+  };
+
   // ── Хоумрул усиления Астартес (включается отдельно по 4 тумблерам в настройках) ─
   const hrAstartes = actorType === "character" ? getAstartesHouseruleMods(actor) : { active: false, reactions: 0, unAg: 0, init: 0, wounds: 0 };
   system.houseruleMods = hrAstartes;
@@ -791,13 +889,14 @@ export function prepareCharacterData(actor, system = actor.system) {
   system.armorQualityMods = armorQualityMods;
   const carapaceAP = { body: system.physio?.carapace ? 4 : 0 };
   const wornAP = (k) => Math.max(armorFromItems[k], armorManual[k] || 0, carapaceAP[k] || 0);
+  const apPen = diseaseApAllPenalty;
   const armorAP = {
-    head:     wornAP("head")     + (shieldAP.head     || 0) + traitArmourAll + traitArmorLoc.head,
-    body:     wornAP("body")     + (shieldAP.body     || 0) + traitArmourAll + traitArmorLoc.body,
-    leftArm:  wornAP("leftArm")  + (shieldAP.leftArm  || 0) + traitArmourAll + traitArmorLoc.leftArm,
-    rightArm: wornAP("rightArm") + (shieldAP.rightArm || 0) + traitArmourAll + traitArmorLoc.rightArm,
-    leftLeg:  wornAP("leftLeg")  + (shieldAP.leftLeg  || 0) + traitArmourAll + traitArmorLoc.leftLeg,
-    rightLeg: wornAP("rightLeg") + (shieldAP.rightLeg || 0) + traitArmourAll + traitArmorLoc.rightLeg,
+    head:     Math.max(0, wornAP("head")     + (shieldAP.head     || 0) + traitArmourAll + traitArmorLoc.head     - apPen),
+    body:     Math.max(0, wornAP("body")     + (shieldAP.body     || 0) + traitArmourAll + traitArmorLoc.body     - apPen),
+    leftArm:  Math.max(0, wornAP("leftArm")  + (shieldAP.leftArm  || 0) + traitArmourAll + traitArmorLoc.leftArm  - apPen),
+    rightArm: Math.max(0, wornAP("rightArm") + (shieldAP.rightArm || 0) + traitArmourAll + traitArmorLoc.rightArm - apPen),
+    leftLeg:  Math.max(0, wornAP("leftLeg")  + (shieldAP.leftLeg  || 0) + traitArmourAll + traitArmorLoc.leftLeg  - apPen),
+    rightLeg: Math.max(0, wornAP("rightLeg") + (shieldAP.rightLeg || 0) + traitArmourAll + traitArmorLoc.rightLeg - apPen),
   };
 
   const natural = Object.fromEntries(LOCS.map(k => [k, traitArmourAll + traitArmorLoc[k]]));
@@ -829,7 +928,9 @@ export function prepareCharacterData(actor, system = actor.system) {
   for (const [key, sk] of Object.entries(skills)) {
     const def     = SKILLS_DEF[key];
     const charVal = def ? (chars[def.char]?.total ?? 0) : 0;
-    sk.total = charVal + (SKILL_RANKS[sk.rank]?.bonus ?? -20);
+    const misc    = (key === "acrobatics") ? diseaseAcrobaticsMod : 0;
+    if (misc) sk.miscBonus = misc;
+    sk.total = charVal + (SKILL_RANKS[sk.rank]?.bonus ?? -20) + misc;
   }
 
   // ── Групповые навыки ──────────────────────────────────────────────────

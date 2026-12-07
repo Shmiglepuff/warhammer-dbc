@@ -156,7 +156,12 @@ test("1. Количества библиотек и 0 потерянных за�
     "toad-psyker|gear|Vortimer Pattern / Паттерн Вортимер",           // → vehicle-equipment.mjs
     "toad-psyker|gear|Blessed / Благословенная",                      // → vehicle-equipment.mjs
     "toad-psyker|gear|Truesilver Armour / Истинносеребренная Броня",  // → vehicle-equipment.mjs
-    "toad-psyker|gear|Warp Stabilization Field / Поле Стабилизации Варпа" // → vehicle-equipment.mjs
+    "toad-psyker|gear|Warp Stabilization Field / Поле Стабилизации Варпа", // → vehicle-equipment.mjs
+    // Дедуплицированные записи «Книги Техники Аэльдари» (v0.5.0):
+    "aeldari-tech|weapon|Disintegration Cannon / Дезинтегратор",       // → Disintegrator Cannon / Дезинтегратор
+    "aeldari-tech|weapon|Pulse-Disintegration / Импульсный Дезинтегратор", // → Pulse Disintegrators / Импульсные Дезинтеграторы
+    "aeldari-tech|vehicleGear|Джетбайк Раптор (Друкхари)",             // → Джетбайк Раптор
+    "aeldari-tech|vehicleGear|Рассеивающий Щит (Экзодиты)"             // → Рассеивающий Щит
   ]);
 
   const missingItems = [];

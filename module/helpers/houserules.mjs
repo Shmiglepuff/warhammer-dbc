@@ -7,7 +7,7 @@
 
 const NS = "warhammer-dbc";
 
-/** Ключи всех 7 мировых настроек хоумрулов. */
+/** Ключи всех 9 мировых настроек хоумрулов. */
 export const HOUSERULE_KEYS = Object.freeze({
   astartesReaction: "hrAstartesExtraReaction",
   astartesUnAg:     "hrAstartesUnnaturalAg",
@@ -15,7 +15,9 @@ export const HOUSERULE_KEYS = Object.freeze({
   astartesWounds:   "hrAstartesWoundsBonus",
   divinations:      "hrDivinations",
   helmetless:       "hrHelmetlessPowerArmour",
-  armourHistories:  "hrPowerArmourHistories"
+  armourHistories:  "hrPowerArmourHistories",
+  daemonShells:     "hrDaemonShells",
+  expandedDiseases: "hrExpandedDiseases"
 });
 
 function readBoolSetting(key, fallback = false) {
@@ -72,6 +74,32 @@ export function isPowerArmourHistoriesEnabled(override = null) {
   return override !== null ? Boolean(override) : readBoolSetting(HOUSERULE_KEYS.armourHistories, false);
 }
 
+/** Включён ли хоумрул «Демонические Оболочки» (27 демонических оболочек, 74 орудия и оснащение). */
+export function isDaemonShellsEnabled(override = null) {
+  return override !== null ? Boolean(override) : readBoolSetting(HOUSERULE_KEYS.daemonShells, false);
+}
+
+/** Включён ли хоумрул «Расширенные Болезни» (35 новых болезней и 6 штаммов «Цветения»). */
+export function isExpandedDiseasesEnabled(override = null) {
+  return override !== null ? Boolean(override) : readBoolSetting(HOUSERULE_KEYS.expandedDiseases, false);
+}
+
+/**
+ * Проверить, разрешён ли документ/запись каталога по активным контентным хоумрулам.
+ * Базовый и книжный контент (без system.houserule / houserule) разрешён всегда.
+ */
+export function isHouseruleDocAllowed(doc, overrides = null) {
+  const hr = doc?.system?.houserule || doc?.houserule || "";
+  if (!hr) return true;
+  if (hr === "daemonShells") {
+    return isDaemonShellsEnabled(overrides && "daemonShells" in overrides ? overrides.daemonShells : null);
+  }
+  if (hr === "expandedDiseases") {
+    return isExpandedDiseasesEnabled(overrides && "expandedDiseases" in overrides ? overrides.expandedDiseases : null);
+  }
+  return true;
+}
+
 // ── Мгновенный пересчёт актёров и открытых окон при переключении тумблера ──
 
 let _refreshTimer = null;
@@ -81,9 +109,9 @@ export function refreshHouseruleActors() {
   if (!g?.ready) return;
 
   try {
-    // 1. Пересчитываем всех персонажей в мире (чисто из _source, без записей в БД).
+    // 1. Пересчитываем всех персонажей и технику в мире (чисто из _source, без записей в БД).
     for (const a of (g.actors?.contents ?? [])) {
-      if (a?.type === "character") {
+      if (a?.type === "character" || a?.type === "vehicle") {
         try { a.prepareData?.(); } catch { /* ignore */ }
       }
     }
@@ -91,22 +119,28 @@ export function refreshHouseruleActors() {
     const scene = globalThis.canvas?.scene || g.scenes?.viewed || g.scenes?.active;
     if (scene?.tokens) {
       for (const tokDoc of scene.tokens) {
-        if (!tokDoc.actorLink && tokDoc.actor?.type === "character") {
+        if (!tokDoc.actorLink && (tokDoc.actor?.type === "character" || tokDoc.actor?.type === "vehicle")) {
           try { tokDoc.actor.prepareData?.(); } catch { /* ignore */ }
         }
       }
     }
-    // 3. Перерисовываем открытые листы персонажей, брони, мастера создания и пульт настроек.
+    // 3. Перерисовываем открытые листы персонажей, брони, техники, болезней, браузер библиотек, мастер создания и пульт настроек.
     const wins = new Set([
       ...Object.values(globalThis.ui?.windows ?? {}),
       ...(globalThis.foundry?.applications?.instances?.values?.() ?? [])
     ]);
     for (const app of wins) {
       if (!app?.rendered) continue;
-      const doc = app.document ?? app.actor;
-      const isTargetSheet = doc?.type === "character" || doc?.type === "armor";
-      const isChargenOrSettings = app.id === "wh-settings-hub" || String(app.id || "").startsWith("wh-chargen");
-      if (isTargetSheet || isChargenOrSettings) {
+      const doc = app.document ?? app.actor ?? app.item;
+      const isTargetSheet = doc?.type === "character" || doc?.type === "armor"
+        || doc?.type === "vehicle" || doc?.type === "disease";
+      const appId = String(app.id || "");
+      const appClasses = app.options?.classes || [];
+      const isLibraryBrowser = appId.startsWith("wh-library-browser")
+        || (Array.isArray(appClasses) && appClasses.includes("wh-library-browser-dialog"))
+        || app.constructor?.name === "LibraryBrowser";
+      const isChargenOrSettings = appId === "wh-settings-hub" || appId.startsWith("wh-chargen");
+      if (isTargetSheet || isChargenOrSettings || isLibraryBrowser) {
         try { app.render?.(); } catch { /* ignore */ }
       }
     }
@@ -183,6 +217,20 @@ export function registerHouseruleSettings() {
   g.settings.register(NS, "hrPowerArmourHistories", {
     name: "Хоумрул: Особенности силовой брони Астартес",
     hint: "Включает 3 таблицы особенностей силовой брони («История и особенности», «Шрамы войны», «Легенда», 1d5 + сдвиг на ½ Inf.b ▲) с автоматическими эффектами на листе брони и персонажа.",
+    scope: "world", config: false, type: Boolean, default: false,
+    onChange: scheduleHouseruleRefresh
+  });
+
+  g.settings.register(NS, "hrDaemonShells", {
+    name: "Хоумрул: Демонические Оболочки",
+    hint: "Открывает в библиотеках 27 демонических оболочек Хаоса (вкл. 4 посвящённых варианта Дробителя Душ), 74 профиля орудий и оснащение (Медные Руны Кхорна, Спонсонные Болтеры).",
+    scope: "world", config: false, type: Boolean, default: false,
+    onChange: scheduleHouseruleRefresh
+  });
+
+  g.settings.register(NS, "hrExpandedDiseases", {
+    name: "Хоумрул: Расширенные Болезни",
+    hint: "Открывает в библиотеке болезней 35 новых болезней (2 обычные, 6 искусственных, 24 варп-болезни, 3 из семейства Поксов) и 6 штаммов «Цветения».",
     scope: "world", config: false, type: Boolean, default: false,
     onChange: scheduleHouseruleRefresh
   });

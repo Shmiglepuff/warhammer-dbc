@@ -2,11 +2,12 @@
 //  HUD ТЕХНИКИ — нижняя панель для акторов типа "vehicle" (каркас HUD v3, как
 //  у корабля). Живёт в контейнере боевого HUD (module/apps/hud.mjs).
 //  Всегда на виду: Структура, броня по сторонам, ход, ВСЕ орудия «огонь» с
-//  магазином и перезарядкой, манёвры. По требованию — Экипаж, Поломки, Ходовая.
+//  магазином и перезарядкой, манёвры. По требованию — Экипаж, Поломки, Ходовая, Свойства.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { CREW_ROLES, CHASSIS_TYPES, CHASSIS_NOTES } from "../constants/vehicle.mjs";
 import { showRamDialog, showTerrainDialog, showRepairDialog } from "../combat/vehicle.mjs";
+import { formatTraitRating } from "../sheets/vehicle/context.mjs";
 
 const SYSTEM = "warhammer-dbc";
 export const VEH_TPL = `systems/${SYSTEM}/templates/apps/vehicle-hud.hbs`;
@@ -15,6 +16,10 @@ const ROLE_ICON = { commander: "fa-star", driver: "fa-car", gunner: "fa-crosshai
 
 const pct = (v, max) => (max > 0 ? Math.max(0, Math.min(100, Math.round((v / max) * 100))) : 0);
 const barColor = p => (p > 66 ? "#4dffa6" : p > 33 ? "#ffc14d" : "#ff6b6b");
+const clip = (s, n = 220) => {
+  const txt = String(s || "").trim();
+  return txt.length > n ? `${txt.slice(0, n - 1).trim()}…` : txt;
+};
 
 export function vehicleHudData(actor) {
   const sys = actor.system;
@@ -32,7 +37,7 @@ export function vehicleHudData(actor) {
     seen[s.role] = (seen[s.role] || 0) + 1;
     const base = CREW_ROLES[s.role] || s.role;
     let doc = null;
-    if (s.uuid) { try { doc = fromUuidSync(s.uuid); } catch (e) { doc = null; } }
+    if (s.uuid) { try { doc = fromUuidSync(s.uuid); } catch { doc = null; } }
     const a = doc?.actor ?? doc;
     return {
       id: s.id, label: total[s.role] > 1 ? `${base}-${seen[s.role]}` : base, icon: ROLE_ICON[s.role] || "fa-user",
@@ -55,10 +60,48 @@ export function vehicleHudData(actor) {
     };
   });
 
+  // Свойства машины для 4-й выдвижной вкладки «Свойства» (vrules)
+  const factionRules = (Array.isArray(sys.factionRules) ? sys.factionRules : [])
+    .filter(r => r?.name || r?.text)
+    .map(r => ({ name: r.name || "Правило фракции", text: String(r.text || "").trim() }));
+
+  const specialRules = (Array.isArray(sys.specialRules) ? sys.specialRules : [])
+    .filter(r => r?.name || r?.text)
+    .map(r => ({ name: r.name || "Особое правило", text: String(r.text || "").trim() }));
+
+  const vehTraits = actor.items
+    .filter(i => i.type === "vehicleTrait")
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"))
+    .map(i => ({
+      id: i.id,
+      name: i.name,
+      displayRating: formatTraitRating(i.system),
+      benefit: i.system?.benefit || clip(i.system?.description, 160)
+    }));
+
+  const activeOptions = (Array.isArray(sys.options) ? sys.options : [])
+    .filter(o => o?.active)
+    .map(o => ({ name: o.name || "Опция", text: clip(o.text, 220) }));
+
+  const activeGear = actor.items
+    .filter(i => i.type === "vehicleGear" && i.system?.active !== false)
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"))
+    .map(i => ({
+      id: i.id,
+      name: i.name,
+      desc: clip(i.system?.description, 180)
+    }));
+
+  const rulesTotal = factionRules.length + specialRules.length + vehTraits.length + activeOptions.length + activeGear.length;
+
   let drawer = "";
-  try { drawer = localStorage.getItem(DRAWER_KEY) || ""; } catch (e) { /* приватный режим */ }
+  try { drawer = localStorage.getItem(DRAWER_KEY) || ""; } catch { /* приватный режим */ }
 
   const states = Array.isArray(sys.damageStates) ? sys.damageStates : [];
+  const hasHolo = Boolean(
+    d.holoField || d.traitFlags?.holoField
+    || actor.items.some(i => (i.type === "vehicleTrait" || (i.type === "vehicleGear" && i.system?.active !== false)) && i.system?.effects?.holoField)
+  );
   return {
     vehicle: true, drawer,
     id: actor.id, name: actor.name, img: actor.img, cls: sys.vehicleClass || "",
@@ -70,10 +113,15 @@ export function vehicleHudData(actor) {
     move: { spd: d.effSpd ?? 0, small: d.movement?.smallMove ?? 0, full: d.movement?.fullMove ?? 0,
             man: d.manoeuvreMod ?? 0, swerve: d.swerveMod ?? 0, spdDamage: Number(sys.chassis?.spdDamage) || 0,
             chassis: CHASSIS_TYPES[sys.chassis?.type] || "", note: CHASSIS_NOTES[sys.chassis?.type] || "" },
-    deflector: Number(d.deflector) || 0, flicker: !!d.flickerfield, halfWrecked: !!d.halfWrecked,
+    deflector: Number(d.deflector) || 0,
+    holo: hasHolo,
+    flicker: !hasHolo && !!d.flickerfield,
+    halfWrecked: !!d.halfWrecked,
     weapons, gunsEmpty: weapons.filter(w => w.empty).length,
     stations, crewFilled: stations.filter(s => s.occupied).length,
-    states, isOwner: actor.isOwner
+    states,
+    factionRules, specialRules, vehTraits, activeOptions, activeGear, rulesTotal,
+    isOwner: actor.isOwner
   };
 }
 
@@ -90,7 +138,7 @@ export function wireVehicleHud(el, actor) {
       const key = bar.dataset.open === t.dataset.drawer ? "" : t.dataset.drawer;
       bar.dataset.open = key;
       el.querySelectorAll("[data-drawer]").forEach(x => x.classList.toggle("active", x.dataset.drawer === key));
-      try { localStorage.setItem(DRAWER_KEY, key); } catch (e) { /* приватный режим */ }
+      try { localStorage.setItem(DRAWER_KEY, key); } catch { /* приватный режим */ }
     });
   }
 
