@@ -35,14 +35,12 @@ export const PSY_FX_PROVIDERS = [];
 export const TALENT_MECH = {
   // ── Избегания (Уклонение / Парирование): считаются в карточке защиты ─────
   "Chaotic Pattern":   { test: [{ skill: ["dodge"], mod: 10, auto: true }] },
-  "Shield Stance":     { test: [{ skill: ["parry"], mod: (a) => a.system?.meleeStance === "defensive" ? 10 : 0, auto: true, note: "щитом в Защитной Стойке" }] },
+  "Wall of Iron Faith": { test: [{ skill: ["parry"], mod: (a) => ["defensive", "covering"].includes(a.system?.meleeStance) ? 10 : 0, auto: true, note: "щитом в Защитной или Прикрывающей Стойке (игнорирует −10 Defensive в атаке щитом)" }] },
   "Virtuoso of Protection": { test: [{ skill: ["parry"], mod: (a) => a.system?.meleeStance === "defensive" ? 20 : 0, auto: true }] },
   "Geminae Superia":   { test: [{ skill: ["dodge", "parry"], mod: 10, when: "охраняет Благословлённого / Живого Святого" }] },
-  "Accept Any Challenge": { test: [{ skill: ["dodge", "parry"], mod: 10, when: "против принятого вызова" }] },
-  "Lock-Shield Chain": { test: [{ skill: ["parry"], mod: 10, when: "рядом арбитр со щитом держит строй" }] },
-  "Shield Drill":      { test: [{ skill: ["parry"], mod: 10, when: "союзник со щитом в 2 м" }] },
-  "Living Wall":       { test: [{ skill: ["dodge", "parry"], mod: 10, when: "Целестинка в 3 м от носителя таланта" }] },
-  "Shroudpsalm":       { test: [{ skill: ["dodge", "parry"], mod: 10, when: "Псалом Покрова — против стрельбы" }] },
+  "Lock-Shield Interlock": { test: [{ skill: ["parry"], mod: 10, when: "Стена Оцепления: рядом союзник с Lock/Shock Shield (не складывается с Shield Drill)" }] },
+  "Shield Drill":      { test: [{ skill: ["parry"], mod: 10, when: "союзник со щитом в 2 м (не суммируется)" }] },
+  "Living Wall":       { test: [{ skill: ["dodge", "parry"], mod: 10, when: "Подопечный или союзная Целестинка в 3 м (не складывается)" }] },
   // ── Внимательность / Стойкость / Смелость / Скорость ──────────────────────
   "Heightened Senses": { test: [{ skill: ["awareness"], char: ["per"], mod: 10, when: (t) => `тест чувства «${t.spec || "выбранного"}»` }] },
   "Taster":            { test: [{ skill: ["awareness"], char: ["per"], mod: 20, when: "нюх" }, { skill: ["awareness"], char: ["per"], mod: 40, when: "вкус — распознать яд" }] },
@@ -107,35 +105,47 @@ export const TALENT_MECH = {
   "Favoured by the Warp": { psy: { twoPhen: true } },
 
   // ── Стрелок / Огнемётчик / Метание / Оружейник ─────────────────────────────
-  // ── Книга Трона (гл. IV) ────────────────────────────────────────────────
-  "Bolter Doctrine":   { hit: [{ ranged: true, rof: ["semi"], wType: ["bolt"], mod: 10, auto: true, label: "Bolter Doctrine: полуавтомат" }],
-                         roll: ({ isMelee, weapon, rofMode }) => (!isMelee && rofMode === "single" && weapon.system.weaponType === "bolt") ? { pen: 1, label: "Bolter Doctrine: +1 Pen одиночным" } : null },
-  "Witch Hunter":      { hit: [{ mod: 10, when: "цель — псайкер" }] },
-  "Oath of Moment":    { reroll: "проваленные попадания по цели Клятвы Момента — раз в Раунд", combatReroll: true },
-  "Sanctioned Discipline": { psy: { phenMod: -10, note: "Связанный псайкер: −10 к Феноменам" } },
-  "Warp Ward":         { psy: { perilsMod: -20, note: "−20 к броску Прорыва" } },
-  "Sacred Flame":      { toggle: { ranged: true, wType: ["flame", "melta"], label: "Sacred Flame: +1d5 урона (освящённое пламя по демонам/еретикам)", fx: () => ({ bonusFormula: "1d5", props: [{ key: "sanctified" }], label: "Sacred Flame: +1d5" }) } },
-  "Cleansing Fire":    { hit: [{ ranged: true, wType: ["flame", "melta"], mod: 10, when: "цель — демон или мутант" }] },
-  "Righteous Fury":    { toggle: { label: "Righteous Fury: +1 к уровню Крита против еретиков/демонов", fx: () => ({ critBonus: 1 }) } },
-  "Inquisitor's Gaze": { test: [{ skill: ["scrutiny", "interrogate"], mod: 10, auto: true }] },
-  "Xenologist":        { test: [{ skill: ["forbiddenLore", "medicae"], mod: 10, when: "ксеносы" }], hit: [{ mod: 10, when: "цель — изученный ксенос" }] },
-  "Interrogation Mastery": { test: [{ skill: ["interrogate"], degX2: true, when: "допрос — Успехи ×2" }] },
-  "Exorcist":          { test: [{ skill: ["forbiddenLore"], char: ["wp"], mod: 10, when: "экзорцизм / против демонов" }] },
-  "Daemon Lore":       { test: [{ skill: ["forbiddenLore", "awareness"], mod: 10, when: "демоны и следы Варпа" }] },
-  "Hero of the Imperium": { test: [{ skill: ["command"], char: ["inf"], mod: 10, when: "с имперцами" }] },
-  "Grenadier":         { roll: ({ isMelee, weapon }) => (!isMelee && (weapon.system.weaponType === "grenade" || weapon.system.weaponType === "launcher" || weapon.system.weaponClass === "thrown")) ? { label: "Grenadier: +1 граната (свободн. доставание / уменьш. разброс)" } : null },
-  "Take Cover!":       { test: [{ skill: ["dodge"], mod: 10, when: "от стрельбы или взрыва (в укрытие)" }] },
-  "Unshakeable Faith": { reroll: "проваленные тесты Страха и Подавления (1/сцену)" },
-  "Deny the Witch":    { test: [{ char: ["wp"], mod: 10, when: "сопротивление психосиле" }] },
-  "Psychic Hood Training": { test: [{ char: ["wp"], mod: 10, when: "подавление психосилы Психическим Капюшоном" }] },
-  "Emperor's Radiance": { psy: { note: "Emperor's Radiance: атакующие силы получают Sanctified и +PR урона по демонам" } },
-  "Omnissiah's Vengeance": { hit: [{ mod: 10, when: "цель — еретех, демон-машина или ксенотех" }] },
-  "Stare of the Law":  { test: [{ skill: ["intimidate", "interrogate"], mod: 10, when: "именем Лекс Империалис / цель Ордера" }] },
-  "Precinct Contacts": { test: [{ skill: ["inquiry"], char: ["inf"], mod: 10, when: "через сеть Арбитрес / улей" }] },
-  "Amputator Drill":   { test: [{ skill: ["medicae"], mod: 10, when: "полевая операция / крит. рана" }] },
-  "Letter of the Lex": { test: [{ skill: ["commonLore", "scrutiny"], mod: 10, when: "закон и право Империума" }] },
-  "Venerated":         { test: [{ skill: ["command"], char: ["inf"], mod: 10, when: "с Экклезиархией и верными" }] },
-  "Noble Authority":   { test: [{ skill: ["command", "charm"], char: ["inf"], mod: 10, when: "Давление / имперская аристократия" }] },
+  // ── Книга Трона Revised (гл. IV, стр. 122–128) ──────────────────────────
+  "Bolter Doctrine":   { hit: [
+                           { ranged: true, rof: ["semi"], wType: ["bolt"], mod: 5, when: "нетяжёлый болтер (короткая очередь; +10 при Прицеливании или без движения)" },
+                           { ranged: true, rof: ["semi"], wType: ["bolt"], mod: 10, when: "нетяжёлый болтер (короткая очередь с Прицеливанием или без движения)" }
+                         ],
+                         roll: ({ isMelee, weapon, rofMode }) => (!isMelee && rofMode === "single" && weapon.system.weaponType === "bolt" && weapon.system.weaponClass !== "heavy") ? { pen: 1, label: "Bolter Doctrine: +1 Pen одиночным (нетяжёлый болтер)" } : null },
+  "Witch Hunter":      { hit: [{ ranged: true, mod: 10, when: "стрелковая атака по псайкеру (вражеские псайкеры в W.b×3 м получают −10 к манифестации)" }] },
+  "Oath of Moment":    { reroll: "проваленные попадания (WS/BS) по цели Клятвы Момента — 1 раз в Раунд", combatReroll: true },
+  "Sanctioned Discipline": { psy: { phenMod: -10, normalOnly: true, note: "Связанный псайкер: −10 к Феноменам только в Обычном режиме (не в Push)" } },
+  "Warp Ward":         { psy: { perilsMod: -10, note: "−10 к броску Прорыва (1/сцена за 1 Усталость → −15)" } },
+  "Sacred Flame":      { toggle: { ranged: true, wType: ["flame"], label: "Sacred Flame (Cor ≤ 20): огнемёт и Горение получают Sanctified", fx: (a) => ((Number(a?.system?.corruption?.value) || 0) <= 20) ? { props: [{ key: "sanctified" }], label: "Sacred Flame: Sanctified (и Горение)" } : { label: "Sacred Flame отключён (Cor > 20)" } } },
+  "Cleansing Fire":    { toggle: { ranged: true, label: "Cleansing Fire: +1 Dmg стрельбой/огнемётом по еретикам и мутантам (1/цель за атаку; сожжение → Fear 1 в 10 м)", fx: () => ({ dmg: 1, label: "Cleansing Fire: +1 Dmg" }) } },
+  "Wrath of the Faithful": { toggle: { melee: true, label: "Wrath of the Faithful (Cor ≤ 20, Ярость): +2 Dmg и Sanctified по еретикам, мутантам, демонам", fx: (a) => ((Number(a?.system?.corruption?.value) || 0) <= 20) ? { dmg: 2, props: [{ key: "sanctified" }], label: "Wrath of the Faithful: +2 Dmg, Sanctified" } : { label: "Wrath of the Faithful отключён (Cor > 20)" } } },
+  "Inquisitor's Gaze": { test: [{ skill: ["scrutiny"], mod: 10, when: "распознавание лжи (1/сцена встречный Scrutiny+0 vs Deceive(W)+0 против Cor 20+)" }] },
+  "Xenologist":        { test: [{ skill: ["techUse"], mod: 20, when: "снижение штрафа чужеродной технологии (ксенотех)" }],
+                         reroll: "проваленные тесты Forbidden Lore (Xenos) на опознание ксеносов, биологии и артефактов (1/тест)" },
+  "Interrogation Mastery": { test: [{ skill: ["interrogate"], deg: (a) => Math.max(1, Math.floor(bonus(a, "wp") / 2)), when: "успешный допрос (+⌊W.b/2⌋, мин. +1 Успех)" }] },
+  "Exorcist":          { test: [{ char: ["wp"], mod: 10, when: "Ритуал Экзорцизма (корбук стр. 403–404; не на психосилу Banishment; кап +30)" }],
+                         reroll: "проваленный тест Ритуала Экзорцизма (1/сцена); успешное Изгнание снижает Притязание ещё на 1" },
+  "Daemon Lore":       { test: [{ char: ["wp"], mod: 10, when: "против изученного демона (Страх, Одержимость, психосилы, Экзорцизм; +20 с сюжетным Истинным Именем)" }] },
+  "Hero of the Imperium": { test: [{ char: ["inf"], mod: 20, when: "Давление на военных / армейская и флотская Реквизиция (Inf.b не растёт)" }],
+                            reroll: "проваленный тест Command или Морали на глазах у подчинённых (1/сессия)" },
+  "Grenadier":         { roll: ({ isMelee, weapon }) => (!isMelee && (weapon.system.weaponType === "grenade" || weapon.system.weaponType === "launcher" || weapon.system.weaponClass === "thrown")) ? { label: "Grenadier (Core стр. 82): мастерство обращения с гранатами" } : null },
+  "Trench Bomber":     { hit: [{ ranged: true, wType: ["grenade"], mod: 10, when: "метательная граната (дальность +S.b м; совместим с Grenadier)" }],
+                         roll: ({ isMelee, weapon }) => (!isMelee && (weapon.system.weaponType === "grenade" || weapon.system.weaponClass === "thrown")) ? { label: "Trench Bomber: +10 к попаданию и +S.b м дальности броска гранаты" } : null },
+  "Take Cover!":       { test: [{ char: ["wp"], mod: 20, when: "тест Подавления в укрытии (Реакция залечь или сместиться на ½ SPD в укрытие)" }] },
+  "Unshakeable Faith": { reroll: "проваленный тест Страха, Шока или сопротивления прямой Порче от Варпа/демонов (1/сцена; не на Порчу от Провала и мутации)" },
+  "Deny the Witch":    { test: [{ char: ["wp"], mod: -10, when: "действие Пси-Капюшон без Капюшона (дальность W.b×5 м; без бонусов Psychic Hood Training)" }] },
+  "Psychic Hood Training": { test: [{ char: ["wp"], mod: 10, when: "действие Пси-Капюшон в надетом Капюшоне (кап бонусов +20; дальность +бPR×5 м)" }] },
+  "Emperor's Radiance": { psy: { note: "Emperor's Radiance (Cor ≤ 20): атакующие силы против демонов/одержимых получают Sanctified и +эPR урона (только на 1-е попадание по цели)" } },
+  "Omnissiah's Vengeance": { toggle: { label: "Omnissiah's Vengeance (1/Раунд): +I.b Pen (макс. +6) и +1d5 E(El) по технике, автоматону, Machine или силовой броне",
+                                       fx: (a) => ({ pen: Math.min(6, Math.max(0, bonus(a, "int"))), bonusFormula: "1d5", label: `Omnissiah's Vengeance: +${Math.min(6, Math.max(0, bonus(a, "int")))} Pen, +1d5 E(El)` }) } },
+  "Stare of the Law":  { test: [{ skill: ["intimidate", "interrogate"], mod: 10, deg: 1, when: "против цели Ордера (кап +20 с Дланью Закона; +1 Успех при успехе)" }] },
+  "Precinct Contacts": { test: [{ skill: ["inquiry"], mod: 10, when: "через осведомителей и архивы Арбитрес" },
+                                { char: ["inf"], mod: 10, when: "Реквизиция в участке Арбитрес любого мира (кап +20 со Значком)" }] },
+  "Amputator Drill":   { roll: ({ isMelee, weapon }) => (!isMelee && (weapon.system.weaponType === "solid" || /дробовик|shotgun/i.test(weapon.name || ""))) ? { label: "Amputator Drill: патроны Ампутатор +1 Pen (итого +3 Pen); 1/Ход смена типа патронов / Chamber In свободным действием" } : null },
+  "Letter of the Lex": { test: [{ char: ["inf"], mod: 10, when: "Давление со ссылкой на Лекс Империалис (кап +20 с Ордером и Значком; Ордер за 10 мин)" }] },
+  "Veteran of Two Eras": { test: [{ skill: ["charm", "command"], mod: 10, when: "общение с братьями-Перворождёнными (носит Mk I–VIII и Терминатор без подгонки)" }] },
+  "Angels of Death":   { test: [{ skill: ["intimidate"], mod: 10, when: "после личного убийства врага (также +1 SPD и +10 к Натиску до конца след. Хода)" }],
+                         hit: [{ melee: true, rof: ["charge"], mod: 10, when: "после личного убийства врага до конца след. Хода (+1 SPD)" }] },
+  "Rite of Calibration": { test: [{ skill: ["techUse"], mod: 0, when: "10 мин калибровки: +5 к атакам оружия или +1 AP одной зоны брони (1 предмет, не скл. с Blessing of Steel)" }] },
 
   "Mighty Shot":       { roll: ({ actor, isMelee, props }) => (!isMelee && !isBlast(props)) ? { dmg: half(bonus(actor, "bs")), label: "Mighty Shot" } : null },
   "Bolter Drill":      { roll: ({ isMelee, weapon, hit }) => (!isMelee && hit && weapon.system.weaponType === "bolt") ? { deg: 1, label: "Bolter Drill: +1 Успех" } : null },
@@ -198,7 +208,7 @@ export function ownedTalents(actor) {
   for (const i of actor?.items ?? []) {
     if (i.type !== "talent") continue;
     const full = String(i.name);
-    let en = full.split(" / ")[0].trim();
+    let en = full.split(" / ")[0].trim().replace(/[’‘`]/g, "'");
     const pm = en.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
     let spec = i.system?.specialization || "";
     if (pm) { en = pm[1].trim(); spec = spec || pm[2]; }
@@ -300,9 +310,10 @@ export function talentRollFx(ctx) {
 }
 
 /** Психосила: эффекты талантов на манифестацию. */
-export function talentPsyFx(actor, power) {
+export function talentPsyFx(actor, power, opts = {}) {
   const fx = { testMod: 0, phenMod: 0, perilsMod: 0, pushPR: 0, restraint: false, twoPhen: false, notes: [] };
   const pn = String(power?.name || "").toLowerCase();
+  const isPush = opts?.mode === "push";
   for (const t of ownedTalents(actor).values()) {
     const p = t.mech?.psy; if (!p) continue;
     if (p.focus) {
@@ -314,12 +325,18 @@ export function talentPsyFx(actor, power) {
     if (p.pushPR)    { fx.pushPR += p.pushPR; fx.notes.push(`${t.ru}: +${p.pushPR} PR в Усиленном режиме`); }
     if (p.restraint) fx.restraint = true;
     if (p.twoPhen)   fx.twoPhen = true;
-    if (p.phenMod)   { fx.phenMod += p.phenMod; fx.notes.push(`${t.ru}: ${p.phenMod} к Феноменам`); }
+    if (p.phenMod) {
+      if (p.normalOnly && isPush) {
+        fx.notes.push(`${t.ru}: бонус к Феноменам не действует в Усиленном режиме`);
+      } else {
+        fx.phenMod += p.phenMod; fx.notes.push(`${t.ru}: ${p.phenMod} к Феноменам`);
+      }
+    }
     if (p.perilsMod) { fx.perilsMod += p.perilsMod; fx.notes.push(`${t.ru}: ${p.perilsMod} к Прорыву`); }
     if (p.note && !p.phenMod && !p.perilsMod && !p.pushPR && !p.focus) fx.notes.push(p.note);
   }
   for (const p of PSY_FX_PROVIDERS) {
-    try { p(actor, power, fx); } catch (e) { console.error(e); }
+    try { p(actor, power, fx, opts); } catch (e) { console.error(e); }
   }
   return fx;
 }

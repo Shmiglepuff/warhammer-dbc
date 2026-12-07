@@ -37,7 +37,7 @@ test("actorEliteEntries поддерживает как system.eliteArchetypes[]
   assert.equal(hasElite(multiActor, "Гемункул"), false);
 });
 
-test("calcEliteXpCost масштабирует цену как ×2^n и применяет скидки Нумена/Кустодиев", () => {
+test("calcEliteXpCost масштабирует цену как ×2^n, применяет Нумена и Обряд Возведения (без скидки Кустодиев)", () => {
   assert.equal(eliteMultiplier(0), 1);
   assert.equal(eliteMultiplier(1), 2);
   assert.equal(eliteMultiplier(2), 4);
@@ -52,13 +52,19 @@ test("calcEliteXpCost масштабирует цену как ×2^n и прим
   const numen = { system: { race: "human", archetype: "Нумен", eliteArchetypes: [] } };
   assert.equal(calcEliteXpCost(entry, numen, { slotIndex: 0 }), 1000);
 
+  // Книга Трона Revised (стр. 17): Кустодии платят полную цену (без скидки −500 XP)
   const custodes = { system: { race: "custodes", archetype: "", eliteArchetypes: [] } };
   const custEntry = { name: "Щит-Капитан", req: "1 500 XP", group: "Кустодии" };
-  assert.equal(calcEliteXpCost(custEntry, custodes, { slotIndex: 0 }), 1000);
+  assert.equal(calcEliteXpCost(custEntry, custodes, { slotIndex: 0 }), 1500);
 
-  // Пол не ниже 0
-  const cheapEntry = { name: "Дешёвый", req: "300 XP", group: "Кустодии" };
-  assert.equal(calcEliteXpCost(cheapEntry, custodes, { slotIndex: 0 }), 0);
+  // Пол не ниже 0 для Нумена
+  const cheapEntry = { name: "Дешёвый", req: "300 XP", group: "Общие" };
+  assert.equal(calcEliteXpCost(cheapEntry, numen, { slotIndex: 0 }), 0);
+
+  // Обряд Возведения (Книга Трона Revised, гл. III): Дознаватель → Инквизитор стоит 2500 XP без удвоения 2^(k-1)
+  const interrogator = { system: { race: "human", archetype: "Аколит Инквизиции", eliteArchetypes: [{ name: "Дознаватель" }] } };
+  const inqEntry = { name: "Инквизитор", req: "3 000 XP", group: "Инквизиция" };
+  assert.equal(calcEliteXpCost(inqEntry, interrogator, { slotIndex: 1 }), 2500);
 });
 
 test("formatEliteSummary и isHaemonculus работают с несколькими элитными архетипами", () => {

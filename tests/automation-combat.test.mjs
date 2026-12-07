@@ -1079,10 +1079,11 @@ test("CRITICAL #5 + HIGH #9: undoRef корреляция дубликатов �
 test("buildEnhancedPsyOpposedData + rollEnhancedPsyOpposed + rollDenyTheWitch (с тратой Реакции и каноном Mental Fortitude/Tireless)", async () => {
   const inquisitor = makeActor({
     items: [
+      { id: "hood-inq", type: "gear", name: "Psychic Hood / Психический Капюшон", system: {} },
       talent("Orthoproxy / Ортопрокси"),
       talent("Bastion of Iron Will / Бастион Железной Воли"),
-      talent("Deny the Witch / Отринуть Ведьму"),
-      talent("Psychic Hood Training"),
+      talent("Deny the Witch / Отвергнуть Ведьму"),
+      talent("Psychic Hood Training / Капюшон Либрариума"),
       talent("Defiance / Неповиновение"),
       talent("Mental Fortitude / Ментальная Стойкость")
     ],
@@ -1093,6 +1094,8 @@ test("buildEnhancedPsyOpposedData + rollEnhancedPsyOpposed + rollDenyTheWitch (�
     }
   });
 
+  // 50 - 10 (base) + 20 (Orthoproxy) + 20 (Bastion 4*5) + 10 (Psychic Hood Training с надетым капюшоном) = 90
+  // Revised Книга Трона: Deny the Witch не даёт плоского +10, а позволяет Пси-Капюшон без капюшона (−10, W.b×5 м).
   const data = buildEnhancedPsyOpposedData(inquisitor, {
     charKey: "wp",
     baseMod: -10,
@@ -1100,11 +1103,24 @@ test("buildEnhancedPsyOpposedData + rollEnhancedPsyOpposed + rollDenyTheWitch (�
     isMindControl: true,
     isHated: true
   });
-  assert.equal(data.threshold, 100);
+  assert.equal(data.threshold, 90);
   assert.equal(data.advantage, true);
+  assert.ok(data.notes.some(n => /Deny the Witch/i.test(n)));
+
+  // Без Психического Капюшона Psychic Hood Training не даёт +10
+  const noHoodInq = makeActor({
+    items: [
+      talent("Deny the Witch / Отвергнуть Ведьму"),
+      talent("Psychic Hood Training / Капюшон Либрариума")
+    ],
+    system: { characteristics: { wp: { total: 50, bonus: 5 } }, psyker: { rating: 4, currentRating: 4 } }
+  });
+  const noHoodData = buildEnhancedPsyOpposedData(noHoodInq, { charKey: "wp", isPsyPower: true });
+  assert.equal(noHoodData.threshold, 50);
+  assert.ok(noHoodData.notes.some(n => /требует надетого Психического Капюшона/i.test(n)));
 
   inquisitor.system.fatigue.value = 6;
-  assert.equal(buildEnhancedPsyOpposedData(inquisitor, { charKey: "wp", isPsyPower: true }).threshold, 80);
+  assert.equal(buildEnhancedPsyOpposedData(inquisitor, { charKey: "wp", isPsyPower: true }).threshold, 70);
   inquisitor.system.fatigue.value = 2;
 
   const tirelessPsy = makeActor({

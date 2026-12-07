@@ -16,27 +16,31 @@ import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
 
-// ── Лоялист: ступени Влияния и подписи Книги Трона ────────────────────────
-/** Порог Порчи хаосита → порог Влияния лоялиста. */
-const LOYAL_TIER = { 0: 0, 20: 30, 60: 60 };
+// ── Лоялист: ступени Влияния и подписи Книги Трона (Revised, гл. I, стр. 10) ─
+/** Порог Порчи хаосита → порог Влияния лоялиста (0 / 40 / 65). */
+const LOYAL_TIER = { 0: 0, 20: 40, 60: 65 };
 const LOYAL_LABEL = { surge: "Второе Дыхание", calmWarp: "Защита Императора" };
 const LOYAL_DESC = {
-  heal: "Восстановить Раны: Inf 0 — 1d5; Inf 30 — снять Отрицательные Раны и 1d5+1; Inf 60 — снять Отрицательные и 1d10.",
-  success: "+1 Успех к успешному тесту (Прозрение: уже с Inf 0, с Inf 30 — 1d5 Успехов).",
+  heal: "Восстановить Раны: Inf 0 — 1d5; Inf 40 — снять Отрицательные Раны и 1d5+1; Inf 65 — снять Отрицательные и 1d10.",
+  success: "+1 Успех к успешному тесту (Прозрение: уже с Inf 0, с Inf 40 первая трата на тест даёт 1d5 Успехов, повторные +1).",
   calmWarp: "Перебросить 1d100 по таблице Феноменов, Прорывов или Отвращения Варпа."
 };
 /** Добродетель → Бог-отражение (его правило трат). */
 export const VIRTUE_MIRROR = { valour: "khorne", insight: "tzeentch", fortitude: "nurgle", perfection: "slaanesh", faith: "undivided" };
 const LOYAL_PATRON = {
-  khorne:   { key: "khorneHatred", label: "Праведный Удар", icon: "⚔", desc: "Автоматический успех теста WS или BS с 1 Успехом (объявить до броска)." },
-  slaanesh: { key: "slaaneshCrit", label: "Безупречность", icon: "✦", desc: "Игнорировать все эффекты Критического Эффекта, кроме потери конечности, смерти и Оглушения." }
+  undivided: { key: "faithSpirit", label: "Несгибаемый Дух", icon: "✦", freeOnce: true,
+    desc: "Раз за сессию бесплатно (без траты Очка Судьбы): применить «Второе Дыхание» или «Усиление» (+10) к тесту Морали либо Страха." },
+  khorne:   { key: "khorneHatred", label: "Праведный Удар", icon: "⚔",
+    desc: "Автоматический успех стандартной/полной атаки WS или BS (итоговый мод. не хуже −30, не Избирательная в глаз/сочленение) с 1 Успехом (объявить до броска)." },
+  slaanesh: { key: "slaaneshCrit", label: "Безупречность", icon: "✦",
+    desc: "Игнорировать эффекты Критического Эффекта, кроме потери конечности, смерти и Оглушения (тесты T против смерти от шока не игнорируются)." }
 };
 const LOYAL_PATRONAGE = {
-  undivided: { adv: "Вера: траты Очков Судьбы без изменений.", dis: "" },
-  khorne:    { adv: "Праведный Удар: Очко Судьбы — автоуспех WS/BS с 1 Успехом.", dis: "Раны Чести: «Исцеление» на 2 Раны меньше (мин. 1) и недоступно в ближнем бою." },
-  tzeentch:  { adv: "Озарение: «Успех» уже с Inf 0, с Inf 30 — 1d5 Успехов.", dis: "Сомнение: нельзя «Усиление»." },
+  undivided: { adv: "Несгибаемый Дух: 1/сессию «Второе Дыхание» или «Усиление» (+10 к Морали/Страху) без траты Очка Судьбы (и −100 xp на Чудеса).", dis: "" },
+  khorne:    { adv: "Праведный Удар: Очко Судьбы — автоуспех стандартной/полной атаки WS/BS (мод. ≥ −30, не глаз/сочленение) с 1 Успехом.", dis: "Раны Чести: «Исцеление» на 2 Раны меньше (мин. 1); недоступно при Кровотечении или если в этом/прошлом Раунде был непоглощённый урон в ближнем бою." },
+  tzeentch:  { adv: "Озарение: «Успех» уже с Inf 0, с Inf 40 первая трата на тест даёт 1d5 Успехов (повторные +1).", dis: "Сомнение: нельзя «Усиление»." },
   nurgle:    { adv: "Несокрушимость: «Исцеление» берёт максимум кубика.", dis: "Смирение: нельзя «Переброс»." },
-  slaanesh:  { adv: "Безупречность: Очко Судьбы снимает Критический Эффект (кроме потери конечности, смерти, Оглушения).", dis: "Гордыня: нельзя «Приход в себя»." }
+  slaanesh:  { adv: "Безупречность: Очко Судьбы снимает Критический Эффект (кроме потери конечности, смерти, Оглушения; тесты T против смерти от шока не игнорируются).", dis: "Гордыня: нельзя «Приход в себя»; «Второе Дыхание» снимает лишь половину Усталости (окр. вверх)." }
 };
 const infOf = (actor) => Number(actor.system.characteristics?.inf?.total ?? actor.system.characteristics?.inf?.base) || 0;
 
@@ -87,43 +91,91 @@ export function ipCard(meta, title, lines) {
 }
 
 export async function restoreInfamy(actor, ipFullPath, ipMax, meta, { loyal = false } = {}) {
-  await actor.update({ [ipFullPath]: ipMax });
+  const upd = { [ipFullPath]: ipMax };
+  if (loyal && actor.system.hasTrueFaith) upd["system.faithPoints.value"] = actor.system.faithPoints?.max ?? 3;
+  if (loyal) {
+    upd["flags.warhammer-dbc.faithSpiritUsed"] = false;
+    upd["flags.warhammer-dbc.saintFreeMiracles"] = [];
+  }
+  await actor.update(upd);
   const rollMode = chatMode();
+  const extra = (loyal && actor.system.hasTrueFaith) ? ` Очки Веры восстановлены: <b>${upd["system.faithPoints.value"]}</b>.` : "";
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: ipCard(meta, `⚜ ${loyal ? "Очки Судьбы" : "Очки Бесчестия"} восстановлены — ${esc(actor.name)}`,
-      [`Пул полон: <b>${ipMax}</b> ${unitName(loyal)}.`])
+      [`Пул полон: <b>${ipMax}</b> ${unitName(loyal)}.${extra}`])
   }, rollMode));
 }
 
-// Трата очка на способность (корбук 438 / Книга Трона, гл. I).
+// Трата очка на способность (корбук 438 / Книга Трона Revised, гл. I).
 export async function spendInfamy(actor, key, { godKey, ipFullPath, ipMax, meta, loyal = false }) {
   const s = actor.system;
+  // Книга Трона Revised (стр. 9, 14): в нуль-поле и активной ауре Парии тратить Очки Судьбы запрещено.
+  if (loyal && s.conditions?.nullField) {
+    return ui.notifications.warn("В нуль-поле или ауре Парии запрещено тратить Очки Судьбы и Очки Веры.");
+  }
   const lvl = levelOf(actor, loyal), unit = loyal ? "Влияния" : "Порчи";
   const ip = Math.max(0, Math.min(ipMax, Number(foundry.utils.getProperty(actor, ipFullPath)) || 0));
-  if (ip < 1) return ui.notifications.warn(`Нет ${unitName(loyal)}. Восстановите их в конце сессии.`);
 
   let raw = DP_INFAMY_ABILITIES.find(a => a.key === key);
   let ability = raw ? abilityFor(raw, loyal) : null;
   const patron = patronFor(godKey, loyal);
   if (!ability && patron?.key === key) { ability = patron; raw = patron; }
   if (!ability) return;
+
+  // Добродетель Вера — Несгибаемый Дух: 1/сессию бесплатно (без траты Очка Судьбы).
+  if (loyal && key === "faithSpirit") {
+    if (actor.getFlag?.("warhammer-dbc", "faithSpiritUsed")) {
+      return ui.notifications.warn("«Несгибаемый Дух» уже использован в этой сессии.");
+    }
+    const mode = await foundry.applications.api.DialogV2.wait({
+      window: { title: "Несгибаемый Дух (Вера)", icon: "fa-solid fa-dove" },
+      classes: ["warhammer-dbc"], rejectClose: false,
+      content: "<p>Раз за сессию бесплатно (без траты Очка Судьбы):</p>",
+      buttons: [
+        { action: "surge", label: "Второе Дыхание (снять Усталость)", default: true },
+        { action: "morale", label: "Усиление (+10 к Морали / Страху)" }
+      ]
+    });
+    if (!mode) return;
+    const fUpd = { "flags.warhammer-dbc.faithSpiritUsed": true };
+    if (mode === "surge") fUpd["system.fatigue.value"] = 0;
+    await actor.update(fUpd);
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: ipCard(meta, `✦ Несгибаемый Дух — ${esc(actor.name)}`, [
+        mode === "surge" ? "Бесплатное «Второе Дыхание»: вся Усталость снята (1/сессию)." : "Бесплатное «Усиление»: +10 к тесту Морали или Страха (1/сессию).",
+        `<span style="font-size:0.82em;opacity:0.8;">Очки Судьбы не потрачены: <b>${ip}</b> / ${ipMax}.</span>`
+      ])
+    }, chatMode()));
+    return;
+  }
+
+  if (ip < 1) return ui.notifications.warn(`Нет ${unitName(loyal)}. Восстановите их в конце сессии.`);
   if (ability.disGod === godKey) return ui.notifications.warn(`«${ability.label}» недоступно ${loyal ? "этой Добродетели" : "при этом Покровительстве"}.`);
   const threshold = thresholdOf(raw, godKey, loyal);
   if (lvl < threshold) return ui.notifications.warn(`«${ability.label}»: нужно ${unit} ≥ ${threshold} (сейчас ${lvl}).`);
-  // Тиры Исцеления/Успеха: Порча 20/60 ↔ Влияние 30/60.
-  const t2 = loyal ? 30 : 20, t3 = 60;
+  // Тиры Исцеления/Успеха: Порча 20/60 ↔ Влияние 40/65 (Книга Трона Revised, стр. 10).
+  const t2 = loyal ? 40 : 20, t3 = loyal ? 65 : 60;
 
   const upd = { [ipFullPath]: ip - 1 };
   const lines = [];
   const rolls = [];
 
   if (key === "surge") {
-    upd["system.fatigue.value"] = 0;
-    lines.push(`${ability.label}: вся Усталость снята.`);
+    if (loyal && godKey === "slaanesh") {
+      // Чистота — Гордыня (стр. 10): «Второе Дыхание» снимает только половину Усталости (окр. вверх).
+      const curFat = Math.max(0, Number(s.fatigue?.value) || 0);
+      const removed = Math.ceil(curFat / 2);
+      upd["system.fatigue.value"] = Math.max(0, curFat - removed);
+      lines.push(`${ability.label} (Гордыня): снята половина Усталости — <b>−${removed}</b> (осталось ${upd["system.fatigue.value"]}).`);
+    } else {
+      upd["system.fatigue.value"] = 0;
+      lines.push(`${ability.label}: вся Усталость снята.`);
+    }
   } else if (key === "heal") {
-    if (!loyal && godKey === "khorne" && s.conditions?.bleeding)
-      return ui.notifications.warn("Кхорн: «Исцеление» недоступно при Кровотечении.");
+    if (godKey === "khorne" && s.conditions?.bleeding)
+      return ui.notifications.warn(loyal ? "Доблесть (Раны Чести): «Исцеление» недоступно при Кровотечении." : "Кхорн: «Исцеление» недоступно при Кровотечении.");
     let dice, base = 0, clearNeg = false, maxHeal;
     if (lvl >= t3)      { dice = "1d10"; clearNeg = true; maxHeal = 10; }
     else if (lvl >= t2) { dice = "1d5";  base = 1; clearNeg = true; maxHeal = 6; }
@@ -131,13 +183,13 @@ export async function spendInfamy(actor, key, { godKey, ipFullPath, ipMax, meta,
     let healed;
     if (godKey === "nurgle") { healed = maxHeal; lines.push(loyal ? "Несокрушимость: максимум без броска." : "Живучесть Нургла: максимум без броска."); }
     else { const r = await new Roll(dice).evaluate(); rolls.push(r); healed = r.total + base; }
-    if (godKey === "khorne") { healed = Math.max(1, healed - 2); if (loyal) lines.push("Раны Чести: на 2 Раны меньше (в ближнем бою «Исцеление» недоступно)."); }
+    if (godKey === "khorne") { healed = Math.max(1, healed - 2); if (loyal) lines.push("Раны Чести: на 2 Раны меньше (недоступно, если в этом/прошлом Раунде был непоглощённый урон в ближнем бою)."); }
     const val = Number(s.wounds?.value) || 0, wmax = Number(s.wounds?.max) || 0, curCrit = Number(s.wounds?.critical) || 0;
     if (clearNeg) {
       upd["system.wounds.critical"] = 0;
       upd["system.wounds.value"] = Math.min(wmax, val + healed);
     } else if (curCrit > 0) {
-      // Cor 0–19: лечение сначала снимает Отрицательные Раны, остаток идёт в обычные Раны.
+      // Cor 0–19 / Inf 0–39: лечение сначала снимает Отрицательные Раны, остаток идёт в обычные Раны.
       const critHeal = Math.min(curCrit, healed);
       upd["system.wounds.critical"] = curCrit - critHeal;
       upd["system.wounds.value"] = Math.min(wmax, val + (healed - critHeal));
@@ -151,7 +203,7 @@ export async function spendInfamy(actor, key, { godKey, ipFullPath, ipMax, meta,
     lines.push("Приход в себя: снято Оглушение / Ступор / Шок.");
   } else if (key === "success" && godKey === "tzeentch" && lvl >= t2) {
     const r = await new Roll("1d5").evaluate(); rolls.push(r);
-    lines.push(`${loyal ? "Озарение" : "Вспышка Гения"}: +<b>${r.total}</b> Успехов к успешному тесту.`);
+    lines.push(`${loyal ? "Озарение" : "Вспышка Гения"}: +<b>${r.total}</b> Успехов к успешному тесту${loyal ? " (только первая трата на тест; повторные на тот же тест +1)" : ""}.`);
   } else {
     lines.push(ability.desc);
   }

@@ -36,20 +36,21 @@ export function activePrayerOf(actor) {
   return item ? { item, rounds: Number(f.rounds) || 0, allies: Number(f.allies) || 0 } : null;
 }
 
-/** Модификаторы Книги Трона для тестов Страха / Шока / Подавления. */
+/** Модификаторы Книги Трона Revised для тестов Страха / Шока / Подавления (стр. 190–191, 204). */
 export function loyalFearMods(actor) {
   if (!actor || actor.type !== "character") return [];
   const out = [];
   const ap = activePrayerOf(actor);
   if (ap) {
     const n = ap.item.name;
-    if (/Стойкост|Непоколеб|Гимн|Крестов|Молитва|Литани/i.test(n))
-      out.push({ label: `Молитва «${n}» (${ap.rounds} р.) — Книга Трона`, mod: 10, auto: true });
+    if (/Император Защищает|Только Смерть Освобождает|Гимн Крестового|Плач Покаяния|Гимн Стойкост/i.test(n)) {
+      const note = /Гимн Крестового/i.test(n) ? " (во время Натиска)" : "";
+      out.push({ label: `Молитва «${n}»${note} (${ap.rounds} р.) — Книга Трона`, mod: 10, auto: !note });
+    }
   }
   if (isLoyalist(actor) && /Мир-Храм/i.test(String(actor.system?.loyalOrigin || "")))
     out.push({ label: "Мир-Храм: +10 против Страха демонов/колдовства (Книга Трона)", mod: 10, auto: false });
-  if (hasItem(actor, /Чётки|Rosarius|Chaplet/i, "gear"))
-    out.push({ label: "Чётки: +10 к Страху / переброс 1/сцену (Книга Трона)", mod: 10, auto: false });
+  // Чётки (Revised, стр. 204): только 1/сцену переброс проваленного теста Страха — БЕЗ +10!
   return out;
 }
 
@@ -76,10 +77,10 @@ export function registerLoyalistMechanics() {
     }
 
     if (loyal) {
-      // Безумие: −5 к Charm и Inquiry с гражданскими за каждые 20 Безумия (гл. VII)
-      const insPen = Math.floor(insanityOf(actor) / 20) * 5;
-      if (insPen > 0 && (skillKey === "charm" || skillKey === "inquiry"))
-        out.push({ key: "loy-ins-civ", label: `Безумие (${insanityOf(actor)}): с гражданскими`, mod: -insPen, auto: false });
+      // Безумие (Revised, стр. 195): −5 за каждые 20 Безумия (макс. −20) ко ВСЕМ соц. тестам (кроме Intimidate и боевого Command) с имперцами вне отряда.
+      const insPen = Math.min(20, Math.floor(insanityOf(actor) / 20) * 5);
+      if (insPen > 0 && SOCIAL.has(skillKey) && skillKey !== "intimidate")
+        out.push({ key: "loy-ins-civ", label: `Безумие (${insanityOf(actor)}): с имперцами вне отряда${skillKey === "command" ? " (вне боя)" : ""}`, mod: -insPen, auto: false });
       if (insanityOf(actor) >= 60 && charKey === "wp")
         out.push({ key: "loy-ins-60", label: "Безумие 60+: против Одержимости / Тирании Бога", mod: -10, auto: false });
 
@@ -89,8 +90,8 @@ export function registerLoyalistMechanics() {
       if (sys.loyalMindset === "radical" && SOCIAL.has(skillKey))
         out.push({ key: "loy-rad-soc", label: "Радикал: общение с пуританами", mod: -10, auto: false });
 
-      // Санкционированный псайкер: −10 социальные с обычными имперцами (гл. V)
-      if ((sys.isPsyker || Number(sys.psyker?.rating) > 0) && SOCIAL.has(skillKey) && skillKey !== "intimidate")
+      // Санкционированный псайкер Схоластики Псайкана: −10 социальные с обычными имперцами (гл. V, стр. 131)
+      if ((sys.isPsyker || Number(sys.psyker?.rating) > 0) && !["astartes", "custodes"].includes(sys.race) && SOCIAL.has(skillKey))
         out.push({ key: "loy-sanc-soc", label: "Санкционированный псайкер: с обычными имперцами", mod: -10, auto: false });
 
       // Традиция Веры «Путь Очищения»
@@ -137,10 +138,17 @@ export function registerLoyalistMechanics() {
     if ((Number(sys.sainthood) || 0) >= 3 && corOf(actor) === 0)
       res.toggles.push({ key: "loy-saint-vessel", label: "Сосуд Императора: цель — демон (+1d10 урона, Sanctified)" });
 
-    // Активная боевая Молитва
+    // Активная боевая Молитва (Revised, стр. 190)
     const ap = activePrayerOf(actor);
-    if (ap && isMelee && /Ненавист|Ярост|Гнев|Крестов/i.test(ap.item.name))
-      res.hit.push({ key: "loy-pr-melee", label: `Молитва «${ap.item.name}»`, mod: 10, auto: true });
+    if (ap) {
+      const pn = ap.item.name;
+      if (isMelee && /Гимн Крестового/i.test(pn))
+        res.hit.push({ key: "loy-pr-melee", label: `Молитва «${pn}» (Натиск)`, mod: 10, auto: false });
+      if (/Литания Ненависти/i.test(pn))
+        res.hit.push({ key: "loy-pr-hate", label: `Молитва «${pn}» (названный враг)`, mod: 10, auto: false });
+      if (!isMelee && /Наставление Воина/i.test(pn))
+        res.hit.push({ key: "loy-pr-aim", label: `Молитва «${pn}» (без движения)`, mod: 10, auto: false });
+    }
 
     // Заряд Элитного Двигателя
     const ch = peekLoyalEngineCharge(actor);
@@ -165,8 +173,9 @@ export function registerLoyalistMechanics() {
         bonusDice: vsDaemon ? 1 : 0,
         label: vsDaemon ? "Сосуд Императора: Sanctified, +1d10 по демону" : "Сосуд Императора: Sanctified"
       });
-    } else if (!weapon && hasItem(actor, /Sanctified Flesh|Освящённая Плоть/i, "trait")) {
-      out.push({ props: [{ key: "sanctified" }], label: "Sanctified Flesh: безоружный удар освящён" });
+    } else if (hasItem(actor, /Sanctified Flesh|Освящ[её]нная Плоть/i, "trait")
+      && (!weapon || /natural|естествен|когт|укус|клык|рог|безоруж/i.test(`${weapon.name || ""} ${weapon.system?.special || ""}`))) {
+      out.push({ props: [{ key: "sanctified" }], label: "Sanctified Flesh: безоружные/естественные атаки освящены (демоны в контакте или Борьбе получают 1d5 непогл. E Sanctified в начале каждого Хода)" });
     }
 
     // Заряд Элитного Двигателя
@@ -191,7 +200,7 @@ export function registerLoyalistMechanics() {
       fx.testMod += ch.psyTest || 0;
       fx.notes.push(`${ch.name}: ${[ch.psyEpr ? `+${ch.psyEpr} эPR` : "", ch.psyTest ? `+${ch.psyTest} тест` : "", ch.psyPhen ? `${ch.psyPhen} Феномены` : ""].filter(Boolean).join(", ")}`);
     }
-    if (hasItem(actor, /Soul Bound|Связанный Душой/i, "trait")) {
+    if (hasItem(actor, /Soul[\s-]?Bound|Связанн(?:ый|ая)\s+Душ|Душесвязан/i, "trait")) {
       fx.phenMod -= 10;
       fx.notes.push("Связанный Душой: −10 к Феноменам");
     }

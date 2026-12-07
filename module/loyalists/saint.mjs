@@ -24,12 +24,12 @@ import { packIndex } from "../helpers/pack-cache.mjs";
 const SYS = "warhammer-dbc";
 const DialogV2 = () => foundry.applications.api.DialogV2;
 export const SAINT_STEPS = [
-  { n: 1, name: "Почитаемый", cond: "Благословлённый, Inf 50, 10 Чудес Веры при свидетелях",
-    fx: "+10 к Реквизиции у Экклезиархии и Сороритас. Пилигримы — Талант Pilgrim Host бесплатно." },
-  { n: 2, name: "Беатифицированный", cond: "Inf 75, ни одного тяжкого Прегрешения со времени Почитания",
-    fx: "Его Чудо Веры возвращает союзникам в Командном Присутствии 1 Очко Судьбы. Еретики и демоны −10 к Страху и Шоку при виде него." },
-  { n: 3, name: "Живой Святой", cond: "Inf 100, Cor 0, Истинная Вера, Мученичество",
-    fx: "Возвышение: Святая Мощь, Святая Природа, Сосуд Императора, Чудотворец, Неугасимый." }
+  { n: 1, name: "Почитаемый", cond: "Inf 60+, Cor ≤ 10, 10 Чудес при свидетелях (1/сцену) или Благословлённый / Обет Крестоносца 5 (считается за 5 из 10)",
+    fx: "+10 к Реквизиции у Экклезиархии и Сороритас. Пилигримы — Талант Pilgrim Host бесплатно. Снимает порог Cor 10 для Покаяния/Экзорцизма." },
+  { n: 2, name: "Беатифицированный", cond: "Inf 75+, Cor ≤ 10, ни одного тяжкого Прегрешения со времени Почитания",
+    fx: "1/сцену в бою или смертельной опасности его Чудо Веры возвращает союзникам в КП 1 Очко Судьбы (не Очки Веры; не срабатывает на переданное очко). Еретики и демоны −10 к Страху и Шоку при виде него." },
+  { n: 3, name: "Живой Святой", cond: "Inf 100+, Cor 0, Истинная Вера (или Обет Крестоносца 5), Мученичество",
+    fx: "Возвышение (1d10: успех 1–8; при Inf 110+ — 1–9): Святая Мощь, Святая Природа, Сосуд Императора, Чудотворец, Неугасимый, Дары Святости." }
 ];
 const VIRTUE_STAT = { valour: "ws", insight: "per", fortitude: "t", perfection: "ag", faith: "wp" };
 const STAT_RU = { ws: "WS", per: "P", t: "T", ag: "A", wp: "W" };
@@ -39,29 +39,32 @@ const SAINT_GOLD = { gc: "#ffd77a", gc2: "#8a6a1e", sigil: "systems/warhammer-db
 export const saintStep = (a) => Math.max(0, Math.min(3, Number(a?.system?.sainthood) || 0));
 const inf = (a) => Number(a.system.characteristics?.inf?.total) || 0;
 const cor = (a) => Number(a.system.corruption?.value) || 0;
+const hasCrusadeVow5 = (a) => a.items?.some(i => /Ступень 5|Обет Крестоносца.*5|Stage 5/i.test(i.name) && /Обет|Крестонос|Crusade/i.test(`${i.name} ${i.system?.source || ""}`))
+  || Number(a.getFlag?.(SYS, "crusadeVowStage")) >= 5;
 const post = (actor, title, lines, rolls = []) => ChatMessage.create(applyChatMode({
   speaker: ChatMessage.getSpeaker({ actor }), content: ipCard(SAINT_GOLD, title, lines), rolls,
   sound: rolls.length ? CONFIG.sounds.dice : undefined
 }, chatMode()));
 
-/** Проверка условий следующей ступени: [{ok, text}]. */
+/** Проверка условий следующей ступени (Книга Трона Revised, стр. 197–199): [{ok, text}]. */
 export function saintChecks(actor) {
   const s = saintStep(actor), sys = actor.system;
-  const blessed = hasElite(actor, "Благословлённый");
+  const blessed = hasElite(actor, "Благословлённый") || hasCrusadeVow5(actor);
   const miracles = Number(sys.saintMiracles) || 0;
+  const effMiracles = miracles + (blessed ? 5 : 0);
   if (s === 0) return [
-    { ok: blessed, text: "Элитный Архетип «Благословлённый»" },
-    { ok: inf(actor) >= 50, text: `Inf 50 (сейчас ${inf(actor)})` },
-    { ok: miracles >= 10, text: `10 Чудес Веры при свидетелях (сейчас ${miracles})` }];
+    { ok: inf(actor) >= 60, text: `Inf 60+ (сейчас ${inf(actor)})` },
+    { ok: cor(actor) <= 10, text: `Порча ≤ 10 — иначе рост заморожен (сейчас ${cor(actor)})` },
+    { ok: effMiracles >= 10, text: `10 Чудес при свидетелях (1/сцену) или подвигов; сейчас ${miracles}${blessed ? " + 5 (Благословлённый / Обет 5)" : ""}` }];
   if (s === 1) return [
-    { ok: inf(actor) >= 75, text: `Inf 75 (сейчас ${inf(actor)})` },
-    { ok: cor(actor) <= 10, text: `Порча не выше 10 — иначе рост заморожен (сейчас ${cor(actor)})` },
+    { ok: inf(actor) >= 75, text: `Inf 75+ (сейчас ${inf(actor)})` },
+    { ok: cor(actor) <= 10, text: `Порча ≤ 10 — иначе рост заморожен (сейчас ${cor(actor)})` },
     { ok: null, text: "Ни одного тяжкого Прегрешения со времени Почитания (решает ГМ)" }];
   if (s === 2) return [
-    { ok: inf(actor) >= 100, text: `Inf 100 (сейчас ${inf(actor)})` },
+    { ok: inf(actor) >= 100, text: `Inf 100+ (сейчас ${inf(actor)})` },
     { ok: cor(actor) === 0, text: `Порча 0 (сейчас ${cor(actor)})` },
-    { ok: !!sys.hasTrueFaith, text: "Трейт True Faith / Истинная Вера" },
-    { ok: null, text: "Погиб по правилу Мученичества, отказавшись от Чудесного Спасения" }];
+    { ok: !!(sys.hasTrueFaith || hasCrusadeVow5(actor)), text: "Трейт True Faith / Истинная Вера (или Обет Крестоносца 5)" },
+    { ok: null, text: "Погиб по правилу Мученичества, отказавшись от всех способов спастись" }];
   return [];
 }
 
@@ -74,7 +77,7 @@ export function saintContext(actor) {
     checks: saintChecks(actor).map(c => ({ ...c, icon: c.ok === true ? "wh-gi gi-check-mark" : c.ok === false ? "wh-gi gi-cancel" : "wh-gi gi-help" })),
     next: SAINT_STEPS[s] || null,
     advLabel: SAINT_STEPS[s] ? (SAINT_STEPS[s].n === 3 ? "Возвышение" : `Признать: ${SAINT_STEPS[s].name}`) : "",
-    dimmed: s === 3 && cor(actor) > 0
+    dimmed: s === 3 && (cor(actor) > 0 || !!actor.getFlag?.(SYS, "saintSuppressed"))
   };
 }
 
@@ -107,32 +110,33 @@ export async function advanceSaint(actor) {
   await post(actor, `${gi("sun")} ${esc(step.name)} — ${esc(actor.name)}`, lines);
 }
 
-/** Возвышение: мученическая смерть → 1d10 ≤ Inf.b → Живой Святой. */
+/** Возвышение (Revised, стр. 198): мученическая смерть → 1d10: успех 1–8 (при Inf 110+ — 1–9) → Живой Святой. */
 export async function ascend(actor) {
   if (!game.user.isGM) return ui.notifications.warn("Возвышение проводит ГМ.");
   if (saintStep(actor) >= 3) return ui.notifications.info(`${actor.name} уже Живой Святой.`);
   const checks = saintChecks(actor);
+  const curInf = inf(actor);
+  const thr = curInf >= 110 ? 9 : 8;
   const ok = await DialogV2().confirm({
     window: { title: "Возвышение — Живой Святой", icon: "fa-solid fa-sun" }, classes: ["warhammer-dbc"], rejectClose: false,
-    content: `<p><b>${esc(actor.name)}</b> принял мученическую смерть. Бросок 1d10: результат не больше Inf.b (${Number(actor.system.characteristics?.inf?.bonus) || 0}) — Император возвращает его через 1d5 Раундов или дней.</p>
+    content: `<p><b>${esc(actor.name)}</b> принял мученическую смерть. Бросок 1d10: успех на <b>1–${thr}</b>${curInf >= 110 ? " (Inf 110+)" : " (при Inf 110+ — 1–9)"} — Император возвращает его через 1d5 Раундов или дней.</p>
       <ul>${checks.map(c => `<li>${c.ok === true ? gi("check-mark") : c.ok === false ? gi("cancel") : gi("help")} ${c.text}</li>`).join("")}</ul>`
   });
   if (!ok) return;
-  const infB = Number(actor.system.characteristics?.inf?.bonus) || 0;
   const r = await new Roll("1d10").evaluate();
-  if (r.total > infB) {
-    return post(actor, `${gi("holy-symbol")} Мученик — ${esc(actor.name)}`, [`1d10 = <b>${r.total}</b> > Inf.b ${infB}. Император не вернул его: Мученичество срабатывает как обычно, посмертная Беатификация превращает его вещи в реликвии.`], [r]);
+  if (r.total > thr) {
+    return post(actor, `${gi("holy-symbol")} Мученик — ${esc(actor.name)}`, [`1d10 = <b>${r.total}</b> > ${thr}. Император не вернул его: Мученичество срабатывает как обычно, посмертная Беатификация превращает одну его значимую вещь в реликвию.`], [r]);
   }
   const back = await new Roll("1d5").evaluate();
   const form = await applySaintPackage(actor);
   if (!form) return;
   await post(actor, `${gi("sunbeams")} Живой Святой — ${esc(actor.name)}`, [
-    `1d10 = <b>${r.total}</b> ≤ Inf.b ${infB}. Император возвращает Своего избранника через <b>${back.total}</b> Раундов или дней.`,
-    "Святая Мощь, Святая Природа, Сосуд Императора, Чудотворец и Неугасимый — в силе. Демоны в Варпе почуяли его."
+    `1d10 = <b>${r.total}</b> ≤ ${thr}. Император возвращает Своего избранника через <b>${back.total}</b> Раундов или дней.`,
+    "Святая Мощь, Святая Природа (вкл. Unnatural T +2, From Beyond, иммунитет к обычному Оглушению/Кровотечению), Сосуд Императора, Чудотворец (3/сессию, 1/сцену) и Неугасимый (< 75) — в силе. Демоны в Варпе почуяли его."
   ], [r, back]);
 }
 
-/** Пакет Возвышения (гл. VII «Живой Святой»). */
+/** Пакет Возвышения (Книга Трона Revised, гл. VII, стр. 198–199). */
 export async function applySaintPackage(actor) {
   const sys = actor.system, vk = sys.virtue || "faith", vstat = VIRTUE_STAT[vk] || "wp";
   const form = await DialogV2().wait({
@@ -140,33 +144,38 @@ export async function applySaintPackage(actor) {
     content: "<p>Выберите проявление Святой Природы:</p>",
     buttons: [
       { action: "wings", label: "Крылья — Flyer (12)", default: true },
-      { action: "halo", label: "Ореол — свет 30 м" }
+      { action: "halo", label: "Ореол Императора — свет 30 м" }
     ]
   });
   if (!form) return null;
   const base = (k) => Number(sys.characteristics?.[k]?.base) || 0;
   const add = { wp: 10, fel: 10 }; add[vstat] = (add[vstat] || 0) + 10;
-  const newMax = (Number(sys.wounds?.max) || 0) + 20;
-  const upd = { "system.sainthood": 3, "system.wounds.max": newMax, "system.wounds.value": newMax, "system.wounds.critical": 0 };
+  const newMax = (Number(actor._source?.system?.wounds?.max ?? sys.wounds?.max) || 0) + 20;
+  const upd = { "system.sainthood": 3, "system.wounds.max": newMax, "system.wounds.value": newMax, "system.wounds.critical": 0, [`flags.${SYS}.saintSuppressed`]: false };
   for (const [k, v] of Object.entries(add)) upd[`system.characteristics.${k}.base`] = base(k) + v;
   await actor.update(upd);
   const v = loyalVirtueByKey(vk);
-  const desc = `<p><b>Книга Трона, гл. VII — Возвышение.</b></p>
+  const desc = `<p><b>Книга Трона Revised, гл. VII — Возвышение (стр. 198–199).</b></p>
     <p><b>Святая Мощь.</b> +10 W, +10 F, +20 Ран, +10 ${STAT_RU[vstat]} (${v?.label || "Вера"}) — уже внесены в характеристики.</p>
-    <p><b>Святая Природа.</b> Unnatural W (+3), Unnatural F (+3), Fear (2) — только против еретиков, мутантов и демонов, Dark Sight, Regeneration (3), Sanctified Flesh, Touched by the Fates (+5). ${form === "halo" ? "Ореол (свет 30 м)." : "Крылья (Flyer 12)."}</p>
-    <p><b>Сосуд Императора.</b> Всё оружие, включая безоружные атаки, — Sanctified и +1d10 урона против демонов. Демоны в W.b×5 м не используют Daemonic Presence и проходят Warp Instability в начале каждого Раунда.</p>
-    <p><b>Чудотворец.</b> Каждое изученное Чудо Веры — раз за сессию без траты Очка Судьбы. Максимум Очков Судьбы +5.</p>
-    <p><b>Неугасимый.</b> Не использует Чудесное Спасение и Божественную Защиту. Погибнув, возвращается через 1d10 дней (−1d10 Влияния); ниже 90 — следующая смерть окончательна.</p>
-    <p><b>Бремя Святости.</b> Каждое Прегрешение — −1d10 Влияния. Демоны чуют Святого: раз в сессию 1d10, на 1–3 по следу идёт Высший Демон или культ.</p>
-    <p><b>Порча.</b> Иммунен к Порче, кроме Порчи от Провала. С любой Порчей теряет Святую Природу и Сосуд Императора, пока не очистится.</p>`;
+    <p><b>Святая Природа.</b> Unnatural W (+3), Unnatural F (+3), Unnatural T (+2), From Beyond, Fear (2) против еретиков/мутантов/демонов, Dark Sight, Regeneration (3) с автоматическим тестом T, Sanctified Flesh, иммунитет к Оглушению и Кровотечению от обычного оружия (пробивается Daemonic / Warp Weapon / Tainted), Touched by the Fates (+5 — единожды). ${form === "halo" ? "Ореол Императора (свет 30 м: союзникам +10 к Морали и против психосил; демоны и еретики −10 к атакам по Святому)." : "Крылья (Flyer 12)."}</p>
+    <p><b>Сосуд Императора.</b> Всё оружие (включая безоружные атаки) — Sanctified и +1d10 урона против демонов. В пределах W.b×3 м подавляет Daemonic Presence; демоны, получившие урон от Святого или находящиеся в W.b м и не нанёсшие урон в свой прошлый Ход, проходят Warp Instability с −10.</p>
+    <p><b>Чудотворец.</b> До 3 изученных Чудес Веры за сессию бесплатно (не более 1 бесплатного Чуда за сцену; ограничение III Круга 1/13ч сохраняется; при Cor 1+ отключено).</p>
+    <p><b>Неугасимый.</b> Не использует Божественную Защиту (Чудесное Спасение доступно). Погибнув, возвращается через 1d10 дней (−1d10 Влияния); ниже 75 — следующая смерть окончательна.</p>
+    <p><b>Бремя Святости.</b> Обычное Прегрешение: −1d10 Inf; Тяжкое Прегрешение: −2d10 Inf и подавление Святой Природы до искупления. Раз в сессию 1d10: на 1–3 по следу идёт Высший Демон или культ.</p>
+    <p><b>Дары Святости (опц., стр. 199).</b> За каждые +10 Inf выше 100 — 1 Дар (+10 макс. Ран; Святой Щит 1–35/—; Второе Проявление; Освящённое Воинство; Посредник Трона +1 бесплатное Чудо/сессию).</p>
+    <p><b>Порча.</b> Иммунен к Порче, кроме Порчи от Провала. С любой Порчей (Cor 1+) теряет Святую Природу и Сосуд Императора, пока не очистится до 0.</p>`;
   if (!actor.items.some(i => i.type === "trait" && i.name === SAINT_TRAIT)) {
     const toAdd = [{
       name: SAINT_TRAIT, type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/sun.svg",
-      system: { description: desc, effects: { charBonuses: [{ stat: "wp", value: 3 }, { stat: "fel", value: 3 }], fearRating: 2 } },
+      system: { description: desc, effects: { charBonuses: [{ stat: "wp", value: 3 }, { stat: "fel", value: 3 }, { stat: "t", value: 2 }], fearRating: 2 } },
       flags: { [SYS]: { saintNature: true } }
     }, {
       name: "Touched by the Fates (+5) / Избранный Судьбой", type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/sparkles.svg",
-      system: { rating: 5, description: "<p>Живой Святой: максимум Очков Судьбы +5 (Святая Природа).</p>" },
+      system: { rating: 5, hasRating: true, description: "<p>Живой Святой: максимум Очков Судьбы +5 (Святая Природа, не складывается с другими Touched by the Fate).</p>" },
+      flags: { [SYS]: { saintNature: true } }
+    }, {
+      name: "From Beyond / Из-за Грани", type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/holy-symbol.svg",
+      system: { description: "<p>Святая Природа: иммунитет к Страху, Шоку, контролю разума и Безумию от Страха/Варпа (Безумие от спасения сохраняется).</p>" },
       flags: { [SYS]: { saintNature: true } }
     }, {
       name: "Dark Sight / Ночное Зрение", type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/all-seeing-eye.svg",
@@ -174,27 +183,33 @@ export async function applySaintPackage(actor) {
       flags: { [SYS]: { saintNature: true } }
     }, {
       name: "Regeneration (3) / Регенерация (3)", type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/heart-plus.svg",
-      system: { rating: 3, hasRating: true, description: "<p>Святая Природа: восстанавливает 3 Раны в начале каждого Хода при успешном тесте T+0.</p>" },
+      system: { rating: 3, hasRating: true, description: "<p>Святая Природа: автоматически восстанавливает 3 Раны в начале каждого Хода (тест T+0 проходится автоматически).</p>" },
       flags: { [SYS]: { saintNature: true } }
     }, {
       name: "Sanctified Flesh / Освящённая Плоть", type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/spiked-halo.svg",
-      system: { description: "<p>Святая Природа: тело освящено, безоружные удары — Sanctified.</p>" },
+      system: { description: "<p>Святая Природа: тело освящено, безоружные удары — Sanctified; демоны в рукопашной/захвате получают 1d5 E (Святой) игнорируя AP и Daemonic.</p>" },
       flags: { [SYS]: { saintNature: true } }
     }, form === "halo" ? {
-      name: "Ореол Святого / Saintly Halo", type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/spiked-halo.svg",
-      system: { description: "<p>Святая Природа: излучает свет Императора в радиусе 30 м, разгоняя тьму.</p>" },
+      name: "Ореол Императора / Emperor's Halo", type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/spiked-halo.svg",
+      system: { description: "<p>Святая Природа: свет Императора в радиусе 30 м; союзники в свете получают +10 к Морали и сопротивлению психосилам, а демоны и еретики — −10 к атакам по Святому.</p>" },
       flags: { [SYS]: { saintNature: true } }
     } : {
       name: "Flyer (12) / Крылья Святого", type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/angel-wings.svg",
       system: { rating: 12, hasRating: true, description: "<p>Святая Природа: крылья света, скорость полёта 12.</p>" },
       flags: { [SYS]: { saintNature: true } }
     }];
+    if (!sys.hasTrueFaith) {
+      toAdd.push({
+        name: "True Faith / Истинная Вера", type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/dove.svg",
+        system: { description: "<p>Даровано при Возвышении (Обет Крестоносца 5): 3 Очка Веры (отдельная шкала) и доступ к Чудесам Веры (гл. VI).</p>" }
+      });
+    }
     await actor.createEmbeddedDocuments("Item", toAdd);
   }
   return form;
 }
 
-/** Неугасимый: возвращение после смерти. */
+/** Неугасимый (Revised, стр. 198): возвращение после смерти; окончательная смерть при Inf < 75. */
 export async function saintReturn(actor) {
   const r = await new Roll("1d10").evaluate(), d = await new Roll("1d10").evaluate();
   const before = Number(actor.system.characteristics?.inf?.base) || 0, after = Math.max(0, before - r.total);
@@ -203,7 +218,7 @@ export async function saintReturn(actor) {
   const total = inf(actor);
   await post(actor, `${gi("sunbeams")} Неугасимый — ${esc(actor.name)}`, [
     `Святой возвращается через <b>${d.total}</b> дней (Раны восстановлены: ${wMax}/${wMax}). Влияние: <b>−${r.total}</b> (${before} → ${after}).`,
-    total < 90 ? "<b>Влияние ниже 90 — следующая смерть окончательна.</b>" : "Пока Влияние не ниже 90, он вернётся снова."
+    total < 75 ? "<b>Влияние ниже 75 — следующая смерть окончательна.</b>" : "Пока Влияние не ниже 75, он вернётся снова."
   ], [d, r]);
 }
 
@@ -215,14 +230,18 @@ export async function saintHunt(actor) {
   ], [r]);
 }
 
-/** Прегрешение (вызывается из fate.mjs): откат ступени или цена Святого. */
+/** Прегрешение (вызывается из fate.mjs): откат ступени или цена Святого (−1d10 / −2d10 + подавление при Тяжком). */
 export async function onTransgression(actor, grave) {
   const s = saintStep(actor), lines = [], rolls = [];
   if (s === 3) {
-    const r = await new Roll("1d10").evaluate(); rolls.push(r);
+    const r = await new Roll(grave ? "2d10" : "1d10").evaluate(); rolls.push(r);
     const before = Number(actor.system.characteristics?.inf?.base) || 0;
-    await actor.update({ "system.characteristics.inf.base": Math.max(0, before - r.total) });
-    lines.push(`Бремя Святости: <b>−${r.total}</b> Влияния.`);
+    const upd = { "system.characteristics.inf.base": Math.max(0, before - r.total) };
+    if (grave) upd[`flags.${SYS}.saintSuppressed`] = true;
+    await actor.update(upd);
+    lines.push(grave
+      ? `Бремя Святости (Тяжкое): <b>−${r.total}</b> Влияния; Святая Природа подавлена до искупления.`
+      : `Бремя Святости: <b>−${r.total}</b> Влияния.`);
   } else if (grave && s > 0) {
     await actor.update({ "system.sainthood": s - 1 });
     lines.push(`Ступень святости откатывается: <b>${esc(SAINT_STEPS[s - 1].name)}</b> → ${s - 1 ? esc(SAINT_STEPS[s - 2].name) : "нет"}.`);
@@ -232,26 +251,34 @@ export async function onTransgression(actor, grave) {
 
 const _saintFlagQueues = new WeakMap();
 
-/** Чудо Веры: счёт чудес, бесплатное чудо Святого, напоминание Беатифицированного. */
+/** Чудо Веры (Revised, стр. 187, 198): счёт чудес (1/сцену), Чудотворец (3/сессию, 1 бесплатное/сцену, Cor 0), Беатифицированный (1/сцену). */
 export function miracleHook(actor, item) {
   const s = saintStep(actor), notes = [];
+  const sceneId = canvas?.scene?.id || "no-scene";
+  const alreadyFreeScene = actor.getFlag?.(SYS, "freeMiracleScene") === sceneId;
+  const alreadyCountScene = actor.getFlag?.(SYS, "saintMiracleScene") === sceneId;
+  const suppressed = cor(actor) > 0 || !!actor.getFlag?.(SYS, "saintSuppressed");
   let free = false;
-  if (s === 3 && cor(actor) === 0) {
-    const used = actor.getFlag(SYS, "saintFreeMiracles") || [];
-    if (!used.includes(item.id)) {
+  if (s === 3 && !suppressed && !alreadyFreeScene) {
+    const used = Array.isArray(actor.getFlag?.(SYS, "saintFreeMiracles")) ? actor.getFlag(SYS, "saintFreeMiracles") : [];
+    const maxFree = 3 + (Number(actor.getFlag?.(SYS, "saintExtraFreeMiracles")) || 0);
+    if (used.length < maxFree && !used.includes(item.id)) {
       free = true;
       const prev = _saintFlagQueues.get(actor) || Promise.resolve();
       const next = prev
-        .then(() => {
-          const latest = actor.getFlag(SYS, "saintFreeMiracles") || [];
-          if (latest.includes(item.id)) return;
-          return actor.setFlag(SYS, "saintFreeMiracles", [...latest, item.id]);
+        .then(async () => {
+          const latest = Array.isArray(actor.getFlag?.(SYS, "saintFreeMiracles")) ? actor.getFlag(SYS, "saintFreeMiracles") : [];
+          if (latest.includes(item.id) || latest.length >= maxFree) return;
+          await actor.update({
+            [`flags.${SYS}.saintFreeMiracles`]: [...latest, item.id],
+            [`flags.${SYS}.freeMiracleScene`]: sceneId
+          });
         })
         .catch(err => console.error("Warhammer DBC | saintFreeMiracles:", err));
       _saintFlagQueues.set(actor, next);
-      notes.push("Чудотворец: это Чудо в сессии — без траты Очка Судьбы.");
+      notes.push(`Чудотворец (${used.length + 1}/${maxFree} за сессию, макс. 1 бесплатное за сцену): без траты Очка Веры/Судьбы.`);
     }
   }
-  if (s >= 2) notes.push("Беатифицированный: союзники в Командном Присутствии восстанавливают 1 Очко Судьбы.");
-  return { free, notes, count: true };
+  if (s >= 2) notes.push("Беатифицированный (1/сцену в бою/опасности): союзники в КП восстанавливают 1 Очко Судьбы (не Очки Веры; не срабатывает на переданное очко).");
+  return { free, notes, count: !alreadyCountScene, sceneId };
 }

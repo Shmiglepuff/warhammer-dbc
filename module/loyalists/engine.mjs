@@ -21,21 +21,54 @@ const RESET_HINT = {
   session: "полный запас в начале сессии"
 };
 
-/** Доп. двигатель для Сигиллита (Книга Трона, гл. V: Руны Сигиллитов). */
+/** Доп. двигатель для Сигиллита (Книга Трона Revised, гл. V, стр. 169–170: Рунный Реестр). */
 const SIGILLITE_ENGINE = {
-  key: "eng", trait: "Магия Сигиллитов", label: "Руны Сигиллитов", icon: "rune-stone",
-  max: 20, reset: "earn",
-  gain: "В начале Хода +бPR Рун (или с Forbidden Lore Archeotech); максимум 20.",
+  key: "eng", trait: "Рунный Реестр", label: "Боевые Руны", icon: "rune-stone",
+  max: "sigillite", reset: "combat", start: "sigillite",
+  gain: "Начало боя: I.b (+½ I.b▲ с Rune Calculator). В начале Хода: +½ бPR (▲) + бонус FL(Archeotech) (+1 при +20, +2 при +30/Mastery). Макс. 10+I.b (+4 за Rune Library, потолок 25).",
   spends: [
-    { name: "Рунический Удар (4 Руны)", cost: 4, text: "+1 эPR к следующей манифестации (заряд на следующий психотест)", fx: { psyEpr: 1 } },
-    { name: "Связать Руны (2 Руны)", cost: 2, text: "−10 к Феноменам следующей манифестации", fx: { psyPhen: -10 } },
-    { name: "Плетение Сигиллита (1 Руна)", cost: 1, text: "+10 к следующему психотесту", fx: { psyTest: 10 } }
+    { name: "Ускоренный Росчерк (4 Руны)", cost: 4, text: "1/Раунд: снижает время манифестации Руны с Полного действия до Полудействия (не для Длительных, Шторма и сил PR 7+)." },
+    { name: "Взлом Плетения (4 Руны)", cost: 4, text: "1/бой при Пси-Капюшоне / Deny the Witch: +15 к подавлению; при полной отмене союзники в бPR×5 м получают +15 сопротивления до конца сцены, а Сигиллит может 1/бой повторить копию за (треб. бPR×2) Рун." },
+    { name: "Рунный Удар +1 эPR (4 Руны)", cost: 4, text: "1/Раунд (талант Rune Strike): до броска по Пути «Руны Сигиллитов» даёт +1 эPR следующей манифестации (без возврата при провале).", fx: { psyEpr: 1 } },
+    { name: "Рунный Удар +2 эPR (8 Рун)", cost: 8, text: "1/Раунд (талант Rune Strike): до броска по Пути «Руны Сигиллитов» даёт +2 эPR (с Глубоким Счислением суммарно макс. +3 эPR; без возврата).", fx: { psyEpr: 2 } },
+    { name: "Сброс Рун (Ярость / Оглушение)", cost: 0, text: "Цена Пути (Тайна и Нестабильность Шифра): при Frenzy или Оглушении боевой запас Рун немедленно сбрасывается до 0.", fx: { resetZero: true } }
   ]
 };
 
+/** Начальный боевой запас Рун Сигиллита в начале боя (стр. 169–170). */
+export function sigilliteStartRunes(actor) {
+  const ib = Math.max(0, Number(actor?.system?.characteristics?.int?.bonus) || Math.floor((Number(actor?.system?.characteristics?.int?.total) || 0) / 10));
+  const hasCalc = (actor?.items || []).some(i => i.type === "talent" && /Rune Calculator|Вычислитель Рун/i.test(i.name || ""));
+  const base = ib + (hasCalc ? Math.ceil(ib / 2) : 0);
+  return Math.min(engineMax(actor, SIGILLITE_ENGINE), base);
+}
+
+/** Прирост Рун Сигиллита в начале его Хода (стр. 169): ½ бPR (▲) + (+1 при FL Archeotech+20, +2 при +30/Mastery). */
+const GROUP_RANK_ADV = { knows: 0, trained: 10, expert: 20, veteran: 30, master: 40 };
+export function sigilliteTurnGain(actor) {
+  const bpr = Math.max(1, Number(actor?.system?.psyker?.rating) || 1);
+  let archBonus = 0;
+  const gFl = actor?.system?.groupSkills?.forbiddenLore;
+  const legacyFl = actor?.system?.skills?.forbiddenLore;
+  const specs = Array.isArray(gFl) ? gFl
+    : (Array.isArray(legacyFl?.specs) ? legacyFl.specs : (Array.isArray(legacyFl?.specializations) ? legacyFl.specializations : []));
+  for (const sp of specs) {
+    if (!/archeotech|археотех/i.test(sp?.specialty || sp?.name || sp?.spec || "")) continue;
+    const rStr = typeof sp?.rank === "string" ? sp.rank.toLowerCase() : "";
+    const adv = (rStr in GROUP_RANK_ADV) ? GROUP_RANK_ADV[rStr] : (Number(sp?.adv ?? sp?.bonus ?? -1));
+    const rankNum = Number(sp?.rank ?? sp?.level ?? 0) || 0;
+    if (sp?.mastery || rStr === "master" || rStr === "veteran" || rankNum >= 4 || adv >= 30) archBonus = Math.max(archBonus, 2);
+    else if (rStr === "expert" || rankNum >= 3 || adv >= 20) archBonus = Math.max(archBonus, 1);
+  }
+  return Math.ceil(bpr / 2) + archBonus;
+}
+
+const LEGACY_ELITE_ALIASES = { "Караул Смерти": "Ветеран Караула Смерти" };
+
 export function engineOf(actor) {
   for (const ea of actorEliteList(actor)) {
-    if (LOYAL_ENGINES[ea]) return LOYAL_ENGINES[ea];
+    const key = LEGACY_ELITE_ALIASES[ea] || ea;
+    if (LOYAL_ENGINES[key]) return LOYAL_ENGINES[key];
     if (/сигиллит/i.test(ea)) return SIGILLITE_ENGINE;
   }
   return null;
@@ -44,10 +77,29 @@ export function engineOf(actor) {
 export function engineMax(actor, e = engineOf(actor)) {
   if (!e) return 0;
   if (typeof e.max === "number") return e.max;
+  if (e.max === "pr") return Math.max(1, Number(actor.system?.psyker?.rating) || 1);
+  if (e.max === "sigillite") {
+    const ib = Number(actor.system?.characteristics?.int?.bonus) || Math.floor((Number(actor.system?.characteristics?.int?.total) || 0) / 10);
+    const libRanks = Math.min(2, (actor?.items || []).filter(i => i.type === "talent" && /Rune Library|Библиотека Рун/i.test(i.name || "")).length);
+    return Math.min(25, 10 + Math.max(0, ib) + libRanks * 4);
+  }
   return Math.max(1, Number(actor.system.characteristics?.[e.max]?.bonus) || 0);
 }
 export const engineValue = (actor) => Math.max(0, Number(actor.getFlag(SYS, "leng")) || 0);
 export async function setEngineValue(actor, v) { return actor.setFlag(SYS, "leng", Math.max(0, Math.min(engineMax(actor), Math.round(v)))); }
+export const engineMode = (actor) => Math.max(0, Number(actor.getFlag(SYS, "lengMode")) || 0);
+export async function setEngineMode(actor, idx) {
+  const e = engineOf(actor);
+  if (!e?.modes?.length) return;
+  const clamped = Math.max(0, Math.min(e.modes.length - 1, Math.round(Number(idx) || 0)));
+  await actor.setFlag(SYS, "lengMode", clamped);
+  const label = e.modes[clamped];
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `<div class="wh-roll-result wh-leng-card"><div class="roll-header">${gi(e.icon)} ${esc(e.trait)}</div>
+      <div class="roll-outcome">Активный режим / стойка: <b>${esc(label)}</b>.</div></div>`
+  }, chatMode()));
+}
 
 /** Определяет авто-эффект траты по явному fx или формулировке из книги. */
 function inferSpendFx(s) {
@@ -72,14 +124,19 @@ export function engineContext(actor) {
   const e = engineOf(actor); if (!e) return null;
   const max = engineMax(actor), v = Math.min(engineValue(actor), max);
   const charge = actor.getFlag(SYS, "lengCharge") || null;
+  const curMode = engineMode(actor);
+  const modes = Array.isArray(e.modes) && e.modes.length
+    ? e.modes.map((label, i) => ({ i, label, on: i === curMode }))
+    : [];
   return {
     ...e, max, value: v, iconHtml: gi(e.icon, { cls: "gi-lg" }),
     pips: Array.from({ length: max }, (_, i) => ({ n: i + 1, on: i < v })),
+    modes,
     resetLabel: RESET_LABEL[e.reset] || "Сброс", resetHint: RESET_HINT[e.reset] || "",
     charge,
     spends: e.spends.map((s, i) => {
-      const cost = Number(s.cost) || 1;
-      return { ...s, i, cost, dis: v < cost };
+      const cost = s.cost === 0 ? 0 : (Number(s.cost) || 1);
+      return { ...s, i, cost, dis: cost > 0 && v < cost };
     })
   };
 }
@@ -106,13 +163,17 @@ export function peekLoyalEngineCharge(actor) {
 
 export async function spendEngine(actor, i) {
   const e = engineOf(actor); const s = e?.spends?.[i]; if (!s) return;
-  const cost = Number(s.cost) || 1;
+  const cost = s.cost === 0 ? 0 : (Number(s.cost) || 1);
   const v = engineValue(actor);
-  if (v < cost) return ui.notifications.warn(`${e.label}: нужно ${cost}, есть ${v}.`);
-  await setEngineValue(actor, v - cost);
+  if (cost > 0 && v < cost) return ui.notifications.warn(`${e.label}: нужно ${cost}, есть ${v}.`);
+  if (cost > 0) await setEngineValue(actor, v - cost);
   const fx = inferSpendFx(s);
   const extra = [], rolls = [];
 
+  if (fx.resetZero) {
+    await setEngineValue(actor, 0);
+    extra.push(`Боевой запас Рун сброшен: <b>${v} → 0</b>.`);
+  }
   if (fx.clearFatigue) {
     const f = Number(actor.system.fatigue?.value) || 0;
     if (f > 0) {
@@ -139,13 +200,16 @@ export async function spendEngine(actor, i) {
     extra.push(`Заряд готов на следующий бросок: <b>${parts.join(", ")}</b>.`);
   }
 
+  const footer = cost > 0
+    ? `${esc(e.trait)}: −${cost} ${esc(e.label)} (осталось ${v - cost} / ${engineMax(actor)}).`
+    : `${esc(e.trait)} · Особая механика архетипа.`;
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }), rolls,
     sound: rolls.length ? CONFIG.sounds.dice : undefined,
     content: `<div class="wh-roll-result wh-leng-card"><div class="roll-header">${gi(e.icon)} ${esc(s.name)}</div>
-      <div class="roll-threshold">${s.text}.</div>
+      <div class="roll-threshold">${esc(s.text)}</div>
       ${extra.map(l => `<div class="roll-outcome">${l}</div>`).join("")}
-      <div class="roll-threshold" style="opacity:.75">${e.trait}: −${cost} ${e.label} (осталось ${v - cost} / ${engineMax(actor)}).</div></div>`
+      <div class="roll-threshold" style="opacity:.75">${footer}</div></div>`
   }, chatMode()));
 }
 
@@ -154,12 +218,17 @@ export function wireEngine(html, actor) {
   const card = root.querySelector(".leng-card"); if (!card) return;
   const on = (sel, fn) => card.querySelectorAll(sel).forEach(el => el.addEventListener("click", ev => { ev.preventDefault(); if (!el.disabled) fn(el.dataset); }));
   on("[data-leng-pip]", d => { const n = Number(d.lengPip); setEngineValue(actor, engineValue(actor) === n ? n - 1 : n); });
+  on("[data-leng-mode]", d => setEngineMode(actor, Number(d.lengMode)));
   on('[data-leng="gain"]', () => setEngineValue(actor, engineValue(actor) + 1));
-  on('[data-leng="reset"]', () => { const e = engineOf(actor); setEngineValue(actor, e?.reset === "earn" ? 0 : engineMax(actor)); });
+  on('[data-leng="reset"]', () => {
+    const e = engineOf(actor);
+    const val = e?.start === "sigillite" ? sigilliteStartRunes(actor) : (e?.reset === "earn" ? 0 : engineMax(actor));
+    setEngineValue(actor, val);
+  });
   on("[data-leng-spend]", d => spendEngine(actor, Number(d.lengSpend)));
 }
 
-/** Начало боя: двигатели combat → максимум, earn → 0; ход Сигиллита → +бPR Рун (активный ГМ). */
+/** Начало боя: двигатели combat → максимум (Сигиллит → I.b + Calc), earn → 0; ход Сигиллита → +½ бPR(▲) + FL(Archeotech). */
 export function registerLoyalEngines() {
   Hooks.on("updateCombat", async (combat, diff) => {
     if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
@@ -167,14 +236,14 @@ export function registerLoyalEngines() {
       for (const c of combat.combatants) {
         const a = c.actor, e = engineOf(a);
         if (!e || !["combat", "earn"].includes(e.reset)) continue;
-        await setEngineValue(a, e.reset === "earn" ? 0 : engineMax(a));
+        const initVal = e.start === "sigillite" ? sigilliteStartRunes(a) : (e.reset === "earn" ? 0 : engineMax(a));
+        await setEngineValue(a, initVal);
       }
     }
     if (diff.turn !== undefined || diff.round !== undefined) {
       const a = combat.combatant?.actor;
       if (a && hasElite(a, /сигиллит/i)) {
-        const pr = Math.max(1, Number(a.system?.psyker?.rating) || 0);
-        await setEngineValue(a, engineValue(a) + pr);
+        await setEngineValue(a, engineValue(a) + sigilliteTurnGain(a));
       }
     }
   });

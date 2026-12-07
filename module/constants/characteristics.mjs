@@ -59,7 +59,7 @@ const APT_STEMS = [
   ["fel", /^(fel|f)$|товар|общит|обаян|fellow/], ["inf", /^inf$|влиян|influen/],
   ["offence", /напад|offen/], ["defence", /защит|defen/], ["finesse", /искус|изящ|изяще|finesse/],
   ["fieldcraft", /^пол|fieldcraft/], ["knowledge", /знан|knowl/], ["leadership", /лидер|leader/],
-  ["social", /соц|social/], ["tech", /тех|^tec/], ["psyker", /псай|^пси|psyk|^psi/], ["general", /^общ|general/]
+  ["social", /соц|social/], ["tech", /тех|^tec/], ["psyker", /псай|^пси|psyk|^psi|^psy$/], ["general", /^общ|general/]
 ];
 export function aptitudeKey(text) {
   const raw = String(text ?? "").trim();

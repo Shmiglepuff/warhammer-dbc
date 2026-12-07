@@ -1380,20 +1380,30 @@ for (const [kind, folder, name, o, desc] of AELDARI_ARSENAL_EXT) {
   _AELDARI_WEAPONS.push(item);
 }
 
-// Пси-арканное оружие и оружие Серых Рыцарей «Жабьей Книги Псайкеров» (автор — Жаба): строки профилей toad-extra.mjs.
+// Пси-арканное оружие и оружие Серых Рыцарей («Книга Трона Revised», гл. V + «Жабья Книга Псайкеров»): строки профилей toad-extra.mjs.
 for (const g of TOAD_GEAR) {
   for (const r of g.profiles) {
     const nm = (r["Название"] || g.name).replace(/\s*\(\+[^)]*\)\s*$/, "").replace(/\s*\/\s*/, " / ");
     const props = r["Свойства"] || r["Свойство"] || "";
-    const note = `◆ «Жабья Книга Псайкеров», автор — Жаба.`;
-    const folder = ["Жабья Книга", g.section.replace(/^ПСИ-АРКАННОЕ ОРУЖИЕ$/i, "Пси-арканное оружие").replace(/^ТЕХНИКА СЕРЫХ РЫЦАРЕЙ$/i, "Арсенал Серых Рыцарей")];
+    const isThrone = g.book === "throne";
+    const note = isThrone ? "◆ «Книга Трона Revised», гл. V." : "◆ «Жабья Книга Псайкеров», автор — Жаба.";
+    const folder = [isThrone ? "Книга Трона" : "Жабья Книга", g.section.replace(/^ПСИ-АРКАННОЕ ОРУЖИЕ$/i, "Пси-арканное оружие").replace(/^ТЕХНИКА СЕРЫХ РЫЦАРЕЙ$/i, "Арсенал Серых Рыцарей").replace(/^АРСЕНАЛ СЕРЫХ РЫЦАРЕЙ$/i, "Арсенал Серых Рыцарей").replace(/^АРСЕНАЛ ВЕЛИКОГО КРЕСТОВОГО ПОХОДА$/i, "Арсенал против Варпа").replace(/^ИНСТРУМЕНТАРИЙ ДЛЯ И ПРОТИВ ПСАЙКЕРОВ$/i, "Арсенал против Варпа")];
+    const rngVal = r["Rng"] ?? r["Дальность"] ?? "";
+    const rofVal = r["RoF"] ?? r["СкС"] ?? "";
+    const clipVal = r["Clip"] ?? r["Магазин"] ?? "";
+    const rldVal = r["Rld"] ?? r["Прз"] ?? "–";
+    const wtVal = parseFloat(String(r["Wt"] ?? g.wt ?? 0).replace(",", ".")) || 0;
+    const grpLow = String(r["wType"] || r["Группа"] || "").toLowerCase();
+    const rangedType = ["melta", "flame", "bolt", "laser", "solid", "plasma", "shock", "launcher", "grenade"].includes(grpLow) ? grpLow : "exotic";
+    const meleeType = ["psychic", "power", "shock", "chain", "lowtech"].includes(grpLow) ? grpLow : (/Force/.test(props) ? "psychic" : "power");
     const item = ("Bl" in r || "Хват" in r)
-      ? M(folder, nm, { t: /Force/.test(props) ? "psychic" : "power", grip: r["Хват"] || "", form: r["Тип"] || "", reach: r["Rng"] || "",
-          dmg: r["Dmg"], pen: parseInt(r["Pen"]) || 0, props, bl: parseInt(String(r["Bl"]).replace("–", "-")) || 0, av: g.r, note })
-      : W(folder, nm, { c: /Пистолет/i.test(r["Тип"] || "") ? "pistol" : /Тяж/i.test(r["Тип"] || "") ? "heavy" : r["RoF"] ? "basic" : "thrown",
-          t: "exotic", rng: parseInt(r["Rng"]) || 0, rof: r["RoF"] || "S/–/–", dmg: r["Dmg"], pen: parseInt(r["Pen"]) || 0,
-          clip: parseInt(r["Clip"]) || 0, rld: r["Rld"] || "–", wt: parseFloat(r["Wt"]) || 0, av: g.r, props, note });
-    if (!r["Название"] || r["Название"].startsWith(g.name.split(" / ")[0].slice(0, 6))) item.system.description = g.desc;
+      ? M(folder, nm, { t: meleeType, grip: r["Хват"] || "", form: r["Тип"] || "", reach: String(rngVal),
+          dmg: r["Dmg"], pen: parseInt(r["Pen"]) || 0, props, bl: parseInt(String(r["Bl"]).replace(/[–−]/g, "-")) || 0, wt: wtVal, av: g.r, note })
+      : W(folder, nm, { c: /Пистолет/i.test(r["Тип"] || "") ? "pistol" : /Тяж/i.test(r["Тип"] || "") ? "heavy" : rofVal ? "basic" : "thrown",
+          t: rangedType, rng: parseInt(String(rngVal)) || 0, rof: rofVal || "S/–/–", dmg: r["Dmg"], pen: parseInt(r["Pen"]) || 0,
+          clip: parseInt(String(clipVal)) || 0, rld: String(rldVal || "–"), wt: wtVal, av: g.r, props, note });
+    if (isThrone) item.system.book = "throne";
+    item.system.description = r.desc || g.desc;
     _AELDARI_WEAPONS.push(item);
   }
 }

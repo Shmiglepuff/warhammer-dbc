@@ -235,40 +235,43 @@ test("Динамические капы: Тёмный Апостол (F.b), Ма
 
   const zagonUnprepared = makeActor({
     eliteArchetypes: ["Загонщик"],
-    characteristics: { per: { total: 48, bonus: 4 } },
+    characteristics: { per: { total: 48, bonus: 4 }, int: { total: 35, bonus: 3 } },
     items: [{ type: "trait", name: "Unnatural P (+2) / Сверхъест. Восприятие (+2)" }]
   });
-  assert.equal(computeEngineCaps("Загонщик", zagonUnprepared, 0).maxWhistles, 6);
+  assert.equal(computeEngineCaps("Загонщик", zagonUnprepared, 0).maxPack, 6);
 
   const zagonPrepared = makeActor({
     eliteArchetypes: ["Загонщик"],
-    characteristics: { per: { total: 48, bonus: 6 } },
+    characteristics: { per: { total: 48, bonus: 6 }, int: { total: 35, bonus: 3 } },
     systemExtra: { traitCharBonus: { per: 2 } },
     items: [{ type: "trait", name: "Unnatural P (+2)" }]
   });
-  assert.equal(computeEngineCaps("Загонщик", zagonPrepared, 0).maxWhistles, 6);
+  assert.equal(computeEngineCaps("Загонщик", zagonPrepared, 0).maxPack, 6);
 
   const s0 = getEngineState(zagonPrepared, "Загонщик");
-  assert.equal(s0.counters.whistles, 6);
+  assert.equal(s0.counters.trophyNodes, 0);
+  assert.equal(s0.counters.electroCharges, 3);
+  assert.equal(s0.counters.aquilaReroll, 1);
   await toggleEngineFlag(zagonPrepared, "Загонщик", "triangulation", true);
+  await toggleEngineFlag(zagonPrepared, "Загонщик", "mastiff1Machine", true);
   await addEngineListEntry(zagonPrepared, "Загонщик", "markedPrey", "Еретик-Снайпер");
   assert.equal(getEngineState(zagonPrepared, "Загонщик").toggles.triangulation, true);
+  assert.equal(getEngineState(zagonPrepared, "Загонщик").toggles.mastiff1Machine, true);
   assert.deepEqual(getEngineState(zagonPrepared, "Загонщик").lists.markedPrey, ["Еретик-Снайпер"]);
 
-  const r1 = await spendEngineAction(zagonPrepared, "Загонщик", 0);
+  const r1 = await spendEngineAction(zagonPrepared, "Загонщик", 3); // Broken Aquila reroll (1 -> 0)
   assert.equal(r1.ok, true);
-  assert.equal(r1.state.counters.whistles, 5);
+  assert.equal(r1.state.counters.aquilaReroll, 0);
 
-  const r2 = await spendEngineAction(zagonPrepared, "Загонщик", 3);
+  const r2 = await spendEngineAction(zagonPrepared, "Загонщик", 4); // Electro-carapace (3 -> 2)
   assert.equal(r2.ok, true);
-  assert.equal(r2.state.counters.whistles, 3);
+  assert.equal(r2.state.counters.electroCharges, 2);
 
-  await updateEngineCounter(zagonPrepared, "Загонщик", "whistles", 1, { exact: true });
-  const rFail = await spendEngineAction(zagonPrepared, "Загонщик", 3);
+  const rFail = await spendEngineAction(zagonPrepared, "Загонщик", 3); // aquilaReroll now 0
   assert.equal(rFail.ok, false);
   assert.equal(rFail.reason, "insufficient-resource");
-  assert.equal(rFail.required, 2);
-  assert.equal(rFail.available, 1);
+  assert.equal(rFail.required, 1);
+  assert.equal(rFail.available, 0);
 
   // Legacy dual-read fallback for eliteEngines stored under warhammer-dbc-automation
   const legacyEngineActor = makeActor({
@@ -278,7 +281,7 @@ test("Динамические капы: Тёмный Апостол (F.b), Ма
       [LEGACY_MODULE_ID]: {
         eliteEngines: {
           "Мейстер": { stage: 2, counters: { cultivation: 1, injections: 4 } },
-          "Загонщик": { counters: { whistles: 1 }, toggles: { triangulation: true }, lists: { markedPrey: ["Цель"] } }
+          "Загонщик": { counters: { trophyNodes: 2 }, toggles: { triangulation: true }, lists: { markedPrey: ["Цель"] } }
         }
       }
     }
@@ -287,7 +290,7 @@ test("Динамические капы: Тёмный Апостол (F.b), Ма
   assert.equal(legMeister.stage, 2);
   assert.equal(legMeister.counters.cultivation, 1);
   const legZagon = getEngineState(legacyEngineActor, "Загонщик");
-  assert.equal(legZagon.counters.whistles, 1);
+  assert.equal(legZagon.counters.trophyNodes, 2);
   assert.equal(legZagon.toggles.triangulation, true);
   assert.deepEqual(legZagon.lists.markedPrey, ["Цель"]);
 });
@@ -432,20 +435,20 @@ test("validateZagonshchikPackLimits: 2-mastiff cap, plasma/melta turret warnings
     { uuid: "Actor.m4", alias: "Выведенный", role: "mastiff", isMastiff: true }
   ];
   const v2 = validateZagonshchikPackLimits(owner, links2, [mastiff1, mastiff2, deadMastiff], {
-    targetSize: 2,
+    targetSize: 1,
     usedPackReactions: 3
   });
   assert.equal(v2.activeMastiffs, 2);
   assert.equal(v2.valid, true);
-  assert.equal(v2.triangulationMaxSize, 2);
+  assert.equal(v2.triangulationMaxSize, 1);
   assert.equal(v2.triangulationValid, true);
   assert.equal(v2.forbiddenWeapons.length, 2);
   assert.ok(v2.warnings.some(w => w.code === "forbidden-mastiff-weapon" && w.weaponType === "plasma"));
   assert.ok(v2.warnings.some(w => w.code === "forbidden-mastiff-weapon" && w.weaponType === "melta"));
   assert.ok(v2.warnings.some(w => w.code === "pack-reactions-exceeded"));
 
-  const v2Size3 = validateZagonshchikPackLimits(owner, links2, [mastiff1, mastiff2, deadMastiff], { targetSize: 3 });
-  assert.equal(v2Size3.triangulationValid, false);
+  const v2Size2 = validateZagonshchikPackLimits(owner, links2, [mastiff1, mastiff2, deadMastiff], { targetSize: 2 });
+  assert.equal(v2Size2.triangulationValid, false);
 
   const links3 = [
     { uuid: "Actor.m1", alias: "Рекс", role: "mastiff", isMastiff: true },

@@ -10,9 +10,21 @@ import { TOAD_MIRACLES } from "../constants/toad-extra.mjs";
 import { LOYALIST_PRAYERS_LIBRARY } from "../constants/loyalists.mjs";
 
 const NS = "warhammer-dbc";
-const MIRACLE_NAMES = new Set(TOAD_MIRACLES.map(m => m.name));
+const MIRACLE_BY_NAME = new Map(TOAD_MIRACLES.map(m => [m.name.toLowerCase(), m]));
 const PRAYER_NAMES = new Set(LOYALIST_PRAYERS_LIBRARY.map(p => p.name));
 const SRC = "«Жабья Книга Псайкеров», автор — Жаба";
+
+/** Найти метаданные Чуда Веры (круги I/II/III, цена, флаги) по полному или частичному имени. */
+export function miracleMetaByName(name) {
+  const s = String(name || "").trim().toLowerCase();
+  if (!s) return null;
+  if (MIRACLE_BY_NAME.has(s)) return MIRACLE_BY_NAME.get(s);
+  const en = s.split(" / ")[0].trim();
+  for (const m of TOAD_MIRACLES) {
+    if (m.name.toLowerCase().split(" / ")[0].trim() === en) return m;
+  }
+  return null;
+}
 
 export function registerToadSettings() {
   game.settings.register(NS, "toadPhenTables", {
@@ -69,8 +81,13 @@ export const isPsyRatingTalent = (name) => /^Psy Rating\b/i.test(String(name || 
  * owned = талант уже на листе (снятие ★): цена за текущий PR, иначе — за PR+1.
  */
 export function psyRatingTalentCost(actor, name, owned = false) {
-  // Чудеса Веры «Жабьей Книги» стоят фиксированно 500 xp (независимо от настроек).
-  if (MIRACLE_NAMES.has(String(name || ""))) return 500;
+  // Чудеса Веры (Книга Трона Revised, гл. VI, стр. 187): I Круг 300 / II 500 / III 750 xp (−100 xp с Добродетелью Вера).
+  const m = miracleMetaByName(name);
+  if (m) {
+    const base = Number(m.xp) || (m.circle === 1 ? 300 : m.circle === 3 ? 750 : 500);
+    const hasFaithDiscount = actor?.system?.virtue === "faith" && !actor?.getFlag?.(NS, "faithLocked");
+    return Math.max(0, base - (hasFaithDiscount ? 100 : 0));
+  }
   if (PRAYER_NAMES.has(String(name || ""))) return 100;
   if (!isPsyRatingTalent(name) || toadPrMode() === "core") return null;
   const pr = parseInt(actor?.system?.psyker?.rating) || 0;

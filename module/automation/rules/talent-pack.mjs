@@ -347,63 +347,52 @@ export const EXTRA_TALENT_MECH = {
     }]
   },
 
-  // ── Кастомные таланты элитного архетипа «Загонщик» (7) ────────────────────
-  "Triangulation of Barrels": {
-    hit: [{
-      ranged: true,
+  // ── Кастомные таланты элитного архетипа «Загонщик» (DoomBC Core · Отступники, 7) ──
+  "Split-Second Relay": {
+    test: [{
+      char: ["ag", "per"],
+      mod: 0,
+      note: "Ретранслятор Рефлексов: единый бросок Инициативы Загонщика и мастифов по max(A.b, P.b) и свободное чередование Полудействий в одном Ходе."
+    }]
+  },
+  "Vicious Tether": {
+    test: [{
+      char: ["s"],
       mod: 10,
-      when: "цель во фланге у кибермастифов (Размер ≤ 1; или +1 за второго пса)"
-    }],
+      when: "рывок стального поводка (S+10 vs S цели в Захвате/Укусе мастифа, сбивает с ног и подтягивает на S.b м)"
+    }]
+  },
+  "Acoustic Blindspot": {
+    test: [{
+      skill: ["stealth"],
+      mod: 0,
+      note: "Акустическая Тень: −30 к тестам слуха и аудио-сенсорам врагов, пока мастиф в «Машине» в 15 м; ложный вокс-сигнал (Awareness(P)−10 в 20 м)."
+    }]
+  },
+  "Cannibalize Chassis": {
+    test: [{
+      skill: ["techUse"],
+      mod: 0,
+      note: "Потрошение Хрома: 10 мин (Tech-Use+0) → 1 трофейный узел (до 3); 1 ч (Tech-Use−10) → спинная турель (SP/Las/Stub ≤R1), модуль или электрокожух (1d5+2 E(El) Shocking, 3/бой)."
+    }]
+  },
+  "Cortical Override": {
     toggle: {
-      ranged: true,
-      label: "Триангуляция Ствола: +2 Pen по цели во фланге у кибермастифов (Размер ≤ 1)",
-      fx: () => ({ pen: 2, label: "Триангуляция Ствола: +2 Pen" })
+      label: "Перегрузка Моста: Синхронный Срыв (1/бой, I.b Раундов — оба режима + +1 Реакция, затем 1d10 E в голову)",
+      fx: () => ({ label: "Синхронный Срыв активен" })
     }
   },
-  "Punitive Whistle": {
+  "Hound of the Precinct": {
     test: [{
-      skill: ["command"],
-      mod: 10,
-      when: "тактическая команда кибермастифам через вокс-свисток"
+      skill: ["techUse"],
+      mod: 0,
+      note: "Пёс Превосходства: 1 кибермастиф — Превосходящий Миньон (+1 бионика); перенос кортикального блока в новое шасси (1 смена, Tech-Use−20, потеря 1 Inf вместо 1d5)."
     }]
   },
-  "Scorched Trail": {
-    test: [{
-      skill: ["survival", "awareness"],
-      mod: 20,
-      deg: 1,
-      when: "выслеживание отмеченной добычи"
-    }]
-  },
-  "Leash of Iron": {
-    test: [{
-      skill: ["techUse", "medicae"],
-      mod: 20,
-      when: "ремонт, обслуживание и восстановление кибермастифов"
-    }]
-  },
-  "Pack Ambush": {
-    hit: [{
-      mod: 10,
-      when: "1-й Раунд боя или цель застигнута врасплох"
-    }],
+  "Law of the Stray": {
     toggle: {
-      label: "Засада Стаи: +2 Dmg (1-й Раунд или против цели врасплох)",
-      fx: () => ({ dmg: 2, label: "Засада Стаи: +2 Dmg" })
-    }
-  },
-  "Lex Broken, Fang Whole": {
-    test: [{
-      skill: ["intimidate", "interrogate"],
-      mod: 10,
-      when: "давление на цель в присутствии активных кибермастифов"
-    }],
-    reroll: "тесты Страха и Подавления, пока в строю хотя бы 1 кибермастиф"
-  },
-  "Kill-Order: Clamp": {
-    toggle: {
-      label: "Приказ: Мёртвая Хватка: +1 к Криту по цели в Захвате/Подавлении от кибермастифов",
-      fx: () => ({ critBonus: 1, label: "Приказ: Мёртвая Хватка: +1 Крит" })
+      label: "Закон Бродячей Стаи: Цепная Травля (1 ОС/ОБ в Кольце Загона — до 2 доп. Свободных Атак +10)",
+      fx: () => ({ hit: 10, label: "Цепная Травля (+10)" })
     }
   }
 };
@@ -623,9 +612,6 @@ export function upgradeToggleDiceFormulas(talentMech, { rollFn } = {}) {
     if (!formula && typeof toggle.bonusFormula === "string" && toggle.bonusFormula.trim()) {
       // Уже использует нативный Roll bonusFormula в talent-mechanics.mjs + attack.mjs
       continue;
-    }
-    if (!formula && key === "Sacred Flame" && /1d5/i.test(String(toggle.label || ""))) {
-      formula = "1d5";
     }
     if (!formula) continue;
 

@@ -10,7 +10,7 @@ import { PSY_DISCIPLINES } from "../../constants/disciplines.mjs";
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
 import { getPeril, getPhenomenon } from "../../constants/psyker-tables.mjs";
 import { toadBprOn, toadFailK, toadPhenOn, toadSplitOn } from "../../helpers/toad-rules.mjs";
-import { PSY_MODES, PSY_NATURES, PSY_PATHS, PSY_POWER_TYPES } from "../../constants/psyker.mjs";
+import { ASTRO_DISTANCES, ASTRO_INTERFERENCE, PSY_MODES, PSY_NATURES, PSY_PATHS, PSY_POWER_TYPES } from "../../constants/psyker.mjs";
 import { AELDARI_RACES } from "../../constants/races.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { SKILLS_DEF } from "../../constants/skills.mjs";
@@ -30,6 +30,9 @@ export class PsyMixin {
     if (sys.discipline === "divination" && (key === "per" || !sys.testChar)) key = "psyniscience";
     if (key === "psyniscience") {
       return { key, val: this.actor.system.skills?.psyniscience?.total ?? -20, abbr: "Псинаука" };
+    }
+    if (key === "logic") {
+      return { key, val: this.actor.system.skills?.logic?.total ?? -20, abbr: "Логика" };
     }
     if (key === "cor") {
       // Психотест на Порчу (колдовство/демонология): бросок против значения Порчи.
@@ -53,15 +56,15 @@ export class PsyMixin {
     // «на любое значение до минимума в 1». `prRequired` — требование ИЗУЧЕНИЯ
     // силы («кроме требований»), а не нижняя граница манифестации, поэтому
     // список не должен им ограничиваться.
-    const maxPR    = Math.max(0, psy.currentRating || 0);
-    // Нуль-поле (Жабья Книга / Core): блокирует манифестацию, если бPR не продавливает силу поля (базово 6).
-    const inNullField = !!this.actor.system.conditions?.nullField;
-    const baseRating = Number(psy.rating) || 0;
-    const nullStrength = Number(this.actor.getFlag?.("warhammer-dbc", "nullFieldStrength")) || 6;
-    if (inNullField && baseRating <= nullStrength) {
-      ui.notifications.warn(`Нуль-поле (сила ${nullStrength}): ${this.actor.name} (бPR ${baseRating}) не может манифестировать психосилы — поле подавляет Дар.`);
+    // Книга Трона Revised (гл. V, стр. 132): Высшее Колдовство полностью недоступно лоялистам.
+    if (this.actor.system.alignment === "loyalist" && sys.discipline === "highSorcery") {
+      ui.notifications.error(`Запретная дисциплина: Высшее Колдовство полностью недоступно лоялистам (Книга Трона Revised, стр. 132).`);
       return;
     }
+    const maxPR    = Math.max(0, psy.currentRating || 0);
+    // Нуль-поле (Книга Трона Revised, стр. 171): продавливание возможно ТОЛЬКО в Усиленном режиме (Push), если эPR > Порог Подавления.
+    const inNullField = !!this.actor.system.conditions?.nullField;
+    const nullStrength = Number(this.actor.getFlag?.("warhammer-dbc", "nullFieldStrength")) || 6;
     if (maxPR <= 0) {
       ui.notifications.warn(`Невозможно манифестировать «${item.name}»: текущий Пси-Рейтинг (тPR) равен 0 (все ${psy.sustain || 0} PR уходят на поддержание).`);
       return;
@@ -103,8 +106,12 @@ export class PsyMixin {
                        wp: this.actor.system.characteristics?.wp?.bonus ?? 0 };
     const powerMod = (Number(sys.testMod) || 0) + talentPsyFx(this.actor, item).testMod;
     const variantMods = variants.map(v => Number(v.testMod) || 0);
-    // Усталость: −10 к психотесту (стр. 43; Cor-психотесты — без штрафа).
-    const fatigueMod = this._getFatiguePenalty(cast.key === "psyniscience" ? "per" : cast.key);
+    const fatigueChar = cast.key === "psyniscience" ? "per" : (cast.key === "logic" ? "int" : cast.key);
+    const fatigueMod = this._getFatiguePenalty(fatigueChar);
+    const isAstroPow = /Астральн(ая Телепатия|ый Слушатель)|Astral (Telepathy|Listener)|Толкование Снов|Dream Deciphering/i.test(item.name || "");
+    const nullWarn = inNullField
+      ? `<div class="pm-warn">Нуль-поле (Порог ${nullStrength}): продавливание возможно ТОЛЬКО в Усиленном режиме (Push) при эPR &gt; ${nullStrength} (эффект: эPR−${nullStrength}, мин. 1; +20 к Феноменам).</div>`
+      : "";
     // Опц. правила Жабы: деление эPR (3) и Феномен при провале (1).
     const split = toadSplitOn(), failK = toadFailK();
     const psyMeta = { charVal, charAbbr, powerMod, natData, pathData, dynBonus, variantMods, isEldar, fatigueMod, split, failK };
@@ -152,6 +159,7 @@ export class PsyMixin {
           </select>` : ""}
         </div>
         ${prWarn}
+        ${nullWarn}
         ${split ? `
         <div class="pm-row">
           <label data-tooltip="Опц. правило 3 «Жабьей Книги»: каждый эPR, отданный тесту, даёт +10 к психотесту и не идёт в эффект. PR Усиленного режима всегда дают +5 и идут в эффект.">эPR → тест</label>
@@ -163,6 +171,22 @@ export class PsyMixin {
           <label>Путь Силы</label>
           <select id="psy-path" class="pm-input pm-wide">${pathOptions}</select>
         </div>
+        <div class="pm-row pm-sig-ledger" style="display:none">
+          <label><input id="psy-sigillite-ledger" type="checkbox" checked/> Руна из Реестра (спишет ${Math.max(2, (Number(sys.prRequired) || 1) * 2)} Рун)</label>
+        </div>
+        ${isAstroPow ? `
+        <div class="pm-row">
+          <label>Дальность Астропатии</label>
+          <select id="psy-astro-dist" class="pm-input pm-wide">
+            ${ASTRO_DISTANCES.map(d => `<option value="${d.key}" ${d.key === "subsector" ? "selected" : ""}>${esc(d.label)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="pm-row">
+          <label>Помехи Варпа</label>
+          <select id="psy-astro-int" class="pm-input pm-wide">
+            ${ASTRO_INTERFERENCE.map(x => `<option value="${x.key}">${esc(x.label)}</option>`).join("")}
+          </select>
+        </div>` : ""}
         ${profiles.length ? `
         <div class="pm-row">
           <label>Профиль</label>
@@ -216,7 +240,10 @@ export class PsyMixin {
               rangePR:  parseInt(html.find("#psy-pr-range").val()) || 0,
               split:    parseInt(html.find("#psy-split").val())    || 0,
               profileIdx: parseInt(html.find("#psy-profile").val()) ?? -1,
-              variantIdx: parseInt(html.find("#psy-variant").val()) ?? -1
+              variantIdx: parseInt(html.find("#psy-variant").val()) ?? -1,
+              sigilliteLedger: html.find("#psy-sigillite-ledger").is(":checked"),
+              astroDist: html.find("#psy-astro-dist").val() || "",
+              astroInt:  html.find("#psy-astro-int").val() || ""
             });
           }
         },
@@ -256,6 +283,8 @@ export class PsyMixin {
         phenText = "Феномен гарантирован";
       }
       const pd = m.pathData[path] || { ePR: 0, testMod: 0, phenMod: 0, dyn: "" };
+      const sigRow = el.querySelector(".pm-sig-ledger");
+      if (sigRow) sigRow.style.display = (path === "sigilliteRunes") ? "" : "none";
       ePR += pd.ePR || 0;
       const pathTest = (pd.testMod || 0) + (pd.dyn ? (m.dynBonus[pd.dyn] || 0) : 0);
       const varMod = (varIdx >= 0) ? (m.variantMods[varIdx] || 0) : 0;
@@ -331,8 +360,8 @@ export class PsyMixin {
     let ePR = mPR;
     let pushBonus = 0;
     let phenMod = 0;
-    // Таланты: Technique Focus, Child of the Warp, Restraint, Favoured by the Warp.
-    const tpfx = talentPsyFx(this.actor, item);
+    // Таланты: Technique Focus, Child of the Warp, Restraint, Favoured by the Warp, Sanctioned Discipline.
+    const tpfx = talentPsyFx(this.actor, item, { mode: opts.mode });
     if (opts.mode === "safe") {
       // Restraint (стр. 101): эPR = тPR−3 вместо ½тPR, если так выгоднее.
       ePR = tpfx.restraint ? Math.max(Math.ceil(mPR / 2), mPR - 3) : Math.ceil(mPR / 2);
@@ -355,6 +384,21 @@ export class PsyMixin {
     // ── Бонусы Пути Силы ──────────────────────────────────────────────────────
     ePR     += (PATH.ePR || 0) + (tpfx.ePR || 0);
     phenMod += (PATH.phenMod || 0) + tpfx.phenMod;
+
+    // Книга Трона Revised (стр. 171): Продавливание Нуль-поля (Push + эPR > Порог → эффект эPR − Порог, мин. 1; +20 к Феноменам).
+    const inNullField = !!this.actor.system.conditions?.nullField;
+    const nullStrength = Number(this.actor.getFlag?.("warhammer-dbc", "nullFieldStrength")) || 6;
+    let nullPushedNote = "";
+    if (inNullField) {
+      if (opts.mode !== "push" || ePR <= nullStrength) {
+        ui.notifications.warn(`Нуль-поле (Порог ${nullStrength}): продавливание возможно ТОЛЬКО в Усиленном режиме (Push) при эPR > ${nullStrength} (получено: ${MODE.label}, эPR ${ePR}).`);
+        return;
+      }
+      const origEPR = ePR;
+      ePR = Math.max(1, ePR - nullStrength);
+      phenMod += 20;
+      nullPushedNote = `Нуль-поле (Порог ${nullStrength}) продавлено в Усиленном режиме: расчётный эPR <b>${origEPR} → ${ePR}</b>, <b>+20</b> к Феноменам (не забудьте штраф ауры на психотест).`;
+    }
     // Пока псайкер поддерживает хотя бы одну психосилу: +10 на все Феномены (стр. 289).
     const sustainPhen = this.actor.items.some(i =>
       i.type === "psychicPower" && i.system.isSustained) ? 10 : 0;
@@ -450,54 +494,157 @@ export class PsyMixin {
     const variantMod = Number(variant?.testMod) || 0;
 
     const powerMod  = (sys.testMod || 0) + tpfx.testMod; // свой мод силы + Technique Focus
-    const fatigueMod = this._getFatiguePenalty(cast.key === "psyniscience" ? "per" : cast.key);   // стр. 43
+    const fatKey = cast.key === "psyniscience" ? "per" : (cast.key === "logic" ? "int" : cast.key);
+    const fatigueMod = this._getFatiguePenalty(fatKey);   // стр. 43
     // Книга Аэльдари (docx): Порча мешает Древнему Мастерству (−Cor.b × 10 к психотесту).
     const eldarCorPen = opts.eldar ? -(Math.floor((Number(this.actor.system.corruption?.value) || 0) / 10) * 10) : 0;
-    const threshold = charVal + eprTest + (opts.modifier || 0) + pathTestMod + powerMod + variantMod + fatigueMod + shadowCh.test + eldarCorPen;
+
+    // Книга Трона Revised (стр. 143–144): Родная Землюшка — бонус Linguistics (Fenrisian) для Темпестас/Прорицания/Криомантии.
+    let nativeSoilBonus = 0, nativeSoilNote = "";
+    if (PATH.nativeSoil) {
+      const discOk = sys.discipline === "divination" || sys.discipline === "cryomancy" || /Темпестас|Tempestas/i.test(sys.subtype || "");
+      if (discOk) {
+        const gLing = this.actor.system.groupSkills?.linguistics;
+        const legacyLing = this.actor.system.skills?.linguistics;
+        const lSpecs = Array.isArray(gLing) ? gLing
+          : (Array.isArray(legacyLing?.specs) ? legacyLing.specs : (Array.isArray(legacyLing?.specializations) ? legacyLing.specializations : []));
+        const rankAdv = { knows: 0, trained: 10, expert: 20, veteran: 30, master: 40 };
+        for (const sp of lSpecs) {
+          if (!/fenris|фенрис/i.test(sp?.specialty || sp?.name || sp?.spec || "")) continue;
+          const rStr = typeof sp?.rank === "string" ? sp.rank.toLowerCase() : "";
+          const adv = (rStr in rankAdv) ? rankAdv[rStr] : (Number(sp?.adv ?? sp?.bonus ?? -1));
+          const rankNum = Number(sp?.rank ?? sp?.level ?? 0) || 0;
+          if (sp?.mastery || rStr === "master" || rankNum >= 5 || adv >= 40) nativeSoilBonus = Math.max(nativeSoilBonus, 15);
+          else if (rStr === "expert" || rStr === "veteran" || rankNum >= 3 || adv >= 20) nativeSoilBonus = Math.max(nativeSoilBonus, 10);
+          else if (rStr === "knows" || rStr === "trained" || rankNum >= 1 || adv >= 0) nativeSoilBonus = Math.max(nativeSoilBonus, 5);
+        }
+        if (nativeSoilBonus) nativeSoilNote = `Родная Землюшка (Linguistics Fenrisian): <b>+${nativeSoilBonus}</b> к психотесту`;
+      }
+    }
+
+    // Астропатия (стр. 184): модификаторы дальности и помех к психотесту и искажению.
+    const astroDistObj = ASTRO_DISTANCES.find(d => d.key === opts.astroDist) || null;
+    const astroIntObj = ASTRO_INTERFERENCE.find(x => x.key === opts.astroInt) || null;
+    const astroTestMod = (astroDistObj?.testMod || 0) + (astroIntObj?.testMod || 0);
+    const astroDistMod = (astroDistObj?.distMod || 0) + (astroIntObj?.distMod || 0);
+
+    const threshold = charVal + eprTest + (opts.modifier || 0) + pathTestMod + nativeSoilBonus + astroTestMod + powerMod + variantMod + fatigueMod + shadowCh.test + eldarCorPen;
     const roll = await new Roll("1d100").evaluate();
     const rv   = roll.total;
-    // Unnatural по характеристике психотеста (стр. 25); у Псинауки/Порчи его нет.
-    const unKey = (cast.key === "psyniscience" || cast.key === "cor") ? null : cast.key;
-    // Книга Трона, гл. V: еретические Пути, цена и искажение астропатических посланий.
+    // Unnatural по характеристике психотеста (стр. 25); у Псинауки/Порчи его нет, у Логики — Интеллект.
+    const unKey = (cast.key === "psyniscience" || cast.key === "cor") ? null : fatKey;
+    // Книга Трона Revised, гл. V: запретные дисциплины, еретические Пути, Сигиллиты, Астропатия.
     const loyalNotes = [];
     if (eldarCorPen) loyalNotes.push(`Порча Аэльдари: штраф <b>${eldarCorPen}</b> к Древнему Мастерству (−Cor.b×10)`);
-    if (this.actor.system.conditions?.nullField) {
-      const ns = Number(this.actor.getFlag?.("warhammer-dbc", "nullFieldStrength")) || 6;
-      loyalNotes.push(`Нуль-поле (сила ${ns}) продавлено высоким бPR (${this.actor.system.psyker?.rating || 0})`);
-    }
+    if (nullPushedNote) loyalNotes.push(nullPushedNote);
+    if (nativeSoilNote) loyalNotes.push(nativeSoilNote);
     const isLoyal = this.actor.system.alignment === "loyalist";
     if (shadowCh.note) loyalNotes.push(shadowCh.note);
     if (isLoyal && PATH.loyalSin) loyalNotes.push(`<b>Путь «${PATH.label}» — Прегрешение</b> независимо от Добродетели; пуритане считают его ересью`);
-    // Пул Рун Сигиллитов (Жабья Книга): автосписание бPR×2 при использовании Пути sigilliteRunes.
-    if (opts.path === "sigilliteRunes") {
-      const bprCost = Math.max(1, Number(this.actor.system.psyker?.rating) || 1) * 2;
-      const curRunes = Number(this.actor.getFlag?.("warhammer-dbc", "sigilliteRunes"));
-      const pool = Number.isFinite(curRunes) ? curRunes : Math.max(bprCost, 10);
-      const nextPool = Math.max(0, pool - bprCost);
-      await this.actor.setFlag?.("warhammer-dbc", "sigilliteRunes", nextPool);
-      loyalNotes.push(`Руны Сигиллитов: списано <b>${bprCost}</b> рун (остаток в пуле: <b>${nextPool}</b>; пополнение в начале хода: бPR + ступени FL Archeotech)`);
+    if (PATH.litanyLimit) {
+      const isRare = ["cryomancy", "fulmination", "malediction", "pyromancy", "bloodMagic"].includes(sys.discipline);
+      if (sys.action === "full" || sys.action === "reaction" || isRare) {
+        loyalNotes.push(`⚠️ Литании Санкционирования (стр. 131): силы Полного действия, Реакции и Редких дисциплин этим Путём усиливать нельзя.`);
+      }
     }
-    const astral = /Астральн(ая Телепатия|ый Слушатель)|Astral (Telepathy|Listener)/i.test(item.name);
-    let { success, deg } = evalTest(rv, threshold, { ...testOpts(this.actor, cast.key === "psyniscience" ? "per" : cast.key), unnatural: unKey ? unnaturalRating(this.actor, unKey) : 0 });
+    // Единый пул Рун Сигиллитов (`leng`, стр. 169): списываем (треб. бPR × 2, мин. 2) ТОЛЬКО для Рун из Реестра.
+    const curCorVal = Number(this.actor.system.corruption?.value) || 0;
+    if (opts.path === "sigilliteRunes") {
+      if (opts.sigilliteLedger !== false) {
+        const { engineValue, setEngineValue } = await import("../../loyalists/engine.mjs");
+        const runeCost = Math.max(2, (Number(sys.prRequired) || 1) * 2);
+        const curPool = engineValue(this.actor);
+        const nextPool = Math.max(0, curPool - runeCost);
+        await setEngineValue(this.actor, nextPool);
+        loyalNotes.push(`Рунный Реестр: списано <b>${runeCost}</b> Рун (треб. бPR ${sys.prRequired || 1}×2; остаток: <b>${nextPool}</b>${curPool < runeCost ? " — нехватка Рун!" : ""})`);
+      } else {
+        loyalNotes.push(`Руны Сигиллитов: обычная выученная психосила — Руны Реестра не тратятся.`);
+      }
+      if (curCorVal >= 31) {
+        loyalNotes.push(`Нестабильность Шифра (Cor ${curCorVal} ≥ 31): модификатор Прорывов от Рун отключён${rv >= 96 && rv <= 99 ? "; бросок 96–99 → <b>+1 Порча от Провала</b>" : ""}.`);
+        if (rv >= 96 && rv <= 99) {
+          actorUpdates["system.corruption.value"] = (actorUpdates["system.corruption.value"] ?? curCorVal) + 1;
+        }
+      }
+    }
+
+    const astralFatigue = /Астральн(ая Телепатия|ый Слушатель)|Astral (Telepathy|Listener)/i.test(item.name);
+    const astralDistort = /Астральн(ая Телепатия|ый Слушатель)|Astral (Telepathy|Listener)|Толкование Снов|Dream Deciphering/i.test(item.name);
+    let { success, deg } = evalTest(rv, threshold, { ...testOpts(this.actor, fatKey), unnatural: unKey ? unnaturalRating(this.actor, unKey) : 0 });
     const allRolls = focusRoll ? [roll, focusRoll] : [roll];
+
+    // Книга Трона Revised (стр. 132): Запретные дисциплины лоялистов.
+    if (isLoyal) {
+      const disc = sys.discipline || "";
+      const sub = sys.subtype || "";
+      const isDivine = ["slaanesh", "nurgle", "tzeentch", "toadSlaanesh", "toadNurgle", "toadTzeentch"].includes(disc);
+      if (isDivine) {
+        const cr = await new Roll("1d5").evaluate(); allRolls.push(cr);
+        actorUpdates["system.corruption.value"] = (actorUpdates["system.corruption.value"] ?? curCorVal) + cr.total;
+        loyalNotes.push(`<b>Запретная Божественная дисциплина:</b> тяжкое Прегрешение и <b>+${cr.total} Порчи от Провала</b> (1d5).`);
+      } else if (disc === "sorcery" || disc === "toadSorcery") {
+        if (success) {
+          actorUpdates["system.corruption.value"] = (actorUpdates["system.corruption.value"] ?? curCorVal) + 1;
+          loyalNotes.push(`<b>Колдовство (только Радикалы):</b> +1 Порча от Провала за успешную манифестацию (пуритане карают как ересь).`);
+        } else {
+          loyalNotes.push(`<b>Колдовство:</b> доступно только Радикалам (пуритане карают как ересь).`);
+        }
+      } else if (disc === "daemonology") {
+        if (/Пагубн|Malefic/i.test(sub)) {
+          let addC = 0;
+          if (curCorVal <= 29) { const cr = await new Roll("1d5").evaluate(); allRolls.push(cr); addC = cr.total; }
+          else if (curCorVal <= 59) addC = 1;
+          if (addC) actorUpdates["system.corruption.value"] = (actorUpdates["system.corruption.value"] ?? curCorVal) + addC;
+          loyalNotes.push(`<b>Пагубная Демонология (только Радикалы):</b>${addC ? ` <b>+${addC} Порчи от Провала</b>` : ""} (+1 за час поддержания).`);
+        } else if (curCorVal >= 30) {
+          loyalNotes.push(`<b>Чистая Демонология (Cor ${curCorVal} ≥ 30):</b> обжигает псайкера по правилам корбука (стр. 309).`);
+        }
+      } else if (disc === "bloodMagic") {
+        const isIX = /Кровав\w*\s+Ангел|Blood\s+Angel|Сангвин|IX/i.test(`${this.actor.system.chapter || ""} ${this.actor.system.legion || ""} ${this.actor.system.archetype || ""}`);
+        if (isIX) {
+          loyalNotes.push(`Сангвинария (IX Легион): без Порчи при использовании крови врагов в бою (−10 соц. тесты с пуританами при раскрытии).`);
+        } else if (success) {
+          actorUpdates["system.corruption.value"] = (actorUpdates["system.corruption.value"] ?? curCorVal) + 1;
+          loyalNotes.push(`<b>Магия Крови (приравнена к Колдовству):</b> только Радикалам; <b>+1 Порча от Провала</b>.`);
+        }
+      }
+    }
 
     // Книга Аэльдари (docx): Безопасный режим — авто-успех, число успехов = ½ тPR (окр. ▲).
     if (opts.eldar && opts.mode === "safe") {
       success = true;
       deg = Math.max(1, Math.ceil(mPR / 2));
     }
-    // Книга Трона, гл. V: Астропатия — цена (1 Усталость) и искажение посланий при < 3 Успехах.
-    if (astral) {
+    // Книга Трона Revised, гл. V (стр. 183–184): Астропатия — цена и искажение посланий.
+    if (astralFatigue) {
       const { addFatigue } = await import("../../combat/fatigue.mjs");
       await addFatigue(this.actor, 1);
-      loyalNotes.push("Астропатия: <b>+1 Усталость</b>; важное послание (решает ГМ) — тест T+0, иначе −1d5 W навсегда");
-      if (!success || deg < 3) {
-        const extra = success ? 0 : Math.max(0, deg - 1);
-        const dr = await new Roll(extra ? `1d10 + ${extra}` : "1d10").evaluate();
-        allRolls.push(dr);
+      loyalNotes.push("Астропатия: <b>+1 Усталость</b>; важное послание (решает ГМ) — тест T+0, провал → <b>1d5 временного урона к W</b> (1/сутки покоя; при 96–00 или 5+ Провалах −1 W навсегда).");
+    }
+    if (astralDistort) {
+      if (astroDistObj) loyalNotes.push(`Дальность: ${esc(astroDistObj.label)} (доставка: ${esc(astroDistObj.time)}).`);
+      if (success && deg >= 3) {
+        loyalNotes.push(`Искажение послания: <b>3+ Успеха — послание доходит чисто!</b>`);
+      } else if (!success && deg >= 3) {
         const { ASTRO_DISTORTION } = await import("../../constants/psyker.mjs");
-        const d = ASTRO_DISTORTION.find(x => dr.total >= x.min && dr.total <= x.max) || ASTRO_DISTORTION.at(-1);
-        loyalNotes.push(`Искажение послания (1d10${extra ? `+${extra}` : ""} = ${dr.total}): <b>${esc(d.name)}.</b> ${d.text}`);
+        const d = ASTRO_DISTORTION.at(-1);
+        loyalNotes.push(`Искажение послания (<b>3+ Провала — авто-Крик 10+</b>): <b>${esc(d.name)}.</b> ${d.text}`);
+      } else {
+        const { ASTRO_DISTORTION } = await import("../../constants/psyker.mjs");
+        let formula = "1d8";
+        if (!success) {
+          const extra = Math.max(0, deg - 1) + astroDistMod;
+          formula = extra > 0 ? `1d10 + ${extra}` : (extra < 0 ? `1d10 - ${Math.abs(extra)}` : "1d10");
+        } else {
+          formula = astroDistMod > 0 ? `1d8 + ${astroDistMod}` : (astroDistMod < 0 ? `1d8 - ${Math.abs(astroDistMod)}` : "1d8");
+        }
+        const dr = await new Roll(formula).evaluate();
+        allRolls.push(dr);
+        let resVal = Math.max(1, dr.total);
+        // Успешный тест не может вызвать 9 или 10+ без модификаторов шторма или отсутствия ретранслятора (стр. 184).
+        if (success && !astroIntObj?.breaksCap) resVal = Math.min(8, resVal);
+        const d = ASTRO_DISTORTION.find(x => resVal >= x.min && resVal <= x.max) || ASTRO_DISTORTION.at(-1);
+        loyalNotes.push(`Искажение послания (${formula} = ${resVal}): <b>${esc(d.name)}.</b> ${d.text}`);
       }
     }
 
@@ -665,8 +812,13 @@ export class PsyMixin {
     if (PATH.phenOnly66) {
       // Руны Судьбы/Битвы: Феномен только на броске 66 в Обычном режиме.
       phenomena = (opts.mode === "normal") && success && rv === 66;
+    } else if (PATH.phenOnly66_99) {
+      // Родная Землюшка (Книга Трона Revised, стр. 143–144): Феномен только на 66 и 99 в Обычном режиме.
+      phenomena = (opts.mode === "normal") && (rv === 66 || rv === 99);
+    } else if (PATH.phenOnly88_99) {
+      // Руны Сигиллитов (Книга Трона Revised, стр. 169): Феномен на дублях 88 и 99 в Обычном режиме.
+      phenomena = (opts.mode === "normal") && (rv === 88 || rv === 99);
     } else if (PATH.phenOnly99) {
-      // Руны Сигиллитов (Книга Трона, гл. V): только Безопасный/Обычный режим; Феномен лишь на 99.
       phenomena = rv === 99;
     } else if (opts.eldar) {
       // Эльдарские правила Феноменов по режимам (Книга Аэльдари, docx):
@@ -742,9 +894,12 @@ export class PsyMixin {
       // Прорыв (если Феномен переходит в Прорыв)
       if (phen.peril) {
         perilTriggered = true;
-        // По таблицам Жабы модификаторы Феноменов действуют и на Прорыв (таблица до 170+).
-        // + Книга Трона: Warp Ward (−20 к Прорыву), Руны Сигиллитов (−30 к Прорыву).
-        const perilMod  = (toadPhenOn() ? phenMod : 0) + (tpfx.perilsMod || 0) + (PATH.perilsMod || 0);
+        // Книга Трона Revised: Warp Ward (−10 к Прорыву), Руны Сигиллитов (−15, кап −25, откл. при Cor 31+).
+        let pathPerils = PATH.perilsMod || 0;
+        if (opts.path === "sigilliteRunes" && curCorVal >= 31) pathPerils = 0;
+        let combinedReduce = (tpfx.perilsMod || 0) + pathPerils;
+        if (PATH.perilsCap && combinedReduce < PATH.perilsCap) combinedReduce = PATH.perilsCap;
+        const perilMod  = (toadPhenOn() ? phenMod : 0) + combinedReduce;
         const perilRoll = await new Roll(perilMod ? `1d100 + ${perilMod}` : "1d100").evaluate();
         allRolls.push(perilRoll);
         const peril = getPeril(perilRoll.total, fullEPR);
@@ -773,7 +928,7 @@ export class PsyMixin {
         allRolls.push(corrRoll);
         corrAmt = corrRoll.total;
       }
-      const curCorr = this.actor.system.corruption?.value || 0;
+      const curCorr = actorUpdates["system.corruption.value"] ?? (this.actor.system.corruption?.value || 0);
       actorUpdates["system.corruption.value"] = curCorr + corrAmt;
       warpShockSection = `<div class="psy-warpshock">🌀 Варп-Шок: <b>+${corrAmt} Порчи</b>${perilTriggered ? " (1d5 — за Прорыв)" : ""}. Не-Хаоситы в радиусе PR×5 м от Прорыва: тест W+0 или +1 Порчи.</div>`;
     } else if (phenomena && NAT.isChaos) {

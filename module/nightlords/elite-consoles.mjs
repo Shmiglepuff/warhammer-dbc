@@ -28,8 +28,8 @@ const chip = (txt, act, data = "", tip = "") => `<span class="nlc-chip"><b>${esc
 function load(actor) {
   const s = actor?.getFlag?.(SYS, "nlCon") || {};
   const out = { ...s };
-  if (s.cid !== cid()) { Object.assign(out, { cid: cid(), ward: null, avengers: [], intercept: "", kills: 0, screech: false, alt: "ground", challenge: null, weak: "" }); }
-  if (s.sid !== sid()) { Object.assign(out, { sid: sid(), atlas: [], marks: [], ashes: [], hand: 0 }); }
+  if (s.cid !== cid()) { Object.assign(out, { cid: cid(), ward: null, avengers: [], intercept: "", kills: 0, screech: false, alt: "ground", challenge: null, weak: "", wakeUsed: false }); }
+  if (s.sid !== sid()) { Object.assign(out, { sid: sid(), atlas: [], marks: [], ashes: [], hand: 0, weakUsed: false, nobleWrath: false, stormUsed: false }); }
   for (const k of ["avengers", "atlas", "marks", "ashes", "ledger"]) out[k] = Array.isArray(out[k]) ? out[k] : [];
   return out;
 }
@@ -55,11 +55,11 @@ function atramentar(actor, st) {
     <div class="nlc-sub"><small>Обидчики</small> <span class="nlc-chips">${st.avengers.map((o, i) => chip(o.name, "at-kill", `data-i="${i}"`, "Убит Атраментаром: +1 Очко Клятвы, Ужас +1")).join("") || "<em>никто не ранил Подопечного</em>"}</span>
       ${btn("at-mark", "skull-crossed-bones", "+ Обидчик", "Выделите целью врага, ранившего Подопечного")}</div>
     <div class="nlc-acts">
-      ${btn("at-terror", "horned-helm", st.armorTerror ? "Ужас в Латах ✓" : "Ужас в Латах (+2)", "Раз за сцену: появление терминатора в тьме даёт +2 Ужаса", !!st.armorTerror)}
-      ${hasTalent(actor, "Shadow Step") ? btn("at-spend", "invisible", "Шаг Тени · 1", "Свободным действием к Подопечному на 2×SPD без атак по нему", false, 'data-n="1" data-what="Шаг Тени"') : ""}
-      ${hasTalent(actor, "Vengeance of the Shadow") ? btn("at-spend", "sword-brandish", "Возмездие · 1", "Сразу Стандартная Атака ближнего боя по атаковавшему Подопечного", false, 'data-n="1" data-what="Возмездие Тени"') : ""}
-      ${hasTalent(actor, "First Company Veteran") ? btn("at-spend", "perspective-dice-six-faces-random", "Переброс урона · 1", "Ещё один переброс урона в этом бою", false, 'data-n="1" data-what="Ветеран Первой Роты"') : ""}
-      ${hasTalent(actor, "Last Watch") ? btn("at-last", "death-skull", "Последняя Стража", "Все Очки Клятвы: принять смертельное попадание по Подопечному, +1 AP за каждое") : ""}
+      ${btn("at-terror", "horned-helm", st.armorTerror ? "Чёрная Стража ✓" : "Появление (+2 Ужас)", "Раз за сцену: эффектное появление Атраментара в сцене даёт +2 Ужаса", !!st.armorTerror)}
+      ${hasTalent(actor, "Oathbound Stride") ? btn("at-spend", "invisible", "Шаг Клятвы · 1", "Раз в Раунд Свободным Действием к Подопечному на 1×SPD без Свободных Атак", false, 'data-n="1" data-what="Шаг Клятвы"') : ""}
+      ${hasTalent(actor, "Vengeance of the Shadow") ? btn("at-spend", "sword-brandish", "Возмездие · 1", "Раз в Раунд: 1 Стандартная рукопашная атака по атаковавшему Подопечного", false, 'data-n="1" data-what="Возмездие Тени"') : ""}
+      ${hasTalent(actor, "First Company Veteran") ? btn("at-spend", "perspective-dice-six-faces-random", "Переброс урона · 1", "Ещё один переброс урона в этом бою (макс. 1 на атаку)", false, 'data-n="1" data-what="Ветеран Первой Роты"') : ""}
+      ${hasTalent(actor, "Last Watch") ? btn("at-last", "death-skull", "Последняя Стража", "Реакцией на 1×SPD, все Очки Клятвы: принять смертельное попадание по Подопечному, +1 AP за Очко (макс. +T.b)") : ""}
     </div>`;
 }
 async function atAction(actor, st, act, d) {
@@ -94,22 +94,23 @@ async function atAction(actor, st, act, d) {
   if (act === "at-spend") { if (await spendRes(actor, Number(d.n), d.what, "Атраментар")) say(actor, d.what, `${esc(actor.name)} тратит ${d.n} Очко Клятвы.`); return; }
   if (act === "at-last") {
     const r = engine(actor, "Атраментар"), v = resValue(actor, r); if (v < 1) return ui.notifications.warn("Нужно хотя бы 1 Очко Клятвы.");
+    const apGain = Math.min(v, bonus(actor, "t") || v);
     await setRes(actor, r, 0);
-    return say(actor, "Последняя Стража", `${esc(actor.name)} принимает смертельное попадание по Подопечному на себя: <b>+${v} AP</b> против него.`);
+    return say(actor, "Последняя Стража", `${esc(actor.name)} Реакцией (до 1×SPD) принимает смертельное попадание по Подопечному на себя: <b>+${apGain} AP</b> (макс. +T.b). Если переживает удар — Unnatural T (+1) и Fear (2) до конца боя.`);
   }
 }
 
 // ═══════════════════════ Крылатый Ужас ═══════════════════════
-const ALT = { ground: ["Земля", "mountains"], flight: ["Полёт", "bat-wing"], high: ["Высота", "falling"] };
+const ALT = { ground: ["Земля", "mountains"], flight: ["Низкий Полёт", "bat-wing"], high: ["Высота", "falling"] };
 function wingedTerror(actor, st) {
   const seg = Object.entries(ALT).map(([k, [l, g]]) => `<button type="button" class="nlc-seg ${st.alt === k ? "on" : ""}" data-nlc="wt-alt" data-alt="${k}"><i class="wh-gi gi-${g}"></i>${l}</button>`).join("");
-  const tip = { ground: "Обычный бой.", flight: "Без Flyer его бьют в ближнем бою только Реакцией.", high: "10+ м: ближний бой невозможен, стрельба по нему −10. Пике — Натиск с Высоты." }[st.alt];
+  const tip = { ground: "Обычный бой.", flight: "2–9 м: атака в пролёте и выход из контакта провоцируют 1 Свободную Атаку (без Вольта/Выхода из Боя/Рывка); вне контакта недосягаем для пеших без древкового или Заготовленного Действия.", high: "10+ м: ближний бой без Flyer невозможен, стрельба по нему −10. Пике — Натиск с Высоты." }[st.alt];
   return `<div class="nlc-segs">${seg}</div><p class="nlt-hint">${tip}</p>
     <div class="nlc-acts">
-      ${btn("wt-dive", "falling", "Пике", "Натиск с Высоты: +10 к атаке, не видевшая его цель Застигнута Врасплох" + (hasTalent(actor, "Talon Dive") ? "; Пике Когтей: +1d10 урона" : ""), st.alt !== "high")}
-      ${btn("wt-screech", "screaming", st.screech ? "Визг издан" : "Визг", "Раз за бой: цели в 10 м — тест Шока −10", st.screech)}
+      ${btn("wt-dive", "falling", "Пике", "Натиск с Высоты: +10 к попаданию, не видевшая его с начала прошлого Раунда цель не может Избегать" + (hasTalent(actor, "Talon Dive") ? "; Пике Когтей: +1d10 урона первого попадания" : ""), st.alt !== "high")}
+      ${btn("wt-screech", "screaming", st.screech ? "Визг издан" : "Визг", "Раз за бой в Натиске с полёта: враги без Fearless в 10 м — тест Страха (1) с −10 (провал хотя бы одного → +1 Ужас)", st.screech)}
       ${btn("wt-kill", "death-skull", `Убил: ${st.kills || 0}`, "Счёт убитых своими руками — для «Ненасытности»")}
-      ${btn("wt-hunger", "fangs-circle", "Конец боя", "Ненасытность: если он никого не убил, тест W−10")}
+      ${btn("wt-hunger", "fangs-circle", "Конец боя", "Ненасытность: если никого не убил, тест W−10 (провал → Frenzy 1d5 Раундов)")}
     </div>`;
 }
 async function wtAction(actor, st, act, d) {
@@ -117,29 +118,29 @@ async function wtAction(actor, st, act, d) {
   if (act === "wt-dive") {
     const talon = hasTalent(actor, "Talon Dive");
     st.alt = "ground"; st.diveReady = roundKey(); await save(actor, st);
-    return say(actor, "Пике", `${esc(actor.name)} падает с неба: <b>+10</b> к следующей атаке в этом Раунде${talon ? " и <b>+1d10</b> урона (Пике Когтей — включите в диалоге атаки)" : ""}, цель, не видевшая его, Застигнута Врасплох.`);
+    return say(actor, "Пике", `${esc(actor.name)} падает с Высоты: <b>+10</b> к попаданию${talon ? " и <b>+1d10</b> урона к первому попаданию (Пике Когтей)" : ""}; цель, не видевшая его с начала прошлого Раунда, <b>не может Избегать</b>.`);
   }
-  if (act === "wt-screech") { st.screech = true; await save(actor, st); return say(actor, "Визг Крылатого", "Все цели в 10 м проходят тест <b>Шока −10</b>."); }
+  if (act === "wt-screech") { st.screech = true; await save(actor, st); return say(actor, "Визг Крылатого", "Все враги без Fearless в 10 м проходят тест <b>Страха (1) со штрафом −10</b>. Провал хотя бы одного даёт <b>+1 Ужас сцены</b>."); }
   if (act === "wt-kill") { st.kills = (st.kills || 0) + 1; await save(actor, st); return; }
   if (act === "wt-hunger") {
     if ((st.kills || 0) > 0) return say(actor, "Ненасытность", `Ночь была сытой: ${st.kills} убит(о) своими руками.`);
     const thr = (Number(actor.system.characteristics?.wp?.total) || 0) - 10, r = await new Roll("1d100").evaluate();
     const t = evalTest(r.total, thr, testOpts(actor, "wp"));
-    return say(actor, "Ненасытность", `Бой окончен, а он никого не убил. Тест W−10 (${thr}): <b>${r.total}</b> — ${t.success ? "сдержался" : "<b>бросается на ближайшее живое существо</b>: пленника, слугу или раненого брата"}.`, [r]);
+    return say(actor, "Ненасытность", `Бой окончен, а он никого не убил. Тест W−10 (${thr}): <b>${r.total}</b> — ${t.success ? "сдержался" : "<b>впадает в Frenzy на 1d5 Раундов и бросается на ближайшее живое существо</b>: пленника, слугу или раненого брата"}.`, [r]);
   }
 }
 
 // ═══════════════════════ Свежеватель ═══════════════════════
 function flayer(actor, st) {
   return `<div class="nlc-acts">
-      ${btn("fl-harvest", "test-tubes", "Сбор Геносемени", "10 минут, тест Medicae−10: прогеноиды Астартес — 2 Склянки, органы чемпиона Inf 30+ — 1")}
-      ${btn("fl-heal", "syringe", "Нож Апотекария · 1", "Цель — союзник: 1d5 Ран и игнор одного Крит. Эффекта до конца сцены")}
-      ${hasTalent(actor, "Combat Stimms") ? btn("fl-stimm", "fizzing-flask", "Стимуляторы · 1", "Цель: на 1d5 Раундов +10 WS и S, Усталость не действует; после — 1 уровень Усталости") : ""}
-      ${btn("fl-atlas", "open-book", "Вскрытие", "Цель — убитый или Беспомощный враг: Medicae+0, вид — в Атлас")}
-      ${hasTalent(actor, "Skin Cloak") ? btn("fl-cloak", "wing-cloak", st.cloakTerror ? "Плащ из Кожи ✓" : "Плащ · +1 Ужас", "Раз за сцену при Крите в ближнем бою: +1 Ужас", !!st.cloakTerror) : ""}
+      ${btn("fl-harvest", "test-tubes", "Сбор Геносемени", "2 Полных действия в бою (Medicae−10) или 1 мин вне боя (Medicae+0): прогеноиды Астартес — 2 Склянки, органы чемпиона/чудовища Inf 30+ — 1")}
+      ${btn("fl-heal", "syringe", "Нож Апотекария · 1", "Цель — союзник (1/Раунд на цель): 1d5 Ран и снятие штрафов одного Крит. Эффекта до конца сцены")}
+      ${hasTalent(actor, "Combat Stimms") ? btn("fl-stimm", "fizzing-flask", "Стимуляторы · 1", "Цель: на 1d5 Раундов +10 WS и S, Усталость не действует; после — 1 уровень Усталости (дозы не складываются)") : ""}
+      ${btn("fl-atlas", "open-book", "Вскрытие", "Цель — свежеубитый или Беспомощный враг: Medicae+0, вид — в Атлас (не более 1 Склянки с тела)")}
+      ${hasTalent(actor, "Flayed Mantle") ? btn("fl-cloak", "wing-cloak", st.cloakTerror ? "Живая Мантия ✓" : "Живая Мантия · +1 Ужас", "Раз за сцену при Крит. Эффекте в ближнем бою: срывает лоскут кожи → +1 Ужас", !!st.cloakTerror) : ""}
     </div>
     <div class="nlc-sub"><small>Атлас Плоти</small> <span class="nlc-chips">${st.atlas.map((k, i) => chip(k, "fl-unatlas", `data-i="${i}"`, "Убрать")).join("") || "<em>пусто — вскрытий не было</em>"}</span></div>
-    ${st.atlas.length ? `<p class="nlt-hint">Против видов из Атласа: <b>+2 Pen</b>, Крит. Эффекты <b>+${hasTrait(actor, "Анатомия Боли") ? 2 : 1}</b>; братьям, видевшим вскрытие, — +1 Pen.</p>` : ""}`;
+    ${st.atlas.length ? `<p class="nlt-hint">Против видов из Атласа (рукопашные): <b>+2 Pen</b>, Крит. Эффекты <b>+1</b> (с Избирательной атакой макс. +2); братьям в КП — +1 Pen${hasTalent(actor, "Vivisector") ? " и +5 к попаданию" : ""}.</p>` : ""}`;
 }
 const hasTrait = (a, n) => a.items.some(i => i.type === "trait" && i.name.startsWith(n));
 async function medTest(actor, mod) {
@@ -181,8 +182,8 @@ async function flAction(actor, st, act, d) {
   if (act === "fl-cloak") {
     if (st.cloakTerror) return;
     st.cloakTerror = true; await save(actor, st);
-    await nightOp({ terror: 1, reason: `Плащ из Кожи (${actor.name})` });
-    return say(actor, "Плащ из Кожи", `Критический удар Свежевателя срывает трофей: Ужас сцены <b>+1</b>.`);
+    await nightOp({ terror: 1, reason: `Живая Мантия (${actor.name})` });
+    return say(actor, "Живая Мантия", `Критический удар Свежевателя срывает трофей: Ужас сцены <b>+1</b>.`);
   }
 }
 
@@ -191,112 +192,160 @@ function sorcerer(actor, st) {
   const pr = Number(actor.system.psyker?.rating) || 1, ch = actor.getFlag(SYS, "nlShadowCharge") || {};
   const light = sceneState().light;
   return `<div class="nlc-acts">
-      ${btn("so-charge", "third-eye", ch.manifest ? "Заряд: +5 ✓" : "Заряд +5 · 1", "Следующая психосила колдуна: +5 к манифестации", !!ch.manifest, 'data-k="manifest"')}
+      ${btn("so-charge", "third-eye", ch.manifest ? "Заряд: +5 ✓" : "Заряд +5 · 1", "Следующая психосила колдуна: +5 к психотесту", !!ch.manifest, 'data-k="manifest"')}
       ${btn("so-charge", "vortex", ch.phen ? "Заряд: −10 ✓" : "Феномены −10 · 1", "Следующая психосила колдуна: −10 к броску Феноменов", !!ch.phen, 'data-k="phen"')}
-      ${btn("so-dark", "night-sky", "Погасить свет · 2", `Свет гаснет в радиусе PR×5 м (сейчас: ${LIGHT[light]?.label || light})`, light === "dark")}
-      ${hasTalent(actor, "Eye of the Storm") ? btn("so-storm", "lightning-storm", "Око Бури", "Молния в точку в PR×10 м: 1d10+PR E, Shocking") : ""}
-      ${hasTalent(actor, "Waking Nightmare") ? btn("so-wake", "screaming", "Кошмар Наяву", "Потратить Тени: враги в PR×2 м — тест Страха с этим рейтингом (≤ 4)") : ""}
-      ${hasTalent(actor, "Lord of Midnight") ? btn("so-midnight", "moon", "Владыка Полуночи", "Раз за сессию: Тьма в PR×50 м, +3 Ужаса и полный запас Теней") : ""}
+      ${btn("so-dark", "night-sky", "Погасить свет · 2", `Раз в Раунд Своб.: гасит немагический свет в бPR×5 м до конца Раунда (сейчас: ${LIGHT[light]?.label || light})`, light === "dark")}
+      ${hasTalent(actor, "Nostraman Tempest") ? btn("so-storm", "lightning-storm", st.stormUsed ? "Гроза Нострамо · 3" : "Гроза Нострамо", "Раз за сцену (повтор — 3 Тени), Полудействие, W+0: в бPR×10 м (3 м) 1d10+бPR E, Pen 2, Shocking (можно Уклониться); Яркий свет на Раунд (без сгорания своих Теней), затем Тьма") : ""}
+      ${hasTalent(actor, "Waking Nightmare") ? btn("so-wake", "screaming", st.wakeUsed ? "Кошмар Наяву (1 ОБ)" : "Кошмар Наяву", "Раз за бой (повтор — 1 ОБ), Полное: 2/3/4 Тени → враги в бPR×2 м тест Fear (1/2/3)") : ""}
+      ${hasTalent(actor, "Lord of Midnight") ? btn("so-midnight", "moon", "Владыка Полуночи", "Раз за сессию, Полное, 1 ОБ и тест W−10: Тьма в бPR×50 м, +3 Ужаса и Тени до макс. бPR") : ""}
     </div>
     <div class="nlc-sub"><small>Метки Кошмара (${st.marks.length}/${pr})</small> <span class="nlc-chips">${st.marks.map((m, i) => chip(m.name, "so-unmark", `data-i="${i}"`, "Снять Метку")).join("") || "<em>нет</em>"}</span>
-      ${btn("so-mark", "evil-eyes", "+ Метка", "Цель провалила Страх перед колдуном или поражена его силой")}
-      ${st.marks.length ? btn("so-whisper", "screaming", "Шёпот смерти · 1", "Помеченный (цель) — тест Страха (1)") : ""}</div>`;
+      ${btn("so-mark", "evil-eyes", "+ Метка", "Враг провалил Страх перед колдуном или поражён его атакующей/ментальной силой")}
+      ${st.marks.length ? btn("so-whisper", "screaming", "Шёпот смерти · 1", "Раз в Раунд в бPR×10 м: Помеченный без Fearless — тест Страха (1) (1/сцену на цель)") : ""}</div>`;
 }
 async function soAction(actor, st, act, d) {
   const pr = Number(actor.system.psyker?.rating) || 1;
   if (act === "so-charge") {
     if (!(await spendRes(actor, 1, "Заряд Теней", "Колдун Нострамо"))) return;
     const ch = { ...(actor.getFlag(SYS, "nlShadowCharge") || {}), [d.k]: true }; await actor.setFlag(SYS, "nlShadowCharge", ch);
-    return say(actor, "Тень наготове", d.k === "manifest" ? "Следующая психосила: <b>+5 к манифестации</b>." : "Следующая психосила: <b>−10 к броску Феноменов</b>.");
+    return say(actor, "Тень наготове", d.k === "manifest" ? "Следующая психосила: <b>+5 к психотесту</b>." : "Следующая психосила: <b>−10 к броску Феноменов</b>.");
   }
   if (act === "so-dark") {
     if (!(await spendRes(actor, 2, "Погасить свет", "Колдун Нострамо"))) return;
     await nightOp({ light: "dark", reason: "Колдун гасит свет", logAlways: true });
-    return say(actor, "Ночь по слову колдуна", `Все источники света в радиусе <b>${pr * 5} м</b> гаснут. Сцена погружается во Тьму.`);
+    return say(actor, "Ночь по слову колдуна", `Немагический свет в радиусе <b>${pr * 5} м</b> гаснет до конца Раунда. Сцена погружается во Тьму.`);
   }
-  if (act === "so-storm") { const r = await new Roll(`1d10 + ${pr}`).evaluate(); return say(actor, "Око Бури", `Молния бьёт с тёмного неба: <b>${r.total}</b> E, Shocking.`, [r]); }
+  if (act === "so-storm") {
+    if (st.stormUsed && !(await spendRes(actor, 3, "Гроза Нострамо (повтор)", "Колдун Нострамо"))) return;
+    const thr = Number(actor.system?.characteristics?.wp?.total) || 0;
+    const rt = await new Roll("1d100").evaluate();
+    const res = evalTest(rt.total, thr, testOpts(actor, "wp"));
+    st.stormUsed = true; await save(actor, st);
+    if (!res.success) return say(actor, "Гроза Нострамо", `Психотест W+0 (${thr}): <b>${rt.total}</b> — провал, молния не сошла.`, [rt]);
+    const r = await new Roll(`1d10 + ${pr}`).evaluate();
+    await nightOp({ light: "bright", keepSorcererId: actor.id, reason: `Вспышка Грозы Нострамо (${actor.name})`, logAlways: true });
+    return say(actor, "Гроза Нострамо", `Психотест W+0 (${thr}): <b>${rt.total}</b> (успех). Тёмная молния в точку до ${pr * 10} м (радиус 3 м): <b>${r.total} E</b>, <b>Pen 2</b>, Shocking (можно Уклониться). Сцена на Раунд Ярко освещена (Тени колдуна не сгорают), затем гаснет до Тьмы.`, [rt, r]);
+  }
   if (act === "so-wake") {
-    const r = engine(actor, "Колдун Нострамо"), v = Math.min(4, resValue(actor, r)); if (v < 1) return ui.notifications.warn("Нужна хотя бы 1 Тень.");
-    await setRes(actor, r, resValue(actor, r) - v);
-    return say(actor, "Кошмар Наяву", `Каждый враг в ${pr * 2} м проходит <b>тест Страха (${v})</b>.`);
+    const r = engine(actor, "Колдун Нострамо"), have = resValue(actor, r);
+    if (have < 2) return ui.notifications.warn("Кошмар Наяву требует 2, 3 или 4 Тени.");
+    if (st.wakeUsed) {
+      const fate = Number(actor.system?.fate?.value) || 0;
+      if (fate < 1) return ui.notifications.warn("Повтор Кошмара Наяву в этом бою требует 1 Очко Бесчестия/Судьбы.");
+      await actor.update({ "system.fate.value": fate - 1 });
+    }
+    const spent = Math.min(4, have), fearLvl = spent - 1; // 2→Fear(1), 3→Fear(2), 4→Fear(3)
+    st.wakeUsed = true; await save(actor, st);
+    await setRes(actor, r, have - spent);
+    return say(actor, "Кошмар Наяву", `Потрачено <b>${spent} Теней</b>${st.wakeUsed ? "" : ""}: каждый враг в ${pr * 2} м проходит <b>тест Fear (${fearLvl})</b> (варп-эффект; блокируется аурой Парии).`);
   }
   if (act === "so-mark") {
     const t = target(); if (!t?.actor) return ui.notifications.warn("Выделите целью врага.");
-    if (st.marks.length >= pr) return ui.notifications.warn(`Меток не больше PR (${pr}).`);
+    if (st.marks.length >= pr) return ui.notifications.warn(`Меток не больше бPR (${pr}).`);
     if (!st.marks.some(m => m.uuid === t.document.uuid)) st.marks.push({ uuid: t.document.uuid, name: t.name });
     await save(actor, st);
-    return say(actor, "Метка Кошмара", `<b>${esc(t.name)}</b> помечен: во тьме колдун чувствует его, психосилы по нему +5.`);
+    return say(actor, "Метка Кошмара", `<b>${esc(t.name)}</b> помечен: во тьме и полутьме его Stealth против колдуна не работает, психосилы по нему +5.`);
   }
   if (act === "so-unmark") { st.marks.splice(Number(d.i), 1); return save(actor, st); }
   if (act === "so-whisper") {
     const t = target(); const m = t && st.marks.find(x => x.uuid === t.document.uuid);
     if (!m) return ui.notifications.warn("Выделите целью Помеченного.");
     if (!(await spendRes(actor, 1, "Шёпот смерти", "Колдун Нострамо"))) return;
-    return say(actor, "Шёпот смерти", `<b>${esc(m.name)}</b> слышит, как умрёт: <b>тест Страха (1)</b>.`);
+    return say(actor, "Шёпот смерти", `<b>${esc(m.name)}</b> (в ${pr * 10} м, без Fearless) слышит, как умрёт: <b>тест Страха (1)</b> (варп-эффект, 1 раз за сцену на цель).`);
   }
   if (act === "so-midnight") {
+    const fate = Number(actor.system?.fate?.value) || 0;
+    if (fate < 1) return ui.notifications.warn("Владыка Полуночи требует 1 Очко Бесчестия/Судьбы.");
+    await actor.update({ "system.fate.value": fate - 1 });
+    const thr = (Number(actor.system?.characteristics?.wp?.total) || 0) - 10;
+    const rt = await new Roll("1d100").evaluate();
+    const res = evalTest(rt.total, thr, testOpts(actor, "wp"));
+    if (!res.success) return say(actor, "Владыка Полуночи", `Потрачено 1 ОБ/ОС. Тест W−10 (${thr}): <b>${rt.total}</b> — провал, ночь не спустилась.`, [rt]);
     await nightOp({ light: "dark", terror: 3, reason: `Владыка Полуночи (${actor.name})`, logAlways: true });
     await setRes(actor, engine(actor, "Колдун Нострамо"), pr);
-    return say(actor, "Владыка Полуночи", `Тьма накрывает <b>${pr * 50} м</b>: Ужас сцены <b>+3</b>, Тени восполнены до максимума (<b>${pr}</b>).`);
+    return say(actor, "Владыка Полуночи", `Потрачено 1 ОБ/ОС. Тест W−10 (${thr}): <b>${rt.total}</b> (успех). Тьма накрывает <b>${pr * 50} м</b> до конца сцены: Ужас сцены <b>+3</b>, Тени восполнены до максимума (<b>${pr}</b>).`, [rt]);
   }
 }
 
 // ═══════════════════════ Контекар ═══════════════════════
 function contekar(actor, st) {
-  const n = st.ashes.length, weak = st.weak === roundKey() || st.weak === `${cid()}:${(game.combat?.round ?? 0) - 1}`;
-  const tier = n >= 5 ? "Вычеркнута из истории: Ужас не ниже 6" : n >= 3 ? "Гнев знати: +10 к атакам, без Подавления" : `до гнева знати — ${3 - n}`;
-  return `<div class="nlc-row"><i class="wh-gi gi-fire nlc-ic"></i><div class="nlc-main"><small>Летопись Пепла · ${n}</small><b>${tier}</b></div>
-      ${btn("co-ash", "bright-explosion", "Разрушено!", "Значимый объект уничтожен: Ужас +2, Опустошение +1, выделенная Орда −1d5 Магнитуды")}</div>
-    <div class="nlc-sub"><span class="nlc-chips">${st.ashes.map(x => chip(x, "")).join("") || "<em>в этой сцене ещё ничего не сожжено</em>"}</span></div>
+  const n = st.ashes.length;
+  const realN = st.ashes.filter(x => typeof x === "string" || x?.real !== false).length;
+  const weak = st.weak === roundKey() || st.weak === `${cid()}:${(game.combat?.round ?? 0) - 1}`;
+  const tier = (n >= 5 && realN >= 2) ? "Вычеркнута из истории: Ужас не ниже 6"
+    : n >= 5 ? `5 записей (нужно ≥2 истинных объектов, сейчас ${realN})`
+    : n >= 3 ? "Гнев знати: +10 к атакам, +20 к Подавлению"
+    : `до гнева знати — ${3 - n}`;
+  const labelOf = x => typeof x === "string" ? x : `${x.name}${x.real === false ? " (укр.)" : ""}`;
+  return `<div class="nlc-row"><i class="wh-gi gi-fire nlc-ic"></i><div class="nlc-main"><small>Летопись Пепла · ${n} (ист. ${realN})</small><b>${tier}</b></div>
+      ${btn("co-ash", "bright-explosion", "Разрушено!", "Не чаще 1/Раунд: значимый объект (+2 Ужас, +1 Опустошение, Орда −1d5) или укрытие через «Стереть в Пыль» (+1 Ужас, +1 Опустошение)")}</div>
+    <div class="nlc-sub"><span class="nlc-chips">${st.ashes.map(x => chip(labelOf(x), "")).join("") || "<em>в этой сцене ещё ничего не сожжено</em>"}</span></div>
     <div class="nlc-acts">
-      ${btn("co-weak", "broken-shield", weak ? "Слабость: +20 ✓" : "Чужая Слабость", "Союзный командир провалил Command/Страх/Подавление: +20 к атакам до конца следующего Хода", weak)}
-      ${hasTalent(actor, "Noble Challenge") ? btn("co-duel", "crossed-swords", st.challenge ? `Вызов: ${esc(st.challenge)}` : "Знатный Вызов", "Свободным действием вызвать вражеского командира (цель)") : ""}
-      ${hasTalent(actor, "Pyre of the Unworthy") ? btn("co-spend", "fire", "Костёр · 1", "Поджечь разрушенный объект: зона 5 м горит до конца сцены", false, 'data-n="1" data-what="Костёр Недостойных"') : ""}
-      ${hasTalent(actor, "Blood of the Nostramo Kings") ? btn("co-spend", "crown", "Кровь Королей · 2", "До конца боя союзники используют его Inf в тестах Страха и Подавления", false, 'data-n="2" data-what="Кровь Королей Нострамо"') : ""}
+      ${btn("co-weak", "broken-shield", weak ? "Слабость: +15 ✓" : st.weakUsed ? "Слабость исп." : "Чужая Слабость", "Раз за сцену: союзный командир провалил Command/Страх/Подавление → +15 к атакам до конца следующего Хода", weak || !!st.weakUsed)}
+      ${hasTalent(actor, "Noble Wrath") ? btn("co-wrath", "crown", st.nobleWrath ? "Гнев Знати ✓" : "Гнев Знати", "Раз за бой Полудействием (повтор — 3 Опустошения): разрушения дают +3 Ужаса, при Ужасе 9+ Fearless рядовые тест W+10") : ""}
+      ${hasTalent(actor, "Noble Challenge") ? btn("co-duel", "crossed-swords", st.challenge ? `Вызов: ${esc(st.challenge)}` : "Знатный Вызов", "Раз за бой Свободным Действием вызвать вражеского командира (Inf 30+)") : ""}
+      ${hasTalent(actor, "Pyre of the Unworthy") ? btn("co-spend", "fire", "Костёр · 1", "Поджечь разрушенный объект или руины в 5 м: зона 5 м (Flame), враги без Fearless −10 Подавлению", false, 'data-n="1" data-what="Костёр Недостойных"') : ""}
+      ${hasTalent(actor, "Blood of the Nostramo Kings") ? btn("co-spend", "crown", "Кровь Королей · 2", "До конца боя союзники в КП используют его W (+10 при Inf 55+) в тестах Страха и Подавления", false, 'data-n="2" data-what="Кровь Королей Нострамо"') : ""}
     </div>`;
 }
 async function coAction(actor, st, act, d) {
   if (act === "co-ash") {
-    const name = await foundry.applications.api.DialogV2.prompt({ window: { title: "Летопись Пепла" }, classes: ["warhammer-dbc"], rejectClose: false,
-      content: `<label>Что разрушено? <input type="text" name="what" placeholder="знамя, святыня, генератор…" autofocus/></label>`,
-      ok: { label: "В летопись", callback: (e, b) => b.form.elements.what.value.trim() || "объект" } });
-    if (!name) return;
-    const terrorGain = hasTalent(actor, "Noble Wrath") ? 3 : 2;
-    st.ashes.push(name); await save(actor, st); await gainRes(actor, 1, "Контекар");
-    await nightOp({ terror: terrorGain, reason: `Выжженная Земля: ${name}` });
+    const hasRaze = hasTalent(actor, "Raze and Ruin");
+    const res = await foundry.applications.api.DialogV2.prompt({ window: { title: "Летопись Пепла" }, classes: ["warhammer-dbc"], rejectClose: false,
+      content: `<label>Что разрушено? <input type="text" name="what" placeholder="знамя, святыня, генератор…" autofocus/></label>
+        ${hasRaze ? `<label style="display:block;margin-top:6px"><input type="checkbox" name="cover"/> Обычное укрытие врагов («Стереть в Пыль»: +1 Ужас, без урона Орде, не засчитывается как истинный объект)</label>` : ""}`,
+      ok: { label: "В летопись", callback: (e, b) => ({ name: b.form.elements.what.value.trim() || "объект", cover: !!b.form.elements.cover?.checked }) } });
+    if (!res?.name) return;
+    const isCover = !!res.cover;
+    const terrorGain = isCover ? 1 : (st.nobleWrath ? 3 : 2);
+    st.ashes.push({ name: res.name, real: !isCover }); await save(actor, st); await gainRes(actor, 1, "Контекар");
+    await nightOp({ terror: terrorGain, reason: `${isCover ? "Стереть в Пыль" : "Выжженная Земля"}: ${res.name}` });
     const t = target(), rolls = []; let horde = "";
-    if (t?.actor?.type === "horde") {
+    if (!isCover && t?.actor?.type === "horde") {
       const r = await new Roll("1d5").evaluate(); rolls.push(r);
       const mag = Number(t.actor.system.magnitude?.value ?? t.actor.system.magnitude) || 0;
       if (t.actor.isOwner) await t.actor.update({ [t.actor.system.magnitude?.value != null ? "system.magnitude.value" : "system.magnitude"]: Math.max(0, mag - r.total) });
-      horde = ` Орда <b>${esc(t.name)}</b> теряет <b>${r.total}</b> Магнитуды.`;
+      horde = ` Орда <b>${esc(t.name)}</b> (без Fearless/Mindless) теряет <b>${r.total}</b> Магнитуды.`;
     }
     const n = st.ashes.length;
-    const extra = n === 3 ? " <b>Гнев знати пробуждён:</b> +10 к атакам, без тестов Подавления до конца сцены." : n === 5 ? " <b>Сцена вычеркнута из истории:</b> Ужас не падает ниже 6, пока Контекар здесь." : "";
-    if (n === 5) await nightOp({ terror: { set: Math.max(6, sceneState().terror) }, reason: "Летопись Пепла: 5 записей" });
-    return say(actor, "Выжженная Земля", `${esc(actor.name)} уничтожает: <b>${esc(name)}</b>. Ужас <b>+${terrorGain}</b>, Опустошение <b>+1</b>.${horde}${extra}`, rolls);
+    const realN = st.ashes.filter(x => typeof x === "string" || x?.real !== false).length;
+    const extra = n === 3 ? " <b>Гнев знати пробуждён:</b> +10 к атакам и +20 к тестам Подавления до конца сцены."
+      : (n >= 5 && realN >= 2) ? " <b>Сцена вычеркнута из истории:</b> Ужас не падает ниже 6, пока Контекар на поле."
+      : "";
+    if (n >= 5 && realN >= 2) await nightOp({ terror: { set: Math.max(6, sceneState().terror) }, reason: "Летопись Пепла: 5 записей (≥2 истинных)" });
+    return say(actor, isCover ? "Стереть в Пыль" : "Выжженная Земля", `${esc(actor.name)} уничтожает: <b>${esc(res.name)}</b>. Ужас <b>+${terrorGain}</b>, Опустошение <b>+1</b>.${horde}${extra}`, rolls);
   }
-  if (act === "co-weak") { st.weak = roundKey(); await save(actor, st); return say(actor, "Чужая Слабость", "Союзный командир дрогнул: <b>+20 к атакам</b> до конца следующего Хода — и право вызвать его на поединок после боя."); }
+  if (act === "co-wrath") {
+    if (st.nobleWrath && !(await spendRes(actor, 3, "Гнев Знати (повтор)", "Контекар"))) return;
+    st.nobleWrath = true; await save(actor, st);
+    return say(actor, "Гнев Знати", `${esc(actor.name)} объявляет место недостойным существовать: до конца сцены разрушение значимых объектов даёт <b>+3 Ужаса</b> вместо +2, а при Ужасе 9+ даже Fearless рядовые обязаны пройти <b>W+10</b>.`);
+  }
+  if (act === "co-weak") {
+    if (st.weakUsed) return ui.notifications.warn("Чужая Слабость уже использована в этой сцене (1 раз за сцену).");
+    st.weak = roundKey(); st.weakUsed = true; await save(actor, st);
+    return say(actor, "Чужая Слабость", "Союзный командир дрогнул: <b>+15 к атакам</b> до конца следующего Хода (1 раз за сцену) — и право вызвать его на поединок после боя.");
+  }
   if (act === "co-duel") {
-    const t = target(); if (!t) return ui.notifications.warn("Выделите целью вражеского командира.");
+    const t = target(); if (!t) return ui.notifications.warn("Выделите целью вражеского командира (Inf 30+).");
     st.challenge = t.name; await save(actor, st);
-    return say(actor, "Знатный Вызов", `${esc(actor.name)} вызывает <b>${esc(t.name)}</b> на поединок. Отказ лишает его Миньонов и Орды Командного Присутствия до конца сцены.`);
+    return say(actor, "Знатный Вызов", `${esc(actor.name)} вызывает <b>${esc(t.name)}</b> (Inf 30+) на поединок. Отказ лишает его подчинённых бонусов Командного Присутствия на <b>1d5 Раундов</b>. При принятии +10 WS; вмешательство чужих подчинённых накладывает на их отряд −10 к Морали.`);
   }
   if (act === "co-spend") { if (await spendRes(actor, Number(d.n), d.what, "Контекар")) say(actor, d.what, `${esc(actor.name)} тратит ${d.n} Опустошения.`); return; }
 }
 
 // ═══════════════════════ Отряд Ужаса ═══════════════════════
-const TIERS = [[0, 2, "Обречённый", "−10 к Charm и Command с братьями; вождь вправе казнить в конце сессии"], [3, 6, "Палач", "без изменений"],
-  [7, 9, "Нужный", "+10 к Intimidate и Interrogate, ведёт Отряд Ужаса без теста"], [10, 10, "Прощённый", "раз за сессию снимает 1d5 Порчи; может просить вернуть имя"]];
-const LEDGER = { sent: [1, "исполненный Приговор"], terror: [1, "действие Ужаса на 3+ Успеха"], head: [1, "голова врага Inf 40+"], fail: [-2, "проваленный приказ вождя"], flee: [-2, "бегство с поля боя"] };
+const TIERS = [[0, 2, "Обречённый", "−10 к Charm и Command с братьями; при 0 в конце сессии вождь вправе казнить без суда"], [3, 6, "Палач", "без изменений"],
+  [7, 9, "Нужный", "+10 к Intimidate и Interrogate, командует Отрядом Ужаса без штрафов"], [10, 10, "Прощённый", "может вернуть имя или 1 раз за кампанию сбросить Полезность до 5 и снять 1d5 Безумия/Порчи"]];
+const LEDGER = { sent: [1, "исполненный Приговор"], terror: [1, "действие Ужаса на 3+ Успеха (1/сцену)"], head: [1, "голова врага Inf 40+"], fail: [-2, "проваленный приказ вождя"], flee: [-2, "бегство с поля боя"] };
 function terrorSquad(actor, st) {
   const v = resValue(actor, engine(actor, "Отряд Ужаса")), t = TIERS.find(x => v >= x[0] && v <= x[1]) || TIERS[1];
   const led = Array.isArray(actor.getFlag(SYS, "nlLedger")) ? actor.getFlag(SYS, "nlLedger") : [];
+  const forgivenUsed = !!actor.getFlag(SYS, "nlForgivenUsed");
   return `<div class="nlc-row"><i class="wh-gi gi-scales nlc-ic"></i><div class="nlc-main"><small>Испытательный Срок</small><b class="nlc-tier t-${t[2]}">${t[2]}</b><em>${t[3]}</em></div></div>
     <div class="nlc-acts">${Object.entries(LEDGER).map(([k, [n, l]]) => btn("ts-led", n > 0 ? "upgrade" : "broken-heart", `${n > 0 ? "+" : ""}${n} ${l.split(" ")[0]}`, l, false, `data-k="${k}"`)).join("")}
-      ${btn("ts-hand", "hand", "Кровавая Ладонь", "Знак Ночи без теста: видевшие враги −10 к Страху до конца сцены")}
-      ${v >= 10 ? btn("ts-forgive", "dove", "Очищение", "Прощённый: раз за сессию снять 1d5 Порчи") : ""}
-      ${btn("ts-end", "hourglass", "Конец сессии", "Проверка Полезности: 0 — вождь вправе казнить")}</div>
+      ${btn("ts-hand", "hand", st.hand ? "Кровавая Ладонь ✓" : "Кровавая Ладонь", "Знак Ночи без теста (лимит 1/сцену для прироста Ужаса): видевшие враги без Fearless −10 к Страху до конца сцены")}
+      ${v >= 10 && !forgivenUsed ? btn("ts-forgive", "dove", "Очищение (1/камп.)", "Прощённый: 1 раз за кампанию сбросить Полезность до 5 и снять 1d5 Безумия или Порчи") : ""}
+      ${btn("ts-end", "hourglass", "Конец сессии", "Проверка Полезности: при 0 вождь вправе казнить без суда")}</div>
     ${led.length ? `<ul class="nlc-ledger">${led.slice(0, 5).map(e => `<li class="${e.n > 0 ? "up" : "down"}"><b>${e.n > 0 ? "+" : ""}${e.n}</b> ${esc(e.l)}</li>`).join("")}</ul>` : ""}`;
 }
 async function tsAction(actor, st, act, d) {
@@ -306,14 +355,33 @@ async function tsAction(actor, st, act, d) {
     return say(actor, "Счётная книга вождя", `${esc(actor.name)}: <b>${n > 0 ? "+" : ""}${n} Полезность</b> — ${l}.`);
   }
   if (act === "ts-hand") {
+    const first = !st.hand && !sceneState().used.includes("Знак Ночи");
     st.hand = (st.hand || 0) + 1; await save(actor, st);
-    await nightOp({ terror: 1, reason: `Кровавая Ладонь (${actor.name})` });
-    return say(actor, "Кровавая Ладонь", "На стене — отпечаток в крови (Знак Ночи без теста: Ужас сцены <b>+1</b>). Враги, увидевшие его, до конца сцены получают <b>−10 к тестам Страха</b> перед Повелителями Ночи.");
+    if (first) await nightOp({ terror: 1, used: "Знак Ночи", reason: `Кровавая Ладонь (${actor.name})` });
+    return say(actor, "Кровавая Ладонь", `На стене — отпечаток в крови (Знак Ночи без теста${first ? ": Ужас сцены <b>+1</b>" : "; лимит прироста Ужаса от Знака Ночи в этой сцене уже исчерпан"}). Враги без Fearless, увидевшие знак, до конца сцены получают <b>−10 к тестам Страха</b> перед Повелителями Ночи.`);
   }
-  if (act === "ts-forgive") { const r = await new Roll("1d5").evaluate(); const c = Number(actor.system.corruption?.value) || 0; await actor.update({ "system.corruption.value": Math.max(0, c - r.total) }); return say(actor, "Прощённый", `Вождь принимает его службу: <b>−${r.total} Порчи</b>.`, [r]); }
+  if (act === "ts-forgive") {
+    if (actor.getFlag(SYS, "nlForgivenUsed")) return ui.notifications.warn("Очищение «Прощённого» доступно только 1 раз за кампанию.");
+    const mode = await foundry.applications.api.DialogV2.wait({
+      window: { title: "Прощённый — 1 раз за кампанию" }, classes: ["warhammer-dbc"], rejectClose: false,
+      content: `<p>Сбросить Полезность до <b>5</b> и снять <b>1d5</b> Безумия или Порчи (1 раз за кампанию)?</p>`,
+      buttons: [
+        { action: "cor", label: "Снять 1d5 Порчи", default: true },
+        { action: "ins", label: "Снять 1d5 Безумия" }
+      ]
+    });
+    if (!mode) return;
+    const r = await new Roll("1d5").evaluate();
+    const field = mode === "ins" ? "insanity" : "corruption";
+    const cur = Number(actor.system?.[field]?.value) || 0;
+    await actor.update({ [`system.${field}.value`]: Math.max(0, cur - r.total) });
+    await setRes(actor, engine(actor, "Отряд Ужаса"), 5);
+    await actor.setFlag(SYS, "nlForgivenUsed", true);
+    return say(actor, "Прощённый", `Вождь принимает службу ${esc(actor.name)}: Полезность сброшена до <b>5</b>, снято <b>−${r.total} ${mode === "ins" ? "Безумия" : "Порчи"}</b> (1 раз за кампанию).`, [r]);
+  }
   if (act === "ts-end") {
     const v = resValue(actor, engine(actor, "Отряд Ужаса"));
-    return say(actor, "Конец сессии", v <= 0 ? `Полезность <b>0</b>. Вождь вправе <b>казнить</b> ${esc(actor.name)}.` : `Полезность <b>${v}</b>. ${esc(actor.name)} доживёт до следующей ночи.`);
+    return say(actor, "Конец сессии", v <= 0 ? `Полезность <b>0</b>. Вождь вправе <b>казнить без суда</b> ${esc(actor.name)}.` : `Полезность <b>${v}</b>. ${esc(actor.name)} доживёт до следующей ночи.`);
   }
 }
 

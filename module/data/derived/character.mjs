@@ -119,6 +119,8 @@ export function prepareCharacterData(actor, system = actor.system) {
   let traitInitMod = 0;
   let daemonicTb = 0;
   let traitSpeedMod = 0;
+  let traitWoundsBonus = 0;
+  let hasFortitudeOmen = false;
   let implantEnergyMax = 0;
   let implantCompBonus = 0;
   const techFocusInstalled = [];
@@ -131,8 +133,11 @@ export function prepareCharacterData(actor, system = actor.system) {
     const isActiveArmorMod = t === "armorMod" && item.system?.installedOn &&
       _findItem(actor?.items, items, item.system.installedOn)?.system?.equipped;
     if (t !== "trait" && t !== "implant" && t !== "talent" && !isActivePower && !isActiveArmorMod) continue;
-    if (_getFlag(item, "warhammer-dbc", "saintNature") && (Number(system.corruption?.value) || 0) > 0) continue;
-    if (_getFlag(item, "warhammer-dbc", "loyalOmen") && (Number(system.corruption?.value) || 0) > 20) continue;
+    const saintSuppressed = (Number(system.corruption?.value) || 0) > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
+    if (_getFlag(item, "warhammer-dbc", "saintNature") && saintSuppressed) continue;
+    const omenKey = _getFlag(item, "warhammer-dbc", "loyalOmen");
+    if (omenKey && ((Number(system.corruption?.value) || 0) > 20 || !!_getFlag(actor, "warhammer-dbc", "omenFrozen"))) continue;
+    if (omenKey === "fortitude") hasFortitudeOmen = true;
     if (t === "implant" && !_getFlag(item, "warhammer-dbc", "installed")) continue;
 
     if (t === "implant" && item.system?.category === "bionic") {
@@ -209,6 +214,12 @@ export function prepareCharacterData(actor, system = actor.system) {
     if (e.sizeMod)    traitSizeMod   += e.sizeMod;
     if (e.initMod)    traitInitMod   += e.initMod;
     if (e.speedMod)   traitSpeedMod  += e.speedMod;
+    if (e.woundsBonus) traitWoundsBonus += Number(e.woundsBonus) || 0;
+  }
+  system.traitWoundsBonus = traitWoundsBonus;
+  if (system.wounds && traitWoundsBonus) {
+    const baseW = Number(actor?._source?.system?.wounds?.max ?? system.wounds.max) || 0;
+    system.wounds.max = baseW + traitWoundsBonus;
   }
 
   // ── Одержимый: авто-эффекты Проявления (DoomBC 129-132) ─────────────────
@@ -289,12 +300,22 @@ export function prepareCharacterData(actor, system = actor.system) {
   } : null;
   system.nimble = actorType === "character" ? effectiveNimble(actor, phys) : null;
 
-  traitArmourAll += Math.max(natArmourAP, machineAP);
+  const hasTermOrExo = items.some(i => {
+    if (i.type !== "armor" || !i.system?.equipped) return false;
+    const s = i.system;
+    return s.armorType === "terminator" || s.armorType === "exosuit"
+      || s.apSecond?.kind === "super"
+      || /терминатор|экзо[\s-]?костюм|terminator|exo[\s-]?suit/i.test(String(i.name || ""));
+  });
+  const effMachineAP = hasTermOrExo ? Math.min(3, machineAP) : machineAP;
+  traitArmourAll += Math.max(natArmourAP, effMachineAP);
   system.traitCharBonus      = traitCharBonus;
   system.daemonicTb          = daemonicTb;
   system.traitCharValueBonus = traitCharValueBonus;
   const clawFear = Number(_getFlag(actor, "warhammer-dbc", "nlClaw.fearBonus")) || 0;
-  system.fearRating     = traitFearRating + clawFear;
+  system.fearRating     = clawFear > 0
+    ? Math.max(traitFearRating, Math.min(2, traitFearRating + clawFear))
+    : traitFearRating;
   system.talentInitMod  = traitInitMod;
   system.traitSpeedMod  = traitSpeedMod;
 
@@ -386,10 +407,12 @@ export function prepareCharacterData(actor, system = actor.system) {
   system.insanityBonus   = Math.floor((system.insanity?.value   || 0) / 10);
   system.corruptionBonus = Math.floor((system.corruption?.value || 0) / 10);
 
-  // Порог Усталости = T.b + W.b (с Mental Fortitude: T.b + 2×W.b).
+  // Порог Усталости = T.b + W.b (с Mental Fortitude: T.b + 2×W.b; со Знамением Стойкости: +T.b).
   if (system.fatigue) {
     const hasMentalFort = items.some(i => itemHasMech(i, "mental-fortitude"));
-    system.fatigue.max = (chars.t?.bonus ?? 0) + (chars.wp?.bonus ?? 0) * (hasMentalFort ? 2 : 1);
+    const tbF = chars.t?.bonus ?? 0;
+    const wbF = chars.wp?.bonus ?? 0;
+    system.fatigue.max = tbF + wbF * (hasMentalFort ? 2 : 1) + (hasFortitudeOmen ? tbF : 0);
   }
 
   if (system.deadMight) {
@@ -399,21 +422,34 @@ export function prepareCharacterData(actor, system = actor.system) {
     }
   }
 
-  // ── Очки Судьбы / Бесчестья / Боли ─────────────────────────────────────
+  // ── Очки Судьбы / Очки Веры / Бесчестья / Боли ──────────────────────────
   system.painActive   = false;
   system.fateMaxAuto  = false;
   system.hasTrueFaith = items.some(i => itemHasMech(i, "true-faith"));
-  system.faithFateBonus = (system.hasTrueFaith ? 3 : 0)
-    + items.filter(i => itemHasMech(i, "blessed")).length;
+  // Книга Трона Revised (гл. I, VI, Приложение): 3 Очка Веры от True Faith — ОТДЕЛЬНАЯ шкала!
+  if (!system.faithPoints || typeof system.faithPoints !== "object") system.faithPoints = { value: 0, max: 0 };
+  system.faithPoints.max = system.hasTrueFaith ? 3 : 0;
+  system.faithPoints.value = Math.max(0, Math.min(system.faithPoints.max, Number(system.faithPoints.value) || 0));
+  system.faithFateBonus = 0;
   if (system.fate && system.race !== "drukhari") {
     let base = actor?._source?.system?.fate?.max ?? system.fate.max ?? 0;
+    const corNow = Number(system.corruption?.value) || 0;
+    const saintSup = corNow > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
     if (system.alignment === "loyalist") {
-      const corNow = Number(system.corruption?.value) || 0;
-      const touched = items.filter(i => itemHasMech(i, "touched-by-fate") && !(_getFlag(i, "warhammer-dbc", "saintNature") && corNow > 0))
-        .reduce((sum, i) => sum + (Number(i.system?.rating) || 1), 0);
+      // Touched by the Fate не складывается из нескольких источников — берётся максимум (Книга Трона Revised, гл. I, стр. 9).
+      let touched = items.filter(i => itemHasMech(i, "touched-by-fate") && !(_getFlag(i, "warhammer-dbc", "saintNature") && saintSup))
+        .reduce((best, i) => Math.max(best, Number(i.system?.rating) || Number(String(i.name).match(/\+?(\d+)/)?.[1]) || 1), 0);
+      // Фолбэк для старых листов Живого Святого без черты Touched by the Fates (+5) — без двойного сложения.
+      if ((Number(system.sainthood) || 0) >= 3 && !saintSup) touched = Math.max(touched, 5);
+      // Независимые бонусы +1 (Кровь Святого, Золотая Кровь, Blessed при Cor ≤ 20) — суммарно не более +2.
       const goldBlood = items.some(i => itemHasMech(i, "golden-blood")) ? 1 : 0;
       const saintBlood = (system.subrace === "saintBlood" || items.some(i => itemHasMech(i, "saint-blood"))) ? 1 : 0;
-      base = Math.max(base, (chars.inf?.bonus ?? 0) + touched + goldBlood + saintBlood + ((Number(system.sainthood) || 0) >= 3 ? 5 : 0));
+      const blessed = (corNow <= 20 && items.some(i => itemHasMech(i, "blessed"))) ? 1 : 0;
+      const indepCap = Math.min(2, goldBlood + saintBlood + blessed);
+      base = Math.max(base, (chars.inf?.bonus ?? 0) + touched + indepCap);
+      system.fate.max = base;
+      // Знак Скверны «Тень на душе» (Cor 40+): −1 к максимуму Очков Судьбы (до минимума 1, стр. 194).
+      if (corNow >= 40) system.fate.max = Math.max(1, system.fate.max - 1);
     } else {
       const heir = system.subrace === "heir" ? 1 : 0;
       const stepchild = (system.race === "beastman" && system.subrace !== "tzaangor") ? 1 : 0;
@@ -421,10 +457,8 @@ export function prepareCharacterData(actor, system = actor.system) {
         .reduce((m, i) => Math.max(m, Number(i.system?.rating) || Number(String(i.name).match(/\((\d+)\)/)?.[1]) || 1), 0);
       const calcInfMax = Math.max(1, (chars.inf?.bonus ?? 0) + heir - stepchild - blunted);
       base = Math.max(base, calcInfMax);
-    }
-    system.fate.max = base + system.faithFateBonus;
-    if (system.alignment === "loyalist" && (Number(system.corruption?.value) || 0) >= 40) {
-      system.fate.max = Math.max(0, system.fate.max - 1);
+      const blessed = items.some(i => itemHasMech(i, "blessed")) ? 1 : 0;
+      system.fate.max = base + blessed;
     }
   }
   if (system.race === "drukhari" && system.fate) {

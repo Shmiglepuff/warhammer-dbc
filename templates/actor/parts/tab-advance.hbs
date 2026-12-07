@@ -14,7 +14,8 @@
           <span><b class="adv-cat adv-cat-enemy">В</b>0 совп.</span>
         </div>
       </div> <div class="stat-panel advance-talents"> <div class="panel-title"> ТАЛАНТЫ
-        <button type="button" class="advtal-add-btn" data-tooltip="Добавить талант">＋</button> </div> <div class="panel-scroll"> <table class="items-table"> <thead><tr><th>Название</th><th class="col-narrow">Цена</th><th></th></tr></thead> <tbody> {{#each purchasedTalents as |p|}}
+        <button type="button" class="talent-add-btn" data-tooltip="Купить талант из каталога (с требованиями и авто-ценой XP)">＋ Каталог</button>
+        <button type="button" class="advtal-add-btn" data-tooltip="Добавить ручную строку таланта">＋</button> </div> <div class="panel-scroll"> <table class="items-table"> <thead><tr><th>Название</th><th class="col-narrow">Цена</th><th></th></tr></thead> <tbody> {{#each purchasedTalents as |p|}}
             <tr class="advtal-bought {{#if p.isGranted}}is-granted{{/if}}" data-tooltip="Талант-предмет с листа">
               <td class="apt-char-name-cell"><span class="advtal-bought-name">{{p.name}}</span></td>
               <td class="advtal-cost-cell"><span class="advtal-bought-cost">{{p.cost}}</span></td>

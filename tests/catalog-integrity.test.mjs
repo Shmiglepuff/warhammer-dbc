@@ -108,7 +108,7 @@ function collectInvalidNumbers(val, prefix, out) {
 }
 
 test("1. Количества библиотек и 0 потерянных записей из warhammer-dbc-items-catalog", () => {
-  assert.ok(GEAR_LIBRARY.length >= 308, `GEAR_LIBRARY.length=${GEAR_LIBRARY.length} < 308`);
+  assert.ok(GEAR_LIBRARY.length >= 295, `GEAR_LIBRARY.length=${GEAR_LIBRARY.length} < 295`);
   assert.ok(VEHICLE_WEAPONS.length >= 241, `VEHICLE_WEAPONS.length=${VEHICLE_WEAPONS.length} < 241`);
   assert.ok(VEHICLE_EQUIPMENT.length >= 94, `VEHICLE_EQUIPMENT.length=${VEHICLE_EQUIPMENT.length} < 94`);
   assert.ok(IMPLANT_LIBRARY.length >= 271, `IMPLANT_LIBRARY.length=${IMPLANT_LIBRARY.length} < 271`);
@@ -125,15 +125,51 @@ test("1. Количества библиотек и 0 потерянных за�
   }
   const liveShieldNames = new Set([...SHIELD_COMPENDIUM, ...ELDAR_SHIELDS].map(s => normText(s.name)));
 
+  // Позиции старого каталога 1-й редакции, намеренно переименованные или перенесённые в профильные библиотеки
+  // в Книге Трона Revised (гл. V и гл. VIII).
+  const REVISED_SUPERSEDED = new Set([
+    // Гл. VIII:
+    "loyalists|weapon|Дротикомёт",      // → Дротикомёт Вененум / Venenum Dartcaster
+    "loyalists|weapon|Щит-Плита",       // дубликат Slabshield в основном каталоге
+    "loyalists|armor|Вратинская Броня", // дубликат Vratine Armour в основном каталоге
+    "loyalists|armor|Мк X Гравис",      // дубликат Mk X Gravis в основном каталоге
+    // Гл. V (Анти-варп, Серые Рыцари и Дредрыцарь Немезида — переименованы или разнесены по профильным библиотекам):
+    "toad-psyker|weapon|Psychotroke / Психотронная",                  // → Психотроковая граната / Psychotroke Grenade
+    "toad-psyker|weapon|Heavy Psycannon / Тяжёлая Психопушка",        // → Тяжёлая псипушка / Heavy Psycannon
+    "toad-psyker|weapon|Gatling Psilencer / Гатлинг-Псиглушитель",    // → Гатлинг-псиленсер / Gatling Psylencer
+    "toad-psyker|weapon|Heavy Incinerator / Тяжёлый Испепелитель",    // → Тяжёлый инсинератор / Heavy Incinerator
+    "toad-psyker|armor|Nemesis Dreadknight / Немезис Дредноут Рыцарь",// → Дредрыцарь Немезида / Nemesis Dreadknight
+    "toad-psyker|gear|Simulacrum Nullifcatus / Симулякрум Нуллифкатус",// → Симулякр Нуллификатус / Simulacrum Nullificatus
+    "toad-psyker|gear|Empyreal Lance / Эмпирийное Копье",             // → Эмпирейское Копьё / Empyreal Lance (gear + weapon)
+    "toad-psyker|gear|Psi-Tracker / Психический Трекер",              // → Пси-трекер / Psi-Tracker (gear + weapon)
+    "toad-psyker|gear|Phase-Steel / Фазовое Железо",                  // → Фазовая Сталь / Phase-Steel
+    "toad-psyker|gear|Purgatus / Пургатус",                           // → ammo-library.mjs
+    "toad-psyker|gear|Nullbot / Нульболт",                            // → ammo-library.mjs (Nullbolt / Нульболт)
+    "toad-psyker|gear|Noctic Shield / Ноктиковый Щит",                // → weapon-mods-library.mjs
+    "toad-psyker|gear|Old Nemesis Pattern / Старый Паттерн Немезис Оружия", // → weapon-mods-library.mjs
+    "toad-psyker|gear|Psi-Booster / Пси-Усилитель",                   // → implants.mjs (PSYBERNETICS)
+    "toad-psyker|gear|Hexagrammic Wards / Гексаграммические Обереги", // → armor-mods-library.mjs
+    "toad-psyker|gear|Pentagrammic Wards / Пентаграммические Обереги",// → armor-mods-library.mjs
+    "toad-psyker|gear|Aegis Modification / Модификация Эгида",        // → armor-mods-library.mjs
+    "toad-psyker|gear|Icon of Just / Икона Правосудия",               // → shields.mjs (Icon of the Just)
+    "toad-psyker|gear|Aegis Pattern / Паттерн Эгида",                 // → vehicle-equipment.mjs
+    "toad-psyker|gear|Vortimer Pattern / Паттерн Вортимер",           // → vehicle-equipment.mjs
+    "toad-psyker|gear|Blessed / Благословенная",                      // → vehicle-equipment.mjs
+    "toad-psyker|gear|Truesilver Armour / Истинносеребренная Броня",  // → vehicle-equipment.mjs
+    "toad-psyker|gear|Warp Stabilization Field / Поле Стабилизации Варпа" // → vehicle-equipment.mjs
+  ]);
+
   const missingItems = [];
   for (const catItem of ALL_ITEMS) {
+    const key = `${catItem._book}|${catItem.type}|${catItem.name}`;
+    if (REVISED_SUPERSEDED.has(key)) continue;
     const cname = cleanCatalogName(catItem.name, catItem.type);
     if (catItem.type === "forcefield") {
       if (!liveShieldNames.has(normText(cname)) && !liveByTypeName.has(`forcefield|${normText(cname)}`)) {
-        missingItems.push(`${catItem._book}|${catItem.type}|${catItem.name}`);
+        missingItems.push(key);
       }
     } else if (!liveByTypeName.has(`${catItem.type}|${normText(cname)}`)) {
-      missingItems.push(`${catItem._book}|${catItem.type}|${catItem.name}`);
+      missingItems.push(key);
     }
   }
   assert.deepEqual(missingItems, [], `Потерянные предметы каталога (${missingItems.length}): ${missingItems.slice(0, 10).join("; ")}`);

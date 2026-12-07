@@ -1775,12 +1775,14 @@ const godFromReq = (req, fallback) => {
   return GODS.includes(first) ? first : fallback;
 };
 
-const talentItem = (arch, [name, tier, req, text]) => ({
+const talentItem = (arch, [name, tier, req, text, virtueOrGod, apts]) => ({
   name, type: "talent", img: eliteEmblemPath(arch) || IMG_TALENT,
   folderParent: ROOT, folder: arch.name,
   system: {
     description: "", notes: "", benefit: text, tier,
-    requirement: req, aptitudes: [], god: godFromReq(req, arch.god),
+    requirement: req,
+    aptitudes: Array.isArray(apts) ? apts : [],
+    god: virtueOrGod || godFromReq(req, arch.god),
     specialization: `Элитный архетип: ${arch.name}`,
     effects: { charBonusStat: "", charBonusValue: 0, initMod: 0, fearRating: 0 }
   }

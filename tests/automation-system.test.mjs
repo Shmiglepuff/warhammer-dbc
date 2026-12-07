@@ -187,8 +187,8 @@ test("2. registerDerivedActorProvider mutates synthetic actor inside prepareChar
   assert.equal(actorAfterDispose.system.initiative, 4);
 });
 
-// ── 3. ELITE_ARCHETYPES (>= 152) & helpers/elites.mjs multi-elite scaling ───
-test("3. ELITE_ARCHETYPES has >= 152 entries (incl. Загонщик) and helpers/elites.mjs scales multi-elites (x1, x2, x4)", () => {
+// ── 3. ELITE_ARCHETYPES (>= 151) & helpers/elites.mjs multi-elite scaling ───
+test("3. ELITE_ARCHETYPES has >= 151 entries (incl. Загонщик) and helpers/elites.mjs scales multi-elites (x1, x2, x4)", () => {
   const { ELITE_ARCHETYPES } = eliteArchetypes;
   const {
     hasElite,
@@ -199,7 +199,7 @@ test("3. ELITE_ARCHETYPES has >= 152 entries (incl. Загонщик) and helper
     formatEliteSummary
   } = elitesHelper;
 
-  assert.ok(ELITE_ARCHETYPES.length >= 152, `expected >= 152 elites, got ${ELITE_ARCHETYPES.length}`);
+  assert.ok(ELITE_ARCHETYPES.length >= 151, `expected >= 151 elites, got ${ELITE_ARCHETYPES.length}`);
   assert.ok(ELITE_ARCHETYPES.some(e => e.name === "Загонщик"), "expected native elite 'Загонщик'");
 
   const witch = ELITE_ARCHETYPES.find(e => e.name === "Ведьма");
@@ -425,7 +425,7 @@ test("6. auditSystem(warhammer-dbc) succeeds with 0 fatal errors, 0 broken impor
   assert.ok(weaponProperties.registryCount >= 80);
   assert.ok(weaponProperties.weaponsChecked >= 1000);
   assert.equal(weaponProperties.unknownProps.length, 0);
-  assert.ok(elites.count >= 152, `expected >= 152 elites in audit, got ${elites.count}`);
+  assert.ok(elites.count >= 151, `expected >= 151 elites in audit, got ${elites.count}`);
   assert.equal(elites.duplicateNames.length, 0);
   assert.equal(elites.malformedTraitsCount, 0);
   assert.equal(elites.malformedTalentsCount, 0);

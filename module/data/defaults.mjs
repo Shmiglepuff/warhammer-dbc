@@ -212,7 +212,7 @@ export const SYSTEM_DEFAULTS = {
       "isPsyker": false,
       "isTechpriest": false,
       "isRogueTrader": false,
-      "imperialFaith": { "traditionKey": "", "tradition": "", "patronSaint": "" }, "virtue": "", "loyalMindset": "", "loyalOrigin": "", "godClaim": 0, "loyalAffil": "", "sainthood": 0, "saintMiracles": 0,
+      "imperialFaith": { "traditionKey": "", "tradition": "", "patronSaint": "" }, "virtue": "", "loyalMindset": "", "loyalOrigin": "", "godClaim": 0, "loyalAffil": "", "sainthood": 0, "saintMiracles": 0, "failureCorruption": 0, "failureCleanseHalf": 0,
       "meleeStance": "standard",
       "aiming": "none",
       "initiativeMod": 0,
@@ -235,6 +235,10 @@ export const SYSTEM_DEFAULTS = {
         "firstAidUsed": false
       },
       "fate": {
+        "value": 0,
+        "max": 0
+      },
+      "faithPoints": {
         "value": 0,
         "max": 0
       },
@@ -646,7 +650,7 @@ export const SYSTEM_DEFAULTS = {
       "isPsyker": false,
       "isTechpriest": false,
       "isRogueTrader": false,
-      "imperialFaith": { "traditionKey": "", "tradition": "", "patronSaint": "" }, "virtue": "", "loyalMindset": "", "loyalOrigin": "", "godClaim": 0, "loyalAffil": "", "sainthood": 0, "saintMiracles": 0,
+      "imperialFaith": { "traditionKey": "", "tradition": "", "patronSaint": "" }, "virtue": "", "loyalMindset": "", "loyalOrigin": "", "godClaim": 0, "loyalAffil": "", "sainthood": 0, "saintMiracles": 0, "failureCorruption": 0, "failureCleanseHalf": 0,
       "meleeStance": "standard",
       "aiming": "none",
       "initiativeMod": 0,
@@ -669,6 +673,10 @@ export const SYSTEM_DEFAULTS = {
         "firstAidUsed": false
       },
       "fate": {
+        "value": 0,
+        "max": 0
+      },
+      "faithPoints": {
         "value": 0,
         "max": 0
       },
@@ -1092,7 +1100,7 @@ export const SYSTEM_DEFAULTS = {
       "isPsyker": false,
       "isTechpriest": false,
       "isRogueTrader": false,
-      "imperialFaith": { "traditionKey": "", "tradition": "", "patronSaint": "" }, "virtue": "", "loyalMindset": "", "loyalOrigin": "", "godClaim": 0, "loyalAffil": "", "sainthood": 0, "saintMiracles": 0,
+      "imperialFaith": { "traditionKey": "", "tradition": "", "patronSaint": "" }, "virtue": "", "loyalMindset": "", "loyalOrigin": "", "godClaim": 0, "loyalAffil": "", "sainthood": 0, "saintMiracles": 0, "failureCorruption": 0, "failureCleanseHalf": 0,
       "meleeStance": "standard",
       "aiming": "none",
       "initiativeMod": 0,
@@ -1115,6 +1123,10 @@ export const SYSTEM_DEFAULTS = {
         "firstAidUsed": false
       },
       "fate": {
+        "value": 0,
+        "max": 0
+      },
+      "faithPoints": {
         "value": 0,
         "max": 0
       },

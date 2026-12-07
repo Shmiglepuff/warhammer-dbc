@@ -37,11 +37,18 @@ export class CharGenCommitMixin {
         geneSeed: S.raceKey === "astartes" ? { legion: S.legion, chapter: S.chapter, cultureLegion: S.cultLegion, cultureChapter: S.cultChapter, nlOrigin: this._nlState().any ? S.nlOrigin : "" } : null,
         gearPicks: [...S.gearPicks], gearLibraryPicks, skillPicks, talentPicks, psychicPicks: [...S.psyPicks], techPicks: [...(S.techPicks || [])],
         infValue: this._infValue(), gearPointPicks: S.gp.map(c => ({ ref: c.ref, quality: c.quality })),
-        loyal: S.align === "loyalist" && !this._noAlign() ? {
-          mindset: S.loyMindset, origin: this._loyalOriginAllowed() ? S.loyOrigin : "",
-          mods: Object.entries(this._affilMods()).reduce((m, [k, v]) => ({ ...m, [k]: (m[k] || 0) + v }), { ...this._loyalOriginMods() }),
-          affil: this._affilKind() && S.loyAffil ? { kind: this._affilKind(), name: S.loyAffil } : null
-        } : null
+        loyal: S.align === "loyalist" && !this._noAlign() ? (() => {
+          const isRegiment = this._affilKind() === "regiment" && !!S.loyAffil;
+          // Книга Трона Revised (стр. 207, 213): Полк Астра Милитарум замещает Происхождение (не складывается!).
+          const baseMods = isRegiment ? {} : { ...this._loyalOriginMods() };
+          const mods = Object.entries(this._affilMods()).reduce((m, [k, v]) => ({ ...m, [k]: (m[k] || 0) + v }), baseMods);
+          return {
+            mindset: S.loyMindset,
+            origin: (!isRegiment && this._loyalOriginAllowed()) ? S.loyOrigin : "",
+            mods,
+            affil: this._affilKind() && S.loyAffil ? { kind: this._affilKind(), name: S.loyAffil } : null
+          };
+        })() : null
       });
       this._dropDraft();
       await new Promise(r => setTimeout(r, 900));

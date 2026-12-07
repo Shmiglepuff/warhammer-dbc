@@ -13,6 +13,7 @@ import { gearNameRu }                 from "../../constants/gear-localization.mj
 import { IMPERIAL_FAITH_TRADITIONS }  from "../../constants/imperial-faith.mjs";
 import { TALENT_MECH }                from "../../constants/talent-mechanics.mjs";
 import { splitName }                  from "../../constants/power-colors.mjs";
+import { miracleMetaByName }          from "../../helpers/toad-rules.mjs";
 
 // Карта «полное имя таланта → тип (папка компендиума)» + порядок типов — для
 // группировки талантов на листе (стр. 62-105). Берётся из индекса компендиума
@@ -122,8 +123,13 @@ export function applyFaithContext(context, actor, system, allItems, needFaith) {
   context.hasTrueFaith    = !!system.hasTrueFaith;
   context.inNullField     = !!system.conditions?.nullField;
   context.faithCorBlocked = (system.corruption?.value || 0) > 20;
-  context.faithNoFate     = (system.fate?.value || 0) < 1;
-  context.faithFateBonus  = system.hasTrueFaith ? 3 : 0;
+  const faithPtsVal       = Math.max(0, Number(system.faithPoints?.value) || 0);
+  const fateVal           = Math.max(0, Number(system.fate?.value) || 0);
+  context.faithNoPoints   = faithPtsVal < 1 && fateVal < 1;
+  context.faithNoFate     = fateVal < 1;
+  context.faithPtsValue   = faithPtsVal;
+  context.faithPtsMax     = Number(system.faithPoints?.max) || (system.hasTrueFaith ? 3 : 0);
+  context.faithFateBonus  = 0;
   const faithLore = (system.groupSkills?.commonLore || []).some(skill =>
     /imperial creed|имперск(?:ий|ого)\s+(?:культ|вер)/i.test(String(skill.specialty || "")));
   context.faithHasLore = faithLore;
@@ -144,46 +150,64 @@ export function applyFaithContext(context, actor, system, allItems, needFaith) {
     ? { name: gearNameRu(activeItem.name), rounds: activePrayer.rounds, roundsWord: roundsWord(activePrayer.rounds), allies: activePrayer.allies || 0 }
     : null;
 
-  const FAITH_META = /Действие:\s*(.+?)\s*Поддержание:\s*(.+?)\s*·?\s*Дальность:\s*(.+?)\s*Тип:\s*([^\n]+?)\.?\s*(?:\n|$)/;
+  const infTotal = Number(system.characteristics?.inf?.total ?? system.characteristics?.inf?.base) || 0;
+  const xpSpent  = Number(system.experience?.spent) || 0;
+  const FAITH_META = /(?:I{1,3}\s*Круг\s*·\s*[^·]+·\s*)?Действие:\s*(.+?)\s*·?\s*Поддержание:\s*(.+?)\s*·?\s*Дальность:\s*(.+?)\s*·?\s*Тип:\s*([^\n]+?)\.?\s*(?:\n|$)/;
   const faithCard = i => {
     const name = gearNameRu(i.name), miracle = i.system.specialization === "Чудо Веры";
+    const mMeta = miracle ? miracleMetaByName(i.name) : null;
+    const circle = miracle ? (mMeta?.circle || Number(i.system?.tier) || 1) : 0;
+    const circleLabel = circle === 1 ? "I Круг" : circle === 2 ? "II Круг" : circle === 3 ? "III Круг" : "";
     let lockReason = "";
     if (miracle && !context.hasTrueFaith) lockReason = "Нужна Истинная Вера";
-    else if (miracle && context.faithCorBlocked) lockReason = "Порча выше 20";
-    else if (miracle && context.inNullField) lockReason = "Нуль-поле блокирует Чудо";
-    else if (miracle && context.faithNoFate) lockReason = "Нет Очков Судьбы";
+    else if (miracle && system.possessed) lockReason = "Одержимость блокирует Чудо";
+    else if (miracle && actor.getFlag?.("warhammer-dbc", "faithLocked")) lockReason = "Тяжкое Прегрешение против Веры";
+    else if (miracle && context.faithCorBlocked) lockReason = "Порча выше 20 (Молчание Трона)";
+    else if (miracle && context.inNullField) lockReason = "Нуль-поле / аура Парии блокирует Чудо";
+    else if (miracle && circle === 2 && infTotal < 30 && xpSpent < 3000) lockReason = "II Круг: нужно Inf 30+ или 3 000+ потраченного xp";
+    else if (miracle && circle === 3 && infTotal < 50 && xpSpent < 6000) lockReason = "III Круг: нужно Inf 50+ или 6 000+ потраченного xp";
+    else if (miracle && context.faithNoPoints) lockReason = "Нет Очков Веры и Очков Судьбы";
     if (!miracle && !faithLore) lockReason = "Нужны Общие Знания (Имперский Культ)";
     let text = String(i.system.benefit || i.system.description || "Описание не заполнено.");
     let chips = [], source = "";
     if (miracle) {
       const meta = text.match(FAITH_META);
       if (meta) {
-        chips = [meta[1], meta[3], meta[4]].map(s => s.replace(/[.·]+$/, "").trim()).filter(s => s && s !== "–");
-        if (meta[2] && !/^нет/i.test(meta[2].trim())) chips.splice(1, 0, `↻ ${meta[2].replace(/[.·]+$/, "").trim()}`);
+        chips = [circleLabel, meta[1], meta[3], meta[4]].map(s => s.replace(/[.·]+$/, "").trim()).filter(s => s && s !== "–" && s !== "—");
+        if (meta[2] && !/^нет/i.test(meta[2].trim())) chips.splice(2, 0, `↻ ${meta[2].replace(/[.·]+$/, "").trim()}`);
         text = text.replace(meta[0], "");
+      } else if (circleLabel) {
+        chips = [circleLabel];
       }
       const src = text.match(/◆\s*Источник:[^\n]*/);
       if (src) { source = src[0].replace(/^◆\s*/, ""); text = text.replace(src[0], ""); }
-      text = text.replace(/Чудо Веры, не психосила:[^\n]*/g, "");
+      text = text.replace(/Чудо Веры[^:\n]*:[^\n]*/g, "");
     } else {
-      text = text.replace(/\n*Полное действие · Common Lore \(Imperial Creed\)\+0 · раз за сцену\.?/, "");
+      text = text.replace(/\n*Полное действие · Common Lore \(Imperial Creed\)[^.]*· раз за сцену\.?/, "");
     }
     text = text.replace(/\n{3,}/g, "\n\n").trim();
     const short = text.split(/(?<=[.!])\s/)[0];
     return {
-      id: i.id, name, search: `${i.name} ${name}`.toLocaleLowerCase("ru"),
+      id: i.id, name, circle, circleLabel, search: `${i.name} ${name}`.toLocaleLowerCase("ru"),
       text, short: short.length > 110 ? `${short.slice(0, 107)}…` : short,
       chips, source, notes: i.system.notes || "", locked: !!lockReason, lockReason,
       active: !!activeItem && activeItem.id === i.id && context.faithActive
     };
   };
   const byName = (a, b) => a.name.localeCompare(b.name, "ru");
-  context.faithMiracles = allItems.filter(i => i.type === "talent" && i.system.specialization === "Чудо Веры").map(faithCard).sort(byName);
+  const byCircleName = (a, b) => (a.circle - b.circle) || a.name.localeCompare(b.name, "ru");
+  context.faithMiracles = allItems.filter(i => i.type === "talent" && i.system.specialization === "Чудо Веры").map(faithCard).sort(byCircleName);
   context.faithPrayers  = allItems.filter(i => i.type === "talent" && i.system.specialization === "Молитва Воодушевления").map(faithCard).sort(byName);
 }
 
-/** Заполнить стремления (вкладка «Записи»). */
+/** Заполнить стремления (вкладка «Записи»). Кустодии не выбирают Стремлений (гл. II, стр. 17). */
 export function applyAspirationsContext(context, system) {
+  context.hideAspirations = system.race === "custodes";
+  if (context.hideAspirations) {
+    context.aspirationGroups = [];
+    context.aspirations = [];
+    return;
+  }
   const aspTables = system.alignment === "loyalist" ? LOYAL_ASPIRATION_TABLES : ASPIRATION_TABLES;
   context.aspirationGroups = aspTables.map(t => ({
     label:   t.label,

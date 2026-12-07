@@ -26,12 +26,11 @@ Object.assign(TALENT_MECH, {
   "Night Haunter's Mark": { test: [{ skill: ["intimidate"], note: "Создание Ужаса вдвое быстрее; Знак Ночи в бою — полное действие; 3+ Успеха действия Ужаса — ещё +1 Ужас." }] },
   "Judge and Executioner": { toggle: { label: "Судья и Палач: цель открытого Приговора (+2 Dmg, Крит +1)", fx: () => ({ dmg: 2, critBonus: 1, label: "Судья и Палач: +2 Dmg, Крит +1" }) } },
   "Feast of Fear":    { test: [{ char: ["t"], note: "Пир Страха: при Ужасе 6+ — без штрафов Усталости, +1 Рана в начале Хода (до половины максимума)." }] },
-  "Surgical Strike":  { toggle: { melee: true, label: "Хирургический Удар: цель ниже половины Ран (+2 Pen)", fx: () => ({ pen: 2, label: "Хирургический Удар +2 Pen" }) } },
-  "Scorched Earth":   { toggle: { label: "Выжженная Земля: цель — здание, укрепление или техника (+2 Pen)", fx: () => ({ pen: 2, label: "Выжженная Земля +2 Pen" }) } },
+  "Surgical Strike":  { toggle: { melee: true, label: "Хирургический Удар: цель ниже половины Ран или с Крит. Эффектом (+2 Pen, с Атласом макс. +3)", fx: () => ({ pen: 2, label: "Хирургический Удар +2 Pen" }) } },
+  "Raze and Ruin":    { toggle: { label: "Стереть в Пыль: цель — здание, укрепление или техника (+2 Pen, +1d5 урона по объектам)", fx: () => ({ pen: 2, bonusFormula: "1d5", label: "Стереть в Пыль +2 Pen, +1d5 по объектам" }) } },
   "Contempt for the Lesser": { test: [{ skill: ["intimidate"], mod: 10, when: "цель с Inf ниже вашего" }] },
-  "Skin Cloak":       { test: [{ skill: ["intimidate"], mod: 10, auto: true }] },
-  "Keep Them Breathing": { test: [{ skill: ["interrogate"], mod: 20, auto: true }] },
-  "Shroud of Night":  { test: [{ skill: ["stealth"], mod: 20, when: "Покров Ночи активен (полудействие)" }] },
+  "Keep Them Breathing": { test: [{ skill: ["interrogate"], mod: 10, auto: true }] },
+  "Shroud of Night":  { test: [{ skill: ["stealth"], mod: 20, when: "Покров Ночи активен (1 Тень)" }] },
   "Lord of Terror":   { test: [{ skill: ["intimidate"], note: "Пороги эффектов Ужаса для его Когтя на 1 ниже (2+, 5+, 8+)." }] }
 });
 
@@ -47,6 +46,7 @@ TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
     if (tr.intimidate) out.push({ key: "nl#trophies", talent: "Трофеи", label: `Трофеи (${tr.worn}): гл. IV`, mod: tr.intimidate, auto: true });
     if (hasMod(actor, /Шлем Ужаса|Шлем Тсагуальсы/i)) out.push({ key: "nl#helm", talent: "Шлем Ужаса", label: "Шлем Ужаса", mod: 10, auto: true });
     if (actor.items?.some(i => i.type === "gear" && /Плащ из Кожи/i.test(i.name))) out.push({ key: "nl#cloak", talent: "Плащ из Кожи", label: "Плащ из Кожи", mod: 10, auto: true });
+    if (isServant(actor)) out.push({ key: "nl#marked-int", talent: "Отмеченный Ночью", label: "Отмеченный Ночью: против обычных смертных при открытой символике Легиона", mod: 10, auto: false });
     if (f.title)
       out.push({ key: "nl#title", talent: "Титул", label: `«${f.title}» — враг слышал о вас (Титул)`, mod: 0, note: "Раз за сцену: враг, слышавший о вас, проходит тест Страха +0." });
   }
@@ -67,26 +67,30 @@ TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
   }
   if (hasElite(actor, "Свежеватель") && (skillKey === "charm" || skillKey === "command"))
     out.push({ key: "nl#flayer-scav", talent: "Падальщик", label: "Падальщик: с братьями Легиона", mod: -10, auto: false });
-  if (hasElite(actor, "Колдун Нострамо") && skillKey === "charm")
+  if (hasElite(actor, "Колдун Нострамо") && (skillKey === "charm" || skillKey === "command"))
     out.push({ key: "nl#sorc-stranger", talent: "Чужой среди Братьев", label: "Чужой среди Братьев: с Повелителями Ночи", mod: -10, auto: false });
-  // Некрокузнец: Фрейм, базовые трейты и бонусы Стадий II–V (новая редакция гл. VI)
+  if (hasElite(actor, "Контекар") && skillKey === "charm")
+    out.push({ key: "nl#cont-blood", talent: "Кровь выше Крови", label: "Кровь выше Крови: с рядовыми легионерами и Приёмными Сынами", mod: -10, auto: false });
+  // Гордыня Ночного Призрака (гл. V): Повелитель Ночи с Покровительством одного из 4 Богов
+  const godPatron = String(actor.system?.chaosGod || actor.system?.patron || "").toLowerCase();
+  if (isNightLord(actor) && actor.system?.alignment === "heretic" && ["khorne", "nurgle", "tzeentch", "slaanesh"].includes(godPatron) && (skillKey === "charm" || skillKey === "command"))
+    out.push({ key: "nl#pride-god", talent: "Гордыня Ночного Призрака", label: "Гордыня Ночного Призрака (слуга одного из Богов): с другими Повелителями Ночи", mod: -10, auto: false });
+  // Некрокузнец: Фрейм, базовые трейты и бонусы Стадий II–V (Liber Noctis Revised, гл. VI)
   if (isNecrosmith(actor)) {
     const stg = Number(f.necroStage) || 0;
     const ib = Number(actor.system?.characteristics?.int?.bonus) || 0;
-    if (skillKey === "forbiddenLore" && ib > 0)
-      out.push({ key: "nl#necro-ossuary", talent: "Реестр Оссуария", label: `Реестр Оссуария (Forbidden Lore: Necron)`, mod: ib * 2, auto: false });
     if (["charm", "deceive", "commerce", "inquiry"].includes(skillKey))
       out.push({ key: "nl#necro-core-soc", talent: "Запечатанное Ядро", label: "Запечатанное Ядро: попытка сойти за человека/Астартес/Механикум", mod: 0, note: "Помехи на социальные тесты (кроме Запугивания), когда пытается скрыть природу некродермиса." });
     if (skillKey === "stealth")
-      out.push({ key: "nl#necro-res", talent: "Сломанный Резонанс", label: `Сломанный Резонанс: ноосферное обнаружение некронами (${(Number(actor.system?.characteristics?.int?.total) || 0) * 10} м)`, mod: 0, note: "Помехи на Stealth против Ноосферного обнаружения (снимается Маскировкой сигнала Стадии 2)." });
-    if (stg >= 2 && (skillKey === "techUse" || skillKey === "forbiddenLore"))
-      out.push({ key: "nl#necro-s2", talent: "Стадия II", label: `Идеал Энграммы (ст. ${stg}): некронские системы (+${ib} Успехов при долгом исслед.)`, mod: ib * 5, auto: false });
-    if (stg >= 3 && (skillKey === "trade" || skillKey === "techUse"))
-      out.push({ key: "nl#necro-s3", talent: "Стадия III", label: `Идеал Реконструкции (ст. ${stg}): крафт и ремонт некронов (+${ib} Успехов, время ½)`, mod: ib * 5, auto: false });
+      out.push({ key: "nl#necro-res", talent: "Сломанный Резонанс", label: `Сломанный Резонанс: ноосферное обнаружение некронами (${ib * 10} м)`, mod: 0, note: "Помехи на Stealth против Ноосферного обнаружения активных гробничных систем в I.b × 10 м (снимается Маскировкой сигнала Стадии 2)." });
+    if (stg === 2 && (skillKey === "techUse" || skillKey === "forbiddenLore"))
+      out.push({ key: "nl#necro-s2", talent: "Стадия II", label: "Идеал Энграммы (ст. 2): некронские системы (+1 Успех на длительных исследованиях)", mod: 10, auto: false });
+    if (stg >= 3 && (skillKey === "trade" || skillKey === "techUse" || skillKey === "forbiddenLore"))
+      out.push({ key: "nl#necro-s3", talent: "Стадия III", label: `Идеал Реконструкции (ст. ${stg}): крафт/исследования некронтеха (+2 Успеха, время ½; заменяет Стадию 2)`, mod: 20, auto: false });
     if (stg >= 4 && skillKey === "awareness")
-      out.push({ key: "nl#necro-s4", talent: "Фазовое Зрение", label: "Фазовое Зрение (ст. IV): следы фазирования и порталы", mod: 20, auto: false });
+      out.push({ key: "nl#necro-s4", talent: "Фазовое Зрение", label: "Фазовое Зрение (ст. IV): следы фазирования и пространственные аномалии", mod: 20, auto: false });
     if (stg >= 5 && (skillKey === "techUse" || skillKey === "trade"))
-      out.push({ key: "nl#necro-s5", talent: "Наследие Династий", label: "Наследие Мёртвых Династий (ст. V): некронские технологии (не склад. с Фреймом/ст. II–III)", mod: 20, auto: false });
+      out.push({ key: "nl#necro-s5", talent: "Наследие Династий", label: "Наследие Мёртвых Династий (ст. V): некронтех (не складывается со Стадией 3)", mod: 20, auto: false });
   }
   if (skillKey === "stealth") {
     if (hasMod(actor, /Силовая Броня Нострамо/i) && ["dim", "dark"].includes(light.key))
@@ -150,55 +154,60 @@ ATTACK_CTX_PROVIDERS.push((actor, weapon, { isMelee }, res) => {
     res.toggles.push({ key: "nl#doomedDmg", label: "Список Обречённых: +2 Dmg (названная цель, из укрытия/темноты)" });
   }
   // ── Элитные консоли Liber Noctis (гл. VI) ────────────────────────────────
-  // 1. Повелитель Когтя: Добыча (+20 в 1-м Раунде) + Первый Клинок (+Inf.b Pen, +1d10 по напуганной)
+  // 1. Повелитель Когтя: Добыча (+10 в 1-м Раунде) + Первый Клинок (+½ Inf.b макс. +4 Pen, +1d5 по Добыче в Страхе/Ужасе 3+)
   const claw = actor.getFlag?.(SYS, "nlClaw");
   if (hasElite(actor, "Повелитель Когтя") && claw?.cid === cid() && claw.prey) {
     const isPrey = tgt && (claw.prey.uuid === tok?.document?.uuid || claw.prey.name === tgt.name);
     if ((game.combat?.round ?? 1) <= 1)
-      res.hit.push({ key: "nl#claw-r1", label: `Добыча (${claw.prey.name}): 1-й Раунд`, mod: 20, auto: !!isPrey });
+      res.hit.push({ key: "nl#claw-r1", label: `Добыча (${claw.prey.name}): 1-й Раунд`, mod: 10, auto: !!isPrey });
     if (isMelee) {
       const infB = Number(actor.system?.characteristics?.inf?.bonus) || 0;
-      res.toggles.push({ key: "nl#first-blade", label: `Первый Клинок по Добыче (${claw.prey.name}): +${infB} Pen` });
-      res.toggles.push({ key: "nl#first-blade-fear", label: "Первый Клинок: Добыча под Страхом (+1d10 урона)" });
+      const pen = Math.min(4, Math.ceil(infB / 2));
+      res.toggles.push({ key: "nl#first-blade", label: `Первый Клинок по Добыче (${claw.prey.name}): +${pen} Pen` });
+      res.toggles.push({ key: "nl#first-blade-fear", label: "Первый Клинок (1/Раунд): Добыча в Страхе/Шоке/Подавлении или Ужас 3+ (+1d5 урона)" });
     }
   }
   // 2. Атраментар: Обидчики (+10 к попаданию)
   if (hasElite(actor, "Атраментар") && con.avengers.length) {
     const match = tok && con.avengers.some(o => o.uuid === tok.document?.uuid || o.name === tgt?.name);
-    if (match || !tgt) res.hit.push({ key: "nl#at-av", label: "Чёрная Стража: Обидчик Подопечного", mod: 10, auto: !!match });
+    if (match || !tgt) res.hit.push({ key: "nl#at-av", label: "Клятва Первой Роты: Обидчик Подопечного", mod: 10, auto: !!match });
   }
   // 3. Крылатый Ужас: Пике (+10 к атаке и +1d10 Talon Dive)
   if (hasElite(actor, "Крылатый Ужас") && con.inCombat && con.diveReady === `${cid()}:${game.combat?.round ?? 0}`) {
     res.hit.push({ key: "nl#wt-dive", label: "Пике с Высоты", mod: 10, auto: true });
     if (hasTalent(actor, "Talon Dive"))
-      res.toggles.push({ key: "nl#wt-talon", label: "Пике Когтей: +1d10 урона первой атаки" });
+      res.toggles.push({ key: "nl#wt-talon", label: "Пике Когтей: +1d10 урона первого попадания" });
   }
-  // 4. Свежеватель: Анатомия Боли (без −10 на Избирательную, +1 Крит) + Атлас Плоти (+2 Pen, +1/+2 Крит)
+  // 4. Свежеватель: Анатомия Боли (−10 штраф Избирательной; +1 Крит рукопашной Избирательной) + Атлас Плоти (+2 Pen, +1 Крит в ближнем бою, макс. +2 Крит)
   if (hasElite(actor, "Свежеватель")) {
-    if (actor.items?.some(i => i.type === "trait" && /^Анатомия Боли/i.test(i.name))) res.aimReduce += 10;
-    if (con.atlas.length) {
+    const hasAnat = actor.items?.some(i => i.type === "trait" && /^Анатомия Боли/i.test(i.name));
+    if (hasAnat) {
+      res.aimReduce += 10;
+      if (isMelee) res.toggles.push({ key: "nl#fl-anat", label: "Анатомия Боли: рукопашная Избирательная атака (+1 Крит)" });
+    }
+    if (isMelee && con.atlas.length) {
       const kind = tgt?.name?.replace(/\s*\(.*\)\s*$/, "").replace(/\s+\d+$/, "") || "";
       const hitKind = kind && con.atlas.some(k => k.toLowerCase() === kind.toLowerCase());
-      res.toggles.push({ key: "nl#fl-atlas", label: `Атлас Плоти${hitKind ? ` (${kind})` : ""}: +2 Pen, +1/+2 Крит` });
+      res.toggles.push({ key: "nl#fl-atlas", label: `Атлас Плоти${hitKind ? ` (${kind})` : ""}: рукопашная +2 Pen, +1 Крит (с Избирательной макс. +2)` });
     }
   }
-  // 5. Контекар: 3+ Пепла (+10), Чужая Слабость (+20), Знатный Вызов (+10 WS)
+  // 5. Контекар: 3+ Пепла (+10), Чужая Слабость (+15), Знатный Вызов (+10 WS)
   if (hasElite(actor, "Контекар")) {
     if (con.ashes.length >= 3)
       res.hit.push({ key: "nl#co-ash3", label: `Гнев знати (Летопись Пепла: ${con.ashes.length})`, mod: 10, auto: true });
     const rNow = game.combat?.round ?? 0;
     if (con.inCombat && (con.weak === `${cid()}:${rNow}` || con.weak === `${cid()}:${rNow - 1}`))
-      res.hit.push({ key: "nl#co-weak", label: "Чужая Слабость", mod: 20, auto: true });
+      res.hit.push({ key: "nl#co-weak", label: "Чужая Слабость", mod: 15, auto: true });
     if (con.inCombat && con.challenge && isMelee) {
       const m = tgt && tgt.name === con.challenge;
       res.hit.push({ key: "nl#co-duel", label: `Знатный Вызов: ${con.challenge}`, mod: 10, auto: !!m });
     }
   }
-  // 6. Отряд Ужаса: Ремесло Палача и Maimer
-  if (hasElite(actor, "Отряд Ужаса")) {
-    res.toggles.push({ key: "nl#ts-craft", label: "Ремесло Палача: цель Беспомощна/Оглушена/Подавлена (+1d5 урон, Crippling 2)" });
+  // 6. Отряд Ужаса: Ремесло Палача и Maimer (только рукопашные атаки!)
+  if (hasElite(actor, "Отряд Ужаса") && isMelee) {
+    res.toggles.push({ key: "nl#ts-craft", label: "Ремесло Палача (1/Раунд): цель Беспомощна/Оглушена/Схвачена/Подавлена (+1d5 урон, Crippling 2)" });
     if (hasTalent(actor, "Maimer"))
-      res.toggles.push({ key: "nl#ts-maimer", label: "Maimer: цель Врасплох или Подавлена (+1 Крит)" });
+      res.toggles.push({ key: "nl#ts-maimer", label: "Maimer: цель Врасплох/Оглушена/Подавлена/провалила Страх (+1 Крит)" });
   }
 });
 
@@ -210,17 +219,25 @@ ROLL_FX_PROVIDERS.push((ctx) => {
   if (toggles.includes("nl#doomedDmg")) out.push({ dmg: 2, label: "Список Обречённых: +2 Dmg" });
   if (toggles.includes("nl#first-blade")) {
     const infB = Number(actor.system?.characteristics?.inf?.bonus) || 0;
-    out.push({ pen: infB, label: `Первый Клинок: +${infB} Pen` });
+    const pen = Math.min(4, Math.ceil(infB / 2));
+    out.push({ pen, label: `Первый Клинок: +${pen} Pen` });
   }
-  if (toggles.includes("nl#first-blade-fear")) out.push({ bonusDice: 1, label: "Первый Клинок (Страх): +1d10 урон" });
-  if (toggles.includes("nl#wt-talon")) out.push({ bonusDice: 1, label: "Пике Когтей: +1d10 урон" });
-  if (hasElite(actor, "Свежеватель")) {
+  if (toggles.includes("nl#first-blade-fear")) out.push({ bonusFormula: "1d5", label: "Первый Клинок (Страх/Ужас 3+): +1d5 урона" });
+  if (toggles.includes("nl#wt-talon")) out.push({ bonusDice: 1, label: "Пике Когтей: +1d10 урона" });
+  if (hasElite(actor, "Свежеватель") && isMelee) {
     const hasAnat = actor.items?.some(i => i.type === "trait" && /^Анатомия Боли/i.test(i.name));
-    if (hasAnat) out.push({ critBonus: 1, label: "Анатомия Боли: +1 Крит" });
-    if (toggles.includes("nl#fl-atlas")) out.push({ pen: 2, critBonus: hasAnat ? 2 : 1, label: `Атлас Плоти: +2 Pen, +${hasAnat ? 2 : 1} Крит` });
+    const anatActive = hasAnat && (ctx.calledShot || toggles.includes("nl#fl-anat"));
+    const atlasActive = toggles.includes("nl#fl-atlas");
+    if (anatActive && atlasActive) {
+      out.push({ pen: 2, critBonus: 2, label: "Анатомия Боли + Атлас Плоти: +2 Pen, +2 Крит (макс.)" });
+    } else if (atlasActive) {
+      out.push({ pen: 2, critBonus: 1, label: "Атлас Плоти: +2 Pen, +1 Крит" });
+    } else if (anatActive) {
+      out.push({ critBonus: 1, label: "Анатомия Боли (Избирательная): +1 Крит" });
+    }
   }
-  if (toggles.includes("nl#ts-craft")) out.push({ dmg: 3, props: [{ key: "crippling", rating: 2 }], label: "Ремесло Палача: +3 (≈1d5) урон, Crippling (2)" });
-  if (toggles.includes("nl#ts-maimer")) out.push({ critBonus: 1, label: "Maimer: +1 Крит" });
+  if (isMelee && toggles.includes("nl#ts-craft")) out.push({ bonusFormula: "1d5", props: [{ key: "crippling", rating: 2 }], label: "Ремесло Палача: +1d5 урона, Crippling (2)" });
+  if (isMelee && toggles.includes("nl#ts-maimer")) out.push({ critBonus: 1, label: "Maimer: +1 Крит" });
   return out;
 });
 
@@ -228,9 +245,11 @@ ROLL_FX_PROVIDERS.push((ctx) => {
 PSY_FX_PROVIDERS.push((actor, power, fx) => {
   if (!actor || !hasElite(actor, "Колдун Нострамо")) return;
   const light = sceneState().light;
-  const darkMod = (light === "dark" || light === "dim") ? 5 : -5;
-  fx.testMod += darkMod;
-  fx.notes.push(`Колдовство Тьмы (${LIGHT[light]?.label || light}): ${darkMod > 0 ? "+5" : "−5"}`);
+  const darkMod = (light === "dark" || light === "dim") ? 5 : light === "bright" ? -5 : 0;
+  if (darkMod) {
+    fx.testMod += darkMod;
+    fx.notes.push(`Колдовство Тьмы (${LIGHT[light]?.label || light}): ${darkMod > 0 ? "+5" : "−5"}`);
+  }
   const con = activeCon(actor);
   const tok = targetToken(), tgt = targetActor();
   if (tok && con.marks.some(m => m.uuid === tok.document?.uuid || m.name === tgt?.name)) {

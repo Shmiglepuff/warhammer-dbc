@@ -46,32 +46,94 @@ const GROUP_KEYS = { "common lore": "commonLore", "forbidden lore": "forbiddenLo
 // Частые специализации: английское имя → корень русского названия на листе.
 const SPEC_RU = { xenos: "ксенос", daemons: "демон", daemonology: "демон", heresy: "ерес", warp: "варп", necrontyr: "некрон",
   astartes: "астартес", inquisition: "инквизиц", imperium: "империум", "imperial creed": "кредо", "adeptus mechanicus": "механикус",
-  "adeptus astartes": "астартес", psykers: "псайкер", "the warp": "варп", chaos: "хаос", war: "войн", tactics: "тактик",
-  "tactica imperialis": "тактик", armourer: "оружейн", weaponsmith: "оружейн", voidship: "пустотн", "low gothic": "низкий готик",
-  "high gothic": "высокий готик", "chaos marks": "хаос", archeotech: "археотех", occult: "оккульт", legend: "легенд", genetics: "генетик" };
+  "adeptus astartes": "астартес", "adeptus arbites": "арбитр", arbites: "арбитр", judgement: "суд",
+  psykers: "псайкер", "the warp": "варп", chaos: "хаос", war: "войн", tactics: "тактик",
+  "tactica imperialis": "тактик", armourer: "оружейн", weaponsmith: "оружейн", technomat: "техномат",
+  chymist: "химик", chymistry: "хим", voidship: "пустотн", aeronautica: "аэронав", surface: "наземн",
+  stellar: "звёздн", "low gothic": "низкий готик", "high gothic": "высокий готик", thoughtmark: "мыслезнак",
+  "chaos marks": "хаос", archeotech: "археотех", occult: "оккульт", legend: "легенд", genetics: "генетик",
+  xenobiology: "ксенобиолог", "imperial guard": "гвард", ecclesiarchy: "экклезиарх", administratum: "администрат",
+  underworld: "преступн", cryptology: "криптолог", astromancy: "астромант", tech: "тех", imperialis: "империал" };
 const RANK_BONUS = { knows: 0, trained: 10, expert: 20, veteran: 30, master: 40 };
 const rankOk = (rank, need) => rank && rank !== "untrained" && (RANK_BONUS[rank] ?? -1) >= need;
+const GOD_PREFIX_RE = /^(?:Кхорн|Слаанеш|Нургл|Тзинч|Неделимый|Доблесть|Стойкость|Чистота|Совершенство|Прозрение|Вера|Нет|None|—|-)$/i;
+const VIRTUE_ALIASES = {
+  "доблесть": "valour", "стойкость": "fortitude", "чистота": "perfection", "совершенство": "perfection",
+  "прозрение": "insight", "вера": "faith", "кхорн": "khorne", "нургл": "nurgle", "слаанеш": "slaanesh", "тзинч": "tzeentch"
+};
 
 /** Проверка одного требования: true / false / null (решает ГМ). */
-function checkToken(tok, actor, opts) {
-  const s = actor.system;
-  const m = tok.match(/^(WS|BS|S|T|A|А|I|І|P|Р|W|F|Inf|Cor)\s?(\d+)$/);
+export function checkToken(tok, actor, opts = {}) {
+  const s = actor?.system || {};
+  const clean = String(tok || "").trim();
+  if (!clean || GOD_PREFIX_RE.test(clean)) return { ok: null, have: "", skip: true };
+
+  // Cor ≤ N / Cor <= N
+  const corMax = clean.match(/^Cor\s*(?:≤|<=|не\s+выше)\s*(\d+)$/i);
+  if (corMax) {
+    const v = Number(s.corruption?.value) || 0;
+    return { ok: v <= Number(corMax[1]), have: `Cor ${v}` };
+  }
+
+  // PR N / бPR N / PR N+
+  const prM = clean.match(/^(?:б|э)?PR\s*(\d+)\+?$/i);
+  if (prM) {
+    const v = Number(s.psyker?.rating) || 0;
+    return { ok: v >= Number(prM[1]), have: `PR ${v}` };
+  }
+
+  // Psyker / Псайкер
+  if (/^(?:Psyker|Псайкер)$/i.test(clean)) {
+    const isPsy = Boolean(s.isPsyker) || (Number(s.psyker?.rating) || 0) > 0;
+    return { ok: isPsy, have: isPsy ? `PR ${Number(s.psyker?.rating) || 0}` : "нет" };
+  }
+
+  // Без Покровительства Бога Хаоса / без Метки Хаоса
+  if (/без\s+покровительства|без\s+метки\s+хаоса/i.test(clean)) {
+    const patron = String(s.patronGod || "").trim();
+    const hasChaosPatron = Boolean(patron) && !/^(?:none|нет|undivided|неделимый)$/i.test(patron);
+    const hasMark = (actor.items || []).some(i => /Метка\s+(?:Кхорна|Нургла|Тзинча|Слаанеш|Хаоса)|Mark of /i.test(i.name || ""));
+    const ok = !hasChaosPatron && !hasMark;
+    return { ok, have: ok ? "чист" : (patron || "Метка Хаоса") };
+  }
+
+  // Добродетель: X, Y или Z
+  const virtM = clean.match(/^Добродетель\s*:\s*(.+)$/i);
+  if (virtM) {
+    const curV = String(s.virtue || s.loyalVirtue || "").toLowerCase().trim();
+    const wanted = virtM[1].split(/[,/]|\s+или\s+/i).map(x => VIRTUE_ALIASES[x.trim().toLowerCase()] || x.trim().toLowerCase()).filter(Boolean);
+    if (wanted.length) return { ok: wanted.includes(curV), have: curV || "не выбрана" };
+  }
+
+  // Характеристики и Cor >= N (WS 40, BS 45, P 45, I 35, Inf 40, Cor 50+)
+  const m = clean.match(/^(WS|BS|S|T|A|А|I|І|P|Р|W|F|Inf|Cor)\s?(\d+)\+?$/);
   if (m) {
     const v = m[1] === "Cor" ? (Number(s.corruption?.value) || 0) : (Number(s.characteristics?.[CH[m[1]]]?.total) || 0);
     return { ok: v >= Number(m[2]), have: String(v) };
   }
-  const x = tok.match(/^(\d[\d\s]*)\s*xp/i);
+
+  const x = clean.match(/^(\d[\d\s]*)\s*xp$/i);
   if (x) {
     const cost = Number(x[1].replace(/\s/g, ""));
     const free = (Number(s.experience?.current) || 0) + (Number(s.experience?.spentElite) || 0);
     return { ok: free >= cost, have: `свободно ${free}` };
   }
-  if (/^(\d+)\s*Ран/.test(tok)) {
-    const need = Number(tok.match(/\d+/)[0]); const v = Number(s.wounds?.max) || 0;
+  if (/^(\d+)\s*Ран/.test(clean)) {
+    const need = Number(clean.match(/\d+/)[0]); const v = Number(s.wounds?.max) || 0;
     return { ok: v >= need, have: String(v) };
   }
-  // Навык: «Tech-Use+20», «Forbidden Lore (Xenos)+10», «Awareness»
-  const sk = tok.match(/^([A-Za-z][A-Za-z\- ]*?)\s*(?:\(([^)]+)\))?\s*(?:\+(\d+))?$/);
+
+  // Элитный архетип (напр. «Элитный архетип: Загонщик» или имя элитки)
+  const eaM = clean.match(/^Элитный\s+архетип\s*:\s*(.+)$/i);
+  if (eaM) {
+    const needName = eaM[1].trim().toLowerCase();
+    const ownedElites = opts.actorElites ?? actorEliteEntries(actor).map(e => e.name.toLowerCase());
+    const hasIt = ownedElites.some(e => e === needName || e.includes(needName) || needName.includes(e));
+    return { ok: hasIt, have: hasIt ? "есть" : "нет" };
+  }
+
+  // Навык: «Tech-Use+20», «Tech-Use +20», «Trade (Armourer или Technomat)+0», «Forbidden Lore (Xenos)+10»
+  const sk = clean.match(/^([A-Za-z][A-Za-z\- ]*?)\s*(?:\(([^)]+)\))?\s*(?:\+(\d+))?$/);
   if (sk) {
     const base = sk[1].trim().toLowerCase(), spec = (sk[2] || "").trim().toLowerCase(), need = Number(sk[3] || 0);
     if (SKILL_KEYS[base] && !spec) {
@@ -80,39 +142,87 @@ function checkToken(tok, actor, opts) {
     }
     if (GROUP_KEYS[base] && spec) {
       const list = s.groupSkills?.[GROUP_KEYS[base]] || [];
-      const root = SPEC_RU[spec];
-      const hit = root ? list.find(e => String(e.specialty || "").toLowerCase().includes(root)) : null;
-      if (hit) return { ok: rankOk(hit.rank, need), have: `+${RANK_BONUS[hit.rank] ?? 0}` };
-      if (root) return { ok: false, have: "нет" };
+      const specAlts = spec.split(/\s+или\s+|\s*\/\s*|\s*,\s*/i).map(p => p.trim()).filter(Boolean);
+      let bestHit = null;
+      let anyKnownSpec = false;
+      for (const sp of specAlts) {
+        const root = SPEC_RU[sp];
+        if (root) anyKnownSpec = true;
+        const hit = list.find(e => {
+          const es = String(e.specialty || "").toLowerCase();
+          return (root && es.includes(root)) || es.includes(sp);
+        });
+        if (hit && (!bestHit || (RANK_BONUS[hit.rank] ?? -1) > (RANK_BONUS[bestHit.rank] ?? -1))) bestHit = hit;
+      }
+      if (bestHit) return { ok: rankOk(bestHit.rank, need), have: `+${RANK_BONUS[bestHit.rank] ?? 0}` };
+      if (anyKnownSpec || !/люб/i.test(spec)) return { ok: false, have: "нет" };
       return { ok: null, have: "" };
     }
-    // Талант по английскому имени (из компендиума талантов).
-    const name = tok.trim().toLowerCase();
-    if (opts.talentNames?.has(name)) {
-      const own = opts.ownedTalents instanceof Set
-        ? opts.ownedTalents.has(name)
-        : actor.items.some(i => i.type === "talent" && String(i.name).split("/")[0].trim().toLowerCase() === name);
-      return { ok: own, have: own ? "есть" : "" };
+    // Талант или Трейт по английскому имени
+    const fullLower = clean.toLowerCase();
+    const baseLower = base;
+    const ownedTalents = opts.ownedTalents instanceof Set
+      ? opts.ownedTalents
+      : new Set((actor.items || []).filter(i => i.type === "talent" || i.type === "trait")
+          .flatMap(i => {
+            const p = String(i.name || "").split("/")[0].trim().toLowerCase();
+            return [p, p.replace(/\s*\([^)]*\)\s*$/, "").trim()];
+          }).filter(Boolean));
+    if (ownedTalents.has(fullLower) || (opts.talentNames?.has(baseLower) && ownedTalents.has(baseLower))) {
+      return { ok: true, have: "есть" };
+    }
+    if (opts.talentNames?.has(fullLower) || opts.talentNames?.has(baseLower)) {
+      return { ok: false, have: "нет" };
     }
   }
   return { ok: null, have: "" };
 }
 
-export function eliteReqRows(entry, actor, split, opts = {}) {
+function splitTopLevelSimple(str) {
+  const out = []; let depth = 0, cur = "";
+  for (const ch of String(str || "")) {
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    if (ch === "," && depth === 0) { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  if (cur.trim()) out.push(cur);
+  return out;
+}
+
+export function eliteReqRows(entry, actor, split = splitTopLevelSimple, opts = {}) {
   const rows = [];
   // «…(корбук, стр. 274). I 45» — точка перед характеристикой или английским словом тоже разделитель.
-  const raw = String(entry.req || "").replace(/\|/g, ",").replace(/;/g, ",")
-    .replace(/\.\s+(?=(?:WS|BS|S|T|A|I|P|W|F|Inf|Cor)\s?\d|[A-Z][a-z])/g, ", ");
+  const raw = String(entry?.req || "").replace(/\|/g, ",").replace(/;/g, ",")
+    .replace(/\.\s+(?=(?:WS|BS|S|T|A|I|P|W|F|Inf|Cor|PR|бPR)\s?\d|[A-Z][a-z])/g, ", ");
   for (let tok of split(raw)) {
     tok = tok.trim().replace(/[.]+$/, "");
     if (!tok) continue;
-    // «A или B» — выполнено, если подходит любой вариант.
-    const alts = tok.split(/\s+или\s+/i).map(t => t.trim()).filter(Boolean);
+    // «A или B» вне скобок — выполнено, если подходит любой вариант.
+    const alts = tok.includes("(") ? [tok] : tok.split(/\s+или\s+/i).map(t => t.trim()).filter(Boolean);
     const res = alts.map(t => checkToken(t, actor, opts));
-    const okAny = res.some(r => r.ok === true), allFalse = res.every(r => r.ok === false);
+    if (res.every(r => r.skip)) continue;
+    const active = res.filter(r => !r.skip);
+    const okAny = active.some(r => r.ok === true), allFalse = active.every(r => r.ok === false);
     const ok = okAny ? true : allFalse ? false : null;
-    const have = res.find(r => r.ok === true)?.have || res.map(r => r.have).filter(Boolean).join(" / ");
+    const have = active.find(r => r.ok === true)?.have || active.map(r => r.have).filter(Boolean).join(" / ");
     rows.push({ text: tok, ok, have });
+  }
+  return rows;
+}
+
+/** Разобрать и проверить требования любого таланта (включая привязку к элитному архетипу). */
+export function talentReqRows(docOrObj, actor, opts = {}) {
+  const sys = docOrObj?.system || docOrObj || {};
+  const reqStr = String(sys.requirement ?? sys.req ?? "").trim();
+  const spec = String(sys.specialization || "").trim();
+  const rows = [];
+  if (/^Элитный\s+архетип\s*:/i.test(spec)) {
+    const eaRes = checkToken(spec, actor, opts);
+    rows.push({ text: spec, ok: eaRes.ok, have: eaRes.have, isElite: true });
+  }
+  if (reqStr && !/^(?:нет|none|—|-)$/i.test(reqStr)) {
+    rows.push(...eliteReqRows({ req: reqStr }, actor, splitTopLevelSimple, opts));
   }
   return rows;
 }
@@ -120,7 +230,8 @@ export function eliteReqRows(entry, actor, split, opts = {}) {
 /** «+5 BS, –10 A, +5 WS или BS, +7 Ран, +1d5 Cor, +5 к одной характеристике». */
 export function eliteCharParts(charBonus) {
   const parts = [];
-  for (const raw of String(charBonus || "").split(",")) {
+  const norm = String(charBonus || "").replace(/\s*,?\s*а\s+также\s+/gi, ", ");
+  for (const raw of norm.split(",")) {
     const m = raw.trim().match(/^([+−–-])\s?(\d+(?:d\d+)?)\s*(?:к\s+)?(.+)$/);
     if (!m) continue;
     // «+1d5 Insanity. Навык …» — пояснение после точки к характеристике не относится.
@@ -205,8 +316,13 @@ export class EliteBecomeMixin {
       : emblemUrl
         ? `--art:url('${emblemUrl}');--art-size:auto 160%;--art-pos:92% 50%`
         : "";
+    const ASSASSIN_NAMES = new Set(["Виндикар", "Каллидус", "Эверсор", "Кулексус", "Ванус", "Вененум"]);
+    const isTargetAssassin = entry.group === "Официо Ассасинорум" || ASSASSIN_NAMES.has(entry.name);
+    const hasExistingAssassin = existing.some(e => ASSASSIN_NAMES.has(e.name));
+    const assassinConflict = !alreadyOwned && existing.length > 0 && (isTargetAssassin || hasExistingAssassin);
+    const isRiteAscension = /^Инквизитор$/i.test(entry.name) && existing.some(e => /^Дознаватель$/i.test(e.name));
     const initialCost = existing.length && !alreadyOwned ? addCost : replaceCost;
-    const initialMult = existing.length && !alreadyOwned ? eliteMultiplier(addIdx) : 1;
+    const initialMult = isRiteAscension ? 1 : (existing.length && !alreadyOwned ? eliteMultiplier(addIdx) : 1);
 
     const reqHtml = req.length ? `
       <div class="eb-req-summary ${reqSummaryState}">
@@ -277,22 +393,27 @@ export class EliteBecomeMixin {
                 ${choiceCharRows ? `<div class="eb-choices">${choiceCharRows}</div>` : ""}
               </div>
               ${traitChoiceRows ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Выборы трейтов</div><div class="eb-choices">${traitChoiceRows}</div></div>` : ""}
+              ${entry.freeSkills ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Стартовые навыки</div><p>${esc(entry.freeSkills)}</p></div>` : ""}
               ${entry.freeTraits ? `<div class="eb-gift"><div class="eb-gift-lbl">Стартовые трейты</div><p>${esc(localizeTraitsList(entry.freeTraits))}</p></div>` : ""}
               ${entry.freeTalents ? `<div class="eb-gift"><div class="eb-gift-lbl">Стартовые таланты</div><p>${esc(ruTalentString(entry.freeTalents))}</p></div>` : ""}
+              ${entry.freePowers ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Стартовые силы</div><p>${esc(entry.freePowers)}</p></div>` : ""}
               ${archTraitsHtml}
-              ${entry.gear ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Стартовое снаряжение</div><p>${esc(ruGearString(entry.gear))}</p></div>` : ""}
+              ${entry.costOfPath ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Цена пути / Ограничения</div><p>${esc(entry.costOfPath)}</p></div>` : ""}
+              ${entry.gear ? `<div class="eb-gift wide"><div class="eb-gift-lbl">Стартовое снаряжение (при старте с архетипом)</div><p>${esc(ruGearString(entry.gear))}</p></div>` : ""}
             </div>
           </section>
 
           <section class="eb-section">
             <div class="eb-sec-head"><span>Параметры оформления Становления</span></div>
             <div class="eb-options">
+              ${assassinConflict ? `<div class="eb-warn-banner"><i>!</i><span><b>Официо Ассасинорум (Книга Трона Revised, стр. 83):</b> Храмы Ассасинов несовместимы с другими Элитными Архетипами. Выберите «Заменить текущие архетипы» вместо добавления.</span></div>` : ""}
+              ${isRiteAscension ? `<div class="eb-req-summary ok"><span class="eb-req-dot">✓</span><span><b>Обряд Возведения (Дознаватель → Инквизитор):</b> фиксированная цена 2500 XP без удвоения 2^(k−1).</span></div>` : ""}
               ${existing.length && !alreadyOwned ? `
                 <div class="eb-mode-grid">
-                  <label class="eb-opt-card"><input type="radio" name="mode" value="add" data-cost="${addCost}" data-mult="${eliteMultiplier(addIdx)}" checked/>
-                    <span><b>Добавить как ${addIdx + 1}-й элитный архетип</b><small>Цена ×${eliteMultiplier(addIdx)}: ${addCost} XP · прежние дары сохраняются</small></span>
+                  <label class="eb-opt-card"${assassinConflict ? ' style="opacity:.45"' : ""}><input type="radio" name="mode" value="add" data-cost="${addCost}" data-mult="${isRiteAscension ? 1 : eliteMultiplier(addIdx)}" ${assassinConflict ? "disabled" : "checked"}/>
+                    <span><b>Добавить как ${addIdx + 1}-й элитный архетип</b><small>${isRiteAscension ? "Обряд Возведения: 2500 XP без удвоения" : `Цена ×${eliteMultiplier(addIdx)}: ${addCost} XP`} · прежние дары сохраняются</small></span>
                   </label>
-                  <label class="eb-opt-card"><input type="radio" name="mode" value="replace" data-cost="${replaceCost}" data-mult="1"/>
+                  <label class="eb-opt-card"><input type="radio" name="mode" value="replace" data-cost="${replaceCost}" data-mult="1" ${assassinConflict ? "checked" : ""}/>
                     <span><b>Заменить текущие архетипы</b><small>Базовая цена ${replaceCost} XP · прежние дары будут сняты</small></span>
                   </label>
                 </div>

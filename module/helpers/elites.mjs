@@ -58,18 +58,20 @@ export function eliteMultiplier(slotIndex) {
 }
 
 /**
- * Итоговая цена в XP для элитного архетипа с учётом слота (×2^n) и скидок:
+ * Итоговая цена в XP для элитного архетипа с учётом слота (×2^n) и особых правил:
  * - Нумен (стр. 21, Fated Path): −1000 XP
- * - Кустодий для группы «Кустодии»: −500 XP
+ * - Кустодии (Книга Трона Revised, стр. 17): без скидки −500 XP (полная цена)
+ * - Обряд Возведения (Книга Трона Revised, гл. III): Дознаватель → Инквизитор стоит 2500 XP без удвоения 2^(k-1)
  */
 export function calcEliteXpCost(entry, actor, { slotIndex = null } = {}) {
   const base = parseEliteBaseXp(entry);
+  const sys = actor?.system || {};
+  const isRiteAscension = /^Инквизитор$/i.test(String(entry?.name || "").trim()) && hasElite(actor, "Дознаватель");
+  if (isRiteAscension) return 2500;
   const idx = slotIndex ?? actorEliteList(actor).length;
   const scaled = base * eliteMultiplier(idx);
-  const sys = actor?.system || {};
   const numen = /Нумен/i.test(String(sys.archetype || "")) ? 1000 : 0;
-  const custodesDiscount = sys.race === "custodes" && entry?.group === "Кустодии" ? 500 : 0;
-  return Math.max(0, scaled - numen - custodesDiscount);
+  return Math.max(0, scaled - numen);
 }
 
 /** Сформировать сводную строку для legacy-поля system.eliteArchetype. */

@@ -14182,7 +14182,6 @@ export const ITEM_PATCHES = {
     },
     "weapon|Коготь Последней Ночи": {
       "system": {
-        "availability": 5,
         "book": "noctis"
       }
     },
@@ -17652,7 +17651,7 @@ export const ITEM_PATCHES = {
     "weapon|Щит Претория": {
       "system": {
         "book": "throne",
-        "description": "Ручной щит из аурамита: AP 10, Защита Т+Р1+(Н1) (правила ручных щитов корбука), Defensive, Reinforced. Удар щитом: 1р, 0–1 м, 1d10+5 E, Pen 5, Power Field. Wt 8, R 5."
+        "description": "Ручной щит Кустодиев из аурамита (Оружие Кустодиев): AP 6, Защита Р1+Т+(Г), Defensive, Reinforced; встроенный неперегружаемый тех-дефлектор 1–50 на атаки в закрытые зоны. Удар щитом: 1р, 0–3 м, 1d10+5 E, Pen 5, Power Field. Wt 8, R 5."
       }
     },
     "weapon|Щит-Плита": {
@@ -18121,7 +18120,6 @@ export const ITEM_PATCHES = {
     },
     "weapon|Эхо «Шёпота Ночи»": {
       "system": {
-        "availability": 5,
         "book": "noctis"
       }
     },

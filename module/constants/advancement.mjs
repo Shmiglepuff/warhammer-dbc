@@ -80,17 +80,58 @@ export function talentCostXP(tier, itemApts, charApts, cultCat = null) {
   return TALENT_COST[cat][clampIdx((parseInt(tier) || 1) - 1, 2)];
 }
 
-/** Особые фиксированные цены талантов (стр. 66: Sound Constitution = 100 XP, для последователей Нургла — 70 XP). */
+/** Особые фиксированные цены талантов (стр. 66: Sound Constitution = 100 XP, для Нургла и Стойкости — 70 XP). */
 export function specialTalentCostXP(actor, talentName) {
   const s = String(talentName || "");
   if (/Sound Constitution|Крепкое Здоровье/i.test(s)) {
     const pg = String(actor?.system?.patronGod || "").toLowerCase();
+    const vt = String(actor?.system?.virtue || "").toLowerCase();
     const isNurgle = pg === "nurgle" || /нургл|nurgle/i.test(pg);
-    return isNurgle ? 70 : 100;
+    const isFortitude = actor?.system?.alignment === "loyalist" && (vt === "fortitude" || /стойкост/i.test(vt));
+    return (isNurgle || isFortitude) ? 70 : 100;
   }
   return null;
 }
-export function charCostXP(stepIndex, charKey, charApts) {
+
+// ── Опциональное правило Книги Трона (гл. I, стр. 6, Приложение стр. 213): продвижение по Добродетелям ──
+const VIRTUE_OPPOSITE = { valour: "perfection", perfection: "valour", fortitude: "insight", insight: "fortitude" };
+const GOD_TO_VIRTUE = {
+  "кхорн": "valour", khorne: "valour", "доблесть": "valour", valour: "valour",
+  "тзинч": "insight", tzeentch: "insight", "прозрение": "insight", insight: "insight",
+  "нургл": "fortitude", nurgle: "fortitude", "стойкость": "fortitude", fortitude: "fortitude",
+  "слаанеш": "perfection", slaanesh: "perfection", "чистота": "perfection", perfection: "perfection",
+  "неделимый": "faith", undivided: "faith", "вера": "faith", faith: "faith"
+};
+const VIRTUE_CHAR_ALLY = {
+  valour: new Set(["ws", "s"]),
+  insight: new Set(["int", "wp"]),
+  fortitude: new Set(["t", "wp"]),
+  perfection: new Set(["ag", "fel"])
+};
+const VIRTUE_CHAR_ENEMY = {
+  valour: new Set(["ag", "fel"]),
+  insight: new Set(["t"]),
+  fortitude: new Set(["int", "per"]),
+  perfection: new Set(["ws", "s"])
+};
+export function virtueXpModeEnabled() {
+  try { return !!game.settings.get("warhammer-dbc", "loyalVirtueXpMode"); } catch { return false; }
+}
+export function virtueCatForItem(actor, itemGodOrVirtue) {
+  if (!virtueXpModeEnabled() || actor?.system?.alignment !== "loyalist") return null;
+  const v = String(actor?.system?.virtue || "faith").toLowerCase();
+  const norm = GOD_TO_VIRTUE[String(itemGodOrVirtue || "").trim().toLowerCase()] || "faith";
+  if (v === "faith" || norm === "faith") return "neutral";
+  if (norm === v) return "ally";
+  if (VIRTUE_OPPOSITE[v] === norm) return "enemy";
+  return "neutral";
+}
+export function charCostXP(stepIndex, charKey, charApts, actor = null) {
+  if (actor && virtueXpModeEnabled() && actor?.system?.alignment === "loyalist") {
+    const v = String(actor?.system?.virtue || "faith").toLowerCase();
+    const cat = VIRTUE_CHAR_ALLY[v]?.has(charKey) ? "ally" : (VIRTUE_CHAR_ENEMY[v]?.has(charKey) ? "enemy" : "neutral");
+    return CHAR_COST[cat][clampIdx(stepIndex, 4)];
+  }
   return CHAR_COST[aptitudeCat(charApts, CHAR_APTITUDES[charKey] || [])][clampIdx(stepIndex, 4)];
 }
 export function skillCostXP(rankIndex, itemApts, charApts, cultCat = null) {

@@ -1,4 +1,4 @@
-// Liber Noctis — архетипы, слуги и Происхождения для мастера создания. СГЕНЕРИРОВАНО tools/build_nightlords_data.py.
+// Liber Noctis (Revised) — архетипы, слуги и Происхождения для мастера создания (гл. III).
 export const NL_CHARGEN = {
  "archetypes": {
   "nl01": {
@@ -6,16 +6,16 @@ export const NL_CHARGEN = {
    "race": "astartes",
    "group": "Повелители Ночи — Архетипы Легиона",
    "legion": "VIII",
-   "wounds": "15+1d5",
+   "wounds": "16+1d5",
    "charBonus": {},
-   "skills": "Awareness+10, Parry+10, Intimidate+10, Stealth+10, Interrogate, Linguistics (Nostraman)",
-   "talents": "Bolter Drill или Hip Shooting, Swift Attack или Double Team, Takedown или Disarm",
-   "gear": "L. Bolter, L. Bolt Pistol, L. Chainsword, L. Power Armour с символикой Легиона, Вокс-визгун (глава VII)",
+   "skills": "Intimidate+10, Stealth или Awareness, Parry или Dodge, Interrogate",
+   "talents": "Bolter Drill или Hip Shooting, Double Team или Swift Attack, Takedown или Disarm",
+   "gear": "L. Chain Weapon (до R1), L. Bolt Pistol (если расовым взят болтер) или L. Bolter (если взят пистолет), Вокс-Визгун (глава VII)",
    "trait": {
     "name": "Узы Когтя",
-    "benefit": "Пока в Командном Присутствии есть другой брат его Когтя, персонаж получает +10 к атакам по цели, которую тот уже атаковал в этот Раунд. Гибель брата Когтя даёт ему Hatred к убийце до конца кампании."
+    "benefit": "Пока в Командном Присутствии (или в 10 м, если командира нет) сражается другой брат его Когтя, персонаж получает +10 к рукопашным и стрелковым атакам по цели, которую тот уже атаковал с начала текущего Раунда (в ближнем бою не складывается с численным перевесом выше +30). Гибель брата Когтя даёт ему Hatred к убийце до конца кампании."
    },
-   "desc": "Коготь — отряд из пяти-десяти братьев, связанных кровью и ночами охоты. Брат Когтя — основа Легиона: он стреляет, режет и пугает с одинаковой холодной уверенностью.",
+   "desc": "Коготь — отряд из пяти-десяти братьев, связанных кровью и ночами охоты. Брат Когтя — основа Легиона: он стреляет, режет и гонит добычу на клинки соратников с холодной уверенностью.",
    "img": "p-claw.jpg",
    "source": "Liber Noctis, гл. III"
   },
@@ -26,14 +26,14 @@ export const NL_CHARGEN = {
    "legion": "VIII",
    "wounds": "15+1d5",
    "charBonus": {},
-   "skills": "Acrobatics+10, Dodge+10, Intimidate+10, Operate (Aeronautica), Linguistics (Nostraman)",
-   "talents": "Swift Attack, Berserk Charge, Hard Target или Leap Up, Furious Assault или Wallop",
-   "gear": "L. Bolt Pistol, L. Chainsword или L. Lightning Claws (пара, до R3), L. Power Armour, Прыжковый Ранец «Ночной Крик» (глава VII)",
+   "skills": "Operate (Aeronautica)+10, Acrobatics или Dodge, Intimidate или Stealth",
+   "talents": "Raptor (корбук, стр. 71), Berserk Charge или Swift Attack, Hard Target или Leap Up",
+   "gear": "2×L. Chain Weapon (до R1) или L. Chain Weapon (до R1, Good.Q) и L. Bolt Pistol, Прыжковый Ранец «Ночной Крик» (глава VII), 2×Глушитель Света (глава VII) или 4×L. Frag Grenades",
    "trait": {
     "name": "Падение из Тьмы",
-    "benefit": "Натиск с прыжковым ранцем сверху вызывает у целей в 5 м тест Страха (1). Если цель не видела Раптора до атаки, она считается Застанутой Врасплох (корбук, стр. 32)."
+    "benefit": "Натиск в полёте с высоты 3+ м либо из тьмы/укрытия заставляет врагов без Fearless в 5 м от точки приземления пройти тест Страха (1) (1 раз за сцену на цель). Если главная цель не обнаружила Раптора до Натиска, её нельзя Избегать, а Раптор получает +30 к попаданию этим Натиском (в 1-м Раунде боя цель также Застанута Врасплох, корбук стр. 32)."
    },
-   "desc": "Рапторы падают из ночи на воющих прыжковых ранцах. Многие из них уже не совсем люди: варп меняет их кости и голос, и визг ранца становится их собственным криком.",
+   "desc": "Штурмовик прыжковых крыльев Легиона. Он падает с тёмных крыш под рёв вокс-визгунов в соплах ранца задолго до того, как варп скрутит его кости.",
    "img": "p-raptor.jpg",
    "source": "Liber Noctis, гл. III"
   },
@@ -44,14 +44,14 @@ export const NL_CHARGEN = {
    "legion": "VIII",
    "wounds": "15+1d5",
    "charBonus": {},
-   "skills": "Awareness+20, Stealth+20, Survival+10, Security, Scrutiny, Linguistics (Nostraman)",
-   "talents": "Marksman, Deadeye Shot, Unremarkable или Hard Target, Blind Fighting или Catfall",
-   "gear": "L. Stalker Bolter или Long-Las (Best.Q), L. Bolt Pistol, Astartes Combat Knife, L. Power Armour или Scout Carapace, Cameleoline Cloak, Auspex",
+   "skills": "Stealth+10, Awareness или Survival+10, Security или Scrutiny",
+   "talents": "Marksman или Deadeye Shot, Unremarkable или Hard Target, Blind Fighting или Catfall",
+   "gear": "Болтер «Полночь» (глава VII) или L. Stalker Bolter или Long-Las (Best.Q), Cameleoline Cloak, Auspex; может заменить расовую Силовую Броню на Scout Carapace (Best.Q) (корбук, стр. 229)",
    "trait": {
     "name": "Список Обречённых",
-    "benefit": "Перед боем Охотник называет до P.b целей. Его атаки по ним из укрытия или темноты получают +10 к попаданию и +2 Dmg. Убийство названной цели вызывает тест Шока у её подчинённых."
+    "benefit": "Перед боем (наблюдая врага или по разведданным) Охотник отмечает до ½ P.b (окр. ▲) целей (до P.b, если враг выслежен «Охотой», глава IV). Атаки по ним из укрытия, скрытности или темноты получают +10 к попаданию и +2 Dmg. Убийство отмеченной цели вызывает тест Страха (1) (таблица Шока при провале) у её подчинённых без Fearless в 15 м, видевших казнь."
    },
-   "desc": "Разведчик и снайпер Когтя. Он месяцами живёт в тенях чужого мира, изучает привычки жертв и выбирает, кто умрёт первым, чтобы остальные сломались.",
+   "desc": "Разведчик и снайпер Когтя. Он месяцами живёт в тенях чужого мира, изучает маршруты офицеров и решает, кто умрёт первым, чтобы остальные сломались.",
    "img": "p-hunter.jpg",
    "source": "Liber Noctis, гл. III"
   },
@@ -62,14 +62,14 @@ export const NL_CHARGEN = {
    "legion": "VIII",
    "wounds": "15+1d5",
    "charBonus": {},
-   "skills": "Interrogate+20, Intimidate+10, Medicae, Scrutiny+10, Forbidden Lore (любое), Linguistics (Nostraman)",
-   "talents": "Cold Hearted, Frontline Medic, Disturbing Voice, Unshakeable Will",
-   "gear": "L. Bolt Pistol, Neural Whip или L. Chainglaive, L. Power Armour, Пыточный Набор (глава VII), Вокс-визгун",
+   "skills": "Interrogate+10, Intimidate или Scrutiny+10, Medicae, Forbidden Lore (любое 1)",
+   "talents": "Cold Hearted, Disturbing Voice, Frontline Medic или Unshakeable Will",
+   "gear": "L. Chainglaive (корбук, стр. 209, R1) или Neural Whip (корбук, стр. 210), Пыточный Набор (глава VII), Вокс-Визгун (глава VII)",
    "trait": {
     "name": "Голос Боли",
-    "benefit": "Транслируя допрос пленника по воксу, Мучитель создаёт Ужас (глава IV): все враги на этой частоте проходят тест Страха (1). Успешный Допрос пленника даёт ГМ-подсказку о его отряде и +10 к Запугиванию его союзников до конца сцены."
+    "benefit": "Раз за сцену, транслируя допрос живого пленника по вражескому воксу (1 минута вне боя или Полное действие в бою при наличии пленника и Вокс-Визгуна), Мучитель даёт +1 Ужас сцены (как «Вокс-визг», глава IV, без теста) и заставляет всех врагов без Fearless на этой частоте пройти тест Страха (1) (1 раз за сцену на цель). Успешный допрос даёт ГМ-сведения об отряде и +10 к Intimidate против его сослуживцев до конца сцены."
    },
-   "desc": "Палач и допросчик Когтя. Он знает, сколько боли выдерживает человек, а сколько — космодесантник, и превращает страдания пленников в оружие против их союзников.",
+   "desc": "Палач и допросчик Когтя. Он знает, сколько боли выдержит смертный, а сколько — Астартес, и превращает страдания пленников в оружие против их союзников.",
    "img": "p-torturer.jpg",
    "source": "Liber Noctis, гл. III"
   },
@@ -77,19 +77,19 @@ export const NL_CHARGEN = {
    "name": "Палубный Серв",
    "race": "human",
    "group": "Повелители Ночи — Слуги Легиона",
-   "wounds": "9+1d5",
+   "wounds": "10+1d5",
    "charBonus": {
     "t": 5,
     "ag": 2
    },
-   "skills": "Survival+10, Stealth+10, Tech-Use, Security, Operate (Voidship), Athletics, Common Lore (Tech), Trade (Voidfarer)",
-   "talents": "Jaded, Light Sleeper, Catfall или Resistance (Cold), Weapon Training (Primary, SP)",
-   "gear": "Combat Knife, Autopistol, Full Flak Armour, Combi-Tool, фонарь с красным светофильтром",
+   "skills": "Stealth+10, Survival+10, Awareness, Dodge, Parry, Tech-Use, Security, Operate (Voidship), Athletics, Trade (Voidfarer), Common Lore (Tech), Sleight of Hand или Acrobatics",
+   "talents": "Jaded, Light Sleeper, Quick Draw, Weapon Training (Primary, SP, Las), Melee Training (любое 1), Catfall или Resistance (Cold), Blind Fighting или Technical Knock, Unremarkable или Double Team, Drop and Roll или Hunker Down",
+   "gear": "Vox-Legi Shotgun или Autogun (Good.Q), Autopistol (Best.Q), Combat Knife (Best.Q) или Chain Weapon (до R1), 3 Модификации оружия (до R2), Xeno Mesh или Light Carapace, Photo-Visor (Good.Q), Combi-Tool (Good.Q), Stummer или Mag-Boots, фонарь с красным светофильтром",
    "trait": {
     "name": "Знаток Палуб",
-    "benefit": "На корабле Легиона серв никогда не теряется и не бывает Застанут Врасплох во тьме. Раз за сессию за Очко Бесчестия он находит проход, тайник или шахту, которые ведут туда, куда нужно, — даже если на схемах их нет."
+    "benefit": "На корабле, станции или в улье серв никогда не теряется и не бывает Застанут Врасплох во тьме или полутьме; его Stealth и Security в технических отсеках получают +10. Раз за сессию за Очко Бесчестия он находит тайный проход, шахту или люк, ведущий в нужный отсек, даже если его нет на схемах."
    },
-   "desc": "Рождённый во тьме нижних палуб, он знает корабль лучше машинного духа: каждый вентиляционный короб, каждый мёртвый отсек, каждую тропу, по которой можно уйти от хозяев — и от того, что живёт в трюме.",
+   "desc": "Рождённый во тьме нижних палуб, он знает корабль лучше машинного духа: каждый вентиляционный короб, мёртвый отсек и слепую зону ауспекса.",
    "img": "w-haunt.jpg",
    "source": "Liber Noctis, гл. III"
   },
@@ -102,14 +102,14 @@ export const NL_CHARGEN = {
     "fel": 5,
     "wp": 2
    },
-   "skills": "Intimidate+10, Deceive+10, Charm, Interrogate, Scrutiny, Tech-Use, Linguistics (Low Gothic), Common Lore (Imperium)",
-   "talents": "Disturbing Voice, Jaded, Unshakeable Will, Weapon Training (Las, Primary)",
-   "gear": "Laspistol (Good.Q), Loud Hailer (Best.Q), Vox Caster, Full Flak Armour, Torture Tools",
+   "skills": "Intimidate+10, Deceive+10, Charm, Command, Interrogate, Scrutiny, Inquiry, Awareness, Tech-Use, Dodge или Parry, Linguistics (High Gothic), Common Lore (Imperium)",
+   "talents": "Air of Authority, Disturbing Voice, Jaded, Unshakeable Will, Total Recall, Weapon Training (Las, Primary, SP), Clues From the Crowd или Mimic, Radiant Presence или Inspire Wrath, Cover Up (на 5 Inf без траты Inf) или Minion (Низший, Человек)",
+   "gear": "Laspistol (Best.Q) или Blast Pistol, Chain Weapon (до R1, Good.Q) или Shock Weapon, Mesh Armour (Good.Q) или Light Carapace, Loud Hailer (Best.Q), Vox Caster (Good.Q), Photo-Visor, Torture Tools (Good.Q) или Disguise Kit (Good.Q)",
    "trait": {
     "name": "Вестник Ночи",
-    "benefit": "Глашатай создаёт Ужас сцены (глава IV) как Повелитель Ночи — Знаком Ночи и Вокс-визгом, с бонусом культуры «Тактика Террора». Раз за сцену за Очко Бесчестия он объявляет ультиматум: вражеская Орда, слышащая его, теряет 1d5 Магнитуды дезертирами ещё до боя."
+    "benefit": "Создаёт Ужас сцены (глава IV) Знаком Ночи и Вокс-визгом наравне с Повелителями Ночи (+2 Успеха при успехе, как «Тактика Террора»). Раз за сцену за Очко Бесчестия и тест Intimidate+0 (или Deceive+0) объявляет ультиматум: одна вражеская Орда смертных без Fearless, From Beyond и Mindless, слышащая его, теряет 1d5 + ½ Успехов (окр.▼) Магнитуды дезертирами ещё до боя."
    },
-   "desc": "Голос хозяев в мире смертных. Он зачитывает приговоры на площадях, поёт в вокс-сети чужих гарнизонов и первым выходит к воротам, чтобы объяснить городу, что будет этой ночью.",
+   "desc": "Голос хозяев в мире смертных. Он зачитывает приговоры на площадях, врезается в вокс-сети гарнизонов и сеет панику до высадки Когтей.",
    "img": "w-gaffey.jpg",
    "source": "Liber Noctis, гл. III"
   },
@@ -122,14 +122,14 @@ export const NL_CHARGEN = {
     "ws": 5,
     "ag": 2
    },
-   "skills": "Parry+10, Dodge, Stealth+10, Intimidate, Athletics, Sleight of Hand, Awareness",
-   "talents": "Double Team, Unarmed Warrior, Quick Draw, Weapon Training (Primary, Chain, SP)",
-   "gear": "Chain Weapon (до R1) или две Combat Knife (Good.Q), Autopistol, Full Flak Armour, трофейный Шлем Ужаса без вокс-рыка (только +10 к Intimidate)",
+   "skills": "Parry+10, Stealth+10, Dodge+10, Awareness, Athletics, Acrobatics, Intimidate, Sleight of Hand, Security или Survival, Interrogate или Scrutiny",
+   "talents": "Ambidextrous, Double Team, Quick Draw, Unarmed Warrior, Jaded, Two Weapon Wielder (Melee), Melee Training (любые 2), Weapon Training (Primary, Chain, SP), Blind Fighting или Street Fighting, Disarm или Takedown, Catfall или Knife Fighter",
+   "gear": "Chain Weapon (до R1, Good.Q) или 2×Combat Knife (Best.Q, +Mono) или Тесак Мясника (глава VII), Autopistol (Best.Q) или Bolt Revolver, 4 Модификации оружия (до R2), Xeno Mesh или Tempestus Carapace, трофейный шлем с Photo-Visor (Good.Q) и черепом (+10 Intimidate, снимает штрафы тьмы), 2×Smoke Grenades или 1×Глушитель Света",
    "trait": {
     "name": "Кровь Квинтуса",
-    "benefit": "В полутьме и тьме атаки головореза по Застанутым Врасплох и Подавленным целям наносят +1d5 урона. Пока его хозяин из Повелителей Ночи в поле зрения, он получает +10 к тестам Страха и Подавления: бояться хозяина страшнее, чем врага."
+    "benefit": "В полутьме и тьме рукопашные атаки головореза по Застанутым Врасплох, Подавленным, Оглушённым или провалившим тест Страха целям наносят +1d5 урона (1 раз в Раунд на цель). Пока его хозяин из Повелителей Ночи в поле зрения, он получает +10 к тестам Страха, Шока и Подавления: гнев хозяина страшнее врага."
    },
-   "desc": "Наследник банд Нострамо-Квинтус, выросший на кораблях Легиона. Он режет так, как резали его деды в подульях, и мечтает однажды стать одним из тех, кому служит.",
+   "desc": "Наследник банд Нострамо-Квинтус, выросший на кораблях Легиона. Он бьёт в спину из темноты и мечтает однажды стать одним из тех, кому служит.",
    "img": "p-champion.jpg",
    "source": "Liber Noctis, гл. III"
   },
@@ -142,28 +142,28 @@ export const NL_CHARGEN = {
     "int": 5,
     "per": 2
    },
-   "skills": "Scholastic Lore (любые 2), Forbidden Lore (Horus Heresy and Long War), Linguistics (High Gothic), Inquiry, Scrutiny+10, Logic, Awareness",
-   "talents": "Total Recall, Unremarkable, Light Sleeper, Weapon Training (Las)",
-   "gear": "Laspistol, Cogitator (Good.Q), пикт-рекордер, чернильные приборы из кости, Mesh Armour",
+   "skills": "Scrutiny+10, Logic+10, Awareness, Inquiry, Scholastic Lore (любые 3), Forbidden Lore (Horus Heresy and Long War, любые 2), Linguistics (High Gothic), Tech-Use, Dodge или Parry, Deceive или Stealth",
+   "talents": "Total Recall, Unremarkable, Light Sleeper, Jaded, Weapon Training (Las, Primary, SP), Foresight или Wisdom of the Ancients, Clues From the Crowd или Orthoproxy, Rite Puzzler или Polyglot, Unshakeable Will или Minion (Низший, Человек)",
+   "gear": "Laspistol (Best.Q) или Needler Pistol, Combat Knife (Good.Q) или Shock Weapon, Mesh Armour (Good.Q), Cogitator (Best.Q), Pict-Recorder (Best.Q), Auspex или Photo-Visor, Vox Caster, костяные чернильные приборы",
    "trait": {
     "name": "Свидетель Казни",
-    "benefit": "Когда Повелитель Ночи в его присутствии исполняет Приговор (глава IV), сцена получает ещё +1 Ужас. Раз за сессию за Очко Бесчестия летописец находит в своих записях слабость названной цели: ГМ раскрывает один её страх, тайну или уязвимость."
+    "benefit": "Когда Повелитель Ночи в его присутствии исполняет Приговор (глава IV), а летописец фиксирует расправу, сцена получает ещё +1 Ужас (в пределах 0–10). Раз за сессию за Очко Бесчестия и тест Logic+0 (или Inquiry+0) летописец поднимает из записей слабость названной цели: ГМ раскрывает её страх, тайну или уязвимость, а первый тест атаки или Intimidate Когтя по ней в следующей сцене получает +10."
    },
-   "desc": "Писец, который записывает каждое преступление жертвы и каждую казнь. Повелители Ночи держат летописцев не из тщеславия: приговор, который никто не запомнил, ничему не учит.",
+   "desc": "Писец, записывающий каждое преступление жертвы и каждую казнь: приговор, который никто не запомнил, ничему не учит.",
    "img": "w-veskovic.jpg",
    "source": "Liber Noctis, гл. III"
   }
  },
  "servant": {
-  "skills": "Linguistics (Nostraman), Common Lore (Sump)",
+  "skills": "Linguistics (Nostraman)+0, Common Lore (Underworld — тёмные палубы)+0",
   "traits": [
    {
     "name": "Отмеченный Ночью",
-    "benefit": "хозяин из Повелителей Ночи может забрать его жизнь в любой момент, и все об этом знают. Персонаж получает +10 к тестам Страха перед Повелителями Ночи — он привык жить рядом с ними, — но −10 к Charm с имперцами, которые чуют на нём их печать."
+    "benefit": "хозяин из Повелителей Ночи может забрать его жизнь в любой момент, и все об этом знают. Персонаж получает +10 к тестам Страха перед Повелителями Ночи и +10 к Intimidate против обычных смертных при открытой символике Легиона, но −10 к Charm с имперцами, опознавшими его печать."
    },
    {
     "name": "Защита Когтя",
-    "benefit": "Слуга, служащий одному Когтю дольше года, может попросить у господ защиты: тот, кто тронет слугу Когтя без разрешения, становится его целью."
+    "benefit": "Слуга, доказавший ценность Когтю, находится под его правом собственности — чужак, тронувший его без разрешения господ, становится их добычей."
    }
   ]
  },
@@ -171,7 +171,7 @@ export const NL_CHARGEN = {
   {
    "roll": "1-2",
    "name": "Терранец",
-   "text": "Один из первых сынов, набранных ещё на Терре. Помнит Легион до нострамцев. +5 W; Талант Iron Discipline. Нострамцы относятся к нему с недоверием: −10 к Charm с ними.",
+   "text": "Один из первых сынов, набранных ещё на Терре до прихода Кёрза. +5 W; Scholastic Lore (Tactica Imperialis)+0 (или +10, если уже изучен). Нострамцы чуждаются ветеранов Терры: −10 к Charm и Command с уроженцами Нострамо.",
    "charValue": {
     "wp": 5
    }
@@ -179,7 +179,7 @@ export const NL_CHARGEN = {
   {
    "roll": "3-5",
    "name": "Нострамец Улья",
-   "text": "Вырос на улицах Нострамо-Квинтус и помнит, как Ночной Призрак судил их. +5 A; Stealth и Intimidate +10.",
+   "text": "Вырос на улицах Нострамо-Квинтус, среди банд и казней. +5 A; Stealth+0 и Intimidate+0 (либо +10 к одному из них, если оба уже получены от архетипа). −5 к Charm вне преступного мира и банд Легиона.",
    "charValue": {
     "ag": 5
    }
@@ -187,7 +187,7 @@ export const NL_CHARGEN = {
   {
    "roll": "6",
    "name": "Шахтёрская Глубь",
-   "text": "Рос в адамантиевых шахтах, где свет был роскошью. +5 T; Талант Die Hard, Common Lore (Toil).",
+   "text": "Рос в адамантиевых забоях, где свет был роскошью. +5 T; Common Lore (Industrial Worlds — шахты Нострамо)+0; Талант Die Hard (корбук, стр. 66).",
    "charValue": {
     "t": 5
    }
@@ -195,7 +195,7 @@ export const NL_CHARGEN = {
   {
    "roll": "7",
    "name": "Похищенный",
-   "text": "Набран после гибели Нострамо: Легион вырвал его ребёнком из чужого мира. +5 P; Survival +10; первая причина ненавидеть Империум уже есть.",
+   "text": "Набран после гибели Нострамо: Легион вырвал его ребёнком из чужого мира. +5 P; Survival+10; Hatred к выбранной имперской фракции (по согласованию с ГМом), но −5 к W при столкновении с родным миром или культурой.",
    "charValue": {
     "per": 5
    }
@@ -203,13 +203,16 @@ export const NL_CHARGEN = {
   {
    "roll": "8",
    "name": "Рождённый в Пустоте",
-   "text": "Вырос на кораблях Легиона после Ереси. Operate (Voidship) +10; не страдает от невесомости и космической болезни.",
-   "charValue": {}
+   "text": "Вырос на кораблях Легиона после Ереси. +3 A, +3 I; Operate (Voidship)+10; не страдает от невесомости и космической болезни.",
+   "charValue": {
+    "ag": 3,
+    "int": 3
+   }
   },
   {
    "roll": "9",
    "name": "Пробуждённый",
-   "text": "Спал в стазисе тысячи лет и проснулся в чужой эпохе. +5 WS; Forbidden Lore (Horus Heresy and Long War)+10; −10 к Common Lore о современном Империуме.",
+   "text": "Спал в стазисе тысячи лет и проснулся в чужой эпохе. +5 WS; Forbidden Lore (Horus Heresy and Long War)+10 (повышает расовый навык на ступень); −10 к Common Lore о современном Империуме.",
    "charValue": {
     "ws": 5
    }
@@ -217,7 +220,7 @@ export const NL_CHARGEN = {
   {
    "roll": "10",
    "name": "Сын Тсагуальсы",
-   "text": "Видел смерть отца или вырос в тени крепости, где она случилась. +3 W, +3 P; может взять Талант Prophetic Vision за опыт в любой момент, а не только при создании персонажа (корбук, стр. 490).",
+   "text": "Видел гибель отца или вырос в тени крепости, где она случилась. +3 W, +3 P; может взять Талант Prophetic Vision (корбук, стр. 490) за опыт в ходе кампании, а не только при создании персонажа.",
    "charValue": {
     "wp": 3,
     "per": 3
@@ -231,7 +234,7 @@ export const NL_CHARGEN = {
    {
     "roll": "1-2",
     "name": "Ренегат Ордена",
-    "text": "Бежал от Империума после преступления, которого не простили. +5 WS; Scholastic Lore (Tactica Imperialis)+10. Его бывший Орден помнит его лицо: Астартес этого Ордена получают к нему Hatred.",
+    "text": "Бежал от Империума после преступления, которого не простили. +5 WS; Scholastic Lore (Tactica Imperialis)+0. Его бывший Орден помнит его лицо: Астартес этого Ордена получают к нему Hatred.",
     "charValue": {
      "ws": 5
     }
@@ -239,7 +242,7 @@ export const NL_CHARGEN = {
    {
     "roll": "3-4",
     "name": "Беглец Чёрного Легиона",
-    "text": "Ушёл от Абаддона и ни разу об этом не пожалел — вслух. +5 W; Command+10. Чемпионы Чёрного Легиона считают его законной добычей.",
+    "text": "Ушёл от Абаддона и выжил. +5 W; Command+0 (или +10, если уже есть от архетипа). Чемпионы Чёрного Легиона считают его законной добычей.",
     "charValue": {
      "wp": 5
     }
@@ -247,7 +250,7 @@ export const NL_CHARGEN = {
    {
     "roll": "5",
     "name": "Красный Корсар",
-    "text": "Пират Хурона, променявший одного тирана на ночь без тиранов. +5 A; Operate (Voidship)+10; не страдает от невесомости.",
+    "text": "Пират Гурона, променявший одного тирана на ночь без хозяев. +5 A; Operate (Voidship)+0; не страдает от невесомости.",
     "charValue": {
      "ag": 5
     }
@@ -255,7 +258,7 @@ export const NL_CHARGEN = {
    {
     "roll": "6",
     "name": "Сломанный Пленник",
-    "text": "Был лоялистом в плену у Мучителя и вышел из пыточной другим. +5 T; +10 к тестам Страха и Шока; одно Ментальное Расстройство на выбор ГМа.",
+    "text": "Был лоялистом в плену у Мучителя и вышел из пыточной другим. +5 T; +10 к тестам Страха и Шока (если Jaded уже есть от расы); одно Ментальное Расстройство на выбор ГМа.",
     "charValue": {
      "t": 5
     }
@@ -263,7 +266,7 @@ export const NL_CHARGEN = {
    {
     "roll": "7",
     "name": "Наёмник по Контракту",
-    "text": "Пришёл за платой и остался, потому что платят кровью. +5 F; Charm и Deceive+10. Держит слово, пока его держат и наниматели.",
+    "text": "Пришёл за платой и остался, когда платой стала кровь. +5 F; Charm+0 и Deceive+0 (либо +10 к одному из них). Держит слово, пока его держат и наниматели.",
     "charValue": {
      "fel": 5
     }
@@ -271,7 +274,7 @@ export const NL_CHARGEN = {
    {
     "roll": "8",
     "name": "Последний из Павшей Банды",
-    "text": "Его братьев вырезали, и Коготь подобрал выжившего. +5 P; Survival+10; Hatred к тем, кто уничтожил его банду.",
+    "text": "Его братьев вырезали, и Коготь подобрал выжившего. +5 P; Survival+0; Hatred к фракции, уничтожившей его банду.",
     "charValue": {
      "per": 5
     }
@@ -279,7 +282,7 @@ export const NL_CHARGEN = {
    {
     "roll": "9",
     "name": "Падший",
-    "text": "Тёмный Ангел, бежавший после гибели Калибана. Повелители Ночи ненавидят его Легион, но ценят его ненависть. +5 WS; Hatred (Тёмные Ангелы). Крыло Смерти ищет его особо — это крючок для ГМа.",
+    "text": "Тёмный Ангел, бежавший после гибели Калибана. +5 WS; Forbidden Lore (Astartes)+10 (повышает расовый навык на ступень); Hatred (Тёмные Ангелы). Крыло Смерти охотится на него особо.",
     "charValue": {
      "ws": 5
     }
@@ -287,7 +290,7 @@ export const NL_CHARGEN = {
    {
     "roll": "10",
     "name": "Призванный Видением",
-    "text": "Провидец Когтя увидел его во сне задолго до встречи. +3 W, +3 P. Раз в сессию он может бросить по таблице видений Кёрза — тень чужого Рока ложится и на него, но Таланты Рока ему всё равно недоступны.",
+    "text": "Провидец Когтя увидел его во сне задолго до встречи. +3 W, +3 P. Раз в сессию он может бросить по таблице видений Кёрза (глава IV) — тень чужого Рока ложится и на него, но Таланты Рока ему всё равно недоступны.",
     "charValue": {
      "wp": 3,
      "per": 3

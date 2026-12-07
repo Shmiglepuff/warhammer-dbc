@@ -213,7 +213,7 @@ export class CharGenGearDossierMixin {
   _dossier() {
     const S = this.S, { race, arch, sub, past } = this.resolved, tot = this._totals(), base = this._base();
     const lg = getLegion(S.legion), ch = lg?.chapters?.find(c => c.id === S.chapter);
-    const traits = [...(race?.traits || []), ...(past?.traits || []), ...(sub?.traits || []), ...(arch?.trait ? [arch.trait] : [])];
+    const traits = [...(race?.traits || []), ...(past?.traits || []), ...(sub?.traits || []), ...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
     const row = (k, v) => v ? `<div class="dr"><span>${k}</span><b>${esc(v)}</b></div>` : "";
     const blocked = this._firstBlocked();
     return `<div class="cg-dossier">${this._todoList()}

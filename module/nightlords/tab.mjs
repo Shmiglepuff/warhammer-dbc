@@ -93,7 +93,7 @@ function eliteCard(actor) {
     if (r.blink) {
       const n = sceneState().used.filter(u => u === sceneKey(actor, "blink")).length;
       return card("elite", r.icon, `${elite}: ${r.label} <b class="nlt-terror">${n}</b>`,
-        `<div class="nlt-btns"><button type="button" data-nl="blink"><i class="fa-solid fa-bolt"></i>Варп-Рывок${n ? " (тест W+10)" : " (бесплатно)"}</button></div>
+        `<div class="nlt-btns"><button type="button" data-nl="blink"><i class="fa-solid fa-bolt"></i>Варп-Рывок${n ? " (тест W+0)" : " (бесплатно)"}</button></div>
          ${eliteConsole(actor, eliteName)}
          <p class="nlt-hint">${esc(r.hint)}</p>`, help("talents"));
     }
@@ -114,16 +114,20 @@ function terrorCard(actor, f) {
   const st = sceneState(), light = LIGHT[st.light] || LIGHT.normal, once = f.once || {};
   const b = (act, icon, label, { off = false, tip = "" } = {}) => `<button type="button" data-nl="${act}" ${off ? "disabled" : ""} ${tip ? `data-tooltip="${esc(tip)}"` : ""}>${gi(icon)}${label}</button>`;
   const btn = [];
-  if (nlCulture(actor) || actor.items.some(i => i.type === "trait" && /^Вестник Ночи/.test(i.name))) {
-    btn.push(b("terror", "death-skull", "Создать ужас"));
-    btn.push(b("spend-terror", "drop", "Потратить Ужас", { off: st.terror < 1, tip: "1 Ужас: Fear (1) на атаку или переброс Intimidate" }));
+  const hasCulture = nlCulture(actor);
+  const isHerald = actor.items.some(i => i.type === "trait" && /^Вестник Ночи/.test(i.name));
+  if (hasCulture || isHerald) {
+    btn.push(b("terror", "death-skull", "Создать ужас", { tip: !hasCulture && isHerald ? "Вестник Ночи: Знак Ночи и Вокс-визг (+2 Успеха)" : "" }));
+    if (hasCulture) {
+      btn.push(b("spend-terror", "drop", "Потратить Ужас", { off: st.terror < 1, tip: "1 Ужас: Fear (1) на атаку или переброс Intimidate" }));
+    }
   }
   if (f.title) btn.push(b("title-call", "megaphone", "Назвать себя", { off: usedInScene(actor, "title"), tip: "Раз за сцену: враг, слышавший о вас, проходит тест Страха +0" }));
   if (hasTalent(actor, "Kill the Light")) btn.push(b("killlight", "light-bulb", "Убить свет", { off: st.light === "dark", tip: "BS+10 (фонарь) или Tech-Use+0 (щиток): сцена на шаг темнее" }));
   const lightSupp = actor.items.find(i => i.type === "gear" && /Глушитель Света/i.test(i.name));
   if (lightSupp) {
-    const usedN = st.used.filter(u => u === sceneKey(actor, "lightsupp")).length;
-    btn.push(b("lightsupp", "night-sky", `Глушитель Света (${Math.max(0, 2 - usedN)}/2)`, { off: usedN >= 2 || st.light === "dark", tip: "Гасит свет в зоне: сцена погружается во Тьму (2 заряда за сцену)" }));
+    const qty = Math.max(0, Number(lightSupp.system?.quantity ?? 1));
+    btn.push(b("lightsupp", "night-sky", `Глушитель Света (${qty} шт.)`, { off: qty < 1 || st.light === "dark", tip: "Граната (расходуется): гасит источники света в 10 м на 1d5 Раундов" }));
   }
   if (hasTalent(actor, "Harvest of Screams")) btn.push(b("harvest", "wheat", "Жатва Криков", { off: sceneState().used.includes(combatKey(actor, "harvest")), tip: "Убил врага, провалившего Страх/Шок: +1 Ужас, раз за Раунд" }));
   if (hasTalent(actor, "Flayed Trophies")) btn.push(b("raise", "mailed-fist", "Поднять трофей", { off: usedInScene(actor, "raise") || !f.trophies.length, tip: "Раз за сцену: враги в 10 м с Inf ниже — тест Страха (1)" }));
@@ -265,8 +269,13 @@ function wire(app, root, actor, NL) {
   on('[data-nl="terror"]', () => import("./widget.mjs").then(m => m.openCreateTerror(actor)));
   on('[data-nl="spend-terror"]', () => import("./widget.mjs").then(m => m.openSpendTerror(actor)));
   on('[data-nl="lightsupp"]', async () => {
-    await nightOp({ light: "dark", usedPush: sceneKey(actor, "lightsupp"), reason: `Глушитель Света (${actor.name})`, logAlways: true });
-    say(actor, "Глушитель Света", `${esc(actor.name)} активирует Глушитель Света: искусственные огни гаснут, сцена погружается во <b>Тьму</b>.`);
+    const lightSupp = actor.items.find(i => i.type === "gear" && /Глушитель Света/i.test(i.name));
+    const qty = Number(lightSupp?.system?.quantity ?? 0);
+    if (lightSupp && qty < 1) return ui.notifications.warn("Глушители Света закончились.");
+    if (lightSupp && qty > 0) await lightSupp.update({ "system.quantity": qty - 1 });
+    const dur = await new Roll("1d5").evaluate();
+    await nightOp({ light: "dark", usedPush: sceneKey(actor, "lightsupp"), reason: `Глушитель Света (${actor.name}): ${dur.total} раунд.`, logAlways: true });
+    ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [dur], content: nightCard("Глушитель Света", `${esc(actor.name)} бросает гранату «Глушитель Света»: все источники света в <b>10 м</b> гаснут на <b>${dur.total} Раунд(ов)</b> (осталось: ${Math.max(0, qty - 1)} шт.).`) });
   });
   on('[data-nl="title-call"]', async () => {
     await nightOp({ used: sceneKey(actor, "title") });
@@ -404,19 +413,26 @@ async function baptize(actor, viaSentence = "") {
   say(actor, "Кровавое Крещение", `${esc(actor.name)} больше не чужак: Коготь впервые называет его по-нострамски. <b>+1 Inf</b>, штраф к Charm и Command с сынами Нострамо снят.`);
 }
 
-/** Варп-Рывок Крылатого Ужаса: первый в сцене бесплатен, дальше W+10, Провал — 1 Порча. */
+/** Варп-Рывок Крылатого Ужаса (Revised): A.b×3 м, первый бесплатен, дальше W+0 (провал — +1 Порча и смещение 1d5 м). */
 async function warpBlink(actor) {
   const key = sceneKey(actor, "blink"), n = sceneState().used.filter(u => u === key).length;
   await nightOp({ usedPush: key });
-  const reach = (Number(actor.system?.characteristics?.ag?.bonus) || 0) * 5;
-  if (!n) return say(actor, "Варп-Рывок", `${esc(actor.name)} ныряет в Варп и выходит в пределах <b>${reach} м</b>. Следующая атака в этом Ходу по тому, кто его не видел, — по Застанутой Врасплох.`);
+  const reach = (Number(actor.system?.characteristics?.ag?.bonus) || 0) * 3;
+  if (!n) return say(actor, "Варп-Рывок", `${esc(actor.name)} Полудействием ныряет в тень и выходит в пределах <b>${reach} м</b> (без Свободных Атак). Если цель первой рукопашной атаки не замечала его до Рывка — <b>+20 и нельзя Избегать</b> (в 1-м Раунде — Врасплох).`);
   const { evalTest, testOpts } = await import("../helpers/test.mjs");
-  const target = (Number(actor.system?.characteristics?.wp?.total) || 0) + 10;
+  const target = Number(actor.system?.characteristics?.wp?.total) || 0;
   const roll = await new Roll("1d100").evaluate();
   const t = evalTest(roll.total, target, testOpts(actor, "wp"));
-  if (!t.success) await actor.update({ "system.corruption.value": (Number(actor.system.corruption?.value) || 0) + 1 });
-  ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll], content: nightCard(`Варп-Рывок №${n + 1}`,
-    `Выход в пределах <b>${reach} м</b>. W+10 → Предел <b>${target}</b>, бросок <b>${roll.total}</b>: ${t.success ? `<span class="ok">Варп отпустил</span>` : `<span class="bad">Варп взял своё — <b>+1 Порча</b></span>`}`) });
+  const rolls = [roll];
+  let scatter = "";
+  if (!t.success) {
+    await actor.update({ "system.corruption.value": (Number(actor.system.corruption?.value) || 0) + 1 });
+    const sc = await new Roll("1d5").evaluate();
+    rolls.push(sc);
+    scatter = ` и смещение на <b>${sc.total} м</b>`;
+  }
+  ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), rolls, content: nightCard(`Варп-Рывок №${n + 1}`,
+    `Выход в пределах <b>${reach} м</b>. W+0 → Предел <b>${target}</b>, бросок <b>${roll.total}</b>: ${t.success ? `<span class="ok">Варп отпустил</span>` : `<span class="bad">Варп взял своё — <b>+1 Порча</b>${scatter}</span>`}`) });
 }
 
 /** Убить Свет: BS+10 (фонарь) или Tech-Use+0 (щиток) → сцена на шаг темнее. */
@@ -527,11 +543,23 @@ async function necroStep(actor, NL, d) {
     const s = NL.necroStages[next];
     const infT = Number(actor.system?.characteristics?.inf?.total) || 0;
     const ok = await DialogV2().confirm({ window: { title: `Стадия ${next}: ${s.name}` }, classes: ["warhammer-dbc"],
-      content: `<p><b>Стоимость:</b> ${s.xp} xp.</p><p><b>Требования:</b> ${esc(s.req)}${s.inf && infT < s.inf ? ` <span class="nlw-warn">(у персонажа Inf ${infT})</span>` : ""}</p><p><b>Образец:</b> ${esc(s.sample)}</p><p><b>Даёт:</b> ${esc(s.gain)}</p><p class="nlw-hint">Черты Стадии (Machine, Unnatural, новые трейты) выдаются автоматически. Опыт спишите во вкладке РАЗВИТИЕ.</p>` });
+      content: `<p><b>Стоимость:</b> ${s.xp} xp.</p><p><b>Требования:</b> ${esc(s.req)}${s.inf && infT < s.inf ? ` <span class="nlw-warn">(у персонажа Inf ${infT})</span>` : ""}</p><p><b>Образец:</b> ${esc(s.sample)}</p><p><b>Даёт:</b> ${esc(s.gain)}</p><p><b>Пустая Оболочка (Изъян):</b> +1d5 Безумия${next === 3 || next === 5 ? ", −1 к максимуму Очков Бесчестия/Судьбы (минимум 1)" : ""}.</p><p class="nlw-hint">Черты Стадии (Machine, Unnatural, новые трейты) выдаются автоматически. Опыт спишите во вкладке РАЗВИТИЕ.</p>` });
     if (!ok) return;
     const add = (NL_NECRO_GRANTS[next] || []).filter(t => !actor.items.some(i => i.name === t.name))
       .map(({ folder, folderParent, ...data }) => ({ ...data, flags: { [SYS]: { nlNecro: next } } })); // eslint-disable-line no-unused-vars
     if (add.length) await actor.createEmbeddedDocuments("Item", add);
+    // Пустая Оболочка (Revised гл. VI): +1d5 Безумия на каждой Стадии; на Стадии 3 и 5 −1 макс. ОБ/ОС (мин. 1).
+    const insRoll = await new Roll("1d5").evaluate();
+    const upd = { "system.insanity.value": (Number(actor.system?.insanity?.value) || 0) + insRoll.total };
+    if (next === 3 || next === 5) {
+      const fMax = Number(actor.system?.fate?.max) || 1;
+      const newMax = Math.max(1, fMax - 1);
+      upd["system.fate.max"] = newMax;
+      if ((Number(actor.system?.fate?.value) || 0) > newMax) upd["system.fate.value"] = newMax;
+    }
+    await actor.update(upd);
+    ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [insRoll], content: nightCard(`Стадия ${next}: ${s.name}`,
+      `${esc(actor.name)} проходит Стадию ${next}. <b>Пустая Оболочка:</b> +${insRoll.total} Безумия${next === 3 || next === 5 ? ", максимум Очков Бесчестия/Судьбы −1 (минимум 1)" : ""}.`) });
   } else {
     const names = new Set((NL_NECRO_GRANTS[cur] || []).map(t => t.name));
     const gone = actor.items.filter(i => Number(i.getFlag(SYS, "nlNecro")) === cur || (names.has(i.name) && i.type === "trait" && !i.getFlag(SYS, "nlNecro")));

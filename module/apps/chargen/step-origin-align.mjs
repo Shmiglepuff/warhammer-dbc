@@ -144,9 +144,13 @@ export class CharGenOriginAlignMixin {
   }
 
   // ── Книга Трона, гл. II: Мировоззрение лоялиста и Происхождение ─────────
-  /** Происхождение даётся людям, абхуманам и Астартес-лоялистам (не Кустодиям, не VIII Легиону). */
+  /** Происхождение даётся людям, абхуманам и Астартес-лоялистам (не Кустодиям, не VIII Легиону; Полк Астра Милитарум замещает Происхождение, стр. 207, 213). */
+  _regimentSelected() {
+    return this._affilKind() === "regiment" && !!this.S.loyAffil;
+  }
   _loyalOriginAllowed() {
     const S = this.S;
+    if (this._regimentSelected()) return false;
     return S.align === "loyalist" && !this._noAlign() && S.raceKey !== "custodes" && !(S.raceKey === "astartes" && S.legion === "VIII");
   }
   _loyalOriginMods() {
@@ -161,7 +165,10 @@ export class CharGenOriginAlignMixin {
     const minds = Object.entries(MINDSETS).map(([k, m]) => `<a class="cg-mind ${S.loyMindset === k ? "on" : ""}" data-loy-mind="${k}">
         <b>${m.label}</b><p>${esc(m.text)}</p></a>`).join("");
     let origin = "";
-    if (this._loyalOriginAllowed()) {
+    if (this._regimentSelected()) {
+      origin = `<section class="cg-sec cg-loy-origin"><h4><i class="fa-solid fa-earth-europe"></i>Происхождение</h4>
+        <p class="cg-hint">Выбранный Полк Астра Милитарум («${esc(S.loyAffil)}») замещает шаг Происхождения (Книга Трона Revised, стр. 207, 213): их бонусы не складываются.</p></section>`;
+    } else if (this._loyalOriginAllowed()) {
       const cur = originByKey(S.loyOrigin), astartes = S.raceKey === "astartes";
       const cards = LOYALIST_ORIGINS.map(o => `<a class="cg-orig ${S.loyOrigin === o.name ? "on" : ""}" data-loy-origin="${esc(o.name)}" data-tooltip="${esc(`${o.feature}. ${o.text}`)}">
           <span class="d">${o.roll}</span><b>${esc(o.name)}</b><small>${astartes ? esc(o.feature) : esc(o.modsText)}</small></a>`).join("");

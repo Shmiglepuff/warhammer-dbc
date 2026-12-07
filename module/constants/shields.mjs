@@ -191,6 +191,14 @@ const _SHIELD_COMPENDIUM = [
     ratingMin: 1, ratingMax: 45, overloadThreshold: 5,
     isSpecialRating: false, weight: 0, availability: 5,
     description: "Психический барьер Зоантропа и Нейротропа, питаемый Разумом Улья: защищает от любых атак рейтингом 1–45."
+  },
+  {
+    key: "icon_of_the_just",
+    name: "Icon of the Just / Икона Правосудия",
+    shieldNature: "technological", shieldType: "dome",
+    ratingMin: 1, ratingMax: 50, overloadThreshold: 10,
+    isSpecialRating: false, weight: 0.5, availability: 4, book: "throne",
+    description: "Книга Трона Revised (стр. 180). Только для Серых Рыцарей и носителей True Faith. Работает как Rosarius (1–50/10, Технологичный, Купол). Отгоняющая аура 10 м: любой демон в 10 м, чей Inf ≤ W носителя, перед движением к носителю, Натиском или рукопашной атакой проходит тест W−10 (1/Раунд) или действие срывается с потерей ОД. Качество меняет перегрузку и эффективный W носителя: Poor −10, Good +5, Best +10."
   }
 ];
 

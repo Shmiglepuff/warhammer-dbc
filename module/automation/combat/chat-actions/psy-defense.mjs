@@ -114,14 +114,28 @@ export function buildEnhancedPsyOpposedData(actor, {
         mods.push({ key: "bastion", label: `Bastion of Iron Will (+${currentPR}×5)`, value: val });
       }
 
-      if (hasItemBySlugOrPattern(actor, { slug: "deny-the-witch", pattern: /\bDeny the Witch\b|Отринуть Ведьму/i, types: ["talent", "ability"] })) {
-        totalMod += 10;
-        mods.push({ key: "denyTheWitch", label: "Deny the Witch", value: 10 });
+      const hasHood = (actor.items || []).some(i =>
+        ["gear", "armor", "armorMod", "implant"].includes(i.type)
+        && /Psychic Hood|Психическ(?:ий|ого)\s+Капюшон|Пси-Капюшон/i.test(i.name || "")
+      );
+      if (hasItemBySlugOrPattern(actor, { slug: "deny-the-witch", pattern: /\bDeny the Witch\b|Отвергнуть Ведьму|Отринуть Ведьму/i, types: ["talent", "ability"] })) {
+        const wpB = Number(sys.characteristics?.wp?.bonus) || Math.floor((Number(sys.characteristics?.wp?.total) || 0) / 10);
+        if (!hasHood) {
+          notes.push(`Deny the Witch: действие Пси-Капюшон без Капюшона со штрафом −10 на дистанции ${wpB * 5} м (W.b×5 м).`);
+        } else {
+          notes.push("Deny the Witch: позволяет применять действие Пси-Капюшон без Капюшона (−10, W.b×5 м).");
+        }
       }
 
-      if (hasItemBySlugOrPattern(actor, { slug: "psychic-hood-training", pattern: /\bPsychic Hood Training\b|Обучение Пси-Капюшону|Тренировка Пси-Капюшона/i, types: ["talent", "ability"] })) {
-        totalMod += 10;
-        mods.push({ key: "psychicHoodTraining", label: "Psychic Hood Training", value: 10 });
+      if (hasItemBySlugOrPattern(actor, { slug: "psychic-hood-training", pattern: /\bPsychic Hood Training\b|Капюшон Либрариума|Обучение Пси-Капюшону|Тренировка Пси-Капюшона/i, types: ["talent", "ability"] })) {
+        const bPR = Number(sys.psyker?.rating) || 0;
+        if (hasHood) {
+          totalMod += 10;
+          mods.push({ key: "psychicHoodTraining", label: "Psychic Hood Training (кап +20)", value: 10 });
+          notes.push(`Psychic Hood Training: +10 к Пси-Капюшону (суммарный бонус капюшона/талантов не выше +20), дальность +${bPR * 5} м (+бPR×5 м).`);
+        } else {
+          notes.push("Psychic Hood Training: требует надетого Психического Капюшона (без него не работает).");
+        }
       }
 
       if (hasItemBySlugOrPattern(actor, { slug: "defiance", pattern: /\bDefiance\b|Неповиновение/i, types: ["talent", "ability"] })) {

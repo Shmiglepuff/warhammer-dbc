@@ -2,8 +2,9 @@
 // проверка требований и само Становление остаются в elite.mjs / elite-become.mjs.
 import { chargenIcon, hasChargenIcon } from "../../constants/chargen-iconography.mjs";
 import { eliteEmblemUrl } from "../../constants/elite-icons.mjs";
-import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
-import { eliteCharParts } from "./elite-become.mjs";
+import { APTITUDES, CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { charAptitudeSet, talentCostXP, virtueCatForItem } from "../../constants/advancement.mjs";
+import { eliteCharParts, talentReqRows } from "./elite-become.mjs";
 import { archetypeArtKey, artFrame } from "../../constants/archetype-art.mjs";
 import { ruGearString, ruTalentString, ruTraitEntry } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -36,14 +37,14 @@ const GOD_ICONS = {
 };
 const NAME_ICONS = [
   [/Паладин Серых/i, "greyKnight"], [/Благословлённый/i, "saintBlood"],
-  [/Караул Смерти/i, "deathwatch"], [/Виндикар/i, "vindicare"],
+  [/Караул[а]? Смерти/i, "deathwatch"], [/Виндикар/i, "vindicare"],
   [/Каллидус/i, "callidus"], [/Эверсор/i, "eversor"], [/Кулексус/i, "culexus"],
   [/Следопыт/i, "scope"], [/Атраментар|Контекар/i, "nlContekar"],
   [/Повелитель Когтя/i, "nightLords"], [/Крылатый Ужас/i, "nlRaptor"],
   [/Свежеватель/i, "nlFlayer"], [/Колдун Нострамо/i, "nlProphet"],
   [/Отряд Ужаса/i, "nlHunter"], [/Некрокузнец/i, "nlNecrosmith"],
   [/Инкуб/i, "incubus"], [/Терминатор/i, "cruxTerminatus"], [/Броненосец/i, "heavy"],
-  [/Рубикон/i, "primaris"], [/Тёмный Апостол/i, "darkApostle"],
+  [/Тёмный Апостол/i, "darkApostle"],
   [/Варп-Кузнец|Облитератор/i, "obliterator"], [/Мастер Казней/i, "axe"],
   [/Лорд-Дискордант/i, "haywire"], [/Ветеран Долгой Войны/i, "starChaos"],
   [/Проводник Кибермастифов/i, "cyberMastiff"], [/Загонщик/i, "cyberMastiff"],
@@ -148,6 +149,8 @@ export function indexEliteTalents(docs = [], folderMap = null) {
       name: doc.name,
       tier: doc.system?.tier,
       req: doc.system?.requirement,
+      god: doc.system?.god || "",
+      aptitudes: Array.isArray(doc.system?.aptitudes) ? doc.system.aptitudes : [],
       text: doc.system?.benefit || doc.system?.description || ""
     };
     const spec = norm(doc.system?.specialization);
@@ -168,7 +171,12 @@ export function indexEliteTalents(docs = [], folderMap = null) {
 
 export function eliteTalents(entry, docsOrIndex = [], ownedNames = new Set()) {
   const rows = [];
-  for (const raw of entry?.talents || []) rows.push({ name: raw[0], tier: raw[1], req: raw[2], text: raw[3] });
+  for (const raw of entry?.talents || []) {
+    rows.push({
+      name: raw[0], tier: raw[1], req: raw[2], text: raw[3],
+      god: raw[4] || "", aptitudes: Array.isArray(raw[5]) ? raw[5] : []
+    });
+  }
   const folders = [entry?.name, ...(TALENT_FOLDER_ALIAS[entry?.name] || [])].filter(Boolean);
   if (docsOrIndex && docsOrIndex._indexed) {
     const specHits = docsOrIndex.bySpec.get(norm(`Элитный архетип: ${entry?.name}`));
@@ -185,6 +193,7 @@ export function eliteTalents(entry, docsOrIndex = [], ownedNames = new Set()) {
       if (!specMatch && !folderSet.has(doc.folder?.name)) continue;
       rows.push({
         name: doc.name, tier: doc.system?.tier, req: doc.system?.requirement,
+        god: doc.system?.god || "", aptitudes: Array.isArray(doc.system?.aptitudes) ? doc.system.aptitudes : [],
         text: doc.system?.benefit || doc.system?.description || ""
       });
     }
@@ -225,13 +234,42 @@ const richText = value => esc(value).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</st
 const reqState = row => row.ok === true ? "ok" : row.ok === false ? "bad" : "gm";
 const reqLabel = row => row.ok === true ? "Есть" : row.ok === false ? "Нет" : "ГМ";
 
-function mechanicCard(raw, kind, index, owned = false) {
+function mechanicCard(raw, kind, index, owned = false, ctx = {}) {
   const [name, text] = kind === "trait" ? raw : [raw.name, raw.text];
   const req = kind === "talent" ? raw.req : "";
   const tier = kind === "talent" ? raw.tier : null;
+  const god = kind === "talent" ? (raw.god || "") : "";
+  const apts = kind === "talent" && Array.isArray(raw.aptitudes) ? raw.aptitudes.filter(Boolean) : [];
+  const aptLabels = apts.map(a => APTITUDES[a] || a);
+  let metaHtml = "";
+  let reqBlock = "";
+  if (kind === "talent") {
+    const chips = [];
+    if (god) chips.push(`<span class="ep-tal-tag is-god">${esc(god)}</span>`);
+    if (aptLabels.length) chips.push(`<span class="ep-tal-tag is-apt">${esc(aptLabels.join(", "))}</span>`);
+    else chips.push(`<span class="ep-tal-tag is-apt">Нейтральный (Общая)</span>`);
+    if (ctx.actor && tier) {
+      const charApts = ctx.charApts || charAptitudeSet(ctx.actor.system?.aptitudes);
+      const xp = talentCostXP(tier, apts, charApts, virtueCatForItem(ctx.actor, god));
+      chips.push(`<span class="ep-tal-tag is-xp">${xp} XP</span>`);
+    }
+    if (chips.length) metaHtml = `<span class="ep-tal-meta">${chips.join("")}</span>`;
+    if (req) {
+      const rows = ctx.actor ? talentReqRows({ requirement: req }, ctx.actor, ctx.reqOpts) : [];
+      if (rows.length) {
+        reqBlock = `<div class="ep-talent-req"><b>Требования</b><div class="ep-req-inline">${rows.map(r => {
+          const st = reqState(r);
+          const mark = r.ok === true ? "✓" : r.ok === false ? "✗" : "◆";
+          return `<span class="ep-req-pill ${st}">${mark} ${esc(r.text)}${r.have ? ` <em>(${esc(r.have)})</em>` : ""}</span>`;
+        }).join("")}</div></div>`;
+      } else {
+        reqBlock = `<div class="ep-talent-req"><b>Требования</b>${richText(req)}</div>`;
+      }
+    }
+  }
   return `<details class="ep-mechanic ${kind}"${kind === "trait" && index === 0 ? " open" : ""}>
-    <summary><span class="ep-mechanic-mark">${kind === "trait" ? "◆" : `T${esc(tier || "—")}`}</span><span class="ep-mechanic-title">${esc(displayName(name))}</span>${owned ? '<em class="ep-owned">Изучено</em>' : ""}<span class="ep-disclosure">+</span></summary>
-    <div class="ep-mechanic-body">${req ? `<div class="ep-talent-req"><b>Требования</b>${richText(req)}</div>` : ""}<div class="ep-rule-text">${richText(text || "Описание находится в библиотеке.")}</div></div>
+    <summary><span class="ep-mechanic-mark">${kind === "trait" ? "◆" : `T${esc(tier || "—")}`}</span><span class="ep-mechanic-title">${esc(displayName(name))}</span>${metaHtml}${owned ? '<em class="ep-owned">Изучено</em>' : ""}<span class="ep-disclosure">+</span></summary>
+    <div class="ep-mechanic-body">${reqBlock}<div class="ep-rule-text">${richText(text || "Описание находится в библиотеке.")}</div></div>
   </details>`;
 }
 
@@ -239,7 +277,7 @@ function section(title, count, body, cls = "") {
   return `<section class="ep-section ${cls}"><header class="ep-section-head"><h3>${esc(title)}</h3>${count != null ? `<span>${esc(count)}</span>` : ""}</header>${body}</section>`;
 }
 
-export function eliteDossier(record, talents = []) {
+export function eliteDossier(record, talents = [], actor = null, reqOpts = {}) {
   const { entry: e, reqRows = [], state } = record;
   const current = !!record.current;
   const bonuses = eliteCharParts(e.charBonus);
@@ -259,15 +297,19 @@ export function eliteDossier(record, talents = []) {
 
   const gifts = [];
   if (e.charBonus) gifts.push(`<div class="ep-gift ep-gift-wide"><b>Характеристики и ресурсы</b><div class="ep-bonus-chips">${bonuses.length ? bonuses.map(p => `<span>${esc(p.label)}</span>`).join("") : `<span>${richText(e.charBonus)}</span>`}</div></div>`);
+  if (e.freeSkills) gifts.push(`<div class="ep-gift ep-gift-wide"><b>Стартовые навыки</b><p>${richText(e.freeSkills)}</p></div>`);
   if (e.freeTalents) gifts.push(`<div class="ep-gift"><b>Стартовые таланты</b><p>${richText(ruTalentString(e.freeTalents))}</p></div>`);
   if (e.freeTraits) gifts.push(`<div class="ep-gift"><b>Стартовые трейты</b><p>${richText(localizeTraits(e.freeTraits))}</p></div>`);
-  if (e.gear) gifts.push(`<div class="ep-gift ep-gift-wide"><b>Снаряжение и имущество</b><p>${richText(ruGearString(e.gear))}</p><small>Выдача снаряжения подтверждается в окне Становления.</small></div>`);
+  if (e.freePowers) gifts.push(`<div class="ep-gift ep-gift-wide"><b>Стартовые силы</b><p>${richText(e.freePowers)}</p></div>`);
+  if (e.costOfPath) gifts.push(`<div class="ep-gift ep-gift-wide"><b>Цена пути / Ограничения</b><p>${richText(e.costOfPath)}</p></div>`);
+  if (e.gear) gifts.push(`<div class="ep-gift ep-gift-wide"><b>Снаряжение и имущество</b><p>${richText(ruGearString(e.gear))}</p><small>Выдаётся только при старте с архетипом; в кампании выдаётся фракцией при Становлении.</small></div>`);
 
   const traits = e.traits || [];
   const tiers = [...new Set(talents.map(t => Number(t.tier) || 0))].sort((a, b) => a - b);
+  const cardCtx = actor ? { actor, charApts: charAptitudeSet(actor.system?.aptitudes), reqOpts } : {};
   const development = talents.length ? `<div class="ep-development">${tiers.map(tier => {
     const rows = talents.filter(t => (Number(t.tier) || 0) === tier);
-    return `<div class="ep-tier"><div class="ep-tier-head"><span>${tier ? `Уровень ${tier}` : "Дополнительные таланты"}</span><b>${rows.length}</b></div>${rows.map((t, i) => mechanicCard(t, "talent", i, t.owned)).join("")}</div>`;
+    return `<div class="ep-tier"><div class="ep-tier-head"><span>${tier ? `Уровень ${tier}` : "Дополнительные таланты"}</span><b>${rows.length}</b></div>${rows.map((t, i) => mechanicCard(t, "talent", i, t.owned, cardCtx)).join("")}</div>`;
   }).join("")}</div>` : '<p class="ep-empty">Отдельный список дополнительных талантов для этого архетипа не задан.</p>';
 
   const story = [

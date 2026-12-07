@@ -174,17 +174,21 @@ function nightSector(actor) {
   if (!nightTabFor(actor)) return null;
   const st = sceneState(), light = LIGHT[st.light] || LIGHT.normal;
   const items = [];
-  if (nlCulture(actor) || actor.items.some(i => i.type === "trait" && /^Вестник Ночи/.test(i.name))) {
+  const hasCulture = nlCulture(actor);
+  const isHerald = actor.items.some(i => i.type === "trait" && /^Вестник Ночи/.test(i.name));
+  if (hasCulture || isHerald) {
     items.push({
       label: "Создать ужас", sub: `Ужас ${st.terror}/10`, gi: "death-skull",
-      tip: `Создать Ужас на сцене (сейчас ${st.terror}/10, ${light.label})`,
+      tip: hasCulture ? `Создать Ужас на сцене (сейчас ${st.terror}/10, ${light.label})` : "Вестник Ночи: Знак Ночи и Вокс-визг (+2 Успеха)",
       ...closeAfter(() => import("../nightlords/widget.mjs").then(m => m.openCreateTerror(actor)))
     });
-    items.push({
-      label: "Потратить Ужас", sub: st.terror ? "−1 Ужас" : "нет Ужаса", gi: "drop", off: st.terror < 1,
-      tip: "Потратить 1 Ужас: Fear (1) на атаку или переброс Intimidate",
-      ...closeAfter(() => import("../nightlords/widget.mjs").then(m => m.openSpendTerror(actor)))
-    });
+    if (hasCulture) {
+      items.push({
+        label: "Потратить Ужас", sub: st.terror ? "−1 Ужас" : "нет Ужаса", gi: "drop", off: st.terror < 1,
+        tip: "Потратить 1 Ужас: Fear (1) на атаку или переброс Intimidate",
+        ...closeAfter(() => import("../nightlords/widget.mjs").then(m => m.openSpendTerror(actor)))
+      });
+    }
   }
   const openSent = openSentences(actor).length;
   items.push({
@@ -201,14 +205,18 @@ function nightSector(actor) {
   }
   const vox = actor.items.find(i => /Вокс-визг|Vox[- ]?Shriek/i.test(i.name) && i.type !== "talent");
   if (vox || hasTalent(actor, "Vox Scream")) {
+    const voxLim = hasTalent(actor, "Vox Scream") ? 2 : 1;
+    const voxUsed = st.used.filter(u => u === `vox:${actor.id}`).length;
     items.push({
-      label: "Вокс-визг", sub: "20 м · Шок", gi: "radio-tower",
-      tip: "Враги в 20 м проходят тест Шока",
+      label: "Вокс-визг", sub: voxUsed >= voxLim ? "исчерпан" : `20 м · ${voxLim - voxUsed}/${voxLim}`, gi: "radio-tower", off: voxUsed >= voxLim,
+      tip: `Враги в 20 м проходят тест Шока${voxLim > 1 ? " −10 (при Ужасе 3+ глушит приказы по воксу)" : ""}`,
       ...closeAfter(async () => {
-        const { nightOp } = await import("../nightlords/core.mjs");
+        const { nightOp, sceneState: curSceneState } = await import("../nightlords/core.mjs");
         const { nightCard } = await import("../nightlords/boot.mjs");
         await nightOp({ usedPush: `vox:${actor.id}` });
-        ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: nightCard("Вокс-визг", `Вражеские персонажи в 20 м проходят <b>тест Шока${hasTalent(actor, "Vox Scream") ? " −10" : " +0"}</b>.`) });
+        const hasVS = hasTalent(actor, "Vox Scream");
+        ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: nightCard("Вокс-визг",
+          `Вражеские персонажи в 20 м проходят <b>тест Шока${hasVS ? " −10" : " +0"}</b>.${hasVS && curSceneState().terror >= 3 ? " Ужас 3+: до конца следующего Раунда вражеские офицеры не отдают приказов по воксу, Командное Присутствие — 10 м." : ""}`) });
       })
     });
   }

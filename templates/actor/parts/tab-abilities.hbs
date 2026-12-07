@@ -12,6 +12,7 @@
       <button type="button" data-leng="gain" data-tooltip="{{loyalEngine.gain}}"><i class="fa-solid fa-plus"></i></button>
       <button type="button" data-leng="reset" data-tooltip="{{loyalEngine.resetHint}}"><i class="fa-solid fa-rotate"></i> {{loyalEngine.resetLabel}}</button>
     </div>
+    {{#if loyalEngine.modes.length}}<div class="leng-modes">{{#each loyalEngine.modes as |m|}}<button type="button" class="leng-mode {{#if m.on}}on{{/if}}" data-leng-mode="{{m.i}}">{{m.label}}</button>{{/each}}</div>{{/if}}
     <div class="leng-spends">{{#each loyalEngine.spends as |s|}}<button type="button" class="leng-spend" data-leng-spend="{{s.i}}" {{#if s.dis}}disabled{{/if}} data-tooltip="{{s.text}}"><b>{{s.name}}</b><span>{{s.text}}</span></button>{{/each}}</div>
   </section>
   {{/if}}

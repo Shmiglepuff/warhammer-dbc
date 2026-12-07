@@ -17,10 +17,11 @@
       {{/if}}
     </div>
     <div class="fb-meters">
-      <span class="fb-meter {{#if hasTrueFaith}}ok{{else}}off{{/if}}" data-tooltip="{{#if hasTrueFaith}}Трейт True Faith есть: доступны Чудеса Веры{{else}}Без трейта True Faith Чудеса недоступны (глава VI: путь к Истинной Вере){{/if}}"><i class="wh-gi gi-dove"></i>Истинная Вера</span>
-      <span class="fb-meter {{#if faithNoFate}}off{{else}}ok{{/if}}" data-tooltip="Очки Судьбы: текущие / максимум.{{#if faithFateBonus}} Из максимума {{faithFateBonus}} — Очки Веры: их тратят только на Чудеса и защиты Истинной Веры.{{/if}}"><i class="wh-gi gi-sparkles"></i>Судьба <b>{{system.fate.value}}/{{system.fate.max}}</b>{{#if faithFateBonus}}<em>в т.ч. Веры {{faithFateBonus}}</em>{{/if}}</span>
-      <span class="fb-meter {{#if faithCorBlocked}}off{{else}}ok{{/if}}" data-tooltip="При Порче выше 20 Чудеса молчат (Молчание Трона)"><i class="wh-gi gi-death-skull"></i>Порча <b>{{system.corruption.value}}</b>/20</span>
-      <label class="fb-meter fb-null {{#if inNullField}}off{{/if}}" data-tooltip="Персонаж стоит в нуль-поле: Чудеса творить нельзя, уже действующие не гаснут"><input type="checkbox" class="faith-null-cb" {{#if inNullField}}checked{{/if}}/><i class="wh-gi gi-cancel"></i>Нуль-поле</label>
+      <span class="fb-meter {{#if hasTrueFaith}}ok{{else}}off{{/if}}" data-tooltip="{{#if hasTrueFaith}}Трейт True Faith есть: отдельная шкала из 3 Очков Веры и доступ к трём Кругам Чудес{{else}}Без трейта True Faith Чудеса недоступны (глава VI: путь к Истинной Вере){{/if}}"><i class="wh-gi gi-dove"></i>Истинная Вера</span>
+      {{#if hasTrueFaith}}<span class="fb-meter {{#if faithPtsValue}}ok{{else}}off{{/if}}" data-tooltip="Очки Веры (отдельная шкала от Очков Судьбы): тратятся приоритетно на Чудеса и защиты True Faith (Щит Духа, Отвращение Скверны); не сжигаются, блокируются при Cor > 20 или в нуль-поле."><i class="wh-gi gi-sunbeams"></i>Вера <b>{{faithPtsValue}}/{{faithPtsMax}}</b></span>{{/if}}
+      <span class="fb-meter {{#if faithNoFate}}off{{else}}ok{{/if}}" data-tooltip="Очки Судьбы: текущие / максимум (используются для Чуда, когда Очки Веры исчерпаны)."><i class="wh-gi gi-sparkles"></i>Судьба <b>{{system.fate.value}}/{{system.fate.max}}</b></span>
+      <span class="fb-meter {{#if faithCorBlocked}}off{{else}}ok{{/if}}" data-tooltip="При Порче выше 20 Чудеса и Очки Веры заморожены (Молчание Трона)"><i class="wh-gi gi-death-skull"></i>Порча <b>{{system.corruption.value}}</b>/20</span>
+      <label class="fb-meter fb-null {{#if inNullField}}off{{/if}}" data-tooltip="Нуль-поле / аура Парии: Очки Судьбы, Очки Веры и активация Чудес запрещены; поддерживаемое Чудо немедленно гаснет (кроме Щита Веры)."><input type="checkbox" class="faith-null-cb" {{#if inNullField}}checked{{/if}}/><i class="wh-gi gi-cancel"></i>Нуль-поле</label>
     </div>
     <button type="button" class="fb-library faith-library-btn" data-tooltip="Библиотека Молитв и Чудес Веры: добавить на лист"><i class="fa-solid fa-plus"></i> Добавить</button>
   </header>
@@ -37,7 +38,7 @@
   <div class="fb-cols">
     <section class="fb-col">
       <header class="fb-col-head"><i class="wh-gi gi-prayer"></i><h3>Молитвы Воодушевления</h3><em>{{faithPrayers.length}}</em>
-        <span class="fb-col-rule" data-tooltip="Полное действие · Common Lore (Imperial Creed)+0 · цели: читающий и F.b+1 за 2 Успеха · длится 1+Успехи Раундов (до 5) · раз за сцену · одна поддерживаемая · общий бонус Молитв не больше +20">?</span></header>
+        <span class="fb-col-rule" data-tooltip="Полное действие · Common Lore (Imperial Creed) (F или W)+0 · цели: читающий и F.b+⌊Усп./2⌋ (до F.b×2) · длится 1+Успехи Раундов (до 5; с Почитанием Святых до 6) · раз за сцену · одна поддерживаемая · общий бонус Молитв не больше +20">?</span></header>
       {{#if faithPrayers.length}}
       <div class="fb-list">
         {{#each faithPrayers as |p|}}
@@ -64,7 +65,7 @@
 
     <section class="fb-col">
       <header class="fb-col-head"><i class="wh-gi gi-sunbeams"></i><h3>Чудеса Веры</h3><em>{{faithMiracles.length}}</em>
-        <span class="fb-col-rule" data-tooltip="Не психосила: без PR, манифестации и Феноменов. Нужны True Faith, Порча не выше 20, вне нуль-поля. Цена — 1 Очко Судьбы. Изучение — 500 xp">?</span></header>
+        <span class="fb-col-rule" data-tooltip="Не психосила: без PR, манифестации и Феноменов. Нужны True Faith, Cor ≤ 20, вне нуль-поля. Цена активации — 1 Очко Веры (приоритетно) или 1 Очко Судьбы; макс. 1 бесплатное/сцену, 1 поддерживаемое. Круги: I — 300 xp, II — 500 xp (Inf 30+ / 3000 xp), III — 750 xp (Inf 50+ / 6000 xp, 1/13ч); с Верой −100 xp.">?</span></header>
       {{#if faithMiracles.length}}
       <div class="fb-list">
         {{#each faithMiracles as |m|}}
@@ -84,7 +85,7 @@
         {{/each}}
       </div>
       {{else}}
-      <div class="fb-empty">{{#if hasTrueFaith}}Чудес пока нет. Каждое изучается за 500 xp — нажмите «Добавить».{{else}}Чудеса доступны только с трейтом True Faith (глава VI: Сестра Битвы, Проповедник, Кровь Святого, Пламенная Вера).{{/if}}</div>
+      <div class="fb-empty">{{#if hasTrueFaith}}Чудес пока нет. Изучение: I Круг — 300 xp, II — 500 xp, III — 750 xp (−100 xp с Верой). Нажмите «Добавить».{{else}}Чудеса доступны только с трейтом True Faith (глава VI: Сестра Битвы, Проповедник, Кровь Святого, Пламенная Вера).{{/if}}</div>
       {{/if}}
     </section>
   </div>

@@ -14,7 +14,7 @@ const SRC = "Liber Noctis";
 const ROOT = "Повелители Ночи";
 const ICON = "systems/warhammer-dbc/assets/item-icons";
 const FX0 = { charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [], armourAll: 0, fearRating: 0, sizeMod: 0, initMod: 0, speedMod: 0 };
-const num = (s) => Number(String(s ?? "").replace(",", ".").replace(/[^\d.\-]/g, "")) || 0;
+const num = (s) => Number(String(s ?? "").replace(/−/g, "-").replace(",", ".").replace(/[^\d.\-]/g, "")) || 0;
 const CH_KEY = { WS: "ws", BS: "bs", S: "s", T: "t", A: "ag", I: "int", P: "per", W: "wp", F: "fel" };
 
 // ── Таланты: Таланты Ужаса и Рока (гл. IV) ─────────────────────────────────
@@ -57,14 +57,18 @@ const stageTrait = (n, extra = {}) => {
   return trait(`Стадия ${n}: ${st.name}`, st.text, NECRO, { ...necroSrc, ...extra });
 };
 export const NL_NECRO_GRANTS = {
-  1: [stageTrait(1), machine(2),
-      trait("Regeneration / Регенерация", "Regeneration по трейту корбука с рейтингом I.b/2 (окр. ▼); со Стадии 3 — I.b/2 (окр. ▼) + 2. Работает независимо от Machine.", NECRO, necroSrc),
-      trait("Deadly Natural Weapons / Смертоносное Естественное Оружие", "Deadly Natural Weapons (T.b; руки и ноги) по трейту корбука — оружие из живого металла.", NECRO, necroSrc)],
-  2: [stageTrait(2, { effects: unnat("int", 2) }), machine(3)],
-  3: [stageTrait(3, { effects: unnat("t", 2) }), machine(4),
-      trait("From Beyond / Из-за Грани", "From Beyond по трейту корбука.", NECRO, necroSrc)],
-  4: [stageTrait(4, { effects: unnat("ag", 2) }), machine(5)],
-  5: [stageTrait(5, { effects: unnat("s", 2) }), machine(10),
+  1: [stageTrait(1), machine(1),
+      trait("Regeneration (1) / Регенерация (1)", "Regeneration (1) по трейту корбука — действует поверх Machine.", NECRO, necroSrc),
+      trait("Deadly Natural Weapons (3) / Смертоносное Естественное Оружие (3)", "Deadly Natural Weapons (3) (Кулаки или Когти, корбук стр. 108: 1d10+3, Pen 3, Reinforced).", NECRO, necroSrc)],
+  2: [stageTrait(2, { effects: unnat("int", 1) }), machine(2)],
+  3: [stageTrait(3, { effects: unnat("t", 1) }), machine(3),
+      trait("From Beyond / Из-за Грани", "From Beyond по трейту корбука.", NECRO, necroSrc),
+      trait("Regeneration (2) / Регенерация (2)", "Regeneration (2) по трейту корбука — действует поверх Machine.", NECRO, necroSrc),
+      trait("Deadly Natural Weapons (4) / Смертоносное Естественное Оружие (4)", "Deadly Natural Weapons (4) по трейту корбука.", NECRO, necroSrc)],
+  4: [stageTrait(4, { effects: unnat("ag", 1) }), machine(4)],
+  5: [stageTrait(5, { effects: unnat("s", 1) }), machine(6),
+      trait("Regeneration (3) / Регенерация (3)", "Regeneration (3) по трейту корбука — действует поверх Machine.", NECRO, necroSrc),
+      trait("Deadly Natural Weapons (5) / Смертоносное Естественное Оружие (5)", "Deadly Natural Weapons (5) по трейту корбука.", NECRO, necroSrc),
       trait("Undying / Неумирающий", "Undying по трейту корбука.", NECRO, necroSrc)]
 };
 /** Плоский список черт Стадий — для компендиума черт. */
@@ -76,7 +80,10 @@ export const NL_NECRO_FRAME = { ...trait("Фрейм Расхитителя Гр
 export const NL_NECRO_OBSOLETE = {
   traits: [
     "Фрейм Хранителя Гробниц", "Идеал Паттерна", "Идеал Энергии", "Идеал Сети",
-    "Идеал Энграммы", "Идеал Династии", "Пять Идеалов", "Протоколы Вмешательства"
+    "Идеал Энграммы", "Идеал Династии", "Пять Идеалов", "Протоколы Вмешательства",
+    "Симбиоз с Некродермисом", "Запечатанное Ядро",
+    "Machine (5) / Машина (5)", "Machine (10) / Машина (10)",
+    "Regeneration / Регенерация", "Deadly Natural Weapons / Смертоносное Естественное Оружие"
   ],
   talents: [
     "Command Hijack / Перехват Команд",
@@ -94,12 +101,21 @@ export const NL_NECRO_OBSOLETE = {
     "Tomb Relay / Гробничный Ретранслятор"
   ]
 };
-/** Повелитель Когтя v13: записи прежней версии — только из папки элитки (одноимённые черты других архетипов не трогаем). */
+/** Повелитель Когтя v13 + Liber Noctis Revised: устаревшие переименованные/слитые записи (строго по папкам элиток). */
 export const NL_CLAWLORD_OBSOLETE = {
   folder: "Повелитель Когтя",
   traits: ["Коготь", "Власть до первой слабости (изъян)"],
-  talents: ["No Fallen Left / Никого не оставить", "Night Tactics / Ночная Тактика", "Blooded Pack / Стая Крови", "Sentence the Rival / Приговор Сопернику", "Vox of the Hunt / Вокс Охоты"]
+  talents: ["No Fallen Left / Никого не оставить", "Night Tactics / Ночная Тактика", "Blooded Pack / Стая Крови", "Sentence the Rival / Приговор Сопернику", "Vox of the Hunt / Вокс Охоты", "Pincer / Клещи"]
 };
+export const NL_ELITES_OBSOLETE = [
+  NL_CLAWLORD_OBSOLETE,
+  { folder: "Атраментар", traits: ["Клятва Тени", "Ужас в Латах", "Список Обидчиков"], talents: ["Shadow Step / Шаг Тени"] },
+  { folder: "Крылатый Ужас", traits: ["Визг Крылатого", "Охота Сверху"], talents: ["Bleeding Eyes / Кровоточащие Глаза"] },
+  { folder: "Свежеватель", traits: ["Сборщик Геносемени", "Анатомия Боли", "Нож Апотекария", "Атлас Плоти"], talents: ["Skin Cloak / Плащ из Кожи", "Keep Them Breathing / Не дать умереть"] },
+  { folder: "Колдун Нострамо", traits: ["Чужой среди Братьев"], talents: ["Shadow Walk / Теневой Шаг", "Eye of the Storm / Око Бури"] },
+  { folder: "Контекар", traits: ["Выжженная Земля", "Летопись Пепла", "Кровь выше Крови"], talents: ["Scorched Earth / Выжженная Земля"] },
+  { folder: "Отряд Ужаса", traits: ["Отсроченная Казнь", "Кровавая Ладонь", "Испытательный Срок"], talents: ["Red Harvest / Кровавая Жатва"] }
+];
 
 // ── Таинства Криптеков → Техночудеса (⚙ = Данные, ⚡ = Энергия) ─────────────
 const ACT = { "Полное": "full", "Полудействие": "half", "Реакция": "reaction" };
@@ -139,7 +155,8 @@ const DTYPE = { R: "rending", E: "energy", I: "impact", X: "blast" };
 const PROP_KEY = {
   "Tearing": "tearing", "Felling": "felling", "Power Field": "powerField", "Precise": "precise", "Imprecise": "imprecise",
   "Crippling": "crippling", "Flexible": "flexible", "Snare": "snare", "Concussive": "concussive", "Proven": "proven",
-  "Razor Sharp": "razorSharp", "[Legion]": "legion", "Legion": "legion", "Accurate": "accurate", "Reliable": "reliable"
+  "Razor Sharp": "razorSharp", "[Legion]": "legion", "Legion": "legion", "Accurate": "accurate", "Reliable": "reliable",
+  "Extreme": "extreme", "Warp Weapon": "warpWeapon"
 };
 export function parseWeaponProps(str) {
   const out = [];
@@ -224,7 +241,8 @@ const _NL_GEAR = [
   ...NL.arsenal.armour.filter(a => !ARMOR_MODS[a.name]).map(a => gearItem(a.name, `${a.kind}. ${a.effect}`, num(a.r), num(a.wt), "Броня и шлемы", { worn: a.kind })),
   ...NL.arsenal.gear.map(g => gearItem(g.name, g.effect, num(g.r), 1, "Снаряжение", {
     cat: /Ранец/.test(g.name) ? "mobility" : "misc",
-    reminder: /Визгун|Глушитель/.test(g.name) ? "Использование — кнопкой на вкладке НОЧЬ (считает заряды за сцену)." : "" })),
+    reminder: /Визгун/.test(g.name) ? "Использование — кнопкой на вкладке НОЧЬ (считает заряды за сцену)."
+      : /Глушитель/.test(g.name) ? "Граната: бросок с вкладки НОЧЬ гасит источники света в 10 м на 1d5 Раундов (расходует 1 шт.)." : "" })),
   ...["Знамя Нострамо", "Обломок Короны Нокс"].map(n => gearItem(n, relic(n).text, relic(n).r, n === "Знамя Нострамо" ? 6 : 0.5, "Реликвии", { cat: "mystic" }))
 ];
 export const NL_GEAR = applyCatalogOverlay(_NL_GEAR, { pack: "gear", extra: [] });
@@ -319,7 +337,11 @@ const ASTARTES_BASE = [
   { inline: { name: "Gene-Seed / Геносемя", type: "trait", img: "icons/svg/item-bag.svg", system: { benefit: "Органы Астартес (корбук, стр. 485). Повелители Ночи: Оккулоб и Меланохром.", source: "раса", hasRating: false, rating: 0, effects: { ...FX0 } } } }
 ];
 export const NL_BESTIARY = NL.heroes.map(h => {
-  const ap = num(String(h.line["Броня"] || "").split(/[\s(]/)[0]);
+  const armorStr = String(h.line["Броня"] || "");
+  const ap = num(armorStr.split(/[\s(]/)[0]);
+  const natArmorMatch = armorStr.match(/Natural Armour\s*\((\d+)\)/i);
+  const psyMatch = String(h.line["Трейты"] || "").match(/Psyker\s*\([^)]*PR\s*(\d+)\)/i);
+  const psyPr = psyMatch ? Number(psyMatch[1]) || 0 : 0;
   const skills = {};
   for (const s of String(h.line["Навыки"] || "").split(/,\s*(?![^(]*\))/)) {
     const m = s.trim().match(/^([A-Za-z-]+)(?:\s*\([^)]*\))?\s*\+?(\d+)?$/);
@@ -336,11 +358,14 @@ export const NL_BESTIARY = NL.heroes.map(h => {
     img: `systems/warhammer-dbc/assets/nightlords/${h.img}`,
     system: { race: astartes ? "astartes" : "human", alignment: /Октавия|Вариэль/.test(h.name) ? "renegade" : "heretic", size: 0,
       geneSeed: { origin: "", legion: astartes && !/Вариэль/.test(h.name) ? "VIII" : "", chapter: "" },
+      ...(psyPr ? { isPsyker: true, psyker: { class: "unbound", rating: psyPr, currentRating: psyPr, sustain: 0 } } : {}),
       characteristics: chars, wounds: { value: num(h.wounds), max: num(h.wounds), critical: 0, firstAidUsed: false },
       fate: { value: 3, max: 3 }, skills, notes, eliteArchetype: "" },
     kit: [
       ...(astartes ? ASTARTES_BASE.filter(t => !(/Size/.test(t.inline.name) && /Size \(/.test(h.line["Трейты"] || ""))) : []),
       ...heroTraits(h.line["Трейты"]),
+      ...(natArmorMatch ? [{ inline: { name: `Natural Armour (${natArmorMatch[1]}) / Естественная Броня (${natArmorMatch[1]})`, type: "trait", img: "icons/svg/item-bag.svg",
+        system: { benefit: `Естественная броня ${natArmorMatch[1]} AP во всех зонах.`, source: SRC, hasRating: true, rating: Number(natArmorMatch[1]), effects: { ...FX0, armourAll: Number(natArmorMatch[1]) } } } }] : []),
       ...h.traits.map(([n, b]) => ({ inline: { name: n, type: "trait", img: "icons/svg/upgrade.svg", system: { benefit: b, source: `${SRC}, ${h.name}`, hasRating: false, rating: 0, effects: { ...FX0 } } } })),
       ...heroWeapons(h.line["Оружие"]),
       ...(/Октавия/.test(h.name) ? [

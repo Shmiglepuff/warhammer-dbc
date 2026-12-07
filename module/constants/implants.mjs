@@ -20,11 +20,12 @@ const IMPLANT_WEAPONS = {
   "Prehensile Dataspike / Цепкий Даташип": "Цепкий Даташип (имплант)"
 };
 
-const I = (name, category, effect, description = "", effects = {}) => {
+const I = (name, category, effect, description = "", effects = {}, book = "") => {
   const rm = String(description || "").match(/\bR\s*[: ]?\s*(-?\d+)/i);
   return {
     name, type: "implant", img: IMG,
     system: { category, quality: "common", availability: rm ? Number(rm[1]) : 0, installed: "", description, effect,
+      ...(book ? { book } : {}),
       // Боевой профиль импланта отдельным предметом в компендиуме оружия
       // (Когти-Лезвия, Звуковой Крикун и т.п.) — чтобы было чем бросать.
       linkedWeapon: IMPLANT_WEAPONS[name] || "",
@@ -164,7 +165,10 @@ export const PSYBERNETICS = [
     "R:3."),
   I("Psybernetic Amplifier / Псайбернетический Усилитель", "psybernetic",
     "Археотех мозговые импланты (расколки Эры Раздора): не-псайкер получает Trait Psyker (PR 1d5), случайную фундаментальную дисциплину и 1d5+2 психосилы этой дисциплины (бросок d5 на оба). Хаосит +1d5 Cor/манифест.",
-    "R:4.", { charBonusStat: "", charBonusValue: 0 })
+    "R:4.", { charBonusStat: "", charBonusValue: 0 }),
+  I("Psi-Booster / Пси-Усилитель", "psybernetic",
+    "Псибернетический имплант головы (Wt 1,5 кг; несовместим с Psychic Hood). Открывает Путь Силы «Эскалация»: Comm.Q +2 эPR дальности (макс. ×2, не Сам/Касание) ИЛИ +1 м/2 эPR (▲, макс. +6 м) Spray ИЛИ +1 м/3 эPR (▼, макс. +3 м) Blast ценой +15 ТОЛЬКО к Феноменам (без Прорывов; не снижается Psykana Collar). Poor.Q: +1 эPR / +1 м Spray / без Blast / +15 Фен. Good.Q: +3 эPR / +1 м/2 эPR (макс. +8 м) Spray / +1 м/2 эPR (▼, макс. +4 м) Blast / +20 Фен. Best.Q: +4 эPR / +1 м/эPR (макс. +10 м) Spray / +1 м/2 эPR (▲, макс. +5 м) Blast / +25 Фен.",
+    "R:4. Книга Трона Revised (гл. V, стр. 177).", {}, "throne")
 ];
 
 // ─────────────────────────── КИБЕРНЕТИКА ────────────────────────────────────

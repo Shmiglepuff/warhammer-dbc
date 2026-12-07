@@ -74,14 +74,14 @@ test("bookOf соблюдает приоритет system.book, источник
     "aeldari-branches"
   );
 
-  // 3. Кросс-пак изоляция по type::name: Teleport Homer (tool) → core, (talent) → throne;
+  // 3. Кросс-пак изоляция по type::name: Teleport Homer (tool) → core, Teleport Calibration (talent) → throne;
   //    Regeneration (psychicPower) → core, (trait) → noctis
   assert.equal(
     bookOf({ name: "Teleport Homer / Телепортационный Маяк", type: "tool", system: {} }, "tools", "", sets),
     "core"
   );
   assert.equal(
-    bookOf({ name: "Teleport Homer / Телепортационный Маяк", type: "talent", system: {} }, "talents", "", sets),
+    bookOf({ name: "Teleport Calibration / Калибровка Телепортариума", type: "talent", system: {} }, "talents", "", sets),
     "throne"
   );
   assert.equal(
@@ -89,7 +89,7 @@ test("bookOf соблюдает приоритет system.book, источник
     "core"
   );
   assert.equal(
-    bookOf({ name: "Regeneration / Регенерация", type: "trait", system: {} }, "traits", "", sets),
+    bookOf({ name: "Regeneration (1) / Регенерация (1)", type: "trait", system: {} }, "traits", "", sets),
     "noctis"
   );
 

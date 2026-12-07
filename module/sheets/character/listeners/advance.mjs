@@ -1,13 +1,26 @@
 // module/sheets/character/listeners/advance.mjs — слушатели листа персонажа (рефакторинг 2026-10-26)
 // Вызывается из activateListeners как bindAdvance.call(sheet, html) — `this` = лист.
-import { aptitudeCat, charAptitudeSet, charCostXP, resolveTalentAptitudes, skillCostXP, specialTalentCostXP, talentCostXP } from "../../../constants/advancement.mjs";
+import { aptitudeCat, charAptitudeSet, charCostXP, resolveTalentAptitudes, skillCostXP, specialTalentCostXP, talentCostXP, virtueCatForItem } from "../../../constants/advancement.mjs";
 import { forbiddenCor, friendlier, pathSkillStatus } from "../../../constants/aeldari-path-engine.mjs";
 import { APTITUDES } from "../../../constants/characteristics.mjs";
 import { cultureCat } from "../../../constants/legions.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../../constants/skills.mjs";
 import { psyRatingTalentCost } from "../../../helpers/toad-rules.mjs";
+import { affilEntry } from "../../../loyalists/throne.mjs";
 import { Dialog, cultFxOf, talentGroupOf } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
+
+function loyalAffilFriendly(actor, name) {
+  const raw = String(actor?.system?.loyalAffil || "");
+  if (!raw || !name) return false;
+  const idx = raw.indexOf(":");
+  if (idx < 0) return false;
+  const entry = affilEntry(raw.slice(0, idx), raw.slice(idx + 1));
+  if (!entry?.friendly) return false;
+  const low = String(name).toLowerCase();
+  return String(entry.friendly).split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
+    .some(tok => low.includes(tok) || tok.includes(low.split(" / ")[0].trim()));
+}
 
 export function bindAdvance(html) {
   // ── Редактирование характеристик ──────────────────────────────────────
@@ -27,7 +40,7 @@ export function bindAdvance(html) {
     const steps = CHAR_IMP_STEPS[improvement] ?? 0;
     const floor = CHAR_IMP_STEPS[grantedImp ?? this.actor.system.characteristics?.[charKey]?.grantedImp] ?? 0;
     let sum = 0;
-    for (let i = Math.max(floor, 0); i < steps; i++) sum += charCostXP(i, charKey, apts);
+    for (let i = Math.max(floor, 0); i < steps; i++) sum += charCostXP(i, charKey, apts, this.actor);
     return sum;
   };
   html.find(".char-improvement-select").change(ev => {
@@ -94,10 +107,12 @@ export function bindAdvance(html) {
         ? resolveTalentAptitudes(item.name, item.system.aptitudes || [], item.system.aptSource,
             { skills: SKILLS_DEF, groupSkills: GROUP_SKILLS_DEF })
         : (item.system.aptitudes || []);
+      const cultCat = cultureCat("talent", item.name, talentGroupOf(item.name), cultFxOf(this.actor))
+        || (loyalAffilFriendly(this.actor, item.name) ? "ally" : null)
+        || virtueCatForItem(this.actor, item.system.god || item.system.virtue);
       await item.update({
         "system.granted": false, "system.purchased": true,
-        "system.cost": psyRatingTalentCost(this.actor, item.name, true) ?? specialTalentCostXP(this.actor, item.name) ?? talentCostXP(item.system.tier, a, apts,
-          cultureCat("talent", item.name, talentGroupOf(item.name), cultFxOf(this.actor)))
+        "system.cost": psyRatingTalentCost(this.actor, item.name, true) ?? specialTalentCostXP(this.actor, item.name) ?? talentCostXP(item.system.tier, a, apts, cultCat)
       });
     } else {
       await item.update({ "system.granted": true, "system.purchased": false, "system.cost": 0 });
@@ -132,9 +147,15 @@ export function bindAdvance(html) {
     let sum = 0;
     // Имя навыка берём из его определения — в этой области видимости
     // отдельной переменной name нет.
-    const _cc = cultureCat("skill", def?.label || def?.name || "", "", cultFxOf(this.actor));
+    const skillName = def?.label || def?.name || "";
+    const _cc = cultureCat("skill", skillName, "", cultFxOf(this.actor))
+      || (loyalAffilFriendly(this.actor, skillName) ? "ally" : null);
+    // Пуританин (Книга Трона Revised, стр. 13): Forbidden Lore (Daemons, Warp, Heresy) всегда враждебны.
+    const specTxt = typeof id === "object" ? `${id?.group || ""} ${id?.specialty || ""} ${id?.skill || ""}` : String(id || "");
+    const puritanHostile = this.actor.system.alignment === "loyalist" && this.actor.system.loyalMindset === "puritan"
+      && /Forbidden Lore|Запретн/i.test(`${skillName} ${specTxt}`) && /Daemons|Warp|Heresy|Демон|Варп|Ерес/i.test(`${specTxt} ${skillName}`);
     // Дружественный навык текущего Пути Аэльдари — на ступень дружественнее (Книга Аэльдари).
-    let cat = _cc || (def?.alwaysFriendly ? "ally" : aptitudeCat(apts, itemApts));
+    let cat = puritanHostile ? "enemy" : (_cc || (def?.alwaysFriendly ? "ally" : aptitudeCat(apts, itemApts)));
     if (id && pathSkillStatus(this.actor.system, id).friendly) cat = friendlier(cat);
     for (let i = Math.max(floor, 0); i < steps; i++) sum += skillCostXP(i, itemApts, apts, cat);
     return sum;

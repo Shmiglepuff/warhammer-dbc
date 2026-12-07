@@ -143,18 +143,22 @@ function parseTest(str) {
   return [...String(str).matchAll(/([A-Z][A-Za-z-]+)\s*([+−-]\d+)/g)].filter(m => SKILL[m[1]])
     .map(m => ({ key: SKILL[m[1]], label: m[1], mod: Number(m[2].replace("−", "-")) }));
 }
-const cultureOf = (a) => nlCulture(a) || a?.items?.some(i => i.type === "trait" && /^Вестник Ночи/.test(i.name));
+const isHeraldOnly = (a) => !nlCulture(a) && !!a?.items?.some(i => i.type === "trait" && /^Вестник Ночи/.test(i.name));
+const HERALD_ACTIONS = /^(Знак Ночи|Вокс-визг)/i;
+const cultureOf = (a, actName = "") => nlCulture(a) || (isHeraldOnly(a) && (!actName || HERALD_ACTIONS.test(actName)));
 
 export async function openCreateTerror(actorArg = null) {
   const NL = await nlData();
   const st = sceneState();
   const actor = actorArg || myActor();
   if (!actor) return ui.notifications.warn("Выберите токен Повелителя Ночи (или назначьте персонажа игроку).");
+  const heraldOnly = isHeraldOnly(actor);
   const rows = NL.terror.actions.map((a, i) => {
     const viaTab = /^Приговор/.test(a.name);
-    const used = st.used.includes(a.name) || viaTab, opts = parseTest(a.test);
+    const blockedHerald = heraldOnly && !HERALD_ACTIONS.test(a.name);
+    const used = st.used.includes(a.name) || viaTab || blockedHerald, opts = parseTest(a.test);
     return `<label class="nlw-act ${used ? "used" : ""}"><input type="radio" name="nla" value="${i}" ${used ? "disabled" : ""}/>
-      <b>${esc(a.name)}</b><span>${esc(a.what)}</span><em>${opts.length ? esc(a.test) : "автоматически"} · <strong>+${a.terror}</strong>${viaTab ? " · через вкладку НОЧЬ → Приговоры" : used ? " · уже в этой сцене" : ""}</em></label>`;
+      <b>${esc(a.name)}</b><span>${esc(a.what)}</span><em>${opts.length ? esc(a.test) : "автоматически"} · <strong>+${a.terror}</strong>${blockedHerald ? " · только для Повелителей Ночи" : viaTab ? " · через вкладку НОЧЬ → Приговоры" : used ? " · уже в этой сцене" : ""}</em></label>`;
   }).join("");
   const sign = actor.items.some(i => i.type === "gear" && /Кровавый Знак/i.test(i.name));
   const content = `<div class="nlw-dlg">
@@ -181,22 +185,25 @@ export async function openCreateTerror(actorArg = null) {
   const roll = await new Roll("1d100").evaluate();
   const charKey = { intimidate: "wp", interrogate: "wp", techUse: "int", security: "int", stealth: "ag" }[pick.key];
   const t = evalTest(roll.total, target, testOpts(actor, charKey));
+  const hasCulture = cultureOf(actor, act.name);
   let gain = 0, deg = t.deg, lightNote = "";
   if (t.success) {
-    if (cultureOf(actor)) deg += 2;
+    if (hasCulture) deg += 2;
     gain = act.terror + Math.floor((deg - 1) / 2) + (deg >= 3 && hasTalent(actor, "Night Haunter's Mark") ? 1 : 0);
     const op = { terror: gain, used: act.name, reason: `${act.name} (${actor.name}): ${deg} Усп.` };
     // «Гасите свет» (гл. IV): успех также делает сцену на шаг темнее!
     if (/Гасите свет/i.test(act.name)) {
       const curL = sceneState().light, nextL = LIGHT_ORDER[Math.min(LIGHT_ORDER.length - 1, LIGHT_ORDER.indexOf(curL) + 1)];
-      if (nextL && nextL !== curL) { op.light = nextL; lightNote = `<br>Свет сцены: ${LIGHT[curL]?.label || curL} → <b>${LIGHT[nextL].label}</b>.`; }
+      if (nextL && nextL !== curL) { op.light = nextL; lightNote = `<br>Свет сцены: ${esc(LIGHT[curL]?.label || curL)} → <b>${esc(LIGHT[nextL].label)}</b>.`; }
     }
     await nightOp(op);
   }
+  const outcomeHtml = t.success
+    ? `<span class="ok">Успех: ${deg} Усп.${hasCulture ? " (с «Тактикой Террора»)" : ""} → <b>+${gain}</b> Ужаса</span>${lightNote}`
+    : `<span class="bad">Провал: ${t.deg} Пров. — жертвы ничего не заметили</span>`;
   ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
-    content: card(act, actor, `${pick.label} ${pick.mod >= 0 ? "+" : ""}${pick.mod}${res.mod ? ` ${res.mod > 0 ? "+" : ""}${res.mod}` : ""}${signMod ? " +10 (Кровавый Знак)" : ""} → Предел <b>${target}</b>, бросок <b>${roll.total}</b><br>
-      ${t.success ? `<span class="ok">Успех: ${deg} Усп.${cultureOf(actor) ? " (с «Тактикой Террора»)" : ""} → <b>+${gain}</b> Ужаса</span>${lightNote}` : `<span class="bad">Провал: ${t.deg} Пров. — жертвы ничего не заметили</span>`}`)
+    content: card(act, actor, `${esc(pick.label)} ${pick.mod >= 0 ? "+" : ""}${pick.mod}${res.mod ? ` ${res.mod > 0 ? "+" : ""}${res.mod}` : ""}${signMod ? " +10 (Кровавый Знак)" : ""} → Предел <b>${target}</b>, бросок <b>${roll.total}</b><br>${outcomeHtml}`)
   });
 }
 function card(act, actor, body) {
@@ -207,6 +214,7 @@ function card(act, actor, body) {
 export async function openSpendTerror(actorArg = null) {
   const NL = await nlData();
   const actor = actorArg || myActor();
+  if (actor && isHeraldOnly(actor)) return ui.notifications.warn("«Вестник Ночи» создаёт Ужас Знаком Ночи и Вокс-визгом, но тратить Ужас могут только Повелители Ночи.");
   const st = sceneState();
   if (!st.terror) return ui.notifications.warn("Ужас сцены равен 0 — тратить нечего.");
   const choice = await foundry.applications.api.DialogV2.wait({

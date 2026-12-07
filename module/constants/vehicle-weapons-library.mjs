@@ -112,6 +112,8 @@ function VW(folder, name, o) {
       quality:     "common",
       availability: o.r ?? 0,
       weight:      o.wt ?? 0,
+      ...(o.book ? { book: o.book } : {}),
+      ...(o.desc ? { description: o.desc } : {}),
       special:     notes.join(". "),
       weaponProps,
       attackBonus: 0, balance: 0,
@@ -237,6 +239,10 @@ const _VEHICLE_WEAPONS = [
   VW(AIR, "Quad-Gun / Квад-Пушка", { r:2, type:"solid", rng:150, rof:"S/2/–", dmg:"2d10+2 X(Fr)", pen:0, clip:"4/16", rld:"1", props:"Arcing, Blast (5), Devastating (2), Storm (2), Tearing", note:"Все в 5 м от шаблонов — тест Подавления −20 даже при успешном Избегании." }),
   VW(AIR, "Skyhammer Launcher / Ракетная Установка Небесный Молот", { r:2, type:"launcher", rng:500, rof:"S/3/6", dmg:"3d10+8 X", pen:6, clip:24, rld:"2", props:"Reliable" }),
   VW(AIR, "Stormstrike Missiles / Ракеты Штормовой Удар", { r:2, type:"launcher", rng:600, rof:"S/2/–", dmg:"3d10+8 X", pen:8, clip:2, rld:"–", props:"" }),
+  VW(AIR, "Mindstrike Missiles / Ракеты Удар Разума", { r:5, type:"launcher", rng:500, rof:"S/2/–", dmg:"2d10+6 X", pen:4, clip:6, rld:"–", wt:2, book:"throne",
+    props:"Blast (5), Devastating (1), Sanctified, Tearing",
+    desc:"Ракетный боеприпас техники и авиации Серых Рыцарей (Книга Трона Revised, стр. 179). Против Psyker или Daemonic дополнительно получает Concussive (1). Псайкер при ≥1 непоглощённом уроне проходит W−10 или вызывает Варп-Феномен (+10) и развеивает 1 поддерживаемую психосилу.",
+    note:"Против Psyker/Daemonic: Concussive (1); псайкер при ≥1 непогл. уроне W−10 или Феномен (+10) и развеивание 1 силы." }),
   VW(AIR, "Typhoon Launcher / Ракетная Установка Тайфун", { r:3, type:"launcher", rng:300, rof:"S/2/–", dmg:"", pen:0, clip:12, rld:"4", props:"Imprecise, Twin-Linked", note:"Использует ракеты — профиль по типу ракеты." }),
 
   // ═══════════════ АРТИЛЛЕРИЯ ═══════════════

@@ -151,24 +151,28 @@ export async function endOfTurn(actor) {
 
   // Подавление (стр. 36)
   if (c.pinned) {
-    // Книга Трона, гл. I: Мученичество союзника (+10) и активная Молитва (+10) против Подавления.
+    // Книга Трона Revised (гл. I, VI, стр. 190–191): Мученичество (+10); Псалом Непоколебимых (+20),
+    // Только Смерть Освобождает от Долга (+10); бонус Молитвы к Морали/Подавлению НЕ складывается с Укреплением Морали (берётся лучший).
     const martyr = await import("../loyalists/fate.mjs").then(m => m.martyrBonus(actor)).catch(() => 0);
-    const prBonus = (ap?.id && Number(ap.rounds) > 0) ? 10 : 0;
+    const apName = (ap?.id && Number(ap.rounds) > 0) ? String(actor.items?.get(ap.id)?.name || "") : "";
+    const prBonus = /Псалом Непоколебимых/i.test(apName) ? 20
+      : (/Только Смерть Освобождает|Гимн Крестового/i.test(apName) ? 10 : 0);
     // Командование (стр. 51–52): Укрепление Морали, Блистательное Присутствие, W Командира (#3), В Самое Пекло.
     const cmdM = getCommandModifiers(actor, { kind: "morale" });
     const myW = actor.system.characteristics?.wp?.total ?? 0;
     const cmdWDelta = (cmdM.presence.willpower && cmdM.presence.commanderW > myW) ? (cmdM.presence.commanderW - myW) : 0;
-    const cmdBonus = cmdM.moraleBonus + cmdWDelta;
+    const bestMorale = Math.max(prBonus, cmdM.moraleBonus);
+    const cmdBonus = bestMorale + cmdWDelta;
     if (cmdM.moraleAutoPass) {
       await actor.update({ "system.conditions.pinned": false });
       lines.push(`📌 Подавление: <span class="roll-success">авто-успех (В Самое Пекло) — Подавление снято</span>.`);
     } else {
-      const t = await quickTest(actor, "wp", martyr + prBonus + cmdBonus); rolls.push(t.roll);
+      const t = await quickTest(actor, "wp", martyr + cmdBonus); rolls.push(t.roll);
       if (t.success) {
         await actor.update({ "system.conditions.pinned": false });
-        lines.push(`📌 Подавление: тест W (${t.thr}${cmdBonus ? `, Команд. +${cmdBonus}` : ""}) — ${t.roll.total}, <span class="roll-success">преодолено</span>.`);
+        lines.push(`📌 Подавление: тест W (${t.thr}${bestMorale ? `, Молитва/Команд. +${bestMorale}` : ""}) — ${t.roll.total}, <span class="roll-success">преодолено</span>.`);
       } else {
-        lines.push(`📌 Подавление: тест W (${t.thr}${cmdBonus ? `, Команд. +${cmdBonus}` : ""}) — ${t.roll.total}, провал.${cmdM.moraleReroll ? " (Есть переброс Морали от Командования!)" : ""} Если по нему и соратникам в 10 м с прошлого Хода не стреляли, ГМ может пересчитать с +30 (порог ${t.thr + 30}).`);
+        lines.push(`📌 Подавление: тест W (${t.thr}${bestMorale ? `, Молитва/Команд. +${bestMorale}` : ""}) — ${t.roll.total}, провал.${cmdM.moraleReroll ? " (Есть переброс Морали от Командования!)" : ""} Если по нему и соратникам в 10 м с прошлого Хода не стреляли, ГМ может пересчитать с +30 (порог ${t.thr + 30}).`);
       }
     }
   }

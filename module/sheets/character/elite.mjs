@@ -8,7 +8,7 @@ import { actorEliteList, calcEliteXpCost } from "../../helpers/elites.mjs";
 
 // Элитные архетипы грузятся лениво — только при открытии пикера.
 const lazyElite = () => import("../../constants/elite-archetypes.mjs");
-const ELITE_TALENT_INDEX_FIELDS = ["folder", "system.specialization", "system.tier", "system.requirement", "system.benefit", "system.description"];
+const ELITE_TALENT_INDEX_FIELDS = ["folder", "system.specialization", "system.tier", "system.requirement", "system.benefit", "system.description", "system.aptitudes", "system.god"];
 const _talentLookupCache = new WeakMap();
 const _searchCache = new WeakMap();
 
@@ -32,9 +32,15 @@ export class EliteMixin {
   /** Какие расы из листа подходят под метку расы элитного архетипа. */
   _eliteRaceMatch(entry) {
     const r = String(entry.race || "Любая");
-    if (/люб/i.test(r)) return true;
     const race = this.actor.system.race || "";
     const sub  = this.actor.system.subrace || "";
+    const arch = String(this.actor.system.archetype || "");
+    if (/люб(?:ая)?(?:\s+имперск)?/i.test(r)) {
+      if (/имперск/i.test(r)) {
+        return ["human", "astartes", "custodes", "ogryn", "ratling", "navigator", "squat"].includes(race) || this.actor.system.alignment === "loyalist";
+      }
+      return true;
+    }
     const MAP = {
       "Космодесантник": ["astartes"],
       "Астартес":       ["astartes"],
@@ -42,7 +48,7 @@ export class EliteMixin {
       "Огрин":          ["ogryn"],
       "Ратлинг":        ["ratling"],
       "Скват":          ["squat"],
-      "Человек":        ["human", "ogryn", "ratling", "navigator", "squat"],
+      "Человек":        ["human"],
       // Метка «Друкхари» покрывает и субрасы — так сказано в книге.
       "Друкхари":       ["drukhari", "truebornDrukhari", "mandrake", "wrack"],
       "Друкхари Истиннорожденный": ["truebornDrukhari"],
@@ -56,10 +62,14 @@ export class EliteMixin {
       "Экзодит":        ["exodite"],
       "Арлекин":        ["harlequin"]
     };
-    // Метка может перечислять несколько рас через запятую.
-    return r.split(/[,/]/).some(part => {
+    // Метка может перечислять несколько рас через запятую, слэш или «или».
+    return r.split(/[,/]|\s+или\s+/i).some(part => {
       const label = part.trim();
+      if (!label) return false;
       if (/Пария/i.test(label)) return sub === "pariah";
+      if (/Скват-Техножрец/i.test(label)) return (race === "squat" || sub === "squat") && /техножрец|tech-?priest|магос/i.test(arch);
+      if (/Ратлинг-Адепт/i.test(label)) return (race === "ratling" || sub === "ratling") && /адепт|adept|писец/i.test(arch);
+      if (/иная имперская/i.test(label)) return ["human", "astartes", "custodes", "ogryn", "ratling", "navigator", "squat"].includes(race);
       const keys = MAP[label] || MAP[Object.keys(MAP).find(k => label.startsWith(k + " ("))];
       if (!keys) return false;
       return keys.includes(race) || keys.includes(sub);
@@ -134,7 +144,12 @@ export class EliteMixin {
           activeRecord = record;
           markSelected(record.index);
           const talents = eliteTalents(record.entry, talentLookup || [], ownedNames);
-          dossierEl.innerHTML = eliteDossier({ ...record, current: ownedSet.has(record.entry.name) }, talents);
+          dossierEl.innerHTML = eliteDossier(
+            { ...record, current: ownedSet.has(record.entry.name) },
+            talents,
+            this.actor,
+            { talentNames, ownedTalents: ownedNames, actorElites: ownedList.map(n => n.toLowerCase()) }
+          );
         };
 
         // Рендерим в DOM только отфильтрованные карточки (по умолчанию ~25–45 вместо 152) —

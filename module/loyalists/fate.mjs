@@ -19,29 +19,29 @@ const post = (actor, title, lines, rolls = []) => ChatMessage.create(applyChatMo
   sound: rolls.length ? CONFIG.sounds.dice : undefined
 }, chatMode()));
 
-/** Знамения Добродетелей (гл. I). У Веры Знамения нет — её дар Чудеса. */
+/** Знамения Добродетелей (Книга Трона Revised, гл. I, стр. 7). У Веры Знамения нет — её дар Чудеса. */
 export const OMENS = {
-  valour:     { name: "Знамение Доблести", un: [["s", 2]], talents: [["Resistance", "Fear"]],
-    text: "Unnatural S (+2), Талант Resistance (Fear). Может впадать в Ярость (Праведный Гнев) свободным действием и выходить из неё тестом W+10." },
-  insight:    { name: "Знамение Прозрения", un: [["wp", 2], ["per", 2]], talents: [],
-    text: "Unnatural W (+2) и Unnatural P (+2). Тесты Deceive против него получают −20." },
-  fortitude:  { name: "Знамение Стойкости", un: [["t", 2]], talents: [["True Grit"]],
-    text: "Unnatural T (+2), Талант True Grit. Иммунитет к обычным (не варповым) болезням." },
-  perfection: { name: "Знамение Чистоты", un: [["ag", 2]], alt: [["fel", 2]], talents: [["Heightened Senses", "Sight, Hearing"]],
-    text: "Unnatural A (+2) или Unnatural F (+2) — по решению ГМа, Талант Heightened Senses (Sight, Hearing). Иммунитет к пыткам." }
+  valour:     { name: "Знамение Доблести", un: [["s", 2]], talents: [["Frenzy", ""], ["Resistance", "Psychic Powers"]],
+    text: "Unnatural S (+2), Таланты Frenzy и Resistance (Psychic Powers). Может впадать в Ярость за свободное действие, не получает штрафов от трудного ландшафта из тел/крови/обломков боя и получает +10 к тестам на выход из Ярости только после завершения боя (в бою — W+0)." },
+  insight:    { name: "Знамение Прозрения", un: [["wp", 2]], talents: [["Paranoia", ""], ["Infused Knowledge", ""]], psyAltTalent: ["Warp Sense", ""],
+    text: "Unnatural W (+2), Таланты Paranoia и Infused Knowledge (или Warp Sense для псайкера). Встречные тесты Scrutiny и Psyniscience получают Преимущество; тесты Deceive против носителя получают −10." },
+  fortitude:  { name: "Знамение Стойкости", un: [["t", 2]], talents: [["True Grit", ""], ["Die Hard", ""]],
+    text: "Unnatural T (+2), Таланты True Grit и Die Hard. Иммунитет к обычным (не варповым) болезням и +20 к тестам против варп-болезней, ядов и Усталости. Пока Раны выше −5, игнорирует Оглушение и Кровотечение, а порог потери сознания от Усталости увеличен на +T.b." },
+  perfection: { name: "Знамение Чистоты", un: [["ag", 2]], alt: [["fel", 2]], talents: [["Heightened Senses", "Sight, Hearing"], ["Resistance", "Poisons"]],
+    text: "Unnatural A (+2) или Unnatural F (+2) — по решению ГМа, Таланты Heightened Senses (Sight, Hearing) и Resistance (Poisons). Иммунитет к пыткам (без вынужденных признаний и урона W; физический урон в Раны сохраняется) и +20 против Индоктринации и контроля разума." }
 };
 
-// ── Смерть и спасение ────────────────────────────────────────────────────
-async function salvation(actor, { label, infDie, infBase: add, insDie }) {
-  if ((Number(actor.system.sainthood) || 0) >= 3)
-    return ui.notifications.warn("Живой Святой не использует Чудесное Спасение и Божественную Защиту — он Неугасим (гл. VII).");
+// ── Смерть и спасение (стр. 10–11, 198) ──────────────────────────────────
+async function salvation(actor, { label, infDie, infBase: add, insDie, blockSaint = false }) {
+  if (blockSaint && (Number(actor.system.sainthood) || 0) >= 3)
+    return ui.notifications.warn("Живой Святой не использует Божественную Защиту — он Неугасим (гл. VII), но может применить Чудесное Спасение.");
   const saintBlood = actor.system.subrace === "saintBlood"
     || actor.items.some(i => i.type === "trait" && /Saint Blood|Кровь Святого/i.test(i.name));
   const ok = await DialogV2().confirm({
     window: { title: label, icon: "fa-solid fa-dove" }, classes: ["warhammer-dbc"], rejectClose: false,
     content: `<p><b>${esc(actor.name)}</b> должен умереть. ${label}: навсегда −(${infDie}+${add}) Влияния и +${insDie} Безумия (вместо Порчи). Эффект, вызвавший смерть, игнорируется.</p>
       ${saintBlood ? "<p><b>Кровь Святого:</b> кубики потерянного Влияния и Безумия бросаются дважды, выбирается меньшее значение.</p>" : ""}
-      <p>Если Влияние опустится до 0 — спасение не сработает.</p>`
+      <p>Если Влияние опустится до 0 — спасение не сработает. Если Безумие достигнет 100 — немедленный Слом (при этом «Последний бой» не даёт Мученичества).</p>`
   });
   if (!ok) return;
   let ri = await new Roll(`${infDie}+${add}`).evaluate(), rs = await new Roll(insDie).evaluate();
@@ -57,21 +57,56 @@ async function salvation(actor, { label, infDie, infBase: add, insDie }) {
   }
   const before = infBase(actor), after = Math.max(0, before - ri.total);
   const ins = (Number(actor.system.insanity?.value) || 0) + rs.total;
-  await actor.update({ "system.characteristics.inf.base": after, "system.insanity.value": ins });
+  await actor.update({ "system.characteristics.inf.base": after, "system.insanity.value": ins }, { whSalvationIns: true });
   const failed = after <= 0;
   await post(actor, `${failed ? gi("skull-crossed-bones") : gi("sparkles")} ${label} — ${esc(actor.name)}`, [
     `Влияние навсегда: <b>−${ri.total}</b> (${before} → ${after}). Безумие: <b>+${rs.total}</b> (всего ${ins}).`,
     sbNote,
+    ins >= 100 ? "<b>Безумие достигло 100 (Слом)!</b> «Последний бой» при Сломe от спасения НЕ активирует Мученичество." : "",
     failed ? "<b>Влияние иссякло — чуда не случилось.</b> Персонаж умирает, а Империум забывает его имя."
       : "Эффект, вызвавший смерть, проигнорирован. О спасённом начинают шептаться."
   ].filter(Boolean), rolls);
 }
-export const miraculousEscape = (actor) => salvation(actor, { label: "Чудесное Спасение", infDie: "1d10", infBase: 10, insDie: "1d10" });
-export const divineProtection = (actor) => salvation(actor, { label: "Божественная Защита", infDie: "1d5", infBase: 5, insDie: "1d5" });
+export const miraculousEscape = (actor) => salvation(actor, { label: "Чудесное Спасение", infDie: "1d10", infBase: 10, insDie: "1d10", blockSaint: false });
+export const divineProtection = (actor) => salvation(actor, { label: "Божественная Защита", infDie: "1d5", infBase: 5, insDie: "1d5", blockSaint: true });
 
-/** Мученичество: павший принимает смерть ради долга — союзники на сцене черпают в этом силу. */
+/** Сжигание Очка Судьбы (стр. 9): −(1d5+5) Влияния навсегда или −1 макс. Судьбы с согласия ГМа. Очки Веры не сжигаются. */
+export async function burnFate(actor) {
+  if (actor.system.conditions?.nullField) return ui.notifications.warn("В нуль-поле или ауре Парии нельзя тратить и сжигать Очки Судьбы.");
+  const mode = await DialogV2().wait({
+    window: { title: "Сжигание Очка Судьбы", icon: "fa-solid fa-fire" }, classes: ["warhammer-dbc"], rejectClose: false,
+    content: `<p><b>${esc(actor.name)}</b> сжигает Очко Судьбы ради особого правила (Очки Веры сжигать нельзя). Выберите цену (Книга Трона Revised, стр. 9):</p>`,
+    buttons: [
+      { action: "inf", label: "−(1d5+5) Влияния навсегда", default: true },
+      { action: "max", label: "−1 макс. Очков Судьбы (с согласия ГМа)" }
+    ]
+  });
+  if (!mode) return;
+  if (mode === "inf") {
+    const r = await new Roll("1d5+5").evaluate();
+    const before = infBase(actor), after = Math.max(0, before - r.total);
+    await actor.update({ "system.characteristics.inf.base": after });
+    const failed = after <= 0;
+    await post(actor, `${gi("flame")} Сжигание Очка Судьбы — ${esc(actor.name)}`, [
+      `Влияние навсегда: <b>−${r.total}</b> (${before} → ${after}).`,
+      failed ? "<b>Влияние упало до 0 — эффект сжигания не срабатывает!</b>" : "Эффект сжигания Очка Судьбы вступил в силу."
+    ], [r]);
+  } else {
+    const curMax = Number(actor._source?.system?.fate?.max ?? actor.system.fate?.max) || 0;
+    const curVal = Number(actor.system.fate?.value) || 0;
+    await actor.update({ "system.fate.max": Math.max(0, curMax - 1), "system.fate.value": Math.max(0, curVal - 1) });
+    await post(actor, `${gi("flame")} Сжигание Очка Судьбы — ${esc(actor.name)}`, [
+      "С согласия ГМа максимум Очков Судьбы уменьшен на 1 навсегда."
+    ]);
+  }
+}
+
+/** Мученичество (стр. 11): требует Inf 10+ и отказа от всех способов выжить; союзники восстанавливают 1d5 Очков Судьбы (не более 1/сцену). */
 export async function martyrdom(actor) {
+  const infTotal = Number(actor.system.characteristics?.inf?.total ?? actor.system.characteristics?.inf?.base) || 0;
+  if (infTotal < 10) return ui.notifications.warn(`Мученичество требует Влияния не ниже 10 (сейчас ${infTotal}).`);
   const scene = canvas?.scene ?? game.scenes?.viewed;
+  const sceneId = scene?.id || "no-scene";
   const allies = [];
   for (const t of scene?.tokens ?? []) {
     const a = t.actor;
@@ -79,24 +114,37 @@ export async function martyrdom(actor) {
     if (t.disposition !== CONST.TOKEN_DISPOSITIONS.FRIENDLY && !a.hasPlayerOwner) continue;
     if (!allies.includes(a)) allies.push(a);
   }
+  const eligible = allies.filter(a => a.getFlag?.(SYS, "martyrScene") !== sceneId);
   const martyrGift = actor.items.some(i => i.type === "talent" && /Martyr'?s Gift|Дар Мученика/i.test(i.name));
   const ok = await DialogV2().confirm({
     window: { title: "Мученичество", icon: "fa-solid fa-dove" }, classes: ["warhammer-dbc"], rejectClose: false,
-    content: `<p><b>${esc(actor.name)}</b> сознательно принимает смерть, исполняя долг, хотя мог бы спастись.</p>
-      <p>Союзники, видевшие гибель, восстановят все Очки Судьбы${martyrGift ? " <b>+1 сверх максимума (Дар Мученика)</b>" : ""} и до конца боя получат +10 против Страха, Шока и Подавления.</p>
-      <p>На сцене: ${allies.length ? allies.map(a => `<b>${esc(a.name)}</b>`).join(", ") : "<i>союзников-лоялистов нет</i>"}. Кто не видел смерти — ГМ уберёт вручную.</p>`
+    content: `<p><b>${esc(actor.name)}</b> (Inf ${infTotal}) сознательно принимает смерть ради долга, отказавшись от всех способов спастись (включая Анабиоз и Неумирающего).</p>
+      <p>Союзники-лоялисты, видевшие гибель (не чаще 1 раза за сцену на союзника), восстановят <b>1d5 потраченных Очков Судьбы</b> (до максимума${martyrGift ? " +1 сверх максимума — Дар Мученика" : ""}; Очки Веры не восстанавливаются) и до конца боя получат +10 против Страха, Шока и Подавления.</p>
+      <p>На сцене (доступно): ${eligible.length ? eligible.map(a => `<b>${esc(a.name)}</b>`).join(", ") : "<i>нет доступных союзников-лоялистов</i>"}.</p>`
   });
   if (!ok) return;
   const combat = game.combat?.id || "";
-  for (const a of allies) {
+  const rolls = [];
+  const restored = [];
+  for (const a of eligible) {
+    const r = await new Roll("1d5").evaluate(); rolls.push(r);
+    const cur = Number(a.system.fate?.value) || 0;
     const max = Number(a.system.fate?.max) || 0;
-    const targetFate = martyrGift ? max + 1 : max;
-    if (a.isOwner) await a.update({ "system.fate.value": Math.max(Number(a.system.fate?.value) || 0, targetFate), [`flags.${SYS}.martyrInspired`]: combat || "scene" });
+    const cap = martyrGift ? max + 1 : max;
+    const next = Math.min(cap, cur + r.total);
+    if (a.isOwner) {
+      await a.update({
+        "system.fate.value": next,
+        [`flags.${SYS}.martyrInspired`]: combat || "scene",
+        [`flags.${SYS}.martyrScene`]: sceneId
+      });
+    }
+    restored.push(`<b>${esc(a.name)}</b> (+${r.total} → ${next}/${cap})`);
   }
   await post(actor, `${gi("candle-light")} Мученичество — ${esc(actor.name)}`, [
-    "Гибель становится примером. ГМ может превратить вещи павшего в реликвии (гл. VI).",
-    allies.length ? `Очки Судьбы восстановлены${martyrGift ? " (+1 сверх максимума — Дар Мученика)" : ""}: ${allies.map(a => `<b>${esc(a.name)}</b>`).join(", ")}. До конца боя — <b>+10</b> против Страха, Шока и Подавления.` : "Свидетелей среди союзников нет."
-  ]);
+    "Гибель становится примером. ГМ может превратить одну значимую вещь павшего в реликвию (гл. VI).",
+    restored.length ? `Восстановлено 1d5 Очков Судьбы${martyrGift ? " (+1 макс. — Дар Мученика)" : ""}: ${restored.join(", ")}. До конца боя — <b>+10</b> против Страха, Шока и Подавления.` : "Свидетелей среди доступных союзников нет."
+  ], rolls);
 }
 /** +10 против Страха/Шока/Подавления, пока идёт бой, в котором пал мученик. */
 export function martyrBonus(actor) {
@@ -105,38 +153,60 @@ export function martyrBonus(actor) {
   return (f === "scene" || f === game.combat?.id) ? 10 : 0;
 }
 
-// ── Прегрешение ──────────────────────────────────────────────────────────
+// ── Прегрешение (стр. 8, 194, 213) ───────────────────────────────────────
 export async function transgression(actor) {
   const v = loyalVirtueByKey(actor.system.virtue) || loyalVirtueByKey("faith");
   const isFaith = !v || v.key === "faith";
   const res = await DialogV2().wait({
     window: { title: `Прегрешение (${v.label})`, icon: "fa-solid fa-scale-unbalanced" }, classes: ["warhammer-dbc"], rejectClose: false,
-    content: `<p>Что считать Прегрешением, решает ГМ (нарушение Добродетели, еретические Пути Силы, запретные реликвии, Бремя Святости). Цена: <b>−1 Очко Судьбы</b> до конца сессии; если очков нет — <b>1 Порча</b> (от Провала).</p>
-      <label class="checkbox"><input type="checkbox" name="grave"/> Тяжкое Прегрешение${isFaith ? " (откат ступени Святости / суровая епитимья)" : " — Добродетель сменяется Верой до искупления"}</label>`,
-    buttons: [{ action: "ok", label: "Совершено", icon: "fa-solid fa-check", default: true, callback: (e, b) => ({ grave: b.form.elements.grave.checked }) }, { action: "no", label: "Отмена" }]
+    content: `<p>Что считать Прегрешением, решает ГМ (нарушение Добродетели, еретические Пути Силы, запретные реликвии, Бремя Святости). Цена: <b>−1 Очко Судьбы</b> (Очки Веры не тратятся); при 0 Очков Судьбы или Знаке «Трещина» (Cor 80+) — <b>+1 Порча от Провала вместо Очка Судьбы</b>.</p>
+      <label class="checkbox"><input type="checkbox" name="grave"/> Тяжкое Прегрешение (+1d5 Порчи от Провала, заморозка Знамения${isFaith ? ", блокировка Чудес и скидки −100 xp до искупления" : ", смена Добродетели на Веру до искупления"})</label>
+      <label class="checkbox" style="margin-top:4px"><input type="checkbox" name="repeat"/> Повторное за сессию или в финале сессии (потерянное Очко Судьбы не восстановится в начале следующей сессии)</label>`,
+    buttons: [{ action: "ok", label: "Совершено", icon: "fa-solid fa-check", default: true, callback: (e, b) => ({ grave: b.form.elements.grave.checked, repeat: b.form.elements.repeat.checked }) }, { action: "no", label: "Отмена" }]
   });
   if (!res || res === "no") return;
   const fate = Number(actor.system.fate?.value) || 0, cor = Number(actor.system.corruption?.value) || 0;
-  const crack = cor >= 80; // Знак «Трещина»: Порча даже при Очках Судьбы
-  const upd = {}, lines = [];
-  if (fate > 0) { upd["system.fate.value"] = fate - 1; lines.push(`Очко Судьбы потеряно до конца сессии (осталось ${fate - 1}).`); }
-  if (fate <= 0 || crack) { upd["system.corruption.value"] = cor + 1; lines.push(`${crack && fate > 0 ? "Трещина: " : "Очков нет: "}<b>+1 Порча</b> — сомнение открывает душу Варпу.`); }
-  if (res.grave && !isFaith) { upd["system.virtue"] = "faith"; lines.push(`<b>Тяжкое Прегрешение:</b> Добродетель «${v.label}» утрачена, персонаж служит Вере до искупления.`); }
-  else if (res.grave && isFaith) { lines.push(`<b>Тяжкое Прегрешение против Веры</b> — требуется искупление и епитимья.`); }
-  if (Object.keys(upd).length) await actor.update(upd, { whFailureCor: true });
-  // Гл. VII: тяжкое Прегрешение откатывает ступень святости; Святой платит 1d10 Влияния.
+  const crack = cor >= 80; // Знак «Трещина»: +1 Порча от Провала ВМЕСТО потери Очка Судьбы!
+  const upd = {}, lines = [], rolls = [];
+  let failCorGain = 0;
+  if (crack) {
+    failCorGain += 1;
+    lines.push("Знак «Трещина» (Cor 80+): <b>+1 Порча от Провала</b> вместо потери Очка Судьбы.");
+  } else if (fate > 0) {
+    upd["system.fate.value"] = fate - 1;
+    lines.push(`Очко Судьбы потеряно до конца сессии (осталось ${fate - 1}; Очки Веры не тратятся).${res.repeat ? " <b>Повторное/финальное:</b> не восстановится в начале следующей сессии." : ""}`);
+  } else {
+    failCorGain += 1;
+    lines.push("Очков Судьбы нет: <b>+1 Порча от Провала</b> — сомнение открывает душу Варпу.");
+  }
+  if (res.grave) {
+    const r = await new Roll("1d5").evaluate(); rolls.push(r);
+    failCorGain += r.total;
+    upd[`flags.${SYS}.omenFrozen`] = true;
+    if (!isFaith) {
+      upd["system.virtue"] = "faith";
+      lines.push(`<b>Тяжкое Прегрешение:</b> +<b>${r.total}</b> Порчи от Провала, Знамение заморожено; Добродетель «${v.label}» утрачена, персонаж служит Вере до искупления.`);
+    } else {
+      upd[`flags.${SYS}.faithLocked`] = true;
+      lines.push(`<b>Тяжкое Прегрешение против Веры:</b> +<b>${r.total}</b> Порчи от Провала, Знамение заморожено; доступ к Чудесам Веры и скидке −100 xp утрачен до искупления.`);
+    }
+  }
+  if (failCorGain > 0) upd["system.corruption.value"] = cor + failCorGain;
+  if (Object.keys(upd).length) await actor.update(upd, { whFailureCor: failCorGain > 0 });
+  // Гл. VII: тяжкое Прегрешение откатывает ступень святости; Святой платит −1d10 (или −2d10 и гасит Святую Природу при тяжком).
   const sx = await import("./saint.mjs").then(m => m.onTransgression(actor, !!res.grave)).catch(() => ({ lines: [], rolls: [] }));
   lines.push(...(sx.lines || []));
+  rolls.push(...(sx.rolls || []));
   // Собственность Бога (гл. II): Прегрешение Добродетели-отражения хозяина — +1 Притязание.
   try {
     const th = await import("./throne.mjs");
     const owner = th.godOwner(actor);
     if (owner && VIRTUE_MIRROR[v.key] === owner) { await th.shiftClaim(actor, 1, "Прегрешение Добродетели-отражения"); lines.push("Бог-хозяин доволен: <b>+1 Притязание</b>."); }
   } catch (e) { console.warn("Warhammer DBC | Прегрешение → Притязание:", e); }
-  await post(actor, `${gi("scales")} Прегрешение — ${esc(actor.name)}`, lines, sx.rolls || []);
+  await post(actor, `${gi("scales")} Прегрешение — ${esc(actor.name)}`, lines, rolls);
 }
 
-// ── Знамение (ГМ) ────────────────────────────────────────────────────────
+// ── Знамение (ГМ, стр. 7) ────────────────────────────────────────────────
 export async function grantOmen(actor) {
   if (!game.user.isGM) return ui.notifications.warn("Знамение дарует ГМ.");
   const key = actor.system.virtue, o = OMENS[key];
@@ -155,7 +225,7 @@ export async function grantOmen(actor) {
   if (!ok) return;
   const trait = {
     name: o.name, type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/sun.svg",
-    system: { description: `<p><b>Книга Трона, гл. I.</b> ${o.text}</p><p>Не действует, пока Порча выше 20 (Знак «Молчание Трона»).</p>`,
+    system: { description: `<p><b>Книга Трона Revised, гл. I.</b> ${o.text}</p><p>Не действует при Порче выше 20 (Молчание Трона), Тяжком Прегрешении или смене Добродетели.</p>`,
       effects: { charBonuses: un.map(([stat, value]) => ({ stat, value })) } },
     flags: { [SYS]: { loyalOmen: key } }
   };
@@ -163,11 +233,12 @@ export async function grantOmen(actor) {
   const pack = game.packs.get(`${SYS}.talents`);
   const index = pack ? await packIndex(pack.collection) : [];
   const have = new Set(actor.items.filter(i => i.type === "talent").map(i => i.name.toLowerCase()));
-  const missing = [];
-  const toFetch = [];
-  for (const [en, spec] of o.talents) {
+  const missing = [], duplicates = [], toFetch = [];
+  const isPsy = !!(actor.system.isPsyker || Number(actor.system.psyker?.rating) > 0);
+  const talentSpecs = o.talents.map(([en, spec]) => (isPsy && o.psyAltTalent && en === "Infused Knowledge") ? o.psyAltTalent : [en, spec]);
+  for (const [en, spec] of talentSpecs) {
     const full = spec ? `${en} (${spec})` : en;
-    if ([...have].some(n => n.startsWith(full.toLowerCase()))) continue;
+    if ([...have].some(n => n.startsWith(full.toLowerCase()))) { duplicates.push(full); continue; }
     const e = index.find(x => x.name.split(" / ")[0].trim().toLowerCase() === en.toLowerCase());
     if (!e) { missing.push(full); continue; }
     toFetch.push({ e, en, full, spec });
@@ -179,25 +250,44 @@ export async function grantOmen(actor) {
     return doc;
   }));
   for (const doc of fetched) if (doc) items.push(doc);
+  await actor.update({ [`flags.${SYS}.omenFrozen`]: false });
   await actor.createEmbeddedDocuments("Item", items);
-  await post(actor, `${gi("sun")} ${esc(o.name)} — ${esc(actor.name)}`, [o.text, missing.length ? `<i>Не найдено в компендиуме, добавить вручную: ${missing.join(", ")}.</i>` : ""].filter(Boolean));
+  await post(actor, `${gi("sun")} ${esc(o.name)} — ${esc(actor.name)}`, [
+    o.text,
+    duplicates.length ? `<i>Компенсация дубликатов (гл. I, стр. 7): уже есть ${duplicates.join(", ")} — замените на любой дружественный талант того же уровня с одобрения ГМа.</i>` : "",
+    missing.length ? `<i>Не найдено в компендиуме, добавить вручную: ${missing.join(", ")}.</i>` : ""
+  ].filter(Boolean));
 }
 
-// ── Pure Soul / Чистая Душа (X) (гл. IV) + очистка флага Мученичества после боя ──
+// ── Pure Soul / Чистая Душа (X) (гл. IV) + Порча от Провала + очистка Мученичества ──
 export function registerThroneHooks() {
   Hooks.on("preUpdateActor", (actor, change, options) => {
-    if (options?.whNoPure) return;
     const next = foundry.utils.getProperty(change, "system.corruption.value");
     if (next == null) return;
-    const cur = Number(actor.system.corruption?.value) || 0, d = Number(next) - cur;
+    const cur = Number(actor.system.corruption?.value) || 0;
+    let d = Number(next) - cur;
     if (!(d > 0)) return;
-    const pure = actor.items.filter(i => i.type === "trait" && /^Pure Soul|Чистая Душа/i.test(i.name))
-      .reduce((s, i) => s + (Number(i.system?.rating) || Number(/\((\d+)\)/.exec(i.name)?.[1]) || 1), 0);
-    if (!pure) return;
-    const got = Math.max(1, d - pure);
-    if (got === d) return;
-    foundry.utils.setProperty(change, "system.corruption.value", cur + got);
-    if (actor.isOwner && game.user.id === (options?.userId ?? game.user.id)) ui.notifications.info(`${actor.name}: Чистая Душа — Порча +${got} вместо +${d}.`);
+    const isFailureCor = !!options?.whFailureCor;
+    if (!options?.whNoPure) {
+      const pure = actor.items.filter(i => i.type === "trait" && /^Pure Soul|Чистая Душа/i.test(i.name))
+        .reduce((s, i) => s + (Number(i.system?.rating) || Number(/\((\d+)\)/.exec(i.name)?.[1]) || 1), 0);
+      if (pure > 0) {
+        // Книга Трона Revised (стр. 15, 128): обычная Порча снижается до 0, Порча от Провала — до минимума 1!
+        const minGain = isFailureCor ? 1 : 0;
+        const got = Math.max(minGain, d - pure);
+        if (got !== d) {
+          foundry.utils.setProperty(change, "system.corruption.value", cur + got);
+          if (actor.isOwner && game.user.id === (options?.userId ?? game.user.id)) {
+            ui.notifications.info(`${actor.name}: Чистая Душа — Порча +${got} вместо +${d}${isFailureCor ? " (Порча от Провала, мин. 1)" : ""}.`);
+          }
+          d = got;
+        }
+      }
+    }
+    if (isFailureCor && d > 0) {
+      const prevFail = Number(actor.system.failureCorruption) || 0;
+      foundry.utils.setProperty(change, "system.failureCorruption", prevFail + d);
+    }
   });
   Hooks.on("deleteCombat", async (combat) => {
     if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;

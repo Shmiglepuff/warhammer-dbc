@@ -844,23 +844,23 @@ for (const lg of LEGIONS) {
 // Проклятья III/XII/XIV/XV заменяет «Собственность Бога», гл. II), «Кодекс Астартес»
 // для Орденов-наследников без своей Культуры и «Серые Щиты» для Примарис без Ордена.
 const THRONE_PREHERESY = {
-  III:  ["«Безупречность»", "Продвижение любого Навыка с +20 до +30, Таланты Mastery, Blademaster и Air of Authority дружественны; Frenzy и Furious Assault враждебны. Даёт Linguistics (Chemosan) и Scholastic Lore (Heraldry). Раз за сессию тест лучшего Навыка (+30 и выше) — успех с 1 Успехом без броска.",
+  III:  ["«Безупречность»", "Продвижение любого Навыка с +20 до +30, Таланты Mastery, Blademaster и Air of Authority дружественны; Frenzy и Furious Assault враждебны. Даёт Linguistics (Chemosan), Scholastic Lore (Heraldry) и бесплатное +10 к одному стартовому навыку. Раз за сессию небоевой невстречный тест лучшего Навыка (+30 и выше) при итоговом модификаторе ≥ −20 — успех с 1 Успехом без броска (не заменяет Mastery).",
          { fT: ["Mastery", "Blademaster", "Air of Authority"], hT: ["Frenzy", "Furious Assault"], gS: ["Linguistics (Chemosan)", "Scholastic Lore (Heraldry)"] }],
   IV:   ["«Наука Осады»", "Logic, Tech-Use и Таланты Combat Formation, Hunker Down, Iron Discipline, Duty Above All дружественны; Charm враждебен. Даёт Linguistics (Olympian) и Hunker Down. В обороне и штурме укреплений Command +10.",
          { fS: ["Logic", "Tech-Use"], fT: ["Combat Formation", "Hunker Down", "Iron Discipline", "Duty Above All"], hS: ["Charm"], gS: ["Linguistics (Olympian)"], gT: ["Hunker Down"] }],
-  VIII: ["«Правосудие Ночи»", "Interrogate, Intimidate, Stealth дружественны; Charm враждебен. +10 к атакам против известных ему преступников против Империума. Прегрешение — пытка невиновного.",
+  VIII: ["«Правосудие Ночи»", "Interrogate, Intimidate, Stealth дружественны; Charm враждебен. +10 Interrogate; +10 на первую атаку в бою (или все атаки, пока цель Запугана / в Шоке / Панике / Подавлении) против имперцев и Астартес-предателей, чьё преступление лично установлено и оглашено приговором. Прегрешение — пытка невиновного.",
          { fS: ["Interrogate", "Intimidate", "Stealth"], hS: ["Charm"] }],
-  XII:  ["«Штурм Без Гвоздей»", "Таланты Berserk Charge, Swift Attack, Counter Attack, Double Team дружественны; Scholastic Lore враждебен. Даёт Hatred (один враг Империума). Butcher's Nails нет; удаление Гвоздей — 1d10 Безумия и Притязание −2.",
+  XII:  ["«Штурм Без Гвоздей»", "Таланты Berserk Charge, Swift Attack, Counter Attack, Double Team дружественны; Scholastic Lore враждебен. Даёт Hatred (один враг Империума). Butcher's Nails нет; удаление Гвоздей требует стационарного Апотекариона, Medicae−40 (и Forbidden Lore (Astartes Implants)+20): провал = смерть, успех = 2d10 Безумия, навсегда −5 I и −5 W, Притязание −2.",
          { fT: ["Berserk Charge", "Swift Attack", "Counter Attack", "Double Team"], hS: ["Scholastic Lore"], gT: ["Hatred"] }],
-  XIV:  ["«Сквозь Яд»", "Таланты True Grit, Tireless, Sound Constitution, Hunker Down дружественны; Charm враждебен. Даёт Resistance (Poisons). +20 в ядовитой атмосфере и против химического оружия; первый уровень Трудного Ландшафта игнорируется.",
-         { fT: ["True Grit", "Tireless", "Sound Constitution", "Hunker Down"], hS: ["Charm"], gT: ["Resistance (Poisons)"] }],
-  XV:   ["«Культы Просперо»", "Common Lore, Scholastic Lore, Psyniscience дружественны. Даёт Scholastic Lore (Occult)+10. Культ (Атенеанцы, Павониды, Корвиды, Пирры, Рапторы): психосилы его дисциплины на 50 xp дешевле.",
-         { fS: ["Common Lore", "Scholastic Lore", "Psyniscience"], gS: ["Scholastic Lore (Occult)+10"] }],
-  XVI:  ["«Копьё Хоруса»", "Command, Charm и Таланты Combat Formation, Double Team дружественны; Paranoia враждебен. Даёт Common Lore (War). +10 к атакам по вражескому командиру или чемпиону, если по нему в этом Раунде уже бил союзник.",
-         { fS: ["Command", "Charm"], fT: ["Combat Formation", "Double Team"], hT: ["Paranoia"], gS: ["Common Lore (War)"] }],
-  XVII: ["«Вера в Императора»", "Common Lore (Imperial Creed)+20, Charm и Таланты Inspire Wrath, Radiant Presence дружественны. Раз за сцену проповедь: союзники в Командном Присутствии +10 против Страха. Истинная Вера — за 1000 xp.",
-         { fS: ["Common Lore (Imperial Creed)", "Charm"], fT: ["Inspire Wrath", "Radiant Presence"] }],
-  XX:   ["«Гидра»", "Как «Головы Гидры» корбука. Действуя втайне от союзников, персонаж каждый раз даёт ГМу бросок 1d10: на 1 союзник узнаёт и требует объяснений.", null]
+  XIV:  ["«Сквозь Яд»", "Таланты True Grit, Tireless, Sound Constitution, Hunker Down дружественны; Charm враждебен. Даёт Tireless (или Sound Constitution дважды). +20 в ядовитой атмосфере и против химического оружия; первый уровень Трудного Ландшафта игнорируется.",
+         { fT: ["True Grit", "Tireless", "Sound Constitution", "Hunker Down"], hS: ["Charm"], gT: ["Tireless"] }],
+  XV:   ["«Культы Просперо»", "Logic, Scholastic Lore, Psyniscience дружественны. Даёт Scholastic Lore (Occult)+10. Культ (Атенеанцы, Павониды, Корвиды, Пириды, Раптора): психосилы его дисциплины на 50 xp дешевле (минимум 50 xp).",
+         { fS: ["Logic", "Scholastic Lore", "Psyniscience"], gS: ["Scholastic Lore (Occult)+10"] }],
+  XVI:  ["«Копьё Хоруса»", "Command, Charm и Таланты Combat Formation, Double Team дружественны; Paranoia враждебен. Даёт Common Lore (War)+10 и Command (или +10, если уже есть). +10 к атакам по вражескому командиру или чемпиону, если по нему в этом Раунде уже бил союзник.",
+         { fS: ["Command", "Charm"], fT: ["Combat Formation", "Double Team"], hT: ["Paranoia"], gS: ["Common Lore (War)+10", "Command"] }],
+  XVII: ["«Вера в Императора»", "Scholastic Lore (Imperial Creed), Charm и Таланты Inspire Wrath, Radiant Presence дружественны. Даёт Common Lore (Imperial Creed)+20 и Scholastic Lore (Imperial Creed). Раз за сцену проповедь (Полное действие, Common Lore (Imperial Creed) (F)+0 или Charm+0): союзники в КП +10 против Страха (в пределах потолка +20 Молитв). Истинная Вера — за 1000 xp при Cor ≤ 20.",
+         { fS: ["Scholastic Lore (Imperial Creed)", "Charm"], fT: ["Inspire Wrath", "Radiant Presence"], gS: ["Common Lore (Imperial Creed)+20", "Scholastic Lore (Imperial Creed)"] }],
+  XX:   ["«Гидра»", "Как «Головы Гидры» корбука; дополнительно +10 Deceive и Stealth под прикрытием или в отрыве от отряда. Действуя втайне от союзников, персонаж каждый раз даёт ГМу бросок 1d10: на 1 союзник узнаёт и требует объяснений.", null]
 };
 const THRONE_CODEX = { fS: ["Command", "Scholastic Lore (Tactica Imperialis)"], fT: ["Combat Formation", "Iron Discipline", "Double Team"], gS: ["Scholastic Lore (Tactica Imperialis)", "Linguistics (Battle Cant)"] };
 const cultOf = (c) => (c ? { friendlySkills: c.fS || [], friendlyTalents: c.fT || [], hostileSkills: c.hS || [], hostileTalents: c.hT || [], grantSkills: c.gS || [], grantTalents: c.gT || [] } : null);
@@ -868,7 +868,7 @@ for (const lg of LEGIONS) {
   const pre = THRONE_PREHERESY[lg.num];
   if (pre && !lg.chapters.some(c => c.id === "throne-preheresy")) {
     lg.chapters.push(C("throne-preheresy", `Доересевая традиция (лоялист) — ${pre[0]}`, {
-      geneseed: "Как у Легиона.", culture: `${pre[0]} — ${pre[1]} (Книга Трона, гл. VIII)`,
+      geneseed: "Как у Легиона.", culture: `${pre[0]} — ${pre[1]} (Книга Трона Revised, гл. VIII)`,
       curse: ["III", "XII", "XIV", "XV"].includes(lg.num) ? "Проклятье заменено «Собственностью Бога» (Книга Трона, гл. II)." : "Как у Легиона (корбук).",
       cult: cultOf(pre[2]) || lg.cult }));
   }
@@ -877,16 +877,16 @@ for (const lg of LEGIONS) {
       culture: "«Кодекс Астартес» — Command, Scholastic Lore (Tactica Imperialis) и Combat Formation, Iron Discipline, Double Team дружественны. Даёт Scholastic Lore (Tactica Imperialis) и Linguistics (Battle Cant). (Книга Трона, гл. VIII)",
       cult: cultOf(THRONE_CODEX) }));
     lg.chapters.push(C("throne-greyshields", "Серые Щиты — Примарис без Ордена", {
-      culture: "«Без Прошлого» — Command и любой один Навык на выбор дружественны. Даёт Linguistics (Battle Cant). Вступив в Орден, бесплатно берёт его Культуру. Мутации — по Легиону-основателю. (Книга Трона, гл. VIII)",
+      culture: "«Без Прошлого» — Command и любой один Навык на выбор дружественны. Даёт Linguistics (Battle Cant). При переходе в Орден берёт его Культуру без ретроактивного долга по XP и без автоматического стартового снаряжения Ордена (макс. 1–2 бесплатных навыка/таланта Ордена по решению ГМа). Мутации — по Легиону-основателю. (Книга Трона Revised, гл. VIII)",
       cult: cultOf({ fS: ["Command"], gS: ["Linguistics (Battle Cant)"] }) }));
   }
 }
 // Серые Рыцари: Орден Неизвестного Основания, своя Культура и Проклятье.
 if (!LEGIONS.some(l => l.id === "GK")) LEGIONS.push(L("GK", "Серые Рыцари", {
   geneseed: "Происхождение неизвестно, мутаций нет. Каждый Серый Рыцарь — псайкер: архетип Брат-Рыцарь (Книга Трона, гл. II), элитка «Паладин Серых Рыцарей».",
-  culture: "«Книга Титана» — Forbidden Lore (Daemons), Psyniscience, Scholastic Lore (Occult) и Strong Minded, Mental Fortitude, Hatred дружественны; Charm и Deceive враждебны. Даёт Hatred (Демоны) и Resistance (Psychic Powers). +10 против Одержимости и Страха демонов.",
-  curse: "«Бремя Знания» — в сцене с демоном ГМ может потребовать тест W+0; при провале демон узнаёт его имя: +10 к атакам Одержимостью против него до конца сцены.",
-  cult: cultOf({ fS: ["Forbidden Lore (Daemons)", "Psyniscience", "Scholastic Lore (Occult)"], fT: ["Strong Minded", "Mental Fortitude", "Hatred"], hS: ["Charm", "Deceive"], gT: ["Hatred (Daemons)", "Resistance (Psychic Powers)"] })
+  culture: "«Книга Титана» — Forbidden Lore (Daemons), Psyniscience, Scholastic Lore (Occult) и Strong Minded, Mental Fortitude, Hatred дружественны; Charm и Deceive враждебны. Даёт Forbidden Lore (Daemons)+10 (+20 для Брата-Рыцаря) и Resistance (Psychic Powers). +10 против Одержимости и Страха демонов.",
+  curse: "«Бремя Знания» — когда сильный демон (Герольд+) чувствует Серого Рыцаря, тот проходит тест W+0; при провале демон получает +10 к атакам и психосилам против него и игнорирует 1 ступень укрытия и бонусов скрытности. Раскрытие 666-го Ордена без санкции Ордо Маллеус — Прегрешение.",
+  cult: cultOf({ fS: ["Forbidden Lore (Daemons)", "Psyniscience", "Scholastic Lore (Occult)"], fT: ["Strong Minded", "Mental Fortitude", "Hatred"], hS: ["Charm", "Deceive"], gS: ["Forbidden Lore (Daemons)+10"], gT: ["Resistance (Psychic Powers)"] })
 }));
 
 /**

@@ -266,15 +266,19 @@ for (const [kind, folder, name, o, desc] of AELDARI_ARSENAL_EXT) {
   _AELDARI_ARMOR.push(item);
 }
 
-// Броня/экзокостюмы «Жабьей Книги Псайкеров» (Немезис Дредноут Рыцарь) из toad-extra.mjs.
+// Броня/экзокостюмы («Книга Трона Revised», гл. V: Немезис Дреднайт) из toad-extra.mjs.
 for (const g of TOAD_GEAR) {
   for (const r of g.armour) {
     const ap = String(r["AP"] || "0").split("/").map(x => parseInt(x) || 0);
-    const item = A(["Жабья Книга", "Арсенал Серых Рыцарей"], (r["Название"] || g.name).replace(/\s*\/\s*/, " / "), {
+    const isThrone = g.book === "throne";
+    const sb = parseInt(String(r["S"] || "0").replace(/[+\s]/g, "")) || 0;
+    const item = A([isThrone ? "Книга Трона" : "Жабья Книга", "Арсенал Серых Рыцарей"], (r["Название"] || g.name).replace(/\s*\/\s*/, " / "), {
       at: "power", ap: [ap[0], ap[1] ?? ap[0], ap[2] ?? ap[0], ap[3] ?? ap[0]], maxA: parseInt(r["Max. A"]) || 100,
-      unS: parseInt(r["Un.S"]) || 0, size: parseInt(r["Size"]) || 0, wt: parseFloat(r["Wt"]) || 0, av: g.r,
+      sb, unS: parseInt(r["Un.S"]) || 0, size: parseInt(r["Size"]) || 0,
+      wt: parseFloat(String(r["Wt"] || "0").replace(/\s+/g, "")) || 0, av: g.r,
       abl: parseInt(r["W"]) || 0,
-      note: `${r["S"] ? "S " + r["S"] + ". " : ""}AP «X» — зона без брони. ◆ «Жабья Книга Псайкеров», автор — Жаба.` });
+      note: `${r["S"] ? "S " + r["S"] + ". " : ""}AP «X» — зона без брони (Голова прикрыта полем смещения 1–75/– с передней/боковых арок). R: † (не реквизируется). ◆ ${isThrone ? "«Книга Трона Revised», гл. V." : "«Жабья Книга Псайкеров», автор — Жаба."}` });
+    if (isThrone) item.system.book = "throne";
     item.system.description = g.desc;
     _AELDARI_ARMOR.push(item);
   }

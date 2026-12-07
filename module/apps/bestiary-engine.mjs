@@ -113,7 +113,7 @@ function seeded(seed) {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 }
-const RANKS = ["untrained", "knows", "trained", "expert", "veteran", "master"];
+const RANKS = ["untrained", "knows", "trained", "veteran", "expert", "master"];
 
 export function scaleBestiaryRecord(record, { threat = 0, name = "", seed = "", variance = true } = {}) {
   const result = clone(record);

@@ -38,20 +38,23 @@ export function registerNightlordsAndImplantSeeders() {
         }
       } catch (e) { console.error("Warhammer DBC | Некрокузнец — чистка:", e); }
     }
-    // Повелитель Когтя v13: убрать прежние черты и таланты — только в папке элитки.
-    for (const [packId, names] of [["warhammer-dbc.traits", L.NL_CLAWLORD_OBSOLETE.traits], ["warhammer-dbc.talents", L.NL_CLAWLORD_OBSOLETE.talents]]) {
-      try {
-        const pack = game.packs.get(packId); if (!pack || !seedMode.sync) continue;
-        const idx = await pack.getIndex({ fields: ["folder"] });
-        const fid = new Set((pack.folders?.contents ?? []).filter(f => f.name === L.NL_CLAWLORD_OBSOLETE.folder).map(f => f.id));
-        const gone = idx.filter(e => names.includes(e.name) && fid.has(e.folder)).map(e => e._id);
-        if (gone.length) {
-          await _unlockPack(pack);
-          await Item.deleteDocuments(gone, { pack: pack.collection });
-          seedMode.changed += gone.length;
-          seedLog(`Warhammer DBC | Повелитель Когтя: убрано устаревших записей из ${packId}: ${gone.length}.`);
-        }
-      } catch (e) { console.error("Warhammer DBC | Повелитель Когтя — чистка:", e); }
+    // Liber Noctis Revised: убрать переименованные/слитые черты и таланты строго в папках соответствующих элиток.
+    for (const grp of (L.NL_ELITES_OBSOLETE || [L.NL_CLAWLORD_OBSOLETE])) {
+      for (const [packId, names] of [["warhammer-dbc.traits", grp.traits], ["warhammer-dbc.talents", grp.talents]]) {
+        if (!names?.length) continue;
+        try {
+          const pack = game.packs.get(packId); if (!pack || !seedMode.sync) continue;
+          const idx = await pack.getIndex({ fields: ["folder"] });
+          const fid = new Set((pack.folders?.contents ?? []).filter(f => f.name === grp.folder).map(f => f.id));
+          const gone = idx.filter(e => names.includes(e.name) && fid.has(e.folder)).map(e => e._id);
+          if (gone.length) {
+            await _unlockPack(pack);
+            await Item.deleteDocuments(gone, { pack: pack.collection });
+            seedMode.changed += gone.length;
+            seedLog(`Warhammer DBC | ${grp.folder}: убрано устаревших записей из ${packId}: ${gone.length}.`);
+          }
+        } catch (e) { console.error(`Warhammer DBC | ${grp.folder} — чистка:`, e); }
+      }
     }
     for (const [packId, list, syncKeys, defType] of [
       ["warhammer-dbc.weapons", L.NL_WEAPONS, WEAPON_SYNC_KEYS, "weapon"],

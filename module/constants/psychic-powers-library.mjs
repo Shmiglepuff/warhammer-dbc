@@ -68,7 +68,7 @@ function P(name, o) {
       extraTypes: [], shootSubtype: o.st || "", cycle: o.cyc ?? 0,
       prRequired: o.pr ?? 1, testChar: o.tc || "wp", testMod: o.test ?? 0,
       action: o.act || "half", range: o.rng || "",
-      sustainable: !!o.sus, sustainCost: 1, sustainAction: "free",
+      sustainable: !!o.sus, sustainCost: 1, sustainAction: o.susAct || "free",
       damage: o.dmg || "", damageType: o.dmgT || "energy", damageSubtype: o.dsub || "", penetration: o.pen ?? 0,
       penFormula: o.penF || "",
       opposed: { char: o.vs || "", mod: o.vsMod ?? 0, safe: !!o.vss },

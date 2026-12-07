@@ -77,7 +77,7 @@ export function bindGeneral(html) {
   html.find(".loy-sin").click(ev => { ev.preventDefault(); fate().then(m => m.transgression(this.actor)); });
   html.find(".loy-omen").click(ev => { ev.preventDefault(); fate().then(m => m.grantOmen(this.actor)); });
   html.find(".loy-fate").click(ev => { ev.preventDefault(); const k = ev.currentTarget.dataset.fate;
-    fate().then(m => (k === "escape" ? m.miraculousEscape : k === "protect" ? m.divineProtection : m.martyrdom)(this.actor)); });
+    fate().then(m => (k === "escape" ? m.miraculousEscape : k === "protect" ? m.divineProtection : k === "burn" ? m.burnFate : m.martyrdom)(this.actor)); });
   html.find(".loy-purify").click(ev => { ev.preventDefault(); import("../../../loyalists/corruption.mjs").then(m => m.openPurification(this.actor)); });
   html.find(".loy-fall").click(ev => { ev.preventDefault(); import("../../../loyalists/corruption.mjs").then(m => m.openFall(this.actor)); });
   // Книга Трона, гл. II: Притязание Бога-хозяина и Испытание.

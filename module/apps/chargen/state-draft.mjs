@@ -194,10 +194,17 @@ export class CharGenStateDraftMixin {
   _archList() {
     const list = archetypesFor(this.S.raceKey, this.S.subKey);
     if (this._noAlign()) return list;
-    // Лоялистские архетипы имеют стабильные ключи loyalXX. Для Ренегата и
-    // Хаосита показываем корбук, но не имперские варианты из «Книги Трона».
-    return list.filter(([key, a]) => (this.S.align === "loyalist" ? key.startsWith("loyal") : !key.startsWith("loyal"))
-      && (this.S.raceKey !== "astartes" || archAllowed(a, this.S.legion, this.S.cultLegion)));
+    // Лоялистские архетипы имеют стабильные ключи loyalXX (+ Скитарий для лоялиста-человека, стр. 14).
+    // Брат-Рыцарь (loyal24) доступен только с культурой «Серые Рыцари» (GK, стр. 23).
+    return list.filter(([key, a]) => {
+      if (this.S.align === "loyalist") {
+        if (!key.startsWith("loyal") && !(key === "skitarii" && this.S.raceKey === "human")) return false;
+        if (key === "loyal24" && this.S.cultLegion !== "GK" && this.S.legion !== "GK") return false;
+      } else {
+        if (key.startsWith("loyal")) return false;
+      }
+      return this.S.raceKey !== "astartes" || archAllowed(a, this.S.legion, this.S.cultLegion);
+    });
   }
 
   /** Лоялисту-человеку/Астартес/Кустодию нужна Добродетель (Книга Трона, гл. I). */
@@ -325,7 +332,7 @@ export class CharGenStateDraftMixin {
   _telemetryPanel() {
     const S = this.S, { race, arch, sub, past } = this.resolved;
     const base = this._base(), tot = this._totals(), assigned = this._assignedCount();
-    const traitsCount = (race?.traits?.length || 0) + (past?.traits?.length || 0) + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0);
+    const traitsCount = (race?.traits?.length || 0) + (past?.traits?.length || 0) + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0);
     const skillCount = this._trainingPlan
       ? this._trainingPlan.skillPlan.fixed.length + this._trainingPlan.skillPlan.choices.length
       : [race?.skills, past?.skills, sub?.skills, arch?.skills].filter(Boolean).join(",").split(",").filter(x => x.trim()).length;

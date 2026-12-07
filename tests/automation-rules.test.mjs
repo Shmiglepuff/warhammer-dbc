@@ -64,6 +64,7 @@ function makeActor({
   geneSeed = {},
   physio = null,
   traits = "",
+  corruption = 0,
   flags = {}
 } = {}) {
   return {
@@ -74,6 +75,7 @@ function makeActor({
     flags,
     system: {
       race,
+      corruption: { value: corruption },
       characteristics: {
         ws: { total: 40, bonus: 4 },
         bs: { total: 45, bonus: 4 },
@@ -187,8 +189,8 @@ test("EXTRA_TALENT_MECH содержит 35+ талантов, НЕ дублир
     "Two-Weapon Wielder", "Two-Weapon Master",
     "Fearless", "Jaded", "Iron Discipline", "Air of Authority",
     "Inspire Wrath", "Master Orator", "Paranoia", "Step Aside",
-    "Triangulation of Barrels", "Punitive Whistle", "Scorched Trail",
-    "Leash of Iron", "Pack Ambush", "Lex Broken, Fang Whole", "Kill-Order: Clamp"
+    "Split-Second Relay", "Vicious Tether", "Acoustic Blindspot",
+    "Cannibalize Chassis", "Cortical Override", "Hound of the Precinct", "Law of the Stray"
   ];
 
   for (const name of requiredTalents) {
@@ -344,13 +346,22 @@ test("rollBonusDiceFormula вычисляет 1d5, 2d5+1, 1d10-2 и конста
   assert.equal(empty.total, 0);
 });
 
-test("Нативный Sacred Flame в TALENT_MECH возвращает bonusFormula: '1d5' и совместим с upgradeToggleDiceFormulas", () => {
+test("Нативные Revised Sacred Flame и Omnissiah's Vengeance в TALENT_MECH совместимы с upgradeToggleDiceFormulas", () => {
   const nativeSf = TALENT_MECH["Sacred Flame"];
   assert.ok(nativeSf?.toggle?.fx, "Sacred Flame должен присутствовать в нативном TALENT_MECH");
-  const nativeFx = nativeSf.toggle.fx(makeActor());
-  assert.equal(nativeFx.bonusFormula, "1d5");
-  assert.deepEqual(nativeFx.props, [{ key: "sanctified" }]);
-  assert.match(nativeFx.label, /1d5/);
+  // Книга Трона Revised (гл. IV, стр. 123): при Cor <= 20 даёт Sanctified без +1d5; при Cor > 20 отключается.
+  const nativeFxClean = nativeSf.toggle.fx(makeActor({ corruption: 10 }));
+  assert.equal(nativeFxClean.bonusFormula, undefined);
+  assert.deepEqual(nativeFxClean.props, [{ key: "sanctified" }]);
+  const nativeFxCorrupt = nativeSf.toggle.fx(makeActor({ corruption: 25 }));
+  assert.equal(nativeFxCorrupt.props, undefined);
+
+  const nativeOv = TALENT_MECH["Omnissiah's Vengeance"];
+  assert.ok(nativeOv?.toggle?.fx, "Omnissiah's Vengeance должен присутствовать в нативном TALENT_MECH");
+  const ovFx = nativeOv.toggle.fx(makeActor({ characteristics: { int: { bonus: 8 } } }));
+  assert.equal(ovFx.bonusFormula, "1d5");
+  assert.equal(ovFx.pen, 6); // кап +6
+  assert.match(ovFx.label, /1d5/);
 
   // Совместимость: при передаче без rollFn нативный bonusFormula сохраняется без двойного броска;
   // при legacy-записи (или с явным rollFn) upgradeToggleDiceFormulas вычисляет 1d5 и идемпотентен.
@@ -359,12 +370,13 @@ test("Нативный Sacred Flame в TALENT_MECH возвращает bonusFor
   const rollFn = () => rolls[i++];
 
   const mod = makeMockTalentMechMod({
-    "Sacred Flame": {
+    "Custom Flame": {
       toggle: {
         ranged: true,
         wType: ["flame", "melta"],
-        label: "Sacred Flame: +1d5 урона (освящённое пламя по демонам/еретикам)",
-        fx: () => ({ bonusFormula: "1d5", props: [{ key: "sanctified" }], label: "Sacred Flame: +1d5" })
+        label: "Custom Flame: +1d5 урона (освящённое пламя)",
+        bonusDiceFormula: "1d5",
+        fx: () => ({ dmg: 0, props: [{ key: "sanctified" }], label: "Custom Flame: +1d5" })
       }
     },
     "Custom Blast": {
@@ -378,24 +390,24 @@ test("Нативный Sacred Flame в TALENT_MECH возвращает bonusFor
 
   // Без rollFn нативный bonusFormula: "1d5" не перезаписывается
   const cloneNoRoll = makeMockTalentMechMod({
-    "Sacred Flame": { toggle: { ...nativeSf.toggle } }
+    "Omnissiah's Vengeance": { toggle: { ...nativeOv.toggle } }
   });
   upgradeToggleDiceFormulas(cloneNoRoll.TALENT_MECH);
-  const kept = cloneNoRoll.TALENT_MECH["Sacred Flame"].toggle.fx(makeActor());
+  const kept = cloneNoRoll.TALENT_MECH["Omnissiah's Vengeance"].toggle.fx(makeActor({ characteristics: { int: { bonus: 4 } } }));
   assert.equal(kept.bonusFormula, "1d5");
-  assert.deepEqual(kept.props, [{ key: "sanctified" }]);
+  assert.equal(kept.pen, 4);
 
   // С тестовым rollFn вычисляет реальный 1d5 детерминированно
   const reg = registerTalentPack(mod, { rollFn });
-  assert.deepEqual(reg.upgradedDiceTalents.sort(), ["Custom Blast", "Sacred Flame"]);
+  assert.deepEqual(reg.upgradedDiceTalents.sort(), ["Custom Blast", "Custom Flame"]);
 
   const actor = makeActor();
-  const sf1 = mod.TALENT_MECH["Sacred Flame"].toggle.fx(actor);
+  const sf1 = mod.TALENT_MECH["Custom Flame"].toggle.fx(actor);
   assert.equal(sf1.dmg, 5);
   assert.deepEqual(sf1.props, [{ key: "sanctified" }]);
   assert.match(sf1.label, /1d5/);
 
-  const sf2 = mod.TALENT_MECH["Sacred Flame"].toggle.fx(actor);
+  const sf2 = mod.TALENT_MECH["Custom Flame"].toggle.fx(actor);
   assert.equal(sf2.dmg, 1, "Каждый вызов бросает реальный 1d5");
 
   const cb = mod.TALENT_MECH["Custom Blast"].toggle.fx(actor);
@@ -678,15 +690,15 @@ test("wdaPsyFxProvider предупреждает о Ярости ТОЛЬКО �
 //  5. Каноничный элитный архетип «Загонщик», нативное включение, registerCustomElites и сидинг
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("ZAGONSHCHIK_ELITE нативно включён в ELITE_ARCHETYPES (>= 152), ELITE_TRAITS_LIBRARY и ELITE_TALENTS_LIBRARY", () => {
-  assert.ok(ELITE_ARCHETYPES.length >= 152, `Ожидалось >= 152 элитных архетипов, получено ${ELITE_ARCHETYPES.length}`);
+test("ZAGONSHCHIK_ELITE нативно включён в ELITE_ARCHETYPES (>= 151), ELITE_TRAITS_LIBRARY и ELITE_TALENTS_LIBRARY", () => {
+  assert.ok(ELITE_ARCHETYPES.length >= 151, `Ожидалось >= 151 элитных архетипов, получено ${ELITE_ARCHETYPES.length}`);
 
   const nativeZagon = ELITE_ARCHETYPES.find(e => e?.name === "Загонщик");
   assert.ok(nativeZagon, "Загонщик должен нативно присутствовать в ELITE_ARCHETYPES");
 
   const nativeTraits = ELITE_TRAITS_LIBRARY.filter(t => t?.folder === "Загонщик");
   const nativeTalents = ELITE_TALENTS_LIBRARY.filter(t => t?.folder === "Загонщик");
-  assert.equal(nativeTraits.length, 4);
+  assert.equal(nativeTraits.length, 3);
   assert.equal(nativeTalents.length, 7);
 
   // Повторный registerCustomElites на живом модуле строго идемпотентен (0 добавлений, 0 дубликатов)
@@ -697,20 +709,19 @@ test("ZAGONSHCHIK_ELITE нативно включён в ELITE_ARCHETYPES (>= 15
   assert.equal(liveRes.addedTalents, 0);
 });
 
-test("ZAGONSHCHIK_ELITE соответствует каноничной спецификации (god: '', 3000 XP, Unnatural P +2, 4 трейта, 7 талантов)", () => {
+test("ZAGONSHCHIK_ELITE соответствует PDF-спецификации (god: '', 3000 XP, +5 P/+3 I/+2 T, Unnatural P +2, 3 трейта, 7 талантов)", () => {
   assert.equal(ZAGONSHCHIK_ELITE.name, "Загонщик");
   assert.equal(ZAGONSHCHIK_ELITE.god, "", "Не-хаоситский элитный архетип должен иметь god: ''");
   assert.equal(ZAGONSHCHIK_ELITE.race, "Человек");
   assert.equal(ZAGONSHCHIK_ELITE.group, "Ренегаты / Падшие Арбитры");
-  assert.equal(ZAGONSHCHIK_ELITE.charBonus, "+5 BS, +5 P");
+  assert.equal(ZAGONSHCHIK_ELITE.charBonus, "+5 P, +3 I, +2 T");
   assert.equal(ZAGONSHCHIK_ELITE.freeTraits, "Unnatural P (+2)");
   assert.match(ZAGONSHCHIK_ELITE.req, /\b3000\s*xp\b/i);
-  assert.match(ZAGONSHCHIK_ELITE.note, /2 активных кибермастифа/i);
-  assert.match(ZAGONSHCHIK_ELITE.note, /Размера ≤ 1/i);
-  assert.match(ZAGONSHCHIK_ELITE.note, /без плазмы\/мельты/i);
-  assert.match(ZAGONSHCHIK_ELITE.note, /Реакций стаи/i);
+  assert.match(ZAGONSHCHIK_ELITE.req, /P 45/i);
+  assert.match(ZAGONSHCHIK_ELITE.req, /I 35/i);
+  assert.match(ZAGONSHCHIK_ELITE.note, /Кибермастиф-Ренегат/i);
 
-  assert.equal(ZAGONSHCHIK_ELITE.traits.length, 4);
+  assert.equal(ZAGONSHCHIK_ELITE.traits.length, 3);
   assert.equal(ZAGONSHCHIK_ELITE.talents.length, 7);
 
   const tiers = new Set(ZAGONSHCHIK_ELITE.talents.map(t => t[1]));
@@ -726,7 +737,7 @@ test("ZAGONSHCHIK_ELITE соответствует каноничной спец
   }
 
   const traitItems = buildEliteTraitItems(ZAGONSHCHIK_ELITE);
-  assert.equal(traitItems.length, 4);
+  assert.equal(traitItems.length, 3);
   assert.equal(traitItems[0].folderParent, "Элитные архетипы");
   assert.equal(traitItems[0].folder, "Загонщик");
   assert.equal(traitItems[0].type, "trait");
@@ -734,8 +745,8 @@ test("ZAGONSHCHIK_ELITE соответствует каноничной спец
   const talentItems = buildEliteTalentItems(ZAGONSHCHIK_ELITE);
   assert.equal(talentItems.length, 7);
   for (const ti of talentItems) {
-    assert.deepEqual(ti.system.aptitudes, [], "Пустые aptitudes для нейтральной сетки 300/450/600 XP");
-    assert.equal(ti.system.god, "", "Нейтральные таланты Загонщика не должны привязываться к богу Хаоса");
+    assert.deepEqual(ti.system.aptitudes, [], "Пустые aptitudes → нейтральная сетка 250/500/750 XP");
+    assert.equal(ti.system.god, "Неделимый", "Таланты Загонщика имеют Бога Неделимый по PDF DoomBC Core");
     assert.equal(ti.folderParent, "Элитные архетипы");
     assert.equal(ti.folder, "Загонщик");
   }
@@ -750,10 +761,10 @@ test("registerCustomElites идемпотентно добавляет Заго�
 
   const first = registerCustomElites(mockMod);
   assert.deepEqual(first.addedElites, ["Загонщик"]);
-  assert.equal(first.addedTraits, 4);
+  assert.equal(first.addedTraits, 3);
   assert.equal(first.addedTalents, 7);
   assert.equal(mockMod.ELITE_ARCHETYPES.length, 1 + CUSTOM_ELITES.length);
-  assert.equal(mockMod.ELITE_TRAITS_LIBRARY.length, 4);
+  assert.equal(mockMod.ELITE_TRAITS_LIBRARY.length, 3);
   assert.equal(mockMod.ELITE_TALENTS_LIBRARY.length, 7);
 
   const second = registerCustomElites(mockMod);
@@ -761,7 +772,7 @@ test("registerCustomElites идемпотентно добавляет Заго�
   assert.equal(second.addedTraits, 0);
   assert.equal(second.addedTalents, 0);
   assert.equal(mockMod.ELITE_ARCHETYPES.length, 1 + CUSTOM_ELITES.length);
-  assert.equal(mockMod.ELITE_TRAITS_LIBRARY.length, 4);
+  assert.equal(mockMod.ELITE_TRAITS_LIBRARY.length, 3);
   assert.equal(mockMod.ELITE_TALENTS_LIBRARY.length, 7);
 });
 
@@ -803,7 +814,7 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
     });
     assert.equal(first.seeded, true);
     assert.equal(first.packs["warhammer-dbc.traits"].createdFolders, 2);
-    assert.equal(first.packs["warhammer-dbc.traits"].createdItems, 4);
+    assert.equal(first.packs["warhammer-dbc.traits"].createdItems, 3);
     assert.equal(first.packs["warhammer-dbc.talents"].createdFolders, 2);
     assert.equal(first.packs["warhammer-dbc.talents"].createdItems, 7);
 
@@ -817,7 +828,7 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
     const ownTraits = traitsPack.docs.filter(
       d => d.folder?.name === "Загонщик" && d.folder?.folder?.name === "Элитные архетипы"
     );
-    assert.equal(ownTraits.length, 4);
+    assert.equal(ownTraits.length, 3);
 
     assert.equal(talentsPack.docs.length, 7);
     for (const td of talentsPack.docs) {
@@ -825,7 +836,7 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
       assert.equal(td.folder?.folder?.name, "Элитные архетипы");
       assert.deepEqual(td.system.aptitudes, ["general"]);
       assert.ok(td.system.slug && td.system.slug.length > 0);
-      assert.equal(td.system.god, "");
+      assert.equal(td.system.god, "Неделимый");
     }
 
     invalidated.length = 0;
@@ -837,7 +848,7 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
     assert.equal(second.packs["warhammer-dbc.traits"].alreadyUpToDate, true);
     assert.equal(second.packs["warhammer-dbc.talents"].alreadyUpToDate, true);
     assert.deepEqual(traitsPack.lockHistory, [false, true], "При повторном вызове не должно быть лишних unlock/lock");
-    assert.equal(traitsPack.docs.length, 4);
+    assert.equal(traitsPack.docs.length, 3);
     assert.equal(talentsPack.docs.length, 7);
     assert.equal(invalidated.length, 0);
 
@@ -849,7 +860,7 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
     assert.equal(partial.seeded, true);
     assert.equal(partial.packs["warhammer-dbc.traits"].createdFolders, 0);
     assert.equal(partial.packs["warhammer-dbc.traits"].createdItems, 1);
-    assert.equal(traitsPack.docs.length, 4);
+    assert.equal(traitsPack.docs.length, 3);
     assert.equal(traitsPack.locked, true);
 
     const failPack = makeMockCompendiumPack("warhammer-dbc.traits", { locked: true });
@@ -873,8 +884,10 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
 // ═══════════════════════════════════════════════════════════════════════════
 
 test("parseGearTokens корректно разбирает скобки, алиасы, количества и запятые внутри скобок", () => {
-  const tokens = parseGearTokens(ZAGONSHCHIK_ELITE.gear);
+  const sampleGear = "Дробовик Арбитрес (Боевой Дробовик), Карапаксная Броня, Вокс-свисток наведения, 2 Кибермастифа (компаньоны)";
+  const tokens = parseGearTokens(sampleGear);
   assert.equal(tokens.length, 4);
+  assert.equal(parseGearTokens(ZAGONSHCHIK_ELITE.gear).length, 4);
 
   assert.deepEqual(tokens[0], {
     raw: "Дробовик Арбитрес (Боевой Дробовик)",
@@ -937,7 +950,8 @@ test("resolveGearFromPacks матчит exact, normalized, alias, русские
     implants: []
   };
 
-  const res = resolveGearFromPacks(ZAGONSHCHIK_ELITE.gear, packs);
+  const sampleGear = "Дробовик Арбитрес (Боевой Дробовик), Карапаксная Броня, Вокс-свисток наведения, 2 Кибермастифа (компаньоны)";
+  const res = resolveGearFromPacks(sampleGear, packs);
 
   assert.equal(res.matched.length, 3);
   assert.equal(res.unmatched.length, 1);

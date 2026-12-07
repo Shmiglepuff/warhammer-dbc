@@ -12,6 +12,7 @@ import { TECH_DISCIPLINE_LABELS, techPowerXpCost } from "../../constants/tech-po
 import { esc } from "../../helpers/html.mjs";
 import { isAeldari } from "./constants.mjs";
 import { faithEffect } from "./visuals.mjs";
+import { miracleMetaByName } from "../../helpers/toad-rules.mjs";
 
 export class CharGenTrainingPowersMixin {
   // ── Проверка права на Веру и загрузка Молитв / Чудес ─────────────────────
@@ -20,23 +21,35 @@ export class CharGenTrainingPowersMixin {
     const { race, past, sub, arch } = this.resolved;
     const granted = [race?.skills, past?.skills, sub?.skills, arch?.skills].filter(Boolean).join(", ");
     if (/Common Lore\s*\([^)]*Imperial Creed/i.test(granted)) return true;
+    // Происхождения (Мир-Храм, Схола Прогениум) и культура XVII дают Common Lore (Imperial Creed).
+    if (/Мир-Храм|Схола Прогениум/i.test(String(this.S.loyOrigin || ""))) return true;
+    if (this.S.raceKey === "astartes" && (this.S.cultLegion === "XVII" || this.S.legion === "XVII")) return true;
     return (this.actor.system.groupSkills?.commonLore || []).some(skill => /Имперск(?:ий|ого) (?:Культ|Вер)|Imperial Creed/i.test(skill.specialty || ""));
   }
   _prayerCount() { return (this.S.archKey === "loyal08" ? 3 : 2) + (this.S.faith === "orthodoxy" ? 1 : 0); }
-  _startingMiracle() { return ["loyal06", "loyal08"].includes(this.S.archKey); }
-  async _faithTalentOptions(specialization) {
+  _startingMiracle() { return ["loyal06", "loyal08"].includes(this.S.archKey) || this.S.subKey === "saintBlood"; }
+  async _faithTalentOptions(specialization, { circleOneOnly = false } = {}) {
+    const cacheKey = `${specialization}:${circleOneOnly ? "c1" : "all"}`;
     this._faithOptions ||= new Map();
-    if (this._faithOptions.has(specialization)) return this._faithOptions.get(specialization);
+    if (this._faithOptions.has(cacheKey)) return this._faithOptions.get(cacheKey);
     const pack = game.packs.get("warhammer-dbc.talents");
     const docs = pack ? await packDocs(pack.collection) : [];
-    const options = docs.filter(doc => doc.type === "talent" && doc.system.specialization === specialization)
+    const options = docs.filter(doc => {
+      if (doc.type !== "talent" || doc.system.specialization !== specialization) return false;
+      if (circleOneOnly) {
+        const meta = miracleMetaByName(doc.name);
+        return (meta?.circle || Number(doc.system.tier) || 1) === 1;
+      }
+      return true;
+    })
       .map(doc => ({ id: doc.id, name: displayName(doc.name), notes: doc.system.notes || "", benefit: doc.system.benefit || doc.system.description || "" }))
       .sort((a, b) => a.name.localeCompare(b.name, "ru"));
-    this._faithOptions.set(specialization, options);
+    this._faithOptions.set(cacheKey, options);
     return options;
   }
   async _faithPrayerOptions() { return this._faithTalentOptions("Молитва Воодушевления"); }
-  async _faithMiracleOptions() { return this._faithTalentOptions("Чудо Веры"); }
+  /** Стартовые бесплатные Чудеса (Сестра Битвы, Проповедник, Кровь Святого) — ТОЛЬКО I Круг (стр. 187). */
+  async _faithMiracleOptions() { return this._faithTalentOptions("Чудо Веры", { circleOneOnly: true }); }
 
   // ── IV. Выучка: навыки, таланты и специализации ───────────────────────────
   _trainingSignature() {

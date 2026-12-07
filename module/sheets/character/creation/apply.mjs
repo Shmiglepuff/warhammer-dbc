@@ -81,10 +81,11 @@ export class ApplyCreationMixin {
     // Раны (только если ещё не заданы)
     // + Раны от расы (корбук: Огрин +15, Ратлинг −4; Сслит +15) и Прошлого.
     const w0 = await this._rollWoundsFormula(arch?.wounds);
+    const subWBonus = (sub?.traits || []).reduce((s, t) => s + (Number(t.effects?.woundsBonus) || 0), 0);
     const w  = w0 ? Math.max(1, w0 + (Number(race?.woundsMod) || 0) + (Number(past?.woundsMod) || 0)) : 0;
     if (w && (this.actor.system.wounds?.max || 0) === 0) {
       updates["system.wounds.max"]   = w;
-      updates["system.wounds.value"] = w;
+      updates["system.wounds.value"] = w + subWBonus;
     }
 
     // Влияние (Inf) по броску архетипа — только в пустое поле
@@ -99,10 +100,12 @@ export class ApplyCreationMixin {
     }
     // Мастер уже посчитал Inf (база расы + 1d5 или бросок архетипа, корбук стр. 4) — от него
     // зависят Очки Снаряжения, поэтому берём его значение, а не бросаем заново.
-    if (infValue != null && (chars.inf?.base || 0) === 0) updates["system.characteristics.inf.base"] = Number(infValue) || 0;
+    // Книга Трона Revised (стр. 9): стартовое Влияние лоялиста не выше 60 (65 при старте от 20 000+ xp).
+    const loyalInfCap = alignment === "loyalist" ? ((Number(this.actor.system.experience?.total) || 0) >= 20000 ? 65 : 60) : Infinity;
+    if (infValue != null && (chars.inf?.base || 0) === 0) updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, Number(infValue) || 0);
     else if (arch?.infRoll && (chars.inf?.base || 0) === 0) {
       const infv = await this._rollWoundsFormula(arch.infRoll);
-      if (infv) updates["system.characteristics.inf.base"] = infv;
+      if (infv) updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, infv);
     }
 
     // Склонности персонажа (8 выбранных; «Общее» всегда присутствует автоматически).
@@ -128,7 +131,8 @@ export class ApplyCreationMixin {
         traits = Math.max(0, traits - rmIds.length);
       }
     }
-    if (arch?.trait) traits += await this._createTraitsFromList([arch.trait], `Архетип: ${arch.name}`);
+    const archTraits = [...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
+    if (archTraits.length) traits += await this._createTraitsFromList(archTraits, `Архетип: ${arch.name}`);
     // Liber Noctis: общие черты смертных слуг Легиона и Происхождение Повелителя Ночи.
     if (arch?.extraTraits?.length) traits += await this._createTraitsFromList(arch.extraTraits, `Архетип: ${arch.name}`);
 
@@ -221,7 +225,7 @@ export class ApplyCreationMixin {
       return data.length ? (await this.actor.createEmbeddedDocuments("Item", data)).length : 0;
     };
     const prayers = tradition ? await grantFaithItems(faith?.prayers, "Молитва Воодушевления") : 0;
-    const miracles = tradition && ["Сестра Битвы", "Проповедник"].includes(arch?.name)
+    const miracles = (tradition || subraceKey === "saintBlood") && (["Сестра Битвы", "Проповедник"].includes(arch?.name) || subraceKey === "saintBlood")
       ? await grantFaithItems(faith?.miracle ? [faith.miracle] : [], "Чудо Веры") : 0;
 
     // Навыки архетипа/расы/культуры/Дома — выдаём БЕСПЛАТНО (grantedRank), опыт не тратится.
@@ -240,10 +244,21 @@ export class ApplyCreationMixin {
     // Происхождение — черта с Особенностью мира; Сыны Проклятых Легионов — Печать Генокода и Притязание.
     if (loyal) {
       const { originByKey, initGodProperty, setAffiliation } = await import("../../../loyalists/throne.mjs");
-      if (loyal.origin) {
+      // Книга Трона Revised (стр. 207, 213): Полк Астра Милитарум замещает Происхождение.
+      if (loyal.origin && loyal.affil?.kind !== "regiment") {
         const o = originByKey(loyal.origin);
         if (o) await this.actor.createEmbeddedDocuments("Item", [{ name: `Происхождение: ${o.name} — ${o.feature}`, type: "trait", img: "icons/svg/upgrade.svg",
-          system: { benefit: `${o.text}${raceKey === "astartes" ? "" : ` (${o.modsText})`}`, source: "Книга Трона, гл. II", hasRating: false, rating: 0, effects: {} } }]);
+          system: { benefit: `${o.text}${raceKey === "astartes" ? "" : ` (${o.modsText})`}`, source: "Книга Трона Revised, гл. II", hasRating: false, rating: 0, effects: {} } }]);
+      }
+      // Скитарий-лоялист (стр. 14): «Автономный Протокол» заменяет «My Own Master».
+      if (archKey === "skitarii") {
+        const mom = this.actor.items.find(i => i.type === "trait" && /My Own Master|Сам Себе Хозяин/i.test(i.name));
+        if (mom) {
+          await mom.update({
+            name: "Автономный Протокол / Autonomous Protocol",
+            "system.benefit": "Книга Трона Revised (гл. II, стр. 14): вместо My Own Master. Получает прямые боевые директивы по ноосфере и +10 к сопротивлению Страху и подавлению, пока в связи с техножрецом или командным узлом Механикус; при обрыве связи переходит на автономный протокол без штрафов."
+          });
+        }
       }
       await initGodProperty(this.actor);
       if (loyal.affil) await setAffiliation(this.actor, loyal.affil.kind, loyal.affil.name);
@@ -252,9 +267,15 @@ export class ApplyCreationMixin {
     if (gearPointPicks?.length) gearN += await this._grantGearPoints(gearPointPicks);
 
     await this.actor.setFlag("warhammer-dbc", "setupDone", true);
-    // Новый персонаж начинает с полным запасом Очков Судьбы (лоялист: Inf.b + Touched by the Fates + Вера).
-    if (this.actor.system.alignment === "loyalist" && (this.actor.system.fate?.max || 0) > (this.actor.system.fate?.value || 0))
-      await this.actor.update({ "system.fate.value": this.actor.system.fate.max });
+    // Новый персонаж начинает с полным запасом Очков Судьбы и Очков Веры (отдельные пулы).
+    const postPools = {};
+    if (this.actor.system.alignment === "loyalist" && (this.actor.system.fate?.max || 0) > (this.actor.system.fate?.value || 0)) {
+      postPools["system.fate.value"] = this.actor.system.fate.max;
+    }
+    if (this.actor.system.hasTrueFaith && (this.actor.system.faithPoints?.max || 0) > (this.actor.system.faithPoints?.value || 0)) {
+      postPools["system.faithPoints.value"] = this.actor.system.faithPoints.max;
+    }
+    if (Object.keys(postPools).length) await this.actor.update(postPools);
     this._applyThemeClasses();
 
     ui.notifications.info(`🧙 Создание: ${race?.label}${arch ? ` / ${arch.name}` : ""} — Черт ${traits}, Талантов ${talents}${psychicPowers ? `, Психосил ${psychicPowers}` : ""}${techPowers ? `, Техночудес ${techPowers}` : ""}${navigatorPowers ? `, Сил навигатора ${navigatorPowers}` : ""}${houseResult.mutations ? `, Мутаций навигатора ${houseResult.mutations}` : ""}${houseResult.corruption ? `, Порчи Дома ${houseResult.corruption}` : ""}${prayers ? `, Молитв ${prayers}` : ""}${miracles ? `, Чудес ${miracles}` : ""}, Навыков ${grantedSkills + cultSkills} (бесплатно)${implants ? `, имплантов ${implants}` : ""}, снаряжения ${gearN}.`);

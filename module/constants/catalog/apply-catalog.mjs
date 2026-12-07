@@ -95,7 +95,9 @@ function applyItemPatch(item, patch) {
     next.system = {};
   }
 
-  if (patch) {
+  // Не позволяем устаревшему оверлею «Жабьей Книги» (1-й редакции) откатывать позиции,
+  // перенесённые и обновлённые в «Книге Трона Revised» (system.book === "throne").
+  if (patch && !(next.system.book === "throne" && patch.system?.book === "toad")) {
     if (patch.name && patch.name !== next.name) next.name = patch.name;
     const pSys = patch.system || {};
     for (const [k, v] of Object.entries(pSys)) {

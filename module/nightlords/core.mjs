@@ -105,13 +105,16 @@ export async function applyNightOp(scene, op) {
     const v = typeof op.terror === "object" ? Number(op.terror.set) : st.terror + Number(op.terror);
     st.terror = Math.max(0, Math.min(10, Math.round(v) || 0));
   }
-  // Контекар (Летопись Пепла, 5+ записей): пока Контекар на сцене, Ужас не падает ниже 6 (кроме явного сброса сцены).
+  // Контекар (Летопись Пепла, 5+ записей, не менее 2 истинных стратегических/символических объектов):
+  // пока Контекар на сцене, Ужас не падает ниже 6 (кроме явного сброса сцены).
   if (!op.resetUsed && st.terror < 6 && scene?.tokens) {
     const hasAsh5 = [...scene.tokens].some(t => {
       const a = t.actor;
       if (!a || !hasElite(a, "Контекар")) return false;
       const con = a.getFlag?.(SYS, "nlCon");
-      return con?.sid === scene.id && Array.isArray(con.ashes) && con.ashes.length >= 5;
+      if (con?.sid !== scene.id || !Array.isArray(con.ashes) || con.ashes.length < 5) return false;
+      const realCount = con.ashes.filter(entry => typeof entry === "string" || entry?.real !== false).length;
+      return realCount >= 2;
     });
     if (hasAsh5) st.terror = Math.max(6, st.terror);
   }
@@ -127,19 +130,28 @@ export async function applyNightOp(scene, op) {
     st.log = [{ t: Date.now(), d: st.terror - before, v: st.terror, r: String(op.reason).slice(0, 120), by: op.by || game.user.name }, ...st.log].slice(0, 30);
   }
   await scene.setFlag(SYS, "night", st);
-  // Колдун Нострамо: при потемнении сцены получает +1 Тень; при Ярком свете Тени мгновенно сгорают.
+  // Колдун Нострамо: при потемнении сцены получает +1 Тень (не чаще +1 в Раунд от затемнения);
+  // при Ярком свете Тени мгновенно сгорают (кроме собственных сил колдуна — keepSorcererId).
   if (op.light && op.light !== oldLight && scene?.tokens) {
     const order = ["bright", "normal", "dim", "dark"];
     const darker = order.indexOf(op.light) > order.indexOf(oldLight);
     const bright = op.light === "bright";
+    const darkRoundKey = `${game.combat?.id || scene.id}:${game.combat?.round ?? st.round ?? 0}`;
     if (darker || bright) {
       for (const tok of scene.tokens) {
         const a = tok.actor;
         if (!a || !hasElite(a, "Колдун Нострамо")) continue;
         const er = eliteRes(a, "Колдун Нострамо");
         if (!er) continue;
-        if (bright) { if (resValue(a, er) > 0) await setRes(a, er, 0); }
-        else if (darker) await setRes(a, er, resValue(a, er) + 1);
+        if (bright) {
+          if (op.keepSorcererId && op.keepSorcererId === a.id) continue;
+          if (resValue(a, er) > 0) await setRes(a, er, 0);
+        } else if (darker) {
+          const con = a.getFlag?.(SYS, "nlCon") || {};
+          if (con.lastDarkGain === darkRoundKey) continue;
+          await a.setFlag(SYS, "nlCon", { ...con, lastDarkGain: darkRoundKey });
+          await setRes(a, er, resValue(a, er) + 1);
+        }
       }
     }
   }
@@ -160,20 +172,20 @@ export async function setNl(actor, patch) {
 // ── Двигатели Элитных Архетипов (гл. VI): ресурс каждой элитки ─────────────
 const cb = (a, k) => Number(a?.system?.characteristics?.[k]?.bonus) || 0;
 export const ELITE_RES = {
-  "Атраментар":       { key: "oath", label: "Очки Клятвы", icon: "fa-shield-halved", max: a => cb(a, "t"),
-    hint: "+1 за атаку, принятую вместо Подопечного, и за убийство того, кто его ранил. Хранятся до конца сессии." },
+  "Атраментар":       { key: "oath", label: "Очки Клятвы", icon: "fa-shield-halved", max: a => cb(a, "t"), start: 1,
+    hint: "Начинает сессию с 1 при наличии Подопечного (макс. T.b). +1 за перехват удара (макс. +1/Раунд) и +1 за убийство Обидчика. До конца сессии." },
   "Повелитель Когтя": { key: "orders", label: "Приказы", icon: "fa-bullhorn", max: a => cb(a, "fel"), combat: true,
-    hint: "F.b на бой (полный запас в начале боя). Не больше двух Приказов за Раунд: первый — свободным действием, второй — полудействием. Приказы действуют на Астартес в Командном Присутствии." },
+    hint: "F.b на бой (полный запас в начале боя). До двух Приказов за Раунд: первый — Свободным Действием, второй — Полудействием. Действуют на до F.b братьев-Астартес Когтя в КП." },
   "Крылатый Ужас":    { key: "blink", label: "Варп-Рывки в сцене", icon: "fa-bolt", blink: true,
-    hint: "Раз в Раунд вместо Движения на A.b × 5 м. Первый в сцене бесплатен, дальше тест W+10, Провал — 1 Порча." },
+    hint: "Раз в Раунд Полудействием вместо Движения на A.b × 3 м. Первый в сцене бесплатен, дальше тест W+0 (Провал — +1 Порча и смещение на 1d5 м)." },
   "Свежеватель":      { key: "vials", label: "Склянки", icon: "fa-flask-vial", max: a => cb(a, "int"),
-    hint: "Прогеноиды Астартес — 2, органы чемпиона или чудовища с Inf 30+ — 1. Хранятся между сессиями." },
+    hint: "Прогеноиды Астартес — 2, органы чемпиона или чудовища Inf 30+ — 1 (макс. I.b). Хранятся между сессиями." },
   "Колдун Нострамо":  { key: "shadows", label: "Тени", icon: "fa-moon", max: a => Number(a?.system?.psyker?.rating) || 1, dark: true,
-    hint: "+1 в начале Хода во тьме (Пожиратель Света — +2), при Ярком свете сгорают. 1 Тень: +5 к манифестации или −10 к Феноменам." },
+    hint: "+1 в начале Хода во тьме (Пожиратель Света — +2) и +1 при затемнении (не чаще 1/Раунд); на Ярком свету сгорают (кроме своих сил). 1 Тень: +5 к психотесту или −10 к Феноменам." },
   "Контекар":         { key: "devast", label: "Опустошение", icon: "fa-fire", max: a => cb(a, "wp"),
-    hint: "+1 за каждый разрушенный значимый объект (Выжженная Земля). До конца сессии." },
+    hint: "+1 за каждый разрушенный значимый объект (Выжженная Земля, не чаще 1/Раунд). До конца сессии." },
   "Отряд Ужаса":      { key: "use", label: "Полезность", icon: "fa-scale-unbalanced", max: () => 10, start: 3,
-    hint: "+1 за Приговор, действие Ужаса на 3+ Успеха, голову Inf 40+; −2 за проваленный приказ. 0 в конце сессии — казнь." }
+    hint: "+1 за Приговор, действие Ужаса на 3+ Успеха (1/сцену), голову Inf 40+; −2 за провал приказа/бегство. 0 в конце сессии — казнь." }
 };
 export const eliteResList = (actor) => actorEliteList(actor)
   .map(name => (ELITE_RES[name] ? { ...ELITE_RES[name], eliteName: name } : null))
@@ -204,7 +216,7 @@ export function trophyStats(actor) {
   const flayed = hasTalent(actor, "Flayed Trophies");
   const hunter = hasTalent(actor, "Head Hunter");
   const limit = tb + (flayed ? 2 : 0) + (hunter ? 2 : 0);
-  const cap = flayed ? 15 : 10;
+  const cap = (flayed || hunter) ? 15 : 10;
   const list = nlFlags(actor).trophies.slice(0, Math.max(0, limit));
   let intimidate = 0, terror = 0;
   for (const t of list) {

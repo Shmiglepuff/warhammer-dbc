@@ -1,14 +1,28 @@
 // module/sheets/character/pickers.mjs — методы листа персонажа (рефакторинг 2026-10-26)
-import { ALIGN_LABEL, CHAR_APTITUDES, aptitudeCat, charAptitudeSet, dynamicAptKind, resolveTalentAptitudes, specialTalentCostXP, talentApts, talentCostXP } from "../../constants/advancement.mjs";
+import { ALIGN_LABEL, CHAR_APTITUDES, aptitudeCat, charAptitudeSet, dynamicAptKind, resolveTalentAptitudes, specialTalentCostXP, talentApts, talentCostXP, virtueCatForItem } from "../../constants/advancement.mjs";
 import { APTITUDES, CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
 import { cultureCat } from "../../constants/legions.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../constants/skills.mjs";
+import { actorEliteList } from "../../helpers/elites.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { psyRatingTalentCost } from "../../helpers/toad-rules.mjs";
+import { affilEntry } from "../../loyalists/throne.mjs";
+import { talentReqRows } from "./elite-become.mjs";
 import { Dialog, TALENT_ALIAS, TALENT_CHOICE_SEP, ruSpec, ruTalentEntry, describeTalentEntry, cultFxOf, centerPicker, pickerPos } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { cleanNorm } from "../../helpers/utils.mjs";
+
+function pickerAffilFriendly(actor, name) {
+  const raw = String(actor?.system?.loyalAffil || "");
+  const idx = raw.indexOf(":");
+  if (idx < 0 || !name) return false;
+  const entry = affilEntry(raw.slice(0, idx), raw.slice(idx + 1));
+  if (!entry?.friendly) return false;
+  const low = String(name).toLowerCase();
+  return String(entry.friendly).split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
+    .some(tok => low.includes(tok) || tok.includes(low.split(" / ")[0].trim()));
+}
 
 export class PickerMixin {
   /** Создаёт Черты из списка {name,benefit,rating,hasRating,effects}, пропуская существующие по имени. */
@@ -166,46 +180,102 @@ export class PickerMixin {
     }
     const ordered = [...groups.entries()].sort((a, b) => a[1].sort - b[1].sort || a[0].localeCompare(b[0], "ru"));
     const kindLabel = kind === "trait" ? "черты" : (kind === "mutation" ? "мутации" : "таланта");
-    // Склонности персонажа — для авто-цены таланта (стр. 23-24).
+    // Склонности, имеющиеся таланты/черты и элитные архетипы — для авто-цены и проверки требований (стр. 23-24).
     const charApts = charAptitudeSet(this.actor.system.aptitudes);
+    const actorElites = actorEliteList(this.actor);
+    const actorElitesLow = actorElites.map(n => n.toLowerCase());
+    const ownedItemNames = new Set((this.actor.items || [])
+      .filter(i => i.type === "talent" || i.type === "trait")
+      .flatMap(i => {
+        const p = String(i.name || "").split("/")[0].trim().toLowerCase();
+        return [p, p.replace(/\s*\([^)]*\)\s*$/, "").trim()];
+      }).filter(Boolean));
+    const allTalentNames = kind === "talent"
+      ? new Set(docs.flatMap(d => {
+          const p = String(d.name || "").split("/")[0].trim().toLowerCase();
+          return [p, p.replace(/\s*\([^)]*\)\s*$/, "").trim()];
+        }).filter(Boolean))
+      : new Set();
+    const reqOpts = { talentNames: allTalentNames, ownedTalents: ownedItemNames, actorElites: actorElitesLow };
+    const reqCache = new Map();
 
     const body = ordered.map(([label, g]) => {
       const rows = g.items
         .sort((a, b) => ((a.system.tier || 0) - (b.system.tier || 0)) || a.name.localeCompare(b.name, "ru"))
         .map(d => {
+          const enKey = String(d.name || "").split("/")[0].trim().toLowerCase();
+          const isOwned = kind === "talent" && ownedItemNames.has(enKey);
           const tier = (kind === "talent" && d.system.tier) ? `<span class="pick-tier">Ур.${d.system.tier}</span>` : "";
-          const req  = d.system.requirement ? `<span class="pick-req">${esc(d.system.requirement)}</span>` : "";
-          const ben  = esc(d.system.benefit || d.system.description || "—");
+          const ben  = esc(d.system.benefit || d.system.description || "—").replace(/\n/g, "<br>");
+          const reqRows = kind === "talent" ? talentReqRows(d, this.actor, reqOpts) : [];
+          if (kind === "talent") reqCache.set(d.id, reqRows);
+          const failedReqs = reqRows.filter(r => r.ok === false);
+          const reqOk = failedReqs.length === 0;
+          const isMyElite = kind === "talent" && /^Элитный\s+архетип\s*:/i.test(String(d.system.specialization || "")) && reqRows.some(r => r.isElite && r.ok === true);
+
           let cost = "";
+          let metaBadges = "";
+          let reqSubHtml = "";
+          let descReqHtml = "";
           if (kind === "talent") {
-            // Mastery / Beyond Human наследуют склонности выбранной Х-ки/Навыка
-            // (стр. 62) — цена станет известна только после выбора привязки.
+            const rawApts = (d.system.aptitudes || []).filter(Boolean);
+            const aptLabels = rawApts.map(a => APTITUDES[a] || a);
+            const godLabel = String(d.system.god || "").trim();
             const dyn = dynamicAptKind(d.name);
+            const cultCat = cultureCat("talent", d.name, d.folder?.name ?? d.folder, cultFxOf(this.actor))
+              || (pickerAffilFriendly(this.actor, d.name) ? "ally" : null)
+              || virtueCatForItem(this.actor, godLabel);
             if (dyn) {
               const range = this._dynamicTalentCostRange(d, charApts, dyn);
               cost = `<span class="pick-cost cost-dyn" data-tooltip="Склонности «как у ${dyn === "char" ? "Характеристики" : "Навыка"}» — цена зависит от выбора при покупке (стр. 62)">${range} XP</span>`;
             } else {
-              const cat = aptitudeCat(charApts, d.system.aptitudes || []);
-              const toadXp = psyRatingTalentCost(this.actor, d.name);   // «Жабья Книга»: 200×PR
-              const specXp = specialTalentCostXP(this.actor, d.name);   // Sound Constitution: 100 / 70 XP
-              const xp  = toadXp ?? specXp ?? talentCostXP(d.system.tier, d.system.aptitudes || [], charApts,
-                cultureCat("talent", d.name, d.folder?.name ?? d.folder, cultFxOf(this.actor)));
+              const cat = cultCat || aptitudeCat(charApts, rawApts);
+              const toadXp = psyRatingTalentCost(this.actor, d.name);
+              const specXp = specialTalentCostXP(this.actor, d.name);
+              const xp  = toadXp ?? specXp ?? talentCostXP(d.system.tier, rawApts, charApts, cultCat);
               cost = toadXp != null
                 ? `<span class="pick-cost cost-${cat}" data-tooltip="«Жабья Книга Псайкеров»: 200 xp × PR, на который продвигается псайкер">${xp} XP</span>`
                 : specXp != null
                   ? `<span class="pick-cost cost-ally" data-tooltip="Особая цена таланта по правилам корбука (стр. 66)">${xp} XP</span>`
-                  : `<span class="pick-cost cost-${cat}" data-tooltip="${ALIGN_LABEL[cat]} — совпадений склонностей: ${talentApts(d.system.aptitudes).filter(a=>charApts.has(a)).length}${(d.system.aptitudes||[]).filter(Boolean).length ? "" : " (склонностей нет — считается «Общая»)"}">${xp} XP</span>`;
+                  : `<span class="pick-cost cost-${cat}" data-tooltip="${ALIGN_LABEL[cat]} — совпадений склонностей: ${talentApts(rawApts).filter(a=>charApts.has(a)).length}${rawApts.length ? "" : " (склонностей нет — считается «Общая»)"}">${xp} XP</span>`;
             }
+            const mParts = [];
+            if (godLabel) mParts.push(`<span class="pick-tag pick-tag-god">${esc(godLabel)}</span>`);
+            if (aptLabels.length) mParts.push(`<span class="pick-tag pick-tag-apt">${esc(aptLabels.join(", "))}</span>`);
+            else mParts.push(`<span class="pick-tag pick-tag-apt">Общая</span>`);
+            metaBadges = mParts.join("");
+
+            if (reqRows.length) {
+              const chips = reqRows.map(r => {
+                const st = r.ok === true ? "ok" : r.ok === false ? "bad" : "gm";
+                const sym = r.ok === true ? "✓" : r.ok === false ? "✗" : "◆";
+                const hv = r.have ? ` <em>(${esc(r.have)})</em>` : "";
+                return `<span class="pick-req-chip ${st}" data-tooltip="${r.ok === true ? "Требование выполнено" : r.ok === false ? "Требование не выполнено" : "Проверяет ГМ"}">${sym} ${esc(r.text)}${hv}</span>`;
+              }).join("");
+              reqSubHtml = `<div class="pick-req-bar"><span class="pick-req-lbl">Треб.:</span>${chips}</div>`;
+              descReqHtml = `<div class="pick-desc-meta"><div><b>Требования:</b> ${chips}</div><div><b>Склонности:</b> ${esc(aptLabels.length ? aptLabels.join(", ") : "Общая (нейтральный)")}${godLabel ? ` · <b>Бог / Добродетель:</b> ${esc(godLabel)}` : ""}</div></div>`;
+            } else {
+              reqSubHtml = `<div class="pick-req-bar is-none"><span class="pick-req-lbl">Без требований</span>${metaBadges}</div>`;
+              descReqHtml = `<div class="pick-desc-meta"><div><b>Требования:</b> нет</div><div><b>Склонности:</b> ${esc(aptLabels.length ? aptLabels.join(", ") : "Общая (нейтральный)")}${godLabel ? ` · <b>Бог / Добродетель:</b> ${esc(godLabel)}` : ""}</div></div>`;
+            }
+          } else if (d.system.requirement) {
+            reqSubHtml = `<div class="pick-req-bar"><span class="pick-req-lbl">Треб.:</span><span class="pick-req-chip gm">${esc(d.system.requirement)}</span></div>`;
           }
-          // «Стог» для поиска: название + группа + требования + склонности.
-          const hay = [d.name, label, d.system.requirement, d.system.tier ? `ур.${d.system.tier} ур${d.system.tier}` : "", ...(d.system.aptitudes || [])].filter(Boolean).join(" ").toLowerCase();
-          return `<div class="pick-row" data-name="${esc(String(d.name).toLowerCase())}" data-hay="${esc(hay)}">
+
+          // «Стог» для поиска: название + группа + требования + склонности + бог.
+          const hay = [d.name, label, d.system.requirement, d.system.god, d.system.specialization, d.system.tier ? `ур.${d.system.tier} ур${d.system.tier}` : "", ...(d.system.aptitudes || [])].filter(Boolean).join(" ").toLowerCase();
+          const rowCls = ["pick-row", isOwned ? "pick-row-owned" : "", (kind === "talent" && !reqOk) ? "pick-row-locked" : ""].filter(Boolean).join(" ");
+          const addTip = kind === "talent" && !reqOk
+            ? `Не выполнены требования: ${failedReqs.map(r => r.text).join(", ")} (клик — подтвердить покупку по решению ГМа)`
+            : "Купить и добавить на лист";
+          return `<div class="${rowCls}" data-name="${esc(String(d.name).toLowerCase())}" data-hay="${esc(hay)}" data-req-ok="${reqOk ? "1" : "0"}" data-owned="${isOwned ? "1" : "0"}" data-my-elite="${isMyElite ? "1" : "0"}">
             <div class="pick-head">
               <button type="button" class="pick-exp" data-tooltip="Показать описание">▸</button>
-              <span class="pick-name" data-tooltip="Раскрыть">${esc(d.name)}</span>${tier}${req}${cost}
-              <button type="button" class="pick-add" data-id="${d.id}" data-tooltip="Купить и добавить на лист">＋</button>
+              <span class="pick-name" data-tooltip="Раскрыть">${esc(d.name)}</span>${isOwned ? `<span class="pick-owned">✓ Изучен</span>` : ""}${reqRows.length ? metaBadges : ""}${tier}${cost}
+              <button type="button" class="pick-add${kind === "talent" && !reqOk ? " is-locked" : ""}" data-id="${d.id}" data-tooltip="${esc(addTip)}">＋</button>
             </div>
-            <div class="pick-desc" style="display:none;">${ben}</div>
+            ${reqSubHtml}
+            <div class="pick-desc" style="display:none;">${descReqHtml}<div class="pick-desc-body">${ben}</div></div>
           </div>`;
         }).join("");
       return `<div class="pick-group" data-group="${esc(label)}" data-parent="${esc(g.parent)}"><div class="pick-group-head" data-tooltip="Свернуть / развернуть"><span class="pick-caret">▾</span>${esc(label)} <span class="pick-count">${g.items.length}</span></div><div class="pick-group-body">${rows}</div></div>`;
@@ -216,18 +286,27 @@ export class PickerMixin {
     const grpOptions = [`<option value="">Все группы</option>`, ...[...parents].map(([par, labels]) =>
       labels.length === 1 && labels[0] === par ? `<option value="g:${esc(par)}">${esc(par)}</option>`
         : `<optgroup label="${esc(par)}"><option value="p:${esc(par)}">${esc(par)} — все</option>${labels.map(l => `<option value="g:${esc(l)}">${esc(l.replace(par + " · ", ""))}</option>`).join("")}</optgroup>`)].join("");
+    const availSelect = kind === "talent"
+      ? `<select class="pick-avail" data-tooltip="Фильтр по требованиям и элитным архетипам">
+          <option value="">Все таланты</option>
+          <option value="ready">Доступные мне (✓)</option>
+          ${actorElites.length ? `<option value="my-elite">Мои элитки (${esc(actorElites.join(", "))})</option>` : ""}
+          <option value="unowned">Ещё не изученные</option>
+        </select>`
+      : "";
 
     const content = `<div class="wh-item-picker">
       <div class="pick-top">
-        <input type="text" class="pick-search" placeholder="Поиск ${kindLabel}: название, группа, склонность…"/>
+        <input type="text" class="pick-search" placeholder="Поиск ${kindLabel}: название, требования, группа, склонность…"/>
         <select class="pick-grp" data-tooltip="Показать только группу">${grpOptions}</select>
+        ${availSelect}
         <button type="button" class="pick-custom" data-tooltip="Создать свой ${kindLabel} с нуля">＋ Своё</button>
       </div>
       <div class="pick-list">${body || "<em>Пусто</em>"}</div>
     </div>`;
 
     new Dialog({
-      title: kind === "trait" ? "Добавить черту" : (kind === "mutation" ? "Добавить мутацию / Дар" : "Добавить талант"),
+      title: kind === "trait" ? "Добавить черту" : (kind === "mutation" ? "Добавить мутацию / Дар" : "Покупка таланта — требования и цена XP"),
       content,
       buttons: { close: { label: "Закрыть" } },
       default: "close",
@@ -243,26 +322,38 @@ export class PickerMixin {
           ev.preventDefault(); ev.stopPropagation();
           const d = docs.find(x => x.id === ev.currentTarget.dataset.id);
           if (!d) return;
+          if (kind === "talent") {
+            const unmet = (reqCache.get(d.id) || []).filter(r => r.ok === false);
+            if (unmet.length) {
+              const ok = await Dialog.confirm({
+                title: "Не выполнены требования таланта",
+                content: `<p>Для покупки <b>${esc(d.name)}</b> не выполнены требования:</p>
+                  <ul>${unmet.map(r => `<li><b>${esc(r.text)}</b>${r.have ? ` (сейчас: ${esc(r.have)})` : ""}</li>`).join("")}</ul>
+                  <p>Всё равно купить талант (по решению ГМа)?</p>`
+              });
+              if (!ok) return;
+            }
+          }
           const obj = d.toObject();
           if (kind === "talent") {
             // Авто-цена по склонностям; помечаем как купленный (учитывается в Опыте).
             obj.system = obj.system || {};
             const dyn = dynamicAptKind(d.name);
             if (dyn) {
-              // Mastery / Beyond Human: сначала выбор привязки (стр. 62), затем
-              // цена по склонностям выбранной Характеристики/Навыка (стр. 23-24).
               const pick = await this._promptDynamicAptTalent(d, dyn, charApts);
-              if (!pick) return;                       // отмена — ничего не покупаем
+              if (!pick) return;
               obj.system.specialization = pick.label;
-              obj.system.aptitudes      = pick.apts;   // фиксируем на предмете
-              obj.system.aptSource      = pick.key;    // ключ Х-ки/навыка для пересчёта
+              obj.system.aptitudes      = pick.apts;
+              obj.system.aptSource      = pick.key;
               obj.system.cost           = pick.cost;
               if (dyn === "char") {
                 obj.system.effects = { ...(obj.system.effects || {}), charBonusStat: pick.key };
               }
             } else {
-              obj.system.cost = psyRatingTalentCost(this.actor, d.name) ?? specialTalentCostXP(this.actor, d.name) ?? talentCostXP(d.system.tier, d.system.aptitudes || [], charApts,
-                cultureCat("talent", d.name, d.folder?.name ?? d.folder, cultFxOf(this.actor)));
+              const cultCat = cultureCat("talent", d.name, d.folder?.name ?? d.folder, cultFxOf(this.actor))
+                || (pickerAffilFriendly(this.actor, d.name) ? "ally" : null)
+                || virtueCatForItem(this.actor, d.system.god);
+              obj.system.cost = psyRatingTalentCost(this.actor, d.name) ?? specialTalentCostXP(this.actor, d.name) ?? talentCostXP(d.system.tier, d.system.aptitudes || [], charApts, cultCat);
             }
             obj.system.purchased = true;
           }
@@ -280,33 +371,38 @@ export class PickerMixin {
         };
         html.find(".pick-exp").on("click", ev => { ev.preventDefault(); toggle(ev.currentTarget.closest(".pick-row")); });
         html.find(".pick-name").on("click", ev => toggle(ev.currentTarget.closest(".pick-row")));
-        // Поиск: каждое слово должно найтись в названии, группе, требованиях или склонностях.
-        // Если запрос совпал с названием группы — группа показывается целиком.
+        // Поиск + фильтр группы + фильтр доступности.
         const applyFilter = () => {
           const q = String(html.find(".pick-search").val() || "").toLowerCase().trim();
           const words = q.split(/\s+/).filter(Boolean);
           const g = String(html.find(".pick-grp").val() || "");
+          const avail = String(html.find(".pick-avail").val() || "");
           html.find(".pick-group").each((_, gr) => {
             const inGrp = !g || (g.startsWith("p:") ? gr.dataset.parent === g.slice(2) : gr.dataset.group === g.slice(2));
             const grpHit = words.length && words.every(w => (gr.dataset.group || "").toLowerCase().includes(w));
             let shown = 0;
             gr.querySelectorAll(".pick-row").forEach(r => {
-              const ok = inGrp && (!words.length || grpHit || words.every(w => (r.dataset.hay || r.dataset.name || "").includes(w)));
+              const availOk = !avail
+                || (avail === "ready" && r.dataset.reqOk === "1")
+                || (avail === "my-elite" && r.dataset.myElite === "1")
+                || (avail === "unowned" && r.dataset.owned !== "1");
+              const ok = inGrp && availOk && (!words.length || grpHit || words.every(w => (r.dataset.hay || r.dataset.name || "").includes(w)));
               r.classList.toggle("pick-hidden", !ok); if (ok) shown++;
             });
             gr.style.display = shown ? "" : "none";
-            const cnt = gr.querySelector(".pick-count"); if (cnt) cnt.textContent = (words.length || g) ? `${shown}` : `${gr.querySelectorAll(".pick-row").length}`;
-            if (words.length || g) gr.classList.remove("pick-collapsed");
+            const cnt = gr.querySelector(".pick-count"); if (cnt) cnt.textContent = (words.length || g || avail) ? `${shown}` : `${gr.querySelectorAll(".pick-row").length}`;
+            if (words.length || g || avail) gr.classList.remove("pick-collapsed");
           });
         };
         html.find(".pick-search").on("input", applyFilter);
         html.find(".pick-grp").on("change", applyFilter);
+        html.find(".pick-avail").on("change", applyFilter);
         html.find(".pick-group-head").on("click", ev => {
           const gr = ev.currentTarget.closest(".pick-group"); gr.classList.toggle("pick-collapsed");
           const c = gr.querySelector(".pick-caret"); if (c) c.textContent = gr.classList.contains("pick-collapsed") ? "▸" : "▾";
         });
       }
-    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-item-picker-dialog"], ...pickerPos(580, 660) }).render(true);
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-item-picker-dialog"], ...pickerPos(720, 680) }).render(true);
   }
 
   /**

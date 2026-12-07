@@ -51,22 +51,22 @@ export const RACES = {
   },
 
   custodes: {
-    label: "Кустодий", subraces: [], archOnly: ["loyal01"],
+    label: "Кустодий", cost: 3000, minStartXp: 9000, subraces: [], archOnly: ["loyal01"],
     chars: { ws:40, bs:35, s:35, t:35, ag:35, int:30, per:35, wp:35, fel:25, inf:25 },
     bonusRolls: 2, bonusPoints: 7, charShift: 0, size: 1,
     skills: "Athletics+10, Awareness+10, Common Lore (Imperium, War), Dodge+10, Forbidden Lore (Heresy, Daemons), Linguistics (High Gothic, Low Gothic, Battle Cant), Parry+20, Scrutiny, Scholastic Lore (любые 2)",
-    talents: ["Ambidextrous", "Bulging Biceps", "Heightened Senses (All)", "Jaded", "Nerves of Steel", "Quick Draw", "Resistance (Cold, Heat, Poisons, Psychic Powers)", "Unarmed Warrior", "Weapon Training (Legion, Power, Bolt)"],
+    talents: ["Ambidextrous", "Bulging Biceps", "Heightened Senses (All)", "Jaded", "Nerves of Steel", "Quick Draw", "Resistance (Cold, Heat, Poisons, Psychic Powers)", "Unarmed Warrior", "Legion Weapon Training", "Exotic Weapon Training (Оружие Кустодиев)"],
     traits: [
       { name: "Nimble / Проворный", benefit: "Атакующим по нему −A.b к попаданию.", rating: 10, hasRating: true, effects: {} },
       { name: "Size (1) / Размер (1)", benefit: "Размер +1 к SPD.", rating: 1, hasRating: true, effects: { sizeMod: 1 } },
       { name: "Unnatural Strength (5) / Сверхъестественная Сила (5)", benefit: "+5 к Бонусу Силы.", rating: 5, hasRating: true, effects: { charBonusStat: "s", charBonusValue: 5 } },
       { name: "Unnatural Toughness (5) / Сверхъестественная Стойкость (5)", benefit: "+5 к Бонусу Стойкости.", rating: 5, hasRating: true, effects: { charBonusStat: "t", charBonusValue: 5 } },
       { name: "Unnatural WS (2) / Сверхъестественное Оружейное Мастерство (2)", benefit: "+2 к Бонусу WS.", rating: 2, hasRating: true, effects: { charBonusStat: "ws", charBonusValue: 2 } },
-      { name: "Golden Blood / Золотая Кровь", benefit: "Иммунитет к обычным ядам и болезням; удвоенное пассивное восстановление; +1 к максимуму Судьбы; нет мутаций при Cor ниже 80.", effects: {} },
-      { name: "Guardians of the Throne / Стражи Трона", benefit: "Inf не ниже 25; Давление на любого имперца ниже Инквизитора. Элитные архетипы Кустодиев стоят на 500 xp дешевле.", effects: {} }
+      { name: "Golden Blood / Золотая Кровь", benefit: "Иммунитет к обычным ядам и болезням; удвоенное пассивное восстановление; +1 к максимуму Судьбы (в пределах капа +2); нет мутаций при Cor ниже 80.", effects: {} },
+      { name: "Guardians of the Throne / Стражи Трона", benefit: "Inf не ниже 25; Давление на любого имперца ниже Инквизитора. Шедевр Императора: не выбирает Происхождение и Стремления; Элитные Архетипы покупаются за полную цену XP.", effects: {} }
     ],
     gear: "Броня Аурамита и вооружение по архетипу Страж",
-    desc: "Индивидуально созданный биоалхимический страж Императора. Не выбирает Происхождение и Стремления."
+    desc: "Индивидуально созданный биоалхимический страж Императора (старт от 9 000+ xp, цена расы 3 000 xp). Не выбирает Происхождение и Стремления."
   },
 
   azuriane: {
@@ -536,7 +536,7 @@ export const SUBRACE_DATA = {
     traits: []
   },
   stunted: {
-    archExclude: ["witch", "renegadePsyker"],
+    archExclude: ["witch", "renegadePsyker", "loyal10", "loyal11"],
     label: "Затупленный", cost: 500,
     effect: "Трейт Blunted (1), но максимум Очков Бесчестия −1 (минимум 1). За 750/1000/1250 xp — Blunted 2/3/4 (и штраф к максимуму Бесчестия −2/−3/−4, всё ещё минимум 1). Мутации — как у Космодесантника. Не берёт архетипы с трейтом Psyker (Ведьма, Беглый Псайкер).",
     traits: [{ name: "Blunted (1) / Затупленный (1)", benefit: "Тусклая душа: защита от психосил и существ Варпа. Максимум Очков Бесчестия −1 (минимум 1).", rating: 1, hasRating: true, effects: {} }]
@@ -553,29 +553,29 @@ export const SUBRACE_DATA = {
   },
   saintBlood: {
     label: "Кровь Святого", cost: 1000, loyalOnly: true,
-    effect: "Книга Трона, гл. II (заменяет «Наследника» для лоялиста): +1 к максимуму Очков Судьбы, трейт Pure Soul (1). Видения святого предка во сне/медитации. Чудесное Спасение / Божественная Защита — два броска, берётся меньший. Трейт True Faith стоит 500 xp (вместо 1000), первое Чудо Веры — бесплатно.",
+    effect: "Книга Трона Revised, гл. II (заменяет «Наследника» для лоялиста): +1 к максимуму Очков Судьбы (в пределах капа +2), трейт Pure Soul (1) (снижает обычную Порчу на 1 до 0, Порчу от Провала — до минимума 1). Видения святого предка во сне/медитации. Чудесное Спасение / Божественная Защита — два броска, берётся меньший. Трейт True Faith стоит 500 xp (вместо 1000), первое Чудо Веры I Круга — бесплатно.",
     traits: [
-      { name: "Saint Blood / Кровь Святого", benefit: "+1 к максимуму Очков Судьбы; при Чудесном Спасении / Божественной Защите бросает Влияние и Безумие дважды и берёт меньшее; True Faith стоит 500 xp, первое Чудо бесплатно.", hasRating: false, effects: {} },
-      { name: "Pure Soul (1) / Чистая Душа (1)", benefit: "Получаемая Порча уменьшается на 1 (минимум 1).", rating: 1, hasRating: true, effects: {} }
+      { name: "Saint Blood / Кровь Святого", benefit: "+1 к максимуму Очков Судьбы (в пределах капа +2); при Чудесном Спасении / Божественной Защите бросает Влияние и Безумие дважды и берёт меньшее; True Faith стоит 500 xp, первое Чудо I Круга бесплатно.", hasRating: false, effects: {} },
+      { name: "Pure Soul (1) / Чистая Душа (1)", benefit: "Обычная получаемая Порча уменьшается на 1 (до 0); Порча от Провала уменьшается на 1 (до минимума 1).", rating: 1, hasRating: true, effects: {} }
     ]
   },
   primaris: {
     label: "Примарис", cost: 1500, loyalOnly: true,
-    effect: "Книга Трона, гл. II (субраса Астартес Ультима Основания): Сухожильные Катушки (Unnatural T +1, Natural Armour 1), Магнификат (Unnatural S +1, +3 к максимуму Ран), Велизарианская Печь (1/бой при Ранах ниже половины — свободное действие: +10 S и T на T.b Раундов, игнорирует Оглушение и Усталость; затем +1 Усталость). Может носить броню Мк X и старых марок.",
+    effect: "Книга Трона Revised, гл. II (субраса Астартес Ультима Основания или Переход Рубикона за 1500 xp): Сухожильные Катушки (Unnatural T +1, Natural Armour 1), Магнификат (Unnatural S +1, +3 к максимуму Ран), Велизарианская Печь (1/бой при Ранах ниже половины либо при срабатывании Критического Эффекта — свободное действие: +10 S и T на T.b Раундов, игнорирует Оглушение и Усталость; затем +1 Усталость). Может носить броню Мк X; подгонка старых марок требует 1 смены работы и теста Trade (Armourer)−10.",
     traits: [
       { name: "Sinew Coils / Сухожильные Катушки", benefit: "Unnatural T (+1) и Natural Armour (1).", hasRating: false, effects: { charBonuses: [{ stat: "t", value: 1 }], naturalArmour: 1 } },
       { name: "Magnificat / Магнификат", benefit: "Unnatural S (+1) и +3 к максимуму Ран (Размер остаётся 1).", hasRating: false, effects: { charBonuses: [{ stat: "s", value: 1 }], woundsBonus: 3 } },
-      { name: "Belisarian Furnace / Велизарианская Печь", benefit: "Раз за бой при Ранах < ½ макс.: свободным действием +10 к S и T на T.b Раундов, игнорирует Оглушение и Усталость; после окончания — +1 Усталость.", hasRating: false, effects: {} }
+      { name: "Belisarian Furnace / Велизарианская Печь", benefit: "Раз за бой при Ранах < ½ макс. либо при срабатывании Критического Эффекта: свободным действием +10 к S и T на T.b Раундов, игнорирует Оглушение и Усталость; после окончания — +1 Усталость.", hasRating: false, effects: {} }
     ]
   },
   pariah: {
-    archExclude: ["witch", "renegadePsyker"],
+    archExclude: ["witch", "renegadePsyker", "loyal10", "loyal11"],
     label: "Пария", cost: 1500,
     effect: "Аура чернокнижия (W.b×3 м): иммунитет к психосилам/демоническим дарам; псайкеры −бPR×3; демоны −30; не имеет Порчи/Судьбы; −30 социальные (кроме запугивания), −60 к псайкерам/демонам. Не может брать Архетипы Ведьма и Псайкер.",
     traits: [{ name: "Pariah / Пария", benefit: "Аура чернокнижия (Untouchable).", hasRating: false, effects: {} }]
   },
   discordant: {
-    archExclude: ["skitarii", "heretek"],
+    archExclude: ["skitarii", "heretek", "loyal12"],
     label: "Дискордант", cost: 1500,
     talents: ["Enemy (Adeptus Mechanicus, Dark Mechanicum)"],
     effect: "Аура Haywire (W.b×3 м, интенсивность W.b): глушит технику; иммунитет к электромагнитным полям; бионика и импланты изнашиваются. Талант Enemy (Adeptus Mechanicus, Dark Mechanicum). Не может брать Архетипы Техножрец и Скитарий.",

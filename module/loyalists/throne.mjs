@@ -43,20 +43,25 @@ export async function shiftClaim(actor, n, reason = "") {
     content: card(`Притязание ${GOD_RU[godOwner(actor)] || "Бога"}: ${cur} → ${next}`, `<div class="roll-outcome">${esc(reason)}</div>`) });
 }
 
-/** Испытание: 1d10 ≤ Притязания — Бог напоминает о себе (таблица «Тирания Бога»). */
+/** Испытание (Книга Трона Revised, гл. II, VII): 1d10 ≤ Притязания (+2 при Знаке «Голос» Cor 60+, без двойного броска). */
 export async function rollTrial(actor) {
   const god = godOwner(actor); if (!god) return;
   const claim = claimOf(actor);
+  const cor = Number(actor.system.corruption?.value) || 0;
+  const ins = Number(actor.system.insanity?.value) || 0;
+  const voiceBonus = cor >= 60 ? 2 : 0;
+  const thr = Math.min(10, claim + voiceBonus);
   const r = await new Roll("1d10").evaluate();
-  let body = `<div class="roll-threshold">Притязание <b>${claim}</b> · бросок <b>${r.total}</b></div>`;
+  let body = `<div class="roll-threshold">Притязание <b>${claim}</b>${voiceBonus ? ` +2 (Знак «Голос», Cor 60+) → порог <b>${thr}</b>` : ""} · бросок <b>${r.total}</b></div>`;
   const rolls = [r];
-  if (r.total > claim) body += `<div class="roll-outcome"><span class="roll-success">${GOD_RU[god]} молчит в этой сессии.</span></div>`;
+  if (r.total > thr) body += `<div class="roll-outcome"><span class="roll-success">${GOD_RU[god]} молчит в этой сессии.</span></div>`;
   else {
     const t = await new Roll("1d10").evaluate(); rolls.push(t);
     const row = GOD_TYRANNY.find(x => t.total >= x.from && t.total <= x.to);
     body += `<div class="roll-outcome"><span class="roll-failure">${GOD_RU[god]} напоминает о себе.</span></div>
       <div class="roll-threshold">«Тирания Бога» — бросок <b>${t.total}</b>: <b>${esc(row?.name)}.</b> ${esc(row?.text)}</div>
-      ${row?.name === "Искушение" ? `<div class="roll-threshold">Характеристика Бога: <b>${GOD_CHAR[god]}</b>.</div>` : ""}`;
+      ${row?.name === "Искушение" ? `<div class="roll-threshold">Характеристика Бога: <b>${GOD_CHAR[god]}</b>.</div>` : ""}
+      ${ins >= 60 ? `<div class="roll-threshold"><i>Безумие 60+: −10 к тесту W против Тирании Бога.</i></div>` : ""}`;
   }
   return ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls, content: card(`Испытание: ${esc(actor.name)}`, body) }, chatMode()));
 }
@@ -83,6 +88,11 @@ Hooks.on("updateActor", (actor, change, options, userId) => {
 // ── Испытание в начале сессии: ГМ подтверждает раз в сутки ────────────────
 Hooks.once("init", () => {
   game.settings.register(SYS, "throneTrialDay", { scope: "world", config: false, type: String, default: "" });
+  game.settings.register(SYS, "loyalVirtueXpMode", {
+    name: "Книга Трона: цена продвижений по Добродетелям",
+    hint: "Опциональное правило Книги Трона (гл. I, стр. 6, Приложение стр. 213): считать цену продвижений лоялистов по Добродетели (Доблесть↔Чистота и Стойкость↔Прозрение враждебны) вместо Склонностей.",
+    scope: "world", config: true, type: Boolean, default: false
+  });
 });
 Hooks.once("ready", () => {
   if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
@@ -104,7 +114,8 @@ Hooks.once("ready", () => {
 import { SORORITAS_ORDERS, GUARD_REGIMENTS, MINOR_ORDOS } from "../constants/loyalists.mjs";
 /** Виды принадлежности: какие архетипы их выбирают и откуда список. */
 export const AFFILIATIONS = {
-  order: { label: "Обет Ордена", prefix: "", list: SORORITAS_ORDERS, arch: /сестра битвы|госпитальер|целестин|канонисс|репенти/i },
+  // Книга Трона Revised (стр. 207): Госпитальер и Диалогус не получают Обетов Боевых Орденов!
+  order: { label: "Обет Ордена", prefix: "", list: SORORITAS_ORDERS, arch: /сестра битвы|целестин|канонисс|репенти|серафим|имагифер|доминион|ретрибьютор/i },
   regiment: { label: "Полк", prefix: "", list: GUARD_REGIMENTS, arch: /гвардеец|штурмовик|сцион|комиссар|ветеран гвардии/i },
   ordo: { label: "Малый Ордос", prefix: "", list: MINOR_ORDOS, arch: /аколит|инквизитор|дознавател/i }
 };

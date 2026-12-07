@@ -25,7 +25,7 @@ const APT = {
   WS: "ws", BS: "bs", S: "s", T: "t", A: "ag", I: "int", P: "per", W: "wp",
   F: "fel", Inf: "inf", FC: "fieldcraft", Fin: "finesse", Def: "defence",
   Off: "offence", Gen: "general", Soc: "social", Knw: "knowledge",
-  Tec: "tech", Psi: "psyker"
+  Tec: "tech", Psi: "psyker", Psy: "psyker"
 };
 const apt = (s) => (s || "").split(",").map(x => x.trim()).filter(Boolean)
   .map(x => APT[x]).filter(Boolean);
@@ -1785,12 +1785,18 @@ export const TALENT_LIBRARY = [].concat(
       "Персонаж получает еще +3 Очка Судьбы, а все арлекины под его командованием – +1. При выборе Ролей, Мастер Труппы может дать себе три роли (кроме Пешки и Шута), не входящих в пул ролей. Персонаж и все арлекины под его командованием перед боем могут соединить все имеющиеся у них очки судьбы в единый пул, из которого каждый участник труппы может их использовать как свои. Персонаж и все арлекины под его командованием получают Unnatural WS, BS, A (+2). Взяв талант Divine Comedian, Мастер Труппы открывает Путь Возвышения в Роль в Рхана Дандре: Маска Смеха.")
   ]),
 
-  // «Жабья Книга Псайкеров» (автор — Жаба): действие Вмешательство и его Таланты.
-  // Чудеса Веры «Жабьей Книги» (toad-extra.mjs): 500 xp (см. toadFixedTalentCost), активация — 1 Очко Судьбы.
-  subgroup("Жабья Книга", "Чудеса Веры", TOAD_MIRACLES.map(m => T(m.name, 3, "Неделимый", "W, Gen", "True Faith",
-    `${m.meta}.\n\n${m.desc}` + (m.profile?.length ? "\n\nПрофиль: " + m.profile.map(p => Object.entries(p).map(([k, v]) => `${k} ${v}`).join(" · ")).join("; ") : "")
-    + "\n\nЧудо Веры, не психосила: изучение 500 xp, активация — 1 Очко Судьбы. Требует трейт True Faith.\n\n◆ Источник: «Жабья Книга Псайкеров», автор — Жаба.",
-    "Чудо Веры"))),
+  // Чудеса Веры (Книга Трона Revised, гл. VI, на основе «Жабьей Книги Псайкеров»): 3 Круга (300/500/750 xp, −100 с Верой).
+  subgroup("Жабья Книга", "Чудеса Веры", TOAD_MIRACLES.map(m => {
+    const circle = m.circle || 2;
+    const req = circle === 1 ? "True Faith"
+      : circle === 2 ? "True Faith, Inf 30+ (или 3 000+ потраченного xp)"
+      : "True Faith, Inf 50+ (или 6 000+ потраченного xp)";
+    const xpStr = `${m.xp || 500} xp (${(m.xp || 500) - 100} xp с Добродетелью Вера)`;
+    return T(m.name, circle, "Неделимый", "W, Gen", req,
+      `${m.meta}.\n\n${m.desc}` + (m.profile?.length ? "\n\nПрофиль: " + m.profile.map(p => Object.entries(p).map(([k, v]) => `${k} ${v}`).join(" · ")).join("; ") : "")
+      + `\n\nЧудо Веры (${circle === 1 ? "I" : circle === 2 ? "II" : "III"} Круг), не психосила: изучение ${xpStr}, активация — 1 Очко Веры (приоритетно) или 1 Очко Судьбы.${m.cooldown13h ? " Не чаще 1 раза в 13 часов." : ""}\n\n◆ Источник: Книга Трона (гл. VI), на основе «Жабьей Книги Псайкеров» (автор — Жаба).`,
+      "Чудо Веры");
+  })),
 
   subgroup("Жабья Книга", "Вмешательство", [
     T("Stop Grumbling! / Не Бухти!", 2, "Нургл", "P, Off", "Forbidden Lore (Psykers)+0/Common Lore (Adeptus Astra Telepathica)+10",

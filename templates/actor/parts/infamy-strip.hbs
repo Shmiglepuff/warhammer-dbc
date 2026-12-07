@@ -36,9 +36,10 @@
     <div class="dp-ip-extra-body">
       {{#if loyalDeath}}
       <div class="dp-ip-faith">
-        <button type="button" class="dp-ip-spend loy-fate cg-raw" data-fate="escape" data-tooltip="Чудесное Спасение (Книга Трона, гл. I): при смерти — навсегда −(1d10+10) Влияния и +1d10 Безумия; эффект, вызвавший смерть, игнорируется. Влияние 0 — не сработает."><i class="wh-gi gi-sparkles"></i> Чудесное Спасение</button>
-        <button type="button" class="dp-ip-spend loy-fate cg-raw" data-fate="protect" data-tooltip="Божественная Защита: при смерти — навсегда −(1d5+5) Влияния и +1d5 Безумия, чудом выжить. С Inf 50+ — очнуться на имперском корабле, в соборе или крепости Ордена."><i class="wh-gi gi-checked-shield"></i> Божественная Защита</button>
-        <button type="button" class="dp-ip-spend loy-fate cg-raw" data-fate="martyr" data-tooltip="Мученичество: мог спастись, но принял смерть ради долга — союзники восстанавливают Очки Судьбы и до конца боя получают +10 против Страха, Шока и Подавления."><i class="wh-gi gi-candle-light"></i> Мученичество</button>
+        <button type="button" class="dp-ip-spend loy-fate cg-raw" data-fate="escape" data-tooltip="Чудесное Спасение (Книга Трона Revised, гл. I): при смерти — навсегда −(1d10+10) Влияния и +1d10 Безумия; эффект, вызвавший смерть, игнорируется (доступно и Живому Святому). Влияние 0 — не сработает."><i class="wh-gi gi-sparkles"></i> Чудесное Спасение</button>
+        <button type="button" class="dp-ip-spend loy-fate cg-raw" data-fate="protect" data-tooltip="Божественная Защита: при смерти — навсегда −(1d5+5) Влияния и +1d5 Безумия, чудом выжить (недоступно Живому Святому). С Inf 50+ — очнуться на имперском корабле, в соборе или крепости Ордена."><i class="wh-gi gi-checked-shield"></i> Божественная Защита</button>
+        <button type="button" class="dp-ip-spend loy-fate cg-raw" data-fate="martyr" data-tooltip="Мученичество (Inf 10+, 1/сцену на союзника): сознательно принять смерть ради долга — союзники-лоялисты восстанавливают 1d5 потраченных Очков Судьбы (не Веры) и до конца боя получают +10 против Страха, Шока и Подавления."><i class="wh-gi gi-candle-light"></i> Мученичество</button>
+        <button type="button" class="dp-ip-spend loy-fate cg-raw" data-fate="burn" data-tooltip="Сжигание Очка Судьбы (стр. 9): −(1d5+5) Влияния навсегда (провал при 0) или −1 макс. Судьбы с согласия ГМа. Очки Веры сжигать нельзя."><i class="wh-gi gi-flame"></i> Сжечь Судьбу</button>
       </div>
       {{/if}}
       {{#if patronage.adv}}

@@ -78,7 +78,7 @@ export const REROLL_TALENTS = Object.freeze([
     name: "Unshakeable Faith",
     label: "Непоколебимая Вера",
     pattern: /\bUnshakeable Faith\b|Непоколебимая Вера/i,
-    kinds: ["fear", "pinning", "morale"],
+    kinds: ["fear", "shock", "corruption"],
     limitScope: "scene",
     rerollType: "d100"
   },

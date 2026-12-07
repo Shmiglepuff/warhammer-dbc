@@ -18,6 +18,7 @@ function WM(name, o) {
     folderParent: o.parent === null ? undefined : (o.parent ?? "Стрелковое"),
     system: {
       description: o.desc || "", notes: "",
+      ...(o.book ? { book: o.book } : {}),
       category: o.cat || "ranged", modGroup: o.group || "other",
       requirement: o.req ? `${o.req}. Установка: Tech-Use+0 или Trade (Weaponsmith)+20 (если не с оружием).`
                          : "Установка: Tech-Use+0 или Trade (Weaponsmith)+20 (если не с оружием).",
@@ -435,7 +436,21 @@ const _WEAPON_MODS_LIBRARY = [
     desc: "+2 Dmg для одиночных выстрелов. Не встречается в качестве ниже Best.Q." }),
   WM("Паттерн: Ксана", { folder: F_PAT, group: "las", r: 0, req: REQ_PAT,
     effects: { damageMod: 2, reliabilityMod: -2, addProps: [{ key: "tearing" }, { key: "surge", rating: 2 }] },
-    desc: "+2 Dmg, свойства Tearing и Surge (2), −2 Надёжность." })
+    desc: "+2 Dmg, свойства Tearing и Surge (2), −2 Надёжность." }),
+
+  // ── Книга Трона Revised, гл. V: Анти-Варп, Пси-арканное и Серые Рыцари ──
+  WM("Noctic Shield / Ноктиковый Щит", { folder: F_SHIELD, parent: null, cat: "melee", group: "shield", w: 1, r: 4, book: "throne",
+    req: "Стандартные щиты (корбук, стр. 215)",
+    effects: { addProps: [{ key: "reinforced" }, { key: "sanctified" }], removeProps: ["primitive"] },
+    desc: "Книга Трона Revised (стр. 176–177). Снимает Primitive, даёт +1 AP, Reinforced и Sanctified; AP работает против Warp Weapon. С Blade Shield позволяет парировать Психострельбу (Снаряд/Обстрел/Шторм — не Взрывы, Дыхания, ментальные) 1 попад./Успех; при попадании Снаряда в прикрытую зону удваивает AP щита. Инверсия (1 смена, FL Warp+20/Necrons+10): подавляет анти-варп, +5 психотест / +10 Феномены. Good: конус 3×2 м (+20/+10 от Аур). Best: 1/Раунд на 3+ Успехах + BS−20 отражает Снаряд (−2 эPR)." }),
+  WM("Пси-арканное оружие / Psi-Arcane Weapon", { folder: M_POWER, parent: PAR_M, cat: "melee", group: "power", r: 4, book: "throne",
+    req: "Силовое оружие (+1 R к базовому, макс. R: 5); несовместимо с альтернативными излучателями и матрицами",
+    effects: { addProps: [{ key: "reinforced" }] },
+    desc: "Книга Трона Revised (стр. 178). Работает как Силовое оружие, получает Reinforced и не отключается от Haywire. Внутри нуль-поля Парии превращается в примитивное оружие. Генератор можно уничтожить Избирательной атакой (−30, AP 6, 8 Ран) или на 99–00 повреждённым оружием → гаснет и центрирует Варп-Феномен (+20)." }),
+  WM("Old Nemesis Pattern / Старый Паттерн Немезис-Оружия", { folder: M_PSY, parent: PAR_M, cat: "melee", group: "psychic", r: 4, book: "throne",
+    req: "Немезис-оружие (к профилю Посоха штраф Dmg/Pen не применяется)",
+    effects: { damageMod: -2, penMod: -1 },
+    desc: "Книга Трона Revised (стр. 180). Снижает показатели Немезис-оружия на −2 Dmg и −1 Pen (не ниже 0). Встроенное оружие по правилам Handlegun / Shaftgun (БЕЗ Independent): в одноручное/Меч — пистолет Compact или Combi; в Алебарду/Глефу — винтовка (Болт/Плазма/Мельта/Огнемёт/Волкит/Грав). Встроенное теряет Accurate, получает Inaccurate, Rld ×2 (макс. 10) и −1 Баланс алебарды (без Combi)." })
 ];
 
 // Модификации оружия из docx книг Аэльдари (aeldari-gear-ext.mjs): эльдарские и друкхарийские.

@@ -89,9 +89,13 @@ export function effectiveNimble(actor, phys = physiology(actor)) {
   if (power) {
     const s = power.system;
     const isDragonScale = /Dragon\s*Scale|Драконья Чешуя/i.test(power.name);
-    const heavy = !isDragonScale && (s.apSecond?.kind === "super" || (Number(s.unS) || 0) > 0 || (Number(s.sizeMin) || 0) > 1);
+    // Книга Трона Revised (стр. 201, 214): Броня Аурамита сохраняет Nimble (10) Кустодия без Чёрного Панциря (терминатор Аллари — нет).
+    const isAuramiteStd = (!!s.auramite || /Броня Аурамита|Auramite/i.test(power.name)) && s.apSecond?.kind !== "super";
+    const heavy = !isDragonScale && !isAuramiteStd && (s.apSecond?.kind === "super" || (Number(s.unS) || 0) > 0 || (Number(s.sizeMin) || 0) > 1);
     if (isDragonScale) {
       note = "Драконья Чешуя сохраняет Nimble (стр. 233)";
+    } else if (isAuramiteStd) {
+      note = "Броня Аурамита сохраняет Nimble (10) без Чёрного Панциря (Книга Трона, гл. VIII)";
     } else if (heavy || !phys.carapaceNimble) {
       value = 0;
       note = heavy ? "Терминаторская броня / Экзо-Костюм: Nimble теряется"

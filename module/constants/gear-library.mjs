@@ -954,8 +954,13 @@ const _GEAR_LIBRARY = [
 .concat(AEL_GEAR_EXT.map(x => G(x.name, "misc", x.r, 0, { description: x.desc })))
 // Полное снаряжение Аэльдари, Эльдарские Руны, 8 Артефактов Гемункулов, Друкхари/Арлекины/Экзодиты.
 .concat(AELDARI_FULL_GEAR)
-// Антипсайкерский арсенал «Жабьей Книги Псайкеров» (автор — Жаба) без боевых профилей: ошейники, обереги, нуль-поля…
-.concat(TOAD_GEAR.filter(g => !g.profiles.length && !g.armour.length).map(g =>
-  G(g.name, "mystic", g.r, 0, { description: `[${g.section}] ${g.desc} ◆ «Жабья Книга Псайкеров», автор — Жаба.` })));
+// Антипсайкерский арсенал («Книга Трона Revised», гл. V + «Жабья Книга Псайкеров») без боевых профилей и не перенесённый в профильные библиотеки.
+.concat(TOAD_GEAR.filter(g => !g.profiles.length && !g.armour.length && !g.inDedicated).map(g => {
+  const item = G(g.name, "mystic", g.r, Number(g.wt) || 0, {
+    description: `[${g.section}] ${g.desc} ◆ ${g.book === "throne" ? "«Книга Трона Revised», гл. V." : "«Жабья Книга Псайкеров», автор — Жаба."}`
+  });
+  if (g.book) item.system.book = g.book;
+  return item;
+}));
 
 export const GEAR_LIBRARY = applyCatalogOverlay(_GEAR_LIBRARY, { pack: "gear" });

@@ -518,71 +518,111 @@ export const CORE_ELITE_ENGINES = {
     key: "Загонщик",
     slug: "zagonshchik",
     name: "Загонщик",
-    subtitle: "Падший Арбитр · Командный Свист и Координация Стаи",
-    god: "Кастом / Арбитес",
+    subtitle: "Падший Арбитр · Двойной Контур (Зверь/Машина) и Кольцо Загона",
+    god: "Отступник / Core",
     theme: "arbites",
     icon: "fa-solid fa-crosshairs",
     matcher: /загонщик|zagonshchik/i,
     hasStages: false,
     maxStage: 0,
-    primaryCounter: "whistles",
+    primaryCounter: "trophyNodes",
     dynamicCaps: {
-      maxWhistles: { char: "per", min: 1 }
+      maxPack: { maxOf: ["per", "int"], min: 2 },
+      maxNodes: 3,
+      maxElectro: 3,
+      maxReroll: 1
     },
     capLabels: [
-      { key: "maxWhistles", label: "Координация Стаи (P.b)" }
+      { key: "maxPack", label: "Поток телеметрии (P.b; лимит Миньонов max(P.b, I.b))" },
+      { key: "maxNodes", label: "Трофейные узлы (Потрошение Хрома)" }
     ],
     counters: [
-      { key: "whistles", label: "Командный Свист", capKey: "maxWhistles", defaultValue: "max", resetTo: "max" }
+      { key: "trophyNodes", label: "Трофейные узлы (Хром)", capKey: "maxNodes", defaultValue: 0, resetTo: 0 },
+      { key: "electroCharges", label: "Электрокожух (3/бой)", capKey: "maxElectro", defaultValue: 3, resetTo: 3 },
+      { key: "aquilaReroll", label: "Спиленная Аквила (1/сцена)", capKey: "maxReroll", defaultValue: 1, resetTo: 1 }
     ],
     toggles: [
       {
-        key: "triangulation",
-        label: "Триангуляция Ствола (Размер цели ≤ 1)",
+        key: "mastiff1Machine",
+        label: "Пёс 1: Режим «Машина» (выкл. = «Зверь»)",
         minStage: 0,
-        hint: "Стая кибермастифов наводит ствол Загонщика: 1 мастиф — Размер цели ≤ 1; 2 мастифа — Размер цели ≤ 2."
+        hint: "«Зверь»: Лояльность=P, +2 SPD, Unnatural P(+2), преследование при Выходе из боя. «Машина»: Лояльность=I, From Beyond, Sturdy, −1 SPD, снятие штрафов тьмы/дыма/лёгкого укрытия в 5 м."
+      },
+      {
+        key: "mastiff2Machine",
+        label: "Пёс 2: Режим «Машина» (выкл. = «Зверь»)",
+        minStage: 0,
+        hint: "Повторное переключение того же мастифа чаще чем раз в 2 Раунда перегревает мост: 1 Усталость («Зверь») или 1d5 непогл. E в голову («Машина»)."
+      },
+      {
+        key: "triangulation",
+        label: "Кольцо Загона (Триангуляция ≥90°, Размер цели ≤ +1)",
+        minStage: 0,
+        hint: "Цель окружена Загонщиком и мастифом (или 2 мастифами) под углом ≥90°: Реакция Свободной Атаки +10 при Избегании и отрезание пути отхода (Размер ≤ +1)."
+      },
+      {
+        key: "corticalOverride",
+        label: "Синхронный Срыв (Перегрузка Моста · I.b Раундов)",
+        minStage: 0,
+        hint: "1/бой: мастиф получает оба режима («Зверь» + «Машина») и +1 Реакцию; по окончании — 1d10 непогл. E в голову до ремонта (Tech-Use−10)."
       }
     ],
     lists: [
       {
         key: "markedPrey",
-        label: "Отмеченная Добыча",
+        label: "Цели в Кольце Загона / Установленные узлы",
         max: 4,
-        placeholder: "Имя Отмеченной Добычи..."
+        placeholder: "Цель или модификация мастифа..."
       }
     ],
     spends: [
       {
-        id: "punitive-whistle",
-        name: "Карательный Свист",
-        counter: "whistles",
-        cost: 1,
+        id: "dual-cortex-switch",
+        name: "Двойной Контур: Переключить режим",
+        counter: "trophyNodes",
+        cost: 0,
         minStage: 0,
-        text: "За свободное действие направить стаю: связанные кибермастифы получают +10 на атаки и Натиск по Отмеченной Добыче до конца раунда."
+        text: "В начале Хода переключить 1 мастифа за Свободное действие (или всю свору за Полудействие) между «Зверем» и «Машиной». Чаще 1 раза в 2 Раунда — перегрев (1 Усталость или 1d5 E в голову)."
       },
       {
-        id: "order-iron-grip",
-        name: "Приказ: Мёртвая Хватка",
-        counter: "whistles",
-        cost: 1,
+        id: "triangulation-strike",
+        name: "Кольцо Загона: Свободная Атака (+10)",
+        counter: "trophyNodes",
+        cost: 0,
         minStage: 0,
-        text: "Кибермастиф в ближнем контакте фиксирует Отмеченную Добычу (+10 на Захват / Snare), лишая цель Уклонения до освобождения."
+        text: "Цель в Кольце Загона успешно Избежала атаки: другой участник Кольца тратит Реакцию на Свободную Атаку или приём (Повалить/Захват/Обезоруживание) с +10 (1/Раунд на цель)."
       },
       {
-        id: "pack-regroup",
-        name: "Перегруппировка Стаи",
-        counter: "whistles",
-        cost: 1,
+        id: "triangulation-cutoff",
+        name: "Кольцо Загона: Отрезать отход (Размер ≤ +1)",
+        counter: "trophyNodes",
+        cost: 0,
         minStage: 0,
-        text: "Связанные кибермастифы совершают тактическое Полудвижение без провокации свободных атак."
+        text: "Реакция при начале движения/отступления цели Размера ≤ +1: встречный тест Command(P) или Tech-Use(I) против A цели — сместить её вектор движения до Полудвижения."
       },
       {
-        id: "scorch-volley",
-        name: "Залп на Выжигание",
-        counter: "whistles",
-        cost: 2,
+        id: "broken-aquila-reroll",
+        name: "Спиленная Аквила: Переброс (1/сцена)",
+        counter: "aquilaReroll",
+        cost: 1,
         minStage: 0,
-        text: "Согласованный обстрел по Отмеченной Добыче с наводкой стаи: +10 к попаданию и +2 к Пробитию (с Триангуляцией игнорирует лёгкое укрытие)."
+        text: "Перебросить проваленный тест Security, Stealth или ухода от погони в имперских городах и на кораблях."
+      },
+      {
+        id: "electro-carapace",
+        name: "Электрокожух: Разряд 1d5+2 E(El)",
+        counter: "electroCharges",
+        cost: 1,
+        minStage: 0,
+        text: "Поразить атакующего мастифа в рукопашной или Борьбе разрядом 1d5+2 E(El) со свойством Shocking (3 раза за бой)."
+      },
+      {
+        id: "chain-hunt",
+        name: "Закон Бродячей Стаи: Цепная Травля (1 ОС/ОБ)",
+        counter: "trophyNodes",
+        cost: 0,
+        minStage: 0,
+        text: "1/бой при срабатывании Триангуляции за 1 Очко Судьбы / Бесчестия: каждое попадание в Кольце даёт следующему участнику бесплатную Свободную Атаку (до 2 доп. атак, всего до 3 ударов в цепи)."
       }
     ]
   }
@@ -664,6 +704,9 @@ export function computeEngineCaps(defOrKey, actor = null, stage = 0) {
     for (const [k, spec] of Object.entries(def.dynamicCaps)) {
       if (typeof spec === "number") {
         caps[k] = spec;
+      } else if (Array.isArray(spec?.maxOf) && spec.maxOf.length) {
+        const vals = spec.maxOf.map(ch => getCharacteristicBonus(actor, ch, 0));
+        caps[k] = Math.max(spec.min ?? 1, ...vals);
       } else if (spec?.char) {
         caps[k] = getCharacteristicBonus(actor, spec.char, spec.min ?? 1);
       }
@@ -944,10 +987,10 @@ export async function spendEngineAction(actor, engineKey, spendIndex) {
 
   const counterKey = spend.counter || def.primaryCounter;
   const counterDef = def.counters.find(c => c.key === counterKey) || def.counters[0];
-  const cost = Math.max(0, Number(spend.cost) || 1);
+  const cost = spend.cost === 0 ? 0 : Math.max(0, Number(spend.cost) || 1);
   const available = Number(cur.counters[counterKey]) || 0;
 
-  if (available < cost) {
+  if (cost > 0 && available < cost) {
     globalThis.ui?.notifications?.warn?.(`${def.name}: недостаточно «${counterDef?.label || counterKey}» (нужно ${cost}, есть ${available}).`);
     return {
       ok: false,
@@ -978,8 +1021,8 @@ export async function spendEngineAction(actor, engineKey, spendIndex) {
   }
 
   const capMain = Number(cur.caps[counterDef?.capKey]) || 0;
-  let nextState = mutateEngineCounter(cur, counterKey, -cost, capMain);
-  const costParts = [`−${cost} ${counterDef?.label || counterKey} (${nextState.counters[counterKey]}/${capMain})`];
+  let nextState = cost > 0 ? mutateEngineCounter(cur, counterKey, -cost, capMain) : cur;
+  const costParts = cost > 0 ? [`−${cost} ${counterDef?.label || counterKey} (${nextState.counters[counterKey]}/${capMain})`] : ["Тактическое действие"];
 
   for (const [ek, ev] of extraCosts) {
     const eNeed = Math.max(0, Number(ev) || 0);

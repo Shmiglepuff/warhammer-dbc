@@ -259,11 +259,11 @@ function findResolvedDocForLink(link, resolvedMinionDocs) {
 }
 
 /**
- * Проверить балансные ограничения Option B для элитного архетипа «Загонщик»:
- *  • Максимум 2 активных кибермастифа в бою (`activeMastiffs <= 2`).
- *  • Предупреждение о запрещённом тяжёлом / плазменном / мельта-турельном оружии у кибермастифов.
- *  • Общий лимит Реакций стаи (`<= ownerReactions`).
- *  • Лимит Размера цели для Триангуляции Ствола (`targetSize <= 1` при 1 мастифе, `<= 2` при 2 мастифах).
+ * Проверить правила элитного архетипа «Загонщик» (DoomBC Core · Отступники):
+ *  • 2 бесплатных Кибермастифа-Ренегата без требований Inf; дополнительные — через Minion of Chaos до max(P.b, I.b).
+ *  • Предупреждение о запрещённом вооружении спинной турели (только пистолет/компакт SP, Las или Stub до R1; без тяжёлого/плазмы/мельты).
+ *  • Закон Бродячей Стаи: передача 1 Реакции в Раунд (не более 2 Реакций на одно существо за Раунд).
+ *  • Триангуляция Загона (отрезание пути отхода): Размер цели не выше +1 (не более чем на +1 выше Размера мастифа 0).
  */
 export function validateZagonshchikPackLimits(ownerActor, linkedMinions = null, resolvedMinionDocs = [], opts = {}) {
   const links = Array.isArray(linkedMinions) ? linkedMinions.map(normalizeMinionEntry).filter(Boolean) : getLinkedMinions(ownerActor);
@@ -292,10 +292,12 @@ export function validateZagonshchikPackLimits(ownerActor, linkedMinions = null, 
         const wType = String(item.system?.weaponType || "").toLowerCase().trim();
         const wClass = String(item.system?.weaponClass || "").toLowerCase().trim();
         const wName = String(item.name || "");
+        const avail = Number(item.system?.availability);
         const isPlasmaOrMelta = FORBIDDEN_WEAPON_TYPES.has(wType) || FORBIDDEN_WEAPON_NAME_RE.test(wName);
         const isHeavyTurret = FORBIDDEN_WEAPON_CLASSES.has(wClass);
+        const isTooRareTurret = wClass !== "melee" && Number.isFinite(avail) && avail > 1;
 
-        if (isPlasmaOrMelta || isHeavyTurret) {
+        if (isPlasmaOrMelta || isHeavyTurret || isTooRareTurret) {
           const entry = {
             minionUuid: link.uuid,
             minionName: doc.name || link.alias || link.uuid,
@@ -308,21 +310,24 @@ export function validateZagonshchikPackLimits(ownerActor, linkedMinions = null, 
             code: isPlasmaOrMelta ? "forbidden-mastiff-weapon" : "forbidden-mastiff-heavy-weapon",
             severity: "warning",
             ...entry,
-            message: `Кибермастиф «${entry.minionName}»: недопустимое тяжёлое/плазменное/мельта-вооружение («${entry.weaponName}»).`
+            message: `Кибермастиф «${entry.minionName}»: недопустимое вооружение спинной турели («${entry.weaponName}» — разрешены пистолет/компакт SP, Las или Stub до R1).`
           });
         }
       }
     }
   }
 
-  const maxActiveMastiffs = 2;
+  const hasMinionTalent = actorItems(ownerActor).some(i => i?.type === "talent" && /Minion of Chaos|Миньон Хаоса/i.test(i.name || ""));
+  const perB = Number(ownerActor?.system?.characteristics?.per?.bonus) || Math.floor((Number(ownerActor?.system?.characteristics?.per?.total) || 0) / 10);
+  const intB = Number(ownerActor?.system?.characteristics?.int?.bonus) || Math.floor((Number(ownerActor?.system?.characteristics?.int?.total) || 0) / 10);
+  const maxActiveMastiffs = hasMinionTalent ? Math.max(2, perB, intB) : 2;
   if (activeMastiffs > maxActiveMastiffs) {
     errors.push({
       code: "mastiff-cap-exceeded",
       severity: "error",
       activeMastiffs,
       maxActiveMastiffs,
-      message: `Превышен лимит активных кибермастифов в бою: ${activeMastiffs} (максимум ${maxActiveMastiffs} по правилам «Загонщика»).`
+      message: `Превышен лимит активных кибермастифов: ${activeMastiffs} (бесплатно 2 по «Двойному Контуру»; больше — через Minion of Chaos до max(P.b, I.b) = ${Math.max(2, perB, intB)}).`
     });
   }
 
@@ -333,27 +338,24 @@ export function validateZagonshchikPackLimits(ownerActor, linkedMinions = null, 
       severity: "warning",
       usedPackReactions: Number(opts.usedPackReactions),
       packReactionCap,
-      message: `Реакции стаи (${opts.usedPackReactions}) превышают общий лимит Реакций хозяина (${packReactionCap}).`
+      message: `Переданные Реакции (${opts.usedPackReactions}) превышают лимит (${packReactionCap}; по «Закону Бродячей Стаи» — не более 2 Реакций на существо за Раунд).`
     });
   }
 
-  // Триангуляция Ствола: 1 мастиф → Размер цели ≤ 1; 2 мастифа → Размер цели ≤ 2 (свыше 2 мастифов кап всё равно 2).
-  const effectiveMastiffsForTriangulation = Math.min(activeMastiffs, maxActiveMastiffs);
-  const triangulationMaxSize = effectiveMastiffsForTriangulation >= 2
-    ? 2
-    : (effectiveMastiffsForTriangulation === 1 ? 1 : 0);
+  // Триангуляция Загона (отрезание отхода): Размер цели ≤ +1 (не более чем на +1 выше Размера мастифа 0).
+  const triangulationMaxSize = activeMastiffs > 0 ? 1 : 0;
 
-  let triangulationValid = effectiveMastiffsForTriangulation > 0;
+  let triangulationValid = activeMastiffs > 0;
   if (opts.targetSize != null && Number.isFinite(Number(opts.targetSize))) {
     const tSize = Number(opts.targetSize);
-    if (effectiveMastiffsForTriangulation === 0) {
+    if (activeMastiffs === 0) {
       triangulationValid = false;
       warnings.push({
         code: "triangulation-no-mastiff",
         severity: "warning",
         targetSize: tSize,
         triangulationMaxSize,
-        message: "Триангуляция Ствола невозможна: в строю нет активных кибермастифов."
+        message: "Кольцо Загона невозможно: в строю нет активных кибермастифов."
       });
     } else if (tSize > triangulationMaxSize) {
       triangulationValid = false;
@@ -362,7 +364,7 @@ export function validateZagonshchikPackLimits(ownerActor, linkedMinions = null, 
         severity: "warning",
         targetSize: tSize,
         triangulationMaxSize,
-        message: `Триангуляция Ствола недоступна для цели Размера ${tSize}: с ${effectiveMastiffsForTriangulation} мастиф(ами) макс. Размер цели — ${triangulationMaxSize}.`
+        message: `Отрезание пути отхода в Кольце Загона недоступно для цели Размера ${tSize}: макс. Размер цели — +1 (на 1 выше Размера мастифа).`
       });
     }
   }

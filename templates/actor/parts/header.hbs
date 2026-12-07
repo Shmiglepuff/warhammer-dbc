@@ -113,11 +113,23 @@
         <span class="fate-values">
           <input type="number" name="system.fate.value" value="{{system.fate.value}}" min="0" {{#if system.fateMaxAuto}}max="{{system.fate.max}}"{{/if}}/>
           <span class="cg-sep">/</span>
-          {{#if system.fateMaxAuto}}<input type="number" value="{{system.fate.max}}" readonly data-tooltip="Авторасчёт: W.b × (1 + «Бездонная Душа»)"/>{{else if fateLoyalAuto}}<input type="number" value="{{system.fate.max}}" readonly data-tooltip="Книга Трона: максимум = Inf.b + Touched by the Fates + Истинная Вера (+5 Живому Святому); −1 при Порче 40+. Сохранённый вручную максимум учитывается, если он больше расчётного."/>{{else}}<input type="number" name="system.fate.max" value="{{fateBaseMax}}" min="0" data-tooltip="Базовый максимум. Бонусы Истинной Веры и Blessed добавляются автоматически."/>{{/if}}
+          {{#if system.fateMaxAuto}}<input type="number" value="{{system.fate.max}}" readonly data-tooltip="Авторасчёт: W.b × (1 + «Бездонная Душа»)"/>{{else if fateLoyalAuto}}<input type="number" value="{{system.fate.max}}" readonly data-tooltip="Книга Трона Revised: максимум = Inf.b + max(Touched by the Fate) + до +2 (Кровь Святого, Золотая Кровь, Blessed при Cor ≤ 20); −1 при Порче 40+ (мин. 1). Очки Веры от True Faith выводятся отдельной шкалой."/>{{else}}<input type="number" name="system.fate.max" value="{{fateBaseMax}}" min="0" data-tooltip="Базовый максимум."/>{{/if}}
         </span>
       </div>
       {{#if fatePips.length}}<div class="cg-candles cg-fuses fate-pips" data-tooltip="{{fateLabel}} — клик по капсуле тратит или восстанавливает очко">{{#each fatePips as |p|}}<button type="button" class="cg-candle cg-fuse fate-pip cg-raw {{#if p.on}}on{{else}}is-spent{{/if}}" data-fate-idx="{{@index}}" aria-pressed="{{#if p.on}}true{{else}}false{{/if}}" data-tooltip="{{#if p.on}}АКТИВНО (клик — потратить){{else}}OFFLINE / SPENT (клик — восстановить){{/if}}"></button>{{/each}}</div>{{/if}}
     </div>
+
+    {{#if system.hasTrueFaith}}
+    <div class="cg-meter cg-faith-pts fate-cell">
+      <div class="cg-meter-head"><span class="cg-k" data-tooltip="Очки Веры (Книга Трона Revised, гл. VI): отдельная шкала от True Faith (макс. 3). Тратятся только на Чудеса и защиты True Faith; не смешиваются с Очками Судьбы, не сжигаются, блокируются при Cor > 20 или в нуль-поле.">Очки Веры</span>
+        <span class="fate-values">
+          <input type="number" name="system.faithPoints.value" value="{{system.faithPoints.value}}" min="0" max="{{system.faithPoints.max}}"/>
+          <span class="cg-sep">/</span>
+          <input type="number" value="{{system.faithPoints.max}}" readonly data-tooltip="True Faith: максимум 3 Очка Веры (восстанавливаются каждую сессию)"/>
+        </span>
+      </div>
+    </div>
+    {{/if}}
 
     {{#if isYnnari}}
     <div class="cg-meter fate-cell">

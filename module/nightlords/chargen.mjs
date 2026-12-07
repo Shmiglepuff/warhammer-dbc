@@ -15,23 +15,23 @@ export const NL_ARCHETYPES = Object.fromEntries(Object.entries(NL_CHARGEN.archet
   trait: a.trait?.name ? { name: a.trait.name, benefit: a.trait.benefit } : null
 }]));
 
-// Механика Происхождений (текст — из книги): что ещё выдать при создании.
+// Механика Происхождений (Liber Noctis Revised, гл. III): что ещё выдать при создании.
 const ORIGIN_EXTRAS = {
-  "Терранец":            { talents: ["Iron Discipline"] },
-  "Нострамец Улья":      { skills: ["Stealth+10", "Intimidate+10"] },
-  "Шахтёрская Глубь":    { talents: ["Die Hard"], skills: ["Common Lore (Toil)"] },
+  "Терранец":            { skills: ["Scholastic Lore (Tactica Imperialis)"] },
+  "Нострамец Улья":      { skills: ["Stealth", "Intimidate"] },
+  "Шахтёрская Глубь":    { talents: ["Die Hard"], skills: ["Common Lore (Industrial Worlds — шахты Нострамо)"] },
   "Похищенный":          { skills: ["Survival+10"] },
   "Рождённый в Пустоте": { skills: ["Operate (Voidship)+10"] },
   "Пробуждённый":        { skills: ["Forbidden Lore (Horus Heresy and Long War)+10"] },
   "Сын Тсагуальсы":      {},
   // Приёмные Сыны
-  "Ренегат Ордена":             { skills: ["Scholastic Lore (Tactica Imperialis)+10"] },
-  "Беглец Чёрного Легиона":     { skills: ["Command+10"] },
-  "Красный Корсар":             { skills: ["Operate (Voidship)+10"] },
+  "Ренегат Ордена":             { skills: ["Scholastic Lore (Tactica Imperialis)"] },
+  "Беглец Чёрного Легиона":     { skills: ["Command"] },
+  "Красный Корсар":             { skills: ["Operate (Voidship)"] },
   "Сломанный Пленник":          {},
-  "Наёмник по Контракту":       { skills: ["Charm+10", "Deceive+10"] },
-  "Последний из Павшей Банды":  { skills: ["Survival+10"] },
-  "Падший":                     {},
+  "Наёмник по Контракту":       { skills: ["Charm", "Deceive"] },
+  "Последний из Павшей Банды":  { skills: ["Survival"] },
+  "Падший":                     { skills: ["Forbidden Lore (Astartes)+10"] },
   "Призванный Видением":        {}
 };
 const build = (list, prefix, cloaked) => list.map((o, i) => ({
@@ -49,9 +49,9 @@ export const originByRoll = (list, r) => list.find(o => { const [a, b = a] = Str
 /** Навыки и таланты, которые даёт Повелителю Ночи создание (Наследие + Происхождение). */
 export function nlCreationExtras({ blood, culture, origin }) {
   if (!blood && !culture) return { skills: [], talents: [] };
-  // Наследие (гл. III): кровь Нострамо получает и Battle Cant, и High Gothic вместо выбора одного из них.
-  const both = blood ? ["Linguistics (Battle Cant)", "Linguistics (High Gothic)"] : [];
-  return { skills: [NOSTRAMAN, ...both, ...(origin?.skills || [])], talents: [...(origin?.talents || [])] };
+  // Наследие (Revised гл. III): Linguistics (Nostraman)+0 сверх стартового расового выбора языка
+  // (стандартный выбор Battle Cant или High Gothic остаётся одиночным).
+  return { skills: [NOSTRAMAN, ...(origin?.skills || [])], talents: [...(origin?.talents || [])] };
 }
 
 /** Черта Происхождения (гл. III): прибавки к значениям характеристик — эффектами. */

@@ -49,10 +49,12 @@ const guard = (t) => ch(t, "int") > ch(t, "wp") ? { k: "int", label: "I", v: ch(
 const sizeBonus = (t) => Math.max(0, Number(t?.system?.sizeTotal ?? t?.system?.size) || 0) * 10;
 const target = () => [...(game.user?.targets ?? [])].map(t => t.actor).find(Boolean) || null;
 
-/** Предел Порабощённых по Стадиям: I.b → (ст. 2) I.b + P.b → (ст. 5) 2×I.b + P.b. */
+/** Предел Порабощённых по Стадиям (Revised): ½ I.b▲ → (ст. 2) I.b → (ст. 5) I.b + ½ P.b▲. */
 export function slaveLimit(actor) {
   const ib = ch(actor, "int", "bonus"), pb = ch(actor, "per", "bonus"), st = stage(actor);
-  return (st >= 2 ? ib + pb : ib) + (st >= 5 ? ib : 0);
+  if (st >= 5) return ib + Math.ceil(pb / 2);
+  if (st >= 2) return ib;
+  return Math.max(1, Math.ceil(ib / 2));
 }
 
 /** Списание Когниции, если у персонажа заведён запас; при нехватке предупреждает, но не ломает бросок. */
@@ -96,19 +98,20 @@ export function hackSection(actor) {
     `<button type="button" data-nl="necro-protocol" data-tooltip="Взломанный Протокол (Полное): встречный Tech-Use(I)−10 vs W/I цели (+10 за Размер > 0) в ${ib} м">${gi("circuitry")}Взломанный Протокол</button>`
   ];
   if (stg >= 2) {
-    btns.push(`<button type="button" data-nl="necro-mask" class="${st.masked ? "on" : ""}" data-tooltip="Ноосферное Единение · Маскировка сигнала: 10 мин, 1⚙, Процесс (1), до ${ib + pb} Порабощённых в ${it * 10} м">${gi("hooded-figure")}${st.masked ? "Снять маскировку" : "Маскировка (1⚙)"}</button>`);
-    btns.push(`<button type="button" data-nl="necro-overclock" ${st.slaves.length ? "" : "disabled"} data-tooltip="Расширенная Матрица (1/Раунд, своб., 1 Очко Бесчестия): +30 ко всем Х-кам Порабощённого; затем 3d10 Структуры и Беспомощен 1d5 Раундов">${gi("lightning-storm")}Форсаж (+30)</button>`);
+    btns.push(`<button type="button" data-nl="necro-mask" class="${st.masked ? "on" : ""}" data-tooltip="Ноосферное Единение · Маскировка сигнала: 10 мин, 1⚙, Процесс (1), до ${ib} Порабощённых в ${ib * 10} м">${gi("hooded-figure")}${st.masked ? "Снять маскировку" : "Маскировка (1⚙)"}</button>`);
+    btns.push(`<button type="button" data-nl="necro-overclock" ${st.slaves.length ? "" : "disabled"} data-tooltip="Расширенная Матрица (1/бой на конструкт, своб., 1 Очко Бесчестия): +20 WS, BS, S, A; затем 2d10 Структуры и Оглушён 1d5 Раундов">${gi("lightning-storm")}Форсаж (+20)</button>`);
   }
   if (stg >= 3) {
-    btns.push(`<button type="button" data-nl="necro-recon" data-tooltip="Импульс Реконструкции (Полное, 1⚙): Tech-Use(I)+0 → цель восстанавливает I.b + Успехи Ран/Структуры (1/сцену)">${gi("heart-plus")}Реконструкция (1⚙)</button>`);
+    btns.push(`<button type="button" data-nl="necro-recon" data-tooltip="Импульс Реконструкции (Полное, 1⚙): Tech-Use(I)+0 → цель восстанавливает I.b (${ib}) Ран/Структуры (1/сцену на цель)">${gi("heart-plus")}Реконструкция (1⚙)</button>`);
   }
   if (stg >= 4) {
+    const halfIb = Math.ceil(ib / 2);
     btns.push(`<button type="button" data-nl="necro-pstep" data-tooltip="Фазовый Шаг (1/Раунд, Полудействие, 1⚙): Tech-Use(I)+0 → перенос на ${ib} м без Свободных Атак">${gi("portal")}Фазовый Шаг (1⚙)</button>`);
-    btns.push(`<button type="button" data-nl="necro-preflex" data-tooltip="Фазовый Рефлекс (Реакция, 1⚙): Tech-Use(I)−20 → уход от одиночного попадания и смещение на ${ib} м">${gi("shield-reflect")}Фазовый Рефлекс (1⚙)</button>`);
-    btns.push(`<button type="button" data-nl="necro-plock" data-tooltip="Фазовая Блокировка (Полное, 2⚙): встречный Tech-Use(I)−20 vs W+0 в ${ib * 10} м → запрет фазирования на ${ib} Раундов">${gi("padlock")}Фаз. Блокировка (2⚙)</button>`);
+    btns.push(`<button type="button" data-nl="necro-preflex" data-tooltip="Фазовый Рефлекс (1/Раунд, Реакция, 2⚙): Tech-Use(I)−20 → уход от одиночного попадания (не против Warp Weapon/площадных) и смещение на ${halfIb} м">${gi("shield-reflect")}Фазовый Рефлекс (2⚙)</button>`);
+    btns.push(`<button type="button" data-nl="necro-plock" data-tooltip="Фазовая Блокировка (Полное, 2⚙): встречный Tech-Use(I)−20 vs W+0 в ${ib * 10} м → запрет фазирования на ${halfIb} Раундов">${gi("padlock")}Фаз. Блокировка (2⚙)</button>`);
   }
   if (stg >= 5) {
-    btns.push(`<button type="button" data-nl="necro-sovereign" data-tooltip="Узурпация Командования (Полное, 2⚙): Tech-Use(I)−30 vs W+20 владельца сигнатуры → ложный приказ до ${ib + pb} конструктам в ${it * 10} м">${gi("crown")}Узурпация (2⚙)</button>`);
+    btns.push(`<button type="button" data-nl="necro-sovereign" data-tooltip="Узурпация Командования (Полное, 2⚙): Tech-Use(I)−30 vs W+20 владельца сигнатуры → 1 ложный приказ до ${ib} конструктам в ${ib * 10} м">${gi("crown")}Узурпация (2⚙)</button>`);
   }
 
   return `<div class="nlh">
@@ -166,7 +169,7 @@ export async function toggleSlavePowerTap(actor, i) {
   const thr = techUse(actor) - 20, a = await roll(thr);
   if (a.t.success) { s.tapped = true; await save(actor, st); }
   await post(actor, `Питание от конструкта: ${esc(s.name)}`, `${line(`${esc(actor.name)} (Tech-Use−20, 5 Ходов)`, thr, a)}<div class="roll-outcome">${a.t.success
-    ? `<span class="roll-success">${esc(s.name)} подключён к энергоустройству (−10 Ран, −15 Inf на время подключения). Устройство не требует перезарядки и иммунно к Haywire; Критический Провал → Гаусс-разряд <b>1d10 E</b> всем в 1 м.</span>`
+    ? `<span class="roll-success">${esc(s.name)} подключён к энергоустройству (−10 Ран и обездвижен на время подключения). Устройство не требует перезарядки и иммунно к Haywire; Критический Провал (96–00) → гаусс-разряд <b>1d10 E</b> всем в 1 м.</span>`
     : `<span class="roll-failure">Подключение не удалось.</span>`}</div>`, [a.r]);
 }
 
@@ -212,13 +215,13 @@ export async function toggleSignalMask(actor) {
   const rT = await roll(thrT), rL = await roll(thrL);
   const ok = rT.t.success && rL.t.success;
   if (ok) { st.masked = true; await save(actor, st); }
-  const lim = ch(actor, "int", "bonus") + ch(actor, "per", "bonus");
+  const lim = ch(actor, "int", "bonus");
   await post(actor, "Ноосферное Единение: Маскировка сигнала", `${line("Tech-Use−10", thrT, rT)}${line("For.Lore (Necron)−10", thrL, rL)}<div class="roll-outcome">${ok
-    ? `<span class="roll-success">Сигнатура Кузнеца и до <b>${lim}</b> Порабощённых замаскирована (<b>Процесс 1</b>): Помехи Сломанного Резонанса сняты, рядовым сенсорам <b>−20</b> на обнаружение.</span>`
+    ? `<span class="roll-success">Сигнатура Кузнеца и до <b>${lim}</b> Порабощённых в ${lim * 10} м замаскирована (<b>Процесс 1</b>): Помехи Сломанного Резонанса сняты, рядовым сенсорам <b>−20</b> на обнаружение.</span>`
     : `<span class="roll-failure">Провал маскировки! Активная Ноосфера может засечь попытку подмены — повторная попытка невозможна.</span>`}</div>`, [rT.r, rL.r]);
 }
 
-/** Стадия 2: Форсаж Порабощённого конструкта (1 Очко Бесчестия → +30 ко всем Х-кам). */
+/** Стадия 2: Форсаж Порабощённого конструкта (1/бой на конструкт, 1 ОБ → +20 WS, BS, S, A). */
 export async function runOverclock(actor) {
   const st = hackState(actor);
   if (!st.slaves.length) return ui.notifications.warn("Нет Порабощённых конструктов.");
@@ -226,42 +229,42 @@ export async function runOverclock(actor) {
   const cur = Number(fate.value) || 0;
   const pick = st.slaves.length === 1 ? st.slaves[0].name : await DialogV2().wait({
     window: { title: "Форсаж Порабощённого конструкта" }, classes: ["warhammer-dbc"], rejectClose: false,
-    content: `<p>1 Очко Бесчестия (есть: <b>${cur}</b>): конструкт получает <b>+30 ко всем Характеристикам</b> до начала следующего Хода, затем теряет <b>3d10 Структуры</b> и становится Беспомощным на <b>1d5 Раундов</b>.</p>`,
+    content: `<p>Раз за бой на конструкт, 1 Очко Бесчестия (есть: <b>${cur}</b>): конструкт получает <b>+20 WS, BS, S, A</b> до начала следующего Хода, затем теряет <b>2d10 Структуры</b> и <b>Оглушён на 1d5 Раундов</b>.</p>`,
     buttons: st.slaves.map((s, i) => ({ action: `s${i}`, label: s.name, callback: () => s.name }))
   });
   if (!pick) return;
   if (cur > 0) await actor.update({ "system.fate.value": cur - 1 });
   else ui.notifications.warn("Очки Бесчестия/Судьбы на 0 — трата отмечена только в чате.");
-  await post(actor, `Форсаж конструкта: ${esc(pick)}`, `<div class="roll-outcome"><span class="roll-success"><b>${esc(pick)}</b> получает <b>+30 ко всем Характеристикам</b> до начала своего следующего Хода.</span></div>
-    <div class="roll-threshold">В начале следующего Хода конструкт теряет <b>3d10 Структуры</b> и становится <b>Беспомощным на 1d5 Раундов</b>.</div>`);
+  await post(actor, `Форсаж конструкта: ${esc(pick)}`, `<div class="roll-outcome"><span class="roll-success"><b>${esc(pick)}</b> получает <b>+20 WS, BS, S, A</b> до начала своего следующего Хода (раз за бой на конструкт).</span></div>
+    <div class="roll-threshold">После этого конструкт теряет <b>2d10 Структуры</b> и <b>Оглушён на 1d5 Раундов</b>.</div>`);
 }
 
-/** Стадия 3: Импульс Реконструкции (Полное, 1⚙, Tech-Use(I)+0 → I.b + Успехи Ран/Структуры). */
+/** Стадия 3: Импульс Реконструкции (Полное, 1⚙, Tech-Use(I)+0 → I.b Ран/Структуры). */
 export async function runReconstructionPulse(actor) {
   if (!await spendCog(actor, 1)) return;
   const thr = techUse(actor), a = await roll(thr), ib = ch(actor, "int", "bonus");
   const tgt = target();
-  const heal = a.t.success ? ib + a.t.deg : 0;
+  const heal = a.t.success ? ib : 0;
   await post(actor, `Импульс Реконструкции${tgt ? `: ${esc(tgt.name)}` : ""}`, `${line("Tech-Use(I)+0 (1⚙)", thr, a)}<div class="roll-outcome">${a.t.success
-    ? `<span class="roll-success">Цель восстанавливает <b>${heal}</b> Ран/Структуры (I.b ${ib} + ${a.t.deg} ст., не выше максимума). 1/сцену на цель.</span>`
+    ? `<span class="roll-success">Цель восстанавливает <b>${heal}</b> Ран/Структуры (I.b, не выше максимума). 1/сцену на цель.</span>`
     : `<span class="roll-failure">Импульс рассеялся без эффекта.</span>`}</div>`, [a.r]);
 }
 
-/** Стадия 4: Фазовый Шаг (1⚙) / Фазовый Рефлекс (1⚙) / Фазовая Блокировка (2⚙). */
+/** Стадия 4: Фазовый Шаг (1⚙) / Фазовый Рефлекс (2⚙, ½ I.b▲ м) / Фазовая Блокировка (2⚙, ½ I.b▲ Раундов). */
 export async function runPhaseAction(actor, kind) {
-  const ib = ch(actor, "int", "bonus");
+  const ib = ch(actor, "int", "bonus"), halfIb = Math.ceil(ib / 2);
   if (kind === "step") {
     if (!await spendCog(actor, 1)) return;
     const thr = techUse(actor), a = await roll(thr);
     return post(actor, "Фазовый Шаг", `${line("Tech-Use(I)+0 (Полудействие, 1⚙)", thr, a)}<div class="roll-outcome">${a.t.success
-      ? `<span class="roll-success">Пространственный перенос до <b>${ib} м</b> в видимую свободную точку сквозь препятствия, без Свободных Атак.</span>`
+      ? `<span class="roll-success">Пространственный перенос до <b>${ib} м</b> в видимую свободную точку сквозь обычные стены, без Свободных Атак.</span>`
       : `<span class="roll-failure">Фазовый сдвиг сорвался.</span>`}</div>`, [a.r]);
   }
   if (kind === "reflex") {
-    if (!await spendCog(actor, 1)) return;
+    if (!await spendCog(actor, 2)) return;
     const thr = techUse(actor) - 20, a = await roll(thr);
-    return post(actor, "Фазовый Рефлекс", `${line("Tech-Use(I)−20 (Реакция, 1⚙)", thr, a)}<div class="roll-outcome">${a.t.success
-      ? `<span class="roll-success">Одиночное попадание проходит сквозь смещённое тело без урона; Кузнец может сместиться на <b>${ib} м</b>.</span>`
+    return post(actor, "Фазовый Рефлекс", `${line("Tech-Use(I)−20 (1/Раунд, Реакция, 2⚙)", thr, a)}<div class="roll-outcome">${a.t.success
+      ? `<span class="roll-success">1 одиночное попадание проходит сквозь смещённое тело без урона (не против площадных, пространственных, антифазовых и Warp Weapon); смещение до <b>${halfIb} м</b>.</span>`
       : `<span class="roll-failure">Сместиться не успел — попадание проходит обычно.</span>`}</div>`, [a.r]);
   }
   if (kind === "lock") {
@@ -270,13 +273,13 @@ export async function runPhaseAction(actor, kind) {
     const thrA = techUse(actor) - 20, a = await roll(thrA);
     if (!tgt) {
       return post(actor, "Фазовая Блокировка", `${line("Tech-Use(I)−20 (Полное, 2⚙)", thrA, a)}<div class="roll-outcome">${a.t.success
-        ? `<span class="roll-success">Встречный тест против W+0 цели (или Tech-Use+0 устройства) в ${ib * 10} м: при победе цель теряет фазирование/телепортацию на <b>${ib} Раундов</b>.</span>`
+        ? `<span class="roll-success">Встречный тест против W+0 цели (или Tech-Use+0 устройства) в ${ib * 10} м: при победе цель теряет фазирование/телепортацию на <b>${halfIb} Раундов</b>.</span>`
         : `<span class="roll-failure">Блокировка не сработала.</span>`}</div>`, [a.r]);
     }
     const thrB = ch(tgt, "wp"), b = await roll(thrB);
     const win = a.t.success && (!b.t.success || a.s > b.s);
     return post(actor, `Фазовая Блокировка: ${esc(tgt.name)}`, `${line(esc(actor.name), thrA, a)}${line(`${esc(tgt.name)} (W+0)`, thrB, b)}<div class="roll-outcome">${win
-      ? `<span class="roll-success">${esc(tgt.name)} не может фазировать и телепортироваться <b>${ib} Раундов</b>.</span>`
+      ? `<span class="roll-success">${esc(tgt.name)} не может фазировать и телепортироваться <b>${halfIb} Раундов</b>.</span>`
       : `<span class="roll-failure">Цель сохранила пространственную подвижность.</span>`}</div>`, [a.r, b.r]);
   }
 }
@@ -284,12 +287,12 @@ export async function runPhaseAction(actor, kind) {
 /** Стадия 5: Узурпация Командования (Полное, 2⚙, Tech-Use(I)−30 vs W+20 владельца сигнатуры). */
 export async function runSovereignOverride(actor) {
   if (!await spendCog(actor, 2)) return;
-  const tgt = target(), ib = ch(actor, "int", "bonus"), pb = ch(actor, "per", "bonus"), it = ch(actor, "int");
+  const tgt = target(), ib = ch(actor, "int", "bonus");
   const thrA = techUse(actor) - 30, a = await roll(thrA);
   const thrB = (tgt ? ch(tgt, "wp") : 50) + 20, b = await roll(thrB);
   const win = a.t.success && (!b.t.success || a.s > b.s);
   await post(actor, "Узурпация Командования", `${line("Tech-Use(I)−30 (2⚙)", thrA, a)}${line(`${tgt ? esc(tgt.name) : "Владелец сигнатуры"} (W+20)`, thrB, b)}<div class="roll-outcome">${win
-    ? `<span class="roll-success">Ложный приказ внедрён! До <b>${ib + pb}</b> рядовых конструктов династии в <b>${it * 10} м</b> выполняют приказ до конца следующего Раунда.</span>`
+    ? `<span class="roll-success">Ложный приказ внедрён! До <b>${ib}</b> рядовых конструктов династии в <b>${ib * 10} м</b> выполняют 1 приказ до конца следующего Раунда.</span>`
     : `<span class="roll-failure">Подмена командной сигнатуры отклонена сетью.</span>`}</div>`, [a.r, b.r]);
 }
 

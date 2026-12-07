@@ -163,15 +163,24 @@ export function archetypesFor(rk, subKey = "") {
   else if (rk === "ynnari") list = ELDAR_ARCH_RACES.flatMap(archByRace);
   else if (OWN_ARCH_RACES.includes(rk)) list = archByRace(rk);
   else list = archByRace("human");
-  // Ограничение корбука по расе (race.archetypes): у абхуманов (Огрин, Ратлинг, Скват, Зверолюд…)
-  // доступен не весь список людских архетипов, а указанные в таблице расы (стр. 7–13).
-  // OWN_ARCH_RACES (astartes, drukhari и др.) уже отобраны по своему race + archExclude;
-  // в JS \b не поддерживает кириллицу, поэтому проверяем границу пробелом/концом строки.
+  // Ограничение корбука и Книги Трона Revised (гл. II, стр. 14) по расе:
+  // у абхуманов доступен строго указанный список архетипов (Огрин, Ратлинг, Скват, Сплайс);
+  // зверолюды/гарпии/наги/репликанты/йигори не берут лоялистские архетипы без решения ГМа.
+  const LOYAL_ABHUMAN_ARCH = {
+    ogryn:   new Set(["loyal02", "loyal14"]),
+    ratling: new Set(["loyal02", "loyal09", "loyal14", "loyal13"]),
+    squat:   new Set(["loyal02", "loyal14", "loyal12", "loyal05"]),
+    splice:  new Set(["loyal02", "loyal09", "loyal14", "loyal05"])
+  };
   if (!sub?.archOnlyRace && !race?.archOnly && !OWN_ARCH_RACES.includes(rk)
       && Array.isArray(race?.archetypes) && race.archetypes.length
       && !race.archetypes.some(x => /^Все(?=$|\s)/i.test(String(x)))) {
     const okSet = new Set(race.archetypes.map(x => String(x).trim().toLowerCase()));
-    list = list.filter(([k, a]) => okSet.has(k.toLowerCase()) || okSet.has(String(a.name || "").trim().toLowerCase()) || k.startsWith("loyal"));
+    const loyalOk = LOYAL_ABHUMAN_ARCH[rk] || null;
+    list = list.filter(([k, a]) => {
+      if (k.startsWith("loyal")) return !!loyalOk?.has(k);
+      return okSet.has(k.toLowerCase()) || okSet.has(String(a.name || "").trim().toLowerCase());
+    });
   }
   const drop = new Set([...(race?.archExclude || []), ...(sub?.archExclude || [])]);
   list = list.filter(([k]) => !drop.has(k));
