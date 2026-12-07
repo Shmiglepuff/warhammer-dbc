@@ -2,6 +2,8 @@
 // Мастер создания персонажа: итоговое применение выбора (Раса → Субраса → Мировоззрение → Архетип).
 
 import { resolveCultureFx } from "../../../constants/legions.mjs";
+import { aptitudeKey } from "../../../constants/characteristics.mjs";
+import { getAstartesHouseruleMods } from "../../../helpers/houserules.mjs";
 import { CREATION_ROLL_CHARS } from "../shared.mjs";
 import { imperialFaithByKey, TRUE_FAITH_BOOK_NOTES } from "../../../constants/imperial-faith.mjs";
 import { navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
@@ -14,13 +16,17 @@ export class ApplyCreationMixin {
    */
   async _applyCreation({
     raceKey, subraceKey, alignment, archKey, ynnariPast, harlequinPast,
-    charRolls = null, aptitudes = null, faith = null, geneSeed = null, paths = null,
+    charRolls = null, aptitudes = null, aspirations = null, divination = null,
+    faith = null, geneSeed = null, paths = null,
     gearPicks = null, gearLibraryPicks = null, skillPicks = null, talentPicks = null,
     psychicPicks = null, techPicks = null, navigatorHouse = null, infValue = null,
     gearPointPicks = null, loyal = null
   }) {
     const { race, arch, sub, past, pastKey } =
       this._resolveCreation({ raceKey, subraceKey, archKey, ynnariPast, harlequinPast });
+    const aspirList = Array.isArray(aspirations) ? aspirations : (Array.isArray(aspirations?.list) ? aspirations.list : null);
+    const aspFx = (!Array.isArray(aspirations) && aspirations?.autoApply !== false) ? (aspirations?.fx || null) : null;
+    const divFx = divination?.autoApply !== false ? (divination?.fx || null) : null;
     const house = subraceKey === "navigator"
       ? navigatorHouseByKey(typeof navigatorHouse === "string" ? navigatorHouse : navigatorHouse?.key)
       : null;
@@ -54,14 +60,24 @@ export class ApplyCreationMixin {
     if (arch?.psykerClass)  updates["system.psyker.class"] = arch.psykerClass;
     // Азуриане — псайкеры (трейт Psyker, «Древнее Мастерство»); то же для Иннари/Арлекина с Прошлым Азуриан
     if (["azuriane", "exodite"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey)) updates["system.isPsyker"] = true;
-    // Стартовая Порча расы + субрасы + архетипа (Зверолюд/Гарпия/Нага/Мутант +5, Чародей/Псайкер +1, Ведьма +1d5).
+    // Стартовая Порча расы + субрасы + архетипа + Стремлений/Предсказания (Зверолюд/Гарпия/Нага/Мутант +5, Чародей/Псайкер +1, Ведьма +1d5).
+    const extraCorMod = (Number(aspFx?.cor) || 0) + (Number(divFx?.cor) || 0);
     if (!(this.actor.system.corruption?.value > 0)) {
       let corSum = 0;
       for (const src of [race?.startCor, sub?.startCor, arch?.startCor]) {
         if (!src) continue;
         corSum += (typeof src === "number") ? src : (await this._rollWoundsFormula(String(src)));
       }
+      corSum += extraCorMod;
       if (corSum > 0) updates["system.corruption.value"] = corSum;
+    }
+    if (raceKey !== "custodes" && aspirList?.length) {
+      updates["system.aspirations"] = aspirList;
+    }
+    if (divination?.id) {
+      updates["system.bio.divination"] = divination.text || "";
+      updates["system.bio.divinationId"] = divination.id;
+      updates["system.bio.divinationRoll"] = Number(divination.roll) || 0;
     }
     // Стартовые Пути (мастер создания) — только если на листе их ещё нет.
     if (paths?.length && !(Array.isArray(this.actor.system.paths) ? this.actor.system.paths : Object.values(this.actor.system.paths || {})).some(r => r?.key))
@@ -78,14 +94,17 @@ export class ApplyCreationMixin {
       }
     }
 
-    // Раны (только если ещё не заданы)
-    // + Раны от расы (корбук: Огрин +15, Ратлинг −4; Сслит +15) и Прошлого.
+    // Раны (только если ещё не заданы в _source — чтобы динамический хоумрул Астартес +5 Ран не блокировал инициализацию)
+    // + Раны от расы (корбук: Огрин +15, Ратлинг −4; Сслит +15), Прошлого, Стремлений и Предсказания.
     const w0 = await this._rollWoundsFormula(arch?.wounds);
     const subWBonus = (sub?.traits || []).reduce((s, t) => s + (Number(t.effects?.woundsBonus) || 0), 0);
-    const w  = w0 ? Math.max(1, w0 + (Number(race?.woundsMod) || 0) + (Number(past?.woundsMod) || 0)) : 0;
-    if (w && (this.actor.system.wounds?.max || 0) === 0) {
+    const hrAstartes = getAstartesHouseruleMods({ type: this.actor.type || "character", system: { race: raceKey } });
+    const extraWoundsMod = (Number(aspFx?.wounds) || 0) + (Number(divFx?.wounds) || 0);
+    const rawWoundsMax = Number(this.actor._source?.system?.wounds?.max ?? this.actor.system.wounds?.max) || 0;
+    const w  = w0 ? Math.max(1, w0 + (Number(race?.woundsMod) || 0) + (Number(past?.woundsMod) || 0) + extraWoundsMod) : 0;
+    if (w && rawWoundsMax === 0) {
       updates["system.wounds.max"]   = w;
-      updates["system.wounds.value"] = w + subWBonus;
+      updates["system.wounds.value"] = w + subWBonus + (hrAstartes.wounds || 0);
     }
 
     // Влияние (Inf) по броску архетипа — только в пустое поле
@@ -96,6 +115,13 @@ export class ApplyCreationMixin {
       for (const [k, v] of Object.entries(loyal.mods || {})) {
         const path = `system.characteristics.${k}.base`;
         if (updates[path] != null) updates[path] += v;
+      }
+    }
+    // Модификаторы характеристик от Стремлений и Предсказания (только к базе пустых х-к).
+    for (const src of [aspFx?.chars, divFx?.chars]) {
+      for (const [k, v] of Object.entries(src || {})) {
+        const path = `system.characteristics.${k}.base`;
+        if (updates[path] != null && v) updates[path] = Math.max(1, updates[path] + Number(v));
       }
     }
     // Мастер уже посчитал Inf (база расы + 1d5 или бросок архетипа, корбук стр. 4) — от него
@@ -110,7 +136,7 @@ export class ApplyCreationMixin {
 
     // Склонности персонажа (8 выбранных; «Общее» всегда присутствует автоматически).
     if (Array.isArray(aptitudes) && aptitudes.length) {
-      const cleanApts = [...new Set(aptitudes.map(x => String(x || "").trim()).filter(k => k && k !== "general"))].slice(0, 8);
+      const cleanApts = [...new Set(aptitudes.map(x => aptitudeKey(x)).filter(k => k && k !== "general"))].slice(0, 8);
       if (cleanApts.length) updates["system.aptitudes"] = cleanApts;
     }
 
@@ -160,6 +186,12 @@ export class ApplyCreationMixin {
     }
 
     if (tradition) traits += await this._createTraitsFromList([{ name: `Традиция Веры: ${tradition.name}`, benefit: tradition.text }], "Имперская Вера");
+    if (divFx?.traitNote && divination?.name) {
+      traits += await this._createTraitsFromList(
+        [{ name: `Предсказание: ${divination.name}`, benefit: divFx.traitNote }],
+        "Предсказание (Адептус Тяпляпус)"
+      );
+    }
     // Сестра Битвы и Проповедник начинают с Истинной Веры (Книга Трона, гл. VI).
     if (["Сестра Битвы", "Проповедник"].includes(arch?.name)) {
       const { TOAD_TRUE_FAITH } = await import("../../../constants/toad-extra.mjs");
@@ -188,7 +220,10 @@ export class ApplyCreationMixin {
       nlx.talents
     );
     const srcLabel = `${race?.label || raceKey}${arch ? ` / ${arch.name}` : ""}`;
-    const talents = await this._applyStartingTalents(talRaw, srcLabel, talentPicks);
+    let talents = await this._applyStartingTalents(talRaw, srcLabel, talentPicks);
+    if (divFx?.talents?.length) {
+      talents += await this._applyStartingTalents(divFx.talents, `Предсказание: ${divination?.name || divination?.id || ""}`);
+    }
     const psyText = [...talRaw, race?.talentsNote, past?.talentsNote, sub?.talentsNote, arch?.talentsNote].filter(Boolean).join(" ");
     const psyMatch = psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+психосил/i) || (/психосил/i.test(psyText) ? psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)/i) : null);
     const psyBudget = psyMatch ? Number(psyMatch[1].replace(/\s/g, "")) || 0 : 0;
@@ -267,9 +302,19 @@ export class ApplyCreationMixin {
     if (gearPointPicks?.length) gearN += await this._grantGearPoints(gearPointPicks);
 
     await this.actor.setFlag("warhammer-dbc", "setupDone", true);
-    // Новый персонаж начинает с полным запасом Очков Судьбы и Очков Веры (отдельные пулы).
+    // Новый персонаж начинает с полным запасом Очков Судьбы / Бесчестья и Очков Веры (отдельные пулы).
     const postPools = {};
-    if (this.actor.system.alignment === "loyalist" && (this.actor.system.fate?.max || 0) > (this.actor.system.fate?.value || 0)) {
+    const extraInfPt = Number(divFx?.infPoint) || 0;
+    if (extraInfPt > 0 && !this.actor.getFlag("warhammer-dbc", "divInfPointApplied")) {
+      const curMax = Math.max(
+        Number(this.actor._source?.system?.fate?.max) || 0,
+        Number(this.actor.system.fate?.max) || 0
+      );
+      const nextMax = curMax + extraInfPt;
+      postPools["system.fate.max"] = nextMax;
+      postPools["system.fate.value"] = Math.max(Number(this.actor.system.fate?.value) || 0, nextMax);
+      postPools["flags.warhammer-dbc.divInfPointApplied"] = true;
+    } else if (this.actor.system.alignment === "loyalist" && (this.actor.system.fate?.max || 0) > (this.actor.system.fate?.value || 0)) {
       postPools["system.fate.value"] = this.actor.system.fate.max;
     }
     if (this.actor.system.hasTrueFaith && (this.actor.system.faithPoints?.max || 0) > (this.actor.system.faithPoints?.value || 0)) {

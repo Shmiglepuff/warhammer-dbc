@@ -26,7 +26,7 @@ export function gearPointCost(cart) {
 }
 
 export const CH = ["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel"];
-export const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+export const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 export const TAROT_CIPHERS = [
   { num: "I",     code: "TR-01", name: "Золотой Трон",     omen: "Воля сильнее стали — судьба ведёт к долгу." },
@@ -60,16 +60,27 @@ export const APT_CHAR_ICON = {
   int: "fa-lightbulb", per: "fa-eye", wp: "fa-fire", fel: "fa-handshake"
 };
 
+export const APT_PRESETS = [
+  { key: "melee",      label: "Ближний бой",        icon: "fa-khanda",        apts: ["ws", "s", "t", "ag", "offence", "defence", "finesse", "fieldcraft"] },
+  { key: "ranged",     label: "Стрелок",            icon: "fa-crosshairs",    apts: ["bs", "ag", "per", "t", "finesse", "offence", "defence", "fieldcraft"] },
+  { key: "psyker",     label: "Псайкер",            icon: "fa-brain",         apts: ["wp", "int", "per", "t", "psyker", "knowledge", "defence", "fieldcraft"] },
+  { key: "techpriest", label: "Техножрец",          icon: "fa-gears",         apts: ["int", "t", "bs", "wp", "tech", "knowledge", "defence", "finesse"] },
+  { key: "scout",      label: "Разведчик",          icon: "fa-compass",       apts: ["ag", "per", "bs", "ws", "fieldcraft", "finesse", "defence", "offence"] },
+  { key: "social",     label: "Социал / Командир",  icon: "fa-comments",      apts: ["fel", "wp", "int", "per", "social", "knowledge", "defence", "finesse"] },
+  { key: "tank",       label: "Танк / Живучесть",   icon: "fa-shield-halved", apts: ["t", "ws", "s", "wp", "defence", "offence", "fieldcraft", "social"] }
+];
+
 export const STEPS = [
-  { key: "origin",    title: "Происхождение",  sub: "Раса, субраса и прошлое" },
-  { key: "align",     title: "Мировоззрение",  sub: "Кому принадлежит душа" },
-  { key: "arch",      title: "Архетип",        sub: "Роль и выучка" },
-  { key: "training",  title: "Выучка",         sub: "Навыки, таланты и специализации" },
-  { key: "faith",     title: "Вера",           sub: "Традиция Имперского Культа" },
-  { key: "chars",     title: "Характеристики", sub: "Бросок 2d10 и раскладка" },
-  { key: "aptitudes", title: "Склонности",     sub: "8 склонностей развития" },
-  { key: "gear",      title: "Снаряжение",     sub: "Арсенал и свободный выбор" },
-  { key: "dossier",   title: "Досье",          sub: "Проверка и запись в реестр" }
+  { key: "origin",      title: "Происхождение",  sub: "Раса, субраса и прошлое" },
+  { key: "align",       title: "Мировоззрение",  sub: "Кому принадлежит душа" },
+  { key: "arch",        title: "Архетип",        sub: "Роль и выучка" },
+  { key: "training",    title: "Выучка",         sub: "Навыки, таланты и специализации" },
+  { key: "faith",       title: "Вера",           sub: "Традиция Имперского Культа" },
+  { key: "aspirations", title: "Стремления",     sub: "Гордость, Мотивация и Позор" },
+  { key: "chars",       title: "Характеристики", sub: "Бросок 2d10 и раскладка" },
+  { key: "aptitudes",   title: "Склонности",     sub: "8 склонностей развития" },
+  { key: "gear",        title: "Снаряжение",     sub: "Арсенал и свободный выбор" },
+  { key: "dossier",     title: "Досье",          sub: "Проверка и запись в реестр" }
 ];
 
 // Иллюстрации этапов (локальный арт книг, сжатый в assets/chargen-art).

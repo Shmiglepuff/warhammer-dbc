@@ -943,11 +943,12 @@ export function planActorSync(actor, catalog, { syncItems = true, syncElites = t
       }
 
       if (totalWoundsDelta !== 0) {
-        const curMax = Number(actor.system?.wounds?.max) || 0;
+        const curBaseMax = Number(actor._source?.system?.wounds?.max ?? actor.system?.wounds?.max) || 0;
         const curVal = Number(actor.system?.wounds?.value) || 0;
-        const nextMax = Math.max(0, curMax + totalWoundsDelta);
-        const nextVal = Math.max(0, Math.min(nextMax, curVal + totalWoundsDelta));
-        actorPatch["system.wounds.max"] = nextMax;
+        const nextBaseMax = Math.max(0, curBaseMax + totalWoundsDelta);
+        const derivedMax = nextBaseMax + (Number(actor.system?.woundsBonusTotal) || 0);
+        const nextVal = Math.max(0, Math.min(derivedMax, curVal + totalWoundsDelta));
+        actorPatch["system.wounds.max"] = nextBaseMax;
         actorPatch["system.wounds.value"] = nextVal;
         stats.woundsDelta = totalWoundsDelta;
       }

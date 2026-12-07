@@ -9,6 +9,8 @@ import { TECH_MIRACLE_TYPES }                        from "../../constants/tech.
 import { CHARACTERISTICS, APTITUDES }                from "../../constants/characteristics.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES }         from "../../constants/disciplines.mjs";
 import { WEAPON_CLASSES, DAMAGE_TYPES, WEAPON_TYPES } from "../../constants/items.mjs";
+import { isHelmetOffEffective, isPowerArmourItem }   from "../../constants/power-armour-history.mjs";
+import { isPowerArmourHistoriesEnabled }             from "../../helpers/houserules.mjs";
 
 // Метка типа (в PSY это строки, в TECH — объекты {label})
 export function typeLabel(map, key) {
@@ -96,10 +98,17 @@ export function buildItemHeader(item) {
       break;
     }
     case "armor":
-      add("Гол", s.head ?? 0, "Броня головы (AP)", Number(s.head) > 0 ? "hi" : "");
+      if (isHelmetOffEffective(it)) {
+        add("Гол", "0 (шлем снят)", "Шлем снят: 0 AP головы, авточувства и моды шлема отключены", "warn");
+      } else {
+        add("Гол", s.head ?? 0, "Броня головы (AP)", Number(s.head) > 0 ? "hi" : "");
+      }
       add("Торс", s.body ?? 0, "Броня корпуса (AP)", Number(s.body) > 0 ? "hi" : "");
       add("Руки", `${s.rightArm ?? 0}/${s.leftArm ?? 0}`, "Броня рук П/Л (AP)", (Number(s.rightArm) > 0 || Number(s.leftArm) > 0) ? "hi" : "");
       add("Ноги", `${s.rightLeg ?? 0}/${s.leftLeg ?? 0}`, "Броня ног П/Л (AP)", (Number(s.rightLeg) > 0 || Number(s.leftLeg) > 0) ? "hi" : "");
+      if (isPowerArmourHistoriesEnabled() && isPowerArmourItem(it) && (s.armourHistories || []).length) {
+        add("Истории", (s.armourHistories || []).length, "Особенности силовой брони Астартес", "pen");
+      }
       if (Number(s.maxAgility) > 0) add("Макс.A", s.maxAgility, "Максимальная Ловкость");
       add("Вес", s.weight ? `${s.weight} кг` : "");
       break;

@@ -144,11 +144,15 @@
     <div class="gene-seed-hint">Маска (труппа) определяет бонусы характеристик и особый эффект. Бонусы характеристик применяются в Базу вручную при создании; особенность — справка. Это не то же, что Мириада Масок (Света/Сумерек/Ночи) из Черты «Myriad Masks».</div>
   </div> {{/if}}
 
-  <div class="notes-section-panel"> <div class="panel-title">БИОГРАФИЯ</div> <div class="bio-grid"> <label>Пол<input type="text" name="system.bio.gender" value="{{system.bio.gender}}"/></label> <label>Возраст<input type="number" name="system.bio.age" value="{{system.bio.age}}"/></label> <label>Рост<input type="text" name="system.bio.height" value="{{system.bio.height}}"/></label> <label>Сложение<input type="text" name="system.bio.build" value="{{system.bio.build}}"/></label> <label>Волосы<input type="text" name="system.bio.hair" value="{{system.bio.hair}}"/></label> </div> </div> <div class="notes-section-panel"> <div class="panel-title">СТРЕМЛЕНИЯ <span class="aspir-hint">// до 3 из Гордости / Мотивации / Позора</span>
+  <div class="notes-section-panel"> <div class="panel-title">БИОГРАФИЯ</div> <div class="bio-grid"> <label>Пол<input type="text" name="system.bio.gender" value="{{system.bio.gender}}"/></label> <label>Возраст<input type="number" name="system.bio.age" value="{{system.bio.age}}"/></label> <label>Рост<input type="text" name="system.bio.height" value="{{system.bio.height}}"/></label> <label>Сложение<input type="text" name="system.bio.build" value="{{system.bio.build}}"/></label> <label>Волосы<input type="text" name="system.bio.hair" value="{{system.bio.hair}}"/></label> </div>
+    {{#if showDivination}}<div class="bio-fields"><label>Предсказание<input type="text" name="system.bio.divination" value="{{system.bio.divination}}" placeholder="Предсказание (d100)…"/></label></div>{{/if}}
+  </div>
+  {{#unless hideAspirations}}
+  <div class="notes-section-panel"> <div class="panel-title">СТРЕМЛЕНИЯ <span class="aspir-hint">{{aspirationsHeaderHint}}</span>
       <button type="button" class="aspir-add-btn" data-tooltip="Добавить стремление (до 3)">＋</button> </div>
     <table class="items-table aspir-table"> <tbody>
       {{#each aspirations as |a|}}
-      <tr class="aspir-row" data-index="{{a.idx}}">
+      <tr class="aspir-row" data-index="{{a.idx}}" {{#if a.desc}}data-tooltip="{{a.desc}}"{{/if}}>
         <td class="aspir-sel-cell">
           {{#if a.custom}}
           <div class="aspir-custom"><input type="text" class="aspir-custom-name" data-index="{{a.idx}}" value="{{a.name}}" placeholder="Своё стремление"/><input type="text" class="aspir-custom-mods" data-index="{{a.idx}}" value="{{a.mods}}" placeholder="Модификаторы (+5 F, −5 W…)"/></div>
@@ -166,7 +170,9 @@
       {{#unless aspirations.length}}<tr class="items-empty"><td colspan="3"><em>Выбери до 3 стремлений кнопкой ＋</em></td></tr>{{/unless}}
     </tbody> </table>
     <div class="gene-seed-hint" style="padding:3px 4px 0;">Модификаторы — справка (к Базе вручную; часто «или»/«по выбору»). «Своё…» — свой вариант.</div>
-  </div><div class="notes-section-panel"> <div class="panel-title">ЗАПИСИ</div> <textarea name="system.notes" class="notes-textarea" placeholder="Записи...">{{system.notes}}</textarea> </div>
+  </div>
+  {{/unless}}
+  <div class="notes-section-panel"> <div class="panel-title">ЗАПИСИ</div> <textarea name="system.notes" class="notes-textarea" placeholder="Записи...">{{system.notes}}</textarea> </div>
   <div class="notes-section-panel"> <div class="panel-title">СТАТУС</div>
     <div class="status-checks">
       {{#if (eq actor.type "character")}}<label class="checkbox-label"> <input type="checkbox" name="system.isPsyker" {{#if system.isPsyker}}checked{{/if}}/> <span>Пси-Пробуждение</span> </label>{{/if}}{{!-- у демонов чекбокс в шапке: два одноимённых поля писали массив --}}

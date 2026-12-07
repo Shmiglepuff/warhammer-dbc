@@ -7,8 +7,10 @@ import { decorateCogFrame } from "../../sheets/v2/legacy-sheet.mjs";
 import { syncTerminalCasing } from "../../ui/cogitator-terminal.mjs";
 import { imperialFaithByKey } from "../../constants/imperial-faith.mjs";
 import { originByRoll as loyalOriginByRoll } from "../../loyalists/throne.mjs";
+import { aspirationTablesFor, aspirationById } from "../../constants/aspirations.mjs";
+import { divinationByRoll } from "../../constants/divinations.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { CH, TAROT_CIPHERS, APT_MAX, STEPS } from "./constants.mjs";
+import { CH, TAROT_CIPHERS, APT_MAX, APT_PRESETS, STEPS } from "./constants.mjs";
 
 export class CharGenEventsComboMixin {
   /** Первичная привязка делегированных обработчиков событий на элемент окна. */
@@ -98,18 +100,81 @@ export class CharGenEventsComboMixin {
   }
 
   async _onClick(ev) {
-    const t = ev.target.closest("[data-go],[data-act],[data-group],[data-race],[data-sub],[data-nav-house],[data-nav-mutation],[data-past],[data-align],[data-virtue],[data-agroup],[data-arch],[data-faith],[data-prayer],[data-miracle],[data-legion],[data-nl-origin],[data-chapter],[data-set],[data-reroll],[data-gear-detail],[data-loy-mind],[data-loy-origin],[data-loy-affil],[data-gp-kind],[data-gp-add],[data-gp-del],[data-apt],[data-apt-rm],.cg-pool .cg-val,[data-char],[data-path],[data-pgroup],[data-pgrade],[data-pdel]");
+    const t = ev.target.closest("[data-go],[data-act],[data-group],[data-race],[data-sub],[data-nav-house],[data-nav-mutation],[data-past],[data-align],[data-virtue],[data-agroup],[data-arch],[data-faith],[data-prayer],[data-miracle],[data-legion],[data-nl-origin],[data-chapter],[data-set],[data-reroll],[data-gear-detail],[data-loy-mind],[data-loy-origin],[data-loy-affil],[data-gp-kind],[data-gp-add],[data-gp-del],[data-apt],[data-apt-rm],[data-apt-preset],[data-apt-swap],[data-aspir-roll],[data-aspir-clear],[data-aspir-choice],[data-div-up],[data-div-down],[data-div-talent],.cg-pool .cg-val,[data-char],[data-path],[data-pgroup],[data-pgrade],[data-pdel]");
     if (!t || !this.element.contains(t)) return;
     const S = this.S, d = t.dataset;
+    if (d.aptRm) {
+      S.aptitudes = (S.aptitudes || []).filter(k => k !== d.aptRm);
+      if (S.aptSwapSlot === d.aptRm) S.aptSwapSlot = null;
+      return this.render();
+    }
+    if (d.aptSwap) {
+      S.aptSwapSlot = S.aptSwapSlot === d.aptSwap ? null : d.aptSwap;
+      return this.render();
+    }
+    if (d.aptPreset) {
+      const p = APT_PRESETS.find(x => x.key === d.aptPreset);
+      if (p) { S.aptitudes = [...p.apts]; S.aptSwapSlot = null; }
+      return this.render();
+    }
     if (d.apt) {
       S.aptitudes ||= [];
       const at = S.aptitudes.indexOf(d.apt);
-      if (at >= 0) S.aptitudes.splice(at, 1);
-      else if (S.aptitudes.length < APT_MAX) S.aptitudes.push(d.apt);
+      if (at >= 0) {
+        S.aptitudes.splice(at, 1);
+        if (S.aptSwapSlot === d.apt) S.aptSwapSlot = null;
+      } else if (S.aptitudes.length < APT_MAX) {
+        S.aptitudes.push(d.apt);
+      } else {
+        const swapIdx = S.aptSwapSlot ? S.aptitudes.indexOf(S.aptSwapSlot) : -1;
+        if (swapIdx >= 0) {
+          S.aptitudes[swapIdx] = d.apt;
+          S.aptSwapSlot = null;
+        } else {
+          S.aptitudes.shift();
+          S.aptitudes.push(d.apt);
+        }
+      }
       return this.render();
     }
-    if (d.aptRm) {
-      S.aptitudes = (S.aptitudes || []).filter(k => k !== d.aptRm);
+    if (d.aspirRoll != null) {
+      const idx = Number(d.aspirRoll);
+      const table = aspirationTablesFor(S.align)[idx];
+      if (!table) return;
+      const r = (await new Roll("1d10").evaluate()).total;
+      const id = `${table.key}:${r}`;
+      const entry = aspirationById(id);
+      this._syncAspirationTables?.();
+      if (S.aspirations?.[idx]) S.aspirations[idx] = { id, choice: "", up: "", down: ["", ""] };
+      ui.notifications.info(`${table.label}: d10 = ${r} → ${entry?.name || id}`);
+      return this.render();
+    }
+    if (d.aspirClear != null) {
+      const idx = Number(d.aspirClear);
+      this._syncAspirationTables?.();
+      if (S.aspirations?.[idx]) S.aspirations[idx] = { id: "", choice: "", up: "", down: ["", ""] };
+      return this.render();
+    }
+    if (d.aspirChoice) {
+      const [idxStr, stat] = d.aspirChoice.split(":");
+      const idx = Number(idxStr);
+      this._syncAspirationTables?.();
+      if (S.aspirations?.[idx]) S.aspirations[idx].choice = S.aspirations[idx].choice === stat ? "" : stat;
+      return this.render();
+    }
+    if (d.divUp) {
+      S.divination ||= { id: "", roll: 0, up: "", down: "", talent: "", autoApply: true };
+      S.divination.up = S.divination.up === d.divUp ? "" : d.divUp;
+      return this.render();
+    }
+    if (d.divDown) {
+      S.divination ||= { id: "", roll: 0, up: "", down: "", talent: "", autoApply: true };
+      S.divination.down = S.divination.down === d.divDown ? "" : d.divDown;
+      return this.render();
+    }
+    if (d.divTalent) {
+      S.divination ||= { id: "", roll: 0, up: "", down: "", talent: "", autoApply: true };
+      S.divination.talent = S.divination.talent === d.divTalent ? "" : d.divTalent;
       return this.render();
     }
     if (d.gearDetail) return this._showGearDetail(d.gearDetail);
@@ -125,6 +190,7 @@ export class CharGenEventsComboMixin {
     if (d.race) {
       if (d.race === S.raceKey) return;
       S.raceKey = d.race; S.subKey = ""; S.navigatorHouse = ""; S.navigatorMutation = ""; S.ynnariPast = ""; S.harlequinPast = "";
+      this._syncAspirationTables?.();
       this._dropUnavailableArch();
       this._invalidateGear();
       this._newSets(); return this.render();
@@ -152,7 +218,7 @@ export class CharGenEventsComboMixin {
     if (d.loyMind) { S.loyMindset = d.loyMind; return this.render(); }
     if (d.loyOrigin != null) { S.loyOrigin = S.loyOrigin === d.loyOrigin ? "" : d.loyOrigin; S.loyPick = []; return this.render(); }
     if (d.virtue) { S.virtue = S.virtue === d.virtue ? "" : d.virtue; return this.render(); }
-    if (d.align) { S.align = d.align; this._dropUnavailableArch(); this._invalidateGear(); return this.render(); }
+    if (d.align) { S.align = d.align; this._syncAspirationTables?.(); this._dropUnavailableArch(); this._invalidateGear(); return this.render(); }
     if (d.agroup != null) { S.archGroup = d.agroup; return this.render(); }
     if (d.arch) {
       S.archKey = d.arch;
@@ -213,7 +279,37 @@ export class CharGenEventsComboMixin {
       case "auto-order": S.assign = {}; CH.forEach((k, i) => { S.assign[k] = i; }); S.armed = null; return this.render();
       case "auto-arch": this._autoAssign(); return this.render();
       case "apt-auto": this._autoAptitudes(); return this.render();
-      case "apt-clear": S.aptitudes = []; return this.render();
+      case "apt-clear": S.aptitudes = []; S.aptSwapSlot = null; return this.render();
+      case "aspir-roll-all": {
+        this._syncAspirationTables?.();
+        const tables = aspirationTablesFor(S.align);
+        const rolled = [];
+        for (let i = 0; i < tables.length; i++) {
+          const r = (await new Roll("1d10").evaluate()).total;
+          const id = `${tables[i].key}:${r}`;
+          const e = aspirationById(id);
+          S.aspirations[i] = { id, choice: "", up: "", down: ["", ""] };
+          rolled.push(`${tables[i].label}: ${e?.name || r}`);
+        }
+        ui.notifications.info(`Стремления (3×d10): ${rolled.join(" · ")}`);
+        return this.render();
+      }
+      case "aspir-clear-all":
+        S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
+        return this.render();
+      case "div-roll": {
+        const r = (await new Roll("1d100").evaluate()).total;
+        const entry = divinationByRoll(r);
+        S.divination = {
+          id: entry?.id || "", roll: r, up: "", down: "", talent: "",
+          autoApply: S.divination?.autoApply !== false
+        };
+        ui.notifications.info(`Предсказание: d100 = ${String(r).padStart(2, "0")} → «${entry?.name || "?"}»`);
+        return this.render();
+      }
+      case "div-clear":
+        S.divination = { id: "", roll: 0, up: "", down: "", talent: "", autoApply: S.divination?.autoApply !== false };
+        return this.render();
       case "gp-all": S.gpAll = true; return this.render();
       case "loy-roll": {
         const r = await new Roll("1d10").evaluate();
@@ -275,6 +371,41 @@ export class CharGenEventsComboMixin {
       this._refreshTraining();
     }
     else if (t.matches("[data-loy-pick]")) { (S.loyPick ||= [])[Number(t.dataset.loyPick)] = t.value; this.render(); }
+    else if (t.matches("[data-aspir-slot]")) {
+      const idx = Number(t.dataset.aspirSlot);
+      this._syncAspirationTables?.();
+      if (S.aspirations?.[idx]) S.aspirations[idx] = { id: t.value, choice: "", up: "", down: ["", ""] };
+      this.render();
+    }
+    else if (t.matches("[data-aspir-auto]")) { S.aspirAutoApply = !!t.checked; this.render(); }
+    else if (t.matches("[data-aspir-perf-up]")) {
+      const idx = Number(t.dataset.aspirPerfUp);
+      this._syncAspirationTables?.();
+      if (S.aspirations?.[idx]) S.aspirations[idx].up = t.value;
+      this.render();
+    }
+    else if (t.matches("[data-aspir-perf-down]")) {
+      const [idxStr, subStr] = t.dataset.aspirPerfDown.split(":");
+      const idx = Number(idxStr), sub = Number(subStr);
+      this._syncAspirationTables?.();
+      if (S.aspirations?.[idx]) {
+        S.aspirations[idx].down = [String(S.aspirations[idx].down?.[0] || ""), String(S.aspirations[idx].down?.[1] || "")];
+        S.aspirations[idx].down[sub] = t.value;
+      }
+      this.render();
+    }
+    else if (t.matches("[data-div-select]")) {
+      S.divination = {
+        id: t.value, roll: 0, up: "", down: "", talent: "",
+        autoApply: S.divination?.autoApply !== false
+      };
+      this.render();
+    }
+    else if (t.matches("[data-div-auto]")) {
+      S.divination ||= { id: "", roll: 0, up: "", down: "", talent: "", autoApply: true };
+      S.divination.autoApply = !!t.checked;
+      this.render();
+    }
     else if (t.matches("[data-gp-q]")) { const c = S.gp[Number(t.dataset.gpQ)]; if (c) c.quality = t.value; this.render(); }
     else if (t.matches("[data-gear-choice]")) {
       S.gearPicks[Number(t.dataset.gearChoice)] = t.value;

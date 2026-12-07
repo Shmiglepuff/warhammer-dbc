@@ -83,6 +83,18 @@
     </div>
   </div>
 
+  {{#unless (eq system.armorType "power")}}
+  {{#if pa.canHelmetToggle}}
+  <div class="pa-helmet-strip {{#if pa.helmetOffEffective}}is-off{{/if}}" data-tooltip="{{pa.helmetRulesTip}}">
+    <label class="pa-helmet-lbl">
+      <input type="checkbox" class="pa-helmet-toggle" {{#if pa.helmetOff}}checked{{/if}}/>
+      <span>Шлем снят</span>
+    </label>
+    <span class="pa-helmet-hint">{{#if pa.helmetOffEffective}}⚠ 0 AP головы · моды шлема отключены · броня не герметична{{else}}Шлем надет · {{pa.helmetActionTip}}{{/if}}</span>
+  </div>
+  {{/if}}
+  {{/unless}}
+
   {{!-- Строка 3: Особенности брони (как у оружия — добавлением) --}}
   <div class="weapon-props-section" style="margin-top:6px;">
     <div class="weapon-props-head">
@@ -150,6 +162,15 @@
       <label class="wr-label">Н</label><input type="number" name="system.apSecond.legs" value="{{system.apSecond.legs}}" min="0" class="wr-input-xs"/>
       {{/if}}
     </div>
+    {{#if pa.canHelmetToggle}}
+    <div class="pa-helmet-strip {{#if pa.helmetOffEffective}}is-off{{/if}}" data-tooltip="{{pa.helmetRulesTip}}">
+      <label class="pa-helmet-lbl">
+        <input type="checkbox" class="pa-helmet-toggle" {{#if pa.helmetOff}}checked{{/if}}/>
+        <span>Шлем снят</span>
+      </label>
+      <span class="pa-helmet-hint">{{#if pa.helmetOffEffective}}⚠ 0 AP головы · авточувства/моды шлема выкл. · не герметична · +5 Fel · +1 Риск (при 2+){{else}}Шлем надет (Полудействие снять/надеть; Полное с герметизацией){{/if}}</span>
+    </div>
+    {{/if}}
   </div>
   {{/if}}
 
@@ -214,6 +235,137 @@
   {{/if}}
 
 </div>
+
+{{!-- ── Особенности силовой брони Астартес (хоумрул hrPowerArmourHistories) ── --}}
+{{#if pa.showHistories}}
+<div class="item-section pa-history-section">
+  <div class="item-section-title">ОСОБЕННОСТИ СИЛОВОЙ БРОНИ АСТАРТЕС{{#if pa.maxShift}} <span class="pa-shift-cap" data-tooltip="Циклический сдвиг броска 1d10 на ±⌈Inf.b / 2⌉ (1 ↔ 10)">сдвиг ±{{pa.maxShift}}</span>{{/if}}</div>
+
+  <div class="pa-history-toolbar">
+    <button type="button" class="pa-btn pa-btn-primary pa-roll-table-btn" data-tooltip="1d5: 1 История · 2 Шрамы · 3 Легенда · 4 выбор · 5 две разные таблицы">🎲 Бросить таблицу (1d5)</button>
+    <button type="button" class="pa-btn pa-roll-specific-btn" data-table="history" data-tooltip="Бросить 1d10 по таблице «История и особенности»">🎲 История</button>
+    <button type="button" class="pa-btn pa-roll-specific-btn" data-table="scars" data-tooltip="Бросить 1d10 по таблице «Шрамы войны»">🎲 Шрамы</button>
+    <button type="button" class="pa-btn pa-roll-specific-btn" data-table="legend" data-tooltip="Бросить 1d10 по таблице «Легенда»">🎲 Легенда</button>
+  </div>
+
+  <div class="pa-history-manual">
+    <select class="pa-manual-select">
+      <option value="">— выбрать особенность вручную —</option>
+      {{#each pa.groups as |g|}}
+      <optgroup label="{{g.label}}">
+        {{#each g.entries as |e|}}
+        <option value="{{e.id}}">[{{e.rollLabel}}] {{e.name}} — {{e.shortEffect}}</option>
+        {{/each}}
+      </optgroup>
+      {{/each}}
+    </select>
+    <button type="button" class="pa-btn pa-add-manual-btn">＋ Добавить</button>
+  </div>
+
+  {{#if pa.entries.length}}
+  <div class="pa-history-list">
+    {{#each pa.entries as |h|}}
+    <div class="pa-history-card" data-table="{{h.table}}">
+      <div class="pa-history-head">
+        <span class="pa-table-badge pa-tbl-{{h.table}}">{{h.tableShort}}</span>
+        <span class="pa-roll-tag" data-tooltip="Диапазон {{h.rollLabel}} (бросок {{h.baseRoll}}{{#if h.isShifted}} → {{h.shiftedRoll}}{{/if}})">d10: {{h.shiftedRoll}}{{#if h.isShifted}} <em>(исх. {{h.baseRoll}})</em>{{/if}}</span>
+        <strong class="pa-history-name">{{h.name}}</strong>
+        <div class="pa-history-acts">
+          {{#if @root.pa.maxShift}}
+          <button type="button" class="pa-mini-btn pa-shift-btn" data-idx="{{h.idx}}" data-step="-1" {{#unless h.canShiftDown}}disabled{{/unless}} data-tooltip="Сдвинуть результат вниз (−1, 1 → 10)">−1</button>
+          <button type="button" class="pa-mini-btn pa-shift-btn" data-idx="{{h.idx}}" data-step="1" {{#unless h.canShiftUp}}disabled{{/unless}} data-tooltip="Сдвинуть результат вверх (+1, 10 → 1)">+1</button>
+          {{/if}}
+          <button type="button" class="pa-mini-btn pa-remove-btn" data-idx="{{h.idx}}" data-tooltip="Удалить особенность">✕</button>
+        </div>
+      </div>
+      <div class="pa-history-short">{{h.shortEffect}}</div>
+      <div class="pa-history-desc">{{h.description}}</div>
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="pa-history-empty">Особенности не заданы. Бросьте 1d5 или добавьте запись вручную (при желании игрок может смирить духа машины и отказаться).</div>
+  {{/if}}
+
+  {{#if pa.hasAnyState}}
+  <div class="pa-state-panel">
+    {{#if pa.hasPristine}}
+    <div class="pa-state-row">
+      <span class="pa-state-lbl">Первозданный</span>
+      <label class="pa-state-check">
+        <input type="checkbox" class="pa-pristine-cb" {{#if pa.pristineSoiled}}checked{{/if}}/>
+        <span>{{#if pa.pristineSoiled}}⚠ Запятнана / повреждена (−3 к Инициативе до ремонта и очистки){{else}}✓ Безупречна (+1 ОБ во всех зонах){{/if}}</span>
+      </label>
+    </div>
+    {{/if}}
+
+    {{#if pa.hasHeroSpirit}}
+    <div class="pa-state-row">
+      <span class="pa-state-lbl">Дух героя (транс)</span>
+      <select class="pa-trance-select">
+        {{#each pa.heroTranceModes as |m|}}
+        <option value="{{m.key}}" {{#if (eq @root.pa.heroTranceMode m.key)}}selected{{/if}}>{{m.label}}</option>
+        {{/each}}
+      </select>
+      <span class="pa-state-warn">После окончания боя: 1к10 очков Порчи</span>
+    </div>
+    {{/if}}
+
+    {{#if pa.hasReconstructed}}
+    <div class="pa-state-row pa-state-row-col">
+      <div class="pa-state-head">
+        <span class="pa-state-lbl">Уничтоженный и восстановленный</span>
+        <button type="button" class="pa-btn pa-reconstructed-roll-btn">🎲 Бросить 1d10×4</button>
+      </div>
+      <div class="pa-recon-grid">
+        {{#each pa.reconstructedRows as |z|}}
+        <span class="pa-recon-chip {{z.cls}}" data-tooltip="1–3: −1 ОБ · 4–7: без изм. · 8–10: +1 ОБ">{{z.label}}: <b>{{z.deltaLabel}}</b>{{#if z.roll}} <small>(d10={{z.roll}})</small>{{/if}}</span>
+        {{/each}}
+      </div>
+    </div>
+    {{/if}}
+
+    {{#if pa.hasUnknownOrigin}}
+    <div class="pa-state-row">
+      <span class="pa-state-lbl">Неизвестное происхождение</span>
+      <button type="button" class="pa-btn pa-unknown-roll-btn" data-tooltip="Бросить 1d5 в начале Сговора">🎲 1d5</button>
+      <select class="pa-unknown-select">
+        <option value="0" {{#if (eq pa.unknownRoll 0)}}selected{{/if}}>— не брошено —</option>
+        {{#each pa.unknownOriginOptions as |o|}}
+        <option value="{{o.roll}}" {{#if (eq @root.pa.unknownRoll o.roll)}}selected{{/if}}>{{o.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{/if}}
+
+    {{#if pa.hasUnderGodsGaze}}
+    <div class="pa-state-row">
+      <span class="pa-state-lbl">Под взглядом богов</span>
+      <select class="pa-god-select">
+        <option value="" {{#unless pa.chosenGod}}selected{{/unless}}>— выберите силу —</option>
+        {{#each pa.chaosGodOptions as |g|}}
+        <option value="{{g.key}}" {{#if (eq @root.pa.chosenGod g.key)}}selected{{/if}}>{{g.label}}</option>
+        {{/each}}
+      </select>
+      <span class="pa-state-hint">+1 ОБ всем зонам при верности и Покровительстве</span>
+    </div>
+    {{/if}}
+
+    {{#if pa.hasUnvanquished}}
+    <div class="pa-state-row">
+      <span class="pa-state-lbl">Непобедимый (отступления)</span>
+      <div class="pa-stepper">
+        <button type="button" class="pa-mini-btn pa-retreat-btn" data-step="-1">−</button>
+        <b>{{pa.retreatCount}}</b>
+        <button type="button" class="pa-mini-btn pa-retreat-btn" data-step="1">+</button>
+      </div>
+      <span class="pa-state-hint">Бонус к Подавлению/Страху: <b>+{{pa.unvanquishedBonus}}</b> (Слаженность −10)</span>
+    </div>
+    {{/if}}
+  </div>
+  {{/if}}
+</div>
+{{/if}}
 {{/if}}
 
 {{!-- ══ МОДИФИКАЦИЯ БРОНИ ══ --}}

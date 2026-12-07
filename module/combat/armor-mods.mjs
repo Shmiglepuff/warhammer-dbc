@@ -6,6 +6,8 @@
 //  считается силовой для модификаций/систем).
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { isHelmetModSuppressed } from "../constants/power-armour-history.mjs";
+
 // Типы брони, считающиеся «силовыми» для систем силовой брони.
 const POWER_ARMOR_TYPES = new Set(["power", "aspect"]);
 
@@ -17,7 +19,9 @@ export function getInstalledArmorMods(actor, armor) {
     // Системы силовой брони действуют только на силовую/аспектную броню
     !(i.system.category === "powerSystem" && !POWER_ARMOR_TYPES.has(armor.system.armorType)) &&
     // Включаемые системы дают бонусы только когда активны
-    !(i.system.activatable && !i.system.active)
+    !(i.system.activatable && !i.system.active) &&
+    // Снятый шлем отключает модификации и системы группы «Шлем»
+    !isHelmetModSuppressed(armor, i)
   );
 }
 

@@ -559,6 +559,8 @@ export const SYSTEM_DEFAULTS = {
         "build": "",
         "hair": "",
         "divination": "",
+        "divinationId": "",
+        "divinationRoll": 0,
         "features": "",
         "prejudices": "",
         "souvenir": ""
@@ -997,6 +999,8 @@ export const SYSTEM_DEFAULTS = {
         "build": "",
         "hair": "",
         "divination": "",
+        "divinationId": "",
+        "divinationRoll": 0,
         "features": "",
         "prejudices": "",
         "souvenir": ""
@@ -1447,6 +1451,8 @@ export const SYSTEM_DEFAULTS = {
         "build": "",
         "hair": "",
         "divination": "",
+        "divinationId": "",
+        "divinationRoll": 0,
         "features": "",
         "prejudices": "",
         "souvenir": ""
@@ -1982,7 +1988,16 @@ export const SYSTEM_DEFAULTS = {
       },
       "installedOn": "",
       "modGroup": "",
-      "requirement": ""
+      "requirement": "",
+      "visorAP": 0,
+      "helmetOff": false,
+      "armourHistories": [],
+      "pristineSoiled": false,
+      "reconstructedMods": [],
+      "chosenGod": "",
+      "heroTrance": false,
+      "unknownRoll": 0,
+      "retreatCount": 0
     },
     "armorMod": {
       "book": "",

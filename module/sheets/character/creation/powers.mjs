@@ -151,7 +151,8 @@ export class PowersCreationMixin {
       resolved.push("S −10; SPD вдвое (учитывается автоматически).");
     } else if (effect.kind === "bloated") {
       const wounds = this.actor.system.wounds || {};
-      updates["system.wounds.max"] = (Number(wounds.max) || 0) + (Number(effect.wounds) || 0);
+      const baseMax = Number(this.actor._source?.system?.wounds?.max ?? wounds.max) || 0;
+      updates["system.wounds.max"] = baseMax + (Number(effect.wounds) || 0);
       updates["system.wounds.value"] = (Number(wounds.value) || 0) + (Number(effect.wounds) || 0);
       resolved.push("+5 Ран; действие Бег недоступно.");
     } else if (effect.kind === "characteristics") {

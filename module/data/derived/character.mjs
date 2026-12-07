@@ -15,6 +15,18 @@ import { computePathPassives } from "../../constants/aeldari-paths.mjs";
 import { manifestProfile } from "../../constants/possession.mjs";
 import { vitalCharMods } from "../../constants/vitals.mjs";
 import { physiology, effectiveNimble } from "../../helpers/physiology.mjs";
+import {
+  getAstartesHouseruleMods,
+  isHelmetlessEnabled,
+  isPowerArmourHistoriesEnabled
+} from "../../helpers/houserules.mjs";
+import {
+  isPowerArmourItem,
+  isHelmetCapableArmor,
+  isHelmetOffEffective,
+  isHelmetModSuppressed,
+  resolveArmorHistories
+} from "../../constants/power-armour-history.mjs";
 import { itemHasMech } from "../../constants/mech-slugs.mjs";
 import { hasElite } from "../../helpers/elites.mjs";
 import { calcMovement } from "./movement.mjs";
@@ -130,8 +142,14 @@ export function prepareCharacterData(actor, system = actor.system) {
     const isActivePower =
       (t === "psychicPower" && item.system?.isSustained) ||
       (t === "techPower" && (item.system?.sustained || item.system?.miracleType === "passive"));
-    const isActiveArmorMod = t === "armorMod" && item.system?.installedOn &&
-      _findItem(actor?.items, items, item.system.installedOn)?.system?.equipped;
+    const modHostArmor = (t === "armorMod" && item.system?.installedOn)
+      ? _findItem(actor?.items, items, item.system.installedOn)
+      : null;
+    const isActiveArmorMod = Boolean(
+      modHostArmor?.system?.equipped &&
+      !(item.system?.activatable && !item.system?.active) &&
+      !isHelmetModSuppressed(modHostArmor, item)
+    );
     if (t !== "trait" && t !== "implant" && t !== "talent" && !isActivePower && !isActiveArmorMod) continue;
     const saintSuppressed = (Number(system.corruption?.value) || 0) > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
     if (_getFlag(item, "warhammer-dbc", "saintNature") && saintSuppressed) continue;
@@ -216,10 +234,16 @@ export function prepareCharacterData(actor, system = actor.system) {
     if (e.speedMod)   traitSpeedMod  += e.speedMod;
     if (e.woundsBonus) traitWoundsBonus += Number(e.woundsBonus) || 0;
   }
+  // ── Хоумрул усиления Астартес (включается отдельно по 4 тумблерам в настройках) ─
+  const hrAstartes = actorType === "character" ? getAstartesHouseruleMods(actor) : { active: false, reactions: 0, unAg: 0, init: 0, wounds: 0 };
+  system.houseruleMods = hrAstartes;
+  const woundsBonusTotal = traitWoundsBonus + hrAstartes.wounds;
   system.traitWoundsBonus = traitWoundsBonus;
-  if (system.wounds && traitWoundsBonus) {
+  system.houseruleWoundsBonus = hrAstartes.wounds;
+  system.woundsBonusTotal = woundsBonusTotal;
+  if (system.wounds && woundsBonusTotal) {
     const baseW = Number(actor?._source?.system?.wounds?.max ?? system.wounds.max) || 0;
-    system.wounds.max = baseW + traitWoundsBonus;
+    system.wounds.max = Math.max(0, baseW + woundsBonusTotal);
   }
 
   // ── Одержимый: авто-эффекты Проявления (DoomBC 129-132) ─────────────────
@@ -293,6 +317,9 @@ export function prepareCharacterData(actor, system = actor.system) {
     for (const [k, v] of Object.entries(phys.muts?.val || {})) traitCharValueBonus[k] = (traitCharValueBonus[k] || 0) + v;
     traitInitMod    += phys.muts?.init || 0;
   }
+  if (hrAstartes.unAg) {
+    traitCharBonus.ag = (traitCharBonus.ag || 0) + hrAstartes.unAg;
+  }
   system.physio = phys ? {
     astartes: phys.astartes, bleedD20: phys.bleedD20, bleedStop: phys.bleedStop, healAsMarine: phys.healAsMarine,
     carapace: phys.carapace, blindCap: phys.blindCap, susan: phys.susan, betcher: phys.betcher,
@@ -323,17 +350,73 @@ export function prepareCharacterData(actor, system = actor.system) {
   const pathPassives = computePathPassives(system.paths);
   system.pathCharBonus = pathPassives.charBonus;
 
-  // ── Бонусы от надетой брони к характеристикам ───────────────────────────
-  const armorCharBonus = { s: 0, wp: 0, ag: 0 };
+  // ── Бонусы от надетой брони к характеристикам и особенностям силовой брони ──
+  const armorCharBonus = { ws: 0, bs: 0, s: 0, t: 0, ag: 0, int: 0, per: 0, wp: 0, fel: 0 };
   let armorMaxAg = Infinity;
   let hasAuramite = false;
   let armorUnS = 0, armorSize = null;
+  const helmetlessEnabled = isHelmetlessEnabled();
+  const historiesEnabled  = isPowerArmourHistoriesEnabled();
+  const paHistoriesByArmor = new Map();
+  let paInitMod = 0, paFearRating = 0, paMeleeFearBonus = 0;
+  let paCohesionMod = 0, paCritDamageBonus = 0, paHordeMagBonus = 0;
+  let paFearless = false, paHelmetOff = false, paPowerHelmetOff = false;
+  let paHasHelmetCapable = false, paEquippedId = "", paPowerArmorId = "";
+  let paPristineActive = false, paPristineSoiled = false;
+  let paHeroTranceMode = "", paUnknownRoll = 0;
+  let paHasPristine = false, paHasHeroSpirit = false, paHasUnknownOrigin = false;
+  const paEntries = [], paActiveStates = [], paNotes = [];
+
   const trainings = items.filter(i => itemHasMech(i, "armour-training"))
     .map(i => `${i.name} ${i.system?.specialization || ""}`.toLowerCase());
   const gracefulGiant = items.some(i => itemHasMech(i, "graceful-giant"));
   for (const item of items) {
     if (item.type !== "armor" || !item.system?.equipped) continue;
     const s = item.system;
+    const itemId = item.id ?? item._id ?? "";
+    const isPower = isPowerArmourItem(item);
+    const isHelmetCap = isHelmetCapableArmor(item);
+    const itemHelmetOff = isHelmetOffEffective(item, { enabled: helmetlessEnabled });
+
+    if (isPower && !paPowerArmorId) paPowerArmorId = itemId;
+    if (isHelmetCap) {
+      paHasHelmetCapable = true;
+      if (!paEquippedId || isPower) paEquippedId = itemId;
+    }
+    if (itemHelmetOff) {
+      paHelmetOff = true;
+      if (isPower) paPowerHelmetOff = true;
+    }
+
+    if (historiesEnabled && isPower) {
+      const h = resolveArmorHistories(actor, item, { enabled: true, helmetOff: itemHelmetOff });
+      paHistoriesByArmor.set(item, h);
+      if (h.active) {
+        for (const ck of Object.keys(armorCharBonus)) {
+          armorCharBonus[ck] += h.charValueBonus[ck] || 0;
+        }
+        paInitMod         += h.initMod;
+        paFearRating      += h.fearRating;
+        paMeleeFearBonus  += h.meleeFearBonus;
+        paCohesionMod     += h.cohesionMod;
+        paCritDamageBonus += h.critDamageBonus;
+        paHordeMagBonus   += h.hordeMagBonus;
+        if (h.fearless) paFearless = true;
+        if (h.pristineActive) paPristineActive = true;
+        if (h.pristineSoiled) paPristineSoiled = true;
+        if (h.heroTranceMode) paHeroTranceMode = h.heroTranceMode;
+        if (h.unknownRoll) paUnknownRoll = h.unknownRoll;
+        for (const e of h.entries) {
+          paEntries.push({ ...e, armorId: itemId, armorName: item.name || "" });
+          if (e.id === "pristine") paHasPristine = true;
+          if (e.id === "heros_spirit") paHasHeroSpirit = true;
+          if (e.id === "unknown_origin") paHasUnknownOrigin = true;
+        }
+        for (const st of h.activeStates) paActiveStates.push({ ...st, armorId: itemId });
+        paNotes.push(...h.notes);
+      }
+    }
+
     if (s.auramite) hasAuramite = true;
     armorCharBonus.s  += s.strengthBonus || 0;
     armorCharBonus.wp += s.wpBonus       || 0;
@@ -349,6 +432,43 @@ export function prepareCharacterData(actor, system = actor.system) {
     armorUnS = Math.max(armorUnS, Number(s.unS) || 0);
     if (Number(s.sizeMin) > 0) armorSize = Math.max(armorSize ?? -99, Number(s.sizeMin));
   }
+  if (paInitMod) {
+    traitInitMod += paInitMod;
+    system.talentInitMod = traitInitMod;
+  }
+  if (paFearRating > 0) {
+    traitFearRating = Math.min(4, traitFearRating + paFearRating);
+    system.fearRating = clawFear > 0
+      ? Math.max(traitFearRating, Math.min(2, traitFearRating + clawFear))
+      : traitFearRating;
+  }
+  system.powerArmour = {
+    equippedId: paEquippedId,
+    powerArmorId: paPowerArmorId,
+    hasPowerArmour: Boolean(paPowerArmorId),
+    hasHelmetCapable: paHasHelmetCapable,
+    helmetOff: paHelmetOff,
+    powerHelmetOff: paPowerHelmetOff,
+    helmetlessEnabled,
+    historiesEnabled,
+    histories: paEntries,
+    activeStates: paActiveStates,
+    initMod: paInitMod,
+    fearRating: paFearRating,
+    meleeFearBonus: paMeleeFearBonus,
+    cohesionMod: paCohesionMod,
+    critDamageBonus: paCritDamageBonus,
+    hordeMagBonus: paHordeMagBonus,
+    fearless: paFearless,
+    pristineActive: paPristineActive,
+    pristineSoiled: paPristineSoiled,
+    heroTranceMode: paHeroTranceMode,
+    unknownRoll: paUnknownRoll,
+    hasPristine: paHasPristine,
+    hasHeroSpirit: paHasHeroSpirit,
+    hasUnknownOrigin: paHasUnknownOrigin,
+    notes: paNotes
+  };
   system.armorCharBonus = armorCharBonus;
   system.armorMaxAg = Number.isFinite(armorMaxAg) ? armorMaxAg : null;
   system.auramite = hasAuramite;
@@ -505,23 +625,32 @@ export function prepareCharacterData(actor, system = actor.system) {
   for (const item of items) {
     if (item.type !== "armor" || !item.system?.equipped) continue;
     const s = item.system;
+    const itemHelmetOff = isHelmetOffEffective(item, { enabled: helmetlessEnabled });
+    const hist = paHistoriesByArmor.get(item) || null;
     const aFx = getArmorModEffects(actor, item);
     const qArmor = qualityEffects(item).auto;
     const isHardenedSkin = system.haemActive?.hardenedSkinAP > 0 && itemHasMech(item, "hardened-skin");
     const ap = {};
     for (const k of LOCS) {
+      if (k === "head" && itemHelmetOff) {
+        ap[k] = 0;
+        continue;
+      }
       const rawBaseK = Number(s[k]) || 0;
       const baseK = (isHardenedSkin && rawBaseK > 0) ? system.haemActive.hardenedSkinAP : rawBaseK;
       const locMod = armorModApForLocation(aFx, k);
       const modEff = baseK > 0 ? locMod : Math.max(0, locMod - (aFx.apAll || 0));
       const qAdd = (baseK > 0 && qArmor.apAll) ? qArmor.apAll : 0;
       const mongerAdd = (baseK > 0 && hasArmourMonger) ? 2 : 0;
-      ap[k] = baseK + modEff + qAdd + mongerAdd;
+      const histAdd = (baseK > 0 && hist?.active)
+        ? (Number(hist.apAll) || 0) + (Number(hist.apZones?.[SECOND_KEY[k]]) || 0)
+        : 0;
+      ap[k] = Math.max(0, baseK + modEff + qAdd + mongerAdd + histAdd);
     }
     if (qArmor.agiTestMod) armorQualityMods.agiMod = Math.min(armorQualityMods.agiMod, qArmor.agiTestMod);
     if (qArmor.apJoints)   armorQualityMods.jointApBonus = Math.max(armorQualityMods.jointApBonus, qArmor.apJoints);
     if (s.quality === "good" || s.quality === "best") armorQualityMods.jointAimMod = Math.min(armorQualityMods.jointAimMod, -10);
-    if ((s.head || 0) > 0) {
+    if ((s.head || 0) > 0 && !itemHelmetOff) {
       let vis = Number(s.visorAP) || 0;
       if (!vis) {
         if (itemHasMech(item, "artificer-armour") && s.armorType === "power") vis = 8;
@@ -542,7 +671,10 @@ export function prepareCharacterData(actor, system = actor.system) {
     armorVsType.rending += aFx.vs.rending;
     armorVsType.blast   += aFx.vs.blast;
 
-    const props = Array.isArray(s.properties) ? s.properties : [];
+    const rawProps = Array.isArray(s.properties) ? s.properties : [];
+    const props = itemHelmetOff
+      ? rawProps.filter(p => p !== "sealed" && p !== "void")
+      : rawProps;
     const put = (acc) => {
       if (s.stacks) { for (const k of LOCS) acc[k] += ap[k]; }
       else          { for (const k of LOCS) acc[k] = Math.max(acc[k], ap[k]); }
@@ -553,8 +685,14 @@ export function prepareCharacterData(actor, system = actor.system) {
     if (props.includes("flak")) for (const k of LOCS) armorFlak[k] = Math.max(armorFlak[k], ap[k]);
     if (props.includes("primitive") && !qArmor.losesPrimitive) put(armorPrim);
     const ap2 = s.apSecond || {};
-    if (ap2.kind === "super") for (const k of LOCS) armorSuper[k] = Math.max(armorSuper[k], Number(ap2[SECOND_KEY[k]]) || 0);
-    if (ap2.kind === "rear")  for (const k of LOCS) armorRear[k]  = Math.max(armorRear[k] ?? 0, (Number(ap2[SECOND_KEY[k]]) || 0) + (ap[k] - (s[k] || 0)));
+    if (ap2.kind === "super") for (const k of LOCS) {
+      if (k === "head" && itemHelmetOff) continue;
+      armorSuper[k] = Math.max(armorSuper[k], Number(ap2[SECOND_KEY[k]]) || 0);
+    }
+    if (ap2.kind === "rear") for (const k of LOCS) {
+      if (k === "head" && itemHelmetOff) continue;
+      armorRear[k]  = Math.max(armorRear[k] ?? 0, (Number(ap2[SECOND_KEY[k]]) || 0) + (ap[k] - (s[k] || 0)));
+    }
   }
 
   const armorManual = system.armor || {};
@@ -711,7 +849,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   system.movement.run      = run;
 
   // ── Инициатива ────────────────────────────────────────────────────────
-  system.initiative = agBonus + (traitInitMod || 0);
+  system.initiative = agBonus + (traitInitMod || 0) + (hrAstartes.init || 0);
 
   // ── Когниция (Техножрец) ───────────────────────────────────────────────
   if (system.cognition) {

@@ -12,6 +12,9 @@ import { AZURIANE_PATHS } from "../../constants/aeldari-paths.mjs";
 import { imperialFaithByKey, LOYAL_VIRTUES, loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
 import { NAVIGATOR_HOUSES, navigatorHouseByKey } from "../../constants/navigator-houses.mjs";
 import { originByKey } from "../../loyalists/throne.mjs";
+import { ASPIRATIONS, aspirationTablesFor } from "../../constants/aspirations.mjs";
+import { divinationByRoll } from "../../constants/divinations.mjs";
+import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   CH, APT_MAX, STEPS, RACE_ART, ARCH_ART, NL_ART, ALIGN_ART, ALIGNS,
@@ -23,20 +26,41 @@ export class CharGenStateDraftMixin {
   _resetState() {
     const sys = this.actor.system;
     const rk = RACES[sys.race] ? sys.race : "human";
+    const initAlign = sys.alignment || "loyalist";
+    const savedAsp = Array.isArray(sys.aspirations) ? sys.aspirations : [];
+    const aspirations = aspirationTablesFor(initAlign).map(t => {
+      const hit = savedAsp.find(a => String(a?.id || a || "").startsWith(`${t.key}:`));
+      if (!hit) return { id: "", choice: "", up: "", down: ["", ""] };
+      if (typeof hit === "string") return { id: hit, choice: "", up: "", down: ["", ""] };
+      return {
+        id: String(hit.id || ""),
+        choice: String(hit.choice || ""),
+        up: String(hit.up || ""),
+        down: [String(hit.down?.[0] || ""), String(hit.down?.[1] || "")]
+      };
+    });
     this.S = {
       step: 0, raceKey: rk,
       group: RACE_GROUPS.find(g => g.races.includes(rk))?.label || RACE_GROUPS[0].label,
       subKey: sys.subrace || "", ynnariPast: sys.ynnariPast || "", harlequinPast: sys.harlequinPast || "",
       navigatorHouse: Object.values(NAVIGATOR_HOUSES).find(h => h.name === sys.navigatorHouse || h.title === sys.navigatorHouse)?.key || "",
       navigatorMutation: "",
-      align: sys.alignment || "loyalist",
+      align: initAlign,
       archKey: "", archGroup: null,
       virtue: sys.virtue || "",
       faith: sys.imperialFaith?.traditionKey || "", patronSaint: sys.imperialFaith?.patronSaint || "", prayers: [], miracle: "", faithDetail: null,
       legion: sys.geneSeed?.legion || "", chapter: sys.geneSeed?.chapter || "", nlOrigin: "",
       cultLegion: sys.geneSeed?.cultureLegion || "", cultChapter: sys.geneSeed?.cultureChapter || "",
+      aspirations,
+      aspirAutoApply: true,
+      divination: {
+        id: String(sys.bio?.divinationId || ""),
+        roll: Number(sys.bio?.divinationRoll) || 0,
+        up: "", down: "", talent: "", autoApply: true
+      },
       sets: [], active: 0, assign: {}, armed: null, rolled: false,
       aptitudes: [...new Set((Array.isArray(sys.aptitudes) ? sys.aptitudes : []).map(aptitudeKey).filter(k => k && k !== "general"))].slice(0, APT_MAX),
+      aptSwapSlot: null,
       skillChoices: [], talentChoices: [], psyPicks: [], psySearch: "", techPicks: [], techSearch: "",
       gearPicks: [], gearRefs: {}, gearSearch: {}, gearDetail: "",
       loyMindset: sys.loyalMindset || "puritan", loyOrigin: sys.loyalOrigin || "", loyPick: [], loyAffil: "",
@@ -64,8 +88,9 @@ export class CharGenStateDraftMixin {
     const race = RACE_ART[S.raceKey] || "race-xenos";
     const byStep = {
       origin: race, align: this._noAlign() ? race : ALIGN_ART[S.align] || race, arch: archArt() || race,
-      training: archArt() || "step-training", faith: "step-faith", chars: "step-chars",
-      aptitudes: archArt() || "step-training", gear: "step-gear", dossier: archArt() || "step-dossier"
+      training: archArt() || "step-training", faith: "step-faith",
+      aspirations: this._noAlign() ? "step-dossier" : (ALIGN_ART[S.align] || "step-dossier"),
+      chars: "step-chars", aptitudes: archArt() || "step-training", gear: "step-gear", dossier: archArt() || "step-dossier"
     };
     return byStep[key] || race;
   }
@@ -112,6 +137,13 @@ export class CharGenStateDraftMixin {
         this.S.aptitudes = [...new Set((Array.isArray(this.S.aptitudes) ? this.S.aptitudes : []).map(aptitudeKey).filter(k => k && k !== "general"))].slice(0, APT_MAX);
         if (!Array.isArray(this.S.techPicks)) this.S.techPicks = [];
         if (typeof this.S.techSearch !== "string") this.S.techSearch = "";
+        this.S.aspirAutoApply = this.S.aspirAutoApply !== false;
+        this._syncAspirationTables?.();
+        this.S.divination = {
+          id: "", roll: 0, up: "", down: "", talent: "", autoApply: true,
+          ...(this.S.divination && typeof this.S.divination === "object" ? this.S.divination : {})
+        };
+        this.S.aptSwapSlot = null;
         this.S.step = Math.max(0, Math.min(STEPS.length - 1, Number(this.S.step) || 0));
         return d.at;
       }
@@ -141,9 +173,38 @@ export class CharGenStateDraftMixin {
     }
     if (this._needsVirtue()) S.virtue = rnd(LOYAL_VIRTUES).key;
     const archs = this._archList(); S.archKey = archs.length ? rnd(archs)[0] : ""; S.archGroup = "";
+    // Стремления (если разрешены расе) и Предсказание d100 (если хоумрул включён).
+    S.aspirAutoApply = true;
+    if (this._aspirationsAllowed()) {
+      S.aspirations = aspirationTablesFor(S.align).map(t => {
+        const entry = rnd(ASPIRATIONS[t.key] || []);
+        if (!entry) return { id: "", choice: "", up: "", down: ["", ""] };
+        const fx = entry.fx || {};
+        const slot = { id: `${t.key}:${entry.n}`, choice: "", up: "", down: ["", ""] };
+        if (fx.orChoice?.stats?.length) slot.choice = rnd(fx.orChoice.stats);
+        if (fx.perfection) {
+          const sh = [...CH].sort(() => (CONFIG.Dice.randomUniform?.() ?? Math.random()) - 0.5);
+          slot.up = sh[0]; slot.down = [sh[1], sh[2]];
+        }
+        return slot;
+      });
+    } else {
+      S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
+    }
+    if (isDivinationsEnabled()) {
+      const roll = Math.ceil((CONFIG.Dice.randomUniform?.() ?? Math.random()) * 100) || 1;
+      const d = divinationByRoll(roll);
+      S.divination = {
+        id: d?.id || "", roll, autoApply: true,
+        up: d?.fx?.orUp?.stats?.length ? rnd(d.fx.orUp.stats) : "",
+        down: d?.fx?.orDown?.stats?.length ? rnd(d.fx.orDown.stats) : "",
+        talent: d?.fx?.talentChoice?.length ? rnd(d.fx.talentChoice) : ""
+      };
+    } else {
+      S.divination = { id: "", roll: 0, up: "", down: "", talent: "", autoApply: true };
+    }
     this._invalidateGear(); this._newSets();
     this._autoAssign();
-    this._autoAptitudes();
     S.gp = []; S.infArch = null;
     // Выучка: «или» — первый вариант, свободные специализации — случайные из списков корбука.
     await this._prepareTraining();
@@ -158,6 +219,7 @@ export class CharGenStateDraftMixin {
         if (c.type === "wild" && c.opts?.length) S.talentChoices[i] = Array.from({ length: c.count }, (_, k) => c.opts[k % c.opts.length]);
       });
     }
+    this._autoAptitudes();
     const first = this._firstBlocked();
     S.step = first >= 0 ? first : STEPS.length - 1;
     ui.notifications.info(`Случайный персонаж: ${[this.race?.label, this.arch?.name].filter(Boolean).join(" · ")}. Проверьте этапы — всё можно поменять.`);
@@ -169,6 +231,20 @@ export class CharGenStateDraftMixin {
     if (STEPS[i].key === "align") {
       if (walksPaths(this.S)) return { ...STEPS[i], title: "Пути", sub: "С каких Путей начинается жизнь" };
       if (this._noAlign()) return { ...STEPS[i], sub: "Вне войны Империума и Хаоса" };
+    }
+    if (STEPS[i].key === "aspirations") {
+      const divOn = isDivinationsEnabled();
+      if (!this._aspirationsAllowed()) {
+        return {
+          ...STEPS[i],
+          title: divOn ? "Предсказание" : "Стремления",
+          sub: divOn ? "Предсказание d100 · Кустодии без Стремлений" : "Кустодии не выбирают Стремления"
+        };
+      }
+      const sub = this.S.align === "loyalist"
+        ? (divOn ? "Гордость, Мотивация, Слабость и Предсказание" : "Гордость, Мотивация Империума и Слабость")
+        : (divOn ? "Гордость, Мотивация, Позор и Предсказание" : "Гордость, Мотивация и Позор");
+      return { ...STEPS[i], sub };
     }
     return STEPS[i];
   }
@@ -251,6 +327,12 @@ export class CharGenStateDraftMixin {
       if (S.prayers.length !== count) return `Выберите известные Молитвы (${S.prayers.length}/${count})`;
       if (this._startingMiracle() && !S.miracle) return "Выберите стартовое Чудо Веры";
     }
+    if (key === "aspirations") {
+      const aspUn = this._aspirationFx?.().unresolved || [];
+      if (aspUn.length) return `Стремление «${aspUn[0].name}»: ${aspUn[0].reason}`;
+      const divUn = this._divinationFx?.().unresolved || [];
+      if (divUn.length) return `Предсказание: ${divUn[0].reason}`;
+    }
     if (key === "chars" && this._assignedCount() < CH.length) return `Разложите все значения (${this._assignedCount()}/9)`;
     if (key === "aptitudes" && (S.aptitudes?.length || 0) < APT_MAX) return `Выберите склонности (${S.aptitudes?.length || 0}/${APT_MAX})`;
     if (key === "gear" && this._gpSpent() > this._gpBudget()) return `Очки Снаряжения превышены (${this._gpSpent()}/${this._gpBudget()})`;
@@ -268,6 +350,16 @@ export class CharGenStateDraftMixin {
       return `Навыки: ${skillPlan.fixed.length + skillPlan.choices.length} · таланты: ${talentPlan.fixed.length + talentPlan.choices.length}`;
     }
     if (key === "faith") return this._faithEligible() ? (imperialFaithByKey(S.faith)?.name || "Традиция не выбрана") : "Без традиции Культа";
+    if (key === "aspirations") {
+      const div = this._divinationSelected?.().entry;
+      if (!this._aspirationsAllowed()) return div ? div.name : "Не выбираются";
+      const list = this._aspirationSelectedList?.() || [];
+      const parts = [
+        list.length ? list.map(x => x.entry.name).join(" · ") : "",
+        div ? `Предск.: ${div.name}` : ""
+      ].filter(Boolean);
+      return parts.join(" | ") || "Необязательно";
+    }
     if (key === "chars") return this._assignedCount() === 9 ? `Σ ${CH.reduce((s, k) => s + this._totals()[k], 0)}` : `${this._assignedCount()}/9`;
     if (key === "aptitudes") return `${S.aptitudes?.length || 0}/${APT_MAX} (+ Общее)`;
     if (key === "gear") {

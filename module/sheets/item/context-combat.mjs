@@ -10,6 +10,7 @@ import { WEAPON_PROPERTIES,
          WEAPON_PROPERTIES_LIST }            from "../../constants/weapon-properties.mjs";
 import { CHARACTERISTICS }                   from "../../constants/characteristics.mjs";
 import { DW_GODS_MAP }                       from "../../constants/demon-weapon.mjs";
+import { applyArmorHistoryContext }          from "./armor-history.mjs";
 
 /** Заполнить боевой контекст для weapon, psychicPower (weaponProps), weaponMod, armor, armorMod, forcefield. */
 export function applyCombatContext(item, context) {
@@ -33,6 +34,8 @@ export function applyCombatContext(item, context) {
     context.armorPropsAvailable = Object.entries(ARMOR_PROPERTIES)
       .filter(([key]) => !activeProps.includes(key))
       .map(([key, def]) => ({ key, label: def.label }));
+
+    applyArmorHistoryContext(item, context);
   }
 
   // ── Оружие и психосилы: особые свойства атаки (общий список) ───────────────

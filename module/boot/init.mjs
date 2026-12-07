@@ -32,6 +32,7 @@ import { installPackCache } from "../helpers/pack-cache.mjs";
 import { installPerf } from "../helpers/perf.mjs";
 import { installScrollKeeper } from "../helpers/scroll-keeper.mjs";
 import { registerToadSettings } from "../helpers/toad-rules.mjs";
+import { registerHouseruleSettings } from "../helpers/houserules.mjs";
 import { WarhammerCharacterSheet } from "../sheets/actor-sheet.mjs";
 import { WarhammerDaemonSheet } from "../sheets/daemon-sheet.mjs";
 import { WarhammerDemonPrinceSheet } from "../sheets/demon-prince-sheet.mjs";
@@ -156,6 +157,8 @@ Hooks.once("init", () => {
 
   // Опциональные правила псайкеров «Жабьей Книги» (Феномены/Прорывы, цена PR, опц. правила 1-3).
   registerToadSettings();
+  // Включаемые хоумрулы кампании (Астартес, Предсказания d100, Снятый шлем и Особенности брони).
+  registerHouseruleSettings();
 
   // Версия разложенных по папкам компендиумов (одноразовая миграция раскладки)
   game.settings.register("warhammer-dbc", "packFoldersVersion", {

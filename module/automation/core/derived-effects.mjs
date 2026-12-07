@@ -16,6 +16,7 @@ import {
   unsetFlag
 } from "./utils.mjs";
 import { registerDerivedActorProvider } from "../../data/derived/character.mjs";
+import { isHelmetModSuppressed } from "../../constants/power-armour-history.mjs";
 
 /** Ключи характеристик DoomBC. */
 export const CHAR_KEYS = Object.freeze([
@@ -261,6 +262,7 @@ function isArmorModActive(item, equippedArmorById) {
     if (sys.category === "powerSystem" && hostType && !POWER_ARMOR_TYPES.has(hostType)) {
       return false;
     }
+    if (isHelmetModSuppressed(hostArmor, item)) return false;
     return true;
   }
 

@@ -10,6 +10,18 @@ import { effectiveRange, getModEffects }           from "../../combat/weapon-mod
 import { qualityEffects }                          from "../../constants/quality.mjs";
 import { _buildAmmoModString }                     from "../../helpers/utils.mjs";
 import { SHIELD_STATUS }                           from "../../constants/shield-enums.mjs";
+import {
+  isPowerArmourItem,
+  isHelmetCapableArmor,
+  isHelmetOffEffective,
+  isHelmetModSuppressed,
+  HERO_TRANCE_MODES,
+  UNKNOWN_ORIGIN_ROLLS
+}                                                  from "../../constants/power-armour-history.mjs";
+import {
+  isHelmetlessEnabled,
+  isPowerArmourHistoriesEnabled
+}                                                  from "../../helpers/houserules.mjs";
 
 export const IMPL_CAT = {
   mechanicus: "Механикус", mechEnergy: "Механикус", mechFocus: "Механикус",
@@ -149,6 +161,14 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
   context.combatRangedWeapons = equippedWeapons
     .filter(i => i.system.weaponClass !== "melee" && i.system.weaponClass !== "thrown")
     .map(makeCombatWeapon);
+
+  const pa = system.powerArmour || {};
+  context.paCombat = {
+    heroTranceModes: HERO_TRANCE_MODES,
+    tranceLabel: HERO_TRANCE_MODES.find(m => m.key === pa.heroTranceMode)?.label || "Выкл",
+    unknownOriginLabel: UNKNOWN_ORIGIN_ROLLS[pa.unknownRoll]?.label || "",
+    showQuickStates: Boolean(pa.historiesEnabled && (pa.hasPristine || pa.hasHeroSpirit || pa.hasUnknownOrigin))
+  };
 }
 
 /** Заполнить контекст вкладки «Снаряжение». */
@@ -172,7 +192,10 @@ export function applyGearContext(context, allItems) {
       installedOn: i.system.installedOn || ""
     };
   };
-  const armorModView = (i) => {
+  const helmetlessOn = isHelmetlessEnabled();
+  const historiesOn  = isPowerArmourHistoriesEnabled();
+
+  const armorModView = (i, hostArmor = null) => {
     const cat = i.system.category || "armor";
     return {
       id: i.id, name: gearNameRu(i.name),
@@ -181,6 +204,7 @@ export function applyGearContext(context, allItems) {
       powerSystem: cat === "powerSystem",
       activatable: !!i.system.activatable,
       active:      !!i.system.active,
+      helmetSuppressed: Boolean(hostArmor && isHelmetModSuppressed(hostArmor, i, { enabled: helmetlessOn })),
       benefit:     i.system.description || "",
       installedOn: i.system.installedOn || ""
     };
@@ -222,23 +246,33 @@ export function applyGearContext(context, allItems) {
     totalWeight: Math.round((i.system.weight || 0) * (i.system.quantity || 0) * 100) / 100
   }));
 
-  context.gearArmor = armorItems.map(i => ({
-    id:        i.id,
-    name:      gearNameRu(i.name),
-    img:       i.img,
-    equipped:  i.system.equipped   ?? false,
-    armorType: i.system.armorType  ?? "simple",
-    isPower:   ["power", "aspect"].includes(i.system.armorType),
-    head:      i.system.head       ?? 0,
-    body:      i.system.body       ?? 0,
-    leftArm:   i.system.leftArm    ?? 0,
-    rightArm:  i.system.rightArm   ?? 0,
-    leftLeg:   i.system.leftLeg    ?? 0,
-    rightLeg:  i.system.rightLeg   ?? 0,
-    weight:    i.system.weight     ?? 0,
-    stacks:    i.system.stacks     ?? false,
-    mods:      allArmorMods.filter(m => m.system.installedOn === i.id).map(armorModView)
-  }));
+  context.gearArmor = armorItems.map(i => {
+    const helmetOffEff = isHelmetOffEffective(i, { enabled: helmetlessOn });
+    return {
+      id:        i.id,
+      name:      gearNameRu(i.name),
+      img:       i.img,
+      equipped:  i.system.equipped   ?? false,
+      armorType: i.system.armorType  ?? "simple",
+      isPower:   ["power", "aspect"].includes(i.system.armorType),
+      canHelmetToggle: helmetlessOn && isHelmetCapableArmor(i),
+      helmetOff: Boolean(i.system.helmetOff),
+      helmetOffEffective: helmetOffEff,
+      historyCount: (historiesOn && isPowerArmourItem(i) && Array.isArray(i.system.armourHistories))
+        ? i.system.armourHistories.length
+        : 0,
+      head:      i.system.head       ?? 0,
+      headDisplay: helmetOffEff ? 0 : (i.system.head ?? 0),
+      body:      i.system.body       ?? 0,
+      leftArm:   i.system.leftArm    ?? 0,
+      rightArm:  i.system.rightArm   ?? 0,
+      leftLeg:   i.system.leftLeg    ?? 0,
+      rightLeg:  i.system.rightLeg   ?? 0,
+      weight:    i.system.weight     ?? 0,
+      stacks:    i.system.stacks     ?? false,
+      mods:      allArmorMods.filter(m => m.system.installedOn === i.id).map(m => armorModView(m, i))
+    };
+  });
 
   // Свободные моды/системы брони (не установлены или носитель удалён).
   // Системам силовой брони предлагаются только цели «Силовая»; если таких нет —

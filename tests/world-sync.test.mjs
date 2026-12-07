@@ -448,3 +448,59 @@ test("7. planActorSync: автоматически очищает фантомн
   const plan = planActorSync(actor, catalog);
   assert.deepEqual(plan.actorPatch["system.aptitudes"], ["ws", "offence"]);
 });
+
+test("8. planActorSync: при обновлении силовой брони сохраняет состояние снятого шлема и особенностей брони", async () => {
+  const catalog = await loadCanonicalCatalog();
+  const actor = {
+    name: "Брат Варион",
+    type: "character",
+    system: { eliteArchetypes: [], eliteArchetype: "" },
+    items: [
+      {
+        id: "pa_sync_1",
+        name: "Nemesis Dreadknight / Немезис Дредноут Рыцарь",
+        type: "armor",
+        img: "icons/svg/shield.svg",
+        system: {
+          armorType: "power",
+          head: 16,
+          body: 16,
+          leftArm: 16,
+          rightArm: 16,
+          leftLeg: 16,
+          rightLeg: 16,
+          strengthBonus: 20,
+          unS: 4,
+          maxAgility: 30,
+          equipped: true,
+          quality: "best",
+          book: "toad",
+          helmetOff: true,
+          armourHistories: [{ id: "pristine", table: "scars", roll: 10 }],
+          pristineSoiled: true,
+          reconstructedMods: [{ zone: "body", roll: 9 }],
+          chosenGod: "khorne",
+          heroTrance: true,
+          unknownRoll: 4,
+          retreatCount: 2
+        }
+      }
+    ]
+  };
+
+  const plan = planActorSync(actor, catalog);
+  const aUpd = plan.itemUpdates.find(u => u._id === "pa_sync_1");
+  assert.ok(aUpd, "Канонические поля брони обновились");
+  for (const field of [
+    "helmetOff",
+    "armourHistories",
+    "pristineSoiled",
+    "reconstructedMods",
+    "chosenGod",
+    "heroTrance",
+    "unknownRoll",
+    "retreatCount"
+  ]) {
+    assert.equal(`system.${field}` in aUpd, false, `Поле экземпляра system.${field} не затирается при синхронизации`);
+  }
+});

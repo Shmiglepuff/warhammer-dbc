@@ -185,3 +185,77 @@
 /* Подвкладки «Боя» — равной ширины, подпись всегда видна */
 .wh-cog.wh-cog .cbx-subtabs .cbx-subtab { flex: 1 1 0 !important; min-width: 0; }
 .wh-cog.wh-cog .cbx-subtabs .cbx-subtab span { display: inline !important; }
+
+/* ── Хоумрулы: Снятый шлем и Особенности силовой брони Астартес ─────────── */
+.wh-cog .cbx-helmet-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 19px; padding: 0 7px; margin-left: 4px; border-radius: 2px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 45%, transparent);
+  background: rgba(var(--cr-0b2e1e), 0.72);
+  color: var(--cog-phos); font: 600 calc(9.5px + var(--wfz, 0px))/1 var(--cog-font-label);
+  letter-spacing: .04em; text-transform: none; white-space: nowrap;
+}
+.wh-cog .cbx-helmet-pill:hover { border-color: var(--cog-amber); color: var(--cog-amber); }
+.wh-cog .cbx-helmet-pill.is-off {
+  border-color: rgba(255, 107, 87, 0.78); background: rgba(135, 24, 18, 0.55);
+  color: #ffb8ac; box-shadow: 0 0 6px rgba(255, 92, 72, 0.3);
+}
+.wh-cog .cbx-loc.is-helmet-off {
+  border-color: rgba(255, 107, 87, 0.72);
+  background: linear-gradient(180deg, rgba(135, 24, 18, 0.36), rgba(0, 0, 0, 0.45));
+}
+.wh-cog .cbx-loc.is-helmet-off .cbx-loc-k,
+.wh-cog .cbx-loc.is-helmet-off small { color: #ff9c8c; }
+
+.wh-cog .cbx-pa-strip {
+  display: flex; flex-direction: column; gap: 4px; margin-top: 5px; padding-top: 5px;
+  border-top: 1px dashed rgba(var(--cr-b8924a), 0.35);
+}
+.wh-cog .cbx-pa-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.wh-cog .cbx-pa-chip {
+  padding: 1px 6px; border-radius: 2px; cursor: pointer;
+  border: 1px solid rgba(var(--cr-b8924a), 0.48); border-left: 2px solid var(--cog-amber);
+  background: rgba(var(--cr-b8924a), 0.1); color: var(--cog-brass-3);
+  font: 600 calc(10px + var(--wfz, 0px))/1.35 var(--cog-font-label);
+}
+.wh-cog .cbx-pa-chip:hover { border-color: var(--cog-phos-mid); color: var(--cog-phos-hi); }
+
+.wh-cog .cbx-pa-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.wh-cog .cbx-pa-btn {
+  height: 20px; padding: 0 7px; border-radius: 2px; cursor: pointer;
+  border: 1px solid rgba(var(--cr-5fd39a), 0.4); background: rgba(0, 0, 0, 0.42);
+  color: var(--cog-phos); font: 600 calc(10px + var(--wfz, 0px))/1 var(--cog-font-label);
+  white-space: nowrap;
+}
+.wh-cog .cbx-pa-btn:hover { border-color: var(--cog-amber); color: var(--cog-amber); }
+.wh-cog .cbx-pa-btn.is-warn {
+  border-color: rgba(255, 118, 92, 0.72); background: rgba(135, 24, 18, 0.45); color: #ffb8ac;
+}
+.wh-cog .cbx-pa-trance-wrap {
+  display: inline-flex; align-items: center; gap: 4px;
+  font: 600 calc(10px + var(--wfz, 0px)) var(--cog-font-label); color: var(--cog-brass-3);
+}
+.wh-cog.wh-cog .cbx-pa-trance-wrap select.pa-quick-trance {
+  height: 20px; padding: 0 4px; min-width: 78px; font-size: calc(10px + var(--wfz, 0px));
+}
+
+/* Вкладка «Снаряжение»: шлем, счётчик историй, приглушённые моды шлема */
+.wh-cog .gear-helmet-btn {
+  display: inline-flex; align-items: center; gap: 2px;
+  height: 18px; min-height: 0; padding: 0 5px; margin-left: 4px; border-radius: 2px;
+  border: 1px solid rgba(var(--cr-5fd39a), 0.35); background: rgba(0, 0, 0, 0.35);
+  color: var(--cog-phos); font-size: calc(10px + var(--wfz, 0px)); line-height: 1; cursor: pointer;
+}
+.wh-cog .gear-helmet-btn.is-off {
+  border-color: rgba(255, 107, 87, 0.72); background: rgba(135, 24, 18, 0.48); color: #ffb3a6;
+}
+.wh-cog .gear-history-badge {
+  display: inline-block; padding: 0 5px; margin-left: 3px; border-radius: 2px;
+  border: 1px solid rgba(var(--cr-b8924a), 0.5); background: rgba(var(--cr-b8924a), 0.14);
+  color: var(--cog-amber); font: 700 calc(9.5px + var(--wfz, 0px))/1.4 var(--cog-font-data);
+}
+.wh-cog .gear-ap-helmet-off { color: #ff8f7d !important; font-weight: 700; }
+.wh-cog .gear-modsub-helmet-off { opacity: 0.55; }
+.wh-cog .gear-modsub-suppressed {
+  margin-left: 5px; font-size: calc(9.5px + var(--wfz, 0px)); font-style: italic; color: #ff9c8c;
+}

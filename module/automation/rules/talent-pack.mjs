@@ -22,6 +22,10 @@ import {
   ROLL_FX_PROVIDERS,
   PSY_FX_PROVIDERS
 } from "../../constants/talent-mechanics.mjs";
+import {
+  isHelmetOffEffective,
+  isHelmetModSuppressed
+} from "../../constants/power-armour-history.mjs";
 
 const half = (n) => Math.ceil((Number(n) || 0) / 2);
 const bonus = (actor, key) => Number(actor?.system?.characteristics?.[key]?.bonus) || 0;
@@ -412,7 +416,7 @@ const DARK_SIGHT_ITEM_SLUGS = new Set([
 ]);
 
 const DARK_SIGHT_ITEM_PATTERN =
-  /Фото-?визор|Photo-?visor|Ночные Линзы|Night Lenses|Preysense|Преи?сенс|Охотнич[ьи][ейя]?\s*Визор|Auto-?Senses|Авто-?чувств|Оккулоб|Occulobe/i;
+  /Фото-?визор|Photo-?visor|Ночные Линзы|Night Lenses|Preysense|Пре[ий]?сенс|Охотнич[ьи][ейя]?\s*Визор|Auto-?Senses|Авто-?чувств|Оккулоб|Occulobe/i;
 
 function hasAstartesOcculobe(system) {
   if (!system) return false;
@@ -447,6 +451,7 @@ function isDarkSightGearActive(item, equippedArmorById) {
   if (sys.activatable && !sys.active) return false;
 
   if (item.type === "armor") {
+    if (isHelmetOffEffective(item)) return false;
     return sys.equipped === true || sys.worn === true;
   }
   if (item.type === "implant") {
@@ -459,7 +464,10 @@ function isDarkSightGearActive(item, equippedArmorById) {
   if (item.type === "armorMod") {
     const installedOn = String(sys.installedOn || "").trim();
     if (installedOn) {
-      return equippedArmorById.has(installedOn);
+      const hostArmor = equippedArmorById.get(installedOn);
+      if (!hostArmor) return false;
+      if (isHelmetModSuppressed(hostArmor, item)) return false;
+      return true;
     }
     return sys.installed === true || sys.equipped === true || sys.active === true;
   }

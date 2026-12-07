@@ -6,6 +6,7 @@
 // ═════════════════════════════════════════════════════════════════════════════
 
 import { SKILL_RANKS } from "./characteristics.mjs";
+import { resolveActorPowerArmour } from "./power-armour-history.mjs";
 
 /** Роли командующего (стр. 51–52). */
 export const COMMAND_ROLES = {
@@ -283,8 +284,8 @@ export function clampStartCohesion(v, hasCamaraderie = false) {
   return hasCamaraderie ? Math.max(20, base) : base;
 }
 
-/** Расчёт эффективного Риска и потолка Успехов (стр. 51–52, 89–90). */
-export function resolveRiskCap(actor, { role = "commander", risk = 3, rancor = false, useEloquence = false } = {}) {
+/** Расчёт эффективного Риска и потолка Успехов (стр. 51–52, 89–90 + хоумрул «Снятый шлем»). */
+export function resolveRiskCap(actor, { role = "commander", risk = 3, rancor = false, useEloquence = false, helmetlessEnabled } = {}) {
   if (role === "tamer") {
     const awAdv = skillAdvancesAboveZero(actor, "awareness");
     const svAdv = skillAdvancesAboveZero(actor, "survival");
@@ -296,11 +297,17 @@ export function resolveRiskCap(actor, { role = "commander", risk = 3, rancor = f
     };
   }
   const t = actor ? detectLeadershipTalents(actor).flags : {};
-  let effRisk = Math.max(1, Math.min(5, Number(risk) || 3));
+  const baseRisk = Math.max(1, Math.min(5, Number(risk) || 3));
+  let effRisk = baseRisk;
   const notes = [];
   if (t.bravado && effRisk > 1 && effRisk < 5) {
     effRisk += 1;
     notes.push(`Бравада: Риск ${risk} → ${effRisk}`);
+  }
+  const pa = actor ? resolveActorPowerArmour(actor, { helmetlessEnabled }) : null;
+  if (pa?.powerHelmetOff && baseRisk >= 2) {
+    if (effRisk < 5) effRisk += 1;
+    notes.push("Снятый шлем (+1 Риск)");
   }
   const row = RISK_LEVELS.find(r => r.level === effRisk) || RISK_LEVELS[2];
   let maxDos = row.maxDos; // null = без лимита
@@ -321,6 +328,35 @@ export function resolveRiskCap(actor, { role = "commander", risk = 3, rancor = f
     }
   }
   return { effectiveRisk: effRisk, maxDos, testBonus, notes };
+}
+
+/**
+ * Суммарный модификатор Слаженности отряда от особенностей силовой брони Астартес
+ * («Руководи с передовой» +15 [складывается], «Кровь брата» +10, «Непобедимый» −10).
+ */
+export function powerArmourCohesionMod(actors = [], opts = {}) {
+  const seen = new Set();
+  const breakdown = [];
+  let total = 0;
+  for (const actor of (actors || [])) {
+    if (!actor) continue;
+    const key = actor.id ?? actor._id ?? actor;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const pa = resolveActorPowerArmour(actor, opts);
+    if (!pa.historiesEnabled || !pa.cohesionMod) continue;
+    total += pa.cohesionMod;
+    const sources = pa.entries
+      .filter(e => e.id === "lead_from_front" || e.id === "blood_of_brother" || e.id === "unvanquished")
+      .map(e => e.name);
+    breakdown.push({
+      actorId: actor.id ?? actor._id ?? "",
+      actorName: actor.name || "",
+      mod: pa.cohesionMod,
+      sources
+    });
+  }
+  return { total, breakdown };
 }
 
 /** Применить потолок Успехов от Риска (или Дрессировки), +1 после потолка для поющих Боевую Песнь. */

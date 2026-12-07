@@ -3,6 +3,8 @@
 import { CHARACTERISTICS } from "../../../constants/characteristics.mjs";
 import { _charLabel } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
+import { UNKNOWN_ORIGIN_ROLLS, getArmourHistoryDef } from "../../../constants/power-armour-history.mjs";
+import { chatMode, applyChatMode } from "../../../helpers/utils.mjs";
 
 export function bindGeneral(html) {
   // ── Мастер создания / повторный выбор элитного архетипа ─────────────────
@@ -102,6 +104,65 @@ export function bindGeneral(html) {
     ev.preventDefault(); ev.stopPropagation();
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
     if (item) await item.update({ "system.active": !item.system.active });
+  });
+
+  // ── Хоумрул «Снятый шлем» и быстрые состояния особенностей силовой брони ──
+  html.find(".armor-helmet-toggle").on("click", async ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (item?.type === "armor") {
+      await item.update({ "system.helmetOff": !item.system.helmetOff });
+    }
+  });
+  html.find(".cbx-pa-chip[data-item-id]").on("click", ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    item?.sheet?.render(true);
+  });
+  html.find(".pa-quick-pristine").on("click", async ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (item?.type === "armor") {
+      await item.update({ "system.pristineSoiled": !item.system.pristineSoiled });
+    }
+  });
+  html.find(".pa-quick-trance").on("change", async ev => {
+    ev.stopPropagation();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (item?.type !== "armor") return;
+    const mode = String(ev.currentTarget.value || "");
+    const list = foundry.utils.deepClone(item.system.armourHistories || []);
+    for (let i = 0; i < list.length; i++) {
+      const def = getArmourHistoryDef(list[i]);
+      if (def?.id === "heros_spirit") {
+        list[i] = { ...(typeof list[i] === "object" ? list[i] : { id: def.id, table: def.table, roll: def.min }), tranceMode: mode };
+      }
+    }
+    await item.update({
+      "system.heroTrance": Boolean(mode),
+      "system.armourHistories": list,
+      "flags.warhammer-dbc.heroTranceMode": mode
+    });
+    if (mode) {
+      ui.notifications?.info("Дух героя (транс активен): не забудьте начислить 1к10 очков Порчи после окончания боя!");
+    }
+  });
+  html.find(".pa-quick-unknown").on("click", async ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (item?.type !== "armor") return;
+    const roll = await new Roll("1d5").evaluate();
+    const spec = UNKNOWN_ORIGIN_ROLLS[roll.total];
+    await item.update({ "system.unknownRoll": roll.total });
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+      content: `<div class="wh-roll-result">
+        <div class="roll-header">Неизвестное происхождение — ${esc(item.name)}</div>
+        <div class="roll-threshold">Бросок 1d5: <b>${roll.total}</b> → <b>${esc(spec?.label || "")}</b></div>
+      </div>`,
+      rolls: [roll],
+      sound: CONFIG.sounds.dice
+    }, chatMode()));
   });
 
   // ── Установка мода/системы на носитель (инлайн-выпадашка) ────────────────

@@ -18,7 +18,16 @@ import { esc } from "../helpers/html.mjs";
 import { consumeAllAblativePools, captureActorDamageState, recordDamageSnapshot } from "../automation/combat/ablative-undo.mjs";
 import { suppressRegeneration, detectRegenSuppressingDamage, getRegenerationRating } from "../automation/combat/turn-automation.mjs";
 import { getSetting } from "../automation/core/utils.mjs";
+import { isHelmetOffEffective, resolveActorPowerArmour } from "../constants/power-armour-history.mjs";
 const { DialogV2 } = foundry.applications.api;
+
+function _resolveDamageAttacker(damageData) {
+  if (damageData?.attackerActor) return damageData.attackerActor;
+  if (damageData?.attackerTokenUuid && typeof globalThis.fromUuidSync === "function") {
+    try { return globalThis.fromUuidSync(damageData.attackerTokenUuid)?.actor || null; } catch { /* ignore */ }
+  }
+  return null;
+}
 
 // ─── Маппинг места попадания → поле брони актора ──────────────────────────────
 const LOCATION_TO_ARMOR = {
@@ -301,6 +310,9 @@ export async function applyDamageToActor(actor, damageData) {
     }
     armorAP = apSet ? (apSet[armorKey] ?? 0)
                     : (absorption[armorKey] ?? 0) - (absorption.toughnessBonus ?? 0);
+    if (armorKey === "head" && actor.items?.some?.(i => i.type === "armor" && i.system?.equipped && isHelmetOffEffective(i))) {
+      armorNotes.push("Шлем снят (0 AP брони)");
+    }
     // Омывание/Спрей: вычитаем AP ручного щита независимо от подвида (I(Cr)/E(El) не возвращают щит).
     if (ignoreHandShield) {
       const shLoc = Number(system.shieldArmor?.[armorKey]) || 0;
@@ -424,8 +436,9 @@ export async function applyDamageToActor(actor, damageData) {
   let armorAblativeAbsorbed = 0;
   const pierced = netDamage;
   if (netDamage > 0 && !damageData.ignoreArmor) {
-    // Незакрытые части (AP «Х» = 0, напр. голова Центуриона) аблативные Раны не берут.
+    // Незакрытые части (AP «Х» = 0, напр. голова Центуриона) или снятый шлем аблативные Раны не берут.
     const abl = actor.items.find(i => i.type === "armor" && i.system.equipped
+      && !(armorKey === "head" && isHelmetOffEffective(i))
       && (Number(i.system.ablative?.value) || 0) > 0 && (Number(i.system[armorKey]) || 0) > 0);
     if (abl) {
       const cur = Number(abl.system.ablative.value) || 0;
@@ -458,9 +471,16 @@ export async function applyDamageToActor(actor, damageData) {
     }
   }
 
-  // Таланты атакующего/цели при уходе Ран в минус (стр. 67, 78, 80) — после Аблативных Ран.
+  // Таланты и силовая броня атакующего/цели при уходе Ран в минус (стр. 67, 78, 80; «Наслаждение смертью») — после Аблативных Ран.
+  const attackerActor = _resolveDamageAttacker(damageData);
+  const paAttackerCrit = attackerActor ? (resolveActorPowerArmour(attackerActor).critDamageBonus || 0) : 0;
+  const effCritBonus = critBonus > 0 ? critBonus : paAttackerCrit;
   if (netDamage > 0 && netDamage > (system.wounds?.value ?? 0)) {
-    if (critBonus) { netDamage += critBonus; armorNotes.push(`Раны в минус: +${critBonus} урона (талант атакующего)`); }
+    if (effCritBonus) {
+      netDamage += effCritBonus;
+      const critSrc = (!critBonus && paAttackerCrit > 0) ? "Наслаждение смертью" : "талант / броня атакующего";
+      armorNotes.push(`Раны в минус: +${effCritBonus} урона (${critSrc})`);
+    }
     if (talentDamageIn(actor).trueGrit) {
       const tbv = system.characteristics?.t?.bonus ?? 0;
       const cur = system.wounds?.value ?? 0;
@@ -487,6 +507,10 @@ export async function applyDamageToActor(actor, damageData) {
     actorUpdate["system.wounds.value"] = newWounds;
     actorUpdate["system.wounds.critical"] = newCritical;
     actorUpdate["system.wounds.firstAidUsed"] = false;
+
+    if (resolveActorPowerArmour(actor).pristineActive) {
+      armorNotes.push("Первозданная броня повреждена — отметьте «Запятнана»");
+    }
   }
 
   let snapshotEntry = null;
@@ -656,20 +680,23 @@ function hordeHit(actor, d) {
 /** Залп по Орде (несколько попаданий одной атаки) — одна запись и одна карточка. */
 export async function applyVolleyToHorde(actor, list) {
   const sys = actor.system;
+  const d0 = list[0] || {};
   const rows = list.map(d => ({ d, r: hordeHit(actor, d) }));
-  const magLoss = rows.reduce((n, x) => n + x.r.magLoss, 0);
+  const baseMagLoss = rows.reduce((n, x) => n + x.r.magLoss, 0);
+  const atk = _resolveDamageAttacker(d0);
+  const paHordeBonus = Number(d0.hordeMagBonus) || (atk ? (resolveActorPowerArmour(atk).hordeMagBonus || 0) : 0);
+  const magLoss = baseMagLoss > 0 ? baseMagLoss + paHordeBonus : 0;
   const cur = Number(sys.magnitude?.value) || 0, next = Math.max(0, cur - magLoss);
   if (magLoss) await actor.update({ "system.magnitude.value": next });
   const start = Number(sys.magnitude?.start) || 0;
   const broken = start > 0 && next <= start * 0.25 && !sys.immuneFear;
-  const d0 = list[0] || {};
   await ChatMessage.create(applyChatMode({
     speaker: { alias: "Система" },
     content: `<div class="wh-roll-result">
       <div class="roll-header">Залп → Орда ${esc(actor.name)}</div>
-      <div class="roll-damage-meta">Источник: <b>${d0.attackerName || "?"}</b>${d0.weaponName ? ` (${d0.weaponName})` : ""} · попаданий: <b>${list.length}</b> · Поглощение: <b>${rows[0]?.r.soak ?? 0}</b></div>
+      <div class="roll-damage-meta">Источник: <b>${esc(d0.attackerName || "?")}</b>${d0.weaponName ? ` (${esc(d0.weaponName)})` : ""} · попаданий: <b>${list.length}</b> · Поглощение: <b>${rows[0]?.r.soak ?? 0}</b></div>
       ${rows.map((x, i) => `<div class="roll-hit-line"><span class="roll-hit-idx">#${i + 1}</span><span class="roll-hit-dmg${x.r.pierced ? " roll-hit-dmg-bad" : ""}">${x.r.raw}</span><span class="roll-hit-loc">${x.r.pierced ? `−${x.r.magLoss} Магн.` : "поглощено"}</span></div>`).join("")}
-      <div class="roll-outcome">${magLoss ? `<span class="roll-failure">−${magLoss} Магнитуды</span>` : `<span class="roll-success">Залп поглощён</span>`}</div>
+      <div class="roll-outcome">${magLoss ? `<span class="roll-failure">−${magLoss} Магнитуды${paHordeBonus ? ` (вкл. +${paHordeBonus} Наслаждение смертью)` : ""}</span>` : `<span class="roll-success">Залп поглощён</span>`}</div>
       <div class="roll-damage-meta">Магнитуда: <b>${cur}</b> → <b>${next}</b>${start ? ` из ${start}` : ""}</div>
       ${next <= 0 && start ? `<div class="roll-threshold" style="font-weight:bold;">Орда уничтожена.</div>` : broken ? `<div class="roll-threshold" style="color:#ff7a7a;font-weight:bold;">Орда Сломлена (≤25% Магнитуды) и рассыпается.</div>` : ""}
       ${(start && magLoss >= Math.ceil(start * 0.25)) ? `<div class="roll-threshold">Массивный урон (25%+ за раунд): тест W+Магнитуда, иначе Провалы×3 урона в Магнитуду.</div>` : ""}
@@ -691,7 +718,9 @@ async function applyDamageToHorde(actor, d) {
   // Рукопашник Размера 1+ против Орды существ Размера 0 и меньше: +1 попадание (стр. 54).
   const bigVsSmall = Number.isFinite(d.meleeSize) && d.meleeSize >= 1 && (Number(sys.sizeMod) || 0) <= 0;   // sizeMod — Размер существ Орды
   const hits  = 1 + (Number(d.hordeHits) || 0) + (bigVsSmall ? 1 : 0);
-  const magLoss = pierced ? hits + (Number(d.devastating) || 0) : 0;
+  const atk = _resolveDamageAttacker(d);
+  const paHordeBonus = Number(d.hordeMagBonus) || (atk ? (resolveActorPowerArmour(atk).hordeMagBonus || 0) : 0);
+  const magLoss = pierced ? hits + (Number(d.devastating) || 0) + paHordeBonus : 0;
   const cur   = Number(sys.magnitude?.value) || 0;
   const next  = Math.max(0, cur - magLoss);
   if (magLoss) await actor.update({ "system.magnitude.value": next });
@@ -704,9 +733,9 @@ async function applyDamageToHorde(actor, d) {
     content: `
       <div class="wh-roll-result">
         <div class="roll-header">Урон → Орда ${esc(actor.name)}</div>
-        <div class="roll-damage-meta">Источник: <b>${d.attackerName || "?"}</b>${d.weaponName ? ` (${d.weaponName})` : ""} · Урон: <b>${raw}</b> · Поглощение: <b>${soak}</b></div>
+        <div class="roll-damage-meta">Источник: <b>${esc(d.attackerName || "?")}</b>${d.weaponName ? ` (${esc(d.weaponName)})` : ""} · Урон: <b>${raw}</b> · Поглощение: <b>${soak}</b></div>
         <div class="roll-outcome">${pierced
-          ? `<span class="roll-failure">Пробито: −${magLoss} Магнитуды (${hits} попад.${bigVsSmall ? `, вкл. +1 за Размер` : ""}${d.devastating ? ` + Опустошительное ${d.devastating}` : ""})</span>`
+          ? `<span class="roll-failure">Пробито: −${magLoss} Магнитуды (${hits} попад.${bigVsSmall ? `, вкл. +1 за Размер` : ""}${d.devastating ? ` + Опустошительное ${d.devastating}` : ""}${paHordeBonus ? ` + ${paHordeBonus} Наслаждение смертью` : ""})</span>`
           : `<span class="roll-success">Урон поглощён</span>`}</div>
         <div class="roll-damage-meta">Магнитуда: <b>${cur}</b> → <b>${next}</b>${start ? ` из ${start}` : ""}</div>
         ${broken ? `<div class="roll-threshold" style="color:#ff7a6b;font-weight:bold;">Орда Сломлена (≤25% Магнитуды) и рассыпается.</div>` : ""}

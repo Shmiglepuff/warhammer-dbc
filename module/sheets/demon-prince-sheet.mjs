@@ -309,7 +309,8 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
     if (def.key === "indestructible") { woundsDelta = 20; notes.push("+1 Размер, +20 Ран, Regeneration (7), −15 A, теряет полёт."); }
     if (woundsDelta) {
       entry.woundsDelta = woundsDelta;
-      upd["system.wounds.max"] = (Number(this.actor.system.wounds?.max) || 0) + woundsDelta;
+      const baseMax = Number(this.actor._source?.system?.wounds?.max ?? this.actor.system.wounds?.max) || 0;
+      upd["system.wounds.max"] = baseMax + woundsDelta;
     }
     if (def.key === "daemonName") {
       const inf = this.actor.system.characteristics?.inf ?? {};
@@ -447,7 +448,7 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
     const upd = { "system.dp.gifts": gifts, "system.dp.favor": newFavor };
 
     if (gift.woundsDelta) {
-      const wm = Number(this.actor.system.wounds?.max) || 0;
+      const wm = Number(this.actor._source?.system?.wounds?.max ?? this.actor.system.wounds?.max) || 0;
       upd["system.wounds.max"] = Math.max(0, wm - gift.woundsDelta);
     }
 
@@ -541,7 +542,7 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
     }
 
     await this.actor.createEmbeddedDocuments("Item", items);
-    const wm = Number(this.actor.system.wounds?.max) || 0;
+    const wm = Number(this.actor._source?.system?.wounds?.max ?? this.actor.system.wounds?.max) || 0;
     const infTotal = this.actor.system.characteristics?.inf?.total ?? 0;
     await this.actor.update({
       "system.wounds.max": wm + DP_MIGHT.wounds,
@@ -568,7 +569,7 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
     if (!ok) return;
     const ids = this.actor.items.filter(i => i.getFlag("warhammer-dbc", "dpAscension")).map(i => i.id);
     if (ids.length) await this.actor.deleteEmbeddedDocuments("Item", ids);
-    const wm = Number(this.actor.system.wounds?.max) || 0;
+    const wm = Number(this.actor._source?.system?.wounds?.max ?? this.actor.system.wounds?.max) || 0;
     await this.actor.update({
       "system.wounds.max": Math.max(0, wm - DP_MIGHT.wounds),
       "system.dp.ascended": false

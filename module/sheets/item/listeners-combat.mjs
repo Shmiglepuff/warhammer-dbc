@@ -1,6 +1,8 @@
 // module/sheets/item/listeners-combat.mjs
 // Слушатели боевых предметов: оружие, профили, демоническое оружие, броня, моды, боеприпасы, щиты и психосилы.
 
+import { bindArmorHistoryListeners } from "./armor-history.mjs";
+
 /** Привязка режима поля друкхарийской брони (вызывается до super.activateListeners). */
 export function bindCombatFieldMode(sheet, html) {
   // Режим поля друкхарийской брони — ровно один активный.
@@ -20,10 +22,11 @@ export function bindCombatListeners(sheet, html) {
     item.update({ "system.balance": parseInt(ev.currentTarget.value) });
   });
 
-  // ── Тип брони ──────────────────────────────────────────────────────────────
+  // ── Тип брони и хоумрулы силовой брони ─────────────────────────────────────
   html.find(".armor-type-select").on("change", ev => {
     item.update({ "system.armorType": ev.currentTarget.value });
   });
+  bindArmorHistoryListeners(sheet, html);
 
   // ── Особые свойства оружия ─────────────────────────────────────────────────
   html.find(".wprop-add-select").on("change", async ev => {

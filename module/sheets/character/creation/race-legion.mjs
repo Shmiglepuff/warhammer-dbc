@@ -107,8 +107,9 @@ export class RaceLegionCreationMixin {
       const dW = (muts.wounds || 0) - prevW;
       if (dW) {
         const w = this.actor.system.wounds || {};
+        const baseMax = Number(this.actor._source?.system?.wounds?.max ?? w.max) || 0;
         await this.actor.update({
-          "system.wounds.max": Math.max(0, (w.max || 0) + dW),
+          "system.wounds.max": Math.max(0, baseMax + dW),
           "system.wounds.value": Math.max(0, (w.value || 0) + dW),
           "flags.warhammer-dbc.legionWounds": muts.wounds || 0
         });

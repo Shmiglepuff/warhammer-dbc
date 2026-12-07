@@ -115,7 +115,7 @@
             {{#each gearArmor as |a|}}
             <tr class="item-row gear-host-row {{#if a.equipped}}item-row-equipped{{/if}} {{#if a.mods.length}}has-mods{{/if}}" data-item-id="{{a.id}}">
               <td class="gear-equip-cell"><input type="checkbox" class="armor-equip-cb" data-item-id="{{a.id}}" {{#if a.equipped}}checked{{/if}}/></td>
-              <td class="item-name-cell"><img class="gx-img" src="{{a.img}}" alt=""/>{{a.name}}{{#if a.mods.length}} <button type="button" class="gear-mods-toggle" data-host-id="{{a.id}}" data-tooltip="Свернуть/развернуть модификации и системы"><span class="gmt-chevron">▾</span>⚙{{a.mods.length}}</button>{{/if}}</td>
+              <td class="item-name-cell"><img class="gx-img" src="{{a.img}}" alt=""/>{{a.name}}{{#if a.canHelmetToggle}} <button type="button" class="armor-helmet-toggle gear-helmet-btn {{#if a.helmetOffEffective}}is-off{{/if}}" data-item-id="{{a.id}}" data-tooltip="{{#if a.helmetOffEffective}}Шлем снят (0 AP головы, моды шлема отключены). Клик — надеть{{else}}Шлем надет. Клик — снять шлем{{/if}}">{{#if a.helmetOffEffective}}⚠ без шлема{{else}}⛑{{/if}}</button>{{/if}}{{#if a.historyCount}} <span class="gear-history-badge" data-tooltip="Особенности силовой брони Астартес: {{a.historyCount}}">★{{a.historyCount}}</span>{{/if}}{{#if a.mods.length}} <button type="button" class="gear-mods-toggle" data-host-id="{{a.id}}" data-tooltip="Свернуть/развернуть модификации и системы"><span class="gmt-chevron">▾</span>⚙{{a.mods.length}}</button>{{/if}}</td>
               <td class="gear-armor-type">
                 {{#if (eq a.armorType "simple")}}Простая{{/if}}
                 {{#if (eq a.armorType "flak")}}Флак{{/if}}
@@ -124,7 +124,7 @@
                 {{#if (eq a.armorType "power")}}Силовая{{/if}}
                 {{#if (eq a.armorType "aspect")}}Аспектная{{/if}}
               </td>
-              <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}">{{a.head}}</td>
+              <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}} {{#if a.helmetOffEffective}}gear-ap-helmet-off{{/if}}" {{#if a.helmetOffEffective}}data-tooltip="Шлем снят: 0 AP головы (база {{a.head}})"{{/if}}>{{a.headDisplay}}</td>
               <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}">{{a.body}}</td>
               <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}">{{a.leftArm}}</td>
               <td class="gear-ap-cell {{#if a.equipped}}gear-ap-active{{/if}}">{{a.rightArm}}</td>
@@ -133,13 +133,14 @@
               <td>{{a.weight}}</td>
             </tr>
             {{#each a.mods as |m|}}
-            <tr class="item-row gear-modsub-row {{#if m.activatable}}{{#unless m.active}}gear-modsub-off{{/unless}}{{/if}}" data-item-id="{{m.id}}" data-host-id="{{a.id}}">
+            <tr class="item-row gear-modsub-row {{#if m.activatable}}{{#unless m.active}}gear-modsub-off{{/unless}}{{/if}} {{#if m.helmetSuppressed}}gear-modsub-off gear-modsub-helmet-off{{/if}}" data-item-id="{{m.id}}" data-host-id="{{a.id}}">
               <td class="gear-modsub-arrow">↳</td>
               <td class="gear-modsub-main" colspan="8">
                 <button type="button" class="ability-detail-toggle gear-modsub-toggle" data-item-id="{{m.id}}" data-tooltip="Показать/скрыть описание">▸</button>
                 <span class="gear-modsub-name">{{m.name}}</span>
                 {{#if m.powerSystem}}<span class="gear-sys-badge" data-tooltip="Система силовой брони">⚡</span>{{/if}}
                 {{#if m.groupLabel}}<span class="gear-modsub-group">{{m.groupLabel}}</span>{{/if}}
+                {{#if m.helmetSuppressed}}<span class="gear-modsub-suppressed" data-tooltip="Отключено, пока шлем снят">(шлем снят)</span>{{/if}}
                 {{#if m.activatable}}
                 <button type="button" class="armormod-active-toggle gear-modsub-power {{#if m.active}}is-on{{/if}}" data-item-id="{{m.id}}" data-tooltip="Включить/выключить систему (бонусы учитываются только во включённом состоянии)">{{#if m.active}}ВКЛ{{else}}выкл{{/if}}</button>
                 {{/if}}

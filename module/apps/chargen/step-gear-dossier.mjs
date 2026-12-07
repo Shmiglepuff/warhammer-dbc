@@ -11,6 +11,8 @@ import { NAVIGATOR_MUTATION_BY_KEY } from "../../constants/navigator-houses.mjs"
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { creationGearDocAllowed, effectiveGearRarity } from "../../sheets/character/creation.mjs";
 import { gearNameRu } from "../../constants/gear-localization.mjs";
+import { aspirationDesc } from "../../constants/aspirations.mjs";
+import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { GP_KINDS, GP_QUALITY, gearPointCost, CH, ROMAN, APT_MAX, ALIGNS, walksPaths } from "./constants.mjs";
 import { qualityMix, gearDescriptionHTML, capFirst, radarSVG } from "./visuals.mjs";
@@ -90,10 +92,17 @@ export class CharGenGearDossierMixin {
   }
 
   // ── Влияние и Очки Снаряжения ───────────────────────────────────────────
-  /** Стартовое Inf: бросок архетипа (Пути Аэльдари) или база расы + 1d5 (корбук, стр. 4). */
+  /** Стартовое Inf: бросок архетипа (Пути Аэльдари) или база расы + 1d5 + Стремления (корбук, стр. 4). */
   _infValue() {
-    if (this.arch?.infRoll) return this.S.infArch;
-    return (Number(this._base().inf) || 0) + (Number(this.S.infBonus) || 0);
+    const aspInf = this._aspirationFx?.().inf || 0;
+    const loyalInfCap = this.S.align === "loyalist" && !this._noAlign()
+      ? ((Number(this.actor.system.experience?.total) || 0) >= 20000 ? 65 : 60)
+      : Infinity;
+    if (this.arch?.infRoll) {
+      if (this.S.infArch == null) return null;
+      return Math.min(loyalInfCap, Math.max(0, Number(this.S.infArch) + aspInf));
+    }
+    return Math.min(loyalInfCap, Math.max(0, (Number(this._base().inf) || 0) + (Number(this.S.infBonus) || 0) + aspInf));
   }
   async _ensureInf() {
     if (this.arch?.infRoll && this.S.infArch == null) {
@@ -105,7 +114,8 @@ export class CharGenGearDossierMixin {
     const v = this._infValue();
     const base = v == null ? 0 : Math.floor(v / 10);
     const raceBonus = Number(RACES[this.S.raceKey]?.gpBonus) || 0;
-    return base + raceBonus;
+    const aspGp = this._aspirationFx?.().gpMod || 0;
+    return Math.max(0, base + raceBonus + aspGp);
   }
   _gpSpent() { return gearPointCost(this.S.gp); }
   async _gpPrepare() {
@@ -132,7 +142,11 @@ export class CharGenGearDossierMixin {
   }
   _gpSection() {
     const S = this.S, budget = this._gpBudget(), spent = this._gpSpent(), inf = this._infValue(), over = spent > budget;
-    const infNote = this.arch?.infRoll ? `бросок архетипа ${esc(this.arch.infRoll)}` : `база расы ${Number(this._base().inf) || 0} + 1d5 (${S.infBonus})`;
+    const aspFx = this._aspirationFx?.() || {};
+    const aspInf = aspFx.inf || 0, aspGp = aspFx.gpMod || 0, extraR4 = aspFx.extraGearR4 || 0;
+    const aspInfPart = aspInf ? ` ${aspInf > 0 ? "+" : "−"} ${Math.abs(aspInf)} Стремления` : "";
+    const infNote = (this.arch?.infRoll ? `бросок архетипа ${esc(this.arch.infRoll)}` : `база расы ${Number(this._base().inf) || 0} + 1d5 (${S.infBonus})`) + aspInfPart;
+    const gpModNote = aspGp ? ` (включая Стремления: ${aspGp > 0 ? "+" : "−"}${Math.abs(aspGp)} ОС)` : "";
     const tabs = GP_KINDS.map(([k, l, i]) => `<button type="button" class="cg-gp-tab ${k === S.gpKind ? "on" : ""}" data-gp-kind="${k}"><i class="fa-solid ${i}"></i>${l}</button>`).join("");
     const q = S.gpSearch.trim().toLocaleLowerCase("ru");
     // Без поиска — первые 120 (847 кнопок оружия тормозили этап); поиск идёт по всему списку.
@@ -146,8 +160,9 @@ export class CharGenGearDossierMixin {
         <button type="button" class="cg-raw cg-gp-del" data-gp-del="${i}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button></li>`).join("");
     return `<section class="cg-sec cg-gp ${over ? "over" : ""}"><h4><i class="fa-solid fa-coins"></i>Очки Снаряжения <small>корбук, стр. 23 · Inf.b персонажа</small>
         <span class="cg-gp-meter"><b>${spent}</b> / ${budget}</span></h4>
-      <div class="cg-gp-head"><span>Влияние <b>${inf ?? "—"}</b> <small>(${infNote})</small> → Inf.b <b>${budget}</b></span>
+      <div class="cg-gp-head"><span>Влияние <b>${inf ?? "—"}</b> <small>(${infNote})</small> → ОС <b>${budget}</b><small>${gpModNote}</small></span>
         <span class="cg-gp-prices">1 очко: 50 шт. R≤−1 · 10 шт. R0 · 3 шт. R1 · 1 шт. R2 · R3 — 2 · R4 — 5. Качество: +1 трём R≤1 или +2 одному R≤1 — 1; +1 предмету R2–4 — 1.</span></div>
+      ${extraR4 ? `<div class="cg-boon ok cg-gp-wealth"><h5><i class="fa-solid fa-gem"></i>Стремление «Богатство»</h5><p>+${extraR4} доп. снаряжение с редкостью до R4 (согласуется с ГМом отдельно сверх Очков Снаряжения).</p></div>` : ""}
       <div class="cg-gp-grid"><div class="cg-gp-shop"><div class="cg-gp-tabs">${tabs}</div>
           <label class="cg-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-gp-search value="${esc(S.gpSearch)}" placeholder="Поиск по названию…" autocomplete="off"/></label>
           <div class="cg-gp-list">${list || `<div class="cg-empty"><i class="fa-solid fa-lock"></i>Ничего не найдено.</div>`}${more > 0 ? `<button type="button" class="cg-raw cg-gp-more" data-act="gp-all">Показать ещё ${more} — или уточните поиск</button>` : ""}</div></div>
@@ -216,6 +231,12 @@ export class CharGenGearDossierMixin {
     const traits = [...(race?.traits || []), ...(past?.traits || []), ...(sub?.traits || []), ...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
     const row = (k, v) => v ? `<div class="dr"><span>${k}</span><b>${esc(v)}</b></div>` : "";
     const blocked = this._firstBlocked();
+    const aspFx = this._aspirationFx?.() || {};
+    const divFx = this._divinationFx?.() || {};
+    const divSel = this._divinationSelected?.() || {};
+    const aspList = this._aspirationSelectedList?.() || [];
+    const extraWMod = (aspFx.wounds || 0) + (divFx.wounds || 0);
+    const woundsDisp = arch?.wounds && (arch.wounds + [race?.woundsMod, past?.woundsMod, extraWMod].filter(Boolean).map(n => (n > 0 ? "+" : "−") + Math.abs(n)).join(""));
     return `<div class="cg-dossier">${this._todoList()}
       <div class="cg-file">
         <div class="cg-file-stripe">ADMINISTRATUM · FORMA PERSONAE · №${String(this.actor.id).slice(0, 8).toUpperCase()}</div>
@@ -232,7 +253,7 @@ export class CharGenGearDossierMixin {
               ${this._needsVirtue() ? row("Добродетель", loyalVirtueByKey(S.virtue) ? `${loyalVirtueByKey(S.virtue).label} (отражение: ${loyalVirtueByKey(S.virtue).mirror})` : "—") : ""}
               ${row("Архетип", arch?.name)}${row("Легион", lg && S.raceKey === "astartes" ? `${lg.num} ${lg.name}${ch ? ` · ${ch.name}` : ""}` : "")}
               ${this._faithEligible() ? row("Традиция Веры", `${imperialFaithByKey(S.faith)?.name || "—"}${S.patronSaint ? ` · ${S.patronSaint}` : ""}`) : ""}
-              ${row("Раны", arch?.wounds && (arch.wounds + [race?.woundsMod, past?.woundsMod].filter(Boolean).map(n => (n > 0 ? "+" : "−") + Math.abs(n)).join("")))}${row("Влияние", this._infValue() != null ? `${this._infValue()} · Очки Снаряжения ${this._gpBudget()}` : arch?.infRoll)}
+              ${row("Раны", woundsDisp)}${row("Влияние", this._infValue() != null ? `${this._infValue()} · Очки Снаряжения ${this._gpBudget()}` : arch?.infRoll)}
             </div>
           </div>
         </div>
@@ -240,6 +261,11 @@ export class CharGenGearDossierMixin {
           <div class="cg-file-chars">${CH.map(k => `<div><span>${CHARACTERISTICS[k].abbr}</span><b>${tot[k]}</b><small>${base[k] || 0}+${tot[k] - (base[k] || 0)}</small></div>`).join("")}</div>
           <div class="cg-radar-box">${radarSVG(base, tot, { size: 200, max: 60 })}</div>
         </div>
+        ${aspList.length ? `<h5>Стремления <em>${aspList.length} / 3${S.aspirAutoApply === false ? " · справка" : ""}</em></h5>
+          <div class="cg-traits">${aspList.map(x => `<span class="cg-trait" data-tooltip="${esc(aspirationDesc(x.entry, S.align))}">${esc(x.entry.name)} (${esc(x.entry.mods)})</span>`).join("")}</div>
+          ${aspFx.extraGearR4 ? `<p class="cg-hint"><i class="fa-solid fa-gem"></i> Богатство: +${aspFx.extraGearR4} доп. снаряжение с редкостью до R4 (согласуется с ГМом).</p>` : ""}` : ""}
+        ${isDivinationsEnabled() && divSel.entry ? `<h5>Предсказание <em>${S.divination?.roll ? `d100 = ${String(S.divination.roll).padStart(2, "0")}` : esc(divSel.entry.range)}${S.divination?.autoApply === false ? " · справка" : ""}</em></h5>
+          <div class="cg-boon ok"><b>«${esc(divSel.entry.name)}»</b><p>${esc(divSel.entry.effectText)}</p></div>` : ""}
         <h5>Склонности <em>${(S.aptitudes || []).length} / ${APT_MAX} + Общее</em></h5>
         <div class="cg-traits"><span class="cg-trait">Общее</span>${(S.aptitudes || []).map(k => `<span class="cg-trait">${esc(APTITUDES[k] || k)}</span>`).join("")}</div>
         <h5>Будут созданы черты <em>${traits.length}</em></h5>

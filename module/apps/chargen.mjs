@@ -25,6 +25,7 @@ import { ROMAN, STEPS, RACE_LOOK } from "./chargen/constants.mjs";
 import { CharGenStateDraftMixin } from "./chargen/state-draft.mjs";
 import { CharGenOriginAlignMixin } from "./chargen/step-origin-align.mjs";
 import { CharGenTrainingPowersMixin } from "./chargen/step-training-powers.mjs";
+import { CharGenAspirationsMixin } from "./chargen/step-aspirations.mjs";
 import { CharGenCharsAptitudesMixin } from "./chargen/step-chars-aptitudes.mjs";
 import { CharGenGearDossierMixin } from "./chargen/step-gear-dossier.mjs";
 import { CharGenEventsComboMixin } from "./chargen/events-combo.mjs";
@@ -64,7 +65,7 @@ export class CharGenApp extends ApplicationV2 {
     }
     const visPos = Math.max(0, vis.indexOf(S.step));
     const st = this._stepMeta(S.step);
-    if (["training", "dossier"].includes(st.key)) {
+    if (["training", "aptitudes", "dossier"].includes(st.key)) {
       await this._prepareTraining();
       await this._preparePsyPowers();
       await this._prepareTechPowers();
@@ -82,7 +83,12 @@ export class CharGenApp extends ApplicationV2 {
       if (this._startingMiracle()) await this._faithMiracleOptions();
     }
     if (["gear", "dossier"].includes(STEPS[S.step].key)) await this._prepareGear();
-    const body = [this._origin, this._align, this._archStep, this._trainingStep, this._faithStep, this._chars, this._aptitudesStep, this._gearStep, this._dossier][S.step].call(this);
+    const renderers = {
+      origin: this._origin, align: this._align, arch: this._archStep, training: this._trainingStep,
+      faith: this._faithStep, aspirations: this._aspirationsStep, chars: this._chars,
+      aptitudes: this._aptitudesStep, gear: this._gearStep, dossier: this._dossier
+    };
+    const body = (renderers[st.key] || this._origin).call(this);
     const block = this._blocker(S.step);
     const last = visPos === vis.length - 1;
     const progress = vis.length > 1 ? visPos / (vis.length - 1) : 0;
@@ -170,6 +176,7 @@ for (const Part of [
   CharGenStateDraftMixin,
   CharGenOriginAlignMixin,
   CharGenTrainingPowersMixin,
+  CharGenAspirationsMixin,
   CharGenCharsAptitudesMixin,
   CharGenGearDossierMixin,
   CharGenEventsComboMixin,

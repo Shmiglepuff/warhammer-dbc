@@ -153,6 +153,47 @@ export const SETTINGS_PRESETS = Object.freeze({
         toadSplitEpr: true
       }
     }
+  ],
+  houserules: [
+    {
+      id: "hr-core",
+      label: "Без хоумрулов (RAW)",
+      hint: "Отключить все опциональные хоумрулы кампании",
+      values: {
+        hrAstartesExtraReaction: false,
+        hrAstartesUnnaturalAg: false,
+        hrAstartesInitBonus: false,
+        hrAstartesWoundsBonus: false,
+        hrDivinations: false,
+        hrHelmetlessPowerArmour: false,
+        hrPowerArmourHistories: false
+      }
+    },
+    {
+      id: "hr-astartes",
+      label: "Усиленные Астартес",
+      hint: "Включить все 4 бонуса Астартес (+1 Реакция, +2 Un Ag, +4 Иниц., +5 Ран)",
+      values: {
+        hrAstartesExtraReaction: true,
+        hrAstartesUnnaturalAg: true,
+        hrAstartesInitBonus: true,
+        hrAstartesWoundsBonus: true
+      }
+    },
+    {
+      id: "hr-all",
+      label: "Все хоумрулы",
+      hint: "Астартес + Предсказания d100 + Снятый шлем + Особенности силовой брони",
+      values: {
+        hrAstartesExtraReaction: true,
+        hrAstartesUnnaturalAg: true,
+        hrAstartesInitBonus: true,
+        hrAstartesWoundsBonus: true,
+        hrDivinations: true,
+        hrHelmetlessPowerArmour: true,
+        hrPowerArmourHistories: true
+      }
+    }
   ]
 });
 
@@ -620,6 +661,92 @@ export const SETTING_ITEMS = Object.freeze([
     label: "Деление эPR между тестом и эффектом",
     desc: "Опц. правило 3 (Арченвальд): псайкер распределяет эPR между бонусом теста (+10 за ед.) и силой эффекта.",
     keywords: "жаба арченвальд деление эpr тест эффект"
+  },
+
+  // ── Хоумрулы кампании (world, section: rules) ───────────────────────────
+  {
+    key: "hrAstartesExtraReaction",
+    section: "rules",
+    subgroup: "houserules-astartes",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Астартес: +1 Реакция в раунд",
+    desc: "Космодесантники (вкл. Примарис, Серых Рыцарей, VIII Легион) получают +1 дополнительную базовую Реакцию в раунд.",
+    keywords: "хоумрул астартес космодесант реакция защита"
+  },
+  {
+    key: "hrAstartesUnnaturalAg",
+    section: "rules",
+    subgroup: "houserules-astartes",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Астартес: +2 Unnatural Ловкости",
+    desc: "Даёт Астартес +2 к Сверхъестественной Ловкости (+2 к A.b, +1 степень успеха на тестах Ag, +2 к движению и инициативе).",
+    keywords: "хоумрул астартес ловкость сверхъестественная unnatural agility скорость"
+  },
+  {
+    key: "hrAstartesInitBonus",
+    section: "rules",
+    subgroup: "houserules-astartes",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Астартес: +4 к Инициативе",
+    desc: "Даёт Астартес постоянный бонус +4 к броскам Инициативы (отображается в разборе броска).",
+    keywords: "хоумрул астартес инициатива бой порядок хода"
+  },
+  {
+    key: "hrAstartesWoundsBonus",
+    section: "rules",
+    subgroup: "houserules-astartes",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Астартес: +5 к максимуму Ран",
+    desc: "Увеличивает максимум Ран всех Астартес на +5 динамически (без порчи базового значения при переключении).",
+    keywords: "хоумрул астартес раны здоровье живучесть"
+  },
+  {
+    key: "hrDivinations",
+    section: "rules",
+    subgroup: "houserules-extra",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Предсказания при создании (d100)",
+    desc: "Добавляет таблицу из 25 Предсказаний d100 («Адептус Тяпляпус») на шаг Стремлений в мастере создания и в биографию листа.",
+    keywords: "хоумрул предсказания пророчества divination создание персонажа стремления таро"
+  },
+  {
+    key: "hrHelmetlessPowerArmour",
+    section: "rules",
+    subgroup: "houserules-extra",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Силовая броня без шлема («Снятый шлем»)",
+    desc: "Добавляет тумблер «Шлем снят» на силовую броню: 0 AP головы, отключение авточувств/модов шлема/герметичности, +5 на тесты на основе Fel и +1 Риск (при базовом 2+).",
+    keywords: "хоумрул броня силовая шлем снят авточувства риск товарищество"
+  },
+  {
+    key: "hrPowerArmourHistories",
+    section: "rules",
+    subgroup: "houserules-extra",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Особенности силовой брони Астартес",
+    desc: "Включает 3 таблицы особенностей доспеха («История и особенности», «Шрамы войны», «Легенда», 1d5 + сдвиг на ½ Inf.b ▲) с авто-бонусами и переключателями статусов.",
+    keywords: "хоумрул броня силовая астартес история шрамы войны легенда особенности"
   },
 
   // ── Сцена и архив (world) ────────────────────────────────────────────────

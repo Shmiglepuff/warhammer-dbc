@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { ownedTalents } from "../constants/talent-mechanics.mjs";
 import { hasElite } from "../helpers/elites.mjs";
+import { getAstartesHouseruleMods } from "../helpers/houserules.mjs";
 
 const SYS = "warhammer-dbc";
 const SETTING = "autoInitiative";
@@ -63,9 +64,12 @@ export function initiativePlan(actor) {
   if (has("Combat Formation") && b("int") > best.v) best = { k: "I", v: b("int"), why: "Combat Formation" };
   if (has("Combat Sense") && b("per") > best.v) best = { k: "P", v: b("per"), why: "Combat Sense" };
   const parts = [`${best.k}.b ${best.v}${best.why ? ` (${best.why})` : ""}`];
-  // Талант/трейт-модификаторы (Paranoia, Combat Formation…) уже собраны листом.
+  // Талант/трейт-модификаторы (Paranoia, Combat Formation…) и особенности силовой брони уже собраны листом (без двойного счёта).
   const tmod = Number(actor.system?.talentInitMod) || 0;
-  if (tmod) parts.push(`таланты ${tmod >= 0 ? "+" : ""}${tmod}`);
+  const paInit = Number(actor.system?.powerArmour?.initMod) || 0;
+  const pureTmod = tmod - paInit;
+  if (pureTmod) parts.push(`таланты ${pureTmod >= 0 ? "+" : ""}${pureTmod}`);
+  if (paInit) parts.push(`силовая броня ${paInit >= 0 ? "+" : ""}${paInit}`);
   const fieldMod = Number(actor.system?.initiativeMod) || 0;
   if (fieldMod) parts.push(`модиф. ${fieldMod >= 0 ? "+" : ""}${fieldMod}`);
   // Fastest Hand: только ножи и/или пистолеты в руках.
@@ -83,11 +87,15 @@ export function initiativePlan(actor) {
   const claw = actor.getFlag?.(SYS, "nlClaw");
   const clawInit = (hasElite(actor, "Повелитель Когтя") && claw?.prey) ? 2 : 0;
   if (clawInit) parts.push(`Повелитель Когтя (Добыча) +${clawInit}`);
-  return { dice: lr ? "2d10kh" : "1d10", bonus: best.v + tmod + fieldMod + fast + clawInit, tie, parts };
+  // Хоумрул Астартес: +4 к Инициативе.
+  const hrInit = getAstartesHouseruleMods(actor).init || 0;
+  if (hrInit) parts.push(`Астартес (хоумрул) +${hrInit}`);
+  return { dice: lr ? "2d10kh" : "1d10", bonus: best.v + tmod + fieldMod + fast + clawInit + hrInit, tie, parts };
 }
 
 /** Участник боя с инициативой по правилам системы. */
-export class WhCombatant extends Combatant {
+const BaseCombatant = globalThis.Combatant ?? class {};
+export class WhCombatant extends BaseCombatant {
   getInitiativeRoll(formula) {
     if (formula) return super.getInitiativeRoll(formula);
     const plan = initiativePlan(this.actor);

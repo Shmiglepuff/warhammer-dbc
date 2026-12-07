@@ -2,7 +2,7 @@
 // Вызывается из activateListeners как bindAdvance.call(sheet, html) — `this` = лист.
 import { aptitudeCat, charAptitudeSet, charCostXP, resolveTalentAptitudes, skillCostXP, specialTalentCostXP, talentCostXP, virtueCatForItem } from "../../../constants/advancement.mjs";
 import { forbiddenCor, friendlier, pathSkillStatus } from "../../../constants/aeldari-path-engine.mjs";
-import { APTITUDES } from "../../../constants/characteristics.mjs";
+import { APTITUDES, aptitudeKey } from "../../../constants/characteristics.mjs";
 import { cultureCat } from "../../../constants/legions.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../../constants/skills.mjs";
 import { psyRatingTalentCost } from "../../../helpers/toad-rules.mjs";
@@ -347,26 +347,7 @@ export function bindAdvance(html) {
     if (v && typeof v === "object") return Object.values(v);
     return [];
   };
-  html.find(".apt-char-add-btn").click(async ev => {
-    ev.preventDefault();
-    const arr = getAptitudes();
-    // Первая незанятая склонность из списка (чтобы не плодить дубли/пустышки).
-    const used = new Set(arr);
-    const free = Object.keys(APTITUDES).find(k => k !== "general" && !used.has(k)) || "ws";
-    arr.push(free);
-    await this.actor.update({ "system.aptitudes": arr });
-  });
-  html.find(".apt-char-remove").click(async ev => {
-    ev.preventDefault();
-    const idx = parseInt(ev.currentTarget.dataset.index);
-    const arr = getAptitudes();
-    arr.splice(idx, 1);
-    await this.actor.update({ "system.aptitudes": arr });
-  });
-  html.find(".apt-char-select").on("change", async () => {
-    const arr = [];
-    html.find(".apt-char-select").each((_, el) => arr.push(el.value));
-    await this.actor.update({ "system.aptitudes": arr });
+  const recalcAptCosts = async () => {
     // Смена склонности → пересчёт цен характеристик, навыков, групповых навыков (стр. 24).
     const upd = {};
     for (const [k, c] of Object.entries(this.actor.system.characteristics || {}))
@@ -397,6 +378,48 @@ export function bindAdvance(html) {
         cultureCat("talent", it.name, talentGroupOf(it.name), cultFxOf(this.actor))) };
       });
     if (talUpd.length) await this.actor.updateEmbeddedDocuments("Item", talUpd);
+  };
+  html.find(".apt-char-add-btn").click(async ev => {
+    ev.preventDefault();
+    const arr = [...new Set(getAptitudes().map(x => aptitudeKey(x)).filter(k => k && k !== "general"))];
+    if (arr.length >= 8) {
+      return ui.notifications.warn("У персонажа может быть не больше 8 склонностей (плюс «Общее» 9-й).");
+    }
+    // Первая незанятая склонность из списка (чтобы не плодить дубли/пустышки).
+    const used = new Set(arr);
+    const free = Object.keys(APTITUDES).find(k => k !== "general" && !used.has(k));
+    if (!free) return;
+    arr.push(free);
+    await this.actor.update({ "system.aptitudes": arr });
+    await recalcAptCosts();
+  });
+  html.find(".apt-char-remove").click(async ev => {
+    ev.preventDefault();
+    const idx = parseInt(ev.currentTarget.dataset.index);
+    const arr = getAptitudes();
+    arr.splice(idx, 1);
+    await this.actor.update({ "system.aptitudes": arr });
+    await recalcAptCosts();
+  });
+  html.find(".apt-char-select").on("change", async ev => {
+    const changed = ev.currentTarget;
+    const raw = [];
+    html.find(".apt-char-select").each((_, el) => raw.push(aptitudeKey(el.value) || el.value));
+    const seen = new Set();
+    const clean = [];
+    let dup = false;
+    for (const k of raw) {
+      if (!k || k === "general") continue;
+      if (seen.has(k)) { dup = true; continue; }
+      seen.add(k);
+      clean.push(k);
+    }
+    if (dup) {
+      ui.notifications.warn(`Склонность «${APTITUDES[changed.value] || changed.value}» уже выбрана.`);
+      return this.render();
+    }
+    await this.actor.update({ "system.aptitudes": clean.slice(0, 8) });
+    await recalcAptCosts();
   });
 
   // ── Стремления (стр. 22) ───────────────────────────────────────────────

@@ -10,6 +10,7 @@ import { TALENT_MECH, TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS, ROLL_FX_PROVIDER
 import { gi } from "../helpers/gi.mjs";
 import { validateNightOp } from "../helpers/socket-auth.mjs";
 import { hasElite } from "../helpers/elites.mjs";
+import { isHelmetModSuppressed } from "../constants/power-armour-history.mjs";
 import {
   SYS, SOCK, LIGHT, sceneState, terrorTier, applyNightOp, nightOp, nlFlags, openSentences, trophyStats,
   isNightLord, isCloaked, isServant, isNecrosmith, nlBlood, hasDarkSight, fearless, hasTalent, esc, eliteRes, eliteResList, resValue, setRes
@@ -35,8 +36,15 @@ Object.assign(TALENT_MECH, {
 });
 
 // ── Окно теста ────────────────────────────────────────────────────────────
-const hasMod = (actor, re) => actor?.items?.some(i => ["armorMod", "gear"].includes(i.type) && re.test(i.name)
-  && (i.type === "gear" || i.system?.installedOn));
+const hasMod = (actor, re) => actor?.items?.some(i => {
+  if (!["armorMod", "gear"].includes(i.type) || !re.test(i.name)) return false;
+  if (i.type === "gear") return true;
+  if (!i.system?.installedOn) return false;
+  const hostArmor = actor.items?.get?.(i.system.installedOn)
+    || [...(actor.items || [])].find(a => a.type === "armor" && (a.id === i.system.installedOn || a._id === i.system.installedOn));
+  if (hostArmor && isHelmetModSuppressed(hostArmor, i)) return false;
+  return true;
+});
 TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
   const out = [];
   const light = LIGHT[sceneState().light] || LIGHT.normal;

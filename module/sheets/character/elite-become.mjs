@@ -505,7 +505,13 @@ export class EliteBecomeMixin {
     }, { wounds: 0, cor: 0, ins: 0 });
     const s = this.actor.system;
     const upd = {};
-    if (mk.wounds) { upd["system.wounds.max"] = Math.max(0, (s.wounds?.max || 0) - mk.wounds); upd["system.wounds.value"] = Math.max(0, Math.min(s.wounds?.value || 0, upd["system.wounds.max"])); }
+    if (mk.wounds) {
+      const baseMax = Number(this.actor._source?.system?.wounds?.max ?? s.wounds?.max) || 0;
+      const nextBase = Math.max(0, baseMax - mk.wounds);
+      const derivedMax = nextBase + (Number(s.woundsBonusTotal) || 0);
+      upd["system.wounds.max"] = nextBase;
+      upd["system.wounds.value"] = Math.max(0, Math.min(s.wounds?.value || 0, derivedMax));
+    }
     if (mk.cor) upd["system.corruption.value"] = Math.max(0, (s.corruption?.value || 0) - mk.cor);
     if (mk.ins) upd["system.insanity.value"] = Math.max(0, (s.insanity?.value || 0) - mk.ins);
     await this.actor.deleteEmbeddedDocuments("Item", items.map(i => i.id));
@@ -538,7 +544,11 @@ export class EliteBecomeMixin {
       }
       const s = this.actor.system;
       const upd = {};
-      if (wounds) { upd["system.wounds.max"] = (s.wounds?.max || 0) + wounds; upd["system.wounds.value"] = (s.wounds?.value || 0) + wounds; }
+      if (wounds) {
+        const baseMax = Number(this.actor._source?.system?.wounds?.max ?? s.wounds?.max) || 0;
+        upd["system.wounds.max"] = Math.max(0, baseMax + wounds);
+        upd["system.wounds.value"] = Math.max(0, (s.wounds?.value || 0) + wounds);
+      }
       if (cor) upd["system.corruption.value"] = (s.corruption?.value || 0) + cor;
       if (ins) upd["system.insanity.value"] = (s.insanity?.value || 0) + ins;
       if (Object.keys(upd).length) await this.actor.update(upd);

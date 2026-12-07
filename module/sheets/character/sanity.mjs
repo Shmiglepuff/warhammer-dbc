@@ -32,6 +32,10 @@ export class SanityMixin {
     // Книга Трона: активные Молитвы, Чётки, Мир-Храм.
     const { loyalFearMods } = await import("../../loyalists/boot.mjs");
     nightMods.push(...loyalFearMods(this.actor));
+    // Силовая броня Астартес (хоумрул): Кровь тех, кто был здесь раньше / Избранный Хаоса / Непобедимый / Порча Варпа / Дух героя.
+    const { powerArmourFearMods, isPowerArmourFearless } = await import("../../combat/power-armour.mjs");
+    const paFearless = isPowerArmourFearless(this.actor);
+    nightMods.push(...powerArmourFearMods(this.actor));
     // Командование (стр. 51–52, 89–90): Присутствие #3 (W Командира/Лидера), Укрепление Морали, Блистательное Присутствие, В Самое Пекло, Железная Дисциплина / Храбрость.
     const cmdMorale = getCommandModifiers(this.actor, { kind: "morale" });
     if (cmdMorale.presence.willpower && cmdMorale.presence.commanderW > wp) {
@@ -44,8 +48,13 @@ export class SanityMixin {
     const cmdHintHtml = (cmdMorale.moraleAutoPass || cmdMorale.moraleReroll)
       ? `<div class="atk-dlg-row" style="font-size:0.84em;color:#78ffbe;">${cmdMorale.moraleAutoPass ? "⚔ В Самое Пекло: авто-успех теста Морали рядом с командиром." : ""}${cmdMorale.moraleReroll ? " ↻ Доступен переброс проваленного теста Морали (Железная Дисциплина / Храбрость / Песнь)." : ""}</div>`
       : "";
-    const nightHtml = nightMods.length ? `<div class="atk-dlg-row" style="flex-direction:column;align-items:stretch;gap:2px;"><b style="font-size:.85em;color:#c0302a">${nightMods.every(m => /Книга Трона/.test(m.label)) ? "Книга Трона" : "Ночь / Трон"}</b>${nightMods.map(m =>
-      `<label style="font-size:.85em;display:flex;gap:6px;align-items:center"><input type="checkbox" class="fear-nl" data-mod="${m.mod}" ${m.auto ? "checked" : ""}/>${m.label} <b>${m.mod > 0 ? "+" : ""}${m.mod}</b></label>`).join("")}</div>` : "";
+    const modGroupTitle = nightMods.every(m => /Книга Трона/.test(m.label))
+      ? "Книга Трона"
+      : nightMods.every(m => /^Силовая броня:/.test(m.label))
+        ? "Силовая броня"
+        : "Ночь / Трон / Броня";
+    const nightHtml = nightMods.length ? `<div class="atk-dlg-row" style="flex-direction:column;align-items:stretch;gap:2px;"><b style="font-size:.85em;color:#c0302a">${modGroupTitle}</b>${nightMods.map(m =>
+      `<label style="font-size:.85em;display:flex;gap:6px;align-items:center"><input type="checkbox" class="fear-nl" data-mod="${m.mod}" ${m.auto ? "checked" : ""}/>${esc(m.label)} <b>${m.mod > 0 ? "+" : ""}${m.mod}</b></label>`).join("")}</div>` : "";
     const ratingOpts = Object.entries(FEAR_RATINGS).map(([k, r]) =>
       `<option value="${k}">${r.label} — важный W${r.important >= 0 ? "+" : ""}${r.important}, Infamy ${r.infamy}+</option>`).join("");
     new Dialog({
@@ -75,11 +84,11 @@ export class SanityMixin {
           // Авто-успех (стр. 53): только ВАЖНЫЕ персонажи по Infamy; любой —
           // если собственный рейтинг Страха ≥ рейтинга источника.
           const ratingN  = Number(html.find("#fear-rating").val()) || 1;
-          // From Beyond (стр. 108), Stuff of Nightmares, Дары Цегораха, Перерождённые, талант Fearless / активное Бешенство (Frenzy) — авто-успех против Страха.
+          // From Beyond (стр. 108), Stuff of Nightmares, Дары Цегораха, Перерождённые, талант Fearless / активное Бешенство (Frenzy) / Дух героя (транс Fearless) — авто-успех против Страха.
           const fearImmune = this.actor.items.some(i =>
             (i.type === "trait" && /^(From Beyond|Stuff of Nightmares|Дары Цегораха|The Reborn)/i.test(i.name))
             || (i.type === "talent" && /^(Fearless|Бесстрашн)/i.test(i.name))
-          ) || !!this.actor.system.conditions?.frenzied;
+          ) || !!this.actor.system.conditions?.frenzied || paFearless;
           const autoPass = fearImmune || cmdMorale.moraleAutoPass || (type === "important" && infamy >= r.infamy) || myFear >= ratingN;
           const roll     = await new Roll("1d100").evaluate();
           const rv       = roll.total;
@@ -105,7 +114,7 @@ export class SanityMixin {
           if (!success && dof >= 5) {
             shockHtml += `<div class="roll-threshold" style="margin-top:4px;color:#ff7a7a;font-weight:bold;">5+ степеней провала — в конце сцены пройдите тест Ментальной Травмы (кнопка «Травма»).</div>`;
           }
-          if (autoPass) shockHtml = `<div class="roll-threshold" style="font-size:0.85em;">Автоматический успех (${fearImmune ? "Черта: иммунитет к Страху" : myFear >= ratingN ? "собственный Страх" : "Infamy"}).</div>` + shockHtml;
+          if (autoPass) shockHtml = `<div class="roll-threshold" style="font-size:0.85em;">Автоматический успех (${paFearless ? "Дух героя: Fearless" : fearImmune ? "Черта: иммунитет к Страху" : myFear >= ratingN ? "собственный Страх" : "Infamy"}).</div>` + shockHtml;
           await this._postFearMsg("Тест Страха", `${r.label}`, wp, ratingMod + mod + fatigue, rv, eff, success, dof, shockHtml, allRolls);
         }},
         cancel: { label: "Отмена" }

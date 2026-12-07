@@ -71,6 +71,7 @@ import {
   rollBonusDiceFormula,
   registerTalentPack
 } from "./rules/talent-pack.mjs";
+import { registerPowerArmourProviders } from "../combat/power-armour.mjs";
 import * as eliteGearMod from "./rules/elite-gear.mjs";
 import {
   CORE_ELITE_ENGINES,
@@ -317,6 +318,7 @@ export async function initializeAutomation() {
   if (getSetting("enableTalentPack", true)) {
     registerTalentPack(talentMechanicsMod);
   }
+  registerPowerArmourProviders(talentMechanicsMod);
   if (getSetting("enableCustomElites", true) && typeof eliteGearMod.registerCustomElites === "function") {
     // Элитные архетипы (~1 МБ) не грузим на старте у игроков: Загонщик уже прошит в elite-archetypes.mjs,
     // а дозаливка в компендиумы нужна только активному ГМу.

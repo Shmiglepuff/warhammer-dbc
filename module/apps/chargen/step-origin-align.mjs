@@ -15,7 +15,7 @@ import { chargenIcon, subraceIconKey } from "../../constants/chargen-iconography
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
-  CH, RACE_LOOK, ALIGNS, archetypesFor, archGroupOf, walksPaths,
+  CH, STEPS, RACE_LOOK, ALIGNS, archetypesFor, archGroupOf, walksPaths,
   PATH_GROUP_ICON, PATH_GROUP_COLOR, PATH_START, requiredPathKeys, RACE_FACTS
 } from "./constants.mjs";
 import { sysPath, archIcon, radarSVG, sparkBars, medal } from "./visuals.mjs";
@@ -281,7 +281,8 @@ export class CharGenOriginAlignMixin {
     if (!need.length) return "";
     if (need.some(k => have.includes(k))) return `<span class="cg-need ok"><i class="fa-solid fa-circle-check"></i>выбран</span>`;
     const warn = `<span class="cg-need warn"><i class="fa-solid fa-triangle-exclamation"></i>не выбран:</span>`;
-    if (need.length > 4) return `${warn}<a class="cg-pill add" data-go="1"><i class="fa-solid fa-route"></i>выбрать на этапе «Пути»</a>`;
+    const alignIdx = Math.max(0, STEPS.findIndex(s => s.key === "align"));
+    if (need.length > 4) return `${warn}<a class="cg-pill add" data-go="${alignIdx}"><i class="fa-solid fa-route"></i>выбрать на этапе «Пути»</a>`;
     return warn + need.map(k => `<a class="cg-pill add" data-path="${k}"><i class="fa-solid fa-plus"></i>${esc(AZURIANE_PATHS[k].label)}</a>`).join("");
   }
 

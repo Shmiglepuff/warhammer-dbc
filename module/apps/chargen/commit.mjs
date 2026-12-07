@@ -1,6 +1,7 @@
 // module/apps/chargen/commit.mjs
 // Финализация мастера создания персонажа: сбор итогового payload и запись в реестр через sheet._applyCreation().
 
+import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { walksPaths } from "./constants.mjs";
 
 export class CharGenCommitMixin {
@@ -24,6 +25,24 @@ export class CharGenCommitMixin {
       const gearLibraryPicks = new Map((this._gearPlan?.requests || [])
         .filter(req => (S.gearRefs[req.index] || []).length)
         .map(req => [req.index, { refs: [...S.gearRefs[req.index]], qty: req.qty, quality: req.quality, qualities: req.qualities, tierQualities: req.tierQualities }]));
+      const aspirList = this._aspirationsAllowed?.()
+        ? (S.aspirations || []).filter(p => p?.id).map(p => {
+            const out = { id: p.id };
+            if (p.choice) out.choice = p.choice;
+            if (p.up) out.up = p.up;
+            if (Array.isArray(p.down) && p.down.some(Boolean)) out.down = p.down.filter(Boolean);
+            return out;
+          })
+        : [];
+      const divSel = isDivinationsEnabled() && S.divination?.id ? this._divinationSelected?.() : null;
+      const divPayload = divSel?.entry ? {
+        id: S.divination.id,
+        roll: Number(S.divination.roll) || 0,
+        name: divSel.entry.name,
+        text: divSel.summaryText,
+        autoApply: S.divination.autoApply !== false,
+        fx: this._divinationFx?.()
+      } : null;
       await this.sheet._applyCreation({
         raceKey: S.raceKey, subraceKey: S.subKey, alignment: this._noAlign() ? "loyalist" : S.align,
         paths: walksPaths(S) ? S.paths : null,
@@ -31,6 +50,10 @@ export class CharGenCommitMixin {
         navigatorHouse: this.navigatorHouse ? { key: this.navigatorHouse.key, mutationKey: S.navigatorMutation } : null,
         charRolls: this._rollVals(),
         aptitudes: [...(S.aptitudes || [])],
+        aspirations: this._aspirationsAllowed?.()
+          ? { list: aspirList, autoApply: S.aspirAutoApply !== false, fx: this._aspirationFx?.() }
+          : null,
+        divination: divPayload,
         faith: this._faithEligible()
           ? { key: S.faith, patronSaint: S.patronSaint.trim(), prayers: [...S.prayers], miracle: S.miracle }
           : null,

@@ -18,10 +18,12 @@ async function applyOnAdd(item, sign) {
   const notes = [];
   if (fx.woundsMax) {
     const d = sign * fx.woundsMax;
-    const max = Math.max(0, (Number(a.system.wounds?.max) || 0) + d);
-    upd["system.wounds.max"] = max;
+    const baseMax = Number(a._source?.system?.wounds?.max ?? a.system.wounds?.max) || 0;
+    const nextBase = Math.max(0, baseMax + d);
+    const derivedMax = nextBase + (Number(a.system.woundsBonusTotal) || 0);
+    upd["system.wounds.max"] = nextBase;
     const cur = Number(a.system.wounds?.value) || 0;
-    upd["system.wounds.value"] = sign > 0 ? cur + d : Math.min(cur, max);
+    upd["system.wounds.value"] = sign > 0 ? cur + d : Math.min(cur, derivedMax);
     notes.push(`максимум Ран ${d > 0 ? "+" : ""}${d}`);
   }
   if (fx.psyRating) {

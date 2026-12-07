@@ -15,21 +15,27 @@
       <div class="cbx-wv">
         <input type="number" name="system.wounds.value" value="{{system.wounds.value}}" min="0" data-tooltip="Текущие Раны"/>
         <span class="cbx-sep">/</span>
-        <input type="number" name="system.wounds.max" value="{{system.wounds.max}}" min="0" data-tooltip="Всего Ран"/>
+        <input type="number" name="system.wounds.max" value="{{woundsBaseMax}}" min="0" data-tooltip="Базовый максимум Ран (с бонусами: {{system.wounds.max}})"/>{{#if system.woundsBonusTotal}}<span class="cbx-wbonus" style="font-size:11px;opacity:.85;white-space:nowrap" data-tooltip="База {{woundsBaseMax}} + бонусы +{{system.woundsBonusTotal}} = {{system.wounds.max}}">+{{system.woundsBonusTotal}}={{system.wounds.max}}</span>{{/if}}
       </div>
       <div class="cbx-wbar"><i style="width:{{body.ecg.pct}}%"></i></div>
       <div class="cbx-wsub">
         <label data-tooltip="Критический урон">Крит <input type="number" name="system.wounds.critical" value="{{system.wounds.critical}}" min="0"/></label>
-        <label data-tooltip="Памятка: доступные реакции персонажа">Реакции <input type="text" name="system.reactions" value="{{system.reactions}}" placeholder="1"/></label>
+        <label data-tooltip="Памятка: доступные реакции персонажа (расчёт: {{maxReactions}})">Реакции <input type="text" name="system.reactions" value="{{system.reactions}}" placeholder="{{maxReactions}}"/></label>
       </div>
     </div>
 
     {{!-- Поглощение по местам попадания + тактическая схема зон (hit-matrix) --}}
     <div class="cbx-card cbx-armor cbx-hit-matrix">
-      <div class="cbx-card-h" data-tooltip="Поглощение = AP брони + T.b ({{system.absorption.toughnessBonus}}). Пробитие снижает только AP брони, T.b не игнорируется."><i class="fa-solid fa-shield-halved"></i> Схема зон и броня <span class="cbx-dim">AP + T.b {{system.absorption.toughnessBonus}}</span></div>
+      <div class="cbx-card-h" data-tooltip="Поглощение = AP брони + T.b ({{system.absorption.toughnessBonus}}). Пробитие снижает только AP брони, T.b не игнорируется.">
+        <i class="fa-solid fa-shield-halved"></i> Схема зон и броня
+        {{#if (and system.powerArmour.helmetlessEnabled system.powerArmour.hasHelmetCapable)}}
+        <button type="button" class="armor-helmet-toggle cbx-helmet-pill cg-raw {{#if system.powerArmour.helmetOff}}is-off{{/if}}" data-item-id="{{system.powerArmour.equippedId}}" data-tooltip="{{#if system.powerArmour.helmetOff}}Шлем снят: 0 AP головы, авточувства и моды шлема выкл., +5 Fel, +1 Риск при 2+. Клик — надеть (Полудействие){{else}}Шлем надет. Клик — снять шлем (Полудействие){{/if}}">{{#if system.powerArmour.helmetOff}}⚠ Шлем снят{{else}}⛑ Шлем надет{{/if}}</button>
+        {{/if}}
+        <span class="cbx-dim">AP + T.b {{system.absorption.toughnessBonus}}</span>
+      </div>
       <div class="cbx-matrix-wrap">
         <div class="cbx-matrix-col">
-          <div class="cbx-loc" data-zone="head" tabindex="0" role="button" data-tooltip="01–10 Голова · {{system.absorption.armorOnly.head}} AP + T.b {{system.absorption.toughnessBonus}} = Поглощение {{system.absorption.head}} · Клик: быстрый урон в зону"><span class="cbx-loc-rng">01–10</span><span class="cbx-loc-k">Голова</span><b>{{system.absorption.head}}</b><small>AP {{system.absorption.armorOnly.head}}</small></div>
+          <div class="cbx-loc {{#if system.powerArmour.helmetOff}}is-helmet-off{{/if}}" data-zone="head" tabindex="0" role="button" data-tooltip="01–10 Голова · {{system.absorption.armorOnly.head}} AP + T.b {{system.absorption.toughnessBonus}} = Поглощение {{system.absorption.head}}{{#if system.powerArmour.helmetOff}} · ШЛЕМ СНЯТ (0 AP брони){{/if}} · Клик: быстрый урон в зону"><span class="cbx-loc-rng">01–10</span><span class="cbx-loc-k">Голова</span><b>{{system.absorption.head}}</b><small>{{#if system.powerArmour.helmetOff}}шлем снят{{else}}AP {{system.absorption.armorOnly.head}}{{/if}}</small></div>
           <div class="cbx-loc" data-zone="rightArm" tabindex="0" role="button" data-tooltip="11–20 Правая рука · {{system.absorption.armorOnly.rightArm}} AP + T.b {{system.absorption.toughnessBonus}} = Поглощение {{system.absorption.rightArm}} · Клик: быстрый урон в зону"><span class="cbx-loc-rng">11–20</span><span class="cbx-loc-k">П. рука</span><b>{{system.absorption.rightArm}}</b><small>AP {{system.absorption.armorOnly.rightArm}}</small></div>
           <div class="cbx-loc" data-zone="rightLeg" tabindex="0" role="button" data-tooltip="71–85 Правая нога · {{system.absorption.armorOnly.rightLeg}} AP + T.b {{system.absorption.toughnessBonus}} = Поглощение {{system.absorption.rightLeg}} · Клик: быстрый урон в зону"><span class="cbx-loc-rng">71–85</span><span class="cbx-loc-k">П. нога</span><b>{{system.absorption.rightLeg}}</b><small>AP {{system.absorption.armorOnly.rightLeg}}</small></div>
         </div>
@@ -49,6 +55,35 @@
         <span>ПОРЧА <b>{{system.corruption.value}}</b></span>
         <span>УСТАЛОСТЬ <b>{{system.fatigue.value}}</b></span>
       </div>
+      {{#if (and system.powerArmour.historiesEnabled system.powerArmour.histories.length)}}
+      <div class="cbx-pa-strip">
+        <div class="cbx-pa-chips">
+          {{#each system.powerArmour.histories as |h|}}
+          <button type="button" class="cbx-pa-chip cg-raw" data-item-id="{{h.armorId}}" data-tooltip="{{h.tableLabel}} · {{h.shortEffect}} (клик — открыть броню)">{{h.name}}</button>
+          {{/each}}
+        </div>
+        {{#if paCombat.showQuickStates}}
+        <div class="cbx-pa-quick">
+          {{#if system.powerArmour.hasPristine}}
+          <button type="button" class="pa-quick-pristine cbx-pa-btn cg-raw {{#if system.powerArmour.pristineSoiled}}is-warn{{/if}}" data-item-id="{{system.powerArmour.powerArmorId}}" data-tooltip="Первозданный: +1 ОБ пока не повреждена/не испачкана, иначе −3 к Инициативе">{{#if system.powerArmour.pristineSoiled}}⚠ Запятнана (−3 Иниц.){{else}}✦ Чиста (+1 ОБ){{/if}}</button>
+          {{/if}}
+          {{#if system.powerArmour.hasHeroSpirit}}
+          <label class="cbx-pa-trance-wrap" data-tooltip="Дух героя (боевой транс): +15 WS / +15 BS / Fearless на бой; после боя 1к10 Порчи">
+            <span>Транс:</span>
+            <select class="pa-quick-trance" data-item-id="{{system.powerArmour.powerArmorId}}">
+              {{#each paCombat.heroTranceModes as |m|}}
+              <option value="{{m.key}}" {{#if (eq @root.system.powerArmour.heroTranceMode m.key)}}selected{{/if}}>{{m.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          {{/if}}
+          {{#if system.powerArmour.hasUnknownOrigin}}
+          <button type="button" class="pa-quick-unknown cbx-pa-btn cg-raw" data-item-id="{{system.powerArmour.powerArmorId}}" data-tooltip="Неизвестное происхождение: бросить 1d5 поведения духа машины на Сговор">🎲 1d5 Дух{{#if paCombat.unknownOriginLabel}}: {{paCombat.unknownOriginLabel}}{{/if}}</button>
+          {{/if}}
+        </div>
+        {{/if}}
+      </div>
+      {{/if}}
       {{#if armorVsTypeStr}}<div class="cbx-vs">Доп. AP: <b>{{armorVsTypeStr}}</b></div>{{/if}}
     </div>
 
@@ -83,7 +118,7 @@
       </div>
       <div class="cbx-def-status">
         <div class="cbx-def-grid">
-          <div class="cbx-def-kpi" data-tooltip="Доступные реакции за раунд"><span>РЕАКЦ./Р</span><b>{{#if system.reactions}}{{system.reactions}}{{else}}1{{/if}}</b></div>
+          <div class="cbx-def-kpi" data-tooltip="Доступные реакции за раунд (авто-расчёт: {{maxReactions}})"><span>РЕАКЦ./Р</span><b>{{#if system.reactions}}{{system.reactions}}{{else}}{{maxReactions}}{{/if}}</b></div>
           <div class="cbx-def-kpi" data-tooltip="Бонус Стойкости (входит в поглощение всех зон)"><span>СТОЙК. T.b</span><b>{{system.absorption.toughnessBonus}}</b></div>
         </div>
         <button type="button" class="cbx-def-stance cg-raw" data-tooltip="Текущая рукопашная стойка — клик открывает выбор стоек и приёмов">

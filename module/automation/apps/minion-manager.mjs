@@ -13,6 +13,7 @@ import {
   actorHasElite,
   postChatCard
 } from "../core/utils.mjs";
+import { calcDetailedReactions } from "../combat/reaction-tracker.mjs";
 
 const MASTIFF_NAME_RE = /кибер[- ]?мастиф|cyber[- ]?mastiff|\bmastiff\b|мастиф/i;
 const FORBIDDEN_WEAPON_TYPES = new Set(["plasma", "melta"]);
@@ -212,14 +213,7 @@ export function calcOwnerReactions(ownerActor) {
   if (!ownerActor) return 0;
   const c = ownerActor.system?.conditions || {};
   if (c.unconscious || c.stunned || c.helpless || c.stupor || c.dead) return 0;
-  let reactions = 1;
-  for (const item of actorItems(ownerActor)) {
-    if (item?.type !== "talent") continue;
-    const name = String(item.name || "");
-    if (/\bStep Aside\b|Шаг в Сторону/i.test(name)) reactions += 1;
-    if (/\bWall of Steel\b|Стена Стали/i.test(name)) reactions += 1;
-  }
-  return reactions;
+  return calcDetailedReactions(ownerActor).total;
 }
 
 function isDocDefeated(doc) {

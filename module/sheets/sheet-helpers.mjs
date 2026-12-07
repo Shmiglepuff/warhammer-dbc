@@ -3,6 +3,7 @@
 // Вся доменная логика разнесена по модулям в module/sheets/helpers/.
 
 import { CHARACTERISTICS } from "../constants/characteristics.mjs";
+import { calcDetailedReactions } from "../automation/combat/reaction-tracker.mjs";
 import { CONDITIONS_DEF, buildActiveConditions } from "./helpers/conditions.mjs";
 import { buildSkillDisplay, applyStatsSkillsContext, applyAdvanceContext } from "./helpers/skills.mjs";
 import { buildShieldData, applyCombatWeaponsContext, applyGearContext, applyShieldsContext } from "./helpers/combat-gear.mjs";
@@ -26,9 +27,11 @@ export function buildGetData(actor, tabNeed = null) {
   const context = {
     system,
     characteristics: CHARACTERISTICS,
-    // В форму отдаём сохранённую базу, а не производный максимум с бонусом Веры.
+    // В форму отдаём сохранённую базу, а не производный максимум с бонусами Веры / черт / хоумрулов.
     // Иначе любое автосохранение листа записывает бонус обратно и повторно его суммирует.
-    fateBaseMax: actor._source?.system?.fate?.max ?? system.fate?.max ?? 0
+    fateBaseMax:   actor._source?.system?.fate?.max ?? system.fate?.max ?? 0,
+    woundsBaseMax: actor._source?.system?.wounds?.max ?? system.wounds?.max ?? 0,
+    maxReactions:  calcDetailedReactions(actor).total
   };
 
   if (need("stats"))   applyStatsSkillsContext(context, system);

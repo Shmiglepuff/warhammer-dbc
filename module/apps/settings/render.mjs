@@ -326,6 +326,8 @@ function renderCombatSection(values, { isGM }) {
 
 function renderRulesSection(values, { isGM }) {
   const coreMods = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "core-modules");
+  const hrAstartes = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-astartes");
+  const hrExtra = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-extra");
   const toadItems = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "toad");
   const renderItem = (i) => i.kind === "segmented"
     ? renderSegmentedRow(i, values, { isGM })
@@ -336,6 +338,22 @@ function renderRulesSection(values, { isGM }) {
       <h3 class="whs-group-title">Встроенные модули механик</h3>
       <div class="whs-list">
         ${coreMods.map(renderItem).join("")}
+      </div>
+    </section>
+
+    <section class="whs-block whs-houserules-block">
+      <div class="whs-group-head-row">
+        <h3 class="whs-group-title">Хоумрулы кампании</h3>
+        <span class="whs-group-pill">Включаются отдельно · без перезагрузки</span>
+      </div>
+      ${isGM ? renderPresetStrip("houserules", values, { title: "Быстрый профиль хоумрулов", locked: !isGM }) : ""}
+      <h4 class="whs-subgroup-title" style="margin:10px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78">Усиление Астартес</h4>
+      <div class="whs-list">
+        ${hrAstartes.map(renderItem).join("")}
+      </div>
+      <h4 class="whs-subgroup-title" style="margin:12px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78">Дополнения «Адептус Тяпляпус» (Предсказания и Силовая броня)</h4>
+      <div class="whs-list">
+        ${hrExtra.map(renderItem).join("")}
       </div>
     </section>
 

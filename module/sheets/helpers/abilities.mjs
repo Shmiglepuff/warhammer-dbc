@@ -7,8 +7,8 @@ import { esc }                        from "../../helpers/html.mjs";
 import { buildLegionOptions, getLegion,
          buildChapterOptions, getChapter,
          buildCultureLegionOptions, resolveCulture } from "../../constants/legions.mjs";
-import { ASPIRATIONS, ASPIRATION_TABLES, LOYAL_ASPIRATION_TABLES,
-         aspirationById }             from "../../constants/aspirations.mjs";
+import { ASPIRATIONS, aspirationTablesFor, aspirationById, aspirationDesc } from "../../constants/aspirations.mjs";
+import { isDivinationsEnabled }       from "../../helpers/houserules.mjs";
 import { gearNameRu }                 from "../../constants/gear-localization.mjs";
 import { IMPERIAL_FAITH_TRADITIONS }  from "../../constants/imperial-faith.mjs";
 import { TALENT_MECH }                from "../../constants/talent-mechanics.mjs";
@@ -200,15 +200,19 @@ export function applyFaithContext(context, actor, system, allItems, needFaith) {
   context.faithPrayers  = allItems.filter(i => i.type === "talent" && i.system.specialization === "Молитва Воодушевления").map(faithCard).sort(byName);
 }
 
-/** Заполнить стремления (вкладка «Записи»). Кустодии не выбирают Стремлений (гл. II, стр. 17). */
+/** Заполнить стремления и флаг Предсказания (вкладка «Записи»). Кустодии не выбирают Стремлений (гл. II, стр. 17). */
 export function applyAspirationsContext(context, system) {
+  context.showDivination = isDivinationsEnabled() || Boolean(String(system.bio?.divination || "").trim());
   context.hideAspirations = system.race === "custodes";
+  context.aspirationsHeaderHint = system.alignment === "loyalist"
+    ? "// до 3 из Гордости / Мотивации Империума / Слабости"
+    : "// до 3 из Гордости / Мотивации / Позора";
   if (context.hideAspirations) {
     context.aspirationGroups = [];
     context.aspirations = [];
     return;
   }
-  const aspTables = system.alignment === "loyalist" ? LOYAL_ASPIRATION_TABLES : ASPIRATION_TABLES;
+  const aspTables = aspirationTablesFor(system.alignment);
   context.aspirationGroups = aspTables.map(t => ({
     label:   t.label,
     entries: ASPIRATIONS[t.key].map(e => ({ id: `${t.key}:${e.n}`, name: e.name, mods: e.mods }))
@@ -216,7 +220,7 @@ export function applyAspirationsContext(context, system) {
   context.aspirations = (Array.isArray(system.aspirations) ? system.aspirations : []).map((a, idx) => {
     if (a && a.custom) return { idx, custom: true, id: "", name: a.name || "Своё", mods: a.mods || "", desc: a.desc || "" };
     const e = aspirationById(a?.id || a);
-    return { idx, custom: false, id: a?.id || a || "", name: e?.name || "—", mods: e?.mods || "", desc: e?.desc || "" };
+    return { idx, custom: false, id: a?.id || a || "", name: e?.name || "—", mods: e?.mods || "", desc: aspirationDesc(e, system.alignment) };
   });
 }
 

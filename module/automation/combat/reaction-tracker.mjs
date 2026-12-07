@@ -13,6 +13,7 @@ import {
   actorItems,
   hasItemBySlugOrPattern
 } from "../core/utils.mjs";
+import { getAstartesHouseruleMods } from "../../helpers/houserules.mjs";
 
 const FLAG_TYPED_REACTIONS = "typedReactions";
 const FLAG_ELITE_REACTIONS = "eliteReactions";
@@ -133,7 +134,8 @@ export function calcDetailedReactions(actor) {
   });
 
   const extra = readExtraReactionBonuses(actor);
-  const base = 1 + extra.base;
+  const hrReact = getAstartesHouseruleMods(actor).reactions || 0;
+  const base = 1 + extra.base + hrReact;
   const dodgeOnly = (hasStepAside ? 1 : 0) + extra.dodgeOnly;
   const parryOnly = (hasWallOfSteel ? 1 : 0) + extra.parryOnly;
 
