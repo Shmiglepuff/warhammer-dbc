@@ -1392,9 +1392,9 @@
     "semantic_hash": ""
   },
   "module/seed/runner.mjs": {
-    "mtime": 1796576400.4412253,
-    "seen": 1796642982.9103334,
-    "ast_hash": "5b7d5ffa646e41efa5405cd310747679",
+    "mtime": 1796643633.2114985,
+    "seen": 1796643746.826865,
+    "ast_hash": "2a27d1c95ee6729a0d1b36fff56f35ea",
     "semantic_hash": ""
   },
   "module/seed/talent-apt-fix.mjs": {
@@ -1602,9 +1602,9 @@
     "semantic_hash": ""
   },
   "module/sheets/v2/legacy-sheet.mjs": {
-    "mtime": 1796576400.4677436,
-    "seen": 1796642982.9104009,
-    "ast_hash": "e9fb525d46be92245ec18ec3052ba0c7",
+    "mtime": 1796643589.996668,
+    "seen": 1796643746.8269372,
+    "ast_hash": "b2fdff6b29e5dbda5d538d71d3271ebe",
     "semantic_hash": ""
   },
   "module/sheets/vehicle-sheet.mjs": {
@@ -1626,9 +1626,9 @@
     "semantic_hash": ""
   },
   "system.json": {
-    "mtime": 1796577534.7087898,
-    "seen": 1796642982.9105253,
-    "ast_hash": "6913a0899e5a690eb7a49a08b7294655",
+    "mtime": 1796643737.5837348,
+    "seen": 1796643746.8270624,
+    "ast_hash": "a71e16655fa442eea224f426524a93a2",
     "semantic_hash": ""
   },
   "warhammer-dbc.mjs": {
@@ -3630,21 +3630,21 @@
     "semantic_hash": ""
   },
   "module/apps/settings/app.mjs": {
-    "mtime": 1796576400.279531,
-    "seen": 1796642982.9100213,
-    "ast_hash": "b66b07bd465526693a24f73fc8967316",
+    "mtime": 1796643589.9720092,
+    "seen": 1796643746.8265495,
+    "ast_hash": "ddfc9480159270e8a324f33235dcedb0",
     "semantic_hash": ""
   },
   "module/apps/settings/render.mjs": {
-    "mtime": 1796576400.2800472,
-    "seen": 1796642982.910023,
-    "ast_hash": "d5a7ca87ed544002e399dab1a1ddaf38",
+    "mtime": 1796643589.9502842,
+    "seen": 1796643746.8265514,
+    "ast_hash": "3476706ebca9e125e51334fb94670560",
     "semantic_hash": ""
   },
   "module/apps/settings/schema.mjs": {
-    "mtime": 1796576400.280572,
-    "seen": 1796642982.9100246,
-    "ast_hash": "2ad27e50d401d363f40bb4f4beb9bbb2",
+    "mtime": 1796643589.9259226,
+    "seen": 1796643746.826553,
+    "ast_hash": "f3f7e05e199f8fef18c18794f77daa86",
     "semantic_hash": ""
   },
   "module/apps/system-settings.mjs": {
@@ -3690,9 +3690,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796576548.3363564,
-    "seen": 1796642982.910531,
-    "ast_hash": "96d7fbf599e07c0597abd83ea0df7d64",
+    "mtime": 1796643737.6112196,
+    "seen": 1796643746.8270667,
+    "ast_hash": "3e643e74f3d260546b530c05149e6fee",
     "semantic_hash": ""
   },
   "assets/icons/gi/CREDITS.md": {
@@ -12177,6 +12177,12 @@
     "mtime": 1794170950.9216092,
     "seen": 1796642982.912053,
     "ast_hash": "8f174e9745935ae7677234dcec5a28a6",
+    "semantic_hash": ""
+  },
+  "module/seed/world-sync.mjs": {
+    "mtime": 1796643528.0783172,
+    "seen": 1796643746.8268673,
+    "ast_hash": "2a5e00fc966966b7deb3de37203e3387",
     "semantic_hash": ""
   }
 }

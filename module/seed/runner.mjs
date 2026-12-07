@@ -189,6 +189,7 @@ class SeedMenu extends ApplicationV2 {
       <div class="dialog-buttons form-footer">
         <button type="button" data-act="add"><i class="fa-solid fa-plus"></i>Добавить недостающее</button>
         <button type="button" data-act="sync"><i class="fa-solid fa-rotate"></i>Синхронизировать…</button>
+        <button type="button" data-act="sync-actors" data-tooltip="Подтянуть обновления элиток, предметов, талантов и психосил на всех готовых персонажей мира (без сброса надетых вещей, патронов и опыта)"><i class="fa-solid fa-users-gear"></i>Обновить персонажей…</button>
         <button type="button" data-act="organize" data-tooltip="Верхний уровень каждого компендиума — книги: Корбук, Книга Трона, Liber Noctis, Книга Пустоты, Книга Аэльдари, Ответвления, Жабья Книга, DoomBC Machines"><i class="fa-solid fa-book-bookmark"></i>Разложить по книгам</button>
       </div></div>`;
   }
@@ -209,11 +210,57 @@ class SeedMenu extends ApplicationV2 {
       });
       if (ok) { await runSeeding({ force: true, sync: true }); this.render(); }
     });
+    this.element.querySelector('[data-act="sync-actors"]')?.addEventListener("click", async () => {
+      const ok = await foundry.applications.api.DialogV2.confirm({
+        window: { title: "Обновить готовых персонажей?" },
+        content: "<p>Все актёры мира и непривязанные токены на сценах получат актуальные статы и тексты элитных архетипов, предметов, талантов, черт и психосил из библиотек системы.</p><p>Надетое снаряжение, патроны, качество, опыт, раны и пользовательские предметы <b>сохранятся</b>.</p>"
+      });
+      if (!ok) return;
+      const { syncWorldActors } = await import("./world-sync.mjs");
+      await syncWorldActors({ reason: "manual" });
+    });
   }
+}
+
+/**
+ * Автоматическая синхронизация при обновлении версии системы (vX.Y.Z):
+ * обновляет встроенные компендиумы и подтягивает правки элиток/предметов
+ * на всех готовых персонажей мира (один раз на каждую новую версию).
+ */
+export async function runStartupSync() {
+  if (!game.user.isGM || (game.users.activeGM && game.users.activeGM !== game.user)) return;
+  const curVer = String(game.system?.version || "").trim();
+  const prevVer = String(game.settings.get(NS, "worldSyncVersion") || "").trim();
+  const autoOn = game.settings.get(NS, "autoSyncOnUpgrade") !== false;
+
+  if (autoOn && curVer && prevVer !== curVer) {
+    try {
+      await runSeeding({ force: true, sync: true, quiet: true });
+      const { syncWorldActors } = await import("./world-sync.mjs");
+      await syncWorldActors({
+        reason: "upgrade",
+        fromVersion: prevVer,
+        toVersion: curVer
+      });
+      await game.settings.set(NS, "worldSyncVersion", curVer);
+    } catch (e) {
+      console.error("Warhammer DBC | Автообновление мира при смене версии:", e);
+      ui.notifications?.error("Warhammer DBC: ошибка автообновления персонажей (см. консоль F12).");
+    }
+    return;
+  }
+
+  await runSeeding();
 }
 
 Hooks.once("init", () => {
   game.settings.register(NS, "seedSignatures", { scope: "world", config: false, type: Object, default: {} });
+  game.settings.register(NS, "worldSyncVersion", { scope: "world", config: false, type: String, default: "" });
+  game.settings.register(NS, "autoSyncOnUpgrade", {
+    name: "Автообновление персонажей при апдейте системы",
+    hint: "При обновлении версии Warhammer DBC автоматически обновлять компендиумы и подтягивать правки элиток, предметов, талантов и психосил на готовых персонажей (сохраняя надетое, патроны, качество, опыт и свои предметы).",
+    scope: "world", config: false, type: Boolean, default: true
+  });
   game.settings.registerMenu(NS, "seedMenu", {
     name: "Библиотеки компендиумов",
     label: "Открыть",
@@ -222,16 +269,18 @@ Hooks.once("init", () => {
   });
 });
 
-// Автозаливка: только активный ГМ, после отрисовки интерфейса.
+// Автозаливка и автообновление мира при апдейте системы: только активный ГМ, после отрисовки интерфейса.
 Hooks.once("ready", () => {
   game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, {
     seed: runSeeding,
     seederIds,
     organizeLibraries: (o) => import("./organize.mjs").then(m => m.organizeLibraries(o)),
+    syncWorldActors: (o) => import("./world-sync.mjs").then(m => m.syncWorldActors(o)),
+    syncActor: (actor, o) => import("./world-sync.mjs").then(m => m.syncActorFromLibraries(actor, o)),
     registerDerivedActorProvider,
     DERIVED_ACTOR_PROVIDERS
   });
   if (!game.user.isGM || (game.users.activeGM && game.users.activeGM !== game.user)) return;
-  setTimeout(() => runSeeding(), 1500);
+  setTimeout(() => runStartupSync(), 1500);
   import("./organize.mjs").then(m => m.ensurePackFolders()).catch(e => console.warn("Warhammer DBC | Папки компендиумов:", e));
 });

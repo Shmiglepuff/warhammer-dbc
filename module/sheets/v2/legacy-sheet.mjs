@@ -18,6 +18,7 @@
 
 import { syncTerminalCasing } from "../../ui/cogitator-terminal.mjs";
 import { ensureItemPartTemplate, ensureActorTabTemplate } from "../../helpers/template-loader.mjs";
+import { esc } from "../../helpers/html.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
@@ -107,8 +108,32 @@ export function LegacySheetMixin(Base) {
     static DEFAULT_OPTIONS = {
       form: { submitOnChange: true, closeOnSubmit: false },
       window: { resizable: true },
-      classes: ["warhammer-dbc", "wh-cog"]
+      classes: ["warhammer-dbc", "wh-cog"],
+      actions: {
+        syncFromLibraries: async function () {
+          if (this.document?.documentName !== "Actor") return;
+          const ok = await foundry.applications.api.DialogV2.confirm({
+            window: { title: `Обновить «${esc(this.document.name)}»?` },
+            content: "<p>Статы и тексты стандартных предметов, талантов, черт, психосил и элитных архетипов будут обновлены из актуальных библиотек системы.</p><p>Надетое снаряжение, патроны, качество, опыт, раны и пользовательские предметы <b>сохранятся</b>.</p>"
+          });
+          if (!ok) return;
+          const { syncActorFromLibraries } = await import("../../seed/world-sync.mjs");
+          await syncActorFromLibraries(this.document, { notify: true });
+        }
+      }
     };
+
+    _getHeaderControls() {
+      const controls = super._getHeaderControls ? [...super._getHeaderControls()] : [];
+      if (this.document?.documentName === "Actor" && this.isEditable) {
+        controls.push({
+          icon: "fa-solid fa-rotate",
+          label: "Обновить из библиотек",
+          action: "syncFromLibraries"
+        });
+      }
+      return controls;
+    }
 
     /** Одна часть — шаблон из defaultOptions; прокрутку сохраняет V2. */
     static get PARTS() {

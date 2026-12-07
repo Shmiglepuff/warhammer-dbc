@@ -453,6 +453,28 @@ export class WarhammerSettingsApp extends ApplicationV2 {
       }
     });
 
+    el.querySelector('[data-act="sync-world-actors"]')?.addEventListener("click", async () => {
+      if (!game.user?.isGM || this._seedBusy) return;
+      const ok = await foundry.applications.api.DialogV2.confirm({
+        window: { title: "Обновить готовых персонажей?" },
+        content: "<p>Все актёры мира и непривязанные токены на сценах получат актуальные статы и тексты элитных архетипов, предметов, талантов, черт и психосил из библиотек системы.</p><p>Надетое снаряжение, патроны, качество, опыт, раны и пользовательские предметы <b>сохранятся</b>.</p>"
+      });
+      if (!ok) return;
+      this._seedBusy = true;
+      this.render();
+      try {
+        const { syncWorldActors } = await import("../../seed/world-sync.mjs");
+        const rep = await syncWorldActors({ reason: "manual" });
+        const touched = (rep?.actorsUpdated || 0) + (rep?.tokensUpdated || 0);
+        this._lastSavedText = touched
+          ? `Обновлено актёров: ${rep.actorsUpdated}${rep.tokensUpdated ? `, токенов: ${rep.tokensUpdated}` : ""} (${nowTimeStr()})`
+          : `Все персонажи уже актуальны (${nowTimeStr()})`;
+      } finally {
+        this._seedBusy = false;
+        this.render();
+      }
+    });
+
     // ── Перезагрузка мира (только при смене bootstrap-модулей) ──
     el.querySelector('[data-act="reload-world"]')?.addEventListener("click", () => {
       foundry.utils.debouncedReload?.() ?? window.location.reload();

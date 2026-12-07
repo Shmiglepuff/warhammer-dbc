@@ -385,6 +385,9 @@ function renderWorldSection(values, { isGM, seeders = [], seedBusy = false }) {
         <button type="button" class="whs-action-btn" data-act="seed-organize" ${seedBusy ? "disabled" : ""}>
           <i class="fa-solid fa-book-bookmark" aria-hidden="true"></i> Разложить по книгам
         </button>
+        <button type="button" class="whs-action-btn" data-act="sync-world-actors" ${seedBusy ? "disabled" : ""} title="Подтянуть обновления элиток, предметов, талантов и психосил на всех готовых персонажей и токены (сохраняя надетое, патроны, качество и опыт)">
+          <i class="fa-solid fa-users-gear" aria-hidden="true"></i> Обновить персонажей…
+        </button>
         <button type="button" class="whs-action-btn is-danger" data-act="seed-sync" ${seedBusy ? "disabled" : ""}>
           <i class="fa-solid fa-rotate" aria-hidden="true"></i> Синхронизировать…
         </button>
