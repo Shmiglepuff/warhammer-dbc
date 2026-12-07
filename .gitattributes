@@ -1,0 +1,2 @@
+# Preserve exact bytes & LF in LevelDB compendium files (CURRENT, MANIFEST-*, *.ldb, *.log)
+packs/** binary

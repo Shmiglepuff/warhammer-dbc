@@ -16,7 +16,7 @@ export const BOOK_ROOT_STRIP_BY_NAME = new Map([
   [BOOKS.toad,                /^Жабья Книга/i],
   [BOOKS.throne,              /^Книга Трона$/i],
   [BOOKS.void,                /^Книга Пустоты$/i],
-  [BOOKS.aeldari,             /^Книга Аэльдари$/i],
+  [BOOKS.aeldari,             /^(?:Книга Аэльдари|АЭЛЬДАРИ)$/i],
   [BOOKS["aeldari-branches"], /^Книга Аэльдари:\s*Ответвления$/i],
   [BOOKS.machines,            /^DoomBC Machines$/i]
 ]);
@@ -163,10 +163,12 @@ export function _normalizeWantPath(pathVal) {
 export function _matchesWantPath(pack, doc, wantPath) {
   const want = _normalizeWantPath(wantPath);
   const chain = _folderChainNames(pack, doc.folder);
-  const sameSegs = (a, b) => {
+  const packDepth = Number.isFinite(Number(pack?.maxFolderDepth)) && Number(pack.maxFolderDepth) > 0
+    ? Number(pack.maxFolderDepth)
+    : Math.max(1, ((globalThis.CONST?.FOLDER_MAX_DEPTH ?? 4) - 1));
+  const sameSegs = (a, b, maxSegs) => {
     if (a.length === b.length && a.every((v, i) => v === b[i])) return true;
-    // organize.mjs склеивает хвост через " · " при глубине > MAX_DEPTH - 1 (3 уровня под книгой).
-    const maxSegs = (globalThis.CONST?.FOLDER_MAX_DEPTH ?? 4) - 1;
+    // organize.mjs склеивает хвост через " · " при глубине > packMaxDepth - 1 (2 уровня под книгой).
     if (b.length > maxSegs && a.length === maxSegs) {
       const collapsed = [...b.slice(0, maxSegs - 1), b.slice(maxSegs - 1).join(" · ")];
       return collapsed.every((v, i) => v === a[i]);
@@ -175,12 +177,13 @@ export function _matchesWantPath(pack, doc, wantPath) {
   };
   if (chain.length && BOOK_FOLDER_NAMES.has(chain[0])) {
     const stripped = chain.slice(1);
-    if (sameSegs(stripped, want)) return true;
+    const maxUnderBook = Math.max(1, packDepth - 1);
+    if (sameSegs(stripped, want, maxUnderBook)) return true;
     const stripRe = BOOK_ROOT_STRIP_BY_NAME.get(chain[0]);
-    if (want.length && stripRe?.test(want[0]) && sameSegs(stripped, want.slice(1))) return true;
+    if (want.length && stripRe?.test(want[0]) && sameSegs(stripped, want.slice(1), maxUnderBook)) return true;
     return false;
   }
-  return sameSegs(chain, want);
+  return sameSegs(chain, want, packDepth);
 }
 
 /** Надёжная разблокировка пака (избегаем гонки настроек блокировки). */
@@ -217,10 +220,16 @@ export async function _applyRenames(pack) {
   return ren.length;
 }
 
-/** Идемпотентное создание вложенной иерархии папок по пути pathArr. */
+/** Идемпотентное создание вложенной иерархии папок по пути pathArr (с учётом pack.maxFolderDepth = 3). */
 export async function _ensureWeaponFolder(pack, pathArr, cache) {
-  const segs = _normalizeWantPath(pathArr);
+  let segs = _normalizeWantPath(pathArr);
   if (!segs.length) return null;
+  const maxDepth = Number.isFinite(Number(pack?.maxFolderDepth)) && Number(pack.maxFolderDepth) > 0
+    ? Number(pack.maxFolderDepth)
+    : Math.max(1, ((globalThis.CONST?.FOLDER_MAX_DEPTH ?? 4) - 1));
+  if (segs.length > maxDepth) {
+    segs = [...segs.slice(0, maxDepth - 1), segs.slice(maxDepth - 1).join(" · ")];
+  }
   let parentId = null;
   let key = "";
   for (const name of segs) {

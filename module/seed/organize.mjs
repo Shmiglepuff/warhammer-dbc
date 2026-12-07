@@ -9,7 +9,14 @@
 //  Идемпотентно: запись, уже лежащая в папке своей книги, не трогается.
 // ════════════════════════════════════════════════════════════════════════════
 const NS = "warhammer-dbc";
-const MAX_DEPTH = (typeof globalThis.CONST !== "undefined" ? globalThis.CONST?.FOLDER_MAX_DEPTH : undefined) ?? 4;
+/** Максимальная глубина папок в компендиуме Foundry: CONST.FOLDER_MAX_DEPTH - 1 (в v13/v14 = 3). */
+function packMaxDepth(pack) {
+  if (Number.isFinite(Number(pack?.maxFolderDepth)) && Number(pack.maxFolderDepth) > 0) {
+    return Number(pack.maxFolderDepth);
+  }
+  const worldMax = (typeof globalThis.CONST !== "undefined" ? globalThis.CONST?.FOLDER_MAX_DEPTH : undefined) ?? 4;
+  return Math.max(1, worldMax - 1);
+}
 
 export const BOOKS = {
   core:               "Корбук DoomBC",
@@ -53,7 +60,7 @@ const BOOK_ROOTS = {
   toad:               /^Жабья Книга/i,
   throne:             /^Книга Трона$/i,
   void:               /^Книга Пустоты$/i,
-  aeldari:            /^Книга Аэльдари$/i,
+  aeldari:            /^(?:Книга Аэльдари|АЭЛЬДАРИ)$/i,
   "aeldari-branches": /^Книга Аэльдари:\s*Ответвления$/i,
   "aeldari-tech":     /^Книга Аэльдари:\s*Техника$/i,
   machines:           /^DoomBC Machines$/i
@@ -260,14 +267,16 @@ export async function organizePack(pack, sets) {
     return parent;
   };
 
+  const maxDepth = packMaxDepth(pack);
   const updates = [];
   for (const e of entries) {
     const bookName = BOOKS[e.book];
-    if (e.names[0] === bookName) continue; // уже на месте
+    const hasRedundantBookRoot = e.names.length > 1 && BOOK_ROOTS[e.book]?.test(e.names[1]);
+    if (e.names[0] === bookName && e.names.length <= maxDepth && !hasRedundantBookRoot) continue; // уже на месте и в пределах глубины Foundry
     let segs = [...e.names];
-    if (segs.length && (BOOK_ROOTS[e.book]?.test(segs[0]) || BOOK_NAMES.has(segs[0]))) segs.shift();
-    // Глубина Foundry ограничена: книга + не больше MAX_DEPTH−1 уровней, хвост склеивается.
-    if (segs.length > MAX_DEPTH - 1) segs = [...segs.slice(0, MAX_DEPTH - 2), segs.slice(MAX_DEPTH - 2).join(" · ")];
+    while (segs.length && (BOOK_ROOTS[e.book]?.test(segs[0]) || BOOK_NAMES.has(segs[0]))) segs.shift();
+    // Глубина компендиума Foundry ограничена pack.maxFolderDepth (= 3): книга + не больше maxDepth−1 уровней, хвост склеивается.
+    if (segs.length > maxDepth - 1) segs = [...segs.slice(0, maxDepth - 2), segs.slice(maxDepth - 2).join(" · ")];
     const target = await ensurePath(e.book, segs);
     if (target !== (e.d.folder?.id ?? null)) updates.push({ _id: e.d.id, folder: target });
   }
