@@ -187,6 +187,21 @@ export async function startOfTurn(actor) {
   const lines = [], rolls = [];
   if (c.unconscious) lines.push(`😵 Без сознания — Ход пропускается (Беспомощен).`);
   else if (c.stunned) lines.push(`💫 Оглушён — не может совершать Действия и Реакции в этот Ход.`);
+  else if (c.stupor) lines.push(`😶 Ступор — не может совершать Действия и Реакции до выхода из ступора.`);
+  if (c.helpless && !c.unconscious) lines.push(`⛓️ Беспомощен — рукопашные атаки и выстрелы в упор попадают автоматически (×2 урона).`);
+  // Поддерживаемые психосилы: напоминание о требуемых действиях поддержания
+  if (!c.unconscious) {
+    const sustainedPsy = [...(actor.items || [])].filter(it => it.type === "psychicPower" && it.system?.isSustained);
+    if (sustainedPsy.length) {
+      const actLabels = { half: "Полудействие", full: "Полное действие", reaction: "Реакция", free: "Свободное" };
+      const list = sustainedPsy.map(p => {
+        const sa = p.system?.sustainAction || "free";
+        const tag = sa !== "free" ? ` (${actLabels[sa] || sa})` : "";
+        return `${esc(p.name.split("/")[0].trim())}${tag}`;
+      });
+      lines.push(`✨ Поддерживаемые психосилы: <b>${list.join(", ")}</b>.`);
+    }
+  }
   // Затянуть Кровотечение тестом T+0 (Орган Ларрамана, Йигори, Нага, Сслит).
   if (c.bleeding && !c.unconscious && physiology(actor).bleedStop) {
     const t = await quickTest(actor, "t"); rolls.push(t.roll);

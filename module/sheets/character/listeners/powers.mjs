@@ -8,6 +8,7 @@ import { _resolveSoulBurn } from "../../../hooks.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES } from "../../../constants/disciplines.mjs";
 import { openLibraryBrowser } from "../../../apps/library-browser.mjs";
 import { esc } from "../../../helpers/html.mjs";
+import { buildPsySustainUpdate } from "../shared.mjs";
 
 export function bindPowers(html) {
   // ── Силы навигатора (вкладка НАВ) ──────────────────────────────────────
@@ -125,8 +126,8 @@ export function bindPowers(html) {
   });
   html.find(".psy-sustain-cb").change(async ev => {
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
-    // Ручное включение — обычное (платное) поддержание; бесплатный Цикл ставит манифестация.
-    if (item) await item.update({ "system.isSustained": ev.currentTarget.checked, "system.cycleFree": false });
+    // Ручное включение — обычное (платное) поддержание с фиксацией manifestedEPR/bPR/DoS; бесплатный Цикл ставит манифестация.
+    if (item) await item.update(buildPsySustainUpdate(this.actor, item, ev.currentTarget.checked));
   });
   html.find(".psy-manifest-btn").click(ev => {
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);

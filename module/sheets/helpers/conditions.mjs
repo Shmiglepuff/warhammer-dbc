@@ -20,13 +20,16 @@ export const CONDITIONS_DEF = {
   pinned:         { label: "Подавление",      icon: "📌", hasLevel: false, levelField: null,                 css: "cond-pinned"         },
   crippling:      { label: "Калечение",       icon: "🦯", hasLevel: false, levelField: null,                 css: "cond-crippling"      },
   addicted:       { label: "Зависимость",     icon: "💊", hasLevel: false, levelField: null,                 css: "cond-addicted"       },
-  frenzied:       { label: "Ярость",          icon: "🔥", hasLevel: false, levelField: null,                 css: "cond-frenzied"       }
+  frenzied:       { label: "Ярость",          icon: "🔥", hasLevel: false, levelField: null,                 css: "cond-frenzied"       },
+  helpless:       { label: "Беспомощен",      icon: "⛓️", hasLevel: false, levelField: null,                 css: "cond-helpless",  color: "#ff8a8a" },
+  stupor:         { label: "Ступор",          icon: "😶", hasLevel: false, levelField: null,                 css: "cond-stupor",    color: "#c9a8ff" },
+  nullField:      { label: "Нуль-поле",       icon: "🚫", hasLevel: false, levelField: null,                 css: "cond-nullfield", color: "#8fd0ff" }
 };
 
 // Прикрепляем SVG-глиф и цвет к каждому состоянию (замена эмодзи).
 for (const [key, def] of Object.entries(CONDITIONS_DEF)) {
   def.svg   = condIconHTML(key);
-  def.color = CONDITION_ICONS[key]?.color || "#8fe8b0";
+  def.color = CONDITION_ICONS[key]?.color || def.color || "#8fe8b0";
 }
 
 /** Собрать массив активных состояний персонажа для отображения в шапке и вкладке Тело. */

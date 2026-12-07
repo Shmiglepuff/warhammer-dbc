@@ -1,6 +1,8 @@
 // module/sheets/character/psy.mjs — методы листа персонажа (рефакторинг 2026-10-26)
 import { buildPropertyChatBlock, buildTargetEffectButtons, resolveWeaponPropsList, aggregateAuto, applyDamageDiceMods } from "../../combat/weapon-properties.mjs";
 import { psyExpr, psyValue, resolvePsyProps } from "../../combat/psy-formula.mjs";
+import { evaluatePsyEffects, buildPsySummaryChips, resolvePsyDurationRounds, buildPsyActionButtonsHtml } from "../../combat/psy-effects.mjs";
+import { readVeil, writeVeil } from "../../apps/veil.mjs";
 import { talentPsyFx } from "../../constants/talent-mechanics.mjs";
 import { getCriticalEffect } from "../../../critical-tables.mjs";
 import { HIT_LOCATIONS } from "../../constants/combat.mjs";
@@ -192,7 +194,7 @@ export class PsyMixin {
           <label>Профиль</label>
           <select id="psy-profile" class="pm-input pm-wide">
             <option value="-1">Основной</option>
-            ${profiles.map((p, i) => `<option value="${i}">${p.label || ("Профиль " + (i + 1))}</option>`).join("")}
+            ${profiles.map((p, i) => `<option value="${i}">${esc(p.label || ("Профиль " + (i + 1)))}${p.damage ? ` (${esc(p.damage)})` : ""}</option>`).join("")}
           </select>
         </div>` : `<input type="hidden" id="psy-profile" value="-1"/>`}
         ${variants.length ? `
@@ -200,7 +202,7 @@ export class PsyMixin {
           <label>Вариация</label>
           <select id="psy-variant" class="pm-input pm-wide">
             <option value="-1">— нет —</option>
-            ${variants.map((v, i) => `<option value="${i}">${v.label || ("Вариация " + (i + 1))}${v.testMod ? ` (${v.testMod >= 0 ? "+" : ""}${v.testMod})` : ""}</option>`).join("")}
+            ${variants.map((v, i) => `<option value="${i}">${esc(v.label || ("Вариация " + (i + 1)))}${v.testMod ? ` (${v.testMod >= 0 ? "+" : ""}${v.testMod})` : ""}</option>`).join("")}
           </select>
         </div>` : `<input type="hidden" id="psy-variant" value="-1"/>`}
 
@@ -399,10 +401,33 @@ export class PsyMixin {
       phenMod += 20;
       nullPushedNote = `Нуль-поле (Порог ${nullStrength}) продавлено в Усиленном режиме: расчётный эPR <b>${origEPR} → ${ePR}</b>, <b>+20</b> к Феноменам (не забудьте штраф ауры на психотест).`;
     }
-    // Пока псайкер поддерживает хотя бы одну психосилу: +10 на все Феномены (стр. 289).
-    const sustainPhen = this.actor.items.some(i =>
-      i.type === "psychicPower" && i.system.isSustained) ? 10 : 0;
+    // Пока псайкер поддерживает хотя бы одну психосилу: +10 на все Феномены (стр. 289)
+    // + эффекты phenomenaMod поддерживаемых психосил (напр. Укрепить Вуаль) и ActiveEffect.
+    const basePR = Number(psy.rating) || 0;
+    const curPR  = Number(psy.currentRating) || 0;
+    const sustainedPowers = this.actor.items.filter(i => i.type === "psychicPower" && i.system.isSustained);
+    const sustainPhen = sustainedPowers.length ? 10 : 0;
     phenMod += sustainPhen;
+    let sustainedPsyPhenMod = 0;
+    for (const sp of sustainedPowers) {
+      const spEv = evaluatePsyEffects(sp, {
+        pr: Number(sp.system.manifestedEPR) || curPR || basePR,
+        basePR,
+        currentPR: curPR,
+        deg: Number(sp.system.manifestedDoS) || 1,
+        actor: this.actor
+      });
+      if (spEv.phenomenaMod) sustainedPsyPhenMod += spEv.phenomenaMod;
+    }
+    for (const ef of (this.actor.effects || [])) {
+      if (!ef || ef.disabled || ef.isSuppressed) continue;
+      const pe = ef.flags?.["warhammer-dbc"]?.psyEffect;
+      if (pe?.phenomenaMod) sustainedPsyPhenMod += Number(pe.phenomenaMod) || 0;
+    }
+    if (sustainedPsyPhenMod) {
+      phenMod += sustainedPsyPhenMod;
+      tpfx.notes.push(`Психосилы: ${sustainedPsyPhenMod >= 0 ? "+" : ""}${sustainedPsyPhenMod} к Феноменам`);
+    }
     // Liber Noctis: заряд Теней Колдуна Нострамо (+5 к манифестации / −10 к Феноменам) — на эту силу.
     const shadowCh = await import("../../nightlords/elite-consoles.mjs").then(m => m.takeShadowCharge(this.actor)).catch(() => ({ test: 0, phen: 0, note: "" }));
     phenMod += shadowCh.phen;
@@ -476,7 +501,11 @@ export class PsyMixin {
     const atk = profile ? {
       damage:    profile.damage, damageType: profile.damageType || "energy",
       pen:       Number(profile.penetration) || 0,
-      props:     _parsePsyPropsText(profile.propsText),
+      penF:      profile.penFormula || "",
+      sub:       profile.damageSubtype || "",
+      props:     (Array.isArray(profile.weaponProps) && profile.weaponProps.length)
+        ? profile.weaponProps
+        : _parsePsyPropsText(profile.propsText),
       charStat:  profile.charDamageStat || "",
       charForm:  profile.charDamageFormula || "",
       label:     profile.label || "профиль"
@@ -663,15 +692,17 @@ export class PsyMixin {
       Object.assign(actorUpdates, _computeWoundDamage(this.actor.system, PATH.woundCost));
     }
 
-    // ── Авто-урон (для атакующих сил при успехе) ──────────────────────────────
+    // ── Авто-урон (для атакующих сил и любых сил с заполненным уроном при успехе) ──
     // Формулы книги (2×PR, ½PR (окр.▲), PRd10, Cor.b, Успехи) считаются от эPR
     // урона: Pen, рейтинги свойств (Blast (PR)) и сама формула урона.
     const shootType  = sys.shootSubtype || "";
-    const isDamaging = ["attack", "psychicShoot", "psychicBlade"].includes(sys.powerType) || !!shootType;
-    const fCtx       = { pr: damagePR, deg, actor: this.actor };
+    const isDamaging = Boolean(atk.damage) || ["attack", "psychicShoot", "psychicBlade"].includes(sys.powerType) || !!shootType;
+    const fCtx       = { pr: damagePR, basePR, currentPR: curPR, deg: success ? deg : 0, dof: success ? 0 : deg, actor: this.actor };
     if (atk.penF) atk.pen = psyValue(atk.penF, fCtx) ?? atk.pen;
     const atkProps   = resolveWeaponPropsList(resolvePsyProps(atk.props, fCtx));   // свойства атаки (профиля)
     const wpAuto     = aggregateAuto(atkProps);
+    const attackerTokenUuid = (this.actor.token ?? this.actor.getActiveTokens?.()[0]?.document)?.uuid || "";
+    const targetDocs = [...(game.user?.targets ?? [])].map(t => t.document).filter(Boolean);
     let damageSection = "";
     if (success && isDamaging && atk.damage) {
       const dmgBase = psyExpr(atk.damage, fCtx);
@@ -716,27 +747,36 @@ export class PsyMixin {
           }
           hitLines.push(`
             <div class="roll-damage-hit">
-              <span>${hits > 1 ? `Попадание #${h + 1}` : "Урон"} (${dtLabel}${atk.sub ? `(${atk.sub})` : ""}, Проб. ${pen}): <b>${dmgRoll.total}</b></span>
+              <span>${hits > 1 ? `Попадание #${h + 1}` : "Урон"} (${esc(dtLabel)}${atk.sub ? `(${esc(atk.sub)})` : ""}, Проб. ${pen}): <b>${dmgRoll.total}</b></span>
               <button class="wh-apply-dmg-btn" type="button"
                 data-damage="${dmgRoll.total}" data-penetration="${pen}"
-                data-damage-type="${atk.damageType}" data-subtype="${atk.sub || ""}" data-hit-location="${loc}"
+                data-damage-type="${esc(atk.damageType)}" data-subtype="${esc(atk.sub || "")}" data-hit-location="${esc(loc)}"
                 data-weapon-name="${esc(item.name)}" data-attacker="${esc(this.actor.name)}"
+                data-attacker-token="${esc(attackerTokenUuid)}"
                 data-felling="${wpAuto.fellingRating}" data-primitive="${wpAuto.primitive ? 1 : 0}"
                 data-ignore-shield="${wpAuto.ignoreShield ? 1 : 0}" data-ignore-hand-shield="${wpAuto.ignoreHandShield ? 1 : 0}"
                 data-warp-soak="${wpAuto.warpSoak ? 1 : 0}" data-lance="${wpAuto.lance ? 1 : 0}"
-                data-sanctified="${wpAuto.sanctified ? 1 : 0}" data-extreme="${extreme ? 1 : 0}"
+                data-power-field="${wpAuto.powerField ? 1 : 0}" data-melta="${wpAuto.melta || wpAuto.meltaShort ? 1 : 0}"
+                data-sanctified="${wpAuto.sanctified ? 1 : 0}" data-force="${wpAuto.forcePR ? 1 : 0}"
+                data-extreme="${extreme ? 1 : 0}"
                 data-devastating="${wpAuto.devastatingRating || 0}" data-horde-hits="${hordeHits}"
+                data-change-rating="${wpAuto.changeRating || 0}" data-bane-rating="${wpAuto.baneRating || 0}"
+                data-distortion="${wpAuto.distortionRating > 0 ? 1 : 0}"
                 data-blast="${areaHit ? 1 : 0}">
-                ${dmgRoll.total} → ${loc}
+                ${dmgRoll.total} → ${esc(loc)}
               </button>
               ${exLine}
             </div>`);
         }
+        const applyAllBtn = hits > 1
+          ? `<button class="wh-apply-all-btn" type="button" data-tooltip="Применить все попадания к цели">Применить всё (${hits})</button>`
+          : "";
         damageSection = `
-          <div class="roll-damage-section">
-            ${hitsNote ? `<div class="roll-threshold" style="font-size:0.82em;">${hitsNote}${profile ? ` Профиль «${atk.label}».` : ""}${hits > 1 ? " Вторичные цели (в 2м) — попадания в Торс." : ""}</div>` : (profile ? `<div class="roll-threshold" style="font-size:0.82em;">Профиль «${atk.label}».</div>` : "")}
-            ${!areaHit ? `<div class="roll-threshold" style="font-size:0.82em;">Место попадания: <b>${baseLoc}</b> (реверс ${locRoll}). Психострельба попадает автоматически и не бывает Избирательной (стр. 290).</div>` : ""}
+          <div class="roll-damage-section roll-apply-dmg-section">
+            ${hitsNote ? `<div class="roll-threshold" style="font-size:0.82em;">${hitsNote}${profile ? ` Профиль «${esc(atk.label)}».` : ""}${hits > 1 ? " Вторичные цели (в 2м) — попадания в Торс." : ""}</div>` : (profile ? `<div class="roll-threshold" style="font-size:0.82em;">Профиль «${esc(atk.label)}».</div>` : "")}
+            ${!areaHit ? `<div class="roll-threshold" style="font-size:0.82em;">Место попадания: <b>${esc(baseLoc)}</b> (реверс ${locRoll}). Психострельба попадает автоматически и не бывает Избирательной (стр. 290).</div>` : ""}
             ${hitLines.join("")}
+            ${applyAllBtn}
           </div>`;
       } catch(e) {
         ui.notifications.warn(`Не удалось бросить урон психосилы: ${atk.damage}`);
@@ -746,20 +786,38 @@ export class PsyMixin {
 
     // ── Урон в характеристику (если задан) ─────────────────────────────────────
     let charDamageSection = "";
+    let charDamageRollTotal = null;
     if (success && atk.charStat && atk.charForm) {
       try {
         const cdRoll = await new Roll(psyExpr(atk.charForm, fCtx) ?? "0").evaluate();
         allRolls.push(cdRoll);
+        charDamageRollTotal = cdRoll.total;
         const cdAbbr = CHARACTERISTICS[atk.charStat]?.abbr || atk.charStat.toUpperCase();
         charDamageSection = `
           <div class="roll-damage-section">
-            <div class="roll-damage-label">Урон в характеристику <b>${cdAbbr}</b>: <b>${cdRoll.total}</b></div>
+            <div class="roll-damage-label">Урон в характеристику <b>${esc(cdAbbr)}</b>: <b>${cdRoll.total}</b></div>
             <div class="roll-threshold" style="font-size:0.82em;">Примените к соответствующей характеристике цели (минуя Раны).</div>
           </div>`;
       } catch(e) {
         ui.notifications.warn(`Не удалось бросить урон в характеристику: ${atk.charForm}`);
       }
     }
+
+    // ── Оценка структурированных эффектов психосилы, сводные бейджи и 1-клик действия ─
+    const psyEval = evaluatePsyEffects(item, fCtx);
+    const durInfo = resolvePsyDurationRounds(sys.duration, fCtx);
+    const summaryChips = buildPsySummaryChips(psyEval, sys);
+    const psyChipsSection = summaryChips.length
+      ? `<div class="wh-psy-chips">${summaryChips.map(ch => `<span class="wh-psy-chip wh-psy-chip-${esc(ch.tone)}">${esc(ch.text)}</span>`).join("")}</div>`
+      : "";
+    const psyActionsSection = success
+      ? buildPsyActionButtonsHtml(item, psyEval, durInfo, {
+          casterActorUuid: this.actor.uuid || "",
+          charDamageStat: atk.charStat || psyEval.charDamageStat,
+          charDamageFormula: atk.charForm ? (psyExpr(atk.charForm, fCtx) || atk.charForm) : psyEval.charDamageFormula,
+          charDamageRolled: charDamageRollTotal
+        })
+      : "";
 
     // ── Свойства атаки психосилы: памятки + кнопки эффектов на цель ─────────────
     let attackPropsSection = "";
@@ -790,20 +848,39 @@ export class PsyMixin {
     }
 
     // ── Поддержание: успешная поддерживаемая сила встаёт на поддержание ──────
+    // Аэльдари Push (Книга Аэльдари): выдаёт Цикл (бPR) ДО оценки бесплатного поддержания!
     // Цикл (X) (стр. 290): при эPR ≥ X поддержание бесплатно (не снижает тPR),
     // не более ½I.b (▲) таких сил; Малые психосилы в этот лимит не входят.
+    const eldarPushCycle = (opts.eldar && opts.mode === "push") ? Math.max(1, basePR) : 0;
     let sustainLine = "";
-    if (success && sys.sustainable && !sys.isSustained) {
-      const minor = /Малые/i.test(sys.subtype || "");
-      const cyc = Number(sys.cycle) || 0;
-      const freeUsed = this.actor.items.filter(i => i.type === "psychicPower" && i.system.isSustained
-        && i.system.cycleFree && !/Малые/i.test(i.system.subtype || "")).length;
-      const freeMax = Math.ceil((this.actor.system.characteristics?.int?.bonus ?? 0) / 2);
-      const cycleFree = cyc > 0 && ePR >= cyc && (minor || freeUsed < freeMax);
-      await item.update({ "system.isSustained": true, "system.cycleFree": cycleFree });
-      sustainLine = `<div class="roll-threshold" style="font-size:0.85em;">${rollIcon("spark","#c98bff")}Поддерживается${cycleFree
-        ? ` <b>бесплатно</b> — Цикл (${cyc})${minor ? ", Малая" : `, ${freeUsed + 1}/${freeMax} по ½I.b`}`
-        : ` — тPR −${sys.sustainCost ?? 1}${cyc > 0 ? ` (Цикл ${cyc}: ${ePR < cyc ? `нужен эPR ${cyc}+` : `лимит ½I.b = ${freeMax} занят`})` : ""}`}. Снять — в листе или HUD.</div>`;
+    if (success && sys.sustainable) {
+      if (!sys.isSustained) {
+        const minor = /Малые/i.test(sys.subtype || "");
+        const baseCyc = Number(sys.cycle) || 0;
+        const cyc = eldarPushCycle > 0
+          ? (baseCyc > 0 ? Math.min(baseCyc, eldarPushCycle) : eldarPushCycle)
+          : baseCyc;
+        const freeUsed = this.actor.items.filter(i => i.type === "psychicPower" && i.system.isSustained
+          && i.system.cycleFree && !/Малые/i.test(i.system.subtype || "")).length;
+        const freeMax = Math.ceil((this.actor.system.characteristics?.int?.bonus ?? 0) / 2);
+        const cycleFree = cyc > 0 && ePR >= cyc && (minor || freeUsed < freeMax);
+        await item.update({
+          "system.isSustained": true,
+          "system.cycleFree": cycleFree,
+          "system.manifestedEPR": damagePR,
+          "system.manifestedBPR": basePR,
+          "system.manifestedDoS": deg
+        });
+        sustainLine = `<div class="roll-threshold" style="font-size:0.85em;">${rollIcon("spark","#c98bff")}Поддерживается${cycleFree
+          ? ` <b>бесплатно</b> — Цикл (${cyc}${eldarPushCycle && !baseCyc ? ", Древнее Мастерство" : ""})${minor ? ", Малая" : `, ${freeUsed + 1}/${freeMax} по ½I.b`}`
+          : ` — тPR −${sys.sustainCost ?? 1}${cyc > 0 ? ` (Цикл ${cyc}: ${ePR < cyc ? `нужен эPR ${cyc}+` : `лимит ½I.b = ${freeMax} занят`})` : ""}`}. Снять — в листе или HUD.</div>`;
+      } else {
+        await item.update({
+          "system.manifestedEPR": damagePR,
+          "system.manifestedBPR": basePR,
+          "system.manifestedDoS": deg
+        });
+      }
     }
 
     // ── Феномен / Прорыв ──────────────────────────────────────────────────────
@@ -869,7 +946,7 @@ export class PsyMixin {
         ? `<div class="psy-phen-text" style="font-style:italic;opacity:.85">Аномалия${e.anomalyForced ? " (эPR 15+ — остаётся всегда)" : " (если Феномен повторится на том же месте)"}: ${e.anomaly}</div>` : "";
       // Сохраняем Аномалию Феномена (Жабья Книга) в флаг Завесы текущей сцены, чтобы не терялась в чате.
       if (phen.toad && phen.anomaly && game.scenes?.current && game.user?.isGM) {
-        import("../../constants/veil.mjs").then(({ readVeil, writeVeil }) => {
+        try {
           const sc = game.scenes.current;
           const v = readVeil(sc);
           const list = Array.isArray(v.anomalies) ? v.anomalies : [];
@@ -878,7 +955,9 @@ export class PsyMixin {
           else list.unshift({ label: phen.label, text: phen.anomaly, forced: !!phen.anomalyForced, count: 1, time: Date.now() });
           v.anomalies = list.slice(0, 25);
           writeVeil(sc, v).catch(err => console.warn("warhammer-dbc | psy veil anomaly write:", err));
-        }).catch(err => console.warn("warhammer-dbc | psy veil anomaly import:", err));
+        } catch (err) {
+          console.warn("warhammer-dbc | psy veil anomaly:", err);
+        }
       }
       phenSection = `
         <div class="psy-phenomenon">
@@ -951,6 +1030,18 @@ export class PsyMixin {
     const rollMode = chatMode();
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+      flags: {
+        "warhammer-dbc": {
+          targets: targetDocs.map(t => t.uuid),
+          psyCast: {
+            itemId: item.id,
+            actorUuid: this.actor.uuid || "",
+            pr: damagePR,
+            basePR,
+            deg: success ? deg : 0
+          }
+        }
+      },
       content: `
         <div class="wh-roll-result">
           <div class="roll-header">${rollIcon("spark","#c98bff")}${esc(item.name)}</div>
@@ -961,18 +1052,19 @@ export class PsyMixin {
             mPR <b>${opts.mPR}</b>${prMod ? ` ${prMod >= 0 ? "+" : ""}${prMod} = <b>${mPR}</b>` : ""} → эPR <b>${ePR}</b>${pushBonus ? ` (Усиление +${pushBonus})` : ""}${PATH.ePR ? ` (Путь +${PATH.ePR})` : ""}
           </div>
           ${aspectsDiffer ? `<div class="roll-threshold" style="font-size:0.82em;">эPR по аспектам: тест <b>${ePR}</b>${isDamaging ? ` · урон <b>${damagePR}</b>` : ""} · дальность <b>${rangePR}</b></div>` : ""}
-          ${sys.range ? `<div class="roll-threshold" style="font-size:0.82em;">Дальность: ${String(sys.range).replace(/\bPR\b/gi, rangePR)}</div>` : ""}
+          ${sys.range ? `<div class="roll-threshold" style="font-size:0.82em;">Дальность: ${esc(String(sys.range).replace(/\bPR\b/gi, rangePR))}</div>` : ""}
           <div class="roll-threshold">
             ${charAbbr}: <b>${charVal}</b> ${splitOn ? `+ ${eprTest} (эPR → тест)` : `+ 5×${ePR}`}${opts.modifier ? ` ${opts.modifier >= 0 ? "+" : ""}${opts.modifier}` : ""}${pathTestMod ? ` ${pathTestMod >= 0 ? "+" : ""}${pathTestMod} (Путь)` : ""}${variantMod ? ` ${variantMod >= 0 ? "+" : ""}${variantMod} (Вариация)` : ""}${fatigueMod ? ` −10 (Усталость)` : ""}
             → Порог: <b>${threshold}</b>
           </div>
-          ${variant ? `<div class="roll-threshold" style="font-size:0.82em;">Вариация: <b>${variant.label || "—"}</b>${variant.note ? ` — ${variant.note}` : ""}</div>` : ""}
+          ${variant ? `<div class="roll-threshold" style="font-size:0.82em;">Вариация: <b>${esc(variant.label || "—")}</b>${variant.note ? ` — ${esc(variant.note)}` : ""}</div>` : ""}
           ${PATH.note ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Путь: ${PATH.note}</div>` : ""}
           ${tpfx.notes.length ? `<div class="roll-threshold" style="font-size:0.82em;">Таланты: ${tpfx.notes.join(" · ")}</div>` : ""}
           ${toadNotes.length ? `<div class="roll-threshold" style="font-size:0.82em;" data-tooltip="Опциональные правила «Жабьей Книги Псайкеров» (автор — Жаба)">Жаба: ${toadNotes.join(" · ")}</div>` : ""}
           ${runeNote ? `<div class="roll-threshold" style="font-size:0.82em;color:#ff8a7a;">${runeNote}</div>` : ""}
           ${loyalNotes.length ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-brass-3, #e6c983);">Книга Трона: ${loyalNotes.join(" · ")}</div>` : ""}
           ${focusNote}
+          ${psyChipsSection}
           <div class="roll-dice">Психотест: <b>${rv}</b></div>
           <div class="roll-outcome">
             ${success
@@ -982,6 +1074,7 @@ export class PsyMixin {
           ${success ? `<div class="roll-defense-btns" style="margin-top:4px;">
             <button type="button" class="wh-psy-interfere-btn" data-caster-deg="${deg}" data-threshold="${threshold}" data-power-name="${esc(item.name)}" data-tooltip="Жабья Книга: Реакция Вмешательство (выберите токен защитника) — снимает Успехи манифестации 1:1">⚔️ Вмешательство</button>
           </div>` : ""}
+          ${psyActionsSection}
           ${conversionLine}
           ${damageSection}
           ${charDamageSection}

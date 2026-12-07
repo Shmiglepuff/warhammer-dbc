@@ -2,10 +2,12 @@
 // Обработчики особых кнопок способностей и пси-реакций в карточках чата.
 
 import { rollPsyOpposed }          from "../combat/psy-opposed.mjs";
+import { dispatchPsyApply }        from "../combat/psy-effects.mjs";
+import { guardAndConsumeReactionOnClick } from "../automation/combat/reaction-tracker.mjs";
 import { evalTest, testOpts }      from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc }                     from "../helpers/html.mjs";
-import { defenderActor }           from "./dataset.mjs";
+import { defenderActor, storedTargets } from "./dataset.mjs";
 
 /** Привязывает обработчики Сус-ан Мембраны, Насмешки Над Жизнью и встречных пси-тестов. */
 export function bindChatAbilityHandlers(message, html) {
@@ -82,6 +84,8 @@ export function bindChatAbilityHandlers(message, html) {
       if (pr <= 0 && !hasStop) {
         return ui.notifications.warn(`${actor.name}: для Вмешательства нужен Пси-Рейтинг > 0 или талант «Stop Grumbling! / Не Бухти!».`);
       }
+      const reactGuard = await guardAndConsumeReactionOnClick(actor, "other");
+      if (!reactGuard.allowed) return;
       const statKey = (pr <= 0 && hasStop) ? "ws" : "wp";
       const base = Number(actor.system.characteristics?.[statKey]?.total) || 0;
       const thr = base + (statKey === "wp" ? pr * 5 : 0);
@@ -105,6 +109,75 @@ export function bindChatAbilityHandlers(message, html) {
         </div>`,
         rolls: [r], sound: CONFIG.sounds.dice
       }, chatMode()));
+    });
+  });
+
+  // 1-клик применение эффектов психосил (бафф/дебафф, лечение, щит, состояние, урон хар-ке, Страх, Завеса)
+  html.querySelectorAll("[data-psy-action]").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const el = ev.currentTarget;
+      const kind = el.dataset.psyAction || "";
+      const scope = el.dataset.psyScope || "self";
+      let payload = { kind };
+      if (el.dataset.psyPayload) {
+        try {
+          payload = { ...JSON.parse(el.dataset.psyPayload), kind };
+        } catch (err) {
+          console.warn("warhammer-dbc | Некорректный data-psy-payload:", err);
+          return;
+        }
+      }
+
+      if (kind === "veil") {
+        el.disabled = true;
+        try {
+          await dispatchPsyApply({ targetActorUuids: [], payload });
+        } finally {
+          el.disabled = false;
+        }
+        return;
+      }
+
+      const resolveTokensToActorUuids = (tokens) => [...new Set(
+        (tokens || [])
+          .map(t => (t?.actor ?? t?.document?.actor)?.uuid || "")
+          .filter(Boolean)
+      )];
+
+      let targetActorUuids = [];
+      if (scope === "self" && payload.casterActorUuid) {
+        targetActorUuids = [payload.casterActorUuid];
+      } else {
+        const targeted = [...(game.user?.targets ?? [])];
+        if (targeted.length) {
+          targetActorUuids = resolveTokensToActorUuids(targeted);
+        } else {
+          const controlled = [...(canvas.tokens?.controlled ?? [])];
+          if (controlled.length) {
+            targetActorUuids = resolveTokensToActorUuids(controlled);
+          } else {
+            const saved = storedTargets(message)
+              .map(u => (typeof fromUuidSync === "function" ? fromUuidSync(u) : null))
+              .filter(Boolean);
+            targetActorUuids = resolveTokensToActorUuids(saved);
+          }
+        }
+        if (!targetActorUuids.length && scope === "self" && payload.casterActorUuid) {
+          targetActorUuids = [payload.casterActorUuid];
+        }
+      }
+
+      if (!targetActorUuids.length && kind !== "fear") {
+        return ui.notifications.warn("⚠️ Отметьте цель (T) или выделите её токен на сцене!");
+      }
+
+      el.disabled = true;
+      try {
+        await dispatchPsyApply({ targetActorUuids, payload });
+      } finally {
+        el.disabled = false;
+      }
     });
   });
 }

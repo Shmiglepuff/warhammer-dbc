@@ -90,9 +90,9 @@ function currentScene() { return canvas?.scene ?? game.scenes?.current ?? null; 
 
 // Завеса резолвится через Нексус: если сцена входит в группу — источник группа
 // (общая Завеса), иначе — легаси-флаг самой сцены. См. constants/scene-nexus.mjs.
-function readVeil(scene) { return resolveVeilContainer(scene).read(); }
+export function readVeil(scene) { return resolveVeilContainer(scene).read(); }
 
-async function writeVeil(scene, veil) {
+export async function writeVeil(scene, veil) {
   if (!scene) { ui.notifications?.warn("Завеса: нет активной сцены."); return; }
   if (!game.user.isGM) return;
   await resolveVeilContainer(scene).write(veil);

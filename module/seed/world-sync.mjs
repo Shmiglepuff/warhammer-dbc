@@ -170,10 +170,11 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
   ]),
   psychicPower: Object.freeze([
     "cost", "prRequired", "testMod", "testChar", "action", "range", "powerType",
+    "extraTypes", "requirement", "duration", "targetMode", "maxTargets",
     "sustainable", "sustainCost", "sustainAction", "damage", "damageType",
     "penetration", "effect", "description", "discipline", "subtype",
     "penFormula", "opposed", "weaponProps", "damageSubtype", "shootSubtype",
-    "cycle", "cycleFree", "charDamageStat", "charDamageFormula",
+    "cycle", "charDamageStat", "charDamageFormula",
     "profiles", "variants", "book", "source"
   ]),
   techPower: Object.freeze([

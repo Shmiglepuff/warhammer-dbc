@@ -31,6 +31,9 @@
   display: grid; align-items: center; gap: 8px; min-height: 30px; padding: 2px 8px 2px 6px;
   grid-template-columns: 24px minmax(150px, 1.4fr) auto 64px minmax(0, 1.6fr) 26px 54px 110px;
 }
+.wh-cog .pgx-main.pgx-psy-main {
+  grid-template-columns: 24px minmax(140px, 1.35fr) auto 64px minmax(0, 1.45fr) 26px 52px auto;
+}
 .wh-cog .pgx-nav .pgx-main { grid-template-columns: 24px minmax(150px, 1.4fr) auto 64px minmax(0, 1.6fr) 26px 112px; }
 .wh-cog .pgx-tech .pgx-main { grid-template-columns: 24px minmax(150px, 1.3fr) auto 64px minmax(0, 1.4fr) 26px auto 54px 118px; }
 .wh-cog .pgx-glyph { width: 22px; height: 22px; display: grid; place-items: center; font-size: calc(11px + var(--wfz, 0px)); color: var(--rc); border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent); background: rgba(0, 0, 0, 0.45); }
@@ -69,8 +72,51 @@
 .wh-cog .pgx-row.is-open .pgx-body { display: block; }
 .wh-cog .pgx-body .tcx-ironreq { margin-bottom: 4px; }
 .wh-cog .pgx-proc { margin-left: 6px; color: var(--cog-amber); }
+
+/* Инлайн-инструменты строки психосилы (Редактировать / Чат / Манифест) */
+.wh-cog .pgx-tools { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
+.wh-cog .pgx-tools-compact { gap: 2px; }
+.wh-cog.wh-cog.wh-holo button.pgx-ico {
+  width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 2px;
+  border: 1px solid rgba(var(--cr-b8924a), 0.34); background: rgba(0, 0, 0, 0.38);
+  color: var(--cog-phos-dim); font-size: calc(10.5px + var(--wfz, 0px)); cursor: pointer;
+}
+.wh-cog.wh-cog.wh-holo button.pgx-ico:hover {
+  border-color: var(--rc, var(--cog-amber)); color: #ffffff;
+  background: color-mix(in srgb, var(--rc, var(--cog-amber)) 22%, rgba(0, 0, 0, 0.6));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--rc, var(--cog-amber)) 35%, transparent);
+}
+.wh-cog.wh-cog .pgx-tgl.is-cycle-free.on {
+  border-style: dashed; background: color-mix(in srgb, #6ee7a8 78%, var(--rc));
+}
+
+/* Компактные бейджи автоматизации психосилы на листе актёра и в чате */
+.wh-cog .pgx-badges {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  padding: 0 8px 4px 38px;
+}
+.wh-cog .pgx-badges.pgx-badges-inline { padding: 3px 0 0; }
+.wh-cog .pgx-badge,
+.pgx-chat-badges .pgx-badge {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 2px;
+  font: 600 calc(9.5px + var(--wfz, 0px))/1.25 var(--cog-font-data);
+  border: 1px solid rgba(var(--cr-5fd39a), 0.28); background: rgba(0, 0, 0, 0.42);
+  color: var(--c-dfe9ff); white-space: nowrap;
+}
+.wh-cog .pgx-badge.is-dmg,  .pgx-chat-badges .pgx-badge.is-dmg  { border-color: rgba(255, 138, 92, 0.48); color: #ffc2a3; background: rgba(140, 38, 18, 0.22); }
+.wh-cog .pgx-badge.is-def,  .pgx-chat-badges .pgx-badge.is-def  { border-color: rgba(116, 232, 255, 0.45); color: #b8f3ff; background: rgba(18, 76, 108, 0.24); }
+.wh-cog .pgx-badge.is-heal, .pgx-chat-badges .pgx-badge.is-heal { border-color: rgba(110, 231, 168, 0.48); color: #b7ffda; background: rgba(20, 96, 54, 0.24); }
+.wh-cog .pgx-badge.is-buff, .pgx-chat-badges .pgx-badge.is-buff { border-color: rgba(232, 202, 130, 0.45); color: #f6e2ae; background: rgba(112, 84, 24, 0.22); }
+.wh-cog .pgx-badge.is-ctrl, .pgx-chat-badges .pgx-badge.is-ctrl { border-color: rgba(255, 110, 140, 0.48); color: #ffc0ce; background: rgba(118, 20, 50, 0.24); }
+.wh-cog .pgx-badge.is-mod,  .pgx-chat-badges .pgx-badge.is-mod  { border-color: rgba(180, 140, 255, 0.45); color: #e2d1ff; background: rgba(68, 38, 118, 0.24); }
+.wh-cog .pgx-badge.is-warp, .pgx-chat-badges .pgx-badge.is-warp { border-color: rgba(192, 111, 255, 0.48); color: #e8c4ff; background: rgba(88, 24, 120, 0.24); }
+.wh-cog .pgx-badge.is-more { border-style: dashed; color: var(--cog-phos-dim); }
+.pgx-chat-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(182, 144, 73, 0.28); }
+
 @container (max-width: 860px) {
   .wh-cog .pgx-main, .wh-cog .pgx-nav .pgx-main { grid-template-columns: 24px minmax(120px, 1fr) auto 58px 26px 112px; }
+  .wh-cog .pgx-main.pgx-psy-main { grid-template-columns: 24px minmax(110px, 1fr) auto 58px 26px auto; }
   .wh-cog .pgx-tech .pgx-main { grid-template-columns: 24px minmax(120px, 1fr) auto 58px 26px 26px 112px; }
   .wh-cog .pgx-meta, .wh-cog .pgx-xp { display: none; }
 }

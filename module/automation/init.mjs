@@ -72,6 +72,19 @@ import {
   registerTalentPack
 } from "./rules/talent-pack.mjs";
 import { registerPowerArmourProviders } from "../combat/power-armour.mjs";
+import {
+  evaluatePsyEffects,
+  resolvePsyDurationRounds,
+  buildPsyActiveEffectData,
+  buildPsySummaryChips,
+  applyPsyEffectToActor,
+  dispatchPsyApply,
+  registerPsySocketHandler,
+  psySustainedTestModProvider,
+  psySustainedAttackCtxProvider,
+  psySustainedRollFxProvider,
+  registerPsyProviders
+} from "../combat/psy-effects.mjs";
 import * as eliteGearMod from "./rules/elite-gear.mjs";
 import {
   CORE_ELITE_ENGINES,
@@ -235,6 +248,15 @@ export function buildAutomationApi() {
     rollDenyTheWitch,
     requestFearTestCard,
     triggerFearAura: requestFearTestCard,
+    evaluatePsyEffects,
+    resolvePsyDurationRounds,
+    buildPsyActiveEffectData,
+    buildPsySummaryChips,
+    applyPsyEffectToActor,
+    dispatchPsyApply,
+    psySustainedTestModProvider,
+    psySustainedAttackCtxProvider,
+    psySustainedRollFxProvider,
     // Rules & Elite gear
     EXTRA_TALENT_MECH,
     hasDarkSightUniversal,
@@ -319,6 +341,8 @@ export async function initializeAutomation() {
     registerTalentPack(talentMechanicsMod);
   }
   registerPowerArmourProviders(talentMechanicsMod);
+  registerPsyProviders(talentMechanicsMod);
+  registerPsySocketHandler();
   if (getSetting("enableCustomElites", true) && typeof eliteGearMod.registerCustomElites === "function") {
     // Элитные архетипы (~1 МБ) не грузим на старте у игроков: Загонщик уже прошит в elite-archetypes.mjs,
     // а дозаливка в компендиумы нужна только активному ГМу.

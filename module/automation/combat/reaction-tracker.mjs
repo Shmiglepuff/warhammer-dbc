@@ -72,7 +72,7 @@ export function isReactionBlockedByCondition(actor) {
   return Boolean(c.unconscious || c.stunned || c.helpless || c.stupor);
 }
 
-/** Извлечь дополнительные элитные Реакции из флагов актора. */
+/** Извлечь дополнительные элитные/психические Реакции из флагов, поддерживаемых психосил и ActiveEffect актора. */
 function readExtraReactionBonuses(actor) {
   const out = { base: 0, dodgeOnly: 0, parryOnly: 0 };
   const sources = [
@@ -90,6 +90,48 @@ function readExtraReactionBonuses(actor) {
       out.parryOnly += Math.max(0, Math.floor(Number(src.parryOnly) || 0));
     }
   }
+
+  // Поддерживаемые психосилы: используем предрассчитанное system.psyExtraReactions либо прямой фоллбэк по предметам
+  if (actor?.system?.psyExtraReactions !== undefined && actor?.system?.psyExtraReactions !== null) {
+    out.base += Math.max(0, Math.floor(Number(actor.system.psyExtraReactions) || 0));
+  } else {
+    for (const item of actorItems(actor)) {
+      if (item?.type !== "psychicPower" || !item.system?.isSustained) continue;
+      if ((item.system?.effects?.targetScope || "self") === "enemies") continue;
+      const exR = Math.max(0, Math.floor(Number(item.system?.effects?.extraReactions) || 0));
+      if (exR > 0) out.base += exR;
+    }
+  }
+
+  // ActiveEffect wda.reactions: используем предрассчитанное system.wda.aeReactions либо прямой фоллбэк по эффектам
+  if (actor?.system?.wda?.aeReactions !== undefined && actor?.system?.wda?.aeReactions !== null) {
+    out.base += Math.max(0, Math.floor(Number(actor.system.wda.aeReactions) || 0));
+  } else {
+    const efColl = actor?.effects;
+    const effects = Array.isArray(efColl)
+      ? efColl
+      : (Array.isArray(efColl?.contents) ? efColl.contents : (efColl && typeof efColl[Symbol.iterator] === "function" ? [...efColl] : []));
+    for (const ef of effects) {
+      if (!ef || ef.disabled === true || ef.isSuppressed === true) continue;
+      const changes = Array.isArray(ef.system?.changes)
+        ? ef.system.changes
+        : (Array.isArray(ef.changes) ? ef.changes : []);
+      let fromChange = false;
+      for (const ch of changes) {
+        if (String(ch?.key || "").trim() !== "wda.reactions") continue;
+        const val = Number(String(ch.value ?? "").trim().replace(/\u2212/g, "-"));
+        if (Number.isFinite(val) && val > 0) {
+          out.base += Math.floor(val);
+          fromChange = true;
+        }
+      }
+      if (!fromChange) {
+        const peReact = Math.max(0, Math.floor(Number(ef.flags?.[NS]?.psyEffect?.extraReactions) || 0));
+        if (peReact > 0) out.base += peReact;
+      }
+    }
+  }
+
   return out;
 }
 

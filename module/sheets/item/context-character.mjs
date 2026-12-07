@@ -5,21 +5,16 @@ import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS,
          GEAR_CATEGORIES, TOOL_CATEGORIES,
          RIG_COMFORT, RIG_SLOT_SIZES }           from "../../constants/items.mjs";
 import { implantMech }                           from "../../constants/implant-mechanics.mjs";
-import { WEAPON_PROPERTIES,
-         WEAPON_PROPERTIES_LIST }                from "../../constants/weapon-properties.mjs";
 import { DISEASE_GODS }                          from "../../constants/diseases.mjs";
-import { PSY_POWER_TYPES }                       from "../../constants/psyker.mjs";
 import { TECH_MIRACLE_TYPES }                    from "../../constants/tech.mjs";
 import { SKILLS_DEF }                            from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }            from "../../constants/characteristics.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES,
          buildDisciplineContext }                from "../../constants/disciplines.mjs";
 import { typeLabel }                             from "./header-chrome.mjs";
+import { preparePsyConstructorContext }          from "./psy-constructor.mjs";
 
 const IMPLANT_LOC = { head: "голова", body: "торс", arms: "руки", legs: "ноги", all: "всё тело" };
-const PSY_DAMAGE_TYPE_OPTIONS = {
-  energy: "Энергетический", impact: "Ударный", rending: "Режущий", blast: "Взрывной", chemical: "Химический"
-};
 
 /** Заполнить контекст персонажных предметов (болезни, импланты, черты, таланты, силы, химия, снаряжение). */
 export function applyCharacterContext(item, context) {
@@ -61,11 +56,18 @@ export function applyCharacterContext(item, context) {
       .map(([k, label]) => ({ key: k, label }));
   }
 
-  // ── Психосилы / Техночудеса: доп. типы, навык, бонус характеристики ────────
-  if (item.type === "psychicPower" || item.type === "techPower") {
-    const isTech  = item.type === "techPower";
-    const TYPES   = isTech ? TECH_MIRACLE_TYPES : PSY_POWER_TYPES;
-    const primary = isTech ? sys.miracleType : sys.powerType;
+  // ── Психосилы: визуальный механический конструктор (psy-constructor.mjs) ───
+  if (item.type === "psychicPower") {
+    preparePsyConstructorContext(item, context);
+    const dc = buildDisciplineContext(PSY_DISCIPLINES, sys.discipline);
+    context.disciplineGroups   = dc.groups;
+    context.disciplineSubtypes = dc.subtypes;
+  }
+
+  // ── Техночудеса: доп. типы, навык, бонус характеристики ────────────────────
+  if (item.type === "techPower") {
+    const TYPES   = TECH_MIRACLE_TYPES;
+    const primary = sys.miracleType;
     const active  = sys.extraTypes || [];
 
     context.extraTypesActive = active.map(e => ({
@@ -85,41 +87,11 @@ export function applyCharacterContext(item, context) {
       abbr: CHARACTERISTICS[cb.stat]?.abbr ?? cb.stat
     }));
 
-    // Усиление оружия от психосилы (только для психосил): свойства как у оружия.
-    if (item.type === "psychicPower") {
-      if (!sys.effects.weaponBuff)
-        sys.effects.weaponBuff = { enabled: false, scope: "equipped", damageMod: 0, penMod: 0, rangeMod: 0, addProps: [] };
-      const wb = sys.effects.weaponBuff;
-      if (!Array.isArray(wb.addProps)) wb.addProps = [];
-      const wbKeys = new Set(wb.addProps.map(p => p.key));
-      context.weaponBuffPropsActive = wb.addProps
-        .map(p => ({ key: p.key, rating: p.rating ?? 0, rating2: p.rating2 ?? 0, def: WEAPON_PROPERTIES[p.key] }))
-        .filter(p => p.def);
-      context.weaponBuffPropsAvailable = WEAPON_PROPERTIES_LIST.filter(d => !wbKeys.has(d.key));
-
-      // Доп. профили атаки и вариации броска.
-      if (!Array.isArray(sys.profiles)) sys.profiles = [];
-      if (!Array.isArray(sys.variants)) sys.variants = [];
-      context.psyProfiles = sys.profiles.map((p, i) => ({
-        idx: i, label: p.label ?? "", damage: p.damage ?? "",
-        damageType: p.damageType ?? "energy", penetration: p.penetration ?? 0,
-        propsText: p.propsText ?? "", charDamageStat: p.charDamageStat ?? "",
-        charDamageFormula: p.charDamageFormula ?? ""
-      }));
-      context.psyVariants = sys.variants.map((v, i) => ({
-        idx: i, label: v.label ?? "", testMod: v.testMod ?? 0, note: v.note ?? ""
-      }));
-      context.psyDamageTypeOptions = PSY_DAMAGE_TYPE_OPTIONS;
-    }
-
-    if (isTech) {
-      context.techSkillOptions = Object.entries(SKILLS_DEF)
-        .map(([k, d]) => ({ key: k, label: d.label }));
-    }
+    context.techSkillOptions = Object.entries(SKILLS_DEF)
+      .map(([k, d]) => ({ key: k, label: d.label }));
 
     // Дисциплина → зависимый подтип
-    const REG = isTech ? TECH_DISCIPLINES : PSY_DISCIPLINES;
-    const dc  = buildDisciplineContext(REG, sys.discipline);
+    const dc = buildDisciplineContext(TECH_DISCIPLINES, sys.discipline);
     context.disciplineGroups   = dc.groups;
     context.disciplineSubtypes = dc.subtypes;
   }

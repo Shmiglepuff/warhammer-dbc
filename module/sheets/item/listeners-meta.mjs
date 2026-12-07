@@ -107,74 +107,76 @@ export function bindMetaListeners(sheet, html) {
     if (p) { p[field] = val; await item.update({ "system.shipProps": props }); }
   });
 
-  // ── Бонусы характеристик (множественные) психосилы / техночуда ─────────────
-  html.find(".cbonus-add").on("change", async ev => {
-    const stat = ev.currentTarget.value;
-    if (!stat) return;
-    const arr = foundry.utils.deepClone(item.system.effects?.charBonuses || []);
-    if (!arr.some(c => c.stat === stat)) {
-      arr.push({ stat, value: 0 });
+  // ── Бонусы характеристик и доп. типы (НЕ для psychicPower — ими управляет psy-constructor.mjs) ──
+  if (item.type !== "psychicPower") {
+    html.find(".cbonus-add").on("change", async ev => {
+      const stat = ev.currentTarget.value;
+      if (!stat) return;
+      const arr = foundry.utils.deepClone(item.system.effects?.charBonuses || []);
+      if (!arr.some(c => c.stat === stat)) {
+        arr.push({ stat, value: 0 });
+        await item.update({ "system.effects.charBonuses": arr });
+      }
+    });
+    html.find(".cbonus-remove").on("click", async ev => {
+      const stat = ev.currentTarget.dataset.stat;
+      const arr  = (item.system.effects?.charBonuses || []).filter(c => c.stat !== stat);
       await item.update({ "system.effects.charBonuses": arr });
-    }
-  });
-  html.find(".cbonus-remove").on("click", async ev => {
-    const stat = ev.currentTarget.dataset.stat;
-    const arr  = (item.system.effects?.charBonuses || []).filter(c => c.stat !== stat);
-    await item.update({ "system.effects.charBonuses": arr });
-  });
-  html.find(".cbonus-value").on("change", async ev => {
-    const stat = ev.currentTarget.dataset.stat;
-    const val  = parseInt(ev.currentTarget.value) || 0;
-    const arr  = foundry.utils.deepClone(item.system.effects?.charBonuses || []);
-    const c    = arr.find(x => x.stat === stat);
-    if (c) { c.value = val; await item.update({ "system.effects.charBonuses": arr }); }
-  });
+    });
+    html.find(".cbonus-value").on("change", async ev => {
+      const stat = ev.currentTarget.dataset.stat;
+      const val  = parseInt(ev.currentTarget.value) || 0;
+      const arr  = foundry.utils.deepClone(item.system.effects?.charBonuses || []);
+      const c    = arr.find(x => x.stat === stat);
+      if (c) { c.value = val; await item.update({ "system.effects.charBonuses": arr }); }
+    });
 
-  // ── Бонусы к ЗНАЧЕНИЮ характеристики (обычный +X, не Unnatural) ────────────
-  html.find(".cvbonus-add").on("change", async ev => {
-    const stat = ev.currentTarget.value;
-    if (!stat) return;
-    const arr = foundry.utils.deepClone(item.system.effects?.charValueBonuses || []);
-    if (!arr.some(c => c.stat === stat)) {
-      arr.push({ stat, value: 0 });
+    // ── Бонусы к ЗНАЧЕНИЮ характеристики (обычный +X, не Unnatural) ──────────
+    html.find(".cvbonus-add").on("change", async ev => {
+      const stat = ev.currentTarget.value;
+      if (!stat) return;
+      const arr = foundry.utils.deepClone(item.system.effects?.charValueBonuses || []);
+      if (!arr.some(c => c.stat === stat)) {
+        arr.push({ stat, value: 0 });
+        await item.update({ "system.effects.charValueBonuses": arr });
+      }
+    });
+    html.find(".cvbonus-remove").on("click", async ev => {
+      const stat = ev.currentTarget.dataset.stat;
+      const arr  = (item.system.effects?.charValueBonuses || []).filter(c => c.stat !== stat);
       await item.update({ "system.effects.charValueBonuses": arr });
-    }
-  });
-  html.find(".cvbonus-remove").on("click", async ev => {
-    const stat = ev.currentTarget.dataset.stat;
-    const arr  = (item.system.effects?.charValueBonuses || []).filter(c => c.stat !== stat);
-    await item.update({ "system.effects.charValueBonuses": arr });
-  });
-  html.find(".cvbonus-value").on("change", async ev => {
-    const stat = ev.currentTarget.dataset.stat;
-    const val  = parseInt(ev.currentTarget.value) || 0;
-    const arr  = foundry.utils.deepClone(item.system.effects?.charValueBonuses || []);
-    const c    = arr.find(x => x.stat === stat);
-    if (c) { c.value = val; await item.update({ "system.effects.charValueBonuses": arr }); }
-  });
+    });
+    html.find(".cvbonus-value").on("change", async ev => {
+      const stat = ev.currentTarget.dataset.stat;
+      const val  = parseInt(ev.currentTarget.value) || 0;
+      const arr  = foundry.utils.deepClone(item.system.effects?.charValueBonuses || []);
+      const c    = arr.find(x => x.stat === stat);
+      if (c) { c.value = val; await item.update({ "system.effects.charValueBonuses": arr }); }
+    });
 
-  // ── Доп. типы психосилы / техночуда ────────────────────────────────────────
-  html.find(".xtype-add-select").on("change", async ev => {
-    const type = ev.currentTarget.value;
-    if (!type) return;
-    const arr = foundry.utils.deepClone(item.system.extraTypes || []);
-    if (!arr.some(e => e.type === type)) {
-      arr.push({ type, x: 0 });
+    // ── Доп. типы техночуда ──────────────────────────────────────────────────
+    html.find(".xtype-add-select").on("change", async ev => {
+      const type = ev.currentTarget.value;
+      if (!type) return;
+      const arr = foundry.utils.deepClone(item.system.extraTypes || []);
+      if (!arr.some(e => e.type === type)) {
+        arr.push({ type, x: 0 });
+        await item.update({ "system.extraTypes": arr });
+      }
+    });
+    html.find(".xtype-remove").on("click", async ev => {
+      const type = ev.currentTarget.dataset.type;
+      const arr  = (item.system.extraTypes || []).filter(e => e.type !== type);
       await item.update({ "system.extraTypes": arr });
-    }
-  });
-  html.find(".xtype-remove").on("click", async ev => {
-    const type = ev.currentTarget.dataset.type;
-    const arr  = (item.system.extraTypes || []).filter(e => e.type !== type);
-    await item.update({ "system.extraTypes": arr });
-  });
-  html.find(".xtype-x").on("change", async ev => {
-    const type = ev.currentTarget.dataset.type;
-    const val  = parseInt(ev.currentTarget.value) || 0;
-    const arr  = foundry.utils.deepClone(item.system.extraTypes || []);
-    const e    = arr.find(x => x.type === type);
-    if (e) { e.x = val; await item.update({ "system.extraTypes": arr }); }
-  });
+    });
+    html.find(".xtype-x").on("change", async ev => {
+      const type = ev.currentTarget.dataset.type;
+      const val  = parseInt(ev.currentTarget.value) || 0;
+      const arr  = foundry.utils.deepClone(item.system.extraTypes || []);
+      const e    = arr.find(x => x.type === type);
+      if (e) { e.x = val; await item.update({ "system.extraTypes": arr }); }
+    });
+  }
 
   // ── Талант: склонности ─────────────────────────────────────────────────────
   html.find(".apt-add").on("change", async ev => {

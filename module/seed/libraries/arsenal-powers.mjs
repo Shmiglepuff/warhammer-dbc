@@ -46,10 +46,11 @@ export async function seedArsenalPowers() {
       const cache  = {};
       const toAdd = [], toUpdate = [];
       const SYNC = ["cost", "prRequired", "testMod", "testChar", "action", "range", "powerType",
+                    "extraTypes", "requirement", "duration", "targetMode", "maxTargets",
                     "sustainable", "sustainCost", "sustainAction", "damage", "damageType",
                     "penetration", "effect", "description", "notes", "discipline", "subtype",
                     "penFormula", "opposed", "weaponProps", "damageSubtype", "shootSubtype",
-                    "cycle", "cycleFree", "charDamageStat", "charDamageFormula",
+                    "cycle", "charDamageStat", "charDamageFormula",
                     "profiles", "variants", "book", "source"];
       for (const p of PSYCHIC_POWERS_LIBRARY) {
         const ex = byName.get(p.name);

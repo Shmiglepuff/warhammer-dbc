@@ -523,11 +523,35 @@ function captureDerivedSnapshot(system) {
   const hadInitiative = Object.prototype.hasOwnProperty.call(system, "initiative");
   const initiative = system.initiative;
 
+  const hadFearRating = Object.prototype.hasOwnProperty.call(system, "fearRating");
+  const fearRating = system.fearRating;
+
+  const hadSizeTotal = Object.prototype.hasOwnProperty.call(system, "sizeTotal");
+  const sizeTotal = system.sizeTotal;
+  const hadSizeMod = Object.prototype.hasOwnProperty.call(system, "sizeMod");
+  const sizeMod = system.sizeMod;
+
+  const hasPsyker = Boolean(system?.psyker && typeof system.psyker === "object");
+  const psyker = hasPsyker
+    ? {
+        ref: system.psyker,
+        rating: system.psyker.rating,
+        currentRating: system.psyker.currentRating
+      }
+    : null;
+
+  const hadPsyForceField = Object.prototype.hasOwnProperty.call(system, "psyForceField");
+  const psyForceField = system.psyForceField && typeof system.psyForceField === "object"
+    ? { ...system.psyForceField }
+    : system.psyForceField;
+
   const hasWounds = Boolean(system?.wounds && typeof system.wounds === "object");
   const wounds = hasWounds
     ? {
         hadAblative: Object.prototype.hasOwnProperty.call(system.wounds, "ablative"),
-        ablative: system.wounds.ablative
+        ablative: system.wounds.ablative,
+        hadMax: Object.prototype.hasOwnProperty.call(system.wounds, "max"),
+        max: system.wounds.max
       }
     : null;
 
@@ -567,6 +591,11 @@ function captureDerivedSnapshot(system) {
     hasAbsorption, absorption,
     hasMovement, movement,
     hadInitiative, initiative,
+    hadFearRating, fearRating,
+    hadSizeTotal, sizeTotal,
+    hadSizeMod, sizeMod,
+    hasPsyker, psyker,
+    hadPsyForceField, psyForceField,
     hasWounds, wounds,
     hasSkills, skills,
     hasGroupSkills, groupSkills,
@@ -624,9 +653,17 @@ function matchesDerivedFingerprint(system, post) {
   }
 
   if (system.initiative !== post.initiative) return false;
+  if (system.fearRating !== post.fearRating) return false;
+  if (system.sizeTotal !== post.sizeTotal || system.sizeMod !== post.sizeMod) return false;
+
+  if (post.hasPsyker) {
+    if (!system.psyker || system.psyker !== post.psyker.ref) return false;
+    if (system.psyker.rating !== post.psyker.rating || system.psyker.currentRating !== post.psyker.currentRating) return false;
+  }
 
   if (post.hasWounds) {
     if (!system.wounds || system.wounds.ablative !== post.wounds.ablative) return false;
+    if (post.wounds.hadMax && system.wounds.max !== post.wounds.max) return false;
   }
 
   if (post.hasSkills) {
@@ -712,9 +749,35 @@ function restoreDerivedSnapshot(system, base) {
   if (base.hadInitiative) system.initiative = base.initiative;
   else delete system.initiative;
 
+  if (base.hadFearRating) system.fearRating = base.fearRating;
+  else delete system.fearRating;
+
+  if (base.hadSizeTotal) system.sizeTotal = base.sizeTotal;
+  else delete system.sizeTotal;
+  if (base.hadSizeMod) system.sizeMod = base.sizeMod;
+  else delete system.sizeMod;
+
+  if (base.hasPsyker && system.psyker && typeof system.psyker === "object") {
+    system.psyker.rating = base.psyker.rating;
+    system.psyker.currentRating = base.psyker.currentRating;
+  }
+
+  if (base.hadPsyForceField) {
+    system.psyForceField = base.psyForceField && typeof base.psyForceField === "object"
+      ? { ...base.psyForceField }
+      : base.psyForceField;
+    if (system.derived && typeof system.derived === "object") {
+      system.derived.psyForceField = system.psyForceField;
+    }
+  } else {
+    delete system.psyForceField;
+  }
+
   if (base.hasWounds && system.wounds && typeof system.wounds === "object") {
     if (base.wounds.hadAblative) system.wounds.ablative = base.wounds.ablative;
     else delete system.wounds.ablative;
+    if (base.wounds.hadMax) system.wounds.max = base.wounds.max;
+    else delete system.wounds.max;
   }
 
   if (base.hasSkills && system.skills && typeof system.skills === "object") {
@@ -910,36 +973,60 @@ function collectActiveChanges(actor, modes) {
 }
 
 function classifyChangeKey(key) {
-  // system.characteristics.<k>.total | wda.char.<k>
+  // system.characteristics.<k>.total | wda.char.<k> | wda.char.<k>.mod
   let m = key.match(/^system\.characteristics\.([a-z]+)\.total$/);
   if (m && CHAR_KEY_SET.has(m[1])) return { kind: "charTotal", stat: m[1] };
 
-  m = key.match(/^wda\.char\.([a-z]+)$/);
+  m = key.match(/^wda\.char\.([a-z]+)(?:\.mod)?$/);
   if (m && CHAR_KEY_SET.has(m[1])) return { kind: "charTotal", stat: m[1] };
 
-  // system.characteristics.<k>.bonus | wda.unnatural.<k>
+  // system.characteristics.<k>.bonus | wda.unnatural.<k> | wda.char.<k>.unnatural
   m = key.match(/^system\.characteristics\.([a-z]+)\.bonus$/);
   if (m && CHAR_KEY_SET.has(m[1])) return { kind: "charBonus", stat: m[1] };
 
   m = key.match(/^wda\.unnatural\.([a-z]+)$/);
   if (m && CHAR_KEY_SET.has(m[1])) return { kind: "charUnnatural", stat: m[1] };
 
-  // system.absorption.all | wda.armor.all
-  if (key === "system.absorption.all") return { kind: "absorptionAll" };
-  if (key === "wda.armor.all") return { kind: "armorAll" };
+  m = key.match(/^wda\.char\.([a-z]+)\.unnatural$/);
+  if (m && CHAR_KEY_SET.has(m[1])) return { kind: "charUnnatural", stat: m[1] };
 
-  // system.absorption.<loc> | wda.armor.<loc>
+  // system.absorption.all | wda.armor.all | wda.armour.all
+  if (key === "system.absorption.all") return { kind: "absorptionAll" };
+  if (key === "wda.armor.all" || key === "wda.armour.all") return { kind: "armorAll" };
+
+  // system.absorption.<loc> | wda.armor.<loc> | wda.armour.<loc>
   m = key.match(/^system\.absorption\.([a-zA-Z]+)$/);
   if (m && HIT_LOC_SET.has(m[1])) return { kind: "absorptionLoc", loc: m[1] };
 
-  m = key.match(/^wda\.armor\.([a-zA-Z]+)$/);
+  m = key.match(/^wda\.armou?r\.([a-zA-Z]+)$/);
   if (m && HIT_LOC_SET.has(m[1])) return { kind: "armorLoc", loc: m[1] };
 
   // system.initiative | wda.init
   if (key === "system.initiative" || key === "wda.init") return { kind: "initiative" };
 
-  // system.movement.spd | wda.spd
-  if (key === "system.movement.spd" || key === "wda.spd") return { kind: "speed" };
+  // system.movement.spd | wda.spd | wda.speed
+  if (key === "system.movement.spd" || key === "wda.spd" || key === "wda.speed") return { kind: "speed" };
+
+  // wda.flyer
+  if (key === "wda.flyer") return { kind: "flyer" };
+
+  // wda.woundsMax
+  if (key === "wda.woundsMax") return { kind: "woundsMax" };
+
+  // wda.fear
+  if (key === "wda.fear") return { kind: "fear" };
+
+  // wda.size
+  if (key === "wda.size") return { kind: "size" };
+
+  // wda.reactions
+  if (key === "wda.reactions") return { kind: "reactions" };
+
+  // wda.pr
+  if (key === "wda.pr") return { kind: "pr" };
+
+  // wda.forceField
+  if (key === "wda.forceField") return { kind: "forceField" };
 
   // system.wounds.ablative | wda.ablative
   if (key === "system.wounds.ablative" || key === "wda.ablative") return { kind: "ablative" };
@@ -960,6 +1047,13 @@ function applyActiveEffectsCore(actor, system, index = null) {
   const armorChanges = [];
   const initChanges = [];
   const speedChanges = [];
+  const flyerChanges = [];
+  const woundsMaxChanges = [];
+  const fearChanges = [];
+  const sizeChanges = [];
+  const reactionChanges = [];
+  const prChanges = [];
+  const forceFieldChanges = [];
   const ablativeChanges = [];
 
   let appliedCount = 0;
@@ -997,6 +1091,27 @@ function applyActiveEffectsCore(actor, system, index = null) {
         break;
       case "speed":
         speedChanges.push(ch);
+        break;
+      case "flyer":
+        flyerChanges.push(ch);
+        break;
+      case "woundsMax":
+        woundsMaxChanges.push(ch);
+        break;
+      case "fear":
+        fearChanges.push(ch);
+        break;
+      case "size":
+        sizeChanges.push(ch);
+        break;
+      case "reactions":
+        reactionChanges.push(ch);
+        break;
+      case "pr":
+        prChanges.push(ch);
+        break;
+      case "forceField":
+        forceFieldChanges.push(ch);
         break;
       case "ablative":
         ablativeChanges.push(ch);
@@ -1194,11 +1309,102 @@ function applyActiveEffectsCore(actor, system, index = null) {
     }
   }
 
+  // ── 2f. Полёт (wda.flyer), Макс. Раны (wda.woundsMax), Страх (wda.fear),
+  //        Размер (wda.size), Реакции (wda.reactions), PR (wda.pr), Щит (wda.forceField) ─
+  let aeFlyer = 0;
+  if (flyerChanges.length > 0) {
+    for (const ch of flyerChanges) {
+      aeFlyer = applyNumericMode(aeFlyer, ch.mode, ch.value, modes);
+    }
+    aeFlyer = Math.max(0, Math.round(aeFlyer));
+    if (aeFlyer > 0) {
+      system.movement ??= { halfMove: 0, move: 0, charge: 0, run: 0 };
+      const curFly = Number(system.movement.flyer?.spd) || 0;
+      if (aeFlyer > curFly) {
+        system.movement.flyer = {
+          spd: aeFlyer,
+          halfMove: aeFlyer,
+          move: aeFlyer * 2,
+          charge: aeFlyer * 3,
+          run: aeFlyer * 6
+        };
+      }
+    }
+  }
+
+  if (woundsMaxChanges.length > 0 && system.wounds && typeof system.wounds === "object") {
+    let wMax = Number(system.wounds.max) || 0;
+    for (const ch of woundsMaxChanges) {
+      wMax = applyNumericMode(wMax, ch.mode, ch.value, modes);
+    }
+    system.wounds.max = Math.max(0, Math.round(wMax));
+  }
+
+  if (fearChanges.length > 0) {
+    let fear = Number(system.fearRating) || 0;
+    for (const ch of fearChanges) {
+      fear = applyNumericMode(fear, ch.mode, ch.value, modes);
+    }
+    system.fearRating = Math.max(0, Math.round(fear));
+  }
+
+  if (sizeChanges.length > 0) {
+    const oldSize = Number(system.sizeTotal ?? system.size) || 0;
+    let newSize = oldSize;
+    for (const ch of sizeChanges) {
+      newSize = applyNumericMode(newSize, ch.mode, ch.value, modes);
+    }
+    newSize = Math.round(newSize);
+    system.sizeTotal = newSize;
+    system.sizeMod = (Number(system.sizeMod) || 0) + (newSize - oldSize);
+  }
+
+  let aeReactions = 0;
+  if (reactionChanges.length > 0) {
+    for (const ch of reactionChanges) {
+      aeReactions = applyNumericMode(aeReactions, ch.mode, ch.value, modes);
+    }
+    aeReactions = Math.max(0, Math.round(aeReactions));
+  }
+
+  if (prChanges.length > 0) {
+    system.psyker ??= { class: "bound", rating: 0, sustain: 0, currentRating: 0 };
+    const oldRating = Number(system.psyker.rating) || 0;
+    let newRating = oldRating;
+    for (const ch of prChanges) {
+      newRating = applyNumericMode(newRating, ch.mode, ch.value, modes);
+    }
+    newRating = Math.max(0, Math.round(newRating));
+    const prDelta = newRating - oldRating;
+    system.psyker.rating = newRating;
+    const baseCur = system.psyker.currentRating !== undefined && system.psyker.currentRating !== null
+      ? (Number(system.psyker.currentRating) || 0)
+      : Math.max(0, oldRating - (Number(system.psyker.sustain) || 0));
+    system.psyker.currentRating = Math.max(0, baseCur + prDelta);
+  }
+
+  let aeForceField = 0;
+  if (forceFieldChanges.length > 0) {
+    for (const ch of forceFieldChanges) {
+      aeForceField = applyNumericMode(aeForceField, ch.mode, ch.value, modes);
+    }
+    aeForceField = Math.max(0, Math.min(100, Math.round(aeForceField)));
+    if (aeForceField > (Number(system.psyForceField?.rating) || 0)) {
+      const ffObj = { rating: aeForceField, label: "Пси-щит (ActiveEffect)" };
+      system.psyForceField = ffObj;
+      system.derived ??= {};
+      system.derived.psyForceField = ffObj;
+    }
+  }
+
   system.wda.aeCharDeltas = charDeltas;
   system.wda.aeAblative = aeAblative;
+  system.wda.aeFlyer = aeFlyer;
+  system.wda.aeReactions = aeReactions;
+  system.wda.aeForceField = aeForceField;
   system.wda.aeAppliedCount = appliedCount;
 
-  return { charDeltas, aeAblative, appliedCount };
+  return { charDeltas, aeAblative, aeFlyer, aeReactions, aeForceField, appliedCount };
 }
 
 /**
@@ -1374,9 +1580,14 @@ export function applyMovementAndAblativeDerived(actor, system = actor?.system, i
   system.movement ??= { halfMove: 0, move: 0, charge: 0, run: 0 };
   system.wda ??= {};
 
-  // Flyer (X)
-  if (idx.flyer > 0) {
-    const f = idx.flyer;
+  // Flyer (X): максимум из черт, поддерживаемых психосил и ActiveEffect wda.flyer
+  const effFlyer = Math.max(
+    idx.flyer || 0,
+    Number(system.psyFlyerRating) || 0,
+    Number(system.wda?.aeFlyer) || 0
+  );
+  if (effFlyer > 0) {
+    const f = effFlyer;
     system.movement.flyer = {
       spd: f,
       halfMove: f,

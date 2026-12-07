@@ -504,3 +504,75 @@ test("8. planActorSync: при обновлении силовой брони с
     assert.equal(`system.${field}` in aUpd, false, `Поле экземпляра system.${field} не затирается при синхронизации`);
   }
 });
+
+test("9. planActorSync: синхронизирует структурированные эффекты и поля психосил, сохраняя runtime-состояние поддержания", async () => {
+  const catalog = await loadCanonicalCatalog();
+  const actor = {
+    name: "Библиарий-Эпистолярий",
+    type: "character",
+    system: { eliteArchetypes: [], eliteArchetype: "" },
+    items: [
+      {
+        id: "psy_sync_1",
+        name: "Godkin / Богорождённый",
+        type: "psychicPower",
+        img: "icons/svg/daze.svg",
+        system: {
+          discipline: "librarium",
+          powerType: "infusion",
+          prRequired: 7,
+          cost: 750,
+          book: "",
+          requirement: "",
+          duration: "",
+          targetMode: "",
+          extraTypes: [],
+          effects: {
+            charBonusStat: "", charBonusValue: 0, charBonuses: [],
+            armourAll: 0, fearRating: 0, sizeMod: 0, grantedTraits: ""
+          },
+          // Runtime-поля экземпляра (НЕ должны затираться)
+          isSustained: true,
+          cycleFree: true,
+          manifestedEPR: 8,
+          manifestedBPR: 7,
+          manifestedDoS: 4,
+          notes: "Личная пометка игрока"
+        }
+      },
+      {
+        id: "psy_custom_1",
+        name: "Авторский Вихрь Хоумбрю",
+        type: "psychicPower",
+        img: "icons/svg/daze.svg",
+        system: {
+          discipline: "telekinesis",
+          damage: "3d10+PR",
+          effects: { armourFormula: "PR" }
+        }
+      }
+    ]
+  };
+
+  const plan = planActorSync(actor, catalog);
+  const pUpd = plan.itemUpdates.find(u => u._id === "psy_sync_1");
+  assert.ok(pUpd, "Каноническая психосила Godkin получила обновление из библиотеки");
+  assert.equal(pUpd["system.book"], "core");
+  assert.equal(pUpd["system.duration"], "PR Раундов");
+  assert.equal(pUpd["system.targetMode"], "self");
+  assert.ok(pUpd["system.requirement"].includes("Might of Heroes"));
+  assert.equal(pUpd["system.effects"]?.ablativeFormula, "3*PR");
+
+  // Runtime-поля экземпляра и личные заметки не тронуты
+  for (const field of ["isSustained", "cycleFree", "manifestedEPR", "manifestedBPR", "manifestedDoS", "notes"]) {
+    assert.equal(`system.${field}` in pUpd, false, `Runtime-поле system.${field} не затирается при синхронизации`);
+  }
+
+  // Кастомная хоумбрю-психосила не тронута
+  assert.equal(plan.itemUpdates.find(u => u._id === "psy_custom_1"), undefined, "Хоумбрю-психосила не тронута");
+
+  // Идемпотентность
+  applyPlanToMockActor(actor, plan);
+  const second = planActorSync(actor, catalog);
+  assert.equal(second.itemUpdates.length, 0);
+});

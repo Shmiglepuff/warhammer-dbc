@@ -66,9 +66,9 @@
   <div class="pcx-sustain">
     <span class="pcx-sustain-l"><i class="fa-solid fa-infinity"></i> Поддерживается</span>
     {{#each psyker.sustained as |p|}}
-    <label class="pcx-sus-chip" style="--dc:{{p.discColor}}" data-tooltip="Снять поддержание: {{p.name}}">
+    <label class="pcx-sus-chip {{#if p.cycleFree}}is-cycle-free{{/if}}" style="--dc:{{p.discColor}}" data-tooltip="Снять поддержание: {{p.name}}{{#if p.cycleFree}} (Цикл: бесплатно, −0 PR){{/if}}">
       <input type="checkbox" class="psy-sustain-cb" data-item-id="{{p.id}}" checked/>
-      <span>{{p.nameRu}}</span><b>−{{p.sustainCost}}</b><i class="fa-solid fa-xmark"></i>
+      <span>{{p.nameRu}}</span><b>−{{p.effectiveSustainCost}}</b>{{#if p.cycleFree}}<em class="pcx-cyc-tag">Цикл</em>{{/if}}<i class="fa-solid fa-xmark"></i>
     </label>
     {{/each}}
   </div>
@@ -95,18 +95,28 @@
       {{#if sub.label}}<div class="pgx-sub">{{sub.label}} <small>{{sub.items.length}}</small></div>{{/if}}
       {{#each sub.items as |p|}}
       <article class="pgx-row item-row {{#if p.isSustained}}is-sus{{/if}}" data-item-id="{{p.id}}" data-disc="{{p.discKey}}">
-        <div class="pgx-main">
+        <div class="pgx-main pgx-psy-main">
           <span class="pgx-glyph" data-tooltip="{{p.typeLabel}}"><i class="fa-solid {{p.typeIcon}}"></i></span>
           <span class="pgx-name"><b>{{p.nameRu}}</b>{{#if p.nameEn}}<small>{{p.nameEn}}</small>{{/if}}</span>
           <span class="pgx-pr" data-tooltip="Требуемый PR для изучения">PR {{p.prRequired}}</span>
-          <span class="pgx-thr" data-tooltip="Порог психотеста при эPR = тPR">{{#if p.threshold}}<small>{{p.testAbbr}}≤</small>{{p.threshold}}{{else}}<small>{{p.testAbbr}}</small>{{/if}}</span>
-          <span class="pgx-meta"><span>{{p.typeLabel}}{{#if p.targeted}} <i class="fa-solid fa-crosshairs" data-tooltip="Нужна цель"></i>{{/if}}</span><span>{{p.actionLabel}}</span><span>{{p.range}}</span>{{#if p.damage}}<span class="pgx-dmg">{{p.damage}}{{#if p.penetration}} Пб{{p.penetration}}{{/if}}</span>{{/if}}</span>
+          <span class="pgx-thr" data-tooltip="Порог психотеста ({{p.testLabel}}) при эPR = тPR">{{#if p.hasThreshold}}<small>{{p.testAbbr}}≤</small>{{p.threshold}}{{else}}<small>{{p.testAbbr}}</small>{{/if}}</span>
+          <span class="pgx-meta"><span>{{p.typeLabel}}{{#if p.targeted}} <i class="fa-solid fa-crosshairs" data-tooltip="Нужна цель"></i>{{/if}}</span><span>{{p.actionLabel}}</span><span>{{p.range}}</span>{{#if p.damage}}<span class="pgx-dmg">{{p.damage}}{{#if p.penDisplay}} Пб {{p.penDisplay}}{{/if}}</span>{{/if}}</span>
           {{#if p.sustainable}}
-          <label class="pgx-tgl {{#if p.isSustained}}on{{/if}}" data-tooltip="{{#if p.isSustained}}Поддерживается — снять{{else}}Поддерживать{{/if}} (−{{p.sustainCost}} к тPR, действие: {{p.sustainActionLabel}})"><input type="checkbox" class="psy-sustain-cb" data-item-id="{{p.id}}" {{#if p.isSustained}}checked{{/if}}/><i class="fa-solid fa-infinity"></i></label>
+          <label class="pgx-tgl {{#if p.isSustained}}on{{/if}} {{#if p.cycleFree}}is-cycle-free{{/if}}" data-tooltip="{{#if p.isSustained}}Поддерживается{{#if p.cycleFree}} (Цикл: −0 PR){{else}} (−{{p.sustainCost}} к тPR){{/if}} — снять{{else}}Поддерживать (−{{p.sustainCost}} к тPR, действие: {{p.sustainActionLabel}}){{/if}}"><input type="checkbox" class="psy-sustain-cb" data-item-id="{{p.id}}" {{#if p.isSustained}}checked{{/if}}/><i class="fa-solid fa-infinity"></i></label>
           {{else}}<span class="pgx-tgl-na"></span>{{/if}}
           <label class="pgx-xp" data-tooltip="Цена в опыте (идёт в «Потрачено на Психосилы»)"><input type="number" class="psy-cost-input" data-item-id="{{p.id}}" value="{{p.cost}}" min="0"/><span>XP</span></label>
-          <button type="button" class="psy-manifest-btn pgx-go" data-item-id="{{p.id}}" data-tooltip="Манифестировать (психотест)"><i class="fa-solid fa-hand-sparkles"></i> Манифест</button>
+          <span class="pgx-tools">
+            <button type="button" class="fb-tool abx-open pgx-ico" data-item-id="{{p.id}}" data-tooltip="Открыть конструктор психосилы"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button type="button" class="psy-chat-btn pgx-ico" data-item-id="{{p.id}}" data-actor-uuid="{{p.actorUuid}}" data-actor-id="{{p.actorId}}" data-tooltip="Отправить описание в чат"><i class="fa-solid fa-comment-dots"></i></button>
+            <button type="button" class="psy-manifest-btn pgx-go" data-item-id="{{p.id}}" data-tooltip="Манифестировать (психотест)"><i class="fa-solid fa-hand-sparkles"></i> Манифест</button>
+          </span>
         </div>
+        {{#if p.badgesCompact.length}}
+        <div class="pgx-badges">
+          {{#each p.badgesCompact as |b|}}<span class="pgx-badge is-{{b.kind}}" data-tooltip="{{b.tip}}">{{b.text}}</span>{{/each}}
+          {{#if p.badgesMore}}<span class="pgx-badge is-more" data-tooltip="{{p.badgesMoreTip}}">+{{p.badgesMore}}</span>{{/if}}
+        </div>
+        {{/if}}
         <div class="pgx-body">{{#if p.effect}}{{p.effect}}{{else}}<em>Описание не заполнено.</em>{{/if}}</div>
       </article>
       {{/each}}

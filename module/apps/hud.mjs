@@ -31,6 +31,7 @@ import { VEH_TPL, vehicleHudData, wireVehicleHud } from "./vehicle-hud.mjs";
 import { engineOf, engineMax, engineValue, spendEngine } from "../loyalists/engine.mjs";
 import { activePrayerOf } from "../loyalists/boot.mjs";
 import { nightTabFor, sceneState, LIGHT, openSentences, hasTalent, nlCulture, eliteRes, resValue } from "../nightlords/core.mjs";
+import { resolvePsyCastPreview } from "../sheets/item/psy-constructor.mjs";
 
 const SYSTEM = "warhammer-dbc";
 const TPL = `systems/${SYSTEM}/templates/apps/hud.hbs`;
@@ -227,20 +228,20 @@ function hudData(actor) {
   const isPsyker = !!sys.isPsyker || (Number(sys.psyker?.rating) || 0) > 0;
   let psychic = null;
   if (isPsyker) {
-    const chars = sys.characteristics ?? {};
     const tpr = Number(sys.psyker?.currentRating) || 0;
     const powers = actor.items.filter(i => i.type === "psychicPower").map(p => {
       const ps = p.system;
-      // Превью порога психотеста при эPR = тПР (по умолчанию): charVal + 5×эPR + мод.
-      const ck = (ps.testChar && ps.testChar !== "cor" && ps.testChar !== "psyniscience") ? ps.testChar : null;
-      const charVal = ck && chars[ck] ? (chars[ck].total || 0) : 0;
+      // Превью порога психотеста при эPR = тПР (с учётом Псинауки, Логики, Порчи и Прорицания).
+      const cast = resolvePsyCastPreview(sys, ps);
       return {
         id: p.id, name: p.name, nameRu: splitName(p.name).ru, type: ps.powerType,
         color: discColor(ps.discipline),
         discipline: ps.discipline || "",
         pr: Number(ps.prRequired) || 0,
         sustainable: !!ps.sustainable, sustained: !!ps.isSustained,
-        threshold: charVal + 5 * tpr + (Number(ps.testMod) || 0),
+        cycleFree: !!ps.cycleFree,
+        testAbbr: cast.abbr,
+        threshold: cast.threshold,
         damage: ps.damage || ""
       };
     // Сортировка: сперва поддерживаемые (активные), затем по дисциплине и имени.
@@ -651,7 +652,11 @@ function wire(el, actor) {
       const p = actor.items.get(b.dataset.psy);
       if (!p) return;
       const manifest = () => actor.sheet._showManifestDialog?.(p);
-      if (PSY_TARGETED.has(p.system.powerType) && canvas?.ready) beginTargeting(actor, p, manifest);
+      const tMode = String(p.system?.targetMode || "").trim();
+      const needsTarget = (tMode === "self" || tMode === "weapon")
+        ? false
+        : (tMode === "enemy" || tMode === "ally" ? true : PSY_TARGETED.has(p.system.powerType));
+      if (needsTarget && canvas?.ready) beginTargeting(actor, p, manifest);
       else manifest();
     });
     b.addEventListener("contextmenu", async (ev) => {

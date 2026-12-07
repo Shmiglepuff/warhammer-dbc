@@ -1,7 +1,8 @@
 // module/sheets/item/listeners-combat.mjs
 // Слушатели боевых предметов: оружие, профили, демоническое оружие, броня, моды, боеприпасы, щиты и психосилы.
 
-import { bindArmorHistoryListeners } from "./armor-history.mjs";
+import { bindArmorHistoryListeners }   from "./armor-history.mjs";
+import { bindPsyConstructorListeners } from "./psy-constructor.mjs";
 
 /** Привязка режима поля друкхарийской брони (вызывается до super.activateListeners). */
 export function bindCombatFieldMode(sheet, html) {
@@ -16,6 +17,10 @@ export function bindCombatFieldMode(sheet, html) {
 /** Привязка редактируемых боевых слушателей листа предмета. */
 export function bindCombatListeners(sheet, html) {
   const item = sheet.item;
+  if (item.type === "psychicPower") {
+    bindPsyConstructorListeners(sheet, html);
+    return;
+  }
 
   // ── Баланс ─────────────────────────────────────────────────────────────────
   html.find(".balance-select").on("change", ev => {
@@ -40,6 +45,7 @@ export function bindCombatListeners(sheet, html) {
   });
   html.find(".wprop-remove").on("click", async ev => {
     const key   = ev.currentTarget.dataset.key;
+    if (!key) return;
     const props = (item.system.weaponProps || []).filter(p => p.key !== key);
     await item.update({ "system.weaponProps": props });
   });
@@ -112,46 +118,6 @@ export function bindCombatListeners(sheet, html) {
     if (p) { p[field] = val; await item.update({ "system.weaponProps": props }); }
   });
 
-  // ── Психосила: доп. профили атаки ──────────────────────────────────────────
-  html.find(".psy-profile-add").on("click", async () => {
-    const arr = foundry.utils.deepClone(item.system.profiles || []);
-    arr.push({ label: "", damage: "", damageType: "energy", penetration: 0, propsText: "", charDamageStat: "", charDamageFormula: "" });
-    await item.update({ "system.profiles": arr });
-  });
-  html.find(".psy-profile-remove").on("click", async ev => {
-    const i   = Number(ev.currentTarget.dataset.index);
-    const arr = (item.system.profiles || []).filter((_, idx) => idx !== i);
-    await item.update({ "system.profiles": arr });
-  });
-  html.find(".psy-profile-field").on("change", async ev => {
-    const i     = Number(ev.currentTarget.dataset.index);
-    const field = ev.currentTarget.dataset.field;
-    const arr   = foundry.utils.deepClone(item.system.profiles || []);
-    if (!arr[i]) return;
-    arr[i][field] = field === "penetration" ? (parseInt(ev.currentTarget.value) || 0) : ev.currentTarget.value;
-    await item.update({ "system.profiles": arr });
-  });
-
-  // ── Психосила: вариации броска (разные модификаторы/цели) ──────────────────
-  html.find(".psy-variant-add").on("click", async () => {
-    const arr = foundry.utils.deepClone(item.system.variants || []);
-    arr.push({ label: "", testMod: 0, note: "" });
-    await item.update({ "system.variants": arr });
-  });
-  html.find(".psy-variant-remove").on("click", async ev => {
-    const i   = Number(ev.currentTarget.dataset.index);
-    const arr = (item.system.variants || []).filter((_, idx) => idx !== i);
-    await item.update({ "system.variants": arr });
-  });
-  html.find(".psy-variant-field").on("change", async ev => {
-    const i     = Number(ev.currentTarget.dataset.index);
-    const field = ev.currentTarget.dataset.field;
-    const arr   = foundry.utils.deepClone(item.system.variants || []);
-    if (!arr[i]) return;
-    arr[i][field] = field === "testMod" ? (parseInt(ev.currentTarget.value) || 0) : ev.currentTarget.value;
-    await item.update({ "system.variants": arr });
-  });
-
   // ── Оружие: доп. профили ББ (Крюк/Посох, стр. 207-221) ────────────────────
   const profIdxOf = el => Number(el.closest(".wprofile-card")?.dataset.idx);
   html.find(".wprofile-add").on("click", async () => {
@@ -204,38 +170,6 @@ export function bindCombatListeners(sheet, html) {
     if (!p) return;
     p[field] = val;
     await item.update({ "system.profiles": arr });
-  });
-
-  // ── Усиление оружия психосилой: особые свойства (тот же список) ────────────
-  html.find(".wbuff-add-select").on("change", async ev => {
-    const key = ev.currentTarget.value;
-    if (!key) return;
-    const props = foundry.utils.deepClone(item.system.effects?.weaponBuff?.addProps || []);
-    if (!props.some(p => p.key === key)) {
-      props.push({ key, rating: 0, rating2: 0 });
-      await item.update({ "system.effects.weaponBuff.addProps": props });
-    }
-  });
-  html.find(".wbuff-remove").on("click", async ev => {
-    const key   = ev.currentTarget.dataset.key;
-    const props = (item.system.effects?.weaponBuff?.addProps || []).filter(p => p.key !== key);
-    await item.update({ "system.effects.weaponBuff.addProps": props });
-  });
-  html.find(".wbuff-rating").on("change", async ev => {
-    const key   = ev.currentTarget.dataset.key;
-    const field = ev.currentTarget.dataset.field;
-    const val   = parseInt(ev.currentTarget.value) || 0;
-    const props = foundry.utils.deepClone(item.system.effects?.weaponBuff?.addProps || []);
-    const p     = props.find(x => x.key === key);
-    if (p) { p[field] = val; await item.update({ "system.effects.weaponBuff.addProps": props }); }
-  });
-  html.find(".wbuff-rating-dice").on("change", async ev => {
-    const key   = ev.currentTarget.dataset.key;
-    const field = ev.currentTarget.dataset.field;
-    const val   = ev.currentTarget.value.trim();
-    const props = foundry.utils.deepClone(item.system.effects?.weaponBuff?.addProps || []);
-    const p     = props.find(x => x.key === key);
-    if (p) { p[field] = val; await item.update({ "system.effects.weaponBuff.addProps": props }); }
   });
 
   // ── Модификация оружия: даруемые/убираемые свойства ────────────────────────

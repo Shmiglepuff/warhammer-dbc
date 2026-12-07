@@ -5,6 +5,7 @@ import { POSSESSION_GIFTS } from "../../constants/possession.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF, SKILL_SPECIALTY_RU, ruSpecialty } from "../../constants/skills.mjs";
 import { WEAPON_PROPERTIES } from "../../constants/weapon-properties.mjs";
+import { parsePsyProps } from "../../combat/psy-formula.mjs";
 import { resolveCharFormula } from "../../helpers/utils.mjs";
 import { CONDITIONS_DEF } from "../sheet-helpers.mjs";
 import { TALENT_LIBRARY } from "../../constants/talents-library.mjs";
@@ -375,40 +376,35 @@ export function _resolveCharFormula(formula, chars, corB = 0) {
   return resolveCharFormula(formula, chars, corB);
 }
 
-// Парсит текст особых свойств профиля психосилы («Tearing, Felling (4), Toxic (7, 2d10)»)
-// в записи {key,rating,rating2}. Имена сопоставляются по label/en реестра.
+// Парсит текст особых свойств профиля психосилы («Tearing, Felling (4), Blast (PR), Toxic (PR, 2d10+PR)»)
+// в записи {key,rating,rating2,ratingF?,rating2F?} через единый движок psy-formula.mjs.
 export function _parsePsyPropsText(text) {
   if (!text) return [];
-  const tokens = []; let depth = 0, cur = "";
-  for (const ch of String(text)) {
-    if (ch === "(") depth++;
-    else if (ch === ")") depth--;
-    if (ch === "," && depth === 0) { tokens.push(cur.trim()); cur = ""; }
-    else cur += ch;
+  return parsePsyProps(text).map(e => ({ rating2: 0, ...e }));
+}
+
+/**
+ * Формирует патч обновления психосилы при ручном переключении поддержания на листе,
+ * сохраняя актуальные manifestedEPR/manifestedBPR/manifestedDoS при включении.
+ */
+export function buildPsySustainUpdate(actor, item, sustained) {
+  const on = Boolean(sustained);
+  if (!on) {
+    return {
+      "system.isSustained": false,
+      "system.cycleFree": false
+    };
   }
-  if (cur.trim()) tokens.push(cur.trim());
-  const byName = {};
-  for (const d of Object.values(WEAPON_PROPERTIES)) {
-    byName[d.label.toLowerCase()] = d.key;
-    if (d.en) byName[d.en.toLowerCase()] = d.key;
-  }
-  const out = [];
-  for (const tok of tokens) {
-    if (!tok) continue;
-    const m = tok.match(/^(.*?)\s*\((.*)\)\s*$/);
-    let name = tok, rating = null;
-    if (m) { name = m[1].trim(); rating = m[2].trim(); }
-    const key = byName[name.toLowerCase()];
-    if (!key) continue;
-    const entry = { key, rating: 0, rating2: 0 };
-    if (rating != null) {
-      const parts = rating.split(",").map(s => s.trim());
-      const r1 = parseInt(parts[0]); if (!isNaN(r1)) entry.rating = r1;
-      if (parts[1] != null) { const r2 = parseInt(parts[1]); if (!isNaN(r2)) entry.rating2 = r2; }
-    }
-    out.push(entry);
-  }
-  return out;
+  const basePR = Number(actor?.system?.psyker?.rating) || 0;
+  const curPR = Number(actor?.system?.psyker?.currentRating) || 0;
+  const ePR = curPR || basePR;
+  return {
+    "system.isSustained": true,
+    "system.cycleFree": false,
+    "system.manifestedEPR": Number(item?.system?.manifestedEPR) || ePR,
+    "system.manifestedBPR": Number(item?.system?.manifestedBPR) || basePR,
+    "system.manifestedDoS": Number(item?.system?.manifestedDoS) || 1
+  };
 }
 
 // Метка характеристики с учётом мировоззрения: у Хаосита «Влияние» → «Бесчестие».

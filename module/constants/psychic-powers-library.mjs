@@ -17,42 +17,12 @@
  * требования сохраняются в тексте effect, чтобы ничего не терялось.
  */
 
-import { WEAPON_PROPERTIES } from "./weapon-properties.mjs";
+import { parsePsyProps } from "../combat/psy-formula.mjs";
+import { compilePsychicPowerMechanics, createEmptyPsyEffects } from "./psy-effects-compiler.mjs";
 import { AELDARI_PSY_RAW } from "./aeldari-psy-library.mjs";
 import { TOAD_PSY_RAW } from "./toad-psy-library.mjs";
 
 const IMG = "icons/svg/daze.svg";
-
-// Свойства атаки «Blast (PR), Arc (6/2d10+PR), Felling (Cor.b)» → weaponProps.
-// Числовой рейтинг — в rating; формула от PR/бонусов — в ratingF/rating2F
-// (считается при манифестации от эPR урона, см. character/psy.mjs).
-const PROP_KEY = Object.fromEntries(Object.values(WEAPON_PROPERTIES)
-  .flatMap(d => [[d.label.toLowerCase(), d.key], ...(d.en ? [[d.en.toLowerCase(), d.key]] : [])]));
-function psyProps(str) {
-  const out = [];
-  const tokens = []; let depth = 0, cur = "";
-  for (const ch of String(str || "")) {
-    if (ch === "(") depth++;
-    if (ch === ")") depth--;
-    if (ch === "," && depth === 0) { tokens.push(cur.trim()); cur = ""; }
-    else cur += ch;
-  }
-  if (cur.trim()) tokens.push(cur.trim());
-  for (const tok of tokens) {
-    const m = tok.match(/^(.*?)\s*\((.*)\)\s*$/);
-    const name = (m ? m[1] : tok).trim();
-    const key = PROP_KEY[name.toLowerCase()];
-    if (!key) continue;
-    const e = { key, rating: 0 };
-    if (m) {
-      const [r1, r2] = m[2].split("/").map(x => x.trim());
-      if (/^-?\d+$/.test(r1.replace("–", "-"))) e.rating = Number(r1.replace("–", "-")); else e.ratingF = r1;
-      if (r2 != null) { if (/^\d+$/.test(r2)) e.rating2 = Number(r2); else e.rating2F = r2; }
-    }
-    out.push(e);
-  }
-  return out;
-}
 
 // powerType: attack|aura|infusion|duration|change|touch|indirect|summon|
 //            psychicBlade|psychicShoot|concentration|cycle|other
@@ -64,6 +34,8 @@ function P(name, o) {
     name, type: "psychicPower", img: IMG,
     system: {
       description: "", notes: "", cost: o.xp ?? 0,
+      book: o.book || "", source: o.src || "", requirement: o.req || "",
+      duration: o.dur || "", targetMode: o.tmode || "", maxTargets: o.tmax || "",
       discipline: "", subtype: "", powerType: o.pt || "other",
       extraTypes: [], shootSubtype: o.st || "", cycle: o.cyc ?? 0,
       prRequired: o.pr ?? 1, testChar: o.tc || "wp", testMod: o.test ?? 0,
@@ -72,14 +44,11 @@ function P(name, o) {
       damage: o.dmg || "", damageType: o.dmgT || "energy", damageSubtype: o.dsub || "", penetration: o.pen ?? 0,
       penFormula: o.penF || "",
       opposed: { char: o.vs || "", mod: o.vsMod ?? 0, safe: !!o.vss },
-      weaponProps: psyProps(o.props), charDamageStat: "", charDamageFormula: "",
+      weaponProps: parsePsyProps(o.props), charDamageStat: "", charDamageFormula: "",
       profiles: [], variants: [],
-      effect: o.fx || "", isSustained: false,
-      effects: {
-        charBonusStat: "", charBonusValue: 0, charBonuses: [],
-        armourAll: 0, fearRating: 0, sizeMod: 0, grantedTraits: "",
-        weaponBuff: { enabled: false, scope: "equipped", damageMod: 0, penMod: 0, rangeMod: 0, addProps: [] }
-      }
+      effect: o.fx || "", isSustained: false, cycleFree: false,
+      manifestedEPR: 0, manifestedBPR: 0, manifestedDoS: 0,
+      effects: createEmptyPsyEffects()
     }
   };
 }
@@ -99,12 +68,15 @@ const SUBTYPE_FIX = {
   "Малые Психосилы": "Малые психосилы", "Колдовской Клинок": "Колдовской клинок",
   "Амальгамы 1": "Амальгамы", "Амальгамы 2": "Амальгамы"
 };
-// grp заодно проставляет discipline + subtype по пути папки.
+// grp заодно проставляет discipline + subtype по пути папки и компилирует механику.
 const grp = (folder, arr) => {
   const discipline = DISC_BY_FOLDER[folder[1]] || "";
   const leaf = folder[folder.length - 1];
   const subtype = SUBTYPE_FIX[leaf] ?? (folder.length > 2 ? leaf : "");
-  return arr.map(p => ({ ...p, folder, system: { ...p.system, discipline, subtype } }));
+  return arr.map(p => compilePsychicPowerMechanics(
+    { ...p, folder, system: { ...p.system, discipline, subtype } },
+    { bookHint: "core" }
+  ));
 };
 
 const T = ["ПСИХОСИЛЫ", "ТАУМАТУРГИЯ"];
@@ -188,7 +160,7 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
     P("Smite / Сокрушение", { st:"projectile", penF:"PR", xp: 100, pr: 1, test: 20, act: "half", rng: "PR×10м", pt: "psychicShoot",
       dmg: "2d10+PR", dmgT: "energy", pen: 0,
       fx: "Атака · Психический Снаряд · Стрельба. Профиль: Rng PR×10м, 2d10+PR E, Pen PR. В обычном режиме вызывает Феномен только на 99." }),
-    P("Psychic Maelstrom / Психический Вихрь", { st:"breath", props:"Spray", xp: 350, pr: 4, test: -30, act: "half", rng: "30м", pt: "psychicShoot",
+    P("Psychic Maelstrom / Психический Вихрь", { st:"breath", props:"Spray", penF:"PR", xp: 350, pr: 4, test: -30, act: "half", rng: "30м", pt: "psychicShoot",
       dmg: "2d10+2×PR", dmgT: "energy", pen: 0,
       fx: "Атака · Психическое Дыхание · Стрельба. Треб.: Smite, For.Lore(Psykers)+10. Профиль: 30м, 2d10+2×PR E, Pen PR, Spray." }),
     P("Mist Shroud / Саван Тумана", { xp: 150, pr: 2, test: 10, act: "half", rng: "PR×20м", pt: "summon", sus: true,
@@ -488,8 +460,8 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
     P("Ballista / Баллиста", { xp: 400, pr: 5, test: -20, act: "half", rng: "PR×10м", pt: "attack",
       dmg: "2×PR", dmgT: "impact", pen: 0,
       fx: "Атака · Стрельба. Треб.: Battering Ram. Незакреплённое одноручное рукопашное оружие наносит PR попаданий своим профилем с 2×PR Dmg вместо S.b (стрелковые атаки с любого направления). Любое можно сделать Избирательным (W+0 со штрафом по части тела; провал — в торс). Затем оружие бросить в дальности или вернуть." }),
-    P("Vortex of Doom / Вихрь Рока", { dsub:"Cr", st:"blast", props:"Blast (Х), Linger (?/1d10)", penF:"2×X", xp: 800, pr: 7, test: -30, act: "full", rng: "PR×10м", pt: "attack",
-      dmg: "3d10+Х", dmgT: "impact", pen: 0,
+    P("Vortex of Doom / Вихрь Рока", { dsub:"Cr", st:"blast", props:"Blast (X), Linger (?/1d10)", penF:"2×X", xp: 800, pr: 7, test: -30, act: "full", rng: "PR×10м", pt: "attack",
+      dmg: "3d10+X", dmgT: "impact", pen: 0,
       fx: "Атака · Психический Взрыв (Х) · Стрельба. Треб.: Press. Х = ½Успехи(окр.▲). Профиль: 3d10+Х I(Cr), Pen 2×Х, Blast (Х), Linger (?/1d10). В начале Хода псайкер W+5×тPR−5×Х; др. псайкеры с Mind Over Matter в Х×10м могут Реакцией тоже бросить. Победитель (по Успехам/тPR/W) тратит Успехи на ±1 Х или сдвиг на 1 м (Linger). Никто не прошёл — Х +1d10−6, случайный сдвиг. Х=0 — развеивается." }),
     P("Force Bolt / Силовой Снаряд", { dsub:"Cr", st:"projectile", xp: 200, pr: 1, test: 10, act: "half", rng: "PR×10м", pt: "attack",
       dmg: "1d10+2+2×PR", dmgT: "impact", pen: 0,
@@ -521,7 +493,7 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
       fx: "Изменение · Касание. Треб.: Levitation. Поднять и управлять неодушевлённым объектом ≤PR×1т (можно вырывать куски из непрочных материалов). Движение ≤W.b×2 м/полудействие или W.b×6 м/полное (в пределах поддержания). Как укрытие/транспорт/оружие: атака W−20, Избегание +20, попадание 2d10+<1 за 100кг, не более дистанции разгона> I(Cr), Pen 0 по цели и объекту." }),
     P("Gravitic Infusion / Гравитационное Вливание", { xp: 400, pr: 5, test: -20, act: "half", rng: "Касание", pt: "change",
       fx: "Изменение. Треб.: Personal Gravity. Накладывает <Успехи> Гравитационных Вливаний. Если Вливания×150кг > массы цели — псайкер меняет направление (не силу) её гравитации (пока Вливания не упадут ниже массы; −1 Вливание/Раунд). Метание: W+20 на попадание, снаряд и цель 2d10+<1 за 100кг, не более дистанции разгона> I(Cr), Pen 0 (цель — как урон от Падения, можно Сгруппироваться)." }),
-    P("Weight of the World / Тяжесть Мира", { st:"blast", props:"Blast (PR)", xp: 800, pr: 7, test: -20, act: "full", rng: "PR×15м", pt: "attack",
+    P("Weight of the World / Тяжесть Мира", { st:"blast", penF:"3×PR", props:"Blast (PR), Felling (½PR (окр.▲)), Grav", xp: 800, pr: 7, test: -20, act: "full", rng: "PR×15м", pt: "attack",
       dmg: "", dmgT: "impact", pen: 0,
       fx: "Атака · Незримое · Психический Взрыв (PR) · Стрельба. Треб.: Gravity Field. Профиль: PR×15м, Pen 3×PR, Blast (PR), Felling (½PR окр.▲), Grav. Все твёрдые поверхности в зоне крошатся, становясь Трудным Ландшафтом (−10)." })
   ]),
@@ -877,7 +849,7 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
       fx: "Атака · Биоманипуляция · Рукопашное · Физическое. Действие: зависит от базы. Треб.: Hammerhand. Рукопашный Приём (любая база, кроме Верховой), нужна свободная рука. PR безоружных попаданий по целям в рукопашной; Избирательные: 3+ конечность, 5+ голова, 7+ сочленения, 9+ глаза. Отдельные атаки." }),
     P("Iron Arm / Железная Рука", { xp: 250, pr: 4, test: -20, act: "half", rng: "Сам", pt: "infusion", sus: true,
       fx: "Биоманипуляция · Вливание. Треб.: Hammerhand. +5×PR AP в обе руки, Deflect Shot и Blade Shield для голых рук (Power Field, Баланс 2 для парирования). +1 Реакция (только парирование). Игнорирует разницу Размеров при парировании руками." }),
-    P("Heart Grasp / Хватка Сердца", { vs:"t", xp: 700, pr: 7, test: -30, act: "attack", rng: "Ближний бой", pt: "attack",
+    P("Heart Grasp / Хватка Сердца", { vs:"t", xp: 700, pr: 7, test: -30, act: "half", rng: "Ближний бой", pt: "attack",
       fx: "Атака · Биоманипуляция · Рукопашное · Физическое. Психотест W−30 vs T+0. Действие: зависит от базы. Треб.: Flurry of Blows. Рукопашный Приём; Избегание до встречного T (цель должна набрать больше Успехов). Победа: PR часов чувствует сердце цели, до 2 раз/Раунд (даже вне Хода): боль (потеря Реакций+пропуск Хода), замедлить (T.b Усталости), усилить (одно действие → Неудача), разорвать (смерть, если нет 2-го сердца). Учит эту силу → Hammerhand/Iron Arm получают Цикл (5), Flurry — Феномены на 99." })
   ]),
 
@@ -889,7 +861,7 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
   grp([...PYR, "Разное"], [
     P("Cauterize / Прижечь", { xp: 100, pr: 1, test: 10, act: "half", rng: "PR×5м", pt: "attack",
       fx: "Атака · Изменение · Открытое Пламя. Треб.: Manifest Flame. Прижигает рану (как обычное Прижигание, но 1 урон в T и 1 Усталости). Избегание +20; незафиксированный обязан Избегать. Можно прижечь глубже (снять Crippling), но +1 непоглощ. E(Fl)." }),
-    P("White Flame / Белое Пламя", { xp: 400, pr: 5, test: -10, act: "half", rng: "Сам", pt: "infusion", sus: true,
+    P("White Flame / Белое Пламя", { dsub:"Fl", penF:"PR", props:"Blinding (0), Contained, Flame (2d10), Power Field", xp: 400, pr: 5, test: -10, act: "half", rng: "Сам", pt: "infusion", sus: true,
       dmg: "1d10+2×PR", dmgT: "energy", pen: 0,
       fx: "Вливание · Личное Пламя. Треб.: Manifest Flame. Источник Открытого Пламени в руке (занята). Безоружные атаки рукой: 1d10+2×PR E(Fl), Pen PR, Blinding(0), Contained, Flame(2d10), Power Field. Силы Открытого Пламени из этой сферы получают Blinding(0) и Flame(2d10) при поджоге." })
   ]),
@@ -915,16 +887,16 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
     P("Inferno / Инферно", { dsub:"Fl", st:"blast", props:"Blast (PR), Flame", xp: 500, pr: 6, test: -20, act: "half", rng: "PR×20м", pt: "attack",
       dmg: "2d10+2×PR", dmgT: "energy", pen: 0,
       fx: "Атака · Открытое Пламя · Психический Взрыв (PR) · Стрельба. Треб.: Fire Storm. Сгусток сжатой плазмы вырывается из пламени по команде пироманта и взрывается вспышкой жидкого пламени. Профиль: PR×20м, 2d10+2×PR E(Fl), Pen 0, Blast (PR), Flame." }),
-    P("Sunburst / Солнечная Вспышка", { dsub:"Fl", st:"blast", props:"Blast (PR)", xp: 200, pr: 3, test: -10, act: "free", rng: "Сам", pt: "attack",
+    P("Sunburst / Солнечная Вспышка", { dsub:"Fl", st:"blast", props:"Blast (PR), Blinding (0)", xp: 200, pr: 3, test: -10, act: "free", rng: "Сам", pt: "attack",
       dmg: "1d10+PR", dmgT: "energy", pen: 0,
       fx: "Атака · Открытое Пламя · Психический Взрыв (PR) · Стрельба. Треб.: Fire Bolt. Из пламени на псайкере; взрыв на нём (он и опора не задеты). Профиль: 1d10+PR E(Fl), Pen 0, Blast (PR), Blinding (0)." }),
-    P("Flame Breath / Огненное Дыхание", { dsub:"Fl", st:"breath", props:"Flame, Spray", xp: 300, pr: 4, test: -10, act: "half", rng: "PR×5м", pt: "attack",
+    P("Flame Breath / Огненное Дыхание", { dsub:"Fl", st:"breath", props:"Flame, Spray, Linger (PR)", xp: 300, pr: 4, test: -10, act: "half", rng: "PR×5м", pt: "attack",
       dmg: "2d10+2×PR", dmgT: "energy", pen: 0,
       fx: "Атака · Психическое Дыхание · Стрельба. Треб.: Fire Barrage. Нужен открытый рот/глаза. Профиль: PR×5м, 2d10+2×PR E(Fl), Pen 0, Flame, Spray, Linger (PR)." }),
     P("Molten Beam / Раскалённый Луч", { dsub:"Fl", st:"projectile", props:"Flame, Melta", penF:"2×PR", xp: 500, pr: 5, test: -30, act: "half", rng: "PR×5м", pt: "attack",
       dmg: "3d10+2×PR", dmgT: "energy", pen: 0,
       fx: "Атака · Открытое Пламя · Психический Снаряд · Стрельба. Треб.: Fire Storm. Профиль: PR×5м, 3d10+2×PR E(Fl), Pen 2×PR, Flame, Melta. >15 урона после Поглощения (или Избегание) — луч поражает следующую цель на линии до остановки/макс. дальности." }),
-    P("Dancing Sun / Танцующее Солнце", { xp: 600, pr: 7, test: -30, act: "full", rng:"PR×1м / PR×10м (П)", pt: "attack", sus: true,
+    P("Dancing Sun / Танцующее Солнце", { penF:"3×PR", props:"Deflagrate (PR)", xp: 600, pr: 7, test: -30, act: "full", rng:"PR×1м / PR×10м (П)", pt: "attack", sus: true,
       dmg: "3d10+3×PR", dmgT: "energy", pen: 0,
       fx: "Атака · Открытое Пламя · Призыв. Поддержание: Полудействие. Треб.: Fire Storm. Сфера плазмы Ø1м из источника пламени (псайкер иммунен). Своб. действием двигать на PR×2м — на пути 3d10+3×PR E, Pen 3×PR, Deflagrate (PR) (Избегание +20). Аура жара PR×1м: 1d10+2×PR E(Fl) (Blast)." })
   ]),
@@ -1028,7 +1000,7 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
       fx: "Атака · Аура. Психотест W−10 vs T+0. Каждый в ауре без покровительства Нургла, проигравший встречный: 1d10+PR C, Pen 0, и Оглушение до начала своего Хода. Heightened Senses (Hearing) — −10 встречному. Лишённые слуха иммунны." }),
     P("Brain Fever / Мозговая Горячка", { vs:"t", xp: 100, pr: 1, test: -10, act: "half", rng: "PR×5м", pt: "attack",
       fx: "Атака · Длительное (PR Раундов) · Изменение. Психотест W−10 vs T+0. Цель 1 Усталости и при каждом Ментальном действии — W+0; провал → 1 Усталости и действие не совершается (теряет потраченное)." }),
-    P("Rain of Foulness / Отвратный Дождь", { st:"blast", props:"Blast (1+Успехи)", xp: 300, pr: 1, test: 0, act: "half", rng: "PR×20м", pt: "attack",
+    P("Rain of Foulness / Отвратный Дождь", { st:"blast", penF:"PR", props:"Blast (1+Успехи), Corrosive (1), Toxic (3)", xp: 300, pr: 1, test: 0, act: "half", rng: "PR×20м", pt: "attack",
       dmg: "1d10+7", dmgT: "chemical", pen: 0,
       fx: "Атака · Психический Взрыв (1+Успехи) · Стрельба. Профиль: PR×20м, 1d10+7 C, Pen PR, Blast (1+Успехи), Corrosive (1), Toxic (3). Покровительство Нургла игнорирует Corrosive. Попавшие без покровительства — тест Подавление+0." }),
     P("Putrefying Embrace / Гнилостные Объятья", { cyc:7, xp: 200, pr: 1, test: -30, act: "half", rng: "Сам", pt: "infusion", sus: true,
@@ -1037,7 +1009,7 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
       fx: "Атака · Аура. Пока псайкер касается земли: земля/пол в ауре → серо-зелёное болото. Без покровительства Нургла пересекающий — А+0 или падение (не встал в след. Ход — тонет). После: вся растительность гибнет, не растёт 7 лет." }),
     P("Acidium Vitae / Кислотная Кровь", { cyc:3, xp: 300, pr: 4, test: -20, act: "half", rng: "Сам", pt: "infusion", sus: true,
       fx: "Вливание · Цикл (3). При получении R/I/X урона: все без покровительства Нургла в 3м — А−10 или 1d10+PR C, Pen 5, Corrosive (1), Toxic (1) (атакующие естественным оружием авто-провал). Иммунитет к Кровотечению." }),
-    P("Corpse Burst / Трупный Взрыв", { xp: 200, pr: 4, test: 0, act: "half", rng: "30м", pt: "attack",
+    P("Corpse Burst / Трупный Взрыв", { props:"Blast (PR), Toxic (2)", xp: 200, pr: 4, test: 0, act: "half", rng: "30м", pt: "attack",
       dmg: "1d10+PR", dmgT: "chemical", pen: 0,
       fx: "Атака · Изменение · Незримое. Только на труп: уничтожается, шаблон 1d10+PR C, Pen 0, Blast (PR), Toxic (2). Все в радиусе А+0 или −10 WS/BS на 1 Раунд; враги — Страх 2, если взорван труп товарища." }),
     P("Tendrils of Corrosion / Жилы Коррозии", { xp: 300, pr: 3, test: 0, act: "half", rng: "20м", pt: "attack",
@@ -1048,7 +1020,7 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
       fx: "Вливание. Треб.: T 40+. Unnatural T (+PR), но −10 к A." }),
     P("Ward of Worms / Оберег Червей", { xp: 500, pr: 5, test: -10, act: "half", rng: "Сам", pt: "infusion",
       fx: "Вливание · Длительное (2×PR Раундов). Треб.: Inf 40+. При рукопашном попадании — Реакцией черви на атакующего: 1d10+PR C, Pen 5, Tearing, Toxic (2), игнор негерметичной брони (не тратит Реакцию). Можно развеять досрочно — психический шторм PR×5м (Успехи попаданий) тем же профилем. Убитая жертва → ходячий труп (½ хар-к, 7 Ран, под контролем)." }),
-    P("Nurgle's Rot / Гниль Нургла", { tc: "cor", xp: 400, pr: 1, test: 0, act: "half", rng: "PR×5м (Аура)", pt: "attack", sus: true,
+    P("Nurgle's Rot / Гниль Нургла", { tc: "cor", props:"Tainted, Toxic (4)", xp: 400, pr: 1, test: 0, act: "half", rng: "PR×5м (Аура)", pt: "attack", sus: true,
       dmg: "1d10+PR", dmgT: "chemical", pen: 0,
       fx: "Атака · Аура. Психотест Cor+0. Поддержание: Полудействие. Треб.: Cor 30+. Начинающие Ход в ауре/входящие: 1d10+PR C, Pen 0, Tainted, Toxic (4), игнор негерметичной брони. Покровительство Нургла иммунно. После: выжившие T−30 или заражаются болезнью Гниль Нургла (Чумонос/Герольд из трупа)." }),
     P("Vile Contagion / Гнусное Заражение", { tc: "cor", xp: 400, pr: 1, test: -10, act: "half", rng: "PR×10м", pt: "change", sus: true,
@@ -1070,7 +1042,7 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
     P("Mindscourge / Мыслеплеть", { st:"projectile", props:"Shocking, Warp Weapon", xp: 250, pr: 4, test: 0, act: "half", rng: "PR×25м", pt: "attack",
       dmg: "1d10+PR", dmgT: "energy", pen: 0,
       fx: "Атака · Психический Снаряд · Стрельба. Только на разумных. Профиль: PR×25м, 1d10+PR E, Pen 0, Shocking, Warp Weapon. Выжившая цель: <Успехи> Ходов в начале Хода 1d5 в I, W и F (один бросок на три)." }),
-    P("Befuddling Curse / Одурманивающее Проклятье", { st:"projectile", xp: 250, pr: 3, test: 0, act: "half", rng: "PR×10м", pt: "attack",
+    P("Befuddling Curse / Одурманивающее Проклятье", { st:"projectile", props:"Hallucinogenic (PR)", xp: 250, pr: 3, test: 0, act: "half", rng: "PR×10м", pt: "attack",
       fx: "Атака · Психический Снаряд · Стрельба. Профиль: PR×10м, без урона, Hallucinogenic (PR)." }),
     P("Labyrinthine Conundrum / Загадка Лабиринта", { vs:"wp", xp: 300, pr: 4, test: 0, act: "half", rng: "PR×20м", pt: "attack",
       fx: "Атака · Длительное (Особое) · Изменение. Психотест W+0 vs W+0. Треб.: I 50+, Logic+0. Держится, пока цель не пройдёт тест или впадёт в кому. В начале Хода — Int+0/Logic+0 со штрафом −5×Успехи; успех развеивает; провал — Ступор 1 Раунд и 1d10 в I (с Инкантациями 2d10)." }),
@@ -1278,14 +1250,14 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
       fx: "Генное Наследие · Изменение (2×PR). Треб.: Ancestral Hand. Цели — Преимущество на все тесты Морали. Псайкер может использовать Пси-Капюшон против сил на цели без траты Реакций (или защищать их как с капюшоном, тратя Реакции)." }),
     P("Invictus / Непобедимый", { cyc:5, xp: 200, pr: 2, test: 0, act: "half", rng:"PR×5м / PR×15м (П)", pt: "change", sus: true,
       fx: "Генное Наследие · Изменение (2×PR) · Цикл (5). Треб.: Ancestral Hand. Раз в Раунд каждая попавшая под удар цель может поменять часть тела попадания (конечная зона должна быть защищена силовой бронёй)." }),
-    P("Heroic Smite / Героическое Сокрушение", { st:"projectile", xp: 250, pr: 3, test: 10, act: "half", rng: "PR×10м", pt: "attack",
+    P("Heroic Smite / Героическое Сокрушение", { st:"projectile", penF:"PR", props:"Extreme (9), Tearing", xp: 250, pr: 3, test: 10, act: "half", rng: "PR×10м", pt: "attack",
       dmg: "3d10+2×PR", dmgT: "blast", pen: 0,
       fx: "Атака · Психический Снаряд · Стрельба. Треб.: Ancestral Hand. Профиль: PR×10м, 3d10+2×PR X, Pen PR, Extreme (9), Tearing. Лоялист vs Хаосит (и наоборот) — Extreme (6) вместо (9)." }),
     P("Gene-Bonds / Гено-Связь", { xp: 200, pr: 3, test: -10, act: "full", rng:"PR×5м / PR×15м (П)", pt: "change", sus: true,
       fx: "Генное Наследие · Изменение (2×PR). Треб.: Invictus. Получив непоглощ. урон, цель уменьшает его вдвое (окр.▼), распределяя вторую половину как непоглощ. R между другими целями с тем же Геносеменем. Без других целей того же наследия — нет эффекта." }),
     P("Null Zone / Нуль Зона", { xp: 400, pr: 4, test: 0, act: "half", rng: "PR×10м (Аура)", pt: "aura",
       fx: "Аура. Треб.: Heroic Smite. До начала след. Хода все Силовые Щиты в ауре −5×PR к Рейтингу (до перегрузки) от атак Космодесантников (дружественных и враждебных)." }),
-    P("Wrath of Ages / Гнев Веков", { st:"storm", xp: 350, pr: 4, test: -10, act: "half", rng: "PR×10м", pt: "attack",
+    P("Wrath of Ages / Гнев Веков", { st:"storm", penF:"PR", props:"Tearing", xp: 350, pr: 4, test: -10, act: "half", rng: "PR×10м", pt: "attack",
       dmg: "1d10+2×PR", dmgT: "blast", pen: 0,
       fx: "Атака · Психический Шторм · Стрельба. Треб.: Heroic Smite. Профиль: PR×10м, 1d10+2×PR X, Pen PR, Tearing. Попавшие/Избежавшие — тест Подавление−20." }),
     P("Might of Heroes / Мощь Героев", { xp: 400, pr: 5, test: -10, act: "full", rng:"PR×5м / PR×15м (П)", pt: "change", sus: true,
@@ -1328,8 +1300,18 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
   // Дисциплины «Книги Аэльдари» и «Ответвлений» (docx-версии); aeldari-psy-library.mjs.
   // ═══════════ «ЖАБЬЯ КНИГА ПСАЙКЕРОВ» (автор — Жаба) ═══════════
   // Дисциплины ксеносов и Хаоса; toad-psy-library.mjs. Обе — автогенерация.
-  [...AELDARI_PSY_RAW, ...TOAD_PSY_RAW].map(([name, folder, discipline, subtype, o, profiles]) => {
+  AELDARI_PSY_RAW.map(([name, folder, discipline, subtype, o, profiles]) => {
     const p = P(name, o);
-    return { ...p, folder, system: { ...p.system, discipline, subtype, profiles } };
+    return compilePsychicPowerMechanics(
+      { ...p, folder, system: { ...p.system, discipline, subtype, profiles } },
+      { bookHint: "aeldari" }
+    );
+  }),
+  TOAD_PSY_RAW.map(([name, folder, discipline, subtype, o, profiles]) => {
+    const p = P(name, o);
+    return compilePsychicPowerMechanics(
+      { ...p, folder, system: { ...p.system, discipline, subtype, profiles } },
+      { bookHint: "toad" }
+    );
   })
 );

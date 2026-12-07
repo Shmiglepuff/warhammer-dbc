@@ -12,10 +12,46 @@ import { gearNameRu }                                          from "../../const
 import { techMeta }                                            from "../../constants/tech-header.mjs";
 import { DISC_COLOR, PSY_ICON, PSY_TARGETED,
          TECH_COLOR, TECH_ICON, splitName }                    from "../../constants/power-colors.mjs";
+import { summarizePsyPowerBadges, resolvePsyCastPreview }      from "../item/psy-constructor.mjs";
+import { buildItemChatHtml }                                   from "../character/qol-helpers.mjs";
+import { applyChatMode, chatMode }                             from "../../helpers/utils.mjs";
+import { esc }                                                 from "../../helpers/html.mjs";
 
-const PSY_ABBR = { wp: "WP", int: "Int", per: "Per", fel: "Fel", cor: "Cor", psyniscience: "Псин" };
 const RES_LABEL = { cognition: "Когниция", energy: "Энергия" };
 const IRON_MOD  = { poor: "−10", common: "0", good: "+5", best: "+10" };
+
+let _psyChatDelegated = false;
+
+function _ensurePsyChatDelegation() {
+  if (_psyChatDelegated || typeof document === "undefined") return;
+  _psyChatDelegated = true;
+  document.addEventListener("click", async (ev) => {
+    const btn = ev.target?.closest?.(".psy-chat-btn[data-item-id]");
+    if (!btn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const itemId = btn.dataset.itemId;
+    const actorUuid = btn.dataset.actorUuid || "";
+    const actorId = btn.dataset.actorId || "";
+    let actor = null;
+    try {
+      if (actorUuid && typeof fromUuid === "function") actor = await fromUuid(actorUuid);
+    } catch (_e) { /* fallback below */ }
+    if (!actor && actorId) actor = game?.actors?.get?.(actorId) || null;
+    const item = actor?.items?.get?.(itemId);
+    if (!item || typeof ChatMessage === "undefined") return;
+    const badges = summarizePsyPowerBadges(item.system);
+    const badgeHtml = badges.length
+      ? `<div class="pgx-chat-badges">${badges.map(b => `<span class="pgx-badge is-${esc(b.kind)}">${esc(b.text)}</span>`).join(" ")}</div>`
+      : "";
+    const baseHtml = buildItemChatHtml(item);
+    const finalHtml = badgeHtml ? `${baseHtml.replace(/<\/div>\s*$/, "")}${badgeHtml}</div>` : baseHtml;
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: finalHtml
+    }, chatMode()));
+  });
+}
 
 /**
  * Группировка сил для вкладок «Пси»/«Тех»: дисциплина (в порядке словаря) →
@@ -56,45 +92,65 @@ function groupPowers(list, DICT, discOf, subOf, cmp, colorOf) {
 
 /** Заполнить психосилы (вкладки ПСИ / Бой / Развитие). */
 export function applyPsyPowersContext(context, actor, allItems) {
+  _ensurePsyChatDelegation();
   context.abilityPsychicPowers = allItems.filter(i => i.type === "psychicPower").map(i => ({
     id:   i.id,
     name: gearNameRu(i.name),
     cost: i.system.cost || 0
   }));
-  const _psyTpr   = Number(actor.system.psyker?.currentRating) || 0;
-  const _psyChars = actor.system.characteristics ?? {};
+
+  const actorUuid = actor.uuid || "";
+  const actorId   = actor.id || "";
 
   context.psyPowers = allItems.filter(i => i.type === "psychicPower").map(i => {
     const s         = i.system;
     const nm        = splitName(i.name);
-    const stdChar   = (s.testChar && s.testChar !== "cor" && s.testChar !== "psyniscience") ? s.testChar : null;
-    const charVal   = stdChar && _psyChars[stdChar] ? (_psyChars[stdChar].total || 0) : 0;
-    const threshold = stdChar ? (charVal + 5 * _psyTpr + (Number(s.testMod) || 0)) : null;
+    const cast      = resolvePsyCastPreview(actor.system, s);
+    const badges    = summarizePsyPowerBadges(s);
+    const tMode     = String(s.targetMode || "").trim();
+    const targeted  = (tMode === "self" || tMode === "weapon")
+      ? false
+      : (tMode === "enemy" || tMode === "ally" || tMode === "aoe" ? true : PSY_TARGETED.has(s.powerType));
+    const cycleFree = !!s.cycleFree;
+    const baseSus   = s.sustainCost ?? 1;
+    const penDisp   = String(s.penFormula || "").trim() || (Number(s.penetration) > 0 ? String(s.penetration) : "");
     return {
-      id:                 i.id,
-      name:               i.name,
-      nameRu:             nm.ru, nameEn: nm.en,
-      discKey:            s.discipline || "none",
-      discColor:          DISC_COLOR[s.discipline] || "#9dffc9",
-      typeIcon:           PSY_ICON[s.powerType] || "fa-eye",
-      targeted:           PSY_TARGETED.has(s.powerType),
-      typeLabel:          PSY_POWER_TYPES[s.powerType] ?? s.powerType ?? "",
-      testAbbr:           PSY_ABBR[s.testChar] ?? (s.testChar || "").toUpperCase(),
-      threshold,
-      prRequired:         s.prRequired ?? 0,
-      cost:               s.cost ?? 0,
-      disciplineLabel:    PSY_DISCIPLINES[s.discipline]?.label ?? "",
-      subtype:            s.subtype || "",
-      actionLabel:        PSY_ACTIONS[s.action] ?? s.action ?? "",
-      range:              s.range || "—",
-      sustainable:        s.sustainable || false,
-      isSustained:        s.isSustained || false,
-      sustainCost:        s.sustainCost ?? 1,
-      sustainActionLabel: PSY_ACTIONS[s.sustainAction] ?? s.sustainAction ?? "Свободное",
-      damage:             s.damage || "",
-      damageType:         DAMAGE_TYPES[s.damageType] ?? s.damageType ?? "",
-      penetration:        s.penetration ?? 0,
-      effect:             s.effect || s.description || ""
+      id:                  i.id,
+      actorUuid,
+      actorId,
+      name:                i.name,
+      nameRu:              nm.ru, nameEn: nm.en,
+      discKey:             s.discipline || "none",
+      discColor:           DISC_COLOR[s.discipline] || "#9dffc9",
+      typeIcon:            PSY_ICON[s.powerType] || "fa-eye",
+      targeted,
+      typeLabel:           PSY_POWER_TYPES[s.powerType] ?? s.powerType ?? "",
+      testAbbr:            cast.abbr,
+      testLabel:           cast.fullLabel,
+      threshold:           cast.threshold,
+      hasThreshold:        Number.isFinite(cast.threshold),
+      prRequired:          s.prRequired ?? 0,
+      cost:                s.cost ?? 0,
+      disciplineLabel:     PSY_DISCIPLINES[s.discipline]?.label ?? "",
+      subtype:             s.subtype || "",
+      actionLabel:         PSY_ACTIONS[s.action] ?? s.action ?? "",
+      range:               s.range || "—",
+      sustainable:         s.sustainable || false,
+      isSustained:         s.isSustained || false,
+      cycle:               Number(s.cycle) || 0,
+      cycleFree,
+      sustainCost:         baseSus,
+      effectiveSustainCost:(s.isSustained && cycleFree) ? 0 : baseSus,
+      sustainActionLabel:  PSY_ACTIONS[s.sustainAction] ?? s.sustainAction ?? "Свободное",
+      damage:              s.damage || "",
+      damageType:          DAMAGE_TYPES[s.damageType] ?? s.damageType ?? "",
+      penetration:         s.penetration ?? 0,
+      penDisplay:          penDisp,
+      automationBadges:    badges,
+      badgesCompact:       badges.slice(0, 5),
+      badgesMore:          Math.max(0, badges.length - 5),
+      badgesMoreTip:       badges.slice(5).map(b => b.text).join(" · "),
+      effect:              s.effect || s.description || ""
     };
   });
 }

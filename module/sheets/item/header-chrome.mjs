@@ -128,14 +128,33 @@ export function buildItemHeader(item) {
     case "trait":
       if (s.hasRating) add("Рейтинг", s.hasRating2 ? `${s.rating}/${s.rating2}` : s.rating, "Рейтинг черты", "hi");
       break;
-    case "psychicPower":
-      add("Дисциплина", PSY_DISCIPLINES[s.discipline]?.label ?? "");
+    case "psychicPower": {
+      const discLbl = PSY_DISCIPLINES[s.discipline]?.label ?? "";
+      add("Дисциплина", discLbl, s.subtype ? `${discLbl} · ${s.subtype}` : discLbl);
       add("Тип", typeLabel(PSY_POWER_TYPES, s.powerType));
       add("PR", s.prRequired ?? "", "Требуемый Пси-Рейтинг", "hi");
-      add("Тест", `${CHARACTERISTICS[s.testChar]?.abbr ?? s.testChar ?? ""}${s.testMod ? (s.testMod > 0 ? "+" : "") + s.testMod : ""}`, "Тест проявления", "pen");
-      add("Дальн.", s.range);
-      if (s.sustainable) add("Подд.", `−${s.sustainCost ?? 1}`, "Штраф за поддержание");
+      let tcKey = s.testChar || "wp";
+      if (s.discipline === "divination" && (tcKey === "per" || !s.testChar)) tcKey = "psyniscience";
+      const tcLbl = tcKey === "psyniscience" ? "Псин"
+        : tcKey === "logic" ? "Лог"
+        : tcKey === "cor" ? "Cor"
+        : (CHARACTERISTICS[tcKey]?.abbr ?? tcKey.toUpperCase());
+      const tm = Number(s.testMod) || 0;
+      add("Тест", `${tcLbl}${tm ? (tm > 0 ? `+${tm}` : `−${Math.abs(tm)}`) : ""}`, "Тест проявления", "pen");
+      if (Number(s.cost) > 0) add("Цена", `${s.cost} XP`, "Стоимость изучения в опыте");
+      if (s.damage) {
+        const penTxt = s.penFormula || (Number(s.penetration) > 0 ? String(s.penetration) : "");
+        add("Урон", `${s.damage}${penTxt ? ` Пб ${penTxt}` : ""}`, "Основной профиль урона", "hi");
+      } else {
+        add("Дальн.", s.range);
+      }
+      if (s.sustainable) {
+        const susVal = (s.isSustained && s.cycleFree) ? "−0 (Цикл)"
+          : (Number(s.cycle) > 0 ? `−${s.sustainCost ?? 1} / Ц(${s.cycle})` : `−${s.sustainCost ?? 1}`);
+        add("Подд.", susVal, "Штраф к тPR за поддержание");
+      }
       break;
+    }
     case "techPower":
       add("Дисциплина", TECH_DISCIPLINES[s.discipline]?.label ?? "");
       add("Тип", typeLabel(TECH_MIRACLE_TYPES, s.miracleType));

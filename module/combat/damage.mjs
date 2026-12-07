@@ -99,6 +99,18 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
       };
     }
   }
+  // Психическое силовое поле (Психический Барьер, Мрачная Форма, Нимб Молний — чародейский купол без перегрузки).
+  const psyFF = actor.system?.psyForceField || actor.system?.derived?.psyForceField;
+  if (!skipWarp && !ignoreDome && psyFF) {
+    const pRating = Number(psyFF.rating) || 0;
+    if (pRating > 0 && (!picked || (picked.s.currentRating ?? 0) < pRating)) {
+      picked = {
+        item: { name: `${psyFF.label || "Психический щит"} (1–${pRating})`, update: async () => {} },
+        s: { currentRating: pRating, overloadThreshold: 0, shieldType: "dome", shieldNature: "warp" },
+        p: "", qual: "common"
+      };
+    }
+  }
   if (!picked) return null;
 
   const { item: shieldItem, s, p, qual } = picked;
@@ -228,7 +240,9 @@ export async function applyDamageToActor(actor, damageData) {
     helpless = false,   // цель Беспомощна: урон ×2 до Поглощения (стр. 43)
     critBonus = 0,      // Crippling Strike / Crack Shot: +Dmg, если урон уводит Раны в минус
     changeRating = 0,   // Перемены (X, Тзинч): +X Pen vs бездушных/техники; −X AP укрытий
-    distortion = false  // Деформирование (X, Эльдар): игнорирует AP, Поглощение и любые щиты
+    baneRating = 0,     // Погибель (X, Нургл): при пробитии — T−10×X или Провалы непоглощ. C-урона
+    distortion = false, // Деформирование (X, Эльдар): игнорирует AP, Поглощение и любые щиты
+    unsoakable = false  // Непоглощаемый урон (психосилы/особые эффекты)
   } = damageData;
   let rawDamage = damageData.rawDamage;
   let extreme   = extremeIn;
@@ -253,6 +267,9 @@ export async function applyDamageToActor(actor, damageData) {
   if (distortion) {
     tb = 0; armorAP = 0; effArmorAP = 0; totalAbsorption = 0;
     armorNotes.push("Деформирование (Distortion): игнорирует AP, Поглощение и щиты");
+  } else if (unsoakable) {
+    tb = 0; armorAP = 0; effArmorAP = 0; totalAbsorption = 0;
+    armorNotes.push("Непоглощаемый урон: игнорирует AP и T.b");
   } else if (warpSoak) {
     // Варп-Оружие: игнорирует броню и обычную Стойкость — поглощает только W.b
     tb         = 0;
@@ -262,6 +279,16 @@ export async function applyDamageToActor(actor, damageData) {
     // Hardened Soul (стр. 66): +½I.b (▲) к поглощению Варп-оружия.
     const hs = talentDamageIn(actor).warpSoak;
     if (hs) { totalAbsorption += hs; armorNotes.push(`Hardened Soul: +${hs} к поглощению`); }
+    // Soul Shield / Щит Души: +PR к поглощению урона Warp Weapon.
+    const soulShield = actor.items?.find?.(i => i.type === "psychicPower" && i.system?.isSustained
+      && /Soul Shield|Щит Души/i.test(i.name || ""));
+    if (soulShield) {
+      const ssPR = Number(soulShield.system?.manifestedEPR) || Number(system.psyker?.currentRating) || Number(system.psyker?.rating) || 0;
+      if (ssPR > 0) {
+        totalAbsorption += ssPR;
+        armorNotes.push(`Щит Души: +${ssPR} к поглощению Варп-оружия`);
+      }
+    }
   } else {
     // T.b — не игнорируется пробитием. Разящее снижает Сверхъест. часть Стойкости.
     tb = absorption.toughnessBonus ?? 0;
@@ -400,9 +427,12 @@ export async function applyDamageToActor(actor, damageData) {
   if (helpless) armorNotes.push(`Цель Беспомощна: урон ×2 (${damageData.rawDamage} → ${rawDamage})`);
 
   // ── Бросок силового щита ПОСЛЕ Поглощения (стр. 240: только если прошёл непоглощённый урон) ──
-  const shieldResult = (!ignoreShield && netDamage > 0) ? await _rollActiveShield(actor,
+  const shieldResult = (!ignoreShield && !distortion && netDamage > 0) ? await _rollActiveShield(actor,
     { skipWarp: sanctified, warpWeapon: warpSoak, ignoreDome }) : null;
   if (shieldResult?.blocked) return { netDamage: 0, blocked: true };
+  if (baneRating > 0 && netDamage > 0) {
+    armorNotes.push(`Погибель (${baneRating}): тест T−${baneRating * 10} или Провалы непоглощаемого C-урона`);
+  }
 
   // Приём «Оглушить» (стр. 38): непоглощённый урон игнорируется → Оглушение на 1 Ход за каждый нечётный урон.
   if (damageData.stunOnly && netDamage > 0) {
@@ -611,7 +641,7 @@ export async function applyDamageToActor(actor, damageData) {
       <div class="wh-roll-result">
         <div class="roll-header">Урон → ${esc(actor.name)}</div>
         <div class="roll-damage-meta">
-          Источник: <b>${attackerName || "?"}</b>${weaponName ? ` (${weaponName})` : ""}
+          Источник: <b>${esc(attackerName || "?")}</b>${weaponName ? ` (${esc(weaponName)})` : ""}
           · Место: <b>${hitLocation}</b> · Тип: <b>${dtLabel}</b> · Урон: <b>${rawDamage}</b>
         </div>
         ${armorBreakdown}

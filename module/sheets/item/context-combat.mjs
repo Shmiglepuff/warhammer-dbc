@@ -38,8 +38,8 @@ export function applyCombatContext(item, context) {
     applyArmorHistoryContext(item, context);
   }
 
-  // ── Оружие и психосилы: особые свойства атаки (общий список) ───────────────
-  if (item.type === "weapon" || item.type === "psychicPower") {
+  // ── Оружие: особые свойства атаки (для psychicPower готовит psy-constructor.mjs) ──
+  if (item.type === "weapon") {
     const active     = sys.weaponProps || [];
     const activeKeys = new Set(active.map(p => p.key));
     context.weaponPropsActive = active

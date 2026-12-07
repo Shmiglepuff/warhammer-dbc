@@ -30,6 +30,7 @@ import {
 import { itemHasMech } from "../../constants/mech-slugs.mjs";
 import { hasElite } from "../../helpers/elites.mjs";
 import { calcMovement } from "./movement.mjs";
+import { evaluatePsyEffects } from "../../combat/psy-effects.mjs";
 
 /** Реестр расширений расчёта производных данных персонажа (плагины/модули). */
 export const DERIVED_ACTOR_PROVIDERS = [];
@@ -120,6 +121,23 @@ export function prepareCharacterData(actor, system = actor.system) {
   }
   system.drugCharMods = drugCharMods;
 
+  // ── Предварительный расчёт Пси-Рейтинга для масштабирования поддерживаемых сил ─
+  const psyBasePR = Number(system.psyker?.rating) || 0;
+  let psySustainedCost = 0;
+  for (const it of items) {
+    if (it.type === "psychicPower" && it.system?.isSustained && !it.system?.cycleFree) {
+      psySustainedCost += (it.system.sustainCost ?? 1);
+    }
+  }
+  const psyCurPR = Math.max(0, psyBasePR - psySustainedCost);
+  const preCharBonuses = {};
+  for (const [ck, cObj] of Object.entries(chars)) {
+    const existingB = Number(cObj?.bonus);
+    preCharBonuses[ck] = existingB > 0
+      ? existingB
+      : Math.floor(((Number(cObj?.base) || 0) + (Number(cObj?.advance) || 0)) / 10) + (Number(cObj?.supernatural) || 0);
+  }
+
   // ── Эффекты от черт (трейтов), имплантов, талантов и сил ─────────────────
   const traitCharBonus = {};
   const traitCharValueBonus = {};
@@ -136,6 +154,12 @@ export function prepareCharacterData(actor, system = actor.system) {
   let implantEnergyMax = 0;
   let implantCompBonus = 0;
   const techFocusInstalled = [];
+  let psyFlyerRating = 0;
+  let psyExtraReactions = 0;
+  let psyForceFieldRating = 0;
+  let psyForceFieldLabel = "";
+  const psySpecialTags = new Set();
+  const sustainedSelfPowers = [];
 
   for (const item of items) {
     const t = item.type;
@@ -186,6 +210,47 @@ export function prepareCharacterData(actor, system = actor.system) {
           techFocusInstalled.push({ name: item.name, quality: q, mod: ironModForQuality(q) });
         }
       }
+    }
+
+    // Поддерживаемые психосилы: масштабирование по PR/Успехам через evaluatePsyEffects
+    if (t === "psychicPower") {
+      if ((item.system?.effects?.targetScope || "self") === "enemies") continue;
+      const preActorView = {
+        system: {
+          ...system,
+          characteristics: Object.fromEntries(
+            Object.entries(chars).map(([ck, cObj]) => [ck, { ...(cObj || {}), bonus: preCharBonuses[ck] ?? 0 }])
+          )
+        }
+      };
+      const pev = evaluatePsyEffects(item, {
+        pr: Number(item.system?.manifestedEPR) || psyCurPR || psyBasePR,
+        basePR: psyBasePR,
+        currentPR: psyCurPR,
+        deg: Number(item.system?.manifestedDoS) || 1,
+        actor: preActorView
+      });
+      for (const cb of pev.charBonuses) {
+        traitCharBonus[cb.stat] = (traitCharBonus[cb.stat] || 0) + cb.value;
+      }
+      for (const cb of pev.charValueBonuses) {
+        traitCharValueBonus[cb.stat] = (traitCharValueBonus[cb.stat] || 0) + cb.value;
+      }
+      if (pev.armourAll) traitArmourAll += pev.armourAll;
+      if (pev.initMod) traitInitMod += pev.initMod;
+      if (pev.speedMod) traitSpeedMod += pev.speedMod;
+      if (pev.flyerRating > psyFlyerRating) psyFlyerRating = pev.flyerRating;
+      if (pev.woundsBonus) traitWoundsBonus += pev.woundsBonus;
+      if (pev.fearRating > traitFearRating) traitFearRating = pev.fearRating;
+      if (pev.sizeMod) traitSizeMod += pev.sizeMod;
+      if (pev.extraReactions > 0) psyExtraReactions += pev.extraReactions;
+      if (pev.forceFieldRating > psyForceFieldRating) {
+        psyForceFieldRating = pev.forceFieldRating;
+        psyForceFieldLabel = item.name || "Пси-щит";
+      }
+      for (const tag of pev.specialTags) psySpecialTags.add(tag);
+      sustainedSelfPowers.push(item);
+      continue;
     }
 
     const e = item.system?.effects || {};
@@ -520,6 +585,31 @@ export function prepareCharacterData(actor, system = actor.system) {
     system.intoxication = null;
   }
 
+  // Повторная оценка зависящих от финальных бонусов характеристик формул поддерживаемых психосил (напр. Левитация = W.b)
+  for (const pItem of sustainedSelfPowers) {
+    const pevFinal = evaluatePsyEffects(pItem, {
+      pr: Number(pItem.system?.manifestedEPR) || psyCurPR || psyBasePR,
+      basePR: psyBasePR,
+      currentPR: psyCurPR,
+      deg: Number(pItem.system?.manifestedDoS) || 1,
+      actor
+    });
+    if (pevFinal.flyerRating > psyFlyerRating) psyFlyerRating = pevFinal.flyerRating;
+    if (pevFinal.forceFieldRating > psyForceFieldRating) {
+      psyForceFieldRating = pevFinal.forceFieldRating;
+      psyForceFieldLabel = pItem.name || "Пси-щит";
+    }
+  }
+  system.psyFlyerRating = psyFlyerRating;
+  system.psyExtraReactions = psyExtraReactions;
+  const psyFF = psyForceFieldRating > 0
+    ? { rating: psyForceFieldRating, label: psyForceFieldLabel || "Пси-щит" }
+    : null;
+  system.psyForceField = psyFF;
+  system.derived ??= {};
+  system.derived.psyForceField = psyFF;
+  system.psySpecialTags = [...psySpecialTags];
+
   if (system.corruption) {
     system.corruption.limit = 100 + (pathPassives.corLimit || 0);
   }
@@ -847,6 +937,15 @@ export function prepareCharacterData(actor, system = actor.system) {
   system.movement.move     = move;
   system.movement.charge   = charge;
   system.movement.run      = run;
+  if (psyFlyerRating > 0) {
+    system.movement.flyer = {
+      spd: psyFlyerRating,
+      halfMove: psyFlyerRating,
+      move: psyFlyerRating * 2,
+      charge: psyFlyerRating * 3,
+      run: psyFlyerRating * 6
+    };
+  }
 
   // ── Инициатива ────────────────────────────────────────────────────────
   system.initiative = agBonus + (traitInitMod || 0) + (hrAstartes.init || 0);

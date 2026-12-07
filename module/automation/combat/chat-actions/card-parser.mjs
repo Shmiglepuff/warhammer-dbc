@@ -108,5 +108,52 @@ export function detectCardKind(message, htmlText = "") {
   if (/Тест Страха|Шок/i.test(txt)) return "fear";
   if (/Захват|Борьб/i.test(txt)) return "grapple";
   if (/Морал/i.test(txt)) return "morale";
+  if (/Психотест/i.test(txt)) return "psy";
   return "";
+}
+
+/**
+ * Чистый разбор data-атрибутов кнопки `.wh-apply-dmg-btn` (совместим с dataset.mjs
+ * и поддерживает атрибуты особых свойств оружия/психосил).
+ */
+export function parseDamageButtonDataset(ds = {}) {
+  const d = ds || {};
+  return {
+    rawDamage:         parseInt(d.damage ?? "0", 10) || 0,
+    penetration:       parseInt(d.penetration ?? "0", 10) || 0,
+    damageType:        d.damageType || "impact",
+    hitLocation:       d.hitLocation || "Торс",
+    side:              d.vehicleSide || "",
+    weaponName:        d.weaponName || "",
+    attackerName:      d.attacker || "",
+    attackerTokenUuid: d.attackerToken || "",
+    felling:           parseInt(d.felling ?? "0", 10) || 0,
+    primitive:         d.primitive === "1",
+    ignoreShield:      d.ignoreShield === "1",
+    ignoreDome:        d.ignoreDome === "1",
+    ignoreHandShield:  d.ignoreHandShield === "1",
+    warpSoak:          d.warpSoak === "1",
+    lance:             d.lance === "1",
+    powerField:        d.powerField === "1",
+    melta:             d.melta === "1",
+    sanctified:        d.sanctified === "1",
+    force:             d.force === "1",
+    extreme:           d.extreme === "1",
+    extremeLevel:      parseInt(d.extremeLevel ?? "0", 10) || 0,
+    ignoreDeflector:   d.ignoreDeflector === "1",
+    pointBlank:        d.pointBlank === "1",
+    devastating:       parseInt(d.devastating ?? "0", 10) || 0,
+    hordeHits:         parseInt(d.hordeHits ?? "0", 10) || 0,
+    meleeSize:         d.meleeSize !== undefined && d.meleeSize !== "" ? (parseInt(d.meleeSize, 10) || 0) : -99,
+    subtype:           d.subtype || "",
+    cover:             parseInt(d.cover ?? "0", 10) || 0,
+    blastHit:          d.blast === "1",
+    helpless:          d.helpless === "1",
+    critBonus:         parseInt(d.critBonus ?? "0", 10) || 0,
+    stunOnly:          d.stunOnly === "1",
+    changeRating:      parseInt(d.changeRating ?? "0", 10) || 0,
+    baneRating:        parseInt(d.baneRating ?? "0", 10) || 0,
+    distortion:        d.distortion === "1",
+    unsoakable:        d.unsoakable === "1"
+  };
 }
