@@ -165,6 +165,7 @@ export const SETTINGS_PRESETS = Object.freeze({
         hrAstartesInitBonus: false,
         hrAstartesWoundsBonus: false,
         hrDivinations: false,
+        hrHomeworlds: false,
         hrHelmetlessPowerArmour: false,
         hrPowerArmourHistories: false,
         hrDaemonShells: false,
@@ -185,13 +186,14 @@ export const SETTINGS_PRESETS = Object.freeze({
     {
       id: "hr-all",
       label: "Все хоумрулы",
-      hint: "Астартес + Предсказания d100 + Снятый шлем + Особенности силовой брони + Демонические Оболочки + Расширенные Болезни",
+      hint: "Астартес + Родные миры + Предсказания d100 + Снятый шлем + Особенности силовой брони + Демонические Оболочки + Расширенные Болезни",
       values: {
         hrAstartesExtraReaction: true,
         hrAstartesUnnaturalAg: true,
         hrAstartesInitBonus: true,
         hrAstartesWoundsBonus: true,
         hrDivinations: true,
+        hrHomeworlds: true,
         hrHelmetlessPowerArmour: true,
         hrPowerArmourHistories: true,
         hrDaemonShells: true,
@@ -739,6 +741,18 @@ export const SETTING_ITEMS = Object.freeze([
     label: "Предсказания при создании (d100)",
     desc: "Добавляет таблицу из 25 Предсказаний d100 («Адептус Тяпляпус») на шаг Стремлений в мастере создания и в биографию листа.",
     keywords: "хоумрул предсказания пророчества divination создание персонажа стремления таро"
+  },
+  {
+    key: "hrHomeworlds",
+    section: "rules",
+    subgroup: "houserules-extra",
+    scope: "world",
+    kind: "toggle",
+    valueType: "boolean",
+    default: false,
+    label: "Родные миры при создании (26 миров)",
+    desc: "Включает опциональный этап «Родные миры» («Адептус Тяпляпус» / Derbius): 26 типов миров (Дикий, Пустота, Мир-улей, Мир-кузня, Демонический, Схола Прогениум, Адская кузня и др.) с модификаторами характеристик, выбором даров и автоматизацией механик.",
+    keywords: "хоумрул родные миры происхождение homeworld дикий пустота улей кузня демонический схола адептус тяпляпус дербиус"
   },
   {
     key: "hrHelmetlessPowerArmour",

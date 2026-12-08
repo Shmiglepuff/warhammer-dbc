@@ -2,12 +2,12 @@
 // Вызывается из activateListeners как bindAdvance.call(sheet, html) — `this` = лист.
 import {
   applyRacialAffinity, aptitudeCat, charAffinityCat, charAptitudeSet, charCostXP,
-  crystalMindInsanity, hasCrystalMind, resolveTalentAptitudes, skillCostXP,
+  crystalMindInsanity, hasCrystalMind, isDaemonPsyniscienceLocked, isPsyniscienceRankBlocked, resolveTalentAptitudes, skillCostXP,
   specialTalentCostXP, talentAffinityCat, talentCostXP, virtueCatForItem
 } from "../../../constants/advancement.mjs";
 import { forbiddenCor, friendlier, pathSkillStatus } from "../../../constants/aeldari-path-engine.mjs";
 import { APTITUDES, CHARACTERISTICS, aptitudeKey } from "../../../constants/characteristics.mjs";
-export { crystalMindInsanity, hasCrystalMind };
+export { crystalMindInsanity, hasCrystalMind, isDaemonPsyniscienceLocked, isPsyniscienceRankBlocked };
 import { cultureCat } from "../../../constants/legions.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../../constants/skills.mjs";
 import { psyRatingTalentCost } from "../../../helpers/toad-rules.mjs";
@@ -268,6 +268,11 @@ export function bindAdvance(html) {
     const el = ev.currentTarget;
     const key = el.dataset.skill;
     const oldRank = this.actor.system.skills?.[key]?.rank || "untrained";
+    if (isPsyniscienceRankBlocked(this.actor, key, el.value)) {
+      el.value = oldRank;
+      ui.notifications.warn("Варп-чутье (Демонический мир): без черты «Псайкер» навык Psyniscience нельзя прокачивать выше +0.");
+      return;
+    }
     const granted = this.actor.system.skills?.[key]?.grantedRank || "untrained";
     const def = SKILLS_DEF[key];
     const upd = {

@@ -9,6 +9,7 @@ import { imperialFaithByKey } from "../../constants/imperial-faith.mjs";
 import { originByRoll as loyalOriginByRoll } from "../../loyalists/throne.mjs";
 import { aspirationTablesFor, aspirationById } from "../../constants/aspirations.mjs";
 import { divinationByRoll } from "../../constants/divinations.mjs";
+import { HOMEWORLDS, homeworldByKey } from "../../constants/homeworlds.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   SPLICE_ADAPTATION_BY_KEY, SPLICE_UNNATURAL_STATS, SPLICE_MAX_EXTRAS, computeSpliceSummary
@@ -45,6 +46,21 @@ function setPickSlot(targetMap, specId, slot, value) {
   targetMap[specId] = arr;
 }
 
+function ensureHomeworldState(S) {
+  return (S.homeworld ||= {
+    key: "",
+    autoApply: true,
+    search: "",
+    statPick: "",
+    optionId: "",
+    skillPick: "",
+    talentPick: "",
+    customSpec: "",
+    friendlyLores: [],
+    corRollVal: 0
+  });
+}
+
 export class CharGenEventsComboMixin {
   /** Первичная привязка делегированных обработчиков событий на элемент окна. */
   _bindEvents() {
@@ -54,6 +70,11 @@ export class CharGenEventsComboMixin {
     // Клавиатура: Enter или Alt+→ — далее, Alt+← — назад (не в полях ввода).
     el.addEventListener("keydown", ev => {
       if (this._comboKeydown(ev)) return;
+      if (ev.key === "Enter" && ev.target.matches?.("[data-hw-lore-custom]")) {
+        ev.preventDefault();
+        this._addCustomHomeworldLore();
+        return;
+      }
       const typing = ev.target.closest?.("input, textarea, select, [contenteditable]");
       if ((ev.key === "Enter" && !typing && !ev.shiftKey) || (ev.altKey && ev.key === "ArrowRight")) {
         ev.preventDefault();
@@ -130,7 +151,7 @@ export class CharGenEventsComboMixin {
       for (const option of request?.querySelectorAll(".cg-gear-option") || [])
         option.hidden = !option.dataset.search.includes(q);
     }
-    for (const input of this.element.querySelectorAll("[data-psy-search], [data-tech-search], [data-ael-search], [data-free-talent-search]")) {
+    for (const input of this.element.querySelectorAll("[data-psy-search], [data-tech-search], [data-ael-search], [data-free-talent-search], [data-hw-search]")) {
       if (input.value.trim()) this._onInput({ target: input });
     }
   }
@@ -148,8 +169,31 @@ export class CharGenEventsComboMixin {
     if (!keepPast) { S.ynnariPast = ""; S.harlequinPast = ""; }
   }
 
+  _addCustomHomeworldLore() {
+    const hw = ensureHomeworldState(this.S);
+    const grpEl = this.element?.querySelector("[data-hw-lore-group]");
+    const inpEl = this.element?.querySelector("[data-hw-lore-custom]");
+    const grp = grpEl?.value === "forbiddenLore" ? "forbiddenLore" : "scholasticLore";
+    const spec = String(inpEl?.value || "").trim();
+    if (!spec) return;
+    const val = `${grp}:${spec}`;
+    hw.friendlyLores ||= [];
+    if (hw.friendlyLores.includes(val)) {
+      if (inpEl) inpEl.value = "";
+      return;
+    }
+    const maxPicks = this._homeworldResearchInfo?.().maxPicks ?? 6;
+    if (hw.friendlyLores.length >= maxPicks) {
+      ui.notifications?.warn(`Достигнут лимит дружественных специализаций (${maxPicks}).`);
+      return;
+    }
+    hw.friendlyLores.push(val);
+    if (inpEl) inpEl.value = "";
+    return this.render();
+  }
+
   async _onClick(ev) {
-    const t = ev.target.closest("[data-go],[data-act],[data-group],[data-race],[data-sub],[data-nav-house],[data-nav-mutation],[data-splice-base],[data-splice-extra],[data-splice-unnat],[data-past],[data-align],[data-virtue],[data-agroup],[data-arch],[data-faith],[data-prayer],[data-miracle],[data-legion],[data-nl-origin],[data-chapter],[data-set],[data-reroll],[data-gear-detail],[data-loy-mind],[data-loy-origin],[data-loy-affil],[data-gp-kind],[data-gp-add],[data-gp-del],[data-apt],[data-apt-rm],[data-apt-preset],[data-apt-swap],[data-aspir-roll],[data-aspir-clear],[data-aspir-choice],[data-div-up],[data-div-down],[data-div-talent],.cg-pool .cg-val,[data-char],[data-path],[data-pgroup],[data-pgrade],[data-pdel],[data-path-active],[data-ael-tab],[data-dr-fcat],[data-ael-world],[data-ael-band],[data-dr-dist],[data-dr-fac],[data-hq-masque],[data-hq-role],[data-ex-world],[data-solar-brother],[data-char-mode],[data-pb-dec],[data-pb-inc],[data-shift-clear],[data-xp-preset],[data-fate-val],[data-he-unnat-mode],[data-he-psy],[data-free-talent-tab],[data-skill-upgrade]");
+    const t = ev.target.closest("[data-go],[data-act],[data-group],[data-race],[data-sub],[data-nav-house],[data-nav-mutation],[data-splice-base],[data-splice-extra],[data-splice-unnat],[data-past],[data-align],[data-virtue],[data-agroup],[data-arch],[data-faith],[data-prayer],[data-miracle],[data-legion],[data-nl-origin],[data-chapter],[data-set],[data-reroll],[data-gear-detail],[data-loy-mind],[data-loy-origin],[data-loy-affil],[data-hw-key],[data-hw-stat],[data-hw-opt],[data-hw-skill],[data-hw-talent],[data-hw-lore],[data-hw-lore-rm],[data-gp-kind],[data-gp-add],[data-gp-del],[data-apt],[data-apt-rm],[data-apt-preset],[data-apt-swap],[data-aspir-roll],[data-aspir-clear],[data-aspir-choice],[data-div-up],[data-div-down],[data-div-talent],.cg-pool .cg-val,[data-char],[data-path],[data-pgroup],[data-pgrade],[data-pdel],[data-path-active],[data-ael-tab],[data-dr-fcat],[data-ael-world],[data-ael-band],[data-dr-dist],[data-dr-fac],[data-hq-masque],[data-hq-role],[data-ex-world],[data-solar-brother],[data-char-mode],[data-pb-dec],[data-pb-inc],[data-shift-clear],[data-xp-preset],[data-fate-val],[data-he-unnat-mode],[data-he-psy],[data-free-talent-tab],[data-skill-upgrade]");
     if (!t || !this.element.contains(t)) return;
     // Чекбоксы с data-act обрабатываются в _onChange, чтобы не срабатывать дважды.
     if (t.matches?.('input[type="checkbox"]')) return;
@@ -484,6 +528,59 @@ export class CharGenEventsComboMixin {
     if (d.loyAffil != null) { S.loyAffil = S.loyAffil === d.loyAffil ? "" : d.loyAffil; return this.render(); }
     if (d.loyMind) { S.loyMindset = d.loyMind; return this.render(); }
     if (d.loyOrigin != null) { S.loyOrigin = S.loyOrigin === d.loyOrigin ? "" : d.loyOrigin; S.loyPick = []; return this.render(); }
+    if (d.hwKey != null) {
+      const prev = ensureHomeworldState(S);
+      const nextKey = prev.key === d.hwKey ? "" : d.hwKey;
+      S.homeworld = {
+        key: nextKey,
+        autoApply: prev.autoApply !== false,
+        search: prev.search || "",
+        statPick: "", optionId: "", skillPick: "", talentPick: "",
+        customSpec: "", friendlyLores: [], corRollVal: 0
+      };
+      return this.render();
+    }
+    if (d.hwStat) {
+      const hw = ensureHomeworldState(S);
+      hw.statPick = hw.statPick === d.hwStat ? "" : d.hwStat;
+      return this.render();
+    }
+    if (d.hwOpt) {
+      const hw = ensureHomeworldState(S);
+      hw.optionId = hw.optionId === d.hwOpt ? "" : d.hwOpt;
+      return this.render();
+    }
+    if (d.hwSkill) {
+      const hw = ensureHomeworldState(S);
+      hw.skillPick = hw.skillPick === d.hwSkill ? "" : d.hwSkill;
+      return this.render();
+    }
+    if (d.hwTalent) {
+      const hw = ensureHomeworldState(S);
+      hw.talentPick = hw.talentPick === d.hwTalent ? "" : d.hwTalent;
+      return this.render();
+    }
+    if (d.hwLore) {
+      const hw = ensureHomeworldState(S);
+      hw.friendlyLores ||= [];
+      const at = hw.friendlyLores.indexOf(d.hwLore);
+      if (at >= 0) {
+        hw.friendlyLores.splice(at, 1);
+      } else {
+        const maxPicks = this._homeworldResearchInfo?.().maxPicks ?? 6;
+        if (hw.friendlyLores.length >= maxPicks) {
+          ui.notifications?.warn(`Достигнут лимит дружественных специализаций (${maxPicks}).`);
+          return;
+        }
+        hw.friendlyLores.push(d.hwLore);
+      }
+      return this.render();
+    }
+    if (d.hwLoreRm) {
+      const hw = ensureHomeworldState(S);
+      hw.friendlyLores = (hw.friendlyLores || []).filter(v => v !== d.hwLoreRm);
+      return this.render();
+    }
     if (d.virtue) { S.virtue = S.virtue === d.virtue ? "" : d.virtue; return this.render(); }
     if (d.align) {
       S.align = d.align;
@@ -663,6 +760,46 @@ export class CharGenEventsComboMixin {
         ui.notifications.info(`Происхождение: 1d10 = ${r.total} — ${o?.name || "?"}`);
         return this.render();
       }
+      case "hw-roll": {
+        const r = (await new Roll("1d26").evaluate()).total;
+        const picked = HOMEWORLDS[Math.max(0, Math.min(HOMEWORLDS.length - 1, r - 1))];
+        if (picked) {
+          const prev = ensureHomeworldState(S);
+          S.homeworld = {
+            key: picked.key,
+            autoApply: prev.autoApply !== false,
+            search: "",
+            statPick: "", optionId: "", skillPick: "", talentPick: "",
+            customSpec: "", friendlyLores: [], corRollVal: 0
+          };
+          ui.notifications?.info(`Родной мир: 1d26 = ${r} → ${picked.name} (${picked.modsText})`);
+        }
+        return this.render();
+      }
+      case "hw-clear": {
+        const prev = ensureHomeworldState(S);
+        S.homeworld = {
+          key: "",
+          autoApply: prev.autoApply !== false,
+          search: prev.search || "",
+          statPick: "", optionId: "", skillPick: "", talentPick: "",
+          customSpec: "", friendlyLores: [], corRollVal: 0
+        };
+        return this.render();
+      }
+      case "hw-roll-cor": {
+        const hw = ensureHomeworldState(S);
+        const entry = homeworldByKey(hw.key);
+        const formula = entry?.fx?.corRoll;
+        if (formula) {
+          const r = (await new Roll(formula).evaluate()).total;
+          hw.corRollVal = Math.max(1, Number(r) || 1);
+          ui.notifications?.info(`${entry.name}: стартовая Порча (${formula}) = ${hw.corRollVal}`);
+        }
+        return this.render();
+      }
+      case "hw-lore-add":
+        return this._addCustomHomeworldLore();
       case "tarot-flip": {
         const idx = Math.floor(Math.random() * TAROT_CIPHERS.length);
         S.tarot = TAROT_CIPHERS[idx];
@@ -843,6 +980,22 @@ export class CharGenEventsComboMixin {
       this._saveDraft();
     }
     else if (t.matches("[data-loy-pick]")) { (S.loyPick ||= [])[Number(t.dataset.loyPick)] = t.value; this.render(); }
+    else if (t.matches('[data-act="hw-auto"]')) {
+      const hw = ensureHomeworldState(S);
+      hw.autoApply = !!t.checked;
+      this.render();
+    }
+    else if (t.matches("[data-hw-cor-val]")) {
+      const hw = ensureHomeworldState(S);
+      const v = Math.floor(Number(t.value) || 0);
+      hw.corRollVal = v > 0 ? Math.min(20, v) : 0;
+      this.render();
+    }
+    else if (t.matches("[data-hw-custom-spec]")) {
+      const hw = ensureHomeworldState(S);
+      hw.customSpec = String(t.value || "").trim();
+      this.render();
+    }
     else if (t.matches("[data-aspir-slot]")) {
       const idx = Number(t.dataset.aspirSlot);
       this._syncAspirationTables?.();
@@ -896,6 +1049,31 @@ export class CharGenEventsComboMixin {
 
   _onInput(ev) {
     const t = ev.target;
+    if (t.matches("[data-hw-search]")) {
+      const hw = ensureHomeworldState(this.S);
+      hw.search = t.value;
+      const q = t.value.trim().toLocaleLowerCase("ru");
+      let visible = 0;
+      for (const card of this.element.querySelectorAll(".cg-hw-grid .cg-hw-card")) {
+        const hide = !!q && !(card.dataset.search || "").includes(q);
+        card.hidden = hide;
+        if (!hide) visible++;
+      }
+      const empty = this.element.querySelector("[data-hw-empty]");
+      if (empty) empty.hidden = visible > 0;
+      const countEl = this.element.querySelector("[data-hw-shown]");
+      if (countEl) countEl.textContent = String(visible);
+      this._saveDraft();
+      return;
+    }
+    if (t.matches("[data-hw-custom-spec]")) {
+      const hw = ensureHomeworldState(this.S);
+      hw.customSpec = t.value;
+      const wrap = t.closest(".cg-aspir-sub");
+      if (wrap) wrap.classList.toggle("need", hw.autoApply !== false && !t.value.trim());
+      this._saveDraft();
+      return;
+    }
     if (t.matches("[data-free-talent-search]")) {
       this.S.freeTalentSearch = t.value;
       const q = t.value.trim().toLocaleLowerCase("ru");

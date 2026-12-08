@@ -6,6 +6,68 @@ import { getModEffects, mergeWeaponPropEntries } from "../weapon-mods.mjs";
 import { qualityEffects }                        from "../../constants/quality.mjs";
 import { splinterFullAutoTearing }               from "../../constants/drukhari-splinter.mjs";
 import { talentRollFx }                          from "../../constants/talent-mechanics.mjs";
+import { hasHomeworld }                          from "../../constants/homeworlds.mjs";
+
+export const FERAL_OLD_WAYS_NOTE = "Старые Пути (Дикий мир): оружие теряет Primitive и получает Proven (3).";
+
+/**
+ * Дикий мир («Старые Пути»): в руках персонажа любое примитивное оружие
+ * теряет качество Primitive и получает качество Proven (3).
+ */
+export function applyFeralOldWays(mergedEntries, actor) {
+  if (!Array.isArray(mergedEntries) || !hasHomeworld(actor, "feral")) {
+    return { applied: false, note: "", entries: mergedEntries };
+  }
+  const hadPrimitive = mergedEntries.some(x => x && x.key === "primitive");
+  if (!hadPrimitive) {
+    return { applied: false, note: "", entries: mergedEntries };
+  }
+  for (let i = mergedEntries.length - 1; i >= 0; i--) {
+    if (mergedEntries[i]?.key === "primitive") mergedEntries.splice(i, 1);
+  }
+  const exProven = mergedEntries.find(x => x && x.key === "proven");
+  if (exProven) {
+    if (typeof exProven.rating !== "string") {
+      exProven.rating = Math.max(Number(exProven.rating) || 0, 3);
+    }
+  } else {
+    mergedEntries.push({ key: "proven", rating: 3, rating2: 0 });
+  }
+  return { applied: true, note: FERAL_OLD_WAYS_NOTE, entries: mergedEntries };
+}
+
+/**
+ * Мир-крепость («Бесконечные враги»): талант Hatred (...) даёт +10 также на стрелковые атаки (BS).
+ */
+export function fortressRangedHatredMods(actor, isMelee = false) {
+  if (!actor || isMelee || !hasHomeworld(actor, "fortress")) return [];
+  const items = Array.isArray(actor.items) ? actor.items : [...(actor.items?.values?.() ?? actor.items ?? [])];
+  const mods = [];
+  const seen = new Set();
+  for (const it of items) {
+    if (!it || it.type !== "talent") continue;
+    const nm = String(it.name || "").trim();
+    if (!/^(?:Hatred|Ненависть)\b/i.test(nm)) continue;
+    const m = nm.match(/\(([^)]+)\)/);
+    const spec = (m?.[1] || String(it.system?.specialization || it.system?.spec || "")).trim() || "враги";
+    const key = spec.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    mods.push({
+      spec,
+      value: 10,
+      label: `Бесконечные враги — Hatred (${spec}) (+10 к стрельбе)`
+    });
+  }
+  return mods;
+}
+
+/**
+ * Мир смерти («Паранойя Выжившего»): когда цель застали Врасплох, атаки по ней не получают бонус +30.
+ */
+export function deathWorldNoSurprise(targetActor) {
+  return hasHomeworld(targetActor, "death");
+}
 
 const MELEE_MODES = new Set(["melee", "charge", "allout", "careful", "fullatk", "free"]);
 
@@ -134,6 +196,10 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     mergedEntries.push({ key: "tearing" });
   }
 
+  // Дикий мир («Старые Пути»): примитивное оружие теряет Primitive и получает Proven (3).
+  const feralOldWays = applyFeralOldWays(mergedEntries, actor);
+  const feralOldWaysNote = feralOldWays.note;
+
   // ── Таланты (реестр механик): свойства/урон/Pen/Успехи/Надёжность ─────────
   const tfx = ["character", "daemon", "demonPrince"].includes(actor.type)
     ? talentRollFx({
@@ -228,6 +294,7 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     offDmgMod,
     offPenMod,
     offNote,
+    feralOldWaysNote,
     tfx,
     wProps,
     wp,

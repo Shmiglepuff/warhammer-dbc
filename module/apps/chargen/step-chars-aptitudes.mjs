@@ -128,6 +128,7 @@ export class CharGenCharsAptitudesMixin {
     const b = this.sheet._creationCharSum(this.resolved);
     for (const [k, v] of Object.entries(this._loyalOriginMods?.() || {})) b[k] = (b[k] || 0) + v;
     for (const [k, v] of Object.entries(this._affilMods?.() || {})) b[k] = (b[k] || 0) + v;
+    for (const [k, v] of Object.entries(this._homeworldFx?.()?.chars || {})) b[k] = (b[k] || 0) + v;
     for (const [k, v] of Object.entries(this._aspirAndDivCharMods?.() || {})) b[k] = (b[k] || 0) + v;
     const bundle = this._aeldariBundle?.();
     if (bundle) {
@@ -190,6 +191,8 @@ export class CharGenCharsAptitudesMixin {
       const joined = [race?.skills, past?.skills, sub?.skills, arch?.skills].filter(Boolean).join(", ");
       rawList.push(...joined.split(",").map(s => s.trim()).filter(Boolean));
     }
+    const hwSkills = this._homeworldFx?.()?.skills;
+    if (Array.isArray(hwSkills) && hwSkills.length) rawList.push(...hwSkills);
     const byKey = new Map();
     for (const raw of rawList) {
       const hit = parseSkillEntryToDef(raw);
@@ -408,6 +411,8 @@ export class CharGenCharsAptitudesMixin {
     const vals = S.sets[S.active]?.vals || [];
     const used = new Set(Object.values(S.assign).filter(v => v != null));
     const aspirCharMods = this._aspirAndDivCharMods?.() || {};
+    const hwFx = this._homeworldFx?.() || null;
+    const hwCharMods = hwFx?.chars || {};
     const bundle = this._aeldariBundle?.() || null;
 
     const modeBar = `<div class="cg-char-mode-bar">
@@ -420,13 +425,15 @@ export class CharGenCharsAptitudesMixin {
       const origM = bundle?.resolvedMods?.[k] || 0;
       const archM = bundle?.resolvedArchMods?.[k] || 0;
       const subM = bundle?.resolvedSubMods?.[k] || 0;
+      const hwM = hwCharMods[k] || 0;
       const aspM = aspirCharMods[k] || 0;
       const shM = shiftMods[k] || 0;
-      const totalMod = origM + archM + subM + aspM + shM;
+      const totalMod = origM + archM + subM + hwM + aspM + shM;
       const tipParts = [];
       if (origM) tipParts.push(`Происхождение: ${origM > 0 ? `+${origM}` : `−${Math.abs(origM)}`}`);
       if (archM) tipParts.push(`Выбор архетипа: ${archM > 0 ? `+${archM}` : `−${Math.abs(archM)}`}`);
       if (subM) tipParts.push(`Выбор субрасы: ${subM > 0 ? `+${subM}` : `−${Math.abs(subM)}`}`);
+      if (hwM) tipParts.push(`Родной мир: ${hwM > 0 ? `+${hwM}` : `−${Math.abs(hwM)}`}`);
       if (aspM) tipParts.push(`Стремления/Предсказание: ${aspM > 0 ? `+${aspM}` : `−${Math.abs(aspM)}`}`);
       if (shM) tipParts.push(`Смещение: ${shM > 0 ? `+${shM}` : `−${Math.abs(shM)}`}`);
       const modBadge = totalMod
@@ -506,8 +513,12 @@ export class CharGenCharsAptitudesMixin {
         <div class="cg-slots">${slots}</div>`;
     }
 
-    const origSummary = bundle?.summaryLines?.length
-      ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-sparkles"></i>Учтено в базе</h5><ul class="cg-aspir-notes">${bundle.summaryLines.slice(0, 6).map(line => `<li>${esc(line)}</li>`).join("")}</ul></div>`
+    const baseNotes = [
+      ...(bundle?.summaryLines || []),
+      ...(hwFx?.entry ? [`Родной мир «${hwFx.entry.name}» (${hwFx.entry.modsText}): ${hwFx.entry.featureName}`] : [])
+    ];
+    const origSummary = baseNotes.length
+      ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-sparkles"></i>Учтено в базе</h5><ul class="cg-aspir-notes">${baseNotes.slice(0, 6).map(line => `<li>${esc(line)}</li>`).join("")}</ul></div>`
       : "";
     return `<div class="cg-chars ${!isPB && !S.rolled ? "rolling" : ""}">
       <div class="cg-col">

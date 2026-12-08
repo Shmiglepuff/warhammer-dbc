@@ -7,6 +7,52 @@ import { rollTest, testNotes, testOpts } from "../../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { Dialog } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { hasHomeworld } from "../../constants/homeworlds.mjs";
+
+export const SCHOLA_WP_NOTE = "Закалка (Схола): штрафы W ополовинены";
+
+/**
+ * Схола Прогениум («Закалка»): ополовинивает любые действующие отрицательные штрафы
+ * к тестам Воли (W), например −30 → −15, −20 → −10, −10 → −5.
+ */
+export function applyScholaWillpowerHalving(actor, charKey, modifier = 0, fatiguePenalty = 0) {
+  const modIn = Number(modifier) || 0;
+  const fatIn = Number(fatiguePenalty) || 0;
+  if (!hasHomeworld(actor, "schola") || String(charKey || "").toLowerCase() !== "wp") {
+    return { modifier: modIn, fatiguePenalty: fatIn, applied: false, saved: 0 };
+  }
+  const modOut = modIn < 0 ? Math.ceil(modIn / 2) : modIn;
+  const fatOut = fatIn < 0 ? Math.ceil(fatIn / 2) : fatIn;
+  const saved = (modOut - modIn) + (fatOut - fatIn);
+  return { modifier: modOut, fatiguePenalty: fatOut, applied: saved > 0, saved };
+}
+
+/** Ситуативные чекбоксы родного мира для окна теста навыка/характеристики. */
+export function homeworldTestMods(actor, { skillKey = "", charKey = "" } = {}) {
+  if (!actor) return [];
+  const sk = String(skillKey || "");
+  const ck = String(charKey || "").toLowerCase();
+  const out = [];
+  if (hasHomeworld(actor, "frontier") && sk === "techUse") {
+    out.push(
+      { talent: "Пограничный мир", label: "Модификация оружия (Пограничный)", mod: 20, adv: false, deg: 0, degX2: false, auto: false },
+      { talent: "Пограничный мир", label: "Ремонт своих вещей (Пограничный)", mod: 10, adv: false, deg: 0, degX2: false, auto: false }
+    );
+  }
+  if (hasHomeworld(actor, "hive") && sk === "navigation") {
+    out.push({ talent: "Мир-улей", label: "Navigate (Surface) в помещении (Мир-улей)", mod: 20, adv: false, deg: 0, degX2: false, auto: false });
+  }
+  if (hasHomeworld(actor, "highborn") && sk === "command") {
+    out.push({ talent: "Знать", label: "Прямые подчинённые (Знать)", mod: 5, adv: false, deg: 0, degX2: false, auto: false });
+  }
+  if (hasHomeworld(actor, "voidborn") && (sk === "acrobatics" || sk === "athletics" || ["ag", "s", "t"].includes(ck))) {
+    out.push({ talent: "Пустота", label: "Против вращения в невесомости (Пустота)", mod: 20, adv: false, deg: 0, degX2: false, auto: false });
+  }
+  if (hasHomeworld(actor, "pleasure") && ck === "t") {
+    out.push({ talent: "Мир Удовольствий", label: "Тест Зависимости (Мир Удовольствий)", mod: 10, adv: false, deg: 0, degX2: false, auto: false });
+  }
+  return out;
+}
 
 // Английские имена навыков (как в тексте талантов) — для памяток «упоминает навык».
 const SKILL_EN = { acrobatics: "Acrobatics", athletics: "Athletics", awareness: "Awareness", charm: "Charm",
@@ -42,6 +88,7 @@ export class RollMixin {
         mods.unshift({ talent: "Командование", label: `Командование: ${cmd.bonusSource}`, mod: cmd.bonus, adv: false, deg: 0, degX2: false, auto: true });
       }
     } catch (e) { console.warn("warhammer-dbc | talentTestBlock command modifiers:", e); }
+    mods.push(...homeworldTestMods(this.actor, ctx));
     const mentions = ctx.skillKey ? talentMentions(this.actor, { en: SKILL_EN[ctx.skillKey], ru: (SKILLS_DEF[ctx.skillKey] || GROUP_SKILLS_DEF[ctx.skillKey])?.label }) : [];
     const rerolls = talentRerolls(this.actor);
     if (!mods.length && !mentions.length && !rerolls.length) return "";
@@ -119,10 +166,14 @@ export class RollMixin {
       const root = dialog.element;
       const upd = () => {
         const r = read(root);
-        const fat = this._getFatiguePenalty?.(charKey) || 0;
+        const rawFat = this._getFatiguePenalty?.(charKey) || 0;
+        const rawModSum = r.diff + r.mod + r.tal.mod;
+        const schola = applyScholaWillpowerHalving(this.actor, charKey, rawModSum, rawFat);
+        const fat = schola.fatiguePenalty;
+        const scholaModGain = schola.modifier - rawModSum;
         const haem = String(charKey).toLowerCase() === "t" ? -5 * (Number(this.actor.system.conditions?.haemorrhagingLevel) || 0) : 0;
         const armorAg = String(charKey).toLowerCase() === "ag" ? (Number(this.actor.system.armorQualityMods?.agiMod) || 0) : 0;
-        const parts = [[CHARACTERISTICS[charKey]?.abbr || charKey, r.target, true], ["сложность", r.diff], ["мод.", r.mod], ["таланты", r.tal.mod], ["ассистенты", r.assistants * 10], ["броня (Poor.Q)", armorAg], ["усталость", fat], ["обескровливание", haem]];
+        const parts = [[CHARACTERISTICS[charKey]?.abbr || charKey, r.target, true], ["сложность", r.diff], ["мод.", r.mod], ["таланты", r.tal.mod], ["Закалка (Схола)", scholaModGain], ["ассистенты", r.assistants * 10], ["броня (Poor.Q)", armorAg], ["усталость", fat], ["обескровливание", haem]];
         const total = parts.reduce((s2, [, v]) => s2 + (Number(v) || 0), 0);
         root.querySelector("#wt-total").textContent = total;
         root.querySelector(".wt-dial")?.classList.toggle("low", total <= 0);
@@ -207,7 +258,11 @@ export class RollMixin {
     const charKey  = result.charKey || defaultChar;
 
     // Усталость считается по ФАКТИЧЕСКОЙ характеристике теста (T/Inf освобождены).
-    const fatiguePenalty = this._getFatiguePenalty(charKey);
+    const rawFatigue = this._getFatiguePenalty(charKey);
+    // Схола Прогениум («Закалка»): штрафы к тестам W ополовиниваются.
+    const schola = applyScholaWillpowerHalving(this.actor, charKey, modifier, rawFatigue);
+    const effMod = schola.modifier;
+    const fatiguePenalty = schola.fatiguePenalty;
     // Обескровливание (стр. 43): −5 к тестам T за каждый уровень.
     const haemPenalty = String(charKey).toLowerCase() === "t" ? -5 * (Number(this.actor.system.conditions?.haemorrhagingLevel) || 0) : 0;
     // Броня Poor.Q (стр. 165): −10 на тесты Ловкости.
@@ -215,7 +270,7 @@ export class RollMixin {
 
     // Мод препаратов уже входит в target (через char.total → итог навыка)
     const assist   = result.assistants || 0;
-    const eff      = target + modifier + fatiguePenalty + haemPenalty + armorAgMod + 10 * assist;
+    const eff      = target + effMod + fatiguePenalty + haemPenalty + armorAgMod + 10 * assist;
     const charAbbr = CHARACTERISTICS[charKey]?.abbr ?? charKey;
     const rollMode = chatMode();
     // Стр. 25-26: 1–5/96+ — крит., Предел ≤0 — провал, Unnatural +½X Успеха,
@@ -227,7 +282,7 @@ export class RollMixin {
     const outcome  = (test.success
       ? `<span class="roll-success">Успех — ${deg} ${_degWord(deg)}</span>`
       : `<span class="roll-failure">Провал — ${deg} ${_degWord(deg)}</span>`) + testNotes(test);
-    const modStr   = modifier !== 0 ? ` ${modifier >= 0 ? "+" : ""}${modifier}` : "";
+    const modStr   = effMod !== 0 ? ` ${effMod >= 0 ? "+" : ""}${effMod}` : "";
 
     const messageData = applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
@@ -237,12 +292,13 @@ export class RollMixin {
           <div class="roll-threshold">
             ${charAbbr}: <b>${target}</b>${modStr}
             ${armorAgMod !== 0 ? ` ${armorAgMod} (Броня Poor.Q)` : ""}
-            ${fatiguePenalty !== 0 ? ` − 10 (😓 Усталость)` : ""}
+            ${fatiguePenalty !== 0 ? ` − ${-fatiguePenalty} (😓 Усталость)` : ""}
             ${haemPenalty !== 0 ? ` − ${-haemPenalty} (Обескровливание)` : ""}
             ${assist ? ` + ${10 * assist} (ассистенты: ${assist})` : ""}
             → Порог: <b>${eff}</b>
+            ${schola.applied ? ` · ${esc(SCHOLA_WP_NOTE)}` : ""}
           </div>
-          ${result.tal?.names.length ? `<div class="roll-threshold" style="font-size:0.82em;">Таланты: ${result.tal.names.join(", ")}</div>` : ""}
+          ${result.tal?.names.length ? `<div class="roll-threshold" style="font-size:0.82em;">Таланты: ${result.tal.names.map(esc).join(", ")}</div>` : ""}
           <div class="roll-dice">Бросок: <b>${rv}</b></div>
           <div class="roll-outcome">${outcome}</div>
         </div>`,
@@ -265,7 +321,11 @@ export class RollMixin {
     const { target, modifier } = result;
     const key = result.charKey || charKey;
 
-    const fatiguePenalty = this._getFatiguePenalty(key);
+    const rawFatigue = this._getFatiguePenalty(key);
+    // Схола Прогениум («Закалка»): штрафы к тестам W ополовиниваются.
+    const schola = applyScholaWillpowerHalving(this.actor, key, modifier, rawFatigue);
+    const effMod = schola.modifier;
+    const fatiguePenalty = schola.fatiguePenalty;
     // Обескровливание (стр. 43): −5 к тестам T за каждый уровень.
     const haemPenalty = String(key).toLowerCase() === "t" ? -5 * (Number(this.actor.system.conditions?.haemorrhagingLevel) || 0) : 0;
     // Броня Poor.Q (стр. 165): −10 на тесты Ловкости.
@@ -273,7 +333,7 @@ export class RollMixin {
 
     // Мод препаратов уже входит в target (через char.total)
     const assist   = result.assistants || 0;
-    const eff      = target + modifier + fatiguePenalty + haemPenalty + armorAgMod + 10 * assist;
+    const eff      = target + effMod + fatiguePenalty + haemPenalty + armorAgMod + 10 * assist;
     const effAbbr  = CHARACTERISTICS[key]?.abbr ?? abbr;
     const rollMode = chatMode();
     const test     = await rollTest(eff, { ...testOpts(this.actor, key), mode: result.mode, assistants: assist });
@@ -283,7 +343,7 @@ export class RollMixin {
     const outcome  = (test.success
       ? `<span class="roll-success">Успех — ${deg} ${_degWord(deg)}</span>`
       : `<span class="roll-failure">Провал — ${deg} ${_degWord(deg)}</span>`) + testNotes(test);
-    const modStr   = modifier !== 0 ? ` ${modifier >= 0 ? "+" : ""}${modifier}` : "";
+    const modStr   = effMod !== 0 ? ` ${effMod >= 0 ? "+" : ""}${effMod}` : "";
 
     const messageData = applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
@@ -293,12 +353,13 @@ export class RollMixin {
           <div class="roll-threshold">
             Цель: <b>${target}</b>${modStr}
             ${armorAgMod !== 0 ? ` ${armorAgMod} (Броня Poor.Q)` : ""}
-            ${fatiguePenalty !== 0 ? ` − 10 (😓 Усталость)` : ""}
+            ${fatiguePenalty !== 0 ? ` − ${-fatiguePenalty} (😓 Усталость)` : ""}
             ${haemPenalty !== 0 ? ` − ${-haemPenalty} (Обескровливание)` : ""}
             ${assist ? ` + ${10 * assist} (ассистенты: ${assist})` : ""}
             → Порог: <b>${eff}</b>
+            ${schola.applied ? ` · ${esc(SCHOLA_WP_NOTE)}` : ""}
           </div>
-          ${result.tal?.names.length ? `<div class="roll-threshold" style="font-size:0.82em;">Таланты: ${result.tal.names.join(", ")}</div>` : ""}
+          ${result.tal?.names.length ? `<div class="roll-threshold" style="font-size:0.82em;">Таланты: ${result.tal.names.map(esc).join(", ")}</div>` : ""}
           <div class="roll-dice">Бросок: <b>${rv}</b></div>
           <div class="roll-outcome">${outcome}</div>
         </div>`,

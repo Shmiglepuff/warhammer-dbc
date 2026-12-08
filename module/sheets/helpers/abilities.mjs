@@ -8,7 +8,9 @@ import { buildLegionOptions, getLegion,
          buildChapterOptions, getChapter,
          buildCultureLegionOptions, resolveCulture } from "../../constants/legions.mjs";
 import { ASPIRATIONS, aspirationTablesFor, aspirationById, aspirationDesc } from "../../constants/aspirations.mjs";
-import { isDivinationsEnabled }       from "../../helpers/houserules.mjs";
+import { HOMEWORLDS, homeworldByKey, parseFriendlyLoreSpecs } from "../../constants/homeworlds.mjs";
+import { ruSpecialty }                from "../../constants/skills.mjs";
+import { isDivinationsEnabled, isHomeworldsEnabled } from "../../helpers/houserules.mjs";
 import { gearNameRu }                 from "../../constants/gear-localization.mjs";
 import { IMPERIAL_FAITH_TRADITIONS }  from "../../constants/imperial-faith.mjs";
 import { TALENT_MECH }                from "../../constants/talent-mechanics.mjs";
@@ -271,6 +273,23 @@ export function applyFaithContext(context, actor, system, allItems, needFaith) {
 /** Заполнить стремления и флаг Предсказания (вкладка «Записи»). Кустодии не выбирают Стремлений (гл. II, стр. 17); у Аэльдари пустой блок скрывается. */
 export function applyAspirationsContext(context, system) {
   context.showDivination = isDivinationsEnabled() || Boolean(String(system.bio?.divination || "").trim());
+  context.showHomeworld = isHomeworldsEnabled() || Boolean(String(system.bio?.homeworld || system.bio?.homeworldId || "").trim());
+  context.homeworldOptions = HOMEWORLDS.map(h => ({
+    key: h.key,
+    name: h.name,
+    modsText: h.modsText,
+    selected: system.bio?.homeworldId === h.key
+  }));
+  context.selectedHomeworld = homeworldByKey(system.bio?.homeworldId || system.bio?.homeworld);
+  const friendlyLoresRaw = Array.isArray(system.bio?.homeworldFriendlyLores) ? system.bio.homeworldFriendlyLores : [];
+  context.homeworldFriendlyLoresDisplay = parseFriendlyLoreSpecs(friendlyLoresRaw)
+    .map(({ group, spec }) => {
+      const gLabel = group === "scholasticLore" ? "Учёные знания" : group === "forbiddenLore" ? "Запретные знания" : "";
+      const sRu = ruSpecialty(spec);
+      return gLabel ? `${gLabel} (${sRu})` : sRu;
+    })
+    .join(", ");
+  context.homeworldPsyniscienceLock = Boolean(system.bio?.homeworldPsyniscienceLock);
   const isAel = isAeldariBranch(system.race);
   const rawAspirations = Array.isArray(system.aspirations) ? system.aspirations.filter(Boolean) : [];
   context.hideAspirations = system.race === "custodes" || (isAel && rawAspirations.length === 0);
@@ -323,7 +342,7 @@ export function applyTraitsContext(context, allItems) {
     const src = String(s.source || "");
     const fl  = i.flags?.["warhammer-dbc"] || {};
     const group = (fl.eliteGrant || fl.nlNecro || /Элитный архетип/i.test(src)) ? "Элитный архетип"
-      : /^(Происхождение|Путь во тьму|Наследие Легиона|Полк|Обет|Малый Ордос|Роль Труппы)/i.test(nm.ru) || fl.loyalAffil
+      : /^(Происхождение|Родной мир|Путь во тьму|Наследие Легиона|Полк|Обет|Малый Ордос|Роль Труппы)/i.test(nm.ru) || fl.loyalAffil
         || /^(Мир-Корабль|Корсарская Банда|Район Комморага|Фракция Друкхари|Маска |Мириада Масок|Девичий Мир|Кабал |Культ |Ковен |Происхождение Аэльдари)/i.test(src) ? "Происхождение и наследие"
       : /Unnatural|Сверхъест|Size|Размер|Nimble|Amphib|Gene-?Seed|Геносем|Dark Sight|Тёмное Зрение|Machine|Машина|From Beyond|Daemonic|Демонич/i.test(i.name) ? "Природа тела"
       : "Прочие черты";

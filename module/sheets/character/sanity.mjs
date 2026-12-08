@@ -7,6 +7,30 @@ import { evalTest, testOpts } from "../../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { Dialog, centerPicker, pickerPos } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { hasHomeworld } from "../../constants/homeworlds.mjs";
+import { applyScholaWillpowerHalving, SCHOLA_WP_NOTE } from "./rolls.mjs";
+
+export const GARDEN_SHOCK_TRAUMA_NOTE = "Безмятежность Зелени (Мир-сад): действие/длительность результата Шока или Ментальной травмы уменьшается вдвое.";
+export const HELLFORGE_FEAR_NOTE = "🔥 Дым сожжённых душ (Адская кузня): можно перебросить проваленную проверку Страха от демонического существа.";
+export const CEMETERY_FEAR_NOTE = "🕯️ Абсолютная вера в прошлое (Мир-кладбище): 1/столкновение можно потратить Очко Бесчестия/Судьбы → тест Страха пройден с 1 Успехом (+1 Порча).";
+
+/** Мир-сад («Безмятежность Зелени») и Мир Удовольствий («Нега разума»): +10 на Подавление Травм и Расстройств. */
+export function homeworldSuppressionBonus(actor) {
+  return (hasHomeworld(actor, "garden") || hasHomeworld(actor, "pleasure")) ? 10 : 0;
+}
+
+/** Мир-сад («Безмятежность Зелени»): уменьшение вдвое действия/длительности Шока или Ментальной травмы. */
+export function homeworldShockTraumaNote(actor) {
+  return hasHomeworld(actor, "garden") ? GARDEN_SHOCK_TRAUMA_NOTE : "";
+}
+
+/** Адская кузня и Мир-кладбище: памятки при провале проверки Страха. */
+export function homeworldFearFailureNotes(actor) {
+  const notes = [];
+  if (hasHomeworld(actor, "hellforge")) notes.push(HELLFORGE_FEAR_NOTE);
+  if (hasHomeworld(actor, "cemetery")) notes.push(CEMETERY_FEAR_NOTE);
+  return notes;
+}
 
 export class SanityMixin {
   /** Тест Страха → при провале таблица Шока (1d100 + 10×Провалы−1 − Infamy). */
@@ -78,9 +102,16 @@ export class SanityMixin {
           let mod        = parseInt(html.find("#fear-mod").val()) || 0;
           html.find(".fear-nl:checked").each((_, cb) => { mod += parseInt(cb.dataset.mod) || 0; });
           const ratingMod = type === "important" ? r.important : r.normal;
-          // Тест Страха — тест W: Усталость −10 (стр. 43).
-          const fatigue  = this._getFatiguePenalty("wp");
-          const eff      = wp + ratingMod + mod + fatigue;
+          // Тест Страха — тест W: Усталость −10 (стр. 43); Схола Прогениум («Закалка») ополовинивает штрафы W.
+          const rawFatigue = this._getFatiguePenalty("wp");
+          const scholaBase = applyScholaWillpowerHalving(this.actor, "wp", ratingMod, rawFatigue);
+          const scholaExtra = applyScholaWillpowerHalving(this.actor, "wp", mod, 0);
+          const effRatingMod = scholaBase.modifier;
+          const effExtraMod = scholaExtra.modifier;
+          const fatigue = scholaBase.fatiguePenalty;
+          const scholaApplied = scholaBase.applied || scholaExtra.applied;
+          const totalMod = effRatingMod + effExtraMod + fatigue;
+          const eff      = wp + totalMod;
           // Авто-успех (стр. 53): только ВАЖНЫЕ персонажи по Infamy; любой —
           // если собственный рейтинг Страха ≥ рейтинга источника.
           const ratingN  = Number(html.find("#fear-rating").val()) || 1;
@@ -108,14 +139,22 @@ export class SanityMixin {
               shockHtml = `<div class="roll-damage-section">
                 <div class="roll-damage-label">Шок (${sRoll.total}${dof > 1 ? ` +${10 * (dof - 1)}` : ""}${(type === "important" && infamy) ? ` −${infamy}` : ""} = ${total}):</div>
                 <div class="roll-threshold">${row?.text ?? "—"}</div></div>`;
+              const gardenNote = homeworldShockTraumaNote(this.actor);
+              if (gardenNote) shockHtml += `<div class="roll-wprop-note">${esc(gardenNote)}</div>`;
             }
           }
           // 5+ степеней провала Страха → Ментальная Травма (в конце сцены)
           if (!success && dof >= 5) {
             shockHtml += `<div class="roll-threshold" style="margin-top:4px;color:#ff7a7a;font-weight:bold;">5+ степеней провала — в конце сцены пройдите тест Ментальной Травмы (кнопка «Травма»).</div>`;
           }
+          if (!success) {
+            for (const fn of homeworldFearFailureNotes(this.actor)) {
+              shockHtml += `<div class="roll-wprop-note">${esc(fn)}</div>`;
+            }
+          }
+          if (scholaApplied) shockHtml = `<div class="roll-threshold" style="font-size:0.85em;">${esc(SCHOLA_WP_NOTE)}</div>` + shockHtml;
           if (autoPass) shockHtml = `<div class="roll-threshold" style="font-size:0.85em;">Автоматический успех (${paFearless ? "Дух героя: Fearless" : fearImmune ? "Черта: иммунитет к Страху" : myFear >= ratingN ? "собственный Страх" : "Infamy"}).</div>` + shockHtml;
-          await this._postFearMsg("Тест Страха", `${r.label}`, wp, ratingMod + mod + fatigue, rv, eff, success, dof, shockHtml, allRolls);
+          await this._postFearMsg("Тест Страха", `${r.label}`, wp, totalMod, rv, eff, success, dof, shockHtml, allRolls);
         }},
         cancel: { label: "Отмена" }
       },
@@ -125,9 +164,13 @@ export class SanityMixin {
 
   /** Тест Ментальной Травмы (W+0) → при провале таблица Травмы. */
   async _rollTrauma() {
-    const wp   = this.actor.system.characteristics.wp?.total ?? 0;
-    const fat  = this._getFatiguePenalty("wp");
-    const eff  = wp + fat;
+    const wp     = this.actor.system.characteristics.wp?.total ?? 0;
+    const rawFat = this._getFatiguePenalty("wp");
+    const schola = applyScholaWillpowerHalving(this.actor, "wp", 0, rawFat);
+    const fat    = schola.fatiguePenalty;
+    const supBon = homeworldSuppressionBonus(this.actor);
+    const modSum = fat + supBon;
+    const eff    = wp + modSum;
     const roll = await new Roll("1d100").evaluate();
     const rv   = roll.total;
     const _t   = evalTest(rv, eff, testOpts(this.actor, "wp"));
@@ -135,15 +178,19 @@ export class SanityMixin {
     const dof  = success ? 0 : _t.deg;
     const allRolls = [roll];
     let traumaHtml = "";
+    if (schola.applied) traumaHtml += `<div class="roll-threshold" style="font-size:0.85em;">${esc(SCHOLA_WP_NOTE)}</div>`;
+    if (supBon > 0) traumaHtml += `<div class="roll-threshold" style="font-size:0.85em;">Родной мир (Подавление Травм и Расстройств): <b>+${supBon}</b></div>`;
     if (!success) {
       const tRoll = await new Roll("1d100").evaluate(); allRolls.push(tRoll);
       const total = tRoll.total + 10 * (dof - 1);
       const row   = lookupTable(TRAUMA_TABLE, total);
-      traumaHtml = `<div class="roll-damage-section">
+      traumaHtml += `<div class="roll-damage-section">
         <div class="roll-damage-label">Травма (${tRoll.total}${dof > 1 ? ` +${10 * (dof - 1)}` : ""} = ${total}):</div>
         <div class="roll-threshold">${row?.text ?? "—"}</div></div>`;
+      const gardenNote = homeworldShockTraumaNote(this.actor);
+      if (gardenNote) traumaHtml += `<div class="roll-wprop-note">${esc(gardenNote)}</div>`;
     }
-    await this._postFearMsg("🧠 Ментальная Травма", "тест W+0", wp, fat, rv, eff, success, dof, traumaHtml, allRolls);
+    await this._postFearMsg("🧠 Ментальная Травма", "тест W+0", wp, modSum, rv, eff, success, dof, traumaHtml, allRolls);
   }
 
   /** Случайное Ментальное Расстройство (d100) — создаёт предмет и сообщает в чат. */
@@ -259,8 +306,15 @@ export class SanityMixin {
     const charVal = this.actor.system.characteristics[charKey]?.total ?? 0;
     const sev     = Math.max(0, Number(sys.severity) || 0);
     const sevPen  = sev ? -5 * sev : 0;
-    const fatPen  = this._getFatiguePenalty(charKey);
-    const eff     = charVal + (sys.testMod || 0) + sevPen + fatPen;
+    const rawFat  = this._getFatiguePenalty(charKey);
+    const scholaTest = applyScholaWillpowerHalving(this.actor, charKey, sys.testMod || 0, rawFat);
+    const scholaSev  = applyScholaWillpowerHalving(this.actor, charKey, sevPen, 0);
+    const effTestMod = scholaTest.modifier;
+    const effSevPen  = scholaSev.modifier;
+    const fatPen     = scholaTest.fatiguePenalty;
+    const scholaApplied = scholaTest.applied || scholaSev.applied;
+    const supBon  = homeworldSuppressionBonus(this.actor);
+    const eff     = charVal + effTestMod + effSevPen + fatPen + supBon;
     const roll    = await new Roll("1d100").evaluate();
     const rv      = roll.total;
     // Общий тест (стр. 25): 1–5 / 96+ — крит., Предел ≤0 — провал.
@@ -274,7 +328,7 @@ export class SanityMixin {
       content: `
         <div class="wh-roll-result">
           <div class="roll-header">${rollIcon("spark","#c98bff")}${esc(item.name)} — ${esc(this.actor.name)}</div>
-          <div class="roll-threshold">${meta?.abbr ?? charKey}: <b>${charVal}</b>${sys.testMod ? ` ${sys.testMod >= 0 ? "+" : ""}${sys.testMod}` : ""}${sevPen ? ` ${sevPen} (тяж. ${sev})` : ""}${fatPen ? ` ${fatPen} (уст.)` : ""} → Порог: <b>${eff}</b></div>
+          <div class="roll-threshold">${meta?.abbr ?? charKey}: <b>${charVal}</b>${effTestMod ? ` ${effTestMod >= 0 ? "+" : ""}${effTestMod}` : ""}${effSevPen ? ` ${effSevPen} (тяж. ${sev})` : ""}${fatPen ? ` ${fatPen} (уст.)` : ""}${supBon ? ` +${supBon} (Подавление · Родной мир)` : ""} → Порог: <b>${eff}</b>${scholaApplied ? ` · ${esc(SCHOLA_WP_NOTE)}` : ""}</div>
           <div class="roll-dice">Бросок: <b>${rv}</b></div>
           <div class="roll-outcome">${success
             ? `<span class="roll-success">Успех — контроль удержан (${deg} ${_degWord(deg)})</span>`

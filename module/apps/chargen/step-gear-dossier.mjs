@@ -104,6 +104,7 @@ export class CharGenGearDossierMixin {
   _infValue() {
     const S = this.S;
     const aspInf = this._aspirationFx?.().inf || 0;
+    const hwInf = Number(this._homeworldFx?.()?.infBonus) || 0;
     const bundle = this._aeldariBundle?.();
     const originInf = Number(bundle?.infBonus) || 0;
     const dropImmInf = (S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality) ? (Number(S.infDropRoll) || 0) : 0;
@@ -114,9 +115,9 @@ export class CharGenGearDossierMixin {
     if (this.arch?.infRoll) {
       if (S.infArch == null) return null;
       const subInf = Number(SUBRACE_DATA[S.subKey]?.charMods?.inf) || 0;
-      return Math.min(loyalInfCap, Math.max(0, Number(S.infArch) + subInf + originInf + dropImmInf + aspInf));
+      return Math.min(loyalInfCap, Math.max(0, Number(S.infArch) + subInf + originInf + dropImmInf + aspInf + hwInf));
     }
-    return Math.min(loyalInfCap, Math.max(0, (Number(this._base().inf) || 0) + (Number(S.infBonus) || 0) + originInf + dropImmInf + aspInf));
+    return Math.min(loyalInfCap, Math.max(0, (Number(this._base().inf) || 0) + (Number(S.infBonus) || 0) + originInf + dropImmInf + aspInf + hwInf));
   }
   async _ensureInf() {
     const S = this.S;
@@ -173,6 +174,7 @@ export class CharGenGearDossierMixin {
     const aspFx = this._aspirationFx?.() || {};
     const bundle = this._aeldariBundle?.();
     const aspInf = aspFx.inf || 0, aspGp = aspFx.gpMod || 0, extraR4 = aspFx.extraGearR4 || 0;
+    const hwInf = Number(this._homeworldFx?.()?.infBonus) || 0;
     const originInf = Number(bundle?.infBonus) || 0;
     const subInf = this.arch?.infRoll ? (Number(SUBRACE_DATA[S.subKey]?.charMods?.inf) || 0) : 0;
     const dropImmInf = (S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality) ? (Number(S.infDropRoll) || 0) : 0;
@@ -186,6 +188,7 @@ export class CharGenGearDossierMixin {
         : `база расы ${Number(this._base().inf) || 0} + 1d5 (${S.infBonus})`,
       subInf ? `+ ${subInf} субраса` : "",
       originInf ? `+ ${originInf} происх.` : "",
+      hwInf ? `+ ${hwInf} Родной мир` : "",
       dropImmInf ? `+ ${dropImmInf} отказ от Бессмертия (3d5)` : "",
       aspInf ? `${aspInf > 0 ? "+" : "−"} ${Math.abs(aspInf)} Стремления` : ""
     ].filter(Boolean);
@@ -292,8 +295,10 @@ export class CharGenGearDossierMixin {
     if (S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality) {
       raceTraits = raceTraits.filter(t => !/^The Price of Immortality/i.test(String(t?.name || "")));
     }
+    const hwSel = this._homeworldSelected?.() || {};
+    const hwFx = this._homeworldFx?.() || {};
     const traits = [...raceTraits, ...(past?.traits || []), ...(sub?.traits || []), ...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
-    const originTraits = bundle?.originTraits || [];
+    const originTraits = [...(bundle?.originTraits || []), ...(hwFx.traits || [])];
     const row = (k, v) => v ? `<div class="dr"><span>${k}</span><b>${esc(v)}</b></div>` : "";
     const blocked = this._firstBlocked();
     const subXpCost = Math.max(0, Number(sub?.cost) || 0);
@@ -320,7 +325,7 @@ export class CharGenGearDossierMixin {
     const divFx = this._divinationFx?.() || {};
     const divSel = this._divinationSelected?.() || {};
     const aspList = this._aspirationSelectedList?.() || [];
-    const extraWMod = (aspFx.wounds || 0) + (divFx.wounds || 0) + (bundle?.woundsMod || 0);
+    const extraWMod = (aspFx.wounds || 0) + (divFx.wounds || 0) + (hwFx.wounds || 0) + (bundle?.woundsMod || 0);
     const woundsDisp = arch?.wounds && (arch.wounds + [race?.woundsMod, past?.woundsMod, extraWMod].filter(Boolean).map(n => (n > 0 ? "+" : "−") + Math.abs(n)).join(""));
     const wpB = Math.floor((tot.wp || base.wp || 0) / 10);
     const archFateBonus = ["aelAeldarii", "exExile"].includes(S.archKey) ? 1 : 0;
@@ -370,6 +375,7 @@ export class CharGenGearDossierMixin {
               ].filter(Boolean).join(" · ")) : ""}
               ${spliceSum ? row("Адаптации", [...spliceSum.baseKeys, ...spliceSum.extraKeys].map(k => SPLICE_ADAPTATION_BY_KEY[k]?.name).filter(Boolean).join(", ")) : ""}
               ${aelOriginRows}
+              ${hwSel.entry ? row("Родной мир", `${hwSel.entry.name} (${hwSel.entry.modsText})`) : ""}
               ${walksPaths(S) ? row("Пути", pathsSummary)
                 : (!isAel ? row("Мировоззрение", this._noAlign() ? "Вне Империума" : ALIGNS.find(a => a.key === S.align)?.name) : "")}
               ${this._needsVirtue() ? row("Добродетель", loyalVirtueByKey(S.virtue) ? `${loyalVirtueByKey(S.virtue).label} (отражение: ${loyalVirtueByKey(S.virtue).mirror})` : "—") : ""}
@@ -386,6 +392,8 @@ export class CharGenGearDossierMixin {
         ${aspList.length ? `<h5>Стремления <em>${aspList.length} / 3${S.aspirAutoApply === false ? " · справка" : ""}</em></h5>
           <div class="cg-traits">${aspList.map(x => `<span class="cg-trait" data-tooltip="${esc(aspirationDesc(x.entry, this._aspirAlign?.() || S.align))}">${esc(x.entry.name)} (${esc(x.entry.mods)})</span>`).join("")}</div>
           ${aspFx.extraGearR4 ? `<p class="cg-hint"><i class="fa-solid fa-gem"></i> Богатство: +${aspFx.extraGearR4} доп. снаряжение с редкостью до R4 (согласуется с ГМом).</p>` : ""}` : ""}
+        ${this._homeworldAllowed?.() && hwSel.entry ? `<h5>Родной мир <em>${esc(hwSel.entry.modsText)}${S.homeworld?.autoApply === false ? " · справка" : ""}</em></h5>
+          <div class="cg-boon ok"><b>${esc(hwSel.entry.name)} — «${esc(hwSel.entry.featureName)}»</b><p>${esc(hwSel.entry.featureText)}</p>${hwFx.friendlyLores?.length ? `<p class="cg-hint">Дружественные знания: ${esc(hwFx.friendlyLores.map(x => x.replace(/^[^:]+:/, "")).join(", "))}</p>` : ""}${hwFx.cor > 0 ? `<p class="cg-hint">Стартовая Порча: +${hwFx.cor}</p>` : (hwFx.corRoll ? `<p class="cg-hint">Стартовая Порча: +${esc(hwFx.corRoll)} (автобросок)</p>` : "")}</div>` : ""}
         ${isDivinationsEnabled() && divSel.entry ? `<h5>Предсказание <em>${S.divination?.roll ? `d100 = ${String(S.divination.roll).padStart(2, "0")}` : esc(divSel.entry.range)}${S.divination?.autoApply === false ? " · справка" : ""}</em></h5>
           <div class="cg-boon ok"><b>«${esc(divSel.entry.name)}»</b><p>${esc(divSel.entry.effectText)}</p></div>` : ""}
         <h5>Склонности <em>${(S.aptitudes || []).length} / ${APT_MAX} + Общее</em></h5>
@@ -424,8 +432,13 @@ export class CharGenGearDossierMixin {
       }
       return this.sheet._ruSkills(s);
     };
-    const skills = [...plan.skillPlan.fixed.map(v => this.sheet._ruSkills(v)), ...skillPicks.map(formatSkill)];
-    const rawTalents = [...plan.talentPlan.fixed, ...talentPicks, ...freeTalents];
+    const hwFx = this._homeworldFx?.() || {};
+    const skills = [
+      ...plan.skillPlan.fixed.map(v => this.sheet._ruSkills(v)),
+      ...skillPicks.map(formatSkill),
+      ...(hwFx.skills || []).map(v => this.sheet._ruSkills(v))
+    ];
+    const rawTalents = [...plan.talentPlan.fixed, ...talentPicks, ...freeTalents, ...(hwFx.talents || [])];
     const skillChips = skills.map(v => `<span class="cg-trait">${esc(v)}</span>`).join("") || `<span class="cg-hint">Нет</span>`;
     const talChips = rawTalents.map(v => {
       const tip = describeTalentEntry(v)?.benefit || "";

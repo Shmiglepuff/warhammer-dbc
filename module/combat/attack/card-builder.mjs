@@ -8,6 +8,33 @@ import { buildQualityChatBlock }                        from "../../constants/qu
 import { isSplinter, splinterReminders }                from "../../constants/drukhari-splinter.mjs";
 import { testNotes }                                    from "../../helpers/test.mjs";
 import { esc }                                          from "../../helpers/html.mjs";
+import { hasHomeworld }                                 from "../../constants/homeworlds.mjs";
+
+export const DEATH_WORLD_SURPRISE_NOTE = "Паранойя Выжившего (Мир смерти): атаки Врасплох не получают бонус +30.";
+
+/**
+ * Военная зона («Выживание среди убийц»): при успешной одиночной атаке
+ * можно сдвинуть результат определения места попадания на ±A.b.
+ */
+export function warzoneHitLocShiftNote(actor, { hit = false, rofMode = "", isMelee = false, hitsCount = 0, isSwift = false, isLightning = false } = {}) {
+  if (!hit || hitsCount !== 1 || !hasHomeworld(actor, "warzone")) return "";
+  const isSingleShot = rofMode === "single" || rofMode === "throw";
+  const isSingleMelee = Boolean(isMelee) && !isSwift && !isLightning;
+  if (!isSingleShot && !isSingleMelee) return "";
+  const ag = actor?.system?.characteristics?.ag;
+  const agB = Math.max(0, Number(ag?.bonus ?? Math.floor((Number(ag?.total) || 0) / 10)) || 0);
+  return `🎯 Выживание среди убийц (Военная зона): можно сдвинуть результат места попадания на ±${agB}`;
+}
+
+/**
+ * Мир смерти («Паранойя Выжившего»): памятка на карточке атаки, если цель — из Мира смерти.
+ */
+export function deathWorldSurpriseCardNote(targets = [], flagged = false) {
+  if (flagged) return DEATH_WORLD_SURPRISE_NOTE;
+  const list = Array.isArray(targets) ? targets : [...(targets ?? [])];
+  const hasDeath = list.some(t => hasHomeworld(t?.actor ?? t?.object?.actor ?? t, "death"));
+  return hasDeath ? DEATH_WORLD_SURPRISE_NOTE : "";
+}
 
 /**
  * Формирует HTML-карточку атаки, выставляет флаг перезарядки при необходимости,
@@ -19,7 +46,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
     isThrown, isGrenade, isMelee, isPsyker,
     profile: P, effDmgType, dmgSubtypeTag, modFx,
     loadedAmmo, ammoSys, ammoDmgType, ammoSpecial,
-    offNote, tfx, wProps, wp,
+    offNote, feralOldWaysNote, tfx, wProps, wp,
     effMagMax, effRofSemi, effRofFull, hasMag,
     shortRange, pointBlank, band, maximalOn
   } = profile;
@@ -186,6 +213,11 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const attackerTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";
   const targetLine        = targetDocs.length
     ? `<div class="roll-target-line"><i class="fa-solid fa-crosshairs"></i> Цель: ${targetDocs.map(t => `<b>${esc(t.name)}</b>`).join(", ")}</div>` : "";
+  const warzoneNote = warzoneHitLocShiftNote(actor, {
+    hit, rofMode, isMelee, hitsCount,
+    isSwift: !!opts.isSwift, isLightning: !!opts.isLightning
+  });
+  const deathWorldNote = deathWorldSurpriseCardNote(targetDocs, !!opts.targetDeathWorld);
 
   // Подвид урона из строки профиля («1d10 I(Cr)», «2d10 E(El)») или пси-баффа оружия:
   // влияет на броню при применении (Cr — без Мягкой и ½ шлема, El — без Проводящей; стр. 42).
@@ -338,10 +370,13 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         ${hit && hitsCount > 0
           ? `<div class="roll-location">Место попадания: <b>${hitLocLabel}</b> (${locRoll})</div>`
           : ""}
+        ${warzoneNote ? `<div class="roll-wprop-note">${esc(warzoneNote)}</div>` : ""}
         ${aimNote}
         ${damageSection}
         ${maximalNote}
         ${offNote ? `<div class="roll-wprop-note">${esc(offNote)}</div>` : ""}
+        ${feralOldWaysNote ? `<div class="roll-wprop-note">${esc(feralOldWaysNote)}</div>` : ""}
+        ${deathWorldNote ? `<div class="roll-wprop-note">${esc(deathWorldNote)}</div>` : ""}
         ${tfx.notes.length ? `<div class="roll-wprop-note">Таланты: ${tfx.notes.map(esc).join(" · ")}</div>` : ""}
         ${corNotes}
         ${band ? `<div class="roll-wprop-note">Дистанция: ${esc(band.label)}${band.dice ? ` (+${band.dice}d10 урона)` : ""}${band.dmg ? ` (+${band.dmg} урона)` : ""}${band.pen ? ` (+${band.pen} Проб.)` : ""}</div>` : ""}

@@ -1,6 +1,8 @@
 // module/sheets/character/attack.mjs — методы листа персонажа (рефакторинг 2026-10-26)
 import { talentAttackContext } from "../../constants/talent-mechanics.mjs";
 import { _executeAttackRoll } from "../../combat/attack.mjs";
+import { applyFeralOldWays, deathWorldNoSurprise, fortressRangedHatredMods } from "../../combat/attack/profile.mjs";
+export { deathWorldNoSurprise, fortressRangedHatredMods };
 import { effectiveRange, getModEffects, mergeWeaponPropEntries } from "../../combat/weapon-mods.mjs";
 import { aggregateAuto, resolveWeaponPropsList } from "../../combat/weapon-properties.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
@@ -84,6 +86,7 @@ export class AttackMixin {
           rating2: typeof p === "string" ? 0 : (p.rating2 || 0) });
       }
     }
+    applyFeralOldWays(_entries, this.actor);
     const wProps      = resolveWeaponPropsList(_entries);
     const wp           = aggregateAuto(wProps);
     // Таланты (реестр механик): модификаторы к попаданию, условные эффекты броска,
@@ -108,6 +111,7 @@ export class AttackMixin {
     // Состояние первой выбранной цели — нужно для штрафов сочленений, техники и защитных полей.
     const tgtActor       = [...(game.user?.targets ?? [])][0]?.actor ?? null;
     const tgtIsVehicle   = tgtActor?.type === "vehicle";
+    const tgtDeathWorld  = deathWorldNoSurprise(tgtActor);
     const tgtJointAimMod = tgtActor?.system?.armorQualityMods?.jointAimMod ?? 0;
     const isLaserAttack  = !isMelee && (
       String(atkProfile?.damageSubtype || sys.damageSubtype || "").toLowerCase() === "ls"
@@ -270,7 +274,9 @@ export class AttackMixin {
       { label: "Цель лежит",    value: isMelee ?  20 : -20, autoCheck: !!tgtCond.prone },
       { label: "Цель бежит",    value: isMelee ?  20 : -20 },
       { label: "Цель Оглушена", value: 20, autoCheck: !!tgtCond.stunned },
-      { label: "Цель Врасплох", value: 30 },
+      tgtDeathWorld
+        ? { label: "Цель Врасплох", value: 0, note: "Паранойя Выжившего (Мир смерти): без +30" }
+        : { label: "Цель Врасплох", value: 30 },
       ...(!isMelee ? [{ label: "Цель Беспомощна", value: 30, autoCheck: tgtHelpless }] : []),
       { label: "Скрытая атака", value: 30, note: "цель не знает" }
     ];
@@ -400,7 +406,7 @@ export class AttackMixin {
           ${ownedMeleeTechRows.join("")}
         </div>` : "";
     const showFallbackSpecial = isMelee && !techniqueOpts.techniqueLabel && !ownedMeleeTechRows.length && !!game.user?.isGM;
-    const fatigueBadge = hasFatigue
+    const fatigueBadge = (hasFatigue && this._getFatiguePenalty(charKey) !== 0)
       ? `<span class="atk-fatigue-badge">${rollIcon("warn","#ffb84d")}−10</span>`
       : "";
     // Бейдж препарата: показываем, если активные препараты меняют выбранную характеристику
@@ -532,7 +538,11 @@ export class AttackMixin {
         <span>${rollIcon("sword","#6fe6ff")}Шаг за Шагом (+10 Атака/Парирование/манёвры в ближнем бою)</span>
       </label>` : "";
     const helplessHtml = tgtHelpless ? `<label class="attack-mod-check"><input type="checkbox" id="atk-helpless" checked/><span>${rollIcon("target","#ff6b6b")}Цель Беспомощна: в рукопашной/в упор — авто-попадание, урон ×2</span></label>` : "";
-    const togglesInner = `${vehSideHtml}${stepByStepHtml}${shortRangeHtml}${bandHtml}${offHtml}${maximalHtml}${coverHtml}${helplessHtml}`;
+    const fortressHatredMods = fortressRangedHatredMods(this.actor, isMelee);
+    const fortressHatredHtml = fortressHatredMods.length
+      ? fortressHatredMods.map(m => `<label class="attack-mod-check"><input type="checkbox" class="atk-mod-cb atk-fortress-hatred" data-value="${m.value}" data-label="${esc(m.label)}"/><span>${rollIcon("target","#ff9d4d")}${esc(m.label)}</span></label>`).join("")
+      : "";
+    const togglesInner = `${vehSideHtml}${stepByStepHtml}${fortressHatredHtml}${shortRangeHtml}${bandHtml}${offHtml}${maximalHtml}${coverHtml}${helplessHtml}`;
     const slash = item.name.indexOf("/");
     const nameRu = slash > 0 && /[а-яё]/i.test(item.name.slice(slash + 1)) ? item.name.slice(slash + 1).trim() : item.name;
 
@@ -561,6 +571,7 @@ export class AttackMixin {
             ${tgtHelpless ? `<span class="good">Беспомощна</span>` : ""}
             ${tgtCond.stunned ? `<span class="good">Оглушена</span>` : ""}
             ${tgtCond.prone ? `<span>Лежит</span>` : ""}
+            ${tgtDeathWorld ? `<span class="bad" data-tooltip="Паранойя Выжившего (Мир смерти): атаки Врасплох не получают бонус +30">Мир смерти (без +30 Врасплох)</span>` : ""}
           </div>
         </div>${vehNotesHtml}` : `
         <div class="a3-tgt none"><i class="fa-solid fa-crosshairs"></i><div class="a3-tgt-t"><small>Цель</small><b>не выбрана</b></div>
@@ -766,7 +777,8 @@ export class AttackMixin {
                 : (newAiming === "half" ? "Полу-прицеливание (+10)" : "Полное прицеливание (+20)"))
             : "",
           commandPresence: !!cmdAtk.presence.extreme,
-          bringItDownDice: q("#atk-bring-it-down")?.checked ? 1 : 0
+          bringItDownDice: q("#atk-bring-it-down")?.checked ? 1 : 0,
+          targetDeathWorld: tgtDeathWorld
         }
       );
       return true;
@@ -910,7 +922,7 @@ export class AttackMixin {
             const cb = q(`.atk-mod-cb[data-label="${lbl}"]`);
             if (cb) cb.checked = false;
           }
-          qAll("#atk-shortrange, #atk-pointblank").forEach(cb => { cb.checked = false; });
+          qAll("#atk-shortrange, #atk-pointblank, .atk-fortress-hatred").forEach(cb => { cb.checked = false; });
           qAll(".a3-rz[data-rz]").forEach(z => z.classList.remove("is-on"));
         }
         const rangeBar = q(".a3-range");

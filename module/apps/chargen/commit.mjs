@@ -66,6 +66,14 @@ export class CharGenCommitMixin {
         autoApply: S.divination.autoApply !== false,
         fx: this._divinationFx?.()
       } : null;
+      const hwSel = this._homeworldSelected?.();
+      const hwPayload = hwSel?.entry ? {
+        key: hwSel.entry.key,
+        name: hwSel.entry.name,
+        text: hwSel.summaryText,
+        autoApply: S.homeworld?.autoApply !== false,
+        fx: this._homeworldFx?.()
+      } : null;
       await this.sheet._applyCreation({
         raceKey: S.raceKey, subraceKey: S.subKey,
         alignment: this._noAlign() ? (S.raceKey === "sslyth" ? "renegade" : "loyalist") : S.align,
@@ -88,6 +96,7 @@ export class CharGenCommitMixin {
           ? { list: aspirList, autoApply: S.aspirAutoApply !== false, fx: this._aspirationFx?.() }
           : null,
         divination: divPayload,
+        homeworld: hwPayload,
         faith: this._faithEligible()
           ? { key: S.faith, patronSaint: S.patronSaint.trim(), prayers: [...S.prayers], miracle: S.miracle }
           : null,

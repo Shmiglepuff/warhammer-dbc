@@ -8,6 +8,8 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { aptitudeKey } from "./characteristics.mjs";
+import { hasHomeworld, parseFriendlyLoreSpecs } from "./homeworlds.mjs";
+import { specialtyMatches } from "./skills.mjs";
 
 // Склонности характеристик (стр. 24): Хар → [склонность хар-ки, склонность спец.].
 export const CHAR_APTITUDES = {
@@ -158,6 +160,77 @@ function _hasEliteName(actor, re) {
   return list.some(n => re.test(String(n || "")));
 }
 
+function _normalizeLoreGroup(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (s === "scholasticLore" || /scholastic\s*lore|schol\.?\s*lore|уч[её]н/i.test(s)) return "scholasticLore";
+  if (s === "forbiddenLore" || /forbidden\s*lore|for\.?\s*lore|запретн/i.test(s)) return "forbiddenLore";
+  return "";
+}
+
+function _extractLoreGroupAndSpec(keyOrObj) {
+  if (!keyOrObj) return { group: "", spec: "" };
+  if (typeof keyOrObj === "object") {
+    const group = _normalizeLoreGroup(keyOrObj.group || keyOrObj.groupKey || keyOrObj.skillKey || keyOrObj.skill || keyOrObj.key || keyOrObj.name || "");
+    const spec = String(keyOrObj.spec || keyOrObj.specialty || "").trim();
+    if (group && spec) return { group, spec };
+    if (!spec && typeof (keyOrObj.name || keyOrObj.label) === "string") {
+      return _extractLoreGroupAndSpec(keyOrObj.name || keyOrObj.label);
+    }
+    return { group, spec };
+  }
+  const s = String(keyOrObj).trim();
+  const colon = s.indexOf(":");
+  if (colon > 0) {
+    const g = _normalizeLoreGroup(s.slice(0, colon));
+    const sp = s.slice(colon + 1).trim();
+    if (g && sp) return { group: g, spec: sp };
+  }
+  const paren = s.match(/^([^(]+)\(([^)]+)\)/);
+  if (paren) {
+    const g = _normalizeLoreGroup(paren[1]);
+    const sp = paren[2].trim();
+    if (g && sp) return { group: g, spec: sp };
+  }
+  return { group: "", spec: "" };
+}
+
+/**
+ * Исследовательская станция («Погоня за знаниями»): выбранные специализации
+ * Scholastic Lore и Forbidden Lore всегда считаются Дружественными при покупке за опыт.
+ */
+export function isResearchFriendlyLore(actor, groupKey, spec) {
+  if (!actor || !hasHomeworld(actor, "research")) return false;
+  const g = _normalizeLoreGroup(groupKey);
+  if (g !== "scholasticLore" && g !== "forbiddenLore") return false;
+  const cleanSpec = String(spec || "").trim();
+  if (!cleanSpec) return false;
+  const picks = parseFriendlyLoreSpecs(actor?.system?.bio?.homeworldFriendlyLores);
+  if (!picks.length) return false;
+  return picks.some(p => (!p.group || p.group === g) && specialtyMatches(cleanSpec, p.spec));
+}
+
+/**
+ * Демонический мир («Варп-чутье»): без черты «Псайкер» навык Psyniscience
+ * выдаётся на +0 и заблокирован от прокачки выше +0.
+ */
+export function isDaemonPsyniscienceLocked(actor) {
+  if (!actor) return false;
+  const hasLock = Boolean(actor.system?.bio?.homeworldPsyniscienceLock) || hasHomeworld(actor, "daemon");
+  if (!hasLock) return false;
+  if (actor.system?.isPsyker) return false;
+  const items = Array.isArray(actor.items) ? actor.items : [...(actor.items?.values?.() ?? actor.items ?? [])];
+  return !items.some(i => i?.type === "trait" && /^Psyker\b|Псайкер/i.test(String(i.name || "")));
+}
+
+const PSYNISCIENCE_RANK_STEPS = { untrained: 0, knows: 1, trained: 2, veteran: 3, expert: 4 };
+/** Демонический мир («Варп-чутье»): запрещает прокачку Psyniscience выше +0 (knows) без черты «Псайкер». */
+export function isPsyniscienceRankBlocked(actor, skillKey, targetRank) {
+  if (String(skillKey || "") !== "psyniscience") return false;
+  if (!isDaemonPsyniscienceLocked(actor)) return false;
+  return (PSYNISCIENCE_RANK_STEPS[targetRank] ?? 0) > PSYNISCIENCE_RANK_STEPS.knows;
+}
+
 function _normalizeSkillKey(raw) {
   if (!raw) return "";
   if (typeof raw === "object") {
@@ -221,6 +294,11 @@ export function racialAffinityShift(actor, kind, keyOrBranches) {
   }
 
   if (normKind === "skill") {
+    // Исследовательская станция («Погоня за знаниями»): выбранные Scholastic/Forbidden Lore всегда Дружественны.
+    const lore = _extractLoreGroupAndSpec(keyOrBranches);
+    if (lore.group && lore.spec && isResearchFriendlyLore(actor, lore.group, lore.spec)) {
+      out.forceCat = "ally";
+    }
     const sk = _normalizeSkillKey(keyOrBranches);
     if (!sk) return out;
     // Истиннорождённый Друкхари («Ответвления»): Charm/Deceive/Scrutiny +1 друж., Stealth/Survival +1 вражд.
@@ -509,7 +587,11 @@ export function charCostXP(stepIndex, charKey, charApts, actor = null) {
 export function skillAffinityCat(itemApts, charApts, cultCat = null, actor = null, opts = {}) {
   const baseCat = cultCat || virtueCatForSkill(actor, itemApts, opts) || aptitudeCat(charApts, itemApts);
   if (!actor || cultCat) return baseCat;
-  const skillId = opts?.skillKey ?? opts?.skill ?? opts?.group ?? opts?.name ?? "";
+  const gKey = opts?.group ?? opts?.groupKey ?? "";
+  const gSpec = opts?.spec ?? opts?.specialty ?? "";
+  const skillId = (gKey && gSpec)
+    ? { group: gKey, spec: gSpec, specialty: gSpec }
+    : (opts?.skillKey ?? opts?.skill ?? gKey ?? opts?.name ?? "");
   return skillId ? applyRacialAffinity(baseCat, actor, "skill", skillId) : baseCat;
 }
 

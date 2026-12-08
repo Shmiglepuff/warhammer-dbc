@@ -14,6 +14,22 @@ import {
   postChatCard
 } from "../core/utils.mjs";
 import { calcDetailedReactions } from "../combat/reaction-tracker.mjs";
+import { hasHomeworld } from "../../constants/homeworlds.mjs";
+
+/** Знать / Highborn («Привычка к власти»): +10 к Лояльности всех миньонов. */
+export function homeworldMinionLoyaltyBonus(ownerActor) {
+  return hasHomeworld(ownerActor, "highborn") ? 10 : 0;
+}
+
+/** Эффективная Лояльность миньона с учётом бонуса Родного мира хозяина. */
+export function effectiveMinionLoyalty(ownerActor, minionDoc = null) {
+  const bonus = homeworldMinionLoyaltyBonus(ownerActor);
+  const rawLoy = minionDoc?.system?.loyalty;
+  const base = (rawLoy != null && rawLoy !== "" && Number.isFinite(Number(rawLoy)))
+    ? Number(rawLoy)
+    : (Number(ownerActor?.system?.characteristics?.fel?.total ?? ownerActor?.system?.characteristics?.fel?.base) || 0);
+  return { base, bonus, total: base + bonus };
+}
 
 const MASTIFF_NAME_RE = /кибер[- ]?мастиф|cyber[- ]?mastiff|\bmastiff\b|мастиф/i;
 const BEAST_NAME_RE = /завр|дракон|карнозавр|мегазавр|раптор|зверь|хищник|волк|медведь|конь|скакун|ящер|beast|saurian|dragon|carnosaur|raptor|hound|mount|pteranodon/i;
@@ -877,6 +893,17 @@ export function createMinionManagerClass() {
       const resolvedDocs = resolvedPairs.map(p => p.doc).filter(Boolean);
       const validation = validateZagonshchikPackLimits(owner, links, resolvedDocs);
       const exoditeInfo = evaluateExoditeBeastMinions(owner, links, resolvedDocs);
+      const loyaltyBonus = homeworldMinionLoyaltyBonus(owner);
+
+      const highbornBannerHtml = loyaltyBonus > 0 ? `
+        <section class="wda-panel wda-pack-status wda-highborn-loyalty">
+          <div class="wda-caps-grid">
+            <div class="wda-cap-pill">
+              <span class="wda-cap-lbl">Привычка к власти (Знать)</span>
+              <strong class="wda-cap-val">+${esc(loyaltyBonus)} к Лояльности всех миньонов</strong>
+            </div>
+          </div>
+        </section>` : "";
 
       const exoditeBannerHtml = exoditeInfo.isExodite ? `
         <section class="wda-panel wda-pack-status wda-exodite-beasts">
@@ -950,6 +977,7 @@ export function createMinionManagerClass() {
             const beastSupp = (exoditeInfo.ownerOnBattlefield && doc && isBeastMinion(link, doc))
               ? getEffectiveMinionTraits(owner, doc).suppressed
               : [];
+            const loy = loyaltyBonus > 0 ? effectiveMinionLoyalty(owner, doc) : null;
 
             return `
               <article class="wda-minion-card ${link.isMastiff ? "is-mastiff" : ""}" data-minion-uuid="${esc(link.uuid)}">
@@ -958,6 +986,7 @@ export function createMinionManagerClass() {
                   <div class="wda-minion-head">
                     <strong class="wda-minion-name">${esc(displayName)}</strong>
                     <span class="wda-role-badge ${link.isMastiff ? "is-mastiff" : ""}">${esc(roleLabel)}</span>
+                    ${loy ? `<span class="wda-role-badge" title="Привычка к власти (Знать): +${esc(loyaltyBonus)} к Лояльности">Лояльность ${esc(loy.total)} (+${esc(loyaltyBonus)})</span>` : ""}
                     ${exoditeInfo.ownerOnBattlefield && isBeastMinion(link, doc) ? `<span class="wda-role-badge">Без Bestial/Stampede</span>` : ""}
                     <label class="wda-sync-toggle" title="Синхронизировать инициативу сразу после хозяина">
                       <input type="checkbox" data-wda-sync-toggle="${esc(link.uuid)}" ${link.initiativeSync ? "checked" : ""} ${!editable ? "disabled" : ""}>
@@ -1017,6 +1046,7 @@ export function createMinionManagerClass() {
           </header>
 
           <div class="wda-scroll">
+            ${highbornBannerHtml}
             ${exoditeBannerHtml}
             ${alertsHtml}
             <section class="wda-minion-list">

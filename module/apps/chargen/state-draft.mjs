@@ -14,7 +14,8 @@ import { NAVIGATOR_HOUSES, navigatorHouseByKey } from "../../constants/navigator
 import { originByKey } from "../../loyalists/throne.mjs";
 import { ASPIRATIONS, aspirationTablesFor } from "../../constants/aspirations.mjs";
 import { divinationByRoll } from "../../constants/divinations.mjs";
-import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
+import { HOMEWORLDS, homeworldByKey, resolveHomeworldEffects } from "../../constants/homeworlds.mjs";
+import { isDivinationsEnabled, isHomeworldsEnabled } from "../../helpers/houserules.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   SPLICE_ADAPTATIONS, SPLICE_ADAPTATION_BY_KEY, SPLICE_BASE_GROUPS,
@@ -39,6 +40,33 @@ import { filterRemovedTraits } from "../../sheets/character/creation/race-legion
 import { sysPath } from "./visuals.mjs";
 
 const ALL_DRUKHARI_FACTIONS = [...DRUKHARI_KABALS, ...DRUKHARI_WYCH_CULTS, ...DRUKHARI_COVENS];
+const EMPTY_HW_FX = Object.freeze({
+  entry: null,
+  chars: {},
+  wounds: 0,
+  infBonus: 0,
+  cor: 0,
+  corRoll: "",
+  skills: [],
+  talents: [],
+  traits: [],
+  friendlyLores: [],
+  psyniscienceLock: false,
+  unresolved: [],
+  summaryText: ""
+});
+const EMPTY_HOMEWORLD_STATE = () => ({
+  key: "",
+  autoApply: true,
+  search: "",
+  statPick: "",
+  optionId: "",
+  skillPick: "",
+  talentPick: "",
+  customSpec: "",
+  friendlyLores: [],
+  corRollVal: 0
+});
 
 function cleanPickMap(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
@@ -158,6 +186,13 @@ export class CharGenStateDraftMixin {
         id: String(sys.bio?.divinationId || ""),
         roll: Number(sys.bio?.divinationRoll) || 0,
         up: "", down: "", talent: "", autoApply: true
+      },
+      homeworld: {
+        ...EMPTY_HOMEWORLD_STATE(),
+        key: homeworldByKey(sys.bio?.homeworldId || sys.bio?.homeworld)?.key || "",
+        friendlyLores: Array.isArray(sys.bio?.homeworldFriendlyLores)
+          ? [...new Set(sys.bio.homeworldFriendlyLores.map(s => String(s || "").trim()).filter(Boolean))]
+          : []
       },
       sets: [], active: 0, assign: {}, armed: null, rolled: false,
       xpStart: Math.max(0, Number(sys.experience?.total) || 0),
@@ -380,6 +415,22 @@ export class CharGenStateDraftMixin {
           id: "", roll: 0, up: "", down: "", talent: "", autoApply: true,
           ...(S.divination && typeof S.divination === "object" ? S.divination : {})
         };
+        const rawHw = S.homeworld && typeof S.homeworld === "object" && !Array.isArray(S.homeworld) ? S.homeworld : {};
+        S.homeworld = {
+          ...EMPTY_HOMEWORLD_STATE(),
+          key: homeworldByKey(rawHw.key)?.key || "",
+          autoApply: rawHw.autoApply !== false,
+          search: typeof rawHw.search === "string" ? rawHw.search : "",
+          statPick: CH.includes(rawHw.statPick) ? rawHw.statPick : "",
+          optionId: typeof rawHw.optionId === "string" ? rawHw.optionId : "",
+          skillPick: typeof rawHw.skillPick === "string" ? rawHw.skillPick : "",
+          talentPick: typeof rawHw.talentPick === "string" ? rawHw.talentPick : "",
+          customSpec: typeof rawHw.customSpec === "string" ? rawHw.customSpec : "",
+          friendlyLores: Array.isArray(rawHw.friendlyLores)
+            ? [...new Set(rawHw.friendlyLores.map(s => String(s || "").trim()).filter(Boolean))]
+            : [],
+          corRollVal: Math.max(0, Math.floor(Number(rawHw.corRollVal) || 0))
+        };
         S.aptSwapSlot = null;
         this._dropUnavailableArch();
         const byKey = typeof d.stepKey === "string" ? STEPS.findIndex(st => st.key === d.stepKey) : -1;
@@ -550,6 +601,21 @@ export class CharGenStateDraftMixin {
     } else {
       S.divination = { id: "", roll: 0, up: "", down: "", talent: "", autoApply: true };
     }
+    if (isHomeworldsEnabled() && !isAeldariBranch(S.raceKey)) {
+      const hw = rnd(HOMEWORLDS);
+      const fx = hw?.fx || {};
+      S.homeworld = {
+        ...EMPTY_HOMEWORLD_STATE(),
+        key: hw?.key || "",
+        statPick: fx.orUp?.stats?.length ? rnd(fx.orUp.stats) : "",
+        optionId: fx.optionChoice?.options?.length ? rnd(fx.optionChoice.options).id : "",
+        skillPick: fx.skillChoice?.options?.length ? rnd(fx.skillChoice.options) : "",
+        talentPick: fx.talentChoice?.options?.length ? rnd(fx.talentChoice.options) : "",
+        customSpec: fx.customTalent ? (fx.customTalent.base === "Hatred" ? "Орки" : "Имперский Флот") : ""
+      };
+    } else {
+      S.homeworld = EMPTY_HOMEWORLD_STATE();
+    }
     this._invalidateGear(); this._newSets();
     this._autoAssign();
     S.gp = []; S.infArch = null;
@@ -590,7 +656,15 @@ export class CharGenStateDraftMixin {
         return { ...STEPS[i], ...m };
       }
       if (walksPaths(S)) return { ...STEPS[i], title: "Пути", label: "Пути", icon: "fa-route", sub: "С каких Путей начинается жизнь" };
-      if (this._noAlign()) return { ...STEPS[i], sub: "Вне войны Империума и Хаоса" };
+      if (this._noAlign()) {
+        if (this._homeworldAllowed()) {
+          return { ...STEPS[i], title: "Родной мир", label: "Родной мир", icon: "fa-globe", sub: "Вне Империума · Родной мир (26 миров)" };
+        }
+        return { ...STEPS[i], sub: "Вне войны Империума и Хаоса" };
+      }
+      if (this._homeworldAllowed()) {
+        return { ...STEPS[i], sub: `${STEPS[i].sub} · Родной мир` };
+      }
     }
     if (key === "aspirations") {
       const divOn = isDivinationsEnabled();
@@ -632,6 +706,35 @@ export class CharGenStateDraftMixin {
 
   /** Расы вне выбора Империум/Ренегат/Хаос (Аэльдари кроме Полуэльдар, а также Сслиты). */
   _noAlign() { return isNoAlignRace(this.S.raceKey); }
+
+  /** Доступен ли хоумрул «Родные миры (26 миров)» для текущей расы (все не-Аэльдари ветви). */
+  _homeworldAllowed() {
+    return isHomeworldsEnabled() && !isAeldariBranch(this.S.raceKey);
+  }
+
+  /** Выбранный Родной мир (при включённом хоумруле, независимо от автоприменения — для справки и Досье). */
+  _homeworldSelected() {
+    if (!this._homeworldAllowed() || !this.S.homeworld?.key) return EMPTY_HW_FX;
+    return resolveHomeworldEffects(this.S.homeworld);
+  }
+
+  /** Активные эффекты Родного мира (только при включённом хоумруле и автоприменении). */
+  _homeworldFx() {
+    if (!this._homeworldAllowed() || !this.S.homeworld?.key || this.S.homeworld.autoApply === false) return EMPTY_HW_FX;
+    return resolveHomeworldEffects(this.S.homeworld);
+  }
+
+  /** Лимит дружественных специализаций для «Исследовательской станции» (Int.b × 2, минимум 2). */
+  _homeworldResearchInfo() {
+    const S = this.S;
+    const hasFinalInt = S.charMode === "pointbuy" || S.assign?.int != null;
+    const estInt = hasFinalInt
+      ? (Number(this._totals?.().int) || 20)
+      : ((Number(this._base?.().int) || 25) + 11);
+    const intBonus = Math.max(1, Math.floor(estInt / 10));
+    const maxPicks = Math.max(2, intBonus * 2);
+    return { estInt, intBonus, maxPicks, hasFinalInt };
+  }
 
   /** Стартовый бюджет шагов Путей Азуриан с учётом стартового опыта (4 базовых + бонус за XP). */
   _pathStepBudget() { return startingPathStepsForXp(this.S.xpStart); }
@@ -709,6 +812,12 @@ export class CharGenStateDraftMixin {
       if (this._loyalOriginAllowed() && S.raceKey !== "astartes" && originByKey(S.loyOrigin)?.pickTwo
         && ((S.loyPick || []).filter(Boolean).length < 2 || S.loyPick[0] === S.loyPick[1])) {
         return "Происхождение «Имперский Мир»: выберите две разные характеристики";
+      }
+      // Родной мир (26 миров): дискретные под-выборы (schola/forge/cardinal/penal) проверяем,
+      // а свободный текст customSpec и бросок Порчи corRoll никогда не блокируют создание.
+      const hwHardUn = (this._homeworldFx().unresolved || []).filter(u => u.field !== "customSpec");
+      if (hwHardUn.length) {
+        return `Родной мир «${this._homeworldFx().entry?.name || ""}»: ${hwHardUn[0].reason}`;
       }
     }
     if (key === "arch") {
@@ -794,8 +903,10 @@ export class CharGenStateDraftMixin {
           return [S.exoditeWorldName?.trim() || b.exoditeWorldObj?.label, b.bandObj?.label].filter(Boolean).join(" · ") || "Девичий Мир";
         }
       }
+      const hwName = this._homeworldSelected().entry?.name || "";
       return walksPaths(S) ? (S.paths.map(p => AZURIANE_PATHS[p.key]?.label.replace(/^Путь\s+/, "")).join(", ") || "Пути не выбраны")
-        : this._noAlign() ? "Вне Империума" : [ALIGNS.find(a => a.key === S.align)?.name, this._needsVirtue() && loyalVirtueByKey(S.virtue)?.label].filter(Boolean).join(" · ");
+        : this._noAlign() ? (hwName ? `Мир: ${hwName}` : "Вне Империума")
+        : [ALIGNS.find(a => a.key === S.align)?.name, this._needsVirtue() && loyalVirtueByKey(S.virtue)?.label, hwName && `Мир: ${hwName}`].filter(Boolean).join(" · ");
     }
     if (key === "arch") return this.arch?.name || (this._archList().length ? "" : "Без архетипа");
     if (key === "training" && this._trainingPlan) {
@@ -838,7 +949,7 @@ export class CharGenStateDraftMixin {
     for (let i = 0; i < STEPS.length; i++) {
       const k = STEPS[i].key;
       if (k === "faith" && !this._faithEligible()) continue;
-      if (k === "align" && !isAeldariBranch(this.S.raceKey) && this._noAlign() && !walksPaths(this.S)) continue;
+      if (k === "align" && !isAeldariBranch(this.S.raceKey) && this._noAlign() && !walksPaths(this.S) && !this._homeworldAllowed()) continue;
       if (k === "arch" && !this._archList().length && this.S.raceKey !== "astartes") continue;
       vis.push(i);
     }
@@ -890,7 +1001,8 @@ export class CharGenStateDraftMixin {
     const raceTraitsCount = S.raceKey === "splice"
       ? spliceResolvedTraits(race?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural }).length
       : filterRemovedTraits(race?.traits || [], sub).length;
-    const traitsCount = raceTraitsCount + (past?.traits?.length || 0) + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0) + (bundle?.originTraits?.length || 0);
+    const hwFx = this._homeworldFx();
+    const traitsCount = raceTraitsCount + (past?.traits?.length || 0) + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0) + (bundle?.originTraits?.length || 0) + (hwFx?.traits?.length || 0);
     const skillCount = this._trainingPlan
       ? this._trainingPlan.skillPlan.fixed.length + this._trainingPlan.skillPlan.choices.length
       : [race?.skills, past?.skills, sub?.skills, arch?.skills].filter(Boolean).join(",").split(",").filter(x => x.trim()).length;

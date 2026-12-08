@@ -9,6 +9,7 @@ import { imperialFaithByKey, TRUE_FAITH_BOOK_NOTES } from "../../../constants/im
 import { navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
 import { sanitizeSpliceState, spliceResolvedTraits } from "../../../constants/splice-adaptations.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, computeAeldariOriginBundle } from "../../../constants/aeldari-chargen.mjs";
+import { resolveHomeworldEffects } from "../../../constants/homeworlds.mjs";
 import { grantPathGifts } from "../../../constants/aeldari-path-engine.mjs";
 import { packDocs } from "../../../helpers/pack-cache.mjs";
 import { filterRemovedTraits } from "./race-legion.mjs";
@@ -30,7 +31,7 @@ export class ApplyCreationMixin {
   async _applyCreation({
     raceKey, subraceKey, alignment, archKey, ynnariPast, harlequinPast,
     startingXp = null, charMode = "roll",
-    charRolls = null, charShifts = null, aptitudes = null, aspirations = null, divination = null,
+    charRolls = null, charShifts = null, aptitudes = null, aspirations = null, divination = null, homeworld = null,
     faith = null, geneSeed = null, paths = null, activePathKey = undefined,
     gearPicks = null, gearLibraryPicks = null, skillPicks = null, talentPicks = null,
     freeTalentPicks = null, psychicPicks = null, techPicks = null,
@@ -62,6 +63,8 @@ export class ApplyCreationMixin {
     const aspirList = Array.isArray(aspirations) ? aspirations : (Array.isArray(aspirations?.list) ? aspirations.list : null);
     const aspFx = (!Array.isArray(aspirations) && aspirations?.autoApply !== false) ? (aspirations?.fx || null) : null;
     const divFx = divination?.autoApply !== false ? (divination?.fx || null) : null;
+    const hwResolved = homeworld?.key ? (homeworld.fx?.entry ? homeworld.fx : resolveHomeworldEffects(homeworld)) : null;
+    const hwFx = (homeworld?.key && homeworld?.autoApply !== false) ? hwResolved : null;
     const house = subraceKey === "navigator"
       ? navigatorHouseByKey(typeof navigatorHouse === "string" ? navigatorHouse : navigatorHouse?.key)
       : null;
@@ -157,7 +160,11 @@ export class ApplyCreationMixin {
           else if (s.startsWith("-")) corSum -= (await this._rollWoundsFormula(s.slice(1)));
           else corSum += (await this._rollWoundsFormula(s));
         }
-        corSum += extraCorMod;
+        let hwCorMod = Number(hwFx?.cor) || 0;
+        if (hwCorMod === 0 && hwFx?.corRoll) {
+          hwCorMod = await this._rollWoundsFormula(hwFx.corRoll);
+        }
+        corSum += extraCorMod + hwCorMod;
       }
       if (corSum > 0) updates["system.corruption.value"] = corSum;
     }
@@ -179,6 +186,13 @@ export class ApplyCreationMixin {
       updates["system.bio.divination"] = divination.text || "";
       updates["system.bio.divinationId"] = divination.id;
       updates["system.bio.divinationRoll"] = Number(divination.roll) || 0;
+    }
+    if (homeworld?.key) {
+      updates["system.bio.homeworld"] = homeworld.name || hwResolved?.entry?.name || "";
+      updates["system.bio.homeworldId"] = homeworld.key || "";
+      updates["system.bio.homeworldText"] = homeworld.text || hwResolved?.summaryText || "";
+      updates["system.bio.homeworldFriendlyLores"] = Array.isArray(hwFx?.friendlyLores) ? [...hwFx.friendlyLores] : [];
+      updates["system.bio.homeworldPsyniscienceLock"] = Boolean(hwFx?.psyniscienceLock);
     }
     // Стартовые Пути (мастер создания) — уважаем выбор активного Пути или «Все Пути закрыты».
     const existingPaths = Array.isArray(this.actor.system.paths)
@@ -239,7 +253,7 @@ export class ApplyCreationMixin {
     const w0 = await this._rollWoundsFormula(arch?.wounds);
     const subWBonus = (sub?.traits || []).reduce((s, t) => s + (Number(t.effects?.woundsBonus) || 0), 0);
     const hrAstartes = getAstartesHouseruleMods({ type: this.actor.type || "character", system: { race: raceKey } });
-    const extraWoundsMod = (Number(aspFx?.wounds) || 0) + (Number(divFx?.wounds) || 0) + (Number(aelBundle?.woundsMod) || 0);
+    const extraWoundsMod = (Number(aspFx?.wounds) || 0) + (Number(divFx?.wounds) || 0) + (Number(hwFx?.wounds) || 0) + (Number(aelBundle?.woundsMod) || 0);
     const rawWoundsMax = Number(this.actor._source?.system?.wounds?.max ?? this.actor.system.wounds?.max) || 0;
     const w  = w0 ? Math.max(1, w0 + (Number(race?.woundsMod) || 0) + (Number(past?.woundsMod) || 0) + extraWoundsMod) : 0;
     if (w && rawWoundsMax === 0) {
@@ -267,8 +281,8 @@ export class ApplyCreationMixin {
         }
       }
     }
-    // Модификаторы характеристик от Стремлений и Предсказания (только к базе пустых х-к).
-    for (const src of [aspFx?.chars, divFx?.chars]) {
+    // Модификаторы характеристик от Стремлений, Предсказания и Родного мира (только к базе пустых х-к).
+    for (const src of [aspFx?.chars, divFx?.chars, hwFx?.chars]) {
       for (const [k, v] of Object.entries(src || {})) {
         const path = `system.characteristics.${k}.base`;
         if (updates[path] != null && v) updates[path] = Math.max(1, updates[path] + Number(v));
@@ -287,9 +301,11 @@ export class ApplyCreationMixin {
       const infv = await this._rollWoundsFormula(arch.infRoll);
       if (infv) {
         const dropImmBonus = drukhariDropImm ? (await this._rollWoundsFormula("3d5")) : 0;
-        const infTotal = infv + (Number(sub?.charMods?.inf) || 0) + (Number(aelBundle?.infBonus) || 0) + dropImmBonus;
+        const infTotal = infv + (Number(sub?.charMods?.inf) || 0) + (Number(aelBundle?.infBonus) || 0) + (Number(hwFx?.infBonus) || 0) + dropImmBonus;
         updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, infTotal);
       }
+    } else if (hwFx?.infBonus && updates["system.characteristics.inf.base"] != null) {
+      updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, updates["system.characteristics.inf.base"] + Number(hwFx.infBonus));
     }
 
     // Склонности персонажа (8 выбранных; «Общее» всегда присутствует автоматически).
@@ -480,6 +496,12 @@ export class ApplyCreationMixin {
         "Предсказание (Адептус Тяпляпус)"
       );
     }
+    if (hwFx?.traits?.length) {
+      traits += await this._createTraitsFromList(
+        hwFx.traits,
+        `Родной мир: ${homeworld.name || hwFx.entry?.name || homeworld.key}`
+      );
+    }
     // Сестра Битвы и Проповедник начинают с Истинной Веры (Книга Трона, гл. VI).
     if (["Сестра Битвы", "Проповедник"].includes(arch?.name)) {
       const { TOAD_TRUE_FAITH } = await import("../../../constants/toad-extra.mjs");
@@ -541,6 +563,12 @@ export class ApplyCreationMixin {
     }
     if (divFx?.talents?.length) {
       talents += await this._applyStartingTalents(divFx.talents, `Предсказание: ${divination?.name || divination?.id || ""}`);
+    }
+    if (hwFx?.talents?.length) {
+      talents += await this._createTalentsFromList(
+        hwFx.talents,
+        `Родной мир: ${homeworld.name || hwFx.entry?.name || homeworld.key}`
+      );
     }
     const psyText = [...talRaw, race?.talentsNote, past?.talentsNote, sub?.talentsNote, arch?.talentsNote].filter(Boolean).join(" ");
     const psyMatch = psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+психосил/i) || (/психосил/i.test(psyText) ? psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)/i) : null);
@@ -619,10 +647,11 @@ export class ApplyCreationMixin {
     const miracles = (tradition || subraceKey === "saintBlood") && (["Сестра Битвы", "Проповедник"].includes(arch?.name) || subraceKey === "saintBlood")
       ? await grantFaithItems(faith?.miracle ? [faith.miracle] : [], "Чудо Веры") : 0;
 
-    // Навыки архетипа/расы/культуры/Дома — выдаём БЕСПЛАТНО (grantedRank), опыт не тратится.
+    // Навыки архетипа/расы/культуры/Дома/Родного мира — выдаём БЕСПЛАТНО (grantedRank), опыт не тратится.
     const houseSkills = house?.skills || [];
+    const hwSkills = Array.isArray(hwFx?.skills) ? hwFx.skills : [];
     let grantedSkills = await this._grantCreationSkills(
-      { race, past, sub, arch }, skillPicks, [...(cultFx?.grantSkills || []), ...houseSkills, ...nlx.skills]
+      { race, past, sub, arch }, skillPicks, [...(cultFx?.grantSkills || []), ...houseSkills, ...nlx.skills, ...hwSkills]
     );
     const cultSkills = 0;
 

@@ -15,6 +15,21 @@ import { DP_INFAMY_ABILITIES, DP_PATRON_ABILITIES, DP_PATRONAGE } from "../const
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
+import { hasHomeworld } from "../constants/homeworlds.mjs";
+
+/** Мир-храм («Пламенная вера»): при броске 1d10 = 1 очко Бесчестия/Судьбы не тратится. */
+export function shrineWorldSavedPoint(rollValue) {
+  return Number(rollValue) === 1;
+}
+
+/** Мир-кладбище («Абсолютная вера в прошлое»): 1/столкновение провал Страха → 1 Успех (+1 Порча). */
+export const CEMETERY_FEAR_ABILITY = Object.freeze({
+  key: "cemeteryFearPass",
+  cor: 0,
+  label: "Абсолютная вера в прошлое: провал Страха → 1 Успех (+1 Порча)",
+  icon: "🕯️",
+  desc: "Мир-кладбище (1/столкновение): потратить Очко Бесчестия/Судьбы после провала теста на Страх, чтобы считать его пройденным с 1 степенью успеха, получив +1 Порчу."
+});
 
 // ── Лоялист: ступени Влияния и подписи Книги Трона (Revised, гл. I, стр. 10) ─
 /** Порог Порчи хаосита → порог Влияния лоялиста (0 / 40 / 65). */
@@ -64,6 +79,9 @@ export function infamyContext(actor, godKey, { ip, ipMax, showCounter = true, lo
     return { ...a, available: lvl >= threshold && !dis,
       reason: dis ? (loyal ? "недоступно этой Добродетели" : "недоступно Богу") : (lvl < threshold ? `нужно ${unit} ${threshold}` : "") };
   });
+  if (hasHomeworld(actor, "cemetery")) {
+    ipAbilities.push({ ...CEMETERY_FEAR_ABILITY, available: true, reason: "" });
+  }
   return {
     ip, ipMax, cor: lvl, showCounter, loyal,
     title: loyal ? "ОЧКИ СУДЬБЫ" : "ОЧКИ БЕСЧЕСТИЯ",
@@ -121,6 +139,10 @@ export async function spendInfamy(actor, key, { godKey, ipFullPath, ipMax, meta,
   let ability = raw ? abilityFor(raw, loyal) : null;
   const patron = patronFor(godKey, loyal);
   if (!ability && patron?.key === key) { ability = patron; raw = patron; }
+  if (!ability && key === CEMETERY_FEAR_ABILITY.key && hasHomeworld(actor, "cemetery")) {
+    ability = CEMETERY_FEAR_ABILITY;
+    raw = CEMETERY_FEAR_ABILITY;
+  }
   if (!ability) return;
 
   // Добродетель Вера — Несгибаемый Дух: 1/сессию бесплатно (без траты Очка Судьбы).
@@ -204,16 +226,35 @@ export async function spendInfamy(actor, key, { godKey, ipFullPath, ipMax, meta,
   } else if (key === "success" && godKey === "tzeentch" && lvl >= t2) {
     const r = await new Roll("1d5").evaluate(); rolls.push(r);
     lines.push(`${loyal ? "Озарение" : "Вспышка Гения"}: +<b>${r.total}</b> Успехов к успешному тесту${loyal ? " (только первая трата на тест; повторные на тот же тест +1)" : ""}.`);
+  } else if (key === CEMETERY_FEAR_ABILITY.key) {
+    const curCor = Number(s.corruption?.value) || 0;
+    upd["system.corruption.value"] = curCor + 1;
+    lines.push(`🕯️ Абсолютная вера в прошлое (Мир-кладбище): провал Страха засчитан как <b>1 Успех</b> (1/столкновение), получено <b>+1 Порчи</b> (итого: <b>${curCor + 1}</b>).`);
   } else {
     lines.push(ability.desc);
   }
+
+  // Мир-храм («Пламенная вера»): при каждой трате Очка Бесчестия/Судьбы бросается 1d10; при 1 очко не тратится.
+  let spent = 1;
+  if (hasHomeworld(actor, "shrine")) {
+    const rShrine = await new Roll("1d10").evaluate();
+    rolls.push(rShrine);
+    if (shrineWorldSavedPoint(rShrine.total)) {
+      spent = 0;
+      lines.push(`✨ Пламенная вера (Мир-храм): 1d10 = <b>1</b> — Очко Бесчестия/Судьбы не потрачено!`);
+    } else {
+      lines.push(`✨ Пламенная вера (Мир-храм): 1d10 = <b>${rShrine.total}</b>.`);
+    }
+  }
+  const nextIp = ip - spent;
+  upd[ipFullPath] = nextIp;
 
   await actor.update(upd);
   const rollMode = chatMode();
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: ipCard(meta, `${ability.icon || "⚜"} ${ability.label} — ${esc(actor.name)}`,
-      [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось ${unitName(loyal)}: <b>${ip - 1}</b> / ${ipMax}.</span>`]),
+      [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось ${unitName(loyal)}: <b>${nextIp}</b> / ${ipMax}.</span>`]),
     rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
   }, rollMode));
 }

@@ -5,6 +5,8 @@ import { saintContext } from "../loyalists/saint.mjs";
 import { engineContext, wireEngine } from "../loyalists/engine.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, godOwner, claimOf, AFFILIATIONS, affilKindFor, affilEntry } from "../loyalists/throne.mjs";
 import { talentFatigueRules } from "../constants/talent-mechanics.mjs";
+import { fatiguePenaltyForActor } from "../data/derived/character.mjs";
+export { fatiguePenaltyForActor };
 import { evalTest } from "../helpers/test.mjs";
 import { changeInfamy, infamyContext, restoreInfamy, spendInfamy, painContext, spendPain, deadMightContext, spendDeadMight, VIRTUE_MIRROR } from "../apps/infamy-points.mjs";
 import { CHAR_APTITUDES, aptitudeCat, charAptitudeSet } from "../constants/advancement.mjs";
@@ -618,21 +620,9 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
    * Освобождены: T, Inf, Cog
    */
   _getFatiguePenalty(charKey) {
-    // Стр. 43: штраф −10 на все тесты, кроме T, Inf и Cor (cog/pf — не тесты характеристик).
-    const fatigueExempt = ["t", "inf", "cor", "cog", "pf"];
-    const fat = this.actor.system.fatigue?.value ?? 0;
-    if (fat < 1) return 0;
-    const k = (charKey ?? "").toLowerCase();
-    if (fatigueExempt.includes(k)) return 0;
-    // Таланты (стр. 67): Tireless — без штрафа на не-Ментальные (физические) тесты;
-    // Mental Fortitude — без штрафов, пока Усталость не выше W.b;
-    // Liber Noctis (Feast of Fear): при Ужасе сцены 6+ — без штрафов Усталости.
-    const rules = talentFatigueRules(this.actor);
-    if (rules.has("tireless") && ["ws", "bs", "s", "ag"].includes(k)) return 0;
-    if (rules.has("mentalFortitude") && fat <= (this.actor.system.characteristics?.wp?.bonus ?? 0)) return 0;
-    if ((canvas?.scene?.getFlag("warhammer-dbc", "night")?.terror || 0) >= 6 + (Number(canvas?.scene?.getFlag("warhammer-dbc", "night")?.shift) || 0)
-      && this.actor.items?.some(i => i.type === "talent" && /^Feast of Fear\b/i.test(i.name))) return 0;
-    return -10;
+    return fatiguePenaltyForActor(this.actor, charKey, {
+      nightFlag: globalThis.canvas?.scene?.getFlag?.("warhammer-dbc", "night")
+    });
   }
 
   /**

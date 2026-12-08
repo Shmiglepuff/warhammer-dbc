@@ -35,6 +35,51 @@ import { itemHasMech } from "../../constants/mech-slugs.mjs";
 import { hasElite } from "../../helpers/elites.mjs";
 import { calcMovement } from "./movement.mjs";
 import { evaluatePsyEffects } from "../../combat/psy-effects.mjs";
+import { actorHomeworldKey, hasHomeworld, homeworldByKey } from "../../constants/homeworlds.mjs";
+import { talentFatigueRules } from "../../constants/talent-mechanics.mjs";
+
+/** Феодальный мир («Житие тяжкое»): +1 к S.b для расчёта грузоподъёмности. */
+export function feudalCarryBonusForActor(actor) {
+  return hasHomeworld(actor, "feudal") ? 1 : 0;
+}
+
+/** Добывающий мир («Потом и кровью»): порог Усталости, с которого начинаются штрафы (T.b, мин. 1). */
+export function miningFatigueThreshold(actor, tb = null) {
+  const tBonus = tb != null
+    ? (Number(tb) || 0)
+    : (Number(actor?.system?.characteristics?.t?.bonus) || 0);
+  return hasHomeworld(actor, "mining") ? Math.max(1, tBonus) : 1;
+}
+
+/**
+ * Штраф Усталости для броска характеристики/навыка (чистая функция, тестируема в Node).
+ * Освобождены: T, Inf, Cor (и не-тесты cog/pf).
+ * Добывающий мир («Потом и кровью»): штрафы начинаются лишь при накоплении T.b Усталости (fat < T.b → 0).
+ */
+export function fatiguePenaltyForActor(actor, charKey, opts = {}) {
+  if (!actor?.system) return 0;
+  const fatigueExempt = ["t", "inf", "cor", "cog", "pf"];
+  const fat = Number(actor.system.fatigue?.value) || 0;
+  if (fat < 1) return 0;
+  const k = String(charKey ?? "").toLowerCase();
+  if (fatigueExempt.includes(k)) return 0;
+  // Добывающий мир («Потом и кровью»): штрафы за усталость начинаются лишь при fat >= T.b.
+  if (hasHomeworld(actor, "mining")) {
+    const tb = Number(actor.system.characteristics?.t?.bonus) || 0;
+    if (fat < tb) return 0;
+  }
+  // Таланты (стр. 67): Tireless — без штрафа на физические тесты;
+  // Mental Fortitude — без штрафов, пока Усталость не выше W.b;
+  // Liber Noctis (Feast of Fear): при Ужасе сцены 6+ — без штрафов Усталости.
+  const rules = talentFatigueRules(actor);
+  if (rules.has("tireless") && ["ws", "bs", "s", "ag"].includes(k)) return 0;
+  if (rules.has("mentalFortitude") && fat <= (Number(actor.system.characteristics?.wp?.bonus) || 0)) return 0;
+  const night = opts.nightFlag ?? globalThis.canvas?.scene?.getFlag?.("warhammer-dbc", "night");
+  const actorItems = Array.isArray(actor.items) ? actor.items : [...(actor.items?.values?.() ?? actor.items ?? [])];
+  if ((night?.terror || 0) >= 6 + (Number(night?.shift) || 0)
+    && actorItems.some(i => i.type === "talent" && /^Feast of Fear\b/i.test(i.name))) return 0;
+  return -10;
+}
 
 /** Реестр расширений расчёта производных данных персонажа (плагины/модули). */
 export const DERIVED_ACTOR_PROVIDERS = [];
@@ -810,11 +855,13 @@ export function prepareCharacterData(actor, system = actor.system) {
   }
 
   // Порог Усталости = T.b + W.b (с Mental Fortitude: T.b + 2×W.b; со Знамением Стойкости: +T.b).
+  // Добывающий мир («Потом и кровью»): штрафы начинаются при накоплении T.b Усталости.
   if (system.fatigue) {
     const hasMentalFort = items.some(i => itemHasMech(i, "mental-fortitude"));
     const tbF = chars.t?.bonus ?? 0;
     const wbF = chars.wp?.bonus ?? 0;
     system.fatigue.max = Math.max(0, tbF + wbF * (hasMentalFort ? 2 : 1) + (hasFortitudeOmen ? tbF : 0));
+    system.fatigue.penaltyThreshold = miningFatigueThreshold(actor, tbF);
   }
 
   if (system.deadMight) {
@@ -1099,7 +1146,18 @@ export function prepareCharacterData(actor, system = actor.system) {
   system.encumbrance.current = Math.round(totalWeight * 100) / 100;
 
   const sb = chars.s?.bonus ?? 0;
-  system.encumbrance.max = _calcMaxCarry(sb + tb);
+  const feudalCarryBonus = feudalCarryBonusForActor(actor);
+  system.encumbrance.max = _calcMaxCarry(sb + feudalCarryBonus + tb);
+
+  // ── Родной мир (производные метаданные) ───────────────────────────────
+  const hwKey = actorHomeworldKey(actor);
+  system.homeworldKey = hwKey;
+  if (hwKey) {
+    const hwEntry = homeworldByKey(hwKey);
+    if (hwEntry && system.bio && !String(system.bio.homeworld || "").trim()) {
+      system.bio.homeworld = hwEntry.name;
+    }
+  }
 
   // ── Опыт ──────────────────────────────────────────────────────────────
   let autoCharCost = 0;

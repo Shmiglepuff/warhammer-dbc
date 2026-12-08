@@ -7,13 +7,14 @@
 
 const NS = "warhammer-dbc";
 
-/** Ключи всех 9 мировых настроек хоумрулов. */
+/** Ключи всех 10 мировых настроек хоумрулов. */
 export const HOUSERULE_KEYS = Object.freeze({
   astartesReaction: "hrAstartesExtraReaction",
   astartesUnAg:     "hrAstartesUnnaturalAg",
   astartesInit:     "hrAstartesInitBonus",
   astartesWounds:   "hrAstartesWoundsBonus",
   divinations:      "hrDivinations",
+  homeworlds:       "hrHomeworlds",
   helmetless:       "hrHelmetlessPowerArmour",
   armourHistories:  "hrPowerArmourHistories",
   daemonShells:     "hrDaemonShells",
@@ -62,6 +63,11 @@ export function getAstartesHouseruleMods(actor, overrides = null) {
 /** Включён ли хоумрул «Предсказания (d100) при создании персонажа» (Адептус Тяпляпус). */
 export function isDivinationsEnabled(override = null) {
   return override !== null ? Boolean(override) : readBoolSetting(HOUSERULE_KEYS.divinations, false);
+}
+
+/** Включён ли хоумрул «Родные миры (26 миров) при создании персонажа» (Адептус Тяпляпус / Derbius). */
+export function isHomeworldsEnabled(override = null) {
+  return override !== null ? Boolean(override) : readBoolSetting(HOUSERULE_KEYS.homeworlds, false);
 }
 
 /** Включён ли хоумрул «Снятый шлем силовой брони» (Адептус Тяпляпус). */
@@ -203,6 +209,13 @@ export function registerHouseruleSettings() {
   g.settings.register(NS, "hrDivinations", {
     name: "Хоумрул: Предсказания (d100)",
     hint: "Включает таблицу Предсказаний d100 («Адептус Тяпляпус») на шаге Стремлений в мастере создания персонажа и в биографии листа.",
+    scope: "world", config: false, type: Boolean, default: false,
+    onChange: scheduleHouseruleRefresh
+  });
+
+  g.settings.register(NS, "hrHomeworlds", {
+    name: "Хоумрул: Родные миры (26 миров)",
+    hint: "Включает опциональный этап «Родные миры» («Адептус Тяпляпус» / Derbius — 26 миров с модификаторами характеристик и автоматическими особенностями) в мастере создания персонажа и в биографии листа.",
     scope: "world", config: false, type: Boolean, default: false,
     onChange: scheduleHouseruleRefresh
   });
