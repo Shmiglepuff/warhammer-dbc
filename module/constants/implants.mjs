@@ -11,7 +11,13 @@ import { NECRO_IMPLANTS } from "./necro-implants.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/item-bag.svg";
-const FX0 = { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0, sizeMod: 0 };
+const FX0 = {
+  charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [],
+  armourAll: 0, naturalArmour: 0,
+  apAll: 0, apHead: 0, apBody: 0, apArms: 0, apLegs: 0,
+  fearRating: 0, sizeMod: 0, initMod: 0, speedMod: 0, woundsBonus: 0
+};
+const fx = (effects = {}) => ({ ...FX0, charBonuses: [], charValueBonuses: [], ...effects });
 // Имплант -> его боевой профиль в компендиуме оружия.
 const IMPLANT_WEAPONS = {
   "Blade Tines / Когти-Лезвия":            "Когти-Лезвия (имплант)",
@@ -20,7 +26,7 @@ const IMPLANT_WEAPONS = {
   "Prehensile Dataspike / Цепкий Даташип": "Цепкий Даташип (имплант)"
 };
 
-const I = (name, category, effect, description = "", effects = {}, book = "") => {
+const I = (name, category, effect, description = "", effects = {}, book = "", shield = null) => {
   const rm = String(description || "").match(/\bR\s*[: ]?\s*(-?\d+)/i);
   return {
     name, type: "implant", img: IMG,
@@ -29,7 +35,8 @@ const I = (name, category, effect, description = "", effects = {}, book = "") =>
       // Боевой профиль импланта отдельным предметом в компендиуме оружия
       // (Когти-Лезвия, Звуковой Крикун и т.п.) — чтобы было чем бросать.
       linkedWeapon: IMPLANT_WEAPONS[name] || "",
-      effects: { ...FX0, ...effects } }
+      effects: fx(effects),
+      ...(shield ? { shield: { isSpecialRating: false, currentRating: 0, equipped: false, status: "inactive", ...shield } } : {}) }
   };
 };
 
@@ -54,7 +61,7 @@ export const SKITARII_WAR_PLATE = {
           + "трудный ландшафт как обычный, без штрафов в рукопашной и вождении. <b>Черепные Цепи</b> и "
           + "<b>Ноосферный Фид.</b> <b>Катехизисы Командования:</b> считается сервитором/роботом для Binary Dominion; "
           + "обязан выполнять команды Механикус, даже смертельные.</p>",
-    effects: { ...FX0, apHead: 6, apBody: 7, apArms: 7, apLegs: 5 },
+    effects: fx({ apHead: 6, apBody: 7, apArms: 7, apLegs: 5 }),
     shield: {
       enabled: true, shieldNature: "technological", shieldType: "deflector",
       ratingMin: 1, ratingMax: 10, overloadThreshold: 0,
@@ -122,7 +129,7 @@ export const BIONICS = [
     "R:1. Бионический протез органов слуха."),
   I("Bionic Heart / Бионическое Сердце", "bionic",
     "Протез сердца. Good.Q работает. Best.Q +10 на тесты T против Усталости от Бега, +1×T.b в расчёте; Талант Sprint (но 1d5+3 Раунда — не ломается).",
-    "R:1. Бионический протез сердца."),
+    "R:1. Бионический протез сердца.", { charBonusStat: "t", charBonusValue: 1 }),
   I("Bionic Lungs / Бионические Лёгкие", "bionic",
     "Протез лёгких. Poor.Q со звуком (−10 Stealth) и штраф −10 на длительную тяжёлую работу; Good.Q как Best.Q респиратор; Best.Q как Best.Q респиратор.",
     "R:1. Бионический протез лёгких."),
@@ -144,7 +151,7 @@ export const BIONICS = [
 export const PSYBERNETICS = [
   I("Mindwitch Harness / Обвязка Мыслеведьмы", "psybernetic",
     "Связывает голову псайкера и тело-хоста в один организм: дальность психосил «Сам» действует и как «тело-хост». Тело-хост −10 A и −штраф Захвата (баланс). При смерти хоста псайкер беспомощен; держится живым до его PR дней.",
-    "R:0. Тёмные Механикус."),
+    "R:0. Тёмные Механикус.", { charValueBonuses: [{ stat: "ag", value: -10 }] }),
   I("Sanction Circuits / Санкционные Цепи", "psybernetic",
     "Имперский кибер-имплант: контроль психосил. Полудействие — манифест со штрафом −30; при провале манифестации — 1 Усталость и Ступор до начала следующего Хода.",
     "R:0."),
@@ -181,7 +188,7 @@ export const CYBERNETICS = [
     "R:1."),
   I("Cranial Armour / Черепная Броня", "cybernetic",
     "+1 AP к голове (складывается с бронёй). Poor.Q −1 Характеристике; Best.Q без Оглушения от критэффекта в голову 1 Раунд.",
-    "R:0."),
+    "R:0.", { apHead: 1 }),
   I("Embedded Vox-Bead / Встроенная Вокс-Бусина", "cybernetic",
     "Вокс в челюсти, управляется кортикальным имплантом. Good.Q 5 Успехов Ауспекс не засекает; Best.Q вовсе не засекает.",
     "R:0."),
@@ -246,7 +253,7 @@ export const CYBERNETICS = [
     "R:2."),
   I("Joint Reconfiguration / Реконфигурация Суставов", "cybernetic",
     "Бионические суставы: +10 A (макс. 1 Раунд перебросов выбраться из Захвата); двигается через узкие проходы. Poor.Q −15 vs −10; Good.Q −5 vs −10; Best.Q без штрафов.",
-    "R:2.", { charBonusStat: "ag", charBonusValue: 10 }),
+    "R:2.", { charValueBonuses: [{ stat: "ag", value: 10 }] }),
   I("Pheromone Generator / Генератор Феромонов", "cybernetic",
     "Выпускает феромоны: +20 на встречные тесты социальных взаимодействий (вентиляция вдвое, обычно −20). Poor.Q −5; Good.Q −15; Best.Q −20.",
     "R:2."),
@@ -255,7 +262,7 @@ export const CYBERNETICS = [
     "R:2."),
   I("Subdermal Armour / Подкожная Броня", "cybernetic",
     "Сетка брони под кожей: +2 AP к торсу, рукам и ногам. Poor.Q −10 A; Good.Q без минусов; Best.Q −2 любой критэффект в торс, −2 в руки/ноги.",
-    "R:2.", { armourAll: 2 }),
+    "R:2.", { apBody: 2, apArms: 2, apLegs: 2 }),
   I("Sonic Shrieker / Звуковой Крикун", "cybernetic",
     "Имплант в горле: разрушительный звуковой залп (профиль: Rng 3м, 2d10+5 X, Concussive(2), Extreme(8), Independent). Poor.Q 4ч перезарядка; Good.Q 10мин; Best.Q 3 Хода.",
     "R:3."),
@@ -277,7 +284,7 @@ export const SKITARII_CYBER = [
     "R:1."),
   I("Pteraxii Talons / Когти Птераксии", "skitarii",
     "Ступни заменены когтями (Когти.Р, Rng 0-1, 1d10+2 R, Pen 4, Reinforced): атаки ногами, захват ногами/атаки в Борьбе, но −2 SPD пешком. Качество = качество рукопашного оружия.",
-    "R:1."),
+    "R:1.", { speedMod: -2 }),
   I("Rad Furnace / Рад Печь", "skitarii",
     "Иммунитет к радиации и лучевой болезни. Все в 4м без иммунитета −10 к S и T; начавший 3 Хода подряд в ауре получает Rad (2d5), считающийся пробившим броню. Через 3×T.b лет — лучевая болезнь, игнорирующая иммунитет (лечится Панацеей/вмешательством; Метка Нургла игнорирует). Poor.Q: без иммунитета к радиации; Good.Q: +2м радиус, +5 T.b к болезни; Best.Q: без лучевой болезни.",
     "R:1."),
@@ -304,7 +311,7 @@ export const SKITARII_CYBER = [
     "R:2."),
   I("Protector Servomatrix / Сервоматрица Протектора", "skitarii",
     "Дублирующие системы: +10 Ран и Трейт Fanatic (обязан использовать, засекая атаку на командира). +1 Реакция только на Fanatic. Запах масла/гнили: +30 выслеживанию по нюху, возможные штрафы на социальное. Poor.Q: 6 Ран; Good.Q: 13; Best.Q: 16.",
-    "R:2."),
+    "R:2.", { woundsBonus: 10 }),
   I("Scapuli Superior / Скапули Супериор", "skitarii",
     "Прыжковый ранец + крылья: Трейт Flyer (10), +20 Operate (Aeronautica) для полёта, без штрафов за погоду/ветер/плотность атмосферы. Взамен −30 социальные и авто-провал Scrutiny. Poor.Q: −10 P/F; Good.Q: соц. штраф −15, Scrutiny со штрафом −30; Best.Q: + переброс Operate (Aeronautica) раз/Ход.",
     "R:2."),
@@ -405,7 +412,10 @@ export const MECH_OTHER = [
     "R:2. Прочее."),
   I("Embedded Refractor / Встроенный Рефрактор", "mechOther",
     "Технологический щит-купол 1-35/10, может быть активен одновременно с другим тех-щитом без взаимной перегрузки (берётся высший рейтинг). После перегрузки — свободным действием 1 ⚡ и 3 ⚡ для включения. Свободным действием 1 ⚡ — расширить купол до 3м (не от атак изнутри). Poor.Q: не расширяется, 1-35/20; Good.Q: 1-40/5; Best.Q: 1-45/1 (1-35/1 расширен).",
-    "R:2. Прочее."),
+    "R:2. Прочее.", {}, "", {
+      enabled: true, shieldNature: "technological", shieldType: "dome",
+      ratingMin: 1, ratingMax: 35, overloadThreshold: 10, isSpecialRating: false
+    }),
   I("Energeia Enhancer / Энергейя Усилитель", "mechOther",
     "При выстреле из лаз/плазма/оружия Механикум, интегрированного в бионику: потратить 1/2/3 ⚡ (по RoF) — +1 кубик урона и −1 Надёжность на выстрел (Quad/Maximal/Storm/Twin-Linked умножают расход). Poor.Q: −2 Надёжность, +1 ⚡; Good.Q: без −Надёжности; Best.Q: + свойство Extreme (9/−1).",
     "R:2. Прочее."),
@@ -505,7 +515,7 @@ const AW = (name, installed, effect, description) => ({
     category: "bionic", quality: "best", availability: 1, installed,
     book: "aeldari", eldar: true,
     description, effect, linkedWeapon: "",
-    effects: { ...FX0 }
+    effects: fx()
   }
 });
 

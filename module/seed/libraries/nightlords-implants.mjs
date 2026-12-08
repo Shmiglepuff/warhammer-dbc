@@ -3,7 +3,7 @@ import { registerSeeder, seedMode } from "../runner.mjs";
 import {
   CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, IMPLANT_SYNC_KEYS,
   SHIP_COMPONENT_SYNC_KEYS, TECH_POWER_SYNC_KEYS, seedLog,
-  _valEqual, _diffSystemFields, _diffEffects, _withSlug,
+  _valEqual, _diffSystemFields, _diffEffects, _canonicalEffects, _withSlug,
   _matchesWantPath, _ensureWeaponFolder, _unlockPack, _fillModLibrary,
   _batchCreate, _batchUpdate
 } from "./common.mjs";
@@ -96,9 +96,9 @@ export function registerNightlordsAndImplantSeeders() {
           if (d.folder && !_matchesWantPath(pack, ex, d.folder)) {
             upd.folder = await _ensureWeaponFolder(pack, d.folder, cache);
           }
-          _diffSystemFields(ex.system, wantSys, syncKeys, upd);
-          if (defType === "techPower" && _diffEffects(ex.system?.effects, wantSys.effects)) {
-            upd["system.effects"] = wantSys.effects;
+          _diffSystemFields(ex.system, wantSys, syncKeys, upd, defType);
+          if (defType === "techPower" && _diffEffects(ex.system?.effects, wantSys.effects, "techPower")) {
+            upd["system.effects"] = _canonicalEffects("techPower", wantSys.effects);
           }
           if (Object.keys(upd).length > 1) toUpdate.push(upd);
         }
@@ -209,8 +209,10 @@ export function registerNightlordsAndImplantSeeders() {
         const entry = libByName.get(d.name);
         if (entry) {
           const wantSys = _withSlug(entry, "implant");
-          _diffSystemFields(d.system, wantSys, IMPLANT_SYNC_KEYS, upd);
-          if (_diffEffects(d.system?.effects, wantSys.effects)) upd["system.effects"] = wantSys.effects;
+          _diffSystemFields(d.system, wantSys, IMPLANT_SYNC_KEYS, upd, "implant");
+          if (_diffEffects(d.system?.effects, wantSys.effects, "implant")) {
+            upd["system.effects"] = _canonicalEffects("implant", wantSys.effects);
+          }
           if (wantSys.shield !== undefined && !_valEqual(d.system?.shield, wantSys.shield)) {
             upd["system.shield"] = wantSys.shield;
           }

@@ -2,6 +2,7 @@
 import { seedMode, unlockSeedPack, withUnlockedPack } from "../runner.mjs";
 import { BOOKS } from "../organize.mjs";
 import { inferMechSlug } from "../../constants/mech-slugs.mjs";
+import { SYSTEM_DEFAULTS } from "../../data/defaults.mjs";
 
 export { withUnlockedPack };
 
@@ -33,19 +34,32 @@ export const CATALOG_WATCH_FILES = [
 // Поля профиля оружия, которые синхронизатор подтягивает из библиотеки в
 // компендиум. Состояние экземпляра (magazineCur, quality, installedOn, equipped, loadedAmmoId) — нет.
 export const WEAPON_SYNC_KEYS = [
-  "weaponClass", "weaponType", "range", "rof_single", "rof_semi", "rof_full",
+  "weaponClass", "weaponType", "category", "range", "reach", "rof_single", "rof_semi", "rof_full",
   "damage", "damageType", "damageSubtype", "penetration", "magazineMax", "reload",
-  "availability", "weight", "special", "description", "notes", "weaponProps",
+  "availability", "weight", "attackBonus", "special", "description", "notes", "weaponProps",
   "rangeBands", "balance", "profiles", "profileLabel", "grips",
   "offProfile", "gripProps2h", "corEffects",
   "shieldAP", "shieldZones", "shieldForm", "drukhari", "book", "source", "houserule", "slug"
+];
+
+// Поля боеприпасов, которые синхронизатор подтягивает из библиотеки в компендиум.
+export const AMMO_SYNC_KEYS = [
+  "description", "weaponTypes", "ammoCategory", "rarity", "weight",
+  "availability", "attackMod", "damageMod", "damageDiceMod",
+  "damageTypeOverride", "damageSubtype", "penetrationMod", "rangeMod",
+  "rangeMultiplier", "reliabilityMod", "clipMult", "clipMod", "clipSet",
+  "rofSemiMod", "rofFullMod", "rofSemiSet", "rofFullSet",
+  "semiMod", "fullMod", "aimMod", "critBonus", "targetEvadeMod",
+  "shieldRatingPenalty", "noDamage", "dieSizeOverride", "tearingExtra",
+  "special", "properties", "removeProps", "propDeltas", "condMods",
+  "drukhari", "book", "source"
 ];
 
 // Поля снаряжения и инструментов, которые подтягиваются из библиотеки.
 export const GEAR_SYNC_KEYS = [
   "linkedWeapon", "effect", "reminder", "availability", "weight", "worn",
   "description", "gearCategory", "toolCategory", "qualityEffects",
-  "isRig", "rig", "itemSize", "bonuses", "drukhari", "book", "source", "slug"
+  "isRig", "rig", "itemSize", "bonuses", "effects", "drukhari", "eldar", "book", "source", "slug"
 ];
 
 // Поля профиля брони, которые синхронизатор подтягивает из библиотеки.
@@ -80,7 +94,7 @@ export const MUTATION_SYNC_KEYS = [
 
 export const IMPLANT_SYNC_KEYS = [
   "effect", "description", "availability", "weight", "category",
-  "linkedWeapon", "book", "source", "slug"
+  "linkedWeapon", "bonuses", "book", "source", "slug"
 ];
 
 export const SHIP_COMPONENT_SYNC_KEYS = [
@@ -125,18 +139,81 @@ export function _valEqual(a, b) {
   return false;
 }
 
-export function _diffSystemFields(cur = {}, want = {}, keys, patch = {}) {
+export function _canonicalEffects(typeKey, rawEffects) {
+  const defFx = typeKey ? SYSTEM_DEFAULTS.Item?.[typeKey]?.effects : null;
+  if (!defFx || typeof defFx !== "object") {
+    return rawEffects && typeof rawEffects === "object" ? JSON.parse(JSON.stringify(rawEffects)) : null;
+  }
+  const base = JSON.parse(JSON.stringify(defFx));
+  if (rawEffects && typeof rawEffects === "object") {
+    for (const [k, v] of Object.entries(rawEffects)) {
+      if (v === undefined) continue;
+      if (
+        v && typeof v === "object" && !Array.isArray(v) &&
+        base[k] && typeof base[k] === "object" && !Array.isArray(base[k])
+      ) {
+        base[k] = { ...base[k], ...JSON.parse(JSON.stringify(v)) };
+      } else {
+        base[k] = JSON.parse(JSON.stringify(v));
+      }
+    }
+  }
+  return base;
+}
+
+export function _diffSystemFields(cur = {}, want = {}, keys, patch = {}, typeKey = "") {
   for (const k of keys) {
+    if (k === "effects") {
+      if ("system.effects" in patch) continue;
+      if (_diffEffects(cur.effects, want.effects, typeKey)) {
+        const fullFx = typeKey ? _canonicalEffects(typeKey, want.effects) : want.effects;
+        if (fullFx) patch["system.effects"] = fullFx;
+      }
+      continue;
+    }
     if (want[k] === undefined) continue;
     if (!_valEqual(cur[k], want[k])) patch[`system.${k}`] = want[k];
   }
   return patch;
 }
 
-export function _diffEffects(curEffects, wantEffects) {
+const EFFECTS_OWNER_TYPES = new Set([
+  "weaponMod", "armorMod", "implant", "gear", "tool",
+  "vehicleGear", "vehicleTrait", "trait", "talent", "mutation",
+  "psychicPower", "techPower"
+]);
+
+export function _diffEffects(curEffects, wantEffects, typeKey = "") {
+  if (typeKey && SYSTEM_DEFAULTS.Item?.[typeKey]?.effects) {
+    if (wantEffects === undefined && !EFFECTS_OWNER_TYPES.has(typeKey)) return false;
+    const wantFull = _canonicalEffects(typeKey, wantEffects);
+    const curFull  = _canonicalEffects(typeKey, curEffects);
+    if (!_valEqual(curFull, wantFull)) return true;
+    if (curEffects && typeof curEffects === "object") {
+      for (const k of Object.keys(curEffects)) {
+        if (!(k in wantFull)) return true;
+      }
+    }
+    return false;
+  }
   if (!wantEffects || typeof wantEffects !== "object") return false;
-  return Object.entries(wantEffects)
-    .some(([k, v]) => JSON.stringify(curEffects?.[k] ?? null) !== JSON.stringify(v ?? null));
+  const keys = new Set([
+    ...Object.keys(wantEffects),
+    ...(curEffects && typeof curEffects === "object" ? Object.keys(curEffects) : [])
+  ]);
+  for (const k of keys) {
+    if (!(k in wantEffects)) {
+      const cv = curEffects?.[k];
+      if (cv !== undefined && cv !== null && cv !== "" && cv !== 0 && cv !== false
+        && !(Array.isArray(cv) && cv.length === 0)
+        && !(typeof cv === "object" && !Array.isArray(cv) && Object.keys(cv).length === 0)) {
+        return true;
+      }
+      continue;
+    }
+    if (!_valEqual(curEffects?.[k], wantEffects[k])) return true;
+  }
+  return false;
 }
 
 export function _withSlug(entry, defaultType) {
@@ -421,24 +498,27 @@ export async function _fillModLibrary(packId, library) {
       if (!d) continue;
       const cur = doc.system || {}, want = d.system || {};
       const upd = { _id: doc.id };
-      if (_diffEffects(cur.effects, want.effects)) upd["system.effects"] = want.effects;
+      if (_diffEffects(cur.effects, want.effects, doc.type)) {
+        const fullFx = _canonicalEffects(doc.type, want.effects);
+        if (fullFx) upd["system.effects"] = fullFx;
+      }
       if ((cur.description ?? "") !== (want.description ?? "")) upd["system.description"] = want.description ?? "";
       if ((cur.requirement ?? "") !== (want.requirement ?? "")) upd["system.requirement"] = want.requirement ?? "";
       if ((cur.benefit ?? "") !== (want.benefit ?? "")) upd["system.benefit"] = want.benefit ?? "";
-      _diffSystemFields(cur, want, ["slug", "source", "god", "book"], upd);
+      _diffSystemFields(cur, want, ["slug", "source", "god", "book"], upd, doc.type);
 
       if (doc.type === "armorMod" || doc.type === "weaponMod") {
-        _diffSystemFields(cur, want, MOD_SYNC_KEYS, upd);
+        _diffSystemFields(cur, want, MOD_SYNC_KEYS, upd, doc.type);
       } else if (doc.type === "talent") {
-        _diffSystemFields(cur, want, TALENT_SYNC_KEYS, upd);
+        _diffSystemFields(cur, want, TALENT_SYNC_KEYS, upd, doc.type);
       } else if (doc.type === "trait") {
-        _diffSystemFields(cur, want, TRAIT_SYNC_KEYS, upd);
+        _diffSystemFields(cur, want, TRAIT_SYNC_KEYS, upd, doc.type);
       } else if (doc.type === "mutation") {
-        _diffSystemFields(cur, want, MUTATION_SYNC_KEYS, upd);
+        _diffSystemFields(cur, want, MUTATION_SYNC_KEYS, upd, doc.type);
       } else if (doc.type === "tool" || doc.type === "gear") {
-        _diffSystemFields(cur, want, GEAR_SYNC_KEYS, upd);
+        _diffSystemFields(cur, want, GEAR_SYNC_KEYS, upd, doc.type);
       } else if (doc.type === "armor") {
-        _diffSystemFields(cur, want, ARMOR_SYNC_KEYS, upd);
+        _diffSystemFields(cur, want, ARMOR_SYNC_KEYS, upd, doc.type);
         if (want.ablative !== undefined && (cur.ablative?.max ?? 0) !== (want.ablative?.max ?? 0)) {
           upd["system.ablative.max"] = want.ablative.max ?? 0;
           if ((cur.ablative?.max ?? 0) === 0 && (cur.ablative?.value ?? 0) === 0) {
@@ -446,9 +526,9 @@ export async function _fillModLibrary(packId, library) {
           }
         }
       } else if (doc.type === "weapon") {
-        _diffSystemFields(cur, want, WEAPON_SYNC_KEYS, upd);
+        _diffSystemFields(cur, want, WEAPON_SYNC_KEYS, upd, doc.type);
       } else if (doc.type === "implant") {
-        _diffSystemFields(cur, want, IMPLANT_SYNC_KEYS, upd);
+        _diffSystemFields(cur, want, IMPLANT_SYNC_KEYS, upd, doc.type);
         if (want.shield !== undefined && !_valEqual(cur.shield, want.shield)) upd["system.shield"] = want.shield;
       }
 

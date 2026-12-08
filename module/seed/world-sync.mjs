@@ -29,6 +29,7 @@ import { CHARACTERISTICS } from "../constants/characteristics.mjs";
 import { eliteEmblemPath } from "../constants/elite-icons.mjs";
 import { inferMechSlug } from "../constants/mech-slugs.mjs";
 import { isManagedImg, itemIconFor } from "../constants/item-icons.mjs";
+import { SYSTEM_DEFAULTS } from "../data/defaults.mjs";
 import { actorEliteEntries, formatEliteSummary } from "../helpers/elites.mjs";
 import { esc } from "../helpers/html.mjs";
 
@@ -90,9 +91,9 @@ export const ITEM_RENAMES = Object.freeze({
  */
 export const ACTOR_SYNC_KEYS = Object.freeze({
   weapon: Object.freeze([
-    "weaponClass", "weaponType", "range", "rof_single", "rof_semi", "rof_full",
+    "weaponClass", "weaponType", "category", "range", "reach", "rof_single", "rof_semi", "rof_full",
     "damage", "damageType", "damageSubtype", "penetration", "magazineMax", "reload",
-    "availability", "weight", "special", "description", "weaponProps",
+    "availability", "weight", "attackBonus", "special", "description", "weaponProps",
     "rangeBands", "balance", "profiles", "profileLabel", "grips",
     "offProfile", "gripProps2h", "corEffects",
     "shieldAP", "shieldZones", "shieldForm", "drukhari", "houserule", "book", "source", "slug"
@@ -111,19 +112,23 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
   ammo: Object.freeze([
     "description", "weaponTypes", "ammoCategory", "rarity", "weight",
     "availability", "attackMod", "damageMod", "damageDiceMod",
-    "damageTypeOverride", "penetrationMod", "rangeMod",
-    "rangeMultiplier", "special", "properties", "condMods",
+    "damageTypeOverride", "damageSubtype", "penetrationMod", "rangeMod",
+    "rangeMultiplier", "reliabilityMod", "clipMult", "clipMod", "clipSet",
+    "rofSemiMod", "rofFullMod", "rofSemiSet", "rofFullSet",
+    "semiMod", "fullMod", "aimMod", "critBonus", "targetEvadeMod",
+    "shieldRatingPenalty", "noDamage", "dieSizeOverride", "tearingExtra",
+    "special", "properties", "removeProps", "propDeltas", "condMods",
     "drukhari", "book", "source"
   ]),
   gear: Object.freeze([
     "linkedWeapon", "effect", "reminder", "availability", "weight", "worn",
     "description", "gearCategory", "qualityEffects",
-    "isRig", "rig", "itemSize", "bonuses", "drukhari", "book", "source", "slug"
+    "isRig", "rig", "itemSize", "bonuses", "effects", "drukhari", "eldar", "book", "source", "slug"
   ]),
   tool: Object.freeze([
     "linkedWeapon", "effect", "reminder", "availability", "weight", "worn",
     "description", "toolCategory", "qualityEffects",
-    "isRig", "rig", "itemSize", "bonuses", "drukhari", "book", "source", "slug"
+    "isRig", "rig", "itemSize", "bonuses", "effects", "drukhari", "book", "source", "slug"
   ]),
   drug: Object.freeze([
     "description", "effect", "afterEffect", "drugCategory", "deliveryMethod",
@@ -134,19 +139,19 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
   ]),
   implant: Object.freeze([
     "effect", "description", "availability", "weight", "category",
-    "linkedWeapon", "shield", "bonuses", "book", "source", "slug"
+    "linkedWeapon", "effects", "bonuses", "book", "source", "slug"
   ]),
   armorMod: Object.freeze([
     "description", "benefit", "requirement", "availability", "weight",
     "modGroup", "category", "special", "drukhari", "activatable",
-    "book", "source", "slug", "weaponProps",
+    "book", "source", "slug", "weaponProps", "effects",
     "body", "head", "leftArm", "leftLeg", "rightArm", "rightLeg",
     "maxAgility", "strengthBonus", "wpBonus", "stacks"
   ]),
   weaponMod: Object.freeze([
     "description", "benefit", "requirement", "availability", "weight",
     "modGroup", "category", "special", "drukhari", "activatable",
-    "book", "source", "slug", "weaponProps",
+    "book", "source", "slug", "weaponProps", "effects",
     "attackBonus", "damage", "damageType", "damageSubtype", "grips",
     "magazineMax", "penetration", "profileLabel", "range", "reload",
     "rof_full", "rof_semi", "rof_single", "sacred", "daemonWeapon",
@@ -199,12 +204,18 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
   ]),
   vehicleGear: Object.freeze([
     "description", "availability", "category", "compatible",
-    "houserule", "book", "source", "effects"
+    "houserule", "book", "source", "slug", "effects"
   ]),
   vehicleTrait: Object.freeze([
     "description", "benefit", "ratingLabel", "book", "source", "effects"
   ])
 });
+
+// Поля определения встроенного щита импланта (runtime-поля status, currentRating, equipped сохраняются).
+const IMPLANT_SHIELD_DEF_KEYS = Object.freeze([
+  "enabled", "shieldNature", "shieldType", "ratingMin",
+  "ratingMax", "overloadThreshold", "isSpecialRating"
+]);
 
 // ── Нормализация и глубокое сравнение (чистые утилиты без Foundry globals) ──
 
@@ -624,6 +635,28 @@ function isParametricTrait(item) {
   return false;
 }
 
+function canonicalEffectsFor(typeKey, rawEffects) {
+  const defFx = SYSTEM_DEFAULTS.Item?.[typeKey]?.effects;
+  if (!defFx || typeof defFx !== "object") {
+    return rawEffects && typeof rawEffects === "object" ? cloneVal(rawEffects) : null;
+  }
+  const base = cloneVal(defFx);
+  if (rawEffects && typeof rawEffects === "object") {
+    for (const [ek, ev] of Object.entries(rawEffects)) {
+      if (ev === undefined) continue;
+      if (
+        ev && typeof ev === "object" && !Array.isArray(ev) &&
+        base[ek] && typeof base[ek] === "object" && !Array.isArray(base[ek])
+      ) {
+        base[ek] = { ...base[ek], ...cloneVal(ev) };
+      } else {
+        base[ek] = cloneVal(ev);
+      }
+    }
+  }
+  return base;
+}
+
 function diffItemPatch(item, canonical, { renameName = false } = {}) {
   const cur = item.system || {};
   const want = canonical.system || {};
@@ -640,11 +673,35 @@ function diffItemPatch(item, canonical, { renameName = false } = {}) {
   }
 
   for (const k of keys) {
+    if (k === "effects") {
+      if (isParametricTrait(item)) continue;
+      const wantFull = canonicalEffectsFor(typeKey, want.effects);
+      const curFull  = canonicalEffectsFor(typeKey, cur.effects);
+      const hasStaleExtra = Boolean(
+        wantFull && cur.effects && typeof cur.effects === "object" &&
+        Object.keys(cur.effects).some(ek => !(ek in wantFull))
+      );
+      if (wantFull && (!deepEqual(curFull, wantFull) || hasStaleExtra)) {
+        upd["system.effects"] = wantFull;
+      }
+      continue;
+    }
     if (want[k] === undefined) continue;
     // Пустой ratingLabel в библиотеке vehicleTrait не должен затирать рейтинговую метку экземпляра (напр. "½" / "E").
     if (typeKey === "vehicleTrait" && k === "ratingLabel" && !String(want[k] || "").trim()) continue;
     if (!deepEqual(cur[k], want[k])) {
       upd[`system.${k}`] = cloneVal(want[k]);
+    }
+  }
+
+  // Импланты: синхронизируем только поля определения встроенного щита,
+  // сохраняя runtime-состояние экземпляра (status, currentRating, equipped).
+  if (typeKey === "implant" && want.shield && typeof want.shield === "object") {
+    for (const sk of IMPLANT_SHIELD_DEF_KEYS) {
+      if (want.shield[sk] === undefined) continue;
+      if (!deepEqual(cur.shield?.[sk], want.shield[sk])) {
+        upd[`system.shield.${sk}`] = cloneVal(want.shield[sk]);
+      }
     }
   }
 
@@ -682,8 +739,9 @@ function diffItemPatch(item, canonical, { renameName = false } = {}) {
     }
   }
 
-  // Эффекты (system.effects): пропускаем на параметрических чертах (Unnatural/Fear/Daemonic/Natural Armour).
-  if (!("system.effects" in upd) && want.effects && typeof want.effects === "object" && !isParametricTrait(item)) {
+  // Эффекты (system.effects): для типов, у которых effects не входит в ACTOR_SYNC_KEYS
+  // (пропускаем на параметрических чертах — Unnatural/Fear/Daemonic/Natural Armour).
+  if (!("system.effects" in upd) && !keys.includes("effects") && want.effects && typeof want.effects === "object" && !isParametricTrait(item)) {
     const differs = Object.entries(want.effects).some(([ek, ev]) => !deepEqual(cur.effects?.[ek], ev));
     if (differs) {
       upd["system.effects"] = { ...(cur.effects ? cloneVal(cur.effects) : {}), ...cloneVal(want.effects) };

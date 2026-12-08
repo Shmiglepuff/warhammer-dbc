@@ -145,7 +145,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
     ammoInfoHtml = `
       <div class="roll-ammo-block${!loadedAmmo ? " roll-ammo-none" : ""}">
         Боеприпасы: <b>${loadedAmmo ? esc(loadedAmmo.name) : "стандартные"}</b>
-        ${modStr ? `<span class="roll-ammo-mods">(${modStr})</span>` : ""}
+        ${modStr ? `<span class="roll-ammo-mods">(${esc(modStr)})</span>` : ""}
         ${hasMag ? `| Магазин: <b>${magCur}/${magMax}</b>` : ""}
         ${ammoSpent > 0 ? `<span class="roll-ammo-spent">(израсходовано: ${ammoSpent})</span>` : ""}
         ${ammoSpecial ? `<div class="roll-ammo-special">${esc(ammoSpecial)}</div>` : ""}
@@ -157,7 +157,8 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
 
   // Модификаторы Избеганий цели: приём, Агрессивная стойка атакующего (−10 к
   // Избеганиям от его рукопашных атак, стр. 38), Критический Успех атаки (−30, стр. 34),
-  // Широкая очередь (−20 только к Уклонению, стр. 35), Рассеивание в упор/на короткой (−20 к Избеганиям, стр. 170).
+  // Широкая очередь (−20 только к Уклонению, стр. 35), Рассеивание в упор/на короткой (−20 к Избеганиям, стр. 170),
+  // модификации оружия и боеприпасы (targetEvadeMod).
   const atkStanceMod   = isMelee ? (MELEE_STANCES[actor.system.meleeStance || "standard"]?.targetEvadeMod ?? 0) : 0;
   // Чарующее Присутствие (Слаанеш, Книга Хаоса): все враги −10 на Избегания против атак демона.
   const alluringMod    = ((actor.type === "daemon" && actor.system.allegiance === "slaanesh")
@@ -165,8 +166,9 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const critOnlyMod    = test.critSuccess ? -30 : 0;
   const wideBurstMod   = (rofMode === "wideSemi" || rofMode === "wideFull") ? -20 : 0;
   const scatterEvMod   = (!isMelee && wp.scatter && (shortRange || pointBlank)) ? -20 : 0;
-  const targetDodgeMod = (techOpts.targetDodgeMod ?? 0) <= -900 ? -999 : (techOpts.targetDodgeMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + wideBurstMod + scatterEvMod;
-  const targetParryMod = (techOpts.targetParryMod ?? 0) <= -900 ? -999 : (techOpts.targetParryMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + scatterEvMod;
+  const itemEvadeMod   = Number(profile.targetEvadeMod ?? ((Number(modFx?.targetEvadeMod) || 0) + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0)))) || 0;
+  const targetDodgeMod = (techOpts.targetDodgeMod ?? 0) <= -900 ? -999 : (techOpts.targetDodgeMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + wideBurstMod + scatterEvMod + itemEvadeMod;
+  const targetParryMod = (techOpts.targetParryMod ?? 0) <= -900 ? -999 : (techOpts.targetParryMod ?? 0) + atkStanceMod + alluringMod + critOnlyMod + scatterEvMod + itemEvadeMod;
 
   // Избегание не встречное (стр. 33): Успех отменяет по одному попаданию за Успех;
   // от Cheap Shot каждое попадание стоит 2 Успеха (стр. 166).
@@ -219,10 +221,38 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   });
   const deathWorldNote = deathWorldSurpriseCardNote(targetDocs, !!opts.targetDeathWorld);
 
-  // Подвид урона из строки профиля («1d10 I(Cr)», «2d10 E(El)») или пси-баффа оружия:
-  // влияет на броню при применении (Cr — без Мягкой и ½ шлема, El — без Проводящей; стр. 42).
-  const ammoSub = ((String(ammoDmgType || "")).match(/\((Cr|Fr|El|Fl|Ls|Tx|Ac)\)/i) || [])[1] || "";
-  const dmgSubtype = ammoSub || (modFx?.damageSubtype || "") || (P?.damageSubtype || sys.damageSubtype || "") || dmgSubtypeTag || "";
+  // Подвид урона из боеприпаса (damageSubtype), модификации/пси-баффа, профиля или строки («1d10 I(Cr)»):
+  // влияет на броню при применении (Cr — без Мягкой и ½ шлема, El — без Проводящей, Fl — огонь, Fr — флак ×2; стр. 42).
+  const ammoSubDirect = !isMelee ? (ammoSys?.damageSubtype || "") : "";
+  const ammoSubTag    = !isMelee ? (((String(ammoDmgType || "")).match(/\((Cr|Fr|El|Fl|Ls|Tx|Ac)\)/i) || [])[1] || "") : "";
+  const dmgSubtype    = Object.prototype.hasOwnProperty.call(profile, "effDmgSubtype")
+    ? (profile.effDmgSubtype || "")
+    : (ammoSubDirect || ammoSubTag || (modFx?.damageSubtype || "") || (P?.damageSubtype || sys.damageSubtype || "") || dmgSubtypeTag || "");
+
+  const extraCritBonus      = Number(profile.extraCritBonus ?? ((Number(modFx?.critBonus) || 0) + (isMelee ? 0 : (Number(ammoSys?.critBonus) || 0)))) || 0;
+  const totalCritBonus      = (Number(tfx?.critBonus) || 0) + extraCritBonus;
+  const shieldRatingPenalty = Number(profile.shieldRatingPenalty ?? ((Number(modFx?.shieldRatingPenalty) || 0) + (isMelee ? 0 : (Number(ammoSys?.shieldRatingPenalty) || 0)))) || 0;
+  const noDamage            = Boolean(dmgResult.noDamage || profile.noDamage || (!isMelee && ammoSys?.noDamage));
+
+  const modAmmoChips = [];
+  if (itemEvadeMod !== 0) {
+    modAmmoChips.push(`Избегание цели ${itemEvadeMod > 0 ? "+" : ""}${itemEvadeMod}`);
+  }
+  if (shieldRatingPenalty !== 0) {
+    modAmmoChips.push(`Щиты цели −${Math.abs(shieldRatingPenalty)} к рейтингу`);
+  }
+  if (extraCritBonus !== 0) {
+    modAmmoChips.push(`Крит. урон ${extraCritBonus > 0 ? "+" : ""}${extraCritBonus}`);
+  }
+  if (noDamage) {
+    modAmmoChips.push("Без урона (только эффекты свойств)");
+  }
+  const modAmmoChipsHtml = modAmmoChips.length
+    ? `<div class="roll-wprop-note">${modAmmoChips.map(esc).join(" · ")}</div>`
+    : "";
+  const meleeCondHtml = ((isMelee || isThrown) && (opts.ammoCondLabels || []).length)
+    ? `<div class="roll-wprop-note">Учтено: ${opts.ammoCondLabels.map(esc).join("; ")}</div>`
+    : "";
 
   // Доп. попадания по Орде (стр. 54): Blast(X) +X, Flame +1, Power Field +1,
   // Spray +Rng/5 (▼). Применяются, только если цель урона — Орда.
@@ -264,7 +294,8 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-cover="${isMelee ? 0 : (Number(opts.cover) || 0)}"
       data-blast="${wProps.some(p => p.key === "blast") ? 1 : 0}"
       data-helpless="${helplessAuto ? 1 : 0}"
-      data-crit-bonus="${tfx.critBonus || 0}"
+      data-crit-bonus="${totalCritBonus}"
+      data-shield-rating-penalty="${shieldRatingPenalty}"
       data-stun-only="${techOpts.stunOnly ? 1 : 0}"
       data-change-rating="${wp.changeRating || 0}"
       data-bane-rating="${wp.baneRating || 0}"
@@ -309,7 +340,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   const damageSection = damageRolls.length > 0 ? `
     <div class="roll-damage-section">
       <div class="roll-section-head">Урон</div>
-      <div class="roll-damage-meta">${esc(dtLabel)} · Пробитие ${pen}${sbNote}${taintedNote}</div>
+      <div class="roll-damage-meta">${esc(dtLabel)}${dmgSubtype ? ` (${esc(dmgSubtype)})` : ""} · Пробитие ${pen}${sbNote}${taintedNote}</div>
       ${hitLines}
     </div>` : "";
 
@@ -373,6 +404,8 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         ${warzoneNote ? `<div class="roll-wprop-note">${esc(warzoneNote)}</div>` : ""}
         ${aimNote}
         ${damageSection}
+        ${modAmmoChipsHtml}
+        ${meleeCondHtml}
         ${maximalNote}
         ${offNote ? `<div class="roll-wprop-note">${esc(offNote)}</div>` : ""}
         ${feralOldWaysNote ? `<div class="roll-wprop-note">${esc(feralOldWaysNote)}</div>` : ""}

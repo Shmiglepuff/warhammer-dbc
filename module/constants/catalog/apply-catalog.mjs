@@ -58,10 +58,17 @@ function clonePatchValue(v) {
 function normalizeArmorModAddProps(system) {
   const addProps = system?.effects?.addProps;
   if (!Array.isArray(addProps)) return;
-  const normalized = addProps
-    .map(p => (typeof p === "string" ? p : p?.key || ""))
-    .filter(Boolean);
-  system.effects = { ...system.effects, addProps: normalized };
+  const propRatings = { ...(system.effects?.propRatings || {}) };
+  const normalized = [];
+  for (const p of addProps) {
+    const key = typeof p === "string" ? p : p?.key || "";
+    if (!key) continue;
+    if (!normalized.includes(key)) normalized.push(key);
+    if (p && typeof p === "object" && p.rating !== undefined && p.rating !== null && p.rating !== "") {
+      propRatings[key] = p.rating;
+    }
+  }
+  system.effects = { ...system.effects, addProps: normalized, propRatings };
 }
 
 function applyRawShieldPatch(item, patch) {

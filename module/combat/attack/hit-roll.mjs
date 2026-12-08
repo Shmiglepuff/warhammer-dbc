@@ -50,7 +50,12 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
 
   // Тест по правилам стр. 25: 1–5 / 96+ — крит, Предел ≤0 — авто-провал,
   // Unnatural WS/BS — +½X Успеха к успешной атаке.
+  // critFailMod (Открытый Механизм −5, Дополнительная Голова −2 и др.) сдвигает порог крит. провала.
   const tOpts = testOpts(actor, charKey);
+  if (Number(profile?.critFailMod)) {
+    const baseCf = Number(tOpts.critFailAt) || 96;
+    tOpts.critFailAt = Math.max(50, Math.min(100, baseCf + Number(profile.critFailMod)));
+  }
   const test  = evalTest(rv, threshold, tOpts);
 
   // Беспомощная цель (стр. 43): рукопашные атаки и выстрелы в упор/в рукопашной

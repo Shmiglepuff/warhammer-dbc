@@ -11,7 +11,7 @@
 
 import { MELEE_STANCES } from "../constants/combat.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "./weapon-properties.mjs";
-import { getModEffects, mergeWeaponPropEntries, effectiveRange } from "./weapon-mods.mjs";
+import { getModEffects, mergeWeaponPropEntries, effectiveRange, effectiveClip } from "./weapon-mods.mjs";
 import { qualityEffects } from "../constants/quality.mjs";
 import { talentAttackContext } from "../constants/talent-mechanics.mjs";
 import { getCommandModifiers } from "./command.mjs";
@@ -563,7 +563,14 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const isThrown = sys.weaponClass === "thrown";
   const charKey = isMelee ? "ws" : "bs";
 
-  if (!isMelee && !isThrown && Number(sys.magazineMax) > 0 && (Number(sys.magazineCur) || 0) <= 0) {
+  const modFx = getModEffects(actor, item);
+  const loadedAmmo = (!isMelee && sys.loadedAmmoId)
+    ? (typeof actor.items?.get === "function"
+      ? actor.items.get(sys.loadedAmmoId)
+      : [...(actor.items || [])].find(i => i?.id === sys.loadedAmmoId)) || null
+    : null;
+  const effMagMax = effectiveClip(item, modFx, loadedAmmo);
+  if (!isMelee && !isThrown && effMagMax > 0 && (Number(sys.magazineCur) || 0) <= 0) {
     return ui.notifications?.warn(`${item.name}: магазин пуст — сначала перезарядите!`);
   }
   if (!isMelee && sys.needsRecharge) {
@@ -574,16 +581,17 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const tgt = targetToken || [...(game.user?.targets ?? [])][0] || null;
   if (tgt && !tgt.isTargeted) tgt.setTarget?.(true, { releaseOthers: true });
 
-  const modFx = getModEffects(actor, item);
-  const entries = mergeWeaponPropEntries(item, modFx);
+  const entries = mergeWeaponPropEntries(item, modFx, loadedAmmo);
   const wp = aggregateAuto(resolveWeaponPropsList(entries));
   const qMod = isMelee ? (qualityEffects(item).auto.testMod || 0) : 0;
   const stance = MELEE_STANCES[actor.system?.meleeStance || "standard"] || {};
   const stanceBonus = isMelee ? (stance.wsBonus ?? 0) : 0;
   const curAim = actor.system?.aiming || "none";
   const aimRaw = curAim === "half" ? 10 : curAim === "full" ? 20 : 0;
-  const aimBonus = wp.noAim ? 0 : aimRaw * ((wp.eldarAccurate || (wp.accurate && !isMelee)) ? 2 : 1);
-  const loadedAmmo = sys.loadedAmmoId ? actor.items.get(sys.loadedAmmoId) : null;
+  const aimExtra = (curAim !== "none" && !wp.noAim)
+    ? ((modFx.aimMod || 0) + (loadedAmmo?.system?.aimMod || 0))
+    : 0;
+  const aimBonus = wp.noAim ? 0 : aimRaw * ((wp.eldarAccurate || (wp.accurate && !isMelee)) ? 2 : 1) + aimExtra;
   const ammoMod = loadedAmmo?.system?.attackMod ?? 0;
 
   // Авто-дистанция для стрельбы
@@ -599,7 +607,8 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
       if (dist > rng * 3) {
         return ui.notifications?.warn(`${item.name}: цель слишком далеко (${Math.round(dist)} м > ${rng * 3} м).`);
       }
-      if (dist <= 3) { rangeMod = 30; pointBlank = true; }
+      const pbRange = (Number(modFx.pointBlankRange) > 0) ? Number(modFx.pointBlankRange) : 3;
+      if (dist <= pbRange) { rangeMod = 30; pointBlank = true; }
       else if (dist <= rng / 2) { rangeMod = 10; shortRange = true; }
       else if (dist > rng * 2) { rangeMod = wp.gyroStabilized ? -10 : -30; }
       else if (dist > rng) { rangeMod = -10; }
@@ -627,7 +636,7 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const cmdAtk = getCommandModifiers(actor, { kind: "attack", isMelee });
   const fatPen = evaluateFatiguePenalty(actor, charKey).penalty;
   const rofMode = isMelee ? "melee" : (isThrown ? "throw" : "single");
-  const rofBonus = isMelee ? 10 : 0; // Стандартная рукопашная +10, одиночный выстрел ±0
+  const rofBonus = isMelee ? 10 : (rofMode === "single" ? (modFx.singleShotMod || 0) : 0); // Стандартная рукопашная +10, одиночный выстрел ±0 (+singleShotMod)
   const talentHitMod = (tCtx.hit || [])
     .filter(h => h.auto && (!h.rof || h.rof.includes(rofMode)))
     .reduce((sum, h) => sum + (Number(h.mod) || 0), 0);

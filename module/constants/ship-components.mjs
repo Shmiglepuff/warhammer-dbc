@@ -85,7 +85,7 @@ function C(folder, name, o) {
     kind: o.kind, power, space: o.spc ?? 0, sp: o.sp ?? 0,
     rarity: o.r ?? 0, quality: "common",
     hulls: o.hulls || "", aspects: notes.join(". "), description: "", notes: "",
-    essential: !!o.essential, external: false, damaged: false,
+    essential: !!o.essential, external: Boolean(o.external || shipProps.some(p => p.key === "external")), damaged: false,
     lcBonus: sumCapacity(o.props, "LC"), pcBonus: sumCapacity(o.props, "PC"),
     modChar: "", modValue: 0, shipProps,
     hull: { spaceMax: 0, powerGen: 0, turnArc: "90°", weaponCapacity: "", hullIntegrity: 0 },
@@ -103,7 +103,7 @@ function C(folder, name, o) {
       voidShields: 0, armour: o.arm ?? 0, turretRating: o.tr ?? 0
     };
   }
-  if (o.kind === "voidShield") { sys.modChar = "voidShields"; sys.modValue = o.shields ?? 0; }
+  if (o.kind === "voidShield" && (o.shields ?? 0) > 0) { sys.modChar = "voidShields"; sys.modValue = o.shields; }
   if (o.kind === "weapon") {
     sys.weapon = {
       wType: o.wtype || "macrobattery", strength: o.s ?? 0, damage: o.dmg || "",
@@ -251,8 +251,8 @@ const _SHIP_COMPONENTS = [
   C(VOID, "Блок щитов Восс «Мерцание»", { kind:"voidShield", essential:true, hulls:"Все", props:"Flickering Shield", shields:1, p:3, spc:2, sp:0, r:0 }),
   C(VOID, "Репульсорный щит", { kind:"voidShield", essential:true, hulls:"Все", props:"Repulsion Effect", shields:1, p:6, spc:1, sp:0, r:0 }),
   C(VOID, "Щит «Кастелян»", { kind:"voidShield", essential:true, hulls:"Все", props:"Archeotech, Energy on Shields", shields:1, p:5, spc:1, sp:2, r:5 }),
-  C(VOID, "Проекторы квантового щита некронов (Рейдеры…Линейные)", { kind:"voidShield", essential:true, hulls:"Рейдеры, Фрегаты, Лёгкие крейсеры, Крейсеры, Линейные крейсеры", props:"Xenotech, Robust Design (6)", shields:0, p:6, spc:2, sp:3, r:5 }),
-  C(VOID, "Проекторы квантового щита некронов (Гранд/Линкоры)", { kind:"voidShield", essential:true, hulls:"Гранд-крейсеры, Линкоры", props:"Xenotech, Robust Design (6)", shields:0, p:10, spc:2, sp:3, r:5 }),
+  C(VOID, "Проекторы квантового щита некронов (Рейдеры…Линейные)", { kind:"voidShield", essential:true, hulls:"Рейдеры, Фрегаты, Лёгкие крейсеры, Крейсеры, Линейные крейсеры", props:"Xenotech, Robust Design (6)", shields:0, p:6, spc:2, sp:3, r:5, note:"Квантовое экранирование: внефазовый защитный экран (особый щит, не стандартные Пустотные Щиты)." }),
+  C(VOID, "Проекторы квантового щита некронов (Гранд/Линкоры)", { kind:"voidShield", essential:true, hulls:"Гранд-крейсеры, Линкоры", props:"Xenotech, Robust Design (6)", shields:0, p:10, spc:2, sp:3, r:5, note:"Квантовое экранирование: внефазовый защитный экран (особый щит, не стандартные Пустотные Щиты)." }),
   C(VOID, "Массив призрачного поля стриксис", { kind:"voidShield", essential:true, hulls:"Лёгкие крейсеры, Крейсеры", props:"Xenotech", shields:3, p:7, spc:2, sp:4, r:4 }),
   C(VOID, "Множественный комплекс щитов", { kind:"voidShield", essential:true, hulls:"Крейсеры, Линейные крейсеры", props:"Нет", shields:2, p:7, spc:2, sp:0, r:0 }),
   C(VOID, "Множественный блок щитов модели Восс «Мерцание»", { kind:"voidShield", essential:true, hulls:"Крейсеры, Линейные крейсеры, Гранд-крейсеры", props:"Flickering Shield", shields:2, p:5, spc:1, sp:0, r:0 }),
@@ -604,7 +604,7 @@ const _SHIP_COMPONENTS = [
   C(PASS, "Камеры астропатического хора", { kind:"hold", hulls:"Все", props:"Особое, PC (1; псайкеры)", p:1, spc:1, sp:1, r:4 }),
 
   // ─────────────────────────── ДОПОЛНИТЕЛЬНЫЕ: ПРИПАСЫ И ПРОВИЗИЯ ───────────────────────────
-  C(SUPPLY, "Расширенные хранилища припасов", { kind:"supplemental", hulls:"Все", props:"High Spirit (1), Travel Supplies (x2), Easy to Repair (1), LC (20)", p:1, spc:4, sp:2, r:1 }),
+  C(SUPPLY, "Расширенные хранилища припасов", { kind:"supplemental", hulls:"Все", props:"High Spirit (1), Travel Supplies (12), Easy to Repair (1), LC (20)", p:1, spc:4, sp:2, r:1, note:"Travel Supplies (x2): удваивает запас путешествия корабля (12 мес. при базовых 6)." }),
   C(SUPPLY, "Дендрарий (Транспорты/Рейдеры/Фрегаты)", { kind:"supplemental", hulls:"Транспорты, Рейдеры, Фрегаты", props:"Crowded (2), Travel Supplies (+2)", p:2, spc:2, sp:1, r:0 }),
   C(SUPPLY, "Дендрарий (крейсеры+)", { kind:"supplemental", hulls:"Лёгкие крейсеры, Крейсеры, Линейные крейсеры, Гранд-крейсеры, Линкоры", props:"Crowded (2), Travel Supplies (+2)", p:2, spc:3, sp:1, r:0 }),
   C(SUPPLY, "Гидропонный отсек", { kind:"supplemental", hulls:"Все", props:"High Spirit (1), Travel Supplies (+3), Особое", p:5, spc:4, sp:3, r:1 }),

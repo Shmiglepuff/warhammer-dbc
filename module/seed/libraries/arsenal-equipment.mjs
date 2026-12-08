@@ -2,9 +2,9 @@
 import { registerSeeder, seedMode } from "../runner.mjs";
 import { inferMechSlug } from "../../constants/mech-slugs.mjs";
 import {
-  CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, ARMOR_SYNC_KEYS,
+  CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, AMMO_SYNC_KEYS, ARMOR_SYNC_KEYS,
   SHIP_COMPONENT_SYNC_KEYS, seedLog,
-  _diffSystemFields, _diffEffects, _withSlug, _folderChainNames,
+  _diffSystemFields, _diffEffects, _canonicalEffects, _withSlug, _folderChainNames,
   _normalizeWantPath, _matchesWantPath, _applyRenames,
   _ensureWeaponFolder, _unlockPack, _indexMissing, _batchCreate, _batchUpdate
 } from "./common.mjs";
@@ -104,11 +104,6 @@ export async function seedArsenalEquipment() {
       const byName = new Map(docs.map(d => [d.name, d]));
       const cache  = {};
       const toAdd = [], toUpdate = [];
-      const SYNC = ["description", "weaponTypes", "ammoCategory", "rarity", "weight",
-                    "availability", "attackMod", "damageMod", "damageDiceMod",
-                    "damageTypeOverride", "penetrationMod", "rangeMod",
-                    "rangeMultiplier", "special", "properties", "condMods",
-                    "drukhari", "book", "source"];
       for (const a of AMMO_LIBRARY) {
         const ex = byName.get(a.name);
         if (!ex) {
@@ -120,7 +115,7 @@ export async function seedArsenalEquipment() {
         if (a.folder && !_matchesWantPath(pack, ex, a.folder)) {
           upd.folder = await _ensureWeaponFolder(pack, a.folder, cache);
         }
-        _diffSystemFields(ex.system, a.system, SYNC, upd);
+        _diffSystemFields(ex.system, a.system, AMMO_SYNC_KEYS, upd, "ammo");
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
       if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
@@ -350,7 +345,7 @@ export async function seedArsenalEquipment() {
     const pack = game.packs.get("warhammer-dbc.vehicle-equipment");
     if (!pack) throw new Error("Компендиум 'vehicle-equipment' не найден.");
     const VE_SYNC_KEYS = [
-      "availability", "description", "notes", "book", "source",
+      "availability", "description", "notes", "book", "source", "slug",
       "houserule", "category", "compatible", "effects"
     ];
     const veFolderPath = (e) => {
@@ -373,7 +368,7 @@ export async function seedArsenalEquipment() {
         const cache = {}, toAdd = [];
         for (const e of missing) {
           const folderId = await _ensureWeaponFolder(pack, veFolderPath(e), cache);
-          toAdd.push({ name: e.name, type: e.type, img: e.img, folder: folderId, system: e.system });
+          toAdd.push({ name: e.name, type: e.type, img: e.img, folder: folderId, system: _withSlug(e, "vehicleGear") });
         }
         await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;
@@ -387,17 +382,18 @@ export async function seedArsenalEquipment() {
       const toAdd = [], toUpdate = [];
       for (const e of VEHICLE_EQUIPMENT) {
         const wantPath = veFolderPath(e);
+        const wantSys = _withSlug(e, "vehicleGear");
         const ex = byName.get(e.name);
         if (!ex) {
           const folderId = await _ensureWeaponFolder(pack, wantPath, cache);
-          toAdd.push({ name: e.name, type: e.type, img: e.img, folder: folderId, system: e.system });
+          toAdd.push({ name: e.name, type: e.type, img: e.img, folder: folderId, system: wantSys });
           continue;
         }
         const upd = { _id: ex.id };
         if (!_matchesWantPath(pack, ex, wantPath)) {
           upd.folder = await _ensureWeaponFolder(pack, wantPath, cache);
         }
-        _diffSystemFields(ex.system, e.system, VE_SYNC_KEYS, upd);
+        _diffSystemFields(ex.system, wantSys, VE_SYNC_KEYS, upd, "vehicleGear");
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
       if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
@@ -411,7 +407,7 @@ export async function seedArsenalEquipment() {
   try {
     const pack = game.packs.get("warhammer-dbc.vehicle-weapons");
     if (!pack) throw new Error("Компендиум 'vehicle-weapons' не найден.");
-    const VW_SYNC_KEYS = [...WEAPON_SYNC_KEYS, "attackBonus", "vehicleMount"];
+    const VW_SYNC_KEYS = [...WEAPON_SYNC_KEYS, "vehicleMount"];
     if (!seedMode.sync) {
       const missing = await _indexMissing(pack, VEHICLE_WEAPONS);
       if (missing.length) {
@@ -480,9 +476,9 @@ export async function seedArsenalEquipment() {
         const ex = byName.get(t.name);
         if (!ex) { toAdd.push({ name: t.name, type: t.type, img: t.img, system: t.system }); continue; }
         const upd = { _id: ex.id };
-        _diffSystemFields(ex.system, t.system, VT_SYNC_KEYS, upd);
-        if (!("system.effects" in upd) && _diffEffects(ex.system?.effects, t.system?.effects)) {
-          upd["system.effects"] = t.system.effects;
+        _diffSystemFields(ex.system, t.system, VT_SYNC_KEYS, upd, "vehicleTrait");
+        if (!("system.effects" in upd) && _diffEffects(ex.system?.effects, t.system?.effects, "vehicleTrait")) {
+          upd["system.effects"] = _canonicalEffects("vehicleTrait", t.system?.effects);
         }
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }

@@ -230,14 +230,22 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
     : null;
   const parryWeapon = meleeWeapon || rangedFallback;
 
-  // Эффекты модификаций парирующего оружия (баланс, Защитное/Power Field и т.п.)
+  // Эффекты модификаций парирующего оружия (баланс, balanceSet, attackMod, parryMod, Защитное/Power Field и т.п.)
   const modFx = getModEffects(actor, parryWeapon);
+  const hasBalanceSet = parryWeapon && modFx.balanceSet !== "" && modFx.balanceSet !== null && modFx.balanceSet !== undefined && Number.isFinite(Number(modFx.balanceSet));
   let balance;
   if (meleeWeapon) {
-    balance = weaponEffectiveBalance(meleeWeapon, { balanceMod: modFx.balanceMod || 0 });
+    if (hasBalanceSet) {
+      const baseBal = parseInt(meleeWeapon.system?.balance ?? 0, 10) || 0;
+      balance = weaponEffectiveBalance(meleeWeapon, { balanceMod: Number(modFx.balanceSet) - baseBal });
+    } else {
+      balance = weaponEffectiveBalance(meleeWeapon, { balanceMod: modFx.balanceMod || 0 });
+    }
   } else if (rangedFallback) {
     // Стр. 40: стрелковое оружие в ближнем бою: пистолеты/одноручные — Баланс −1, тяжёлые/двуручные — Баланс −2.
-    balance = (rangedFallback.system?.weaponClass === "pistol") ? -1 : -2;
+    balance = hasBalanceSet
+      ? Math.max(-2, Math.min(2, Number(modFx.balanceSet)))
+      : ((rangedFallback.system?.weaponClass === "pistol") ? -1 : -2);
   } else {
     // Безоружный кулак / конечность Шагохода (стр. 40): Баланс −1.
     balance = -1;
@@ -284,7 +292,9 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
     ? (unarmedAttack ? 20 : 0)
     : (unarmedAttack ? 0 : -20);
 
-  const threshold = wsTotal + rankBonus + (balanceMod ?? 0) + qTestMod + stBonus + defBonus + walkerPen + extraMod + armsMod + sit.mod;
+  const modAtkBonus   = parryWeapon ? (Number(modFx.attackMod) || 0) : 0;
+  const modParryBonus = parryWeapon ? (Number(modFx.parryMod) || 0) : 0;
+  const threshold = wsTotal + rankBonus + (balanceMod ?? 0) + qTestMod + stBonus + defBonus + modAtkBonus + modParryBonus + walkerPen + extraMod + armsMod + sit.mod;
 
   const roll     = await new Roll("1d100").evaluate();
   const rv       = roll.total;
@@ -300,6 +310,8 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
   if (stBonus !== 0)     modParts.push(`стойка ${stBonus >= 0 ? "+" : ""}${stBonus}`);
   if (pwp.defensive)     modParts.push("Защитное +15");
   if (pwp.duelingWeapon) modParts.push("Дуэлянтское +10");
+  if (modAtkBonus !== 0)   modParts.push(`мод. оружия ${modAtkBonus >= 0 ? "+" : ""}${modAtkBonus}`);
+  if (modParryBonus !== 0) modParts.push(`мод. парир. ${modParryBonus >= 0 ? "+" : ""}${modParryBonus}`);
   if (extraMod !== 0)    modParts.push(`атака ${extraMod >= 0 ? "+" : ""}${extraMod}`);
   if (armsMod !== 0)     modParts.push(armsMod > 0 ? "против безоружного +20" : "безоружный −20");
   modParts.push(...sit.parts);

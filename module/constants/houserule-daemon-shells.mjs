@@ -724,8 +724,11 @@ const DEF_GEAR_FX = {
   deflector: 0, deflectorDaemonic: false, holoField: false, nightShield: false,
   warded: false, haywireImmune: false, terrainMod: 0, trackCritMod: 0,
   ignoreWheelSpdDmg: false, extraArmourSave: 0, fireResistBonus: 0,
-  ramDamageType: "", ramPen: 0, ramBonusDice: 0, ramNoDodgeBonus: false,
-  commandBonus: 0, repairBonus: 0, fearRating: 0, grantTraits: []
+  ramDamageType: "", ramPen: 0, ramBonusDice: 0, ramBonusFlat: 0, ramNoDodgeBonus: false,
+  commandBonus: 0, repairBonus: 0, fearRating: 0,
+  sizeMod: 0, structureMod: 0, flickerfield: false, dozerDeflect: false, mineAblative: 0,
+  autonomousStat: 0, spdDamageReduce: 0, wsMod: 0, bsMod: 0, unnaturalSMod: 0,
+  skillBonuses: [], grantTraits: []
 };
 
 export const HR_DAEMON_SHELL_EQUIPMENT = [
@@ -745,7 +748,7 @@ export const HR_DAEMON_SHELL_EQUIPMENT = [
       active: true,
       description: "Антипсайкерские рунические обереги Кхорна для демонических оболочек (предустановлены на Машине Рока Кхорна, Башне Черепов и Дробителе Душ Кхорна). Носитель владеет W 80 и Resistance (Psychic Powers) против варп-воздействий и использует W против любых пси-тестов при защите. Даёт защиту трейта Warded.",
       notes: "",
-      effects: { ...DEF_GEAR_FX, warded: true, grantTraits: ["Warded"] }
+      effects: { ...DEF_GEAR_FX, skillBonuses: [], warded: true, grantTraits: ["Warded"] }
     }
   },
   {
@@ -764,7 +767,7 @@ export const HR_DAEMON_SHELL_EQUIPMENT = [
       active: true,
       description: "Опция бортового вооружения для Чумной Башни Нургла и Вестника Смерти. Можно купить до 8 раз. В любой боковой или задней части корпуса устанавливается Болтер (R2) либо Тяжёлый Болтер (R3) с типом крепления Sponson (−5°..+110° / −15°..+45°).",
       notes: "",
-      effects: { ...DEF_GEAR_FX }
+      effects: { ...DEF_GEAR_FX, skillBonuses: [], grantTraits: [] }
     }
   }
 ];

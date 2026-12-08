@@ -210,6 +210,38 @@ export function bindMetaListeners(sheet, html) {
     item.update({ "system.poisonVector": vectors });
   });
 
+  // ── Снаряжение / Инструменты: бонусы навыков и тестов (system.bonuses) ────
+  if (item.type === "gear" || item.type === "tool") {
+    const root = html?.[0] ?? html;
+    root?.querySelectorAll(".gear-bonus-add").forEach(el => {
+      el.addEventListener("click", async ev => {
+        ev.preventDefault();
+        const arr = foundry.utils.deepClone(item.system.bonuses || []);
+        arr.push({ skill: "", value: 0, cond: "" });
+        await item.update({ "system.bonuses": arr });
+      });
+    });
+    root?.querySelectorAll(".gear-bonus-remove").forEach(el => {
+      el.addEventListener("click", async ev => {
+        ev.preventDefault();
+        const idx = Number(ev.currentTarget.dataset.index);
+        const arr = (item.system.bonuses || []).filter((_, i) => i !== idx);
+        await item.update({ "system.bonuses": arr });
+      });
+    });
+    root?.querySelectorAll(".gear-bonus-field").forEach(el => {
+      el.addEventListener("change", async ev => {
+        ev.stopPropagation();
+        const idx   = Number(ev.currentTarget.dataset.index);
+        const field = ev.currentTarget.dataset.field;
+        const arr   = foundry.utils.deepClone(item.system.bonuses || []);
+        if (!arr[idx]) return;
+        arr[idx][field] = field === "value" ? (parseInt(ev.currentTarget.value) || 0) : ev.currentTarget.value;
+        await item.update({ "system.bonuses": arr });
+      });
+    });
+  }
+
   // ── Зависимость: показать/скрыть блок ──────────────────────────────────────
   html.find(".drug-addiction-toggle").on("change", ev => {
     ev.stopPropagation();

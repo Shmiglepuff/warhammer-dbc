@@ -2,11 +2,18 @@
 // Этап 1 конвейера атаки: сборка эффективного профиля оружия, свойств, модов, боеприпасов, талантов и качества.
 
 import { resolveWeaponPropsList, aggregateAuto } from "../weapon-properties.mjs";
-import { getModEffects, mergeWeaponPropEntries } from "../weapon-mods.mjs";
+import { getModEffects, mergeWeaponPropEntries, mergePropEntry, effectiveClip, effectiveRoF } from "../weapon-mods.mjs";
 import { qualityEffects }                        from "../../constants/quality.mjs";
 import { splinterFullAutoTearing }               from "../../constants/drukhari-splinter.mjs";
 import { talentRollFx }                          from "../../constants/talent-mechanics.mjs";
 import { hasHomeworld }                          from "../../constants/homeworlds.mjs";
+
+function _findActorItem(actor, id) {
+  if (!actor || !id) return null;
+  if (typeof actor.items?.get === "function") return actor.items.get(id) || null;
+  if (Array.isArray(actor.items)) return actor.items.find(i => i?.id === id) || null;
+  return null;
+}
 
 export const FERAL_OLD_WAYS_NOTE = "Старые Пути (Дикий мир): оружие теряет Primitive и получает Proven (3).";
 
@@ -88,8 +95,9 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   // Выбранный профиль атаки (стр. 207-221): переопределяет урон/тип/пробитие.
   const profile     = opts.profile || null;
   let   effDamage   = (profile && profile.damage)     ? profile.damage     : sys.damage;
-  let   effDmgType  = (profile && profile.damageType) ? profile.damageType : sys.damageType;
-  const effPen0     = profile ? (Number(profile.penetration) || 0) : (Number(sys.penetration) || 0);
+  const baseDmgType = (profile && profile.damageType) ? profile.damageType : sys.damageType;
+  let   effDmgType  = baseDmgType;
+  let   effPen0     = profile ? (Number(profile.penetration) || 0) : (Number(sys.penetration) || 0);
 
   // Хвост типа урона в строке («1d10+2 I(Cr)») отделяем ДО прибавок, иначе
   // «1d10+2 I(Cr)+3» ломает формулу; подвид (Cr/El/…) сохраняем для брони.
@@ -101,48 +109,62 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   const gripDmgFlat = Number(opts.gripDmgFlat) || 0;
   if (gripDmgFlat && effDamage) effDamage = `${effDamage}${gripDmgFlat > 0 ? "+" : ""}${gripDmgFlat}`;
 
-  // ── Особые свойства оружия (+ от установленных модификаций) ───────────────
+  // ── Особые свойства оружия (+ от установленных модификаций и боеприпасов) ─
   // Если выбран доп. профиль со своими свойствами (Крюк/Посох) — берём их
   // вместо базовых (у профилей разные наборы: Devastating vs Primitive и т.п.).
   const modFx = getModEffects(actor, item);
-  // Психический бафф оружия (weaponBuff) может переопределять тип и подвид урона.
+  if (Number(modFx.penSet) > 0) effPen0 = Number(modFx.penSet);
+  // Модификация / психический бафф оружия может переопределять тип и подвид урона.
   if (modFx.damageType) effDmgType = modFx.damageType;
-  // Заряженный боеприпас нужен уже здесь: он может добавлять свойства оружия.
-  const loadedAmmo = sys.loadedAmmoId ? actor.items.get(sys.loadedAmmoId) : null;
+  // Заряженный боеприпас нужен уже здесь: он может убирать/добавлять/менять свойства оружия.
+  const loadedAmmo  = (!isMelee && sys.loadedAmmoId) ? _findActorItem(actor, sys.loadedAmmoId) : null;
+  const ammoSys     = loadedAmmo?.system;
+  const ammoDmgType = (!isMelee && ammoSys?.damageTypeOverride) ? ammoSys.damageTypeOverride : "";
+  const ammoSubRaw  = !isMelee
+    ? (ammoSys?.damageSubtype || ((String(ammoDmgType || "")).match(/\((Cr|Fr|El|Fl|Ls|Tx|Ac)\)/i) || [])[1] || "")
+    : "";
+  let effDmgSubtype = (profile?.damageSubtype || sys.damageSubtype || "") || dmgSubtypeTag || "";
+  if (modFx.damageSubtype) {
+    effDmgSubtype = modFx.damageSubtype;
+  } else if (modFx.damageType && modFx.damageType !== baseDmgType) {
+    effDmgSubtype = "";
+  }
+  if (ammoSubRaw) {
+    effDmgSubtype = ammoSubRaw;
+  } else if (ammoDmgType && ammoDmgType !== effDmgType) {
+    effDmgSubtype = "";
+  }
+
   const propSource = (profile && Array.isArray(profile.weaponProps) && profile.weaponProps.length)
     ? { system: { weaponProps: profile.weaponProps } }
     : item;
-  const mergedEntries = mergeWeaponPropEntries(propSource, modFx);
+  const mergedEntries = mergeWeaponPropEntries(propSource, modFx, isMelee ? null : loadedAmmo);
 
   // Хват может добавлять свойства (Бл → Precise, Хв → Cheap Shot; стр. 39)
   for (const gk of (opts.gripProps || [])) {
-    if (!mergedEntries.some(x => x.key === gk)) mergedEntries.push({ key: gk, rating: 0, rating2: 0 });
+    mergePropEntry(mergedEntries, gk);
   }
 
-  // Свойства от боеприпаса (стр. 203): постоянные (Шип → Crippling, Токс →
-  // Toxic, Инферно → Flame) плюс ОТМЕЧЕННЫЕ игроком условные (Razor Sharp у
-  // Свистка против одушевлённых, Sanctified у Фароса против псайкеров).
-  const ammoAll = [
-    ...(loadedAmmo?.system?.properties || []),
-    ...((opts.ammoCondProps || []).map(k => ({ key: k, rating: 0, rating2: 0 })))
-  ];
-  for (const p of ammoAll) {
-    const key = typeof p === "string" ? p : p.key;
-    if (!key) continue;
-    const rating  = typeof p === "string" ? 0 : (p.rating  || 0);
-    const rating2 = typeof p === "string" ? 0 : (p.rating2 || 0);
-    const ex = mergedEntries.find(x => x.key === key);
-    if (ex) {   // уже есть у оружия — берём больший рейтинг
-      if (typeof ex.rating !== "string" && typeof rating !== "string") {
-        ex.rating = Math.max(ex.rating || 0, rating);
-      }
-      if (typeof ex.rating2 !== "string" && typeof rating2 !== "string") {
-        ex.rating2 = Math.max(ex.rating2 || 0, rating2);
-      }
-    } else {
-      mergedEntries.push({ key, rating, rating2 });
+  // Условные модификаторы от модификаций оружия и боеприпаса (стр. 203):
+  // поддерживают { label, atk, dmg, pen, dmgDice, wp: [str | {key, rating, rating2}], rm: [key], note }.
+  const checkedConds = Array.isArray(opts.condMods) ? opts.condMods : [];
+  const condDmg     = (Number(opts.ammoCondDmg) || 0)     + checkedConds.reduce((s, c) => s + (Number(c?.dmg) || 0), 0);
+  const condPen     = (Number(opts.ammoCondPen) || 0)     + checkedConds.reduce((s, c) => s + (Number(c?.pen) || 0), 0);
+  const condDmgDice = (Number(opts.ammoCondDmgDice) || 0) + checkedConds.reduce((s, c) => s + (Number(c?.dmgDice) || 0), 0);
+  const condRemove  = new Set([
+    ...(Array.isArray(opts.ammoCondRemove) ? opts.ammoCondRemove : []),
+    ...checkedConds.flatMap(c => Array.isArray(c?.rm) ? c.rm : [])
+  ]);
+  if (condRemove.size) {
+    for (let i = mergedEntries.length - 1; i >= 0; i--) {
+      if (condRemove.has(mergedEntries[i]?.key)) mergedEntries.splice(i, 1);
     }
   }
+  const condProps = [
+    ...(Array.isArray(opts.ammoCondProps) ? opts.ammoCondProps : []),
+    ...checkedConds.flatMap(c => Array.isArray(c?.wp) ? c.wp : [])
+  ];
+  for (const p of condProps) mergePropEntry(mergedEntries, p);
 
   // Свойства, появляющиеся только в двуручном хвате (стр. 211, 220):
   // Силовая Булава и Кистень, оба Крозиуса — «в 2р Хвате получает Concussive (0)».
@@ -228,8 +250,10 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
 
   const wProps = resolveWeaponPropsList(mergedEntries);
   const wp     = aggregateAuto(wProps);
-  wp.reliabilityScore += (modFx.reliabilityMod || 0) + tfx.reliability;
-  if (tfx.tearingExtra) wp.tearingExtra = tfx.tearingExtra;
+  wp.reliabilityScore += (modFx.reliabilityMod || 0) + (isMelee ? 0 : (Number(ammoSys?.reliabilityMod) || 0)) + tfx.reliability;
+  const ammoTearingExtra = !isMelee ? (Number(ammoSys?.tearingExtra) || 0) : 0;
+  const tearingExtra = Math.max(Number(tfx.tearingExtra) || 0, ammoTearingExtra);
+  if (tearingExtra > 0) wp.tearingExtra = tearingExtra;
 
   // ── Качество оружия ──────────────────────────────────────────────────────
   // Стрелковое: ±Надёжность; Рукопашное Best: +1 урон; Best: теряет Primitive.
@@ -246,11 +270,10 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     if (!qAuto.losesPrimitive) wp.primitive = true;
   }
 
-  // Эффективные параметры магазина и RoF с учётом модификаций
-  const effMagMax  = Math.max(0, Math.round((sys.magazineMax || 0) * (modFx.clipMult || 1)) + (modFx.clipMod || 0));
-  const effRofSemi = Math.max(0, (sys.rof_semi || 0) + (modFx.rofSemiMod || 0));
-  const effRofFull = Math.max(0, (sys.rof_full || 0) + (modFx.rofFullMod || 0));
-  const hasMag     = effMagMax > 0;
+  // Эффективные параметры магазина и RoF с учётом модификаций и боеприпаса
+  const effMagMax = effectiveClip(item, modFx, isMelee ? null : loadedAmmo);
+  const { single: effRofSingle, semi: effRofSemi, full: effRofFull } = effectiveRoF(item, modFx, isMelee ? null : loadedAmmo);
+  const hasMag    = effMagMax > 0;
 
   // Мельта/Рассеивание зависят от дистанции — флаг приходит из диалога
   const shortRange = !!opts.shortRange;
@@ -262,13 +285,34 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
   // Максимальный режим (Maximal) — флаг из диалога
   const maximalOn  = !!(opts.maximal && wp.maximal);
 
-  const ammoSys     = loadedAmmo?.system;
   const ammoDmgMod  = ammoSys?.damageMod         ?? 0;
   const ammoPenMod  = ammoSys?.penetrationMod    ?? 0;
   const ammoRngMult = ammoSys?.rangeMultiplier   ?? 1;
   const ammoRngAdd  = ammoSys?.rangeMod          ?? 0;
-  const ammoDmgType = ammoSys?.damageTypeOverride || "";
   const ammoSpecial = ammoSys?.special           || "";
+
+  const isSingleRof = rofMode === "single";
+  const isSemiRof   = rofMode === "semi" || rofMode === "wideSemi";
+  const isFullRof   = rofMode === "full" || rofMode === "wideFull";
+  const modeAtkMod  = isSingleRof ? (modFx.singleShotMod || 0)
+    : isSemiRof ? ((modFx.semiMod || 0) + (isMelee ? 0 : (Number(ammoSys?.semiMod) || 0)))
+    : isFullRof ? ((modFx.fullMod || 0) + (isMelee ? 0 : (Number(ammoSys?.fullMod) || 0)))
+    : 0;
+  const modeDmgMod  = isSingleRof ? (modFx.singleDmgMod || 0)
+    : isSemiRof ? (modFx.semiDmgMod || 0)
+    : isFullRof ? (modFx.fullDmgMod || 0)
+    : 0;
+  const aimExtraMod         = (modFx.aimMod || 0) + (isMelee ? 0 : (Number(ammoSys?.aimMod) || 0));
+  const calledShotMod       = modFx.calledShotMod || 0;
+  const pointBlankRange     = (Number(modFx.pointBlankRange) > 0) ? Number(modFx.pointBlankRange) : 3;
+  const critFailMod         = Number(modFx.critFailMod) || 0;
+  const critFailAt          = Math.max(1, Math.min(100, 96 + critFailMod));
+  const extraCritBonus      = (Number(modFx.critBonus) || 0) + (isMelee ? 0 : (Number(ammoSys?.critBonus) || 0));
+  const totalCritBonus      = (Number(tfx.critBonus) || 0) + extraCritBonus;
+  const targetEvadeMod      = (Number(modFx.targetEvadeMod) || 0) + (isMelee ? 0 : (Number(ammoSys?.targetEvadeMod) || 0));
+  const shieldRatingPenalty = (Number(modFx.shieldRatingPenalty) || 0) + (isMelee ? 0 : (Number(ammoSys?.shieldRatingPenalty) || 0));
+  const noDamage            = !isMelee && Boolean(ammoSys?.noDamage);
+  const dieSizeOverride     = !isMelee ? (Number(ammoSys?.dieSizeOverride) || 0) : 0;
 
   return {
     sys,
@@ -280,6 +324,7 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     profile,
     effDamage,
     effDmgType,
+    effDmgSubtype,
     effPen0,
     dmgSubtypeTag,
     modFx,
@@ -291,6 +336,23 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     ammoRngAdd,
     ammoDmgType,
     ammoSpecial,
+    condDmg,
+    condPen,
+    condDmgDice,
+    modeAtkMod,
+    modeDmgMod,
+    aimExtraMod,
+    calledShotMod,
+    pointBlankRange,
+    critFailMod,
+    critFailAt,
+    extraCritBonus,
+    totalCritBonus,
+    targetEvadeMod,
+    shieldRatingPenalty,
+    noDamage,
+    dieSizeOverride,
+    tearingExtra,
     offDmgMod,
     offPenMod,
     offNote,
@@ -300,6 +362,7 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
     wp,
     qAuto,
     effMagMax,
+    effRofSingle,
     effRofSemi,
     effRofFull,
     hasMag,

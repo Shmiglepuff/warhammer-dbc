@@ -3,7 +3,7 @@ import { IMPROVEMENT_BONUS, SKILL_RANKS } from "../../constants/characteristics.
 import { HAEM_STAGES, isHaemonculus } from "../../constants/haemonculus.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
 import { _calcMaxCarry } from "../../helpers/utils.mjs";
-import { getArmorModEffects, armorModApForLocation } from "../../combat/armor-mods.mjs";
+import { getArmorModEffects, armorModApForLocation, isActiveGearOrTool, POWER_SYSTEM_ARMOR_TYPES } from "../../combat/armor-mods.mjs";
 import { shieldArmorByLocation } from "../../combat/hand-shield.mjs";
 import { qualityEffects } from "../../constants/quality.mjs";
 import { fieldModeEffects } from "../../constants/drukhari-armor-fields.mjs";
@@ -270,6 +270,8 @@ export function prepareCharacterData(actor, system = actor.system) {
   let implantCompBonus = 0;
   const techFocusInstalled = [];
   let psyFlyerRating = 0;
+  let itemFlyerRating = 0;
+  let itemReactionsMod = 0;
   let psyExtraReactions = 0;
   let psyForceFieldRating = 0;
   let psyForceFieldLabel = "";
@@ -288,35 +290,63 @@ export function prepareCharacterData(actor, system = actor.system) {
       ? _findItem(actor?.items, items, item.system.installedOn)
       : null;
     const isActiveArmorMod = Boolean(
-      modHostArmor?.system?.equipped &&
+      modHostArmor &&
+      (!modHostArmor.type || modHostArmor.type === "armor") &&
+      modHostArmor.system?.equipped &&
+      !(item.system?.category === "powerSystem" && !POWER_SYSTEM_ARMOR_TYPES.has(modHostArmor.system?.armorType)) &&
       !(item.system?.activatable && !item.system?.active) &&
       !isHelmetModSuppressed(modHostArmor, item)
     );
-    if (t !== "trait" && t !== "implant" && t !== "talent" && !isActivePower && !isActiveArmorMod) continue;
+    const isActiveGearTool = (t === "gear" || t === "tool") && isActiveGearOrTool(item);
+    if (t !== "trait" && t !== "implant" && t !== "talent" && !isActivePower && !isActiveArmorMod && !isActiveGearTool) continue;
     if (_getFlag(item, "warhammer-dbc", "saintNature") && saintSuppressed) continue;
     const omenKey = _getFlag(item, "warhammer-dbc", "loyalOmen");
     if (omenKey && omenSuppressed) continue;
     if (omenKey === "fortitude") hasFortitudeOmen = true;
     if (t === "implant" && !_getFlag(item, "warhammer-dbc", "installed")) continue;
 
+    const e = item.system?.effects || {};
     if (t === "implant" && item.system?.category === "bionic") {
       const k = classifyImplant(item.name, item.system.installed)?.kind;
       const side = _getFlag(item, "warhammer-dbc", "bodySide");
-      if (k === "arm") traitArmorLoc[side === "left" ? "leftArm" : "rightArm"] += 2;
-      else if (k === "leg") traitArmorLoc[side === "left" ? "leftLeg" : "rightLeg"] += 2;
+      if (k === "arm" && !(Number(e.apArms) || 0)) traitArmorLoc[side === "left" ? "leftArm" : "rightArm"] += 2;
+      else if (k === "leg" && !(Number(e.apLegs) || 0)) traitArmorLoc[side === "left" ? "leftLeg" : "rightLeg"] += 2;
     }
 
     if (t === "implant") {
       const mech = implantMech(item.name);
       if (mech) {
-        if (mech.un)  for (const [k, v] of Object.entries(mech.un))  traitCharBonus[k]      = (traitCharBonus[k]      || 0) + v;
-        if (mech.val) for (const [k, v] of Object.entries(mech.val)) traitCharValueBonus[k] = (traitCharValueBonus[k] || 0) + v;
+        // Приоритет у структурированных system.effects: не дублируем характеристики и AP из IMPLANT_MECH.
+        const eCharStats = new Set();
+        if (e.charBonusStat && (Number(e.charBonusValue) || 0) !== 0) eCharStats.add(e.charBonusStat);
+        if (Array.isArray(e.charBonuses)) {
+          for (const cb of e.charBonuses) {
+            if (cb?.stat && (Number(cb.value) || 0) !== 0) eCharStats.add(cb.stat);
+          }
+        }
+        if (Array.isArray(e.charValueBonuses)) {
+          for (const cb of e.charValueBonuses) {
+            if (cb?.stat && (Number(cb.value) || 0) !== 0) eCharStats.add(cb.stat);
+          }
+        }
+        const eHasAllAP = Boolean(Number(e.armourAll) || Number(e.naturalArmour) || Number(e.machine) || Number(e.apAll));
+
+        if (mech.un) {
+          for (const [k, v] of Object.entries(mech.un)) {
+            if (!eCharStats.has(k)) traitCharBonus[k] = (traitCharBonus[k] || 0) + v;
+          }
+        }
+        if (mech.val) {
+          for (const [k, v] of Object.entries(mech.val)) {
+            if (!eCharStats.has(k)) traitCharValueBonus[k] = (traitCharValueBonus[k] || 0) + v;
+          }
+        }
         if (mech.ap) {
-          if (mech.ap.all)  for (const kk of Object.keys(traitArmorLoc)) traitArmorLoc[kk] += mech.ap.all;
-          if (mech.ap.head) traitArmorLoc.head += mech.ap.head;
-          if (mech.ap.body) traitArmorLoc.body += mech.ap.body;
-          if (mech.ap.arms) { traitArmorLoc.leftArm += mech.ap.arms; traitArmorLoc.rightArm += mech.ap.arms; }
-          if (mech.ap.legs) { traitArmorLoc.leftLeg += mech.ap.legs; traitArmorLoc.rightLeg += mech.ap.legs; }
+          if (mech.ap.all  && !eHasAllAP) for (const kk of Object.keys(traitArmorLoc)) traitArmorLoc[kk] += mech.ap.all;
+          if (mech.ap.head && !eHasAllAP && !(Number(e.apHead) || 0)) traitArmorLoc.head += mech.ap.head;
+          if (mech.ap.body && !eHasAllAP && !(Number(e.apBody) || 0)) traitArmorLoc.body += mech.ap.body;
+          if (mech.ap.arms && !eHasAllAP && !(Number(e.apArms) || 0)) { traitArmorLoc.leftArm += mech.ap.arms; traitArmorLoc.rightArm += mech.ap.arms; }
+          if (mech.ap.legs && !eHasAllAP && !(Number(e.apLegs) || 0)) { traitArmorLoc.leftLeg += mech.ap.legs; traitArmorLoc.rightLeg += mech.ap.legs; }
         }
         const q = item.system?.quality || "common";
         if (mech.energyMax) implantEnergyMax += mech.energyMax;
@@ -357,7 +387,6 @@ export function prepareCharacterData(actor, system = actor.system) {
       continue;
     }
 
-    const e = item.system?.effects || {};
     const cStat = e.charBonusStat || (itemHasMech(item, "beyond-human") ? item.system?.aptSource : "");
     if (cStat && (e.charBonusValue || 0) !== 0) {
       traitCharBonus[cStat] = (traitCharBonus[cStat] || 0) + e.charBonusValue;
@@ -376,13 +405,18 @@ export function prepareCharacterData(actor, system = actor.system) {
         }
       }
     }
-    const eArm = Number(e.armourAll || e.naturalArmour || e.machine) || 0;
-    if (eArm) {
-      if (itemHasMech(item, "natural-armour")) natArmourAP = Math.max(natArmourAP, eArm);
-      else if (itemHasMech(item, "machine"))   machineAP   = Math.max(machineAP, eArm);
-      else traitArmourAll += eArm;
-    }
+    // AP от armorMod учитывается через getArmorModEffects на надетой броне (без двойного счёта).
     if (t !== "armorMod") {
+      const eArmAll  = Number(e.armourAll) || 0;
+      const eNatArm  = Number(e.naturalArmour) || 0;
+      const eMachArm = Number(e.machine) || 0;
+      if (eNatArm)  natArmourAP = Math.max(natArmourAP, eNatArm);
+      if (eMachArm) machineAP   = Math.max(machineAP, eMachArm);
+      if (eArmAll) {
+        if (itemHasMech(item, "natural-armour")) natArmourAP = Math.max(natArmourAP, eArmAll);
+        else if (itemHasMech(item, "machine"))   machineAP   = Math.max(machineAP, eArmAll);
+        else traitArmourAll += eArmAll;
+      }
       if (e.apAll)  { for (const k of Object.keys(traitArmorLoc)) traitArmorLoc[k] += e.apAll; }
       if (e.apHead) traitArmorLoc.head += e.apHead;
       if (e.apBody) traitArmorLoc.body += e.apBody;
@@ -397,11 +431,13 @@ export function prepareCharacterData(actor, system = actor.system) {
         }
       }
     }
-    if (e.fearRating) traitFearRating = Math.max(traitFearRating, e.fearRating);
-    if (e.sizeMod)    traitSizeMod   += e.sizeMod;
-    if (e.initMod)    traitInitMod   += e.initMod;
-    if (e.speedMod)   traitSpeedMod  += e.speedMod;
+    if (e.fearRating)  traitFearRating = Math.max(traitFearRating, e.fearRating);
+    if (e.sizeMod)     traitSizeMod   += e.sizeMod;
+    if (e.initMod)     traitInitMod   += e.initMod;
+    if (e.speedMod)    traitSpeedMod  += e.speedMod;
     if (e.woundsBonus) traitWoundsBonus += Number(e.woundsBonus) || 0;
+    if (t !== "armorMod" && Number(e.flyer) > 0) itemFlyerRating = Math.max(itemFlyerRating, Number(e.flyer) || 0);
+    if (e.reactionsMod) itemReactionsMod += Number(e.reactionsMod) || 0;
   }
   // ── Хоумрул «Расширенные Болезни» (только при включённом тумблере мира) ───
   let diseaseAcrobaticsMod = 0;
@@ -599,6 +635,14 @@ export function prepareCharacterData(actor, system = actor.system) {
   let armorMaxAg = Infinity;
   let hasAuramite = false;
   let armorUnS = 0, armorSize = null;
+  let armorStripUnnaturalAg = false;
+  let armorCarrySBonus = 0;
+  let armorModFlyer = 0;
+  let armorNoRun = false;
+  let armorNoMove = false;
+  let armorNoDodge = false;
+  let armorHaywireReduce = 0;
+  const armorModFxByArmor = new Map();
   const helmetlessEnabled = isHelmetlessEnabled();
   const historiesEnabled  = isPowerArmourHistoriesEnabled();
   const paHistoriesByArmor = new Map();
@@ -664,16 +708,26 @@ export function prepareCharacterData(actor, system = actor.system) {
     if (s.auramite) hasAuramite = true;
     armorCharBonus.s  += s.strengthBonus || 0;
     armorCharBonus.wp += s.wpBonus       || 0;
+    const aFx = getArmorModEffects(actor, item);
+    armorModFxByArmor.set(item, aFx);
     const terminator = s.armorType === "terminator" || s.armorType === "exosuit" || (s.armorType === "power" && s.apSecond?.kind === "super");
     const trained = trainings.some(t => armorTrainingFits(t, s, terminator));
     const giant   = gracefulGiant && terminator;
     // В листах и пресетах maxAgility <= 0 / пусто означает «без ограничения Ловкости» (100).
     const rawMaxAg = (s.maxAgility === undefined || s.maxAgility === null || s.maxAgility === "") ? 100 : Number(s.maxAgility);
     const baseMaxAg = (Number.isFinite(rawMaxAg) && rawMaxAg > 0) ? rawMaxAg : 100;
-    const cap = baseMaxAg + (qualityEffects(item).auto.maxAgiMod || 0)
-              + (getArmorModEffects(actor, item).maxAgilityMod || 0)
+    let cap = baseMaxAg + (qualityEffects(item).auto.maxAgiMod || 0)
+              + (aFx.maxAgilityMod || 0)
               + (trained ? 10 : 0) + (giant ? 10 : 0);
+    if (aFx.maxAgilityCap > 0) cap = Math.min(cap, aFx.maxAgilityCap);
     if (cap < 100) armorMaxAg = Math.min(armorMaxAg, Math.max(0, cap));
+    if (aFx.stripUnnaturalAg) armorStripUnnaturalAg = true;
+    armorCarrySBonus   += aFx.carrySBonus || 0;
+    armorModFlyer       = Math.max(armorModFlyer, aFx.flyer || 0);
+    if (aFx.noRun)        armorNoRun = true;
+    if (aFx.noMove)       armorNoMove = true;
+    if (aFx.noDodge)      armorNoDodge = true;
+    armorHaywireReduce += aFx.haywireReduce || 0;
     const pen = Math.max(0, (Number(s.agPenalty) || 0) - (trained ? 5 : 0) - (giant ? 10 : 0));
     armorCharBonus.ag -= pen;
     armorUnS = Math.max(armorUnS, Number(s.unS) || 0);
@@ -719,6 +773,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   };
   system.armorCharBonus = armorCharBonus;
   system.armorMaxAg = Number.isFinite(armorMaxAg) ? armorMaxAg : null;
+  system.armorStripUnnaturalAg = armorStripUnnaturalAg;
   system.armorUnS = armorUnS;
   system.auramite = hasAuramite;
 
@@ -745,7 +800,8 @@ export function prepareCharacterData(actor, system = actor.system) {
       char.armorCapped = char.total;
       char.total = system.armorMaxAg;
     }
-    char.bonus = Math.floor(char.total / 10) + (char.supernatural || 0) + traitMod + pathMod;
+    const stripUnAg = key === "ag" && armorStripUnnaturalAg;
+    char.bonus = Math.floor(char.total / 10) + (stripUnAg ? 0 : ((char.supernatural || 0) + traitMod + pathMod));
   }
 
   // ── Интоксикация ──────────────────────────────────────────────────────
@@ -757,7 +813,8 @@ export function prepareCharacterData(actor, system = actor.system) {
       for (const [key, c] of Object.entries(chars)) {
         c.total = Math.max(0, (c.total || 0) + cm);
         const trB = (key === "s" && armorUnS > 0) ? Math.max(traitCharBonus.s || 0, armorUnS) : (traitCharBonus[key] || 0);
-        c.bonus = Math.floor(c.total / 10) + (c.supernatural || 0) + trB + (pathPassives.charBonus[key] || 0);
+        const stripUnAg = key === "ag" && armorStripUnnaturalAg;
+        c.bonus = Math.floor(c.total / 10) + (stripUnAg ? 0 : ((c.supernatural || 0) + trB + (pathPassives.charBonus[key] || 0)));
       }
     }
   } else {
@@ -835,6 +892,19 @@ export function prepareCharacterData(actor, system = actor.system) {
 
   system.psyFlyerRating = psyFlyerRating;
   system.psyExtraReactions = psyExtraReactions;
+  // Реакции от активного снаряжения/инструментов (effects.reactionsMod): идемпотентно добавляем в system.extraReactions.
+  const prevItemReactions = Number(system._itemReactionsApplied) || 0;
+  if (typeof system.extraReactions === "object" && system.extraReactions !== null) {
+    const baseR = Math.max(0, (Number(system.extraReactions.base) || 0) - prevItemReactions);
+    system.extraReactions = { ...system.extraReactions, base: Math.max(0, baseR + itemReactionsMod) };
+  } else {
+    const baseR = Math.max(0, (Number(system.extraReactions) || 0) - prevItemReactions);
+    if (baseR + itemReactionsMod > 0 || prevItemReactions > 0) {
+      system.extraReactions = Math.max(0, baseR + itemReactionsMod);
+    }
+  }
+  system._itemReactionsApplied = itemReactionsMod;
+  system.itemReactionsMod = itemReactionsMod;
   const psyFF = psyForceFieldRating > 0
     ? { rating: psyForceFieldRating, label: psyForceFieldLabel || "Пси-щит" }
     : null;
@@ -985,6 +1055,17 @@ export function prepareCharacterData(actor, system = actor.system) {
   const SECOND_KEY  = { head: "head", body: "body", leftArm: "arms", rightArm: "arms", leftLeg: "legs", rightLeg: "legs" };
 
   const armorVsType = { energy: 0, impact: 0, rending: 0, blast: 0 };
+  const armorVsSub  = { El: 0, Ls: 0, Fl: 0, Cr: 0, Fr: 0, warp: 0 };
+  let armorVsSubWarpTorsoOnly = true;
+  let armorHasVsSubWarp = false;
+  let armorApVsWarpWeapon = false;
+  let armorImmuneMelta = false;
+  let armorImmuneDeflagrate = false;
+  let armorImmuneBlinding = false;
+  let armorCritLegMod = 0;
+  const armorModForceFields = [];
+  const effectiveArmorProps = [];
+  const effectivePropRatings = {};
   const armorQualityMods = { agiMod: 0, jointApBonus: 0, jointAimMod: 0, visorAP: 0 };
   const hasArmourMonger = items.some(i => itemHasMech(i, "armour-monger"));
 
@@ -993,7 +1074,7 @@ export function prepareCharacterData(actor, system = actor.system) {
     const s = item.system;
     const itemHelmetOff = isHelmetOffEffective(item, { enabled: helmetlessEnabled });
     const hist = paHistoriesByArmor.get(item) || null;
-    const aFx = getArmorModEffects(actor, item);
+    const aFx = armorModFxByArmor.get(item) || getArmorModEffects(actor, item);
     const qArmor = qualityEffects(item).auto;
     const isHardenedSkin = system.haemActive?.hardenedSkinAP > 0 && itemHasMech(item, "hardened-skin");
     const ap = {};
@@ -1011,18 +1092,23 @@ export function prepareCharacterData(actor, system = actor.system) {
       const histAdd = (baseK > 0 && hist?.active)
         ? (Number(hist.apAll) || 0) + (Number(hist.apZones?.[SECOND_KEY[k]]) || 0)
         : 0;
-      ap[k] = Math.max(0, baseK + modEff + qAdd + mongerAdd + histAdd);
+      let apK = Math.max(0, baseK + modEff + qAdd + mongerAdd + histAdd);
+      if (aFx.apMult && aFx.apMult !== 1) {
+        apK = Math.max(0, Math.round(apK * aFx.apMult));
+      }
+      ap[k] = apK;
     }
     if (qArmor.agiTestMod) armorQualityMods.agiMod = Math.min(armorQualityMods.agiMod, qArmor.agiTestMod);
     if (qArmor.apJoints)   armorQualityMods.jointApBonus = Math.max(armorQualityMods.jointApBonus, qArmor.apJoints);
     if (s.quality === "good" || s.quality === "best") armorQualityMods.jointAimMod = Math.min(armorQualityMods.jointAimMod, -10);
-    if ((s.head || 0) > 0 && !itemHelmetOff) {
+    if (!itemHelmetOff) {
       let vis = Number(s.visorAP) || 0;
-      if (!vis) {
+      if (!vis && (s.head || 0) > 0) {
         if (itemHasMech(item, "artificer-armour") && s.armorType === "power") vis = 8;
         else if (itemHasMech(item, "transteel")) vis = 4;
         else if (s.armorType === "power" || s.armorType === "terminator" || s.armorType === "exosuit") vis = 2;
       }
+      if (aFx.visorAP > 0) vis = Math.max(vis, aFx.visorAP);
       armorQualityMods.visorAP = Math.max(armorQualityMods.visorAP, vis);
     }
     const fld = fieldModeEffects(item);
@@ -1037,10 +1123,50 @@ export function prepareCharacterData(actor, system = actor.system) {
     armorVsType.rending += aFx.vs.rending;
     armorVsType.blast   += aFx.vs.blast;
 
+    armorVsSub.El += aFx.vsSub?.El || 0;
+    armorVsSub.Ls += aFx.vsSub?.Ls || 0;
+    armorVsSub.Fl += aFx.vsSub?.Fl || 0;
+    armorVsSub.Cr += aFx.vsSub?.Cr || 0;
+    armorVsSub.Fr += aFx.vsSub?.Fr || 0;
+    if ((aFx.vsSub?.warp || 0) > 0) {
+      armorVsSub.warp += aFx.vsSub.warp;
+      armorHasVsSubWarp = true;
+      if (!aFx.vsSubWarpTorsoOnly) armorVsSubWarpTorsoOnly = false;
+    }
+    if (aFx.apVsWarpWeapon)   armorApVsWarpWeapon = true;
+    if (aFx.immuneMelta)      armorImmuneMelta = true;
+    if (aFx.immuneDeflagrate) armorImmuneDeflagrate = true;
+    if (aFx.immuneBlinding)   armorImmuneBlinding = true;
+    armorCritLegMod += aFx.critLegMod || 0;
+    if (Array.isArray(aFx.forceFields) && aFx.forceFields.length) {
+      for (const ff of aFx.forceFields) armorModForceFields.push(ff);
+    }
+
     const rawProps = Array.isArray(s.properties) ? s.properties : [];
-    const props = itemHelmetOff
-      ? rawProps.filter(p => p !== "sealed" && p !== "void")
-      : rawProps;
+    const mergedProps = [...rawProps];
+    for (const p of (aFx.addProps || [])) {
+      if (p && !mergedProps.includes(p)) mergedProps.push(p);
+    }
+    let props = itemHelmetOff
+      ? mergedProps.filter(p => p !== "sealed" && p !== "void")
+      : mergedProps;
+    if (aFx.removeConductive) {
+      props = props.filter(p => p !== "conductive");
+    }
+    for (const p of props) {
+      if (!effectiveArmorProps.includes(p)) effectiveArmorProps.push(p);
+    }
+    const mergedRatings = { ...(s.propRatings || {}), ...(aFx.propRatings || {}) };
+    for (const [pk, pv] of Object.entries(mergedRatings)) {
+      if (pv === undefined || pv === null || pv === "") continue;
+      if (itemHelmetOff && (pk === "sealed" || pk === "void")) continue;
+      if (aFx.removeConductive && pk === "conductive") continue;
+      const cur = effectivePropRatings[pk];
+      const nv = Number(pv), cv = Number(cur);
+      effectivePropRatings[pk] = (cur !== undefined && Number.isFinite(nv) && Number.isFinite(cv))
+        ? Math.max(cv, nv)
+        : pv;
+    }
     const put = (acc) => {
       if (s.stacks) { for (const k of LOCS) acc[k] += ap[k]; }
       else          { for (const k of LOCS) acc[k] = Math.max(acc[k], ap[k]); }
@@ -1054,6 +1180,10 @@ export function prepareCharacterData(actor, system = actor.system) {
     if (ap2.kind === "super") for (const k of LOCS) {
       if (k === "head" && itemHelmetOff) continue;
       armorSuper[k] = Math.max(armorSuper[k], Number(ap2[SECOND_KEY[k]]) || 0);
+    }
+    if (aFx.superAP > 0) for (const k of LOCS) {
+      if (k === "head" && itemHelmetOff) continue;
+      if (ap[k] > 0) armorSuper[k] = Math.max(armorSuper[k], aFx.superAP);
     }
     if (ap2.kind === "rear") for (const k of LOCS) {
       if (k === "head" && itemHelmetOff) {
@@ -1094,6 +1224,19 @@ export function prepareCharacterData(actor, system = actor.system) {
     toughnessBonus: tb,
     armorOnly:      armorAP,
     vsType:         armorVsType,
+    vsSub:          armorVsSub,
+    vsSubWarpTorsoOnly: armorHasVsSubWarp ? armorVsSubWarpTorsoOnly : false,
+    apVsWarpWeapon: armorApVsWarpWeapon,
+    visorAP:        armorQualityMods.visorAP,
+    immuneMelta:    armorImmuneMelta,
+    immuneDeflagrate: armorImmuneDeflagrate,
+    immuneBlinding: armorImmuneBlinding,
+    critLegMod:     armorCritLegMod,
+    haywireReduce:  armorHaywireReduce,
+    modForceFields: armorModForceFields,
+    noDodge:        armorNoDodge,
+    armorProps:     effectiveArmorProps,
+    propRatings:    effectivePropRatings,
     noShield:       withNat(armorFromItems, false),
     noSoft:         withNat(armorNoSoft),
     noConductive:   withNat(armorNoCond),
@@ -1135,6 +1278,18 @@ export function prepareCharacterData(actor, system = actor.system) {
     if (item.type === "armor" && s.equipped && POWER_ARMOR_TYPES.has(s.armorType)) {
       continue;
     }
+    if (item.type === "armor" && s.equipped) {
+      const aFx = armorModFxByArmor.get(item) || getArmorModEffects(actor, item);
+      const pct = Number(aFx.weightPct) || 0;
+      totalWeight += pct ? Math.max(0, w * (1 + pct / 100)) : w;
+      continue;
+    }
+    if (item.type === "armorMod" && s.installedOn) {
+      const host = _findItem(actor?.items, items, s.installedOn);
+      if (host && (!host.type || host.type === "armor") && host.system?.equipped && POWER_ARMOR_TYPES.has(host.system?.armorType)) {
+        continue;
+      }
+    }
     if (["gear", "drug", "tool", "ammo"].includes(item.type)) {
       const rawQty = (s.quantity === undefined || s.quantity === null || s.quantity === "") ? 1 : Number(s.quantity);
       const qty = Number.isFinite(rawQty) ? Math.max(0, Math.floor(rawQty)) : 1;
@@ -1147,7 +1302,8 @@ export function prepareCharacterData(actor, system = actor.system) {
 
   const sb = chars.s?.bonus ?? 0;
   const feudalCarryBonus = feudalCarryBonusForActor(actor);
-  system.encumbrance.max = _calcMaxCarry(sb + feudalCarryBonus + tb);
+  system.armorCarrySBonus = armorCarrySBonus;
+  system.encumbrance.max = _calcMaxCarry(sb + feudalCarryBonus + armorCarrySBonus + tb);
 
   // ── Родной мир (производные метаданные) ───────────────────────────────
   const hwKey = actorHomeworldKey(actor);
@@ -1266,6 +1422,17 @@ export function prepareCharacterData(actor, system = actor.system) {
     run      = (isProne || stance === "rapidstrike" || navigatorMutations.has("bloatedBody")) ? 0 : spd * 6;
   }
 
+  if (armorNoMove) {
+    halfMove = 0;
+    move     = 0;
+    charge   = 0;
+    run      = 0;
+  } else if (armorNoRun) {
+    run      = 0;
+  }
+
+  system.armorNoRun  = armorNoRun;
+  system.armorNoMove = armorNoMove;
   system.movement.halfMove = halfMove;
   system.movement.move     = move;
   system.movement.charge   = charge;
@@ -1275,13 +1442,16 @@ export function prepareCharacterData(actor, system = actor.system) {
   } else if ("sprint" in system.movement) {
     delete system.movement.sprint;
   }
-  if (psyFlyerRating > 0) {
+  const effItemFlyer = Math.max(itemFlyerRating, armorModFlyer);
+  system.itemFlyerRating = effItemFlyer;
+  const effFlyer = Math.max(psyFlyerRating, effItemFlyer);
+  if (effFlyer > 0) {
     system.movement.flyer = {
-      spd: psyFlyerRating,
-      halfMove: psyFlyerRating,
-      move: psyFlyerRating * 2,
-      charge: psyFlyerRating * 3,
-      run: psyFlyerRating * 6
+      spd: effFlyer,
+      halfMove: effFlyer,
+      move: effFlyer * 2,
+      charge: effFlyer * 3,
+      run: effFlyer * 6
     };
   } else if (system.movement.flyer && typeof system.movement.flyer === "object") {
     delete system.movement.flyer;

@@ -3,6 +3,7 @@ import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
 import { talentTestMods, talentMentions, talentRerolls } from "../../constants/talent-mechanics.mjs";
 import { getCommandModifiers } from "../../combat/command.mjs";
+import { collectItemSkillBonuses } from "../../combat/armor-mods.mjs";
 import { rollTest, testNotes, testOpts } from "../../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { Dialog } from "./shared.mjs";
@@ -54,6 +55,37 @@ export function homeworldTestMods(actor, { skillKey = "", charKey = "" } = {}) {
   return out;
 }
 
+/** Модификаторы теста из активных модификаций брони (`effects.skillBonuses`) и снаряжения/инструментов (`system.bonuses`). */
+export function itemBonusTestMods(actor, { skillKey = "", spec = "", charKey = "" } = {}) {
+  const res = collectItemSkillBonuses(actor, { skill: skillKey, spec, charKey });
+  const out = [];
+  for (const m of res.flatMods) {
+    out.push({
+      talent: m.source,
+      label: m.label,
+      mod: m.value,
+      adv: false,
+      deg: 0,
+      degX2: false,
+      auto: true,
+      note: m.note || ""
+    });
+  }
+  for (const m of res.condMods) {
+    out.push({
+      talent: m.source,
+      label: m.label,
+      mod: m.value,
+      adv: false,
+      deg: 0,
+      degX2: false,
+      auto: false,
+      note: m.note || ""
+    });
+  }
+  return out;
+}
+
 // Английские имена навыков (как в тексте талантов) — для памяток «упоминает навык».
 const SKILL_EN = { acrobatics: "Acrobatics", athletics: "Athletics", awareness: "Awareness", charm: "Charm",
   command: "Command", commerce: "Commerce", deceive: "Deceive", dodge: "Dodge", inquiry: "Inquiry",
@@ -89,6 +121,7 @@ export class RollMixin {
       }
     } catch (e) { console.warn("warhammer-dbc | talentTestBlock command modifiers:", e); }
     mods.push(...homeworldTestMods(this.actor, ctx));
+    mods.push(...itemBonusTestMods(this.actor, ctx));
     const mentions = ctx.skillKey ? talentMentions(this.actor, { en: SKILL_EN[ctx.skillKey], ru: (SKILLS_DEF[ctx.skillKey] || GROUP_SKILLS_DEF[ctx.skillKey])?.label }) : [];
     const rerolls = talentRerolls(this.actor);
     if (!mods.length && !mentions.length && !rerolls.length) return "";
@@ -142,7 +175,7 @@ export class RollMixin {
             <label class="adv"><input type="radio" name="wt-mode" value="adv"/><span><i class="wh-gi gi-upgrade"></i>Преимущество</span></label>
             <label class="dis"><input type="radio" name="wt-mode" value="dis"/><span><i class="wh-gi gi-falling"></i>Помеха</span></label>
           </div></div>
-        ${this._talentTestBlock({ skillKey: ctx.skillKey || "", charKey: ctx.charKey || defaultChar })}
+        ${this._talentTestBlock({ skillKey: ctx.skillKey || "", spec: ctx.spec || "", charKey: ctx.charKey || defaultChar })}
       </div>`;
 
     const holder = document.createElement("div");
@@ -229,6 +262,7 @@ export class RollMixin {
         mods.unshift({ talent: "Командование", label: `Командование: ${cmd.bonusSource}`, mod: cmd.bonus, adv: false, deg: 0, degX2: false, auto: true });
       }
     } catch (e) { console.warn("warhammer-dbc | autoTalentSummary command modifiers:", e); }
+    mods.push(...itemBonusTestMods(this.actor, ctx));
     const tal = { mod: 0, adv: false, deg: 0, degX2: false, names: [] };
     for (const m of mods) {
       if (!m.auto) continue;
@@ -245,7 +279,9 @@ export class RollMixin {
   // ── Бросок навыка ─────────────────────────────────────────────────────────
 
   async _rollSkill(label, baseTotal, defaultChar, { fast = false } = {}) {
-    const ctx = { skillKey: skillKeyFromLabel(label), charKey: defaultChar };
+    const colonIdx = String(label || "").indexOf(":");
+    const spec = colonIdx >= 0 ? String(label).slice(colonIdx + 1).trim() : "";
+    const ctx = { skillKey: skillKeyFromLabel(label), spec, charKey: defaultChar };
     let result;
     if (fast) {
       const tal = this._autoTalentSummary(ctx);

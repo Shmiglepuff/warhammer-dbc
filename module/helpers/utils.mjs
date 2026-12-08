@@ -1,3 +1,6 @@
+import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
+import { esc } from "./html.mjs";
+
 export function _getAmmoSpent(weapon, rofMode) {
   const sys = weapon.system;
   switch (rofMode) {
@@ -11,43 +14,141 @@ export function _getAmmoSpent(weapon, rofMode) {
   }
 }
 
+function _fmtAmmoProp(p) {
+  if (!p) return "";
+  const key = typeof p === "string" ? p : p.key;
+  if (!key) return "";
+  const def = WEAPON_PROPERTIES[key];
+  const label = def?.label || key;
+  if (typeof p === "string") return label;
+  const r = p.rating;
+  const r2 = p.rating2;
+  const hasR = r !== undefined && r !== null && (
+    (def?.rating && !(def?.ratingDice && (!r || r === 0)))
+    || (r !== 0 && r !== "")
+  );
+  if (!hasR) return label;
+  const hasR2 = def?.rating2 && r2 !== undefined && r2 !== null && r2 !== 0 && r2 !== "";
+  return `${label} (${r}${hasR2 ? `/${r2}` : ""})`;
+}
+
+function _fmtCondFxSummary(c) {
+  const fx = [];
+  if (c.atk)     fx.push(`${c.atk > 0 ? "+" : ""}${c.atk}`);
+  if (c.dmg)     fx.push(`${c.dmg > 0 ? "+" : ""}${c.dmg} урона`);
+  if (c.pen)     fx.push(`${c.pen > 0 ? "+" : ""}${c.pen} Проб.`);
+  if (c.dmgDice) fx.push(`${c.dmgDice > 0 ? "+" : ""}${c.dmgDice}d10`);
+  for (const p of (c.wp || [])) {
+    const s = _fmtAmmoProp(p);
+    if (s) fx.push(s);
+  }
+  for (const k of (c.rm || [])) {
+    if (k) fx.push(`−${WEAPON_PROPERTIES[k]?.label || k}`);
+  }
+  return fx.join(", ");
+}
+
 export function _buildAmmoModString(sys) {
+  if (!sys) return "";
   const parts = [];
   if (sys.attackMod      && sys.attackMod      !== 0)
     parts.push(`Атака ${sys.attackMod >= 0 ? "+" : ""}${sys.attackMod}`);
   if (sys.damageMod      && sys.damageMod      !== 0)
     parts.push(`Урон ${sys.damageMod >= 0 ? "+" : ""}${sys.damageMod}`);
+  if (sys.damageDiceMod  && sys.damageDiceMod  !== 0)
+    parts.push(`${sys.damageDiceMod > 0 ? "+" : ""}${sys.damageDiceMod}d10`);
+  if (sys.dieSizeOverride && sys.dieSizeOverride > 0)
+    parts.push(`куб d${sys.dieSizeOverride}`);
+  if (sys.noDamage)
+    parts.push("без урона");
   if (sys.penetrationMod && sys.penetrationMod !== 0)
     parts.push(`Проб. ${sys.penetrationMod >= 0 ? "+" : ""}${sys.penetrationMod}`);
-  if (sys.damageTypeOverride)
-    parts.push(`→${sys.damageTypeOverride}`);
+  if (sys.damageTypeOverride || sys.damageSubtype) {
+    if (sys.damageTypeOverride && sys.damageSubtype)
+      parts.push(`→${sys.damageTypeOverride}(${sys.damageSubtype})`);
+    else if (sys.damageTypeOverride)
+      parts.push(`→${sys.damageTypeOverride}`);
+    else
+      parts.push(`Подвид (${sys.damageSubtype})`);
+  }
+  if (sys.reliabilityMod && sys.reliabilityMod !== 0)
+    parts.push(`Надёжн. ${sys.reliabilityMod >= 0 ? "+" : ""}${sys.reliabilityMod}`);
   if (sys.rangeMod       && sys.rangeMod       !== 0)
     parts.push(`Дальн. ${sys.rangeMod >= 0 ? "+" : ""}${sys.rangeMod}м`);
   if (sys.rangeMultiplier && sys.rangeMultiplier !== 1)
     parts.push(`Дальн. ×${sys.rangeMultiplier}`);
+  if (Array.isArray(sys.properties) && sys.properties.length) {
+    const propStrs = sys.properties.map(_fmtAmmoProp).filter(Boolean);
+    if (propStrs.length) parts.push(propStrs.join(", "));
+  }
+  if (Array.isArray(sys.removeProps) && sys.removeProps.length) {
+    const rmStrs = sys.removeProps.filter(Boolean).map(k => `−${WEAPON_PROPERTIES[k]?.label || k}`);
+    if (rmStrs.length) parts.push(rmStrs.join(", "));
+  }
+  if (Array.isArray(sys.condMods) && sys.condMods.length) {
+    const condStrs = sys.condMods
+      .filter(Boolean)
+      .map(c => {
+        const fx = _fmtCondFxSummary(c);
+        return fx ? `${c.label}: ${fx}` : (c.label || c.note || "");
+      })
+      .filter(Boolean);
+    if (condStrs.length) parts.push(`Усл.: ${condStrs.join("; ")}`);
+  }
   if (sys.special)
     parts.push(sys.special);
   return parts.join(", ");
 }
 
 export function _buildAmmoModDetails(sys) {
+  if (!sys) return "";
   const lines = [];
   if (sys.attackMod      && sys.attackMod      !== 0)
     lines.push(`📊 Атака: ${sys.attackMod >= 0 ? "+" : ""}${sys.attackMod}`);
   if (sys.damageMod      && sys.damageMod      !== 0)
     lines.push(`💥 Урон: ${sys.damageMod >= 0 ? "+" : ""}${sys.damageMod}`);
+  if (sys.damageDiceMod  && sys.damageDiceMod  !== 0)
+    lines.push(`🎲 Кубы урона: ${sys.damageDiceMod > 0 ? "+" : ""}${sys.damageDiceMod}d10`);
+  if (sys.dieSizeOverride && sys.dieSizeOverride > 0)
+    lines.push(`🎲 Гранность куба: d${Number(sys.dieSizeOverride)}`);
+  if (sys.noDamage)
+    lines.push("🚫 Без урона (только эффекты свойств)");
   if (sys.penetrationMod && sys.penetrationMod !== 0)
     lines.push(`🔩 Пробитие: ${sys.penetrationMod >= 0 ? "+" : ""}${sys.penetrationMod}`);
-  if (sys.damageTypeOverride)
-    lines.push(`🔄 Тип урона: → ${sys.damageTypeOverride}`);
+  if (sys.damageTypeOverride || sys.damageSubtype) {
+    if (sys.damageTypeOverride && sys.damageSubtype)
+      lines.push(`🔄 Тип урона: → ${esc(sys.damageTypeOverride)} (${esc(sys.damageSubtype)})`);
+    else if (sys.damageTypeOverride)
+      lines.push(`🔄 Тип урона: → ${esc(sys.damageTypeOverride)}`);
+    else
+      lines.push(`🔄 Подвид урона: ${esc(sys.damageSubtype)}`);
+  }
+  if (sys.reliabilityMod && sys.reliabilityMod !== 0)
+    lines.push(`🔧 Надёжность: ${sys.reliabilityMod >= 0 ? "+" : ""}${sys.reliabilityMod}`);
   if (sys.rangeMod       && sys.rangeMod       !== 0)
     lines.push(`📏 Дальность: ${sys.rangeMod >= 0 ? "+" : ""}${sys.rangeMod}м`);
   if (sys.rangeMultiplier && sys.rangeMultiplier !== 1)
     lines.push(`📏 Дальность ×${sys.rangeMultiplier}`);
+  if (Array.isArray(sys.properties) && sys.properties.length) {
+    const propStrs = sys.properties.map(_fmtAmmoProp).filter(Boolean);
+    if (propStrs.length) lines.push(`🏷️ Свойства оружия: ${propStrs.map(esc).join(", ")}`);
+  }
+  if (Array.isArray(sys.removeProps) && sys.removeProps.length) {
+    const rmStrs = sys.removeProps.filter(Boolean).map(k => WEAPON_PROPERTIES[k]?.label || k);
+    if (rmStrs.length) lines.push(`➖ Убирает свойства: ${rmStrs.map(esc).join(", ")}`);
+  }
+  if (Array.isArray(sys.condMods) && sys.condMods.length) {
+    for (const c of sys.condMods) {
+      if (!c) continue;
+      const fx = _fmtCondFxSummary(c);
+      const noteStr = c.note ? ` (${esc(c.note)})` : "";
+      lines.push(`⚡ Условно — ${esc(c.label || "")}${fx ? `: ${esc(fx)}` : ""}${noteStr}`);
+    }
+  }
   if (sys.special)
-    lines.push(`✨ Свойства: ${sys.special}`);
+    lines.push(`✨ Свойства: ${esc(sys.special)}`);
   if (sys.description)
-    lines.push(`<em>${sys.description}</em>`);
+    lines.push(`<em>${esc(sys.description)}</em>`);
   return lines.join("<br/>");
 }
 

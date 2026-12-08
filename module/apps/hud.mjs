@@ -15,7 +15,7 @@ import { _toggleShield } from "../combat/shield.mjs";
 import { equippedWeapons, handWeaponIds } from "../combat/hand-shield.mjs";
 export { handWeaponIds };
 import { MELEE_TECHNIQUES, GRIPS, parseGrips, MELEE_STANCES } from "../constants/combat.mjs";
-import { getModEffects } from "../combat/weapon-mods.mjs";
+import { getModEffects, effectiveClip, effectiveRoF } from "../combat/weapon-mods.mjs";
 import { qualityEffects } from "../constants/quality.mjs";
 import { techMeta } from "../constants/tech-header.mjs";
 import { discColor, TECH_COLOR, splitName } from "../constants/power-colors.mjs";
@@ -156,8 +156,10 @@ function hudData(actor) {
     if (!w) return { slot: slotKey, label, empty: true };
     const g = w.system ?? {};
     const melee = g.weaponClass === "melee";
-    const ammo = g.loadedAmmoId ? actor.items.get(g.loadedAmmoId) : null;
-    const rof = [g.rof_single ? "•" : null, g.rof_semi ? "≈" : null, g.rof_full ? "≡" : null]
+    const ammo = (!melee && g.loadedAmmoId) ? actor.items.get(g.loadedAmmoId) : null;
+    const modFx = getModEffects(actor, w);
+    const effRoF = effectiveRoF(w, modFx, ammo);
+    const rof = [effRoF.single ? "•" : null, effRoF.semi ? "≈" : null, effRoF.full ? "≡" : null]
       .filter(Boolean).join(" ");
 
     // Хват и профиль (стр. 39, 207-221) — выбираются кнопками в HUD, хранятся
@@ -185,12 +187,16 @@ function hudData(actor) {
     // Порог атаки (без ситуационных модов): хар-ка + бонус оружия + стойка/Качество + моды.
     const meleeLike = melee || g.weaponClass === "thrown";
     const ck = meleeLike ? "ws" : "bs";
-    const modFx = getModEffects(actor, w);
     const qAuto = qualityEffects(w).auto || {};
     const stanceBonus = meleeLike ? (MELEE_STANCES[sys.meleeStance || "standard"]?.wsBonus ?? 0) : 0;
     const threshold = (Number(sys.characteristics?.[ck]?.total) || 0) + (Number(g.attackBonus) || 0)
       + stanceBonus + (meleeLike ? (qAuto.testMod || 0) : 0) + (modFx.attackMod || 0);
-    const clipMax = Number(g.magazineMax) || 0;
+    const clipMax = effectiveClip(w, modFx, ammo);
+    const effPen = Math.max(0,
+      (Number(modFx.penSet) > 0 ? Number(modFx.penSet) : (Number(g.penetration) || 0))
+      + (modFx.penMod || 0)
+      + (ammo ? (Number(ammo.system?.penetrationMod) || 0) : 0)
+    );
     return {
       slot: slotKey, label, empty: false,
       id: w.id, name: w.name, nameRu: splitName(w.name).ru, img: w.img, isMelee: melee,
@@ -198,13 +204,13 @@ function hudData(actor) {
       magPct: clipMax ? clamp(Math.round((Number(g.magazineCur) || 0) / clipMax * 100), 0, 100) : 0,
       loaded: ammo?.name ?? "",
       clip: Number(g.magazineCur) || 0,
-      clipMax: Number(g.magazineMax) || 0,
-      empty2: !melee && (Number(g.magazineCur) || 0) <= 0 && (Number(g.magazineMax) || 0) > 0,
-      noMag: !Number(g.magazineMax),
+      clipMax,
+      empty2: !melee && (Number(g.magazineCur) || 0) <= 0 && clipMax > 0,
+      noMag: !clipMax,
       recharge: !!g.needsRecharge,
       rof,
       gripOpts, profOpts, hasOptions: gripOpts.length > 0 || profOpts.length > 0,
-      damage: g.damage || "", pen: Number(g.penetration) || 0
+      damage: g.damage || "", pen: effPen
     };
   };
   const hands = [

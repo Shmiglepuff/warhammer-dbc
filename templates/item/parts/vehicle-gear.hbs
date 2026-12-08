@@ -58,8 +58,10 @@
       <div class="ix-fx-sub">Движение, манёвр и защита от попаданий</div>
       <div class="ix-fx-nums">
         <label class="psy-mini-f"><span>SPD ±</span><input type="number" name="system.effects.spdMod" value="{{system.effects.spdMod}}"/></label>
+        <label class="psy-mini-f" data-tooltip="Снижение штрафа −SPD от повреждений"><span>Сниж. −SPD</span><input type="number" name="system.effects.spdDamageReduce" value="{{system.effects.spdDamageReduce}}" min="0"/></label>
         <label class="psy-mini-f"><span>Манёвр ±</span><input type="number" name="system.effects.manoeuvreMod" value="{{system.effects.manoeuvreMod}}"/></label>
         <label class="psy-mini-f"><span>Вираж ±</span><input type="number" name="system.effects.swerveMod" value="{{system.effects.swerveMod}}"/></label>
+        <label class="psy-mini-f"><span>Размер ±</span><input type="number" name="system.effects.sizeMod" value="{{system.effects.sizeMod}}"/></label>
         <label class="psy-mini-f"><span>Size (поп.) ±</span><input type="number" name="system.effects.sizeModHit" value="{{system.effects.sizeModHit}}"/></label>
         <label class="psy-mini-f"><span>Стрельба по цели</span><input type="number" name="system.effects.rangedHitPenalty" value="{{system.effects.rangedHitPenalty}}"/></label>
         <label class="psy-mini-f"><span>Ландшафт ±</span><input type="number" name="system.effects.terrainMod" value="{{system.effects.terrainMod}}"/></label>
@@ -70,19 +72,24 @@
     <div class="ix-fx-group">
       <div class="ix-fx-sub">Поля, живучесть и флаговые свойства</div>
       <div class="ix-fx-nums">
+        <label class="psy-mini-f"><span>Структура ±</span><input type="number" name="system.effects.structureMod" value="{{system.effects.structureMod}}"/></label>
+        <label class="psy-mini-f" data-tooltip="Аблативная защита от мин"><span>Аблат. от мин</span><input type="number" name="system.effects.mineAblative" value="{{system.effects.mineAblative}}" min="0"/></label>
         <label class="psy-mini-f"><span>Дефлектор 1–X</span><input type="number" name="system.effects.deflector" value="{{system.effects.deflector}}" min="0" max="100"/></label>
         <label class="psy-mini-f"><span>Доп. броня (d10 ≥)</span><input type="number" name="system.effects.extraArmourSave" value="{{system.effects.extraArmourSave}}" min="0" max="10"/></label>
         <label class="psy-mini-f"><span>Тушение +</span><input type="number" name="system.effects.fireResistBonus" value="{{system.effects.fireResistBonus}}"/></label>
         <label class="psy-mini-f"><span>Командование +</span><input type="number" name="system.effects.commandBonus" value="{{system.effects.commandBonus}}"/></label>
         <label class="psy-mini-f"><span>Ремонт +</span><input type="number" name="system.effects.repairBonus" value="{{system.effects.repairBonus}}"/></label>
         <label class="psy-mini-f"><span>Страх (X)</span><input type="number" name="system.effects.fearRating" value="{{system.effects.fearRating}}" min="0"/></label>
+        <label class="psy-mini-f" data-tooltip="Базовое значение характеристики автономного духа машины (напр. 30)"><span>Автоном. хар-ка</span><input type="number" name="system.effects.autonomousStat" value="{{system.effects.autonomousStat}}" min="0"/></label>
       </div>
       <div class="ix-fx-checks" style="margin-top:6px;">
         <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.holoField" {{#if system.effects.holoField}}checked{{/if}}/> Голополе (−20)</label>
+        <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.flickerfield" {{#if system.effects.flickerfield}}checked{{/if}}/> Мерцающее поле (Flickerfield)</label>
         <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.nightShield" {{#if system.effects.nightShield}}checked{{/if}}/> Ночной Щит</label>
         <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.warded" {{#if system.effects.warded}}checked{{/if}}/> Ограждённая (Warded)</label>
         <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.haywireImmune" {{#if system.effects.haywireImmune}}checked{{/if}}/> Иммунитет ЭМИ (Haywire)</label>
         <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.deflectorDaemonic" {{#if system.effects.deflectorDaemonic}}checked{{/if}}/> Колдовской дефлектор</label>
+        <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.dozerDeflect" {{#if system.effects.dozerDeflect}}checked{{/if}}/> Отвал (дефлект)</label>
         <label class="drug-fx-cb-label"><input type="checkbox" name="system.effects.ignoreWheelSpdDmg" {{#if system.effects.ignoreWheelSpdDmg}}checked{{/if}}/> Без −SPD колёс от урона</label>
       </div>
     </div>
@@ -99,8 +106,21 @@
         </label>
         <label class="psy-mini-f"><span>Pen Тарана</span><input type="number" name="system.effects.ramPen" value="{{system.effects.ramPen}}" min="0"/></label>
         <label class="psy-mini-f"><span>Доп. d10 Тарана</span><input type="number" name="system.effects.ramBonusDice" value="{{system.effects.ramBonusDice}}" min="0"/></label>
+        <label class="psy-mini-f"><span>Урон Тарана +</span><input type="number" name="system.effects.ramBonusFlat" value="{{system.effects.ramBonusFlat}}"/></label>
         <label class="drug-fx-cb-label" style="align-self:end;padding-bottom:4px;"><input type="checkbox" name="system.effects.ramNoDodgeBonus" {{#if system.effects.ramNoDodgeBonus}}checked{{/if}}/> Без +20 уклонения от Тарана</label>
       </div>
+    </div>
+
+    <div class="ix-fx-group">
+      <div class="ix-fx-sub">Даруемые черты техники (через запятую)</div>
+      <input type="text" class="vg-grant-traits psy-note-inp" value="{{vehicleGearGrantTraits}}" placeholder="напр. Warded, Flyer (10), Amphibious"/>
+      {{#if system.effects.grantTraits.length}}
+      <div class="weapon-props-list">
+        {{#each system.effects.grantTraits as |gt|}}
+        <span class="wprop-chip"><span class="wprop-name">{{gt}}</span><button type="button" class="wprop-remove vg-trait-remove" data-trait="{{gt}}" data-tooltip="Убрать черту">✕</button></span>
+        {{/each}}
+      </div>
+      {{/if}}
     </div>
   </div>
 </details>

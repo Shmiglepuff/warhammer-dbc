@@ -36,15 +36,46 @@ Object.assign(TALENT_MECH, {
 });
 
 // ── Окно теста ────────────────────────────────────────────────────────────
-const hasMod = (actor, re) => actor?.items?.some(i => {
-  if (!["armorMod", "gear"].includes(i.type) || !re.test(i.name)) return false;
-  if (i.type === "gear") return true;
+const POWER_SYS_ARMOR_TYPES = new Set(["power", "aspect"]);
+const _nlItems = (actor) => {
+  if (!actor?.items) return [];
+  if (Array.isArray(actor.items)) return actor.items;
+  if (Array.isArray(actor.items.contents)) return actor.items.contents;
+  return [...actor.items];
+};
+const _isActiveNlItem = (actor, i) => {
+  if (!i) return false;
+  if (i.type === "gear" || i.type === "tool") {
+    const s = i.system || {};
+    return s.worn !== false && s.equipped !== false && !(s.activatable && !s.active);
+  }
+  if (i.type !== "armorMod") return false;
   if (!i.system?.installedOn) return false;
+  if (i.system.activatable && !i.system.active) return false;
   const hostArmor = actor.items?.get?.(i.system.installedOn)
-    || [...(actor.items || [])].find(a => a.type === "armor" && (a.id === i.system.installedOn || a._id === i.system.installedOn));
-  if (hostArmor && isHelmetModSuppressed(hostArmor, i)) return false;
+    || _nlItems(actor).find(a => a.type === "armor" && (a.id === i.system.installedOn || a._id === i.system.installedOn));
+  if (!hostArmor || !hostArmor.system?.equipped) return false;
+  if (i.system.category === "powerSystem" && !POWER_SYS_ARMOR_TYPES.has(hostArmor.system?.armorType)) return false;
+  if (isHelmetModSuppressed(hostArmor, i)) return false;
   return true;
-});
+};
+const hasMod = (actor, re) => _nlItems(actor).some(i =>
+  ["armorMod", "gear"].includes(i.type) && re.test(String(i.name || "")) && _isActiveNlItem(actor, i)
+);
+const hasStructuredBonusFor = (actor, re, skillKey) => {
+  const want = String(skillKey || "").toLowerCase();
+  if (!want) return false;
+  return _nlItems(actor).some(i => {
+    if (!["armorMod", "gear", "tool"].includes(i.type) || !re.test(String(i.name || "")) || !_isActiveNlItem(actor, i)) return false;
+    const list = i.type === "armorMod" ? i.system?.effects?.skillBonuses : i.system?.bonuses;
+    if (!Array.isArray(list) || !list.length) return false;
+    return list.some(b => {
+      const sk = b?.skill ?? b?.skillKey ?? "";
+      if (Array.isArray(sk)) return sk.some(s => String(s || "").trim().toLowerCase() === want);
+      return String(sk || "").trim().toLowerCase() === want;
+    });
+  });
+};
 TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
   const out = [];
   const light = LIGHT[sceneState().light] || LIGHT.normal;
@@ -52,16 +83,27 @@ TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
   if (skillKey === "intimidate") {
     const tr = trophyStats(actor);
     if (tr.intimidate) out.push({ key: "nl#trophies", talent: "Трофеи", label: `Трофеи (${tr.worn}): гл. IV`, mod: tr.intimidate, auto: true });
-    if (hasMod(actor, /Шлем Ужаса|Шлем Тсагуальсы/i)) out.push({ key: "nl#helm", talent: "Шлем Ужаса", label: "Шлем Ужаса", mod: 10, auto: true });
-    if (actor.items?.some(i => i.type === "gear" && /Плащ из Кожи/i.test(i.name))) out.push({ key: "nl#cloak", talent: "Плащ из Кожи", label: "Плащ из Кожи", mod: 10, auto: true });
+    if (hasMod(actor, /Шлем Ужаса|Шлем Тсагуальсы/i) && !hasStructuredBonusFor(actor, /Шлем Ужаса|Шлем Тсагуальсы/i, "intimidate")) {
+      out.push({ key: "nl#helm", talent: "Шлем Ужаса", label: "Шлем Ужаса", mod: 10, auto: true });
+    }
+    if (_nlItems(actor).some(i => i.type === "gear" && /Плащ из Кожи/i.test(String(i.name || "")) && _isActiveNlItem(actor, i))
+        && !hasStructuredBonusFor(actor, /Плащ из Кожи/i, "intimidate")) {
+      out.push({ key: "nl#cloak", talent: "Плащ из Кожи", label: "Плащ из Кожи", mod: 10, auto: true });
+    }
     if (isServant(actor)) out.push({ key: "nl#marked-int", talent: "Отмеченный Ночью", label: "Отмеченный Ночью: против обычных смертных при открытой символике Легиона", mod: 10, auto: false });
     if (f.title)
       out.push({ key: "nl#title", talent: "Титул", label: `«${f.title}» — враг слышал о вас (Титул)`, mod: 0, note: "Раз за сцену: враг, слышавший о вас, проходит тест Страха +0." });
   }
-  if (skillKey === "interrogate" && actor.items?.some(i => /Пыточный Набор/i.test(i.name)))
+  if (skillKey === "interrogate"
+      && _nlItems(actor).some(i => /Пыточный Набор/i.test(String(i.name || "")) && (!["gear", "tool", "armorMod"].includes(i.type) || _isActiveNlItem(actor, i)))
+      && !hasStructuredBonusFor(actor, /Пыточный Набор/i, "interrogate")) {
     out.push({ key: "nl#torture", talent: "Пыточный Набор", label: "Пыточный Набор", mod: 20, auto: true });
-  if ((skillKey === "command" || skillKey === "intimidate") && actor.items?.some(i => /Обломок Короны Нокс/i.test(i.name)))
+  }
+  if ((skillKey === "command" || skillKey === "intimidate")
+      && _nlItems(actor).some(i => /Обломок Короны Нокс/i.test(String(i.name || "")) && (!["gear", "tool", "armorMod"].includes(i.type) || _isActiveNlItem(actor, i)))
+      && !hasStructuredBonusFor(actor, /Обломок Короны Нокс/i, skillKey)) {
     out.push({ key: "nl#crown", talent: "Обломок Короны Нокс", label: "Обломок Короны Нокс (с Повелителями Ночи)", mod: 10, auto: false });
+  }
   if ((skillKey === "charm" || skillKey === "command") && isCloaked(actor) && !f.baptized)
     out.push({ key: "nl#unbaptized", talent: "Приёмный Сын", label: "Не крещён кровью: с сынами Нострамо", mod: -10, auto: false });
   if (skillKey === "charm" && isServant(actor))
@@ -101,7 +143,7 @@ TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
       out.push({ key: "nl#necro-s5", talent: "Наследие Династий", label: "Наследие Мёртвых Династий (ст. V): некронтех (не складывается со Стадией 3)", mod: 20, auto: false });
   }
   if (skillKey === "stealth") {
-    if (hasMod(actor, /Силовая Броня Нострамо/i) && ["dim", "dark"].includes(light.key))
+    if (hasMod(actor, /Силовая Броня Нострамо/i) && ["dim", "dark"].includes(light.key) && !hasStructuredBonusFor(actor, /Силовая Броня Нострамо/i, "stealth"))
       out.push({ key: "nl#armor", talent: "Броня Нострамо", label: `Силовая Броня Нострамо: ${light.label}`, mod: 10, auto: true });
     const v = f.vision;
     if (v?.roll === 2) out.push({ key: "nl#v2", talent: "Видение", label: "Видение «Город без света»", mod: 10, auto: true });

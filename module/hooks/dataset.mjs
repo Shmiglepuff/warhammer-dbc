@@ -44,6 +44,7 @@ export function dmgFromDataset(ds) {
     blastHit:         ds.blast === "1",
     helpless:         ds.helpless === "1",
     critBonus:        parseInt(ds.critBonus || "0") || 0,
+    shieldRatingPenalty: parseInt(ds.shieldRatingPenalty || "0") || 0,
     stunOnly:         ds.stunOnly === "1",
     changeRating:     parseInt(ds.changeRating || "0") || 0,
     baneRating:       parseInt(ds.baneRating   || "0") || 0,

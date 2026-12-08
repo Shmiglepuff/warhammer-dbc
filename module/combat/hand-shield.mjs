@@ -18,6 +18,8 @@
  * неизвестна — считаем левую (щит обычно в неосновной руке).
  */
 
+import { getModEffects } from "./weapon-mods.mjs";
+
 // Ключи локаций брони системы.
 const LOC = {
   head: "head", body: "body",
@@ -90,18 +92,30 @@ export const isHandShield = (item) =>
   item?.type === "weapon" && ((Number(item.system?.shieldAP) || 0) > 0 || !!String(item.system?.shieldZones ?? "").trim());
 
 /**
+ * Эффективный AP ручного щита с учётом установленных модификаций (shieldApMod, shieldBlastDouble).
+ * При isBlast=true и shieldBlastDouble=true удваивает AP щита против шаблонов взрывов.
+ */
+export function shieldEffectiveAP(actor, item, { isBlast = false } = {}) {
+  if (!item) return 0;
+  const modFx = actor ? getModEffects(actor, item) : null;
+  let ap = Math.max(0, (Number(item.system?.shieldAP) || 0) + (Number(modFx?.shieldApMod) || 0));
+  if (ap > 0 && isBlast && modFx?.shieldBlastDouble) ap *= 2;
+  return ap;
+}
+
+/**
  * AP щитов по локациям для актора: берём ЭКИПИРОВАННЫЕ щиты (корбук стр. 40, 215).
  * Щит ДОБАВЛЯЕТ свой AP поверх брони; если щитов несколько — складываются до 2-х
  * лучших AP на каждую локацию. Зоны в скобках прикрыты при поднятом щите либо
- * в Защитной стойке.
+ * в Защитной стойке. Учитывает модификации щита (shieldApMod, shieldBlastDouble при isBlast=true).
  * @returns {Object} { head:0, body:0, ... }
  */
-export function shieldArmorByLocation(actor) {
+export function shieldArmorByLocation(actor, { isBlast = false } = {}) {
   const byLoc = { head: [], body: [], leftArm: [], rightArm: [], leftLeg: [], rightLeg: [] };
   const inDefStance = actor?.system?.meleeStance === "defensive";
-  for (const item of actor.items) {
+  for (const item of (actor?.items || [])) {
     if (!isHandShield(item) || !item.system.equipped) continue;
-    const ap = Number(item.system.shieldAP) || 0;
+    const ap = shieldEffectiveAP(actor, item, { isBlast });
     if (ap <= 0) continue;
     const hand   = item.getFlag?.("warhammer-dbc", "shieldHand") || "left";
     const raised = !!item.getFlag?.("warhammer-dbc", "shieldRaised") || inDefStance;
@@ -121,6 +135,20 @@ export function shieldArmorByLocation(actor) {
     acc[l] = (vals[0] || 0) + (vals[1] || 0);
   }
   return acc;
+}
+
+/** Дополнительный AP щитов по локациям против шаблонов взрывов (Взрывное Экранирование / shieldBlastDouble). */
+export function shieldBlastBonusByLocation(actor) {
+  const normal = shieldArmorByLocation(actor, { isBlast: false });
+  const blast  = shieldArmorByLocation(actor, { isBlast: true });
+  return {
+    head:     Math.max(0, blast.head     - normal.head),
+    body:     Math.max(0, blast.body     - normal.body),
+    leftArm:  Math.max(0, blast.leftArm  - normal.leftArm),
+    rightArm: Math.max(0, blast.rightArm - normal.rightArm),
+    leftLeg:  Math.max(0, blast.leftLeg  - normal.leftLeg),
+    rightLeg: Math.max(0, blast.rightLeg - normal.rightLeg)
+  };
 }
 
 /** Человекочитаемая сводка «что прикрывает» — для листа и подсказок. */

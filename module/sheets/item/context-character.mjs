@@ -7,7 +7,7 @@ import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS,
 import { implantMech }                           from "../../constants/implant-mechanics.mjs";
 import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/diseases.mjs";
 import { TECH_MIRACLE_TYPES }                    from "../../constants/tech.mjs";
-import { SKILLS_DEF }                            from "../../constants/skills.mjs";
+import { SKILLS_DEF, GROUP_SKILLS_DEF }          from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }            from "../../constants/characteristics.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES,
          buildDisciplineContext }                from "../../constants/disciplines.mjs";
@@ -187,11 +187,48 @@ export function applyCharacterContext(item, context) {
     context.drugDelivery    = DRUG_DELIVERY;
   }
 
-  // ── Снаряжение / Инструменты: качество + разгрузка ─────────────────────────
+  // ── Снаряжение / Инструменты: качество + разгрузка + автоматизация ─────────
   if (item.type === "gear" || item.type === "tool") {
     sys.availabilityStr = String(sys.availability ?? "0");
     if (!sys.quality) sys.quality = "common";
     if (!sys.qualityEffects) sys.qualityEffects = { poor: "", good: "", best: "" };
+    if (!Array.isArray(sys.bonuses)) sys.bonuses = [];
+    if (!sys.effects || typeof sys.effects !== "object") sys.effects = {};
+    if (!Array.isArray(sys.effects.charBonuses))      sys.effects.charBonuses = [];
+    if (!Array.isArray(sys.effects.charValueBonuses)) sys.effects.charValueBonuses = [];
+
+    context.charBonusOptions = Object.entries(CHARACTERISTICS)
+      .map(([k, m]) => ({ key: k, abbr: m.abbr, label: m.label }));
+    context.charBonusesActive = sys.effects.charBonuses.map(cb => ({
+      stat: cb.stat, value: cb.value ?? 0, abbr: CHARACTERISTICS[cb.stat]?.abbr ?? cb.stat
+    }));
+    context.charValueBonusesActive = sys.effects.charValueBonuses.map(cb => ({
+      stat: cb.stat, value: cb.value ?? 0, abbr: CHARACTERISTICS[cb.stat]?.abbr ?? cb.stat
+    }));
+    context.gearBonusesActive = sys.bonuses.map((b, idx) => ({
+      idx,
+      skill: b?.skill ?? b?.target ?? "",
+      value: Number(b?.value ?? b?.mod ?? 0) || 0,
+      cond:  b?.cond ?? b?.note ?? ""
+    }));
+    context.gearSkillOptions = [
+      ...Object.entries(SKILLS_DEF).map(([k, d]) => ({ key: k, label: `${d.label} (${k})` })),
+      ...Object.entries(GROUP_SKILLS_DEF).map(([k, d]) => ({ key: k, label: `${d.label} (${k})` })),
+      ...Object.entries(CHARACTERISTICS).map(([k, m]) => ({ key: k, label: `${m.abbr} — ${m.label} (${k})` })),
+      { key: "fear",    label: "Страх (fear)" },
+      { key: "pinning", label: "Подавление (pinning)" },
+      { key: "evade",   label: "Избегание (evade)" },
+      { key: "attack",  label: "Атаки (attack)" },
+      { key: "all",     label: "Все тесты (all)" }
+    ];
+    const e = sys.effects;
+    context.gearHasAutomation = Boolean(
+      sys.bonuses.length ||
+      e.woundsBonus || e.initMod || e.speedMod || e.fearRating || e.flyer ||
+      e.reactionsMod || e.apAll || e.apHead || e.apBody || e.apArms || e.apLegs ||
+      e.armourAll || e.naturalArmour || e.sizeMod || e.charBonusValue ||
+      e.charBonuses.length || e.charValueBonuses.length
+    );
 
     if (item.type === "gear") {
       if (!sys.gearCategory) sys.gearCategory = "misc";

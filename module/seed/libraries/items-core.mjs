@@ -3,7 +3,7 @@ import { registerSeeder, seedMode } from "../runner.mjs";
 import { GEAR_CATEGORIES, TOOL_CATEGORIES } from "../../constants/items.mjs";
 import {
   BOOK_FOLDER_NAMES, CATALOG_WATCH_FILES, GEAR_SYNC_KEYS, seedLog,
-  _diffSystemFields, _diffEffects, _withSlug, _folderChainNames,
+  _diffSystemFields, _diffEffects, _canonicalEffects, _withSlug, _folderChainNames,
   _normalizeWantPath, _matchesWantPath, _applyRenames,
   _ensureWeaponFolder, _unlockPack, _fillModLibrary, _batchCreate, _batchUpdate
 } from "./common.mjs";
@@ -179,7 +179,7 @@ export function registerCoreItemSeeders() {
             patch.folder = await ensurePathId(wantPath);
           }
           const wantSys = _withSlug(lib, lib.type || doc.type || "gear");
-          _diffSystemFields(doc.system, wantSys, GEAR_SYNC_KEYS, patch);
+          _diffSystemFields(doc.system, wantSys, GEAR_SYNC_KEYS, patch, lib.type || doc.type || "gear");
           if (Object.keys(patch).length > 1) updates.push(patch);
         }
         if (updates.length) {
@@ -286,7 +286,7 @@ export function registerCoreItemSeeders() {
             patch.folder = await ensurePathId(wantPath);
           }
           const wantSys = _withSlug(lib, lib.type || doc.type || "tool");
-          _diffSystemFields(doc.system, wantSys, GEAR_SYNC_KEYS, patch);
+          _diffSystemFields(doc.system, wantSys, GEAR_SYNC_KEYS, patch, lib.type || doc.type || "tool");
           if (Object.keys(patch).length > 1) updates.push(patch);
         }
         if (updates.length) {
@@ -349,8 +349,10 @@ export function registerCoreItemSeeders() {
 
           const wantSys = _withSlug(lib, lib.type || "trait");
           const upd = { _id: doc.id };
-          _diffSystemFields(doc.system, wantSys, BASE_TRAIT_SYNC_KEYS, upd);
-          if (_diffEffects(doc.system?.effects, wantSys.effects)) upd["system.effects"] = wantSys.effects;
+          _diffSystemFields(doc.system, wantSys, BASE_TRAIT_SYNC_KEYS, upd, "trait");
+          if (_diffEffects(doc.system?.effects, wantSys.effects, "trait")) {
+            upd["system.effects"] = _canonicalEffects("trait", wantSys.effects);
+          }
           if (Object.keys(upd).length > 1) updates.push(upd);
         }
         if (updates.length) {
@@ -498,8 +500,10 @@ export function registerCoreItemSeeders() {
           if (lib.folder && !_matchesWantPath(pack, doc, [lib.folder])) {
             upd.folder = byName[lib.folder] ?? await _ensureWeaponFolder(pack, [lib.folder], cache);
           }
-          _diffSystemFields(doc.system, lib.system, PAS_SYNC_KEYS, upd);
-          if (_diffEffects(doc.system?.effects, lib.system?.effects)) upd["system.effects"] = lib.system.effects;
+          _diffSystemFields(doc.system, lib.system, PAS_SYNC_KEYS, upd, "armorMod");
+          if (_diffEffects(doc.system?.effects, lib.system?.effects, "armorMod")) {
+            upd["system.effects"] = _canonicalEffects("armorMod", lib.system?.effects);
+          }
           if (Object.keys(upd).length > 1) updates.push(upd);
         }
         if (updates.length) {

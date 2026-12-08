@@ -92,12 +92,63 @@ function applyGrantedTraits(tf, grantTraits) {
     }
     if (/Night\s+Shield|Ночн.*Щит/i.test(gt)) tf.nightShield = true;
     if (/Wraithbone|Психокость/i.test(gt)) { tf.wraithbone = true; tf.haywireImmune = true; }
-    if (/Open\s+Topped|Открыт/i.test(gt)) tf.openTopped = true;
+    if (/Open\s+Topped|Открыт/i.test(gt)) {
+      tf.openTopped = true;
+      const m = gt.match(/\(([^)]+)\)/);
+      if (m && m[1]) tf.openToppedCover = m[1].trim();
+    }
     if (/Siege|Осадн/i.test(gt)) tf.siege = true;
     if (/Reinforced\s+Armou?r|Укрепл[её]нн.*Брон/i.test(gt)) tf.critHalved = true;
     if (/Fast|Быстр/i.test(gt)) tf.fullMoveSpdMult = Math.max(tf.fullMoveSpdMult, 3);
-    if (/Autonomous|Автономн/i.test(gt)) tf.autonomous = true;
-    if (/Fear|Страх/i.test(gt)) tf.fearRating = Math.max(tf.fearRating, 1);
+    if (/Autonomous|Автономн/i.test(gt)) {
+      tf.autonomous = true;
+      const m3 = gt.match(/(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/);
+      if (m3) {
+        tf.autonomousOperate   = Math.max(tf.autonomousOperate,   Number(m3[1]) || 0);
+        tf.autonomousBS        = Math.max(tf.autonomousBS,        Number(m3[2]) || 0);
+        tf.autonomousAwareness = Math.max(tf.autonomousAwareness, Number(m3[3]) || 0);
+      } else {
+        const m1 = gt.match(/\((\d+)\)/);
+        if (m1) {
+          const v = Number(m1[1]) || 0;
+          tf.autonomousOperate   = Math.max(tf.autonomousOperate,   v);
+          tf.autonomousBS        = Math.max(tf.autonomousBS,        v);
+          tf.autonomousAwareness = Math.max(tf.autonomousAwareness, v);
+        }
+      }
+    }
+    if (/Multi-?Legged|Многоног/i.test(gt)) {
+      const m = gt.match(/\((\d+)\)/);
+      const n = m ? (Number(m[1]) || 0) : 1;
+      if (n > 0) tf.spdDamageReduce = Math.max(tf.spdDamageReduce, n);
+    }
+    if (/Multiple\s+Arms|Множественн[а-яё]*\s+Рук/i.test(gt)) {
+      const m = gt.match(/\((\d+)\)/);
+      const n = m ? (Number(m[1]) || 0) : 2;
+      if (n > 0) tf.multipleArms = Math.max(tf.multipleArms, n);
+    }
+    if (/Orbital\s+Deployment|Орбитальн[а-яё]*\s+Высадк/i.test(gt)) {
+      tf.orbitalDeployment = true;
+    }
+    if (/Vector\s+Thrusters|Векторн[а-яё]*\s+Двигател/i.test(gt)) {
+      tf.vectorThrusters = true;
+    }
+    if (/Fear|Страх/i.test(gt)) {
+      const m = gt.match(/\((\d+)\)/);
+      tf.fearRating = Math.max(tf.fearRating, m ? (Number(m[1]) || 1) : 1);
+    }
+    if (/Flyer|Пол[её]т|Летун/i.test(gt)) {
+      const m = gt.match(/\((\d+)\)/);
+      if (m) tf.flyerRating = Math.max(tf.flyerRating, Number(m[1]) || 0);
+    }
+    if (/Void\s+Shields?|Пустотн[а-яё]*\s+Щит/i.test(gt)) {
+      const m = gt.match(/\((\d+)\)/);
+      tf.voidShieldsMax = Math.max(tf.voidShieldsMax, m ? (Number(m[1]) || 1) : 1);
+    }
+    if (/Deflector|Дефлектор/i.test(gt)) {
+      const m = gt.match(/\((\d+)\)/);
+      if (m) tf.deflector = Math.max(tf.deflector, Number(m[1]) || 0);
+    }
     if (/Eldar\s+Walker|Эльдарский\s+Шагоход/i.test(gt)) {
       tf.eldarWalker = true;
       tf.ignoreDifficultTerrain = true;
@@ -135,6 +186,7 @@ function applyEffectsBlock(tf, e, item = null) {
   if (e.extraSwerveReaction)    tf.extraSwerveReaction = true;
   if (e.eldarWalker)            { tf.eldarWalker = true; tf.ignoreDifficultTerrain = true; }
   if (e.ignoreWheelSpdDmg)      tf.ignoreWheelSpdDmg = true;
+  if (e.dozerDeflect)           tf.dozerBlade = true;
 
   if (e.holoField) {
     tf.holoField = true;
@@ -167,11 +219,12 @@ function applyEffectsBlock(tf, e, item = null) {
   }
 
   // Автономность (Operate / BS / Awareness).
-  if (e.autonomous) {
+  if (e.autonomous || Number(e.autonomousStat) > 0) {
+    const autoStat = Number(e.autonomousStat) || 0;
     tf.autonomous = true;
-    tf.autonomousOperate   = Math.max(tf.autonomousOperate,   r1 || Number(e.autonomousOperate)   || 0);
-    tf.autonomousBS        = Math.max(tf.autonomousBS,        r2 || Number(e.autonomousBS)        || 0);
-    tf.autonomousAwareness = Math.max(tf.autonomousAwareness, r3 || Number(e.autonomousAwareness) || 0);
+    tf.autonomousOperate   = Math.max(tf.autonomousOperate,   r1 || Number(e.autonomousOperate)   || autoStat);
+    tf.autonomousBS        = Math.max(tf.autonomousBS,        r2 || Number(e.autonomousBS)        || autoStat);
+    tf.autonomousAwareness = Math.max(tf.autonomousAwareness, r3 || Number(e.autonomousAwareness) || autoStat);
   }
 
   // Броня (дельты для system.derived.armour, без мутации редактируемого system.armour).
@@ -182,7 +235,7 @@ function applyEffectsBlock(tf, e, item = null) {
   tf.apVsDaemons    += Number(e.apVsDaemons)    || 0;
   tf.apVsLaserCover  = Math.max(tf.apVsLaserCover, Number(e.apVsLaserCover) || 0);
 
-  // Ходовая, манёвренность, ремонт, командование, пожар, ландшафт, криты.
+  // Ходовая, манёвренность, ремонт, командование, пожар, ландшафт, криты, габариты, структура.
   tf.manoeuvreMod    += Number(e.manoeuvreMod)    || 0;
   tf.spdMod          += Number(e.spdMod)          || 0;
   tf.swerveMod       += Number(e.swerveMod)       || 0;
@@ -191,6 +244,15 @@ function applyEffectsBlock(tf, e, item = null) {
   tf.terrainMod      += Number(e.terrainMod)      || 0;
   tf.trackCritMod    += Number(e.trackCritMod)    || 0;
   tf.fireResistBonus += Number(e.fireResistBonus) || 0;
+  tf.sizeMod         += Number(e.sizeMod)         || 0;
+  tf.structureMod    += Number(e.structureMod)    || 0;
+  tf.mineAblative    += Number(e.mineAblative)    || 0;
+  tf.wsMod           += Number(e.wsMod)           || 0;
+  tf.bsMod           += Number(e.bsMod)           || 0;
+  tf.unnaturalSMod   += Number(e.unnaturalSMod)   || 0;
+  if (e.spdDamageReduce !== undefined && e.spdDamageReduce !== null && Number(e.spdDamageReduce) !== 0) {
+    tf.spdDamageReduce += (r1 || Number(e.spdDamageReduce) || 0);
+  }
 
   if (Number(e.extraArmourSave) > 0) {
     const sv = Number(e.extraArmourSave);
@@ -217,6 +279,7 @@ function applyEffectsBlock(tf, e, item = null) {
   }
   if (rPen > tf.ramPen) tf.ramPen = rPen;
   tf.ramBonusDice += Number(e.ramBonusDice) || 0;
+  tf.ramBonusFlat += Number(e.ramBonusFlat) || 0;
   if (e.ramNoDodgeBonus) tf.ramNoDodgeBonus = true;
 
   applyGrantedTraits(tf, e.grantTraits);
@@ -247,7 +310,9 @@ export function prepareVehicleData(actor, system = actor.system) {
     apFront: 0, apSide: 0, apRear: 0, apAll: 0, apVsDaemons: 0, apVsLaserCover: 0,
     extraArmourSave: 0, fireResistBonus: 0, terrainMod: 0, trackCritMod: 0,
     ignoreWheelSpdDmg: false, fearRating: 0, flyerRating: 0,
-    ramDamageType: "", ramPen: 0, ramBonusDice: 0, ramNoDodgeBonus: false,
+    sizeMod: 0, structureMod: 0, mineAblative: 0, wsMod: 0, bsMod: 0, unnaturalSMod: 0,
+    multipleArms: 0, orbitalDeployment: false, vectorThrusters: false, openToppedCover: "",
+    ramDamageType: "", ramPen: 0, ramBonusDice: 0, ramBonusFlat: 0, ramNoDodgeBonus: false,
     dozerBlade: false, spikes: false, trackGuards: false, extraArmour: false, fireSuppressors: false
   };
 
@@ -333,8 +398,8 @@ export function prepareVehicleData(actor, system = actor.system) {
     if (/Flyer|Пол[её]т/i.test(nm)) {
       tf.flyerRating = Math.max(tf.flyerRating, Number(it.system?.rating) || Number(e.flyerRating) || 0);
     }
-    if (e.spdDamageReduce !== undefined || /Multi-Legged|Многоног/i.test(nm)) {
-      tf.spdDamageReduce += (Number(it.system?.rating) || Number(e.spdDamageReduce) || 0);
+    if (/Multi-Legged|Многоног/i.test(nm) && !(Number(e.spdDamageReduce) > 0)) {
+      tf.spdDamageReduce += (Number(it.system?.rating) || 0);
     }
   }
 
@@ -415,11 +480,12 @@ export function prepareVehicleData(actor, system = actor.system) {
   const fullMove = tf.smallMoveOnly ? effSpd : effSpd * fullMult;
 
   const strMod = Number(ch.strength) || 0;
-  const unS    = Number(ch.unnaturalS) || 0;
+  const unS    = (Number(ch.unnaturalS) || 0) + tf.unnaturalSMod;
   const sBonus = Math.floor(strMod / 10) + unS;
 
   const structVal = Number(system.structure?.value) || 0;
-  const structMax = Number(system.structure?.max) || 0;
+  const structMax = Math.max(0, (Number(system.structure?.max) || 0) + tf.structureMod);
+  const effSize   = (Number(system.size) || 0) + tf.sizeMod;
   const vsMax = Math.max(Number(system.voidShields?.max) || 0, tf.voidShieldsMax);
   const vsCount = vsMax > 0 ? Math.min(vsMax, Number(system.voidShields?.count ?? vsMax)) : 0;
 
@@ -475,14 +541,28 @@ export function prepareVehicleData(actor, system = actor.system) {
     tracksBroken,
     voidShieldsMax: vsMax,
     voidShieldsActive: vsCount,
-    swerveMod:    -(Number(system.size) || 0) * 10 + (type === "tracked" ? -10 : 0) + tf.swerveMod + damagePenalty,
+    swerveMod:    -effSize * 10 + (type === "tracked" ? -10 : 0) + tf.swerveMod + damagePenalty,
     swerveDisabled: tf.swerveDisabled || tf.noMove || tracksBroken,
+    sizeMod:      tf.sizeMod,
+    sizeTotal:    effSize,
+    structureMod: tf.structureMod,
+    structureMax: structMax,
     walker:       type === "walker",
     skimmer:      type === "skimmer",
     plane:        type === "plane",
     strengthBonus: sBonus,
     liftKg:       sBonus * 2,
     halfWrecked:  structMax > 0 && structVal <= 0,
+    commandBonus: tf.commandBonus,
+    mineAblative: tf.mineAblative,
+    wsMod:        tf.wsMod,
+    bsMod:        tf.bsMod,
+    unnaturalSMod: tf.unnaturalSMod,
+    multipleArms: tf.multipleArms,
+    orbitalDeployment: tf.orbitalDeployment,
+    vectorThrusters: tf.vectorThrusters,
+    openTopped:   tf.openTopped,
+    openToppedCover: tf.openToppedCover,
     deflector:    tf.deflector,
     deflectorDaemonic: tf.deflectorDaemonic,
     ignoreCrewCrits:   tf.ignoreCrewCrits,
@@ -514,6 +594,7 @@ export function prepareVehicleData(actor, system = actor.system) {
       damageType:   tf.ramDamageType,
       pen:          tf.ramPen,
       bonusDice:    tf.ramBonusDice,
+      bonusFlat:    tf.ramBonusFlat,
       noDodgeBonus: tf.ramNoDodgeBonus
     },
     effectiveOperate,

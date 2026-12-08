@@ -124,7 +124,7 @@ const DARK_SIGHT_ITEM_SLUGS = new Set([
 ]);
 
 const DARK_SIGHT_ITEM_PATTERN =
-  /Dark\s*Sight|Ночное\s*Зрение|Т[её]мное\s*Зрение|Occulobe|Оккулоб|Auto[\s-]*Senses|Авто[\s-]*чувств|Photo[\s-]*Visor|Фото[\s-]*визор|Preysense|Охотнич[ьи][ейя]?\s*Визор|Охотничье\s*Зрение/i;
+  /Dark\s*Sight|Ночное\s*Зрение|Т[её]мное\s*Зрение|Occulobe|Оккулоб|Auto[\s-]*Senses|Авто[\s-]*чувств|Photo[\s-]*Visor|Фото[\s-]*визор|Preysense|Охотнич[ьи][ейя]?\s*Визор|Охотничье\s*Зрение|Шлем\s*Тсагуальсы|Целеуказател[ья]\s*Фаэтон|Шлем\s*Диагностор|Tsagualsa|Phaeton\s*Targeter|Diagnostor\s*Helm/i;
 
 // ── WeakMap-снимки для строгой идемпотентности провайдера и шагов ───────────
 
@@ -478,6 +478,7 @@ function computeMovementScale(actor, system) {
 
 function applySpeedDeltaToMovement(actor, system, rawDelta) {
   if (!rawDelta || !system?.movement || typeof system.movement !== "object") return;
+  if (system.armorNoMove) return;
   const mv = system.movement;
   const baseSpd = resolveBaseSpeed(actor, mv);
   // Не сдвигаем обездвиженного актора (базовая скорость 0)
@@ -485,7 +486,7 @@ function applySpeedDeltaToMovement(actor, system, rawDelta) {
     const isProne = Boolean(system.conditions?.prone);
     const isRapidStrike = system.meleeStance === "rapidstrike";
     const chargeBlocked = isProne || isRapidStrike || (Number(mv.charge) || 0) === 0;
-    const runBlocked = isProne || isRapidStrike || (Number(mv.run) || 0) === 0;
+    const runBlocked = isProne || isRapidStrike || Boolean(system.armorNoRun) || (Number(mv.run) || 0) === 0;
 
     const scaledDelta = rawDelta * computeMovementScale(actor, system);
     const nextSpd = Math.max(0.5, Math.round((baseSpd + scaledDelta) * 100) / 100);
@@ -514,7 +515,8 @@ function propagateSecondaryCharPools(actor, system, { deltaSb = 0, deltaTb = 0, 
     && system.encumbrance.max !== undefined) {
     const sb = chars.s ? getCharState(chars.s).bonus : 0;
     const tb = chars.t ? getCharState(chars.t).bonus : 0;
-    system.encumbrance.max = _calcMaxCarry(sb + tb);
+    const armorCarry = Number(system.armorCarrySBonus) || 0;
+    system.encumbrance.max = _calcMaxCarry(sb + armorCarry + tb);
   }
   if (deltaWb && system.deadMight && typeof system.deadMight === "object"
     && system.deadMight.max !== undefined) {
@@ -963,6 +965,8 @@ export function buildActorAbilityIndex(actor) {
     hasDarkSight: false,
     regeneration: 0,
     flyer: 0,
+    armorNoRun: false,
+    armorNoMove: false,
     brutalCharge: 0,
     hasUndying: false,
     hasStuffOfNightmares: false,
@@ -992,6 +996,8 @@ export function buildActorAbilityIndex(actor) {
     }
   }
 
+  let itemFlyerMax = 0;
+
   // Второй проход: индексируем таланты, черты, импланты, оружие и источники Dark Sight.
   for (const item of items) {
     if (!item || typeof item !== "object") continue;
@@ -1014,12 +1020,19 @@ export function buildActorAbilityIndex(actor) {
         if (itemMatchesDarkSight(item)) index.hasDarkSight = true;
       }
     } else if (type === "armorMod") {
-      if (isArmorModActive(item, equippedArmorById) && itemMatchesDarkSight(item)) {
-        index.hasDarkSight = true;
+      if (isArmorModActive(item, equippedArmorById)) {
+        if (itemMatchesDarkSight(item)) index.hasDarkSight = true;
+        const me = item.system?.effects || {};
+        const mf = Number(me.flyer) || 0;
+        if (mf > itemFlyerMax) itemFlyerMax = mf;
+        if (me.noRun)  index.armorNoRun = true;
+        if (me.noMove) index.armorNoMove = true;
       }
-    } else if (type === "gear") {
-      if (isGearActive(item) && itemMatchesDarkSight(item)) {
-        index.hasDarkSight = true;
+    } else if (type === "gear" || type === "tool") {
+      if (isGearActive(item)) {
+        if (itemMatchesDarkSight(item)) index.hasDarkSight = true;
+        const gf = Number(item.system?.effects?.flyer) || 0;
+        if (gf > itemFlyerMax) itemFlyerMax = gf;
       }
     } else if (type === "weapon") {
       const slugs = normalizeItemSlugs(item);
@@ -1042,7 +1055,7 @@ export function buildActorAbilityIndex(actor) {
   index.regeneration = maxRegen;
 
   // Flyer (X)
-  let maxFlyer = 0;
+  let maxFlyer = itemFlyerMax;
   for (const item of (traits.get("flyer") || [])) {
     const rating = Math.max(0, extractTraitRating(item, 0));
     if (rating > maxFlyer) maxFlyer = rating;
@@ -1423,8 +1436,8 @@ function applyActiveEffectsCore(actor, system, index = null) {
 
     const isProne = Boolean(system.conditions?.prone);
     const isRapidStrike = system.meleeStance === "rapidstrike";
-    const chargeBlocked = isProne || isRapidStrike || (oldSpd > 0 && (Number(mv.charge) || 0) === 0);
-    const runBlocked = isProne || isRapidStrike || (oldSpd > 0 && (Number(mv.run) || 0) === 0);
+    const chargeBlocked = isProne || isRapidStrike || Boolean(system.armorNoMove) || (oldSpd > 0 && (Number(mv.charge) || 0) === 0);
+    const runBlocked = isProne || isRapidStrike || Boolean(system.armorNoMove || system.armorNoRun) || (oldSpd > 0 && (Number(mv.run) || 0) === 0);
 
     let spd = oldSpd;
     let explicitZero = false;
@@ -1444,11 +1457,19 @@ function applyActiveEffectsCore(actor, system, index = null) {
       spd = Math.round(spd * 100) / 100;
     }
 
-    mv.spd = spd;
-    mv.halfMove = spd;
-    mv.move = Math.round(spd * 2 * 100) / 100;
-    mv.charge = chargeBlocked ? 0 : Math.round(spd * 3 * 100) / 100;
-    mv.run = runBlocked ? 0 : Math.round(spd * 6 * 100) / 100;
+    if (system.armorNoMove) {
+      mv.spd = 0;
+      mv.halfMove = 0;
+      mv.move = 0;
+      mv.charge = 0;
+      mv.run = 0;
+    } else {
+      mv.spd = spd;
+      mv.halfMove = spd;
+      mv.move = Math.round(spd * 2 * 100) / 100;
+      mv.charge = chargeBlocked ? 0 : Math.round(spd * 3 * 100) / 100;
+      mv.run = runBlocked ? 0 : Math.round(spd * 6 * 100) / 100;
+    }
   }
 
   // ── 2e. Аблативные раны от ActiveEffect (с учётом уже потраченного aeAblativeUsed) ──
@@ -1754,10 +1775,21 @@ export function applyMovementAndAblativeDerived(actor, system = actor?.system, i
   system.movement ??= { halfMove: 0, move: 0, charge: 0, run: 0 };
   system.wda ??= {};
 
-  // Flyer (X): максимум из черт, поддерживаемых психосил и ActiveEffect wda.flyer
+  // Ограничения передвижения от модификаций брони (noMove / noRun)
+  if (idx.armorNoMove || system.armorNoMove) {
+    system.movement.halfMove = 0;
+    system.movement.move = 0;
+    system.movement.charge = 0;
+    system.movement.run = 0;
+  } else if (idx.armorNoRun || system.armorNoRun) {
+    system.movement.run = 0;
+  }
+
+  // Flyer (X): максимум из черт, модификаций/снаряжения, поддерживаемых психосил и ActiveEffect wda.flyer
   const effFlyer = Math.max(
     idx.flyer || 0,
     Number(system.psyFlyerRating) || 0,
+    Number(system.itemFlyerRating) || 0,
     Number(system.wda?.aeFlyer) || 0
   );
   if (effFlyer > 0) {

@@ -3,7 +3,7 @@ import { talentAttackContext } from "../../constants/talent-mechanics.mjs";
 import { _executeAttackRoll } from "../../combat/attack.mjs";
 import { applyFeralOldWays, deathWorldNoSurprise, fortressRangedHatredMods } from "../../combat/attack/profile.mjs";
 export { deathWorldNoSurprise, fortressRangedHatredMods };
-import { effectiveRange, getModEffects, mergeWeaponPropEntries } from "../../combat/weapon-mods.mjs";
+import { effectiveClip, effectiveRange, effectiveRoF, getModEffects, mergeWeaponPropEntries } from "../../combat/weapon-mods.mjs";
 import { aggregateAuto, resolveWeaponPropsList } from "../../combat/weapon-properties.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { GRIPS, MELEE_STANCES, MELEE_TECHNIQUES, checkMeleeTechnique, gripEffects, parseGrips } from "../../constants/combat.mjs";
@@ -26,16 +26,17 @@ import { esc } from "../../helpers/html.mjs";
  *  • Eldar Accurate: Полу-прицеливание → Полное (+20), Полное → удвоение (+40).
  *  • Обычное Accurate: на одиночном выстреле (single) бонус Прицеливания ×2.
  */
-export function computeAimBonus(aimingMode, wp = {}, rofMode = "single", { blocked = false } = {}) {
+export function computeAimBonus(aimingMode, wp = {}, rofMode = "single", { blocked = false, extraAimMod = 0 } = {}) {
   if (blocked || wp?.noAim || !aimingMode || aimingMode === "none") return 0;
+  const extra = Number(extraAimMod) || 0;
   if (wp?.eldarAccurate) {
-    if (aimingMode === "half") return 20;
-    if (aimingMode === "full") return 40;
+    if (aimingMode === "half") return 20 + extra;
+    if (aimingMode === "full") return 40 + extra;
     return 0;
   }
   const base = aimingMode === "half" ? 10 : aimingMode === "full" ? 20 : 0;
   const accX2 = (wp?.accurate && rofMode === "single") ? 2 : 1;
-  return base * accX2;
+  return base * accX2 + extra;
 }
 
 export class AttackMixin {
@@ -72,20 +73,14 @@ export class AttackMixin {
     ].filter(Boolean).join("<br>");
 
     // ── Особые свойства оружия (+ модификации + боеприпас) ───────────────────
-    const modFx       = getModEffects(this.actor, item);
-    const _entries    = mergeWeaponPropEntries(item, modFx);
-    // Свойства заряженного боеприпаса (стр. 203) — чтобы порог и памятки в
-    // диалоге совпадали с тем, что реально применит бросок.
-    {
-      const _ammo = sys.loadedAmmoId ? this.actor.items.get(sys.loadedAmmoId) : null;
-      for (const p of (_ammo?.system?.properties || [])) {
-        const key = typeof p === "string" ? p : p.key;
-        if (!key || _entries.some(x => x.key === key)) continue;
-        _entries.push({ key,
-          rating:  typeof p === "string" ? 0 : (p.rating  || 0),
-          rating2: typeof p === "string" ? 0 : (p.rating2 || 0) });
-      }
-    }
+    const modFx      = getModEffects(this.actor, item);
+    const loadedAmmo = (!isMelee && sys.loadedAmmoId) ? this.actor.items.get(sys.loadedAmmoId) : null;
+    const ammoSys    = loadedAmmo?.system;
+    const propSource = (atkProfile && Array.isArray(atkProfile.weaponProps) && atkProfile.weaponProps.length)
+      ? { system: { weaponProps: atkProfile.weaponProps } }
+      : item;
+    // Свойства модификаций (вкл. propDeltas) и заряженного боеприпаса (removeProps/properties/propDeltas, стр. 203)
+    const _entries   = mergeWeaponPropEntries(propSource, modFx, loadedAmmo);
     applyFeralOldWays(_entries, this.actor);
     const wProps      = resolveWeaponPropsList(_entries);
     const wp           = aggregateAuto(wProps);
@@ -102,11 +97,10 @@ export class AttackMixin {
     const stanceDef   = MELEE_STANCES[stance];
     const stanceBonus = isMelee ? (stanceDef?.wsBonus ?? 0) : 0;
 
+    const ammoAtkMod    = ammoSys?.attackMod ?? 0;
+    const extraAimMod   = (modFx.aimMod || 0) + (!isMelee ? (Number(ammoSys?.aimMod) || 0) : 0);
     const currentAiming = this.actor.system.aiming || "none";
-    const aimingBonus   = computeAimBonus(currentAiming, wp, isMelee ? "melee" : "single");
-    const loadedAmmo = sys.loadedAmmoId ? this.actor.items.get(sys.loadedAmmoId) : null;
-    const ammoSys    = loadedAmmo?.system;
-    const ammoAtkMod = ammoSys?.attackMod ?? 0;
+    const aimingBonus   = computeAimBonus(currentAiming, wp, isMelee ? "melee" : "single", { extraAimMod });
 
     // Состояние первой выбранной цели — нужно для штрафов сочленений, техники и защитных полей.
     const tgtActor       = [...(game.user?.targets ?? [])][0]?.actor ?? null;
@@ -114,7 +108,7 @@ export class AttackMixin {
     const tgtDeathWorld  = deathWorldNoSurprise(tgtActor);
     const tgtJointAimMod = tgtActor?.system?.armorQualityMods?.jointAimMod ?? 0;
     const isLaserAttack  = !isMelee && (
-      String(atkProfile?.damageSubtype || sys.damageSubtype || "").toLowerCase() === "ls"
+      String((!isMelee && ammoSys?.damageSubtype) || modFx.damageSubtype || atkProfile?.damageSubtype || sys.damageSubtype || "").toLowerCase() === "ls"
       || sys.weaponType === "las"
     );
     const vehDef = tgtIsVehicle
@@ -129,10 +123,9 @@ export class AttackMixin {
     // Штраф усталости (мод препаратов уже учтён в char.total)
     const hasFatigue = (this.actor.system.fatigue?.value ?? 0) >= 1;
 
-    // Эффективные параметры магазина и RoF с учётом модификаций оружия
-    const effMagMax  = Math.max(0, Math.round((sys.magazineMax || 0) * (modFx.clipMult || 1)) + (modFx.clipMod || 0));
-    const effRofSemi = Math.max(0, (sys.rof_semi || 0) + (modFx.rofSemiMod || 0));
-    const effRofFull = Math.max(0, (sys.rof_full || 0) + (modFx.rofFullMod || 0));
+    // Эффективные параметры магазина и RoF с учётом модификаций оружия и боеприпаса
+    const effMagMax = effectiveClip(item, modFx, isMelee ? null : loadedAmmo);
+    const { single: effRofSingle, semi: effRofSemi, full: effRofFull } = effectiveRoF(item, modFx, isMelee ? null : loadedAmmo);
 
     const rofModes = [];
     if (isMelee) {
@@ -161,17 +154,21 @@ export class AttackMixin {
         rofModes.push({ value: "charge", label: "Рукопашная: Натиск (WS +20)", bonus: 20, char: "ws" });
       }
     } else {
-      if (sys.rof_single > 0)
-        rofModes.push({ value: "single", label: "Одиночный выстрел (+10)", bonus: 10 });
+      const fmtRofBon = (n) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : "±0");
+      const singleBon = 10  + (modFx.singleShotMod || 0);
+      const semiBon   = 0   + (modFx.semiMod || 0) + (Number(ammoSys?.semiMod) || 0);
+      const fullBon   = -10 + (modFx.fullMod || 0) + (Number(ammoSys?.fullMod) || 0);
+      if (effRofSingle > 0)
+        rofModes.push({ value: "single", label: `Одиночный выстрел (${fmtRofBon(singleBon)})`, bonus: singleBon });
       if (effRofSemi > 0)
-        rofModes.push({ value: "semi",   label: `Короткая очередь (±0, ${effRofSemi} выстр.)`,  bonus: 0   });
+        rofModes.push({ value: "semi",   label: `Короткая очередь (${fmtRofBon(semiBon)}, ${effRofSemi} выстр.)`,  bonus: semiBon });
       if (effRofFull > 0)
-        rofModes.push({ value: "full",   label: `Длинная очередь (−10, ${effRofFull} выстр.)`,  bonus: -10 });
+        rofModes.push({ value: "full",   label: `Длинная очередь (${fmtRofBon(fullBon)}, ${effRofFull} выстр.)`,   bonus: fullBon });
       // Широкая очередь (стр. 35): RoF −2, расход прежний, Уклонение от неё −20.
       if (effRofSemi >= 3)
-        rofModes.push({ value: "wideSemi", label: `Широкая короткая (±0, до ${effRofSemi - 2} поп., Укл. −20)`, bonus: 0 });
+        rofModes.push({ value: "wideSemi", label: `Широкая короткая (${fmtRofBon(semiBon)}, до ${effRofSemi - 2} поп., Укл. −20)`, bonus: semiBon });
       if (effRofFull >= 3)
-        rofModes.push({ value: "wideFull", label: `Широкая длинная (−10, до ${effRofFull - 2} поп., Укл. −20)`, bonus: -10 });
+        rofModes.push({ value: "wideFull", label: `Широкая длинная (${fmtRofBon(fullBon)}, до ${effRofFull - 2} поп., Укл. −20)`, bonus: fullBon });
       if (effRofSemi > 0 || effRofFull > 0)
         rofModes.push({ value: "suppression", label: "Стрельба на подавление (−20)", bonus: -20 });
     }
@@ -203,8 +200,16 @@ export class AttackMixin {
       // Приём «Оглушить» без Takedown: обязательно в голову, штраф −20 уже в techBonus
       aimTargets = [{ value: "head", label: "Голова (в приёме)", penalty: 0 }];
     }
-    // Sure Strike / Precise Blow / Deadeye Shot / Sharpshooter: −10 к штрафу каждый.
-    if (tCtx.aimReduce && !techniqueOpts.forceHead) for (const t of aimTargets) if (t.value) t.penalty = Math.min(0, t.penalty + tCtx.aimReduce);
+    // Sure Strike / Precise Blow / Deadeye Shot / Sharpshooter + modFx.calledShotMod (напр. Прицел Окулюс).
+    const totalAimReduce = (tCtx.aimReduce || 0) + (modFx.calledShotMod || 0);
+    if (totalAimReduce && !techniqueOpts.forceHead) {
+      for (const t of aimTargets) {
+        if (!t.value) continue;
+        t.penalty = totalAimReduce > 0
+          ? Math.min(0, t.penalty + totalAimReduce)
+          : (t.penalty + totalAimReduce);
+      }
+    }
     const aimHtml = aimTargets.map(t => {
       const pen = (t.precise && csMod) ? Math.min(0, t.penalty + csMod) : t.penalty;
       // Подпись всегда из фактического штрафа (таланты/Precise меняют его).
@@ -223,7 +228,7 @@ export class AttackMixin {
         <div class="atk-ammo-block">
           <span class="atk-ammo-label">${rollIcon("spark","#8fd0ff")}Боеприпасы:</span>
           <span class="atk-ammo-name">${loadedAmmo ? esc(loadedAmmo.name) : "стандартные"}</span>
-          ${ammoMods ? `<span class="atk-ammo-mods">(${ammoMods})</span>` : ""}
+          ${ammoMods ? `<span class="atk-ammo-mods">(${esc(ammoMods)})</span>` : ""}
           <span class="atk-ammo-mag ${magCls}">Магазин: <b>${magCur}/${magMax}</b></span>
         </div>`;
     }
@@ -337,28 +342,57 @@ export class AttackMixin {
       ? `<span class="atk-ammo-badge">${rollIcon("spark","#8fd0ff")}Боеприпасы: ${ammoAtkMod >= 0 ? "+" : ""}${ammoAtkMod}</span>`
       : "";
 
-    // ── Условные модификаторы боеприпаса (стр. 203) ──────────────────────────
-    // «+10 против целей с душами», «+30 против псайкеров и демонов» и т.п.
-    // Безусловно применять нельзя (зависит от цели), поэтому даём галочки —
-    // и НЕ прячем в свёрнутый блок: их легко упустить, а они крупные.
-    const ammoConds = (!isMelee && Array.isArray(ammoSys?.condMods)) ? ammoSys.condMods : [];
-    const ammoCondHtml = ammoConds.length ? `
+    // ── Условные модификаторы модификаций оружия и боеприпаса (стр. 203) ────
+    // Объединяем modFx.condMods и ammo.condMods; каждая запись поддерживает
+    // { label, atk, dmg, pen, dmgDice, wp: [str | {key, rating, rating2}], rm: [key], note }.
+    const modConds  = Array.isArray(modFx?.condMods) ? modFx.condMods : [];
+    const ammoConds = (!isMelee && Array.isArray(ammoSys?.condMods))
+      ? ammoSys.condMods.map(c => ({ ...c, source: loadedAmmo?.name || "Боеприпас" }))
+      : [];
+    const condModList = [...modConds, ...ammoConds];
+    const fmtCondProp = (p) => {
+      const key = typeof p === "string" ? p : p?.key;
+      if (!key) return "";
+      const def = WEAPON_PROPERTIES[key];
+      const lbl = def?.label || key;
+      if (typeof p === "string") return lbl;
+      const r = p.rating;
+      const r2 = p.rating2;
+      const hasR = r !== undefined && r !== null && (def?.rating && !(def?.ratingDice && (!r || r === 0)) || (r !== 0 && r !== ""));
+      if (!hasR) return lbl;
+      const hasR2 = def?.rating2 && r2 !== undefined && r2 !== null && r2 !== 0 && r2 !== "";
+      return `${lbl} (${r}${hasR2 ? "/" + r2 : ""})`;
+    };
+    const condHeading = (modConds.length && ammoConds.length)
+      ? `Модификации и боеприпас: ${esc(loadedAmmo?.name || "")}`
+      : (ammoConds.length ? `Боеприпас: ${esc(loadedAmmo?.name || "")}` : "Модификации оружия");
+    const showCondSrc = modConds.length > 0 && (ammoConds.length > 0 || new Set(modConds.map(c => c.source).filter(Boolean)).size > 1);
+    const ammoCondHtml = condModList.length ? `
         <div class="av-ammo-cond">
-          <div class="av-sec-lbl">${rollIcon("spark","#8fd0ff")}Боеприпас: ${esc(loadedAmmo?.name || "")}</div>
-          ${ammoConds.map((c, i) => {
+          <div class="av-sec-lbl">${rollIcon("spark","#8fd0ff")}${condHeading}</div>
+          ${condModList.map((c, i) => {
             const parts = [];
             if (c.atk) parts.push(`${c.atk > 0 ? "+" : ""}${c.atk}`);
             if (c.dmg) parts.push(`${c.dmg > 0 ? "+" : ""}${c.dmg} урона`);
-            for (const k of (c.wp || [])) parts.push(WEAPON_PROPERTIES[k]?.label || k);
-            const val = parts.length ? `<span class="avc-val">${parts.join(", ")}</span>` : "";
+            if (c.pen) parts.push(`${c.pen > 0 ? "+" : ""}${c.pen} Проб.`);
+            if (c.dmgDice) parts.push(`${c.dmgDice > 0 ? "+" : ""}${c.dmgDice}d10`);
+            for (const p of (c.wp || [])) {
+              const s = fmtCondProp(p);
+              if (s) parts.push(s);
+            }
+            for (const k of (c.rm || [])) {
+              if (k) parts.push(`−${WEAPON_PROPERTIES[k]?.label || k}`);
+            }
+            const val = parts.length ? `<span class="avc-val">${parts.map(esc).join(", ")}</span>` : "";
             const note = c.note ? `<span class="avc-note">${esc(c.note)}</span>` : "";
-            // Пункты без числовых эффектов — просто памятка, без галочки.
-            const isNote = !c.atk && !c.dmg && !(c.wp || []).length;
+            const srcPrefix = (showCondSrc && c.source) ? `<small>[${esc(c.source)}]</small> ` : "";
+            // Пункты без числовых/свойственных эффектов — просто памятка, без галочки.
+            const isNote = !c.atk && !c.dmg && !c.pen && !c.dmgDice && !(c.wp || []).length && !(c.rm || []).length;
             return isNote
-              ? `<div class="avc-row avc-row-note">${esc(c.label)} ${note}</div>`
+              ? `<div class="avc-row avc-row-note">${srcPrefix}${esc(c.label)} ${note}</div>`
               : `<label class="avc-row"><input type="checkbox" class="atk-ammo-cond"
                    data-idx="${i}" data-atk="${c.atk || 0}"/>
-                   <span class="avc-lbl">${esc(c.label)}</span> ${val} ${note}</label>`;
+                   <span class="avc-lbl">${srcPrefix}${esc(c.label)}</span> ${val} ${note}</label>`;
           }).join("")}
         </div>` : "";
     // Блок «Таланты»: галочки к попаданию (с привязкой к режиму атаки) и
@@ -382,7 +416,13 @@ export class AttackMixin {
     // Талантные приёмы ближнего боя (Swift / Lightning Attack): если окно открыто
     // обычной атакой без заранее выбранного приёма, показываем доступные приёмы
     // прямо на виду с проверкой Баланса оружия и ограничением базы атаки.
-    const techOptsBal = { balanceMod: modFx.balanceMod || 0, gripKey };
+    const hasBalSet = modFx.balanceSet !== "" && modFx.balanceSet !== null && modFx.balanceSet !== undefined && Number.isFinite(Number(modFx.balanceSet));
+    const techOptsBal = {
+      balanceMod: hasBalSet
+        ? (Number(modFx.balanceSet) - (parseInt(sys.balance ?? 0, 10) || 0))
+        : (modFx.balanceMod || 0),
+      gripKey
+    };
     const swiftChk = (isMelee && !techniqueOpts.techniqueLabel) ? checkMeleeTechnique(this.actor, "swift", item, techOptsBal) : null;
     const lightChk = (isMelee && !techniqueOpts.techniqueLabel) ? checkMeleeTechnique(this.actor, "lightning", item, techOptsBal) : null;
     const ownedMeleeTechRows = [];
@@ -480,13 +520,15 @@ export class AttackMixin {
     const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
     const rofPills = rofModes.map((mm, i) => {
       const [title, note] = splitLbl(mm.label);
-      const extra = note.replace(/^[+−-]?\d+\s*,?\s*/, "");
+      const extra = note.replace(/^[+−±-]?\d+\s*,?\s*/, "");
       return `<label class="a3-mode"><input type="radio" name="atk-rof" value="${mm.value}" data-bonus="${mm.bonus}" data-char="${mm.char || ""}" data-short="${title}" ${i === 0 ? "checked" : ""}/>`
         + `<span class="a3-mode-t">${title}${extra ? `<small>${extra}</small>` : ""}</span><b class="a3-mode-b">${mm.bonus ? sgn(mm.bonus) : "±0"}</b></label>`;
     }).join("");
+    const aimHalfVal = (wp.eldarAccurate ? 20 : 10) + extraAimMod;
+    const aimFullVal = (wp.eldarAccurate ? 40 : 20) + extraAimMod;
     const aimingPills = (wp.eldarAccurate
-      ? [["none", 0, "Нет"], ["half", 20, "Полу → Полн. +20"], ["full", 40, "Полное ×2 +40"]]
-      : [["none", 0, "Нет"], ["half", 10, "Полу +10"], ["full", 20, "Полное +20"]]
+      ? [["none", 0, "Нет"], ["half", aimHalfVal, `Полу → Полн. ${sgn(aimHalfVal)}`], ["full", aimFullVal, `Полное ×2 ${sgn(aimFullVal)}`]]
+      : [["none", 0, "Нет"], ["half", aimHalfVal, `Полу ${sgn(aimHalfVal)}`], ["full", aimFullVal, `Полное ${sgn(aimFullVal)}`]]
     ).map(([v, bon, lbl]) => {
       const blocked = vehDef.blockAim && v !== "none";
       const checked = vehDef.blockAim ? (v === "none") : (currentAiming === v);
@@ -498,6 +540,7 @@ export class AttackMixin {
         <div class="av-gripnote a3-note">${rollIcon("sword","#6fe6ff")}${attackNote}</div>` : "";
 
     // Дистанции — цветная шкала зон (стрелковое с дальностью, либо метательное S.b×3).
+    const pbRange = (Number(modFx.pointBlankRange) > 0) ? Number(modFx.pointBlankRange) : 3;
     let rangeBarHtml = "", atkRange = 0;
     if (!isMelee && (sys.range > 0 || isThrown)) {
       // Rng × моды оружия и заряженного патрона (стр. 35) — тот же расчёт, что на листе.
@@ -506,7 +549,7 @@ export class AttackMixin {
       atkRange = effRng;
       if (effRng > 0) {
         const exPen = wp.gyroStabilized ? "−10" : "−30";
-        const z = [["pb", "В упор", "≤3 м", "+30"], ["sh", "Короткая", `≤${Math.ceil(effRng / 2)} м`, "+10"],
+        const z = [["pb", "В упор", `≤${pbRange} м`, "+30"], ["sh", "Короткая", `≤${Math.ceil(effRng / 2)} м`, "+10"],
                    ["cb", "Боевая", `≤${effRng} м`, "±0"], ["lg", "Дальняя", `≤${effRng * 2} м`, "−10"], ["ex", "Экстрем.", `≤${effRng * 3} м`, exPen]];
         rangeBarHtml = `<div class="a3-range" data-tooltip="Rng ${sys.range || effRng} м${rngMult !== 1 ? ` ×${rngMult}` : ""}${rngAdd ? ` ${sgn(rngAdd)} м` : ""} = ${effRng} м. В ближнем бою — в упор, но ±0.">
           ${z.map(([k, n, d, m]) => `<span class="a3-rz rz-${k}" data-rz="${k}" data-tooltip="Выбрать дистанцию: ${n}"><b>${m}</b><small>${n}</small><em>${d}</em></span>`).join("")}</div>`;
@@ -703,18 +746,21 @@ export class AttackMixin {
       if (thrownMeleeNow) {
         qAll(".atk-mod-cb[data-autofail='true']:checked").forEach(() => { modSum -= 30; });
       }
-      // Отмеченные условные эффекты боеприпаса (стр. 203): бонус к тесту
-      // плюс урон и свойства, которые нужно передать в сам бросок.
+      // Отмеченные условные эффекты модификаций оружия и боеприпаса (стр. 203):
+      // бонус к тесту плюс урон, пробитие, кубы урона, свойства (с рейтингами) и снятия свойств.
       const ammoCondSel = [];
       qAll(".atk-ammo-cond:checked").forEach(cb => {
         modSum += parseInt(cb.dataset.atk) || 0;
-        const c = ammoConds[parseInt(cb.dataset.idx)];
+        const c = condModList[parseInt(cb.dataset.idx)];
         if (c) ammoCondSel.push(c);
       });
       qAll(".atk-tal-cb:checked:not(:disabled)").forEach(cb => { modSum += parseInt(cb.dataset.value) || 0; });
-      const talentToggles = [...qAll(".atk-tal-toggle:checked")].map(cb => cb.dataset.key);
-      const ammoCondDmg = ammoCondSel.reduce((n, c) => n + (c.dmg || 0), 0);
-      const ammoCondProps = ammoCondSel.flatMap(c => c.wp || []);
+      const talentToggles   = [...qAll(".atk-tal-toggle:checked")].map(cb => cb.dataset.key);
+      const ammoCondDmg     = ammoCondSel.reduce((n, c) => n + (Number(c.dmg) || 0), 0);
+      const ammoCondPen     = ammoCondSel.reduce((n, c) => n + (Number(c.pen) || 0), 0);
+      const ammoCondDmgDice = ammoCondSel.reduce((n, c) => n + (Number(c.dmgDice) || 0), 0);
+      const ammoCondProps   = ammoCondSel.flatMap(c => c.wp || []);
+      const ammoCondRemove  = ammoCondSel.flatMap(c => c.rm || []);
 
       const techPreSwift = !!techniqueOpts.isSwift;
       const techPreLight = !!techniqueOpts.isLightning;
@@ -768,13 +814,17 @@ export class AttackMixin {
           gripDmgFlat: gripDef ? gripDef.dmgFlat : 0,
           gripSbHalf: gripDef ? gripDef.sbHalf : false,
           gripSecDieDrop: !!(gripDef?.secDieDrop),
-          // Условные эффекты боеприпаса, отмеченные игроком (стр. 203).
-          ammoCondProps, ammoCondDmg, talentToggles,
+          // Условные эффекты модификаций и боеприпаса, отмеченные игроком (стр. 203).
+          ammoCondProps, ammoCondRemove, ammoCondDmg, ammoCondPen, ammoCondDmgDice, talentToggles,
           ammoCondLabels: ammoCondSel.map(c => c.label),
           aimingLabel: (newAiming !== "none" && !(wp.noAim || (vehDef.blockAim && !pointBlank)))
             ? (wp.eldarAccurate
-                ? (newAiming === "half" ? "Полу-прицеливание → Полное (+20, Эльдарское Меткое)" : "Полное прицеливание ×2 (+40, Эльдарское Меткое)")
-                : (newAiming === "half" ? "Полу-прицеливание (+10)" : "Полное прицеливание (+20)"))
+                ? (newAiming === "half"
+                    ? `Полу-прицеливание → Полное (${sgn(20 + extraAimMod)}, Эльдарское Меткое)`
+                    : `Полное прицеливание ×2 (${sgn(40 + extraAimMod)}, Эльдарское Меткое)`)
+                : (newAiming === "half"
+                    ? `Полу-прицеливание (${sgn(10 + extraAimMod)})`
+                    : `Полное прицеливание (${sgn(20 + extraAimMod)})`))
             : "",
           commandPresence: !!cmdAtk.presence.extreme,
           bringItDownDice: q("#atk-bring-it-down")?.checked ? 1 : 0,
@@ -844,7 +894,7 @@ export class AttackMixin {
         // Меткое (стр. 166) и Эльдарское Меткое (Книга Аэльдари #1736):
         // Eldar Accurate превращает Полу (+10) → Полное (+20), Полное (+20) → ×2 (+40).
         const aimingVal = q("input[name='atk-aiming']:checked")?.value || "none";
-        const aimBon = computeAimBonus(aimingVal, wp, rofEl?.value, { blocked: vehDef.blockAim && !pbOn });
+        const aimBon = computeAimBonus(aimingVal, wp, rofEl?.value, { blocked: vehDef.blockAim && !pbOn, extraAimMod });
         const extra  = (!techniqueOpts.isSwift && !techniqueOpts.isLightning)
                      ? (lightCb ? -20 : (swiftCb ? -10 : 0))
                      : 0;
@@ -972,7 +1022,7 @@ export class AttackMixin {
         if (!tgt || !me) return null;
         let d;
         try { d = canvas.grid.measurePath([me.center, tgt.center]).distance; } catch (e) { return null; }
-        const k = d <= 3 ? "pb" : d <= atkRange / 2 ? "sh" : d <= atkRange ? "cb" : d <= atkRange * 2 ? "lg" : d <= atkRange * 3 ? "ex" : "out";
+        const k = d <= pbRange ? "pb" : d <= atkRange / 2 ? "sh" : d <= atkRange ? "cb" : d <= atkRange * 2 ? "lg" : d <= atkRange * 3 ? "ex" : "out";
         return { k, d: Math.round(d * 10) / 10 };
       })();
       if (autoZone) {

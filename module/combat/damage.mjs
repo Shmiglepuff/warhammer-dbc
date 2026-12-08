@@ -20,6 +20,7 @@ import { consumeAllAblativePools, captureActorDamageState, recordDamageSnapshot 
 import { suppressRegeneration, detectRegenSuppressingDamage, getRegenerationRating } from "../automation/combat/turn-automation.mjs";
 import { getSetting } from "../automation/core/utils.mjs";
 import { isHelmetOffEffective, resolveActorPowerArmour } from "../constants/power-armour-history.mjs";
+import { shieldBlastBonusByLocation } from "./hand-shield.mjs";
 const getDialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
 
 function _resolveDamageAttacker(damageData) {
@@ -77,6 +78,33 @@ export function evaluateDistortionShield({ name = "", shieldType = "", quality =
   return { exempt: true, effectiveRating: Math.max(0, baseRating - penalty), penalty };
 }
 
+// ─── Вспомогательные проверки модификаций брони ───────────────────────────────
+function lookupVsSub(vsSub, sub) {
+  if (!vsSub || typeof vsSub !== "object" || !sub) return 0;
+  const low = String(sub).toLowerCase();
+  for (const [k, v] of Object.entries(vsSub)) {
+    if (String(k).toLowerCase() === low) return Number(v) || 0;
+  }
+  return 0;
+}
+
+function modForceFieldCoversZone(zones, armorKey) {
+  const z = String(zones || "").trim().toLowerCase();
+  if (!z || z === "all" || z === "все") return true;
+  if (!armorKey) return true;
+  const tokens = z.split(/[,;\s/]+/).filter(Boolean);
+  const group = (armorKey === "leftArm" || armorKey === "rightArm") ? "arms"
+    : (armorKey === "leftLeg" || armorKey === "rightLeg") ? "legs"
+    : armorKey;
+  const aliases = {
+    head: ["head", "голова", "helm", "шлем"],
+    body: ["body", "torso", "торс", "тело"],
+    arms: ["arms", "arm", "leftarm", "rightarm", "руки", "рука"],
+    legs: ["legs", "leg", "leftleg", "rightleg", "ноги", "нога"]
+  }[group] || [group];
+  return tokens.some(t => aliases.includes(t) || t === armorKey.toLowerCase());
+}
+
 // ─── Бросок щита ─────────────────────────────────────────────────────────────
 /**
  * Выполняет бросок активного щита при получении урона.
@@ -86,7 +114,7 @@ export function evaluateDistortionShield({ name = "", shieldType = "", quality =
  *   { blocked: false, overloaded: false }     — щит не сработал
  *   null                                      — нет активного щита
  */
-async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, ignoreDome = false, distortionRating = 0 } = {}) {
+async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, ignoreDome = false, distortionRating = 0, shieldRatingPenalty = 0, armorKey = "", rearAttack = false } = {}) {
   // Ищем самый мощный активный щит (по эффективному рейтингу), включая встроенные щиты имплантов (стр. 240).
   //  • Освящённое оружие (skipWarp) пропускает чародейские (варп) щиты (стр. 170).
   //  • Против Варп-Оружия не работают технологические щиты Poor.Q (стр. 170).
@@ -168,11 +196,41 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
       };
     }
   }
+  // Силовые поля от модификаций надетой брони (absorption.modForceFields).
+  const modFields = Array.isArray(actor.system?.absorption?.modForceFields)
+    ? actor.system.absorption.modForceFields
+    : [];
+  for (const mff of modFields) {
+    if (!mff || !modForceFieldCoversZone(mff.zones, armorKey)) continue;
+    const kindStr = String(mff.kind || "technological");
+    const shieldNature = /warp|daemonic|psy|чарод|варп/i.test(kindStr) ? "warp" : "technological";
+    const shieldType = /deflect|дефлект/i.test(kindStr) ? "deflector"
+      : /penetrat|through|сквозн/i.test(kindStr) ? "penetrating"
+      : "dome";
+    if (skipWarp && shieldNature === "warp") continue;
+    if (ignoreDome && shieldType === "dome") continue;
+    const rawRating = (rearAttack && Number(mff.rearRating) > 0)
+      ? Number(mff.rearRating)
+      : (Number(mff.rating) || 0);
+    if (rawRating <= 0) continue;
+    const mDist = evaluateDistortionShield({ name: mff.name || "Поле модификации", shieldType, quality: "common", rating: rawRating }, distortionRating);
+    if (!mDist.exempt) continue;
+    if (mDist.effectiveRating > 0 && (!picked || (picked.effRating ?? 0) < mDist.effectiveRating)) {
+      const ov = Number(mff.overload) || 0;
+      picked = {
+        item: { name: `${mff.name || "Поле модификации"} (1–${rawRating}${ov ? `/${ov}` : ""})`, update: async () => {} },
+        s: { currentRating: rawRating, overloadThreshold: ov, shieldType, shieldNature },
+        p: "", qual: "common", isModField: true, effRating: mDist.effectiveRating, distPenalty: mDist.penalty
+      };
+    }
+  }
   if (!picked) return null;
 
   const { item: shieldItem, s, p, qual, effRating, distPenalty = 0 } = picked;
-  const rating       = effRating ?? (s.currentRating ?? 0);
-  const threshold    = applyShieldOverloadQuality(s.overloadThreshold ?? 0, qual);
+  const rawBaseRating = effRating ?? (s.currentRating ?? 0);
+  const penAbs        = Math.abs(Number(shieldRatingPenalty) || 0);
+  const rating        = Math.max(0, rawBaseRating - penAbs);
+  const threshold     = applyShieldOverloadQuality(s.overloadThreshold ?? 0, qual);
   const shieldType   = s.shieldType || "dome";
   const shieldNature = s.shieldNature || "technological";
 
@@ -191,7 +249,7 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
 
   // ── Обновляем статус щита если перегружен ────────────────────────────────
   if (overloaded) {
-    if (picked.isFieldArmor) {
+    if (picked.isFieldArmor || picked.isModField) {
       await shieldItem.update({});
     } else {
       const ovPatch = {
@@ -238,7 +296,7 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
           <span class="${resultClass}">${resultLabel}</span>
         </div>
         <div class="roll-threshold" style="font-size:0.85em; opacity:0.8;">
-          Рейтинг: <b>${rating}</b>${distPenalty > 0 ? ` (Деформирование −${distPenalty})` : ""}
+          Рейтинг: <b>${rating}</b>${distPenalty > 0 ? ` (Деформирование −${distPenalty})` : ""}${penAbs > 0 ? ` (Мод/боеприпас −${penAbs})` : ""}
           ${threshold > 0 ? `| Порог перегрузки: <b>${threshold}</b>` : ""}
           | Тип: <b>${typeLabel}</b>
           | Природа: <b>${natureLabel}</b>
@@ -301,6 +359,7 @@ export async function applyDamageToActor(actor, damageData) {
     blastHit = false,   // попадание взрывом (Blast) — укрытие ×2/×3/×4
     helpless = false,   // цель Беспомощна: урон ×2 до Поглощения (стр. 43)
     critBonus = 0,      // Crippling Strike / Crack Shot: +Dmg, если урон уводит Раны в минус
+    shieldRatingPenalty = 0, // Пустотная Бритва / Поле Пустотного Сердца: снижение рейтинга щита цели
     changeRating = 0,   // Перемены (X, Тзинч): +X Pen vs бездушных/техники; −X AP укрытий
     baneRating = 0,     // Погибель (X, Нургл): при пробитии — T−10×X или Провалы непоглощ. C-урона
     distortion = false, // Деформирование (X, Эльдар): основной удар поглощается нормально; щиты игнор кроме исключений (−X×5); доп. T−10×X → +X+DoF непоглощ. X
@@ -328,6 +387,15 @@ export async function applyDamageToActor(actor, damageData) {
 
   let tb, armorAP, effArmorAP, totalAbsorption;
   let effectivePenetration = penetration || 0;
+  let isRearAttack = Boolean(damageData.rearAttack);
+
+  // Иммунитет к Выгоранию (Deflagrate, напр. Керамит): отменяет урон от Выгорания.
+  const isDeflagrateHit = Boolean(damageData.deflagrate) || /Выгорание|Deflagrate/i.test(String(weaponName || ""));
+  if (absorption.immuneDeflagrate && isDeflagrateHit) {
+    rawDamage = 0;
+    extreme = false;
+    armorNotes.push("Керамит: иммунитет к Выгоранию (Deflagrate) — урон отменён");
+  }
 
   if (hasDistortion) {
     // Книга Аэльдари #1729: основное попадание поглощается AP и T.b нормально;
@@ -340,6 +408,7 @@ export async function applyDamageToActor(actor, damageData) {
     armorNotes.push("Непоглощаемый урон: игнорирует AP и T.b");
   } else if (warpSoak) {
     // Варп-Оружие: игнорирует броню и обычную Стойкость — поглощает только W.b
+    // (если нет модификаций с apVsWarpWeapon или vsSub.warp, напр. Гексаграмматические Печати / Руническая Кольчуга).
     tb         = 0;
     armorAP    = 0;
     effArmorAP = 0;
@@ -355,6 +424,36 @@ export async function applyDamageToActor(actor, damageData) {
       if (ssPR > 0) {
         totalAbsorption += ssPR;
         armorNotes.push(`Щит Души: +${ssPR} к поглощению Варп-оружия`);
+      }
+    }
+    const warpExtraAP = (absorption.vsSub && Number(absorption.vsSub.warp) > 0
+      && (!absorption.vsSubWarpTorsoOnly || armorKey === "body"))
+      ? Number(absorption.vsSub.warp)
+      : 0;
+    if (absorption.apVsWarpWeapon || warpExtraAP > 0) {
+      let wAp = 0;
+      if (absorption.apVsWarpWeapon && !damageData.ignoreArmor) {
+        const baseApSet = absorption.armorOnly;
+        wAp = baseApSet ? (baseApSet[armorKey] ?? 0)
+                        : Math.max(0, (absorption[armorKey] ?? 0) - (absorption.toughnessBonus ?? 0));
+        if (isEye && absorption.natural) {
+          const vis = Number(absorption.visorAP ?? system.armorQualityMods?.visorAP) || 0;
+          wAp = (absorption.natural.head ?? 0) + vis;
+        } else if (isJoint) {
+          wAp = Math.floor(wAp / 3);
+        }
+        if (lance && wAp > 20) wAp = 20;
+      }
+      if (warpExtraAP > 0) wAp += warpExtraAP;
+      armorAP = wAp;
+      effectivePenetration = Math.max(0, Number(penetration) || 0);
+      effArmorAP = Math.max(0, armorAP - effectivePenetration);
+      totalAbsorption += effArmorAP;
+      if (absorption.apVsWarpWeapon) {
+        armorNotes.push(`Защита от Варп-оружия: AP ${armorAP}${effectivePenetration ? ` − Pen ${effectivePenetration} = ${effArmorAP}` : ""}`);
+      }
+      if (warpExtraAP > 0) {
+        armorNotes.push(`Руническая защита от Варп-оружия: +${warpExtraAP} AP${absorption.vsSubWarpTorsoOnly ? " (Торс)" : ""}`);
       }
     }
   } else {
@@ -404,6 +503,7 @@ export async function applyDamageToActor(actor, damageData) {
         content: `<p>На цели броня с ослабленным тылом. Атака пришла с <b>задней арки 180°</b>?</p>`,
         rejectClose: false
       });
+      isRearAttack = Boolean(rear);
       if (rear) {
         const rearAp = absorption.rear[armorKey] ?? armorAP;
         armorAP = Math.min(armorAP, rearAp);
@@ -418,10 +518,17 @@ export async function applyDamageToActor(actor, damageData) {
       const shLoc = Number(system.shieldArmor?.[armorKey]) || 0;
       if (shLoc > 0) armorAP = Math.max(0, armorAP - shLoc);
       armorNotes.push("Омывание: без AP ручных щитов");
+    } else if (blastHit) {
+      // Взрывное Экранирование на ручном щите: удваивает AP щита против шаблонов взрыва.
+      const shBlast = Number(shieldBlastBonusByLocation(actor)?.[armorKey]) || 0;
+      if (shBlast > 0) {
+        armorAP += shBlast;
+        armorNotes.push(`Взрывное Экранирование (щит ×2 от взрыва): +${shBlast} AP`);
+      }
     }
     const aqm = system.armorQualityMods || {};
     if (isEye && absorption.natural) {
-      const vis = Number(aqm.visorAP) || 0;
+      const vis = Number(absorption.visorAP ?? aqm.visorAP) || 0;
       armorAP = (absorption.natural.head ?? 0) + vis;
       armorNotes.push(vis ? `Глаз: линзы/визор ${vis} AP` : "Глаз: AP шлема игнорируется");
       if (aqm.jointApBonus && vis > 0) { armorAP += aqm.jointApBonus; armorNotes.push(`Best.Q визор: +${aqm.jointApBonus} AP`); }
@@ -438,8 +545,13 @@ export async function applyDamageToActor(actor, damageData) {
       armorAP += absorption.flak[armorKey];
       armorNotes.push(`Флак ×2 против X(Fr): +${absorption.flak[armorKey]} AP`);
     }
-    // Доп. AP против конкретного типа урона (модификации брони)
+    // Доп. AP против конкретного типа и подвида урона (модификации брони: Изолированная, Отражающая, Керамит, Дефлективная, Обтековые Ячейки)
     armorAP += (absorption.vsType?.[damageType] ?? 0);
+    const subAp = sub ? lookupVsSub(absorption.vsSub, sub) : 0;
+    if (subAp) {
+      armorAP += subAp;
+      armorNotes.push(`Модификация против (${esc(subtype)}): ${subAp > 0 ? "+" : ""}${subAp} AP`);
+    }
     // Примитивное (стр. 169): удваивает AP ВЫСОКОТЕХНОЛОГИЧНОЙ брони, но не более чем на +6.
     // Примитивная броня, естественная (Черты) и укрытия в удвоение не входят.
     if (primitive && armorAP > 0) {
@@ -459,9 +571,25 @@ export async function applyDamageToActor(actor, damageData) {
     // Копьё/Пика (Lance): если AP цели > 20 — снижается до 20 в расчёте
     // поглощения, ДО вычета пробития (стр. 168).
     if (lance && armorAP > 20) armorAP = 20;
+    // Иммунитет к Мельте (Керамит): отменяет удвоение Pen от свойства Melta на короткой дистанции.
+    let penBase = Number(penetration) || 0;
+    const meltaNegated = Boolean(melta && absorption.immuneMelta);
+    if (meltaNegated) {
+      if (damageData.basePenetration !== undefined && Number.isFinite(Number(damageData.basePenetration))) {
+        const bp = Math.max(0, Number(damageData.basePenetration));
+        armorNotes.push(`Керамит: иммунитет к Мельте (Pen ${penBase} → ${bp})`);
+        penBase = bp;
+      } else if (damageData.meltaDoubled !== false && penBase > 0) {
+        const halved = Math.floor(penBase / 2);
+        armorNotes.push(`Керамит: иммунитет к Мельте (удвоение Pen отменено: ${penBase} → ${halved})`);
+        penBase = halved;
+      } else {
+        armorNotes.push("Керамит: иммунитет к Мельте");
+      }
+    }
     // Аурамит (Книга Трона, гл. VIII): уменьшает Pen атаки, против особых свойств — слабее.
     // Талант Auramite Mastery: +2 AP в Аурамите против Силового поля и Мельты.
-    const auramite = system.auramite ? ((powerField || melta || lance) ? 1 : 2) : 0;
+    const auramite = system.auramite ? ((powerField || (melta && !meltaNegated) || lance) ? 1 : 2) : 0;
     if (system.auramite && (powerField || melta) && actor.items?.some(i => i.type === "talent" && /Auramite Mastery|Мастер Аурамита/i.test(i.name))) {
       armorAP += 2;
       armorNotes.push("Auramite Mastery: +2 AP против Силового поля/Мельты");
@@ -472,9 +600,9 @@ export async function applyDamageToActor(actor, damageData) {
       || actor.items?.some(i => i.type === "trait" && /Machine|Automaton|Soulless|Untouchable|Машина|Бездушн/i.test(i.name));
     const changePenAdd = (changeRating > 0 && isSoulless) ? changeRating : 0;
     if (changePenAdd > 0) armorNotes.push(`Перемены (+${changePenAdd} Pen против бездушного)`);
-    effectivePenetration = Math.max(0, (penetration || 0) + changePenAdd - auramite);
-    if (auramite && effectivePenetration !== (penetration || 0)) {
-      armorNotes.push(`Аурамит: Pen ${penetration || 0} → ${effectivePenetration}`);
+    effectivePenetration = Math.max(0, penBase + changePenAdd - auramite);
+    if (auramite && effectivePenetration !== penBase) {
+      armorNotes.push(`Аурамит: Pen ${penBase} → ${effectivePenetration}`);
     }
     // Сверхброня (стр. 235): атака с Pen не выше второго профиля наносит ½ урона
     // (окр. вверх, до Поглощения) и не наносит Экстремального. Сочленения и визоры — без неё.
@@ -503,7 +631,7 @@ export async function applyDamageToActor(actor, damageData) {
   // Для Distortion ignoreShield из свойств оружия не отменяет проверку щитов-исключений (им −X×5).
   const skipAllShields = ignoreShield && !hasDistortion;
   const shieldResult = (!skipAllShields && netDamage > 0) ? await _rollActiveShield(actor,
-    { skipWarp: sanctified, warpWeapon: warpSoak, ignoreDome, distortionRating: distRating }) : null;
+    { skipWarp: sanctified, warpWeapon: warpSoak, ignoreDome, distortionRating: distRating, shieldRatingPenalty, armorKey, rearAttack: isRearAttack }) : null;
   if (shieldResult?.blocked) return { netDamage: 0, blocked: true };
   if (baneRating > 0 && netDamage > 0) {
     armorNotes.push(`Погибель (${baneRating}): тест T−${baneRating * 10} или Провалы непоглощаемого C-урона`);
@@ -606,8 +734,15 @@ export async function applyDamageToActor(actor, damageData) {
       newCritical     = currentCritical + overflow;
       gotCritical     = true;
 
-      // Критический эффект по таблице
-      critEffect = getCriticalEffect(damageType, hitLocation, newCritical);
+      // Критический эффект по таблице (с учётом critLegMod, напр. Кольчужная Юбка: −2 по ногам от не-Избирательных попаданий).
+      const isLegHit = armorKey === "leftLeg" || armorKey === "rightLeg";
+      const legCritMod = (isLegHit && !damageData.calledShot) ? (Number(absorption.critLegMod) || 0) : 0;
+      let critEffectLevel = newCritical;
+      if (legCritMod !== 0) {
+        critEffectLevel = Math.max(0, newCritical + legCritMod);
+        armorNotes.push(`Защита ног (Крит. Эффект): ${legCritMod > 0 ? "+" : ""}${legCritMod} (ур. ${newCritical} → ${critEffectLevel})`);
+      }
+      critEffect = critEffectLevel > 0 ? getCriticalEffect(damageType, hitLocation, critEffectLevel) : null;
     }
 
     actorUpdate["system.wounds.value"] = newWounds;
@@ -658,7 +793,8 @@ export async function applyDamageToActor(actor, damageData) {
 
   const armorBreakdown = warpSoak
     ? `<div class="dmg-absorption-detail">
-        ${rollIcon("warp","#c98bff")}Варп-Оружие: игнор брони/T.b — поглощение = W.b <b>${totalAbsorption}</b>
+        ${rollIcon("warp","#c98bff")}Варп-Оружие: ${effArmorAP > 0 ? `W.b + AP <b>${effArmorAP}</b> → поглощение <b>${totalAbsorption}</b>` : `игнор брони/T.b — поглощение = W.b <b>${totalAbsorption}</b>`}
+        ${propNotes.length ? `<div class="dmg-tb-note">${propNotes.join(" · ")}</div>` : ""}
       </div>`
     : `<div class="dmg-absorption-detail">
         AP брони: <b>${armorAP}</b>

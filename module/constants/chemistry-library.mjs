@@ -43,7 +43,8 @@ const _CHEMISTRY_LIBRARY = [
       specialEffects: { removesCondition: "unconscious", removesConditionLevel: 0,
                         customEffect: "Также снимает сон/Оглушение/Ступор." },
       hasAfterEffect: true,
-      afterEffect: "Применивший и цель −30 на все тесты 1 Раунд; следующие 12 Раундов оба автопровал тестов на нюх."
+      afterEffect: "Применивший и цель −30 на все тесты 1 Раунд; следующие 12 Раундов оба автопровал тестов на нюх.",
+      afterEffectStatMods: { ws: -30, bs: -30, s: -30, t: -30, ag: -30, int: -30, per: -30, wp: -30, fel: -30 }
     }
   },
   {
@@ -114,6 +115,7 @@ const _CHEMISTRY_LIBRARY = [
       hasAfterEffect: true,
       afterEffect: "1d10 урона в T и 1 Усталость; пока урон в T не снят — −10 на все физ. действия и реакции.",
       afterEffectCharDamage: { stat: "t", formula: "1d10" },
+      afterEffectStatMods: { ws: -10, bs: -10, s: -10, ag: -10 },
       afterEffectSpecial: { grantsFatigue: 1 }
     }
   },
@@ -136,7 +138,8 @@ const _CHEMISTRY_LIBRARY = [
       drugCategory: "medicine", deliveryMethod: "injection", availability: 3, quantity: 1,
       effect: "Уменьшает биологический возраст (1d10 лет/Успех, мин. 25; формула зависит от реального возраста). Существуют версии R:4/R:5.",
       hasAfterEffect: true,
-      afterEffect: "−30 на все тесты, уменьшается на 2 за каждый Успех операции; за каждый день постельного режима штраф −1."
+      afterEffect: "−30 на все тесты, уменьшается на 2 за каждый Успех операции; за каждый день постельного режима штраф −1.",
+      afterEffectStatMods: { ws: -30, bs: -30, s: -30, t: -30, ag: -30, int: -30, per: -30, wp: -30, fel: -30 }
     }
   },
 
@@ -264,7 +267,8 @@ const _CHEMISTRY_LIBRARY = [
       effect: "1 час: Преимущество на тесты T; +10 против жара и холода.",
       hasAfterEffect: true,
       afterEffect: "1 Усталость; −10 на физические действия (тонус мышц); −2 к Инициативе.",
-      afterEffectSpecial: { grantsFatigue: 1 },
+      afterEffectStatMods: { ws: -10, bs: -10, s: -10, ag: -10 },
+      afterEffectSpecial: { grantsFatigue: 1, customEffect: "−2 к Инициативе." },
       addiction: { hasAddiction: true, minDose: 7, testChar: "t", testMod: 30, frequency: "1 день",
                    penalty: "−10 на все физические действия" }
     }
@@ -400,6 +404,7 @@ const _CHEMISTRY_LIBRARY = [
       statMods: { per: 30 },
       hasAfterEffect: true,
       afterEffect: "Теряет вкус, обоняние и осязание; −40 на тесты P; стимы не приносят наслаждения.",
+      afterEffectStatMods: { per: -40 },
       addiction: { hasAddiction: true, minDose: 1, testChar: "wp", testMod: -40, frequency: "6 дней",
                    penalty: "−40 P, стимы не приносят наслаждения" }
     }

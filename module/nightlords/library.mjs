@@ -216,17 +216,48 @@ export const NL_WEAPONS = applyCatalogOverlay(_NL_WEAPONS, { pack: "weapons", ex
 
 // ── Броня, снаряжение, реликвии ──────────────────────────────────────────
 const ARMOR_MODS = {
-  "Силовая Броня Нострамо": { group: "general", effects: {} },
-  "Шлем Ужаса":             { group: "helmet", effects: {} },
+  "Силовая Броня Нострамо": {
+    group: "general",
+    effects: { skillBonuses: [{ skill: "stealth", value: 10, cond: "В тусклом свете и темноте" }] }
+  },
+  "Шлем Ужаса": {
+    group: "helmet",
+    effects: { skillBonuses: [{ skill: "intimidate", value: 10, cond: "" }] }
+  },
   "Рогатый Шлем Атраментара": { group: "helmet", effects: { apHead: 1 } },
-  "Шлем Тсагуальсы":        { group: "helmet", effects: {}, relic: true }
+  "Шлем Тсагуальсы": {
+    group: "helmet",
+    effects: { skillBonuses: [{ skill: "intimidate", value: 10, cond: "" }] },
+    relic: true
+  }
 };
-const armorMod = (name, text, r, wt, o) => ({
-  name, type: "armorMod", img: "icons/svg/upgrade.svg", folderParent: ROOT, folder: o.relic ? "Реликвии" : "Броня и шлемы",
-  system: { description: text, notes: SRC, category: "armor", modGroup: o.group, requirement: "", installedOn: "", weight: wt, availability: r,
-    quality: "common", activatable: false, active: false,
-    effects: { apAll: 0, apHead: 0, apBody: 0, apArms: 0, apLegs: 0, apVsEnergy: 0, apVsImpact: 0, apVsRending: 0, apVsBlast: 0, maxAgilityMod: 0, addProps: [], charBonuses: [], ...o.effects } }
-});
+const armorMod = (name, text, r, wt, o) => {
+  const e = o.effects || {};
+  return {
+    name, type: "armorMod", img: "icons/svg/upgrade.svg", folderParent: ROOT, folder: o.relic ? "Реликвии" : "Броня и шлемы",
+    system: { description: text, notes: SRC, category: "armor", modGroup: o.group, requirement: "", installedOn: "", weight: wt, availability: r,
+      quality: "common", activatable: false, active: false,
+      effects: {
+        apAll: 0, apHead: 0, apBody: 0, apArms: 0, apLegs: 0,
+        apVsEnergy: 0, apVsImpact: 0, apVsRending: 0, apVsBlast: 0,
+        apVsEl: 0, apVsLs: 0, apVsFl: 0, apVsCr: 0, apVsFr: 0, apVsWarp: 0,
+        apVsWarpWeapon: false, visorAP: 0,
+        maxAgilityMod: 0, maxAgilityCap: 0, apMult: 1, superAP: 0,
+        weightPct: 0, carrySBonus: 0, flyer: 0, critLegMod: 0, haywireReduce: 0,
+        immuneMelta: false, immuneDeflagrate: false, immuneBlinding: false,
+        noRun: false, noMove: false, noDodge: false,
+        stripUnnaturalAg: false, removeConductive: false,
+        addProps: [], propRatings: {},
+        forceField: { rating: 0, rearRating: 0, kind: "", zones: "" },
+        skillBonuses: [], special: "",
+        charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [],
+        armourAll: 0, naturalArmour: 0, fearRating: 0, sizeMod: 0, initMod: 0, speedMod: 0, woundsBonus: 0,
+        ...e,
+        propRatings: { ...(e.propRatings || {}) },
+        forceField: { rating: 0, rearRating: 0, kind: "", zones: "", ...(e.forceField || {}) }
+      } }
+  };
+};
 const gearItem = (name, text, r, wt, folder, extra = {}) => ({
   name, type: "gear", img: extra.img || "icons/svg/item-bag.svg", folderParent: ROOT, folder,
   system: { gearCategory: extra.cat || "misc", availability: r, weight: wt, quantity: 1, quality: "common", description: text, effect: text,
@@ -250,9 +281,20 @@ export const NL_GEAR = applyCatalogOverlay(_NL_GEAR, { pack: "gear", extra: [] }
 // ── Корабли (гл. VIII) ───────────────────────────────────────────────────
 const shipProps = (s) => parseShipProps(String(s || "").replace(/−/g, "-").replace(/\(\+(\d)/g, "($1"));
 const HULLS = { "Все": "Все" };
+const NL_COMP_EXTRA_PROPS = {
+  "Вокс-Хор Мучеников": "Low Spirit (2)",
+  "Келья Провидца": "Control Features (+10/Navigation (Warp))"
+};
+const NL_HISTORY_EXTRA_PROPS = {
+  "Помнит отца": "High Spirit (5)",
+  "Безмолвный": "Void Shadow (10/0), Control Features (−10/Срочный ремонт)"
+};
 const _NL_SHIP_COMPONENTS = [
   ...NL.fleet.components.map(c => {
-    const { shipProps: sp, notes } = shipProps(c.aspects.replace(/,?\s*Особое/, ""));
+    const baseAspects = c.aspects.replace(/,?\s*Особое/, "").trim();
+    const extraAspects = NL_COMP_EXTRA_PROPS[c.name] || "";
+    const mergedAspects = [baseAspects, extraAspects].filter(Boolean).join(", ");
+    const { shipProps: sp, notes } = shipProps(mergedAspects);
     return {
       name: c.name, type: "component", img: "icons/svg/item-bag.svg", folder: ["Повелители Ночи", "Узлы Легиона"],
       system: { kind: "supplemental", power: c.power, space: c.space, sp: c.sp, rarity: c.r, quality: "common", hulls: HULLS[c.hulls] || c.hulls,
@@ -261,7 +303,9 @@ const _NL_SHIP_COMPONENTS = [
     };
   }),
   ...[["Предыстория", NL.fleet.backgrounds], ["Странность духа машины", NL.fleet.quirks]].flatMap(([kind, rows]) => rows.map(r => {
-    const props = (r.text.match(/(?:[A-Z][a-z]+ ){0,2}[A-Z][a-z]+ \([^)]*\)/g) || []).join(", ");
+    const matched = (r.text.match(/(?:[A-Z][a-z]+ ){0,2}[A-Z][a-z]+ \((?:[^()]*|\([^()]*\))*\)/g) || []);
+    const extra = NL_HISTORY_EXTRA_PROPS[r.name] || "";
+    const props = [...matched, ...(extra ? [extra] : [])].join(", ");
     const { shipProps: sp, notes } = shipProps(props);
     return {
       name: `${kind}: ${r.name}`, type: "component", img: "icons/svg/book.svg", folder: ["Повелители Ночи", kind === "Предыстория" ? "Предыстории кораблей" : "Странности духа машины"],

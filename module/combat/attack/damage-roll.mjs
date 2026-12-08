@@ -7,10 +7,56 @@ import { getCriticalEffect }   from "../../../critical-tables.mjs";
 import { applyDamageDiceMods } from "../weapon-properties.mjs";
 
 /**
+ * Применяет переопределение гранности куба (dieSizeOverride, напр. d10 → d5)
+ * и изменение числа кубов на попадание (положительное +NdX или отрицательное −N с клампом минимум к 1 кубу).
+ */
+export function applyDamageFormulaDiceMods(formula, { bonusDice = 0, dieSizeOverride = 0 } = {}) {
+  let f = String(formula || "").trim();
+  if (!f) return f;
+
+  const dieSize = Number(dieSizeOverride) || 0;
+  if (dieSize > 0) {
+    f = f.replace(/(\d+)d(\d+)(?![a-z])/gi, (_m, nStr) => `${nStr}d${dieSize}`);
+  }
+
+  const delta = Math.trunc(Number(bonusDice) || 0);
+  if (delta > 0) {
+    const faces = dieSize > 0 ? dieSize : 10;
+    f = `${f} + ${delta}d${faces}`;
+  } else if (delta < 0) {
+    const matches = [...f.matchAll(/([+-]\s*)?(\d+)d(\d+)(?![a-z])/gi)];
+    if (matches.length > 0) {
+      const totalDice = matches.reduce((sum, m) => sum + (parseInt(m[2], 10) || 0), 0);
+      const targetTotal = Math.max(1, totalDice + delta);
+      let toDrop = Math.max(0, totalDice - targetTotal);
+      if (toDrop > 0) {
+        const counts = matches.map(m => parseInt(m[2], 10) || 0);
+        // Снимаем с конца (доп. слагаемые), не опуская первый (основной) терм ниже 1.
+        for (let idx = counts.length - 1; idx >= 0 && toDrop > 0; idx--) {
+          const minKeep = idx === 0 ? 1 : 0;
+          const canDrop = Math.max(0, counts[idx] - minKeep);
+          const take = Math.min(canDrop, toDrop);
+          counts[idx] -= take;
+          toDrop -= take;
+        }
+        let cursor = 0;
+        f = f.replace(/([+-]\s*)?(\d+)d(\d+)(?![a-z])/gi, (full, sign, _nStr, facesStr) => {
+          const nextN = counts[cursor++];
+          if (nextN <= 0) return "";
+          return `${sign || ""}${nextN}d${facesStr}`;
+        }).replace(/\s{2,}/g, " ").replace(/^\s*\+\s*/, "").trim();
+      }
+    }
+  }
+
+  return f;
+}
+
+/**
  * Рассчитывает итоговое пробитие, формулу урона и бросает урон для каждого попадания,
  * включая Экстремальный урон, Выгорание, Меткое, Артиллерию, Спрей-клин и бонусы талантов.
  */
-export async function rollAttackDamages(actor, item, profile, hitResult, { rofMode, opts = {} }) {
+export async function rollAttackDamages(actor, item, profile, hitResult, { threshold, rofMode, opts = {} } = {}) {
   const {
     chars, isThrown, isGrenade, isMelee, isPsyker,
     effDamage, effDmgType, effPen0, modFx,
@@ -19,13 +65,34 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
     shortRange, pointBlank, band, maximalOn
   } = profile;
 
+  // Сдвиг порога Критического Провала от модификаций (напр. Открытый Механизм −5 → 91+).
+  const critFailMod = Number(profile.critFailMod ?? modFx?.critFailMod) || 0;
+  if (critFailMod !== 0 && hitResult?.test && Number.isFinite(hitResult.rv) && !hitResult.helplessAuto) {
+    const baseCf = Number(hitResult.test.critFailAt ?? 96);
+    const effCf = Math.max(1, Math.min(100, baseCf + critFailMod));
+    hitResult.test.critFailAt = effCf;
+    if (hitResult.rv >= effCf) {
+      hitResult.test.critFail = true;
+      hitResult.test.success = false;
+      hitResult.hit = false;
+      hitResult.hitsCount = 0;
+    } else if (critFailMod > 0 && hitResult.test.critFail && hitResult.rv < effCf) {
+      hitResult.test.critFail = false;
+      if (!hitResult.test.autoFail && Number.isFinite(Number(threshold)) && hitResult.rv <= Number(threshold)) {
+        hitResult.test.success = true;
+        hitResult.hit = true;
+      }
+    }
+  }
+
   const { roll, twinRoll, hit, deg, hitsCount, targetIsVehicle, locForHit } = hitResult;
 
   // Психосиловое (стр. 167): +бPR (БАЗОВЫЙ Пси-Рейтинг, не текущий) к урону и Pen, макс +10.
   const pr         = actor.system.psyker?.rating ?? 0;
   const forceBonus = (wp.forcePR && isPsyker) ? Math.min(pr, 10) : 0;
 
-  let pen = Math.max(0, effPen0 + ammoPenMod + (modFx.penMod || 0) + offPenMod + (qAuto.penMod || 0));
+  const condPen = Number(profile.condPen ?? opts.ammoCondPen) || 0;
+  let pen = Math.max(0, effPen0 + (isMelee ? 0 : ammoPenMod) + (modFx?.penMod || 0) + condPen + offPenMod + (qAuto.penMod || 0));
   // Бритвенно острое: 3+ СУ → ×2 Пробитие | Мельта: короткая дист. → ×2 Пробитие
   if (wp.razorSharp && hit && deg >= 3) pen *= 2;
   if (wp.meltaShort && (shortRange || pointBlank)) pen *= 2;
@@ -55,12 +122,13 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
     ? Math.min(8, Math.max(0, Number(actor.getFlag?.("warhammer-dbc", "bftbgStacks")) || 0))
     : 0;
 
-  const ammoCondDmg = Number(opts.ammoCondDmg) || 0;
+  const condDmg     = Number(profile.condDmg ?? opts.ammoCondDmg) || 0;
+  const modeDmgMod  = Number(profile.modeDmgMod) || 0;
   const bandDmg     = Number(band?.dmg) || 0;
   const addSb       = isMelee || (isThrown && !isGrenade);
   const flatBonus   = tfx.dmg + (addSb ? sbEff : 0) + taintedAdd + bftbgBonus
-    + (isMelee ? 0 : ammoDmgMod + ammoCondDmg) + forceBonus + bandDmg + offDmgMod
-    + (modFx.damageMod || 0) + (qAuto.damageMod || 0);
+    + (isMelee ? 0 : ammoDmgMod) + condDmg + modeDmgMod + forceBonus + bandDmg + offDmgMod
+    + (modFx?.damageMod || 0) + (qAuto.damageMod || 0);
 
   // Защита: убираем тип урона, если он по ошибке попал в формулу ("1d10+4 R",
   // "1d10+3 E(Ls)", "1d10 C" → "1d10+4" / "1d10+3" / "1d10"), иначе new Roll() падает.
@@ -89,17 +157,34 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
   dmgFormula = resolveCharFormula(dmgFormula, chars, actor.system.corruptionBonus ?? 0);
 
   // Доп. кубы урона разделены по правилам (стр. 166, 170, 203):
-  //   perHitBonusDice — добавляются к КАЖДОМУ попаданию и могут вызывать Экстремальный урон;
+  //   perHitBonusDice — добавляются (или вычитаются при < 0, минимум 1 куб) к КАЖДОМУ попаданию;
   //   accurateDice    — только от Accurate на 1-е попадание, НЕ вызывают Экстремальный урон.
-  let perHitBonusDice = 0;
+  const noDamage        = Boolean(profile.noDamage || (!isMelee && ammoSys?.noDamage));
+  const dieSizeOverride = Number(profile.dieSizeOverride ?? (!isMelee ? ammoSys?.dieSizeOverride : 0)) || 0;
+  const condDmgDice     = Number(profile.condDmgDice ?? opts.ammoCondDmgDice) || 0;
+  let perHitBonusDice   = 0;
   if (wp.scatter && pointBlank) perHitBonusDice += 1;
   if (maximalOn)                perHitBonusDice += 1;
   if (band?.dice)               perHitBonusDice += Number(band.dice) || 0;
-  perHitBonusDice += (Number(ammoSys?.damageDiceMod) || 0) + (Number(tfx.bonusDice) || 0) + (Number(opts.bringItDownDice) || 0);
-  if (perHitBonusDice > 0) dmgFormula = `${dmgFormula} + ${perHitBonusDice}d10`;
+  perHitBonusDice += (Number(modFx?.dmgDiceMod) || 0)
+    + (isMelee ? 0 : (Number(ammoSys?.damageDiceMod) || 0))
+    + condDmgDice
+    + (Number(tfx.bonusDice) || 0)
+    + (Number(opts.bringItDownDice) || 0);
 
-  // Рвущее / Проверенное — модификаторы кубов (применяем ко всей формуле попадания)
-  dmgFormula = applyDamageDiceMods(dmgFormula, wp);
+  if (!noDamage) {
+    dmgFormula = applyDamageFormulaDiceMods(dmgFormula, { bonusDice: perHitBonusDice, dieSizeOverride });
+  }
+
+  // Рвущее / Проверенное — модификаторы кубов (применяем ко всей формуле попадания).
+  // tearingExtra (напр. 2 от Dragon Chitin / Flesh Render) сбрасывает 2 наименьших куба вместо 1 при Tearing.
+  const tearingExtra = Math.max(
+    Number(wp?.tearingExtra) || 0,
+    isMelee ? 0 : (Number(ammoSys?.tearingExtra) || 0),
+    Number(profile.tearingExtra) || 0
+  );
+  const effWp = tearingExtra > (Number(wp?.tearingExtra) || 0) ? { ...wp, tearingExtra } : wp;
+  dmgFormula = applyDamageDiceMods(dmgFormula, effWp);
 
   let accurateDice = 0;
   let eldarAccExtremeDice = 0;
@@ -122,8 +207,9 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
   const bonusFormulas = Array.isArray(tfx.bonusFormulas)
     ? tfx.bonusFormulas.map(f => String(f || "").trim()).filter(Boolean)
     : [];
+  const accDieFaces = dieSizeOverride > 0 ? dieSizeOverride : 10;
 
-  if (hit && hitsCount > 0 && (effDamage || isMelee)) {
+  if (!noDamage && hit && hitsCount > 0 && (effDamage || isMelee)) {
     for (let i = 0; i < hitsCount; i++) {
       let dmgRoll = await new Roll(dmgFormula).evaluate();
       allRolls.push(dmgRoll);
@@ -179,14 +265,14 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
       let total     = dmgRoll.total + hitTalentFormulaDmg;
       let bonusNote = 0;
       if (i === 0 && accurateDice > 0) {
-        const bRoll = await new Roll(`${accurateDice}d10`).evaluate();
+        const bRoll = await new Roll(`${accurateDice}d${accDieFaces}`).evaluate();
         allRolls.push(bRoll);
         total += bRoll.total;
         bonusNote = bRoll.total;
         if (eldarAccExtremeDice > 0) {
           const bRes = (bRoll.terms?.[0]?.results || []).filter(r => r.active);
           for (let bi = 0; bi < Math.min(eldarAccExtremeDice, bRes.length); bi++) {
-            const thr = wp.extremeThreshold < 10 ? wp.extremeThreshold : 10;
+            const thr = wp.extremeThreshold < 10 ? wp.extremeThreshold : accDieFaces;
             if (bRes[bi].result >= thr) hasExtreme = true;
           }
         }
@@ -243,6 +329,8 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { rofMo
     forceBonus,
     pen,
     dtLabel,
+    dmgFormula,
+    noDamage,
     addSb,
     sbEff,
     taintedAdd,

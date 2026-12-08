@@ -25,7 +25,7 @@ export function vehicleHudData(actor) {
   const sys = actor.system;
   const d   = sys.derived || {};
   const st  = sys.structure || {};
-  const sMax = Number(st.max) || 0, sVal = Number(st.value) || 0;
+  const sMax = Number(d.structureMax ?? st.max) || 0, sVal = Number(st.value) || 0;
   const sPct = pct(sVal, sMax);
   const segN = Math.min(Math.max(sMax, 1), 30);
 
@@ -102,6 +102,10 @@ export function vehicleHudData(actor) {
     d.holoField || d.traitFlags?.holoField
     || actor.items.some(i => (i.type === "vehicleTrait" || (i.type === "vehicleGear" && i.system?.active !== false)) && i.system?.effects?.holoField)
   );
+  const hasFlicker = Boolean(
+    d.flickerfield || d.traitFlags?.flickerfield
+    || actor.items.some(i => (i.type === "vehicleTrait" || (i.type === "vehicleGear" && i.system?.active !== false)) && i.system?.effects?.flickerfield)
+  );
   return {
     vehicle: true, drawer,
     id: actor.id, name: actor.name, img: actor.img, cls: sys.vehicleClass || "",
@@ -115,7 +119,7 @@ export function vehicleHudData(actor) {
             chassis: CHASSIS_TYPES[sys.chassis?.type] || "", note: CHASSIS_NOTES[sys.chassis?.type] || "" },
     deflector: Number(d.deflector) || 0,
     holo: hasHolo,
-    flicker: !hasHolo && !!d.flickerfield,
+    flicker: !hasHolo && hasFlicker,
     halfWrecked: !!d.halfWrecked,
     weapons, gunsEmpty: weapons.filter(w => w.empty).length,
     stations, crewFilled: stations.filter(s => s.occupied).length,
@@ -172,7 +176,7 @@ export function wireVehicleHud(el, actor) {
     if (!own) return;
     ev.preventDefault();
     const st = actor.system.structure || {};
-    const max = Number(st.max) || 0, now = Number(st.value) || 0;
+    const max = Number(actor.system.derived?.structureMax ?? st.max) || 0, now = Number(st.value) || 0;
     const next = Math.max(0, Math.min(max, now + (ev.deltaY < 0 ? 1 : -1)));
     if (next !== now) actor.update({ "system.structure.value": next });
   }, { passive: false });

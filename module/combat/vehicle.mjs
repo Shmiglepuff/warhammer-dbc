@@ -195,14 +195,16 @@ export async function showRamDialog(actor) {
   const der     = actor.system.derived || {};
   const frontAP = Number(der.armour?.front ?? actor.system.armour?.front) || 0;
   const rm      = der.ramMods || {};
-  const dmgCode = rm.damageType === "rending" ? "R" : rm.damageType === "energy" ? "E" : "I(Cr)";
+  const dmgCode = rm.damageType === "rending" ? "R" : rm.damageType === "energy" ? "E" : rm.damageType === "blast" ? "X" : "I(Cr)";
   const pen     = Number(rm.pen) || 0;
   const bonusD  = Math.max(0, Number(rm.bonusDice) || 0);
+  const bonusFlat = Number(rm.bonusFlat) || 0;
   const noDodge = Boolean(rm.noDodgeBonus || der.traitFlags?.spikes);
   const modBits = [];
   if (rm.damageType) modBits.push(`тип ${dmgCode}`);
   if (pen > 0)       modBits.push(`Pen ${pen}`);
   if (bonusD > 0)    modBits.push(`+${bonusD}d10 урона`);
+  if (bonusFlat)     modBits.push(`${bonusFlat > 0 ? "+" : ""}${bonusFlat} к урону`);
   if (noDodge)       modBits.push("цели без бонуса Уклонения от Тарана");
 
   new Dialog({
@@ -240,15 +242,16 @@ async function _resolveRam(actor, fast, targetBigger) {
   const frontAP   = Number(der.armour?.front ?? actor.system.armour?.front) || 0;
   const rm        = der.ramMods || {};
   const dmgType   = rm.damageType || "impact";
-  const dmgCode   = dmgType === "rending" ? "R" : dmgType === "energy" ? "E" : "I(Cr)";
+  const dmgCode   = dmgType === "rending" ? "R" : dmgType === "energy" ? "E" : dmgType === "blast" ? "X" : "I(Cr)";
   const pen       = Number(rm.pen) || 0;
   const bonusDice = Math.max(0, Number(rm.bonusDice) || 0);
+  const bonusFlat = Number(rm.bonusFlat) || 0;
   const noDodge   = Boolean(rm.noDodgeBonus || der.traitFlags?.spikes);
   const dodgeMod  = noDodge ? 0 : 30;
   const diceCount = 1 + (fast ? 1 : 0) + bonusDice;
   const formula   = Array(diceCount).fill("1d10").join(" + ");
   const roll      = await new Roll(formula).evaluate();
-  const dmg       = frontAP + roll.total;
+  const dmg       = Math.max(0, frontAP + roll.total + bonusFlat);
 
   const applyBtn = `
     <div class="roll-apply-dmg-section">
@@ -283,7 +286,7 @@ async function _resolveRam(actor, fast, targetBigger) {
     content: `
       <div class="wh-roll-result">
         <div class="roll-header">${rollIcon("burst","#ff8a3a")}Таран — ${esc(actor.name)}</div>
-        <div class="roll-threshold">Урон ${dmgCode}${pen ? `, Pen ${pen}` : ""}: Лоб.AP <b>${frontAP}</b> + <b>${roll.total}</b> (${diceLabel}${diceDetail ? `: ${diceDetail}` : ""}) = <b>${dmg}</b></div>
+        <div class="roll-threshold">Урон ${dmgCode}${pen ? `, Pen ${pen}` : ""}: Лоб.AP <b>${frontAP}</b> + <b>${roll.total}</b> (${diceLabel}${diceDetail ? `: ${diceDetail}` : ""})${bonusFlat ? ` ${bonusFlat > 0 ? "+" : "−"} <b>${Math.abs(bonusFlat)}</b>` : ""} = <b>${dmg}</b></div>
         <div class="roll-dice">${rollIcon("dice","#6fe6ff")}${diceLabel}: <b>${roll.total}</b></div>
         ${bigNote}
         ${defenseBtns}
@@ -381,8 +384,9 @@ export async function applyDamageToVehicle(actor, damageData) {
     }
   }
   const apVsLaserCover = Number(der.apVsLaserCover) || 0;
-  if (apVsLaserCover > 0 && isLaser) {
-    extraNotes.push(`Спектральное Поле: укрытие AP ${apVsLaserCover} против E(Ls).`);
+  if (apVsLaserCover > 0 && isLaser && (!damageType || String(damageType).toLowerCase() === "energy")) {
+    ap += apVsLaserCover;
+    extraNotes.push(`Спектральное Поле: +${apVsLaserCover} AP против E(Ls).`);
   }
   if (lance && ap > 20) { ap = 20; extraNotes.push("Лэнс: AP ограничена 20."); }
   const isWarded = Boolean(der.warded || tf.warded);
