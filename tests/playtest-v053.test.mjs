@@ -278,3 +278,13 @@ test("v0.5.3 Bug 8 & 9: Оружейная Тренировка включает
   const dlgSrc = fs.readFileSync(path.join(ROOT, "module/sheets/character/dialogs.mjs"), "utf8");
   assert.match(dlgSrc, /GROUP_SKILL_SPECIALTIES/, "dialogs.mjs должен предлагать специализации из GROUP_SKILL_SPECIALTIES");
 });
+
+test("v0.5.4 UI CSS: кнопка «＋ Каталог» и кнопки «＋» в .panel-title не сжимаются в 18px и не вылезают по высоте", () => {
+  const effCss = fs.readFileSync(path.join(ROOT, "styles/sheets/actor-effects.css"), "utf8");
+  const advCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-advance.css"), "utf8");
+  const cmpCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-components.css"), "utf8");
+  assert.match(effCss, /\.talent-add-btn\s*\{[^}]*width:\s*auto;/s, ".talent-add-btn обязан иметь width: auto");
+  assert.match(effCss, /\.talent-add-btn\s*\{[^}]*min-height:\s*0;/s, ".talent-add-btn обязан сбрасывать min-height: 0");
+  assert.match(advCss, /\.advance-cog \.panel-title \.talent-add-btn\s*\{[^}]*white-space:\s*nowrap;/s);
+  assert.match(cmpCss, /\.panel-title button\s*\{[^}]*min-height:\s*0;/s);
+});

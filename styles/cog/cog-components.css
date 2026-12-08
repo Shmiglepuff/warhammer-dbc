@@ -70,9 +70,17 @@
 /* Заголовки со своим содержимым справа (кнопки, метки) — без адреса */
 .wh-cog.wh-cog.wh-holo :is(.panel-title, .tech-panel-title, .poss-panel-title):has(> :not(i))::after { display: none; }
 .wh-cog.wh-cog.wh-holo :is(.panel-title, .tech-panel-title, .poss-panel-title):has(> :not(i)) { padding-right: 8px; }
-/* Кнопки внутри заголовка — справа, перед адресом */
-.wh-cog.wh-cog.wh-holo .panel-title button { margin-left: auto; }
-.wh-cog.wh-cog.wh-holo .panel-title button ~ button { margin-left: 2px; }
+/* Кнопки внутри заголовка — справа, строго в одну строку и в габаритах шапки */
+.wh-cog.wh-cog.wh-holo .panel-title button {
+  margin-left: auto;
+  min-height: 0;
+  height: 20px;
+  line-height: 1;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  align-self: center;
+}
+.wh-cog.wh-cog.wh-holo .panel-title button ~ button { margin-left: 4px; }
 
 /* ── Панели-инфопланшеты: стекло + угловые скобы (без псевдоэлементов) ── */
 .wh-cog.wh-cog.wh-holo :is(.stat-panel, .effects-subsection, .notes-section-panel, .ability-section-panel,

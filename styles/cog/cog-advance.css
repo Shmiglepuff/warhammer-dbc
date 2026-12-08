@@ -81,3 +81,14 @@
 /* Склонности: подпись в одну строку (base-select иначе переносит текст и он вылезает за 22px). */
 .wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-char-select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .wh-cog.wh-cog.wh-holo .advance-cog .advance-aptitudes .apt-char-select selectedcontent { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Кнопки «＋ Каталог» и «＋» в шапках панелей Развития — без переноса текста и выхода за рамку */
+.wh-cog.wh-cog.wh-holo .advance-cog .panel-title .talent-add-btn {
+  width: auto; min-width: 0; height: 20px; min-height: 0;
+  padding: 0 7px;
+  font-size: calc(10px + var(--wfz, 0px)); font-variant: normal; letter-spacing: 0.04em;
+  line-height: 1; white-space: nowrap; flex: 0 0 auto;
+}
+.wh-cog.wh-cog.wh-holo .advance-cog .panel-title :is(.apt-char-add-btn, .advtal-add-btn) {
+  width: 20px; min-width: 20px; height: 20px; min-height: 0;
+  padding: 0; line-height: 1; flex: 0 0 auto;
+}

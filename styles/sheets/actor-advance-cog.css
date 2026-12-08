@@ -42,10 +42,10 @@
   background: var(--th-bg0b, var(--c-08160e)); border: 1px solid var(--cg-line); color: var(--th-text-hi, var(--c-d8ffe8)); font-family: inherit;
 }
 .warhammer-dbc .advance-cog input:focus, .warhammer-dbc .advance-cog select:focus { outline: none; border-color: var(--cg); box-shadow: 0 0 7px -1px var(--cg); }
-.warhammer-dbc .advance-cog .apt-char-add-btn, .warhammer-dbc .advance-cog .advtal-add-btn {
+.warhammer-dbc .advance-cog .apt-char-add-btn, .warhammer-dbc .advance-cog .advtal-add-btn, .warhammer-dbc .advance-cog .talent-add-btn {
   font-family: inherit; color: var(--th-text-hi, var(--c-d8ffe8)); background: color-mix(in srgb, var(--cg) 20%, transparent); border: 1px solid var(--cg-line); border-radius: 3px; cursor: pointer; transition: all 0.13s;
 }
-.warhammer-dbc .advance-cog .apt-char-add-btn:hover, .warhammer-dbc .advance-cog .advtal-add-btn:hover { border-color: var(--cg); box-shadow: 0 0 10px -3px var(--cg); }
+.warhammer-dbc .advance-cog .apt-char-add-btn:hover, .warhammer-dbc .advance-cog .advtal-add-btn:hover, .warhammer-dbc .advance-cog .talent-add-btn:hover { border-color: var(--cg); box-shadow: 0 0 10px -3px var(--cg); }
 .warhammer-dbc .advance-cog .apt-char-remove, .warhammer-dbc .advance-cog .advtal-remove { color: var(--cg-red); background: transparent; border: none; cursor: pointer; }
 .warhammer-dbc .advance-cog .items-empty td { color: oklch(from var(--c-6f9a84) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0))); font-style: italic; text-align: center; }
 
