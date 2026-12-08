@@ -179,7 +179,7 @@ test("2. Библиотека всех 1 139 психосил: строгие и
     if (buildPsySummaryChips(ev, s).length > 0 || summarizePsyPowerBadges(s).length > 0) withEffects++;
   }
 
-  assert.deepEqual(byBook, { core: 439, aeldari: 300, toad: 203, throne: 197 });
+  assert.deepEqual(byBook, { core: 439, aeldari: 192, "aeldari-branches": 108, toad: 203, throne: 197 });
   assert.ok(withEffects >= 600, `Ожидали >= 600 сил с визуальными/механическими эффектами, получили ${withEffects}`);
 
   // Проверка знаковых психосил и исправленных опечаток

@@ -635,7 +635,10 @@ function detectBookAndSource(power, bookHint) {
   if (/«Жабья Книга Псайкеров»/i.test(fx) || disc.startsWith("toad")) {
     return { book: "toad", source: "Жабья Книга Псайкеров" };
   }
-  if (bookHint === "aeldari" || ["warlock", "spiritSeer", "farseer", "voidDreamer", "runesFateBattle", "revenant", "phantasmagoria", "worldSinger"].includes(disc)) {
+  if (bookHint === "aeldari-branches" || ["revenant", "phantasmagoria", "worldSinger"].includes(disc)) {
+    return { book: "aeldari-branches", source: "Книга Аэльдари: Ответвления" };
+  }
+  if (bookHint === "aeldari" || ["warlock", "spiritSeer", "farseer", "voidDreamer", "runesFateBattle"].includes(disc)) {
     return { book: "aeldari", source: "Книга Аэльдари" };
   }
   return { book: "core", source: "Корбук DoomBC" };
@@ -673,14 +676,15 @@ export function compilePsychicPowerMechanics(power, { bookHint = "" } = {}) {
   }
 
   // 4. Поддержание («Поддержание: Полудействие / Полное действие / Реакция»)
+  // Игнорируем условные примечания в скобках вроде «(вне природы — Полудействие)».
   if (sys.sustainable && (!sys.sustainAction || sys.sustainAction === "free")) {
     const susM = fx.match(/Поддержание:\s*([^.◆]+?)(?:\.|$)/i);
     if (susM) {
-      const sv = susM[1].trim().toLowerCase();
-      if (/полн/.test(sv)) sys.sustainAction = "full";
+      const sv = susM[1].replace(/\([^)]*\)/g, "").trim().toLowerCase();
+      if (/своб/.test(sv)) sys.sustainAction = "free";
+      else if (/полн/.test(sv)) sys.sustainAction = "full";
       else if (/полу/.test(sv)) sys.sustainAction = "half";
       else if (/реакц/.test(sv)) sys.sustainAction = "reaction";
-      else if (/своб/.test(sv)) sys.sustainAction = "free";
     }
   }
 

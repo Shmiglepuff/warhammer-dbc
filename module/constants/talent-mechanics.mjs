@@ -185,22 +185,127 @@ export const TALENT_MECH = {
   "Fan of Knives":     { hit: [{ ranged: true, mod: 10, when: "парное метательное" }] },
   "Savage":            { toggle: { melee: true, label: "Savage: +2 Успеха (парные когти)", fx: () => ({ deg: 2 }) }, reroll: "одну неудачную атаку парными когтями в Ход" },
   "Blademaster":       { reroll: "неудачную атаку клинковым оружием (раз в Раунд)" },
-  "Wrestler":          { reroll: "тест Борьбы / Захвата / Уклонения от Захвата (раз в Ход)" }
+  "Wrestler":          { reroll: "тест Борьбы / Захвата / Уклонения от Захвата (раз в Ход)" },
+
+  // ── Аэльдари / Друкхари / Арлекины («Книга Аэльдари» и «Ответвления») ─────
+  "Eldanesh Technique": {
+    toggle: {
+      melee: true,
+      label: "Техника Эльданеша: A.b вместо S.b в урон оружия (разница A.b − S.b)",
+      fx: (a) => {
+        const d = bonus(a, "ag") - bonus(a, "s");
+        return d > 0
+          ? { dmg: d, label: `Техника Эльданеша: A.b вместо S.b (+${d} Dmg)` }
+          : { label: "Техника Эльданеша: A.b вместо S.b" };
+      }
+    }
+  },
+  "Eldar Agility": {
+    test: [{
+      char: ["ag"],
+      skill: ["acrobatics"],
+      mod: 0,
+      when: (_a, t) => {
+        const r = Math.min(3, t?.ranks || 1);
+        return `+${r} ОД в начале хода (до ×3${r >= 3 ? "; +1 действие с типом Атака" : ""})`;
+      },
+      note: "Эльдарская Ловкость: +1 ОД в начале каждого своего хода за взятие (до 3×); при 3 взятиях +1 действие с типом Атака."
+    }]
+  },
+  "Cruel Desire": {
+    test: [{
+      char: ["per", "wp"],
+      mod: 0,
+      auto: true,
+      when: "+1 Реакция (только на таланты Боли)",
+      note: "Жестокое Желание: +1 дополнительная Реакция в раунд, тратится только на таланты, связанные с Болью."
+    }]
+  },
+  "Master of Pain": {
+    test: [{
+      char: ["wp", "per"],
+      mod: 0,
+      when: (_a, t) => `−${Math.min(2, t?.ranks || 1)} Очко Боли к активации талантов за ОБ (до ×2)`,
+      note: "Мастер Боли: каждое взятие (до 2×) снижает требуемое кол-во Очков Боли для талантов за Очко Бесчестия на −1."
+    }]
+  },
+  "Speed of the Faolchú": {
+    test: [{
+      skill: ["dodge", "acrobatics"],
+      char: ["ag"],
+      mod: 0,
+      when: "+2 SPD вне боя; +1/+2 SPD от движения прошлого раунда (или 1/2 Реакции на смещение без провоцирования атак)",
+      note: "Скорость Сокола: +2 SPD вне битвы; в битве +1 SPD после полу-/полного движения или +2 SPD после натиска/бега; без движения — 1/2 Реакции на полу-/полное движение без свободных атак."
+    }]
+  },
+  "Lost Nobility": {
+    test: [
+      { skill: SOCIAL, mod: 10, when: "общение с представителями власти и аристократии" },
+      { skill: SOCIAL, mod: 30, when: "социальный тест с обладателем Lost Nobility" },
+      { skill: ["linguistics"], mod: 0, note: "Потерянное Благородство: все навыки Linguistics считаются на 1 ступень дружественнее при продвижении." }
+    ],
+    reroll: "любой социальный тест, кроме Запугивания (1 раз в сцену)"
+  },
+  "Performance": {
+    test: [{
+      skill: ["acrobatics", "dodge", "charm", "deceive"],
+      char: ["ag"],
+      mod: 0,
+      when: (a) => `Выступление Арлекина: 1/Раунд за Реакцию + Очко Судьбы → +${bonus(a, "ag")} (A.b) к поглощению урона до след. хода`,
+      note: "Выступление (Арлекин): раз в раунд за Реакцию и Очко Судьбы увеличивает поглощение урона на +A.b до начала следующего хода."
+    }]
+  },
+  "Dancing Among The Fire": {
+    test: [{
+      skill: ["dodge", "parry"],
+      adv: true,
+      when: "физическое избегание против Короткой или Длинной Очереди (Преимущество)"
+    }]
+  },
+  "Eldar Weapon Training": {
+    test: [{
+      char: ["ws", "bs"],
+      mod: 0,
+      note: "Эльдарская Тренировка: владение всеми специализациями Melee Training и Weapon Training для стандартного вооружения Аэльдари (без штрафа −20)."
+    }]
+  },
+  "Kabalite Weapon Training": {
+    test: [{
+      char: ["ws", "bs"],
+      mod: 0,
+      note: "Тренировка Кабалита: владение всеми специализациями Melee Training и Weapon Training для вооружения Друкхари (без штрафа −20)."
+    }]
+  }
 };
 
 // ── Таланты актора: имя (EN до « / »), специализация, число взятий ─────────────
 let _slugIndex = null;
+let _foldIndex = null;
 let _slugIndexCount = -1;
+const _foldKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function _ensureTalentIndexes() {
+  const keys = Object.keys(TALENT_MECH);
+  if (!_slugIndex || !_foldIndex || _slugIndexCount !== keys.length) {
+    _slugIndex = new Map();
+    _foldIndex = new Map();
+    for (const k of keys) {
+      _slugIndex.set(toTalentSlug(k), k);
+      _foldIndex.set(_foldKey(k), k);
+    }
+    _slugIndexCount = keys.length;
+  }
+}
 function _resolveTalentKeyBySlug(slug) {
   const s = normalizeSlug(slug);
   if (!s) return "";
-  const keys = Object.keys(TALENT_MECH);
-  if (!_slugIndex || _slugIndexCount !== keys.length) {
-    _slugIndex = new Map();
-    for (const k of keys) _slugIndex.set(toTalentSlug(k), k);
-    _slugIndexCount = keys.length;
-  }
+  _ensureTalentIndexes();
   return _slugIndex.get(s) || "";
+}
+function _resolveTalentKeyByName(en) {
+  if (!en) return "";
+  if (TALENT_MECH[en]) return en;
+  _ensureTalentIndexes();
+  return _foldIndex.get(_foldKey(en)) || en;
 }
 
 export function ownedTalents(actor) {
@@ -213,7 +318,7 @@ export function ownedTalents(actor) {
     let spec = String(i.system?.specialization || "").trim();
     if (pm) { en = pm[1].trim(); spec = spec || pm[2].trim(); }
     const slugKey = _resolveTalentKeyBySlug(i.system?.slug);
-    const key = slugKey || en;
+    const key = slugKey || _resolveTalentKeyByName(en);
     const mech = TALENT_MECH[key];
     let rec = out.get(key);
     if (!rec) {
@@ -370,6 +475,32 @@ export function talentDamageIn(actor) {
 /** Правила Усталости от талантов: Set("tireless" | "mentalFortitude"). */
 export function talentFatigueRules(actor) {
   return new Set([...ownedTalents(actor).values()].map(t => t.mech?.fatigue).filter(Boolean));
+}
+
+/** Бонус ОД от «Eldar Agility / Эльдарская Ловкость» (+1 ОД за взятие до 3×; на 3-м +1 действие Атака). */
+export function eldarAgilityBonus(actor) {
+  const rec = ownedTalents(actor).get("Eldar Agility");
+  const ranks = Math.min(3, rec?.ranks || 0);
+  return { ranks, ap: ranks, extraAttack: ranks >= 3 };
+}
+
+/** Доп. Реакция на таланты Боли от «Cruel Desire / Жестокое Желание». */
+export function cruelDesireReactions(actor) {
+  return ownedTalents(actor).has("Cruel Desire") ? 1 : 0;
+}
+
+/** Снижение стоимости талантов за ОБ в Очках Боли от «Master of Pain / Мастер Боли» (до −2). */
+export function masterOfPainDiscount(actor) {
+  const rec = ownedTalents(actor).get("Master of Pain");
+  return Math.min(2, rec?.ranks || 0);
+}
+
+/** Проверка владения эльдарским / кабалитским оружием по талантам тренировки. */
+export function hasEldarWeaponTraining(actor, kind = "any") {
+  const owned = ownedTalents(actor);
+  if (kind === "eldar") return owned.has("Eldar Weapon Training");
+  if (kind === "kabalite") return owned.has("Kabalite Weapon Training");
+  return owned.has("Eldar Weapon Training") || owned.has("Kabalite Weapon Training");
 }
 
 /**

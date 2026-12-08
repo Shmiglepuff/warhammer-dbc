@@ -7,6 +7,19 @@ import { _getAmmoSpent, chatMode, applyChatMode } from "../../helpers/utils.mjs"
 import { evalTest, testOpts }                     from "../../helpers/test.mjs";
 import { esc }                                    from "../../helpers/html.mjs";
 import { jamThreshold, buildPropertyChatBlock }   from "../weapon-properties.mjs";
+import { isSplinter }                             from "../../constants/drukhari-splinter.mjs";
+
+/**
+ * Множитель свойства Storm (X) для числа попаданий и расхода боеприпасов:
+ *  • обычное оружие: только на очередях (semi/full/wideSemi/wideFull);
+ *  • осколочное оружие Друкхари (Ответвления #1265): также на одиночном выстреле (single).
+ */
+export function calcStormMultiplier(wp, sys, rofMode) {
+  if (!wp?.storm) return 1;
+  const isBurst = rofMode === "semi" || rofMode === "full" || rofMode === "wideSemi" || rofMode === "wideFull";
+  const splinterSingle = rofMode === "single" && isSplinter(sys);
+  return (isBurst || splinterSingle) ? (wp.stormRating || 2) : 1;
+}
 
 /**
  * Выполняет бросок попадания, обрабатывает клин/перегрев, вычисляет локацию,
@@ -204,8 +217,9 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
           break;
         }
       }
-      // Шторм (X) и Спаренное/Квад работают независимо (стр. 170).
-      if (wp.storm && rofMode !== "single" && rofMode !== "suppression") hitsCount *= (wp.stormRating || 2);
+      // Шторм (X) и Спаренное/Квад работают независимо (стр. 170; осколочное Друкхари — также на одиночном, Ответвления #1265).
+      const stormMult = calcStormMultiplier(wp, sys, rofMode);
+      if (stormMult > 1 && rofMode !== "suppression") hitsCount *= stormMult;
       if (wp.twinLinked && hitsCount > 0 && twinBoth) hitsCount += 1;
     }
   } else if (!isMelee) {
@@ -231,10 +245,10 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
   };
 
   // Тратим патроны (оружие без магазина 0/0 патроны не тратит).
-  // Шторм (X) умножает расход только на очередях, не на одиночных выстрелах (стр. 170).
+  // Шторм (X) умножает расход на очередях, а для осколочного оружия Друкхари — и на одиночных выстрелах.
   let ammoWarning = "";
   if (!isMelee && !isThrown && rofMode !== "melee" && hasMag) {
-    const stormAmmoMult = (wp.storm && isBurstRof) ? (wp.stormRating || 2) : 1;
+    const stormAmmoMult = calcStormMultiplier(wp, sys, rofMode);
     ammoSpent = effBaseAmmo * (wp.ammoMult || 1) * stormAmmoMult * (maximalOn ? 2 : 1);
     // При перебросе/+10 за Очко Судьбы это тот же выстрел — патроны не тратятся повторно.
     if (ammoSpent > 0 && !opts.skipAmmo) {

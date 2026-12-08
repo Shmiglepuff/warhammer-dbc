@@ -114,6 +114,19 @@ const _AMMO_LIBRARY = [
     desc: "Боеприпас для экзотического оружия Механикум. 1 единица = полный магазин." }),
   A("Экзотическая амуниция", { folder: [F_STD], cat: "exotic", wt: ["exotic"], r: 2,
     desc: "Боеприпас для экзотического оружия. 1 единица = полный магазин." }),
+  // ── Стандартные боеприпасы Аэльдари и Друкхари (ael#2023, br#1355) ──
+  A("Психокостяные кристаллы", { folder: [F_STD], cat: "shuriken_crystals", wt: ["shuriken"], r: -3, book: "aeldari",
+    desc: "Стандартные психокостяные кристаллы-сердечники для сюрикен-оружия Аэльдари. 1 единица = полный магазин." }),
+  A("Призменные кристаллы", { folder: [F_STD], cat: "batteries", wt: ["prisma"], r: 2, book: "aeldari",
+    desc: "Стандартные кристаллы-накопители для призменного оружия Аэльдари. Могут перезаряжаться от психокостяной сети (или переводиться через Психозарядник). 1 единица = полный магазин." }),
+  A("Моносетевые капсулы", { folder: [F_STD], cat: "monofilament", wt: ["monofilament"], r: -1, book: "aeldari",
+    desc: "Стандартные капсулы с мономолекулярной сетью для моносетевого оружия Аэльдари. 1 единица = полный магазин." }),
+  A("Мононитевые капсулы", { folder: [F_STD], cat: "monofilament", wt: ["monofilament"], r: 0, book: "aeldari",
+    desc: "Стандартные капсулы с мономолекулярной нитью для мононитевого оружия Аэльдари. 1 единица = полный магазин." }),
+  A("Фузионное топливо", { folder: [F_STD], cat: "melta_fuel", wt: ["fusion"], r: 1, book: "aeldari",
+    desc: "Стандартная топливная ячейка для фузионного оружия Аэльдари. 1 единица = полный магазин." }),
+  A("Темносветовое топливо", { folder: [F_STD], cat: "darklight_fuel", wt: ["darklight"], r: 2, book: "aeldari-branches",
+    desc: "Стандартная капсула антисвета для тёмносветового оружия Друкхари. 1 единица = полный магазин." }),
 
   // ══════════════ ПУЛИ (специальные) ══════════════
   A("Трассер", { folder: [F_BUL], cat: "bullets", wt: WT_SOLID, r: -2,
@@ -354,7 +367,7 @@ const _AMMO_LIBRARY = [
     desc: "Прометий, пропитанный силой демонов в колдовском ритуале (легион Тысячи Сынов). Даёт +4 Пробитие и Tearing, но только на начальном попадании." }),
 
   // ─────────── Осколочное (Друкхари): ядокристаллы ───────────
-  A("Базовые Ядокристаллы", { folder: [F_SPLINTER], cat: "splinter_crystals", wt: WT_SPLINTER, r: 0,
+  A("Базовые Ядокристаллы", { folder: [F_SPLINTER], cat: "splinter_crystals", wt: WT_SPLINTER, r: -1,
     props: "Toxic (2)",
     desc: "Классические ядовитые кристаллы, используемые в осколочном оружии. Дают Toxic (2). Если применяется любой другой боеприпас, то Toxic с осколочного оружия пропадает." }),
   A("Антикоагулянты", { folder: [F_SPLINTER], cat: "splinter_crystals", wt: WT_SPLINTER, r: 0,
@@ -396,6 +409,7 @@ for (const x of AEL_AMMO_EXT) {
   const rmNote = x.rm?.length ? ` Снимает свойства: ${x.rm.join(", ")}.` : "";
   _AMMO_LIBRARY.push(A(x.name, {
     folder: [x.folder], cat: x.cat, wt: x.wt, r: x.r,
+    book: x.book || (String(x.folder || "").startsWith("Друкхари") ? "aeldari-branches" : "aeldari"),
     dmg: x.dmg, dmgDice: x.dmgDice, pen: x.pen, rng: x.rng, wp: x.wp,
     props: (x.special || "").slice(0, 240) + rmNote, desc: x.desc
   }));

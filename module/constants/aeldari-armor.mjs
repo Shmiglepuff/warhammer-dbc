@@ -45,7 +45,10 @@ function parseArmorProps(str) {
       // машинное поле — раньше он уходил только текстом и ни на что не влиял.
       const n = Number(rating);
       if (Number.isFinite(n) && String(n) === rating.trim()) ratings[key] = n;
-      else notes.push(`${name} (${rating})`);
+      else {
+        if (key === "protective" && /^[A-Z]\.b$/i.test(rating.trim())) ratings[key] = rating.trim();
+        notes.push(`${name} (${rating})`);
+      }
     }
   }
   return { properties, notes, ratings };
@@ -62,7 +65,9 @@ function A(folder, name, o) {
   return {
     folder, name, type: "armor",
     system: {
-      armorType: o.at || "power",
+      ...(o.book ? { book: o.book } : {}),
+      ...(o.desc ? { description: o.desc } : {}),
+      armorType: o.at || "mesh",
       // Друкхарийская броня считается по своей таблице Качества (5 уровней,
       // Poor даёт Сочленения, Good/Best/Arts дают +1/+2/+3 AP всем частям).
       drukhari: folder?.[0] === "Друкхари",
@@ -112,7 +117,7 @@ const _AELDARI_ARMOR = [
   A(MESH, "Эльдарская Пустотная Броня", { ap:[5,5,5,5], props:"Protective (4), Sealed, Stealthed, Void, Wraithbone Regeneration", wt:4, av:2, note:"Ретинальный дисплей, охотничий визор; моды Thermal, Cooler, Osmotic Life Sustainer, Bio-Monitor; в вакууме/слабой гравитации Flyer (12); лёгкий ранец." }),
   A(MESH, "Рунная Броня", { ap:[6,7,6,6], props:"Aspect (Видящие), Protective (6), Runes of Protection, Sealed, Stealthed, Void, Wraithbone Regeneration", wt:3, av:3, note:"AP работает против варп-урона. +2 бPR к Runes of Protection. Усиления поглощения по свойствам оружия (см. справочник). Специализации: Варлока/Духовидца/Провидца/Певца Кости." }),
   A(MESH, "Плащ Теней", { ap:[0,1,1,1], props:"Aspect (Видящие), Cloak, Stealthed, Undersuit", wt:1, av:3, note:"Видящий (Следующий+): до 3 раз/бой Свободным действием — психосила Крепость Туманов (бPR 6)." }),
-  A(MESH, "Роба Чемпиона", { ap:[0,1,1,1], props:"Aspect (Видящие), Cloak, Stealthed, Undersuit", wt:3, av:3, note:"+10 атака, +20 командование. 1 тPR → 2 аблативных AP (психощит, слабеет 1d5+1/раунд)." }),
+  A(MESH, "Роба Чемпиона", { ap:[0,1,1,1], props:"Aspect (Видящие), Stealthed, Undersuit", wt:3, av:3, note:"+10 атака, +20 командование. 1 тPR → 2 аблативных AP (психощит, слабеет 1d5+1/раунд)." }),
   A(MESH, "Мантия Смеющегося Бога", { ap:[0,0,0,0], props:"Protective (A.b), Stealthed", wt:0, av:4, note:"AP = A.b−4 по всем зонам. +2 к максимуму Очков Судьбы; всегда возвращается владельцу." }),
   A(MESH, "Шлем Арасты", { ap:[6,0,0,0], props:"Special", wt:0, av:4, note:"Шлем. Трейт Fear (2/+1). Встраивается в любую броню." }),
   A(MESH, "Броня Провидца", { ap:[2,2,2,2], props:"Aspect (Провидцы/Путевидцы), Protective (4), Runes of Protection, Stealthed", wt:1, av:4, note:"+10 манифестация, +20 сопротивление психосилам/одержимости (×2 против Слаанеш), +30 на Прорицание/ритуалы." }),
@@ -130,7 +135,7 @@ const _AELDARI_ARMOR = [
   A(ASP, "Броня Огненного Дракона", { at:"aspect", ap:[7,8,7,7], maxA:60, wb:10, props:"Aspect (Огненные Драконы), Hard, Protective (7), Sealed, Stealthed, Void, Wraithbone Regeneration", wt:15, av:4 }),
   A(ASP, "Броня Пикирующего Ястреба", { at:"aspect", ap:[5,6,5,5], props:"Aspect (Пикирующие Ястребы), Protective (5), Sealed, Void, Wraithbone Regeneration", wt:5, av:4, note:"Встроенные спектральные крылья." }),
   A(ASP, "Броня Сияющего Копья", { at:"aspect", ap:[7,8,7,7], maxA:50, wb:10, props:"Aspect (Сияющие Копья), Hard, Protective (7), Sealed, Stealthed, Void, Wraithbone Regeneration", wt:15, av:4, note:"+20 на управление гравициклами." }),
-  A(ASP, "Броня Тёмного Жнеца", { at:"aspect", ap:[8,8,8,8], maxA:45, wb:10, props:"Aspect (Тёмные Жнецы), Hard, Protective (8), Sealed, Stealthed, Void, Wraithbone Regeneration", wt:25, av:4, note:"Без движения: Auto-Stabilized и Sturdy; дальномер тёмных жнецов." }),
+  A(ASP, "Броня Тёмного Жнеца", { at:"aspect", ap:[8,8,8,8], maxA:45, wb:10, sb:10, props:"Aspect (Тёмные Жнецы), Hard, Protective (8), Sealed, Stealthed, Void, Wraithbone Regeneration", wt:25, av:4, note:"Без движения: Auto-Stabilized и Sturdy; дальномер тёмных жнецов." }),
   A(ASP, "Броня Теневого Фантома", { at:"aspect", ap:[7,8,7,7], wb:5, props:"Aspect (Теневые Фантомы), Hard, Protective (7), Sealed, Stealthed, Void, Wraithbone Regeneration", wt:10, av:5, note:"Спектральные крылья и голо-поле R3." }),
   A(ASP, "Броня Экзарха", { at:"aspect", ap:[0,0,0,0], wb:5, props:"Aspect (Экзархи)", wt:0, av:5, note:"+1/+1/+1/+1 AP к носимой аспектной броне. Слияние с душами камня (−30 пока не слился). Считается любой аспектной бронёй." }),
   A(ASP, "Броня Горху", { at:"aspect", ap:[7,8,7,7], wb:15, sb:10, props:"Protective (8), Sealed, Void, Wraithbone Regeneration", wt:10, av:5, note:"Regeneration (7), Undying + таланты; нельзя снять; проклятие забвения навыков (см. справочник)." }),
@@ -139,16 +144,17 @@ const _AELDARI_ARMOR = [
   A(ASP, "Пластина Стража Душ", { at:"aspect", ap:[0,5,5,5], props:"Protective (5), Sealed, Void, Wraithbone Regeneration", wt:5, av:5, note:"+10 WS/BS на тесты, +10 S/A на атакующие. Снимает форс. «ничью» против Unnatural." }),
   A(ASP, "Шлем Стража Кселльтона", { at:"aspect", ap:[6,0,0,0], props:"Special", wt:0, av:5, note:"Шлем. Психокостяные конструкты в 100 м видят носителя сквозь преграды; Fanatic к нему, ×2 SPD. Берёт свойства носимой брони." }),
   A(ASP, "Призрачный Шлем Алишазиера", { at:"aspect", ap:[6,0,0,0], props:"Runes of Protection, Special", wt:0, av:5, note:"Шлем. Best.Q Призрачный Шлем с камнем душ Алишазиеры (бПР 9, хар-ки 50, W 70) — советы/манифестация." }),
+  A(ASP, "Фениксийские Латы", { at:"aspect", book:"aeldari", ap:[14,14,14,14], ap2:[3,5,4,4], wb:20, sb:10, props:"Hard, Protective (10), Sealed, Stealthed, Void", wt:20, av:5, note:"R: † (уникальный артефакт Феникс Лордов). Сверхброня (вторичный профиль AP: 3/5/4/4). W +20, S +10. Работает по правилам Брони Экзарха; AP не снижается; камень душ и броня неуничтожимы.", desc:"Легендарная броня Феникс Лордов Аэльдари (R: †). Внутри находятся первые неуничтожимые камни душ, хранящие личности всех прошлых носителей. Работает по правилам Брони Экзарха, но носитель автоматически сливается с личностью Феникс Лорда. Ни камень душ, ни броня не могут быть уничтожены, очищены, осквернены или опустошены; AP брони не может быть снижено никаким образом; ядро и броня самовосстанавливаются." }),
 
   // ─────────────────────────── ДРУКХАРИ ───────────────────────────
   A(DARM, "Туника из Ксеношкуры", { at:"mesh", ap:[0,0,0,3], props:"Soft", wt:2, av:-1, note:"Одежда Мандрагор. Варианты по шкуре: человек (1 AP, R−3), бритвокрыл (2 AP, Spikes Pen 3 Razor Sharp), адский паук (3 AP, Spikes Toxic 1), Когтистый Дьявол (4 AP, Flak), Кхимера (2 AP, +2 vs Warp Weapon), Мегазавр (6 AP, Flak)." }),
   A(DARM, "Ксеноячеистая Броня", { at:"mesh", ap:[4,4,4,4], props:"Flak, Sealed, Stealthed", wt:3, av:-1, note:"Flak — против Осколочного (Best.Q) и Стаб (Good.Q) оружия." }),
-  A(DARM, "Кабалитская Броня", { at:"power", ap:[4,5,4,4], props:"Protective (4), Sealed, Stealthed, Void", wt:5, av:-1, note:"Затвердевает по приказу; Хим-Инжектор стимуляторов; крепится к нервам (минута надеть/снять). Моды Spikes, Foam Sealant, Vox Link, плечевой когитатор. Не-Друкхари: W+0/T+0 или 1d5 усталости/урона в W." }),
-  A(DARM, "Ведьмин Костюм", { at:"mesh", ap:[0,3,3,3], props:"", wt:1, av:0, note:"Передняя арка 180° — этот профиль; задняя 180° — –/2/2/2. Под него попадает броня Геллионов/Разбойников. Гладиатор: считается 2 AP и не закрывает всё тело." }),
-  A(DARM, "Затвердевшая Кожа", { at:"mesh", ap:[0,0,0,0], wb:5, props:"Special", wt:3, av:1, note:"AP = T.b носителя (для не-Друкхари — 3/4/3/3). W +5." }),
-  A(DARM, "Психокостяной Тканый Костюм", { at:"power", ap:[4,5,5,5], wb:5, props:"Sealed, Stealthed", wt:1.3, av:2, note:"W +5. Встроенные поля (по качеству): Защитное (купол 1–25/5), Рассеивающее (дым 2 м, Nimble→20), Амортизирующее (Good.Q, Flak), Подавляющее (Best.Q, Blunted 0, −10 психотестам). Био-монитор, вокс, ретин. дисплей." }),
-  A(DARM, "Призрачная Броня", { at:"power", ap:[6,7,6,6], props:"Protective (4), Sealed, Void", wt:2.5, av:3, note:"Тяжёлый доспех (силовой для модов). Поля: Защитное (1–35/1, перегрузка → Blinding 2), Рассеивающее (Nimble→30), Амортизирующее (Good.Q, Flak + Protective 4), Подавляющее (Best.Q, Blunted 1, −20 психотестам)." }),
-  A(DARM, "Латы Инкуба", { at:"power", ap:[10,12,10,10], maxA:65, wb:5, sb:10, props:"Hard, Protective (6), Sealed, Void", wt:8, av:4, note:"W +5, S +10. Неперегружаемый Щит-Дефлектор 1–20/–. Как Кабалитская Броня. Иммунитет к радиации/давлению. Боевой костюм инкуба: R−1, AP −5 во всех частях." }),
+  A(DARM, "Кабалитская Броня", { at:"mesh", ap:[4,5,4,4], props:"Protective (4), Sealed, Stealthed, Void", wt:5, av:-1, note:"Затвердевает по приказу; Хим-Инжектор стимуляторов; крепится к нервам (минута надеть/снять). Моды Spikes, Foam Sealant, Vox Link, плечевой когитатор. Не-Друкхари: W+0/T+0 или 1d5 усталости/урона в W." }),
+  A(DARM, "Ведьмин Костюм", { at:"mesh", ap:[0,3,3,3], ap2:[0,2,2,2], ap2kind:"rear", props:"", wt:1, av:0, note:"Передняя арка 180° — 0/3/3/3; задняя арка 180° — 0/2/2/2. Под него попадает броня Геллионов/Разбойников. Гладиатор: считается 2 AP и не закрывает всё тело." }),
+  A(DARM, "Затвердевшая Кожа", { at:"mesh", ap:[0,0,0,0], wb:5, props:"Special", wt:3, av:1, note:"AP = T.b носителя (макс. 8 AP). W +5." }),
+  A(DARM, "Психокостяной Тканый Костюм", { at:"mesh", ap:[5,5,5,5], wb:5, props:"Sealed, Stealthed, Void", wt:1.3, av:2, note:"W +5. Встроенные поля (по качеству): Защитное (купол 1–25/5), Рассеивающее (дым 2 м, Nimble→20), Амортизирующее (Good.Q, Flak), Подавляющее (Best.Q, Blunted 0, −10 психотестам). Био-монитор, вокс, ретин. дисплей." }),
+  A(DARM, "Призрачная Броня", { at:"mesh", ap:[6,7,6,6], props:"Protective (4), Sealed, Void", wt:2.5, av:3, note:"Тяжёлый доспех (силовой для модов). Поля: Защитное (1–35/1, перегрузка → Blinding 2), Рассеивающее (Nimble→30), Амортизирующее (Good.Q, Flak + Protective 4), Подавляющее (Best.Q, Blunted 1, −20 психотестам)." }),
+  A(DARM, "Латы Инкуба", { at:"mesh", ap:[9,10,9,9], maxA:60, wb:10, sb:10, props:"Hard, Protective (9), Sealed, Void", wt:8, av:5, note:"W +10, S +10. Неперегружаемый Щит-Дефлектор 1–20/–. Как Кабалитская Броня. Иммунитет к радиации/давлению. Без тренировки Инкуба: без +S, Max.A 30, −40 на атаки. Редкость −1 для Инкуба." }),
 
   // ─────────────────────────── ИМПЕРСКОЕ: ПРИМИТИВНАЯ ───────────────────────────
   A(IMP_APRIM, "Выделанная Кожа", { at:"simple", ap:[0,1,1,1], props:"Primitive, Soft, Undersuit", wt:2, av:-3 }),
@@ -204,7 +210,6 @@ const _AELDARI_ARMOR = [
   A(IMP_AMESH, "Ксено-Ячейка", { at:"mesh", ap:[4,5,4,4], props:"Protective (4), Sealed, Stealthed, Void", wt:1, av:2 }),
   A(IMP_AMESH, "Тяжёлая Ксено-Ячейка", { at:"mesh", ap:[6,7,6,6], props:"Hard, Protective (6), Sealed, Stealthed, Void", wt:3, av:3 }),
   A(IMP_AMESH, "Ксено-Ячеистые Латы", { at:"mesh", ap:[8,10,8,8], maxA:50, props:"Gorget (7), Hard, Heavy, Protective (8), Sealed, Stealthed, Void", wt:8, av:4 }),
-  A(IMP_AMESH, "Фениксийские Латы", { at:"mesh", ap2:[3,5,4,4], ap:[14,14,14,14], props:"Hard, Protective (10), Sealed, Stealthed, Void", wt:1, av:5, note:"Вторичный профиль AP: 3/5/4/4." }),
 
   // ─────────────────────────── ИМПЕРСКОЕ: ПРОЧАЯ ───────────────────────────
   A(IMP_AOTHER, "Ксено-Шкуры", { at:"simple", ap:[0,6,6,0], maxA:50, props:"Soft", wt:9, av:1 }),
@@ -251,8 +256,9 @@ const _AELDARI_ARMOR = [
   // ─────────────────────────── АРЛЕКИНЫ: СНАРЯЖЕНИЕ ───────────────────────────
   // Снаряжение арлекинов: для арлекина редкость −2; работает только в одобренных руках;
   // иммунно к Haywire/Null-полям; трофей у не-арлекина — как Poor.Q.
-  A(HQ_ARM, "Голокостюм (Dathedi)", { at:"mesh", ap:[0,3,3,3], maxA:100, wt:0.1, av:4, props:"Protective (A.b), Stealthed, Wraithbone Regeneration", note:"Все атаки по носителю −3×A.b. Встроенное голо-поле R2. Переброс с +25 на встречные тесты против психосил/демонических даров/Одержимости. Против Варп-Оружия AP = A.b. С Ложным Лицом получает Sealed и Void. Не работает вместе с другой бронёй." }),
-  A(HQ_ARM, "Ложное Лицо (Agaith)", { at:"mesh", ap:[3,0,0,0], maxA:100, wt:0.1, av:4, note:"Маска (голова). Скрывает эмоции/мысли даже от психосил. Fear (2) (включая демонов ниже герольда). Иммунитет к Hallucinogenic. Good.Q Психофокус; Best.Q противогаз/ингалятор/фото-визор/ребризер/глушащие беруши/охотничий визор/ретинальный дисплей. Warp Sight. +3 AP головы. Вариации: Перекошенная / Ужасная / Страшная Маска." }),
+  A(HQ_ARM, "Голокостюм (Dathedi)", { at:"mesh", book:"aeldari-branches", ap:[0,3,3,3], maxA:100, wt:0.1, av:4, props:"Protective (A.b), Stealthed, Wraithbone Regeneration", note:"Встроенное голо-поле R3 (Poor.Q: R1, Good.Q: R4, Best.Q: R5). Встроенные системы/модификации (независимо от типа): Holo-Veil, Hydra Coils, Thermal, Cooler, Foam Sealant, Magnetized Boot Soles, Autosenses. Ячеистая броня. С Ложным Лицом даёт Sealed и Void. Не даёт эффектов вместе с другой бронёй.", desc:"Голокостюм (Dathedi). Встроено голо-поле R3 (Poor.Q снижает до R1, Good.Q повышает до R4, Best.Q — до R5). Встроенные системы и модификации (независимо от типа): Holo-Veil, Hydra Coils, Thermal, Cooler, Foam Sealant, Magnetized Boot Soles, Autosenses. Как и вся эльдарская броня — ячеистая. Вместе с Ложным Лицом даёт свойства Sealed и Void. Не даёт никаких эффектов, если носится любая иная броня." }),
+  A(HQ_ARM, "Ложное Лицо (Agaith)", { at:"mesh", book:"aeldari-branches", ap:[3,0,0,0], maxA:100, wt:0.1, av:4, note:"Шлем AP 3; принимает модификации и системы силовой брони. Встроены Vox Link и Autosenses. Фиксирует попытки чтения мыслей (даёт ложные данные); все тесты Scrutiny против носителя автопроваливаются; голографическая смена выражения. Вариации: Перекошенная (подход в ББ / взгляд в лицо / избират. или прицел. атака → тест против Fear 3, даже демоны; астартес/машины застывают), Ужасная (при атаке W+20 — изучить врага: Fear 1 для остальных, сверхъестественный Fear 4 для изученного), Страшная (враги в W.b×3 м не автопроходят Страх/Шок/Подавление и получают −5, не складывается). Poor.Q: без систем/модов; Good.Q: Good.Q Пси-Капюшон; Best.Q: Best.Q Психофокус и Пси-Капюшон + неограниченно визоров.", desc:"Ложное Лицо (Agaith) — шлем AP 3, принимающий модификации и системы силовой брони. Встроены Vox Link и Autosenses. Фиксирует попытки прочитать сознание/помыслы и выдаёт ложные данные; все тесты Scrutiny против носителя автоматически проваливаются; выражение маски голографически меняется. Три вариации: Перекошенная Маска (Fear 3 при сближении/взгляде в лицо/избирательной или прицельной атаке, в т.ч. демоны, астартес/машины застывают), Ужасная Маска (тест W+20 при атаке: Fear 1 для всех, сверхъестественный Fear 4 для изученной цели), Страшная Маска (враги в W.b×3 м не автопроходят Страх/Шок/Подавление и получают −5, не складывается). Poor.Q: не даёт системы и модификации. Good.Q: устанавливает Good.Q Пси-Капюшон. Best.Q: устанавливает Best.Q Психофокус и Пси-Капюшон, неограниченно визоров." }),
+  A(HQ_ARM, "Униформа Шута Смерти / Death Jester Uniform", { at:"mesh", book:"aeldari-branches", ap:[8,8,8,8], maxA:100, wt:0.1, av:4, props:"Hard, Protective (A.b), Sealed, Special, Void, Wraithbone Regeneration", note:"Встроены Best.Q Photo-Visor, Preysense Visor, Retinal Display, Rebreather и Dark Reaper Range Finder. Встроенный рюкзак с Light Backpack Feed (×5 Clip для оружия Эльдар, сохраняет Quick Draw). Трейты Auto-Stabilized и Sturdy. В остальном работает как Dathedi. Позволяет без штрафов использовать оружие с техники арлекинов.", desc:"Крепкая броня Шутов Смерти (Мантия Смерти / Марганшок). Имеет встроенные Best.Q Photo-Visor, Preysense Visor, Retinal Display, Rebreather и Dark Reaper Range Finder, а также рюкзак, дающий модификацию Light Backpack Feed (×5 Clip для оружия Эльдар с сохранением Quick Draw). Даёт трейты Auto-Stabilized и Sturdy. В остальном работает как Dathedi. Пока персонаж носит эту броню, он может без штрафов использовать оружие с техники арлекинов." }),
   // Артефакты Чёрной Библиотеки
   A(HQ_ARM, "Звёздное Одеяние", { at:"mesh", ap:[0,3,3,3], maxA:100, wt:0.1, av:5, props:"Protective (A.b), Stealthed, Wraithbone Regeneration", note:"Как Best.Q Голокостюм (Dathedi). Неперегружаемый щит-дефлектор 1–50/– (до 1–90/–, если в прошлом раунде носитель действовал или избегал). Рукопашные атаки по носителю получают Blinding (A.b)." }),
   A(HQ_ARM, "Маска Секретов", { at:"mesh", ap:[3,0,0,0], maxA:100, wt:0.1, av:5, note:"Как Best.Q Ложное Лицо (Agaith). Иммунитет к Страху/Шоку/Подавлению; Fear (4) (даже высшие демоны/бесстрашные). Провалившие тест Страха становятся Беспомощными (неуменьшаемо). После боя — цена по решению ГМ." })

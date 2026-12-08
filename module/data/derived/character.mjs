@@ -13,6 +13,8 @@ import { classifyImplant } from "../../constants/body-map.mjs";
 import { implantMech, ironModForQuality } from "../../constants/implant-mechanics.mjs";
 import { computePathPassives } from "../../constants/aeldari-paths.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
+import { ANCIENT_MASTERY_RACES } from "../../constants/races.mjs";
+import { getHarlequinRoleMask } from "../../constants/harlequin-masques.mjs";
 import { manifestProfile } from "../../constants/possession.mjs";
 import { vitalCharMods } from "../../constants/vitals.mjs";
 import { physiology, effectiveNimble } from "../../helpers/physiology.mjs";
@@ -114,6 +116,15 @@ export function _hasChaosPatron(actor, god) {
   return false;
 }
 
+/** Проверить наличие Природы Дара «Древнее Мастерство» (Азуриане/Иннари/Арлекин/Экзодит или явный трейт/класс). */
+export function hasAncientMastery(actor) {
+  const sys = actor?.system || {};
+  if (ANCIENT_MASTERY_RACES.includes(sys.race)) return true;
+  if (sys.psyker?.class === "ancientMastery") return true;
+  const list = Array.isArray(actor?.items) ? actor.items : [...(actor?.items?.values?.() ?? actor?.items ?? [])];
+  return list.some(i => i?.type === "trait" && /Ancient Mastery|Древнее Мастерство/i.test(String(i.name || "")));
+}
+
 /** Расчёт всех производных полей персонажа, демона, демон-принца и NPC. */
 export function prepareCharacterData(actor, system = actor.system) {
   const actorType = actor?.type || "character";
@@ -131,6 +142,24 @@ export function prepareCharacterData(actor, system = actor.system) {
   }
   if (system.paths && !Array.isArray(system.paths)) {
     system.paths = Object.values(system.paths);
+  }
+
+  // Расовые замки (Ответвления): Арлекин Cor = 0 (Will of Cegorach), Друкхари Ins = 0 (Druchiiten).
+  if (actorType === "character" && system.race === "harlequin" && system.corruption) {
+    if (!_getFlag(actor, "warhammer-dbc", "allowCorOverride")) {
+      system.corruption.value = 0;
+    }
+    system.corruption.locked = true;
+  } else if (system.corruption && system.corruption.locked) {
+    system.corruption.locked = false;
+  }
+  if (actorType === "character" && system.race === "drukhari" && system.insanity) {
+    if (!_getFlag(actor, "warhammer-dbc", "allowInsOverride")) {
+      system.insanity.value = 0;
+    }
+    system.insanity.locked = true;
+  } else if (system.insanity && system.insanity.locked) {
+    system.insanity.locked = false;
   }
 
   // Вычисляем бонусы Безумия и Порчи заранее, чтобы формулы поддерживаемых психосил видели актуальные значения.
@@ -159,6 +188,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   system.drugCharMods = drugCharMods;
 
   // ── Предварительный расчёт Пси-Рейтинга для масштабирования поддерживаемых сил ─
+  const ancientMastery = hasAncientMastery(actor);
   const psyBasePR = Number(system.psyker?.rating) || 0;
   let psySustainedCost = 0;
   for (const it of items) {
@@ -166,7 +196,10 @@ export function prepareCharacterData(actor, system = actor.system) {
       psySustainedCost += (it.system.sustainCost ?? 1);
     }
   }
-  const psyCurPR = Math.max(0, psyBasePR - psySustainedCost);
+  const psyCurPR = ancientMastery
+    ? (psyBasePR - psySustainedCost)
+    : Math.max(0, psyBasePR - psySustainedCost);
+  const psyScaleCurPR = Math.max(0, psyCurPR);
   const preCharBonuses = {};
   for (const [ck, cObj] of Object.entries(chars)) {
     const existingB = Number(cObj?.bonus);
@@ -263,9 +296,9 @@ export function prepareCharacterData(actor, system = actor.system) {
         }
       };
       const pev = evaluatePsyEffects(item, {
-        pr: Number(item.system?.manifestedEPR) || psyCurPR || psyBasePR,
+        pr: Number(item.system?.manifestedEPR) || psyScaleCurPR || psyBasePR,
         basePR: psyBasePR,
-        currentPR: psyCurPR,
+        currentPR: psyScaleCurPR,
         deg: Number(item.system?.manifestedDoS) || 1,
         actor: preActorView
       });
@@ -298,7 +331,7 @@ export function prepareCharacterData(actor, system = actor.system) {
         }
       }
     }
-    const eArm = Number(e.armourAll || e.naturalArmour) || 0;
+    const eArm = Number(e.armourAll || e.naturalArmour || e.machine) || 0;
     if (eArm) {
       if (itemHasMech(item, "natural-armour")) natArmourAP = Math.max(natArmourAP, eArm);
       else if (itemHasMech(item, "machine"))   machineAP   = Math.max(machineAP, eArm);
@@ -492,7 +525,16 @@ export function prepareCharacterData(actor, system = actor.system) {
       || /терминатор|экзо[\s-]?костюм|terminator|exo[\s-]?suit/i.test(String(i.name || ""));
   });
   const effMachineAP = hasTermOrExo ? Math.min(3, machineAP) : machineAP;
-  traitArmourAll += Math.max(natArmourAP, effMachineAP);
+  // Развалина Друкхари (Wrack's Body, Ответвления #131): броня Machine и Natural Armour складывается.
+  const stacksNatAndMachine = system.subrace === "wrack"
+    || items.some(i => i.type === "trait" && (
+      i.system?.effects?.stacksNaturalArmourWithMachine
+      || i.system?.stacksNaturalArmourWithMachine
+      || /Wrack.?s Body|Тело Развалины/i.test(String(i.name || ""))
+    ));
+  traitArmourAll += stacksNatAndMachine
+    ? (natArmourAP + effMachineAP)
+    : Math.max(natArmourAP, effMachineAP);
   system.traitCharBonus      = traitCharBonus;
   system.daemonicTb          = daemonicTb;
   system.traitCharValueBonus = traitCharValueBonus;
@@ -698,9 +740,9 @@ export function prepareCharacterData(actor, system = actor.system) {
   psySpecialTags.clear();
   for (const pItem of sustainedSelfPowers) {
     const pevFinal = evaluatePsyEffects(pItem, {
-      pr: Number(pItem.system?.manifestedEPR) || psyCurPR || psyBasePR,
+      pr: Number(pItem.system?.manifestedEPR) || psyScaleCurPR || psyBasePR,
       basePR: psyBasePR,
-      currentPR: psyCurPR,
+      currentPR: psyScaleCurPR,
       deg: Number(pItem.system?.manifestedDoS) || 1,
       actor
     });
@@ -758,6 +800,13 @@ export function prepareCharacterData(actor, system = actor.system) {
 
   if (system.corruption) {
     system.corruption.limit = 100 + (pathPassives.corLimit || 0);
+  }
+  // Экзодит (Ответвления #3298): порог Безумия 120 (но не Порчи).
+  const isExodite = system.race === "exodite"
+    || (system.race === "ynnari" && system.ynnariPast === "exodite")
+    || items.some(i => i.type === "trait" && /^Exodite\s*(\/|$)|^Экзодит\s*$/i.test(String(i.name || "").trim()));
+  if (system.insanity) {
+    system.insanity.limit = isExodite ? 120 : 100;
   }
 
   // Порог Усталости = T.b + W.b (с Mental Fortitude: T.b + 2×W.b; со Знамением Стойкости: +T.b).
@@ -849,7 +898,9 @@ export function prepareCharacterData(actor, system = actor.system) {
   }
   if (system.race === "drukhari" && system.fate) {
     const wb = chars.wp?.bonus ?? 0;
-    const bottomless = Math.min(3, items.filter(i => itemHasMech(i, "bottomless-soul")).length);
+    const bottomless = Math.min(3, items
+      .filter(i => itemHasMech(i, "bottomless-soul"))
+      .reduce((sum, i) => sum + Math.max(1, Number(i.system?.rating) || 1), 0));
     const touchedPain = items
       .filter(i => itemHasMech(i, "touched-by-fate")
         || (i.type === "talent" && /Touched by the Fate|Избранный Судьбой/i.test(String(i.name || ""))))
@@ -1092,6 +1143,26 @@ export function prepareCharacterData(actor, system = actor.system) {
   system.experience.spent   = spentTotal;
   system.experience.current = (system.experience.total || 0) - spentTotal;
 
+  // ── Мириада Масок Арлекина (Ответвления #2858–2864) ────────────────────
+  const isHarlequin = system.race === "harlequin"
+    || (system.race === "ynnari" && system.ynnariPast === "harlequin");
+  const hasMyriadMasks = isHarlequin
+    || items.some(i => i.type === "trait" && /Myriad Masks|Мириада Масок/i.test(String(i.name || "")));
+  const roleMaskObj = hasMyriadMasks ? getHarlequinRoleMask(String(system.harlequinRoleMask || "").trim()) : null;
+  const lightMaskBonus = roleMaskObj?.id === "light" ? 1 : 0;
+  system.harlequinMaskPassive = roleMaskObj
+    ? {
+        id: roleMaskObj.id,
+        name: roleMaskObj.name,
+        rune: roleMaskObj.rune,
+        spdMod: lightMaskBonus,
+        initMod: lightMaskBonus,
+        swiftLightningExtraHit: roleMaskObj.id === "light" ? 1 : 0,
+        short: roleMaskObj.short,
+        benefit: roleMaskObj.benefit
+      }
+    : null;
+
   // ── Движение (авторасчёт) ─────────────────────────────────────────────
   const agBonus = chars.ag?.bonus ?? 0;
   const size    = Math.max((system.size ?? 0) + traitSizeMod, armorSize ?? -99);
@@ -1102,6 +1173,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   let { spd, halfMove, move, charge, run } = calcMovement(agBonus, size);
 
   if (traitSpeedMod) spd = Math.max(0.5, spd + traitSpeedMod);
+  if (lightMaskBonus) spd = Math.max(0.5, spd + lightMaskBonus);
   if (items.some(i => itemHasMech(i, "quadruped"))) spd *= 2;
   if (items.some(i => itemHasMech(i, "amorphous"))) spd = Math.max(0.5, Math.ceil(spd / 2));
   if ((system.encumbrance?.current || 0) > (system.encumbrance?.max || 0) && (system.encumbrance?.max || 0) > 0) {
@@ -1114,15 +1186,37 @@ export function prepareCharacterData(actor, system = actor.system) {
   const isProne = !!system.conditions?.prone;
   if (isProne) spd = Math.max(0.5, spd / 2);
 
-  halfMove = spd;
-  move     = spd * 2;
-  charge   = (isProne || stance === "rapidstrike") ? 0 : spd * 3;
-  run      = (isProne || stance === "rapidstrike" || navigatorMutations.has("bloatedBody")) ? 0 : spd * 6;
+  // Арлекин — Acrobatic Mastery (Ответвления #2783, #2787):
+  // Полудвижение SPD×2, Полное SPD×4, Натиск SPD×8, Бег SPD×14 (со Sprint — SPD×28).
+  const hasAcrobaticMastery = isHarlequin
+    || items.some(i => i.type === "trait" && /Acrobatic Mastery|Акробатическое Мастерство/i.test(String(i.name || "")));
+  const hasSprintTalent = items.some(i => i.type === "talent"
+    && /^Sprint\b|(?<![а-яё])Спринт(?![а-яё])/i.test(String(i.name || ""))
+    && !/Psychic Sprint|Психический Рывок/i.test(String(i.name || "")));
+
+  if (hasAcrobaticMastery) {
+    halfMove = spd * 2;
+    move     = spd * 4;
+    charge   = (isProne || stance === "rapidstrike") ? 0 : spd * 8;
+    run      = (isProne || stance === "rapidstrike" || navigatorMutations.has("bloatedBody"))
+      ? 0
+      : spd * (hasSprintTalent ? 28 : 14);
+  } else {
+    halfMove = spd;
+    move     = spd * 2;
+    charge   = (isProne || stance === "rapidstrike") ? 0 : spd * 3;
+    run      = (isProne || stance === "rapidstrike" || navigatorMutations.has("bloatedBody")) ? 0 : spd * 6;
+  }
 
   system.movement.halfMove = halfMove;
   system.movement.move     = move;
   system.movement.charge   = charge;
   system.movement.run      = run;
+  if (hasAcrobaticMastery && hasSprintTalent && run > 0) {
+    system.movement.sprint = spd * 28;
+  } else if ("sprint" in system.movement) {
+    delete system.movement.sprint;
+  }
   if (psyFlyerRating > 0) {
     system.movement.flyer = {
       spd: psyFlyerRating,
@@ -1136,7 +1230,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   }
 
   // ── Инициатива ────────────────────────────────────────────────────────
-  system.initiative = agBonus + (traitInitMod || 0) + (hrAstartes.init || 0);
+  system.initiative = agBonus + (traitInitMod || 0) + (hrAstartes.init || 0) + lightMaskBonus;
 
   // ── Когниция (Техножрец) ───────────────────────────────────────────────
   if (system.cognition) {
@@ -1167,8 +1261,14 @@ export function prepareCharacterData(actor, system = actor.system) {
         sustainedCost += (i.system.sustainCost ?? 1);
       }
     }
-    system.psyker.sustain       = sustainedCost;
-    system.psyker.currentRating = Math.max(0, (system.psyker.rating || 0) - sustainedCost);
+    system.psyker.sustain = sustainedCost;
+    const rawCurrentPR = (Number(system.psyker.rating) || 0) - sustainedCost;
+    // Древнее Мастерство (Книга Аэльдари #2853): тPR может опускаться ниже 0 ценой 1 непоглощаемого E/ход.
+    system.psyker.currentRating = ancientMastery ? rawCurrentPR : Math.max(0, rawCurrentPR);
+    system.psyker.negativeSustain = ancientMastery && rawCurrentPR < 0;
+    system.psyker.negativeSustainNote = system.psyker.negativeSustain
+      ? "Древнее Мастерство (тPR < 0): 1 непоглощаемый E урон каждый ход до 0 Ран (затем принудительное развеивание)."
+      : "";
   }
 
   // ── Внешние провайдеры производных данных (API) ───────────────────────

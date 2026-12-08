@@ -67,15 +67,22 @@ export class CharGenCommitMixin {
         fx: this._divinationFx?.()
       } : null;
       await this.sheet._applyCreation({
-        raceKey: S.raceKey, subraceKey: S.subKey, alignment: this._noAlign() ? "loyalist" : S.align,
-        paths: walksPaths(S) ? S.paths : null,
+        raceKey: S.raceKey, subraceKey: S.subKey,
+        alignment: this._noAlign() ? (S.raceKey === "sslyth" ? "renegade" : "loyalist") : S.align,
+        startingXp: Math.max(0, Number(S.xpStart) || 0),
+        paths: walksPaths(S)
+          ? S.paths.map(p => ({ ...p, active: Boolean(S.activePathKey && S.activePathKey === p.key) }))
+          : null,
+        activePathKey: walksPaths(S) ? (S.activePathKey || "") : undefined,
         aeldariOrigin,
         archKey: S.archKey, ynnariPast: S.ynnariPast, harlequinPast: S.harlequinPast,
         navigatorHouse: this.navigatorHouse ? { key: this.navigatorHouse.key, mutationKey: S.navigatorMutation } : null,
         spliceAdaptations: S.raceKey === "splice"
           ? { base: { ...(S.spliceBase || {}) }, extras: [...(S.spliceExtras || [])], unnatural: S.spliceUnnatural || "" }
           : null,
+        charMode: S.charMode === "pointbuy" ? "pointbuy" : "roll",
         charRolls: this._rollVals(),
+        charShifts: this._validCharShifts(),
         aptitudes: [...(S.aptitudes || [])],
         aspirations: aspirAllowed
           ? { list: aspirList, autoApply: S.aspirAutoApply !== false, fx: this._aspirationFx?.() }
@@ -85,8 +92,18 @@ export class CharGenCommitMixin {
           ? { key: S.faith, patronSaint: S.patronSaint.trim(), prayers: [...S.prayers], miracle: S.miracle }
           : null,
         geneSeed: S.raceKey === "astartes" ? { legion: S.legion, chapter: S.chapter, cultureLegion: S.cultLegion, cultureChapter: S.cultChapter, nlOrigin: this._nlState().any ? S.nlOrigin : "" } : null,
-        gearPicks: [...S.gearPicks], gearLibraryPicks, skillPicks, talentPicks, psychicPicks: [...S.psyPicks], techPicks: [...(S.techPicks || [])],
+        gearPicks: [...S.gearPicks], gearLibraryPicks, skillPicks, talentPicks,
+        freeTalentPicks: this._freeTalentPicksFlat(),
+        psychicPicks: [...S.psyPicks], techPicks: [...(S.techPicks || [])],
         infValue: this._infValue(), gearPointPicks: S.gp.map(c => ({ ref: c.ref, quality: c.quality })),
+        fateRollValue: S.fateRollValue != null ? Number(S.fateRollValue) : null,
+        halfEldarChoices: (S.raceKey === "halfEldar" && S.subKey !== "grayman")
+          ? {
+              unnaturalMode: S.halfEldarUnnaturalMode === "one4" ? "one4" : "two2",
+              unnaturalStats: [...(S.halfEldarUnnaturalStats || [])],
+              psykerClass: S.halfEldarPsyker || "none"
+            }
+          : null,
         loyal: S.align === "loyalist" && !this._noAlign() ? (() => {
           const isRegiment = this._affilKind() === "regiment" && !!S.loyAffil;
           // Книга Трона Revised (стр. 207, 213): Полк Астра Милитарум замещает Происхождение (не складывается!).

@@ -9,6 +9,17 @@ import { imperialFaithByKey, TRUE_FAITH_BOOK_NOTES } from "../../../constants/im
 import { navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
 import { sanitizeSpliceState, spliceResolvedTraits } from "../../../constants/splice-adaptations.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, computeAeldariOriginBundle } from "../../../constants/aeldari-chargen.mjs";
+import { grantPathGifts } from "../../../constants/aeldari-path-engine.mjs";
+import { packDocs } from "../../../helpers/pack-cache.mjs";
+import { filterRemovedTraits } from "./race-legion.mjs";
+import {
+  applyCharShifts, charShiftBudget, parseFateRollTable, evaluateFateRoll, HALF_ELDAR_UNNATURAL_META
+} from "../../../apps/chargen/constants.mjs";
+
+function getFlagSafe(doc, scope, key) {
+  if (typeof doc?.getFlag === "function") return doc.getFlag(scope, key);
+  return doc?.flags?.[scope]?.[key];
+}
 
 export class ApplyCreationMixin {
   /**
@@ -18,11 +29,14 @@ export class ApplyCreationMixin {
    */
   async _applyCreation({
     raceKey, subraceKey, alignment, archKey, ynnariPast, harlequinPast,
-    charRolls = null, aptitudes = null, aspirations = null, divination = null,
-    faith = null, geneSeed = null, paths = null,
+    startingXp = null, charMode = "roll",
+    charRolls = null, charShifts = null, aptitudes = null, aspirations = null, divination = null,
+    faith = null, geneSeed = null, paths = null, activePathKey = undefined,
     gearPicks = null, gearLibraryPicks = null, skillPicks = null, talentPicks = null,
-    psychicPicks = null, techPicks = null, navigatorHouse = null, spliceAdaptations = null,
-    infValue = null, gearPointPicks = null, loyal = null, aeldariOrigin = null
+    freeTalentPicks = null, psychicPicks = null, techPicks = null,
+    navigatorHouse = null, spliceAdaptations = null,
+    infValue = null, gearPointPicks = null, loyal = null, aeldariOrigin = null,
+    fateRollValue = null, halfEldarChoices = null
   }) {
     const { race, arch, sub, past, pastKey } =
       this._resolveCreation({ raceKey, subraceKey, archKey, ynnariPast, harlequinPast });
@@ -90,6 +104,33 @@ export class ApplyCreationMixin {
     if (arch?.isPsyker)     updates["system.isPsyker"]     = true;
     if (arch?.isTechpriest) updates["system.isTechpriest"] = true;
     if (arch?.psykerClass)  updates["system.psyker.class"] = arch.psykerClass;
+    // Стартовый опыт и вычет цены субрасы (Эльданар 2500, Истиннорождённый 1500, Мандрагора/Развалина 2000 и др.).
+    if (startingXp != null && Number(startingXp) > (Number(this.actor.system.experience?.total) || 0)) {
+      updates["system.experience.total"] = Math.max(0, Number(startingXp) || 0);
+    }
+    const prevSubXp = Number(getFlagSafe(this.actor, "warhammer-dbc", "subraceXpCost")) || 0;
+    const nextSubXp = Math.max(0, Number(sub?.cost) || 0);
+    if (nextSubXp !== prevSubXp) {
+      const curOther = Number(this.actor._source?.system?.experience?.spentOther ?? this.actor.system.experience?.spentOther) || 0;
+      updates["system.experience.spentOther"] = Math.max(0, curOther - prevSubXp + nextSubXp);
+      updates["flags.warhammer-dbc.subraceXpCost"] = nextSubXp;
+      updates["flags.warhammer-dbc.subraceXpLabel"] = nextSubXp > 0 ? (sub?.label || subraceKey || "") : "";
+    }
+    // Серый Человек (br[2760-2761]): Связанный псайкер (PR 1) с 4 врождёнными психосилами.
+    if (subraceKey === "grayman" || sub?.isPsyker) {
+      const minPr = Number(sub?.psyRating) || 1;
+      updates["system.isPsyker"] = true;
+      updates["system.psyker.class"] = sub?.psyClass || "bound";
+      updates["system.psyker.baseRating"] = Math.max(Number(this.actor.system.psyker?.baseRating) || 0, minPr);
+      updates["system.psyker.rating"] = Math.max(Number(this.actor.system.psyker?.rating) || 0, minPr);
+    }
+    // Полуэльдар (не Серый Человек, br[2731-2743]): опциональный трейт Psyker (Связанный / Несвязанный).
+    const hePsyClass = halfEldarChoices?.psykerClass ?? halfEldarChoices?.psyker;
+    if (raceKey === "halfEldar" && subraceKey !== "grayman"
+        && (hePsyClass === "bound" || hePsyClass === "unbound")) {
+      updates["system.isPsyker"] = true;
+      updates["system.psyker.class"] = hePsyClass;
+    }
     // Азуриане / Экзодиты — псайкеры (трейт Psyker, «Древнее Мастерство»); также Ревенант Иннари и Пси-Пробуждение.
     if (["azuriane", "exodite"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey)
         || ynnariRevenantOn || psyAwakeningOn || aelPrBonus > 0) {
@@ -124,7 +165,7 @@ export class ApplyCreationMixin {
     if (raceKey === "drukhari") {
       updates["system.insanity.value"] = 0;
     } else if ((["azuriane", "exodite"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey))
-        && !this.actor.getFlag("warhammer-dbc", "crystalMindHalved")) {
+        && !getFlagSafe(this.actor, "warhammer-dbc", "crystalMindHalved")) {
       const curIns = (Number(this.actor.system.insanity?.value) || 0) + (Number(divFx?.insanity) || 0);
       if (curIns > 0) {
         updates["system.insanity.value"] = Math.floor(curIns / 2);
@@ -139,18 +180,57 @@ export class ApplyCreationMixin {
       updates["system.bio.divinationId"] = divination.id;
       updates["system.bio.divinationRoll"] = Number(divination.roll) || 0;
     }
-    // Стартовые Пути (мастер создания) — только если на листе их ещё нет.
-    if (paths?.length && !(Array.isArray(this.actor.system.paths) ? this.actor.system.paths : Object.values(this.actor.system.paths || {})).some(r => r?.key))
-      updates["system.paths"] = paths.map((p, i) => ({ key: p.key, grade: p.grade || "novice", active: i === paths.length - 1, picks: { f: [], x: [] } }));
+    // Стартовые Пути (мастер создания) — уважаем выбор активного Пути или «Все Пути закрыты».
+    const existingPaths = Array.isArray(this.actor.system.paths)
+      ? this.actor.system.paths
+      : Object.values(this.actor.system.paths || {});
+    let appliedPaths = [];
+    if (paths?.length && !existingPaths.some(r => r?.key)) {
+      const hasExplicitActive = activePathKey !== undefined || paths.some(p => typeof p?.active === "boolean");
+      appliedPaths = paths.map((p, i) => ({
+        key: p.key,
+        grade: p.grade || "novice",
+        active: hasExplicitActive
+          ? (activePathKey !== undefined ? Boolean(activePathKey && activePathKey === p.key) : Boolean(p.active))
+          : (i === paths.length - 1),
+        picks: { f: [], x: [] }
+      }));
+      updates["system.paths"] = appliedPaths;
+    } else if (paths?.length) {
+      appliedPaths = paths.map(p => ({ key: p.key, grade: p.grade || "novice" }));
+    }
 
     // Характеристики (только в пустые поля): база = раса (+ Прошлое) + бонус
-    // архетипа + бонус субрасы, ПЛЮС бросок 2d10 в каждую из 9 основных х-к
-    // (корник вахи). Влияние (inf) 2d10 не кидается — оно от arch.infRoll ниже.
+    // архетипа + бонус субрасы, ПЛЮС бросок 2d10 / очки Сборки в каждую из 9 основных х-к
+    // и Смещения Характеристик (±5, никогда не Inf/Cor).
     const sum = this._creationCharSum({ race, past, arch, sub });
+    const shiftMods = applyCharShifts(charShifts || [], charShiftBudget(race, sub, past));
     for (const [k, v] of Object.entries(sum)) {
       if ((chars[k]?.base || 0) === 0) {
         const roll = (charRolls && CREATION_ROLL_CHARS.includes(k)) ? (charRolls[k] || 0) : 0;
-        updates[`system.characteristics.${k}.base`] = v + roll;
+        const shift = CREATION_ROLL_CHARS.includes(k) ? (shiftMods[k] || 0) : 0;
+        updates[`system.characteristics.${k}.base`] = Math.max(1, v + roll + shift);
+      }
+    }
+
+    // Стартовые Очки Судьбы рас с таблицей fateRoll (напр. Сслит: "1d10: 1-5 → 1, 6-10 → 2").
+    let rolledRaceFate = null;
+    if (race?.fateRoll && raceKey !== "drukhari") {
+      if (fateRollValue != null && Number.isFinite(Number(fateRollValue))) {
+        rolledRaceFate = Math.max(0, Number(fateRollValue));
+      } else {
+        const ft = parseFateRollTable(race.fateRoll);
+        if (ft) {
+          const die = await this._rollWoundsFormula(ft.formula);
+          rolledRaceFate = evaluateFateRoll(race.fateRoll, die);
+        }
+      }
+      const rawFateMax = Number(this.actor._source?.system?.fate?.max ?? this.actor.system.fate?.max) || 0;
+      if (rolledRaceFate != null && rawFateMax === 0) {
+        updates["system.fate.base"] = rolledRaceFate;
+        updates["system.fate.max"] = rolledRaceFate;
+        updates["system.fate.value"] = rolledRaceFate;
+        updates["flags.warhammer-dbc.fateRollValue"] = rolledRaceFate;
       }
     }
 
@@ -197,9 +277,10 @@ export class ApplyCreationMixin {
     // Мастер уже посчитал Inf (база расы + 1d5 или бросок архетипа, корбук стр. 4) — от него
     // зависят Очки Снаряжения, поэтому берём его значение, а не бросаем заново.
     // Книга Трона Revised (стр. 9): стартовое Влияние лоялиста не выше 60 (65 при старте от 20 000+ xp).
-    // К Аэльдари имперский кап лоялистов НЕ применяется!
-    const loyalInfCap = (alignment === "loyalist" && !isAelBranch)
-      ? ((Number(this.actor.system.experience?.total) || 0) >= 20000 ? 65 : 60)
+    // К Аэльдари и Сслитам имперский кап лоялистов НЕ применяется!
+    const effTotalXp = Math.max(Number(startingXp) || 0, Number(this.actor.system.experience?.total) || 0);
+    const loyalInfCap = (alignment === "loyalist" && !isAelBranch && raceKey !== "sslyth")
+      ? (effTotalXp >= 20000 ? 65 : 60)
       : Infinity;
     if (infValue != null && (chars.inf?.base || 0) === 0) updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, Number(infValue) || 0);
     else if (arch?.infRoll && (chars.inf?.base || 0) === 0) {
@@ -242,6 +323,8 @@ export class ApplyCreationMixin {
         .map(i => i.id);
       if (staleImm.length) await this.actor.deleteEmbeddedDocuments("Item", staleImm);
     }
+    // Фильтруем расовые черты, удаляемые субрасой (Серый Человек, Тзаангор), ДО создания предметов.
+    raceTraits = filterRemovedTraits(raceTraits || [], sub);
     traits += await this._createTraitsFromList(raceTraits, race?.label || raceKey);
     let pastTraits = Array.isArray(past?.traits) ? past.traits : null;
     // Канон (Ответвления, стр. 80, 82, 2612): переход Друкхари в Иннари или Арлекины снимает Жажду Душ и Безбожие.
@@ -320,7 +403,8 @@ export class ApplyCreationMixin {
         hasRating: true, rating: 2, effects: {}
       }], "Пси-Пробуждение M41–M42");
     }
-    // Субраса может удалять часть расовых Черт (напр. Тзаангор теряет Natural Weapons, Aversion to Order, Stepchildren of the Gods).
+    // Субраса может удалять часть расовых Черт (напр. Серый Человек теряет Cresldarten/Ishnivelehar/Speak Not Unto The Alien;
+    // Тзаангор теряет Natural Weapons, Aversion to Order, Stepchildren of the Gods).
     if (Array.isArray(sub?.removesTraits) && sub.removesTraits.length) {
       const rmIds = this.actor.items
         .filter(i => i.type === "trait" && sub.removesTraits.some(rm => String(i.name || "").toLowerCase().startsWith(String(rm).toLowerCase())))
@@ -328,6 +412,37 @@ export class ApplyCreationMixin {
       if (rmIds.length) {
         await this.actor.deleteEmbeddedDocuments("Item", rmIds);
         traits = Math.max(0, traits - rmIds.length);
+      }
+    }
+    // Полуэльдар (не Серый Человек, br[2731-2743]): Unnatural (+2 × 2 или +4 × 1) и опциональный Psyker.
+    if (raceKey === "halfEldar" && subraceKey !== "grayman" && halfEldarChoices) {
+      const staleHe = this.actor.items
+        .filter(i => i.type === "trait" && (i.system?.source === "Полуэльдар: Cresldarten" || i.system?.source === "Полуэльдар: Ishnivelehar"))
+        .map(i => i.id);
+      if (staleHe.length) await this.actor.deleteEmbeddedDocuments("Item", staleHe);
+      const rawHeMode = halfEldarChoices.unnaturalMode ?? halfEldarChoices.mode;
+      const mode = rawHeMode === "one4" ? "one4" : "two2";
+      const val = mode === "one4" ? 4 : 2;
+      const rawHeStats = halfEldarChoices.unnaturalStats ?? halfEldarChoices.stats ?? [];
+      const stats = [...new Set(rawHeStats.filter(k => CREATION_ROLL_CHARS.includes(k)))]
+        .slice(0, mode === "one4" ? 1 : 2);
+      const heTraits = stats.map(st => {
+        const meta = HALF_ELDAR_UNNATURAL_META[st] || { en: `Unnatural ${st.toUpperCase()}`, ru: `Сверхъест. ${st.toUpperCase()}` };
+        return {
+          name: `${meta.en} (${val}) / ${meta.ru} (${val})`,
+          benefit: `+${val} к Бонусу характеристики (Cresldarten, Полуэльдар).`,
+          rating: val, hasRating: true,
+          effects: { charBonusStat: st, charBonusValue: val }
+        };
+      });
+      if (heTraits.length) traits += await this._createTraitsFromList(heTraits, "Полуэльдар: Cresldarten");
+      if (hePsyClass === "bound" || hePsyClass === "unbound") {
+        const clsLabel = hePsyClass === "bound" ? "Связанный" : "Несвязанный";
+        traits += await this._createTraitsFromList([{
+          name: "Psyker / Псайкер",
+          benefit: `Полуэльдар (Ishnivelehar): ${clsLabel} псайкер.`,
+          rating: 0, hasRating: true, effects: {}
+        }], "Полуэльдар: Ishnivelehar");
       }
     }
     const archTraits = [...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
@@ -410,13 +525,65 @@ export class ApplyCreationMixin {
       : talentPicks;
     const srcLabel = `${race?.label || raceKey}${arch ? ` / ${arch.name}` : ""}`;
     let talents = await this._applyStartingTalents(talFiltered, srcLabel, picksFiltered);
+    // Свободный пул талантов архетипа (Аэльдарии, Неприкаянный, Изгнанник Экзодитов).
+    const rawFreeList = Array.isArray(freeTalentPicks)
+      ? freeTalentPicks
+      : (freeTalentPicks && typeof freeTalentPicks === "object"
+        ? [...(freeTalentPicks.t1 || []), ...(freeTalentPicks.t2 || []), ...(freeTalentPicks.t3 || [])]
+        : []);
+    if (rawFreeList.length) {
+      const cleanFree = [...new Set(rawFreeList
+        .map(n => String(n || "").split("/")[0].trim())
+        .filter(n => n && !isRemovedTalent(n)))];
+      if (cleanFree.length) {
+        talents += await this._createTalentsFromList(cleanFree, `${srcLabel} (свободный выбор)`);
+      }
+    }
     if (divFx?.talents?.length) {
       talents += await this._applyStartingTalents(divFx.talents, `Предсказание: ${divination?.name || divination?.id || ""}`);
     }
     const psyText = [...talRaw, race?.talentsNote, past?.talentsNote, sub?.talentsNote, arch?.talentsNote].filter(Boolean).join(" ");
     const psyMatch = psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+психосил/i) || (/психосил/i.test(psyText) ? psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)/i) : null);
     const psyBudget = (psyMatch ? Number(psyMatch[1].replace(/\s/g, "")) || 0 : 0) + (psyAwakeningOn ? 550 : 0);
-    const psychicPowers = await this._grantCreationPsychicPowers(psychicPicks, srcLabel, psyBudget);
+    let psychicPowers = await this._grantCreationPsychicPowers(psychicPicks, srcLabel, psyBudget);
+    // Серый Человек (br[2760-2761]): 4 врождённые психосилы (Blur, Compel, Deja Vu, Invisibility) с +1 бPR.
+    if (Array.isArray(sub?.innatePowers) && sub.innatePowers.length) {
+      let psyLib = [];
+      try {
+        const pPack = globalThis.game?.packs?.get?.("warhammer-dbc.psychic-powers");
+        if (pPack) psyLib = await packDocs(pPack.collection);
+      } catch { /* fallback below */ }
+      if (!psyLib.length) {
+        const { PSYCHIC_POWERS_LIBRARY } = await import("../../../constants/psychic-powers-library.mjs");
+        psyLib = PSYCHIC_POWERS_LIBRARY || [];
+      }
+      const existingPsy = new Set(this.actor.items.filter(i => i.type === "psychicPower").map(i => String(i.name || "").split("/")[0].trim().toLowerCase()));
+      const bprBonus = Number(sub.innatePowersBprBonus) || 1;
+      const innateNote = `+${bprBonus} бPR для врождённых психосил (${sub.label || subraceKey})`;
+      const innateToCreate = [];
+      for (const want of sub.innatePowers) {
+        const wantLow = String(want || "").trim().toLowerCase();
+        if (!wantLow || existingPsy.has(wantLow)) continue;
+        const hit = psyLib.find(d => String(d.name || "").split("/")[0].trim().toLowerCase() === wantLow)
+          || psyLib.find(d => String(d.name || "").toLowerCase().startsWith(wantLow));
+        if (!hit) continue;
+        const itemData = typeof hit.toObject === "function" ? hit.toObject() : JSON.parse(JSON.stringify(hit));
+        delete itemData._id;
+        delete itemData.folder;
+        delete itemData.sort;
+        itemData.system = itemData.system || {};
+        itemData.system.cost = 0;
+        itemData.system.notes = itemData.system.notes ? `${itemData.system.notes} · ${innateNote}` : innateNote;
+        itemData.flags ||= {};
+        itemData.flags["warhammer-dbc"] ||= {};
+        itemData.flags["warhammer-dbc"].innatePsyPower = { source: sub.label || subraceKey, bprBonus };
+        innateToCreate.push(itemData);
+        existingPsy.add(wantLow);
+      }
+      if (innateToCreate.length) {
+        psychicPowers += (await this.actor.createEmbeddedDocuments("Item", innateToCreate)).length;
+      }
+    }
     const techMatch = psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+техночудес/i);
     const techBudget = techMatch ? Number(techMatch[1].replace(/\s/g, "")) || 0 : 0;
     const techPowers = await this._grantCreationTechPowers(techPicks, srcLabel, techBudget);
@@ -429,7 +596,7 @@ export class ApplyCreationMixin {
 
     // Стартовые способности Веры сразу становятся полноценными предметами листа:
     // их можно читать, редактировать и активировать на отдельной вкладке.
-    const faithPack = game.packs.get("warhammer-dbc.talents");
+    const faithPack = globalThis.game?.packs?.get?.("warhammer-dbc.talents");
     const existingFaithNames = new Set(this.actor.items.map(item => item.name));
     const grantFaithItems = async (ids, specialization) => {
       if (!faithPack) return 0;
@@ -454,10 +621,49 @@ export class ApplyCreationMixin {
 
     // Навыки архетипа/расы/культуры/Дома — выдаём БЕСПЛАТНО (grantedRank), опыт не тратится.
     const houseSkills = house?.skills || [];
-    const grantedSkills = await this._grantCreationSkills(
+    let grantedSkills = await this._grantCreationSkills(
       { race, past, sub, arch }, skillPicks, [...(cultFx?.grantSkills || []), ...houseSkills, ...nlx.skills]
     );
     const cultSkills = 0;
+
+    // Дары стартовых Путей Азуриан (b1[275]): выдаём навыки, таланты и трейты достигнутых ступеней.
+    if (appliedPaths.length) {
+      let cachedTalentLib = null;
+      const safePackDocs = async (col) => {
+        try {
+          if (globalThis.game?.packs?.get?.(col)) {
+            const docs = await packDocs(col);
+            if (docs?.length) return docs;
+          }
+        } catch { /* fallback below */ }
+        if (col === "warhammer-dbc.talents") {
+          if (!cachedTalentLib) {
+            const { TALENT_LIBRARY } = await import("../../../constants/talents-library.mjs");
+            cachedTalentLib = (TALENT_LIBRARY || []).map(t => ({
+              name: t.name,
+              type: "talent",
+              img: "icons/svg/book.svg",
+              system: {
+                tier: Number(t.tier) || 1,
+                requirement: t.requirement || "",
+                benefit: t.benefit || "",
+                notes: t.notes || "",
+                aptitudes: Array.isArray(t.aptitudes) ? t.aptitudes : [],
+                specialization: t.specialization || ""
+              }
+            }));
+          }
+          return cachedTalentLib;
+        }
+        return [];
+      };
+      for (const pRow of appliedPaths) {
+        const res = await grantPathGifts(this.actor, pRow, safePackDocs);
+        grantedSkills += res?.skills || 0;
+        talents += res?.talents || 0;
+        traits += res?.traits || 0;
+      }
+    }
 
     // Мутации идут после базовых навыков: «Многосуставчатые конечности»
     // обязаны видеть уже выданные Acrobatics и Sleight of Hand.
@@ -495,7 +701,7 @@ export class ApplyCreationMixin {
     });
     if (gearPointPicks?.length) gearN += await this._grantGearPoints(gearPointPicks);
 
-    await this.actor.setFlag("warhammer-dbc", "setupDone", true);
+    if (typeof this.actor.setFlag === "function") await this.actor.setFlag("warhammer-dbc", "setupDone", true);
     // Новый персонаж начинает с полным запасом Очков Судьбы / Бесчестья и Очков Веры (отдельные пулы).
     // Исключение: Друкхари используют Очки Боли (в system.fate), которые стартуют с 0, а не с полного W.b!
     const postPools = {};
@@ -513,7 +719,15 @@ export class ApplyCreationMixin {
       }
     }
     const extraInfPt = Number(divFx?.infPoint) || 0;
-    if (extraInfPt > 0 && raceKey !== "drukhari" && !this.actor.getFlag("warhammer-dbc", "divInfPointApplied")) {
+    if (rolledRaceFate != null && raceKey !== "drukhari") {
+      const targetFate = rolledRaceFate + (extraInfPt > 0 && !getFlagSafe(this.actor, "warhammer-dbc", "divInfPointApplied") ? extraInfPt : 0);
+      postPools["system.fate.base"] = targetFate;
+      postPools["system.fate.max"] = targetFate;
+      postPools["system.fate.value"] = targetFate;
+      if (extraInfPt > 0 && !getFlagSafe(this.actor, "warhammer-dbc", "divInfPointApplied")) {
+        postPools["flags.warhammer-dbc.divInfPointApplied"] = true;
+      }
+    } else if (extraInfPt > 0 && raceKey !== "drukhari" && !getFlagSafe(this.actor, "warhammer-dbc", "divInfPointApplied")) {
       const curMax = Math.max(
         Number(this.actor._source?.system?.fate?.max) || 0,
         Number(this.actor.system.fate?.max) || 0
@@ -529,8 +743,9 @@ export class ApplyCreationMixin {
       postPools["system.faithPoints.value"] = this.actor.system.faithPoints.max;
     }
     if (Object.keys(postPools).length) await this.actor.update(postPools);
-    this._applyThemeClasses();
+    this._applyThemeClasses?.();
 
-    ui.notifications.info(`🧙 Создание: ${race?.label}${arch ? ` / ${arch.name}` : ""} — Черт ${traits}, Талантов ${talents}${psychicPowers ? `, Психосил ${psychicPowers}` : ""}${techPowers ? `, Техночудес ${techPowers}` : ""}${navigatorPowers ? `, Сил навигатора ${navigatorPowers}` : ""}${houseResult.mutations ? `, Мутаций навигатора ${houseResult.mutations}` : ""}${houseResult.corruption ? `, Порчи Дома ${houseResult.corruption}` : ""}${prayers ? `, Молитв ${prayers}` : ""}${miracles ? `, Чудес ${miracles}` : ""}, Навыков ${grantedSkills + cultSkills} (бесплатно)${implants ? `, имплантов ${implants}` : ""}, снаряжения ${gearN}.`);
+    const subXpNote = nextSubXp > 0 ? `, субраса −${nextSubXp} XP` : "";
+    ui?.notifications?.info?.(`🧙 Создание: ${race?.label}${arch ? ` / ${arch.name}` : ""} — Черт ${traits}, Талантов ${talents}${psychicPowers ? `, Психосил ${psychicPowers}` : ""}${techPowers ? `, Техночудес ${techPowers}` : ""}${navigatorPowers ? `, Сил навигатора ${navigatorPowers}` : ""}${houseResult.mutations ? `, Мутаций навигатора ${houseResult.mutations}` : ""}${houseResult.corruption ? `, Порчи Дома ${houseResult.corruption}` : ""}${prayers ? `, Молитв ${prayers}` : ""}${miracles ? `, Чудес ${miracles}` : ""}, Навыков ${grantedSkills + cultSkills} (бесплатно)${implants ? `, имплантов ${implants}` : ""}, снаряжения ${gearN}${subXpNote}.`);
   }
 }

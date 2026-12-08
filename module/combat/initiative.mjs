@@ -18,6 +18,46 @@ const SETTING = "autoInitiative";
 const isKnife = (w) => /(^|;)\s*Нож/.test(String(w.system?.special || "")) || /Нож|Кинжал|Knife|Dagger/i.test(w.name);
 const isPistol = (w) => w.system?.weaponClass === "pistol";
 
+const ELDAR_INIT_RACES = new Set(["azuriane", "drukhari", "ynnari", "harlequin", "exodite"]);
+const ELDAR_INIT_TRAIT_RE = /Eldarten|Эльдартен|Эльдарское Тело|Druchiiten|Друкхиитен|Друкхарийское Тело|Oteshii|Отешии|Серые Люди/i;
+const LIGHTNING_REFLEXES_RE = /Lightning Reflexes|Молниеносные Рефлексы/i;
+
+function _actorItemsList(actor) {
+  const raw = actor?.items;
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  return Array.isArray(raw.contents) ? raw.contents : [...raw];
+}
+
+/** Проверить наличие тройного броска Инициативы Аэльдари (Eldarten / Druchiiten / Oteshii). */
+export function hasEldarTripleInit(actor) {
+  if (!actor) return false;
+  const sys = actor.system || {};
+  if (ELDAR_INIT_RACES.has(sys.race)) return true;
+  if (sys.subrace === "grayman") return true;
+  return _actorItemsList(actor).some(i => i?.type === "trait" && ELDAR_INIT_TRAIT_RE.test(String(i.name || "")));
+}
+
+/**
+ * Формула кубов Инициативы актора:
+ *  • Аэльдари (Eldarten/Druchiiten/Oteshii) + Lightning Reflexes → 4d10kh
+ *  • Аэльдари (Eldarten/Druchiiten/Oteshii)                     → 3d10kh
+ *  • Прочие + Lightning Reflexes                                → 2d10kh
+ *  • Прочие                                                     → 1d10
+ */
+export function initiativeDiceFormula(actor) {
+  if (!actor || actor.type === "ship" || actor.type === "horde") return "1d10";
+  if (actor.type === "vehicle") {
+    const op = vehicleOperator(actor);
+    return op ? initiativeDiceFormula(op) : "1d10";
+  }
+  const tal = ownedTalents(actor);
+  const lr = tal.has("Lightning Reflexes")
+    || _actorItemsList(actor).some(i => i?.type === "talent" && LIGHTNING_REFLEXES_RE.test(String(i.name || "")));
+  if (hasEldarTripleInit(actor)) return lr ? "4d10kh" : "3d10kh";
+  return lr ? "2d10kh" : "1d10";
+}
+
 /** Кто «ведёт» технику в бою (пилот → мехвод → командир → стрелок). */
 function vehicleOperator(actor) {
   const crew = Array.isArray(actor.system?.stations) ? actor.system.stations : [];
@@ -132,14 +172,23 @@ export function initiativePlan(actor) {
   // Fastest Hand: только ножи и/или пистолеты в руках.
   let fast = 0;
   if (has("Fastest Hand")) {
-    const eq = actor.items.filter(i => i.type === "weapon" && i.system?.equipped);
+    const eq = _actorItemsList(actor).filter(i => i.type === "weapon" && i.system?.equipped);
     if (eq.length && eq.every(w => isKnife(w) || isPistol(w))) {
       fast = Math.max(eq.some(isKnife) ? b("ws") : 0, eq.some(isPistol) ? b("bs") : 0);
       if (fast) parts.push(`Fastest Hand +${fast}`);
     }
   }
-  const lr = has("Lightning Reflexes");
-  if (lr) parts.unshift("Lightning Reflexes: 2d10, больший");
+  const dice = initiativeDiceFormula(actor);
+  if (dice === "4d10kh") parts.unshift("Аэльдари + Lightning Reflexes: 4d10, лучший");
+  else if (dice === "3d10kh") parts.unshift("Аэльдари (Eldarten/Druchiiten/Oteshii): 3d10, лучший");
+  else if (dice === "2d10kh") parts.unshift("Lightning Reflexes: 2d10, больший");
+  // Арлекин — Мириада Масок: Маска Света даёт +1 к Инициативе (не складывается с talentInitMod).
+  const isHarlequinMaskHost = actor.system?.race === "harlequin"
+    || (actor.system?.race === "ynnari" && actor.system?.ynnariPast === "harlequin")
+    || _actorItemsList(actor).some(i => i?.type === "trait" && /Myriad Masks|Мириада Масок/i.test(String(i.name || "")));
+  const maskInit = Number(actor.system?.harlequinMaskPassive?.initMod)
+    || ((isHarlequinMaskHost && actor.system?.harlequinRoleMask === "light") ? 1 : 0);
+  if (maskInit) parts.push(`Маска Света +${maskInit}`);
   // Liber Noctis: Повелитель Когтя — +2 к Инициативе при названной Добыче.
   const claw = actor.getFlag?.(SYS, "nlClaw");
   const clawInit = (hasElite(actor, "Повелитель Когтя") && claw?.prey) ? 2 : 0;
@@ -148,9 +197,9 @@ export function initiativePlan(actor) {
   const hrInit = getAstartesHouseruleMods(actor).init || 0;
   if (hrInit) parts.push(`Астартес (хоумрул) +${hrInit}`);
   // Модификаторы ActiveEffect (`wda.init` / `system.initiative`, включая баффы психосил).
-  const aeInit = _aeInitDelta(actor, b("ag") + tmod + hrInit);
+  const aeInit = _aeInitDelta(actor, b("ag") + tmod + maskInit + hrInit);
   if (aeInit) parts.push(`эффекты ${aeInit >= 0 ? "+" : ""}${aeInit}`);
-  return { dice: lr ? "2d10kh" : "1d10", bonus: best.v + tmod + fieldMod + fast + clawInit + hrInit + aeInit, tie, parts };
+  return { dice, bonus: best.v + tmod + maskInit + fieldMod + fast + clawInit + hrInit + aeInit, tie, parts };
 }
 
 /** Участник боя с инициативой по правилам системы. */

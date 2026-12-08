@@ -12,7 +12,75 @@ const RESTORE_DEFAULT_PICT = Object.freeze({
   "systems/warhammer-dbc/assets/rogue-trader/icons/rt-vehicle-tank.webp":  "systems/warhammer-dbc/assets/actor-icons/vehicle.svg"
 });
 
-export class WarhammerActor extends Actor {
+function _readPath(obj, dotPath) {
+  if (!obj || typeof obj !== "object") return undefined;
+  if (Object.prototype.hasOwnProperty.call(obj, dotPath)) return obj[dotPath];
+  const parts = dotPath.split(".");
+  let cur = obj;
+  for (const p of parts) {
+    if (cur == null || typeof cur !== "object" || !Object.prototype.hasOwnProperty.call(cur, p)) return undefined;
+    cur = cur[p];
+  }
+  return cur;
+}
+
+function _writePath(obj, dotPath, value) {
+  if (!obj || typeof obj !== "object") return;
+  if (Object.prototype.hasOwnProperty.call(obj, dotPath)) {
+    obj[dotPath] = value;
+    return;
+  }
+  const parts = dotPath.split(".");
+  let cur = obj;
+  for (let i = 0; i < parts.length - 1; i++) {
+    const p = parts[i];
+    if (!cur[p] || typeof cur[p] !== "object") cur[p] = {};
+    cur = cur[p];
+  }
+  cur[parts[parts.length - 1]] = value;
+}
+
+/**
+ * Расовые замки статов в _preUpdate (Ответвления):
+ *  • Арлекин (Will of Cegorach, #2788): Cor заблокирована на 0.
+ *  • Друкхари (Druchiiten, #56): Безумие заблокировано на 0.
+ * Можно обойти явным флагом `options.whAllowLockedStat === true` или `options.overrideStatLock === true`.
+ */
+export function enforceRaceStatLocks(actor, changed, options = {}) {
+  if (!actor || actor.type !== "character" || !changed || typeof changed !== "object") return changed;
+  if (options?.whAllowLockedStat || options?.overrideStatLock || options?.allowRaceStatOverride) return changed;
+
+  const nextRace = _readPath(changed, "system.race") ?? actor.system?.race;
+  const allowCorOverride = Boolean(actor.getFlag?.("warhammer-dbc", "allowCorOverride") || actor.flags?.["warhammer-dbc"]?.allowCorOverride);
+  const allowInsOverride = Boolean(actor.getFlag?.("warhammer-dbc", "allowInsOverride") || actor.flags?.["warhammer-dbc"]?.allowInsOverride);
+
+  if (nextRace === "harlequin" && !allowCorOverride) {
+    const corNew = _readPath(changed, "system.corruption.value");
+    if (corNew !== undefined && Number(corNew) > 0) {
+      _writePath(changed, "system.corruption.value", 0);
+    } else if (_readPath(changed, "system.race") === "harlequin" && (Number(actor.system?.corruption?.value) || 0) > 0) {
+      _writePath(changed, "system.corruption.value", 0);
+    }
+  }
+  if (nextRace === "drukhari" && !allowInsOverride) {
+    const insNew = _readPath(changed, "system.insanity.value");
+    if (insNew !== undefined && Number(insNew) > 0) {
+      _writePath(changed, "system.insanity.value", 0);
+    } else if (_readPath(changed, "system.race") === "drukhari" && (Number(actor.system?.insanity?.value) || 0) > 0) {
+      _writePath(changed, "system.insanity.value", 0);
+    }
+  }
+  return changed;
+}
+
+const BaseActor = globalThis.Actor ?? class {};
+
+export class WarhammerActor extends BaseActor {
+  async _preUpdate(changed, options, user) {
+    enforceRaceStatLocks(this, changed, options);
+    return super._preUpdate?.(changed, options, user);
+  }
+
   prepareData() { super.prepareData(); }
   prepareBaseData() {
     super.prepareBaseData();

@@ -23,6 +23,25 @@ const ORGAN_LOSS = {
 };
 
 const ARMOR_POWER = new Set(["power", "terminator", "exosuit"]);
+const AELDARI_BOOKS = new Set(["aeldari", "aeldari-branches", "aeldari-tech"]);
+const AELDARI_ARMOR_NAME_RE = /Эльдарск|Аспектн|Рунная Броня|Броня (Стража|Провидца|Эльданеша|Фортуны|Азуриана|Воющей Баньши|Варп-Паука|Жалящего Скорпиона|Зловещего Мстителя|Огненного Дракона|Пикирующего Ястреба|Сияющего Копья|Тёмного Жнеца|Теневого Фантома|Экзарха|Горху|Идранель)|Фениксийские Латы|Голокостюм|Dathedi|Ложное Лицо|Agaith|Шута Смерти|Death Jester|Звёздное Одеяние|Кабалитская Броня|Призрачная Броня|Латы Инкуба|Психокостяной Тканый|Ведьмин Костюм|Ксеноячеист|Рейнджерская Плетёная|Туника из Ксеношкуры|Aeldari|Eldar|Aspect Armou?r|Holo-?suit|Ghostplate|Incubus|Kabalite|Wychsuit|Rune Armou?r/i;
+
+/**
+ * Ячеистая и Аспектная броня Аэльдари/Друкхари/Арлекинов/Экзодитов (включая старые
+ * мировые предметы с устаревшим armorType: "power") НИКОГДА не подавляет Nimble.
+ */
+export function isAeldariNimblePreservingArmor(armor) {
+  const s = armor?.system || {};
+  const at = String(s.armorType || "").toLowerCase();
+  if (at === "mesh" || at === "aspect") return true;
+  if (at === "terminator" || at === "exosuit") return false;
+  if (s.drukhari) return true;
+  if (AELDARI_BOOKS.has(String(s.book || "").toLowerCase())) return true;
+  const props = Array.isArray(s.properties) ? s.properties : [];
+  if (props.includes("wraithboneRegen") || props.includes("runesOfProtection") || props.includes("aspect")) return true;
+  if (AELDARI_ARMOR_NAME_RE.test(String(armor?.name || ""))) return true;
+  return false;
+}
 
 /** Сводка физиологии актора. Дёшево: только чтение system и items. */
 export function physiology(actor) {
@@ -78,15 +97,26 @@ export function organRows(actor) {
 export function effectiveNimble(actor, phys = physiology(actor)) {
   let base = 0;
   for (const i of actor.items ?? []) {
-    if (i.type !== "trait" || !/Nimble|Проворн/i.test(i.name)) continue;
-    base = Math.max(base, Number(i.system?.rating) || Number(String(i.name).match(/\((\d+)\)/)?.[1]) || 0);
+    if (i.type !== "trait") continue;
+    const nm = String(i.name || "");
+    if (/Nimble|Проворн/i.test(nm)) {
+      base = Math.max(base, Number(i.system?.rating) || Number(nm.match(/\(\+?(\d+)\)/)?.[1]) || 0);
+      continue;
+    }
+    // Совместимость со старыми листами Арлекина: Nimble (+10) внутри «Дары Цегораха / Базовые Черты Арлекина».
+    if (/Дары Цегораха|Базовые Черты Арлекина/i.test(nm)) {
+      const txt = `${nm} ${String(i.system?.benefit || i.system?.description || "")}`;
+      const m = txt.match(/Nimble\s*\(\+?(\d+)\)/i);
+      base = Math.max(base, Number(m?.[1]) || 10);
+    }
   }
   if (!base) return { value: 0, note: "" };
   let value = Math.max(0, base + (phys.astartes ? phys.delta.nimble : 0));
   let note = "";
   const worn = (actor.items ?? []).filter(i => i.type === "armor" && i.system?.equipped);
-  const power = worn.find(i => i.system.armorType === "terminator" || i.system.armorType === "exosuit")
-    || worn.find(i => ARMOR_POWER.has(i.system.armorType));
+  const nonAeldariWorn = worn.filter(i => !isAeldariNimblePreservingArmor(i));
+  const power = nonAeldariWorn.find(i => i.system.armorType === "terminator" || i.system.armorType === "exosuit")
+    || nonAeldariWorn.find(i => ARMOR_POWER.has(i.system.armorType));
   if (power) {
     const s = power.system;
     const isTermOrExo = s.armorType === "terminator" || s.armorType === "exosuit";
@@ -104,6 +134,8 @@ export function effectiveNimble(actor, phys = physiology(actor)) {
            : phys.astartes && phys.has("carapace") ? "Чёрный Панцирь не удерживает Nimble (мутация ордена)"
            : "Силовая броня: Nimble теряется (нет Чёрного Панциря)";
     } else note = "Чёрный Панцирь сохраняет Nimble в силовой броне";
+  } else if (worn.some(i => ARMOR_POWER.has(i.system?.armorType) && isAeldariNimblePreservingArmor(i))) {
+    note = "Броня Аэльдари (ячеистая/аспектная) сохраняет Nimble";
   }
   return { value, base, note };
 }

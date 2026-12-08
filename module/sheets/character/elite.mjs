@@ -4,7 +4,8 @@ import { centerPicker, Dialog, pickerPos } from "./shared.mjs";
 import { eliteReqRows, eliteTalentNames } from "./elite-become.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { eliteCard, eliteDossier, eliteSearchText, eliteTalents, esc, indexEliteTalents } from "./elite-view.mjs";
-import { actorEliteList, calcEliteXpCost } from "../../helpers/elites.mjs";
+import { actorEliteList, calcEliteXpCost, eliteRaceMatch } from "../../helpers/elites.mjs";
+export { eliteRaceMatch };
 
 // Элитные архетипы грузятся лениво — только при открытии пикера.
 const lazyElite = () => import("../../constants/elite-archetypes.mjs");
@@ -31,49 +32,7 @@ function getTalentLookup(entries, folders) {
 export class EliteMixin {
   /** Какие расы из листа подходят под метку расы элитного архетипа. */
   _eliteRaceMatch(entry) {
-    const r = String(entry.race || "Любая");
-    const race = this.actor.system.race || "";
-    const sub  = this.actor.system.subrace || "";
-    const arch = String(this.actor.system.archetype || "");
-    if (/люб(?:ая)?(?:\s+имперск)?/i.test(r)) {
-      if (/имперск/i.test(r)) {
-        return ["human", "astartes", "custodes", "ogryn", "ratling", "navigator", "squat"].includes(race) || this.actor.system.alignment === "loyalist";
-      }
-      return true;
-    }
-    const MAP = {
-      "Космодесантник": ["astartes"],
-      "Астартес":       ["astartes"],
-      "Кустодий":       ["custodes"],
-      "Огрин":          ["ogryn"],
-      "Ратлинг":        ["ratling"],
-      "Скват":          ["squat"],
-      "Человек":        ["human"],
-      // Метка «Друкхари» покрывает и субрасы — так сказано в книге.
-      "Друкхари":       ["drukhari", "truebornDrukhari", "mandrake", "wrack"],
-      "Друкхари Истиннорожденный": ["truebornDrukhari"],
-      "Сслит":          ["sslyth"],
-      "Мандрагора":     ["mandrake"],
-      "Развалина":      ["wrack"],
-      // «Книга Аэльдари» стр. 75: «Аэльдари» — все эльдары, кроме Иннари и Арлекинов;
-      // «Эльдар» — любые эльдары.
-      "Аэльдари":       ["azuriane", "eldanar", "drukhari", "truebornDrukhari", "mandrake", "wrack", "exodite"],
-      "Эльдар":         ["azuriane", "eldanar", "drukhari", "truebornDrukhari", "mandrake", "wrack", "exodite", "ynnari", "harlequin"],
-      "Экзодит":        ["exodite"],
-      "Арлекин":        ["harlequin"]
-    };
-    // Метка может перечислять несколько рас через запятую, слэш или «или».
-    return r.split(/[,/]|\s+или\s+/i).some(part => {
-      const label = part.trim();
-      if (!label) return false;
-      if (/Пария/i.test(label)) return sub === "pariah";
-      if (/Скват-Техножрец/i.test(label)) return (race === "squat" || sub === "squat") && /техножрец|tech-?priest|магос/i.test(arch);
-      if (/Ратлинг-Адепт/i.test(label)) return (race === "ratling" || sub === "ratling") && /адепт|adept|писец/i.test(arch);
-      if (/иная имперская/i.test(label)) return ["human", "astartes", "custodes", "ogryn", "ratling", "navigator", "squat"].includes(race);
-      const keys = MAP[label] || MAP[Object.keys(MAP).find(k => label.startsWith(k + " ("))];
-      if (!keys) return false;
-      return keys.includes(race) || keys.includes(sub);
-    });
+    return eliteRaceMatch(entry, this.actor);
   }
 
   /** Реестр слева и полное досье справа; Становление запускается отдельной кнопкой. */
@@ -223,7 +182,12 @@ export class EliteMixin {
               if (activeRecord) {
                 const nextTalents = eliteTalents(activeRecord.entry, talentLookup, ownedNames);
                 if (nextTalents.length > prevCount) {
-                  dossierEl.innerHTML = eliteDossier({ ...activeRecord, current: ownedSet.has(activeRecord.entry.name) }, nextTalents);
+                  dossierEl.innerHTML = eliteDossier(
+                    { ...activeRecord, current: ownedSet.has(activeRecord.entry.name) },
+                    nextTalents,
+                    this.actor,
+                    { talentNames, ownedTalents: ownedNames, actorElites: ownedList.map(n => n.toLowerCase()) }
+                  );
                 }
               }
             })

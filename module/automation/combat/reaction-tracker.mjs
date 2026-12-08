@@ -183,6 +183,11 @@ function readExtraReactionBonuses(actor) {
   return out;
 }
 
+const ELDAR_EXTRA_REACT_RACES = new Set(["azuriane", "drukhari", "ynnari", "exodite"]);
+const ELDAR_EXTRA_REACT_TRAIT_RE = /Eldarten|Эльдартен|Эльдарское Тело|Druchiiten|Друкхиитен|Друкхарийское Тело|Oteshii|Отешии|Серые Люди/i;
+const ACROBATIC_MASTERY_RE = /Acrobatic Mastery|Акробатическое Мастерство/i;
+const CRUEL_DESIRE_RE = /Cruel Desire|Жестокое Желание/i;
+
 /** Синхронизировать combatant.flags[NS].turnBudget при наличии (для согласованности с auto-combat.mjs). */
 async function syncCombatantTurnBudget(combatant, nextPool) {
   if (!combatant || !nextPool || !canWriteDoc(combatant)) return;
@@ -192,7 +197,8 @@ async function syncCombatantTurnBudget(combatant, nextPool) {
     base: nextPool.base,
     evadeOnly: nextPool.evadeOnly || 0,
     dodgeOnly: nextPool.dodgeOnly,
-    parryOnly: nextPool.parryOnly
+    parryOnly: nextPool.parryOnly,
+    painOnly: nextPool.painOnly || 0
   };
   await setFlag(combatant, NS, "turnBudget", {
     ...budget,
@@ -205,38 +211,80 @@ async function syncCombatantTurnBudget(combatant, nextPool) {
 
 /**
  * Рассчитать детальный пул Реакций актора на Раунд по правилам DoomBC:
+ *  • Аэльдари (Eldarten/Druchiiten/Oteshii): +1 базовая Реакция.
+ *  • Арлекин (Acrobatic Mastery): +2 базовые Реакции вместо +1 (итого 3 базовые до талантов).
+ *  • Cruel Desire / Жестокое Желание: +1 Реакция для талантов Боли (`painOnly`).
  *  • Step Aside даёт 1 дополнительную Реакцию на Избегание (`evadeOnly` — и Уклонение, и Парирование).
  *  • Защитная стойка (`defensive`) даёт +1 Реакцию на Избегание рукопашных атак (`evadeOnly`).
  *  • В состоянии Ярости (Frenzy) без Battle Rage Избегание запрещено (спец. слоты Избегания обнуляются);
  *    с Battle Rage разрешено Парирование (Уклонение всё ещё запрещено).
- * @returns {{ base: number, evadeOnly: number, dodgeOnly: number, parryOnly: number, total: number }}
+ * @returns {{ base: number, evadeOnly: number, dodgeOnly: number, parryOnly: number, painOnly: number, total: number, notes: string[] }}
  */
 export function calcDetailedReactions(actor) {
   if (!actor || isReactionBlockedByCondition(actor)) {
-    return { base: 0, evadeOnly: 0, dodgeOnly: 0, parryOnly: 0, total: 0 };
+    return { base: 0, evadeOnly: 0, dodgeOnly: 0, parryOnly: 0, painOnly: 0, total: 0, notes: [] };
   }
 
-  const hasStepAside = hasItemBySlugOrPattern(actor, {
-    slug: "step-aside",
-    pattern: /\bStep Aside\b|Шаг в Сторону/i,
+  const sys = actor.system || {};
+  const items = actorItems(actor);
+
+  // Арлекин (Acrobatic Mastery): +2 базовые Реакции вместо +1 (итого 3 базовые до талантов).
+  const hasAcrobaticMastery = sys.race === "harlequin"
+    || (sys.race === "ynnari" && sys.ynnariPast === "harlequin")
+    || items.some(i => i?.type === "trait" && ACROBATIC_MASTERY_RE.test(String(i.name || "")));
+  // Аэльдари / Друкхари / Иннари / Экзодит / Серый Человек: +1 базовая Реакция.
+  const hasEldarExtraReact = !hasAcrobaticMastery && (
+    ELDAR_EXTRA_REACT_RACES.has(sys.race)
+    || sys.subrace === "grayman"
+    || items.some(i => i?.type === "trait" && ELDAR_EXTRA_REACT_TRAIT_RE.test(String(i.name || "")))
+  );
+  const racialReact = hasAcrobaticMastery ? 2 : (hasEldarExtraReact ? 1 : 0);
+
+  // Cruel Desire / Жестокое Желание: +1 Реакция только для талантов, связанных с Болью.
+  const hasCruelDesire = hasItemBySlugOrPattern(actor, {
+    slug: "cruel-desire",
+    pattern: CRUEL_DESIRE_RE,
     types: ["talent", "ability"]
   });
-  const defStanceReact = actor.system?.meleeStance === "defensive" ? 1 : 0;
+
+  const stepAsideItems = items.filter(i => (i?.type === "talent" || i?.type === "ability") && (
+    String(i.system?.slug || "").toLowerCase() === "step-aside"
+    || /\bStep Aside\b|Шаг в Сторону/i.test(String(i.name || ""))
+  ));
+  let stepAsideBonus = 0;
+  if (stepAsideItems.length > 0) {
+    if (hasAcrobaticMastery) {
+      // Арлекин (Ответвления #2787): может брать Step Aside до базового P.b раз (без Unnatural P).
+      const perTotal = Number(sys.characteristics?.per?.total ?? sys.characteristics?.per?.base) || 0;
+      const basePerB = Math.max(1, Math.floor(perTotal / 10));
+      const ranks = stepAsideItems.reduce((sum, i) => sum + Math.max(1, Number(i.system?.rating ?? i.system?.rank) || 1), 0);
+      stepAsideBonus = Math.min(basePerB, ranks);
+    } else {
+      stepAsideBonus = 1;
+    }
+  }
+  const defStanceReact = sys.meleeStance === "defensive" ? 1 : 0;
 
   const extra = readExtraReactionBonuses(actor);
   const hrReact = getAstartesHouseruleMods(actor).reactions || 0;
   const vehSwerveReact = (
     actor.type === "vehicle"
-    && Boolean(actor.system?.derived?.extraSwerveReaction || actor.system?.derived?.traitFlags?.extraSwerveReaction)
+    && Boolean(sys.derived?.extraSwerveReaction || sys.derived?.traitFlags?.extraSwerveReaction)
   ) ? 1 : 0;
 
   const frenzied = isFrenziedActor(actor);
   const battleRage = frenzied ? actorHasBattleRage(actor) : false;
 
-  const base = 1 + extra.base + hrReact;
-  let evadeOnly = (hasStepAside ? 1 : 0) + defStanceReact + extra.evadeOnly;
+  const notes = [];
+  if (hasAcrobaticMastery) notes.push("Acrobatic Mastery: +2 базовые Реакции");
+  else if (hasEldarExtraReact) notes.push("Eldarten/Druchiiten/Oteshii: +1 базовая Реакция");
+  if (hasCruelDesire) notes.push("Cruel Desire / Жестокое Желание: +1 Реакция Боли (только таланты Боли)");
+
+  const base = 1 + racialReact + extra.base + hrReact;
+  let evadeOnly = stepAsideBonus + defStanceReact + extra.evadeOnly;
   let dodgeOnly = extra.dodgeOnly + vehSwerveReact;
   let parryOnly = extra.parryOnly;
+  const painOnly = hasCruelDesire ? 1 : 0;
 
   if (frenzied && !battleRage) {
     evadeOnly = 0;
@@ -251,27 +299,31 @@ export function calcDetailedReactions(actor) {
     evadeOnly,
     dodgeOnly,
     parryOnly,
-    total: base + evadeOnly + dodgeOnly + parryOnly
+    painOnly,
+    total: base + evadeOnly + dodgeOnly + parryOnly + painOnly,
+    notes
   };
 }
 
 /**
  * Чистое списание Реакции из типизированного пула:
- *  - `"dodge"` / `"swerve"`: сначала `dodgeOnly`, затем `evadeOnly` (Step Aside), затем `base` (НИКОГДА `parryOnly`).
- *  - `"parry"`: сначала `parryOnly`, затем `evadeOnly` (Step Aside / Защитная стойка), затем `base` (НИКОГДА `dodgeOnly`).
+ *  - `"dodge"` / `"swerve"`: сначала `dodgeOnly`, затем `evadeOnly` (Step Aside), затем `base` (НИКОГДА `parryOnly`/`painOnly`).
+ *  - `"parry"`: сначала `parryOnly`, затем `evadeOnly` (Step Aside / Защитная стойка), затем `base` (НИКОГДА `dodgeOnly`/`painOnly`).
+ *  - `"pain"`: сначала `painOnly` (Cruel Desire), затем `base`.
  *  - `"other"`: тратит только `base`.
- * @param {{ base?: number, evadeOnly?: number, dodgeOnly?: number, parryOnly?: number }} pool
- * @param {"dodge"|"parry"|"swerve"|"other"} kind
- * @returns {{ ok: boolean, spentSlot: "dodgeOnly"|"parryOnly"|"evadeOnly"|"base"|null, nextPool: object, reason: string }}
+ * @param {{ base?: number, evadeOnly?: number, dodgeOnly?: number, parryOnly?: number, painOnly?: number }} pool
+ * @param {"dodge"|"parry"|"swerve"|"pain"|"other"} kind
+ * @returns {{ ok: boolean, spentSlot: "dodgeOnly"|"parryOnly"|"evadeOnly"|"painOnly"|"base"|null, nextPool: object, reason: string }}
  */
 export function spendTypedReaction(pool, kind = "other") {
   const cur = {
     base: Math.max(0, Math.floor(Number(pool?.base) || 0)),
     evadeOnly: Math.max(0, Math.floor(Number(pool?.evadeOnly) || 0)),
     dodgeOnly: Math.max(0, Math.floor(Number(pool?.dodgeOnly) || 0)),
-    parryOnly: Math.max(0, Math.floor(Number(pool?.parryOnly) || 0))
+    parryOnly: Math.max(0, Math.floor(Number(pool?.parryOnly) || 0)),
+    painOnly: Math.max(0, Math.floor(Number(pool?.painOnly) || 0))
   };
-  cur.total = cur.base + cur.evadeOnly + cur.dodgeOnly + cur.parryOnly;
+  cur.total = cur.base + cur.evadeOnly + cur.dodgeOnly + cur.parryOnly + cur.painOnly;
 
   const normKind = String(kind || "other").trim().toLowerCase();
   const next = { ...cur };
@@ -317,6 +369,21 @@ export function spendTypedReaction(pool, kind = "other") {
           : "Нет доступных Реакций для Парирования."
       };
     }
+  } else if (normKind === "pain") {
+    if (next.painOnly > 0) {
+      next.painOnly -= 1;
+      spentSlot = "painOnly";
+    } else if (next.base > 0) {
+      next.base -= 1;
+      spentSlot = "base";
+    } else {
+      return {
+        ok: false,
+        spentSlot: null,
+        nextPool: cur,
+        reason: "Нет доступных Реакций для таланта Боли."
+      };
+    }
   } else {
     if (next.base > 0) {
       next.base -= 1;
@@ -326,12 +393,12 @@ export function spendTypedReaction(pool, kind = "other") {
         ok: false,
         spentSlot: null,
         nextPool: cur,
-        reason: "Нет базовой Реакции (слот «Шаг в Сторону» / специализированные слоты Избегания не подходят)."
+        reason: "Нет базовой Реакции (слот «Шаг в Сторону» / специализированные слоты Избегания или Боли не подходят)."
       };
     }
   }
 
-  next.total = next.base + next.evadeOnly + next.dodgeOnly + next.parryOnly;
+  next.total = next.base + next.evadeOnly + next.dodgeOnly + next.parryOnly + next.painOnly;
   return { ok: true, spentSlot, nextPool: next, reason: "" };
 }
 
@@ -379,12 +446,14 @@ export function getTypedReactions(actor, combatant = null) {
   const evadeOnly = clamp(saved.evadeOnly ?? maxPool.evadeOnly, 0, maxPool.evadeOnly);
   const dodgeOnly = clamp(saved.dodgeOnly ?? maxPool.dodgeOnly, 0, maxPool.dodgeOnly);
   const parryOnly = clamp(saved.parryOnly ?? maxPool.parryOnly, 0, maxPool.parryOnly);
+  const painOnly = clamp(saved.painOnly ?? maxPool.painOnly, 0, maxPool.painOnly);
   return {
     base,
     evadeOnly,
     dodgeOnly,
     parryOnly,
-    total: base + evadeOnly + dodgeOnly + parryOnly,
+    painOnly,
+    total: base + evadeOnly + dodgeOnly + parryOnly + painOnly,
     max: maxPool
   };
 }

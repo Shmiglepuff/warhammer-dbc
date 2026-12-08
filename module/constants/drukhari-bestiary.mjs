@@ -192,7 +192,7 @@ export const DRUKHARI_BESTIARY = [
     name: "Бритвокрыл",
     folderParent: "Друкхари", folder: "Звери Укротителя", img: IMG,
     system: {
-      race: "", size: 0,
+      race: "", size: -1,
       characteristics: CH({ ws:47, bs:1, s:31, t:33, ag:52, int:22, per:39, wp:40, fel:10, inf:0 }),
       wounds: { value: 10, max: 10, critical: 0, firstAidUsed: false },
       fate:   { value: 0, max: 0 },

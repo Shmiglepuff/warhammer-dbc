@@ -33,12 +33,47 @@ const NS = "warhammer-dbc";
 
 // ── Чистая логика (покрыта автотестами) ───────────────────────────────────────
 
-/** Максимум полудействий (ОД) на начало хода (стр. 31, 36, 43). */
+const ELDAR_AGILITY_RE = /Eldar Agility|Эльдарская Ловкость/i;
+const ACROBATIC_MASTERY_RE = /Acrobatic Mastery|Акробатическое Мастерство/i;
+
+/** Подсчитать ранги повторяемого таланта «Eldar Agility / Эльдарская Ловкость» (макс. 3). */
+export function eldarAgilityRanks(actor) {
+  const raw = actor?.items;
+  const items = !raw ? [] : (Array.isArray(raw) ? raw : (Array.isArray(raw.contents) ? raw.contents : [...raw]));
+  let total = 0;
+  for (const i of items) {
+    if (!i || (i.type !== "talent" && i.type !== "ability")) continue;
+    const nm = String(i.name || "");
+    if (!ELDAR_AGILITY_RE.test(nm)) continue;
+    const fromField = Number(i.system?.rating ?? i.system?.rank ?? i.system?.count);
+    const fromName = Number(nm.match(/(?:\(|[×x]\s*)(\d+)\)?/i)?.[1]);
+    total += Math.max(
+      1,
+      (Number.isFinite(fromField) && fromField > 0)
+        ? Math.floor(fromField)
+        : ((Number.isFinite(fromName) && fromName > 0) ? Math.floor(fromName) : 1)
+    );
+  }
+  return Math.min(3, total);
+}
+
+/**
+ * Максимум полудействий (ОД) на начало хода (стр. 31, 36, 43; Ответвления #2783; Эльдарская Ловкость):
+ *  • База: 2 ОД (Pinned → 1, Stunned/Unconscious → 0).
+ *  • Арлекин (Acrobatic Mastery): +1 ОД.
+ *  • Талант Eldar Agility / Эльдарская Ловкость: +1 ОД за ранг (до 3×).
+ */
 export function calcMaxAP(actor) {
   const c = actor?.system?.conditions || {};
   if (c.unconscious || c.stunned) return 0;
   if (c.pinned) return 1;
-  return 2;
+  const sys = actor?.system || {};
+  const raw = actor?.items;
+  const items = !raw ? [] : (Array.isArray(raw) ? raw : (Array.isArray(raw.contents) ? raw.contents : [...raw]));
+  const hasAcrobatic = sys.race === "harlequin"
+    || (sys.race === "ynnari" && sys.ynnariPast === "harlequin")
+    || items.some(i => i?.type === "trait" && ACROBATIC_MASTERY_RE.test(String(i.name || "")));
+  return 2 + (hasAcrobatic ? 1 : 0) + eldarAgilityRanks(actor);
 }
 
 /** Максимум Реакций на Раунд: база 1, +1 Step Aside, +1 Wall of Steel, +элитные (стр. 33, 66). */
@@ -98,7 +133,7 @@ export function getTurnBudget(combatant) {
       apMax,
       react: reactMax,
       reactMax,
-      typed: { base: maxTyped.base, evadeOnly: maxTyped.evadeOnly || 0, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly }
+      typed: { base: maxTyped.base, evadeOnly: maxTyped.evadeOnly || 0, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly, painOnly: maxTyped.painOnly || 0 }
     };
   }
   const typed = saved.typed
@@ -106,11 +141,12 @@ export function getTurnBudget(combatant) {
         base: Math.max(0, Math.min(maxTyped.base, Number(saved.typed.base ?? maxTyped.base))),
         evadeOnly: Math.max(0, Math.min(maxTyped.evadeOnly || 0, Number(saved.typed.evadeOnly ?? (maxTyped.evadeOnly || 0)))),
         dodgeOnly: Math.max(0, Math.min(maxTyped.dodgeOnly, Number(saved.typed.dodgeOnly ?? maxTyped.dodgeOnly))),
-        parryOnly: Math.max(0, Math.min(maxTyped.parryOnly, Number(saved.typed.parryOnly ?? maxTyped.parryOnly)))
+        parryOnly: Math.max(0, Math.min(maxTyped.parryOnly, Number(saved.typed.parryOnly ?? maxTyped.parryOnly))),
+        painOnly: Math.max(0, Math.min(maxTyped.painOnly || 0, Number(saved.typed.painOnly ?? (maxTyped.painOnly || 0))))
       }
-    : { base: maxTyped.base, evadeOnly: maxTyped.evadeOnly || 0, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly };
+    : { base: maxTyped.base, evadeOnly: maxTyped.evadeOnly || 0, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly, painOnly: maxTyped.painOnly || 0 };
   const react = saved.typed
-    ? (typed.base + (typed.evadeOnly || 0) + typed.dodgeOnly + typed.parryOnly)
+    ? (typed.base + (typed.evadeOnly || 0) + typed.dodgeOnly + typed.parryOnly + (typed.painOnly || 0))
     : Math.max(0, Math.min(reactMax, Number(saved.react ?? reactMax)));
   return {
     ap: Math.max(0, Math.min(apMax, Number(saved.ap ?? apMax))),
@@ -134,12 +170,13 @@ export async function setTurnBudget(combatant, patch) {
       base: Math.max(0, Math.floor(Number(cur.typed?.base) || 0)),
       evadeOnly: Math.max(0, Math.floor(Number(cur.typed?.evadeOnly) || 0)),
       dodgeOnly: Math.max(0, Math.floor(Number(cur.typed?.dodgeOnly) || 0)),
-      parryOnly: Math.max(0, Math.floor(Number(cur.typed?.parryOnly) || 0))
+      parryOnly: Math.max(0, Math.floor(Number(cur.typed?.parryOnly) || 0)),
+      painOnly: Math.max(0, Math.floor(Number(cur.typed?.painOnly) || 0))
     };
-    let curTotal = t.base + t.evadeOnly + t.dodgeOnly + t.parryOnly;
+    let curTotal = t.base + t.evadeOnly + t.dodgeOnly + t.parryOnly + t.painOnly;
     if (desired < curTotal) {
       let drop = curTotal - desired;
-      for (const k of ["parryOnly", "dodgeOnly", "evadeOnly", "base"]) {
+      for (const k of ["painOnly", "parryOnly", "dodgeOnly", "evadeOnly", "base"]) {
         const take = Math.min(t[k], drop);
         t[k] -= take;
         drop -= take;
@@ -147,7 +184,7 @@ export async function setTurnBudget(combatant, patch) {
       }
     } else if (desired > curTotal) {
       let add = desired - curTotal;
-      for (const k of ["base", "evadeOnly", "dodgeOnly", "parryOnly"]) {
+      for (const k of ["base", "evadeOnly", "dodgeOnly", "parryOnly", "painOnly"]) {
         const room = Math.max(0, (maxTyped[k] || 0) - t[k]);
         const give = Math.min(room, add);
         t[k] += give;
@@ -163,9 +200,10 @@ export async function setTurnBudget(combatant, patch) {
       base: Math.max(0, Math.floor(Number(next.typed.base) || 0)),
       evadeOnly: Math.max(0, Math.floor(Number(next.typed.evadeOnly) || 0)),
       dodgeOnly: Math.max(0, Math.floor(Number(next.typed.dodgeOnly) || 0)),
-      parryOnly: Math.max(0, Math.floor(Number(next.typed.parryOnly) || 0))
+      parryOnly: Math.max(0, Math.floor(Number(next.typed.parryOnly) || 0)),
+      painOnly: Math.max(0, Math.floor(Number(next.typed.painOnly) || 0))
     };
-    next.react = next.typed.base + next.typed.evadeOnly + next.typed.dodgeOnly + next.typed.parryOnly;
+    next.react = next.typed.base + next.typed.evadeOnly + next.typed.dodgeOnly + next.typed.parryOnly + next.typed.painOnly;
   }
   if (combatant.isOwner || game.user.isGM) {
     await combatant.setFlag(NS, "turnBudget", next);
@@ -184,7 +222,7 @@ export async function resetTurnBudget(combatant) {
   if (!combatant?.actor) return null;
   const apMax = calcMaxAP(combatant.actor);
   const maxTyped = calcDetailedReactions(combatant.actor);
-  const typed = { base: maxTyped.base, evadeOnly: maxTyped.evadeOnly || 0, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly };
+  const typed = { base: maxTyped.base, evadeOnly: maxTyped.evadeOnly || 0, dodgeOnly: maxTyped.dodgeOnly, parryOnly: maxTyped.parryOnly, painOnly: maxTyped.painOnly || 0 };
   const next = { ap: apMax, apMax, react: maxTyped.total, reactMax: maxTyped.total, typed };
   if (combatant.isOwner || game.user.isGM) {
     await combatant.setFlag(NS, "turnBudget", next);
@@ -237,7 +275,7 @@ export async function spendReaction(actor, cost = 1, kind = "other") {
         ui.notifications?.warn(`${actor.name}: ${res.reason}`);
         break;
       }
-      typed = { base: res.nextPool.base, evadeOnly: res.nextPool.evadeOnly || 0, dodgeOnly: res.nextPool.dodgeOnly, parryOnly: res.nextPool.parryOnly };
+      typed = { base: res.nextPool.base, evadeOnly: res.nextPool.evadeOnly || 0, dodgeOnly: res.nextPool.dodgeOnly, parryOnly: res.nextPool.parryOnly, painOnly: res.nextPool.painOnly || 0 };
       nextReact = res.nextPool.total;
     }
   } else {
@@ -247,6 +285,7 @@ export async function spendReaction(actor, cost = 1, kind = "other") {
     let rem = steps;
     const order = kind === "dodge" ? ["dodgeOnly", "evadeOnly", "base", "parryOnly"]
       : kind === "parry" ? ["parryOnly", "evadeOnly", "base", "dodgeOnly"]
+      : kind === "pain" ? ["painOnly", "base"]
       : ["base", "evadeOnly", "dodgeOnly", "parryOnly"];
     for (const slot of order) {
       const take = Math.min(typed[slot] || 0, rem);
@@ -254,7 +293,7 @@ export async function spendReaction(actor, cost = 1, kind = "other") {
       rem -= take;
       if (rem <= 0) break;
     }
-    nextReact = typed.base + (typed.evadeOnly || 0) + typed.dodgeOnly + typed.parryOnly;
+    nextReact = typed.base + (typed.evadeOnly || 0) + typed.dodgeOnly + typed.parryOnly + (typed.painOnly || 0);
   }
 
   const updated = await setTurnBudget(c, { react: nextReact, typed });
@@ -543,7 +582,7 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const stanceBonus = isMelee ? (stance.wsBonus ?? 0) : 0;
   const curAim = actor.system?.aiming || "none";
   const aimRaw = curAim === "half" ? 10 : curAim === "full" ? 20 : 0;
-  const aimBonus = wp.noAim ? 0 : aimRaw * (wp.accurate && !isMelee ? 2 : 1);
+  const aimBonus = wp.noAim ? 0 : aimRaw * ((wp.eldarAccurate || (wp.accurate && !isMelee)) ? 2 : 1);
   const loadedAmmo = sys.loadedAmmoId ? actor.items.get(sys.loadedAmmoId) : null;
   const ammoMod = loadedAmmo?.system?.attackMod ?? 0;
 

@@ -2715,16 +2715,20 @@ const BEAST_FOLDER = { "МАЛЫЕ И СРЕДНИЕ ЗВЕРИ": "Малые и
 for (const b of AELDARI_BEASTS_RAW) {
   const atkLine = b.attacks.map(a => `${esc(a.name)} (${esc(a.form || "—")}, ${esc(a.rng)} м, ${esc(a.dmg)}, Pen ${esc(a.pen)}${a.props && a.props !== "–" ? ", " + esc(a.props) : ""}, Bl ${esc(a.bl)})`).join("; ");
   const prTok = b.talents.find(t => /^Psy[- ]?Rating/i.test(t));
-  const bPr = parseInt((prTok || "").match(/\((\d+)\)/)?.[1]) || 0;
+  const bPr = parseInt((prTok || "").match(/\((\d+)\)/)?.[1])
+    || parseInt(String(b.traits || "").match(/\bPsyker\s*\(\s*(\d+)/i)?.[1])
+    || 0;
+  const psyClass = /Несвязанный|Unbound/i.test(String(b.traits || "")) ? "unbound"
+    : /связанным псайкером/i.test((b.special || []).join(" ")) ? "bound" : "unbound";
   BESTIARY_LIBRARY.push({
     name: b.ru, folderParent: "Экзодиты", folder: BEAST_FOLDER[b.group] || "Звери", img: IMG,
     system: {
       race: "", size: b.size,
       characteristics: CH({ ...b.ch, inf: 0 }),
       wounds: { value: b.wounds, max: b.wounds, critical: 0, firstAidUsed: false },
-      fate: { value: 0, max: 0 },
+      fate: { value: b.fate || 0, max: b.fate || 0 },
       corruption: { value: 0, threshold: 0 }, insanity: { value: 0, threshold: 0 },
-      ...(bPr ? { isPsyker: true, psyker: { class: "unbound", rating: bPr, currentRating: bPr, sustain: 0 } } : {}),
+      ...(bPr ? { isPsyker: true, psyker: { class: psyClass, rating: bPr, baseRating: bPr, currentRating: bPr, sustain: 0 } } : {}),
       skills: SK(b.skills),
       notes: [`<p><b>${esc(b.en)} · R${b.rarity}.</b> ${esc(b.lore)}</p>`,
               b.armour ? `<p><b>Броня:</b> ${esc(b.armour)}. ${esc(b.spd)}</p>` : "",

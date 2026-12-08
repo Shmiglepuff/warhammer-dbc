@@ -22,8 +22,15 @@ import {
 import { HARLEQUIN_MASQUES } from "../../constants/harlequin-masques.mjs";
 import {
   CH, TAROT_CIPHERS, APT_MAX, APT_PRESETS, STEPS,
-  PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed
+  PATH_STEP_COST, pathStepsUsed,
+  POINT_BUY_MIN, POINT_BUY_MAX, pointBuyStepCost,
+  parseFateRollTable, evaluateFateRoll
 } from "./constants.mjs";
+
+const GROUP_SKILL_EN_SET = new Set([
+  "Common Lore", "Forbidden Lore", "Scholastic Lore",
+  "Linguistics", "Navigation", "Operate", "Trade"
+]);
 
 function clearPrefixedPicks(map, prefix) {
   if (!map || typeof map !== "object") return;
@@ -101,7 +108,7 @@ export class CharGenEventsComboMixin {
       const raw = ev.dataTransfer.getData("text/plain").trim();
       if (!raw) return;
       const vi = Number(raw);
-      const vals = this.S.sets?.[this.S.active] || [];
+      const vals = this.S.sets?.[this.S.active]?.vals || [];
       if (!Number.isInteger(vi) || vi < 0 || vi >= vals.length) return;
       if (t.dataset.char) this._assign(t.dataset.char, vi);
       else { const k = CH.find(c => this.S.assign[c] === vi); if (k) delete this.S.assign[k]; }
@@ -115,7 +122,7 @@ export class CharGenEventsComboMixin {
     syncTerminalCasing(this.element, { actor: this.actor, activeTab: STEPS[this.S.step]?.key || "origin" });
     this._saveDraft();
     this._prewarm();
-    if (STEPS[this.S.step].key === "chars" && !this.S.rolled) this._animateRoll();
+    if (STEPS[this.S.step].key === "chars" && this.S.charMode !== "pointbuy" && !this.S.rolled) this._animateRoll();
     for (const input of this.element.querySelectorAll("[data-gear-search]")) {
       const q = input.value.trim().toLocaleLowerCase("ru");
       if (!q) continue;
@@ -123,7 +130,7 @@ export class CharGenEventsComboMixin {
       for (const option of request?.querySelectorAll(".cg-gear-option") || [])
         option.hidden = !option.dataset.search.includes(q);
     }
-    for (const input of this.element.querySelectorAll("[data-psy-search], [data-tech-search], [data-ael-search]")) {
+    for (const input of this.element.querySelectorAll("[data-psy-search], [data-tech-search], [data-ael-search], [data-free-talent-search]")) {
       if (input.value.trim()) this._onInput({ target: input });
     }
   }
@@ -142,11 +149,80 @@ export class CharGenEventsComboMixin {
   }
 
   async _onClick(ev) {
-    const t = ev.target.closest("[data-go],[data-act],[data-group],[data-race],[data-sub],[data-nav-house],[data-nav-mutation],[data-splice-base],[data-splice-extra],[data-splice-unnat],[data-past],[data-align],[data-virtue],[data-agroup],[data-arch],[data-faith],[data-prayer],[data-miracle],[data-legion],[data-nl-origin],[data-chapter],[data-set],[data-reroll],[data-gear-detail],[data-loy-mind],[data-loy-origin],[data-loy-affil],[data-gp-kind],[data-gp-add],[data-gp-del],[data-apt],[data-apt-rm],[data-apt-preset],[data-apt-swap],[data-aspir-roll],[data-aspir-clear],[data-aspir-choice],[data-div-up],[data-div-down],[data-div-talent],.cg-pool .cg-val,[data-char],[data-path],[data-pgroup],[data-pgrade],[data-pdel],[data-ael-tab],[data-dr-fcat],[data-ael-world],[data-ael-band],[data-dr-dist],[data-dr-fac],[data-hq-masque],[data-hq-role],[data-ex-world],[data-solar-brother]");
+    const t = ev.target.closest("[data-go],[data-act],[data-group],[data-race],[data-sub],[data-nav-house],[data-nav-mutation],[data-splice-base],[data-splice-extra],[data-splice-unnat],[data-past],[data-align],[data-virtue],[data-agroup],[data-arch],[data-faith],[data-prayer],[data-miracle],[data-legion],[data-nl-origin],[data-chapter],[data-set],[data-reroll],[data-gear-detail],[data-loy-mind],[data-loy-origin],[data-loy-affil],[data-gp-kind],[data-gp-add],[data-gp-del],[data-apt],[data-apt-rm],[data-apt-preset],[data-apt-swap],[data-aspir-roll],[data-aspir-clear],[data-aspir-choice],[data-div-up],[data-div-down],[data-div-talent],.cg-pool .cg-val,[data-char],[data-path],[data-pgroup],[data-pgrade],[data-pdel],[data-path-active],[data-ael-tab],[data-dr-fcat],[data-ael-world],[data-ael-band],[data-dr-dist],[data-dr-fac],[data-hq-masque],[data-hq-role],[data-ex-world],[data-solar-brother],[data-char-mode],[data-pb-dec],[data-pb-inc],[data-shift-clear],[data-xp-preset],[data-fate-val],[data-he-unnat-mode],[data-he-psy],[data-free-talent-tab],[data-skill-upgrade]");
     if (!t || !this.element.contains(t)) return;
     // Чекбоксы с data-act обрабатываются в _onChange, чтобы не срабатывать дважды.
     if (t.matches?.('input[type="checkbox"]')) return;
     const S = this.S, d = t.dataset;
+    if (d.charMode === "roll" || d.charMode === "pointbuy") {
+      S.charMode = d.charMode;
+      return this.render();
+    }
+    if (d.pbDec && CH.includes(d.pbDec)) {
+      S.pointBuy ||= Object.fromEntries(CH.map(k => [k, POINT_BUY_MIN]));
+      const cur = Math.max(POINT_BUY_MIN, Math.min(POINT_BUY_MAX, Number(S.pointBuy[d.pbDec]) || POINT_BUY_MIN));
+      if (cur > POINT_BUY_MIN) S.pointBuy[d.pbDec] = cur - 1;
+      return this.render();
+    }
+    if (d.pbInc && CH.includes(d.pbInc)) {
+      S.pointBuy ||= Object.fromEntries(CH.map(k => [k, POINT_BUY_MIN]));
+      const cur = Math.max(POINT_BUY_MIN, Math.min(POINT_BUY_MAX, Number(S.pointBuy[d.pbInc]) || POINT_BUY_MIN));
+      const step = pointBuyStepCost(cur);
+      if (cur < POINT_BUY_MAX && step <= this._pointBuyLeft()) S.pointBuy[d.pbInc] = cur + 1;
+      return this.render();
+    }
+    if (d.shiftClear != null) {
+      const idx = Number(d.shiftClear);
+      if (Array.isArray(S.charShifts) && S.charShifts[idx]) S.charShifts[idx] = { from: "", to: "" };
+      return this.render();
+    }
+    if (d.xpPreset != null) {
+      S.xpStart = Math.max(0, Math.floor(Number(d.xpPreset) || 0));
+      this._sanitizeFreeTalentPicks?.();
+      return this.render();
+    }
+    if (d.pathActive != null) {
+      S.activePathKey = String(d.pathActive || "");
+      return this.render();
+    }
+    if (d.fateVal != null) {
+      S.fateRollValue = Number(d.fateVal);
+      S.fateRollDie = 0;
+      return this.render();
+    }
+    if (d.heUnnatMode) {
+      S.halfEldarUnnaturalMode = d.heUnnatMode === "one4" ? "one4" : "two2";
+      if (S.halfEldarUnnaturalMode === "one4") {
+        S.halfEldarUnnaturalStats = [S.halfEldarUnnaturalStats?.[0] || "", ""];
+      }
+      return this.render();
+    }
+    if (d.hePsy && ["none", "bound", "unbound"].includes(d.hePsy)) {
+      S.halfEldarPsyker = d.hePsy;
+      return this.render();
+    }
+    if (d.freeTalentTab && ["t1", "t2", "t3"].includes(d.freeTalentTab)) {
+      S.freeTalentTab = d.freeTalentTab;
+      return this.render();
+    }
+    if (d.skillUpgrade) {
+      const [idxStr, slotStr] = d.skillUpgrade.split(":");
+      const idx = Number(idxStr), slot = Number(slotStr);
+      const choice = this._trainingPlan?.skillPlan?.choices?.[idx];
+      const cap = Number(choice?.upgradeSlots) || 0;
+      if (cap > 0) {
+        S.skillUpgrades ||= {};
+        const arr = Array.isArray(S.skillUpgrades[idx]) ? [...S.skillUpgrades[idx]] : [];
+        const at = arr.indexOf(slot);
+        if (at >= 0) arr.splice(at, 1);
+        else {
+          if (arr.length >= cap) arr.shift();
+          arr.push(slot);
+        }
+        S.skillUpgrades[idx] = arr;
+        return this.render();
+      }
+    }
     if (d.aptRm) {
       S.aptitudes = (S.aptitudes || []).filter(k => k !== d.aptRm);
       if (S.aptSwapSlot === d.aptRm) S.aptSwapSlot = null;
@@ -235,13 +311,19 @@ export class CharGenEventsComboMixin {
     if (d.race) {
       if (d.race === S.raceKey) return;
       S.raceKey = d.race; S.subKey = ""; S.navigatorHouse = ""; S.navigatorMutation = "";
-      S.paths = [];
+      S.paths = []; S.activePathKey = "";
+      S.charShifts = [];
+      S.fateRollValue = null; S.fateRollDie = 0;
+      S.halfEldarUnnaturalMode = "two2"; S.halfEldarUnnaturalStats = ["", ""]; S.halfEldarPsyker = "none";
       this._resetAeldariOriginFields();
       if (isAeldariBranch(S.raceKey)) {
         S.align = "loyalist";
         S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
         S.aelAspirationsEnabled = false;
         S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
+      } else if (S.raceKey === "sslyth") {
+        S.align = "renegade";
+        S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
       }
       if (S.raceKey !== "splice") {
         S.spliceBase = { sensory: "", defensive: "", offensive: "" };
@@ -255,17 +337,22 @@ export class CharGenEventsComboMixin {
       this._newSets(); return this.render();
     }
     if (d.sub != null) {
-      const prevSub = SUBRACE_DATA[S.subKey];
+      const prevSubKey = S.subKey;
+      const prevSub = SUBRACE_DATA[prevSubKey];
       const nextSub = SUBRACE_DATA[d.sub];
-      const prevRolls = Number(prevSub?.bonusRollsAdd) || 0;
-      const nextRolls = Number(nextSub?.bonusRollsAdd) || 0;
+      const prevBonus = this.sheet._creationBonusRolls(S.raceKey, this._pastKey(), prevSubKey);
+      const nextBonus = this.sheet._creationBonusRolls(S.raceKey, this._pastKey(), d.sub);
       const infChanged = (Number(prevSub?.infBestOf) || 1) !== (Number(nextSub?.infBestOf) || 1)
         || (Number(prevSub?.charMods?.inf) || 0) !== (Number(nextSub?.charMods?.inf) || 0);
       S.subKey = d.sub; S.navigatorHouse = ""; S.navigatorMutation = ""; S.subCharPicks = {};
       if (S.subKey) { S.drukhariDropImmortality = false; S.infDropRoll = 0; }
       if (infChanged) { S.infArch = null; S.infArchRolls = []; }
+      const shiftCap = this._charShiftLimit();
+      if (Array.isArray(S.charShifts) && S.charShifts.length > shiftCap) {
+        S.charShifts = S.charShifts.slice(0, shiftCap);
+      }
       this._dropUnavailableArch(); this._invalidateGear(); this._invalidateTraining();
-      if (prevRolls !== nextRolls) this._newSets();
+      if (prevBonus !== nextBonus) this._newSets();
       return this.render();
     }
     if (d.navHouse) {
@@ -304,7 +391,7 @@ export class CharGenEventsComboMixin {
     if (d.past) {
       if (S[d.pk] === d.past) return;
       S[d.pk] = d.past;
-      S.subKey = ""; S.paths = []; S.archKey = ""; S.archGroup = ""; S.infArch = null; S.infArchRolls = [];
+      S.subKey = ""; S.paths = []; S.activePathKey = ""; S.archKey = ""; S.archGroup = ""; S.infArch = null; S.infArchRolls = [];
       this._resetAeldariOriginFields({ keepPast: true });
       this._dropUnavailableArch();
       this._invalidateGear();
@@ -363,22 +450,34 @@ export class CharGenEventsComboMixin {
     if (d.pgrade) {
       const [iStr, g] = d.pgrade.split(":");
       const i = Number(iStr);
+      const budget = this._pathStepBudget();
       if (S.paths[i] && PATH_STEP_COST[g]) {
         const otherSteps = pathStepsUsed(S.paths) - (PATH_STEP_COST[S.paths[i].grade] || 1);
-        if (otherSteps + PATH_STEP_COST[g] <= PATH_START_STEPS) S.paths[i].grade = g;
+        if (otherSteps + PATH_STEP_COST[g] <= budget) S.paths[i].grade = g;
       }
       return this.render();
     }
-    if (d.pdel != null) { S.paths.splice(Number(d.pdel), 1); return this.render(); }
+    if (d.pdel != null) {
+      const [removed] = S.paths.splice(Number(d.pdel), 1);
+      if (removed && S.activePathKey === removed.key) S.activePathKey = S.paths.at(-1)?.key || "";
+      return this.render();
+    }
     if (d.path) {
+      const budget = this._pathStepBudget();
       const i = S.paths.findIndex(p => p.key === d.path);
       if (i >= 0) {
-        S.paths.splice(i, 1);
+        const [removed] = S.paths.splice(i, 1);
+        if (removed && S.activePathKey === removed.key) S.activePathKey = S.paths.at(-1)?.key || "";
       } else {
-        const rem = PATH_START_STEPS - pathStepsUsed(S.paths);
+        const rem = budget - pathStepsUsed(S.paths);
+        const wasEmpty = S.paths.length === 0;
         if (rem >= 2) S.paths.push({ key: d.path, grade: "next" });
         else if (rem === 1) S.paths.push({ key: d.path, grade: "novice" });
-        else ui.notifications?.warn(`Лимит стартовых Путей (${PATH_START_STEPS} шага) исчерпан — понизьте ступень или уберите один из Путей.`);
+        else {
+          ui.notifications?.warn(`Лимит стартовых Путей (${budget} шагов) исчерпан — понизьте ступень или уберите один из Путей.`);
+          return this.render();
+        }
+        if (wasEmpty) S.activePathKey = d.path;
       }
       return this.render();
     }
@@ -440,7 +539,7 @@ export class CharGenEventsComboMixin {
     if (d.reroll != null) {
       ev.stopPropagation();
       const si = Number(d.reroll);
-      const b = this.sheet._creationBonusRolls(S.raceKey, this._pastKey()) + (Number(SUBRACE_DATA[S.subKey]?.bonusRollsAdd) || 0);
+      const b = this.sheet._creationBonusRolls(S.raceKey, this._pastKey(), S.subKey);
       S.sets[si] = this.sheet._rollCharSet(b);
       if (si === S.active) { S.assign = {}; S.armed = null; }
       S.rolled = false; return this.render();
@@ -459,6 +558,18 @@ export class CharGenEventsComboMixin {
       case "clear": S.assign = {}; S.armed = null; return this.render();
       case "auto-order": S.assign = {}; CH.forEach((k, i) => { S.assign[k] = i; }); S.armed = null; S.rolled = true; return this.render();
       case "auto-arch": this._autoAssign(); return this.render();
+      case "pb-balance": this._balancePointBuy(); return this.render();
+      case "pb-reset": this._resetPointBuy(); return this.render();
+      case "roll-fate": {
+        const tbl = this.race?.fateRoll ? parseFateRollTable(this.race.fateRoll) : null;
+        if (!tbl) return;
+        const r = (await new Roll(tbl.formula).evaluate()).total;
+        const val = evaluateFateRoll(this.race.fateRoll, r);
+        S.fateRollDie = r;
+        S.fateRollValue = val;
+        ui.notifications?.info(`Очки Судьбы (${tbl.formula}): выпало ${r} → ${val}`);
+        return this.render();
+      }
       case "apt-auto": this._autoAptitudes(); return this.render();
       case "apt-clear": S.aptitudes = []; S.aptSwapSlot = null; return this.render();
       case "ael-roll-origin": {
@@ -584,7 +695,75 @@ export class CharGenEventsComboMixin {
 
   async _onChange(ev) {
     const t = ev.target, S = this.S;
-    if (t.matches('[data-act="toggle-psy-awakening"]')) {
+    if (t.matches("[data-xp-start]")) {
+      S.xpStart = Math.max(0, Math.floor(Number(t.value) || 0));
+      this._sanitizeFreeTalentPicks?.();
+      this.render();
+    }
+    else if (t.matches("[data-shift-from]")) {
+      const idx = Number(t.dataset.shiftFrom);
+      S.charShifts ||= [];
+      S.charShifts[idx] ||= { from: "", to: "" };
+      S.charShifts[idx].from = t.value;
+      if (S.charShifts[idx].to === t.value) S.charShifts[idx].to = "";
+      this.render();
+    }
+    else if (t.matches("[data-shift-to]")) {
+      const idx = Number(t.dataset.shiftTo);
+      S.charShifts ||= [];
+      S.charShifts[idx] ||= { from: "", to: "" };
+      S.charShifts[idx].to = t.value;
+      this.render();
+    }
+    else if (t.matches("[data-he-unnat-stat]")) {
+      const idx = Number(t.dataset.heUnnatStat);
+      S.halfEldarUnnaturalStats ||= ["", ""];
+      S.halfEldarUnnaturalStats[idx] = t.value;
+      if (idx === 0 && S.halfEldarUnnaturalStats[1] === t.value) S.halfEldarUnnaturalStats[1] = "";
+      this.render();
+    }
+    else if (t.matches("[data-free-talent]")) {
+      const raw = String(t.dataset.freeTalent || "");
+      const colon = raw.indexOf(":");
+      if (colon > 0) {
+        const tk = raw.slice(0, colon);
+        const name = raw.slice(colon + 1);
+        const cap = Number(this.arch?.freeTalentPool?.[tk]) || 0;
+        S.freeTalentPicks ||= { t1: [], t2: [], t3: [] };
+        const arr = (S.freeTalentPicks[tk] ||= []);
+        const at = arr.indexOf(name);
+        if (t.checked && at < 0 && arr.length < cap) arr.push(name);
+        if (!t.checked && at >= 0) arr.splice(at, 1);
+        this._refreshTraining();
+        this._saveDraft();
+      }
+    }
+    else if (t.matches("[data-racial-skill-slot]")) {
+      const slot = Number(t.dataset.racialSkillSlot);
+      S.racialBonusSkills ||= ["", ""];
+      const val = String(t.value || "").trim();
+      const prevRaw = String(S.racialBonusSkills[slot] || "");
+      const prevMatch = prevRaw.match(/^([^(]+?)\s*\((.*)\)\s*$/);
+      const prevBase = prevMatch ? prevMatch[1].trim() : prevRaw.trim();
+      const prevSpec = prevMatch ? prevMatch[2].trim() : "";
+      if (GROUP_SKILL_EN_SET.has(val)) {
+        S.racialBonusSkills[slot] = (prevBase === val && prevSpec) ? `${val} (${prevSpec})` : val;
+      } else {
+        S.racialBonusSkills[slot] = val;
+      }
+      this.render();
+    }
+    else if (t.matches("[data-racial-skill-spec]")) {
+      const slot = Number(t.dataset.racialSkillSpec);
+      S.racialBonusSkills ||= ["", ""];
+      const cur = String(S.racialBonusSkills[slot] || "");
+      const base = cur.replace(/\s*\(.*\)\s*$/, "").trim();
+      const spec = String(t.value || "").trim();
+      if (base) S.racialBonusSkills[slot] = spec ? `${base} (${spec})` : base;
+      this._refreshTraining();
+      this._saveDraft();
+    }
+    else if (t.matches('[data-act="toggle-psy-awakening"]')) {
       S.psyAwakening = !!t.checked;
       this._invalidateTraining();
       this.render();
@@ -717,6 +896,35 @@ export class CharGenEventsComboMixin {
 
   _onInput(ev) {
     const t = ev.target;
+    if (t.matches("[data-free-talent-search]")) {
+      this.S.freeTalentSearch = t.value;
+      const q = t.value.trim().toLocaleLowerCase("ru");
+      for (const opt of this.element.querySelectorAll(".cg-ft-list .cg-ft-opt")) {
+        opt.hidden = !!q && !(opt.dataset.search || "").includes(q);
+      }
+      this._saveDraft();
+      return;
+    }
+    if (t.matches("[data-racial-skill-spec]")) {
+      const slot = Number(t.dataset.racialSkillSpec);
+      this.S.racialBonusSkills ||= ["", ""];
+      const cur = String(this.S.racialBonusSkills[slot] || "");
+      const base = cur.replace(/\s*\(.*\)\s*$/, "").trim();
+      const spec = String(t.value || "").trim();
+      if (base) this.S.racialBonusSkills[slot] = spec ? `${base} (${spec})` : base;
+      const filled = (this.S.racialBonusSkills || []).slice(0, 2).filter(raw => {
+        const s = String(raw || "").trim();
+        if (!s) return false;
+        const m = s.match(/^([^(]+?)\s*\((.*)\)\s*$/);
+        if (m) return Boolean(m[2].trim());
+        return !GROUP_SKILL_EN_SET.has(s);
+      }).length;
+      const badge = this.element.querySelector(".cg-racial-skills h4 small");
+      if (badge) badge.textContent = `${filled}/2`;
+      this._refreshTraining();
+      this._saveDraft();
+      return;
+    }
     if (t.matches("[data-ael-search]")) {
       this.S.aelOriginQuery = t.value;
       const q = t.value.trim().toLocaleLowerCase("ru");

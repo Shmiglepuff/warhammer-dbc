@@ -1302,9 +1302,12 @@ export const PSYCHIC_POWERS_LIBRARY = [].concat(
   // Дисциплины ксеносов и Хаоса; toad-psy-library.mjs. Обе — автогенерация.
   AELDARI_PSY_RAW.map(([name, folder, discipline, subtype, o, profiles]) => {
     const p = P(name, o);
+    const bookHint = ["revenant", "phantasmagoria", "worldSinger"].includes(discipline)
+      ? "aeldari-branches"
+      : "aeldari";
     return compilePsychicPowerMechanics(
       { ...p, folder, system: { ...p.system, discipline, subtype, profiles } },
-      { bookHint: "aeldari" }
+      { bookHint }
     );
   }),
   TOAD_PSY_RAW.map(([name, folder, discipline, subtype, o, profiles]) => {

@@ -19,6 +19,23 @@ import { getCommandModifiers } from "../../combat/command.mjs";
 import { vehicleTargetAttackMods } from "../../combat/vehicle-defense.mjs";
 import { esc } from "../../helpers/html.mjs";
 
+/**
+ * Расчёт бонуса Прицеливания (стр. 34, 166; Книга Аэльдари #1736 Eldar Accurate):
+ *  • Eldar Accurate: Полу-прицеливание → Полное (+20), Полное → удвоение (+40).
+ *  • Обычное Accurate: на одиночном выстреле (single) бонус Прицеливания ×2.
+ */
+export function computeAimBonus(aimingMode, wp = {}, rofMode = "single", { blocked = false } = {}) {
+  if (blocked || wp?.noAim || !aimingMode || aimingMode === "none") return 0;
+  if (wp?.eldarAccurate) {
+    if (aimingMode === "half") return 20;
+    if (aimingMode === "full") return 40;
+    return 0;
+  }
+  const base = aimingMode === "half" ? 10 : aimingMode === "full" ? 20 : 0;
+  const accX2 = (wp?.accurate && rofMode === "single") ? 2 : 1;
+  return base * accX2;
+}
+
 export class AttackMixin {
   async _showAttackDialog(item, techniqueOpts = {}) {
     const sys     = item.system;
@@ -83,7 +100,7 @@ export class AttackMixin {
     const stanceBonus = isMelee ? (stanceDef?.wsBonus ?? 0) : 0;
 
     const currentAiming = this.actor.system.aiming || "none";
-    const aimingBonus   = currentAiming === "half" ? 10 : currentAiming === "full" ? 20 : 0;
+    const aimingBonus   = computeAimBonus(currentAiming, wp, isMelee ? "melee" : "single");
     const loadedAmmo = sys.loadedAmmoId ? this.actor.items.get(sys.loadedAmmoId) : null;
     const ammoSys    = loadedAmmo?.system;
     const ammoAtkMod = ammoSys?.attackMod ?? 0;
@@ -461,7 +478,10 @@ export class AttackMixin {
       return `<label class="a3-mode"><input type="radio" name="atk-rof" value="${mm.value}" data-bonus="${mm.bonus}" data-char="${mm.char || ""}" data-short="${title}" ${i === 0 ? "checked" : ""}/>`
         + `<span class="a3-mode-t">${title}${extra ? `<small>${extra}</small>` : ""}</span><b class="a3-mode-b">${mm.bonus ? sgn(mm.bonus) : "±0"}</b></label>`;
     }).join("");
-    const aimingPills = [["none", 0, "Нет"], ["half", 10, "Полу +10"], ["full", 20, "Полное +20"]].map(([v, bon, lbl]) => {
+    const aimingPills = (wp.eldarAccurate
+      ? [["none", 0, "Нет"], ["half", 20, "Полу → Полн. +20"], ["full", 40, "Полное ×2 +40"]]
+      : [["none", 0, "Нет"], ["half", 10, "Полу +10"], ["full", 20, "Полное +20"]]
+    ).map(([v, bon, lbl]) => {
       const blocked = vehDef.blockAim && v !== "none";
       const checked = vehDef.blockAim ? (v === "none") : (currentAiming === v);
       return `<label class="a3-seg-i"${blocked ? ' data-tooltip="Поле цели блокирует Прицеливание (кроме дистанции «в упор»)"' : ""}><input type="radio" name="atk-aiming" value="${v}" data-bonus="${bon}" ${checked ? "checked" : ""} ${blocked ? "disabled" : ""}/><span>${lbl}</span></label>`;
@@ -506,8 +526,13 @@ export class AttackMixin {
             <option value="bottom">Днище</option>
           </select>
         </label>` : "";
+    const stepByStepHtml = (isMelee && wp.stepByStep) ? `
+      <label class="attack-mod-check">
+        <input type="checkbox" id="atk-stepbystep" class="atk-mod-cb" data-value="10" data-label="Шаг за Шагом"/>
+        <span>${rollIcon("sword","#6fe6ff")}Шаг за Шагом (+10 Атака/Парирование/манёвры в ближнем бою)</span>
+      </label>` : "";
     const helplessHtml = tgtHelpless ? `<label class="attack-mod-check"><input type="checkbox" id="atk-helpless" checked/><span>${rollIcon("target","#ff6b6b")}Цель Беспомощна: в рукопашной/в упор — авто-попадание, урон ×2</span></label>` : "";
-    const togglesInner = `${vehSideHtml}${shortRangeHtml}${bandHtml}${offHtml}${maximalHtml}${coverHtml}${helplessHtml}`;
+    const togglesInner = `${vehSideHtml}${stepByStepHtml}${shortRangeHtml}${bandHtml}${offHtml}${maximalHtml}${coverHtml}${helplessHtml}`;
     const slash = item.name.indexOf("/");
     const nameRu = slash > 0 && /[а-яё]/i.test(item.name.slice(slash + 1)) ? item.name.slice(slash + 1).trim() : item.name;
 
@@ -736,7 +761,9 @@ export class AttackMixin {
           ammoCondProps, ammoCondDmg, talentToggles,
           ammoCondLabels: ammoCondSel.map(c => c.label),
           aimingLabel: (newAiming !== "none" && !(wp.noAim || (vehDef.blockAim && !pointBlank)))
-            ? (newAiming === "half" ? "Полу-прицеливание (+10)" : "Полное прицеливание (+20)")
+            ? (wp.eldarAccurate
+                ? (newAiming === "half" ? "Полу-прицеливание → Полное (+20, Эльдарское Меткое)" : "Полное прицеливание ×2 (+40, Эльдарское Меткое)")
+                : (newAiming === "half" ? "Полу-прицеливание (+10)" : "Полное прицеливание (+20)"))
             : "",
           commandPresence: !!cmdAtk.presence.extreme,
           bringItDownDice: q("#atk-bring-it-down")?.checked ? 1 : 0
@@ -802,10 +829,10 @@ export class AttackMixin {
             }
           });
         }
-        // Меткое (стр. 166): одиночные выстрелы получают удвоенный бонус Прицеливания.
-        const accX2  = (wp.accurate && rofEl?.value === "single") ? 2 : 1;
-        const aimBon = (wp.noAim || (vehDef.blockAim && !pbOn)) ? 0
-                     : (parseInt(q("input[name='atk-aiming']:checked")?.dataset.bonus) || 0) * accX2;
+        // Меткое (стр. 166) и Эльдарское Меткое (Книга Аэльдари #1736):
+        // Eldar Accurate превращает Полу (+10) → Полное (+20), Полное (+20) → ×2 (+40).
+        const aimingVal = q("input[name='atk-aiming']:checked")?.value || "none";
+        const aimBon = computeAimBonus(aimingVal, wp, rofEl?.value, { blocked: vehDef.blockAim && !pbOn });
         const extra  = (!techniqueOpts.isSwift && !techniqueOpts.isLightning)
                      ? (lightCb ? -20 : (swiftCb ? -10 : 0))
                      : 0;
