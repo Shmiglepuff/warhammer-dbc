@@ -23,6 +23,7 @@ import { veilTotal, veilNavMod } from "../constants/veil.mjs";
 import { resolveVeilContainer } from "../constants/scene-nexus.mjs";
 import { esc } from "../helpers/html.mjs";
 import { sendGmRequest } from "../helpers/socket-auth.mjs";
+import { distScale } from "./sector/atlas-store.mjs";
 
 const NS = "warhammer-dbc";
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -34,11 +35,12 @@ export const ROUTE_STAB_MOD = { stable: -2, unstable: 1, perilous: 3, uncharted:
 const MULT = { "×1/4": 0.25, "×1/2": 0.5, "×3/4": 0.75, "×1": 1, "×2": 2, "×3": 3, "×4": 4 };
 
 /** Формула длительности отрезка по расстоянию на карте (как оценка маршрута). */
-export function legFormula(a, b) {
+export function legFormula(a, b, A = null) {
+  const sc = distScale(A);
   const d = dist(a.pos, b.pos);
   const sameSub = a.region && a.region === b.region;
-  const row = (sameSub && d < 230) ? JOURNEY_DURATION[0] : sameSub ? JOURNEY_DURATION[1]
-            : d < 900 ? JOURNEY_DURATION[2] : JOURNEY_DURATION[3];
+  const row = (sameSub && d < 230 * sc) ? JOURNEY_DURATION[0] : sameSub ? JOURNEY_DURATION[1]
+            : d < 900 * sc ? JOURNEY_DURATION[2] : JOURNEY_DURATION[3];
   return row;
 }
 /** Мин/макс по формуле вида «2d10+10». */
@@ -100,7 +102,11 @@ export function navSkill(actor) {
 /** Пересекает ли отрезок зону (по точкам вдоль отрезка). */
 function crosses(a, b, poly, inPoly) {
   if (!a || !b || !poly?.length || typeof inPoly !== "function") return false;
-  for (let i = 0; i <= 40; i++) { const t = i / 40; if (inPoly([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], poly)) return true; }
+  const steps = Math.min(200, Math.max(40, Math.ceil(dist(a, b) / 25)));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    if (inPoly([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], poly)) return true;
+  }
   return false;
 }
 
@@ -141,7 +147,7 @@ export function planCourse(ctx, from, to, { direct = false } = {}) {
   const legs = path.map(({ a, b, route }) => {
     const na = nodes[a], nb = nodes[b];
     const kind = route?.kind || "uncharted";
-    const row = legFormula(na, nb);
+    const row = legFormula(na, nb, A);
     const hazards = zones.filter(z => ["warpstorm", "chaos"].includes(z.kind) && crosses(na.pos, nb.pos, z.poly, inPoly))
       .map(z => ({ kind: z.kind, name: z.name || (z.kind === "warpstorm" ? "Варп-шторм" : "Владения Хаоса") }));
     const [mn, mx] = formulaRange(row.formula);
@@ -187,9 +193,10 @@ export async function executeCourse(ctx, shipId, plan) {
     const stab = lookupTable(ROUTE_STABILITY, sv);
     L.lines.push(`Стабильность: 1d10 ${sR.total}${ROUTE_STAB_MOD[leg.kind] ? ` ${ROUTE_STAB_MOD[leg.kind] > 0 ? "+ " : "− "}${Math.abs(ROUTE_STAB_MOD[leg.kind])} (${leg.kind === "stable" ? "стабильный" : leg.kind === "unstable" ? "нестабильный" : leg.kind === "perilous" ? "гибельный" : "неизведанный"})` : ""} → <b>${esc(stab.name)}</b> ×${stab.durMult}`);
     // 2. Длительность
-    const dR = await roll(leg.formula); rolls.push(dR);
+    const legForm = leg.formula || (nodes[leg.a]?.pos && nodes[leg.b]?.pos ? legFormula(nodes[leg.a], nodes[leg.b], A).formula : "1d10");
+    const dR = await roll(legForm); rolls.push(dR);
     const base = dR.total * stab.durMult;
-    L.lines.push(`Длительность: ${leg.formula} = ${dR.total}${stab.durMult > 1 ? ` ×${stab.durMult}` : ""} = <b>${base}</b> сут. (исходно)`);
+    L.lines.push(`Длительность: ${legForm} = ${dR.total}${stab.durMult > 1 ? ` ×${stab.durMult}` : ""} = <b>${base}</b> сут. (исходно)`);
     // 3. Навигатор ведёт корабль — ГМ всегда перепроверяет скрытые (gmOnly) зоны на отрезке!
     let legHaz = leg.hazards || [];
     const naPos = nodes[leg.a]?.pos, nbPos = nodes[leg.b]?.pos;

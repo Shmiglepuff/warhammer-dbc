@@ -14,9 +14,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Цена в SP меняется всегда, даже у узлов со своими зависимостями. */
-export const QUALITY_SP = { poor: -1, common: 0, good: 1, best: 2 };
+export const QUALITY_SP = { poor: -1, common: 0, good: 1, best: 2, artisan: 3 };
 
-export const QUALITY_LABELS = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q" };
+export const QUALITY_LABELS = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q", artisan: "Arts.Q" };
 
 // Модификаторы-кандидаты. delta применяется к полю узла.
 //   power  : >0 потребляет больше / вырабатывает меньше

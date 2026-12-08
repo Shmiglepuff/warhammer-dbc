@@ -14,6 +14,31 @@ import { isAeldari } from "./constants.mjs";
 import { faithEffect } from "./visuals.mjs";
 import { miracleMetaByName } from "../../helpers/toad-rules.mjs";
 
+const AELDARI_WT_PRIORITY = [
+  /сюрикен|shuriken/i,
+  /осколоч|splinter/i,
+  /т[её]мносвет|т[её]мн.*свет|darklight/i,
+  /моносет|monofilament/i,
+  /фузион|fusion/i,
+  /иголь|needle/i,
+  /призмен|prism/i,
+  /психокост|wraithbone/i,
+  /вибро|vibro/i,
+  /примитив|primary|primitive/i
+];
+
+function sortWeaponTrainingOpts(opts, raceKey) {
+  if (!Array.isArray(opts) || (!isAeldari(raceKey) && raceKey !== "sslyth")) return opts;
+  const rank = s => {
+    const idx = AELDARI_WT_PRIORITY.findIndex(re => re.test(String(s || "")));
+    return idx >= 0 ? idx : AELDARI_WT_PRIORITY.length;
+  };
+  return opts
+    .map((val, idx) => ({ val, idx, prio: rank(val) }))
+    .sort((a, b) => a.prio - b.prio || a.idx - b.idx)
+    .map(x => x.val);
+}
+
 export class CharGenTrainingPowersMixin {
   // ── Проверка права на Веру и загрузка Молитв / Чудес ─────────────────────
   _faithEligible() {
@@ -60,7 +85,9 @@ export class CharGenTrainingPowersMixin {
   // ── IV. Выучка: навыки, таланты и специализации ───────────────────────────
   _trainingSignature() {
     const S = this.S;
-    return JSON.stringify([S.raceKey, S.subKey, S.navigatorHouse, S.navigatorMutation, S.ynnariPast, S.harlequinPast, S.archKey,
+    return JSON.stringify([S.raceKey, S.subKey, S.navigatorHouse, S.navigatorMutation,
+      S.spliceBase, S.spliceExtras, S.spliceUnnatural,
+      S.ynnariPast, S.harlequinPast, S.archKey,
       S.legion, S.chapter, S.cultLegion, S.cultChapter, S.nlOrigin]);
   }
   _invalidateTraining() {
@@ -459,9 +486,11 @@ export class CharGenTrainingPowersMixin {
       }
       const curVals = S.talentChoices[i] || [];
       const filled = Array.from({ length: choice.count }, (_, slot) => String(curVals[slot] || "").trim()).filter(Boolean).length;
+      const isWeaponTraining = /^weapon\s+training\b|оружейн.*тренировк/i.test(String(choice.base || ""));
+      const sortedOpts = (choice.opts?.length && isWeaponTraining) ? sortWeaponTrainingOpts(choice.opts, S.raceKey) : choice.opts;
       return `<div class="cg-training-choice wild has-preview ${filled >= choice.count ? "is-done" : ""}"><span><b>${esc(ruTalentEntry(choice.base))} <em class="cg-slot-count">${filled}/${choice.count}</em></b><small>Свободные специализации · ${choice.count}</small></span><div class="cg-training-slots">
-        ${Array.from({ length: choice.count }, (_, slot) => choice.opts?.length
-          ? `<select data-talent-wild="${i}:${slot}"><option value="">— Выберите —</option>${choice.opts.map(option => `<option value="${esc(option)}" ${curVals[slot] === option ? "selected" : ""}>${esc(option)}</option>`).join("")}</select>`
+        ${Array.from({ length: choice.count }, (_, slot) => sortedOpts?.length
+          ? `<select data-talent-wild="${i}:${slot}"><option value="">— Выберите —</option>${sortedOpts.map(option => `<option value="${esc(option)}" ${curVals[slot] === option ? "selected" : ""}>${esc(option)}</option>`).join("")}</select>`
           : `<input type="text" data-talent-wild="${i}:${slot}" value="${esc(curVals[slot] || "")}" placeholder="Специализация ${slot + 1}" autocomplete="off"/>`).join("")}</div>${this._talentPreviewHtml(choice)}</div>`;
     }).join("");
     return `<div class="cg-split cg-training-layout"><div class="cg-col">

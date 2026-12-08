@@ -83,7 +83,10 @@ test("P2-3: Каталоги чисты — бестиарий без wrack/mand
   assert.equal(badRace.length, 0, "Wrack/Mandrake NPC обязаны иметь race:'drukhari' + subrace");
 
   assert.ok(Array.isArray(SUBRACE_DATA.wrack?.archOnly) && SUBRACE_DATA.wrack.archOnly.length > 0);
-  assert.ok(RACES.harlequin?.traits?.some(t => t.effects?.initMod === 6));
+  const hqGifts = RACES.harlequin?.traits?.find(t => /Дары Цегораха/.test(t.name));
+  assert.ok(hqGifts?.effects?.charBonuses?.some(b => b.stat === "wp" && b.value === 2));
+  assert.equal(RACES.harlequin?.traits?.some(t => t.effects?.initMod === 6), false);
+  assert.equal(RACES.harlequin?.traits?.some(t => /Distorted Body/.test(t.name)), false);
 
   // Критические таблицы принимают английские ключи локаций и возвращают null для NaN
   const headCrit = getCriticalEffect("energy", "head", 3);

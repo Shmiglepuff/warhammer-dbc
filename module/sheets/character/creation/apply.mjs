@@ -7,6 +7,7 @@ import { getAstartesHouseruleMods } from "../../../helpers/houserules.mjs";
 import { CREATION_ROLL_CHARS } from "../shared.mjs";
 import { imperialFaithByKey, TRUE_FAITH_BOOK_NOTES } from "../../../constants/imperial-faith.mjs";
 import { navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
+import { sanitizeSpliceState, spliceResolvedTraits } from "../../../constants/splice-adaptations.mjs";
 
 export class ApplyCreationMixin {
   /**
@@ -19,8 +20,8 @@ export class ApplyCreationMixin {
     charRolls = null, aptitudes = null, aspirations = null, divination = null,
     faith = null, geneSeed = null, paths = null,
     gearPicks = null, gearLibraryPicks = null, skillPicks = null, talentPicks = null,
-    psychicPicks = null, techPicks = null, navigatorHouse = null, infValue = null,
-    gearPointPicks = null, loyal = null
+    psychicPicks = null, techPicks = null, navigatorHouse = null, spliceAdaptations = null,
+    infValue = null, gearPointPicks = null, loyal = null
   }) {
     const { race, arch, sub, past, pastKey } =
       this._resolveCreation({ raceKey, subraceKey, archKey, ynnariPast, harlequinPast });
@@ -144,7 +145,21 @@ export class ApplyCreationMixin {
 
     // Черты: расовые (+ Прошлого для Иннари) + субрасовые + архетипный
     let traits = 0;
-    traits += await this._createTraitsFromList(race?.traits, race?.label || raceKey);
+    let raceTraits = race?.traits;
+    if (raceKey === "splice" && spliceAdaptations) {
+      const cleanSp = sanitizeSpliceState(spliceAdaptations.base, spliceAdaptations.extras, spliceAdaptations.unnatural);
+      raceTraits = spliceResolvedTraits(race?.traits || [], cleanSp);
+      const src = race?.label || raceKey;
+      const staleIds = this.actor.items
+        .filter(i => i.type === "trait" && i.system?.source === src && (
+          /^Fast Learner\b/i.test(i.name) ||
+          /^Unstable Genome\b/i.test(i.name) ||
+          (cleanSp.unnatural && /^Unnatural S или T/i.test(i.name))
+        ))
+        .map(i => i.id);
+      if (staleIds.length) await this.actor.deleteEmbeddedDocuments("Item", staleIds);
+    }
+    traits += await this._createTraitsFromList(raceTraits, race?.label || raceKey);
     if (past?.traits) traits += await this._createTraitsFromList(past.traits, past.label || pastKey);
     if (sub?.traits) traits += await this._createTraitsFromList(sub.traits, sub.label || subraceKey);
     // Субраса может удалять часть расовых Черт (напр. Тзаангор теряет Natural Weapons, Aversion to Order, Stepchildren of the Gods).

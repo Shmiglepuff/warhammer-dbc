@@ -16,9 +16,10 @@
 import { captureScroll } from "../helpers/scroll-keeper.mjs";
 import { esc } from "../helpers/html.mjs";
 import {
-  NS, W, H, EL_ID, ZONE_KINDS, ROUTE_KINDS,
+  EL_ID, ZONE_KINDS, ROUTE_KINDS,
   D, RT, editing, setOpenFlag, registerSectorSettings, registerSectorCallbacks,
-  atlas, atlasRaw, saveAtlas, inspObjKey
+  atlas, atlasRaw, rawEnvelope, inspObjKey, fitViewRect,
+  activeAtlasName, setActiveAtlas, purgeDeletedActor, findAtlasIdForSystem
 } from "./sector/state-storage.mjs";
 import { buildCtx, handleSectorFleetSocket } from "./sector/systems-ctx.mjs";
 import {
@@ -73,28 +74,13 @@ export function initSectorDrawer() {
         <div class="sx-prot"></div>
       </div>
     </div>`;
+  D.view = fitViewRect(atlas());
   wireSectorDrawer(el);
   refreshSectorDrawer();
   for (const h of ["createActor", "updateActor", "deleteActor"]) {
     Hooks.on(h, async a => {
-      const isActiveGM = game.users?.activeGM ? game.user === game.users.activeGM : game.user.isGM;
-      if (h === "deleteActor" && isActiveGM && (a?.type === "starSystem" || a?.type === "ship")) {
-        const A = atlas();
-        let dirty = false;
-        if (a.type === "starSystem") {
-          if (A.pos[a.id]) { delete A.pos[a.id]; dirty = true; }
-          if (A.flags[a.id]) { delete A.flags[a.id]; dirty = true; }
-          const rLen = A.routes.length;
-          A.routes = A.routes.filter(r => r.a !== a.id && r.b !== a.id);
-          if (A.routes.length !== rLen) dirty = true;
-          for (const sh of Object.values(A.ships)) if (sh.sys === a.id) { sh.sys = ""; sh.body = ""; dirty = true; }
-          if (A.plan && (A.plan.from === a.id || A.plan.to === a.id)) { A.plan = null; dirty = true; }
-        } else if (a.type === "ship" && A.ships[a.id]) {
-          delete A.ships[a.id];
-          if (A.plan?.ship === a.id) A.plan = null;
-          dirty = true;
-        }
-        if (dirty) await saveAtlas(A);
+      if (h === "deleteActor" && (a?.type === "starSystem" || a?.type === "ship")) {
+        await purgeDeletedActor(a);
       }
       if (!D.open) return;
       if (a?.type === "starSystem" || (a?.type === "ship" && atlasRaw()?.ships?.[a.id])) refreshSectorDrawer();
@@ -120,7 +106,11 @@ export function toggleSectorDrawer(force) {
 
 /** Открыть шторку и войти в систему (кнопка «На карте» на листе системы). */
 export function focusSystemOnMap(actorId) {
-  const p = atlasRaw()?.pos?.[actorId];
+  let p = atlasRaw()?.pos?.[actorId];
+  if (!p) {
+    const foundId = findAtlasIdForSystem(rawEnvelope(), actorId, { isGM: !!game.user?.isGM });
+    if (foundId) { setActiveAtlas(foundId); p = atlasRaw()?.pos?.[actorId]; }
+  }
   setOpenFlag(true);
   D.tab = "map";
   D.edit = false;
@@ -131,7 +121,7 @@ export function focusSystemOnMap(actorId) {
       : "Этой системы пока нет на карте сектора.");
   }
   if (p) {
-    if (D.layer !== "system") D.view = { x: -40, y: -40, w: W + 80, h: (W + 80) * H / W };
+    if (D.layer !== "system") D.view = fitViewRect(atlas());
     enterSystem(actorId, { animate: false });
   } else {
     refreshSectorDrawer();
@@ -145,7 +135,7 @@ export function refreshSectorDrawer() {
   try {
     el.classList.toggle("open", D.open);
     el.classList.toggle("is-edit", editing());
-    el.querySelector(".sx-handle-name").textContent = game.settings.get(NS, "defaultSector") || "Сектор";
+    el.querySelector(".sx-handle-name").textContent = activeAtlasName();
     if (!D.open) return;
     RT.ctx = buildCtx();
     const headEl = el.querySelector(".sx-head");

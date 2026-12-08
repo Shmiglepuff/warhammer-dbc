@@ -320,7 +320,7 @@
             <header class="cwx-ph"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>Журнал чана</span></header>
             <div class="cwx-timeline">
             {{#each p.bio.log as |l|}}
-            <div class="cwx-log {{#if (gt l.dos 0)}}ok{{else}}bad{{/if}}"><b>Цикл {{l.cycle}}</b><span>{{l.roll}} / {{l.limit}} · {{l.dos}} ст.</span><em>{{l.outcome}}</em><i>{{l.quality}}</i></div>
+            <div class="cwx-log {{#if (gt l.dos 0)}}ok{{else}}bad{{/if}}"><b>Цикл {{l.cycle}}</b><span>{{l.roll}} / {{l.limit}} · {{l.dos}} ст.</span><em>{{l.outcome}}</em><i>{{l.qualityLabel}}</i></div>
             {{/each}}
             </div>
           </section>

@@ -21,6 +21,7 @@ import { ixFrame, ixSec, ixRow, ixNote, ixBadge } from "./sector-ix.mjs";
 import { impVisible, visibleImps, impTooltip, effRes, titheLabel, isLifeWorld, ownerInfo,
          resourceChips, worldNames } from "../constants/star-view.mjs";
 import { esc } from "../helpers/html.mjs";
+import { findSystemFlagAcrossAtlases } from "./sector/atlas-store.mjs";
 
 // Абсолютный путь: url() внутри CSS-переменной иначе разрешается от файла стилей.
 const ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/sector") ?? "/systems/warhammer-dbc/assets/sector";
@@ -661,7 +662,7 @@ export async function completeSystem(actor, { quiet = false } = {}) {
     main: main ? { id: main.id, name: main.name, system: main.toObject().system } : null,
     avoid: worldNames(), features: actor.system.systemFeatures || [],
     known: (actor.ownership?.default ?? 0) >= L.OBSERVER,
-    key: !!game.settings.get("warhammer-dbc", "sectorAtlas")?.flags?.[actor.id]?.key
+    key: !!findSystemFlagAcrossAtlases(game.settings.get("warhammer-dbc", "sectorAtlas"), actor.id)?.key
   });
   await actor.update({
     "system.starConfig": STAR_CONFIGS[plan.config] || actor.system.starConfig || "",

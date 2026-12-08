@@ -3,7 +3,10 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { canComplete, completeSystem } from "../sector-system.mjs";
-import { NS, W, H, PALETTE, D, CB, atlas, saveAtlas, rid, plural } from "./state-storage.mjs";
+import {
+  NS, W, H, PALETTE, D, CB, atlas, rawEnvelope, saveAtlas, rid, plural,
+  atlasSize, fitViewRect, activeAtlasId, activeAtlasName, activeAtlasMeta, placedElsewhereSet
+} from "./state-storage.mjs";
 import { inPoly, centroid, dist, distToEdge, clipHalf, rng, hashStr, blobPoly, scatterIn } from "./geometry.mjs";
 
 /** Журналы, похожие на список миров: страницы с «Тип:» и «Население:». */
@@ -14,10 +17,22 @@ export function worldJournals() {
     .sort((a, b) => a.name.localeCompare(b.name, "ru"));
 }
 
-/** Достроить все «пустые» системы (звезда + главный мир). */
+/** Достроить все «пустые» системы активного сектора (звезда + главный мир). */
 export async function completeAll() {
   if (!game.user.isGM) return;
-  const list = game.actors.filter(a => a.type === "starSystem" && canComplete(a));
+  const A = atlas();
+  const raw = rawEnvelope();
+  const elsewhere = placedElsewhereSet(raw, activeAtlasId());
+  const activeName = activeAtlasName().toLowerCase();
+  const multi = Object.keys(raw?._extra || {}).length > 0;
+  const list = game.actors.filter(a => {
+    if (a.type !== "starSystem" || !canComplete(a)) return false;
+    if (A.pos[a.id]) return true;
+    if (elsewhere.has(a.id)) return false;
+    if (!multi) return true;
+    const sec = String(a.system?.sector || "").trim().toLowerCase();
+    return !sec || sec === activeName;
+  });
   if (!list.length) return;
   const ok = await foundry.applications.api.DialogV2.confirm({
     classes: ["warhammer-dbc", "wh-sx-dlg"], window: { title: "Достроить системы" },
@@ -58,9 +73,10 @@ export async function clearMap() {
   if (res.pos) { A.pos = {}; A.worlds = []; A.flags = {}; if (!res.routes) A.routes = []; }
   if (res.ships) { A.ships = {}; A.plan = null; A.jump = null; }
   D.sel = null; D.body = null; D.layer = "sector"; D.plan = null; D.course = null;
-  await saveAtlas(A);
+  const meta = activeAtlasMeta();
+  await saveAtlas(A, { metaPatch: res.name ? { name: "Сектор" } : null });
   if (res.regions) await game.settings.set(NS, "regions", []);
-  if (res.name) await game.settings.set(NS, "defaultSector", "");
+  if (res.name && meta.primary) await game.settings.set(NS, "defaultSector", "");
   ui.notifications.info("Карта сектора очищена.");
 }
 
@@ -114,14 +130,24 @@ export async function relaxAtlas(minD = 135, iters = 220) {
 export async function autoPlace() {
   if (!game.user.isGM) return;
   const A = atlas();
-  const left = game.actors.filter(a => a.type === "starSystem" && !A.pos[a.id]);
-  if (!left.length) { ui.notifications.info("Все системы уже на карте."); return; }
+  const { w, h } = atlasSize(A);
+  const raw = rawEnvelope();
+  const elsewhere = placedElsewhereSet(raw, activeAtlasId());
+  const activeName = activeAtlasName().toLowerCase();
+  const multi = Object.keys(raw?._extra || {}).length > 0;
+  const left = game.actors.filter(a => {
+    if (a.type !== "starSystem" || A.pos[a.id] || elsewhere.has(a.id)) return false;
+    if (!multi) return true;
+    const sec = String(a.system?.sector || "").trim().toLowerCase();
+    return !sec || sec === activeName;
+  });
+  if (!left.length) { ui.notifications.info("Все системы сектора уже на карте."); return; }
   const byRegion = {};
   for (const a of left) (byRegion[a.system.region || ""] ??= []).push(a);
   let ri = 0;
   for (const [reg, list] of Object.entries(byRegion)) {
     const sub = A.subsectors.find(s => s.name === reg);
-    const area = sub ? sub.poly : [[60, 60], [W - 60, 60], [W - 60, H - 60], [60, H - 60]];
+    const area = sub ? sub.poly : [[60, 60], [w - 60, 60], [w - 60, h - 60], [60, h - 60]];
     const pts = scatterIn(area, list.length, Object.values(A.pos), hashStr(reg || "x") + ri++);
     list.forEach((a, i) => { A.pos[a.id] = pts[i]; });
   }
@@ -139,10 +165,11 @@ const DIR_ANCHORS = [
   [/запад/i, [280, 600]], [/(ядр|центр)/i, [1000, 600]]
 ];
 
-function anchorFor(title, text) {
+function anchorFor(title, text, w = W, h = H) {
+  const sx = w / W, sy = h / H;
   for (const src of [title, text]) {
     if (!src) continue;
-    for (const [re, pt] of DIR_ANCHORS) if (re.test(src)) return pt;
+    for (const [re, pt] of DIR_ANCHORS) if (re.test(src)) return [Math.round(pt[0] * sx), Math.round(pt[1] * sy)];
   }
   return null;
 }
@@ -206,7 +233,11 @@ export async function importJournal(journalId) {
   const j = game.journal.get(journalId);
   if (!j) return;
   const A = atlas();
-  const sectorName = game.settings.get(NS, "defaultSector") || j.name;
+  const { w, h } = atlasSize(A);
+  const sx = w / W, sy = h / H;
+  const meta = activeAtlasMeta();
+  const curName = meta.name && meta.name !== "Сектор" ? meta.name : "";
+  const sectorName = curName || j.name;
   const existingNames = new Set(game.actors.filter(a => a.type === "starSystem").map(a => a.name.toLowerCase()));
   const groups = [];
   for (const page of j.pages.contents) {
@@ -215,13 +246,19 @@ export async function importJournal(journalId) {
     const subCount = {};
     for (const w of worlds) if (w.sub) subCount[w.sub] = (subCount[w.sub] || 0) + 1;
     const name = Object.entries(subCount).sort((a, b) => b[1] - a[1])[0]?.[0] || prettyTitle(page.name);
-    let anchor = anchorFor(page.name, text) || [300 + (groups.length % 4) * 460, 250 + Math.floor(groups.length / 4) * 380];
-    while (groups.some(g => dist(g.anchor, anchor) < 220)) anchor = [anchor[0] + 180, anchor[1] + 130];
+    let anchor = anchorFor(page.name, text, w, h)
+      || [Math.round((300 + (groups.length % 4) * 460) * sx), Math.round((250 + Math.floor(groups.length / 4) * 380) * sy)];
+    while (groups.some(g => dist(g.anchor, anchor) < 220 * Math.min(sx, sy))) {
+      anchor = [Math.round(anchor[0] + 180 * sx), Math.round(anchor[1] + 130 * sy)];
+    }
     groups.push({ name, anchor, page, worlds: worlds.filter(w => !existingNames.has(w.name.toLowerCase())) });
   }
   if (!groups.length) { ui.notifications.warn("В журнале не найдено записей миров."); return; }
   let sector = A.sectors[0];
-  if (!sector) { sector = { id: rid(), name: sectorName, poly: blobPoly([W / 2, H / 2], 940, 545, hashStr(j.id), 26, 0.04), desc: "" }; A.sectors.push(sector); }
+  if (!sector) {
+    sector = { id: rid(), name: sectorName, poly: blobPoly([w / 2, h / 2], Math.round(w * 0.47), Math.round(h * 0.454), hashStr(j.id), 26, 0.04), desc: "" };
+    A.sectors.push(sector);
+  }
   const polyXs = sector.poly.map(p => p[0]), polyYs = sector.poly.map(p => p[1]);
   const minX = Math.min(...polyXs) + 40, maxX = Math.max(...polyXs) - 40;
   const minY = Math.min(...polyYs) + 40, maxY = Math.max(...polyYs) - 40;
@@ -299,9 +336,9 @@ export async function importJournal(journalId) {
     made += created.length;
   }
   await game.settings.set(NS, "regions", [...regions]);
-  if (!game.settings.get(NS, "defaultSector")) await game.settings.set(NS, "defaultSector", sector.name);
-  await saveAtlas(A);
-  CB.setView({ x: -40, y: -40, w: W + 80 });
+  if (meta.primary && !game.settings.get(NS, "defaultSector")) await game.settings.set(NS, "defaultSector", sector.name);
+  await saveAtlas(A, { metaPatch: { name: sector.name } });
+  CB.setView(fitViewRect(A));
   ui.notifications.info(`Импорт «${j.name}»: создано систем ${made}, субсекторов ${groups.length}. Пояснения журнала — в заметках Мастера; скверна и карантин скрыты от игроков.`);
 }
 
@@ -312,7 +349,7 @@ export async function worldToSystem(A, wid) {
   const actor = await Actor.create({
     name: w.name, type: "starSystem", img: "icons/svg/sun.svg",
     system: {
-      sector: game.settings.get(NS, "defaultSector") || "",
+      sector: activeAtlasName() || "",
       region: w.sub || "",
       description: [w.type, w.pop && `Население: ${w.pop}`].filter(Boolean).join(". "),
       gmNotes: w.desc || ""

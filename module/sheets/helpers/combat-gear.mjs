@@ -30,7 +30,7 @@ export const IMPL_CAT = {
   skitarii: "Скитарии", bioimplant: "Биоимплант", necrodermal: "Гробничная"
 };
 
-const IMPL_QUAL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q" };
+const IMPL_QUAL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q", artisan: "Arts.Q" };
 
 /** Собрать данные силовых щитов и встроенных дефлекторов имплантов. */
 export function buildShieldData(actor) {
@@ -303,7 +303,7 @@ export function applyGearContext(context, allItems) {
   context.gearCybernetics = allItems.filter(i => i.type === "cybernetic").map(i => ({
     id: i.id, name: gearNameRu(i.name),
     installed: i.system.installed,
-    quality:   i.system.quality,
+    quality:   IMPL_QUAL[i.system.quality] ?? i.system.quality ?? "",
     weight:    i.system.weight
   }));
 

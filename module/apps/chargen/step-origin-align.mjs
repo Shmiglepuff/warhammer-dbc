@@ -6,17 +6,22 @@ import { RACES, RACE_GROUPS, SUBRACES, SUBRACE_DATA } from "../../constants/race
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { LEGIONS, getLegion } from "../../constants/legions.mjs";
 import { nlOrigin, originsFor } from "../../nightlords/chargen.mjs";
-import { AZURIANE_PATHS, PATH_GRADES } from "../../constants/aeldari-paths.mjs";
+import { AZURIANE_PATHS, PATH_GRADES, PATH_GRADE_ORDER } from "../../constants/aeldari-paths.mjs";
 import { PATH_BOOK } from "../../constants/aeldari-path-book.mjs";
 import { ruTalentString, ruTraitEntry, ruGearString, displayName } from "../../sheets/character/shared.mjs";
 import { LOYAL_VIRTUES } from "../../constants/imperial-faith.mjs";
 import { NAVIGATOR_HOUSES, NAVIGATOR_MUTATION_BY_KEY } from "../../constants/navigator-houses.mjs";
+import {
+  SPLICE_ADAPTATIONS, SPLICE_GROUP_BY_KEY, SPLICE_UNNATURAL_STATS,
+  SPLICE_UNNATURAL_META, SPLICE_MAX_EXTRAS, computeSpliceSummary, spliceResolvedTraits
+} from "../../constants/splice-adaptations.mjs";
 import { chargenIcon, subraceIconKey } from "../../constants/chargen-iconography.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   CH, STEPS, RACE_LOOK, ALIGNS, archetypesFor, archGroupOf, walksPaths,
-  PATH_GROUP_ICON, PATH_GROUP_COLOR, PATH_START, requiredPathKeys, RACE_FACTS
+  PATH_GROUP_ICON, PATH_GROUP_COLOR, PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed,
+  requiredPathKeys, RACE_FACTS
 } from "./constants.mjs";
 import { sysPath, archIcon, radarSVG, sparkBars, medal } from "./visuals.mjs";
 
@@ -39,7 +44,10 @@ export class CharGenOriginAlignMixin {
     const statSrc = r?.chars ? r : pastR; // откуда характеристики/навыки
     const base = this.sheet._creationCharSum({ race: r, past: pastR, sub });
     const traitChip = t => `<span class="cg-trait" data-tooltip="${esc(t.benefit || "")}">${esc(String(t.name).split(" / ").pop())}</span>`;
-    const traits = (r?.traits || []).map(traitChip).join("");
+    const displayRaceTraits = S.raceKey === "splice"
+      ? spliceResolvedTraits(r?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural })
+      : (r?.traits || []);
+    const traits = displayRaceTraits.map(traitChip).join("");
     const pastTraits = (pastR?.traits || []).map(traitChip).join("");
     const subTraits = (sub?.traits || []).map(traitChip).join("");
     const subs = (r?.subraces || []).filter(k => SUBRACES[k]);
@@ -73,6 +81,54 @@ export class CharGenOriginAlignMixin {
     const past = pastKey ? `<div class="cg-sec"><h4><i class="fa-solid fa-hourglass-half"></i>Прошлое <small>${pastNote}</small></h4>
       <div class="cg-subs">${(r.pastRaces || []).map(k => `<a class="cg-sub ${S[pastKey] === k ? "on" : ""}" data-past="${k}" data-pk="${pastKey}" style="--mc:${RACE_LOOK[k]?.c}">
         <span class="cg-subhead">${medal(k, "xs")}<b>${esc(RACES[k]?.label || k)}</b>${RACES[k]?.chars && !r.chars ? sparkBars(RACES[k].chars) : ""}</span><small>${esc(RACES[k]?.desc || "")}</small></a>`).join("")}</div></div>` : "";
+    let spliceSection = "";
+    if (S.raceKey === "splice") {
+      const sp = computeSpliceSummary(S.spliceBase, S.spliceExtras);
+      const baseSet = new Set(sp.baseKeys);
+      const extraSet = new Set(sp.extraKeys);
+      const flText = sp.fastLearnerRating > 0 ? `${sp.fastLearnerRating}%` : "0% (заменён)";
+      const unnatRow = `<div class="cg-row"><label>Unnatural (2)</label><div class="cg-pills">${SPLICE_UNNATURAL_STATS.map(st => {
+        const m = SPLICE_UNNATURAL_META[st];
+        return `<a class="cg-pill ${S.spliceUnnatural === st ? "on" : ""}" data-splice-unnat="${st}" data-tooltip="${esc(m.benefit)}">${esc(m.abbr)} — ${esc(m.label)}</a>`;
+      }).join("")}</div></div>`;
+      const baseBlocks = [
+        ["sensory", "Сенсорная (1)"],
+        ["defensive", "Защитная (1)"],
+        ["offensive", "Атакующая (1)"]
+      ].map(([grp, title]) => {
+        const items = SPLICE_ADAPTATIONS.filter(a => a.group === grp);
+        return `<div class="cg-splice-grp"><h5>${esc(title)}</h5><div class="cg-subs">${items.map(item => {
+          const on = S.spliceBase?.[grp] === item.key;
+          return `<a class="cg-sub ${on ? "on" : ""}" data-splice-base="${grp}" data-key="${item.key}" data-tooltip="${esc(item.benefit)}">
+            <span class="cg-subhead"><b>${esc(item.name)}</b>${on ? `<em>Выбрано</em>` : ""}</span>
+            <small>${esc(item.short)}</small></a>`;
+        }).join("")}</div></div>`;
+      }).join("");
+      const extraGroups = ["advanced", "sensory", "defensive", "offensive"].map(grp => {
+        const gMeta = SPLICE_GROUP_BY_KEY[grp];
+        const items = SPLICE_ADAPTATIONS.filter(a => a.group === grp);
+        const isAdv = grp === "advanced";
+        return `<div class="cg-splice-grp"><h5>${esc(gMeta?.label || grp)}${isAdv ? ` <em class="cg-tag up">только как доп.</em>` : ""}</h5><div class="cg-subs">${items.map(item => {
+          const isExtra = extraSet.has(item.key);
+          const isInBase = baseSet.has(item.key);
+          const atLimit = !isExtra && sp.extraCount >= SPLICE_MAX_EXTRAS;
+          const disabled = isInBase || atLimit;
+          const badge = isExtra ? `<em>Доп. (−5% FL)</em>` : isInBase ? `<em>В базе</em>` : isAdv ? `<em>Продвинутая</em>` : "";
+          return `<a class="cg-sub ${isExtra ? "on" : ""} ${disabled ? "is-disabled" : ""}" data-splice-extra="${item.key}"${disabled ? ` aria-disabled="true" style="opacity:.45;cursor:not-allowed;"` : ""} data-tooltip="${esc(item.benefit)}">
+            <span class="cg-subhead"><b>${esc(item.name)}</b>${badge}</span>
+            <small>${esc(item.short)}</small></a>`;
+        }).join("")}</div></div>`;
+      }).join("");
+      spliceSection = `<div class="cg-sec cg-splice-adaptations">
+        <h4><i class="fa-solid fa-dna"></i>Гено-Сплайс: Адаптации и Unnatural (2) <small>корбук, стр. 12</small></h4>
+        <div class="cg-boon"><h5><i class="fa-solid fa-scale-balanced"></i>Fast Learner: ${esc(flText)} · Нестабильный Геном: +${sp.unstableGenomeBonus} к урону в хар-ки</h5>
+          <p>Выберите характеристику для Unnatural (2) и по 1 базовой адаптации из трёх списков. Дополнительно можно взять до ${SPLICE_MAX_EXTRAS} адаптаций (включая Продвинутые) — каждая снижает Fast Learner на 5% и усиливает Нестабильный Геном на +1.</p></div>
+        ${unnatRow}
+        ${baseBlocks}
+        <div class="cg-splice-extras"><h4><i class="fa-solid fa-flask"></i>Дополнительные адаптации <small>${sp.extraCount}/${SPLICE_MAX_EXTRAS} · взамен на −5% Fast Learner за каждую</small></h4>
+          ${extraGroups}</div>
+      </div>`;
+    }
     const bonus = this.sheet._creationBonusRolls(S.raceKey, this._pastKey());
     const hasStats = Object.keys(base).length > 0;
     const facts = RACE_FACTS(statSrc || r).map(([k, v, tip]) => `<span ${tip ? `data-tooltip="${esc(tip)}"` : ""}><small>${k}</small><b>${esc(v)}</b></span>`).join("");
@@ -80,7 +136,7 @@ export class CharGenOriginAlignMixin {
       <div class="cg-col">
         <div class="cg-chips">${groups}</div>
         <div class="cg-grid races">${cards}</div>
-        ${past}${subCards}${houseSection}
+        ${past}${subCards}${houseSection}${spliceSection}
       </div>
       <aside class="cg-detail">
         <div class="cg-hero" style="--mc:${RACE_LOOK[S.raceKey]?.c || "#9dffc9"}">${medal(S.raceKey, "lg")}<div><h3>${esc(r?.label)}${pastR ? ` <small>· ${esc(pastR.label)}</small>` : ""}</h3><p>${esc(r?.desc || "")}</p></div></div>
@@ -93,7 +149,7 @@ export class CharGenOriginAlignMixin {
           ${statSrc?.gear ? `<dt>Снаряжение</dt><dd>${esc(ruGearString(statSrc.gear))}</dd>` : ""}
           ${r?.skillsNote ? `<dt>Заметка</dt><dd>${esc(r.skillsNote)}</dd>` : ""}
         </dl>
-        ${traits ? `<h5>Расовые черты <em>${(r?.traits || []).length}</em></h5><div class="cg-traits">${traits}</div>` : ""}
+        ${traits ? `<h5>Расовые черты <em>${displayRaceTraits.length}</em></h5><div class="cg-traits">${traits}</div>` : ""}
         ${pastTraits ? `<h5>От Прошлого <em>${pastR.traits.length}</em></h5><div class="cg-traits">${pastTraits}</div>` : ""}
         ${subTraits ? `<h5>От субрасы <em>${sub.traits.length}</em></h5><div class="cg-traits">${subTraits}</div>` : ""}
       </aside>
@@ -187,9 +243,12 @@ export class CharGenOriginAlignMixin {
     const groups = [...new Set(Object.values(AZURIANE_PATHS).map(p => p.group || "Прочие Пути"))];
     const g = groups.includes(S.pathGroup) ? S.pathGroup : groups[0];
     const chosen = S.paths.map(p => p.key);
+    const usedSteps = pathStepsUsed(S.paths);
+    const remSteps = Math.max(0, PATH_START_STEPS - usedSteps);
     const cards = Object.entries(AZURIANE_PATHS).filter(([, p]) => (p.group || "Прочие Пути") === g).map(([k, p]) => {
       const n = chosen.indexOf(k), book = PATH_BOOK[k];
-      return `<a class="cg-card cg-path ${n >= 0 ? "on" : ""} ${need.includes(k) ? "need" : ""}" data-path="${k}" style="--pc:${k === "damnation" ? "#c25bff" : PATH_GROUP_COLOR[p.group] || "#9fe0a0"}" data-tooltip="${esc(book?.short || "")}">
+      const locked = n < 0 && remSteps < 1;
+      return `<a class="cg-card cg-path ${n >= 0 ? "on" : ""} ${need.includes(k) ? "need" : ""} ${locked ? "is-disabled" : ""}" data-path="${esc(k)}" style="--pc:${k === "damnation" ? "#c25bff" : PATH_GROUP_COLOR[p.group] || "#9fe0a0"}${locked ? ";opacity:.45;" : ""}" data-tooltip="${esc(book?.short || "")}">
         <span class="ico"><i class="fa-solid ${PATH_GROUP_ICON[p.group] || (k === "damnation" ? "fa-skull" : "fa-gem")}"></i></span>
         <b>${esc(p.label.replace(/^Путь\s+/, ""))}</b>
         ${n >= 0 ? `<span class="ord">${n + 1}</span>` : ""}
@@ -199,9 +258,18 @@ export class CharGenOriginAlignMixin {
     const chips = groups.map(x => `<a class="cg-chip ${x === g ? "on" : ""}" data-pgroup="${esc(x)}">${esc(x)}<em>${Object.values(AZURIANE_PATHS).filter(p => (p.group || "Прочие Пути") === x).length}</em></a>`).join("");
     const list = S.paths.map((p, i) => {
       const P = AZURIANE_PATHS[p.key];
+      const curCost = PATH_STEP_COST[p.grade] || 1;
+      const otherSteps = usedSteps - curCost;
+      const pills = PATH_GRADE_ORDER.map(gk => {
+        const cost = PATH_STEP_COST[gk] || 1;
+        const active = p.grade === gk;
+        const canAfford = otherSteps + cost <= PATH_START_STEPS;
+        const stepWord = cost === 1 ? "шаг" : cost < 5 ? "шага" : "шагов";
+        return `<a class="cg-pill ${active ? "on" : ""}${!canAfford && !active ? " is-disabled" : ""}" data-pgrade="${i}:${esc(gk)}"${!canAfford && !active ? ` aria-disabled="true" style="opacity:.4;pointer-events:none;"` : ""} data-tooltip="${esc(`${PATH_GRADES[gk]} (${cost} ${stepWord})`)}">${esc(PATH_GRADES[gk])}</a>`;
+      }).join("");
       return `<div class="cg-path-row ${i === S.paths.length - 1 ? "cur" : ""}">
         <span class="n">${i + 1}</span><b>${esc(P?.label || p.key)}</b>
-        <span class="cg-pills">${["novice", "next"].map(gk => `<a class="cg-pill ${p.grade === gk ? "on" : ""}" data-pgrade="${i}:${gk}">${PATH_GRADES[gk]}</a>`).join("")}</span>
+        <span class="cg-pills">${pills}</span>
         ${i === S.paths.length - 1 ? `<span class="cg-tag up" data-tooltip="Последний выбранный Путь станет текущим">текущий</span>` : ""}
         <a class="cg-x" data-pdel="${i}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></a></div>`;
     }).join("");
@@ -210,11 +278,11 @@ export class CharGenOriginAlignMixin {
       <div class="cg-col">
         <div class="cg-chips">${chips}</div>
         <div class="cg-grid paths">${cards}</div>
-        <p class="cg-hint"><i class="fa-solid fa-circle-info"></i> «Житель Мира-Корабля»: персонаж начинает с ${PATH_START} Путями на уровне «Следующий». Клик по Пути — добавить или убрать. Дружественные/Запретные навыки и дары Путей настраиваются на вкладке «Способности».</p>
+        <p class="cg-hint"><i class="fa-solid fa-circle-info"></i> «Житель Мира-Корабля»: персонаж начинает с ${PATH_START_STEPS} Шагами в Путях (Новичок = 1, Следующий = 2, Мастер = 3, Заблудившийся = 4). Клик по Пути — добавить или убрать. Дружественные/Запретные навыки и дары Путей настраиваются на вкладке «Способности».</p>
       </div>
       <aside class="cg-detail">
         <div class="cg-hero" style="--mc:${RACE_LOOK.azuriane.c}"><span class="cg-medal lg" style="--mc:${RACE_LOOK.azuriane.c}"><span class="ring"></span><i class="fa-solid fa-route"></i></span>
-          <div><h3>Пути <small>${S.paths.length}/${PATH_START}</small></h3><p>Ай'элетхра — дисциплина, что удерживает душу эльдар от Той-Что-Жаждет.</p></div></div>
+          <div><h3>Пути <small>${usedSteps}/${PATH_START_STEPS} шагов</small></h3><p>Ай'элетхра — дисциплина, что удерживает душу эльдар от Той-Что-Жаждет.</p></div></div>
         ${list ? `<div class="cg-path-list">${list}</div>` : `<div class="cg-empty"><i class="fa-solid fa-hand-pointer"></i>Выберите Пути слева.</div>`}
         ${need.length ? `<div class="cg-boon ${need.some(k => chosen.includes(k)) ? "ok" : "warn"}"><h5><i class="fa-solid ${need.some(k => chosen.includes(k)) ? "fa-circle-check" : "fa-triangle-exclamation"}"></i>Архетип «${esc(this.arch.name)}»</h5><p>Требует: ${esc(this.arch.requiredPath)}</p></div>` : ""}
         ${focus ? `<h5>${esc(AZURIANE_PATHS[S.paths.at(-1).key]?.label)}</h5><p class="cg-hint">${esc(focus.short || "")}</p>` : ""}

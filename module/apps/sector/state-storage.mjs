@@ -2,10 +2,26 @@
 //  КАРТОГРАФ СЕКТОРА — константы, клиентское состояние и хранилище атласа.
 // ════════════════════════════════════════════════════════════════════════
 
+import {
+  W, H, MIN_W, MAX_W, MIN_H, MAX_H, CANVAS_PRESETS, PRIMARY_ID,
+  atlasSize, fitViewRect, maxZoomW, distScale, blankAtlas,
+  listAtlasEntries, resolveActiveAtlasId, readAtlasFromEnvelope,
+  writeAtlasIntoEnvelope, createAtlasInEnvelope, deleteAtlasFromEnvelope,
+  setPrimaryAtlasInEnvelope, placedElsewhereSet, findAtlasIdForShip,
+  findAtlasIdForSystem, findSystemFlagAcrossAtlases, dedupeShipAcrossAtlases,
+  mergeRoutesAndShips, purgeActorFromEnvelope, resizeAtlasData
+} from "./atlas-store.mjs";
+
+export {
+  W, H, MIN_W, MAX_W, MIN_H, MAX_H, CANVAS_PRESETS, PRIMARY_ID,
+  atlasSize, fitViewRect, maxZoomW, distScale, blankAtlas,
+  listAtlasEntries, readAtlasFromEnvelope, placedElsewhereSet,
+  findAtlasIdForShip, findAtlasIdForSystem, findSystemFlagAcrossAtlases,
+  mergeRoutesAndShips, resizeAtlasData
+};
+
 export const NS = "warhammer-dbc";
 export const KEY = "sectorAtlas";
-export const W = 2000;
-export const H = 1200;
 export const EL_ID = "wh-sector";
 
 // ── Палитра «имперской картографии»: выцветшие, тяжёлые цвета ───────────
@@ -63,7 +79,8 @@ export const TOOLS = [
 // ── Состояние шторки (клиентское) ────────────────────────────────────────
 export const D = {
   open: false, tab: "map", edit: false, tool: "select", sel: null,
-  view: { x: -40, y: -40, w: W + 80, h: (W + 80) * H / W }, pts: [], routeFrom: null,
+  atlasId: "",
+  view: fitViewRect({ width: W, height: H }), pts: [], routeFrom: null,
   editShape: null, placing: null, search: "", cursor: null, drag: null,
   layer: "sector", sysId: null, body: null, prevView: null,   // слой системы (приближение к звезде)
   course: null, plan: null, spin: true,                       // прокладка курса корабля
@@ -72,7 +89,10 @@ export const D = {
   overlay: "normal", ruler: false, rulerFrom: null, rulerTo: null, // слои карты и дальномер
   ptab: "bal", psel: null, pdynEdit: false, legend: false     // совместимость, легенда
 };
-try { D.open = localStorage.getItem("wh-sector-open") === "1"; } catch (e) { /* приватный режим */ }
+try {
+  D.open = localStorage.getItem("wh-sector-open") === "1";
+  D.atlasId = localStorage.getItem("wh-sector-atlas") || "";
+} catch (e) { /* приватный режим */ }
 
 /** Переходные рантайм-ссылки (таймеры, камера, кэш контекста и инспектора). */
 export const RT = {
@@ -118,23 +138,184 @@ export function registerSectorSettings() {
   });
 }
 
-/** Быстрое чтение настроек атласа без deepClone (только для чтения). */
-export function atlasRaw() {
+function defaultSectorName() {
+  try { return game.settings?.get?.(NS, "defaultSector") || "Сектор"; } catch (e) { return "Сектор"; }
+}
+
+/** Сырой объект настройки sectorAtlas (конверт v3 или плоский legacy). */
+export function rawEnvelope() {
   return game.settings.get(NS, KEY) || {};
 }
 
-/** Клонированная и нормализованная копия атласа (безопасна для изменений). */
-export function atlas() {
-  const a = foundry.utils.deepClone(atlasRaw());
-  return {
-    sectors: a.sectors || [], subsectors: a.subsectors || [], zones: a.zones || [],
-    routes: a.routes || [], labels: a.labels || [], worlds: a.worlds || [],
-    pos: a.pos || {}, flags: a.flags || {}, ships: a.ships || {}, plan: a.plan || null, jump: a.jump || null
+/** Видимый пользователю список секторов в мире. */
+export function atlasEntries({ isGM = !!game.user?.isGM } = {}) {
+  return listAtlasEntries(rawEnvelope(), { isGM, defaultName: defaultSectorName() });
+}
+
+/** Разрешённый id активного сектора для текущего пользователя. */
+export function activeAtlasId() {
+  return resolveActiveAtlasId(rawEnvelope(), D.atlasId, { isGM: !!game.user?.isGM });
+}
+
+/** Метаданные активного сектора. */
+export function activeAtlasMeta() {
+  const entries = atlasEntries();
+  const id = activeAtlasId();
+  return entries.find(e => e.id === id) || entries[0] || {
+    id: PRIMARY_ID, name: defaultSectorName(), gmOnly: false, primary: true,
+    presetKey: "", width: W, height: H, systemCount: 0
   };
 }
 
-export async function saveAtlas(a) {
-  if (game.user.isGM) await game.settings.set(NS, KEY, a);
+/** Отображаемое имя активного сектора. */
+export function activeAtlasName() {
+  return activeAtlasMeta()?.name || defaultSectorName();
+}
+
+/** Переключить активный сектор и сбросить состояние выбора/камеры под новый холст. */
+export function setActiveAtlas(id) {
+  const resolved = resolveActiveAtlasId(rawEnvelope(), id, { isGM: !!game.user?.isGM }) || "";
+  D.atlasId = resolved;
+  try { localStorage.setItem("wh-sector-atlas", D.atlasId); } catch (e) { /* приватный режим */ }
+  D.sel = null;
+  D.editShape = null;
+  D.pts = [];
+  D.routeFrom = null;
+  D.placing = null;
+  D.course = null;
+  D.plan = null;
+  D.rulerFrom = null;
+  D.rulerTo = null;
+  D.layer = "sector";
+  D.sysId = null;
+  D.body = null;
+  D.prevView = null;
+  RT.svCam = null;
+  RT.svSig = "";
+  RT.inspKey = "";
+  D.view = fitViewRect(atlas());
+  return D.atlasId;
+}
+
+/** Быстрое чтение активного атласа без deepClone (только для чтения). */
+export function atlasRaw() {
+  const env = rawEnvelope();
+  const id = activeAtlasId();
+  if (!id) return blankAtlas();
+  const priId = env?._primaryMeta?.id || PRIMARY_ID;
+  if (id === priId) return env;
+  return env?._extra?.[id] || env;
+}
+
+/** Клонированная и нормализованная копия активного атласа (безопасна для изменений). */
+export function atlas() {
+  const env = rawEnvelope();
+  const id = activeAtlasId();
+  if (!id) return blankAtlas();
+  return readAtlasFromEnvelope(env, id);
+}
+
+/** Сохранить атлас в конверт v3 (по умолчанию — активный сектор). */
+export async function saveAtlas(A, { atlasId = activeAtlasId(), metaPatch = null } = {}) {
+  if (!game.user?.isGM) return;
+  const raw = rawEnvelope();
+  const targetId = atlasId || raw?._primaryMeta?.id || PRIMARY_ID;
+  const next = writeAtlasIntoEnvelope(raw, targetId, A, metaPatch);
+  await game.settings.set(NS, KEY, next);
+}
+
+/** Сохранить атлас в конкретный слот по id. */
+export async function saveAtlasById(id, A, metaPatch = null) {
+  return saveAtlas(A, { atlasId: id, metaPatch });
+}
+
+/** Объединённый снимок маршрутов и кораблей со всех секторов для Протектората. */
+export function mergedProtectorateAtlas() {
+  return mergeRoutesAndShips(rawEnvelope());
+}
+
+/** Создать новый независимый сектор, переключиться на него и обновить UI. */
+export async function createSectorAtlas(opts = {}) {
+  if (!game.user?.isGM) return null;
+  const raw = rawEnvelope();
+  const { raw: next, id } = createAtlasInEnvelope(raw, { ...opts, id: opts.id || rid() });
+  await game.settings.set(NS, KEY, next);
+  setActiveAtlas(id);
+  CB.refresh();
+  return id;
+}
+
+/** Удалить сектор из конверта (акторы систем и кораблей в мире сохраняются). */
+export async function deleteSectorAtlas(id = activeAtlasId()) {
+  if (!game.user?.isGM) return false;
+  const raw = rawEnvelope();
+  const entries = listAtlasEntries(raw, { isGM: true, defaultName: defaultSectorName() });
+  if (entries.length <= 1) {
+    ui.notifications?.warn("Нельзя удалить единственный сектор в мире.");
+    return false;
+  }
+  const next = deleteAtlasFromEnvelope(raw, id);
+  await game.settings.set(NS, KEY, next);
+  const nextId = resolveActiveAtlasId(next, "", { isGM: true });
+  setActiveAtlas(nextId);
+  const nextPri = listAtlasEntries(next, { isGM: true, defaultName: defaultSectorName() }).find(e => e.primary);
+  if (nextPri?.name) await game.settings.set(NS, "defaultSector", nextPri.name);
+  CB.refresh();
+  return true;
+}
+
+/** Назначить указанный сектор основным (top-level в конверте). */
+export async function setPrimarySectorAtlas(id = activeAtlasId()) {
+  if (!game.user?.isGM) return false;
+  const raw = rawEnvelope();
+  const next = setPrimaryAtlasInEnvelope(raw, id);
+  await game.settings.set(NS, KEY, next);
+  const pri = listAtlasEntries(next, { isGM: true, defaultName: defaultSectorName() }).find(e => e.primary);
+  if (pri?.name) await game.settings.set(NS, "defaultSector", pri.name);
+  CB.refresh();
+  return true;
+}
+
+/** Изменить размер холста активного сектора и подогнать камеру. */
+export async function resizeActiveAtlas(w, h, mode = "center") {
+  if (!game.user?.isGM) return null;
+  const res = resizeAtlasData(atlas(), w, h, mode);
+  await saveAtlas(res.atlas);
+  D.view = fitViewRect(res.atlas);
+  CB.refresh();
+  return res;
+}
+
+/** Вычистить удалённый актёр системы/корабля изо всех секторов мира. */
+export async function purgeDeletedActor(actor) {
+  if (!actor || (actor.type !== "starSystem" && actor.type !== "ship")) return false;
+  const isActiveGM = game.users?.activeGM ? game.user === game.users.activeGM : game.user?.isGM;
+  if (!isActiveGM) return false;
+  const raw = rawEnvelope();
+  const { changed, raw: next } = purgeActorFromEnvelope(raw, actor.id, actor.type);
+  if (changed) await game.settings.set(NS, KEY, next);
+  return changed;
+}
+
+/** Поставить корабль в систему активного сектора, убрав дубликаты из других секторов (сохраняя dayAcc). */
+export async function placeShipExclusive(shipId, sysId, bodyId = "") {
+  if (!game.user?.isGM || !shipId || !sysId) return null;
+  const raw = rawEnvelope();
+  const id = activeAtlasId() || raw?._primaryMeta?.id || PRIMARY_ID;
+  const { raw: deduped, dayAcc } = dedupeShipAcrossAtlases(raw, id, shipId);
+  const A = readAtlasFromEnvelope(deduped, id);
+  const prev = A.ships[shipId] || {};
+  A.ships[shipId] = {
+    ...prev,
+    sys: sysId,
+    body: bodyId || "",
+    inWarp: false,
+    dayAcc: Number(prev.dayAcc) || Number(dayAcc) || 0
+  };
+  if (A.plan?.ship === shipId) A.plan = null;
+  const next = writeAtlasIntoEnvelope(deduped, id, A);
+  await game.settings.set(NS, KEY, next);
+  return A;
 }
 
 export const rid = () => foundry.utils.randomID(10);
@@ -151,4 +332,4 @@ export function findShape(A, kind, id) {
 
 /** Какой объект показывает панель (для решения «сохранять ли прокрутку»). */
 export const inspObjKey = () =>
-  `${D.layer}|${D.sysId || ""}|${D.body || ""}|${D.sel?.kind || ""}:${D.sel?.id || ""}`;
+  `${activeAtlasId() || ""}|${D.layer}|${D.sysId || ""}|${D.body || ""}|${D.sel?.kind || ""}:${D.sel?.id || ""}`;

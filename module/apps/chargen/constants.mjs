@@ -206,7 +206,10 @@ export const archGroupOf = a => a.group || RACE_GROUP_LABEL[a.race] || (a.race =
 export const walksPaths = S => S.raceKey === "azuriane" || (S.raceKey === "ynnari" && S.ynnariPast === "azuriane");
 export const PATH_GROUP_ICON = { "Путь Видящих": "fa-eye", "Путь Воина": "fa-khanda", "Малые Аспекты": "fa-shield-halved" };
 export const PATH_GROUP_COLOR = { "Путь Видящих": "#6fd6ff", "Путь Воина": "#ff7a6a", "Малые Аспекты": "#ffb35a" };
-export const PATH_START = 2; // «Житель Мира-Корабля»: старт с 2 Путями на «Следующем»
+export const PATH_START = 2; // «Житель Мира-Корабля»: 2 Пути на «Следующем» (= 4 Шага)
+export const PATH_START_STEPS = 4; // Стартовый бюджет: 4 Шага в Путях Азуриан
+export const PATH_STEP_COST = { novice: 1, next: 2, master: 3, lost: 4 };
+export const pathStepsUsed = (paths = []) => (Array.isArray(paths) ? paths : []).reduce((sum, p) => sum + (PATH_STEP_COST[p?.grade] || 1), 0);
 
 /** Пути, названные в requiredPath архетипа («Путь Изгоя или Путь Мореплавателя»). */
 export const requiredPathKeys = arch => {

@@ -9,7 +9,11 @@ import { canCommand, planCourse, executeCourse, orbitShip, surveyRoute, auspexSc
 import { esc } from "../../helpers/html.mjs";
 import {
   NS, W, H, EL_ID, PALETTE, ZONE_KINDS, ROUTE_KINDS,
-  D, RT, CB, editing, atlas, atlasRaw, saveAtlas, rid, findShape
+  CANVAS_PRESETS, MIN_W, MAX_W, MIN_H, MAX_H,
+  D, RT, CB, editing, atlas, atlasRaw, rawEnvelope, saveAtlas, rid, findShape,
+  atlasSize, fitViewRect, maxZoomW, activeAtlasId, activeAtlasMeta, activeAtlasName,
+  setActiveAtlas, createSectorAtlas, deleteSectorAtlas, setPrimarySectorAtlas,
+  resizeAtlasData, placeShipExclusive, findAtlasIdForSystem
 } from "./state-storage.mjs";
 import { bbox, ptsAttr, dist, inPoly, blobPoly, smoothPath } from "./geometry.mjs";
 import { assignRegions, fleetRequest, travelEstimate } from "./systems-ctx.mjs";
@@ -65,6 +69,62 @@ async function promptRegion(kind) {
   }).catch(() => null);
 }
 
+async function promptNewSectorAtlas() {
+  const div = document.createElement("div");
+  div.innerHTML = `
+    <div class="sx-dlg">
+      <label>Название сектора
+        <input type="text" name="name" placeholder="Сектор Каликсида" autofocus/>
+      </label>
+      <label>Подзаголовок картуша
+        <input type="text" name="subtitle" placeholder="Сегментум Обскурус · М41"/>
+      </label>
+      <label>Размер холста
+        <select name="preset">
+          ${CANVAS_PRESETS.map(p => `<option value="${p.key}" data-w="${p.w}" data-h="${p.h}">${esc(p.label)} (${p.w} × ${p.h} · ${esc(p.hint)})</option>`).join("")}
+          <option value="custom">Свой размер…</option>
+        </select>
+      </label>
+      <div class="sx-size-row">
+        <label>Ширина<input type="number" name="width" min="${MIN_W}" max="${MAX_W}" step="100" value="${W}"/></label>
+        <label>Высота<input type="number" name="height" min="${MIN_H}" max="${MAX_H}" step="100" value="${H}"/></label>
+      </div>
+      <label class="sx-dlg-check"><input type="checkbox" name="withContour" checked/> Создать базовый контур сектора</label>
+      <label class="sx-dlg-check"><input type="checkbox" name="gmOnly"/> Скрыть сектор от игроков</label>
+    </div>`;
+  const sel = div.querySelector('select[name="preset"]');
+  const wIn = div.querySelector('input[name="width"]');
+  const hIn = div.querySelector('input[name="height"]');
+  sel?.addEventListener("change", () => {
+    const p = CANVAS_PRESETS.find(x => x.key === sel.value);
+    if (p) { wIn.value = String(p.w); hIn.value = String(p.h); }
+  });
+  const syncPreset = () => {
+    const p = CANVAS_PRESETS.find(x => x.w === Number(wIn.value) && x.h === Number(hIn.value));
+    if (sel) sel.value = p ? p.key : "custom";
+  };
+  wIn?.addEventListener("input", syncPreset);
+  hIn?.addEventListener("input", syncPreset);
+  return foundry.applications.api.DialogV2.prompt({
+    classes: ["warhammer-dbc", "wh-sx-dlg"],
+    window: { title: "Новый сектор в мире" },
+    content: div,
+    ok: {
+      label: "Создать сектор",
+      icon: "fa-solid fa-plus",
+      callback: (_ev, btn) => ({
+        name: btn.form.elements.name.value.trim() || "Новый сектор",
+        subtitle: btn.form.elements.subtitle.value.trim(),
+        width: Number(btn.form.elements.width.value) || W,
+        height: Number(btn.form.elements.height.value) || H,
+        withContour: !!btn.form.elements.withContour?.checked,
+        gmOnly: !!btn.form.elements.gmOnly?.checked
+      })
+    },
+    rejectClose: false
+  }).catch(() => null);
+}
+
 async function finishPolygon() {
   const pts = D.pts.slice(), kind = D.tool;
   D.pts = []; D.cursor = null;
@@ -72,10 +132,13 @@ async function finishPolygon() {
   const res = await promptRegion(kind);
   if (!res) { CB.refresh(); return; }
   const A = atlas(), id = rid();
+  let metaPatch = null;
   if (kind === "sector") {
-    const name = res.name || game.settings.get(NS, "defaultSector") || "Сектор";
+    const meta = activeAtlasMeta();
+    const name = res.name || meta.name || "Сектор";
     A.sectors.push({ id, name, poly: pts, desc: "" });
-    if (!game.settings.get(NS, "defaultSector")) await game.settings.set(NS, "defaultSector", name);
+    if (A.sectors.length === 1) metaPatch = { name };
+    if (meta.primary && !game.settings.get(NS, "defaultSector")) await game.settings.set(NS, "defaultSector", name);
   } else if (kind === "subsector") {
     const name = res.name || `Субсектор ${A.subsectors.length + 1}`;
     A.subsectors.push({ id, name, color: res.color || PALETTE[0], poly: pts, desc: "" });
@@ -85,7 +148,7 @@ async function finishPolygon() {
     A.zones.push({ id, name: res.name || "", kind: res.kind || "warpstorm", poly: pts, desc: "", gmOnly: !!res.gmOnly });
   }
   D.sel = { kind, id }; D.tool = "select";
-  await saveAtlas(A);
+  await saveAtlas(A, { metaPatch });
   if (kind === "subsector") await assignRegions(A);
 }
 
@@ -200,7 +263,7 @@ async function onMapClick(p, t) {
       ok: { callback: (_e, b) => b.form.elements.n.value.trim() }, rejectClose: false
     }).catch(() => null);
     if (!name) return;
-    const actor = await Actor.create({ name, type: "starSystem", img: "icons/svg/sun.svg", system: { sector: game.settings.get(NS, "defaultSector") || "" } });
+    const actor = await Actor.create({ name, type: "starSystem", img: "icons/svg/sun.svg", system: { sector: activeAtlasName() || "" } });
     if (!actor) return;
     A.pos[actor.id] = [Math.round(p[0]), Math.round(p[1])];
     D.sel = { kind: "system", id: actor.id }; D.tool = "select";
@@ -258,14 +321,32 @@ async function deleteSel(A) {
 
 function doSearch(q) {
   D.search = q || "";
-  const lq = D.search.toLowerCase();
-  const s = game.actors.find(a => a.type === "starSystem" && a.name.toLowerCase() === lq)
-         || game.actors.find(a => a.type === "starSystem" && lq && a.name.toLowerCase().includes(lq));
-  const p = s && atlasRaw()?.pos?.[s.id];
-  if (s && p && (game.user.isGM || s.testUserPermission(game.user, "OBSERVER"))) {
-    if (D.layer === "system") { D.layer = "sector"; D.body = null; }
-    D.sel = { kind: "system", id: s.id };
-    centerOn(p, 600);
+  const lq = D.search.trim().toLowerCase();
+  if (!lq) { CB.refresh(); return; }
+  const isGM = !!game.user.isGM;
+  const canSee = a => isGM || a.testUserPermission(game.user, "OBSERVER");
+  const candidates = game.actors.filter(a => a.type === "starSystem" && canSee(a));
+  const exact = candidates.filter(a => a.name.toLowerCase() === lq);
+  const partial = candidates.filter(a => a.name.toLowerCase().includes(lq) && !exact.includes(a));
+  const ordered = [...exact, ...partial];
+  const curRaw = atlasRaw();
+  let target = ordered.find(a => curRaw?.pos?.[a.id]) || null;
+  let targetAtlasId = null;
+  if (!target) {
+    const env = rawEnvelope();
+    for (const a of ordered) {
+      const foundId = findAtlasIdForSystem(env, a.id, { isGM });
+      if (foundId) { target = a; targetAtlasId = foundId; break; }
+    }
+  }
+  if (target) {
+    if (targetAtlasId && targetAtlasId !== activeAtlasId()) setActiveAtlas(targetAtlasId);
+    const p = atlasRaw()?.pos?.[target.id];
+    if (p) {
+      if (D.layer === "system") { D.layer = "sector"; D.body = null; }
+      D.sel = { kind: "system", id: target.id };
+      centerOn(p, 600);
+    }
   }
   CB.refresh();
 }
@@ -337,13 +418,79 @@ export function wireSectorDrawer(el) {
       case "sys-enter": if (D.sel?.kind === "system") await enterSystem(D.sel.id); break;
       case "ix-home": if (D.layer === "system") exitSystem(); D.sel = null; D.body = null; CB.refresh(); break;
       case "ix-fleet": D.sel = null; D.itab.sector = "fleet"; CB.refresh(); break;
-      case "map-fit": animateView({ x: -40, y: -40, w: W + 80 }, 360).then(() => scheduleMap()); break;
+      case "map-fit": animateView(fitViewRect(atlasRaw()), 360).then(() => scheduleMap()); break;
       case "map-zoom": {
         cancelAnimationFrame(RT.anim);
+        const rawA = atlasRaw();
+        const { w: cw, h: ch } = atlasSize(rawA);
         const f = Number(t.dataset.z) || 1;
         const cx = D.view.x + D.view.w / 2, cy = D.view.y + D.view.h / 2;
-        const nw = Math.max(220, Math.min(3400, D.view.w * f)), nh = nw * (H / W);
+        const nw = Math.max(220, Math.min(maxZoomW(rawA), D.view.w * f)), nh = nw * (ch / cw);
         animateView({ x: cx - nw / 2, y: cy - nh / 2, w: nw }, 180).then(() => scheduleMap());
+        break;
+      }
+      case "atlas-new": {
+        if (!game.user.isGM) break;
+        const spec = await promptNewSectorAtlas();
+        if (!spec) break;
+        await createSectorAtlas(spec);
+        ui.notifications?.info(`Создан сектор «${spec.name}» (${spec.width} × ${spec.height}).`);
+        break;
+      }
+      case "atlas-resize-preset": {
+        const pw = Number(t.dataset.w), ph = Number(t.dataset.h);
+        const wIn = el.querySelector('[data-f="mapW"]');
+        const hIn = el.querySelector('[data-f="mapH"]');
+        if (wIn && pw) wIn.value = String(pw);
+        if (hIn && ph) hIn.value = String(ph);
+        el.querySelectorAll('[data-act="atlas-resize-preset"]').forEach(b => b.classList.toggle("on", b === t));
+        break;
+      }
+      case "atlas-resize": {
+        if (!game.user.isGM) break;
+        const nw = Number(el.querySelector('[data-f="mapW"]')?.value);
+        const nh = Number(el.querySelector('[data-f="mapH"]')?.value);
+        const mode = el.querySelector('[data-f="resizeMode"]')?.value || "center";
+        const cur = atlas();
+        const res = resizeAtlasData(cur, nw, nh, mode);
+        if (res.atlas.width === cur.width && res.atlas.height === cur.height) {
+          ui.notifications?.info(`Размер карты уже ${cur.width} × ${cur.height}.`);
+          break;
+        }
+        if (res.clippedCount > 0) {
+          const ok = await foundry.applications.api.DialogV2.confirm({
+            classes: ["warhammer-dbc", "wh-sx-dlg"],
+            window: { title: "Уменьшить размер карты?" },
+            content: `<p>При размере <b>${res.atlas.width} × ${res.atlas.height}</b> часть элементов (${res.clippedCount}) окажется за пределами рамки. Продолжить? (Для сжатия без обрезки выберите «Пропорционально растянуть / сжать всё».)</p>`,
+            rejectClose: false
+          }).catch(() => false);
+          if (!ok) break;
+        }
+        await saveAtlas(res.atlas);
+        D.view = fitViewRect(res.atlas);
+        CB.refresh();
+        ui.notifications?.info(`Размер карты сектора изменён на ${res.atlas.width} × ${res.atlas.height}.`);
+        break;
+      }
+      case "atlas-primary": {
+        if (!game.user.isGM) break;
+        const nm = activeAtlasName();
+        await setPrimarySectorAtlas(activeAtlasId());
+        ui.notifications?.info(`Сектор «${nm}» назначен основным.`);
+        break;
+      }
+      case "atlas-delete": {
+        if (!game.user.isGM) break;
+        const nm = activeAtlasName();
+        const ok = await foundry.applications.api.DialogV2.confirm({
+          classes: ["warhammer-dbc", "wh-sx-dlg"],
+          window: { title: "Удалить сектор из атласа?" },
+          content: `<p>Удалить карту сектора «${esc(nm)}»? Акторы звёздных систем и кораблей <b>не удаляются</b> и останутся в мире.</p>`,
+          rejectClose: false
+        }).catch(() => false);
+        if (!ok) break;
+        const deleted = await deleteSectorAtlas(activeAtlasId());
+        if (deleted) ui.notifications?.info(`Сектор «${nm}» удалён из атласа.`);
         break;
       }
       case "preset-silence-reach": {
@@ -416,11 +563,8 @@ export function wireSectorDrawer(el) {
       case "ship-place": {
         const id = el.querySelector("[data-ship-pick]")?.value;
         if (!id || !game.user.isGM || !sysA) break;
-        const A = getA();
-        A.ships[id] = { ...(A.ships[id] || {}), sys: sysA.id, body: "", inWarp: false };
-        if (A.plan?.ship === id) A.plan = null;
         D.sel = { kind: "ship", id };
-        await saveAtlas(A);
+        await placeShipExclusive(id, sysA.id, "");
         break;
       }
       case "ship-course":
@@ -510,19 +654,32 @@ export function wireSectorDrawer(el) {
 
   el.addEventListener("change", async ev => {
     if (await handleProtChange(ev.target)) return;
+    if (ev.target.dataset.act === "atlas-switch") {
+      setActiveAtlas(ev.target.value);
+      CB.refresh();
+      return;
+    }
     const f = ev.target.dataset.f, sf = ev.target.dataset.sysF, fl = ev.target.dataset.flag, secF = ev.target.dataset.sectorF;
     if (f === "search") { doSearch(ev.target.value); return; }
     if (!game.user.isGM) return;
+    if (f === "mapW" || f === "mapH" || f === "resizeMode") return;
     if (sf && D.sel?.kind === "system") { const a = game.actors.get(D.sel.id); if (a) await a.update({ [`system.${sf}`]: ev.target.value }); return; }
     if (fl && D.sel?.kind === "system") { const A = atlas(); (A.flags[D.sel.id] ??= {})[fl] = ev.target.checked; await saveAtlas(A); return; }
     if (secF) {
-      const A = atlas(), val = ev.target.value;
-      if (!A.sectors.length) A.sectors.push({ id: rid(), name: game.settings.get(NS, "defaultSector") || "Сектор", poly: blobPoly([W / 2, H / 2], 900, 520, 1), desc: "" });
-      const old = A.sectors[0].name;
+      const A = atlas();
+      const meta = activeAtlasMeta();
+      if (secF === "gmOnly") {
+        await saveAtlas(A, { metaPatch: { gmOnly: ev.target.checked } });
+        return;
+      }
+      const val = ev.target.value;
+      const { w: cw, h: ch } = atlasSize(A);
+      if (!A.sectors.length) A.sectors.push({ id: rid(), name: meta.name || "Сектор", poly: blobPoly([cw / 2, ch / 2], Math.round(cw * 0.45), Math.round(ch * 0.43), 1), desc: "" });
+      const old = A.sectors[0].name || meta.name;
       A.sectors[0][secF] = val;
-      await saveAtlas(A);
+      await saveAtlas(A, { metaPatch: secF === "name" ? { name: val } : null });
       if (secF === "name" && val && val !== old) {
-        await game.settings.set(NS, "defaultSector", val);
+        if (meta.primary) await game.settings.set(NS, "defaultSector", val);
         const ups = game.actors.filter(a => a.type === "starSystem" && a.system.sector === old).map(a => ({ _id: a.id, "system.sector": val }));
         if (ups.length) await Actor.updateDocuments(ups);
       }
@@ -571,7 +728,7 @@ export function wireSectorDrawer(el) {
     cancelAnimationFrame(RT.anim);
     const [mx, my] = svgPoint(svg, ev);
     const k = ev.deltaY < 0 ? 1 / 1.18 : 1.18;
-    const nw = Math.max(220, Math.min(3400, D.view.w * k)), f = nw / D.view.w;
+    const nw = Math.max(220, Math.min(maxZoomW(atlasRaw()), D.view.w * k)), f = nw / D.view.w;
     setView({ x: mx - (mx - D.view.x) * f, y: my - (my - D.view.y) * f, w: nw });
     // Приблизились колесом к звезде — входим в её систему (как назад колесом — выход к сектору).
     if (ev.deltaY < 0 && !editing() && !D.course && nw <= 340 && RT.ctx) {
@@ -768,7 +925,7 @@ export function wireSectorDrawer(el) {
       } else if (rt) {
         const na = RT.ctx?.nodes?.[rt.a]?.name || "?", nb = RT.ctx?.nodes?.[rt.b]?.name || "?";
         const kd = ROUTE_KINDS[rt.kind] || ROUTE_KINDS.stable;
-        const est = travelEstimate(rt, RT.ctx.nodes);
+        const est = travelEstimate(rt, RT.ctx.nodes, RT.ctx.A);
         card.className = "sv-hover sx-hovercard on";
         card.innerHTML = `<b>${esc(na)} ↔ ${esc(nb)}</b><small style="color:${kd.color}">${esc(kd.label)}${est ? ` · ${esc(est.formula)} сут.${est.mult > 1 ? ` ×${est.mult}` : ""}` : ""}</small>${rt.note ? `<em>${esc(rt.note)}</em>` : ""}`;
       }

@@ -658,7 +658,7 @@ export const TALENT_LIBRARY = [].concat(
       "Глефа, Кистень, Кнут, Копьё, Меч, Молот, Нож, Посох, Топор, Штык"),
     T("Weapon Training / Оружейная Тренировка", 1, "Неделимый", "Gen, Off", "Нет",
       "Персонаж может использовать всё оружие классов выбранной специализации без штрафов. Без Таланта на владение — штраф −20 на соответствующие тесты WS/BS. Гранаты не требуют этого Таланта.",
-      "Bolt, Bow, Chain, Flame, Grav, Las, Launcher, Melta, Plasma, Power, Primary, Shock, Solid Projectile"),
+      "Bolt, Bow, Chain, Darklight, Flame, Fusion, Grav, Las, Launcher, Melta, Monofilament, Needler, Plasma, Power, Primary, Primitive, Prisma, Shock, Shuriken, Solid Projectile, Splinter, Vibro, Wraithbone"),
     T("Armour Training / Тренировка в Броне", 2, "Неделимый", "Gen, Def", "A 40",
       "Персонаж увеличивает Max.A этого вида брони на 10 и уменьшает её штраф к А на 5 (если есть).",
       "Примитивная, флак, панцирная, силовая, экзотическая"),

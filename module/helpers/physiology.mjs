@@ -8,9 +8,9 @@ import { GENE_SEED_ORGANS, resolveGeneMuts } from "../constants/gene-seed.mjs";
 import { getLegion, getChapter } from "../constants/legions.mjs";
 
 // Расы, которые по книге «лечатся как Космодесантник».
-const MARINE_HEAL = new Set(["squat", "naga", "replicant", "yigori", "sslyth", "harlequin"]);
-// Кровотечение: d20 вместо d10 (Йигори — New Men; Арлекин — Искажённое Тело).
-const BLEED_D20   = new Set(["yigori", "harlequin"]);
+const MARINE_HEAL = new Set(["squat", "naga", "replicant", "yigori", "sslyth"]);
+// Кровотечение: d20 вместо d10 (Йигори — New Men).
+const BLEED_D20   = new Set(["yigori"]);
 // Затягивает Кровотечение тестом T+0 в начале Хода.
 const BLEED_STOP  = new Set(["yigori", "naga", "sslyth"]);
 

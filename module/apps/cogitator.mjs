@@ -1,7 +1,6 @@
 import { signedDeg } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
 import { sendGmRequest } from "../helpers/socket-auth.mjs";
-const { DialogV2 } = globalThis.foundry?.applications?.api ?? {};
 // ════════════════════════════════════════════════════════════════════════
 //  Когитаторы — постоянные терминалы-консоли (Warhammer DBC).
 //  • Каждый когитатор = JournalEntry с данными во флаге warhammer-dbc.cogitator.
@@ -274,20 +273,29 @@ export class CogitatorManager extends WhAppBase {
       const root = await ensureCogRoot();
       const folderId = await this._promptCreate(root);
       if (folderId === undefined) return;
-      const j = await createCogitator(folderId); this.render(false); openCogitator(j.id, true);
+      const j = await createCogitator(folderId);
+      this.render(false);
+      openCogitator(j.id, true)._lastRenderPromise?.catch(() => {
+        ui.notifications?.error("Не удалось открыть когитатор — подробности в консоли.");
+      });
     });
     el.querySelector("[data-act=quick]")?.addEventListener("click", () => quickGenerate());
     el.querySelector("[data-act=caststop]")?.addEventListener("click", () => { CogCast.stop(); this.render(false); _consoles.forEach(c => c.rendered && c.render(false)); });
     el.querySelectorAll("[data-cast]").forEach(b => b.addEventListener("click", async () => {
       const jid = b.dataset.cast;
-      if (CogCast.isCasting(jid)) CogCast.stop();
-      else {
-        const app = openCogitator(jid, false);
-        await app._lastRenderPromise;
-        CogCast.start(app);
-        await app.render(false);
+      try {
+        if (CogCast.isCasting(jid)) CogCast.stop();
+        else {
+          const app = openCogitator(jid, false);
+          await app._lastRenderPromise;
+          CogCast.start(app);
+          await app.render(false);
+        }
+        this.render(false);
+      } catch (err) {
+        console.error("warhammer-dbc | cogitator cast failed:", err);
+        ui.notifications?.error("Не удалось запустить трансляцию когитатора — подробности в консоли.");
       }
-      this.render(false);
     }));
     el.querySelector("[data-act=createfolder]")?.addEventListener("click", async () => {
       const name = await this._promptFolderName();
@@ -309,13 +317,23 @@ export class CogitatorManager extends WhAppBase {
         if ((j.folder?.id || "") !== (fid || "")) { await j.update({ folder: fid || null }); this.render(false); }
       });
     });
-    el.querySelectorAll("[data-delfolder]").forEach(b => b.addEventListener("click", async () => {
+    el.querySelectorAll("[data-delfolder]").forEach(b => b.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
       const f = game.folders.get(b.dataset.delfolder); if (!f) return;
-      const ok = await DialogV2.confirm({ classes: ["warhammer-dbc"], window: { title: "Удалить папку?" }, content: `<p>Удалить папку «${esc(f.name)}»? Когитаторы переместятся в корень.</p>`, rejectClose: false });
+      const ok = await foundry.applications.api.DialogV2.confirm({ classes: ["warhammer-dbc"], window: { title: "Удалить папку?" }, content: `<p>Удалить папку «${esc(f.name)}»? Когитаторы переместятся в корень.</p>`, rejectClose: false });
       if (ok) { await f.delete(); this.render(false); }
     }));
-    el.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => openCogitator(b.dataset.open, false)));
-    el.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => openCogitator(b.dataset.edit, true)));
+    el.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => {
+      openCogitator(b.dataset.open, false)._lastRenderPromise?.catch(() => {
+        ui.notifications?.error("Не удалось открыть когитатор — подробности в консоли.");
+      });
+    }));
+    el.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => {
+      openCogitator(b.dataset.edit, true)._lastRenderPromise?.catch(() => {
+        ui.notifications?.error("Не удалось открыть когитатор для правки — подробности в консоли.");
+      });
+    }));
     el.querySelectorAll("[data-access]").forEach(b => b.addEventListener("click", async () => {
       const j = game.journal.get(b.dataset.access); if (!j) return;
       const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
@@ -325,12 +343,12 @@ export class CogitatorManager extends WhAppBase {
     }));
     el.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
       const j = game.journal.get(b.dataset.del); if (!j) return;
-      const ok = await DialogV2.confirm({ classes: ["warhammer-dbc"], window: { title: "Удалить когитатор?" }, content: `<p>Удалить «${esc(j.name)}» безвозвратно?</p>`, rejectClose: false });
+      const ok = await foundry.applications.api.DialogV2.confirm({ classes: ["warhammer-dbc"], window: { title: "Удалить когитатор?" }, content: `<p>Удалить «${esc(j.name)}» безвозвратно?</p>`, rejectClose: false });
       if (ok) { await j.delete(); this.render(false); }
     }));
   }
   _promptFolderName() {
-    return DialogV2.prompt({
+    return foundry.applications.api.DialogV2.prompt({
       classes: ["warhammer-dbc"],
       window: { title: "Новая папка" },
       content: `<div class="cog-dlg"><label>Название папки<input name="fn" autofocus/></label></div>`,
@@ -342,7 +360,7 @@ export class CogitatorManager extends WhAppBase {
     const subs = cogSubfolders(root).sort((a, b) => a.name.localeCompare(b.name, "ru"));
     const opts = [`<option value="${esc(root?.id || "")}">КОГИТАТОРЫ (корень)</option>`,
       ...subs.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`)].join("");
-    const res = await DialogV2.prompt({
+    const res = await foundry.applications.api.DialogV2.prompt({
       classes: ["warhammer-dbc"],
       window: { title: "Новый когитатор" },
       content: `<div class="cog-dlg"><label>Папка<select name="folder">${opts}</select></label></div>`,
@@ -473,7 +491,7 @@ export class CogitatorConsole extends WhAppBase {
   async _linkDialog(ta, page, s, e) {
     const sel = ta.value.slice(s, e);
     const opts = this.draft.pages.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
-    const res = await DialogV2.prompt({
+    const res = await foundry.applications.api.DialogV2.prompt({
       classes: ["warhammer-dbc"],
       window: { title: "Сделать ссылкой" },
       content: `<div class="cog-dlg"><label>Переход на страницу<select name="tgt">${opts}</select></label>`
@@ -495,7 +513,7 @@ export class CogitatorConsole extends WhAppBase {
   }
   async _passwordDialog(page) {
     const opts = this.draft.pages.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
-    const res = await DialogV2.prompt({
+    const res = await foundry.applications.api.DialogV2.prompt({
       classes: ["warhammer-dbc"],
       window: { title: "Пароль / скрытая команда" },
       content: `<div class="cog-dlg"><label>Пароль / команда<input name="pw" placeholder="напр. ADMIN2847" autofocus/></label>`
@@ -515,6 +533,9 @@ export class CogitatorConsole extends WhAppBase {
     this.render(false);
   }
   get journal() { return game.journal.get(this.journalId); }
+  get title() {
+    return (getCog(this.journal)?.title || "Когитатор") + (this.mode === "edit" ? " — правка" : "");
+  }
   _page(data, id) { return data?.pages?.find(p => p.id === id) || data?.pages?.[0] || null; }
 
   // Ввод команды/пароля: ищем ссылку, чья команда совпадает с введённым.
@@ -556,6 +577,11 @@ export class CogitatorConsole extends WhAppBase {
   async _hack() {
     const d = getCog(this.journal);
     if (!d) return;
+    if (this._lockLeft() > 0 && !game.user.isGM) {
+      this.cmdMsg = `> ТЕРМИНАЛ ЗАБЛОКИРОВАН: ${this._lockLeft()} С`;
+      this.render(false);
+      return;
+    }
     if (d.hackable === false) { this.cmdMsg = "> ЗАЩИТА НЕ ПОДДАЁТСЯ: УЗЕЛ ИЗОЛИРОВАН"; this.render(false); return; }
     const page = this._page(d, this.currentPageId);
     const actor = this._hacker();
@@ -646,9 +672,6 @@ export class CogitatorConsole extends WhAppBase {
   getData() {
     const j = this.journal;
     if (!j) return { missing: true };
-    const winTitle = (getCog(j)?.title || "Когитатор") + (this.mode === "edit" ? " — правка" : "");
-    this.options.title = winTitle;
-    if (this.options.window) this.options.window.title = winTitle;
     const isGM = game.user.isGM;
 
     if (this.mode === "edit") {
@@ -719,7 +742,7 @@ export class CogitatorConsole extends WhAppBase {
     super.activateListeners(html);
     const el = html[0] ?? html;
     const titleEl = this.element?.querySelector?.(".window-title");
-    if (titleEl && this.options?.title) titleEl.textContent = this.options.title;
+    if (titleEl) titleEl.textContent = this.title;
     this._stopScrap();   // сброс таймера скрапкода перед каждой перерисовкой
     this._stopLockTimer();
 
@@ -1126,21 +1149,7 @@ export function castShow(op, data = {}) {
   el._typeTimer = setTimeout(() => { el._typeTimer = null; typeOut(body); }, fresh ? 450 : 0);
 }
 
-if (typeof Hooks !== "undefined") {
-  Hooks.once("init", () => {
-    if (typeof game === "undefined" || !game.settings) return;
-    if (game.settings.settings?.has?.(`${NS}.cogCastState`)) return;
-    game.settings.register(NS, "cogCastState", {
-      scope: "world",
-      config: false,
-      type: Object,
-      default: null,
-      onChange: (val) => {
-        if (!game.user?.isGM && val) castShow(val.op, val);
-      }
-    });
-  });
-}
+// Настройка warhammer-dbc.cogCastState регистрируется на старте (Hooks.once("init")) в module/boot/ui.mjs.
 
 // ── Быстрый генератор ───────────────────────────────────────────────────────
 async function quickGenerate() {
@@ -1190,20 +1199,28 @@ async function quickGenerate() {
     rejectClose: false
   });
   if (!res) return null;
-  const data = generateCogitator(res);
-  const root = await ensureCogRoot();
-  const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
-  const j = await JournalEntry.create({ name: "Когитатор: " + data.title, folder: root?.id || null,
-    ownership: { default: res.access ? L.OBSERVER : L.NONE }, flags: { [NS]: { [FLAG]: data } } });
-  _refreshManager();
-  const app = openCogitator(j.id, false);
-  if (res.cast) {
-    await app._lastRenderPromise;
-    CogCast.start(app);
-    await app.render(false);
+  try {
+    const data = generateCogitator(res);
+    const root = await ensureCogRoot();
+    const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+    const j = await JournalEntry.create({ name: "Когитатор: " + data.title, folder: root?.id || null,
+      ownership: { default: res.access ? L.OBSERVER : L.NONE }, flags: { [NS]: { [FLAG]: data } } });
+    _refreshManager();
+    const app = openCogitator(j.id, false);
+    if (res.cast) {
+      await app._lastRenderPromise;
+      CogCast.start(app);
+      await app.render(false);
+    } else {
+      await app._lastRenderPromise;
+    }
+    if (data.password) ui.notifications.info(`Пароль закрытого раздела: ${data.password}`);
+    return j;
+  } catch (err) {
+    console.error("warhammer-dbc | quickGenerate failed:", err);
+    ui.notifications?.error("Не удалось создать или открыть когитатор — подробности в консоли.");
+    return null;
   }
-  if (data.password) ui.notifications.info(`Пароль закрытого раздела: ${data.password}`);
-  return j;
 }
 
 // ── Открытие ────────────────────────────────────────────────────────────────
@@ -1219,9 +1236,17 @@ export async function openCogitatorManager() {
 }
 export function openCogitator(journalId, edit = false) {
   let app = _consoles.get(journalId);
-  if (!app) { app = new CogitatorConsole(journalId, edit); _consoles.set(journalId, app); }
-  else if (edit && game.user.isGM && app.mode !== "edit") app._enterEdit();
-  app._lastRenderPromise = Promise.resolve(app.render(true));
+  if (!app) {
+    app = new CogitatorConsole(journalId, edit);
+    _consoles.set(journalId, app);
+  } else if (edit && game.user.isGM && app.mode !== "edit") {
+    app._initDraft();
+  }
+  app._lastRenderPromise = Promise.resolve(app.render(true)).catch(err => {
+    if (!app.rendered && _consoles.get(journalId) === app) _consoles.delete(journalId);
+    console.error("warhammer-dbc | openCogitator render failed:", err);
+    throw err;
+  });
   return app;
 }
 

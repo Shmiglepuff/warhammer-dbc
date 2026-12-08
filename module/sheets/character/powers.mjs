@@ -118,7 +118,7 @@ export class PowerMixin {
     // ── Железо (Технофокусы): наименее качественный из установленных ─────────
     // Poor −10 / Good +5 / Best +10 к тесту и к I.b в формулах. Если требуемый
     // имплант не установлен — Техночудо нельзя использовать.
-    const QLABEL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q" };
+    const QLABEL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q", artisan: "Arts.Q" };
     let ironMod = 0, ironLine = "", ironIbDelta = 0;
     const ironReqRaw = meta.iron;
     if (ironReqRaw) {
@@ -147,7 +147,7 @@ export class PowerMixin {
       // Качество Железа влияет на Int в формулах (стр. 368: Good +5 может сдвинуть I.b на +1 при Int x5–x9)
       const intTot = this.actor.system.characteristics?.int?.total ?? 0;
       ironIbDelta  = Math.floor((intTot + ironMod) / 10) - Math.floor(intTot / 10);
-      ironLine     = `Железо (${matched.map(m => `${m.name.split("/")[0].trim()} ${QLABEL[m.quality]}`).join(", ")}) → тест ${ironMod >= 0 ? "+" : ""}${ironMod}${ironIbDelta ? `, I.b ${ironIbDelta > 0 ? "+" : ""}${ironIbDelta}` : ""}`;
+      ironLine     = `Железо (${matched.map(m => `${m.name.split("/")[0].trim()} ${QLABEL[m.quality] || m.quality || "Comm.Q"}`).join(", ")}) → тест ${ironMod >= 0 ? "+" : ""}${ironMod}${ironIbDelta ? `, I.b ${ironIbDelta > 0 ? "+" : ""}${ironIbDelta}` : ""}`;
     }
 
     const skKey      = sys.testSkill || "techUse";

@@ -336,7 +336,7 @@ export async function sfRollPlan(opts, part = "all") {
 // ── Вид ─────────────────────────────────────────────────────────────────────
 const opt = (list, cur) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
 const seg = (act, list, cur) => `<div class="bf-seg">${list.map(([v, l]) => `<button type="button" data-action="${act}" data-value="${esc(v)}" class="${v === cur ? "on" : ""}">${esc(l)}</button>`).join("")}</div>`;
-const QL = { poor: "Poor", common: "Comm", good: "Good", best: "Best" };
+const QL = { poor: "Poor", common: "Comm", good: "Good", best: "Best", artisan: "Artisan" };
 
 function planHtml(sf) {
   const p = sf.plan;

@@ -8,6 +8,9 @@ import { AZURIANE_PATHS, PATH_GRADES } from "../../constants/aeldari-paths.mjs";
 import { ruTalentEntry, describeTalentEntry, ruGearString } from "../../sheets/character/shared.mjs";
 import { imperialFaithByKey, loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
 import { NAVIGATOR_MUTATION_BY_KEY } from "../../constants/navigator-houses.mjs";
+import {
+  SPLICE_ADAPTATION_BY_KEY, SPLICE_UNNATURAL_META, computeSpliceSummary, spliceResolvedTraits
+} from "../../constants/splice-adaptations.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { creationGearDocAllowed, effectiveGearRarity } from "../../sheets/character/creation.mjs";
 import { gearNameRu } from "../../constants/gear-localization.mjs";
@@ -228,7 +231,11 @@ export class CharGenGearDossierMixin {
   _dossier() {
     const S = this.S, { race, arch, sub, past } = this.resolved, tot = this._totals(), base = this._base();
     const lg = getLegion(S.legion), ch = lg?.chapters?.find(c => c.id === S.chapter);
-    const traits = [...(race?.traits || []), ...(past?.traits || []), ...(sub?.traits || []), ...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
+    const spliceSum = S.raceKey === "splice" ? computeSpliceSummary(S.spliceBase, S.spliceExtras) : null;
+    const raceTraits = S.raceKey === "splice"
+      ? spliceResolvedTraits(race?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural })
+      : (race?.traits || []);
+    const traits = [...raceTraits, ...(past?.traits || []), ...(sub?.traits || []), ...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
     const row = (k, v) => v ? `<div class="dr"><span>${k}</span><b>${esc(v)}</b></div>` : "";
     const blocked = this._firstBlocked();
     const aspFx = this._aspirationFx?.() || {};
@@ -248,6 +255,12 @@ export class CharGenGearDossierMixin {
             <div class="cg-file-rows">
               ${row("Раса", race?.label)}${row("Прошлое", past?.label)}${row("Субраса", sub?.label || (S.subKey && SUBRACES[S.subKey]))}
               ${this.navigatorHouse ? row("Дом Навигатора", `${this.navigatorHouse.name}${S.navigatorMutation ? ` · ${NAVIGATOR_MUTATION_BY_KEY[S.navigatorMutation]?.name}` : ""}`) : ""}
+              ${spliceSum ? row("Гено-Сплайс", [
+                spliceSum.fastLearnerRating > 0 ? `Fast Learner ${spliceSum.fastLearnerRating}%` : "Fast Learner 0% (заменён)",
+                `Нестабильный Геном +${spliceSum.unstableGenomeBonus}`,
+                S.spliceUnnatural && SPLICE_UNNATURAL_META[S.spliceUnnatural] ? `Unnatural ${SPLICE_UNNATURAL_META[S.spliceUnnatural].abbr} (2)` : ""
+              ].filter(Boolean).join(" · ")) : ""}
+              ${spliceSum ? row("Адаптации", [...spliceSum.baseKeys, ...spliceSum.extraKeys].map(k => SPLICE_ADAPTATION_BY_KEY[k]?.name).filter(Boolean).join(", ")) : ""}
               ${walksPaths(S) ? row("Пути", S.paths.map(p => `${AZURIANE_PATHS[p.key]?.label} (${PATH_GRADES[p.grade]})`).join(", ") || "—")
                 : row("Мировоззрение", this._noAlign() ? "Вне Империума" : ALIGNS.find(a => a.key === S.align)?.name)}
               ${this._needsVirtue() ? row("Добродетель", loyalVirtueByKey(S.virtue) ? `${loyalVirtueByKey(S.virtue).label} (отражение: ${loyalVirtueByKey(S.virtue).mirror})` : "—") : ""}

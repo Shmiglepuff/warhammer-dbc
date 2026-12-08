@@ -17,6 +17,7 @@ import {
 } from "../constants/protectorate.mjs";
 import { evalTest } from "../helpers/test.mjs";
 import { esc } from "../helpers/html.mjs";
+import { mergeRoutesAndShips } from "./sector/atlas-store.mjs";
 
 const NS = "warhammer-dbc";
 const RES_KEYS = Object.keys(RESOURCE_TYPES);
@@ -807,9 +808,10 @@ export async function saveProtectorateState(next) {
 
 /** Извлечь входные данные для computeProtectorateSnapshot из живого мира Foundry. */
 export function extractLiveInputs(atlasData = null) {
-  const A = atlasData || (() => {
+  const rawAtlas = atlasData || (() => {
     try { return game.settings.get(NS, "sectorAtlas") || {}; } catch (e) { return {}; }
   })();
+  const A = mergeRoutesAndShips(rawAtlas);
   const capitalRef = game.settings.get(NS, "protectorateCapital") || "";
   const otherCosts = game.settings.get(NS, "protectorateOtherCosts") || {};
   const contracts  = game.settings.get(NS, "protectorateContracts") || [];
@@ -1187,8 +1189,8 @@ export async function resolveProtectorateCrisis(crisisId, optionKey, atlasData =
   if (!opt) return false;
 
   if (opt.requiresShip && !st.sandboxMode) {
-    const A = atlasData || game.settings.get(NS, "sectorAtlas") || {};
-    const shipsMap = A.ships || A.fleet || {};
+    const rawAtlas = atlasData || game.settings.get(NS, "sectorAtlas") || {};
+    const shipsMap = mergeRoutesAndShips(rawAtlas).ships || {};
     const hasShip = game.actors.some(a => a.type === "ship" && a.system?.shipRelation === "player" && shipsMap[a.id]?.sys === cr.sysId);
     if (!hasShip) {
       ui.notifications?.warn(`Для этого действия в системе «${cr.sysName}» должен находиться корабль Династии.`);

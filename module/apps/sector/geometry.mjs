@@ -139,7 +139,7 @@ export function placeArea(name, poly, boxes, k, maxFs, minFs, em) {
         const w = longest * F * em + F * 0.55, h = lines.length * F * 1.16;
         const pad = strict ? F * 0.35 : 0;
         if (strict && w > (b.x2 - b.x) * 0.96) continue;
-        const step = Math.max(10 * k, F * 0.65);
+        const step = Math.max(10 * k, F * 0.65, Math.max(b.x2 - b.x, b.y2 - b.y) / 32);
         const y0 = strict ? b.y + h / 2 + pad : b.y + h * 0.35;
         const y1 = strict ? b.y2 - h / 2 - pad : b.y2 - h * 0.35;
         const x0 = strict ? b.x + w / 2 + pad : b.x + w * 0.25;

@@ -4,7 +4,7 @@
 
 import { StarSystemsOverview, canManageProtectorate } from "../systems-overview.mjs";
 import { captureScroll } from "../../helpers/scroll-keeper.mjs";
-import { D, CB, setOpenFlag } from "./state-storage.mjs";
+import { D, CB, setOpenFlag, mergedProtectorateAtlas } from "./state-storage.mjs";
 
 // Ленивая подгрузка движка и UI Протектората (нулевая нагрузка на старте Foundry).
 let _protUI = null;
@@ -35,7 +35,7 @@ export function renderProtectorateTab(el, ctx) {
   if (!prot) return;
   const restore = captureScroll(prot);
   if (ensureProtLoaded()) {
-    prot.innerHTML = _protUI.renderProtectorateView(D, ctx.A);
+    prot.innerHTML = _protUI.renderProtectorateView(D, mergedProtectorateAtlas());
   } else {
     prot.innerHTML = `<div class="px-empty"><i class="fa-solid fa-crown"></i><b>Загрузка консоли Протектората…</b></div>`;
   }
@@ -48,7 +48,7 @@ export async function handleProtClick(pa, ctx) {
   await _protUI.handleProtectorateAction(pa.dataset.pact, pa, D, {
     render: () => CB.refresh(),
     openMapSystem: id => { D.tab = "map"; CB.focusSystem(id); },
-    atlasData: ctx?.A
+    atlasData: mergedProtectorateAtlas()
   });
 }
 

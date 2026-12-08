@@ -37,7 +37,8 @@ const CAT_GROUPS = [
   { key: "body", label: "Импланты и химия", icon: "bionics", keys: ["bionics", "cyber", "chem"] },
   { key: "machine", label: "Машины", icon: "tracked", keys: ["wheeled", "tracked", "walker", "flyer", "skimmer", "demonHull"] }
 ];
-const QUALITY_SHORT = { poor: "Poor", common: "Comm.", good: "Good", best: "Best" };
+const QUALITY_SHORT = { poor: "Poor", common: "Comm.", good: "Good", best: "Best", artisan: "Artisan" };
+const BIO_QLBL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q", artisan: "Arts.Q" };
 const MODE_META = {
   craft:    { label: "Крафт",          icon: "craft" },
   research: { label: "Исследование",   icon: "research" },
@@ -251,7 +252,7 @@ export class CraftWorkshop extends HandlebarsApplicationMixin(ApplicationV2) {
       cycle: proj.bioCycle || 0,
       cyclePct: plan.cycles ? Math.min(100, Math.round((proj.bioCycle || 0) / plan.cycles * 100)) : 0,
       ripe: (proj.bioCycle || 0) >= plan.cycles,
-      log: (proj.bioLog || []).slice(-6).reverse(),
+      log: (proj.bioLog || []).slice(-6).reverse().map(l => ({ ...l, qualityLabel: BIO_QLBL[l.quality] || l.quality })),
       outcomes: BIO_OUTCOMES,
       entryReq: VAT_ENTRY_REQ,
       tplNote: TEMPLATE_RESEARCH.note, tplSources: TEMPLATE_RESEARCH.sources,
@@ -335,14 +336,14 @@ export class CraftWorkshop extends HandlebarsApplicationMixin(ApplicationV2) {
         return per > 0 ? Math.ceil((R.bank - accum) / per) : null;
       })(),
       toolTiers: CRAFT_TOOLS.map((t, i) => ({ key: t.key, label: t.label, mod: t.mod, on: i <= toolIdx, sel: i === toolIdx })),
-      qualityStars: { poor: 0, common: 1, good: 2, best: 3 },
+      qualityStars: { poor: 0, common: 1, good: 2, best: 3, artisan: 4 },
       modeLabel: mode.label, modeIcon: craftIcon(mode.icon),
       active: proj.id === this.activeId,
       crafterName: crafter?.name || "", crafterImg: crafter?.img || "icons/svg/mystery-man.svg",
       crafterFatigue: crafter?.system?.fatigue?.value ?? null,
       catGroups, rarityStrip, rarityLabel: RARITY_LABELS[String(proj.rarity)] || "",
       catLabel, catIcon: R.category ? craftIcon(R.category.icon) : "",
-      qualitySeg: Object.entries(CRAFT_QUALITY).map(([k, q], i) => ({ k, short: QUALITY_SHORT[k] || k, mult: q.bankMult, label: q.label, selected: k === proj.quality, stars: Array.from({ length: 3 }, (_, j) => j < i) })),
+      qualitySeg: Object.entries(CRAFT_QUALITY).map(([k, q], i) => ({ k, short: QUALITY_SHORT[k] || k, mult: q.bankMult, label: q.label, selected: k === proj.quality, stars: Array.from({ length: 4 }, (_, j) => j < i) })),
       tableBank: R.tableBank, bankManual: proj.baseBank != null,
       toolNote: CRAFT_TOOLS.find(t => t.key === proj.toolKey)?.note || "",
       assistBonus: Math.max(0, Number(proj.assistants || 0)) * 10,
@@ -502,13 +503,13 @@ export class CraftWorkshop extends HandlebarsApplicationMixin(ApplicationV2) {
                           resultQuality = failQuality(proj.bioTarget); }
     else                { outcome = BIO_OUTCOMES[3]; advance = 0; resultQuality = "—"; }
 
+    const qLbl = BIO_QLBL[resultQuality] || resultQuality;
     proj.bioCycle = outcome.key === "critFail" ? 0 : (proj.bioCycle || 0) + advance;
     proj.bioLog = (proj.bioLog || []).concat([{
       cycle: proj.bioCycle, roll: rv, limit, dos,
-      outcome: outcome.label, quality: resultQuality
+      outcome: outcome.label, quality: qLbl
     }]);
 
-    const qLbl = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q" }[resultQuality] || resultQuality;
     const targetLbl = vm.targets.find(t => t.selected)?.label || "";
     this._fx = { pid, bio: true, dos, rv, limit, ok: dos > 0, crit: outcome.key === "critFail", label: outcome.label };
     const cls = outcome.key.startsWith("crit") ? (dos >= 5 ? "good" : "bad") : (dos >= 1 ? "good" : "mid");

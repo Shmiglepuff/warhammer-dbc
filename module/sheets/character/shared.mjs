@@ -173,7 +173,9 @@ export const _SPEC_RU = {
   "bolt":"Болтерное","flame":"Зажигательное","grav":"Гравитонное","las":"Лазерное","launcher":"Пусковое",
   "melta":"Мельта","plasma":"Плазма","power":"Силовое","shock":"Шоковое","chain":"Цепное","bow":"Лук",
   "solid projectile":"Твердотельное","primary":"Основное","primitive":"Примитивное","exotic":"Экзотическое",
-  "flechette":"Флешетты","needle":"Игольное","galvanic":"Гальваническое","rad":"Радиационное",
+  "flechette":"Флешетты","needle":"Игольное","needler":"Игольное","galvanic":"Гальваническое","rad":"Радиационное",
+  "shuriken":"Сюрикеновое","splinter":"Осколочное","darklight":"Тёмносветовое","monofilament":"Моносетевое",
+  "fusion":"Фузионное","prisma":"Призменное","wraithbone":"Психокостяное","vibro":"Вибро",
   // Сопротивления и мехадендриты
   "cold":"Холод","blindness":"Слепота","deafness":"Глухота","disease":"Болезни","fear":"Страх",
   "heat":"Жар","poison":"Яды","poisons":"Яды","psychic powers":"Психосилы","stun":"Оглушение","radiation":"Радиация",

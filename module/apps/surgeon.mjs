@@ -16,7 +16,7 @@ import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const NS = "warhammer-dbc";
 
-const QUAL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q" };
+const QUAL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q", artisan: "Arts.Q" };
 const IMPL_CAT = {
   mechanicus: "Механикус", mechEnergy: "Механикус", mechFocus: "Механикус",
   mechOther: "Механикус", mechadendrite: "Механикус", bionic: "Бионика",

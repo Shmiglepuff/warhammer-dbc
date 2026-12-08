@@ -6,7 +6,11 @@
 //  и Друкхари спрятаны в неразведанных сигналах и заметках Мастера.
 // ════════════════════════════════════════════════════════════════════════
 
-import { NS, CB, D, atlasRaw, saveAtlas } from "./state-storage.mjs";
+import {
+  NS, W, H, PRIMARY_ID, CB, D, atlasRaw, rawEnvelope, listAtlasEntries,
+  activeAtlasId, setActiveAtlas, saveAtlasById, createSectorAtlas,
+  fitViewRect, findAtlasIdForShip
+} from "./state-storage.mjs";
 import { sceneGroups, createGroup, setGroupColor, addSceneToGroup } from "../../constants/scene-nexus.mjs";
 import { ensureTwilightHookNPCs } from "./twilight-hook-npcs.mjs";
 
@@ -1517,16 +1521,19 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
     ui.notifications?.warn("Установить сектор может только Мастер.");
     return null;
   }
-  const hasExisting = game.actors.some(a => a.type === "starSystem" && a.system?.sector === SECTOR_NAME);
+  const env = rawEnvelope();
+  const entries = listAtlasEntries(env, { isGM: true });
+  const srEntry = entries.find(e => e.presetKey === "silence-reach" || e.name === SECTOR_NAME);
+  const hasExisting = !!srEntry || game.actors.some(a => a.type === "starSystem" && a.system?.sector === SECTOR_NAME);
   const rawAtlas = atlasRaw();
-  const hasOtherAtlas = !!(rawAtlas?.sectors?.length || Object.keys(rawAtlas?.pos || {}).length);
+  const hasOtherAtlas = !srEntry && !!(rawAtlas?.sectors?.length || Object.keys(rawAtlas?.pos || {}).length);
   if (confirm && (hasExisting || hasOtherAtlas)) {
     const ok = await foundry.applications.api.DialogV2.confirm({
       classes: ["warhammer-dbc", "wh-sx-dlg"],
       window: { title: hasExisting ? `Обновить «${SECTOR_NAME}»?` : `Установить «${SECTOR_NAME}»?` },
       content: hasExisting
-        ? `<p>В мире уже есть системы сектора «${SECTOR_NAME}». Обновить названия, контуры атласа, маршруты и досоздать недостающие системы?</p>`
-        : `<p>На карте сектора уже есть контуры или расставленные системы. Заменить текущий атлас сектором «${SECTOR_NAME}»? Существующие актёры систем останутся в мире.</p>`,
+        ? `<p>В мире уже есть сектор «${SECTOR_NAME}». Обновить названия, контуры атласа, маршруты и досоздать недостающие системы? Другие секторы не пострадают.</p>`
+        : `<p>В мире уже есть другой сектор. Добавить «${SECTOR_NAME}» как отдельный независимый сектор рядом с текущим?</p>`,
       rejectClose: false
     }).catch(() => false);
     if (!ok) return null;
@@ -1637,14 +1644,38 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
     routes.push({ id: rid(), a: a.id, b: b.id, kind, note: note || "", gmOnly: !!gmOnly });
   }
 
-  // Размещаем корабли кампании, если они есть в мире
+  // Целевой слот: существующий слот «Предела Безмолвия», новый независимый слот (если активный занят другим сектором) или текущий.
+  let targetSlotId = srEntry?.id || activeAtlasId() || PRIMARY_ID;
+  let targetIsPrimary = srEntry ? srEntry.primary : !hasOtherAtlas;
+  if (!srEntry && hasOtherAtlas) {
+    targetSlotId = await createSectorAtlas({
+      name: SECTOR_NAME,
+      subtitle: SECTOR_SUBTITLE,
+      width: W,
+      height: H,
+      presetKey: "silence-reach",
+      withContour: false
+    });
+    targetIsPrimary = false;
+  }
+
+  // Размещаем корабли кампании, если они есть в мире и не заняты в другом секторе
+  const latestEnv = rawEnvelope();
   const ships = {};
   const twilightSys = keyToActor.twilight_den;
   const twilightDock = twilightSys?.items.find(i => i.type === "celestialBody" && i.system.bodyType === "station");
   const gloomSys = keyToActor.gloomdale;
   const ferrumSys = keyToActor.ferrum_noctis;
 
+  const isPlacedInOtherSector = (shipId) => {
+    const locId = findAtlasIdForShip(latestEnv, shipId);
+    if (!locId || locId === targetSlotId) return false;
+    const priId = latestEnv?._primaryMeta?.id || PRIMARY_ID;
+    return locId === priId ? !!latestEnv?.ships?.[shipId] : !!latestEnv?._extra?.[locId]?.ships?.[shipId];
+  };
+
   for (const sh of game.actors.filter(a => a.type === "ship")) {
+    if (isPlacedInOtherSector(sh.id)) continue;
     const nm = String(sh.name || "").toLowerCase();
     if (/первый полумрак/.test(nm) || sh.system?.shipRelation === "player") {
       if (twilightSys) ships[sh.id] = { sys: twilightSys.id, body: twilightDock?.id || "", hidden: false, inWarp: false, dayAcc: 0 };
@@ -1656,6 +1687,8 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
   }
 
   const nextAtlas = {
+    width: W,
+    height: H,
     sectors: [bp.sector],
     subsectors: bp.subsectors,
     zones: bp.zones,
@@ -1669,15 +1702,14 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
     jump: null
   };
 
-  await game.settings.set(NS, "defaultSector", SECTOR_NAME);
-  await game.settings.set(NS, "regions", bp.subsectors.map(s => s.name));
-  await saveAtlas(nextAtlas);
+  if (targetIsPrimary) await game.settings.set(NS, "defaultSector", SECTOR_NAME);
+  const existingRegions = game.settings.get(NS, "regions") || [];
+  await game.settings.set(NS, "regions", [...new Set([...existingRegions, ...bp.subsectors.map(s => s.name)])]);
+  await saveAtlasById(targetSlotId, nextAtlas, { name: SECTOR_NAME, presetKey: "silence-reach" });
 
-  D.layer = "sector";
-  D.sel = null;
-  D.body = null;
+  setActiveAtlas(targetSlotId);
   D.edit = false;
-  D.view = { x: -40, y: -40, w: 2080, h: 1248 };
+  D.view = fitViewRect(nextAtlas);
   CB.refresh();
 
   ui.notifications?.info(`Сектор «${SECTOR_NAME}» обновлён: ${Object.keys(pos).length} систем, ${bp.subsectors.length} субсектора, ${routes.length} варп-маршрутов, ${stationScenes.length} сцен и ${stationNpcs.length} NPC «${STATION_NAME}».`);

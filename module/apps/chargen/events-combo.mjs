@@ -10,7 +10,13 @@ import { originByRoll as loyalOriginByRoll } from "../../loyalists/throne.mjs";
 import { aspirationTablesFor, aspirationById } from "../../constants/aspirations.mjs";
 import { divinationByRoll } from "../../constants/divinations.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { CH, TAROT_CIPHERS, APT_MAX, APT_PRESETS, STEPS } from "./constants.mjs";
+import {
+  SPLICE_ADAPTATION_BY_KEY, SPLICE_UNNATURAL_STATS, SPLICE_MAX_EXTRAS, computeSpliceSummary
+} from "../../constants/splice-adaptations.mjs";
+import {
+  CH, TAROT_CIPHERS, APT_MAX, APT_PRESETS, STEPS,
+  PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed
+} from "./constants.mjs";
 
 export class CharGenEventsComboMixin {
   /** Первичная привязка делегированных обработчиков событий на элемент окна. */
@@ -103,7 +109,7 @@ export class CharGenEventsComboMixin {
   }
 
   async _onClick(ev) {
-    const t = ev.target.closest("[data-go],[data-act],[data-group],[data-race],[data-sub],[data-nav-house],[data-nav-mutation],[data-past],[data-align],[data-virtue],[data-agroup],[data-arch],[data-faith],[data-prayer],[data-miracle],[data-legion],[data-nl-origin],[data-chapter],[data-set],[data-reroll],[data-gear-detail],[data-loy-mind],[data-loy-origin],[data-loy-affil],[data-gp-kind],[data-gp-add],[data-gp-del],[data-apt],[data-apt-rm],[data-apt-preset],[data-apt-swap],[data-aspir-roll],[data-aspir-clear],[data-aspir-choice],[data-div-up],[data-div-down],[data-div-talent],.cg-pool .cg-val,[data-char],[data-path],[data-pgroup],[data-pgrade],[data-pdel]");
+    const t = ev.target.closest("[data-go],[data-act],[data-group],[data-race],[data-sub],[data-nav-house],[data-nav-mutation],[data-splice-base],[data-splice-extra],[data-splice-unnat],[data-past],[data-align],[data-virtue],[data-agroup],[data-arch],[data-faith],[data-prayer],[data-miracle],[data-legion],[data-nl-origin],[data-chapter],[data-set],[data-reroll],[data-gear-detail],[data-loy-mind],[data-loy-origin],[data-loy-affil],[data-gp-kind],[data-gp-add],[data-gp-del],[data-apt],[data-apt-rm],[data-apt-preset],[data-apt-swap],[data-aspir-roll],[data-aspir-clear],[data-aspir-choice],[data-div-up],[data-div-down],[data-div-talent],.cg-pool .cg-val,[data-char],[data-path],[data-pgroup],[data-pgrade],[data-pdel]");
     if (!t || !this.element.contains(t)) return;
     const S = this.S, d = t.dataset;
     if (d.aptRm) {
@@ -193,6 +199,11 @@ export class CharGenEventsComboMixin {
     if (d.race) {
       if (d.race === S.raceKey) return;
       S.raceKey = d.race; S.subKey = ""; S.navigatorHouse = ""; S.navigatorMutation = ""; S.ynnariPast = ""; S.harlequinPast = "";
+      if (S.raceKey !== "splice") {
+        S.spliceBase = { sensory: "", defensive: "", offensive: "" };
+        S.spliceExtras = [];
+        S.spliceUnnatural = "";
+      }
       S.infArch = null; S.loyAffil = ""; S.loyOrigin = ""; S.loyPick = [];
       this._syncAspirationTables?.();
       this._dropUnavailableArch();
@@ -208,14 +219,56 @@ export class CharGenEventsComboMixin {
       return this.render();
     }
     if (d.navMutation) { S.navigatorMutation = d.navMutation; return this.render(); }
+    if (d.spliceUnnat) {
+      if (SPLICE_UNNATURAL_STATS.includes(d.spliceUnnat)) S.spliceUnnatural = d.spliceUnnat;
+      return this.render();
+    }
+    if (d.spliceBase) {
+      const grp = d.spliceBase, key = d.key;
+      const item = SPLICE_ADAPTATION_BY_KEY[key];
+      if (item && item.group === grp) {
+        S.spliceBase ||= { sensory: "", defensive: "", offensive: "" };
+        S.spliceBase[grp] = key;
+        if (Array.isArray(S.spliceExtras)) S.spliceExtras = S.spliceExtras.filter(k => k !== key);
+      }
+      return this.render();
+    }
+    if (d.spliceExtra) {
+      const key = d.spliceExtra;
+      if (SPLICE_ADAPTATION_BY_KEY[key]) {
+        S.spliceExtras ||= [];
+        const at = S.spliceExtras.indexOf(key);
+        if (at >= 0) {
+          S.spliceExtras.splice(at, 1);
+        } else {
+          const sp = computeSpliceSummary(S.spliceBase, S.spliceExtras);
+          if (!sp.baseKeys.includes(key) && sp.extraCount < SPLICE_MAX_EXTRAS) S.spliceExtras.push(key);
+        }
+      }
+      return this.render();
+    }
     if (d.past) { S[d.pk] = d.past; this._invalidateGear(); this._newSets(); return this.render(); }
     if (d.pgroup != null) { S.pathGroup = d.pgroup; return this.render(); }
-    if (d.pgrade) { const [i, g] = d.pgrade.split(":"); if (S.paths[+i]) S.paths[+i].grade = g; return this.render(); }
+    if (d.pgrade) {
+      const [iStr, g] = d.pgrade.split(":");
+      const i = Number(iStr);
+      if (S.paths[i] && PATH_STEP_COST[g]) {
+        const otherSteps = pathStepsUsed(S.paths) - (PATH_STEP_COST[S.paths[i].grade] || 1);
+        if (otherSteps + PATH_STEP_COST[g] <= PATH_START_STEPS) S.paths[i].grade = g;
+      }
+      return this.render();
+    }
     if (d.pdel != null) { S.paths.splice(Number(d.pdel), 1); return this.render(); }
     if (d.path) {
       const i = S.paths.findIndex(p => p.key === d.path);
-      if (i >= 0) S.paths.splice(i, 1);
-      else S.paths.push({ key: d.path, grade: "next" });
+      if (i >= 0) {
+        S.paths.splice(i, 1);
+      } else {
+        const rem = PATH_START_STEPS - pathStepsUsed(S.paths);
+        if (rem >= 2) S.paths.push({ key: d.path, grade: "next" });
+        else if (rem === 1) S.paths.push({ key: d.path, grade: "novice" });
+        else ui.notifications?.warn(`Лимит стартовых Путей (${PATH_START_STEPS} шага) исчерпан — понизьте ступень или уберите один из Путей.`);
+      }
       return this.render();
     }
     if (d.loyAffil != null) { S.loyAffil = S.loyAffil === d.loyAffil ? "" : d.loyAffil; return this.render(); }

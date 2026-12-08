@@ -48,6 +48,9 @@ export class CharGenCommitMixin {
         paths: walksPaths(S) ? S.paths : null,
         archKey: S.archKey, ynnariPast: S.ynnariPast, harlequinPast: S.harlequinPast,
         navigatorHouse: this.navigatorHouse ? { key: this.navigatorHouse.key, mutationKey: S.navigatorMutation } : null,
+        spliceAdaptations: S.raceKey === "splice"
+          ? { base: { ...(S.spliceBase || {}) }, extras: [...(S.spliceExtras || [])], unnatural: S.spliceUnnatural || "" }
+          : null,
         charRolls: this._rollVals(),
         aptitudes: [...(S.aptitudes || [])],
         aspirations: this._aspirationsAllowed?.()

@@ -275,7 +275,7 @@
 .wh-cwx.wh-cog.wh-holo .cwx-rarity-name { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 10px; font-size: calc(10px + var(--wfz, 0px)); color: var(--ph-dim); letter-spacing: .06em; }
 .wh-cwx.wh-cog.wh-holo .cwx-rarity-name b { font: 700 calc(13px + var(--wfz2, 0px)) var(--fe); letter-spacing: .08em; color: var(--br-hi); }
 .wh-cwx.wh-cog.wh-holo .cwx-bankrow { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
-.wh-cwx.wh-cog.wh-holo .cwx-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.wh-cwx.wh-cog.wh-holo .cwx-seg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .wh-cwx.wh-cog.wh-holo .cwx-seg button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; cursor: pointer;
   border: 1px solid rgba(var(--cr-b8924a), 0.3); border-radius: 2px; background: rgba(var(--cr-080603), 0.65); color: var(--ph-mid); }
 .wh-cwx.wh-cog.wh-holo .cwx-seg .st { display: flex; gap: 1px; height: 10px; }

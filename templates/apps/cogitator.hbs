@@ -109,6 +109,7 @@
     {{#if broadcasting}}<span class="cog-casting"><span class="led"></span>НА ЭКРАНАХ ИГРОКОВ <a data-act="caststop" data-tooltip="Остановить трансляцию">■ СТОП</a></span>{{/if}}
     <span class="cog-sec">ЗАЩИТА: {{secLabel}}</span>
     {{#if lockLeft}}<span class="cog-lock">БЛОКИРОВКА <b>{{lockLeft}}</b> С</span>{{/if}}
+    {{#if hackable}}<button type="button" class="cog-hackbtn" style="margin-top:0;padding:1px 8px;min-height:0;" data-act="hack" data-tooltip="Попытка взлома (Tech-Use)">⚡ Взлом</button>{{/if}}
     {{#if isGM}}<button type="button" class="cog-hackbtn" style="margin-top:0;padding:1px 8px;min-height:0;" data-act="edit" data-tooltip="Режим правки">✎ Правка</button>{{/if}}
   </div>
   {{#if imageUrl}}<div class="cog-image-frame"><img class="cog-image" src="{{imageUrl}}" alt=""/></div>{{/if}}

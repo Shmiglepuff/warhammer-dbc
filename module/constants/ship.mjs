@@ -156,7 +156,7 @@ export function buildCargoTypeOptions(selectedKey) {
 }
 
 // Качество груза (как у снаряжения).
-export const CARGO_QUALITY = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q" };
+export const CARGO_QUALITY = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q", artisan: "Arts.Q" };
 
 // ── Экипаж: пороговые таблицы (эффект активен, когда показатель ≤ порога) ────
 export const CREW_POP_TABLE = [
@@ -203,7 +203,7 @@ export const CARGO_RARITY_MODS = [
 ];
 
 // Качество груза сдвигает его ценность: бедные руды дешевле, санктумный товар дороже.
-export const CARGO_QUALITY_R = { poor: -1, common: 0, good: 1, best: 2 };
+export const CARGO_QUALITY_R = { poor: -1, common: 0, good: 1, best: 2, artisan: 3 };
 
 /**
  * Итоговая редкость партии: база типа + качество + пометки (ксено/астартес) +

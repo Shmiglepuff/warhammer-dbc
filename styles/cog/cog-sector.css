@@ -291,8 +291,8 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 #wh-sector .sx-gm { padding: 8px; border: 1px dashed rgba(var(--cr-d9bd7a), 0.35); background: rgba(var(--cr-d9bd7a), 0.03); }
 #wh-sector .sx-fld { display: flex; flex-direction: column; gap: 3px; margin: 0 0 6px; }
 #wh-sector .sx-fld > span { font: 600 calc(9.5px + var(--wfz, 0px)) var(--f-label); letter-spacing: .12em; text-transform: uppercase; color: var(--bone-dim); }
-#wh-sector .sx-fld :is(input[type="text"], select, textarea) { width: 100%; font-size: calc(12px + var(--wfz, 0px)); color: var(--bone); background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-a8843f), 0.35); }
-#wh-sector .sx-fld :is(input[type="text"], select) { height: 26px; }
+#wh-sector .sx-fld :is(input[type="text"], input[type="number"], select, textarea) { width: 100%; font-size: calc(12px + var(--wfz, 0px)); color: var(--bone); background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(var(--cr-a8843f), 0.35); }
+#wh-sector .sx-fld :is(input[type="text"], input[type="number"], select) { height: 26px; }
 #wh-sector .sx-fld textarea { padding: 5px 7px; resize: vertical; line-height: 1.4; }
 #wh-sector .sx-check { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; font-size: calc(11.5px + var(--wfz, 0px)); cursor: pointer; color: var(--bone); }
 #wh-sector .sx-colors { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -1116,3 +1116,37 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 #wh-sector .sx-ruler-box b { color: var(--c-9fd0d0); font-family: var(--f-data); }
 #wh-sector .sx-ruler-box a { cursor: pointer; color: var(--bone-dim); }
 #wh-sector .sx-ruler-box a:hover { color: #ffffff; }
+
+/* ── Переключатель секторов и изменение размера карты ── */
+#wh-sector .sx-sec-bar { display: flex; align-items: center; gap: 5px; min-width: 0; }
+#wh-sector .sx-sec-pick {
+  max-width: 240px; min-width: 120px; height: 26px; padding: 0 24px 0 8px; cursor: pointer;
+  font: 700 calc(14px + var(--wfz, 0px)) var(--f-engrave); font-variant: small-caps; letter-spacing: .06em;
+  color: var(--brass-hi); border: 1px solid rgba(var(--cr-a8843f), 0.55);
+  background: linear-gradient(180deg, rgba(var(--cr-d9bd7a), 0.1), rgba(0, 0, 0, 0.6)), var(--c-100c07);
+  text-overflow: ellipsis;
+}
+#wh-sector .sx-sec-pick:hover, #wh-sector .sx-sec-pick:focus { border-color: var(--brass-hi); color: #ffffff; outline: none; }
+#wh-sector .sx-sec-pick option { background: #0d0a06; color: #e6d8b4; font-family: var(--f-label); font-variant: normal; }
+#wh-sector .sx-sec-add {
+  width: 26px; height: 26px; flex: none; display: grid; place-items: center; cursor: pointer; text-decoration: none;
+  color: var(--brass-hi); font-size: 12px; border: 1px solid rgba(var(--cr-a8843f), 0.55);
+  background: linear-gradient(180deg, rgba(var(--cr-d9bd7a), 0.1), rgba(0, 0, 0, 0.55)), var(--c-100c07);
+}
+#wh-sector .sx-sec-add:hover { color: #ffffff; border-color: var(--brass-hi); background: rgba(var(--cr-d9bd7a), 0.2); }
+
+#wh-sector .sx-size-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+#wh-sector .sx-size-presets button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; height: auto; min-height: 0; margin: 0; padding: 5px 7px;
+  text-align: left; cursor: pointer; border-radius: 0;
+  border: 1px solid rgba(var(--cr-a8843f), 0.4); background: rgba(0, 0, 0, 0.45); color: var(--bone);
+}
+#wh-sector .sx-size-presets button b { font: 700 calc(11px + var(--wfz, 0px)) var(--f-engrave); color: var(--brass-hi); line-height: 1.2; }
+#wh-sector .sx-size-presets button small { font: calc(9.5px + var(--wfz, 0px)) var(--f-data); color: var(--bone-dim); line-height: 1.2; }
+#wh-sector .sx-size-presets button:hover { border-color: var(--brass-hi); background: rgba(var(--cr-d9bd7a), 0.1); }
+#wh-sector .sx-size-presets button.on { border-color: var(--brass-hi); background: rgba(var(--cr-d9bd7a), 0.22); }
+#wh-sector .sx-size-presets button.on b { color: #ffffff; }
+#wh-sector .sx-size-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.sx-dlg .sx-size-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#wh-sector .sx-size-actions { margin-top: 6px; }
+#wh-sector .sx-other-unplaced { margin-top: 8px; }

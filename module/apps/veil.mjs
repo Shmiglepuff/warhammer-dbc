@@ -28,6 +28,7 @@ import { refreshVeilOverlay } from "./veil-overlay.mjs";
 import { resolveVeilContainer } from "../constants/scene-nexus.mjs";
 import { chatMode, applyChatMode, clamp } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
+import { ITEM_QUALITY, normQuality } from "../constants/quality.mjs";
 import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
 import { WhDialog } from "../helpers/dialog.mjs";
 
@@ -603,7 +604,7 @@ export class VeilMystic extends WhAppBase {
       hasWeapon: !!item,
       weaponName: item?.name || "",
       weaponImg: item?.img || "",
-      weaponLine: wSys ? `${wSys.damage || "—"} · Pen ${wSys.penetration || 0} · ${wSys.quality || "common"}` : "",
+      weaponLine: wSys ? `${wSys.damage || "—"} · Pen ${wSys.penetration || 0} · ${ITEM_QUALITY[normQuality(wSys.quality)]?.abbr || "Comm.Q"}` : "",
       alreadyDaemon: !!wSys?.daemonWeapon?.bound,
       gods: DW_GODS.map(g => ({ key: g.key, label: g.label, color: g.color, selected: g.key === D.god })),
       godMeta,

@@ -78,6 +78,23 @@ Hooks.once("ready", () => initSelectSkin());
 // Звуковой движок когитатора и настройки анимаций
 Hooks.once("init", () => registerCogitatorAudioSettings());
 Hooks.once("ready", () => initCogitatorAudio());
+// Регистрация трансляции когитаторов на init (сам модуль cogitator.mjs грузится лениво).
+Hooks.once("init", () => {
+  if (!game.settings || game.settings.settings?.has?.("warhammer-dbc.cogCastState")) return;
+  game.settings.register("warhammer-dbc", "cogCastState", {
+    scope: "world",
+    config: false,
+    type: Object,
+    default: null,
+    onChange: (val) => {
+      if (!game.user?.isGM && val) {
+        import("../apps/cogitator.mjs")
+          .then(m => m.castShow(val.op, val))
+          .catch(err => console.warn("warhammer-dbc | cogCastState onChange:", err));
+      }
+    }
+  });
+});
 // Колесо действий вместо меню токена (ПКМ по своему персонажу/кораблю).
 Hooks.once("init", () => registerActionWheel());
 Hooks.once("ready", () => initSectorDrawer());
@@ -180,6 +197,8 @@ Hooks.on("renderSceneNavigation", (app, element) => {
   root.classList.remove("expanded");
 });
 
+let _cogTriggerAt = 0;
+
 Hooks.on("getSceneControlButtons", (controls) => {
   try {
     const ICON = "fa-solid fa-circle-nodes";
@@ -222,6 +241,9 @@ Hooks.on("getSceneControlButtons", (controls) => {
       setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
     };
     const triggerCog = () => {
+      const now = Date.now();
+      if (now - _cogTriggerAt < 150) return;
+      _cogTriggerAt = now;
       openCogitatorManager();
       setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
     };

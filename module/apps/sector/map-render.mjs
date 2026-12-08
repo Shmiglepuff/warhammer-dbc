@@ -8,7 +8,8 @@ import { fleetList, planCourse } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
   NS, W, H, EL_ID, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS,
-  D, RT, CB, editing, atlasRaw, plural, findShape
+  D, RT, CB, editing, atlasRaw, plural, findShape,
+  atlasSize, fitViewRect, maxZoomW, mergedProtectorateAtlas
 } from "./state-storage.mjs";
 import { ptsAttr, dist, smoothPath, placeArea, inPoly, rng } from "./geometry.mjs";
 import { getProtEng } from "./protectorate-tab.mjs";
@@ -17,45 +18,73 @@ import { getProtEng } from "./protectorate-tab.mjs";
 const SECTOR_BG = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/sector/bg-sector.webp")
   ?? "/systems/warhammer-dbc/assets/sector/bg-sector.webp";
 
-// Детерминированное звёздное поле дальнего космоса + гравированная астролябия (кэшируются один раз).
-const STARFIELD_SVG = (() => {
+// Детерминированное звёздное поле дальнего космоса + гравированная астролябия (кэш до 8 размеров).
+const _starCache = new Map();
+const _astroCache = new Map();
+
+function putCache(map, key, val) {
+  if (map.size >= 8) map.delete(map.keys().next().value);
+  map.set(key, val);
+  return val;
+}
+
+function starfieldSvg(w, h) {
+  const key = `${w}x${h}`;
+  const hit = _starCache.get(key);
+  if (hit !== undefined) return hit;
   const r = rng(40042), out = [];
   const tints = ["#fff7e2", "#e8eefc", "#f3d5a5", "#c8d9f2", "#e6c3b0"];
-  for (let i = 0; i < 165; i++) {
-    const x = Math.round(-220 + r() * (W + 440));
-    const y = Math.round(-160 + r() * (H + 320));
+  const count = Math.max(120, Math.min(520, Math.round(165 * (w * h) / (W * H))));
+  const mx = Math.round(w * 0.11), my = Math.round(h * 0.13);
+  for (let i = 0; i < count; i++) {
+    const x = Math.round(-mx + r() * (w + mx * 2));
+    const y = Math.round(-my + r() * (h + my * 2));
     const rad = (0.55 + Math.pow(r(), 2.4) * 1.45).toFixed(2);
     const op = (0.14 + r() * 0.44).toFixed(2);
     const fill = tints[Math.floor(r() * tints.length)];
     out.push(`<circle cx="${x}" cy="${y}" r="${rad}" fill="${fill}" opacity="${op}"/>`);
   }
-  return out.join("");
-})();
+  return putCache(_starCache, key, out.join(""));
+}
 
-const ASTROLABE_SVG = (() => {
-  const cx = 990, cy = 590, parts = [];
+function astrolabeSvg(w, h) {
+  const key = `${w}x${h}`;
+  const hit = _astroCache.get(key);
+  if (hit !== undefined) return hit;
+  const cx = Math.round(w * 0.495), cy = Math.round(h * 0.492), parts = [];
+  const rMax = 0.48 * Math.max(w, h);
+  const rMin = rMax * 0.25;
   // Концентрические дальномерные дуги имперской астролябии
-  for (const [rad, cls] of [[240, "ring"], [470, "ring dash"], [710, "ring"], [960, "ring dash"]]) {
-    parts.push(`<circle class="${cls}" cx="${cx}" cy="${cy}" r="${rad}"/>`);
+  for (const [rad, cls] of [
+    [rMin, "ring"], [rMax * 0.49, "ring dash"], [rMax * 0.74, "ring"], [rMax, "ring dash"]
+  ]) {
+    parts.push(`<circle class="${cls}" cx="${cx}" cy="${cy}" r="${rad.toFixed(1)}"/>`);
   }
   // Тонкие лучи пеленгации (каждые 30° от центра проекции)
+  const rOuter = rMax * 1.02;
   for (let a = 0; a < 360; a += 30) {
     const rad = a * Math.PI / 180;
-    const x1 = (cx + Math.cos(rad) * 240).toFixed(1), y1 = (cy + Math.sin(rad) * 240).toFixed(1);
-    const x2 = (cx + Math.cos(rad) * 980).toFixed(1), y2 = (cy + Math.sin(rad) * 980).toFixed(1);
+    const x1 = (cx + Math.cos(rad) * rMin).toFixed(1), y1 = (cy + Math.sin(rad) * rMin).toFixed(1);
+    const x2 = (cx + Math.cos(rad) * rOuter).toFixed(1), y2 = (cy + Math.sin(rad) * rOuter).toFixed(1);
     parts.push(`<line class="ray" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`);
   }
   // Гравированные перекрестия на узлах координатной сетки
-  for (let x = 200; x < W; x += 200) {
-    for (let y = 200; y < H; y += 200) {
+  for (let x = 200; x < w; x += 200) {
+    for (let y = 200; y < h; y += 200) {
       parts.push(`<path class="tick" d="M${x - 7} ${y}H${x + 7}M${x} ${y - 7}V${y + 7}"/>`);
     }
   }
   // Угловые визирные скобы картографической рамки
-  const br = 26;
-  parts.push(`<path class="corner" d="M0 ${br}V0H${br}M${W - br} 0H${W}V${br}M${W} ${H - br}V${H}H${W - br}M${br} ${H}H0V${H - br}"/>`);
-  return parts.join("");
-})();
+  const br = Math.round(Math.max(26, Math.min(48, Math.min(w, h) * 0.022)));
+  parts.push(`<path class="corner" d="M0 ${br}V0H${br}M${w - br} 0H${w}V${br}M${w} ${h - br}V${h}H${w - br}M${br} ${h}H0V${h - br}"/>`);
+  return putCache(_astroCache, key, parts.join(""));
+}
+
+function colLabel(i) {
+  let n = i, s = "";
+  do { s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } while (n >= 0);
+  return s;
+}
 
 // Класс звезды → множитель размера и «яркая ли» (лучи-дифракция).
 const STAR_SCALE = {
@@ -75,7 +104,7 @@ export function svgScale(svg, v = D.view) {
 
 export function svgPoint(svg, ev) {
   const ctm = svg?.getScreenCTM?.();
-  if (!ctm) return [W / 2, H / 2];
+  if (!ctm) { const { w, h } = atlasSize(atlasRaw()); return [w / 2, h / 2]; }
   const pt = svg.createSVGPoint();
   pt.x = ev.clientX; pt.y = ev.clientY;
   const p = pt.matrixTransform(ctm.inverse());
@@ -83,10 +112,12 @@ export function svgPoint(svg, ev) {
 }
 
 export function setView(v, rerender = true) {
-  const w = Math.max(220, Math.min(3400, v.w)), h = w * (H / W);
+  const rawA = atlasRaw();
+  const { w: cw, h: ch } = atlasSize(rawA);
+  const w = Math.max(220, Math.min(maxZoomW(rawA), v.w)), h = w * (ch / cw);
   const padX = Math.max(240, w * 0.3), padY = Math.max(180, h * 0.3);
-  const x = Math.max(-padX, Math.min(W + padX - w, v.x));
-  const y = Math.max(-padY, Math.min(H + padY - h, v.y));
+  const x = Math.max(-padX, Math.min(cw + padX - w, v.x));
+  const y = Math.max(-padY, Math.min(ch + padY - h, v.y));
   D.view = { x, y, w, h };
   const svg = document.querySelector(`#${EL_ID} .sx-map`);
   svg?.setAttribute("viewBox", `${D.view.x} ${D.view.y} ${D.view.w} ${D.view.h}`);
@@ -94,8 +125,9 @@ export function setView(v, rerender = true) {
 }
 
 export function centerOn(p, w) {
-  const ww = w ?? Math.min(D.view.w, 800);
-  setView({ x: p[0] - ww / 2, y: p[1] - ww * (H / W) / 2, w: ww });
+  const { w: cw, h: ch } = atlasSize(atlasRaw());
+  const ww = w ?? Math.min(D.view.w, Math.max(800, cw * 0.4));
+  setView({ x: p[0] - ww / 2, y: p[1] - ww * (ch / cw) / 2, w: ww });
 }
 
 export function animateView(to, ms = 320) {
@@ -122,13 +154,15 @@ export function scheduleMap() {
 
 let _enterSeq = 0;
 export async function enterSystem(id, { animate = true } = {}) {
-  const a = game.actors.get(id), p = atlasRaw()?.pos?.[id];
+  const rawA = atlasRaw();
+  const a = game.actors.get(id), p = rawA?.pos?.[id];
   if (!a || (!game.user.isGM && !a.testUserPermission(game.user, "OBSERVER"))) return;
+  const { w: cw, h: ch } = atlasSize(rawA);
   const seq = ++_enterSeq;
   if (D.layer !== "system") D.prevView = { ...D.view };
   if (animate && p && D.layer !== "system") {
     const w = 240;
-    await animateView({ x: p[0] - w / 2, y: p[1] - w * (H / W) / 2, w });
+    await animateView({ x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w });
     if (seq !== _enterSeq || !D.open || D.tab !== "map" || D.edit) return;
   }
   if (D.sysId !== id) { D.itab.system = "main"; D.itab.body = "main"; }
@@ -140,14 +174,16 @@ export async function enterSystem(id, { animate = true } = {}) {
 export function exitSystem() {
   if (D.layer !== "system") return;
   ++_enterSeq;
-  const p = atlasRaw()?.pos?.[D.sysId];
+  const rawA = atlasRaw();
+  const { w: cw, h: ch } = atlasSize(rawA);
+  const p = rawA?.pos?.[D.sysId];
   D.layer = "sector"; D.body = null; RT.svSig = "";
-  if (p) { const w = 240; D.view = { x: p[0] - w / 2, y: p[1] - w * (H / W) / 2, w, h: w * (H / W) }; }
+  if (p) { const w = 240; D.view = { x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w, h: w * (ch / cw) }; }
   CB.refresh();
-  let back = D.prevView || { x: -40, y: -40, w: W + 80 };
+  let back = D.prevView || fitViewRect(rawA);
   if (back.w < 760) {
-    const cx = back.x + back.w / 2, cy = back.y + back.w * (H / W) / 2;
-    back = { x: cx - 380, y: cy - 380 * (H / W), w: 760 };
+    const cx = back.x + back.w / 2, cy = back.y + back.w * (ch / cw) / 2;
+    back = { x: cx - 380, y: cy - 380 * (ch / cw), w: 760 };
   }
   animateView(back, 360).then(() => scheduleMap());
 }
@@ -179,15 +215,24 @@ export function renderRulerBanner(ctx) {
 }
 
 export function renderHead(ctx) {
-  const { systems, A, sectorName } = ctx;
+  const { systems, A, sectorName, atlases = [], activeAtlasId = "" } = ctx;
   const prot = systems.filter(s => s.prot).length;
   const hab = systems.reduce((n, s) => n + (s.habitable || 0), 0);
   const hidden = game.user.isGM ? systems.filter(s => !s.discovered).length : 0;
   const crest = game.settings.get(NS, "dynastyCrest") || "";
+  const showPicker = atlases.length > 1 || (game.user.isGM && atlases.length >= 1);
+  const titleSlot = showPicker
+    ? `<div class="sx-sec-bar">
+        <select class="sx-sec-pick" data-act="atlas-switch" data-tooltip="Переключить сектор">
+          ${atlases.map(e => `<option value="${esc(e.id)}" ${e.id === activeAtlasId ? "selected" : ""}>${esc(e.name)}${e.gmOnly ? " [ГМ]" : ""}</option>`).join("")}
+        </select>
+        ${game.user.isGM ? `<a class="sx-sec-add" data-act="atlas-new" data-tooltip="Создать новый сектор"><i class="fa-solid fa-plus"></i></a>` : ""}
+      </div>`
+    : `<b>${esc(sectorName)}</b>`;
   return `
     <div class="sx-title">
       ${crest ? `<img class="sx-crest" src="${esc(crest)}" alt=""/>` : `<span class="sx-crest-ph"><i class="fa-solid fa-book-atlas"></i></span>`}
-      <div class="sx-title-t"><small>Картограф сектора</small><b>${esc(sectorName)}</b></div>
+      <div class="sx-title-t"><small>Картограф сектора</small>${titleSlot}</div>
     </div>
     <div class="sx-stats">
       <span data-tooltip="Звёздных систем"><b>${systems.length}</b><small>${plural(systems.length, "система", "системы", "систем")}</small></span>
@@ -305,12 +350,16 @@ export function renderMap(el, ctx) {
   const vis = s => isGM || !s.gmOnly;
   const fs = 11.8 * k;                               // кегль подписей систем (~11.8 px на экране)
 
+  const { w: cw, h: ch } = atlasSize(A);
+  const bgPad = Math.max(3000, Math.round(Math.max(cw, ch) * 1.5));
+  const imgPadX = Math.round(cw * 0.21), imgPadY = Math.round(ch * 0.216);
+
   // Градиенты звёзд по классам: мягкий ореол и раскалённое ядро.
   const starDefs = Object.entries(STAR_COLOR).map(([cls, c]) => `
     <radialGradient id="sxH-${cls}"><stop offset="0" stop-color="#fff8e8" stop-opacity=".72"/><stop offset=".24" stop-color="${c}" stop-opacity=".46"/><stop offset=".58" stop-color="${c}" stop-opacity=".14"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
     <radialGradient id="sxC-${cls}"><stop offset="0" stop-color="#fffef6"/><stop offset=".42" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".92"/></radialGradient>`).join("");
   const defs = `<defs>
-    <clipPath id="sxFrameClip"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath>
+    <clipPath id="sxFrameClip"><rect x="0" y="0" width="${cw}" height="${ch}"/></clipPath>
     <filter id="sxWarp" x="-35%" y="-35%" width="170%" height="170%"><feTurbulence type="fractalNoise" baseFrequency=".0085" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="52"/><feGaussianBlur stdDeviation="20"/></filter>
     <filter id="sxWarpCore" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="2" seed="19"/><feDisplacementMap in="SourceGraphic" scale="28"/><feGaussianBlur stdDeviation="12"/></filter>
     <filter id="sxCloud" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".007" numOctaves="3" seed="11"/><feDisplacementMap in="SourceGraphic" scale="42"/><feGaussianBlur stdDeviation="20"/></filter>
@@ -321,21 +370,30 @@ export function renderMap(el, ctx) {
     ${starDefs}
   </defs>`;
   let grid = "";
-  for (let x = 0; x <= W; x += 200) grid += `<line x1="${x}" y1="0" x2="${x}" y2="${H}"/>`;
-  for (let y = 0; y <= H; y += 200) grid += `<line x1="0" y1="${y}" x2="${W}" y2="${y}"/>`;
-  const cols = "ABCDEFGHIJ", gl = [];
-  for (let i = 0; i < 10; i++) gl.push(`<text x="${i * 200 + 100}" y="-14">${cols[i]}</text><text x="${i * 200 + 100}" y="${H + 26}">${cols[i]}</text>`);
-  for (let j = 0; j < 6; j++) gl.push(`<text x="-20" y="${j * 200 + 106}">${j + 1}</text><text x="${W + 20}" y="${j * 200 + 106}">${j + 1}</text>`);
+  for (let x = 0; x <= cw; x += 200) grid += `<line x1="${x}" y1="0" x2="${x}" y2="${ch}"/>`;
+  for (let y = 0; y <= ch; y += 200) grid += `<line x1="0" y1="${y}" x2="${cw}" y2="${y}"/>`;
+  const nCols = Math.ceil(cw / 200), nRows = Math.ceil(ch / 200), gl = [];
+  const topY = (-8 * k).toFixed(1), botY = (ch + 15 * k).toFixed(1);
+  const leftX = (-13 * k).toFixed(1), rightX = (cw + 13 * k).toFixed(1);
+  for (let i = 0; i < nCols; i++) {
+    const cx = (i * 200 + Math.min(100, (cw - i * 200) / 2)).toFixed(1);
+    const lbl = colLabel(i);
+    gl.push(`<text x="${cx}" y="${topY}">${lbl}</text><text x="${cx}" y="${botY}">${lbl}</text>`);
+  }
+  for (let j = 0; j < nRows; j++) {
+    const cy = (j * 200 + Math.min(100, (ch - j * 200) / 2) + 3.5 * k).toFixed(1);
+    gl.push(`<text x="${leftX}" y="${cy}">${j + 1}</text><text x="${rightX}" y="${cy}">${j + 1}</text>`);
+  }
   const visSectors = A.sectors.filter(vis);
   const outsideHoles = visSectors.map(sc => smoothPath(sc.poly)).join(" ");
-  const bg = `<rect class="sx-bg" x="-3000" y="-3000" width="${W + 6000}" height="${H + 6000}"/>
-    <image class="sx-bgimg" href="${SECTOR_BG}" x="-420" y="-260" width="${W + 840}" height="${H + 520}" preserveAspectRatio="xMidYMid slice"/>
-    <g class="sx-starfield">${STARFIELD_SVG}</g>
+  const bg = `<rect class="sx-bg" x="${-bgPad}" y="${-bgPad}" width="${cw + bgPad * 2}" height="${ch + bgPad * 2}"/>
+    <image class="sx-bgimg" href="${SECTOR_BG}" x="${-imgPadX}" y="${-imgPadY}" width="${cw + imgPadX * 2}" height="${ch + imgPadY * 2}" preserveAspectRatio="xMidYMid slice"/>
+    <g class="sx-starfield">${starfieldSvg(cw, ch)}</g>
     <g class="sx-grid">${grid}</g>
-    <g class="sx-astrolabe" clip-path="url(#sxFrameClip)">${ASTROLABE_SVG}</g>
-    <rect class="sx-frame" x="0" y="0" width="${W}" height="${H}"/>
+    <g class="sx-astrolabe" clip-path="url(#sxFrameClip)">${astrolabeSvg(cw, ch)}</g>
+    <rect class="sx-frame" x="0" y="0" width="${cw}" height="${ch}"/>
     <g class="sx-gridlbl" style="font-size:${10.5 * k}px">${gl.join("")}</g>
-    ${visSectors.length ? `<path class="sx-outside" fill-rule="evenodd" d="M-3000 -3000H${W + 3000}V${H + 3000}H-3000Z ${outsideHoles}"/>` : ""}`;
+    ${visSectors.length ? `<path class="sx-outside" fill-rule="evenodd" d="M${-bgPad} ${-bgPad}H${cw + bgPad}V${ch + bgPad}H${-bgPad}Z ${outsideHoles}"/>` : ""}`;
 
   // Космические феномены: мягкие дымчатые облака/разломы без «наклеечной» рамки;
   // чёткий тактический кордон оставлен только для искусственной запретной зоны (hazard).
@@ -368,7 +426,7 @@ export function renderMap(el, ctx) {
       <path class="outer" d="${d}"/><path class="ticks" d="${d}"/><path class="inner" d="${d}"/><path class="hairline" d="${d}"/></g>`;
   }).join("");
   const protEng = getProtEng();
-  const protSnap = protEng && (D.overlay === "protectorate" || D.overlay === "threats") ? protEng.getLiveProtectorate(A) : null;
+  const protSnap = protEng && (D.overlay === "protectorate" || D.overlay === "threats") ? protEng.getLiveProtectorate(mergedProtectorateAtlas()) : null;
   const corridors = protSnap?.supply?.corridorRouteIds || null;
   const supBySys  = protSnap?.supply?.bySystem || null;
   const crisisSys = new Set((protSnap?.state?.crises || []).map(c => c.sysId).filter(Boolean));
@@ -545,9 +603,9 @@ export function renderMap(el, ctx) {
       if (showNm) {
         const pBox = [pillRect[0] - pad, pillRect[1] - pad, pillRect[2] + pad, pillRect[3] + pad];
         score += boxAreaHit(pBox);
-        if (pillRect[0] < 24 || pillRect[2] > W - 24 || pillRect[1] < 24 || pillRect[3] > H - 24) score += 1e6;
+        if (pillRect[0] < 24 || pillRect[2] > cw - 24 || pillRect[1] < 24 || pillRect[3] > ch - 24) score += 1e6;
       }
-      if (sx < 28 || sx > W - 28 || sy < 28 || sy > H - 28) score += 1e6;
+      if (sx < 28 || sx > cw - 28 || sy < 28 || sy > ch - 28) score += 1e6;
       if (score < bestScore) { bestScore = score; best = { sx, sy, dir, discBox, pillRect }; if (score < 12) break; }
     }
 

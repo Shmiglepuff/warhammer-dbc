@@ -17,8 +17,12 @@ import { divinationByRoll } from "../../constants/divinations.mjs";
 import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
+  SPLICE_ADAPTATIONS, SPLICE_ADAPTATION_BY_KEY, SPLICE_BASE_GROUPS,
+  SPLICE_UNNATURAL_STATS, sanitizeSpliceState, computeSpliceSummary, spliceResolvedTraits
+} from "../../constants/splice-adaptations.mjs";
+import {
   CH, APT_MAX, STEPS, RACE_ART, ARCH_ART, NL_ART, ALIGN_ART, ALIGNS,
-  isAeldari, archetypesFor, walksPaths
+  isAeldari, archetypesFor, walksPaths, PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed
 } from "./constants.mjs";
 import { sysPath } from "./visuals.mjs";
 
@@ -45,6 +49,9 @@ export class CharGenStateDraftMixin {
       subKey: sys.subrace || "", ynnariPast: sys.ynnariPast || "", harlequinPast: sys.harlequinPast || "",
       navigatorHouse: Object.values(NAVIGATOR_HOUSES).find(h => h.name === sys.navigatorHouse || h.title === sys.navigatorHouse)?.key || "",
       navigatorMutation: "",
+      spliceBase: { sensory: "", defensive: "", offensive: "" },
+      spliceExtras: [],
+      spliceUnnatural: "",
       align: initAlign,
       archKey: "", archGroup: null,
       virtue: sys.virtue || "",
@@ -68,7 +75,7 @@ export class CharGenStateDraftMixin {
       tarot: null,
       name: this.actor.name, img: this.actor.img,
       paths: (Array.isArray(sys.paths) ? sys.paths : Object.values(sys.paths || {}))
-        .filter(r => AZURIANE_PATHS[r?.key]).map(r => ({ key: r.key, grade: r.grade === "novice" ? "novice" : "next" })),
+        .filter(r => AZURIANE_PATHS[r?.key]).map(r => ({ key: r.key, grade: PATH_STEP_COST[r.grade] ? r.grade : "next" })),
       pathGroup: ""
     };
     const arch = Object.entries(ARCHETYPES).find(([, a]) => a.name === sys.archetype);
@@ -149,7 +156,11 @@ export class CharGenStateDraftMixin {
         if (!Array.isArray(S.techPicks)) S.techPicks = [];
         if (!Array.isArray(S.prayers)) S.prayers = [];
         if (!Array.isArray(S.loyPick)) S.loyPick = [];
-        S.paths = (Array.isArray(S.paths) ? S.paths : []).filter(p => p && AZURIANE_PATHS[p.key]).map(p => ({ key: p.key, grade: p.grade === "novice" ? "novice" : "next" }));
+        S.paths = (Array.isArray(S.paths) ? S.paths : []).filter(p => p && AZURIANE_PATHS[p.key]).map(p => ({ key: p.key, grade: PATH_STEP_COST[p.grade] ? p.grade : "next" }));
+        const cleanSplice = sanitizeSpliceState(S.spliceBase, S.spliceExtras, S.spliceUnnatural);
+        S.spliceBase = cleanSplice.base;
+        S.spliceExtras = cleanSplice.extras;
+        S.spliceUnnatural = cleanSplice.unnatural;
         if (typeof S.techSearch !== "string") S.techSearch = "";
         S.aspirAutoApply = S.aspirAutoApply !== false;
         this._syncAspirationTables?.();
@@ -179,16 +190,30 @@ export class CharGenStateDraftMixin {
     const group = RACE_GROUPS.find(g => g.races.includes(S.raceKey)) || RACE_GROUPS[0];
     S.raceKey = rnd(group.races.filter(k => RACES[k])); S.subKey = ""; S.ynnariPast = ""; S.harlequinPast = "";
     S.navigatorHouse = ""; S.navigatorMutation = "";
+    S.spliceBase = { sensory: "", defensive: "", offensive: "" }; S.spliceExtras = []; S.spliceUnnatural = "";
     S.loyOrigin = ""; S.loyPick = []; S.loyAffil = ""; S.virtue = "";
     S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = ""; S.faithDetail = null;
     S.legion = ""; S.chapter = ""; S.cultLegion = ""; S.cultChapter = ""; S.nlOrigin = "";
     S.paths = [];
+    if (S.raceKey === "splice") {
+      for (const grp of SPLICE_BASE_GROUPS) {
+        const pool = SPLICE_ADAPTATIONS.filter(a => a.group === grp);
+        if (pool.length) S.spliceBase[grp] = rnd(pool).key;
+      }
+      S.spliceUnnatural = rnd(SPLICE_UNNATURAL_STATS);
+    }
     if (S.raceKey === "ynnari") S.ynnariPast = "azuriane";
     if (S.raceKey === "harlequin") S.harlequinPast = "azuriane";
     if (S.raceKey === "astartes") { S.legion = rnd(LEGIONS).id; S.chapter = ""; S.cultLegion = ""; S.cultChapter = ""; }
     if (walksPaths(S)) {
       const pKeys = Object.keys(AZURIANE_PATHS);
-      if (pKeys.length) S.paths = [{ key: rnd(pKeys), grade: "next" }];
+      if (pKeys.length >= 2) {
+        const p1 = rnd(pKeys);
+        const p2 = rnd(pKeys.filter(k => k !== p1));
+        S.paths = [{ key: p1, grade: "next" }, { key: p2, grade: "next" }];
+      } else if (pKeys.length) {
+        S.paths = [{ key: pKeys[0], grade: "next" }];
+      }
     }
     // Мировоззрение — только такое, при котором у расы есть архетипы (Кустодий-хаосит без архетипа не нужен).
     if (!this._noAlign()) {
@@ -348,6 +373,17 @@ export class CharGenStateDraftMixin {
       if (S.subKey === "navigator" && !this.navigatorHouse) return "Выберите Дом Навигатора";
       if (this.navigatorHouse?.mutationChoices && !this.navigatorHouse.mutationChoices.includes(S.navigatorMutation))
         return "Выберите стартовую мутацию Дома";
+      if (S.raceKey === "splice") {
+        const missing = [];
+        if (!S.spliceUnnatural || !SPLICE_UNNATURAL_STATS.includes(S.spliceUnnatural)) missing.push("Unnatural S/T/Ag/Per (2)");
+        if (!S.spliceBase?.sensory || SPLICE_ADAPTATION_BY_KEY[S.spliceBase.sensory]?.group !== "sensory") missing.push("Сенсорную адаптацию");
+        if (!S.spliceBase?.defensive || SPLICE_ADAPTATION_BY_KEY[S.spliceBase.defensive]?.group !== "defensive") missing.push("Защитную адаптацию");
+        if (!S.spliceBase?.offensive || SPLICE_ADAPTATION_BY_KEY[S.spliceBase.offensive]?.group !== "offensive") missing.push("Атакующую адаптацию");
+        if (missing.length) return `Сплайс: выберите ${missing.join(", ")}`;
+      }
+    }
+    if (key === "align" && walksPaths(S) && pathStepsUsed(S.paths) > PATH_START_STEPS) {
+      return `Превышен стартовый бюджет Путей (${pathStepsUsed(S.paths)}/${PATH_START_STEPS} шагов)`;
     }
     // Добродетель необязательна: продвижения по умолчанию покупаются по Склонностям (Книга Трона, гл. I).
     if (key === "align" && this._loyalOriginAllowed() && S.raceKey !== "astartes" && originByKey(S.loyOrigin)?.pickTwo
@@ -384,7 +420,11 @@ export class CharGenStateDraftMixin {
 
   _summary(step) {
     const S = this.S, r = this.race, key = STEPS[step]?.key;
-    if (key === "origin") return [r?.label, S.subKey && (SUBRACES[S.subKey] || S.subKey), this.navigatorHouse?.name, (S.ynnariPast || S.harlequinPast) && RACES[S.ynnariPast || S.harlequinPast]?.label].filter(Boolean).join(" · ");
+    if (key === "origin") {
+      const spliceSum = S.raceKey === "splice" ? computeSpliceSummary(S.spliceBase, S.spliceExtras) : null;
+      const spliceNote = spliceSum ? `Адаптаций: ${spliceSum.baseKeys.length + spliceSum.extraCount} · FL ${spliceSum.fastLearnerRating}%` : "";
+      return [r?.label, S.subKey && (SUBRACES[S.subKey] || S.subKey), this.navigatorHouse?.name, spliceNote, (S.ynnariPast || S.harlequinPast) && RACES[S.ynnariPast || S.harlequinPast]?.label].filter(Boolean).join(" · ");
+    }
     if (key === "align") return walksPaths(S) ? (S.paths.map(p => AZURIANE_PATHS[p.key]?.label.replace(/^Путь\s+/, "")).join(", ") || "Пути не выбраны")
       : this._noAlign() ? "Вне Империума" : [ALIGNS.find(a => a.key === S.align)?.name, this._needsVirtue() && loyalVirtueByKey(S.virtue)?.label].filter(Boolean).join(" · ");
     if (key === "arch") return this.arch?.name || (this._archList().length ? "" : "Без архетипа");
@@ -467,7 +507,10 @@ export class CharGenStateDraftMixin {
   _telemetryPanel() {
     const S = this.S, { race, arch, sub, past } = this.resolved;
     const base = this._base(), tot = this._totals(), assigned = this._assignedCount();
-    const traitsCount = (race?.traits?.length || 0) + (past?.traits?.length || 0) + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0);
+    const raceTraitsCount = S.raceKey === "splice"
+      ? spliceResolvedTraits(race?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural }).length
+      : (race?.traits?.length || 0);
+    const traitsCount = raceTraitsCount + (past?.traits?.length || 0) + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0);
     const skillCount = this._trainingPlan
       ? this._trainingPlan.skillPlan.fixed.length + this._trainingPlan.skillPlan.choices.length
       : [race?.skills, past?.skills, sub?.skills, arch?.skills].filter(Boolean).join(",").split(",").filter(x => x.trim()).length;

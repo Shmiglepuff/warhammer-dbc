@@ -11,7 +11,11 @@ import { bodyDossierHTML, bodiesListHTML, keyWorlds, bodyIcon, canComplete } fro
 import { fleetList, shipNavigator, navSkill } from "../sector-fleet.mjs";
 import { ixFrame, ixSec, ixKpis, ixRow, ixNote, ixBadge } from "../sector-ix.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { STAR_COLOR, FACTION, PALETTE, ZONE_KINDS, ROUTE_KINDS, D, editing, plural } from "./state-storage.mjs";
+import {
+  STAR_COLOR, FACTION, PALETTE, ZONE_KINDS, ROUTE_KINDS,
+  CANVAS_PRESETS, MIN_W, MAX_W, MIN_H, MAX_H,
+  D, editing, plural, atlasSize, distScale, rawEnvelope, activeAtlasId, findAtlasIdForShip
+} from "./state-storage.mjs";
 import { inPoly, dist } from "./geometry.mjs";
 import { travelEstimate, regionList } from "./systems-ctx.mjs";
 import { worldJournals } from "./journal-import.mjs";
@@ -46,7 +50,7 @@ function routeRows(id, ctx) {
   return A.routes.filter(r => (r.a === id || r.b === id) && (game.user.isGM || !r.gmOnly)).map(r => {
     const other = nodes[r.a === id ? r.b : r.a];
     if (!other) return "";
-    const kd = ROUTE_KINDS[r.kind] || ROUTE_KINDS.stable, est = travelEstimate(r, nodes);
+    const kd = ROUTE_KINDS[r.kind] || ROUTE_KINDS.stable, est = travelEstimate(r, nodes, A);
     return ixRow({
       icon: `<i class="fa-solid fa-route" style="color:${kd.color}"></i>`,
       name: other.name,
@@ -137,12 +141,40 @@ function inspOverview(ctx) {
     })).join("")
     : ixNote(isGM ? "Кораблей на карте нет. Откройте систему → вкладка «Пути» → «Поставить сюда»." : "Ваших кораблей на карте нет.");
   const unplaced = isGM ? systems.filter(s => !s.pos) : [];
-  const nEmpty = isGM ? game.actors.filter(a => a.type === "starSystem" && canComplete(a)).length : 0;
+  const otherUnplaced = isGM ? (ctx.otherSectorUnplaced || []) : [];
+  const nEmpty = isGM ? systems.filter(s => canComplete(s.actor)).length : 0;
   const js = ed ? worldJournals() : [];
+  const { w: mapW, h: mapH } = atlasSize(A);
+  const atlases = ctx.atlases || [];
+  const activeMeta = ctx.activeMeta || { primary: true, gmOnly: false };
   const tabEdit = ed ? `
     ${ixSec("Сектор", `<label class="sx-fld"><span>Название сектора</span><input type="text" data-sector-f="name" value="${esc(sec?.name || sectorName)}"/></label>
       <label class="sx-fld"><span>Подзаголовок картуша</span><input type="text" data-sector-f="subtitle" value="${esc(sec?.subtitle || "")}" placeholder="Империум Нигилус · Сегментум Обскурус"/></label>
-      <label class="sx-fld"><span>Описание (видят игроки)</span><textarea data-sector-f="desc" rows="3">${esc(sec?.desc || "")}</textarea></label>`)}
+      <label class="sx-fld"><span>Описание (видят игроки)</span><textarea data-sector-f="desc" rows="3">${esc(sec?.desc || "")}</textarea></label>
+      <label class="sx-check"><input type="checkbox" data-sector-f="gmOnly" ${activeMeta.gmOnly ? "checked" : ""}/><span>Скрыть сектор от игроков</span></label>
+      <div class="sx-btns">
+        <button type="button" data-act="atlas-new"><i class="fa-solid fa-plus"></i>Новый сектор</button>
+        ${!activeMeta.primary ? `<button type="button" data-act="atlas-primary" data-tooltip="Сделать этот сектор основным в мире"><i class="fa-solid fa-star"></i>Сделать основным</button>` : ""}
+        ${atlases.length > 1 ? `<button type="button" data-act="atlas-delete" class="bad" data-tooltip="Удалить карту сектора (акторы систем останутся в мире)"><i class="fa-solid fa-trash"></i>Удалить сектор</button>` : ""}
+      </div>`)}
+    ${ixSec("Размер карты", `
+      <div class="sx-size-presets">
+        ${CANVAS_PRESETS.map(p => `<button type="button" class="${p.w === mapW && p.h === mapH ? "on" : ""}" data-act="atlas-resize-preset" data-w="${p.w}" data-h="${p.h}" data-tooltip="${esc(p.label)}: ${p.w} × ${p.h} (${esc(p.hint)})"><b>${esc(p.label)}</b><small>${p.w}×${p.h} · ${esc(p.hint)}</small></button>`).join("")}
+      </div>
+      <div class="sx-size-row">
+        <label class="sx-fld"><span>Ширина</span><input type="number" data-f="mapW" min="${MIN_W}" max="${MAX_W}" step="100" value="${mapW}"/></label>
+        <label class="sx-fld"><span>Высота</span><input type="number" data-f="mapH" min="${MIN_H}" max="${MAX_H}" step="100" value="${mapH}"/></label>
+      </div>
+      <label class="sx-fld"><span>При изменении размера</span>
+        <select data-f="resizeMode">
+          <option value="center" selected>Центрировать содержимое (поля вокруг)</option>
+          <option value="scale">Пропорционально растянуть / сжать всё</option>
+          <option value="topleft">Оставить в левом верхнем углу</option>
+        </select>
+      </label>
+      <div class="sx-btns sx-size-actions">
+        <button type="button" data-act="atlas-resize"><i class="fa-solid fa-up-right-and-down-left-from-center"></i>Применить размер</button>
+      </div>`, `${mapW} × ${mapH}`)}
     ${ixSec("Расстановка", `${ixNote("Раздвинуть слишком тесные системы внутри их субсекторов (маршруты и подписи сохраняются).")}
       <div class="sx-btns"><button type="button" data-act="relax"><i class="fa-solid fa-up-right-and-down-left-from-center"></i>Разредить звёзды</button>
       <button type="button" data-act="auto-place"><i class="fa-solid fa-wand-magic-sparkles"></i>Расставить «не на карте»</button></div>`)}
@@ -151,7 +183,9 @@ function inspOverview(ctx) {
         <button type="button" data-act="preset-silence-reach" data-tooltip="Развернуть готовый проработанный сектор «Предел Безмолвия» (М42, Восточный край Империума Нигилус, 4 субсектора, 19 систем)"><i class="fa-solid fa-moon"></i>Сектор «Предел Безмолвия»</button>
         <button type="button" data-act="clear-map" class="bad"><i class="fa-solid fa-broom"></i>Очистить карту…</button>
       </div>`)}
-    ${ixSec("Не на карте", unplaced.length ? unplaced.map(s => `<a class="ix-row ${D.placing === s.id ? "on" : ""}" data-place="${s.id}" data-tooltip="Нажмите и кликните по карте">${starIco(s.starClass)}<span class="nm">${esc(s.name)}</span><em>${esc(s.region || "—")}</em></a>`).join("") : ixNote("Все системы на карте."), String(unplaced.length))}
+    ${ixSec("Не на карте", `${unplaced.length ? unplaced.map(s => `<a class="ix-row ${D.placing === s.id ? "on" : ""}" data-place="${s.id}" data-tooltip="Нажмите и кликните по карте">${starIco(s.starClass)}<span class="nm">${esc(s.name)}</span><em>${esc(s.region || "—")}</em></a>`).join("") : ixNote("Все системы сектора на карте.")}
+      ${otherUnplaced.length ? `<details class="ix-grp sx-other-unplaced"><summary>Другие секторы (не на карте)<em>${otherUnplaced.length}</em></summary>
+        ${otherUnplaced.map(s => `<a class="ix-row ${D.placing === s.id ? "on" : ""}" data-place="${s.id}" data-tooltip="Нажмите и кликните по карте (${esc(s.sector)})">${starIco(s.starClass)}<span class="nm">${esc(s.name)}</span><em>${esc(s.sector || s.region || "—")}</em></a>`).join("")}</details>` : ""}`, String(unplaced.length))}
     ${nEmpty ? ixSec("Пустые системы", `${ixNote("Звезда и главный мир без окружения: генератор листа достроит планеты, луны, пояса, станции и сигналы; главный мир получит физику, десятину, ресурсы, оборону и улучшения.")}
       <div class="sx-btns"><button type="button" data-act="complete-all"><i class="fa-solid fa-wand-magic-sparkles"></i>Достроить все (${nEmpty})</button></div>`, String(nEmpty)) : ""}
     ${js.length ? ixSec("Импорт из журнала", `${ixNote("Миры журнала («N. Имя · Тип: · Население: · Пояснение:») станут системами; страницы — субсекторами; пояснения — в заметки Мастера.")}
@@ -252,7 +286,14 @@ function shipPlaceHTML(A) {
   const opts = game.actors.filter(a => a.type === "ship").sort((x, y) => x.name.localeCompare(y.name, "ru"));
   if (!opts.length) return ixNote("В мире нет акторов-кораблей.");
   const on = A.ships || {};
-  return `<div class="sx-shipplace"><select data-ship-pick>${opts.map(a => `<option value="${a.id}">${esc(a.name)}${on[a.id] ? " · на карте" : ""}</option>`).join("")}</select><button type="button" data-act="ship-place"><i class="fa-solid fa-anchor"></i>Сюда</button></div>`;
+  const raw = rawEnvelope(), curId = activeAtlasId();
+  const tagOf = id => {
+    if (on[id]) return " · на карте";
+    const otherId = findAtlasIdForShip(raw, id);
+    if (otherId && otherId !== curId && (raw?._extra?.[otherId]?.ships?.[id] || raw?.ships?.[id])) return " · другой сектор";
+    return "";
+  };
+  return `<div class="sx-shipplace"><select data-ship-pick>${opts.map(a => `<option value="${a.id}">${esc(a.name)}${tagOf(a.id)}</option>`).join("")}</select><button type="button" data-act="ship-place"><i class="fa-solid fa-anchor"></i>Сюда</button></div>`;
 }
 
 // ── Корабль ──────────────────────────────────────────────────────────────
@@ -405,7 +446,7 @@ function inspRoute(r, ctx) {
   const { nodes } = ctx;
   const ed = editing();
   const a = nodes[r.a], b = nodes[r.b], kd = ROUTE_KINDS[r.kind] || ROUTE_KINDS.stable;
-  const est = travelEstimate(r, nodes);
+  const est = travelEstimate(r, nodes, ctx.A);
   const canSurvey = (r.kind || "stable") !== "stable";
   const endsHtml = [a, b].filter(Boolean)
     .map(n => ixRow({ icon: `<i class="fa-solid fa-sun"></i>`, name: n.name, data: { pick: n.kind, id: n.id } }))
@@ -431,7 +472,8 @@ function inspRoute(r, ctx) {
 // ── Подпись на карте (регион без контура: «Необследованные системы»…) ────
 function inspLabel(l, ctx) {
   const isGM = game.user.isGM;
-  const near = ctx.systems.filter(s => s.pos && dist(s.pos, [l.x, l.y]) < 260)
+  const nearR = 260 * distScale(ctx.A);
+  const near = ctx.systems.filter(s => s.pos && dist(s.pos, [l.x, l.y]) < nearR)
     .sort((a, b) => dist(a.pos, [l.x, l.y]) - dist(b.pos, [l.x, l.y])).slice(0, 6);
   const body = `
     ${l.desc ? `<div class="sx-desc">${esc(l.desc)}</div>` : ixNote(isGM ? "Пояснения нет — его можно написать в «Редакторе карты»." : "Картографы не оставили пояснений.")}
