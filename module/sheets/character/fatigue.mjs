@@ -11,7 +11,7 @@ function installFatigueSyncHook() {
   if (_fatigueSyncInstalled || typeof globalThis.Hooks?.on !== "function") return;
   _fatigueSyncInstalled = true;
   globalThis.Hooks.on("preUpdateActor", (actor, change) => {
-    if (actor?.type !== "character") return;
+    if (!["character", "daemon", "demonPrince"].includes(actor?.type)) return;
     const fu = globalThis.foundry?.utils;
     if (!fu) return;
     const hasFat  = fu.hasProperty(change, "system.fatigue.value");
@@ -119,6 +119,7 @@ export class FatigueMixin {
     }
 
     await this.actor.update(updates);
+    return newVal;
   }
 
   async _fatiguePeriodRest() {
@@ -127,7 +128,8 @@ export class FatigueMixin {
       ui.notifications.info(`${this.actor.name}: Усталость и так 0.`);
       return;
     }
-    await this._removeFatigue(1);
+    const after = await this._removeFatigue(1);
+    const removed = Math.max(0, current - after);
 
     const rollMode = chatMode();
     await ChatMessage.create(applyChatMode({
@@ -135,7 +137,7 @@ export class FatigueMixin {
       content: `<div class="wh-roll-result">
         <div class="roll-header">${rollIcon("spark","#4dffa6")}${esc(this.actor.name)} — Час отдыха</div>
         <div class="roll-outcome">
-          <span class="roll-success">Снята 1 Усталость. Осталось: <b>${Math.max(0, current - 1)}</b></span>
+          <span class="roll-success">Снято Усталости: <b>${removed}</b>. Осталось: <b>${after}</b></span>
         </div>
       </div>`
     }, rollMode));

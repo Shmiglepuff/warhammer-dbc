@@ -1,0 +1,301 @@
+// module/seed/world-sync/match-diff.mjs
+// Сопоставление предметов актёра с каноническим каталогом и расчёт патчей diffItemPatch.
+
+import { isManagedImg, itemIconFor } from "../../constants/item-icons.mjs";
+import { SYSTEM_DEFAULTS } from "../../data/defaults.mjs";
+import {
+  ITEM_RENAMES,
+  ACTOR_SYNC_KEYS,
+  IMPLANT_SHIELD_DEF_KEYS,
+  PARAMETRIC_TRAIT_RE,
+  EFFECTS_OWNER_TYPES
+} from "./config.mjs";
+import {
+  normSyncName,
+  enHalf,
+  ruHalf,
+  halvesCompatible,
+  deepEqual,
+  cloneVal,
+  getFlagSafe
+} from "./utils.mjs";
+
+export function pickBestCandidate(item, candidates, { actorType = "" } = {}) {
+  if (!candidates?.length) return null;
+  if (candidates.length === 1) return candidates[0];
+
+  const sys = item.system || {};
+  const isVeh = actorType === "vehicle" || Boolean(sys.vehicleMount);
+
+  // 1. Для оружия разводим бортовое (vehicleMount) и личное.
+  let pool = candidates;
+  if (item.type === "weapon") {
+    const vehMatch = pool.filter(c => Boolean(c.system?.vehicleMount) === isVeh);
+    if (vehMatch.length) pool = vehMatch;
+    if (pool.length === 1) return pool[0];
+  }
+  // 1б. Для имплантов и кибернетики разводим одноимённые записи по категории (напр. cybernetic vs bioimplant).
+  if (item.type === "implant" || item.type === "cybernetic") {
+    const itemCat = String(sys.category || "").trim().toLowerCase();
+    if (itemCat) {
+      const byCat = pool.filter(c => String(c.system?.category || "").trim().toLowerCase() === itemCat);
+      if (byCat.length === 1) return byCat[0];
+      if (byCat.length) pool = byCat;
+    }
+  }
+
+  // 2. Совпадение по eliteGrant / specialization «Элитный архетип: …» / source.
+  const eliteGrant = String(getFlagSafe(item, "eliteGrant") || "").trim();
+  const itemSrc = normSyncName(sys.source || "");
+  const itemSpec = normSyncName(sys.specialization || "");
+  if (eliteGrant) {
+    const wantSrc = normSyncName(`Элитный архетип: ${eliteGrant}`);
+    const byElite = pool.filter(c =>
+      normSyncName(c.system?.source || "") === wantSrc
+      || normSyncName(c.system?.specialization || "") === wantSrc
+      || normSyncName(c.folder || "") === normSyncName(eliteGrant)
+    );
+    if (byElite.length === 1) return byElite[0];
+    if (byElite.length) pool = byElite;
+  }
+  if (itemSrc) {
+    const bySrc = pool.filter(c => normSyncName(c.system?.source || "") === itemSrc);
+    if (bySrc.length === 1) return bySrc[0];
+    if (bySrc.length) pool = bySrc;
+  }
+  if (itemSpec && itemSpec.startsWith("элитный архетип:")) {
+    const bySpec = pool.filter(c => normSyncName(c.system?.specialization || "") === itemSpec);
+    if (bySpec.length === 1) return bySpec[0];
+    if (bySpec.length) pool = bySpec;
+  }
+
+  // 3. Совпадение по Богу (Дары Богов, мутации, таланты).
+  const itemGod = normSyncName(sys.god || "");
+  if (itemGod) {
+    const byGod = pool.filter(c => normSyncName(c.system?.god || "") === itemGod);
+    if (byGod.length === 1) return byGod[0];
+    if (byGod.length) pool = byGod;
+  }
+
+  // 4. Совпадение по книге (если уже проставлена).
+  const itemBook = String(sys.book || "").trim();
+  if (itemBook) {
+    const byBook = pool.filter(c => (c.system?.book || "") === itemBook);
+    if (byBook.length === 1) return byBook[0];
+  }
+
+  // 5. Для базовых черт/талантов без элитного источника предпочитаем НЕ-элитную запись.
+  if (!eliteGrant && !itemSrc.startsWith("элитный архетип:") && !itemSpec.startsWith("элитный архетип:")) {
+    const nonElite = pool.filter(c =>
+      !normSyncName(c.system?.source || "").startsWith("элитный архетип:")
+      && !normSyncName(c.system?.specialization || "").startsWith("элитный архетип:")
+    );
+    if (nonElite.length === 1) return nonElite[0];
+  }
+
+  // Неоднозначно — не угадываем вслепую.
+  return null;
+}
+
+/** Найти каноническую запись в каталоге для встроенного предмета актёра. */
+export function resolveCanonicalItem(item, catalog, { actorType = "" } = {}) {
+  if (!item?.name || !catalog?.byType) return null;
+  const rawType = item.type === "cybernetic" ? "implant" : item.type;
+  const bucket = catalog.byType.get(rawType);
+  if (!bucket) return null;
+
+  const nk = normSyncName(item.name);
+  // Защита старой корбучной кибернетики «Voidskin / Пустотная Кожа» от перезаписи друкхарским биоимплантом.
+  if (
+    rawType === "implant"
+    && nk === normSyncName("Voidskin / Пустотная Кожа")
+    && String(item.system?.category || "").trim().toLowerCase() === "cybernetic"
+  ) {
+    const cyb = pickBestCandidate(item, bucket.exact.get(normSyncName("Voidskin / Пустотная Кожа (Кибернетика)")), { actorType });
+    if (cyb) return { canonical: cyb, renamed: true };
+    const sameCat = (bucket.exact.get(nk) || []).filter(c => String(c.system?.category || "").trim().toLowerCase() === "cybernetic");
+    const fallback = pickBestCandidate(item, sameCat, { actorType });
+    return fallback ? { canonical: fallback, renamed: false } : null;
+  }
+
+  const renameTarget = ITEM_RENAMES[rawType]?.[nk];
+  if (renameTarget) {
+    const hit = pickBestCandidate(item, bucket.exact.get(normSyncName(renameTarget)), { actorType });
+    if (hit) return { canonical: hit, renamed: true };
+  }
+
+  // Точное нормализованное совпадение имени.
+  const exact = pickBestCandidate(item, bucket.exact.get(nk), { actorType });
+  if (exact) return { canonical: exact, renamed: false };
+
+  // Фоллбэк по английской или русской половине (если пара однозначна).
+  const itemHasSlash = String(item.name).includes(" / ");
+  const ek = enHalf(item.name);
+  const rk = ruHalf(item.name);
+  if (ek) {
+    let pool = bucket.en.get(ek);
+    if (itemHasSlash && pool?.length) {
+      pool = pool.filter(c => String(c.name || "").includes(" / ") && halvesCompatible(rk, ruHalf(c.name)));
+    }
+    const byEn = pickBestCandidate(item, pool, { actorType });
+    if (byEn) return { canonical: byEn, renamed: false };
+  }
+  if (rk) {
+    let pool = bucket.ru.get(rk);
+    if (itemHasSlash && pool?.length) {
+      pool = pool.filter(c => String(c.name || "").includes(" / ") && halvesCompatible(ek, enHalf(c.name)));
+    }
+    const byRu = pickBestCandidate(item, pool, { actorType });
+    if (byRu) return { canonical: byRu, renamed: false };
+  }
+
+  return null;
+}
+
+export function isParametricTrait(item) {
+  if (item?.type !== "trait") return false;
+  if (PARAMETRIC_TRAIT_RE.test(String(item.name || ""))) return true;
+  if (item.system?.hasRating && Number(item.system?.rating) > 0) return true;
+  return false;
+}
+
+export function canonicalEffectsFor(typeKey, rawEffects) {
+  const defFx = SYSTEM_DEFAULTS.Item?.[typeKey]?.effects;
+  if (!defFx || typeof defFx !== "object") {
+    return rawEffects && typeof rawEffects === "object" ? cloneVal(rawEffects) : null;
+  }
+  const base = cloneVal(defFx);
+  if (rawEffects && typeof rawEffects === "object") {
+    for (const [ek, ev] of Object.entries(rawEffects)) {
+      if (ev === undefined) continue;
+      if (
+        ev && typeof ev === "object" && !Array.isArray(ev) &&
+        base[ek] && typeof base[ek] === "object" && !Array.isArray(base[ek])
+      ) {
+        base[ek] = { ...base[ek], ...cloneVal(ev) };
+      } else {
+        base[ek] = cloneVal(ev);
+      }
+    }
+  }
+  return base;
+}
+
+function diffCanonicalEffects(typeKey, curEffects, wantEffects) {
+  const wantFull = canonicalEffectsFor(typeKey, wantEffects);
+  if (!wantFull) return null;
+  const curFull = canonicalEffectsFor(typeKey, curEffects);
+  const hasStaleExtra = Boolean(
+    curEffects && typeof curEffects === "object" &&
+    Object.keys(curEffects).some(ek => !(ek in wantFull))
+  );
+  if (!deepEqual(curFull, wantFull) || hasStaleExtra) {
+    return wantFull;
+  }
+  return null;
+}
+
+export function diffItemPatch(item, canonical, { renameName = false } = {}) {
+  const cur = item.system || {};
+  const want = canonical.system || {};
+  const typeKey = item.type === "cybernetic" ? "implant" : item.type;
+  const keys = ACTOR_SYNC_KEYS[typeKey];
+  if (!keys) return null;
+
+  const upd = { _id: item.id ?? item._id };
+  let renamed = false;
+
+  if (renameName && canonical.name && canonical.name !== item.name) {
+    upd.name = canonical.name;
+    renamed = true;
+  }
+
+  // P0 защита Демонического оружия: привязанный демон изменяет damage/penetration/weaponProps —
+  // синхронизация мира не имеет права откатывать их к обычным библиотечным статам.
+  const isBoundDaemonWeapon = item.type === "weapon" && Boolean(cur.daemonWeapon?.bound);
+
+  for (const k of keys) {
+    if (isBoundDaemonWeapon && (k === "damage" || k === "penetration" || k === "weaponProps")) {
+      continue;
+    }
+    if (k === "effects") {
+      if (isParametricTrait(item)) continue;
+      const nextFx = diffCanonicalEffects(typeKey, cur.effects, want.effects);
+      if (nextFx) upd["system.effects"] = nextFx;
+      continue;
+    }
+    if (want[k] === undefined) continue;
+    // Пустой ratingLabel в библиотеке vehicleTrait не должен затирать рейтинговую метку экземпляра (напр. "½" / "E").
+    if (typeKey === "vehicleTrait" && k === "ratingLabel" && !String(want[k] || "").trim()) continue;
+    if (!deepEqual(cur[k], want[k])) {
+      upd[`system.${k}`] = cloneVal(want[k]);
+    }
+  }
+
+  // Импланты: синхронизируем только поля определения встроенного щита,
+  // сохраняя runtime-состояние экземпляра (status, currentRating, equipped).
+  if (typeKey === "implant" && want.shield && typeof want.shield === "object") {
+    for (const sk of IMPLANT_SHIELD_DEF_KEYS) {
+      if (want.shield[sk] === undefined) continue;
+      if (!deepEqual(cur.shield?.[sk], want.shield[sk])) {
+        upd[`system.shield.${sk}`] = cloneVal(want.shield[sk]);
+      }
+    }
+  }
+
+  // Оружие: если магазин уменьшился — мягко клампим magazineCur до нового magazineMax.
+  if (typeKey === "weapon" && want.magazineMax > 0) {
+    const curMag = Number(cur.magazineCur);
+    if (Number.isFinite(curMag) && curMag > want.magazineMax) {
+      upd["system.magazineCur"] = want.magazineMax;
+    }
+  }
+
+  // Броня: обновляем ablative.max, не затирая уже потраченные ablative.value.
+  if (typeKey === "armor" && want.ablative !== undefined) {
+    const wantMax = Number(want.ablative?.max) || 0;
+    const curMax = Number(cur.ablative?.max) || 0;
+    const curVal = Number(cur.ablative?.value) || 0;
+    if (curMax !== wantMax) {
+      upd["system.ablative.max"] = wantMax;
+      if (curMax === 0 && curVal === 0 && wantMax > 0) {
+        upd["system.ablative.value"] = Number(want.ablative?.value ?? wantMax) || wantMax;
+      } else if (curVal > wantMax) {
+        upd["system.ablative.value"] = wantMax;
+      }
+    }
+  }
+
+  // Таланты: specialization синхронизируем ТОЛЬКО если она пустая или элитная
+  // (никогда не затираем выбор игрока вроде «Болтеры» или «Орки»).
+  if (typeKey === "talent" && want.specialization !== undefined) {
+    const curSpec = String(cur.specialization || "").trim();
+    const wantSpec = String(want.specialization || "").trim();
+    const canSyncSpec = !curSpec || /^Элитный\s+архетип\s*:/i.test(curSpec);
+    if (canSyncSpec && curSpec !== wantSpec) {
+      upd["system.specialization"] = wantSpec;
+    }
+  }
+
+  // Эффекты (system.effects): для типов, у которых effects не входит в ACTOR_SYNC_KEYS
+  // (пропускаем на параметрических чертах — Unnatural/Fear/Daemonic/Natural Armour).
+  // Сравниваем канонически (включая очистку удалённых эффектов), а не поверхностным merge.
+  if (!("system.effects" in upd) && !keys.includes("effects") && !isParametricTrait(item)) {
+    const shouldSyncEffects = (want.effects && typeof want.effects === "object")
+      || (EFFECTS_OWNER_TYPES.has(typeKey) && Boolean(SYSTEM_DEFAULTS.Item?.[typeKey]?.effects));
+    if (shouldSyncEffects) {
+      const nextFx = diffCanonicalEffects(typeKey, cur.effects, want.effects);
+      if (nextFx) upd["system.effects"] = nextFx;
+    }
+  }
+
+  // Иконка: обновляем только системные/дефолтные иконки (кастомные картинки игрока не трогаем).
+  if (isManagedImg(item.img)) {
+    const wantImg = canonical.img || itemIconFor(typeKey, want);
+    if (wantImg && wantImg !== item.img) {
+      upd.img = wantImg;
+    }
+  }
+
+  return Object.keys(upd).length > 1 ? { upd, renamed } : null;
+}

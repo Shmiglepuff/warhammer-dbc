@@ -1,6 +1,6 @@
 // module/boot/init.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
 import { refreshEnvWidget, refreshEnvironment } from "../apps/environment.mjs";
-import { refreshSceneNexus } from "./ui.mjs";
+import { registerHooks } from "../hooks.mjs";
 import { refreshSectorDrawer, registerSectorSettings } from "../apps/sector-drawer.mjs";
 import { refreshVeilOverlay } from "../apps/veil-overlay.mjs";
 import { refreshVeilWindow } from "../apps/veil.mjs";
@@ -73,6 +73,7 @@ Hooks.once("init", () => {
   registerCritFx();
   registerTracker();
   registerInitiative();
+  registerHooks();
 
   // Инициатива 1d10 + A.b (стр. 32); при равенстве первым ходит тот, у кого
   // выше A — тай-брейк в дробной части (@initTie = A/100).
@@ -145,7 +146,16 @@ Hooks.once("init", () => {
     name: "Заметки сцены без рамки",
     hint: "Убирает серую подложку-рамку у иконок заметок (журнал-пинов) на карте.",
     scope: "world", config: true, type: Boolean, default: false,
-    onChange: () => { try { canvas?.notes?.placeables?.forEach(n => n.draw()); } catch (e) {} }
+    onChange: () => {
+      try {
+        canvas?.notes?.placeables?.forEach(n => {
+          const res = n.draw?.();
+          if (res && typeof res.catch === "function") {
+            res.catch(e => console.warn("warhammer-dbc | hideNoteFrame draw:", e));
+          }
+        });
+      } catch (e) { console.warn("warhammer-dbc | hideNoteFrame:", e); }
+    }
   });
 
   // Подробное отладочное логирование сидера и служебных операций в консоль.
@@ -223,7 +233,7 @@ Hooks.once("init", () => {
   game.settings.register("warhammer-dbc", "sceneGroups", {
     scope: "world", config: false, type: Array, default: [],
     onChange: () => {
-      try { refreshSceneNexus(); } catch (e) {}
+      try { Hooks.callAll("warhammerDbc.sceneNexusRefresh"); } catch (e) {}
       try { refreshVeilOverlay(); } catch (e) {}
       try { refreshVeilWindow(); } catch (e) {}
       try { refreshEnvWidget(); } catch (e) {}

@@ -28,6 +28,11 @@ function _normSelector(selector) {
   return selector.replace(/:selected\b/g, ":checked");
 }
 
+function _closestEl(node, selector) {
+  const el = node?.nodeType === 1 ? node : node?.parentElement;
+  return el?.closest?.(selector) ?? null;
+}
+
 function _matchesSelector(el, selector) {
   if (!el || typeof selector !== "string") return false;
   const s = selector.trim();
@@ -150,7 +155,7 @@ export class NativeDomList {
     const norm = _normSelector(selector);
     const out = [];
     for (const el of this) {
-      const hit = el?.closest?.(norm);
+      const hit = _closestEl(el, norm);
       if (hit) out.push(hit);
     }
     return new NativeDomList(out);
@@ -215,7 +220,7 @@ export class NativeDomList {
         if (!type) continue;
         const wrapped = (ev) => {
           if (selector) {
-            const matched = ev.target?.closest?.(selector);
+            const matched = _closestEl(ev.target, selector);
             if (!matched || (typeof el.contains === "function" && !el.contains(matched))) return;
             if (_once) {
               el.removeEventListener(type, wrapped);
@@ -243,7 +248,15 @@ export class NativeDomList {
     return this.on(events, selectorOrHandler, maybeHandler, true);
   }
 
-  off(events, handler) {
+  off(events, selectorOrHandler, maybeHandler) {
+    let selector = null;
+    let handler = null;
+    if (typeof selectorOrHandler === "string") {
+      selector = _normSelector(selectorOrHandler);
+      handler = typeof maybeHandler === "function" ? maybeHandler : null;
+    } else if (typeof selectorOrHandler === "function") {
+      handler = selectorOrHandler;
+    }
     const specs = events ? _parseEvents(events) : [{ type: "", ns: "" }];
     for (const el of this) {
       const records = _listenerStore.get(el);
@@ -253,6 +266,7 @@ export class NativeDomList {
         const match = specs.some(s =>
           (!s.type || s.type === rec.type) &&
           (!s.ns || s.ns === rec.ns) &&
+          (selector === null || selector === rec.selector) &&
           (!handler || handler === rec.handler)
         );
         if (match) {

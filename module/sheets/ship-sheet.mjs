@@ -1,5 +1,6 @@
 // module/sheets/ship-sheet.mjs — фасад листа корабля; функциональные блоки в module/sheets/ship/*.mjs.
 import { WhActorSheetBase } from "./v2/legacy-sheet.mjs";
+import { ensureShipTemplates } from "../helpers/template-loader.mjs";
 import { injectVoidHunt } from "../nightlords/void-hunt.mjs";
 import { buildShipContext } from "./ship/context.mjs";
 import { ShipOfficersMixin, bindOfficerPublicListeners, bindOfficerEditListeners } from "./ship/officers-drop.mjs";
@@ -21,6 +22,11 @@ export class WarhammerShipSheet extends WhActorSheetBase {
     });
   }
 
+  async _prepareContext(options) {
+    await ensureShipTemplates();
+    return super._prepareContext(options);
+  }
+
   getData() {
     return buildShipContext(this, super.getData());
   }
@@ -30,7 +36,7 @@ export class WarhammerShipSheet extends WhActorSheetBase {
 
   async _onDrop(event) {
     let data = null;
-    try { data = JSON.parse(event.dataTransfer.getData("text/plain")); } catch (e) {}
+    try { data = JSON.parse(event?.dataTransfer?.getData("text/plain") || ""); } catch (e) {}
     if (data && (data.type === "Token" || data.type === "Actor")) return this._onDropActor(event, data);
     return super._onDrop(event);
   }
@@ -60,16 +66,6 @@ export class WarhammerShipSheet extends WhActorSheetBase {
     bindWeaponsFireListeners(this, html);
     bindHangarListeners(this, html);
   }
-}
-
-// У торпедных аппаратов урона нет (он задаётся боеголовкой) — чистим поле при создании/правке.
-if (typeof globalThis.Hooks?.on === "function") {
-  globalThis.Hooks.on("preCreateItem", (item, data) => {
-    if ((data?.type || item?.type) !== "component") return;
-    if (data?.system?.weapon?.wType === "torpedo" && (data?.system?.weapon?.damage || "") !== "") {
-      item.updateSource({ "system.weapon.damage": "" });
-    }
-  });
 }
 
 Object.assign(

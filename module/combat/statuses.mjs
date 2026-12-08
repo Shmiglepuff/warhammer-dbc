@@ -164,7 +164,11 @@ async function statusToSheet(effect, on, options, userId) {
   if (Object.keys(upd).length) await actor.update(upd, { whStatusSync: true });
 }
 
+let _statusesRegistered = false;
+
 export function registerStatuses() {
+  if (_statusesRegistered) return;
+  _statusesRegistered = true;
   CONFIG.statusEffects = WH_STATUSES.map(s => ({ id: s.id, name: s.name, img: s.img, hud: true, description: s.hint }));
   CONFIG.specialStatusEffects.DEFEATED = "dead";
   game.settings.register(SYS, "statusIconsMigrated", { scope: "world", config: false, type: Number, default: 0 });

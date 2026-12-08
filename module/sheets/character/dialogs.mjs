@@ -97,6 +97,6 @@ export class DialogMixin {
     if (!specialty) return;
     const entries = foundry.utils.deepClone(this.actor.system.groupSkills?.[groupKey] ?? []);
     entries.push({ specialty, rank: "untrained", cost: 0, total: -20 });
-    this.actor.update({ [`system.groupSkills.${groupKey}`]: entries });
+    await this.actor.update({ [`system.groupSkills.${groupKey}`]: entries });
   }
 }

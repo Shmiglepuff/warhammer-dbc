@@ -15,7 +15,8 @@ import { buildBodyState, implantCatColor } from "../constants/body-map.mjs";
 import { HIT_LOCATIONS } from "../constants/combat.mjs";
 import { esc } from "../helpers/html.mjs";
 
-const ROOT = "/systems/warhammer-dbc/assets/body/";
+const assetUrl = (p) => globalThis.foundry?.utils?.getRoute?.(p) ?? p;
+const BODY_ROOT = "systems/warhammer-dbc/assets/body/";
 const VB = { x: 0, y: 30, w: 1000, h: 1450 };
 const n = (v) => Math.round(v);
 
@@ -75,7 +76,7 @@ const range2 = (v) => String(v === 100 ? "00" : v).padStart(2, "0");
  */
 export function buildBioscan({ uid = "x", implants = [], absorption = {}, bodyType = "male", mechMark = false, plates: showPlates = true } = {}) {
   const A = ANCHORS[bodyType === "female" ? "female" : "male"];
-  const IMG = ROOT + A.dir;
+  const IMG = assetUrl(BODY_ROOT + A.dir);
   const state = buildBodyState(implants);
   const R = state.regions, O = state.overlays;
   const ao = absorption.armorOnly || {};
@@ -138,7 +139,7 @@ export function buildBioscan({ uid = "x", implants = [], absorption = {}, bodyTy
   svg += `<rect class="bs-bg" x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}" fill="url(#${id("grid")})"/>`;
   svg += `<path class="bs-reticle" d="M330 70V40H370 M630 40H670V70 M670 1440V1470H630 M370 1470H330V1440"/>`;
   svg += `<line class="bs-axis" x1="500" y1="40" x2="500" y2="1470"/>`;
-  if (mechMark) svg += `<image class="bs-watermark" href="/systems/warhammer-dbc/assets/mechanicus.png" x="330" y="380" width="340" height="340"/>`;
+  if (mechMark) svg += `<image class="bs-watermark" href="${esc(assetUrl("systems/warhammer-dbc/assets/mechanicus.png"))}" x="330" y="380" width="340" height="340"/>`;
 
   // Механодендриты — тонкие сегментные дуги за спиной
   const mechN = Math.min(state.mechadendrites || 0, 4);

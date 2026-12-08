@@ -139,19 +139,28 @@ export class RaceLegionCreationMixin {
       ui.notifications.info(`Легион применён: ${effName}. Создано Черт: ${n}${effects ? " (числовые бонусы Геносемени применены)" : ""}.`);
     };
 
-    // Если у проклятья есть варианты — даём выбрать.
+    // Если у проклятья есть варианты — даём выбрать и ждём решения пользователя.
     if (choices && choices.length) {
-      const buttons = {};
-      choices.forEach((ch, i) => {
-        buttons[`c${i}`] = { label: ch.name, callback: () => apply(ch) };
+      return new Promise(resolve => {
+        let settled = false;
+        const finish = (promise) => {
+          if (settled) return;
+          settled = true;
+          Promise.resolve(promise).finally(() => resolve());
+        };
+        const buttons = {};
+        choices.forEach((ch, i) => {
+          buttons[`c${i}`] = { label: ch.name, callback: () => finish(apply(ch)) };
+        });
+        buttons.none = { label: "Без проклятья", callback: () => finish(apply(null)) };
+        new Dialog({
+          title: `Проклятье: ${effName}`,
+          content: `<div style="padding:6px;font-size:0.9em;">Выберите проклятье:<ul style="margin:6px 0 0;padding-left:16px;">${choices.map(ch => `<li><b>${esc(ch.name)}</b> — ${esc(ch.text)}</li>`).join("")}</ul></div>`,
+          buttons,
+          default: "c0",
+          close: () => { if (!settled) { settled = true; resolve(); } }
+        }, { width: 460 }).render(true);
       });
-      buttons.none = { label: "Без проклятья", callback: () => apply(null) };
-      new Dialog({
-        title: `Проклятье: ${effName}`,
-        content: `<div style="padding:6px;font-size:0.9em;">Выберите проклятье:<ul style="margin:6px 0 0;padding-left:16px;">${choices.map(ch => `<li><b>${esc(ch.name)}</b> — ${esc(ch.text)}</li>`).join("")}</ul></div>`,
-        buttons, default: "c0"
-      }, { width: 460 }).render(true);
-      return;
     }
 
     await apply(noCurse ? null : { name: effName, text: curse });

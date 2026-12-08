@@ -2,6 +2,8 @@
 // Посадка и управление местами экипажа на листе техники (включая drag-drop от игроков-не-владельцев).
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 
+const _migratedCrewActors = new WeakSet();
+
 /** Сохранить массив мест напрямую (владелец) или через аутентифицированный GM-релей. */
 export async function persistVehicleStations(actor, stations) {
   if (actor.isOwner) {
@@ -107,7 +109,13 @@ export function bindVehicleCrewListeners(sheet, html, { isEditable = false } = {
 
   if (!isEditable) return;
 
-  migrateLegacyCrew(actor).then(did => { if (did) sheet.render(false); });
+  if (!_migratedCrewActors.has(actor) && Array.isArray(actor.system.crew) && actor.system.crew.length && !(actor.system.stations || []).length) {
+    _migratedCrewActors.add(actor);
+    migrateLegacyCrew(actor).catch(err => {
+      _migratedCrewActors.delete(actor);
+      console.error("warhammer-dbc | vehicle legacy crew migration:", err);
+    });
+  }
 
   html.find(".veh-add-stations").on("click", async () => {
     const role = html.find(".veh-add-role").val() || "gunner";

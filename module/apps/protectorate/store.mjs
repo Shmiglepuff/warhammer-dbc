@@ -1,0 +1,144 @@
+// module/apps/protectorate/store.mjs
+// Хранилище Foundry settings, извлечение живых данных мира и мемоизация снимка Протектората.
+
+import { SHIP_MAX_SUPPLIES, defaultProtectorateState } from "../../constants/protectorate.mjs";
+import { mergeRoutesAndShips } from "../sector/atlas-store.mjs";
+import { NS, extractiumList, normalizeProtectorateState } from "./state.mjs";
+import { computeProtectorateSnapshot } from "./snapshot.mjs";
+
+let _cacheSig = "";
+let _cacheSnap = null;
+
+export function invalidateProtectorateCache() {
+  _cacheSig = "";
+  _cacheSnap = null;
+}
+
+export function registerProtectorateSettings() {
+  if (typeof game === "undefined" || !game.settings) return;
+  if (game.settings.settings?.has?.(`${NS}.protectorateState`)) return;
+  game.settings.register(NS, "protectorateState", {
+    scope: "world", config: false, type: Object, default: defaultProtectorateState(),
+    onChange: () => {
+      invalidateProtectorateCache();
+      import("../sector-drawer.mjs")
+        .then(m => m.refreshSectorDrawer?.())
+        .catch(err => console.warn("warhammer-dbc | protectorate refresh:", err));
+    }
+  });
+}
+
+export function getProtectorateState() {
+  try {
+    return normalizeProtectorateState(game.settings.get(NS, "protectorateState"));
+  } catch {
+    return defaultProtectorateState();
+  }
+}
+
+export async function saveProtectorateState(next) {
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Изменять состояние Протектората может только Мастер.");
+    return null;
+  }
+  const norm = normalizeProtectorateState(next);
+  invalidateProtectorateCache();
+  await game.settings.set(NS, "protectorateState", norm);
+  return norm;
+}
+
+export function extractLiveInputs(atlasData = null) {
+  const rawAtlas = atlasData || (() => {
+    try { return game.settings.get(NS, "sectorAtlas") || {}; } catch { return {}; }
+  })();
+  const A = mergeRoutesAndShips(rawAtlas);
+  const capitalRef = game.settings.get(NS, "protectorateCapital") || "";
+  const otherCosts = game.settings.get(NS, "protectorateOtherCosts") || {};
+  const contracts  = game.settings.get(NS, "protectorateContracts") || [];
+  const state      = getProtectorateState();
+
+  const isGM = !!game.user?.isGM;
+  const systems = game.actors
+    .filter(a => a.type === "starSystem" && a.system?.inProtectorate && (isGM || a.visible !== false))
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"))
+    .map(a => {
+      const starItem = a.items.find(i => i.type === "celestialBody" && i.system.bodyType === "star");
+      const bodies = a.items
+        .filter(i => {
+          if (i.type !== "celestialBody" || i.system.bodyType === "star") return false;
+          if (isGM) return true;
+          const s = i.system;
+          const hasPop = !!(s.population?.size || (Number(s.resources?.manpower) || 0) > 0);
+          const visibleImps = (s.improvements || []).filter(im => !im.hidden && (!im.secret || !!s.revealed));
+          const isCapital = capitalRef === `${a.id}.${i.id}`;
+          if (s.scouted === false && !hasPop && !visibleImps.length && !isCapital) return false;
+          return true;
+        })
+        .map(b => {
+          const s = b.system;
+          const hasPop = !!(s.population?.size || (Number(s.resources?.manpower) || 0) > 0);
+          const imps = isGM ? (s.improvements || []) : (s.improvements || []).filter(im => !im.hidden && (!im.secret || !!s.revealed));
+          return {
+            id: b.id, name: b.name, bodyType: s.bodyType, worldClass: s.worldClass || "",
+            hasPop, tithe: s.tithe || "", titheExempt: s.titheExempt || [],
+            resources: s.resources || {}, extractiums: s.extractiums || {},
+            improvements: imps
+          };
+        });
+      return { id: a.id, name: a.name, region: a.system.region || "", starClass: starItem?.system?.starClass || "", bodies };
+    });
+
+  const fleetMap = A?.ships || A?.fleet || {};
+  const ships = game.actors
+    .filter(a => a.type === "ship")
+    .map(a => {
+      const pos = fleetMap[a.id] || {};
+      const s = a.system || {};
+      return {
+        id: a.id, name: a.name,
+        shipType: s.shipType || "frigate",
+        rel: s.shipRelation || "neutral",
+        sysId: pos.sys || "", bodyId: pos.body || "",
+        supplies: Number(s.supplies?.value) || 0,
+        suppliesMax: Number(s.derived?.supplies?.max) || Number(s.supplies?.max) || SHIP_MAX_SUPPLIES,
+        hullValue: Number(s.hullIntegrity?.value) || 0,
+        hullMax: Number(s.derived?.hullIntegrityMax) || Number(s.hullIntegrity?.max) || 0
+      };
+    });
+
+  return { systems, ships, capitalRef, state, otherCosts, contracts, routes: A?.routes || [] };
+}
+
+export function getLiveProtectorate(atlasData = null) {
+  const inputs = extractLiveInputs(atlasData);
+  const sig = JSON.stringify([
+    !!game.user?.isGM,
+    inputs.capitalRef,
+    inputs.state.cycle,
+    inputs.state.daysInCycle,
+    inputs.state.sandboxMode,
+    inputs.state.pf,
+    inputs.state.warrant,
+    inputs.state.edicts,
+    inputs.state.stockpile,
+    inputs.state.queues,
+    inputs.state.crises,
+    inputs.state.worlds,
+    inputs.otherCosts,
+    inputs.contracts,
+    inputs.routes,
+    inputs.systems.map(s => [
+      s.id, s.name, s.region, s.starClass,
+      s.bodies.map(b => [
+        b.id, b.name, b.bodyType, b.worldClass, b.hasPop,
+        b.tithe, b.titheExempt, b.resources,
+        extractiumList(b.extractiums), b.improvements
+      ])
+    ]),
+    inputs.ships.map(s => [s.id, s.name, s.shipType, s.rel, s.sysId, s.bodyId, s.supplies, s.suppliesMax, s.hullValue, s.hullMax])
+  ]);
+  if (sig === _cacheSig && _cacheSnap) return _cacheSnap;
+  _cacheSnap = computeProtectorateSnapshot(inputs);
+  _cacheSig = sig;
+  return _cacheSnap;
+}

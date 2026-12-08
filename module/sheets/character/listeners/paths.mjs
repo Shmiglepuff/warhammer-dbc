@@ -41,6 +41,7 @@ export function bindPaths(html) {
     await savePathRows(arr);
   });
   html.find(".path-sel").on("change", async ev => {
+    ev.stopPropagation();
     const i = parseInt(ev.currentTarget.dataset.index); const arr = getPaths(); if (!arr[i]) return;
     arr[i].key = ev.currentTarget.value; arr[i].grade = ""; arr[i].picks = { f: [], x: [] };
     if (AZURIANE_PATHS[arr[i].key]) await advancePath(arr, i, "novice"); else await savePathRows(arr);
@@ -59,6 +60,7 @@ export function bindPaths(html) {
     await savePathRows(arr);
   });
   html.find("[data-ppick]").on("change", async ev => {
+    ev.stopPropagation();
     const [i, kind, slot] = ev.currentTarget.dataset.ppick.split(":"); const arr = getPaths(); if (!arr[+i]) return;
     const picks = arr[+i].picks ||= { f: [], x: [] }; (picks[kind] ||= [])[+slot] = ev.currentTarget.value;
     await savePathRows(arr);

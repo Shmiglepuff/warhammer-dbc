@@ -157,8 +157,15 @@ export function wireClaw(root, actor, on) {
   on('[data-clw="spend"]', d => give(actor, d.key, true));
 }
 
-// Новый Раунд — лимит «два Приказа» обнулился: перерисовать открытые листы Повелителей.
-Hooks.on("updateCombat", (combat, diff) => {
-  if (!("round" in diff) && !("started" in diff)) return;
-  for (const c of combat.combatants) if (isClawLord(c.actor) && c.actor.sheet?.rendered) c.actor.sheet.render(false);
-});
+let _registered = false;
+
+export function registerClawLordHooks() {
+  if (_registered || typeof Hooks === "undefined") return;
+  _registered = true;
+  // Новый Раунд — лимит «два Приказа» обнулился: перерисовать открытые листы Повелителей.
+  Hooks.on("updateCombat", (combat, diff) => {
+    if (!("round" in diff) && !("started" in diff)) return;
+    for (const c of combat.combatants) if (isClawLord(c.actor) && c.actor.sheet?.rendered) c.actor.sheet.render(false);
+  });
+}
+registerClawLordHooks();

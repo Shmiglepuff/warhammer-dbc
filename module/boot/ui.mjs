@@ -1,6 +1,6 @@
 // module/boot/ui.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
 import { openEnvironment, refreshEnvWidget, refreshEnvironment } from "../apps/environment.mjs";
-import { initHUD } from "../apps/hud.mjs";
+import { initHUD, refreshHUD } from "../apps/hud.mjs";
 import { registerActionWheel } from "../apps/action-wheel.mjs";
 import { initSectorDrawer, toggleSectorDrawer } from "../apps/sector-drawer.mjs";
 import { initTokenVariants } from "../apps/token-variants.mjs";
@@ -10,6 +10,7 @@ import { openTarotReader, openVeilMystic, veilShift } from "../apps/veil.mjs";
 import { registerSystemSettingsUI } from "../apps/system-settings.mjs";
 import { addSceneControlTools } from "../automation/apps/hotbar-macros.mjs";
 import { getSetting } from "../automation/core/utils.mjs";
+import { registerGmRequestHandler } from "../helpers/socket-auth.mjs";
 
 registerSystemSettingsUI();
 
@@ -62,13 +63,69 @@ Hooks.on("renderActorTab", (_app, element) => mountBestiaryButton(element));
 // ── Одноразовая миграция: хваты + профили ББ из канон-текста (стр. 39, 207-221) ─
 // Ручной перезапуск (в т.ч. с перезаписью): game.warhammerDBC.migrateWeaponGrips({force:true})
 Hooks.once("ready", async () => {
-  if (!game.user.isGM) return;
+  if (game.user !== game.users?.activeGM) return;
   const VERSION = 2;
   if ((game.settings.get("warhammer-dbc", "weaponGripsVersion") || 0) >= VERSION) return;
   try {
     await migrateWeaponGrips();
     await game.settings.set("warhammer-dbc", "weaponGripsVersion", VERSION);
   } catch (e) { console.error("Warhammer DBC | Авто-миграция хватов:", e); }
+});
+
+// ── Пересчёт актёров, открытых окон и HUD при переключении хоумрулов ─────────
+const HOUSERULE_ACTOR_TYPES = new Set(["character", "vehicle", "daemon", "demonPrince"]);
+const HOUSERULE_SHEET_TYPES = new Set(["character", "vehicle", "daemon", "demonPrince", "armor", "disease"]);
+
+Hooks.on("warhammerDbc.houserulesChanged", () => {
+  const g = globalThis.game;
+  if (!g?.ready) return;
+  try {
+    // 1. Пересчитываем всех затронутых актёров мира (чисто из _source, без записей в БД).
+    for (const a of (g.actors?.contents ?? [])) {
+      if (HOUSERULE_ACTOR_TYPES.has(a?.type)) {
+        try { a.prepareData?.(); } catch { /* ignore */ }
+      }
+    }
+    // 2. Пересчитываем непривязанные токены на ВСЕХ загруженных сценах.
+    for (const sc of (g.scenes ?? [])) {
+      for (const tokDoc of (sc?.tokens ?? [])) {
+        if (!tokDoc.actorLink && HOUSERULE_ACTOR_TYPES.has(tokDoc.actor?.type)) {
+          try { tokDoc.actor.prepareData?.(); } catch { /* ignore */ }
+        }
+      }
+    }
+    // 3. Перерисовываем открытые листы, браузер библиотек, мастер создания и пульт настроек.
+    const wins = new Set([
+      ...Object.values(globalThis.ui?.windows ?? {}),
+      ...(globalThis.foundry?.applications?.instances?.values?.() ?? [])
+    ]);
+    for (const app of wins) {
+      if (!app?.rendered) continue;
+      const doc = app.document ?? app.actor ?? app.item;
+      const isTargetSheet = HOUSERULE_SHEET_TYPES.has(doc?.type);
+      const appId = String(app.id || "");
+      const appClasses = app.options?.classes || [];
+      const isLibraryBrowser = appId.startsWith("wh-library-browser")
+        || (Array.isArray(appClasses) && appClasses.includes("wh-library-browser-dialog"))
+        || app.constructor?.name === "LibraryBrowser";
+      const isChargenOrSettings = appId === "wh-settings-hub" || appId.startsWith("wh-chargen");
+      if (isTargetSheet || isChargenOrSettings || isLibraryBrowser) {
+        try { app.render?.(); } catch { /* ignore */ }
+      }
+    }
+    // 4. Обновляем полоски HP на канвасе, трекер боя и боевой HUD.
+    for (const tok of (globalThis.canvas?.tokens?.placeables ?? [])) {
+      if (HOUSERULE_ACTOR_TYPES.has(tok?.actor?.type)) {
+        try { tok.drawBars?.(); } catch { /* ignore */ }
+      }
+    }
+    if (globalThis.ui?.combat?.rendered) {
+      try { globalThis.ui.combat.render?.(); } catch { /* ignore */ }
+    }
+    refreshHUD();
+  } catch (err) {
+    console.warn("Warhammer DBC | Ошибка пересчёта хоумрулов:", err);
+  }
 });
 
 // ── Боевой HUD (панель внизу вместо хотбара) ──────────────────────────────────
@@ -112,19 +169,47 @@ Hooks.on("updateScene", (scene) => {
 
 // ── Нексус Сцен: держать открытое окно в актуальном состоянии ─────────────────
 // Сцены (имя/превью/флаг-переход/активна) и выбор токенов влияют на галерею.
+Hooks.on("warhammerDbc.sceneNexusRefresh", () => refreshSceneNexus());
 Hooks.on("createScene", () => refreshSceneNexus());
 Hooks.on("deleteScene", () => refreshSceneNexus());
 Hooks.on("updateScene", () => refreshSceneNexus());
 Hooks.on("controlToken", () => refreshSceneNexus());
 Hooks.on("canvasReady",  () => refreshSceneNexus());
-Hooks.on("updateUser",   () => refreshSceneNexus());
+Hooks.on("updateUser", (_user, changes) => {
+  // Не перерисовываем Нексус Сцен на служебных обновлениях GM-релея (gmReq / nexusReq / nexusGoto).
+  if (changes && typeof changes === "object") {
+    const topKeys = Object.keys(changes).filter(k => k !== "_id");
+    if (topKeys.length === 1 && topKeys[0] === "flags") {
+      const scopes = Object.keys(changes.flags || {});
+      const whFlags = changes.flags?.["warhammer-dbc"];
+      if (scopes.length === 1 && scopes[0] === "warhammer-dbc" && whFlags && typeof whFlags === "object") {
+        const whKeys = Object.keys(whFlags);
+        const relayOnly = whKeys.length > 0 && whKeys.every(k =>
+          k === "gmReq" || k.startsWith("gmReq.") || k.startsWith("-=gmReq")
+          || k === "nexusReq" || k === "-=nexusReq"
+          || k === "nexusGoto" || k === "-=nexusGoto"
+        );
+        if (relayOnly) return;
+      }
+    }
+  }
+  refreshSceneNexus();
+});
 // Список игроков перерисовывается при активности/подключении — обновляем присутствие.
 Hooks.on("renderPlayerList", () => refreshSceneNexus());
 
-// ── Нексус: перенос через флаги User-документа (надёжный канал вместо сокета) ──
-// Игрок пишет запрос в flags.warhammer-dbc.nexusReq своего user → активный ГМ
-// выполняет перенос. ГМ пишет ответ в flags.warhammer-dbc.nexusGoto user'а игрока
-// → тот показывает целевую сцену / получает сообщение.
+// ── Нексус: перенос через единый GM-релей (`nexusTeleport`) + совместимость с nexusReq ──
+Hooks.once("ready", () => {
+  registerGmRequestHandler("nexusTeleport", async (req, user) => {
+    if (!req || typeof req !== "object") return;
+    await execSceneTeleport(
+      { fromSceneId: req.fromSceneId, toSceneId: req.toSceneId, tokenIds: req.tokenIds },
+      user
+    );
+  });
+});
+
+// Обратная совместимость со старым флагом nexusReq + обратный канал ответа nexusGoto от ГМа игроку.
 Hooks.on("updateUser", async (user, changes) => {
   try {
     const req = foundry.utils.getProperty(changes, "flags.warhammer-dbc.nexusReq");
@@ -145,7 +230,7 @@ Hooks.on("updateUser", async (user, changes) => {
 // packFolders из манифеста не переприменяется к уже созданному миру, поэтому
 // раскладываем программно один раз (по версии-флагу; ручную перестановку не трогаем).
 Hooks.once("ready", async () => {
-  if (!game.user.isGM) return;
+  if (game.user !== game.users?.activeGM) return;
   const VERSION = 7;
   if ((game.settings.get("warhammer-dbc", "packFoldersVersion") || 0) >= VERSION) return;
   const STRUCT = [
@@ -201,177 +286,48 @@ let _cogTriggerAt = 0;
 
 Hooks.on("getSceneControlButtons", (controls) => {
   try {
-    const ICON = "fa-solid fa-circle-nodes";
+    if (!controls || typeof controls !== "object" || Array.isArray(controls)) return;
+
     // Открыть окно и сразу вернуть активным контролом «tokens», иначе группа
     // «залипает» активной и повторный клик не вызывает onChange (окно не открыть).
-    const CRAFT_ICON = "fa-solid fa-hammer";
-    const COG_ICON = "fa-solid fa-terminal";
-    const VEIL_ICON = "fa-solid fa-hand-sparkles";
-    const NEXUS_ICON = "fa-solid fa-diagram-project";
-    const triggerVeil = () => {
-      openVeilMystic();
-      setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
+    const resetToTokens = () => setTimeout(() => {
+      try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) { console.warn("warhammer-dbc | reset control:", e); }
+    }, 60);
+
+    const addPanelControl = (name, title, icon, order, onOpen, { toolTitle = title, toolIcon = icon } = {}) => {
+      const fire = () => { onOpen(); resetToTokens(); };
+      controls[name] = {
+        name, title, icon, order, visible: true,
+        onChange: (_event, active) => { if (active) fire(); },
+        tools: {
+          open: { name: "open", title: toolTitle, icon: toolIcon, order: 1, button: true, onChange: fire }
+        },
+        activeTool: "open"
+      };
     };
-    const triggerNexus = () => {
-      openSceneNexus();
-      setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
-    };
-    const ENV_ICON = "fa-solid fa-cloud-sun-rain";
-    const BATTLE_ICON = "fa-solid fa-chess-rook";
-    const CMD_ICON = "fa-solid fa-bullhorn";
-    const triggerEnv = () => {
-      openEnvironment();
-      setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
-    };
-    const triggerBattle = () => {
-      openBattleHQ();
-      setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
-    };
-    const triggerCommand = () => {
-      openCommandConsole();
-      setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
-    };
-    // «Звёздные системы» открывают шторку Картографа сектора (обзор протектората — внутри неё).
-    const trigger = () => {
-      toggleSectorDrawer(true);
-      setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
-    };
-    const triggerCraft = () => {
-      openCraftWorkshop();
-      setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
-    };
-    const triggerCog = () => {
+
+    const openCogDebounced = () => {
       const now = Date.now();
       if (now - _cogTriggerAt < 150) return;
       _cogTriggerAt = now;
       openCogitatorManager();
-      setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) {} }, 60);
     };
-    if (Array.isArray(controls)) {
-      // Foundry v12 и ранее — массив групп
-      controls.push({
-        name: "wh-systems", title: "Звёздные системы", icon: ICON, layer: null,
-        visible: true, activeTool: "open",
-        tools: [{ name: "open", title: "Обзор систем", icon: "fa-solid fa-table-list",
-                  button: true, onClick: () => trigger() }]
-      });
-      controls.push({
-        name: "wh-craft", title: "Крафт и Исследования", icon: CRAFT_ICON, layer: null,
-        visible: true, activeTool: "open",
-        tools: [{ name: "open", title: "Мастерская", icon: "fa-solid fa-flask",
-                  button: true, onClick: () => triggerCraft() }]
-      });
-      controls.push({
-        name: "wh-cog", title: "Когитаторы", icon: COG_ICON, layer: null,
-        visible: true, activeTool: "open",
-        tools: [{ name: "open", title: "Когитаторы", icon: "fa-solid fa-terminal",
-                  button: true, onClick: () => triggerCog() }]
-      });
-      controls.push({
-        name: "wh-veil", title: "Завеса и Мистика", icon: VEIL_ICON, layer: null,
-        visible: true, activeTool: "open",
-        tools: [{ name: "open", title: "Завеса и Мистика", icon: VEIL_ICON,
-                  button: true, onClick: () => triggerVeil() }]
-      });
-      controls.push({
-        name: "wh-nexus", title: "Нексус Сцен", icon: NEXUS_ICON, layer: null,
-        visible: true, activeTool: "open",
-        tools: [{ name: "open", title: "Нексус Сцен", icon: NEXUS_ICON,
-                  button: true, onClick: () => triggerNexus() }]
-      });
-      if (game.user.isGM) controls.push({
-        name: "wh-env", title: "Окружающая Среда", icon: ENV_ICON, layer: null,
-        visible: true, activeTool: "open",
-        tools: [{ name: "open", title: "Окружающая Среда", icon: ENV_ICON,
-                  button: true, onClick: () => triggerEnv() }]
-      });
-      controls.push({
-        name: "wh-battles", title: "Штаб Битв", icon: BATTLE_ICON, layer: null,
-        visible: true, activeTool: "open",
-        tools: [{ name: "open", title: "Штаб Битв", icon: BATTLE_ICON,
-                  button: true, onClick: () => triggerBattle() }]
-      });
-      controls.push({
-        name: "wh-command", title: "Командование", icon: CMD_ICON, layer: null,
-        visible: true, activeTool: "open",
-        tools: [{ name: "open", title: "Командный Пульт", icon: CMD_ICON,
-                  button: true, onClick: () => triggerCommand() }]
-      });
-    } else if (controls && typeof controls === "object") {
-      // Foundry v13 — объект-словарь групп (onChange, без устаревшего onClick)
-      controls["wh-systems"] = {
-        name: "wh-systems", title: "Звёздные системы", icon: ICON, order: 90, visible: true,
-        onChange: (_event, active) => { if (active) trigger(); },
-        tools: {
-          open: { name: "open", title: "Обзор систем", icon: "fa-solid fa-table-list",
-                  order: 1, button: true, onChange: () => trigger() }
-        },
-        activeTool: "open"
-      };
-      controls["wh-craft"] = {
-        name: "wh-craft", title: "Крафт и Исследования", icon: CRAFT_ICON, order: 91, visible: true,
-        onChange: (_event, active) => { if (active) triggerCraft(); },
-        tools: {
-          open: { name: "open", title: "Мастерская", icon: "fa-solid fa-flask",
-                  order: 1, button: true, onChange: () => triggerCraft() }
-        },
-        activeTool: "open"
-      };
-      controls["wh-cog"] = {
-        name: "wh-cog", title: "Когитаторы", icon: COG_ICON, order: 92, visible: true,
-        onChange: (_event, active) => { if (active) triggerCog(); },
-        tools: {
-          open: { name: "open", title: "Когитаторы", icon: "fa-solid fa-terminal",
-                  order: 1, button: true, onChange: () => triggerCog() }
-        },
-        activeTool: "open"
-      };
-      controls["wh-veil"] = {
-        name: "wh-veil", title: "Завеса и Мистика", icon: VEIL_ICON, order: 94, visible: true,
-        onChange: (_event, active) => { if (active) triggerVeil(); },
-        tools: {
-          open: { name: "open", title: "Завеса и Мистика", icon: VEIL_ICON,
-                  order: 1, button: true, onChange: () => triggerVeil() }
-        },
-        activeTool: "open"
-      };
-      controls["wh-nexus"] = {
-        name: "wh-nexus", title: "Нексус Сцен", icon: NEXUS_ICON, order: 95, visible: true,
-        onChange: (_event, active) => { if (active) triggerNexus(); },
-        tools: {
-          open: { name: "open", title: "Нексус Сцен", icon: NEXUS_ICON,
-                  order: 1, button: true, onChange: () => triggerNexus() }
-        },
-        activeTool: "open"
-      };
-      if (game.user.isGM) controls["wh-env"] = {
-        name: "wh-env", title: "Окружающая Среда", icon: ENV_ICON, order: 96, visible: true,
-        onChange: (_event, active) => { if (active) triggerEnv(); },
-        tools: {
-          open: { name: "open", title: "Окружающая Среда", icon: ENV_ICON,
-                  order: 1, button: true, onChange: () => triggerEnv() }
-        },
-        activeTool: "open"
-      };
-      controls["wh-battles"] = {
-        name: "wh-battles", title: "Штаб Битв", icon: BATTLE_ICON, order: 97, visible: true,
-        onChange: (_event, active) => { if (active) triggerBattle(); },
-        tools: {
-          open: { name: "open", title: "Штаб Битв", icon: BATTLE_ICON,
-                  order: 1, button: true, onChange: () => triggerBattle() }
-        },
-        activeTool: "open"
-      };
-      controls["wh-command"] = {
-        name: "wh-command", title: "Командование", icon: CMD_ICON, order: 98, visible: true,
-        onChange: (_event, active) => { if (active) triggerCommand(); },
-        tools: {
-          open: { name: "open", title: "Командный Пульт", icon: CMD_ICON,
-                  order: 1, button: true, onChange: () => triggerCommand() }
-        },
-        activeTool: "open"
-      };
+
+    // «Звёздные системы» открывают шторку Картографа сектора (обзор протектората — внутри неё).
+    addPanelControl("wh-systems", "Звёздные системы", "fa-solid fa-circle-nodes", 90,
+      () => toggleSectorDrawer(true), { toolTitle: "Обзор систем", toolIcon: "fa-solid fa-table-list" });
+    addPanelControl("wh-craft", "Крафт и Исследования", "fa-solid fa-hammer", 91,
+      () => openCraftWorkshop(), { toolTitle: "Мастерская", toolIcon: "fa-solid fa-flask" });
+    addPanelControl("wh-cog", "Когитаторы", "fa-solid fa-terminal", 92, openCogDebounced);
+    addPanelControl("wh-veil", "Завеса и Мистика", "fa-solid fa-hand-sparkles", 94, () => openVeilMystic());
+    addPanelControl("wh-nexus", "Нексус Сцен", "fa-solid fa-diagram-project", 95, () => openSceneNexus());
+    if (game.user.isGM) {
+      addPanelControl("wh-env", "Окружающая Среда", "fa-solid fa-cloud-sun-rain", 96, () => openEnvironment());
     }
+    addPanelControl("wh-battles", "Штаб Битв", "fa-solid fa-chess-rook", 97, () => openBattleHQ());
+    addPanelControl("wh-command", "Командование", "fa-solid fa-bullhorn", 98,
+      () => openCommandConsole(), { toolTitle: "Командный Пульт" });
+
     if (getSetting("enableHotbarMacros", true)) addSceneControlTools(controls);
   } catch (e) { console.warn("warhammer-dbc | scene control", e); }
 });

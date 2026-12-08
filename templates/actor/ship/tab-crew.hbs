@@ -1,0 +1,88 @@
+    {{!-- ═════════════ ЭКИПАЖ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="crew" data-group="primary">
+      <div class="shx-crew-top">
+        <section class="shx-panel">
+          <header class="shx-ph"><i class="fa-solid fa-people-group"></i><span>Экипаж</span>
+            <button type="button" class="ship-mutiny-roll shx-hbtn warn"><i class="fa-solid fa-hand-fist"></i>Тест бунта</button>
+          </header>
+          <div class="shx-cstat tone-{{shx.crew.cpTone}}">
+            <div class="shx-cstat-h"><span>Численность <small>CP</small></span><input type="number" name="system.crew.population" value="{{system.crew.population}}" min="0" max="100"/><em>%</em></div>
+            <div class="shx-meter big"><i style="width:{{shx.crew.cpPct}}%"></i></div>
+          </div>
+          <div class="shx-cstat tone-{{shx.crew.cmTone}}">
+            <div class="shx-cstat-h"><span>Мораль <small>CM</small></span><input type="number" name="system.crew.morale" value="{{system.crew.morale}}"/><em>/</em><input type="number" name="system.crew.moraleMax" value="{{system.crew.moraleMax}}"/></div>
+            <div class="shx-meter big"><i style="width:{{shx.crew.cmPct}}%"></i></div>
+          </div>
+          <div class="shx-crew-row">
+            <label class="shx-fld grow"><span>Выучка (CR)</span>
+              <select name="system.crew.rating">
+                <option value="" {{#if (eq system.crew.rating "")}}selected{{/if}}>— не задана —</option>
+                {{#each crewRatingTable as |r|}}<option value="{{r.label}}" {{#if (eq @root.system.crew.rating r.label)}}selected{{/if}}>{{r.label}} ({{r.skill}})</option>{{/each}}
+              </select>
+            </label>
+            <div class="shx-mini wide" data-tooltip="Равно бонусу Выучки (CR/10). Альтернатива — жёсткий потолок в 3 действия."><small>Действий НИП за СР</small><b>{{#if crewActions}}{{crewActions}}{{else}}—{{/if}}</b></div>
+          </div>
+          <div class="shx-btnrow">
+            <button type="button" class="ship-crew-recover" data-kind="morale" data-tooltip="Дары за Inf, сплочение, увольнение на берег"><i class="fa-solid fa-face-smile"></i>Поднять мораль</button>
+            <button type="button" class="ship-crew-recover" data-kind="population" data-tooltip="Вербовка, каторжники, отряды вербовщиков"><i class="fa-solid fa-user-plus"></i>Пополнить экипаж</button>
+            <button type="button" class="ship-mutiny-quell" data-tooltip="Встречный тест Command / Charm / Intimidation"><i class="fa-solid fa-gavel"></i>Подавить бунт</button>
+          </div>
+        </section>
+
+        <section class="shx-panel {{#if shx.crew.mutiny}}alarm{{/if}}">
+          <header class="shx-ph"><i class="fa-solid fa-triangle-exclamation"></i><span>Активные эффекты</span><em>CP {{crewPopVal}} · CM {{crewMoraleVal}}</em></header>
+          {{#each crewPopActive as |r|}}<div class="shx-fx {{#if r.mutiny}}mutiny{{/if}}"><b>CP ≤{{r.t}}</b><span>{{r.fx}}</span></div>{{/each}}
+          {{#each crewMoraleActive as |r|}}<div class="shx-fx {{#if r.mutiny}}mutiny{{/if}}"><b>CM ≤{{r.t}}</b><span>{{r.fx}}</span></div>{{/each}}
+          {{#unless crewPopActive.length}}{{#unless crewMoraleActive.length}}<div class="shx-ok"><i class="fa-solid fa-check"></i>Экипаж в порядке — активных штрафов нет.</div>{{/unless}}{{/unless}}
+        </section>
+      </div>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-user-tie"></i><span>Командный состав</span><em>перетащите персонажа на должность</em>
+          <span class="shx-addpost">
+            <select class="ship-officer-select">
+              {{#each officerPosts as |p|}}<option value="{{p}}">{{p}}</option>{{/each}}
+              <option value="Офицер">— своя должность —</option>
+            </select>
+            <button type="button" class="ship-officer-add shx-hbtn"><i class="fa-solid fa-plus"></i>должность</button>
+          </span>
+        </header>
+        <div class="ship-officer-list shx-officers">
+          {{#each officers as |o|}}
+          <div class="ship-officer-row shx-officer{{#if o.missing}} ship-officer-missing{{/if}}{{#if o.occupied}} ship-officer-filled{{/if}}" data-officer-id="{{o.id}}" data-uuid="{{o.uuid}}">
+            <span class="ship-officer-grip" draggable="true" data-tooltip="Перетащите, чтобы поменять местами"><i class="fas fa-grip-vertical"></i></span>
+            {{#if o.occupied}}<img class="ship-officer-img ship-officer-open" src="{{o.img}}" data-tooltip="Открыть лист" alt=""/>
+            {{else}}<span class="shx-officer-slot"><i class="fa-solid fa-user-plus"></i></span>{{/if}}
+            <div class="shx-officer-main">
+              <input class="ship-officer-title" type="text" value="{{o.title}}" data-tooltip="Название должности"/>
+              {{#if o.occupied}}<span class="ship-officer-name ship-officer-open">{{o.name}}</span>
+              {{else}}<span class="ship-officer-empty">— вакантно —</span>{{/if}}
+            </div>
+            {{#if o.occupied}}<a class="ship-officer-clear" data-tooltip="Освободить"><i class="fas fa-user-minus"></i></a>{{/if}}
+            <a class="ship-officer-remove" data-tooltip="Удалить должность"><i class="fas fa-times"></i></a>
+          </div>
+          {{else}}
+          <div class="shx-empty">Должностей нет. Добавьте их кнопкой выше и перетащите персонажей.</div>
+          {{/each}}
+        </div>
+        <div class="shx-hintline">Стрельба берёт BS Мастера-канонира (или впишите вручную в окне огня).</div>
+      </section>
+
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-book-open"></i><span>Справка</span></header>
+        <details class="shx-ref"><summary>Таблица численности (CP)</summary>
+          {{#each crewPop as |r|}}<div class="shx-ref-row two"><b>≤ {{r.t}}</b><span>{{r.fx}}</span></div>{{/each}}
+        </details>
+        <details class="shx-ref"><summary>Таблица морали (CM)</summary>
+          {{#each crewMorale as |r|}}<div class="shx-ref-row two"><b>≤ {{r.t}}</b><span>{{r.fx}}</span></div>{{/each}}
+        </details>
+        <details class="shx-ref"><summary>Бунт и восстановление</summary>
+          <div class="shx-ref-text">
+            <p><b>Бунт.</b> При CM ≤ 70/40/10 — тест Command +0; провал → часть экипажа бунтует (в бою бросок откладывается до конца боя; несколько порогов за бой — один тест). Подавление: встречный Command / Charm / Intimidation. Command: победа → CP и CM −1d5. Charm/Intimidation: победа → CM −1d10. Бунтовщики победили на 4+ СУ — бунт удался, потеря корабля.</p>
+            <p><b>Мораль.</b> Траты Inf: фрегаты/транспорты/рейдеры +1d10 CM за единицу, тяжёлые +1d5. Charm −10 / Intimidation −10: +2 CM за успех (раз за встречу). Высадка: необитаемая планета — 3 недели до предела; населённая — 2 недели; с тратой денег (Inf +20) — 1 неделя.</p>
+            <p><b>Численность.</b> Пополнение только на населённой людьми планете: тест реквизиции (Доступность +20, зависит от мира). Вербовка из трущоб: Common Lore (Sump) / Forbidden Lore (Underworld) + Commerce. Каторжники: бесплатно, но CM −1d10+10 (не восстановить, пока корабль здесь). Выше предела восстановить нельзя.</p>
+            <p><b>CP, CM, Выучка.</b> CP — % от полного экипажа (старт 100). CM — мораль (старт 100). Выучка задаёт навык НИП и число их действий за СР.</p>
+          </div>
+        </details>
+      </section>
+    </div>

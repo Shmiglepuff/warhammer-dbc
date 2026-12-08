@@ -11,6 +11,7 @@ import { CONDITIONS_DEF } from "../sheet-helpers.mjs";
 import { TALENT_LIBRARY } from "../../constants/talents-library.mjs";
 import { TRAIT_LIBRARY } from "../../constants/traits-library.mjs";
 import { gearTextRu } from "../../constants/gear-localization.mjs";
+import { esc } from "../../helpers/html.mjs";
 export { gearNameRu } from "../../constants/gear-localization.mjs";
 
 export { WhDialog as Dialog } from "../../helpers/dialog.mjs";
@@ -456,7 +457,7 @@ export async function _applyEffectExtras(target, fx) {
       const r = await new Roll(_resolveCharFormula(fx.healFormula, chars)).evaluate();
       rolls.push(r);
       Object.assign(updates, _computeWoundHealing(target.system, r.total));
-      lines.push(`${rollIcon("heart","#ff8a8a")}Лечение: <b>${fx.healFormula}</b> = <b>${r.total}</b>`);
+      lines.push(`${rollIcon("heart","#ff8a8a")}Лечение: <b>${esc(fx.healFormula)}</b> = <b>${r.total}</b>`);
     } catch(e) { console.error("healFormula:", e); }
   }
 
@@ -473,7 +474,7 @@ export async function _applyEffectExtras(target, fx) {
       const r = await new Roll(_resolveCharFormula(fx.woundDamage, chars)).evaluate();
       rolls.push(r);
       Object.assign(updates, _computeWoundDamage(target.system, r.total));
-      lines.push(`${rollIcon("burst","#ff6b6b")}Непоглощаемый урон в Раны: <b>${fx.woundDamage}</b> = <b style="color:#ff7a7a;">${r.total}</b>`);
+      lines.push(`${rollIcon("burst","#ff6b6b")}Непоглощаемый урон в Раны: <b>${esc(fx.woundDamage)}</b> = <b style="color:#ff7a7a;">${r.total}</b>`);
     } catch(e) { console.error("woundDamage:", e); }
   }
 

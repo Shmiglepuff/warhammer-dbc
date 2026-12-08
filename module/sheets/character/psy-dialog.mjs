@@ -1,0 +1,372 @@
+// module/sheets/character/psy-dialog.mjs
+// Диалог манифестации психосилы и синхронизированный живой предпросмотр (через computePsyManifestPlan).
+
+import { PSY_DISCIPLINES } from "../../constants/disciplines.mjs";
+import { ASTRO_DISTANCES, ASTRO_INTERFERENCE, PSY_NATURES, PSY_PATHS, PSY_POWER_TYPES } from "../../constants/psyker.mjs";
+import { AELDARI_RACES } from "../../constants/races.mjs";
+import { esc } from "../../helpers/html.mjs";
+import { toadFailK, toadSplitOn } from "../../helpers/toad-rules.mjs";
+import { Dialog } from "./shared.mjs";
+import {
+  WORLD_SINGER_BIOMES,
+  checkPsySustainAllowance,
+  computePsyManifestPlan,
+  drukhariPsyPainMods,
+  hasEldarLinguistics10,
+  isAncientMasteryCaster,
+  validateRunePowerWay,
+  worldSingerMusicianThreshold
+} from "./psy-rules.mjs";
+
+const parseIdx = (v) => {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? n : -1;
+};
+
+export function showManifestDialog(sheet, item) {
+  const sys = item.system;
+  const psy = sheet.actor.system.psyker || {};
+  const isEldar = isAncientMasteryCaster(sheet.actor);
+  const isAeldariRace = AELDARI_RACES.includes(sheet.actor.system.race);
+  const nature = isEldar ? "ancientMastery" : (psy.class || "bound");
+
+  if (sheet.actor.system.alignment === "loyalist" && sys.discipline === "highSorcery") {
+    ui.notifications.error("Запретная дисциплина: Высшее Колдовство полностью недоступно лоялистам (Книга Трона Revised, стр. 132).");
+    return;
+  }
+  const sustainCheck = checkPsySustainAllowance(sheet.actor);
+  const rawCurPR = sustainCheck.currentRating;
+  const maxPR = Math.max(0, rawCurPR);
+  const basePRNum = Math.max(1, Number(psy.rating) || 1);
+  const inNullField = !!sheet.actor.system.conditions?.nullField;
+  const nullStrength = Number(sheet.actor.getFlag?.("warhammer-dbc", "nullFieldStrength")) || 6;
+  if (!sustainCheck.allowed) {
+    ui.notifications.warn(`Невозможно манифестировать «${item.name}»: текущий Пси-Рейтинг (тPR) равен 0 (все ${psy.sustain || 0} PR уходят на поддержание).`);
+    return;
+  }
+
+  const minPR = 1;
+  const cast = sheet._resolvePsyCastAttr(sys);
+  const charAbbr = cast.abbr;
+  const charVal = cast.val;
+
+  const isWorldSinger = sys.discipline === "worldSinger";
+  const isWarlockOrSpirit = sys.discipline === "warlock" || sys.discipline === "spiritSeer";
+  const musicianInfo = isWorldSinger ? worldSingerMusicianThreshold(sheet.actor) : null;
+  const defaultNoLang = isWarlockOrSpirit && !hasEldarLinguistics10(sheet.actor);
+  const drukhariPain = drukhariPsyPainMods(sheet.actor);
+
+  let prOptions = "";
+  const top = Math.max(1, isEldar && rawCurPR <= 0 ? basePRNum : maxPR);
+  const defaultPrSel = (isEldar && rawCurPR <= 0) ? 1 : top;
+  for (let p = minPR; p <= top; p++) {
+    prOptions += `<option value="${p}" ${p === defaultPrSel ? "selected" : ""}>${p}</option>`;
+  }
+  const prWarn = rawCurPR <= 0
+    ? `<div class="pm-warn">${esc(sustainCheck.warning || `тPR = ${rawCurPR}: 1 непоглощаемый E/ход до 0 Ран.`)}</div>`
+    : (psy.sustain ? `<div class="pm-note">тPR ${rawCurPR} = бPR ${psy.rating || 0} − ${psy.sustain} на поддержание.</div>` : "");
+
+  const pathOptions = Object.entries(PSY_PATHS).map(([k, p]) =>
+    `<option value="${k}">${esc(p.label)}</option>`).join("");
+
+  const profiles = sys.profiles || [];
+  const variants = sys.variants || [];
+  const NATx = PSY_NATURES[nature] || PSY_NATURES.bound;
+  const nonEldarDiscPen = (!isAeldariRace && (isWorldSinger || isWarlockOrSpirit)) ? -30 : 0;
+  const isAstroPow = /Астральн(ая Телепатия|ый Слушатель)|Astral (Telepathy|Listener)|Толкование Снов|Dream Deciphering/i.test(item.name || "");
+  const nullWarn = inNullField
+    ? `<div class="pm-warn">Нуль-поле (Порог ${nullStrength}): продавливание возможно ТОЛЬКО в Усиленном режиме (Push) при эPR &gt; ${nullStrength} (эффект: эPR−${nullStrength}, мин. 1; +20 к Феноменам).</div>`
+    : "";
+  const drukhariPainWarn = drukhariPain.active
+    ? `<div class="pm-note">Псайкер-Друкхари (${drukhariPain.painPoints} Боли): <b>+${drukhariPain.manifestBonus}</b> к манифестации и <b>+${drukhariPain.phenBonus}</b> к Феноменам (Феномен: 3 Боли / Прорыв: 6 Боли).</div>`
+    : "";
+
+  const split = toadSplitOn(), failK = toadFailK();
+  const psyMeta = {
+    item, isEldar, split, failK, isWorldSinger, isWarlockOrSpirit,
+    basePR: Number(psy.rating) || 0,
+    powerSys: {
+      discipline: sys.discipline || "",
+      testChar: sys.testChar || "",
+      cor: !!sys.cor,
+      divine: !!sys.divine,
+      sustainable: !!sys.sustainable
+    }
+  };
+
+  const worldSingerHtml = isWorldSinger ? `
+      <div class="pm-row">
+        <label><input id="psy-ws-musician" type="checkbox"/> Trade (Musician) (F) (${musicianInfo.val}) вместо ${esc(charAbbr)} (${charVal})</label>
+      </div>
+      <div class="pm-row">
+        <label>Биом (Мировой Певец)</label>
+        <select id="psy-ws-biome" class="pm-input pm-wide">
+          ${WORLD_SINGER_BIOMES.map(b => `<option value="${esc(b.key)}" data-mod="${b.mod}">${esc(b.label)}</option>`).join("")}
+        </select>
+      </div>
+      ${nonEldarDiscPen ? `<div class="pm-warn">Не-эльдар (Мировой Певец): постоянный штраф −30 к манифестации.</div>` : ""}
+      <div class="pm-note" id="pm-ws-indirect-note">Вне природной местности психосила теряет свойство «Непрямое».</div>` : "";
+
+  const warlockSpiritHtml = isWarlockOrSpirit ? `
+      ${nonEldarDiscPen ? `<div class="pm-warn">Не-эльдар (${sys.discipline === "warlock" ? "Варлок" : "Провидец Духов"}): постоянный штраф −30 к манифестации.</div>` : ""}
+      <div class="pm-row">
+        <label><input id="psy-eldar-no-runes" type="checkbox"/> Без Эльдарских Рун (−10)</label>
+      </div>
+      <div class="pm-row">
+        <label><input id="psy-eldar-no-lang" type="checkbox" ${defaultNoLang ? "checked" : ""}/> Без Linguistics (LamEldannar)+10 (−10)</label>
+      </div>` : "";
+
+  const discLabel = (PSY_DISCIPLINES?.[sys.discipline]?.label) || "";
+  const typeLabel = (PSY_POWER_TYPES?.[sys.powerType]) || sys.powerType || "";
+  const dmgLabel = sys.damage ? ` · урон ${esc(sys.damage)}` : "";
+
+  const content = `
+    <div class="wh-psy-manifest">
+      <div class="pm-header">
+        <span class="pm-sigil">✨</span>
+        <div class="pm-titles">
+          <div class="pm-name">${esc(item.name)}</div>
+          <div class="pm-sub">${esc([discLabel, typeLabel].filter(Boolean).join(" · "))}${dmgLabel}</div>
+        </div>
+        <span class="pm-nature" data-tooltip="Природа Дара">${esc(NATx.label || nature)}</span>
+      </div>
+
+      <div class="pm-preview">
+        <div class="pm-prev-thr-wrap">
+          <div class="pm-prev-lbl">Порог психотеста (<span id="pm-char-abbr">${esc(charAbbr)}</span>)</div>
+          <div class="pm-prev-thr" id="pm-thr">—</div>
+        </div>
+        <div class="pm-prev-meta">
+          <div class="pm-prev-chip">эPR <b id="pm-epr">—</b></div>
+          <div class="pm-prev-chip pm-prev-phen" id="pm-phen">—</div>
+        </div>
+      </div>
+
+      <div class="pm-modes" role="group" aria-label="Режим">
+        <button type="button" class="pm-mode" data-mode="safe" data-tooltip="эPR = ½ mPR (▲). Феномены не вызываются.">Безопасный</button>
+        <button type="button" class="pm-mode is-on" data-mode="normal" data-tooltip="эPR = mPR. Феномен при дубле на успехе или 99.">Обычный</button>
+        <button type="button" class="pm-mode" data-mode="push" data-tooltip="эPR = mPR + бонус Природы. Феномен гарантирован.">Усиленный</button>
+      </div>
+      <input type="hidden" id="psy-mode" value="normal"/>
+
+      <div class="pm-row">
+        <label>Манифест. PR</label>
+        <select id="psy-pr" class="pm-input">${prOptions}</select>
+        ${(NATx.pushBonusType === "choice") ? `
+        <label class="pm-push-lbl" data-tooltip="Бонус к эPR в Усиленном режиме: +${NATx.pushPhenValue} к Феноменам за каждый пункт (стр. 289)">Усиление</label>
+        <select id="psy-push-bonus" class="pm-input">
+          ${Array.from({ length: NATx.pushChoiceMax || 4 }, (_, i) => `<option value="${i + 1}">+${i + 1}</option>`).join("")}
+        </select>` : ""}
+      </div>
+      ${prWarn}
+      ${nullWarn}
+      ${drukhariPainWarn}
+      ${worldSingerHtml}
+      ${warlockSpiritHtml}
+      ${split ? `
+      <div class="pm-row">
+        <label data-tooltip="Опц. правило 3 «Жабьей Книги»: каждый эPR, отданный тесту, даёт +10 к психотесту и не идёт в эффект. PR Усиленного режима всегда дают +5 и идут в эффект.">эPR → тест</label>
+        <input id="psy-split" class="pm-input pm-num" type="number" value="0" min="0"/>
+        <span class="pm-note" id="pm-split-eff"></span>
+      </div>` : ""}
+
+      <div class="pm-row">
+        <label>Путь Силы</label>
+        <select id="psy-path" class="pm-input pm-wide">${pathOptions}</select>
+      </div>
+      <div class="pm-row pm-rune-fate-row" style="display:none">
+        <label><input id="psy-rune-fate-free" type="checkbox" checked/> Руна Судьбы: цена поддержания → 0 (на 1 манифестацию)</label>
+      </div>
+      <div class="pm-note pm-rune-note" style="display:none"></div>
+      <div class="pm-row pm-sig-ledger" style="display:none">
+        <label><input id="psy-sigillite-ledger" type="checkbox" checked/> Руна из Реестра (спишет ${Math.max(2, (Number(sys.prRequired) || 1) * 2)} Рун)</label>
+      </div>
+      ${isAstroPow ? `
+      <div class="pm-row">
+        <label>Дальность Астропатии</label>
+        <select id="psy-astro-dist" class="pm-input pm-wide">
+          ${ASTRO_DISTANCES.map(d => `<option value="${d.key}" ${d.key === "subsector" ? "selected" : ""}>${esc(d.label)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="pm-row">
+        <label>Помехи Варпа</label>
+        <select id="psy-astro-int" class="pm-input pm-wide">
+          ${ASTRO_INTERFERENCE.map(x => `<option value="${x.key}">${esc(x.label)}</option>`).join("")}
+        </select>
+      </div>` : ""}
+      ${profiles.length ? `
+      <div class="pm-row">
+        <label>Профиль</label>
+        <select id="psy-profile" class="pm-input pm-wide">
+          <option value="-1">Основной</option>
+          ${profiles.map((p, i) => `<option value="${i}">${esc(p.label || ("Профиль " + (i + 1)))}${p.damage ? ` (${esc(p.damage)})` : ""}</option>`).join("")}
+        </select>
+      </div>` : `<input type="hidden" id="psy-profile" value="-1"/>`}
+      ${variants.length ? `
+      <div class="pm-row">
+        <label>Вариация</label>
+        <select id="psy-variant" class="pm-input pm-wide">
+          <option value="-1">— нет —</option>
+          ${variants.map((v, i) => `<option value="${i}">${esc(v.label || ("Вариация " + (i + 1)))}${v.testMod ? ` (${v.testMod >= 0 ? "+" : ""}${v.testMod})` : ""}</option>`).join("")}
+        </select>
+      </div>` : `<input type="hidden" id="psy-variant" value="-1"/>`}
+
+      <details class="pm-adv">
+        <summary>Дополнительно</summary>
+        <div class="pm-row">
+          <label>Мод. PR (±)</label>
+          <input id="psy-pr-mod" class="pm-input pm-num" type="number" value="0" data-tooltip="Таланты/ситуации: каст по PR±N"/>
+          <label>Доп. мод. теста</label>
+          <input id="psy-mod" class="pm-input pm-num" type="number" value="0"/>
+        </div>
+        <div class="pm-row">
+          <label>эPR урона</label>
+          <input id="psy-pr-dmg" class="pm-input pm-num" type="number" value="0" min="0" data-tooltip="0 = полный эPR. Можно снизить эPR только для урона (мин. 1)"/>
+          <label>эPR дальности</label>
+          <input id="psy-pr-range" class="pm-input pm-num" type="number" value="0" min="0" data-tooltip="0 = полный эPR. Можно снизить эPR только для дальности (мин. 1)"/>
+        </div>
+      </details>
+    </div>`;
+
+  const dlg = new Dialog({
+    title: `Манифестация: ${item.name}`,
+    content,
+    buttons: {
+      cast: {
+        icon: '<i class="fas fa-hat-wizard"></i>', label: "Психотест!",
+        callback: async html => {
+          await sheet._executePsychotest(item, {
+            mPR:              parseInt(html.find("#psy-pr").val(), 10) || minPR,
+            prMod:            parseInt(html.find("#psy-pr-mod").val(), 10) || 0,
+            mode:             html.find("#psy-mode").val() || "normal",
+            path:             html.find("#psy-path").val() || "",
+            modifier:         parseInt(html.find("#psy-mod").val(), 10) || 0,
+            eldar:            isEldar,
+            pushChoice:       parseInt(html.find("#psy-push-bonus").val(), 10) || 1,
+            damagePR:         parseInt(html.find("#psy-pr-dmg").val(), 10) || 0,
+            rangePR:          parseInt(html.find("#psy-pr-range").val(), 10) || 0,
+            split:            parseInt(html.find("#psy-split").val(), 10) || 0,
+            profileIdx:       parseIdx(html.find("#psy-profile").val()),
+            variantIdx:       parseIdx(html.find("#psy-variant").val()),
+            sigilliteLedger:  html.find("#psy-sigillite-ledger").is(":checked"),
+            astroDist:        html.find("#psy-astro-dist").val() || "",
+            astroInt:         html.find("#psy-astro-int").val() || "",
+            useMusician:      html.find("#psy-ws-musician").is(":checked"),
+            worldSingerBiome: html.find("#psy-ws-biome").val() || "none",
+            noEldarRunes:     html.find("#psy-eldar-no-runes").is(":checked"),
+            noEldarLang:      html.find("#psy-eldar-no-lang").is(":checked"),
+            runeFateFree:     html.find("#psy-rune-fate-free").length ? html.find("#psy-rune-fate-free").is(":checked") : true
+          });
+        }
+      },
+      cancel: { label: "Отмена" }
+    },
+    default: "cast",
+    render: html => wirePsyManifestPreview(sheet, html, psyMeta, dlg)
+  }, { classes: ["dialog", "wh-attack-dialog", "warhammer-dbc", "wh-holo", "wh-psy-dialog"], width: 400 });
+  dlg.render(true);
+}
+
+/** Живой предпросмотр диалога манифестации через общий расчёт computePsyManifestPlan. */
+export function wirePsyManifestPreview(sheet, html, m, dlg = null) {
+  const el = html[0] ?? html;
+  const q = (sel) => el.querySelector(sel);
+  const modeInput = q("#psy-mode");
+
+  const recalc = () => {
+    const path = q("#psy-path")?.value || "";
+    const rawMode = modeInput.value || "normal";
+    const opts = {
+      mPR:              parseInt(q("#psy-pr")?.value, 10) || 0,
+      prMod:            parseInt(q("#psy-pr-mod")?.value, 10) || 0,
+      mode:             rawMode,
+      path,
+      modifier:         parseInt(q("#psy-mod")?.value, 10) || 0,
+      eldar:            m.isEldar,
+      pushChoice:       parseInt(q("#psy-push-bonus")?.value, 10) || 1,
+      split:            parseInt(q("#psy-split")?.value, 10) || 0,
+      variantIdx:       parseIdx(q("#psy-variant")?.value),
+      astroDist:        q("#psy-astro-dist")?.value || "",
+      astroInt:         q("#psy-astro-int")?.value || "",
+      useMusician:      m.isWorldSinger && Boolean(q("#psy-ws-musician")?.checked),
+      worldSingerBiome: q("#psy-ws-biome")?.value || "none",
+      noEldarRunes:     m.isWarlockOrSpirit && Boolean(q("#psy-eldar-no-runes")?.checked),
+      noEldarLang:      m.isWarlockOrSpirit && Boolean(q("#psy-eldar-no-lang")?.checked)
+    };
+
+    const plan = computePsyManifestPlan(sheet.actor, m.item, opts, {
+      getFatiguePenalty: (k) => sheet._getFatiguePenalty(k)
+    });
+
+    const sigRow = el.querySelector(".pm-sig-ledger");
+    if (sigRow) sigRow.style.display = (path === "sigilliteRunes") ? "" : "none";
+    const runeFateRow = el.querySelector(".pm-rune-fate-row");
+    if (runeFateRow) runeFateRow.style.display = (path === "runeFate" && m.powerSys?.sustainable) ? "" : "none";
+    const runeNoteEl = el.querySelector(".pm-rune-note");
+    if (runeNoteEl) {
+      if (path === "runeFate" || path === "runeBattle") {
+        const rChk = validateRunePowerWay(path, m.powerSys, m.basePR);
+        const downgradeSuffix = plan.runeDowngraded ? " · Усиленный режим недоступен → Обычный." : "";
+        runeNoteEl.textContent = rChk.ok ? `${rChk.note}${downgradeSuffix}` : `⚠ ${rChk.reason}`;
+        runeNoteEl.className = rChk.ok ? "pm-note pm-rune-note" : "pm-warn pm-rune-note";
+        runeNoteEl.style.display = "";
+      } else {
+        runeNoteEl.style.display = "none";
+      }
+    }
+
+    const wsInd = q("#pm-ws-indirect-note");
+    if (wsInd) wsInd.style.display = (m.isWorldSinger && (q("#psy-ws-biome")?.value || "none") === "none") ? "" : "none";
+
+    if (m.split) {
+      const inp = q("#psy-split");
+      if (inp) inp.max = plan.splitCap;
+      const eff = q("#pm-split-eff");
+      if (eff) eff.textContent = `эффект: эPR ${plan.ePR}`;
+    }
+
+    let phenText = "";
+    if (plan.effMode === "safe") {
+      phenText = "Феноменов нет";
+    } else if (plan.effMode === "normal") {
+      phenText = m.isEldar ? "Феномен: дубль 66 / крит-провал" : "Феномен: дубль / 99";
+      if (m.failK && !m.isEldar) phenText += ` / провал: ${Math.max(1, 100 - m.failK * plan.fullEPR)}+`;
+    } else {
+      phenText = "Феномен гарантирован";
+    }
+
+    const abbrEl = q("#pm-char-abbr");
+    if (abbrEl) abbrEl.textContent = plan.cast.abbr;
+    q("#pm-thr").textContent = plan.threshold;
+    q("#pm-epr").textContent = m.split && plan.split
+      ? `${plan.ePR}${plan.eprSuffix} (+${plan.split} в тест)`
+      : `${plan.fullEPR}${plan.eprSuffix}`;
+    const phenEl = q("#pm-phen");
+    phenEl.textContent = phenText;
+    phenEl.classList.toggle("danger", plan.effMode === "push");
+    phenEl.classList.toggle("safe", plan.effMode === "safe");
+  };
+
+  el.querySelectorAll(".pm-mode").forEach(b => b.addEventListener("click", () => {
+    el.querySelectorAll(".pm-mode").forEach(x => x.classList.remove("is-on"));
+    b.classList.add("is-on");
+    modeInput.value = b.dataset.mode;
+    const pushLbl = el.querySelector(".pm-push-lbl");
+    const pushSel = q("#psy-push-bonus");
+    if (pushLbl && pushSel) {
+      const on = b.dataset.mode === "push";
+      pushLbl.style.opacity = pushSel.style.opacity = on ? "1" : "0.4";
+    }
+    recalc();
+  }));
+  el.querySelectorAll("select, input").forEach(inp => {
+    inp.addEventListener("change", recalc);
+    inp.addEventListener("input", recalc);
+  });
+
+  const details = el.querySelector(".pm-adv");
+  if (details) {
+    details.addEventListener("toggle", () => dlg?.setPosition?.({ height: "auto" }));
+  }
+  recalc();
+}

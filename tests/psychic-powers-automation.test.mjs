@@ -456,8 +456,12 @@ test("5. Конструктор кастомных психосил, пресе�
   assert.ok(condKeys.has("stupor"), "CONDITIONS_DEF содержит stupor");
   assert.ok(condKeys.has("nullField"), "CONDITIONS_DEF содержит nullField");
 
-  // Шаблон psychic-power.hbs не содержит коллизии .wprop-remove на чужих кнопках, и включает logic + cost
-  const hbs = fs.readFileSync(path.join(ROOT, "templates", "item", "parts", "psychic-power.hbs"), "utf8");
+  // Шаблон psychic-power.hbs (вместе с модульными партиалами psy/*.hbs) не содержит коллизии .wprop-remove и включает logic + cost
+  const psyPartsDir = path.join(ROOT, "templates", "item", "parts", "psy");
+  const hbs = [
+    fs.readFileSync(path.join(ROOT, "templates", "item", "parts", "psychic-power.hbs"), "utf8"),
+    ...fs.readdirSync(psyPartsDir).filter(f => f.endsWith(".hbs")).map(f => fs.readFileSync(path.join(psyPartsDir, f), "utf8"))
+  ].join("\n");
   const sampleCtx = { system: { effects: {} } };
   preparePsyConstructorContext({ name: "Test", system: sampleCtx.system }, sampleCtx);
   assert.ok(sampleCtx.psyTestCharOptions.some(o => o.key === "logic"), "psyTestCharOptions поддерживает testChar=logic");

@@ -9,11 +9,17 @@ import { bindVehicleShipHandlers }      from "./hooks/chat-vehicle-ship.mjs";
 import { bindWeaponPropEffectHandlers } from "./hooks/weapon-prop-effects.mjs";
 import { bindSoulBurnHandlers }         from "./hooks/soul-burn.mjs";
 import { attachFateContextMenu }        from "./hooks/fate-menu.mjs";
+import { registerDocumentLifecycleHooks } from "./hooks/document-lifecycle.mjs";
 
 export { dmgFromDataset }   from "./hooks/dataset.mjs";
 export { _resolveSoulBurn } from "./hooks/soul-burn.mjs";
 
+let _hooksRegistered = false;
+
 export function registerHooks() {
+  if (_hooksRegistered) return;
+  _hooksRegistered = true;
+  registerDocumentLifecycleHooks();
   Hooks.once("ready", () => registerDamageRelay());
 
   // ── Обработчики кнопок в чате ────────────────────────────────────────────

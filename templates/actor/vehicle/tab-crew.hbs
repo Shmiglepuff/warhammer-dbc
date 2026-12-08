@@ -1,0 +1,35 @@
+    {{!-- ═════════════ ЭКИПАЖ ═════════════ --}}
+    <div class="tab veh-tab" data-tab="crew" data-group="primary">
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-users"></i><span>Места в машине</span><em>{{vhx.crewFilled}} из {{vhx.crewTotal}} занято</em>
+          <span class="shx-addpost veh-add-bar">
+            <select class="veh-add-role">{{#each crewRoles as |l k|}}<option value="{{k}}" {{#if (eq k "gunner")}}selected{{/if}}>{{l}}</option>{{/each}}</select>
+            <input class="veh-add-count" type="number" min="1" max="20" value="1" data-tooltip="Сколько мест"/>
+            <button type="button" class="veh-add-stations shx-hbtn"><i class="fa-solid fa-plus"></i>места</button>
+          </span>
+        </header>
+        <div class="shx-officers vhx-stations">
+          {{#each stations as |s|}}
+          <div class="veh-station-row shx-officer{{#if s.occupied}} ship-officer-filled{{/if}}{{#if s.missing}} veh-crew-missing{{/if}}" data-station-id="{{s.id}}" data-uuid="{{s.uuid}}">
+            {{#if s.occupied}}<img class="ship-officer-img veh-station-open" src="{{s.img}}" alt="" data-tooltip="Открыть лист"/>
+            {{else}}<span class="shx-officer-slot"><i class="fa-solid {{s.icon}}"></i></span>{{/if}}
+            <div class="shx-officer-main">
+              <span class="vhx-role"><i class="fa-solid {{s.icon}}"></i>{{s.label}}</span>
+              {{#if s.occupied}}<span class="ship-officer-name veh-station-open">{{s.name}}{{#if s.bs}} <small class="vhx-bs">BS {{s.bs}}</small>{{/if}}</span>
+              {{else}}<span class="ship-officer-empty">— перетащите персонажа —</span>{{/if}}
+            </div>
+            {{#if s.occupied}}<a class="veh-station-clear ship-officer-clear" data-tooltip="Высадить"><i class="fa-solid fa-user-minus"></i></a>{{/if}}
+            <a class="veh-station-remove ship-officer-remove" data-tooltip="Удалить место"><i class="fa-solid fa-xmark"></i></a>
+          </div>
+          {{else}}
+          <div class="shx-empty">Мест нет. Добавьте места кнопкой выше, затем перетащите на них персонажей.</div>
+          {{/each}}
+        </div>
+        <div class="shx-hintline">Орудие привязывается к месту на вкладке «Бой» (раздел «Установка»). Персонаж на месте оператора даёт своё BS при стрельбе.</div>
+      </section>
+
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-book-open"></i><span>Действия экипажа</span></header>
+        {{#each crewActions as |a|}}<div class="shx-ref-row"><b>{{a.name}}</b><em>{{a.action}} · {{a.type}}</em><span>{{a.desc}}</span></div>{{/each}}
+      </section>
+    </div>

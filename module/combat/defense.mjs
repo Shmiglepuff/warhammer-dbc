@@ -54,7 +54,7 @@ function _evadeSituational(actor, charKey, skillKey = "") {
   const c = actor.system.conditions || {};
   // Усталость: −10 на все тесты, кроме T/Inf/Cor (стр. 43). Tireless / Mental Fortitude / Feast of Fear / Stuff of Nightmares.
   const fatEval = evaluateFatiguePenalty(actor, charKey);
-  if (fatEval.penalty !== 0) { mod += fatEval.penalty; parts.push("усталость −10"); }
+  if (fatEval.penalty !== 0) { mod += fatEval.penalty; parts.push(`усталость ${fatEval.penalty >= 0 ? "+" : "−"}${Math.abs(fatEval.penalty)}`); }
   // Лежачий: −20 на WS и Dodge (стр. 32)
   if (c.prone) { mod -= 20; parts.push("лежит −20"); }
   // Ослеплён (стр. 43): −30 на физические Избегания (WS/Dodge).

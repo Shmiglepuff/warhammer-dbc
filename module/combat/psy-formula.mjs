@@ -267,12 +267,31 @@ export function psyValue(expr, ctx = {}) {
   return Number.isFinite(v) ? Math.round(v) : null;
 }
 
+/** Разбивает строку по разделителю sep только на верхнем уровне скобок (depth === 0). */
+function _splitTopLevel(str, sep) {
+  const parts = [];
+  let depth = 0, cur = "";
+  for (const ch of str) {
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    if (ch === sep && depth === 0) {
+      parts.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  parts.push(cur.trim());
+  return parts;
+}
+
 /**
  * Унифицированный парсер строки свойств оружия/психосилы в массив
  * `{ key, rating, rating2, ratingF?, rating2F? }`.
  * Понимает:
  *  • запятые вне скобок и опечатку «Shocking. Warp Weapon»
  *  • слэш-рейтинги «Arc (6/2d10+PR)» и запятые внутри скобок «Haywire (0, PR)», «Toxic (PR, 2d10+PR)»
+ *  • вложенные функции вроде «Felling (min(10, PR))» без разрыва по запятой внутри скобок
  *  • алиасы «Warp-Weapon», «Bane (1)», «Change (PR)», «Penetrating (Armour)»
  */
 export function parsePsyProps(str) {
@@ -282,19 +301,7 @@ export function parsePsyProps(str) {
   // Исправляем известную опечатку «. » между двумя названиями свойств (не внутри чисел/сокращений)
   const normalized = raw.replace(/\.\s+(?=[A-ZА-ЯЁ])/g, ", ");
 
-  const tokens = [];
-  let depth = 0, cur = "";
-  for (const ch of normalized) {
-    if (ch === "(") depth++;
-    else if (ch === ")") depth = Math.max(0, depth - 1);
-    if (ch === "," && depth === 0) {
-      if (cur.trim()) tokens.push(cur.trim());
-      cur = "";
-    } else {
-      cur += ch;
-    }
-  }
-  if (cur.trim()) tokens.push(cur.trim());
+  const tokens = _splitTopLevel(normalized, ",").filter(Boolean);
 
   const out = [];
   for (const tok of tokens) {
@@ -308,11 +315,18 @@ export function parsePsyProps(str) {
       const inner = m[2].trim();
       // Разделитель второго рейтинга: "/" только для свойств с rating2 (Arc, Extreme, Linger),
       // чтобы формулы вроде «Felling (PR/2)» не разбивались на два рейтинга;
-      // или ", " (для Haywire (0, PR), Toxic (PR, 2d10+PR)).
+      // или верхнеуровневая запятая (для Haywire (0, PR), Toxic (PR, 2d10+PR), не ломая min(10, PR)).
       const hasRating2Slash = Boolean(WEAPON_PROPERTIES[key]?.rating2);
-      const parts = (hasRating2Slash && inner.includes("/"))
-        ? inner.split("/").map(x => x.trim())
-        : (inner.includes(",") && !/макс/i.test(inner) ? inner.split(",").map(x => x.trim()) : [inner]);
+      const slashParts = hasRating2Slash ? _splitTopLevel(inner, "/") : [inner];
+      let parts;
+      if (slashParts.length > 1) {
+        parts = slashParts;
+      } else if (!/макс/i.test(inner)) {
+        const commaParts = _splitTopLevel(inner, ",");
+        parts = commaParts.length > 1 ? commaParts : [inner];
+      } else {
+        parts = [inner];
+      }
       const r1 = parts[0] || "";
       const r2 = parts[1];
       const normInt = (v) => v.replace(/[–−]/g, "-");

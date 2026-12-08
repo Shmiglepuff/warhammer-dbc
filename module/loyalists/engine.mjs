@@ -11,8 +11,8 @@ import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { actorEliteList } from "../helpers/elites.mjs";
+import { SYS } from "./shared.mjs";
 
-const SYS = "warhammer-dbc";
 const RESET_LABEL = { combat: "Новый бой", earn: "Новый бой", scene: "Новая сцена", session: "Новая сессия" };
 const RESET_HINT = {
   combat: "полный запас в начале каждого боя",
@@ -101,10 +101,28 @@ export async function setEngineMode(actor, idx) {
   }, chatMode()));
 }
 
-/** Определяет авто-эффект траты по явному fx или формулировке из книги. */
-function inferSpendFx(s) {
-  if (s.fx) return s.fx;
-  const t = String(s.text || "");
+/** Определяет авто-эффект траты по явному декларативному fx или формулировке из книги. */
+export function inferSpendFx(s) {
+  if (s?.fx && typeof s.fx === "object") {
+    const raw = s.fx;
+    const fx = {};
+    if (raw.resetZero) fx.resetZero = true;
+    if (raw.clearFatigue) fx.clearFatigue = Number(raw.clearFatigue) || 0;
+    if (raw.healDice) fx.healDice = String(raw.healDice);
+    if (raw.psyEpr) fx.psyEpr = Number(raw.psyEpr) || 0;
+    if (raw.psyPhen) fx.psyPhen = Number(raw.psyPhen) || 0;
+    if (raw.psyTest) fx.psyTest = Number(raw.psyTest) || 0;
+    const atkHit = Number(raw.atkHit ?? raw.atk) || 0;
+    if (atkHit) fx.atkHit = atkHit;
+    const atkDmg = Number(raw.atkDmg ?? raw.dmg) || 0;
+    if (atkDmg) fx.atkDmg = atkDmg;
+    const atkPen = Number(raw.atkPen ?? raw.pen) || 0;
+    if (atkPen) fx.atkPen = atkPen;
+    if (raw.atkDice) fx.atkDice = Number(raw.atkDice) || 0;
+    if (raw.def) fx.def = Number(raw.def) || 0;
+    return fx;
+  }
+  const t = String(s?.text || "");
   const fx = {};
   if (/снять\s+1\s+уров(?:ень|ня)\s+усталости|убирает\s+1\s+усталость/i.test(t)) fx.clearFatigue = 1;
   const healM = t.match(/(?:восстанов(?:ить|ляет)|исцел(?:ить|яет))[^.;]*?(1d(?:5|10))\s*(?:ран|hp)/i);
@@ -112,6 +130,8 @@ function inferSpendFx(s) {
   if (/\+1\s*э?PR/i.test(t)) fx.psyEpr = 1;
   if (/[-−]10\s+к\s+феномен/i.test(t)) fx.psyPhen = -10;
   if (/\+1d10\s+(?:к\s+)?урон/i.test(t)) fx.atkDice = 1;
+  const dmgM = t.match(/\+(\d+)\s+(?:к\s+)?(?:урон|Dmg)/i);
+  if (dmgM) fx.atkDmg = Number(dmgM[1]) || 0;
   const penM = t.match(/\+(\d+)\s*(?:к\s+)?(?:Pen|пробити)/i);
   if (penM) fx.atkPen = Number(penM[1]) || 0;
   const hitM = t.match(/\+(\d+)\s+к\s+(?:атак|попадан|WS|BS)/i);
@@ -141,19 +161,28 @@ export function engineContext(actor) {
   };
 }
 
-/** Прочитать (и снять) накопленный боевой/пси-заряд от траты двигателя. */
+const _hasAnyChargeFx = (ch) => !!(ch && (ch.psyEpr || ch.psyPhen || ch.psyTest || ch.atkDice || ch.atkDmg || ch.atkPen || ch.atkHit || ch.def));
+
+/** Прочитать (и снять) накопленный боевой / пси / защитный заряд от траты двигателя. */
 export async function takeLoyalEngineCharge(actor, kind = "psy") {
   const ch = actor?.getFlag?.(SYS, "lengCharge");
   if (!ch) return null;
+  let matched = false;
+  const rest = { ...ch };
   if (kind === "psy" && (ch.psyEpr || ch.psyPhen || ch.psyTest)) {
-    await actor.unsetFlag(SYS, "lengCharge");
-    return ch;
+    matched = true;
+    delete rest.psyEpr; delete rest.psyPhen; delete rest.psyTest;
+  } else if (kind === "atk" && (ch.atkDice || ch.atkDmg || ch.atkPen || ch.atkHit)) {
+    matched = true;
+    delete rest.atkDice; delete rest.atkDmg; delete rest.atkPen; delete rest.atkHit;
+  } else if (kind === "def" && ch.def) {
+    matched = true;
+    delete rest.def;
   }
-  if (kind === "atk" && (ch.atkDice || ch.atkPen || ch.atkHit)) {
-    await actor.unsetFlag(SYS, "lengCharge");
-    return ch;
-  }
-  return null;
+  if (!matched) return null;
+  if (_hasAnyChargeFx(rest)) await actor.setFlag(SYS, "lengCharge", rest);
+  else await actor.unsetFlag(SYS, "lengCharge");
+  return ch;
 }
 
 /** Прочитать заряд без снятия (для превью и диалога атаки/психосилы). */
@@ -194,11 +223,15 @@ export async function spendEngine(actor, i) {
     if (fx.healDice) {
       const r = await new Roll(fx.healDice).evaluate(); rolls.push(r);
       const w = Number(actor.system.wounds?.value) || 0, wm = Number(actor.system.wounds?.max) || w;
+      const crit = Number(actor.system.wounds?.critical) || 0;
       const nw = Math.min(wm, w + r.total);
-      if (nw > w) await actor.update({ "system.wounds.value": nw });
-      extra.push(`Лечение (${fx.healDice}): <b>+${r.total}</b> Ран (${w} → ${nw}).`);
+      const upd = {};
+      if (nw > w) upd["system.wounds.value"] = nw;
+      if (nw > 0 && crit > 0) upd["system.wounds.critical"] = 0;
+      if (Object.keys(upd).length) await actor.update(upd);
+      extra.push(`Лечение (${fx.healDice}): <b>+${r.total}</b> Ран (${w} → ${nw}${nw > 0 && crit > 0 ? ", Отрицательные Раны сняты" : ""}).`);
     }
-    if (fx.psyEpr || fx.psyPhen || fx.psyTest || fx.atkDice || fx.atkPen || fx.atkHit) {
+    if (_hasAnyChargeFx(fx)) {
       const prevCharge = actor.getFlag(SYS, "lengCharge");
       if (prevCharge?.name) {
         extra.push(`Предыдущий неиспользованный заряд («${esc(prevCharge.name)}») заменён.`);
@@ -209,8 +242,10 @@ export async function spendEngine(actor, i) {
       if (fx.psyPhen) parts.push(`${fx.psyPhen} Феномены`);
       if (fx.psyTest) parts.push(`+${fx.psyTest} психотест`);
       if (fx.atkHit) parts.push(`+${fx.atkHit} попадание`);
+      if (fx.atkDmg) parts.push(`+${fx.atkDmg} урон`);
       if (fx.atkDice) parts.push(`+${fx.atkDice}d10 урон`);
       if (fx.atkPen) parts.push(`+${fx.atkPen} Pen`);
+      if (fx.def) parts.push(`+${fx.def} защита`);
       extra.push(`Заряд готов на следующий бросок: <b>${parts.join(", ")}</b>.`);
     }
 
@@ -251,8 +286,12 @@ export function wireEngine(html, actor) {
   on("[data-leng-spend]", d => spendEngine(actor, Number(d.lengSpend)));
 }
 
+let _registered = false;
+
 /** Начало боя: двигатели combat → максимум (Сигиллит → I.b + Calc), earn → 0; ход Сигиллита → +½ бPR(▲) + FL(Archeotech). */
 export function registerLoyalEngines() {
+  if (_registered || typeof Hooks === "undefined") return;
+  _registered = true;
   Hooks.on("updateCombat", async (combat, diff) => {
     if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
     const prevRound = combat.previous?.round ?? 0;

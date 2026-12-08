@@ -12,8 +12,10 @@ import { LOYAL_VIRTUES, loyalVirtueByKey } from "../constants/imperial-faith.mjs
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { evalTest, testOpts } from "../helpers/test.mjs";
+import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
+import { SYS, VIRTUE_MIRROR as MIRROR, GOD_RU, virtueFromGod as unmirror } from "./shared.mjs";
 
-const SYS = "warhammer-dbc";
 export const LOYAL_SIGNS = [
   { cor: 10, name: "Тёмные сны", text: "Кошмары, чужой шёпот в тишине. Псайкер чувствует Скверну тестом Psyniscience−20 в пределах бPR×5 м." },
   { cor: 21, name: "Молчание Трона", text: "Чудеса Веры и Очки Веры заморожены, Знамение не действует до очищения до Cor ≤ 20. Пассивные свойства True Faith (иммунитет к мутациям и Daemonic Presence) сохраняются до Падения." },
@@ -23,10 +25,6 @@ export const LOYAL_SIGNS = [
   { cor: 100, name: "Падение", text: "Персонаж Падает к Богу-отражению Добродетели (или к Богу-хозяину Геносемени). С True Faith 1 раз за жизнь доступна «Цена Плоти» (сброс до Cor 90)." }
 ];
 const INSANITY_STEPS = [20, 40, 60, 80];
-// Зеркало Добродетели: Добродетель ↔ Бог (Вера ↔ Неделимый).
-const MIRROR = { valour: "khorne", insight: "tzeentch", fortitude: "nurgle", perfection: "slaanesh", faith: "undivided" };
-const GOD_RU = { khorne: "Кхорн", tzeentch: "Тзинч", nurgle: "Нургл", slaanesh: "Слаанеш", undivided: "Хаос Неделимый" };
-const unmirror = (god) => Object.entries(MIRROR).find(([, g]) => g === god)?.[0] || "faith";
 
 export const isLoyalist = (a) => a?.type === "character" && a.system?.alignment === "loyalist";
 export const corOf = (a) => Number(a?.system?.corruption?.value) || 0;
@@ -66,72 +64,83 @@ export function applyCleansingPoints(actor, rawPoints) {
 const card = (title, body) => `<div class="wh-roll-result loy-card"><div class="roll-header">${gi("death-skull")} ${title}</div>${body}<div class="roll-threshold" style="font-size:.8em;opacity:.75">Книга Трона Revised, гл. VII</div></div>`;
 
 // ── Пороги: запоминаем старые значения до правки, сравниваем после ─────────
-Hooks.on("preUpdateActor", (actor, change, options) => {
-  if (!isLoyalist(actor)) return;
-  if (!foundry.utils.hasProperty(change, "system.corruption") && !foundry.utils.hasProperty(change, "system.insanity")) return;
-  options.whLoyalOld = { cor: corOf(actor), ins: insanityOf(actor), salvation: !!options?.whSalvationIns };
-});
-Hooks.on("updateActor", async (actor, change, options, userId) => {
-  if (userId !== game.user.id || !options.whLoyalOld || !isLoyalist(actor)) return;
-  const { cor, ins, salvation } = options.whLoyalOld;
-  const newCor = corOf(actor), newIns = insanityOf(actor);
-  const signs = LOYAL_SIGNS.filter(s => cor < s.cor && newCor >= s.cor);
-  if (signs.length) {
-    const ownerIds = (game.users?.contents ?? game.users ?? [])
-      .filter(u => u && !u.isGM && actor.testUserPermission?.(u, "OWNER"))
-      .map(u => u.id);
-    const recipients = [...new Set([
-      ...ChatMessage.getWhisperRecipients("GM").map(u => u.id),
-      ...ownerIds,
-      game.user.id
-    ])];
-    ChatMessage.create({
-      speaker: ChatMessage.getSpeaker({ actor }), whisper: recipients,
-      content: card(`Знак Скверны: ${esc(actor.name)}`, signs.map(s => `<div class="roll-outcome"><b>Cor ${s.cor}+ — ${esc(s.name)}.</b> ${s.text}</div>`).join("")
-        + (signs.some(s => s.cor === 100) ? `<div class="roll-threshold">Откройте вкладку «Записи» → «Падение».</div>` : ""))
-    });
-  }
-  // Персистим уже пройденные пороги Безумия, чтобы повторное пересечение после лечения не запускало тест заново.
-  const crossed = Array.isArray(actor.getFlag(SYS, "insanityCrossed")) ? [...actor.getFlag(SYS, "insanityCrossed")] : [];
-  const steps = INSANITY_STEPS.filter(t => ins < t && newIns >= t && !crossed.includes(t));
-  if (steps.length) {
-    await actor.setFlag(SYS, "insanityCrossed", [...new Set([...crossed, ...steps])]);
-    const socPen = Math.min(20, Math.floor(newIns / 20) * 5);
-    for (const t of steps) {
-      const mod = -10 * INSANITY_STEPS.indexOf(t);
+let _registered = false;
+
+export function registerCorruptionHooks() {
+  if (_registered || typeof Hooks === "undefined") return;
+  _registered = true;
+
+  Hooks.on("preUpdateActor", (actor, change, options) => {
+    if (!isLoyalist(actor)) return;
+    if (!foundry.utils.hasProperty(change, "system.corruption") && !foundry.utils.hasProperty(change, "system.insanity")) return;
+    options.whLoyalOld = { cor: corOf(actor), ins: insanityOf(actor), salvation: !!options?.whSalvationIns };
+  });
+  Hooks.on("updateActor", async (actor, change, options, userId) => {
+    if (userId !== game.user.id || !options.whLoyalOld || !isLoyalist(actor)) return;
+    const { cor, ins, salvation } = options.whLoyalOld;
+    const newCor = corOf(actor), newIns = insanityOf(actor);
+    const signs = LOYAL_SIGNS.filter(s => cor < s.cor && newCor >= s.cor);
+    if (signs.length) {
+      const ownerIds = (game.users?.contents ?? game.users ?? [])
+        .filter(u => u && !u.isGM && actor.testUserPermission?.(u, "OWNER"))
+        .map(u => u.id);
+      const recipients = [...new Set([
+        ...ChatMessage.getWhisperRecipients("GM").map(u => u.id),
+        ...ownerIds,
+        game.user.id
+      ])];
+      ChatMessage.create({
+        speaker: ChatMessage.getSpeaker({ actor }), whisper: recipients,
+        content: card(`Знак Скверны: ${esc(actor.name)}`, signs.map(s => `<div class="roll-outcome"><b>Cor ${s.cor}+ — ${esc(s.name)}.</b> ${s.text}</div>`).join("")
+          + (signs.some(s => s.cor === 100) ? `<div class="roll-threshold">Откройте вкладку «Записи» → «Падение».</div>` : ""))
+      });
+    }
+    // Персистим уже пройденные пороги Безумия, чтобы повторное пересечение после лечения не запускало тест заново.
+    const crossed = Array.isArray(actor.getFlag(SYS, "insanityCrossed")) ? [...actor.getFlag(SYS, "insanityCrossed")] : [];
+    const steps = INSANITY_STEPS.filter(t => ins < t && newIns >= t && !crossed.includes(t));
+    if (steps.length) {
+      await actor.setFlag(SYS, "insanityCrossed", [...new Set([...crossed, ...steps])]);
+      const socPen = Math.min(20, Math.floor(newIns / 20) * 5);
+      for (const t of steps) {
+        const mod = -10 * INSANITY_STEPS.indexOf(t);
+        ChatMessage.create(applyChatMode({
+          speaker: ChatMessage.getSpeaker({ actor }),
+          content: card(`Порог Безумия ${t}: ${esc(actor.name)}`, `<div class="roll-outcome">Тест <b>W${mod ? mod : "+0"}</b>. Провал — Ментальное Расстройство (корбук, стр. 473; исцеление порогового расстройства даёт +1d5 W не более 1 раза за карьеру).</div>
+            <button type="button" class="loy-ins-test" data-actor="${actor.uuid}" data-mod="${mod}">${gi("d10")} Тест W${mod ? mod : "+0"}</button>
+            <div class="roll-threshold">Теперь +${insanityFearBonus(actor)} к тестам Страха и выходу из Шока; −${socPen} ко всем социальным тестам (кроме Intimidate и боевого Command) с имперцами вне своего отряда${t >= 60 ? "; −10 против Одержимости и Тирании Бога" : ""}.</div>`)
+        }, chatMode()));
+      }
+    }
+    if (ins < 100 && newIns >= 100) {
+      const infTotal = Number(actor.system.characteristics?.inf?.total ?? actor.system.characteristics?.inf?.base) || 0;
+      const noMartyr = salvation || infTotal < 10;
       ChatMessage.create(applyChatMode({
         speaker: ChatMessage.getSpeaker({ actor }),
-        content: card(`Порог Безумия ${t}: ${esc(actor.name)}`, `<div class="roll-outcome">Тест <b>W${mod ? mod : "+0"}</b>. Провал — Ментальное Расстройство (корбук, стр. 473; исцеление порогового расстройства даёт +1d5 W не более 1 раза за карьеру).</div>
-          <button type="button" class="loy-ins-test" data-actor="${actor.uuid}" data-mod="${mod}">${gi("d10")} Тест W${mod ? mod : "+0"}</button>
-          <div class="roll-threshold">Теперь +${insanityFearBonus(actor)} к тестам Страха и выходу из Шока; −${socPen} ко всем социальным тестам (кроме Intimidate и боевого Command) с имперцами вне своего отряда${t >= 60 ? "; −10 против Одержимости и Тирании Бога" : ""}.</div>`)
+        content: card(`Слом (Безумие 100): ${esc(actor.name)}`,
+          `<div class="roll-outcome"><b>Разум окончательно сломлен.</b> Выбор судьбы (Книга Трона Revised, гл. VII): <b>Последний бой</b> (${noMartyr ? "БЕЗ Мученичества — Слом от спасения или Inf < 10" : "Мученичество"}), <b>Монастырь Тишины</b> или <b>Арко-плеть</b>.</div>`)
       }, chatMode()));
     }
-  }
-  if (ins < 100 && newIns >= 100) {
-    const infTotal = Number(actor.system.characteristics?.inf?.total ?? actor.system.characteristics?.inf?.base) || 0;
-    const noMartyr = salvation || infTotal < 10;
-    ChatMessage.create(applyChatMode({
-      speaker: ChatMessage.getSpeaker({ actor }),
-      content: card(`Слом (Безумие 100): ${esc(actor.name)}`,
-        `<div class="roll-outcome"><b>Разум окончательно сломлен.</b> Выбор судьбы (Книга Трона Revised, гл. VII): <b>Последний бой</b> (${noMartyr ? "БЕЗ Мученичества — Слом от спасения или Inf < 10" : "Мученичество"}), <b>Монастырь Тишины</b> или <b>Арко-плеть</b>.</div>`)
-    }, chatMode()));
-  }
-});
-
-// Кнопка теста W в карточке порога Безумия.
-Hooks.on("renderChatMessageHTML", (msg, html) => {
-  html.querySelector?.(".loy-ins-test")?.addEventListener("click", async (ev) => {
-    const b = ev.currentTarget, actor = await fromUuid(b.dataset.actor);
-    if (!actor?.isOwner) return ui.notifications.warn("Бросает владелец персонажа.");
-    const { evalTest } = await import("../helpers/test.mjs");
-    const thr = (Number(actor.system.characteristics?.wp?.total) || 0) + Number(b.dataset.mod || 0);
-    const r = await new Roll("1d100").evaluate(), t = evalTest(r.total, thr);
-    ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [r],
-      content: card("Порог Безумия — тест W", `<div class="roll-threshold">Порог <b>${thr}</b>, бросок <b>${r.total}</b></div>
-        <div class="roll-outcome">${t.success ? `<span class="roll-success">Выдержал (${t.deg} ст.).</span>` : `<span class="roll-failure">Провал (${t.deg} ст.): Ментальное Расстройство — бросок на вкладке Показателей («Расстройство»).</span>`}</div>`) }, chatMode()));
-    b.disabled = true;
   });
-});
+
+  // Кнопка теста W в карточке порога Безумия.
+  Hooks.on("renderChatMessageHTML", (msg, html) => {
+    html.querySelector?.(".loy-ins-test")?.addEventListener("click", async (ev) => {
+      const b = ev.currentTarget;
+      const doc = typeof fromUuid === "function" ? await fromUuid(b.dataset.actor).catch(() => null) : null;
+      const actor = doc?.actor ?? doc;
+      if (!actor?.isOwner) return ui.notifications.warn("Бросает владелец персонажа.");
+      const fatPen = evaluateFatiguePenalty(actor, "wp").penalty;
+      const thr = (Number(actor.system.characteristics?.wp?.total) || 0) + Number(b.dataset.mod || 0) + fatPen;
+      const r = await new Roll("1d100").evaluate();
+      const t = evalTest(r.total, thr, testOpts(actor, "wp"));
+      ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [r], sound: CONFIG.sounds.dice,
+        content: card("Порог Безумия — тест W", `<div class="roll-threshold">Порог <b>${thr}</b>${fatPen ? ` (Усталость ${fatPen})` : ""}, бросок <b>${r.total}</b></div>
+          <div class="roll-outcome">${t.success ? `<span class="roll-success">Выдержал (${t.deg} ст.).</span>` : `<span class="roll-failure">Провал (${t.deg} ст.): Ментальное Расстройство — бросок на вкладке Показателей («Расстройство»).</span>`}</div>`) }, chatMode()));
+      b.disabled = true;
+    });
+  });
+}
+registerCorruptionHooks();
 
 // ── Падение (стр. 196–197) ───────────────────────────────────────────────
 const FALL_STRIP_RX = /^(True Faith|Истинная Вера|Blessed|Благословл?[её]нный|Pure Soul|Чистая Душа|Sanctified Flesh|Освящ[её]нная Плоть|Saint Blood|Кровь Святого|Touched by the Fates?|Избранный Судьбой|Живой Святой|Ореол Императора|Ореол Святого|Обет Крестоносца)/i;
@@ -295,31 +304,32 @@ export async function openPurification(actor) {
     ]
   });
   if (!mode || mode === "cancel" || !mode.mode) return;
-  const { evalTest, testOpts } = await import("../helpers/test.mjs");
+  const fatPen = evaluateFatiguePenalty(actor, "wp").penalty;
+  const fatNote = fatPen ? `, Усталость ${fatPen}` : "";
   const rolls = [], lines = [];
   if (mode.mode === "penance") {
     const bonus = mode.flagellate ? 10 : 0;
-    const thr = (Number(actor.system.characteristics?.wp?.total) || 0) + bonus;
+    const thr = (Number(actor.system.characteristics?.wp?.total) || 0) + bonus + fatPen;
     const r = await new Roll("1d100").evaluate(); rolls.push(r);
     const t = evalTest(r.total, thr, testOpts(actor, "wp"));
     if (t.success) {
       const res = applyCleansingPoints(actor, Math.max(1, t.deg));
       const upd = { "system.corruption.value": res.nextCor, "system.failureCorruption": res.nextFail, "system.failureCleanseHalf": res.nextHalf };
       await actor.update(upd, { whNoClaim: true });
-      lines.push(`Покаяние — тест W${bonus ? "+10 (Самоистязание)" : "+0"} (${thr}): бросок <b>${r.total}</b> — <span class="roll-success">Успех (${t.deg} Усп.)</span>. Снято Порчи: <b>−${res.removed}</b> (${cor} → ${res.nextCor}${cor > res.floor && res.nextCor === res.floor ? `, достигнут порог Cor ${res.floor}` : ""}).`);
+      lines.push(`Покаяние — тест W${bonus ? "+10 (Самоистязание)" : "+0"} (${thr}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-success">Успех (${t.deg} Усп.)</span>. Снято Порчи: <b>−${res.removed}</b> (${cor} → ${res.nextCor}${cor > res.floor && res.nextCor === res.floor ? `, достигнут порог Cor ${res.floor}` : ""}).`);
     } else {
-      lines.push(`Покаяние — тест W${bonus ? "+10" : "+0"} (${thr}): бросок <b>${r.total}</b> — <span class="roll-failure">Провал</span>. Душа не нашла покоя.`);
+      lines.push(`Покаяние — тест W${bonus ? "+10" : "+0"} (${thr}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-failure">Провал</span>. Душа не нашла покоя.`);
     }
   } else if (mode.mode === "confess" && owner) {
-    const thr = Number(actor.system.characteristics?.wp?.total) || 0;
+    const thr = (Number(actor.system.characteristics?.wp?.total) || 0) + fatPen;
     const r = await new Roll("1d100").evaluate(); rolls.push(r);
     const t = evalTest(r.total, thr, testOpts(actor, "wp"));
     if (t.success) {
       const th = await import("./throne.mjs");
       await th.shiftClaim(actor, -1, "Исповедь (1/мес.)");
-      lines.push(`Исповедь (W+0, ${thr}): бросок <b>${r.total}</b> — <span class="roll-success">Успех</span>. Притязание Бога-хозяина: <b>−1</b>.`);
+      lines.push(`Исповедь (W+0, ${thr}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-success">Успех</span>. Притязание Бога-хозяина: <b>−1</b>.`);
     } else {
-      lines.push(`Исповедь (W+0, ${thr}): бросок <b>${r.total}</b> — <span class="roll-failure">Провал</span>.`);
+      lines.push(`Исповедь (W+0, ${thr}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-failure">Провал</span>.`);
     }
   } else if (mode.mode === "exorcism") {
     const wpVal = Number(actor.system.characteristics?.wp?.total) || 0;
@@ -329,7 +339,7 @@ export async function openPurification(actor) {
     const rankBonus = (rk) => ({ untrained: -20, knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 }[rk] ?? -20);
     const baseThr = sl ? wpVal + rankBonus(sl.rank) : (cl ? wpVal + rankBonus(cl.rank) - (isClergy ? 0 : 10) : wpVal - 10);
     const extBonus = Math.min(30, hasExorcist ? 10 : 0);
-    const thr = baseThr + extBonus;
+    const thr = baseThr + extBonus + fatPen;
     const r = await new Roll("1d100").evaluate(); rolls.push(r);
     const t = evalTest(r.total, thr, testOpts(actor, "wp"));
     if (t.success) {
@@ -338,14 +348,14 @@ export async function openPurification(actor) {
       if (mode.exClaim && owner) {
         const th = await import("./throne.mjs");
         await th.shiftClaim(actor, -pts, "Очищающий Экзорцизм");
-        lines.push(`Очищающий Экзорцизм (${thr}): бросок <b>${r.total}</b> — <span class="roll-success">Успех</span>. Притязание Бога-хозяина: <b>−${pts}</b>.`);
+        lines.push(`Очищающий Экзорцизм (${thr}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-success">Успех</span>. Притязание Бога-хозяина: <b>−${pts}</b>.`);
       } else {
         const res = applyCleansingPoints(actor, pts);
         await actor.update({ "system.corruption.value": res.nextCor, "system.failureCorruption": res.nextFail, "system.failureCleanseHalf": res.nextHalf }, { whNoClaim: true });
-        lines.push(`Очищающий Экзорцизм (${thr}): бросок <b>${r.total}</b> — <span class="roll-success">Успех</span>. Очищение: ${pts}${hasExorcist ? " (+1 Exorcist)" : ""} → Порча <b>−${res.removed}</b> (${cor} → ${res.nextCor}).`);
+        lines.push(`Очищающий Экзорцизм (${thr}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-success">Успех</span>. Очищение: ${pts}${hasExorcist ? " (+1 Exorcist)" : ""} → Порча <b>−${res.removed}</b> (${cor} → ${res.nextCor}).`);
       }
     } else {
-      lines.push(`Очищающий Экзорцизм (${thr}): бросок <b>${r.total}</b> — <span class="roll-failure">Провал (${t.deg} Пров.)</span>.`);
+      lines.push(`Очищающий Экзорцизм (${thr}${fatNote}): бросок <b>${r.total}</b> — <span class="roll-failure">Провал (${t.deg} Пров.)</span>.`);
     }
   } else if (mode.mode === "shrine") {
     const clean = await new Roll("1d10").evaluate(); rolls.push(clean);

@@ -228,7 +228,7 @@ const localizeTraits = raw => {
     if (ch === "," && depth === 0) { out.push(current); current = ""; } else current += ch;
   }
   if (current.trim()) out.push(current);
-  return out.map(part => part.split(/\s+или\s+/).map(localizeTrait).join(" или ")).join(", ");
+  return out.map(part => part.split(/\s+или\s+/i).map(localizeTrait).join(" или ")).join(", ");
 };
 const richText = value => esc(value).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>");
 const reqState = row => row.ok === true ? "ok" : row.ok === false ? "bad" : "gm";

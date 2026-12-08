@@ -1,0 +1,16 @@
+{{!-- Общий список опций состояний для селекторов препаратов (selected, includeExtra) --}}
+<option value=""               {{#unless selected}}selected{{/unless}}>— нет —</option>
+<option value="bleeding"       {{#if (eq selected "bleeding")}}selected{{/if}}>Кровотечение</option>
+{{#if includeExtra}}<option value="haemorrhaging" {{#if (eq selected "haemorrhaging")}}selected{{/if}}>Обескровливание</option>{{/if}}
+<option value="stunned"        {{#if (eq selected "stunned")}}selected{{/if}}>Оглушение</option>
+<option value="unconscious"    {{#if (eq selected "unconscious")}}selected{{/if}}>Без сознания</option>
+<option value="prone"          {{#if (eq selected "prone")}}selected{{/if}}>Повален</option>
+<option value="fatigued"       {{#if (eq selected "fatigued")}}selected{{/if}}>Усталость</option>
+{{#if includeExtra}}<option value="crippling"     {{#if (eq selected "crippling")}}selected{{/if}}>Калечение</option>{{/if}}
+<option value="blinded"        {{#if (eq selected "blinded")}}selected{{/if}}>Ослеплён</option>
+<option value="hallucinogenic" {{#if (eq selected "hallucinogenic")}}selected{{/if}}>Галлюцинации</option>
+<option value="poisoned"       {{#if (eq selected "poisoned")}}selected{{/if}}>Отравление</option>
+<option value="addicted"       {{#if (eq selected "addicted")}}selected{{/if}}>Зависимость</option>
+<option value="burning"        {{#if (eq selected "burning")}}selected{{/if}}>Горение</option>
+<option value="radiation"      {{#if (eq selected "radiation")}}selected{{/if}}>Радиация</option>
+<option value="pinned"         {{#if (eq selected "pinned")}}selected{{/if}}>Подавление</option>

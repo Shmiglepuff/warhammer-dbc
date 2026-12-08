@@ -195,31 +195,35 @@ export async function openLibraryBrowser(actor, {
     buttons: {},
     render: html => {
       centerPicker(html);
-      html.find(".pick-search").on("input", ev => {
+      const root = html instanceof HTMLElement ? html : html?.[0];
+      if (!root) return;
+      root.querySelector(".pick-search")?.addEventListener("input", ev => {
         const query = String(ev.currentTarget.value || "").trim().toLocaleLowerCase("ru");
-        html.find(".pick-row").each((_, row) => { row.hidden = !!query && !row.dataset.search.includes(query); });
-        html.find(".pick-group").each((_, group) => {
+        root.querySelectorAll(".pick-row").forEach(row => { row.hidden = !!query && !row.dataset.search.includes(query); });
+        root.querySelectorAll(".pick-group").forEach(group => {
           const visible = [...group.querySelectorAll(".pick-row")].some(row => !row.hidden);
           group.hidden = !visible;
           group.querySelector(".pick-group-body")?.classList.toggle("pick-hidden", !query);
           group.querySelector("[data-group-toggle]")?.setAttribute("aria-expanded", String(!!query));
         });
       });
-      html.find("[data-group-toggle]").on("click", ev => {
+      root.querySelectorAll("[data-group-toggle]").forEach(btn => btn.addEventListener("click", ev => {
         ev.preventDefault();
         const button = ev.currentTarget;
         const expanded = button.getAttribute("aria-expanded") !== "true";
         button.setAttribute("aria-expanded", String(expanded));
         button.closest(".pick-group")?.querySelector(".pick-group-body")?.classList.toggle("pick-hidden", !expanded);
-      });
-      html.find("[data-expand]").on("click", ev => {
+      }));
+      root.querySelectorAll("[data-expand]").forEach(el => el.addEventListener("click", ev => {
         ev.preventDefault();
         const row = ev.currentTarget.closest(".pick-row");
+        if (!row) return;
         const desc = row.querySelector(".pick-desc");
-        const shown = desc.classList.toggle("pick-hidden") === false;
-        row.querySelector(".pick-exp").textContent = shown ? "▾" : "▸";
-      });
-      html.find("[data-add]").on("click", async ev => {
+        const shown = desc?.classList.toggle("pick-hidden") === false;
+        const exp = row.querySelector(".pick-exp");
+        if (exp) exp.textContent = shown ? "▾" : "▸";
+      }));
+      root.querySelectorAll("[data-add]").forEach(btn => btn.addEventListener("click", async ev => {
         ev.preventDefault();
         const button = ev.currentTarget;
         if (button.disabled) return;
@@ -240,8 +244,8 @@ export async function openLibraryBrowser(actor, {
           console.error("Warhammer DBC | library browser", error);
           ui.notifications.error("Не удалось добавить предмет из библиотеки.");
         } finally { button.disabled = false; }
-      });
-      html.find("[data-custom]").on("click", async ev => {
+      }));
+      root.querySelectorAll("[data-custom]").forEach(btn => btn.addEventListener("click", async ev => {
         ev.preventDefault();
         const button = ev.currentTarget;
         if (!custom || button.disabled) return;
@@ -258,7 +262,7 @@ export async function openLibraryBrowser(actor, {
         } finally {
           button.disabled = false;
         }
-      });
+      }));
     }
   }, {
     ...pickerPos(820, 700),

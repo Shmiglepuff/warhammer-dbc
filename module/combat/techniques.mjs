@@ -36,7 +36,7 @@ export async function _showContestDialog(actor, techDef, weapon = null) {
     const fatEval = evaluateFatiguePenalty(actor, charKey);
     if (fatEval.penalty !== 0) {
       mod += fatEval.penalty;
-      notes.push("усталость −10");
+      notes.push(`усталость ${fatEval.penalty >= 0 ? "+" : "−"}${Math.abs(fatEval.penalty)}`);
     }
     const stance = actor.system.meleeStance || "standard";
     if (charKey === "ws") {

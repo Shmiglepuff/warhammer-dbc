@@ -27,6 +27,7 @@ let dialog = null;
 let root = null;
 let state = null;
 let kitToken = 0;
+let busyToken = 0;
 let searchTimer = null;
 
 function initialState(options = {}) {
@@ -455,8 +456,10 @@ async function ensureFolder(record) {
   return parent?.id || null;
 }
 async function materialize(records, { placeToken = false } = {}) {
-  if (!records.length || state.busy) return;
-  state.busy = true;
+  const st = state;
+  if (!records.length || !st || st.busy) return;
+  const token = ++busyToken;
+  st.busy = true;
   root?.querySelectorAll("button").forEach(button => { button.disabled = true; });
   const missing = [];
   try {
@@ -481,8 +484,8 @@ async function materialize(records, { placeToken = false } = {}) {
     console.error("Warhammer DBC | Кузница Бестиария:", error);
     ui.notifications.error(`Кузница: ${error.message || "не удалось создать противника"}`);
   } finally {
-    state.busy = false;
-    draw();
+    st.busy = false;
+    if (state === st && token === busyToken && root) draw();
   }
 }
 /** Копии выбранного профиля: у каждой свой seed разброса, имя общее (Foundry пронумерует токены сам). */
@@ -596,10 +599,14 @@ function wire() {
     }
     else if (action === "sf-cond") { state.sf.cond = value; draw(); }
     else if (action === "sf-fill") {
-      state.sf.fill = value;
-      if (state.sf.plan) {
-        try { state.sf.plan = await sfRollPlan(state.sf, "cargo"); }
+      const sf = state.sf;
+      if (sf.busy) return;
+      sf.fill = value;
+      if (sf.plan) {
+        sf.busy = true; draw();
+        try { sf.plan = await sfRollPlan(sf, "cargo"); }
         catch (err) { console.error("Warhammer DBC | Верфь груз:", err); ui.notifications.error(`Верфь: ${err.message || "ошибка генерации груза"}`); }
+        finally { sf.busy = false; }
       }
       draw();
     }
@@ -643,20 +650,25 @@ function wire() {
     else if (action === "create") await materialize(selectedCopies());
     else if (action === "create-place") await materialize(selectedCopies(), { placeToken: true });
     else if (action === "create-horde") {
-      if (state.busy) return;
-      state.busy = true;
+      const st = state;
+      if (!st || st.busy) return;
+      const token = ++busyToken;
+      st.busy = true;
       root?.querySelectorAll("button").forEach(b => { b.disabled = true; });
       try {
         const rec = selectedRecord();
         const folder = await ensureFolder(rec);
-        const { actor, missing } = await createBestiaryHorde(rec, { magnitude: Math.max(15, state.count > 1 ? state.count * 10 : 30), folder });
+        const { actor, missing } = await createBestiaryHorde(rec, { magnitude: Math.max(15, st.count > 1 ? st.count * 10 : 30), folder });
         ui.notifications.info(`Кузница: создана Орда «${actor.name}».`);
         if (missing.length) ui.notifications.warn(`Не найдено предметов: ${missing.length}.`);
         actor.sheet?.render(true);
       } catch (err) {
         console.error("Warhammer DBC | Кузница Орды:", err);
         ui.notifications.error(`Кузница: ${err.message || "не удалось создать орду"}`);
-      } finally { state.busy = false; draw(); }
+      } finally {
+        st.busy = false;
+        if (state === st && token === busyToken && root) draw();
+      }
     }
     else if (action === "gen-threat") { state.gen.threat = number(value); state.generated = []; draw(); }
     else if (action === "gen-count") { state.gen.count = Math.max(1, Math.min(20, state.gen.count + number(el.dataset.delta))); state.generated = []; draw(); }
@@ -723,7 +735,9 @@ export function openBestiary(options = {}) {
     content: `<div id="wh-bestiary-root"></div>`,
     buttons: {},
     render: html => {
-      root = html.find("#wh-bestiary-root")[0];
+      const host = html instanceof HTMLElement ? html : html?.[0];
+      root = host?.querySelector("#wh-bestiary-root") || null;
+      if (!root) return;
       if (!root.dataset.wired) { root.dataset.wired = "1"; wire(); }
       draw();
       if (state.tab === "ships") {
@@ -733,6 +747,8 @@ export function openBestiary(options = {}) {
       }
     },
     close: () => {
+      ++kitToken;
+      ++busyToken;
       clearTimeout(searchTimer);
       searchTimer = null;
       root = null;

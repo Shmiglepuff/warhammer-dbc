@@ -1,0 +1,182 @@
+  {{!-- 3a. Характеристики и Защита --}}
+  <details class="psy-sub-details" {{#if psyHasStatsDef}}open{{/if}}>
+    <summary><i class="fa-solid fa-shield-halved"></i> Характеристики, Защита и Движение</summary>
+    <div class="psy-sub-content">
+
+      <div class="weapon-props-section">
+        <div class="weapon-props-head">
+          <label class="wr-label" data-tooltip="Прибавка к бонусу характеристики (Unnatural). Принимает число или формулу (напр. ½PR(окр.▲))">Unnatural характеристики</label>
+          <select class="psy-cbonus-add">
+            <option value="">＋ Unnatural…</option>
+            {{#each charBonusOptions as |c|}}
+            <option value="{{c.key}}">{{c.abbr}} — {{c.label}}</option>
+            {{/each}}
+          </select>
+        </div>
+        {{#if charBonusesActive.length}}
+        <div class="weapon-props-list">
+          {{#each charBonusesActive as |cb|}}
+          <div class="wprop-chip">
+            <span class="wprop-name">Unnat. {{cb.abbr}}</span>
+            <input type="text" class="psy-cbonus-val psy-chip-inp psy-formula-inp" data-index="{{cb.idx}}" value="{{cb.displayVal}}" placeholder="½PR(окр.▲)" data-tooltip="Число или формула от эPR"/>
+            <button type="button" class="ix-chip-del psy-cbonus-remove" data-index="{{cb.idx}}" data-tooltip="Убрать">✕</button>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+
+      <div class="weapon-props-section">
+        <div class="weapon-props-head">
+          <label class="wr-label" data-tooltip="Прямой модификатор значения характеристики (+10, -20, 5*PR)">Модификаторы значений хар-к (±)</label>
+          <select class="psy-cvbonus-add">
+            <option value="">＋ характеристика (±)…</option>
+            {{#each charBonusOptions as |c|}}
+            <option value="{{c.key}}">{{c.abbr}} — {{c.label}}</option>
+            {{/each}}
+          </select>
+        </div>
+        {{#if charValueBonusesActive.length}}
+        <div class="weapon-props-list">
+          {{#each charValueBonusesActive as |cv|}}
+          <div class="wprop-chip">
+            <span class="wprop-name">{{cv.abbr}}</span>
+            <input type="text" class="psy-cvbonus-val psy-chip-inp psy-formula-inp" data-index="{{cv.idx}}" value="{{cv.displayVal}}" placeholder="+10 / 5*PR" data-tooltip="Число (±) или формула"/>
+            <button type="button" class="ix-chip-del psy-cvbonus-remove" data-index="{{cv.idx}}" data-tooltip="Убрать">✕</button>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Фиксированная естественная броня (+AP на все зоны)">Броня (+ОБ)</label>
+        <input type="number" name="system.effects.armourAll" value="{{system.effects.armourAll}}" min="0" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Формула брони (PR, ½PR(окр.▲)) — главнее числа">Броня (форм.)</label>
+        <input type="text" name="system.effects.armourFormula" value="{{system.effects.armourFormula}}" class="wr-input-sm psy-formula-inp" placeholder="PR"/>
+        <label class="wr-label" data-tooltip="Рейтинг защитного поля 1–(X), напр. 20+5*PR или min(80,20+5*PR)">Поле 1–(X)</label>
+        <input type="text" name="system.effects.forceFieldFormula" value="{{system.effects.forceFieldFormula}}" class="wr-input-md psy-formula-inp" placeholder="20+5*PR"/>
+        <label class="wr-label" data-tooltip="Аблативные раны, поглощающие урон первыми (напр. PR, 3*PR)">Аблат. раны</label>
+        <input type="text" name="system.effects.ablativeFormula" value="{{system.effects.ablativeFormula}}" class="wr-input-sm psy-formula-inp" placeholder="3*PR"/>
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label">Раны (+)</label>
+        <input type="number" name="system.effects.woundsBonus" value="{{system.effects.woundsBonus}}" class="wr-input-xs"/>
+        <label class="wr-label">Раны (форм.)</label>
+        <input type="text" name="system.effects.woundsFormula" value="{{system.effects.woundsFormula}}" class="wr-input-sm psy-formula-inp" placeholder="PR"/>
+        <label class="wr-label">Иниц. (±)</label>
+        <input type="number" name="system.effects.initMod" value="{{system.effects.initMod}}" class="wr-input-xs"/>
+        <label class="wr-label">Иниц. (форм.)</label>
+        <input type="text" name="system.effects.initFormula" value="{{system.effects.initFormula}}" class="wr-input-sm psy-formula-inp" placeholder="PR"/>
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label">Скорость (±)</label>
+        <input type="number" name="system.effects.speedMod" value="{{system.effects.speedMod}}" class="wr-input-xs"/>
+        <label class="wr-label">Скор. (форм.)</label>
+        <input type="text" name="system.effects.speedFormula" value="{{system.effects.speedFormula}}" class="wr-input-sm psy-formula-inp" placeholder="PR"/>
+        <label class="wr-label" data-tooltip="Скорость полёта Flyer(X), напр. W.b или 2*PR">Полёт (Flyer)</label>
+        <input type="text" name="system.effects.flyerFormula" value="{{system.effects.flyerFormula}}" class="wr-input-sm psy-formula-inp" placeholder="W.b"/>
+        <label class="wr-label">Размер (±)</label>
+        <input type="number" name="system.effects.sizeMod" value="{{system.effects.sizeMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Дополнительные реакции за раунд">Доп. реакц.</label>
+        <input type="number" name="system.effects.extraReactions" value="{{system.effects.extraReactions}}" min="0" class="wr-input-xs"/>
+      </div>
+    </div>
+  </details>
+
+  {{!-- 3b. Исцеление и Очищение --}}
+  <details class="psy-sub-details" {{#if psyHasHeal}}open{{/if}}>
+    <summary><i class="fa-solid fa-heart-pulse"></i> Исцеление и Очищение</summary>
+    <div class="psy-sub-content">
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Формула восстановления Ран (напр. 1d5+PR, 3*PR, PR)">Лечение Ран</label>
+        <input type="text" name="system.effects.healFormula" value="{{system.effects.healFormula}}" class="wr-input-md psy-formula-inp" placeholder="1d5+PR"/>
+        <label class="wr-label" data-tooltip="Снятие уровней Усталости (число, формула или 'all' — всю)">Снять Усталость</label>
+        <input type="text" name="system.effects.clearFatigue" value="{{system.effects.clearFatigue}}" class="wr-input-sm psy-formula-inp" placeholder="1 или all"/>
+      </div>
+
+      <div class="weapon-props-section">
+        <div class="weapon-props-head">
+          <label class="wr-label">Снимаемые состояния</label>
+          <select class="psy-clrcond-add">
+            <option value="">＋ снять состояние…</option>
+            {{#each clearConditionsAvailable as |c|}}
+            <option value="{{c.key}}">{{c.label}}</option>
+            {{/each}}
+          </select>
+        </div>
+        {{#if clearConditionsActive.length}}
+        <div class="weapon-props-list">
+          {{#each clearConditionsActive as |c|}}
+          <div class="wprop-chip">
+            <span class="wprop-name">{{c.label}}</span>
+            <button type="button" class="ix-chip-del psy-clrcond-remove" data-key="{{c.key}}" data-tooltip="Убрать">✕</button>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+    </div>
+  </details>
+
+  {{!-- 3c. Контроль, Состояния и Страх --}}
+  <details class="psy-sub-details" {{#if psyHasControl}}open{{/if}}>
+    <summary><i class="fa-solid fa-skull"></i> Контроль, Состояния и Страх</summary>
+    <div class="psy-sub-content">
+      <div class="psy-subblock">
+        <div class="psy-subblock-head">
+          <span>Накладываемые состояния</span>
+          <button type="button" class="psy-cond-add btn-add-small" data-tooltip="Добавить накладываемое состояние">＋ состояние</button>
+        </div>
+        {{#if inflictConditionsActive.length}}
+        {{#each inflictConditionsActive as |ic|}}
+        <div class="psy-rep-card">
+          <div class="psy-rep-grid psy-cond-grid">
+            <label class="psy-mini-f"><span>Состояние</span>
+              <select class="psy-cond-field" data-index="{{ic.idx}}" data-field="key">
+                {{#each @root.psyConditionOptions as |opt|}}
+                <option value="{{opt.key}}" {{#if (eq ic.key opt.key)}}selected{{/if}}>{{opt.label}}</option>
+                {{/each}}
+              </select>
+            </label>
+            <label class="psy-mini-f"><span>Раунды</span><input type="text" class="psy-cond-field psy-formula-inp" data-index="{{ic.idx}}" data-field="rounds" value="{{ic.rounds}}" placeholder="1 / PR"/></label>
+            <label class="psy-mini-f"><span>Уровень</span><input type="text" class="psy-cond-field psy-formula-inp" data-index="{{ic.idx}}" data-field="level" value="{{ic.level}}" placeholder="—"/></label>
+            <label class="psy-mini-f"><span>Спасбросок</span>
+              <select class="psy-cond-field" data-index="{{ic.idx}}" data-field="resistChar">
+                {{#each @root.psyOpposedCharOptions as |rc|}}
+                <option value="{{rc.key}}" {{#if (eq ic.resistChar rc.key)}}selected{{/if}}>{{rc.label}}</option>
+                {{/each}}
+              </select>
+            </label>
+            <label class="psy-mini-f"><span>Мод.</span><input type="number" class="psy-cond-field" data-index="{{ic.idx}}" data-field="resistMod" value="{{ic.resistMod}}"/></label>
+            <button type="button" class="ix-chip-del psy-cond-remove" data-index="{{ic.idx}}" data-tooltip="Удалить состояние">✕</button>
+          </div>
+          <input type="text" class="psy-cond-field psy-note-inp" data-index="{{ic.idx}}" data-field="note" value="{{ic.note}}" placeholder="Примечание / условие (напр. при 3+ Успехах — без сознания)"/>
+        </div>
+        {{/each}}
+        {{/if}}
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label">Страх (число)</label>
+        <input type="number" name="system.effects.fearRating" value="{{system.effects.fearRating}}" min="0" max="4" class="wr-input-xs"/>
+        <label class="wr-label">Страх (форм.)</label>
+        <input type="text" name="system.effects.fearFormula" value="{{system.effects.fearFormula}}" class="wr-input-sm psy-formula-inp" placeholder="min(4,PR)"/>
+        <label class="drug-fx-cb-label" data-tooltip="При манифестации требует от врагов пройти тест Страха">
+          <input type="checkbox" name="system.effects.fearAura" {{#if system.effects.fearAura}}checked{{/if}}/>
+          Аура / тест Страха
+        </label>
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Усталость цели (число или формула)">Усталость цели</label>
+        <input type="text" name="system.effects.fatigueTarget" value="{{system.effects.fatigueTarget}}" class="wr-input-sm psy-formula-inp" placeholder="1d5"/>
+        <label class="wr-label" data-tooltip="Порча цели (число или формула)">Порча цели</label>
+        <input type="text" name="system.effects.corTarget" value="{{system.effects.corTarget}}" class="wr-input-sm psy-formula-inp" placeholder="1d5"/>
+        <label class="wr-label" data-tooltip="Безумие цели (число или формула)">Безумие цели</label>
+        <input type="text" name="system.effects.insanityTarget" value="{{system.effects.insanityTarget}}" class="wr-input-sm psy-formula-inp" placeholder="1d5"/>
+      </div>
+    </div>
+  </details>

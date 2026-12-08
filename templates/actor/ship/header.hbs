@@ -1,0 +1,58 @@
+{{!-- Шапка листа корабля: реликварий, опознание, прочность/щиты/экипаж, оповещения и вкладки --}}
+  <header class="shx-head">
+    <div class="shx-reliq"><img src="{{actor.img}}" data-edit="img" data-action="editImage" data-tooltip="Изображение корабля"/></div>
+
+    <div class="shx-idf">
+      <input class="shx-name" type="text" name="name" value="{{actor.name}}" placeholder="Название корабля"/>
+      <div class="shx-idgrid">
+        <label><span>Класс корпуса</span><input type="text" name="system.shipClass" value="{{system.shipClass}}" placeholder="напр. Иерихон"/></label>
+        <label><span>Тип</span>
+          <select name="system.shipType">
+            {{#each shipTypes as |l k|}}<option value="{{k}}" {{#if (eq @root.system.shipType k)}}selected{{/if}}>{{l}}</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Капитан</span><input type="text" name="system.captain" value="{{system.captain}}" placeholder="—"/></label>
+        <label><span>Происхождение</span><input type="text" name="system.origin" value="{{system.origin}}" placeholder="—"/></label>
+      </div>
+    </div>
+
+    <div class="shx-status">
+      <div class="shx-hi tone-{{shx.hi.tone}} {{#if halfWrecked}}wrecked{{/if}}">
+        <div class="shx-hi-h">
+          <span class="shx-k"><i class="fa-solid fa-shuttle-space"></i>Прочность корпуса</span>
+          <span class="shx-hi-v"><input type="number" name="system.hullIntegrity.value" value="{{system.hullIntegrity.value}}" min="0"/><small>/ {{shx.hi.max}}</small></span>
+        </div>
+        <div class="shx-segs" data-shx-hi data-tooltip="Прочность (HI). Колесо мыши — ±1">{{#each shx.hi.segs as |sg|}}<i class="{{#if sg.on}}on{{/if}}"></i>{{/each}}</div>
+      </div>
+      <div class="shx-defrow">
+        <div class="shx-vs {{#if shx.vs.down}}down{{/if}}" data-shx-shields
+             data-tooltip="Пустотные щиты {{shx.vs.now}}/{{shx.vs.base}}. Клик — {{#if shx.vs.down}}восстановить{{else}}схлопнуть{{/if}}">
+          <span class="shx-k">VS</span>
+          {{#if shx.vs.pips.length}}<span class="shx-vs-pips">{{#each shx.vs.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}</span>
+          {{else}}<span class="shx-none">нет</span>{{/if}}
+        </div>
+        <div class="shx-mini" data-tooltip="Броня"><small>ARM</small><b>{{derived.chars.armour}}</b></div>
+        <div class="shx-mini" data-tooltip="Класс турелей"><small>TR</small><b>{{derived.chars.turretRating}}</b></div>
+      </div>
+      <div class="shx-crewmini">
+        <div class="tone-{{shx.crew.cpTone}}" data-tooltip="Численность экипажа (% от полного)"><small>CP</small><span class="shx-bar"><i style="width:{{shx.crew.cpPct}}%"></i></span><b>{{shx.crew.cp}}</b></div>
+        <div class="tone-{{shx.crew.cmTone}}" data-tooltip="Мораль экипажа {{shx.crew.cm}}/{{shx.crew.cmMax}}"><small>CM</small><span class="shx-bar"><i style="width:{{shx.crew.cmPct}}%"></i></span><b>{{shx.crew.cm}}</b></div>
+      </div>
+    </div>
+  </header>
+
+  {{#if shx.alerts.length}}
+  <div class="shx-alerts">
+    {{#each shx.alerts as |a|}}<span class="shx-alert {{a.cls}}" {{#if a.tip}}data-tooltip="{{a.tip}}"{{/if}}><i class="fa-solid {{a.icon}}"></i>{{a.text}}</span>{{/each}}
+  </div>
+  {{/if}}
+
+  <nav class="sheet-tabs ship-tabs tabs" data-group="primary">
+    <a class="item" data-tab="overview" data-tooltip="Мостик"><i class="wh-gi gi-watchtower" aria-hidden="true"></i><span>МОСТИК</span></a>
+    <a class="item" data-tab="combat" data-tooltip="Бой"><i class="wh-gi gi-crosshair" aria-hidden="true"></i><span>БОЙ</span></a>
+    <a class="item" data-tab="components" data-tooltip="Узлы"><i class="wh-gi gi-microchip" aria-hidden="true"></i><span>УЗЛЫ</span></a>
+    {{#if hasHangar}}<a class="item" data-tab="hangar" data-tooltip="Ангар"><i class="wh-gi gi-starfighter" aria-hidden="true"></i><span>АНГАР</span></a>{{/if}}
+    <a class="item" data-tab="crew" data-tooltip="Экипаж"><i class="wh-gi gi-two-shadows" aria-hidden="true"></i><span>ЭКИПАЖ</span></a>
+    <a class="item" data-tab="cargo" data-tooltip="Трюм"><i class="wh-gi gi-cargo-crate" aria-hidden="true"></i><span>ТРЮМ</span></a>
+    <a class="item" data-tab="notes" data-tooltip="Журнал"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЖУРНАЛ</span></a>
+  </nav>

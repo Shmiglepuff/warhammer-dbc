@@ -1,0 +1,90 @@
+    {{!-- ═════════════ ТРЮМ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="cargo" data-group="primary">
+      <div class="shx-holds">
+        <div class="shx-hold {{#if derived.lc.over}}over{{/if}}">
+          <div class="shx-hold-h"><i class="fa-solid fa-boxes-stacked"></i><span>Трюм <small>LC</small></span><b>{{derived.lc.used}}<em>/{{derived.lc.max}}</em></b></div>
+          <div class="shx-meter"><i style="width:{{derived.lc.pct}}%"></i></div>
+          <div class="shx-hold-f">свободно {{derived.lc.free}}{{#if derived.lc.supply}} · припасы {{derived.lc.supply}} вне трюма{{/if}}{{#if derived.lc.bonus}} · из узлов +{{derived.lc.bonus}}{{/if}}</div>
+        </div>
+        <div class="shx-hold {{#if derived.pc.over}}over{{/if}}">
+          <div class="shx-hold-h"><i class="fa-solid fa-person-walking-luggage"></i><span>Пассажиры <small>PC</small></span>
+            <b><input type="number" name="system.passengersAboard" value="{{system.passengersAboard}}" min="0"/><em>/{{derived.pc.max}}</em></b></div>
+          <div class="shx-meter"><i style="width:{{derived.pc.pct}}%"></i></div>
+          <div class="shx-hold-f">свободно {{derived.pc.free}}{{#if derived.pc.bonus}} · из узлов +{{derived.pc.bonus}}{{/if}}{{#if derived.pc.weakSpirit}} · <span class="warn">Weak Spirit ({{derived.pc.weakSpirit}})</span>{{/if}}</div>
+        </div>
+        <div class="shx-hold supplies {{#if derived.supplies.empty}}over{{else if derived.supplies.low}}low{{/if}}">
+          <div class="shx-hold-h"><i class="fa-solid fa-wheat-awn"></i><span>Запасы</span><b>{{derived.supplies.value}}<em>/{{derived.supplies.max}} мес.</em></b></div>
+          <div class="shx-meter"><i style="width:{{derived.supplies.pct}}%"></i></div>
+          <div class="shx-hold-f">
+            <button type="button" class="ship-supplies-step" data-step="-1" data-tooltip="Прошёл месяц">−1 мес</button>
+            <button type="button" class="ship-supplies-step" data-step="1" data-tooltip="Пополнить на месяц">+1 мес</button>
+            <button type="button" class="ship-supplies-full" data-tooltip="Пополнить до максимума">полный</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-box-open"></i><span>Грузы</span>
+          <em>{{derived.lc.entries}} партий · {{derived.lc.units}} ед.{{#if derived.lc.value}} · стоимость {{derived.lc.value}}{{/if}}</em>
+          <button type="button" class="ship-create-cargo shx-hbtn"><i class="fa-solid fa-plus"></i>груз</button>
+        </header>
+        <div class="shx-cargo-rolls">
+          <span class="shx-k">События</span>
+          <button type="button" class="cargo-roll" data-kind="spoil" data-tooltip="Trade (Voidfarer) — грамотно ли крепили и хранили груз">Сохранность</button>
+          <button type="button" class="cargo-roll" data-kind="theft" data-tooltip="CM / Inf / Command (F) — не разворовал ли экипаж">Воровство</button>
+          <button type="button" class="cargo-roll" data-kind="damage" data-tooltip="Повреждение узла или падение INT — порог 51+">Урон грузу</button>
+          <button type="button" class="cargo-roll" data-kind="crit" data-tooltip="Критический эффект (кроме 3, 4 и 7) — порог 76+">От крита</button>
+          <button type="button" class="cargo-roll" data-kind="passengers" data-tooltip="Падение CP — порог 75+, по 1 PC за провал">Пассажиры</button>
+          <span class="cargo-trade-hint" data-tooltip="Каждая LC ≈ 101–1000 предметов по таблице Количества">торговля: продажа +{{cargoTrade.sell}} · покупка {{cargoTrade.buy}}</span>
+        </div>
+
+        {{#each cargoGroups as |g|}}
+        <div class="cargo-group shx-cargogroup {{#if g.collapsed}}collapsed{{/if}}">
+          <div class="cargo-group-head shx-cgh" data-group-key="{{g.key}}" data-tooltip="{{g.examples}}">
+            <i class="fas fa-caret-{{#if g.collapsed}}right{{else}}down{{/if}}"></i>
+            <span>{{g.typeLabel}}</span><span class="shx-tag">{{g.group}}</span>
+            <em>R {{g.rarity}} · {{g.units}} ед.{{#if g.lcTotal}} · LC {{g.lcTotal}}{{/if}}{{#if g.valueTotal}} · {{g.valueTotal}}{{/if}}</em>
+          </div>
+          {{#unless g.collapsed}}
+          <div class="cargo-list">
+            {{#each g.items as |c|}}
+            <div class="cargo-row shx-cargo {{#if c.shipSupply}}is-supply{{/if}}" data-item-id="{{c.id}}">
+              <img class="cargo-img" src="{{c.img}}" alt=""/>
+              <div class="cargo-main">
+                <a class="ship-cargo-open cargo-row-name">{{c.name}}</a>
+                <div class="cargo-row-tags">
+                  <span data-tooltip="Объём одной единицы">LC {{c.unitLc}}/ед</span>
+                  {{#unless c.shipSupply}}<span class="strong" data-tooltip="Занято в трюме">= {{c.volume}}</span>{{/unless}}
+                  <span>{{c.qualityLabel}}</span>
+                  <span data-tooltip="Итоговая редкость: тип + качество + пометки">R {{c.rarity}}</span>
+                  {{#if c.xenos}}<span class="cq-mark" data-tooltip="Ксенотовар: +1 к R">ксено</span>{{/if}}
+                  {{#if c.astartes}}<span class="cq-mark" data-tooltip="Снаряжение Астартес: +1 к R">астартес</span>{{/if}}
+                  {{#if c.price}}<span data-tooltip="Цена за единицу">{{c.price}}/ед · {{c.value}}</span>{{/if}}
+                  {{#if c.origin}}<span data-tooltip="Откуда груз">из: {{c.origin}}</span>{{/if}}
+                  {{#if c.consignee}}<span data-tooltip="Кому предназначен">кому: {{c.consignee}}</span>{{/if}}
+                </div>
+                {{#if c.description}}<div class="cargo-row-desc">{{c.description}}</div>{{/if}}
+              </div>
+              <div class="cargo-qty">
+                <button type="button" class="cargo-qty-step" data-step="-1" data-tooltip="Убавить">−</button>
+                <input type="number" class="cargo-qty-input" value="{{c.quantity}}" min="0" data-tooltip="Количество единиц"/>
+                <button type="button" class="cargo-qty-step" data-step="1" data-tooltip="Прибавить">+</button>
+              </div>
+              <div class="cargo-acts">
+                <button type="button" class="cargo-supply-toggle {{#if c.shipSupply}}on{{/if}}" data-tooltip="Груз для обслуживания корабля — не занимает трюм"><i class="fas fa-wrench"></i></button>
+                <button type="button" class="cargo-jettison" data-tooltip="Выгрузить партию"><i class="fas fa-times"></i></button>
+              </div>
+            </div>
+            {{/each}}
+          </div>
+          {{/unless}}
+        </div>
+        {{else}}
+        <div class="shx-empty">Трюм пуст. «+ груз» или перетащите партию сюда.</div>
+        {{/each}}
+
+        <details class="shx-help"><summary>Как считается трюм</summary>
+          Базовая LC = полный SPC корпуса ({{derived.lc.base}}); базовая PC = 1 за каждую полную десятку SPC ({{derived.pc.base}}). Специализированные узлы добавляют LC/PC. LC у партии — объём одной единицы, занятое место = объём × количество. Груз с меткой <i class="fas fa-wrench"></i> идёт на обслуживание корабля (припасы, запчасти, боеприпасы, плазма) и трюм не занимает. Каждое занятое базовое место пассажира даёт Weak Spirit (1). Запасы: базово полгода, свойство Travel Supplies (X) задаёт свой максимум.
+        </details>
+      </section>
+    </div>

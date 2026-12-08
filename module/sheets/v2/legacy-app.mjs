@@ -113,8 +113,7 @@ export function createWhAppBase() {
         mapped.push({
           action,
           icon: b.icon || "fa-solid fa-gear",
-          label: b.label || slug,
-          onClick: (event, target) => b.onclick?.(event, target)
+          label: b.label || slug
         });
       }
       const seen = new Set(mapped.map(c => c.action));
@@ -124,7 +123,10 @@ export function createWhAppBase() {
     _onClickAction(event, target) {
       const action = target?.dataset?.action;
       const btn = action ? this._legacyHeaderBtns?.get(action) : null;
-      if (typeof btn?.onclick === "function") return btn.onclick(event, target);
+      if (typeof btn?.onclick === "function") {
+        event?.preventDefault?.();
+        return btn.onclick(event, target);
+      }
       return super._onClickAction ? super._onClickAction(event, target) : undefined;
     }
 

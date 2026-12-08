@@ -1,27 +1,52 @@
 // module/helpers/template-loader.mjs
 // ═══════════════════════════════════════════════════════════════════════════
 //  Двухуровневая предзагрузка Handlebars-партиалов (оптимизация под Radmin VPN):
-//   • HOT_TEMPLATES (12 шт.) грузятся на init — лист персонажа и HUD открываются
-//     мгновенно без сетевых пауз.
-//   • DEFERRED_TEMPLATES (27 шт.) не забивают канал при входе в мир: они
+//   • HOT_TEMPLATES (персонаж + HUD + партиалы корабля и техники) грузятся на
+//     init — листы актёров и HUD открываются мгновенно без ошибок missing partial.
+//   • DEFERRED_TEMPLATES (редкие вкладки и партиалы предметов + их под-партиалы)
 //     подгружаются по запросу (ensureItemPartTemplate / ensureActorTabTemplate /
-//     ensureTemplates) или малыми пачками по 4 файла в простое после ready.
+//     ensureTemplates) или малыми пачками в простое после ready.
 // ═══════════════════════════════════════════════════════════════════════════
 
 const BASE = "systems/warhammer-dbc/templates";
 
-export const HOT_TEMPLATES = Object.freeze([
+export const CHARACTER_TEMPLATES = Object.freeze([
   `${BASE}/actor/parts/header.hbs`,
   `${BASE}/actor/parts/setup-welcome.hbs`,
   `${BASE}/actor/parts/infamy-strip.hbs`,
   `${BASE}/actor/parts/tab-stats.hbs`,
   `${BASE}/actor/parts/tab-combat.hbs`,
+  `${BASE}/actor/parts/combat-weapon-card.hbs`,
   `${BASE}/actor/parts/tab-abilities.hbs`,
   `${BASE}/actor/parts/tab-psy.hbs`,
   `${BASE}/actor/parts/tab-gear.hbs`,
   `${BASE}/actor/parts/tab-advance.hbs`,
   `${BASE}/actor/parts/tab-notes.hbs`,
-  `${BASE}/actor/parts/tab-effects.hbs`,
+  `${BASE}/actor/parts/tab-effects.hbs`
+]);
+
+export const SHIP_TEMPLATES = Object.freeze([
+  `${BASE}/actor/ship/header.hbs`,
+  `${BASE}/actor/ship/tab-bridge.hbs`,
+  `${BASE}/actor/ship/tab-combat.hbs`,
+  `${BASE}/actor/ship/tab-shipyard.hbs`,
+  `${BASE}/actor/ship/tab-hangar.hbs`,
+  `${BASE}/actor/ship/tab-crew.hbs`,
+  `${BASE}/actor/ship/tab-cargo.hbs`,
+  `${BASE}/actor/ship/tab-notes.hbs`
+]);
+
+export const VEHICLE_TEMPLATES = Object.freeze([
+  `${BASE}/actor/vehicle/header.hbs`,
+  `${BASE}/actor/vehicle/tab-overview.hbs`,
+  `${BASE}/actor/vehicle/tab-combat.hbs`,
+  `${BASE}/actor/vehicle/tab-crew.hbs`,
+  `${BASE}/actor/vehicle/tab-damage.hbs`,
+  `${BASE}/actor/vehicle/tab-notes.hbs`
+]);
+
+export const HOT_TEMPLATES = Object.freeze([
+  ...CHARACTER_TEMPLATES,
   `${BASE}/apps/hud.hbs`
 ]);
 
@@ -43,11 +68,11 @@ export const ITEM_PART_TEMPLATES = Object.freeze({
   drug:            `${BASE}/item/parts/drug.hbs`,
   gear:            `${BASE}/item/parts/gear.hbs`,
   tool:            `${BASE}/item/parts/gear.hbs`,
-  cybernetic:      `${BASE}/item/parts/gear.hbs`,
+  cybernetic:      `${BASE}/item/parts/implant.hbs`,
   talent:          `${BASE}/item/parts/talent.hbs`,
   ability:         `${BASE}/item/parts/talent.hbs`,
   mutation:        `${BASE}/item/parts/talent.hbs`,
-  malignancy:      `${BASE}/item/parts/talent.hbs`,
+  mentalDisorder:  `${BASE}/item/parts/talent.hbs`,
   trait:           `${BASE}/item/parts/trait.hbs`,
   implant:         `${BASE}/item/parts/implant.hbs`,
   psychicPower:    `${BASE}/item/parts/psychic-power.hbs`,
@@ -63,13 +88,58 @@ export const ITEM_PART_TEMPLATES = Object.freeze({
   smallCraft:      `${BASE}/item/parts/small-craft.hbs`
 });
 
+const WEAPON_SUBTEMPLATES = Object.freeze([
+  `${BASE}/item/parts/weapon/weapon-base.hbs`,
+  `${BASE}/item/parts/weapon/weapon-mod.hbs`
+]);
+
+const ARMOR_SUBTEMPLATES = Object.freeze([
+  `${BASE}/item/parts/armor/armor-base.hbs`,
+  `${BASE}/item/parts/armor/armor-pa-history.hbs`,
+  `${BASE}/item/parts/armor/armor-mod.hbs`
+]);
+
+const PSY_SUBTEMPLATES = Object.freeze([
+  `${BASE}/item/parts/psy/presets-core.hbs`,
+  `${BASE}/item/parts/psy/targeting-sustain.hbs`,
+  `${BASE}/item/parts/psy/damage-profiles.hbs`,
+  `${BASE}/item/parts/psy/effects-conditions.hbs`,
+  `${BASE}/item/parts/psy/variants-adv.hbs`
+]);
+
+const DRUG_SUBTEMPLATES = Object.freeze([
+  `${BASE}/item/parts/drug/drug-core.hbs`,
+  `${BASE}/item/parts/drug/drug-aftereffect.hbs`,
+  `${BASE}/item/parts/drug/drug-effects.hbs`,
+  `${BASE}/item/parts/drug/drug-poison-addiction.hbs`,
+  `${BASE}/item/parts/shared/condition-select-options.hbs`
+]);
+
+const GEAR_SUBTEMPLATES = Object.freeze([
+  `${BASE}/item/parts/shared/gear-automation.hbs`
+]);
+
+export const ITEM_PART_SUBTEMPLATES = Object.freeze({
+  weapon:       WEAPON_SUBTEMPLATES,
+  weaponMod:    WEAPON_SUBTEMPLATES,
+  armor:        ARMOR_SUBTEMPLATES,
+  armorMod:     ARMOR_SUBTEMPLATES,
+  psychicPower: PSY_SUBTEMPLATES,
+  drug:         DRUG_SUBTEMPLATES,
+  gear:         GEAR_SUBTEMPLATES,
+  tool:         GEAR_SUBTEMPLATES
+});
+
 export const SURGEON_SLOT_TEMPLATE = `${BASE}/apps/surgeon-slot.hbs`;
 export const NEXUS_CARD_TEMPLATE   = `${BASE}/apps/nexus-card.hbs`;
 
 export const DEFERRED_TEMPLATES = Object.freeze([
   ...new Set([
+    ...SHIP_TEMPLATES,
+    ...VEHICLE_TEMPLATES,
     ...Object.values(RARE_ACTOR_TABS),
     ...Object.values(ITEM_PART_TEMPLATES),
+    ...Object.values(ITEM_PART_SUBTEMPLATES).flat(),
     SURGEON_SLOT_TEMPLATE,
     NEXUS_CARD_TEMPLATE
   ])
@@ -105,13 +175,23 @@ export function ensureTemplates(paths = []) {
 }
 
 export function ensureItemPartTemplate(type) {
-  const tpl = ITEM_PART_TEMPLATES[type];
-  return tpl ? ensureTemplates([tpl]) : Promise.resolve();
+  const tpl  = ITEM_PART_TEMPLATES[type];
+  const subs = ITEM_PART_SUBTEMPLATES[type] || [];
+  const all  = tpl ? [tpl, ...subs] : [...subs];
+  return all.length ? ensureTemplates(all) : Promise.resolve();
 }
 
 export function ensureActorTabTemplate(tab) {
   const tpl = RARE_ACTOR_TABS[tab];
   return tpl ? ensureTemplates([tpl]) : Promise.resolve();
+}
+
+export function ensureShipTemplates() {
+  return ensureTemplates(SHIP_TEMPLATES);
+}
+
+export function ensureVehicleTemplates() {
+  return ensureTemplates(VEHICLE_TEMPLATES);
 }
 
 /** Плавный фоновый прогрев редких партиалов малыми пачками в простое (не мешает Radmin VPN при входе). */
@@ -126,7 +206,7 @@ export function scheduleDeferredTemplateWarmup(batchSize = 4, initialDelayMs = 3
       if (!_loaded.has(p) && !_inflight.has(p)) next.push(p);
     }
     if (!next.length) return;
-    ensureTemplates(next).catch(() => {}).finally(() => {
+    ensureTemplates(next).catch(err => console.warn("Warhammer DBC | deferred template warmup:", err)).finally(() => {
       if (queue.length) setTimeout(() => rIC(step, { timeout: 2000 }), 450);
     });
   };

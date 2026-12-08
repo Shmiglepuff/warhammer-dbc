@@ -5,6 +5,7 @@
 //  игроки с Повелителем Ночи создают и тратят Ужас через сокет активного ГМа.
 // ════════════════════════════════════════════════════════════════════════
 import { evalTest, testOpts } from "../helpers/test.mjs";
+import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { LIGHT, sceneState, terrorTier, nightOp, nlData, nlCulture, myActor, esc, hasTalent } from "./core.mjs";
 
@@ -175,18 +176,20 @@ export async function openCreateTerror(actorArg = null) {
   const act = NL.terror.actions[Number(res.i)];
   const opts = parseTest(act.test);
   if (!opts.length) {
-    await nightOp({ terror: act.terror, used: act.name, reason: `${act.name} (${actor.name})` });
+    const ok = await nightOp({ terror: act.terror, used: act.name, reason: `${act.name} (${actor.name})` });
+    if (!ok) return;
     return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: card(act, actor, `Автоматически: <b>+${act.terror}</b> Ужаса.`) });
   }
   // Лучший из вариантов теста по навыку персонажа.
   const pick = opts.map(o => ({ ...o, total: (Number(actor.system?.skills?.[o.key]?.total) || 0) + o.mod })).sort((a, b) => b.total - a.total)[0];
   const signMod = res.sign && /Знак Ночи/.test(act.name) ? 10 : 0;
-  const target = pick.total + res.mod + signMod;
-  const roll = await new Roll("1d100").evaluate();
   const charKey = { intimidate: "wp", interrogate: "wp", techUse: "int", security: "int", stealth: "ag" }[pick.key];
+  const fatPen = evaluateFatiguePenalty(actor, charKey).penalty;
+  const target = pick.total + res.mod + signMod + fatPen;
+  const roll = await new Roll("1d100").evaluate();
   const t = evalTest(roll.total, target, testOpts(actor, charKey));
   const hasCulture = cultureOf(actor, act.name);
-  let gain = 0, deg = t.deg, lightNote = "";
+  let gain = 0, deg = t.deg, lightNote = "", opApplied = false;
   if (t.success) {
     if (hasCulture) deg += 2;
     gain = act.terror + Math.floor((deg - 1) / 2) + (deg >= 3 && hasTalent(actor, "Night Haunter's Mark") ? 1 : 0);
@@ -196,14 +199,18 @@ export async function openCreateTerror(actorArg = null) {
       const curL = sceneState().light, nextL = LIGHT_ORDER[Math.min(LIGHT_ORDER.length - 1, LIGHT_ORDER.indexOf(curL) + 1)];
       if (nextL && nextL !== curL) { op.light = nextL; lightNote = `<br>Свет сцены: ${esc(LIGHT[curL]?.label || curL)} → <b>${esc(LIGHT[nextL].label)}</b>.`; }
     }
-    await nightOp(op);
+    const ok = await nightOp(op);
+    opApplied = !!ok;
+    if (!opApplied) lightNote = "";
   }
   const outcomeHtml = t.success
-    ? `<span class="ok">Успех: ${deg} Усп.${hasCulture ? " (с «Тактикой Террора»)" : ""} → <b>+${gain}</b> Ужаса</span>${lightNote}`
+    ? (opApplied
+      ? `<span class="ok">Успех: ${deg} Усп.${hasCulture ? " (с «Тактикой Террора»)" : ""} → <b>+${gain}</b> Ужаса</span>${lightNote}`
+      : `<span class="bad">Успех (${deg} Усп.), но Ужас сцены не изменён (нет ГМа или операция отклонена).</span>`)
     : `<span class="bad">Провал: ${t.deg} Пров. — жертвы ничего не заметили</span>`;
   ChatMessage.create({
-    speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
-    content: card(act, actor, `${esc(pick.label)} ${pick.mod >= 0 ? "+" : ""}${pick.mod}${res.mod ? ` ${res.mod > 0 ? "+" : ""}${res.mod}` : ""}${signMod ? " +10 (Кровавый Знак)" : ""} → Предел <b>${target}</b>, бросок <b>${roll.total}</b><br>${outcomeHtml}`)
+    speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll], sound: CONFIG.sounds.dice,
+    content: card(act, actor, `${esc(pick.label)} ${pick.mod >= 0 ? "+" : ""}${pick.mod}${res.mod ? ` ${res.mod > 0 ? "+" : ""}${res.mod}` : ""}${signMod ? " +10 (Кровавый Знак)" : ""}${fatPen ? ` ${fatPen} (Усталость)` : ""} → Предел <b>${target}</b>, бросок <b>${roll.total}</b><br>${outcomeHtml}`)
   });
 }
 function card(act, actor, body) {
@@ -228,6 +235,8 @@ export async function openSpendTerror(actorArg = null) {
   });
   if (!choice) return;
   const label = choice === "fear" ? "цель атаки проходит тест Страха как от Fear (1)" : "переброс проваленного теста Intimidate";
-  await nightOp({ terror: -1, reason: `Трата: ${label}${actor ? ` (${actor.name})` : ""}` });
-  ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="wh-nl-card"><header>${gi("drop")}<b>Трата Ужаса</b></header><div class="body">${esc(actor?.name || "Повелитель Ночи")}: ${label}. Ужас сцены: <b>${st.terror - 1}</b>.</div></div>` });
+  const ok = await nightOp({ terror: -1, reason: `Трата: ${label}${actor ? ` (${actor.name})` : ""}` });
+  if (!ok) return;
+  const after = (typeof ok === "object" && ok.after != null) ? ok.after : Math.max(0, st.terror - 1);
+  ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="wh-nl-card"><header>${gi("drop")}<b>Трата Ужаса</b></header><div class="body">${esc(actor?.name || "Повелитель Ночи")}: ${label}. Ужас сцены: <b>${after}</b>.</div></div>` });
 }

@@ -588,7 +588,5 @@ export function initSelectSkin() {
   if (globalThis.Hooks?.on) {
     Hooks.on("renderApplicationV2", onAppLifecycle);
     Hooks.on("closeApplicationV2", onAppLifecycle);
-    Hooks.on("renderApplication", onAppLifecycle);
-    Hooks.on("closeApplication", onAppLifecycle);
   }
 }

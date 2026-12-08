@@ -1,0 +1,120 @@
+    {{!-- ═════════════ БОЙ ═════════════ --}}
+    <div class="tab veh-tab" data-tab="combat" data-group="primary">
+      <div class="shx-deck four">
+        <button type="button" class="veh-ram shx-act"><i class="fa-solid fa-truck-monster"></i><b>Таран</b><small>Operate + Size</small></button>
+        <button type="button" class="veh-terrain shx-act"><i class="fa-solid fa-mountain"></i><b>Трудный ландшафт</b><small>тест Operate</small></button>
+        <button type="button" class="veh-repair shx-act craft"><i class="fa-solid fa-wrench"></i><b>Ремонт</b><small>Tech-Use</small></button>
+        <button type="button" class="veh-swerve shx-act" data-tooltip="Бросить реакцию Вираж (Operate + мод. Виража)"><i class="fa-solid fa-rotate"></i><b>Вираж</b><small>{{signedNum derived.swerveMod}}</small></button>
+      </div>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-crosshairs"></i><span>Орудия</span><em>отметьте цель (T) и жмите «Огонь»</em>
+          <a class="veh-library-weapon shx-hbtn" data-tooltip="Выбрать орудие из библиотеки"><i class="fa-solid fa-book-open"></i>библиотека</a>
+          <a class="veh-create-weapon shx-hbtn" data-tooltip="Создать пустое орудие"><i class="fa-solid fa-plus"></i>своё</a>
+        </header>
+        {{#each weapons as |w|}}
+        <div class="vhx-gun veh-weapon-row {{#if w.standard}}is-std{{/if}}" data-item-id="{{w.id}}">
+          <div class="shx-gun">
+            <img class="vhx-gun-img veh-weapon-open" src="{{w.img}}" alt="" data-tooltip="Открыть лист орудия"/>
+            <div class="shx-gun-main">
+              <a class="shx-gun-name veh-weapon-open">{{w.name}}</a>
+              <div class="shx-gun-sub">
+                <span class="shx-tag">{{w.mountLabel}}</span>
+                {{#if w.operator}}<span class="shx-tag ok" data-tooltip="Оператор">{{w.operator}}{{#if w.operatorBs}} · BS {{w.operatorBs}}{{/if}}</span>
+                {{else}}<span class="shx-tag bad">без оператора</span>{{/if}}
+                {{#if w.standard}}<span class="shx-tag">станд.</span>{{/if}}
+              </div>
+            </div>
+            <div class="shx-gun-stats">
+              <span data-tooltip="Урон"><small>Урон</small><b>{{w.damage}}</b></span>
+              <span data-tooltip="Пробитие"><small>Пр</small><b>{{w.pen}}</b></span>
+              {{#unless w.isMelee}}
+              <span data-tooltip="Дальность"><small>Дальн.</small><b>{{w.range}}</b></span>
+              <span data-tooltip="Скорострельность"><small>RoF</small><b>{{w.rof}}</b></span>
+              {{/unless}}
+            </div>
+            {{#unless w.isMelee}}
+            <a class="vhx-mag veh-reload-weapon {{#if w.magEmpty}}empty{{/if}}" data-tooltip="Магазин {{w.mag}} · боекомплект {{w.reloads}}. Клик — перезарядка">
+              <span class="vhx-mag-bar"><i style="width:{{w.magPct}}%"></i></span><b>{{w.mag}}</b><small>БК {{w.reloads}}</small>
+            </a>
+            {{else}}<span class="vhx-mag melee"><i class="fa-solid fa-khanda"></i> ближний</span>{{/unless}}
+            <button type="button" class="veh-fire-weapon shx-fire"><i class="fa-solid fa-crosshairs"></i>Огонь</button>
+          </div>
+          <details class="vhx-mount">
+            <summary><i class="fa-solid fa-sliders"></i>Установка: {{w.stationLabel}} · {{w.mountLabel}}{{#if w.hArc}} · ГН {{w.hArc}}{{/if}}{{#if w.vArc}} · ВН {{w.vArc}}{{/if}}</summary>
+            <div class="vhx-mount-grid">
+              {{#if w.hasOptions}}<label class="shx-fld"><span>Вариант орудия</span>
+                <select class="veh-weapon-swap">{{#each w.options as |o|}}<option value="{{o.name}}" {{#if o.sel}}selected{{/if}}>{{o.name}}</option>{{/each}}</select>
+              </label>{{/if}}
+              <label class="shx-fld"><span>Место (оператор)</span>
+                <select class="veh-mount-field" data-field="stationId">
+                  <option value="" {{#unless w.stationId}}selected{{/unless}}>— не привязано —</option>
+                  {{#each @root.weaponStations as |st|}}<option value="{{st.id}}" {{#if (eq w.stationId st.id)}}selected{{/if}}>{{st.label}}</option>{{/each}}
+                </select>
+              </label>
+              <label class="shx-fld"><span>Установка</span>
+                <select class="veh-mount-field" data-field="mount">{{#each @root.mountTypes as |l k|}}<option value="{{k}}" {{#if (eq w.mount k)}}selected{{/if}}>{{l}}</option>{{/each}}</select>
+              </label>
+              <label class="shx-fld"><span>ГН</span><input class="veh-mount-field" data-field="hArc" type="text" value="{{w.hArc}}" placeholder="360°"/></label>
+              <label class="shx-fld"><span>ВН</span><input class="veh-mount-field" data-field="vArc" type="text" value="{{w.vArc}}" placeholder="−10°/+20°"/></label>
+              {{#unless w.isMelee}}<label class="shx-fld" data-tooltip="Сколько перезарядок хранится на машине (обычно 10)"><span>Боекомплект</span><input class="veh-mount-field" data-field="reloads" type="number" min="0" value="{{w.reloads}}"/></label>{{/unless}}
+              <label class="shx-check"><input class="veh-mount-field" data-field="standard" type="checkbox" {{#if w.standard}}checked{{/if}}/><span>Станд. комплектация</span></label>
+            </div>
+            {{#if w.mountNote}}<div class="shx-hintline">{{w.mountLabel}}: {{w.mountNote}}</div>{{/if}}
+          </details>
+        </div>
+        {{else}}
+        <div class="shx-empty">Нет орудий. Перетащите оружие из компендиума или нажмите «библиотека».</div>
+        {{/each}}
+        <details class="shx-help"><summary>Место попадания</summary>Считается автоматически: отметьте (target) токен машины перед выстрелом — реверс броска даёт часть по таблице, Избирательный прицел бьёт в выбранную часть. Урон применяется по стороне брони в Структуру. Правый клик по орудию — редактировать/удалить.</details>
+      </section>
+
+      {{!-- ── Установленное оснащение (раскрываемые карточки без обрезки!) ── --}}
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-toolbox"></i><span>Снаряжение</span><em>{{equipment.length}}</em>
+          <a class="veh-library-gear shx-hbtn" data-tooltip="Выбрать снаряжение из библиотеки"><i class="fa-solid fa-book-open"></i>библиотека</a>
+          <a class="veh-create-gear shx-hbtn" data-tooltip="Создать своё снаряжение"><i class="fa-solid fa-plus"></i>своё</a>
+        </header>
+        <div class="vhx-gear-list">
+          {{#each equipment as |g|}}
+          <details class="veh-accordion vhx-gear-acc veh-gear-row {{#unless g.active}}comp-damaged{{/unless}}" data-item-id="{{g.id}}">
+            <summary class="vhx-acc-sum">
+              <span class="vhx-acc-caret"><i class="fa-solid fa-chevron-right"></i></span>
+              <img class="vhx-gear-img" src="{{g.img}}" alt=""/>
+              <div class="vhx-acc-main">
+                <div class="vhx-acc-top">
+                  <span class="shx-comp-name">{{g.name}}</span>
+                  <span class="shx-tag" data-tooltip="{{g.rarityLabel}}">{{g.rarity}}</span>
+                  {{#if g.houserule}}<span class="vhx-fx-chip tone-warp">Хоумрул</span>{{/if}}
+                  {{#if g.compatible}}<span class="vhx-fx-chip tone-dim">{{g.compatible}}</span>{{/if}}
+                  {{#each g.effectChips as |c|}}<span class="vhx-fx-chip tone-{{c.tone}}">{{c.text}}</span>{{/each}}
+                </div>
+              </div>
+              <span class="vhx-acc-acts">
+                <label class="vhx-gear-pwr" data-tooltip="Установлено / активно">
+                  <input class="veh-gear-toggle" type="checkbox" {{#if g.active}}checked{{/if}}/>
+                  <i class="fa-solid fa-power-off"></i>
+                </label>
+                <a class="veh-gear-chat vhx-icon-btn" data-tooltip="В чат"><i class="fa-solid fa-comment-dots"></i></a>
+                <a class="veh-gear-open vhx-icon-btn" data-tooltip="Открыть лист"><i class="fa-solid fa-pen"></i></a>
+                <a class="veh-gear-del vhx-icon-btn is-del" data-tooltip="Удалить"><i class="fa-solid fa-xmark"></i></a>
+              </span>
+            </summary>
+            <div class="vhx-acc-body">
+              {{#if g.description}}{{g.description}}{{else}}<em>Описание не заполнено.</em>{{/if}}
+            </div>
+          </details>
+          {{else}}
+          <div class="shx-empty">Нет снаряжения. Перетащите из компендиума «Снаряжение техники» или нажмите «библиотека».</div>
+          {{/each}}
+        </div>
+      </section>
+
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-book-open"></i><span>Справка</span></header>
+        <details class="shx-ref"><summary>Таблица места попадания</summary>
+          <div class="vhx-hitgrid">{{#each hitLocations as |l|}}<div><b>{{l.min}}–{{l.max}}</b><span>{{l.label}}</span></div>{{/each}}</div>
+          <div class="shx-ref-text">Неприцельные атаки бьют в броню той стороны, откуда идёт линия к атакующему. Множественные: 1-е и 2-е в часть, остальные в Корпус; по площади — всегда Корпус.</div>
+        </details>
+      </section>
+    </div>

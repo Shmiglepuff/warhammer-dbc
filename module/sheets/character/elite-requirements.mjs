@@ -1,0 +1,260 @@
+// module/sheets/character/elite-requirements.mjs
+// Чистый разбор и проверка требований Элитных Архетипов и Талантов (без UI).
+
+import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { packIndex } from "../../helpers/pack-cache.mjs";
+import { PATH_REQ_RE, actorEliteEntries, exoditeIgnoresPathReq } from "../../helpers/elites.mjs";
+
+export const CH = {
+  WS: "ws", BS: "bs", S: "s", T: "t", A: "ag", "А": "ag", I: "int", "І": "int",
+  P: "per", "Р": "per", W: "wp", F: "fel", Inf: "inf"
+};
+
+export const enOf = (n) => String(n).split("/")[0].replace(/\s*\(.*\)\s*$/, "").trim().toLowerCase();
+
+/** «Unnatural WS или BS (+2)» → ["Unnatural WS (+2)", "Unnatural BS (+2)"]; общие префикс и скобки. */
+export function orOptions(tok) {
+  const alts = String(tok).trim().split(/\s+или\s+/i).map(x => x.trim());
+  const suf = (alts.at(-1).match(/\s*(\([^)]*\))\s*$/) || ["", ""])[1];
+  const shared = suf && alts.slice(0, -1).every(x => !x.includes("("))
+    && !alts.at(-1).slice(0, alts.at(-1).lastIndexOf(suf)).trim().includes(" ");
+  if (shared) alts[alts.length - 1] = alts.at(-1).slice(0, alts.at(-1).lastIndexOf(suf)).trim();
+  const pre = alts[0].includes(" ") ? alts[0].slice(0, alts[0].lastIndexOf(" ") + 1) : "";
+  return alts.map((x, i) => `${i > 0 && !x.includes(" ") && pre ? pre : ""}${x}${shared ? " " + suf : ""}`.trim());
+}
+
+const SKILL_KEYS = {
+  "acrobatics": "acrobatics", "athletics": "athletics", "awareness": "awareness", "charm": "charm", "command": "command",
+  "commerce": "commerce", "deceive": "deceive", "dodge": "dodge", "inquiry": "inquiry", "interrogate": "interrogate",
+  "intimidate": "intimidate", "logic": "logic", "medicae": "medicae", "parry": "parry", "psyniscience": "psyniscience",
+  "scrutiny": "scrutiny", "security": "security", "sleight of hand": "sleightOfHand", "stealth": "stealth", "survival": "survival",
+  "tech-use": "techUse", "tech use": "techUse"
+};
+const GROUP_KEYS = {
+  "common lore": "commonLore", "forbidden lore": "forbiddenLore", "scholastic lore": "scholasticLore",
+  "trade": "trade", "operate": "operate", "navigation": "navigation", "linguistics": "linguistics"
+};
+const SPEC_RU = {
+  xenos: "ксенос", daemons: "демон", daemonology: "демон", heresy: "ерес", warp: "варп", necrontyr: "некрон",
+  astartes: "астартес", inquisition: "инквизиц", imperium: "империум", "imperial creed": "кредо", "adeptus mechanicus": "механикус",
+  "adeptus astartes": "астартес", "adeptus arbites": "арбитр", arbites: "арбитр", judgement: "суд",
+  psykers: "псайкер", "the warp": "варп", chaos: "хаос", war: "войн", tactics: "тактик",
+  "tactica imperialis": "тактик", armourer: "оружейн", weaponsmith: "оружейн", technomat: "техномат",
+  chymist: "химик", chymistry: "хим", voidship: "пустотн", aeronautica: "аэронав", surface: "наземн",
+  stellar: "звёздн", "low gothic": "низкий готик", "high gothic": "высокий готик", thoughtmark: "мыслезнак",
+  "chaos marks": "хаос", archeotech: "археотех", occult: "оккульт", legend: "легенд", genetics: "генетик",
+  xenobiology: "ксенобиолог", "imperial guard": "гвард", ecclesiarchy: "экклезиарх", administratum: "администрат",
+  underworld: "преступн", cryptology: "криптолог", astromancy: "астромант", tech: "тех", imperialis: "империал"
+};
+const RANK_BONUS = { knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 };
+const rankOk = (rank, need) => rank && rank !== "untrained" && (RANK_BONUS[rank] ?? -1) >= need;
+const GOD_PREFIX_RE = /^(?:Кхорн|Слаанеш|Нургл|Тзинч|Неделимый|Доблесть|Стойкость|Чистота|Совершенство|Прозрение|Вера|Нет|None|—|-)$/i;
+const VIRTUE_ALIASES = {
+  "доблесть": "valour", "стойкость": "fortitude", "чистота": "perfection", "совершенство": "perfection",
+  "прозрение": "insight", "вера": "faith", "кхорн": "khorne", "нургл": "nurgle", "слаанеш": "slaanesh", "тзинч": "tzeentch"
+};
+
+/** Проверка одного требования: true / false / null (решает ГМ). */
+export function checkToken(tok, actor, opts = {}) {
+  const s = actor?.system || {};
+  const clean = String(tok || "").trim();
+  if (!clean || GOD_PREFIX_RE.test(clean)) return { ok: null, have: "", skip: true };
+
+  const corMax = clean.match(/^Cor\s*(?:≤|<=|не\s+выше)\s*(\d+)$/i);
+  if (corMax) {
+    const v = Number(s.corruption?.value) || 0;
+    return { ok: v <= Number(corMax[1]), have: `Cor ${v}` };
+  }
+
+  const prM = clean.match(/^(?:б|э)?PR\s*(\d+)\+?$/i);
+  if (prM) {
+    const v = Number(s.psyker?.rating) || 0;
+    return { ok: v >= Number(prM[1]), have: `PR ${v}` };
+  }
+
+  if (/^(?:Psyker|Псайкер)$/i.test(clean)) {
+    const isPsy = Boolean(s.isPsyker) || (Number(s.psyker?.rating) || 0) > 0;
+    return { ok: isPsy, have: isPsy ? `PR ${Number(s.psyker?.rating) || 0}` : "нет" };
+  }
+
+  if (/без\s+покровительства|без\s+метки\s+хаоса/i.test(clean)) {
+    const patron = String(s.patronGod || "").trim();
+    const hasChaosPatron = Boolean(patron) && !/^(?:none|нет|undivided|неделимый)$/i.test(patron);
+    const hasMark = (actor.items || []).some(i => /Метка\s+(?:Кхорна|Нургла|Тзинча|Слаанеш|Хаоса)|Mark of /i.test(i.name || ""));
+    const ok = !hasChaosPatron && !hasMark;
+    return { ok, have: ok ? "чист" : (patron || "Метка Хаоса") };
+  }
+
+  const virtM = clean.match(/^Добродетель\s*:\s*(.+)$/i);
+  if (virtM) {
+    const curV = String(s.virtue || s.loyalVirtue || "").toLowerCase().trim();
+    const wanted = virtM[1].split(/[,/]|\s+или\s+/i).map(x => VIRTUE_ALIASES[x.trim().toLowerCase()] || x.trim().toLowerCase()).filter(Boolean);
+    if (wanted.length) return { ok: wanted.includes(curV), have: curV || "не выбрана" };
+  }
+
+  const m = clean.match(/^(WS|BS|S|T|A|А|I|І|P|Р|W|F|Inf|Cor)\s?(\d+)\+?$/);
+  if (m) {
+    const v = m[1] === "Cor" ? (Number(s.corruption?.value) || 0) : (Number(s.characteristics?.[CH[m[1]]]?.total) || 0);
+    return { ok: v >= Number(m[2]), have: String(v) };
+  }
+
+  const spentM = clean.match(/^(?:потрачено\s+(\d[\d\s]*)\s*(?:xp|опыта)|(\d[\d\s]*)\s*(?:xp|опыта)\s+потрачено)$/i);
+  if (spentM) {
+    const need = Number((spentM[1] || spentM[2]).replace(/\s/g, ""));
+    const spent = Number(s.experience?.spent) || 0;
+    return { ok: spent >= need, have: `потрачено ${spent}` };
+  }
+
+  const x = clean.match(/^(\d[\d\s]*)\s*xp$/i);
+  if (x) {
+    const cost = opts.effectiveXpCost != null ? Number(opts.effectiveXpCost) : Number(x[1].replace(/\s/g, ""));
+    const existingCount = actorEliteEntries(actor).length;
+    const free = existingCount > 0 && !opts.replace
+      ? (Number(s.experience?.current) || 0)
+      : ((Number(s.experience?.current) || 0) + (Number(s.experience?.spentElite) || 0));
+    return { ok: free >= cost, have: `свободно ${free}` };
+  }
+  if (/^(\d+)\s*Ран/.test(clean)) {
+    const need = Number(clean.match(/\d+/)[0]);
+    const v = Number(s.wounds?.max) || 0;
+    return { ok: v >= need, have: String(v) };
+  }
+
+  const eaM = clean.match(/^Элитный\s+архетип\s*:\s*(.+)$/i);
+  if (eaM) {
+    const needName = eaM[1].trim().toLowerCase();
+    const ownedElites = opts.actorElites ?? actorEliteEntries(actor).map(e => e.name.toLowerCase());
+    const hasIt = ownedElites.some(e => e === needName || e.includes(needName) || needName.includes(e));
+    return { ok: hasIt, have: hasIt ? "есть" : "нет" };
+  }
+
+  const sk = clean.match(/^([A-Za-z][A-Za-z\- ]*?)\s*(?:\(([^)]+)\))?\s*(?:\+(\d+))?$/);
+  if (sk) {
+    const base = sk[1].trim().toLowerCase(), spec = (sk[2] || "").trim().toLowerCase(), need = Number(sk[3] || 0);
+    if (SKILL_KEYS[base] && !spec) {
+      const r = s.skills?.[SKILL_KEYS[base]]?.rank;
+      return { ok: rankOk(r, need), have: r && r !== "untrained" ? `+${RANK_BONUS[r] ?? 0}` : "нет" };
+    }
+    if (GROUP_KEYS[base] && spec) {
+      const list = s.groupSkills?.[GROUP_KEYS[base]] || [];
+      const specAlts = spec.split(/\s+или\s+|\s*\/\s*|\s*,\s*/i).map(p => p.trim()).filter(Boolean);
+      let bestHit = null;
+      let anyKnownSpec = false;
+      for (const sp of specAlts) {
+        const root = SPEC_RU[sp];
+        if (root) anyKnownSpec = true;
+        const hit = list.find(e => {
+          const es = String(e.specialty || "").toLowerCase();
+          return (root && es.includes(root)) || es.includes(sp);
+        });
+        if (hit && (!bestHit || (RANK_BONUS[hit.rank] ?? -1) > (RANK_BONUS[bestHit.rank] ?? -1))) bestHit = hit;
+      }
+      if (bestHit) return { ok: rankOk(bestHit.rank, need), have: `+${RANK_BONUS[bestHit.rank] ?? 0}` };
+      if (anyKnownSpec || !/люб/i.test(spec)) return { ok: false, have: "нет" };
+      return { ok: null, have: "" };
+    }
+
+    const fullLower = clean.toLowerCase();
+    const baseLower = base;
+    const ownedTalents = opts.ownedTalents instanceof Set
+      ? opts.ownedTalents
+      : new Set((actor.items || []).filter(i => i.type === "talent" || i.type === "trait")
+          .flatMap(i => {
+            const p = String(i.name || "").split("/")[0].trim().toLowerCase();
+            return [p, p.replace(/\s*\([^)]*\)\s*$/, "").trim()];
+          }).filter(Boolean));
+    if (ownedTalents.has(fullLower) || (opts.talentNames?.has(baseLower) && ownedTalents.has(baseLower))) {
+      return { ok: true, have: "есть" };
+    }
+    if (opts.talentNames?.has(fullLower) || opts.talentNames?.has(baseLower)) {
+      return { ok: false, have: "нет" };
+    }
+  }
+  return { ok: null, have: "" };
+}
+
+function splitTopLevelSimple(str) {
+  const out = [];
+  let depth = 0, cur = "";
+  for (const ch of String(str || "")) {
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    if (ch === "," && depth === 0) { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  if (cur.trim()) out.push(cur);
+  return out;
+}
+
+export function eliteReqRows(entry, actor, split = splitTopLevelSimple, opts = {}) {
+  const rows = [];
+  const exoBypassPath = exoditeIgnoresPathReq(actor, entry);
+  const raw = String(entry?.req || "").replace(/\|/g, ",").replace(/;/g, ",")
+    .replace(/\.\s+(?=(?:WS|BS|S|T|A|I|P|W|F|Inf|Cor|PR|бPR)\s?\d|[A-Z][a-z])/g, ", ");
+  for (let tok of split(raw)) {
+    tok = tok.trim().replace(/[.]+$/, "");
+    if (!tok) continue;
+    if (exoBypassPath && PATH_REQ_RE.test(tok)) {
+      rows.push({ text: tok, ok: true, have: "Экзодит (игнор Пути)" });
+      continue;
+    }
+    const alts = tok.includes("(") ? [tok] : tok.split(/\s+или\s+/i).map(t => t.trim()).filter(Boolean);
+    const res = alts.map(t => checkToken(t, actor, opts));
+    if (res.every(r => r.skip)) continue;
+    const active = res.filter(r => !r.skip);
+    const okAny = active.some(r => r.ok === true), allFalse = active.every(r => r.ok === false);
+    const ok = okAny ? true : allFalse ? false : null;
+    const have = active.find(r => r.ok === true)?.have || active.map(r => r.have).filter(Boolean).join(" / ");
+    rows.push({ text: tok, ok, have });
+  }
+  return rows;
+}
+
+/** Разобрать и проверить требования любого таланта (включая привязку к элитному архетипу). */
+export function talentReqRows(docOrObj, actor, opts = {}) {
+  const sys = docOrObj?.system || docOrObj || {};
+  const reqStr = String(sys.requirement ?? sys.req ?? "").trim();
+  const spec = String(sys.specialization || "").trim();
+  const rows = [];
+  if (/^Элитный\s+архетип\s*:/i.test(spec)) {
+    const eaRes = checkToken(spec, actor, opts);
+    rows.push({ text: spec, ok: eaRes.ok, have: eaRes.have, isElite: true });
+  }
+  if (reqStr && !/^(?:нет|none|—|-)$/i.test(reqStr)) {
+    rows.push(...eliteReqRows({ req: reqStr }, actor, splitTopLevelSimple, opts));
+  }
+  return rows;
+}
+
+/** «+5 BS, –10 A, +5 WS или BS, +7 Ран, +1d5 Cor, +5 к одной характеристике». */
+export function eliteCharParts(charBonus) {
+  const parts = [];
+  const norm = String(charBonus || "").replace(/\s*,?\s*а\s+также\s+/gi, ", ");
+  for (const raw of norm.split(",")) {
+    const m = raw.trim().match(/^([+−–-])\s?(\d+(?:d\d+)?)\s*(?:к\s+)?(.+)$/);
+    if (!m) continue;
+    const sign = m[1] === "+" ? 1 : -1, amount = m[2], what = m[3].split(/\.\s/)[0].trim();
+    if (/^Cor$/i.test(what)) parts.push({ kind: "cor", sign, amount, label: raw.trim() });
+    else if (/^(Ins|Insanity|Безумие|Безумия)$/i.test(what)) parts.push({ kind: "ins", sign, amount, label: raw.trim() });
+    else if (/^Ран/i.test(what)) parts.push({ kind: "wounds", sign, amount: Number(amount), label: raw.trim() });
+    else if (/характеристик/i.test(what)) parts.push({ kind: "char", sign, amount: Number(amount), stats: Object.keys(CHARACTERISTICS).filter(k => k !== "inf"), label: raw.trim() });
+    else {
+      const stats = what.split(/\s+или\s+|\s*\/\s*/i).map(t => CH[t.trim()]).filter(Boolean);
+      if (stats.length) parts.push({ kind: "char", sign, amount: Number(amount), stats, label: raw.trim() });
+    }
+  }
+  return parts;
+}
+
+/** Английские имена всех талантов компендиума — из готового индекса за 0 мс (без getDocuments). */
+export async function eliteTalentNames() {
+  const pack = globalThis.game?.packs?.get?.("warhammer-dbc.talents");
+  const idx = pack?.index?.size ? pack.index : await packIndex("warhammer-dbc.talents").catch(() => []);
+  const iter = idx && typeof idx.values === "function" && !Array.isArray(idx) ? idx.values() : (idx || []);
+  const names = new Set();
+  for (const d of iter) {
+    const en = String(d?.name || "").split("/")[0].trim().toLowerCase();
+    if (en) names.add(en);
+  }
+  return names;
+}

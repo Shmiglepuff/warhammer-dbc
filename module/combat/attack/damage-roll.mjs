@@ -3,7 +3,8 @@
 
 import { DAMAGE_TYPES }        from "../../constants/items.mjs";
 import { resolveCharFormula }  from "../../helpers/utils.mjs";
-import { getCriticalEffect }   from "../../../critical-tables.mjs";
+import { testOpts }            from "../../helpers/test.mjs";
+import { getCriticalEffect }   from "../../constants/critical-tables.mjs";
 import { applyDamageDiceMods } from "../weapon-properties.mjs";
 
 /**
@@ -66,21 +67,28 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   } = profile;
 
   // Сдвиг порога Критического Провала от модификаций (напр. Открытый Механизм −5 → 91+).
+  // hit-roll.mjs уже применяет profile.critFailMod в tOpts.critFailAt; не сдвигаем повторно.
   const critFailMod = Number(profile.critFailMod ?? modFx?.critFailMod) || 0;
-  if (critFailMod !== 0 && hitResult?.test && Number.isFinite(hitResult.rv) && !hitResult.helplessAuto) {
-    const baseCf = Number(hitResult.test.critFailAt ?? 96);
-    const effCf = Math.max(1, Math.min(100, baseCf + critFailMod));
-    hitResult.test.critFailAt = effCf;
-    if (hitResult.rv >= effCf) {
-      hitResult.test.critFail = true;
-      hitResult.test.success = false;
-      hitResult.hit = false;
-      hitResult.hitsCount = 0;
-    } else if (critFailMod > 0 && hitResult.test.critFail && hitResult.rv < effCf) {
-      hitResult.test.critFail = false;
-      if (!hitResult.test.autoFail && Number.isFinite(Number(threshold)) && hitResult.rv <= Number(threshold)) {
-        hitResult.test.success = true;
-        hitResult.hit = true;
+  if (!hitResult?.critFailModApplied && critFailMod !== 0 && hitResult?.test && Number.isFinite(hitResult.rv) && !hitResult.helplessAuto) {
+    const defaultCf = Number(testOpts(actor, isMelee ? "ws" : "bs")?.critFailAt) || 96;
+    const currentCf = Number(hitResult.test.critFailAt);
+    const expectedShifted = Math.max(50, Math.min(100, defaultCf + critFailMod));
+    if (!Number.isFinite(currentCf) || currentCf !== expectedShifted) {
+      const baseCf = Number.isFinite(currentCf) ? currentCf : defaultCf;
+      const effCf = Math.max(50, Math.min(100, baseCf + critFailMod));
+      hitResult.test.critFailAt = effCf;
+      if (hitResult.rv >= effCf) {
+        hitResult.test.critFail = true;
+        hitResult.test.success = false;
+        hitResult.hit = false;
+        hitResult.hitsCount = 0;
+      } else if (critFailMod > 0 && hitResult.test.critFail && hitResult.rv < effCf) {
+        hitResult.test.critFail = false;
+        if (!hitResult.test.autoFail && Number.isFinite(Number(threshold)) && hitResult.rv <= Number(threshold)) {
+          hitResult.test.success = true;
+          hitResult.hit = true;
+          if (!(Number(hitResult.hitsCount) > 0)) hitResult.hitsCount = 1;
+        }
       }
     }
   }
@@ -95,10 +103,12 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   let pen = Math.max(0, effPen0 + (isMelee ? 0 : ammoPenMod) + (modFx?.penMod || 0) + condPen + offPenMod + (qAuto.penMod || 0));
   // Бритвенно острое: 3+ СУ → ×2 Пробитие | Мельта: короткая дист. → ×2 Пробитие
   if (wp.razorSharp && hit && deg >= 3) pen *= 2;
-  if (wp.meltaShort && (shortRange || pointBlank)) pen *= 2;
-  if (maximalOn) pen += 2;                      // Максимальный режим: +2 Пробитие
-  if (band?.pen) pen += Number(band.pen) || 0;  // Полоса дальности: +Пробитие
-  pen = Math.max(0, pen + forceBonus + tfx.pen);
+  const meltaDoubled = Boolean(wp.meltaShort && (shortRange || pointBlank));
+  const penBeforeMelta = pen;
+  if (meltaDoubled) pen *= 2;
+  const postMeltaPenAdd = (maximalOn ? 2 : 0) + (Number(band?.pen) || 0) + forceBonus + tfx.pen;
+  pen = Math.max(0, pen + postMeltaPenAdd);
+  const basePenetration = meltaDoubled ? Math.max(0, penBeforeMelta + postMeltaPenAdd) : pen;
 
   const dtLabel = DAMAGE_TYPES[ammoDmgType || effDmgType] || ammoDmgType || effDmgType;
   const sb      = chars.s?.bonus ?? 0;
@@ -328,6 +338,8 @@ export async function rollAttackDamages(actor, item, profile, hitResult, { thres
   return {
     forceBonus,
     pen,
+    meltaDoubled,
+    basePenetration,
     dtLabel,
     dmgFormula,
     noDamage,

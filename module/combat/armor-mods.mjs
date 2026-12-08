@@ -157,7 +157,10 @@ export function getArmorModEffects(actor, armor) {
     }
 
     const ff = e.forceField;
-    if (ff && typeof ff === "object" && (Number(ff.rating) || 0) > 0) {
+    const ffOverloaded = Boolean(
+      (typeof mod.getFlag === "function" ? mod.getFlag("warhammer-dbc", "shieldOverloaded") : mod.flags?.["warhammer-dbc"]?.shieldOverloaded)
+    );
+    if (ff && typeof ff === "object" && (Number(ff.rating) || 0) > 0 && !ffOverloaded) {
       fx.forceFields.push({
         name: mod.name || "Силовое поле модификации",
         rating: Number(ff.rating) || 0,

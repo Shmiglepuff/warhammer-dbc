@@ -37,6 +37,7 @@ export function bindItems(html) {
   });
 
   html.find(".weapon-ammo-select").change(async ev => {
+    ev.stopPropagation();
     const itemId = ev.currentTarget.dataset.itemId;
     const ammoId = ev.currentTarget.value;
     const item   = this.actor.items.get(itemId);
@@ -70,7 +71,7 @@ export function bindItems(html) {
       ev2.stopPropagation(); ctx.close();
       const sheet = item.sheet;
       if (sheet) { sheet.render(true); }
-      else { new WarhammerItemSheet(item).render(true); }
+      else { new WarhammerItemSheet({ document: item }).render(true); }
     });
 
     ctx.menu.querySelector(".wh-ctx-chat")?.addEventListener("click", async ev2 => {
@@ -206,6 +207,7 @@ export function bindItems(html) {
     ev.preventDefault();
     ev.stopPropagation();
     const item    = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (!item) return;
     const charKey = ev.currentTarget.dataset.char || "t";
     const mod     = parseInt(ev.currentTarget.dataset.mod) || 0;
     await this._rollAddictionTest(item, charKey, mod);

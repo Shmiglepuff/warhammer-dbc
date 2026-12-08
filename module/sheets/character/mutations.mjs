@@ -2,6 +2,7 @@
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { Dialog, centerPicker, pickerPos } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { applyChatMode, chatMode } from "../../helpers/utils.mjs";
 
 // Таблицы мутаций/даров (~300 КБ) грузятся лениво — только на бросок или пикер.
 const lazyMutations = () => import("../../constants/mutations.mjs");
@@ -49,10 +50,10 @@ export class MutationMixin {
           try {
             const pack = game.packs.get("warhammer-dbc.mutations");
             const doc  = pack ? (await packDocs(pack.collection)).find(d => d.name === name) : null;
-            if (doc) { data = doc.toObject(); delete data._id; }
+            if (doc) { data = doc.toObject(); delete data._id; delete data.folder; delete data.sort; }
           } catch(e) { /* компендиума нет — создадим заготовку */ }
           const [item] = await this.actor.createEmbeddedDocuments("Item", [data]);
-          ChatMessage.create({
+          ChatMessage.create(applyChatMode({
             speaker: ChatMessage.getSpeaker({ actor: this.actor }),
             content: `<div class="wh-roll-result"><div class="roll-header">Мутация</div>
               <div class="roll-statline"><span class="roll-stat"><label>Бросок</label><b>${base}</b></span>
@@ -60,7 +61,7 @@ export class MutationMixin {
               <span class="roll-stat"><label>Итог</label><b>${val}</b></span></div>
               <div class="roll-outcome"><b>${esc(name)}</b></div></div>`,
             rolls: [roll1, ...(roll2 ? [roll2] : [])]
-          });
+          }, chatMode()));
           item?.sheet?.render(true);
         }},
         cancel: { label: "Отмена" }
@@ -176,13 +177,13 @@ export class MutationMixin {
           const data = foundry.utils.deepClone(mutationItemData(gift.name, god));
           delete data.folder; delete data.folderParent;
           const [item] = await this.actor.createEmbeddedDocuments("Item", [data]);
-          ChatMessage.create({
+          ChatMessage.create(applyChatMode({
             speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-            content: `<div class="wh-roll-result"><div class="roll-header">Дар ${GOD_GIFTS[god].label}</div>
+            content: `<div class="wh-roll-result"><div class="roll-header">Дар ${esc(GOD_GIFTS[god].label)}</div>
               <div class="roll-statline"><span class="roll-stat"><label>Бросок</label><b>${roll.total}</b></span></div>
               <div class="roll-outcome"><b>${esc(gift.name)}</b></div></div>`,
             rolls: [roll]
-          });
+          }, chatMode()));
           item?.sheet?.render(true);
         }},
         cancel: { label: "Отмена" }

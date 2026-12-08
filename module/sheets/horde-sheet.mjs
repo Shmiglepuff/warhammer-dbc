@@ -183,7 +183,7 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
   _hordeAttackDialog(id) {
     const w = this.actor.items.get(id); if (!w) return;
     const sys = w.system || {};
-    const isMelee = ["melee", "unarmed", "thrown"].includes(sys.weaponClass);
+    const isMelee = ["melee", "unarmed"].includes(sys.weaponClass);
     const key = isMelee ? "ws" : "bs";
     const meta = CHARACTERISTICS[key];
     const charVal = this.actor.system.characteristics?.[key]?.total ?? 0;
@@ -286,7 +286,14 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     const magDice = hit ? (d.magDamageDice || 0) : 0;
     const fullFormula = magDice ? `${formula} + ${magDice}d10` : formula;
 
-    const dmgRoll = await new Roll(fullFormula).evaluate();
+    let dmgRoll;
+    try {
+      dmgRoll = await new Roll(fullFormula).evaluate();
+    } catch (err) {
+      ui.notifications.warn(`Некорректная формула урона «${fullFormula}»: ${err.message}`);
+      console.error("warhammer-dbc | horde attack damage roll:", err);
+      return;
+    }
     const dtLabel = DAMAGE_TYPES[sys.damageType] || sys.damageType || "";
     const dtype = sys.damageType || "impact";
 

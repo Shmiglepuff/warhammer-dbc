@@ -1,0 +1,236 @@
+{{!-- Модификация оружия (weaponMod) --}}
+<div class="item-section">
+  <div class="item-section-title">КЛАССИФИКАЦИЯ</div>
+  <div class="weapon-row">
+    <label class="wr-label">Тип оружия</label>
+    <select name="system.category" class="wr-select-sm">
+      <option value="ranged" {{#if (eq system.category "ranged")}}selected{{/if}}>Стрелковое</option>
+      <option value="melee"  {{#if (eq system.category "melee")}}selected{{/if}}>Ближнего боя</option>
+      <option value="shield" {{#if (eq system.category "shield")}}selected{{/if}}>Щит</option>
+    </select>
+    <label class="wr-label">Группа</label>
+    <select name="system.modGroup" class="wr-select">
+      {{#each modGroupOptions as |g|}}<option value="{{g.key}}" {{#if (eq @root.system.modGroup g.key)}}selected{{/if}}>{{g.label}}</option>{{/each}}
+    </select>
+  </div>
+  <div class="weapon-row">
+    <label class="wr-label">Качество</label>
+    <select name="system.quality" class="wr-select-sm">
+      <option value="poor"   {{#if (eq system.quality "poor")}}selected{{/if}}>Низкое</option>
+      <option value="common" {{#if (eq system.quality "common")}}selected{{/if}}>Обычное</option>
+      <option value="good"   {{#if (eq system.quality "good")}}selected{{/if}}>Хорошее</option>
+      <option value="best"   {{#if (eq system.quality "best")}}selected{{/if}}>Высшее</option>
+      {{#if system.drukhari}}<option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Ремесленное (Arts.Q)</option>{{/if}}
+    </select>
+    <label class="wr-label">Доступность (R)</label>
+    <select name="system.availability" class="wr-select-avail">
+      <option value="-5" {{#if (eqLoose system.availability -5)}}selected{{/if}}>−5 Повсеместно</option>
+      <option value="-4" {{#if (eqLoose system.availability -4)}}selected{{/if}}>−4 Распространено</option>
+      <option value="-3" {{#if (eqLoose system.availability -3)}}selected{{/if}}>−3 Изобильно</option>
+      <option value="-2" {{#if (eqLoose system.availability -2)}}selected{{/if}}>−2 Обычно</option>
+      <option value="-1" {{#if (eqLoose system.availability -1)}}selected{{/if}}>−1 Средне</option>
+      <option value="0"  {{#if (eqLoose system.availability 0)}}selected{{/if}}>0 Дефицит</option>
+      <option value="1"  {{#if (eqLoose system.availability 1)}}selected{{/if}}>+1 Редко</option>
+      <option value="2"  {{#if (eqLoose system.availability 2)}}selected{{/if}}>+2 Очень редко</option>
+      <option value="3"  {{#if (eqLoose system.availability 3)}}selected{{/if}}>+3 Чрезвычайно редко</option>
+      <option value="4"  {{#if (eqLoose system.availability 4)}}selected{{/if}}>+4 Почти уникально</option>
+      <option value="5"  {{#if (eqLoose system.availability 5)}}selected{{/if}}>+5 Уникально</option>
+    </select>
+    <label class="wr-label">Вес</label><input type="number" name="system.weight" value="{{system.weight}}" min="0" step="0.1" class="wr-input-xs"/>
+  </div>
+  <div class="weapon-row">
+    <label class="wr-label">Требование</label>
+    <input type="text" name="system.requirement" value="{{system.requirement}}" class="wr-input-special" placeholder="напр. Винтовка; не пистолет"/>
+  </div>
+  <div class="weapon-row">
+    <label class="wr-label">Установлено на</label>
+    <select name="system.installedOn" class="wr-select">
+      <option value="" {{#if (eq system.installedOn "")}}selected{{/if}}>— не установлено —</option>
+      {{#each modInstallTargets as |w|}}<option value="{{w.id}}" {{#if (eq @root.system.installedOn w.id)}}selected{{/if}}>{{w.name}}{{#if w.equipped}} ✓{{/if}}</option>{{/each}}
+    </select>
+  </div>
+</div>
+
+<div class="item-section">
+  <div class="item-section-title">ЭФФЕКТЫ (автоматизация)</div>
+  <div class="weapon-row">
+    <label class="wr-label" data-tooltip="Модификатор к попаданию">Атака</label><input type="number" name="system.effects.attackMod" value="{{system.effects.attackMod}}" class="wr-input-xs"/>
+    <label class="wr-label">Урон</label><input type="number" name="system.effects.damageMod" value="{{system.effects.damageMod}}" class="wr-input-xs"/>
+    <label class="wr-label" data-tooltip="Изменение числа кубиков урона (±d10)">Куб. ±</label><input type="number" name="system.effects.dmgDiceMod" value="{{system.effects.dmgDiceMod}}" class="wr-input-xs"/>
+    <label class="wr-label">Пробитие</label><input type="number" name="system.effects.penMod" value="{{system.effects.penMod}}" class="wr-input-xs"/>
+    <label class="wr-label">Баланс</label><input type="number" name="system.effects.balanceMod" value="{{system.effects.balanceMod}}" class="wr-input-xs"/>
+    <label class="wr-label" data-tooltip="Модификатор к Парированию">Парир.</label><input type="number" name="system.effects.parryMod" value="{{system.effects.parryMod}}" class="wr-input-xs"/>
+  </div>
+  <div class="weapon-row">
+    <label class="wr-label" data-tooltip="Изменение веса оружия в % (напр. −50 или +10)">Вес %</label><input type="number" name="system.effects.weightPct" value="{{system.effects.weightPct}}" class="wr-input-xs"/>
+    <label class="wr-label" data-tooltip="Множитель дальности (напр. 0.5)">Дальн. ×</label><input type="number" name="system.effects.rangeMult" value="{{system.effects.rangeMult}}" step="0.1" class="wr-input-xs"/>
+    <label class="wr-label">Дальн. +</label><input type="number" name="system.effects.rangeMod" value="{{system.effects.rangeMod}}" class="wr-input-xs"/>
+    <label class="wr-label" data-tooltip="Множитель магазина">Маг. ×</label><input type="number" name="system.effects.clipMult" value="{{system.effects.clipMult}}" step="0.1" class="wr-input-xs"/>
+    <label class="wr-label">Маг. +</label><input type="number" name="system.effects.clipMod" value="{{system.effects.clipMod}}" class="wr-input-xs"/>
+  </div>
+  <div class="weapon-row">
+    <label class="wr-label" data-tooltip="Изменение СКС короткой очереди">RoF корот. +</label><input type="number" name="system.effects.rofSemiMod" value="{{system.effects.rofSemiMod}}" class="wr-input-xs"/>
+    <label class="wr-label" data-tooltip="Изменение СКС длинной очереди">RoF длин. +</label><input type="number" name="system.effects.rofFullMod" value="{{system.effects.rofFullMod}}" class="wr-input-xs"/>
+    <label class="wr-label" data-tooltip="Изменение Надёжности (+/−)">Надёжн. +</label><input type="number" name="system.effects.reliabilityMod" value="{{system.effects.reliabilityMod}}" class="wr-input-xs"/>
+    <label class="wr-label" data-tooltip="Модификатор AP ручного щита">Щит AP</label><input type="number" name="system.effects.shieldApMod" value="{{system.effects.shieldApMod}}" class="wr-input-xs"/>
+  </div>
+
+  <details class="psy-sub-details" {{#if weaponModHasAdvanced}}open{{/if}}>
+    <summary><i class="fa-solid fa-sliders"></i> Режимы, прицелы и тонкие эффекты</summary>
+    <div class="psy-sub-content">
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Бонус к одиночным выстрелам">Одиночн. ±</label><input type="number" name="system.effects.singleShotMod" value="{{system.effects.singleShotMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Бонус к коротким очередям">Кор. оч. ±</label><input type="number" name="system.effects.semiMod" value="{{system.effects.semiMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Бонус к длинным очередям">Дл. оч. ±</label><input type="number" name="system.effects.fullMod" value="{{system.effects.fullMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Доп. бонус при Прицеливании">Прицел ±</label><input type="number" name="system.effects.aimMod" value="{{system.effects.aimMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Модификатор Избирательного выстрела">Избир. ±</label><input type="number" name="system.effects.calledShotMod" value="{{system.effects.calledShotMod}}" class="wr-input-xs"/>
+      </div>
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Бонус к урону одиночного выстрела">Урон од. ±</label><input type="number" name="system.effects.singleDmgMod" value="{{system.effects.singleDmgMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Бонус к урону короткой очереди">Урон кор. ±</label><input type="number" name="system.effects.semiDmgMod" value="{{system.effects.semiDmgMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Бонус к урону длинной очереди">Урон дл. ±</label><input type="number" name="system.effects.fullDmgMod" value="{{system.effects.fullDmgMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Изменение времени перезарядки">Перез. ±</label><input type="number" name="system.effects.reloadMod" value="{{system.effects.reloadMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Множитель времени перезарядки">Перез. ×</label><input type="number" name="system.effects.reloadMult" value="{{system.effects.reloadMult}}" step="0.1" class="wr-input-xs"/>
+      </div>
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Жёсткая установка размера магазина (0 = без замены)">Маг. =</label><input type="number" name="system.effects.clipSet" value="{{system.effects.clipSet}}" min="0" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Жёсткая установка RoF короткой очереди (−1 = не задано)">RoF кор. =</label><input type="number" name="system.effects.rofSemiSet" value="{{system.effects.rofSemiSet}}" min="-1" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Жёсткая установка RoF длинной очереди (−1 = не задано)">RoF дл. =</label><input type="number" name="system.effects.rofFullSet" value="{{system.effects.rofFullSet}}" min="-1" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Дистанция «В упор» (м; 0 = стандарт 3 м)">В упор (м)</label><input type="number" name="system.effects.pointBlankRange" value="{{system.effects.pointBlankRange}}" min="0" class="wr-input-xs"/>
+      </div>
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Сдвиг порога критического промаха/клина">Крит. пром.</label><input type="number" name="system.effects.critFailMod" value="{{system.effects.critFailMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Прибавка к критическому урону">Крит +</label><input type="number" name="system.effects.critBonus" value="{{system.effects.critBonus}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Модификатор Избегания цели">Избег. цели</label><input type="number" name="system.effects.targetEvadeMod" value="{{system.effects.targetEvadeMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Снижение рейтинга силовых щитов цели">Щит цели −</label><input type="number" name="system.effects.shieldRatingPenalty" value="{{system.effects.shieldRatingPenalty}}" class="wr-input-xs"/>
+      </div>
+      <div class="weapon-row">
+        <label class="wr-label">Тип урона (замена)</label>
+        <select name="system.effects.damageTypeOverride" class="wr-select-sm">
+          <option value=""         {{#if (eq system.effects.damageTypeOverride "")}}selected{{/if}}>— без замены —</option>
+          <option value="energy"   {{#if (eq system.effects.damageTypeOverride "energy")}}selected{{/if}}>Энергетический</option>
+          <option value="impact"   {{#if (eq system.effects.damageTypeOverride "impact")}}selected{{/if}}>Ударный</option>
+          <option value="rending"  {{#if (eq system.effects.damageTypeOverride "rending")}}selected{{/if}}>Режущий</option>
+          <option value="blast"    {{#if (eq system.effects.damageTypeOverride "blast")}}selected{{/if}}>Взрывной</option>
+          <option value="chemical" {{#if (eq system.effects.damageTypeOverride "chemical")}}selected{{/if}}>Химический</option>
+        </select>
+        <label class="wr-label">Подтип</label>
+        <select name="system.effects.damageSubtype" class="wr-select-sm">
+          <option value=""   {{#if (eq system.effects.damageSubtype "")}}selected{{/if}}>— нет —</option>
+          <option value="Fl" {{#if (eq system.effects.damageSubtype "Fl")}}selected{{/if}}>E(Fl) Огненный</option>
+          <option value="El" {{#if (eq system.effects.damageSubtype "El")}}selected{{/if}}>E(El) Электрический</option>
+          <option value="Ls" {{#if (eq system.effects.damageSubtype "Ls")}}selected{{/if}}>E(Ls) Лазерный</option>
+          <option value="Cr" {{#if (eq system.effects.damageSubtype "Cr")}}selected{{/if}}>I(Cr) Дробящий</option>
+          <option value="Fr" {{#if (eq system.effects.damageSubtype "Fr")}}selected{{/if}}>X(Fr) Осколочный</option>
+          <option value="Tx" {{#if (eq system.effects.damageSubtype "Tx")}}selected{{/if}}>C(Tx) Токсический</option>
+          <option value="Ac" {{#if (eq system.effects.damageSubtype "Ac")}}selected{{/if}}>C(Ac) Кислотный</option>
+        </select>
+      </div>
+      <div class="weapon-row">
+        <label class="drug-fx-cb-label" data-tooltip="Удваивает AP щита против взрывного (Blast) урона">
+          <input type="checkbox" name="system.effects.shieldBlastDouble" {{#if system.effects.shieldBlastDouble}}checked{{/if}}/>
+          ×2 Щит AP против Взрыва (Blast)
+        </label>
+      </div>
+
+      {{!-- Изменение рейтингов свойств (propDeltas) --}}
+      <div class="weapon-props-section">
+        <div class="weapon-props-head">
+          <label class="wr-label" data-tooltip="Прибавка/снижение рейтинга X существующих свойств оружия">Дельты рейтингов свойств</label>
+          <select class="modpdelta-add">
+            <option value="">＋ изменить рейтинг свойства…</option>
+            {{#each modPropDeltasAvailable as |d|}}<option value="{{d.key}}">{{d.label}} ({{d.en}})</option>{{/each}}
+          </select>
+        </div>
+        {{#if modPropDeltasActive.length}}
+        <div class="weapon-props-list">
+          {{#each modPropDeltasActive as |pd|}}
+          <div class="wprop-chip" data-tooltip="{{pd.desc}}">
+            <span class="wprop-name">{{pd.label}}</span>
+            <input type="number" class="modpdelta-val wprop-rating" data-key="{{pd.key}}" value="{{pd.delta}}" data-tooltip="Изменение рейтинга (±)"/>
+            <button type="button" class="wprop-remove modpdelta-remove" data-key="{{pd.key}}" data-tooltip="Убрать">✕</button>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+
+      {{!-- Условные модификаторы (condMods) --}}
+      <div class="psy-subblock">
+        <div class="psy-subblock-head">
+          <span>Условные модификаторы</span>
+          <button type="button" class="modcond-add btn-add-small" data-tooltip="Добавить ситуативный модификатор">＋ условие</button>
+        </div>
+        {{#if modCondMods.length}}
+        {{#each modCondMods as |cm|}}
+        <div class="psy-rep-card">
+          <div class="psy-rep-top">
+            <input type="text" class="modcond-field psy-inp-grow" data-index="{{cm.idx}}" data-field="label" value="{{cm.label}}" placeholder="Условие (напр. По целям в укрытии)"/>
+            <button type="button" class="ix-chip-del modcond-remove" data-index="{{cm.idx}}" data-tooltip="Удалить условие">✕</button>
+          </div>
+          <div class="psy-rep-grid">
+            <label class="psy-mini-f"><span>Атака</span><input type="number" class="modcond-field" data-index="{{cm.idx}}" data-field="atk" value="{{cm.atk}}"/></label>
+            <label class="psy-mini-f"><span>Урон</span><input type="number" class="modcond-field" data-index="{{cm.idx}}" data-field="dmg" value="{{cm.dmg}}"/></label>
+            <label class="psy-mini-f"><span>Проб.</span><input type="number" class="modcond-field" data-index="{{cm.idx}}" data-field="pen" value="{{cm.pen}}"/></label>
+            <label class="psy-mini-f"><span>Куб. ±</span><input type="number" class="modcond-field" data-index="{{cm.idx}}" data-field="dmgDice" value="{{cm.dmgDice}}"/></label>
+          </div>
+          <input type="text" class="modcond-field psy-note-inp" data-index="{{cm.idx}}" data-field="note" value="{{cm.note}}" placeholder="Примечание / доп. эффект"/>
+        </div>
+        {{/each}}
+        {{/if}}
+      </div>
+    </div>
+  </details>
+</div>
+
+<div class="item-section">
+  <div class="item-section-title">ДАРУЕМЫЕ СВОЙСТВА</div>
+  <div class="weapon-props-section">
+    <div class="weapon-props-head">
+      <label class="wr-label">Добавить</label>
+      <select class="modprop-add">
+        <option value="">＋ свойство…</option>
+        {{#each modAddPropsAvailable as |d|}}<option value="{{d.key}}">{{d.label}} ({{d.en}})</option>{{/each}}
+      </select>
+    </div>
+    {{#if modAddPropsActive.length}}
+    <div class="weapon-props-list">
+      {{#each modAddPropsActive as |p|}}
+      <div class="wprop-chip" data-tooltip="{{p.def.desc}}">
+        <span class="wprop-name">{{p.def.label}}</span>
+        {{#if p.def.rating}}
+          {{#if p.def.ratingDice}}<input type="text" class="modprop-rating-dice wprop-rating-dice" data-key="{{p.key}}" data-field="rating" value="{{p.rating}}" data-tooltip="Формула (напр. 1d10)" placeholder="1d10"/>
+          {{else}}<input type="number" class="modprop-rating" data-key="{{p.key}}" data-field="rating" value="{{p.rating}}" data-tooltip="Рейтинг X"/>{{/if}}
+        {{/if}}
+        {{#if p.def.rating2}}
+          <span class="wprop-slash">/</span>
+          {{#if p.def.rating2Dice}}<input type="text" class="modprop-rating-dice wprop-rating-dice" data-key="{{p.key}}" data-field="rating2" value="{{p.rating2}}" data-tooltip="Бросок Y (напр. 2d10)" placeholder="2d10"/>
+          {{else}}<input type="number" class="modprop-rating" data-key="{{p.key}}" data-field="rating2" value="{{p.rating2}}" data-tooltip="Рейтинг Y"/>{{/if}}
+        {{/if}}
+        <button type="button" class="wprop-remove modprop-remove" data-key="{{p.key}}" data-tooltip="Убрать">✕</button>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>
+
+  <div class="weapon-props-section" style="margin-top:6px;">
+    <div class="weapon-props-head">
+      <label class="wr-label">Убрать свойство</label>
+      <select class="modrem-add">
+        <option value="">＋ убрать…</option>
+        {{#each modRemovePropsAvailable as |d|}}<option value="{{d.key}}">{{d.label}} ({{d.en}})</option>{{/each}}
+      </select>
+    </div>
+    {{#if modRemovePropsActive.length}}
+    <div class="weapon-props-list">
+      {{#each modRemovePropsActive as |p|}}
+      <div class="wprop-chip" data-tooltip="Это свойство будет убрано у оружия">
+        <span class="wprop-name">− {{p.def.label}}</span>
+        <button type="button" class="wprop-remove modrem-remove" data-key="{{p.key}}" data-tooltip="Не убирать">✕</button>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>
+</div>

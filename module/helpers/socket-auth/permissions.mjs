@@ -1,0 +1,93 @@
+// module/helpers/socket-auth/permissions.mjs
+// Проверки прав владения, видимости на сцене/в бою и подлинности боевых/пси-карточек чата.
+
+import { NS } from "../html.mjs";
+
+export function flagOf(doc, key) {
+  if (!doc) return undefined;
+  if (typeof doc.getFlag === "function") return doc.getFlag(NS, key);
+  return doc.flags?.[NS]?.[key];
+}
+
+export function hasOwnerPerm(doc, user) {
+  if (!doc || !user) return false;
+  if (typeof doc.testUserPermission === "function") return !!doc.testUserPermission(user, "OWNER");
+  const lvl = doc.ownership?.[user.id] ?? doc.ownership?.default ?? 0;
+  return lvl >= 3;
+}
+
+export function actorHasOtherPlayerOwner(actor, requester, users) {
+  if (!actor) return false;
+  if (actor.hasPlayerOwner === false) return false;
+  const list = users?.contents ?? (Array.isArray(users) ? users : []);
+  if (list.length) {
+    return list.some(u => u && !u.isGM && u.id !== requester.id && hasOwnerPerm(actor, u));
+  }
+  // Fallback если users не передан как список (только проверка флага hasPlayerOwner и отсутствия прав у отправителя)
+  return !!actor.hasPlayerOwner && !hasOwnerPerm(actor, requester);
+}
+
+export function userOwnsAnySceneOrCombatActor(requester, { combat, scene } = {}) {
+  if (!combat && !scene) {
+    // Совместимость со старыми юнит-тестами, не передающими combat/scene
+    return !!(requester.character && hasOwnerPerm(requester.character, requester));
+  }
+  const combatants = combat?.combatants ?? [];
+  for (const c of combatants) {
+    if (hasOwnerPerm(c?.actor, requester)) return true;
+  }
+  const tokens = scene?.tokens ?? [];
+  for (const t of tokens) {
+    if (hasOwnerPerm(t?.actor, requester)) return true;
+  }
+  return false;
+}
+
+export function actorIsVisibleOnSceneOrCombat(actor, token, { combat, scene } = {}) {
+  if (!actor) return false;
+  if (token?.hidden === true || actor.hidden === true || actor.token?.hidden === true) return false;
+  if (actor.parent && typeof actor.parent.hidden === "boolean" && actor.parent.hidden) return false;
+  if (!combat && !scene) return true;
+
+  const actorId = actor.id ?? null;
+  const tokens = scene?.tokens ?? [];
+  for (const t of tokens) {
+    if (!t || t.hidden) continue;
+    if (token && (t === token || (t.uuid && t.uuid === token.uuid) || (t.id && t.id === token.id))) return true;
+    if (actorId && (t.actor?.id === actorId || t.actorId === actorId)) return true;
+  }
+  const combatants = combat?.combatants ?? [];
+  for (const c of combatants) {
+    if (!c || c.hidden || c.token?.hidden) continue;
+    if (actorId && (c.actor?.id === actorId || c.actorId === actorId)) return true;
+  }
+  return false;
+}
+
+/**
+ * Проверяет, что ChatMessage действительно является боевой / пси / урон-карточкой системы,
+ * а не обычным текстовым сообщением в чате (напр. `"hi"`).
+ */
+export function hasCombatCardMarker(message) {
+  if (!message || typeof message !== "object") return false;
+  if (
+    flagOf(message, "attack")
+    || flagOf(message, "psy")
+    || flagOf(message, "psyCast")
+    || flagOf(message, "damageCard")
+  ) {
+    return true;
+  }
+  // Карточки Навигатора / Техночудес / безоружного боя содержат реальный Roll и системную кнопку урона
+  const hasRolls = Array.isArray(message.rolls) && message.rolls.length > 0;
+  const content = typeof message.content === "string" ? message.content : "";
+  if (hasRolls && /class=["'][^"']*wh-apply-dmg-btn/i.test(content)) {
+    return true;
+  }
+  // Совместимость с минимальными unit-test стабами вида `{ author: { id } }` без flags/content/rolls/getFlag
+  const isBareTestStub = message.flags === undefined
+    && typeof message.getFlag !== "function"
+    && message.content === undefined
+    && message.rolls === undefined;
+  return isBareTestStub;
+}

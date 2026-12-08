@@ -168,16 +168,24 @@ function currentVeilTotal() {
   try { return veilTotal(resolveVeilContainer(canvas?.scene ?? game.scenes?.current).read()); } catch (e) { return 0; }
 }
 
+let _courseBusy = false;
+
 /**
  * Совершить переход по курсу. ctx: { A, nodes, systems(byId), saveAtlas, subsectorOf(sysId)->name }
  * Возвращает итоговый атлас (уже сохранённый).
  */
 export async function executeCourse(ctx, shipId, plan) {
   if (!game.user.isGM) return;
+  if (_courseBusy) {
+    ui.notifications?.warn("Варп-переход уже выполняется.");
+    return;
+  }
   const { A, nodes } = ctx;
   const ship = game.actors.get(shipId);
   const entry = A.ships?.[shipId];
   if (!ship || !entry || !plan?.legs?.length) return;
+  _courseBusy = true;
+  try {
   const navInfo = shipNavigator(ship);
   const nav = navInfo ? navSkill(navInfo.actor) : null;
   const veilT = currentVeilTotal(), veilMod = veilNavMod(veilT);
@@ -320,6 +328,9 @@ export async function executeCourse(ctx, shipId, plan) {
     </div>`
   });
   return A;
+  } finally {
+    _courseBusy = false;
+  }
 }
 
 /** Неточный выход: доп. сутки или увод корабля в другую систему. */
@@ -461,9 +472,14 @@ export async function auspexScanBody(sysActor, bodyItem, shipActor, atlasData = 
       await bodyItem.update(upd);
       persisted = true;
     } else if (shipActor && game.users?.activeGM) {
-      persisted = !!(await sendGmRequest("sectorFleet", {
-        op: "auspex", ship: shipActor.id, sys: sysActor.id, body: bodyItem.id
-      }));
+      try {
+        persisted = !!(await sendGmRequest("sectorFleet", {
+          op: "auspex", ship: shipActor.id, sys: sysActor.id, body: bodyItem.id
+        }));
+      } catch (err) {
+        console.warn("warhammer-dbc | auspexScanBody sectorFleet request:", err);
+        persisted = false;
+      }
     }
   }
   const revealName = game.user.isGM || !bodyItem.system.signal || persisted;

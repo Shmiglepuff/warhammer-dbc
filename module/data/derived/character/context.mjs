@@ -1,0 +1,174 @@
+// module/data/derived/character/context.mjs
+// Stage 1: нормализация коллекций, индексация предметов за один проход,
+// расовые замки, бонусы Безумия/Порчи, активные препараты, предварительный
+// подсчёт стоимости поддержания психосил и чистый расчёт preCharBonuses.
+
+import { IMPROVEMENT_BONUS } from "../../../constants/characteristics.mjs";
+import { _getFlag, hasAncientMastery } from "./predicates.mjs";
+
+export function buildCharacterContext(actor, system = actor.system) {
+  const actorType = actor?.type || "character";
+  const items = [...(actor?.items || [])];
+  const chars = system.characteristics || (system.characteristics = {});
+  system.encumbrance ??= { current: 0, max: 0 };
+  system.experience  ??= { total: 0, spentChar: 0, spentSkills: 0, spentTalents: 0, spentPsy: 0, spentElite: 0, spentOther: 0, spent: 0, current: 0 };
+  system.movement    ??= { halfMove: 0, move: 0, charge: 0, run: 0 };
+
+  if (system.aptitudes && !Array.isArray(system.aptitudes)) {
+    system.aptitudes = Object.values(system.aptitudes);
+  }
+  if (system.advanceTalents && !Array.isArray(system.advanceTalents)) {
+    system.advanceTalents = Object.values(system.advanceTalents);
+  }
+  if (system.paths && !Array.isArray(system.paths)) {
+    system.paths = Object.values(system.paths);
+  }
+
+  // Однопроходная индексация предметов по id и типу.
+  const itemsById = new Map();
+  const buckets = {
+    armor: [],
+    equippedArmor: [],
+    armorMod: [],
+    trait: [],
+    talent: [],
+    implant: [],
+    psychicPower: [],
+    techPower: [],
+    drug: [],
+    disease: [],
+    gearAndTool: [],
+    mutation: []
+  };
+  for (const it of items) {
+    if (!it) continue;
+    if (it.id)  itemsById.set(it.id, it);
+    if (it._id) itemsById.set(it._id, it);
+    switch (it.type) {
+      case "armor":
+        buckets.armor.push(it);
+        if (it.system?.equipped) buckets.equippedArmor.push(it);
+        break;
+      case "armorMod":
+        buckets.armorMod.push(it);
+        break;
+      case "trait":
+        buckets.trait.push(it);
+        break;
+      case "talent":
+        buckets.talent.push(it);
+        break;
+      case "implant":
+      case "cybernetic":
+        buckets.implant.push(it);
+        break;
+      case "psychicPower":
+        buckets.psychicPower.push(it);
+        break;
+      case "techPower":
+        buckets.techPower.push(it);
+        break;
+      case "drug":
+        buckets.drug.push(it);
+        break;
+      case "disease":
+        buckets.disease.push(it);
+        break;
+      case "gear":
+      case "tool":
+        buckets.gearAndTool.push(it);
+        break;
+      case "mutation":
+        buckets.mutation.push(it);
+        break;
+      default:
+        break;
+    }
+  }
+
+  // Расовые замки (Ответвления): Арлекин Cor = 0 (Will of Cegorach), Друкхари Ins = 0 (Druchiiten).
+  if (actorType === "character" && system.race === "harlequin" && system.corruption) {
+    if (!_getFlag(actor, "warhammer-dbc", "allowCorOverride")) {
+      system.corruption.value = 0;
+    }
+    system.corruption.locked = true;
+  } else if (system.corruption && system.corruption.locked) {
+    system.corruption.locked = false;
+  }
+  if (actorType === "character" && system.race === "drukhari" && system.insanity) {
+    if (!_getFlag(actor, "warhammer-dbc", "allowInsOverride")) {
+      system.insanity.value = 0;
+    }
+    system.insanity.locked = true;
+  } else if (system.insanity && system.insanity.locked) {
+    system.insanity.locked = false;
+  }
+
+  // Вычисляем бонусы Безумия и Порчи заранее, чтобы формулы поддерживаемых психосил видели актуальные значения.
+  system.insanityBonus   = Math.floor((Number(system.insanity?.value)   || 0) / 10);
+  system.corruptionBonus = Math.floor((Number(system.corruption?.value) || 0) / 10);
+
+  // ── Модификаторы от активных препаратов ────────────────────────────────
+  const drugCharMods = {};
+  for (const item of buckets.drug) {
+    const ae = item.system?.activeEffect;
+    if (!ae?.isActive) continue;
+    const mods = ae.isAfterEffect
+      ? (item.system.afterEffectStatMods || {})
+      : (item.system.statMods || {});
+    for (const [k, v] of Object.entries(mods)) {
+      if (typeof v === "number" && v !== 0) {
+        drugCharMods[k] = (drugCharMods[k] || 0) + v;
+      }
+    }
+    if (ae.isAfterEffect && ae.charDamageStat && (ae.charDamageAmount || 0) > 0) {
+      const stat = ae.charDamageStat;
+      drugCharMods[stat] = (drugCharMods[stat] || 0) - ae.charDamageAmount;
+    }
+  }
+  system.drugCharMods = drugCharMods;
+
+  // ── Предварительный расчёт Пси-Рейтинга для масштабирования поддерживаемых сил ─
+  const ancientMastery = hasAncientMastery(actor);
+  const psyBasePR = Number(system.psyker?.rating) || 0;
+  let psySustainedCost = 0;
+  for (const it of buckets.psychicPower) {
+    if (it.system?.isSustained && !it.system?.cycleFree) {
+      psySustainedCost += (it.system.sustainCost ?? 1);
+    }
+  }
+  const psyCurPR = ancientMastery
+    ? (psyBasePR - psySustainedCost)
+    : Math.max(0, psyBasePR - psySustainedCost);
+  const psyScaleCurPR = Math.max(0, psyCurPR);
+
+  // Чистый расчёт preCharBonuses строго из (base + advance + improvement + drugMod),
+  // без чтения устаревшего cObj.bonus от предыдущего запуска prepareDerivedData.
+  const preCharBonuses = {};
+  for (const [ck, cObj] of Object.entries(chars)) {
+    const base = Number(cObj?.base) || 0;
+    const adv  = Number(cObj?.advance) || 0;
+    const imp  = IMPROVEMENT_BONUS[cObj?.improvement] || 0;
+    const drug = drugCharMods[ck] || 0;
+    const rawTotal = Math.max(0, base + adv + imp + drug);
+    const cappedTotal = ck === "inf" ? rawTotal : Math.min(100, rawTotal);
+    preCharBonuses[ck] = Math.floor(cappedTotal / 10) + (Number(cObj?.supernatural) || 0);
+  }
+
+  return {
+    actor,
+    system,
+    actorType,
+    items,
+    itemsById,
+    buckets,
+    chars,
+    drugCharMods,
+    ancientMastery,
+    psyBasePR,
+    psySustainedCost,
+    psyCurPR,
+    psyScaleCurPR,
+    preCharBonuses
+  };
+}

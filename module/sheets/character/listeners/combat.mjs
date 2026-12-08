@@ -137,6 +137,7 @@ export function bindCombat(html) {
 
   // ── Стойка ───────────────────────────────────────────────────────────
   html.find(".stance-radio").change(ev => {
+    ev.stopPropagation();
     this.actor.update({ "system.meleeStance": ev.currentTarget.value });
   });
 

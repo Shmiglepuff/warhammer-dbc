@@ -9,6 +9,9 @@
 //  Идемпотентно: запись, уже лежащая в папке своей книги, не трогается.
 // ════════════════════════════════════════════════════════════════════════════
 import { withUnlockedPack } from "./runner.mjs";
+import { BOOKS, BOOK_ORDER as ORDER, normalizeBookKey } from "../constants/books.mjs";
+
+export { BOOKS, normalizeBookKey };
 
 const NS = "warhammer-dbc";
 /** Максимальная глубина папок в компендиуме Foundry: CONST.FOLDER_MAX_DEPTH - 1 (в v13/v14 = 3). */
@@ -18,48 +21,6 @@ function packMaxDepth(pack) {
   }
   const worldMax = (typeof globalThis.CONST !== "undefined" ? globalThis.CONST?.FOLDER_MAX_DEPTH : undefined) ?? 4;
   return Math.max(1, worldMax - 1);
-}
-
-export const BOOKS = {
-  core:               "Корбук DoomBC",
-  throne:             "Книга Трона",
-  noctis:             "Liber Noctis",
-  void:               "Книга Пустоты",
-  aeldari:            "Книга Аэльдари",
-  "aeldari-branches": "Книга Аэльдари: Ответвления",
-  "aeldari-tech":     "Книга Аэльдари: Техника",
-  toad:               "Жабья Книга Псайкеров",
-  machines:           "DoomBC Machines",
-  houserules:         "Хоумрулы"
-};
-const ORDER = ["core", "throne", "noctis", "void", "aeldari", "aeldari-branches", "aeldari-tech", "toad", "machines", "houserules"];
-
-const BOOK_KEY_ALIASES = {
-  core:               "core",
-  throne:             "throne",
-  loyalists:          "throne",
-  noctis:             "noctis",
-  nightlords:         "noctis",
-  void:               "void",
-  "void-ships":       "void",
-  aeldari:            "aeldari",
-  "aeldari-branches": "aeldari-branches",
-  "aeldari-tech":     "aeldari-tech",
-  toad:               "toad",
-  "toad-psyker":      "toad",
-  machines:           "machines",
-  houserules:         "houserules",
-  houserule:          "houserules",
-  hr:                 "houserules",
-  "хоумрулы":         "houserules",
-  "хоумрул":          "houserules"
-};
-
-/** Нормализовать ключ книги (алиасы/регистр/пробелы) → канонический ключ или "". */
-export function normalizeBookKey(raw) {
-  if (raw === null || raw === undefined) return "";
-  const k = String(raw).trim().toLowerCase();
-  return BOOK_KEY_ALIASES[k] ?? "";
 }
 
 /** Прежние корневые папки, которые и есть книга — при переносе их уровень сливается с папкой книги. */

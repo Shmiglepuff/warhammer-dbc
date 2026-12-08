@@ -1,6 +1,8 @@
 // module/boot/tokens.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
 import { isGenericImg, itemIconFor } from "../constants/item-icons.mjs";
-import { computeShipIdentity } from "../constants/ship-tokens.mjs";
+import { applyShipIdentity } from "../helpers/ship-identity.mjs";
+
+export { applyShipIdentity };
 
 // ── Токен корабля: по умолчанию вписывание текстуры = «Покрытие» (cover) ──────
 // Тематическая иконка для нового предмета (если стоит дефолтная Foundry).
@@ -52,19 +54,30 @@ Hooks.on("preCreateActor", (doc, data) => {
   }
 
   if (data?.type !== "ship") return;
-  doc.updateSource({
-    prototypeToken: {
-      texture: { fit: "cover" },
-      sight:   { enabled: false },
-      actorLink: false     // корабли — непривязанные токены по умолчанию
-    }
-  });
+  const shipPt = {};
+  if (data?.prototypeToken?.texture?.fit === undefined) shipPt.texture = { fit: "cover" };
+  if (data?.prototypeToken?.sight?.enabled === undefined) shipPt.sight = { enabled: false };
+  if (data?.prototypeToken?.actorLink === undefined) shipPt.actorLink = false; // корабли — непривязанные токены по умолчанию
+  if (Object.keys(shipPt).length) doc.updateSource({ prototypeToken: shipPt });
 });
+
+async function _applyShipIdentityToAllShips() {
+  for (const a of game.actors.filter(x => x.type === "ship")) {
+    await applyShipIdentity(a);
+  }
+  for (const scene of (game.scenes ?? [])) {
+    for (const tok of (scene.tokens ?? [])) {
+      if (!tok.actorLink && tok.actor?.type === "ship") {
+        await applyShipIdentity(tok.actor);
+      }
+    }
+  }
+}
 
 // ── Иконка/размер/цвет токена корабля по классу корпуса и отношению ──────────
 // Применяется при установке корпуса (component kind=hull) и смене отношения/типа.
 // Вид токенов кораблей (рендер модели / тактический значок) — настройка мира;
-// при смене и один раз после обновления — переприменить ко всем кораблям.
+// при смене и один раз после обновления — переприменить ко всем кораблям и непривязанным токенам.
 Hooks.once("init", () => {
   game.settings.register("warhammer-dbc", "shipTokenArt", {
     name: "Вид токенов кораблей", hint: "Модель корабля сверху (по корпусу, можно сменить на листе) или прежний тактический значок с цветом отношения.",
@@ -72,9 +85,7 @@ Hooks.once("init", () => {
     choices: { model: "Модель корабля (вид сверху)", symbol: "Тактический значок" },
     onChange: async () => {
       if (game.users.activeGM !== game.user) return;
-      for (const a of game.actors.filter(x => x.type === "ship")) {
-        await applyShipIdentity(a);
-      }
+      await _applyShipIdentityToAllShips();
     }
   });
   game.settings.register("warhammer-dbc", "shipArtVersion", { scope: "world", config: false, type: Number, default: 0 });
@@ -84,82 +95,9 @@ Hooks.once("ready", async () => {
   // v3 — квадратная подставка по классу + картинка «покрытием» (корабль вращается внутри).
   const SHIP_ART_VERSION = 3;
   if (game.users.activeGM !== game.user || (game.settings.get("warhammer-dbc", "shipArtVersion") || 0) >= SHIP_ART_VERSION) return;
-  for (const a of game.actors.filter(x => x.type === "ship")) await applyShipIdentity(a);
+  await _applyShipIdentityToAllShips();
   await game.settings.set("warhammer-dbc", "shipArtVersion", SHIP_ART_VERSION);
 });
-
-/** Системная (не кастомная) текстура корабля, которую безопасно заменять авто-подбором. */
-function _isSystemShipArt(src) {
-  if (!src) return true;
-  const s = String(src);
-  return /mystery-man\.svg$/i.test(s)
-    || s.startsWith("systems/warhammer-dbc/assets/ship-icons/")
-    || s.startsWith("systems/warhammer-dbc/assets/ships/")
-    || s === "systems/warhammer-dbc/assets/actor-icons/ship.svg";
-}
-
-function _buildShipTokenDiff(tok, id, fit, normTint, targetTint, { forceArt = false } = {}) {
-  const u = {};
-  let dirty = false;
-  const curSrc = tok?.texture?.src;
-  const canReplaceArt = forceArt || _isSystemShipArt(curSrc);
-  if (canReplaceArt && curSrc !== id.icon) { u["texture.src"] = id.icon; dirty = true; }
-  if (canReplaceArt && normTint(tok?.texture?.tint) !== targetTint) { u["texture.tint"] = id.tint; dirty = true; }
-  if (tok?.texture?.fit !== fit) { u["texture.fit"] = fit; dirty = true; }
-  if (tok?.width !== id.width) { u.width = id.width; dirty = true; }
-  if (tok?.height !== id.height) { u.height = id.height; dirty = true; }
-  if (tok?.disposition !== id.disposition) { u.disposition = id.disposition; dirty = true; }
-  return dirty ? u : null;
-}
-
-export async function applyShipIdentity(actor, { forceArt = false } = {}) {
-  if (!actor || actor.type !== "ship") return;
-  if (game.users.activeGM !== game.user) return;   // применяет ровно один ГМ
-  const id = computeShipIdentity(actor);
-  if (!id) return;
-  const fit = id.fit || "cover";
-  const normTint = (v) => (v == null || v === "" ? null : String(v).toLowerCase());
-  const targetTint = normTint(id.tint);
-  try {
-    // Непривязанный токен корабля: обновляем ТОЛЬКО этот конкретный токен, не трогая
-    // базовый прототип и соседние непривязанные токены на сценах!
-    if (actor.isToken) {
-      const tok = actor.token;
-      if (tok) {
-        const diff = _buildShipTokenDiff(tok, id, fit, normTint, targetTint, { forceArt });
-        if (diff) await tok.update(diff);
-      }
-      if ((forceArt || _isSystemShipArt(actor.img)) && actor.img !== id.icon) {
-        await actor.update({ img: id.icon });
-      }
-      return;
-    }
-
-    const pt = actor.prototypeToken;
-    const actorUpd = {};
-    if ((forceArt || _isSystemShipArt(actor.img)) && actor.img !== id.icon) actorUpd.img = id.icon;
-    const ptCanArt = forceArt || _isSystemShipArt(pt?.texture?.src);
-    if (ptCanArt && pt?.texture?.src !== id.icon) actorUpd["prototypeToken.texture.src"] = id.icon;
-    if (ptCanArt && normTint(pt?.texture?.tint) !== targetTint) actorUpd["prototypeToken.texture.tint"] = id.tint;
-    if (pt?.texture?.fit !== fit) actorUpd["prototypeToken.texture.fit"] = fit;
-    if (pt?.width !== id.width) actorUpd["prototypeToken.width"] = id.width;
-    if (pt?.height !== id.height) actorUpd["prototypeToken.height"] = id.height;
-    if (pt?.disposition !== id.disposition) actorUpd["prototypeToken.disposition"] = id.disposition;
-    if (Object.keys(actorUpd).length) await actor.update(actorUpd);
-
-    for (const scene of game.scenes) {
-      // Только ПРИВЯЗАННЫЕ токены базового корабля (непривязанные живут независимо).
-      const toks = scene.tokens.filter(t => t.actorId === actor.id && t.actorLink);
-      if (!toks.length) continue;
-      const updates = [];
-      for (const t of toks) {
-        const diff = _buildShipTokenDiff(t, id, fit, normTint, targetTint, { forceArt });
-        if (diff) updates.push({ _id: t.id, ...diff });
-      }
-      if (updates.length) await scene.updateEmbeddedDocuments("Token", updates);
-    }
-  } catch (e) { console.warn("Warhammer DBC | applyShipIdentity:", e); }
-}
 
 const _isHullComp = (item) => item?.type === "component" && item.system?.kind === "hull";
 Hooks.on("createItem", (item) => { if (item.parent?.type === "ship" && _isHullComp(item)) applyShipIdentity(item.parent); });
@@ -219,7 +157,7 @@ Hooks.on("updateActor", async (doc, changes, options) => {
     for (const t of toks) {
       const u = { _id: t.id };
       let dirty = false;
-      if (nameChanged && t.name !== changes.name && (!t.name || prevName == null || t.name === prevName)) {
+      if (nameChanged && t.name !== changes.name && (!t.name || (prevName != null && t.name === prevName))) {
         u.name = changes.name; dirty = true;
       }
       if (imgChanged && t.texture?.src !== changes.img) {

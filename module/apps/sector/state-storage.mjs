@@ -286,15 +286,29 @@ export async function resizeActiveAtlas(w, h, mode = "center") {
   return res;
 }
 
-/** Вычистить удалённый актёр системы/корабля изо всех секторов мира. */
-export async function purgeDeletedActor(actor) {
-  if (!actor || (actor.type !== "starSystem" && actor.type !== "ship")) return false;
+let _purgeQueue = Promise.resolve();
+
+/** Вычистить удалённый актёр системы/корабля изо всех секторов мира (сериализовано очередью). */
+export function purgeDeletedActor(actor) {
+  if (!actor || (actor.type !== "starSystem" && actor.type !== "ship")) return Promise.resolve(false);
   const isActiveGM = game.users?.activeGM ? game.user === game.users.activeGM : game.user?.isGM;
-  if (!isActiveGM) return false;
-  const raw = rawEnvelope();
-  const { changed, raw: next } = purgeActorFromEnvelope(raw, actor.id, actor.type);
-  if (changed) await game.settings.set(NS, KEY, next);
-  return changed;
+  if (!isActiveGM) return Promise.resolve(false);
+  const actorId = actor.id;
+  const actorType = actor.type;
+  const run = async () => {
+    try {
+      const raw = rawEnvelope();
+      const { changed, raw: next } = purgeActorFromEnvelope(raw, actorId, actorType);
+      if (changed) await game.settings.set(NS, KEY, next);
+      return changed;
+    } catch (err) {
+      console.warn("warhammer-dbc | purgeDeletedActor:", err);
+      return false;
+    }
+  };
+  const next = _purgeQueue.then(run, run);
+  _purgeQueue = next;
+  return next;
 }
 
 /** Поставить корабль в систему активного сектора, убрав дубликаты из других секторов (сохраняя dayAcc). */

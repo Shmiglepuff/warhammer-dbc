@@ -3,6 +3,7 @@ import { seedMode, unlockSeedPack, withUnlockedPack } from "../runner.mjs";
 import { BOOKS } from "../organize.mjs";
 import { inferMechSlug } from "../../constants/mech-slugs.mjs";
 import { SYSTEM_DEFAULTS } from "../../data/defaults.mjs";
+import { deepEqual } from "../world-sync/utils.mjs";
 
 export { withUnlockedPack };
 
@@ -131,12 +132,7 @@ export const RENAMES = {
 };
 
 export function _valEqual(a, b) {
-  if (a === b) return true;
-  if ((a === undefined || a === null) && (b === undefined || b === null)) return true;
-  if (typeof a === "object" || typeof b === "object") {
-    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-  }
-  return false;
+  return deepEqual(a, b);
 }
 
 export function _canonicalEffects(typeKey, rawEffects) {

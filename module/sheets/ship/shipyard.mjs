@@ -91,6 +91,9 @@ export const ShipyardMixin = {
         if (!this.isEditable) return;
         const doc = await pack.getDocument(b.dataset.ydInstall); if (!doc) return;
         const data = doc.toObject();
+        delete data._id;
+        delete data.folder;
+        delete data.sort;
         const old = replaceId ? this.actor.items.get(replaceId) : (kind === "hull" ? this.actor.items.find(i => i.type === "component" && i.system.kind === "hull") : null);
         if (kind === "weapon") data.system.weapon = { ...(data.system.weapon || {}), arc: arc || old?.system?.weapon?.arc || "" };
         const [it] = await this.actor.createEmbeddedDocuments("Item", [data]);
@@ -99,7 +102,11 @@ export const ShipyardMixin = {
         this.render(false);
       }));
     };
-    q?.addEventListener("input", draw);
+    box._ydCandAc?.abort();
+    const ac = new AbortController();
+    box._ydCandAc = ac;
+    q?.addEventListener("input", draw, { signal: ac.signal });
+    q?.addEventListener("change", ev => ev.stopPropagation(), { signal: ac.signal });
     draw();
   }
 };
@@ -156,15 +163,9 @@ export function bindShipyardListeners(sheet, html) {
 
   // Назначение позиции орудия (Оснащённость).
   html.find(".ship-arc-select").on("change", ev => {
+    ev.stopPropagation();
     const id = ev.currentTarget.dataset.itemId;
     if (id) sheet.actor.items.get(id)?.update({ "system.weapon.arc": ev.currentTarget.value });
-  });
-
-  // Быстрые переключатели «Внешний» / «Повреждён».
-  html.find(".ship-comp-toggle").change(ev => {
-    const el = ev.currentTarget;
-    const id = idOf(ev);
-    if (id) sheet.actor.items.get(id)?.update({ [`system.${el.dataset.flag}`]: el.checked });
   });
 
   // Правый клик по строке узла — контекстное меню (Редактировать / Удалить).

@@ -95,7 +95,8 @@ test("v0.5.7 Homeworlds Derived & Combat Mechanics: Feudal, Mining, Feral, Fortr
   assert.equal(feudalCarryBonusForActor(feudalActor), 1);
   assert.ok(feudalActor.system.encumbrance.max > baseActor.system.encumbrance.max);
   assert.equal(actorHomeworldKey(feudalActor), "feudal");
-  assert.equal(feudalActor.system.bio.homeworld, "Феодальный");
+  assert.equal(feudalActor.system.homeworldName, "Феодальный");
+  assert.equal(feudalActor.system.bio.homeworld, "", "prepareCharacterData must not mutate persisted bio.homeworld");
 
   // Mining fatigue threshold = T.b (4)
   const miningLow = mkActor("mining", { fatigue: 3 });

@@ -10,6 +10,8 @@ import { TALENT_MECH, TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS, ROLL_FX_PROVIDER
 import { gi } from "../helpers/gi.mjs";
 import { validateNightOp, registerGmRequestHandler, sendGmRequest, installGmRelay } from "../helpers/socket-auth.mjs";
 import { hasElite } from "../helpers/elites.mjs";
+import { resolveActor } from "../helpers/actor-resolve.mjs";
+import { isActiveGearOrTool } from "../combat/armor-mods.mjs";
 import { isHelmetModSuppressed } from "../constants/power-armour-history.mjs";
 import {
   SYS, LIGHT, sceneState, terrorTier, applyNightOp, nightOp, nlFlags, openSentences, trophyStats,
@@ -45,10 +47,7 @@ const _nlItems = (actor) => {
 };
 const _isActiveNlItem = (actor, i) => {
   if (!i) return false;
-  if (i.type === "gear" || i.type === "tool") {
-    const s = i.system || {};
-    return s.worn !== false && s.equipped !== false && !(s.activatable && !s.active);
-  }
+  if (i.type === "gear" || i.type === "tool") return isActiveGearOrTool(i);
   if (i.type !== "armorMod") return false;
   if (!i.system?.installedOn) return false;
   if (i.system.activatable && !i.system.active) return false;
@@ -315,7 +314,14 @@ export function nightFearMods(actor) {
   // Личные бонусы защищающегося (работают даже для Повелителей Ночи / слуг)
   if (hasElite(actor, "Отряд Ужаса"))
     out.push({ key: "ts-fear", label: "Отсроченная Казнь (Отряд Ужаса)", mod: 20, auto: true });
-  if (actor.items?.some(i => /Красные Латные Перчатки/i.test(i.name)))
+  const hasEquippedRedGauntlets = _nlItems(actor).some(i => {
+    if (!/Красные Латные Перчатки/i.test(String(i?.name || ""))) return false;
+    if (i.type === "gear" || i.type === "tool" || i.type === "armorMod") return _isActiveNlItem(actor, i);
+    if (i.type === "armor") return i.system?.equipped === true;
+    const s = i.system || {};
+    return s.equipped !== false && s.worn !== false;
+  });
+  if (hasEquippedRedGauntlets)
     out.push({ key: "red-gaunt", label: "Красные Латные Перчатки", mod: 10, auto: true });
   if (isServant(actor))
     out.push({ key: "nl-serv-fear", label: "Отмеченный Ночью: против Повелителей Ночи", mod: 10, auto: false });
@@ -339,165 +345,202 @@ export function nightFearMods(actor) {
 }
 
 // ── GM-релей и хуки ───────────────────────────────────────────────────────
-Hooks.once("ready", () => {
-  installGmRelay();
-  registerGmRequestHandler("nightOp", async (msg, requester) => {
-    if (!requester) return;
-    const scene = game.scenes.get(msg?.sceneId);
-    const check = validateNightOp({ ...msg, userId: requester.id }, {
-      users: game.users,
-      scene,
-      actors: game.actors?.contents ?? [],
-      isNightUserFn: (a) => a?.type === "character" && (isNightLord(a)
-        || a.items?.some(i => i.type === "trait" && /Отмеченн(ый|ая) Ночью|^Вестник Ночи/i.test(i.name)))
-    });
-    if (!check.ok) {
-      console.warn(`warhammer-dbc | nightOp отклонён: ${check.reason}`, msg);
-      return;
-    }
-    const by = check.requester?.name || "?";
-    await applyNightOp(scene, { ...check.op, by });
-  });
-  registerGmRequestHandler("nlChatBtnDone", async (payload, requester) => {
-    if (!requester || typeof payload?.msgId !== "string" || typeof payload?.btnKey !== "string") return;
-    const m = game.messages?.get(payload.msgId);
-    if (!m || !/data-nl-terror/i.test(m.content || "")) return;
-    const key = payload.btnKey.slice(0, 80);
-    const cur = m.getFlag?.(SYS, "nlTerrorDone") || {};
-    if (!cur[key]) await m.setFlag(SYS, "nlTerrorDone", { ...cur, [key]: true });
-  });
-  import("./widget.mjs").then(m => m.refreshNightWidget());
-});
-
-Hooks.on("canvasReady", () => import("./widget.mjs").then(m => m.refreshNightWidget()));
-Hooks.on("updateScene", (scene, diff) => {
-  if (!foundry.utils.hasProperty(diff, `flags.${SYS}.night`)) return;
-  if (scene.id === canvas?.scene?.id) import("./widget.mjs").then(m => m.refreshNightWidget());
-  import("./tab.mjs").then(m => m.refreshNightTabs());
-});
-
-// Атака Повелителя Ночи в бою — Ужас в этом Раунде не гаснет.
-Hooks.on("createChatMessage", (msg) => {
-  if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
-  const atk = msg.getFlag(SYS, "attack");
-  if (!atk || !game.combat?.started) return;
-  const actor = game.actors.get(atk.actorId);
-  if (!isNightLord(actor)) return;
-  const st = sceneState(game.combat.scene || canvas.scene);
-  if (!st.acted) applyNightOp(game.combat.scene || canvas.scene, { acted: true });
-});
-
-// Новый Раунд: распад Ужаса; начало Хода Орды: дезертиры при Ужасе 6+.
-Hooks.on("updateCombat", async (combat, diff) => {
-  if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
-  const scene = combat.scene || canvas.scene; if (!scene) return;
-  const prevRound = combat.previous?.round ?? 0;
-  const prevTurn  = combat.previous?.turn ?? -1;
-  const curRound  = combat.round ?? 0;
-  const curTurn   = combat.turn ?? -1;
-  const movedForward = (curRound > prevRound) || (curRound === prevRound && curTurn > prevTurn);
-  const st = sceneState(scene);
-  if ("round" in diff && diff.round > 1 && curRound > prevRound) {
-    if (!st.acted && st.terror > 0) {
-      const res = await applyNightOp(scene, { terror: -1, round: diff.round, reason: "Раунд без нового ужаса: Ужас гаснет" });
-      if (res && res.after < res.before) {
-        ChatMessage.create({ content: nightCard("Ужас гаснет", `Ни один Повелитель Ночи не атаковал и не создал нового ужаса. Ужас сцены: <b>${res.after}</b>.`) });
-      }
-    } else await applyNightOp(scene, { round: diff.round });
-  }
-  if (!movedForward || !("turn" in diff || "round" in diff)) return;
-  // Начало боя: Повелители Когтя получают полный запас Приказов (гл. VI).
-  if (diff.round === 1 && (combat.previous?.round ?? 0) < 1) {
-    for (const c of combat.combatants) {
-      for (const r of eliteResList(c.actor)) {
-        if (r?.combat) await setRes(c.actor, r, r.max(c.actor));
-      }
-      // Повелитель Когтя: новая Добыча, отметки Первого Клинка и лимиты — с нуля.
-      if (hasElite(c.actor, "Повелитель Когтя")) await import("./claw-lord.mjs").then(m => m.resetClaw(c.actor));
-      // Некрокузнец: штраф Перехвата Команд считается «в том же столкновении».
-      if (c.actor?.getFlag?.("warhammer-dbc", "nlHack")) await import("./necro-hack.mjs").then(m => m.resetHijack(c.actor));
-    }
-  }
-  const a = combat.combatant?.actor; if (!a) return;
-  // Колдун Нострамо: Тени копятся в начале его Хода во тьме и сгорают на Ярком свете.
-  const er = eliteResList(a).find(r => r.dark);
-  if (er?.dark) {
-    const light = sceneState(scene).light, cur = resValue(a, er);
-    if (light === "bright" && cur) await setRes(a, er, 0);
-    else if (light === "dark") await setRes(a, er, cur + (hasTalent(a, "Light Eater") ? 2 : 1));
-  }
-  const tier = terrorTier(scene);
-  // Начало Хода Орды при Ужасе 6+: дезертиры.
-  if (a.type === "horde" && tier.t6 && !fearless(a) && !isNightLord(a)) {
-    const r = await new Roll("1d5").evaluate();
-    const mag = Number(a.system?.magnitude?.value) || 0;
-    await a.update({ "system.magnitude.value": Math.max(0, mag - r.total) });
-    ChatMessage.create({ rolls: [r], content: nightCard("Дезертиры", `Ужас сцены ${tier.t}: Орда <b>${esc(a.name)}</b> в начале Хода теряет <b>${r.total}</b> Магнитуды (${mag} → ${Math.max(0, mag - r.total)}). Комиссар? — правило «Комиссарская пуля» (гл. X).`) });
-  }
-  // Пир Страха: при Ужасе 6+ в начале своего Хода +1 Рана, но не выше половины максимума.
-  if (tier.t6 && hasTalent(a, "Feast of Fear")) {
-    const w = a.system?.wounds || {}, cur = Number(w.value) || 0, half = Math.floor((Number(w.max) || 0) / 2);
-    if (cur < half) {
-      await a.update({ "system.wounds.value": cur + 1 });
-      ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: a }), content: nightCard("Пир Страха", `${esc(a.name)} пьёт ужас сцены: <b>+1 Рана</b> (${cur} → ${cur + 1}).`) });
-    }
-  }
-});
+let _registered = false;
 
 /** Общая чат-карточка «Ночь». */
 export function nightCard(title, body, extra = "") {
   return `<div class="wh-nl-card"><header>${gi("moon")}<b>${esc(title)}</b></header><div class="body">${body}</div>${extra}</div>`;
 }
 
-// Кнопки в карточках «Ночь».
-Hooks.on("renderChatMessageHTML", (msg, html) => {
-  const usedMap = msg.getFlag?.(SYS, "nlTerrorDone") || {};
-  const sceneUsed = sceneState().used || [];
-  const btns = [...(html.querySelectorAll?.("[data-nl-terror]") ?? [])];
-  btns.forEach((b, idx) => {
-    const btnKey = b.dataset.used || `btn${idx}`;
-    if (usedMap[btnKey] || (b.dataset.used && sceneUsed.includes(b.dataset.used))) {
-      b.disabled = true;
-      b.classList.add("done");
-      return;
-    }
-    b.addEventListener("click", async (ev) => {
-      ev.preventDefault();
-      if (b.disabled) return;
-      b.disabled = true;
-      const d = Number(b.dataset.nlTerror) || 0;
-      const ok = await nightOp({ terror: d, reason: b.dataset.reason || "Карточка чата", used: b.dataset.used || undefined });
-      if (!ok) { b.disabled = false; return; }
-      b.classList.add("done");
-      if (msg.isOwner || game.user.isGM) {
-        await msg.setFlag(SYS, "nlTerrorDone", { ...usedMap, [btnKey]: true }).catch(() => {});
-      } else {
-        await sendGmRequest("nlChatBtnDone", { msgId: msg.id, btnKey }).catch(() => {});
-      }
-    });
-  });
-});
-
-export { nightOp };
-
 // ── Кнопка «Ночь» на левой панели: виджет Ужаса скрыт, пока его не откроют ──
 const nightButtonVisible = () => game.user.isGM || game.actors?.some(a => a.isOwner && a.type === "character"
   && (isNightLord(a) || a.items.some(i => i.type === "trait" && /Отмеченн(ый|ая) Ночью|^Вестник Ночи/i.test(i.name))));
-Hooks.on("getSceneControlButtons", (controls) => {
-  try {
-    const toggle = () => {
-      import("./widget.mjs").then(m => m.toggleNightWidget());
-      setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) { /* нет контрола */ } }, 60);
-    };
-    const visible = nightButtonVisible();
-    const tool = { name: "open", title: "Ночь — Ужас сцены (Liber Noctis)", icon: "fa-solid fa-moon", button: true };
-    if (Array.isArray(controls)) {
-      controls.push({ name: "wh-night", title: "Ночь — Ужас сцены", icon: "fa-solid fa-moon", layer: null, visible, activeTool: "open",
-        tools: [{ ...tool, onClick: () => toggle() }] });
-    } else if (controls && typeof controls === "object") {
-      controls["wh-night"] = { name: "wh-night", title: "Ночь — Ужас сцены", icon: "fa-solid fa-moon", order: 97, visible,
-        onChange: (_event, active) => { if (active) toggle(); },
-        tools: { open: { ...tool, order: 1, onChange: () => toggle() } }, activeTool: "open" };
+
+export function registerNightLordsHooks() {
+  if (_registered || typeof Hooks === "undefined") return;
+  _registered = true;
+
+  Hooks.once("ready", () => {
+    installGmRelay();
+    registerGmRequestHandler("nightOp", async (msg, requester) => {
+      if (!requester) return;
+      const scene = game.scenes.get(msg?.sceneId);
+      const actorCandidates = [...(game.actors?.contents ?? [])];
+      if (scene?.tokens) {
+        for (const tok of scene.tokens) {
+          if (tok?.actor && !actorCandidates.includes(tok.actor)) actorCandidates.push(tok.actor);
+        }
+      }
+      // Поддержка UUID в keepSorcererId при проверке прав владельца в validateNightOp
+      const keepRef = typeof msg?.op?.keepSorcererId === "string" ? msg.op.keepSorcererId : "";
+      if (keepRef && keepRef.includes(".")) {
+        const sorc = resolveActor({ uuid: keepRef });
+        if (sorc) {
+          actorCandidates.push({
+            id: keepRef,
+            uuid: sorc.uuid,
+            type: sorc.type,
+            ownership: sorc.ownership,
+            system: sorc.system,
+            items: sorc.items,
+            testUserPermission: (...args) => sorc.testUserPermission?.(...args)
+          });
+        }
+      }
+      const check = validateNightOp({ ...msg, userId: requester.id }, {
+        users: game.users,
+        scene,
+        actors: actorCandidates,
+        isNightUserFn: (a) => a?.type === "character" && (isNightLord(a)
+          || a.items?.some(i => i.type === "trait" && /Отмеченн(ый|ая) Ночью|^Вестник Ночи/i.test(i.name)))
+      });
+      if (!check.ok) {
+        console.warn(`warhammer-dbc | nightOp отклонён: ${check.reason}`, msg);
+        return;
+      }
+      const by = check.requester?.name || "?";
+      await applyNightOp(scene, { ...check.op, by });
+    });
+    registerGmRequestHandler("nlChatBtnDone", async (payload, requester) => {
+      if (!requester || typeof payload?.msgId !== "string" || typeof payload?.btnKey !== "string") return;
+      const m = game.messages?.get(payload.msgId);
+      if (!m || !/data-nl-terror/i.test(m.content || "")) return;
+      const key = payload.btnKey.slice(0, 80);
+      const cur = m.getFlag?.(SYS, "nlTerrorDone") || {};
+      if (!cur[key]) await m.setFlag(SYS, "nlTerrorDone", { ...cur, [key]: true });
+    });
+    import("./widget.mjs").then(m => m.refreshNightWidget());
+  });
+
+  Hooks.on("canvasReady", () => import("./widget.mjs").then(m => m.refreshNightWidget()));
+  Hooks.on("updateScene", (scene, diff) => {
+    if (!foundry.utils.hasProperty(diff, `flags.${SYS}.night`)) return;
+    if (scene.id === canvas?.scene?.id) import("./widget.mjs").then(m => m.refreshNightWidget());
+    import("./tab.mjs").then(m => m.refreshNightTabs());
+  });
+
+  // Атака Повелителя Ночи в бою — Ужас в этом Раунде не гаснет.
+  Hooks.on("createChatMessage", (msg) => {
+    if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
+    const atk = msg.getFlag(SYS, "attack");
+    if (!atk || !game.combat?.started) return;
+    const actor = resolveActor({ uuid: atk.actorUuid || atk.tokenUuid, id: atk.actorId });
+    if (!isNightLord(actor)) return;
+    const st = sceneState(game.combat.scene || canvas.scene);
+    if (!st.acted) applyNightOp(game.combat.scene || canvas.scene, { acted: true });
+  });
+
+  // Новый Раунд: распад Ужаса; начало Хода Орды: дезертиры при Ужасе 6+.
+  Hooks.on("updateCombat", async (combat, diff) => {
+    if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
+    const scene = combat.scene || canvas.scene; if (!scene) return;
+    const prevRound = combat.previous?.round ?? 0;
+    const prevTurn  = combat.previous?.turn ?? -1;
+    const curRound  = combat.round ?? 0;
+    const curTurn   = combat.turn ?? -1;
+    const movedForward = (curRound > prevRound) || (curRound === prevRound && curTurn > prevTurn);
+    const st = sceneState(scene);
+    if ("round" in diff && diff.round > 1 && curRound > prevRound) {
+      if (!st.acted && st.terror > 0) {
+        const res = await applyNightOp(scene, { terror: -1, round: diff.round, reason: "Раунд без нового ужаса: Ужас гаснет" });
+        if (res && res.after < res.before) {
+          ChatMessage.create({ content: nightCard("Ужас гаснет", `Ни один Повелитель Ночи не атаковал и не создал нового ужаса. Ужас сцены: <b>${res.after}</b>.`) });
+        }
+      } else await applyNightOp(scene, { round: diff.round });
     }
-  } catch (e) { console.warn("warhammer-dbc | кнопка Ночь", e); }
-});
+    if (!movedForward || !("turn" in diff || "round" in diff)) return;
+    // Начало боя: Повелители Когтя получают полный запас Приказов (гл. VI).
+    if (diff.round === 1 && (combat.previous?.round ?? 0) < 1) {
+      for (const c of combat.combatants) {
+        for (const r of eliteResList(c.actor)) {
+          if (r?.combat) await setRes(c.actor, r, r.max(c.actor));
+        }
+        // Повелитель Когтя: новая Добыча, отметки Первого Клинка и лимиты — с нуля.
+        if (hasElite(c.actor, "Повелитель Когтя")) await import("./claw-lord.mjs").then(m => m.resetClaw(c.actor));
+        // Некрокузнец: штраф Перехвата Команд считается «в том же столкновении».
+        if (c.actor?.getFlag?.("warhammer-dbc", "nlHack")) await import("./necro-hack.mjs").then(m => m.resetHijack(c.actor));
+      }
+    }
+    const a = combat.combatant?.actor; if (!a) return;
+    // Колдун Нострамо: Тени копятся в начале его Хода во тьме и сгорают на Ярком свете.
+    const er = eliteResList(a).find(r => r.dark);
+    if (er?.dark) {
+      const light = sceneState(scene).light, cur = resValue(a, er);
+      if (light === "bright" && cur) await setRes(a, er, 0);
+      else if (light === "dark") await setRes(a, er, cur + (hasTalent(a, "Light Eater") ? 2 : 1));
+    }
+    const tier = terrorTier(scene);
+    // Начало Хода Орды при Ужасе 6+: дезертиры.
+    if (a.type === "horde" && tier.t6 && !fearless(a) && !isNightLord(a)) {
+      const r = await new Roll("1d5").evaluate();
+      const mag = Number(a.system?.magnitude?.value) || 0;
+      await a.update({ "system.magnitude.value": Math.max(0, mag - r.total) });
+      ChatMessage.create({ rolls: [r], content: nightCard("Дезертиры", `Ужас сцены ${tier.t}: Орда <b>${esc(a.name)}</b> в начале Хода теряет <b>${r.total}</b> Магнитуды (${mag} → ${Math.max(0, mag - r.total)}). Комиссар? — правило «Комиссарская пуля» (гл. X).`) });
+    }
+    // Пир Страха: при Ужасе 6+ в начале своего Хода +1 Рана, но не выше половины максимума.
+    if (tier.t6 && hasTalent(a, "Feast of Fear")) {
+      const w = a.system?.wounds || {}, cur = Number(w.value) || 0, half = Math.floor((Number(w.max) || 0) / 2);
+      const crit = Number(w.critical) || 0;
+      if (cur < half) {
+        const nextVal = cur + 1;
+        const upd = { "system.wounds.value": nextVal };
+        if (nextVal > 0 && crit > 0) upd["system.wounds.critical"] = 0;
+        await a.update(upd);
+        ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: a }), content: nightCard("Пир Страха", `${esc(a.name)} пьёт ужас сцены: <b>+1 Рана</b> (${cur} → ${nextVal}${nextVal > 0 && crit > 0 ? ", Отрицательные Раны сняты" : ""}).`) });
+      }
+    }
+  });
+
+  // Кнопки в карточках «Ночь».
+  Hooks.on("renderChatMessageHTML", (msg, html) => {
+    const usedMap = msg.getFlag?.(SYS, "nlTerrorDone") || {};
+    const sceneUsed = sceneState().used || [];
+    const btns = [...(html.querySelectorAll?.("[data-nl-terror]") ?? [])];
+    btns.forEach((b, idx) => {
+      const btnKey = b.dataset.used || `btn${idx}`;
+      if (usedMap[btnKey] || (b.dataset.used && sceneUsed.includes(b.dataset.used))) {
+        b.disabled = true;
+        b.classList.add("done");
+        return;
+      }
+      b.addEventListener("click", async (ev) => {
+        ev.preventDefault();
+        if (b.disabled) return;
+        b.disabled = true;
+        const d = Number(b.dataset.nlTerror) || 0;
+        const ok = await nightOp({ terror: d, reason: b.dataset.reason || "Карточка чата", used: b.dataset.used || undefined });
+        if (!ok) { b.disabled = false; return; }
+        b.classList.add("done");
+        if (msg.isOwner || game.user.isGM) {
+          const liveMsg = game.messages?.get?.(msg.id) ?? msg;
+          const freshUsedMap = liveMsg.getFlag?.(SYS, "nlTerrorDone") || {};
+          await liveMsg.setFlag(SYS, "nlTerrorDone", { ...freshUsedMap, [btnKey]: true }).catch(() => {});
+        } else {
+          await sendGmRequest("nlChatBtnDone", { msgId: msg.id, btnKey }).catch(() => {});
+        }
+      });
+    });
+  });
+
+  Hooks.on("getSceneControlButtons", (controls) => {
+    try {
+      const toggle = () => {
+        import("./widget.mjs").then(m => m.toggleNightWidget());
+        setTimeout(() => { try { ui.controls?.activate?.({ control: "tokens" }); } catch (e) { /* нет контрола */ } }, 60);
+      };
+      const visible = nightButtonVisible();
+      const tool = { name: "open", title: "Ночь — Ужас сцены (Liber Noctis)", icon: "fa-solid fa-moon", button: true };
+      if (Array.isArray(controls)) {
+        controls.push({ name: "wh-night", title: "Ночь — Ужас сцены", icon: "fa-solid fa-moon", layer: null, visible, activeTool: "open",
+          tools: [{ ...tool, onClick: () => toggle() }] });
+      } else if (controls && typeof controls === "object") {
+        controls["wh-night"] = { name: "wh-night", title: "Ночь — Ужас сцены", icon: "fa-solid fa-moon", order: 97, visible,
+          onChange: (_event, active) => { if (active) toggle(); },
+          tools: { open: { ...tool, order: 1, onChange: () => toggle() } }, activeTool: "open" };
+      }
+    } catch (e) { console.warn("warhammer-dbc | кнопка Ночь", e); }
+  });
+}
+registerNightLordsHooks();
+
+export { nightOp };

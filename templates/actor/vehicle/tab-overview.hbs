@@ -1,0 +1,240 @@
+    {{!-- ═════════════ МАШИНА ═════════════ --}}
+    <div class="tab veh-tab" data-tab="overview" data-group="primary">
+      <div class="shx-bridge">
+        <section class="shx-panel shx-schem-panel">
+          <header class="shx-ph"><i class="fa-solid fa-shield-halved"></i><span>Броня</span><em>AP по сторонам</em></header>
+          <div class="vhx-schem">
+            <svg class="vhx-schem-svg" viewBox="0 0 200 260" aria-hidden="true">
+              <defs><linearGradient id="vhxHull-{{actor.id}}" x1="0" x2="1"><stop offset="0" stop-color="#0e3a26"/><stop offset=".5" stop-color="#1d6b47"/><stop offset="1" stop-color="#0e3a26"/></linearGradient></defs>
+              <path class="side-band front" d="M52 40 H148"/>
+              <path class="side-band side" d="M40 60 V200 M160 60 V200"/>
+              <path class="side-band rear" d="M52 222 H148"/>
+              <rect class="track" x="44" y="54" width="20" height="152" rx="5"/>
+              <rect class="track" x="136" y="54" width="20" height="152" rx="5"/>
+              <path class="hull" fill="url(#vhxHull-{{actor.id}})" d="M66 48 L134 48 L142 64 L142 196 L134 214 L66 214 L58 196 L58 64 Z"/>
+              <circle class="turret" cx="100" cy="128" r="24"/>
+              <path class="barrel" d="M96 104 V58 H104 V104"/>
+              <path class="rib" d="M66 168 H134 M66 186 H134"/>
+            </svg>
+            <label class="vhx-arm front" data-tooltip="Лобовая броня (AP)"><small>Лоб</small><input type="number" name="system.armour.front" value="{{system.armour.front}}"/></label>
+            <label class="vhx-arm left" data-tooltip="Бортовая броня (AP) — и крыша"><small>Борт</small><input type="number" name="system.armour.side" value="{{system.armour.side}}"/></label>
+            <span class="vhx-arm right ghost" data-tooltip="Бортовая броня одинакова с обеих сторон"><small>Борт</small><b>{{system.armour.side}}</b></span>
+            <label class="vhx-arm rear" data-tooltip="Кормовая броня (AP) — и днище"><small>Корма</small><input type="number" name="system.armour.rear" value="{{system.armour.rear}}"/></label>
+          </div>
+          <div class="shx-hintline">Крыша = Бортовая AR, днище = Кормовая AR. Избирательные в другую сторону −10; в Ходовую/Башню −15.</div>
+        </section>
+
+        <div class="shx-bridge-main">
+          <section class="shx-panel">
+            <header class="shx-ph"><i class="fa-solid fa-gauge-high"></i><span>Ходовая и манёвр</span><em>{{vhx.chassisLabel}}</em></header>
+            <div class="vhx-drive">
+              <label class="shx-fld"><span>Тип ходовой</span>
+                <select name="system.chassis.type">
+                  {{#each chassisTypes as |l k|}}<option value="{{k}}" {{#if (eq @root.system.chassis.type k)}}selected{{/if}}>{{l}}</option>{{/each}}
+                </select>
+              </label>
+              <label class="vhx-num"><small>SPD</small><input type="number" name="system.chassis.spd" value="{{system.chassis.spd}}"/></label>
+              <label class="vhx-num"><small>Манёвр.</small><input type="number" name="system.manoeuvrability" value="{{system.manoeuvrability}}"/></label>
+              <label class="vhx-num"><small>Размер</small><input type="number" name="system.size" value="{{system.size}}"/></label>
+              <label class="vhx-num"><small>Operate</small><input type="number" name="system.operate" value="{{system.operate}}"/></label>
+              <label class="vhx-num bad" data-tooltip="Повреждения ходовой (−SPD)"><small>−SPD</small><input type="number" name="system.chassis.spdDamage" value="{{system.chassis.spdDamage}}"/></label>
+              {{#if isWalker}}
+              <label class="vhx-num"><small>S шагох.</small><input type="number" name="system.chassis.strength" value="{{system.chassis.strength}}"/></label>
+              <label class="vhx-num"><small>Un.S</small><input type="number" name="system.chassis.unnaturalS" value="{{system.chassis.unnaturalS}}"/></label>
+              {{/if}}
+            </div>
+            <div class="shx-chars vhx-derived">
+              <div class="shx-char"><small>ЭФФ. SPD</small><b>{{derived.effSpd}}</b><span>скорость</span></div>
+              <div class="shx-char"><small>МАЛЫЙ</small><b>{{derived.movement.smallMove}}</b><span>метров</span></div>
+              <div class="shx-char"><small>ПОЛНЫЙ</small><b>{{derived.movement.fullMove}}</b><span>метров</span></div>
+              <div class="shx-char c-armour"><small>МАНЁВР</small><b>{{signedNum derived.manoeuvreMod}}</b><span>к Operate</span></div>
+              <div class="shx-char c-voidShields"><small>ВИРАЖ</small><b>{{signedNum derived.swerveMod}}</b><span>модификатор</span></div>
+              {{#if isWalker}}<div class="shx-char"><small>S.b</small><b>{{derived.strengthBonus}}</b><span>шагоход</span></div>{{/if}}
+            </div>
+            {{#if isDreadnought}}
+            <div class="vhx-dread-strip">
+              <span class="vhx-dread-lbl"><i class="fa-solid fa-skull-crossbones"></i> Дредноут</span>
+              <label class="vhx-num" data-tooltip="Рассудок Дредноута (DoomBC Machines)"><small>Рассудок</small><input type="number" name="system.dreadnought.sanity" value="{{system.dreadnought.sanity}}" min="0"/></label>
+              <label class="vhx-num" data-tooltip="Максимум Рассудка"><small>Макс.</small><input type="number" name="system.dreadnought.sanityMax" value="{{system.dreadnought.sanityMax}}" min="0"/></label>
+              <label class="vhx-num" data-tooltip="Структура Саркофага (по умолчанию 10)"><small>Саркофаг</small><input type="number" name="system.dreadnought.sarcophagus" value="{{system.dreadnought.sarcophagus}}" min="0"/></label>
+              <label class="vhx-dread-check"><input type="checkbox" name="system.dreadnought.hibernating" {{#if system.dreadnought.hibernating}}checked{{/if}}/> Гибернация</label>
+              <button type="button" class="cg-raw veh-sanity-btn shx-hbtn" data-tooltip="Тест Рассудка Дредноута (W пилота)"><i class="fa-solid fa-brain"></i> Тест Рассудка</button>
+            </div>
+            {{/if}}
+            {{#if chassisNote}}<details class="shx-help"><summary>Особенности ходовой</summary>{{chassisNote}}</details>{{/if}}
+          </section>
+
+          <section class="shx-panel">
+            <header class="shx-ph"><i class="fa-solid fa-screwdriver-wrench"></i><span>Состояние машины</span>
+              <span class="shx-addpost veh-state-add-bar">
+                <select class="veh-state-select">
+                  <option value="">— поломка / эффект —</option>
+                  {{#each stateOptions as |o|}}<option value="{{o.value}}">{{o.label}}</option>{{/each}}
+                </select>
+                <a class="veh-state-add shx-hbtn" data-tooltip="Отметить состояние"><i class="fa-solid fa-plus"></i>отметить</a>
+              </span>
+            </header>
+            <div class="vhx-states">
+              {{#each damageStates as |s|}}
+              <span class="vhx-state veh-state-{{s.kind}}" data-state-id="{{s.id}}" data-tooltip="{{s.note}}">
+                <i class="fa-solid {{#if (eq s.kind 'breakage')}}fa-screwdriver-wrench{{else}}fa-fire{{/if}}"></i>{{s.label}}<a class="veh-state-del" data-tooltip="Снять"><i class="fa-solid fa-xmark"></i></a>
+              </span>
+              {{else}}
+              <div class="shx-ok"><i class="fa-solid fa-check"></i>Повреждений нет — машина в строю.</div>
+              {{/each}}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {{!-- ── Особые свойства и Правила фракции ── --}}
+      {{#if (or totalRulesCount isGM)}}
+      <section class="shx-panel vhx-rules-panel">
+        <header class="shx-ph"><i class="fa-solid fa-bolt"></i><span>Особые свойства и Правила фракции</span><em>{{totalRulesCount}}</em>
+          {{#if isGM}}<a class="veh-rule-add shx-hbtn" data-kind="special" data-tooltip="Добавить особое правило или правило фракции"><i class="fa-solid fa-plus"></i>правило</a>{{/if}}
+        </header>
+        {{#if totalRulesCount}}
+        <div class="vhx-rules-list">
+          {{#each specialRules as |r|}}
+          <article class="vhx-rule-card is-special">
+            <header class="vhx-rule-head">
+              <span class="vhx-rule-badge is-special">{{r.tagLabel}}</span>
+              <b class="vhx-rule-name">{{r.name}}</b>
+              <span class="vhx-rule-acts">
+                <a class="veh-rule-chat vhx-icon-btn" data-kind="special" data-idx="{{r.idx}}" data-tooltip="Отправить правило в чат"><i class="fa-solid fa-comment-dots"></i></a>
+                {{#if @root.isGM}}
+                <a class="veh-rule-edit vhx-icon-btn" data-kind="special" data-idx="{{r.idx}}" data-tooltip="Редактировать"><i class="fa-solid fa-pen"></i></a>
+                <a class="veh-rule-del vhx-icon-btn is-del" data-kind="special" data-idx="{{r.idx}}" data-tooltip="Удалить"><i class="fa-solid fa-xmark"></i></a>
+                {{/if}}
+              </span>
+            </header>
+            {{#if r.text}}<div class="vhx-rule-text">{{r.text}}</div>{{/if}}
+          </article>
+          {{/each}}
+          {{#each factionRules as |r|}}
+          <article class="vhx-rule-card is-faction">
+            <header class="vhx-rule-head">
+              <span class="vhx-rule-badge is-faction">{{r.tagLabel}}</span>
+              <b class="vhx-rule-name">{{r.name}}</b>
+              <span class="vhx-rule-acts">
+                <a class="veh-rule-chat vhx-icon-btn" data-kind="faction" data-idx="{{r.idx}}" data-tooltip="Отправить правило в чат"><i class="fa-solid fa-comment-dots"></i></a>
+                {{#if @root.isGM}}
+                <a class="veh-rule-edit vhx-icon-btn" data-kind="faction" data-idx="{{r.idx}}" data-tooltip="Редактировать"><i class="fa-solid fa-pen"></i></a>
+                <a class="veh-rule-del vhx-icon-btn is-del" data-kind="faction" data-idx="{{r.idx}}" data-tooltip="Удалить"><i class="fa-solid fa-xmark"></i></a>
+                {{/if}}
+              </span>
+            </header>
+            {{#if r.text}}<div class="vhx-rule-text">{{r.text}}</div>{{/if}}
+          </article>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="shx-empty">У этой машины нет уникальных правил. ГМ может добавить их кнопкой «+ правило».</div>
+        {{/if}}
+      </section>
+      {{/if}}
+
+      {{!-- ── Черты техники ── --}}
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-dna"></i><span>Черты техники</span><em>{{vehTraits.length}}</em>
+          <a class="veh-library-trait shx-hbtn" data-tooltip="Выбрать черту техники из библиотеки"><i class="fa-solid fa-book-open"></i>библиотека</a>
+          <a class="veh-create-trait shx-hbtn" data-tooltip="Создать свою черту"><i class="fa-solid fa-plus"></i>своя</a>
+        </header>
+        <div class="vhx-traits-acc">
+          {{#each vehTraits as |t|}}
+          <details class="veh-accordion vhx-trait-acc veh-trait-row" data-item-id="{{t.id}}">
+            <summary class="vhx-acc-sum">
+              <span class="vhx-acc-caret"><i class="fa-solid fa-chevron-right"></i></span>
+              <div class="vhx-acc-main">
+                <div class="vhx-acc-top">
+                  <span class="veh-trait-name">{{t.name}}</span>
+                  {{#if t.displayRating}}<span class="shx-tag cy">({{t.displayRating}})</span>{{/if}}
+                  {{#each t.effectChips as |c|}}<span class="vhx-fx-chip tone-{{c.tone}}">{{c.text}}</span>{{/each}}
+                </div>
+                {{#if t.benefit}}<div class="vhx-trait-b">{{t.benefit}}</div>{{/if}}
+              </div>
+              <span class="vhx-acc-acts">
+                <a class="veh-trait-chat vhx-icon-btn" data-tooltip="В чат"><i class="fa-solid fa-comment-dots"></i></a>
+                <a class="veh-trait-open vhx-icon-btn" data-tooltip="Открыть лист черты"><i class="fa-solid fa-pen"></i></a>
+                <a class="veh-trait-del vhx-icon-btn is-del" data-tooltip="Удалить"><i class="fa-solid fa-xmark"></i></a>
+              </span>
+            </summary>
+            <div class="vhx-acc-body">{{#if t.description}}{{t.description}}{{else}}<em>Полное описание не заполнено.</em>{{/if}}</div>
+          </details>
+          {{else}}
+          <div class="shx-empty">Нет черт. Нажмите «библиотека» или перетащите из компендиума «Черты техники».</div>
+          {{/each}}
+        </div>
+      </section>
+
+      {{!-- ── Опции, Варианты и Доступное оснащение ── --}}
+      {{#if hasOptionsPanel}}
+      <section class="shx-panel vhx-opts-panel">
+        <header class="shx-ph"><i class="fa-solid fa-sliders"></i><span>Опции, Варианты и Доступное оснащение</span>
+          {{#if isGM}}
+          <a class="veh-option-add shx-hbtn" data-tooltip="Добавить опцию"><i class="fa-solid fa-plus"></i>опция</a>
+          <a class="veh-variant-add shx-hbtn" data-tooltip="Добавить вариант (паттерн)"><i class="fa-solid fa-plus"></i>вариант</a>
+          {{/if}}
+        </header>
+        {{#if vehOptions.length}}
+        <div class="vhx-subsec">
+          <div class="vhx-subsec-h"><i class="fa-solid fa-toggle-on"></i> Опции <span>{{vehOptions.length}}</span></div>
+          <div class="vhx-opt-grid">
+            {{#each vehOptions as |o|}}
+            <div class="vhx-opt-card {{#if o.active}}is-active{{/if}}">
+              <div class="vhx-opt-head">
+                <label class="vhx-opt-chk" data-tooltip="Включить / выключить опцию">
+                  <input type="checkbox" class="veh-option-toggle" data-idx="{{o.idx}}" {{#if o.active}}checked{{/if}}/>
+                  <b>{{o.name}}</b>
+                </label>
+                <span class="shx-tag" data-tooltip="{{o.rarityLabel}}">{{o.rarityBadge}}</span>
+                {{#each o.effectChips as |c|}}<span class="vhx-fx-chip tone-{{c.tone}}">{{c.text}}</span>{{/each}}
+                <span class="vhx-rule-acts">
+                  <a class="veh-option-chat vhx-icon-btn" data-idx="{{o.idx}}" data-tooltip="В чат"><i class="fa-solid fa-comment-dots"></i></a>
+                  {{#if @root.isGM}}<a class="veh-option-del vhx-icon-btn is-del" data-idx="{{o.idx}}" data-tooltip="Удалить"><i class="fa-solid fa-xmark"></i></a>{{/if}}
+                </span>
+              </div>
+              {{#if o.text}}<div class="vhx-opt-text">{{o.text}}</div>{{/if}}
+            </div>
+            {{/each}}
+          </div>
+        </div>
+        {{/if}}
+        {{#if vehVariants.length}}
+        <div class="vhx-subsec">
+          <div class="vhx-subsec-h"><i class="fa-solid fa-code-branch"></i> Варианты (паттерны) <span>{{vehVariants.length}}</span></div>
+          <div class="vhx-opt-grid">
+            {{#each vehVariants as |v|}}
+            <div class="vhx-opt-card is-variant {{#if v.active}}is-active{{/if}}">
+              <div class="vhx-opt-head">
+                <label class="vhx-opt-chk" data-tooltip="Отметить активный вариант">
+                  <input type="checkbox" class="veh-variant-toggle" data-idx="{{v.idx}}" {{#if v.active}}checked{{/if}}/>
+                  <b>{{v.name}}</b>
+                </label>
+                <span class="shx-tag" data-tooltip="{{v.rarityLabel}}">{{v.rarityBadge}}</span>
+                <span class="vhx-rule-acts">
+                  <a class="veh-variant-chat vhx-icon-btn" data-idx="{{v.idx}}" data-tooltip="В чат"><i class="fa-solid fa-comment-dots"></i></a>
+                  {{#if @root.isGM}}<a class="veh-variant-del vhx-icon-btn is-del" data-idx="{{v.idx}}" data-tooltip="Удалить"><i class="fa-solid fa-xmark"></i></a>{{/if}}
+                </span>
+              </div>
+              {{#if v.text}}<div class="vhx-opt-text">{{v.text}}</div>{{/if}}
+            </div>
+            {{/each}}
+          </div>
+        </div>
+        {{/if}}
+        {{#if availGearChips.length}}
+        <div class="vhx-subsec">
+          <div class="vhx-subsec-h"><i class="fa-solid fa-toolbox"></i> Доступное оснащение <em>клик — установить из библиотеки</em></div>
+          <div class="vhx-avail-chips">
+            {{#each availGearChips as |ag|}}
+            <button type="button" class="veh-avail-gear-install vhx-avail-pill cg-raw {{#if ag.installed}}is-installed{{/if}}" data-gear="{{ag.name}}" data-tooltip="{{#if ag.installed}}Уже установлено на машине{{else}}Установить «{{ag.name}}» из библиотеки{{/if}}">
+              <i class="fa-solid {{#if ag.installed}}fa-check{{else}}fa-plus{{/if}}"></i> {{ag.name}}
+            </button>
+            {{/each}}
+          </div>
+        </div>
+        {{/if}}
+      </section>
+      {{/if}}
+    </div>

@@ -8,17 +8,19 @@
 //     Испытание в начале сессии → таблица «Тирания Бога».
 //  Данные — из книги (tools/build_loyalists_data.py → constants/loyalists.mjs).
 // ════════════════════════════════════════════════════════════════════════
-import { LOYALIST_ORIGINS, GOD_TYRANNY, LOYAL_MINDSETS } from "../constants/loyalists.mjs";
+import {
+  LOYALIST_ORIGINS, GOD_TYRANNY, LOYAL_MINDSETS,
+  SORORITAS_ORDERS, GUARD_REGIMENTS, MINOR_ORDOS
+} from "../constants/loyalists.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { SYS, GOD_RU } from "./shared.mjs";
 
-const SYS = "warhammer-dbc";
 export { LOYALIST_ORIGINS, GOD_TYRANNY, LOYAL_MINDSETS };
 export const MINDSETS = { puritan: { label: "Пуританин", text: LOYAL_MINDSETS["Пуританин"] }, radical: { label: "Радикал", text: LOYAL_MINDSETS["Радикал"] } };
 /** Легион → Бог-хозяин Геносемени. */
 export const GOD_PROPERTY = { III: "slaanesh", XII: "khorne", XIV: "nurgle", XV: "tzeentch" };
-const GOD_RU = { slaanesh: "Слаанеш", khorne: "Кхорн", nurgle: "Нургл", tzeentch: "Тзинч" };
 const GOD_CHAR = { khorne: "WS", nurgle: "T", slaanesh: "A", tzeentch: "W" };
 
 export const originByKey = (key) => LOYALIST_ORIGINS.find(o => o.name === key) || null;
@@ -84,45 +86,51 @@ export async function initGodProperty(actor) {
     content: card(`Собственность ${GOD_RU[godOwner(actor)]}: ${esc(actor.name)}`, `<div class="roll-outcome">Печать Генокода: <b>${cor.total}</b> Порчи. Притязание: <b>${claim.total}</b>.</div>`) }, chatMode()));
 }
 
-// ── Притязание +1 за полученную Порчу ─────────────────────────────────────
-Hooks.on("preUpdateActor", (actor, change, options) => {
-  if (!options.whNoClaim && godOwner(actor) && foundry.utils.hasProperty(change, "system.corruption.value")) options.whClaimCor = Number(actor.system.corruption?.value) || 0;
-});
-Hooks.on("updateActor", (actor, change, options, userId) => {
-  if (userId !== game.user.id || options.whClaimCor == null || !godOwner(actor)) return;
-  if ((Number(actor.system.corruption?.value) || 0) > options.whClaimCor) shiftClaim(actor, 1, "Получена Порча — Бог крепче держит своё.");
-});
+// ── Притязание +1 за полученную Порчу и Испытание в начале сессии ─────────
+let _registered = false;
 
-// ── Испытание в начале сессии: ГМ подтверждает раз в сутки ────────────────
-Hooks.once("init", () => {
-  game.settings.register(SYS, "throneTrialDay", { scope: "world", config: false, type: String, default: "" });
-  game.settings.register(SYS, "loyalVirtueXpMode", {
-    name: "Книга Трона: цена продвижений по Добродетелям",
-    hint: "Опциональное правило Книги Трона (гл. I, стр. 6, Приложение стр. 213): считать цену продвижений лоялистов по Добродетели (Доблесть↔Чистота и Стойкость↔Прозрение враждебны) вместо Склонностей.",
-    scope: "world", config: true, type: Boolean, default: false
+export function registerThroneInitHooks() {
+  if (_registered || typeof Hooks === "undefined") return;
+  _registered = true;
+
+  Hooks.on("preUpdateActor", (actor, change, options) => {
+    if (!options.whNoClaim && godOwner(actor) && foundry.utils.hasProperty(change, "system.corruption.value")) options.whClaimCor = Number(actor.system.corruption?.value) || 0;
   });
-});
-Hooks.once("ready", () => {
-  if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
-  const owners = game.actors.filter(a => a.hasPlayerOwner && godOwner(a));
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  if (!owners.length || game.settings.get(SYS, "throneTrialDay") === today) return;
-  setTimeout(async () => {
-    const { DialogV2 } = foundry.applications.api;
-    const ok = await DialogV2.confirm({ window: { title: "Начало сессии — Испытание" },
-      classes: ["warhammer-dbc"],
-      content: `<p>Собственность Бога (Книга Трона, гл. II): бросить Испытание для ${owners.map(a => `<b>${esc(a.name)}</b> (Притязание ${claimOf(a)})`).join(", ")}?</p>`,
-      rejectClose: false });
-    if (ok) {
-      await game.settings.set(SYS, "throneTrialDay", today);
-      for (const a of owners) await rollTrial(a);
-    }
-  }, 3000);
-});
+  Hooks.on("updateActor", (actor, change, options, userId) => {
+    if (userId !== game.user.id || options.whClaimCor == null || !godOwner(actor)) return;
+    if ((Number(actor.system.corruption?.value) || 0) > options.whClaimCor) shiftClaim(actor, 1, "Получена Порча — Бог крепче держит своё.");
+  });
+
+  Hooks.once("init", () => {
+    game.settings.register(SYS, "throneTrialDay", { scope: "world", config: false, type: String, default: "" });
+    game.settings.register(SYS, "loyalVirtueXpMode", {
+      name: "Книга Трона: цена продвижений по Добродетелям",
+      hint: "Опциональное правило Книги Трона (гл. I, стр. 6, Приложение стр. 213): считать цену продвижений лоялистов по Добродетели (Доблесть↔Чистота и Стойкость↔Прозрение враждебны) вместо Склонностей.",
+      scope: "world", config: true, type: Boolean, default: false
+    });
+  });
+  Hooks.once("ready", () => {
+    if (!game.user.isGM || game.users.activeGM?.id !== game.user.id) return;
+    const owners = game.actors.filter(a => a.hasPlayerOwner && godOwner(a));
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    if (!owners.length || game.settings.get(SYS, "throneTrialDay") === today) return;
+    setTimeout(async () => {
+      const { DialogV2 } = foundry.applications.api;
+      const ok = await DialogV2.confirm({ window: { title: "Начало сессии — Испытание" },
+        classes: ["warhammer-dbc"],
+        content: `<p>Собственность Бога (Книга Трона, гл. II): бросить Испытание для ${owners.map(a => `<b>${esc(a.name)}</b> (Притязание ${claimOf(a)})`).join(", ")}?</p>`,
+        rejectClose: false });
+      if (ok) {
+        await game.settings.set(SYS, "throneTrialDay", today);
+        for (const a of owners) await rollTrial(a);
+      }
+    }, 3000);
+  });
+}
+registerThroneInitHooks();
 
 // ── Гл. VIII: Обет Ордена Сороритас, полк Астра Милитарум, малый Ордос ─────
-import { SORORITAS_ORDERS, GUARD_REGIMENTS, MINOR_ORDOS } from "../constants/loyalists.mjs";
 /** Виды принадлежности: какие архетипы их выбирают и откуда список. */
 export const AFFILIATIONS = {
   // Книга Трона Revised (стр. 207): Госпитальер и Диалогус не получают Обетов Боевых Орденов!

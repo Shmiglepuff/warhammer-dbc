@@ -15,6 +15,15 @@ import {
   evaluateDice,
   postChatCard
 } from "../../core/utils.mjs";
+import { canEditActor } from "../../core/actor-access.mjs";
+import {
+  evalD100Test,
+  degWord,
+  failWord,
+  unnaturalForChar,
+  critFailThreshold,
+  QUALITY_MELEE_MOD
+} from "../../core/rules-math.mjs";
 import { _executeAttackRoll } from "../../../combat/attack.mjs";
 import { getModEffects, mergeWeaponPropEntries } from "../../../combat/weapon-mods.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "../../../combat/weapon-properties.mjs";
@@ -22,25 +31,8 @@ import {
   evaluateFatiguePenalty,
   guardAndConsumeReactionOnClick
 } from "../reaction-tracker.mjs";
-import { evalD100Test } from "../turn-automation.mjs";
-import { degWord, failWord, unnaturalForChar, critFailThreshold } from "./card-parser.mjs";
 
 const FLAG_COUNTER_USED = "counterAttackUsed";
-
-const QUALITY_MELEE_MOD = Object.freeze({
-  poor: -10,
-  common: 0,
-  good: 5,
-  best: 10
-});
-
-function canWriteActor(actor) {
-  if (!actor) return false;
-  if (Boolean(globalThis.game?.user?.isGM)) return true;
-  if (actor.isOwner === true) return true;
-  if (actor.isOwner === false) return false;
-  return !globalThis.game?.user;
-}
 
 function resolveCounterContext(opts = {}) {
   const combat = globalThis.game?.combat;
@@ -72,7 +64,7 @@ export function isCounterAttackAvailable(actor, opts = {}) {
 
 /** Сбросить трекер использованной Контратаки. */
 export async function resetCounterAttackUsage(actor) {
-  if (!actor || !canWriteActor(actor)) return;
+  if (!actor || !canEditActor(actor)) return;
   await unsetFlag(actor, MODULE_ID, FLAG_COUNTER_USED);
 }
 
@@ -157,7 +149,7 @@ export async function performCounterAttack(actor, opts = {}) {
     }
   }
 
-  if (enforceLimit && !opts.dryRun && canWriteActor(actor)) {
+  if (enforceLimit && !opts.dryRun && canEditActor(actor)) {
     const ctx = resolveCounterContext(opts);
     await setFlag(actor, MODULE_ID, FLAG_COUNTER_USED, {
       round: ctx.round,

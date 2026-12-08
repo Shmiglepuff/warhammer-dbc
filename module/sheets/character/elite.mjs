@@ -4,7 +4,7 @@ import { centerPicker, Dialog, pickerPos } from "./shared.mjs";
 import { eliteReqRows, eliteTalentNames } from "./elite-become.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { eliteCard, eliteDossier, eliteSearchText, eliteTalents, esc, indexEliteTalents } from "./elite-view.mjs";
-import { actorEliteList, calcEliteXpCost, eliteRaceMatch } from "../../helpers/elites.mjs";
+import { actorEliteEntries, actorEliteList, calcEliteXpCost, countEscalatingElites, eliteRaceMatch, formatEliteSummary } from "../../helpers/elites.mjs";
 export { eliteRaceMatch };
 
 // Элитные архетипы грузятся лениво — только при открытии пикера.
@@ -152,10 +152,26 @@ export class EliteMixin {
         });
         html.find(".ep-own-set").click(async () => {
           const name = String(html.find(".ep-own").val() || "").trim();
+          if (!name) return;
+          const existing = actorEliteEntries(this.actor);
           const entry = ELITE_ARCHETYPES.find(e => e.name === name);
-          const xp = entry ? calcEliteXpCost(entry, this.actor, { slotIndex: 0 }) : 0;
-          const list = name ? [{ name, xp, order: 0 }] : [];
-          await this.actor.update({ "system.eliteArchetypes": list, "system.eliteArchetype": name, "system.experience.spentElite": xp });
+          const hitIdx = existing.findIndex(e => e.name.toLowerCase() === name.toLowerCase());
+          let nextList;
+          if (hitIdx >= 0) {
+            const slotIdx = countEscalatingElites(this.actor, { excludeName: existing[hitIdx].name });
+            const xp = entry ? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx }) : (Number(existing[hitIdx].xp) || 0);
+            nextList = existing.map((e, i) => i === hitIdx ? { ...e, name, xp } : e);
+          } else {
+            const slotIdx = countEscalatingElites(this.actor);
+            const xp = entry ? calcEliteXpCost(entry, this.actor, { slotIndex: slotIdx }) : 0;
+            nextList = [...existing, { name, xp, order: existing.length }];
+          }
+          const totalXp = nextList.reduce((s, e) => s + (Number(e.xp) || 0), 0);
+          await this.actor.update({
+            "system.eliteArchetypes": nextList,
+            "system.eliteArchetype": formatEliteSummary(nextList),
+            "system.experience.spentElite": totalXp
+          });
           dlg.close();
         });
         html.find(".ep-own").on("keydown", ev => {

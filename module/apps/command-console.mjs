@@ -64,6 +64,21 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
       briefSubKind: "inspire", briefTargetId: ""
     };
     this._addActorId = "";
+    this._busy = false;
+  }
+
+  async _runGuarded(label, fn) {
+    if (this._busy) return;
+    this._busy = true;
+    try {
+      const res = await fn();
+      if (res !== "__skipRender" && this.rendered) this.render();
+    } catch (err) {
+      console.error(`warhammer-dbc | CommandConsole (${label}):`, err);
+      ui.notifications?.error(`Командный пульт: ${err?.message || "ошибка выполнения действия"}`);
+    } finally {
+      this._busy = false;
+    }
   }
 
   _selectByActor(actorId) {
@@ -287,7 +302,7 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
     });
 
     // Создать новый отряд
-    el.querySelector("[data-cc-new-squad]")?.addEventListener("click", async () => {
+    el.querySelector("[data-cc-new-squad]")?.addEventListener("click", () => this._runGuarded("new-squad", async () => {
       const controlled = canvas?.tokens?.controlled?.[0]?.actor;
       const usableControlled = controlled && controlled.type !== "horde" && (game.user.isGM || controlled.isOwner) ? controlled : null;
       const defaultCmd = usableControlled ? usableControlled.id : (game.user.character?.id || "");
@@ -298,54 +313,51 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
       });
       if (!canManageSquad(sq)) {
         ui.notifications?.warn("Для создания отряда нужен подконтрольный вам персонаж-командир.");
-        return;
+        return "__skipRender";
       }
       squads.push(sq);
       if (await saveCommandSquads(squads)) {
         this._squadId = sq.id;
         this._tab = "squad";
-        this.render();
+      } else {
+        return "__skipRender";
       }
-    });
+    }));
 
     // Удалить отряд
-    el.querySelector("[data-cc-del-squad]")?.addEventListener("click", async () => {
-      if (!this._squadId) return;
+    el.querySelector("[data-cc-del-squad]")?.addEventListener("click", () => this._runGuarded("del-squad", async () => {
+      if (!this._squadId) return "__skipRender";
       const squads = loadCommandSquads();
       const idx = squads.findIndex(s => s.id === this._squadId);
-      if (idx < 0 || !canManageSquad(squads[idx])) return;
+      if (idx < 0 || !canManageSquad(squads[idx])) return "__skipRender";
       const deletedId = squads[idx].id;
       squads.splice(idx, 1);
       const ok = await saveCommandSquads(squads, { deleteId: deletedId });
-      if (!ok) return;
+      if (!ok) return "__skipRender";
       this._squadId = squads[0]?.id || "";
-      this.render();
-    });
+    }));
 
     // Сброс боя (снять активные команды, присутствие и счётчики за бой)
-    el.querySelector("[data-cc-reset-combat]")?.addEventListener("click", async () => {
-      if (!this._squadId) return;
+    el.querySelector("[data-cc-reset-combat]")?.addEventListener("click", () => this._runGuarded("reset-combat", async () => {
+      if (!this._squadId) return "__skipRender";
       await resetSquadCombat(this._squadId);
       this._detailedDraft = { courage: false, rally: false, volley: false, cover: 0, onslaught: false, tactics: "" };
-      this.render();
-    });
+    }));
 
     // Слаженность ±5 / ±10
     el.querySelectorAll("[data-cc-coh]").forEach(btn => {
-      btn.addEventListener("click", async () => {
+      btn.addEventListener("click", () => this._runGuarded("coh", async () => {
         const delta = Number(btn.dataset.ccCoh) || 0;
         await mutateSquad(this._squadId, s => ({ ...s, cohesion: clampCohesion(s.cohesion + delta) }));
-        this.render();
-      });
+      }));
     });
 
     // Риск 1–5
     el.querySelectorAll("[data-cc-risk]").forEach(btn => {
-      btn.addEventListener("click", async () => {
+      btn.addEventListener("click", () => this._runGuarded("risk", async () => {
         const level = Number(btn.dataset.ccRisk) || 3;
         await mutateSquad(this._squadId, s => ({ ...s, risk: level }));
-        this.render();
-      });
+      }));
     });
 
     // Параметры броска (модификатор, режим, таланты)
@@ -358,27 +370,23 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
     });
 
     // Активация / переключение Командного Присутствия
-    el.querySelector("[data-cc-roll-presence]")?.addEventListener("click", async () => {
+    el.querySelector("[data-cc-roll-presence]")?.addEventListener("click", () => this._runGuarded("roll-presence", async () => {
       const sq = loadCommandSquads().find(s => s.id === this._squadId);
-      if (!sq) return;
+      if (!sq) return "__skipRender";
       await rollCommandPresence(this._squadId, sq.presenceMode || "extreme", this._rollOpts);
-      this.render();
-    });
+    }));
     el.querySelectorAll("[data-cc-presence-mode]").forEach(btn => {
-      btn.addEventListener("click", async () => {
+      btn.addEventListener("click", () => this._runGuarded("presence-mode", async () => {
         const mode = btn.dataset.ccPresenceMode;
         await mutateSquad(this._squadId, s => ({ ...s, presenceMode: mode }));
-        this.render();
-      });
+      }));
     });
-    el.querySelector("[data-cc-toggle-warchant]")?.addEventListener("click", async () => {
+    el.querySelector("[data-cc-toggle-warchant]")?.addEventListener("click", () => this._runGuarded("toggle-warchant", async () => {
       await mutateSquad(this._squadId, s => ({ ...s, warChantActive: !s.warChantActive, presenceActive: !s.warChantActive ? true : s.presenceActive }));
-      this.render();
-    });
-    el.querySelector("[data-cc-clear-cmd]")?.addEventListener("click", async () => {
+    }));
+    el.querySelector("[data-cc-clear-cmd]")?.addEventListener("click", () => this._runGuarded("clear-cmd", async () => {
       await mutateSquad(this._squadId, s => ({ ...s, activeCommand: null, pendingDetailed: null }));
-      this.render();
-    });
+    }));
 
     // Форма Короткой Команды
     el.querySelectorAll("[data-cc-short-field]").forEach(inp => {
@@ -388,23 +396,21 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     });
     el.querySelectorAll("[data-cc-roll-short]").forEach(btn => {
-      btn.addEventListener("click", async () => {
+      btn.addEventListener("click", () => this._runGuarded("roll-short", async () => {
         const subKind = btn.dataset.ccRollShort;
         await rollShortCommand(this._squadId, {
           subKind,
           ...this._shortForm,
           ...this._rollOpts
         });
-        this.render();
-      });
+      }));
     });
 
     // Детальная Команда: бросок и распределитель Успехов
-    el.querySelector("[data-cc-roll-detailed]")?.addEventListener("click", async () => {
+    el.querySelector("[data-cc-roll-detailed]")?.addEventListener("click", () => this._runGuarded("roll-detailed", async () => {
       this._detailedDraft = { courage: false, rally: false, volley: false, cover: 0, onslaught: false, tactics: "" };
       await rollDetailedCommand(this._squadId, this._rollOpts);
-      this.render();
-    });
+    }));
     el.querySelectorAll("[data-cc-det]").forEach(inp => {
       inp.addEventListener("change", () => {
         const k = inp.dataset.ccDet;
@@ -419,36 +425,31 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
         this.render();
       });
     });
-    el.querySelector("[data-cc-apply-detailed]")?.addEventListener("click", async () => {
+    el.querySelector("[data-cc-apply-detailed]")?.addEventListener("click", () => this._runGuarded("apply-detailed", async () => {
       const ok = await applyDetailedCommand(this._squadId, this._detailedDraft);
-      if (ok) {
-        this._detailedDraft = { courage: false, rally: false, volley: false, cover: 0, onslaught: false, tactics: "" };
-        this.render();
-      }
-    });
-    el.querySelector("[data-cc-cancel-detailed]")?.addEventListener("click", async () => {
+      if (!ok) return "__skipRender";
+      this._detailedDraft = { courage: false, rally: false, volley: false, cover: 0, onslaught: false, tactics: "" };
+    }));
+    el.querySelector("[data-cc-cancel-detailed]")?.addEventListener("click", () => this._runGuarded("cancel-detailed", async () => {
       await mutateSquad(this._squadId, s => ({ ...s, pendingDetailed: null }));
-      this.render();
-    });
+    }));
 
     // Переброс Адъютанта
-    el.querySelector("[data-cc-spend-adj]")?.addEventListener("click", async () => {
+    el.querySelector("[data-cc-spend-adj]")?.addEventListener("click", () => this._runGuarded("spend-adj", async () => {
       const sq = loadCommandSquads().find(s => s.id === this._squadId);
-      if (!sq) return;
+      if (!sq) return "__skipRender";
       const adjActors = (sq.members || [])
         .map(m => game.actors?.get(m.actorId))
         .filter(a => a && detectLeadershipTalents(a).flags.adjutant);
       const adjLeft = Math.max(0, adjutantRerollLimit(adjActors) - (Number(sq.adjutantUsed) || 0));
       if (adjLeft <= 0) {
         ui.notifications?.warn("Перебросы Адъютанта в этом бою исчерпаны.");
-        return;
+        return "__skipRender";
       }
       const updated = await mutateSquad(this._squadId, s => ({ ...s, adjutantUsed: (Number(s.adjutantUsed) || 0) + 1 }));
-      if (updated) {
-        ui.notifications?.info("Использован переброс Адъютанта — повторите нужный бросок Командования.");
-        this.render();
-      }
-    });
+      if (!updated) return "__skipRender";
+      ui.notifications?.info("Использован переброс Адъютанта — повторите нужный бросок Командования.");
+    }));
 
     // Поля особых действий
     el.querySelectorAll("[data-cc-spec]").forEach(inp => {
@@ -457,8 +458,10 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
         this._specialForm[k] = inp.type === "number" ? (Number(inp.value) || 0) : inp.value;
       });
     });
-    el.querySelector("[data-cc-obedience]")?.addEventListener("click", () => rollObedienceOrder(this._squadId, this._specialForm.obedienceTargetId));
-    el.querySelector("[data-cc-feat]")?.addEventListener("click", async () => {
+    el.querySelector("[data-cc-obedience]")?.addEventListener("click", () => this._runGuarded("obedience", async () => {
+      await rollObedienceOrder(this._squadId, this._specialForm.obedienceTargetId);
+    }));
+    el.querySelector("[data-cc-feat]")?.addEventListener("click", () => this._runGuarded("feat", async () => {
       await rollShortCommand(this._squadId, {
         subKind: this._specialForm.featSubKind || "inspire",
         featMode: true,
@@ -466,10 +469,11 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
         ...this._shortForm,
         ...this._rollOpts
       });
-      this.render();
-    });
-    el.querySelector("[data-cc-briefing]")?.addEventListener("click", async () => { await rollBriefing(this._squadId); this.render(); });
-    el.querySelector("[data-cc-spend-brief]")?.addEventListener("click", async () => {
+    }));
+    el.querySelector("[data-cc-briefing]")?.addEventListener("click", () => this._runGuarded("briefing", async () => {
+      await rollBriefing(this._squadId);
+    }));
+    el.querySelector("[data-cc-spend-brief]")?.addEventListener("click", () => this._runGuarded("spend-brief", async () => {
       const subKind = this._specialForm.briefSubKind || "inspire";
       await spendBriefingCharge(this._squadId, {
         subKind,
@@ -477,44 +481,41 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
         generalCustom: this._shortForm.generalCustom,
         targetActorId: subKind === "personal" ? this._specialForm.briefTargetId : ""
       });
-      this.render();
-    });
-    el.querySelector("[data-cc-heroic-end]")?.addEventListener("click", async () => {
+    }));
+    el.querySelector("[data-cc-heroic-end]")?.addEventListener("click", () => this._runGuarded("heroic-end", async () => {
       await rollHeroicEnd(this._squadId, this._specialForm.enemyIntimidate);
-      this.render();
-    });
-    el.querySelector("[data-cc-broken]")?.addEventListener("click", async () => {
+    }));
+    el.querySelector("[data-cc-broken]")?.addEventListener("click", () => this._runGuarded("broken", async () => {
       await rollBrokenSquadTest(this._squadId, this._specialForm.brokenTargetId, this._specialForm.cmdIntimidateDos);
-      this.render();
-    });
-    el.querySelector("[data-cc-hide-coward]")?.addEventListener("click", async () => {
+    }));
+    el.querySelector("[data-cc-hide-coward]")?.addEventListener("click", () => this._runGuarded("hide-coward", async () => {
       await rollHideCowardice(this._squadId, this._specialForm.hideSkill, this._specialForm.hideMod);
-      this.render();
-    });
-    el.querySelector("[data-cc-toggle-lost]")?.addEventListener("click", async () => {
+    }));
+    el.querySelector("[data-cc-toggle-lost]")?.addEventListener("click", () => this._runGuarded("toggle-lost", async () => {
       await mutateSquad(this._squadId, s => ({
         ...s,
         commandLost: !s.commandLost,
         presenceActive: !s.commandLost ? false : s.presenceActive,
         activeCommand: !s.commandLost ? null : s.activeCommand
       }));
-      this.render();
-    });
-    el.querySelector("[data-cc-horde-heal]")?.addEventListener("click", async () => {
-      if (!this._specialForm.hordeActorId) return;
+    }));
+    el.querySelector("[data-cc-horde-heal]")?.addEventListener("click", () => this._runGuarded("horde-heal", async () => {
+      if (!this._specialForm.hordeActorId) return "__skipRender";
       await rollHordePsychRecovery(this._squadId, this._specialForm.hordeActorId);
-      this.render();
-    });
-    el.querySelector("[data-cc-rally-react]")?.addEventListener("click", () => rollRallyReaction(this._squadId));
-    el.querySelector("[data-cc-fan-out]")?.addEventListener("click", () => rollFanOut(this._squadId));
-    el.querySelector("[data-cc-field-exec]")?.addEventListener("click", async () => {
+    }));
+    el.querySelector("[data-cc-rally-react]")?.addEventListener("click", () => this._runGuarded("rally-react", async () => {
+      await rollRallyReaction(this._squadId);
+    }));
+    el.querySelector("[data-cc-fan-out]")?.addEventListener("click", () => this._runGuarded("fan-out", async () => {
+      await rollFanOut(this._squadId);
+    }));
+    el.querySelector("[data-cc-field-exec]")?.addEventListener("click", () => this._runGuarded("field-exec", async () => {
       await triggerFieldExecution(this._squadId, this._specialForm.execVictimId);
-      this.render();
-    });
+    }));
 
     // Вкладка «Отряд и Состав»: правка метаданных отряда
     el.querySelectorAll("[data-cc-meta]").forEach(inp => {
-      inp.addEventListener("change", async () => {
+      inp.addEventListener("change", () => this._runGuarded("meta", async () => {
         const k = inp.dataset.ccMeta;
         await mutateSquad(this._squadId, s => {
           const next = { ...s };
@@ -534,17 +535,16 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
           }
           return next;
         });
-        this.render();
-      });
+      }));
     });
 
     // Добавление подчинённого из списка
     el.querySelector("[data-cc-add-select]")?.addEventListener("change", (ev) => {
       this._addActorId = ev.currentTarget.value;
     });
-    el.querySelector("[data-cc-add-member]")?.addEventListener("click", async () => {
+    el.querySelector("[data-cc-add-member]")?.addEventListener("click", () => this._runGuarded("add-member", async () => {
       const aid = el.querySelector("[data-cc-add-select]")?.value || this._addActorId;
-      if (!aid) return;
+      if (!aid) return "__skipRender";
       await mutateSquad(this._squadId, s => {
         if ((s.members || []).some(m => m.actorId === aid)) return s;
         return {
@@ -552,13 +552,12 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
           members: [...(s.members || []), { actorId: aid, refusesAuthority: false, moraleBroken: false, singing: false }]
         };
       });
-      this.render();
-    });
+    }));
 
     // Добавление всех выделенных токенов на сцене!
-    el.querySelector("[data-cc-add-selected]")?.addEventListener("click", async () => {
+    el.querySelector("[data-cc-add-selected]")?.addEventListener("click", () => this._runGuarded("add-selected", async () => {
       const tokens = canvas?.tokens?.controlled || [];
-      if (!tokens.length) { ui.notifications?.warn("Выделите токены подчинённых на сцене."); return; }
+      if (!tokens.length) { ui.notifications?.warn("Выделите токены подчинённых на сцене."); return "__skipRender"; }
       let added = 0;
       let dupUnlinked = 0;
       await mutateSquad(this._squadId, s => {
@@ -583,30 +582,27 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
       if (dupUnlinked) {
         ui.notifications?.warn(`Пропущено ${dupUnlinked} непривязанных токенов с общим базовым актёром (в отряд добавляется базовый актёр один раз).`);
       }
-      this.render();
-    });
+    }));
 
     // Флаги и удаление подчинённых
     el.querySelectorAll("[data-cc-mflag]").forEach(cb => {
-      cb.addEventListener("change", async () => {
+      cb.addEventListener("change", () => this._runGuarded("mflag", async () => {
         const aid = cb.dataset.actorId;
         const flag = cb.dataset.ccMflag;
         await mutateSquad(this._squadId, s => ({
           ...s,
           members: (s.members || []).map(m => m.actorId === aid ? { ...m, [flag]: cb.checked } : m)
         }));
-        this.render();
-      });
+      }));
     });
     el.querySelectorAll("[data-cc-set-protege]").forEach(btn => {
-      btn.addEventListener("click", async () => {
+      btn.addEventListener("click", () => this._runGuarded("set-protege", async () => {
         const aid = btn.dataset.ccSetProtege;
         await mutateSquad(this._squadId, s => ({ ...s, protegeActorId: s.protegeActorId === aid ? "" : aid }));
-        this.render();
-      });
+      }));
     });
     el.querySelectorAll("[data-cc-rem-member]").forEach(btn => {
-      btn.addEventListener("click", async () => {
+      btn.addEventListener("click", () => this._runGuarded("rem-member", async () => {
         const aid = btn.dataset.ccRemMember;
         await mutateSquad(this._squadId, s => ({
           ...s,
@@ -614,8 +610,7 @@ export class CommandConsole extends HandlebarsApplicationMixin(ApplicationV2) {
           protegeActorId: s.protegeActorId === aid ? "" : s.protegeActorId
         }));
         if (this._specialForm.hordeActorId === aid) this._specialForm.hordeActorId = "";
-        this.render();
-      });
+      }));
     });
   }
 }

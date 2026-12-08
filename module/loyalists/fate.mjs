@@ -5,13 +5,12 @@
 // ════════════════════════════════════════════════════════════════════════
 import { loyalVirtueByKey } from "../constants/imperial-faith.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
-import { ipCard, VIRTUE_MIRROR } from "../apps/infamy-points.mjs";
+import { ipCard, VIRTUE_MIRROR, SYS, sameActorRef } from "./shared.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { packIndex } from "../helpers/pack-cache.mjs";
 import { sendGmRequest, registerGmRequestHandler } from "../helpers/socket-auth.mjs";
 
-const SYS = "warhammer-dbc";
 const DialogV2 = () => foundry.applications.api.DialogV2;
 const infBase = (a) => Number(a.system.characteristics?.inf?.base) || 0;
 const meta = (a) => { const v = loyalVirtueByKey(a.system.virtue) || loyalVirtueByKey("faith"); return { gc: v.color, gc2: v.gc2, sigil: v.sigil }; };
@@ -113,11 +112,15 @@ export async function martyrdom(actor) {
   const scene = canvas?.scene ?? game.scenes?.viewed;
   const sceneId = scene?.id || "no-scene";
   const allies = [];
+  const seenAllies = new Set();
   for (const t of scene?.tokens ?? []) {
     const a = t.actor;
-    if (!a || a.id === actor.id || a.type !== "character" || a.system.alignment !== "loyalist") continue;
+    if (!a || sameActorRef(a, actor) || a.type !== "character" || a.system.alignment !== "loyalist") continue;
     if (t.disposition !== CONST.TOKEN_DISPOSITIONS.FRIENDLY && !a.hasPlayerOwner) continue;
-    if (!allies.includes(a)) allies.push(a);
+    const key = a.uuid || a.id;
+    if (seenAllies.has(key)) continue;
+    seenAllies.add(key);
+    allies.push(a);
   }
   const eligible = allies.filter(a => a.getFlag?.(SYS, "martyrScene") !== sceneId);
   const martyrGift = actor.items.some(i => i.type === "talent" && /Martyr'?s Gift|Дар Мученика/i.test(i.name));
@@ -151,6 +154,9 @@ export async function martyrdom(actor) {
   }
   let relayed = false;
   if (gmPending.length) {
+    if (actor.isOwner && typeof actor.setFlag === "function") {
+      await actor.setFlag(SYS, "martyrdomPending", { sceneId, at: Date.now() }).catch(() => {});
+    }
     relayed = await sendGmRequest("loyalMartyrdom", {
       martyrActorUuid: actor.uuid,
       sceneId,
@@ -293,25 +299,72 @@ export async function grantOmen(actor) {
 }
 
 // ── Pure Soul / Чистая Душа (X) (гл. IV) + Порча от Провала + очистка Мученичества ──
+let _registered = false;
+
 export function registerThroneHooks() {
+  if (_registered) return;
+  _registered = true;
+
   registerGmRequestHandler("loyalMartyrdom", async (payload, requester) => {
     if (!requester || !payload || typeof payload !== "object") return;
     const martyrDoc = typeof payload.martyrActorUuid === "string" ? await fromUuid(payload.martyrActorUuid).catch(() => null) : null;
     const martyr = martyrDoc?.actor ?? martyrDoc;
-    if (!martyr || martyr.type !== "character" || martyr.system?.alignment !== "loyalist") return;
+    if (!martyr || martyr.type !== "character" || martyr.system?.alignment !== "loyalist" || !martyr.system?.fate) return;
     if (!requester.isGM && !martyr.testUserPermission?.(requester, "OWNER")) return;
     const infTotal = Number(martyr.system.characteristics?.inf?.total ?? martyr.system.characteristics?.inf?.base) || 0;
     if (infTotal < 10) return;
-    const martyrGift = martyr.items.some(i => i.type === "talent" && /Martyr'?s Gift|Дар Мученика/i.test(i.name));
-    const sceneId = typeof payload.sceneId === "string" && payload.sceneId ? payload.sceneId : (canvas?.scene?.id || "no-scene");
-    const combatId = typeof payload.combatId === "string" && payload.combatId ? payload.combatId : (game.combat?.id || "scene");
+
+    // Резолвим авторитетную сцену на стороне ГМа (не доверяем произвольному client sceneId!)
+    const rawSceneId = typeof payload.sceneId === "string" ? payload.sceneId.trim() : "";
+    const scene = rawSceneId
+      ? (game.scenes?.get?.(rawSceneId) ?? (canvas?.scene?.id === rawSceneId ? canvas.scene : null))
+      : (canvas?.scene ?? null);
+    if (!requester.isGM) {
+      if (!scene) return;
+      const sceneAllowed = !!scene.active || (requester.viewedScene && requester.viewedScene === scene.id);
+      if (!sceneAllowed) return;
+    }
+    const sceneId = scene?.id || "no-scene";
+    const sceneTokens = [...(scene?.tokens ?? [])];
+
+    // Проверяем, что мученик действительно находится на этой сцене и имеет состояние мученичества/гибели
+    if (!requester.isGM) {
+      if (!sceneTokens.some(t => sameActorRef(t?.actor, martyr))) return;
+      if (martyr.getFlag?.(SYS, "martyrdomAppliedScene") === sceneId) return;
+      const pending = martyr.getFlag?.(SYS, "martyrdomPending");
+      const hasPending = !!(pending && pending.sceneId === sceneId && (Date.now() - Number(pending.at || 0)) <= 120_000);
+      const wVal = Number(martyr.system?.wounds?.value);
+      const isDyingOrDead = (Number.isFinite(wVal) && wVal <= 0)
+        || !!martyr.statuses?.has?.("dead")
+        || !!martyr.system?.conditions?.dead;
+      if (!hasPending && !isDyingOrDead) return;
+    } else if (martyr.getFlag?.(SYS, "martyrdomAppliedScene") === sceneId) {
+      return;
+    }
+
+    const martyrGift = martyr.items?.some?.(i => i.type === "talent" && /Martyr'?s Gift|Дар Мученика/i.test(i.name));
+    const combatId = (game.combat?.started && (!scene || !game.combat.scene || game.combat.scene.id === scene.id))
+      ? game.combat.id
+      : "scene";
     const targets = Array.isArray(payload.targets) ? payload.targets.slice(0, 20) : [];
+    const seenTargets = new Set();
+    let appliedAny = false;
     for (const entry of targets) {
       if (!entry || typeof entry.actorUuid !== "string") continue;
-      const rolled = Math.max(1, Math.min(5, Math.round(Number(entry.rolled) || 0)));
+      const rawRolled = Number(entry.rolled);
+      if (!Number.isFinite(rawRolled) || rawRolled < 1) continue;
+      const rolled = Math.max(1, Math.min(5, Math.round(rawRolled)));
       const doc = await fromUuid(entry.actorUuid).catch(() => null);
       const ally = doc?.actor ?? doc;
-      if (!ally || ally.id === martyr.id || ally.type !== "character" || ally.system?.alignment !== "loyalist") continue;
+      if (!ally || sameActorRef(ally, martyr) || ally.type !== "character" || ally.system?.alignment !== "loyalist" || !ally.system?.fate) continue;
+      const allyKey = ally.uuid || ally.id;
+      if (seenTargets.has(allyKey)) continue;
+      seenTargets.add(allyKey);
+      if (!requester.isGM) {
+        const allyTok = sceneTokens.find(t => sameActorRef(t?.actor, ally));
+        if (!allyTok) continue;
+        if (allyTok.disposition !== CONST.TOKEN_DISPOSITIONS.FRIENDLY && !ally.hasPlayerOwner) continue;
+      }
       if (ally.getFlag?.(SYS, "martyrScene") === sceneId) continue;
       const cur = Number(ally.system.fate?.value) || 0;
       const max = Number(ally.system.fate?.max) || 0;
@@ -322,9 +375,17 @@ export function registerThroneHooks() {
         [`flags.${SYS}.martyrInspired`]: combatId,
         [`flags.${SYS}.martyrScene`]: sceneId
       });
+      appliedAny = true;
+    }
+    if (appliedAny && typeof martyr.update === "function") {
+      await martyr.update({
+        [`flags.${SYS}.martyrdomAppliedScene`]: sceneId,
+        [`flags.${SYS}.martyrdomPending`]: null
+      }).catch(() => {});
     }
   });
 
+  if (typeof Hooks === "undefined") return;
   Hooks.on("preUpdateActor", (actor, change, options, userId) => {
     const next = foundry.utils.getProperty(change, "system.corruption.value");
     if (next == null) return;

@@ -275,6 +275,7 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
     rv,
     rollMode,
     test,
+    critFailModApplied: true,
     helplessAuto,
     hit,
     twinBoth,

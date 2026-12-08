@@ -107,7 +107,11 @@ async function ensureSeedersLoaded() {
  * существующего; only — массив id. Возвращает число отработавших сидеров.
  */
 export async function runSeeding({ force = false, sync = false, only = null, quiet = false, report = null } = {}) {
-  if (!game?.user?.isGM || _busy) return 0;
+  if (!game?.user?.isGM) return 0;
+  if (_busy) {
+    if (report && typeof report === "object") report.skippedBusy = true;
+    return 0;
+  }
   _busy = true;
   let ran = 0;
   let errors = 0;
@@ -262,7 +266,7 @@ export async function runStartupSync() {
   if (autoOn && curVer && prevVer !== curVer) {
     try {
       // Неразрушающий аддитивный режим (sync: false): ручные правки ГМа в компендиумах не перезаписываются.
-      const seedReport = { ran: 0, changed: 0, errors: 0 };
+      const seedReport = { ran: 0, changed: 0, errors: 0, skippedBusy: false };
       await runSeeding({ force: true, sync: false, quiet: true, report: seedReport });
       const { syncWorldActors } = await import("./world-sync.mjs");
       const actorReport = await syncWorldActors({
@@ -271,10 +275,10 @@ export async function runStartupSync() {
         toVersion: curVer
       });
       const totalErrors = (Number(seedReport.errors) || 0) + (Number(actorReport?.errors) || 0);
-      if (totalErrors === 0 && !actorReport?.busy && !actorReport?.skippedNonActiveGM) {
+      if (totalErrors === 0 && !seedReport.skippedBusy && !actorReport?.busy && !actorReport?.skippedNonActiveGM) {
         await game.settings.set(NS, "worldSyncVersion", curVer);
       } else {
-        console.warn(`Warhammer DBC | Автообновление v${curVer} завершилось с ошибками (seed=${seedReport.errors}, actors=${actorReport?.errors ?? 0}); worldSyncVersion не сохранён.`);
+        console.warn(`Warhammer DBC | Автообновление v${curVer} завершилось не полностью (seed=${seedReport.errors}, seedBusy=${!!seedReport.skippedBusy}, actors=${actorReport?.errors ?? 0}); worldSyncVersion не сохранён.`);
       }
     } catch (e) {
       console.error("Warhammer DBC | Автообновление мира при смене версии:", e);

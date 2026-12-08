@@ -73,11 +73,11 @@ test("v0.5.3 Bug 2: Artisan с заглавной буквы и Arts.Q во вс
   assert.equal(QUALITY_LABELS.artisan, "Arts.Q");
 
   for (const [rel, pattern] of [
-    ["module/apps/veil.mjs", /ITEM_QUALITY/],
+    ["module/apps/veil/defile.mjs", /ITEM_QUALITY/],
     ["module/sheets/helpers/combat-gear.mjs", /artisan:\s*"Arts\.Q"/],
     ["module/apps/surgeon.mjs", /artisan:\s*"Arts\.Q"/],
     ["module/sheets/character/powers.mjs", /artisan:\s*"Arts\.Q"/],
-    ["templates/item/parts/drug.hbs", /eq system\.quality "artisan"/],
+    ["templates/item/parts/drug/drug-core.hbs", /eq system\.quality "artisan"/],
     ["module/apps/ship-forge.mjs", /artisan:\s*"Artisan"/]
   ]) {
     const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -86,7 +86,7 @@ test("v0.5.3 Bug 2: Artisan с заглавной буквы и Arts.Q во вс
 });
 
 test("v0.5.3 Bug 3: Когитаторы — без мутации frozen this.options, с cogCastState в init и кнопкой взлома", () => {
-  const cogSrc = fs.readFileSync(path.join(ROOT, "module/apps/cogitator.mjs"), "utf8");
+  const cogSrc = fs.readFileSync(path.join(ROOT, "module/apps/cogitator/console.mjs"), "utf8");
   const cogHbs = fs.readFileSync(path.join(ROOT, "templates/apps/cogitator.hbs"), "utf8");
   const bootUiSrc = fs.readFileSync(path.join(ROOT, "module/boot/ui.mjs"), "utf8");
 

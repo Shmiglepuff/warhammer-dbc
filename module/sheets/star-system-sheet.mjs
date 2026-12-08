@@ -243,6 +243,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
 
     // ── Редактирование (только владелец / ГМ) ──
     html.find(".system-feature-cb").change(ev => {
+      ev.stopPropagation();
       const key = ev.currentTarget.dataset.key;
       const set = new Set(this.actor.system.systemFeatures || []);
       ev.currentTarget.checked ? set.add(key) : set.delete(key);
@@ -450,6 +451,12 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
   }
 
   _colonyDevDialog(item) {
+    this._colonyDialogs ??= new Map();
+    const prev = this._colonyDialogs.get(item.id);
+    if (prev) {
+      this._colonyDialogs.delete(item.id);
+      prev.close();
+    }
     const imps = item.system.improvements || [];
     const rowsHtml = imps.map(im => {
       const bonus = Object.entries(RESOURCE_TYPES).filter(([k]) => Number(im.res?.[k]))
@@ -472,7 +479,8 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     const catOpts = `<option value="">— без категории —</option>` +
       Object.entries(IMP_CATEGORIES).map(([k, def]) => `<option value="${esc(k)}">${esc(def.label)}</option>`).join("");
 
-    const dlg = new Dialog({
+    let dlg;
+    dlg = new Dialog({
       title: `Развитие колонии — ${item.name}`,
       content: `<div class="ss-colony">
         <div class="ss-imp-list">${rowsHtml}</div>
@@ -494,21 +502,33 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
       </div>`,
       buttons: { close: { label: "Закрыть" } },
       default: "close",
+      close: () => {
+        if (this._colonyDialogs?.get(item.id) === dlg) this._colonyDialogs.delete(item.id);
+      },
       render: html => {
-        const reopen = async (update) => { await item.update(update); dlg.close(); this._colonyDevDialog(item); };
+        const getImps = () => foundry.utils.deepClone(item.system.improvements || []);
+        let busy = false;
+        const reopen = async (update) => {
+          if (busy) return;
+          busy = true;
+          await item.update(update);
+          if (this._colonyDialogs?.get(item.id) === dlg) this._colonyDialogs.delete(item.id);
+          dlg.close();
+          this._colonyDevDialog(item);
+        };
         html.find(".imp-del").on("click", ev => {
           const id = ev.currentTarget.closest(".ss-imp-row").dataset.id;
-          reopen({ "system.improvements": imps.filter(i => i.id !== id) });
+          reopen({ "system.improvements": getImps().filter(i => i.id !== id) });
         });
         html.find(".imp-flag").on("click", ev => {
           const id = ev.currentTarget.closest(".ss-imp-row").dataset.id;
           const flag = ev.currentTarget.dataset.flag;
-          reopen({ "system.improvements": imps.map(i => i.id === id ? { ...i, [flag]: !i[flag] } : i) });
+          reopen({ "system.improvements": getImps().map(i => i.id === id ? { ...i, [flag]: !i[flag] } : i) });
         });
         html.find(".imp-add").on("click", () => html.find(".ss-imp-form").toggle());
         html.find(".imp-gen").on("click", () => {
           const add = genImprovements({ worldClass: item.system.worldClass, key: this._colonyDevKey(item.system), sp: item.system.xenosSpecies, bodyType: item.system.bodyType, size: item.system.bodySize, count: 1 });
-          reopen({ "system.improvements": [...imps, ...add] });
+          reopen({ "system.improvements": [...getImps(), ...add] });
         });
         html.find(".imp-save").on("click", () => {
           const name = (html.find(".imp-name").val() || "").trim();
@@ -518,10 +538,11 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
           const imp = { id: foundry.utils.randomID(), name, desc: (html.find(".imp-desc").val() || "").trim(), res,
             cat: html.find(".imp-cat").val() || "",
             hidden: html.find(".imp-hidden").is(":checked"), secret: html.find(".imp-secret").is(":checked") };
-          reopen({ "system.improvements": [...imps, imp] });
+          reopen({ "system.improvements": [...getImps(), imp] });
         });
       }
     }, { width: 620, height: 600, resizable: true, classes: ["warhammer-dbc", "wh-holo"] });
+    this._colonyDialogs.set(item.id, dlg);
     dlg.render(true);
   }
 

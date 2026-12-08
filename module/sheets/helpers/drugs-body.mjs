@@ -2,10 +2,10 @@
 // Препараты, зависимости, психические расстройства, болезни, мутации/дары и медицинский когитатор (Тело).
 
 import { CHARACTERISTICS }                                from "../../constants/characteristics.mjs";
+import { CONDITIONS_DEF }                                 from "../../constants/conditions.mjs";
 import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS } from "../../constants/items.mjs";
 import { gearNameRu }                                     from "../../constants/gear-localization.mjs";
-import { buildBodyState, buildEcg, buildImplantsSvg,
-         buildBodyLayers, implantCatColor }               from "../../constants/body-map.mjs";
+import { buildBodyState, buildEcg, implantCatColor }      from "../../constants/body-map.mjs";
 import { VITALS, VITAL_MAX_STAGE }                        from "../../constants/vitals.mjs";
 import { IMPL_CAT }                                       from "./combat-gear.mjs";
 
@@ -18,6 +18,14 @@ const BLOOM_STRAIN_LABELS = {
 };
 const GOD_LABEL = { khorne: "Кхорн", slaanesh: "Слаанеш", nurgle: "Нургл", tzeentch: "Тзинч" };
 
+const _condLabel = (key) => CONDITIONS_DEF[key]?.label || key;
+
+function _cleanSummary(text, maxLen = 110) {
+  const plain = String(text || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  if (!plain) return "";
+  return plain.length > maxLen ? `${plain.slice(0, maxLen - 1).trimEnd()}…` : plain;
+}
+
 // ── Сводка специальных эффектов препарата ─────────────────────────────────────
 function _buildSpecialSummary(sys) {
   const fx    = sys.specialEffects || {};
@@ -25,16 +33,28 @@ function _buildSpecialSummary(sys) {
 
   if (fx.removesBleedingLevels > 0)
     lines.push(`🩸 Снимает ${fx.removesBleedingLevels} ур. Кровотечения`);
+  if (fx.removesHaemorrhagingLevels > 0)
+    lines.push(`💔 Снимает ${fx.removesHaemorrhagingLevels} ур. Обескровливания`);
   if (fx.removesFatigueLevels > 0)
     lines.push(`😓 Снимает ${fx.removesFatigueLevels} ур. Усталости`);
+  if (fx.grantsFatigue > 0)
+    lines.push(`😓 Добавляет ${fx.grantsFatigue} ур. Усталости`);
   if (fx.removesWounds > 0)
-    lines.push(`❤️ Снимает ${fx.removesWounds} Ран`);
+    lines.push(`❤️ Восстанавливает ${fx.removesWounds} Ран`);
+  if (fx.healFormula)
+    lines.push(`❤️ Лечение: ${fx.healFormula}`);
+  if (fx.woundDamage)
+    lines.push(`💥 Урон в Раны: ${fx.woundDamage}`);
   if (fx.healsWoundsPerRound)
     lines.push(`❤️ Лечит ${fx.healsWoundsPerRound} Ран/раунд`);
-  if (fx.removesCondition)
-    lines.push(`Снимает: ${fx.removesCondition}`);
-  if (fx.grantsCondition)
-    lines.push(`🔴 Накладывает: ${fx.grantsCondition}`);
+  if (fx.removesCondition) {
+    const lvl = Number(fx.removesConditionLevel) || 0;
+    lines.push(`✅ Снимает${lvl > 0 ? ` ${lvl} ур.` : ""}: ${_condLabel(fx.removesCondition)}`);
+  }
+  if (fx.grantsCondition) {
+    const lvl = Number(fx.grantsConditionLevel) || 1;
+    lines.push(`🔴 Накладывает${lvl > 1 ? ` ${lvl} ур.` : ""}: ${_condLabel(fx.grantsCondition)}`);
+  }
   if (fx.immuneToPoisons)
     lines.push(`🛡️ Иммунитет к ядам`);
   if (fx.bonusVsPoisons && fx.bonusVsPoisons !== 0)
@@ -62,13 +82,19 @@ function _buildAfterSpecialSummary(sys) {
 
   if (fx.removesBleedingLevels > 0)
     lines.push(`🩸 Снимает ${fx.removesBleedingLevels} ур. Кровотечения`);
+  if (fx.removesHaemorrhagingLevels > 0)
+    lines.push(`💔 Снимает ${fx.removesHaemorrhagingLevels} ур. Обескровливания`);
   if (fx.removesFatigueLevels > 0)
     lines.push(`😓 Снимает ${fx.removesFatigueLevels} ур. Усталости`);
+  if (fx.grantsFatigue > 0)
+    lines.push(`😓 Добавляет ${fx.grantsFatigue} ур. Усталости`);
   if (fx.removesWounds > 0)
-    lines.push(`❤️ Снимает ${fx.removesWounds} Ран`);
+    lines.push(`❤️ Восстанавливает ${fx.removesWounds} Ран`);
+  if (fx.woundDamage)
+    lines.push(`💥 Урон в Раны: ${fx.woundDamage}`);
   if (fx.grantsCondition) {
-    const lvl = fx.grantsConditionLevel ?? 1;
-    lines.push(`🔴 Накладывает${lvl > 1 ? ` ${lvl} ур.` : ""}: ${fx.grantsCondition}`);
+    const lvl = Number(fx.grantsConditionLevel) || 1;
+    lines.push(`🔴 Накладывает${lvl > 1 ? ` ${lvl} ур.` : ""}: ${_condLabel(fx.grantsCondition)}`);
   }
   if (fx.customEffect)
     lines.push(`📌 ${fx.customEffect}`);
@@ -98,6 +124,17 @@ function _buildDrugData(item) {
     ? (s.afterEffectStatMods || {})
     : (s.statMods || {});
 
+  const statModsDisplay = _buildStatModsDisplay(currentStatMods);
+  const specialSummary = isAfterEffect
+    ? _buildAfterSpecialSummary(s)
+    : _buildSpecialSummary(s);
+  const rawSummary = s.effect
+    || s.poisonEffect
+    || [statModsDisplay, ...specialSummary].filter(Boolean).join(" · ")
+    || s.description
+    || s.notes
+    || "";
+
   return {
     id:              item.id,
     name:            gearNameRu(item.name),
@@ -109,14 +146,16 @@ function _buildDrugData(item) {
     weight:          s.weight           ?? 0,
     totalWeight:     Math.round((s.weight || 0) * (s.quantity || 0) * 100) / 100,
     duration:        s.duration         || "",
-    // Основной эффект
+    // Основной эффект и краткое описание для вкладки Снаряжение
     effect:          s.effect           || "",
+    description:     s.description      || "",
+    notes:           s.notes            || "",
+    summary:         _cleanSummary(rawSummary),
+    summaryFull:     String(rawSummary || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(),
     statMods:        s.statMods         || {},
-    statModsDisplay: _buildStatModsDisplay(currentStatMods),
+    statModsDisplay,
     specialEffects:  s.specialEffects   || {},
-    specialSummary:  isAfterEffect
-      ? _buildAfterSpecialSummary(s)
-      : _buildSpecialSummary(s),
+    specialSummary,
     // Пост-эффект
     hasAfterEffect:      s.hasAfterEffect           || false,
     afterEffect:         s.afterEffect              || "",
@@ -223,9 +262,11 @@ export function applyBodyEffectsContext(context, actor, system, allItems) {
   });
 
   // ── ТЕЛО (медицинский когитатор) ───────────────────────────────────────────
-  // На фигуре показываем ТОЛЬКО хирургически установленные импланты (флаг),
+  // На фигуре показываем ТОЛЬКО хирургически установленные импланты и кибернетику (флаг),
   // а не всё, что лежит в снаряжении. Установка — через окно хирургикона.
-  const implItems = allItems.filter(i => i.type === "implant" && i.getFlag?.("warhammer-dbc", "installed"));
+  const implItems = allItems.filter(i =>
+    (i.type === "implant" || i.type === "cybernetic") && i.getFlag?.("warhammer-dbc", "installed")
+  );
   const rawImplants = implItems.map(i => {
     const side = i.getFlag?.("warhammer-dbc", "bodySide");
     return {
@@ -238,12 +279,8 @@ export function applyBodyEffectsContext(context, actor, system, allItems) {
   const bodyState = buildBodyState(rawImplants);
   const legend    = bodyState.cats.map(c => ({ label: IMPL_CAT[c] ?? c, color: implantCatColor(c) }));
   const deceased  = !!actor.getFlag?.("warhammer-dbc", "deceased");
-  const impl      = buildImplantsSvg(bodyState, system.bodyType || "male");
 
   context.body = {
-    layers:         buildBodyLayers(bodyState, system.bodyType || "male"),
-    implantsBack:   impl.back,
-    implantsFront:  impl.front,
     skinColor:      bodyState.overlays.skin ? implantCatColor(bodyState.overlays.skin) : "",
     mechMark:       rawImplants.some(i => /cyber-?mantle|кибер-?мантия/i.test(i.name)),
     ecg:            buildEcg(system, deceased),

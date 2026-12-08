@@ -14,6 +14,7 @@ import { psyRatingTalentCost } from "../../../helpers/toad-rules.mjs";
 import { affilEntry } from "../../../loyalists/throne.mjs";
 import { Dialog, cultFxOf, talentGroupOf } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
+import { applyChatMode, chatMode } from "../../../helpers/utils.mjs";
 import { openContextMenu, closeContextMenu } from "../../v2/dom-compat.mjs";
 
 function loyalAffilFriendly(actor, name) {
@@ -33,16 +34,17 @@ function notifyCrystalMindInsanity(actor, gain, label) {
   const msg = `Кристальный Разум: +${gain} Безумия за враждебное продвижение (${label})`;
   globalThis.ui?.notifications?.info?.(msg);
   if (globalThis.ChatMessage?.create) {
-    ChatMessage.create({
+    ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="wh-path-card forbidden"><b>Кристальный Разум</b><div>Кристальный Разум: <b>+${gain} Безумия</b> за враждебное продвижение (${esc(label)}).</div></div>`
-    });
+    }, chatMode()));
   }
 }
 
 export function bindAdvance(html) {
   // ── Редактирование характеристик ──────────────────────────────────────
   html.find(".char-input").change(ev => {
+    ev.stopPropagation();
     const el = ev.currentTarget;
     this.actor.update({
       [`system.characteristics.${el.dataset.char}.${el.dataset.field}`]: parseInt(el.value) || 0
@@ -62,6 +64,7 @@ export function bindAdvance(html) {
     return sum;
   };
   html.find(".char-improvement-select").change(ev => {
+    ev.stopPropagation();
     const el = ev.currentTarget;
     const charKey = el.dataset.char;
     const prevImp = this.actor.system.characteristics?.[charKey]?.improvement || "none";
@@ -87,6 +90,7 @@ export function bindAdvance(html) {
     this.actor.update(upd);
   });
   html.find(".char-cost-input").change(ev => {
+    ev.stopPropagation();
     const el      = ev.currentTarget;
     const charKey = el.dataset.char;
     const cost    = parseInt(el.value) || 0;
@@ -234,8 +238,8 @@ export function bindAdvance(html) {
     const st = pathSkillStatus(this.actor.system, id);
     if (!st.forbidden) return null;
     let gain = 0; for (let r = o + 1; r <= n; r++) gain += forbiddenCor(RANK_KEYS[r]);
-    ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      content: `<div class="wh-path-card forbidden"><b>Запретный навык: ${esc(label)}</b><div>Путь «${esc(st.sources.join(", "))}» запрещает этот навык — <b>+${gain} Порчи</b> (снимается медитацией вдвое дороже).</div></div>` });
+    ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+      content: `<div class="wh-path-card forbidden"><b>Запретный навык: ${esc(label)}</b><div>Путь «${esc(st.sources.join(", "))}» запрещает этот навык — <b>+${gain} Порчи</b> (снимается медитацией вдвое дороже).</div></div>` }, chatMode()));
     return gain;
   };
 
@@ -265,6 +269,7 @@ export function bindAdvance(html) {
   html.find(".pain-soulburn-btn").click(() => this._painSoulBurn());
 
   html.find(".skill-rank-select").change(ev => {
+    ev.stopPropagation();
     const el = ev.currentTarget;
     const key = el.dataset.skill;
     const oldRank = this.actor.system.skills?.[key]?.rank || "untrained";
@@ -290,6 +295,7 @@ export function bindAdvance(html) {
     });
   });
   html.find(".skill-cost-input").change(ev => {
+    ev.stopPropagation();
     const el = ev.currentTarget;
     this.actor.update({ [`system.skills.${el.dataset.skill}.cost`]: parseInt(el.value) || 0 });
   });
@@ -300,6 +306,7 @@ export function bindAdvance(html) {
     this._addGroupSkill(ev.currentTarget.dataset.group);
   });
   html.find(".group-skill-rank-select").change(ev => {
+    ev.stopPropagation();
     const el      = ev.currentTarget;
     const entries = foundry.utils.deepClone(this.actor.system.groupSkills?.[el.dataset.group] ?? []);
     const idx     = parseInt(el.dataset.index);
@@ -328,6 +335,7 @@ export function bindAdvance(html) {
     });
   });
   html.find(".group-skill-cost-input").change(ev => {
+    ev.stopPropagation();
     const el      = ev.currentTarget;
     const entries = foundry.utils.deepClone(this.actor.system.groupSkills?.[el.dataset.group] ?? []);
     const idx     = parseInt(el.dataset.index);
@@ -335,6 +343,7 @@ export function bindAdvance(html) {
     this.actor.update({ [`system.groupSkills.${el.dataset.group}`]: entries });
   });
   html.find(".group-skill-char-select").change(ev => {
+    ev.stopPropagation();
     const el      = ev.currentTarget;
     const entries = foundry.utils.deepClone(this.actor.system.groupSkills?.[el.dataset.group] ?? []);
     const idx     = parseInt(el.dataset.index);
@@ -390,18 +399,6 @@ export function bindAdvance(html) {
   // ── Снаряжение ────────────────────────────────────────────────────────
   html.find(".add-item-btn").click(() => { this._showAddItemDialog(); });
   html.find(".rig-open-btn").click(() => { import("../../../apps/rig-manager.mjs").then(m => m.openRigManager(this.actor)); });
-
-  // Кнопка «Хирургеон» на вкладке СНАРЯЖЕНИЕ (в заголовке категории и пустом состоянии).
-  // Останавливаем всплытие (не сворачивает .gear-cat-head) и дубли с bindConditions при полном рендере.
-  html.find(".bc-surgeon-btn").each((_, btn) => {
-    if (!btn.closest?.(".gear-cog")) return;
-    btn.addEventListener("click", ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      ev.stopImmediatePropagation?.();
-      import("../../../apps/surgeon.mjs").then(m => m.openSurgeon(this.actor));
-    });
-  });
 
   // Быстрый переключатель «Установлен ↔ На складе» в таблице ИМПЛАНТЫ.
   html.find(".implant-toggle-install-btn").on("click", async ev => {
@@ -540,6 +537,7 @@ export function bindAdvance(html) {
     await recalcAptCosts();
   });
   html.find(".apt-char-select").on("change", async ev => {
+    ev.stopPropagation();
     const changed = ev.currentTarget;
     const raw = [];
     html.find(".apt-char-select").each((_, el) => raw.push(aptitudeKey(el.value) || el.value));
@@ -578,6 +576,7 @@ export function bindAdvance(html) {
     await this.actor.update({ "system.aspirations": arr });
   });
   html.find(".aspir-select").on("change", async ev => {
+    ev.stopPropagation();
     const i = parseInt(ev.currentTarget.dataset.index);
     const arr = getAspir(); if (!arr[i]) return;
     arr[i] = (ev.currentTarget.value === "__custom__")
@@ -586,6 +585,7 @@ export function bindAdvance(html) {
     await this.actor.update({ "system.aspirations": arr });
   });
   html.find(".aspir-custom-name, .aspir-custom-mods").on("change", async ev => {
+    ev.stopPropagation();
     const i = parseInt(ev.currentTarget.dataset.index);
     const arr = getAspir(); if (!arr[i]) return;
     arr[i].custom = true;
@@ -626,7 +626,8 @@ export function bindAdvance(html) {
     });
     if (ok) await item.delete();
   });
-  html.find(".advtal-input").on("change", async () => {
+  html.find(".advtal-input").on("change", async ev => {
+    ev.stopPropagation();
     const arr = [];
     html.find(".advtal-input").each((_, el) => {
       const i = parseInt(el.dataset.index);

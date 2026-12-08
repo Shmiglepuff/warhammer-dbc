@@ -18,6 +18,7 @@ import {
 import { openVeilMystic } from "./veil.mjs";
 import { openEnvironment } from "./environment.mjs";
 import { esc } from "../helpers/html.mjs";
+import { sendGmRequest } from "../helpers/socket-auth.mjs";
 import { NEXUS_CARD_TEMPLATE, ensureTemplates } from "../helpers/template-loader.mjs";
 import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
 const { DialogV2 } = foundry.applications.api;
@@ -80,9 +81,15 @@ export async function execSceneTeleport(data, requester) {
     const grid = to.grid?.size || 100;
     const cx = Number(to.width)  || (grid * 20);
     const cy = Number(to.height) || (grid * 20);
-    const base = (nx.entry && Number.isFinite(nx.entry.x))
+    const minX = Number.isFinite(to.dimensions?.sceneX) ? to.dimensions.sceneX : 0;
+    const minY = Number.isFinite(to.dimensions?.sceneY) ? to.dimensions.sceneY : 0;
+    const rectW = Number(to.dimensions?.sceneWidth) || cx;
+    const rectH = Number(to.dimensions?.sceneHeight) || cy;
+    const maxBoundX = Number(to.dimensions?.width) || (minX + rectW);
+    const maxBoundY = Number(to.dimensions?.height) || (minY + rectH);
+    const base = (nx.entry && Number.isFinite(nx.entry.x) && Number.isFinite(nx.entry.y))
       ? { x: nx.entry.x, y: nx.entry.y }
-      : { x: Math.round(cx / 2), y: Math.round(cy / 2) };
+      : { x: Math.round(minX + rectW / 2), y: Math.round(minY + rectH / 2) };
 
     console.log("Warhammer DBC | Нексус: приём телепорта", { from: from.name, to: to.name, tokenIds: uniqueIds, by: requester.name });
 
@@ -110,8 +117,12 @@ export async function execSceneTeleport(data, requester) {
       lockedKeys.push(lockKey);
       const obj = tok.toObject();
       delete obj._id;
-      obj.x = base.x + (i % 4) * grid;
-      obj.y = base.y + Math.floor(i / 4) * grid;
+      const tokW = Math.max(1, Number(obj.width) || 1) * grid;
+      const tokH = Math.max(1, Number(obj.height) || 1) * grid;
+      const maxX = Math.max(0, maxBoundX - tokW);
+      const maxY = Math.max(0, maxBoundY - tokH);
+      obj.x = Math.max(0, Math.min(maxX, Math.round(base.x + (i % 4) * grid)));
+      obj.y = Math.max(0, Math.min(maxY, Math.round(base.y + Math.floor(i / 4) * grid)));
       news.push(obj); dels.push(tid); i++;
     }
     if (!news.length) {
@@ -317,13 +328,18 @@ export class SceneNexus extends WhAppBase {
       return;
     }
     if (!game.users.activeGM) { ui.notifications?.error("Нет активного Мастера — перемещение невозможно."); return; }
-    // Надёжный канал: пишем запрос во флаг СВОЕГО User-документа. Активный ГМ
-    // выполнит перенос по хуку updateUser (сервер Foundry аутентифицирует владельца флага).
-    await game.user.setFlag(NEXUS_SCOPE, "nexusReq", {
-      ...reqData,
-      ts: Date.now()
-    });
-    ui.notifications?.info(`Перемещение на «${to.name}»…`);
+    // Надёжный канал: единый GM-релей через аутентифицированный User-флаг.
+    try {
+      const sent = await sendGmRequest("nexusTeleport", reqData);
+      if (!sent) {
+        ui.notifications?.error("Нет активного Мастера — перемещение невозможно.");
+        return;
+      }
+      ui.notifications?.info(`Перемещение на «${to.name}»…`);
+    } catch (err) {
+      console.error("Warhammer DBC | Нексус запрос телепорта:", err);
+      ui.notifications?.error(`Нексус: не удалось отправить запрос — ${err?.message || err}`);
+    }
   }
 
   // ── Подсказка ГМу: токены на сцене (иконка + имя), когитаторная сетка ──────
@@ -448,7 +464,7 @@ export class SceneNexus extends WhAppBase {
       card.addEventListener("mouseenter", () => {
         try {
           const c = this._tokenTipContent(sc);
-          game.tooltip.activate(card, { content: c, html: c, cssClass: "wh-nx-tip-tt" });
+          game.tooltip.activate(card, { content: c, cssClass: "wh-nx-tip-tt" });
         } catch (e) {}
       });
       card.addEventListener("mouseleave", () => { try { game.tooltip.deactivate(); } catch (e) {} });

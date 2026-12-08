@@ -45,20 +45,7 @@ export function bindGeneral(html) {
     await this.actor.update({ "system.fate.value": Math.max(0, next) });
   });
 
-  // Раскрытие описания таланта/черты/мутации в выпадающей строке под основной.
-  html.find(".ability-detail-toggle").on("click", ev => {
-    ev.preventDefault(); ev.stopPropagation();
-    const id  = ev.currentTarget.dataset.itemId;
-    const row = html.find(`.ability-detail-row[data-item-id="${id}"]`);
-    const shown = row.toggle().is(":visible");
-    ev.currentTarget.textContent = shown ? "▾" : "▸";
-    ev.currentTarget.closest("tr")?.classList.toggle("ability-row-open", shown);
-  });
-
   // ── Геносемя (Астартес) ─────────────────────────────────────────────────
-  html.find(".gene-origin-input").change(ev => {
-    this.actor.update({ "system.geneSeed.origin": ev.currentTarget.value });
-  });
   html.find(".gene-apply-btn").click(async ev => {
     ev.preventDefault();
     await this._applyAstartesRace();
@@ -94,7 +81,10 @@ export function bindGeneral(html) {
   html.find(".loy-claim-inc").click(ev => { ev.preventDefault(); throne().then(m => m.shiftClaim(this.actor, 1)); });
   html.find(".loy-claim-dec").click(ev => { ev.preventDefault(); throne().then(m => m.shiftClaim(this.actor, -1)); });
   html.find("[data-claim-set]").click(ev => { const n = Number(ev.currentTarget.dataset.claimSet); this.actor.update({ "system.godClaim": n === Number(this.actor.system.godClaim) ? n - 1 : n }); });
-  html.find(".loy-affil").change(ev => throne().then(m => m.setAffiliation(this.actor, ev.currentTarget.dataset.kind, ev.currentTarget.value)));
+  html.find(".loy-affil").change(ev => {
+    ev.stopPropagation();
+    throne().then(m => m.setAffiliation(this.actor, ev.currentTarget.dataset.kind, ev.currentTarget.value));
+  });
   html.find(".loy-trial").click(ev => { ev.preventDefault(); throne().then(m => m.rollTrial(this.actor)); });
   html.find(".loy-redeem").click(ev => { ev.preventDefault(); import("../../../loyalists/corruption.mjs").then(m => m.openRedemption(this.actor)); });
   html.find(".legion-apply-btn").click(async ev => {
@@ -103,6 +93,7 @@ export function bindGeneral(html) {
   });
   // Цена психосилы (синхронно: вкладки «Развитие» и «ПСИ» → авто-сумма в Опыт).
   html.find(".psy-cost-input, .tech-cost-input").on("change", ev => {
+    ev.stopPropagation();
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
     if (item) item.update({ "system.cost": parseInt(ev.currentTarget.value) || 0 });
   });
@@ -195,17 +186,6 @@ export function bindGeneral(html) {
     ev.preventDefault();
     await this._applyHarlequin();
   });
-  // Сворачивание гайда имплантов (состояние держится между перерисовками)
-  if (this._geneSeedOpen) {
-    html.find(".gene-organs").removeClass("collapsed");
-    html.find(".gene-toggle-btn").text("▾ Импланты");
-  }
-  html.find(".gene-toggle-btn").click(ev => {
-    ev.preventDefault();
-    this._geneSeedOpen = !this._geneSeedOpen;
-    html.find(".gene-organs").toggleClass("collapsed", !this._geneSeedOpen);
-    ev.currentTarget.textContent = (this._geneSeedOpen ? "▾" : "▸") + " Импланты";
-  });
 
   // Длительность теперь бросается автоматически при применении препарата
   // (см. _applyDrug). Отдельная кнопка-бросок убрана.
@@ -260,18 +240,9 @@ export function bindGeneral(html) {
     this._rollCharacteristic("Воля (Порча)", "WP", wp, "wp");
   });
 
-  // ── Инициатива ────────────────────────────────────────────────────────
-  html.find(".initiative-roll-btn").click(async () => {
-    // initiativeMod уже учтён формулой через @initiativeMod (см. CONFIG.Combat.initiative)
-    if (!this.actor.inCombat) {
-      ui.notifications.warn(`${this.actor.name} не участвует в бою — добавьте токен в трекер инициативы.`);
-      return;
-    }
-    await this.actor.rollInitiative({ createCombatants: false, rerollInitiative: true });
-  });
-
   // ── Смена расы ────────────────────────────────────────────────────────
   html.find(".race-select").change(ev => {
+    ev.stopPropagation();
     this.actor.update({ "system.race": ev.currentTarget.value, "system.subrace": "" });
   });
 
@@ -285,6 +256,7 @@ export function bindGeneral(html) {
       return;
     }
     const meta  = CHARACTERISTICS[key];
+    if (!meta) return;
     const total = this.actor.system.characteristics[key]?.total ?? 0;
     this._rollCharacteristic(_charLabel(key, this.actor.system.alignment), meta.abbr, total, key, false, { fast });
   });

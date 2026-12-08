@@ -8,20 +8,106 @@
 //   • значения по умолчанию подставляются в недостающие поля;
 //   • некорректное значение не делает документ «битым», а приводится к типу
 //     (числа из строк, «» → значение по умолчанию, массивы из форм и т.п.);
-//   • неизвестные ключи в исходных данных не удаляются (prune: false), чтобы
-//     ничего не потерять из старых миров.
+//   • неизвестные ключи в исходных данных сохраняются в _cleanType/cleanData
+//     (Foundry v13 и v14), чтобы ничего не потерять из старых миров.
 //  Новые поля добавляйте в defaults.mjs — схема подхватит их сама.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { SYSTEM_DEFAULTS } from "./defaults.mjs";
 
-const fields = foundry.data.fields;
+const _clone = (v) => (typeof globalThis.foundry?.utils?.deepClone === "function"
+  ? globalThis.foundry.utils.deepClone(v)
+  : structuredClone(v));
+
+const _isPlainObject = (v) => (typeof globalThis.foundry?.utils?.getType === "function"
+  ? globalThis.foundry.utils.getType(v) === "Object"
+  : (v !== null && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype));
+
+const _UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function _preserveUnknownKeys(raw, cleaned, knownFields) {
+  if (!raw || !cleaned || typeof cleaned !== "object") return cleaned;
+  const known = knownFields || {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (k.startsWith("-=") || _UNSAFE_KEYS.has(k)) continue;
+    if (!(k in known) && !(k in cleaned) && v !== undefined) {
+      cleaned[k] = v;
+    }
+  }
+  return cleaned;
+}
+
+// ── Лёгкие заглушки базовых классов для импорта в Node-тестах без Foundry ────
+
+class _FallbackDataField {
+  constructor(options = {}) {
+    this.options = options;
+    this.initial = options.initial;
+  }
+  getInitialValue(data) {
+    return typeof this.initial === "function" ? this.initial(data) : this.initial;
+  }
+  _cast(value) { return value; }
+  _cleanType(value, _options) { return value; }
+  clean(value, options = {}) {
+    if (value === undefined) return this.getInitialValue();
+    return this._cleanType(this._cast(value), options);
+  }
+}
+
+class _FallbackArrayField extends _FallbackDataField {
+  constructor(element, options = {}) {
+    super(options);
+    this.element = element;
+  }
+}
+
+class _FallbackSchemaField extends _FallbackDataField {
+  constructor(fieldsObj = {}, options = {}) {
+    super(options);
+    this.fields = fieldsObj;
+  }
+  _cleanType(data, options = {}) {
+    const out = {};
+    for (const [k, field] of Object.entries(this.fields)) {
+      if (options?.partial && !(k in data)) continue;
+      out[k] = field.clean(data[k], options);
+    }
+    return out;
+  }
+}
+
+class _FallbackTypeDataModel {
+  static get schema() {
+    if (!Object.prototype.hasOwnProperty.call(this, "_schema")) {
+      this._schema = new fields.SchemaField(this.defineSchema());
+    }
+    return this._schema;
+  }
+  static defineSchema() { return {}; }
+  static migrateData(source) { return source; }
+  static cleanData(source = {}, options = {}) {
+    return this.schema.clean(source, options);
+  }
+}
+
+const fields = globalThis.foundry?.data?.fields ?? {
+  NumberField:  class extends _FallbackDataField {},
+  StringField:  class extends _FallbackDataField {},
+  BooleanField: class extends _FallbackDataField {},
+  ArrayField:   _FallbackArrayField,
+  ObjectField:  class extends _FallbackDataField {},
+  SchemaField:  _FallbackSchemaField,
+  AnyField:     class extends _FallbackDataField {}
+};
+
+const BaseTypeDataModel = globalThis.foundry?.abstract?.TypeDataModel ?? _FallbackTypeDataModel;
 
 // ── «Мягкие» поля: приводят тип вместо ошибки валидации ──────────────────────
 
 /**
- * Число: строки приводятся («20м» → 20, «1,5» → 1.5), пустое/неразбираемое →
- * значение по умолчанию.
+ * Число: строки приводятся («20м» → 20, «1,5» → 1.5), пустое/пробельное/булево/
+ * неразбираемое → значение по умолчанию (`getInitialValue()`).
  */
 class LooseNumberField extends fields.NumberField {
   constructor(initial = 0) {
@@ -29,13 +115,20 @@ class LooseNumberField extends fields.NumberField {
   }
   _cast(value) {
     if (Array.isArray(value)) value = value.at(-1);
-    if (value === null || value === undefined || value === "") return this.initial;
+    if (value === null || value === undefined || typeof value === "boolean") {
+      return this.getInitialValue();
+    }
+    if (typeof value === "string") {
+      if (!value.trim()) return this.getInitialValue();
+    } else if (typeof value === "object") {
+      return this.getInitialValue();
+    }
     let n = Number(value);
     if (!Number.isFinite(n) && typeof value === "string") {
-      const m = value.replace("−", "-").match(/^\s*([+-]?\d+(?:[.,]\d+)?)/);
+      const m = value.replace(/\u2212/g, "-").match(/^\s*([+-]?\d+(?:[.,]\d+)?)/);
       if (m) n = Number(m[1].replace(",", "."));
     }
-    return Number.isFinite(n) ? n : this.initial;
+    return Number.isFinite(n) ? n : this.getInitialValue();
   }
 }
 
@@ -45,24 +138,27 @@ class LooseStringField extends fields.StringField {
     super({ required: true, nullable: false, blank: true, trim: false, initial });
   }
   _cast(value) {
-    if (value === null || value === undefined) return this.initial;
+    if (value === null || value === undefined) return this.getInitialValue();
     if (Array.isArray(value)) value = value.at(-1) ?? "";
     if (typeof value === "object") {
-      try { return JSON.stringify(value); } catch { return this.initial; }
+      try { return JSON.stringify(value); } catch { return this.getInitialValue(); }
     }
     return String(value);
   }
 }
 
-/** Логическое: «true»/«false», числа; массив (два одноимённых чекбокса) → любой true. */
+/** Логическое: «true»/«false»/«yes»/«no»/«on»/«off»/«1»/«0» без учёта регистра; массив → любой true. */
 class LooseBooleanField extends fields.BooleanField {
   constructor(initial = false) {
     super({ required: true, nullable: false, initial });
   }
   _cast(value) {
     if (Array.isArray(value)) return value.some(v => this._cast(v));
-    if (value === "false" || value === "0" || value === "") return false;
-    if (value === "true" || value === "on") return true;
+    if (typeof value === "string") {
+      const norm = value.trim().toLowerCase();
+      if (norm === "" || norm === "false" || norm === "0" || norm === "off" || norm === "no") return false;
+      if (norm === "true" || norm === "1" || norm === "on" || norm === "yes") return true;
+    }
     return Boolean(value);
   }
 }
@@ -70,12 +166,12 @@ class LooseBooleanField extends fields.BooleanField {
 /** Массив произвольных элементов; объект {0:…,1:…} из формы → массив. */
 class LooseArrayField extends fields.ArrayField {
   constructor(initial = []) {
-    super(new fields.AnyField({ required: false, nullable: true }), { required: true, nullable: false, initial: () => foundry.utils.deepClone(initial) });
+    super(new fields.AnyField({ required: false, nullable: true }), { required: true, nullable: false, initial: () => _clone(initial) });
   }
   _cast(value) {
     if (Array.isArray(value)) return value;
     if (value === null || value === undefined || value === "") return this.getInitialValue();
-    if (foundry.utils.getType(value) === "Object") return Object.values(value);
+    if (_isPlainObject(value)) return Object.values(value);
     return [value];
   }
 }
@@ -83,17 +179,22 @@ class LooseArrayField extends fields.ArrayField {
 /** Свободный словарь (в шаблоне был `{}`): любые ключи. */
 class LooseObjectField extends fields.ObjectField {
   constructor(initial = {}) {
-    super({ required: true, nullable: false, initial: () => foundry.utils.deepClone(initial) });
+    super({ required: true, nullable: false, initial: () => _clone(initial) });
   }
   _cast(value) {
     return (value && typeof value === "object" && !Array.isArray(value)) ? value : this.getInitialValue();
   }
 }
 
-/** Вложенный объект: не-объект → пустой объект (поля заполнятся значениями по умолчанию). */
+/** Вложенный объект: не-объект → пустой объект; неизвестные ключи сохраняются после очистки (v13 и v14). */
 class LooseSchemaField extends fields.SchemaField {
   _cast(value) {
     return (value && typeof value === "object" && !Array.isArray(value)) ? value : {};
+  }
+  _cleanType(data, options) {
+    const raw = (data && typeof data === "object" && !Array.isArray(data)) ? { ...data } : null;
+    const cleaned = super._cleanType(data, options);
+    return _preserveUnknownKeys(raw, cleaned, this.fields);
   }
 }
 
@@ -123,7 +224,7 @@ function schemaFor(defaults) {
 
 // ── Базовая модель ────────────────────────────────────────────────────────────
 
-class WarhammerSystemModel extends foundry.abstract.TypeDataModel {
+class WarhammerSystemModel extends BaseTypeDataModel {
   /** Ключ в SYSTEM_DEFAULTS: [documentName, type]. Задаётся у подклассов. */
   static defaultsKey = null;
 
@@ -132,10 +233,11 @@ class WarhammerSystemModel extends foundry.abstract.TypeDataModel {
     return schemaFor(SYSTEM_DEFAULTS[doc][type]);
   }
 
-  /** Не выбрасываем неизвестные ключи из старых данных (как template.json). */
-  static _preCleanData(data, options, _state) {
-    super._preCleanData(data, options, _state);
-    options.prune = false;
+  /** Не выбрасываем неизвестные ключи корневого уровня из старых данных (v13 и v14). */
+  static cleanData(source = {}, options = {}) {
+    const raw = (source && typeof source === "object" && !Array.isArray(source)) ? { ...source } : null;
+    const cleaned = super.cleanData(source, options);
+    return _preserveUnknownKeys(raw, cleaned, this.schema?.fields);
   }
 }
 
@@ -218,9 +320,22 @@ export const ITEM_MODELS = Object.fromEntries(
 
 /** Регистрирует модели в CONFIG (вызывается в хуке init). */
 export function registerDataModels() {
+  if (!globalThis.CONFIG?.Actor?.dataModels || !globalThis.CONFIG?.Item?.dataModels) return;
   Object.assign(CONFIG.Actor.dataModels, ACTOR_MODELS);
   Object.assign(CONFIG.Item.dataModels,  ITEM_MODELS);
 }
 
 // Для тестов вне Foundry.
-export const _internals = { schemaFor, migrateCharacterLike, migrateDrug };
+export const _internals = {
+  schemaFor,
+  fieldFor,
+  LooseNumberField,
+  LooseStringField,
+  LooseBooleanField,
+  LooseArrayField,
+  LooseObjectField,
+  LooseSchemaField,
+  WarhammerSystemModel,
+  migrateCharacterLike,
+  migrateDrug
+};

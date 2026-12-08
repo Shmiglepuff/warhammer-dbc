@@ -213,7 +213,7 @@ export function applyQualityReminders(item, context) {
  */
 export function wrapIxFields(root) {
   const LABEL = "label.wr-label, span.wr-label, .drug-fx-lbl, .shield-param-label, .drug-effect-label";
-  root.querySelectorAll(".weapon-row, .drug-fx-row, .shield-param-row, .drug-effect-row, .comp-row").forEach(row => {
+  root.querySelectorAll(".weapon-row, .drug-fx-row, .shield-param-row, .drug-effect-row").forEach(row => {
     if (row.dataset.ixDone) return;
     row.dataset.ixDone = "1";
     const kids = [...row.childNodes].filter(n => !(n.nodeType === 3 && !n.textContent.trim()));

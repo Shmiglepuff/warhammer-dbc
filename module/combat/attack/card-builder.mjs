@@ -58,9 +58,12 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   } = hitResult;
 
   const {
-    forceBonus, pen, dtLabel, addSb, sbEff, taintedAdd, bftbgBonus,
+    forceBonus, pen, meltaDoubled = false, basePenetration = pen,
+    dtLabel, addSb, sbEff, taintedAdd, bftbgBonus,
     damageRolls, allRolls, sprayJammed, talentBonusRolls
   } = dmgResult;
+
+  const attackerTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";
 
   // Эффекты, открывающиеся по Порче владельца (стр. 220, Чёрная Булава):
   // печатаем только те, что уже доступны при текущей Cor, — остальные молчат.
@@ -87,9 +90,10 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
     const deflLine = d.deflagrateNote ? `
       <div class="roll-wprop-note">Выгорание (${wp.deflagrateRating}): все в ${wp.deflagrateRating} м от цели, КРОМЕ неё, получают
         <b>${d.deflagrateNote}</b> X(Fr), Pen 0 (как от Взрыва). Если у цели в этой части тела AP &lt; 2 — она сама получает ${wp.deflagrateRating} непоглощаемого E.
-        <button class="wh-apply-dmg-btn" type="button" data-damage="${d.deflagrateNote}" data-penetration="0"
-          data-damage-type="blast" data-hit-location="Торс" data-weapon-name="${esc(item.name)} (Выгорание)"
-          data-attacker="${esc(actor.name)}">Выгорание ${d.deflagrateNote} → окружающим</button>
+        <button class="wh-apply-dmg-btn wh-deflagrate-btn" type="button" data-damage="${d.deflagrateNote}" data-penetration="0"
+          data-damage-type="blast" data-subtype="Fr" data-blast="1" data-deflagrate="1" data-hit-location="Торс"
+          data-weapon-name="${esc(item.name)} (Выгорание)"
+          data-attacker="${esc(actor.name)}" data-attacker-token="${esc(attackerTokenUuid)}">Выгорание ${d.deflagrateNote} → окружающим</button>
       </div>` : "";
     const msStr = d.msPenalty
       ? `<span class="roll-hit-pen">−${d.msPenalty} мульти-удар</span>` : "";
@@ -178,6 +182,12 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   // Стрелковые атаки и Гибкое оружие нельзя парировать (стр. 33, 167).
   const cannotParry = !isMelee || wp.flexible || targetParryMod <= -900;
   const atkSizeVal  = Number(actor.system?.sizeTotal ?? actor.system?.size) || 0;
+  const isUnarmedAttack = Boolean(
+    opts.unarmedAttack
+    || sys.unarmed
+    || sys.weaponClass === "unarmed"
+    || sys.weaponType === "unarmed"
+  );
 
   const defenseButtons = hit ? `
     <div class="roll-defense-section">
@@ -196,7 +206,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
                Парирование (невозможно${!isMelee ? " — выстрел" : wp.flexible ? " — Гибкое" : ""})
              </button>`
           : `<button class="wh-parry-btn" type="button" data-extra-mod="${targetParryMod}" data-hits="${evadeHits}" data-cost="${evadeCost}"
-               data-attacker-size="${atkSizeVal}" data-power-field="${wp.powerField ? 1 : 0}">
+               data-attacker-size="${atkSizeVal}" data-power-field="${wp.powerField ? 1 : 0}" data-unarmed-attack="${isUnarmedAttack ? 1 : 0}">
                Парирование${targetParryMod !== 0 ? ` (${targetParryMod >= 0 ? "+" : ""}${targetParryMod})` : ""}
              </button>`
         }
@@ -212,7 +222,6 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
   // Цели атаки запоминаются в карточке: Применить/Уклонение работают и без
   // повторного выбора токена. Токен атакующего — для стороны брони техники.
   const targetDocs        = [...(game.user?.targets ?? [])].map(t => t.document).filter(Boolean);
-  const attackerTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";
   const targetLine        = targetDocs.length
     ? `<div class="roll-target-line"><i class="fa-solid fa-crosshairs"></i> Цель: ${targetDocs.map(t => `<b>${esc(t.name)}</b>`).join(", ")}</div>` : "";
   const warzoneNote = warzoneHitLocShiftNote(actor, {
@@ -281,6 +290,9 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-lance="${wp.lance ? 1 : 0}"
       data-power-field="${wp.powerField ? 1 : 0}"
       data-melta="${wp.meltaShort ? 1 : 0}"
+      data-melta-doubled="${meltaDoubled ? 1 : 0}"
+      data-base-penetration="${basePenetration}"
+      data-called-shot="${aimTarget?.value ? 1 : 0}"
       data-sanctified="${wp.sanctified ? 1 : 0}"
       data-force="${forceBonus > 0 ? 1 : 0}"
       data-extreme="${d.hasExtreme ? 1 : 0}"
@@ -299,7 +311,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-stun-only="${techOpts.stunOnly ? 1 : 0}"
       data-change-rating="${wp.changeRating || 0}"
       data-bane-rating="${wp.baneRating || 0}"
-      data-distortion="${wp.distortionRating > 0 ? 1 : 0}"
+      data-distortion="${wp.distortionRating || 0}"
       data-subtype="${esc(dmgSubtype)}">
       ${techOpts.stunOnly ? `Оглушение ${i + 1}: <b>${d.total}</b> → ${loc}` : `Применить урон ${i + 1}: <b>${d.total}</b> → ${loc}`}
     </button>`;

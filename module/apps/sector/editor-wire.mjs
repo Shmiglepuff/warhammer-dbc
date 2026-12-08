@@ -520,8 +520,8 @@ export function wireSectorDrawer(el) {
         const b = game.actors.get(D.sysId)?.items.get(D.body);
         const jUuid = b?.getFlag?.("warhammer-dbc", "journalUuid") || game.actors.get(D.sysId)?.system?.journalUuid;
         const doc = jUuid ? await fromUuid(jUuid) : null;
-        if (doc?.parent?.sheet) doc.parent.sheet.render(true, { pageId: doc.id });
-        else if (doc?.sheet) doc.sheet.render(true);
+        if (doc?.parent?.sheet) doc.parent.sheet.render({ force: true, pageId: doc.id });
+        else if (doc?.sheet) doc.sheet.render({ force: true });
         break;
       }
       case "body-art-popout": {
@@ -574,7 +574,16 @@ export function wireSectorDrawer(el) {
       case "ship-uncourse": {
         const sid = D.sel?.id, A = getA();
         if (D.plan?.ship === sid) D.plan = null;
-        if (A.plan?.ship === sid) { if (game.user.isGM) { A.plan = null; await saveAtlas(A); } else fleetRequest("clearPlan", { ship: sid }); }
+        if (A.plan?.ship === sid) {
+          if (game.user.isGM) { A.plan = null; await saveAtlas(A); }
+          else {
+            try { await fleetRequest("clearPlan", { ship: sid }); }
+            catch (err) {
+              console.error("warhammer-dbc | fleetRequest clearPlan:", err);
+              ui.notifications?.error("Не удалось отменить курс корабля.");
+            }
+          }
+        }
         CB.refresh();
         break;
       }
@@ -587,10 +596,15 @@ export function wireSectorDrawer(el) {
       case "ship-send":
         if (D.plan) {
           if (!game.users?.activeGM) { ui.notifications.warn("Мастер вне сети — курс пока сохранён только у вас."); break; }
-          await fleetRequest("plan", { plan: D.plan });
-          ui.notifications.info("Курс передан Мастеру.");
-          D.plan = null;
-          CB.refresh();
+          try {
+            await fleetRequest("plan", { plan: D.plan });
+            ui.notifications.info("Курс передан Мастеру.");
+            D.plan = null;
+            CB.refresh();
+          } catch (err) {
+            console.error("warhammer-dbc | fleetRequest plan:", err);
+            ui.notifications?.error("Не удалось передать курс Мастеру.");
+          }
         }
         break;
       case "ship-exec": {
@@ -616,7 +630,13 @@ export function wireSectorDrawer(el) {
       case "ship-orbit": {
         const sid = t.dataset.ship, bid = t.dataset.body;
         if (game.user.isGM) await orbitShip({ A: getA(), saveAtlas }, sid, game.actors.get(D.sysId), bid);
-        else fleetRequest("orbit", { ship: sid, sys: D.sysId, body: bid });
+        else {
+          try { await fleetRequest("orbit", { ship: sid, sys: D.sysId, body: bid }); }
+          catch (err) {
+            console.error("warhammer-dbc | fleetRequest orbit:", err);
+            ui.notifications?.error("Не удалось отправить запрос на смену орбиты.");
+          }
+        }
         break;
       }
       case "auto-place": await autoPlace(); break;
@@ -625,8 +645,8 @@ export function wireSectorDrawer(el) {
       case "sys-journal": {
         const jUuid = atlasRaw()?.flags?.[D.sel?.id]?.journal || sysA?.system?.journalUuid;
         const doc = jUuid ? await fromUuid(jUuid) : null;
-        if (doc?.parent?.sheet) doc.parent.sheet.render(true, { pageId: doc.id });
-        else if (doc?.sheet) doc.sheet.render(true);
+        if (doc?.parent?.sheet) doc.parent.sheet.render({ force: true, pageId: doc.id });
+        else if (doc?.sheet) doc.sheet.render({ force: true });
         break;
       }
       case "sys-disc": {
@@ -882,6 +902,7 @@ export function wireSectorDrawer(el) {
 
   document.addEventListener("keydown", ev => {
     if (!D.open || ev.target?.isContentEditable || ev.target?.closest?.("input, textarea, select, [contenteditable]")) return;
+    if (document.querySelector("dialog[open], .application.dialog, #context-menu, #wh-select-popup.is-open")) return;
     if (!editing() && ev.key === "Escape") {
       if (D.ruler) { D.ruler = false; D.rulerFrom = null; D.rulerTo = null; CB.refresh(); ev.stopPropagation(); }
       else if (D.course) { D.course = null; CB.refresh(); ev.stopPropagation(); }

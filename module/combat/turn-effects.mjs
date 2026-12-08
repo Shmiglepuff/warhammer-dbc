@@ -34,9 +34,10 @@ import {
   resolveStuffOfNightmares,
   resolveUndyingStatus,
   resolveRegenerationTick,
-  actorHasUndying
+  actorHasUndying,
+  isUndyingExpired
 } from "../automation/combat/turn-automation.mjs";
-import { getSetting, getAutoFlag, postChatCard } from "../automation/core/utils.mjs";
+import { getSetting, postChatCard } from "../automation/core/utils.mjs";
 
 const SETTING = "turnEffects";
 
@@ -159,7 +160,9 @@ export async function endOfTurn(actor) {
       attackerName: "Огонь", weaponName: "Горение", ignoreShield: true, ignoreArmor: true, rearAttack: false, subtype: "Fl"
     });
     const net = dmgRes?.netDamage ?? Math.max(0, roll.total - tb);
-    if (net > 0) {
+    if (actor.type === "horde") {
+      lines.push(`🔥 Горение (Орда): ${roll.total} E(Fl) без брони.`);
+    } else if (net > 0) {
       const f = await addFatigue(actor, 1);
       lines.push(`🔥 Горение: ${roll.total} E(Fl) без брони → непоглощено ${net}, +1 Усталости (${f.val}${f.ko ? " — без сознания!" : ""}).`);
     } else {
@@ -275,10 +278,11 @@ export async function startOfTurn(actor) {
     }
     const curCog = Number(cog.value) || 0;
     const maxCog = Number(cog.max) || 0;
-    const nextCog = Math.max(0, Math.min(maxCog, curCog + regen - upkeep));
+    const rawCog = Math.max(0, curCog + regen - upkeep);
+    const nextCog = maxCog > 0 ? Math.min(maxCog, rawCog) : rawCog;
     if (nextCog !== curCog || upkeep > 0) {
       await actor.update({ "system.cognition.value": nextCog });
-      lines.push(`⚙️ Когниция: ${curCog} + ${regen} (реген)${upkeep ? ` − ${upkeep} (${upNames.join(", ")})` : ""} → <b>${nextCog}/${maxCog}</b>.`);
+      lines.push(`⚙️ Когниция: ${curCog} + ${regen} (реген)${upkeep ? ` − ${upkeep} (${upNames.join(", ")})` : ""} → <b>${nextCog}${maxCog > 0 ? `/${maxCog}` : ""}</b>.`);
     }
   }
   // Хоумрул «Расширенные Болезни»: тики и напоминания в начале Хода.
@@ -337,7 +341,12 @@ export async function startOfTurn(actor) {
   await post(actor, "Начало Хода", lines, rolls);
 }
 
+let _turnEffectsRegistered = false;
+
 export function registerTurnEffects() {
+  if (_turnEffectsRegistered) return;
+  _turnEffectsRegistered = true;
+
   game.settings.register("warhammer-dbc", SETTING, {
     name: "Автоматизация состояний по ходам",
     hint: "Кровотечение, Горение, счётчики Оглушения/Ослепления и выход из Подавления обрабатываются автоматически в начале и конце Хода (DoomBC, стр. 36, 43).",
@@ -358,9 +367,8 @@ export function registerTurnEffects() {
       const isUndyingEligible = (cb) => {
         if (!autoTurnOn || !cb?.actor || ["vehicle", "ship", "horde"].includes(cb.actor.type)) return false;
         if (!actorHasUndying(cb.actor)) return false;
-        // Если обратный отсчёт Undying уже истёк (0), существо окончательно погибло и больше не тикает.
-        const stored = getAutoFlag(cb.actor, "undyingRounds");
-        if (stored !== undefined && stored !== null && Number(stored) <= 0) return false;
+        // Если обратный отсчёт Undying уже истёк (expired: true или 0), существо окончательно погибло и больше не тикает.
+        if (isUndyingExpired(cb.actor)) return false;
         return true;
       };
       // Побеждённые и мёртвые (значок «Мёртв») — без эффектов хода (кроме существ с активным Undying).

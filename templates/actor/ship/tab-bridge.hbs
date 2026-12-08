@@ -1,0 +1,142 @@
+    {{!-- ═════════════ МОСТИК ═════════════ --}}
+    <div class="tab ship-tab" data-tab="overview" data-group="primary">
+      <div class="shx-bridge">
+
+        <section class="shx-panel shx-schem-panel">
+          <header class="shx-ph"><i class="fa-solid fa-satellite"></i><span>Схема</span><em>{{#if derived.hullName}}{{derived.hullName}}{{else}}корпус не установлен{{/if}}</em></header>
+          <div class="shx-schem">
+            {{!-- Луч радара — отдельный HTML-слой: крутит компоновщик, SVG со схемой не перерисовывается. --}}
+            <div class="shx-sweep-wrap" aria-hidden="true"><i class="shx-sweep"></i></div>
+            <svg class="shx-schem-svg" viewBox="-50 -20 220 290" aria-hidden="true">
+              <defs>
+                <linearGradient id="shxHull-{{actor.id}}" x1="0" x2="1"><stop offset="0" class="h-a"/><stop offset=".5" class="h-b"/><stop offset="1" class="h-a"/></linearGradient>
+                <linearGradient id="shxSweep-{{actor.id}}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="s-0"/><stop offset="1" class="s-1"/></linearGradient>
+              </defs>
+              {{!-- Радар: кольца дальности, перекрестье, вращающийся луч (только transform) --}}
+              <g class="radar">
+                <circle cx="60" cy="125" r="48"/><circle cx="60" cy="125" r="96"/><circle cx="60" cy="125" r="144"/>
+                <path d="M60 -20 V270 M-50 125 H170 M-12 53 L132 197 M132 53 L-12 197"/>
+              </g>
+              {{!-- Секторы огня --}}
+              <path class="z z-prow {{#if shx.arcs.prow.has}}on{{/if}}" d="M60 14 L5 -20 L115 -20 Z"/>
+              <path class="z z-port {{#if shx.arcs.port.has}}on{{/if}}" d="M38 118 L-50 52 L-50 184 Z"/>
+              <path class="z z-star {{#if shx.arcs.star.has}}on{{/if}}" d="M82 118 L170 52 L170 184 Z"/>
+              <circle class="z z-dorsal {{#if shx.arcs.dorsal.has}}on{{/if}}" cx="60" cy="112" r="40"/>
+              <ellipse class="z z-keel {{#if shx.arcs.keel.has}}on{{/if}}" cx="60" cy="150" rx="50" ry="110"/>
+              {{!-- Корпус (вид сверху, нос вверх): модель корабля или условный силуэт --}}
+              {{#if shx.schemImg}}
+              <image class="hull-img" href="{{shx.schemImg.src}}" x="{{shx.schemImg.x}}" y="{{shx.schemImg.y}}" width="{{shx.schemImg.w}}" height="{{shx.schemImg.h}}" preserveAspectRatio="xMidYMid meet"/>
+              {{else}}
+              <path class="hull" fill="url(#shxHull-{{actor.id}})" d="M60 6 L71 34 L73 62 L83 72 L83 150 L91 168 L91 200 L80 214 L78 236 L42 236 L40 214 L29 200 L29 168 L37 150 L37 72 L47 62 L49 34 Z"/>
+              <path class="rib" d="M49 62 H71 M43 90 H77 M43 120 H77 M43 150 H77 M37 185 H83"/>
+              <path class="rib" d="M60 14 V230"/>
+              <rect class="tower" x="50" y="172" width="20" height="28" rx="2"/>
+              <circle class="mount" cx="60" cy="112" r="6"/>
+              <rect class="eng" x="45" y="236" width="8" height="10"/><rect class="eng" x="56" y="236" width="8" height="12"/><rect class="eng" x="67" y="236" width="8" height="10"/>
+              {{/if}}
+            </svg>
+            {{#each shx.arcs as |a k|}}
+            <button type="button" class="shx-arc arc-{{k}} {{#if a.has}}has{{/if}} {{#if a.over}}over{{/if}}" data-arc-go="{{k}}"
+                    data-tooltip="{{a.label}}: {{a.used}} из {{a.max}}{{#if a.names}} — {{a.names}}{{/if}}">
+              <b>{{a.abbr}}</b><span>{{a.used}}/{{a.max}}</span>
+            </button>
+            {{/each}}
+          </div>
+          <div class="shx-schem-foot">
+            <span data-tooltip="Поворот"><small>Поворот</small><b>{{derived.turnArc}}</b></span>
+            <span data-tooltip="Орудийная оснащённость корпуса"><small>WC</small><b>{{derived.weaponCapacity}}</b></span>
+          </div>
+          <label class="shx-model-pick" data-tooltip="Вид корабля на схемах и токене. «Авто» — по корпусу">
+            <small>Модель</small>
+            <select name="system.shipModel">
+              <option value="auto" {{#if (eq shx.modelChoice "auto")}}selected{{/if}}>Авто{{#if shx.blueprint.model}} — {{shx.blueprint.model.label}}{{/if}}</option>
+              {{#each shx.blueprint.modelGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.list as |m|}}<option value="{{m.key}}" {{#if (eq @root.shx.modelChoice m.key)}}selected{{/if}}>{{m.label}}</option>{{/each}}</optgroup>{{/each}}
+              <option value="none" {{#if (eq shx.modelChoice "none")}}selected{{/if}}>Без модели (силуэт)</option>
+            </select>
+          </label>
+        </section>
+
+        <div class="shx-bridge-main brx">
+          {{!-- ── Тактика: ходовые характеристики и боевые действия ── --}}
+          <section class="shx-panel brx-tac">
+            <header class="shx-ph"><i class="wh-gi gi-crosshair"></i><span>Тактика</span><em>поворот {{derived.turnArc}} · WC {{derived.weaponCapacity}}</em></header>
+            <div class="brx-chars">
+              {{#each shipChars as |def key|}}
+              <div class="brx-char c-{{key}}" data-tooltip="{{def.label}}"><small>{{def.abbr}}</small><b>{{lookup @root.derived.chars key}}</b><span>{{def.label}}</span></div>
+              {{/each}}
+            </div>
+            <div class="brx-acts">
+              <button type="button" class="ship-init-roll" data-tooltip="Инициатива: 1d10 + DT"><i class="wh-gi gi-d10"></i><span>Инициатива</span></button>
+              <button type="button" class="ship-salvo-roll" data-tooltip="Залп всех макробатарей дуги"><i class="wh-gi gi-bright-explosion"></i><span>Залп</span></button>
+              <button type="button" class="ship-ram-roll" data-tooltip="Таран"><i class="wh-gi gi-rocket"></i><span>Таран</span></button>
+              <button type="button" class="ship-board-roll" data-tooltip="Абордаж"><i class="wh-gi gi-two-shadows"></i><span>Абордаж</span></button>
+              <button type="button" class="ship-turret-roll" data-tooltip="Турели — защита от торпед и малых судов"><i class="wh-gi gi-checked-shield"></i><span>Турели</span></button>
+              <button type="button" class="ship-crit-roll bad" data-tooltip="Бросок по таблице критических попаданий"><i class="wh-gi gi-explosion-rays"></i><span>Крит</span></button>
+            </div>
+          </section>
+
+          {{!-- ── Батареи: все орудия по дугам, огонь прямо с мостика ── --}}
+          <section class="shx-panel brx-guns">
+            <header class="shx-ph"><i class="wh-gi gi-bright-explosion"></i><span>Батареи</span><em>{{bridge.gunsReady}} к бою{{#if bridge.gunsDown}} · {{bridge.gunsDown}} не работает{{/if}}</em></header>
+            {{#each bridge.arcs as |g|}}
+            <div class="brx-arc">
+              <span class="brx-arc-tag" data-tooltip="{{g.label}}">{{g.abbr}}</span>
+              <div class="brx-arc-list">
+                {{#each g.guns as |w|}}
+                <div class="brx-gun {{#if w.damaged}}down{{/if}}" data-item-id="{{w.id}}">
+                  <i class="fa-solid {{w.wIcon}} brx-gun-ic"></i>
+                  <span class="brx-gun-n"><b>{{w.name}}</b><small>{{w.wType}}{{#if w.qualityLabel}} · {{w.qualityLabel}}{{/if}}</small></span>
+                  <span class="brx-gun-s"><i data-tooltip="Сила">S{{w.strength}}</i><i data-tooltip="Урон">{{w.damage}}</i><i data-tooltip="Крит">к{{w.crit}}</i><i data-tooltip="Дальность">{{w.range}} ПЕ</i>{{#if w.bsBonus}}<i class="good" data-tooltip="Целеуказатель">+{{w.bsBonus}} BS</i>{{/if}}</span>
+                  <button type="button" class="ship-fire-weapon {{#if w.damaged}}dis{{/if}}" data-item-id="{{w.id}}" {{#if w.damaged}}disabled data-tooltip="Узел не работает"{{else}}data-tooltip="Огонь"{{/if}}><i class="wh-gi gi-crosshair"></i>Огонь</button>
+                </div>
+                {{/each}}
+              </div>
+            </div>
+            {{else}}<div class="shx-empty">Орудий нет — установите их на «Верфи» (вкладка «Узлы»).</div>{{/each}}
+          </section>
+
+          <div class="brx-row">
+            {{!-- ── Готовность ── --}}
+            <section class="shx-panel brx-ready {{#if bridge.ok}}ok{{/if}}">
+              <header class="shx-ph"><i class="wh-gi gi-hazard-sign"></i><span>Готовность</span><em>{{#if bridge.ok}}корабль в строю{{else}}{{bridge.issues}} замечаний{{/if}}</em></header>
+              {{#each shx.alerts as |a|}}<div class="brx-alert {{a.cls}}" {{#if a.tip}}data-tooltip="{{a.tip}}"{{/if}}><i class="fa-solid {{a.icon}}"></i>{{a.text}}</div>{{/each}}
+              {{#each bridge.downNodes as |n|}}<a class="brx-alert node" data-yd-goto="{{n.id}}" data-tooltip="Открыть на верфи"><i class="wh-gi gi-{{n.gi}}"></i>{{n.name}} <em>{{n.state}}</em></a>{{/each}}
+              {{#if bridge.ok}}<div class="brx-okmsg"><i class="wh-gi gi-checked-shield"></i>Все узлы исправны, бюджеты сходятся.</div>{{/if}}
+            </section>
+
+            {{!-- ── Осквернение (компактно) ── --}}
+            <section class="shx-panel shx-defile brx-defile {{#if derived.defilement.isDaemon}}daemon{{/if}}">
+              <header class="shx-ph"><i class="wh-gi gi-evil-book"></i><span>Осквернение</span>
+                <em>{{#if derived.defilement.nextDp}}порог {{derived.defilement.nextDp}} DP{{else}}все пороги пройдены{{/if}}</em>
+                <button type="button" class="ship-roll-distortion shx-hbtn warp"><i class="wh-gi gi-vortex"></i>Искажение</button>
+              </header>
+              <div class="shx-defile-row">
+                <label class="shx-dp"><span>DP</span><input type="number" name="system.defilement" value="{{system.defilement}}" min="0"/></label>
+                <label class="shx-fld grow"><span>Порог для броска</span><select class="ship-distort-threshold">{{{defileThresholdOptions}}}</select></label>
+              </div>
+              <div class="shx-dpgauge {{#if shx.dp.daemon}}daemon{{/if}}" data-tooltip="Осквернение {{system.defilement}} DP из 100">
+                <i class="shx-dpfill" style="width:{{shx.dp.pct}}%"></i>
+                {{#each shx.dp.ticks as |t|}}<span class="shx-dptick {{#if t.on}}on{{/if}}" style="left:{{t.at}}%" data-tooltip="{{t.name}} — {{t.at}} DP"><b>{{t.at}}</b></span>{{/each}}
+              </div>
+              <label class="shx-check"><input type="checkbox" name="system.crewIsChaos" {{#if system.crewIsChaos}}checked{{/if}}/><span>Экипаж — хаоситы</span></label>
+              {{#if derived.defilement.isDaemon}}<div class="shx-warn">100+ DP — ДЕМОНИЧЕСКИЙ КОРАБЛЬ: Поле Геллера не работает, у судна свой непокорный разум.</div>{{/if}}
+            </section>
+          </div>
+
+          {{!-- ── Командный состав ── --}}
+          <section class="shx-panel">
+            <header class="shx-ph"><i class="wh-gi gi-crown"></i><span>Командный состав</span><em>{{shx.officersFilled}} из {{officers.length}} должностей</em></header>
+            <div class="shx-brief">
+              {{#each officers as |o|}}{{#if o.occupied}}
+              <div class="shx-brief-o" data-uuid="{{o.uuid}}">
+                <img class="ship-officer-open" src="{{o.img}}" alt="" data-tooltip="Открыть лист"/>
+                <div><small>{{o.title}}</small><b class="ship-officer-open">{{o.name}}</b></div>
+              </div>
+              {{/if}}{{else}}
+              <div class="shx-empty">Должностей нет — назначьте офицеров на вкладке «Экипаж».</div>
+              {{/each}}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>

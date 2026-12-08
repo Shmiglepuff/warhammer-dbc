@@ -33,7 +33,8 @@ export function isNightShip(ship) {
 export const voidTerror = (ship) => Math.max(0, Math.min(MAX, Number(voidState(ship).terror) || 0));
 
 const card = (title, body) => `<div class="wh-roll-result nl-card"><div class="roll-header">${gi("moon")} ${title}</div>${body}</div>`;
-const targetShips = (self) => [...(game.user?.targets ?? [])].map(t => t.actor).filter(a => a?.type === "ship" && a.id !== self.id);
+const sameShip = (a, b) => (a?.uuid && b?.uuid) ? a.uuid === b.uuid : a?.id === b?.id;
+const targetShips = (self) => [...(game.user?.targets ?? [])].map(t => t.actor).filter(a => a?.type === "ship" && !sameShip(a, self));
 export const stepVoidTerror = (ship, delta) => {
   const cur = voidTerror(ship);
   return setVoid(ship, { terror: Math.max(0, Math.min(MAX, cur + delta)) });

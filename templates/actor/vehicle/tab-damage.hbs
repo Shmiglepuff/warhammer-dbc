@@ -1,0 +1,23 @@
+    {{!-- ═════════════ ПОВРЕЖДЕНИЯ ═════════════ --}}
+    <div class="tab veh-tab" data-tab="damage" data-group="primary">
+      <div class="shx-hintline vhx-dmg-hint"><i class="fa-solid fa-circle-info"></i> Критический Эффект применяется автоматически при отрицательной Структуре (в карточке урона). Уровень = глубина отрицательной Структуры (10+ = 10), часть — по месту попадания.</div>
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-explosion"></i><span>Критические эффекты</span></header>
+        {{#each critTables as |t|}}
+        <details class="shx-ref"{{#if (eq t.key "track")}} open{{/if}}><summary>{{t.label}}</summary>
+          {{#each t.rows as |r|}}<div class="shx-ref-row two"><b>{{r.level}}{{#if r.isMax}}+{{/if}}</b><span>{{r.text}}</span></div>{{/each}}
+        </details>
+        {{/each}}
+      </section>
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-screwdriver-wrench"></i><span>Поломки, эффекты, ремонт</span></header>
+        <details class="shx-ref"><summary>Поломки</summary>{{#each breakages as |b|}}<div class="shx-ref-row two"><b>{{b.name}}</b><span>{{b.text}}</span></div>{{/each}}</details>
+        <details class="shx-ref"><summary>Особые эффекты (Пожар, Потеря Управления, Опрокидывание, Крушение, Штопор)</summary>{{#each statusEffects as |s|}}<div class="shx-ref-row two"><b>{{s.name}}</b><span>{{s.text}}</span></div>{{/each}}</details>
+        <details class="shx-ref"><summary>Ремонт: условия (мод. к тесту)</summary>
+          {{#each repairConditions as |c|}}<div class="shx-ref-row two"><b>{{signedNum c.mod}}</b><span>{{c.label}}</span></div>{{/each}}
+          <div class="shx-ref-text">Ремонт наспех: время ×½, все тесты −30. Тщательный: время ×2, +30. За каждый Успех поверх первого время −5%. Кнопка «Ремонт» — на вкладке «Бой».</div>
+        </details>
+        <details class="shx-ref"><summary>Ремонт: доп. требования к Навыкам</summary>{{#each repairRequirements as |r|}}<div class="shx-ref-row two"><b>{{r.name}}</b><span>{{r.text}}</span></div>{{/each}}</details>
+        <details class="shx-ref"><summary>Реквизиция и обслуживание</summary>{{#each requisitionNotes as |n|}}<div class="shx-ref-row two"><b>{{n.name}}</b><span>{{n.text}}</span></div>{{/each}}</details>
+      </section>
+    </div>

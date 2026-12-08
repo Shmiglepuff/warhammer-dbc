@@ -191,6 +191,15 @@ if (globalThis.Hooks) {
 }
 
 // ── Окно «Тема интерфейса» (ленивая фабрика, безопасная для Node) ──────────
+let _themeMenuOpener = null;
+/**
+ * Зарегистрировать внешний открыватель окна настроек темы (например, пульт
+ * настроек системы). Разрывает цикл зависимостей ui → apps.
+ */
+export function registerThemeMenuOpener(fn) {
+  _themeMenuOpener = typeof fn === "function" ? fn : null;
+}
+
 let _ThemeMenuClass = null;
 function getThemeMenuClass() {
   if (_ThemeMenuClass) return _ThemeMenuClass;
@@ -203,11 +212,13 @@ function getThemeMenuClass() {
     };
     render(options = {}, _options = {}) {
       // Перенаправляем системное меню настроек Foundry в единый пульт настроек (вкладка «Внешний вид»)
-      if (!options?._whFallback) {
-        import("../apps/system-settings.mjs")
-          .then(m => m.openSystemSettings({ tab: "appearance" }))
-          .catch(() => super.render({ ...(typeof options === "object" ? options : { force: Boolean(options) }), _whFallback: true }, _options));
-        return this;
+      if (!options?._whFallback && typeof _themeMenuOpener === "function") {
+        try {
+          _themeMenuOpener({ tab: "appearance" });
+          return this;
+        } catch (err) {
+          console.warn("warhammer-dbc | themeMenuOpener failed, falling back:", err);
+        }
       }
       return super.render(options, _options);
     }
@@ -273,12 +284,16 @@ function getThemeMenuClass() {
   return _ThemeMenuClass;
 }
 export const openThemeMenu = () => {
-  import("../apps/system-settings.mjs")
-    .then(m => m.openSystemSettings({ tab: "appearance" }))
-    .catch(() => {
-      const ThemeMenu = getThemeMenuClass();
-      if (!ThemeMenu) return;
-      const existing = foundry.applications.instances.get("wh-theme-menu");
-      (existing ?? new ThemeMenu()).render({ force: true, _whFallback: true });
-    });
+  if (typeof _themeMenuOpener === "function") {
+    try {
+      _themeMenuOpener({ tab: "appearance" });
+      return;
+    } catch (err) {
+      console.warn("warhammer-dbc | themeMenuOpener failed, falling back:", err);
+    }
+  }
+  const ThemeMenu = getThemeMenuClass();
+  if (!ThemeMenu) return;
+  const existing = foundry.applications.instances.get("wh-theme-menu");
+  (existing ?? new ThemeMenu()).render({ force: true, _whFallback: true });
 };

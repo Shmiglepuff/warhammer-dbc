@@ -1,6 +1,8 @@
 // module/hooks/chat-vehicle-ship.mjs
 // Обработчики кнопок урона технике и пустотным кораблям в карточках чата.
 
+import { resolveActor } from "../helpers/actor-resolve.mjs";
+
 /** Выбирает отмеченный (target) корабль, иначе выделенный на сцене токен корабля. */
 function _resolveTargetShip() {
   const targeted = [...(game.user?.targets ?? [])]
@@ -42,7 +44,7 @@ export function bindVehicleShipHandlers(html) {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       const ds = ev.currentTarget.dataset;
-      const actor = game.actors.get(ds.actorId);
+      const actor = resolveActor({ uuid: ds.actorUuid, id: ds.actorId });
       if (!actor) return ui.notifications.warn("⚠️ Машина не найдена.");
       if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение машины (требуется владелец или ГМ).");
 

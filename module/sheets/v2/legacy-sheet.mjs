@@ -120,8 +120,12 @@ export function LegacySheetMixin(Base) {
             content: "<p>Статы и тексты стандартных предметов, талантов, черт, психосил и элитных архетипов будут обновлены из актуальных библиотек системы.</p><p>Надетое снаряжение, патроны, качество, опыт, раны и пользовательские предметы <b>сохранятся</b>.</p>"
           });
           if (!ok) return;
-          const { syncActorFromLibraries } = await import("../../seed/world-sync.mjs");
-          await syncActorFromLibraries(this.document, { notify: true });
+          const syncFn = globalThis.game?.warhammerDBC?.syncActor;
+          if (typeof syncFn === "function") {
+            await syncFn(this.document, { notify: true });
+          } else {
+            Hooks.callAll("warhammerDBC.syncActorFromLibraries", this.document, { notify: true });
+          }
         },
         toggleLockSync: async function () {
           const doc = this.document;
@@ -221,8 +225,14 @@ export function LegacySheetMixin(Base) {
         : (options && typeof options === "object" ? options : {});
       const normExtra = _options && typeof _options === "object" ? _options : {};
       if (!this.rendered || normOpts.force) {
-        if (this._whBatch) { clearTimeout(this._whBatch.t); const b = this._whBatch; this._whBatch = null;
-          const p = super.render(options, _options); p.then(r => b.done.forEach(f => f(r))); return p; }
+        if (this._whBatch) {
+          clearTimeout(this._whBatch.t);
+          const b = this._whBatch;
+          this._whBatch = null;
+          const p = super.render(options, _options);
+          p.then(r => b.done.forEach(f => f(r)), () => b.done.forEach(f => f(this)));
+          return p;
+        }
         return super.render(options, _options);
       }
       const b = this._whBatch ??= { done: [], t: 0, opts: {}, extra: {} };
@@ -314,7 +324,90 @@ export function LegacySheetMixin(Base) {
       }
       const base = await super._prepareContext(options);
       const legacy = await this.getData(options);
-      return Object.assign(base, legacy);
+      if (legacy && typeof legacy === "object") {
+        // Копируем дескрипторы свойств без вызова ленивых геттеров (data/items/effects).
+        const descs = Object.getOwnPropertyDescriptors(legacy);
+        for (const [key, desc] of Object.entries(descs)) {
+          const existing = Object.getOwnPropertyDescriptor(base, key);
+          if (existing && !existing.configurable) {
+            if (existing.writable && !desc.get) base[key] = desc.value;
+            continue;
+          }
+          Object.defineProperty(base, key, desc);
+        }
+      }
+      return base;
+    }
+
+    // ── Drag-and-Drop V1 → ApplicationV2 (Foundry v13+/v14+) ────────────────
+    _canDragStart(_selector) {
+      return this.isEditable;
+    }
+
+    _canDragDrop(_selector) {
+      return this.isEditable;
+    }
+
+    _onDragStart(event) {
+      const li = event.currentTarget;
+      if (!li?.dataset?.itemId || !this.document?.items) return;
+      const item = this.document.items.get(li.dataset.itemId);
+      if (!item) return;
+      const payload = typeof item.toDragData === "function"
+        ? item.toDragData()
+        : { type: "Item", uuid: item.uuid };
+      event.dataTransfer?.setData("text/plain", JSON.stringify(payload));
+    }
+
+    async _onDrop(event) {
+      const TextEditorCls = globalThis.foundry?.applications?.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
+      let data = TextEditorCls?.getDragEventData?.(event) ?? null;
+      if (!data) {
+        try { data = JSON.parse(event.dataTransfer?.getData("text/plain") || "null"); } catch { data = null; }
+      }
+      if (!data || typeof data !== "object") return false;
+      if (data.type === "Item") return this._onDropItem(event, data);
+      if ((data.type === "Actor" || data.type === "Token") && typeof this._onDropActor === "function") {
+        return this._onDropActor(event, data);
+      }
+      return false;
+    }
+
+    async _onDropItem(event, data) {
+      if (!this.document || this.document.documentName !== "Actor") return false;
+      if (!this.document.isOwner) return false;
+      const ItemCls = globalThis.Item;
+      if (typeof ItemCls?.fromDropData !== "function") return false;
+      const item = await ItemCls.fromDropData(data);
+      if (!item) return false;
+      if (item.parent?.uuid && item.parent.uuid === this.document.uuid) return false;
+      const obj = item.toObject();
+      delete obj._id;
+      delete obj.folder;
+      delete obj.sort;
+      return this.document.createEmbeddedDocuments("Item", [obj]);
+    }
+
+    _bindLegacyDragDrop(part) {
+      if (!part || part.dataset?.whDragBound) return;
+      const DragDropCls = globalThis.foundry?.applications?.ux?.DragDrop?.implementation
+        ?? globalThis.foundry?.applications?.ux?.DragDrop
+        ?? globalThis.DragDrop;
+      if (typeof DragDropCls !== "function") return;
+      if (typeof this._onDrop !== "function" && typeof this._canDragDrop !== "function") return;
+      if (part.dataset) part.dataset.whDragBound = "1";
+      new DragDropCls({
+        dragSelector: null,
+        dropSelector: null,
+        permissions: {
+          dragstart: this._canDragStart.bind(this),
+          drop: this._canDragDrop.bind(this)
+        },
+        callbacks: {
+          dragstart: this._onDragStart.bind(this),
+          drop: this._onDrop.bind(this)
+        }
+      }).bind(part);
     }
 
     /** Базовые V1-обработчики: первичная настройка и правка картинки. */
@@ -355,6 +448,7 @@ export function LegacySheetMixin(Base) {
       const part = this.element.querySelector('[data-application-part="sheet"]') ?? this.element;
       this._decorateFrame();
       this._activateLegacyTabs(part);
+      this._bindLegacyDragDrop(part);
       const wrapped = wrapLegacyDom(part);
       this.activateListeners(wrapped);
     }
@@ -414,7 +508,18 @@ export function LegacySheetMixin(Base) {
 
     /** Программное переключение вкладки (аналог V1 this._tabs[0].activate). */
     activateLegacyTab(tab, group = "primary") {
-      const el = this.element?.querySelector(`nav [data-tab="${tab}"]`);
+      const root = this.element;
+      const safeTab = String(tab ?? "").replace(/"/g, '\\"');
+      let el = null;
+      if (root && group) {
+        const safeGroup = String(group).replace(/"/g, '\\"');
+        el = root.querySelector(`nav[data-group="${safeGroup}"] [data-tab="${safeTab}"], nav [data-group="${safeGroup}"][data-tab="${safeTab}"]`);
+        if (!el && group === "primary") {
+          el = root.querySelector(`nav:not([data-group]) [data-tab="${safeTab}"]:not([data-group])`);
+        }
+      } else if (root) {
+        el = root.querySelector(`nav [data-tab="${safeTab}"]`);
+      }
       if (el) el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       else this._legacyTabs[group] = tab;   // окно ещё не отрисовано — вкладка при рендере
     }

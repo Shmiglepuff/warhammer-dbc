@@ -223,7 +223,9 @@ export function _calcMaxCarry(idx) {
     11000,13000,15000,17000,20000,23000,26000,30000,35000,40000,
     46000,53000,70000,80000,92000,106000
   ];
-  return table[clamp(idx, 0, table.length - 1)];
+  const n = Number(idx);
+  const safeIdx = Number.isFinite(n) ? clamp(Math.floor(n), 0, table.length - 1) : 0;
+  return table[safeIdx];
 }
 
 // ── Общие чистые утилиты (числа и нормализация строк) ───────────────────────

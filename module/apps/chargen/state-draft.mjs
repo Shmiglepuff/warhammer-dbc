@@ -312,9 +312,11 @@ export class CharGenStateDraftMixin {
   get _draftKey() { return `wh-cg-draft-${this.actor.id}`; }
 
   _saveDraft() {
+    if (this._committing) return;
     clearTimeout(this._draftTimer);
     this._draftTimer = setTimeout(() => {
       this._draftTimer = null;
+      if (this._committing) return;
       const stepKey = STEPS[this.S.step]?.key || "origin";
       try { localStorage.setItem(this._draftKey, JSON.stringify({ v: 3, at: Date.now(), stepKey, S: this.S })); } catch (e) { /* хранилище недоступно */ }
     }, 600);
@@ -328,7 +330,7 @@ export class CharGenStateDraftMixin {
         const S = this.S;
         S.aptitudes = [...new Set((Array.isArray(S.aptitudes) ? S.aptitudes : []).map(aptitudeKey).filter(k => k && k !== "general"))].slice(0, APT_MAX);
         if (!Array.isArray(S.gp)) S.gp = [];
-        if (!Array.isArray(S.sets) || !S.sets.length || !S.sets.every(row => Array.isArray(row))) this._newSets();
+        if (!Array.isArray(S.sets) || !S.sets.length || !S.sets.every(row => Array.isArray(row) || Array.isArray(row?.vals))) this._newSets();
         if (!S.assign || typeof S.assign !== "object" || Array.isArray(S.assign)) S.assign = {};
         if (!S.gearRefs || typeof S.gearRefs !== "object" || Array.isArray(S.gearRefs)) S.gearRefs = {};
         for (const [k, v] of Object.entries(S.gearRefs)) if (!Array.isArray(v)) S.gearRefs[k] = [];

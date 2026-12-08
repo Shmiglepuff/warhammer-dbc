@@ -49,7 +49,10 @@ const SCROLL_TAGS = new Set([
 // полного TreeWalker по сотням контейнеров и принудительного Layout.
 const ROOT_SEL = ".application, .app.window-app, #wh-sector, #wh-hud, .wh-aw, #wh-env-widget, #wh-nl-widget, [data-wh-scroll-root]";
 const _scrolledByRoot = new WeakMap();
+const _applyGenByRoot = new WeakMap();
+const _applyRafByRoot = new WeakMap();
 let _scrollHooked = false;
+let _scrollKeeperInstalled = false;
 
 function ensureScrollTracker() {
   if (_scrollHooked || typeof document === "undefined") return;
@@ -96,16 +99,32 @@ export function snapshotScroll(root, { trackedOnly = false } = {}) {
 /** Вернуть снимок. Повтор через кадр — для содержимого, которое дорастает после раскладки. */
 export function applyScroll(root, snap) {
   if (!snap?.length || !(root instanceof HTMLElement)) return;
+  const prevRaf = _applyRafByRoot.get(root);
+  if (prevRaf) cancelAnimationFrame(prevRaf);
+  const gen = (_applyGenByRoot.get(root) || 0) + 1;
+  _applyGenByRoot.set(root, gen);
+
   const put = () => {
+    if (_applyGenByRoot.get(root) !== gen || !root.isConnected) return;
+    let set = _scrolledByRoot.get(root);
     for (const [path, top, left] of snap) {
       const el = path ? resolve(root, path) : root;
       if (!el) continue;
       if (Math.abs(el.scrollTop - top) > 1) el.scrollTop = top;
       if (Math.abs(el.scrollLeft - left) > 1) el.scrollLeft = left;
+      // Синхронно регистрируем восстановленный элемент до прихода асинхронного события scroll
+      if (el.scrollTop || el.scrollLeft) {
+        if (!set) { set = new Set(); _scrolledByRoot.set(root, set); }
+        set.add(el);
+      }
     }
   };
   put();
-  requestAnimationFrame(put);
+  const rafId = requestAnimationFrame(() => {
+    if (_applyRafByRoot.get(root) === rafId) _applyRafByRoot.delete(root);
+    put();
+  });
+  _applyRafByRoot.set(root, rafId);
 }
 
 /** Для своего DOM: const restore = captureScroll(el); el.innerHTML = …; restore(); */
@@ -118,6 +137,8 @@ const SNAP = Symbol("whScrollSnap");
 
 /** Глобально: снимок перед перерисовкой, возврат после неё — для всех окон. */
 export function installScrollKeeper() {
+  if (_scrollKeeperInstalled) return;
+  _scrollKeeperInstalled = true;
   ensureScrollTracker();
   const AppV2 = foundry.applications.api.ApplicationV2;
   const preV2 = AppV2.prototype._preRender;

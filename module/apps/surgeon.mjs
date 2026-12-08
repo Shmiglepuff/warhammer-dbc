@@ -11,6 +11,7 @@ import { packDocs } from "../helpers/pack-cache.mjs";
 import { classifyImplant, implantCatColor } from "../constants/body-map.mjs";
 import { buildBioscan } from "../sheets/bioscan.mjs";
 import { SURGEON_SLOT_TEMPLATE, ensureTemplates } from "../helpers/template-loader.mjs";
+import { resolveActor } from "../helpers/actor-resolve.mjs";
 import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -96,17 +97,6 @@ function _implantMatches(aKeys, bKeys, halfCounts = null) {
   return false;
 }
 
-function _resolveActor(actorUuid, actorId) {
-  if (actorUuid && typeof fromUuidSync === "function") {
-    try {
-      const doc = fromUuidSync(actorUuid);
-      if (doc) return doc.actor ?? doc;
-      if (actorUuid.includes(".Token.")) return null;
-    } catch (e) { /* игнорируем некорректный uuid */ }
-  }
-  return game.actors?.get(actorId) ?? null;
-}
-
 export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
     classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-surgeon"],
@@ -130,7 +120,7 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     this._scheduleRender = foundry.utils.debounce(() => { if (this.rendered) this.render(); }, 120);
     this._hookIds = [];
   }
-  get actor() { return _resolveActor(this.actorUuid, this.actorId); }
+  get actor() { return resolveActor({ uuid: this.actorUuid, id: this.actorId }); }
   get title() { return `Хирургеон — ${this.actor?.name || ""}`; }
 
   async _prepareContext(options) {

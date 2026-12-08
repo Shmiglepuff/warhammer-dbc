@@ -18,7 +18,7 @@ import { TOAD_ELITES } from "./toad-extra.mjs";
 import { AELDARI_TALENTS_EXT } from "./aeldari-talents-ext.mjs";
 import { LOYALIST_ELITES } from "./loyalists.mjs";
 import { NL_ELITES } from "../nightlords/elites.mjs";
-import { ZAGONSHCHIK_ELITE } from "../automation/rules/elite-gear.mjs";
+import { ZAGONSHCHIK_ELITE } from "./elites/zagonshchik.mjs";
 import { eliteEmblemPath } from "./elite-icons.mjs";
 
 const IMG_TRAIT  = "icons/svg/upgrade.svg";

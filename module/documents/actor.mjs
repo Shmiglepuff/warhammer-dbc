@@ -40,19 +40,28 @@ function _writePath(obj, dotPath, value) {
   cur[parts[parts.length - 1]] = value;
 }
 
+function _resolveNextFlag(actor, changed, flagName) {
+  const direct = _readPath(changed, `flags.warhammer-dbc.${flagName}`);
+  if (direct !== undefined) return Boolean(direct);
+  const unset = _readPath(changed, `flags.warhammer-dbc.-=${flagName}`);
+  if (unset !== undefined) return false;
+  return Boolean(actor.getFlag?.("warhammer-dbc", flagName) || actor.flags?.["warhammer-dbc"]?.[flagName]);
+}
+
 /**
- * Расовые замки статов в _preUpdate (Ответвления):
+ * Расовые замки статов в _preCreate/_preUpdate (Ответвления):
  *  • Арлекин (Will of Cegorach, #2788): Cor заблокирована на 0.
  *  • Друкхари (Druchiiten, #56): Безумие заблокировано на 0.
- * Можно обойти явным флагом `options.whAllowLockedStat === true` или `options.overrideStatLock === true`.
+ * Можно обойти явным флагом `options.whAllowLockedStat === true` или `options.overrideStatLock === true`,
+ * либо флагом актёра `flags.warhammer-dbc.allowCorOverride` / `allowInsOverride` (в т.ч. в том же `changed`).
  */
 export function enforceRaceStatLocks(actor, changed, options = {}) {
   if (!actor || actor.type !== "character" || !changed || typeof changed !== "object") return changed;
   if (options?.whAllowLockedStat || options?.overrideStatLock || options?.allowRaceStatOverride) return changed;
 
   const nextRace = _readPath(changed, "system.race") ?? actor.system?.race;
-  const allowCorOverride = Boolean(actor.getFlag?.("warhammer-dbc", "allowCorOverride") || actor.flags?.["warhammer-dbc"]?.allowCorOverride);
-  const allowInsOverride = Boolean(actor.getFlag?.("warhammer-dbc", "allowInsOverride") || actor.flags?.["warhammer-dbc"]?.allowInsOverride);
+  const allowCorOverride = _resolveNextFlag(actor, changed, "allowCorOverride");
+  const allowInsOverride = _resolveNextFlag(actor, changed, "allowInsOverride");
 
   if (nextRace === "harlequin" && !allowCorOverride) {
     const corNew = _readPath(changed, "system.corruption.value");
@@ -74,36 +83,89 @@ export function enforceRaceStatLocks(actor, changed, options = {}) {
 }
 
 const BaseActor = globalThis.Actor ?? class {};
+const _rollDataInFlight = new Set();
 
 export class WarhammerActor extends BaseActor {
+  async _preCreate(data, options, user) {
+    const allowed = await super._preCreate?.(data, options, user);
+    if (allowed === false) return false;
+    const docType = this.type ?? data?.type;
+    if (docType === "character") {
+      const corCur = Number(_readPath(data, "system.corruption.value") ?? this.system?.corruption?.value) || 0;
+      const insCur = Number(_readPath(data, "system.insanity.value") ?? this.system?.insanity?.value) || 0;
+      const patch = {
+        system: {
+          race: _readPath(data, "system.race") ?? this.system?.race,
+          corruption: { value: corCur },
+          insanity: { value: insCur }
+        }
+      };
+      const corOv = _readPath(data, "flags.warhammer-dbc.allowCorOverride");
+      const insOv = _readPath(data, "flags.warhammer-dbc.allowInsOverride");
+      if (corOv !== undefined) _writePath(patch, "flags.warhammer-dbc.allowCorOverride", corOv);
+      if (insOv !== undefined) _writePath(patch, "flags.warhammer-dbc.allowInsOverride", insOv);
+      const actorView = {
+        type: "character",
+        system: this.system,
+        flags: this.flags,
+        getFlag: typeof this.getFlag === "function" ? this.getFlag.bind(this) : undefined
+      };
+      enforceRaceStatLocks(actorView, patch, options);
+      const updates = {};
+      if (corCur > 0 && patch.system.corruption.value === 0) updates["system.corruption.value"] = 0;
+      if (insCur > 0 && patch.system.insanity.value === 0) updates["system.insanity.value"] = 0;
+      if (Object.keys(updates).length) {
+        if (typeof this.updateSource === "function") {
+          this.updateSource(updates);
+        } else if (data && typeof data === "object") {
+          for (const [k, v] of Object.entries(updates)) _writePath(data, k, v);
+        }
+      }
+    }
+    return allowed;
+  }
+
   async _preUpdate(changed, options, user) {
     enforceRaceStatLocks(this, changed, options);
     return super._preUpdate?.(changed, options, user);
   }
 
-  prepareData() { super.prepareData(); }
+  prepareData() { super.prepareData?.(); }
   prepareBaseData() {
-    super.prepareBaseData();
+    super.prepareBaseData?.();
     if (RESTORE_DEFAULT_PICT[this.img]) this.img = RESTORE_DEFAULT_PICT[this.img];
   }
 
-  /** Данные для формул: тай-брейк инициативы по A и безопасные нули. */
-  getRollData() {
-    const data = super.getRollData();
+  /** Данные для формул: тай-брейк инициативы по A и безопасные нули (с защитой от циклов техники). */
+  getRollData(visited = new Set()) {
+    const seen = visited instanceof Set ? visited : new Set();
+    const data = super.getRollData?.() ?? {};
     data.initiative    ??= 0;
     data.initiativeMod ??= 0;
     data.initTie = (Number(this.system?.characteristics?.ag?.total) || 0) / 100;
     // Техника ходит на Инициативе водителя или пилота (нет их — командира, стрелка).
-    if (this.type === "vehicle") {
-      const crew = Array.isArray(this.system?.stations) ? this.system.stations : [];
-      const seat = ["driver", "pilot", "commander", "gunner"].map(r => crew.find(s => s.role === r && (s.uuid || s.actorUuid))).find(Boolean);
-      const seatUuid = seat?.uuid || seat?.actorUuid || "";
-      let op = null;
-      try { op = seatUuid ? fromUuidSync(seatUuid) : null; } catch (e) { op = null; }
-      op = op?.actor ?? op;
-      if (op && op !== this && op.getRollData) {
-        const d = op.getRollData();
-        data.initiative = d.initiative ?? 0; data.initiativeMod = d.initiativeMod ?? 0; data.initTie = d.initTie ?? 0;
+    if (this.type === "vehicle" && !seen.has(this) && !_rollDataInFlight.has(this)) {
+      seen.add(this);
+      _rollDataInFlight.add(this);
+      try {
+        const crew = Array.isArray(this.system?.stations) ? this.system.stations : [];
+        const seat = ["driver", "pilot", "commander", "gunner"]
+          .map(r => crew.find(s => s?.role === r && (s.uuid || s.actorUuid)))
+          .find(Boolean);
+        const seatUuid = seat?.uuid || seat?.actorUuid || "";
+        let op = null;
+        try {
+          op = (seatUuid && typeof globalThis.fromUuidSync === "function") ? globalThis.fromUuidSync(seatUuid) : null;
+        } catch { op = null; }
+        op = op?.actor ?? op;
+        if (op && op !== this && !seen.has(op) && !_rollDataInFlight.has(op) && typeof op.getRollData === "function") {
+          const d = op.getRollData(seen);
+          data.initiative = d?.initiative ?? 0;
+          data.initiativeMod = d?.initiativeMod ?? 0;
+          data.initTie = d?.initTie ?? 0;
+        }
+      } finally {
+        _rollDataInFlight.delete(this);
       }
     }
     return data;

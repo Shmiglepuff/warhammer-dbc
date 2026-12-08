@@ -15,7 +15,7 @@ import {
   computeSettingsStats
 } from "./schema.mjs";
 import { renderSettingsHubHTML } from "./render.mjs";
-import { THEMES, ACCENTS, currentTheme } from "../../ui/themes.mjs";
+import { THEMES, ACCENTS, currentTheme, registerThemeMenuOpener } from "../../ui/themes.mjs";
 import { playSfx } from "../../ui/sfx.mjs";
 import { playCue } from "../../ui/cogitator-audio.mjs";
 import { setScreenMode } from "../../ui/cogitator-terminal.mjs";
@@ -386,7 +386,7 @@ export class WarhammerSettingsApp extends ApplicationV2 {
         await this._writeSetting(item.key, item.default, { silentToast: true });
       }
       this._lastSavedText = `Личные настройки сброшены (${nowTimeStr()})`;
-      this.render();
+      if (this.rendered) this.render();
     });
 
     el.querySelector('[data-act="reset-section"]')?.addEventListener("click", async () => {
@@ -403,7 +403,7 @@ export class WarhammerSettingsApp extends ApplicationV2 {
         await this._writeSetting(item.key, item.default, { silentToast: true });
       }
       this._lastSavedText = `Раздел «${sec.label}» сброшен (${nowTimeStr()})`;
-      this.render();
+      if (this.rendered) this.render();
     });
 
     // ── Библиотеки компендиумов (только ГМ) ──
@@ -449,9 +449,9 @@ export class WarhammerSettingsApp extends ApplicationV2 {
         window: { title: "Синхронизировать компендиумы?" },
         content: "<p>Существующие записи компендиумов будут <b>перезаписаны</b> данными встроенных библиотек (статы, тексты, иконки, папки). Ваши ручные правки в этих записях пропадут.</p>"
       });
-      if (!ok) return;
+      if (!ok || this._seedBusy) return;
       this._seedBusy = true;
-      this.render();
+      if (this.rendered) this.render();
       try {
         const mod = await import("../../seed/runner.mjs");
         await mod.runSeeding({ force: true, sync: true });
@@ -472,9 +472,9 @@ export class WarhammerSettingsApp extends ApplicationV2 {
         window: { title: "Обновить готовых персонажей?" },
         content: "<p>Все актёры мира и непривязанные токены на сценах получат актуальные статы и тексты элитных архетипов, предметов, талантов, черт и психосил из библиотек системы.</p><p>Надетое снаряжение, патроны, качество, опыт, раны и пользовательские предметы <b>сохранятся</b>.</p>"
       });
-      if (!ok) return;
+      if (!ok || this._seedBusy) return;
       this._seedBusy = true;
-      this.render();
+      if (this.rendered) this.render();
       try {
         const { syncWorldActors } = await import("../../seed/world-sync.mjs");
         const rep = await syncWorldActors({ reason: "manual" });
@@ -525,6 +525,8 @@ export function openSystemSettings({ tab } = {}) {
   app.render({ force: true });
   return app;
 }
+
+registerThemeMenuOpener(openSystemSettings);
 
 /** Кнопка-лаунчер в правом сайдбаре Foundry (#settings). */
 function mountSettingsSidebarButton(element) {
@@ -588,6 +590,7 @@ let _registered = false;
 export function registerSystemSettingsUI() {
   if (_registered) return;
   _registered = true;
+  registerThemeMenuOpener(openSystemSettings);
 
   Hooks.once("init", () => {
     try {

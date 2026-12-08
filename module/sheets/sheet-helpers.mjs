@@ -3,7 +3,9 @@
 // Вся доменная логика разнесена по модулям в module/sheets/helpers/.
 
 import { CHARACTERISTICS } from "../constants/characteristics.mjs";
+import { buildEcg } from "../constants/body-map.mjs";
 import { calcDetailedReactions } from "../automation/combat/reaction-tracker.mjs";
+import { needContextBlock } from "./actor/lazy-tabs.mjs";
 import { CONDITIONS_DEF, buildActiveConditions } from "./helpers/conditions.mjs";
 import { buildSkillDisplay, applyStatsSkillsContext, applyAdvanceContext } from "./helpers/skills.mjs";
 import { buildShieldData, applyCombatWeaponsContext, applyGearContext, applyShieldsContext } from "./helpers/combat-gear.mjs";
@@ -16,52 +18,57 @@ import { applyPsyPowersContext, applyNavigatorPowersContext,
 export { CONDITIONS_DEF, buildSkillDisplay, buildShieldData };
 
 /**
- * Собрать контекст шаблона листа актора с ленивым гейтингом по вкладкам (`tabNeed`).
+ * Собрать контекст шаблона листа актора с ленивым гейтингом по манифесту вкладок (`tabNeed`).
  * Когда `tabNeed === null` (Демон-принц / Орда / Техника), вычисляются все блоки.
  */
 export function buildGetData(actor, tabNeed = null) {
   const system   = actor.system;
   const allItems = actor.items.contents;
   const need     = (tab) => !tabNeed || !!tabNeed[tab];
+  const needBlk  = (blk) => needContextBlock(tabNeed, blk);
 
   const context = {
     system,
     characteristics: CHARACTERISTICS,
     // В форму отдаём сохранённую базу, а не производный максимум с бонусами Веры / черт / хоумрулов.
-    // Иначе любое автосохранение листа записывает бонус обратно и повторно его суммирует.
     fateBaseMax:   actor._source?.system?.fate?.max ?? system.fate?.max ?? 0,
     woundsBaseMax: actor._source?.system?.wounds?.max ?? system.wounds?.max ?? 0,
     maxReactions:  calcDetailedReactions(actor).total
   };
 
-  if (need("stats"))   applyStatsSkillsContext(context, system);
-  if (need("advance")) applyAdvanceContext(context, system, allItems);
-  if (need("combat"))  applyCombatWeaponsContext(context, actor, system, allItems);
-  if (need("gear"))    applyGearContext(context, allItems);
+  if (needBlk("statsSkills"))   applyStatsSkillsContext(context, system);
+  if (needBlk("advance"))       applyAdvanceContext(context, system, allItems);
+  if (needBlk("combatWeapons")) applyCombatWeaponsContext(context, actor, system, allItems);
+  if (needBlk("gear"))          applyGearContext(context, allItems);
 
-  if (need("gear") || need("combat"))  applyShieldsContext(context, actor);
-  if (need("gear") || need("effects")) applyDrugsContext(context, allItems);
+  if (needBlk("shields")) applyShieldsContext(context, actor);
+  if (needBlk("drugs"))   applyDrugsContext(context, allItems);
 
   // Состояния (используются и в шапке, и на вкладке Тело).
   context.activeConditions = buildActiveConditions(system);
   context.conditionsDef    = CONDITIONS_DEF;
 
-  if (need("effects"))   applyBodyEffectsContext(context, actor, system, allItems);
-  if (need("abilities")) applyAbilitiesTalentsContext(context, allItems);
+  if (needBlk("bodyEffects")) {
+    applyBodyEffectsContext(context, actor, system, allItems);
+  } else if (needBlk("bodyEcg")) {
+    context.body = { ecg: buildEcg(system, !!actor.getFlag?.("warhammer-dbc", "deceased")) };
+  }
 
-  // «Книга Трона»: Вера — флаг showFaith нужен для панели вкладок всегда, а карточки только на вкладке Вера.
-  applyFaithContext(context, actor, system, allItems, need("faith"));
+  if (needBlk("abilitiesTalents")) applyAbilitiesTalentsContext(context, allItems);
 
-  if (need("notes")) applyAspirationsContext(context, system);
-  if (need("abilities") || need("haemonculus")) applyTraitsContext(context, allItems);
+  // «Книга Трона»: Вера — флаг showFaith нужен для панели вкладок всегда, карточки — по манифесту.
+  applyFaithContext(context, actor, system, allItems, needBlk("faith"));
 
-  if (need("psy") || need("combat") || need("advance")) applyPsyPowersContext(context, actor, allItems);
-  if (need("nav")) applyNavigatorPowersContext(context, system, allItems);
+  if (needBlk("aspirations")) applyAspirationsContext(context, system);
+  if (needBlk("traits"))      applyTraitsContext(context, allItems);
+
+  if (needBlk("psyPowers")) applyPsyPowersContext(context, actor, allItems);
+  if (needBlk("navPowers")) applyNavigatorPowersContext(context, system, allItems);
 
   applyGeneSeedContext(context, actor, system, allItems, need);
 
-  if (need("psy") && system.isPsyker) applyPsykerContext(context, system);
-  if (need("tech")) applyTechContext(context, system, allItems);
+  if (needBlk("psyker") && (system.isPsyker || context.psyPowers?.length)) applyPsykerContext(context, system);
+  if (needBlk("tech")) applyTechContext(context, system, allItems);
 
   return context;
 }

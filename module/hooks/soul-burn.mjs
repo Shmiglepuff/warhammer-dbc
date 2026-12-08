@@ -5,6 +5,8 @@ import { rollIcon }                from "../constants/roll-icons.mjs";
 import { evalTest, testOpts }      from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc }                     from "../helpers/html.mjs";
+import { resolveActor }            from "../helpers/actor-resolve.mjs";
+import { evaluateFatiguePenalty }  from "../automation/combat/reaction-tracker.mjs";
 import { sendGmRequest, registerGmRequestHandler, installGmRelay } from "../helpers/socket-auth.mjs";
 
 let _soulBurnRelayReady = false;
@@ -15,13 +17,23 @@ function _hasOwnerPerm(doc, user) {
   return (doc.ownership?.[user.id] ?? doc.ownership?.default ?? 0) >= 3;
 }
 
-function _isVisibleOnSceneOrCombat(actor, token) {
+function _resolveRequestScene(token, requester) {
+  if (token?.parent?.tokens) return token.parent;
+  const viewed = requester?.viewedScene ? globalThis.game?.scenes?.get?.(requester.viewedScene) : null;
+  const viewedAllowed = Boolean(viewed && (viewed.active || viewed.testUserPermission?.(requester, "OBSERVER")));
+  return (viewedAllowed ? viewed : null)
+    ?? globalThis.canvas?.scene
+    ?? globalThis.game?.scenes?.active
+    ?? null;
+}
+
+function _isVisibleOnSceneOrCombat(actor, token, scene = null) {
   if (!actor) return false;
   if (token?.hidden === true || actor.hidden === true || actor.token?.hidden === true) return false;
-  const scene = token?.parent?.tokens ? token.parent : (globalThis.canvas?.scene ?? globalThis.game?.scenes?.active ?? null);
+  const effScene = scene ?? (token?.parent?.tokens ? token.parent : (globalThis.canvas?.scene ?? globalThis.game?.scenes?.active ?? null));
   const combat = globalThis.game?.combat ?? null;
-  if (!scene && !combat) return true;
-  for (const t of (scene?.tokens ?? [])) {
+  if (!effScene && !combat) return true;
+  for (const t of (effScene?.tokens ?? [])) {
     if (!t || t.hidden) continue;
     if (token && (t === token || (t.uuid && t.uuid === token.uuid))) return true;
     if (actor.id && (t.actor?.id === actor.id || t.actorId === actor.id)) return true;
@@ -111,6 +123,7 @@ export function registerSoulBurnRelay() {
     const token = doc?.actor ? doc : null;
     if (!target) return;
 
+    const effScene = _resolveRequestScene(token, requester);
     if (!requester.isGM) {
       let authorized = _hasOwnerPerm(target, requester);
       if (!authorized && typeof msg.attackerUuid === "string" && msg.attackerUuid && typeof globalThis.fromUuid === "function") {
@@ -119,12 +132,11 @@ export function registerSoulBurnRelay() {
         if (_hasOwnerPerm(atkActor, requester)) authorized = true;
       }
       if (!authorized) {
-        const scene = globalThis.canvas?.scene ?? globalThis.game?.scenes?.active ?? null;
-        for (const t of (scene?.tokens ?? [])) {
+        for (const t of (effScene?.tokens ?? [])) {
           if (_hasOwnerPerm(t?.actor, requester)) { authorized = true; break; }
         }
       }
-      if (!authorized || (!_hasOwnerPerm(target, requester) && !_isVisibleOnSceneOrCombat(target, token))) {
+      if (!authorized || (!_hasOwnerPerm(target, requester) && !_isVisibleOnSceneOrCombat(target, token, effScene))) {
         console.warn("Warhammer DBC | whSoulBurn отклонён: недостаточно прав или цель скрыта", msg);
         return;
       }
@@ -135,19 +147,6 @@ export function registerSoulBurnRelay() {
 
 if (typeof globalThis.Hooks?.once === "function") {
   globalThis.Hooks.once("ready", () => registerSoulBurnRelay());
-}
-
-function _resolveActor(id, uuid = "") {
-  if (uuid && typeof globalThis.fromUuidSync === "function") {
-    try {
-      const doc = fromUuidSync(uuid);
-      const a = doc?.actor ?? doc;
-      if (a) return a;
-    } catch { /* ignore */ }
-  }
-  return canvas.tokens?.placeables?.find(t => t.actor?.id === id)?.actor
-    ?? game.actors?.get(id)
-    ?? null;
 }
 
 /** Привязывает обработчик кнопки «Выжигание Души» в карточках чата. */
@@ -164,7 +163,7 @@ export function bindSoulBurnHandlers(html) {
 
 /** Инициирует Выжигание Души от псайкера по отмеченной/выбранной цели. */
 export async function _resolveSoulBurn(attackerId, attackerUuid = "") {
-  const attacker = _resolveActor(attackerId, attackerUuid);
+  const attacker = resolveActor({ uuid: attackerUuid, id: attackerId });
   if (!attacker) return ui.notifications.warn("⚠️ Не найден псайкер-источник.");
 
   const targets  = [...(game.user.targets ?? [])];
@@ -185,13 +184,15 @@ async function _executeSoulBurn(attacker, target, targetTok = null) {
   const rollMode = chatMode();
   const allRolls = [];
 
-  const pWp = attacker.system.characteristics?.wp?.total ?? 0;
-  const pPr = attacker.system.psyker?.currentRating ?? 0;
-  const pEff = pWp + 5 * pPr;
+  const pWp  = attacker.system.characteristics?.wp?.total ?? 0;
+  const pPr  = attacker.system.psyker?.currentRating ?? 0;
+  const pFat = evaluateFatiguePenalty(attacker, "wp").penalty;
+  const pEff = pWp + 5 * pPr + pFat;
 
-  const tWp = target.system.characteristics?.wp?.total ?? 0;
-  const tPr = target.system.psyker?.currentRating ?? 0;
-  const tEff = tWp + 5 * tPr;
+  const tWp  = target.system.characteristics?.wp?.total ?? 0;
+  const tPr  = target.system.psyker?.currentRating ?? 0;
+  const tFat = (target.type === "vehicle" || target.type === "horde") ? 0 : evaluateFatiguePenalty(target, "wp").penalty;
+  const tEff = tWp + 5 * tPr + tFat;
 
   // Бросок псайкера (с evalTest: криты 1-5/96-100, Unnatural WP, отравление)
   const pRoll = await new Roll("1d100").evaluate(); allRolls.push(pRoll);
@@ -246,11 +247,17 @@ async function _executeSoulBurn(attacker, target, targetTok = null) {
       relayTag = " (требуется ГМ)";
     }
 
+    const isVeh = target.type === "vehicle";
+    const curS  = Number(target.system?.structure?.value) || 0;
+    const curSC = Number(target.system?.structure?.critical) || 0;
+    const newS  = Math.max(0, curS - dmg);
+    const newSC = curSC + Math.max(0, dmg - curS);
+
     const maxW   = target.system.wounds?.max ?? 0;
     const isDaemon = target.type === "daemon" || target.type === "demonPrince"
       || target.items?.some(i => i.type === "trait" && /^Daemonic\b|Демонический/i.test(i.name));
     const deathThreshold = maxW + (isDaemon ? 1 : 7);   // стр. 290: живые −(Макс+7), демоны −(Макс+1)
-    const soulDestroyed  = target.type !== "horde" && target.type !== "vehicle" && newC >= deathThreshold;
+    const soulDestroyed  = target.type !== "horde" && !isVeh && newC >= deathThreshold;
     const painLine = painSoak.painSpent > 0
       ? `<div class="roll-threshold">💜 Через Боль: сожжено <b>${painSoak.painSpent}</b> Очк. Боли (${painSoak.painBefore} → ${painSoak.painAfter}), поглощено <b>${painSoak.soaked}</b> урона, прошло в Раны: <b>${remDmg}</b></div>`
       : "";
@@ -260,7 +267,9 @@ async function _executeSoulBurn(attacker, target, targetTok = null) {
         ${painLine}
         ${target.type === "horde"
           ? `<div class="roll-threshold">Орда: −1 Магнитуды</div>`
-          : `<div class="roll-threshold">Раны: <b>${curW}</b> → <b>${newW}</b>${newC > curC ? ` | Крит. раны: <b>${newC}</b>` : ""}</div>`}
+          : isVeh
+            ? `<div class="roll-threshold">Структура: <b>${curS}</b> → <b>${newS}</b>${newSC > curSC ? ` | Крит. структура: <b>${newSC}</b>` : ""}</div>`
+            : `<div class="roll-threshold">Раны: <b>${curW}</b> → <b>${newW}</b>${newC > curC ? ` | Крит. раны: <b>${newC}</b>` : ""}</div>`}
         ${soulDestroyed ? `<div class="roll-threshold" style="color:#ff7a6b;"><b>${rollIcon("skull","#ff6b6b")}Душа разорвана на куски — цель уничтожена!</b></div>` : ""}
       </div>`;
   }
@@ -270,9 +279,9 @@ async function _executeSoulBurn(attacker, target, targetTok = null) {
     content: `
       <div class="wh-roll-result">
         <div class="roll-header">${rollIcon("fire","#ff8a3a")}Выжигание Души → ${esc(target.name)}</div>
-        <div class="roll-threshold">Псайкер W+tPR×5 → Порог <b>${pEff}</b> | Бросок <b>${pRv}</b>
+        <div class="roll-threshold">Псайкер W+tPR×5${pFat ? ` ${pFat >= 0 ? "+" : "−"}${Math.abs(pFat)} уст.` : ""} → Порог <b>${pEff}</b> | Бросок <b>${pRv}</b>
           ${pSucc ? `<span class="roll-success">(успех, ${pDoS} ст.)</span>` : `<span class="roll-failure">(провал)</span>`}</div>
-        <div class="roll-threshold">Цель W+tPR×5 → Порог <b>${tEff}</b> | Бросок <b>${tRv}</b>
+        <div class="roll-threshold">Цель W+tPR×5${tFat ? ` ${tFat >= 0 ? "+" : "−"}${Math.abs(tFat)} уст.` : ""} → Порог <b>${tEff}</b> | Бросок <b>${tRv}</b>
           ${tSucc ? `<span class="roll-success">(успех, ${tDoS} ст.)</span>` : `<span class="roll-failure">(провал)</span>`}</div>
         <div class="roll-outcome">${burned
           ? `<span class="roll-failure">Душа выжжена — ${net} чист. Успех(ов)!</span>`

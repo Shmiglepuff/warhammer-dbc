@@ -1,0 +1,273 @@
+// module/sheets/character/attack-execute.mjs
+// Выполнение броска атаки из диалога, запуск атаки с приёмом и безоружная атака.
+
+import { _executeAttackRoll } from "../../combat/attack.mjs";
+import { MELEE_STANCES, MELEE_TECHNIQUES } from "../../constants/combat.mjs";
+import { DAMAGE_TYPES } from "../../constants/items.mjs";
+import { rollIcon } from "../../constants/roll-icons.mjs";
+import { esc } from "../../helpers/html.mjs";
+import { evalTest, testNotes, testOpts } from "../../helpers/test.mjs";
+import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
+import { _resolveCharFormula } from "./shared.mjs";
+
+const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
+
+export async function executeAttackFromDialog(sheet, rootEl, m, state) {
+  const { actor, item, techniqueOpts, isThrown, rofModes, aimTargets, condModList,
+    stanceDef, tgtIsVehicle, tgtDeathWorld, wp, vehDef, extraAimMod, atkProfile,
+    attackNote, gripKey, gripDef, cmdAtk } = m;
+
+  const root = rootEl?.[0] ?? rootEl;
+  const q = sel => root?.querySelector?.(sel) ?? null;
+  const qAll = sel => root?.querySelectorAll?.(sel) ?? [];
+
+  if (state.autoFail) {
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="wh-roll-result">
+        <div class="roll-header">${rollIcon("sword")}${esc(item.name)}</div>
+        <div class="roll-outcome">
+          <span class="roll-failure">Автоматический провал (Ослеплён)</span>
+        </div></div>`
+    }, chatMode()));
+    return null;
+  }
+
+  const selectedChar = q("#atk-char")?.value;
+  const threshold = parseInt(q("#atk-threshold")?.value, 10) || 0;
+  const modifier = parseInt(q("#atk-modifier")?.value, 10) || 0;
+  const rofChecked = q("input[name='atk-rof']:checked");
+  const rofMode = rofChecked?.value || rofModes[0]?.value;
+  const rofBonus = parseInt(rofChecked?.dataset.bonus, 10) || 0;
+  const aimSel = q("#atk-aim");
+  const aimVal = aimSel?.value;
+  const aimPenalty = parseInt(aimSel?.options?.[aimSel.selectedIndex]?.dataset?.penalty, 10) || 0;
+  const aimTarget = aimTargets.find(t => t.value === aimVal);
+  const newAiming = q("input[name='atk-aiming']:checked")?.value || "none";
+  const pointBlank = Boolean(q("#atk-pointblank")?.checked)
+    || Boolean(q('.atk-mod-cb[data-label="Дистанция в упор"]')?.checked);
+
+  let modSum = 0;
+  const thrownMeleeNow = isThrown && (rofMode === "melee" || rofMode === "charge");
+  qAll(".atk-mod-cb:not([data-autofail]):checked").forEach(cb => {
+    modSum += parseInt(cb.dataset.value, 10) || 0;
+  });
+  if (thrownMeleeNow) {
+    qAll(".atk-mod-cb[data-autofail='true']:checked").forEach(() => { modSum -= 30; });
+  }
+
+  const ammoCondSel = [];
+  qAll(".atk-ammo-cond:checked").forEach(cb => {
+    modSum += parseInt(cb.dataset.atk, 10) || 0;
+    const c = condModList[parseInt(cb.dataset.idx, 10)];
+    if (c) ammoCondSel.push(c);
+  });
+  qAll(".atk-tal-cb:checked:not(:disabled)").forEach(cb => { modSum += parseInt(cb.dataset.value, 10) || 0; });
+  const talentToggles = [...qAll(".atk-tal-toggle:checked")].map(cb => cb.dataset.key);
+  const ammoCondDmg = ammoCondSel.reduce((n, c) => n + (Number(c.dmg) || 0), 0);
+  const ammoCondPen = ammoCondSel.reduce((n, c) => n + (Number(c.pen) || 0), 0);
+  const ammoCondDmgDice = ammoCondSel.reduce((n, c) => n + (Number(c.dmgDice) || 0), 0);
+  const ammoCondProps = ammoCondSel.flatMap(c => c.wp || []);
+  const ammoCondRemove = ammoCondSel.flatMap(c => c.rm || []);
+
+  const techPreSwift = !!techniqueOpts.isSwift;
+  const techPreLight = !!techniqueOpts.isLightning;
+  const isSwift = techPreSwift || Boolean(q("#atk-swift")?.checked);
+  const isLightning = techPreLight || Boolean(q("#atk-lightning")?.checked);
+  const isAllOut = rofMode === "allout" || techniqueOpts.baseKey === "fullatk";
+  const extraBonus = (!techPreSwift && !techPreLight)
+    ? (isLightning ? -20 : (isSwift ? -10 : 0))
+    : 0;
+  const effectiveTechOpts = (!techniqueOpts.techniqueLabel && (isSwift || isLightning))
+    ? (() => {
+        const td = MELEE_TECHNIQUES[isLightning ? "lightning" : "swift"];
+        return {
+          ...techniqueOpts,
+          techKey: isLightning ? "lightning" : "swift",
+          techniqueLabel: td.label,
+          techniqueNote: td.note,
+          stanceLabel: stanceDef?.label,
+          chatNote: td.chatNote,
+          isSwift, isLightning,
+          noCleaveWhirlwind: true
+        };
+      })()
+    : techniqueOpts;
+
+  const finalThreshold = threshold + modifier + modSum + rofBonus + aimPenalty + extraBonus;
+
+  if ((actor.system.aiming || "none") !== "none") {
+    await actor.update({ "system.aiming": "none" });
+  }
+
+  const shortRange = Boolean(q("#atk-shortrange")?.checked);
+  const bandIdx = Number(q("#atk-band")?.value ?? -1);
+  const weaponOff = Boolean(q("#atk-weaponoff")?.checked);
+  const maximal = Boolean(q("#atk-maximal")?.checked);
+  const vehicleSide = aimTarget?.forceRear ? "rear" : (tgtIsVehicle ? (q("#atk-veh-side")?.value || "") : "");
+  const aimed = newAiming !== "none" && !(wp.noAim || (vehDef.blockAim && !pointBlank));
+
+  await _executeAttackRoll(
+    actor, item, selectedChar, finalThreshold, rofMode, aimTarget,
+    {
+      isSwift, isLightning, isAllOut,
+      techniqueOpts: effectiveTechOpts,
+      shortRange, maximal, bandIdx, pointBlank, vehicleSide,
+      cover: parseInt(q("#atk-cover")?.value, 10) || 0,
+      helpless: Boolean(q("#atk-helpless")?.checked),
+      aimed,
+      profile: atkProfile, attackNote,
+      weaponOff, gripKey,
+      gripProps: gripDef ? gripDef.addProps : [],
+      gripDmgFlat: gripDef ? gripDef.dmgFlat : 0,
+      gripSbHalf: gripDef ? gripDef.sbHalf : false,
+      gripSecDieDrop: !!(gripDef?.secDieDrop),
+      ammoCondProps, ammoCondRemove, ammoCondDmg, ammoCondPen, ammoCondDmgDice, talentToggles,
+      ammoCondLabels: ammoCondSel.map(c => c.label),
+      aimingLabel: aimed
+        ? (wp.eldarAccurate
+            ? (newAiming === "half"
+                ? `Полу-прицеливание → Полное (${sgn(20 + extraAimMod)}, Эльдарское Меткое)`
+                : `Полное прицеливание ×2 (${sgn(40 + extraAimMod)}, Эльдарское Меткое)`)
+            : (newAiming === "half"
+                ? `Полу-прицеливание (${sgn(10 + extraAimMod)})`
+                : `Полное прицеливание (${sgn(20 + extraAimMod)})`))
+        : "",
+      commandPresence: !!cmdAtk.presence.extreme,
+      bringItDownDice: q("#atk-bring-it-down")?.checked ? 1 : 0,
+      targetDeathWorld: tgtDeathWorld
+    }
+  );
+  return true;
+}
+
+export async function showAttackDialogWithTechnique(sheet, item, techDef, stanceDef, techKey = "") {
+  await sheet._showAttackDialog(item, {
+    techKey,
+    techniqueLabel: techDef.label,
+    techniqueNote: techDef.note,
+    stanceLabel: stanceDef?.label,
+    chatNote: techDef.chatNote,
+    targetDodgeMod: techDef.targetDodgeMod ?? 0,
+    targetParryMod: techDef.targetParryMod ?? 0,
+    extraBonus: techDef.wsBonus,
+    isBase: !!techDef.isBase,
+    baseKey: techDef.isBase ? ({ "Натиск": "charge", "Полная Атака": "fullatk" }[techDef.label] || "careful") : "",
+    allowedBases: Array.isArray(techDef.allowedBases) ? techDef.allowedBases : null,
+    isSwift: !!techDef.isSwift,
+    isLightning: !!techDef.isLightning,
+    noCleaveWhirlwind: !!techDef.noCleaveWhirlwind,
+    sbHalf: !!techDef.sbHalf,
+    ignoreDome: !!techDef.ignoreDome,
+    noCalledShot: !!techDef.noCalledShot,
+    forceHead: !!techDef.forceHead,
+    ignorePrimitive: !!techDef.ignorePrimitive,
+    stunOnly: !!techDef.stunOnly
+  });
+}
+
+export async function showAttackDialogNoWeapon(sheet, techDef) {
+  const actor = sheet.actor;
+  const ws = actor.system.characteristics.ws?.total ?? 0;
+  const stance = actor.system.meleeStance || "standard";
+  const stBon = MELEE_STANCES[stance]?.wsBonus ?? 0;
+  const fatigue = sheet._getFatiguePenalty("ws");
+  const baseBon = techDef.isBase ? 0 : 10;
+  const final = ws + baseBon + techDef.wsBonus + stBon + fatigue;
+
+  const roll = await new Roll("1d100").evaluate();
+  const rv = roll.total;
+  const test = evalTest(rv, final, testOpts(actor, "ws"));
+  const hit = test.success;
+  const deg = test.deg;
+  const wsB = Math.max(1, actor.system.characteristics.ws?.bonus ?? 1);
+  const hitsCount = !hit ? 0
+    : techDef.isLightning ? Math.min(deg, wsB)
+    : techDef.isSwift ? Math.min(Math.ceil(deg / 2), wsB)
+    : 1;
+  const hitsNote = hitsCount > 1 ? ` (${hitsCount} попадани${hitsCount < 5 ? "я" : "й"})` : "";
+  const rollMode = chatMode();
+  const outcome = (hit
+    ? `<span class="roll-success">Попадание — ${deg} ${_degWord(deg)}${hitsNote}</span>`
+    : `<span class="roll-failure">Промах — ${deg} ${_degWord(deg)}</span>`) + testNotes(test);
+
+  const locRoll = rv === 100 ? 100 : Math.min(Math.max(parseInt(String(rv).padStart(2, "0").split("").reverse().join(""), 10) || 1, 1), 100);
+  const HIT_LOC_RANGES = [
+    [1, 10, "Голова"], [11, 20, "П. Рука"], [21, 30, "Л. Рука"],
+    [31, 70, "Торс"], [71, 85, "П. Нога"], [86, 100, "Л. Нога"]
+  ];
+  const hitLocLabel = techDef.forceHead
+    ? "Голова"
+    : (HIT_LOC_RANGES.find(([a, b]) => locRoll >= a && locRoll <= b)?.[2] || "Торс");
+
+  const evCrit = test.critSuccess ? -30 : 0;
+  const evCost = techDef.cheapShot ? 2 : 1;
+  const atkSize = Number(actor.system?.sizeTotal ?? actor.system?.size) || 0;
+  const unarmedParry = techDef.headerSuffix ? 0 : 20;
+  const defButtons = hit ? `
+    <div class="roll-defense-section">
+      <div class="roll-defense-title">${rollIcon("shield","#4dffa6")}Защита цели (выберите токен защищающегося):</div>
+      <div class="roll-defense-btns">
+        <button class="wh-dodge-btn" type="button" data-extra-mod="${evCrit}" data-hits="${Math.max(1, hitsCount)}" data-cost="${evCost}">Уклонение</button>
+        <button class="wh-parry-btn" type="button" data-extra-mod="${evCrit}" data-hits="${Math.max(1, hitsCount)}" data-cost="${evCost}"
+          data-attacker-size="${atkSize}" data-unarmed-attack="${unarmedParry ? 1 : 0}">Парирование</button>
+      </div>
+    </div>` : "";
+
+  const allRolls = [roll];
+  let unarmedDmgSection = "";
+  if (hit && techDef.damage) {
+    const isAstartes = actor.items.some(i => i.type === "talent" && /Unarmed Warrior|Безоружный Воин/i.test(i.name));
+    const dmgSrc = (isAstartes && techDef.damageAstartes) ? techDef.damageAstartes : techDef.damage;
+    const dmgFormula = _resolveCharFormula(dmgSrc, actor.system.characteristics, actor.system.corruptionBonus ?? 0);
+    try {
+      const dmgRoll = await new Roll(dmgFormula).evaluate();
+      allRolls.push(dmgRoll);
+      let hasExtreme = false;
+      for (const term of (dmgRoll.terms || [])) {
+        if (term.faces && term.results) {
+          for (const r of term.results) if (r.active && r.result >= term.faces) hasExtreme = true;
+        }
+      }
+      if (actor.system?.minorNpc) hasExtreme = false;
+      const dtLabel = DAMAGE_TYPES[techDef.damageType] || techDef.damageType || "Ударный";
+      unarmedDmgSection = `
+        <div class="roll-damage-section">
+          <div class="roll-damage-label">Урон (${esc(dtLabel)}, Проб. ${techDef.pen || 0})${isAstartes ? " · Unarmed Warrior" : ""}: <b>${dmgRoll.total}</b>${techDef.props ? ` · ${esc(techDef.props)}` : ""}${hasExtreme ? " · <b>Экстремальный!</b>" : ""}</div>
+          <button class="wh-apply-dmg-btn" type="button"
+            data-damage="${dmgRoll.total}" data-penetration="${techDef.pen || 0}"
+            data-damage-type="${esc(techDef.damageType || "impact")}" data-subtype="Cr"
+            data-hit-location="${esc(hitLocLabel)}" data-melee-size="${atkSize}"
+            data-primitive="${techDef.ignorePrimitive ? 0 : 1}" data-extreme="${hasExtreme ? 1 : 0}"
+            data-stun-only="${techDef.stunOnly ? 1 : 0}"
+            data-weapon-name="${esc(techDef.label)}" data-attacker="${esc(actor.name)}">
+            Применить урон: ${dmgRoll.total} → ${esc(hitLocLabel)}
+          </button>
+        </div>`;
+    } catch (e) { console.error("Безоружный урон:", e); }
+  }
+
+  await ChatMessage.create(applyChatMode({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `
+      <div class="wh-roll-result">
+        <div class="roll-technique-block">${rollIcon("sword")}Приём: <b>${esc(techDef.label)}</b>
+          ${techDef.chatNote ? `<div class="roll-technique-note">${esc(techDef.chatNote)}</div>` : ""}
+        </div>
+        <div class="roll-header">${rollIcon("sword")}${esc(techDef.label)} ${techDef.headerSuffix ? `— ${esc(techDef.headerSuffix)}` : "(без оружия)"}</div>
+        <div class="roll-threshold">
+          WS: <b>${ws}</b>
+          ${baseBon ? ` база +${baseBon}` : ""}
+          ${stBon !== 0 ? ` стойка ${stBon >= 0 ? "+" : ""}${stBon}` : ""}
+          ${techDef.wsBonus !== 0 ? ` ${techDef.wsBonus >= 0 ? "+" : ""}${techDef.wsBonus}` : ""}
+          ${fatigue !== 0 ? ` усталость ${fatigue}` : ""}
+          → Порог: <b>${final}</b>
+        </div>
+        <div class="roll-dice">Бросок: <b>${rv}</b></div>
+        <div class="roll-outcome">${outcome}</div>
+        ${unarmedDmgSection}
+        ${defButtons}
+      </div>`,
+    rolls: allRolls, sound: CONFIG.sounds.dice
+  }, rollMode));
+}

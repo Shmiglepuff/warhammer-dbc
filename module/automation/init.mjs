@@ -103,6 +103,8 @@ import {
   syncPackInitiativeInCombat,
   pruneDeletedMinionLinks,
   registerMinionCleanupHooks,
+  applyExoditeBeastSuppression,
+  restoreExoditeBeastSuppression,
   openMinionManager
 } from "./apps/minion-manager.mjs";
 import {
@@ -133,55 +135,64 @@ export const AUTOMATION_SETTINGS_DEF = [
     key: "enableActiveEffects",
     name: "Автоматика ActiveEffect и Ярости (Frenzy)",
     hint: "Применять ActiveEffect (характеристики, броня, инициатива, скорость) и состояние Frenzy/Battle Rage в расчётах персонажа.",
-    default: true
+    default: true,
+    requiresReload: true
   },
   {
     key: "autoAbsorbAblative",
     name: "Автопоглощение слоями Аблативных Ран",
     hint: "Списывать входящий урон в первую очередь из временных слоёв Аблативных Ран актора (Вирус Жизни, психосилы, щиты).",
-    default: true
+    default: true,
+    requiresReload: true
   },
   {
     key: "enableUndoDamage",
     name: "Кнопка «Откатить урон» на карточках",
     hint: "Сохранять снапшоты Ран/Критов/Состояний до 10 шагов назад и добавлять кнопку отката в чат.",
-    default: true
+    default: true,
+    requiresReload: true
   },
   {
     key: "enableTypedReactions",
     name: "Раздельные Реакции (Step Aside / Избегание)",
     hint: "Отслеживать раздельный пул Реакций (Базовые / Избегание / Уклонение) с учётом Step Aside и Защитной стойки на карточках защиты.",
-    default: true
+    default: true,
+    requiresReload: true
   },
   {
     key: "enableTurnAutomation",
     name: "Автоматика ходов (Regeneration, Stuff of Nightmares, Undying)",
     hint: "Автоматически выполнять тики Регенерации, снятие Кровотечения/Оглушения/Ядов и отсчёт Undying на смене хода (только у активного ГМа).",
-    default: true
+    default: true,
+    requiresReload: true
   },
   {
     key: "enableTalentPack",
     name: "Расширенный пакет талантов (+43 таланта/черты)",
     hint: "Добавляет в TALENT_MECH и провайдеры атак/тестов более 40 боевых, защитных и элитных механик.",
-    default: true
+    default: true,
+    requiresReload: true
   },
   {
     key: "enableCustomElites",
     name: "Кастомная элитка «Загонщик» (3000 XP)",
     hint: "Включает сбалансированного падшего Арбитра-кинолога «Загонщик» и авто-выдачу снаряжения из реестра ELITE_ARCHETYPES.",
-    default: true
+    default: true,
+    requiresReload: true
   },
   {
     key: "enableChatActions",
     name: "Кнопки действий в чате (Контратака, Перебросы, Deny the Witch)",
     hint: "Добавляет интерактивные кнопки на карточки атак, парирований и психосил.",
-    default: true
+    default: true,
+    requiresReload: true
   },
   {
     key: "enableHotbarMacros",
     name: "Хотбар-макросы (hotbarDrop) и кнопки панели сцены",
     hint: "Позволяет перетаскивать оружие, навыки, силы и действия на панель макросов и добавляет кнопки Хаба Элиток и Менеджера Миньонов.",
-    default: true
+    default: true,
+    requiresReload: true
   }
 ];
 
@@ -196,7 +207,8 @@ export function registerAutomationSettings() {
       scope: "world",
       config: true,
       type: Boolean,
-      default: s.default
+      default: s.default,
+      requiresReload: Boolean(s.requiresReload)
     });
   }
 }
@@ -283,6 +295,8 @@ export function buildAutomationApi() {
     computeSharedInitiativeOrder,
     syncPackInitiativeInCombat,
     pruneDeletedMinionLinks,
+    applyExoditeBeastSuppression,
+    restoreExoditeBeastSuppression,
     openMinionManager,
     // Hotbar macros
     buildHotbarMacroSpec,
@@ -304,20 +318,50 @@ export function buildAutomationApi() {
 
 let _initialized = false;
 let _coreProvidersRegistered = false;
+let _setupProvidersRegistered = false;
+let _psySocketRegistered = false;
 
-/** Инициализация встроенной автоматизации (вызывается на хуке `ready`). */
-export async function initializeAutomation() {
+function isLegacyAutomationModuleActive() {
+  return Boolean(globalThis.game?.modules?.get?.(LEGACY_MODULE_ID)?.active);
+}
+
+/**
+ * Регистрация провайдеров производных данных и талантов на хуке `setup`
+ * (до первичного `Actor.prepareData()` всех мировых актёров и сцен в Foundry VTT).
+ */
+export function setupAutomationProviders() {
   // Базовые провайдеры Силовой Брони и Психосил являются частью ядра системы и
   // должны регистрироваться всегда, даже если активен устаревший внешний модуль.
   if (!_coreProvidersRegistered) {
     _coreProvidersRegistered = true;
     registerPowerArmourProviders(talentMechanicsMod);
     registerPsyProviders(talentMechanicsMod);
+  }
+
+  if (isLegacyAutomationModuleActive()) return false;
+  if (_setupProvidersRegistered) return true;
+  _setupProvidersRegistered = true;
+
+  if (getSetting("enableActiveEffects", true)) {
+    registerDerivedEnhancements(derivedCharacterMod);
+  }
+  if (getSetting("enableTalentPack", true)) {
+    registerTalentPack(talentMechanicsMod);
+  }
+  return true;
+}
+
+/** Инициализация встроенной автоматизации (вызывается на хуке `ready`). */
+export async function initializeAutomation() {
+  // Идемпотентная гарантия: если setupAutomationProviders() уже вызвался на хуке `setup`, повторная регистрация не выполняется.
+  setupAutomationProviders();
+
+  if (!_psySocketRegistered) {
+    _psySocketRegistered = true;
     registerPsySocketHandler();
   }
 
-  const legacyActive = Boolean(globalThis.game?.modules?.get?.(LEGACY_MODULE_ID)?.active);
-  if (legacyActive) {
+  if (isLegacyAutomationModuleActive()) {
     console.warn(`${NS} | Обнаружен активный внешний модуль '${LEGACY_MODULE_ID}'. Встроенная автоматизация пропущена во избежание дублирования хуков.`);
     if (!globalThis.game?.user || globalThis.game.user.isGM) {
       globalThis.ui?.notifications?.warn?.(
@@ -350,12 +394,6 @@ export async function initializeAutomation() {
   }
   globalThis.wda = api;
 
-  if (getSetting("enableActiveEffects", true)) {
-    registerDerivedEnhancements(derivedCharacterMod);
-  }
-  if (getSetting("enableTalentPack", true)) {
-    registerTalentPack(talentMechanicsMod);
-  }
   if (getSetting("enableCustomElites", true) && typeof eliteGearMod.registerCustomElites === "function") {
     // Элитные архетипы (~1 МБ) не грузим на старте у игроков: Загонщик уже прошит в elite-archetypes.mjs,
     // а дозаливка в компендиумы нужна только активному ГМу.
@@ -387,28 +425,6 @@ export async function initializeAutomation() {
   }
   registerMinionCleanupHooks();
 
-  // Пересчитать производные данные загруженных актёров + непривязанных токенов ТОЛЬКО активной/просматриваемой сцены
-  // (не инстанциируем сотни синтетических актёров из десятков неактивных сцен на старте).
-  try {
-    const seen = new Set();
-    for (const actor of g?.actors?.contents ?? []) {
-      if (!actor || seen.has(actor.uuid)) continue;
-      seen.add(actor.uuid);
-      if (typeof actor.prepareData === "function") actor.prepareData();
-    }
-    const activeScene = globalThis.canvas?.scene || g?.scenes?.viewed || g?.scenes?.active || null;
-    if (activeScene) {
-      for (const tokDoc of activeScene.tokens?.contents ?? activeScene.tokens ?? []) {
-        const actor = tokDoc?.actor;
-        if (!actor || tokDoc?.actorLink || seen.has(actor.uuid)) continue;
-        seen.add(actor.uuid);
-        if (typeof actor.prepareData === "function") actor.prepareData();
-      }
-    }
-  } catch (err) {
-    console.warn(`${NS} | Пересчёт актёров при старте:`, err);
-  }
-
   console.log(`${NS} | Встроенная автоматизация Warhammer DBC инициализирована.`);
   return api;
 }
@@ -416,6 +432,10 @@ export async function initializeAutomation() {
 if (typeof globalThis.Hooks?.once === "function") {
   globalThis.Hooks.once("init", () => {
     registerAutomationSettings();
+  });
+
+  globalThis.Hooks.once("setup", () => {
+    setupAutomationProviders();
   });
 
   globalThis.Hooks.once("ready", () => {

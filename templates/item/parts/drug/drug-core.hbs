@@ -1,0 +1,78 @@
+{{!-- ── ОСНОВНЫЕ ХАРАКТЕРИСТИКИ ПРЕПАРАТА ───────────────────────────────── --}}
+<div class="item-section">
+  <div class="item-section-title">ХАРАКТЕРИСТИКИ ПРЕПАРАТА</div>
+
+  <div class="weapon-row">
+    <label class="wr-label">Категория</label>
+    <select name="system.drugCategory" class="wr-select">
+      <option value="medicine" {{#if (eq system.drugCategory "medicine")}}selected{{/if}}>💊 Медицина</option>
+      <option value="narcotic" {{#if (eq system.drugCategory "narcotic")}}selected{{/if}}>💉 Наркотики</option>
+      <option value="poison"   {{#if (eq system.drugCategory "poison")}}selected{{/if}}>☠️ Яды</option>
+      <option value="elixir"   {{#if (eq system.drugCategory "elixir")}}selected{{/if}}>⚗️ Эликсиры</option>
+    </select>
+    <label class="wr-label">Приём</label>
+    <select name="system.deliveryMethod" class="wr-select-sm">
+      <option value="injection"   {{#if (eq system.deliveryMethod "injection")}}selected{{/if}}>Инъекция</option>
+      <option value="gas"         {{#if (eq system.deliveryMethod "gas")}}selected{{/if}}>Газ/Аэрозоль</option>
+      <option value="liquid"      {{#if (eq system.deliveryMethod "liquid")}}selected{{/if}}>Жидкость</option>
+      <option value="smoke"       {{#if (eq system.deliveryMethod "smoke")}}selected{{/if}}>Курение</option>
+      <option value="patch"       {{#if (eq system.deliveryMethod "patch")}}selected{{/if}}>Припарка</option>
+      <option value="pill"        {{#if (eq system.deliveryMethod "pill")}}selected{{/if}}>Таблетка</option>
+      <option value="food"        {{#if (eq system.deliveryMethod "food")}}selected{{/if}}>Еда (яд)</option>
+      <option value="wound"       {{#if (eq system.deliveryMethod "wound")}}selected{{/if}}>Рана (яд)</option>
+      <option value="contact"     {{#if (eq system.deliveryMethod "contact")}}selected{{/if}}>Контакт (яд)</option>
+      <option value="gas_contact" {{#if (eq system.deliveryMethod "gas_contact")}}selected{{/if}}>Газ-Контакт</option>
+      <option value="gas_eye"     {{#if (eq system.deliveryMethod "gas_eye")}}selected{{/if}}>Газ-Глаза</option>
+    </select>
+    <label class="wr-label">Кол-во</label>
+    <input type="number" name="system.quantity" value="{{system.quantity}}" min="0" class="wr-input-xs"/>
+    <label class="wr-label">Вес</label>
+    <input type="number" name="system.weight" value="{{system.weight}}" min="0" step="0.1" class="wr-input-xs"/>
+  </div>
+
+  <div class="weapon-row">
+    <label class="wr-label">Доступность</label>
+    <select name="system.availability" class="wr-select-sm">
+      <option value="-5" {{#if (eq system.availabilityStr "-5")}}selected{{/if}}>−5 Повсеместно</option>
+      <option value="-4" {{#if (eq system.availabilityStr "-4")}}selected{{/if}}>−4 Распростр.</option>
+      <option value="-3" {{#if (eq system.availabilityStr "-3")}}selected{{/if}}>−3 Изобильно</option>
+      <option value="-2" {{#if (eq system.availabilityStr "-2")}}selected{{/if}}>−2 Обычно</option>
+      <option value="-1" {{#if (eq system.availabilityStr "-1")}}selected{{/if}}>−1 Средне</option>
+      <option value="0"  {{#if (eq system.availabilityStr "0")}}selected{{/if}}>0 Дефицит</option>
+      <option value="1"  {{#if (eq system.availabilityStr "1")}}selected{{/if}}>+1 Редко</option>
+      <option value="2"  {{#if (eq system.availabilityStr "2")}}selected{{/if}}>+2 Очень редко</option>
+      <option value="3"  {{#if (eq system.availabilityStr "3")}}selected{{/if}}>+3 Чрезв. редко</option>
+      <option value="4"  {{#if (eq system.availabilityStr "4")}}selected{{/if}}>+4 Почти уникум</option>
+      <option value="5"  {{#if (eq system.availabilityStr "5")}}selected{{/if}}>+5 Уникально</option>
+    </select>
+    <label class="wr-label">Длительность</label>
+    <input type="text" name="system.duration" value="{{system.duration}}" class="wr-input-md" placeholder="напр. 1d5+T.b"/>
+    <label class="wr-label">Качество</label>
+    <select name="system.quality" class="wr-select-sm">
+      <option value="poor"   {{#if (eq system.quality "poor")}}selected{{/if}}>Низкое (Poor.Q)</option>
+      <option value="common" {{#if (eq system.quality "common")}}selected{{/if}}>Обычное (Comm.Q)</option>
+      <option value="good"   {{#if (eq system.quality "good")}}selected{{/if}}>Хорошее (Good.Q)</option>
+      <option value="best"   {{#if (eq system.quality "best")}}selected{{/if}}>Высшее (Best.Q)</option>
+      {{#if system.drukhari}}<option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Ремесленное (Arts.Q)</option>{{/if}}
+    </select>
+  </div>
+</div>
+
+{{!-- ── ЭФФЕКТЫ (основной + пост-эффект) ─────────────────────────────────── --}}
+<div class="item-section">
+  <div class="item-section-title">ЭФФЕКТЫ</div>
+
+  <div class="drug-effect-row">
+    <label class="drug-effect-label">⚡ Эффект</label>
+    <textarea name="system.effect" class="drug-textarea-sm" placeholder="Основной эффект...">{{system.effect}}</textarea>
+  </div>
+
+  <div class="drug-aftereffect-toggle-row">
+    <label class="drug-fx-cb-label drug-aftereffect-toggle-label">
+      <input type="checkbox" name="system.hasAfterEffect" class="drug-aftereffect-cb" {{#if system.hasAfterEffect}}checked{{/if}}/>
+      🔻 Имеет пост-эффект
+    </label>
+  </div>
+
+  {{> "systems/warhammer-dbc/templates/item/parts/drug/drug-aftereffect.hbs"}}
+</div>

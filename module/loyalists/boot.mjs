@@ -10,13 +10,40 @@
 //   • loyalFearMods(actor): Молитвы, Чётки, Мир-Храм, Unshakeable Faith.
 // ════════════════════════════════════════════════════════════════════════
 import { TEST_MOD_PROVIDERS, ATTACK_CTX_PROVIDERS, ROLL_FX_PROVIDERS, PSY_FX_PROVIDERS } from "../constants/talent-mechanics.mjs";
+import { isActiveGearOrTool } from "../combat/armor-mods.mjs";
+import { resolveActor } from "../helpers/actor-resolve.mjs";
 import { isLoyalist, insanityOf, corOf } from "./corruption.mjs";
 import { peekLoyalEngineCharge, takeLoyalEngineCharge } from "./engine.mjs";
+import { SYS } from "./shared.mjs";
 
-const SYS = "warhammer-dbc";
 const SOCIAL = new Set(["charm", "command", "commerce", "deceive", "inquiry", "interrogate", "intimidate", "scrutiny"]);
-const hasItem = (a, rx, type = null) => a?.items?.some(i => (!type || i.type === type) && rx.test(i.name));
+const _actorItems = (a) => {
+  if (!a?.items) return [];
+  if (Array.isArray(a.items)) return a.items;
+  if (Array.isArray(a.items.contents)) return a.items.contents;
+  return [...a.items];
+};
+const hasItem = (a, rx, type = null) => _actorItems(a).some(i => (!type || i.type === type) && rx.test(String(i.name || "")));
+
+/** Проверяет, что предмет снаряжения/брони/мода действительно надет или экипирован (аналог isActiveGearOrTool). */
+export function isEquippedLoyalItem(actor, item) {
+  if (!item) return false;
+  if (item.type === "gear" || item.type === "tool") return isActiveGearOrTool(item);
+  if (item.type === "armor") return item.system?.equipped === true;
+  if (item.type === "armorMod") {
+    if (!item.system?.installedOn) return false;
+    if (item.system.activatable && !item.system.active) return false;
+    const host = actor?.items?.get?.(item.system.installedOn)
+      || _actorItems(actor).find(a => a.type === "armor" && (a.id === item.system.installedOn || a._id === item.system.installedOn));
+    return !!host?.system?.equipped;
+  }
+  const s = item.system || {};
+  return s.equipped !== false && s.worn !== false;
+}
+const hasEquippedItem = (a, rx) => _actorItems(a).some(i => rx.test(String(i.name || "")) && isEquippedLoyalItem(a, i));
+
 const _chargeQueues = new WeakMap();
+let _registered = false;
 
 function queueChargeTake(actor, kind) {
   if (!actor) return;
@@ -58,6 +85,8 @@ export function loyalFearMods(actor) {
 }
 
 export function registerLoyalistMechanics() {
+  if (_registered) return;
+  _registered = true;
   // ── 1. Модификаторы тестов навыков и характеристик ──────────────────────
   TEST_MOD_PROVIDERS.push((actor, { skillKey, charKey }) => {
     if (!actor || actor.type !== "character") return [];
@@ -117,15 +146,21 @@ export function registerLoyalistMechanics() {
         out.push({ key: "loy-orig-hive", label: "Мир-Улей: в толпе и переходах улья", mod: 10, auto: false });
     }
 
-    // Имперское снаряжение (гл. VIII)
-    if ((skillKey === "stealth" || skillKey === "acrobatics") && hasItem(actor, /Синскин|Synskin/i))
+    // Имперское снаряжение (гл. VIII) — только если предмет действительно надет / экипирован
+    if ((skillKey === "stealth" || skillKey === "acrobatics") && hasEquippedItem(actor, /Синскин|Synskin/i))
       out.push({ key: "loy-synskin", label: "Синскин", mod: 10, auto: true });
-    if (skillKey === "intimidate" && hasItem(actor, /Шлем-Череп|Skull Helm/i))
+    if (skillKey === "intimidate" && hasEquippedItem(actor, /Шлем-Череп|Skull Helm/i))
       out.push({ key: "loy-skullhelm", label: "Шлем-Череп", mod: 10, auto: true });
-    if (skillKey === "commonLore" && hasItem(actor, /Священный Текст|Священное Писание|Sacred Text/i))
+    if (skillKey === "commonLore" && hasEquippedItem(actor, /Священный Текст|Священное Писание|Sacred Text/i))
       out.push({ key: "loy-sacredtext", label: "Священный Текст (Имперский Культ)", mod: 10, auto: false });
-    if (charKey === "inf" && hasItem(actor, /Инсигния Ордоса|Розетта|Значок Арбитра|Патент Вольного/i))
+    if (charKey === "inf" && hasEquippedItem(actor, /Инсигния Ордоса|Розетта|Значок Арбитра|Патент Вольного/i))
       out.push({ key: "loy-insignia", label: "Имперская инсигния / Ордер (Давление и Реквизиция)", mod: 10, auto: false });
+
+    // Заряд Элитного Двигателя на защиту (Избегание / Парирование)
+    const ch = peekLoyalEngineCharge(actor);
+    if (ch?.def && (skillKey === "dodge" || skillKey === "parry")) {
+      out.push({ key: "loy-eng-def", talent: ch.name, label: `Двигатель (${ch.name})`, mod: ch.def, auto: true });
+    }
 
     return out;
   });
@@ -159,8 +194,14 @@ export function registerLoyalistMechanics() {
     const ch = peekLoyalEngineCharge(actor);
     if (ch?.atkHit)
       res.hit.push({ key: "loy-eng-hit", label: `Двигатель (${ch.name})`, mod: ch.atkHit, auto: true });
-    if (ch?.atkDice || ch?.atkPen)
-      res.toggles.push({ key: "loy-eng-atk", label: `Двигатель (${ch.name}): ${[ch.atkDice ? `+${ch.atkDice}d10 урон` : "", ch.atkPen ? `+${ch.atkPen} Pen` : ""].filter(Boolean).join(", ")}` });
+    if (ch?.atkDice || ch?.atkDmg || ch?.atkPen) {
+      const desc = [
+        ch.atkDice ? `+${ch.atkDice}d10 урон` : "",
+        ch.atkDmg ? `+${ch.atkDmg} урон` : "",
+        ch.atkPen ? `+${ch.atkPen} Pen` : ""
+      ].filter(Boolean).join(", ");
+      res.toggles.push({ key: "loy-eng-atk", label: `Двигатель (${ch.name}): ${desc}` });
+    }
   });
 
   // ── 3. Эффекты броска атаки (урон / Pen / свойства) ─────────────────────
@@ -183,13 +224,19 @@ export function registerLoyalistMechanics() {
       out.push({ props: [{ key: "sanctified" }], label: "Sanctified Flesh: безоружные/естественные атаки освящены (демоны в контакте или Борьбе получают 1d5 непогл. E Sanctified в начале каждого Хода)" });
     }
 
-    // Заряд Элитного Двигателя
+    // Заряд Элитного Двигателя — НЕ сжигаем на превью; списываем только при commit === true либо в createChatMessage!
     const ch = peekLoyalEngineCharge(actor);
-    if (ch && (ch.atkDice || ch.atkPen || ch.atkHit)) {
+    if (ch && (ch.atkDice || ch.atkDmg || ch.atkPen || ch.atkHit)) {
       if (toggles.includes("loy-eng-atk") || ch.atkHit) {
-        out.push({ bonusDice: ch.atkDice || 0, pen: ch.atkPen || 0, label: `${ch.name}` });
-        // Снимаем асинхронно по очереди актора, чтобы заряд не сработал дважды
-        queueChargeTake(actor, "atk");
+        out.push({
+          bonusDice: ch.atkDice || 0,
+          dmg: ch.atkDmg || 0,
+          pen: ch.atkPen || 0,
+          label: `${ch.name}`
+        });
+        if (ctx?.commit === true) {
+          queueChargeTake(actor, "atk");
+        }
       }
     }
     return out;
@@ -211,16 +258,41 @@ export function registerLoyalistMechanics() {
     }
   });
 
-  // Снимаем пси-заряд после реальной манифестации (хук на создание карточки с психосилой; резерв на случай внешних кастов)
-  Hooks.on("createChatMessage", (msg, _options, userId) => {
-    if (userId && userId !== game.user.id) return;
-    const actor = ChatMessage.getSpeakerActor?.(msg.speaker) ?? game.actors?.get(msg.speaker?.actor);
-    if (!actor?.isOwner) return;
-    const ch = peekLoyalEngineCharge(actor);
-    if (!ch || !(ch.psyEpr || ch.psyPhen || ch.psyTest)) return;
-    const isPsyCard = !!msg.getFlag?.(SYS, "psyCast") || /wh-roll-result[\s\S]*(?:Психосила:|Психотест)/i.test(msg.content || "");
-    if (isPsyCard) {
-      queueChargeTake(actor, "psy");
-    }
-  });
+  // Снимаем боевые / пси / защитные заряды только после реальной публикации карточки броска в чат
+  if (typeof Hooks !== "undefined") {
+    Hooks.on("createChatMessage", (msg, _options, userId) => {
+      if (userId && userId !== game.user?.id) return;
+      const atk = msg.getFlag?.(SYS, "attack");
+      const actor = (atk ? resolveActor({ uuid: atk.actorUuid || atk.tokenUuid, id: atk.actorId }) : null)
+        ?? ChatMessage.getSpeakerActor?.(msg.speaker)
+        ?? resolveActor({ id: msg.speaker?.actor });
+      if (!actor?.isOwner) return;
+      const ch = peekLoyalEngineCharge(actor);
+      if (!ch) return;
+
+      // 1) Реальная атака (карточка с флагом attack)
+      if (atk && (ch.atkDice || ch.atkDmg || ch.atkPen || ch.atkHit)) {
+        const toggles = Array.isArray(atk.opts?.talentToggles) ? atk.opts.talentToggles : [];
+        if (toggles.includes("loy-eng-atk") || ch.atkHit) {
+          queueChargeTake(actor, "atk");
+        }
+      }
+
+      const content = String(msg.content || "");
+      // 2) Реальная манифестация психосилы (строго НЕ встречная карточка сопротивления!)
+      if (ch.psyEpr || ch.psyPhen || ch.psyTest) {
+        const isOpposedResist = /<div class="roll-header">[\s\S]*?(?:Сопротивление|Нуль-поле)(?![\p{L}\p{N}_])/iu.test(content);
+        const isPsyCast = !!msg.getFlag?.(SYS, "psyCast")
+          || (!isOpposedResist && /wh-roll-result[\s\S]*?(?:<div class="roll-header">[\s\S]*?Психосила:|<div class="roll-dice">[\s\S]*?Психотест(?![\p{L}\p{N}_]))/iu.test(content));
+        if (isPsyCast) {
+          queueChargeTake(actor, "psy");
+        }
+      }
+
+      // 3) Защитный бросок (Уклонение / Парирование)
+      if (ch.def && /<div class="roll-header">[\s\S]*?(?:Уклонение|Парирование)(?![\p{L}\p{N}_])/iu.test(content)) {
+        queueChargeTake(actor, "def");
+      }
+    });
+  }
 }

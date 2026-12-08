@@ -100,7 +100,22 @@ export async function nightOp(op, scene = canvas?.scene ?? game.scenes?.viewed) 
   return applyNightOp(scene, op);
 }
 
-export async function applyNightOp(scene, op) {
+const _nightSceneQueues = new Map();
+
+/** Сериализованное по сцене применение nightOp (исключает гонки RMW между хуками createChatMessage и updateCombat). */
+export function applyNightOp(scene, op) {
+  if (!scene) return Promise.resolve(null);
+  const key = scene.id || scene;
+  const prev = _nightSceneQueues.get(key) || Promise.resolve();
+  const job = prev.catch(() => {}).then(() => _applyNightOpImpl(scene, op));
+  const tail = job.finally(() => {
+    if (_nightSceneQueues.get(key) === tail) _nightSceneQueues.delete(key);
+  });
+  _nightSceneQueues.set(key, tail);
+  return job;
+}
+
+async function _applyNightOpImpl(scene, op) {
   const st = sceneState(scene);
   const before = st.terror;
   const oldLight = st.light;
@@ -134,7 +149,7 @@ export async function applyNightOp(scene, op) {
   }
   await scene.setFlag(SYS, "night", st);
   // Колдун Нострамо: при потемнении сцены получает +1 Тень (не чаще +1 в Раунд от затемнения);
-  // при Ярком свете Тени мгновенно сгорают (кроме собственных сил колдуна — keepSorcererId).
+  // при Ярком свете Тени мгновенно сгорают (кроме собственных сил колдуна — keepSorcererId по UUID или ID).
   if (op.light && op.light !== oldLight && scene?.tokens) {
     const order = ["bright", "normal", "dim", "dark"];
     const darker = order.indexOf(op.light) > order.indexOf(oldLight);
@@ -148,7 +163,7 @@ export async function applyNightOp(scene, op) {
         const er = eliteRes(a, "Колдун Нострамо");
         if (!er) continue;
         if (bright) {
-          if (op.keepSorcererId && op.keepSorcererId === a.id) continue;
+          if (op.keepSorcererId && (op.keepSorcererId === a.uuid || op.keepSorcererId === a.id)) continue;
           if (resValue(a, er) > 0) await setRes(a, er, 0);
         } else if (darker) {
           const con = a.getFlag?.(SYS, "nlCon") || {};

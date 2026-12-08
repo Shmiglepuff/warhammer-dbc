@@ -6,17 +6,22 @@ import {
   clamp,
   esc,
   formatSigned,
-  getAutoFlag,
   findItemsBySlugOrPattern,
   hasItemBySlugOrPattern,
   extractTraitRating,
   evaluateDice,
   postChatCard
 } from "../../core/utils.mjs";
+import { resolveFrenzyState } from "../../core/actor-access.mjs";
+import {
+  evalD100Test,
+  degWord,
+  failWord,
+  unnaturalForChar,
+  critFailThreshold
+} from "../../core/rules-math.mjs";
 import { getCommandModifiers } from "../../../combat/command.mjs";
 import { evaluateFatiguePenalty } from "../reaction-tracker.mjs";
-import { evalD100Test } from "../turn-automation.mjs";
-import { degWord, failWord, unnaturalForChar, critFailThreshold } from "./card-parser.mjs";
 
 const FEAR_RATINGS = Object.freeze({
   1: { label: "Страх 1", normal: 0, important: 10, infamy: 20 },
@@ -38,7 +43,7 @@ const SHOCK_TABLE = Object.freeze([
   { min: 171, max: 9999, text: "Острый сердечный приступ: тест T+0 или смерть (успех — кататония на 1d5 часов)." }
 ]);
 
-/** Извлечь рейтинг Страха актора (1..4) из system.fearRating или черты Fear (X). */
+/** Извлечь рейтинг Страха актора (1..4, либо 0 при `fallback = 0`) из system.fearRating или черты Fear (X). */
 export function extractActorFearRating(actor, fallback = 1) {
   const sysVal = Number(actor?.system?.fearRating) || 0;
   let itemVal = 0;
@@ -47,7 +52,10 @@ export function extractActorFearRating(actor, fallback = 1) {
     itemVal = Math.max(itemVal, r);
   }
   const best = Math.max(sysVal, itemVal);
-  return clamp(best > 0 ? best : fallback, 1, 4);
+  if (best > 0) return clamp(best, 1, 4);
+  const fb = Number(fallback);
+  if (!Number.isFinite(fb) || fb <= 0) return 0;
+  return clamp(fb, 1, 4);
 }
 
 /** Чистый расчёт теста Страха (и Шока при провале) по правилам DoomBC. */
@@ -72,7 +80,7 @@ export async function resolveFearTest(actor, {
     );
 
   const rawWp = Number(sys.characteristics?.wp?.total ?? sys.characteristics?.wp?.value ?? 0) || 0;
-  const myFear = Number(sys.fearRating) || 0;
+  const myFear = extractActorFearRating(actor, 0);
 
   let cmdMods = null;
   try {
@@ -88,7 +96,7 @@ export async function resolveFearTest(actor, {
     : rawWp;
   const cmdBonus = Number(cmdMods?.moraleBonus) || 0;
 
-  const isFrenzied = Boolean(getAutoFlag(actor, "frenzied")) || Boolean(sys.conditions?.frenzied);
+  const isFrenzied = resolveFrenzyState(actor);
   const paFearless = Boolean(sys.powerArmour?.fearless);
   const diseaseFearless = Boolean(sys.expandedDiseaseMods?.fearless);
   const sysImmuneFear = Boolean(sys.immuneFear);

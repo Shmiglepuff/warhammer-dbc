@@ -8,6 +8,7 @@ import { SHIP_MODELS, HULL_MODEL, CHAOS_HULLS, MODEL_FALLBACK } from "../constan
 import { CARGO_TYPES, CREW_RATING_TABLE } from "../constants/ship.mjs";
 import { esc } from "../helpers/html.mjs";
 import { packIndex } from "../helpers/pack-cache.mjs";
+import { applyShipIdentity } from "../helpers/ship-identity.mjs";
 import { defaultSceneCenter } from "./bestiary-engine.mjs";
 
 const PACK = "warhammer-dbc.ship-components";
@@ -478,7 +479,7 @@ export async function sfCreate(sf) {
   // Бюджет Очков Корабля — по фактическому расчёту листа (качество узлов меняет их стоимость).
   const spent = Number(actor.system.derived?.sp?.spent) || 0;
   if (spent > (Number(actor.system.spMax) || 0)) await actor.update({ "system.spMax": Math.ceil(spent / 5) * 5 });
-  try { const { applyShipIdentity } = await import("../boot/tokens.mjs"); await applyShipIdentity(actor); } catch (e) { console.warn(e); }
+  try { await applyShipIdentity(actor); } catch (e) { console.warn(e); }
   if (placeToken && canvas?.ready && canvas.scene) {
     const c = defaultSceneCenter();
     const td = await actor.getTokenDocument({ x: Math.round(c.x), y: Math.round(c.y) });

@@ -1,0 +1,42 @@
+    {{!-- ═════════════ ЖУРНАЛ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="notes" data-group="primary">
+      <div class="shx-notes-grid">
+        <section class="shx-panel">
+          <header class="shx-ph"><i class="fa-solid fa-sliders"></i><span>Параметры</span></header>
+          <div class="shx-params">
+            <label class="shx-fld"><span>Очки корабля (макс.)</span><input type="number" name="system.spMax" value="{{system.spMax}}" min="0" data-tooltip="Бюджет Очков Корабля"/></label>
+            <label class="shx-fld ship-relation-field ship-relation-{{system.shipRelation}}"><span>Отношение (цвет токена)</span>
+              <select name="system.shipRelation">
+                {{#each shipRelations as |r k|}}<option value="{{k}}" {{#if (eq @root.system.shipRelation k)}}selected{{/if}}>{{r.label}}</option>{{/each}}
+              </select>
+            </label>
+          </div>
+          <div class="shx-hintline">Иконка и цвет токена ставятся автоматически по классу корпуса и отношению.</div>
+        </section>
+
+        <section class="shx-panel">
+          <header class="shx-ph"><i class="fa-solid fa-hurricane"></i><span>Журнал искажений</span><em>{{distortions.length}}</em></header>
+          {{#if distortions.length}}
+          <div class="shx-distorts">
+            {{#each distortions as |d|}}
+            <div class="ship-distort-entry shx-distort" data-id="{{d.id}}">
+              <div class="shx-distort-h">
+                <b>{{d.name}}{{#if d.range}} ({{d.range}}){{/if}}{{#if d.submut}} · {{d.submut}}{{/if}}</b>
+                <em>{{d.threshold}} · {{d.roll}}→{{d.total}}{{#if d.when}} · {{d.when}}{{/if}}</em>
+                <button type="button" class="ship-distort-del" data-id="{{d.id}}" data-tooltip="Удалить запись"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              {{#if d.desc}}<div class="shx-distort-d">{{d.desc}}</div>{{/if}}
+            </div>
+            {{/each}}
+          </div>
+          {{else}}
+          <div class="shx-empty">Искажений пока нет — они записываются сюда при броске «Бросить искажение» на Мостике.</div>
+          {{/if}}
+        </section>
+      </div>
+
+      <section class="shx-panel shx-notes">
+        <header class="shx-ph"><i class="fa-solid fa-feather"></i><span>Записи</span></header>
+        <textarea name="system.notes" class="ship-notes" placeholder="История корабля, странности, экипаж…">{{system.notes}}</textarea>
+      </section>
+    </div>

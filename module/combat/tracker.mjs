@@ -232,7 +232,7 @@ async function onAction(ev, combat) {
     await actor.update(upd);
     return ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [r],
       content: `<div class="wh-roll-result"><div class="roll-header">Потушить себя — ${esc(actor.name)}</div>
-        <div class="roll-threshold">A−20${fat ? " −10 (уст.)" : ""}: порог <b>${thr}</b>, бросок <b>${r.total}</b></div>
+        <div class="roll-threshold">A−20${fat ? ` ${fat >= 0 ? "+" : "−"}${Math.abs(fat)} (уст.)` : ""}: порог <b>${thr}</b>, бросок <b>${r.total}</b></div>
         <div class="roll-outcome">${res.success ? `<span class="roll-success">Пламя сбито (персонаж лежит)</span>` : `<span class="roll-failure">Всё ещё горит (персонаж лежит)</span>`}</div></div>` }, chatMode()));
   }
   if (kind === "reload") {
@@ -265,7 +265,11 @@ const inCombat = (actor) => !!actor && (game.combat?.combatants ?? []).some(c =>
   actor.token ? c.tokenId === actor.token.id : c.actor === actor
 );
 
+let _trackerRegistered = false;
+
 export function registerTracker() {
+  if (_trackerRegistered) return;
+  _trackerRegistered = true;
   Hooks.on("renderCombatTracker", (app, html) => {
     const root = html instanceof HTMLElement ? html : html?.[0];
     const combat = app.viewed ?? game.combat;

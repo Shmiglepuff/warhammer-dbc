@@ -15,13 +15,12 @@
 // ════════════════════════════════════════════════════════════════════════
 import { loyalVirtueByKey } from "../constants/imperial-faith.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
-import { ipCard } from "../apps/infamy-points.mjs";
+import { ipCard, SYS } from "./shared.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { hasElite } from "../helpers/elites.mjs";
 import { packIndex } from "../helpers/pack-cache.mjs";
 
-const SYS = "warhammer-dbc";
 const DialogV2 = () => foundry.applications.api.DialogV2;
 export const SAINT_STEPS = [
   { n: 1, name: "Почитаемый", cond: "Inf 60+, Cor ≤ 10, 10 Чудес при свидетелях (1/сцену) или Благословлённый / Обет Крестоносца 5 (считается за 5 из 10)",
@@ -137,8 +136,13 @@ export async function ascend(actor) {
   ], [r, back]);
 }
 
-/** Пакет Возвышения (Книга Трона Revised, гл. VII, стр. 198–199). */
+/** Пакет Возвышения (Книга Трона Revised, гл. VII, стр. 198–199). Идемпотентен через флаг saintPackageApplied. */
 export async function applySaintPackage(actor) {
+  if (!actor) return null;
+  if (actor.getFlag?.(SYS, "saintPackageApplied") || actor.flags?.[SYS]?.saintPackageApplied) {
+    ui.notifications?.info?.(`${actor.name}: пакет Возвышения Живого Святого уже применён.`);
+    return "applied";
+  }
   const sys = actor.system, vk = sys.virtue || "faith", vstat = VIRTUE_STAT[vk] || "wp";
   const form = await DialogV2().wait({
     window: { title: "Святая Природа — облик Святого", icon: "fa-solid fa-sun" }, classes: ["warhammer-dbc"], rejectClose: false,
@@ -149,10 +153,18 @@ export async function applySaintPackage(actor) {
     ]
   });
   if (!form) return null;
+  if (actor.getFlag?.(SYS, "saintPackageApplied") || actor.flags?.[SYS]?.saintPackageApplied) return "applied";
   const base = (k) => Number(sys.characteristics?.[k]?.base) || 0;
   const add = { wp: 10, fel: 10 }; add[vstat] = (add[vstat] || 0) + 10;
   const newMax = (Number(actor._source?.system?.wounds?.max ?? sys.wounds?.max) || 0) + 20;
-  const upd = { "system.sainthood": 3, "system.wounds.max": newMax, "system.wounds.value": newMax, "system.wounds.critical": 0, [`flags.${SYS}.saintSuppressed`]: false };
+  const upd = {
+    "system.sainthood": 3,
+    "system.wounds.max": newMax,
+    "system.wounds.value": newMax,
+    "system.wounds.critical": 0,
+    [`flags.${SYS}.saintSuppressed`]: false,
+    [`flags.${SYS}.saintPackageApplied`]: true
+  };
   for (const [k, v] of Object.entries(add)) upd[`system.characteristics.${k}.base`] = base(k) + v;
   await actor.update(upd);
   const v = loyalVirtueByKey(vk);
@@ -212,10 +224,36 @@ export async function applySaintPackage(actor) {
 
 /** Неугасимый (Revised, стр. 198): возвращение после смерти; окончательная смерть при Inf < 75. */
 export async function saintReturn(actor) {
+  if (!actor) return;
+  if (!game.user?.isGM && !actor.isOwner) {
+    return ui.notifications?.warn?.("Возвращение Святого доступно только ГМу или владельцу персонажа.");
+  }
   const r = await new Roll("1d10").evaluate(), d = await new Roll("1d10").evaluate();
   const before = Number(actor.system.characteristics?.inf?.base) || 0, after = Math.max(0, before - r.total);
   const wMax = Number(actor.system.wounds?.max) || 0;
   await actor.update({ "system.characteristics.inf.base": after, "system.wounds.value": wMax, "system.wounds.critical": 0 });
+  // Снимаем статус «dead» и флаг combatant.defeated (если ГМ)
+  try {
+    const hasDead = !!actor.statuses?.has?.("dead") || !!actor.effects?.some?.(e => e.statuses?.has?.("dead"));
+    if (hasDead && typeof actor.toggleStatusEffect === "function") {
+      await actor.toggleStatusEffect("dead", { active: false });
+    }
+  } catch (e) { console.warn("warhammer-dbc | saintReturn clear dead:", e); }
+  if (game.user?.isGM && game.combat?.combatants) {
+    try {
+      const tokId = actor.token?.id || actor.getActiveTokens?.()[0]?.id || "";
+      const cbs = [...game.combat.combatants].filter(c =>
+        (tokId ? c.tokenId === tokId : (c.actor?.uuid === actor.uuid || c.actorId === actor.id)) && c.defeated
+      );
+      if (cbs.length) {
+        if (typeof game.combat.updateEmbeddedDocuments === "function") {
+          await game.combat.updateEmbeddedDocuments("Combatant", cbs.map(c => ({ _id: c.id, defeated: false })));
+        } else {
+          for (const cb of cbs) await cb.update?.({ defeated: false });
+        }
+      }
+    } catch (e) { console.warn("warhammer-dbc | saintReturn clear defeated:", e); }
+  }
   const total = inf(actor);
   await post(actor, `${gi("sunbeams")} Неугасимый — ${esc(actor.name)}`, [
     `Святой возвращается через <b>${d.total}</b> дней (Раны восстановлены: ${wMax}/${wMax}). Влияние: <b>−${r.total}</b> (${before} → ${after}).`,
@@ -251,12 +289,14 @@ export async function onTransgression(actor, grave) {
 }
 
 const _saintFlagQueues = new WeakMap();
+const _claimedMiracleScenes = new Set();
 
 /** Чудо Веры (Revised, стр. 187, 198): счёт чудес (1/сцену), Чудотворец (3/сессию, 1 бесплатное/сцену, Cor 0), Беатифицированный (1/сцену). */
 export function miracleHook(actor, item) {
   const s = saintStep(actor), notes = [];
   const sceneId = canvas?.scene?.id || "no-scene";
-  const alreadyFreeScene = actor.getFlag?.(SYS, "freeMiracleScene") === sceneId;
+  const claimKey = `${actor?.uuid || actor?.id || ""}|${sceneId}`;
+  const alreadyFreeScene = actor.getFlag?.(SYS, "freeMiracleScene") === sceneId || _claimedMiracleScenes.has(claimKey);
   const alreadyCountScene = actor.getFlag?.(SYS, "saintMiracleScene") === sceneId;
   const suppressed = cor(actor) > 0 || !!actor.getFlag?.(SYS, "saintSuppressed");
   let free = false;
@@ -265,6 +305,8 @@ export function miracleHook(actor, item) {
     const maxFree = 3 + (Number(actor.getFlag?.(SYS, "saintExtraFreeMiracles")) || 0);
     if (used.length < maxFree && !used.includes(item.id)) {
       free = true;
+      // Синхронный резерв сцены защищает от двойного клика до завершения async actor.update
+      _claimedMiracleScenes.add(claimKey);
       const prev = _saintFlagQueues.get(actor) || Promise.resolve();
       const next = prev
         .then(async () => {
@@ -274,8 +316,14 @@ export function miracleHook(actor, item) {
             [`flags.${SYS}.saintFreeMiracles`]: [...latest, item.id],
             [`flags.${SYS}.freeMiracleScene`]: sceneId
           });
+          if (actor.getFlag?.(SYS, "freeMiracleScene") === sceneId) {
+            _claimedMiracleScenes.delete(claimKey);
+          }
         })
-        .catch(err => console.error("Warhammer DBC | saintFreeMiracles:", err));
+        .catch(err => {
+          _claimedMiracleScenes.delete(claimKey);
+          console.error("Warhammer DBC | saintFreeMiracles:", err);
+        });
       _saintFlagQueues.set(actor, next);
       notes.push(`Чудотворец (${used.length + 1}/${maxFree} за сессию, макс. 1 бесплатное за сцену): без траты Очка Веры/Судьбы.`);
     }

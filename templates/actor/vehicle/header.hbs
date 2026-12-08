@@ -1,0 +1,85 @@
+{{!-- Шапка листа техники: реликварий, опознание, структура/броня/щиты, демоническая оболочка, оповещения и вкладки --}}
+  <header class="shx-head">
+    <div class="shx-reliq"><img src="{{actor.img}}" data-edit="img" data-action="editImage" data-tooltip="Изображение техники"/></div>
+
+    <div class="shx-idf">
+      <input class="shx-name" type="text" name="name" value="{{actor.name}}" placeholder="Название машины"/>
+      <div class="vhx-meta-strip">
+        {{#if headerMeta.factionLabel}}<span class="vhx-meta-pill is-faction"><i class="fa-solid fa-flag"></i> {{headerMeta.factionLabel}}</span>{{/if}}
+        {{#if headerMeta.bookLabel}}<span class="vhx-meta-pill"><i class="fa-solid fa-book"></i> {{headerMeta.bookLabel}}</span>{{/if}}
+        {{#if headerMeta.houserule}}<span class="vhx-meta-pill is-hr" data-tooltip="Контент хоумрула">Хоумрул</span>{{/if}}
+        <span class="vhx-meta-pill is-rar" data-tooltip="Редкость: {{headerMeta.rarityLabel}}">{{headerMeta.rarityBadge}}{{#if headerMeta.rarityLabel}} · {{headerMeta.rarityLabel}}{{/if}}</span>
+        {{#if headerMeta.dimensions}}<span class="vhx-meta-pill is-dim" data-tooltip="Габариты / масса"><i class="fa-solid fa-ruler-combined"></i> {{headerMeta.dimensions}}</span>{{/if}}
+      </div>
+      <div class="shx-idgrid">
+        <label><span>Шасси</span><input type="text" name="system.vehicleClass" value="{{system.vehicleClass}}" placeholder="напр. Химера"/></label>
+        <label><span>Тип</span>
+          <select name="system.vehicleType">
+            {{#each vehicleTypes as |l k|}}<option value="{{k}}" {{#if (eq @root.system.vehicleType k)}}selected{{/if}}>{{l}}</option>{{/each}}
+          </select>
+        </label>
+        <label><span>Командир</span><input type="text" name="system.commander" value="{{system.commander}}" placeholder="—"/></label>
+        <label><span>Происхождение</span><input type="text" name="system.origin" value="{{system.origin}}" placeholder="—"/></label>
+      </div>
+    </div>
+
+    <div class="shx-status">
+      <div class="shx-hi tone-{{vhx.tone}} {{#if derived.halfWrecked}}wrecked{{/if}}">
+        <div class="shx-hi-h">
+          <span class="shx-k"><i class="fa-solid fa-truck-monster"></i>Структура · {{structStatus}}</span>
+          <span class="shx-hi-v"><input type="number" name="system.structure.value" value="{{system.structure.value}}"/><small>/</small><input class="max" type="number" name="system.structure.max" value="{{system.structure.max}}"/></span>
+        </div>
+        <div class="shx-segs" data-vhx-struct data-tooltip="Структура. Колесо мыши — ±1">{{#each vhx.segs as |sg|}}<i class="{{#if sg.on}}on{{/if}}"></i>{{/each}}</div>
+      </div>
+      <div class="shx-defrow">
+        <div class="shx-mini" data-tooltip="Лобовая броня"><small>ЛОБ</small><b>{{system.armour.front}}</b></div>
+        <div class="shx-mini" data-tooltip="Бортовая броня"><small>БОРТ</small><b>{{system.armour.side}}</b></div>
+        <div class="shx-mini" data-tooltip="Кормовая броня"><small>КОРМА</small><b>{{system.armour.rear}}</b></div>
+        <label class="shx-mini vhx-crit" data-tooltip="Критический урон (отрицательная Структура)"><small>КРИТ</small><input type="number" name="system.structure.critical" value="{{system.structure.critical}}"/></label>
+      </div>
+      <div class="vhx-shields">
+        {{#each defenseBadges as |b|}}
+        <span class="shx-tag {{b.cls}}" {{#if b.tip}}data-tooltip="{{b.tip}}"{{/if}}><i class="fa-solid {{b.icon}}"></i> {{b.text}}</span>
+        {{/each}}
+        {{#if voidShields}}
+        <span class="vhx-vs-ctrl" data-tooltip="Пустотные щиты: уменьшить / восстановить">
+          <button type="button" class="veh-vs-dec cg-raw" title="Сбить щит">−</button>
+          <b>{{voidShields.count}}/{{voidShields.max}}</b>
+          <button type="button" class="veh-vs-inc cg-raw" title="Восстановить щит">+</button>
+        </span>
+        {{/if}}
+        <span class="shx-tag" data-tooltip="Экипаж: занято мест"><i class="fa-solid fa-users"></i> {{vhx.crewFilled}}/{{vhx.crewTotal}}</span>
+      </div>
+    </div>
+  </header>
+
+  {{#if daemonShell}}
+  <div class="vhx-daemon-strip" data-god="{{daemonShell.god}}">
+    <span class="vhx-ds-god"><i class="fa-solid fa-skull"></i> Демоническая Оболочка · {{daemonShell.godLabel}}</span>
+    {{#if daemonShell.allowedDaemons}}<span class="vhx-ds-item"><b>Допуск:</b> {{daemonShell.allowedDaemons}}</span>{{/if}}
+    {{#if daemonShell.modifiers}}<span class="vhx-ds-item is-mods"><b>Модификаторы:</b> {{daemonShell.modifiers}}</span>{{/if}}
+    {{#if daemonShell.hasResource}}
+    <div class="vhx-ds-res" data-tooltip="Счётчик особого ресурса оболочки">
+      <span class="vhx-ds-res-lbl">{{daemonShell.resourceLabel}}</span>
+      <button type="button" class="veh-ds-res-dec cg-raw" title="Уменьшить">−</button>
+      <input type="number" class="veh-ds-res-input" value="{{daemonShell.resourceValue}}" min="0" {{#if daemonShell.resourceMax}}max="{{daemonShell.resourceMax}}"{{/if}}/>
+      {{#if daemonShell.resourceMax}}<small>/{{daemonShell.resourceMax}}</small>{{/if}}
+      <button type="button" class="veh-ds-res-inc cg-raw" title="Увеличить">+</button>
+    </div>
+    {{/if}}
+  </div>
+  {{/if}}
+
+  {{#if vhx.alerts.length}}
+  <div class="shx-alerts">
+    {{#each vhx.alerts as |a|}}<span class="shx-alert {{a.cls}}" {{#if a.tip}}data-tooltip="{{a.tip}}"{{/if}}><i class="fa-solid {{a.icon}}"></i>{{a.text}}</span>{{/each}}
+  </div>
+  {{/if}}
+
+  <nav class="sheet-tabs ship-tabs veh-tabs tabs" data-group="primary">
+    <a class="item" data-tab="overview" data-tooltip="Машина"><i class="wh-gi gi-battle-tank" aria-hidden="true"></i><span>МАШИНА</span></a>
+    <a class="item" data-tab="combat" data-tooltip="Бой"><i class="wh-gi gi-crosshair" aria-hidden="true"></i><span>БОЙ</span></a>
+    <a class="item" data-tab="crew" data-tooltip="Экипаж"><i class="wh-gi gi-two-shadows" aria-hidden="true"></i><span>ЭКИПАЖ</span></a>
+    <a class="item" data-tab="damage" data-tooltip="Повреждения"><i class="wh-gi gi-wrecking-ball" aria-hidden="true"></i><span>ПОВРЕЖДЕНИЯ</span></a>
+    <a class="item" data-tab="notes" data-tooltip="Записи"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЗАПИСИ</span></a>
+  </nav>

@@ -25,13 +25,23 @@ function _hasOwnerPerm(doc, user) {
   return (doc.ownership?.[user.id] ?? doc.ownership?.default ?? 0) >= 3;
 }
 
-function _isVisibleOnSceneOrCombat(actor, token) {
+function _resolveRequestScene(token, requester) {
+  if (token?.parent?.tokens) return token.parent;
+  const viewed = requester?.viewedScene ? globalThis.game?.scenes?.get?.(requester.viewedScene) : null;
+  const viewedAllowed = Boolean(viewed && (viewed.active || viewed.testUserPermission?.(requester, "OBSERVER")));
+  return (viewedAllowed ? viewed : null)
+    ?? globalThis.canvas?.scene
+    ?? globalThis.game?.scenes?.active
+    ?? null;
+}
+
+function _isVisibleOnSceneOrCombat(actor, token, scene = null) {
   if (!actor) return false;
   if (token?.hidden === true || actor.hidden === true || actor.token?.hidden === true) return false;
-  const scene = token?.parent?.tokens ? token.parent : (globalThis.canvas?.scene ?? globalThis.game?.scenes?.active ?? null);
+  const effScene = scene ?? (token?.parent?.tokens ? token.parent : (globalThis.canvas?.scene ?? globalThis.game?.scenes?.active ?? null));
   const combat = globalThis.game?.combat ?? null;
-  if (!scene && !combat) return true;
-  for (const t of (scene?.tokens ?? [])) {
+  if (!effScene && !combat) return true;
+  for (const t of (effScene?.tokens ?? [])) {
     if (!t || t.hidden) continue;
     if (token && (t === token || (t.uuid && t.uuid === token.uuid))) return true;
     if (actor.id && (t.actor?.id === actor.id || t.actorId === actor.id)) return true;
@@ -47,6 +57,19 @@ function _sanitizeConditionPatch(rawPatch, actor) {
   if (!isPlainObject(rawPatch)) return {};
   const clean = {};
   for (const [k, v] of Object.entries(rawPatch)) {
+    if (k === "system.fatigue.value") {
+      const n = Number(v);
+      if (Number.isFinite(n)) {
+        const cur = Number(actor?.system?.fatigue?.value) || 0;
+        const clamped = Math.max(cur, Math.min(100, Math.min(cur + 20, Math.round(n))));
+        clean[k] = clamped;
+        if (clamped > 0) clean["system.conditions.fatigued"] = true;
+        const thr = Number(actor?.system?.fatigue?.max)
+          || ((Number(actor?.system?.characteristics?.t?.bonus) || 0) + (Number(actor?.system?.characteristics?.wp?.bonus) || 0));
+        if (thr > 0 && clamped >= thr) clean["system.conditions.unconscious"] = true;
+      }
+      continue;
+    }
     if (k.startsWith("system.conditions.")) {
       const field = k.slice("system.conditions.".length);
       if (ALLOWED_WPROP_CONDS.has(field)) {
@@ -78,11 +101,11 @@ export function registerWeaponPropRelay() {
     const token = doc?.actor ? doc : null;
     if (!actor) return;
 
+    const effScene = _resolveRequestScene(token, requester);
     if (!requester.isGM) {
       let hasParticipant = _hasOwnerPerm(actor, requester);
       if (!hasParticipant) {
-        const scene = globalThis.canvas?.scene ?? globalThis.game?.scenes?.active ?? null;
-        for (const t of (scene?.tokens ?? [])) {
+        for (const t of (effScene?.tokens ?? [])) {
           if (_hasOwnerPerm(t?.actor, requester)) { hasParticipant = true; break; }
         }
       }
@@ -91,7 +114,7 @@ export function registerWeaponPropRelay() {
           if (_hasOwnerPerm(c?.actor, requester)) { hasParticipant = true; break; }
         }
       }
-      if (!hasParticipant || (!_hasOwnerPerm(actor, requester) && !_isVisibleOnSceneOrCombat(actor, token))) {
+      if (!hasParticipant || (!_hasOwnerPerm(actor, requester) && !_isVisibleOnSceneOrCombat(actor, token, effScene))) {
         console.warn("Warhammer DBC | whWeaponPropEffect отклонён: недостаточно прав или цель скрыта", msg);
         return;
       }
@@ -408,7 +431,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     resisted        = _t.success;
     deg             = _t.deg;
     rollHtml = `
-      <div class="roll-threshold">${esc(effChar.toUpperCase())}: <b>${charTotal}</b>${effMod !== 0 ? ` ${effMod >= 0 ? "+" : ""}${effMod}` : ""}${fatPen ? " −10 (Уст.)" : ""}${haemPen ? ` ${haemPen} (Обескр.)` : ""} → Порог: <b>${threshold}</b></div>
+      <div class="roll-threshold">${esc(effChar.toUpperCase())}: <b>${charTotal}</b>${effMod !== 0 ? ` ${effMod >= 0 ? "+" : ""}${effMod}` : ""}${fatPen ? ` ${fatPen >= 0 ? "+" : "−"}${Math.abs(fatPen)} (Уст.)` : ""}${haemPen ? ` ${haemPen} (Обескр.)` : ""} → Порог: <b>${threshold}</b></div>
       <div class="roll-dice">Бросок: <b>${rv}</b></div>
       <div class="roll-outcome">${resisted
         ? `<span class="roll-success">Цель сопротивилась — эффект не наложен</span>`
@@ -426,6 +449,22 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     const update = {};
     const applied = [];
     for (const [cond, hasLevel] of conditionsToApply) {
+      if (cond === "fatigued") {
+        // Источник истины для усталости — system.fatigue.value (statuses.mjs сбрасывает conditions.fatigued при value === 0).
+        const fatAdd = hasLevel
+          ? (perDoP ? (oddDoP ? Math.ceil(deg / 2) : deg) : (fixedRnd || 1))
+          : 1;
+        const curFat = Number(actor.system?.fatigue?.value) || 0;
+        const nextFat = curFat + Math.max(1, fatAdd);
+        update["system.fatigue.value"] = nextFat;
+        update["system.conditions.fatigued"] = true;
+        const fatThr = Number(actor.system?.fatigue?.max)
+          || ((actor.system?.characteristics?.t?.bonus ?? 0) + (actor.system?.characteristics?.wp?.bonus ?? 0));
+        const ko = fatThr > 0 && nextFat >= fatThr;
+        if (ko) update["system.conditions.unconscious"] = true;
+        applied.push(`${safeLabel} (+${Math.max(1, fatAdd)} Усталости → ${nextFat}${ko ? ", без сознания!" : ""})`);
+        continue;
+      }
       update[`system.conditions.${cond}`] = true;
       const levelField = CONDITION_LEVEL_FIELD[cond];
       if (hasLevel && levelField) {
@@ -493,7 +532,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
       if (kb.prone) {
         await _commitTargetPatch(token, actor, { "system.conditions.prone": true });
       }
-      extraNote += `<div class="roll-threshold">〰️ <b>Вибро — отброс (S${sMod}${sFatPen ? " −10 уст." : ""}):</b> порог <b>${sThr}</b>, 1d100 = <b>${sRoll.total}</b> → ${sRes.success
+      extraNote += `<div class="roll-threshold">〰️ <b>Вибро — отброс (S${sMod}${sFatPen ? ` ${sFatPen >= 0 ? "+" : "−"}${Math.abs(sFatPen)} уст.` : ""}):</b> порог <b>${sThr}</b>, 1d100 = <b>${sRoll.total}</b> → ${sRes.success
         ? `<span class="roll-success">устоял</span>`
         : `<span class="roll-failure">отброшен на ${kb.knockedBackMeters} м${kb.prone ? ` и сбит с ног (Ничком, ${sRes.deg} Провалов ≥ 5)!` : ` (${sRes.deg} Провалов; Ничком только при 5+)`}</span>`}</div>`;
     }

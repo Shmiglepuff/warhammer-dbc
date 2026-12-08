@@ -250,8 +250,9 @@ function applyEffectsBlock(tf, e, item = null) {
   tf.wsMod           += Number(e.wsMod)           || 0;
   tf.bsMod           += Number(e.bsMod)           || 0;
   tf.unnaturalSMod   += Number(e.unnaturalSMod)   || 0;
-  if (e.spdDamageReduce !== undefined && e.spdDamageReduce !== null && Number(e.spdDamageReduce) !== 0) {
-    tf.spdDamageReduce += (r1 || Number(e.spdDamageReduce) || 0);
+  if (e.spdDamageReduce !== undefined && e.spdDamageReduce !== null && Number(e.spdDamageReduce) > 0) {
+    const red = r1 || Number(e.spdDamageReduce) || 0;
+    if (red > 0) tf.spdDamageReduce = Math.max(tf.spdDamageReduce, red);
   }
 
   if (Number(e.extraArmourSave) > 0) {
@@ -398,8 +399,9 @@ export function prepareVehicleData(actor, system = actor.system) {
     if (/Flyer|Пол[её]т/i.test(nm)) {
       tf.flyerRating = Math.max(tf.flyerRating, Number(it.system?.rating) || Number(e.flyerRating) || 0);
     }
-    if (/Multi-Legged|Многоног/i.test(nm) && !(Number(e.spdDamageReduce) > 0)) {
-      tf.spdDamageReduce += (Number(it.system?.rating) || 0);
+    if (/Multi-?Legged|Многоног/i.test(nm) && !(Number(e.spdDamageReduce) > 0)) {
+      const red = Number(it.system?.rating) || 0;
+      if (red > 0) tf.spdDamageReduce = Math.max(tf.spdDamageReduce, red);
     }
   }
 
@@ -487,7 +489,13 @@ export function prepareVehicleData(actor, system = actor.system) {
   const structMax = Math.max(0, (Number(system.structure?.max) || 0) + tf.structureMod);
   const effSize   = (Number(system.size) || 0) + tf.sizeMod;
   const vsMax = Math.max(Number(system.voidShields?.max) || 0, tf.voidShieldsMax);
-  const vsCount = vsMax > 0 ? Math.min(vsMax, Number(system.voidShields?.count ?? vsMax)) : 0;
+  const rawVsVal = system.voidShields?.count;
+  const rawVs = (rawVsVal === undefined || rawVsVal === null || (typeof rawVsVal === "string" && !rawVsVal.trim()))
+    ? vsMax
+    : Number(rawVsVal);
+  const vsCount = vsMax > 0
+    ? Math.max(0, Math.min(vsMax, Number.isFinite(rawVs) ? rawVs : vsMax))
+    : 0;
 
   // Эффективная броня по проекциям (НИКОГДА не мутируем редактируемое system.armour.*).
   const baseFront = Number(system.armour?.front) || 0;

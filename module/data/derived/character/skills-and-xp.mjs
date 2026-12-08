@@ -1,0 +1,81 @@
+// module/data/derived/character/skills-and-xp.mjs
+// Stage 8: навыки (с обязательным сбросом sk.miscBonus = 0 перед Ооазепоксом),
+// групповые навыки, подсчёт опыта и производный ключ/имя родного мира
+// (без мутации сохраняемого system.bio.homeworld).
+
+import { SKILL_RANKS } from "../../../constants/characteristics.mjs";
+import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../../constants/skills.mjs";
+import { actorHomeworldKey, homeworldByKey } from "../../../constants/homeworlds.mjs";
+
+export function prepareSkillsAndXp(ctx) {
+  const { actor, system, buckets, chars, diseaseAcrobaticsMod } = ctx;
+
+  // ── Навыки ────────────────────────────────────────────────────────────
+  const skills = system.skills || {};
+  for (const [key, sk] of Object.entries(skills)) {
+    const def     = SKILLS_DEF[key];
+    const charVal = def ? (chars[def.char]?.total ?? 0) : 0;
+    const misc    = (key === "acrobatics") ? diseaseAcrobaticsMod : 0;
+    sk.miscBonus  = misc;
+    sk.total      = charVal + (SKILL_RANKS[sk.rank]?.bonus ?? -20) + misc;
+  }
+
+  // ── Групповые навыки ──────────────────────────────────────────────────
+  const groupSkills = system.groupSkills || {};
+  for (const [groupKey, entries] of Object.entries(groupSkills)) {
+    if (!Array.isArray(entries)) continue;
+    const def = GROUP_SKILLS_DEF[groupKey];
+    for (const entry of entries) {
+      const entryChar = entry.char || def?.char;
+      const charVal   = entryChar ? (chars[entryChar]?.total ?? 0) : 0;
+      entry.total = charVal + (SKILL_RANKS[entry.rank]?.bonus ?? -20);
+    }
+  }
+
+  // ── Родной мир (только производные метаданные, без мутации persisted bio.homeworld) ─
+  const hwKey = actorHomeworldKey(actor);
+  const hwEntry = hwKey ? homeworldByKey(hwKey) : null;
+  system.homeworldKey  = hwKey;
+  system.homeworldName = hwEntry?.name || String(system.bio?.homeworld || "").trim();
+
+  // ── Опыт ──────────────────────────────────────────────────────────────
+  let autoCharCost = 0;
+  for (const char of Object.values(chars)) {
+    autoCharCost += (char.cost || 0);
+  }
+  system.experience.spentChar = autoCharCost;
+
+  let autoSkillCost = 0;
+  for (const sk of Object.values(skills)) autoSkillCost += (sk.cost || 0);
+  for (const group of Object.values(groupSkills)) {
+    if (Array.isArray(group)) {
+      for (const entry of group) autoSkillCost += (entry.cost || 0);
+    }
+  }
+  system.experience.spentSkills = autoSkillCost;
+
+  let autoTalentCost = 0;
+  if (Array.isArray(system.advanceTalents)) {
+    for (const t of system.advanceTalents) autoTalentCost += (parseInt(t?.cost) || 0);
+  }
+  for (const it of buckets.talent) {
+    autoTalentCost += (parseInt(it.system?.cost) || 0);
+  }
+  system.experience.spentTalents = autoTalentCost;
+
+  let autoPsyCost = 0;
+  for (const it of buckets.psychicPower) autoPsyCost += (parseInt(it.system?.cost) || 0);
+  for (const it of buckets.techPower)    autoPsyCost += (parseInt(it.system?.cost) || 0);
+  system.experience.spentPsy = autoPsyCost;
+
+  const spentTotal =
+    (system.experience.spentChar    || 0) +
+    (system.experience.spentSkills  || 0) +
+    (system.experience.spentTalents || 0) +
+    (system.experience.spentPsy     || 0) +
+    (system.experience.spentElite   || 0) +
+    (system.experience.spentOther   || 0);
+
+  system.experience.spent   = spentTotal;
+  system.experience.current = (system.experience.total || 0) - spentTotal;
+}

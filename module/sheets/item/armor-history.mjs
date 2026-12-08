@@ -32,7 +32,8 @@ const TABLE_KEYS = ["history", "scars", "legend"];
 
 function getParentInfBonus(item) {
   const parent = item?.parent;
-  if (!parent || parent.type !== "character") return 0;
+  if (!parent) return 0;
+  if (parent.type !== "character" && parent.type !== "demonPrince" && parent.type !== "daemon") return 0;
   return Number(parent.system?.characteristics?.inf?.bonus) || 0;
 }
 
@@ -229,6 +230,7 @@ export function bindArmorHistoryListeners(sheet, html) {
 
   // ── Тумблер «Снятый шлем» ─────────────────────────────────────────────────
   html.find(".pa-helmet-toggle").on("change", async ev => {
+    ev.stopPropagation();
     await item.update({ "system.helmetOff": Boolean(ev.currentTarget.checked) });
   });
 
@@ -373,11 +375,13 @@ export function bindArmorHistoryListeners(sheet, html) {
 
   // ── Состояние: Первозданный (Запятнана) ───────────────────────────────────
   html.find(".pa-pristine-cb").on("change", async ev => {
+    ev.stopPropagation();
     await item.update({ "system.pristineSoiled": Boolean(ev.currentTarget.checked) });
   });
 
   // ── Состояние: Дух героя (Боевой транс) ───────────────────────────────────
   html.find(".pa-trance-select").on("change", async ev => {
+    ev.stopPropagation();
     const mode = String(ev.currentTarget.value || "");
     const list = foundry.utils.deepClone(item.system.armourHistories || []);
     for (let i = 0; i < list.length; i++) {
@@ -428,12 +432,14 @@ export function bindArmorHistoryListeners(sheet, html) {
     );
   });
   html.find(".pa-unknown-select").on("change", async ev => {
+    ev.stopPropagation();
     const val = Math.max(0, Math.min(5, parseInt(ev.currentTarget.value, 10) || 0));
     await item.update({ "system.unknownRoll": val });
   });
 
   // ── Состояние: Под взглядом богов (выбор Покровителя) ─────────────────────
   html.find(".pa-god-select").on("change", async ev => {
+    ev.stopPropagation();
     await item.update({ "system.chosenGod": String(ev.currentTarget.value || "") });
   });
 

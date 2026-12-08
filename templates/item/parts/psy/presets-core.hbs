@@ -1,0 +1,120 @@
+{{!-- ── ВЕРХНЯЯ ПАНЕЛЬ АВТОМАТИЗАЦИИ & ШАБЛОНЫ СОЗДАНИЯ ────────────────── --}}
+<div class="item-section psy-ctor-banner">
+  <div class="item-section-title">
+    <span>АВТОМАТИЗАЦИЯ ПСИХОСИЛЫ</span>
+    <span class="psy-ctor-count">{{#if automationBadges.length}}{{automationBadges.length}} акт.{{else}}ручной режим{{/if}}</span>
+  </div>
+
+  {{#if automationBadges.length}}
+  <div class="psy-auto-badges">
+    {{#each automationBadges as |b|}}
+    <span class="psy-auto-badge is-{{b.kind}}" data-tooltip="{{b.tip}}">{{b.text}}</span>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="psy-auto-empty">Активные автоматические эффекты не заданы — настройте поля ниже или выберите стартовый шаблон.</div>
+  {{/if}}
+
+  <details class="psy-presets-wrap">
+    <summary><i class="fa-solid fa-wand-magic-sparkles"></i> Шаблоны конструктора (быстрое заполнение в 1 клик)</summary>
+    <div class="psy-presets-row">
+      {{#each psyPresets as |pr|}}
+      <button type="button" class="psy-preset-apply" data-preset="{{pr.key}}" data-tooltip="{{pr.desc}}">
+        <i class="fa-solid {{pr.icon}}"></i>
+        <span>{{pr.label}}</span>
+      </button>
+      {{/each}}
+    </div>
+  </details>
+</div>
+
+{{!-- ── СЕКЦИЯ 1: ПАСПОРТ ПСИХОСИЛЫ ─────────────────────────────────────── --}}
+<div class="item-section">
+  <div class="item-section-title">ПАСПОРТ ПСИХОСИЛЫ</div>
+
+  <div class="weapon-row">
+    <label class="wr-label">Дисциплина</label>
+    <select name="system.discipline" class="wr-select">
+      <option value="" {{#if (eq system.discipline "")}}selected{{/if}}>— нет —</option>
+      {{#each disciplineGroups as |g|}}
+      <optgroup label="{{g.label}}">
+        {{#each g.items as |d|}}
+        <option value="{{d.key}}" {{#if (eq @root.system.discipline d.key)}}selected{{/if}}>{{d.label}}</option>
+        {{/each}}
+      </optgroup>
+      {{/each}}
+    </select>
+    {{#if disciplineSubtypes.length}}
+    <label class="wr-label">Подтип</label>
+    <select name="system.subtype" class="wr-select">
+      <option value="" {{#if (eq system.subtype "")}}selected{{/if}}>— нет —</option>
+      {{#each disciplineSubtypes as |st|}}
+      <option value="{{st}}" {{#if (eq @root.system.subtype st)}}selected{{/if}}>{{st}}</option>
+      {{/each}}
+    </select>
+    {{/if}}
+  </div>
+
+  <div class="weapon-row">
+    <label class="wr-label">Тип</label>
+    <select name="system.powerType" class="wr-select">
+      <option value="attack"        {{#if (eq system.powerType "attack")}}selected{{/if}}>Атака</option>
+      <option value="aura"          {{#if (eq system.powerType "aura")}}selected{{/if}}>Аура</option>
+      <option value="infusion"      {{#if (eq system.powerType "infusion")}}selected{{/if}}>Вливание</option>
+      <option value="duration"      {{#if (eq system.powerType "duration")}}selected{{/if}}>Длительная (X)</option>
+      <option value="change"        {{#if (eq system.powerType "change")}}selected{{/if}}>Изменение (X)</option>
+      <option value="touch"         {{#if (eq system.powerType "touch")}}selected{{/if}}>Касание</option>
+      <option value="indirect"      {{#if (eq system.powerType "indirect")}}selected{{/if}}>Непрямое</option>
+      <option value="summon"        {{#if (eq system.powerType "summon")}}selected{{/if}}>Призыв</option>
+      <option value="psychicBlade"  {{#if (eq system.powerType "psychicBlade")}}selected{{/if}}>Психический Клинок</option>
+      <option value="psychicShoot"  {{#if (eq system.powerType "psychicShoot")}}selected{{/if}}>Психострельба</option>
+      <option value="concentration" {{#if (eq system.powerType "concentration")}}selected{{/if}}>Концентрация</option>
+      <option value="cycle"         {{#if (eq system.powerType "cycle")}}selected{{/if}}>Цикл</option>
+      <option value="other"         {{#if (eq system.powerType "other")}}selected{{/if}}>Прочее</option>
+    </select>
+
+    {{#if (or (eq system.powerType "psychicShoot") (eq system.powerType "attack"))}}
+    <label class="wr-label" data-tooltip="Психострельба (стр. 290): Обстрел — попадание за нечётный Успех, Шторм — за каждый; Взрыв/Дыхание — в Торс">Стрельба</label>
+    <select name="system.shootSubtype" class="wr-select-sm">
+      <option value=""           {{#if (eq system.shootSubtype "")}}selected{{/if}}>—</option>
+      <option value="projectile" {{#if (eq system.shootSubtype "projectile")}}selected{{/if}}>Снаряд</option>
+      <option value="barrage"    {{#if (eq system.shootSubtype "barrage")}}selected{{/if}}>Обстрел</option>
+      <option value="storm"      {{#if (eq system.shootSubtype "storm")}}selected{{/if}}>Шторм</option>
+      <option value="blast"      {{#if (eq system.shootSubtype "blast")}}selected{{/if}}>Взрыв (X)</option>
+      <option value="breath"     {{#if (eq system.shootSubtype "breath")}}selected{{/if}}>Дыхание</option>
+    </select>
+    {{/if}}
+
+    <label class="wr-label" data-tooltip="Требуемый Пси-Рейтинг для изучения силы">Треб. PR</label>
+    <input type="number" name="system.prRequired" value="{{system.prRequired}}" min="0" class="wr-input-xs"/>
+
+    <label class="wr-label" data-tooltip="Стоимость изучения в Опыте (автоматически суммируется в потраченный опыт)">Цена XP</label>
+    <input type="number" name="system.cost" value="{{system.cost}}" min="0" step="50" class="wr-input-sm"/>
+  </div>
+
+  <div class="weapon-row">
+    <label class="wr-label" data-tooltip="Характеристика или навык психотеста (для Прорицания по умолчанию — Псинаука)">Тест</label>
+    <select name="system.testChar" class="wr-select-sm">
+      {{#each psyTestCharOptions as |tc|}}
+      <option value="{{tc.key}}" {{#if (eq @root.system.testChar tc.key)}}selected{{/if}}>{{tc.label}}</option>
+      {{/each}}
+    </select>
+
+    <label class="wr-label" data-tooltip="Модификатор к психотесту этой силы">Тест-мод</label>
+    <input type="number" name="system.testMod" value="{{system.testMod}}" class="wr-input-xs"/>
+
+    <label class="wr-label">Действие</label>
+    <select name="system.action" class="wr-select-sm">
+      <option value="free"     {{#if (eq system.action "free")}}selected{{/if}}>Свободное</option>
+      <option value="reaction" {{#if (eq system.action "reaction")}}selected{{/if}}>Реакция</option>
+      <option value="half"     {{#if (eq system.action "half")}}selected{{/if}}>Полудействие</option>
+      <option value="full"     {{#if (eq system.action "full")}}selected{{/if}}>Полное</option>
+      <option value="extended" {{#if (eq system.action "extended")}}selected{{/if}}>Длительное</option>
+    </select>
+
+    <label class="wr-label">Дальность</label>
+    <input type="text" name="system.range" value="{{system.range}}" class="wr-input-md" placeholder="напр. PR×10м или Сам"/>
+  </div>
+
+  {{> "systems/warhammer-dbc/templates/item/parts/psy/targeting-sustain.hbs"}}
+</div>

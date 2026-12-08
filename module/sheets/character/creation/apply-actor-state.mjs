@@ -1,0 +1,360 @@
+// module/sheets/character/creation/apply-actor-state.mjs
+// Подготовка контекста создания, запись базовых полей актора и пост-инициализация пулов.
+
+import { aptitudeKey } from "../../../constants/characteristics.mjs";
+import { getAstartesHouseruleMods } from "../../../helpers/houserules.mjs";
+import { CREATION_ROLL_CHARS } from "../shared.mjs";
+import { imperialFaithByKey } from "../../../constants/imperial-faith.mjs";
+import { navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
+import { isAeldariBranch, effectiveAeldariBranch, computeAeldariOriginBundle } from "../../../constants/aeldari-chargen.mjs";
+import { resolveHomeworldEffects } from "../../../constants/homeworlds.mjs";
+import { applyCharShifts, charShiftBudget, parseFateRollTable, evaluateFateRoll } from "../../../apps/chargen/constants.mjs";
+
+export function getFlagSafe(doc, scope, key) {
+  if (typeof doc?.getFlag === "function") return doc.getFlag(scope, key);
+  return doc?.flags?.[scope]?.[key];
+}
+
+export function prepareCreationContext(sheet, params) {
+  const {
+    raceKey, subraceKey, alignment, archKey, ynnariPast, harlequinPast,
+    startingXp = null, charMode = "roll",
+    charRolls = null, charShifts = null, aptitudes = null, aspirations = null, divination = null, homeworld = null,
+    faith = null, geneSeed = null, paths = null, activePathKey = undefined,
+    gearPicks = null, gearLibraryPicks = null, skillPicks = null, talentPicks = null,
+    freeTalentPicks = null, psychicPicks = null, techPicks = null,
+    navigatorHouse = null, spliceAdaptations = null,
+    infValue = null, gearPointPicks = null, loyal = null, aeldariOrigin = null,
+    fateRollValue = null, halfEldarChoices = null
+  } = params;
+
+  const { race, arch, sub, past, pastKey } =
+    sheet._resolveCreation({ raceKey, subraceKey, archKey, ynnariPast, harlequinPast });
+  const isAelBranch = isAeldariBranch(raceKey);
+  const aelEffBranch = isAelBranch
+    ? effectiveAeldariBranch(raceKey, raceKey === "ynnari" ? ynnariPast : harlequinPast)
+    : "";
+  const aelBundle = isAelBranch
+    ? computeAeldariOriginBundle({
+        raceKey,
+        ynnariPast: raceKey === "ynnari" ? (ynnariPast || "") : "",
+        harlequinPast: raceKey === "harlequin" ? (harlequinPast || "") : "",
+        ...(aeldariOrigin || {}),
+        world: aeldariOrigin?.world || aeldariOrigin?.aelWorld || "",
+        band: aeldariOrigin?.band || aeldariOrigin?.aelBand || "",
+        aelBandNoStats: Boolean(aeldariOrigin?.bandNoStats ?? aeldariOrigin?.aelBandNoStats)
+      }, { arch, sub })
+    : null;
+  const psyAwakeningOn = Boolean(aeldariOrigin?.psyAwakening && ["azuriane", "exodite"].includes(aelEffBranch));
+  const ynnariRevenantOn = Boolean(aeldariOrigin?.ynnariRevenant && raceKey === "ynnari");
+  const aelPrBonus = Number(aelBundle?.prBonus) || 0;
+  const drukhariDropImm = Boolean(aeldariOrigin?.drukhariDropImmortality && raceKey === "drukhari" && !subraceKey);
+  const aspirList = Array.isArray(aspirations) ? aspirations : (Array.isArray(aspirations?.list) ? aspirations.list : null);
+  const aspFx = (!Array.isArray(aspirations) && aspirations?.autoApply !== false) ? (aspirations?.fx || null) : null;
+  const divFx = divination?.autoApply !== false ? (divination?.fx || null) : null;
+  const hwResolved = homeworld?.key ? (homeworld.fx?.entry ? homeworld.fx : resolveHomeworldEffects(homeworld)) : null;
+  const hwFx = (homeworld?.key && homeworld?.autoApply !== false) ? hwResolved : null;
+  const house = subraceKey === "navigator"
+    ? navigatorHouseByKey(typeof navigatorHouse === "string" ? navigatorHouse : navigatorHouse?.key)
+    : null;
+  const houseMutationKey = typeof navigatorHouse === "object" ? navigatorHouse?.mutationKey || "" : "";
+  const tradition = imperialFaithByKey(faith?.key);
+  const hePsyClass = halfEldarChoices?.psykerClass ?? halfEldarChoices?.psyker;
+
+  return {
+    raceKey, subraceKey, alignment, archKey, ynnariPast, harlequinPast,
+    startingXp, charMode, charRolls, charShifts, aptitudes, aspirations, divination, homeworld,
+    faith, geneSeed, paths, activePathKey,
+    gearPicks, gearLibraryPicks, skillPicks, talentPicks, freeTalentPicks, psychicPicks, techPicks,
+    navigatorHouse, spliceAdaptations, infValue, gearPointPicks, loyal, aeldariOrigin,
+    fateRollValue, halfEldarChoices,
+    race, arch, sub, past, pastKey,
+    isAelBranch, aelEffBranch, aelBundle, psyAwakeningOn, ynnariRevenantOn, aelPrBonus, drukhariDropImm,
+    aspirList, aspFx, divFx, hwResolved, hwFx, house, houseMutationKey, tradition, hePsyClass
+  };
+}
+
+export async function applyCreationActorState(sheet, ctx) {
+  const actor = sheet.actor;
+  const chars = actor.system.characteristics;
+  const {
+    raceKey, subraceKey, alignment, ynnariPast, harlequinPast, startingXp,
+    charRolls, charShifts, aptitudes, divination, homeworld, faith, geneSeed,
+    paths, activePathKey, infValue, loyal, aeldariOrigin, fateRollValue,
+    race, arch, sub, past, pastKey, isAelBranch, aelBundle, psyAwakeningOn,
+    ynnariRevenantOn, aelPrBonus, drukhariDropImm, aspirList, aspFx, divFx,
+    hwResolved, hwFx, house, tradition, hePsyClass
+  } = ctx;
+
+  const updates = {
+    "system.race":           raceKey,
+    "system.subrace":        subraceKey || "",
+    "system.alignment":      alignment || "loyalist",
+    "system.archetype":      arch?.name || "",
+    "system.navigatorHouse": house?.name || "",
+    "system.ynnariPast":     raceKey === "ynnari" ? (ynnariPast || "") : "",
+    "system.harlequinPast":  raceKey === "harlequin" ? (harlequinPast || "") : ""
+  };
+
+  if (isAelBranch && aeldariOrigin) {
+    updates["system.world"]             = aeldariOrigin.world || aeldariOrigin.aelWorld || "";
+    updates["system.band"]              = aeldariOrigin.band || aeldariOrigin.aelBand || "";
+    updates["system.drukhariFaction"]   = aeldariOrigin.drukhariFaction || "";
+    updates["system.drukhariDistrict"]  = aeldariOrigin.drukhariDistrict || "";
+    updates["system.harlequinMasque"]   = aeldariOrigin.harlequinMasque || "";
+    updates["system.harlequinRoleMask"] = aeldariOrigin.harlequinRoleMask || "";
+    updates["system.exoditeWorld"]      = aeldariOrigin.exoditeWorld || "";
+    updates["system.exoditeWorldName"]  = aeldariOrigin.exoditeWorldName || "";
+  }
+  if (tradition) {
+    updates["system.imperialFaith.traditionKey"] = tradition.key;
+    updates["system.imperialFaith.tradition"] = tradition.name;
+    updates["system.imperialFaith.patronSaint"] = tradition.patron ? (faith.patronSaint || "") : "";
+  }
+  if (geneSeed) {
+    updates["system.geneSeed.legion"]         = geneSeed.legion || "";
+    updates["system.geneSeed.chapter"]        = geneSeed.chapter || "";
+    updates["system.geneSeed.cultureLegion"]  = geneSeed.cultureLegion || "";
+    updates["system.geneSeed.cultureChapter"] = geneSeed.cultureChapter || "";
+  }
+  if (arch?.isPsyker)     updates["system.isPsyker"]     = true;
+  if (arch?.isTechpriest) updates["system.isTechpriest"] = true;
+  if (arch?.psykerClass)  updates["system.psyker.class"] = arch.psykerClass;
+
+  if (startingXp != null && Number(startingXp) > (Number(actor.system.experience?.total) || 0)) {
+    updates["system.experience.total"] = Math.max(0, Number(startingXp) || 0);
+  }
+  const prevSubXp = Number(getFlagSafe(actor, "warhammer-dbc", "subraceXpCost")) || 0;
+  const nextSubXp = Math.max(0, Number(sub?.cost) || 0);
+  if (nextSubXp !== prevSubXp) {
+    const curOther = Number(actor._source?.system?.experience?.spentOther ?? actor.system.experience?.spentOther) || 0;
+    updates["system.experience.spentOther"] = Math.max(0, curOther - prevSubXp + nextSubXp);
+    updates["flags.warhammer-dbc.subraceXpCost"] = nextSubXp;
+    updates["flags.warhammer-dbc.subraceXpLabel"] = nextSubXp > 0 ? (sub?.label || subraceKey || "") : "";
+  }
+
+  // Серый Человек (br[2760-2761]): Связанный псайкер (PR 1). Не пишем неиспользуемый psyker.baseRating.
+  if (subraceKey === "grayman" || sub?.isPsyker) {
+    const minPr = Number(sub?.psyRating) || 1;
+    updates["system.isPsyker"] = true;
+    updates["system.psyker.class"] = sub?.psyClass || "bound";
+    updates["system.psyker.rating"] = Math.max(Number(actor.system.psyker?.rating) || 0, minPr);
+  }
+  if (raceKey === "halfEldar" && subraceKey !== "grayman" && (hePsyClass === "bound" || hePsyClass === "unbound")) {
+    updates["system.isPsyker"] = true;
+    updates["system.psyker.class"] = hePsyClass;
+  }
+  if (["azuriane", "exodite"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey)
+      || ynnariRevenantOn || psyAwakeningOn || aelPrBonus > 0) {
+    updates["system.isPsyker"] = true;
+  }
+
+  const extraCorMod = (Number(aspFx?.cor) || 0) + (Number(divFx?.cor) || 0);
+  if (raceKey === "harlequin") {
+    updates["system.corruption.value"] = 0;
+  } else if (!(actor.system.corruption?.value > 0)) {
+    const isEldanar = subraceKey === "eldanar";
+    let corSum = 0;
+    if (!isEldanar) {
+      for (const src of [race?.startCor, sub?.startCor, arch?.startCor]) {
+        if (!src) continue;
+        corSum += (typeof src === "number") ? src : (await sheet._rollWoundsFormula(String(src)));
+      }
+      for (const expr of (aelBundle?.corExprs || [])) {
+        if (!expr) continue;
+        const s = String(expr).trim();
+        const num = Number(s);
+        if (Number.isFinite(num)) corSum += num;
+        else if (s.startsWith("-")) corSum -= (await sheet._rollWoundsFormula(s.slice(1)));
+        else corSum += (await sheet._rollWoundsFormula(s));
+      }
+      let hwCorMod = Number(hwFx?.cor) || 0;
+      if (hwCorMod === 0 && hwFx?.corRoll) {
+        hwCorMod = await sheet._rollWoundsFormula(hwFx.corRoll);
+      }
+      corSum += extraCorMod + hwCorMod;
+    }
+    if (corSum > 0) updates["system.corruption.value"] = corSum;
+  }
+
+  if (raceKey === "drukhari") {
+    updates["system.insanity.value"] = 0;
+  } else if ((["azuriane", "exodite"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey))
+      && !getFlagSafe(actor, "warhammer-dbc", "crystalMindHalved")) {
+    const curIns = (Number(actor.system.insanity?.value) || 0) + (Number(divFx?.insanity) || 0);
+    if (curIns > 0) {
+      updates["system.insanity.value"] = Math.floor(curIns / 2);
+      updates["flags.warhammer-dbc.crystalMindHalved"] = true;
+    }
+  }
+
+  if (raceKey !== "custodes" && aspirList?.length) updates["system.aspirations"] = aspirList;
+  if (divination?.id) {
+    updates["system.bio.divination"] = divination.text || "";
+    updates["system.bio.divinationId"] = divination.id;
+    updates["system.bio.divinationRoll"] = Number(divination.roll) || 0;
+  }
+  if (homeworld?.key) {
+    updates["system.bio.homeworld"] = homeworld.name || hwResolved?.entry?.name || "";
+    updates["system.bio.homeworldId"] = homeworld.key || "";
+    updates["system.bio.homeworldText"] = homeworld.text || hwResolved?.summaryText || "";
+    updates["system.bio.homeworldFriendlyLores"] = Array.isArray(hwFx?.friendlyLores) ? [...hwFx.friendlyLores] : [];
+    updates["system.bio.homeworldPsyniscienceLock"] = Boolean(hwFx?.psyniscienceLock);
+  }
+
+  const existingPaths = Array.isArray(actor.system.paths)
+    ? actor.system.paths
+    : Object.values(actor.system.paths || {});
+  let appliedPaths = [];
+  if (paths?.length && !existingPaths.some(r => r?.key)) {
+    const hasExplicitActive = activePathKey !== undefined || paths.some(p => typeof p?.active === "boolean");
+    appliedPaths = paths.map((p, i) => ({
+      key: p.key,
+      grade: p.grade || "novice",
+      active: hasExplicitActive
+        ? (activePathKey !== undefined ? Boolean(activePathKey && activePathKey === p.key) : Boolean(p.active))
+        : (i === paths.length - 1),
+      picks: { f: [], x: [] }
+    }));
+    updates["system.paths"] = appliedPaths;
+  } else if (paths?.length) {
+    appliedPaths = paths.map(p => ({ key: p.key, grade: p.grade || "novice" }));
+  }
+
+  const sum = sheet._creationCharSum({ race, past, arch, sub });
+  const shiftMods = applyCharShifts(charShifts || [], charShiftBudget(race, sub, past));
+  for (const [k, v] of Object.entries(sum)) {
+    if ((chars[k]?.base || 0) === 0) {
+      const roll = (charRolls && CREATION_ROLL_CHARS.includes(k)) ? (charRolls[k] || 0) : 0;
+      const shift = CREATION_ROLL_CHARS.includes(k) ? (shiftMods[k] || 0) : 0;
+      updates[`system.characteristics.${k}.base`] = Math.max(1, v + roll + shift);
+    }
+  }
+
+  let rolledRaceFate = null;
+  if (race?.fateRoll && raceKey !== "drukhari") {
+    if (fateRollValue != null && Number.isFinite(Number(fateRollValue))) {
+      rolledRaceFate = Math.max(0, Number(fateRollValue));
+    } else {
+      const ft = parseFateRollTable(race.fateRoll);
+      if (ft) {
+        const die = await sheet._rollWoundsFormula(ft.formula);
+        rolledRaceFate = evaluateFateRoll(race.fateRoll, die);
+      }
+    }
+    const rawFateMax = Number(actor._source?.system?.fate?.max ?? actor.system.fate?.max) || 0;
+    if (rolledRaceFate != null && rawFateMax === 0) {
+      updates["system.fate.base"] = rolledRaceFate;
+      updates["system.fate.max"] = rolledRaceFate;
+      updates["system.fate.value"] = rolledRaceFate;
+      updates["flags.warhammer-dbc.fateRollValue"] = rolledRaceFate;
+    }
+  }
+
+  const w0 = await sheet._rollWoundsFormula(arch?.wounds);
+  const subWBonus = (sub?.traits || []).reduce((s, t) => s + (Number(t.effects?.woundsBonus) || 0), 0);
+  const hrAstartes = getAstartesHouseruleMods({ type: actor.type || "character", system: { race: raceKey } });
+  const extraWoundsMod = (Number(aspFx?.wounds) || 0) + (Number(divFx?.wounds) || 0) + (Number(hwFx?.wounds) || 0) + (Number(aelBundle?.woundsMod) || 0);
+  const rawWoundsMax = Number(actor._source?.system?.wounds?.max ?? actor.system.wounds?.max) || 0;
+  const w = w0 ? Math.max(1, w0 + (Number(race?.woundsMod) || 0) + (Number(past?.woundsMod) || 0) + extraWoundsMod) : 0;
+  if (w && rawWoundsMax === 0) {
+    updates["system.wounds.max"] = w;
+    updates["system.wounds.value"] = w + subWBonus + (hrAstartes.wounds || 0);
+  }
+
+  if (loyal) {
+    updates["system.loyalMindset"] = loyal.mindset || "";
+    updates["system.loyalOrigin"] = loyal.origin || "";
+    for (const [k, v] of Object.entries(loyal.mods || {})) {
+      const path = `system.characteristics.${k}.base`;
+      if (updates[path] != null) updates[path] += v;
+    }
+  }
+  if (aelBundle) {
+    for (const src of [aelBundle.resolvedMods, aelBundle.resolvedArchMods, aelBundle.resolvedSubMods]) {
+      for (const [k, v] of Object.entries(src || {})) {
+        if (k === "inf" || !v) continue;
+        const path = `system.characteristics.${k}.base`;
+        if (updates[path] != null) updates[path] = Math.max(1, updates[path] + Number(v));
+      }
+    }
+  }
+  for (const src of [aspFx?.chars, divFx?.chars, hwFx?.chars]) {
+    for (const [k, v] of Object.entries(src || {})) {
+      const path = `system.characteristics.${k}.base`;
+      if (updates[path] != null && v) updates[path] = Math.max(1, updates[path] + Number(v));
+    }
+  }
+
+  const effTotalXp = Math.max(Number(startingXp) || 0, Number(actor.system.experience?.total) || 0);
+  const loyalInfCap = (alignment === "loyalist" && !isAelBranch && raceKey !== "sslyth")
+    ? (effTotalXp >= 20000 ? 65 : 60)
+    : Infinity;
+  if (infValue != null && (chars.inf?.base || 0) === 0) {
+    updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, Number(infValue) || 0);
+  } else if (arch?.infRoll && (chars.inf?.base || 0) === 0) {
+    const infv = await sheet._rollWoundsFormula(arch.infRoll);
+    if (infv) {
+      const dropImmBonus = drukhariDropImm ? (await sheet._rollWoundsFormula("3d5")) : 0;
+      const infTotal = infv + (Number(sub?.charMods?.inf) || 0) + (Number(aelBundle?.infBonus) || 0) + (Number(hwFx?.infBonus) || 0) + dropImmBonus;
+      updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, infTotal);
+    }
+  } else if (hwFx?.infBonus && updates["system.characteristics.inf.base"] != null) {
+    updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, updates["system.characteristics.inf.base"] + Number(hwFx.infBonus));
+  }
+
+  if (Array.isArray(aptitudes) && aptitudes.length) {
+    const cleanApts = [...new Set(aptitudes.map(x => aptitudeKey(x)).filter(k => k && k !== "general"))].slice(0, 8);
+    if (cleanApts.length) updates["system.aptitudes"] = cleanApts;
+  }
+
+  await actor.update(updates);
+  return { appliedPaths, rolledRaceFate, nextSubXp };
+}
+
+export async function applyCreationPostPools(sheet, ctx, { rolledRaceFate }) {
+  const actor = sheet.actor;
+  const { raceKey, race, past, sub, arch, isAelBranch, aelPrBonus, psyAwakeningOn, ynnariRevenantOn, divFx } = ctx;
+
+  if (typeof actor.setFlag === "function") await actor.setFlag("warhammer-dbc", "setupDone", true);
+
+  const postPools = {};
+  if (isAelBranch) {
+    const prRawText = [race?.talents, past?.talents, sub?.talents, arch?.talents, arch?.trait?.benefit].flat().filter(Boolean).join(" ");
+    let startPR = 0;
+    for (const m of prRawText.matchAll(/Psy Rating\s*\(\s*[×x]\s*(\d+)\s*\)/gi)) startPR = Math.max(startPR, Number(m[1]) || 0);
+    for (const m of prRawText.matchAll(/\bPR\s*(\d+)/gi)) startPR = Math.max(startPR, Number(m[1]) || 0);
+    let targetPR = startPR + aelPrBonus + (psyAwakeningOn ? 2 : 0);
+    if (ynnariRevenantOn) targetPR = Math.max(1, targetPR);
+    const curPR = Number(actor.system.psyker?.rating) || 0;
+    if (targetPR > curPR) {
+      postPools["system.psyker.rating"] = targetPR;
+      postPools["system.isPsyker"] = true;
+    }
+  }
+
+  const extraInfPt = Number(divFx?.infPoint) || 0;
+  if (rolledRaceFate != null && raceKey !== "drukhari") {
+    const targetFate = rolledRaceFate + (extraInfPt > 0 && !getFlagSafe(actor, "warhammer-dbc", "divInfPointApplied") ? extraInfPt : 0);
+    postPools["system.fate.base"] = targetFate;
+    postPools["system.fate.max"] = targetFate;
+    postPools["system.fate.value"] = targetFate;
+    if (extraInfPt > 0 && !getFlagSafe(actor, "warhammer-dbc", "divInfPointApplied")) {
+      postPools["flags.warhammer-dbc.divInfPointApplied"] = true;
+    }
+  } else if (extraInfPt > 0 && raceKey !== "drukhari" && !getFlagSafe(actor, "warhammer-dbc", "divInfPointApplied")) {
+    const curMax = Math.max(Number(actor._source?.system?.fate?.max) || 0, Number(actor.system.fate?.max) || 0);
+    const nextMax = curMax + extraInfPt;
+    postPools["system.fate.max"] = nextMax;
+    postPools["system.fate.value"] = Math.max(Number(actor.system.fate?.value) || 0, nextMax);
+    postPools["flags.warhammer-dbc.divInfPointApplied"] = true;
+  } else if (raceKey !== "drukhari" && (actor.system.alignment === "loyalist" || isAelBranch) && (actor.system.fate?.max || 0) > (actor.system.fate?.value || 0)) {
+    postPools["system.fate.value"] = actor.system.fate.max;
+  }
+
+  if (actor.system.hasTrueFaith && (actor.system.faithPoints?.max || 0) > (actor.system.faithPoints?.value || 0)) {
+    postPools["system.faithPoints.value"] = actor.system.faithPoints.max;
+  }
+  if (Object.keys(postPools).length) await actor.update(postPools);
+  sheet._applyThemeClasses?.();
+}

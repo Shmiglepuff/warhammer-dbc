@@ -35,7 +35,7 @@ const KEYS = Object.keys(GI_EMOJI).sort((a, b) => b.length - a.length);
 const RX_FAST = /[\u2300-\u27BF\u{1F000}-\u{1FAFF}]/u;
 const RX = new RegExp(`(?:${KEYS.map(escRe).join("|")})[\\uFE0E\\uFE0F]?`, "u");
 const RX_G = new RegExp(RX.source, "gu");
-const VS = /[︎️]/gu;
+const VS = /[\uFE0E\uFE0F]/gu;
 const hasEmoji = (s) => !!s && RX_FAST.test(s) && RX.test(s);
 
 /** HTML-строка: эмодзи → иконки. */
@@ -190,7 +190,7 @@ export function registerGameIcons() {
     let added = false;
     for (const r of records) {
       const t = r.target;
-      if (t instanceof Element && (SKIP_IDS.has(t.id) || SKIP_DIRS.has(t.id) || t.classList?.contains("wh-veil-fx") || t.classList?.contains("wh-gi-skip"))) continue;
+      if (t instanceof Element && (SKIP_IDS.has(t.id) || SKIP_DIRS.has(t.id) || t.closest?.("#actors, #items") || t.classList?.contains("wh-veil-fx") || t.classList?.contains("wh-gi-skip"))) continue;
       for (const n of r.addedNodes) {
         if (!n.isConnected) continue;
         if (n.nodeType === 1) {

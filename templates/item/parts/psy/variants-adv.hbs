@@ -1,0 +1,123 @@
+  {{!-- 3d. Модификаторы тестов и Варп --}}
+  <details class="psy-sub-details" {{#if psyHasTestWarp}}open{{/if}}>
+    <summary><i class="fa-solid fa-dice-d20"></i> Модификаторы тестов, Перебросы и Варп</summary>
+    <div class="psy-sub-content">
+      <div class="psy-subblock">
+        <div class="psy-subblock-head">
+          <span>Модификаторы тестов (пока активно)</span>
+          <button type="button" class="psy-tmod-add btn-add-small" data-tooltip="Добавить модификатор к тестам">＋ модификатор</button>
+        </div>
+        {{#if testModsActive.length}}
+        {{#each testModsActive as |tm|}}
+        <div class="psy-rep-row psy-tmod-row">
+          <select class="psy-tmod-field" data-index="{{tm.idx}}" data-field="scope" data-tooltip="Область тестов">
+            {{#each @root.psyTestModScopeOptions as |sc|}}
+            <option value="{{sc.key}}" {{#if (eq tm.scope sc.key)}}selected{{/if}}>{{sc.label}}</option>
+            {{/each}}
+          </select>
+          <input type="text" class="psy-tmod-field" data-index="{{tm.idx}}" data-field="label" value="{{tm.label}}" placeholder="Подпись"/>
+          <input type="text" class="psy-tmod-field psy-formula-inp psy-num-md" data-index="{{tm.idx}}" data-field="modHybrid" value="{{tm.modDisplay}}" placeholder="+10 / 5*PR" data-tooltip="Бонус/штраф (число или формула)"/>
+          <label class="psy-mini-cb" data-tooltip="Преимущество"><input type="checkbox" class="psy-tmod-field" data-index="{{tm.idx}}" data-field="adv" {{#if tm.adv}}checked{{/if}}/><span>Преим.</span></label>
+          <label class="psy-mini-cb" data-tooltip="Помеха"><input type="checkbox" class="psy-tmod-field" data-index="{{tm.idx}}" data-field="dis" {{#if tm.dis}}checked{{/if}}/><span>Пом.</span></label>
+          <button type="button" class="ix-chip-del psy-tmod-remove" data-index="{{tm.idx}}" data-tooltip="Удалить">✕</button>
+        </div>
+        {{/each}}
+        {{/if}}
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Сдвиг Вуали сцены (напр. −1 укрепляет, +1 истончает)">Сдвиг Вуали</label>
+        <input type="number" name="system.effects.veilDelta" value="{{system.effects.veilDelta}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Модификатор к броскам Феноменов Варпа">Феномены (±)</label>
+        <input type="number" name="system.effects.phenomenaMod" value="{{system.effects.phenomenaMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Порча самому псайкеру при манифестации">Порча (себе)</label>
+        <input type="text" name="system.effects.corGain" value="{{system.effects.corGain}}" class="wr-input-sm psy-formula-inp" placeholder="1d5"/>
+        <label class="wr-label" data-tooltip="Усталость самому псайкеру">Устал. (себе)</label>
+        <input type="text" name="system.effects.fatigueSelf" value="{{system.effects.fatigueSelf}}" class="wr-input-sm psy-formula-inp" placeholder="1"/>
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label">Переброс / Судьба</label>
+        <select name="system.effects.rerollRule" class="wr-select">
+          {{#each psyRerollOptions as |rr|}}
+          <option value="{{rr.key}}" {{#if (eq @root.system.effects.rerollRule rr.key)}}selected{{/if}}>{{rr.label}}</option>
+          {{/each}}
+        </select>
+        <label class="wr-label" data-tooltip="Даруемые черты (напр. Regeneration (5), Fearless, Dark Sight)">Даруемые черты</label>
+        <input type="text" name="system.effects.grantedTraits" value="{{system.effects.grantedTraits}}" class="wr-input-lg" placeholder="Regeneration (5), Fearless, Dark Sight…"/>
+      </div>
+    </div>
+  </details>
+
+  {{!-- 3e. Бафф оружия / Психоклинок --}}
+  <details class="psy-sub-details" {{#if psyHasWeaponBuff}}open{{/if}}>
+    <summary><i class="fa-solid fa-khanda"></i> Усиление оружия / Психоклинок</summary>
+    <div class="psy-sub-content">
+      <div class="weapon-row">
+        <label class="drug-fx-cb-label">
+          <input type="checkbox" name="system.effects.weaponBuff.enabled" {{#if system.effects.weaponBuff.enabled}}checked{{/if}}/>
+          Усиливать оружие
+        </label>
+        <label class="wr-label">Применять к</label>
+        <select name="system.effects.weaponBuff.scope" class="wr-select-sm">
+          {{#each psyWeaponBuffScopeOptions as |ws|}}
+          <option value="{{ws.key}}" {{#if (eq @root.system.effects.weaponBuff.scope ws.key)}}selected{{/if}}>{{ws.label}}</option>
+          {{/each}}
+        </select>
+        <label class="wr-label">Смена типа урона</label>
+        <select name="system.effects.weaponBuff.damageType" class="wr-select-sm">
+          <option value="" {{#unless system.effects.weaponBuff.damageType}}selected{{/unless}}>— без смены —</option>
+          {{#each psyDamageTypeOptions as |lbl k|}}
+          <option value="{{k}}" {{#if (eq @root.system.effects.weaponBuff.damageType k)}}selected{{/if}}>{{lbl}}</option>
+          {{/each}}
+        </select>
+        <select name="system.effects.weaponBuff.damageSubtype" class="wr-select-sm" data-tooltip="Подвид урона оружия">
+          {{#each psyDamageSubtypeOptions as |ds|}}
+          <option value="{{ds.key}}" {{#if (eq @root.system.effects.weaponBuff.damageSubtype ds.key)}}selected{{/if}}>{{ds.label}}</option>
+          {{/each}}
+        </select>
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label">+Урон (число)</label>
+        <input type="number" name="system.effects.weaponBuff.damageMod" value="{{system.effects.weaponBuff.damageMod}}" class="wr-input-xs"/>
+        <label class="wr-label">+Урон (форм.)</label>
+        <input type="text" name="system.effects.weaponBuff.damageFormula" value="{{system.effects.weaponBuff.damageFormula}}" class="wr-input-sm psy-formula-inp" placeholder="PR"/>
+        <label class="wr-label">+Пб (число)</label>
+        <input type="number" name="system.effects.weaponBuff.penMod" value="{{system.effects.weaponBuff.penMod}}" class="wr-input-xs"/>
+        <label class="wr-label">+Пб (форм.)</label>
+        <input type="text" name="system.effects.weaponBuff.penFormula" value="{{system.effects.weaponBuff.penFormula}}" class="wr-input-sm psy-formula-inp" placeholder="½PR(окр.▲)"/>
+        <label class="wr-label">+Дальн. (м)</label>
+        <input type="number" name="system.effects.weaponBuff.rangeMod" value="{{system.effects.weaponBuff.rangeMod}}" class="wr-input-xs"/>
+      </div>
+
+      <div class="weapon-props-section">
+        <div class="weapon-props-head">
+          <label class="wr-label">Добавляемые свойства оружия (поддержка формул)</label>
+          <select class="wbuff-add-select">
+            <option value="">＋ добавить свойство…</option>
+            {{#each weaponBuffPropsAvailable as |d|}}
+            <option value="{{d.key}}">{{d.label}} ({{d.en}})</option>
+            {{/each}}
+          </select>
+        </div>
+        {{#if weaponBuffPropsActive.length}}
+        <div class="weapon-props-list">
+          {{#each weaponBuffPropsActive as |p|}}
+          <div class="wprop-chip" data-tooltip="{{p.def.desc}}">
+            <span class="wprop-name">{{p.def.label}}</span>
+            {{#if p.hasRating}}
+            <input type="text" class="psy-wbuff-prop-input psy-chip-inp" data-key="{{p.key}}" data-slot="1" value="{{p.ratingDisplay}}" placeholder="X / PR" data-tooltip="Рейтинг X (число или формула)"/>
+            {{/if}}
+            {{#if p.hasRating2}}
+            <span class="wprop-slash">/</span>
+            <input type="text" class="psy-wbuff-prop-input psy-chip-inp" data-key="{{p.key}}" data-slot="2" value="{{p.rating2Display}}" placeholder="Y / 2d10" data-tooltip="Рейтинг Y"/>
+            {{/if}}
+            <button type="button" class="ix-chip-del wbuff-remove" data-key="{{p.key}}" data-tooltip="Удалить свойство">✕</button>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+    </div>
+  </details>

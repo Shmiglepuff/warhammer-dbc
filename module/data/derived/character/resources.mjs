@@ -1,0 +1,207 @@
+// module/data/derived/character/resources.mjs
+// Stage 6: раны, extraReactions (чистый расчёт от _source без бага
+// _itemReactionsApplied), лимиты Порчи/Безумия, Усталость, Сила Мёртвых,
+// Очки Веры, Очки Судьбы / Бесчестья / Боли, Когниция и Энергия.
+
+import { isAeldariBranch } from "../../../constants/aeldari-chargen.mjs";
+import { itemHasMech } from "../../../constants/mech-slugs.mjs";
+import { hasElite } from "../../../helpers/elites.mjs";
+import { _getFlag, miningFatigueThreshold } from "./predicates.mjs";
+
+// Кэш исходной базы extraReactions для мок-объектов без _source (в Foundry всегда используется _source).
+const _extraReactionsFallback = new WeakMap();
+
+function resolveExtraReactions(actor, system, itemReactionsMod) {
+  const srcExtra = actor?._source?.system?.extraReactions;
+  let baseExtra;
+  if (srcExtra !== undefined) {
+    baseExtra = srcExtra;
+  } else {
+    const prev = _extraReactionsFallback.get(system);
+    const cur = system.extraReactions;
+    const matchesPrevWrite = prev && (
+      prev.isObj
+        ? (typeof cur === "object" && cur !== null && cur.base === prev.writtenBase)
+        : (cur === prev.written)
+    );
+    baseExtra = matchesPrevWrite ? prev.base : cur;
+  }
+
+  if (typeof baseExtra === "object" && baseExtra !== null) {
+    const baseNum = Math.max(0, Number(baseExtra.base) || 0);
+    const nextBase = Math.max(0, baseNum + itemReactionsMod);
+    system.extraReactions = { ...baseExtra, base: nextBase };
+    if (srcExtra === undefined) {
+      _extraReactionsFallback.set(system, { isObj: true, base: { ...baseExtra }, writtenBase: nextBase });
+    }
+  } else {
+    const baseNum = Math.max(0, Number(baseExtra) || 0);
+    const nextVal = Math.max(0, baseNum + itemReactionsMod);
+    if (nextVal > 0 || system.extraReactions !== undefined) {
+      system.extraReactions = nextVal;
+    }
+    if (srcExtra === undefined) {
+      _extraReactionsFallback.set(system, { isObj: false, base: baseNum, written: system.extraReactions });
+    }
+  }
+  system.itemReactionsMod = itemReactionsMod;
+}
+
+export function prepareResources(ctx) {
+  const {
+    actor, system, items, buckets, chars,
+    traitWoundsBonus, hrAstartes, itemReactionsMod,
+    pathPassives, hasFortitudeOmen,
+    implantEnergyMax, implantCompBonus, techFocusInstalled
+  } = ctx;
+
+  // ── Раны ─────────────────────────────────────────────────────────────────
+  const haemWoundsBonus = system.haemActive?.woundBonus || 0;
+  const woundsBonusTotal = traitWoundsBonus + hrAstartes.wounds + haemWoundsBonus;
+  system.traitWoundsBonus = traitWoundsBonus;
+  system.woundsBonusTotal = woundsBonusTotal;
+  if (system.wounds && (woundsBonusTotal !== 0 || actor?._source?.system?.wounds?.max != null)) {
+    const baseW = Number(actor?._source?.system?.wounds?.max ?? system.wounds.max) || 0;
+    system.wounds.max = Math.max(0, baseW + woundsBonusTotal);
+  }
+
+  // ── Дополнительные реакции (чистый derived-расчёт от _source + itemReactionsMod;
+  // psyExtraReactions хранится отдельно в system.psyExtraReactions для reaction-tracker) ─
+  resolveExtraReactions(actor, system, itemReactionsMod);
+
+  // ── Лимиты Порчи и Безумия ───────────────────────────────────────────────
+  if (system.corruption) {
+    system.corruption.limit = 100 + (pathPassives.corLimit || 0);
+  }
+  // Экзодит (Ответвления #3298): порог Безумия 120 (но не Порчи).
+  const isExodite = system.race === "exodite"
+    || (system.race === "ynnari" && system.ynnariPast === "exodite")
+    || buckets.trait.some(i => /^Exodite\s*(\/|$)|^Экзодит\s*$/i.test(String(i.name || "").trim()));
+  if (system.insanity) {
+    system.insanity.limit = isExodite ? 120 : 100;
+  }
+
+  // ── Порог Усталости ──────────────────────────────────────────────────────
+  // Порог Усталости = T.b + W.b (с Mental Fortitude: T.b + 2×W.b; со Знамением Стойкости: +T.b).
+  // Добывающий мир («Потом и кровью»): штрафы начинаются при накоплении T.b Усталости.
+  if (system.fatigue) {
+    const hasMentalFort = items.some(i => itemHasMech(i, "mental-fortitude"));
+    const tbF = chars.t?.bonus ?? 0;
+    const wbF = chars.wp?.bonus ?? 0;
+    system.fatigue.max = Math.max(0, tbF + wbF * (hasMentalFort ? 2 : 1) + (hasFortitudeOmen ? tbF : 0));
+    system.fatigue.penaltyThreshold = miningFatigueThreshold(actor, tbF);
+  }
+
+  // ── Сила Мёртвых (Иннари) ────────────────────────────────────────────────
+  if (system.deadMight) {
+    system.deadMight.max = Math.max(0, (chars.wp?.bonus ?? 0) * 3);
+    if ((system.deadMight.value ?? 0) > system.deadMight.max) {
+      system.deadMight.value = system.deadMight.max;
+    }
+  }
+
+  // ── Очки Судьбы / Очки Веры / Бесчестья / Боли ───────────────────────────
+  system.painActive   = false;
+  system.fateMaxAuto  = false;
+  system.hasTrueFaith = items.some(i => itemHasMech(i, "true-faith"));
+  // Книга Трона Revised (гл. I, VI, Приложение): 3 Очка Веры от True Faith — ОТДЕЛЬНАЯ шкала!
+  if (!system.faithPoints || typeof system.faithPoints !== "object") system.faithPoints = { value: 0, max: 0 };
+  system.faithPoints.max = system.hasTrueFaith ? 3 : 0;
+  system.faithPoints.value = Math.max(0, Math.min(system.faithPoints.max, Number(system.faithPoints.value) || 0));
+  system.faithFateBonus = 0;
+
+  if (system.fate && system.race !== "drukhari") {
+    let base = actor?._source?.system?.fate?.max ?? system.fate.max ?? 0;
+    const corNow = Number(system.corruption?.value) || 0;
+    const saintSup = corNow > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
+    const burned = Math.max(0, Number(system.fate?.burned) || 0);
+    const fateMaxMod = Number(_getFlag(actor, "warhammer-dbc", "fateMaxMod")) || 0;
+    let computedMax = base;
+    if (isAeldariBranch(system.race)) {
+      const aelBase = Math.max(1, Number(actor?._source?.system?.fate?.base ?? system.fate?.base) || 1);
+      const aelTouched = items
+        .filter(i => itemHasMech(i, "touched-by-fate")
+          || (i.type === "talent" && /Touched by the Fate|Избранный Судьбой/i.test(String(i.name || ""))))
+        .reduce((best, i) => Math.max(best, Number(i.system?.rating) || Number(String(i.name).match(/\+?(\d+)/)?.[1]) || 1), 0);
+      const echoOfFate = Math.min(6, items
+        .filter(i => (i.type === "talent" || i.type === "trait") && /Echo of Fate|Эхо Судьбы/i.test(String(i.name || "")))
+        .reduce((sum, i) => sum + Math.max(1, Number(i.system?.rating) || 1), 0));
+      const eldanarFate = (system.subrace === "eldanar"
+        || buckets.trait.some(i => /Blood of Eldanesh|Кровь Эльданеша/i.test(String(i.name || "")))) ? 1 : 0;
+      const altansarFate = system.world === "altansar" ? 1 : 0;
+      const crowSpiritsFate = (system.band === "crowSpirits" || system.band === "ravenSpirits") ? -2 : 0;
+      const gazeOfFate = (/Аэльдарии|Aeldarii/i.test(String(system.archetype || ""))
+        || buckets.trait.some(i => /Gaze of Fate|Взор Судьбы|Just Civilian|Просто Гражданский/i.test(String(i.name || "")))) ? 1 : 0;
+      const eternalExile = (/^Изгнанник(?=$|[\s(/:—–-])|Eternal Exile/i.test(String(system.archetype || ""))
+        || buckets.trait.some(i => /Eternal Exile|Вечное Изгнание/i.test(String(i.name || "")))) ? 1 : 0;
+      computedMax = Math.max(0, aelBase + aelTouched + echoOfFate + eldanarFate + altansarFate + crowSpiritsFate + gazeOfFate + eternalExile);
+    } else if (system.alignment === "loyalist") {
+      let touched = items.filter(i => itemHasMech(i, "touched-by-fate") && !(_getFlag(i, "warhammer-dbc", "saintNature") && saintSup))
+        .reduce((best, i) => Math.max(best, Number(i.system?.rating) || Number(String(i.name).match(/\+?(\d+)/)?.[1]) || 1), 0);
+      if ((Number(system.sainthood) || 0) >= 3 && !saintSup) touched = Math.max(touched, 5);
+      const goldBlood = items.some(i => itemHasMech(i, "golden-blood")) ? 1 : 0;
+      const saintBlood = (system.subrace === "saintBlood" || items.some(i => itemHasMech(i, "saint-blood"))) ? 1 : 0;
+      const blessed = (corNow <= 20 && items.some(i => itemHasMech(i, "blessed"))) ? 1 : 0;
+      const indepCap = Math.min(2, goldBlood + saintBlood + blessed);
+      computedMax = Math.max(base, (chars.inf?.bonus ?? 0) + touched + indepCap);
+      if (corNow >= 40) computedMax = Math.max(1, computedMax - 1);
+    } else {
+      const heir = system.subrace === "heir" ? 1 : 0;
+      const stepchild = (system.race === "beastman" && system.subrace !== "tzaangor") ? 1 : 0;
+      const blunted = items.filter(i => itemHasMech(i, "blunted"))
+        .reduce((m, i) => Math.max(m, Number(i.system?.rating) || Number(String(i.name).match(/\((\d+)\)/)?.[1]) || 1), 0);
+      const calcInfMax = Math.max(1, (chars.inf?.bonus ?? 0) + heir - stepchild - blunted);
+      base = Math.max(base, calcInfMax);
+      const blessed = items.some(i => itemHasMech(i, "blessed")) ? 1 : 0;
+      computedMax = base + blessed;
+    }
+    let finalMax = computedMax;
+    if (fateMaxMod !== 0) {
+      const modFloor = (finalMax > 0 && fateMaxMod < 0) ? 1 : 0;
+      finalMax = Math.max(modFloor, finalMax + fateMaxMod);
+    }
+    if (burned > 0) {
+      finalMax = Math.max(0, finalMax - burned);
+    }
+    system.fate.max = Math.max(0, finalMax);
+  }
+
+  if (system.race === "drukhari" && system.fate) {
+    const wb = chars.wp?.bonus ?? 0;
+    const bottomless = Math.min(3, items
+      .filter(i => itemHasMech(i, "bottomless-soul"))
+      .reduce((sum, i) => sum + Math.max(1, Number(i.system?.rating) || 1), 0));
+    const touchedPain = items
+      .filter(i => itemHasMech(i, "touched-by-fate")
+        || (i.type === "talent" && /Touched by the Fate|Избранный Судьбой/i.test(String(i.name || ""))))
+      .reduce((sum, i) => sum + 2 * (Number(i.system?.rating) || Number(String(i.name).match(/\+?(\d+)/)?.[1]) || 1), 0);
+    const psyPain = system.isPsyker ? 2 * (Number(system.psyker?.rating) || 0) : 0;
+    const archMult = (/Архонт|Archon|Повелитель Боли|Master of Pain/i.test(String(system.archetype || ""))
+      || hasElite(actor, /Архонт|Archon|Повелитель Боли|Master of Pain/i)) ? 2 : 1;
+    system.fate.max = Math.max(0, (wb * (1 + bottomless) + touchedPain + psyPain) * archMult);
+    if ((system.fate.value ?? 0) > system.fate.max) system.fate.value = system.fate.max;
+    system.painActive  = true;
+    system.fateMaxAuto = true;
+  }
+
+  // ── Когниция (Техножрец) ────────────────────────────────────────────────
+  if (system.cognition) {
+    const ib = chars.int?.bonus ?? 0;
+    const virtMem = Math.min(3, items.filter(i => itemHasMech(i, "virtual-memory")).length);
+    system.cognition.max   = ib + virtMem * 2;
+    system.cognition.regen = Math.ceil(ib / 2);
+  }
+
+  // ── Энергия (Катушка Потенции) ─────────────────────────────────────────
+  if (system.energy) {
+    const hasPowerCache = items.some(i => itemHasMech(i, "power-cache"));
+    const powerCacheBonus = hasPowerCache ? Math.ceil((chars.int?.bonus ?? 0) / 2) : 0;
+    system.energy.bonusMax = implantEnergyMax + powerCacheBonus;
+    system.energy.maxTotal = Math.max(0, (system.energy.max || 0) + system.energy.bonusMax);
+    if ((system.energy.value || 0) > system.energy.maxTotal) {
+      system.energy.value = system.energy.maxTotal;
+    }
+  }
+  system.techCompBonus = implantCompBonus;
+  system.techFocus     = techFocusInstalled;
+}

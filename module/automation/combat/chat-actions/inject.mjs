@@ -1,5 +1,5 @@
 // module/automation/combat/chat-actions/inject.mjs
-// Хуки createChatMessage (корреляция undoRef) и renderChatMessageHTML (инъекция боевых кнопок).
+// Идемпотентные хуки createChatMessage (корреляция undoRef) и renderChatMessageHTML (инъекция боевых кнопок).
 
 import {
   NS,
@@ -9,12 +9,13 @@ import {
   isActiveGM,
   unescapeHtmlEntities
 } from "../../core/utils.mjs";
+import { resolveActorByUuid, resolveTokenActor } from "../../core/actor-access.mjs";
+import { isKnifeWeapon } from "../../core/rules-math.mjs";
 import {
   getDamageSnapshots,
   undoDamageFromSnapshot,
   claimRecentSnapshotByName
 } from "../ablative-undo.mjs";
-import { isKnifeWeapon } from "../two-weapon.mjs";
 import {
   parseThresholdFromCardText,
   isFailedRollCard,
@@ -26,28 +27,23 @@ import { resolveFearTest } from "./fear.mjs";
 import { hasCounterAttack, isCounterAttackAvailable, performCounterAttack } from "./counter-attack.mjs";
 
 const FLAG_UNDO_REF = "undoRef";
+let _registeredHooks = null;
 
-/** Разрешить актора по точному UUID (поддерживает несвязанные токены сцены). */
-function resolveActorByUuid(uuid) {
-  if (!uuid) return null;
-  if (typeof globalThis.fromUuidSync === "function") {
-    try {
-      const doc = globalThis.fromUuidSync(uuid);
-      return doc?.actor ?? doc?.object?.actor ?? (doc?.system ? doc : null);
-    } catch {
-      return null;
-    }
-  }
-  const id = String(uuid).replace(/^Actor\./, "");
-  return globalThis.game?.actors?.get?.(id) || null;
-}
-
-/** Найти актора по speaker (с приоритетом token для несвязанных токенов), либо по имени в combat/canvas. */
+/**
+ * Найти актора по speaker (с межсценовым приоритетом `game.scenes.get(sp.scene)?.tokens?.get(sp.token)`
+ * до `canvas.tokens` и прототипа), либо по имени в combat/canvas.
+ */
 function findActorFromMessage(message, explicitName = "") {
   const sp = message?.speaker || {};
   if (sp.token) {
+    if (sp.scene) {
+      const scTok = globalThis.game?.scenes?.get?.(sp.scene)?.tokens?.get?.(sp.token);
+      if (scTok?.actor) return scTok.actor;
+    }
     const tok = globalThis.canvas?.tokens?.get?.(sp.token);
     if (tok?.actor) return tok.actor;
+    const crossScene = resolveTokenActor({ sceneId: sp.scene || "", tokenId: sp.token });
+    if (crossScene) return crossScene;
   }
   if (explicitName) {
     const cb = globalThis.game?.combat?.combatants?.find?.(c => c.actor?.name === explicitName || c.name === explicitName);
@@ -65,11 +61,22 @@ function findActorFromMessage(message, explicitName = "") {
   return null;
 }
 
-/** Выбрать целевые токены (сначала отмеченные targets, затем выделенные controlled). */
-function getActionTargetTokens() {
+/**
+ * Выбрать токены для личной защитной реакции («Отринуть Ведьму», «Тест Страха»):
+ * ПРИОРИТЕТ — выделенные игроком `canvas.tokens.controlled`;
+ * фоллбэк — только подконтрольные цели из `game.user.targets` (`isGM || actor.isOwner`).
+ */
+function getSelfDefenseTokens() {
+  const isGM = Boolean(globalThis.game?.user?.isGM);
+  const controlled = [...(globalThis.canvas?.tokens?.controlled ?? [])];
+  if (controlled.length > 0) return controlled;
+
   const targets = [...(globalThis.game?.user?.targets ?? [])];
-  if (targets.length > 0) return targets;
-  return [...(globalThis.canvas?.tokens?.controlled ?? [])];
+  if (targets.length === 0) return [];
+  return targets.filter(tok => {
+    const a = tok?.actor ?? tok?.document?.actor;
+    return Boolean(a && (isGM || a.isOwner));
+  });
 }
 
 /** Привязать обработчик кнопки теста Страха (идемпотентно). */
@@ -79,14 +86,15 @@ function bindFearButtons(root) {
     btn.dataset.wdaBound = "1";
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      const tokens = getActionTargetTokens();
+      const tokens = getSelfDefenseTokens();
       if (tokens.length === 0) {
-        globalThis.ui?.notifications?.warn?.("⚠️ Отметьте или выделите токен цели для теста Страха!");
+        globalThis.ui?.notifications?.warn?.("⚠️ Выделите подконтрольный вам токен для теста Страха!");
         return;
       }
       const fearRating = parseInt(btn.dataset.fearRating || "1", 10) || 1;
       const sourceName = btn.dataset.sourceName || "Источник Страха";
       const isGM = Boolean(globalThis.game?.user?.isGM);
+      let rolledAny = false;
       for (const tok of tokens) {
         const actor = tok?.actor ?? tok?.document?.actor;
         if (!actor) continue;
@@ -94,7 +102,11 @@ function bindFearButtons(root) {
           globalThis.ui?.notifications?.warn?.(`Нет прав бросать Страх за «${actor.name}».`);
           continue;
         }
+        rolledAny = true;
         await resolveFearTest(actor, { fearRating, sourceName });
+      }
+      if (!rolledAny) {
+        globalThis.ui?.notifications?.warn?.("⚠️ Выделите свой токен для теста Страха!");
       }
     });
   }
@@ -103,12 +115,16 @@ function bindFearButtons(root) {
 /**
  * Зарегистрировать хуки `createChatMessage` (фоллбэк-корреляция undoRef для ручных карточек)
  * и `renderChatMessageHTML` (идемпотентная инъекция боевых кнопок).
+ * Идемпотентна для одного экземпляра `Hooks`.
  */
 export function registerChatActions() {
-  if (typeof globalThis.Hooks?.on !== "function") return;
+  const hooks = globalThis.Hooks;
+  if (typeof hooks?.on !== "function") return;
+  if (_registeredHooks === hooks) return;
+  _registeredHooks = hooks;
 
   // Фоллбэк-корреляция карточек урона с pre-update снимком (пропускает уже обработанные в damage.mjs)
-  globalThis.Hooks.on("createChatMessage", async (message) => {
+  hooks.on("createChatMessage", async (message) => {
     if (!isActiveGM()) return;
     if (message?.flags?.[NS]?.damageHandled === true
       || message?.flags?.["warhammer-dbc"]?.damageHandled === true
@@ -131,7 +147,7 @@ export function registerChatActions() {
     }
   });
 
-  globalThis.Hooks.on("renderChatMessageHTML", (message, html) => {
+  hooks.on("renderChatMessageHTML", (message, html) => {
     const root = html instanceof globalThis.HTMLElement ? html : html?.[0];
     if (!root || typeof root.querySelector !== "function") return;
 
@@ -171,7 +187,9 @@ export function registerChatActions() {
           undoBtn.disabled = true;
           const res = await undoDamageFromSnapshot(targetActor, exactSnap.id);
           if (!res?.ok) {
-            undoBtn.textContent = res?.reason === "already-used" ? "Снимок уже использован" : "Нет прав / ошибка отката";
+            undoBtn.textContent = (res?.alreadyUsed || res?.reason === "already-used")
+              ? "Снимок уже использован"
+              : "Нет прав / ошибка отката";
             return;
           }
           undoBtn.textContent = "✓ Урон откачен";
@@ -228,16 +246,24 @@ export function registerChatActions() {
       denyBtn.textContent = "🛡 Отринуть Ведьму";
       denyBtn.addEventListener("click", async (ev) => {
         ev.preventDefault();
-        const tokens = getActionTargetTokens();
+        const tokens = getSelfDefenseTokens();
         if (!tokens.length) {
-          globalThis.ui?.notifications?.warn?.("⚠️ Выберите или отметьте токен защитника для «Отринуть Ведьму»!");
+          globalThis.ui?.notifications?.warn?.("⚠️ Выделите подконтрольный вам токен защитника для «Отринуть Ведьму»!");
           return;
         }
+        let acted = false;
         for (const tok of tokens) {
           const defActor = tok?.actor ?? tok?.document?.actor;
           if (!defActor) continue;
-          if (!isGM && !defActor.isOwner) continue;
+          if (!isGM && !defActor.isOwner) {
+            globalThis.ui?.notifications?.warn?.(`Нет прав использовать «Отринуть Ведьму» за «${defActor.name}».`);
+            continue;
+          }
+          acted = true;
           await rollDenyTheWitch(defActor, { casterDeg, casterThr, powerName, casterName });
+        }
+        if (!acted) {
+          globalThis.ui?.notifications?.warn?.("⚠️ Выделите свой токен защитника для «Отринуть Ведьму»!");
         }
       });
       buttons.push(denyBtn);
@@ -254,6 +280,10 @@ export function registerChatActions() {
       const msgId = message?.id || null;
       const candidates = detectRerollCandidates(actingActor, cardKind, { weapon, messageId: msgId });
       const parsedThr = atkFlag?.threshold ?? parseThresholdFromCardText(contentText);
+
+      // Извлекаем исходный dataset кнопки урона (зона попадания и спец. свойства оружия для Knife Fighter)
+      const origDmgBtn = card.querySelector(".wh-apply-dmg-btn");
+      const origDamageDataset = origDmgBtn?.dataset ? { ...origDmgBtn.dataset } : null;
 
       for (const cand of candidates) {
         if (cand.rerollType === "damage") {
@@ -284,7 +314,9 @@ export function registerChatActions() {
             rofMode: atkFlag?.rofMode,
             alreadyIncremented: cardKind === "bleeding",
             threshold: parsedThr ?? (Number(actingActor.system?.characteristics?.[charKey]?.total) || 0),
-            contextLabel: headerText
+            contextLabel: headerText,
+            hitLocation: origDamageDataset?.hitLocation || undefined,
+            origDamageDataset
           });
           if (res?.blocked) {
             rrBtn.textContent = `Лимит исчерпан (${cand.label})`;

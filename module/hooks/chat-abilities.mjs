@@ -31,24 +31,30 @@ export function bindChatAbilityHandlers(message, html) {
       const actor = _resolveAbilityActor(ds);
       if (!actor) return;
       if (!actor.isOwner) return ui.notifications.warn("Бросок делает владелец персонажа или ГМ.");
-      const fatPen = evaluateFatiguePenalty(actor, "wp").penalty;
-      const thr  = (actor.system.characteristics?.wp?.total ?? 0) + 30 + fatPen;
-      const roll = await new Roll("1d100").evaluate();
-      const r    = evalTest(roll.total, thr, testOpts(actor, "wp"));
-      if (r.success) {
-        await actor.update({ "system.conditions.unconscious": true, "system.conditions.helpless": true });
-      } else {
-        await markDead(actor);
-      }
+      if (btn.disabled) return;
       btn.disabled = true;
-      await ChatMessage.create(applyChatMode({
-        speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
-        content: `<div class="wh-roll-result"><div class="roll-header">Сус-ан Мембрана — ${esc(actor.name)}</div>
-          <div class="roll-threshold">W+30${fatPen ? ` (${fatPen} уст.)` : ""}: порог <b>${thr}</b>, бросок <b>${roll.total}</b></div>
-          <div class="roll-outcome">${r.success
-            ? `<span class="roll-success">Замедленная анимация</span> — без сознания и Беспомощен. Диагноз −60 (For.Lore (Astartes Implants) снимает); вывод — апотекарион, Medicae−40, 12−Успехи ч (мин. 3).`
-            : `<span class="roll-failure">Мембрана не сработала</span> — смерть.`}</div></div>`
-      }, chatMode()));
+      try {
+        const fatPen = evaluateFatiguePenalty(actor, "wp").penalty;
+        const thr  = (actor.system.characteristics?.wp?.total ?? 0) + 30 + fatPen;
+        const roll = await new Roll("1d100").evaluate();
+        const r    = evalTest(roll.total, thr, testOpts(actor, "wp"));
+        if (r.success) {
+          await actor.update({ "system.conditions.unconscious": true, "system.conditions.helpless": true });
+        } else {
+          try { await markDead(actor); } catch (e) { console.warn("warhammer-dbc | susan markDead:", e); }
+        }
+        await ChatMessage.create(applyChatMode({
+          speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
+          content: `<div class="wh-roll-result"><div class="roll-header">Сус-ан Мембрана — ${esc(actor.name)}</div>
+            <div class="roll-threshold">W+30${fatPen ? ` (${fatPen} уст.)` : ""}: порог <b>${thr}</b>, бросок <b>${roll.total}</b></div>
+            <div class="roll-outcome">${r.success
+              ? `<span class="roll-success">Замедленная анимация</span> — без сознания и Беспомощен. Диагноз −60 (For.Lore (Astartes Implants) снимает); вывод — апотекарион, Medicae−40, 12−Успехи ч (мин. 3).`
+              : `<span class="roll-failure">Мембрана не сработала</span> — смерть.`}</div></div>`
+        }, chatMode()));
+      } catch (e) {
+        btn.disabled = false;
+        throw e;
+      }
     });
   });
 
@@ -60,36 +66,42 @@ export function bindChatAbilityHandlers(message, html) {
       const actor = _resolveAbilityActor(ds);
       if (!actor) return;
       if (!actor.isOwner) return ui.notifications.warn("Бросок делает владелец демона или ГМ.");
-      const haemPen = actor.system.conditions?.haemorrhaging
-        ? -5 * (Number(actor.system.conditions?.haemorrhagingLevel) || 0)
-        : 0;
-      const thr  = (actor.system.characteristics?.t?.total ?? 0) + 10 + haemPen;
-      const roll = await new Roll("1d100").evaluate();
-      const r    = evalTest(roll.total, thr, testOpts(actor, "t"));
-      if (r.success) {
-        await actor.update({ "system.wounds.value": 0, "system.wounds.critical": 0 });
-        if (actor.statuses?.has?.("dead") || actor.effects?.some?.(e => e.statuses?.has?.("dead"))) {
-          await actor.toggleStatusEffect?.("dead", { active: false });
-        }
-        const tokId = actor.token?.id;
-        const cbs = (game.combat?.combatants ?? []).filter(c =>
-          (tokId ? c.tokenId === tokId : c.actorId === actor.id) && c.defeated
-        );
-        if (cbs.length && game.user.isGM) {
-          await game.combat.updateEmbeddedDocuments("Combatant", cbs.map(c => ({ _id: c.id, defeated: false })));
-        }
-      } else if (ds.lethal === "1") {
-        await markDead(actor);
-      }
+      if (btn.disabled) return;
       btn.disabled = true;
-      await ChatMessage.create(applyChatMode({
-        speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
-        content: `<div class="wh-roll-result"><div class="roll-header">☣️ Насмешка Над Жизнью — ${esc(actor.name)}</div>
-          <div class="roll-threshold">T+10${haemPen ? ` (${haemPen} обескр.)` : ""}: порог <b>${thr}</b>, бросок <b>${roll.total}</b></div>
-          <div class="roll-outcome">${r.success
-            ? `<span class="roll-success">Успех (${r.deg} СУ)!</span> Отрицательные Раны отменены — демон остаётся на <b>0</b> Ранах.`
-            : `<span class="roll-failure">Провал (${r.deg} СП)</span> — критический урон остаётся в силе${ds.lethal === "1" ? " (смерть)" : ""}.`}</div></div>`
-      }, chatMode()));
+      try {
+        const haemPen = actor.system.conditions?.haemorrhaging
+          ? -5 * (Number(actor.system.conditions?.haemorrhagingLevel) || 0)
+          : 0;
+        const thr  = (actor.system.characteristics?.t?.total ?? 0) + 10 + haemPen;
+        const roll = await new Roll("1d100").evaluate();
+        const r    = evalTest(roll.total, thr, testOpts(actor, "t"));
+        if (r.success) {
+          await actor.update({ "system.wounds.value": 0, "system.wounds.critical": 0 });
+          if (actor.statuses?.has?.("dead") || actor.effects?.some?.(e => e.statuses?.has?.("dead"))) {
+            await actor.toggleStatusEffect?.("dead", { active: false });
+          }
+          const tokId = actor.token?.id;
+          const cbs = (game.combat?.combatants ?? []).filter(c =>
+            (tokId ? c.tokenId === tokId : c.actorId === actor.id) && c.defeated
+          );
+          if (cbs.length && game.user.isGM) {
+            await game.combat.updateEmbeddedDocuments("Combatant", cbs.map(c => ({ _id: c.id, defeated: false })));
+          }
+        } else if (ds.lethal === "1") {
+          try { await markDead(actor); } catch (e) { console.warn("warhammer-dbc | mockery markDead:", e); }
+        }
+        await ChatMessage.create(applyChatMode({
+          speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll],
+          content: `<div class="wh-roll-result"><div class="roll-header">☣️ Насмешка Над Жизнью — ${esc(actor.name)}</div>
+            <div class="roll-threshold">T+10${haemPen ? ` (${haemPen} обескр.)` : ""}: порог <b>${thr}</b>, бросок <b>${roll.total}</b></div>
+            <div class="roll-outcome">${r.success
+              ? `<span class="roll-success">Успех (${r.deg} СУ)!</span> Отрицательные Раны отменены — демон остаётся на <b>0</b> Ранах.`
+              : `<span class="roll-failure">Провал (${r.deg} СП)</span> — критический урон остаётся в силе${ds.lethal === "1" ? " (смерть)" : ""}.`}</div></div>`
+        }, chatMode()));
+      } catch (e) {
+        btn.disabled = false;
+        throw e;
+      }
     });
   });
 
@@ -123,7 +135,8 @@ export function bindChatAbilityHandlers(message, html) {
       if (!reactGuard.allowed) return;
       const statKey = (pr <= 0 && hasStop) ? "ws" : "wp";
       const base = Number(actor.system.characteristics?.[statKey]?.total) || 0;
-      const thr = base + (statKey === "wp" ? pr * 5 : 0);
+      const fatPen = evaluateFatiguePenalty(actor, statKey).penalty;
+      const thr = base + (statKey === "wp" ? pr * 5 : 0) + fatPen;
       const r = await new Roll("1d100").evaluate();
       const res = evalTest(r.total, thr, testOpts(actor, statKey));
       const removed = res.success ? res.deg : 0;
@@ -136,7 +149,7 @@ export function bindChatAbilityHandlers(message, html) {
         speaker: ChatMessage.getSpeaker({ actor }),
         content: `<div class="wh-roll-result">
           <div class="roll-header">⚔️ Вмешательство — ${esc(actor.name)} → ${esc(pName)}</div>
-          <div class="roll-threshold">${statKey.toUpperCase()} <b>${base}</b>${statKey === "wp" ? ` + 5×тPR(${pr})` : ""} → порог <b>${thr}</b> · 1d100: <b>${r.total}</b></div>
+          <div class="roll-threshold">${statKey.toUpperCase()} <b>${base}</b>${statKey === "wp" ? ` + 5×тPR(${pr})` : ""}${fatPen ? ` ${fatPen >= 0 ? "+" : "−"}${Math.abs(fatPen)} (уст.)` : ""} → порог <b>${thr}</b> · 1d100: <b>${r.total}</b></div>
           <div class="roll-outcome">${res.success
             ? `<span class="roll-success">Снято ${removed} СУ → у манифестации осталось <b>${left}</b>${left === 0 ? " (СИЛА СОРВАНА!)" : ""}</span>`
             : `<span class="roll-failure">Провал (${res.deg} СП) — манифестация не нарушена (осталось ${casterDeg} СУ).</span>`}</div>
@@ -167,16 +180,17 @@ export function bindChatAbilityHandlers(message, html) {
       if (kind === "veil") {
         el.disabled = true;
         try {
-          await dispatchPsyApply({ targetActorUuids: [], payload });
+          await dispatchPsyApply({ targetActorUuids: [], payload, messageId: message?.id || "" });
         } finally {
           el.disabled = false;
         }
         return;
       }
 
-      const resolveTokensToActorUuids = (tokens) => [...new Set(
+      // Сохраняем TokenDocument UUID (для корректной проверки видимости на сцене у ГМа), fallback — actor.uuid.
+      const resolveTokensToUuids = (tokens) => [...new Set(
         (tokens || [])
-          .map(t => (t?.actor ?? t?.document?.actor)?.uuid || "")
+          .map(t => t?.document?.uuid || t?.uuid || (t?.actor ?? t?.document?.actor)?.uuid || "")
           .filter(Boolean)
       )];
 
@@ -186,16 +200,13 @@ export function bindChatAbilityHandlers(message, html) {
       } else {
         const targeted = [...(game.user?.targets ?? [])];
         if (targeted.length) {
-          targetActorUuids = resolveTokensToActorUuids(targeted);
+          targetActorUuids = resolveTokensToUuids(targeted);
         } else {
           const controlled = [...(canvas.tokens?.controlled ?? [])];
           if (controlled.length) {
-            targetActorUuids = resolveTokensToActorUuids(controlled);
+            targetActorUuids = resolveTokensToUuids(controlled);
           } else {
-            const saved = storedTargets(message)
-              .map(u => (typeof fromUuidSync === "function" ? fromUuidSync(u) : null))
-              .filter(Boolean);
-            targetActorUuids = resolveTokensToActorUuids(saved);
+            targetActorUuids = [...new Set(storedTargets(message).filter(Boolean))];
           }
         }
         if (!targetActorUuids.length && scope === "self" && payload.casterActorUuid) {
@@ -209,7 +220,7 @@ export function bindChatAbilityHandlers(message, html) {
 
       el.disabled = true;
       try {
-        await dispatchPsyApply({ targetActorUuids, payload });
+        await dispatchPsyApply({ targetActorUuids, payload, messageId: message?.id || "" });
       } finally {
         el.disabled = false;
       }

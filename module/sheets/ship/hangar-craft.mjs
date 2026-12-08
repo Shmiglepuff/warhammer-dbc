@@ -173,6 +173,7 @@ export function bindHangarListeners(sheet, html) {
   html.find(".ship-craft-open").click(ev => sheet.actor.items.get(craftId(ev))?.sheet.render(true));
   html.find(".ship-craft-del").click(ev => sheet.actor.items.get(craftId(ev))?.delete());
   html.find(".ship-craft-qty-inp").on("change", ev => {
+    ev.stopPropagation();
     const it = sheet.actor.items.get(craftId(ev));
     if (it) it.update({ "system.qty": Math.max(1, parseInt(ev.currentTarget.value) || 1) });
   });

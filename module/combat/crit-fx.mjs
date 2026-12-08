@@ -141,30 +141,56 @@ async function applyOps(actor, ops, rolls, { deg = 1 } = {}) {
 /** Отметить смерть: значок «Мёртв» поверх токена и участник боя побеждён. */
 export async function markDead(actor) {
   if (!actor.effects.some(e => e.statuses?.has("dead"))) await actor.toggleStatusEffect("dead", { active: true, overlay: true });
-  const tokenId = actor.token?.id;
-  const cs = (game.combat?.combatants ?? []).filter(c => tokenId ? c.tokenId === tokenId : c.actorId === actor.id);
-  if (cs.length) await game.combat.updateEmbeddedDocuments("Combatant", cs.map(c => ({ _id: c.id, defeated: true })));
+  if (game.user?.isGM) {
+    const tokenId = actor.token?.id;
+    const cs = (game.combat?.combatants ?? []).filter(c => tokenId ? c.tokenId === tokenId : c.actorId === actor.id);
+    if (cs.length) await game.combat.updateEmbeddedDocuments("Combatant", cs.map(c => ({ _id: c.id, defeated: true })));
+  }
 }
 
 /**
  * Применить последствия крита к актору. Возвращает HTML-блок для карточки
- * урона и броски (для «Показать кубы»). При выключенной настройке — "".
- * opts.noDeath — смерть не отмечать (Сус-ан Мембрана решит).
+ * урона, броски (для «Показать кубы») и флаги смертельности:
+ *  • died           — смерть реально применена (markDead вызван)
+ *  • savedFromDeath — условный спасбросок от смерти (напр. T+0) пройден успешно
+ *  • pendingDeath   — смертельный исход наступил (безусловно или провал спасброска), но отложен через opts.noDeath (Сус-ан / Насмешка)
+ *  • sawDeadOp      — в разобранном плане был хотя бы один смертельный шаг
+ *  • autoApplied    — авто-применение критов включено и текст обработан
  */
 export async function applyCriticalEffects(actor, critText, opts = {}) {
-  if (!critText || !game.settings.get("warhammer-dbc", SETTING)) return { html: "", rolls: [] };
+  const empty = {
+    html: "", rolls: [],
+    died: false, savedFromDeath: false, pendingDeath: false, sawDeadOp: false, autoApplied: false
+  };
+  if (!critText || !game.settings.get("warhammer-dbc", SETTING)) return empty;
   const plan = parseCritical(critText);
-  if (!plan.length) return { html: "", rolls: [] };
+  if (!plan.length) return { ...empty, autoApplied: true };
+
   const rolls = [], rows = [];
+  let died = false;
+  let savedFromDeath = false;
+  let pendingDeath = false;
+  let sawDeadOp = false;
+
   for (const step of plan) {
-    let ops = step.ops;
-    if (opts.noDeath) ops = ops.filter(o => o.op !== "dead");
-    if (!ops.length) continue;
+    const stepHasDead = step.ops.some(o => o.op === "dead");
+    if (stepHasDead) sawDeadOp = true;
+
     if (!step.test) {
-      const lines = await applyOps(actor, ops, rolls);
+      const nonDeadOps = opts.noDeath ? step.ops.filter(o => o.op !== "dead") : step.ops;
+      if (stepHasDead && opts.noDeath) pendingDeath = true;
+      if (!nonDeadOps.length) continue;
+      const lines = await applyOps(actor, nonDeadOps, rolls);
+      if (stepHasDead && !opts.noDeath) died = true;
       if (lines.length) rows.push(`<li>${lines.join(", ")}</li>`);
       continue;
     }
+
+    // Условный спасбросок (напр. T+0, или смерть): бросаем ВСЕГДА, даже при opts.noDeath,
+    // чтобы Астартес с Сус-ан Мембраной сначала проходили спасбросок T+0, а не умирали/не тратили Сус-ан при успехе.
+    const opsForDisplay = step.ops;
+    if (!opsForDisplay.length) continue;
+
     const { char, label, mod } = step.test;
     const base = Number(actor.system.characteristics?.[char]?.total) || 0;
     const fatPen = evaluateFatiguePenalty(actor, char).penalty;
@@ -172,14 +198,28 @@ export async function applyCriticalEffects(actor, critText, opts = {}) {
     const thr = base + mod + fatPen + haemPen;
     const r = await new Roll("1d100").evaluate(); rolls.push(r);
     const res = evalTest(r.total, thr, testOpts(actor, char));
-    if (res.success) rows.push(`<li>Тест ${label}${mod >= 0 ? "+" : "−"}${Math.abs(mod)} (${thr}): ${r.total} — <span class="roll-success">устоял</span> (${ops.map(o => OP_LABEL[o.op]).join(", ")} — нет)</li>`);
-    else {
-      const lines = await applyOps(actor, ops, rolls, { deg: res.deg });
+    if (res.success) {
+      if (stepHasDead) savedFromDeath = true;
+      rows.push(`<li>Тест ${label}${mod >= 0 ? "+" : "−"}${Math.abs(mod)} (${thr}): ${r.total} — <span class="roll-success">устоял</span> (${opsForDisplay.map(o => OP_LABEL[o.op]).join(", ")} — нет)</li>`);
+    } else {
+      const opsToApply = opts.noDeath ? step.ops.filter(o => o.op !== "dead") : step.ops;
+      const lines = opsToApply.length ? await applyOps(actor, opsToApply, rolls, { deg: res.deg }) : [];
+      if (stepHasDead) {
+        if (opts.noDeath) {
+          pendingDeath = true;
+          lines.push("<b>смерть (отложена до спец. теста)</b>");
+        } else {
+          died = true;
+        }
+      }
       rows.push(`<li>Тест ${label}${mod >= 0 ? "+" : "−"}${Math.abs(mod)} (${thr}): ${r.total} — <span class="roll-failure">провал</span> → ${lines.join(", ")}</li>`);
     }
   }
-  if (!rows.length) return { html: "", rolls };
-  return { html: `<div class="wh-crit-fx"><div class="wh-crit-fx-head">Применено автоматически</div><ul>${rows.join("")}</ul></div>`, rolls };
+
+  const html = rows.length
+    ? `<div class="wh-crit-fx"><div class="wh-crit-fx-head">Применено автоматически</div><ul>${rows.join("")}</ul></div>`
+    : "";
+  return { html, rolls, died, savedFromDeath, pendingDeath, sawDeadOp, autoApplied: true };
 }
 
 export function registerCritFx() {

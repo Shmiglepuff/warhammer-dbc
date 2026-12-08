@@ -107,69 +107,29 @@ export function isHouseruleDocAllowed(doc, overrides = null) {
 }
 
 // ── Мгновенный пересчёт актёров и открытых окон при переключении тумблера ──
+// Подписчик живёт в module/boot/ui.mjs (устранена инверсия слоёв helpers → apps).
 
 let _refreshTimer = null;
+let _pendingKey = null;
 
-export function refreshHouseruleActors() {
+export function refreshHouseruleActors(key = null) {
   const g = globalThis.game;
   if (!g?.ready) return;
-
   try {
-    // 1. Пересчитываем всех персонажей и технику в мире (чисто из _source, без записей в БД).
-    for (const a of (g.actors?.contents ?? [])) {
-      if (a?.type === "character" || a?.type === "vehicle") {
-        try { a.prepareData?.(); } catch { /* ignore */ }
-      }
-    }
-    // 2. Пересчитываем непривязанные токены на просматриваемой/активной сцене.
-    const scene = globalThis.canvas?.scene || g.scenes?.viewed || g.scenes?.active;
-    if (scene?.tokens) {
-      for (const tokDoc of scene.tokens) {
-        if (!tokDoc.actorLink && (tokDoc.actor?.type === "character" || tokDoc.actor?.type === "vehicle")) {
-          try { tokDoc.actor.prepareData?.(); } catch { /* ignore */ }
-        }
-      }
-    }
-    // 3. Перерисовываем открытые листы персонажей, брони, техники, болезней, браузер библиотек, мастер создания и пульт настроек.
-    const wins = new Set([
-      ...Object.values(globalThis.ui?.windows ?? {}),
-      ...(globalThis.foundry?.applications?.instances?.values?.() ?? [])
-    ]);
-    for (const app of wins) {
-      if (!app?.rendered) continue;
-      const doc = app.document ?? app.actor ?? app.item;
-      const isTargetSheet = doc?.type === "character" || doc?.type === "armor"
-        || doc?.type === "vehicle" || doc?.type === "disease";
-      const appId = String(app.id || "");
-      const appClasses = app.options?.classes || [];
-      const isLibraryBrowser = appId.startsWith("wh-library-browser")
-        || (Array.isArray(appClasses) && appClasses.includes("wh-library-browser-dialog"))
-        || app.constructor?.name === "LibraryBrowser";
-      const isChargenOrSettings = appId === "wh-settings-hub" || appId.startsWith("wh-chargen");
-      if (isTargetSheet || isChargenOrSettings || isLibraryBrowser) {
-        try { app.render?.(); } catch { /* ignore */ }
-      }
-    }
-    // 4. Обновляем полоски HP на канвасе и трекер боя / HUD.
-    for (const tok of (globalThis.canvas?.tokens?.placeables ?? [])) {
-      if (tok?.actor?.type === "character") {
-        try { tok.drawBars?.(); } catch { /* ignore */ }
-      }
-    }
-    if (globalThis.ui?.combat?.rendered) {
-      try { globalThis.ui.combat.render?.(); } catch { /* ignore */ }
-    }
-    import("../apps/hud.mjs").then(m => m.refreshHUD?.()).catch(() => {});
+    globalThis.Hooks?.callAll?.("warhammerDbc.houserulesChanged", { key });
   } catch (err) {
-    console.warn("Warhammer DBC | Ошибка пересчёта хоумрулов:", err);
+    console.warn("Warhammer DBC | Ошибка уведомления об изменении хоумрулов:", err);
   }
 }
 
-export function scheduleHouseruleRefresh() {
+export function scheduleHouseruleRefresh(key = null) {
+  if (typeof key === "string") _pendingKey = key;
   if (_refreshTimer) clearTimeout(_refreshTimer);
   _refreshTimer = setTimeout(() => {
+    const changedKey = _pendingKey;
     _refreshTimer = null;
-    refreshHouseruleActors();
+    _pendingKey = null;
+    refreshHouseruleActors(changedKey);
   }, 60);
 }
 
@@ -182,69 +142,69 @@ export function registerHouseruleSettings() {
     name: "Хоумрул Астартес: +1 Реакция",
     hint: "Даёт всем персонажам расы Астартес +1 дополнительную базовую Реакцию в раунд.",
     scope: "world", config: false, type: Boolean, default: false,
-    onChange: scheduleHouseruleRefresh
+    onChange: () => scheduleHouseruleRefresh("hrAstartesExtraReaction")
   });
 
   g.settings.register(NS, "hrAstartesUnnaturalAg", {
     name: "Хоумрул Астартес: +2 Unnatural Ловкости",
     hint: "Даёт всем персонажам расы Астартес +2 к Сверхъестественной Ловкости (Unnatural Agility +2: +2 к A.b, +1 степень успеха, +2 к скорости и инициативе).",
     scope: "world", config: false, type: Boolean, default: false,
-    onChange: scheduleHouseruleRefresh
+    onChange: () => scheduleHouseruleRefresh("hrAstartesUnnaturalAg")
   });
 
   g.settings.register(NS, "hrAstartesInitBonus", {
     name: "Хоумрул Астартес: +4 к Инициативе",
     hint: "Даёт всем персонажам расы Астартес +4 к броскам Инициативы.",
     scope: "world", config: false, type: Boolean, default: false,
-    onChange: scheduleHouseruleRefresh
+    onChange: () => scheduleHouseruleRefresh("hrAstartesInitBonus")
   });
 
   g.settings.register(NS, "hrAstartesWoundsBonus", {
     name: "Хоумрул Астартес: +5 Ран",
     hint: "Даёт всем персонажам расы Астартес +5 к максимуму Ран (считается динамически без перезаписи базы).",
     scope: "world", config: false, type: Boolean, default: false,
-    onChange: scheduleHouseruleRefresh
+    onChange: () => scheduleHouseruleRefresh("hrAstartesWoundsBonus")
   });
 
   g.settings.register(NS, "hrDivinations", {
     name: "Хоумрул: Предсказания (d100)",
     hint: "Включает таблицу Предсказаний d100 («Адептус Тяпляпус») на шаге Стремлений в мастере создания персонажа и в биографии листа.",
     scope: "world", config: false, type: Boolean, default: false,
-    onChange: scheduleHouseruleRefresh
+    onChange: () => scheduleHouseruleRefresh("hrDivinations")
   });
 
   g.settings.register(NS, "hrHomeworlds", {
     name: "Хоумрул: Родные миры (26 миров)",
     hint: "Включает опциональный этап «Родные миры» («Адептус Тяпляпус» / Derbius — 26 миров с модификаторами характеристик и автоматическими особенностями) в мастере создания персонажа и в биографии листа.",
     scope: "world", config: false, type: Boolean, default: false,
-    onChange: scheduleHouseruleRefresh
+    onChange: () => scheduleHouseruleRefresh("hrHomeworlds")
   });
 
   g.settings.register(NS, "hrHelmetlessPowerArmour", {
     name: "Хоумрул: Снятый шлем силовой брони",
     hint: "Включает правила ношения силовой брони без шлема («Адептус Тяпляпус»): 0 AP головы, отключение авточувств/модов шлема/герметичности, +5 ко всем тестам на основе Fel и +1 к Риску при Риск 2+.",
     scope: "world", config: false, type: Boolean, default: false,
-    onChange: scheduleHouseruleRefresh
+    onChange: () => scheduleHouseruleRefresh("hrHelmetlessPowerArmour")
   });
 
   g.settings.register(NS, "hrPowerArmourHistories", {
     name: "Хоумрул: Особенности силовой брони Астартес",
     hint: "Включает 3 таблицы особенностей силовой брони («История и особенности», «Шрамы войны», «Легенда», 1d5 + сдвиг на ½ Inf.b ▲) с автоматическими эффектами на листе брони и персонажа.",
     scope: "world", config: false, type: Boolean, default: false,
-    onChange: scheduleHouseruleRefresh
+    onChange: () => scheduleHouseruleRefresh("hrPowerArmourHistories")
   });
 
   g.settings.register(NS, "hrDaemonShells", {
     name: "Хоумрул: Демонические Оболочки",
     hint: "Открывает в библиотеках 27 демонических оболочек Хаоса (вкл. 4 посвящённых варианта Дробителя Душ), 74 профиля орудий и оснащение (Медные Руны Кхорна, Спонсонные Болтеры).",
     scope: "world", config: false, type: Boolean, default: false,
-    onChange: scheduleHouseruleRefresh
+    onChange: () => scheduleHouseruleRefresh("hrDaemonShells")
   });
 
   g.settings.register(NS, "hrExpandedDiseases", {
     name: "Хоумрул: Расширенные Болезни",
     hint: "Открывает в библиотеке болезней 35 новых болезней (2 обычные, 6 искусственных, 24 варп-болезни, 3 из семейства Поксов) и 6 штаммов «Цветения».",
     scope: "world", config: false, type: Boolean, default: false,
-    onChange: scheduleHouseruleRefresh
+    onChange: () => scheduleHouseruleRefresh("hrExpandedDiseases")
   });
 }

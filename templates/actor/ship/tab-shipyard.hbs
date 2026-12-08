@@ -1,0 +1,145 @@
+    {{!-- ═════════════ УЗЛЫ (ВЕРФЬ) ═════════════ --}}
+    <div class="tab ship-tab" data-tab="components" data-group="primary">
+      {{#with shx.blueprint as |bp|}}
+      <div class="shx-budgets slim">
+        {{#each @root.shx.budgets as |b|}}
+        <div class="shx-budget {{#if b.over}}over{{/if}}">
+          <div class="shx-budget-h"><i class="fa-solid {{b.icon}}"></i><span>{{b.label}}</span><b>{{b.used}}<small>/{{b.max}}</small></b></div>
+          <div class="shx-meter"><i style="width:{{b.pct}}%"></i></div>
+        </div>
+        {{/each}}
+      </div>
+
+      <div class="yd">
+        {{!-- ── Гнёзда ── --}}
+        <div class="yd-slots">
+          <div class="yd-g">
+            <div class="yd-gh"><i class="wh-gi gi-space-shuttle"></i>Корпус</div>
+            {{#if bp.hull}}
+            <a class="yd-slot hull {{#if bp.hull.sel}}sel{{/if}}" data-yd-node="{{bp.hull.id}}"><i class="wh-gi gi-space-shuttle"></i><span><b>{{bp.hull.name}}</b><small>{{#if bp.model}}{{bp.model.label}}{{else}}модель не выбрана{{/if}}</small></span></a>
+            {{else}}
+            <a class="yd-slot empty {{#if (eq @root.shx.ydSelKind 'hull')}}sel{{/if}}" data-yd-slot="hull"><i class="wh-gi gi-space-shuttle"></i><span><b>Корпус не установлен</b><small>выбрать корпус</small></span></a>
+            {{/if}}
+          </div>
+
+          <div class="yd-g">
+            <div class="yd-gh"><i class="wh-gi gi-checked-shield"></i>Обязательные</div>
+            {{#each bp.essential as |e|}}
+              {{#each e.items as |n|}}
+              <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.kindLabel}}</small><b>{{n.name}}</b></span>{{#if n.down}}<i class="fa-solid fa-triangle-exclamation yd-warn"></i>{{/if}}</a>
+              {{else}}
+              <a class="yd-slot empty {{#if e.sel}}sel{{/if}}" data-yd-slot="{{e.kind}}"><b class="yd-n">+</b><i class="wh-gi gi-{{e.gi}}"></i><span><small>не установлен</small><b>{{e.label}}</b></span></a>
+              {{/each}}
+            {{/each}}
+          </div>
+
+          <div class="yd-g">
+            <div class="yd-gh"><i class="wh-gi gi-crosshair"></i>Орудия <em>по дугам корпуса</em></div>
+            {{#each bp.weapons as |g|}}
+            <div class="yd-arc {{#if g.over}}over{{/if}}"><span class="yd-arc-h"><b>{{g.abbr}}</b>{{g.label}}<em>{{g.items.length}}/{{g.max}}</em></span>
+              {{#each g.items as |n|}}
+              <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><b>{{n.name}}</b></span></a>
+              {{/each}}
+              {{#each g.free}}
+              <a class="yd-slot empty {{#if g.sel}}sel{{/if}}" data-yd-slot="weapon" data-arc="{{g.arc}}"><b class="yd-n">+</b><i class="wh-gi gi-crosshair"></i><span><b>Свободное место</b></span></a>
+              {{/each}}
+            </div>
+            {{else}}<div class="yd-none">У корпуса нет орудийных мест.</div>{{/each}}
+            {{#each bp.loose as |n|}}
+            <a class="yd-slot {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>без позиции</small><b>{{n.name}}</b></span></a>
+            {{/each}}
+          </div>
+
+          <div class="yd-g">
+            <div class="yd-gh"><i class="wh-gi gi-spanner"></i>Улучшения и отсеки</div>
+            {{#each bp.extras as |n|}}
+            <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.kindLabel}}</small><b>{{n.name}}</b></span></a>
+            {{/each}}
+            <a class="yd-slot empty {{#if (eq @root.shx.ydSelKind 'supplemental')}}sel{{/if}}" data-yd-slot="supplemental"><b class="yd-n">+</b><i class="wh-gi gi-spanner"></i><span><b>Добавить улучшение</b></span></a>
+            <a class="yd-slot empty {{#if (eq @root.shx.ydSelKind 'hold')}}sel{{/if}}" data-yd-slot="hold"><b class="yd-n">+</b><i class="wh-gi gi-cargo-crate"></i><span><b>Добавить трюм / отсек</b></span></a>
+          </div>
+        </div>
+
+        {{!-- ── Корабль ── --}}
+        <div class="yd-ship-wrap">
+          <div class="shx-bp-ship yd-ship" style="aspect-ratio:{{bp.aspect}}">
+            <div class="shx-bp-grid"></div>
+            {{#if bp.model}}<img class="shx-bp-img" src="{{bp.model.src}}" alt=""/>{{else}}<div class="shx-bp-noimg">Модель не выбрана — выберите её на «Мостике»</div>{{/if}}
+            {{#each bp.pins as |n|}}
+            <div class="yd-pin" style="left:{{n.x}}%;top:{{n.y}}%">
+              <button type="button" class="yd-mark k-{{n.kind}} {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"
+                data-tooltip="{{n.n}}. {{n.name}} — {{n.kindLabel}}{{#if n.down}} (не работает){{/if}}"><i class="wh-gi gi-{{n.gi}}"></i><b>{{n.n}}</b></button>
+            </div>
+            {{/each}}
+            {{#each bp.emptyPins as |e|}}
+            <div class="yd-pin" style="left:{{e.x}}%;top:{{e.y}}%">
+              <button type="button" class="yd-mark empty {{#if e.sel}}sel{{/if}}" data-yd-slot="{{e.kind}}" data-tooltip="Пустое гнездо: {{e.label}}"><i class="wh-gi gi-{{e.gi}}"></i></button>
+            </div>
+            {{/each}}
+          </div>
+        </div>
+
+        {{!-- ── Инспектор ── --}}
+        <aside class="yd-insp">
+          {{#if bp.insp}}{{#with bp.insp as |i|}}
+          {{#if (eq i.t "node")}}
+          <header class="yd-ih"><i class="wh-gi gi-{{i.gi}}"></i><div><small>{{i.kindLabel}}{{#if i.n}} · №{{i.n}}{{/if}}</small><b>{{i.name}}</b></div></header>
+          {{#if i.hull}}
+          <div class="yd-stats">
+            <span><small>Пространство</small><b>{{i.hull.space}}</b></span><span><small>Выработка</small><b>{{i.hull.power}}</b></span>
+            <span><small>Прочность</small><b>{{i.hull.hi}}</b></span><span><small>Поворот</small><b>{{i.hull.turn}}</b></span>
+          </div>
+          <div class="yd-line"><small>Орудийные места</small><b>{{i.hull.wc}}</b></div>
+          {{else}}
+          <div class="yd-stats">
+            <span class="{{#if (lt i.power 0)}}gen{{else if (gt i.power 0)}}use{{/if}}"><small>Энергия · {{i.powerMode}}</small><b>{{i.power}}</b></span>
+            <span><small>Пространство</small><b>{{i.space}}</b></span><span><small>Очки корабля</small><b>{{i.sp}}</b></span>
+            <span><small>Качество</small><b>{{i.qualityLabel}}</b></span>
+          </div>
+          {{/if}}
+          {{#if i.weapon}}
+          <div class="yd-gun">
+            <div class="yd-stats four"><span><small>S</small><b>{{i.weapon.s}}</b></span><span><small>Урон</small><b>{{i.weapon.dmg}}</b></span><span><small>Крит</small><b>{{i.weapon.crit}}</b></span><span><small>Дальн.</small><b>{{i.weapon.rng}}</b></span></div>
+            <div class="yd-arcpick"><small>Позиция</small>{{#each i.arcs as |a|}}<button type="button" class="{{#if a.on}}on{{/if}}" data-yd-arc="{{a.key}}" data-tooltip="{{a.label}}">{{a.abbr}}</button>{{/each}}</div>
+          </div>
+          {{/if}}
+          {{#if i.props.length}}<div class="yd-props">{{#each i.props}}<span>{{this}}</span>{{/each}}</div>{{/if}}
+          {{#if i.aspects}}<p class="yd-asp">{{i.aspects}}</p>{{/if}}
+          {{#unless i.isHull}}
+          <div class="yd-seg-row">
+            <small>Состояние</small>
+            <div class="yd-seg">
+              <button type="button" class="ok {{#unless i.damaged}}on{{/unless}}" data-yd-set="damaged" data-v="0" data-tooltip="Узел работает"><i class="wh-gi gi-check-mark"></i>Исправен</button>
+              <button type="button" class="bad {{#if i.damaged}}on{{/if}}" data-yd-set="damaged" data-v="1" data-tooltip="Узел повреждён — не работает до ремонта"><i class="wh-gi gi-hazard-sign"></i>Повреждён</button>
+            </div>
+          </div>
+          <div class="yd-seg-row">
+            <small>Размещение</small>
+            <div class="yd-seg">
+              <button type="button" class="{{#unless i.external}}on{{/unless}}" data-yd-set="external" data-v="0" data-tooltip="Внутри корпуса — защищён бронёй"><i class="wh-gi gi-cube"></i>Внутренний</button>
+              <button type="button" class="{{#if i.external}}on{{/if}}" data-yd-set="external" data-v="1" data-tooltip="Снаружи корпуса — уязвим к попаданиям"><i class="wh-gi gi-radar-dish"></i>Внешний</button>
+            </div>
+          </div>
+          {{/unless}}
+          <div class="yd-acts">
+            <button type="button" class="pri" data-yd-act="replace" data-tooltip="Подобрать другой узел из библиотеки"><i class="wh-gi gi-cycle"></i>Заменить</button>
+            <button type="button" data-yd-act="edit" data-tooltip="Открыть паспорт узла"><i class="wh-gi gi-settings-knobs"></i>Паспорт</button>
+            {{#unless i.isHull}}<button type="button" class="bad" data-yd-act="remove" data-tooltip="Снять узел с корабля"><i class="wh-gi gi-trash-can"></i>Снять</button>{{/unless}}
+          </div>
+          {{else}}
+          <header class="yd-ih"><i class="wh-gi gi-{{i.gi}}"></i><div><small>{{#if (eq i.kind "hull")}}корпус{{else}}пустое гнездо{{/if}}</small><b>{{i.label}}</b></div></header>
+          {{/if}}
+          {{/with}}
+          <div class="yd-cands" data-kind="{{#if (eq bp.insp.t 'node')}}{{bp.insp.replaceKind}}{{else}}{{bp.insp.kind}}{{/if}}" data-arc="{{#if (eq bp.insp.t 'node')}}{{bp.insp.replaceArc}}{{else}}{{bp.insp.arc}}{{/if}}" data-replace="{{#if (eq bp.insp.t 'node')}}{{bp.insp.id}}{{/if}}" {{#if (eq bp.insp.t "node")}}hidden{{/if}}>
+            <input type="search" class="yd-cand-q" placeholder="Поиск по библиотеке…"/>
+            <div class="yd-cand-list"><div class="yd-none">Загрузка библиотеки…</div></div>
+          </div>
+          {{else}}
+          <div class="yd-hello"><i class="wh-gi gi-space-shuttle"></i><b>Верфь</b><span>Выберите узел на корабле или гнездо слева. Пустое гнездо — подобрать узел из библиотеки, установленный — осмотреть, заменить или снять.</span></div>
+          {{/if}}
+        </aside>
+      </div>
+      {{/with}}
+
+      {{#unless derived.hasHull}}<div class="shx-warn">Нет узла «Корпус». Выберите гнездо «Корпус» на верфи — он задаёт Пространство, Выработку, характеристики, Прочность, Поворот и орудийные места.</div>{{/unless}}
+    </div>

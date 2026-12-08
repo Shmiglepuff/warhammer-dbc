@@ -88,7 +88,15 @@ const GOD_BAG = ["khorne", "nurgle", "tzeentch", "slaanesh", "undivided", "undiv
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
 
 class VeilOverlay {
-  constructor() { this.el = null; this.timer = null; this.level = 0; this.god = ""; this._words = 0; this._sigils = 0; }
+  constructor() {
+    this.el = null;
+    this.timer = null;
+    this.level = 0;
+    this.god = "";
+    this._words = 0;
+    this._sigils = 0;
+    this._timeouts = new Set();
+  }
 
   _ensure() {
     if (this.el) return;
@@ -99,11 +107,24 @@ class VeilOverlay {
     this.el = el;
   }
 
+  _scheduleCleanup(fn, delay) {
+    const id = setTimeout(() => {
+      this._timeouts.delete(id);
+      fn();
+    }, delay);
+    this._timeouts.add(id);
+    return id;
+  }
+
   _teardown() {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    for (const id of this._timeouts) clearTimeout(id);
+    this._timeouts.clear();
     if (this.el) { this.el.remove(); this.el = null; }
     this.level = 0; this._words = 0; this._sigils = 0;
   }
+
+  stop() { this._teardown(); }
 
   // total — Истончение завесы; god — доминирующий Бог ("" = смешанный).
   set(total, god = "") {
@@ -147,7 +168,7 @@ class VeilOverlay {
     w.style.animationDuration = dur + "s";
     this._words++;
     this.el.appendChild(w);
-    setTimeout(() => { w.remove(); this._words = Math.max(0, this._words - 1); }, dur * 1000 + 120);
+    this._scheduleCleanup(() => { w.remove(); this._words = Math.max(0, this._words - 1); }, dur * 1000 + 120);
   }
 
   _spawnSigil() {
@@ -166,11 +187,16 @@ class VeilOverlay {
     d.style.animationDuration = dur + "s";
     this._sigils++;
     this.el.appendChild(d);
-    setTimeout(() => { d.remove(); this._sigils = Math.max(0, this._sigils - 1); }, dur * 1000 + 120);
+    this._scheduleCleanup(() => { d.remove(); this._sigils = Math.max(0, this._sigils - 1); }, dur * 1000 + 120);
   }
 }
 
-const _overlay = new VeilOverlay();
+export const _overlay = new VeilOverlay();
+export { VeilOverlay };
+
+export function stopVeilOverlay() {
+  _overlay.stop();
+}
 
 // Пересчитать оверлей по завесе просматриваемой сцены.
 export function refreshVeilOverlay() {

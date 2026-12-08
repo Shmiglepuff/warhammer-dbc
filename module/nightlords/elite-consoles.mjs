@@ -47,7 +47,11 @@ const gainRes = (actor, n, eliteName) => { const r = engine(actor, eliteName); r
 // ═══════════════════════ Атраментар ═══════════════════════
 function atramentar(actor, st) {
   const w = st.ward, used = st.intercept === roundKey();
-  const wardTok = w ? fromUuidSync(w.uuid) : null, wa = wardTok?.actor;
+  let wardTok = null;
+  if (w?.uuid && typeof fromUuidSync === "function") {
+    try { wardTok = fromUuidSync(w.uuid); } catch { wardTok = null; }
+  }
+  const wa = wardTok?.actor;
   const hp = wa ? `${Number(wa.system?.wounds?.value) || 0}/${Number(wa.system?.wounds?.max) || 0} Ран` : "";
   return `<div class="nlc-row"><i class="wh-gi gi-checked-shield nlc-ic"></i><div class="nlc-main"><small>Подопечный</small><b>${w ? esc(w.name) : "не назван"}</b>${hp ? `<em>${hp}</em>` : ""}</div>
       ${w ? btn("at-guard", "shield", used ? "Удар принят" : "Принять удар", "Раз в Раунд без Реакции: атака по Подопечному в 2 м уходит в Атраментара. +1 Очко Клятвы.", used) : ""}
@@ -159,9 +163,16 @@ async function flAction(actor, st, act, d) {
     const t = target(); if (!t?.actor) return ui.notifications.warn("Выделите целью (T) союзника.");
     if (!(await spendRes(actor, 1, act, "Свежеватель"))) return;
     if (act === "fl-heal") {
-      const r = await new Roll("1d5").evaluate(); const a = t.actor, cur = Number(a.system.wounds?.value) || 0, max = Number(a.system.wounds?.max) || 0;
-      if (a.isOwner) await a.update({ "system.wounds.value": Math.min(max, cur + r.total) });
-      return say(actor, "Нож Апотекария", `${esc(t.name)}: <b>+${r.total}</b> Ран${a.isOwner ? "" : " (ГМ внесёт)"}; до конца сцены игнорирует один Критический Эффект по выбору.`, [r]);
+      const r = await new Roll("1d5").evaluate();
+      const a = t.actor, cur = Number(a.system.wounds?.value) || 0, max = Number(a.system.wounds?.max) || 0;
+      const crit = Number(a.system.wounds?.critical) || 0;
+      const nextW = Math.min(max, cur + r.total);
+      if (a.isOwner) {
+        const upd = { "system.wounds.value": nextW };
+        if (nextW > 0 && crit > 0) upd["system.wounds.critical"] = 0;
+        await a.update(upd);
+      }
+      return say(actor, "Нож Апотекария", `${esc(t.name)}: <b>+${r.total}</b> Ран${a.isOwner ? (nextW > 0 && crit > 0 ? " (Отрицательные Раны сняты)" : "") : " (ГМ внесёт)"}; до конца сцены игнорирует один Критический Эффект по выбору.`, [r]);
     }
     const r = await new Roll("1d5").evaluate();
     return say(actor, "Боевые Стимуляторы", `${esc(t.name)}: на <b>${r.total}</b> Раунд(ов) +10 WS и S, Усталость не действует; после — 1 уровень Усталости.`, [r]);
@@ -223,7 +234,7 @@ async function soAction(actor, st, act, d) {
     st.stormUsed = true; await save(actor, st);
     if (!res.success) return say(actor, "Гроза Нострамо", `Психотест W+0 (${thr}): <b>${rt.total}</b> — провал, молния не сошла.`, [rt]);
     const r = await new Roll(`1d10 + ${pr}`).evaluate();
-    await nightOp({ light: "bright", keepSorcererId: actor.id, reason: `Вспышка Грозы Нострамо (${actor.name})`, logAlways: true });
+    await nightOp({ light: "bright", keepSorcererId: actor.uuid || actor.id, reason: `Вспышка Грозы Нострамо (${actor.name})`, logAlways: true });
     return say(actor, "Гроза Нострамо", `Психотест W+0 (${thr}): <b>${rt.total}</b> (успех). Тёмная молния в точку до ${pr * 10} м (радиус 3 м): <b>${r.total} E</b>, <b>Pen 2</b>, Shocking (можно Уклониться). Сцена на Раунд Ярко освещена (Тени колдуна не сгорают), затем гаснет до Тьмы.`, [rt, r]);
   }
   if (act === "so-wake") {
@@ -394,7 +405,7 @@ async function tsAction(actor, st, act, d) {
     const r = await new Roll("1d5").evaluate();
     const field = mode === "ins" ? "insanity" : "corruption";
     const cur = Number(actor.system?.[field]?.value) || 0;
-    await actor.update({ [`system.${field}.value`]: Math.max(0, cur - r.total) });
+    await actor.update({ [`system.${field}.value`]: Math.max(0, cur - r.total) }, { whNoClaim: true });
     await setRes(actor, engine(actor, "Отряд Ужаса"), 5);
     await actor.setFlag(SYS, "nlForgivenUsed", true);
     return say(actor, "Прощённый", `Вождь принимает службу ${esc(actor.name)}: Полезность сброшена до <b>5</b>, снято <b>−${r.total} ${mode === "ins" ? "Безумия" : "Порчи"}</b> (1 раз за кампанию).`, [r]);
@@ -421,13 +432,21 @@ export function eliteConsole(actor, eliteName = null) {
   if (!entries.length) return "";
   try { return entries.map(([name, c]) => `<div class="nlc" data-nlc-elite="${esc(name)}">${c[0](actor, load(actor))}</div>`).join(""); } catch (e) { console.error("Warhammer DBC | пульт элитки:", e); return ""; }
 }
+const _consoleBusy = new WeakSet();
+
 export function wireEliteConsole(root, actor, on) {
   const entries = actorConsoles(actor); if (!entries.length) return;
-  on("[data-nlc]", (d, el) => {
+  on("[data-nlc]", async (d, el) => {
+    if (_consoleBusy.has(actor)) return;
     const targetElite = el?.closest?.("[data-nlc-elite]")?.dataset?.nlcElite;
-    for (const [name, c] of entries) {
-      if (targetElite && name !== targetElite) continue;
-      c[1](actor, load(actor), d.nlc, d);
+    if (!targetElite || !CONSOLES[targetElite]) return;
+    const match = entries.find(([name]) => name === targetElite);
+    if (!match) return;
+    _consoleBusy.add(actor);
+    try {
+      await match[1][1](actor, load(actor), d.nlc, d);
+    } finally {
+      _consoleBusy.delete(actor);
     }
   });
 }

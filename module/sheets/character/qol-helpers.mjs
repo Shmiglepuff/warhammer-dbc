@@ -18,9 +18,10 @@ export const HIT_ZONE_META = Object.freeze({
 export const ITEM_TYPE_RU = Object.freeze({
   weapon: "Оружие", armor: "Броня", forcefield: "Силовое поле", gear: "Снаряжение",
   ammo: "Боеприпасы", drug: "Препарат", tool: "Инструмент", implant: "Имплант",
-  weaponMod: "Модификация оружия", armorMod: "Система брони", rig: "Разгрузка",
-  talent: "Талант", trait: "Черта", psychicPower: "Психосила", techMiracle: "Техночудо",
-  mutation: "Мутация", disorder: "Расстройство", disease: "Болезнь"
+  cybernetic: "Кибернетика", weaponMod: "Модификация оружия", armorMod: "Система брони",
+  rig: "Разгрузка", talent: "Талант", trait: "Черта", psychicPower: "Психосила",
+  techPower: "Техночудо", techMiracle: "Техночудо", navigatorPower: "Сила навигатора",
+  mutation: "Мутация", mentalDisorder: "Расстройство", disorder: "Расстройство", disease: "Болезнь"
 });
 
 /** Безопасно удерживает всплывающее меню в границах окна браузера. */
@@ -41,10 +42,25 @@ export function buildItemChatHtml(item) {
   if (sys.damage) facts.push(`Урон: <b>${esc(sys.damage)}</b>`);
   if (sys.penetration != null && item?.type === "weapon") facts.push(`Пб: <b>${esc(sys.penetration)}</b>`);
   if (sys.range) facts.push(`Дальн.: <b>${esc(sys.range)}</b>`);
-  if (sys.rof) facts.push(`СКС: <b>${esc(sys.rof)}</b>`);
-  if (item?.type === "armor" && sys.armor) {
-    const a = sys.armor;
-    facts.push(`AP: <b>Г${a.head ?? 0}/К${a.body ?? 0}/Р${a.arms ?? 0}/Н${a.legs ?? 0}</b>`);
+  if (sys.rof) {
+    facts.push(`СКС: <b>${esc(sys.rof)}</b>`);
+  } else if (item?.type === "weapon" && (Number(sys.rof_single) > 0 || Number(sys.rof_semi) > 0 || Number(sys.rof_full) > 0)) {
+    const s = Number(sys.rof_single) > 0 ? "S" : "–";
+    const m = Number(sys.rof_semi) > 0 ? String(sys.rof_semi) : "–";
+    const f = Number(sys.rof_full) > 0 ? String(sys.rof_full) : "–";
+    facts.push(`СКС: <b>${esc(`${s}/${m}/${f}`)}</b>`);
+  }
+  if (item?.type === "armor") {
+    if (sys.armor && typeof sys.armor === "object") {
+      const a = sys.armor;
+      facts.push(`AP: <b>Г${a.head ?? 0}/К${a.body ?? 0}/Р${a.arms ?? 0}/Н${a.legs ?? 0}</b>`);
+    } else if ("head" in sys || "body" in sys || "leftArm" in sys || "rightArm" in sys || "leftLeg" in sys || "rightLeg" in sys) {
+      const la = sys.leftArm ?? 0, ra = sys.rightArm ?? 0;
+      const ll = sys.leftLeg ?? 0, rl = sys.rightLeg ?? 0;
+      const armsStr = la === ra ? String(la) : `${la}/${ra}`;
+      const legsStr = ll === rl ? String(ll) : `${ll}/${rl}`;
+      facts.push(`AP: <b>Г${sys.head ?? 0}/К${sys.body ?? 0}/Р${armsStr}/Н${legsStr}</b>`);
+    }
   }
   if (sys.currentRating != null && item?.type === "forcefield") facts.push(`Рейтинг: <b>${esc(sys.currentRating)}</b>`);
   if (sys.weight != null && Number(sys.weight) > 0) facts.push(`Вес: <b>${esc(sys.weight)} кг</b>`);

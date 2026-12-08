@@ -6,12 +6,9 @@
 //  • toadBprPhen    — Опц. правило 2 (Арченвальд): +2×бPR к броскам Феноменов;
 //  • toadSplitEpr   — Опц. правило 3 (Арченвальд): эPR делится на тест (+10/PR) и эффект.
 
-import { TOAD_MIRACLES } from "../constants/toad-extra.mjs";
-import { LOYALIST_PRAYERS_LIBRARY } from "../constants/loyalists.mjs";
+import { MIRACLE_BY_NAME, MIRACLE_BY_EN, PRAYER_NAMES } from "../constants/toad-meta.mjs";
 
 const NS = "warhammer-dbc";
-const MIRACLE_BY_NAME = new Map(TOAD_MIRACLES.map(m => [m.name.toLowerCase(), m]));
-const PRAYER_NAMES = new Set(LOYALIST_PRAYERS_LIBRARY.map(p => p.name));
 const SRC = "«Жабья Книга Псайкеров», автор — Жаба";
 
 /** Найти метаданные Чуда Веры (круги I/II/III, цена, флаги) по полному или частичному имени. */
@@ -20,10 +17,7 @@ export function miracleMetaByName(name) {
   if (!s) return null;
   if (MIRACLE_BY_NAME.has(s)) return MIRACLE_BY_NAME.get(s);
   const en = s.split(" / ")[0].trim();
-  for (const m of TOAD_MIRACLES) {
-    if (m.name.toLowerCase().split(" / ")[0].trim() === en) return m;
-  }
-  return null;
+  return MIRACLE_BY_EN.get(en) ?? null;
 }
 
 export function registerToadSettings() {

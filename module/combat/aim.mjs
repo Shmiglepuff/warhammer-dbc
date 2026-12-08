@@ -13,6 +13,20 @@ const AIMING = "wh-aiming";
 const HINT_ID = "wh-aim-hint";
 
 let _active = null;   // { off } пока целимся
+let _tearDownHooked = false;
+
+function _sameActor(a, b) {
+  if (!a || !b) return false;
+  if (a.uuid && b.uuid) return a.uuid === b.uuid;
+  return Boolean(a.id && b.id && a.id === b.id);
+}
+
+function _isTextInputFocused() {
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = String(el.tagName || "").toUpperCase();
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(el.isContentEditable);
+}
 
 /** Идёт ли прицеливание. */
 export const aiming = () => !!_active;
@@ -22,7 +36,7 @@ export const aiming = () => !!_active;
  * прицеливания мы перехватываем события до ядра, на hover полагаться нельзя.
  */
 function tokenAt(ev) {
-  const view = canvas?.app?.view;
+  const view = canvas?.app?.canvas ?? canvas?.app?.view;
   if (!view || !canvas.stage) return null;
   const rect = view.getBoundingClientRect();
   const world = canvas.stage.toLocal({ x: ev.clientX - rect.left, y: ev.clientY - rect.top });
@@ -52,9 +66,14 @@ export function beginTargeting(actor, weapon, onPick, label = "", onEnd = null) 
   if (!canvas?.ready) { ui.notifications?.warn("Сцена не готова."); return; }
   endTargeting();   // второй раз — начинаем заново, а не копим слушателей
 
+  if (!_tearDownHooked && typeof globalThis.Hooks?.on === "function") {
+    _tearDownHooked = true;
+    Hooks.on("canvasTearDown", () => endTargeting());
+  }
+
   document.body.classList.add(AIMING);
 
-  const curTarget = [...(game.user?.targets ?? [])].find(t => t?.actor?.id !== actor?.id) || null;
+  const curTarget = [...(game.user?.targets ?? [])].find(t => !_sameActor(t?.actor, actor)) || null;
   const hint = document.createElement("div");
   hint.id = HINT_ID;
   hint.innerHTML = `<b>${esc(weapon?.name || label || "Атака")}</b> — выбери цель · `
@@ -70,7 +89,7 @@ export function beginTargeting(actor, weapon, onPick, label = "", onEnd = null) 
     if (!token) return;                       // мимо — целимся дальше
     ev.preventDefault();
     ev.stopPropagation();
-    if (actor && token.actor?.id === actor.id) {
+    if (actor && _sameActor(token.actor, actor)) {
       ui.notifications?.warn("Нельзя выбрать себя целью.");
       return;
     }
@@ -100,8 +119,9 @@ export function beginTargeting(actor, weapon, onPick, label = "", onEnd = null) 
     onPick?.(curTarget);
   };
   const onKey = (ev) => {
-    if (ev.key === "Escape") cancel(ev);
-    else if (ev.key === "Enter") useCurrent(ev);
+    if (ev.key === "Escape") { cancel(ev); return; }
+    if (_isTextInputFocused()) return;
+    if (ev.key === "Enter") useCurrent(ev);
     else if (ev.key === " " || ev.key === "Spacebar") noTarget(ev);
   };
 

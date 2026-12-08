@@ -233,7 +233,7 @@ export class GearGrantCreationMixin {
           const doc = libDocMap.get(value);
           if (!doc) continue;
           if ((existing.get(normGear(doc.name)) || 0) > 0) continue;
-          const data = doc.toObject(); delete data._id;
+          const data = doc.toObject(); delete data._id; delete data.folder; delete data.sort;
           const itemRarity = creationGearRarity(doc);
           const itemQuality = resolveRequestQuality(pick, itemRarity, added);
           data.system = { ...(data.system || {}), quality: itemQuality,
@@ -277,7 +277,7 @@ export class GearGrantCreationMixin {
         const isImplant = doc.type === "implant" || doc.type === "cybernetic";
         for (let n = have; n < qty; n++) {
           const data = doc.toObject();
-          delete data._id;
+          delete data._id; delete data.folder; delete data.sort;
           data.system = { ...(data.system || {}), quality,
             ...(doc.type === "armor" ? { equipped: !archHasArmor || archGear.includes(r) } : {}) };
           data.flags = { ...(data.flags || {}), "warhammer-dbc": {
@@ -299,7 +299,7 @@ export class GearGrantCreationMixin {
         const linkedDocs = await Promise.all([...linkedRefs.values()].map(ref => ref.pack.getDocument(ref.id)));
         for (const linked of linkedDocs) {
           if (!linked) continue;
-          const data = linked.toObject(); delete data._id;
+          const data = linked.toObject(); delete data._id; delete data.folder; delete data.sort;
           data.flags = { ...(data.flags || {}), "warhammer-dbc": { ...((data.flags || {})["warhammer-dbc"] || {}), creationGear: true } };
           toCreate.push(data);
         }
@@ -350,7 +350,7 @@ export class GearGrantCreationMixin {
       ? await Promise.all(matchedEntries.map(entry => pack.getDocument(entry._id)))
       : [];
     const data = armours.flatMap(armour => docs.filter(Boolean).map(doc => {
-      const d = doc.toObject(); delete d._id;
+      const d = doc.toObject(); delete d._id; delete d.folder; delete d.sort;
       d.system = { ...(d.system || {}), installedOn: armour.id, quality: "common" };
       d.flags = { ...(d.flags || {}), "warhammer-dbc": { ...((d.flags || {})["warhammer-dbc"] || {}), creationGear: true, builtIn: true } };
       return d;
@@ -386,7 +386,7 @@ export class GearGrantCreationMixin {
         if (have >= limit) continue;
         implantCounts.set(k, have + 1);
       }
-      const d = doc.toObject(); delete d._id;
+      const d = doc.toObject(); delete d._id; delete d.folder; delete d.sort;
       d.system = { ...(d.system || {}), quality: quality || "common" };
       d.flags = { ...(d.flags || {}), "warhammer-dbc": {
         ...((d.flags || {})["warhammer-dbc"] || {}), creationGear: true, gearPoints: true,

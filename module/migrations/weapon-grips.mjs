@@ -92,8 +92,17 @@ export function parseWeaponSpecial(special) {
     const range = (m[2] || "").replace(/[–—]/g, "-").trim();
     const damage = m[3];
     const damageType = DTYPE[(m[4] || "").toLowerCase()] || "impact";
+    const rawParen = (m[5] || "").trim();
     const tail = m[6] || "";
     let penetration = 0;
+    let damageSubtype = "";
+    if (rawParen) {
+      if (/^\d+$/.test(rawParen)) {
+        penetration = parseInt(rawParen, 10) || 0;
+      } else {
+        damageSubtype = rawParen;
+      }
+    }
     const weaponProps = [];
     for (let raw of tail.split(",")) {
       raw = raw.trim(); if (!raw) continue;
@@ -106,7 +115,7 @@ export function parseWeaponSpecial(special) {
       if (!key) continue;
       weaponProps.push({ key, rating: nameM[2] != null ? parseInt(nameM[2]) : 0, rating2: 0 });
     }
-    out.profiles.push({ label, range, damage, damageType, penetration, weaponProps });
+    out.profiles.push({ label, range, damage, damageType, damageSubtype, penetration, weaponProps });
   }
   return out;
 }
@@ -134,17 +143,22 @@ function weaponPatch(doc, force) {
     touched = true;
   }
 
-  // Имя основного профиля + альтернативные профили.
+  // Имя основного профиля + альтернативные профили (идемпотентно: пишем только при реальном отличии).
   const profManual = (Array.isArray(s.profiles) && s.profiles.length) && !autoFlag(doc, "profilesAuto");
   if (!profManual || force) {
     if (parsed.baseLabel && (force || !String(s.profileLabel || "").trim() || autoFlag(doc, "profilesAuto"))) {
-      patch["system.profileLabel"] = parsed.baseLabel;
-      touched = true;
+      if (s.profileLabel !== parsed.baseLabel) {
+        patch["system.profileLabel"] = parsed.baseLabel;
+        touched = true;
+      }
     }
     if (parsed.profiles.length && (force || !(Array.isArray(s.profiles) && s.profiles.length) || autoFlag(doc, "profilesAuto"))) {
-      patch["system.profiles"] = parsed.profiles;
-      patch[`flags.${SYSTEM}.profilesAuto`] = true;
-      touched = true;
+      const sameProfiles = JSON.stringify(s.profiles || []) === JSON.stringify(parsed.profiles);
+      if (!sameProfiles || !autoFlag(doc, "profilesAuto")) {
+        patch["system.profiles"] = parsed.profiles;
+        patch[`flags.${SYSTEM}.profilesAuto`] = true;
+        touched = true;
+      }
     }
   }
 
@@ -190,8 +204,24 @@ export async function migrateWeaponGrips({ force = false } = {}) {
     }
   } catch (e) { console.error("Warhammer DBC | Миграция оружия (акторы):", e); }
 
-  const msg = `Хваты/профили проставлены: компендиум ${packCount}, мир ${worldCount}, акторы ${actorCount}.`;
+  // 4) Оружие у непривязанных токенов на сценах
+  let tokenCount = 0;
+  try {
+    for (const scene of (game.scenes ?? [])) {
+      for (const tok of (scene.tokens ?? [])) {
+        if (tok.actorLink || !tok.actor?.items) continue;
+        const updates = tok.actor.items.filter(i => i.type === "weapon")
+          .map(i => weaponPatch(i, force)).filter(Boolean);
+        if (updates.length) {
+          await tok.actor.updateEmbeddedDocuments("Item", updates);
+          tokenCount += updates.length;
+        }
+      }
+    }
+  } catch (e) { console.error("Warhammer DBC | Миграция оружия (токены сцен):", e); }
+
+  const msg = `Хваты/профили проставлены: компендиум ${packCount}, мир ${worldCount}, акторы ${actorCount}, токены ${tokenCount}.`;
   console.log("Warhammer DBC |", msg);
   ui.notifications?.info("Warhammer DBC: " + msg);
-  return { packCount, worldCount, actorCount };
+  return { packCount, worldCount, actorCount, tokenCount };
 }

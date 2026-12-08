@@ -8,23 +8,13 @@
 
 import { STOWABLE_TYPES, itemSizeStr, fits, expandSlots, isContainerRig, RIG_COMFORT_HINT } from "../constants/rig.mjs";
 import { ITEM_TYPES } from "../constants/items.mjs";
+import { resolveActor } from "../helpers/actor-resolve.mjs";
 import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
 
 const NS = "warhammer-dbc";
 const FLAG = "stowage";
 const _rigWinId = (actor) => "wh-rig-" + String(actor?.uuid || actor?.id || "").replace(/[^A-Za-z0-9_-]/g, "-");
 const _canEditActor = (actor) => !!(actor && (game.user?.isGM || actor.isOwner));
-
-function _resolveActor(actorUuid, actorId) {
-  if (actorUuid && typeof fromUuidSync === "function") {
-    try {
-      const doc = fromUuidSync(actorUuid);
-      if (doc) return doc.actor ?? doc;
-      if (actorUuid.includes(".Token.")) return null;
-    } catch (e) { /* игнорируем некорректный uuid */ }
-  }
-  return game.actors?.get(actorId) ?? null;
-}
 
 function _rigIdOfLoc(loc) {
   if (typeof loc !== "string" || !loc) return "";
@@ -60,7 +50,7 @@ export class RigManager extends WhAppBase {
     this.actorUuid = actor.uuid || (actor.id ? `Actor.${actor.id}` : "");
     this._hookIds = [];
   }
-  get actor() { return _resolveActor(this.actorUuid, this.actorId); }
+  get actor() { return resolveActor({ uuid: this.actorUuid, id: this.actorId }); }
   get title() { return `Разгрузка — ${this.actor?.name || ""}`; }
 
   async _onFirstRender(context, options) {

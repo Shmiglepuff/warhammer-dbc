@@ -11,8 +11,22 @@ import { RESOURCE_TYPES, RESOURCE_ICONS, improvementPool, makeImprovement, impro
 import { esc } from "../helpers/html.mjs";
 import { WhDialog as Dialog } from "../helpers/dialog.mjs";
 import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
+import {
+  canManageProtectorate,
+  openContractDialog,
+  openEditImprovementDialog,
+  openTitheDialog
+} from "./protectorate/dialogs.mjs";
+
+export {
+  canManageProtectorate,
+  openContractDialog,
+  openEditImprovementDialog,
+  openTitheDialog
+};
+
 // v13+/v14: FilePicker живёт в foundry.applications.apps (берём реализацию лениво — её могут подменить модули).
-const FilePicker = class { constructor(o) { return new foundry.applications.apps.FilePicker.implementation(o); } };
+const FP = () => foundry.applications?.apps?.FilePicker?.implementation || globalThis.FilePicker;
 
 const RAW_KEYS = Object.entries(RESOURCE_TYPES).filter(([, d]) => d.cat === "raw").map(([k]) => k);
 
@@ -40,10 +54,8 @@ function _impPlain(p) {
 const RES_BODY_TYPES = ["planet", "gasGiant", "moon", "station", "asteroidBelt", "asteroidField", "asteroidCluster"];
 
 function _userIsRT() {
-  if (game.user.isGM) return true;
-  return game.actors.some(a => a.type === "character" && a.isOwner && a.system?.isRogueTrader);
+  return canManageProtectorate();
 }
-export function canManageProtectorate() { return _userIsRT(); }
 function _rtUserIds() {
   const ids = [];
   for (const u of game.users) {
@@ -317,8 +329,8 @@ export class StarSystemsOverview extends WhAppBase {
       this.render();
     });
     el.querySelector(".wh-so-crest-pick")?.addEventListener("click", () => {
-      new FilePicker({ type: "image", current: game.settings.get("warhammer-dbc", "dynastyCrest") || "",
-        callback: async path => { await set("dynastyCrest", path); this.render(); } }).render(true);
+      new (FP())({ type: "image", current: game.settings.get("warhammer-dbc", "dynastyCrest") || "",
+        callback: async path => { await set("dynastyCrest", path); this.render(); } }).browse();
     });
     el.querySelector(".wh-so-crest-clear")?.addEventListener("click", async () => { await set("dynastyCrest", ""); this.render(); });
 
@@ -500,47 +512,6 @@ export class StarSystemsOverview extends WhAppBase {
   }
 }
 
-/** Диалог контракта Протектората (отвязан от конкретного инстанса окна). */
-export function openContractDialog(contract, onSave = null) {
-  const c = contract || { id: "", name: "", cost: {}, income: {}, gain: "" };
-  const cost = c.cost || {}, incomeR = c.income || {};
-  const grid = (cls, vals) => Object.entries(RESOURCE_TYPES).map(([k, def]) =>
-    `<label class="ss-contract-res" data-tooltip="${def.label}">
-      <img src="${RESOURCE_ICONS[k]}"/><span>${def.label}</span>
-      <input type="number" class="${cls}" data-res="${k}" value="${Number(vals[k]) || 0}" min="0"/>
-    </label>`).join("");
-  new Dialog({
-    title: contract ? `Контракт — ${c.name || ""}` : "Новый контракт",
-    content: `<div class="ss-gen">
-      <label class="ss-gen-field"><span>Название контракта</span><input type="text" id="contract-name" value="${esc(c.name || "")}" placeholder="напр. Поставка провизии Гильдии"/></label>
-      <div class="ss-gen-field"><span>Отдаёшь — ресурсы (в расход)</span><div class="ss-contract-grid">${grid("contract-cost", cost)}</div></div>
-      <div class="ss-gen-field"><span>Получаешь — ресурсы (в доход)</span><div class="ss-contract-grid">${grid("contract-income", incomeR)}</div></div>
-      <label class="ss-gen-field"><span>Получаешь — услуги / договорённости (текст)</span><textarea id="contract-gain" rows="3" placeholder="Впишите вручную: наёмный флот, право прохода, покровительство…">${esc(c.gain || "")}</textarea></label>
-    </div>`,
-    buttons: {
-      ok: { icon: '<i class="fas fa-file-signature"></i>', label: contract ? "Сохранить" : "Заключить", callback: async html => {
-        const root = html?.[0] ?? html;
-        const name = (root.querySelector("#contract-name")?.value || "").trim() || "Контракт";
-        const gain = (root.querySelector("#contract-gain")?.value || "").trim();
-        const readGrid = (cls) => { const o = {}; root.querySelectorAll(`.${cls}`).forEach(i => { const v = Number(i.value) || 0; if (v) o[i.dataset.res] = v; }); return o; };
-        const costObj = readGrid("contract-cost");
-        const incomeObj = readGrid("contract-income");
-        const list = foundry.utils.deepClone(game.settings.get("warhammer-dbc", "protectorateContracts") || []);
-        if (contract && c.id) {
-          const idx = list.findIndex(x => x.id === c.id);
-          if (idx >= 0) list[idx] = { ...list[idx], name, cost: costObj, income: incomeObj, gain };
-        } else {
-          list.push({ id: foundry.utils.randomID(), name, cost: costObj, income: incomeObj, gain });
-        }
-        await game.settings.set("warhammer-dbc", "protectorateContracts", list);
-        if (typeof onSave === "function") onSave();
-      }},
-      cancel: { label: "Отмена" }
-    },
-    default: "ok"
-  }, { width: 460, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
-}
-
 /** Диалог постройки улучшения на планете (из пула фракции/класса или своё). */
 export function openBuildImprovementDialog(actor, item, onSave = null) {
   const s = item.system;
@@ -625,98 +596,6 @@ export function openBuildImprovementDialog(actor, item, onSave = null) {
       pickEl?.addEventListener("change", upd); upd();
     }
   }, { width: 480, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
-}
-
-/** Диалог редактирования уже установленного улучшения планеты. */
-export function openEditImprovementDialog(actor, item, imp, onSave = null) {
-  const res = imp.res || {}, cost = imp.cost || {};
-  const catOpts = `<option value="">— без категории —</option>` +
-    Object.entries(IMP_CATEGORIES).map(([k, def]) => `<option value="${k}" ${k === imp.cat ? "selected" : ""}>${def.label}</option>`).join("");
-  const resRows = Object.entries(RESOURCE_TYPES).map(([k, def]) =>
-    `<div class="ss-imp-res-row" data-tooltip="${def.label}">
-      <div class="ss-imp-res-name"><img src="${RESOURCE_ICONS[k]}"/> <span>${def.label}</span></div>
-      <div class="ss-imp-res-inputs">
-        <input type="number" class="imp-give" data-res="${k}" value="${Number(res[k]) || 0}" min="0" data-tooltip="Сколько даёт"/>
-        <input type="number" class="imp-spend" data-res="${k}" value="${Number(cost[k]) || 0}" min="0" data-tooltip="Своя цена (0 = по формуле)"/>
-      </div>
-     </div>`).join("");
-  new Dialog({
-    title: `Изменить улучшение — ${imp.name}`,
-    content: `<div class="ss-gen">
-      <label class="ss-gen-field"><span>Название</span><input type="text" id="imp-name" value="${esc(imp.name || "")}"/></label>
-      <label class="ss-gen-field"><span>Тип улучшения</span><select id="imp-cat">${catOpts}</select></label>
-      <label class="ss-gen-field"><span>Описание</span><input type="text" id="imp-cdesc" value="${esc(imp.desc || "")}"/></label>
-      <div class="ss-imp-chks" style="display:flex; gap:14px; margin-top:6px;">
-        <label><input type="checkbox" id="imp-hidden" ${imp.hidden ? "checked" : ""}/> Скрыт до разведки</label>
-        <label><input type="checkbox" id="imp-secret" ${imp.secret ? "checked" : ""}/> Тайное</label>
-      </div>
-      <p class="ss-gen-hint">«Даёт» — производство. «Своя цена» — расход вручную (0 = считается по формулам: цепочки + рабочая сила).</p>
-      <div class="ss-imp-res-grid">${resRows}</div>
-    </div>`,
-    buttons: {
-      ok: { icon: '<i class="fas fa-pen"></i>', label: "Сохранить", callback: async html => {
-        const root = html?.[0] ?? html;
-        const newRes = {}, newCost = {};
-        root.querySelectorAll(".imp-give").forEach(i  => { const v = Number(i.value) || 0; if (v) newRes[i.dataset.res]  = v; });
-        root.querySelectorAll(".imp-spend").forEach(i => { const v = Number(i.value) || 0; if (v) newCost[i.dataset.res] = v; });
-        const updated = { ...imp,
-          name: (root.querySelector("#imp-name")?.value || "").trim() || imp.name,
-          desc: (root.querySelector("#imp-cdesc")?.value || "").trim(),
-          cat: root.querySelector("#imp-cat")?.value || "",
-          res: newRes,
-          hidden: !!root.querySelector("#imp-hidden")?.checked,
-          secret: !!root.querySelector("#imp-secret")?.checked
-        };
-        if (Object.keys(newCost).length) updated.cost = newCost; else delete updated.cost;
-        const list = (item.system.improvements || []).map(x => x.id === imp.id ? updated : x);
-        await item.update({ "system.improvements": list });
-        ui.notifications.info(`«${item.name}»: улучшение «${updated.name}» изменено.`);
-        if (typeof onSave === "function") onSave();
-      }},
-      cancel: { label: "Отмена" }
-    },
-    default: "ok"
-  }, { width: 480, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
-}
-
-/** Диалог имперской десятины: уровень изъятия и освобождение по ресурсам. */
-export function openTitheDialog(actor, item, onSave = null) {
-  const s = item.system;
-  const grade = s.tithe || "aptusNon";
-  const exempt = new Set(s.titheExempt || []);
-  const base = s.resources || {};
-  const impBonus = {};
-  for (const imp of (s.improvements || [])) {
-    const out = improvementOutput(imp);
-    for (const k in out) impBonus[k] = (impBonus[k] || 0) + Number(out[k] || 0);
-  }
-  const produced = Object.keys(RESOURCE_TYPES).filter(k => (Number(base[k]) || 0) > 0 || (impBonus[k] || 0) > 0);
-  const gradeOpts = Object.entries(TITHE_GRADES).map(([k, v]) =>
-    `<option value="${k}" ${k === grade ? "selected" : ""}>${v} — ${Math.round((TITHE_RATES[k] || 0) * 100)}%</option>`).join("");
-  const resRows = produced.length ? produced.map(k =>
-    `<label class="ss-tithe-res"><input type="checkbox" class="tithe-exempt" data-res="${k}" ${exempt.has(k) ? "checked" : ""}/>
-      <img src="${RESOURCE_ICONS[k]}"/> <span>${RESOURCE_TYPES[k].label}</span></label>`).join("")
-    : `<p class="ss-gen-hint">Мир пока ничего не производит — освобождать нечего.</p>`;
-  new Dialog({
-    title: `Десятина — ${item.name}`,
-    content: `<div class="ss-gen">
-      <label class="ss-gen-field"><span>Уровень десятины</span><select id="tithe-grade">${gradeOpts}</select></label>
-      <p class="ss-gen-hint">Указанная доля добываемых и производимых ресурсов мира изымается в имперскую десятину. «Aptus Non» — не взимается. Ниже можно освободить отдельные ресурсы, не трогая остальные.</p>
-      <div class="ss-gen-field"><span>Освободить от десятины</span><div class="ss-tithe-grid">${resRows}</div></div>
-    </div>`,
-    buttons: {
-      ok: { icon: '<i class="fas fa-landmark"></i>', label: "Применить", callback: async html => {
-        const root = html?.[0] ?? html;
-        const g = root.querySelector("#tithe-grade")?.value || "aptusNon";
-        const ex = [...root.querySelectorAll(".tithe-exempt:checked")].map(e => e.dataset.res);
-        await item.update({ "system.tithe": g, "system.titheExempt": ex });
-        ui.notifications.info(`«${item.name}»: десятина — ${TITHE_GRADES[g]}.`);
-        if (typeof onSave === "function") onSave();
-      }},
-      cancel: { label: "Отмена" }
-    },
-    default: "ok"
-  }, { width: 420, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
 }
 
 let _instance = null;

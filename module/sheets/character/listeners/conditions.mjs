@@ -6,6 +6,7 @@ import { _performDodge, _performParry } from "../../../combat/defense.mjs";
 import { CONDITIONS_DEF } from "../../sheet-helpers.mjs";
 import { paras } from "../../helpers/abilities.mjs";
 import { esc } from "../../../helpers/html.mjs";
+import { applyChatMode, chatMode } from "../../../helpers/utils.mjs";
 
 /**
  * Немутирующие UI-слушатели (доступны наблюдателям и при ленивой достройке вкладок).
@@ -15,29 +16,6 @@ export function bindConditionsUI(html) {
   const rootEl = html?.[0] ?? html;
   if (!rootEl || typeof rootEl.querySelector !== "function") return;
   const qMatch = (el, sel) => (el?.matches?.(sel) ? el : el?.querySelector?.(sel)) ?? null;
-
-  // Всплывающие подсказки при наведении на импланты/органы фигуры.
-  const figPanel = qMatch(rootEl, ".bc-figure-panel");
-  if (figPanel && !figPanel.dataset.whBound) {
-    figPanel.dataset.whBound = "1";
-    let tipEl = figPanel.querySelector(".bc-imp-tip");
-    if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "bc-imp-tip"; figPanel.appendChild(tipEl); }
-    let panelRect = null;
-    figPanel.querySelectorAll(".body-implants .imp-tipwrap[data-tip]").forEach(gEl => {
-      gEl.addEventListener("mouseenter", () => {
-        panelRect = figPanel.getBoundingClientRect();
-        tipEl.textContent = gEl.getAttribute("data-tip");
-        tipEl.classList.add("show");
-      });
-      gEl.addEventListener("mousemove", ev => {
-        const r = panelRect || (panelRect = figPanel.getBoundingClientRect());
-        const x = Math.min(ev.clientX - r.left + 12, r.width - 208);
-        const y = Math.min(ev.clientY - r.top + 12, r.height - 44);
-        tipEl.style.left = Math.max(4, x) + "px"; tipEl.style.top = Math.max(4, y) + "px";
-      }, { passive: true });
-      gEl.addEventListener("mouseleave", () => { panelRect = null; tipEl.classList.remove("show"); });
-    });
-  }
 
   // Сворачиваемые панели: клик по заголовку (не по кнопкам/полям в нём) — свернуть.
   // Состояние на клиенте: ключ «вкладка:заголовок».
@@ -168,8 +146,8 @@ export function bindConditionsUI(html) {
         ev.preventDefault();
         const it = this.actor.items.get(b.dataset.id); if (!it) return;
         const body = paras(it.system?.benefit || it.system?.description || "");
-        ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-          content: `<div class="wh-roll-result abx-chatcard"><div class="roll-header"><i class="fa-solid ${it.type === "trait" ? "fa-dna" : "fa-star"}"></i> ${esc(it.name)}</div><div class="abx-chat-body">${body}</div></div>` });
+        ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+          content: `<div class="wh-roll-result abx-chatcard"><div class="roll-header"><i class="fa-solid ${it.type === "trait" ? "fa-dna" : "fa-star"}"></i> ${esc(it.name)}</div><div class="abx-chat-body">${body}</div></div>` }, chatMode()));
       }));
       apply();
       select(this._abilSel);
@@ -256,6 +234,7 @@ export function bindConditionsUI(html) {
         try { localStorage.setItem("wh-cog-skill-trained", on ? "1" : "0"); } catch (e) { /* приватный режим */ }
       });
       qInp?.addEventListener("input", applySkills);
+      qInp?.addEventListener("change", ev => ev.stopPropagation());
       qInp?.addEventListener("keydown", ev => {
         if (ev.key === "Escape" && qInp.value) { ev.stopPropagation(); qInp.value = ""; applySkills(); }
       });
@@ -332,6 +311,7 @@ export function bindConditionsUI(html) {
         ev.preventDefault(); apply(b.dataset.gf);
       });
       qInp?.addEventListener("input", () => apply());
+      qInp?.addEventListener("change", ev => ev.stopPropagation());
       qInp?.addEventListener("keydown", ev => {
         if (ev.key === "Escape" && qInp.value) { ev.stopPropagation(); qInp.value = ""; apply(); }
       });
@@ -418,22 +398,6 @@ export function bindConditionsUI(html) {
  * Вызывается строго ПОСЛЕ `if (!this.isEditable) return;`.
  */
 export function bindConditions(html) {
-  // ── Состояния ─────────────────────────────────────────────────────────
-  html.find(".conditions-add-btn").click(ev => {
-    ev.preventDefault();
-    this._showAddConditionDialog();
-  });
-
-  // Переключатель типа тела (муж./жен.) на вкладке ТЕЛО.
-  html.find(".bc-sex-toggle").click(async ev => {
-    ev.preventDefault();
-    const cur = ev.currentTarget.dataset.bodytype || this.actor.system.bodyType || "male";
-    await this.actor.update({ "system.bodyType": cur === "female" ? "male" : "female" });
-  });
-
-  // Открыть окно имплантации (хирургеон).
-  html.find(".bc-surgeon-btn").click(ev => { ev.preventDefault(); import("../../../apps/surgeon.mjs").then(m => m.openSurgeon(this.actor)); });
-
   // Жизненные потребности: изменить стадию Голода/Жажды/Сна (0-3).
   const _setVital = async (key, val) => {
     const v = Math.max(0, Math.min(3, Math.round(Number(val) || 0)));
@@ -456,19 +420,8 @@ export function bindConditions(html) {
 
   // Констатация смерти — останавливает кардиомонитор (плоская линия).
   html.find(".bc-death-toggle").change(async ev => {
-    await this.actor.setFlag("warhammer-dbc", "deceased", ev.currentTarget.checked);
-  });
-
-  // Выбор стороны (Л/П) для имплантов конечностей/глаз в реестре аугметики.
-  html.find(".bc-side-btn").click(async ev => {
-    ev.preventDefault();
     ev.stopPropagation();
-    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
-    if (!item) return;
-    const side = ev.currentTarget.dataset.side;
-    const cur  = item.getFlag("warhammer-dbc", "bodySide");
-    if (cur === side) await item.unsetFlag("warhammer-dbc", "bodySide");
-    else await item.setFlag("warhammer-dbc", "bodySide", side);
+    await this.actor.setFlag("warhammer-dbc", "deceased", ev.currentTarget.checked);
   });
 
   // «Тело»: клик по плашке состояния — включить/снять (уровень по умолчанию 1).
@@ -488,18 +441,6 @@ export function bindConditions(html) {
   // «Бой»: быстрые реакции (одно попадание; модификаторы ситуации — в самих бросках).
   html.find(".cbx-dodge-btn").on("click", ev => { ev.preventDefault(); _performDodge(this.actor); });
   html.find(".cbx-parry-btn").on("click", ev => { ev.preventDefault(); _performParry(this.actor); });
-
-  html.find(".condition-remove-btn").click(async ev => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    const condition = ev.currentTarget.dataset.condition;
-    const def       = CONDITIONS_DEF[condition];
-    const updates   = { [`system.conditions.${condition}`]: false };
-    if (def?.hasLevel && def.levelField) {
-      updates[`system.conditions.${def.levelField}`] = 0;
-    }
-    await this.actor.update(updates);
-  });
 
   html.find(".condition-level-input").change(async ev => {
     ev.stopPropagation();

@@ -1,0 +1,366 @@
+// module/automation/combat/turn/regeneration.mjs
+// Автоматизация черты Regeneration (X) / Haemonculus regen:
+// вычисление рейтинга, структурированное и HTML-определение подавления огнём/кислотой/варпом,
+// тик Регенерации на начале хода и очистка устаревшего подавления даже при полных Ранах.
+
+import {
+  NS,
+  MODULE_ID,
+  getFlag,
+  setFlag,
+  unsetFlag,
+  getAutoFlag,
+  findItemsBySlugOrPattern,
+  extractTraitRating,
+  evaluateDice
+} from "../../core/utils.mjs";
+import { evalD100Test } from "../../core/rules-math.mjs";
+import { actorHasUndying, isUndyingExpired } from "./undying.mjs";
+
+const FLAG_REGEN_SUPPRESSED = "regenSuppressed";
+
+/** Применить плоский словарь обновлений `updates` к актору (через actor.update или прямую мутацию в тестах). */
+export async function applyActorUpdates(actor, updates, { dryRun = false } = {}) {
+  if (dryRun || !actor || !updates || Object.keys(updates).length === 0) return;
+  if (typeof actor.update === "function") {
+    await actor.update(updates, { whSkipUndo: true, wdaSkipUndo: true, whAblativeHandled: true });
+    return;
+  }
+  for (const [dotPath, val] of Object.entries(updates)) {
+    const parts = dotPath.split(".");
+    let cur = actor;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const k = parts[i];
+      if (cur[k] == null || typeof cur[k] !== "object") cur[k] = {};
+      cur = cur[k];
+    }
+    cur[parts[parts.length - 1]] = val;
+  }
+}
+
+/** Удалить `<div class="...">...</div>` с произвольной вложенностью внутренних `<div>`. */
+function stripDivBlocksByClass(html, classNames) {
+  let out = String(html || "");
+  if (!out || !classNames?.length) return out;
+  const openRe = new RegExp(`<div\\b[^>]*class="[^"]*\\b(?:${classNames.join("|")})\\b[^"]*"[^>]*>`, "gi");
+  let safety = 0;
+  while (safety++ < 32) {
+    openRe.lastIndex = 0;
+    const m = openRe.exec(out);
+    if (!m) break;
+    const startIdx = m.index;
+    let pos = startIdx + m[0].length;
+    let depth = 1;
+    const tagRe = /<(\/?)div\b[^>]*>/gi;
+    tagRe.lastIndex = pos;
+    let endIdx = out.length;
+    while (depth > 0) {
+      const tm = tagRe.exec(out);
+      if (!tm) {
+        endIdx = out.length;
+        break;
+      }
+      if (tm[1] === "/") depth -= 1;
+      else depth += 1;
+      if (depth === 0) endIdx = tm.index + tm[0].length;
+    }
+    out = out.slice(0, startIdx) + " " + out.slice(endIdx);
+  }
+  return out;
+}
+
+/** Проверить структурированные данные урона (без парсинга HTML). */
+function detectFromStructuredDamage(data) {
+  if (!data || typeof data !== "object") return null;
+  if (data.netDamage !== undefined && data.netDamage !== null && !(Number(data.netDamage) > 0)) {
+    return null;
+  }
+  const sub = String(data.subtype || "").trim().toLowerCase();
+  if (sub === "fl" || sub === "fire" || sub === "flame") return "fire";
+  if (sub === "ac" || sub === "acid" || sub === "corrosive") return "acid";
+  if (sub === "warp") return "warp";
+
+  if (data.warpSoak) return "warp";
+  if (data.melta) return "fire";
+
+  const dt = String(data.damageType || "").trim().toLowerCase();
+  if (dt === "warp") return "warp";
+
+  const props = Array.isArray(data.weaponProps) ? data.weaponProps : [];
+  for (const p of props) {
+    const pk = String(typeof p === "string" ? p : (p?.key || "")).trim().toLowerCase();
+    if (pk === "warpweapon" || pk === "warp-weapon") return "warp";
+    if (pk === "flame" || pk === "melta" || pk === "inferno") return "fire";
+    if (pk === "acid" || pk === "corrosive") return "acid";
+  }
+  return null;
+}
+
+/** Получить рейтинг Регенерации: Math.max(черта Regeneration (X), haemActive.regen). */
+export function getRegenerationRating(actor) {
+  if (!actor) return 0;
+  const traitItems = findItemsBySlugOrPattern(actor, {
+    slug: "regeneration",
+    pattern: /^(?:Regeneration|Регенерация)\b/i,
+    types: ["trait", "ability", "mutation"]
+  });
+  let traitRating = 0;
+  for (const it of traitItems) {
+    if (/Wraithbone/i.test(String(it.name || ""))) continue;
+    const r = Math.max(1, extractTraitRating(it, 1));
+    traitRating = Math.max(traitRating, r);
+  }
+  const haemRegen = Math.max(0, Number(actor.system?.haemActive?.regen) || 0);
+  return Math.max(traitRating, haemRegen);
+}
+
+/** Выставить флаг подавления Регенерации (после урона огнём/кислотой/варпом). */
+export async function suppressRegeneration(actor, reason = "fire", round = null) {
+  if (!actor) return null;
+  const payload = { active: true, reason: String(reason || "fire"), round, ts: Date.now() };
+  await setFlag(actor, MODULE_ID, FLAG_REGEN_SUPPRESSED, payload);
+  return payload;
+}
+
+/** Снять флаг подавления Регенерации. */
+export async function clearRegenerationSuppression(actor) {
+  if (!actor) return;
+  await unsetFlag(actor, MODULE_ID, FLAG_REGEN_SUPPRESSED);
+}
+
+const EXPLICIT_PHYSICAL_TYPE_RE = /Тип\s*:\s*(?:<[^>]+>)*\s*(?:Ударн|Разрывн|Взрывн|Impact|Rending|Explosive)/i;
+const DEDICATED_ELEMENTAL_WEAPON_RE = /Огнем[ёе]т|Мельта|Инферно|Кислот|Коррози|\bFlamer\b|\bMelta\b|\bInferno\b|\bAcid\b|\bCorros/i;
+
+/**
+ * Определить по структурированному объекту `{ damageType, subtype, weaponProps, netDamage }`
+ * либо по HTML карточки урона (+ опциональному ChatMessage), подавляет ли этот урон Регенерацию (огонь/кислота/варп).
+ * Игнорирует 0 непоглощённого урона / 0 урона в раны, вырезает заголовок (`roll-header`),
+ * блок поглощения/брони, имя атакующего и имена обычного оружия, чтобы слова «Огонь»/«Fire»
+ * в имени цели/атакующего/меча не вызывали ложного подавления.
+ * @returns {"fire"|"acid"|"warp"|null}
+ */
+export function detectRegenSuppressingDamage(htmlText, message = null) {
+  // 1. Структурированный вызов напрямую: detectRegenSuppressingDamage({ damageType, subtype, weaponProps, netDamage })
+  if (htmlText && typeof htmlText === "object") {
+    return detectFromStructuredDamage(htmlText);
+  }
+
+  const txt = String(htmlText || message?.content || "");
+  if (!txt) return null;
+  if (!/Непоглощённый урон/i.test(txt)) return null;
+
+  // Проверяем, что непоглощённый урон / урон в раны строго > 0
+  const netMatch = txt.match(/Непоглощённый\s+урон(?:<\/[^>]+>|<[^>]+>|\s|:)*(-?\d+)/i);
+  if (netMatch && !(Number(netMatch[1]) > 0)) return null;
+  const woundsMatch = txt.match(/Урон\s+в\s+раны(?:<\/[^>]+>|<[^>]+>|\s|:)*(-?\d+)/i);
+  if (woundsMatch && !(Number(woundsMatch[1]) > 0)) return null;
+
+  if (message) {
+    const dmgFlag = getFlag(message, NS, "damage");
+    if (dmgFlag && typeof dmgFlag === "object") {
+      const structured = detectFromStructuredDamage(dmgFlag);
+      if (structured) return structured;
+    }
+    const atkFlag = getFlag(message, NS, "attack");
+    const sub = String(atkFlag?.opts?.subtype || atkFlag?.subtype || "").trim().toLowerCase();
+    if (sub === "fl") return "fire";
+    if (sub === "ac") return "acid";
+    if (atkFlag?.opts?.warpSoak || atkFlag?.warpSoak) return "warp";
+  }
+
+  if (/Варп-Оружие|\bWarp\s*Weapon\b/i.test(txt)) return "warp";
+
+  const hasExplicitPhysicalType = EXPLICIT_PHYSICAL_TYPE_RE.test(txt);
+
+  let sanitized = stripDivBlocksByClass(txt, ["roll-header", "dmg-absorption-detail", "dmg-critical-block"])
+    .replace(/Источник\s*:\s*<b>[\s\S]*?<\/b>(\s*\(([^)]*)\))?/gi, (_m, parenPart, weaponName) => {
+      // Если в карточке явно указан физический Тип урона — имя оружия всегда вырезаем.
+      if (hasExplicitPhysicalType || !weaponName) return "Источник:";
+      // Без явного Типа сохраняем в скобках только профильные огнемёт/мельта/инферно/кислотные виды оружия,
+      // но вырезаем кастомные мечи/болтеры со словами «Огонь» / «Fire» в названии.
+      return DEDICATED_ELEMENTAL_WEAPON_RE.test(weaponName) ? `Источник:${parenPart}` : "Источник:";
+    })
+    .replace(/Мукраноид[^\n<·]*/gi, " ")
+    .replace(/AP\s*брони[^\n<]*/gi, " ")
+    .replace(/Поглощение\s*:[^\n<]*/gi, " ");
+
+  if (/Кислот|Коррози|\bAcid\b|\bCorros|\(Ac\)/i.test(sanitized)) return "acid";
+  if (/Горение|Огнем[ёе]т|Мельта|Инферно|Пиромант|Плазм[^\n<]*огн|Огонь|Пламя|\bFlame\b|\bFlamer\b|\bMelta\b|\bInferno\b|\bFire\b|E\(Fl\)/i.test(sanitized)) {
+    return "fire";
+  }
+  return null;
+}
+
+/**
+ * Обработать тик Регенерации в начале хода актора.
+ * Очищает устаревший флаг `regenSuppressed` даже если Раны уже на максимуме.
+ */
+export async function resolveRegenerationTick(actor, opts = {}) {
+  const prevWounds = Number(actor?.system?.wounds?.value) || 0;
+  const maxWounds = Number(actor?.system?.wounds?.max) || 0;
+  const prevCritical = Number(actor?.system?.wounds?.critical) || 0;
+  const rating = getRegenerationRating(actor);
+
+  if (rating <= 0) {
+    return {
+      triggered: false,
+      suppressed: false,
+      success: false,
+      healed: 0,
+      critHealed: 0,
+      prevWounds,
+      nextWounds: prevWounds,
+      prevCritical,
+      nextCritical: prevCritical,
+      roll: null,
+      threshold: 0,
+      updates: {},
+      note: ""
+    };
+  }
+
+  const suppFlag = getAutoFlag(actor, FLAG_REGEN_SUPPRESSED);
+  const suppressed = Boolean(opts.suppressed)
+    || Boolean(suppFlag && (suppFlag === true || typeof suppFlag === "string" || suppFlag.active !== false));
+
+  const allowCritHeal = opts.allowCriticalHeal !== undefined
+    ? Boolean(opts.allowCriticalHeal)
+    : (actorHasUndying(actor) && !isUndyingExpired(actor));
+  const canHealCrit = allowCritHeal && prevWounds === 0 && prevCritical > 0;
+  const missing = Math.max(0, maxWounds - prevWounds);
+
+  // Окончательно погибший Undying (отсчёт достиг 0) больше не регенерирует
+  if (isUndyingExpired(actor) && prevWounds <= 0 && prevCritical > 0) {
+    return {
+      triggered: false,
+      suppressed: false,
+      success: false,
+      healed: 0,
+      critHealed: 0,
+      prevWounds,
+      nextWounds: prevWounds,
+      prevCritical,
+      nextCritical: prevCritical,
+      roll: null,
+      threshold: 0,
+      updates: {},
+      note: ""
+    };
+  }
+
+  if (missing <= 0 && !canHealCrit) {
+    // Снимаем устаревший флаг подавления Регенерации, даже если актор уже на полных Ранах
+    if (suppressed && !opts.dryRun && opts.clearSuppression !== false && suppFlag) {
+      await clearRegenerationSuppression(actor);
+    }
+    return {
+      triggered: false,
+      suppressed: false,
+      success: false,
+      healed: 0,
+      critHealed: 0,
+      prevWounds,
+      nextWounds: prevWounds,
+      prevCritical,
+      nextCritical: prevCritical,
+      roll: null,
+      threshold: 0,
+      updates: {},
+      note: "Раны уже на максимуме — Регенерация не требуется."
+    };
+  }
+
+  if (suppressed) {
+    const reasonKey = typeof opts.suppressed === "string"
+      ? opts.suppressed
+      : (typeof suppFlag === "string" ? suppFlag : (suppFlag?.reason || "огонь/кислота/варп"));
+    const reasonRu = ({ fire: "огонь", acid: "кислота", warp: "варп" })[reasonKey] || reasonKey;
+    if (!opts.dryRun && opts.clearSuppression !== false && suppFlag) {
+      await clearRegenerationSuppression(actor);
+    }
+    return {
+      triggered: true,
+      suppressed: true,
+      success: false,
+      healed: 0,
+      critHealed: 0,
+      prevWounds,
+      nextWounds: prevWounds,
+      prevCritical,
+      nextCritical: prevCritical,
+      roll: null,
+      threshold: 0,
+      updates: {},
+      note: `Регенерация (${rating}) подавлена в этот Ход (источник: ${reasonRu}).`
+    };
+  }
+
+  const tChar = actor.system?.characteristics?.t || {};
+  const tTotal = Number(tChar.total ?? tChar.value ?? 0) || 0;
+  const haemPen = -5 * (Number(actor.system?.conditions?.haemorrhagingLevel) || 0);
+  const threshold = tTotal + haemPen + (Number(opts.mod) || 0);
+  const daemonicTb = Number(actor.system?.daemonicTb) || 0;
+  const legacyUnT = Math.max(
+    0,
+    (Number(actor.system?.traitCharBonus?.t) || 0)
+      - daemonicTb
+      + (Number(actor.system?.pathCharBonus?.t) || 0)
+      + (Number(tChar.supernatural) || 0)
+  );
+  const derivedUnT = (tChar.bonus !== undefined && tChar.bonus !== null && Number.isFinite(Number(tChar.bonus)))
+    ? Math.max(0, (Number(tChar.bonus) - Math.floor(tTotal / 10)) - daemonicTb)
+    : 0;
+  const unT = Math.max(legacyUnT, derivedUnT);
+
+  const dice = await evaluateDice("1d100", { rollFn: opts.rollFn });
+  const roll = dice.total;
+  const test = evalD100Test(roll, threshold, { unnatural: unT, critFailAt: 96 });
+
+  let nextWounds = prevWounds;
+  let nextCritical = prevCritical;
+  let healed = 0;
+  let critHealed = 0;
+  const updates = {};
+
+  if (test.success) {
+    if (canHealCrit) {
+      critHealed = Math.min(prevCritical, rating);
+      nextCritical = prevCritical - critHealed;
+      const leftover = rating - critHealed;
+      const woundPart = leftover > 0 ? Math.min(missing, leftover) : 0;
+      nextWounds = prevWounds + woundPart;
+      healed = critHealed + woundPart;
+      updates["system.wounds.critical"] = nextCritical;
+      if (nextWounds !== prevWounds) updates["system.wounds.value"] = nextWounds;
+    } else {
+      healed = Math.min(missing, rating);
+      nextWounds = prevWounds + healed;
+      updates["system.wounds.value"] = nextWounds;
+    }
+    await applyActorUpdates(actor, updates, { dryRun: opts.dryRun });
+  }
+
+  const note = test.success
+    ? (critHealed > 0
+      ? `Регенерация (${rating}): тест T (${threshold}), бросок ${roll} — успех! Крит ${prevCritical} → ${nextCritical}${nextWounds !== prevWounds ? `, Раны ${prevWounds} → ${nextWounds}` : ""}.`
+      : `Регенерация (${rating}): тест T (${threshold}), бросок ${roll} — успех! Восстановлено +${healed} Ран (${prevWounds} → ${nextWounds}).`)
+    : `Регенерация (${rating}): тест T (${threshold}), бросок ${roll} — провал.`;
+
+  return {
+    triggered: true,
+    suppressed: false,
+    success: test.success,
+    healed,
+    critHealed,
+    prevWounds,
+    nextWounds,
+    prevCritical,
+    nextCritical,
+    roll,
+    rollObj: dice.roll,
+    threshold,
+    test,
+    updates,
+    note
+  };
+}

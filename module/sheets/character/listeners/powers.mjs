@@ -4,7 +4,7 @@ import { imperialFaithByKey } from "../../../constants/imperial-faith.mjs";
 import { beginTargeting } from "../../../combat/aim.mjs";
 import { SKILL_RANKS } from "../../../constants/characteristics.mjs";
 import { SKILLS_DEF } from "../../../constants/skills.mjs";
-import { _resolveSoulBurn } from "../../../hooks.mjs";
+import { _resolveSoulBurn } from "../../../hooks/soul-burn.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES } from "../../../constants/disciplines.mjs";
 import { openLibraryBrowser } from "../../../apps/library-browser.mjs";
 import { esc } from "../../../helpers/html.mjs";
@@ -28,6 +28,7 @@ export function bindPowers(html) {
     if (item) this._activateNavigatorPower(item);
   });
   html.find(".nav-sustain-cb").change(async ev => {
+    ev.stopPropagation();
     const id = ev.currentTarget.dataset.itemId;
     const on = ev.currentTarget.checked;
     // Можно поддерживать только одну Силу навигатора одновременно
@@ -62,9 +63,11 @@ export function bindPowers(html) {
     if (item) this._activateFaithPrayer(item);
   });
   html.find(".faith-null-cb").change(ev => {
+    ev.stopPropagation();
     this.actor.update({ "system.conditions.nullField": ev.currentTarget.checked });
   });
   html.find(".fb-trad-select").change(ev => {
+    ev.stopPropagation();
     const t = imperialFaithByKey(ev.currentTarget.value);
     this.actor.update({
       "system.imperialFaith.traditionKey": t?.key || "",
@@ -73,6 +76,7 @@ export function bindPowers(html) {
     });
   });
   html.find(".fb-saint-input").change(ev => {
+    ev.stopPropagation();
     this.actor.update({ "system.imperialFaith.patronSaint": ev.currentTarget.value.trim() });
   });
   html.find(".fb-active-tick").click(async ev => {
@@ -85,11 +89,6 @@ export function bindPowers(html) {
   html.find(".fb-active-stop").click(ev => {
     ev.preventDefault();
     this.actor.unsetFlag("warhammer-dbc", "activePrayer");
-  });
-  html.find(".fb-tool.abx-open").click(ev => {
-    ev.preventDefault();
-    const id = ev.currentTarget.dataset.itemId || ev.currentTarget.closest(".item-row")?.dataset.itemId;
-    if (id) this.actor.items.get(id)?.sheet?.render(true);
   });
   html.find(".fb-remove").click(async ev => {
     ev.preventDefault();
@@ -108,9 +107,11 @@ export function bindPowers(html) {
   // Базовый PR и Природа Дара редактируются и в ПСИ, и в Развитии — через
   // class-обработчики (без name=), чтобы не было конфликта дублей в форме.
   html.find(".psy-rating-input").change(ev => {
+    ev.stopPropagation();
     this.actor.update({ "system.psyker.rating": parseInt(ev.currentTarget.value) || 0 });
   });
   html.find(".psy-class-select").change(ev => {
+    ev.stopPropagation();
     this.actor.update({ "system.psyker.class": ev.currentTarget.value });
   });
 
@@ -125,6 +126,7 @@ export function bindPowers(html) {
     });
   });
   html.find(".psy-sustain-cb").change(async ev => {
+    ev.stopPropagation();
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
     // Ручное включение — обычное (платное) поддержание с фиксацией manifestedEPR/bPR/DoS; бесплатный Цикл ставит манифестация.
     if (item) await item.update(buildPsySustainUpdate(this.actor, item, ev.currentTarget.checked));
@@ -137,7 +139,7 @@ export function bindPowers(html) {
   html.find(".psy-hood-btn").click(() => this._rollPsyWpTest(
     "🛡️ Пси-капюшон",
     "Реакция: встречный тест W+PR×5 — уменьшает Успехи вражеской манифестации на ваши (при равенстве/больше — гасит силу)."));
-  html.find(".psy-soulburn-btn").click(() => _resolveSoulBurn(this.actor.id));
+  html.find(".psy-soulburn-btn").click(() => _resolveSoulBurn(this.actor.id, this.actor.uuid));
 
   // ── Техночудеса ─────────────────────────────────────────────────────────
   html.find(".tech-add-btn").click(async ev => {
@@ -151,6 +153,7 @@ export function bindPowers(html) {
     });
   });
   html.find(".tech-sustain-cb").change(async ev => {
+    ev.stopPropagation();
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
     if (!item) return;
     const on = ev.currentTarget.checked;
@@ -180,12 +183,15 @@ export function bindPowers(html) {
     if (item) this._activateTechMiracle(item);
   });
   html.find(".cognition-input").change(ev => {
+    ev.stopPropagation();
     this.actor.update({ "system.cognition.value": parseInt(ev.currentTarget.value) || 0 });
   });
   html.find(".energy-input").change(ev => {
+    ev.stopPropagation();
     this.actor.update({ "system.energy.value": parseInt(ev.currentTarget.value) || 0 });
   });
   html.find(".energy-max-input").change(ev => {
+    ev.stopPropagation();
     this.actor.update({ "system.energy.max": parseInt(ev.currentTarget.value) || 0 });
   });
   html.find(".cognition-rest-btn").click(async ev => {
@@ -213,11 +219,13 @@ export function bindPowers(html) {
   });
   // Тумблеры энергосистем (Печь Плоти / Солнечный Конвертер)
   html.find(".tech-toggle-cb").change(async ev => {
+    ev.stopPropagation();
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
     if (item) await item.setFlag("warhammer-dbc", "techActive", ev.currentTarget.checked);
   });
 
   html.find(".weapon-equip-cb").change(async ev => {
+    ev.stopPropagation();
     const itemId   = ev.currentTarget.dataset.itemId;
     const equipped = ev.currentTarget.checked;
     const item     = this.actor.items.get(itemId);
@@ -225,6 +233,7 @@ export function bindPowers(html) {
   });
 
   html.find(".armor-equip-cb").change(async ev => {
+    ev.stopPropagation();
     const itemId   = ev.currentTarget.dataset.itemId;
     const equipped = ev.currentTarget.checked;
     const item     = this.actor.items.get(itemId);

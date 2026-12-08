@@ -16,10 +16,12 @@ const FLAG   = "tokenVariants";
 // В v13 FilePicker переехал в namespace, в v12 он глобальный — берём что есть.
 const FP = () => foundry.applications?.apps?.FilePicker?.implementation || globalThis.FilePicker;
 
-/** Набор вариантов актора (всегда массив). */
+/** Набор вариантов актора (всегда массив клонированных записей, безопасных для правок). */
 export function tokenVariants(actor) {
   const list = actor?.getFlag(SYSTEM, FLAG);
-  return Array.isArray(list) ? list.filter(v => v && v.img) : [];
+  return Array.isArray(list)
+    ? list.filter(v => v && v.img).map(v => ({ ...v }))
+    : [];
 }
 
 /** Текущая картинка токена — чтобы подсветить выбранный вариант. */
@@ -71,13 +73,15 @@ export function showVariantPalette(tokenDoc) {
     buttons: { close: { label: "Закрыть" } },
     default: "close",
     render: html => {
-      html.find(".tv-card").click(async ev => {
+      const root = html instanceof HTMLElement ? html : html?.[0];
+      if (!root) return;
+      root.querySelectorAll(".tv-card").forEach(btn => btn.addEventListener("click", async ev => {
         const img = ev.currentTarget.dataset.img;
-        const proto = html.find("#tv-proto")[0]?.checked;
+        const proto = root.querySelector("#tv-proto")?.checked;
         await applyVariant(tokenDoc, img, proto);
         dlg.close();
-      });
-      html.find(".tv-manage").click(() => { dlg.close(); showVariantManager(actor); });
+      }));
+      root.querySelector(".tv-manage")?.addEventListener("click", () => { dlg.close(); showVariantManager(actor); });
     }
   }, { classes: ["dialog", "warhammer-dbc", "wh-holo"], width: 460 });
   dlg.render(true);
@@ -123,7 +127,9 @@ export function showVariantManager(actor) {
 }
 
 function wireManager(html, actor, dlg, draw) {
-  const list  = () => tokenVariants(actor);
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  if (!root) return;
+  const list  = () => tokenVariants(actor).map(v => ({ ...v }));
   const save  = async (arr) => {
     await actor.setFlag(SYSTEM, FLAG, arr);
     const nextHtml = draw();
@@ -140,21 +146,27 @@ function wireManager(html, actor, dlg, draw) {
     return decoded.replace(/\.[^.]+$/, "");
   };
 
-  html.find(".tvm-del").click(async ev => {
-    const i = Number(ev.currentTarget.closest(".tvm-row").dataset.idx);
-    const arr = list(); arr.splice(i, 1);
+  root.querySelectorAll(".tvm-del").forEach(btn => btn.addEventListener("click", async ev => {
+    const i = Number(ev.currentTarget.closest(".tvm-row")?.dataset.idx);
+    if (!Number.isInteger(i) || i < 0) return;
+    const arr = list();
+    arr.splice(i, 1);
     await save(arr);
-  });
+  }));
 
   // Подписи сохраняем на уходе фокуса, чтобы не дёргать флаг на каждой букве.
-  html.find(".tvm-label").change(async ev => {
-    const i = Number(ev.currentTarget.closest(".tvm-row").dataset.idx);
+  root.querySelectorAll(".tvm-label").forEach(inp => inp.addEventListener("change", async ev => {
+    const i = Number(ev.currentTarget.closest(".tvm-row")?.dataset.idx);
+    if (!Number.isInteger(i) || i < 0) return;
     const arr = list();
-    if (arr[i]) { arr[i].label = ev.currentTarget.value; await actor.setFlag(SYSTEM, FLAG, arr); }
-  });
+    if (arr[i]) {
+      arr[i] = { ...arr[i], label: ev.currentTarget.value };
+      await actor.setFlag(SYSTEM, FLAG, arr);
+    }
+  }));
 
-  html.find(".tvm-add").click(() => {
-    new (FP())({
+  root.querySelector(".tvm-add")?.addEventListener("click", () => {
+    const picker = new (FP())({
       type: "image",
       current: actor.prototypeToken?.texture?.src || "",
       callback: async (path) => {
@@ -163,10 +175,11 @@ function wireManager(html, actor, dlg, draw) {
         arr.push({ id: newId(), label: labelFromPath(path), img: path });
         await save(arr);
       }
-    }).browse();
+    });
+    picker.browse();
   });
 
-  html.find(".tvm-add-folder").click(() => {
+  root.querySelector(".tvm-add-folder")?.addEventListener("click", () => {
     const picker = new (FP())({
       type: "folder",
       callback: async (path, fp) => {
@@ -186,11 +199,17 @@ function wireManager(html, actor, dlg, draw) {
         await save(arr);
         ui.notifications.info(`Добавлено обликов: ${added}.`);
       }
-    }).browse();
+    });
+    picker.browse();
   });
 
-  html.find(".tvm-add-current").click(async () => {
-    const img = canvas?.tokens?.controlled?.[0]?.document?.texture?.src
+  root.querySelector(".tvm-add-current")?.addEventListener("click", async () => {
+    const controlled = canvas?.tokens?.controlled || [];
+    const matched = controlled.find(t =>
+      (actor.uuid && t.actor?.uuid === actor.uuid)
+      || (actor.id && t.actor?.id === actor.id)
+    );
+    const img = matched?.document?.texture?.src
              || actor.prototypeToken?.texture?.src;
     if (!img) return ui.notifications.warn("Не удалось определить текущий токен.");
     const arr = list();
@@ -200,11 +219,15 @@ function wireManager(html, actor, dlg, draw) {
   });
 }
 
+let _installed = false;
+
 /**
  * Кнопка в меню токена. Игроку показываем, только если облики заданы и токен
  * его — чужие переодевать нельзя. ГМу — всегда, чтобы собирать набор.
  */
 export function initTokenVariants() {
+  if (_installed) return;
+  _installed = true;
   Hooks.on("renderTokenHUD", (hud, html, data) => {
     const tokenDoc = hud.object?.document;
     const actor    = tokenDoc?.actor;

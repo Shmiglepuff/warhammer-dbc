@@ -45,14 +45,26 @@ export function prepareShipData(actor, system = actor.system) {
     }
   };
 
+  const hullItems = comps.filter(i => i.system?.kind === "hull");
+  hullItem = hullItems.find(i => !i.system?.damaged && (!i.system?.status || i.system?.status === "intact"))
+    || hullItems[0]
+    || null;
+
   for (const it of comps) {
     const s = it.system;
     const qm = shipQualityMods(s);
     s.qualityMods = qm;
+    if (s.kind === "hull") {
+      if (it !== hullItem) continue;
+      spSpent += (Number(s.sp) || 0) + qm.sp;
+      lcBonus += Number(s.lcBonus) || 0;
+      pcBonus += Number(s.pcBonus) || 0;
+      applyAuto(s.shipProps, false);
+      continue;
+    }
     spSpent += (Number(s.sp) || 0) + qm.sp;
     lcBonus += Number(s.lcBonus) || 0;
     pcBonus += Number(s.pcBonus) || 0;
-    if (s.kind === "hull") { hullItem = it; applyAuto(s.shipProps, false); continue; }
     const dmg = !!s.damaged || (s.status && s.status !== "intact");
     const p   = clampQuality(s.power, qm.power);
     if (!dmg) { if (p > 0) powerUsed += p; else powerExtra += -p; }
@@ -85,8 +97,11 @@ export function prepareShipData(actor, system = actor.system) {
   const pcAboard = Number(system.passengersAboard) || 0;
   const pcWeakSpirit = Math.min(pcAboard, pcBase);
 
-  const supMax  = suppliesMax || 6;
-  const supNow  = Math.min(Number(system.supplies?.value ?? supMax) || 0, supMax);
+  const supMax    = suppliesMax || 6;
+  const rawSup    = system.supplies?.value;
+  const blankSup  = rawSup === undefined || rawSup === null || (typeof rawSup === "string" && !rawSup.trim());
+  const parsedSup = blankSup ? supMax : Number(rawSup);
+  const supNow    = Math.max(0, Math.min(Number.isFinite(parsedSup) ? parsedSup : supMax, supMax));
 
   const wcMax  = parseWeaponCapacity(hb.weaponCapacity || "");
   const wcUsed = { prow: 0, dorsal: 0, port: 0, star: 0, keel: 0 };

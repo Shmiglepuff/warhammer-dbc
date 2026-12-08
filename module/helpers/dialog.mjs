@@ -27,6 +27,15 @@ function normalizeClasses(cls) {
   return [...new Set(["warhammer-dbc", ...extra].filter(Boolean))];
 }
 
+function buildDialogPosition(o = {}) {
+  const pos = {};
+  if (o?.width !== undefined) pos.width = o.width;
+  if (o?.height !== undefined) pos.height = o.height;
+  if (o?.top !== undefined) pos.top = o.top;
+  if (o?.left !== undefined) pos.left = o.left;
+  return pos;
+}
+
 /**
  * Полноценный переходник Dialog V1 → DialogV2:
  * поддерживает `new WhDialog(data, options).render(true)`, `dlg.close()`,
@@ -136,11 +145,7 @@ export class WhDialog {
       }
     }
 
-    const pos = {};
-    if (o.width !== undefined) pos.width = o.width;
-    if (o.height !== undefined) pos.height = o.height;
-    if (o.top !== undefined) pos.top = o.top;
-    if (o.left !== undefined) pos.left = o.left;
+    const pos = buildDialogPosition(o);
 
     const rawBtns = Array.isArray(d.buttons) ? d.buttons : Object.values(d.buttons || {});
     const hasCallerButtons = rawBtns.some(b => b && b.condition !== false);
@@ -151,6 +156,7 @@ export class WhDialog {
     const buttons = this._buildButtons();
 
     this._v2 = new LegacyBridgeDialogV2({
+      ...(o.id ? { id: o.id } : {}),
       window: {
         title: d.title || "",
         resizable: o.resizable ?? false
@@ -171,13 +177,22 @@ export class WhDialog {
       throw new Error("DialogV2.confirm is unavailable");
     }
     const res = await DialogV2.confirm({
-      window: { title },
+      ...(options?.id ? { id: options.id } : {}),
+      window: {
+        title,
+        ...(options?.resizable !== undefined ? { resizable: Boolean(options.resizable) } : {})
+      },
       classes: normalizeClasses(options?.classes),
-      position: options?.width ? { width: options.width } : {},
+      position: buildDialogPosition(options),
       content,
       defaultYes,
       rejectClose,
-      yes: yes ? { callback: (_ev, _btn, dlg) => yes(wrapHtml(dlg?.element)) } : undefined,
+      yes: yes ? {
+        callback: async (_ev, _btn, dlg) => {
+          const r = await yes(wrapHtml(dlg?.element));
+          return r === undefined ? true : r;
+        }
+      } : undefined,
       no: no ? { callback: (_ev, _btn, dlg) => no(wrapHtml(dlg?.element)) } : undefined
     });
     return res;
@@ -189,9 +204,13 @@ export class WhDialog {
       throw new Error("DialogV2.prompt is unavailable");
     }
     return DialogV2.prompt({
-      window: { title },
+      ...(options?.id ? { id: options.id } : {}),
+      window: {
+        title,
+        ...(options?.resizable !== undefined ? { resizable: Boolean(options.resizable) } : {})
+      },
       classes: normalizeClasses(options?.classes),
-      position: options?.width ? { width: options.width } : {},
+      position: buildDialogPosition(options),
       content,
       ok: {
         label,

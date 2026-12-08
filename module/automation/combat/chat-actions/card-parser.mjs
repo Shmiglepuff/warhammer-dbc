@@ -2,44 +2,17 @@
 // Разбор чат-карточек warhammer-dbc (пороги, провалы, тип карточки, корреляция урона)
 // и общие хелперы оценки бросков d100 для модулей чат-действий.
 
-import { NS, getFlag, pluralRu, unescapeHtmlEntities } from "../../core/utils.mjs";
+import { NS, getFlag, unescapeHtmlEntities } from "../../core/utils.mjs";
+import {
+  degWord,
+  failWord,
+  unnaturalForChar,
+  critFailThreshold
+} from "../../core/rules-math.mjs";
 
-// ── Общие внутренние хелперы оценки бросков (используются соседними модулями) ──
+// ── Общие внутренние хелперы оценки бросков (реэкспорт из core/rules-math.mjs) ──
 
-export function degWord(n) {
-  return pluralRu(n, "Успех", "Успеха", "Успехов");
-}
-
-export function failWord(n) {
-  return pluralRu(n, "Провал", "Провала", "Провалов");
-}
-
-export function unnaturalForChar(actor, charKey) {
-  const s = actor?.system;
-  if (!s || !charKey) return 0;
-  const k = String(charKey).toLowerCase();
-  const daemonicTb = k === "t" ? (Number(s.daemonicTb) || 0) : 0;
-  const legacy = Math.max(
-    0,
-    (Number(s.traitCharBonus?.[k]) || 0)
-      - daemonicTb
-      + (Number(s.pathCharBonus?.[k]) || 0)
-      + (Number(s.characteristics?.[k]?.supernatural) || 0)
-  );
-  const ch = s.characteristics?.[k];
-  const chTotal = Number(ch?.total ?? ch?.value);
-  const chBonus = Number(ch?.bonus);
-  const derived = (ch && ch.bonus !== undefined && ch.bonus !== null && Number.isFinite(chTotal) && Number.isFinite(chBonus))
-    ? Math.max(0, (chBonus - Math.floor(chTotal / 10)) - daemonicTb)
-    : 0;
-  return Math.max(legacy, derived);
-}
-
-export function critFailThreshold(actor, charKey) {
-  const k = String(charKey || "").toLowerCase();
-  const poisoned = Boolean(actor?.system?.conditions?.poisoned) && !["t", "inf", "cor"].includes(k);
-  return poisoned ? 86 : 96;
-}
+export { degWord, failWord, unnaturalForChar, critFailThreshold };
 
 // ── Разбор текста и DOM чат-карточек ─────────────────────────────────────────
 

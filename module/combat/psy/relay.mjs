@@ -1,0 +1,142 @@
+// module/combat/psy/relay.mjs
+// Диспетчер и GM-ретрансляция применения пси-эффектов ("whPsyApply").
+
+import { CONDITIONS_DEF } from "../../constants/conditions.mjs";
+import { validatePsyApply, sendGmRequest, registerGmRequestHandler, installGmRelay } from "../../helpers/socket-auth.mjs";
+import { ALLOWED_PSY_KINDS } from "./evaluate.mjs";
+import { applyPsyEffectToActor } from "./apply.mjs";
+
+/**
+ * Диспетчер применения пси-эффекта: если текущий клиент — ГМ или владеет целью,
+ * применяет сразу; иначе отправляет запрос `"whPsyApply"` активному ГМу через аутентифицированный GM-релей.
+ * Сохраняет исходный TokenDocument UUID для корректной валидации на стороне ГМа.
+ */
+export async function dispatchPsyApply({ targetActorUuids = [], payload = {}, messageId = "" } = {}) {
+  const kind = String(payload?.kind || "");
+  if (!ALLOWED_PSY_KINDS.has(kind)) return { ok: false, reason: "Invalid psy apply kind" };
+  const isGM = Boolean(globalThis.game?.user?.isGM);
+  const localScene = globalThis.canvas?.scene ?? globalThis.game?.scenes?.current ?? null;
+
+  if (kind === "veil") {
+    if (isGM) return applyPsyEffectToActor(null, payload, { scene: localScene, messageId });
+    if (!globalThis.game?.users?.activeGM) {
+      globalThis.ui?.notifications?.warn?.("Нужен активный ГМ для изменения Завесы сцены.");
+      return { ok: false, reason: "No active GM" };
+    }
+    const sent = await sendGmRequest("whPsyApply", {
+      targetActorUuids: [],
+      payload,
+      ...(messageId ? { messageId } : {})
+    });
+    if (!sent) return { ok: false, reason: "No active GM" };
+    globalThis.ui?.notifications?.info?.("Запрос на изменение Завесы отправлен ГМу.");
+    return { ok: true, relayed: true };
+  }
+
+  const uuids = [...new Set((Array.isArray(targetActorUuids) ? targetActorUuids : []).filter(Boolean))];
+  if (!uuids.length) {
+    if (kind === "fear") return applyPsyEffectToActor(null, payload, { scene: localScene, messageId });
+    return { ok: false, reason: "Нет целей для применения эффекта." };
+  }
+
+  const localActors = [];
+  const remoteUuids = [];
+  for (const uuid of uuids) {
+    const doc = typeof globalThis.fromUuid === "function" ? await fromUuid(uuid).catch(() => null) : null;
+    const actor = doc?.actor ?? (doc?.system ? doc : null);
+    if (!actor) continue;
+    if (isGM || actor.isOwner) localActors.push(actor);
+    // Сохраняем TokenDocument UUID (uuid), не подменяя его на actor.uuid!
+    else remoteUuids.push(uuid);
+  }
+
+  const results = [];
+  for (const actor of localActors) {
+    results.push(await applyPsyEffectToActor(actor, payload, { scene: localScene, messageId }));
+  }
+
+  if (remoteUuids.length) {
+    if (!globalThis.game?.users?.activeGM) {
+      globalThis.ui?.notifications?.warn?.("Нужен активный ГМ, чтобы применить психосилу к чужому персонажу.");
+    } else {
+      const sent = await sendGmRequest("whPsyApply", {
+        targetActorUuids: remoteUuids,
+        payload,
+        ...(messageId ? { messageId } : {})
+      });
+      if (sent) {
+        globalThis.ui?.notifications?.info?.(`Эффект психосилы отправлен ГМу (${remoteUuids.length}).`);
+      }
+    }
+  }
+
+  return { ok: true, localCount: localActors.length, relayedCount: remoteUuids.length, results };
+}
+
+let _psySocketRegistered = false;
+
+/** Идемпотентная регистрация на активном ГМе обработчика `"whPsyApply"` с полной валидацией (`validatePsyApply`). */
+export function registerPsySocketHandler() {
+  if (_psySocketRegistered) return;
+  _psySocketRegistered = true;
+  installGmRelay();
+
+  registerGmRequestHandler("whPsyApply", async (msg, requester) => {
+    if (!requester) {
+      console.warn("Warhammer DBC | whPsyApply отклонён: неизвестный отправитель");
+      return;
+    }
+
+    const rawUuids = Array.isArray(msg?.targetActorUuids) ? msg.targetActorUuids : [];
+    const resolvedTargets = [];
+    for (const uuid of rawUuids.slice(0, 31)) {
+      if (typeof uuid !== "string" || !uuid) continue;
+      const doc = typeof globalThis.fromUuid === "function"
+        ? await fromUuid(uuid).catch(() => null)
+        : null;
+      const actor = doc?.actor ?? (doc?.system ? doc : null);
+      const token = doc?.actor ? doc : null;
+      if (actor) resolvedTargets.push({ uuid, actor, token });
+    }
+
+    const messageId = typeof msg?.messageId === "string" ? msg.messageId : "";
+    const message = messageId ? globalThis.game?.messages?.get?.(messageId) : null;
+    const viewed = requester.viewedScene ? globalThis.game?.scenes?.get?.(requester.viewedScene) : null;
+    const viewedAllowed = Boolean(viewed && (viewed.active || viewed.testUserPermission?.(requester, "OBSERVER")));
+    const tokenScene = resolvedTargets.find(t => t.token?.parent?.tokens)?.token?.parent ?? null;
+    const scene = tokenScene
+      ?? (viewedAllowed ? viewed : null)
+      ?? globalThis.canvas?.scene
+      ?? globalThis.game?.scenes?.active
+      ?? null;
+
+    const check = validatePsyApply({ ...msg, userId: requester.id }, {
+      users: globalThis.game?.users,
+      targets: resolvedTargets,
+      message,
+      combat: globalThis.game?.combat ?? null,
+      scene,
+      validConditions: CONDITIONS_DEF,
+      resolveUuid: globalThis.fromUuidSync
+    });
+    if (!check.ok) {
+      console.warn(`Warhammer DBC | whPsyApply отклонён: ${check.reason}`, msg);
+      return;
+    }
+
+    const applyOpts = { scene, messageId };
+    if (check.kind === "veil") {
+      await applyPsyEffectToActor(null, check.payload, applyOpts);
+      return;
+    }
+
+    if (!resolvedTargets.length && check.kind === "fear") {
+      await applyPsyEffectToActor(null, check.payload, applyOpts);
+      return;
+    }
+
+    for (const t of resolvedTargets) {
+      await applyPsyEffectToActor(t.actor, check.payload, applyOpts);
+    }
+  });
+}

@@ -1,0 +1,51 @@
+    {{!-- ═════════════ АНГАР ═════════════ --}}
+    {{#if hasHangar}}
+    <div class="tab ship-tab" data-tab="hangar" data-group="primary">
+      <div class="shx-deck four">
+        <button type="button" class="ship-turret-roll shx-act"><i class="fa-solid fa-shield-halved"></i><b>Турели</b><small>BS + 5×TR</small></button>
+        <button type="button" class="ship-bomber-roll shx-act craft"><i class="fa-solid fa-bomb"></i><b>Бомбардировщики</b><small>Command + CR</small></button>
+        <button type="button" class="ship-assault-roll shx-act craft"><i class="fa-solid fa-anchor"></i><b>Штурм. лодки</b><small>Command + CR</small></button>
+        <button type="button" class="ship-fighter-roll shx-act craft"><i class="fa-solid fa-jet-fighter"></i><b>Истребители</b><small>встречный</small></button>
+      </div>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-warehouse"></i><span>Ангарные отсеки</span></header>
+        <div class="shx-hangar-sum">
+          <div class="{{#if hangar.prepOver}}over{{/if}}"><small>Подготовка за СХ</small><b>{{hangar.prepared}}<em>/{{hangar.capacity}}</em></b></div>
+          <div class="{{#if hangar.storageOver}}over{{/if}}"><small>Хранилище эскадрилий</small><b>{{hangar.stored}}<em>/{{hangar.storageMax}}</em></b></div>
+          <div class="shx-bays">{{#each hangar.bays as |b|}}<span class="shx-tag {{#if b.damaged}}bad{{/if}}">{{b.name}} · S {{b.s}}</span>{{/each}}</div>
+        </div>
+        <details class="shx-help"><summary>Ёмкость ангара</summary>Каждое очко S отсека: 1 подготовленная эскадрилья к запуску за СХ и хранение до 3 эскадрилий.</details>
+      </section>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-jet-fighter-up"></i><span>Эскадрильи</span>
+          <button type="button" class="ship-hangar-advance shx-hbtn" data-tooltip="Расход топлива вылетевших + возврат перевооружённых"><i class="fa-solid fa-forward-step"></i>Ход эскадрилий</button>
+          <button type="button" class="ship-craft-add shx-hbtn"><i class="fa-solid fa-plus"></i>эскадрилья</button>
+        </header>
+        <div class="ship-craft-list shx-crafts">
+          {{#each squadrons as |c|}}
+          <div class="ship-craft-row shx-craft ship-craft-{{c.state}}{{#if c.destroyed}} ship-craft-dead{{/if}}" data-item-id="{{c.id}}">
+            <img class="ship-craft-img ship-craft-open" src="{{c.img}}" alt=""/>
+            <div class="ship-craft-main">
+              <div class="ship-craft-title ship-craft-open">{{c.name}} <span class="shx-tag">{{c.kind}}</span></div>
+              <div class="ship-craft-stats">CR {{c.cr}}{{#if c.crAlt}}({{c.crAlt}}){{/if}} · SPD {{c.spd}} · Разм {{c.size}} · <span class="ship-craft-str ship-craft-str-{{c.strength}}">{{c.strengthLabel}}</span>
+                · <span class="ship-craft-state-lbl">{{c.stateLabel}}</span>{{#if c.isOut}} <span class="ship-craft-fuel{{#if c.fuelLow}} ship-craft-fuel-low{{/if}}" data-tooltip="Топливо/кислород (СХ)">⛽ {{c.turns}}/{{c.fuel}}</span>{{/if}}</div>
+            </div>
+            <label class="ship-craft-qty" data-tooltip="Число эскадрилий">×<input type="number" class="ship-craft-qty-inp" value="{{c.qty}}" min="1"/></label>
+            <div class="ship-craft-btns">
+              {{#if c.isStored}}<button type="button" class="ship-craft-prepare" data-tooltip="Подготовить к вылету"><i class="fas fa-plane-departure"></i></button>{{/if}}
+              {{#if c.isPrepared}}{{#if c.launchKind}}<button type="button" class="ship-craft-launch" data-kind="{{c.launchKind}}" data-tooltip="Запуск (бой)"><i class="fas fa-rocket"></i></button>{{/if}}{{/if}}
+              {{#if c.isOut}}<button type="button" class="ship-craft-return" data-tooltip="Вернуть на носитель (перевооружение)"><i class="fas fa-plane-arrival"></i></button>{{/if}}
+              <button type="button" class="ship-craft-loss" data-tooltip="Отметить потери (полная → полусильная → уничтожена)"><i class="fas fa-heart-crack"></i></button>
+              <a class="ship-craft-del" data-tooltip="Удалить"><i class="fas fa-times"></i></a>
+            </div>
+          </div>
+          {{else}}
+          <div class="shx-empty">Эскадрилий нет. Перетащите МЛА из компендиума или нажмите «+ эскадрилья».</div>
+          {{/each}}
+        </div>
+        <details class="shx-help"><summary>Цикл эскадрилий</summary><b>Подготовить</b> (лимит = S ангаров) → <b>Запуск</b> (бой, топливо СХ) → по исчерпании топлива обязательный <b>Возврат</b> → перевооружение (1 СХ) → снова на борту. «Ход эскадрилий» продвигает СХ носителя.</details>
+      </section>
+    </div>
+    {{/if}}

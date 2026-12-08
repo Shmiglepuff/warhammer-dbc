@@ -1,0 +1,420 @@
+// module/combat/damage/apply-character.mjs
+// Применение урона к персонажу / демону (или маршрутизация к технике / Орде).
+
+import { DAMAGE_TYPES } from "../../constants/items.mjs";
+import { getCriticalEffect } from "../../constants/critical-tables.mjs";
+import { applyCriticalEffects, isLethalCritEffect } from "../crit-fx.mjs";
+import { talentDamageIn } from "../../constants/talent-mechanics.mjs";
+import { applyDamageToVehicle } from "../vehicle.mjs";
+import { rollIcon } from "../../constants/roll-icons.mjs";
+import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
+import { esc } from "../../helpers/html.mjs";
+import { consumeAllAblativePools, captureActorDamageState, recordDamageSnapshot } from "../../automation/combat/ablative-undo.mjs";
+import { suppressRegeneration, getRegenerationRating } from "../../automation/combat/turn-automation.mjs";
+import { getSetting } from "../../automation/core/utils.mjs";
+import { isHelmetOffEffective, resolveActorPowerArmour } from "../../constants/power-armour-history.mjs";
+import { rollActiveShield } from "./shield-roll.mjs";
+import { LOCATION_TO_ARMOR, SIDE_RU, vehicleSideFrom, calculateDamageAbsorption } from "./absorption.mjs";
+import { applyDamageToHorde, resolveDamageAttacker } from "./apply-horde.mjs";
+
+const getDialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
+
+function _safeUuidSync(u) {
+  if (!u || typeof globalThis.fromUuidSync !== "function") return null;
+  try { return globalThis.fromUuidSync(u); } catch { return null; }
+}
+
+/**
+ * Структурированная проверка подавления Регенерации без парсинга HTML имён акторов/оружия.
+ * @returns {"fire"|"acid"|"warp"|null}
+ */
+export function resolveRegenSuppressionReason({
+  damageType = "",
+  subtype = "",
+  weaponProps = null,
+  netDamage = 0,
+  warpSoak = false,
+  melta = false
+} = {}) {
+  if (!(Number(netDamage) > 0)) return null;
+  const sub = String(subtype || "").trim().toLowerCase();
+  const dt  = String(damageType || "").trim().toLowerCase();
+  const propsHas = (key) => {
+    if (!weaponProps) return false;
+    if (Array.isArray(weaponProps)) return weaponProps.some(p => (typeof p === "string" ? p : p?.key) === key);
+    if (weaponProps instanceof Set) return weaponProps.has(key);
+    return Boolean(weaponProps[key]);
+  };
+  if (sub === "fl" || dt === "fire" || dt === "flame" || melta || propsHas("flame") || propsHas("melta")) {
+    return "fire";
+  }
+  if (sub === "ac" || dt === "acid" || dt === "corrosive" || propsHas("acid") || propsHas("corrosive")) {
+    return "acid";
+  }
+  if (warpSoak || dt === "warp" || sub === "warp" || propsHas("warpSoak") || propsHas("warpWeapon")) {
+    return "warp";
+  }
+  return null;
+}
+
+/** Применить урон к актору (маршрутизирует технику и Орду в профильные обработчики). */
+export async function applyDamageToActor(actor, damageData = {}) {
+  if (actor.type === "vehicle") {
+    const VEH_PARTS = ["Ходовая", "Корпус", "Орудие", "Башня"];
+    let side = damageData.side, autoSide = "";
+    if (!side && damageData.attackerTokenUuid) {
+      const vt = (damageData.targetTokenUuid && _safeUuidSync(damageData.targetTokenUuid))
+        || actor.token || actor.getActiveTokens?.()[0]?.document;
+      const at = _safeUuidSync(damageData.attackerTokenUuid);
+      side = vehicleSideFrom(vt, at);
+      if (side) autoSide = SIDE_RU[side];
+    }
+    return applyDamageToVehicle(actor, {
+      ...damageData,
+      autoSide,
+      side: side || "side",
+      vehicleLocation: VEH_PARTS.includes(damageData.hitLocation) ? damageData.hitLocation : "Корпус"
+    });
+  }
+
+  if (actor.type === "horde") return applyDamageToHorde(actor, damageData);
+
+  const {
+    penetration = 0,
+    damageType = "impact",
+    hitLocation = "Торс",
+    attackerName = "",
+    weaponName = "",
+    felling = 0,
+    primitive = false,
+    ignoreShield = false,
+    warpSoak = false,
+    melta = false,
+    sanctified = false,
+    ignoreDome = false,
+    critBonus = 0,
+    shieldRatingPenalty = 0,
+    baneRating = 0,
+    unsoakable = false
+  } = damageData;
+
+  const system     = actor.system || {};
+  const absorption = system.absorption || {};
+  const armorKeyPre = LOCATION_TO_ARMOR[hitLocation] || "body";
+  const isJointPre  = hitLocation === "Сочленение / Шея";
+  const isEyePre    = hitLocation === "Глаз (Голова)";
+
+  let rearAttack = damageData.rearAttack;
+  if (!unsoakable && !warpSoak && !damageData.ignoreArmor && absorption.rear && !isJointPre && !isEyePre && rearAttack === undefined) {
+    const DialogV2 = getDialogV2();
+    if (DialogV2?.confirm) {
+      rearAttack = await DialogV2.confirm({
+        window: { title: `Атака по ${actor.name}` },
+        classes: ["warhammer-dbc"],
+        content: `<p>На цели броня с ослабленным тылом. Атака пришла с <b>задней арки 180°</b>?</p>`,
+        rejectClose: false
+      });
+    } else {
+      rearAttack = false;
+    }
+  }
+
+  // ── Чистый расчёт поглощения (стр. 42, 240: Силовой щит катится ПОСЛЕ Поглощения) ──
+  const calc = calculateDamageAbsorption(actor, damageData, { rearAttack: Boolean(rearAttack) });
+  const {
+    armorKey, sub, phys, rawDamage,
+    tb, armorAP, effArmorAP, effectivePenetration, totalAbsorption,
+    armorNotes, distRating, hasDistortion, isRearAttack
+  } = calc;
+  let netDamage = calc.netDamage;
+
+  // ── Бросок силового щита ПОСЛЕ Поглощения (стр. 240: только если прошёл непоглощённый урон) ──
+  const skipAllShields = ignoreShield && !hasDistortion;
+  const shieldResult = (!skipAllShields && netDamage > 0)
+    ? await rollActiveShield(actor, {
+        skipWarp: sanctified,
+        warpWeapon: warpSoak,
+        ignoreDome,
+        distortionRating: distRating,
+        shieldRatingPenalty,
+        armorKey,
+        rearAttack: isRearAttack
+      })
+    : null;
+  if (shieldResult?.blocked) return { netDamage: 0, blocked: true };
+
+  if (baneRating > 0 && netDamage > 0) {
+    armorNotes.push(`Погибель (${baneRating}): тест T−${baneRating * 10} или Провалы непоглощаемого C-урона`);
+  }
+
+  // Приём «Оглушить» (стр. 38): непоглощённый урон игнорируется → Оглушение на 1 Ход за каждый нечётный урон.
+  if (damageData.stunOnly && netDamage > 0) {
+    const stunR = Math.ceil(netDamage / 2);
+    const curS = Number(system.conditions?.stunnedRounds) || 0;
+    await actor.update({ "system.conditions.stunned": true, "system.conditions.stunnedRounds": Math.max(curS, stunR) });
+    await ChatMessage.create(applyChatMode({
+      speaker: { alias: "Система" },
+      content: `<div class="wh-roll-result"><div class="roll-header">${rollIcon("bolt", "#ffbf52")}Оглушить → ${esc(actor.name)}</div>
+        <div class="roll-damage-meta">Урон ${rawDamage} − Поглощение ${totalAbsorption} = ${netDamage} (урон заменён на Оглушение)</div>
+        <div class="roll-outcome"><span class="roll-failure">Цель Оглушена на <b>${stunR}</b> Ход(ов)</span></div></div>`
+    }, chatMode()));
+    return { netDamage, stunned: true };
+  }
+
+  const currentWounds   = system.wounds?.value    ?? 0;
+  const currentCritical = system.wounds?.critical ?? 0;
+
+  let newWounds   = currentWounds;
+  let newCritical = currentCritical;
+  let critEffect  = null;
+  let gotCritical = false;
+
+  const enableUndo = Boolean(getSetting("enableUndoDamage", true));
+  const preDamageSnapshot = (netDamage > 0 && enableUndo) ? captureActorDamageState(actor) : null;
+  const actorUpdate = {};
+
+  // Аблативные Раны брони (сверхброня, стр. 235) тратятся РАНЬШЕ настоящих и проверки ухода в минус.
+  let ablativeLine = "";
+  let armorAblativeAbsorbed = 0;
+  if (netDamage > 0 && !damageData.ignoreArmor && !unsoakable && !warpSoak) {
+    const abl = actor.items?.find?.(i => i.type === "armor" && i.system.equipped
+      && !(armorKey === "head" && isHelmetOffEffective(i))
+      && (Number(i.system.ablative?.value) || 0) > 0 && (Number(i.system[armorKey]) || 0) > 0);
+    if (abl) {
+      const cur = Number(abl.system.ablative.value) || 0;
+      const used = Math.min(cur, netDamage);
+      armorAblativeAbsorbed = used;
+      if (preDamageSnapshot) {
+        const list = Array.isArray(preDamageSnapshot.armorAblative) ? preDamageSnapshot.armorAblative : [];
+        if (!list.some(e => e.id === abl.id)) list.push({ id: abl.id, value: cur });
+        preDamageSnapshot.armorAblative = list;
+      }
+      netDamage -= used;
+      await abl.update({ "system.ablative.value": cur - used });
+      ablativeLine = `Аблативные Раны (${esc(abl.name)}): <b>${cur}</b> → <b>${cur - used}</b>`;
+    }
+  }
+
+  // Временные аблативные слои (ablativeLayers + ActiveEffect aeAblative) — не поглощают Unsoakable.
+  let tempAblativeAbsorbed = 0;
+  if (netDamage > 0 && !unsoakable && getSetting("autoAbsorbAblative", true)) {
+    const ablRes = consumeAllAblativePools(actor, netDamage);
+    if (ablRes.absorbed > 0) {
+      tempAblativeAbsorbed = ablRes.absorbed;
+      netDamage = ablRes.remainingDamage;
+      actorUpdate["flags.warhammer-dbc.ablativeLayers"] = ablRes.nextLayers;
+      if (ablRes.absorbedFromAE > 0) {
+        actorUpdate["flags.warhammer-dbc.aeAblativeUsed"] = ablRes.nextAeUsed;
+      }
+      const tempSummary = ablRes.log.map(l => esc(l)).join("<br>");
+      ablativeLine = ablativeLine ? `${ablativeLine}<br>${tempSummary}` : tempSummary;
+    }
+  }
+
+  // Таланты и силовая броня атакующего/цели при уходе Ран в минус — после Аблативных Ран.
+  const attackerActor = resolveDamageAttacker(damageData);
+  const paAttackerCrit = attackerActor ? (resolveActorPowerArmour(attackerActor).critDamageBonus || 0) : 0;
+  const effCritBonus = (Number(critBonus) || 0) > 0 ? Number(critBonus) : paAttackerCrit;
+  if (netDamage > 0 && netDamage > currentWounds) {
+    if (effCritBonus) {
+      netDamage += effCritBonus;
+      const critSrc = (!critBonus && paAttackerCrit > 0) ? "Наслаждение смертью" : "талант / броня атакующего";
+      armorNotes.push(`Раны в минус: +${effCritBonus} урона (${critSrc})`);
+    }
+    if (talentDamageIn(actor).trueGrit) {
+      const tbv = system.characteristics?.t?.bonus ?? 0;
+      const reduced = Math.max(1, netDamage - tbv, currentWounds + 1);
+      if (reduced < netDamage) {
+        armorNotes.push(`True Grit: −${netDamage - reduced} урона (T.b, Раны не выше −1)`);
+        netDamage = reduced;
+      }
+    }
+  }
+
+  // Итоговый непоглощённый урон (после effCritBonus и True Grit, включая снятое с аблативных слоёв).
+  const pierced = netDamage + armorAblativeAbsorbed + tempAblativeAbsorbed;
+
+  if (netDamage > 0) {
+    if (currentWounds >= netDamage) {
+      newWounds = currentWounds - netDamage;
+    } else {
+      const overflow = netDamage - currentWounds;
+      newWounds      = 0;
+      newCritical    = currentCritical + overflow;
+      gotCritical    = true;
+
+      const isLegHit = armorKey === "leftLeg" || armorKey === "rightLeg";
+      const legCritMod = (isLegHit && !damageData.calledShot) ? (Number(absorption.critLegMod) || 0) : 0;
+      let critEffectLevel = newCritical;
+      if (legCritMod !== 0) {
+        critEffectLevel = Math.max(0, newCritical + legCritMod);
+        armorNotes.push(`Защита ног (Крит. Эффект): ${legCritMod > 0 ? "+" : ""}${legCritMod} (ур. ${newCritical} → ${critEffectLevel})`);
+      }
+      critEffect = critEffectLevel > 0 ? getCriticalEffect(damageType, hitLocation, critEffectLevel) : null;
+    }
+
+    actorUpdate["system.wounds.value"] = newWounds;
+    actorUpdate["system.wounds.critical"] = newCritical;
+    actorUpdate["system.wounds.firstAidUsed"] = false;
+
+    if (resolveActorPowerArmour(actor).pristineActive) {
+      armorNotes.push("Первозданная броня повреждена — отметьте «Запятнана»");
+    }
+  }
+
+  let snapshotEntry = null;
+  if (preDamageSnapshot && (netDamage > 0 || tempAblativeAbsorbed > 0 || armorAblativeAbsorbed > 0)) {
+    const critGain = Math.max(0, newCritical - currentCritical);
+    const woundDrop = Math.max(0, currentWounds - newWounds);
+    const totalAblAbsorbed = tempAblativeAbsorbed + armorAblativeAbsorbed;
+    const reason = critGain > 0
+      ? `Урон: Раны −${woundDrop}, Крит +${critGain}${totalAblAbsorbed ? `, Абл. −${totalAblAbsorbed}` : ""}`
+      : netDamage > 0
+        ? `Урон: Раны −${woundDrop}${totalAblAbsorbed ? `, Абл. −${totalAblAbsorbed}` : ""}`
+        : `Аблативное поглощение (−${totalAblAbsorbed})`;
+    const ring = await recordDamageSnapshot(actor, preDamageSnapshot, {
+      reason,
+      deltaWounds: -woundDrop,
+      deltaCritical: critGain,
+      weaponName: weaponName || "",
+      attackerName: attackerName || ""
+    }, { commit: false, returnRing: true });
+    if (ring) {
+      snapshotEntry = ring.entry;
+      actorUpdate["flags.warhammer-dbc.damageUndo"] = ring.next;
+    }
+  }
+
+  if (Object.keys(actorUpdate).length > 0) {
+    await actor.update(actorUpdate, { whAblativeHandled: true, whSkipUndo: true });
+  }
+
+  // ── Сообщение в чат ──────────────────────────────────────────────────────
+  const rollMode = chatMode();
+  const dtLabel  = DAMAGE_TYPES[damageType] || damageType;
+
+  const propNotes = [];
+  if (primitive)   propNotes.push("Примитивное: высокотех. AP ×2 (не более +6)");
+  if (felling > 0) propNotes.push(`Разящее ${felling}: −Сверхъест. T`);
+  if (ignoreShield && !warpSoak && !hasDistortion) propNotes.push("Силовое поле проигнорировано");
+  propNotes.push(...armorNotes);
+
+  const penNum = Math.max(0, Number(penetration) || 0);
+  const armorBreakdown = warpSoak
+    ? `<div class="dmg-absorption-detail">
+        ${rollIcon("warp", "#c98bff")}Варп-Оружие: ${effArmorAP > 0 ? `W.b + AP <b>${effArmorAP}</b> → поглощение <b>${totalAbsorption}</b>` : `игнор брони/T.b — поглощение = W.b <b>${totalAbsorption}</b>`}
+        ${propNotes.length ? `<div class="dmg-tb-note">${propNotes.join(" · ")}</div>` : ""}
+      </div>`
+    : `<div class="dmg-absorption-detail">
+        AP брони: <b>${armorAP}</b>
+        ${penNum > 0
+          ? `− Pen <b>${effectivePenetration}</b>${effectivePenetration !== penNum ? ` (исходный ${penNum})` : ""} = <b>${effArmorAP}</b>`
+          : ""}
+        + T.b: <b>${tb}</b>
+        = Поглощение: <b>${totalAbsorption}</b>
+        ${penNum > 0
+          ? `<span class="dmg-tb-note">(T.b не игнорируется пробитием)</span>`
+          : ""}
+        ${propNotes.length ? `<div class="dmg-tb-note">${propNotes.join(" · ")}</div>` : ""}
+      </div>`;
+
+  const woundsLine = (ablativeLine ? `${ablativeLine}<br>` : "") + (netDamage > 0
+    ? `Раны: <b>${currentWounds}</b> → <b>${newWounds}</b>`
+    : ablativeLine ? `Настоящие Раны не тронуты` : `Урон поглощён полностью`);
+
+  // Насмешка Над Жизнью (Нургл) и Сус-ан Мембрана (Астартес, Раны не ниже −15).
+  // Для Сус-ан сначала даём откатиться условному спасброску крита (напр. T+0) через applyCriticalEffects:
+  // кнопка Сус-ан W+30 появляется ТОЛЬКО если спасбросок провален или крит безусловно смертелен.
+  const canSusan = Boolean(gotCritical && newCritical <= 15 && actor.type === "character" && phys.susan);
+  const mockery = Boolean(gotCritical && !sanctified && (
+    (actor.type === "daemon" && actor.system.allegiance === "nurgle")
+    || actor.items?.some(i => i.type === "trait" && /Mockery of Life|Насмешка Над Жизнью/i.test(i.name))
+  ));
+
+  const critFx = critEffect
+    ? await applyCriticalEffects(actor, critEffect, { noDeath: canSusan || mockery })
+    : { html: "", rolls: [], died: false, savedFromDeath: false, pendingDeath: false, sawDeadOp: false, autoApplied: false };
+
+  const textLethal = Boolean(critEffect && isLethalCritEffect(critEffect));
+  const deadly = (critFx.autoApplied && critFx.sawDeadOp)
+    ? Boolean(critFx.died || critFx.pendingDeath)
+    : Boolean(textLethal && !critFx.savedFromDeath);
+  const susan = Boolean(deadly && canSusan);
+
+  const critLine = gotCritical ? `
+    <div class="dmg-critical-block">
+      <b>Критический урон</b> · отрицательные раны: <b>${newCritical}</b>
+      ${critEffect ? `<div class="roll-crit-effect">${critEffect}</div>` : ""}
+      ${critFx.html}
+      ${susan ? `<button type="button" class="wh-susan-btn" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-token-id="${esc(actor.token?.id || "")}">${rollIcon("heart", "#8fd0ff")}Сус-ан Мембрана: тест W+30</button>` : ""}
+      ${mockery ? `<button type="button" class="wh-mockery-btn" data-actor-id="${esc(actor.id)}" data-actor-uuid="${esc(actor.uuid || "")}" data-token-id="${esc(actor.token?.id || "")}" data-lethal="${deadly ? 1 : 0}">${rollIcon("skull", "#8ec957")}Насмешка Над Жизнью: тест T+10 (остаться на 0 Ран)</button>` : ""}
+    </div>` : "";
+
+  const shieldFailNote = (shieldResult && !shieldResult.blocked) ? `
+    <div class="roll-threshold" style="color:#c07000;">
+      Щит не сработал — урон применён
+    </div>` : "";
+
+  const whFlags = { damageHandled: true };
+  if (snapshotEntry) {
+    whFlags.undoRef = { actorUuid: actor.uuid, snapshotId: snapshotEntry.id };
+  }
+
+  const messageData = applyChatMode({
+    speaker: { alias: "Система" },
+    ...(critFx.rolls.length ? { rolls: critFx.rolls } : {}),
+    flags: { "warhammer-dbc": whFlags },
+    content: `
+      <div class="wh-roll-result">
+        <div class="roll-header">Урон → ${esc(actor.name)}</div>
+        <div class="roll-damage-meta">
+          Источник: <b>${esc(attackerName || "?")}</b>${weaponName ? ` (${esc(weaponName)})` : ""}
+          · Место: <b>${esc(hitLocation)}</b> · Тип: <b>${esc(dtLabel)}</b> · Урон: <b>${rawDamage}</b>
+        </div>
+        ${armorBreakdown}
+        ${shieldFailNote}
+        <div class="roll-damage-section">
+          <div class="roll-section-head">Итог</div>
+          ${pierced > 0
+            ? `<div class="roll-hit-line">
+                 <span class="roll-hit-idx">Непоглощённый урон</span>
+                 <span class="roll-hit-dmg roll-hit-dmg-bad">${pierced}</span>
+               </div>`
+            : `<div class="roll-outcome"><span class="roll-success">Урон поглощён (${rawDamage} ≤ ${totalAbsorption})</span></div>`
+          }
+          <div class="roll-damage-meta">${woundsLine}</div>
+        </div>
+        ${critLine}
+      </div>`
+  }, rollMode);
+
+  await ChatMessage.create(messageData);
+
+  // Структурированное подавление Регенерации (огонь/кислота/варп) — без парсинга HTML имён.
+  if (netDamage > 0 && getSetting("enableTurnAutomation", true)) {
+    const regenReason = resolveRegenSuppressionReason({
+      damageType,
+      subtype: sub,
+      weaponProps: damageData.weaponProps,
+      netDamage,
+      warpSoak,
+      melta
+    });
+    if (regenReason && getRegenerationRating(actor) > 0) {
+      await suppressRegeneration(actor, regenReason, game.combat?.round ?? null);
+    }
+  }
+
+  // Авто-отметка павших (рядовые NPC на 0 Ран или реальная смерть от крита;
+  // откладывается, если актор ещё должен бросить Sus-an Membrane или Mockery of Life).
+  try {
+    const deferDeath = Boolean(susan || mockery);
+    const died = Boolean(gotCritical && deadly && !deferDeath);
+    if (died || (!deferDeath && netDamage > 0 && newWounds <= 0 && actor.system?.minorNpc)) {
+      const { maybeMarkDefeated } = await import("../auto-combat.mjs");
+      await maybeMarkDefeated(actor, { diedFromCrit: died });
+    }
+  } catch (e) { console.warn("warhammer-dbc | maybeMarkDefeated:", e); }
+
+  return { netDamage: pierced, woundsAfter: newWounds, criticalAfter: newCritical, blocked: false };
+}

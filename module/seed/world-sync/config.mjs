@@ -1,0 +1,236 @@
+// module/seed/world-sync/config.mjs
+// Константы, таблицы переименований и списки синхронизируемых полей для world-sync.
+
+export const NS = "warhammer-dbc";
+
+// Обозначения характеристик из строк charBonus / freeTraits книг.
+export const CHAR_MAP = Object.freeze({
+  WS: "ws", BS: "bs", S: "s", T: "t", A: "ag", "А": "ag",
+  I: "int", "І": "int", P: "per", "Р": "per", W: "wp", F: "fel", Inf: "inf"
+});
+
+/** Переименования элитных архетипов между редакциями книг (старое → новое). */
+export const ELITE_RENAMES = Object.freeze({
+  "караул смерти": "Ветеран Караула Смерти",
+  "орден сигиллитов": "Сигиллит",
+  "агент сигиллитов": "Сигиллит"
+});
+
+/** Переименования предметов между редакциями книг (type → { normOldName → canonicalName }). */
+export const ITEM_RENAMES = Object.freeze({
+  weapon: Object.freeze({
+    "лонгглаз": "Лонглаз",
+    "плазменный калибер": "Плазменный Каливер",
+    "плазменный калибер (астартес)": "Плазменный Каливер (Астартес)",
+    "волькитовый калибер": "Волькитовый Каливер",
+    "стаб карабин [скитарии]": "Стаб Карабин",
+    "дробовик отбивная [альт]": "Дробовик Отбивная",
+    "дробовик вокс-леги [альт]": "Дробовик Вокс-Леги",
+    "дротикомёт": "Дротикомёт Вененум / Venenum Dartcaster",
+    "дротикомет": "Дротикомёт Вененум / Venenum Dartcaster",
+    "psychotroke / психотронная": "Psychotroke / Психотронная граната",
+    "heavy psycannon / тяжёлая психопушка": "Heavy Psycannon / Тяжёлая Псипушка",
+    "heavy psycannon / тяжелая психопушка": "Heavy Psycannon / Тяжёлая Псипушка",
+    "gatling psilencer / гатлинг-псиглушитель": "Gatling Psylencer / Псиглушитель Гатлинга",
+    "heavy incinerator / тяжёлый испепелитель": "Heavy Incinerator / Тяжёлый Сжигатель",
+    "heavy incinerator / тяжелый испепелитель": "Heavy Incinerator / Тяжёлый Сжигатель"
+  }),
+  armor: Object.freeze({
+    "nemesis dreadknight / немезис дредноут рыцарь": "Nemesis Dreadknight / Немезис Дреднайт"
+  }),
+  gear: Object.freeze({
+    "simulacrum nullifcatus / симулякрум нуллифкатус": "Simulacrum Nullificatus / Симулякрум Нуллификатус",
+    "phase-steel / фазовое железо": "Phase-Steel Restraints / Оковы из Фазового Железа"
+  }),
+  ammo: Object.freeze({
+    "nullbot / нульболт": "Nullbolt / Нульболт"
+  }),
+  forcefield: Object.freeze({
+    "icon of just / икона правосудия": "Icon of the Just / Икона Правосудия"
+  })
+});
+
+/**
+ * Поля system.<key>, синхронизируемые на предметах ГОТОВЫХ АКТЁРОВ.
+ * Намеренно исключены все поля состояния экземпляра и потраченного опыта:
+ * equipped, installed, magazineCur, ablative.value, quantity, quality,
+ * loadedAmmoId, installedOn, granted, cost, xpCost, rating/rating2, specialization (особая логика),
+ * sustained, active, status, currentRating, stage, damaged, notes пользователя.
+ */
+export const ACTOR_SYNC_KEYS = Object.freeze({
+  weapon: Object.freeze([
+    "weaponClass", "weaponType", "category", "range", "reach", "rof_single", "rof_semi", "rof_full",
+    "damage", "damageType", "damageSubtype", "penetration", "magazineMax", "reload",
+    "availability", "weight", "attackBonus", "special", "description", "weaponProps",
+    "rangeBands", "balance", "profiles", "profileLabel", "grips",
+    "offProfile", "gripProps2h", "corEffects",
+    "shieldAP", "shieldZones", "shieldForm", "drukhari", "houserule", "book", "source", "slug"
+  ]),
+  armor: Object.freeze([
+    "armorType", "head", "body", "leftArm", "rightArm", "leftLeg", "rightLeg",
+    "maxAgility", "strengthBonus", "wpBonus", "availability", "weight",
+    "properties", "propRatings", "apSecond", "agPenalty", "unS", "sizeMin",
+    "special", "description", "drukhari", "auramite", "book", "source", "slug"
+  ]),
+  forcefield: Object.freeze([
+    "description", "shieldNature", "shieldType", "ratingMin", "ratingMax",
+    "overloadThreshold", "isSpecialRating", "availability", "weight",
+    "drukhari", "book", "source", "slug"
+  ]),
+  ammo: Object.freeze([
+    "description", "weaponTypes", "ammoCategory", "rarity", "weight",
+    "availability", "attackMod", "damageMod", "damageDiceMod",
+    "damageTypeOverride", "damageSubtype", "penetrationMod", "rangeMod",
+    "rangeMultiplier", "reliabilityMod", "clipMult", "clipMod", "clipSet",
+    "rofSemiMod", "rofFullMod", "rofSemiSet", "rofFullSet",
+    "semiMod", "fullMod", "aimMod", "critBonus", "targetEvadeMod",
+    "shieldRatingPenalty", "noDamage", "dieSizeOverride", "tearingExtra",
+    "special", "properties", "removeProps", "propDeltas", "condMods",
+    "drukhari", "book", "source"
+  ]),
+  gear: Object.freeze([
+    "linkedWeapon", "effect", "reminder", "availability", "weight", "worn",
+    "description", "gearCategory", "qualityEffects",
+    "isRig", "rig", "itemSize", "bonuses", "effects", "drukhari", "eldar", "book", "source", "slug"
+  ]),
+  tool: Object.freeze([
+    "linkedWeapon", "effect", "reminder", "availability", "weight", "worn",
+    "description", "toolCategory", "qualityEffects",
+    "isRig", "rig", "itemSize", "bonuses", "effects", "drukhari", "book", "source", "slug"
+  ]),
+  drug: Object.freeze([
+    "description", "effect", "afterEffect", "drugCategory", "deliveryMethod",
+    "statMods", "afterEffectStatMods", "specialEffects", "afterEffectSpecial",
+    "addiction", "duration", "availability", "weight", "hasAfterEffect",
+    "afterEffectDice", "afterEffectCharDamage", "poisonVector",
+    "poisonTestChar", "poisonTestMod", "poisonEffect", "drukhari", "book", "source"
+  ]),
+  implant: Object.freeze([
+    "effect", "description", "availability", "weight", "category",
+    "linkedWeapon", "effects", "bonuses", "book", "source", "slug"
+  ]),
+  armorMod: Object.freeze([
+    "description", "benefit", "requirement", "availability", "weight",
+    "modGroup", "category", "special", "drukhari", "activatable",
+    "book", "source", "slug", "weaponProps", "effects",
+    "body", "head", "leftArm", "leftLeg", "rightArm", "rightLeg",
+    "maxAgility", "strengthBonus", "wpBonus", "stacks"
+  ]),
+  weaponMod: Object.freeze([
+    "description", "benefit", "requirement", "availability", "weight",
+    "modGroup", "category", "special", "drukhari", "activatable",
+    "book", "source", "slug", "weaponProps", "effects",
+    "attackBonus", "damage", "damageType", "damageSubtype", "grips",
+    "magazineMax", "penetration", "profileLabel", "range", "reload",
+    "rof_full", "rof_semi", "rof_single", "sacred", "daemonWeapon",
+    "legacyWeapon", "weaponClass", "weaponType", "stacks"
+  ]),
+  talent: Object.freeze([
+    "tier", "aptitudes", "requirement", "benefit", "description", "god",
+    "book", "source", "slug", "weaponProps", "testChar", "testMod"
+  ]),
+  trait: Object.freeze([
+    "description", "benefit", "requirement", "source", "book", "slug",
+    "hasRating", "hasRating2", "weaponProps"
+  ]),
+  mutation: Object.freeze([
+    "description", "benefit", "roll", "god", "source", "book", "slug",
+    "tier", "testChar", "testMod"
+  ]),
+  disease: Object.freeze([
+    "diseaseType", "severity", "god", "contagion", "incubation",
+    "symptoms", "vectors", "cure", "description",
+    "houserule", "fanmade", "poxFamily", "book", "source"
+  ]),
+  psychicPower: Object.freeze([
+    "prRequired", "testMod", "testChar", "action", "range", "powerType",
+    "extraTypes", "requirement", "duration", "targetMode", "maxTargets",
+    "sustainable", "sustainCost", "sustainAction", "damage", "damageType",
+    "penetration", "effect", "description", "discipline", "subtype",
+    "penFormula", "opposed", "weaponProps", "damageSubtype", "shootSubtype",
+    "cycle", "charDamageStat", "charDamageFormula",
+    "profiles", "variants", "book", "source"
+  ]),
+  techPower: Object.freeze([
+    "miracleType", "rating", "cognitionCost", "energyCost", "sustainCost", "sustainAction",
+    "testSkill", "testMod", "action", "range", "damage", "damageType",
+    "penetration", "effect", "description", "discipline", "subtype",
+    "iron", "extraTypes", "book", "source"
+  ]),
+  navigatorPower: Object.freeze([
+    "description", "requirement", "action", "sustainable",
+    "testChar", "testMod", "opposed", "range", "powerKind",
+    "damage", "damageType", "penetration", "effect", "book", "source"
+  ]),
+  component: Object.freeze([
+    "kind", "power", "space", "sp", "rarity", "hulls", "aspects",
+    "description", "essential", "external", "lcBonus", "pcBonus",
+    "modChar", "modValue", "shipProps", "hull", "chars", "weapon", "book", "source"
+  ]),
+  cargo: Object.freeze([
+    "description", "rarity", "sp", "space", "book", "source"
+  ]),
+  vehicleGear: Object.freeze([
+    "description", "availability", "category", "compatible",
+    "houserule", "book", "source", "slug", "effects"
+  ]),
+  vehicleTrait: Object.freeze([
+    "description", "benefit", "ratingLabel", "book", "source", "effects"
+  ])
+});
+
+// Поля определения встроенного щита импланта (runtime-поля status, currentRating, equipped сохраняются).
+export const IMPLANT_SHIELD_DEF_KEYS = Object.freeze([
+  "enabled", "shieldNature", "shieldType", "ratingMin",
+  "ratingMax", "overloadThreshold", "isSpecialRating"
+]);
+
+export const TRAIT_FX0 = Object.freeze({
+  charBonusStat: "",
+  charBonusValue: 0,
+  charBonuses: [],
+  charValueBonuses: [],
+  armourAll: 0,
+  naturalArmour: 0,
+  apAll: 0,
+  apHead: 0,
+  apBody: 0,
+  apArms: 0,
+  apLegs: 0,
+  fearRating: 0,
+  sizeMod: 0,
+  initMod: 0,
+  speedMod: 0,
+  woundsBonus: 0
+});
+
+export const TRAIT_SYSTEM_RESET = Object.freeze({
+  slug: "",
+  description: "",
+  benefit: "",
+  book: "",
+  source: "",
+  requirement: "",
+  hasRating: false,
+  rating: 0,
+  hasRating2: false,
+  rating2: 0,
+  weaponProps: []
+});
+
+export const PARAMETRIC_TRAIT_RE = /^(?:Unnatural\s+|Сверхъест|Fear\b|Страх\b|Daemonic\b|Демонич|Natural\s+Armou?r\b|Естеств\.\s*Брон|Size\b|Размер\b|Regeneration\b|Регенерац|Brutal\s+Charge\b|Жестокий\s+Натиск|Flyer\b|Пол[её]т\b|Hoverer\b|Парение\b|Auto-?Stabilised|Machine\b|Машина\b|Psyker\b|Псайкер\b|Touched\s+by\s+the\s+Fates?)/i;
+
+export const EFFECTS_OWNER_TYPES = Object.freeze(new Set([
+  "weaponMod", "armorMod", "implant", "gear", "tool",
+  "vehicleGear", "vehicleTrait", "trait", "talent", "mutation",
+  "psychicPower", "techPower"
+]));
+
+export const VEHICLE_ACTOR_META_KEYS = Object.freeze([
+  "book", "source", "houserule", "faction", "subfaction", "dimensions",
+  "lore", "factionRules", "specialRules", "availableEquipment"
+]);
+
+export const VEHICLE_DAEMON_SHELL_STATIC_KEYS = Object.freeze([
+  "enabled", "god", "allowedDaemons", "modifiers", "resourceLabel", "resourceMax"
+]);

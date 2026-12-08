@@ -1,6 +1,7 @@
 // module/boot/vehicle-seats.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
 import { handleSectorFleetSocket } from "../apps/sector-drawer.mjs";
 import { installGmRelay, registerGmRequestHandler } from "../helpers/socket-auth.mjs";
+import { resolveActor } from "../helpers/actor-resolve.mjs";
 
 // ── GM-релей: посадка игрока в чужую технику/корабль, флот сектора, дневник когитатора ──
 // Игрок не может обновлять документы, которыми не владеет. Клиент игрока пишет
@@ -19,10 +20,46 @@ function _enqueueDiaryWrite(journalId, task) {
   return tracked;
 }
 
+function _canAccessVessel(doc, actor, requester) {
+  if (requester?.isGM) return true;
+  if (!actor || !requester) return false;
+  const tok = doc && "actor" in doc ? doc : (actor.token ?? null);
+  if (tok?.hidden === true) return false;
+  const hasPerm = Boolean(
+    actor.testUserPermission?.(requester, "OBSERVER")
+    || actor.testUserPermission?.(requester, "LIMITED")
+  );
+  const tokScene = tok?.parent ?? null;
+  if (tokScene) {
+    const sceneAccessible = Boolean(
+      tokScene.active
+      || (requester.viewedScene && requester.viewedScene === tokScene.id)
+      || tokScene.testUserPermission?.(requester, "OBSERVER")
+    );
+    if (!sceneAccessible) return false;
+    return hasPerm || !tok.hidden;
+  }
+  if (hasPerm) return true;
+  for (const sc of (globalThis.game?.scenes ?? [])) {
+    if (!sc) continue;
+    const accessible = Boolean(
+      sc.active
+      || (requester.viewedScene && requester.viewedScene === sc.id)
+      || sc.testUserPermission?.(requester, "OBSERVER")
+    );
+    if (!accessible) continue;
+    for (const t of (sc.tokens ?? [])) {
+      if (t && !t.hidden && (t.actorId === actor.id || t.actor?.id === actor.id)) return true;
+    }
+  }
+  return false;
+}
+
 // Проверка и сборка безопасного патча посадочных мест:
 // • next — массив объектов без null/примитивов;
 // • точное совпадение множества уникальных id с before (места не добавляются и не удаляются);
-// • при изменении uuid запрашивающий игрок владеет и прежним, и новым персонажем;
+// • при изменении uuid запрашивающий игрок владеет прежним (если тот ещё существует; мёртвые
+//   ссылки на удалённые актёры/токены любой игрок может очистить/занять) и новым персонажем;
 // • возвращается глубокая копия before с обновлением ТОЛЬКО uuid (и серверных name/img по uuid),
 //   произвольные поля клиента никогда не сохраняются.
 function _applyValidatedSeatPatch(before, next, requester) {
@@ -46,16 +83,15 @@ function _applyValidatedSeatPatch(before, next, requester) {
   }
   if (nextUuidById.size !== beforeIds.size) return null;
 
-  const resolveOwned = (u) => {
+  const resolveOwned = (u, { allowMissing = false } = {}) => {
     if (!u) return { ok: true, actor: null };
     try {
-      const d = fromUuidSync(u);
-      const a = d?.actor ?? d;
-      if (!a) return { ok: false, actor: null };
+      const a = resolveActor({ uuid: u });
+      if (!a) return { ok: allowMissing, actor: null };
       const ok = requester.isGM || !!a.testUserPermission?.(requester, "OWNER");
       return { ok, actor: a };
     } catch {
-      return { ok: false, actor: null };
+      return { ok: allowMissing, actor: null };
     }
   };
 
@@ -64,8 +100,8 @@ function _applyValidatedSeatPatch(before, next, requester) {
     const oldU = typeof seat.uuid === "string" ? seat.uuid : "";
     const newU = nextUuidById.get(seat.id) ?? "";
     if (oldU === newU) continue;
-    const oldCheck = resolveOwned(oldU);
-    const newCheck = resolveOwned(newU);
+    const oldCheck = resolveOwned(oldU, { allowMissing: true });
+    const newCheck = resolveOwned(newU, { allowMissing: false });
     if (!oldCheck.ok || !newCheck.ok) return null;
     seat.uuid = newU;
     if ("name" in seat) seat.name = newCheck.actor?.name || "";
@@ -74,14 +110,60 @@ function _applyValidatedSeatPatch(before, next, requester) {
   return patched;
 }
 
+function _collectAllVehicles() {
+  const out = [];
+  for (const a of (globalThis.game?.actors ?? [])) {
+    if (a?.type === "vehicle") out.push(a);
+  }
+  for (const sc of (globalThis.game?.scenes ?? [])) {
+    for (const tok of (sc?.tokens ?? [])) {
+      if (!tok.actorLink && tok.actor?.type === "vehicle") out.push(tok.actor);
+    }
+  }
+  return out;
+}
+
+function _vehicleReferencesActor(veh, actor) {
+  const stations = veh?.system?.stations;
+  if (!Array.isArray(stations) || !stations.length || !actor) return false;
+  const uuids = new Set([actor.uuid, actor.token?.uuid, actor.id ? `Actor.${actor.id}` : ""].filter(Boolean));
+  return stations.some(st => {
+    if (!st || typeof st !== "object") return false;
+    if (st.uuid && uuids.has(st.uuid)) return true;
+    if (st.actorUuid && uuids.has(st.actorUuid)) return true;
+    if (st.actorId && actor.id && st.actorId === actor.id) return true;
+    return false;
+  });
+}
+
+function _reprepareVehicle(veh) {
+  try {
+    veh.prepareData?.();
+    if (veh.sheet?.rendered) veh.sheet.render?.(false);
+  } catch (e) {
+    console.warn("Warhammer DBC | vehicle re-prepare:", e);
+  }
+}
+
 Hooks.once("ready", () => {
   installGmRelay();
+
+  // Пересчитываем технику с посаженным экипажем после полной загрузки мира/сцен
+  // (устраняет порядок загрузки init→ready, когда effectiveOperate был 0).
+  for (const veh of _collectAllVehicles()) {
+    if (Array.isArray(veh.system?.stations) && veh.system.stations.some(s => s?.uuid || s?.actorId)) {
+      _reprepareVehicle(veh);
+    }
+  }
 
   registerGmRequestHandler("vehicleStations", async (data, requester) => {
     if (!requester || typeof data?.vehicleUuid !== "string" || !data.vehicleUuid) return;
     const doc = await fromUuid(data.vehicleUuid);
     const veh = doc?.actor ?? doc;
     if (veh?.type !== "vehicle") return;
+    if (!_canAccessVessel(doc, veh, requester)) {
+      return console.warn("Warhammer DBC | Посадка (техника) отклонена: нет видимости/доступа к технике.");
+    }
     const before = Array.isArray(veh.system.stations) ? veh.system.stations : [];
     const patched = _applyValidatedSeatPatch(before, data.stations, requester);
     if (!patched) return console.warn("Warhammer DBC | Посадка (техника) отклонена.");
@@ -93,6 +175,9 @@ Hooks.once("ready", () => {
     const doc = await fromUuid(data.shipUuid);
     const ship = doc?.actor ?? doc;
     if (ship?.type !== "ship") return;
+    if (!_canAccessVessel(doc, ship, requester)) {
+      return console.warn("Warhammer DBC | Посадка (офицер) отклонена: нет видимости/доступа к кораблю.");
+    }
     const before = Array.isArray(ship.system.officers) ? ship.system.officers : [];
     const patched = _applyValidatedSeatPatch(before, data.officers, requester);
     if (!patched) return console.warn("Warhammer DBC | Посадка (офицер) отклонена.");
@@ -123,4 +208,12 @@ Hooks.once("ready", () => {
       await j.update({ "flags.warhammer-dbc.cogitator.pages": pages });
     });
   });
+});
+
+// Когда обновляется водитель/пилот, пересчитываем технику, где он сидит за станцией.
+Hooks.on("updateActor", (actor) => {
+  if (!actor || actor.type === "vehicle" || !globalThis.game?.ready) return;
+  for (const veh of _collectAllVehicles()) {
+    if (_vehicleReferencesActor(veh, actor)) _reprepareVehicle(veh);
+  }
 });

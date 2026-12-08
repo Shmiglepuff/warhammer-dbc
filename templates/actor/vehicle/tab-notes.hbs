@@ -1,0 +1,27 @@
+    {{!-- ═════════════ ЗАПИСИ ═════════════ --}}
+    <div class="tab veh-tab" data-tab="notes" data-group="primary">
+      <section class="shx-panel vhx-lore-panel">
+        <header class="shx-ph"><i class="fa-solid fa-book-open-reader"></i><span>Описание и Лор</span>
+          {{#if isGM}}<a class="veh-lore-edit-toggle shx-hbtn" data-tooltip="Показать / скрыть редактор описания"><i class="fa-solid fa-pen"></i>править</a>{{/if}}
+        </header>
+        {{#if loreText}}
+        <div class="vhx-lore-view">{{loreText}}</div>
+        {{else}}
+        <div class="shx-empty">Описание модели не заполнено.</div>
+        {{/if}}
+        {{#if isGM}}
+        <div class="veh-lore-editor">
+          <textarea name="system.lore" placeholder="Справочное описание / лор боевой машины (чистый текст)…">{{system.lore}}</textarea>
+        </div>
+        {{/if}}
+      </section>
+
+      <section class="shx-panel shx-notes">
+        <header class="shx-ph"><i class="fa-solid fa-feather"></i><span>Заметки</span></header>
+        <textarea name="system.notes" placeholder="История машины, пометки игроков, экипаж…">{{system.notes}}</textarea>
+      </section>
+      <section class="shx-panel shx-notes">
+        <header class="shx-ph"><i class="fa-solid fa-user-secret"></i><span>Заметки ГМа</span></header>
+        <textarea name="system.gmNotes">{{system.gmNotes}}</textarea>
+      </section>
+    </div>

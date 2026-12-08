@@ -1,5 +1,5 @@
 import { _buildAmmoModString, _buildAmmoModDetails, _getAmmoSpent } from "../helpers/utils.mjs";
-import { getModEffects } from "./weapon-mods.mjs";
+import { getModEffects, effectiveClip } from "./weapon-mods.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
 import { WhDialog as Dialog } from "../helpers/dialog.mjs";
@@ -76,7 +76,9 @@ export async function _showAmmoSelectDialog(weapon, compatAmmo) {
 export async function _reloadWeapon(actor, weapon) {
   const sys    = weapon.system;
   const modFx  = getModEffects(actor, weapon);
-  const maxMag = Math.max(0, Math.round((sys.magazineMax || 0) * (modFx.clipMult || 1)) + (modFx.clipMod || 0));
+  const loadedAmmoId = sys.loadedAmmoId;
+  const loadedAmmo = loadedAmmoId ? (actor.items?.get?.(loadedAmmoId) || null) : null;
+  const maxMag = effectiveClip(weapon, modFx, loadedAmmo);
   if (maxMag <= 0) {
     ui.notifications.info(`${weapon.name}: не использует магазины.`);
     return false;
@@ -90,7 +92,6 @@ export async function _reloadWeapon(actor, weapon) {
     return false;
   }
 
-  const loadedAmmoId = sys.loadedAmmoId;
   const availableAmmo = compatAmmo.filter(a => (a.system.quantity || 0) > 0);
   if (!availableAmmo.length) {
     ui.notifications.warn(`${weapon.name}: нет доступных боеприпасов в запасе!`);
@@ -124,8 +125,9 @@ export async function _reloadWeapon(actor, weapon) {
   }
 
   // По правилам системы: 1 предмет-боеприпас = 1 полный магазин. Перезарядка
-  // вставляет свежий магазин (заполняет до максимума) и тратит 1 единицу запаса.
-  const newMag = maxMag;
+  // вставляет свежий магазин (учитывая clipSet/clipMult/clipMod выбранных боеприпасов и модов).
+  const effMaxForAmmo = effectiveClip(weapon, modFx, preferredAmmo) || maxMag;
+  const newMag = effMaxForAmmo;
   const newQty = ammoQty - 1;
 
   await weapon.update({
@@ -144,7 +146,7 @@ export async function _reloadWeapon(actor, weapon) {
         </div>
         <div class="roll-outcome">
           <span class="roll-success">
-            Вставлен магазин · Заряд <b>${newMag}/${maxMag}</b> · В запасе: <b>${newQty}</b> маг.
+            Вставлен магазин · Заряд <b>${newMag}/${effMaxForAmmo}</b> · В запасе: <b>${newQty}</b> маг.
           </span>
         </div>
         ${newQty === 0

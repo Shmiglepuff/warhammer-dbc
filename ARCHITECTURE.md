@@ -1,47 +1,85 @@
-# Warhammer DBC — Модульно-блочная архитектура системы
+# Warhammer DBC — Жёсткая модульно-блочная архитектура системы (`v0.6.0`)
 
-Система **Warhammer DBC** для Foundry VTT v13/v14 организована в виде изолированных функциональных блоков с тонкими обратно-совместимыми фасадами (`0` циклических зависимостей, `0` битых импортов, ленивая загрузка тяжёлых библиотек для быстрого старта и работы по Radmin VPN).
+Система **Warhammer DBC** для Foundry VTT v13/v14 построена по строгой **7-уровневой однонаправленной блочной архитектуре** с тонкими обратно-совместимыми фасадами (`0` циклических зависимостей, `0` битых импортов, `0` нарушений границ слоёв, ленивая загрузка тяжёлых каталогов и партиалов для быстрого старта по Radmin VPN).
 
-## Карта верхнеуровневых блоков (`module/`)
+## 1. Иерархия слоёв и правила зависимостей
 
-| Блок | Назначение | Ключевые точки входа |
+Зависимости разрешены **строго сверху вниз** (нижний слой не имеет права импортировать верхний). Инвариант проверяется автоматически в `tests/architecture-and-hardening.test.mjs` и `tools/validate-system.mjs`.
+
+```text
+Уровень 1 · module/constants/   Чистые справочники, таблицы, каталоги, conditions, books, critical-tables, elites, loyalist-engines
+Уровень 2 · module/helpers/     Чистые утилиты, html, utils, actor-resolve, veil-state, ship-identity, psy-preview, socket-auth/*
+Уровень 3 · module/data/ &      TypeDataModel схемы, defaults, производные конвейеры derived/character/*, derived/vehicle, derived/ship,
+            module/documents/   классы документов WarhammerActor / WarhammerItem
+Уровень 4 · module/combat/ &    Боевое ядро (damage/*, attack/*, psy/*, command/*, auto-combat/*, vehicle/*),
+            loyalists/ &        фракционные механики (loyalists/*, nightlords/*)
+            nightlords/
+Уровень 5 · module/automation/  Движок автоматизации (core/{actor-access,rules-math,derived/*}, combat/{ablative,reactions,turn,two-weapon,chat-actions}/*,
+                                rules/{elite,talents}/*, apps/{elite-hub,minions,hotbar}/*)
+Уровень 6 · module/ui/ &        Темы/звук/select-skin, листы ApplicationV2 (v2/*, actor/*, character/*, item/*, ship/*, vehicle/*, helpers/*),
+            sheets/ & apps/     приложения (veil/*, cogitator/*, action-wheel/*, protectorate/*, hud/*, chargen/*, sector/*, settings/*)
+Уровень 7 · module/hooks/ &     Реактивные хуки чата/документов (hooks/*), GM-сидеры и world-sync/*, оркестрация старта (boot/*)
+            seed/ & boot/
+```
+
+### Запрещённые направления импортов (проверяются автотестом)
+- `constants ↛ automation, apps, sheets, boot, seed`
+- `helpers ↛ apps, sheets, boot, seed` (обновление UI по событиям — через `Hooks.callAll(...)`)
+- `combat ↛ sheets, apps, boot, seed, root` (`CONDITIONS_DEF` в `constants/conditions.mjs`, Завеса в `helpers/veil-state.mjs`, крит-таблицы в `constants/critical-tables.mjs`)
+- `loyalists ↛ apps, sheets` (общие константы в `loyalists/shared.mjs`)
+- `ui ↛ apps, sheets` (открытие меню настроек — через `registerThemeMenuOpener`)
+- `sheets ↛ seed` (`BOOKS` в `constants/books.mjs`, синк актёра через `game.warhammerDBC.syncActor`)
+- `apps ↛ boot` (`applyShipIdentity` в `helpers/ship-identity.mjs`)
+
+## 2. Карта декомпозированных функциональных блоков (30 фасадов)
+
+| Слой | Фасад (обратно-совместим) | Подмодули (блоки ответственности) |
 |---|---|---|
-| `module/boot/` | Инициализация Foundry (`init`/`ready`), регистрация листов, настроек, сокетов, горячих клавиш, токенов | `init.mjs`, `ui.mjs`, `notes.mjs`, `tokens.mjs`, `weapon-twins.mjs` |
-| `module/data/` | `TypeDataModel` схемы для всех 7 типов Акторов и 27 типов Предметов (Foundry v14) | `actor-models.mjs`, `item-models.mjs` |
-| `module/documents/` | Классы документов `WarhammerActor`, `WarhammerItem` и производные расчёты (`prepareDerivedData`) | `actor.mjs`, `item.mjs` |
-| `module/hooks/` | Реактивные обработчики чата и бросков (разбиты по доменам, фасад `module/hooks.mjs`) | `dataset.mjs`, `chat-resolution.mjs`, `chat-abilities.mjs`, `chat-vehicle-ship.mjs`, `weapon-prop-effects.mjs`, `soul-burn.mjs`, `fate-menu.mjs` |
-| `module/combat/` | Боевое ядро: пайплайн атаки (`attack/*`), урон, криты, защита, щиты, статусы, трекер | `attack.mjs` → `attack/{profile,hit-roll,damage-roll,card-builder}.mjs`, `damage.mjs`, `defense.mjs`, `statuses.mjs`, `tracker.mjs` |
-| `module/sheets/` | Листы ApplicationV2 (`LegacySheetMixin`) для персонажей, предметов, кораблей, орды, техники, демонов | `actor-sheet.mjs`, `sheet-helpers.mjs` → `helpers/*`, `item-sheet.mjs` → `item/*`, `ship-sheet.mjs` → `ship/*`, `character/creation.mjs` → `creation/*` |
-| `module/apps/` | Интерактивные приложения: HUD, Колесо действий, Мастер создания, Карта сектора, Завеса, Когитатор | `hud.mjs`, `action-wheel.mjs`, `chargen.mjs` → `chargen/*`, `sector-drawer.mjs` → `sector/*`, `veil.mjs`, `cogitator.mjs` |
-| `module/automation/` | Автоматизация боя, реакций, откатов урона, миньонов, элитных двигателей и кнопок чата | `init.mjs`, `combat/chat-actions.mjs` → `chat-actions/*`, `combat/ablative-undo.mjs`, `rules/elite-gear.mjs` |
-| `module/helpers/` | Чистые переиспользуемые утилиты: HTML-экранирование, математика, кэш компендиумов, шаблоны, perf, иконки | `html.mjs`, `utils.mjs`, `pack-cache.mjs`, `template-loader.mjs`, `perf.mjs`, `dialog.mjs`, `gi.mjs`, `test.mjs` |
-| `module/ui/` | Темы (Империум / Хаос + 5 Богов / Нострамо), звук, кастомный select-skin, терминал и адаптивные голограммы | `themes.mjs`, `sfx.mjs`, `cogitator-audio.mjs`, `select-skin.mjs`, `cogitator-terminal.mjs`, `hit-scan/*` |
-| `module/loyalists/` & `module/nightlords/` | Тематические механики Книги Трона и Liber Noctis (лениво подключаемые данные) | `loyalists/*`, `nightlords/*` |
-| `module/seed/` | Ленивый GM-сидер 25 компендиумов с ETag-инвалидацией (`runner.mjs` → динамически `libraries.mjs`) | `runner.mjs`, `libraries.mjs` → `libraries/{common,items-core,mods-talents,nightlords-implants,arsenal-equipment,arsenal-powers,actors}.mjs` |
-| `module/constants/` | Справочники, библиотеки и каталоги (тяжёлые каталоги патчей и элитных архетипов загружаются лениво) | `elite-archetypes.mjs`, `nightlords-elites.mjs`, `gear-localization-names.mjs`, `catalog/*` |
+| **Data** | `module/data/derived/character.mjs` | `character/{index,predicates,context,modifiers,armor-stats,characteristics,psyker-pass2,resources,armor-absorption,skills-and-xp,encumbrance-movement}.mjs` |
+| **Helpers** | `module/helpers/socket-auth.mjs` | `socket-auth/{relay,sanitize,permissions,validate-damage,validate-resolution,validate-night,validate-psy}.mjs` |
+| **Combat** | `module/combat/attack.mjs` | `attack/{profile,hit-roll,damage-roll,card-builder}.mjs` |
+| **Combat** | `module/combat/damage.mjs` | `damage/{shield-roll,absorption,apply-character,apply-horde,relay,dialog}.mjs` |
+| **Combat** | `module/combat/psy-effects.mjs` | `psy/{evaluate,duration,active-effect,ui-chips,apply,relay,providers}.mjs` |
+| **Combat** | `module/combat/command.mjs` | `command/{store,rolls,actions,morale-talents,turn-hook}.mjs` |
+| **Combat** | `module/combat/auto-combat.mjs` | `auto-combat/{budget,defeated,resolution,quick-attack,hooks}.mjs` |
+| **Combat** | `module/combat/vehicle.mjs` | `vehicle/{swerve,terrain,ram,damage,fire,repair}.mjs` |
+| **Loyalists** | `module/loyalists/engines.mjs` | `constants/loyalist-engines/{astartes-custodes,ecclesiarchy-sororitas,inquisition-rogue-traders,psykers-silence,mechanicus,assassins,arbites-guard,index}.mjs` |
+| **Automation** | `module/automation/core/derived-effects.mjs` | `core/{actor-access,rules-math}.mjs`, `core/derived/{ability-index,snapshot,propagation,ae-processor,frenzy,movement-ablative}.mjs` |
+| **Automation** | `module/automation/combat/ablative-undo.mjs` | `combat/ablative/{layers,snapshots,interception,hooks}.mjs` |
+| **Automation** | `module/automation/combat/reaction-tracker.mjs` | `combat/reactions/{pool,fatigue,defense-score}.mjs` |
+| **Automation** | `module/automation/combat/turn-automation.mjs` | `combat/turn/{regeneration,immunities,undying,hooks}.mjs` |
+| **Automation** | `module/automation/combat/two-weapon.mjs` | `combat/two-weapon/{classifiers,rules,dialog}.mjs` |
+| **Automation** | `module/automation/combat/chat-actions.mjs` | `combat/chat-actions/{card-parser,rerolls,psy-defense,fear,counter-attack,inject}.mjs` |
+| **Automation** | `module/automation/apps/elite-engine-hub.mjs` | `apps/elite-hub/{definitions,state,actions,view}.mjs` |
+| **Automation** | `module/automation/apps/minion-manager.mjs` | `apps/minions/{links,rules,initiative,view}.mjs` |
+| **Automation** | `module/automation/apps/hotbar-macros.mjs` | `apps/hotbar/{spec-builder,executors,hooks}.mjs` |
+| **Automation** | `module/automation/rules/elite-gear.mjs` | `constants/elites/zagonshchik.mjs`, `rules/elite/{zagonshchik,compendium-seed,gear-parser,gear-grant}.mjs` |
+| **Automation** | `module/automation/rules/talent-pack.mjs` | `rules/talents/{extra-mech,helpers,providers}.mjs` |
+| **Sheets** | `module/sheets/actor-sheet.mjs` | `actor/{lazy-tabs,context-origin-factions,context-vitals-sensors,infamy-controller}.mjs` |
+| **Sheets** | `module/sheets/sheet-helpers.mjs` | `helpers/{conditions,skills,combat-gear,drugs-body,abilities,powers}.mjs` |
+| **Sheets** | `module/sheets/character/{psy,attack,pickers,creation,elite-become}.mjs` | `psy-{rules,dialog,execute}`, `attack-{calc,dialog-view,dialog-wire,execute}`, `grant-lists`/`picker-{abilities,gear}`, `creation/{apply-actor-state,apply-origins,apply-grants,gear-rules,race-legion,powers,gear-grant,skills-grant}`, `elite-requirements` |
+| **Sheets** | `module/sheets/item-sheet.mjs` & `item/psy-constructor.mjs` | `item/{context-combat,context-ship-space,context-character,header-chrome,listeners-combat,listeners-meta,psy-constructor-context,psy-constructor-listeners}.mjs`, `constants/psy-constructor.mjs`, `helpers/psy-preview.mjs` |
+| **Sheets** | `module/sheets/ship-sheet.mjs` & `vehicle-sheet.mjs` | `ship/{constants,context,officers-drop,shipyard,weapons-fire,hangar-craft,actions-combat,crew-cargo-defile}.mjs`, `vehicle/*` |
+| **Apps** | `module/apps/veil.mjs` | `veil/{state,tarot,defile,warp-journey,rituals,app}.mjs` + `helpers/veil-state.mjs` |
+| **Apps** | `module/apps/cogitator.mjs` | `cogitator/{model,render-text,manager,console,effects,cast,generator}.mjs` |
+| **Apps** | `module/apps/action-wheel.mjs` | `action-wheel/{sectors-char,sectors-units,canvas-overlays,view,controller}.mjs` |
+| **Apps** | `module/apps/protectorate-{engine,ui}.mjs` | `protectorate/{state,supply,snapshot,cycle-math,store,actions,view-columns,view-tabs,dialogs,controller}.mjs` |
+| **Apps** | `module/apps/hud.mjs` | `hud/{model,view-data,wire,lifecycle}.mjs` |
+| **Apps** | `module/apps/chargen.mjs` & `sector-drawer.mjs` & `system-settings.mjs` | `chargen/{constants,visuals,state-draft,step-*,pick-helpers,events-*,combo-widget,commit}.mjs`, `sector/*`, `settings/{schema,render,app}.mjs` |
+| **Hooks & Seed** | `module/hooks.mjs`, `module/seed/world-sync.mjs`, `module/seed/libraries.mjs` | `hooks/{dataset,chat-resolution,chat-abilities,chat-vehicle-ship,weapon-prop-effects,soul-burn,fate-menu,document-lifecycle}.mjs`, `world-sync/{config,utils,catalog,match-diff,plan,runner}.mjs`, `libraries/*` |
 
-## Декомпозиция 10 крупных модулей в блочную структуру
+## 3. Модульные шаблоны (`.hbs`) и стили (`.css`)
 
-| Фасад (обратно-совместим) | Подмодули (блоки ответственности) |
-|---|---|
-| `module/hooks.mjs` | `module/hooks/{dataset,chat-resolution,chat-abilities,chat-vehicle-ship,weapon-prop-effects,soul-burn,fate-menu}.mjs` |
-| `module/combat/attack.mjs` | `module/combat/attack/{profile,hit-roll,damage-roll,card-builder}.mjs` |
-| `module/sheets/sheet-helpers.mjs` | `module/sheets/helpers/{conditions,skills,combat-gear,drugs-body,abilities,powers}.mjs` |
-| `module/sheets/item-sheet.mjs` | `module/sheets/item/{context-combat,context-ship-space,context-character,header-chrome,listeners-combat,listeners-meta}.mjs` |
-| `module/sheets/ship-sheet.mjs` | `module/sheets/ship/{constants,context,officers-drop,shipyard,weapons-fire,hangar-craft,actions-combat,crew-cargo-defile}.mjs` |
-| `module/sheets/character/creation.mjs` | `module/sheets/character/creation/{gear-rules,race-legion,powers,gear-grant,skills-grant,apply}.mjs` |
-| `module/automation/combat/chat-actions.mjs` | `module/automation/combat/chat-actions/{card-parser,rerolls,psy-defense,fear,counter-attack,inject}.mjs` |
-| `module/apps/chargen.mjs` | `module/apps/chargen/{constants,visuals,state-draft,step-origin-align,step-training-powers,step-chars-aptitudes,step-gear-dossier,events-combo,commit}.mjs` |
-| `module/apps/sector-drawer.mjs` | `module/apps/sector/{state-storage,geometry,systems-ctx,map-render,inspector,protectorate-tab,editor-wire,journal-import}.mjs` |
-| `module/seed/libraries.mjs` | `module/seed/libraries/{common,items-core,mods-talents,nightlords-implants,arsenal-equipment,arsenal-powers,actors}.mjs` |
-| `module/ui/cogitator-terminal.mjs` (био-скан) | `module/ui/hit-scan/{catalog,index}.mjs` (56 WebP-сканов для всех 19 рас, всех 18 субрас, фракций Астартес и режимов в броне / без брони) |
-| `module/apps/system-settings.mjs` | `module/apps/settings/{schema,render,app}.mjs` (единый пульт настроек системы: облик, звук, FPS, бой, правила и библиотеки) |
+- **Крупные листы разбиты на переиспользуемые партиалы (≤ 240 строк):**
+  - `templates/actor/ship/*.hbs` (8 партиалов, подгружаются лениво через `ensureShipTemplates()`)
+  - `templates/actor/vehicle/*.hbs` (6 партиалов, подгружаются лениво через `ensureVehicleTemplates()`)
+  - `templates/actor/parts/combat-weapon-card.hbs` (общая карточка ближнего/дальнего оружия)
+  - `templates/item/parts/psy/*.hbs` (5), `armor/*.hbs` (3), `weapon/*.hbs` (2), `drug/*.hbs` (4), `shared/{condition-select-options,gear-automation}.hbs`
+- **Стили (`styles/`):** разделены на слои (`base/`, `sheets/`, `ui/`, `cog/`, `themes/`, `automation.css`); при сборке `npm run release` сшиваются и минифицируются в 2 файла с вырезкой неиспользуемых `--c-*`/`--cr-*` токенов.
 
-## Конвейер сборки, стилей и проверки
+## 4. Конвейер проверки качества
 
-- **Стили (`styles/`):** при разработке разделены на логические слои (`base/`, `sheets/`, `ui/`, `cog/`, `themes/`, `automation.css`). Сборка `node tools/build-release.mjs` объединяет все CSS `@import` в 2 минифицированных бандла (`styles/warhammer-dbc.css` + `styles/automation.css`) и удаляет неиспользуемые `--c-*`/`--cr-*` токены.
-- **Проверка целостности:**
-  - `npm run check` — проверка синтаксиса всех `.mjs` файлов.
-  - `npm test` — набор юнит- и регрессионных тестов (`tests/*.test.mjs`).
-  - `npm run validate` — статический граф импортов, поиск циклов, валидация 25 компендиумов, 92 свойств оружия, 9 книг, 152 элитных архетипов и XSS-сканер.
-  - `graphify-out/` — граф знаний архитектуры системы (исключается из релиза `dist/`).
+- `npm run check` — проверка синтаксиса всех `.mjs` файлов.
+- `npm test` — полный прогон всех юнит-, регрессионных и архитектурных тестов (`tests/*.test.mjs`).
+- `npm run validate` — статический граф импортов, поиск циклов, проверка 25 паков, 94 свойств оружия, 10 книг, 150 элитных архетипов, CSS-токенов и XSS-сканер.
+- `npm run release` — сборка оптимизированного релиза в `dist/warhammer-dbc/`.

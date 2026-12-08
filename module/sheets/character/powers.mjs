@@ -43,10 +43,10 @@ export class PowerMixin {
         const pen = sys.penetration || 0;
         dmgSection = `
           <div class="roll-damage-section">
-            <div class="roll-damage-label">Урон (${dt}, Проб. ${pen}): <b>${dmgRoll.total}</b></div>
+            <div class="roll-damage-label">Урон (${esc(dt)}, Проб. ${pen}): <b>${dmgRoll.total}</b></div>
             <button class="wh-apply-dmg-btn" type="button"
               data-damage="${dmgRoll.total}" data-penetration="${pen}"
-              data-damage-type="${sys.damageType}" data-hit-location="Торс"
+              data-damage-type="${esc(sys.damageType)}" data-hit-location="Торс"
               data-weapon-name="${esc(item.name)}" data-attacker="${esc(this.actor.name)}">
               Применить урон: ${dmgRoll.total} → Торс
             </button>
@@ -61,11 +61,11 @@ export class PowerMixin {
       content: `
         <div class="wh-roll-result">
           <div class="roll-header">${rollIcon("spark","#8b78ff")}Сила навигатора: ${esc(item.name)}</div>
-          ${sys.powerKind ? `<div class="roll-threshold" style="font-size:0.85em;">${sys.powerKind}</div>` : ""}
+          ${sys.powerKind ? `<div class="roll-threshold" style="font-size:0.85em;">${esc(sys.powerKind)}</div>` : ""}
           <div class="roll-threshold">
-            ${meta?.abbr ?? charKey}: <b>${charVal}</b>${sys.testMod ? ` ${sys.testMod >= 0 ? "+" : ""}${sys.testMod}` : ""}${fatigue ? ` 😓 ${fatigue}` : ""} → Порог: <b>${eff}</b>${sys.opposed ? " <span style='font-size:0.85em;'>(встречный — цель бросает свою хар-ку)</span>" : ""}
+            ${esc(meta?.abbr ?? charKey)}: <b>${charVal}</b>${sys.testMod ? ` ${sys.testMod >= 0 ? "+" : ""}${sys.testMod}` : ""}${fatigue ? ` 😓 ${fatigue}` : ""} → Порог: <b>${eff}</b>${sys.opposed ? " <span style='font-size:0.85em;'>(встречный — цель бросает свою хар-ку)</span>" : ""}
           </div>
-          ${sys.range ? `<div class="roll-threshold" style="font-size:0.85em;">Дальность: <b>${sys.range}</b></div>` : ""}
+          ${sys.range ? `<div class="roll-threshold" style="font-size:0.85em;">Дальность: <b>${esc(sys.range)}</b></div>` : ""}
           <div class="roll-dice">Бросок: <b>${rv}</b></div>
           <div class="roll-outcome">
             ${success
@@ -73,7 +73,7 @@ export class PowerMixin {
               : `<span class="roll-failure">Провал — ${deg} ${_degWord(deg)}</span>`}
           </div>
           ${dmgSection}
-          ${sys.effect ? `<div class="roll-threshold">${sys.effect}</div>` : ""}
+          ${sys.effect ? `<div class="roll-threshold">${esc(sys.effect)}</div>` : ""}
           <div class="roll-threshold" style="font-size:0.78em;color:var(--cog-phos-dim, #9fc2b0);">Навигатор не бросает по таблицам Феноменов и Прорывов Варпа.</div>
           <details class="roll-dice-details"><summary>${rollIcon("chart","#8fd0ff")}Показать кубы</summary>${dice}</details>
         </div>`,
@@ -250,10 +250,10 @@ export class PowerMixin {
         const pen = sys.penetration || 0;
         dmgSection = `
           <div class="roll-damage-section">
-            <div class="roll-damage-label">Урон (${dt}, Проб. ${pen}): <b>${dmgRoll.total}</b></div>
+            <div class="roll-damage-label">Урон (${esc(dt)}, Проб. ${pen}): <b>${dmgRoll.total}</b></div>
             <button class="wh-apply-dmg-btn" type="button"
               data-damage="${dmgRoll.total}" data-penetration="${pen}"
-              data-damage-type="${sys.damageType}" data-hit-location="Торс"
+              data-damage-type="${esc(sys.damageType)}" data-hit-location="Торс"
               data-weapon-name="${esc(item.name)}" data-attacker="${esc(this.actor.name)}">
               Применить урон: ${dmgRoll.total} → Торс
             </button>
@@ -279,11 +279,11 @@ export class PowerMixin {
           <div class="roll-threshold">
             ${skillLabel}: <b>${base}</b>${testMod !== 0 ? ` ${testMod >= 0 ? "+" : ""}${testMod}` : ""}${fatigue !== 0 ? ` 😓 ${fatigue}` : ""} → Порог: <b>${eff}</b>
           </div>
-          ${ironLine ? `<div class="roll-threshold" style="font-size:0.85em;">${ironLine}</div>` : ""}
-          ${compLine ? `<div class="roll-threshold" style="font-size:0.85em;">${compLine}</div>` : ""}
+          ${ironLine ? `<div class="roll-threshold" style="font-size:0.85em;">${esc(ironLine)}</div>` : ""}
+          ${compLine ? `<div class="roll-threshold" style="font-size:0.85em;">${esc(compLine)}</div>` : ""}
           ${costLine ? `<div class="roll-threshold">${costLine}</div>` : ""}
           ${fatPayNote}
-          ${sys.range ? `<div class="roll-threshold" style="font-size:0.85em;">Дальность: <b>${sys.range}</b></div>` : ""}
+          ${sys.range ? `<div class="roll-threshold" style="font-size:0.85em;">Дальность: <b>${esc(sys.range)}</b></div>` : ""}
           <div class="roll-dice">Бросок: <b>${rv}</b></div>
           <div class="roll-outcome">
             ${success
@@ -292,7 +292,7 @@ export class PowerMixin {
           </div>
           ${dmgSection}
           ${cryptekFailNote}
-          ${meta.body ? `<div class="roll-threshold">${meta.body}</div>` : ""}
+          ${meta.body ? `<div class="roll-threshold">${esc(meta.body)}</div>` : ""}
           <details class="roll-dice-details"><summary>${rollIcon("chart","#8fd0ff")}Показать кубы</summary>${techDice}</details>
         </div>`,
       rolls: allRolls,
@@ -340,7 +340,7 @@ export class PowerMixin {
       msg = `${src}: +${gain} ⚙`;
     }
     await this.actor.update(upd);
-    const pretty = msg.replace(/⚙/g, techIcon("cognition")).replace(/⚡/g, techIcon("energy"));
+    const pretty = esc(msg).replace(/⚙/g, techIcon("cognition")).replace(/⚡/g, techIcon("energy"));
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `<div class="wh-roll-result"><div class="roll-header">${techIcon("energy")} Энергосистема Механикум</div><div class="roll-threshold">${pretty}</div></div>`
@@ -445,7 +445,7 @@ export class PowerMixin {
         ${targetInfo ? `<div class="roll-threshold">${targetInfo}</div>` : ""}
         ${replacedNote ? `<div class="roll-threshold" style="opacity:.85">${replacedNote}</div>` : ""}
         ${(saint.notes || []).filter(n => !/^Чудотворец/.test(n)).map(n => `<div class="roll-threshold" style="color:#e5c76b">${n}</div>`).join("")}
-        <div class="roll-threshold">${item.system.benefit || item.system.description || ""}</div>
+        <div class="roll-threshold">${esc(item.system.benefit || item.system.description || "")}</div>
       </div>`
     }, chatMode()));
   }
@@ -544,7 +544,7 @@ export class PowerMixin {
           : `<span class="roll-failure">Провал — ${test.deg} ${_degWord(test.deg)}</span>`}</div>
         ${testNotes(test)}${actionNote}${martyrNote}
         ${test.success
-          ? `<div class="roll-threshold">Цели (${voiceRange}): читающий и до <b>${allies}</b> союзников (F.b ${fb} + ⌊Усп./2⌋, кап F.b×2 = ${fb * 2}${extraAllies ? " + 2 Ортодоксия" : ""}). Длительность: <b>${rounds}</b> раунд(ов)${saint ? `, вкл. +1 от покровителя «${esc(sys.imperialFaith.patronSaint)}»` : ""}.</div><div class="roll-threshold">${item.system.benefit || ""}</div>`
+          ? `<div class="roll-threshold">Цели (${voiceRange}): читающий и до <b>${allies}</b> союзников (F.b ${fb} + ⌊Усп./2⌋, кап F.b×2 = ${fb * 2}${extraAllies ? " + 2 Ортодоксия" : ""}). Длительность: <b>${rounds}</b> раунд(ов)${saint ? `, вкл. +1 от покровителя «${esc(sys.imperialFaith.patronSaint)}»` : ""}.</div><div class="roll-threshold">${esc(item.system.benefit || "")}</div>`
           : `<div class="roll-threshold">Эффекта нет.${test.deg >= 3 ? " При 3+ Провалах эту Молитву нельзя повторить до конца сцены." : ""}</div>`}
         <details class="roll-dice-details"><summary>Показать кубы</summary>${dice}</details>
       </div>`,

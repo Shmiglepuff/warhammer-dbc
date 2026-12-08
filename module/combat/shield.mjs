@@ -25,9 +25,9 @@ function _sstate(item) {
 /** Патч выключения/перегрузки: для щитов с особым рейтингом (isSpecialRating) не затираем currentRating в 0. */
 function _deactivatePatch(p, sys, status = "inactive") {
   const patch = {
-    [p + "status"]:   status,
-    [p + "equipped"]: false
+    [p + "status"]: status
   };
+  if (p === "system.") patch["system.equipped"] = false;
   if (!sys?.isSpecialRating) patch[p + "currentRating"] = 0;
   return patch;
 }
@@ -103,7 +103,8 @@ export async function _toggleShield(actor, item) {
     } else {
       const effOv = applyShieldOverloadQuality(
         sys.overloadThreshold || 0,
-        item.type === "forcefield" ? (item.system.quality || "common") : "common"
+        item.type === "forcefield" ? (item.system.quality || "common") : "common",
+        item
       );
       await _shieldChatMsg(actor, item,
         `${rollIcon("shield","#4dffa6")}Щит активирован`,
@@ -114,11 +115,12 @@ export async function _toggleShield(actor, item) {
       );
     }
 
-    await item.update({
+    const actPatch = {
       [p + "status"]:        "active",
-      [p + "equipped"]:      true,
       [p + "currentRating"]: rating
-    });
+    };
+    if (p === "system.") actPatch["system.equipped"] = true;
+    await item.update(actPatch);
   }
 }
 
@@ -199,7 +201,8 @@ export async function _rollShieldActivation(actor, item) {
   // у имплантов со встроенным дефлектором качество к перегрузке не применяется.
   const threshold = applyShieldOverloadQuality(
     sys.overloadThreshold || 0,
-    item.type === "forcefield" ? item.system.quality : "common"
+    item.type === "forcefield" ? item.system.quality : "common",
+    item
   );
 
   const roll = await new Roll("1d100").evaluate();

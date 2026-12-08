@@ -28,7 +28,7 @@ function _renderResolutionBanner(message, html) {
 
   const card = html.querySelector(".wh-roll-result");
   const isMultiTarget = Boolean(res.byTarget && Object.keys(res.byTarget).length > 1);
-  const dmgBtns = [...html.querySelectorAll(".wh-apply-dmg-btn")];
+  const dmgBtns = [...html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")];
   const ev = Math.max(0, Number(res.evaded) || 0);
   if (!isMultiTarget) {
     dmgBtns.forEach((b, idx) => {
@@ -87,6 +87,8 @@ export function bindChatResolutionHandlers(message, html) {
   html.querySelectorAll(".wh-dodge-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
+      const el = ev.currentTarget;
+      if (el.disabled) return;
       const defender = _resolveDefender(message);
       if (!defender) {
         return ui.notifications.warn("⚠️ Выберите токен защищающегося персонажа на сцене!");
@@ -97,11 +99,16 @@ export function bindChatResolutionHandlers(message, html) {
           return ui.notifications.warn(`${defender.name}: ${check.reason}`);
         }
       }
-      const extraMod = parseInt(ev.currentTarget.dataset.extraMod || "0");
-      const evHits = parseInt(ev.currentTarget.dataset.hits || "1") || 1;
-      const evCost = parseInt(ev.currentTarget.dataset.cost || "1") || 1;
-      const defRes = await _performDodge(defender, extraMod, evHits, evCost);
-      if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "dodge");
+      el.disabled = true;
+      try {
+        const extraMod = parseInt(el.dataset.extraMod || "0", 10) || 0;
+        const evHits = parseInt(el.dataset.hits || "1", 10) || 1;
+        const evCost = parseInt(el.dataset.cost || "1", 10) || 1;
+        const defRes = await _performDodge(defender, extraMod, evHits, evCost);
+        if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "dodge");
+      } finally {
+        el.disabled = false;
+      }
     });
   });
 
@@ -109,6 +116,8 @@ export function bindChatResolutionHandlers(message, html) {
   html.querySelectorAll(".wh-parry-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
+      const el = ev.currentTarget;
+      if (el.disabled) return;
       const defender = _resolveDefender(message);
       if (!defender) {
         return ui.notifications.warn("⚠️ Выберите токен защищающегося персонажа на сцене!");
@@ -119,17 +128,22 @@ export function bindChatResolutionHandlers(message, html) {
           return ui.notifications.warn(`${defender.name}: ${check.reason}`);
         }
       }
-      const extraMod = parseInt(ev.currentTarget.dataset.extraMod || "0");
-      const evHits = parseInt(ev.currentTarget.dataset.hits || "1") || 1;
-      const evCost = parseInt(ev.currentTarget.dataset.cost || "1") || 1;
-      const ds = ev.currentTarget.dataset;
-      const attackerSize = ds.attackerSize !== undefined && ds.attackerSize !== "" ? parseInt(ds.attackerSize, 10) : null;
-      const defRes = await _performParry(defender, extraMod, evHits, evCost, {
-        unarmedAttack: ds.unarmedAttack === "1",
-        attackerSize: Number.isFinite(attackerSize) ? attackerSize : null,
-        attackerPowerField: ds.powerField === "1"
-      });
-      if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "parry");
+      el.disabled = true;
+      try {
+        const ds = el.dataset;
+        const extraMod = parseInt(ds.extraMod || "0", 10) || 0;
+        const evHits = parseInt(ds.hits || "1", 10) || 1;
+        const evCost = parseInt(ds.cost || "1", 10) || 1;
+        const attackerSize = ds.attackerSize !== undefined && ds.attackerSize !== "" ? parseInt(ds.attackerSize, 10) : null;
+        const defRes = await _performParry(defender, extraMod, evHits, evCost, {
+          unarmedAttack: ds.unarmedAttack === "1",
+          attackerSize: Number.isFinite(attackerSize) ? attackerSize : null,
+          attackerPowerField: ds.powerField === "1"
+        });
+        if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "parry");
+      } finally {
+        el.disabled = false;
+      }
     });
   });
 
@@ -137,15 +151,28 @@ export function bindChatResolutionHandlers(message, html) {
   html.querySelectorAll(".wh-swerve-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
+      const el = ev.currentTarget;
+      if (el.disabled) return;
       const defender = _resolveDefender(message);
       if (!defender) {
         return ui.notifications.warn("⚠️ Выберите токен машины на сцене!");
       }
-      const extraMod = parseInt(ev.currentTarget.dataset.extraMod || "0");
-      const evHits = parseInt(ev.currentTarget.dataset.hits || "1") || 1;
-      const evCost = parseInt(ev.currentTarget.dataset.cost || "1") || 1;
-      const defRes = await _performSwerve(defender, extraMod, evHits, evCost);
-      if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset);
+      if (getSetting("enableTypedReactions", true)) {
+        const check = checkTypedReactionAvailable(defender, "other");
+        if (!check.ok) {
+          return ui.notifications.warn(`${defender.name}: ${check.reason}`);
+        }
+      }
+      el.disabled = true;
+      try {
+        const extraMod = parseInt(el.dataset.extraMod || "0", 10) || 0;
+        const evHits = parseInt(el.dataset.hits || "1", 10) || 1;
+        const evCost = parseInt(el.dataset.cost || "1", 10) || 1;
+        const defRes = await _performSwerve(defender, extraMod, evHits, evCost);
+        if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "other");
+      } finally {
+        el.disabled = false;
+      }
     });
   });
 
@@ -153,11 +180,13 @@ export function bindChatResolutionHandlers(message, html) {
   html.querySelectorAll(".wh-auto-resolve-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      ev.currentTarget.disabled = true;
+      const el = ev.currentTarget;
+      if (el.disabled) return;
+      el.disabled = true;
       try {
         await autoResolveAttackMessage(message, dmgFromDataset);
       } finally {
-        if (!message?.getFlag?.("warhammer-dbc", "resolution")?.applied) ev.currentTarget.disabled = false;
+        if (!message?.getFlag?.("warhammer-dbc", "resolution")?.applied) el.disabled = false;
       }
     });
   });
@@ -174,21 +203,61 @@ export function bindChatResolutionHandlers(message, html) {
     });
   });
 
-  // «Применить всё / оставшиеся»: применяет только непробитые защитой попадания
+  // «Применить всё / оставшиеся»: учитывает per-target evaded, исключает кнопки Выгорания и корректно снимает блокировку.
   html.querySelectorAll(".wh-apply-all-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
+      const el = ev.currentTarget;
+      if (el.disabled) return;
       const doc = new DOMParser().parseFromString(message.content, "text/html");
-      const allHits = [...doc.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn")].map(b => dmgFromDataset(b.dataset));
+      const allHits = [...doc.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")]
+        .map(b => dmgFromDataset(b.dataset));
+      if (!allHits.length) return;
       const curRes = message?.getFlag?.("warhammer-dbc", "resolution");
-      const { remaining } = computeRemainingHits(allHits, curRes?.evaded || 0);
-      if (!remaining.length) return;
+      const byTarget = (curRes?.byTarget && typeof curRes.byTarget === "object") ? curRes.byTarget : {};
       const tokens = damageCandidates(storedTargets(message));
       if (!tokens.length) return ui.notifications.warn("⚠️ Выберите или отметьте токен цели!");
-      ev.currentTarget.disabled = true;
-      for (const t of tokens) await applyDamageToToken(t, remaining, { attackMessageId: message.id });
-      html.querySelectorAll(".wh-apply-dmg-btn").forEach(b => b.classList.add("wh-applied"));
-      if (curRes) await saveAttackResolution(message, { ...curRes, applied: true });
+
+      el.disabled = true;
+      let allOk = true;
+      let anyApplied = false;
+      const updatedByTarget = {};
+      try {
+        for (const t of tokens) {
+          const tActor = t?.actor ?? t?.document?.actor;
+          const tokUuid = t?.document?.uuid || t?.uuid || "";
+          const tokKey = tokUuid || tActor?.uuid || tActor?.id || "";
+          const targetRes = (tokKey && byTarget[tokKey])
+            || (!Object.keys(byTarget).length ? curRes : null);
+          const evadedForTarget = Math.max(0, Number(targetRes?.evaded) || 0);
+          const { remaining } = computeRemainingHits(allHits, evadedForTarget);
+          if (!remaining.length) {
+            if (tokKey && targetRes) updatedByTarget[tokKey] = { ...targetRes, applied: true };
+            continue;
+          }
+          const ok = Boolean(await applyDamageToToken(t, remaining, { attackMessageId: message.id }));
+          if (ok) {
+            anyApplied = true;
+            if (tokKey && targetRes) updatedByTarget[tokKey] = { ...targetRes, applied: true };
+          } else {
+            allOk = false;
+          }
+        }
+        if (anyApplied && allOk) {
+          html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")
+            .forEach(b => b.classList.add("wh-applied"));
+          if (curRes) {
+            await saveAttackResolution(message, {
+              ...curRes,
+              applied: true,
+              ...(Object.keys(updatedByTarget).length ? { byTarget: updatedByTarget } : {})
+            });
+          }
+        }
+      } finally {
+        const freshApplied = Boolean(message?.getFlag?.("warhammer-dbc", "resolution")?.applied);
+        if (!freshApplied && !(anyApplied && allOk)) el.disabled = false;
+      }
     });
   });
 }

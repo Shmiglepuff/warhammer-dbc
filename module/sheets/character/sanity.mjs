@@ -138,7 +138,7 @@ export class SanityMixin {
               const row = lookupTable(SHOCK_TABLE, total);
               shockHtml = `<div class="roll-damage-section">
                 <div class="roll-damage-label">Шок (${sRoll.total}${dof > 1 ? ` +${10 * (dof - 1)}` : ""}${(type === "important" && infamy) ? ` −${infamy}` : ""} = ${total}):</div>
-                <div class="roll-threshold">${row?.text ?? "—"}</div></div>`;
+                <div class="roll-threshold">${esc(row?.text ?? "—")}</div></div>`;
               const gardenNote = homeworldShockTraumaNote(this.actor);
               if (gardenNote) shockHtml += `<div class="roll-wprop-note">${esc(gardenNote)}</div>`;
             }
@@ -153,7 +153,7 @@ export class SanityMixin {
             }
           }
           if (scholaApplied) shockHtml = `<div class="roll-threshold" style="font-size:0.85em;">${esc(SCHOLA_WP_NOTE)}</div>` + shockHtml;
-          if (autoPass) shockHtml = `<div class="roll-threshold" style="font-size:0.85em;">Автоматический успех (${paFearless ? "Дух героя: Fearless" : fearImmune ? "Черта: иммунитет к Страху" : myFear >= ratingN ? "собственный Страх" : "Infamy"}).</div>` + shockHtml;
+          if (autoPass) shockHtml = `<div class="roll-threshold" style="font-size:0.85em;">Автоматический успех (${paFearless ? "Дух героя: Fearless" : fearImmune ? "Черта: иммунитет к Страху" : cmdMorale.moraleAutoPass ? "Командование (В Самое Пекло)" : myFear >= ratingN ? "собственный Страх" : "Infamy"}).</div>` + shockHtml;
           await this._postFearMsg("Тест Страха", `${r.label}`, wp, totalMod, rv, eff, success, dof, shockHtml, allRolls);
         }},
         cancel: { label: "Отмена" }
@@ -207,7 +207,7 @@ export class SanityMixin {
           <div class="roll-header">${rollIcon("dice","#6fe6ff")}Ментальное Расстройство — ${esc(this.actor.name)}</div>
           <div class="roll-dice">Бросок d100: <b>${roll.total}</b></div>
           <div class="roll-outcome"><span class="roll-failure">${rollIcon("warn","#ffb84d")}${esc(row?.name ?? "—")}</span></div>
-          ${row?.desc ? `<div class="roll-threshold">${row.desc}</div>` : ""}
+          ${row?.desc ? `<div class="roll-threshold">${esc(row.desc)}</div>` : ""}
           <details class="roll-dice-details"><summary>${rollIcon("chart","#8fd0ff")}Показать кубы</summary>${dice}</details>
         </div>`,
       rolls: [roll], sound: CONFIG.sounds.dice
@@ -333,7 +333,7 @@ export class SanityMixin {
           <div class="roll-outcome">${success
             ? `<span class="roll-success">Успех — контроль удержан (${deg} ${_degWord(deg)})</span>`
             : `<span class="roll-failure">Провал — расстройство проявляется (${deg} ${_degWord(deg)})</span>`}</div>
-          ${sys.description ? `<div class="roll-threshold" style="font-size:0.9em;">${sys.description}</div>` : ""}
+          ${sys.description ? `<div class="roll-threshold" style="font-size:0.9em;">${esc(sys.description)}</div>` : ""}
           <details class="roll-dice-details"><summary>${rollIcon("chart","#8fd0ff")}Показать кубы</summary>${dice}</details>
         </div>`,
       rolls: [roll], sound: CONFIG.sounds.dice

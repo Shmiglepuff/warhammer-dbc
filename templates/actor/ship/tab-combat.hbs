@@ -1,0 +1,111 @@
+    {{!-- ═════════════ БОЙ ═════════════ --}}
+    <div class="tab ship-tab" data-tab="combat" data-group="primary">
+
+      <div class="shx-deck">
+        <button type="button" class="ship-salvo-roll shx-act"><i class="fa-solid fa-burst"></i><b>Залп</b><small>макробатареи</small></button>
+        <button type="button" class="ship-ram-roll shx-act"><i class="fa-solid fa-angles-up"></i><b>Таран</b><small>Pilot + MN</small></button>
+        <button type="button" class="ship-board-roll shx-act"><i class="fa-solid fa-people-arrows"></i><b>Абордаж</b><small>CP · HI · TR</small></button>
+        <button type="button" class="ship-turret-roll shx-act"><i class="fa-solid fa-shield-halved"></i><b>Турели</b><small>BS + 5×TR</small></button>
+        <button type="button" class="ship-crit-roll shx-act crit"><i class="fa-solid fa-explosion"></i><b>Крит</b><small>таблица</small></button>
+        <button type="button" class="ship-bomber-roll shx-act craft"><i class="fa-solid fa-bomb"></i><b>Бомбардировщики</b><small>Command + CR</small></button>
+        <button type="button" class="ship-assault-roll shx-act craft"><i class="fa-solid fa-anchor"></i><b>Штурм. лодки</b><small>Command + CR</small></button>
+        <button type="button" class="ship-fighter-roll shx-act craft"><i class="fa-solid fa-jet-fighter"></i><b>Истребители</b><small>встречный</small></button>
+        <button type="button" class="ship-init-roll shx-act"><i class="fa-solid fa-dice-d20"></i><b>Инициатива</b><small>1d10 + DT</small></button>
+        <label class="shx-act shx-vs-toggle {{#if system.voidShieldsDown}}on{{/if}}" data-tooltip="Пустотные щиты схлопнуты — VS = 0 до восстановления">
+          <input type="checkbox" name="system.voidShieldsDown" {{#if system.voidShieldsDown}}checked{{/if}}/>
+          <i class="fa-solid fa-shield-virus"></i><b>{{#if system.voidShieldsDown}}Щиты пали{{else}}Щиты держат{{/if}}</b><small>VS {{shx.vs.now}}/{{shx.vs.base}}</small>
+        </label>
+      </div>
+
+      {{#if halfWrecked}}<div class="shx-warn"><i class="fa-solid fa-skull"></i> ПОЛУРАЗРУШЕН (Прочность 0): −10 к MN и DT, SPD вдвое, S всех орудий вдвое (округление вверх). Любое пробивающее броню попадание = Критическое (эффект = пробившему урону, 1–11).</div>{{/if}}
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-crosshairs"></i><span>Орудия</span>
+          <em>{{#if derived.aimer}}целеуказатель +{{derived.aimer}} к BS{{else}}по позициям оснащённости{{/if}}</em>
+          <button type="button" class="ship-library-component shx-hbtn"><i class="fa-solid fa-book-open"></i>библиотека</button>
+          <button type="button" class="ship-create-component shx-hbtn" data-tooltip="Создать пустой узел"><i class="fa-solid fa-plus"></i>свой узел</button>
+        </header>
+        {{#if wc.unassigned}}<div class="shx-warn sm">Орудий без позиции: <b>{{wc.unassigned}}</b> — выберите позицию в строке орудия.</div>{{/if}}
+        {{#if wc.over}}<div class="shx-warn sm">Превышена оснащённость по некоторым позициям — корпус не вмещает столько орудий.</div>{{/if}}
+
+        {{#each shx.weaponGroups as |g|}}
+        <div class="shx-arcsec {{#if g.over}}over{{/if}} {{#if g.loose}}loose{{/if}}" data-arc="{{g.key}}">
+          <div class="shx-arch">
+            <b class="shx-arc-abbr">{{g.abbr}}</b><span>{{g.label}}</span>
+            {{#if g.pips.length}}<span class="shx-pips">{{#each g.pips as |p|}}<i class="{{#if p.on}}on{{/if}} {{#if p.over}}over{{/if}}"></i>{{/each}}</span>{{/if}}
+            {{#unless g.loose}}<em>{{g.used}} / {{g.max}}</em>{{/unless}}
+          </div>
+          {{#each g.weapons as |w|}}
+          <div class="shx-gun ship-comp-row gun-{{w.wKey}} {{#if w.damaged}}comp-damaged{{/if}}" data-item-id="{{w.id}}">
+            <div class="shx-gun-ic"><i class="fa-solid {{w.wIcon}}"></i></div>
+            <div class="shx-gun-main">
+              <a class="ship-comp-open shx-gun-name" data-tooltip="Открыть лист орудия">{{w.name}}</a>
+              <div class="shx-gun-sub"><span class="shx-tag">{{w.wType}}</span>{{#if w.qualityLabel}}<span class="shx-tag">{{w.qualityLabel}}</span>{{/if}}{{#if w.props}}<span class="shx-gun-props" data-tooltip="{{w.props}}">{{w.props}}</span>{{/if}}</div>
+            </div>
+            <div class="shx-gun-stats">
+              <span data-tooltip="Сила — макс. попаданий"><small>S</small><b>{{w.strength}}</b></span>
+              <span data-tooltip="Урон"><small>Урон</small><b>{{w.damage}}</b></span>
+              <span data-tooltip="Крит"><small>Крит</small><b>{{w.crit}}</b></span>
+              <span data-tooltip="Дальность, ПЕ"><small>Дальн.</small><b>{{w.range}}</b></span>
+              <span data-tooltip="Бонус к BS (целеуказатель)"><small>BS</small><b>{{#if w.bsBonus}}+{{w.bsBonus}}{{else}}—{{/if}}</b></span>
+            </div>
+            <select class="ship-arc-select" data-item-id="{{w.id}}" data-tooltip="Позиция орудия (оснащённость)">
+              <option value="" {{#unless w.arcKey}}selected{{/unless}}>— позиция —</option>
+              {{#each @root.shipArcs as |l k|}}<option value="{{k}}" {{#if (eq w.arcKey k)}}selected{{/if}}>{{l}}</option>{{/each}}
+            </select>
+            {{#if w.damaged}}<span class="shx-gun-down"><i class="fa-solid fa-triangle-exclamation"></i>Не работает</span>
+            {{else}}<button type="button" class="ship-fire-weapon shx-fire" data-item-id="{{w.id}}"><i class="fa-solid fa-crosshairs"></i>Огонь</button>{{/if}}
+          </div>
+          {{else}}
+          <div class="shx-slot-empty">Свободно позиций: {{g.max}} — назначьте орудию эту позицию.</div>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="shx-empty">Орудий нет. Добавьте узел типа «Орудие» (макробатарея/лэнс/нова/торпеды/ангар) и задайте Силу/Урон/Крит/Дальность на его листе.</div>
+        {{/each}}
+        <details class="shx-help"><summary>Как считается стрельба</summary>«Огонь» открывает лист стрельбы: BS канонира, прицел, дальность, щиты/броня цели — попадания, урон, броня, щиты и крит считаются автоматически. Урон применяется к выбранному токену-кораблю кнопкой в чате. Правый клик по орудию — редактировать/удалить.</details>
+      </section>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-rocket"></i><span>Торпеды</span><em>боезапас</em>
+          <button type="button" class="ship-create-torpedo shx-hbtn"><i class="fa-solid fa-plus"></i>торпеда</button>
+        </header>
+        {{#if torpedoes.length}}
+        <div class="shx-torps">
+          {{#each torpedoes as |t|}}
+          <div class="shx-torp torpedo-row {{#if (lt t.quantity 1)}}comp-damaged{{/if}}" data-item-id="{{t.id}}">
+            <i class="fa-solid fa-rocket"></i>
+            <div class="shx-torp-main"><a class="ship-torpedo-open shx-gun-name">{{t.name}}</a><small>{{t.label}}</small></div>
+            <span data-tooltip="Урон"><small>Урон</small><b>{{t.dmg}}</b></span>
+            <span data-tooltip="Крит"><small>Крит</small><b>{{#if t.crit}}{{t.crit}}+{{else}}—{{/if}}</b></span>
+            <span data-tooltip="Наведение к BS"><small>Навед.</small><b>+{{t.navTR}}</b></span>
+            <span class="qty" data-tooltip="Остаток"><small>Запас</small><b>{{t.quantity}}</b></span>
+          </div>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="shx-empty">Торпед нет. «+ торпеда» — собрать торпеду (боеголовка + система наведения) и задать количество.</div>
+        {{/if}}
+      </section>
+
+      <section class="shx-panel shx-refs">
+        <header class="shx-ph"><i class="fa-solid fa-book-open"></i><span>Мостик: Манёвры и Действия</span>
+          <button type="button" class="ship-orbital-bombard shx-hbtn" data-tooltip="Орбитальный обстрел планеты (Книга Битв, стр. 15, 19)"><i class="fa-solid fa-meteor"></i>Орбитальный обстрел</button>
+        </header>
+        <details class="shx-ref"><summary>Манёвры (кликабельные броски)</summary>
+          {{#each shipManeuvers as |m|}}<div class="shx-ref-row"><b><a class="ship-bridge-roll" data-kind="maneuver" data-key="{{m.key}}" data-tooltip="Выполнить манёвр">{{m.name}}</a></b><em>{{m.test}}</em><span>{{m.desc}}</span></div>{{/each}}
+        </details>
+        <details class="shx-ref"><summary>Длительные действия (кликабельные броски)</summary>
+          {{#each shipLongActions as |a|}}<div class="shx-ref-row"><b><a class="ship-bridge-roll" data-kind="action" data-key="{{a.key}}" data-tooltip="Выполнить действие мостика">{{a.name}}</a></b><em>{{a.test}}</em><span>{{a.desc}}</span></div>{{/each}}
+        </details>
+        <details class="shx-ref"><summary>Состояния узлов и уничтожение</summary>
+          {{#each nodeStates as |n|}}<div class="shx-ref-row two"><b>{{n.name}}</b><span>{{n.desc}}</span></div>{{/each}}
+          <div class="shx-ref-row two"><b>Прочность 0</b><span>Полуразрушен. Любое пробившее броню/крит-орудие попадание = Крит; эффект = пробившему урону (1–11).</span></div>
+          <div class="shx-ref-row two"><b>Упрощение для НИП</b><span>(опц.) При Прочности 0: крит 1–9 — бесполезный остов; 10–12 — катастрофический взрыв.</span></div>
+          <div class="shx-ref-row two"><b>Наведение торпед</b><span>{{#each torpedoNav as |t|}}{{t.label}} (TR {{t.tr}}, R {{t.r}}){{#unless @last}}; {{/unless}}{{/each}}</span></div>
+        </details>
+        <details class="shx-ref"><summary>Малые суда и турели</summary>
+          <div class="shx-ref-text">Турели: защита от торпед/малых судов (BS + 5×TR). Запуск бомбардировщиков/лодок: Command + CR, цель защищается турелями. Бой истребителей: встречный Command + CR. Профили МЛА — в компендиуме «Малые суда».</div>
+        </details>
+      </section>
+    </div>

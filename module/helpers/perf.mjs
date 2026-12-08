@@ -16,6 +16,7 @@ let _live = null;
 let _dragWin = null;
 let _dragActive = false;
 let _cancelActiveGpuDrag = null;
+let _perfInstalled = false;
 
 function markLive(win) {
   if (_live && !_live.isConnected) _live = null;
@@ -85,6 +86,16 @@ function installGpuWindowDrag() {
     const origUp   = proto[mUp];
 
     proto[mDown] = function (event) {
+      if (this._whDrag) {
+        const prev = this._whDrag;
+        this._whDrag = null;
+        prev.detachFallbacks?.();
+        if (_cancelActiveGpuDrag === prev.abortDrag) _cancelActiveGpuDrag = null;
+        if (prev.raf) { cancelAnimationFrame(prev.raf); prev.raf = 0; }
+        prev.el.style.transform = prev.origTransform;
+        endDrag();
+        try { origUp.call(this, event); } catch { /* cleanup prior Draggable listeners */ }
+      }
       const res = origDown.call(this, event);
       const el = this.element?.[0] ?? this.element;
       const app = this.app;
@@ -125,7 +136,7 @@ function installGpuWindowDrag() {
           window.removeEventListener("mouseup", onFallbackMouseUp);
           window.removeEventListener("keydown", onFallbackKeyDown, true);
         };
-        const abortDrag = () => {
+        const abortDrag = (abortEv) => {
           detachFallbacks();
           if (_cancelActiveGpuDrag === abortDrag) _cancelActiveGpuDrag = null;
           if (this._whDrag !== st) {
@@ -136,6 +147,9 @@ function installGpuWindowDrag() {
           if (st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
           st.el.style.transform = st.origTransform;
           endDrag();
+          try {
+            origUp.call(this, abortEv || { preventDefault() {}, stopPropagation() {} });
+          } catch { /* release Foundry Draggable window listeners */ }
         };
         const onFallbackMouseUp = () => {
           // Ждём микрозадачу, чтобы штатный proto[mUp] успел применить setPosition;
@@ -233,6 +247,8 @@ function applyMode() {
 }
 
 export function installPerf() {
+  if (_perfInstalled) return;
+  _perfInstalled = true;
   game.settings.register(NS, "animMode", {
     name: "Фоновые анимации и свечения (производительность)",
     hint: "«Экономно» — зацикленные анимации идут только в активном окне, а тяжёлые пульсирующие свечения выключены. «Выключить» отключает все анимации интерфейса.",

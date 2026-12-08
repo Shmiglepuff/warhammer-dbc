@@ -1,0 +1,388 @@
+// module/sheets/character/picker-abilities.mjs
+// Пикер покупки Талантов, Черт и Мутаций: полный расчёт XP (синхронно с advance.mjs) + Кристальный Разум.
+
+import {
+  ALIGN_LABEL, CHAR_APTITUDES, charAptitudeSet, crystalMindInsanity,
+  dynamicAptKind, hasCrystalMind, resolveTalentAptitudes, specialTalentCostXP,
+  talentAffinityCat, talentApts, talentCostXP, virtueCatForItem
+} from "../../constants/advancement.mjs";
+import { APTITUDES, CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { cultureCat } from "../../constants/legions.mjs";
+import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../constants/skills.mjs";
+import { actorEliteList } from "../../helpers/elites.mjs";
+import { esc } from "../../helpers/html.mjs";
+import { packDocs } from "../../helpers/pack-cache.mjs";
+import { psyRatingTalentCost } from "../../helpers/toad-rules.mjs";
+import { applyChatMode, chatMode } from "../../helpers/utils.mjs";
+import { affilEntry } from "../../loyalists/throne.mjs";
+import { talentReqRows } from "./elite-become.mjs";
+import { Dialog, centerPicker, cultFxOf, pickerPos, talentGroupOf } from "./shared.mjs";
+
+function pickerAffilFriendly(actor, name) {
+  const raw = String(actor?.system?.loyalAffil || "");
+  const idx = raw.indexOf(":");
+  if (idx < 0 || !name) return false;
+  const entry = affilEntry(raw.slice(0, idx), raw.slice(idx + 1));
+  if (!entry?.friendly) return false;
+  const low = String(name).toLowerCase();
+  return String(entry.friendly).split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
+    .some(tok => low.includes(tok) || tok.includes(low.split(" / ")[0].trim()));
+}
+
+/** Вычисляет общие параметры ценообразования таланта (идентично listeners/advance.mjs). */
+function computeTalentPricing(actor, doc, charApts) {
+  const rawApts = (doc.system?.aptitudes || []).filter(Boolean);
+  const branch = talentGroupOf(doc.name) || (doc.folder?.name ?? doc.folder ?? "");
+  const godOrVirtue = String(doc.system?.god || doc.system?.virtue || "").trim();
+  const cultCat = cultureCat("talent", doc.name, branch, cultFxOf(actor))
+    || (pickerAffilFriendly(actor, doc.name) ? "ally" : null)
+    || virtueCatForItem(actor, godOrVirtue);
+  const talOpts = {
+    branch,
+    name: doc.name,
+    alwaysHostile: !!doc.system?.alwaysHostile,
+    tier: doc.system?.tier
+  };
+  const cat = talentAffinityCat(rawApts, charApts, cultCat, actor, godOrVirtue, talOpts);
+  const toadXp = psyRatingTalentCost(actor, doc.name);
+  const specXp = specialTalentCostXP(actor, doc.name, doc);
+  const xp = toadXp ?? specXp ?? talentCostXP(doc.system?.tier, rawApts, charApts, cultCat, actor, godOrVirtue, talOpts);
+  return { rawApts, branch, godOrVirtue, cultCat, talOpts, cat, toadXp, specXp, xp };
+}
+
+/** Начисление Безумия от Кристального Разума при покупке враждебного таланта. */
+async function applyCrystalMindForTalent(actor, talentName, tier, cat) {
+  if (cat !== "enemy" || !hasCrystalMind(actor)) return;
+  const gain = crystalMindInsanity("talent", Number(tier) || 1);
+  if (gain <= 0) return;
+  const curIns = Number(actor.system?.insanity?.value) || 0;
+  await actor.update({ "system.insanity.value": curIns + gain });
+  const msg = `Кристальный Разум: +${gain} Безумия за враждебное продвижение (${talentName})`;
+  globalThis.ui?.notifications?.info?.(msg);
+  if (globalThis.ChatMessage?.create) {
+    await ChatMessage.create(applyChatMode({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="wh-path-card forbidden"><b>Кристальный Разум</b><div>Кристальный Разум: <b>+${gain} Безумия</b> за враждебное продвижение (${esc(talentName)}).</div></div>`
+    }, chatMode()));
+  }
+}
+
+export function dynamicTalentOptions(actor, doc, kind, charApts) {
+  const defs = { skills: SKILLS_DEF, groupSkills: GROUP_SKILLS_DEF };
+  const tier = doc.system?.tier || 3;
+  const branch = talentGroupOf(doc.name) || (doc.folder?.name ?? doc.folder ?? "");
+  const godOrVirtue = String(doc.system?.god || doc.system?.virtue || "").trim();
+  const src = kind === "char"
+    ? Object.entries(CHAR_APTITUDES).map(([k]) => [k, CHARACTERISTICS[k]?.label || k.toUpperCase()])
+    : [...Object.entries(SKILLS_DEF).map(([k, v]) => [k, v.label]),
+       ...Object.entries(GROUP_SKILLS_DEF).map(([k, v]) => [k, `${v.label} (группа)`])];
+  return src.map(([key, label]) => {
+    const apts = resolveTalentAptitudes(doc.name, doc.system?.aptitudes || [], key, defs);
+    const cultCat = cultureCat("talent", label, branch, cultFxOf(actor))
+      || (pickerAffilFriendly(actor, doc.name) ? "ally" : null)
+      || virtueCatForItem(actor, godOrVirtue);
+    const talOpts = { branch, name: doc.name, alwaysHostile: !!doc.system?.alwaysHostile, tier };
+    const cat = talentAffinityCat(apts, charApts, cultCat, actor, godOrVirtue, talOpts);
+    const cost = talentCostXP(tier, apts, charApts, cultCat, actor, godOrVirtue, talOpts);
+    return { key, label, apts, cat, cost };
+  }).sort((a, b) => a.cost - b.cost || a.label.localeCompare(b.label, "ru"));
+}
+
+export function dynamicTalentCostRange(actor, doc, charApts, kind) {
+  const opts = dynamicTalentOptions(actor, doc, kind, charApts);
+  if (!opts.length) return "?";
+  const lo = opts[0].cost, hi = opts[opts.length - 1].cost;
+  return lo === hi ? String(lo) : `${lo}–${hi}`;
+}
+
+export function promptDynamicAptTalent(actor, doc, kind, charApts) {
+  const opts = dynamicTalentOptions(actor, doc, kind, charApts);
+  const what = kind === "char" ? "Характеристика" : "Навык";
+  const rows = opts.map(o =>
+    `<option value="${esc(o.key)}" data-cost="${o.cost}" data-cat="${o.cat}">
+       ${esc(o.label)} — ${o.cost} XP (${ALIGN_LABEL[o.cat]})
+     </option>`).join("");
+
+  return new Promise(resolve => {
+    new Dialog({
+      title: `${doc.name}: выбор привязки`,
+      content: `
+        <div class="wh-dyn-apt">
+          <p class="dyn-hint">Талант наследует склонности выбранн${kind === "char" ? "ой Характеристики" : "ого Навыка"}
+             (стр. 62), поэтому от выбора зависит цена (стр. 23-24).</p>
+          <div class="atk-dlg-row">
+            <label>${what}:</label>
+            <select id="dyn-apt-sel" class="pm-input pm-wide">${rows}</select>
+          </div>
+          <div class="dyn-preview" id="dyn-preview"></div>
+        </div>`,
+      buttons: {
+        ok: {
+          label: "Купить",
+          callback: html => {
+            const key = String(html.find("#dyn-apt-sel").val() || "");
+            resolve(opts.find(o => o.key === key) || null);
+          }
+        },
+        cancel: { label: "Отмена", callback: () => resolve(null) }
+      },
+      default: "ok",
+      close: () => resolve(null),
+      render: html => {
+        const upd = () => {
+          const o = opts.find(x => x.key === String(html.find("#dyn-apt-sel").val() || ""));
+          if (!o) return;
+          html.find("#dyn-preview").html(
+            `<span class="pick-cost cost-${o.cat}">${o.cost} XP</span>
+             <span class="dyn-apts">склонности: ${o.apts.map(a => esc(APTITUDES[a] || a)).join(" + ")}</span>`);
+        };
+        html.find("#dyn-apt-sel").on("change", upd);
+        upd();
+      }
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-dyn-apt-dialog"], width: 460 }).render(true);
+  });
+}
+
+export async function openItemPicker(sheet, kind) {
+  const actor = sheet.actor;
+  const PACKS = { trait: "warhammer-dbc.traits", mutation: "warhammer-dbc.mutations", talent: "warhammer-dbc.talents" };
+  const packName = PACKS[kind] || PACKS.talent;
+  const pack = game.packs.get(packName);
+  if (!pack) return ui.notifications.warn(`Компендиум не найден: ${packName}`);
+  const docs = await packDocs(pack.collection);
+
+  const groups = new Map();
+  for (const d of docs) {
+    const f = d.folder;
+    const parent = f?.folder?.name || "";
+    const label = f ? (parent ? `${parent} · ${f.name}` : f.name) : "Прочее";
+    const sort = (f?.folder?.sort ?? 900000) * 1000 + (f?.sort ?? 0);
+    if (!groups.has(label)) groups.set(label, { sort, items: [], parent: parent || (f?.name ?? "Прочее") });
+    groups.get(label).items.push(d);
+  }
+  const ordered = [...groups.entries()].sort((a, b) => a[1].sort - b[1].sort || a[0].localeCompare(b[0], "ru"));
+  const kindLabel = kind === "trait" ? "черты" : (kind === "mutation" ? "мутации" : "таланта");
+  const charApts = charAptitudeSet(actor.system.aptitudes);
+  const actorElites = actorEliteList(actor);
+  const actorElitesLow = actorElites.map(n => n.toLowerCase());
+  const ownedItemNames = new Set((actor.items || [])
+    .filter(i => i.type === "talent" || i.type === "trait")
+    .flatMap(i => {
+      const p = String(i.name || "").split("/")[0].trim().toLowerCase();
+      return [p, p.replace(/\s*\([^)]*\)\s*$/, "").trim()];
+    }).filter(Boolean));
+  const allTalentNames = kind === "talent"
+    ? new Set(docs.flatMap(d => {
+        const p = String(d.name || "").split("/")[0].trim().toLowerCase();
+        return [p, p.replace(/\s*\([^)]*\)\s*$/, "").trim()];
+      }).filter(Boolean))
+    : new Set();
+  const reqOpts = { talentNames: allTalentNames, ownedTalents: ownedItemNames, actorElites: actorElitesLow };
+  const reqCache = new Map();
+
+  const body = ordered.map(([label, g]) => {
+    const rows = g.items
+      .sort((a, b) => ((a.system.tier || 0) - (b.system.tier || 0)) || a.name.localeCompare(b.name, "ru"))
+      .map(d => {
+        const enKey = String(d.name || "").split("/")[0].trim().toLowerCase();
+        const isOwned = kind === "talent" && ownedItemNames.has(enKey);
+        const tier = (kind === "talent" && d.system.tier) ? `<span class="pick-tier">Ур.${d.system.tier}</span>` : "";
+        const ben = esc(d.system.benefit || d.system.description || "—").replace(/\n/g, "<br>");
+        const reqRows = kind === "talent" ? talentReqRows(d, actor, reqOpts) : [];
+        if (kind === "talent") reqCache.set(d.id, reqRows);
+        const failedReqs = reqRows.filter(r => r.ok === false);
+        const reqOk = failedReqs.length === 0;
+        const isMyElite = kind === "talent" && /^Элитный\s+архетип\s*:/i.test(String(d.system.specialization || "")) && reqRows.some(r => r.isElite && r.ok === true);
+
+        let cost = "";
+        let metaBadges = "";
+        let reqSubHtml = "";
+        let descReqHtml = "";
+        if (kind === "talent") {
+          const pricing = computeTalentPricing(actor, d, charApts);
+          const aptLabels = pricing.rawApts.map(a => APTITUDES[a] || a);
+          const godLabel = pricing.godOrVirtue;
+          const dyn = dynamicAptKind(d.name);
+          if (dyn) {
+            const range = dynamicTalentCostRange(actor, d, charApts, dyn);
+            cost = `<span class="pick-cost cost-dyn" data-tooltip="Склонности «как у ${dyn === "char" ? "Характеристики" : "Навыка"}» — цена зависит от выбора при покупке (стр. 62)">${range} XP</span>`;
+          } else {
+            const { cat, toadXp, specXp, xp, rawApts } = pricing;
+            cost = toadXp != null
+              ? `<span class="pick-cost cost-${cat}" data-tooltip="«Жабья Книга Псайкеров»: 200 xp × PR, на который продвигается псайкер">${xp} XP</span>`
+              : specXp != null
+                ? `<span class="pick-cost cost-${cat}" data-tooltip="Особая цена таланта по правилам корбука (стр. 66)">${xp} XP</span>`
+                : `<span class="pick-cost cost-${cat}" data-tooltip="${ALIGN_LABEL[cat]} — совпадений склонностей: ${talentApts(rawApts).filter(a => charApts.has(a)).length}${rawApts.length ? "" : " (склонностей нет — считается «Общая»)"}">${xp} XP</span>`;
+          }
+          const mParts = [];
+          if (godLabel) mParts.push(`<span class="pick-tag pick-tag-god">${esc(godLabel)}</span>`);
+          if (aptLabels.length) mParts.push(`<span class="pick-tag pick-tag-apt">${esc(aptLabels.join(", "))}</span>`);
+          else mParts.push(`<span class="pick-tag pick-tag-apt">Общая</span>`);
+          metaBadges = mParts.join("");
+
+          if (reqRows.length) {
+            const chips = reqRows.map(r => {
+              const st = r.ok === true ? "ok" : r.ok === false ? "bad" : "gm";
+              const sym = r.ok === true ? "✓" : r.ok === false ? "✗" : "◆";
+              const hv = r.have ? ` <em>(${esc(r.have)})</em>` : "";
+              return `<span class="pick-req-chip ${st}" data-tooltip="${r.ok === true ? "Требование выполнено" : r.ok === false ? "Требование не выполнено" : "Проверяет ГМ"}">${sym} ${esc(r.text)}${hv}</span>`;
+            }).join("");
+            reqSubHtml = `<div class="pick-req-bar"><span class="pick-req-lbl">Треб.:</span>${chips}</div>`;
+            descReqHtml = `<div class="pick-desc-meta"><div><b>Требования:</b> ${chips}</div><div><b>Склонности:</b> ${esc(aptLabels.length ? aptLabels.join(", ") : "Общая (нейтральный)")}${godLabel ? ` · <b>Бог / Добродетель:</b> ${esc(godLabel)}` : ""}</div></div>`;
+          } else {
+            reqSubHtml = `<div class="pick-req-bar is-none"><span class="pick-req-lbl">Без требований</span>${metaBadges}</div>`;
+            descReqHtml = `<div class="pick-desc-meta"><div><b>Требования:</b> нет</div><div><b>Склонности:</b> ${esc(aptLabels.length ? aptLabels.join(", ") : "Общая (нейтральный)")}${godLabel ? ` · <b>Бог / Добродетель:</b> ${esc(godLabel)}` : ""}</div></div>`;
+          }
+        } else if (d.system.requirement) {
+          reqSubHtml = `<div class="pick-req-bar"><span class="pick-req-lbl">Треб.:</span><span class="pick-req-chip gm">${esc(d.system.requirement)}</span></div>`;
+        }
+
+        const hay = [d.name, label, d.system.requirement, d.system.god, d.system.virtue, d.system.specialization, d.system.tier ? `ур.${d.system.tier} ур${d.system.tier}` : "", ...(d.system.aptitudes || [])].filter(Boolean).join(" ").toLowerCase();
+        const rowCls = ["pick-row", isOwned ? "pick-row-owned" : "", (kind === "talent" && !reqOk) ? "pick-row-locked" : ""].filter(Boolean).join(" ");
+        const addTip = kind === "talent" && !reqOk
+          ? `Не выполнены требования: ${failedReqs.map(r => r.text).join(", ")} (клик — подтвердить покупку по решению ГМа)`
+          : "Купить и добавить на лист";
+        return `<div class="${rowCls}" data-name="${esc(String(d.name).toLowerCase())}" data-hay="${esc(hay)}" data-req-ok="${reqOk ? "1" : "0"}" data-owned="${isOwned ? "1" : "0"}" data-my-elite="${isMyElite ? "1" : "0"}">
+          <div class="pick-head">
+            <button type="button" class="pick-exp" data-tooltip="Показать описание">▸</button>
+            <span class="pick-name" data-tooltip="Раскрыть">${esc(d.name)}</span>${isOwned ? `<span class="pick-owned">✓ Изучен</span>` : ""}${reqRows.length ? metaBadges : ""}${tier}${cost}
+            <button type="button" class="pick-add${kind === "talent" && !reqOk ? " is-locked" : ""}" data-id="${d.id}" data-tooltip="${esc(addTip)}">＋</button>
+          </div>
+          ${reqSubHtml}
+          <div class="pick-desc" style="display:none;">${descReqHtml}<div class="pick-desc-body">${ben}</div></div>
+        </div>`;
+      }).join("");
+    return `<div class="pick-group" data-group="${esc(label)}" data-parent="${esc(g.parent)}"><div class="pick-group-head" data-tooltip="Свернуть / развернуть"><span class="pick-caret">▾</span>${esc(label)} <span class="pick-count">${g.items.length}</span></div><div class="pick-group-body">${rows}</div></div>`;
+  }).join("");
+
+  const parents = new Map();
+  for (const [label, g] of ordered) { if (!parents.has(g.parent)) parents.set(g.parent, []); parents.get(g.parent).push(label); }
+  const grpOptions = [`<option value="">Все группы</option>`, ...[...parents].map(([par, labels]) =>
+    labels.length === 1 && labels[0] === par ? `<option value="g:${esc(par)}">${esc(par)}</option>`
+      : `<optgroup label="${esc(par)}"><option value="p:${esc(par)}">${esc(par)} — все</option>${labels.map(l => `<option value="g:${esc(l)}">${esc(l.replace(par + " · ", ""))}</option>`).join("")}</optgroup>`)].join("");
+  const availSelect = kind === "talent"
+    ? `<select class="pick-avail" data-tooltip="Фильтр по требованиям и элитным архетипам">
+        <option value="">Все таланты</option>
+        <option value="ready">Доступные мне (✓)</option>
+        ${actorElites.length ? `<option value="my-elite">Мои элитки (${esc(actorElites.join(", "))})</option>` : ""}
+        <option value="unowned">Ещё не изученные</option>
+      </select>`
+    : "";
+
+  const content = `<div class="wh-item-picker">
+    <div class="pick-top">
+      <input type="text" class="pick-search" placeholder="Поиск ${kindLabel}: название, требования, группа, склонность…"/>
+      <select class="pick-grp" data-tooltip="Показать только группу">${grpOptions}</select>
+      ${availSelect}
+      <button type="button" class="pick-custom" data-tooltip="Создать свой ${kindLabel} с нуля">＋ Своё</button>
+    </div>
+    <div class="pick-list">${body || "<em>Пусто</em>"}</div>
+  </div>`;
+
+  new Dialog({
+    title: kind === "trait" ? "Добавить черту" : (kind === "mutation" ? "Добавить мутацию / Дар" : "Покупка таланта — требования и цена XP"),
+    content,
+    buttons: { close: { label: "Закрыть" } },
+    default: "close",
+    render: html => {
+      centerPicker(html);
+      html.find(".pick-custom").on("click", async ev => {
+        ev.preventDefault();
+        const item = await Item.create({ name: kind === "trait" ? "Новая черта" : (kind === "mutation" ? "Новая мутация" : "Новый талант"), type: kind }, { parent: actor });
+        item?.sheet?.render(true);
+      });
+      html.find(".pick-add").on("click", async ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        const d = docs.find(x => x.id === ev.currentTarget.dataset.id);
+        if (!d) return;
+        if (kind === "talent") {
+          const unmet = (reqCache.get(d.id) || []).filter(r => r.ok === false);
+          if (unmet.length) {
+            const ok = await Dialog.confirm({
+              title: "Не выполнены требования таланта",
+              content: `<p>Для покупки <b>${esc(d.name)}</b> не выполнены требования:</p>
+                <ul>${unmet.map(r => `<li><b>${esc(r.text)}</b>${r.have ? ` (сейчас: ${esc(r.have)})` : ""}</li>`).join("")}</ul>
+                <p>Всё равно купить талант (по решению ГМа)?</p>`
+            });
+            if (!ok) return;
+          }
+        }
+        const obj = d.toObject();
+        delete obj._id;
+        delete obj.folder;
+        delete obj.sort;
+        let purchasedCat = null;
+        if (kind === "talent") {
+          obj.system = obj.system || {};
+          const dyn = dynamicAptKind(d.name);
+          if (dyn) {
+            const pick = await promptDynamicAptTalent(actor, d, dyn, charApts);
+            if (!pick) return;
+            obj.system.specialization = pick.label;
+            obj.system.aptitudes      = pick.apts;
+            obj.system.aptSource      = pick.key;
+            obj.system.cost           = pick.cost;
+            purchasedCat              = pick.cat;
+            if (dyn === "char") {
+              obj.system.effects = { ...(obj.system.effects || {}), charBonusStat: pick.key };
+            }
+          } else {
+            const pricing = computeTalentPricing(actor, d, charApts);
+            obj.system.cost = pricing.xp;
+            purchasedCat = pricing.cat;
+          }
+          obj.system.purchased = true;
+        }
+        await actor.createEmbeddedDocuments("Item", [obj]);
+        if (kind === "talent" && purchasedCat === "enemy") {
+          await applyCrystalMindForTalent(actor, d.name, d.system?.tier || 1, purchasedCat);
+        }
+        ui.notifications.info(kind === "talent" && obj.system?.cost
+          ? `Куплено: ${d.name} (−${obj.system.cost} XP)` : `Добавлено: ${d.name}`);
+        ev.currentTarget.closest(".pick-row")?.classList.add("just-added");
+      });
+      const toggle = row => {
+        const desc = row.querySelector(".pick-desc");
+        const exp = row.querySelector(".pick-exp");
+        const open = desc.style.display !== "none";
+        desc.style.display = open ? "none" : "block";
+        exp.textContent = open ? "▸" : "▾";
+      };
+      html.find(".pick-exp").on("click", ev => { ev.preventDefault(); toggle(ev.currentTarget.closest(".pick-row")); });
+      html.find(".pick-name").on("click", ev => toggle(ev.currentTarget.closest(".pick-row")));
+      const applyFilter = () => {
+        const q = String(html.find(".pick-search").val() || "").toLowerCase().trim();
+        const words = q.split(/\s+/).filter(Boolean);
+        const g = String(html.find(".pick-grp").val() || "");
+        const avail = String(html.find(".pick-avail").val() || "");
+        html.find(".pick-group").each((_, gr) => {
+          const inGrp = !g || (g.startsWith("p:") ? gr.dataset.parent === g.slice(2) : gr.dataset.group === g.slice(2));
+          const grpHit = words.length && words.every(w => (gr.dataset.group || "").toLowerCase().includes(w));
+          let shown = 0;
+          gr.querySelectorAll(".pick-row").forEach(r => {
+            const availOk = !avail
+              || (avail === "ready" && r.dataset.reqOk === "1")
+              || (avail === "my-elite" && r.dataset.myElite === "1")
+              || (avail === "unowned" && r.dataset.owned !== "1");
+            const ok = inGrp && availOk && (!words.length || grpHit || words.every(w => (r.dataset.hay || r.dataset.name || "").includes(w)));
+            r.classList.toggle("pick-hidden", !ok);
+            if (ok) shown++;
+          });
+          gr.style.display = shown ? "" : "none";
+          const cnt = gr.querySelector(".pick-count");
+          if (cnt) cnt.textContent = (words.length || g || avail) ? `${shown}` : `${gr.querySelectorAll(".pick-row").length}`;
+          if (words.length || g || avail) gr.classList.remove("pick-collapsed");
+        });
+      };
+      html.find(".pick-search").on("input", applyFilter);
+      html.find(".pick-grp").on("change", applyFilter);
+      html.find(".pick-avail").on("change", applyFilter);
+      html.find(".pick-group-head").on("click", ev => {
+        const gr = ev.currentTarget.closest(".pick-group");
+        gr.classList.toggle("pick-collapsed");
+        const c = gr.querySelector(".pick-caret");
+        if (c) c.textContent = gr.classList.contains("pick-collapsed") ? "▸" : "▾";
+      });
+    }
+  }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-item-picker-dialog"], ...pickerPos(720, 680) }).render(true);
+}

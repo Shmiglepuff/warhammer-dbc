@@ -291,19 +291,43 @@ export function applyGearContext(context, allItems) {
       return { ...v, targets, noTargets: targets.length === 0 };
     });
 
-  // ── Прочее снаряжение ───────────────────────────────────────────────────────
-  context.gearGear = allItems.filter(i => i.type === "gear").map(i => ({
-    id: i.id, name: gearNameRu(i.name), img: i.img,
-    quantity:    i.system.quantity,
-    weight:      i.system.weight,
-    totalWeight: Math.round((i.system.weight || 0) * (i.system.quantity || 0) * 100) / 100
-  }));
+  const shortSummary = (sys, maxLen = 110) => {
+    const raw = sys?.effect || sys?.description || sys?.notes || "";
+    const plain = String(raw).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    if (!plain) return { summary: "", summaryFull: "" };
+    const summary = plain.length > maxLen ? `${plain.slice(0, maxLen - 1).trimEnd()}…` : plain;
+    return { summary, summaryFull: plain };
+  };
 
-  context.gearTools = allItems.filter(i => i.type === "tool").map(i => ({
-    id: i.id, name: gearNameRu(i.name), img: i.img,
-    quantity: i.system.quantity,
-    weight:   i.system.weight
-  }));
+  // ── Прочее снаряжение ───────────────────────────────────────────────────────
+  context.gearGear = allItems.filter(i => i.type === "gear").map(i => {
+    const { summary, summaryFull } = shortSummary(i.system);
+    return {
+      id: i.id, name: gearNameRu(i.name), img: i.img,
+      effect:      i.system.effect || "",
+      description: i.system.description || "",
+      notes:       i.system.notes || "",
+      summary,
+      summaryFull,
+      quantity:    i.system.quantity,
+      weight:      i.system.weight,
+      totalWeight: Math.round((i.system.weight || 0) * (i.system.quantity || 0) * 100) / 100
+    };
+  });
+
+  context.gearTools = allItems.filter(i => i.type === "tool").map(i => {
+    const { summary, summaryFull } = shortSummary(i.system);
+    return {
+      id: i.id, name: gearNameRu(i.name), img: i.img,
+      effect:      i.system.effect || "",
+      description: i.system.description || "",
+      notes:       i.system.notes || "",
+      summary,
+      summaryFull,
+      quantity: i.system.quantity,
+      weight:   i.system.weight
+    };
+  });
 
   context.gearCybernetics = allItems.filter(i => i.type === "cybernetic").map(i => ({
     id: i.id, name: gearNameRu(i.name),

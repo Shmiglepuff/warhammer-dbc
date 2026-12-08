@@ -1,0 +1,95 @@
+{{!-- ── МОДИФИКАТОРЫ ХАРАКТЕРИСТИК (основной эффект) ──────────────────── --}}
+<div class="item-section">
+  <div class="item-section-title">МОДИФИКАТОРЫ ХАРАКТЕРИСТИК</div>
+  <div class="drug-stat-mods-row">
+    <div class="drug-stat-cell"><label class="drug-stat-lbl">WS</label><input type="number" name="system.statMods.ws" value="{{system.statMods.ws}}" class="drug-stat-inp"/></div>
+    <div class="drug-stat-cell"><label class="drug-stat-lbl">BS</label><input type="number" name="system.statMods.bs" value="{{system.statMods.bs}}" class="drug-stat-inp"/></div>
+    <div class="drug-stat-cell"><label class="drug-stat-lbl">S</label><input type="number" name="system.statMods.s" value="{{system.statMods.s}}" class="drug-stat-inp"/></div>
+    <div class="drug-stat-cell"><label class="drug-stat-lbl">T</label><input type="number" name="system.statMods.t" value="{{system.statMods.t}}" class="drug-stat-inp"/></div>
+    <div class="drug-stat-cell"><label class="drug-stat-lbl">Ag</label><input type="number" name="system.statMods.ag" value="{{system.statMods.ag}}" class="drug-stat-inp"/></div>
+    <div class="drug-stat-cell"><label class="drug-stat-lbl">Int</label><input type="number" name="system.statMods.int" value="{{system.statMods.int}}" class="drug-stat-inp"/></div>
+    <div class="drug-stat-cell"><label class="drug-stat-lbl">Per</label><input type="number" name="system.statMods.per" value="{{system.statMods.per}}" class="drug-stat-inp"/></div>
+    <div class="drug-stat-cell"><label class="drug-stat-lbl">WP</label><input type="number" name="system.statMods.wp" value="{{system.statMods.wp}}" class="drug-stat-inp"/></div>
+    <div class="drug-stat-cell"><label class="drug-stat-lbl">Fel</label><input type="number" name="system.statMods.fel" value="{{system.statMods.fel}}" class="drug-stat-inp"/></div>
+  </div>
+  <div class="drug-stat-hint">+ бонус / − штраф во время действия</div>
+</div>
+
+{{!-- ── СПЕЦИАЛЬНЫЕ ЭФФЕКТЫ ────────────────────────────────────────────── --}}
+<div class="item-section">
+  <div class="item-section-title">СПЕЦИАЛЬНЫЕ ЭФФЕКТЫ</div>
+  <div class="drug-fx-grid">
+
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">🩸 Снять Кровотечений</span>
+      <input type="number" name="system.specialEffects.removesBleedingLevels" value="{{system.specialEffects.removesBleedingLevels}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">😓 Снять Усталости</span>
+      <input type="number" name="system.specialEffects.removesFatigueLevels" value="{{system.specialEffects.removesFatigueLevels}}" min="0" class="drug-fx-num"/>
+    </div>
+
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">❤️ Восстановить Ран (число)</span>
+      <input type="number" name="system.specialEffects.removesWounds" value="{{system.specialEffects.removesWounds}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">❤️ Лечение (формула)</span>
+      <input type="text" name="system.specialEffects.healFormula" value="{{system.specialEffects.healFormula}}" class="drug-fx-text" placeholder="напр. 1d5+T.b"/>
+    </div>
+
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">💔 Снять Обескровливание</span>
+      <input type="number" name="system.specialEffects.removesHaemorrhagingLevels" value="{{system.specialEffects.removesHaemorrhagingLevels}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">😓 Добавить Усталость</span>
+      <input type="number" name="system.specialEffects.grantsFatigue" value="{{system.specialEffects.grantsFatigue}}" min="0" class="drug-fx-num"/>
+    </div>
+
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">💥 Урон в Раны (формула)</span>
+      <input type="text" name="system.specialEffects.woundDamage" value="{{system.specialEffects.woundDamage}}" class="drug-fx-text" placeholder="непогл., напр. 1d5"/>
+      <span class="drug-fx-lbl">💚 Лечить Ран/раунд</span>
+      <input type="text" name="system.specialEffects.healsWoundsPerRound" value="{{system.specialEffects.healsWoundsPerRound}}" class="drug-fx-text" placeholder="напр. 1d5 (по раундам)"/>
+    </div>
+
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">🛡️ Бонус vs яды</span>
+      <input type="number" name="system.specialEffects.bonusVsPoisons" value="{{system.specialEffects.bonusVsPoisons}}" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">⬇️ Уменьш. урон</span>
+      <input type="number" name="system.specialEffects.reduceDamageOnHit" value="{{system.specialEffects.reduceDamageOnHit}}" class="drug-fx-num"/>
+    </div>
+
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">✅ Снять состояние</span>
+      <select name="system.specialEffects.removesCondition" class="drug-fx-select">
+        {{> "systems/warhammer-dbc/templates/item/parts/shared/condition-select-options.hbs" selected=system.specialEffects.removesCondition includeExtra=true}}
+      </select>
+      {{#if system.specialEffects.removesCondition}}
+      <span class="drug-fx-lbl" style="margin-left:4px;" data-tooltip="0 = снять полностью">Ур.</span>
+      <input type="number" name="system.specialEffects.removesConditionLevel" value="{{system.specialEffects.removesConditionLevel}}" min="0" class="drug-fx-num"/>
+      {{/if}}
+    </div>
+
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">🔴 Наложить состояние</span>
+      <select name="system.specialEffects.grantsCondition" class="drug-fx-select">
+        {{> "systems/warhammer-dbc/templates/item/parts/shared/condition-select-options.hbs" selected=system.specialEffects.grantsCondition}}
+      </select>
+      {{#if system.specialEffects.grantsCondition}}
+      <span class="drug-fx-lbl" style="margin-left:4px;">Ур.</span>
+      <input type="number" name="system.specialEffects.grantsConditionLevel" value="{{system.specialEffects.grantsConditionLevel}}" min="1" class="drug-fx-num"/>
+      {{/if}}
+    </div>
+
+    <div class="drug-fx-checks">
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.specialEffects.woundsToToughness" {{#if system.specialEffects.woundsToToughness}}checked{{/if}}/> 💪 Урон → T (Stim)</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.specialEffects.immuneToPoisons" {{#if system.specialEffects.immuneToPoisons}}checked{{/if}}/> 🛡️ Иммунитет к ядам</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.specialEffects.counteractsDrugs" {{#if system.specialEffects.counteractsDrugs}}checked{{/if}}/> 🔄 Нейтрализует препараты</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.specialEffects.removesRadiation" {{#if system.specialEffects.removesRadiation}}checked{{/if}}/> ☢️ Лечит радиацию</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.specialEffects.noSleepNeeded" {{#if system.specialEffects.noSleepNeeded}}checked{{/if}}/> 🌙 Не нужен сон</label>
+      <label class="drug-fx-cb-label"><input type="checkbox" name="system.specialEffects.noFatigueFromMarch" {{#if system.specialEffects.noFatigueFromMarch}}checked{{/if}}/> 🏃 Нет Усталости от марша</label>
+    </div>
+
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">📌 Особый эффект</span>
+      <input type="text" name="system.specialEffects.customEffect" value="{{system.specialEffects.customEffect}}" class="drug-fx-wide" placeholder="Произвольный эффект..."/>
+    </div>
+
+  </div>
+</div>

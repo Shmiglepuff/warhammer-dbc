@@ -1,0 +1,77 @@
+{{!-- Нацеливание, поддержание, требования, книга/источник и доп. типы психосилы --}}
+  <div class="weapon-row">
+    <label class="wr-label" data-tooltip="Длительность действия (напр. PR Раундов, 1 Ход, Поддержание)">Длительность</label>
+    <input type="text" name="system.duration" value="{{system.duration}}" class="wr-input-md" placeholder="PR Раундов"/>
+
+    <label class="wr-label" data-tooltip="Режим нацеливания в HUD и автоматике">Цель</label>
+    <select name="system.targetMode" class="wr-select-sm">
+      {{#each psyTargetModeOptions as |tm|}}
+      <option value="{{tm.key}}" {{#if (eq @root.system.targetMode tm.key)}}selected{{/if}}>{{tm.label}}</option>
+      {{/each}}
+    </select>
+
+    <label class="wr-label" data-tooltip="Макс. число целей (число или формула: PR, 2*PR, W.b)">Макс. целей</label>
+    <input type="text" name="system.maxTargets" value="{{system.maxTargets}}" class="wr-input-sm psy-formula-inp" placeholder="PR"/>
+
+    <label class="wr-label" data-tooltip="Цикл (X) (стр. 290): при эPR ≥ X поддержание бесплатно (лимит ½I.b ▲; Малые — вне лимита)">Цикл (X)</label>
+    <input type="number" name="system.cycle" value="{{system.cycle}}" min="0" class="wr-input-xs"/>
+  </div>
+
+  <div class="weapon-row">
+    <label class="drug-fx-cb-label">
+      <input type="checkbox" name="system.sustainable" {{#if system.sustainable}}checked{{/if}}/>
+      Поддерживаемая
+    </label>
+    {{#if system.sustainable}}
+    <label class="wr-label" data-tooltip="Снижение текущего PR за поддержание (обычно 1)">Подд. (PR)</label>
+    <input type="number" name="system.sustainCost" value="{{system.sustainCost}}" min="0" class="wr-input-xs"/>
+    <label class="wr-label" data-tooltip="Какое действие требуется для поддержания силы">Действие подд.</label>
+    <select name="system.sustainAction" class="wr-select-sm">
+      <option value="free"     {{#if (eq system.sustainAction "free")}}selected{{/if}}>Свободное</option>
+      <option value="reaction" {{#if (eq system.sustainAction "reaction")}}selected{{/if}}>Реакция</option>
+      <option value="half"     {{#if (eq system.sustainAction "half")}}selected{{/if}}>Полудействие</option>
+      <option value="full"     {{#if (eq system.sustainAction "full")}}selected{{/if}}>Полное</option>
+    </select>
+    {{/if}}
+  </div>
+
+  <div class="weapon-row">
+    <label class="wr-label">Требование</label>
+    <input type="text" name="system.requirement" value="{{system.requirement}}" class="wr-input-lg" placeholder="напр. W 40, Природа: Несвязанный…"/>
+  </div>
+
+  <div class="weapon-row">
+    <label class="wr-label">Книга</label>
+    <select name="system.book" class="wr-select">
+      {{#each psyBookOptions as |bk|}}
+      <option value="{{bk.key}}" {{#if (eq @root.system.book bk.key)}}selected{{/if}}>{{bk.label}}</option>
+      {{/each}}
+    </select>
+    <label class="wr-label">Источник</label>
+    <input type="text" name="system.source" value="{{system.source}}" class="wr-input-lg" placeholder="Корбук DoomBC, стр. 295"/>
+  </div>
+
+  {{!-- Доп. типы (extraTypes) --}}
+  <div class="weapon-props-section">
+    <div class="weapon-props-head">
+      <label class="wr-label">Доп. типы и теги</label>
+      <select class="xtype-add-select">
+        <option value="">＋ добавить тип…</option>
+        {{#each extraTypesAvailable as |t|}}
+        <option value="{{t.key}}">{{t.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{#if extraTypesActive.length}}
+    <div class="weapon-props-list">
+      {{#each extraTypesActive as |t|}}
+      <div class="wprop-chip">
+        <span class="wprop-name">{{t.label}}</span>
+        <span class="wprop-slash">X:</span>
+        <input type="text" class="xtype-x psy-chip-inp" data-index="{{t.idx}}" data-type="{{t.type}}" value="{{t.x}}" placeholder="—" data-tooltip="Значение X (число или формула)"/>
+        <button type="button" class="ix-chip-del xtype-remove" data-index="{{t.idx}}" data-type="{{t.type}}" data-tooltip="Убрать тип">✕</button>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>

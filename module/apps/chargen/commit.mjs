@@ -126,10 +126,14 @@ export class CharGenCommitMixin {
           };
         })() : null
       });
-      this._dropDraft();
+      this._committing = true;
+      clearTimeout(this._draftTimer);
+      this._draftTimer = null;
       await new Promise(r => setTimeout(r, 900));
+      this._dropDraft();
       this.close();
     } catch (e) {
+      this._committing = false;
       console.error("warhammer-dbc | chargen", e);
       ui.notifications.error("Не удалось внести персонажа в реестр — подробности в консоли.");
       file?.classList.remove("stamping");

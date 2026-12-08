@@ -197,9 +197,10 @@ export function initiativePlan(actor) {
   const hrInit = getAstartesHouseruleMods(actor).init || 0;
   if (hrInit) parts.push(`Астартес (хоумрул) +${hrInit}`);
   // Модификаторы ActiveEffect (`wda.init` / `system.initiative`, включая баффы психосил).
-  const aeInit = _aeInitDelta(actor, b("ag") + tmod + maskInit + hrInit);
+  const preAeInit = best.v + tmod + maskInit + fieldMod + fast + clawInit + hrInit;
+  const aeInit = _aeInitDelta(actor, preAeInit);
   if (aeInit) parts.push(`эффекты ${aeInit >= 0 ? "+" : ""}${aeInit}`);
-  return { dice, bonus: best.v + tmod + maskInit + fieldMod + fast + clawInit + hrInit + aeInit, tie, parts };
+  return { dice, bonus: preAeInit + aeInit, tie, parts };
 }
 
 /** Участник боя с инициативой по правилам системы. */
@@ -227,7 +228,11 @@ export async function autoRollInitiative(combat, ids) {
   }
 }
 
+let _initiativeRegistered = false;
+
 export function registerInitiative() {
+  if (_initiativeRegistered) return;
+  _initiativeRegistered = true;
   CONFIG.Combatant.documentClass = WhCombatant;
   game.settings.register(SYS, SETTING, {
     name: "Автоброс Инициативы",

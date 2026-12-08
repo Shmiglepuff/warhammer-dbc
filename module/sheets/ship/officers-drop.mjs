@@ -103,6 +103,7 @@ export function bindOfficerEditListeners(sheet, html) {
     await sheet.actor.update({ "system.officers": officers });
   });
   html.find(".ship-officer-title").on("change", async ev => {
+    ev.stopPropagation();
     const id = ev.currentTarget.closest("[data-officer-id]")?.dataset.officerId;
     const officers = foundry.utils.deepClone(sheet.actor.system.officers || []);
     const o = officers.find(x => x.id === id);
@@ -118,7 +119,7 @@ export function bindOfficerEditListeners(sheet, html) {
   let dragOfficer = null;
   html.find(".ship-officer-grip").on("dragstart", ev => {
     dragOfficer = ev.currentTarget.closest("[data-officer-id]")?.dataset.officerId;
-    const dt = ev.originalEvent?.dataTransfer;
+    const dt = ev.originalEvent?.dataTransfer ?? ev.dataTransfer;
     if (dt) { dt.effectAllowed = "move"; dt.setData("text/plain", "wh-officer-reorder"); }
   });
   html.find(".ship-officer-grip").on("dragend", () => {
@@ -128,7 +129,8 @@ export function bindOfficerEditListeners(sheet, html) {
   html.find(".ship-officer-row").on("dragover", ev => {
     if (!dragOfficer) return;               // не наша перестановка — не мешаем посадке
     ev.preventDefault();
-    if (ev.originalEvent?.dataTransfer) ev.originalEvent.dataTransfer.dropEffect = "move";
+    const dt = ev.originalEvent?.dataTransfer ?? ev.dataTransfer;
+    if (dt) dt.dropEffect = "move";
   });
   html.find(".ship-officer-row").on("dragenter", ev => {
     if (dragOfficer) ev.currentTarget.classList.add("wh-drag-over");

@@ -96,6 +96,7 @@ export function bindVehicleCombatListeners(sheet, html) {
     await setDaemonResource(cur + 1);
   });
   html.find(".veh-ds-res-input").on("change", async ev => {
+    ev.stopPropagation();
     const val = parseInt(ev.currentTarget.value);
     if (Number.isFinite(val)) await setDaemonResource(val);
   });
@@ -135,6 +136,7 @@ export function bindVehicleCombatListeners(sheet, html) {
   html.find(".veh-weapon-open").on("click", ev => actor.items.get(idOf(ev))?.sheet.render(true));
 
   html.find(".veh-weapon-swap").on("change", async ev => {
+    ev.stopPropagation();
     const id = idOf(ev);
     const name = ev.currentTarget.value;
     const item = actor.items.get(id);
@@ -150,6 +152,7 @@ export function bindVehicleCombatListeners(sheet, html) {
   });
 
   html.find(".veh-mount-field").on("change", ev => {
+    ev.stopPropagation();
     const id = idOf(ev);
     const el = ev.currentTarget;
     const val = el.type === "checkbox" ? el.checked

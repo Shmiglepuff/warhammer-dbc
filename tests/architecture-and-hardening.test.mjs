@@ -43,20 +43,51 @@ test("sector-ix ixRow and ixFrame escape raw XSS payloads without double-escapin
   assert.ok(frame.includes("&lt;b&gt;Bad&lt;/b&gt;"));
 });
 
-test("all 10 decomposed monolith facades stay thin and keep their modular subdirectories intact", () => {
+test("all 30 decomposed monolith facades stay thin and keep their modular block directories intact", () => {
   const facades = [
-    ["module/hooks.mjs", "module/hooks", 100],
-    ["module/combat/attack.mjs", "module/combat/attack", 100],
-    ["module/sheets/sheet-helpers.mjs", "module/sheets/helpers", 120],
-    ["module/sheets/item-sheet.mjs", "module/sheets/item", 140],
-    ["module/sheets/ship-sheet.mjs", "module/sheets/ship", 160],
-    ["module/sheets/character/creation.mjs", "module/sheets/character/creation", 100],
-    ["module/automation/combat/chat-actions.mjs", "module/automation/combat/chat-actions", 100],
-    ["module/apps/chargen.mjs", "module/apps/chargen", 240],
-    ["module/apps/sector-drawer.mjs", "module/apps/sector", 220],
-    ["module/seed/libraries.mjs", "module/seed/libraries", 60]
+    // v0.4–v0.5 blocks
+    ["module/hooks.mjs", "module/hooks", 100, 4],
+    ["module/combat/attack.mjs", "module/combat/attack", 100, 4],
+    ["module/sheets/sheet-helpers.mjs", "module/sheets/helpers", 120, 4],
+    ["module/sheets/item-sheet.mjs", "module/sheets/item", 140, 4],
+    ["module/sheets/ship-sheet.mjs", "module/sheets/ship", 160, 4],
+    ["module/sheets/character/creation.mjs", "module/sheets/character/creation", 100, 4],
+    ["module/automation/combat/chat-actions.mjs", "module/automation/combat/chat-actions", 100, 4],
+    ["module/apps/chargen.mjs", "module/apps/chargen", 240, 4],
+    ["module/apps/sector-drawer.mjs", "module/apps/sector", 220, 4],
+    ["module/seed/libraries.mjs", "module/seed/libraries", 60, 4],
+    // v0.6.0 strict modular block rebuild
+    ["module/data/derived/character.mjs", "module/data/derived/character", 60, 10],
+    ["module/helpers/socket-auth.mjs", "module/helpers/socket-auth", 60, 7],
+    ["module/combat/damage.mjs", "module/combat/damage", 120, 6],
+    ["module/combat/psy-effects.mjs", "module/combat/psy", 100, 7],
+    ["module/combat/command.mjs", "module/combat/command", 100, 5],
+    ["module/combat/auto-combat.mjs", "module/combat/auto-combat", 80, 5],
+    ["module/combat/vehicle.mjs", "module/combat/vehicle", 80, 6],
+    ["module/loyalists/engines.mjs", "module/constants/loyalist-engines", 20, 7],
+    ["module/automation/core/derived-effects.mjs", "module/automation/core/derived", 130, 6],
+    ["module/automation/combat/ablative-undo.mjs", "module/automation/combat/ablative", 70, 4],
+    ["module/automation/combat/reaction-tracker.mjs", "module/automation/combat/reactions", 60, 3],
+    ["module/automation/combat/turn-automation.mjs", "module/automation/combat/turn", 60, 4],
+    ["module/automation/combat/two-weapon.mjs", "module/automation/combat/two-weapon", 50, 3],
+    ["module/automation/apps/elite-engine-hub.mjs", "module/automation/apps/elite-hub", 60, 4],
+    ["module/automation/apps/minion-manager.mjs", "module/automation/apps/minions", 60, 4],
+    ["module/automation/apps/hotbar-macros.mjs", "module/automation/apps/hotbar", 50, 3],
+    ["module/automation/rules/elite-gear.mjs", "module/automation/rules/elite", 50, 4],
+    ["module/automation/rules/talent-pack.mjs", "module/automation/rules/talents", 40, 3],
+    ["module/seed/world-sync.mjs", "module/seed/world-sync", 40, 6],
+    ["module/apps/veil.mjs", "module/apps/veil", 40, 6],
+    ["module/apps/cogitator.mjs", "module/apps/cogitator", 30, 7],
+    ["module/apps/action-wheel.mjs", "module/apps/action-wheel", 30, 5],
+    ["module/apps/protectorate-engine.mjs", "module/apps/protectorate", 70, 10],
+    ["module/apps/protectorate-ui.mjs", "module/apps/protectorate", 30, 10],
+    ["module/apps/hud.mjs", "module/apps/hud", 30, 4],
+    ["module/sheets/character/psy.mjs", "module/sheets/character", 60, 10],
+    ["module/sheets/character/attack.mjs", "module/sheets/character", 80, 10],
+    ["module/sheets/character/pickers.mjs", "module/sheets/character", 50, 10],
+    ["module/sheets/item/psy-constructor.mjs", "module/sheets/item", 60, 8]
   ];
-  for (const [facadeRel, dirRel, maxLines] of facades) {
+  for (const [facadeRel, dirRel, maxLines, minBlocks] of facades) {
     const facadePath = path.join(root, facadeRel);
     const dirPath = path.join(root, dirRel);
     assert.ok(fs.existsSync(facadePath), `Missing facade: ${facadeRel}`);
@@ -64,8 +95,67 @@ test("all 10 decomposed monolith facades stay thin and keep their modular subdir
     const lines = fs.readFileSync(facadePath, "utf8").split(/\r?\n/).length;
     assert.ok(lines <= maxLines, `Facade ${facadeRel} grew too large: ${lines} lines (max ${maxLines})`);
     const subFiles = fs.readdirSync(dirPath).filter(f => f.endsWith(".mjs"));
-    assert.ok(subFiles.length >= 4, `Expected >= 4 modular blocks in ${dirRel}, got ${subFiles.length}`);
+    assert.ok(subFiles.length >= minBlocks, `Expected >= ${minBlocks} modular blocks in ${dirRel}, got ${subFiles.length}`);
   }
+});
+
+test("strict architectural layer boundaries hold (zero forbidden upward imports)", () => {
+  const FORBIDDEN = [
+    ["constants", "automation"],
+    ["constants", "apps"],
+    ["constants", "sheets"],
+    ["constants", "boot"],
+    ["constants", "seed"],
+    ["helpers", "apps"],
+    ["helpers", "sheets"],
+    ["helpers", "boot"],
+    ["helpers", "seed"],
+    ["combat", "sheets"],
+    ["combat", "apps"],
+    ["combat", "boot"],
+    ["combat", "seed"],
+    ["combat", "root"],
+    ["loyalists", "apps"],
+    ["loyalists", "sheets"],
+    ["ui", "apps"],
+    ["ui", "sheets"],
+    ["sheets", "seed"],
+    ["apps", "boot"]
+  ];
+  const forbiddenSet = new Set(FORBIDDEN.map(([a, b]) => `${a}->${b}`));
+  const IMP_RE = /(?:import\s+(?:[\s\S]*?\s+from\s+)?|export\s+[\s\S]*?\s+from\s+|import\s*\()\s*["']([^"']+)["']/g;
+  const walk = (dir, out = []) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(p, out);
+      else if (ent.name.endsWith(".mjs")) out.push(p);
+    }
+    return out;
+  };
+  const files = walk(path.join(root, "module"));
+  const hits = [];
+  for (const f of files) {
+    const rel = path.relative(root, f).replace(/\\/g, "/");
+    const fromLayer = rel.split("/")[1];
+    const txt = fs.readFileSync(f, "utf8");
+    IMP_RE.lastIndex = 0;
+    let m;
+    while ((m = IMP_RE.exec(txt)) !== null) {
+      const spec = m[1];
+      if (!spec.startsWith(".")) continue;
+      const targetRel = path.relative(root, path.resolve(path.dirname(f), spec)).replace(/\\/g, "/");
+      const toLayer = targetRel.startsWith("module/") ? targetRel.split("/")[1] : "root";
+      if (forbiddenSet.has(`${fromLayer}->${toLayer}`)) {
+        hits.push(`[${fromLayer}->${toLayer}] ${rel} -> ${targetRel}`);
+      }
+    }
+  }
+  assert.deepEqual(hits, [], `Forbidden architectural layer violations:\n${hits.join("\n")}`);
+
+  // Eager boot lean check: toad-rules must stay decoupled from heavy loyalists.mjs & toad-extra.mjs
+  const toadRulesSrc = fs.readFileSync(path.join(root, "module/helpers/toad-rules.mjs"), "utf8");
+  assert.ok(!toadRulesSrc.includes("loyalists.mjs"), "toad-rules.mjs must not import 952KB loyalists.mjs");
+  assert.ok(!toadRulesSrc.includes("toad-extra.mjs"), "toad-rules.mjs must not import 143KB toad-extra.mjs");
 });
 
 test("seed/runner.mjs ETag watch list covers every seed/libraries/*.mjs sub-module", () => {

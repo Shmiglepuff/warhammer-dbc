@@ -1,54 +1,62 @@
 // module/boot/notes.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
-import { registerHooks } from "../hooks.mjs";
-
 // Заметки сцены: убираем серую подложку (по настройке) и держим название всегда видимым (по флагу).
 function _whNoteAlways(note) {
-  try { return !!note?.document?.getFlag?.("warhammer-dbc", "alwaysShowLabel"); } catch (e) { return false; }
+  try { return !!note?.document?.getFlag?.("warhammer-dbc", "alwaysShowLabel"); } catch { return false; }
 }
 // Включает постоянный показ названия и убирает обводку (stroke) у текста ярлыка.
-// В PIXI v8/Foundry v14 strokeThickness может быть undefined, поэтому проверяем
-// флаг _whStyled и реальную ширину stroke, чтобы не перерисовывать текстуру на каждый refreshNote.
+// В PIXI v8/Foundry v14 strokeThickness может быть undefined, а refreshNote может сбросить t.style —
+// проверяем ссылку на t.style и реальное состояние stroke/dropShadow, чтобы переприменять стиль
+// при сбросе Foundry, но не перерисовывать текстуру зря на каждый refreshNote.
 function _whStyleLabel(note) {
   const t = note?.tooltip;
   if (!t) return;
   t.visible = true; t.renderable = true;
-  if (!t.style || t._whStyled) return;
+  if (!t.style) return;
   const strokeW = typeof t.style.strokeThickness === "number"
     ? t.style.strokeThickness
     : (typeof t.style.stroke === "object" ? (t.style.stroke?.width ?? 0) : (t.style.stroke ? 1 : 0));
   const hasShadow = !!t.style.dropShadow;
+  if (t._whStyled && t._whStyledRef === t.style && strokeW === 0 && !hasShadow) return;
   if (strokeW !== 0 || hasShadow) {
     if ("strokeThickness" in t.style) t.style.strokeThickness = 0;
     t.style.stroke = null;
     if (t.style.dropShadow !== undefined) t.style.dropShadow = false;
-    try { t.updateText?.(false); } catch (e) {}   // принудительно перерисовать текст без обводки
+    try { t.updateText?.(false); } catch (e) { console.warn("warhammer-dbc | note tooltip updateText:", e); }
   }
   t._whStyled = true;
+  t._whStyledRef = t.style;
 }
 Hooks.on("drawNote", (note) => {
   try {
     if (game.settings.get("warhammer-dbc", "hideNoteFrame")) {
       const ci = note.controlIcon;
       if (ci) {
-        if (ci.bg) { try { ci.bg.clear(); } catch (e) {} ci.bg.visible = false; }
+        if (ci.bg) { try { ci.bg.clear(); } catch (e) { console.warn("warhammer-dbc | note bg clear:", e); } ci.bg.visible = false; }
         if (ci.border) ci.border.visible = false;
       }
     }
     if (_whNoteAlways(note)) _whStyleLabel(note);
-  } catch (e) {}
+  } catch (e) { console.warn("warhammer-dbc | drawNote:", e); }
 });
 // Не прятать название при уводе курсора, если включено «всегда показывать».
 Hooks.on("hoverNote", (note, hovered) => {
-  try { if (!hovered && _whNoteAlways(note)) _whStyleLabel(note); } catch (e) {}
+  try { if (!hovered && _whNoteAlways(note)) _whStyleLabel(note); } catch (e) { console.warn("warhammer-dbc | hoverNote:", e); }
 });
 // Главное: после каждой перерисовки заметки заново включаем видимость названия и убираем обводку,
 // иначе Foundry прячет ярлык (показ только при наведении) и возвращает stroke.
 Hooks.on("refreshNote", (note) => {
-  try { if (_whNoteAlways(note)) _whStyleLabel(note); } catch (e) {}
+  try { if (_whNoteAlways(note)) _whStyleLabel(note); } catch (e) { console.warn("warhammer-dbc | refreshNote:", e); }
 });
 // При обновлении заметки перерисовываем её (чтобы галочка применилась сразу).
 Hooks.on("updateNote", (doc) => {
-  try { doc.object?.draw?.(); } catch (e) {}
+  try {
+    const res = doc.object?.draw?.();
+    if (res && typeof res.catch === "function") {
+      res.catch(e => console.warn("warhammer-dbc | updateNote draw:", e));
+    }
+  } catch (e) {
+    console.warn("warhammer-dbc | updateNote draw:", e);
+  }
 });
 
 // Добавляем в окно настройки заметки галочку «Всегда показывать название».
@@ -68,6 +76,3 @@ Hooks.on("renderNoteConfig", (app, html) => {
     app.setPosition?.({ height: "auto" });
   } catch (e) { console.warn("warhammer-dbc | renderNoteConfig", e); }
 });
-
-// Регистрируем hooks
-registerHooks();

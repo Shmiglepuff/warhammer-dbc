@@ -12,7 +12,7 @@ import { gearNameRu }                                          from "../../const
 import { techMeta }                                            from "../../constants/tech-header.mjs";
 import { DISC_COLOR, PSY_ICON, PSY_TARGETED,
          TECH_COLOR, TECH_ICON, splitName }                    from "../../constants/power-colors.mjs";
-import { summarizePsyPowerBadges, resolvePsyCastPreview }      from "../item/psy-constructor.mjs";
+import { summarizePsyPowerBadges, resolvePsyCastPreview }      from "../../helpers/psy-preview.mjs";
 import { buildItemChatHtml }                                   from "../character/qol-helpers.mjs";
 import { applyChatMode, chatMode }                             from "../../helpers/utils.mjs";
 import { esc }                                                 from "../../helpers/html.mjs";
@@ -20,11 +20,12 @@ import { esc }                                                 from "../../helpe
 const RES_LABEL = { cognition: "Когниция", energy: "Энергия" };
 const IRON_MOD  = { poor: "−10", common: "0", good: "+5", best: "+10" };
 
-let _psyChatDelegated = false;
+let _psyChatClickInstalled = false;
 
 function _ensurePsyChatDelegation() {
-  if (_psyChatDelegated || typeof document === "undefined") return;
-  _psyChatDelegated = true;
+  if (_psyChatClickInstalled || typeof document === "undefined" || document._psyChatClickInstalled) return;
+  _psyChatClickInstalled = true;
+  document._psyChatClickInstalled = true;
   document.addEventListener("click", async (ev) => {
     const btn = ev.target?.closest?.(".psy-chat-btn[data-item-id]");
     if (!btn) return;
@@ -38,7 +39,8 @@ function _ensurePsyChatDelegation() {
       if (actorUuid && typeof fromUuid === "function") actor = await fromUuid(actorUuid);
     } catch (_e) { /* fallback below */ }
     if (!actor && actorId) actor = game?.actors?.get?.(actorId) || null;
-    const item = actor?.items?.get?.(itemId);
+    if (!actor || (!actor.isOwner && !game.user?.isGM)) return;
+    const item = actor.items?.get?.(itemId);
     if (!item || typeof ChatMessage === "undefined") return;
     const badges = summarizePsyPowerBadges(item.system);
     const badgeHtml = badges.length

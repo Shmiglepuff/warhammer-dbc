@@ -69,6 +69,7 @@ export function unnaturalRating(actor, charKey) {
   const s = actor?.system;
   if (!s || !charKey) return 0;
   const k = String(charKey).toLowerCase();
+  if (k === "ag" && s.armorStripUnnaturalAg) return 0;
   const rawTrait = Number(s.traitCharBonus?.[k]) || 0;
   const armorUnS = k === "s" ? (Number(s.armorUnS) || 0) : 0;
   const baseTrait = (k === "s" && armorUnS > 0) ? Math.max(rawTrait, armorUnS) : rawTrait;

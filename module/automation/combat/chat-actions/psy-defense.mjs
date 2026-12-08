@@ -12,12 +12,18 @@ import {
   evaluateDice,
   postChatCard
 } from "../../core/utils.mjs";
+import { isImplantInstalled } from "../../core/actor-access.mjs";
+import {
+  evalD100Test,
+  degWord,
+  failWord,
+  unnaturalForChar,
+  critFailThreshold
+} from "../../core/rules-math.mjs";
 import {
   evaluateFatiguePenalty,
   guardAndConsumeReactionOnClick
 } from "../reaction-tracker.mjs";
-import { evalD100Test } from "../turn-automation.mjs";
-import { degWord, failWord, unnaturalForChar, critFailThreshold } from "./card-parser.mjs";
 
 const CHAR_ABBR = Object.freeze({
   ws: "WS", bs: "BS", s: "S", t: "T", ag: "Ag",
@@ -30,15 +36,51 @@ function scoreRollOutcome(test, rv) {
     - (Number(rv) || 0) / 1000;
 }
 
-/** Проверить наличие Нуль-поля (Null Field) на акторе. */
+/** Проверить, активен / надет / установлен ли предмет Нуль-поля (предмет в рюкзаке не работает). */
+function isNullFieldItemActive(actor, item) {
+  if (!item) return false;
+  const t = item.type;
+  if (["trait", "talent", "ability", "mutation"].includes(t)) return true;
+  const sys = item.system || {};
+  if (sys.activatable && !sys.active) return false;
+  if (t === "implant" || t === "cybernetic") {
+    return isImplantInstalled(item);
+  }
+  if (t === "armorMod") {
+    const installedOn = String(sys.installedOn || "").trim();
+    if (installedOn) {
+      const items = actor?.items;
+      const host = typeof items?.get === "function"
+        ? items.get(installedOn)
+        : [...(items || [])].find(x => x?.id === installedOn || x?._id === installedOn);
+      return Boolean(host && (host.system?.equipped === true || host.system?.worn === true));
+    }
+    return sys.installed === true || sys.equipped === true || sys.active === true;
+  }
+  if (t === "armor") {
+    return sys.equipped === true || sys.worn === true;
+  }
+  if (t === "gear" || t === "tool") {
+    if (sys.equipped === false || sys.worn === false) return false;
+    return sys.equipped === true
+      || sys.worn === true
+      || (typeof sys.worn === "string" && sys.worn.trim() !== "")
+      || sys.installed === true
+      || sys.active === true;
+  }
+  return Boolean(sys.equipped || sys.worn || sys.installed || sys.active);
+}
+
+/** Проверить наличие активного Нуль-поля (Null Field) на акторе. */
 function actorHasNullField(actor) {
   if (!actor) return false;
   if (actor.system?.conditions?.nullField) return true;
   if (getFlag(actor, NS, "nullField") || getAutoFlag(actor, "nullField")) return true;
-  return hasItemBySlugOrPattern(actor, {
+  const matches = findItemsBySlugOrPattern(actor, {
     slug: "null-field",
     pattern: /\bNull Field\b|Нуль-поле/i
   });
+  return matches.some(it => isNullFieldItemActive(actor, it));
 }
 
 /** Проверить, активен / надет / установлен ли предмет Психического Капюшона. */
@@ -48,7 +90,7 @@ function isPsychicHoodItemActive(actor, item) {
   if (sys.equipped === false || sys.worn === false) return false;
   if (sys.activatable && !sys.active) return false;
   if (item.type === "implant" || item.type === "cybernetic") {
-    return Boolean(getFlag(item, NS, "installed"));
+    return isImplantInstalled(item);
   }
   if (item.type === "armorMod" && sys.installedOn) {
     const items = actor?.items;
@@ -404,27 +446,26 @@ export async function rollDenyTheWitch(defenderActor, {
     data.threshold -= 10;
     data.mods.push({ key: "denyNoHood", label: "Deny the Witch (без Пси-Капюшона)", value: -10 });
   } else if (data.hasPsychicHood) {
+    const baseHoodBonus = (!data.hasBastion && data.currentPR > 0) ? (data.currentPR * 5) : 0;
     let hoodBonusAdded = 0;
-    if (!data.hasBastion && data.currentPR > 0) {
-      hoodBonusAdded = data.hasPsychicHoodTraining
-        ? Math.min(20, data.currentPR * 5)
-        : data.currentPR * 5;
-      if (hoodBonusAdded > 0) {
-        data.totalMod += hoodBonusAdded;
-        data.threshold += hoodBonusAdded;
-        data.mods.push({ key: "psychicHood", label: `Пси-Капюшон (+${data.currentPR}×5)`, value: hoodBonusAdded });
-      }
+    if (baseHoodBonus > 0) {
+      hoodBonusAdded = baseHoodBonus;
+      data.totalMod += hoodBonusAdded;
+      data.threshold += hoodBonusAdded;
+      data.mods.push({ key: "psychicHood", label: `Пси-Капюшон (+${data.currentPR}×5)`, value: hoodBonusAdded });
     }
     if (data.hasPsychicHoodTraining) {
       const existingHoodOrBastion = data.hasBastion ? (data.currentPR * 5) : hoodBonusAdded;
-      const trainingBonus = Math.max(0, Math.min(10, 20 - existingHoodOrBastion));
+      // Psychic Hood Training добавляет до +10 (до капа +20), НИКОГДА не урезая базовый бонус капюшона PR×5 при PR 5+!
+      const targetTotal = Math.max(existingHoodOrBastion, Math.min(20, existingHoodOrBastion + 10));
+      const trainingBonus = Math.max(0, targetTotal - existingHoodOrBastion);
       if (trainingBonus > 0) {
         data.totalMod += trainingBonus;
         data.threshold += trainingBonus;
         data.mods.push({ key: "psychicHoodTraining", label: "Psychic Hood Training (кап +20)", value: trainingBonus });
       }
       const bPR = Number(defenderActor.system?.psyker?.rating) || 0;
-      data.notes.push(`Psychic Hood Training: +${trainingBonus} к Пси-Капюшону (суммарный бонус капюшона/талантов не выше +20), дальность +${bPR * 5} м (+бPR×5 м).`);
+      data.notes.push(`Psychic Hood Training: +${trainingBonus} к Пси-Капюшону (бонус таланта до капа +20), дальность +${bPR * 5} м (+бPR×5 м).`);
     }
   }
 

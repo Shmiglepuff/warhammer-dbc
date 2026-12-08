@@ -337,6 +337,7 @@ export const ShipCrewCargoDefileMixin = {
 
     } else if (way === "shore") {
       const x = SHORE_LEAVE.find(o => o.key === html.find("#cr-shore").val());
+      if (!x) return;
       const cur = Number(this.actor.system.crew?.morale) || 0;
       await this._adjustCrew({ cm: caps.cmMax - cur });
       await say("Увольнение на берег",
@@ -407,6 +408,7 @@ export const ShipCrewCargoDefileMixin = {
   async _rollMutinyQuell(html) {
     const key = html.find("input[name=mq-way]:checked").val() || "command";
     const a   = MUTINY_APPROACHES.find(x => x.key === key);
+    if (!a) return;
     const tv  = parseInt(html.find("#mq-skill").val()) || 0;
     const rv  = parseInt(html.find("#mq-rebels").val()) || 0;
 
@@ -474,6 +476,7 @@ export function bindCrewCargoDefileListeners(sheet, html) {
     await it.update({ "system.quantity": q });
   });
   html.find(".cargo-qty-input").change(async ev => {
+    ev.stopPropagation();
     const it = cargoOf(ev);
     if (it) await it.update({ "system.quantity": Math.max(0, Number(ev.currentTarget.value) || 0) });
   });

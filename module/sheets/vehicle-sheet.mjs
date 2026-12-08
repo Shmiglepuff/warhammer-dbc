@@ -2,6 +2,7 @@
 // Тонкий фасад листа техники: делегирует контекст, диалоги и слушатели модулям в module/sheets/vehicle/.
 
 import { WhActorSheetBase } from "./v2/legacy-sheet.mjs";
+import { ensureVehicleTemplates } from "../helpers/template-loader.mjs";
 import { closeContextMenu } from "./v2/dom-compat.mjs";
 import { prepareVehicleContext } from "./vehicle/context.mjs";
 import {
@@ -30,6 +31,11 @@ export class WarhammerVehicleSheet extends WhActorSheetBase {
     });
   }
 
+  async _prepareContext(options) {
+    await ensureVehicleTemplates();
+    return super._prepareContext(options);
+  }
+
   getData() {
     return prepareVehicleContext(this, super.getData());
   }
@@ -39,7 +45,7 @@ export class WarhammerVehicleSheet extends WhActorSheetBase {
 
   async _onDrop(event) {
     let data = null;
-    try { data = JSON.parse(event.dataTransfer.getData("text/plain")); } catch { /* нет данных */ }
+    try { data = JSON.parse(event?.dataTransfer?.getData("text/plain") || "null"); } catch { /* нет данных */ }
     if (data && (data.type === "Token" || data.type === "Actor")) {
       return this._onDropActor(event, data);
     }

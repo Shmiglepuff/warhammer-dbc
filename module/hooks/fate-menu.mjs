@@ -37,6 +37,22 @@ function _parseCardThreshold(content) {
   return Number.isFinite(n) ? n : null;
 }
 
+function _resolveCardCharKey(message) {
+  const fl = message?.flags?.["warhammer-dbc"];
+  const direct = fl?.charKey || fl?.attack?.charKey || fl?.testChar || "";
+  if (direct) return String(direct).toLowerCase();
+  const text = String(message?.content || "").replace(/<[^>]+>/g, " ");
+  const m = text.match(/\b(WS|BS|Ag|WP|Int|Per|Fel|Inf|Cor)\s*[:(]?\s*\d/i);
+  if (m) {
+    const k = m[1].toLowerCase();
+    return k === "cor" ? "cor" : k;
+  }
+  if (/\bУклонение\b/i.test(text)) return "ag";
+  if (/\bПарирование\b/i.test(text)) return "ws";
+  if (/\bСтрах\b|\bМорал/i.test(text)) return "wp";
+  return "";
+}
+
 function _isD100Roll(roll) {
   if (!roll) return false;
   if (/\b1d100\b/i.test(String(roll.formula || ""))) return true;
@@ -70,11 +86,12 @@ export function attachFateContextMenu(message, html) {
     if (activeCloseMenu) activeCloseMenu();
     document.querySelectorAll(".wh-fate-context-menu").forEach(m => m.remove());
 
-    // Определяем актора — по speaker сообщения
+    // Определяем актора — по speaker сообщения (поддержка мульти-сцены через speaker.scene)
     const speaker = message.speaker;
     let actor = null;
     if (speaker?.token) {
-      const tokenDoc = canvas.tokens?.get(speaker.token)?.document
+      const tokenDoc = (speaker.scene ? game.scenes?.get(speaker.scene)?.tokens?.get(speaker.token) : null)
+        ?? canvas.tokens?.get(speaker.token)?.document
         ?? game.scenes?.active?.tokens?.get(speaker.token);
       actor = tokenDoc?.actor;
     }
@@ -160,7 +177,13 @@ export function attachFateContextMenu(message, html) {
         return ui.notifications.warn("⚠️ Нет прав на трату Очков Судьбы этого персонажа.");
       }
 
-      // Тратим очко судьбы
+      const atk = message.flags?.["warhammer-dbc"]?.attack;
+      const atkActor = atk ? _resolveAttackActor(atk, actor) : null;
+      const atkItem  = atk ? atkActor?.items?.get(atk.itemId) : null;
+      const roll = rolls[0];
+      if (!atkItem && !roll) return;
+
+      // Тратим очко судьбы только после проверки наличия броска/предмета атаки
       const curFate = Number(actor.system?.fate?.value ?? fateVal);
       if (curFate <= 0) return;
       const nextFate = curFate - 1;
@@ -168,36 +191,28 @@ export function attachFateContextMenu(message, html) {
 
       // Если это была атака — повторяем атаку целиком (новый бросок d100,
       // место попадания, урон, кнопки защиты), не списывая повторно ОД и патроны.
-      const atk = message.flags?.["warhammer-dbc"]?.attack;
-      if (atk) {
-        const atkActor = _resolveAttackActor(atk, actor);
-        const atkItem  = atkActor?.items?.get(atk.itemId);
-        if (atkItem) {
-          await runWithoutAPSpend(atkActor, () =>
-            _executeAttackRoll(atkActor, atkItem, atk.charKey, atk.threshold,
-              atk.rofMode, atk.aimTarget, { ...(atk.opts || {}), skipAmmo: true, skipAP: true })
-          );
-          ui.notifications.info(
-            `✨ ${actor.name} тратит ${ft.one} на переброс атаки! Осталось: ${nextFate}`);
-          return;
-        }
+      if (atk && atkItem) {
+        await runWithoutAPSpend(atkActor, () =>
+          _executeAttackRoll(atkActor, atkItem, atk.charKey, atk.threshold,
+            atk.rofMode, atk.aimTarget, { ...(atk.opts || {}), skipAmmo: true, skipAP: true })
+        );
+        ui.notifications.info(
+          `✨ ${actor.name} тратит ${ft.one} на переброс атаки! Осталось: ${nextFate}`);
+        return;
       }
-
-      // Перебрасываем все кости из сообщения
-      const roll = rolls[0];
-      if (!roll) return;
 
       // Строим новый бросок с той же формулой
       const newRoll = new Roll(roll.formula);
       await newRoll.evaluate();
 
       const rollMode = chatMode();
+      const charKey  = _resolveCardCharKey(message);
 
       // Извлекаем порог из старого сообщения (включая отрицательные)
       const threshold = _parseCardThreshold(message.content);
 
       const rv  = newRoll.total;
-      const t   = threshold !== null ? evalTest(rv, threshold, testOpts(actor)) : null;
+      const t   = threshold !== null ? evalTest(rv, threshold, testOpts(actor, charKey)) : null;
       const hit = t ? t.success : null;
       const deg = t ? t.deg : null;
 
@@ -242,14 +257,14 @@ export function attachFateContextMenu(message, html) {
         return ui.notifications.warn("⚠️ Нет прав на трату Очков Судьбы этого персонажа.");
       }
 
-      // Тратим очко судьбы
+      const roll = rolls[0];
+      if (!roll) return;
+
+      // Тратим очко судьбы только после проверки наличия броска
       const curFate = Number(actor.system?.fate?.value ?? fateVal);
       if (curFate <= 0) return;
       const nextFate = curFate - 1;
       await actor.update({ "system.fate.value": nextFate });
-
-      const roll = rolls[0];
-      if (!roll) return;
 
       const oldRv = roll.total;
 
@@ -274,6 +289,7 @@ export function attachFateContextMenu(message, html) {
       // Извлекаем порог из сообщения (включая отрицательные)
       const threshold = _parseCardThreshold(message.content);
       const rollMode  = chatMode();
+      const charKey   = _resolveCardCharKey(message);
 
       let newThr = null;
       let shownRv = oldRv;
@@ -281,7 +297,7 @@ export function attachFateContextMenu(message, html) {
       let outcomeHtml = "";
       if (threshold !== null) {
         newThr = threshold + 10;
-        evT = evalTest(oldRv, newThr, testOpts(actor));
+        evT = evalTest(oldRv, newThr, testOpts(actor, charKey));
         outcomeHtml = `<div class="roll-dice">Бросок: <b>${oldRv}</b> <span style="font-size:0.82em;color:var(--cog-phos, #6ee7b7);">(порог +10)</span></div>`;
       } else {
         shownRv = Math.max(1, oldRv - 10);

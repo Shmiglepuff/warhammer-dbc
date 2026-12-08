@@ -8,6 +8,7 @@
 
 const _cache = new Map();
 const _indexCache = new Map();
+let _packCacheInstalled = false;
 
 /** Все документы компендиума (из кэша после первого запроса). */
 export function packDocs(id) {
@@ -15,7 +16,10 @@ export function packDocs(id) {
   if (!pack) return Promise.resolve([]);
   let p = _cache.get(id);
   if (!p) {
-    p = pack.getDocuments().catch(err => { _cache.delete(id); throw err; });
+    p = pack.getDocuments().catch(err => {
+      if (_cache.get(id) === p) _cache.delete(id);
+      throw err;
+    });
     _cache.set(id, p);
   }
   return p;
@@ -28,7 +32,10 @@ export function packIndex(id, fields = []) {
   const key = `${id}|${fields.slice().sort().join(",")}`;
   let p = _indexCache.get(key);
   if (!p) {
-    p = pack.getIndex(fields.length ? { fields } : undefined).catch(err => { _indexCache.delete(key); throw err; });
+    p = pack.getIndex(fields.length ? { fields } : undefined).catch(err => {
+      if (_indexCache.get(key) === p) _indexCache.delete(key);
+      throw err;
+    });
     _indexCache.set(key, p);
   }
   return p;
@@ -46,6 +53,8 @@ export function invalidatePack(id) {
 
 /** Сброс по изменениям в компендиумах (без фонового прогрева на старте — он вызывал фризы через 8–20с). */
 export function installPackCache(_warm = []) {
+  if (_packCacheInstalled) return;
+  _packCacheInstalled = true;
   for (const type of ["Item", "Actor", "JournalEntry", "RollTable"]) {
     for (const ev of ["create", "update", "delete"]) {
       Hooks.on(ev + type, doc => { if (doc?.pack) invalidatePack(doc.pack); });

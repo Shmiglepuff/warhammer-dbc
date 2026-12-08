@@ -1,0 +1,164 @@
+{{!-- ── СЕКЦИЯ 2: БОЕВОЙ ПРОФИЛЬ И УРОН (всегда доступна!) ─────────────── --}}
+<details class="item-section psy-ctor-sec" {{#if psyHasCombatProfile}}open{{/if}}>
+  <summary class="item-section-title">
+    <span>БОЕВОЙ ПРОФИЛЬ, УРОН И ВСТРЕЧНЫЙ ТЕСТ</span>
+    <span class="psy-sec-hint">{{#if system.damage}}{{system.damage}}{{else}}нажмите, чтобы добавить урон/встречный{{/if}}</span>
+  </summary>
+
+  <div class="psy-sec-body">
+    <div class="weapon-row">
+      <label class="wr-label" data-tooltip="Формула урона: PR, 2*PR, ½PR(окр.▲), W.b, Успехи (напр. 1d10+2*PR)">Урон</label>
+      <input type="text" name="system.damage" value="{{system.damage}}" class="wr-input-md psy-formula-inp" placeholder="1d10+2*PR"/>
+
+      <label class="wr-label">Тип</label>
+      <select name="system.damageType" class="wr-select-sm">
+        {{#each psyDamageTypeOptions as |lbl k|}}
+        <option value="{{k}}" {{#if (eq @root.system.damageType k)}}selected{{/if}}>{{lbl}}</option>
+        {{/each}}
+      </select>
+
+      <label class="wr-label" data-tooltip="Подвид урона (стр. 42): Cr — без Мягкой брони и ½ шлема, El — без Проводящей, Fr — Флак ×2">Подвид</label>
+      <select name="system.damageSubtype" class="wr-select-sm">
+        {{#each psyDamageSubtypeOptions as |ds|}}
+        <option value="{{ds.key}}" {{#if (eq @root.system.damageSubtype ds.key)}}selected{{/if}}>{{ds.label}}</option>
+        {{/each}}
+      </select>
+
+      <label class="wr-label">Проб. (число)</label>
+      <input type="number" name="system.penetration" value="{{system.penetration}}" min="0" class="wr-input-xs"/>
+
+      <label class="wr-label" data-tooltip="Формула пробития от эPR (PR, 2*PR, ½PR(окр.▲)) — главнее числа">Проб. (формула)</label>
+      <input type="text" name="system.penFormula" value="{{system.penFormula}}" class="wr-input-sm psy-formula-inp" placeholder="PR"/>
+    </div>
+
+    {{!-- Встречный тест цели (opposed) --}}
+    <div class="weapon-row">
+      <label class="wr-label" data-tooltip="Встречный тест цели (стр. 25): в чате появится кнопка «Сопротивление цели».">Встречный (vs)</label>
+      <select name="system.opposed.char" class="wr-select-sm">
+        {{#each psyOpposedCharOptions as |oc|}}
+        <option value="{{oc.key}}" {{#if (eq @root.system.opposed.char oc.key)}}selected{{/if}}>{{oc.label}}</option>
+        {{/each}}
+      </select>
+      {{#if system.opposed.char}}
+      <label class="wr-label">Мод. цели</label>
+      <input type="number" name="system.opposed.mod" value="{{system.opposed.mod}}" class="wr-input-xs" data-tooltip="Модификатор встречного теста цели"/>
+      <label class="drug-fx-cb-label" data-tooltip="vss: Провалы проигравшего не прибавляются к Успехам победителя">
+        <input type="checkbox" name="system.opposed.safe" {{#if system.opposed.safe}}checked{{/if}}/>
+        безопасный (vss)
+      </label>
+      {{/if}}
+    </div>
+
+    {{!-- Урон в характеристику --}}
+    <div class="weapon-row">
+      <label class="wr-label" data-tooltip="Если сила наносит урон напрямую в характеристику, а не в Раны">Урон в хар-ку</label>
+      <select name="system.charDamageStat" class="wr-select-sm">
+        <option value="" {{#if (eq system.charDamageStat "")}}selected{{/if}}>— нет —</option>
+        {{#each charBonusOptions as |c|}}
+        <option value="{{c.key}}" {{#if (eq @root.system.charDamageStat c.key)}}selected{{/if}}>{{c.abbr}} — {{c.label}}</option>
+        {{/each}}
+      </select>
+      <label class="wr-label">Формула</label>
+      <input type="text" name="system.charDamageFormula" value="{{system.charDamageFormula}}" class="wr-input-md psy-formula-inp" placeholder="напр. 1d5 или PR"/>
+    </div>
+
+    {{!-- Особые свойства атаки (с формульными рейтингами ratingF / rating2F) --}}
+    <div class="weapon-props-section">
+      <div class="weapon-props-head">
+        <label class="wr-label">Свойства атаки (поддержка формул: PR, ½PR(окр.▲), 1+Успехи)</label>
+        <select class="wprop-add-select">
+          <option value="">＋ добавить свойство…</option>
+          {{#each weaponPropsAvailable as |d|}}
+          <option value="{{d.key}}">{{d.label}} ({{d.en}})</option>
+          {{/each}}
+        </select>
+      </div>
+      {{#if weaponPropsActive.length}}
+      <div class="weapon-props-list">
+        {{#each weaponPropsActive as |p|}}
+        <div class="wprop-chip" data-tooltip="{{p.def.desc}}">
+          <span class="wprop-name">{{p.def.label}}</span>
+          {{#if p.hasRating}}
+          <input type="text" class="psy-wprop-input psy-chip-inp" data-key="{{p.key}}" data-slot="1" value="{{p.ratingDisplay}}" placeholder="X / PR" data-tooltip="Рейтинг X (число или формула от эPR)"/>
+          {{/if}}
+          {{#if p.hasRating2}}
+          <span class="wprop-slash">/</span>
+          <input type="text" class="psy-wprop-input psy-chip-inp" data-key="{{p.key}}" data-slot="2" value="{{p.rating2Display}}" placeholder="Y / 2d10+PR" data-tooltip="Второй рейтинг Y (число, кубы или формула)"/>
+          {{/if}}
+          <button type="button" class="wprop-remove" data-key="{{p.key}}" data-tooltip="Удалить свойство">✕</button>
+        </div>
+        {{/each}}
+      </div>
+      {{/if}}
+    </div>
+
+    {{!-- Доп. профили атаки --}}
+    <div class="psy-subblock">
+      <div class="psy-subblock-head">
+        <span>Доп. профили атаки</span>
+        <button type="button" class="psy-profile-add btn-add-small" data-tooltip="Добавить альтернативный профиль урона">＋ профиль</button>
+      </div>
+      {{#if psyProfiles.length}}
+      {{#each psyProfiles as |pf|}}
+      <div class="psy-rep-card">
+        <div class="psy-rep-top">
+          <input type="text" class="psy-profile-field psy-inp-grow" data-index="{{pf.idx}}" data-field="label" value="{{pf.label}}" placeholder="Название профиля (напр. Луч / Аура)"/>
+          <button type="button" class="ix-chip-del psy-profile-remove" data-index="{{pf.idx}}" data-tooltip="Удалить профиль">✕</button>
+        </div>
+        <div class="psy-rep-grid">
+          <label class="psy-mini-f"><span>Урон</span><input type="text" class="psy-profile-field psy-formula-inp" data-index="{{pf.idx}}" data-field="damage" value="{{pf.damage}}" placeholder="1d10+PR"/></label>
+          <label class="psy-mini-f"><span>Тип</span>
+            <select class="psy-profile-field" data-index="{{pf.idx}}" data-field="damageType">
+              {{#each @root.psyDamageTypeOptions as |lbl k|}}
+              <option value="{{k}}" {{#if (eq pf.damageType k)}}selected{{/if}}>{{lbl}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="psy-mini-f"><span>Подвид</span>
+            <select class="psy-profile-field" data-index="{{pf.idx}}" data-field="damageSubtype">
+              {{#each @root.psyDamageSubtypeOptions as |ds|}}
+              <option value="{{ds.key}}" {{#if (eq pf.damageSubtype ds.key)}}selected{{/if}}>{{ds.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="psy-mini-f"><span>Пб (число)</span><input type="number" class="psy-profile-field" data-index="{{pf.idx}}" data-field="penetration" value="{{pf.penetration}}"/></label>
+          <label class="psy-mini-f"><span>Пб (форм.)</span><input type="text" class="psy-profile-field psy-formula-inp" data-index="{{pf.idx}}" data-field="penFormula" value="{{pf.penFormula}}" placeholder="PR"/></label>
+        </div>
+        <div class="psy-rep-grid psy-rep-grid-2">
+          <label class="psy-mini-f"><span>Свойства (через запятую)</span><input type="text" class="psy-profile-field" data-index="{{pf.idx}}" data-field="propsText" value="{{pf.propsText}}" placeholder="Flame, Blast (PR), Tearing"/></label>
+          <div class="psy-rep-inline">
+            <label class="psy-mini-f"><span>Урон в хар-ку</span>
+              <select class="psy-profile-field" data-index="{{pf.idx}}" data-field="charDamageStat">
+                <option value="" {{#if (eq pf.charDamageStat "")}}selected{{/if}}>— нет —</option>
+                {{#each @root.charBonusOptions as |c|}}
+                <option value="{{c.key}}" {{#if (eq pf.charDamageStat c.key)}}selected{{/if}}>{{c.abbr}}</option>
+                {{/each}}
+              </select>
+            </label>
+            <label class="psy-mini-f"><span>Формула</span><input type="text" class="psy-profile-field psy-formula-inp" data-index="{{pf.idx}}" data-field="charDamageFormula" value="{{pf.charDamageFormula}}" placeholder="1d5"/></label>
+          </div>
+        </div>
+      </div>
+      {{/each}}
+      {{/if}}
+    </div>
+
+    {{!-- Вариации броска --}}
+    <div class="psy-subblock">
+      <div class="psy-subblock-head">
+        <span>Вариации броска (режимы / альтернативные модификаторы)</span>
+        <button type="button" class="psy-variant-add btn-add-small" data-tooltip="Добавить вариацию манифестации">＋ вариация</button>
+      </div>
+      {{#if psyVariants.length}}
+      {{#each psyVariants as |v|}}
+      <div class="psy-rep-row psy-variant-row">
+        <input type="text" class="psy-variant-field" data-index="{{v.idx}}" data-field="label" value="{{v.label}}" placeholder="На врага / Режим А"/>
+        <input type="number" class="psy-variant-field psy-num-sm" data-index="{{v.idx}}" data-field="testMod" value="{{v.testMod}}" data-tooltip="Модификатор психотеста"/>
+        <input type="text" class="psy-variant-field" data-index="{{v.idx}}" data-field="note" value="{{v.note}}" placeholder="Памятка к вариации"/>
+        <button type="button" class="ix-chip-del psy-variant-remove" data-index="{{v.idx}}" data-tooltip="Удалить вариацию">✕</button>
+      </div>
+      {{/each}}
+      {{/if}}
+    </div>
+  </div>
+</details>

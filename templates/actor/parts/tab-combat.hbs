@@ -157,7 +157,7 @@
 
   {{!-- ═══ СИЛОВОЕ ПОЛЕ — отдельная строка под основной сеткой ═══ --}}
   {{#if activeShield}}
-  <div class="shield-combat-bar shield-bar-active"> <div class="shield-bar-left"> <span class="shield-bar-icon"> {{#if (eq activeShield.shieldNature "technological")}}{{else}}{{/if}}
+  <div class="shield-combat-bar shield-bar-active"> <div class="shield-bar-left"> <span class="shield-bar-icon"> {{#if (eq activeShield.shieldNature "technological")}}<i class="fa-solid fa-microchip" aria-hidden="true"></i>{{else}}<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>{{/if}}
       </span> <span class="shield-bar-title">СИЛОВОЕ ПОЛЕ</span> <span class="shield-bar-name">{{activeShield.name}}</span> <span class="shield-bar-type shield-type-{{activeShield.shieldType}}"> {{#if (eq activeShield.shieldType "dome")}}Купол{{/if}}
         {{#if (eq activeShield.shieldType "deflector")}}Дефлектор{{/if}}
         {{#if (eq activeShield.shieldType "penetrating")}}Сквозной{{/if}}
@@ -170,9 +170,9 @@
       </button> </div> </div> {{else}}
 
   {{!-- Нет активного щита --}}
-  <div class="shield-combat-bar shield-bar-inactive"> <div class="shield-bar-left"> <span class="shield-bar-icon shield-bar-icon-off"></span> <span class="shield-bar-title">СИЛОВОЕ ПОЛЕ</span> <span class="shield-bar-empty-text">Нет активного щита</span> </div> {{#if inactiveShields.length}}
+  <div class="shield-combat-bar shield-bar-inactive"> <div class="shield-bar-left"> <span class="shield-bar-icon shield-bar-icon-off"><i class="fa-solid fa-shield" aria-hidden="true"></i></span> <span class="shield-bar-title">СИЛОВОЕ ПОЛЕ</span> <span class="shield-bar-empty-text">Нет активного щита</span> </div> {{#if inactiveShields.length}}
     <div class="shield-bar-inactive-list"> {{#each inactiveShields as |s|}}
-      <div class="shield-bar-inactive-item"> <span class="shield-bar-inactive-name"> {{#if (eq s.shieldNature "technological")}}{{else}}{{/if}}
+      <div class="shield-bar-inactive-item"> <span class="shield-bar-inactive-name"> {{#if (eq s.shieldNature "technological")}}<i class="fa-solid fa-microchip" aria-hidden="true"></i>{{else}}<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>{{/if}}
           {{s.name}}
         </span> <button type="button" class="shield-toggle-btn shield-bar-btn shield-bar-btn-on" data-item-id="{{s.id}}" data-tooltip="Активировать: {{s.name}}"> Активировать
         </button> </div> {{/each}}
@@ -196,52 +196,7 @@
     <div class="bcx-sec"><span class="bcx-sec-t"><i class="fa-solid fa-khanda"></i> Ближний бой</span></div>
     <div class="wpx-list">
       {{#each combatMeleeWeapons as |w|}}
-      <article class="wpx-card {{#if w.isMelee}}is-melee{{else}}is-ranged{{/if}} {{#if w.magEmpty}}is-empty{{/if}}" data-item-id="{{w.id}}">
-        <img class="wpx-img" src="{{w.img}}" alt=""/>
-        <div class="wpx-main">
-          <div class="wpx-name">
-            <span class="wpx-ru">{{w.nameRu}}</span>{{#if w.nameEn}}<span class="wpx-en">{{w.nameEn}}</span>{{/if}}
-            {{#if w.hasMods}}<span class="wpx-mods" data-tooltip="Модификации: {{w.modNames}}"><i class="fa-solid fa-screwdriver-wrench"></i> {{w.modNames}}</span>{{/if}}
-          </div>
-          <div class="wpx-stats">
-            <span class="wpx-st wpx-class">{{w.weaponClass}}</span>
-            <span class="wpx-st wpx-dmg" data-tooltip="Урон"><i class="fa-solid fa-burst"></i> {{w.damage}} <em>{{w.damageType}}</em></span>
-            <span class="wpx-st" data-tooltip="Пробитие"><small>Пб</small> {{w.penetration}}</span>
-            {{#if w.isMelee}}{{#if w.balance}}<span class="wpx-st" data-tooltip="Баланс"><small>Бал.</small> {{w.balance}}</span>{{/if}}
-            {{else}}<span class="wpx-st" data-tooltip="Дальность"><small>Дальн.</small> {{w.range}} м</span><span class="wpx-st" data-tooltip="Скорострельность: одиночный / полуавтомат / автомат"><small>СКС</small> {{w.rof}}</span>{{/if}}
-          </div>
-          {{#if w.specialList.length}}<div class="wpx-special">{{#each w.specialList as |sp|}}<span>{{sp}}</span>{{/each}}</div>{{/if}}
-          {{#unless w.isMelee}}
-          <div class="wpx-ammo">
-            {{#if w.compatAmmo.length}}
-            <select class="weapon-ammo-select" data-item-id="{{w.id}}">
-              <option value="">— стандартные —</option>
-              {{#each w.compatAmmo as |ammo|}}<option value="{{ammo.id}}" {{#if ammo.loaded}}selected{{/if}} {{#if (eq ammo.quantity 0)}}disabled{{/if}}>{{ammo.name}}{{#if ammo.modStr}} [{{ammo.modStr}}]{{/if}} ×{{ammo.quantity}}</option>{{/each}}
-            </select>
-            {{else}}<span class="wpx-noammo">стандартные боеприпасы</span>{{/if}}
-            {{#if w.magazineMax}}
-            <span class="wpx-mag {{#if w.magLow}}is-low{{/if}} {{#if w.magEmpty}}is-empty{{/if}}" data-tooltip="Магазин {{w.magazineCur}} / {{w.magazineMax}}">
-              <span class="wpx-mag-bar"><i style="width:{{w.magPct}}%"></i></span><b>{{w.magazineCur}}</b><small>/{{w.magazineMax}}</small>
-            </span>
-            <button type="button" class="weapon-reload-btn wpx-reload" data-item-id="{{w.id}}" data-tooltip="Перезарядить: {{w.name}}"><i class="fa-solid fa-rotate"></i></button>
-            {{/if}}
-          </div>
-          {{/unless}}
-          {{#if w.isShield}}
-          <div class="wpx-shield shield-ctl-cell" data-item-id="{{w.id}}">
-            <span class="shield-ap-badge" data-tooltip="Броня щита на прикрываемых зонах">AP {{w.shieldAP}}</span>
-            <span class="shield-cover" data-tooltip="Что прикрывает щит">{{w.shieldCoverage}}</span>
-            <button type="button" class="shield-hand-btn {{#if (eq w.shieldHand 'left')}}is-on{{/if}}" data-item-id="{{w.id}}" data-hand="left" data-tooltip="Щит в левой руке">Л</button>
-            <button type="button" class="shield-hand-btn {{#if (eq w.shieldHand 'right')}}is-on{{/if}}" data-item-id="{{w.id}}" data-hand="right" data-tooltip="Щит в правой руке">П</button>
-            <button type="button" class="shield-raise-btn {{#if w.shieldRaised}}is-on{{/if}}" data-item-id="{{w.id}}" data-tooltip="Поднять щит: прикрывает зоны «в скобках»">{{#if w.shieldRaised}}Щит поднят{{else}}Поднять щит{{/if}}</button>
-          </div>
-          {{/if}}
-        </div>
-        <div class="wpx-fire">
-          <small>{{w.ckLabel}} ≤</small><b>{{w.attackThreshold}}</b>
-          <button type="button" class="weapon-attack-roll wpx-atk" data-item-id="{{w.id}}" data-tooltip="Атака: {{w.name}}" {{#if w.magEmpty}}disabled{{/if}}><i class="fa-solid {{#if w.isMelee}}fa-hand-fist{{else}}fa-crosshairs{{/if}}"></i> {{#if w.isMelee}}Удар{{else}}Огонь{{/if}}</button>
-        </div>
-      </article>
+      {{> "systems/warhammer-dbc/templates/actor/parts/combat-weapon-card.hbs" w=w}}
       {{/each}}
     </div>
     {{/if}}
@@ -249,52 +204,7 @@
     <div class="bcx-sec"><span class="bcx-sec-t"><i class="fa-solid fa-gun"></i> Дальний бой</span></div>
     <div class="wpx-list">
       {{#each combatRangedWeapons as |w|}}
-      <article class="wpx-card {{#if w.isMelee}}is-melee{{else}}is-ranged{{/if}} {{#if w.magEmpty}}is-empty{{/if}}" data-item-id="{{w.id}}">
-        <img class="wpx-img" src="{{w.img}}" alt=""/>
-        <div class="wpx-main">
-          <div class="wpx-name">
-            <span class="wpx-ru">{{w.nameRu}}</span>{{#if w.nameEn}}<span class="wpx-en">{{w.nameEn}}</span>{{/if}}
-            {{#if w.hasMods}}<span class="wpx-mods" data-tooltip="Модификации: {{w.modNames}}"><i class="fa-solid fa-screwdriver-wrench"></i> {{w.modNames}}</span>{{/if}}
-          </div>
-          <div class="wpx-stats">
-            <span class="wpx-st wpx-class">{{w.weaponClass}}</span>
-            <span class="wpx-st wpx-dmg" data-tooltip="Урон"><i class="fa-solid fa-burst"></i> {{w.damage}} <em>{{w.damageType}}</em></span>
-            <span class="wpx-st" data-tooltip="Пробитие"><small>Пб</small> {{w.penetration}}</span>
-            {{#if w.isMelee}}{{#if w.balance}}<span class="wpx-st" data-tooltip="Баланс"><small>Бал.</small> {{w.balance}}</span>{{/if}}
-            {{else}}<span class="wpx-st" data-tooltip="Дальность"><small>Дальн.</small> {{w.range}} м</span><span class="wpx-st" data-tooltip="Скорострельность: одиночный / полуавтомат / автомат"><small>СКС</small> {{w.rof}}</span>{{/if}}
-          </div>
-          {{#if w.specialList.length}}<div class="wpx-special">{{#each w.specialList as |sp|}}<span>{{sp}}</span>{{/each}}</div>{{/if}}
-          {{#unless w.isMelee}}
-          <div class="wpx-ammo">
-            {{#if w.compatAmmo.length}}
-            <select class="weapon-ammo-select" data-item-id="{{w.id}}">
-              <option value="">— стандартные —</option>
-              {{#each w.compatAmmo as |ammo|}}<option value="{{ammo.id}}" {{#if ammo.loaded}}selected{{/if}} {{#if (eq ammo.quantity 0)}}disabled{{/if}}>{{ammo.name}}{{#if ammo.modStr}} [{{ammo.modStr}}]{{/if}} ×{{ammo.quantity}}</option>{{/each}}
-            </select>
-            {{else}}<span class="wpx-noammo">стандартные боеприпасы</span>{{/if}}
-            {{#if w.magazineMax}}
-            <span class="wpx-mag {{#if w.magLow}}is-low{{/if}} {{#if w.magEmpty}}is-empty{{/if}}" data-tooltip="Магазин {{w.magazineCur}} / {{w.magazineMax}}">
-              <span class="wpx-mag-bar"><i style="width:{{w.magPct}}%"></i></span><b>{{w.magazineCur}}</b><small>/{{w.magazineMax}}</small>
-            </span>
-            <button type="button" class="weapon-reload-btn wpx-reload" data-item-id="{{w.id}}" data-tooltip="Перезарядить: {{w.name}}"><i class="fa-solid fa-rotate"></i></button>
-            {{/if}}
-          </div>
-          {{/unless}}
-          {{#if w.isShield}}
-          <div class="wpx-shield shield-ctl-cell" data-item-id="{{w.id}}">
-            <span class="shield-ap-badge" data-tooltip="Броня щита на прикрываемых зонах">AP {{w.shieldAP}}</span>
-            <span class="shield-cover" data-tooltip="Что прикрывает щит">{{w.shieldCoverage}}</span>
-            <button type="button" class="shield-hand-btn {{#if (eq w.shieldHand 'left')}}is-on{{/if}}" data-item-id="{{w.id}}" data-hand="left" data-tooltip="Щит в левой руке">Л</button>
-            <button type="button" class="shield-hand-btn {{#if (eq w.shieldHand 'right')}}is-on{{/if}}" data-item-id="{{w.id}}" data-hand="right" data-tooltip="Щит в правой руке">П</button>
-            <button type="button" class="shield-raise-btn {{#if w.shieldRaised}}is-on{{/if}}" data-item-id="{{w.id}}" data-tooltip="Поднять щит: прикрывает зоны «в скобках»">{{#if w.shieldRaised}}Щит поднят{{else}}Поднять щит{{/if}}</button>
-          </div>
-          {{/if}}
-        </div>
-        <div class="wpx-fire">
-          <small>{{w.ckLabel}} ≤</small><b>{{w.attackThreshold}}</b>
-          <button type="button" class="weapon-attack-roll wpx-atk" data-item-id="{{w.id}}" data-tooltip="Атака: {{w.name}}" {{#if w.magEmpty}}disabled{{/if}}><i class="fa-solid {{#if w.isMelee}}fa-hand-fist{{else}}fa-crosshairs{{/if}}"></i> {{#if w.isMelee}}Удар{{else}}Огонь{{/if}}</button>
-        </div>
-      </article>
+      {{> "systems/warhammer-dbc/templates/actor/parts/combat-weapon-card.hbs" w=w}}
       {{/each}}
     </div>
     {{/if}}

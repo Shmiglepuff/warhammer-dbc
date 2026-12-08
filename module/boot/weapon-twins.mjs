@@ -51,28 +51,39 @@ Hooks.on("createItem", async (item, options, userId) => {
   if (game.user.id !== userId) return;
   const actor = item.parent;
   if (!(actor instanceof Actor)) return;
-  // Ссылку берём из предмета, а если её там нет — из библиотеки по имени.
-  // Компендиум мог быть засеян до появления поля, и полагаться только на
-  // него нельзя: пара просто молча не создавалась бы.
-  const link = item.system?.linkedWeapon
-    || (["gear", "tool", "implant"].includes(item.type) ? await _twinLinkByName(item.name) : "");
-  if (!link) return;
-  // Сам боевой профиль второго профиля не порождает.
-  if (item.getFlag(TWIN_FLAG, "twinOf")) return;
-  // Уже есть пара (перетащили лист целиком / повторный хук) — не плодим.
-  if (actor.items.some(i => i.getFlag(TWIN_FLAG, "twinOf") === item.id)) return;
-  if (actor.items.some(i => i.name === link && i.id !== item.id)) return;
+  try {
+    // Ссылку берём из предмета, а если её там нет — из библиотеки по имени.
+    // Компендиум мог быть засеян до появления поля, и полагаться только на
+    // него нельзя: пара просто молча не создавалась бы.
+    const link = item.system?.linkedWeapon
+      || (["gear", "tool", "implant", "cybernetic"].includes(item.type) ? await _twinLinkByName(item.name) : "");
+    if (!link) return;
+    // Сам боевой профиль второго профиля не порождает.
+    if (item.getFlag(TWIN_FLAG, "twinOf")) return;
+    // Предмет мог быть удалён, пока грузились библиотеки.
+    if (!actor.items.get(item.id)) return;
+    // Уже есть пара (перетащили лист целиком / повторный хук) — не плодим.
+    const existingTwinId = item.getFlag(TWIN_FLAG, "twinId");
+    if (existingTwinId && actor.items.get(existingTwinId)) return;
+    if (actor.items.some(i => i.getFlag(TWIN_FLAG, "twinOf") === item.id)) return;
 
-  const doc = await _twinLookup(link);
-  if (!doc) {
-    return ui.notifications?.warn(
-      `«${item.name}»: боевой профиль «${link}» не найден в компендиуме оружия.`);
+    const doc = await _twinLookup(link);
+    if (!doc) {
+      return ui.notifications?.warn(
+        `«${item.name}»: боевой профиль «${link}» не найден в компендиуме оружия.`);
+    }
+    // Повторная проверка после асинхронного поиска в компендиуме (защита от осиротевшего двойника).
+    if (!actor.items.get(item.id)) return;
+    if (actor.items.some(i => i.getFlag(TWIN_FLAG, "twinOf") === item.id)) return;
+
+    const obj = doc.toObject();
+    delete obj._id;
+    foundry.utils.setProperty(obj, `flags.${TWIN_FLAG}.twinOf`, item.id);
+    const [made] = await actor.createEmbeddedDocuments("Item", [obj]);
+    if (made && actor.items.get(item.id)) await item.setFlag(TWIN_FLAG, "twinId", made.id);
+  } catch (err) {
+    console.error("Warhammer DBC | weapon-twins createItem:", err);
   }
-  const obj = doc.toObject();
-  delete obj._id;
-  foundry.utils.setProperty(obj, `flags.${TWIN_FLAG}.twinOf`, item.id);
-  const [made] = await actor.createEmbeddedDocuments("Item", [obj]);
-  if (made) await item.setFlag(TWIN_FLAG, "twinId", made.id);
 });
 
 Hooks.on("deleteItem", async (item, options, userId) => {
@@ -88,9 +99,13 @@ Hooks.on("deleteItem", async (item, options, userId) => {
   if (!partner) return;
   _twinDeleting.add(partnerId);
   try {
-    await actor.deleteEmbeddedDocuments("Item", [partnerId]);
+    const deleted = await actor.deleteEmbeddedDocuments("Item", [partnerId]);
+    if (!Array.isArray(deleted) || !deleted.length) {
+      _twinDeleting.delete(partnerId);
+    }
   } catch (err) {
-    _twinDeleting.delete(partnerId);
     console.error("Warhammer DBC | не удалось удалить парный предмет", err);
+  } finally {
+    _twinDeleting.delete(partnerId);
   }
 });

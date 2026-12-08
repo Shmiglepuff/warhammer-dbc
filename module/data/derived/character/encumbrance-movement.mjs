@@ -1,0 +1,158 @@
+// module/data/derived/character/encumbrance-movement.mjs
+// Stage 9: вес и грузоподъёмность, пассив Мириады Масок Арлекина,
+// итоговый размер (sizeTotal), скорости движения, полёт (flyer) и Инициатива.
+
+import { _calcMaxCarry } from "../../../helpers/utils.mjs";
+import { getArmorModEffects } from "../../../combat/armor-mods.mjs";
+import { getHarlequinRoleMask } from "../../../constants/harlequin-masques.mjs";
+import { itemHasMech } from "../../../constants/mech-slugs.mjs";
+import { calcMovement } from "../movement.mjs";
+import { POWER_ARMOR_TYPES, _findItem, _getFlag, feudalCarryBonusForActor } from "./predicates.mjs";
+
+export function prepareEncumbranceAndMovement(ctx) {
+  const {
+    actor, system, items, itemsById, buckets, chars, tb,
+    armorModFxByArmor, armorCarrySBonus, armorSize,
+    armorNoRun, armorNoMove, armorModFlyer,
+    traitSizeMod, traitSizeMin, traitSpeedMod, traitInitMod,
+    itemFlyerRating, psyFlyerRating, hrAstartes
+  } = ctx;
+
+  // ── Вес и грузоподъёмность ────────────────────────────────────────────
+  let totalWeight = 0;
+  for (const item of items) {
+    const s = item.system || {};
+    const w = parseFloat(s.weight) || 0;
+    if (item.type === "armor" && s.equipped && POWER_ARMOR_TYPES.has(s.armorType)) {
+      continue;
+    }
+    if (item.type === "armor" && s.equipped) {
+      const aFx = armorModFxByArmor.get(item) || getArmorModEffects(actor, item);
+      const pct = Number(aFx.weightPct) || 0;
+      totalWeight += pct ? Math.max(0, w * (1 + pct / 100)) : w;
+      continue;
+    }
+    if (item.type === "armorMod" && s.installedOn) {
+      const host = _findItem(actor?.items, items, s.installedOn, itemsById);
+      if (host && (!host.type || host.type === "armor") && host.system?.equipped && POWER_ARMOR_TYPES.has(host.system?.armorType)) {
+        continue;
+      }
+    }
+    if (["gear", "drug", "tool", "ammo"].includes(item.type)) {
+      const rawQty = (s.quantity === undefined || s.quantity === null || s.quantity === "") ? 1 : Number(s.quantity);
+      const qty = Number.isFinite(rawQty) ? Math.max(0, Math.floor(rawQty)) : 1;
+      totalWeight += w * qty;
+    } else {
+      totalWeight += w;
+    }
+  }
+  system.encumbrance.current = Math.round(totalWeight * 100) / 100;
+
+  const sb = chars.s?.bonus ?? 0;
+  const feudalCarryBonus = feudalCarryBonusForActor(actor);
+  system.armorCarrySBonus = armorCarrySBonus;
+  system.encumbrance.max = _calcMaxCarry(sb + feudalCarryBonus + armorCarrySBonus + tb);
+
+  // ── Мириада Масок Арлекина (Ответвления #2858–2864) ───────────────────
+  const isHarlequin = system.race === "harlequin"
+    || (system.race === "ynnari" && system.ynnariPast === "harlequin");
+  const hasMyriadMasks = isHarlequin
+    || buckets.trait.some(i => /Myriad Masks|Мириада Масок/i.test(String(i.name || "")));
+  const roleMaskObj = hasMyriadMasks ? getHarlequinRoleMask(String(system.harlequinRoleMask || "").trim()) : null;
+  const lightMaskBonus = roleMaskObj?.id === "light" ? 1 : 0;
+  system.harlequinMaskPassive = roleMaskObj
+    ? {
+        id: roleMaskObj.id,
+        name: roleMaskObj.name,
+        rune: roleMaskObj.rune,
+        spdMod: lightMaskBonus,
+        initMod: lightMaskBonus,
+        swiftLightningExtraHit: roleMaskObj.id === "light" ? 1 : 0,
+        short: roleMaskObj.short,
+        benefit: roleMaskObj.benefit
+      }
+    : null;
+
+  // ── Размер и Движение ─────────────────────────────────────────────────
+  const agBonus = chars.ag?.bonus ?? 0;
+  const size    = Math.max((system.size ?? 0) + traitSizeMod, armorSize ?? -99, traitSizeMin ?? -99);
+  system.sizeMod   = traitSizeMod;
+  system.sizeTotal = size;
+  const stance = system.meleeStance || "standard";
+
+  let { spd, halfMove, move, charge, run } = calcMovement(agBonus, size);
+
+  if (traitSpeedMod) spd = Math.max(0.5, spd + traitSpeedMod);
+  if (lightMaskBonus) spd = Math.max(0.5, spd + lightMaskBonus);
+  if (items.some(i => itemHasMech(i, "quadruped"))) spd *= 2;
+  if (items.some(i => itemHasMech(i, "amorphous"))) spd = Math.max(0.5, Math.ceil(spd / 2));
+  if ((system.encumbrance?.current || 0) > (system.encumbrance?.max || 0) && (system.encumbrance?.max || 0) > 0) {
+    spd = Math.max(0.5, spd - 1);
+  }
+  if (stance === "springing") spd = Math.max(0.5, spd - 2);
+  const navigatorMutations = new Set(buckets.mutation
+    .map(item => _getFlag(item, "warhammer-dbc", "navigatorMutation.key")).filter(Boolean));
+  if (navigatorMutations.has("witheredBody")) spd = Math.max(0.5, spd / 2);
+  const isProne = !!system.conditions?.prone;
+  if (isProne) spd = Math.max(0.5, spd / 2);
+
+  // Арлекин — Acrobatic Mastery (Ответвления #2783, #2787)
+  const hasAcrobaticMastery = isHarlequin
+    || buckets.trait.some(i => /Acrobatic Mastery|Акробатическое Мастерство/i.test(String(i.name || "")));
+  const hasSprintTalent = buckets.talent.some(i =>
+    /^Sprint\b|(?<![а-яё])Спринт(?![а-яё])/i.test(String(i.name || ""))
+    && !/Psychic Sprint|Психический Рывок/i.test(String(i.name || "")));
+
+  if (hasAcrobaticMastery) {
+    halfMove = spd * 2;
+    move     = spd * 4;
+    charge   = (isProne || stance === "rapidstrike") ? 0 : spd * 8;
+    run      = (isProne || stance === "rapidstrike" || navigatorMutations.has("bloatedBody"))
+      ? 0
+      : spd * (hasSprintTalent ? 28 : 14);
+  } else {
+    halfMove = spd;
+    move     = spd * 2;
+    charge   = (isProne || stance === "rapidstrike") ? 0 : spd * 3;
+    run      = (isProne || stance === "rapidstrike" || navigatorMutations.has("bloatedBody")) ? 0 : spd * 6;
+  }
+
+  if (armorNoMove) {
+    halfMove = 0;
+    move     = 0;
+    charge   = 0;
+    run      = 0;
+  } else if (armorNoRun) {
+    run      = 0;
+  }
+
+  system.armorNoRun  = armorNoRun;
+  system.armorNoMove = armorNoMove;
+  system.movement.halfMove = halfMove;
+  system.movement.move     = move;
+  system.movement.charge   = charge;
+  system.movement.run      = run;
+  if (hasAcrobaticMastery && hasSprintTalent && run > 0) {
+    system.movement.sprint = spd * 28;
+  } else if ("sprint" in system.movement) {
+    delete system.movement.sprint;
+  }
+
+  const effItemFlyer = Math.max(itemFlyerRating, armorModFlyer);
+  system.itemFlyerRating = effItemFlyer;
+  const effFlyer = Math.max(psyFlyerRating, effItemFlyer);
+  if (effFlyer > 0) {
+    system.movement.flyer = {
+      spd: effFlyer,
+      halfMove: effFlyer,
+      move: effFlyer * 2,
+      charge: effFlyer * 3,
+      run: effFlyer * 6
+    };
+  } else if (system.movement.flyer && typeof system.movement.flyer === "object") {
+    delete system.movement.flyer;
+  }
+
+  // ── Инициатива ────────────────────────────────────────────────────────
+  system.initiative = agBonus + (traitInitMod || 0) + (hrAstartes.init || 0) + lightMaskBonus;
+}

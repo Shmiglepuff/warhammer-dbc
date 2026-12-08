@@ -1,0 +1,301 @@
+// module/apps/hud/view-data.mjs
+// Сборка контекста данных для шаблона боевого HUD персонажа.
+
+import { woundStatus } from "../../constants/body-map.mjs";
+import { fateTerm } from "../../helpers/utils.mjs";
+import { actorEliteList } from "../../helpers/elites.mjs";
+import { equippedWeapons, handWeaponIds } from "../../combat/hand-shield.mjs";
+import { GRIPS, parseGrips, MELEE_STANCES } from "../../constants/combat.mjs";
+import { getModEffects, effectiveClip, effectiveRoF } from "../../combat/weapon-mods.mjs";
+import { qualityEffects } from "../../constants/quality.mjs";
+import { techMeta } from "../../constants/tech-header.mjs";
+import { discColor, TECH_COLOR, DISC_COLOR, splitName } from "../../constants/power-colors.mjs";
+import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
+import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { engineOf, engineMax, engineValue } from "../../loyalists/engine.mjs";
+import { activePrayerOf } from "../../loyalists/boot.mjs";
+import { nightTabFor, sceneState, LIGHT, openSentences, hasTalent, nlCulture, eliteRes, resValue } from "../../nightlords/core.mjs";
+import { resolvePsyCastPreview } from "../../sheets/item/psy-constructor.mjs";
+import { SYSTEM, ARMOR_PARTS, clamp, pctOf, armorColor, WOUND_COLOR } from "./model.mjs";
+
+export function hudData(actor) {
+  const sys = actor.system ?? {};
+  const ws  = woundStatus(sys);
+
+  const absorb = sys.absorption || {};
+  const armorOnly = absorb.armorOnly || sys.armor || {};
+  const tb = Number(sys.characteristics?.t?.bonus) || 0;
+  const armor = ARMOR_PARTS.map(p => {
+    const apOnly = Number(armorOnly[p.key]) || 0;
+    const ap = Number(absorb[p.key] ?? (apOnly + tb)) || 0;
+    return { ...p, ap, apOnly, tb, color: armorColor(ap) };
+  });
+
+  const { mainId, offId } = handWeaponIds(actor);
+  const weaponView = (id, slotKey, label) => {
+    const w = id ? actor.items.get(id) : null;
+    if (!w) return { slot: slotKey, label, empty: true };
+    const g = w.system ?? {};
+    const melee = g.weaponClass === "melee";
+    const ammo = (!melee && g.loadedAmmoId) ? actor.items.get(g.loadedAmmoId) : null;
+    const modFx = getModEffects(actor, w);
+    const effRoF = effectiveRoF(w, modFx, ammo);
+    const rof = [effRoF.single ? "•" : null, effRoF.semi ? "≈" : null, effRoF.full ? "≡" : null]
+      .filter(Boolean).join(" ");
+
+    const gripKeys = melee ? parseGrips(g.grips) : [];
+    let curGrip = w.getFlag(SYSTEM, "hudGrip");
+    if (!GRIPS[curGrip] || !gripKeys.includes(curGrip)) curGrip = gripKeys[0] || "";
+    const gripOpts = gripKeys.length > 1
+      ? gripKeys.map(k => ({
+          key: k, label: (GRIPS[k]?.label || k),
+          short: k, note: GRIPS[k]?.note || "", active: k === curGrip
+        }))
+      : [];
+
+    const profList = Array.isArray(g.profiles) ? g.profiles : [];
+    let curProf = Number(w.getFlag(SYSTEM, "hudProfile"));
+    if (!Number.isFinite(curProf) || curProf < -1 || curProf >= profList.length) curProf = -1;
+    const profOpts = profList.length
+      ? [{ idx: -1, label: (g.profileLabel || "Осн."), dmg: (g.damage || ""), active: curProf < 0 }]
+          .concat(profList.map((p, i) => ({
+            idx: i, label: (p.label || `Проф.${i + 1}`), dmg: (p.damage || ""), active: curProf === i
+          })))
+      : [];
+
+    const meleeLike = melee || g.weaponClass === "thrown";
+    const ck = meleeLike ? "ws" : "bs";
+    const qAuto = qualityEffects(w).auto || {};
+    const stanceBonus = meleeLike ? (MELEE_STANCES[sys.meleeStance || "standard"]?.wsBonus ?? 0) : 0;
+    const threshold = (Number(sys.characteristics?.[ck]?.total) || 0) + (Number(g.attackBonus) || 0)
+      + stanceBonus + (meleeLike ? (qAuto.testMod || 0) : 0) + (modFx.attackMod || 0);
+    const clipMax = effectiveClip(w, modFx, ammo);
+    const effPen = Math.max(0,
+      (Number(modFx.penSet) > 0 ? Number(modFx.penSet) : (Number(g.penetration) || 0))
+      + (modFx.penMod || 0)
+      + (ammo ? (Number(ammo.system?.penetrationMod) || 0) : 0)
+    );
+    return {
+      slot: slotKey, label, empty: false,
+      id: w.id, name: w.name, nameRu: splitName(w.name).ru, img: w.img, isMelee: melee,
+      threshold, ckLabel: ck.toUpperCase(),
+      magPct: clipMax ? clamp(Math.round((Number(g.magazineCur) || 0) / clipMax * 100), 0, 100) : 0,
+      loaded: ammo?.name ?? "",
+      clip: Number(g.magazineCur) || 0,
+      clipMax,
+      empty2: !melee && (Number(g.magazineCur) || 0) <= 0 && clipMax > 0,
+      noMag: !clipMax,
+      recharge: !!g.needsRecharge,
+      rof,
+      gripOpts, profOpts, hasOptions: gripOpts.length > 0 || profOpts.length > 0,
+      damage: g.damage || "", pen: effPen
+    };
+  };
+  const hands = [
+    weaponView(mainId, "main", "ПРАВАЯ"),
+    weaponView(offId,  "off",  "ЛЕВАЯ")
+  ];
+  const showOff = !hands[1].empty || equippedWeapons(actor).length > 1;
+  if (!showOff) hands[1].hide = true;
+
+  const slots = equippedWeapons(actor).map(w => ({
+    id: w.id, name: w.name, img: w.img,
+    hand: w.id === mainId ? "main" : w.id === offId ? "off" : null,
+    melee: w.system.weaponClass === "melee"
+  }));
+
+  const shields = actor.items.filter(i => i.type === "forcefield");
+  const activeShield = shields.find(s => s.system.status === "active");
+  const shieldBtn = activeShield || shields[0] || null;
+
+  const isPsyker = !!sys.isPsyker || (Number(sys.psyker?.rating) || 0) > 0;
+  let psychic = null;
+  if (isPsyker) {
+    const tpr = Number(sys.psyker?.currentRating) || 0;
+    const powers = actor.items.filter(i => i.type === "psychicPower").map(p => {
+      const ps = p.system;
+      const cast = resolvePsyCastPreview(sys, ps);
+      return {
+        id: p.id, name: p.name, nameRu: splitName(p.name).ru, type: ps.powerType,
+        color: discColor(ps.discipline),
+        discipline: ps.discipline || "",
+        pr: Number(ps.prRequired) || 0,
+        sustainable: !!ps.sustainable, sustained: !!ps.isSustained,
+        cycleFree: !!ps.cycleFree,
+        testAbbr: cast.abbr,
+        threshold: cast.threshold,
+        damage: ps.damage || ""
+      };
+    }).sort((a, b) =>
+      (Number(b.sustained) - Number(a.sustained)) ||
+      a.discipline.localeCompare(b.discipline, "ru") ||
+      a.name.localeCompare(b.name, "ru"));
+    psychic = {
+      tpr, bpr: Number(sys.psyker?.rating) || 0,
+      sustain: Number(sys.psyker?.sustain) || 0,
+      canManifest: tpr > 0,
+      powers
+    };
+  }
+
+  const c = sys.conditions ?? {};
+  const lamps = [
+    { on: c.bleeding,     label: "КРОВОТЕЧ.", bad: true },
+    { on: c.haemorrhaging, label: "ГЕМОРРАГ.", bad: true },
+    { on: c.stunned,      label: "ОГЛУШЁН" },
+    { on: c.prone,        label: "ЛЕЖИТ" },
+    { on: c.blinded,      label: "ОСЛЕПЛЁН" },
+    { on: c.deafened,     label: "ОГЛОХ" },
+    { on: c.poisoned,     label: "ОТРАВЛЕН", bad: true },
+    { on: c.burning,      label: "ГОРИТ", bad: true },
+    { on: c.unconscious,  label: "БЕЗ СОЗН.", bad: true },
+    { on: (Number(sys.fatigue?.value) || 0) > 0, label: "УСТАЛ" }
+  ].filter(l => l.on);
+
+  const woundPct = pctOf(ws.value, ws.max);
+  const segN = clamp(Number(ws.max) || 0, 0, 30);
+  const segOn = ws.max ? Math.round((Number(ws.value) || 0) / ws.max * segN) : 0;
+  const woundSegs = Array.from({ length: segN }, (_, i) => ({ on: i < segOn }));
+
+  const bodyDir = `systems/${SYSTEM}/assets/body/${sys.bodyType === "female" ? "female/scan/" : "scan/"}`;
+  const stanceKey = MELEE_STANCES[sys.meleeStance] ? sys.meleeStance : "standard";
+  const stances = Object.entries(MELEE_STANCES).map(([key, d]) => ({ key, label: d.label, active: key === stanceKey }));
+
+  const techItems = actor.items.filter(i => i.type === "techPower");
+  let tech = null;
+  if (sys.isTechpriest || techItems.length) {
+    const implants = actor.items.filter(i => i.type === "implant" && i.getFlag(SYSTEM, "installed")).map(i => i.name.toLowerCase());
+    tech = {
+      cog: { value: Number(sys.cognition?.value) || 0, max: Number(sys.cognition?.max) || 0 },
+      en:  { value: Number(sys.energy?.value) || 0, max: Number(sys.energy?.maxTotal ?? sys.energy?.max) || 0 },
+      miracles: techItems.map(t => {
+        const ts = t.system, meta = techMeta(ts);
+        const reqs = String(meta.iron || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+        return {
+          id: t.id, name: t.name, nameRu: splitName(t.name).ru,
+          color: TECH_COLOR[ts.miracleType] || "#ff9a3c",
+          cog: Number(ts.cognitionCost) || 0, en: Number(ts.energyCost) || 0,
+          sustained: !!ts.sustained, canProcess: meta.canProcess,
+          ironMissing: reqs.some(r => !implants.some(n => n.includes(r)))
+        };
+      }).sort((a, b) => (Number(b.sustained) - Number(a.sustained)) || a.nameRu.localeCompare(b.nameRu, "ru"))
+    };
+  }
+
+  const skills = [];
+  for (const [key, def] of Object.entries(SKILLS_DEF)) {
+    const sk = sys.skills?.[key];
+    if (!sk || (sk.rank ?? "untrained") === "untrained") continue;
+    skills.push({ key, label: def.label, total: sk.total ?? 0, char: def.char, abbr: CHARACTERISTICS[def.char]?.abbr ?? "" });
+  }
+  for (const [gk, arr] of Object.entries(sys.groupSkills || {})) {
+    const def = GROUP_SKILLS_DEF[gk];
+    if (!def || !Array.isArray(arr)) continue;
+    arr.forEach((e, idx) => {
+      if ((e.rank ?? "untrained") === "untrained") return;
+      skills.push({
+        key: "group", groupKey: gk, idx, label: `${def.label}: ${e.specialty}`, total: e.total ?? 0,
+        char: e.char || def.char, abbr: CHARACTERISTICS[e.char || def.char]?.abbr ?? ""
+      });
+    });
+  }
+  skills.sort((a, b) => a.label.localeCompare(b.label, "ru"));
+
+  const psyGroups = [];
+  if (psychic) {
+    const m = new Map();
+    for (const p of psychic.powers) {
+      const k = p.discipline || "none";
+      if (!m.has(k)) m.set(k, { key: k, color: DISC_COLOR[k] || "var(--hw-crt, #9dffc9)", powers: [] });
+      m.get(k).powers.push(p);
+    }
+    psyGroups.push(...m.values());
+  }
+
+  const tracks = [
+    { label: "Усталость", value: Number(sys.fatigue?.value) || 0, max: Number(sys.fatigue?.max) || 0 },
+    { label: "Безумие",   value: Number(sys.insanity?.value) || 0 },
+    { label: "Порча",     value: Number(sys.corruption?.value) || 0 }
+  ];
+  const equippedArmor = actor.items.filter(i => i.type === "armor" && i.system.equipped).map(i => splitName(i.name).ru);
+
+  const prayers = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Молитва Воодушевления")
+    .map(p => ({ id: p.id, name: p.name, nameRu: splitName(p.name).ru }));
+  const miracles = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Чудо Веры")
+    .map(m => ({ id: m.id, name: m.name, nameRu: splitName(m.name).ru }));
+  const ap = activePrayerOf(actor);
+  const eng = engineOf(actor);
+  const loyalEng = eng ? {
+    label: eng.label, trait: eng.trait, icon: eng.icon || "eagle-emblem",
+    value: engineValue(actor), max: engineMax(actor, eng),
+    spends: eng.spends.map((s, idx) => ({ idx, name: s.name, text: s.text, cost: Number(s.cost) || 1, dis: engineValue(actor) < (Number(s.cost) || 1) }))
+  } : null;
+  const faithActions = prayers.length + miracles.length + (loyalEng?.spends?.length || 0);
+  const faith = (sys.alignment === "loyalist" || prayers.length || miracles.length || loyalEng) ? {
+    hasTrueFaith: !!sys.hasTrueFaith,
+    blocked: !sys.hasTrueFaith || (Number(sys.corruption?.value) || 0) > 20 || !!sys.conditions?.nullField,
+    activePrayer: ap ? { id: ap.item.id, name: splitName(ap.item.name).ru, rounds: ap.rounds } : null,
+    prayers, miracles, engine: loyalEng,
+    isSparse: faithActions === 0,
+    isCompact: faithActions <= 2,
+    badge: ap ? `${ap.rounds}р` : (loyalEng ? `${loyalEng.value}` : "")
+  } : null;
+
+  let night = null;
+  if (nightTabFor(actor)) {
+    const nst = sceneState(), nlight = LIGHT[nst.light] || LIGHT.normal;
+    const ner = eliteRes(actor);
+    const canTerror = nlCulture(actor) || actor.items.some(i => i.type === "trait" && /^Вестник Ночи/.test(i.name));
+    const canKillLight = hasTalent(actor, "Kill the Light") && nst.light !== "dark";
+    night = {
+      terror: nst.terror, lightLabel: nlight.label, lightIcon: nlight.icon,
+      canTerror, canKillLight, isCompact: !canTerror && !canKillLight,
+      sentences: openSentences(actor).length,
+      elite: ner ? { name: ner.eliteName || actorEliteList(actor).join(", ") || actor.system.eliteArchetype, label: ner.label, value: resValue(actor, ner), max: ner.max ? ner.max(actor) : 0 } : null
+    };
+  }
+
+  return {
+    name: actor.name, img: actor.img,
+    isGM: game.user.isGM,
+    skills, psyGroups, tracks2: tracks, equippedArmor,
+    faith, hasFaith: !!faith,
+    night, hasNight: !!night,
+    armor,
+    wounds: {
+      value: ws.value, max: ws.max, crit: ws.crit,
+      pct: woundPct, color: WOUND_COLOR[ws.key] || WOUND_COLOR.healthy,
+      key: ws.key
+    },
+    tracks: [],
+    fateTerm: fateTerm(sys),
+    fate: {
+      value: Number(sys.fate?.value) || 0,
+      max: Number(sys.fate?.max) || 0,
+      pips: Array.from({ length: clamp(Number(sys.fate?.max) || 0, 0, 10) },
+        (_, i) => ({ full: i < (Number(sys.fate?.value) || 0) }))
+    },
+    deadMight: sys.race === "ynnari" && (Number(sys.deadMight?.max) || 0) > 0 ? {
+      value: Number(sys.deadMight?.value) || 0,
+      max: Number(sys.deadMight?.max) || 0
+    } : null,
+    lamps,
+    hands, showOff,
+    hasWeapon: !!(mainId || offId),
+    slots,
+    shield: shieldBtn ? {
+      id: shieldBtn.id, name: shieldBtn.name,
+      active: shieldBtn.system.status === "active",
+      rating: shieldBtn.system.currentRating || 0,
+      ratingMax: shieldBtn.system.ratingMax || 0,
+      special: !!shieldBtn.system.isSpecialRating
+    } : null,
+    psychic, hasPsychic: !!psychic,
+    tech, hasTech: !!tech,
+    woundSegs, bodyDir, stances, stanceLabel: MELEE_STANCES[stanceKey]?.label,
+    defense: {
+      dodge: sys.skills?.dodge?.total ?? null,
+      parry: sys.skills?.parry?.total ?? null
+    }
+  };
+}

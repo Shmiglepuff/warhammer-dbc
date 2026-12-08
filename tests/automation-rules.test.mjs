@@ -834,7 +834,7 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
     for (const td of talentsPack.docs) {
       assert.equal(td.folder?.name, "Загонщик");
       assert.equal(td.folder?.folder?.name, "Элитные архетипы");
-      assert.deepEqual(td.system.aptitudes, ["general"]);
+      assert.deepEqual(td.system.aptitudes, [], "Таланты Загонщика не имеют склонностей (всегда Нейтральные 250/500/750 XP)");
       assert.ok(td.system.slug && td.system.slug.length > 0);
       assert.equal(td.system.god, "Неделимый");
     }

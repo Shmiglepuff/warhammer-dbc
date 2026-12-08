@@ -3,6 +3,7 @@
 // ── Встроенный трей костей (замена модулю Dice Tray) ───────────────────────────
 const WH_DICE = [4, 6, 8, 10, 12, 20, 100];
 const _dt = { pool: {}, qty: 1, mod: 0, keep: null };
+let _dtRolling = false;
 function _whDTFormula() {
   const parts = [];
   for (const d of WH_DICE) { const n = _dt.pool[d] || 0; if (n) parts.push(`${n}d${d}${_dt.keep || ""}`); }
@@ -22,12 +23,22 @@ function _whRenderTray(tray) {
   tray.querySelectorAll(".wh-dt-keep").forEach(b => b.classList.toggle("on", b.dataset.act === _dt.keep));
 }
 async function _whRollTray(tray) {
+  if (_dtRolling) return;
   const f = _whDTFormula(); if (!f) return;
+  _dtRolling = true;
+  const rollBtn = tray.querySelector(".wh-dt-roll");
+  if (rollBtn) rollBtn.disabled = true;
   try {
     const roll = new Roll(f);
     await roll.toMessage({ speaker: ChatMessage.getSpeaker(), flavor: "🎲 Бросок костей" });
-  } catch (e) { ui.notifications.warn("Не удалось бросить: " + e.message); }
-  _dt.pool = {}; _whRenderTray(tray);
+    _dt.pool = {};
+  } catch (e) {
+    ui.notifications?.warn("Не удалось бросить: " + e.message);
+  } finally {
+    _dtRolling = false;
+    if (rollBtn) rollBtn.disabled = false;
+    _whRenderTray(tray);
+  }
 }
 function _whBindTray(tray) {
   tray.addEventListener("click", (ev) => {
@@ -52,7 +63,8 @@ function _whBuildTray() {
   const tray = document.createElement("div");
   // Лоток занимает много места над полем ввода, поэтому по умолчанию свёрнут:
   // видна только узкая полоска-заголовок. Состояние помним в localStorage.
-  const collapsed = localStorage.getItem("wh-dice-tray-collapsed") !== "0";
+  let collapsed = true;
+  try { collapsed = localStorage.getItem("wh-dice-tray-collapsed") !== "0"; } catch { /* restricted storage */ }
   tray.className = "wh-dice-tray" + (collapsed ? " is-collapsed" : "");
   tray.innerHTML = `
     <div class="wh-dt-head" title="Свернуть/развернуть лоток кубов">
@@ -86,7 +98,7 @@ function _whBuildTray() {
   tray.querySelector(".wh-dt-head")?.addEventListener("click", () => {
     const now = tray.classList.toggle("is-collapsed");
     tray.querySelector(".wh-dt-caret").textContent = now ? "▸" : "▾";
-    localStorage.setItem("wh-dice-tray-collapsed", now ? "1" : "0");
+    try { localStorage.setItem("wh-dice-tray-collapsed", now ? "1" : "0"); } catch { /* restricted storage */ }
   });
   _whBindTray(tray);
   _whRenderTray(tray);
@@ -98,14 +110,14 @@ function _whBuildTray() {
 function _whMountTray() {
   try {
     if (document.querySelector(".wh-dice-tray")) return;
-    // Все поля ввода чата; выбираем то, что в сайдбаре и НЕ во всплывающих
-    // уведомлениях (#chat-notifications висит над хотбаром и перекрывает UI).
+    // Ищем поле ввода строго внутри панели чата (#chat / #chat-form), чтобы никогда не
+    // внедряться в textarea Журналов, Макросов или листов, и не цепляться к #chat-notifications.
     const tas = [...document.querySelectorAll(
-      "#chat-message, textarea[name='chatmessage'], .chat-input textarea, textarea[name='content']"
+      "#chat #chat-message, #chat-form #chat-message, #chat textarea[name='chatmessage'], #chat-form textarea[name='chatmessage'], #chat .chat-input textarea, #chat-form textarea"
     )].filter(t => !t.closest("#chat-notifications, #chat-popout"));
-    const ta = tas.find(t => t.closest("#sidebar")) || tas[0];
+    const ta = tas.find(t => t.closest("#sidebar")) || tas.find(t => t.closest("#chat, #chat-form"));
     if (!ta) return;
-    const anchor = ta.closest("#chat-form, form, .chat-input, .chat-form") || ta;
+    const anchor = ta.closest("#chat-form, .chat-input, .chat-form") || ta;
     if (!anchor.parentElement) return;
     anchor.parentElement.insertBefore(_whBuildTray(), anchor);
   } catch (e) { console.warn("warhammer-dbc | dice tray", e); }

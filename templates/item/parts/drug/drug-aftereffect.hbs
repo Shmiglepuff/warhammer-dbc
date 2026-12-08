@@ -1,0 +1,91 @@
+{{!-- Блок пост-эффекта препарата (виден только если hasAfterEffect включён) --}}
+  {{#if system.hasAfterEffect}}
+  <div class="drug-aftereffect-block">
+
+    <div class="drug-aftereffect-header">🔻 ПОСТ-ЭФФЕКТ</div>
+
+    {{!-- Текстовое описание пост-эффекта --}}
+    <div class="drug-effect-row">
+      <label class="drug-effect-label">Описание</label>
+      <textarea name="system.afterEffect" class="drug-textarea-sm" placeholder="Что происходит после окончания действия...">{{system.afterEffect}}</textarea>
+    </div>
+
+    {{!-- Формула дайсов пост-эффекта (урон в Раны / прочее, информационно) --}}
+    <div class="drug-effect-row">
+      <label class="drug-effect-label">🎲 Формула урона</label>
+      <input type="text" name="system.afterEffectDice" value="{{system.afterEffectDice}}" class="drug-fx-wide" placeholder="напр. 1d10, 2d5+3, 1d5-1 урон F"/>
+    </div>
+
+    {{!-- Урон в характеристику --}}
+    <div class="drug-effect-row">
+      <label class="drug-effect-label">💢 Урон в характеристику</label>
+      <select name="system.afterEffectCharDamage.stat" class="drug-fx-select">
+        <option value=""    {{#if (eq system.afterEffectCharDamage.stat "")}}selected{{/if}}>— нет —</option>
+        <option value="ws"  {{#if (eq system.afterEffectCharDamage.stat "ws")}}selected{{/if}}>WS</option>
+        <option value="bs"  {{#if (eq system.afterEffectCharDamage.stat "bs")}}selected{{/if}}>BS</option>
+        <option value="s"   {{#if (eq system.afterEffectCharDamage.stat "s")}}selected{{/if}}>S</option>
+        <option value="t"   {{#if (eq system.afterEffectCharDamage.stat "t")}}selected{{/if}}>T</option>
+        <option value="ag"  {{#if (eq system.afterEffectCharDamage.stat "ag")}}selected{{/if}}>Ag (A)</option>
+        <option value="int" {{#if (eq system.afterEffectCharDamage.stat "int")}}selected{{/if}}>Int (I)</option>
+        <option value="per" {{#if (eq system.afterEffectCharDamage.stat "per")}}selected{{/if}}>Per (P)</option>
+        <option value="wp"  {{#if (eq system.afterEffectCharDamage.stat "wp")}}selected{{/if}}>WP (W)</option>
+        <option value="fel" {{#if (eq system.afterEffectCharDamage.stat "fel")}}selected{{/if}}>Fel (F)</option>
+      </select>
+      <input type="text" name="system.afterEffectCharDamage.formula" value="{{system.afterEffectCharDamage.formula}}" class="drug-fx-text" placeholder="напр. 3d10"/>
+    </div>
+    <div class="drug-stat-hint">Бросается один раз при запуске пост-эффекта; снижает характеристику, пока он активен.</div>
+
+    {{!-- Модификаторы характеристик пост-эффекта --}}
+    <div class="drug-aftereffect-submods-title">Модификаторы характеристик (пост-эффект):</div>
+    <div class="drug-stat-mods-row">
+      <div class="drug-stat-cell"><label class="drug-stat-lbl">WS</label><input type="number" name="system.afterEffectStatMods.ws" value="{{system.afterEffectStatMods.ws}}" class="drug-stat-inp"/></div>
+      <div class="drug-stat-cell"><label class="drug-stat-lbl">BS</label><input type="number" name="system.afterEffectStatMods.bs" value="{{system.afterEffectStatMods.bs}}" class="drug-stat-inp"/></div>
+      <div class="drug-stat-cell"><label class="drug-stat-lbl">S</label><input type="number" name="system.afterEffectStatMods.s" value="{{system.afterEffectStatMods.s}}" class="drug-stat-inp"/></div>
+      <div class="drug-stat-cell"><label class="drug-stat-lbl">T</label><input type="number" name="system.afterEffectStatMods.t" value="{{system.afterEffectStatMods.t}}" class="drug-stat-inp"/></div>
+      <div class="drug-stat-cell"><label class="drug-stat-lbl">Ag</label><input type="number" name="system.afterEffectStatMods.ag" value="{{system.afterEffectStatMods.ag}}" class="drug-stat-inp"/></div>
+      <div class="drug-stat-cell"><label class="drug-stat-lbl">Int</label><input type="number" name="system.afterEffectStatMods.int" value="{{system.afterEffectStatMods.int}}" class="drug-stat-inp"/></div>
+      <div class="drug-stat-cell"><label class="drug-stat-lbl">Per</label><input type="number" name="system.afterEffectStatMods.per" value="{{system.afterEffectStatMods.per}}" class="drug-stat-inp"/></div>
+      <div class="drug-stat-cell"><label class="drug-stat-lbl">WP</label><input type="number" name="system.afterEffectStatMods.wp" value="{{system.afterEffectStatMods.wp}}" class="drug-stat-inp"/></div>
+      <div class="drug-stat-cell"><label class="drug-stat-lbl">Fel</label><input type="number" name="system.afterEffectStatMods.fel" value="{{system.afterEffectStatMods.fel}}" class="drug-stat-inp"/></div>
+    </div>
+    <div class="drug-stat-hint">+ бонус / − штраф во время пост-эффекта</div>
+
+    {{!-- Специальные эффекты пост-эффекта --}}
+    <div class="drug-aftereffect-submods-title">Специальные эффекты (пост-эффект):</div>
+    <div class="drug-fx-grid">
+      <div class="drug-fx-row">
+        <span class="drug-fx-lbl">🩸 Снять Кровотечений</span>
+        <input type="number" name="system.afterEffectSpecial.removesBleedingLevels" value="{{system.afterEffectSpecial.removesBleedingLevels}}" min="0" class="drug-fx-num"/>
+        <span class="drug-fx-lbl">😓 Снять Усталости</span>
+        <input type="number" name="system.afterEffectSpecial.removesFatigueLevels" value="{{system.afterEffectSpecial.removesFatigueLevels}}" min="0" class="drug-fx-num"/>
+      </div>
+      <div class="drug-fx-row">
+        <span class="drug-fx-lbl">💔 Снять Обескровливание</span>
+        <input type="number" name="system.afterEffectSpecial.removesHaemorrhagingLevels" value="{{system.afterEffectSpecial.removesHaemorrhagingLevels}}" min="0" class="drug-fx-num"/>
+        <span class="drug-fx-lbl">😓 Добавить Усталость</span>
+        <input type="number" name="system.afterEffectSpecial.grantsFatigue" value="{{system.afterEffectSpecial.grantsFatigue}}" min="0" class="drug-fx-num"/>
+      </div>
+      <div class="drug-fx-row">
+        <span class="drug-fx-lbl">💥 Урон в Раны (формула)</span>
+        <input type="text" name="system.afterEffectSpecial.woundDamage" value="{{system.afterEffectSpecial.woundDamage}}" class="drug-fx-text" placeholder="непогл., напр. 1d5"/>
+        <span class="drug-fx-lbl">❤️ Восстановить Ран (число)</span>
+        <input type="number" name="system.afterEffectSpecial.removesWounds" value="{{system.afterEffectSpecial.removesWounds}}" min="0" class="drug-fx-num"/>
+      </div>
+      <div class="drug-fx-row">
+        <span class="drug-fx-lbl">🔴 Наложить состояние</span>
+        <select name="system.afterEffectSpecial.grantsCondition" class="drug-fx-select">
+          {{> "systems/warhammer-dbc/templates/item/parts/shared/condition-select-options.hbs" selected=system.afterEffectSpecial.grantsCondition}}
+        </select>
+        {{#if system.afterEffectSpecial.grantsCondition}}
+        <span class="drug-fx-lbl" style="margin-left:4px;">Ур.</span>
+        <input type="number" name="system.afterEffectSpecial.grantsConditionLevel" value="{{system.afterEffectSpecial.grantsConditionLevel}}" min="1" class="drug-fx-num"/>
+        {{/if}}
+      </div>
+      <div class="drug-fx-row">
+        <span class="drug-fx-lbl">📌 Особый эффект</span>
+        <input type="text" name="system.afterEffectSpecial.customEffect" value="{{system.afterEffectSpecial.customEffect}}" class="drug-fx-wide" placeholder="Произвольный пост-эффект..."/>
+      </div>
+    </div>
+
+  </div>{{!-- /drug-aftereffect-block --}}
+  {{/if}}
