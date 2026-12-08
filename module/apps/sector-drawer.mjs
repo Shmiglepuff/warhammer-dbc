@@ -18,13 +18,13 @@ import { esc } from "../helpers/html.mjs";
 import {
   NS, W, H, EL_ID, ZONE_KINDS, ROUTE_KINDS,
   D, RT, editing, setOpenFlag, registerSectorSettings, registerSectorCallbacks,
-  atlasRaw, inspObjKey
+  atlas, atlasRaw, saveAtlas, inspObjKey
 } from "./sector/state-storage.mjs";
 import { buildCtx, handleSectorFleetSocket } from "./sector/systems-ctx.mjs";
 import {
   renderHead, renderTools, toolHint, renderCartouche, renderLegend,
   renderOverlays, renderRulerBanner, renderMap, renderSystemLayer,
-  scheduleMap, setView, enterSystem
+  scheduleMap, setView, enterSystem, applyCam
 } from "./sector/map-render.mjs";
 import { renderInspector } from "./sector/inspector.mjs";
 import { ensureProtLoaded, renderProtectorateTab, openProtectorate } from "./sector/protectorate-tab.mjs";
@@ -67,7 +67,7 @@ export function initSectorDrawer() {
             <path class="ray" d="M0-24 3-3 24 0 3 3 0 24-3 3-24 0-3-3Z" transform="rotate(45)" opacity=".5"/>
             <text y="-30">С</text><text y="36">Ю</text><text x="33" y="3">В</text><text x="-33" y="3">З</text>
           </svg>
-          <div class="sx-cartouche"></div><div class="sx-overlays"></div><div class="sx-ruler-slot"></div><div class="sx-legend"></div><div class="sx-hint"></div>
+          <div class="sx-cartouche"></div><div class="sx-overlays"></div><div class="sx-ruler-slot"></div><div class="sx-mapctl"><a data-act="map-zoom" data-z="0.78" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a><a data-act="map-zoom" data-z="1.28" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a><a data-act="map-fit" data-tooltip="Показать весь сектор"><i class="fa-solid fa-expand"></i></a></div><div class="sx-legend"></div><div class="sx-hint"></div>
         </div>
         <aside class="sx-insp"></aside>
         <div class="sx-prot"></div>
@@ -76,7 +76,26 @@ export function initSectorDrawer() {
   wireSectorDrawer(el);
   refreshSectorDrawer();
   for (const h of ["createActor", "updateActor", "deleteActor"]) {
-    Hooks.on(h, a => {
+    Hooks.on(h, async a => {
+      const isActiveGM = game.users?.activeGM ? game.user === game.users.activeGM : game.user.isGM;
+      if (h === "deleteActor" && isActiveGM && (a?.type === "starSystem" || a?.type === "ship")) {
+        const A = atlas();
+        let dirty = false;
+        if (a.type === "starSystem") {
+          if (A.pos[a.id]) { delete A.pos[a.id]; dirty = true; }
+          if (A.flags[a.id]) { delete A.flags[a.id]; dirty = true; }
+          const rLen = A.routes.length;
+          A.routes = A.routes.filter(r => r.a !== a.id && r.b !== a.id);
+          if (A.routes.length !== rLen) dirty = true;
+          for (const sh of Object.values(A.ships)) if (sh.sys === a.id) { sh.sys = ""; sh.body = ""; dirty = true; }
+          if (A.plan && (A.plan.from === a.id || A.plan.to === a.id)) { A.plan = null; dirty = true; }
+        } else if (a.type === "ship" && A.ships[a.id]) {
+          delete A.ships[a.id];
+          if (A.plan?.ship === a.id) A.plan = null;
+          dirty = true;
+        }
+        if (dirty) await saveAtlas(A);
+      }
       if (!D.open) return;
       if (a?.type === "starSystem" || (a?.type === "ship" && atlasRaw()?.ships?.[a.id])) refreshSectorDrawer();
     });
@@ -84,10 +103,14 @@ export function initSectorDrawer() {
   for (const h of ["createItem", "updateItem", "deleteItem"]) {
     Hooks.on(h, i => {
       if (!D.open) return;
-      if (i?.parent?.type === "starSystem") refreshSectorDrawer();
+      if (i?.parent?.type === "starSystem" || (i?.parent?.type === "ship" && atlasRaw()?.ships?.[i.parent.id])) refreshSectorDrawer();
     });
   }
-  window.addEventListener("resize", () => { if (D.open && D.tab === "map") scheduleMap(); });
+  window.addEventListener("resize", () => {
+    if (!D.open || D.tab !== "map") return;
+    if (D.layer === "system") { const host = document.querySelector(`#${EL_ID} .sx-sysview`); if (host) applyCam(host); }
+    else scheduleMap();
+  });
 }
 
 export function toggleSectorDrawer(force) {
@@ -125,7 +148,9 @@ export function refreshSectorDrawer() {
     el.querySelector(".sx-handle-name").textContent = game.settings.get(NS, "defaultSector") || "Сектор";
     if (!D.open) return;
     RT.ctx = buildCtx();
-    el.querySelector(".sx-head").innerHTML = renderHead(RT.ctx);
+    const headEl = el.querySelector(".sx-head");
+    const activeSearch = document.activeElement?.matches?.(`#${EL_ID} [data-f="search"]`);
+    if (!activeSearch) headEl.innerHTML = renderHead(RT.ctx);
     el.querySelector(".sx-body").dataset.tab = D.tab;
     el.querySelector(".sx-tools").innerHTML = editing() && D.tab === "map" ? renderTools() : "";
     if (D.layer === "system" && !game.actors.get(D.sysId)) { D.layer = "sector"; D.body = null; }

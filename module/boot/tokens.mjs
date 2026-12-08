@@ -41,12 +41,14 @@ Hooks.on("preCreateActor", (doc, data) => {
     doc.updateSource(upd);
   }
 
-  // Новые звёздные системы НЕ входят в протекторат (только ручное добавление).
+  // Новые звёздные системы НЕ входят в протекторат (если не указано явно при импорте/пресете).
   if (data?.type === "starSystem") {
-    const upd = { "system.inProtectorate": false, "system.discovered": false };
+    const upd = {};
+    if (data?.system?.inProtectorate === undefined) upd["system.inProtectorate"] = false;
+    if (data?.system?.discovered === undefined) upd["system.discovered"] = false;
     const defSec = game.settings.get("warhammer-dbc", "defaultSector");
     if (defSec && !doc.system.sector) upd["system.sector"] = defSec;
-    doc.updateSource(upd);
+    if (Object.keys(upd).length) doc.updateSource(upd);
   }
 
   if (data?.type !== "ship") return;

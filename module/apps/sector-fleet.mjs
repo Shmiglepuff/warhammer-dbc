@@ -22,6 +22,7 @@ import { buildRitualSkills } from "../constants/rituals.mjs";
 import { veilTotal, veilNavMod } from "../constants/veil.mjs";
 import { resolveVeilContainer } from "../constants/scene-nexus.mjs";
 import { esc } from "../helpers/html.mjs";
+import { sendGmRequest } from "../helpers/socket-auth.mjs";
 
 const NS = "warhammer-dbc";
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -98,7 +99,8 @@ export function navSkill(actor) {
 // ════════════════════════════════════════════════════════════════════════
 /** Пересекает ли отрезок зону (по точкам вдоль отрезка). */
 function crosses(a, b, poly, inPoly) {
-  for (let i = 0; i <= 16; i++) { const t = i / 16; if (inPoly([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], poly)) return true; }
+  if (!a || !b || !poly?.length || typeof inPoly !== "function") return false;
+  for (let i = 0; i <= 40; i++) { const t = i / 40; if (inPoly([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], poly)) return true; }
   return false;
 }
 
@@ -143,8 +145,9 @@ export function planCourse(ctx, from, to, { direct = false } = {}) {
     const hazards = zones.filter(z => ["warpstorm", "chaos"].includes(z.kind) && crosses(na.pos, nb.pos, z.poly, inPoly))
       .map(z => ({ kind: z.kind, name: z.name || (z.kind === "warpstorm" ? "Варп-шторм" : "Владения Хаоса") }));
     const [mn, mx] = formulaRange(row.formula);
+    const kindMult = { stable: 1, unstable: 2, perilous: 2, uncharted: 3 }[kind] || 1;
     return { a, b, aName: na.name, bName: nb.name, kind, routeId: route?.id || "", formula: row.formula, ex: row.ex,
-             d: Math.round(dist(na.pos, nb.pos)), hazards, est: [mn, mx] };
+             d: Math.round(dist(na.pos, nb.pos)), hazards, est: [mn * kindMult, mx * kindMult] };
   });
   return { from, to, legs, viaRoutes, direct: !viaRoutes };
 }
@@ -187,9 +190,17 @@ export async function executeCourse(ctx, shipId, plan) {
     const dR = await roll(leg.formula); rolls.push(dR);
     const base = dR.total * stab.durMult;
     L.lines.push(`Длительность: ${leg.formula} = ${dR.total}${stab.durMult > 1 ? ` ×${stab.durMult}` : ""} = <b>${base}</b> сут. (исходно)`);
-    // 3. Навигатор ведёт корабль
-    const storm = leg.hazards.some(h => h.kind === "warpstorm");
-    const chaos = leg.hazards.some(h => h.kind === "chaos");
+    // 3. Навигатор ведёт корабль — ГМ всегда перепроверяет скрытые (gmOnly) зоны на отрезке!
+    let legHaz = leg.hazards || [];
+    const naPos = nodes[leg.a]?.pos, nbPos = nodes[leg.b]?.pos;
+    if (naPos && nbPos && typeof ctx.inPoly === "function") {
+      const gmZones = (A.zones || []).filter(z => ["warpstorm", "chaos"].includes(z.kind) && crosses(naPos, nbPos, z.poly, ctx.inPoly));
+      if (gmZones.length) {
+        legHaz = gmZones.map(z => ({ kind: z.kind, name: z.name || (z.kind === "warpstorm" ? "Варп-шторм" : "Владения Хаоса") }));
+      }
+    }
+    const storm = legHaz.some(h => h.kind === "warpstorm");
+    const chaos = legHaz.some(h => h.kind === "chaos");
     let mult = "×4", deg = -3;
     if (nav) {
       const eff = nav.total + veilMod + (storm ? -20 : 0);
@@ -240,7 +251,7 @@ export async function executeCourse(ctx, shipId, plan) {
     L.lines.push(`Итого отрезок: <b>${legDays} сут.</b>${exitNote ? ` · ${esc(exitNote)}` : ""}`);
     gmLines.push(L);
     at = lost ? null : (diverted || leg.b);
-    if (!lost && !diverted && !leg.routeId && nav && deg >= 1) {
+    if (!lost && !diverted && !leg.routeId && !stab.noRecord && nav && deg >= 1) {
       const exists = (A.routes || []).some(r => (r.a === leg.a && r.b === leg.b) || (r.a === leg.b && r.b === leg.a));
       if (!exists) {
         const newKind = deg >= 4 ? "stable" : "unstable";
@@ -344,17 +355,17 @@ export async function orbitShip(ctx, shipId, sysActor, bodyId) {
   if (!e || !ship || e.sys !== sysActor.id) return;
   const ZI = { innerCauldron: 0, primaryBiosphere: 1, outerReaches: 2 };
   const zoneOf = id => { const b = sysActor.items.get(id); const p = b && sysActor.items.get(b.system.parentId); return (p && p.system.bodyType !== "star" ? p.system.zone : b?.system.zone) || ""; };
-  const z1 = e.body ? zoneOf(e.body) : "outerReaches", z2 = zoneOf(bodyId);
-  const dz = Math.abs((ZI[z1] ?? 2) - (ZI[z2] ?? 1)) + (e.body ? 0 : 1);
+  const z1 = e.body ? zoneOf(e.body) : "outerReaches", z2 = bodyId ? zoneOf(bodyId) : "outerReaches";
+  const dz = Math.abs((ZI[z1] ?? 2) - (ZI[z2] ?? 1)) + (e.body === bodyId ? 0 : (e.body && bodyId ? 0 : 1));
   const r = await roll(dz ? `${dz}d5` : "1d10");
   const hours = dz ? r.total * 24 : r.total;
-  e.body = bodyId;
+  e.body = bodyId || "";
   await ctx.saveAtlas(A);
   try { await game.time.advance(hours * 3600); } catch (err) { /* нет времени мира */ }
-  const body = sysActor.items.get(bodyId);
+  const body = bodyId ? sysActor.items.get(bodyId) : null;
   await ChatMessage.create({ speaker: { alias: "Навигация" }, rolls: [r],
-    content: `<div class="wh-roll-result wh-warp-card sx-jump-card"><div class="roll-header">⟁ ${esc(ship.name)}: выход на орбиту</div>
-      <div class="roll-threshold">${esc(sysActor.name)} · ${esc(body?.name || "?")} · в пути <b>${dz ? `${Math.round(hours / 24)} сут.` : `${hours} ч`}</b></div></div>` });
+    content: `<div class="wh-roll-result wh-warp-card sx-jump-card"><div class="roll-header">⟁ ${esc(ship.name)}: ${body ? "выход на орбиту" : "возврат к точке прыжка"}</div>
+      <div class="roll-threshold">${esc(sysActor.name)} · ${esc(body?.name || "Точка Мандевилля")} · в пути <b>${dz ? `${Math.round(hours / 24)} сут.` : `${hours} ч`}</b></div></div>` });
 }
 
 const ROUTE_UPGRADE = { uncharted: "perilous", perilous: "unstable", unstable: "stable" };
@@ -435,14 +446,20 @@ export async function auspexScanBody(sysActor, bodyItem, shipActor, atlasData = 
   const r = await roll("1d100");
   const deg = degrees(r.total, target);
   const ok = deg > 0;
-  const canSave = game.user.isGM || sysActor.isOwner;
-  const saved = !!(ok && canSave);
-  if (saved) {
-    const upd = { "system.scouted": true };
-    if (deg >= 4 && game.user.isGM) upd["system.revealed"] = true;
-    await bodyItem.update(upd);
+  let persisted = false;
+  if (ok) {
+    if (game.user.isGM || sysActor.isOwner) {
+      const upd = { "system.scouted": true };
+      if (deg >= 4 && game.user.isGM) upd["system.revealed"] = true;
+      await bodyItem.update(upd);
+      persisted = true;
+    } else if (shipActor && game.users?.activeGM) {
+      persisted = !!(await sendGmRequest("sectorFleet", {
+        op: "auspex", ship: shipActor.id, sys: sysActor.id, body: bodyItem.id
+      }));
+    }
   }
-  const revealName = game.user.isGM || !bodyItem.system.signal || saved;
+  const revealName = game.user.isGM || !bodyItem.system.signal || persisted;
   const shownName = revealName ? bodyItem.name : "Неопознанный сигнал";
   await ChatMessage.create({
     speaker: { alias: `Ауспекс · ${shipActor?.name || "Сенсоры"}` },
@@ -451,9 +468,9 @@ export async function auspexScanBody(sysActor, bodyItem, shipActor, atlasData = 
       <div class="roll-header">◎ Ауспекс-разведка: ${esc(shownName)}</div>
       <div class="roll-threshold">Обнаружение ${det} + 25${surveyBonus ? ` + ${surveyBonus} Доктрина` : ""} → порог <b>${target}</b> · бросок <b>${r.total}</b></div>
       <div class="roll-outcome">${ok
-        ? saved
+        ? (persisted
           ? `<b style="color:#9ab38a">Сканирование успешно (${deg} СУ)!</b> Данные о теле «${esc(bodyItem.name)}» занесены в реестр${deg >= 4 && game.user.isGM ? " (вскрыты скрытые аномалии!)" : "."}`
-          : `<b style="color:#9ab38a">Сканирование успешно (${deg} СУ)!</b> Сенсоры получили телеметрию цели (подтвердите обновление реестра у Мастера).`
+          : `<b style="color:#9ab38a">Сканирование успешно (${deg} СУ)!</b> Мастер вне сети — попросите Мастера снять туман с объекта.`)
         : `<span class="bad">Помехи (${-deg} СП)</span> — сенсоры не пробили фон системы.`}</div>
     </div>`
   });

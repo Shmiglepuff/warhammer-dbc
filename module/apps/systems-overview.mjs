@@ -37,7 +37,7 @@ function _impPlain(p) {
   const g = _resFmt(gives), s = _resFmt(spends);
   return [g ? `Даёт: ${g}` : "", s ? `Тратит: ${s}` : ""].filter(Boolean).join("  ·  ");
 }
-const RES_BODY_TYPES = ["planet", "gasGiant", "moon", "station", "asteroid", "belt"];
+const RES_BODY_TYPES = ["planet", "gasGiant", "moon", "station", "asteroidBelt", "asteroidField", "asteroidCluster"];
 
 function _userIsRT() {
   if (game.user.isGM) return true;
@@ -519,9 +519,10 @@ export function openContractDialog(contract, onSave = null) {
     </div>`,
     buttons: {
       ok: { icon: '<i class="fas fa-file-signature"></i>', label: contract ? "Сохранить" : "Заключить", callback: async html => {
-        const name = (html.find("#contract-name").val() || "").trim() || "Контракт";
-        const gain = (html.find("#contract-gain").val() || "").trim();
-        const readGrid = (cls) => { const o = {}; html.find(`.${cls}`).each((_, i) => { const v = Number(i.value) || 0; if (v) o[i.dataset.res] = v; }); return o; };
+        const root = html?.[0] ?? html;
+        const name = (root.querySelector("#contract-name")?.value || "").trim() || "Контракт";
+        const gain = (root.querySelector("#contract-gain")?.value || "").trim();
+        const readGrid = (cls) => { const o = {}; root.querySelectorAll(`.${cls}`).forEach(i => { const v = Number(i.value) || 0; if (v) o[i.dataset.res] = v; }); return o; };
         const costObj = readGrid("contract-cost");
         const incomeObj = readGrid("contract-income");
         const list = foundry.utils.deepClone(game.settings.get("warhammer-dbc", "protectorateContracts") || []);
@@ -580,15 +581,16 @@ export function openBuildImprovementDialog(actor, item, onSave = null) {
     </div>`,
     buttons: {
       ok: { icon: '<i class="fas fa-hammer"></i>', label: "Построить", callback: async html => {
-        const val = html.find("#imp-pick").val();
+        const root = html?.[0] ?? html;
+        const val = root.querySelector("#imp-pick")?.value;
         const list = foundry.utils.deepClone(item.system.improvements || []);
         if (val === "custom") {
-          const name = (html.find("#imp-name").val() || "").trim() || "Своё улучшение";
+          const name = (root.querySelector("#imp-name")?.value || "").trim() || "Своё улучшение";
           const res = {}, cost = {};
-          html.find(".imp-give").each((_, i)  => { const v = Number(i.value) || 0; if (v) res[i.dataset.res]  = v; });
-          html.find(".imp-spend").each((_, i) => { const v = Number(i.value) || 0; if (v) cost[i.dataset.res] = v; });
-          list.push({ id: foundry.utils.randomID(), name, desc: (html.find("#imp-cdesc").val() || "").trim(),
-                      cat: html.find("#imp-cat").val() || "", res, cost, hidden: false, secret: false, custom: true });
+          root.querySelectorAll(".imp-give").forEach(i  => { const v = Number(i.value) || 0; if (v) res[i.dataset.res]  = v; });
+          root.querySelectorAll(".imp-spend").forEach(i => { const v = Number(i.value) || 0; if (v) cost[i.dataset.res] = v; });
+          list.push({ id: foundry.utils.randomID(), name, desc: (root.querySelector("#imp-cdesc")?.value || "").trim(),
+                      cat: root.querySelector("#imp-cat")?.value || "", res, cost, hidden: false, secret: false, custom: true });
           await item.update({ "system.improvements": list });
           ui.notifications.info(`«${item.name}»: построено своё улучшение «${name}».`);
         } else {
@@ -603,19 +605,24 @@ export function openBuildImprovementDialog(actor, item, onSave = null) {
     },
     default: "ok",
     render: html => {
+      const root = html?.[0] ?? html;
+      const pickEl = root.querySelector("#imp-pick");
+      const customEl = root.querySelector("#imp-custom");
+      const descEl = root.querySelector("#imp-desc");
       const upd = () => {
-        const val = html.find("#imp-pick").val();
+        const val = pickEl?.value;
         const custom = val === "custom";
-        html.find("#imp-custom").css("display", custom ? "" : "none");
+        if (customEl) customEl.style.display = custom ? "" : "none";
+        if (!descEl) return;
         if (custom) {
-          html.find("#imp-desc").html("Впишите название и эффекты: «Даёт» — производство, «Тратит» — содержание.");
+          descEl.innerHTML = "Впишите название и эффекты: «Даёт» — производство, «Тратит» — содержание.";
         } else {
           const p = pool[Number(val)];
           const plain = p ? _impPlain(p) : "";
-          html.find("#imp-desc").html(`${p?.d || ""}${plain ? `<br><b>${plain}</b>` : ""}`);
+          descEl.innerHTML = `${esc(p?.d || "")}${plain ? `<br><b>${esc(plain)}</b>` : ""}`;
         }
       };
-      html.find("#imp-pick").on("change", upd); upd();
+      pickEl?.addEventListener("change", upd); upd();
     }
   }, { width: 480, classes: ["warhammer-dbc", "wh-sx-dlg"] }).render(true);
 }
@@ -648,16 +655,17 @@ export function openEditImprovementDialog(actor, item, imp, onSave = null) {
     </div>`,
     buttons: {
       ok: { icon: '<i class="fas fa-pen"></i>', label: "Сохранить", callback: async html => {
+        const root = html?.[0] ?? html;
         const newRes = {}, newCost = {};
-        html.find(".imp-give").each((_, i)  => { const v = Number(i.value) || 0; if (v) newRes[i.dataset.res]  = v; });
-        html.find(".imp-spend").each((_, i) => { const v = Number(i.value) || 0; if (v) newCost[i.dataset.res] = v; });
+        root.querySelectorAll(".imp-give").forEach(i  => { const v = Number(i.value) || 0; if (v) newRes[i.dataset.res]  = v; });
+        root.querySelectorAll(".imp-spend").forEach(i => { const v = Number(i.value) || 0; if (v) newCost[i.dataset.res] = v; });
         const updated = { ...imp,
-          name: (html.find("#imp-name").val() || "").trim() || imp.name,
-          desc: (html.find("#imp-cdesc").val() || "").trim(),
-          cat: html.find("#imp-cat").val() || "",
+          name: (root.querySelector("#imp-name")?.value || "").trim() || imp.name,
+          desc: (root.querySelector("#imp-cdesc")?.value || "").trim(),
+          cat: root.querySelector("#imp-cat")?.value || "",
           res: newRes,
-          hidden: html.find("#imp-hidden").is(":checked"),
-          secret: html.find("#imp-secret").is(":checked")
+          hidden: !!root.querySelector("#imp-hidden")?.checked,
+          secret: !!root.querySelector("#imp-secret")?.checked
         };
         if (Object.keys(newCost).length) updated.cost = newCost; else delete updated.cost;
         const list = (item.system.improvements || []).map(x => x.id === imp.id ? updated : x);
@@ -678,7 +686,10 @@ export function openTitheDialog(actor, item, onSave = null) {
   const exempt = new Set(s.titheExempt || []);
   const base = s.resources || {};
   const impBonus = {};
-  for (const imp of (s.improvements || [])) for (const k in (imp.res || {})) impBonus[k] = (impBonus[k] || 0) + Number(imp.res[k] || 0);
+  for (const imp of (s.improvements || [])) {
+    const out = improvementOutput(imp);
+    for (const k in out) impBonus[k] = (impBonus[k] || 0) + Number(out[k] || 0);
+  }
   const produced = Object.keys(RESOURCE_TYPES).filter(k => (Number(base[k]) || 0) > 0 || (impBonus[k] || 0) > 0);
   const gradeOpts = Object.entries(TITHE_GRADES).map(([k, v]) =>
     `<option value="${k}" ${k === grade ? "selected" : ""}>${v} — ${Math.round((TITHE_RATES[k] || 0) * 100)}%</option>`).join("");
@@ -695,8 +706,9 @@ export function openTitheDialog(actor, item, onSave = null) {
     </div>`,
     buttons: {
       ok: { icon: '<i class="fas fa-landmark"></i>', label: "Применить", callback: async html => {
-        const g = html.find("#tithe-grade").val();
-        const ex = html.find(".tithe-exempt:checked").map((_, e) => e.dataset.res).get();
+        const root = html?.[0] ?? html;
+        const g = root.querySelector("#tithe-grade")?.value || "aptusNon";
+        const ex = [...root.querySelectorAll(".tithe-exempt:checked")].map(e => e.dataset.res);
         await item.update({ "system.tithe": g, "system.titheExempt": ex });
         ui.notifications.info(`«${item.name}»: десятина — ${TITHE_GRADES[g]}.`);
         if (typeof onSave === "function") onSave();

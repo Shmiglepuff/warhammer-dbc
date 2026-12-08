@@ -550,7 +550,7 @@ const IMP_SECRET = new Set(["Подземные арсеналы", "Реликв
 
 function stationGroup(key) {
   return key === "xenos" ? "xeno" : key === "humans" ? "humans"
-    : key === "mechanicus" ? "mechanicus" : ["pirates", "heretics"].includes(key) ? "pirate" : "imperial";
+    : key === "mechanicus" ? "mechanicus" : ["pirates", "heretics", "chaos"].includes(key) ? "pirate" : "imperial";
 }
 // Кол-во улучшений по масштабу объекта.
 function colonyImpCount(o) {
@@ -943,8 +943,8 @@ function addPopulation(bodies, primaries, starId, inhKeys, xenosSpecies, feature
       if (IMP_BRANCH.includes(key))
         applyWorldClass(p, key, forcedQ.length ? forcedQ.shift() : null);
       // Улучшения колонии (по типу мира / расе / масштабу).
-      if (["imperium", "mechanicus", "astartes", "rogueTrader", "humans", "xenos"].includes(key))
-        p.system.improvements = genImprovements({ worldClass: p.system.worldClass, key, sp, size: p.system.bodySize, bodyType: "planet" });
+      if (["imperium", "mechanicus", "astartes", "rogueTrader", "humans", "xenos", "heretics"].includes(key))
+        p.system.improvements = genImprovements({ worldClass: p.system.worldClass, key: key === "heretics" ? "chaos" : key, sp, size: p.system.bodySize, bodyType: "planet" });
     }
     // Станции / орбитальные опорные точки (1-2).
     const n = 1 + (chance(0.4) ? 1 : 0);
@@ -1050,6 +1050,13 @@ export function ruinUpdate(s) {
     "system.allegiance": "abandoned",
     "system.government": "Руины",
     "system.presence": ruinPresence,
+    "system.worldClass": "",
+    "system.tithe": "",
+    "system.titheExempt": [],
+    "system.dynasty": "",
+    "system.xenosSpecies": "",
+    "system.improvements": [],
+    "system.resources.manpower": 0,
     "system.population.species": species,
     "system.population.size": big ? "руины" : "развалины",
     "system.defense": { weapons: "", garrison: "", patrols: "", strength: "разрушена", notes: "оборона уничтожена" },
@@ -1418,7 +1425,7 @@ export function generateSystem(o = {}) {
       : starCount === 1 ? baseName : `${baseName}-${s + 1}`;
     const _id = rid();
     bodies.push({ _id, type: "celestialBody", name: sName,
-      system: { bodyType: "star", starClass: sc, parentId: "", starGroup: grp,
+      system: { bodyType: "star", starClass: sc, parentId: "", starGroup: grp, scouted: true,
         orbitalFeatures: s === 0 ? layout.note : "" } });
     stars.push({ id: _id, life: STAR_LIFE[sc] ?? 1 });
   }
@@ -1618,8 +1625,8 @@ export function completeSystemPlan(o = {}) {
         if (!m.tithe) p.tithe = varyTithe(prof.tithe);
         if (!m.description || /Население:/.test(m.description)) p.description = `${m.description ? m.description + " " : ""}${prof.blurb}`;
       }
-      if (["imperium", "mechanicus", "astartes", "rogueTrader", "humans", "xenos"].includes(key))
-        p.improvements = genImprovements({ worldClass: p.worldClass || m.worldClass, key, size: phys.bodySize, bodyType: type });
+      if (["imperium", "mechanicus", "astartes", "rogueTrader", "humans", "xenos", "heretics"].includes(key))
+        p.improvements = genImprovements({ worldClass: p.worldClass || m.worldClass, key: key === "heretics" ? "chaos" : key, sp: m.xenosSpecies || "", size: phys.bodySize, bodyType: type });
       if (type === "station") p.stationType = m.stationType || STATION_KIND[key] || "станция";
       p.resources = res;
     }

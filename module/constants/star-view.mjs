@@ -19,7 +19,7 @@ export function visibleImps(s, isGM) {
 // HTML-подсказка улучшения (для data-tooltip): категория, описание, НЕТТО «даёт / тратит».
 export function impTooltip(im, cat) {
   const lines = [`<b>${esc(im.name)}</b>${cat ? ` — <i>${cat.label}</i>` : ""}`];
-  if (im.desc) lines.push(im.desc);
+  if (im.desc) lines.push(esc(im.desc));
   const fmt = (obj) => Object.entries(obj || {}).filter(([, v]) => Number(v))
     .map(([k, v]) => `${RESOURCE_TYPES[k]?.label || k} +${v}`).join(", ");
   const { gives, spends } = improvementFlow(im);
@@ -50,11 +50,11 @@ export function effRes(s, imps) {
 export const IMPERIAL_ALLEG = ["imperial", "mechanicus", "astartes", "rogueTrader"];
 export function titheLabel(s) {
   const a = s.allegiance;
-  const taxable = !a || a === "abandoned" || IMPERIAL_ALLEG.includes(a);
-  if (!taxable) return "";                                   // ксеносы / хаос / независимые люди
   if (!["planet", "moon"].includes(s.bodyType)) return "";   // десятина — у миров, не у станций
+  if (!a || a === "abandoned") return (s.tithe && s.tithe !== "aptusNon") ? (TITHE_GRADES[s.tithe] || s.tithe) : "";
+  if (!IMPERIAL_ALLEG.includes(a)) return "";                // ксеносы / хаос / независимые люди
   if (s.tithe) return TITHE_GRADES[s.tithe] || s.tithe;
-  return "Aptus Non";                                        // имперский/пустой мир без заданного уровня
+  return "Aptus Non";                                        // имперский мир без заданного уровня
 }
 
 // Планета с жизнью (для особой пометки).

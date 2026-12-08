@@ -18,7 +18,7 @@ import { worldJournals } from "./journal-import.mjs";
 
 function chipList(arr) { return arr.length ? `<div class="sx-chips">${arr.join("")}</div>` : ""; }
 
-function resChips(res, limit = 10) {
+function resChips(res, limit = 13) {
   const list = Object.entries(res).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, limit);
   if (!list.length) return ixNote("Сведений о ресурсах нет.");
   return `<div class="sx-res">${list.map(([k, v]) => `<span data-tooltip="${RESOURCE_TYPES[k].label}"><img src="${RESOURCE_ICONS[k]}" alt=""/><small>${RESOURCE_TYPES[k].label}</small><b>${v}</b></span>`).join("")}</div>`;
@@ -93,7 +93,7 @@ export function renderInspector(ctx) {
 function inspOverview(ctx) {
   const { A, systems, sectorName } = ctx;
   const isGM = game.user.isGM, ed = editing();
-  const sec = A.sectors[0];
+  const sec = A.sectors.find(x => isGM || !x.gmOnly);
   const placed = systems.filter(s => s.pos);
   const fleet = fleetList(A);
   const facCount = {};
@@ -147,7 +147,10 @@ function inspOverview(ctx) {
       <div class="sx-btns"><button type="button" data-act="relax"><i class="fa-solid fa-up-right-and-down-left-from-center"></i>Разредить звёзды</button>
       <button type="button" data-act="auto-place"><i class="fa-solid fa-wand-magic-sparkles"></i>Расставить «не на карте»</button></div>`)}
     ${ixSec("Начать с нуля", `${ixNote("Для своего сектора: стереть контуры, маршруты, расстановку и корабли. Сами системы останутся в мире.")}
-      <div class="sx-btns"><button type="button" data-act="clear-map" class="bad"><i class="fa-solid fa-broom"></i>Очистить карту…</button></div>`)}
+      <div class="sx-btns">
+        <button type="button" data-act="preset-silence-reach" data-tooltip="Развернуть готовый проработанный сектор «Предел Безмолвия» (М42, Восточный край Империума Нигилус, 4 субсектора, 19 систем)"><i class="fa-solid fa-moon"></i>Сектор «Предел Безмолвия»</button>
+        <button type="button" data-act="clear-map" class="bad"><i class="fa-solid fa-broom"></i>Очистить карту…</button>
+      </div>`)}
     ${ixSec("Не на карте", unplaced.length ? unplaced.map(s => `<a class="ix-row ${D.placing === s.id ? "on" : ""}" data-place="${s.id}" data-tooltip="Нажмите и кликните по карте">${starIco(s.starClass)}<span class="nm">${esc(s.name)}</span><em>${esc(s.region || "—")}</em></a>`).join("") : ixNote("Все системы на карте."), String(unplaced.length))}
     ${nEmpty ? ixSec("Пустые системы", `${ixNote("Звезда и главный мир без окружения: генератор листа достроит планеты, луны, пояса, станции и сигналы; главный мир получит физику, десятину, ресурсы, оборону и улучшения.")}
       <div class="sx-btns"><button type="button" data-act="complete-all"><i class="fa-solid fa-wand-magic-sparkles"></i>Достроить все (${nEmpty})</button></div>`, String(nEmpty)) : ""}

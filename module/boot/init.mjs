@@ -171,46 +171,44 @@ Hooks.once("init", () => {
   });
 
   // Столица протектората Вольного Торговца (id актёра-системы)
+  const _refreshSec = () => { try { refreshSectorDrawer(); } catch (e) {} };
   game.settings.register("warhammer-dbc", "protectorateCapital", {
-    scope: "world", config: false, type: String, default: ""
+    scope: "world", config: false, type: String, default: "", onChange: _refreshSec
   });
   // Династия игрока-ВТ (отображается на его планетах как владение)
   game.settings.register("warhammer-dbc", "playerDynasty", {
-    scope: "world", config: false, type: String, default: ""
+    scope: "world", config: false, type: String, default: "", onChange: _refreshSec
   });
   game.settings.register("warhammer-dbc", "dynastyCrest", {  // путь к картинке герба
-    scope: "world", config: false, type: String, default: ""
+    scope: "world", config: false, type: String, default: "", onChange: _refreshSec
   });
   game.settings.register("warhammer-dbc", "dynastyMotto", {  // девиз
-    scope: "world", config: false, type: String, default: ""
+    scope: "world", config: false, type: String, default: "", onChange: _refreshSec
   });
   // Список известных династий Вольных Торговцев (для выбора при генерации)
   game.settings.register("warhammer-dbc", "dynasties", {
-    scope: "world", config: false, type: Array, default: []
+    scope: "world", config: false, type: Array, default: [], onChange: _refreshSec
   });
   // Дефолтный сектор и список регионов для систем
   game.settings.register("warhammer-dbc", "defaultSector", {
-    scope: "world", config: false, type: String, default: "",
-    onChange: () => { try { refreshSectorDrawer(); } catch (e) {} }
+    scope: "world", config: false, type: String, default: "", onChange: _refreshSec
   });
   game.settings.register("warhammer-dbc", "regions", {
-    scope: "world", config: false, type: Array, default: [],
-    onChange: () => { try { refreshSectorDrawer(); } catch (e) {} }
+    scope: "world", config: false, type: Array, default: [], onChange: _refreshSec
   });
   // Карта сектора (Картограф): контуры секторов/субсекторов/зон, маршруты, позиции систем.
   registerSectorSettings();
   // Прочие траты протектората (ручные): { resKey: amount }
   game.settings.register("warhammer-dbc", "protectorateOtherCosts", {
-    scope: "world", config: false, type: Object, default: {}
+    scope: "world", config: false, type: Object, default: {}, onChange: _refreshSec
   });
   // Контракты протектората: [{ id, name, cost: {resKey: amount}, gain: "услуги/текст" }]
   game.settings.register("warhammer-dbc", "protectorateContracts", {
-    scope: "world", config: false, type: Array, default: []
+    scope: "world", config: false, type: Array, default: [], onChange: _refreshSec
   });
   // Стратегическое состояние Протектората (Патент, ФП, склады, указы, очереди, кризисы, летопись).
   game.settings.register("warhammer-dbc", "protectorateState", {
-    scope: "world", config: false, type: Object, default: {},
-    onChange: () => { try { refreshSectorDrawer(); } catch (e) {} }
+    scope: "world", config: false, type: Object, default: {}, onChange: _refreshSec
   });
   // Штаб Битв («Книга Битв»): ростер формирований масштабного сражения.
   game.settings.register("warhammer-dbc", "battleFormations", {

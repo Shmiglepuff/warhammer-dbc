@@ -23,9 +23,14 @@ export function systemsData(A) {
       const stars = bodies.filter(b => b.system.bodyType === "star");
       const starClasses = stars.map(b => b.system.starClass).filter(Boolean);
       const visBodies = isGM ? bodies : bodies.filter(b => b.system.scouted);
-      // Ресурсы — как в «Сводке» листа: база + видимые зрителю улучшения.
+      // Ресурсы и счётчики — без утечки неразведанных тел игрокам.
       const res = {};
+      const visCounts = {};
+      let visHab = 0;
       for (const b of visBodies) {
+        const bt = b.system.bodyType || "other";
+        visCounts[bt] = (visCounts[bt] || 0) + 1;
+        if (["planet", "moon"].includes(bt) && ["liquidWater", "limitedEcosystem", "verdant"].includes(b.system.habitability)) visHab++;
         for (const [k, v] of Object.entries(effRes(b.system, visibleImps(b.system, isGM)))) {
           if (Number(v) > 0 && RESOURCE_TYPES[k]) res[k] = (res[k] || 0) + Number(v);
         }
@@ -35,11 +40,13 @@ export function systemsData(A) {
         id: a.id, name: a.name, actor: a,
         region: (s.region || "").trim(), sector: (s.sector || "").trim(),
         discovered: (a.ownership?.default ?? 0) >= L.OBSERVER,
-        prot: !!s.inProtectorate, capital: capital === a.id, key: !!fl.key, lost: !!fl.lost, journal: fl.journal || "",
+        prot: !!s.inProtectorate, capital: capital === a.id, key: !!fl.key, lost: !!fl.lost, journal: fl.journal || s.journalUuid || "",
         canOpen: a.testUserPermission(game.user, L.OBSERVER),
         starClass: starClasses[0] || "yellowDwarf", starClasses, nStars: Math.max(1, stars.length || der.stars || 1),
         starConfig: s.starConfig || "",
-        total: der.total ?? bodies.length, habitable: der.habitable ?? 0, counts: der.counts || {},
+        total: isGM ? (der.total ?? bodies.length) : visBodies.length,
+        habitable: isGM ? (der.habitable ?? 0) : visHab,
+        counts: isGM ? (der.counts || {}) : visCounts,
         features: (s.systemFeatures || []).filter(k => SYSTEM_FEATURES[k]),
         inhabitants: inh, chaos: inh.includes("heretics"), xenos: inh.includes("xenos"),
         desc: s.description || "", gmNotes: isGM ? (s.gmNotes || "") : "",
@@ -92,7 +99,8 @@ export async function assignRegions(A, onlyId = null) {
     const sub = [...A.subsectors].reverse().find(s => inPoly(p, s.poly));
     const sec = [...A.sectors].reverse().find(s => inPoly(p, s.poly));
     const upd = {};
-    if (sub && a.system.region !== sub.name) upd["system.region"] = sub.name;
+    const nextReg = sub ? sub.name : "";
+    if (a.system.region !== nextReg) upd["system.region"] = nextReg;
     if (sec && a.system.sector !== sec.name) upd["system.sector"] = sec.name;
     if (Object.keys(upd).length) updates.push({ _id: a.id, ...upd });
   }
@@ -190,8 +198,17 @@ export async function handleSectorFleetSocket(data, requester) {
     if (A.plan?.ship === shipId) { A.plan = null; await saveAtlas(A); }
   } else if (data.op === "orbit") {
     const sysA = game.actors.get(data.sys);
-    if (sysA && A.ships[shipId].sys === sysA.id && sysA.items.get(data.body)) {
-      await orbitShip({ A, saveAtlas }, shipId, sysA, data.body);
+    const bodyId = data.body ? String(data.body) : "";
+    if (sysA && A.ships[shipId].sys === sysA.id && (!bodyId || sysA.items.get(bodyId))) {
+      await orbitShip({ A, saveAtlas }, shipId, sysA, bodyId);
+    }
+  } else if (data.op === "auspex") {
+    const sysA = game.actors.get(data.sys);
+    const body = sysA?.items.get(data.body);
+    const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+    const canSeeSys = requester.isGM || sysA?.testUserPermission(requester, L.OBSERVER);
+    if (sysA && canSeeSys && body?.type === "celestialBody" && A.ships[shipId]?.sys === sysA.id && !body.system.scouted) {
+      await body.update({ "system.scouted": true });
     }
   }
 }

@@ -16,7 +16,10 @@ export function prepareStarSystemData(actor, system = actor.system) {
     const r = b.system.resources || {};
     const bonus = {};
     for (const imp of (b.system.improvements || [])) {
-      for (const k in (imp.res || {})) bonus[k] = (bonus[k] || 0) + Number(imp.res[k] || 0);
+      for (const k in (imp.res || {})) {
+        if (imp.cat === "military" && k === "weapons") continue;
+        bonus[k] = (bonus[k] || 0) + Number(imp.res[k] || 0);
+      }
     }
     for (const k of RES_KEYS) res[k] += (Number(r[k]) || 0) + (Number(bonus[k]) || 0);
     const h = b.system.habitability;

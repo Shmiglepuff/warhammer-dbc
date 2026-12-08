@@ -106,9 +106,9 @@ export function distBox(p, b) {
 }
 
 /** Две строки для длинного имени (разрез по словам, ближе к середине). */
-export function splitName(name) {
+export function splitName(name, minLen = 16) {
   const words = String(name).split(/\s+/);
-  if (name.length <= 16 || words.length < 2) return [name];
+  if (name.length <= minLen || words.length < 2) return [name];
   let best = null;
   for (let i = 1; i < words.length; i++) {
     const l = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
@@ -121,37 +121,61 @@ export function splitName(name) {
 export const boxHit = (r, boxes) => boxes.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
 
 /**
- * Подпись области: перебор кегля сверху вниз, для каждого — точки сетки;
- * прямоугольник текста целиком внутри контура (с полем) и без пересечений
- * с подписями и звёздами. Берётся ближайшая к центру ячейки.
- * em — ширина знака в долях кегля (капитель с разрядкой ≈ 1).
+ * Подпись области: перебор кегля сверху вниз, для каждого — 1 или 2 строки и точки сетки;
+ * прямоугольник текста целиком внутри контура и без пересечений с подписями, звёздами и кораблями.
+ * Если строгий отступ от края не влезает, выполняется мягкий проход (центр внутри полигона, но без наложений!).
  */
 export function placeArea(name, poly, boxes, k, maxFs, minFs, em) {
-  const lines = splitName(name), longest = Math.max(...lines.map(l => l.length));
+  const oneLine = [String(name)];
+  const twoLine = splitName(name, 9);
+  const variants = twoLine.length > 1 ? [oneLine, twoLine] : [oneLine];
   const c = centroid(poly), b = bbox(poly);
-  for (let f = maxFs; f >= minFs; f -= 2) {
-    const F = f * k, w = longest * F * em + F * 0.6, h = lines.length * F * 1.18, pad = F * 0.45;
-    if (w > (b.x2 - b.x) * 0.96) continue;
-    const step = Math.max(10 * k, F * 0.7);
-    let best = null, bd = Infinity;
-    for (let y = b.y + h / 2 + pad; y <= b.y2 - h / 2 - pad; y += step) {
-      for (let x = b.x + w / 2 + pad; x <= b.x2 - w / 2 - pad; x += step) {
-        const r = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
-        const d = dist([x, y], c);
-        if (d >= bd) continue;
-        const corners = [
-          [r[0] - pad, r[1] - pad], [r[2] + pad, r[1] - pad],
-          [r[0] - pad, r[3] + pad], [r[2] + pad, r[3] + pad],
-          [x, r[1] - pad], [x, r[3] + pad]
-        ];
-        if (!corners.every(p => inPoly(p, poly))) continue;
-        if (boxHit(r, boxes)) continue;
-        best = [x, y]; bd = d;
+
+  const search = (strict) => {
+    for (let f = maxFs; f >= minFs; f -= 1.5) {
+      const F = f * k;
+      for (const lines of variants) {
+        const longest = Math.max(...lines.map(l => l.length));
+        const w = longest * F * em + F * 0.55, h = lines.length * F * 1.16;
+        const pad = strict ? F * 0.35 : 0;
+        if (strict && w > (b.x2 - b.x) * 0.96) continue;
+        const step = Math.max(10 * k, F * 0.65);
+        const y0 = strict ? b.y + h / 2 + pad : b.y + h * 0.35;
+        const y1 = strict ? b.y2 - h / 2 - pad : b.y2 - h * 0.35;
+        const x0 = strict ? b.x + w / 2 + pad : b.x + w * 0.25;
+        const x1 = strict ? b.x2 - w / 2 - pad : b.x2 - w * 0.25;
+        let best = null, bd = Infinity;
+        for (let y = y0; y <= y1; y += step) {
+          for (let x = x0; x <= x1; x += step) {
+            const r = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+            const d = dist([x, y], c);
+            if (d >= bd) continue;
+            if (strict) {
+              const corners = [
+                [r[0] - pad, r[1] - pad], [r[2] + pad, r[1] - pad],
+                [r[0] - pad, r[3] + pad], [r[2] + pad, r[3] + pad],
+                [x, r[1] - pad], [x, r[3] + pad]
+              ];
+              if (!corners.every(p => inPoly(p, poly))) continue;
+            } else {
+              if (!inPoly([x, y], poly)) continue;
+            }
+            if (boxHit(r, boxes)) continue;
+            best = [x, y]; bd = d;
+          }
+        }
+        if (best) {
+          return {
+            lines, fs: F, x: best[0], y: best[1] - h / 2 + F * 0.88,
+            rect: [best[0] - w / 2 - 2 * k, best[1] - h / 2 - 2 * k, best[0] + w / 2 + 2 * k, best[1] + h / 2 + 2 * k]
+          };
+        }
       }
     }
-    if (best) return { lines, fs: F, x: best[0], y: best[1] - h / 2 + F * 0.9, rect: [best[0] - w / 2, best[1] - h / 2, best[0] + w / 2, best[1] + h / 2] };
-  }
-  return null;
+    return null;
+  };
+
+  return search(true) || search(false);
 }
 
 /** Точки внутри многоугольника с максимальным разносом (лучший кандидат Митчелла). */

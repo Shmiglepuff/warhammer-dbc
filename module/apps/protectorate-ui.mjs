@@ -437,10 +437,13 @@ export function renderProtectorateView(D, atlasData) {
   const tabGM = isGM ? `
     ${ixSec("Принять систему в протекторат", candidates.length ? `
       <div class="ix-filter"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-pfilter="cands" placeholder="Поиск среди ${candidates.length} систем…"/></div>
-      <div class="px-cands">${candidates.map(a => `<div class="px-cand" data-q="${esc((a.name + " " + (a.system.region || "")).toLowerCase())}">
-        ${starIco(a.system.dominantStar)}<span class="nm"><b>${esc(a.name)}</b><small>${esc(a.system.region || "Без субсектора")}</small></span>
+      <div class="px-cands">${candidates.map(a => {
+        const starItem = a.items.find(i => i.type === "celestialBody" && i.system.bodyType === "star");
+        return `<div class="px-cand" data-q="${esc((a.name + " " + (a.system.region || "")).toLowerCase())}">
+        ${starIco(starItem?.system?.starClass || a.system.dominantStar)}<span class="nm"><b>${esc(a.name)}</b><small>${esc(a.system.region || "Без субсектора")}</small></span>
         <a class="px-mini add" data-pact="add-sys" data-id="${a.id}" data-tooltip="Принять во владение"><i class="fa-solid fa-plus"></i></a>
-      </div>`).join("")}</div>` : ixNote("Все системы мира уже в протекторате."), String(candidates.length))}
+      </div>`;
+      }).join("")}</div>` : ixNote("Все системы мира уже в протекторате."), String(candidates.length))}
     ${ixSec("Режим и Синхронизация", `
       <label class="sx-check"><input type="checkbox" data-pbool="sandboxMode" ${st.sandboxMode ? "checked" : ""}/> Песочница Мастера (мгновенная постройка без расхода складов)</label>
       <div class="sx-btns">

@@ -820,13 +820,14 @@ export function extractLiveInputs(atlasData = null) {
     .filter(a => a.type === "starSystem" && a.system?.inProtectorate && (isGM || a.visible !== false))
     .sort((a, b) => a.name.localeCompare(b.name, "ru"))
     .map(a => {
+      const starItem = a.items.find(i => i.type === "celestialBody" && i.system.bodyType === "star");
       const bodies = a.items
         .filter(i => {
           if (i.type !== "celestialBody" || i.system.bodyType === "star") return false;
           if (isGM) return true;
           const s = i.system;
           const hasPop = !!(s.population?.size || (Number(s.resources?.manpower) || 0) > 0);
-          const visibleImps = (s.improvements || []).filter(im => !im.hidden && !im.gmOnly);
+          const visibleImps = (s.improvements || []).filter(im => !im.hidden && (!im.secret || !!s.revealed));
           const isCapital = capitalRef === `${a.id}.${i.id}`;
           if (s.scouted === false && !hasPop && !visibleImps.length && !isCapital) return false;
           return true;
@@ -834,7 +835,7 @@ export function extractLiveInputs(atlasData = null) {
         .map(b => {
           const s = b.system;
           const hasPop = !!(s.population?.size || (Number(s.resources?.manpower) || 0) > 0);
-          const imps = isGM ? (s.improvements || []) : (s.improvements || []).filter(im => !im.hidden && !im.gmOnly);
+          const imps = isGM ? (s.improvements || []) : (s.improvements || []).filter(im => !im.hidden && (!im.secret || !!s.revealed));
           return {
             id: b.id, name: b.name, bodyType: s.bodyType, worldClass: s.worldClass || "",
             hasPop, tithe: s.tithe || "", titheExempt: s.titheExempt || [],
@@ -842,7 +843,7 @@ export function extractLiveInputs(atlasData = null) {
             improvements: imps
           };
         });
-      return { id: a.id, name: a.name, region: a.system.region || "", starClass: a.system.dominantStar || "", bodies };
+      return { id: a.id, name: a.name, region: a.system.region || "", starClass: starItem?.system?.starClass || "", bodies };
     });
 
   const fleetMap = A?.ships || A?.fleet || {};

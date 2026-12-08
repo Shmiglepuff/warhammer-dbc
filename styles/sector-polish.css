@@ -1,0 +1,682 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Warhammer DBC — Имперская астрография и полировка Картографа Сектора
+   (подключается после warhammer-dbc.css; без backdrop-filter ради 60 FPS).
+   ВАЖНО: в .sx-map все геометрические элементы имеют non-scaling-stroke,
+   поэтому их stroke-width и stroke-dasharray задаются в чистых screen-px
+   БЕЗ умножения на var(--k); --k используется только для обводки <text>.
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* 1. Убираем конфликт двойной сетки (зелёная гекс-сетка мешала карте и системам) */
+#wh-sector .sx-mapwrap::before {
+  display: none !important;
+}
+
+/* Шапка: гармоничная античная латунь */
+#wh-sector .sx-stats b {
+  color: #e8d298 !important;
+  text-shadow: 0 0 8px rgba(232, 210, 152, 0.24) !important;
+}
+#wh-sector .sx-stats span.gold b { color: #ffd978 !important; }
+#wh-sector .sx-stats span.dim b  { color: #9ea8b8 !important; }
+
+/* Картуш: чёткая тёмная пластина Ordo Cartographica с тонкой двойной латунной гранью */
+#wh-sector .sx-cart-in {
+  border-color: rgba(196, 162, 96, 0.56);
+  outline-color: rgba(196, 162, 96, 0.22);
+  background: linear-gradient(180deg, rgba(12, 13, 19, 0.9), rgba(5, 6, 10, 0.92));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.78);
+}
+#wh-sector .sx-cart-in b {
+  color: #ecd396;
+}
+
+/* 2. Исправление геометрии скролла и адаптивности */
+#wh-sector .sx-body {
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+#wh-sector .px {
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+#wh-sector .sx-tools {
+  min-height: 0;
+  overflow-y: auto;
+}
+#wh-sector .sx-leg-body {
+  max-height: min(360px, 46vh);
+  overflow-y: auto;
+}
+#wh-sector .sx-insp .ix-head {
+  padding-top: 10px;
+  padding-bottom: 8px;
+}
+
+@media (max-width: 1360px) {
+  #wh-sector .sx-head { gap: 8px; padding-left: 10px; padding-right: 10px; }
+  #wh-sector .sx-stats { gap: 6px; }
+  #wh-sector .sx-search { width: 155px; min-width: 120px; }
+  #wh-sector .sx-body { grid-template-columns: auto minmax(0, 1fr) 340px; }
+  #wh-sector .px { grid-template-columns: 260px minmax(0, 1fr) 350px; }
+  #wh-sector .sx-overlays .sx-ov-btn span { display: none; }
+}
+@media (max-width: 1120px) {
+  #wh-sector .sx-stats { display: none; }
+  #wh-sector .sx-body { grid-template-columns: auto minmax(0, 1fr) 310px; }
+  #wh-sector .px { grid-template-columns: 230px minmax(0, 1fr) 310px; }
+}
+
+/* 3. Кнопки зума на самой карте сектора (+ / − / Вся карта) */
+#wh-sector .sx-mapctl {
+  position: absolute;
+  right: 12px;
+  bottom: 48px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#wh-sector .sx-mapwrap.in-sys .sx-mapctl {
+  display: none;
+}
+#wh-sector .sx-mapctl a {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: rgba(8, 10, 16, 0.9);
+  border: 1px solid rgba(196, 162, 96, 0.45);
+  color: #e4d2a4;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+#wh-sector .sx-mapctl a:hover {
+  border-color: #f0d690;
+  color: #fff6dc;
+  background: rgba(30, 24, 15, 0.95);
+}
+
+/* 4. Карта сектора (SVG): глубокий космос, астролябия и сетка */
+#wh-sector .sx-bg {
+  fill: #030408;
+}
+#wh-sector .sx-bgimg {
+  filter: saturate(0.86) brightness(0.74) contrast(1.12);
+  opacity: 0.9;
+  pointer-events: none;
+}
+#wh-sector .sx-starfield {
+  pointer-events: none;
+}
+#wh-sector .sx-grid line {
+  stroke: rgba(212, 184, 122, 0.058);
+  stroke-width: 0.8px;
+}
+#wh-sector .sx-astrolabe {
+  pointer-events: none;
+  fill: none;
+}
+#wh-sector .sx-astrolabe .ring {
+  stroke: rgba(210, 180, 118, 0.085);
+  stroke-width: 0.8px;
+}
+#wh-sector .sx-astrolabe .ring.dash {
+  stroke: rgba(210, 180, 118, 0.068);
+  stroke-dasharray: 4 7;
+}
+#wh-sector .sx-astrolabe .ray {
+  stroke: rgba(210, 180, 118, 0.045);
+  stroke-width: 0.7px;
+}
+#wh-sector .sx-astrolabe .tick {
+  stroke: rgba(220, 190, 128, 0.28);
+  stroke-width: 0.9px;
+}
+#wh-sector .sx-astrolabe .corner {
+  stroke: rgba(220, 190, 128, 0.54);
+  stroke-width: 1.4px;
+}
+#wh-sector .sx-astrolabe .compass circle,
+#wh-sector .sx-astrolabe .compass path {
+  stroke: rgba(214, 184, 120, 0.42);
+  stroke-width: 0.9px;
+  fill: none;
+}
+#wh-sector .sx-astrolabe .compass .dash {
+  stroke-dasharray: 2 3;
+  stroke-opacity: 0.55;
+}
+#wh-sector .sx-astrolabe .compass .sub {
+  stroke-opacity: 0.25;
+}
+#wh-sector .sx-astrolabe .compass .dot {
+  fill: rgba(236, 210, 148, 0.62);
+  stroke: none;
+}
+#wh-sector .sx-frame {
+  stroke: rgba(210, 180, 118, 0.22);
+  stroke-width: 1px;
+}
+#wh-sector .sx-gridlbl text {
+  fill: rgba(212, 188, 134, 0.52);
+  font-weight: 600;
+}
+#wh-sector .sx-outside {
+  fill: rgba(2, 3, 7, 0.56);
+}
+
+/* 5. Внешний контур сектора: античная гравированная латунь (даже в ночной теме) */
+#wh-sector .sx-sector .outer {
+  stroke: rgba(3, 4, 9, 0.86);
+  stroke-width: 6.5px;
+}
+#wh-sector .sx-sector .ticks {
+  stroke: rgba(196, 162, 96, 0.48);
+  stroke-width: 5px;
+  stroke-dasharray: 1 16;
+}
+#wh-sector .sx-sector .inner {
+  stroke: #bfa062;
+  stroke-width: 1.35px;
+}
+#wh-sector .sx-sector .hairline {
+  stroke: rgba(246, 224, 166, 0.36);
+  stroke-width: 0.55px;
+}
+#wh-sector .sx-sector.sel .inner {
+  stroke: #f4dc98;
+  stroke-width: 2.2px;
+}
+
+/* 6. Субсекторы: плавные органичные границы и деликатная чернильная тонировка */
+#wh-sector .sx-sub .fill {
+  fill: var(--c);
+  fill-opacity: 0.048;
+  stroke: none;
+  transition: fill-opacity .16s ease;
+}
+#wh-sector .sx-sub:hover .fill {
+  fill-opacity: 0.095;
+}
+#wh-sector .sx-sub.sel .fill {
+  fill-opacity: 0.14;
+}
+#wh-sector .sx-sub .edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 62%, #d9bd7a);
+  stroke-opacity: 0.42;
+  stroke-width: 1px;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  pointer-events: none;
+  transition: stroke-opacity .16s ease;
+}
+#wh-sector .sx-sub:hover .edge {
+  stroke-opacity: 0.72;
+}
+#wh-sector .sx-sub.sel .edge {
+  stroke: color-mix(in srgb, var(--c) 72%, #ffffff);
+  stroke-opacity: 0.92;
+  stroke-width: 1.5px;
+  stroke-dasharray: none;
+}
+
+/* 7. Космические зоны: живые дымчатые туманности и разломы без «наклеечной» обводки */
+#wh-sector .sx-zone .mist {
+  fill: var(--c);
+  opacity: 0.34;
+  stroke: none;
+  pointer-events: none;
+}
+#wh-sector .sx-zone .zcore {
+  fill: color-mix(in srgb, var(--c) 65%, #f6dce8);
+  opacity: 0.16;
+  stroke: none;
+  pointer-events: none;
+}
+#wh-sector .sx-zone .tint {
+  fill: var(--c);
+  opacity: 0.075;
+  stroke: none;
+  pointer-events: none;
+}
+#wh-sector .sx-zone .pat {
+  opacity: 0.65;
+  pointer-events: none;
+}
+#wh-sector .sx-zone .body {
+  fill: transparent !important;
+  stroke: var(--c);
+  stroke-opacity: 0;
+  stroke-width: 1.1px;
+  stroke-dasharray: 5 4;
+  cursor: pointer;
+  transition: stroke-opacity .16s ease, stroke-width .16s ease;
+}
+
+/* Индивидуальная атмосфера каждого вида феномена */
+#wh-sector .sx-zone.z-warpstorm .mist  { fill: #7f296c; opacity: 0.38; }
+#wh-sector .sx-zone.z-warpstorm .zcore { fill: #d24b7c; opacity: 0.16; }
+#wh-sector .sx-zone.z-nebula .mist     { fill: #2f668c; opacity: 0.36; }
+#wh-sector .sx-zone.z-nebula .zcore    { fill: #629dc2; opacity: 0.14; }
+#wh-sector .sx-zone.z-void .mist       { fill: #010206; opacity: 0.74; }
+#wh-sector .sx-zone.z-void .zcore      { fill: #050814; opacity: 0.56; }
+#wh-sector .sx-zone.z-xenos .mist      { fill: #3c6544; opacity: 0.28; }
+#wh-sector .sx-zone.z-xenos .zcore     { fill: #68946b; opacity: 0.11; }
+#wh-sector .sx-zone.z-chaos .mist      { fill: #8d1e2b; opacity: 0.42; }
+#wh-sector .sx-zone.z-chaos .zcore     { fill: #c63e34; opacity: 0.20; }
+#wh-sector .sx-zone.z-chaos.gmonly .body {
+  stroke: #d64e4e;
+  stroke-opacity: 0.28;
+  stroke-dasharray: 2 5;
+}
+/* Искусственный кордон Инквизиции — единственная зона с чётким тактическим периметром */
+#wh-sector .sx-zone.z-hazard .mist { fill: #9c6a22; opacity: 0.18; }
+#wh-sector .sx-zone.z-hazard .tint { fill: #915f1c; opacity: 0.08; }
+#wh-sector .sx-zone.z-hazard .body {
+  stroke: #d9a046;
+  stroke-opacity: 0.68;
+  stroke-width: 1.15px;
+  stroke-dasharray: 6 4;
+}
+#wh-sector .sx-map.is-edit .sx-zone .body {
+  stroke-opacity: 0.52;
+}
+#wh-sector .sx-zone:hover .body,
+#wh-sector .sx-zone.sel .body {
+  stroke-opacity: 0.94;
+  stroke-width: 1.65px;
+  stroke-dasharray: none;
+}
+
+/* 8. Тонкие выверенные дуги варп-маршрутов (точные screen-px) */
+#wh-sector .sx-route path.hit {
+  stroke: transparent;
+  stroke-width: 12px;
+  cursor: pointer;
+}
+#wh-sector .sx-route path.under {
+  stroke: rgba(2, 3, 7, 0.72);
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+#wh-sector .sx-route path.ln {
+  stroke: var(--c);
+  stroke-width: 1.2px;
+  stroke-opacity: 0.74;
+  stroke-linecap: round;
+  pointer-events: none;
+  transition: stroke-opacity .14s ease, stroke-width .14s ease;
+}
+#wh-sector .sx-route.r-stable path.ln    { stroke: #d8c28c; stroke-width: 1.38px; stroke-opacity: 0.80; }
+#wh-sector .sx-route.r-unstable path.ln  { stroke: #c49242; stroke-width: 1.15px; stroke-opacity: 0.72; }
+#wh-sector .sx-route.r-perilous path.ln  { stroke: #c44246; stroke-width: 1.2px;  stroke-opacity: 0.78; }
+#wh-sector .sx-route.r-uncharted path.ln { stroke: #8d94a6; stroke-width: 1.0px;  stroke-opacity: 0.56; }
+#wh-sector .sx-route.gmonly path.ln      { stroke-opacity: 0.54; }
+#wh-sector .sx-route.corridor path.ln    { stroke: #62e8a8; stroke-width: 2.2px;  stroke-opacity: 0.95; }
+#wh-sector .sx-route.dim path.ln         { stroke-opacity: 0.16; }
+#wh-sector .sx-route:hover path.ln,
+#wh-sector .sx-route.sel path.ln {
+  stroke-opacity: 1;
+  stroke-width: 2.2px;
+}
+
+/* 9. Звёзды, чёрная дыра и знаки ключевых систем */
+#wh-sector .sx-sys .spk {
+  stroke: var(--c);
+  stroke-width: 0.85px;
+  opacity: 0.62;
+}
+#wh-sector .sx-sys .spk2 {
+  stroke: var(--c);
+  stroke-width: 0.65px;
+  opacity: 0.34;
+  pointer-events: none;
+}
+#wh-sector .sx-sys .bh-core {
+  fill: #020105;
+  stroke: #c48ef0;
+  stroke-width: 1.15px;
+}
+#wh-sector .sx-sys .bh-ring {
+  fill: none;
+  stroke: rgba(186, 126, 232, 0.56);
+  stroke-width: 0.9px;
+  pointer-events: none;
+}
+#wh-sector .sx-sys .bh-disk {
+  fill: none;
+  stroke: rgba(214, 160, 248, 0.72);
+  stroke-width: 1.1px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+#wh-sector .sx-sys .kring {
+  stroke: #e6c87a;
+  stroke-width: 1.15px;
+  opacity: 0.92;
+}
+#wh-sector .sx-sys .kring2 {
+  stroke: #b8924d;
+  stroke-width: 0.85px;
+  stroke-dasharray: 1 3.5;
+  opacity: 0.72;
+}
+#wh-sector .sx-sys .ktick {
+  stroke: #e6c87a;
+  stroke-width: 1px;
+  opacity: 0.78;
+  fill: none;
+  pointer-events: none;
+}
+#wh-sector .sx-sys .hring {
+  stroke: #c44a4a;
+  stroke-width: 1px;
+  stroke-dasharray: 3 3;
+  opacity: 0.78;
+}
+
+/* 10. Корабли и транспондерные плашки (без наложений) */
+#wh-sector .sx-tether {
+  stroke: var(--c);
+  stroke-width: 1px;
+  stroke-dasharray: 2 3;
+  opacity: 0.68;
+}
+#wh-sector .sx-ship .disc {
+  fill: rgba(6, 8, 14, 0.94);
+  stroke: var(--c);
+  stroke-width: 1.4px;
+}
+#wh-sector .sx-ship .nm-tag {
+  pointer-events: none;
+  transition: opacity .15s ease;
+}
+#wh-sector .sx-ship:not(.r-player):not(.sel):not(:hover) .nm-tag {
+  opacity: 0;
+}
+#wh-sector .sx-ship .nm-bg {
+  fill: rgba(6, 8, 15, 0.92);
+  stroke: color-mix(in srgb, var(--c) 74%, #efd896);
+  stroke-width: 1px;
+}
+#wh-sector .sx-ship .nm {
+  fill: color-mix(in srgb, var(--c) 76%, #fff6dc);
+  stroke: none;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+#wh-sector .sx-ship.sel .nm-bg {
+  stroke: #ffffff;
+  stroke-width: 1.3px;
+}
+
+/* 11. Типографика карты: строгая иерархия и чистый тёмный ореол */
+#wh-sector .sx-sub-name {
+  fill: color-mix(in srgb, var(--c, #c49e56) 56%, #e6d7b4);
+  opacity: 0.62;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  paint-order: stroke;
+  stroke: rgba(3, 4, 8, 0.88);
+  stroke-width: calc(3.6px * var(--k, 1));
+  stroke-linejoin: round;
+  cursor: pointer;
+  transition: opacity .15s ease;
+}
+#wh-sector .sx-sub-name:hover,
+#wh-sector .sx-sub-name.sel {
+  opacity: 0.96;
+}
+#wh-sector .sx-zone-name {
+  fill: color-mix(in srgb, var(--c, #c89098) 46%, #efe5cf);
+  opacity: 0.84;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  paint-order: stroke;
+  stroke: rgba(3, 4, 8, 0.92);
+  stroke-width: calc(3.4px * var(--k, 1));
+  stroke-linejoin: round;
+  cursor: pointer;
+}
+#wh-sector .sx-sys-name {
+  fill: #f0e6ce;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: rgba(3, 4, 8, 0.94);
+  stroke-width: calc(3.4px * var(--k, 1));
+  stroke-linejoin: round;
+}
+#wh-sector .sx-sys-name.key {
+  fill: #ffe39a;
+  font-weight: 700;
+}
+#wh-sector .sx-sys-name.undisc {
+  fill: #d88f86;
+  font-style: italic;
+}
+#wh-sector .sx-sys-name.dim-ov {
+  opacity: 0.2 !important;
+}
+#wh-sector .sx-sys-name.hover {
+  opacity: 1 !important;
+  fill: #ffffff;
+}
+#wh-sector .sx-label {
+  opacity: 0.8;
+  letter-spacing: 0.16em;
+  paint-order: stroke;
+  stroke: rgba(3, 4, 8, 0.92);
+  stroke-width: calc(3.2px * var(--k, 1));
+  stroke-linejoin: round;
+}
+
+/* 12. Слой звёздной системы: расписанные арты объектов, орбиты и карточка досье */
+#wh-sector .sv-zone-lbl {
+  font-size: calc(11px * var(--inv, 1)) !important;
+  fill: rgba(217, 194, 140, 0.44);
+  letter-spacing: 0.2em;
+  font-weight: 600;
+}
+#wh-sector .sv-moon-up {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  animation: svRot var(--md, 80s) linear var(--mdel, 0s) infinite reverse;
+}
+#wh-sector .sx-sysview.paused .sv-moon-up,
+#wh-sector .sx-sysview.paused .sv-glyph.art,
+#wh-sector .sx-sysview.paused .sv-glyph.art img {
+  animation-play-state: paused !important;
+}
+#wh-sector .sv-moon-up .sv-ship {
+  pointer-events: auto;
+}
+#wh-sector .sv-beltband {
+  stroke: rgba(176, 152, 114, 0.08);
+  fill: none;
+}
+
+/* Расписанные спрайт-арты для станций, остовов, врат, аномалий, сигналов и точки Мандевилля */
+#wh-sector .sv-glyph.art {
+  width: var(--sz, 44px);
+  height: var(--sz, 44px);
+  display: grid;
+  place-items: center;
+  border: none;
+  background: none;
+  animation: none !important;
+  transition: transform .18s ease, filter .18s ease;
+}
+#wh-sector .sv-glyph.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: none;
+  max-width: none;
+  display: block;
+  pointer-events: auto;
+  user-select: none;
+}
+/* Сохраняем вертикальную изометрическую ориентацию орбитальных станций */
+#wh-sector .sv-glyph.art.art-up img {
+  animation: svRot var(--dur, 180s) linear var(--del, 0s) infinite reverse;
+}
+#wh-sector .sv-glyph.art.art-mup {
+  animation: svRot var(--md, 80s) linear var(--mdel, 0s) infinite reverse !important;
+}
+#wh-sector .sv-glyph.art.art-mup img {
+  animation: svRot var(--dur, 180s) linear var(--del, 0s) infinite reverse;
+}
+
+/* Пропорциональные размеры артов на холсте системы */
+#wh-sector .sv-mark.m-derelict .sv-glyph.art { --sz: 66px; }
+#wh-sector .sv-mark.m-derelict .sv-lbl       { --sz: 64px; }
+#wh-sector .sv-mark.m-derelict .sv-glyph.art img { transform: rotate(var(--tilt, 0deg)); }
+
+#wh-sector .sv-mark.m-warpGate .sv-glyph.art { --sz: 58px; }
+#wh-sector .sv-mark.m-warpGate .sv-lbl       { --sz: 58px; }
+
+#wh-sector .sv-mark.m-anomaly .sv-glyph.art  { --sz: 62px; }
+#wh-sector .sv-mark.m-anomaly .sv-lbl        { --sz: 60px; }
+#wh-sector .sv-mark.m-anomaly .sv-glyph.art img { animation: svRot 48s linear infinite; }
+
+#wh-sector .sv-mark.m-signal .sv-glyph.art   { --sz: 52px; }
+#wh-sector .sv-mark.m-signal .sv-lbl         { --sz: 50px; }
+#wh-sector .sv-mark.m-signal .sv-glyph.art img { animation: svPulse 3.2s ease-in-out infinite; }
+
+#wh-sector .sv-mark.m-other .sv-glyph.art    { --sz: 46px; }
+#wh-sector .sv-mark.m-other .sv-lbl          { --sz: 44px; }
+
+#wh-sector .sv-mark.far .sv-glyph.art        { --sz: 30px; }
+#wh-sector .sv-mark.far .sv-lbl              { --sz: 30px; }
+
+#wh-sector .sv-mv .sv-glyph.art              { --sz: 56px; }
+#wh-sector .sv-mv .sv-lbl                    { --sz: 56px; }
+
+/* Обновлённые облака и разреженные россыпи астероидных полей */
+#wh-sector .sv-cloud.c-asteroidField img   { width: 176px; height: 176px; opacity: 0.96; }
+#wh-sector .sv-cloud.c-asteroidCluster img { width: 148px; height: 148px; opacity: 0.96; }
+#wh-sector .sv-cloud.c-asteroidField .sv-lbl   { --sz: 92px; }
+#wh-sector .sv-cloud.c-asteroidCluster .sv-lbl { --sz: 78px; }
+#wh-sector .sv-cloud.c-dustCloud img       { width: 156px; height: 156px; opacity: 0.88; }
+#wh-sector .sv-cloud.c-radiationField img  { width: 128px; height: 128px; opacity: 0.92; }
+#wh-sector .sv-cloud.c-gravityRiptide img  { width: 108px; height: 108px; opacity: 0.94; }
+#wh-sector .sv-cloud.far img               { width: 58px; height: 58px; }
+/* Грани вместо квадратных пикселей у камней орбитальных поясов астероидов */
+#wh-sector .sv-belt i {
+  border-radius: 0 !important;
+  clip-path: polygon(18% 4%, 76% 0%, 100% 38%, 84% 92%, 34% 100%, 0% 62%);
+}
+#wh-sector .sv-belt i:nth-child(3n) {
+  clip-path: polygon(8% 22%, 58% 0%, 98% 28%, 90% 84%, 44% 98%, 4% 74%);
+}
+#wh-sector .sv-belt i:nth-child(3n+1) {
+  clip-path: polygon(26% 0%, 88% 14%, 100% 66%, 64% 100%, 12% 84%, 0% 34%);
+}
+
+/* Наведение и выбор объекта на карте системы */
+#wh-sector .sv-mark:hover .sv-glyph.art,
+#wh-sector .sv-mv:hover .sv-glyph.art,
+#wh-sector .sv-body:hover .sv-glyph.art,
+#wh-sector .sv-moon:hover .sv-glyph.art {
+  filter: brightness(1.18) drop-shadow(0 0 8px rgba(232, 204, 134, 0.55)) !important;
+}
+#wh-sector .sv-mark.sel .sv-glyph.art,
+#wh-sector .sv-body.sel .sv-glyph.art,
+#wh-sector .sv-moon.sel .sv-glyph.art {
+  filter: brightness(1.22) drop-shadow(0 0 10px rgba(244, 218, 146, 0.88)) !important;
+}
+
+/* Аккуратные мини-иконки артов в списках и шапке досье */
+#wh-sector .sv-ico.spr {
+  overflow: visible;
+  display: inline-grid;
+  place-items: center;
+}
+#wh-sector .sv-ico.spr img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.18);
+  border: none;
+}
+
+/* Витрина арта объекта в досье (аналог .ix-globe у планет) */
+#wh-sector .ix-art-card {
+  position: relative;
+  width: 152px;
+  height: 152px;
+  margin: 4px auto 12px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 46% 42%, rgba(28, 34, 52, 0.72) 0%, rgba(8, 10, 16, 0.94) 64%, rgba(3, 4, 8, 0.98) 100%);
+  border: 1px solid rgba(196, 162, 96, 0.46);
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.86), 0 0 18px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+#wh-sector .ix-art-card::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1px dashed rgba(218, 188, 124, 0.24);
+  pointer-events: none;
+}
+#wh-sector .ix-art-card img {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  border: none;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.85));
+}
+
+/* Широкоформатная витрина арта крупной локации / станции в досье */
+#wh-sector .ix-loc-banner {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 2px 0 10px;
+  border: 1px solid rgba(196, 162, 96, 0.52);
+  outline: 1px solid rgba(196, 162, 96, 0.2);
+  outline-offset: 2px;
+  background: #040509;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+}
+#wh-sector .ix-loc-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border: none;
+  transition: transform .28s ease, filter .2s ease;
+}
+#wh-sector .ix-loc-banner:hover img {
+  transform: scale(1.03);
+  filter: brightness(1.08);
+}
+#wh-sector .ix-loc-banner .ix-loc-zoom {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  background: rgba(6, 8, 14, 0.82);
+  border: 1px solid rgba(212, 180, 114, 0.55);
+  color: #ebd397;
+  font-size: 11px;
+}

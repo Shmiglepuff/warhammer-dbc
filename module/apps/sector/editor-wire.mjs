@@ -8,18 +8,18 @@ import { completeSystem } from "../sector-system.mjs";
 import { canCommand, planCourse, executeCourse, orbitShip, surveyRoute, auspexScanBody } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
-  NS, W, H, EL_ID, PALETTE, ZONE_KINDS,
+  NS, W, H, EL_ID, PALETTE, ZONE_KINDS, ROUTE_KINDS,
   D, RT, CB, editing, atlas, atlasRaw, saveAtlas, rid, findShape
 } from "./state-storage.mjs";
-import { bbox, ptsAttr, dist, inPoly, blobPoly } from "./geometry.mjs";
-import { assignRegions, fleetRequest } from "./systems-ctx.mjs";
+import { bbox, ptsAttr, dist, inPoly, blobPoly, smoothPath } from "./geometry.mjs";
+import { assignRegions, fleetRequest, travelEstimate } from "./systems-ctx.mjs";
 import {
   ensureProtLoaded, handleProtClick, handleProtChange, handleProtSubmit,
   handleProtContextMenu, handleShipProtDock
 } from "./protectorate-tab.mjs";
 import { importJournal, worldToSystem, completeAll, clearMap, relaxAtlas, autoPlace } from "./journal-import.mjs";
 import {
-  svgPoint, setView, animateView, centerOn, scheduleMap,
+  svgScale, svgPoint, setView, animateView, centerOn, scheduleMap,
   svFit, applyCam, svZoom, enterSystem, exitSystem, renderLegend, drawDraft
 } from "./map-render.mjs";
 import { renderInspector } from "./inspector.mjs";
@@ -102,7 +102,7 @@ async function svActivate(target) {
   if (D.layer !== "system" || D.sysId !== sysId) await enterSystem(sysId, { animate: false });
   const id = svb.dataset.body ?? svb.dataset.svBody;
   const b = game.actors.get(D.sysId)?.items.get(id);
-  D.body = b && b.system.bodyType !== "star" ? id : null;
+  D.body = b ? id : null;
   D.sel = { kind: "system", id: D.sysId };
   CB.refresh();
   return true;
@@ -263,6 +263,7 @@ function doSearch(q) {
          || game.actors.find(a => a.type === "starSystem" && lq && a.name.toLowerCase().includes(lq));
   const p = s && atlasRaw()?.pos?.[s.id];
   if (s && p && (game.user.isGM || s.testUserPermission(game.user, "OBSERVER"))) {
+    if (D.layer === "system") { D.layer = "sector"; D.body = null; }
     D.sel = { kind: "system", id: s.id };
     centerOn(p, 600);
   }
@@ -313,7 +314,7 @@ export function wireSectorDrawer(el) {
     let _A = null;
     const getA = () => (_A ??= atlas());
     if (t.dataset.tab) { D.tab = t.dataset.tab; try { game.tooltip?.deactivate?.(); } catch (e) {} CB.refresh(); return; }
-    if (t.dataset.tool) { D.tool = t.dataset.tool; D.pts = []; D.routeFrom = null; D.placing = null; CB.refresh(); return; }
+    if (t.dataset.tool) { D.tool = t.dataset.tool; D.pts = []; D.routeFrom = null; D.placing = null; D.editShape = null; CB.refresh(); return; }
     if (t.dataset.pick) {
       select(t.dataset.pick, t.dataset.id);
       const raw = atlasRaw();
@@ -337,6 +338,20 @@ export function wireSectorDrawer(el) {
       case "ix-home": if (D.layer === "system") exitSystem(); D.sel = null; D.body = null; CB.refresh(); break;
       case "ix-fleet": D.sel = null; D.itab.sector = "fleet"; CB.refresh(); break;
       case "map-fit": animateView({ x: -40, y: -40, w: W + 80 }, 360).then(() => scheduleMap()); break;
+      case "map-zoom": {
+        cancelAnimationFrame(RT.anim);
+        const f = Number(t.dataset.z) || 1;
+        const cx = D.view.x + D.view.w / 2, cy = D.view.y + D.view.h / 2;
+        const nw = Math.max(220, Math.min(3400, D.view.w * f)), nh = nw * (H / W);
+        animateView({ x: cx - nw / 2, y: cy - nh / 2, w: nw }, 180).then(() => scheduleMap());
+        break;
+      }
+      case "preset-silence-reach": {
+        if (!game.user.isGM) break;
+        const mod = await import("./preset-silence-reach.mjs");
+        await mod.installSilenceReachSector();
+        break;
+      }
       case "tab-prot": D.tab = "prot"; CB.refresh(); break;
       case "relax": await relaxAtlas(); break;
       case "clear-map": await clearMap(); break;
@@ -354,6 +369,20 @@ export function wireSectorDrawer(el) {
       case "sv-zoom": svZoom(el.querySelector(".sx-sysview"), Number(t.dataset.z) || 1); break;
       case "body-back": D.body = null; CB.refresh(); break;
       case "body-sheet": { const b = game.actors.get(D.sysId)?.items.get(D.body); b?.sheet.render(true); break; }
+      case "body-journal": {
+        const b = game.actors.get(D.sysId)?.items.get(D.body);
+        const jUuid = b?.getFlag?.("warhammer-dbc", "journalUuid") || game.actors.get(D.sysId)?.system?.journalUuid;
+        const doc = jUuid ? await fromUuid(jUuid) : null;
+        if (doc?.parent?.sheet) doc.parent.sheet.render(true, { pageId: doc.id });
+        else if (doc?.sheet) doc.sheet.render(true);
+        break;
+      }
+      case "body-art-popout": {
+        const src = t.dataset.src, title = t.dataset.title || "Локация";
+        const V2 = foundry.applications?.apps?.ImagePopout || globalThis.ImagePopout;
+        if (src && V2) new V2({ src, window: { title }, showTitle: true }).render({ force: true });
+        break;
+      }
       case "body-scout": case "body-reveal": {
         const b = game.actors.get(D.sysId)?.items.get(D.body);
         if (b && game.user.isGM) await b.update(t.dataset.act === "body-scout" ? { "system.scouted": !b.system.scouted } : { "system.revealed": !b.system.revealed });
@@ -411,13 +440,21 @@ export function wireSectorDrawer(el) {
         if (cur) await setCourse(cur.ship, cur.to, !cur.direct);
         break;
       }
-      case "ship-send": if (D.plan) { fleetRequest("plan", { plan: D.plan }); ui.notifications.info("Курс передан Мастеру."); D.plan = null; } break;
+      case "ship-send":
+        if (D.plan) {
+          if (!game.users?.activeGM) { ui.notifications.warn("Мастер вне сети — курс пока сохранён только у вас."); break; }
+          await fleetRequest("plan", { plan: D.plan });
+          ui.notifications.info("Курс передан Мастеру.");
+          D.plan = null;
+          CB.refresh();
+        }
+        break;
       case "ship-exec": {
         const A = getA();
         const plan = (A.plan?.ship === D.sel?.id ? A.plan : null) || (D.plan?.ship === D.sel?.id ? D.plan : null);
         if (!plan || !game.user.isGM) break;
         D.plan = null;
-        await executeCourse({ A, nodes: RT.ctx.nodes, saveAtlas }, plan.ship, plan);
+        await executeCourse({ A, nodes: RT.ctx.nodes, inPoly, saveAtlas }, plan.ship, plan);
         break;
       }
       case "ship-sheet": game.actors.get(D.sel?.id)?.sheet.render(true); break;
@@ -442,9 +479,10 @@ export function wireSectorDrawer(el) {
       case "sys-open": sysA?.sheet.render(true); break;
       case "sys-center": { const p = atlasRaw()?.pos?.[D.sel?.id]; if (p) centerOn(p, 600); break; }
       case "sys-journal": {
-        const jUuid = atlasRaw()?.flags?.[D.sel?.id]?.journal;
-        const page = jUuid ? await fromUuid(jUuid) : null;
-        if (page?.parent) page.parent.sheet.render(true, { pageId: page.id });
+        const jUuid = atlasRaw()?.flags?.[D.sel?.id]?.journal || sysA?.system?.journalUuid;
+        const doc = jUuid ? await fromUuid(jUuid) : null;
+        if (doc?.parent?.sheet) doc.parent.sheet.render(true, { pageId: doc.id });
+        else if (doc?.sheet) doc.sheet.render(true);
         break;
       }
       case "sys-disc": {
@@ -530,9 +568,10 @@ export function wireSectorDrawer(el) {
     const svg = ev.target.closest(".sx-map");
     if (!svg) return;
     ev.preventDefault();
+    cancelAnimationFrame(RT.anim);
     const [mx, my] = svgPoint(svg, ev);
     const k = ev.deltaY < 0 ? 1 / 1.18 : 1.18;
-    const nw = Math.max(220, Math.min(4200, D.view.w * k)), f = nw / D.view.w;
+    const nw = Math.max(220, Math.min(3400, D.view.w * k)), f = nw / D.view.w;
     setView({ x: mx - (mx - D.view.x) * f, y: my - (my - D.view.y) * f, w: nw });
     // Приблизились колесом к звезде — входим в её систему (как назад колесом — выход к сектору).
     if (ev.deltaY < 0 && !editing() && !D.course && nw <= 340 && RT.ctx) {
@@ -552,10 +591,18 @@ export function wireSectorDrawer(el) {
     }
     const svg = ev.target.closest(".sx-map");
     if (!svg || ev.button !== 0) return;
+    cancelAnimationFrame(RT.anim);
     const p = svgPoint(svg, ev);
     const tgt = ev.target.closest("[data-k]");
+    const rawA = atlasRaw();
+    let origPos = null;
+    if (tgt?.dataset.k === "system") origPos = rawA?.pos?.[tgt.dataset.id] ? [...rawA.pos[tgt.dataset.id]] : null;
+    else if (tgt?.dataset.k === "label") {
+      const lb = (rawA?.labels || []).find(x => x.id === tgt.dataset.id);
+      if (lb) origPos = [lb.x, lb.y];
+    }
     D.drag = {
-      start: [ev.clientX, ev.clientY], p0: p, moved: false,
+      start: [ev.clientX, ev.clientY], p0: p, origPos, moved: false,
       tgt: tgt ? { k: tgt.dataset.k, id: tgt.dataset.id, i: Number(tgt.dataset.i) } : null,
       view0: { ...D.view }, mode: "pan"
     };
@@ -566,6 +613,10 @@ export function wireSectorDrawer(el) {
     }
     svg.setPointerCapture(ev.pointerId);
   });
+
+  const cancelDrag = () => { D.drag = null; RT.svDrag = null; RT.svMoved = false; };
+  el.addEventListener("pointercancel", cancelDrag);
+  el.addEventListener("lostpointercapture", cancelDrag);
 
   el.addEventListener("pointermove", ev => {
     if (RT.svDrag) {
@@ -586,8 +637,7 @@ export function wireSectorDrawer(el) {
     D.drag.moved = true;
     const m = D.drag.mode, t = D.drag.tgt;
     if (m === "pan") {
-      if (!svg.clientWidth) return;
-      const kk = D.drag.view0.w / svg.clientWidth;
+      const kk = svgScale(svg, D.drag.view0);
       setView({ x: D.drag.view0.x - dx * kk, y: D.drag.view0.y - dy * kk, w: D.drag.view0.w }, false);
     } else if (m === "sys") {
       const o = D.drag.p0, tr = `translate(${p[0] - o[0]} ${p[1] - o[1]})`;
@@ -596,15 +646,18 @@ export function wireSectorDrawer(el) {
       svg.querySelectorAll(".sx-route").forEach(r => r.style.opacity = ".25");
     } else if (m === "label") {
       const g = svg.querySelector(`.sx-label[data-id="${t.id}"]`);
-      g?.setAttribute("x", p[0]); g?.setAttribute("y", p[1]);
-    } else if (m === "vtx") {
-      if (!D.editShape) return;
+      const nx = D.drag.origPos ? D.drag.origPos[0] + (p[0] - D.drag.p0[0]) : p[0];
+      const ny = D.drag.origPos ? D.drag.origPos[1] + (p[1] - D.drag.p0[1]) : p[1];
+      g?.setAttribute("x", nx); g?.setAttribute("y", ny);
+    } else if (m === "vtx" && D.editShape) {
       const c = svg.querySelectorAll(".sx-vtx")[t.i];
       c?.setAttribute("cx", p[0]); c?.setAttribute("cy", p[1]);
       const shp = svg.querySelector(`[data-k="${D.editShape.kind}"][data-id="${D.editShape.id}"]`);
       if (shp) {
         const pts = [...svg.querySelectorAll(".sx-vtx")].map(vv => [Number(vv.getAttribute("cx")), Number(vv.getAttribute("cy"))]);
         shp.querySelectorAll("polygon").forEach(pg => pg.setAttribute("points", ptsAttr(pts)));
+        const dPath = smoothPath(pts);
+        shp.querySelectorAll("path").forEach(pa => pa.setAttribute("d", dPath));
       }
     }
   });
@@ -625,9 +678,20 @@ export function wireSectorDrawer(el) {
       if (drag.mode === "pan") { scheduleMap(); return; }
       if (!editing()) return;
       const A = atlas();
-      if (drag.mode === "sys") { A.pos[t.id] = [Math.round(p[0]), Math.round(p[1])]; await saveAtlas(A); await assignRegions(A, t.id); }
-      else if (drag.mode === "label") { const l = A.labels.find(x => x.id === t.id); if (l) { l.x = Math.round(p[0]); l.y = Math.round(p[1]); await saveAtlas(A); } }
-      else if (drag.mode === "vtx" && D.editShape) {
+      if (drag.mode === "sys") {
+        const nx = drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0];
+        const ny = drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1];
+        A.pos[t.id] = [Math.round(nx), Math.round(ny)];
+        await saveAtlas(A);
+        await assignRegions(A, t.id);
+      } else if (drag.mode === "label") {
+        const l = A.labels.find(x => x.id === t.id);
+        if (l) {
+          l.x = Math.round(drag.origPos ? drag.origPos[0] + (p[0] - drag.p0[0]) : p[0]);
+          l.y = Math.round(drag.origPos ? drag.origPos[1] + (p[1] - drag.p0[1]) : p[1]);
+          await saveAtlas(A);
+        }
+      } else if (drag.mode === "vtx" && D.editShape) {
         const shp = findShape(A, D.editShape.kind, D.editShape.id);
         if (shp) { shp.poly[t.i] = [Math.round(p[0]), Math.round(p[1])]; await saveAtlas(A); if (D.editShape.kind === "subsector") await assignRegions(A); }
       }
@@ -638,7 +702,11 @@ export function wireSectorDrawer(el) {
 
   el.addEventListener("dblclick", ev => {
     if (!ev.target.closest(".sx-map") || !editing()) return;
-    if (["sector", "subsector", "zone"].includes(D.tool) && D.pts.length >= 3) { D.pts.pop(); finishPolygon(); }
+    if (["sector", "subsector", "zone"].includes(D.tool) && D.pts.length >= 3) {
+      const k = svgScale(svgOf());
+      if (D.pts.length > 3 && dist(D.pts.at(-1), D.pts.at(-2)) < 8 * k) D.pts.pop();
+      finishPolygon();
+    }
   });
 
   el.addEventListener("contextmenu", ev => {
@@ -661,6 +729,7 @@ export function wireSectorDrawer(el) {
       if (D.ruler) { D.ruler = false; D.rulerFrom = null; D.rulerTo = null; CB.refresh(); ev.stopPropagation(); }
       else if (D.course) { D.course = null; CB.refresh(); ev.stopPropagation(); }
       else if (D.layer === "system") { if (D.body) { D.body = null; CB.refresh(); } else exitSystem(); ev.stopPropagation(); }
+      else { CB.toggle(false); ev.stopPropagation(); }
       return;
     }
     if (!editing()) return;
@@ -680,19 +749,28 @@ export function wireSectorDrawer(el) {
       const e = _hoverEv; if (!e) return;
       const wrap = el.querySelector(".sx-mapwrap"), card = el.querySelector(".sx-hovercard");
       if (!card || !wrap) return;
-      const g = !D.drag && e.target.closest?.(".sx-map .sx-sys, .sx-map .sx-sys-name, .sx-map .sx-ship");
-      const s = g && !g.classList.contains("sx-ship") ? RT.ctx?.byId[g.dataset.id || g.dataset.for] : null;
-      const f = g?.classList.contains("sx-ship") ? RT.ctx?.fleetById?.[g.dataset.id] : null;
-      if (!s && !f) { card.classList.remove("on"); return; }
+      const g = !D.drag && e.target.closest?.(".sx-map .sx-sys, .sx-map .sx-sys-name, .sx-map .sx-ship, .sx-map .sx-route");
+      const isRoute = g?.classList.contains("sx-route");
+      const isShip = g?.classList.contains("sx-ship");
+      const s = g && !isShip && !isRoute ? RT.ctx?.byId[g.dataset.id || g.dataset.for] : null;
+      const f = isShip ? RT.ctx?.fleetById?.[g.dataset.id] : null;
+      const rt = isRoute ? (RT.ctx?.A?.routes || []).find(x => x.id === g.dataset.id) : null;
+      if (!s && !f && !rt) { card.classList.remove("on"); return; }
       if (s) {
         const inh = s.inhabitants.filter(kk => game.user.isGM || kk !== "heretics").map(kk => INHABITANTS[kk]).join(", ");
         card.className = `sv-hover sx-hovercard on own-${s.chaos && game.user.isGM ? "chaos" : s.inhabitants.includes("mechanicus") ? "mechanicus" : s.inhabitants.includes("astartes") ? "astartes" : s.lost ? "abandoned" : "imperial"}`;
         card.innerHTML = `<b>${s.key || s.capital ? "✠ " : ""}${esc(s.name)}</b><small>${esc(STAR_CLASSES[s.starClass] || "")}${s.region ? ` · ${esc(s.region)}` : ""}</small>
           <em>${s.lost ? "Потерянный мир · " : ""}тел ${s.total || 0} · обитаемых ${s.habitable || 0}${inh ? ` · ${esc(inh)}` : ""}</em>
           <i class="hc-hint">${D.ruler ? "клик — точка дальномера" : D.course ? "клик — цель курса" : "клик — войти в систему"}</i>`;
-      } else {
+      } else if (f) {
         card.className = "sv-hover sx-hovercard on";
         card.innerHTML = `<b>${esc(f.name)}</b><small>${esc(SHIP_RELATIONS[f.rel]?.label || "Корабль")}</small><em>${esc(RT.ctx?.byId[f.sys]?.name || "")}</em>`;
+      } else if (rt) {
+        const na = RT.ctx?.nodes?.[rt.a]?.name || "?", nb = RT.ctx?.nodes?.[rt.b]?.name || "?";
+        const kd = ROUTE_KINDS[rt.kind] || ROUTE_KINDS.stable;
+        const est = travelEstimate(rt, RT.ctx.nodes);
+        card.className = "sv-hover sx-hovercard on";
+        card.innerHTML = `<b>${esc(na)} ↔ ${esc(nb)}</b><small style="color:${kd.color}">${esc(kd.label)}${est ? ` · ${esc(est.formula)} сут.${est.mult > 1 ? ` ×${est.mult}` : ""}` : ""}</small>${rt.note ? `<em>${esc(rt.note)}</em>` : ""}`;
       }
       const r = wrap.getBoundingClientRect();
       card.style.left = `${Math.min(e.clientX - r.left + 16, r.width - card.offsetWidth - 8)}px`;
@@ -716,7 +794,10 @@ export function wireSectorDrawer(el) {
     card.style.top = `${Math.min(y, r.height - card.offsetHeight - 8)}px`;
   });
 
-  el.addEventListener("pointerleave", () => el.querySelectorAll(".sv-hover").forEach(c => c.classList.remove("on")), true);
+  // Скрываем всплывающие карточки только когда курсор покидает область карты (НЕ capture!).
+  el.querySelector(".sx-mapwrap")?.addEventListener("pointerleave", () => {
+    el.querySelectorAll(".sv-hover").forEach(c => c.classList.remove("on"));
+  });
 
   // Наведение на систему — показать её подпись, даже если она «в толпе».
   el.addEventListener("pointerover", ev => {

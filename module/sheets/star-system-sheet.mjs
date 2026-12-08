@@ -65,7 +65,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
         descDim: isGM && !s.scouted,    // ГМ видит, но игрок ещё нет (не разведано)
         loreDim: isGM && !s.revealed    // ГМ видит тайну, игрок — нет (не раскрыто)
       };
-      const hasDossier = !!(s.description || s.gmNotes);
+      const hasDossier = scouted ? !!(s.description || (showLore && s.gmNotes)) : false;
       // Улучшения: ГМ видит все (с пометкой видимости игроку), игрок — только видимые.
       const allImps = mask ? [] : (s.improvements || []);
       const eff = effRes(s, isGM ? allImps : visibleImps(s, false));
@@ -282,7 +282,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
       // Экстракциумы может ставить ГМ или игрок с персонажем-Вольным Торговцем
       const canExtr = isGM || game.actors.some(a => a.type === "character" && a.isOwner && a.system?.isRogueTrader);
       const bt = item.system.bodyType;
-      const extrBody = ["planet", "gasGiant", "moon", "station", "asteroid", "belt"].includes(bt);
+      const extrBody = ["planet", "gasGiant", "moon", "station", "asteroidBelt", "asteroidField", "asteroidCluster"].includes(bt);
       const scoutLbl  = item.system.scouted  ? "Скрыть разведку"   : "Разведать планету";
       const revealLbl = item.system.revealed ? "Скрыть тайны от игроков" : "Раскрыть тайны игрокам";
       const ctx = openContextMenu({
@@ -334,14 +334,16 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
   }
 
   async _addAnomaly() {
-    const body = generateAnomaly({ avoid: worldNames() });
+    const primaryStar = this.actor.items.find(i => i.type === "celestialBody" && i.system.bodyType === "star");
+    const body = generateAnomaly({ avoid: worldNames(), parentId: primaryStar?.id || "", zone: "outerReaches" });
     const [it] = await this.actor.createEmbeddedDocuments("Item", [body], { keepId: true });
     ui.notifications.info("Аномалия добавлена (детали — в листе тела, раздел ГМа).");
     it?.sheet.render(true);
   }
 
   async _addEncounter() {
-    const body = generateEncounter({ avoid: worldNames() });
+    const primaryStar = this.actor.items.find(i => i.type === "celestialBody" && i.system.bodyType === "star");
+    const body = generateEncounter({ avoid: worldNames(), parentId: primaryStar?.id || "", zone: "outerReaches" });
     const [it] = await this.actor.createEmbeddedDocuments("Item", [body], { keepId: true });
     ui.notifications.info("Встреча добавлена (подвох — в заметках ГМа).");
     it?.sheet.render(true);
@@ -443,7 +445,7 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
   // ── Развитие колонии: улучшения, дающие ресурсы сверх базовых ──
   _colonyDevKey(s) {
     const a = s.allegiance;
-    const map = { imperial: "imperium", mechanicus: "mechanicus", astartes: "astartes", rogueTrader: "rogueTrader", humans: "humans", xenos: "xenos" };
+    const map = { imperial: "imperium", mechanicus: "mechanicus", astartes: "astartes", rogueTrader: "rogueTrader", humans: "humans", xenos: "xenos", chaos: "chaos" };
     return map[a] || "imperium";
   }
 
