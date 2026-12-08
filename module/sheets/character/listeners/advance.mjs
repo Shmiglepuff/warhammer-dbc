@@ -391,6 +391,39 @@ export function bindAdvance(html) {
   html.find(".add-item-btn").click(() => { this._showAddItemDialog(); });
   html.find(".rig-open-btn").click(() => { import("../../../apps/rig-manager.mjs").then(m => m.openRigManager(this.actor)); });
 
+  // Кнопка «Хирургеон» на вкладке СНАРЯЖЕНИЕ (в заголовке категории и пустом состоянии).
+  // Останавливаем всплытие (не сворачивает .gear-cat-head) и дубли с bindConditions при полном рендере.
+  html.find(".bc-surgeon-btn").each((_, btn) => {
+    if (!btn.closest?.(".gear-cog")) return;
+    btn.addEventListener("click", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation?.();
+      import("../../../apps/surgeon.mjs").then(m => m.openSurgeon(this.actor));
+    });
+  });
+
+  // Быстрый переключатель «Установлен ↔ На складе» в таблице ИМПЛАНТЫ.
+  html.find(".implant-toggle-install-btn").on("click", async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (!item || (item.type !== "implant" && item.type !== "cybernetic")) return;
+    const wasInstalled = Boolean(item.getFlag?.("warhammer-dbc", "installed"));
+    if (wasInstalled) {
+      await item.unsetFlag("warhammer-dbc", "installed");
+      if (item.system?.shield?.status === "active" || item.system?.shield?.equipped) {
+        const shPatch = { "system.shield.status": "inactive", "system.shield.equipped": false };
+        if (!item.system.shield.isSpecialRating) shPatch["system.shield.currentRating"] = 0;
+        await item.update(shPatch);
+      }
+      ui.notifications?.info(`Имплант извлечён (на складе): ${item.name}`);
+    } else {
+      await item.setFlag("warhammer-dbc", "installed", true);
+      ui.notifications?.info(`🔧 Имплант установлен: ${item.name}`);
+    }
+  });
+
   // Добавление Черт/Талантов — через пикер с листа (группировка по типам,
   // поиск, описание по стрелке). ПКМ — создать пустую (для своих/книжных).
   html.find(".trait-add-btn").on("click", ev => { ev.preventDefault(); this._openItemPicker("trait"); });

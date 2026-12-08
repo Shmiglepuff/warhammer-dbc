@@ -1,16 +1,16 @@
 // module/constants/implant-mechanics.mjs
 // ════════════════════════════════════════════════════════════════════════
-//  Роспись механик имплантов (гибрид): числовое авто-применяется к актёру
-//  (Unnatural/бонусы х-к → un/val, броня по локациям → ap), а трейты/градации
-//  Качества/ситуативное — структурным ТЕКСТОМ для показа на листе импланта.
-//  Применяется ТОЛЬКО для установленных имплантов (флаг). База (всегда-он)
-//  авто; улучшения Качества — в q{poor,good,best} как памятка.
+//  Роспись механик имплантов:
+//  • resolveImplantEffects(item) — единый источник истины для числовых
+//    авто-эффектов с учётом Качества (Poor/Common/Good/Best/Artisan)
+//    и уважением ручных правок ГМа в item.system.effects.
+//  • formatImplantAutoChips(item) — читаемые русские чипы для UI.
+//  • IMPLANT_MECH / implantMech(name, category) — нечисловые метаданные
+//    (traits, skills, q, note, energyMax, ironFocus, compensator, gen, toggle).
+//  Применяется ТОЛЬКО для установленных имплантов (флаг).
 //  Ключ — regex по имени (ru/en). Первое совпадение побеждает.
 // ════════════════════════════════════════════════════════════════════════
 
-// un:  {stat: N}  — Unnatural/бонус к БОНУСУ х-ки (S/T/W/...).
-// val: {stat: N}  — бонус к ЗНАЧЕНИЮ х-ки.
-// ap:  {head,body,arms,legs,all} — броня по локациям (складывается).
 // traits: [ ... ] — дарованные трейты (показ; влияние — вручную/через трейт-предмет).
 // skills: [ ... ] — бонусы навыков (показ).
 // q:   {poor,good,best} — градации Качества (памятка).
@@ -52,7 +52,6 @@ export const IMPLANT_MECH = [
   { re: /bionic hearing|бионическ[а-яё]* слух/i,
     q: { poor: "−20 на тесты слуха (статика).", good: "+10 слух + встроенная вокс-бусина.", best: "как Good.Q + функции Best.Q глушащих беруш." } },
   { re: /bionic heart|бионическ[а-яё]* сердц/i,
-    val: { t: 1 },
     note: "Заменяет сердце. Если единственное и отключено (Haywire 7+) — потеря сознания, 1d10+5 в Т, смерть через T.b раундов.",
     q: { poor: "работает 1d5+3 лет, потом ломается.", good: "+10 Т против Усталости, +1 к T.b поглощения торсом.", best: "как Good.Q + экранировано от ЭМИ (−4 к Haywire), без Усталости от долгого Sprint." } },
   { re: /bionic lungs|бионическ[а-яё]* лёгк/i,
@@ -64,18 +63,18 @@ export const IMPLANT_MECH = [
   { re: /gastral|гастрал/i,
     q: { poor: "−1d5+10 Т, болезненная худоба.", good: "иммунитет к пищевым отравлениям, переваривает гниль.", best: "как Good.Q + иммунитет ко всем съеденным ядам, Awareness+0 — химсостав пищи." } },
   { re: /cortical implant|кортикальн[а-яё]* имплант/i,
-    un: { int: 2 }, skills: ["+20 Logic/Знания (важная информация)"],
+    skills: ["+20 Logic/Знания (важная информация)"],
     note: "Восстанавливает мозг после травмы. При Haywire — Оглушение на период отключения.",
     q: { poor: "стирает личность → сервитор.", good: "Unnatural I (+2), +20 Logic/Знания.", best: "как Good.Q + спец (доп. глаза/бонус-полудействие/защита разума/ЭМИ-щит/ретинальный дисплей без глаз)." } },
 
   // ── КИБЕРНЕТИКА ────────────────────────────────────────────────────────
-  { re: /cranial armour|черепн[а-яё]* брон/i, ap: { head: 1 },
+  { re: /cranial armour|черепн[а-яё]* брон/i,
     note: "Микропластины пластали в черепе. +1 AP в голову (склад. с бронёй).",
     q: { poor: "−1 I и −1 F (заклёпки мешают).", good: "также −1 к крит-эффекту в голову.", best: "+2 AP в голову, −1 раунд Оглушения от попаданий в голову." } },
-  { re: /subdermal armour|подкожн[а-яё]* брон/i, ap: { body: 2, arms: 2, legs: 2 },
+  { re: /subdermal armour|подкожн[а-яё]* брон/i,
     note: "Сетка брони под кожей. +2 AP в торс/руки/ноги (склад. с бронёй).",
     q: { poor: "−10 A (сковывает).", good: "AP поглощает урон от Горения.", best: "как Good.Q + −1 крит в торс, −2 в руки/ноги." } },
-  { re: /synthmusc|синтемускул|синтемышц/i, un: { s: 2 },
+  { re: /synthmusc|синтемускул|синтемышц/i,
     note: "Электрофибромышцы. Unnatural S (2) (если ещё не выше).",
     q: { poor: "1 Усталости за каждый час использования.", good: "Unnatural S (4), но −10 A.", best: "как Good.Q без штрафа A." } },
   { re: /skeletal petrifaction|скелетн[а-яё]* укреплен/i,
@@ -100,7 +99,7 @@ export const IMPLANT_MECH = [
   { re: /interface port|интерфейсн[а-яё]* порт/i, skills: ["+20 тесты с подключённой техникой"], note: "Разъём под конкретную технику. Качество — только внешний вид." },
   { re: /voidskin|пустотн[а-яё]* кож/i, note: "Уменьшает урон от вакуума/декомпрессии на 3 (мин.1), нет Blinding в вакууме. Good.Q: −5. Best.Q: закрытый рот → как пустотная броня без O2." },
   { re: /sonic shrieker|звуков[а-яё]* крикун/i, note: "Еретический имплант в горле. Оружие: пистолет 3м, 2d10+5, Concussive(2), Extreme(8), Independent. Перезарядка Poor 4ч / Good 10мин / Best 3 Хода; 3 Хода немоты после выстрела." },
-  { re: /neuroconnector crown|корона нейроконнектор/i, note: "Подключение к силовой броне/экзо как MIU, −10 к штрафу брони на A, +10 Max.A, ощущение брони как кожи. Poor: −10 I/F. Good: доп. зрение/слух. Best: −15 штраф A, +15 Max.A." },
+  { re: /neuroconnector crown|корона нейрон?(?:ко)?ннектор/i, note: "Подключение к силовой броне/экзо как MIU, −10 к штрафу брони на A, +10 Max.A, ощущение брони как кожи. Poor: −10 I/F. Good: доп. зрение/слух. Best: −15 штраф A, +15 Max.A." },
 
   // ── ПСИБЕРНЕТИКА ───────────────────────────────────────────────────────
   { re: /primaris circuits|примарис цеп/i, note: "При Феномене (не от усил. режима) тест W+10: за Успех −5 к Феномену, но 1d5+1 в W. Poor: 1d10+1 в W. Good: без урона при Провале. Best: тест с Преимуществом." },
@@ -114,15 +113,15 @@ export const IMPLANT_MECH = [
   { re: /cranial circuitry|черепн[а-яё]* цеп/i, note: "Понимание/общение на Бинарном Канте ×50 скорости." },
   { re: /electro-?graft|электро-?имплант/i, skills: ["+5 (и более) на управление машинами"], note: "Интерфейс через нейро-порты. Poor +5, Good +5, Best +10." },
   { re: /potentia coil|потенциа коил/i, note: "Хранит заряды ⚡ для питания оружия/имплантов Механикум." },
-  { re: /sicarian efm|сикарианск[а-яё]* эфм/i, un: { s: 2 },
+  { re: /sicarian efm|сикарианск[а-яё]* эфм/i,
     note: "Электрофибромышцы в бионике. Unnatural S (+2).",
     q: { poor: "−10 A.", good: "+1 Успех на успешные тесты S.", best: "как Good.Q + +5 WS." } },
-  { re: /crux mechanicus|крукс механикус/i, un: { s: 2, t: 2 }, traits: ["Machine (+2)"], skills: ["+10 соц./Командование Скитариями"],
+  { re: /crux mechanicus|крукс механикус/i, traits: ["Machine (+2)"], skills: ["+10 соц./Командование Скитариями"],
     note: "Органы/мозг → машинные аналоги. Unnatural S (+2), Unnatural T (+2), Machine (+2)." },
   { re: /iron fist|железн[а-яё]* кулак/i, traits: ["Multiple Arms (+1)"], note: "Освобождает ресурс на ещё одну конечность. В комплекте — бионич. рука с универс. портом." },
   { re: /pteraxii talons|когти птераксии/i, note: "Стопы → когти. Атака ногами: Когти.Р 1d10+2 R, Pen 4, Reinforced; хват ногами; −2 SPD пешком." },
   { re: /aggression module|модуль агрессии/i, traits: ["Frenzy"], note: "Избегания в Ярости без ограничений, авто-выход из Ярости. Good: + Cold Fury, Fire in Blood. Best: без штрафа BS в Ярости." },
-  { re: /target focus module|модуль прицельн[а-яё]* фокус/i, un: { bs: 2 }, note: "Unnatural BS (+2), 1×Ход переброс BS. −30 на пассивные Awareness." },
+  { re: /target focus module|модуль прицельн[а-яё]* фокус/i, note: "Unnatural BS (+2), 1×Ход переброс BS. −30 на пассивные Awareness." },
   { re: /protector servomatrix|сервоматрица протектор/i, traits: ["Fanatic"], note: "+10 Ран (Good 13/Best 16), Fanatic (обязан при атаке на командира), +1 Реакция на Fanatic." },
   { re: /marshal crown|корона маршала/i, traits: ["Binary Dominion"], note: "Как Импланты Механикум для Binary Dominion; +1 полудействие/Ход на Командование, но −20 на атаки при использовании." },
   { re: /blessed autosimulacra|благословенн[а-яё]* автосимулякр/i, traits: ["Regeneration (1)"], note: "Микро-дроны затягивают раны; подавляет лучевую болезнь." },
@@ -294,8 +293,523 @@ export const IMPLANT_MECH = [
   // Skitarii War Plate обрабатывается через system.effects (не дублируем).
 ];
 
-/** Находит запись механики по имени импланта (или null). */
-export function implantMech(name = "") {
-  for (const m of IMPLANT_MECH) if (m.re.test(name)) return m;
+/** Находит запись механики по имени и категории импланта (или null). */
+export function implantMech(name = "", category = "") {
+  const nm = String(name || "");
+  if (!nm) return null;
+  const cat = String(category || "").trim().toLowerCase();
+  const isWraithbone = /психокост|wraithbone/i.test(nm);
+  for (const m of IMPLANT_MECH) {
+    if (cat === "bioimplant" && m.category !== "bioimplant") continue;
+    if (m.category && m.category !== cat) continue;
+    if (isWraithbone && !m.allowWraithbone) continue;
+    if (m.re.test(nm)) return m;
+  }
   return null;
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  Масштабирование числовых эффектов имплантов по Качеству (канон DoomBC)
+// ════════════════════════════════════════════════════════════════════════
+// Каждое правило задаёт эталон common (совпадает с library system.effects) и
+// градации poor/common/good/best. Применяется ТОЛЬКО если сырые эффекты
+// предмета совпадают с common-эталоном (или полностью пусты / legacy),
+// чтобы никогда не перезаписывать ручные правки ГМа.
+
+export const IMPLANT_QUALITY_RULES = [
+  // ── Имперские / Скитарии (не bioimplant) ─────────────────────────────────
+  {
+    re: /bionic heart|бионическ[а-яё]* сердц/i,
+    excludeCategory: "bioimplant",
+    poor:   { tbAbsorptionBody: 0 },
+    common: { tbAbsorptionBody: 0 },
+    good:   { tbAbsorptionBody: 1 },
+    best:   { tbAbsorptionBody: 1 }
+  },
+  {
+    re: /cortical implant|кортикальн[а-яё]* имплант/i,
+    excludeCategory: "bioimplant",
+    excludeNameRe: /flesh-?crafted|биологическ/i,
+    poor:   { charBonuses: {} },
+    common: { charBonuses: {} },
+    good:   { charBonuses: { int: 2 } },
+    best:   { charBonuses: { int: 2 } }
+  },
+  {
+    re: /synthmusc|синтемускул|синтемышц/i,
+    excludeCategory: "bioimplant",
+    synthmuscle: true,
+    poor:   { unnaturalFloor: { s: 2 } },
+    common: { unnaturalFloor: { s: 2 } },
+    good:   { unnaturalFloor: { s: 4 }, charValueBonuses: { ag: -10 } },
+    best:   { unnaturalFloor: { s: 4 } }
+  },
+  {
+    re: /joint reconfig|реконфигурац[а-яё]* сустав/i,
+    excludeCategory: "bioimplant",
+    poor:   { charValueBonuses: { ag: 10, s: -15, t: -10 } },
+    common: { charValueBonuses: { ag: 10, s: -10, t: -5 } },
+    good:   { charValueBonuses: { ag: 10, s: -5, t: -3 } },
+    best:   { charValueBonuses: { ag: 10 } }
+  },
+  {
+    re: /cranial armou?r|черепн[а-яё]* брон/i,
+    excludeCategory: "bioimplant",
+    poor:   { apHead: 1, charValueBonuses: { int: -1, fel: -1 } },
+    common: { apHead: 1, charValueBonuses: {} },
+    good:   { apHead: 1, charValueBonuses: {} },
+    best:   { apHead: 2, charValueBonuses: {} }
+  },
+  {
+    re: /subdermal armou?r|подкожн[а-яё]* брон/i,
+    excludeCategory: "bioimplant",
+    poor:   { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: { ag: -10 } },
+    common: { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: {} },
+    good:   { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: {} },
+    best:   { apBody: 2, apArms: 2, apLegs: 2, charValueBonuses: {} }
+  },
+  {
+    re: /protector servomatrix|сервоматриц[а-яё]* протектор/i,
+    excludeCategory: "bioimplant",
+    poor:   { woundsBonus: 6 },
+    common: { woundsBonus: 10 },
+    good:   { woundsBonus: 13 },
+    best:   { woundsBonus: 16 }
+  },
+  {
+    re: /sicarian efm|сикарианск[а-яё]* эфм/i,
+    excludeCategory: "bioimplant",
+    poor:   { charBonuses: { s: 2 }, charValueBonuses: { ag: -10 } },
+    common: { charBonuses: { s: 2 }, charValueBonuses: {} },
+    good:   { charBonuses: { s: 2 }, charValueBonuses: {} },
+    best:   { charBonuses: { s: 2 }, charValueBonuses: { ws: 5 } }
+  },
+  {
+    re: /target focus module|модул[а-яё]* прицельн[а-яё]* фокус/i,
+    excludeCategory: "bioimplant",
+    poor:   { charBonuses: { bs: 2 }, charValueBonuses: { per: -10 } },
+    common: { charBonuses: { bs: 2 }, charValueBonuses: {} },
+    good:   { charBonuses: { bs: 2 }, charValueBonuses: {} },
+    best:   { charBonuses: { bs: 2 }, charValueBonuses: {} }
+  },
+
+  // ── Биоимпланты Друкхари (строго category === "bioimplant") ──────────────
+  {
+    re: /flesh-?crafted heart|биологическ[а-яё]* сердц/i,
+    category: "bioimplant",
+    poor:   { tbAbsorptionBody: 0 },
+    common: { tbAbsorptionBody: 0 },
+    good:   { tbAbsorptionBody: 1 },
+    best:   { tbAbsorptionBody: 2 }
+  },
+  {
+    re: /flesh-?crafted cortex|биологическ[а-яё]* кортикальн[а-яё]* имплант/i,
+    category: "bioimplant",
+    poor:   { charBonuses: {} },
+    common: { charBonuses: {} },
+    good:   { charBonuses: { int: 2 } },
+    best:   { charBonuses: { int: 2 } }
+  },
+  {
+    re: /reinforced skeleton|усиленн[а-яё]* скелет/i,
+    category: "bioimplant",
+    poor:   { tbAbsorption: 1, speedMod: -2 },
+    common: { tbAbsorption: 1, speedMod: -1 },
+    good:   { tbAbsorption: 1, speedMod: 0 },
+    best:   { tbAbsorption: 1, speedMod: 0 }
+  },
+  {
+    re: /ribcage carapace|р[её]берн[а-яё]* панцир/i,
+    category: "bioimplant",
+    poor:   { naturalArmourLoc: { body: 1, arms: 1 }, charValueBonuses: { ag: -15 }, speedMod: -1 },
+    common: { naturalArmourLoc: { body: 3, arms: 3 }, charValueBonuses: { ag: -10 }, speedMod: -1 },
+    good:   { naturalArmourLoc: { body: 4, arms: 4 }, charValueBonuses: { ag: -5 }, speedMod: 0 },
+    best:   { naturalArmourLoc: { body: 6, arms: 6 }, charValueBonuses: {}, speedMod: 0 }
+  },
+  {
+    re: /flexible skeleton|гибк[а-яё]* скелет/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { ag: 10, s: -15, t: -15 } },
+    common: { charValueBonuses: { ag: 10, s: -10, t: -10 } },
+    good:   { charValueBonuses: { ag: 10, s: -5, t: -5 } },
+    best:   { charValueBonuses: { ag: 10 } }
+  },
+  {
+    re: /shock-?absorbing muscles|мышц[а-яё]*-?амортизатор/i,
+    category: "bioimplant",
+    poor:   { speedMod: -3, initMod: -5 },
+    common: { speedMod: -2, initMod: -3 },
+    good:   { speedMod: -2, initMod: 0 },
+    best:   { speedMod: 0, initMod: 0 }
+  },
+  {
+    re: /enhanced muscles|усиленн[а-яё]* мышц/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { s: 5, ag: -20 }, speedMod: -1 },
+    common: { charValueBonuses: { s: 10, ag: -10 }, speedMod: -1 },
+    good:   { charValueBonuses: { s: 10, ag: -5 }, speedMod: 0 },
+    best:   { charValueBonuses: { s: 10 }, speedMod: 0 }
+  },
+  {
+    re: /speeding muscles|скоростн[а-яё]* мышц/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { ag: 5 }, speedMod: 1, initMod: 0 },
+    common: { charValueBonuses: { ag: 10 }, speedMod: 2, initMod: 4 },
+    good:   { charValueBonuses: { ag: 10 }, speedMod: 2, initMod: 4 },
+    best:   { charValueBonuses: { ag: 10 }, speedMod: 2, initMod: 4 }
+  },
+  {
+    re: /hydraulic muscles|гидравлическ[а-яё]* мышц/i,
+    category: "bioimplant",
+    poor:   { charBonuses: { s: 2 }, speedMod: -2, initMod: -5 },
+    common: { charBonuses: { s: 4 }, speedMod: -2, initMod: -5 },
+    good:   { charBonuses: { s: 4 }, speedMod: -1, initMod: -2 },
+    best:   { charBonuses: { s: 4 }, speedMod: 0, initMod: 0 }
+  },
+  {
+    re: /chitinous skin|хитинов[а-яё]* кож/i,
+    category: "bioimplant",
+    poor:   { naturalArmour: 3, charValueBonuses: { ag: -10 } },
+    common: { naturalArmour: 4, charValueBonuses: { ag: -5 } },
+    good:   { naturalArmour: 4, charValueBonuses: {} },
+    best:   { naturalArmour: 4, charValueBonuses: {} }
+  },
+  {
+    re: /enhanced reflexes|ускоренн[а-яё]* рефлекс/i,
+    category: "bioimplant",
+    poor:   { initMod: 2 },
+    common: { initMod: 4 },
+    good:   { initMod: 4 },
+    best:   { initMod: 4 }
+  },
+  {
+    re: /distributed brain|распредел[её]нн[а-яё]* мозг/i,
+    category: "bioimplant",
+    poor:   { initMod: -10 },
+    common: { initMod: -6 },
+    good:   { initMod: 0 },
+    best:   { initMod: 0 }
+  },
+  {
+    re: /agony pump|насос[а-яё]* страдан/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { per: -20 } },
+    common: { charValueBonuses: { per: -10 } },
+    good:   { charValueBonuses: { per: -5 } },
+    best:   { charValueBonuses: {} }
+  },
+  {
+    re: /warp eye|варп-?глаз/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { wp: -10 } },
+    common: { charValueBonuses: { wp: -10 } },
+    good:   { charValueBonuses: { wp: -5 } },
+    best:   { charValueBonuses: {} }
+  },
+  {
+    re: /bone hump|костян[а-яё]* горб/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { ag: -20 } },
+    common: { charValueBonuses: { ag: -15 } },
+    good:   { charValueBonuses: { ag: -10 } },
+    best:   { charValueBonuses: {} }
+  },
+  {
+    re: /maw-?bag|брюх[а-яё]*-?носильщик/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { ws: -20, ag: -20 } },
+    common: { charValueBonuses: { ws: -10, ag: -10 } },
+    good:   { charValueBonuses: { ws: -5, ag: -5 } },
+    best:   { charValueBonuses: {} }
+  },
+  {
+    re: /chrono worm|хроно-?паразит/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: {} },
+    common: { charValueBonuses: { ws: 5 } },
+    good:   { charValueBonuses: { ws: 5 } },
+    best:   { charValueBonuses: { ws: 5 } }
+  },
+  {
+    re: /metabolic engine|метаболическ[а-яё]* двигател/i,
+    category: "bioimplant",
+    poor:   { charBonuses: { s: 2 } },
+    common: { charBonuses: { s: 2 } },
+    good:   { charBonuses: { s: 2 } },
+    best:   { charBonuses: { s: 4 } }
+  },
+  {
+    re: /myokinetic fibers|миокинетическ[а-яё]* волок/i,
+    category: "bioimplant",
+    poor:   { charBonuses: { s: 4 }, charValueBonuses: { ag: 20 }, speedMod: 3 },
+    common: { charBonuses: { s: 4 }, charValueBonuses: { ag: 20 }, speedMod: 3 },
+    good:   { charBonuses: { s: 4 }, charValueBonuses: { ag: 20 }, speedMod: 3 },
+    best:   { charBonuses: { s: 6 }, charValueBonuses: { ag: 30 }, speedMod: 3 }
+  },
+  {
+    re: /auramite enhancement|аурамитов[а-яё]* улучшен/i,
+    category: "bioimplant",
+    poor:   { charBonuses: { s: 6, t: 6, ag: 2 }, woundsBonus: 5, tbAbsorptionBody: 3 },
+    common: { charBonuses: { s: 6, t: 6, ag: 2 }, woundsBonus: 5, tbAbsorptionBody: 3 },
+    good:   { charBonuses: { s: 6, t: 6, ag: 2 }, woundsBonus: 5, tbAbsorptionBody: 3 },
+    best:   { charBonuses: { s: 6, t: 7, ag: 3 }, woundsBonus: 5, tbAbsorptionBody: 3 }
+  }
+];
+
+const _MAP_KEYS = new Set(["charBonuses", "unnaturalFloor", "charValueBonuses"]);
+const _SCALAR_KEYS = [
+  "armourAll", "apAll", "naturalArmour", "machine",
+  "apHead", "apBody", "apArms", "apLegs",
+  "tbAbsorption", "tbAbsorptionBody",
+  "fearRating", "sizeMod", "sizeMin",
+  "initMod", "speedMod", "woundsBonus",
+  "flyer", "reactionsMod"
+];
+const _LOC_KEYS = ["head", "body", "arms", "legs"];
+
+function _normMap(obj) {
+  const res = {};
+  if (!obj || typeof obj !== "object") return res;
+  for (const [k, v] of Object.entries(obj)) {
+    const n = Number(v) || 0;
+    if (n !== 0) res[String(k).trim().toLowerCase()] = n;
+  }
+  return res;
+}
+
+function _mapsEqual(a, b) {
+  const na = _normMap(a);
+  const nb = _normMap(b);
+  const ka = Object.keys(na);
+  const kb = Object.keys(nb);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) if (na[k] !== nb[k]) return false;
+  return true;
+}
+
+function _locEqual(a, b) {
+  const la = a || {};
+  const lb = b || {};
+  for (const k of _LOC_KEYS) {
+    if ((Number(la[k]) || 0) !== (Number(lb[k]) || 0)) return false;
+  }
+  return true;
+}
+
+function _fieldEquals(key, cur, expected) {
+  if (_MAP_KEYS.has(key)) return _mapsEqual(cur, expected);
+  if (key === "naturalArmourLoc") return _locEqual(cur, expected);
+  return (Number(cur) || 0) === (Number(expected) || 0);
+}
+
+function _isResolvedEmpty(out) {
+  if (Object.keys(out.charBonuses).length) return false;
+  if (Object.keys(out.unnaturalFloor).length) return false;
+  if (Object.keys(out.charValueBonuses).length) return false;
+  for (const lk of _LOC_KEYS) if (out.naturalArmourLoc[lk]) return false;
+  for (const sk of _SCALAR_KEYS) if (out[sk]) return false;
+  return true;
+}
+
+function _findQualityRule(name, category) {
+  const nm = String(name || "");
+  if (!nm) return null;
+  const cat = String(category || "").trim().toLowerCase();
+  const isWraithbone = /психокост|wraithbone/i.test(nm);
+  for (const rule of IMPLANT_QUALITY_RULES) {
+    if (rule.category && rule.category !== cat) continue;
+    if (rule.excludeCategory && rule.excludeCategory === cat) continue;
+    if (rule.excludeNameRe && rule.excludeNameRe.test(nm)) continue;
+    if (isWraithbone && !rule.allowWraithbone) continue;
+    if (rule.re.test(nm)) return rule;
+  }
+  return null;
+}
+
+/**
+ * Разрешить все числовые эффекты импланта с учётом его Качества и ручных правок.
+ * Принимает Foundry Item или plain-объект `{ name, type, system: { category, quality, effects } }`.
+ */
+export function resolveImplantEffects(item) {
+  const out = {
+    charBonuses: {},
+    unnaturalFloor: {},
+    charValueBonuses: {},
+    armourAll: 0,
+    apAll: 0,
+    naturalArmour: 0,
+    naturalArmourLoc: { head: 0, body: 0, arms: 0, legs: 0 },
+    machine: 0,
+    apHead: 0, apBody: 0, apArms: 0, apLegs: 0,
+    tbAbsorption: 0,
+    tbAbsorptionBody: 0,
+    fearRating: 0,
+    sizeMod: 0,
+    sizeMin: 0,
+    initMod: 0,
+    speedMod: 0,
+    woundsBonus: 0,
+    flyer: 0,
+    reactionsMod: 0
+  };
+  if (!item) return out;
+
+  const sys = item.system || {};
+  const e = sys.effects || {};
+
+  // 1) Читаем явные значения из item.system.effects (ручные правки ГМа работают всегда)
+  const addMap = (target, stat, val) => {
+    const sk = String(stat || "").trim().toLowerCase();
+    const n = Number(val) || 0;
+    if (!sk || !n) return;
+    target[sk] = (target[sk] || 0) + n;
+    if (target[sk] === 0) delete target[sk];
+  };
+
+  if (e.charBonusStat && (Number(e.charBonusValue) || 0) !== 0) {
+    addMap(out.charBonuses, e.charBonusStat, e.charBonusValue);
+  }
+  if (Array.isArray(e.charBonuses)) {
+    for (const cb of e.charBonuses) {
+      if (cb?.stat && (Number(cb.value) || 0) !== 0) addMap(out.charBonuses, cb.stat, cb.value);
+    }
+  }
+  if (Array.isArray(e.charValueBonuses)) {
+    for (const cb of e.charValueBonuses) {
+      if (cb?.stat && (Number(cb.value) || 0) !== 0) addMap(out.charValueBonuses, cb.stat, cb.value);
+    }
+  }
+
+  out.armourAll        = Number(e.armourAll) || 0;
+  out.apAll            = Number(e.apAll) || 0;
+  out.naturalArmour    = Number(e.naturalArmour) || 0;
+  out.naturalArmourLoc = {
+    head: Number(e.naturalArmourHead) || 0,
+    body: Number(e.naturalArmourBody) || 0,
+    arms: Number(e.naturalArmourArms) || 0,
+    legs: Number(e.naturalArmourLegs) || 0
+  };
+  out.machine          = Number(e.machine) || 0;
+  out.apHead           = Number(e.apHead) || 0;
+  out.apBody           = Number(e.apBody) || 0;
+  out.apArms           = Number(e.apArms) || 0;
+  out.apLegs           = Number(e.apLegs) || 0;
+  out.tbAbsorption     = Number(e.tbAbsorption) || 0;
+  out.tbAbsorptionBody = Number(e.tbAbsorptionBody) || 0;
+  out.fearRating       = Number(e.fearRating) || 0;
+  out.sizeMod          = Number(e.sizeMod) || 0;
+  out.sizeMin          = Number(e.sizeMin) || 0;
+  out.initMod          = Number(e.initMod) || 0;
+  out.speedMod         = Number(e.speedMod) || 0;
+  out.woundsBonus      = Number(e.woundsBonus) || 0;
+  out.flyer            = Number(e.flyer) || 0;
+  out.reactionsMod     = Number(e.reactionsMod) || 0;
+
+  // 2) Нормализация качества (artisan → best)
+  const rawQ = String(sys.quality || "common").trim().toLowerCase();
+  const q = rawQ === "artisan" ? "best"
+    : (rawQ === "poor" || rawQ === "common" || rawQ === "good" || rawQ === "best") ? rawQ
+    : "common";
+
+  // 3) Правило масштабирования по Качеству (только если не переопределено вручную ГМом)
+  const rule = _findQualityRule(item.name, sys.category);
+  if (!rule) return out;
+
+  if (rule.synthmuscle) {
+    // Synthmuscle: unnaturalFloor.s = 2 (poor/common) или 4 (good/best) + ag −10 (только good),
+    // если ГМ не задал явный charBonuses/charBonusStat для s вручную.
+    if (!out.charBonuses.s) {
+      const floorS = (q === "good" || q === "best") ? 4 : 2;
+      out.unnaturalFloor.s = Math.max(out.unnaturalFloor.s || 0, floorS);
+      if (q === "good" && out.charValueBonuses.ag === undefined) {
+        out.charValueBonuses.ag = -10;
+      }
+    }
+    return out;
+  }
+
+  const managedKeys = new Set();
+  for (const tier of ["poor", "common", "good", "best"]) {
+    if (rule[tier] && typeof rule[tier] === "object") {
+      for (const k of Object.keys(rule[tier])) managedKeys.add(k);
+    }
+  }
+
+  const matchesCommon = [...managedKeys].every(k => _fieldEquals(k, out[k], rule.common?.[k]));
+  const isEmpty = _isResolvedEmpty(out);
+
+  if (matchesCommon || isEmpty) {
+    const ov = rule[q] ?? rule.common ?? {};
+    for (const k of managedKeys) {
+      if (_MAP_KEYS.has(k)) {
+        out[k] = _normMap(ov[k]);
+      } else if (k === "naturalArmourLoc") {
+        const loc = ov.naturalArmourLoc || {};
+        out.naturalArmourLoc = {
+          head: Number(loc.head) || 0,
+          body: Number(loc.body) || 0,
+          arms: Number(loc.arms) || 0,
+          legs: Number(loc.legs) || 0
+        };
+      } else {
+        out[k] = Number(ov[k]) || 0;
+      }
+    }
+  }
+
+  return out;
+}
+
+const CHAR_CHIP_ABBR = Object.freeze({
+  ws: "WS", bs: "BS", s: "S", t: "T", ag: "A",
+  int: "I", per: "P", wp: "W", fel: "F", inf: "Inf"
+});
+const NAT_LOC_LABELS = Object.freeze([
+  ["head", "голова"], ["body", "торс"], ["arms", "руки"], ["legs", "ноги"]
+]);
+
+/**
+ * Построить список читаемых русских чипов авто-эффектов импланта из resolveImplantEffects(item).
+ */
+export function formatImplantAutoChips(item) {
+  const fx = resolveImplantEffects(item);
+  const chips = [];
+  const sgn = (n) => `${n > 0 ? "+" : ""}${n}`;
+  const abbr = (k) => CHAR_CHIP_ABBR[k] || String(k).toUpperCase();
+
+  for (const [k, v] of Object.entries(fx.charBonuses)) {
+    if (v) chips.push(`Unnatural ${abbr(k)} (${sgn(v)})`);
+  }
+  for (const [k, v] of Object.entries(fx.unnaturalFloor)) {
+    if (v > 0) chips.push(`Unnatural ${abbr(k)} (мин. ${v})`);
+  }
+  for (const [k, v] of Object.entries(fx.charValueBonuses)) {
+    if (v) chips.push(`${sgn(v)} к ${abbr(k)}`);
+  }
+  if (fx.tbAbsorption)     chips.push(`${sgn(fx.tbAbsorption)} T.b поглощения`);
+  if (fx.tbAbsorptionBody) chips.push(`${sgn(fx.tbAbsorptionBody)} T.b поглощения (торс)`);
+  if (fx.machine > 0)      chips.push(`Machine (+${fx.machine})`);
+  if (fx.naturalArmour > 0) chips.push(`Natural Armour (${fx.naturalArmour})`);
+  const natParts = [];
+  for (const [lk, label] of NAT_LOC_LABELS) {
+    const val = fx.naturalArmourLoc?.[lk] || 0;
+    if (val > 0) natParts.push(`${label} ${val}`);
+  }
+  if (natParts.length)     chips.push(`Natural Armour (${natParts.join(", ")})`);
+  if (fx.armourAll)        chips.push(`${sgn(fx.armourAll)} AP все зоны`);
+  if (fx.apAll)            chips.push(`${sgn(fx.apAll)} AP все зоны`);
+  if (fx.apHead)           chips.push(`${sgn(fx.apHead)} AP голова`);
+  if (fx.apBody)           chips.push(`${sgn(fx.apBody)} AP тело`);
+  if (fx.apArms)           chips.push(`${sgn(fx.apArms)} AP руки`);
+  if (fx.apLegs)           chips.push(`${sgn(fx.apLegs)} AP ноги`);
+  if (fx.woundsBonus)      chips.push(`${sgn(fx.woundsBonus)} Ран`);
+  if (fx.initMod)          chips.push(`Инициатива ${sgn(fx.initMod)}`);
+  if (fx.speedMod)         chips.push(`SPD ${sgn(fx.speedMod)}`);
+  if (fx.flyer > 0)        chips.push(`Flyer (${fx.flyer})`);
+  if (fx.sizeMod)          chips.push(`Размер ${sgn(fx.sizeMod)}`);
+  if (fx.sizeMin > 0)      chips.push(`Мин. Размер ${fx.sizeMin}`);
+  if (fx.fearRating > 0)   chips.push(`Fear (${fx.fearRating})`);
+  if (fx.reactionsMod)     chips.push(`Реакции ${sgn(fx.reactionsMod)}`);
+
+  return chips;
 }

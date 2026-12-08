@@ -435,7 +435,7 @@ export async function applyDamageToActor(actor, damageData) {
       if (absorption.apVsWarpWeapon && !damageData.ignoreArmor) {
         const baseApSet = absorption.armorOnly;
         wAp = baseApSet ? (baseApSet[armorKey] ?? 0)
-                        : Math.max(0, (absorption[armorKey] ?? 0) - (absorption.toughnessBonus ?? 0));
+                        : Math.max(0, (absorption[armorKey] ?? 0) - (absorption.tbByZone?.[armorKey] ?? absorption.toughnessBonus ?? 0));
         if (isEye && absorption.natural) {
           const vis = Number(absorption.visorAP ?? system.armorQualityMods?.visorAP) || 0;
           wAp = (absorption.natural.head ?? 0) + vis;
@@ -458,7 +458,7 @@ export async function applyDamageToActor(actor, damageData) {
     }
   } else {
     // T.b — не игнорируется пробитием. Разящее снижает Сверхъест. часть Стойкости.
-    tb = absorption.toughnessBonus ?? 0;
+    tb = absorption.tbByZone?.[armorKey] ?? absorption.toughnessBonus ?? 0;
     // Daemonic (X): доп. T.b не работает против Force/Sanctified (стр. 108).
     const dTb = Number(system.daemonicTb) || 0;
     if (dTb > 0 && (sanctified || force)) {
@@ -493,7 +493,7 @@ export async function applyDamageToActor(actor, damageData) {
     if (sub === "cr" && absorption.noSoft)        { apSet = absorption.noSoft;   armorNotes.push("I(Cr): Мягкая броня не работает"); }
     if (sub === "el" && absorption.noConductive)  { apSet = absorption.noConductive; armorNotes.push("E(El): Проводящая броня не работает"); }
     armorAP = apSet ? (apSet[armorKey] ?? 0)
-                    : (absorption[armorKey] ?? 0) - (absorption.toughnessBonus ?? 0);
+                    : (absorption[armorKey] ?? 0) - (absorption.tbByZone?.[armorKey] ?? absorption.toughnessBonus ?? 0);
     // Мк III «Железный» (стр. 234): по задней арке 180° работает второй профиль AP
     // (не отменяет потерю мягкой/проводящей брони от I(Cr)/E(El)).
     if (absorption.rear && !isJoint && !isEye) {

@@ -16,6 +16,7 @@ import {
   postChatCard
 } from "../core/utils.mjs";
 import { addAblativeLayer } from "../combat/ablative-undo.mjs";
+import { resolveImplantEffects } from "../../constants/implant-mechanics.mjs";
 
 /**
  * Проверить право редактировать актора (владелец или активный ГМ).
@@ -57,8 +58,30 @@ function extractUnnaturalFromItems(actor, charKey) {
   const k = String(charKey || "").toLowerCase();
   const re = CHAR_UNNATURAL_PATTERNS[k];
   let total = 0;
+  let floorMax = 0;
   for (const item of actorItems(actor)) {
-    if (!["trait", "talent", "implant", "ability"].includes(item?.type)) continue;
+    if (!["trait", "talent", "implant", "cybernetic", "ability"].includes(item?.type)) continue;
+    if (item.type === "implant" || item.type === "cybernetic") {
+      const installed = typeof item.getFlag === "function"
+        ? item.getFlag("warhammer-dbc", "installed")
+        : item.flags?.["warhammer-dbc"]?.installed;
+      if (installed !== true) continue;
+      const impFx = resolveImplantEffects(item);
+      let matchedViaFx = false;
+      if (impFx.charBonuses[k]) {
+        total += Number(impFx.charBonuses[k]) || 0;
+        matchedViaFx = true;
+      }
+      if (impFx.unnaturalFloor[k] > 0) {
+        floorMax = Math.max(floorMax, Number(impFx.unnaturalFloor[k]) || 0);
+        matchedViaFx = true;
+      }
+      if (!matchedViaFx && re && re.test(String(item.name || ""))) {
+        const rating = extractTraitRating(item, 0);
+        if (rating > 0) total += rating;
+      }
+      continue;
+    }
     const fx = item.system?.effects || {};
     let matchedViaFx = false;
     if (String(fx.charBonusStat || "").toLowerCase() === k && Number(fx.charBonusValue)) {
@@ -78,7 +101,7 @@ function extractUnnaturalFromItems(actor, charKey) {
       if (rating > 0) total += rating;
     }
   }
-  return total;
+  return Math.max(total, floorMax);
 }
 
 /**

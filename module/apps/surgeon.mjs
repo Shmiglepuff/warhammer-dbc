@@ -50,15 +50,51 @@ const SYSTEMS = [
   { id: "arms",    label: "Руки",              icon: ICONS.arm,   kinds: ["arm"], sideable: true , loci: "arm:left arm:right", parts: "leftArm rightArm" },
   { id: "legs",    label: "Ноги",              icon: ICONS.leg,   kinds: ["leg"], sideable: true , loci: "leg:left leg:right", parts: "leftLeg rightLeg" },
   { id: "mech",    label: "Механодендриты",    icon: ICONS.tent,  kinds: ["mechadendrite"] , loci: "mechadendrite", parts: "body" },
-  { id: "other",   label: "Прочее",            icon: ICONS.chip,  kinds: [null, "torso"] , loci: "torso other fullbody", parts: "body" },
+  { id: "other",   label: "Прочее",            icon: ICONS.chip,  kinds: [null, "torso", "fullbody"] , loci: "torso other fullbody", parts: "body" },
 ];
 
 const NS_INST = "installed"; // флаг «хирургически установлен»
+const isImplantItem = (i) => i?.type === "implant" || i?.type === "cybernetic";
 // «English / Русский» → русская часть (полное имя — в подсказке).
 const ruName = (n = "") => (n.includes(" / ") ? n.split(" / ").slice(1).join(" / ") : n);
 const kindOf = (item) => classifyImplant(item.name, item.system?.installed)?.kind || null;
 const _surgeonWinId = (actor) => "wh-surgeon-" + String(actor?.uuid || actor?.id || "").replace(/[^A-Za-z0-9_-]/g, "-");
 const _canEditActor = (actor) => !!(actor && (game.user?.isGM || actor.isOwner));
+
+function _normImplantName(name = "") {
+  return String(name || "")
+    .replace(/[’‘`]/g, "'")
+    .replace(/[–—−]/g, "-")
+    .replace(/ё/gi, "е")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function _implantKeys(name = "") {
+  const raw = String(name || "");
+  const full = _normImplantName(raw);
+  if (!full) return { full: "", halves: [], bilingual: false };
+  const slash = raw.indexOf("/");
+  if (slash < 0) return { full, halves: [full], bilingual: false };
+  const left = _normImplantName(raw.slice(0, slash));
+  const right = _normImplantName(raw.slice(slash + 1));
+  const halves = [...new Set([left, right].filter(Boolean))];
+  return { full, halves, bilingual: halves.length > 1 };
+}
+
+function _implantMatches(aKeys, bKeys, halfCounts = null) {
+  if (!aKeys?.full || !bKeys?.full) return false;
+  if (aKeys.full === bKeys.full) return true;
+  if (aKeys.bilingual !== bKeys.bilingual) {
+    const single = aKeys.bilingual ? bKeys.full : aKeys.full;
+    const bi = aKeys.bilingual ? aKeys : bKeys;
+    if (!bi.halves.includes(single)) return false;
+    if (halfCounts && (halfCounts.get(single) || 0) > 1) return false;
+    return true;
+  }
+  return false;
+}
 
 function _resolveActor(actorUuid, actorId) {
   if (actorUuid && typeof fromUuidSync === "function") {
@@ -89,7 +125,9 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     super(foundry.utils.mergeObject({ id: _surgeonWinId(actor), position: pos }, options, { inplace: false }));
     this.actorId = actor.id;
     this.actorUuid = actor.uuid || (actor.id ? `Actor.${actor.id}` : "");
-    this._lib = null;
+    this._busy = false;
+    this._lastHalfCounts = null;
+    this._scheduleRender = foundry.utils.debounce(() => { if (this.rendered) this.render(); }, 120);
     this._hookIds = [];
   }
   get actor() { return _resolveActor(this.actorUuid, this.actorId); }
@@ -104,14 +142,13 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
     await super._onFirstRender(context, options);
     // Импланты меняются и с листа (снятие, правка) — окно перерисовывается само.
     const mine = (item) => {
-      if (item?.type !== "implant") return false;
+      if (!isImplantItem(item)) return false;
       const p = item.parent;
       if (!p) return false;
       return this.actorUuid ? (p.uuid === this.actorUuid) : (p.id === this.actorId);
     };
-    const refresh = foundry.utils.debounce(() => this.rendered && this.render(), 120);
     for (const h of ["createItem", "updateItem", "deleteItem"])
-      this._hookIds.push([h, Hooks.on(h, (item) => { if (mine(item)) refresh(); })]);
+      this._hookIds.push([h, Hooks.on(h, (item) => { if (mine(item)) this._scheduleRender(); })]);
   }
 
   async _onRender(context, options) {
@@ -128,7 +165,6 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _library() {
-    if (this._lib) return this._lib;
     let docs = [];
     try {
       const p = game.packs.get(NS + ".implants");
@@ -137,19 +173,19 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       console.warn("warhammer-dbc | surgeon implants:", e);
       return [];
     }
-    this._lib = docs.map(d => ({
+    return docs.map(d => ({
       uuid: d.uuid, name: d.name,
       category: d.system?.category || "cybernetic",
       kind: classifyImplant(d.name, d.system?.installed)?.kind || null,
+      keys: _implantKeys(d.name),
     }));
-    return this._lib;
   }
 
   async getData() {
     const actor = this.actor;
     if (!actor) return { missing: true };
 
-    const items = actor.items.filter(i => i.type === "implant");
+    const items = actor.items.filter(isImplantItem);
     const isInstalled = i => !!i.getFlag(NS, NS_INST);
 
     // Фигура строится ТОЛЬКО из установленных (флаг).
@@ -163,33 +199,56 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       mechMark: raw.some(i => /cyber-?mantle|кибер-?мантия/i.test(i.name)) });
 
     const lib = await this._library();
-    const ownedNames = new Set(items.map(i => i.name));   // всё, что уже на акторе
+    const halfCounts = new Map();
+    for (const d of lib) {
+      if (!d.keys?.bilingual) continue;
+      for (const h of d.keys.halves) halfCounts.set(h, (halfCounts.get(h) || 0) + 1);
+    }
+    this._lastHalfCounts = halfCounts;
+    const itemKeys = new Map(items.map(i => [i.id, _implantKeys(i.name)]));
 
     const systems = SYSTEMS.map(sys => {
       const kset = new Set(sys.kinds);
       const inSys = i => kset.has(kindOf(i));
-      const installed = items.filter(i => inSys(i) && isInstalled(i)).map(i => ({
+      const sysItems = items.filter(inSys);
+      const installed = sysItems.filter(isInstalled).map(i => ({
         id: i.id, name: ruName(i.name), full: i.name,
         catColor: implantCatColor(i.system.category),
         quality: QUAL[i.system.quality] ?? "",
         side: i.getFlag?.(NS, "bodySide") || "",
       }));
       // «Со склада» — предметы на акторе, но не установленные.
-      const owned = items.filter(i => inSys(i) && !isInstalled(i))
+      const owned = sysItems.filter(i => !isInstalled(i))
         .map(i => ({ id: i.id, name: i.name }))
         .sort((a, b) => a.name.localeCompare(b.name, "ru"));
       // Компендиум — сгруппировано по категории (детальная сортировка).
       // ПАРНЫЕ системы (глаза/руки/ноги) допускают ДВА экземпляра — по одному
-      // на сторону. Раньше любой уже имеющийся на акторе имплант скрывался из
-      // списка по имени, поэтому второй глаз/руку поставить было нельзя.
-      const limit    = sys.sideable ? 2 : 1;
-      const cntByName = {};
-      for (const i of items) if (inSys(i)) cntByName[i.name] = (cntByName[i.name] || 0) + 1;
+      // на сторону, НО если на складе уже лежит неустановленный экземпляр,
+      // скрываем его из компендиума, чтобы игрок ставил свой, а не плодил дубли.
+      const limit = sys.sideable ? 2 : 1;
+      const cntByKey = new Map();
+      const uninstalledByKey = new Map();
       const byCat = {};
       for (const d of lib) {
         if (!kset.has(d.kind)) continue;
-        // Непарные — как раньше (по всему актору); парные — по числу в системе.
-        if (sys.sideable ? ((cntByName[d.name] || 0) >= limit) : ownedNames.has(d.name)) continue;
+        const dKey = d.keys.full;
+        if (!sys.sideable) {
+          if (items.some(i => _implantMatches(itemKeys.get(i.id), d.keys, halfCounts))) continue;
+        } else {
+          let total = cntByKey.get(dKey);
+          let unst = uninstalledByKey.get(dKey);
+          if (total === undefined) {
+            total = 0; unst = 0;
+            for (const i of sysItems) {
+              if (!_implantMatches(itemKeys.get(i.id), d.keys, halfCounts)) continue;
+              total++;
+              if (!isInstalled(i)) unst++;
+            }
+            cntByKey.set(dKey, total);
+            uninstalledByKey.set(dKey, unst);
+          }
+          if (unst > 0 || total >= limit) continue;
+        }
         const lbl = IMPL_CAT[d.category] ?? d.category ?? "—";
         (byCat[lbl] = byCat[lbl] || []).push({ uuid: d.uuid, name: d.name });
       }
@@ -234,6 +293,7 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
 
     // Имплантировать: «own:<id>» — установить имеющийся (флаг); «lib:<uuid>» — создать из компендиума и установить.
     el.querySelectorAll("[data-install]").forEach(sel => sel.addEventListener("change", async e => {
+      if (this._busy) { e.target.value = ""; return; }
       const actor = this.actor;
       if (!_canEditActor(actor)) { e.target.value = ""; return; }
       const v = e.target.value; if (!v) return;
@@ -246,30 +306,49 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
         if (!sysDef?.sideable || !a) return null;
         const kset = new Set(sysDef.kinds);
         const used = new Set(a.items
-          .filter(i => i.type === "implant" && kset.has(kindOf(i)) && i.getFlag(NS, NS_INST))
+          .filter(i => isImplantItem(i) && kset.has(kindOf(i)) && i.getFlag(NS, NS_INST))
           .map(i => i.getFlag(NS, "bodySide")).filter(Boolean));
         return used.has("left") ? (used.has("right") ? null : "right") : "left";
       };
-      if (src === "own") {
-        const item = actor.items.get(ref);
-        if (item) {
-          const side = item.getFlag(NS, "bodySide") ? null : freeSide(actor);
-          await item.setFlag(NS, NS_INST, true);
-          if (side) await item.setFlag(NS, "bodySide", side);
-          ui.notifications?.info(`🔧 Имплантировано: ${item.name}`);
+      this._busy = true;
+      e.target.value = "";
+      e.target.disabled = true;
+      try {
+        if (src === "own") {
+          const item = actor.items.get(ref);
+          if (item && isImplantItem(item)) {
+            const side = item.getFlag(NS, "bodySide") ? null : freeSide(actor);
+            const patch = { [`flags.${NS}.${NS_INST}`]: true };
+            if (side) patch[`flags.${NS}.bodySide`] = side;
+            await item.update(patch);
+            ui.notifications?.info(`🔧 Имплантировано: ${item.name}`);
+          }
+        } else if (src === "lib") {
+          const doc = await fromUuid(ref);
+          const liveActor = this.actor;
+          if (!doc || !isImplantItem(doc) || !_canEditActor(liveActor)) return;
+          // Повторная проверка прямо перед созданием — защита от асинхронной гонки дублирования.
+          const docKeys = _implantKeys(doc.name);
+          const liveImplants = liveActor.items.filter(isImplantItem);
+          if (sysDef?.sideable) {
+            const kset = new Set(sysDef.kinds);
+            const same = liveImplants.filter(i => kset.has(kindOf(i)) && _implantMatches(_implantKeys(i.name), docKeys, this._lastHalfCounts));
+            if (same.some(i => !i.getFlag(NS, NS_INST)) || same.length >= 2) return;
+          } else {
+            if (liveImplants.some(i => _implantMatches(_implantKeys(i.name), docKeys, this._lastHalfCounts))) return;
+          }
+          const obj = doc.toObject(); delete obj._id;
+          foundry.utils.setProperty(obj, `flags.${NS}.${NS_INST}`, true);
+          const side = freeSide(liveActor);
+          if (side) foundry.utils.setProperty(obj, `flags.${NS}.bodySide`, side);
+          await liveActor.createEmbeddedDocuments("Item", [obj]);
+          ui.notifications?.info(`🔧 Имплантировано: ${doc.name}${side ? (side === "left" ? " (левый)" : " (правый)") : ""}`);
         }
-      } else if (src === "lib") {
-        const doc = await fromUuid(ref);
-        const liveActor = this.actor;
-        if (!doc || doc.type !== "implant" || !_canEditActor(liveActor)) return;
-        const obj = doc.toObject(); delete obj._id;
-        foundry.utils.setProperty(obj, `flags.${NS}.${NS_INST}`, true);
-        const side = freeSide(liveActor);
-        if (side) foundry.utils.setProperty(obj, `flags.${NS}.bodySide`, side);
-        await liveActor.createEmbeddedDocuments("Item", [obj]);
-        ui.notifications?.info(`🔧 Имплантировано: ${doc.name}${side ? (side === "left" ? " (левый)" : " (правый)") : ""}`);
+        this._scheduleRender();
+      } finally {
+        this._busy = false;
+        if (e.target.isConnected) e.target.disabled = false;
       }
-      if (this.rendered) this.render();
     }));
 
     // Извлечь имплант (снять установку — предмет остаётся в снаряжении).
@@ -278,8 +357,13 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       if (!_canEditActor(actor)) return;
       const item = actor.items.get(b.dataset.remove); if (!item) return;
       await item.unsetFlag(NS, NS_INST);
+      if (item.system?.shield?.status === "active" || item.system?.shield?.equipped) {
+        const shPatch = { "system.shield.status": "inactive", "system.shield.equipped": false };
+        if (!item.system.shield.isSpecialRating) shPatch["system.shield.currentRating"] = 0;
+        await item.update(shPatch);
+      }
       ui.notifications?.info(`Имплант извлечён (в снаряжении): ${item.name}`);
-      if (this.rendered) this.render();
+      this._scheduleRender();
     }));
 
     // Сторона Л/П.
@@ -291,7 +375,7 @@ export class SurgeonWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       if (side !== "left" && side !== "right") return;
       const cur = item.getFlag(NS, "bodySide");
       if (cur === side) await item.unsetFlag(NS, "bodySide"); else await item.setFlag(NS, "bodySide", side);
-      if (this.rendered) this.render();
+      this._scheduleRender();
     }));
 
     // Открыть лист импланта.

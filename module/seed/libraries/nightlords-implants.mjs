@@ -1,8 +1,10 @@
 // module/seed/libraries/nightlords-implants.mjs — сидеры Liber Noctis (Повелители Ночи) и библиотеки имплантов.
 import { registerSeeder, seedMode } from "../runner.mjs";
+import { BOOKS, normalizeBookKey } from "../organize.mjs";
 import {
   CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, IMPLANT_SYNC_KEYS,
-  SHIP_COMPONENT_SYNC_KEYS, TECH_POWER_SYNC_KEYS, seedLog,
+  SHIP_COMPONENT_SYNC_KEYS, TECH_POWER_SYNC_KEYS, BOOK_FOLDER_NAMES,
+  BOOK_ROOT_STRIP_BY_NAME, seedLog,
   _valEqual, _diffSystemFields, _diffEffects, _canonicalEffects, _withSlug,
   _matchesWantPath, _ensureWeaponFolder, _unlockPack, _fillModLibrary,
   _batchCreate, _batchUpdate
@@ -159,6 +161,27 @@ export function registerNightlordsAndImplantSeeders() {
 
     try {
       const cache = {};
+      // Если пак уже разложен по корневым папкам книг («Корбук DoomBC», «Книга Трона», …),
+      // кладём добавляемые записи сразу внутрь нужной книжной папки (с соблюдением packMaxDepth
+      // в _ensureWeaponFolder), чтобы seedMode.sync = false не плодил дубли папок верхнего уровня.
+      const hasBookRoots = (pack.folders?.contents ?? [])
+        .some(f => !(f.folder?.id ?? f.folder) && BOOK_FOLDER_NAMES.has(f.name));
+      const bookKeyFor = d => {
+        const explicit = normalizeBookKey(d.system?.book);
+        if (explicit) return explicit;
+        if (d.system?.drukhari || d.system?.category === "bioimplant") return "aeldari-branches";
+        if (d.system?.category === "necrodermal" || /Liber Noctis/i.test(String(d.system?.source || ""))) return "noctis";
+        if (/Книг[аиуе] Трона/i.test(String(d.system?.source || ""))) return "throne";
+        return "core";
+      };
+      const targetPathFor = (d, rawPath) => {
+        const segs = Array.isArray(rawPath) ? [...rawPath] : [rawPath].filter(Boolean);
+        if (!hasBookRoots) return segs;
+        const bookName = BOOKS[bookKeyFor(d)] || BOOKS.core;
+        const stripRe = BOOK_ROOT_STRIP_BY_NAME.get(bookName);
+        while (segs.length && (BOOK_FOLDER_NAMES.has(segs[0]) || stripRe?.test(segs[0]))) segs.shift();
+        return [bookName, ...segs];
+      };
       if (!seedMode.sync) {
         const index = await pack.getIndex();
         const existing = new Set(index.map(e => e.name));
@@ -168,7 +191,7 @@ export function registerNightlordsAndImplantSeeders() {
         const toAdd = [];
         for (const d of missing) {
           const path = Array.isArray(d.folderPath) && d.folderPath.length ? d.folderPath : pathFor(d.system?.category);
-          const folder = await _ensureWeaponFolder(pack, path, cache);
+          const folder = await _ensureWeaponFolder(pack, targetPathFor(d, path), cache);
           toAdd.push({ name: d.name, type: d.type, img: d.img, system: _withSlug(d, d.type || "implant"), folder });
         }
         await _batchCreate(Item, toAdd, pack);
@@ -185,7 +208,7 @@ export function registerNightlordsAndImplantSeeders() {
       for (const d of IMPLANT_LIBRARY) {
         if (byName.has(d.name)) continue;
         const path = Array.isArray(d.folderPath) && d.folderPath.length ? d.folderPath : pathFor(d.system?.category);
-        const folder = await _ensureWeaponFolder(pack, path, cache);
+        const folder = await _ensureWeaponFolder(pack, targetPathFor(d, path), cache);
         toAdd.push({ name: d.name, type: d.type, img: d.img, system: _withSlug(d, d.type || "implant"), folder });
       }
       if (toAdd.length) {

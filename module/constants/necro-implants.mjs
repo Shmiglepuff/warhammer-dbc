@@ -9,7 +9,15 @@
 import { NL } from "./nightlords-data.mjs";
 
 const IMG = "icons/svg/item-bag.svg";
-const FX0 = { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0, sizeMod: 0 };
+const FX0 = {
+  charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [],
+  armourAll: 0, naturalArmour: 0, machine: 0,
+  naturalArmourBody: 0, naturalArmourArms: 0,
+  apAll: 0, apHead: 0, apBody: 0, apArms: 0, apLegs: 0,
+  tbAbsorption: 0, tbAbsorptionBody: 0,
+  fearRating: 0, sizeMod: 0, sizeMin: 0, initMod: 0, speedMod: 0, woundsBonus: 0,
+  flyer: 0, reactionsMod: 0
+};
 const SLOT = {
   "Лобная кора": "лобная кора, черепной узел",
   "Окулярная система": "окулярная система (глаз)",
@@ -29,6 +37,6 @@ export const NECRO_IMPLANTS = (NL.necroImplants || []).map(i => ({
   system: {
     category: "necrodermal", quality: "common", availability: Number(i.r) || 0, installed: SLOT[i.slot] || i.slot,
     description: `R:${i.r}. Кибернетика Гробничных Миров (Liber Noctis, гл. VI). Только для носителей Симбиоза с Некродермисом; установка — Medicae−30 и Tech-Use+0 на синхронизацию. Уязвима к Haywire.`,
-    effect: fmt(i.text), linkedWeapon: "", effects: { ...FX0 }
+    effect: fmt(i.text), linkedWeapon: "", effects: { ...FX0, charBonuses: [], charValueBonuses: [] }
   }
 }));

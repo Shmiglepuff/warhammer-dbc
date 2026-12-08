@@ -379,7 +379,14 @@ export function registerActorSeeders() {
     const _buildItems = async (actorName, kit) => {
       const items = [];
       for (const entry of (kit || [])) {
-        if (entry.inline) { items.push(foundry.utils.deepClone(entry.inline)); continue; }
+        if (entry.inline) {
+          const obj = foundry.utils.deepClone(entry.inline);
+          if (obj.type === "implant" || obj.type === "cybernetic") {
+            foundry.utils.setProperty(obj, "flags.warhammer-dbc.installed", true);
+          }
+          items.push(obj);
+          continue;
+        }
         const docs = await _getPackDocs(entry.pack);
         const hit  = _resolve(docs, entry.q || []);
         if (!hit) {
@@ -393,6 +400,9 @@ export function registerActorSeeders() {
         if (entry.equipped !== undefined && "equipped" in obj.system) obj.system.equipped = entry.equipped;
         if (entry.stacks !== undefined && "stacks" in obj.system) obj.system.stacks = entry.stacks;
         if (entry.qty !== undefined && "quantity" in obj.system) obj.system.quantity = entry.qty;
+        if (obj.type === "implant" || obj.type === "cybernetic") {
+          foundry.utils.setProperty(obj, "flags.warhammer-dbc.installed", true);
+        }
         items.push(obj);
       }
       return items;

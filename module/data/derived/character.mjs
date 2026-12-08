@@ -10,7 +10,7 @@ import { fieldModeEffects } from "../../constants/drukhari-armor-fields.mjs";
 import { cloneFieldTier } from "../../constants/drukhari-gear.mjs";
 import { intoxEffects } from "../../constants/intoxication.mjs";
 import { classifyImplant } from "../../constants/body-map.mjs";
-import { implantMech, ironModForQuality } from "../../constants/implant-mechanics.mjs";
+import { implantMech, ironModForQuality, resolveImplantEffects } from "../../constants/implant-mechanics.mjs";
 import { computePathPassives } from "../../constants/aeldari-paths.mjs";
 import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
 import { ANCIENT_MASTERY_RACES } from "../../constants/races.mjs";
@@ -255,12 +255,18 @@ export function prepareCharacterData(actor, system = actor.system) {
 
   // ── Эффекты от черт (трейтов), имплантов, талантов и сил ─────────────────
   const traitCharBonus = {};
+  const traitUnnaturalFloor = {};
   const traitCharValueBonus = {};
   let traitArmourAll = 0;
   let natArmourAP = 0, machineAP = 0;
+  const natArmourLoc = { head: 0, body: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
   const traitArmorLoc = { head: 0, body: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
+  const traitTbLoc = { head: 0, body: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
+  let bionicArmAutoSide = "right";
+  let bionicLegAutoSide = "right";
   let traitFearRating = 0;
   let traitSizeMod = 0;
+  let traitSizeMin = null;
   let traitInitMod = 0;
   let daemonicTb = 0;
   let traitSpeedMod = 0;
@@ -297,58 +303,50 @@ export function prepareCharacterData(actor, system = actor.system) {
       !(item.system?.activatable && !item.system?.active) &&
       !isHelmetModSuppressed(modHostArmor, item)
     );
+    const isImplantType = t === "implant" || t === "cybernetic";
     const isActiveGearTool = (t === "gear" || t === "tool") && isActiveGearOrTool(item);
-    if (t !== "trait" && t !== "implant" && t !== "talent" && !isActivePower && !isActiveArmorMod && !isActiveGearTool) continue;
+    if (t !== "trait" && !isImplantType && t !== "talent" && !isActivePower && !isActiveArmorMod && !isActiveGearTool) continue;
     if (_getFlag(item, "warhammer-dbc", "saintNature") && saintSuppressed) continue;
     const omenKey = _getFlag(item, "warhammer-dbc", "loyalOmen");
     if (omenKey && omenSuppressed) continue;
     if (omenKey === "fortitude") hasFortitudeOmen = true;
-    if (t === "implant" && !_getFlag(item, "warhammer-dbc", "installed")) continue;
+    if (isImplantType && !_getFlag(item, "warhammer-dbc", "installed")) continue;
 
-    const e = item.system?.effects || {};
-    if (t === "implant" && item.system?.category === "bionic") {
-      const k = classifyImplant(item.name, item.system.installed)?.kind;
-      const side = _getFlag(item, "warhammer-dbc", "bodySide");
-      if (k === "arm" && !(Number(e.apArms) || 0)) traitArmorLoc[side === "left" ? "leftArm" : "rightArm"] += 2;
-      else if (k === "leg" && !(Number(e.apLegs) || 0)) traitArmorLoc[side === "left" ? "leftLeg" : "rightLeg"] += 2;
-    }
+    if (isImplantType) {
+      const impFx = resolveImplantEffects(item);
 
-    if (t === "implant") {
-      const mech = implantMech(item.name);
+      // Бионическая конечность: +2 AP к этой руке/ноге (при отсутствии явного bodySide — чередуем прав./лев.)
+      if (item.system?.category === "bionic") {
+        const k = classifyImplant(item.name, item.system?.installed)?.kind;
+        const rawSide = _getFlag(item, "warhammer-dbc", "bodySide");
+        if (k === "arm" && !impFx.apArms) {
+          let side;
+          if (rawSide === "left" || rawSide === "right") {
+            side = rawSide;
+            if (bionicArmAutoSide === side) bionicArmAutoSide = side === "right" ? "left" : "right";
+          } else {
+            side = bionicArmAutoSide;
+            bionicArmAutoSide = side === "right" ? "left" : "right";
+          }
+          traitArmorLoc[side === "left" ? "leftArm" : "rightArm"] += 2;
+        } else if (k === "leg" && !impFx.apLegs) {
+          let side;
+          if (rawSide === "left" || rawSide === "right") {
+            side = rawSide;
+            if (bionicLegAutoSide === side) bionicLegAutoSide = side === "right" ? "left" : "right";
+          } else {
+            side = bionicLegAutoSide;
+            bionicLegAutoSide = side === "right" ? "left" : "right";
+          }
+          traitArmorLoc[side === "left" ? "leftLeg" : "rightLeg"] += 2;
+        }
+      }
+
+      // Нечисловые метаданные импланта (энергия, компенсаторы, технофокусы)
+      const mech = implantMech(item.name, item.system?.category);
       if (mech) {
-        // Приоритет у структурированных system.effects: не дублируем характеристики и AP из IMPLANT_MECH.
-        const eCharStats = new Set();
-        if (e.charBonusStat && (Number(e.charBonusValue) || 0) !== 0) eCharStats.add(e.charBonusStat);
-        if (Array.isArray(e.charBonuses)) {
-          for (const cb of e.charBonuses) {
-            if (cb?.stat && (Number(cb.value) || 0) !== 0) eCharStats.add(cb.stat);
-          }
-        }
-        if (Array.isArray(e.charValueBonuses)) {
-          for (const cb of e.charValueBonuses) {
-            if (cb?.stat && (Number(cb.value) || 0) !== 0) eCharStats.add(cb.stat);
-          }
-        }
-        const eHasAllAP = Boolean(Number(e.armourAll) || Number(e.naturalArmour) || Number(e.machine) || Number(e.apAll));
-
-        if (mech.un) {
-          for (const [k, v] of Object.entries(mech.un)) {
-            if (!eCharStats.has(k)) traitCharBonus[k] = (traitCharBonus[k] || 0) + v;
-          }
-        }
-        if (mech.val) {
-          for (const [k, v] of Object.entries(mech.val)) {
-            if (!eCharStats.has(k)) traitCharValueBonus[k] = (traitCharValueBonus[k] || 0) + v;
-          }
-        }
-        if (mech.ap) {
-          if (mech.ap.all  && !eHasAllAP) for (const kk of Object.keys(traitArmorLoc)) traitArmorLoc[kk] += mech.ap.all;
-          if (mech.ap.head && !eHasAllAP && !(Number(e.apHead) || 0)) traitArmorLoc.head += mech.ap.head;
-          if (mech.ap.body && !eHasAllAP && !(Number(e.apBody) || 0)) traitArmorLoc.body += mech.ap.body;
-          if (mech.ap.arms && !eHasAllAP && !(Number(e.apArms) || 0)) { traitArmorLoc.leftArm += mech.ap.arms; traitArmorLoc.rightArm += mech.ap.arms; }
-          if (mech.ap.legs && !eHasAllAP && !(Number(e.apLegs) || 0)) { traitArmorLoc.leftLeg += mech.ap.legs; traitArmorLoc.rightLeg += mech.ap.legs; }
-        }
-        const q = item.system?.quality || "common";
+        const rawQ = String(item.system?.quality || "common").trim().toLowerCase();
+        const q = rawQ === "artisan" ? "best" : rawQ;
         if (mech.energyMax) implantEnergyMax += mech.energyMax;
         if (mech.compensator && (mech.compensator[q] ?? 0) > implantCompBonus) {
           implantCompBonus = mech.compensator[q] ?? 0;
@@ -357,7 +355,54 @@ export function prepareCharacterData(actor, system = actor.system) {
           techFocusInstalled.push({ name: item.name, quality: q, mod: ironModForQuality(q) });
         }
       }
+
+      // Разрешённые числовые эффекты импланта (с учётом Качества и ручных правок ГМа)
+      for (const [ck, cv] of Object.entries(impFx.charBonuses)) {
+        if (cv) traitCharBonus[ck] = (traitCharBonus[ck] || 0) + cv;
+      }
+      for (const [ck, fv] of Object.entries(impFx.unnaturalFloor)) {
+        if (fv > 0) traitUnnaturalFloor[ck] = Math.max(traitUnnaturalFloor[ck] || 0, fv);
+      }
+      for (const [ck, cv] of Object.entries(impFx.charValueBonuses)) {
+        if (cv) traitCharValueBonus[ck] = (traitCharValueBonus[ck] || 0) + cv;
+      }
+      if (impFx.naturalArmour) natArmourAP = Math.max(natArmourAP, impFx.naturalArmour);
+      if (impFx.naturalArmourLoc) {
+        if (impFx.naturalArmourLoc.head) natArmourLoc.head = Math.max(natArmourLoc.head, impFx.naturalArmourLoc.head);
+        if (impFx.naturalArmourLoc.body) natArmourLoc.body = Math.max(natArmourLoc.body, impFx.naturalArmourLoc.body);
+        if (impFx.naturalArmourLoc.arms) {
+          natArmourLoc.leftArm  = Math.max(natArmourLoc.leftArm,  impFx.naturalArmourLoc.arms);
+          natArmourLoc.rightArm = Math.max(natArmourLoc.rightArm, impFx.naturalArmourLoc.arms);
+        }
+        if (impFx.naturalArmourLoc.legs) {
+          natArmourLoc.leftLeg  = Math.max(natArmourLoc.leftLeg,  impFx.naturalArmourLoc.legs);
+          natArmourLoc.rightLeg = Math.max(natArmourLoc.rightLeg, impFx.naturalArmourLoc.legs);
+        }
+      }
+      if (impFx.machine) machineAP = Math.max(machineAP, impFx.machine);
+      if (impFx.armourAll) traitArmourAll += impFx.armourAll;
+      if (impFx.apAll)  { for (const loc of Object.keys(traitArmorLoc)) traitArmorLoc[loc] += impFx.apAll; }
+      if (impFx.apHead) traitArmorLoc.head += impFx.apHead;
+      if (impFx.apBody) traitArmorLoc.body += impFx.apBody;
+      if (impFx.apArms) { traitArmorLoc.leftArm += impFx.apArms; traitArmorLoc.rightArm += impFx.apArms; }
+      if (impFx.apLegs) { traitArmorLoc.leftLeg += impFx.apLegs; traitArmorLoc.rightLeg += impFx.apLegs; }
+      if (impFx.tbAbsorption) {
+        for (const loc of Object.keys(traitTbLoc)) traitTbLoc[loc] += impFx.tbAbsorption;
+      }
+      if (impFx.tbAbsorptionBody) traitTbLoc.body += impFx.tbAbsorptionBody;
+      if (impFx.fearRating)  traitFearRating = Math.max(traitFearRating, impFx.fearRating);
+      if (impFx.sizeMod)     traitSizeMod   += impFx.sizeMod;
+      if (impFx.sizeMin > 0) traitSizeMin = Math.max(traitSizeMin ?? -99, impFx.sizeMin);
+      if (impFx.initMod)     traitInitMod   += impFx.initMod;
+      if (impFx.speedMod)    traitSpeedMod  += impFx.speedMod;
+      if (impFx.woundsBonus) traitWoundsBonus += impFx.woundsBonus;
+      if (impFx.flyer > 0)   itemFlyerRating = Math.max(itemFlyerRating, impFx.flyer);
+      if (impFx.reactionsMod) itemReactionsMod += impFx.reactionsMod;
+
+      continue;
     }
+
+    const e = item.system?.effects || {};
 
     // Поддерживаемые психосилы (проход 1): модификаторы характеристик; не-хар-к эффекты считаются в проходе 2 на финальных бонусах.
     if (t === "psychicPower") {
@@ -591,6 +636,12 @@ export function prepareCharacterData(actor, system = actor.system) {
   if (hrAstartes.unAg) {
     traitCharBonus.ag = (traitCharBonus.ag || 0) + hrAstartes.unAg;
   }
+  for (const [k, floorVal] of Object.entries(traitUnnaturalFloor)) {
+    if (floorVal > 0) {
+      const sup = Math.max(0, Number(chars[k]?.supernatural) || 0);
+      traitCharBonus[k] = Math.max(traitCharBonus[k] || 0, Math.max(0, floorVal - sup));
+    }
+  }
   system.physio = phys ? {
     astartes: phys.astartes, bleedD20: phys.bleedD20, bleedStop: phys.bleedStop, healAsMarine: phys.healAsMarine,
     carapace: phys.carapace, blindCap: phys.blindCap, susan: phys.susan, betcher: phys.betcher,
@@ -613,9 +664,13 @@ export function prepareCharacterData(actor, system = actor.system) {
       || i.system?.stacksNaturalArmourWithMachine
       || /Wrack.?s Body|Тело Развалины/i.test(String(i.name || ""))
     ));
-  traitArmourAll += stacksNatAndMachine
-    ? (natArmourAP + effMachineAP)
-    : Math.max(natArmourAP, effMachineAP);
+  for (const k of Object.keys(traitArmorLoc)) {
+    const locNat = Math.max(natArmourAP, natArmourLoc[k] || 0);
+    const locBonus = stacksNatAndMachine
+      ? (locNat + effMachineAP)
+      : Math.max(locNat, effMachineAP);
+    traitArmorLoc[k] += locBonus;
+  }
   system.traitCharBonus      = traitCharBonus;
   system.daemonicTb          = daemonicTb;
   system.traitCharValueBonus = traitCharValueBonus;
@@ -1214,14 +1269,17 @@ export function prepareCharacterData(actor, system = actor.system) {
   const withNat = (acc, useShield = true) => Object.fromEntries(LOCS.map(k =>
     [k, Math.max(0, Math.max(acc[k] || 0, armorManual[k] || 0, carapaceAP[k] || 0) + (useShield ? (shieldAP[k] || 0) : 0) + natural[k] - apPen)]));
 
+  const tbByZone = Object.fromEntries(LOCS.map(k => [k, Math.max(0, tb + (traitTbLoc[k] || 0))]));
+
   system.absorption = {
-    head:           armorAP.head     + tb,
-    body:           armorAP.body     + tb,
-    leftArm:        armorAP.leftArm  + tb,
-    rightArm:       armorAP.rightArm + tb,
-    leftLeg:        armorAP.leftLeg  + tb,
-    rightLeg:       armorAP.rightLeg + tb,
+    head:           armorAP.head     + tbByZone.head,
+    body:           armorAP.body     + tbByZone.body,
+    leftArm:        armorAP.leftArm  + tbByZone.leftArm,
+    rightArm:       armorAP.rightArm + tbByZone.rightArm,
+    leftLeg:        armorAP.leftLeg  + tbByZone.leftLeg,
+    rightLeg:       armorAP.rightLeg + tbByZone.rightLeg,
     toughnessBonus: tb,
+    tbByZone,
     armorOnly:      armorAP,
     vsType:         armorVsType,
     vsSub:          armorVsSub,
@@ -1379,7 +1437,7 @@ export function prepareCharacterData(actor, system = actor.system) {
 
   // ── Движение (авторасчёт) ─────────────────────────────────────────────
   const agBonus = chars.ag?.bonus ?? 0;
-  const size    = Math.max((system.size ?? 0) + traitSizeMod, armorSize ?? -99);
+  const size    = Math.max((system.size ?? 0) + traitSizeMod, armorSize ?? -99, traitSizeMin ?? -99);
   system.sizeMod   = traitSizeMod;
   system.sizeTotal = size;
   const stance = system.meleeStance || "standard";

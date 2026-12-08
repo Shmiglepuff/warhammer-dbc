@@ -255,9 +255,7 @@ function addToIndexMap(map, slug, item) {
 function isImplantInstalled(item) {
   const flag = getFlag(item, "installed");
   if (flag !== undefined) return Boolean(flag);
-  if (typeof item?.system?.installed === "boolean") return item.system.installed;
-  if (typeof item?.system?.equipped === "boolean") return item.system.equipped;
-  return false;
+  return typeof item?.system?.installed === "boolean" && item.system.installed === true;
 }
 
 function isArmorModActive(item, equippedArmorById) {
@@ -372,6 +370,9 @@ function applyToughnessBonusDeltaToAbsorption(system, deltaTb) {
   for (const loc of HIT_LOCATIONS) {
     if (abs[loc] !== undefined && abs[loc] !== null) {
       abs[loc] = Math.max(0, (Number(abs[loc]) || 0) + deltaTb);
+    }
+    if (abs.tbByZone && typeof abs.tbByZone === "object" && abs.tbByZone[loc] !== undefined && abs.tbByZone[loc] !== null) {
+      abs.tbByZone[loc] = Math.max(0, (Number(abs.tbByZone[loc]) || 0) + deltaTb);
     }
   }
 }
@@ -560,6 +561,7 @@ function captureDerivedSnapshot(system) {
   if (hasAbsorption) {
     const abs = system.absorption;
     const armorOnly = captureLocMap(abs.armorOnly);
+    const tbByZone = captureLocMap(abs.tbByZone);
     const subMaps = {};
     for (const subKey of ABSORPTION_SUB_MAPS) {
       subMaps[subKey] = captureLocMap(abs[subKey]);
@@ -570,6 +572,8 @@ function captureDerivedSnapshot(system) {
       locs: captureLocMap(abs),
       armorOnly,
       hadArmorOnly: Boolean(armorOnly),
+      tbByZone,
+      hadTbByZone: Boolean(tbByZone),
       subMaps
     };
   }
@@ -734,6 +738,7 @@ function matchesDerivedFingerprint(system, post) {
     if (abs.toughnessBonus !== post.absorption.toughnessBonus) return false;
     if (!matchesLocMap(abs, post.absorption.locs)) return false;
     if (post.absorption.hadArmorOnly && !matchesLocMap(abs.armorOnly, post.absorption.armorOnly)) return false;
+    if (post.absorption.hadTbByZone && !matchesLocMap(abs.tbByZone, post.absorption.tbByZone)) return false;
     for (const subKey of ABSORPTION_SUB_MAPS) {
       if (post.absorption.subMaps[subKey] && !matchesLocMap(abs[subKey], post.absorption.subMaps[subKey])) {
         return false;
@@ -838,6 +843,11 @@ function restoreDerivedSnapshot(system, base) {
       restoreLocMap(abs.armorOnly, base.absorption.armorOnly);
     } else if (!base.absorption.hadArmorOnly) {
       delete abs.armorOnly;
+    }
+    if (base.absorption.hadTbByZone && abs.tbByZone) {
+      restoreLocMap(abs.tbByZone, base.absorption.tbByZone);
+    } else if (!base.absorption.hadTbByZone) {
+      delete abs.tbByZone;
     }
     for (const subKey of ABSORPTION_SUB_MAPS) {
       if (base.absorption.subMaps[subKey] && abs[subKey]) {
@@ -1013,11 +1023,13 @@ export function buildActorAbilityIndex(actor) {
     } else if (type === "ability" || type === "mutation") {
       const slugs = normalizeItemSlugs(item, TRAIT_PATTERNS);
       if (slugs.includes("regeneration")) addToIndexMap(traits, "regeneration", item);
-    } else if (type === "implant") {
+    } else if (type === "implant" || type === "cybernetic") {
       if (isImplantInstalled(item)) {
         const slugs = normalizeItemSlugs(item);
         for (const s of slugs) addToIndexMap(implants, s, item);
         if (itemMatchesDarkSight(item)) index.hasDarkSight = true;
+        const impFly = Number(item.system?.effects?.flyer) || 0;
+        if (impFly > itemFlyerMax) itemFlyerMax = impFly;
       }
     } else if (type === "armorMod") {
       if (isArmorModActive(item, equippedArmorById)) {
@@ -1372,7 +1384,10 @@ function applyActiveEffectsCore(actor, system, index = null) {
     const tb = Number(abs.toughnessBonus ?? chars?.t?.bonus ?? 0) || 0;
     if (!abs.armorOnly || typeof abs.armorOnly !== "object") {
       abs.armorOnly = Object.fromEntries(
-        HIT_LOCATIONS.map(loc => [loc, Math.max(0, (Number(abs[loc]) || 0) - tb)])
+        HIT_LOCATIONS.map(loc => {
+          const tbLoc = Number(abs.tbByZone?.[loc] ?? tb) || 0;
+          return [loc, Math.max(0, (Number(abs[loc]) || 0) - tbLoc)];
+        })
       );
     }
 

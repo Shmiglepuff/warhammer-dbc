@@ -17,7 +17,7 @@ import { esc } from "../helpers/html.mjs";
 // Скитарии и т.п. со встроенным дефлектором) — в system.shield. Возвращаем сам
 // под-объект и префикс пути для item.update().
 function _sstate(item) {
-  return item.type === "implant"
+  return (item.type === "implant" || item.type === "cybernetic")
     ? { sys: item.system.shield || {}, p: "system.shield." }
     : { sys: item.system,             p: "system." };
 }
@@ -35,6 +35,10 @@ function _deactivatePatch(p, sys, status = "inactive") {
 // ── Вкл/выкл щит ─────────────────────────────────────────────────────────────
 
 export async function _toggleShield(actor, item) {
+  if ((item.type === "implant" || item.type === "cybernetic") && !item.getFlag?.("warhammer-dbc", "installed")) {
+    ui.notifications?.warn("Имплант не установлен — сначала установите его в Хирургеоне.");
+    return;
+  }
   const { sys, p } = _sstate(item);
   const status = sys.status || "inactive";
 
@@ -130,7 +134,7 @@ async function _enforceSingleShieldPerNature(actor, newItem, newSys) {
     if (i.type === "forcefield") {
       return i.system?.status === "active" && (i.system.shieldNature || "technological") === nature;
     }
-    if (i.type === "implant" && i.getFlag?.("warhammer-dbc", "installed")) {
+    if ((i.type === "implant" || i.type === "cybernetic") && i.getFlag?.("warhammer-dbc", "installed")) {
       const sh = i.system?.shield;
       return sh?.status === "active" && (sh.shieldNature || "technological") === nature;
     }

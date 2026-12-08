@@ -762,6 +762,27 @@
 .warhammer-dbc.wh-holo .implant-mech .q-poor { color: var(--c-ff9a6a); }
 .warhammer-dbc.wh-holo .implant-mech .q-good { color: var(--c-7fe0a8); }
 .warhammer-dbc.wh-holo .implant-mech .q-best { color: var(--c-ffd24d); }
+.warhammer-dbc .implant-legacy-box {
+  border-color: var(--c-b05a3a);
+}
+.warhammer-dbc.wh-holo .implant-legacy-box {
+  border-color: var(--c-ff9a6a);
+}
+.warhammer-dbc .implant-legacy-row {
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.warhammer-dbc .implant-legacy-btn {
+  width: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  font-size: 0.8em;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+}
 
 /* ── Оружие: хваты и доп. профили (стр. 39, 207-221) ───────────────────────── */
 .weapon-profiles {

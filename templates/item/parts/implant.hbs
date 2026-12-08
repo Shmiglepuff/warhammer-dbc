@@ -1,4 +1,4 @@
-{{#if (eq item.type "implant")}}
+{{#if (or (eq item.type "implant") (eq item.type "cybernetic"))}}
 <div class="item-section">
   <div class="item-section-title">ПАРАМЕТРЫ ИМПЛАНТА</div>
   <div class="weapon-row">
@@ -51,90 +51,18 @@
   <div class="implant-mech-q"> {{#if implantMech.q.poor}}<div class="implant-mech-qrow"><b class="q-poor">Poor.Q</b> {{implantMech.q.poor}}</div>{{/if}}
     {{#if implantMech.q.good}}<div class="implant-mech-qrow"><b class="q-good">Good.Q</b> {{implantMech.q.good}}</div>{{/if}}
     {{#if implantMech.q.best}}<div class="implant-mech-qrow"><b class="q-best">Best.Q</b> {{implantMech.q.best}}</div>{{/if}}
+    {{#if implantMech.q.artisan}}<div class="implant-mech-qrow"><b class="q-best">Arts.Q</b> {{implantMech.q.artisan}}</div>{{/if}}
   </div> {{/if}}
 </div> {{/if}}
 
 <div class="item-section">
   <div class="item-section-title">АВТО-ЭФФЕКТЫ</div>
   <div class="trait-fx-hint">Заполняйте только то, что применяется автоматически к листу (как у Черт). Остальные правила — в поле «Эффект».</div>
-  <div class="drug-fx-grid">
-    <div class="drug-fx-row">
-      <span class="drug-fx-lbl">💪 Бонус к характеристике</span>
-      <select name="system.effects.charBonusStat" class="drug-fx-select">
-        <option value=""    {{#if (eq system.effects.charBonusStat "")}}selected{{/if}}>— нет —</option>
-        <option value="ws"  {{#if (eq system.effects.charBonusStat "ws")}}selected{{/if}}>WS</option>
-        <option value="bs"  {{#if (eq system.effects.charBonusStat "bs")}}selected{{/if}}>BS</option>
-        <option value="s"   {{#if (eq system.effects.charBonusStat "s")}}selected{{/if}}>S</option>
-        <option value="t"   {{#if (eq system.effects.charBonusStat "t")}}selected{{/if}}>T</option>
-        <option value="ag"  {{#if (eq system.effects.charBonusStat "ag")}}selected{{/if}}>Ag</option>
-        <option value="int" {{#if (eq system.effects.charBonusStat "int")}}selected{{/if}}>Int</option>
-        <option value="per" {{#if (eq system.effects.charBonusStat "per")}}selected{{/if}}>Per</option>
-        <option value="wp"  {{#if (eq system.effects.charBonusStat "wp")}}selected{{/if}}>WP</option>
-        <option value="fel" {{#if (eq system.effects.charBonusStat "fel")}}selected{{/if}}>Fel</option>
-      </select>
-      <span class="drug-fx-lbl">+ к бонусу</span>
-      <input type="number" name="system.effects.charBonusValue" value="{{system.effects.charBonusValue}}" class="drug-fx-num"/>
-    </div>
-    <div class="drug-fx-row">
-      <span class="drug-fx-lbl">🛡️ +AP везде</span>
-      <input type="number" name="system.effects.armourAll" value="{{system.effects.armourAll}}" min="0" class="drug-fx-num"/>
-      <span class="drug-fx-lbl" data-tooltip="Прибавка AP ко всем зонам (apAll)">🛡️ AP везде</span>
-      <input type="number" name="system.effects.apAll" value="{{system.effects.apAll}}" min="0" class="drug-fx-num"/>
-      <span class="drug-fx-lbl" data-tooltip="Естественная броня (Natural Armour)">🦴 Ест. броня</span>
-      <input type="number" name="system.effects.naturalArmour" value="{{system.effects.naturalArmour}}" min="0" class="drug-fx-num"/>
-      <span class="drug-fx-lbl">❤️ Раны (+)</span>
-      <input type="number" name="system.effects.woundsBonus" value="{{system.effects.woundsBonus}}" class="drug-fx-num"/>
-      <span class="drug-fx-lbl">📏 Размер</span>
-      <input type="number" name="system.effects.sizeMod" value="{{system.effects.sizeMod}}" class="drug-fx-num"/>
-    </div>
-    <div class="drug-fx-row" data-tooltip="Пер-локационная броня (интегрированная, как Боевые Латы Скитарии). Складывается с носимой бронёй.">
-      <span class="drug-fx-lbl">🪖 AP голова</span>
-      <input type="number" name="system.effects.apHead" value="{{system.effects.apHead}}" min="0" class="drug-fx-num"/>
-      <span class="drug-fx-lbl">🎽 AP тело</span>
-      <input type="number" name="system.effects.apBody" value="{{system.effects.apBody}}" min="0" class="drug-fx-num"/>
-      <span class="drug-fx-lbl">💪 AP руки</span>
-      <input type="number" name="system.effects.apArms" value="{{system.effects.apArms}}" min="0" class="drug-fx-num"/>
-      <span class="drug-fx-lbl">🦵 AP ноги</span>
-      <input type="number" name="system.effects.apLegs" value="{{system.effects.apLegs}}" min="0" class="drug-fx-num"/>
-    </div>
-    <div class="drug-fx-row">
-      <span class="drug-fx-lbl">😱 Рейтинг Страха</span>
-      <input type="number" name="system.effects.fearRating" value="{{system.effects.fearRating}}" min="0" class="drug-fx-num"/>
-      <span class="drug-fx-lbl">⚡ Инициатива (±)</span>
-      <input type="number" name="system.effects.initMod" value="{{system.effects.initMod}}" class="drug-fx-num"/>
-      <span class="drug-fx-lbl" data-tooltip="Прибавка к базовой скорости (SPD)">🏃 Скорость (SPD ±)</span>
-      <input type="number" name="system.effects.speedMod" value="{{system.effects.speedMod}}" class="drug-fx-num"/>
-    </div>
-  </div>
 
-  {{!-- Доп. бонусы к БОНУСУ характеристики (Unnatural) — суммируются с одиночным выше --}}
+  {{!-- 1. ОСНОВНОЕ: Бонусы к ЗНАЧЕНИЮ характеристики (+10, +20, −10) --}}
   <div class="weapon-props-section">
     <div class="weapon-props-head">
-      <label class="wr-label" data-tooltip="Прибавка к бонусу характеристики (Unnatural)">Бонусы к бонусу хар-к (Unnatural)</label>
-      <select class="cbonus-add">
-        <option value="">＋ характеристика…</option>
-        {{#each charBonusOptions as |c|}}
-        <option value="{{c.key}}">{{c.abbr}} — {{c.label}}</option>
-        {{/each}}
-      </select>
-    </div>
-    {{#if charBonusesActive.length}}
-    <div class="weapon-props-list">
-      {{#each charBonusesActive as |cb|}}
-      <div class="wprop-chip">
-        <span class="wprop-name">{{cb.abbr}}</span>
-        <input type="number" class="cbonus-value" data-stat="{{cb.stat}}" value="{{cb.value}}" data-tooltip="Прибавка к бонусу характеристики (Unnatural)"/>
-        <button type="button" class="wprop-remove cbonus-remove" data-stat="{{cb.stat}}" data-tooltip="Убрать">✕</button>
-      </div>
-      {{/each}}
-    </div>
-    {{/if}}
-  </div>
-
-  {{!-- Бонусы к ЗНАЧЕНИЮ характеристики (обычный +X, не Unnatural) --}}
-  <div class="weapon-props-section">
-    <div class="weapon-props-head">
-      <label class="wr-label" data-tooltip="Обычная прибавка к значению характеристики (как +S/+W от брони)">Бонусы к значению хар-к (+X)</label>
+      <label class="wr-label" data-tooltip="Прибавляется к самому значению характеристики (напр. +20 к Ловкости: 40 → 60)">Бонусы к значению характеристик (+10, +20, −10)</label>
       <select class="cvbonus-add">
         <option value="">＋ характеристика…</option>
         {{#each charBonusOptions as |c|}}
@@ -147,14 +75,114 @@
       {{#each charValueBonusesActive as |cb|}}
       <div class="wprop-chip">
         <span class="wprop-name">{{cb.abbr}}</span>
-        <input type="number" class="cvbonus-value" data-stat="{{cb.stat}}" value="{{cb.value}}" data-tooltip="Прибавка к значению характеристики (+X)"/>
+        <input type="number" class="cvbonus-value" data-stat="{{cb.stat}}" value="{{cb.value}}" data-tooltip="Прибавка к значению характеристики (+10, +20, −10)"/>
         <button type="button" class="wprop-remove cvbonus-remove" data-stat="{{cb.stat}}" data-tooltip="Убрать">✕</button>
       </div>
       {{/each}}
     </div>
     {{/if}}
+    <div class="trait-fx-hint">Прибавляется к самому значению характеристики (напр. +20 к Ловкости: 40 → 60).</div>
   </div>
-  <div class="trait-fx-hint">«К бонусу (Unnatural)» прибавляется к бонусу характеристики; «к значению (+X)» — к самому значению (и автоматически меняет бонус). Одиночный «Бонус к характеристике» выше — это бонус (Unnatural).</div>
+
+  {{!-- 2. ВТОРОЕ: Сверхъестественные характеристики / Unnatural (+ к первой цифре / бонусу) --}}
+  <div class="weapon-props-section">
+    <div class="weapon-props-head">
+      <label class="wr-label" data-tooltip="Прибавка к бонусу характеристики (первой цифре), как Трейт Unnatural">Сверхъестественные характеристики / Unnatural (+ к первой цифре / бонусу)</label>
+      <select class="cbonus-add">
+        <option value="">＋ характеристика…</option>
+        {{#each charBonusOptions as |c|}}
+        <option value="{{c.key}}">{{c.abbr}} — {{c.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{#if charBonusesActive.length}}
+    <div class="weapon-props-list">
+      {{#each charBonusesActive as |cb|}}
+      <div class="wprop-chip">
+        <span class="wprop-name">{{cb.abbr}}</span>
+        <input type="number" class="cbonus-value" data-stat="{{cb.stat}}" value="{{cb.value}}" data-tooltip="Прибавка к бонусу характеристики (Unnatural, обычно +2 или +4)"/>
+        <button type="button" class="wprop-remove cbonus-remove" data-stat="{{cb.stat}}" data-tooltip="Убрать">✕</button>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+    <div class="trait-fx-hint">Прибавляется к бонусу характеристики (первой цифре), как Трейт Unnatural (обычно +2 или +4). НЕ вводите сюда +10/+20!</div>
+  </div>
+
+  {{!-- 3. Устаревшее одиночное поле charBonusStat/charBonusValue — только если заполнено, с миграцией в 1 клик --}}
+  {{#if hasLegacyCharBonus}}
+  <div class="weapon-props-section implant-legacy-box">
+    <div class="drug-fx-row implant-legacy-row">
+      <span class="drug-fx-lbl" data-tooltip="Устаревшее поле Unnatural (+ к первой цифре). Рекомендуется перенести в список выше.">⚠️ Устаревшее поле Unnatural (+ к первой цифре)</span>
+      <select name="system.effects.charBonusStat" class="drug-fx-select">
+        <option value=""    {{#if (eq system.effects.charBonusStat "")}}selected{{/if}}>— нет —</option>
+        <option value="ws"  {{#if (eq system.effects.charBonusStat "ws")}}selected{{/if}}>WS</option>
+        <option value="bs"  {{#if (eq system.effects.charBonusStat "bs")}}selected{{/if}}>BS</option>
+        <option value="s"   {{#if (eq system.effects.charBonusStat "s")}}selected{{/if}}>S</option>
+        <option value="t"   {{#if (eq system.effects.charBonusStat "t")}}selected{{/if}}>T</option>
+        <option value="ag"  {{#if (eq system.effects.charBonusStat "ag")}}selected{{/if}}>Ag</option>
+        <option value="int" {{#if (eq system.effects.charBonusStat "int")}}selected{{/if}}>Int</option>
+        <option value="per" {{#if (eq system.effects.charBonusStat "per")}}selected{{/if}}>Per</option>
+        <option value="wp"  {{#if (eq system.effects.charBonusStat "wp")}}selected{{/if}}>WP</option>
+        <option value="fel" {{#if (eq system.effects.charBonusStat "fel")}}selected{{/if}}>Fel</option>
+      </select>
+      <input type="number" name="system.effects.charBonusValue" value="{{system.effects.charBonusValue}}" class="drug-fx-num"/>
+      <button type="button" class="implant-legacy-to-val implant-legacy-btn" data-tooltip="Перенести значение в «Бонусы к значению характеристик» и очистить устаревшее поле">→ В значение ({{signedNum system.effects.charBonusValue}})</button>
+      <button type="button" class="implant-legacy-to-un implant-legacy-btn" data-tooltip="Перенести значение в «Сверхъестественные характеристики / Unnatural» и очистить устаревшее поле">→ В Unnatural</button>
+    </div>
+  </div>
+  {{/if}}
+
+  <div class="drug-fx-grid">
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl" data-tooltip="Прибавка AP ко всем зонам (apAll)">🛡️ +AP везде</span>
+      <input type="number" name="system.effects.apAll" value="{{system.effects.apAll}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl" data-tooltip="Естественная броня (Natural Armour)">🦴 Natural Armour</span>
+      <input type="number" name="system.effects.naturalArmour" value="{{system.effects.naturalArmour}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl" data-tooltip="Рейтинг Machine AP (складывается / максимальный по правилам Machine)">⚙️ Machine AP</span>
+      <input type="number" name="system.effects.machine" value="{{system.effects.machine}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">❤️ Раны (±)</span>
+      <input type="number" name="system.effects.woundsBonus" value="{{system.effects.woundsBonus}}" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">📏 Размер (±)</span>
+      <input type="number" name="system.effects.sizeMod" value="{{system.effects.sizeMod}}" class="drug-fx-num"/>
+      <span class="drug-fx-lbl" data-tooltip="Минимальный размер персонажа (если ниже — поднимает до этого значения)">📏 Мин. размер</span>
+      <input type="number" name="system.effects.sizeMin" value="{{system.effects.sizeMin}}" min="0" class="drug-fx-num"/>
+    </div>
+    <div class="drug-fx-row" data-tooltip="Пер-локационная броня (интегрированная, как Боевые Латы Скитарии). Складывается с носимой бронёй.">
+      <span class="drug-fx-lbl">🪖 AP голова</span>
+      <input type="number" name="system.effects.apHead" value="{{system.effects.apHead}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">🎽 AP тело</span>
+      <input type="number" name="system.effects.apBody" value="{{system.effects.apBody}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">💪 AP руки</span>
+      <input type="number" name="system.effects.apArms" value="{{system.effects.apArms}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">🦵 AP ноги</span>
+      <input type="number" name="system.effects.apLegs" value="{{system.effects.apLegs}}" min="0" class="drug-fx-num"/>
+    </div>
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl" data-tooltip="Только к поглощению урона (не меняет характеристику T.b и Усталость)">🛡️ +T.b поглощ. (везде)</span>
+      <input type="number" name="system.effects.tbAbsorption" value="{{system.effects.tbAbsorption}}" class="drug-fx-num"/>
+      <span class="drug-fx-lbl" data-tooltip="Только к поглощению урона (не меняет характеристику T.b и Усталость)">🛡️ +T.b поглощ. (торс)</span>
+      <input type="number" name="system.effects.tbAbsorptionBody" value="{{system.effects.tbAbsorptionBody}}" class="drug-fx-num"/>
+    </div>
+    <div class="drug-fx-row">
+      <span class="drug-fx-lbl">😱 Страх</span>
+      <input type="number" name="system.effects.fearRating" value="{{system.effects.fearRating}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl">⚡ Инициатива (±)</span>
+      <input type="number" name="system.effects.initMod" value="{{system.effects.initMod}}" class="drug-fx-num"/>
+      <span class="drug-fx-lbl" data-tooltip="Прибавка к базовой скорости (SPD)">🏃 Скорость (SPD ±)</span>
+      <input type="number" name="system.effects.speedMod" value="{{system.effects.speedMod}}" class="drug-fx-num"/>
+      <span class="drug-fx-lbl" data-tooltip="Рейтинг полёта (Flyer)">🪽 Полёт (Flyer)</span>
+      <input type="number" name="system.effects.flyer" value="{{system.effects.flyer}}" min="0" class="drug-fx-num"/>
+      <span class="drug-fx-lbl" data-tooltip="Бонус или штраф к числу Реакций за раунд">⚔️ Реакции (±)</span>
+      <input type="number" name="system.effects.reactionsMod" value="{{system.effects.reactionsMod}}" class="drug-fx-num"/>
+    </div>
+    {{#if hasLegacyArmourAll}}
+    <div class="drug-fx-row implant-legacy-row">
+      <span class="drug-fx-lbl" data-tooltip="Устаревшее поле armourAll (рекомендуется перенести в «+AP везде» и обнулить)">⚠️ Устаревшее +AP везде (armourAll)</span>
+      <input type="number" name="system.effects.armourAll" value="{{system.effects.armourAll}}" min="0" class="drug-fx-num"/>
+    </div>
+    {{/if}}
+  </div>
 </div>
 
 <div class="item-section">

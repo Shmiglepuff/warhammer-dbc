@@ -22,7 +22,17 @@ export function openZoneDamageDialog(actor, zoneKey) {
   const tb = Number(abs.toughnessBonus ?? 0);
   const soak = Number(abs[zoneKey] ?? (ap + tb));
   const ablative = totalAblativeWounds(actor);
-  const activeShield = actor.items?.find?.(i => i.type === "forcefield" && i.system?.equipped && i.system?.status === "active");
+  const activeShield = actor.items?.find?.(i =>
+    (i.type === "forcefield" && i.system?.equipped && i.system?.status === "active")
+    || ((i.type === "implant" || i.type === "cybernetic")
+        && Boolean(typeof i.getFlag === "function" ? i.getFlag("warhammer-dbc", "installed") : i.flags?.["warhammer-dbc"]?.installed)
+        && i.system?.shield?.status === "active")
+  );
+  const activeShieldRating = activeShield
+    ? ((activeShield.type === "implant" || activeShield.type === "cybernetic")
+        ? (activeShield.system?.shield?.currentRating ?? 0)
+        : (activeShield.system?.currentRating ?? 0))
+    : 0;
 
   const content = `
     <div class="wh-zone-dmg-dlg">
@@ -34,7 +44,7 @@ export function openZoneDamageDialog(actor, zoneKey) {
       </div>
       ${(ablative > 0 || activeShield) ? `<div class="whz-extra">
         ${ablative > 0 ? `<span><i class="fa-solid fa-shield-heart"></i> Аблативные раны: <b>${ablative}</b></span>` : ""}
-        ${activeShield ? `<span><i class="fa-solid fa-bolt"></i> Щит: <b>${esc(activeShield.name)} (${activeShield.system.currentRating ?? 0})</b></span>` : ""}
+        ${activeShield ? `<span><i class="fa-solid fa-bolt"></i> Щит: <b>${esc(activeShield.name)} (${activeShieldRating})</b></span>` : ""}
       </div>` : ""}
       <div class="whz-grid">
         <label><span>Урон (всего)</span><input type="number" name="rawDamage" value="10" min="0" autofocus/></label>

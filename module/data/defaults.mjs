@@ -2485,6 +2485,10 @@ export const SYSTEM_DEFAULTS = {
       "worn": ""
     },
     "cybernetic": {
+      "book": "",
+      "source": "",
+      "slug": "",
+      "category": "cybernetic",
       "description": "",
       "notes": "",
       "installed": "",
@@ -2507,7 +2511,47 @@ export const SYSTEM_DEFAULTS = {
         "comfort": ""
       },
       "toolCategory": "",
-      "worn": ""
+      "worn": "",
+      "bonuses": [],
+      "effects": {
+        "charBonusStat": "",
+        "charBonusValue": 0,
+        "charBonuses": [],
+        "charValueBonuses": [],
+        "armourAll": 0,
+        "naturalArmour": 0,
+        "machine": 0,
+        "naturalArmourBody": 0,
+        "naturalArmourArms": 0,
+        "apAll": 0,
+        "apHead": 0,
+        "apBody": 0,
+        "apArms": 0,
+        "apLegs": 0,
+        "tbAbsorption": 0,
+        "tbAbsorptionBody": 0,
+        "fearRating": 0,
+        "sizeMod": 0,
+        "sizeMin": 0,
+        "initMod": 0,
+        "speedMod": 0,
+        "woundsBonus": 0,
+        "flyer": 0,
+        "reactionsMod": 0
+      },
+      "shield": {
+        "enabled": false,
+        "shieldNature": "technological",
+        "shieldType": "deflector",
+        "ratingMin": 1,
+        "ratingMax": 10,
+        "overloadThreshold": 0,
+        "isSpecialRating": false,
+        "currentRating": 0,
+        "equipped": false,
+        "status": "inactive"
+      },
+      "weaponProps": []
     },
     "talent": {
       "book": "",
@@ -2675,6 +2719,7 @@ export const SYSTEM_DEFAULTS = {
       "effect": "",
       "installed": "",
       "linkedWeapon": "",
+      "bonuses": [],
       "effects": {
         "charBonusStat": "",
         "charBonusValue": 0,
@@ -2682,16 +2727,24 @@ export const SYSTEM_DEFAULTS = {
         "charValueBonuses": [],
         "armourAll": 0,
         "naturalArmour": 0,
+        "machine": 0,
+        "naturalArmourBody": 0,
+        "naturalArmourArms": 0,
         "apAll": 0,
         "apHead": 0,
         "apBody": 0,
         "apArms": 0,
         "apLegs": 0,
+        "tbAbsorption": 0,
+        "tbAbsorptionBody": 0,
         "fearRating": 0,
         "sizeMod": 0,
+        "sizeMin": 0,
         "initMod": 0,
         "speedMod": 0,
-        "woundsBonus": 0
+        "woundsBonus": 0,
+        "flyer": 0,
+        "reactionsMod": 0
       },
       "shield": {
         "enabled": false,

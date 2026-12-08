@@ -6,6 +6,7 @@
 
 import { NS, esc, isActiveGM, postChatCard, toSlug } from "../core/utils.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
+import { classifyImplant } from "../../constants/body-map.mjs";
 
 const IMG_TRAIT = "systems/warhammer-dbc/assets/elite-icons/elite-houndmaster.webp";
 const IMG_TALENT = "systems/warhammer-dbc/assets/elite-icons/elite-houndmaster.webp";
@@ -872,6 +873,15 @@ export async function grantResolvedEliteGear(actor, gearString, {
 
   const { matched, unmatched } = resolveGearFromPacks(gearString, packsMap || {});
   const toCreate = [];
+  const PAIRED_IMPLANT_KINDS = new Set(["eye", "arm", "leg"]);
+  const existingItems = Array.isArray(actor.items) ? actor.items
+    : (actor.items?.contents ? actor.items.contents : (actor.items ? [...actor.items] : []));
+  const implantCounts = new Map();
+  for (const it of existingItems) {
+    if (it?.type !== "implant" && it?.type !== "cybernetic") continue;
+    const k = normalizeGearName(it.name);
+    if (k) implantCounts.set(k, (implantCounts.get(k) || 0) + 1);
+  }
 
   for (const m of matched) {
     const base = typeof m.doc.toObject === "function" ? m.doc.toObject() : { ...m.doc };
@@ -881,14 +891,29 @@ export async function grantResolvedEliteGear(actor, gearString, {
     if (quality) {
       base.system.quality = quality;
     }
-    if (grantFlag) {
+    const isImplant = base.type === "implant" || base.type === "cybernetic";
+    if (grantFlag || isImplant) {
       base.flags = {
         ...(base.flags || {}),
         [NS]: {
           ...(base.flags?.[NS] || {}),
-          eliteGrant: grantFlag
+          ...(grantFlag ? { eliteGrant: grantFlag } : {}),
+          ...(isImplant ? { installed: true } : {})
         }
       };
+    }
+    if (isImplant) {
+      const k = normalizeGearName(base.name);
+      const kind = classifyImplant(base.name, base.system?.installed)?.kind || null;
+      const limit = PAIRED_IMPLANT_KINDS.has(kind) ? 2 : 1;
+      const have = implantCounts.get(k) || 0;
+      const wantQty = Math.max(1, Number(m.qty) || 1);
+      const addCount = Math.max(0, Math.min(wantQty, limit - have));
+      for (let i = 0; i < addCount; i++) {
+        toCreate.push(i === 0 ? base : structuredClone(base));
+      }
+      if (addCount > 0 && k) implantCounts.set(k, have + addCount);
+      continue;
     }
     if (m.qty > 1) {
       if ("quantity" in base.system || base.type === "gear" || base.type === "ammo") {

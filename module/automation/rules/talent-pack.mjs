@@ -450,12 +450,12 @@ function isDarkSightGearActive(item, equippedArmorById) {
     if (isHelmetOffEffective(item)) return false;
     return sys.equipped === true || sys.worn === true;
   }
-  if (item.type === "implant") {
+  if (item.type === "implant" || item.type === "cybernetic") {
     const flag = typeof item.getFlag === "function"
       ? item.getFlag(NS, "installed")
       : (item.flags?.[NS]?.installed !== undefined ? item.flags[NS].installed : getFlag(item, "installed"));
     if (flag !== undefined) return Boolean(flag);
-    return sys.installed === true || sys.equipped === true || sys.active === true;
+    return typeof sys.installed === "boolean" && sys.installed === true;
   }
   if (item.type === "armorMod") {
     const installedOn = String(sys.installedOn || "").trim();
@@ -504,7 +504,7 @@ export function hasDarkSightUniversal(actor) {
   }
 
   for (const item of items) {
-    if (!item || !["gear", "implant", "armorMod", "armor"].includes(item.type)) continue;
+    if (!item || !["gear", "implant", "cybernetic", "armorMod", "armor"].includes(item.type)) continue;
     if (!isDarkSightItemMatch(item)) continue;
     if (isDarkSightGearActive(item, equippedArmorById)) return true;
   }

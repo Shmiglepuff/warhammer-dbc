@@ -524,6 +524,15 @@ function pickBestCandidate(item, candidates, { actorType = "" } = {}) {
     if (vehMatch.length) pool = vehMatch;
     if (pool.length === 1) return pool[0];
   }
+  // 1б. Для имплантов и кибернетики разводим одноимённые записи по категории (напр. cybernetic vs bioimplant).
+  if (item.type === "implant" || item.type === "cybernetic") {
+    const itemCat = String(sys.category || "").trim().toLowerCase();
+    if (itemCat) {
+      const byCat = pool.filter(c => String(c.system?.category || "").trim().toLowerCase() === itemCat);
+      if (byCat.length === 1) return byCat[0];
+      if (byCat.length) pool = byCat;
+    }
+  }
 
   // 2. Совпадение по eliteGrant / specialization «Элитный архетип: …» / source.
   const eliteGrant = String(getFlagSafe(item, "eliteGrant") || "").trim();
@@ -586,6 +595,19 @@ export function resolveCanonicalItem(item, catalog, { actorType = "" } = {}) {
   if (!bucket) return null;
 
   const nk = normSyncName(item.name);
+  // Защита старой корбучной кибернетики «Voidskin / Пустотная Кожа» от перезаписи друкхарским биоимплантом.
+  if (
+    rawType === "implant"
+    && nk === normSyncName("Voidskin / Пустотная Кожа")
+    && String(item.system?.category || "").trim().toLowerCase() === "cybernetic"
+  ) {
+    const cyb = pickBestCandidate(item, bucket.exact.get(normSyncName("Voidskin / Пустотная Кожа (Кибернетика)")), { actorType });
+    if (cyb) return { canonical: cyb, renamed: true };
+    const sameCat = (bucket.exact.get(nk) || []).filter(c => String(c.system?.category || "").trim().toLowerCase() === "cybernetic");
+    const fallback = pickBestCandidate(item, sameCat, { actorType });
+    return fallback ? { canonical: fallback, renamed: false } : null;
+  }
+
   const renameTarget = ITEM_RENAMES[rawType]?.[nk];
   if (renameTarget) {
     const hit = pickBestCandidate(item, bucket.exact.get(normSyncName(renameTarget)), { actorType });

@@ -29,7 +29,7 @@ export const ITEM_TYPES = {
 // только их — без талантов/черт/психосил/расстройств и прочих способностей.
 export const GEAR_ITEM_TYPES = [
   "weapon", "weaponMod", "ammo", "armor", "armorMod",
-  "forcefield", "gear", "drug", "tool"
+  "forcefield", "gear", "drug", "tool", "implant"
 ];
 
 export const WEAPON_CLASSES = {

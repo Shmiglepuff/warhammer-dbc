@@ -3,6 +3,7 @@
 
 import { Dialog, ruGearString } from "../shared.mjs";
 import { GEAR_NAME_ALIASES, gearNameRu } from "../../../constants/gear-localization.mjs";
+import { classifyImplant } from "../../../constants/body-map.mjs";
 import { packDocs, packIndex } from "../../../helpers/pack-cache.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import {
@@ -32,6 +33,9 @@ const EXTRA_GEAR_ALIASES = {
 
 const normGear = s => String(s || "").toLowerCase().replace(/[‑–—]/g, "-")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+const PAIRED_IMPLANT_KINDS = new Set(["eye", "arm", "leg"]);
+const isPairedImplant = doc => PAIRED_IMPLANT_KINDS.has(classifyImplant(doc?.name, doc?.system?.installed)?.kind);
 
 const cleanGearName = txt => String(txt).replace(/\*\*/g, "").replace(/^\s*\d+\s*(?:×|x)?\s*/i, "")
   .replace(/^[^:]{2,}:\s*/, "").replace(/^l\.\s*/i, "").replace(/^\+/, "").replace(/\([^)]*\)/g, "")
@@ -267,16 +271,21 @@ export class GearGrantCreationMixin {
       for (const { ri, r, qty, refKey } of fixedPending) {
         const doc = fixedDocMap.get(refKey);
         if (!doc) continue;
-        const have = existing.get(normGear(doc.name)) || 0;
+        const key = normGear(doc.name);
+        const have = existing.get(key) || 0;
         const quality = /best\.?q/i.test(r) ? "best" : /good\.?q/i.test(r) ? "good" : /poor\.?q/i.test(r) ? "poor" : "common";
+        const isImplant = doc.type === "implant" || doc.type === "cybernetic";
         for (let n = have; n < qty; n++) {
           const data = doc.toObject();
           delete data._id;
           data.system = { ...(data.system || {}), quality,
             ...(doc.type === "armor" ? { equipped: !archHasArmor || archGear.includes(r) } : {}) };
-          data.flags = { ...(data.flags || {}), "warhammer-dbc": { ...((data.flags || {})["warhammer-dbc"] || {}), creationGear: true } };
+          data.flags = { ...(data.flags || {}), "warhammer-dbc": {
+            ...((data.flags || {})["warhammer-dbc"] || {}), creationGear: true,
+            ...(isImplant ? { installed: true } : {}) } };
           toCreate.push(data);
         }
+        existing.set(key, Math.max(have, qty));
         // Встроенный Болт-Каст Кустодиев выдаётся отдельным боевым профилем.
         const linkedName = LINKED_CUSTODES_WEAPONS[doc.name];
         if (linkedName && !(existing.get(normGear(linkedName)) > 0)) {
@@ -357,15 +366,31 @@ export class GearGrantCreationMixin {
   async _grantGearPoints(picks) {
     const uniquePacks = [...new Set(picks.map(p => String(p.ref).split("|")[0]).filter(Boolean))];
     const packMap = new Map(await Promise.all(uniquePacks.map(async pid => [pid, await packDocs(`warhammer-dbc.${pid}`)])));
+    const implantCounts = new Map();
+    for (const item of this.actor.items) {
+      if (item.type !== "implant" && item.type !== "cybernetic") continue;
+      const k = normGear(item.name);
+      if (k) implantCounts.set(k, (implantCounts.get(k) || 0) + 1);
+    }
     const data = [], names = [];
     for (const { ref, quality } of picks) {
       const [packId, id] = String(ref).split("|");
       const docs = packMap.get(packId) || [];
       const doc = docs.find(d => d.id === id);
       if (!doc) continue;
+      const isImplant = doc.type === "implant" || doc.type === "cybernetic";
+      if (isImplant) {
+        const k = normGear(doc.name);
+        const limit = isPairedImplant(doc) ? 2 : 1;
+        const have = implantCounts.get(k) || 0;
+        if (have >= limit) continue;
+        implantCounts.set(k, have + 1);
+      }
       const d = doc.toObject(); delete d._id;
       d.system = { ...(d.system || {}), quality: quality || "common" };
-      d.flags = { ...(d.flags || {}), "warhammer-dbc": { ...((d.flags || {})["warhammer-dbc"] || {}), creationGear: true, gearPoints: true } };
+      d.flags = { ...(d.flags || {}), "warhammer-dbc": {
+        ...((d.flags || {})["warhammer-dbc"] || {}), creationGear: true, gearPoints: true,
+        ...(isImplant ? { installed: true } : {}) } };
       data.push(d); names.push(`${gearNameRu(doc.name)}${quality && quality !== "common" ? ` (${quality === "best" ? "Best" : "Good"}.Q)` : ""}`);
     }
     if (!data.length) return 0;

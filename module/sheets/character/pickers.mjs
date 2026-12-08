@@ -2,6 +2,7 @@
 import { ALIGN_LABEL, CHAR_APTITUDES, aptitudeCat, charAptitudeSet, dynamicAptKind, resolveTalentAptitudes, specialTalentCostXP, talentApts, talentCostXP, virtueCatForItem } from "../../constants/advancement.mjs";
 import { APTITUDES, CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
+import { IMPL_CAT } from "../helpers/combat-gear.mjs";
 import { cultureCat } from "../../constants/legions.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../constants/skills.mjs";
 import { actorEliteList } from "../../helpers/elites.mjs";
@@ -12,6 +13,28 @@ import { talentReqRows } from "./elite-become.mjs";
 import { Dialog, TALENT_ALIAS, TALENT_CHOICE_SEP, ruSpec, ruTalentEntry, describeTalentEntry, cultFxOf, centerPicker, pickerPos } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { cleanNorm } from "../../helpers/utils.mjs";
+
+const IMPL_QUAL_LABEL = { poor: "Poor.Q", common: "Comm.Q", good: "Good.Q", best: "Best.Q", artisan: "Arts.Q" };
+
+function normImplantName(s) {
+  return String(s || "")
+    .replace(/[’‘`]/g, "'")
+    .replace(/[–—−]/g, "-")
+    .replace(/ё/gi, "е")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function sameBilingualImplant(a, b) {
+  const na = normImplantName(a);
+  const nb = normImplantName(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  const halves = (raw) => String(raw || "").split("/").map(normImplantName).filter(Boolean);
+  const ha = halves(a), hb = halves(b);
+  return ha.some(p => hb.includes(p));
+}
 
 function pickerAffilFriendly(actor, name) {
   const raw = String(actor?.system?.loyalAffil || "");
@@ -543,7 +566,8 @@ export class PickerMixin {
       { id: "warhammer-dbc.shields",   label: "Силовые щиты" },
       { id: "warhammer-dbc.ammunition",label: "Боеприпасы" },
       { id: "warhammer-dbc.gear",      label: "Снаряжение" },
-      { id: "warhammer-dbc.tools",     label: "Инструменты" }
+      { id: "warhammer-dbc.tools",     label: "Инструменты" },
+      { id: "warhammer-dbc.implants",  label: "Импланты" }
     ];
 
     // Загружаем только существующие паки параллельно (важно для холодного кэша по Radmin VPN).
@@ -586,6 +610,11 @@ export class PickerMixin {
         if (g.strengthBonus) bits.push(`S +${g.strengthBonus}`);
       } else if (d.type === "forcefield") {
         bits.push(`Щит ${g.ratingMin || 1}-${g.ratingMax || 0}`);
+      } else if (d.type === "implant" || d.type === "cybernetic") {
+        const catLbl = IMPL_CAT[g.category] ?? g.category;
+        if (catLbl) bits.push(catLbl);
+        const qLbl = IMPL_QUAL_LABEL[g.quality];
+        if (qLbl) bits.push(qLbl);
       }
       if (g.weight) bits.push(`${g.weight}кг`);
       if (g.availability != null) bits.push(`R ${g.availability}`);
@@ -600,7 +629,7 @@ export class PickerMixin {
           <span class="pick-req">${esc(statLine(d))}</span>
           <button type="button" class="pick-add" data-uuid="${d.uuid}" data-tooltip="Добавить на лист">＋</button>
         </div>
-        <div class="pick-desc" style="display:none;">${esc(d.system?.special || d.system?.description || "—")}</div>
+        <div class="pick-desc" style="display:none;">${esc(d.system?.special || d.system?.effect || d.system?.description || "—")}</div>
       </div>`;
 
     const tabs = groups.map((g, i) =>
@@ -698,11 +727,11 @@ export class PickerMixin {
 
   /** Выдаёт и сразу устанавливает базовые импланты Механикум. */
   async _grantMechanicusImplants() {
-    const existing = this.actor.items.filter(i => i.type === "implant");
+    const existing = this.actor.items.filter(i => i.type === "implant" || i.type === "cybernetic");
     const { MECHANICUS_IMPLANTS } = await import("../../constants/implants.mjs");
     const toAdd = [], toInstall = [];
     for (const data of MECHANICUS_IMPLANTS) {
-      const found = existing.find(i => i.name === data.name);
+      const found = existing.find(i => sameBilingualImplant(i.name, data.name));
       if (!found) {
         const d = foundry.utils.deepClone(data);
         d.flags = { ...(d.flags || {}), "warhammer-dbc": { ...(d.flags?.["warhammer-dbc"] || {}), installed: true } };
@@ -719,7 +748,7 @@ export class PickerMixin {
   /** Выдаёт Скитарию установленные Боевые Латы (броня + дефлектор). */
   async _grantSkitariiWarPlate() {
     const { SKITARII_WAR_PLATE } = await import("../../constants/implants.mjs");
-    const found = this.actor.items.find(i => i.type === "implant" && i.name === SKITARII_WAR_PLATE.name);
+    const found = this.actor.items.find(i => (i.type === "implant" || i.type === "cybernetic") && sameBilingualImplant(i.name, SKITARII_WAR_PLATE.name));
     if (found) {
       if (!found.getFlag("warhammer-dbc", "installed")) {
         await found.update({ "flags.warhammer-dbc.installed": true });

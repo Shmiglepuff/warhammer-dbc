@@ -297,6 +297,50 @@
 .warhammer-dbc .gear-cat.collapsed .gear-cat-chevron { transform: rotate(-90deg); }
 
 .warhammer-dbc .gear-cat-title { flex: 1; }
+.warhammer-dbc .gear-cat-action {
+  width: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 1px 8px;
+  border: 1px solid var(--wh-border-light);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--wh-text-light);
+  font-size: 0.82em;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.warhammer-dbc .gear-cat-action:hover { background: rgba(255, 255, 255, 0.12); }
+.warhammer-dbc .implant-status-cell { white-space: nowrap; text-align: center; }
+.warhammer-dbc .implant-toggle-install-btn {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 1px 7px;
+  border-radius: 3px;
+  border: 1px solid var(--wh-border-light);
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.warhammer-dbc .implant-toggle-install-btn.is-installed {
+  border-color: var(--c-4a9a4a);
+  color: var(--c-4a9a4a);
+  background: rgba(74, 154, 74, 0.14);
+}
+.warhammer-dbc .implant-toggle-install-btn.is-stowed {
+  opacity: 0.72;
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--wh-text-mid, var(--c-6a5a48));
+}
 .warhammer-dbc .gear-cat-body { overflow-x: auto; }
 
 .warhammer-dbc .gear-cat-count {

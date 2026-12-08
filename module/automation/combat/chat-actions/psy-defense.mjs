@@ -47,7 +47,9 @@ function isPsychicHoodItemActive(actor, item) {
   const sys = item.system || {};
   if (sys.equipped === false || sys.worn === false) return false;
   if (sys.activatable && !sys.active) return false;
-  if ((item.type === "implant" || item.type === "cybernetic") && sys.installed === false) return false;
+  if (item.type === "implant" || item.type === "cybernetic") {
+    return Boolean(getFlag(item, NS, "installed"));
+  }
   if (item.type === "armorMod" && sys.installedOn) {
     const items = actor?.items;
     const host = typeof items?.get === "function"

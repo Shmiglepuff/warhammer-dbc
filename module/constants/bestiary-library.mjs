@@ -177,7 +177,7 @@ const IMP = {
   servoArm:  ["Servo-Arm", "Серво-Рука"],
   servoTalon:["Servo-Talon", "Серво-Коготь"],
   miu:       ["Mind Impulse", "МИУ", "MIU"],
-  respirator:["Respirator", "Респиратор"],
+  respirator:["Respirator Unit / Респиратор", "Respirator Unit"],
   potentia:  ["Potentia", "Потенциа", "Потенц"],
   servoShunt:["Servo-Shunt", "Серво-Шунт"],
   mechad:    ["Mechadendrite", "Мехадендрит"]

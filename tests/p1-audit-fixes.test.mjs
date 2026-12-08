@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { compilePsychicPowerMechanics } from "../module/constants/psy-effects-compiler.mjs";
 import { psyExpr, parsePsyProps } from "../module/combat/psy-formula.mjs";
-import { implantMech } from "../module/constants/implant-mechanics.mjs";
+import { implantMech, resolveImplantEffects } from "../module/constants/implant-mechanics.mjs";
 import { prepareVehicleData } from "../module/data/derived/vehicle.mjs";
 import { reverseRoll, CHASSIS_TYPES } from "../module/constants/vehicle.mjs";
 import { normalizeEnv } from "../module/constants/environment.mjs";
@@ -52,10 +52,12 @@ test("P1-1: psy-formula корректно разбирает ½(PR+2), 2*35d5, 
 });
 
 test("P1-1: implant-mechanics, vehicle.mjs, environment.mjs и skills.mjs", () => {
-  // Кортикальный имплант: un.int (не un.i) + кириллическое имя без английской половины
+  // Кортикальный имплант: кириллическое имя находится через implantMech, а Unnatural Int (+2) даётся с Good.Q (не un.i!)
   const res = implantMech("Кортикальный имплант");
   assert.ok(res, "Кириллическое имя «Кортикальный имплант» должно находиться через implantMech");
-  assert.equal(res.un?.int, 2, "Кортикальный имплант обязан давать Неестественный Интеллект (+2), а не un.i");
+  const corticalGood = resolveImplantEffects({ name: "Кортикальный имплант", type: "implant", system: { category: "bionic", quality: "good", effects: {} } });
+  assert.equal(corticalGood.charBonuses.int, 2, "Кортикальный имплант (Good.Q) обязан давать Неестественный Интеллект (+2), а не un.i");
+  assert.equal(corticalGood.charBonuses.i, undefined, "Ключ должен быть int, а не i");
 
   // vehicle.mjs: reverseRoll(100) === 100, immobile шасси, кириллический «Пожар»
   assert.equal(reverseRoll(100), 100);

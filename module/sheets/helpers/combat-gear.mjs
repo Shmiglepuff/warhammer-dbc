@@ -39,8 +39,13 @@ export function buildShieldData(actor) {
   const sources = [];
   for (const i of actor.items.contents) {
     if (i.type === "forcefield") sources.push({ item: i, s: i.system });
-    else if (i.type === "implant" && i.system.shield?.enabled)
+    else if (
+      (i.type === "implant" || i.type === "cybernetic")
+      && Boolean(typeof i.getFlag === "function" ? i.getFlag("warhammer-dbc", "installed") : i.flags?.["warhammer-dbc"]?.installed)
+      && i.system.shield?.enabled
+    ) {
       sources.push({ item: i, s: i.system.shield });
+    }
   }
   const allShields = sources.map(({ item: i, s }) => {
     const status = SHIELD_STATUS[s.status] || SHIELD_STATUS.inactive;
@@ -308,13 +313,24 @@ export function applyGearContext(context, allItems) {
   }));
 
   // ── Импланты (Механикус/Бионика/Кибернетика) ────────────────────────────────
-  context.gearImplants = allItems.filter(i => i.type === "implant").map(i => ({
-    id: i.id, name: gearNameRu(i.name), img: i.img,
-    category:  IMPL_CAT[i.system.category] ?? i.system.category ?? "",
-    quality:   IMPL_QUAL[i.system.quality] ?? i.system.quality ?? "",
-    installed: i.system.installed || "",
-    effect:    i.system.effect || ""
-  }));
+  context.gearImplants = allItems.filter(i => i.type === "implant" || i.type === "cybernetic").map(i => {
+    const isInstalled = Boolean(typeof i.getFlag === "function"
+      ? i.getFlag("warhammer-dbc", "installed")
+      : i.flags?.["warhammer-dbc"]?.installed);
+    const bodySide = (typeof i.getFlag === "function"
+      ? i.getFlag("warhammer-dbc", "bodySide")
+      : i.flags?.["warhammer-dbc"]?.bodySide) || "";
+    return {
+      id: i.id, name: gearNameRu(i.name), img: i.img,
+      category:       IMPL_CAT[i.system.category] ?? i.system.category ?? "",
+      quality:        IMPL_QUAL[i.system.quality] ?? i.system.quality ?? "",
+      installed:      i.system.installed || "",
+      isInstalled,
+      bodySide,
+      installedLabel: isInstalled ? "Установлен" : "На складе",
+      effect:         i.system.effect || ""
+    };
+  });
 }
 
 /** Заполнить контекст силовых полей (используется во вкладках Снаряжение и Бой). */

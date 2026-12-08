@@ -13,9 +13,12 @@ import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 const IMG = "icons/svg/item-bag.svg";
 const FX0 = {
   charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [],
-  armourAll: 0, naturalArmour: 0,
+  armourAll: 0, naturalArmour: 0, machine: 0,
+  naturalArmourBody: 0, naturalArmourArms: 0,
   apAll: 0, apHead: 0, apBody: 0, apArms: 0, apLegs: 0,
-  fearRating: 0, sizeMod: 0, initMod: 0, speedMod: 0, woundsBonus: 0
+  tbAbsorption: 0, tbAbsorptionBody: 0,
+  fearRating: 0, sizeMod: 0, sizeMin: 0, initMod: 0, speedMod: 0, woundsBonus: 0,
+  flyer: 0, reactionsMod: 0
 };
 const fx = (effects = {}) => ({ ...FX0, charBonuses: [], charValueBonuses: [], ...effects });
 // Имплант -> его боевой профиль в компендиуме оружия.
@@ -108,7 +111,7 @@ export const BIONICS = [
     "R:1. Вариант руки."),
   I("Bionic Arm (Legion) / Бионическая Рука (Легион)", "bionic",
     "Рука десантника: Unnatural S (4) для этой руки; крупная и тяжёлая, не для людей.",
-    "R:2. Вариант руки.", { charBonusStat: "s", charBonusValue: 4 }),
+    "R:2. Вариант руки.", {}),
   I("Bionic Leg (Standard) / Бионическая Нога (Стандарт)", "bionic",
     "Дублирует функции ноги.",
     "R:0. Вариант ноги."),
@@ -129,7 +132,7 @@ export const BIONICS = [
     "R:1. Бионический протез органов слуха."),
   I("Bionic Heart / Бионическое Сердце", "bionic",
     "Протез сердца. Good.Q работает. Best.Q +10 на тесты T против Усталости от Бега, +1×T.b в расчёте; Талант Sprint (но 1d5+3 Раунда — не ломается).",
-    "R:1. Бионический протез сердца.", { charBonusStat: "t", charBonusValue: 1 }),
+    "R:1. Бионический протез сердца.", {}),
   I("Bionic Lungs / Бионические Лёгкие", "bionic",
     "Протез лёгких. Poor.Q со звуком (−10 Stealth) и штраф −10 на длительную тяжёлую работу; Good.Q как Best.Q респиратор; Best.Q как Best.Q респиратор.",
     "R:1. Бионический протез лёгких."),
@@ -144,14 +147,14 @@ export const BIONICS = [
     "R:1. Бионический протез ЖКТ."),
   I("Cortical Implant / Кортикальный Имплант", "bionic",
     "Восстанавливает мозг после вегетативного состояния (Haywire отключает). Poor.Q подчинён программе; Good.Q Unnatural Int (+2) и +20 Знания; Best.Q + 1 эффект (доп. глаза/визор, доп. ментальные полудействия, защита от контроля разума, экранирован от ЭМИ, ретинальный дисплей).",
-    "R:2. Кибернетический мозговой имплант.", { charBonusStat: "int", charBonusValue: 2 })
+    "R:2. Кибернетический мозговой имплант.", {})
 ];
 
 // ─────────────────────────── ПСИБЕРНЕТИКА ───────────────────────────────────
 export const PSYBERNETICS = [
   I("Mindwitch Harness / Обвязка Мыслеведьмы", "psybernetic",
     "Связывает голову псайкера и тело-хоста в один организм: дальность психосил «Сам» действует и как «тело-хост». Тело-хост −10 A и −штраф Захвата (баланс). При смерти хоста псайкер беспомощен; держится живым до его PR дней.",
-    "R:0. Тёмные Механикус.", { charValueBonuses: [{ stat: "ag", value: -10 }] }),
+    "R:0. Тёмные Механикус.", {}),
   I("Sanction Circuits / Санкционные Цепи", "psybernetic",
     "Имперский кибер-имплант: контроль психосил. Полудействие — манифест со штрафом −30; при провале манифестации — 1 Усталость и Ступор до начала следующего Хода.",
     "R:0."),
@@ -241,8 +244,8 @@ export const CYBERNETICS = [
     "Кости адамантиевым сплавом: Таланты Bulging Biceps/Iron Jaw/Stonewall, −50% критэффекты, +2 Dmg естественному оружию (Deadly Natural Weapons).",
     "R:1."),
   I("Synthmuscle / Синтемускул", "cybernetic",
-    "Электрофибры в мышцы: Trait Unnatural S (4). Poor.Q боль, нельзя выбрать мышцу; Good.Q −1 Ag; Best.Q без штрафа Ag.",
-    "R:1.", { charBonusStat: "s", charBonusValue: 4 }),
+    "Электрофибры в мышцы: Unnatural S (2) (если уже не выше); Good.Q Unnatural S (4), −10 A; Best.Q Unnatural S (4) без штрафа A. Poor.Q: 1 Усталость за каждый час использования.",
+    "R:1.", {}),
 
   // ── Доп. кибернетика ──
   I("Autosanguine / Автосангвина", "cybernetic",
@@ -253,7 +256,7 @@ export const CYBERNETICS = [
     "R:2."),
   I("Joint Reconfiguration / Реконфигурация Суставов", "cybernetic",
     "Бионические суставы: +10 A (макс. 1 Раунд перебросов выбраться из Захвата); двигается через узкие проходы. Poor.Q −15 vs −10; Good.Q −5 vs −10; Best.Q без штрафов.",
-    "R:2.", { charValueBonuses: [{ stat: "ag", value: 10 }] }),
+    "R:2.", { charValueBonuses: [{ stat: "ag", value: 10 }, { stat: "s", value: -10 }, { stat: "t", value: -5 }] }),
   I("Pheromone Generator / Генератор Феромонов", "cybernetic",
     "Выпускает феромоны: +20 на встречные тесты социальных взаимодействий (вентиляция вдвое, обычно −20). Poor.Q −5; Good.Q −15; Best.Q −20.",
     "R:2."),
@@ -314,7 +317,7 @@ export const SKITARII_CYBER = [
     "R:2.", { woundsBonus: 10 }),
   I("Scapuli Superior / Скапули Супериор", "skitarii",
     "Прыжковый ранец + крылья: Трейт Flyer (10), +20 Operate (Aeronautica) для полёта, без штрафов за погоду/ветер/плотность атмосферы. Взамен −30 социальные и авто-провал Scrutiny. Poor.Q: −10 P/F; Good.Q: соц. штраф −15, Scrutiny со штрафом −30; Best.Q: + переброс Operate (Aeronautica) раз/Ход.",
-    "R:2."),
+    "R:2.", { flyer: 10 }),
   I("Secutarii Synchronizer / Синхронизатор Секутарии", "skitarii",
     "Союзные Рыцари/Титаны ходят сквозь пространство персонажа. При Натиске на союзного Рыцаря/Титана персонаж за Реакцию может подвигаться до SPD и принять Натиск на себя, если движение пересекает путь (враг может Напролом против него).",
     "R:2."),
@@ -326,7 +329,7 @@ export const SKITARII_CYBER = [
     "R:3."),
   I("Crux Mechanicus / Крукс Механикус", "skitarii",
     "Органы и часть мозга заменены машиной: Трейты Unnatural S (+2), Unnatural T (+2) и Machine (+2). Символ статуса: +10 на социальные/Командование другими Скитариями.",
-    "R:3.", { charBonuses: [{ stat: "s", value: 2 }, { stat: "t", value: 2 }], armourAll: 2 }),
+    "R:3.", { charBonuses: [{ stat: "s", value: 2 }, { stat: "t", value: 2 }], machine: 2 }),
   I("Marshal Crown / Корона Маршала", "skitarii",
     "Талант Binary Dominion (как с Имплантами Механикум). +1 бонусное полудействие/Ход только на Командование Скитариями/сервиторами/роботами, но тогда −20 на все атаки до начала следующего Хода.",
     "R:3."),

@@ -87,3 +87,23 @@
   display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
   font-family: var(--cog-font-label); font-size: calc(11px + var(--wfz, 0px)); font-weight: 600;
 }
+.wh-cog.wh-cog.wh-holo .gear-cog .gear-cat-action {
+  height: 20px; min-height: 0; padding: 0 8px;
+  border-color: rgba(var(--cr-b8924a), 0.45);
+  color: var(--cog-brass-3);
+  font-family: var(--cog-font-label); font-size: calc(10px + var(--wfz, 0px));
+}
+.wh-cog.wh-cog.wh-holo .gear-cog .implant-toggle-install-btn {
+  height: 20px; min-height: 0; padding: 0 7px;
+  font-family: var(--cog-font-label); font-size: calc(10px + var(--wfz, 0px));
+}
+.wh-cog.wh-cog.wh-holo .gear-cog .implant-toggle-install-btn.is-installed {
+  border-color: var(--cog-phos);
+  color: var(--cog-phos);
+  background: rgba(var(--cr-4dffa6), 0.14);
+}
+.wh-cog.wh-cog.wh-holo .gear-cog .implant-toggle-install-btn.is-stowed {
+  border-color: var(--rt-line, rgba(182, 144, 73, 0.34));
+  color: var(--rt-muted, var(--cog-phos-dim));
+  background: rgba(0, 0, 0, 0.32);
+}

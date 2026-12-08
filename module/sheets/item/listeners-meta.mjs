@@ -242,6 +242,43 @@ export function bindMetaListeners(sheet, html) {
     });
   }
 
+  // ── Имплант / Кибернетика: одно-кликовая миграция устаревшего charBonusStat/Value ──
+  if (item.type === "implant" || item.type === "cybernetic") {
+    const root = html?.[0] ?? html;
+    const migrateLegacyCharBonus = async (targetField, targetLabel) => {
+      const stat = String(item.system.effects?.charBonusStat || "").trim();
+      const val  = parseInt(item.system.effects?.charBonusValue) || 0;
+      if (!stat) {
+        ui.notifications?.warn("Сначала выберите характеристику в устаревшем поле.");
+        return;
+      }
+      const arr = foundry.utils.deepClone(item.system.effects?.[targetField] || []);
+      const hit = arr.find(c => c.stat === stat);
+      if (hit) hit.value = (parseInt(hit.value) || 0) + val;
+      else arr.push({ stat, value: val });
+      await item.update({
+        [`system.effects.${targetField}`]: arr,
+        "system.effects.charBonusStat":    "",
+        "system.effects.charBonusValue":   0
+      });
+      ui.notifications?.info(`Перенесено (${stat.toUpperCase()} ${val >= 0 ? "+" : ""}${val}) → ${targetLabel}.`);
+    };
+    root?.querySelectorAll(".implant-legacy-to-val").forEach(el => {
+      el.addEventListener("click", async ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        await migrateLegacyCharBonus("charValueBonuses", "бонус к значению");
+      });
+    });
+    root?.querySelectorAll(".implant-legacy-to-un").forEach(el => {
+      el.addEventListener("click", async ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        await migrateLegacyCharBonus("charBonuses", "Unnatural (к бонусу)");
+      });
+    });
+  }
+
   // ── Зависимость: показать/скрыть блок ──────────────────────────────────────
   html.find(".drug-addiction-toggle").on("change", ev => {
     ev.stopPropagation();

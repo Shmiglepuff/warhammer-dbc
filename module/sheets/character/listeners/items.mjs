@@ -89,6 +89,17 @@ export function bindItems(html) {
       if (raw.system) {
         if ("equipped" in raw.system) raw.system.equipped = false;
         if ("installedOn" in raw.system) raw.system.installedOn = "";
+        if (raw.system.shield && typeof raw.system.shield === "object") {
+          raw.system.shield.equipped = false;
+          raw.system.shield.status = "inactive";
+          if (!raw.system.shield.isSpecialRating) raw.system.shield.currentRating = 0;
+        }
+      }
+      if (raw.flags?.["warhammer-dbc"]) {
+        delete raw.flags["warhammer-dbc"].installed;
+        delete raw.flags["warhammer-dbc"].bodySide;
+        delete raw.flags["warhammer-dbc"].twinId;
+        delete raw.flags["warhammer-dbc"].twinOf;
       }
       await this.actor.createEmbeddedDocuments("Item", [raw]);
       ui.notifications.info(`Создана копия: ${raw.name}`);

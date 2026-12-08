@@ -4,7 +4,7 @@
 import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS,
          GEAR_CATEGORIES, TOOL_CATEGORIES,
          RIG_COMFORT, RIG_SLOT_SIZES }           from "../../constants/items.mjs";
-import { implantMech }                           from "../../constants/implant-mechanics.mjs";
+import { implantMech, formatImplantAutoChips }     from "../../constants/implant-mechanics.mjs";
 import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/diseases.mjs";
 import { TECH_MIRACLE_TYPES }                    from "../../constants/tech.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF }          from "../../constants/skills.mjs";
@@ -13,8 +13,6 @@ import { PSY_DISCIPLINES, TECH_DISCIPLINES,
          buildDisciplineContext }                from "../../constants/disciplines.mjs";
 import { typeLabel }                             from "./header-chrome.mjs";
 import { preparePsyConstructorContext }          from "./psy-constructor.mjs";
-
-const IMPLANT_LOC = { head: "голова", body: "торс", arms: "руки", legs: "ноги", all: "всё тело" };
 
 /** Заполнить контекст персонажных предметов (болезни, импланты, черты, таланты, силы, химия, снаряжение). */
 export function applyCharacterContext(item, context) {
@@ -30,23 +28,25 @@ export function applyCharacterContext(item, context) {
     context.selectedBloomStrain = BLOOM_STRAINS.find(s => s.key === sys.strain) || null;
   }
 
-  // ── Имплант: роспись механик (авто-числовое + Качество + памятка) ──────────
-  if (item.type === "implant") {
-    const mech = implantMech(item.name);
-    if (mech) {
-      const auto = [];
-      if (mech.un)  for (const [k, v] of Object.entries(mech.un))  auto.push(`Unnatural ${k.toUpperCase()} (${v > 0 ? "+" : ""}${v})`);
-      if (mech.val) for (const [k, v] of Object.entries(mech.val)) auto.push(`${v > 0 ? "+" : ""}${v} к ${k.toUpperCase()}`);
-      if (mech.ap)  for (const [k, v] of Object.entries(mech.ap))  auto.push(`+${v} AP ${IMPLANT_LOC[k] || k}`);
-      context.implantMech = {
-        auto,
-        traits: mech.traits || [],
-        skills: mech.skills || [],
-        q:      (mech.q && Object.keys(mech.q).length) ? mech.q : null,
-        note:   mech.note || "",
-        any:    auto.length || (mech.traits || []).length || (mech.skills || []).length || mech.note || (mech.q && Object.keys(mech.q).length)
-      };
+  // ── Имплант / Кибернетика: роспись механик (активные авто-эффекты + Качество + памятка) ──
+  const isImplantType = item.type === "implant" || item.type === "cybernetic";
+  if (isImplantType) {
+    if (!sys.effects || typeof sys.effects !== "object") sys.effects = {};
+    if (!sys.shield || typeof sys.shield !== "object") {
+      sys.shield = { enabled: false, status: "inactive", currentRating: 0 };
     }
+    const mech   = implantMech(item.name, item.system?.category);
+    const auto   = typeof formatImplantAutoChips === "function" ? (formatImplantAutoChips(item) || []) : [];
+    const traits = mech?.traits || [];
+    const skills = mech?.skills || [];
+    const q      = (mech?.q && Object.keys(mech.q).length) ? mech.q : null;
+    const note   = mech?.note || "";
+    const any    = Boolean(auto.length || traits.length || skills.length || note || q);
+    if (any) {
+      context.implantMech = { auto, traits, skills, q, note, any };
+    }
+    context.hasLegacyCharBonus = Boolean(sys.effects.charBonusStat || Number(sys.effects.charBonusValue));
+    context.hasLegacyArmourAll = Boolean(Number(sys.effects.armourAll));
   }
 
   // ── Талант: склонности ─────────────────────────────────────────────────────
@@ -102,7 +102,7 @@ export function applyCharacterContext(item, context) {
   }
 
   // ── Импланты / Черты: множественные бонусы характеристик (как у психосил) ──
-  if (item.type === "implant" || item.type === "trait") {
+  if (isImplantType || item.type === "trait") {
     if (!sys.effects) sys.effects = {};
     if (!Array.isArray(sys.effects.charBonuses))      sys.effects.charBonuses = [];
     if (!Array.isArray(sys.effects.charValueBonuses)) sys.effects.charValueBonuses = [];

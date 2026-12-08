@@ -335,12 +335,20 @@ function _entryMatchesTarget(entry, targetSkill, targetSpec, targetChar) {
 /**
  * Собрать активные бонусы к проверке навыка или характеристики из:
  *  • установленных на надетую броню и активных `armorMod` (`effects.skillBonuses`);
- *  • активных `gear` и `tool` (`system.bonuses`).
+ *  • активных `gear` и `tool`, а также установленных `implant` / `cybernetic` (`system.bonuses`).
  *
  * Возвращает `{ flatBonus, flatNotes, flatMods, condMods }`:
  *  • записи с пустым `cond` применяются автоматически (`flatBonus`, `flatNotes`, `flatMods`);
  *  • записи с непустым `cond` попадают в `condMods` (ситуативные чекбоксы в окне теста).
  */
+function _isInstalledImplant(it) {
+  if (!it || (it.type !== "implant" && it.type !== "cybernetic")) return false;
+  const flag = typeof it.getFlag === "function"
+    ? it.getFlag("warhammer-dbc", "installed")
+    : it.flags?.["warhammer-dbc"]?.installed;
+  return Boolean(flag);
+}
+
 export function collectItemSkillBonuses(actor, { skill = "", skillKey = "", spec = "", charKey = "" } = {}) {
   const out = { flatBonus: 0, flatNotes: [], flatMods: [], condMods: [] };
   if (!actor) return out;
@@ -360,9 +368,9 @@ export function collectItemSkillBonuses(actor, { skill = "", skillKey = "", spec
     for (const sb of fx.skillBonuses) rawEntries.push(sb);
   }
 
-  // 2) Активное снаряжение и инструменты
+  // 2) Активное снаряжение, инструменты и установленные импланты
   for (const it of items) {
-    if (!isActiveGearOrTool(it)) continue;
+    if (!isActiveGearOrTool(it) && !_isInstalledImplant(it)) continue;
     const list = Array.isArray(it.system?.bonuses) ? it.system.bonuses : [];
     for (const b of list) {
       if (!b || typeof b !== "object") continue;

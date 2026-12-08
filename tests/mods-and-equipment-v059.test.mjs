@@ -266,21 +266,25 @@ test("v0.5.9 Armor Mods, Power Armour Systems & Derived Mechanics", () => {
 });
 
 test("v0.5.9 Implants (no double-count + Joint Reconfiguration), Drugs, Gear, Tools, Vehicles & Ships", () => {
-  // 1. Joint Reconfiguration fix (+10 Ag total, NOT +10 Unnatural Ag.b!)
+  // 1. Joint Reconfiguration fix (+10 Ag total, NOT +10 Unnatural Ag.b! Canon Comm.Q: +10 A, -10 S, -5 T)
   const jointRec = IMPLANT_LIBRARY.find(i => /Joint Reconfiguration|Реконфигурация Суставов/i.test(i.name));
   assert.ok(jointRec);
   assert.equal(jointRec.system.effects.charBonusValue, 0);
-  assert.deepEqual(jointRec.system.effects.charValueBonuses, [{ stat: "ag", value: 10 }]);
+  assert.deepEqual(jointRec.system.effects.charValueBonuses, [
+    { stat: "ag", value: 10 },
+    { stat: "s", value: -10 },
+    { stat: "t", value: -5 }
+  ]);
 
-  // 2. Implant double-counting regression check (Cortical Implant = +2 Unn Int, NOT +4!)
+  // 2. Implant double-counting & quality check (Cortical Implant = +2 Unn Int on Good.Q, 0 on Comm.Q; NOT +4!)
   const cortical = IMPLANT_LIBRARY.find(i => /Cortical Implant|Кортикальный Имплант/i.test(i.name));
   assert.ok(cortical);
   const impActor = makeMockActor([
-    { id: "imp1", type: "implant", name: cortical.name, system: structuredClone(cortical.system), _installed: true },
+    { id: "imp1", type: "implant", name: cortical.name, system: { ...structuredClone(cortical.system), quality: "good" }, _installed: true },
     { id: "imp2", type: "implant", name: jointRec.name, system: structuredClone(jointRec.system), _installed: true }
   ]);
   prepareCharacterData(impActor);
-  assert.equal(impActor.system.characteristics.int.bonus, 6, "Cortical Implant gives +2 Unn Int (4+2=6), not +4");
+  assert.equal(impActor.system.characteristics.int.bonus, 6, "Cortical Implant (Good.Q) gives +2 Unn Int (4+2=6), not +4");
   assert.equal(impActor.system.characteristics.ag.total, 50, "Joint Reconfiguration gives +10 Ag total (40+10=50)");
   assert.equal(impActor.system.characteristics.ag.bonus, 5, "Joint Reconfiguration does NOT give +10 Unnatural Ag.b");
 
@@ -361,5 +365,9 @@ test("v0.5.9 Implants (no double-count + Joint Reconfiguration), Drugs, Gear, To
   assert.ok(plan.itemUpdates.length >= 1, "world-sync detects stale Joint Reconfiguration effects");
   const patchedFx = plan.itemUpdates[0]["system.effects"];
   assert.equal(patchedFx.charBonusValue, 0);
-  assert.deepEqual(patchedFx.charValueBonuses, [{ stat: "ag", value: 10 }]);
+  assert.deepEqual(patchedFx.charValueBonuses, [
+    { stat: "ag", value: 10 },
+    { stat: "s", value: -10 },
+    { stat: "t", value: -5 }
+  ]);
 });
