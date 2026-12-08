@@ -4,6 +4,133 @@
 import { RACES, SUBRACE_DATA, AELDARI_RACES } from "../../constants/races.mjs";
 import { ARCHETYPES } from "../../constants/archetypes.mjs";
 import { AZURIANE_PATHS } from "../../constants/aeldari-paths.mjs";
+import { startingPathStepsForXp } from "../../constants/aeldari-path-engine.mjs";
+import { TALENT_LIBRARY } from "../../constants/talents-library.mjs";
+
+export { startingPathStepsForXp };
+
+export const TRUEBORN_UPGRADE_GP = 6;
+/** Истиннорождённый Друкхари получает +6 ОП на улучшения стартового снаряжения до R2 (br[95]). */
+export function truebornBonusGp(subKey) {
+  return (subKey === "truebornDrukhari" || subKey === "trueborn") ? TRUEBORN_UPGRADE_GP : 0;
+}
+
+export const POINT_BUY_MIN = 2;
+export const POINT_BUY_MAX = 20;
+
+/**
+ * Стоимость прибавки delta (2..20) к одной характеристике в режиме «Сборка» (DoomBC_Core.pdf, стр. 4):
+ *   2..18: 1 очко за +1 (т.е. delta)
+ *   18→19: +2 очка (итого 20)
+ *   19→20: +3 очка (итого 23).
+ */
+export function pointBuyCost(delta) {
+  const d = Math.max(0, Math.floor(Number(delta) || 0));
+  if (d <= 18) return d;
+  if (d === 19) return 20;
+  return 23 + (d - 20) * 3;
+}
+
+/** Стоимость следующего шага +1 от текущей прибавки delta в режиме «Сборка». */
+export function pointBuyStepCost(currentDelta) {
+  const d = Math.max(0, Math.floor(Number(currentDelta) || 0));
+  if (d < 18) return 1;
+  if (d === 18) return 2;
+  return 3;
+}
+
+/** Суммарная потраченная стоимость карты прибавок { ws, bs, ... } по 9 основным характеристикам. */
+export function pointBuyTotalCost(deltas = {}) {
+  let sum = 0;
+  for (const k of CH) sum += pointBuyCost(deltas?.[k] ?? POINT_BUY_MIN);
+  return sum;
+}
+
+/**
+ * Стартовый бюджет очков «Сборки» (100 + bonusPoints):
+ *   107 — Азуриане / Друкхари / Экзодит / Серый Человек / Астартес / Кустодий
+ *   110 — Арлекин / Сслит
+ *   111 — Человек / Полуэльдар / Истиннорождённый Друкхари.
+ */
+export function pointBuyBudget(race, sub = null, past = null) {
+  const baseBp = race?.bonusPoints ?? past?.bonusPoints ?? 11;
+  let bp;
+  if (sub?.bonusPoints != null) bp = Number(sub.bonusPoints);
+  else if (sub?.bonusRollsAdd) bp = Number(baseBp) + Number(sub.bonusRollsAdd) * 2;
+  else bp = Number(baseBp);
+  return 100 + (Number.isFinite(bp) ? bp : 11);
+}
+
+/** Бюджет «Смещений Характеристик» (−5 / +5, никогда не Inf/Cor): 1 для Аэльдари/Сслита/Серого Человека, 2 для Человека/Полуэльдара, 0 для Астартес/Кустодия. */
+export function charShiftBudget(race, sub = null, past = null) {
+  if (sub?.charShift != null) return Math.max(0, Number(sub.charShift) || 0);
+  if (race?.charShift != null) return Math.max(0, Number(race.charShift) || 0);
+  if (past?.charShift != null) return Math.max(0, Number(past.charShift) || 0);
+  return 1;
+}
+
+/** Вычисляет суммарные сдвиги ±5 по 9 основным характеристикам из списка [{ from, to }]. */
+export function applyCharShifts(shifts = [], maxShifts = 2) {
+  const out = {};
+  const limit = Math.max(0, Number(maxShifts) || 0);
+  if (!Array.isArray(shifts) || !limit) return out;
+  let used = 0;
+  for (const s of shifts) {
+    if (used >= limit) break;
+    const from = String(s?.from || "");
+    const to = String(s?.to || "");
+    if (!CH.includes(from) || !CH.includes(to) || from === to) continue;
+    out[from] = (out[from] || 0) - 5;
+    out[to] = (out[to] || 0) + 5;
+    if (!out[from]) delete out[from];
+    if (!out[to]) delete out[to];
+    used++;
+  }
+  return out;
+}
+
+/** Разбор формулы стартовой Судьбы вида "1d10: 1-5 → 1, 6-10 → 2". */
+export function parseFateRollTable(spec) {
+  const str = String(spec || "").trim();
+  if (!str) return null;
+  const colonIdx = str.indexOf(":");
+  const formula = (colonIdx > 0 ? str.slice(0, colonIdx) : "1d10").trim() || "1d10";
+  const body = colonIdx > 0 ? str.slice(colonIdx + 1) : str;
+  const entries = [];
+  for (const m of body.matchAll(/(\d+)(?:\s*[-–—]\s*(\d+))?\s*(?:→|->)\s*(\d+)/g)) {
+    const min = Number(m[1]);
+    const max = m[2] != null ? Number(m[2]) : min;
+    const value = Number(m[3]);
+    if (Number.isFinite(min) && Number.isFinite(max) && Number.isFinite(value)) {
+      entries.push({ min, max, value });
+    }
+  }
+  if (!entries.length) return null;
+  const values = [...new Set(entries.map(e => e.value))].sort((a, b) => a - b);
+  return { formula, entries, values };
+}
+
+/** Вычисляет стартовые Очки Судьбы по таблице race.fateRoll и результату броска. */
+export function evaluateFateRoll(spec, rollTotal) {
+  const table = parseFateRollTable(spec);
+  if (!table) return null;
+  const n = Number(rollTotal);
+  const hit = table.entries.find(e => n >= e.min && n <= e.max);
+  if (hit) return hit.value;
+  return n < table.entries[0].min ? table.entries[0].value : table.entries.at(-1).value;
+}
+
+export const HALF_ELDAR_UNNATURAL_META = {
+  ws:  { en: "Unnatural WS",           ru: "Сверхъест. WS" },
+  bs:  { en: "Unnatural BS",           ru: "Сверхъест. BS" },
+  s:   { en: "Unnatural Strength",     ru: "Сверхъест. Сила" },
+  t:   { en: "Unnatural Toughness",    ru: "Сверхъест. Стойкость" },
+  ag:  { en: "Unnatural Agility",      ru: "Сверхъест. Ловкость" },
+  int: { en: "Unnatural Intelligence", ru: "Сверхъест. Интеллект" },
+  per: { en: "Unnatural Perception",   ru: "Сверхъест. Восприятие" },
+  wp:  { en: "Unnatural Willpower",    ru: "Сверхъест. Сила Воли" },
+  fel: { en: "Unnatural Fellowship",   ru: "Сверхъест. Общительность" }
+};
 
 // ── Очки Снаряжения (корбук, стр. 23): бюджет = Inf.b, цены по Редкости ──
 export const GP_KINDS = [
@@ -149,6 +276,8 @@ export const GEAR_QUALITY_LABEL = {
 };
 
 export const isAeldari = rk => AELDARI_RACES.includes(rk);
+/** Расы вне тройки Лоялист/Ренегат/Хаосит (Аэльдари кроме Полуэльдаров + Сслиты). */
+export const isNoAlignRace = rk => (isAeldari(rk) && rk !== "halfEldar") || rk === "sslyth";
 
 const ELDAR_ARCH_RACES = ["azuriane", "drukhari", "harlequin", "exodite"];
 const OWN_ARCH_RACES = ["astartes", "custodes", ...ELDAR_ARCH_RACES];
@@ -225,16 +354,22 @@ export const PATH_START_STEPS = 4; // Стартовый бюджет: 4 Шаг�
 export const PATH_STEP_COST = { novice: 1, next: 2, master: 3, lost: 4 };
 export const pathStepsUsed = (paths = []) => (Array.isArray(paths) ? paths : []).reduce((sum, p) => sum + (PATH_STEP_COST[p?.grade] || 1), 0);
 
-/** Пути, названные в requiredPath архетипа («Путь Изгоя или Путь Мореплавателя»). */
+/** Пути, названные в requiredPath архетипа («Путь Изгоя или Путь Мореплавателя», «Путь Воина» → все 16 Аспектов). */
 export const requiredPathKeys = arch => {
   const txt = String(arch?.requiredPath || "").toLowerCase().replace(/ё/g, "е");
   if (!txt || /любой/.test(txt)) return [];
   // Сравнение по основам слов: «Путь Жалящего Скорпиона» ~ «Меантокатх (Жалящие Скорпионы)»,
-  // «Путь Изгоя» ~ «Путь Изгоя (Отступника)»; «Путь Воина» — вся группа Путей Воина.
+  // «Путь Изгоя» ~ «Путь Изгоя (Отступника)»; «Путь Воина» — все 10 Больших и 6 Малых Аспектов.
   const stems = str => String(str).toLowerCase().replace(/ё/g, "е").split(/[^а-яa-z]+/)
     .filter(w => w.length > 3 && w !== "путь" && w !== "пути").map(w => w.slice(0, 5));
   const out = new Set();
   for (const alt of txt.split(/\s+или\s+/)) {
+    if (/путь\s+воин/i.test(alt)) {
+      for (const [k, p] of Object.entries(AZURIANE_PATHS)) {
+        if (p.group === "Путь Воина" || p.group === "Малые Аспекты") out.add(k);
+      }
+      continue;
+    }
     const need = stems(alt);
     if (!need.length) continue;
     for (const [k, p] of Object.entries(AZURIANE_PATHS)) {
@@ -244,6 +379,78 @@ export const requiredPathKeys = arch => {
   }
   return [...out];
 };
+
+const ELITE_ONLY_PARENTS = new Set(["Элитные архетипы Аэльдари", "Техника", "Таланты Астартес"]);
+const ELITE_ONLY_FOLDERS = new Set([
+  "Геносемя", "Чудеса Веры", "Ген навигатора", "Вмешательство",
+  "Иннари — Авангард Связанных Душами"
+]);
+const BRANCH_RESTRICTED_FOLDERS = {
+  "Скитарии": () => false,
+  "Механикум": () => false,
+  "Техномистик": () => false,
+  "Друкхари": rk => rk === "drukhari" || rk === "ynnari" || rk === "sslyth",
+  "Таланты Боли": rk => rk === "drukhari",
+  "Азуриани": rk => rk === "azuriane" || rk === "exodite" || rk === "ynnari",
+  "Певцы Кости": rk => rk === "azuriane" || rk === "ynnari",
+  "Иннари": rk => rk === "ynnari",
+  "Арлекины": rk => rk === "harlequin" || rk === "ynnari"
+};
+
+/** Проверка принадлежности таланта к ветке «Смелость» (Bold). */
+export function isBoldBranchTalent(talent) {
+  const folder = String(talent?.folder || "");
+  return /^смелость$/i.test(folder) || /\bbold\b/i.test(folder);
+}
+
+/** Исключаемые элитные / системные таланты для свободного пула архетипа. */
+export function isEliteOnlyTalent(talent) {
+  const folder = String(talent?.folder || "");
+  const parent = String(talent?.folderParent || "");
+  const spec = String(talent?.system?.specialization || "");
+  if (ELITE_ONLY_PARENTS.has(parent) || ELITE_ONLY_FOLDERS.has(folder)) return true;
+  if (/^(?:Арлекины|Экзодиты|Иннари)\s*[—–-]/i.test(folder)) return true;
+  if (/^Элитный\s+архетип\s*:/i.test(spec)) return true;
+  if (spec === "Чудо Веры" || spec === "Молитва Воодушевления") return true;
+  return false;
+}
+
+/**
+ * Список доступных талантов из TALENT_LIBRARY для свободного пула архетипа (`freeTalentPool`) заданного уровня (1/2/3).
+ * Исключает элитные таланты и соблюдает `noBoldUntilXp` (напр. 2500 XP для Аэльдарии).
+ */
+export function freeTalentPoolOptions(tier, { arch = null, startingXp = 0, raceKey = "" } = {}) {
+  const wantTier = Number(tier) || 1;
+  const noBoldMin = Number(arch?.freeTalentPool?.noBoldUntilXp) || 0;
+  const blockBold = noBoldMin > 0 && (Number(startingXp) || 0) < noBoldMin;
+  const seen = new Set();
+  const out = [];
+  for (const t of TALENT_LIBRARY) {
+    if (!t || Number(t.system?.tier) !== wantTier) continue;
+    if (isEliteOnlyTalent(t)) continue;
+    if (blockBold && isBoldBranchTalent(t)) continue;
+    const folder = String(t.folder || "Общие");
+    const branchCheck = BRANCH_RESTRICTED_FOLDERS[folder];
+    if (branchCheck && !branchCheck(raceKey)) continue;
+    const parts = String(t.name || "").split("/").map(s => s.trim());
+    const enName = parts[0] || String(t.name || "").trim();
+    const ruName = parts.length > 1 ? parts.slice(1).join(" / ") : enName;
+    const normKey = enName.toLowerCase();
+    if (!enName || seen.has(normKey)) continue;
+    seen.add(normKey);
+    out.push({
+      enName,
+      ruName,
+      name: String(t.name || enName),
+      folder,
+      tier: wantTier,
+      requirement: String(t.system?.requirement || ""),
+      benefit: String(t.system?.benefit || ""),
+      search: `${t.name || ""} ${folder} ${t.system?.requirement || ""}`.toLocaleLowerCase("ru")
+    });
+  }
+  return out.sort((a, b) => a.folder.localeCompare(b.folder, "ru") || a.ruName.localeCompare(b.ruName, "ru"));
+}
 
 export const RACE_FACTS = r => [
   r?.size ? ["Размер", `${r.size > 0 ? "+" : ""}${r.size}`] : null,

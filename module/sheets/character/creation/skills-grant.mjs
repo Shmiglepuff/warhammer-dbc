@@ -28,9 +28,26 @@ const GRP = {
 };
 
 const STEP = { untrained: 0, knows: 1, trained: 2, veteran: 3, expert: 4 };
+const RANK_ORDER = ["untrained", "knows", "trained", "veteran", "expert"];
 const rankOf = n => (n >= 30 ? "expert" : n >= 20 ? "veteran" : n >= 10 ? "trained" : "knows");
+const promoteRank = r => RANK_ORDER[Math.min(RANK_ORDER.length - 1, Math.max(1, (STEP[r] || 0) + 1))];
 const clean = s => String(s || "").replace(/[.;]+$/g, "").trim();
 const norm = s => clean(s).toLowerCase().replace(/\s+/g, " ");
+
+function splitTopComma(str) {
+  const out = [];
+  let d = 0, cur = "";
+  for (const ch of String(str || "")) {
+    if (ch === "(") d++;
+    else if (ch === ")") d = Math.max(0, d - 1);
+    if (ch === "," && d === 0) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = "";
+    } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
 
 function splitSkillChoice(str) {
   const out = [];
@@ -61,57 +78,116 @@ export class SkillsGrantCreationMixin {
 
   _buildCreationSkillPlan({ race, past, sub, arch, extraSkills = [] }) {
     const raw = [race?.skills, past?.skills, sub?.skills, arch?.skills, ...(extraSkills || [])].filter(Boolean).join(", ");
-    const fixed = [], choices = [];
-    for (const e of this._splitTopLevel(raw).map(clean)) {
-      const parts = splitSkillChoice(e);
-      if (parts.length > 1) {
-        choices.push({ type: "or", raw: e, options: parts.map(value => ({ value, label: this._ruSkills(value) })) });
-        continue;
+    const fixed = [], choices = [], fixedMeta = [];
+    const split = s => typeof this._splitTopLevel === "function" ? this._splitTopLevel(s) : splitTopComma(s);
+    const sources = [
+      { src: "race",  obj: race, raw: race?.skills },
+      { src: "past",  obj: past, raw: past?.skills },
+      { src: "sub",   obj: sub,  raw: sub?.skills },
+      { src: "arch",  obj: arch, raw: arch?.skills },
+      { src: "extra", obj: null, raw: (extraSkills || []).filter(Boolean).join(", ") }
+    ];
+    for (const { src, obj, raw: srcRaw } of sources) {
+      if (!srcRaw) continue;
+      const isRacialSrc = src === "race" || src === "past";
+      const isAzurianeSrc = isRacialSrc && (obj?.label === "Азуриане" || /LamEldannar/i.test(String(obj?.skillsNote || "")));
+      const isExoditeSrc = isRacialSrc && (obj?.label === "Экзодит" || /Trade\s*\(любые\s*4\).*\+10/i.test(String(obj?.skillsNote || "")));
+      for (const e of split(srcRaw).map(clean).filter(Boolean)) {
+        // Азуриане (b1[46-48]): Linguistics (LamEldannar (Aeldari)+10) ИЛИ (Aeldari+0, Corsair+0).
+        if (isAzurianeSrc && /^Linguistics\s*\(\s*LamEldannar\s*\)\s*\+10$/i.test(e)) {
+          choices.push({
+            type: "or",
+            source: src,
+            raw: "Linguistics (LamEldannar (Aeldari)+10 или Aeldari+0, Corsair+0)",
+            options: [
+              { value: "Linguistics (LamEldannar Aeldari)+10", label: "Лингвистика (ЛамЭлданнар (Аэльдари))+10" },
+              { value: "Linguistics (LamEldannar Aeldari), Linguistics (LamEldannar Corsair)", label: "Лингвистика (ЛамЭлданнар (Аэльдари))+0 и (Корсары)+0" }
+            ]
+          });
+          continue;
+        }
+        const parts = splitSkillChoice(e);
+        if (parts.length > 1) {
+          choices.push({ type: "or", source: src, raw: e, options: parts.map(value => ({ value, label: this._ruSkills(value) })) });
+          continue;
+        }
+        const freeGroup = e.match(/^(\d+)\s+(.+?)\s+на выбор$/i);
+        if (freeGroup && GRP[norm(freeGroup[2])]) {
+          const count = Number(freeGroup[1]) || 1, base = freeGroup[2];
+          choices.push({ type: "wild", source: src, groupKey: GRP[norm(base)], raw: `${base} (любой ${count})`, base, count, suffix: "" });
+          continue;
+        }
+        const im = e.match(/^(.*?)\s*\((.*)\)\s*(\+\d+)?\s*$/);
+        if (im && GRP[norm(im[1])] && /\s+или\s+|\//.test(im[2]) && !/люб/i.test(im[2])) {
+          const head = im[1].trim(), suffix = im[3] || "";
+          const options = im[2].split(/\s+или\s+|\s*\/\s*/).map(s => s.trim()).filter(Boolean)
+            .map(spec => { const value = `${head} (${spec})${suffix}`; return { value, label: this._ruSkills(value) }; });
+          if (options.length > 1) { choices.push({ type: "or", source: src, raw: e, options }); continue; }
+        }
+        if (im && GRP[norm(im[1])] && /люб/i.test(im[2])) {
+          const base = im[1].trim(), suffix = im[3] || "", gkey = GRP[norm(base)];
+          const partsIn = splitTopComma(im[2]);
+          const named = partsIn.filter(p => !/люб/i.test(p)), wild = partsIn.filter(p => /люб/i.test(p));
+          if (named.length) {
+            const fixedStr = `${base} (${named.join(", ")})${suffix}`;
+            fixed.push(fixedStr);
+            fixedMeta.push({ value: fixedStr, source: src });
+          }
+          const count = wild.reduce((sum, p) => sum + (Number(p.match(/\d+/)?.[0]) || 1), 0);
+          let upgradeSlots = 0;
+          if (isAzurianeSrc && !suffix && count >= 2 && (gkey === "forbiddenLore" || gkey === "scholasticLore")) {
+            upgradeSlots = 1;
+          } else if (isExoditeSrc && !suffix && count >= 4 && gkey === "trade") {
+            upgradeSlots = 2;
+          }
+          choices.push({ type: "wild", source: src, groupKey: gkey, raw: `${base} (${wild.join(", ")})${suffix}`, base, count, suffix, upgradeSlots });
+          continue;
+        }
+        fixed.push(e);
+        fixedMeta.push({ value: e, source: src });
       }
-      const freeGroup = e.match(/^(\d+)\s+(.+?)\s+на выбор$/i);
-      if (freeGroup && GRP[norm(freeGroup[2])]) {
-        const count = Number(freeGroup[1]) || 1, base = freeGroup[2];
-        choices.push({ type: "wild", raw: `${base} (любой ${count})`, base, count, suffix: "" });
-        continue;
-      }
-      const im = e.match(/^(.*?)\s*\(([^)]*)\)\s*(\+\d+)?\s*$/);
-      if (im && GRP[norm(im[1])] && /\s+или\s+|\//.test(im[2]) && !/люб/i.test(im[2])) {
-        const head = im[1].trim(), suffix = im[3] || "";
-        const options = im[2].split(/\s+или\s+|\s*\/\s*/).map(s => s.trim()).filter(Boolean)
-          .map(spec => { const value = `${head} (${spec})${suffix}`; return { value, label: this._ruSkills(value) }; });
-        if (options.length > 1) { choices.push({ type: "or", raw: e, options }); continue; }
-      }
-      if (im && GRP[norm(im[1])] && /люб/i.test(im[2])) {
-        const base = im[1].trim(), suffix = im[3] || "";
-        const partsIn = im[2].split(/\s*,\s*/).map(s => s.trim()).filter(Boolean);
-        const named = partsIn.filter(p => !/люб/i.test(p)), wild = partsIn.filter(p => /люб/i.test(p));
-        if (named.length) fixed.push(`${base} (${named.join(", ")})${suffix}`);
-        const count = wild.reduce((sum, p) => sum + (Number(p.match(/\d+/)?.[0]) || 1), 0);
-        choices.push({ type: "wild", raw: `${base} (${wild.join(", ")})${suffix}`, base, count, suffix });
-        continue;
-      }
-      fixed.push(e);
     }
-    return { raw, fixed, choices };
+    return { raw, fixed, fixedMeta, choices };
   }
 
   /**
    * Выдаёт навыки архетипа/расы БЕСПЛАТНО (стр. 5-21): проставляет grantedRank
    * (базовый уровень без траты опыта). Выборы «или» — диалог; групповые «(любое N)»
    * — плейсхолдеры для выбора игроком. Опыт тратится только за ступени сверх выданного.
+   * Для Ремесленника Экзодитов (`arch.upgradeRacialTrades`) автоматически повышает
+   * все расовые навыки Trade на +1 ступень (+0→+10, +10→+20).
    */
   async _grantCreationSkills({ race, past, sub, arch }, skillPicks = null, extraSkills = []) {
     const plan = this._buildCreationSkillPlan({ race, past, sub, arch, extraSkills });
     if (!plan.raw.trim()) return 0;
+    const split = s => typeof this._splitTopLevel === "function" ? this._splitTopLevel(s) : splitTopComma(s);
+    const upgradeTrades = Boolean(arch?.upgradeRacialTrades);
+    const hasArchTradeChoice = plan.choices.some(c => c.source === "arch" && c.groupKey === "trade");
+
     // Вне мастера свободные специализации сохраняют прежнее поведение-плейсхолдер.
-    const direct = [...plan.fixed, ...plan.choices.filter(c => c.type === "wild").map(c => c.raw)];
     const orChoices = plan.choices.filter(c => c.type === "or").map(c => c.options);
     const chosen = skillPicks ?? await this._promptSkillChoices(orChoices);
-    const all = skillPicks ? [...plan.fixed, ...chosen] : [...direct, ...chosen];
+
+    const tagged = [];
+    for (const fm of (plan.fixedMeta || plan.fixed.map(value => ({ value, source: "race" })))) {
+      tagged.push({ raw: fm.value, racialTrade: upgradeTrades && (fm.source === "race" || fm.source === "past") });
+    }
+    if (!skillPicks) {
+      for (const c of plan.choices.filter(x => x.type === "wild")) {
+        tagged.push({ raw: c.raw, racialTrade: upgradeTrades && (c.source === "race" || c.source === "past") && c.groupKey === "trade" });
+      }
+    }
+    for (const pick of (chosen || [])) {
+      for (const atom of split(String(pick || ""))) {
+        tagged.push({ raw: atom, racialTrade: upgradeTrades && !hasArchTradeChoice });
+      }
+    }
 
     const upd = {};
     const groupCache = {};   // key → рабочий массив записей
-    const getGroup = k => (groupCache[k] ??= foundry.utils.deepClone(this.actor.system.groupSkills?.[k] || []));
+    const getGroup = k => (groupCache[k] ??= (globalThis.foundry?.utils?.deepClone
+      ? foundry.utils.deepClone(this.actor.system.groupSkills?.[k] || [])
+      : JSON.parse(JSON.stringify(this.actor.system.groupSkills?.[k] || []))));
     // Слоты «любые N» считаем за проход и сверяем с уже выданными генерацией
     // (wildSlot), иначе повторный прогон Мастера удваивает групповые навыки
     // (Человек: Common Lore ×4 → ×8). Выбранная игроком специализация занимает
@@ -120,21 +196,23 @@ export class SkillsGrantCreationMixin {
     const wildRank = {};   // gkey → лучший ранг среди источников
     const unknown  = [];   // нераспознанные записи (диагностика для ГМа)
 
-    for (let str of all) {
-      str = clean(str); if (!str) continue;
-      const m = str.match(/\+(\d+)/); const rank = rankOf(m ? parseInt(m[1]) : 0);
+    for (const entry of tagged) {
+      let str = clean(entry.raw); if (!str) continue;
+      const m = str.match(/\+(\d+)/);
+      let rank = rankOf(m ? parseInt(m[1]) : 0);
       str = clean(str.replace(/\+\d+/, ""));
-      const gm = str.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
+      const gm = str.match(/^(.*?)\s*\((.*)\)\s*$/);
       if (gm) {
         const gkey = GRP[norm(gm[1])];
         if (gkey) {
+          if (gkey === "trade" && entry.racialTrade) rank = promoteRank(rank);
           const inside = gm[2].trim();
           const arr = getGroup(gkey);
           // Смешанный случай «(War, любое 1)» (Астартес, стр. 7): конкретная
           // специализация + N свободных слотов. Раньше вся запись уходила в
           // «любое», и War терялся — поэтому части разбираем по отдельности.
           const parts   = COMBINED_SPECS.has(norm(inside))
-            ? [inside] : inside.split(/\s*,\s*/).map(s => s.trim()).filter(Boolean);
+            ? [inside] : splitTopComma(inside);
           const wildPs  = parts.filter(p => /люб/i.test(p));
           const namedPs = parts.filter(p => !/люб/i.test(p));
           if (wildPs.length) {
@@ -146,8 +224,12 @@ export class SkillsGrantCreationMixin {
             for (const rawSpec of namedPs) {
               const ru = ruSpecialty(rawSpec);
               const ent = arr.find(e => specialtyMatches(e.specialty, ru));
-              if (ent) { ent.specialty = ru; ent.grantedRank = rank; if ((STEP[ent.rank] || 0) < STEP[rank]) ent.rank = rank; ent.cost = 0; }
-              else arr.push({ specialty: ru, rank, grantedRank: rank, cost: 0 });
+              if (ent) {
+                ent.specialty = ru;
+                if ((STEP[ent.grantedRank] || 0) < STEP[rank]) ent.grantedRank = rank;
+                if ((STEP[ent.rank] || 0) < STEP[rank]) ent.rank = rank;
+                ent.cost = 0;
+              } else arr.push({ specialty: ru, rank, grantedRank: rank, cost: 0 });
             }
           } else {
             // Несколько специализаций ТОЛЬКО через запятую (в названиях бывает «and»/«и»,
@@ -156,12 +238,16 @@ export class SkillsGrantCreationMixin {
             // («Warp, Daemons and Psykers» — единый навык, стр. 58): их не режем.
             const specs = COMBINED_SPECS.has(norm(inside))
               ? [inside]
-              : inside.split(/\s*,\s*/).map(s => s.trim()).filter(Boolean);
+              : splitTopComma(inside);
             for (const rawSpec of specs) {
               const ru = ruSpecialty(rawSpec);
               const ent = arr.find(e => specialtyMatches(e.specialty, ru));
-              if (ent) { ent.specialty = ru; ent.grantedRank = rank; if ((STEP[ent.rank] || 0) < STEP[rank]) ent.rank = rank; ent.cost = 0; }
-              else arr.push({ specialty: ru, rank, grantedRank: rank, cost: 0 });
+              if (ent) {
+                ent.specialty = ru;
+                if ((STEP[ent.grantedRank] || 0) < STEP[rank]) ent.grantedRank = rank;
+                if ((STEP[ent.rank] || 0) < STEP[rank]) ent.rank = rank;
+                ent.cost = 0;
+              } else arr.push({ specialty: ru, rank, grantedRank: rank, cost: 0 });
             }
           }
           continue;

@@ -31,7 +31,14 @@ import { CharGenGearDossierMixin } from "./chargen/step-gear-dossier.mjs";
 import { CharGenEventsComboMixin } from "./chargen/events-combo.mjs";
 import { CharGenCommitMixin } from "./chargen/commit.mjs";
 
-export { gearPointCost, archetypesFor } from "./chargen/constants.mjs";
+export {
+  gearPointCost, archetypesFor,
+  pointBuyCost, pointBuyStepCost, pointBuyTotalCost, pointBuyBudget,
+  charShiftBudget, applyCharShifts,
+  requiredPathKeys, startingPathStepsForXp,
+  freeTalentPoolOptions, parseFateRollTable, evaluateFateRoll,
+  truebornBonusGp, isNoAlignRace
+} from "./chargen/constants.mjs";
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -127,7 +134,7 @@ export class CharGenApp extends ApplicationV2 {
     this._closeCombo();
     const restore = captureScroll(content);
     const active = content.contains(document.activeElement) ? document.activeElement : null;
-    const focusKeys = ["skillWild", "talentWild", "skillChoice", "talentChoice", "patronSaint", "gearSearch", "gearChoice", "agroupSelect", "cult", "cultch", "archSearch", "name", "gpSearch"];
+    const focusKeys = ["skillWild", "talentWild", "skillChoice", "talentChoice", "patronSaint", "gearSearch", "gearChoice", "agroupSelect", "cult", "cultch", "archSearch", "name", "gpSearch", "xpStart", "freeTalentSearch", "racialSkillSpec"];
     const focusKey = focusKeys.find(key => active?.dataset?.[key] != null);
     const focusValue = focusKey ? active.dataset[focusKey] : "";
     const selection = active && typeof active.selectionStart === "number" ? [active.selectionStart, active.selectionEnd] : null;

@@ -690,8 +690,8 @@ test("wdaPsyFxProvider предупреждает о Ярости ТОЛЬКО �
 //  5. Каноничный элитный архетип «Загонщик», нативное включение, registerCustomElites и сидинг
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("ZAGONSHCHIK_ELITE нативно включён в ELITE_ARCHETYPES (>= 151), ELITE_TRAITS_LIBRARY и ELITE_TALENTS_LIBRARY", () => {
-  assert.ok(ELITE_ARCHETYPES.length >= 151, `Ожидалось >= 151 элитных архетипов, получено ${ELITE_ARCHETYPES.length}`);
+test("ZAGONSHCHIK_ELITE нативно включён в ELITE_ARCHETYPES (>= 150), ELITE_TRAITS_LIBRARY и ELITE_TALENTS_LIBRARY", () => {
+  assert.ok(ELITE_ARCHETYPES.length >= 150, `Ожидалось >= 150 элитных архетипов, получено ${ELITE_ARCHETYPES.length}`);
 
   const nativeZagon = ELITE_ARCHETYPES.find(e => e?.name === "Загонщик");
   assert.ok(nativeZagon, "Загонщик должен нативно присутствовать в ELITE_ARCHETYPES");

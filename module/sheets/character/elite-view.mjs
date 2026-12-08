@@ -3,7 +3,8 @@
 import { chargenIcon, hasChargenIcon } from "../../constants/chargen-iconography.mjs";
 import { eliteEmblemUrl } from "../../constants/elite-icons.mjs";
 import { APTITUDES, CHARACTERISTICS } from "../../constants/characteristics.mjs";
-import { charAptitudeSet, talentCostXP, virtueCatForItem } from "../../constants/advancement.mjs";
+import { charAptitudeSet, specialTalentCostXP, talentCostXP, virtueCatForItem } from "../../constants/advancement.mjs";
+import { parseEliteBaseXp } from "../../helpers/elites.mjs";
 import { eliteCharParts, talentReqRows } from "./elite-become.mjs";
 import { archetypeArtKey, artFrame } from "../../constants/archetype-art.mjs";
 import { ruGearString, ruTalentString, ruTraitEntry } from "./shared.mjs";
@@ -15,8 +16,7 @@ const norm = value => String(value ?? "").toLowerCase().replace(/\s+/g, " ").tri
 const nameKey = value => norm(String(value ?? "").split("/")[0]);
 
 export function eliteCost(entry) {
-  const match = String(entry?.req || "").match(/(\d[\d\s]*)\s*xp/i);
-  return match ? Number(match[1].replace(/\s/g, "")) : 0;
+  return parseEliteBaseXp(entry);
 }
 
 const GROUP_ICONS = {
@@ -68,7 +68,7 @@ const NAME_ICONS = [
   [/Охотник Курноуса/i, "bow"], [/Странник Хоека/i, "dream"], [/Агент Кабала/i, "dagger"],
   [/Авангард|Клинковое Воинство/i, "ynnari"],
   [/Маргорах/i, "harlequinDeathJester"], [/Эсдаинн|Аребенниан/i, "harlequinShadowseer"],
-  [/Арлекин|Дистаур|Атхаир/i, "mask"],
+  [/Арлекин|Дистаур|Атхистаур|Атхаир/i, "mask"],
   [/Сигиллитов/i, "librarian"], [/Шаман/i, "horns"],
   [/Ведьма|Суккуб|Медуза|Ламия/i, "druCrown"], [/Укротитель/i, "beast"],
   [/Гемункул|Избиратель Плоти|Скульптор Плоти|Мейстер/i, "alchemy"],
@@ -121,10 +121,10 @@ export function eliteCard(record, current) {
 // Таланты элитных архетипов лежат либо в самой записи, либо в компендиуме
 // (у Аэльдари — преимущественно в тематических папках библиотеки).
 const TALENT_FOLDER_ALIAS = {
-  "Дистаур (Мим)": ["Арлекины — Мим"],
+  "Атхистаур (Мимик)": ["Арлекины — Мимик"],
   "Атхаир (Мастер Труппы)": ["Арлекины — Мастер Труппы"],
   "Маргорах (Шут Смерти)": ["Арлекины — Шут Смерти"],
-  "Эсдаинн (Теневидец)": ["Арлекины — Теневой Провидец"],
+  "Эсдаинн (Теневидец)": ["Арлекины — Теневидец", "Арлекины — Теневой Провидец"],
   "Аребенниан (Солитер)": ["Арлекины — Солитер"],
   "Авангард Связанных Душами": ["Иннари — Авангард Связанных Душами"],
   "Воин Троп": ["Экзодиты — Воин Троп"],
@@ -250,7 +250,7 @@ function mechanicCard(raw, kind, index, owned = false, ctx = {}) {
     else chips.push(`<span class="ep-tal-tag is-apt">Нейтральный (Общая)</span>`);
     if (ctx.actor && tier) {
       const charApts = ctx.charApts || charAptitudeSet(ctx.actor.system?.aptitudes);
-      const xp = talentCostXP(tier, apts, charApts, virtueCatForItem(ctx.actor, god));
+      const xp = specialTalentCostXP(ctx.actor, name, raw) ?? talentCostXP(tier, apts, charApts, virtueCatForItem(ctx.actor, god), ctx.actor, god, { name, alwaysHostile: !!raw?.alwaysHostile });
       chips.push(`<span class="ep-tal-tag is-xp">${xp} XP</span>`);
     }
     if (chips.length) metaHtml = `<span class="ep-tal-meta">${chips.join("")}</span>`;

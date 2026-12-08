@@ -811,9 +811,7 @@ export const ITEM_PATCHES = {
     },
     "ammo|Солнечная Вспышка": {
       "system": {
-        "availability": -2,
-        "book": "aeldari",
-        "weight": 0.1
+        "book": "aeldari"
       }
     },
     "ammo|Солнечный Глоток": {
@@ -1267,16 +1265,9 @@ export const ITEM_PATCHES = {
         "description": "Крепкая надежная одежда, в ходу как в примитивных и феодальных обществах, так и среди ульевых банд и пустотников нижних палуб."
       }
     },
-    "armor|Голо-Костюм": {
-      "system": {
-        "book": "aeldari-branches",
-        "description": "Броня/защитное снаряжение из книги «Книга Аэльдари: Ответвления» [Арлекины / Снаряжение]. Показатели AP: Г:0 / Т:3 / Р:3 / Н:3. Свойства: Protective, Stealthed, Wraithbone Regeneration. Вес: 0.1 кг, R: 4. Особое: Protective (A.b)."
-      }
-    },
     "armor|Голокостюм (Dathedi)": {
       "system": {
-        "book": "aeldari-branches",
-        "description": "Броня/защитное снаряжение из книги «Книга Аэльдари: Ответвления» [Арлекины / Снаряжение]. Показатели AP: Г:0 / Т:3 / Р:3 / Н:3. Свойства: Protective, Stealthed, Wraithbone Regeneration. Вес: 0.1 кг, R: 4. Особое: Protective (A.b). Все атаки по носителю −3×A.b. Встроенное голо-поле R2. Переброс с +25 на встречные тесты против психосил/демонических даров/Одержимости. Против Варп-Оружия AP = A.b. С Ложным Лицом получает Sealed и Void. Не работает вместе с другой бронёй.."
+        "book": "aeldari-branches"
       }
     },
     "armor|Доспех Аллари": {
@@ -1401,14 +1392,18 @@ export const ITEM_PATCHES = {
         "head": 9,
         "leftArm": 9,
         "leftLeg": 9,
+        "maxAgility": 60,
+        "propRatings": {
+          "protective": 9
+        },
         "rightArm": 9,
-        "rightLeg": 9
+        "rightLeg": 9,
+        "wpBonus": 10
       }
     },
     "armor|Ложное Лицо (Agaith)": {
       "system": {
-        "book": "aeldari-branches",
-        "description": "Броня/защитное снаряжение из книги «Книга Аэльдари: Ответвления» [Арлекины / Снаряжение]. Показатели AP: Г:3 / Т:0 / Р:0 / Н:0. Вес: 0.1 кг, R: 4. Особое: Маска (голова). Скрывает эмоции/мысли даже от психосил. Fear (2) (включая демонов ниже герольда). Иммунитет к Hallucinogenic. Good.Q Психофокус; Best.Q противогаз/ингалятор/фото-визор/ребризер/глушащие беруши/охотничий визор/ретинальный дисплей. Warp Sight. +3 AP головы. Вариации: Перекошенная / Ужасная / Страшная Маска.."
+        "book": "aeldari-branches"
       }
     },
     "armor|Лорика Таллакс": {
@@ -1778,8 +1773,7 @@ export const ITEM_PATCHES = {
     },
     "armor|Фениксийские Латы": {
       "system": {
-        "book": "core",
-        "description": "Броня/защитное снаряжение из книги «DoomBC Core» [Имперское / Броня / Ячеистая]. Показатели AP: Г:14 / Т:14 / Р:14 / Н:14. Свойства: Hard, Protective (10), Sealed, Stealthed, Void. Вес: 1 кг, R: 5. Особое: Вторичный профиль AP: 3/5/4/4.."
+        "book": "aeldari"
       }
     },
     "armor|Флак Жилет": {
@@ -3001,11 +2995,6 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Banshee Mask / Маска Воющей Баньши": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
     "gear|Beast Master Mask / Маска Повелителя Зверей": {
       "system": {
         "book": "core"
@@ -3049,11 +3038,6 @@ export const ITEM_PATCHES = {
     "gear|Cage of Neverborn / Клеть Нерожденных": {
       "system": {
         "book": "core"
-      }
-    },
-    "gear|Cameleoline Cloak (Eldar) / Плащ-Хамелеон Следопыта": {
-      "system": {
-        "book": "aeldari"
       }
     },
     "gear|Camping Crystallizer / Походный Кристаллизатор": {
@@ -3126,11 +3110,6 @@ export const ITEM_PATCHES = {
     "gear|Collar of Khorne / Ошейник Кхорна": {
       "system": {
         "book": "core"
-      }
-    },
-    "gear|Combat Drugs Dispenser / Инъектор Боевых Наркотиков": {
-      "system": {
-        "book": "aeldari-branches"
       }
     },
     "gear|Commorite Stimm-Rack / Комморитский Стим-Блок": {
@@ -3209,19 +3188,9 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Firesabre Focus / Фокус Пламенного Клинка": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
     "gear|Flaming Rack / Пылающая Стойка": {
       "system": {
         "book": "core"
-      }
-    },
-    "gear|Flip Belt / Пояс Прыгуна Арлекина": {
-      "system": {
-        "book": "aeldari-branches"
       }
     },
     "gear|Flip Belt / Ремень Кувырков": {
@@ -3286,6 +3255,7 @@ export const ITEM_PATCHES = {
     },
     "gear|Helm of Spite / Шлем Злобы": {
       "system": {
+        "availability": 3,
         "book": "aeldari-branches"
       }
     },
@@ -3302,11 +3272,6 @@ export const ITEM_PATCHES = {
     "gear|Holo-Field / Голо-Поле Эльдар": {
       "system": {
         "book": "aeldari"
-      }
-    },
-    "gear|Holo-Suit / Голо-Костюм Арлекина": {
-      "system": {
-        "book": "aeldari-branches"
       }
     },
     "gear|Icon of Silence / Икона Тишины": {
@@ -3329,11 +3294,6 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Knightsbane / Погибель Рыцарей (Яд)": {
-      "system": {
-        "book": "aeldari-branches"
-      }
-    },
     "gear|Lamp / Фонарь": {
       "system": {
         "book": "core"
@@ -3349,19 +3309,9 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Mandiblasters / Мандибластеры Скорпионов": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
     "gear|Mask of Ang'Grath / Маска Анг'Грата": {
       "system": {
         "book": "core"
-      }
-    },
-    "gear|Mask of Secrets / Маска Тайн Арлекина": {
-      "system": {
-        "book": "aeldari-branches"
       }
     },
     "gear|Mask of the Damned / Маска Обреченного": {
@@ -3405,11 +3355,6 @@ export const ITEM_PATCHES = {
       }
     },
     "gear|Nightmare Doll / Кошмарная Кукла": {
-      "system": {
-        "book": "aeldari-branches"
-      }
-    },
-    "gear|Nightmare Doll / Кукла Кошмаров": {
       "system": {
         "book": "aeldari-branches"
       }
@@ -3472,11 +3417,6 @@ export const ITEM_PATCHES = {
     "gear|Personal Teleporter / Персональный Телепортер": {
       "system": {
         "book": "toad"
-      }
-    },
-    "gear|Phantasm Grenade Launcher / Гранатомёт Фантазм": {
-      "system": {
-        "book": "aeldari-branches"
       }
     },
     "gear|Photo-Visor / Фото-Визор": {
@@ -3559,27 +3499,12 @@ export const ITEM_PATCHES = {
         "book": "throne"
       }
     },
-    "gear|Runes of Asuryan / Руны Азуриана": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
     "gear|Runes of Battle / Руны Битвы (Набор)": {
       "system": {
         "book": "aeldari"
       }
     },
-    "gear|Runes of Clarity / Руны Ясности": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
     "gear|Runes of Fate / Руны Судьбы (Набор)": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
-    "gear|Runes of Focus / Руны Сосредоточения": {
       "system": {
         "book": "aeldari"
       }
@@ -3590,44 +3515,9 @@ export const ITEM_PATCHES = {
         "book": "aeldari"
       }
     },
-    "gear|Runes of Isha / Руны Иши": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
-    "gear|Runes of Khaine / Руны Кхейна": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
-    "gear|Runes of Kurnous / Руны Курноуса": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
-    "gear|Runes of Shielding / Руны Щита": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
-    "gear|Runes of Vaul / Руны Ваула": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
-    "gear|Runes of Warding / Руны Охранения": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
     "gear|Runes of Witnessing / Руны Свидетельства": {
       "system": {
         "availability": 4,
-        "book": "aeldari"
-      }
-    },
-    "gear|Runes of the Spirit / Руны Духа": {
-      "system": {
         "book": "aeldari"
       }
     },
@@ -3682,19 +3572,8 @@ export const ITEM_PATCHES = {
         "book": "core"
       }
     },
-    "gear|Soul-Seeker Compass / Компас Искателя Душ": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
     "gear|Soul-Trap / Душелов": {
       "system": {
-        "book": "aeldari-branches"
-      }
-    },
-    "gear|Soul-Trap / Ловушка Душ": {
-      "system": {
-        "availability": 4,
         "book": "aeldari-branches"
       }
     },
@@ -3712,16 +3591,6 @@ export const ITEM_PATCHES = {
     "gear|Spy Mask / Маска Шпиона": {
       "system": {
         "book": "core"
-      }
-    },
-    "gear|Starlight Visor / Визор Звёздного Света": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
-    "gear|Swooping Hawk Wings / Спектральные Крылья Ястребов": {
-      "system": {
-        "book": "aeldari"
       }
     },
     "gear|Thorn Heart / Терновое Сердце": {
@@ -3807,34 +3676,9 @@ export const ITEM_PATCHES = {
         "book": "aeldari-branches"
       }
     },
-    "gear|Webway Portal Generator / Портативный Портал Паутины": {
-      "system": {
-        "book": "aeldari-branches"
-      }
-    },
-    "gear|Wraithbone Singing Conduit / Резонатор Костопевца": {
-      "system": {
-        "book": "aeldari"
-      }
-    },
     "gear|Батзарядник": {
       "system": {
         "book": "core"
-      }
-    },
-    "gear|Вокс-Визгун": {
-      "system": {
-        "book": "noctis"
-      }
-    },
-    "gear|Глушитель Света": {
-      "system": {
-        "book": "noctis"
-      }
-    },
-    "gear|Знамя Нострамо": {
-      "system": {
-        "book": "noctis"
       }
     },
     "gear|Значок Арбитра": {
@@ -3852,19 +3696,9 @@ export const ITEM_PATCHES = {
         "book": "throne"
       }
     },
-    "gear|Красные Латные Перчатки": {
-      "system": {
-        "book": "noctis"
-      }
-    },
     "gear|Кристаллизатор": {
       "system": {
         "book": "core"
-      }
-    },
-    "gear|Кровавый Знак": {
-      "system": {
-        "book": "noctis"
       }
     },
     "gear|Моносетевой Изменитель": {
@@ -3877,39 +3711,14 @@ export const ITEM_PATCHES = {
         "book": "throne"
       }
     },
-    "gear|Ночные Линзы": {
-      "system": {
-        "book": "noctis"
-      }
-    },
-    "gear|Обломок Короны Нокс": {
-      "system": {
-        "book": "noctis"
-      }
-    },
     "gear|Ошейник Санкционирования": {
       "system": {
         "book": "throne"
       }
     },
-    "gear|Плащ из Кожи": {
-      "system": {
-        "book": "noctis"
-      }
-    },
-    "gear|Прыжковый Ранец «Ночной Крик»": {
-      "system": {
-        "book": "noctis"
-      }
-    },
     "gear|Психозарядник": {
       "system": {
         "book": "core"
-      }
-    },
-    "gear|Пыточный Набор": {
-      "system": {
-        "book": "noctis"
       }
     },
     "gear|Священное Писание": {
@@ -3927,11 +3736,6 @@ export const ITEM_PATCHES = {
         "book": "throne"
       }
     },
-    "gear|Цепи Трофеев": {
-      "system": {
-        "book": "noctis"
-      }
-    },
     "gear|Чётки": {
       "system": {
         "book": "throne"
@@ -3945,6 +3749,61 @@ export const ITEM_PATCHES = {
     "gear|Шоковые Наручники": {
       "system": {
         "book": "throne"
+      }
+    },
+    "gear|Вокс-Визгун": {
+      "system": {
+        "book": "noctis"
+      }
+    },
+    "gear|Глушитель Света": {
+      "system": {
+        "book": "noctis"
+      }
+    },
+    "gear|Знамя Нострамо": {
+      "system": {
+        "book": "noctis"
+      }
+    },
+    "gear|Красные Латные Перчатки": {
+      "system": {
+        "book": "noctis"
+      }
+    },
+    "gear|Кровавый Знак": {
+      "system": {
+        "book": "noctis"
+      }
+    },
+    "gear|Ночные Линзы": {
+      "system": {
+        "book": "noctis"
+      }
+    },
+    "gear|Обломок Короны Нокс": {
+      "system": {
+        "book": "noctis"
+      }
+    },
+    "gear|Плащ из Кожи": {
+      "system": {
+        "book": "noctis"
+      }
+    },
+    "gear|Прыжковый Ранец «Ночной Крик»": {
+      "system": {
+        "book": "noctis"
+      }
+    },
+    "gear|Пыточный Набор": {
+      "system": {
+        "book": "noctis"
+      }
+    },
+    "gear|Цепи Трофеев": {
+      "system": {
+        "book": "noctis"
       }
     }
   },
@@ -13140,7 +12999,6 @@ export const ITEM_PATCHES = {
       "system": {
         "book": "aeldari-branches",
         "damage": "1d10+5",
-        "description": "Оружие (метательное/граната, тип grenade) из книги «Книга Аэльдари: Ответвления» [Арлекины / Стрелковое]. Характеристики: Урон: 1d10+5 (Ударный (I)), Пробитие: 15, Перезарядка: –. Свойства: blast(6), concussive(3), grav, grav. Особые правила: Моды: 4), Linger (3). Haywire (6, 1d10. Арлекины иммунны к её эффекту..",
         "penetration": 15
       }
     },
@@ -13237,8 +13095,7 @@ export const ITEM_PATCHES = {
       "system": {
         "book": "aeldari-branches",
         "damageType": "blast",
-        "description": "Оружие (метательное/граната, тип grenade) из книги «Книга Аэльдари: Ответвления» [Друкхари / Стрелковое / Гранаты и бомбы]. Характеристики: Урон: 4d10+1 (Взрывной (X)), Пробитие: 2, Перезарядка: 1. Свойства: blast(6), toxic(3).",
-        "weight": 0.2
+        "weight": 5
       }
     },
     "weapon|Гранатная Обвязка": {
@@ -13875,11 +13732,6 @@ export const ITEM_PATCHES = {
       "system": {
         "book": "aeldari",
         "description": "Оружие (оружие ближнего боя, тип power) из книги «Книга Аэльдари» [Азуриане / Рукопашное / Силовое]. Характеристики: Урон: 2d10+8 (Энергетический (E)), Пробитие: 12, Перезарядка: –, Баланс: +2. Свойства: duelingWeapon, flame, mighty, powerField, stepByStep. Особые правила: Меч (Exotic); Хват 1р [2р, Об]; Досягаемость 2–4. Flame: 3d10. Песнь Кроваворукого: цель не лечит раны; Кровотечение/Обескровливание (см. справочник).."
-      }
-    },
-    "weapon|Каэла Менша Шхелве, Песнь Кроваворукого": {
-      "system": {
-        "book": "aeldari"
       }
     },
     "weapon|Кинетический Деструктор": {
@@ -15997,7 +15849,7 @@ export const ITEM_PATCHES = {
       "system": {
         "book": "aeldari",
         "description": "Частый вид вооружения в руках многих аспектов эльдар, ЭМИ гранаты в сути своей беспощадны к любой технике. Целый отряд, вооруженный данными гранатами, может с легкостью уничтожить сверхтяжелую технику, полностью выжигая всю электронику в технике. Если интенсивность ЭМИ равняется уровню ЭМИ Шторм (11+) – то помимо эффектов ЭМИ Шторма граната наносит технике и существам с трейтом Machine 1d10 непоглощаемого E урона. ГМ может на свое усмотрение снизить или увеличить урон в зависимости от кол–ва электроники в технике, или ограничить то, сколько урона могут нанести эти гранаты. Существует и иная версия данной гранаты, используемая некоторыми корсарами и друкхари. Подобная граната имеет R4 редкость, но взамен увеличивает наносимый урон по технике до 2d10 и наносит такой же непоглощаемый урон биологическим формам жизни из–за уникальной природы и принципа работы гранаты.",
-        "weight": 0.5
+        "weight": 0.1
       }
     },
     "weapon|Ракетная Установка": {
@@ -17937,9 +17789,8 @@ export const ITEM_PATCHES = {
     },
     "weapon|Ядовитый Пистолет": {
       "system": {
-        "availability": 2,
-        "book": "aeldari-branches",
-        "description": "Оружие (пистолет, тип exotic) из книги «Книга Аэльдари: Ответвления» [Азуриане / Стрелковое / Малые Аспекты]. Характеристики: Дальность: 20 м, Режим огня: 1/–/–, Урон: 1d10+4 (Химический (C)), Пробитие: 2, Магазин: 10, Перезарядка: 1. Свойства: corrosive(1), reliable, spray, toxic(3)."
+        "availability": 4,
+        "book": "aeldari"
       }
     },
     "weapon|Ямовая Сеть": {

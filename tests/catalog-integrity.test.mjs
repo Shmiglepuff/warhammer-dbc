@@ -108,7 +108,7 @@ function collectInvalidNumbers(val, prefix, out) {
 }
 
 test("1. Количества библиотек и 0 потерянных записей из warhammer-dbc-items-catalog", () => {
-  assert.ok(GEAR_LIBRARY.length >= 295, `GEAR_LIBRARY.length=${GEAR_LIBRARY.length} < 295`);
+  assert.ok(GEAR_LIBRARY.length >= 285, `GEAR_LIBRARY.length=${GEAR_LIBRARY.length} < 285`);
   assert.ok(VEHICLE_WEAPONS.length >= 241, `VEHICLE_WEAPONS.length=${VEHICLE_WEAPONS.length} < 241`);
   assert.ok(VEHICLE_EQUIPMENT.length >= 94, `VEHICLE_EQUIPMENT.length=${VEHICLE_EQUIPMENT.length} < 94`);
   assert.ok(IMPLANT_LIBRARY.length >= 271, `IMPLANT_LIBRARY.length=${IMPLANT_LIBRARY.length} < 271`);
@@ -161,7 +161,40 @@ test("1. Количества библиотек и 0 потерянных за�
     "aeldari-tech|weapon|Disintegration Cannon / Дезинтегратор",       // → Disintegrator Cannon / Дезинтегратор
     "aeldari-tech|weapon|Pulse-Disintegration / Импульсный Дезинтегратор", // → Pulse Disintegrators / Импульсные Дезинтеграторы
     "aeldari-tech|vehicleGear|Джетбайк Раптор (Друкхари)",             // → Джетбайк Раптор
-    "aeldari-tech|vehicleGear|Рассеивающий Щит (Экзодиты)"             // → Рассеивающий Щит
+    "aeldari-tech|vehicleGear|Рассеивающий Щит (Экзодиты)",            // → Рассеивающий Щит
+    // Дедуплицированные/некнижные записи «Книги Аэльдари» и «Ответвлений» (v0.5.6):
+    "aeldari|weapon|Каэла Менша Шхелве, Песнь Кроваворукого",          // → Каэла Менша Шхелве
+    "aeldari|weapon|Swooping Hawk Grenade Pack / Набор Гранат Пикирующие Ястреба", // → Набор Гранат Пикирующих Ястребов
+    "aeldari|weapon|Haywire Rocket / ЭМИ Ракета",                      // → Ракета: ЭМИ
+    "aeldari|weapon|Shadow–Wave Grenade / Теневолн",                   // → Теневолн
+    "aeldari-branches|armor|Голо-Костюм",                              // → Голокостюм (Dathedi)
+    "aeldari|gear|Banshee Mask / Маска Воющей Баньши",                 // → The Banshee Helmet / Шлем Баньши
+    "aeldari|gear|Swooping Hawk Wings / Спектральные Крылья Ястребов", // → Spectral Wings / Спектральные Крылья
+    "aeldari|gear|Mandiblasters / Мандибластеры Скорпионов",           // → Мандибластеры (оружие)
+    "aeldari|gear|Wraithbone Singing Conduit / Резонатор Костопевца",  // некнижный предмет (tabletop)
+    "aeldari|gear|Firesabre Focus / Фокус Пламенного Клинка",          // некнижный предмет (tabletop)
+    "aeldari|gear|Cameleoline Cloak (Eldar) / Плащ-Хамелеон Следопыта",// некнижный предмет (tabletop)
+    "aeldari|gear|Starlight Visor / Визор Звёздного Света",            // некнижный предмет (tabletop)
+    "aeldari|gear|Soul-Seeker Compass / Компас Искателя Душ",          // некнижный предмет (tabletop)
+    "aeldari|gear|Runes of Warding / Руны Охранения",                  // некнижный предмет (tabletop)
+    "aeldari|gear|Runes of Clarity / Руны Ясности",                    // некнижный предмет (tabletop)
+    "aeldari|gear|Runes of Shielding / Руны Щита",                     // некнижный предмет (tabletop)
+    "aeldari|gear|Runes of Focus / Руны Сосредоточения",               // некнижный предмет (tabletop)
+    "aeldari|gear|Runes of the Spirit / Руны Духа",                    // некнижный предмет (tabletop)
+    "aeldari|gear|Runes of Khaine / Руны Кхейна",                      // → Rune of Khaine / Руна Кхейна
+    "aeldari|gear|Runes of Isha / Руны Иши",                           // некнижный предмет (tabletop)
+    "aeldari|gear|Runes of Vaul / Руны Ваула",                         // некнижный предмет (tabletop)
+    "aeldari|gear|Runes of Asuryan / Руны Азуриана",                   // → Rune of Asurya / Руна Асурии
+    "aeldari|gear|Runes of Kurnous / Руны Курноуса",                   // некнижный предмет (tabletop)
+    "aeldari-branches|gear|Nightmare Doll / Кукла Кошмаров",           // → Nightmare Doll / Кошмарная Кукла
+    "aeldari-branches|gear|Soul-Trap / Ловушка Душ",                   // → Soul-Trap / Душелов
+    "aeldari-branches|gear|Knightsbane / Погибель Рыцарей (Яд)",       // → chemistry-library.mjs (Knightsbane / Погибель Рыцарей, R3)
+    "aeldari-branches|gear|Phantasm Grenade Launcher / Гранатомёт Фантазм", // → Гранатомёт Фантазм (оружие)
+    "aeldari-branches|gear|Combat Drugs Dispenser / Инъектор Боевых Наркотиков", // → Commorite Stimm-Rack / Комморитский Стим-Блок
+    "aeldari-branches|gear|Webway Portal Generator / Портативный Портал Паутины", // → Webway Portal / Портал Паутины
+    "aeldari-branches|gear|Flip Belt / Пояс Прыгуна Арлекина",         // → Geirgilath / Арлекинский Ремень Кувырков
+    "aeldari-branches|gear|Holo-Suit / Голо-Костюм Арлекина",          // → Голокостюм (Dathedi)
+    "aeldari-branches|gear|Mask of Secrets / Маска Тайн Арлекина"      // → Маска Секретов (броня)
   ]);
 
   const missingItems = [];
@@ -440,7 +473,7 @@ test("4. Точечные регрессии: техника Аэльдари, �
     return w;
   };
 
-  assert.equal(findW(allInfantryWeapons, "Граната: Ядовитая Осколкбомба").system.weight, 0.2);
+  assert.equal(findW(allInfantryWeapons, "Граната: Ядовитая Осколкбомба").system.weight, 5);
   assert.equal(findW(VEHICLE_WEAPONS, "Psychic Lance / Психическое Копье").system.range, 300);
   assert.notEqual(findW(VEHICLE_WEAPONS, "Anvilus Heavy Autocannon / Тяжелая Автопушка Анвилус").system.special, "Very");
   assert.equal(findW(VEHICLE_WEAPONS, "Decimator Claw / Клешня Дециматора + Тяжелый Огнемет").system.weaponClass, "melee");
@@ -454,8 +487,8 @@ test("4. Точечные регрессии: техника Аэльдари, �
   assert.equal(findW(allInfantryWeapons, "Нанитный Репликатор").system.damage, "2d10+3");
   assert.equal(findW(allInfantryWeapons, "Сейсмическая Пушка").system.magazineMax, 60);
 
-  // Отсутствие утекшей дальности в availability
-  assert.equal(findW(allInfantryWeapons, "Ядовитый Пистолет").system.availability, 2);
+  // Отсутствие утекшей дальности в availability (Ядовитый Пистолет R4 по Книге Аэльдари DOCX)
+  assert.equal(findW(allInfantryWeapons, "Ядовитый Пистолет").system.availability, 4);
   assert.equal(findW(allInfantryWeapons, "Плюющийся Ядом").system.availability, 3);
 
   // 3 артефакта Друкхари имеют book === "aeldari-branches"

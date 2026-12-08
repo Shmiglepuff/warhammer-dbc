@@ -9,7 +9,26 @@ import { physiology, betcherSpitData } from "../../../helpers/physiology.mjs";
 import { Dialog, ruSkillString } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
 
+/**
+ * Убирает расовые черты, исключённые субрасой (`sub.removesTraits`, напр. Серый Человек
+ * теряет Cresldarten, Ishnivelehar, Speak Not Unto The Alien; Тзаангор теряет Natural Weapons и др.).
+ */
+export function filterRemovedTraits(traits = [], sub = null) {
+  if (!Array.isArray(traits)) return [];
+  const removes = Array.isArray(sub?.removesTraits) ? sub.removesTraits : [];
+  if (!removes.length) return traits;
+  const lows = removes.map(r => String(r || "").trim().toLowerCase()).filter(Boolean);
+  if (!lows.length) return traits;
+  return traits.filter(t => {
+    const nm = String(t?.name || "").trim().toLowerCase();
+    return !lows.some(rm => nm.startsWith(rm));
+  });
+}
+
 export class RaceLegionCreationMixin {
+  _filterRemovedTraits(traits, sub) {
+    return filterRemovedTraits(traits, sub);
+  }
   /** Бросает формулу стартовых Ран вида "15+1d5". */
   async _rollWoundsFormula(formula) {
     if (!formula) return 0;
@@ -27,7 +46,9 @@ export class RaceLegionCreationMixin {
       if ((chars[k]?.base || 0) === 0) upd[`system.characteristics.${k}.base`] = v;
     }
     if (Object.keys(upd).length) await this.actor.update(upd);
-    const n  = await this._createTraitsFromList(race.traits || [], race.label || raceKey);
+    const sub = SUBRACE_DATA[this.actor.system.subrace] || null;
+    const raceTraits = filterRemovedTraits(race.traits || [], sub);
+    const n  = await this._createTraitsFromList(raceTraits, race.label || raceKey);
     const nt = await this._applyStartingTalents(race.talents || [], race.label || raceKey);
     ui.notifications.info(`🧬 ${race.label}: характеристик ${Object.keys(upd).length}, Черт ${n}, Талантов ${nt}.`);
   }
@@ -169,9 +190,11 @@ export class RaceLegionCreationMixin {
   /** Число бонусных бросков расы и субрасы (по выбранным ключам мастера). */
   _creationBonusRolls(raceKey, pastKey = "", subKey = "") {
     const r = RACES[raceKey];
+    const sub = SUBRACE_DATA[subKey];
+    if (sub?.bonusRolls != null) return Number(sub.bonusRolls) || 0;
     // Иннари своих характеристик не имеют — броски берутся от Прошлого.
     const base = Number(r?.chars ? r.bonusRolls : RACES[pastKey]?.bonusRolls) || 0;
-    const subAdd = Number(SUBRACE_DATA[subKey]?.bonusRollsAdd) || 0;
+    const subAdd = Number(sub?.bonusRollsAdd) || 0;
     return base + subAdd;
   }
 

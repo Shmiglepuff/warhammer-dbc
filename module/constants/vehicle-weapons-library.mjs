@@ -250,6 +250,19 @@ function VW(folder, name, o) {
   const clip = clipParse(o.clip);
   if (clip.note) notes.push(clip.note);
   if (o.note)    notes.push(o.note);
+  const offProfile = o.offProfile && typeof o.offProfile === "object"
+    ? {
+        name:        o.offProfile.name || "",
+        range:       o.offProfile.range ?? o.rng ?? 0,
+        ...rofParse(o.offProfile.rof || o.rof || ""),
+        damage:      dmgFormula(o.offProfile.damage || ""),
+        damageType:  o.offProfile.damageType || dtParse(o.offProfile.damage || ""),
+        penetration: o.offProfile.penetration ?? 0,
+        reload:      o.offProfile.reload || o.rld || "",
+        weaponProps: parseProps(o.offProfile.props || "").weaponProps,
+        special:     o.offProfile.props || ""
+      }
+    : undefined;
   return {
     name, type: "weapon", img: IMG, folder,
     system: {
@@ -269,6 +282,7 @@ function VW(folder, name, o) {
       ...(o.book ? { book: o.book } : {}),
       ...(o.source ? { source: o.source } : {}),
       ...(o.desc ? { description: o.desc } : {}),
+      ...(offProfile ? { offProfile } : {}),
       special:     notes.join(". "),
       weaponProps,
       attackBonus: 0, balance: o.bl ?? 0,
@@ -584,7 +598,8 @@ for (const w of AELDARI_BOOK_WEAPONS) {
     desc: w.desc || `Бортовое вооружение техники (${AEL_SOURCE}).`,
     book: "aeldari-tech",
     source: AEL_SOURCE,
-    mount: w.mount || "fixed"
+    mount: w.mount || "fixed",
+    ...(w.offProfile ? { offProfile: w.offProfile } : {})
   });
   _VEHICLE_WEAPONS.push(built);
   _baseNames.add(w.name);

@@ -159,6 +159,116 @@ export function haywireTableResult(val) {
   };
 }
 
+/** Таблица Деформирования (Distortion) для не-техники (Книга Аэльдари #1731, 8 строк). */
+export const DISTORTION_TABLE_INFANTRY = Object.freeze([
+  {
+    min: 1, max: 1, range: "1", title: "Великолепная Удача",
+    text: "Цель перемещается в случайную сторону на 2d10 м (1d10: 7–10 вертикально, 1–6 горизонтально). Если оказывается внутри объекта — 1d5 непоглощаемого X урона и выброс в ближайшее свободное пространство (+1d5 непоглощаемого урона за каждые 10 м выброса)."
+  },
+  {
+    min: 2, max: 15, range: "2–15", title: "Перемещенный",
+    text: "Цель перемещается в случайную сторону на 3d10 м (1d10: 1–8 горизонтально, 9–10 вертикально). Если внутри объекта — тест T−20 (неважные) / T+10 (важные): провал → выброс и детонация на месте Blast (1d10+2), 1d10 непоглощаемого X урона (нельзя избежать); успех → высвобождается."
+  },
+  {
+    min: 16, max: 30, range: "16–30", title: "Хруст",
+    text: "Перемещается и мгновенно возвращается лишь часть тела: существо получает критический I эффект 1d5+2 в место попадания (игнорирует иммунитет к критическим эффектам)."
+  },
+  {
+    min: 31, max: 45, range: "31–45", title: "Толчок",
+    text: "На цели центрируется гравитационная аномалия Blast (3d10) (нельзя избежать): тест S−30 против отталкивания или отбрасывание на 5d10+5 м; при приземлении 1 непоглощаемый I(Cr) урон за каждые 5 м, Ничком и тест T−20 или Оглушение на Провалы раундов."
+  },
+  {
+    min: 46, max: 60, range: "46–60", title: "Обжигающий Жар И Хлад",
+    text: "Временный варп-разлом (1d10: 1–5 жар, 6–10 холод). Жар: Blast (2d10), 4d10+5 E(Fl), Pen 4, Flame (3d10), Rad (2d10). Холод: Blast (2d10), 1d10 непоглощаемого R урона и снижение AP на 1d5+1."
+  },
+  {
+    min: 61, max: 80, range: "61–80", title: "Выброс Энергии",
+    text: "В начале каждого раунда 1d10: на 10 (порог снижается на 1 каждый раунд: 10→9→8…) разлом закрывается с шаблоном Blast (6), 2d10 E, Pen 15, Warp Weapon. Пока открыт — бросок на Феномен +30 (Прорыв +5) и шаблон Haywire (2d10, 5d5)."
+  },
+  {
+    min: 81, max: 99, range: "81–99", title: "Неизбежная Смерть",
+    text: "На цели центрируется Blast (9) на 2 раунда: попавшие проходят Athletics(S)−60 или притягиваются к разлому; в начале хода внутри шаблона — 2d10 непоглощаемого X урона и критический X эффект 1d5+2 в случайную часть тела (в голову бонус +2 пропадает); погибшие испаряются."
+  },
+  {
+    min: 100, max: 100, range: "100", title: "Обреченность",
+    text: "Существо и все в радиусе 15 м телепортируются в ядро планеты/звезды, пустоту космоса, царство Хаоса, хаотичный регион Паутины, мир-гробницу некрон или иное гибельное место без шансов на спасение (даже вмешательство потусторонних сущностей не спасает)."
+  }
+]);
+
+/** Таблица Деформирования (Distortion) для техники (Книга Аэльдари #1732, 8 строк). */
+export const DISTORTION_TABLE_VEHICLE = Object.freeze([
+  {
+    min: 1, max: 1, range: "1", title: "Легкая Царапина",
+    text: "Техника насильно перемещается на 3d10 м в случайную сторону и снижает AP со стороны попадания на 1d5."
+  },
+  {
+    min: 2, max: 15, range: "2–15", title: "Глубокое Повреждение",
+    text: "Несмотря на структуру, техника получает Тяжёлые Повреждения и критический эффект 1d5−1 (мин. 1) в случайную часть техники; AP в месте попадания снижается на 1d5."
+  },
+  {
+    min: 16, max: 30, range: "16–30", title: "Перелом Малых",
+    text: "Всё не-основное оружие техники ломается и заклинивает (требуется серьёзный ручной ремонт). Если повреждено энергетическое или огнемётное оружие — в технике начинается Пожар."
+  },
+  {
+    min: 31, max: 45, range: "31–45", title: "Изгиб",
+    text: "Основное оружие техники ломается и заклинивает (требуется серьёзный ручной ремонт). Если повреждено энергетическое или огнемётное оружие — в технике начинается Пожар."
+  },
+  {
+    min: 46, max: 60, range: "46–60", title: "Погибельное Пламя",
+    text: "Техника получает Пожар: попытки тушения и не загореться получают штраф −30 (для тушения нужно 3 успешных теста, необязательно подряд); гибель члена экипажа даёт ещё −10; гибель всего экипажа детонирует технику изнутри."
+  },
+  {
+    min: 61, max: 80, range: "61–80", title: "Перемещение",
+    text: "Техника перемещается на 3d10 м в случайную сторону (1d10: 1–8 горизонтально, 9–10 вертикально). Если внутри объекта — немедленный выброс в свободное пространство и 1d5 непоглощаемого X урона за каждые 3 м."
+  },
+  {
+    min: 81, max: 99, range: "81–99", title: "Взлет",
+    text: "Техника подкидывается вверх на 10d1000 м на сверхвысокой скорости (у скиммеров/самолётов временно отключаются управление и двигатели); препятствия пробиваются с получением урона; приземление обычно летально; все тесты экипажа −30 на 1d5 раундов."
+  },
+  {
+    min: 100, max: 100, range: "100", title: "Обреченность",
+    text: "Техника и экипаж телепортируются в ядро планеты/звезды, пустоту космоса, царство Хаоса, хаотичный регион Паутины, мир-гробницу некрон или иное гибельное место без шансов на спасение (даже вмешательство потусторонних сущностей не спасает)."
+  }
+]);
+
+/** Выбрать строку таблицы Деформирования по броску 1d100 (пехота или техника). */
+export function distortionTableResult(val, { isVehicle = false } = {}) {
+  const v = Math.max(1, Math.min(100, Math.round(Number(val) || 1)));
+  const tbl = isVehicle ? DISTORTION_TABLE_VEHICLE : DISTORTION_TABLE_INFANTRY;
+  return tbl.find(r => v >= r.min && v <= r.max) || tbl[tbl.length - 1];
+}
+
+/** Расчёт попадания Моносети (Monofilament X, Книга Аэльдари #1744): (X×3)+DoF R, Pen = X. */
+export function computeMonofilamentHit(rating, dof) {
+  const x = Math.max(0, Number(rating) || 0);
+  const d = Math.max(0, Number(dof) || 0);
+  return {
+    damage: x * 3 + d,
+    damageType: "rending",
+    pen: x,
+    cripplingRating: x,
+    extremeCritBonus: 2
+  };
+}
+
+/** Расчёт отброса Вибро (Vibro X, Книга Аэльдари #1752): S−10×X; Ничком ТОЛЬКО при 5+ Провалах. */
+export function evaluateVibroKnockback(rating, success, dof) {
+  const x = Math.max(0, Number(rating) || 0);
+  const d = Math.max(0, Number(dof) || 0);
+  if (success) return { knockedBackMeters: 0, prone: false };
+  return { knockedBackMeters: x, prone: d >= 5 };
+}
+
+/** Расчёт Вибро + Blast по технике (Книга Аэльдари #1752): Operate (Surface) (A) − 10×X, 1 крит/DoF (макс. 6). */
+export function evaluateVibroVehicleBlast(rating, success, dof) {
+  const x = Math.max(0, Number(rating) || 0);
+  const d = Math.max(0, Number(dof) || 0);
+  return {
+    testMod: -10 * x,
+    critCount: success ? 0 : Math.min(6, Math.max(1, d))
+  };
+}
+
 /** Привязывает обработчик кнопок применения особых свойств оружия. */
 export function bindWeaponPropEffectHandlers(html) {
   registerWeaponPropRelay();
@@ -260,6 +370,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
   }
 
   const allRolls = [];
+  const ratingVal = parseInt(ds.wpRating || dmgFormula || "0") || 0;
 
   // Тест сопротивления цели (если задана характеристика)
   let resisted = false, rollHtml = "", deg = 1;
@@ -270,15 +381,18 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     const sV  = actor.system.characteristics?.s?.total ?? 0;
     effChar = agV >= sV ? "ag" : "s";
   }
+  // Техника: Distortion просто наносит X непоглощаемого урона без теста T (Книга Аэльдари #1729);
+  // Vibro по технике в Blast — тест Operate (Surface) (A) − 10×X (1 крит за Провал, макс. 6; #1752).
+  if ((kind === "distortion" || kind === "vibro") && actor.type === "vehicle") {
+    effChar = "";
+  }
   if (effChar) {
-    let charTotal = actor.system.characteristics?.[effChar]?.total ?? 0;
-    if (kind === "distortion" && actor.type === "vehicle") {
-      charTotal = (Number(actor.system.structure?.max) || 0) + (Number(actor.system.size) || 0) * 10;
-    } else if (kind === "vibro" && actor.type === "vehicle") {
-      charTotal = (Number(actor.system.structure?.max) || 0) * 2;
-    }
+    const charTotal = actor.system.characteristics?.[effChar]?.total ?? 0;
     let effMod = testMod;
-    if (kind === "grav") {
+    if (kind === "distortion" && ratingVal > 0) {
+      // Канон (Книга Аэльдари #1729): всегда T − 10×X (защита от устаревших кнопок чата с −15×X).
+      effMod = -(ratingVal * 10);
+    } else if (kind === "grav") {
       const sz = Number(actor.system.sizeTotal ?? actor.system.size) || 0;
       const bodyAP = Number(actor.system.absorption?.armorOnly?.body) || 0;
       effMod += -(20 * sz) - (3 * bodyAP);
@@ -347,40 +461,50 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
   }
 
   // Особые интерактивные эффекты (Моносеть, Вибро, Деформирование)
-  const ratingVal = parseInt(ds.wpRating || dmgFormula || "0") || 0;
   let extraNote = "";
   if (!resisted && kind === "monofilament") {
     const jRoll = await new Roll("1d5").evaluate();
     allRolls.push(jRoll);
-    const monoDmg = ratingVal * 5 + deg;
-    const monoPen = ratingVal + deg;
-    extraNote += `<div class="roll-threshold">🕸️ <b>Моносеть (${ratingVal}):</b> 1d5 = <b>${jRoll.total}</b>${jRoll.total <= ratingVal ? " → <b>ПОПАДАНИЕ В СОЧЛЕНЕНИЕ!</b>" : ""} · Урон <b>${monoDmg} R</b>, Pen <b>${monoPen}</b>, −1 AP во всех частях. Режется клинком Pen 4+ или Power Field.</div>`;
+    const mono = computeMonofilamentHit(ratingVal, deg);
+    extraNote += `<div class="roll-threshold">🕸️ <b>Моносеть (${ratingVal}):</b> 1d5 = <b>${jRoll.total}</b>${jRoll.total <= ratingVal ? " → <b>ПОПАДАНИЕ В СОЧЛЕНЕНИЕ!</b>" : ""} · Урон <b>${mono.damage} R</b>, Pen <b>${mono.pen}</b>, −1 AP во всех частях (против Monofilament). Экстремальный урон / Крит. эффект <b>+${mono.extremeCritBonus}</b>. Освободившаяся цель (получившая урон) получает <b>Crippling (${mono.cripplingRating})</b>. Режется клинком Pen 4+ или Power Field.</div>`;
   }
   if (kind === "vibro") {
-    const sTot = actor.type === "vehicle"
-      ? (Number(actor.system.structure?.max) || 0) * 2
-      : (actor.system.characteristics?.s?.total ?? 0);
-    const sFatPen = actor.type === "vehicle" ? 0 : evaluateFatiguePenalty(actor, "s").penalty;
-    const sThr = sTot + testMod + sFatPen;
-    const sRoll = await new Roll("1d100").evaluate();
-    allRolls.push(sRoll);
-    const sRes = evalTest(sRoll.total, sThr, testOpts(actor, "s"));
-    if (!sRes.success && actor.type !== "vehicle") {
-      await _commitTargetPatch(token, actor, { "system.conditions.prone": true });
+    if (actor.type === "vehicle") {
+      // Книга Аэльдари #1752: если оружие с Blast и техника полностью в шаблоне — Operate (Surface) (A) − 10×X, 1 крит за Провал (макс. 6).
+      const opBase = Number(actor.system?.derived?.effectiveOperate ?? actor.system?.operate) || 0;
+      const opMod = -(ratingVal * 10);
+      const opThr = opBase + opMod;
+      const opRoll = await new Roll("1d100").evaluate();
+      allRolls.push(opRoll);
+      const opRes = evalTest(opRoll.total, opThr);
+      const vb = evaluateVibroVehicleBlast(ratingVal, opRes.success, opRes.deg);
+      extraNote += `<div class="roll-threshold">〰️ <b>Вибро + Blast по технике — Operate (Surface) (A) ${opMod}:</b> база <b>${opBase}</b> → порог <b>${opThr}</b>, 1d100 = <b>${opRoll.total}</b> → ${opRes.success
+        ? `<span class="roll-success">пилот удержал машину (без критов)</span>`
+        : `<span class="roll-failure">провал (${opRes.deg} ст.) → <b>${vb.critCount}</b> Крит. Поврежд. (1 за Провал, макс. 6; если техника полностью в шаблоне Blast)</span>`}</div>`;
+    } else {
+      const sTot = actor.system.characteristics?.s?.total ?? 0;
+      const sFatPen = evaluateFatiguePenalty(actor, "s").penalty;
+      const sMod = ratingVal > 0 ? -(ratingVal * 10) : testMod;
+      const sThr = sTot + sMod + sFatPen;
+      const sRoll = await new Roll("1d100").evaluate();
+      allRolls.push(sRoll);
+      const sRes = evalTest(sRoll.total, sThr, testOpts(actor, "s"));
+      const kb = evaluateVibroKnockback(ratingVal, sRes.success, sRes.deg);
+      if (kb.prone) {
+        await _commitTargetPatch(token, actor, { "system.conditions.prone": true });
+      }
+      extraNote += `<div class="roll-threshold">〰️ <b>Вибро — отброс (S${sMod}${sFatPen ? " −10 уст." : ""}):</b> порог <b>${sThr}</b>, 1d100 = <b>${sRoll.total}</b> → ${sRes.success
+        ? `<span class="roll-success">устоял</span>`
+        : `<span class="roll-failure">отброшен на ${kb.knockedBackMeters} м${kb.prone ? ` и сбит с ног (Ничком, ${sRes.deg} Провалов ≥ 5)!` : ` (${sRes.deg} Провалов; Ничком только при 5+)`}</span>`}</div>`;
     }
-    extraNote += `<div class="roll-threshold">〰️ <b>Вибро — отброс (S${testMod}${sFatPen ? " −10 уст." : ""}):</b> порог <b>${sThr}</b>, 1d100 = <b>${sRoll.total}</b> → ${sRes.success ? `<span class="roll-success">устоял</span>` : `<span class="roll-failure">отброшен на ${ratingVal} м и сбит с ног (Ничком)!</span>`}</div>`;
   }
   if (kind === "distortion") {
+    const isVeh = actor.type === "vehicle";
     const dRoll = await new Roll("1d100").evaluate();
     allRolls.push(dRoll);
     const dv = dRoll.total;
-    const dText = dv <= 10 ? "Пространственный сдвиг: цель смещается на 1d10 м в случайном направлении (оглушена 1 раунд)."
-      : dv <= 25 ? "Искажение плоти/брони: −2 AP в зоне попадания и 1d5 Усталости."
-      : dv <= 45 ? "Разрыв континуума: цель затянута на полшага в Варп — Ослеплена и Оглушена на 1d5 раундов."
-      : dv <= 65 ? "Варп-вывих: 1d10+5 непоглощаемого X-урона и Кровотечение (2)."
-      : dv <= 85 ? "Выворачивание: конечность/узел изуродован (бесполезна), +2d5 Порчи (если не иммунна)."
-      : "Аннигиляция: фрагмент цели проваливается в Варп — мгновенный Крит-эффект 8+ (или уничтожение узла техники).";
-    extraNote += `<div class="roll-threshold">🕳️ <b>Таблица Деформирования (1d100 = ${dv}):</b> ${dText}</div>`;
+    const entry = distortionTableResult(dv, { isVehicle: isVeh });
+    extraNote += `<div class="roll-threshold">🕳️ <b>Таблица Деформирования (${isVeh ? "техника" : "не-техника"}, 1d100 = ${dv} · ${esc(entry.range)}):</b> <b>${esc(entry.title)}:</b> ${esc(entry.text)}</div>`;
   }
 
   // Доп. урон (Токсичное, Грав, Погибель, Вибро, Деформирование) — через applyDamageToToken
@@ -388,6 +512,8 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
   // Flame НЕ наносит мгновенного непоглощаемого урона — его рейтинг уходит в Горение!
   let dmgNote = "";
   const effDmgFormula = isFlame ? ""
+    : (kind === "vibro" && actor.type === "vehicle") ? ""
+    : (kind === "distortion" && actor.type === "vehicle") ? String(ratingVal)
     : (!resisted && kind === "grav") ? `1d10 + ${deg}`
     : (!resisted && kind === "bane") ? String(deg)
     : (!resisted && (kind === "vibro" || kind === "distortion")) ? String(ratingVal + deg)
@@ -400,7 +526,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     if (dmg > 0) {
       const extraDmgType = kind === "grav" ? "impact"
         : kind === "bane" ? "chemical"
-        : kind === "distortion" ? "blast"
+        : (kind === "distortion" || kind === "vibro") ? "blast"
         : "energy";
       const extraSubtype = kind === "grav" ? "Cr" : "";
       const applied = await applyDamageToToken(token, {
@@ -415,7 +541,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
         ignoreShield: true,
         ignoreArmor: true
       }, { attackMessageId });
-      dmgNote = `<div class="roll-threshold">${rollIcon("burst","#ffb84d")}Доп. непоглощаемый урон${kind === "grav" ? " (I(Cr) в ногу/торс)" : kind === "bane" ? " (C, Погибель — минуя иммунитет к ядам)" : ""}: <b>${dmg}</b>${!actor.isOwner && applied ? " (отправлено ГМу)" : ""}</div>`;
+      dmgNote = `<div class="roll-threshold">${rollIcon("burst","#ffb84d")}Доп. непоглощаемый урон${kind === "grav" ? " (I(Cr) в ногу/торс)" : kind === "bane" ? " (C, Погибель — минуя иммунитет к ядам)" : (kind === "vibro" || kind === "distortion") ? " (X, взрывной)" : ""}: <b>${dmg}</b>${!actor.isOwner && applied ? " (отправлено ГМу)" : ""}</div>`;
     }
   }
 

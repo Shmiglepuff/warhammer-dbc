@@ -456,9 +456,10 @@ const _WEAPON_MODS_LIBRARY = [
 // Модификации оружия из docx книг Аэльдари (aeldari-gear-ext.mjs): эльдарские и друкхарийские.
 for (const x of AEL_WMODS_EXT) {
   _WEAPON_MODS_LIBRARY.push(WM(x.name, {
-    folder: x.folder, parent: x.parent, cat: x.cat, group: x.cat === "melee" ? "materials" : "other", r: x.r,
+    folder: x.folder, parent: x.parent, cat: x.cat, group: x.group || (x.cat === "melee" ? "materials" : "other"), r: x.r,
+    req: x.req, book: x.book || (String(x.folder || "").startsWith("Друкхари") ? "aeldari-branches" : "aeldari"),
     desc: x.desc,
-    effects: { damageMod: x.dmg || 0, penMod: x.pen || 0, rangeMod: x.rng || 0,
+    effects: { damageMod: x.dmg || 0, penMod: x.pen || 0, rangeMod: x.rng || 0, weightPct: x.weightPct || 0,
                addProps: x.wp || [], removeProps: [...(x.rm || [])] }
   }));
 }

@@ -44,6 +44,39 @@ const LOCATION_TO_ARMOR = {
   "Глаз (Голова)":    "head"
 };
 
+// ─── Исключения силовых щитов для Деформирования (Distortion X, Книга Аэльдари #1729) ──
+const DISTORTION_EXEMPT_SHIELD_RES = [
+  /Stasis\s*Shield|Стазис[\s-]*[а-яё]*\s*Щит/i,
+  /Personal\s*Void|Личн[а-яё]*\s+Пустотн/i,
+  /Archeotech\s*Refractor|Археотех[а-яё]*\s+Рефрактор/i,
+  /Shadow\s*Field|Тенев[а-яё]*\s+Пол/i,
+  /Force\s*Barrier|Психосилов[а-яё]*\s+Барьер/i
+];
+
+/**
+ * Проверить работу силового щита против свойства Distortion (X) (Книга Аэльдари #1729):
+ *  • Игнорирует все щиты, КРОМЕ: Сквозных (penetrating/Through), Best.Q Железного Нимба,
+ *    Стазис Щита, Личного Пустотного Щита, Археотехового Рефрактора, Теневого Поля Друкхари
+ *    и Психосилового Барьера.
+ *  • К этим исключениям применяется штраф рейтинга −X×5.
+ */
+export function evaluateDistortionShield({ name = "", shieldType = "", quality = "common", rating = 0 } = {}, distortionRating = 0) {
+  const x = Math.max(0, Number(distortionRating) || 0);
+  const baseRating = Math.max(0, Number(rating) || 0);
+  if (x <= 0) return { exempt: true, effectiveRating: baseRating, penalty: 0 };
+  const nm = String(name || "");
+  const q = String(quality || "common").toLowerCase();
+  const st = String(shieldType || "").toLowerCase();
+  const isThrough = st === "penetrating" || st === "through";
+  const isBestIronHalo = q === "best" && /Iron\s*Halo|Железн[а-яё]*\s+Нимб/i.test(nm);
+  const matchesNamed = DISTORTION_EXEMPT_SHIELD_RES.some(re => re.test(nm));
+  if (!isThrough && !isBestIronHalo && !matchesNamed) {
+    return { exempt: false, effectiveRating: 0, penalty: 0 };
+  }
+  const penalty = x * 5;
+  return { exempt: true, effectiveRating: Math.max(0, baseRating - penalty), penalty };
+}
+
 // ─── Бросок щита ─────────────────────────────────────────────────────────────
 /**
  * Выполняет бросок активного щита при получении урона.
@@ -53,11 +86,12 @@ const LOCATION_TO_ARMOR = {
  *   { blocked: false, overloaded: false }     — щит не сработал
  *   null                                      — нет активного щита
  */
-async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, ignoreDome = false } = {}) {
-  // Ищем самый мощный активный щит (по currentRating), включая встроенные щиты имплантов (стр. 240).
+async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, ignoreDome = false, distortionRating = 0 } = {}) {
+  // Ищем самый мощный активный щит (по эффективному рейтингу), включая встроенные щиты имплантов (стр. 240).
   //  • Освящённое оружие (skipWarp) пропускает чародейские (варп) щиты (стр. 170).
   //  • Против Варп-Оружия не работают технологические щиты Poor.Q (стр. 170).
   //  • Приём «Пила» игнорирует щиты-купола (стр. 38).
+  //  • Деформирование (X): пропускает все щиты кроме исключений (им −X×5 к рейтингу).
   const candidates = [];
   for (const i of actor.items.contents) {
     let s = null, p = "system.", qual = "common";
@@ -73,24 +107,26 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
     if (skipWarp && nat === "warp") continue;
     if (warpWeapon && nat === "technological" && qual === "poor") continue;
     if (ignoreDome && typ === "dome") continue;
-    candidates.push({ item: i, s, p, qual });
+    const distEval = evaluateDistortionShield({ name: i.name, shieldType: typ, quality: qual, rating: s.currentRating ?? 0 }, distortionRating);
+    if (!distEval.exempt) continue;
+    candidates.push({ item: i, s, p, qual, effRating: distEval.effectiveRating, distPenalty: distEval.penalty });
   }
-  candidates.sort((a, b) => (b.s.currentRating ?? 0) - (a.s.currentRating ?? 0));
+  candidates.sort((a, b) => (b.effRating ?? 0) - (a.effRating ?? 0));
   let picked = candidates[0];
-  // Чародейский Барьер (Тзинч, Книга Хаоса): не перегружающийся чародейский щит-купол 1–35.
-  const hasSorcerousBarrier = !skipWarp && !ignoreDome
+  // Чародейский Барьер (Тзинч, Книга Хаоса): не перегружающийся чародейский щит-купол 1–35 (не исключение для Distortion).
+  const hasSorcerousBarrier = !skipWarp && !ignoreDome && !(distortionRating > 0)
     && !actor.getFlag?.("warhammer-dbc", "sorcerousBarrierOff")
     && ((actor.type === "daemon" && actor.system.allegiance === "tzeentch")
       || actor.items?.some(i => i.type === "trait" && /Sorcerous Barrier|Чародейский Барьер/i.test(i.name)));
-  if (hasSorcerousBarrier && (!picked || (picked.s.currentRating ?? 0) < 35)) {
+  if (hasSorcerousBarrier && (!picked || (picked.effRating ?? 0) < 35)) {
     picked = {
       item: { name: "Чародейский Барьер (Тзинч)", update: async () => {} },
       s: { currentRating: 35, overloadThreshold: 0, shieldType: "dome", shieldNature: "warp" },
-      p: "", qual: "common"
+      p: "", qual: "common", effRating: 35, distPenalty: 0
     };
   }
-  // Защитное Поле друкхарийской брони (Психокостяной Тканый 1–25/5, Призрачная Броня 1–35/1).
-  if (!ignoreDome && actor.system?.fieldShield) {
+  // Защитное Поле друкхарийской брони (Психокостяной Тканый 1–25/5, Призрачная Броня 1–35/1) — купол, не исключение для Distortion.
+  if (!ignoreDome && !(distortionRating > 0) && actor.system?.fieldShield) {
     const fs = actor.system.fieldShield;
     const armorItems = actor.items?.contents ?? [];
     const hasFieldSuit = armorItems.some(i => i.type === "armor" && i.system?.equipped && fieldSuitFor(i));
@@ -99,7 +135,7 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
       : null;
     const fieldAllowed = hasFieldSuit ? Boolean(activeFieldArmor) : !fs.overloaded;
     const fRating = Number(fs.ratingMax) || 0;
-    if (fieldAllowed && fRating > 0 && (!picked || (picked.s.currentRating ?? 0) < fRating)) {
+    if (fieldAllowed && fRating > 0 && (!picked || (picked.effRating ?? 0) < fRating)) {
       picked = {
         item: {
           name: `Защитное поле брони (1–${fRating}/${fs.overload ?? 0})`,
@@ -115,7 +151,7 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
           }
         },
         s: { currentRating: fRating, overloadThreshold: Number(fs.overload) || 0, shieldType: "dome", shieldNature: "technological" },
-        p: "", qual: "common", isFieldArmor: true
+        p: "", qual: "common", isFieldArmor: true, effRating: fRating, distPenalty: 0
       };
     }
   }
@@ -123,18 +159,19 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
   const psyFF = actor.system?.psyForceField || actor.system?.derived?.psyForceField;
   if (!skipWarp && !ignoreDome && psyFF) {
     const pRating = Number(psyFF.rating) || 0;
-    if (pRating > 0 && (!picked || (picked.s.currentRating ?? 0) < pRating)) {
+    const pDist = evaluateDistortionShield({ name: psyFF.label || "Психический щит", shieldType: "dome", quality: "common", rating: pRating }, distortionRating);
+    if (pDist.exempt && pRating > 0 && (!picked || (picked.effRating ?? 0) < pDist.effectiveRating)) {
       picked = {
         item: { name: `${psyFF.label || "Психический щит"} (1–${pRating})`, update: async () => {} },
         s: { currentRating: pRating, overloadThreshold: 0, shieldType: "dome", shieldNature: "warp" },
-        p: "", qual: "common"
+        p: "", qual: "common", effRating: pDist.effectiveRating, distPenalty: pDist.penalty
       };
     }
   }
   if (!picked) return null;
 
-  const { item: shieldItem, s, p, qual } = picked;
-  const rating       = s.currentRating ?? 0;
+  const { item: shieldItem, s, p, qual, effRating, distPenalty = 0 } = picked;
+  const rating       = effRating ?? (s.currentRating ?? 0);
   const threshold    = applyShieldOverloadQuality(s.overloadThreshold ?? 0, qual);
   const shieldType   = s.shieldType || "dome";
   const shieldNature = s.shieldNature || "technological";
@@ -201,7 +238,7 @@ async function _rollActiveShield(actor, { skipWarp = false, warpWeapon = false, 
           <span class="${resultClass}">${resultLabel}</span>
         </div>
         <div class="roll-threshold" style="font-size:0.85em; opacity:0.8;">
-          Рейтинг: <b>${rating}</b>
+          Рейтинг: <b>${rating}</b>${distPenalty > 0 ? ` (Деформирование −${distPenalty})` : ""}
           ${threshold > 0 ? `| Порог перегрузки: <b>${threshold}</b>` : ""}
           | Тип: <b>${typeLabel}</b>
           | Природа: <b>${natureLabel}</b>
@@ -266,9 +303,12 @@ export async function applyDamageToActor(actor, damageData) {
     critBonus = 0,      // Crippling Strike / Crack Shot: +Dmg, если урон уводит Раны в минус
     changeRating = 0,   // Перемены (X, Тзинч): +X Pen vs бездушных/техники; −X AP укрытий
     baneRating = 0,     // Погибель (X, Нургл): при пробитии — T−10×X или Провалы непоглощ. C-урона
-    distortion = false, // Деформирование (X, Эльдар): игнорирует AP, Поглощение и любые щиты
+    distortion = false, // Деформирование (X, Эльдар): основной удар поглощается нормально; щиты игнор кроме исключений (−X×5); доп. T−10×X → +X+DoF непоглощ. X
+    distortionRating = 0,
     unsoakable = false  // Непоглощаемый урон (психосилы/особые эффекты)
   } = damageData;
+  const distRating = Math.max(0, Number(distortionRating) || (typeof distortion === "number" ? distortion : (distortion ? 1 : 0)));
+  const hasDistortion = distRating > 0;
   let rawDamage = damageData.rawDamage;
   let extreme   = extremeIn;
   if (helpless) rawDamage *= 2;
@@ -289,10 +329,13 @@ export async function applyDamageToActor(actor, damageData) {
   let tb, armorAP, effArmorAP, totalAbsorption;
   let effectivePenetration = penetration || 0;
 
-  if (distortion) {
-    tb = 0; armorAP = 0; effArmorAP = 0; totalAbsorption = 0;
-    armorNotes.push("Деформирование (Distortion): игнорирует AP, Поглощение и щиты");
-  } else if (unsoakable) {
+  if (hasDistortion) {
+    // Книга Аэльдари #1729: основное попадание поглощается AP и T.b нормально;
+    // непоглощаемым является только доп. X+Провалы урон при провале теста T−10×X.
+    armorNotes.push(`Деформирование (${distRating}): щиты кроме исключений игнорируются (исключения −${distRating * 5}); тест T−${distRating * 10} → +${distRating}+Провалы непоглощ. X`);
+  }
+
+  if (unsoakable) {
     tb = 0; armorAP = 0; effArmorAP = 0; totalAbsorption = 0;
     armorNotes.push("Непоглощаемый урон: игнорирует AP и T.b");
   } else if (warpSoak) {
@@ -457,8 +500,10 @@ export async function applyDamageToActor(actor, damageData) {
   if (helpless) armorNotes.push(`Цель Беспомощна: урон ×2 (${damageData.rawDamage} → ${rawDamage})`);
 
   // ── Бросок силового щита ПОСЛЕ Поглощения (стр. 240: только если прошёл непоглощённый урон) ──
-  const shieldResult = (!ignoreShield && !distortion && netDamage > 0) ? await _rollActiveShield(actor,
-    { skipWarp: sanctified, warpWeapon: warpSoak, ignoreDome }) : null;
+  // Для Distortion ignoreShield из свойств оружия не отменяет проверку щитов-исключений (им −X×5).
+  const skipAllShields = ignoreShield && !hasDistortion;
+  const shieldResult = (!skipAllShields && netDamage > 0) ? await _rollActiveShield(actor,
+    { skipWarp: sanctified, warpWeapon: warpSoak, ignoreDome, distortionRating: distRating }) : null;
   if (shieldResult?.blocked) return { netDamage: 0, blocked: true };
   if (baneRating > 0 && netDamage > 0) {
     armorNotes.push(`Погибель (${baneRating}): тест T−${baneRating * 10} или Провалы непоглощаемого C-урона`);
@@ -492,11 +537,11 @@ export async function applyDamageToActor(actor, damageData) {
   const actorUpdate = {};
 
   // Аблативные Раны брони (сверхброня, стр. 235) тратятся РАНЬШЕ настоящих и проверки ухода в минус.
-  // Не работают против игнора брони, Distortion, Unsoakable и Warp Weapon.
+  // Не работают против игнора брони, Unsoakable и Warp Weapon.
   let ablativeLine = "";
   let armorAblativeAbsorbed = 0;
   const pierced = netDamage;
-  if (netDamage > 0 && !damageData.ignoreArmor && !distortion && !unsoakable && !warpSoak) {
+  if (netDamage > 0 && !damageData.ignoreArmor && !unsoakable && !warpSoak) {
     // Незакрытые части (AP «Х» = 0, напр. голова Центуриона) или снятый шлем аблативные Раны не берут.
     const abl = actor.items.find(i => i.type === "armor" && i.system.equipped
       && !(armorKey === "head" && isHelmetOffEffective(i))
@@ -516,9 +561,9 @@ export async function applyDamageToActor(actor, damageData) {
     }
   }
 
-  // Временные аблативные слои (ablativeLayers + ActiveEffect aeAblative) — не поглощают Distortion / Unsoakable.
+  // Временные аблативные слои (ablativeLayers + ActiveEffect aeAblative) — не поглощают Unsoakable.
   let tempAblativeAbsorbed = 0;
-  if (netDamage > 0 && !distortion && !unsoakable && getSetting("autoAbsorbAblative", true)) {
+  if (netDamage > 0 && !unsoakable && getSetting("autoAbsorbAblative", true)) {
     const ablRes = consumeAllAblativePools(actor, netDamage);
     if (ablRes.absorbed > 0) {
       tempAblativeAbsorbed = ablRes.absorbed;
@@ -608,7 +653,7 @@ export async function applyDamageToActor(actor, damageData) {
   const propNotes = [];
   if (primitive)   propNotes.push("Примитивное: высокотех. AP ×2 (не более +6)");
   if (felling > 0) propNotes.push(`Разящее ${felling}: −Сверхъест. T`);
-  if (ignoreShield && !warpSoak) propNotes.push("Силовое поле проигнорировано");
+  if (ignoreShield && !warpSoak && !hasDistortion) propNotes.push("Силовое поле проигнорировано");
   propNotes.push(...armorNotes);
 
   const armorBreakdown = warpSoak
@@ -736,7 +781,7 @@ function hordeHit(actor, d) {
   if (d.primitive && ap > 0) ap += Math.min(ap, 6);
   const effPen = Math.max(0, Number(d.penetration) || 0);
   let soak;
-  if (d.distortion || d.unsoakable) {
+  if (d.unsoakable) {
     soak = 0;
   } else if (d.warpSoak) {
     soak = sys.characteristics?.wp?.bonus ?? 0;
@@ -747,7 +792,7 @@ function hordeHit(actor, d) {
     soak = effAP + tb;
   }
   const raw   = (Number(d.rawDamage) || 0) * (d.helpless ? 2 : 1);
-  const pierced = (d.distortion || d.unsoakable) ? (raw > 0 || !!d.extreme) : (raw > soak || !!d.extreme);
+  const pierced = d.unsoakable ? (raw > 0 || !!d.extreme) : (raw > soak || !!d.extreme);
   // Рукопашник Размера 1+ против Орды существ Размера 0 и меньше: +1 попадание (стр. 54).
   const bigVsSmall = Number.isFinite(d.meleeSize) && d.meleeSize >= 1 && (Number(sys.sizeMod) || 0) <= 0;
   const hits  = 1 + (Number(d.hordeHits) || 0) + (bigVsSmall ? 1 : 0);
@@ -856,7 +901,7 @@ async function applyDamageList(actor, list) {
   // Мк III с тыльной бронёй: спрашиваем про заднюю арку 1 раз на весь залп, а не N модальных окон.
   if (actor.type !== "horde" && actor.type !== "vehicle" && list.length > 1 && actor.system?.absorption?.rear) {
     const needsRearPrompt = list.some(d =>
-      d.rearAttack === undefined && !d.ignoreArmor && !d.distortion && !d.unsoakable && !d.warpSoak
+      d.rearAttack === undefined && !d.ignoreArmor && !d.unsoakable && !d.warpSoak
       && d.hitLocation !== "Сочленение / Шея" && d.hitLocation !== "Глаз (Голова)"
     );
     if (needsRearPrompt) {

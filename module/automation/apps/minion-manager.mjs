@@ -16,6 +16,9 @@ import {
 import { calcDetailedReactions } from "../combat/reaction-tracker.mjs";
 
 const MASTIFF_NAME_RE = /кибер[- ]?мастиф|cyber[- ]?mastiff|\bmastiff\b|мастиф/i;
+const BEAST_NAME_RE = /завр|дракон|карнозавр|мегазавр|раптор|зверь|хищник|волк|медведь|конь|скакун|ящер|beast|saurian|dragon|carnosaur|raptor|hound|mount|pteranodon/i;
+const EXODITE_SUPPRESSED_TRAIT_RE = /\bBestial\b|\bStampede\b|Звериный|Паническое Бегство|Топот/i;
+const EXODITE_TRAIT_RE = /^Exodite\s*(\/|$)|^Экзодит\s*$/i;
 const FORBIDDEN_WEAPON_TYPES = new Set(["plasma", "melta"]);
 const FORBIDDEN_WEAPON_CLASSES = new Set(["heavy", "stationary", "launcher"]);
 const FORBIDDEN_WEAPON_NAME_RE = /\bplasma\b|\bmelta\b|плазм|мельт/i;
@@ -62,6 +65,7 @@ function isActorDead(doc) {
 
 const ROLE_LABELS = {
   mastiff: "Кибермастиф",
+  beast: "Зверь (Экзодит)",
   bodyguard: "Телохранитель",
   scout: "Разведчик",
   gunner: "Стрелок",
@@ -72,14 +76,16 @@ function normalizeMinionEntry(raw) {
   if (!raw || typeof raw !== "object") return null;
   const uuid = String(raw.uuid || "").trim();
   if (!uuid) return null;
-  const role = String(raw.role || (raw.isMastiff ? "mastiff" : "minion")).trim() || "minion";
+  const role = String(raw.role || (raw.isMastiff ? "mastiff" : (raw.isBeast ? "beast" : "minion"))).trim() || "minion";
   const isMastiff = Boolean(raw.isMastiff || role === "mastiff" || MASTIFF_NAME_RE.test(String(raw.alias || "")));
+  const isBeast = Boolean(raw.isBeast || role === "beast" || (!isMastiff && BEAST_NAME_RE.test(String(raw.alias || ""))));
   return {
     uuid,
     alias: String(raw.alias || "").trim(),
-    role: isMastiff && role === "minion" ? "mastiff" : role,
+    role: isMastiff && role === "minion" ? "mastiff" : (isBeast && role === "minion" ? "beast" : role),
     initiativeSync: raw.initiativeSync !== false,
-    isMastiff
+    isMastiff,
+    isBeast
   };
 }
 
@@ -149,7 +155,7 @@ export function getLinkedMinions(ownerActor) {
 /**
  * Привязать миньона к хозяину. Проверяет права, запрещает дубликаты и самопривязку.
  */
-export async function linkMinion(ownerActor, { uuid, alias = "", role = "minion", initiativeSync = true, isMastiff = false } = {}) {
+export async function linkMinion(ownerActor, { uuid, alias = "", role = "minion", initiativeSync = true, isMastiff = false, isBeast = false } = {}) {
   const existing = getLinkedMinions(ownerActor);
   if (!ownerActor) {
     return { ok: false, reason: "no-owner", minions: existing };
@@ -174,7 +180,8 @@ export async function linkMinion(ownerActor, { uuid, alias = "", role = "minion"
     alias,
     role,
     initiativeSync,
-    isMastiff
+    isMastiff,
+    isBeast
   });
   const updated = [...existing, entry];
   await setFlag(ownerActor, MODULE_ID, "minions", updated);
@@ -397,6 +404,138 @@ export function validateZagonshchikPackLimits(ownerActor, linkedMinions = null, 
     errors,
     warnings
   };
+}
+
+/** Проверить, является ли хозяин Экзодитом (или Иннари с Прошлым Экзодита; Ответвления #3295). */
+export function isExoditeOwner(ownerActor) {
+  const sys = ownerActor?.system || {};
+  if (sys.race === "exodite") return true;
+  if (sys.race === "ynnari" && sys.ynnariPast === "exodite") return true;
+  return actorItems(ownerActor).some(i => i?.type === "trait" && EXODITE_TRAIT_RE.test(String(i.name || "").trim()));
+}
+
+/** Определить, является ли привязанный миньон зверем. */
+export function isBeastMinion(link = null, doc = null) {
+  if (link?.isBeast || link?.role === "beast") return true;
+  if (doc?.system?.isBeast) return true;
+  const nm = String(doc?.name || link?.alias || "");
+  if (BEAST_NAME_RE.test(nm)) return true;
+  return actorItems(doc).some(i => i?.type === "trait" && EXODITE_SUPPRESSED_TRAIT_RE.test(String(i.name || "")));
+}
+
+/**
+ * Эффективные черты миньона-зверя с учётом присутствия хозяина-Экзодита на поле боя (Ответвления #3295):
+ * пока Экзодит в строю, его звери теряют черты Bestial и Stampede.
+ */
+export function getEffectiveMinionTraits(ownerActor, minionDoc) {
+  const traits = actorItems(minionDoc).filter(i => i?.type === "trait");
+  const active = isExoditeOwner(ownerActor) && !isDocDefeated(ownerActor) && isBeastMinion(null, minionDoc);
+  if (!active) return { traits, suppressed: [] };
+  const kept = [];
+  const suppressed = [];
+  for (const t of traits) {
+    if (EXODITE_SUPPRESSED_TRAIT_RE.test(String(t.name || ""))) suppressed.push(t);
+    else kept.push(t);
+  }
+  return { traits: kept, suppressed };
+}
+
+/**
+ * Оценка правил Экзодита для миньонов-зверей (Ответвления #3295):
+ *  • Игнорирует требования по Inf для миньонов-зверей.
+ *  • Дополнительные слоты миньонов-зверей: +P.b × 2.
+ *  • Одновременное обучение командам: до P.b × 3 зверей; приказ не добивать врага.
+ *  • Пока Экзодит на поле боя, его звери теряют черты Bestial и Stampede.
+ */
+export function evaluateExoditeBeastMinions(ownerActor, linkedMinions = null, resolvedMinionDocs = []) {
+  const links = Array.isArray(linkedMinions) ? linkedMinions.map(normalizeMinionEntry).filter(Boolean) : getLinkedMinions(ownerActor);
+  const isExodite = isExoditeOwner(ownerActor);
+  const perB = Math.max(
+    0,
+    Number(ownerActor?.system?.characteristics?.per?.bonus)
+      || Math.floor((Number(ownerActor?.system?.characteristics?.per?.total ?? ownerActor?.system?.characteristics?.per?.base) || 0) / 10)
+  );
+  const extraBeastSlots = isExodite ? perB * 2 : 0;
+  const maxTrainableBeasts = isExodite ? perB * 3 : 0;
+  const ownerOnBattlefield = isExodite && !isDocDefeated(ownerActor);
+
+  let activeBeasts = 0;
+  const beastEntries = [];
+  const suppressedTraits = [];
+  for (const link of links) {
+    const doc = findResolvedDocForLink(link, resolvedMinionDocs);
+    if (!isBeastMinion(link, doc)) continue;
+    const defeated = isDocDefeated(doc);
+    if (!defeated) activeBeasts += 1;
+    const eff = doc ? getEffectiveMinionTraits(ownerActor, doc) : { traits: [], suppressed: [] };
+    for (const tr of eff.suppressed) {
+      suppressedTraits.push({
+        minionUuid: link.uuid,
+        minionName: doc?.name || link.alias || link.uuid,
+        traitId: tr.id || tr._id || "",
+        traitName: tr.name || ""
+      });
+    }
+    beastEntries.push({
+      uuid: link.uuid,
+      name: doc?.name || link.alias || link.uuid,
+      defeated,
+      suppressedCount: eff.suppressed.length,
+      suppressedNames: eff.suppressed.map(t => t.name)
+    });
+  }
+
+  const hasMinionTalent = actorItems(ownerActor).some(i => i?.type === "talent" && /Minion of Chaos|Миньон Хаоса/i.test(String(i.name || "")));
+  const infB = Math.max(
+    0,
+    Number(ownerActor?.system?.characteristics?.inf?.bonus)
+      || Math.floor((Number(ownerActor?.system?.characteristics?.inf?.total ?? ownerActor?.system?.characteristics?.inf?.base) || 0) / 10)
+  );
+  const baseSlots = hasMinionTalent ? Math.max(1, infB) : 0;
+  const maxBeastSlots = baseSlots + extraBeastSlots;
+  const errors = [];
+  if (isExodite && activeBeasts > maxBeastSlots) {
+    errors.push({
+      code: "exodite-beast-cap-exceeded",
+      severity: "error",
+      activeBeasts,
+      maxBeastSlots,
+      message: `Превышен лимит миньонов-зверей Экзодита: ${activeBeasts} / ${maxBeastSlots} (бонус Экзодита +P.b×2 = +${extraBeastSlots}, без требований Inf).`
+    });
+  }
+
+  return {
+    isExodite,
+    ignoresInfamyReq: isExodite,
+    perBonus: perB,
+    extraBeastSlots,
+    maxBeastSlots,
+    maxTrainableBeasts,
+    ownerOnBattlefield,
+    activeBeasts,
+    beastEntries,
+    suppressedTraits,
+    valid: errors.length === 0,
+    errors
+  };
+}
+
+/**
+ * Снять черты Bestial / Stampede с миньона-зверя Экзодита (сохраняя список снятых во флаге на случай восстановления).
+ */
+export async function applyExoditeBeastSuppression(ownerActor, minionDoc) {
+  if (!isExoditeOwner(ownerActor) || !minionDoc || !canEditActor(minionDoc)) {
+    return { ok: false, removed: [] };
+  }
+  const { suppressed } = getEffectiveMinionTraits(ownerActor, minionDoc);
+  if (!suppressed.length) return { ok: true, removed: [] };
+  const ids = suppressed.map(t => t.id || t._id).filter(Boolean);
+  const names = suppressed.map(t => t.name).filter(Boolean);
+  if (ids.length && typeof minionDoc.deleteEmbeddedDocuments === "function") {
+    await minionDoc.deleteEmbeddedDocuments("Item", ids);
+  }
+  await setFlag(minionDoc, MODULE_ID, "exoditeSuppressedTraits", names);
+  return { ok: true, removed: names };
 }
 
 /**
@@ -737,6 +876,35 @@ export function createMinionManagerClass() {
       );
       const resolvedDocs = resolvedPairs.map(p => p.doc).filter(Boolean);
       const validation = validateZagonshchikPackLimits(owner, links, resolvedDocs);
+      const exoditeInfo = evaluateExoditeBeastMinions(owner, links, resolvedDocs);
+
+      const exoditeBannerHtml = exoditeInfo.isExodite ? `
+        <section class="wda-panel wda-pack-status wda-exodite-beasts">
+          <div class="wda-caps-grid">
+            <div class="wda-cap-pill">
+              <span class="wda-cap-lbl">Звери Экзодита (+P.b×2, без Inf)</span>
+              <strong class="wda-cap-val ${exoditeInfo.activeBeasts > exoditeInfo.maxBeastSlots ? "is-danger" : ""}">${esc(exoditeInfo.activeBeasts)} / ${esc(exoditeInfo.maxBeastSlots)}</strong>
+            </div>
+            <div class="wda-cap-pill">
+              <span class="wda-cap-lbl">Обучение командам (P.b×3)</span>
+              <strong class="wda-cap-val">до ${esc(exoditeInfo.maxTrainableBeasts)}</strong>
+            </div>
+            <div class="wda-cap-pill">
+              <span class="wda-cap-lbl">Bestial / Stampede</span>
+              <strong class="wda-cap-val">${exoditeInfo.ownerOnBattlefield ? "Сняты на поле боя" : "Неактивно (вне боя)"}</strong>
+            </div>
+          </div>
+          ${exoditeInfo.errors.map(err => `
+            <div class="wda-validation-banner is-error">
+              <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              <span>${esc(err.message)}</span>
+            </div>`).join("")}
+          ${exoditeInfo.suppressedTraits.length ? `
+            <div class="wda-validation-banner is-warn">
+              <i class="fa-solid fa-paw" aria-hidden="true"></i>
+              <span>Экзодит подавляет Bestial / Stampede у зверей: ${esc(exoditeInfo.suppressedTraits.map(t => `${t.minionName}: ${t.traitName}`).join("; "))}.</span>
+            </div>` : ""}
+        </section>` : "";
 
       const showPackBanner = validation.isZagonshchik || validation.activeMastiffs > 0 || validation.errors.length > 0 || validation.warnings.length > 0;
       const alertsHtml = showPackBanner ? `
@@ -779,6 +947,9 @@ export function createMinionManagerClass() {
             const conds = extractActiveConditions(doc);
             const roleLabel = ROLE_LABELS[link.role] || link.role;
             const canRollMinion = Boolean(doc) && canEditActor(doc);
+            const beastSupp = (exoditeInfo.ownerOnBattlefield && doc && isBeastMinion(link, doc))
+              ? getEffectiveMinionTraits(owner, doc).suppressed
+              : [];
 
             return `
               <article class="wda-minion-card ${link.isMastiff ? "is-mastiff" : ""}" data-minion-uuid="${esc(link.uuid)}">
@@ -787,6 +958,7 @@ export function createMinionManagerClass() {
                   <div class="wda-minion-head">
                     <strong class="wda-minion-name">${esc(displayName)}</strong>
                     <span class="wda-role-badge ${link.isMastiff ? "is-mastiff" : ""}">${esc(roleLabel)}</span>
+                    ${exoditeInfo.ownerOnBattlefield && isBeastMinion(link, doc) ? `<span class="wda-role-badge">Без Bestial/Stampede</span>` : ""}
                     <label class="wda-sync-toggle" title="Синхронизировать инициативу сразу после хозяина">
                       <input type="checkbox" data-wda-sync-toggle="${esc(link.uuid)}" ${link.initiativeSync ? "checked" : ""} ${!editable ? "disabled" : ""}>
                       <span>Иниц.</span>
@@ -805,6 +977,7 @@ export function createMinionManagerClass() {
                   </div>
                 </div>
                 <div class="wda-minion-actions">
+                  ${beastSupp.length && canRollMinion ? `<button type="button" class="wda-btn wda-btn-sm" data-wda-exodite-suppress="${esc(link.uuid)}" title="Снять Bestial / Stampede (черта Экзодита)"><i class="fa-solid fa-paw" aria-hidden="true"></i> Снять Bestial/Stampede</button>` : ""}
                   <button type="button" class="wda-btn wda-btn-sm" data-wda-minion-roll="${esc(link.uuid)}" title="Быстрый бросок атаки / Бдительности" ${!canRollMinion ? "disabled" : ""}>
                     <i class="fa-solid fa-dice-d20" aria-hidden="true"></i> Бросок
                   </button>
@@ -844,6 +1017,7 @@ export function createMinionManagerClass() {
           </header>
 
           <div class="wda-scroll">
+            ${exoditeBannerHtml}
             ${alertsHtml}
             <section class="wda-minion-list">
               ${cardsHtml}
@@ -881,12 +1055,14 @@ export function createMinionManagerClass() {
         for (const tok of targets) {
           const a = tok.actor;
           const isMastiff = MASTIFF_NAME_RE.test(a.name || "");
+          const isBeast = !isMastiff && (isExoditeOwner(owner) || isBeastMinion(null, a)) && isBeastMinion(null, a);
           const res = await linkMinion(owner, {
             uuid: a.uuid || `Actor.${a.id}`,
             alias: a.name || "",
-            role: isMastiff ? "mastiff" : "minion",
+            role: isMastiff ? "mastiff" : (isBeast ? "beast" : "minion"),
             initiativeSync: true,
-            isMastiff
+            isMastiff,
+            isBeast
           });
           if (res.ok) added += 1;
         }
@@ -961,6 +1137,19 @@ export function createMinionManagerClass() {
             return;
           }
           doc.sheet?.render?.(true);
+        });
+      });
+
+      root.querySelectorAll("[data-wda-exodite-suppress]").forEach(btn => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          const doc = await resolveMinionActor(btn.dataset.wdaExoditeSuppress);
+          if (!doc) return;
+          const r = await applyExoditeBeastSuppression(owner, doc);
+          if (r.ok && r.removed.length) {
+            globalThis.ui?.notifications?.info?.(`Экзодит снял черты у «${doc.name}»: ${r.removed.join(", ")}.`);
+            this._renderIfNoHook();
+          }
         });
       });
 

@@ -266,7 +266,7 @@ export const ARCHETYPES = {
     wounds: "9+1d5",
     skills: "Acrobatics+20, Athletics+10, Deceive, Dodge+10, Forbidden Lore (Underworld)+10, Forbidden Lore (любые 2), Scholastic Lore (любое 1), Stealth+10, Survival+10, Tech-Use, Interrogate или Sleight of Hand",
     talents: "Backstab, Close Quarters, Deep Detox, Melee Training (любые 3), Lightning Reflexes, Paranoia, Poisoner, Weapon Training (любые 3), Slip Away или Speed Awareness или Sixth Sense",
-    gear: "Needler Pistol (Best.Q); Scorpion Tail (Good.Q, без тренировки) или Power Agonizer (Sword); Needler Rifle (Good.Q); Ranger Mesh Armor или Eldar Raider Armor; Crystallizer; Forgery Kit (Good.Q) или Comm Leach (Best.Q) или Auspex Spoofer (Good.Q); Runes of Fleetness (Good.Q) или Runes of Evasion (Good.Q) или Runes of Deception (Good.Q); 10 Ядов/Наркотиков до R2",
+    gear: "Needler Pistol (Best.Q); Scorpion Tail (Good.Q, без тренировки) или Agonizer; Needler Rifle (Good.Q); Ranger Mesh Armor или Eldar Raider Armor; Crystallizer; Forgery Kit (Good.Q) или Comm Leach (Best.Q) или Auspex Spoofer (Good.Q); Runes of Fleetness (Good.Q) или Runes of Evasion (Good.Q) или Runes of Deception (Good.Q); 10 Ядов/Наркотиков до R2",
     charBonus: { ag: 3, ws: 3 },
     infRoll: "3d5+10", requiredPath: "Путь Изгоя или Путь Жалящего Скорпиона",
     trait: { name: "Experimental Serum / Экспериментальная Сыворотка",
@@ -357,7 +357,8 @@ export const ARCHETYPES = {
     skills: "Athletics+10, Awareness+10, Common Lore (War)+10, Common Lore (любое 1), Dodge+10, Forbidden Lore (свой Аспект)+20, Forbidden Lore (любые 2), Parry+10, Tech-Use, Command+10 или Intimidate+10, Dodge+20 или Parry+20, Survival+10 или Stealth+10",
     talents: "Ambidextrous, Cold Hearted, Combat Sense, Eldar Weapon Training, Bodyguard или Disarm или Double Team, Chamber In или Double Tap или Trick Shooter, Quick Draw или Rapid Reload, Die Hard или Iron Jaw, Sure Strike или Deadeye Shot или Marksman, Two Weapon Wielder (любой 1) или Reposition",
     gear: "1 любое рукопашное оружие до R3 (Good.Q, кроме оружия Экзархов); 2 любых стрелковых оружия до R3 (Good.Q, кроме оружия Экзархов); Аспектная Броня своего Аспекта",
-    charBonus: {}, charChoice: "+5 и +2 к WS/BS/S/T/I (по выбору)",
+    charBonus: {}, charChoice: "+5 к WS/BS/S/T/I, +2 к любой другой Характеристике",
+    charChoiceRule: { first: { delta: 5, pool: ["ws", "bs", "s", "t", "int"] }, second: { delta: 2, pool: "any", distinct: true } },
     infRoll: "2d5+10", requiredPath: "Путь Воина",
     trait: { name: "Dedication to the Shrine / Приверженность Храму",
       benefit: "В начале сессии избирает один Путь Воина и одну Характеристику (кроме Inf/Cor): все успешные тесты на неё +1 Успех. +20 на обслуживание оружия/брони выбранного Аспекта." },
@@ -380,6 +381,7 @@ export const ARCHETYPES = {
     wounds: "10+1d5",
     skills: "Awareness+10, Dodge+10, Parry+10, Common Lore (любые 3), Scholastic Lore (любые 3), Forbidden Lore (любые 2), Acrobatics+20 или Athletics+10, Charm+10 или Intimidate+10, Medicae+10 или Tech-Use+10, Stealth+10 или Security+10",
     talentsNote: "7 Талантов 1-го уровня, 3 Таланта 2-го и 1 Талант 3-го — на выбор. Таланты «Смелости» недоступны до 2500 XP; теряет стартовый Jaded.",
+    freeTalentPool: { t1: 7, t2: 3, t3: 1, noBoldUntilXp: 2500 },
     gear: "1 любое рукопашное оружие R0 (Best.Q) или R1 (Good.Q) или R2; 1 любое стрелковое оружие R0 (Best.Q) или R1 (Good.Q) или R2; Eldar Raider Armor (Best.Q) или Guardian Armor",
     charBonus: {}, charChoice: "+6 к одной Характеристике, +3 к другой (по выбору)",
     infRoll: "1d5+5", requiredPath: "Любой",
@@ -391,7 +393,7 @@ export const ARCHETYPES = {
   // ─────────────────────────── ДРУКХАРИ ───────────────────────────
   drFreebooter: {
     name: "Вольный Стрелок", race: "drukhari", group: "Друкхари",
-    skills:  "Athletics+10, Awareness+10, Common Lore (War)+10, Medicae+10, Stealth+10, Tech-Use, Tech-Use+10 или Dodge+10, Trade (Armourer) или Trade (Weaponsmith)",
+    skills:  "Athletics+10, Awareness+10, Common Lore (War)+10, Stealth+10, Tech-Use, Tech-Use+10 или Medicae+10, Trade (Armourer) или Trade (Weaponsmith)",
     talents: "Ambidextrous, Cold Hearted, Combat Sense, Bodyguard или Disarm или Double Team, Chamber In или Double Tap или Trick Shooter, Quick Draw или Rapid Reload, Die Hard или Iron Jaw, Sure Strike или Deadeye Shot или Marksman, Two Weapon Wielder (любой 1) или Reposition",
     gear:    "Splinter Rifle (Good.Q) или Splinter Pistol; 1 любое стрелковое оружие R0 (Best.Q) или R1 (Good.Q) или R2; 2 Hekatrii Blade (Best.Q)",
     charBonus: { ws: 3, bs: 3 }, infRoll: "3d5+16", wounds: "10+1d5",
@@ -413,6 +415,7 @@ export const ARCHETYPES = {
     name: "Неприкаянный", race: "drukhari", group: "Друкхари",
     skills:  "Awareness+10, Dodge+10, Parry+10, Common Lore (любые 2), Scholastic Lore (любое 1), Forbidden Lore (любое 1), Acrobatics+20 или Athletics+10, Charm+10 или Intimidate+10, Medicae+10 или Tech-Use+10, Stealth+10 или Security+10",
     talents: "7 талантов 1 уровня, 2 таланта 2 уровня, 1 талант 3 уровня (на выбор)",
+    freeTalentPool: { t1: 7, t2: 2, t3: 1 },
     gear:    "1 любое рукопашное оружие R0 (Best.Q) или R1 (Good.Q) или R2; 1 любое стрелковое оружие R0 (Best.Q) или R1 (Good.Q) или R2",
     charBonus: { t: 3, s: 3 }, infRoll: "1d5+5", wounds: "11+1d5",
     trait: { name: "Couldn't Hurt / Не Помешает",
@@ -486,7 +489,7 @@ export const ARCHETYPES = {
     charBonus: { per: 3, int: 3 }, wounds: "11+1d5", infRoll: "2d5+10",
     skills:  "Medicae+10, Stealth+10, Survival+20 или Scholastic Lore (Beasts)+20",
     talents: "Quick Draw, Skilled Rider, Saddle Jump, Iron Jaw, Defensive Rider, Trot, Double Team или High Guard, Cleave или Tenacity или Wrestler",
-    gear:    "3 стандартных Примитивных рукопашных или стрелковых оружия (Best.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Wraith Weapon (до R1, Good.Q) или Power Weapon (до R2); 9 модификаций оружия (до R2); Броня Эльдар до R2; 2 скакуна до R2 с бронёй до R1",
+    gear:    "3 стандартных Примитивных рукопашных или стрелковых оружия (Best.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Wraithbone Weapon (до R1, Good.Q) или Power Weapon (до R2); 9 модификаций оружия (до R2); Броня Эльдар до R2; 2 скакуна до R2 с бронёй до R1",
     trait: { name: "Favorite Beast / Любимый Зверь",
       benefit: "Перед сессией выбирает одного из своих зверей и даёт ему трейт Touched By The Fate (+1)." },
     desc: "Владыка животных и стай рептилий: ухаживает, приручает и натравливает их на врагов."
@@ -496,8 +499,9 @@ export const ARCHETYPES = {
     charBonus: { int: 6 }, wounds: "10+1d5", infRoll: "2d5+10",
     skills:  "Common Lore (Tech)+10, Trade (Armourer)+10, Trade (Weaponsmith)+10, Tech-Use+10",
     skillsNote: "Все Trade от расы повышаются до +10, а уже бывшие +10 — до +20.",
+    upgradeRacialTrades: true,
     talents: "Total Recall, Workaholic, Foresight, Fabricator, Iron Jaw, Tenacity, Double Team или High Guard",
-    gear:    "3 стандартных Примитивных рукопашных или стрелковых оружия (Best.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Wraith Weapon (до R1, Good.Q) или Power Weapon (до R2); Броня Эльдар до R2; Combi-Tool (Best.Q)",
+    gear:    "3 стандартных Примитивных рукопашных или стрелковых оружия (Best.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Wraithbone Weapon (до R1, Good.Q) или Power Weapon (до R2); Броня Эльдар до R2; Combi-Tool (Best.Q)",
     trait: { name: "Ancient Traditions / Древние Традиции",
       benefit: "При крафте — 1 Очко Судьбы: успех теста с I.b×2 успехами; или 2 Очка Судьбы: в конце крафта качество предмета +1. Эффекты не складываются." },
     desc: "Один из сотен ремесленников племени; хранит знания о древних технологиях империи аэльдари."
@@ -507,7 +511,7 @@ export const ARCHETYPES = {
     charBonus: { ws: 5 }, charChoice: "+3 к S, T или BS (по книге «+3 S/T/BS»)", wounds: "13+1d5", infRoll: "3d5+10",
     skills:  "Scrutiny+10, Dodge+10, Parry+10, Command+10 или Intimidate+10",
     talents: "Berserk Charge, Bodyguard, Counter Attack, Swift Attack, Skilled Rider, Saddle Jump, Cleave или Tenacity",
-    gear:    "1 оружие типа Меч или Копьё до R3 (Good.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Aspect Armour (Good.Q) или Ghostplate Armour (Good.Q); любой Раптор с бронёй до R1",
+    gear:    "1 оружие типа Меч или Копьё до R3 (Good.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Aspect Armour (Good.Q) или Ghostplate Armour (Good.Q); Любой из Рапторов до R2 и набор брони до R2 (базово) для него",
     trait: { name: "Professional Horseman / Профессиональный Всадник",
       benefit: "Проваленный тест WS, S или P — можно потратить Очко Судьбы и преуспеть с 1 успехом." },
     desc: "Элитный воин племени верхом на малом завре, с оружием, переданным по наследству."
@@ -519,7 +523,7 @@ export const ARCHETYPES = {
     talents: "Aim Focus, Blind Fighting, Deadeye Shot, Die Hard, Light Sleeper, Pirouette, Snake Eater",
     gear:    "Wraithbone Bow (Good.Q) или Wraithbone Longbow (Good.Q) или Wraithbone Crossbow (Good.Q) или Wraithbone Hand Crossbow (Good.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Ranger Mesh Armour (Good.Q)",
     trait: { name: "Precise Hunting / Точная Охота",
-      benefit: "Очко Судьбы: выбранная цель — до конца боя/сцены в начале хода получает полу-прицеливание против всех зверей и этой цели. Ещё 1 ОС — полное прицеливание." },
+      benefit: "Очко Судьбы: выбранная цель — до конца боя/сцены в начале хода получает полу-прицеливание против всех зверей и этой цели. Ещё 1 ОД — полное прицеливание." },
     desc: "Загоняет добычу в высокой траве и под кронами — от динозавра до феникса."
   },
   exDragonPrince: {
@@ -527,7 +531,7 @@ export const ARCHETYPES = {
     charBonus: { fel: 5, int: 3 }, wounds: "12+1d5", infRoll: "4d5+14",
     skills:  "Charm+10, Command+10, Deceive+10, Parry+10 или Dodge+10, Scholastic Lore (Heraldry)+10",
     talents: "Air of Authority, Counter Attack, Iron Discipline, Protege, Lost Nobility, Skilled Rider, Saddle Jump",
-    gear:    "2 любых рукопашных оружия R1 (Best.Q) или R2 (Good.Q) или R3; 2 любых стрелковых оружия R1 (Best.Q) или R2 (Good.Q) или R3; Rune Armor (Good.Q); 2 элемента снаряжения до R3; скакун до R3 с бронёй до R2",
+    gear:    "2 любых рукопашных оружия R1 (Best.Q) или R2 (Good.Q) или R3; 2 любых стрелковых оружия R1 (Best.Q) или R2 (Good.Q) или R3; Aspect Armor (Good.Q, без свойства Aspect и особых свойств брони аспекта); 2 элемента снаряжения до R3; скакун до R3 с бронёй до R2",
     trait: { name: "Hereditary Nobility / Наследственная Благородность",
       benefit: "WS и F дружественны в расчёте продвижения, несмотря на покровительство. +5 на тесты с оружием типа Копьё или Меч." },
     desc: "Наследник Драконьего Лорда, отправившийся к звёздам со своим верным завром."
@@ -541,7 +545,7 @@ export const ARCHETYPES = {
     talentsNote: "Плюс 1250 опыта на психосилы.",
     gear:    "Power/Wraithbone Weapon (до R3, Best.Q); Farseer Armour (Good.Q); 2 Руны до R2 и 1 Руна до R3; Psychestone (Best.Q); записи Ритуалов на суммарную Редкость 11 (не выше R3 каждый)",
     trait: { name: "Knowing Forests / Знание Лесов",
-      benefit: "В начале сессии может взять трейт любого псайкерского архетипа эльдар (Пустотный Мечтатель, Провидец, Варлок, Духовидец, Певец Кости); новый трейт заменяет прошлый. Не может призывать Психокость, пока не получит Forbidden Lore (Bonesinger)+20 — до тех пор призывает лишь Психодерево (регенерация раз в 24 часа, в остальном как психокость). Фокус Дисциплины Мирового Певца." },
+      benefit: "В начале сессии может взять трейт любого псайкерского архетипа эльдар (Пустотный Мечтатель, Провидец, Варлок, Духовидец, Певец Кости); новый трейт заменяет прошлый. Не может призывать Психокость, пока не получит Forbidden Lore (Bonesinger)+20 — до тех пор призывает лишь Психодерево (регенерация раз в 24 часа, в остальном как психокость)." },
     desc: "Начинающий мировой певец (певец камня): его таинства чаще служат боевым практикам."
   },
   exExile: {
@@ -549,6 +553,7 @@ export const ARCHETYPES = {
     charBonus: {}, charChoice: "+6 к одной Характеристике и +3 к другой", wounds: "11+1d5", infRoll: "1d5+5",
     skills:  "Dodge+10, Parry+10, Common Lore (любые 3), Scholastic Lore (любые 2), Forbidden Lore (любые 2), Charm или Intimidate, Medicae или Tech-Use",
     talentsNote: "12 Талантов 1-го уровня, 3 Таланта 2-го уровня и 1 Талант 3-го уровня — на выбор.",
+    freeTalentPool: { t1: 12, t2: 3, t3: 1 },
     gear:    "2 ближних оружия (R0 Best.Q / R1 Good.Q / R2); 2 стрелковых оружия (R0 Best.Q / R1 Good.Q / R2); Любая броня (R0 Best.Q / R1 Good.Q / R2); Скакун до R2 с доспехом R1 или предмет арсенала до R2 (Good.Q)",
     trait: { name: "Eternal Exile / Вечное Изгнание",
       benefit: "+1 Очко Судьбы. Выбирает два Элитных Архетипа, которые сохраняют свою цену при покупке других; можно Сжечь Очко Судьбы, чтобы удешевить один из них на 1500 (не ниже 500). Им не нужны учителя или долгое обучение." },

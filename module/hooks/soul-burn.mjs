@@ -33,7 +33,34 @@ function _isVisibleOnSceneOrCombat(actor, token) {
   return false;
 }
 
-async function _applySoulBurnDamageToTarget(target, dmg) {
+/**
+ * Через Боль (Друкхари, Ответвления #79): при Выжигании Души сначала выжигаются
+ * Очки Боли — 1 Очко Боли поглощает 3 единицы урона до списания Ран.
+ */
+export function computeDrukhariPainSoak(target, rawDamage) {
+  const dmg = Math.max(0, Math.round(Number(rawDamage) || 0));
+  const sys = target?.system || {};
+  const isDrukhari = sys.race === "drukhari" || Boolean(sys.painActive);
+  if (!isDrukhari || dmg <= 0) {
+    return { painBefore: 0, painSpent: 0, painAfter: 0, soaked: 0, remainingDamage: dmg };
+  }
+  const painBefore = Math.max(0, Math.floor(Number(sys.fate?.value) || 0));
+  if (painBefore <= 0) {
+    return { painBefore: 0, painSpent: 0, painAfter: 0, soaked: 0, remainingDamage: dmg };
+  }
+  const needed = Math.ceil(dmg / 3);
+  const painSpent = Math.min(painBefore, needed);
+  const soaked = Math.min(dmg, painSpent * 3);
+  return {
+    painBefore,
+    painSpent,
+    painAfter: painBefore - painSpent,
+    soaked,
+    remainingDamage: Math.max(0, dmg - soaked)
+  };
+}
+
+export async function _applySoulBurnDamageToTarget(target, dmg) {
   const amount = Math.max(0, Math.min(200, Math.round(Number(dmg) || 0)));
   if (!target || amount <= 0) return null;
   if (target.type === "horde") {
@@ -50,13 +77,24 @@ async function _applySoulBurnDamageToTarget(target, dmg) {
     await target.update({ "system.structure.value": newS, "system.structure.critical": newC });
     return { isVehicle: true, curS, newS, curC, newC };
   }
+  const painSoak = computeDrukhariPainSoak(target, amount);
+  const remDmg = painSoak.remainingDamage;
   const curW = target.system.wounds?.value ?? 0;
   const curC = target.system.wounds?.critical ?? 0;
   let newW = curW, newC = curC;
-  if (curW >= amount) newW = curW - amount;
-  else { newC = curC + (amount - curW); newW = 0; }
-  await target.update({ "system.wounds.value": newW, "system.wounds.critical": newC, "system.wounds.firstAidUsed": false });
-  return { curW, newW, curC, newC };
+  const patch = {};
+  if (painSoak.painSpent > 0) {
+    patch["system.fate.value"] = painSoak.painAfter;
+  }
+  if (remDmg > 0) {
+    if (curW >= remDmg) newW = curW - remDmg;
+    else { newC = curC + (remDmg - curW); newW = 0; }
+    patch["system.wounds.value"] = newW;
+    patch["system.wounds.critical"] = newC;
+    patch["system.wounds.firstAidUsed"] = false;
+  }
+  if (Object.keys(patch).length) await target.update(patch);
+  return { curW, newW, curC, newC, painSoak };
 }
 
 export function registerSoulBurnRelay() {
@@ -182,11 +220,17 @@ async function _executeSoulBurn(attacker, target, targetTok = null) {
   if (burned) {
     const dRoll = await new Roll(`${net}d10`).evaluate(); allRolls.push(dRoll);
     const dmg   = dRoll.total;
+    const painSoak = (target.type !== "horde" && target.type !== "vehicle")
+      ? computeDrukhariPainSoak(target, dmg)
+      : { painBefore: 0, painSpent: 0, painAfter: 0, soaked: 0, remainingDamage: dmg };
+    const remDmg = painSoak.remainingDamage;
     const curW  = target.system.wounds?.value    ?? 0;
     const curC  = target.system.wounds?.critical ?? 0;
     let newW = curW, newC = curC;
-    if (curW >= dmg) newW = curW - dmg;
-    else { newC = curC + (dmg - curW); newW = 0; }
+    if (remDmg > 0) {
+      if (curW >= remDmg) newW = curW - remDmg;
+      else { newC = curC + (remDmg - curW); newW = 0; }
+    }
 
     let relayTag = "";
     if (target.isOwner) {
@@ -207,9 +251,13 @@ async function _executeSoulBurn(attacker, target, targetTok = null) {
       || target.items?.some(i => i.type === "trait" && /^Daemonic\b|Демонический/i.test(i.name));
     const deathThreshold = maxW + (isDaemon ? 1 : 7);   // стр. 290: живые −(Макс+7), демоны −(Макс+1)
     const soulDestroyed  = target.type !== "horde" && target.type !== "vehicle" && newC >= deathThreshold;
+    const painLine = painSoak.painSpent > 0
+      ? `<div class="roll-threshold">💜 Через Боль: сожжено <b>${painSoak.painSpent}</b> Очк. Боли (${painSoak.painBefore} → ${painSoak.painAfter}), поглощено <b>${painSoak.soaked}</b> урона, прошло в Раны: <b>${remDmg}</b></div>`
+      : "";
     dmgNote = `
       <div class="roll-damage-section">
         <div class="roll-damage-label">${rollIcon("fire","#ff8a3a")}Непоглощаемый E урон: <b>${dmg}</b> (${net}d10 за ${net} Успех(ов))${relayTag}</div>
+        ${painLine}
         ${target.type === "horde"
           ? `<div class="roll-threshold">Орда: −1 Магнитуды</div>`
           : `<div class="roll-threshold">Раны: <b>${curW}</b> → <b>${newW}</b>${newC > curC ? ` | Крит. раны: <b>${newC}</b>` : ""}</div>`}

@@ -218,28 +218,28 @@ const _ELDAR_SHIELDS = [
     shieldNature: "technological", shieldType: "dome",
     ratingMin: 1, ratingMax: 50, overloadThreshold: 10,
     isSpecialRating: false, weight: 4, availability: 2,
-    description: "Личный щит корсаров. Пока активен — испускает туман, считающийся укрытием 8 AP от E(Ls). Перегрузка: яркая вспышка создаёт область 10 м на 1d10 раундов, укрытие 12 AP против E(Ls)."
+    description: "Личный щит корсаров. Пока активен — испускает туман, считающийся укрытием 8 AP от E(Ls). Перегрузка: деактивируется, яркая вспышка создаёт область 10 м на 1d10 раундов, укрытие 12 AP против E(Ls). Починка: 1 полная смена Tech-Use(I)−30 либо Forbidden Lore (Bonesinger)(I/W)−20."
   },
   {
     key: "serpent_shield", name: "Serpent Shield / Змеиный Щит",
     shieldNature: "technological", shieldType: "dome",
     ratingMin: 1, ratingMax: 35, overloadThreshold: 0,
     isSpecialRating: false, weight: 25, availability: 2,
-    description: "Надёжный купольный щит штормовых стражей (купол 30 м). Из-за габаритов −20 на тесты A и рукопашные приёмы (кроме обычной атаки). Можно ставить на грави-платформу/спину. Перегрузка: чинится 8-часовой сменой при Tech-Use+10 / Forbidden Lore (Bonesinger)+10 / трейте Bonesinger / бPR 4."
+    description: "Надёжный купольный щит штормовых стражей (без порога перегрузки). Можно установить на грави-платформу или закрепить на спине; из-за габаритов даёт штраф −20 на тесты A и все рукопашные приёмы, кроме обычной атаки. По психическому приказу создаёт купол радиусом 30 м, защищая всех внутри от внешних атак (но не изнутри)."
   },
   {
     key: "shimmershield", name: "Shimmershield / Мерцающий Щит",
     shieldNature: "technological", shieldType: "dome",
     ratingMin: 1, ratingMax: 50, overloadThreshold: 0,
-    isSpecialRating: false, weight: 1, availability: 3,
-    description: "Качественный надёжный щит экзархов и варлоков в форме тупого лезвия на руке. Если не защитил от атаки — атака теряет 4 Dmg до Поглощения. Вариация «мерцающий камень» (R4) распространяется на союзников в 10 м."
+    isSpecialRating: false, weight: 1, availability: 3, apBonus: 3,
+    description: "Качественный надёжный щит экзархов и варлоков в форме короткого тупого лезвия. Носится на руке как тарг. Несмотря на это, щит защищает всё тело и даёт +3 AP. Вариация «мерцающий камень» (R4, только экзархи Зловещих Мстителей) встраивается в украшение или броню и распространяется на всех союзников в радиусе 10 м."
   },
   {
     key: "forceshield", name: "Forceshield / Психосиловой Щит",
     shieldNature: "warp", shieldType: "dome",
     ratingMin: 1, ratingMax: 50, overloadThreshold: 0,
-    isSpecialRating: false, weight: 1, availability: 3,
-    description: "Работает на психической мощи владельца (энергия варпа). Те же правила, что у Мерцающего Щита (если не защитил — атака теряет 4 Dmg до Поглощения), но без уникальной вариации."
+    isSpecialRating: false, weight: 1, availability: 3, apBonus: 3,
+    description: "Работает на психической мощи владельца (энергия варпа). Работает по тем же правилам, что и Мерцающий Щит (носится на руке как тарг, но защищает всё тело и даёт +3 AP), без уникальной вариации."
   },
   {
     // docx «Книги Аэльдари»: рейтинг «Особое» — щит не поглощает урон, а уводит атаки в сторону.

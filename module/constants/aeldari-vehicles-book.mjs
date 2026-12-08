@@ -6867,6 +6867,17 @@ export const AELDARI_BOOK_WEAPONS = [
     "clip": 120,
     "rld": "2",
     "props": "Blast (5), Devastating (2), Storm (2)",
+    "offProfile": {
+      "name": "Звёздный Выстрел",
+      "range": 500,
+      "rof": "S/3/6",
+      "damage": "4d10+12",
+      "damageType": "energy",
+      "penetration": 10,
+      "clip": 120,
+      "reload": "2",
+      "props": "Concussive (3), Proven (4)"
+    },
     "note": "Основной профиль — Плазменный Выстрел. Режим Звёздный Выстрел: 500м | S/3/6 | 4d10+12 E | Pen 10 | Clip 120 | Rld 2 | Concussive (3), Proven (4).",
     "desc": "Двухрежимная штурмовая ракетная установка авиации Аэльдари: Плазменный и Звёздный выстрелы (Книга Техники Аэльдари)."
   },
@@ -6884,6 +6895,17 @@ export const AELDARI_BOOK_WEAPONS = [
     "clip": 120,
     "rld": "2",
     "props": "Blast (5), Devastating (2), Storm (2), Twin-Linked",
+    "offProfile": {
+      "name": "Звёздный Выстрел",
+      "range": 500,
+      "rof": "S/3/6",
+      "damage": "4d10+12",
+      "damageType": "energy",
+      "penetration": 10,
+      "clip": 120,
+      "reload": "2",
+      "props": "Concussive (3), Proven (4), Twin-Linked"
+    },
     "note": "Основной профиль — Плазменный Выстрел. Режим Звёздный Выстрел: 500м | S/3/6 | 4d10+12 E | Pen 10 | Clip 120 | Rld 2 | Concussive (3), Proven (4), Twin-Linked.",
     "desc": "Сдвоенная двухрежимная ракетная установка варианта «Вампир Охотник» (Книга Техники Аэльдари)."
   },
@@ -6967,6 +6989,17 @@ export const AELDARI_BOOK_WEAPONS = [
     "clip": "∞",
     "rld": "–",
     "props": "Blast (2), Concussive (3), Eldar Accurate, Imprecise, Proven (4)",
+    "offProfile": {
+      "name": "Режим Рассеянного Луча",
+      "range": 1500,
+      "rof": "S/5/10",
+      "damage": "2d10+14",
+      "damageType": "energy",
+      "penetration": 8,
+      "clip": "∞",
+      "reload": "–",
+      "props": "Blast (6), Concussive (0), Imprecise"
+    },
     "note": "Основной профиль — Режим Сфокусированного Луча. Режим Рассеянного Луча: 1500м | S/5/10 | 2d10+14 E | Pen 8 | Blast (6), Concussive (0), Imprecise (игнорирует штрафы скорости цели). При наличии другой Огненной Призмы в радиусе стрелок может перенаправить луч через неё (−6 Dmg за каждую после 1-й), либо Полным действием зарядить пушку от союзных Призм (+1d10 Dmg и +1 доп. атака за каждую передачу).",
     "desc": "Кристаллическая призменная пушка грав-танка «Огненная Призма» с двумя режимами луча и связкой огня между Призмами (Книга Техники Аэльдари)."
   },
@@ -7016,6 +7049,17 @@ export const AELDARI_BOOK_WEAPONS = [
     "clip": 40,
     "rld": "5",
     "props": "Arcing, Blast (25), Eldar Razor Sharp, Monofilament (4)",
+    "offProfile": {
+      "name": "Сфокусированный Выстрел",
+      "range": 600,
+      "rof": "S/2/–",
+      "damage": "2d10+12",
+      "damageType": "rending",
+      "penetration": 15,
+      "clip": 40,
+      "reload": "5",
+      "props": "Arcing, Blast (5), Eldar Razor Sharp, Monofilament (8)"
+    },
     "note": "Основной профиль — Рассеяние. Режим Сфокусированный Выстрел: 600м | S/2/– | 2d10+12 R | Pen 15 | Clip 40 | Rld 5 | Arcing, Blast (5), Eldar Razor Sharp, Monofilament (8).",
     "desc": "Двухрежимная моносетевая пушка Призрачного Рыцаря «Скатах» (Книга Техники Аэльдари)."
   },
@@ -7604,6 +7648,34 @@ export const AELDARI_BOOK_WEAPONS = [
     "folder": [
       "Аэльдари"
     ],
+    "name": "Warp Cannon / Варп Пушка",
+    "r": 5,
+    "type": "exotic",
+    "rng": 2400,
+    "rof": "S/–/–",
+    "dmg": "8d10+25 E",
+    "pen": 24,
+    "clip": "∞",
+    "rld": "–",
+    "props": "Blast (4), Concussive (4), Eldar Accurate, Imprecise, Proven (4), Recharge",
+    "offProfile": {
+      "name": "Режим Рассеянного Луча",
+      "range": 1500,
+      "rof": "S/3/–",
+      "damage": "4d10+15",
+      "damageType": "energy",
+      "penetration": 8,
+      "clip": "∞",
+      "reload": "–",
+      "props": "Blast (9), Concussive (0), Imprecise"
+    },
+    "note": "Основной профиль — Режим Сфокусированного Луча (Призрачный Провидец). Режим Рассеянного Луча: 1500м | S/3/– | 4d10+15 E | Pen 8 | Blast (9), Concussive (0), Imprecise.",
+    "desc": "Встроенное двухрежимное лучевое орудие варианта «Призрачный Провидец» Призрачного Лорда (Книга Техники Аэльдари)."
+  },
+  {
+    "folder": [
+      "Аэльдари"
+    ],
     "name": "Titanic Feet / Титаническая Нога",
     "r": 0,
     "cls": "melee",
@@ -7961,6 +8033,17 @@ export const AELDARI_BOOK_WEAPONS = [
     "clip": "∞",
     "rld": "–",
     "props": "Felling (8), Haywire (0, 4d5), Lance, Proven (4), Shocking",
+    "offProfile": {
+      "name": "Высвобождение Энергии",
+      "range": 300,
+      "rof": "S/5/8",
+      "damage": "2d10+9",
+      "damageType": "energy",
+      "penetration": 8,
+      "clip": "∞",
+      "reload": "–",
+      "props": "Blast (8), Haywire (8, 4d5), Proven (4), Shocking"
+    },
     "note": "Основной профиль — Выстрел Лучом. Режим Высвобождение Энергии: 300м | S/5/8 | 2d10+9 E | Pen 8 | Blast (8), Haywire (8, 4d5), Proven (4), Shocking. Тесты Shocking получают штраф −30. После Высвобождения Энергии пилот может поддерживать шаблоны как Linger (X), пока не расформирует все. Вместо уничтожения/крита не-демонической техники пилот может вывести её из строя на 1 час (и удерживать/опускать челнок лучом).",
     "desc": "Главное электровихревое орудие канонерки Друкхари «Жнец» с двумя режимами и захватом техники для плена (Книга Техники Аэльдари)."
   },
@@ -8163,6 +8246,17 @@ export const AELDARI_BOOK_WEAPONS = [
     "clip": "∞",
     "rld": "–",
     "props": "Blast (2), Concussive (3), Eldar Accurate, Imprecise, Proven (4)",
+    "offProfile": {
+      "name": "Режим Рассеянного Луча",
+      "range": 400,
+      "rof": "S/5/10",
+      "damage": "1d10+14",
+      "damageType": "energy",
+      "penetration": 8,
+      "clip": "∞",
+      "reload": "–",
+      "props": "Blast (6), Concussive (0), Imprecise"
+    },
     "note": "Основной профиль — Режим Сфокусированного Луча. Режим Рассеянного Луча: 400м | S/5/10 | 1d10+14 E | Pen 8 | Blast (6), Concussive (0), Imprecise. При наличии другого Пустотного Ткача в радиусе стрелок может перенаправить луч через него (−6 Dmg за каждого после 1-го) или зарядить пушку от союзных Ткачей (+1d10 Dmg и +1 доп. атака за передачу).",
     "desc": "Компактная призматическая пушка Пустотного Ткача Арлекинов (Книга Техники Аэльдари)."
   }

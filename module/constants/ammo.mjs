@@ -12,5 +12,6 @@ export const AMMO_CATEGORIES = {
   mechanus:       { label: "Боеприпасы Механикум",   weaponTypes: ["exotic"] },
   splinter_crystals: { label: "Ядокристаллы (осколочное)", weaponTypes: ["splinter"] },
   shuriken_crystals: { label: "Сюрикены (психокристаллы)", weaponTypes: ["shuriken"] },
-  monofilament:      { label: "Моносети",                  weaponTypes: ["monofilament"] }
+  monofilament:      { label: "Моносети",                  weaponTypes: ["monofilament"] },
+  darklight_fuel:    { label: "Темносветовое топливо",     weaponTypes: ["darklight"] }
 };

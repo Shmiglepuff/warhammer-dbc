@@ -1,8 +1,13 @@
 // module/sheets/character/listeners/advance.mjs — слушатели листа персонажа (рефакторинг 2026-10-26)
 // Вызывается из activateListeners как bindAdvance.call(sheet, html) — `this` = лист.
-import { aptitudeCat, charAptitudeSet, charCostXP, resolveTalentAptitudes, skillCostXP, specialTalentCostXP, talentCostXP, virtueCatForItem } from "../../../constants/advancement.mjs";
+import {
+  applyRacialAffinity, aptitudeCat, charAffinityCat, charAptitudeSet, charCostXP,
+  crystalMindInsanity, hasCrystalMind, resolveTalentAptitudes, skillCostXP,
+  specialTalentCostXP, talentAffinityCat, talentCostXP, virtueCatForItem
+} from "../../../constants/advancement.mjs";
 import { forbiddenCor, friendlier, pathSkillStatus } from "../../../constants/aeldari-path-engine.mjs";
-import { APTITUDES, aptitudeKey } from "../../../constants/characteristics.mjs";
+import { APTITUDES, CHARACTERISTICS, aptitudeKey } from "../../../constants/characteristics.mjs";
+export { crystalMindInsanity, hasCrystalMind };
 import { cultureCat } from "../../../constants/legions.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../../constants/skills.mjs";
 import { psyRatingTalentCost } from "../../../helpers/toad-rules.mjs";
@@ -21,6 +26,18 @@ function loyalAffilFriendly(actor, name) {
   const low = String(name).toLowerCase();
   return String(entry.friendly).split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
     .some(tok => low.includes(tok) || tok.includes(low.split(" / ")[0].trim()));
+}
+
+function notifyCrystalMindInsanity(actor, gain, label) {
+  if (!gain || gain <= 0) return;
+  const msg = `Кристальный Разум: +${gain} Безумия за враждебное продвижение (${label})`;
+  globalThis.ui?.notifications?.info?.(msg);
+  if (globalThis.ChatMessage?.create) {
+    ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="wh-path-card forbidden"><b>Кристальный Разум</b><div>Кристальный Разум: <b>+${gain} Безумия</b> за враждебное продвижение (${esc(label)}).</div></div>`
+    });
+  }
 }
 
 export function bindAdvance(html) {
@@ -47,11 +64,27 @@ export function bindAdvance(html) {
   html.find(".char-improvement-select").change(ev => {
     const el = ev.currentTarget;
     const charKey = el.dataset.char;
-    // Ставим уровень И авто-цену (можно затем поправить вручную в поле «Цена»).
-    this.actor.update({
+    const prevImp = this.actor.system.characteristics?.[charKey]?.improvement || "none";
+    const grantedImp = this.actor.system.characteristics?.[charKey]?.grantedImp || "none";
+    const prevEff = Math.max(CHAR_IMP_STEPS[prevImp] ?? 0, CHAR_IMP_STEPS[grantedImp] ?? 0);
+    const nextSteps = CHAR_IMP_STEPS[el.value] ?? 0;
+    const upd = {
       [`system.characteristics.${charKey}.improvement`]: el.value,
       [`system.characteristics.${charKey}.cost`]: charImpCost(charKey, el.value)
-    });
+    };
+    if (nextSteps > prevEff && hasCrystalMind(this.actor)) {
+      const cat = charAffinityCat(charKey, charAptitudeSet(this.actor.system.aptitudes), this.actor);
+      if (cat === "enemy") {
+        let insGain = 0;
+        for (let s = prevEff + 1; s <= nextSteps; s++) insGain += crystalMindInsanity("char", s);
+        if (insGain > 0) {
+          upd["system.insanity.value"] = (Number(this.actor.system.insanity?.value) || 0) + insGain;
+          notifyCrystalMindInsanity(this.actor, insGain, CHARACTERISTICS[charKey]?.label || charKey);
+        }
+      }
+    }
+    // Ставим уровень И авто-цену (можно затем поправить вручную в поле «Цена»).
+    this.actor.update(upd);
   });
   html.find(".char-cost-input").change(ev => {
     const el      = ev.currentTarget;
@@ -108,13 +141,29 @@ export function bindAdvance(html) {
         ? resolveTalentAptitudes(item.name, item.system.aptitudes || [], item.system.aptSource,
             { skills: SKILLS_DEF, groupSkills: GROUP_SKILLS_DEF })
         : (item.system.aptitudes || []);
-      const cultCat = cultureCat("talent", item.name, talentGroupOf(item.name), cultFxOf(this.actor))
+      const branch = talentGroupOf(item.name);
+      const cultCat = cultureCat("talent", item.name, branch, cultFxOf(this.actor))
         || (loyalAffilFriendly(this.actor, item.name) ? "ally" : null)
         || virtueCatForItem(this.actor, item.system.god || item.system.virtue);
+      const talOpts = { branch, name: item.name, alwaysHostile: !!item.system?.alwaysHostile, tier: item.system?.tier };
       await item.update({
         "system.granted": false, "system.purchased": true,
-        "system.cost": psyRatingTalentCost(this.actor, item.name, true) ?? specialTalentCostXP(this.actor, item.name) ?? talentCostXP(item.system.tier, a, apts, cultCat)
+        "system.cost": psyRatingTalentCost(this.actor, item.name, true)
+          ?? specialTalentCostXP(this.actor, item.name, item)
+          ?? talentCostXP(item.system.tier, a, apts, cultCat, this.actor, item.system.god || item.system.virtue, talOpts)
       });
+      if (hasCrystalMind(this.actor)) {
+        const cat = talentAffinityCat(a, apts, cultCat, this.actor, item.system.god || item.system.virtue, talOpts);
+        if (cat === "enemy") {
+          const insGain = crystalMindInsanity("talent", item.system?.tier || 1);
+          if (insGain > 0) {
+            await this.actor.update({
+              "system.insanity.value": (Number(this.actor.system.insanity?.value) || 0) + insGain
+            });
+            notifyCrystalMindInsanity(this.actor, insGain, item.name);
+          }
+        }
+      }
     } else {
       await item.update({ "system.granted": true, "system.purchased": false, "system.cost": 0 });
     }
@@ -140,14 +189,9 @@ export function bindAdvance(html) {
   // grantedRank — бесплатный базовый уровень от архетипа/расы (стр. 5-21): опыт
   // тратится только за ступени ВЫШЕ выданного (иначе раздувалась трата).
   const SKILL_RANK_STEPS = { untrained: 0, knows: 1, trained: 2, veteran: 3, expert: 4 };
-  const skillCumCost = (def, rank, entryChar, grantedRank, id = null) => {
+  const skillCatFor = (def, entryChar, id = null) => {
     const apts  = charAptitudeSet(this.actor.system.aptitudes);
     const itemApts = [entryChar || def?.char, def?.apt2].filter(Boolean);
-    const steps  = SKILL_RANK_STEPS[rank] ?? 0;
-    const floor  = SKILL_RANK_STEPS[grantedRank] ?? 0;
-    let sum = 0;
-    // Имя навыка берём из его определения — в этой области видимости
-    // отдельной переменной name нет.
     const skillName = def?.label || def?.name || "";
     const _cc = cultureCat("skill", skillName, "", cultFxOf(this.actor))
       || (loyalAffilFriendly(this.actor, skillName) ? "ally" : null);
@@ -155,11 +199,32 @@ export function bindAdvance(html) {
     const specTxt = typeof id === "object" ? `${id?.group || ""} ${id?.specialty || id?.spec || ""} ${id?.skill || ""}` : String(id || "");
     const puritanHostile = this.actor.system.alignment === "loyalist" && this.actor.system.loyalMindset === "puritan"
       && /Forbidden Lore|Запретн/i.test(`${skillName} ${specTxt}`) && /Daemons|Warp|Heresy|Демон|Варп|Ерес/i.test(`${specTxt} ${skillName}`);
-    // Дружественный навык текущего Пути Аэльдари — на ступень дружественнее (Книга Аэльдари).
     let cat = puritanHostile ? "enemy" : (_cc || (def?.alwaysFriendly ? "ally" : aptitudeCat(apts, itemApts)));
+    if (!puritanHostile && !_cc) {
+      cat = applyRacialAffinity(cat, this.actor, "skill", id || skillName);
+    }
+    // Дружественный навык текущего Пути Аэльдари — на ступень дружественнее (Книга Аэльдари).
     if (id && pathSkillStatus(this.actor.system, id).friendly) cat = friendlier(cat);
+    return { cat, itemApts, apts };
+  };
+  const skillCumCost = (def, rank, entryChar, grantedRank, id = null) => {
+    const { cat, itemApts, apts } = skillCatFor(def, entryChar, id);
+    const steps  = SKILL_RANK_STEPS[rank] ?? 0;
+    const floor  = SKILL_RANK_STEPS[grantedRank] ?? 0;
+    let sum = 0;
     for (let i = Math.max(floor, 0); i < steps; i++) sum += skillCostXP(i, itemApts, apts, cat);
     return sum;
+  };
+  const crystalSkillInsanity = (def, entryChar, id, oldRank, grantedRank, newRank) => {
+    if (!hasCrystalMind(this.actor)) return 0;
+    const prevEff = Math.max(SKILL_RANK_STEPS[oldRank] ?? 0, SKILL_RANK_STEPS[grantedRank] ?? 0);
+    const nextSteps = SKILL_RANK_STEPS[newRank] ?? 0;
+    if (nextSteps <= prevEff) return 0;
+    const { cat } = skillCatFor(def, entryChar, id);
+    if (cat !== "enemy") return 0;
+    let gain = 0;
+    for (let s = prevEff + 1; s <= nextSteps; s++) gain += crystalMindInsanity("skill", s);
+    return gain;
   };
   // Запретный навык текущего Пути: за каждую взятую ступень 1+X Порчи (Книга Аэльдари).
   const RANK_KEYS = ["untrained", "knows", "trained", "veteran", "expert"];
@@ -202,12 +267,19 @@ export function bindAdvance(html) {
   html.find(".skill-rank-select").change(ev => {
     const el = ev.currentTarget;
     const key = el.dataset.skill;
+    const oldRank = this.actor.system.skills?.[key]?.rank || "untrained";
     const granted = this.actor.system.skills?.[key]?.grantedRank || "untrained";
+    const def = SKILLS_DEF[key];
     const upd = {
       [`system.skills.${key}.rank`]: el.value,
-      [`system.skills.${key}.cost`]: skillCumCost(SKILLS_DEF[key], el.value, null, granted, { skill: key })
+      [`system.skills.${key}.cost`]: skillCumCost(def, el.value, null, granted, { skill: key })
     };
-    forbiddenCorFor({ skill: key }, SKILLS_DEF[key]?.label || key, this.actor.system.skills?.[key]?.rank, el.value).then(gain => {
+    const insGain = crystalSkillInsanity(def, null, { skill: key }, oldRank, granted, el.value);
+    if (insGain > 0) {
+      upd["system.insanity.value"] = (Number(this.actor.system.insanity?.value) || 0) + insGain;
+      notifyCrystalMindInsanity(this.actor, insGain, def?.label || key);
+    }
+    forbiddenCorFor({ skill: key }, def?.label || key, oldRank, el.value).then(gain => {
       if (gain) upd["system.corruption.value"] = (this.actor.system.corruption?.value || 0) + gain;
       this.actor.update(upd);
     });
@@ -227,17 +299,26 @@ export function bindAdvance(html) {
     const entries = foundry.utils.deepClone(this.actor.system.groupSkills?.[el.dataset.group] ?? []);
     const idx     = parseInt(el.dataset.index);
     let corGain = Promise.resolve(null);
+    let insGain = 0;
+    let groupLabel = el.dataset.group;
     if (entries[idx]) {
       const oldRank = entries[idx].rank;
       entries[idx].rank = el.value;
       const def = GROUP_SKILLS_DEF[el.dataset.group];
       const pid = { group: el.dataset.group, specialty: entries[idx].specialty || "", spec: entries[idx].specialty || "" };
-      entries[idx].cost = skillCumCost(def, el.value, entries[idx].char, entries[idx].grantedRank || "untrained", pid);
-      corGain = forbiddenCorFor(pid, `${def?.label || el.dataset.group}${pid.spec ? ` (${pid.spec})` : ""}`, oldRank, el.value);
+      groupLabel = `${def?.label || el.dataset.group}${pid.spec ? ` (${pid.spec})` : ""}`;
+      const granted = entries[idx].grantedRank || "untrained";
+      entries[idx].cost = skillCumCost(def, el.value, entries[idx].char, granted, pid);
+      insGain = crystalSkillInsanity(def, entries[idx].char, pid, oldRank, granted, el.value);
+      corGain = forbiddenCorFor(pid, groupLabel, oldRank, el.value);
     }
     corGain.then(gain => {
       const upd = { [`system.groupSkills.${el.dataset.group}`]: entries };
       if (gain) upd["system.corruption.value"] = (this.actor.system.corruption?.value || 0) + gain;
+      if (insGain > 0) {
+        upd["system.insanity.value"] = (Number(this.actor.system.insanity?.value) || 0) + insGain;
+        notifyCrystalMindInsanity(this.actor, insGain, groupLabel);
+      }
       this.actor.update(upd);
     });
   });
@@ -387,10 +468,13 @@ export function bindAdvance(html) {
         const a = it.system.aptSource
           ? resolveTalentAptitudes(it.name, it.system.aptitudes || [], it.system.aptSource, defs)
           : (it.system.aptitudes || []);
-        const cultCat = cultureCat("talent", it.name, talentGroupOf(it.name), cultFxOf(this.actor))
+        const branch = talentGroupOf(it.name);
+        const cultCat = cultureCat("talent", it.name, branch, cultFxOf(this.actor))
           || (loyalAffilFriendly(this.actor, it.name) ? "ally" : null)
           || virtueCatForItem(this.actor, it.system.god || it.system.virtue);
-        const cost = specialTalentCostXP(this.actor, it.name) ?? talentCostXP(it.system.tier, a, apts, cultCat);
+        const talOpts = { branch, name: it.name, alwaysHostile: !!it.system?.alwaysHostile, tier: it.system?.tier };
+        const cost = specialTalentCostXP(this.actor, it.name, it)
+          ?? talentCostXP(it.system.tier, a, apts, cultCat, this.actor, it.system.god || it.system.virtue, talOpts);
         return { _id: it.id, "system.cost": cost };
       });
     if (talUpd.length) await this.actor.updateEmbeddedDocuments("Item", talUpd);

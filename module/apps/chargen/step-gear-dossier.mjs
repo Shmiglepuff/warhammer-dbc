@@ -18,7 +18,11 @@ import { gearNameRu } from "../../constants/gear-localization.mjs";
 import { aspirationDesc } from "../../constants/aspirations.mjs";
 import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { GP_KINDS, GP_QUALITY, gearPointCost, CH, ROMAN, APT_MAX, ALIGNS, walksPaths } from "./constants.mjs";
+import {
+  GP_KINDS, GP_QUALITY, gearPointCost, CH, ROMAN, APT_MAX, ALIGNS, walksPaths,
+  truebornBonusGp, HALF_ELDAR_UNNATURAL_META
+} from "./constants.mjs";
+import { filterRemovedTraits } from "../../sheets/character/creation/race-legion.mjs";
 import { qualityMix, gearDescriptionHTML, capFirst, radarSVG } from "./visuals.mjs";
 
 export class CharGenGearDossierMixin {
@@ -103,8 +107,9 @@ export class CharGenGearDossierMixin {
     const bundle = this._aeldariBundle?.();
     const originInf = Number(bundle?.infBonus) || 0;
     const dropImmInf = (S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality) ? (Number(S.infDropRoll) || 0) : 0;
+    const xpEff = Math.max(Number(S.xpStart) || 0, Number(this.actor.system.experience?.total) || 0);
     const loyalInfCap = S.align === "loyalist" && !this._noAlign()
-      ? ((Number(this.actor.system.experience?.total) || 0) >= 20000 ? 65 : 60)
+      ? (xpEff >= 20000 ? 65 : 60)
       : Infinity;
     if (this.arch?.infRoll) {
       if (S.infArch == null) return null;
@@ -135,9 +140,10 @@ export class CharGenGearDossierMixin {
     const base = v == null ? 0 : Math.floor(v / 10);
     const raceBonus = Number(RACES[this.S.raceKey]?.gpBonus) || 0;
     const subBonus = Number(SUBRACE_DATA[this.S.subKey]?.gpBonus) || 0;
+    const tbBonus = truebornBonusGp(this.S.subKey);
     const originGp = Number(this._aeldariBundle?.()?.gpBonus) || 0;
     const aspGp = this._aspirationFx?.().gpMod || 0;
-    return Math.max(0, base + raceBonus + subBonus + originGp + aspGp);
+    return Math.max(0, base + raceBonus + subBonus + tbBonus + originGp + aspGp);
   }
   _gpSpent() { return gearPointCost(this.S.gp); }
   async _gpPrepare() {
@@ -185,9 +191,11 @@ export class CharGenGearDossierMixin {
     ].filter(Boolean);
     const infNote = esc(infParts.join(" "));
     const subGp = Number(SUBRACE_DATA[S.subKey]?.gpBonus) || 0;
+    const tbGp = truebornBonusGp(S.subKey);
     const originGp = Number(bundle?.gpBonus) || 0;
     const gpParts = [
       subGp ? `субраса +${subGp}` : "",
+      tbGp ? `Истиннорождённый (+${tbGp} ОП на R2)` : "",
       originGp ? `происхождение +${originGp}` : "",
       aspGp ? `Стремления ${aspGp > 0 ? "+" : "−"}${Math.abs(aspGp)}` : ""
     ].filter(Boolean);
@@ -207,6 +215,7 @@ export class CharGenGearDossierMixin {
         <span class="cg-gp-meter"><b>${spent}</b> / ${budget}</span></h4>
       <div class="cg-gp-head"><span>Влияние <b>${inf ?? "—"}</b> <small>(${infNote})</small> → ОС <b>${budget}</b><small>${gpModNote}</small></span>
         <span class="cg-gp-prices">1 очко: 50 шт. R≤−1 · 10 шт. R0 · 3 шт. R1 · 1 шт. R2 · R3 — 2 · R4 — 5. Качество: +1 трём R≤1 или +2 одному R≤1 — 1; +1 предмету R2–4 — 1.</span></div>
+      ${tbGp ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-crown"></i>Истиннорождённый (+${tbGp} ОП на R2)</h5><p>В бюджет Очков Снаряжения включены +${subGp} ОС и +${tbGp} ОП на улучшения стартового снаряжения до редкости R2.</p></div>` : ""}
       ${extraR4 ? `<div class="cg-boon ok cg-gp-wealth"><h5><i class="fa-solid fa-gem"></i>Стремление «Богатство»</h5><p>+${extraR4} доп. снаряжение с редкостью до R4 (согласуется с ГМом отдельно сверх Очков Снаряжения).</p></div>` : ""}
       <div class="cg-gp-grid"><div class="cg-gp-shop"><div class="cg-gp-tabs">${tabs}</div>
           <label class="cg-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-gp-search value="${esc(S.gpSearch)}" placeholder="Поиск по названию…" autocomplete="off"/></label>
@@ -279,7 +288,7 @@ export class CharGenGearDossierMixin {
     const spliceSum = S.raceKey === "splice" ? computeSpliceSummary(S.spliceBase, S.spliceExtras) : null;
     let raceTraits = S.raceKey === "splice"
       ? spliceResolvedTraits(race?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural })
-      : (race?.traits || []);
+      : filterRemovedTraits(race?.traits || [], sub);
     if (S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality) {
       raceTraits = raceTraits.filter(t => !/^The Price of Immortality/i.test(String(t?.name || "")));
     }
@@ -287,6 +296,26 @@ export class CharGenGearDossierMixin {
     const originTraits = bundle?.originTraits || [];
     const row = (k, v) => v ? `<div class="dr"><span>${k}</span><b>${esc(v)}</b></div>` : "";
     const blocked = this._firstBlocked();
+    const subXpCost = Math.max(0, Number(sub?.cost) || 0);
+    const startXpVal = Math.max(0, Number(S.xpStart) || 0);
+    const xpShort = subXpCost > 0 && startXpVal < subXpCost;
+    const shiftsSummary = this._validCharShifts()
+      .map(sh => `${CHARACTERISTICS[sh.from]?.abbr || sh.from}−5 → ${CHARACTERISTICS[sh.to]?.abbr || sh.to}+5`)
+      .join(", ");
+    const pathsSummary = S.paths.length
+      ? `${S.paths.map(p => `${S.activePathKey === p.key ? "★ " : ""}${AZURIANE_PATHS[p.key]?.label || p.key} (${PATH_GRADES[p.grade]})`).join(", ")}${!S.activePathKey ? " · Все Пути закрыты" : ""}`
+      : "—";
+    const heSummary = (S.raceKey === "halfEldar" && S.subKey !== "grayman")
+      ? (() => {
+          const mode = S.halfEldarUnnaturalMode === "one4" ? "one4" : "two2";
+          const stats = (S.halfEldarUnnaturalStats || []).filter(Boolean).slice(0, mode === "one4" ? 1 : 2);
+          const unnatPart = stats.length
+            ? stats.map(k => `Unnatural ${HALF_ELDAR_UNNATURAL_META[k]?.abbr || k} (+${mode === "one4" ? 4 : 2})`).join(", ")
+            : "";
+          const psyMap = { none: "не псайкер", bound: "Связанный псайкер", unbound: "Несвязанный псайкер" };
+          return [unnatPart, psyMap[S.halfEldarPsyker] || "не псайкер"].filter(Boolean).join(" · ");
+        })()
+      : "";
     const aspFx = this._aspirationFx?.() || {};
     const divFx = this._divinationFx?.() || {};
     const divSel = this._divinationSelected?.() || {};
@@ -327,6 +356,12 @@ export class CharGenGearDossierMixin {
             <input type="text" class="cg-name" data-name value="${esc(S.name)}" placeholder="Имя персонажа"/>
             <div class="cg-file-rows">
               ${row("Раса", race?.label)}${row("Прошлое", past?.label)}${row("Субраса", sub?.label || (S.subKey && SUBRACES[S.subKey]))}
+              ${(startXpVal > 0 || subXpCost > 0) ? row("Стартовый опыт", subXpCost > 0 ? `${startXpVal} XP (−${subXpCost} XP субраса → ${startXpVal - subXpCost} XP)` : `${startXpVal} XP`) : ""}
+              ${S.charMode === "pointbuy" ? row("Распределение", `Сборка (${this._pointBuySpent()} / ${this._pointBuyBudget()} очк.)`) : ""}
+              ${shiftsSummary ? row("Смещение хар-к", shiftsSummary) : ""}
+              ${S.subKey === "grayman" ? row("Серый Человек", "Связанный псайкер (PR 1) · Blur, Compel, Deja Vu, Invisibility (+1 бPR)") : ""}
+              ${heSummary ? row("Наследие Полуэльдара", heSummary) : ""}
+              ${race?.fateRoll ? row("Очки Судьбы", S.fateRollValue != null ? `${S.fateRollValue} (таблица ${race.fateRoll})` : `автобросок (${race.fateRoll})`) : ""}
               ${this.navigatorHouse ? row("Дом Навигатора", `${this.navigatorHouse.name}${S.navigatorMutation ? ` · ${NAVIGATOR_MUTATION_BY_KEY[S.navigatorMutation]?.name}` : ""}`) : ""}
               ${spliceSum ? row("Гено-Сплайс", [
                 spliceSum.fastLearnerRating > 0 ? `Fast Learner ${spliceSum.fastLearnerRating}%` : "Fast Learner 0% (заменён)",
@@ -335,7 +370,7 @@ export class CharGenGearDossierMixin {
               ].filter(Boolean).join(" · ")) : ""}
               ${spliceSum ? row("Адаптации", [...spliceSum.baseKeys, ...spliceSum.extraKeys].map(k => SPLICE_ADAPTATION_BY_KEY[k]?.name).filter(Boolean).join(", ")) : ""}
               ${aelOriginRows}
-              ${walksPaths(S) ? row("Пути", S.paths.map(p => `${AZURIANE_PATHS[p.key]?.label} (${PATH_GRADES[p.grade]})`).join(", ") || "—")
+              ${walksPaths(S) ? row("Пути", pathsSummary)
                 : (!isAel ? row("Мировоззрение", this._noAlign() ? "Вне Империума" : ALIGNS.find(a => a.key === S.align)?.name) : "")}
               ${this._needsVirtue() ? row("Добродетель", loyalVirtueByKey(S.virtue) ? `${loyalVirtueByKey(S.virtue).label} (отражение: ${loyalVirtueByKey(S.virtue).mirror})` : "—") : ""}
               ${row("Архетип", arch?.name)}${row("Легион", lg && S.raceKey === "astartes" ? `${lg.num} ${lg.name}${ch ? ` · ${ch.name}` : ""}` : "")}
@@ -368,6 +403,7 @@ export class CharGenGearDossierMixin {
         <h5>Снаряжение <em>${(this._gearPlan?.resolved.length || 0) + Object.values(S.gearRefs).reduce((sum, refs) => sum + refs.length, 0)}</em></h5>
         <p class="cg-hint">Комплект и все ручные выборы зафиксированы на этапе «Снаряжение» и будут выданы без дополнительных окон.</p>
         <p class="cg-hint">Характеристики, раны и влияние заполняются только там, где на листе пусто; недостающие черты, таланты и навыки добавятся бесплатно. Повторный запуск безопасен.</p>
+        ${xpShort ? `<div class="cg-boon warn"><h5><i class="fa-solid fa-triangle-exclamation"></i>Недостаточно стартового опыта для субрасы</h5><p>Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}» стоит ${subXpCost} XP, а стартовый опыт равен ${startXpVal} XP (доступный опыт станет ${startXpVal - subXpCost} XP). Можно создать по решению ГМа или повысить XP на этапе «Происхождение».</p></div>` : ""}
         ${blocked >= 0 ? `<div class="cg-warn"><i class="fa-solid fa-triangle-exclamation"></i>Не заполнен этап «${esc(this._stepMeta(blocked).title)}»: ${esc(this._blocker(blocked))}. <a data-go="${blocked}">Перейти</a></div>` : ""}
         <span class="cg-stamp"><i class="cg-aquila"></i>ВНЕСЁН В РЕЕСТР</span>
       </div>
@@ -379,8 +415,17 @@ export class CharGenGearDossierMixin {
     const plan = this._trainingPlan;
     if (!plan) return "";
     const { skillPicks, talentPicks } = this._trainingPicks();
-    const skills = [...plan.skillPlan.fixed.map(v => this.sheet._ruSkills(v)), ...skillPicks.map(v => this.sheet._ruSkills(v))];
-    const rawTalents = [...plan.talentPlan.fixed, ...talentPicks];
+    const freeTalents = this._freeTalentPicksFlat?.() || [];
+    const formatSkill = v => {
+      let s = String(v || "");
+      if (this.arch?.upgradeRacialTrades && /^Trade\s*\(/i.test(s)) {
+        if (/\+10\b/.test(s)) s = s.replace(/\+10\b/, "+20");
+        else if (!/\+\d+/.test(s)) s = `${s}+10`;
+      }
+      return this.sheet._ruSkills(s);
+    };
+    const skills = [...plan.skillPlan.fixed.map(v => this.sheet._ruSkills(v)), ...skillPicks.map(formatSkill)];
+    const rawTalents = [...plan.talentPlan.fixed, ...talentPicks, ...freeTalents];
     const skillChips = skills.map(v => `<span class="cg-trait">${esc(v)}</span>`).join("") || `<span class="cg-hint">Нет</span>`;
     const talChips = rawTalents.map(v => {
       const tip = describeTalentEntry(v)?.benefit || "";

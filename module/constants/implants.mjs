@@ -493,11 +493,39 @@ export const MECHADENDRITES = [
     "R:4. Utility.")
 ];
 
+// ─────────────────────────── ПСИХОКОСТЯНАЯ БИОНИКА АЭЛЬДАРИ ──────────────────
+// Книга Аэльдари: эльдарская бионика выполняется из психокости, всегда имеет
+// качество Best.Q и R:1; конечности дают +2 к эффективному Поглощению урона
+// этой частью тела (включая Варп-урон). Прочая доступная кибернетика у эльдар
+// всегда Good.Q (крафт/реквизиция как Comm.Q), а Best.Q — как Good.Q.
+const AW = (name, installed, effect, description) => ({
+  name, type: "implant", img: IMG,
+  folderPath: ["Аэльдари", "Психокостяная Бионика"],
+  system: {
+    category: "bionic", quality: "best", availability: 1, installed,
+    book: "aeldari", eldar: true,
+    description, effect, linkedWeapon: "",
+    effects: { ...FX0 }
+  }
+});
+
+export const AELDARI_WRAITHBONE_IMPLANTS = [
+  AW("Эльдарская Психокостяная Бионическая Рука / Eldar Wraithbone Bionic Arm", "рука",
+    "Всегда Best.Q (R:1). Психокостяная конечность: +2 к эффективному Поглощению урона этой рукой (включая от Варп-урона). Обладает эффектами Best.Q Бионической Руки №3 и №5 (DoomBC Core). Правило эльдарской аугментики: вся кибернетика эльдар на шаг дешевле в крафте/реквизиции (Good.Q как Comm.Q, Best.Q как Good.Q).",
+    "R:1, Best.Q. Утончённый психокостяной протез руки Аэльдари (чаще всего у корсаров), напоминающий идеальную мраморную статую."),
+  AW("Эльдарская Психокостяная Бионическая Нога / Eldar Wraithbone Bionic Leg", "нога",
+    "Всегда Best.Q (R:1). Психокостяная конечность: +2 к эффективному Поглощению урона этой ногой (включая от Варп-урона). Обладает эффектами Best.Q Бионической Ноги №2, №4 и №5 (DoomBC Core). Правило эльдарской аугментики: вся кибернетика эльдар на шаг дешевле в крафте/реквизиции (Good.Q как Comm.Q, Best.Q как Good.Q).",
+    "R:1, Best.Q. Утончённый психокостяной протез ноги Аэльдари (чаще всего у корсаров), напоминающий идеальную мраморную статую."),
+  AW("Эльдарские Психокостяные Бионические Глаза / Eldar Wraithbone Bionic Eyes", "глаза",
+    "Всегда Best.Q (R:1). Психокостяная аугментика: +10 к тестам зрения и эффекты Best.Q Бионических Глаз №2, №3, №5 и №9 (DoomBC Core). Правило эльдарской аугментики: вся кибернетика эльдар на шаг дешевле в крафте/реквизиции (Good.Q как Comm.Q, Best.Q как Good.Q).",
+    "R:1, Best.Q. Психокостяные бионические глаза Аэльдари идеального исполнения.")
+];
+
 // Полная библиотека имплантов
 const _IMPLANT_LIBRARY = [
   ...MECHANICUS_IMPLANTS, ...BIONICS, ...CYBERNETICS, ...PSYBERNETICS,
   ...SKITARII_CYBER, ...MECH_ENERGY, ...MECH_FOCUS, ...MECH_OTHER, ...MECHADENDRITES,
-  ...DRUKHARI_BIOIMPLANTS, ...NECRO_IMPLANTS
+  ...DRUKHARI_BIOIMPLANTS, ...NECRO_IMPLANTS, ...AELDARI_WRAITHBONE_IMPLANTS
 ];
 
 export const IMPLANT_LIBRARY = applyCatalogOverlay(_IMPLANT_LIBRARY, { pack: "implants" });

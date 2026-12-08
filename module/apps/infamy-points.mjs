@@ -218,63 +218,83 @@ export async function spendInfamy(actor, key, { godKey, ipFullPath, ipMax, meta,
   }, rollMode));
 }
 
-// ── Очки Боли (Друкхари) и Мёртвое Могущество (Иннари) ──────────────────────
-// Друкхари не могут тратить Боль на Усиление (empower), +Успех (success) и переброс
-// Расширенных тестов; повторная трата подряд стоит X (эскалация за раунд/сцену).
+// ── Очки Боли (Друкхари, Ответвления #79) и Мёртвое Могущество (Иннари, #2618) ─
+// Цена способности = baseCost × строка таблицы Порчи (Cor 0 → 1, Cor 20 → 2, Cor 40 → 3, Cor 60+ → 4).
+// Друкхари не могут тратить Боль на Усиление (empower), +Успех (success) и переброс Длительных тестов;
+// Иннари не имеют ограничений по способностям, но Мёртвое Могущество давится нуль-полями.
+
+/**
+ * Номер строки таблицы Очков Бесчестия по порогу Порчи (cor):
+ *   Cor 0–19  → 1
+ *   Cor 20–39 → 2
+ *   Cor 40–59 → 3
+ *   Cor 60+   → 4
+ */
+export function infamyRowCost(cor) {
+  const c = Number(cor) || 0;
+  return c >= 60 ? 4 : c >= 40 ? 3 : c >= 20 ? 2 : 1;
+}
+
+/** Итоговая цена траты Очков Боли / Мёртвого Могущества: baseCost × infamyRowCost(cor). */
+export function abilityPointCost(ability) {
+  const base = Number(ability?.baseCost ?? 1);
+  if (base <= 0) return 0;
+  return base * infamyRowCost(ability?.cor ?? 0);
+}
+
 const PAIN_BLOCKED = new Set(["empower", "success"]);
-const PAIN_ABILITIES = [
-  { key: "reroll",   label: "Переброс",      icon: "↻",  desc: "Перебросить проваленный (не Расширенный) тест. Цена: X за повторную трату подряд." },
-  { key: "plus10",   label: "+10 к тесту",   icon: "+10",desc: "Добавить +10 к тесту (объявить до броска)." },
-  { key: "init",     label: "Инициатива +10",icon: "⚡", desc: "+10 к результату Инициативы." },
-  { key: "surge",    label: "Снять Усталость",icon: "✦", desc: "Снять всю Усталость (Боль питает тело)." },
-  { key: "heal",     label: "Исцеление",     icon: "✚",  desc: "Восстановить 1d5 Ран (снимает Отрицательные при ≥ 1)." },
-  { key: "recover",  label: "Приход в себя", icon: "◈",  desc: "Снять Оглушение / Ступор / Шок." },
-  { key: "empower",  label: "Усиление",      icon: "✕",  desc: "Недоступно для Очков Боли Друкхари.", blocked: true },
-  { key: "success",  label: "+Успех",        icon: "✕",  desc: "Недоступно для Очков Боли Друкхари.", blocked: true }
+export const PAIN_ABILITIES = [
+  { key: "reroll",   cor: 0,  baseCost: 1, label: "Переброс (1)",        icon: "↻",   desc: "Перебросить проваленный (не Длительный) тест (строка Cor 0 → 1 Боль)." },
+  { key: "surge",    cor: 0,  baseCost: 1, label: "Снять Усталость (1)", icon: "✦",   desc: "Снять всю Усталость (строка Cor 0 → 1 Боль)." },
+  { key: "heal",     cor: 0,  baseCost: 1, label: "Исцеление (1)",       icon: "✚",   desc: "Восстановить 1d5 Ран, сначала снимает Отрицательные (строка Cor 0 → 1 Боль)." },
+  { key: "calmWarp", cor: 20, baseCost: 1, label: "Усмирение Варпа (2)", icon: "🌀",  desc: "Перебросить 1d100 по таблице Феноменов/Прорывов (строка Cor 20 → 2 Боли)." },
+  { key: "init",     cor: 60, baseCost: 1, label: "Инициатива +10 (4)",  icon: "⚡",   desc: "+10 к Инициативе / заменить кубик на 10 (строка Cor 60 → 4 Боли)." },
+  { key: "recover",  cor: 60, baseCost: 1, label: "Приход в себя (4)",   icon: "◈",   desc: "Снять Оглушение / Ступор / Шок (строка Cor 60 → 4 Боли)." },
+  { key: "empower",  cor: 0,  baseCost: 1, label: "Усиление",            icon: "✕",   desc: "Недоступно для Очков Боли Друкхари (Через Боль).", blocked: true },
+  { key: "success",  cor: 20, baseCost: 1, label: "+1 Успех",            icon: "✕",   desc: "Недоступно для Очков Боли Друкхари (Через Боль).", blocked: true }
 ];
 
 export function painContext(actor) {
   const ip = Math.max(0, Number(actor.system.fate?.value) || 0);
   const ipMax = Math.max(0, Number(actor.system.fate?.max) || 0);
-  const streak = Math.max(0, Number(actor.getFlag?.("warhammer-dbc", "painStreak")) || 0);
-  const nextCost = streak + 1;
   return {
     ip, ipMax, showCounter: false, isPain: true,
-    title: `ОЧКИ БОЛИ (цена след. траты: ${nextCost})`,
-    boundHint: "Пул в шапке ↑ · Повторные траты подряд стоят X (1, 2, 3…); сброс — кнопка «Сброс серии».",
+    title: "ОЧКИ БОЛИ (цена = база × строка Cor)",
+    boundHint: "Пул в шапке ↑ · Cor 0 → 1, Cor 20 → 2, Cor 40 → 3, Cor 60+ → 4 Боли (работают в нуль-поле).",
     ipPips: Array.from({ length: Math.max(ipMax, 1) }, (_, i) => i < ip),
-    ipAbilities: PAIN_ABILITIES.map(a => ({
-      ...a,
-      available: !a.blocked && ip >= nextCost,
-      reason: a.blocked ? "запрещено Друкхари (Через Боль)" : (ip < nextCost ? `нужно ${nextCost} Боли` : "")
-    })),
-    patronAbility: { key: "painResetStreak", label: `Сброс серии (×${nextCost})`, icon: "↺", desc: "Сбросить счётчик повторных трат подряд (X → 1)." },
-    patronage: { adv: "Через Боль: впитывание (+1) реакцией; при Выжигании Души 1 Боль гасит 3 урона.", dis: "Нельзя «Усиление», «+Успех» и переброс Расширенных тестов; повтор подряд стоит X." }
+    ipAbilities: PAIN_ABILITIES.map(a => {
+      const cost = abilityPointCost(a);
+      return {
+        ...a,
+        cost,
+        available: !a.blocked && ip >= cost,
+        reason: a.blocked ? "запрещено Друкхари (Через Боль)" : (ip < cost ? `нужно ${cost} Боли` : "")
+      };
+    }),
+    patronAbility: null,
+    patronage: {
+      adv: "Через Боль: впитывание (+1) реакцией; работают в нуль-поле; при Выжигании Души 1 Боль гасит 3 урона.",
+      dis: "Нельзя «Усиление», «+Успех» и переброс Длительных тестов; цена по строке таблицы Cor (1/2/3/4)."
+    }
   };
 }
 
 export async function spendPain(actor, key) {
   const s = actor.system;
   const meta = { gc: "#c98bff", gc2: "#5a2278", sigil: "" };
-  if (key === "painResetStreak") {
-    await actor.setFlag("warhammer-dbc", "painStreak", 0);
-    ui.notifications?.info(`${actor.name}: серия трат Очков Боли сброшена (цена снова 1).`);
-    return;
-  }
   if (PAIN_BLOCKED.has(key)) return ui.notifications?.warn("Очки Боли Друкхари нельзя тратить на Усиление или +Успех.");
   const ability = PAIN_ABILITIES.find(a => a.key === key);
   if (!ability) return;
   const ip = Math.max(0, Number(s.fate?.value) || 0);
   const ipMax = Math.max(0, Number(s.fate?.max) || 0);
-  const streak = Math.max(0, Number(actor.getFlag?.("warhammer-dbc", "painStreak")) || 0);
-  const cost = streak + 1;
+  const cost = abilityPointCost(ability);
   if (ip < cost) return ui.notifications?.warn(`Недостаточно Очков Боли: требуется ${cost} (в наличии ${ip}).`);
 
   const upd = { "system.fate.value": ip - cost };
   const lines = [];
   const rolls = [];
   if (key === "surge") { upd["system.fatigue.value"] = 0; lines.push("Вся Усталость снята."); }
-  else if (key === "recover") { upd["system.conditions.stunned"] = false; upd["system.conditions.stunnedRounds"] = 0; lines.push("Снято Оглушение / Ступор."); }
+  else if (key === "recover") { upd["system.conditions.stunned"] = false; upd["system.conditions.stunnedRounds"] = 0; lines.push("Снято Оглушение / Ступор / Шок."); }
   else if (key === "heal") {
     const r = await new Roll("1d5").evaluate(); rolls.push(r);
     const val = Number(s.wounds?.value) || 0, wmax = Number(s.wounds?.max) || 0, curCrit = Number(s.wounds?.critical) || 0;
@@ -285,60 +305,72 @@ export async function spendPain(actor, key) {
   } else { lines.push(ability.desc); }
 
   await actor.update(upd);
-  await actor.setFlag("warhammer-dbc", "painStreak", cost);
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: ipCard(meta, `⚡ ${ability.label} (Очки Боли −${cost}) — ${esc(actor.name)}`,
-      [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось Очков Боли: <b>${ip - cost}</b> / ${ipMax} · Следующая трата подряд: ${cost + 1}.</span>`]),
+      [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось Очков Боли: <b>${ip - cost}</b> / ${ipMax} (строка Cor ${ability.cor} → цена ${cost}).</span>`]),
     rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
   }, chatMode()));
 }
 
-const DEAD_MIGHT_ABILITIES = [
-  { key: "reroll",  label: "Переброс",     icon: "↻",  desc: "Перебросить проваленный тест за Мёртвое Могущество (цена X подряд)." },
-  { key: "plus10",  label: "+10 к тесту",  icon: "+10",desc: "Добавить +10 к тесту." },
-  { key: "surge",   label: "Снять Усталость",icon: "✦",desc: "Снять всю Усталость." },
-  { key: "heal",    label: "Исцеление",    icon: "✚",  desc: "Восстановить 1d5 Ран." },
-  { key: "recover", label: "Приход в себя",icon: "◈",  desc: "Снять Оглушение / Ступор." },
-  { key: "soulForce", label: "Сила Душ (W+20)", icon: "👁", desc: "Тест W+20, чтобы поглотить Мёртвое Могущество от павших поблизости (+1 + ½СУ)." }
+export const DEAD_MIGHT_ABILITIES = [
+  { key: "reroll",    cor: 0,  baseCost: 1, label: "Переброс (1)",        icon: "↻",   desc: "Перебросить проваленный тест (строка Cor 0 → 1 ММ)." },
+  { key: "empower",   cor: 0,  baseCost: 1, label: "Усилить (1)",         icon: "↑",   desc: "Усиление: +10 к тесту Характеристики/Навыка до броска (строка Cor 0 → 1 ММ)." },
+  { key: "surge",     cor: 0,  baseCost: 1, label: "Снять Усталость (1)", icon: "✦",   desc: "Снять всю Усталость (строка Cor 0 → 1 ММ)." },
+  { key: "heal",      cor: 0,  baseCost: 1, label: "Исцеление (1)",       icon: "✚",   desc: "Восстановить 1d5 Ран, сначала снимает Отрицательные (строка Cor 0 → 1 ММ)." },
+  { key: "success",   cor: 20, baseCost: 1, label: "+1 Успех / +10 (2)",  icon: "★",   desc: "+1 Успех к успешному тесту / +10 (строка Cor 20 → 2 ММ)." },
+  { key: "calmWarp",  cor: 20, baseCost: 1, label: "Усмирение Варпа (2)", icon: "🌀",  desc: "Перебросить 1d100 по таблице Феноменов/Прорывов (строка Cor 20 → 2 ММ)." },
+  { key: "init",      cor: 60, baseCost: 1, label: "+10 к Инициативе (4)",icon: "⚡",   desc: "+10 к Инициативе / заменить кубик на 10 (строка Cor 60 → 4 ММ)." },
+  { key: "recover",   cor: 60, baseCost: 1, label: "Приход в себя (4)",   icon: "◈",   desc: "Снять Оглушение / Ступор / Шок (строка Cor 60 → 4 ММ)." },
+  { key: "soulForce", cor: 0,  baseCost: 0, label: "Сила Душ (W+20)",     icon: "👁",   desc: "При убийстве / смерти в 10 м: тест W+20, при успехе +1 Мёртвое Могущество (макс. W.b×3)." }
 ];
+
+/** Прирост Мёртвого Могущества от «Силы Душ» Иннари (Ответвления #2618): ровно +1 при успехе. */
+export function powerOfSoulsGain(success) {
+  return success ? 1 : 0;
+}
 
 export function deadMightContext(actor) {
   const ip = Math.max(0, Number(actor.system.deadMight?.value) || 0);
   const ipMax = Math.max(0, Number(actor.system.deadMight?.max) || 0);
-  const streak = Math.max(0, Number(actor.getFlag?.("warhammer-dbc", "dmStreak")) || 0);
-  const nextCost = streak + 1;
+  const inNull = Boolean(actor.system.conditions?.nullField);
   return {
     ip, ipMax, showCounter: true, isDeadMight: true,
-    title: `МЁРТВОЕ МОГУЩЕСТВО (цена след. траты: ${nextCost})`,
-    boundHint: "Максимум = W.b × 3",
+    title: "МЁРТВОЕ МОГУЩЕСТВО (цена = база × строка Cor)",
+    boundHint: "Максимум = W.b × 3 · Cor 0 → 1, Cor 20 → 2, Cor 40 → 3, Cor 60+ → 4 ММ.",
     ipPips: Array.from({ length: Math.min(12, Math.max(ipMax, 1)) }, (_, i) => i < ip),
-    ipAbilities: DEAD_MIGHT_ABILITIES.map(a => ({
-      ...a,
-      available: a.key === "soulForce" ? true : ip >= nextCost,
-      reason: a.key === "soulForce" ? "" : (ip < nextCost ? `нужно ${nextCost} ММ` : "")
-    })),
-    patronAbility: { key: "dmResetStreak", label: `Сброс серии (×${nextCost})`, icon: "↺", desc: "Сбросить счётчик повторных трат подряд (X → 1)." },
-    patronage: { adv: "Сила Душ (W+20): впитывает эхо душ поблизости в пул Мёртвого Могущества.", dis: "Повторная трата подряд стоит X (1, 2, 3…)." }
+    ipAbilities: DEAD_MIGHT_ABILITIES.map(a => {
+      const cost = abilityPointCost(a);
+      const ok = !inNull && (a.key === "soulForce" ? true : ip >= cost);
+      return {
+        ...a,
+        cost,
+        available: ok,
+        reason: inNull ? "подавлено в нуль-поле" : (a.key === "soulForce" ? "" : (ip < cost ? `нужно ${cost} ММ` : ""))
+      };
+    }),
+    patronAbility: null,
+    patronage: {
+      adv: "Сила Душ (W+20): +1 ММ при убийстве/смерти в 10 м; нет запретов на способности Бесчестия.",
+      dis: "Мистическая природа: подавляется нуль-полями; цена по строке таблицы Cor (1/2/3/4)."
+    }
   };
 }
 
 export async function spendDeadMight(actor, key) {
   const s = actor.system;
   const meta = { gc: "#b57aff", gc2: "#4b1f6e", sigil: "" };
+  if (s.conditions?.nullField) {
+    return ui.notifications?.warn("В нуль-поле «Сила Душ» (Мёртвое Могущество) подавлена.");
+  }
   const ip = Math.max(0, Number(s.deadMight?.value) || 0);
   const ipMax = Math.max(0, Number(s.deadMight?.max) || 0);
-  if (key === "dmResetStreak") {
-    await actor.setFlag("warhammer-dbc", "dmStreak", 0);
-    ui.notifications?.info(`${actor.name}: серия трат Мёртвого Могущества сброшена.`);
-    return;
-  }
   if (key === "soulForce") {
     const wp = s.characteristics?.wp?.total ?? 0;
     const thr = wp + 20;
     const roll = await new Roll("1d100").evaluate();
     const res = evalTest(roll.total, thr, testOpts(actor, "wp"));
-    const gain = res.success ? Math.max(1, 1 + Math.floor(res.deg / 2)) : 0;
+    const gain = powerOfSoulsGain(res.success);
     const next = Math.min(ipMax, ip + gain);
     if (gain > 0) await actor.update({ "system.deadMight.value": next });
     await ChatMessage.create(applyChatMode({
@@ -346,7 +378,7 @@ export async function spendDeadMight(actor, key) {
       content: ipCard(meta, `👁 Сила Душ (W+20) — ${esc(actor.name)}`, [
         `Порог: <b>${thr}</b> · Бросок: <b>${roll.total}</b>`,
         res.success
-          ? `Успех (${res.deg} СУ): поглощено <b>+${gain}</b> Мёртвого Могущества → <b>${next} / ${ipMax}</b>.`
+          ? `Успех (${res.deg} СУ): поглощено <b>+${gain}</b> Мёртвое Могущество → <b>${next} / ${ipMax}</b>.`
           : `Провал (${res.deg} СП): души ускользнули.`
       ]),
       rolls: [roll], sound: CONFIG.sounds.dice
@@ -355,15 +387,14 @@ export async function spendDeadMight(actor, key) {
   }
   const ability = DEAD_MIGHT_ABILITIES.find(a => a.key === key);
   if (!ability) return;
-  const streak = Math.max(0, Number(actor.getFlag?.("warhammer-dbc", "dmStreak")) || 0);
-  const cost = streak + 1;
+  const cost = abilityPointCost(ability);
   if (ip < cost) return ui.notifications?.warn(`Недостаточно Мёртвого Могущества: требуется ${cost} (в наличии ${ip}).`);
 
   const upd = { "system.deadMight.value": ip - cost };
   const lines = [];
   const rolls = [];
   if (key === "surge") { upd["system.fatigue.value"] = 0; lines.push("Вся Усталость снята."); }
-  else if (key === "recover") { upd["system.conditions.stunned"] = false; upd["system.conditions.stunnedRounds"] = 0; lines.push("Снято Оглушение / Ступор."); }
+  else if (key === "recover") { upd["system.conditions.stunned"] = false; upd["system.conditions.stunnedRounds"] = 0; lines.push("Снято Оглушение / Ступор / Шок."); }
   else if (key === "heal") {
     const r = await new Roll("1d5").evaluate(); rolls.push(r);
     const val = Number(s.wounds?.value) || 0, wmax = Number(s.wounds?.max) || 0, curCrit = Number(s.wounds?.critical) || 0;
@@ -374,11 +405,10 @@ export async function spendDeadMight(actor, key) {
   } else { lines.push(ability.desc); }
 
   await actor.update(upd);
-  await actor.setFlag("warhammer-dbc", "dmStreak", cost);
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: ipCard(meta, `✦ ${ability.label} (Мёртвое Могущество −${cost}) — ${esc(actor.name)}`,
-      [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось: <b>${ip - cost}</b> / ${ipMax} · Следующая трата подряд: ${cost + 1}.</span>`]),
+      [...lines, `<span style="font-size:0.82em;opacity:0.8;">Осталось: <b>${ip - cost}</b> / ${ipMax} (строка Cor ${ability.cor} → цена ${cost}).</span>`]),
     rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
   }, chatMode()));
 }

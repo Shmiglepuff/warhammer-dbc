@@ -235,7 +235,9 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     const _corPct = Math.round(((Number(_cor.value) || 0) / _corLimit) * 100);
     context.corruptionPct = Math.max(0, Math.min(100, _corPct));
     context.corruptionLevel = _corPct >= 80 ? "over" : _corPct >= 50 ? "heavy" : "ok";
-    const _insPct = Math.round(Number(system.insanity?.value) || 0);
+    const _insLimit = Number(system.insanity?.limit) || 100;
+    const _insPct = Math.round(((Number(system.insanity?.value) || 0) / _insLimit) * 100);
+    context.insanityLimit = _insLimit;
     context.insanityPct = Math.max(0, Math.min(100, _insPct));
     context.insanityLevel = _insPct >= 70 ? "over" : _insPct >= 40 ? "heavy" : "ok";
 

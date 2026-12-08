@@ -145,13 +145,13 @@ test("eliteTalentNames reads pack.index directly without invoking pack.getDocume
 
 test("indexEliteTalents + eliteTalents resolves folder IDs and specialization in O(1)", () => {
   const entry = {
-    name: "Дистаур (Мим)",
+    name: "Атхистаур (Мимик)",
     talents: [["Inline Talent / Встроенный", 1, "Нет", "Текст"]]
   };
-  const folderMap = new Map([["f1", { name: "Арлекины — Мим" }]]);
+  const folderMap = new Map([["f1", { name: "Арлекины — Мимик" }]]);
   const indexRows = [
     { name: "Mime Step / Шаг Мима", folder: "f1", system: { tier: 2, requirement: "A 40", benefit: "Описание" } },
-    { name: "Spec Talent / По спец.", folder: null, system: { tier: 3, specialization: "Элитный архетип: Дистаур (Мим)", benefit: "Эффект" } },
+    { name: "Spec Talent / По спец.", folder: null, system: { tier: 3, specialization: "Элитный архетип: Атхистаур (Мимик)", benefit: "Эффект" } },
     { name: "Other / Чужой", folder: "f2", system: { tier: 1, benefit: "Нет" } }
   ];
   const lookup = indexEliteTalents(indexRows, folderMap);

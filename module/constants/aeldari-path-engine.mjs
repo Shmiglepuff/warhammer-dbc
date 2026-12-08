@@ -10,18 +10,41 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import { AZURIANE_PATHS, PATH_GRADES, PATH_GRADE_ORDER } from "./aeldari-paths.mjs";
-import { PATH_BOOK, LOST_CHANCE, FORBIDDEN_COR_X } from "./aeldari-path-book.mjs";
+import { PATH_BOOK, LOST_CHANCE, REOPEN_LOST_CHANCE, FORBIDDEN_COR_X } from "./aeldari-path-book.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF, ruSpecialty, specialtyMatches } from "./skills.mjs";
 import { esc } from "../helpers/html.mjs";
 
-const norm = s => String(s ?? "").toLowerCase().replace(/ё/g, "е").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+const norm = s => String(s ?? "").toLowerCase().replace(/ё/g, "е").replace(/[–—−]/g, "-").replace(/\s+/g, " ").trim();
 const ANY_SPEC = new Set(["все", "all", "любые", "любое", "любой"]);
+
+/**
+ * Дополнительные стартовые Шаги Путей Азуриана в зависимости от стартового XP
+ * («Книга Аэльдари», гл. II «Пути Азуриана», таблица b1[281-282]):
+ *   3000→1, 6000→2 (9000→2), 12000→3 (15000→3), 20000→4, 25000→5, 30000→6.
+ */
+export function bonusPathStepsForXp(xp) {
+  const n = Number(xp) || 0;
+  if (n >= 30000) return 6;
+  if (n >= 25000) return 5;
+  if (n >= 20000) return 4;
+  if (n >= 12000) return 3;
+  if (n >= 6000)  return 2;
+  if (n >= 3000)  return 1;
+  return 0;
+}
+
+/** Итоговое число стартовых Шагов Путей: базовые 4 + бонусные за стартовый XP. */
+export function startingPathStepsForXp(xp) {
+  return 4 + bonusPathStepsForXp(xp);
+}
 
 // Английские имена → ключи системы (для разбора текста градаций).
 const EN_FLAT = {
   "acrobatics": "acrobatics", "athletics": "athletics", "awareness": "awareness", "charm": "charm", "command": "command",
-  "commerce": "commerce", "deceive": "deceive", "dodge": "dodge", "inquiry": "inquiry", "interrogate": "interrogate",
-  "intimidate": "intimidate", "logic": "logic", "medicae": "medicae", "parry": "parry", "psyniscience": "psyniscience",
+  "commerce": "commerce", "deceive": "deceive", "dodge": "dodge", "inquiry": "inquiry",
+  "interrogate": "interrogate", "interrogation": "interrogate",
+  "intimidate": "intimidate", "intimidation": "intimidate",
+  "logic": "logic", "medicae": "medicae", "parry": "parry", "psyniscience": "psyniscience",
   "scrutiny": "scrutiny", "security": "security", "sleight of hand": "sleightOfHand", "stealth": "stealth",
   "survival": "survival", "tech-use": "techUse", "tech use": "techUse"
 };
@@ -90,13 +113,19 @@ function pickMatches(picks, id) {
  * id: { skill } | { group, spec }.
  */
 export function pathSkillStatus(system, id) {
-  const out = { friendly: false, forbidden: false, sources: [] };
+  const out = { friendly: false, forbidden: false, sources: [], corNote: "" };
   for (const row of activeRows(system)) {
     const book = PATH_BOOK[row.key]; const label = AZURIANE_PATHS[row.key]?.label || row.key;
     if (!book) continue;
-    if (row.key === "damnation") { out.friendly = out.forbidden = true; out.sources.push(label); continue; }
-    const f = book.friendly.some(t => tokenMatches(t, id)) || pickMatches(row.picks?.f, id);
-    const x = book.forbidden.some(t => tokenMatches(t, id)) || pickMatches(row.picks?.x, id);
+    if (row.key === "damnation" || (book.allFriendly && book.allForbidden)) {
+      out.friendly = true;
+      out.forbidden = true;
+      out.sources.push(label);
+      out.corNote = "Путь Проклятия: все навыки на +1 ступень дружественнее, но при взятии дают Cor как Запретные (1+X).";
+      continue;
+    }
+    const f = Boolean(book.allFriendly) || book.friendly.some(t => tokenMatches(t, id)) || pickMatches(row.picks?.f, id);
+    const x = Boolean(book.allForbidden) || book.forbidden.some(t => tokenMatches(t, id)) || pickMatches(row.picks?.x, id);
     if (f) out.friendly = true;
     if (x) out.forbidden = true;
     if (f || x) out.sources.push(label);
@@ -137,53 +166,153 @@ export function tokenChips(tokens) {
 }
 
 // ── Разбор текста градации ──────────────────────────────────────────────────
+/** Снимает несбалансированные закрывающие скобки в конце фрагмента. */
+function trimUnbalancedClose(str) {
+  let s = String(str ?? "").trim();
+  while (s.endsWith(")")) {
+    let bal = 0;
+    for (const ch of s) { if (ch === "(") bal++; else if (ch === ")") bal--; }
+    if (bal < 0) s = s.slice(0, -1).trim();
+    else break;
+  }
+  return s;
+}
+/** Разделяет строку по запятым, « и » и «, а также » на нулевом уровне скобок. */
 function splitTop(s) {
-  const out = []; let d = 0, cur = "";
-  for (const ch of String(s)) { if (ch === "(") d++; if (ch === ")") d--; if (ch === "," && d === 0) { out.push(cur); cur = ""; } else cur += ch; }
+  const str = String(s ?? "");
+  const out = [];
+  let d = 0, cur = "";
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === "(") { d++; cur += ch; continue; }
+    if (ch === ")") {
+      if (d > 0) { d--; cur += ch; }
+      continue;
+    }
+    if (d === 0) {
+      if (ch === ",") {
+        if (cur.trim()) out.push(cur);
+        cur = "";
+        continue;
+      }
+      const rest = str.slice(i);
+      const conj = rest.match(/^\s+(?:а\s+также|и)\s+/i);
+      if (conj) {
+        if (cur.trim()) out.push(cur);
+        cur = "";
+        i += conj[0].length - 1;
+        continue;
+      }
+    }
+    cur += ch;
+  }
   if (cur.trim()) out.push(cur);
-  return out.flatMap(x => x.split(/\s+и\s+(?![^()]*\))/)).map(x => x.trim().replace(/\.$/, "")).filter(Boolean);
+  return out
+    .map(x => trimUnbalancedClose(x.replace(/^а\s+также\s+/i, "").trim().replace(/[.;:]+$/, "")))
+    .filter(Boolean);
 }
 /** Навык из английского «Trade (Jeweler)» → { skill } | { group, spec }. */
 export function skillFromEnglish(str) {
-  const s = norm(str);
+  const cleaned = trimUnbalancedClose(String(str ?? "").trim()).replace(/\s*\+\s*\d+$/, "").trim();
+  const s = norm(cleaned);
   if (EN_FLAT[s]) return { skill: EN_FLAT[s] };
-  const raw = String(str ?? "");
   const m = s.match(/^([a-z .\-]+?)\s*\((.+)\)$/);
-  if (m && EN_GROUP[m[1].trim()]) return { group: EN_GROUP[m[1].trim()], spec: raw.slice(raw.indexOf("(") + 1, raw.lastIndexOf(")")).trim() };
+  if (m && EN_GROUP[m[1].trim()]) {
+    const specRaw = cleaned.slice(cleaned.indexOf("(") + 1, cleaned.lastIndexOf(")")).trim();
+    return { group: EN_GROUP[m[1].trim()], spec: specRaw };
+  }
   if (EN_GROUP[s]) return { group: EN_GROUP[s], spec: "" };
   return null;
 }
+/** Разворачивает «Forbidden Lore (Warp, Daemon, Psykers)» в 3 отдельных навыка (учитывая вложенные скобки вроде «Xenos (All)»). */
+function expandEnglishSkills(str) {
+  const base = skillFromEnglish(str);
+  if (!base) return [];
+  if (base.skill || !base.spec || /люб/i.test(base.spec)) return [base];
+  const specs = splitTop(base.spec);
+  if (specs.length <= 1) return [base];
+  return specs.map(sp => ({ group: base.group, spec: sp }));
+}
 // Конец предложения — только «. » перед заглавной буквой: «W.b», «мин. 1», «т.е.» не рвут фразу.
 const SENT_SPLIT = /(?<=[.!?…])\s+(?=[А-ЯЁA-Z«])(?<!(?:^|[\s(])(?:мин|макс|см|стр|др|пр|доп|ед|напр)\.\s+)/;
+// Имя таланта/трейта: заглавные слова со связками (Run and Gun, From Beyond) и опциональное (уточнение/число).
+const EN_NAME_SRC = /([A-Z][A-Za-z'’\-]*(?:\s+(?:and|of|the|in|on|to|[A-Z][A-Za-z'’\-]*))*(?:\s*\([^)]*\))?)/.source;
+const EN_SKILL_HEAD_SRC = "(?:Common Lore|Forbidden Lore|Scholastic Lore|Linguistics|Navigation|Navigate|Operate|Trade|Acrobatics|Athletics|Awareness|Charm|Command|Commerce|Deceive|Dodge|Inquiry|Interrogate|Interrogation|Intimidate|Intimidation|Logic|Medicae|Parry|Psyniscience|Scrutiny|Security|Sleight of Hand|Stealth|Survival|Tech-Use|Tech Use)";
+const clipEnName = n => trimUnbalancedClose(String(n ?? "")
+  .replace(/[–—−]/g, "-")
+  .replace(/\s*\(\s*([+-]?\d+)\s*,[^)]*[А-Яа-яЁё][^)]*\)/g, " ($1)")
+  .replace(/\s*\([^)]*[А-Яа-яЁё][^)]*\)/g, "")
+  .trim());
+
 /**
  * Факты градации: что выдаётся и какие эффекты. desc → {
- *   skills:[{label,id}], talents:[name], traits:[name], unnatural:[{abbr,val}],
- *   items:[{html, kind}] }  kind: grant | active | leader | passive.
+ *   skills:[{label,id,src,upgrade}], talents:[name], traits:[name], grantTraits:[name],
+ *   unnatural:[{abbr,val}], items:[{html, kind}] }  kind: grant | active | leader | passive.
  */
 export function gradeFacts(desc) {
   const text = String(desc || "");
-  const skills = [], talents = [], traits = [], unnatural = [];
-  for (const m of text.matchAll(/получа\S*\s+навык(?:и)?\s+(.+?)(?=\.|,\s*а также|\s+и\s+(?:талант|фокус|трейт)|;|$)/gi)) {
-    for (const part of splitTop(m[1])) {
-      // «Parry или повышает его на ступень» — хвост после «или/если/когда» не часть имени
-      const id = skillFromEnglish(part.replace(/\s+(?:или|если|когда)\s.*$/i, "").replace(/\s*\+\d+$/, "").replace(/^(любые?|любое)\s+/i, ""));
-      if (id) skills.push({ label: skillIdLabel(id), id, src: part });
+  const skills = [], talents = [], traits = [], grantTraits = [], unnatural = [];
+  const seenSkills = new Set(), seenTalents = new Set(), seenTraits = new Set(), seenGrantTraits = new Set();
+
+  const pushSkill = (id, src, upgrade = false) => {
+    const key = id.skill ? `skill:${id.skill}` : `group:${id.group}:${norm(id.spec || "")}`;
+    if (seenSkills.has(key)) return;
+    seenSkills.add(key);
+    skills.push({ label: skillIdLabel(id), id, src, upgrade });
+  };
+
+  // 1. Выдача навыков: «получает навык(и) X...» ИЛИ «получает Common Lore (...)/Operate (...)» без слова «навык».
+  const skillReList = [
+    /получа\S*\s+навык(?:и)?\s+(.+?)(?=\.(?:\s|$)|,\s*а также|\s+и\s+(?:талант|фокус|трейт)|—|;|$)/gi,
+    new RegExp(`получа\\S*\\s+(?=${EN_SKILL_HEAD_SRC}\\b)(.+?)(?=\\.(?:\\s|$)|,\\s*а также|\\s+и\\s+(?:талант|фокус|трейт)|—|:|;|$)`, "gi")
+  ];
+  for (const re of skillReList) {
+    for (const m of text.matchAll(re)) {
+      for (const part of splitTop(m[1])) {
+        const upgrade = /или\s+повыша\S*\s+(?:его\s+)?на\s+(?:одну\s+)?ступень/i.test(part);
+        const stripped = part
+          .replace(/\s+(?:или|если|когда)\s.*$/i, "")
+          .replace(/\s*\+\s*\d+$/, "")
+          .replace(/^(?:любые?|любое|один\s+из)\s+/i, "")
+          .trim();
+        for (const id of expandEnglishSkills(stripped)) pushSkill(id, part, upgrade);
+      }
     }
   }
-  // Имя таланта/трейта: Заглавные слова со связками (Run and Gun, From Beyond) и (уточнение).
-  const NAME = /([A-Z][A-Za-z'-]*(?:\s+(?:and|of|the|in|on|to|[A-Z][A-Za-z'-]*))*(?:\s*\([^)]*\))?)/.source;
-  const clip = n => n.replace(/\s*\([^)]*[А-Яа-яЁё][^)]*\)/, "").trim();   // русское пояснение в скобках — не часть имени
-  // «таланты A, B (Melee) и C» — весь перечень до конца предложения.
-  const listOf = (word, out) => {
-    for (const m of text.matchAll(new RegExp(word + "(?:ы)?\\s+(.+?)(?=\\.(?:\\s|$)|;|$)", "g")))
+
+  // 2. Выдача талантов и трейтов: ТОЛЬКО в клаузах с «получа…» (не «может использовать/применять талант»).
+  const parseGrantedList = (re, outArr, seenSet, extraOut = null, extraSeen = null) => {
+    for (const m of text.matchAll(re)) {
+      const fullMatch = m[0];
+      const idx = m.index || 0;
+      const sentStart = Math.max(text.lastIndexOf(".", idx) + 1, 0);
+      const cond = /в\s+психической\s+форме/i.test(text.slice(sentStart, idx + fullMatch.length));
       for (const part of splitTop(m[1])) {
-        const mm = part.match(new RegExp("^" + NAME));
-        if (!mm) break;               // перечень кончился («…, а также», «талант души из камня, если…»)
-        out.push(clip(mm[1]));
+        const mm = part.match(new RegExp("^" + EN_NAME_SRC));
+        if (!mm) break;
+        const name = clipEnName(mm[1]);
+        if (!name) continue;
+        const k = norm(name);
+        if (!seenSet.has(k)) { seenSet.add(k); outArr.push(name); }
+        if (extraOut && !cond && !extraSeen.has(k)) { extraSeen.add(k); extraOut.push(name); }
       }
+    }
   };
-  listOf("талант", talents);
-  listOf("трейт", traits);
+
+  parseGrantedList(
+    /получа\S*\s+(?:[^.;]*?\s+и\s+)?талант(?:ы)?\s+(.+?)(?=\.(?:\s|$)|;|$)/gi,
+    talents, seenTalents
+  );
+  parseGrantedList(
+    /получа\S*\s+(?:[^.;()]*?\s+и\s+)?трейт(?:ы)?\s+(.+?)(?=\.(?:\s|$)|;|$)/gi,
+    traits, seenTraits, grantTraits, seenGrantTraits
+  );
+  // Прямые трейты без слова «трейт» (напр. «получает Natural Weapons (2, ...)» или «получает Fast Learner (–25)»)
+  parseGrantedList(
+    /получа\S*\s+((?:Natural Weapons|Deadly Natural Weapons|Fast Learner)\s*\([^)]*(?:\([^)]*\)[^)]*)?\))/gi,
+    traits, seenTraits, grantTraits, seenGrantTraits
+  );
+
   const CHAR_ABBR = /^(WS|BS|S|T|A|Ag|I|Int|P|Per|W|WP|F|Fel|Inf)$/;
   for (const m of text.matchAll(/Unnatural\s+([A-Za-z.]+)\s*\(\+?(\d+)\)/g)) if (CHAR_ABBR.test(m[1])) unnatural.push({ abbr: m[1], val: Number(m[2]) });
   const items = text.split(SENT_SPLIT).map(s => s.trim()).filter(s => s.length > 2).map(s => {
@@ -195,7 +324,7 @@ export function gradeFacts(desc) {
       .replace(/(?<![A-Za-zА-Яа-яЁё.])([A-Z][a-z](?:[A-Za-z'’\-]|&#39;)*(?:\s(?:of|and|the)?\s?[A-Z](?:[A-Za-z'’\-]|&#39;)+)*(?:\s?\([^)]*\))?)/g, `<em>$1</em>`);
     return { html, kind };
   });
-  return { skills, talents, traits, unnatural, items };
+  return { skills, talents, traits, grantTraits, unnatural, items };
 }
 
 /**
@@ -210,55 +339,166 @@ export function pathRequirementIssue(system, key) {
   return ok ? "" : (PATH_BOOK[key]?.req || "Требование Пути не выполнено.");
 }
 
-/** Выдать навыки (+0, бесплатно) и таланты всех достигнутых градаций Пути. */
+/** Выдать навыки (+0 бесплатно, либо +1 ступень для Малых Аспектов), таланты и постоянные трейты достигнутых градаций Пути. */
 export async function grantPathGifts(actor, row, packDocs) {
-  const path = AZURIANE_PATHS[row?.key]; if (!path) return { skills: 0, talents: 0, missing: [] };
+  const path = AZURIANE_PATHS[row?.key]; if (!path) return { skills: 0, talents: 0, traits: 0, missing: [] };
   const upto = PATH_GRADE_ORDER.indexOf(row.grade);
-  const facts = PATH_GRADE_ORDER.slice(0, upto + 1).map(g => path.grades?.[g]).filter(Boolean).map(g => gradeFacts(g.desc));
+  const reachedGrades = PATH_GRADE_ORDER.slice(0, upto + 1)
+    .map(g => ({ gradeKey: g, def: path.grades?.[g] }))
+    .filter(x => x.def)
+    .map(x => ({ gradeKey: x.gradeKey, facts: gradeFacts(x.def.desc) }));
   const sys = actor.system, upd = {}, missing = [];
-  let nSkills = 0, nTal = 0;
+  let nSkills = 0, nTal = 0, nTraits = 0;
   const RANKS = ["untrained", "knows", "trained", "veteran", "expert"];
   const groups = {};
-  for (const f of facts) for (const s of f.skills) {
+  const prevUpgrades = { ...(actor.flags?.["warhammer-dbc"]?.pathSkillUpgrades || {}) };
+  let upgradesChanged = false;
+
+  for (const { gradeKey, facts: f } of reachedGrades) for (const s of f.skills) {
     if (s.id.skill) {
       const cur = sys.skills?.[s.id.skill]; if (!cur) continue;
-      if (RANKS.indexOf(cur.rank || "untrained") < 1) { upd[`system.skills.${s.id.skill}.rank`] = "knows"; nSkills++; }
-      if (RANKS.indexOf(cur.grantedRank || "untrained") < 1) upd[`system.skills.${s.id.skill}.grantedRank`] = "knows";
+      const curIdx = Math.max(0, RANKS.indexOf(cur.rank || "untrained"));
+      const upKey = `${row.key}:${gradeKey}:skill:${s.id.skill}`;
+      if (s.upgrade && curIdx >= 1) {
+        if (!prevUpgrades[upKey] && curIdx < RANKS.length - 1) {
+          const nextRank = RANKS[curIdx + 1];
+          upd[`system.skills.${s.id.skill}.rank`] = nextRank;
+          if (RANKS.indexOf(cur.grantedRank || "untrained") < curIdx + 1) {
+            upd[`system.skills.${s.id.skill}.grantedRank`] = nextRank;
+          }
+          prevUpgrades[upKey] = true;
+          upgradesChanged = true;
+          nSkills++;
+        }
+      } else {
+        if (curIdx < 1) {
+          upd[`system.skills.${s.id.skill}.rank`] = "knows";
+          nSkills++;
+          if (s.upgrade) { prevUpgrades[upKey] = true; upgradesChanged = true; }
+        }
+        if (RANKS.indexOf(cur.grantedRank || "untrained") < 1) upd[`system.skills.${s.id.skill}.grantedRank`] = "knows";
+      }
     } else if (s.id.group && s.id.spec && !/люб/i.test(s.id.spec)) {
-      const list = groups[s.id.group] ??= foundry.utils.deepClone(sys.groupSkills?.[s.id.group] ?? []);
-      for (const rawSpec of s.id.spec.split(/,\s*/)) {
+      const list = groups[s.id.group] ??= (globalThis.foundry?.utils?.deepClone
+        ? foundry.utils.deepClone(sys.groupSkills?.[s.id.group] ?? [])
+        : JSON.parse(JSON.stringify(sys.groupSkills?.[s.id.group] ?? [])));
+      for (const rawSpec of splitTop(s.id.spec)) {
+        if (/люб/i.test(rawSpec)) continue;
         const spec = ruSpecialty(rawSpec);
         const e = list.find(x => specialtyMatches(x.specialty, spec));
-        if (e) { if (RANKS.indexOf(e.rank || "untrained") < 1) { e.rank = "knows"; e.grantedRank = "knows"; nSkills++; } }
-        else { list.push({ specialty: spec, rank: "knows", grantedRank: "knows", char: GROUP_SKILLS_DEF[s.id.group]?.char, cost: 0 }); nSkills++; }
+        const upKey = `${row.key}:${gradeKey}:group:${s.id.group}:${norm(spec)}`;
+        if (e) {
+          const curIdx = Math.max(0, RANKS.indexOf(e.rank || "untrained"));
+          if (s.upgrade && curIdx >= 1) {
+            if (!prevUpgrades[upKey] && curIdx < RANKS.length - 1) {
+              const nextRank = RANKS[curIdx + 1];
+              e.rank = nextRank;
+              if (RANKS.indexOf(e.grantedRank || "untrained") < curIdx + 1) e.grantedRank = nextRank;
+              prevUpgrades[upKey] = true;
+              upgradesChanged = true;
+              nSkills++;
+            }
+          } else if (curIdx < 1) {
+            e.rank = "knows"; e.grantedRank = "knows"; nSkills++;
+            if (s.upgrade) { prevUpgrades[upKey] = true; upgradesChanged = true; }
+          }
+        } else {
+          list.push({ specialty: spec, rank: "knows", grantedRank: "knows", char: GROUP_SKILLS_DEF[s.id.group]?.char, cost: 0 });
+          nSkills++;
+          if (s.upgrade) { prevUpgrades[upKey] = true; upgradesChanged = true; }
+        }
       }
     }
   }
   for (const [g, list] of Object.entries(groups)) upd[`system.groupSkills.${g}`] = list;
+  if (upgradesChanged) upd["flags.warhammer-dbc.pathSkillUpgrades"] = prevUpgrades;
   if (Object.keys(upd).length) await actor.update(upd);
-  const wantTal = [...new Set(facts.flatMap(f => f.talents))];
+
+  const setProp = (obj, propPath, val) => {
+    if (globalThis.foundry?.utils?.setProperty) foundry.utils.setProperty(obj, propPath, val);
+    else {
+      const parts = propPath.split(".");
+      let cur = obj;
+      for (let i = 0; i < parts.length - 1; i++) cur = (cur[parts[i]] ??= {});
+      cur[parts[parts.length - 1]] = val;
+    }
+  };
+
+  const toCreate = [];
+  const wantTal = [...new Set(reachedGrades.flatMap(x => x.facts.talents))];
   if (wantTal.length) {
     const lib = await packDocs("warhammer-dbc.talents");
     const owned = new Set(actor.items.filter(i => i.type === "talent").map(i => norm(i.name.split(" / ")[0])));
-    const toCreate = [];
     for (const t of wantTal) {
       const base = norm(t.replace(/\s*\([^)]*\)/, ""));
       if (owned.has(norm(t)) || owned.has(base)) continue;
       const doc = lib.find(d => norm(d.name.split(" / ")[0]) === norm(t)) || lib.find(d => norm(d.name.split(" / ")[0]) === base);
       if (!doc) { missing.push(t); continue; }
-      const data = doc.toObject(); delete data._id;
-      foundry.utils.setProperty(data, "system.granted", true);
-      foundry.utils.setProperty(data, "system.source", `Путь: ${path.label}`);
+      const data = typeof doc.toObject === "function" ? doc.toObject() : JSON.parse(JSON.stringify(doc));
+      delete data._id;
+      setProp(data, "system.granted", true);
+      setProp(data, "system.source", `Путь: ${path.label}`);
       toCreate.push(data);
+      owned.add(norm(t));
+      nTal++;
     }
-    if (toCreate.length) { await actor.createEmbeddedDocuments("Item", toCreate); nTal = toCreate.length; }
   }
-  return { skills: nSkills, talents: nTal, missing };
+
+  const wantTraits = [...new Set(reachedGrades.flatMap(x => x.facts.grantTraits || []))];
+  if (wantTraits.length) {
+    const lib = (await packDocs("warhammer-dbc.traits")) || [];
+    const stripParen = s => norm(String(s || "").split(" / ")[0].replace(/\s*\([^)]*\)/g, ""));
+    const owned = new Set(actor.items.filter(i => i.type === "trait").map(i => stripParen(i.name)));
+    for (const tr of wantTraits) {
+      const base = stripParen(tr);
+      if (!base || owned.has(base)) continue;
+      const ratingM = tr.match(/\(([+-]?\d+)/);
+      const rating = ratingM ? Number(ratingM[1]) : null;
+      const doc = lib.find(d => norm(d.name.split(" / ")[0]) === norm(tr))
+        || lib.find(d => stripParen(d.name) === base);
+      let data;
+      if (doc) {
+        data = typeof doc.toObject === "function" ? doc.toObject() : JSON.parse(JSON.stringify(doc));
+        delete data._id;
+      } else {
+        data = {
+          name: tr, type: "trait", img: "icons/svg/upgrade.svg",
+          system: { benefit: `Получено на Пути: ${path.label}.`, hasRating: rating != null, rating: rating ?? 0, effects: {} }
+        };
+      }
+      setProp(data, "system.granted", true);
+      setProp(data, "system.source", `Путь: ${path.label}`);
+      if (rating != null) {
+        setProp(data, "system.hasRating", true);
+        setProp(data, "system.rating", rating);
+      }
+      toCreate.push(data);
+      owned.add(base);
+      nTraits++;
+    }
+  }
+
+  if (toCreate.length) await actor.createEmbeddedDocuments("Item", toCreate);
+  return { skills: nSkills, talents: nTal, traits: nTraits, missing };
+}
+
+/**
+ * Порог d100 «Заблудиться» для градации target (novice/next/master).
+ * При переоткрытии ранее закрытого Пути шанс удваивается («Книга Аэльдари», b1[278]):
+ *   обычный: 1% (100) / 2% (99) / 5% (96)
+ *   переоткрытый: 2% (99) / 4% (97) / 10% (91).
+ */
+export function lostChanceThreshold(target, row = null) {
+  const reopened = Boolean(row?.reopened || (Number(row?.closedCount) || 0) > 0);
+  if (reopened) return REOPEN_LOST_CHANCE[target] || 0;
+  return LOST_CHANCE[target] || 0;
 }
 
 /** Бросок «Заблудиться» при переходе на градацию target (novice/next/master). */
 export async function rollLostChance(actor, row, target) {
-  const thr = LOST_CHANCE[target]; if (!thr) return null;
+  const reopened = Boolean(row?.reopened || (Number(row?.closedCount) || 0) > 0);
+  const thr = lostChanceThreshold(target, row); if (!thr) return null;
+  const pct = 101 - thr;
   const roll = await new Roll("1d100").evaluate();
   const lost = roll.total >= thr;
   const label = AZURIANE_PATHS[row.key]?.label || row.key;
@@ -267,8 +507,8 @@ export async function rollLostChance(actor, row, target) {
     whisper: game.users.filter(u => u.isGM).map(u => u.id),
     rolls: [roll],
     content: `<div class="wh-path-card ${lost ? "lost" : ""}"><b>${label} — ${PATH_GRADES[target]}</b>
-      <div>Шанс Заблудиться: d100 = <b>${roll.total}</b> (нужно ${thr}${thr < 100 ? "+" : ""})</div>
+      <div>Шанс Заблудиться (${pct}%${reopened ? ", переоткрытый Путь ×2" : ""}): d100 = <b>${roll.total}</b> (нужно ${thr}${thr < 100 ? "+" : ""})</div>
       <div>${lost ? "Персонаж <b>Заблудился</b>: Путь не завершить, открыт подъём до «Заблудившегося» через особую миссию. Можно сжечь Очко Судьбы, чтобы этого избежать (максимум — Мастер)." : "Путь продолжается."}</div></div>`
   });
-  return { roll: roll.total, lost };
+  return { roll: roll.total, lost, threshold: thr, reopened };
 }

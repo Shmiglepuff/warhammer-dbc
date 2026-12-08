@@ -31,8 +31,11 @@ import {
 import { HARLEQUIN_MASQUES, HARLEQUIN_ROLE_MASKS } from "../../constants/harlequin-masques.mjs";
 import {
   CH, APT_MAX, STEPS, RACE_ART, ARCH_ART, NL_ART, ALIGN_ART, ALIGNS,
-  isAeldari, archetypesFor, inheritedSubracesOf, walksPaths, PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed
+  isAeldari, isNoAlignRace, archetypesFor, inheritedSubracesOf, walksPaths,
+  PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed, startingPathStepsForXp,
+  POINT_BUY_MIN, POINT_BUY_MAX, parseFateRollTable, evaluateFateRoll
 } from "./constants.mjs";
+import { filterRemovedTraits } from "../../sheets/character/creation/race-legion.mjs";
 import { sysPath } from "./visuals.mjs";
 
 const ALL_DRUKHARI_FACTIONS = [...DRUKHARI_KABALS, ...DRUKHARI_WYCH_CULTS, ...DRUKHARI_COVENS];
@@ -101,9 +104,9 @@ export class CharGenStateDraftMixin {
   _resetState() {
     const sys = this.actor.system;
     const rk = RACES[sys.race] ? sys.race : "human";
-    const initAlign = isAeldariBranch(rk) ? "loyalist" : (sys.alignment || "loyalist");
+    const initAlign = isAeldariBranch(rk) ? "loyalist" : rk === "sslyth" ? "renegade" : (sys.alignment || "loyalist");
     const savedAsp = Array.isArray(sys.aspirations) ? sys.aspirations : [];
-    const aspAlign = isAeldariBranch(rk) ? "renegade" : initAlign;
+    const aspAlign = (isAeldariBranch(rk) || rk === "sslyth") ? "renegade" : initAlign;
     const aspirations = aspirationTablesFor(aspAlign).map(t => {
       const hit = savedAsp.find(a => String(a?.id || a || "").startsWith(`${t.key}:`));
       if (!hit) return { id: "", choice: "", up: "", down: ["", ""] };
@@ -157,9 +160,19 @@ export class CharGenStateDraftMixin {
         up: "", down: "", talent: "", autoApply: true
       },
       sets: [], active: 0, assign: {}, armed: null, rolled: false,
+      xpStart: Math.max(0, Number(sys.experience?.total) || 0),
+      charMode: "roll",
+      pointBuy: Object.fromEntries(CH.map(k => [k, POINT_BUY_MIN])),
+      charShifts: [],
+      fateRollValue: null, fateRollDie: 0,
+      halfEldarUnnaturalMode: "two2",
+      halfEldarUnnaturalStats: ["", ""],
+      halfEldarPsyker: "none",
       aptitudes: [...new Set((Array.isArray(sys.aptitudes) ? sys.aptitudes : []).map(aptitudeKey).filter(k => k && k !== "general"))].slice(0, APT_MAX),
       aptSwapSlot: null,
       skillChoices: [], talentChoices: [], psyPicks: [], psySearch: "", techPicks: [], techSearch: "",
+      freeTalentPicks: { t1: [], t2: [], t3: [] }, freeTalentTab: "t1", freeTalentSearch: "",
+      racialBonusSkills: ["", ""], skillUpgrades: {},
       gearPicks: [], gearRefs: {}, gearSearch: {}, gearDetail: "",
       loyMindset: sys.loyalMindset || "puritan", loyOrigin: sys.loyalOrigin || "", loyPick: [], loyAffil: "",
       infBonus: Math.ceil((CONFIG.Dice.randomUniform?.() ?? Math.random()) * 5) || 1, infArch: null, infArchRolls: [], gp: [], gpKind: "weapons", gpSearch: "",
@@ -167,6 +180,13 @@ export class CharGenStateDraftMixin {
       name: this.actor.name, img: this.actor.img,
       paths: (Array.isArray(sys.paths) ? sys.paths : Object.values(sys.paths || {}))
         .filter(r => AZURIANE_PATHS[r?.key]).map(r => ({ key: r.key, grade: PATH_STEP_COST[r.grade] ? r.grade : "next" })),
+      activePathKey: (() => {
+        const raw = (Array.isArray(sys.paths) ? sys.paths : Object.values(sys.paths || {})).filter(r => AZURIANE_PATHS[r?.key]);
+        const hit = raw.find(r => r.active === true);
+        if (hit) return hit.key;
+        if (raw.some(r => r.active === false)) return "";
+        return raw.at(-1)?.key || "";
+      })(),
       pathGroup: ""
     };
     if (this.S.subKey && !inheritedSubracesOf(rk, this.S.ynnariPast, this.S.harlequinPast).includes(this.S.subKey)) {
@@ -285,6 +305,42 @@ export class CharGenStateDraftMixin {
         if (!Array.isArray(S.prayers)) S.prayers = [];
         if (!Array.isArray(S.loyPick)) S.loyPick = [];
         S.paths = (Array.isArray(S.paths) ? S.paths : []).filter(p => p && AZURIANE_PATHS[p.key]).map(p => ({ key: p.key, grade: PATH_STEP_COST[p.grade] ? p.grade : "next" }));
+        S.activePathKey = typeof S.activePathKey === "string" && S.paths.some(p => p.key === S.activePathKey)
+          ? S.activePathKey
+          : (S.activePathKey === "" ? "" : (S.paths.at(-1)?.key || ""));
+        S.xpStart = Math.max(0, Number(S.xpStart) || 0);
+        S.charMode = S.charMode === "pointbuy" ? "pointbuy" : "roll";
+        const pb = {};
+        for (const k of CH) {
+          const v = Math.floor(Number(S.pointBuy?.[k]));
+          pb[k] = Number.isFinite(v) ? Math.max(POINT_BUY_MIN, Math.min(POINT_BUY_MAX, v)) : POINT_BUY_MIN;
+        }
+        S.pointBuy = pb;
+        S.charShifts = (Array.isArray(S.charShifts) ? S.charShifts : [])
+          .map(sh => ({ from: CH.includes(sh?.from) ? sh.from : "", to: CH.includes(sh?.to) ? sh.to : "" }))
+          .slice(0, 4);
+        S.fateRollValue = S.fateRollValue != null && Number.isFinite(Number(S.fateRollValue)) ? Number(S.fateRollValue) : null;
+        S.fateRollDie = Number(S.fateRollDie) || 0;
+        S.halfEldarUnnaturalMode = S.halfEldarUnnaturalMode === "one4" ? "one4" : "two2";
+        S.halfEldarUnnaturalStats = [
+          CH.includes(S.halfEldarUnnaturalStats?.[0]) ? S.halfEldarUnnaturalStats[0] : "",
+          CH.includes(S.halfEldarUnnaturalStats?.[1]) ? S.halfEldarUnnaturalStats[1] : ""
+        ];
+        S.halfEldarPsyker = ["none", "bound", "unbound"].includes(S.halfEldarPsyker) ? S.halfEldarPsyker : "none";
+        const ftp = S.freeTalentPicks && typeof S.freeTalentPicks === "object" ? S.freeTalentPicks : {};
+        S.freeTalentPicks = {
+          t1: Array.isArray(ftp.t1) ? ftp.t1.map(String) : [],
+          t2: Array.isArray(ftp.t2) ? ftp.t2.map(String) : [],
+          t3: Array.isArray(ftp.t3) ? ftp.t3.map(String) : []
+        };
+        S.freeTalentTab = ["t1", "t2", "t3"].includes(S.freeTalentTab) ? S.freeTalentTab : "t1";
+        S.freeTalentSearch = typeof S.freeTalentSearch === "string" ? S.freeTalentSearch : "";
+        S.racialBonusSkills = [
+          typeof S.racialBonusSkills?.[0] === "string" ? S.racialBonusSkills[0] : "",
+          typeof S.racialBonusSkills?.[1] === "string" ? S.racialBonusSkills[1] : ""
+        ];
+        S.skillUpgrades = (S.skillUpgrades && typeof S.skillUpgrades === "object" && !Array.isArray(S.skillUpgrades))
+          ? S.skillUpgrades : {};
         const cleanSplice = sanitizeSpliceState(S.spliceBase, S.spliceExtras, S.spliceUnnatural);
         S.spliceBase = cleanSplice.base;
         S.spliceExtras = cleanSplice.extras;
@@ -317,6 +373,7 @@ export class CharGenStateDraftMixin {
           S.subKey = "";
         }
         if (isAeldariBranch(S.raceKey)) S.align = "loyalist";
+        if (S.raceKey === "sslyth") S.align = "renegade";
         S.aspirAutoApply = S.aspirAutoApply !== false;
         this._syncAspirationTables?.();
         S.divination = {
@@ -358,7 +415,26 @@ export class CharGenStateDraftMixin {
     S.loyOrigin = ""; S.loyPick = []; S.loyAffil = ""; S.virtue = "";
     S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = ""; S.faithDetail = null;
     S.legion = ""; S.chapter = ""; S.cultLegion = ""; S.cultChapter = ""; S.nlOrigin = "";
-    S.paths = [];
+    S.paths = []; S.activePathKey = "";
+    S.charMode = "roll"; S.pointBuy = Object.fromEntries(CH.map(k => [k, POINT_BUY_MIN])); S.charShifts = [];
+    S.fateRollValue = null; S.fateRollDie = 0;
+    S.halfEldarUnnaturalMode = "two2"; S.halfEldarUnnaturalStats = ["", ""]; S.halfEldarPsyker = "none";
+    S.freeTalentPicks = { t1: [], t2: [], t3: [] }; S.racialBonusSkills = ["", ""]; S.skillUpgrades = {};
+    if (S.raceKey === "sslyth") {
+      S.align = "renegade";
+      const ft = parseFateRollTable(RACES.sslyth?.fateRoll);
+      if (ft) {
+        const die = Math.ceil((CONFIG.Dice.randomUniform?.() ?? Math.random()) * 10) || 1;
+        S.fateRollDie = die;
+        S.fateRollValue = evaluateFateRoll(RACES.sslyth.fateRoll, die);
+      }
+    }
+    if (S.raceKey === "halfEldar") {
+      const sh = [...CH].sort(() => (CONFIG.Dice.randomUniform?.() ?? Math.random()) - 0.5);
+      S.halfEldarUnnaturalMode = "two2";
+      S.halfEldarUnnaturalStats = [sh[0], sh[1]];
+      S.halfEldarPsyker = "none";
+    }
     if (S.raceKey === "splice") {
       for (const grp of SPLICE_BASE_GROUPS) {
         const pool = SPLICE_ADAPTATIONS.filter(a => a.group === grp);
@@ -397,8 +473,10 @@ export class CharGenStateDraftMixin {
         const p1 = rnd(pKeys);
         const p2 = rnd(pKeys.filter(k => k !== p1));
         S.paths = [{ key: p1, grade: "next" }, { key: p2, grade: "next" }];
+        S.activePathKey = p2;
       } else if (pKeys.length) {
         S.paths = [{ key: pKeys[0], grade: "next" }];
+        S.activePathKey = pKeys[0];
       }
     }
     // Мировоззрение — только такое, при котором у расы есть архетипы (Кустодий-хаосит без архетипа не нужен).
@@ -552,8 +630,11 @@ export class CharGenStateDraftMixin {
     if (this.arch?.legion && !archAllowed(this.arch, S.legion, S.cultLegion)) S.archKey = "";
   }
 
-  /** Эльдар без выбора стороны (Друкхари, Арлекины, Экзодиты, Иннари). Полуэльдар выбирает сам. */
-  _noAlign() { return isAeldari(this.S.raceKey) && this.S.raceKey !== "halfEldar"; }
+  /** Расы вне выбора Империум/Ренегат/Хаос (Аэльдари кроме Полуэльдар, а также Сслиты). */
+  _noAlign() { return isNoAlignRace(this.S.raceKey); }
+
+  /** Стартовый бюджет шагов Путей Азуриан с учётом стартового опыта (4 базовых + бонус за XP). */
+  _pathStepBudget() { return startingPathStepsForXp(this.S.xpStart); }
 
   _archList() {
     const list = archetypesFor(this.S.raceKey, this.S.subKey);
@@ -608,8 +689,9 @@ export class CharGenStateDraftMixin {
       }
     }
     if (key === "align") {
-      if (walksPaths(S) && pathStepsUsed(S.paths) > PATH_START_STEPS) {
-        return `Превышен стартовый бюджет Путей (${pathStepsUsed(S.paths)}/${PATH_START_STEPS} шагов)`;
+      const pathBudget = this._pathStepBudget();
+      if (walksPaths(S) && pathStepsUsed(S.paths) > pathBudget) {
+        return `Превышен стартовый бюджет Путей (${pathStepsUsed(S.paths)}/${pathBudget} шагов)`;
       }
       if (isAeldariBranch(S.raceKey)) {
         const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
@@ -660,7 +742,24 @@ export class CharGenStateDraftMixin {
       const divUn = this._divinationFx?.().unresolved || [];
       if (divUn.length) return `Предсказание: ${divUn[0].reason}`;
     }
-    if (key === "chars" && this._assignedCount() < CH.length) return `Разложите все значения (${this._assignedCount()}/9)`;
+    if (key === "chars") {
+      if (S.charMode === "pointbuy") {
+        const left = this._pointBuyLeft?.() ?? 0;
+        if (left < 0) return `Превышен бюджет Сборки (${this._pointBuySpent?.()}/${this._pointBuyBudget?.()})`;
+        if (left > 0) return `Распределите очки Сборки (осталось ${left})`;
+      } else if (this._assignedCount() < CH.length) {
+        return `Разложите все значения (${this._assignedCount()}/9)`;
+      }
+      if (S.raceKey === "halfEldar" && S.subKey !== "grayman") {
+        const mode = S.halfEldarUnnaturalMode === "one4" ? "one4" : "two2";
+        const st0 = S.halfEldarUnnaturalStats?.[0] || "";
+        const st1 = S.halfEldarUnnaturalStats?.[1] || "";
+        if (mode === "one4" && !CH.includes(st0)) return "Полуэльдар: выберите характеристику для Unnatural (+4)";
+        if (mode === "two2" && (!CH.includes(st0) || !CH.includes(st1) || st0 === st1)) {
+          return "Полуэльдар: выберите 2 разные характеристики для Unnatural (+2)";
+        }
+      }
+    }
     if (key === "aptitudes" && (S.aptitudes?.length || 0) < APT_MAX) return `Выберите склонности (${S.aptitudes?.length || 0}/${APT_MAX})`;
     if (key === "gear" && this._gpSpent() > this._gpBudget()) return `Очки Снаряжения превышены (${this._gpSpent()}/${this._gpBudget()})`;
     return "";
@@ -701,7 +800,9 @@ export class CharGenStateDraftMixin {
     if (key === "arch") return this.arch?.name || (this._archList().length ? "" : "Без архетипа");
     if (key === "training" && this._trainingPlan) {
       const { skillPlan, talentPlan } = this._trainingPlan;
-      return `Навыки: ${skillPlan.fixed.length + skillPlan.choices.length} · таланты: ${talentPlan.fixed.length + talentPlan.choices.length}`;
+      const freeN = this._freeTalentPicksFlat?.().length || 0;
+      const bonusSkN = this._isAzurianeSkills?.() ? (S.racialBonusSkills || []).filter(v => String(v || "").trim()).length : 0;
+      return `Навыки: ${skillPlan.fixed.length + skillPlan.choices.length + bonusSkN} · таланты: ${talentPlan.fixed.length + talentPlan.choices.length + freeN}`;
     }
     if (key === "faith") return this._faithEligible() ? (imperialFaithByKey(S.faith)?.name || "Традиция не выбрана") : "Без традиции Культа";
     if (key === "aspirations") {
@@ -715,7 +816,13 @@ export class CharGenStateDraftMixin {
       ].filter(Boolean);
       return parts.join(" | ") || "Необязательно";
     }
-    if (key === "chars") return this._assignedCount() === 9 ? `Σ ${CH.reduce((s, k) => s + this._totals()[k], 0)}` : `${this._assignedCount()}/9`;
+    if (key === "chars") {
+      if (S.charMode === "pointbuy") {
+        const left = this._pointBuyLeft?.() ?? 0;
+        return left === 0 ? `Сборка · Σ ${CH.reduce((s, k) => s + this._totals()[k], 0)}` : `Сборка · осталось ${left}`;
+      }
+      return this._assignedCount() === 9 ? `Σ ${CH.reduce((s, k) => s + this._totals()[k], 0)}` : `${this._assignedCount()}/9`;
+    }
     if (key === "aptitudes") return `${S.aptitudes?.length || 0}/${APT_MAX} (+ Общее)`;
     if (key === "gear") {
       const fixed = this._gearPlan?.resolved?.length || 0;
@@ -782,7 +889,7 @@ export class CharGenStateDraftMixin {
     const base = this._base(), tot = this._totals(), assigned = this._assignedCount();
     const raceTraitsCount = S.raceKey === "splice"
       ? spliceResolvedTraits(race?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural }).length
-      : (race?.traits?.length || 0);
+      : filterRemovedTraits(race?.traits || [], sub).length;
     const traitsCount = raceTraitsCount + (past?.traits?.length || 0) + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0) + (bundle?.originTraits?.length || 0);
     const skillCount = this._trainingPlan
       ? this._trainingPlan.skillPlan.fixed.length + this._trainingPlan.skillPlan.choices.length
@@ -809,14 +916,14 @@ export class CharGenStateDraftMixin {
           cultureChapter: S.cultChapter
         },
         archetype: arch?.name || "",
-        isPsyker: Boolean(arch?.isPsyker || S.ynnariRevenant || S.psyAwakening || ["azuriane", "exodite"].includes(S.raceKey) || ["azuriane", "exodite"].includes(pastKey) || S.psyPicks?.length),
+        isPsyker: Boolean(arch?.isPsyker || S.subKey === "grayman" || (S.raceKey === "halfEldar" && S.subKey !== "grayman" && S.halfEldarPsyker && S.halfEldarPsyker !== "none") || S.ynnariRevenant || S.psyAwakening || ["azuriane", "exodite"].includes(S.raceKey) || ["azuriane", "exodite"].includes(pastKey) || S.psyPicks?.length),
         isTechpriest: Boolean(arch?.race === "mechanicus" || S.techPicks?.length)
       }
     }, { uid: `cg-${this.actor?.id || "draft"}`, previewMode: true, compact: true });
     const statsHtml = CH.map(k => {
-      const val = assigned > 0 && S.assign[k] != null ? tot[k] : (base[k] || 0);
-      const isRolled = S.assign[k] != null;
-      return `<div class="cgt-st ${isRolled ? "is-set" : ""}" data-tooltip="${esc(CHARACTERISTICS[k].label)}: ${val} (бонус ${Math.floor(val / 10)})">
+      const isSet = S.charMode === "pointbuy" || S.assign[k] != null;
+      const val = isSet ? tot[k] : (base[k] || 0);
+      return `<div class="cgt-st ${isSet ? "is-set" : ""}" data-tooltip="${esc(CHARACTERISTICS[k].label)}: ${val} (бонус ${Math.floor(val / 10)})">
         <span>${CHARACTERISTICS[k].abbr}</span><b>${val || "—"}</b><em>+${Math.floor(val / 10)}</em></div>`;
     }).join("");
     return `

@@ -51,8 +51,10 @@ const GHOST_MODES = [
 
 /** Брони с генератором поля: имя (по вхождению) → набор режимов. */
 export const ARMOR_FIELD_SUITS = [
-  { match: /Психокостяной Тканый|Wraithbone Woven/i, key: "wraith", label: "Психокостяной Тканый Костюм", modes: WRAITH_MODES },
-  { match: /Призрачная Броня|Ghostplate/i,           key: "ghost",  label: "Призрачная Броня",            modes: GHOST_MODES }
+  { match: /Психокостяной Тканый|Wraithbone Woven/i, key: "wraith",    label: "Психокостяной Тканый Костюм", modes: WRAITH_MODES },
+  { match: /Призрачная Броня|Ghostplate/i,           key: "ghost",     label: "Призрачная Броня",            modes: GHOST_MODES },
+  { match: /Пиявочные Латы|Leechbite Plate/i,        key: "leechbite", label: "Пиявочные Латы",              modes: WRAITH_MODES },
+  { match: /Броня Страданий|Armour of Misery/i,      key: "misery",    label: "Броня Страданий",             modes: WRAITH_MODES }
 ];
 
 /** Какой набор режимов у этой брони (или null). */

@@ -29,9 +29,10 @@ import { HARLEQUIN_MASQUES, HARLEQUIN_ROLE_MASKS } from "../../constants/harlequ
 import { esc } from "../../helpers/html.mjs";
 import {
   CH, STEPS, RACE_LOOK, ALIGNS, archetypesFor, inheritedSubracesOf, archGroupOf, walksPaths,
-  PATH_GROUP_ICON, PATH_GROUP_COLOR, PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed,
-  requiredPathKeys, RACE_FACTS
+  PATH_GROUP_ICON, PATH_GROUP_COLOR, PATH_STEP_COST, pathStepsUsed,
+  requiredPathKeys, RACE_FACTS, pointBuyBudget, charShiftBudget
 } from "./constants.mjs";
+import { filterRemovedTraits } from "../../sheets/character/creation/race-legion.mjs";
 import { sysPath, archIcon, radarSVG, sparkBars, medal } from "./visuals.mjs";
 
 function fmtSigned(v) {
@@ -124,7 +125,7 @@ export class CharGenOriginAlignMixin {
     const traitChip = t => `<span class="cg-trait" data-tooltip="${esc(t.benefit || "")}">${esc(String(t.name).split(" / ").pop())}</span>`;
     const displayRaceTraits = S.raceKey === "splice"
       ? spliceResolvedTraits(r?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural })
-      : (r?.traits || []);
+      : filterRemovedTraits(r?.traits || [], sub);
     const traits = displayRaceTraits.map(traitChip).join("");
     const pastTraits = (pastR?.traits || []).map(traitChip).join("");
     const subTraits = (sub?.traits || []).map(traitChip).join("");
@@ -134,6 +135,25 @@ export class CharGenOriginAlignMixin {
     const subChoicePicker = bundle?.subChoiceSpecs?.length
       ? renderChoicePickersHtml(bundle.subChoiceSpecs, S.subCharPicks, "sub-pick", { title: `${sub?.label || "Субраса"}: выбор характеристик` })
       : "";
+    const subXpCost = Math.max(0, Number(sub?.cost) || 0);
+    const startXpVal = Math.max(0, Number(S.xpStart) || 0);
+    const xpShort = subXpCost > 0 && startXpVal < subXpCost;
+    const xpPresets = [0, 1000, 2500, 3000, 6000, 9000, 12000, 20000];
+    const xpBarHtml = `<div class="cg-sec cg-xp-sec">
+      <h4><i class="fa-solid fa-coins"></i>Стартовый опыт кампании (XP) <small>влияет на субрасу, Шаги Путей и таланты «Смелости»</small></h4>
+      <div class="cg-xp-bar">
+        <label class="cg-xp-field"><span>Стартовый XP</span><input type="number" class="cg-xp-input" data-xp-start value="${startXpVal}" min="0" step="100"/></label>
+        <div class="cg-pills cg-xp-presets">${xpPresets.map(v => `<a class="cg-pill ${startXpVal === v ? "on" : ""}" data-xp-preset="${v}">${v}</a>`).join("")}</div>
+      </div>
+      ${subXpCost > 0 ? `<div class="cg-boon ${xpShort ? "warn" : "ok"} cg-sub-xp-box">
+        <h5><i class="fa-solid ${xpShort ? "fa-triangle-exclamation" : "fa-circle-check"}"></i>Субраса «${esc(sub?.label || SUBRACES[S.subKey] || S.subKey)}»: −${subXpCost} XP</h5>
+        <p>${xpShort
+          ? `Стартовый опыт (${startXpVal} XP) меньше цены субрасы (${subXpCost} XP). Можно продолжить по решению ГМа (доступный опыт уйдёт в минус) или поднять стартовый XP.`
+          : `После вычета цены субрасы останется свободно <b>${startXpVal - subXpCost} XP</b>.`}</p>
+        ${xpShort ? `<div class="cg-xp-fix"><a class="cg-pill on" data-xp-preset="${subXpCost}"><i class="fa-solid fa-arrow-up"></i>Установить стартовый XP = ${subXpCost}</a></div>` : ""}
+      </div>` : ""}
+      ${walksPaths(S) ? `<p class="cg-hint"><i class="fa-solid fa-route"></i> Стартовых Шагов Путей Азуриан при ${startXpVal} XP: <b>${this._pathStepBudget()}</b> (4 базовых + ${this._pathStepBudget() - 4} за стартовый XP).</p>` : ""}
+    </div>`;
     const subCards = subs.length ? `<div class="cg-sec"><h4><i class="fa-solid fa-code-branch"></i>${isInheritedSub ? "Субраса (от Прошлого)" : "Субраса"} <small>необязательно · стоит опыта</small></h4>
       <div class="cg-subs">
         <a class="cg-sub ${!S.subKey ? "on" : ""}" data-sub=""><b>Без субрасы</b><small>Чистая линия своей расы</small></a>
@@ -217,20 +237,23 @@ export class CharGenOriginAlignMixin {
           ${extraGroups}</div>
       </div>`;
     }
-    const bonus = this.sheet._creationBonusRolls(S.raceKey, this._pastKey()) + (Number(sub?.bonusRollsAdd) || 0);
+    const bonus = this.sheet._creationBonusRolls(S.raceKey, this._pastKey(), S.subKey);
+    const pbBudget = pointBuyBudget(r, sub, pastR);
+    const shiftBudget = charShiftBudget(r, sub, pastR);
     const hasStats = Object.keys(base).length > 0;
-    const facts = RACE_FACTS(statSrc || r).map(([k, v, tip]) => `<span ${tip ? `data-tooltip="${esc(tip)}"` : ""}><small>${k}</small><b>${esc(v)}</b></span>`).join("");
+    const facts = RACE_FACTS(statSrc || r).filter(([k]) => k !== "Бонус. очки" && k !== "Смещение")
+      .map(([k, v, tip]) => `<span ${tip ? `data-tooltip="${esc(tip)}"` : ""}><small>${esc(k)}</small><b>${esc(v)}</b></span>`).join("");
     return `<div class="cg-split">
       <div class="cg-col">
         <div class="cg-chips">${groups}</div>
         <div class="cg-grid races">${cards}</div>
-        ${past}${subCards}${aelToggles}${houseSection}${spliceSection}
+        ${past}${subCards}${xpBarHtml}${aelToggles}${houseSection}${spliceSection}
       </div>
       <aside class="cg-detail">
         <div class="cg-hero" style="--mc:${RACE_LOOK[S.raceKey]?.c || "#9dffc9"}">${medal(S.raceKey, "lg")}<div><h3>${esc(r?.label)}${pastR ? ` <small>· ${esc(pastR.label)}</small>` : ""}</h3><p>${esc(r?.desc || "")}</p></div></div>
         ${hasStats ? `<div class="cg-radar-box">${radarSVG(base, base, { size: 210, max: 45 })}<small>Базовые характеристики${sub?.charMods ? " с субрасой" : ""} до броска</small></div>`
           : `<div class="cg-note-box"><i class="fa-solid fa-hourglass-half"></i>Выберите Прошлое — характеристики и черты придут оттуда.</div>`}
-        ${facts || hasStats ? `<div class="cg-facts">${hasStats ? `<span><small>Броски</small><b>${9 + bonus}×2d10</b></span>` : ""}${facts}</div>` : ""}
+        ${facts || hasStats ? `<div class="cg-facts">${hasStats ? `<span><small>Броски</small><b>${9 + bonus}×2d10</b></span><span><small>Сборка</small><b>${pbBudget} очк.</b></span><span><small>Смещение</small><b>${shiftBudget}×</b></span>` : ""}${facts}</div>` : ""}
         <dl class="cg-dl">
           ${statSrc?.skills ? `<dt>Навыки</dt><dd>${esc(this.sheet._ruSkills(statSrc.skills))}</dd>` : ""}
           ${statSrc?.talents?.length ? `<dt>Таланты</dt><dd>${esc(ruTalentString([].concat(statSrc.talents).join(", ")))}</dd>` : ""}
@@ -288,8 +311,9 @@ export class CharGenOriginAlignMixin {
         drukhari: ["fa-skull-crossbones", "Ни Трону, ни Тьме — только Комморра", "Друкхари служат лишь себе и своему кабалу. Их души уже обещаны Той-Что-Жаждет — они откупаются чужой болью, а не верностью Империуму или Хаосу."],
         harlequin: ["fa-masks-theater", "Слуги Смеющегося Бога", "Арлекины пляшут между мирами по воле Цегораха. Хаос не властен над их душами — они всегда возвращаются к Смеющемуся Богу."],
         exodite: ["fa-dragon", "Под защитой Мирового Духа", "Экзодиты живут вдали от войн галактики, на Девственных Мирах. Их душу хранит Мировой Дух, а не Пути мира-корабля."],
-        ynnari: ["fa-ghost", "Последователи Иннеада", "Иннари верят в бога мёртвых, что однажды пожрёт Слаанеш. Сторона в войне Империума и Хаоса им чужда."]
-      }[S.raceKey] || ["fa-gem", "Вне войны Империума и Хаоса", "Аэльдари не выбирают сторону в войне людей и Губительных Сил."];
+        ynnari: ["fa-ghost", "Последователи Иннеада", "Иннари верят в бога мёртвых, что однажды пожрёт Слаанеш. Сторона в войне Империума и Хаоса им чужда."],
+        sslyth: ["fa-worm", "Наёмники Комморры", "Сслиты не принадлежат ни Империуму, ни Хаосу — они служат контракту и своему нанимателю, используя архетипы Друкхари."]
+      }[S.raceKey] || ["fa-gem", "Вне войны Империума и Хаоса", "Эта раса не выбирает сторону в войне людей и Губительных Сил."];
       return `<div class="cg-paths" style="--mc:${RACE_LOOK[S.raceKey]?.c}">${medal(S.raceKey, "lg")}<h3>${NOTE[1]}</h3><p>${NOTE[2]}</p>
         <p class="cg-hint">Мировоззрение на листе останется «Лоялист» только как служебное значение — тема листа и механики Хаоса к этой расе не применяются.</p></div>`;
     }
@@ -366,6 +390,7 @@ export class CharGenOriginAlignMixin {
     const bundle = this._aeldariBundle();
     const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
     const usedSteps = pathStepsUsed(S.paths);
+    const pathBudget = this._pathStepBudget();
 
     // Вкладки этапа II в зависимости от эффективной ветви Аэльдари
     let tabs = [];
@@ -375,7 +400,7 @@ export class CharGenOriginAlignMixin {
         { key: "band",  label: "Корсарская Группа", count: AELDARI_CORSAIR_BANDS.length, has: Boolean(bundle.bandObj), opt: true }
       ];
       if (walksPaths(S)) {
-        tabs.push({ key: "paths", label: "Пути Азуриан", count: `${usedSteps}/${PATH_START_STEPS}`, has: S.paths.length > 0 });
+        tabs.push({ key: "paths", label: "Пути Азуриан", count: `${usedSteps}/${pathBudget}`, has: S.paths.length > 0 });
       }
     } else if (eff === "drukhari") {
       tabs = [
@@ -638,7 +663,8 @@ export class CharGenOriginAlignMixin {
     const g = groups.includes(S.pathGroup) ? S.pathGroup : groups[0];
     const chosen = S.paths.map(p => p.key);
     const usedSteps = pathStepsUsed(S.paths);
-    const remSteps = Math.max(0, PATH_START_STEPS - usedSteps);
+    const pathBudget = this._pathStepBudget();
+    const remSteps = Math.max(0, pathBudget - usedSteps);
     const cards = Object.entries(AZURIANE_PATHS).filter(([, p]) => (p.group || "Прочие Пути") === g).map(([k, p]) => {
       const n = chosen.indexOf(k), book = PATH_BOOK[k];
       const locked = n < 0 && remSteps < 1;
@@ -650,9 +676,10 @@ export class CharGenOriginAlignMixin {
       </a>`;
     }).join("");
     const chips = groups.map(x => `<a class="cg-chip ${x === g ? "on" : ""}" data-pgroup="${esc(x)}">${esc(x)}<em>${Object.values(AZURIANE_PATHS).filter(p => (p.group || "Прочие Пути") === x).length}</em></a>`).join("");
+    const bonusSteps = pathBudget - 4;
     return `<div class="cg-chips cg-ael-subchips">${chips}</div>
       <div class="cg-grid paths">${cards}</div>
-      <p class="cg-hint"><i class="fa-solid fa-circle-info"></i> «Житель Мира-Корабля»: персонаж начинает с ${PATH_START_STEPS} Шагами в Путях (Новичок = 1, Следующий = 2, Мастер = 3, Заблудившийся = 4). Клик по Пути — добавить или убрать. Дружественные/Запретные навыки и дары Путей настраиваются на вкладке «Способности».</p>`;
+      <p class="cg-hint"><i class="fa-solid fa-circle-info"></i> «Житель Мира-Корабля»: стартовый бюджет <b>${pathBudget} Шагов</b> (4 базовых${bonusSteps > 0 ? ` + ${bonusSteps} за ${S.xpStart || 0} XP` : ""}; таблица XP: 3k→5, 6k→6, 12k→7, 20k→8, 25k→9, 30k→10). Новичок = 1, Следующий = 2, Мастер = 3, Заблудившийся = 4. Стартовые дары Путей выдаются автоматически при создании.</p>`;
   }
 
   /** Блок выбранных Путей и их ступеней для правой панели. */
@@ -660,38 +687,46 @@ export class CharGenOriginAlignMixin {
     const S = this.S, need = requiredPathKeys(this.arch);
     const chosen = S.paths.map(p => p.key);
     const usedSteps = pathStepsUsed(S.paths);
+    const pathBudget = this._pathStepBudget();
     const list = S.paths.map((p, i) => {
       const P = AZURIANE_PATHS[p.key];
       const curCost = PATH_STEP_COST[p.grade] || 1;
       const otherSteps = usedSteps - curCost;
+      const isAct = Boolean(S.activePathKey && S.activePathKey === p.key);
       const pills = PATH_GRADE_ORDER.map(gk => {
         const cost = PATH_STEP_COST[gk] || 1;
         const active = p.grade === gk;
-        const canAfford = otherSteps + cost <= PATH_START_STEPS;
+        const canAfford = otherSteps + cost <= pathBudget;
         const stepWord = cost === 1 ? "шаг" : cost < 5 ? "шага" : "шагов";
         return `<a class="cg-pill ${active ? "on" : ""}${!canAfford && !active ? " is-disabled" : ""}" data-pgrade="${i}:${esc(gk)}"${!canAfford && !active ? ` aria-disabled="true" style="opacity:.4;pointer-events:none;"` : ""} data-tooltip="${esc(`${PATH_GRADES[gk]} (${cost} ${stepWord})`)}">${esc(PATH_GRADES[gk])}</a>`;
       }).join("");
-      return `<div class="cg-path-row ${i === S.paths.length - 1 ? "cur" : ""}">
+      return `<div class="cg-path-row ${isAct ? "cur" : ""}">
         <span class="n">${i + 1}</span><b>${esc(P?.label || p.key)}</b>
         <span class="cg-pills">${pills}</span>
-        ${i === S.paths.length - 1 ? `<span class="cg-tag up" data-tooltip="Последний выбранный Путь станет текущим">текущий</span>` : ""}
+        <a class="cg-pill act-btn ${isAct ? "on" : ""}" data-path-active="${esc(p.key)}" data-tooltip="${isAct ? "Этот Путь сейчас активен (действуют его Дружественные/Запретные навыки)" : "Сделать этот Путь текущим активным Путём"}">${isAct ? `<i class="fa-solid fa-star"></i> Текущий` : "Активный"}</a>
         <a class="cg-x" data-pdel="${i}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></a></div>`;
     }).join("");
-    const focus = S.paths.length ? PATH_BOOK[S.paths.at(-1).key] : null;
-    return `<h5>Пути Азуриан <em>${usedSteps}/${PATH_START_STEPS} шагов</em></h5>
-      ${list ? `<div class="cg-path-list">${list}</div>` : `<div class="cg-note-box"><i class="fa-solid fa-hand-pointer"></i>Выберите Пути слева.</div>`}
+    const activeBar = S.paths.length ? `<div class="cg-path-active-bar">
+      <a class="cg-pill ${!S.activePathKey ? "on" : ""}" data-path-active="" data-tooltip="Все стартовые Пути закрыты — нет активного Пути и штрафов Запретных навыков"><i class="fa-solid fa-lock"></i> Все Пути закрыты</a>
+      <small>${S.activePathKey ? `Текущий: ${esc(AZURIANE_PATHS[S.activePathKey]?.label || S.activePathKey)}` : "Все стартовые Пути закрыты"}</small>
+    </div>` : "";
+    const focusKey = S.activePathKey || S.paths.at(-1)?.key || "";
+    const focus = focusKey ? PATH_BOOK[focusKey] : null;
+    return `<h5>Пути Азуриан <em>${usedSteps}/${pathBudget} шагов</em></h5>
+      ${list ? `<div class="cg-path-list">${list}</div>${activeBar}` : `<div class="cg-note-box"><i class="fa-solid fa-hand-pointer"></i>Выберите Пути слева.</div>`}
       ${need.length ? `<div class="cg-boon ${need.some(k => chosen.includes(k)) ? "ok" : "warn"}"><h5><i class="fa-solid ${need.some(k => chosen.includes(k)) ? "fa-circle-check" : "fa-triangle-exclamation"}"></i>Архетип «${esc(this.arch.name)}»</h5><p>Требует: ${esc(this.arch.requiredPath)}</p></div>` : ""}
-      ${focus ? `<p class="cg-hint"><b>${esc(AZURIANE_PATHS[S.paths.at(-1).key]?.label)}:</b> ${esc(focus.short || "")}</p>` : ""}`;
+      ${focus ? `<p class="cg-hint"><b>${esc(AZURIANE_PATHS[focusKey]?.label)}:</b> ${esc(focus.short || "")}</p>` : ""}`;
   }
 
   // ── II-бис. Пути (Азуриане, Иннари из мира-корабля) ─────────────────────
   _pathsStep() {
     const usedSteps = pathStepsUsed(this.S.paths);
+    const pathBudget = this._pathStepBudget();
     return `<div class="cg-split">
       <div class="cg-col">${this._pathsTabColHtml()}</div>
       <aside class="cg-detail">
         <div class="cg-hero" style="--mc:${RACE_LOOK.azuriane.c}"><span class="cg-medal lg" style="--mc:${RACE_LOOK.azuriane.c}"><span class="ring"></span><i class="fa-solid fa-route"></i></span>
-          <div><h3>Пути <small>${usedSteps}/${PATH_START_STEPS} шагов</small></h3><p>Ай'элетхра — дисциплина, что удерживает душу эльдар от Той-Что-Жаждет.</p></div></div>
+          <div><h3>Пути <small>${usedSteps}/${pathBudget} шагов</small></h3><p>Ай'элетхра — дисциплина, что удерживает душу эльдар от Той-Что-Жаждет.</p></div></div>
         ${this._pathsDetailPartHtml()}
       </aside>
     </div>`;

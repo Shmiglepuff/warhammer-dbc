@@ -7,19 +7,249 @@ import { talentPsyFx } from "../../constants/talent-mechanics.mjs";
 import { getCriticalEffect } from "../../../critical-tables.mjs";
 import { HIT_LOCATIONS } from "../../constants/combat.mjs";
 import { reverseRoll } from "../../constants/vehicle.mjs";
-import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { CHARACTERISTICS, SKILL_RANKS } from "../../constants/characteristics.mjs";
 import { PSY_DISCIPLINES } from "../../constants/disciplines.mjs";
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
 import { getPeril, getPhenomenon } from "../../constants/psyker-tables.mjs";
 import { toadBprOn, toadFailK, toadPhenOn, toadSplitOn } from "../../helpers/toad-rules.mjs";
 import { ASTRO_DISTANCES, ASTRO_INTERFERENCE, PSY_MODES, PSY_NATURES, PSY_PATHS, PSY_POWER_TYPES } from "../../constants/psyker.mjs";
-import { AELDARI_RACES } from "../../constants/races.mjs";
+import { AELDARI_RACES, ANCIENT_MASTERY_RACES } from "../../constants/races.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { SKILLS_DEF } from "../../constants/skills.mjs";
 import { evalTest, testOpts, unnaturalRating } from "../../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { Dialog, _computeWoundDamage, _parsePsyPropsText } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
+
+/** Варианты биома для дисциплины «Мировой Певец» (Ответвления #3572–3573). */
+export const WORLD_SINGER_BIOMES = Object.freeze([
+  { key: "none",   mod: 0,  losesIndirect: true,  label: "Нет / без природы (+0, теряет «Непрямое»)" },
+  { key: "flora",  mod: 5,  losesIndirect: false, label: "Флора / фауна (+5)" },
+  { key: "dense",  mod: 10, losesIndirect: false, label: "Густой лес / джунгли / живая пустыня (+10)" },
+  { key: "maiden", mod: 15, losesIndirect: false, label: "Мир-Ведьма / Девы / Экзодитов / Мир-Корабль (+15)" }
+]);
+
+const RUNE_FORBIDDEN_DISCIPLINES = new Set([
+  "slaanesh", "nurgle", "tzeentch",
+  "toadSlaanesh", "toadNurgle", "toadTzeentch",
+  "revenant", "toadRevenant", "phantasmagoria"
+]);
+
+function _psyActorItems(actor) {
+  const raw = actor?.items;
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  return Array.isArray(raw.contents) ? raw.contents : [...raw];
+}
+
+/**
+ * Проверить, владеет ли кастер Природой Дара «Древнее Мастерство» (Книга Аэльдари #2851).
+ * Использует ANCIENT_MASTERY_RACES (Азуриане, Иннари, Арлекины, Экзодиты),
+ * чтобы Друкхари, Полуэльдары и Серые Люди не получали её ошибочно без явного трейта/класса.
+ */
+export function isAncientMasteryCaster(actor) {
+  const sys = actor?.system || {};
+  if (ANCIENT_MASTERY_RACES.includes(sys.race)) return true;
+  if (sys.psyker?.class === "ancientMastery") return true;
+  return _psyActorItems(actor).some(i => i?.type === "trait" && /Ancient Mastery|Древнее Мастерство/i.test(String(i.name || "")));
+}
+
+/**
+ * Проверка Феномена в Обычном режиме Древнего Мастерства (Книга Аэльдари #2851):
+ * Феномен срабатывает на дубле 66 при успехе или на крит-провале (96–100),
+ * НИКОГДА на не-критических дублях при провале (напр. 77 или 88).
+ */
+export function eldarNormalPhenomena(rv, success) {
+  const roll = Number(rv) || 0;
+  const critFail = !success && roll >= 96;
+  return (Boolean(success) && roll === 66) || critFail;
+}
+
+/**
+ * Проверка допустимости манифестации при тPR ≤ 0 (Книга Аэльдари #2853):
+ * кастеры Древнего Мастерства могут поддерживать силы при тPR < 0 ценой 1 непоглощ. E/ход до 0 Ран.
+ */
+export function checkPsySustainAllowance(actor) {
+  const psy = actor?.system?.psyker || {};
+  const isEldar = isAncientMasteryCaster(actor);
+  const baseRating = Math.max(0, Number(psy.rating) || 0);
+  const sustain = Math.max(0, Number(psy.sustain) || 0);
+  const currentRating = psy.currentRating !== undefined && psy.currentRating !== null
+    ? Number(psy.currentRating)
+    : (isEldar ? (baseRating - sustain) : Math.max(0, baseRating - sustain));
+  const negativeSustain = isEldar && currentRating < 0;
+  if (!isEldar && currentRating <= 0) {
+    return {
+      allowed: false,
+      isEldar: false,
+      baseRating,
+      currentRating,
+      negativeSustain: false,
+      warning: `тPR равен 0 (все ${sustain} PR уходят на поддержание).`
+    };
+  }
+  return {
+    allowed: true,
+    isEldar,
+    baseRating,
+    currentRating,
+    negativeSustain,
+    warning: (isEldar && currentRating <= 0)
+      ? `тPR ${currentRating} ≤ 0 (Древнее Мастерство): тPR < 0 — 1 непоглощаемый E/ход до 0 Ран (затем принудительное развеивание).`
+      : ""
+  };
+}
+
+/** Порог навыка Trade (Musician) (F) для дисциплины «Мировой Певец» (Ответвления #3572). */
+export function worldSingerMusicianThreshold(actor) {
+  const sys = actor?.system || {};
+  const felTotal = Number(sys.characteristics?.fel?.total ?? sys.characteristics?.fel?.base) || 0;
+  const trades = Array.isArray(sys.groupSkills?.trade) ? sys.groupSkills.trade : [];
+  let bestBonus = -20;
+  let found = false;
+  for (const entry of trades) {
+    const label = String(entry?.specialty || entry?.name || entry?.spec || "");
+    if (!/Musician|Музыкант/i.test(label)) continue;
+    found = true;
+    const rankBonus = SKILL_RANKS[entry.rank]?.bonus ?? -20;
+    if (rankBonus > bestBonus) bestBonus = rankBonus;
+  }
+  return { val: felTotal + bestBonus, found, rankBonus: bestBonus, felTotal };
+}
+
+/** Проверка наличия Linguistics (LamEldannar / Eldar) +10 (для Варлока / Провидца Духов, #2878, #2894). */
+export function hasEldarLinguistics10(actor) {
+  const sys = actor?.system || {};
+  const gLing = sys.groupSkills?.linguistics;
+  const legacyLing = sys.skills?.linguistics;
+  const specs = Array.isArray(gLing) ? gLing
+    : (Array.isArray(legacyLing?.specs) ? legacyLing.specs : (Array.isArray(legacyLing?.specializations) ? legacyLing.specializations : []));
+  for (const sp of specs) {
+    const name = String(sp?.specialty || sp?.name || sp?.spec || "");
+    if (!/LamEldannar|Eldar|Aeldari|Эльдар/i.test(name)) continue;
+    const r = String(sp?.rank || "").toLowerCase();
+    const bonus = SKILL_RANKS[r]?.bonus ?? Number(sp?.adv ?? sp?.bonus ?? -20);
+    if (bonus >= 10 || ["trained", "veteran", "expert", "master"].includes(r)) return true;
+  }
+  return false;
+}
+
+/**
+ * Модификаторы эльдарских дисциплин: Мировой Певец (биом +0/+5/+10/+15, −30 не-эльдарам,
+ * потеря «Непрямое» без природы) и Варлок / Провидец Духов (−30 не-эльдарам, −10 без Рун, −10 без языка).
+ */
+export function computeAeldariDisciplineMods(actor, discipline, { biome = "none", noRunes = false, noLang = false } = {}) {
+  const isAeldari = AELDARI_RACES.includes(actor?.system?.race);
+  const notes = [];
+  let nonEldarPen = 0;
+  let biomeMod = 0;
+  let noRunesPen = 0;
+  let noLangPen = 0;
+  let losesIndirect = false;
+
+  if (discipline === "worldSinger") {
+    const bObj = WORLD_SINGER_BIOMES.find(b => b.key === biome) || WORLD_SINGER_BIOMES[0];
+    biomeMod = bObj.mod;
+    losesIndirect = bObj.losesIndirect;
+    if (biomeMod) notes.push(`Мировой Певец (${bObj.label}): +${biomeMod}`);
+    if (losesIndirect) notes.push("Мировой Певец: вне природной местности теряется свойство «Непрямое»");
+    if (!isAeldari) {
+      nonEldarPen = -30;
+      notes.push("Мировой Певец (не-эльдар): −30");
+    }
+  } else if (discipline === "warlock" || discipline === "spiritSeer") {
+    const dName = discipline === "warlock" ? "Варлок" : "Провидец Духов";
+    if (!isAeldari) {
+      nonEldarPen = -30;
+      notes.push(`${dName} (не-эльдар): −30`);
+    }
+    if (noRunes) {
+      noRunesPen = -10;
+      notes.push(`${dName} (без Эльдарских Рун): −10`);
+    }
+    if (noLang) {
+      noLangPen = -10;
+      notes.push(`${dName} (без Linguistics (LamEldannar)+10): −10`);
+    }
+  }
+
+  return {
+    nonEldarPen,
+    biomeMod,
+    noRunesPen,
+    noLangPen,
+    totalMod: nonEldarPen + biomeMod + noRunesPen + noLangPen,
+    losesIndirect,
+    notes
+  };
+}
+
+/**
+ * Проверка правил Путей Силы «Руна Судьбы» и «Руна Битвы» (Книга Аэльдари #2872–2875):
+ *  • Запрещены для психосил через Cor и Божественных дисциплин (вкл. Ревенант, Фантасмагория, divine/cor).
+ *  • Руна Судьбы требует бPR 6+ (привязка к ауре) и снижает цену поддержания до 0 на 1 манифестацию.
+ *  • Руна Битвы разрешена при бPR < 5 (касается кожи/пси-брони) и с бPR 5+ может привязываться к ауре.
+ */
+export function validateRunePowerWay(pathKey, powerSystem = {}, basePR = 0) {
+  if (pathKey !== "runeFate" && pathKey !== "runeBattle") {
+    return { ok: true, reason: "", note: "" };
+  }
+  const disc = String(powerSystem.discipline || "");
+  const isCorCast = powerSystem.testChar === "cor" || Boolean(powerSystem.cor);
+  const isDivine = Boolean(powerSystem.divine)
+    || RUNE_FORBIDDEN_DISCIPLINES.has(disc)
+    || PSY_DISCIPLINES?.[disc]?.group === "Божественные";
+  if (isCorCast || isDivine) {
+    return {
+      ok: false,
+      reason: "Руна Судьбы / Руна Битвы не может использоваться с психосилами через Cor и Божественными дисциплинами (в т.ч. Ревенант, Фантасмагория).",
+      note: ""
+    };
+  }
+  const bpr = Number(basePR) || 0;
+  if (pathKey === "runeFate") {
+    if (bpr < 6) {
+      return {
+        ok: false,
+        reason: `Руна Судьбы требует бPR 6+ для привязки к ауре (сейчас бPR ${bpr}).`,
+        note: ""
+      };
+    }
+    return {
+      ok: true,
+      reason: "",
+      note: "Руна Судьбы (бPR 6+, привязка к ауре): может снизить цену поддержания до 0 (на 1 манифестацию)."
+    };
+  }
+  return {
+    ok: true,
+    reason: "",
+    note: bpr >= 5
+      ? "Руна Битвы (бPR 5+): может быть привязана к ауре (вращается вокруг псайкера); 2 разные силы одной стоимости действия поддерживаются как одна."
+      : "Руна Битвы (бPR < 5): должна касаться кожи или быть частью психически проводимой брони (привязка к ауре открывается с бPR 5+)."
+  };
+}
+
+/**
+ * Модификаторы псайкера-Друкхари от Очков Боли (Ответвления #71):
+ * каждое Очко Боли P даёт +2×P к Манифестации и +2×P к Феноменам;
+ * при Феномене тратится 3 Очка Боли (или +3 Cor), при Прорыве — 6 Очков Боли (или +6 Cor).
+ */
+export function drukhariPsyPainMods(actor) {
+  const sys = actor?.system || {};
+  if (sys.race !== "drukhari") {
+    return { active: false, painPoints: 0, manifestBonus: 0, phenBonus: 0, phenPainCost: 3, perilPainCost: 6 };
+  }
+  const p = Math.max(0, Math.floor(Number(sys.fate?.value) || 0));
+  return {
+    active: p > 0,
+    painPoints: p,
+    manifestBonus: p * 2,
+    phenBonus: p * 2,
+    phenPainCost: 3,
+    perilPainCost: 6
+  };
+}
 
 export class PsyMixin {
   /**
@@ -50,8 +280,9 @@ export class PsyMixin {
   _showManifestDialog(item) {
     const sys      = item.system;
     const psy      = this.actor.system.psyker || {};
-    const isEldar  = AELDARI_RACES.includes(this.actor.system.race);
-    // Аэльдари всегда используют Природу «Древнее Мастерство»
+    const isEldar  = isAncientMasteryCaster(this.actor);
+    const isAeldariRace = AELDARI_RACES.includes(this.actor.system.race);
+    // Аэльдари с Древним Мастерством (ANCIENT_MASTERY_RACES или явный трейт/класс) используют ancientMastery.
     const nature   = isEldar ? "ancientMastery" : (psy.class || "bound");
     // Манифест. PR (mPR) — свободный выбор от 1 до текущего Пси-Рейтинга (тPR),
     // стр. 289: тPR = бPR −1 за каждую поддерживаемую силу, а эPR можно снижать
@@ -63,11 +294,14 @@ export class PsyMixin {
       ui.notifications.error(`Запретная дисциплина: Высшее Колдовство полностью недоступно лоялистам (Книга Трона Revised, стр. 132).`);
       return;
     }
-    const maxPR    = Math.max(0, psy.currentRating || 0);
+    const sustainCheck = checkPsySustainAllowance(this.actor);
+    const rawCurPR = sustainCheck.currentRating;
+    const maxPR    = Math.max(0, rawCurPR);
+    const basePRNum = Math.max(1, Number(psy.rating) || 1);
     // Нуль-поле (Книга Трона Revised, стр. 171): продавливание возможно ТОЛЬКО в Усиленном режиме (Push), если эPR > Порог Подавления.
     const inNullField = !!this.actor.system.conditions?.nullField;
     const nullStrength = Number(this.actor.getFlag?.("warhammer-dbc", "nullFieldStrength")) || 6;
-    if (maxPR <= 0) {
+    if (!sustainCheck.allowed) {
       ui.notifications.warn(`Невозможно манифестировать «${item.name}»: текущий Пси-Рейтинг (тPR) равен 0 (все ${psy.sustain || 0} PR уходят на поддержание).`);
       return;
     }
@@ -76,14 +310,21 @@ export class PsyMixin {
     const charAbbr = cast.abbr;
     const charVal  = cast.val;
 
+    const isWorldSinger = sys.discipline === "worldSinger";
+    const isWarlockOrSpirit = sys.discipline === "warlock" || sys.discipline === "spiritSeer";
+    const musicianInfo = isWorldSinger ? worldSingerMusicianThreshold(this.actor) : null;
+    const defaultNoLang = isWarlockOrSpirit && !hasEldarLinguistics10(this.actor);
+    const drukhariPain = drukhariPsyPainMods(this.actor);
+
     let prOptions = "";
-    const top = Math.max(1, maxPR);
+    const top = Math.max(1, isEldar && rawCurPR <= 0 ? basePRNum : maxPR);
+    const defaultPrSel = (isEldar && rawCurPR <= 0) ? 1 : top;
     for (let p = minPR; p <= top; p++)
-      prOptions += `<option value="${p}" ${p === top ? "selected" : ""}>${p}</option>`;
-    // тPR 0 — новые силы манифестировать нельзя (стр. 289).
-    const prWarn = maxPR <= 0
-      ? `<div class="pm-warn">тPR = 0 (все ${psy.sustain || 0} PR уходят на поддержание) — новые психосилы манифестировать нельзя.</div>`
-      : (psy.sustain ? `<div class="pm-note">тPR ${maxPR} = бPR ${psy.rating || 0} − ${psy.sustain} на поддержание.</div>` : "");
+      prOptions += `<option value="${p}" ${p === defaultPrSel ? "selected" : ""}>${p}</option>`;
+    // тPR ≤ 0: для Древнего Мастерства предупреждаем о 1 непоглощаемом E/ход до 0 Ран (Книга Аэльдари #2853).
+    const prWarn = rawCurPR <= 0
+      ? `<div class="pm-warn">${esc(sustainCheck.warning || `тPR = ${rawCurPR}: 1 непоглощаемый E/ход до 0 Ран.`)}</div>`
+      : (psy.sustain ? `<div class="pm-note">тPR ${rawCurPR} = бPR ${psy.rating || 0} − ${psy.sustain} на поддержание.</div>` : "");
 
     const pathOptions = Object.entries(PSY_PATHS).map(([k, p]) =>
       `<option value="${k}">${p.label}</option>`).join("");
@@ -110,13 +351,48 @@ export class PsyMixin {
     const variantMods = variants.map(v => Number(v.testMod) || 0);
     const fatigueChar = cast.key === "psyniscience" ? "per" : (cast.key === "logic" ? "int" : cast.key);
     const fatigueMod = this._getFatiguePenalty(fatigueChar);
+    const felFatigueMod = this._getFatiguePenalty("fel");
+    const nonEldarDiscPen = (!isAeldariRace && (isWorldSinger || isWarlockOrSpirit)) ? -30 : 0;
     const isAstroPow = /Астральн(ая Телепатия|ый Слушатель)|Astral (Telepathy|Listener)|Толкование Снов|Dream Deciphering/i.test(item.name || "");
     const nullWarn = inNullField
       ? `<div class="pm-warn">Нуль-поле (Порог ${nullStrength}): продавливание возможно ТОЛЬКО в Усиленном режиме (Push) при эPR &gt; ${nullStrength} (эффект: эPR−${nullStrength}, мин. 1; +20 к Феноменам).</div>`
       : "";
+    const drukhariPainWarn = drukhariPain.active
+      ? `<div class="pm-note">Псайкер-Друкхари (${drukhariPain.painPoints} Боли): <b>+${drukhariPain.manifestBonus}</b> к манифестации и <b>+${drukhariPain.phenBonus}</b> к Феноменам (Феномен: 3 Боли / Прорыв: 6 Боли).</div>`
+      : "";
     // Опц. правила Жабы: деление эPR (3) и Феномен при провале (1).
     const split = toadSplitOn(), failK = toadFailK();
-    const psyMeta = { charVal, charAbbr, powerMod, natData, pathData, dynBonus, variantMods, isEldar, fatigueMod, split, failK };
+    const psyMeta = {
+      charVal, charAbbr, powerMod, natData, pathData, dynBonus, variantMods, isEldar,
+      fatigueMod, felFatigueMod, split, failK,
+      isWorldSinger, musicianVal: musicianInfo?.val ?? charVal,
+      isWarlockOrSpirit, nonEldarDiscPen,
+      drukhariPainBonus: drukhariPain.manifestBonus,
+      basePR: Number(psy.rating) || 0,
+      powerSys: { discipline: sys.discipline || "", testChar: sys.testChar || "", cor: !!sys.cor, divine: !!sys.divine, sustainable: !!sys.sustainable }
+    };
+
+    const worldSingerHtml = isWorldSinger ? `
+        <div class="pm-row">
+          <label><input id="psy-ws-musician" type="checkbox"/> Trade (Musician) (F) (${musicianInfo.val}) вместо ${esc(charAbbr)} (${charVal})</label>
+        </div>
+        <div class="pm-row">
+          <label>Биом (Мировой Певец)</label>
+          <select id="psy-ws-biome" class="pm-input pm-wide">
+            ${WORLD_SINGER_BIOMES.map(b => `<option value="${esc(b.key)}" data-mod="${b.mod}">${esc(b.label)}</option>`).join("")}
+          </select>
+        </div>
+        ${nonEldarDiscPen ? `<div class="pm-warn">Не-эльдар (Мировой Певец): постоянный штраф −30 к манифестации.</div>` : ""}
+        <div class="pm-note" id="pm-ws-indirect-note">Вне природной местности психосила теряет свойство «Непрямое».</div>` : "";
+
+    const warlockSpiritHtml = isWarlockOrSpirit ? `
+        ${nonEldarDiscPen ? `<div class="pm-warn">Не-эльдар (${sys.discipline === "warlock" ? "Варлок" : "Провидец Духов"}): постоянный штраф −30 к манифестации.</div>` : ""}
+        <div class="pm-row">
+          <label><input id="psy-eldar-no-runes" type="checkbox"/> Без Эльдарских Рун (−10)</label>
+        </div>
+        <div class="pm-row">
+          <label><input id="psy-eldar-no-lang" type="checkbox" ${defaultNoLang ? "checked" : ""}/> Без Linguistics (LamEldannar)+10 (−10)</label>
+        </div>` : "";
 
     const discLabel = (PSY_DISCIPLINES?.[sys.discipline]?.label) || "";
     const typeLabel = (PSY_POWER_TYPES?.[sys.powerType]) || sys.powerType || "";
@@ -162,6 +438,9 @@ export class PsyMixin {
         </div>
         ${prWarn}
         ${nullWarn}
+        ${drukhariPainWarn}
+        ${worldSingerHtml}
+        ${warlockSpiritHtml}
         ${split ? `
         <div class="pm-row">
           <label data-tooltip="Опц. правило 3 «Жабьей Книги»: каждый эPR, отданный тесту, даёт +10 к психотесту и не идёт в эффект. PR Усиленного режима всегда дают +5 и идут в эффект.">эPR → тест</label>
@@ -173,6 +452,10 @@ export class PsyMixin {
           <label>Путь Силы</label>
           <select id="psy-path" class="pm-input pm-wide">${pathOptions}</select>
         </div>
+        <div class="pm-row pm-rune-fate-row" style="display:none">
+          <label><input id="psy-rune-fate-free" type="checkbox" checked/> Руна Судьбы: цена поддержания → 0 (на 1 манифестацию)</label>
+        </div>
+        <div class="pm-note pm-rune-note" style="display:none"></div>
         <div class="pm-row pm-sig-ledger" style="display:none">
           <label><input id="psy-sigillite-ledger" type="checkbox" checked/> Руна из Реестра (спишет ${Math.max(2, (Number(sys.prRequired) || 1) * 2)} Рун)</label>
         </div>
@@ -245,7 +528,12 @@ export class PsyMixin {
               variantIdx: parseInt(html.find("#psy-variant").val()) ?? -1,
               sigilliteLedger: html.find("#psy-sigillite-ledger").is(":checked"),
               astroDist: html.find("#psy-astro-dist").val() || "",
-              astroInt:  html.find("#psy-astro-int").val() || ""
+              astroInt:  html.find("#psy-astro-int").val() || "",
+              useMusician: html.find("#psy-ws-musician").is(":checked"),
+              worldSingerBiome: html.find("#psy-ws-biome").val() || "none",
+              noEldarRunes: html.find("#psy-eldar-no-runes").is(":checked"),
+              noEldarLang:  html.find("#psy-eldar-no-lang").is(":checked"),
+              runeFateFree: html.find("#psy-rune-fate-free").length ? html.find("#psy-rune-fate-free").is(":checked") : true
             });
           }
         },
@@ -287,6 +575,19 @@ export class PsyMixin {
       const pd = m.pathData[path] || { ePR: 0, testMod: 0, phenMod: 0, dyn: "" };
       const sigRow = el.querySelector(".pm-sig-ledger");
       if (sigRow) sigRow.style.display = (path === "sigilliteRunes") ? "" : "none";
+      const runeFateRow = el.querySelector(".pm-rune-fate-row");
+      if (runeFateRow) runeFateRow.style.display = (path === "runeFate" && m.powerSys?.sustainable) ? "" : "none";
+      const runeNoteEl = el.querySelector(".pm-rune-note");
+      if (runeNoteEl) {
+        if (path === "runeFate" || path === "runeBattle") {
+          const rChk = validateRunePowerWay(path, m.powerSys, m.basePR);
+          runeNoteEl.textContent = rChk.ok ? rChk.note : `⚠ ${rChk.reason}`;
+          runeNoteEl.className = rChk.ok ? "pm-note pm-rune-note" : "pm-warn pm-rune-note";
+          runeNoteEl.style.display = "";
+        } else {
+          runeNoteEl.style.display = "none";
+        }
+      }
       ePR += pd.ePR || 0;
       const pathTest = (pd.testMod || 0) + (pd.dyn ? (m.dynBonus[pd.dyn] || 0) : 0);
       const varMod = (varIdx >= 0) ? (m.variantMods[varIdx] || 0) : 0;
@@ -303,7 +604,17 @@ export class PsyMixin {
         const eff = q("#pm-split-eff");
         if (eff) eff.textContent = `эффект: эPR ${ePR - splitN}`;
       }
-      const thr = m.charVal + eprBonus + mod + pathTest + m.powerMod + varMod + (m.fatigueMod || 0);
+      const useMus = m.isWorldSinger && Boolean(q("#psy-ws-musician")?.checked);
+      const curCharVal = useMus ? m.musicianVal : m.charVal;
+      const curFatMod = useMus ? (m.felFatigueMod || 0) : (m.fatigueMod || 0);
+      const biomeSel = q("#psy-ws-biome");
+      const biomeMod = m.isWorldSinger ? (parseInt(biomeSel?.options?.[biomeSel.selectedIndex]?.dataset?.mod || "0") || 0) : 0;
+      const wsInd = q("#pm-ws-indirect-note");
+      if (wsInd) wsInd.style.display = (m.isWorldSinger && (biomeSel?.value || "none") === "none") ? "" : "none";
+      const eldarDiscPen = (m.nonEldarDiscPen || 0)
+        + (m.isWarlockOrSpirit && q("#psy-eldar-no-runes")?.checked ? -10 : 0)
+        + (m.isWarlockOrSpirit && q("#psy-eldar-no-lang")?.checked ? -10 : 0);
+      const thr = curCharVal + eprBonus + mod + pathTest + m.powerMod + varMod + curFatMod + biomeMod + eldarDiscPen + (m.drukhariPainBonus || 0);
 
       q("#pm-thr").textContent = thr;
       q("#pm-epr").textContent = m.split && splitN ? `${ePR - splitN}${eprSuffix} (+${splitN} в тест)` : `${ePR}${eprSuffix}`;
@@ -344,14 +655,23 @@ export class PsyMixin {
     const nature   = opts.eldar ? "ancientMastery" : (psy.class || "bound");
     const NAT      = PSY_NATURES[nature] || PSY_NATURES.bound;
     const PATH     = PSY_PATHS[opts.path] || PSY_PATHS[""];
+    // Проверка ограничений Рун Судьбы / Битвы (Книга Аэльдари #2872–2875):
+    // запрещено для Cor-сил и Божественных дисциплин (вкл. Ревенант, Фантасмагория); Руна Судьбы требует бPR 6+.
+    const runeCheck = validateRunePowerWay(opts.path, sys, Number(psy.rating) || 0);
+    if (!runeCheck.ok) {
+      ui.notifications.warn(runeCheck.reason);
+      return;
+    }
     // Руны Судьбы/Битвы: манифестация только в Безопасном/Обычном режиме.
-    let runeNote = "";
+    let runeNote = runeCheck.note || "";
     if (PATH.runeMode && opts.mode === "push") {
       opts.mode = "normal";
-      runeNote = "Руна: Усиленный режим недоступен — использован Обычный.";
+      runeNote = `${runeNote ? `${runeNote} · ` : ""}Руна: Усиленный режим недоступен — использован Обычный.`;
     }
     const MODE     = PSY_MODES[opts.mode] || PSY_MODES.normal;
-    const cast     = this._resolvePsyCastAttr(sys);
+    const cast     = (sys.discipline === "worldSinger" && opts.useMusician)
+      ? { key: "fel", val: worldSingerMusicianThreshold(this.actor).val, abbr: "Trade (Musician) (F)" }
+      : this._resolvePsyCastAttr(sys);
     const charVal  = cast.val;
     const charAbbr = cast.abbr;
 
@@ -559,7 +879,19 @@ export class PsyMixin {
     const astroTestMod = (astroDistObj?.testMod || 0) + (astroIntObj?.testMod || 0);
     const astroDistMod = (astroDistObj?.distMod || 0) + (astroIntObj?.distMod || 0);
 
-    const threshold = charVal + eprTest + (opts.modifier || 0) + pathTestMod + nativeSoilBonus + astroTestMod + powerMod + variantMod + fatigueMod + shadowCh.test + eldarCorPen;
+    // Псайкер-Друкхари (Ответвления #71): +2×P к Манифестации и +2×P к Феноменам.
+    const drukhariPain = drukhariPsyPainMods(this.actor);
+    if (drukhariPain.active) {
+      phenMod += drukhariPain.phenBonus;
+    }
+    // Эльдарские дисциплины: Мировой Певец (биом / −30 не-эльдарам / потеря «Непрямое»), Варлок / Провидец Духов (−30 / −10 / −10).
+    const aeldariDisc = computeAeldariDisciplineMods(this.actor, sys.discipline || "", {
+      biome: opts.worldSingerBiome || "none",
+      noRunes: Boolean(opts.noEldarRunes),
+      noLang: Boolean(opts.noEldarLang)
+    });
+
+    const threshold = charVal + eprTest + (opts.modifier || 0) + pathTestMod + nativeSoilBonus + astroTestMod + powerMod + variantMod + fatigueMod + shadowCh.test + eldarCorPen + aeldariDisc.totalMod + drukhariPain.manifestBonus;
     const roll = await new Roll("1d100").evaluate();
     const rv   = roll.total;
     // Unnatural по характеристике психотеста (стр. 25); у Псинауки/Порчи его нет, у Логики — Интеллект.
@@ -567,6 +899,9 @@ export class PsyMixin {
     // Книга Трона Revised, гл. V: запретные дисциплины, еретические Пути, Сигиллиты, Астропатия.
     const loyalNotes = [];
     if (eldarCorPen) loyalNotes.push(`Порча Аэльдари: штраф <b>${eldarCorPen}</b> к Древнему Мастерству (−Cor.b×10)`);
+    if (drukhariPain.active) loyalNotes.push(`Псайкер-Друкхари (${drukhariPain.painPoints} Боли): <b>+${drukhariPain.manifestBonus}</b> к манифестации, <b>+${drukhariPain.phenBonus}</b> к Феноменам`);
+    for (const dn of aeldariDisc.notes) loyalNotes.push(esc(dn));
+    if (opts.eldar && curPR < 0) loyalNotes.push(`<b>тPR &lt; 0 (${curPR}):</b> 1 непоглощаемый E/ход до 0 Ран (Древнее Мастерство)`);
     if (nullPushedNote) loyalNotes.push(nullPushedNote);
     if (nativeSoilNote) loyalNotes.push(nativeSoilNote);
     const isLoyal = this.actor.system.alignment === "loyalist";
@@ -766,6 +1101,7 @@ export class PsyMixin {
                 data-devastating="${wpAuto.devastatingRating || 0}" data-horde-hits="${hordeHits}"
                 data-change-rating="${wpAuto.changeRating || 0}" data-bane-rating="${wpAuto.baneRating || 0}"
                 data-distortion="${wpAuto.distortionRating > 0 ? 1 : 0}"
+                data-distortion-rating="${wpAuto.distortionRating || 0}"
                 data-blast="${areaHit ? 1 : 0}">
                 ${dmgRoll.total} → ${esc(loc)}
               </button>
@@ -868,7 +1204,8 @@ export class PsyMixin {
         const freeUsed = this.actor.items.filter(i => i.type === "psychicPower" && i.system.isSustained
           && i.system.cycleFree && !/Малые/i.test(i.system.subtype || "")).length;
         const freeMax = Math.ceil((this.actor.system.characteristics?.int?.bonus ?? 0) / 2);
-        const cycleFree = cyc > 0 && ePR >= cyc && (minor || freeUsed < freeMax);
+        const runeFateFree = opts.path === "runeFate" && opts.runeFateFree !== false;
+        const cycleFree = runeFateFree || (cyc > 0 && ePR >= cyc && (minor || freeUsed < freeMax));
         await item.update({
           "system.isSustained": true,
           "system.cycleFree": cycleFree,
@@ -876,9 +1213,16 @@ export class PsyMixin {
           "system.manifestedBPR": basePR,
           "system.manifestedDoS": deg
         });
-        sustainLine = `<div class="roll-threshold" style="font-size:0.85em;">${rollIcon("spark","#c98bff")}Поддерживается${cycleFree
-          ? ` <b>бесплатно</b> — Цикл (${cyc}${eldarPushCycle && !baseCyc ? ", Древнее Мастерство" : ""})${minor ? ", Малая" : `, ${freeUsed + 1}/${freeMax} по ½I.b`}`
-          : ` — тPR −${sys.sustainCost ?? 1}${cyc > 0 ? ` (Цикл ${cyc}: ${ePR < cyc ? `нужен эPR ${cyc}+` : `лимит ½I.b = ${freeMax} занят`})` : ""}`}. Снять — в листе или HUD.</div>`;
+        const sustainCostNow = cycleFree ? 0 : (sys.sustainCost ?? 1);
+        const nextCurPR = curPR - sustainCostNow;
+        const negWarn = (opts.eldar && nextCurPR < 0)
+          ? ` · <span style="color:#ff8a7a;"><b>тPR ${nextCurPR} &lt; 0: 1 непоглощаемый E/ход до 0 Ран!</b></span>`
+          : "";
+        sustainLine = `<div class="roll-threshold" style="font-size:0.85em;">${rollIcon("spark","#c98bff")}Поддерживается${runeFateFree
+          ? ` <b>бесплатно (0 PR)</b> — Руна Судьбы (на 1 манифестацию)`
+          : cycleFree
+            ? ` <b>бесплатно</b> — Цикл (${cyc}${eldarPushCycle && !baseCyc ? ", Древнее Мастерство" : ""})${minor ? ", Малая" : `, ${freeUsed + 1}/${freeMax} по ½I.b`}`
+            : ` — тPR −${sys.sustainCost ?? 1}${cyc > 0 ? ` (Цикл ${cyc}: ${ePR < cyc ? `нужен эPR ${cyc}+` : `лимит ½I.b = ${freeMax} занят`})` : ""}`}${negWarn}. Снять — в листе или HUD.</div>`;
       } else {
         await item.update({
           "system.manifestedEPR": ePR,
@@ -907,8 +1251,8 @@ export class PsyMixin {
       if (opts.mode === "safe") {
         phenomena = false;                                   // Безопасный — никогда
       } else if (opts.mode === "normal") {
-        const critFail = !success && (isDouble || rv === 100);
-        phenomena = (success && rv === 66) || critFail;      // дубль 66 на успехе или крит. провал
+        // Книга Аэльдари #2851: только дубль 66 при успехе или крит-провал (96–100) — НЕ не-крит дубли!
+        phenomena = eldarNormalPhenomena(rv, success);
       } else { // push — в новом docx ВСЕГДА вызывает Феномен и даёт Цикл (бPR)
         phenomena = true;
         loyalNotes.push(`Усиленное Древнее Мастерство: гарантированный Феномен; сила получает <b>Цикл (${this.actor.system.psyker?.rating || 1})</b>`);
@@ -1003,9 +1347,15 @@ export class PsyMixin {
     }
 
     // ── Варп-Шок: не-Хаоситы получают Порчу при Феномене (1d5 при Прорыве) ──────
+    // Арлекин (Will of Cegorach, Ответвления #2788): не получает Порчу (Cor = 0).
+    // Псайкер-Друкхари (Ответвления #71): Феномен → 3 Очка Боли (или +3 Cor), Прорыв → 6 Очков Боли (или +6 Cor).
     const isChaosCaster = NAT.isChaos || this.actor.system.alignment === "heretic";
+    const isHarlequinCorImmune = this.actor.system.race === "harlequin"
+      || _psyActorItems(this.actor).some(i => i?.type === "trait" && /Will of Cegorach|Воля Цегораха/i.test(String(i.name || "")));
     let warpShockSection = "";
-    if (phenomena && !isChaosCaster) {
+    if (phenomena && isHarlequinCorImmune) {
+      warpShockSection = `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Воля Цегораха (Арлекин): иммунитет к Порче от Варп-Шока (Cor остаётся 0).</div>`;
+    } else if (phenomena && !isChaosCaster) {
       let corrAmt = 1;
       if (perilTriggered) {
         const corrRoll = await new Roll("1d5").evaluate();
@@ -1017,6 +1367,10 @@ export class PsyMixin {
       warpShockSection = `<div class="psy-warpshock">🌀 Варп-Шок: <b>+${corrAmt} Порчи</b>${perilTriggered ? " (1d5 — за Прорыв)" : ""}. Не-Хаоситы в радиусе PR×5 м от Прорыва: тест W+0 или +1 Порчи.</div>`;
     } else if (phenomena && NAT.isChaos) {
       warpShockSection = `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Демонический дар игнорирует негативные эффекты собственных Феноменов (но не Прорывов).</div>`;
+    }
+    if (phenomena && this.actor.system.race === "drukhari") {
+      const painCost = perilTriggered ? drukhariPain.perilPainCost : drukhariPain.phenPainCost;
+      warpShockSection += `<div class="psy-warpshock">💜 Псайкер-Друкхари (${perilTriggered ? "Варп-Прорыв" : "Феномен"}): потратьте <b>${painCost} Очк. Боли</b> или получите <b>+${painCost} Порчи</b> (Ответвления #71).</div>`;
     }
 
     // Цена Конверсии в чат
@@ -1060,7 +1414,7 @@ export class PsyMixin {
           ${aspectsDiffer ? `<div class="roll-threshold" style="font-size:0.82em;">эPR по аспектам: тест <b>${ePR}</b>${isDamaging ? ` · урон <b>${damagePR}</b>` : ""} · дальность <b>${rangePR}</b></div>` : ""}
           ${sys.range ? `<div class="roll-threshold" style="font-size:0.82em;">Дальность: ${esc(String(sys.range).replace(/\bPR\b/gi, rangePR))}</div>` : ""}
           <div class="roll-threshold">
-            ${charAbbr}: <b>${charVal}</b> ${splitOn ? `+ ${eprTest} (эPR → тест)` : `+ 5×${ePR}`}${opts.modifier ? ` ${opts.modifier >= 0 ? "+" : ""}${opts.modifier}` : ""}${pathTestMod ? ` ${pathTestMod >= 0 ? "+" : ""}${pathTestMod} (Путь)` : ""}${nativeSoilBonus ? ` +${nativeSoilBonus} (Родная Землюшка)` : ""}${astroTestMod ? ` ${astroTestMod >= 0 ? "+" : ""}${astroTestMod} (Астропатия)` : ""}${powerMod ? ` ${powerMod >= 0 ? "+" : ""}${powerMod} (Сила/Таланты)` : ""}${variantMod ? ` ${variantMod >= 0 ? "+" : ""}${variantMod} (Вариация)` : ""}${fatigueMod ? ` ${fatigueMod} (Усталость)` : ""}${shadowCh.test ? ` ${shadowCh.test >= 0 ? "+" : ""}${shadowCh.test} (Тень)` : ""}${eldarCorPen ? ` ${eldarCorPen} (Порча)` : ""}
+            ${charAbbr}: <b>${charVal}</b> ${splitOn ? `+ ${eprTest} (эPR → тест)` : `+ 5×${ePR}`}${opts.modifier ? ` ${opts.modifier >= 0 ? "+" : ""}${opts.modifier}` : ""}${pathTestMod ? ` ${pathTestMod >= 0 ? "+" : ""}${pathTestMod} (Путь)` : ""}${nativeSoilBonus ? ` +${nativeSoilBonus} (Родная Землюшка)` : ""}${astroTestMod ? ` ${astroTestMod >= 0 ? "+" : ""}${astroTestMod} (Астропатия)` : ""}${powerMod ? ` ${powerMod >= 0 ? "+" : ""}${powerMod} (Сила/Таланты)` : ""}${variantMod ? ` ${variantMod >= 0 ? "+" : ""}${variantMod} (Вариация)` : ""}${fatigueMod ? ` ${fatigueMod} (Усталость)` : ""}${shadowCh.test ? ` ${shadowCh.test >= 0 ? "+" : ""}${shadowCh.test} (Тень)` : ""}${eldarCorPen ? ` ${eldarCorPen} (Порча)` : ""}${aeldariDisc.totalMod ? ` ${aeldariDisc.totalMod >= 0 ? "+" : ""}${aeldariDisc.totalMod} (Дисциплина)` : ""}${drukhariPain.manifestBonus ? ` +${drukhariPain.manifestBonus} (Боль)` : ""}
             → Порог: <b>${threshold}</b>
           </div>
           ${variant ? `<div class="roll-threshold" style="font-size:0.82em;">Вариация: <b>${esc(variant.label || "—")}</b>${variant.note ? ` — ${esc(variant.note)}` : ""}</div>` : ""}

@@ -143,7 +143,12 @@ const _ARMOR_MODS_LIBRARY = [
 
 // Модификации и системы брони из docx «Книги Аэльдари» (aeldari-gear-ext.mjs).
 for (const x of AEL_AMODS_EXT) {
-  _ARMOR_MODS_LIBRARY.push(AM(x.name, { folder: x.folder, r: x.r, desc: x.desc, effects: { addProps: x.wp || [] } }));
+  const eff = { ...(x.effects || {}) };
+  eff.addProps = eff.addProps || x.wp || [];
+  _ARMOR_MODS_LIBRARY.push(AM(x.name, {
+    folder: x.folder, group: x.group || "general", r: x.r, req: x.req, act: !!x.act,
+    book: x.book || "aeldari", desc: x.desc, effects: eff
+  }));
 }
 
 export const ARMOR_MODS_LIBRARY = applyCatalogOverlay(_ARMOR_MODS_LIBRARY, { pack: "armor-mods", extra: [] });
