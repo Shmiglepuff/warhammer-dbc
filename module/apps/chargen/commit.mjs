@@ -2,6 +2,7 @@
 // Финализация мастера создания персонажа: сбор итогового payload и запись в реестр через sheet._applyCreation().
 
 import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
+import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
 import { walksPaths } from "./constants.mjs";
 
 export class CharGenCommitMixin {
@@ -25,7 +26,10 @@ export class CharGenCommitMixin {
       const gearLibraryPicks = new Map((this._gearPlan?.requests || [])
         .filter(req => (S.gearRefs[req.index] || []).length)
         .map(req => [req.index, { refs: [...S.gearRefs[req.index]], qty: req.qty, quality: req.quality, qualities: req.qualities, tierQualities: req.tierQualities }]));
-      const aspirList = this._aspirationsAllowed?.()
+      const aspirAllowed = isAeldariBranch(S.raceKey)
+        ? Boolean(S.aelAspirationsEnabled)
+        : Boolean(this._aspirationsAllowed?.());
+      const aspirList = aspirAllowed
         ? (S.aspirations || []).filter(p => p?.id).map(p => {
             const out = { id: p.id };
             if (p.choice) out.choice = p.choice;
@@ -34,6 +38,25 @@ export class CharGenCommitMixin {
             return out;
           })
         : [];
+      const aeldariOrigin = isAeldariBranch(S.raceKey) ? {
+        world: S.aelWorld || "",
+        band: S.aelBand || "",
+        bandNoStats: !!S.aelBandNoStats,
+        solarFlareBrother: S.solarFlareBrother || "",
+        drukhariDistrict: S.drukhariDistrict || "",
+        drukhariFaction: S.drukhariFaction || "",
+        drukhariFactionNoStats: !!S.drukhariFactionNoStats,
+        drukhariDropImmortality: !!S.drukhariDropImmortality,
+        harlequinMasque: S.harlequinMasque || "",
+        harlequinRoleMask: S.harlequinRoleMask || "",
+        exoditeWorld: S.exoditeWorld || "standard",
+        exoditeWorldName: String(S.exoditeWorldName || "").trim(),
+        ynnariRevenant: !!S.ynnariRevenant,
+        psyAwakening: !!S.psyAwakening,
+        aelOriginPicks: { ...(S.aelOriginPicks || {}) },
+        archCharPicks: { ...(S.archCharPicks || {}) },
+        subCharPicks: { ...(S.subCharPicks || {}) }
+      } : null;
       const divSel = isDivinationsEnabled() && S.divination?.id ? this._divinationSelected?.() : null;
       const divPayload = divSel?.entry ? {
         id: S.divination.id,
@@ -46,6 +69,7 @@ export class CharGenCommitMixin {
       await this.sheet._applyCreation({
         raceKey: S.raceKey, subraceKey: S.subKey, alignment: this._noAlign() ? "loyalist" : S.align,
         paths: walksPaths(S) ? S.paths : null,
+        aeldariOrigin,
         archKey: S.archKey, ynnariPast: S.ynnariPast, harlequinPast: S.harlequinPast,
         navigatorHouse: this.navigatorHouse ? { key: this.navigatorHouse.key, mutationKey: S.navigatorMutation } : null,
         spliceAdaptations: S.raceKey === "splice"
@@ -53,7 +77,7 @@ export class CharGenCommitMixin {
           : null,
         charRolls: this._rollVals(),
         aptitudes: [...(S.aptitudes || [])],
-        aspirations: this._aspirationsAllowed?.()
+        aspirations: aspirAllowed
           ? { list: aspirList, autoApply: S.aspirAutoApply !== false, fx: this._aspirationFx?.() }
           : null,
         divination: divPayload,

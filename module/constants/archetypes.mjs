@@ -286,7 +286,7 @@ export const ARCHETYPES = {
     desc: "Манипулятор разумами низших рас."
   },
   aelRiossaibha: {
-    name: "Риоссаибха (Пустотный Мечтатель)", race: "azuriane", group: "Отступники",
+    name: "Риоссаибха (Пустотный Мечтатель)", race: "azuriane", group: "Отступники", isPsyker: true,
     wounds: "8+1d5",
     skills: "Awareness+10, Psyniscience+10, Scrutiny, Scholastic Lore (любые 2), Forbidden Lore (Warp, Daemons and Psykers)+10, Navigation (Stellar)+10, Navigation (Warp)+10, Deceive или Intimidate",
     talents: "Psy Rating (×3), Calm Winds, Divine Protection, Don't Trust Your Eyes, Fearless, Melee Training (любые 2), Resistance (Psychic Powers), Warp Sense, Weapon Training (любые 2), Strong Minded или Warp Whisper",
@@ -313,11 +313,11 @@ export const ARCHETYPES = {
     desc: "Достопочтенный Принц с кровью древних героев."
   },
   aelEsdainn: {
-    name: "Эсдаинн (Варлок)", race: "azuriane", group: "Жители Мира-Корабля",
+    name: "Эсдаинн (Варлок)", race: "azuriane", group: "Жители Мира-Корабля", isPsyker: true,
     wounds: "10+1d5",
     skills: "Awareness+10, Command+10, Charm+10, Forbidden Lore (Warp, Daemons and Psykers)+10, Parry+10, Psyniscience+10, Scholastic Lore (любые 2), Scrutiny, Tech-Use, Command+20 или Charm+20",
-    talents: "Psy Rating (×3), Ambidextrous, Eldar Weapon Training, Fast Weaving, Quick Draw, Secrets of the Seers, Sure Strike, Swift Attack, Warp Sense, Wisdom of the Ancients, Counter Attack или Precise Blow или Two Weapon Wielder (Both), Psychic Spite или Warp Conduit или Unburdened",
-    talentsNote: "Плюс 1100 опыта на психосилы.",
+    talents: "Psy Rating (×3), Ambidextrous, Eldar Weapon Training, Fast Weaving, Quick Draw, Secrets of the Seer, Sure Strike, Swift Attack, Warp Sense, Wisdom of the Ancients, Counter Attack или Precise Blow или Two Weapon Wielder (Both), Psychic Spite или Warp Conduit или Unburdened",
+    talentsNote: "Плюс 1250xp на Психосилы.",
     gear: "Power/Wraithbone Weapon (до R3, Best.Q); Shuriken Pistol (Best.Q) или Twin Shuriken Pistol (Good.Q) или Pistol Lasblaster или Star Pistol или Dragon's Breath Pistol; Eldar Void Armor (Best.Q) или Rune Armor или Aspect Armor; 2 Руны до R2; Psychestone (Good.Q)",
     charBonus: { wp: 6, ws: 2 },
     infRoll: "3d5+10", requiredPath: "Путь Варлока",
@@ -326,11 +326,11 @@ export const ARCHETYPES = {
     desc: "Псайкер-воин, обрекающий врагов на гибель."
   },
   aelIdainn: {
-    name: "Идаинн (Провидец)", race: "azuriane", group: "Жители Мира-Корабля",
+    name: "Идаинн (Провидец)", race: "azuriane", group: "Жители Мира-Корабля", isPsyker: true,
     wounds: "9+1d5",
     skills: "Awareness+10, Command+20, Common Lore (любые 2), Forbidden Lore (Warp, Daemons and Psykers)+10, Forbidden Lore (любые 2), Psyniscience+10, Scholastic Lore (Occult)+10, Tech-Use, Scholastic Lore (любые 3)",
     talents: "Psy Rating (×3), Fast Weaving, Meditation, Melee Training (любые 3), Warp Sense, Weapon Training (любые 3), Wisdom of the Ancients, Psychic Spite или Warp Conduit или Unburdened",
-    talentsNote: "Плюс 1250 опыта на психосилы.",
+    talentsNote: "Плюс 1400xp на Психосилы.",
     gear: "Power/Wraithbone Weapon (до R3, Best.Q); Twin Shuriken Pistol (Best.Q) или Pistol Lasblaster (Good.Q); Farseer Armour; Rune Armor; 2 Руны до R2 и 1 Руна до R3; Psychestone (Best.Q); записи Ритуалов на суммарную Редкость 11 (не выше R3 каждый)",
     charBonus: { wp: 10, int: 3, s: -5 },
     infRoll: "4d5+16", requiredPath: "Путь Провидца",
@@ -339,7 +339,7 @@ export const ARCHETYPES = {
     desc: "Провидец, видящий ход событий наперёд."
   },
   aelTainn: {
-    name: "Таинн (Духовидец)", race: "azuriane", group: "Жители Мира-Корабля",
+    name: "Таинн (Духовидец)", race: "azuriane", group: "Жители Мира-Корабля", isPsyker: true,
     wounds: "8+1d5",
     skills: "Awareness, Common Lore (Tech)+10, Dodge+10, Forbidden Lore (Bonesinger)+10, Logic, Security, Tech-Use+20, Trade (Armourer)+10, Trade (Mason)+10, Trade (Weaponsmith)+10",
     talents: "Psy Rating (×3), Armour-Monger, Melee Training (любые 2), Slow Shift, Minion (Высший, Машина, ×2), Weapon Training (любые 3), Weapon-Tech, Workaholic",
@@ -364,7 +364,7 @@ export const ARCHETYPES = {
     desc: "Воин Аспектного Храма."
   },
   aelVeavarath: {
-    name: "Веаваратх (Певец Кости)", race: "azuriane", group: "Жители Мира-Корабля",
+    name: "Веаваратх (Певец Кости)", race: "azuriane", group: "Жители Мира-Корабля", isPsyker: true,
     wounds: "8+1d5",
     skills: "Athletics+10, Common Lore (любые 2), Forbidden Lore (Bonesinger)+10, Forbidden Lore (любые 2), Tech-Use+10, Trade (Musician)+10, Trade (любые 2), Parry+10 или Dodge+10",
     talents: "Psy Rating (×2), Melee Training (любые 3), Weapon Training (любые 3), Die Hard или Iron Jaw, Quick Draw или Rapid Reload",
@@ -452,7 +452,7 @@ export const ARCHETYPES = {
   drAlchemist: {
     name: "Алхимик", race: "drukhari", group: "Друкхари",
     skills:  "Tech-Use+10, Medicae+10, Scholastic Lore (Chymistry)+10, Tech-Use+20 или Medicae+20, Trade (Weaponsmith) или Trade (Armourer), Trade (Chymist)+10 или Trade (Stylist)+10, 1 Scholastic Lore на выбор",
-    talents: "But a Scratch, Degustator, Fast Stitches, Restitching, Snake Eater, Deadeye Shot или Sure Strike",
+    talents: "But a Scratch, Taster, Fast Stitches, Restitching, Snake Eater, Deadeye Shot или Sure Strike",
     gear:    "Drukhari Pistol Needler (Good.Q) или Drukhari Autogun (Best.Q); Surgical Kit (Best.Q) или Chemical Laboratory (Best.Q) или Chemistry Analyzer (Best.Q); 20 доз друкхарийской химии до R1; 10 единиц химических реагентов; 3 рецепта Алхимии R1 и 1 рецепт R2 или 3 генетических шаблона R1 и 1 генетический шаблон R2; 4 биоимпланта (до R2 Good.Q или до R1 Best.Q) или Enzyme Vat (Good.Q, 2-й эффект)",
     charBonus: { int: 3, t: 3 }, infRoll: "3d5+13", wounds: "9+1d5",
     trait: { name: "It Won't Hurt… / Будет Не Больно…",
@@ -471,20 +471,19 @@ export const ARCHETYPES = {
   },
 
   hqMime: {
-    name: "Феис-Дистаур (Младший Мим)", race: "harlequin", group: "Арлекины",
-    charBonus: {}, infRoll: "",
+    name: "Дистаур (Мим)", race: "harlequin", group: "Арлекины",
+    charBonus: {}, wounds: "11+1d5", infRoll: "3d5+10",
     skills:  "Acrobatics+20, Athletics, Awareness, Common Lore (Fian), Common Lore (любые 3), Forbidden Lore (SercamBelach)+20, Forbidden Lore (Rillietann)+20, Linguistics (LamEldannar Harlequins)+10, Linguistics (Low Gothic), Trade (Calligraphy, Carpenter, Dancer, Instructor, Jeweler, Mason, Musician, Stylist)+10, Survival, Stealth",
-    talents: "Ambidextrous, Catfall, Combat Master, Dexterity Technique, Dexterous Fighter, Disarm, Eldar Weapon Training, Eldanesh Technique, Exotic Weapon Training (любые 5), Fast And Swift, Flip, Heightened Senses (любые 3), Jaded, Jumper, Nimble Blade, Pirouette, Preternatural Speed, Precise Blow, Rapid Reload, Speed Awareness, Sprint, Sure Strike, Two Weapon Wielder (Both), Ultanesh Technique",
-    gear:    "3 элемента Снаряжения и Инструментов до R1 (3 Good.Q и 1 Best.Q или 2 Best.Q); Agaith; Dathedhi; Geirgilath",
-    trait: { name: "Myriad Masks / Мириада Масок",
-      benefit: "Выбирает одну из трёх масок (меняется раз в месяц по согласию Мастера Труппы или дару Цегораха). Маска Света: +1 к SPD и Инициативе; при Быстрой/Молниеносной атаке +1 попадание (сверх лимита). Маска Сумерек: Реакция A−30 против вражеской атаки в радиусе A.b м → Полудвижение к врагу. Маска Ночи: при Крите или Экстремальном уроне добавляет +WS.b (ближний бой) / +BS.b (дальний бой) к урону." },
+    talents: "Ambidextrous, Catfall, Combat Master, Dexterity Technique, Dexterous Fighter, Disarm, Eldar Weapon Training, Eldanesh Technique, Exotic Weapon Training (любые 4), Fast And Swift, Flip, Heightened Senses (любые 3), Jaded, Jumper, Nimble Blade, Pirouette, Preternatural Speed, Precise Blow, Rapid Reload, Speed Awareness, Sprint, Sure Strike, Two Weapon Wielder (Both), Ultanesh Technique",
+    gear:    "3 элементов Снаряжения и Инструментов до R1 (2 Good.Q + 1 Best.Q или 2 Best.Q); Agaith; Dathedhi",
+    trait:   null,
     desc: "Мимы — арлекины, ещё не определившиеся с ролью; молча исполняют приказы Актёров Труппы и берут числом и проворством, а не качеством."
   },
 
   // ── Экзодиты («Ответвления», стр. 280-284) ─────────────────────────────────
   exBeastmaster: {
     name: "Погонщик", race: "exodite", group: "Экзодиты",
-    charBonus: { per: 3, int: 3 }, wounds: "11+1d5", infRoll: "",
+    charBonus: { per: 3, int: 3 }, wounds: "11+1d5", infRoll: "2d5+10",
     skills:  "Medicae+10, Stealth+10, Survival+20 или Scholastic Lore (Beasts)+20",
     talents: "Quick Draw, Skilled Rider, Saddle Jump, Iron Jaw, Defensive Rider, Trot, Double Team или High Guard, Cleave или Tenacity или Wrestler",
     gear:    "3 стандартных Примитивных рукопашных или стрелковых оружия (Best.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Wraith Weapon (до R1, Good.Q) или Power Weapon (до R2); 9 модификаций оружия (до R2); Броня Эльдар до R2; 2 скакуна до R2 с бронёй до R1",
@@ -494,7 +493,7 @@ export const ARCHETYPES = {
   },
   exArtisan: {
     name: "Ремесленник", race: "exodite", group: "Экзодиты",
-    charBonus: { int: 6 }, wounds: "10+1d5", infRoll: "",
+    charBonus: { int: 6 }, wounds: "10+1d5", infRoll: "2d5+10",
     skills:  "Common Lore (Tech)+10, Trade (Armourer)+10, Trade (Weaponsmith)+10, Tech-Use+10",
     skillsNote: "Все Trade от расы повышаются до +10, а уже бывшие +10 — до +20.",
     talents: "Total Recall, Workaholic, Foresight, Fabricator, Iron Jaw, Tenacity, Double Team или High Guard",
@@ -505,7 +504,7 @@ export const ARCHETYPES = {
   },
   exDragonWarrior: {
     name: "Драконий Воин", race: "exodite", group: "Экзодиты",
-    charBonus: { ws: 5 }, charChoice: "+3 к S, T или BS (по книге «+3 S/T/BS»)", wounds: "13+1d5", infRoll: "",
+    charBonus: { ws: 5 }, charChoice: "+3 к S, T или BS (по книге «+3 S/T/BS»)", wounds: "13+1d5", infRoll: "3d5+10",
     skills:  "Scrutiny+10, Dodge+10, Parry+10, Command+10 или Intimidate+10",
     talents: "Berserk Charge, Bodyguard, Counter Attack, Swift Attack, Skilled Rider, Saddle Jump, Cleave или Tenacity",
     gear:    "1 оружие типа Меч или Копьё до R3 (Good.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Aspect Armour (Good.Q) или Ghostplate Armour (Good.Q); любой Раптор с бронёй до R1",
@@ -515,7 +514,7 @@ export const ARCHETYPES = {
   },
   exHunter: {
     name: "Охотник", race: "exodite", group: "Экзодиты",
-    charBonus: { per: 5, bs: 3 }, wounds: "11+1d5", infRoll: "",
+    charBonus: { per: 5, bs: 3 }, wounds: "11+1d5", infRoll: "2d5+10",
     skills:  "Awareness+20, Navigation (Surface)+20, Survival+20, Scholastic Lore (Beasts)+20",
     talents: "Aim Focus, Blind Fighting, Deadeye Shot, Die Hard, Light Sleeper, Pirouette, Snake Eater",
     gear:    "Wraithbone Bow (Good.Q) или Wraithbone Longbow (Good.Q) или Wraithbone Crossbow (Good.Q) или Wraithbone Hand Crossbow (Good.Q); 6 Throwing Knife (+Mono) или 6 Throwing Axe (+Mono); Ranger Mesh Armour (Good.Q)",
@@ -525,7 +524,7 @@ export const ARCHETYPES = {
   },
   exDragonPrince: {
     name: "Драконий Принц", race: "exodite", group: "Экзодиты",
-    charBonus: { fel: 5, int: 3 }, wounds: "12+1d5", infRoll: "",
+    charBonus: { fel: 5, int: 3 }, wounds: "12+1d5", infRoll: "4d5+14",
     skills:  "Charm+10, Command+10, Deceive+10, Parry+10 или Dodge+10, Scholastic Lore (Heraldry)+10",
     talents: "Air of Authority, Counter Attack, Iron Discipline, Protege, Lost Nobility, Skilled Rider, Saddle Jump",
     gear:    "2 любых рукопашных оружия R1 (Best.Q) или R2 (Good.Q) или R3; 2 любых стрелковых оружия R1 (Best.Q) или R2 (Good.Q) или R3; Rune Armor (Good.Q); 2 элемента снаряжения до R3; скакун до R3 с бронёй до R2",
@@ -536,7 +535,7 @@ export const ARCHETYPES = {
   // docx «Ответвлений»: Мировой Певец переименован в Певца Камня, цифры пересмотрены.
   exWorldsinger: {
     name: "Певец Камня", race: "exodite", group: "Экзодиты", isPsyker: true,
-    charBonus: { wp: 10, ws: -5, bs: -5 }, wounds: "10+1d5", infRoll: "",
+    charBonus: { wp: 10, ws: -5, bs: -5 }, wounds: "10+1d5", infRoll: "3d5+12",
     skills:  "Forbidden Lore (Warp, Daemons and Psykers)+10, Psyniscience+20, Scholastic Lore (Occult)+10, Trade (Armourer)+10, Trade (Mason)+10, Trade (Weaponsmith)+10",
     talents: "Psy Rating (×3), Fast Weaving, Total Recall, Warp Sense, Wisdom of the Ancients",
     talentsNote: "Плюс 1250 опыта на психосилы.",
@@ -547,9 +546,10 @@ export const ARCHETYPES = {
   },
   exExile: {
     name: "Изгнанник", race: "exodite", group: "Экзодиты",
-    charBonus: {}, charChoice: "+6 к одной Характеристике и +3 к другой", wounds: "11+1d5", infRoll: "",
+    charBonus: {}, charChoice: "+6 к одной Характеристике и +3 к другой", wounds: "11+1d5", infRoll: "1d5+5",
     skills:  "Dodge+10, Parry+10, Common Lore (любые 3), Scholastic Lore (любые 2), Forbidden Lore (любые 2), Charm или Intimidate, Medicae или Tech-Use",
     talentsNote: "12 Талантов 1-го уровня, 3 Таланта 2-го уровня и 1 Талант 3-го уровня — на выбор.",
+    gear:    "2 ближних оружия (R0 Best.Q / R1 Good.Q / R2); 2 стрелковых оружия (R0 Best.Q / R1 Good.Q / R2); Любая броня (R0 Best.Q / R1 Good.Q / R2); Скакун до R2 с доспехом R1 или предмет арсенала до R2 (Good.Q)",
     trait: { name: "Eternal Exile / Вечное Изгнание",
       benefit: "+1 Очко Судьбы. Выбирает два Элитных Архетипа, которые сохраняют свою цену при покупке других; можно Сжечь Очко Судьбы, чтобы удешевить один из них на 1500 (не ниже 500). Им не нужны учителя или долгое обучение." },
     desc: "Совершил непростительный грех и отвязан от Мирового Духа — ищет новый дом."

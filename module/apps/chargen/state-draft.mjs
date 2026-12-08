@@ -21,18 +21,90 @@ import {
   SPLICE_UNNATURAL_STATS, sanitizeSpliceState, computeSpliceSummary, spliceResolvedTraits
 } from "../../constants/splice-adaptations.mjs";
 import {
+  isAeldariBranch, effectiveAeldariBranch, computeAeldariOriginBundle,
+  resolveChoicePicks, EXODITE_MAIDEN_WORLDS
+} from "../../constants/aeldari-chargen.mjs";
+import { AELDARI_WORLDS, AELDARI_CORSAIR_BANDS } from "../../constants/aeldari-origins.mjs";
+import {
+  DRUKHARI_DISTRICTS, DRUKHARI_KABALS, DRUKHARI_WYCH_CULTS, DRUKHARI_COVENS
+} from "../../constants/drukhari-factions.mjs";
+import { HARLEQUIN_MASQUES, HARLEQUIN_ROLE_MASKS } from "../../constants/harlequin-masques.mjs";
+import {
   CH, APT_MAX, STEPS, RACE_ART, ARCH_ART, NL_ART, ALIGN_ART, ALIGNS,
-  isAeldari, archetypesFor, walksPaths, PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed
+  isAeldari, archetypesFor, inheritedSubracesOf, walksPaths, PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed
 } from "./constants.mjs";
 import { sysPath } from "./visuals.mjs";
+
+const ALL_DRUKHARI_FACTIONS = [...DRUKHARI_KABALS, ...DRUKHARI_WYCH_CULTS, ...DRUKHARI_COVENS];
+
+function cleanPickMap(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (Array.isArray(v)) out[k] = v.map(x => String(x || ""));
+    else if (typeof v === "string") out[k] = v;
+  }
+  return out;
+}
+
+function firstMissingChoice(specs = [], picksMap = {}, solarBrother = "") {
+  if (!Array.isArray(specs) || !specs.length) return null;
+  for (const spec of specs) {
+    if (spec.kind === "preset") {
+      const raw = picksMap?.[spec.id] ?? solarBrother ?? "";
+      const val = Array.isArray(raw) ? (raw[0] || "") : String(raw || "");
+      const ok = (spec.options || []).some(o => o.id === val);
+      if (!ok) return spec;
+    }
+  }
+  const resolved = resolveChoicePicks(specs, picksMap);
+  for (const spec of specs) {
+    if (spec.kind === "preset") continue;
+    const count = spec.count || 1;
+    const got = resolved.picks[spec.id]?.length || 0;
+    if (got < count) return spec;
+  }
+  return null;
+}
+
+function autoFillChoiceSpecs(specs = [], targetMap = {}, rnd) {
+  const chosenById = new Map();
+  for (const spec of specs) {
+    if (!spec || spec.kind === "preset") continue;
+    const forbidden = spec.distinctFrom ? (chosenById.get(spec.distinctFrom) || new Set()) : new Set();
+    const pool = (spec.pool || []).filter(st => !forbidden.has(st));
+    const picks = [];
+    const avail = [...pool];
+    const count = spec.count || 1;
+    for (let i = 0; i < count && avail.length; i++) {
+      const pick = rnd(avail);
+      picks.push(pick);
+      const at = avail.indexOf(pick);
+      if (at >= 0) avail.splice(at, 1);
+    }
+    targetMap[spec.id] = picks;
+    chosenById.set(spec.id, new Set(picks));
+  }
+}
+
+function mergeSignedMods(a = {}, b = {}) {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b || {})) {
+    if (!v) continue;
+    out[k] = (out[k] || 0) + v;
+    if (!out[k]) delete out[k];
+  }
+  return out;
+}
 
 export class CharGenStateDraftMixin {
   _resetState() {
     const sys = this.actor.system;
     const rk = RACES[sys.race] ? sys.race : "human";
-    const initAlign = sys.alignment || "loyalist";
+    const initAlign = isAeldariBranch(rk) ? "loyalist" : (sys.alignment || "loyalist");
     const savedAsp = Array.isArray(sys.aspirations) ? sys.aspirations : [];
-    const aspirations = aspirationTablesFor(initAlign).map(t => {
+    const aspAlign = isAeldariBranch(rk) ? "renegade" : initAlign;
+    const aspirations = aspirationTablesFor(aspAlign).map(t => {
       const hit = savedAsp.find(a => String(a?.id || a || "").startsWith(`${t.key}:`));
       if (!hit) return { id: "", choice: "", up: "", down: ["", ""] };
       if (typeof hit === "string") return { id: hit, choice: "", up: "", down: ["", ""] };
@@ -43,10 +115,29 @@ export class CharGenStateDraftMixin {
         down: [String(hit.down?.[0] || ""), String(hit.down?.[1] || "")]
       };
     });
+    const validWorld = AELDARI_WORLDS.some(w => w.id === sys.bio?.world) ? sys.bio.world : "";
+    const validBand = AELDARI_CORSAIR_BANDS.some(b => b.id === sys.bio?.band) ? sys.bio.band : "";
+    const validDist = DRUKHARI_DISTRICTS.some(d => d.id === sys.bio?.drukhariDistrict) ? sys.bio.drukhariDistrict : "";
+    const validFac = ALL_DRUKHARI_FACTIONS.some(f => f.id === sys.bio?.drukhariFaction) ? sys.bio.drukhariFaction : "";
+    const validMasque = HARLEQUIN_MASQUES.some(m => m.id === sys.bio?.harlequinMasque) ? sys.bio.harlequinMasque : "";
+    const validRole = HARLEQUIN_ROLE_MASKS.some(m => m.id === sys.bio?.harlequinRoleMask) ? sys.bio.harlequinRoleMask : "light";
+    const validExW = EXODITE_MAIDEN_WORLDS.some(w => w.id === sys.bio?.exoditeWorld) ? sys.bio.exoditeWorld : "standard";
+    const initFacCat = DRUKHARI_WYCH_CULTS.some(f => f.id === validFac) ? "cults"
+      : DRUKHARI_COVENS.some(f => f.id === validFac) ? "covens" : "kabals";
     this.S = {
       step: 0, raceKey: rk,
       group: RACE_GROUPS.find(g => g.races.includes(rk))?.label || RACE_GROUPS[0].label,
       subKey: sys.subrace || "", ynnariPast: sys.ynnariPast || "", harlequinPast: sys.harlequinPast || "",
+      aelWorld: validWorld, aelBand: validBand, aelBandNoStats: false, solarFlareBrother: "",
+      drukhariDistrict: validDist, drukhariFaction: validFac, drukhariFactionNoStats: false, drukhariDropImmortality: false,
+      infDropRoll: 0,
+      harlequinMasque: validMasque, harlequinRoleMask: validRole,
+      exoditeWorld: validExW, exoditeWorldName: String(sys.bio?.exoditeWorldName || ""),
+      ynnariRevenant: Boolean(sys.bio?.ynnariRevenant),
+      psyAwakening: Boolean(sys.psyker?.psyAwakening),
+      aelOriginPicks: {}, archCharPicks: {}, subCharPicks: {},
+      aelOriginTab: "", aelOriginQuery: "", drukhariFactionCat: initFacCat,
+      aelAspirationsEnabled: isAeldariBranch(rk) ? savedAsp.length > 0 : false,
       navigatorHouse: Object.values(NAVIGATOR_HOUSES).find(h => h.name === sys.navigatorHouse || h.title === sys.navigatorHouse)?.key || "",
       navigatorMutation: "",
       spliceBase: { sensory: "", defensive: "", offensive: "" },
@@ -71,16 +162,53 @@ export class CharGenStateDraftMixin {
       skillChoices: [], talentChoices: [], psyPicks: [], psySearch: "", techPicks: [], techSearch: "",
       gearPicks: [], gearRefs: {}, gearSearch: {}, gearDetail: "",
       loyMindset: sys.loyalMindset || "puritan", loyOrigin: sys.loyalOrigin || "", loyPick: [], loyAffil: "",
-      infBonus: Math.ceil((CONFIG.Dice.randomUniform?.() ?? Math.random()) * 5) || 1, infArch: null, gp: [], gpKind: "weapons", gpSearch: "",
+      infBonus: Math.ceil((CONFIG.Dice.randomUniform?.() ?? Math.random()) * 5) || 1, infArch: null, infArchRolls: [], gp: [], gpKind: "weapons", gpSearch: "",
       tarot: null,
       name: this.actor.name, img: this.actor.img,
       paths: (Array.isArray(sys.paths) ? sys.paths : Object.values(sys.paths || {}))
         .filter(r => AZURIANE_PATHS[r?.key]).map(r => ({ key: r.key, grade: PATH_STEP_COST[r.grade] ? r.grade : "next" })),
       pathGroup: ""
     };
+    if (this.S.subKey && !inheritedSubracesOf(rk, this.S.ynnariPast, this.S.harlequinPast).includes(this.S.subKey)) {
+      this.S.subKey = "";
+    }
     const arch = Object.entries(ARCHETYPES).find(([, a]) => a.name === sys.archetype);
     if (arch && archetypesFor(rk, this.S.subKey).some(([k]) => k === arch[0])) this.S.archKey = arch[0];
     this._newSets();
+  }
+
+  /** Единый расчёт происхождений, выборов характеристик и бонусов Аэльдари для мастера. */
+  _aeldariBundle() {
+    const S = this.S;
+    const { arch, sub } = this.resolved;
+    const bundle = computeAeldariOriginBundle(S, { arch, sub });
+    if (isAeldariBranch(S.raceKey) && S.aelBand && !bundle.bandObj) {
+      const bandOnly = computeAeldariOriginBundle({
+        ...S,
+        raceKey: "azuriane",
+        ynnariPast: "",
+        aelWorld: "",
+        aelBand: S.aelBand
+      }, {});
+      if (bandOnly.bandObj) {
+        return {
+          ...bundle,
+          bandObj: bandOnly.bandObj,
+          fixedMods: mergeSignedMods(bundle.fixedMods, bandOnly.fixedMods),
+          choiceSpecs: [...bundle.choiceSpecs, ...bandOnly.choiceSpecs],
+          resolvedMods: mergeSignedMods(bundle.resolvedMods, bandOnly.resolvedMods),
+          corExprs: [...bundle.corExprs, ...bandOnly.corExprs],
+          fateMod: (bundle.fateMod || 0) + (bandOnly.fateMod || 0),
+          gpBonus: (bundle.gpBonus || 0) + (bandOnly.gpBonus || 0),
+          infBonus: (bundle.infBonus || 0) + (bandOnly.infBonus || 0),
+          woundsMod: (bundle.woundsMod || 0) + (bandOnly.woundsMod || 0),
+          prBonus: (bundle.prBonus || 0) + (bandOnly.prBonus || 0),
+          originTraits: [...bundle.originTraits, ...bandOnly.originTraits],
+          summaryLines: [...bundle.summaryLines, ...bandOnly.summaryLines]
+        };
+      }
+    }
+    return bundle;
   }
 
   /** Иллюстрация шапки текущего этапа. */
@@ -162,6 +290,33 @@ export class CharGenStateDraftMixin {
         S.spliceExtras = cleanSplice.extras;
         S.spliceUnnatural = cleanSplice.unnatural;
         if (typeof S.techSearch !== "string") S.techSearch = "";
+        S.aelWorld = typeof S.aelWorld === "string" && AELDARI_WORLDS.some(w => w.id === S.aelWorld) ? S.aelWorld : "";
+        S.aelBand = typeof S.aelBand === "string" && AELDARI_CORSAIR_BANDS.some(b => b.id === S.aelBand) ? S.aelBand : "";
+        S.aelBandNoStats = Boolean(S.aelBandNoStats);
+        S.solarFlareBrother = typeof S.solarFlareBrother === "string" ? S.solarFlareBrother : "";
+        S.drukhariDistrict = typeof S.drukhariDistrict === "string" && DRUKHARI_DISTRICTS.some(d => d.id === S.drukhariDistrict) ? S.drukhariDistrict : "";
+        S.drukhariFaction = typeof S.drukhariFaction === "string" && ALL_DRUKHARI_FACTIONS.some(f => f.id === S.drukhariFaction) ? S.drukhariFaction : "";
+        S.drukhariFactionNoStats = Boolean(S.drukhariFactionNoStats);
+        S.drukhariDropImmortality = Boolean(S.drukhariDropImmortality);
+        S.infDropRoll = Number(S.infDropRoll) || 0;
+        if (!Array.isArray(S.infArchRolls)) S.infArchRolls = [];
+        S.harlequinMasque = typeof S.harlequinMasque === "string" && HARLEQUIN_MASQUES.some(m => m.id === S.harlequinMasque) ? S.harlequinMasque : "";
+        S.harlequinRoleMask = HARLEQUIN_ROLE_MASKS.some(m => m.id === S.harlequinRoleMask) ? S.harlequinRoleMask : "light";
+        S.exoditeWorld = EXODITE_MAIDEN_WORLDS.some(w => w.id === S.exoditeWorld) ? S.exoditeWorld : "standard";
+        S.exoditeWorldName = typeof S.exoditeWorldName === "string" ? S.exoditeWorldName : "";
+        S.ynnariRevenant = Boolean(S.ynnariRevenant);
+        S.psyAwakening = Boolean(S.psyAwakening);
+        S.aelOriginPicks = cleanPickMap(S.aelOriginPicks);
+        S.archCharPicks = cleanPickMap(S.archCharPicks);
+        S.subCharPicks = cleanPickMap(S.subCharPicks);
+        S.aelOriginTab = typeof S.aelOriginTab === "string" ? S.aelOriginTab : "";
+        S.aelOriginQuery = typeof S.aelOriginQuery === "string" ? S.aelOriginQuery : "";
+        S.drukhariFactionCat = ["kabals", "cults", "covens"].includes(S.drukhariFactionCat) ? S.drukhariFactionCat : "kabals";
+        S.aelAspirationsEnabled = Boolean(S.aelAspirationsEnabled);
+        if (S.subKey && !inheritedSubracesOf(S.raceKey, S.ynnariPast, S.harlequinPast).includes(S.subKey)) {
+          S.subKey = "";
+        }
+        if (isAeldariBranch(S.raceKey)) S.align = "loyalist";
         S.aspirAutoApply = S.aspirAutoApply !== false;
         this._syncAspirationTables?.();
         S.divination = {
@@ -189,6 +344,15 @@ export class CharGenStateDraftMixin {
     const S = this.S, rnd = (list) => list[Math.floor((CONFIG.Dice.randomUniform?.() ?? Math.random()) * list.length)];
     const group = RACE_GROUPS.find(g => g.races.includes(S.raceKey)) || RACE_GROUPS[0];
     S.raceKey = rnd(group.races.filter(k => RACES[k])); S.subKey = ""; S.ynnariPast = ""; S.harlequinPast = "";
+    S.aelWorld = ""; S.aelBand = ""; S.aelBandNoStats = false; S.solarFlareBrother = "";
+    S.drukhariDistrict = ""; S.drukhariFaction = ""; S.drukhariFactionNoStats = false;
+    S.drukhariDropImmortality = false; S.infDropRoll = 0;
+    S.harlequinMasque = ""; S.harlequinRoleMask = "light";
+    S.exoditeWorld = "standard"; S.exoditeWorldName = "";
+    S.ynnariRevenant = false; S.psyAwakening = false;
+    S.aelOriginPicks = {}; S.archCharPicks = {}; S.subCharPicks = {};
+    S.aelOriginTab = ""; S.aelOriginQuery = ""; S.drukhariFactionCat = "kabals";
+    S.aelAspirationsEnabled = false;
     S.navigatorHouse = ""; S.navigatorMutation = "";
     S.spliceBase = { sensory: "", defensive: "", offensive: "" }; S.spliceExtras = []; S.spliceUnnatural = "";
     S.loyOrigin = ""; S.loyPick = []; S.loyAffil = ""; S.virtue = "";
@@ -202,8 +366,30 @@ export class CharGenStateDraftMixin {
       }
       S.spliceUnnatural = rnd(SPLICE_UNNATURAL_STATS);
     }
-    if (S.raceKey === "ynnari") S.ynnariPast = "azuriane";
-    if (S.raceKey === "harlequin") S.harlequinPast = "azuriane";
+    if (S.raceKey === "ynnari") S.ynnariPast = rnd(["azuriane", "drukhari", "harlequin", "exodite"]);
+    if (S.raceKey === "harlequin") S.harlequinPast = rnd(["azuriane", "drukhari", "exodite"]);
+    if (isAeldariBranch(S.raceKey)) {
+      S.align = "loyalist";
+      S.aelAspirationsEnabled = false;
+      const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
+      if (eff === "azuriane") {
+        S.aelWorld = rnd(AELDARI_WORLDS).id;
+      } else if (eff === "drukhari") {
+        const legalDists = DRUKHARI_DISTRICTS.filter(d => !d.truebornOnly);
+        S.drukhariDistrict = rnd(legalDists.length ? legalDists : DRUKHARI_DISTRICTS).id;
+        const legalFacs = [...DRUKHARI_KABALS, ...DRUKHARI_WYCH_CULTS].filter(f => !f.districtReq || f.districtReq === S.drukhariDistrict);
+        if (legalFacs.length) {
+          const pickedFac = rnd(legalFacs);
+          S.drukhariFaction = pickedFac.id;
+          S.drukhariFactionCat = DRUKHARI_WYCH_CULTS.some(f => f.id === pickedFac.id) ? "cults" : "kabals";
+        }
+      } else if (eff === "harlequin") {
+        S.harlequinMasque = rnd(HARLEQUIN_MASQUES).id;
+        S.harlequinRoleMask = rnd(HARLEQUIN_ROLE_MASKS).id;
+      } else if (eff === "exodite") {
+        S.exoditeWorld = rnd(EXODITE_MAIDEN_WORLDS).id;
+      }
+    }
     if (S.raceKey === "astartes") { S.legion = rnd(LEGIONS).id; S.chapter = ""; S.cultLegion = ""; S.cultChapter = ""; }
     if (walksPaths(S)) {
       const pKeys = Object.keys(AZURIANE_PATHS);
@@ -222,6 +408,21 @@ export class CharGenStateDraftMixin {
     }
     if (this._needsVirtue()) S.virtue = rnd(LOYAL_VIRTUES).key;
     const archs = this._archList(); S.archKey = archs.length ? rnd(archs)[0] : ""; S.archGroup = "";
+    if (S.archKey === "drOutcast" && effectiveAeldariBranch(S.raceKey, S.ynnariPast) === "drukhari") {
+      S.drukhariFaction = "";
+    }
+    // Автозаполнение динамических выборов характеристик происхождения / архетипа / субрасы
+    let bundle = this._aeldariBundle();
+    const presetSpec = bundle.choiceSpecs.find(c => c.kind === "preset");
+    if (presetSpec?.options?.length) {
+      const bPick = rnd(presetSpec.options).id;
+      S.solarFlareBrother = bPick;
+      S.aelOriginPicks[presetSpec.id] = bPick;
+      bundle = this._aeldariBundle();
+    }
+    autoFillChoiceSpecs(bundle.choiceSpecs, S.aelOriginPicks, rnd);
+    autoFillChoiceSpecs(bundle.archChoiceSpecs, S.archCharPicks, rnd);
+    autoFillChoiceSpecs(bundle.subChoiceSpecs, S.subCharPicks, rnd);
     if (this._faithEligible()) {
       const trads = IMPERIAL_FAITH_TRADITIONS.filter(t => !t.patron);
       const pickedTrad = rnd(trads.length ? trads : IMPERIAL_FAITH_TRADITIONS);
@@ -294,14 +495,33 @@ export class CharGenStateDraftMixin {
     return this.render();
   }
 
-  /** Заголовок этапа: для идущих Путями этап II — «Пути». */
+  /** Заголовок этапа: динамический заголовок и иконка этапа II для всех 5 ветвей Аэльдари. */
   _stepMeta(i) {
-    if (STEPS[i].key === "align") {
-      if (walksPaths(this.S)) return { ...STEPS[i], title: "Пути", sub: "С каких Путей начинается жизнь" };
+    const key = STEPS[i]?.key;
+    if (key === "align") {
+      const S = this.S;
+      if (isAeldariBranch(S.raceKey)) {
+        const eff = S.raceKey === "ynnari" ? S.ynnariPast : S.raceKey;
+        const AEL_META = {
+          azuriane:  { title: "Мир и Пути",  label: "Мир и Пути",  icon: "fa-route",         sub: S.raceKey === "ynnari" ? "Наследие Мира-Корабля, корсары и Пути Иннари" : "Мир-Корабль, корсарская группа и Пути Азуриан" },
+          drukhari:  { title: "Комморра",    label: "Комморра",    icon: "fa-skull",         sub: S.raceKey === "ynnari" ? "Наследие Комморры — Район и Фракция Иннари" : "Район Комморага, Кабал / Культ / Ковен и корсары" },
+          harlequin: { title: "Маска",       label: "Маска",       icon: "fa-masks-theater", sub: S.raceKey === "ynnari" ? "Наследие Труппы — Маска и Роль Иннари" : "Роль в Труппе (Мириада Масок) и Маска Арлекинов" },
+          exodite:   { title: "Девичий Мир", label: "Девичий Мир", icon: "fa-dragon",        sub: S.raceKey === "ynnari" ? "Наследие Девичьего Мира Иннари" : "Девичий Мир, Дух Мира и корсарская группа" }
+        };
+        const m = AEL_META[eff] || { title: "Происхождение", label: "Происхождение", icon: "fa-ghost", sub: "Происхождение Иннари" };
+        return { ...STEPS[i], ...m };
+      }
+      if (walksPaths(S)) return { ...STEPS[i], title: "Пути", label: "Пути", icon: "fa-route", sub: "С каких Путей начинается жизнь" };
       if (this._noAlign()) return { ...STEPS[i], sub: "Вне войны Империума и Хаоса" };
     }
-    if (STEPS[i].key === "aspirations") {
+    if (key === "aspirations") {
       const divOn = isDivinationsEnabled();
+      if (isAeldariBranch(this.S.raceKey)) {
+        const sub = this.S.aelAspirationsEnabled
+          ? (divOn ? "Опциональные Стремления (Корбук) и Предсказание" : "Опциональные Стремления (нейтральные таблицы Корбука)")
+          : (divOn ? "Опционально для Аэльдари · Предсказание d100" : "Опционально для Аэльдари (по решению ГМа)");
+        return { ...STEPS[i], sub };
+      }
       if (!this._aspirationsAllowed()) {
         return {
           ...STEPS[i],
@@ -367,6 +587,7 @@ export class CharGenStateDraftMixin {
   /** Что не готово на этапе (пусто — можно дальше). */
   _blocker(step) {
     const S = this.S, key = STEPS[step]?.key;
+    const bundle = this._aeldariBundle();
     if (key === "origin") {
       if (S.raceKey === "ynnari" && !S.ynnariPast) return "Выберите прошлое Иннари";
       if (S.raceKey === "harlequin" && !S.harlequinPast) return "Выберите прошлое Арлекина";
@@ -381,14 +602,40 @@ export class CharGenStateDraftMixin {
         if (!S.spliceBase?.offensive || SPLICE_ADAPTATION_BY_KEY[S.spliceBase.offensive]?.group !== "offensive") missing.push("Атакующую адаптацию");
         if (missing.length) return `Сплайс: выберите ${missing.join(", ")}`;
       }
+      if (S.subKey === "eldanar" || bundle.subChoiceSpecs.length) {
+        const missSub = firstMissingChoice(bundle.subChoiceSpecs, S.subCharPicks);
+        if (missSub) return `${missSub.source || "Субраса"}: выберите ${missSub.label}`;
+      }
     }
-    if (key === "align" && walksPaths(S) && pathStepsUsed(S.paths) > PATH_START_STEPS) {
-      return `Превышен стартовый бюджет Путей (${pathStepsUsed(S.paths)}/${PATH_START_STEPS} шагов)`;
+    if (key === "align") {
+      if (walksPaths(S) && pathStepsUsed(S.paths) > PATH_START_STEPS) {
+        return `Превышен стартовый бюджет Путей (${pathStepsUsed(S.paths)}/${PATH_START_STEPS} шагов)`;
+      }
+      if (isAeldariBranch(S.raceKey)) {
+        const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
+        if (eff === "harlequin" && !HARLEQUIN_ROLE_MASKS.some(m => m.id === S.harlequinRoleMask)) {
+          return "Выберите Маску роли в Труппе (Свет, Сумерки или Ночь)";
+        }
+        const missOrig = firstMissingChoice(bundle.choiceSpecs, S.aelOriginPicks, S.solarFlareBrother);
+        if (missOrig) {
+          return missOrig.kind === "preset"
+            ? `${missOrig.source || "Происхождение"}: выберите ${missOrig.label}`
+            : `${missOrig.source || "Происхождение"}: выберите ${missOrig.label}`;
+        }
+      }
+      // Добродетель необязательна: продвижения по умолчанию покупаются по Склонностям (Книга Трона, гл. I).
+      if (this._loyalOriginAllowed() && S.raceKey !== "astartes" && originByKey(S.loyOrigin)?.pickTwo
+        && ((S.loyPick || []).filter(Boolean).length < 2 || S.loyPick[0] === S.loyPick[1])) {
+        return "Происхождение «Имперский Мир»: выберите две разные характеристики";
+      }
     }
-    // Добродетель необязательна: продвижения по умолчанию покупаются по Склонностям (Книга Трона, гл. I).
-    if (key === "align" && this._loyalOriginAllowed() && S.raceKey !== "astartes" && originByKey(S.loyOrigin)?.pickTwo
-      && ((S.loyPick || []).filter(Boolean).length < 2 || S.loyPick[0] === S.loyPick[1])) return "Происхождение «Имперский Мир»: выберите две разные характеристики";
-    if (key === "arch" && this._archList().length && !S.archKey) return "Выберите архетип";
+    if (key === "arch") {
+      if (this._archList().length && !S.archKey) return "Выберите архетип";
+      if (bundle.archChoiceSpecs.length) {
+        const missArch = firstMissingChoice(bundle.archChoiceSpecs, S.archCharPicks);
+        if (missArch) return `${this.arch?.name || "Архетип"}: выберите ${missArch.label}`;
+      }
+    }
     if (key === "training" && this._trainingPlan) {
       const wild = [...this._trainingPlan.skillPlan.choices, ...this._trainingPlan.talentPlan.choices].filter(c => c.type === "wild");
       const required = wild.reduce((sum, c) => sum + c.count, 0);
@@ -407,6 +654,7 @@ export class CharGenStateDraftMixin {
       if (this._startingMiracle() && !S.miracle) return "Выберите стартовое Чудо Веры";
     }
     if (key === "aspirations") {
+      if (isAeldariBranch(S.raceKey) && !S.aelAspirationsEnabled) return "";
       const aspUn = this._aspirationFx?.().unresolved || [];
       if (aspUn.length) return `Стремление «${aspUn[0].name}»: ${aspUn[0].reason}`;
       const divUn = this._divinationFx?.().unresolved || [];
@@ -425,8 +673,31 @@ export class CharGenStateDraftMixin {
       const spliceNote = spliceSum ? `Адаптаций: ${spliceSum.baseKeys.length + spliceSum.extraCount} · FL ${spliceSum.fastLearnerRating}%` : "";
       return [r?.label, S.subKey && (SUBRACES[S.subKey] || S.subKey), this.navigatorHouse?.name, spliceNote, (S.ynnariPast || S.harlequinPast) && RACES[S.ynnariPast || S.harlequinPast]?.label].filter(Boolean).join(" · ");
     }
-    if (key === "align") return walksPaths(S) ? (S.paths.map(p => AZURIANE_PATHS[p.key]?.label.replace(/^Путь\s+/, "")).join(", ") || "Пути не выбраны")
-      : this._noAlign() ? "Вне Империума" : [ALIGNS.find(a => a.key === S.align)?.name, this._needsVirtue() && loyalVirtueByKey(S.virtue)?.label].filter(Boolean).join(" · ");
+    if (key === "align") {
+      if (isAeldariBranch(S.raceKey)) {
+        const b = this._aeldariBundle();
+        const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
+        if (eff === "azuriane") {
+          const parts = [
+            b.worldObj?.label?.replace(/^Мир-Корабль\s+/, ""),
+            b.bandObj?.label,
+            walksPaths(S) && S.paths.length ? `Пути: ${S.paths.length}` : ""
+          ].filter(Boolean);
+          return parts.join(" · ") || "Мир и Пути";
+        }
+        if (eff === "drukhari") {
+          return [b.districtObj?.label, b.factionObj?.label, b.bandObj?.label].filter(Boolean).join(" · ") || "Район не выбран";
+        }
+        if (eff === "harlequin") {
+          return [b.roleMaskObj?.name, b.masqueObj?.label, b.bandObj?.label].filter(Boolean).join(" · ") || "Маска не выбрана";
+        }
+        if (eff === "exodite") {
+          return [S.exoditeWorldName?.trim() || b.exoditeWorldObj?.label, b.bandObj?.label].filter(Boolean).join(" · ") || "Девичий Мир";
+        }
+      }
+      return walksPaths(S) ? (S.paths.map(p => AZURIANE_PATHS[p.key]?.label.replace(/^Путь\s+/, "")).join(", ") || "Пути не выбраны")
+        : this._noAlign() ? "Вне Империума" : [ALIGNS.find(a => a.key === S.align)?.name, this._needsVirtue() && loyalVirtueByKey(S.virtue)?.label].filter(Boolean).join(" · ");
+    }
     if (key === "arch") return this.arch?.name || (this._archList().length ? "" : "Без архетипа");
     if (key === "training" && this._trainingPlan) {
       const { skillPlan, talentPlan } = this._trainingPlan;
@@ -435,6 +706,7 @@ export class CharGenStateDraftMixin {
     if (key === "faith") return this._faithEligible() ? (imperialFaithByKey(S.faith)?.name || "Традиция не выбрана") : "Без традиции Культа";
     if (key === "aspirations") {
       const div = this._divinationSelected?.().entry;
+      if (isAeldariBranch(S.raceKey) && !S.aelAspirationsEnabled) return div ? `Предск.: ${div.name}` : "Пропущено (опционально)";
       if (!this._aspirationsAllowed()) return div ? div.name : "Не выбираются";
       const list = this._aspirationSelectedList?.() || [];
       const parts = [
@@ -459,7 +731,7 @@ export class CharGenStateDraftMixin {
     for (let i = 0; i < STEPS.length; i++) {
       const k = STEPS[i].key;
       if (k === "faith" && !this._faithEligible()) continue;
-      if (k === "align" && this._noAlign() && !walksPaths(this.S)) continue;
+      if (k === "align" && !isAeldariBranch(this.S.raceKey) && this._noAlign() && !walksPaths(this.S)) continue;
       if (k === "arch" && !this._archList().length && this.S.raceKey !== "astartes") continue;
       vis.push(i);
     }
@@ -506,18 +778,23 @@ export class CharGenStateDraftMixin {
   /** Правая закреплённая панель живой телеметрии субъекта и шифра Таро. */
   _telemetryPanel() {
     const S = this.S, { race, arch, sub, past } = this.resolved;
+    const bundle = this._aeldariBundle();
     const base = this._base(), tot = this._totals(), assigned = this._assignedCount();
     const raceTraitsCount = S.raceKey === "splice"
       ? spliceResolvedTraits(race?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural }).length
       : (race?.traits?.length || 0);
-    const traitsCount = raceTraitsCount + (past?.traits?.length || 0) + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0);
+    const traitsCount = raceTraitsCount + (past?.traits?.length || 0) + (sub?.traits?.length || 0) + (arch?.trait ? 1 : 0) + (arch?.extraTraits?.length || 0) + (bundle?.originTraits?.length || 0);
     const skillCount = this._trainingPlan
       ? this._trainingPlan.skillPlan.fixed.length + this._trainingPlan.skillPlan.choices.length
       : [race?.skills, past?.skills, sub?.skills, arch?.skills].filter(Boolean).join(",").split(",").filter(x => x.trim()).length;
     const gpBudget = this._gpBudget(), gpSpent = this._gpSpent(), gpLeft = gpBudget - gpSpent;
     const inf = this._infValue();
-    const alignName = this._noAlign() ? "Вне Империума" : (ALIGNS.find(a => a.key === S.align)?.name || "Лоялист");
+    const AEL_PILL = { azuriane: "Азуриане", drukhari: "Комморра", ynnari: "Иннари", harlequin: "Труппа Цегораха", exodite: "Девичий Мир" };
+    const alignName = isAeldariBranch(S.raceKey)
+      ? (AEL_PILL[S.raceKey] || "Аэльдари")
+      : (this._noAlign() ? "Вне Империума" : (ALIGNS.find(a => a.key === S.align)?.name || "Лоялист"));
     const tarot = S.tarot;
+    const pastKey = this._pastKey();
     const scan = resolveHitScan({
       system: {
         race: S.raceKey,
@@ -532,7 +809,7 @@ export class CharGenStateDraftMixin {
           cultureChapter: S.cultChapter
         },
         archetype: arch?.name || "",
-        isPsyker: Boolean(arch?.isPsyker || S.psyPicks?.length),
+        isPsyker: Boolean(arch?.isPsyker || S.ynnariRevenant || S.psyAwakening || ["azuriane", "exodite"].includes(S.raceKey) || ["azuriane", "exodite"].includes(pastKey) || S.psyPicks?.length),
         isTechpriest: Boolean(arch?.race === "mechanicus" || S.techPicks?.length)
       }
     }, { uid: `cg-${this.actor?.id || "draft"}`, previewMode: true, compact: true });

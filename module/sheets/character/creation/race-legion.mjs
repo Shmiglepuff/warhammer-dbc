@@ -147,6 +147,12 @@ export class RaceLegionCreationMixin {
     // Если у расы свои характеристики (Арлекин — как Мим), от Прошлого остаются
     // только расовые Черты: ни характеристик, ни навыков, ни талантов.
     if (past && race?.chars) past = { label: past.label, traits: past.traits };
+    // Иннари с Прошлым Арлекина: у RACES.harlequin нет собственной строки skills
+    // (навыки лежат в архетипе hqMime), поэтому для не-Мим архетипов подтягиваем их,
+    // не дублируя при выборе самого hqMime.
+    if (raceKey === "ynnari" && pastKey === "harlequin" && past && !past.skills && archKey !== "hqMime" && ARCHETYPES.hqMime?.skills) {
+      past = { ...past, skills: ARCHETYPES.hqMime.skills };
+    }
     return { race, arch, sub, past, pastKey };
   }
 
@@ -160,11 +166,13 @@ export class RaceLegionCreationMixin {
     return sum;
   }
 
-  /** Число бонусных бросков расы (по выбранным ключам мастера). */
-  _creationBonusRolls(raceKey, pastKey = "") {
+  /** Число бонусных бросков расы и субрасы (по выбранным ключам мастера). */
+  _creationBonusRolls(raceKey, pastKey = "", subKey = "") {
     const r = RACES[raceKey];
     // Иннари своих характеристик не имеют — броски берутся от Прошлого.
-    return Number(r?.chars ? r.bonusRolls : RACES[pastKey]?.bonusRolls) || 0;
+    const base = Number(r?.chars ? r.bonusRolls : RACES[pastKey]?.bonusRolls) || 0;
+    const subAdd = Number(SUBRACE_DATA[subKey]?.bonusRollsAdd) || 0;
+    return base + subAdd;
   }
 
   /** Один комплект метода «Генерация»: 9 (+бонус) бросков 2d10, берём 9 старших. */

@@ -9,6 +9,7 @@ import {
 import { DIVINATIONS, divinationById, resolveDivinationEffects } from "../../constants/divinations.mjs";
 import { isDivinationsEnabled } from "../../helpers/houserules.mjs";
 import { ruTalentEntry } from "../../sheets/character/shared.mjs";
+import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { CH } from "./constants.mjs";
 
@@ -28,15 +29,26 @@ function fmtDelta(v) {
 }
 
 export class CharGenAspirationsMixin {
-  /** Кустодии не выбирают Стремления (Книга Трона, гл. II, стр. 17). */
+  /**
+   * Мировоззрение для таблиц Стремлений:
+   * для всех 5 ветвей Аэльдари НИКОГДА не показываем «Книга Трона Revised — Мотивация Империума / Слабость» —
+   * только нейтральные таблицы Корбука (Гордость / Мотивация / Позор).
+   */
+  _aspirAlign() {
+    return isAeldariBranch(this.S.raceKey) ? "renegade" : this.S.align;
+  }
+
+  /** Кустодии не выбирают Стремления (Книга Трона, гл. II, стр. 17); для Аэльдари — строго опционально по тумблеру ГМа. */
   _aspirationsAllowed() {
-    return this.S.raceKey !== "custodes";
+    if (this.S.raceKey === "custodes") return false;
+    if (isAeldariBranch(this.S.raceKey)) return Boolean(this.S.aelAspirationsEnabled);
+    return true;
   }
 
   /** Нормализовать массив из 3 слотов Стремлений и сбросить слоты, не подходящие к текущему мировоззрению. */
   _syncAspirationTables() {
     const S = this.S;
-    const tables = aspirationTablesFor(S.align);
+    const tables = aspirationTablesFor(this._aspirAlign());
     const cur = Array.isArray(S.aspirations) ? S.aspirations : [];
     S.aspirations = tables.map((t, i) => {
       const slot = cur[i];
@@ -64,11 +76,11 @@ export class CharGenAspirationsMixin {
       .filter(Boolean);
   }
 
-  /** Активные эффекты Стремлений (только если не Кустодий и включено автоприменение). */
+  /** Активные эффекты Стремлений (только если разрешены и включено автоприменение). */
   _aspirationFx() {
     if (!this._aspirationsAllowed() || this.S.aspirAutoApply === false) return EMPTY_ASP_FX;
     this._syncAspirationTables();
-    return resolveAspirationEffects(this.S.aspirations, { alignment: this.S.align });
+    return resolveAspirationEffects(this.S.aspirations, { alignment: this._aspirAlign() });
   }
 
   /** Выбранное Предсказание (только при включённом хоумруле, независимо от автоприменения). */
@@ -150,7 +162,7 @@ export class CharGenAspirationsMixin {
         <option value="">— не выбрано —</option>
         ${options}
       </select>
-      ${entry ? `<p class="cg-aspir-desc">${esc(aspirationDesc(entry, S.align))}</p>` : ""}
+      ${entry ? `<p class="cg-aspir-desc">${esc(aspirationDesc(entry, this._aspirAlign()))}</p>` : ""}
       ${subPicker}
     </div>`;
   }
@@ -269,7 +281,7 @@ export class CharGenAspirationsMixin {
       ${extraR4 ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-gem"></i>Богатство</h5><p>+${extraR4} доп. снаряжение с редкостью до R4 (согласуется с ГМом на этапе «Снаряжение»).</p></div>` : ""}
       ${talents.length ? `<h5>Таланты</h5><div class="cg-traits">${talents.map(t => `<span class="cg-trait">${esc(ruTalentEntry(t))}</span>`).join("")}</div>` : ""}
       ${notes.length ? `<h5>Особые эффекты</h5><ul class="cg-aspir-notes">${notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-      ${!hasAny && !unresolved.length ? `<div class="cg-empty"><i class="fa-solid fa-feather"></i>Выберите Стремления${divEnabled ? " или бросьте Предсказание" : ""} слева — здесь отобразятся суммарные модификаторы.</div>` : ""}
+      ${!hasAny && !unresolved.length ? `<div class="cg-empty"><i class="fa-solid fa-feather"></i>${isAeldariBranch(S.raceKey) && !S.aelAspirationsEnabled ? "Стремления для Аэльдари отключены — можно сразу переходить дальше." : `Выберите Стремления${divEnabled ? " или бросьте Предсказание" : ""} слева — здесь отобразятся суммарные модификаторы.`}</div>` : ""}
       <p class="cg-hint">Модификаторы характеристик учитываются сразу на этапе «Характеристики», Влияние и ОС — в «Снаряжении», Раны и Порча — при записи в реестр.</p>
     </aside>`;
   }
@@ -277,9 +289,10 @@ export class CharGenAspirationsMixin {
   // ── Этап «Стремления» (+ Предсказание d100 при включённом хоумруле) ───────
   _aspirationsStep() {
     const S = this.S;
+    const isAel = isAeldariBranch(S.raceKey);
     const allowed = this._aspirationsAllowed();
     let aspirHtml = "";
-    if (!allowed) {
+    if (S.raceKey === "custodes") {
       aspirHtml = `<div class="cg-gear-intro cg-aspir-custodes">
         <i class="fa-solid fa-crown"></i>
         <div>
@@ -287,10 +300,51 @@ export class CharGenAspirationsMixin {
           <p>Согласно «Книге Трона» (гл. II, стр. 17), воины Адептус Кустодес созданы волей Императора и не имеют личных Гордости, Мотивации или Слабостей.</p>
         </div>
       </div>`;
+    } else if (isAel) {
+      const aelBanner = `<div class="cg-gear-intro cg-ael-aspir-banner">
+        <i class="fa-solid fa-sparkles"></i>
+        <div>
+          <b>Стремления Аэльдари <small>(опционально)</small></b>
+          <p>В книгах Аэльдари таблиц Стремлений нет — характер персонажа задают Мир-Корабль, Путь, Кабал, Маска или Иннеад. Вы можете пропустить этот шаг или включить Стремления (нейтральные таблицы Корбука) по желанию ГМа.</p>
+        </div>
+        <div class="cg-apt-actions">
+          <label class="cg-toggle" data-tooltip="Включить нейтральные таблицы Стремлений Корбука (Гордость / Мотивация / Позор) по желанию ГМа">
+            <input type="checkbox" data-act="toggle-ael-aspirations" ${S.aelAspirationsEnabled ? "checked" : ""}/>
+            <span>Включить Стремления</span>
+          </label>
+        </div>
+      </div>`;
+      if (!allowed) {
+        aspirHtml = `${aelBanner}
+          <div class="cg-boon ok cg-ael-aspir-skip">
+            <h5><i class="fa-solid fa-circle-check"></i>Шаг опционален для Аэльдари — можно переходить к Характеристикам</h5>
+            <p>Стремления отключены и не будут записаны на лист персонажа. Включить их можно в любой момент переключателем выше.</p>
+          </div>`;
+      } else {
+        this._syncAspirationTables();
+        const tables = aspirationTablesFor(this._aspirAlign());
+        const autoOn = S.aspirAutoApply !== false;
+        const anyPicked = S.aspirations.some(x => x?.id);
+        aspirHtml = `${aelBanner}
+          <div class="cg-gear-intro cg-aspir-intro">
+            <i class="fa-solid fa-scale-balanced"></i>
+            <div>
+              <b>Стремления персонажа <small>(нейтральные таблицы Корбука, стр. 22 · опция ГМ)</small></b>
+              <p>Выберите до 3 стремлений — Гордость, Мотивация и Позор — или бросьте d10.</p>
+            </div>
+            <div class="cg-apt-actions">
+              <label class="cg-toggle" data-tooltip="Автоматически учитывать модификаторы характеристик, Влияния, Ран, Порчи и ОС"><input type="checkbox" data-aspir-auto ${autoOn ? "checked" : ""}/><span>Автоприменение модификаторов</span></label>
+              <button type="button" class="cg-raw cg-tool" data-act="aspir-roll-all" data-tooltip="Бросить 1d10 по всем трём таблицам"><i class="fa-solid fa-dice"></i><span>Бросить все 3</span></button>
+              ${anyPicked ? `<button type="button" class="cg-raw cg-tool" data-act="aspir-clear-all" data-tooltip="Очистить все 3 Стремления"><i class="fa-solid fa-eraser"></i></button>` : ""}
+            </div>
+          </div>
+          <div class="cg-aspir-slots">${tables.map((t, i) => this._aspirationSlotCard(t, i)).join("")}</div>`;
+      }
     } else {
       this._syncAspirationTables();
-      const tables = aspirationTablesFor(S.align);
-      const bookRef = S.align === "loyalist" ? "Книга Трона Revised, стр. 24" : "Чёрный Крестовый Поход, стр. 22";
+      const align = this._aspirAlign();
+      const tables = aspirationTablesFor(align);
+      const bookRef = align === "loyalist" ? "Книга Трона Revised, стр. 24" : "Чёрный Крестовый Поход, стр. 22";
       const autoOn = S.aspirAutoApply !== false;
       const anyPicked = S.aspirations.some(x => x?.id);
       aspirHtml = `

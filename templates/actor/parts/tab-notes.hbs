@@ -118,30 +118,45 @@
     </div>
     <div class="gene-seed-hint">Выберите Легион — его мутации Геносемени, Культура и Проклятье показываются как справка (применяйте эффекты вручную/через Черты). Орден/Банда могут отличаться от легиона геносемени. Числовые бонусы расы применяются кнопкой «Применить расовые бонусы» на вкладке СПОСОБНОСТИ.</div>
   </div> {{/if}}
-  {{#if showWorldOrigin}}
-  <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">ПРОИСХОЖДЕНИЕ (АЭЛЬДАРИ)</div>
+  {{#if showCraftworld}}
+  <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">ПРОИСХОЖДЕНИЕ (АЭЛЬДАРИ · МИР-КОРАБЛЬ)</div>
     <div class="origin-grid"> <div class="origin-row"> <label class="origin-label">Мир-Корабль</label> <select name="system.world" class="origin-select">{{{worldOptions}}}</select> </div>
       {{#if selectedWorld}}<div class="origin-info"> <div class="origin-chars">{{selectedWorld.chars}}</div> <div class="origin-special">{{selectedWorld.special}}</div> </div>{{/if}}
-      <div class="origin-row"> <label class="origin-label">Корсарская Банда</label> <select name="system.band" class="origin-select">{{{bandOptions}}}</select> </div>
-      {{#if selectedBand}}<div class="origin-info"> <div class="origin-chars">{{selectedBand.chars}}</div> <div class="origin-special">{{selectedBand.special}}</div> </div>{{/if}}
     </div>
-    <div class="gene-seed-hint">Модификаторы характеристик применяются в Базу при создании персонажа (вручную). Особенность — справка для отыгрыша.</div>
+    <div class="gene-seed-hint">Модификаторы характеристик применяются в Базу при создании персонажа. Особенность — справка и черта происхождения.</div>
   </div> {{/if}}
-  {{#if isDrukhari}}
+  {{#if showDrukhariOrigin}}
   <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">ПРОИСХОЖДЕНИЕ (ДРУКХАРИ)</div>
     <div class="origin-grid"> <div class="origin-row"> <label class="origin-label">Кабал / Культ / Ковен</label> <select name="system.drukhariFaction" class="origin-select">{{{drukhariFactionOptions}}}</select> </div>
       {{#if selectedDrukhariFaction}}<div class="origin-info"> <div class="origin-chars">{{selectedDrukhariFaction.chars}}</div> <div class="origin-special">{{selectedDrukhariFaction.special}}</div> </div>{{/if}}
       <div class="origin-row"> <label class="origin-label">Район Комморага</label> <select name="system.drukhariDistrict" class="origin-select">{{{drukhariDistrictOptions}}}</select> </div>
       {{#if selectedDrukhariDistrict}}<div class="origin-info"> <div class="origin-chars">{{selectedDrukhariDistrict.chars}}</div> <div class="origin-special">{{selectedDrukhariDistrict.special}}</div> </div>{{/if}}
     </div>
-    <div class="gene-seed-hint">Выберите ОДНО из: Кабал, Культ Ведьм или Ковен Гемункулов — и отдельно Район Комморага (берётся вместе с фракцией). Модификаторы характеристик применяются в Базу при создании (вручную); особенность — справка.</div>
+    <div class="gene-seed-hint">Выберите ОДНО из: Кабал, Культ Ведьм или Ковен Гемункулов — и отдельно Район Комморага (берётся вместе с фракцией).</div>
   </div> {{/if}}
-  {{#if isHarlequin}}
-  <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">МАСКА (АРЛЕКИН)</div>
+  {{#if showHarlequinOrigin}}
+  <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">МАСКА И РОЛЬ ТРУППЫ (АРЛЕКИН)</div>
     <div class="origin-grid"> <div class="origin-row"> <label class="origin-label">Маска (труппа)</label> <select name="system.harlequinMasque" class="origin-select">{{{masqueOptions}}}</select> </div>
       {{#if selectedMasque}}<div class="origin-info"> <div class="origin-chars">{{selectedMasque.chars}}</div> <div class="origin-special">{{selectedMasque.special}}</div> </div>{{/if}}
+      <div class="origin-row"> <label class="origin-label">Роль (Мириада Масок)</label> <select name="system.harlequinRoleMask" class="origin-select">{{{harlequinRoleMaskOptions}}}</select> </div>
+      {{#if harlequinRoleMaskObj}}<div class="origin-info"> <div class="origin-chars">{{harlequinRoleMaskObj.name}} · {{harlequinRoleMaskObj.rune}}</div> <div class="origin-special">{{harlequinRoleMaskObj.benefit}}</div> </div>{{/if}}
     </div>
-    <div class="gene-seed-hint">Маска (труппа) определяет бонусы характеристик и особый эффект. Бонусы характеристик применяются в Базу вручную при создании; особенность — справка. Это не то же, что Мириада Масок (Света/Сумерек/Ночи) из Черты «Myriad Masks».</div>
+    <div class="gene-seed-hint">Маска (труппа) задаёт бонусы характеристик и особый эффект; Роль (Свет / Сумерки / Ночь) — активная маска из расовой Черты «Myriad Masks».</div>
+  </div> {{/if}}
+  {{#if showExoditeOrigin}}
+  <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">ДЕВИЧИЙ МИР (ЭКЗОДИТ)</div>
+    <div class="origin-grid"> <div class="origin-row"> <label class="origin-label">Тип Девичьего Мира</label> <select name="system.exoditeWorld" class="origin-select">{{{exoditeWorldOptions}}}</select> </div>
+      {{#if exoditeWorldObj}}<div class="origin-info"> <div class="origin-chars">{{exoditeWorldObj.chars}}</div> <div class="origin-special">{{exoditeWorldObj.special}}</div> </div>{{/if}}
+      <div class="origin-row"> <label class="origin-label">Название Девичьего Мира</label> <input type="text" name="system.exoditeWorldName" class="origin-select" value="{{system.exoditeWorldName}}" placeholder="Собственное название Девичьего Мира…"/> </div>
+    </div>
+    <div class="gene-seed-hint">Тип Девичьего Мира определяет вариант базовых S/T (по врезке книги «Ответвления»); название мира — для биографии и отыгрыша.</div>
+  </div> {{/if}}
+  {{#if showCorsairBand}}
+  <div class="notes-section-panel aeldari-origin-panel"> <div class="panel-title">КОРСАРСКАЯ БАНДА (АЭЛЬДАРИ)</div>
+    <div class="origin-grid"> <div class="origin-row"> <label class="origin-label">Корсарская Банда</label> <select name="system.band" class="origin-select">{{{bandOptions}}}</select> </div>
+      {{#if selectedBand}}<div class="origin-info"> <div class="origin-chars">{{selectedBand.chars}}</div> <div class="origin-special">{{selectedBand.special}}</div> </div>{{/if}}
+    </div>
+    <div class="gene-seed-hint">Опциональная принадлежность к корсарскому флоту (доступна всем 5 ветвям Аэльдари).</div>
   </div> {{/if}}
 
   <div class="notes-section-panel"> <div class="panel-title">БИОГРАФИЯ</div> <div class="bio-grid"> <label>Пол<input type="text" name="system.bio.gender" value="{{system.bio.gender}}"/></label> <label>Возраст<input type="number" name="system.bio.age" value="{{system.bio.age}}"/></label> <label>Рост<input type="text" name="system.bio.height" value="{{system.bio.height}}"/></label> <label>Сложение<input type="text" name="system.bio.build" value="{{system.bio.build}}"/></label> <label>Волосы<input type="text" name="system.bio.hair" value="{{system.bio.hair}}"/></label> </div>

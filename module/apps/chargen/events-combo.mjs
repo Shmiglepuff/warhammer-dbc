@@ -13,10 +13,30 @@ import { esc } from "../../helpers/html.mjs";
 import {
   SPLICE_ADAPTATION_BY_KEY, SPLICE_UNNATURAL_STATS, SPLICE_MAX_EXTRAS, computeSpliceSummary
 } from "../../constants/splice-adaptations.mjs";
+import { SUBRACE_DATA } from "../../constants/races.mjs";
+import { isAeldariBranch, EXODITE_MAIDEN_WORLDS } from "../../constants/aeldari-chargen.mjs";
+import { AELDARI_WORLDS, AELDARI_CORSAIR_BANDS } from "../../constants/aeldari-origins.mjs";
+import {
+  DRUKHARI_DISTRICTS, DRUKHARI_KABALS, DRUKHARI_WYCH_CULTS, DRUKHARI_COVENS
+} from "../../constants/drukhari-factions.mjs";
+import { HARLEQUIN_MASQUES } from "../../constants/harlequin-masques.mjs";
 import {
   CH, TAROT_CIPHERS, APT_MAX, APT_PRESETS, STEPS,
   PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed
 } from "./constants.mjs";
+
+function clearPrefixedPicks(map, prefix) {
+  if (!map || typeof map !== "object") return;
+  for (const k of Object.keys(map)) {
+    if (k.startsWith(prefix)) delete map[k];
+  }
+}
+
+function setPickSlot(targetMap, specId, slot, value) {
+  const arr = Array.isArray(targetMap[specId]) ? [...targetMap[specId]] : (targetMap[specId] ? [targetMap[specId]] : []);
+  arr[slot] = value;
+  targetMap[specId] = arr;
+}
 
 export class CharGenEventsComboMixin {
   /** Первичная привязка делегированных обработчиков событий на элемент окна. */
@@ -103,14 +123,29 @@ export class CharGenEventsComboMixin {
       for (const option of request?.querySelectorAll(".cg-gear-option") || [])
         option.hidden = !option.dataset.search.includes(q);
     }
-    for (const input of this.element.querySelectorAll("[data-psy-search], [data-tech-search]")) {
+    for (const input of this.element.querySelectorAll("[data-psy-search], [data-tech-search], [data-ael-search]")) {
       if (input.value.trim()) this._onInput({ target: input });
     }
   }
 
+  _resetAeldariOriginFields({ keepPast = false } = {}) {
+    const S = this.S;
+    S.aelWorld = ""; S.aelBand = ""; S.aelBandNoStats = false; S.solarFlareBrother = "";
+    S.drukhariDistrict = ""; S.drukhariFaction = ""; S.drukhariFactionNoStats = false;
+    S.drukhariDropImmortality = false; S.infDropRoll = 0;
+    S.harlequinMasque = ""; S.harlequinRoleMask = "light";
+    S.exoditeWorld = "standard"; S.exoditeWorldName = "";
+    S.ynnariRevenant = false; S.psyAwakening = false;
+    S.aelOriginPicks = {}; S.archCharPicks = {}; S.subCharPicks = {};
+    S.aelOriginTab = ""; S.aelOriginQuery = ""; S.drukhariFactionCat = "kabals";
+    if (!keepPast) { S.ynnariPast = ""; S.harlequinPast = ""; }
+  }
+
   async _onClick(ev) {
-    const t = ev.target.closest("[data-go],[data-act],[data-group],[data-race],[data-sub],[data-nav-house],[data-nav-mutation],[data-splice-base],[data-splice-extra],[data-splice-unnat],[data-past],[data-align],[data-virtue],[data-agroup],[data-arch],[data-faith],[data-prayer],[data-miracle],[data-legion],[data-nl-origin],[data-chapter],[data-set],[data-reroll],[data-gear-detail],[data-loy-mind],[data-loy-origin],[data-loy-affil],[data-gp-kind],[data-gp-add],[data-gp-del],[data-apt],[data-apt-rm],[data-apt-preset],[data-apt-swap],[data-aspir-roll],[data-aspir-clear],[data-aspir-choice],[data-div-up],[data-div-down],[data-div-talent],.cg-pool .cg-val,[data-char],[data-path],[data-pgroup],[data-pgrade],[data-pdel]");
+    const t = ev.target.closest("[data-go],[data-act],[data-group],[data-race],[data-sub],[data-nav-house],[data-nav-mutation],[data-splice-base],[data-splice-extra],[data-splice-unnat],[data-past],[data-align],[data-virtue],[data-agroup],[data-arch],[data-faith],[data-prayer],[data-miracle],[data-legion],[data-nl-origin],[data-chapter],[data-set],[data-reroll],[data-gear-detail],[data-loy-mind],[data-loy-origin],[data-loy-affil],[data-gp-kind],[data-gp-add],[data-gp-del],[data-apt],[data-apt-rm],[data-apt-preset],[data-apt-swap],[data-aspir-roll],[data-aspir-clear],[data-aspir-choice],[data-div-up],[data-div-down],[data-div-talent],.cg-pool .cg-val,[data-char],[data-path],[data-pgroup],[data-pgrade],[data-pdel],[data-ael-tab],[data-dr-fcat],[data-ael-world],[data-ael-band],[data-dr-dist],[data-dr-fac],[data-hq-masque],[data-hq-role],[data-ex-world],[data-solar-brother]");
     if (!t || !this.element.contains(t)) return;
+    // Чекбоксы с data-act обрабатываются в _onChange, чтобы не срабатывать дважды.
+    if (t.matches?.('input[type="checkbox"]')) return;
     const S = this.S, d = t.dataset;
     if (d.aptRm) {
       S.aptitudes = (S.aptitudes || []).filter(k => k !== d.aptRm);
@@ -148,7 +183,8 @@ export class CharGenEventsComboMixin {
     }
     if (d.aspirRoll != null) {
       const idx = Number(d.aspirRoll);
-      const table = aspirationTablesFor(S.align)[idx];
+      const align = this._aspirAlign?.() || S.align;
+      const table = aspirationTablesFor(align)[idx];
       if (!table) return;
       const r = (await new Roll("1d10").evaluate()).total;
       const id = `${table.key}:${r}`;
@@ -198,21 +234,39 @@ export class CharGenEventsComboMixin {
     if (d.group != null) { S.group = d.group; return this.render(); }
     if (d.race) {
       if (d.race === S.raceKey) return;
-      S.raceKey = d.race; S.subKey = ""; S.navigatorHouse = ""; S.navigatorMutation = ""; S.ynnariPast = ""; S.harlequinPast = "";
+      S.raceKey = d.race; S.subKey = ""; S.navigatorHouse = ""; S.navigatorMutation = "";
+      S.paths = [];
+      this._resetAeldariOriginFields();
+      if (isAeldariBranch(S.raceKey)) {
+        S.align = "loyalist";
+        S.virtue = ""; S.faith = ""; S.patronSaint = ""; S.prayers = []; S.miracle = "";
+        S.aelAspirationsEnabled = false;
+        S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
+      }
       if (S.raceKey !== "splice") {
         S.spliceBase = { sensory: "", defensive: "", offensive: "" };
         S.spliceExtras = [];
         S.spliceUnnatural = "";
       }
-      S.infArch = null; S.loyAffil = ""; S.loyOrigin = ""; S.loyPick = [];
+      S.infArch = null; S.infArchRolls = []; S.loyAffil = ""; S.loyOrigin = ""; S.loyPick = [];
       this._syncAspirationTables?.();
       this._dropUnavailableArch();
       this._invalidateGear();
       this._newSets(); return this.render();
     }
     if (d.sub != null) {
-      S.subKey = d.sub; S.navigatorHouse = ""; S.navigatorMutation = "";
-      this._dropUnavailableArch(); this._invalidateGear(); this._invalidateTraining(); return this.render();
+      const prevSub = SUBRACE_DATA[S.subKey];
+      const nextSub = SUBRACE_DATA[d.sub];
+      const prevRolls = Number(prevSub?.bonusRollsAdd) || 0;
+      const nextRolls = Number(nextSub?.bonusRollsAdd) || 0;
+      const infChanged = (Number(prevSub?.infBestOf) || 1) !== (Number(nextSub?.infBestOf) || 1)
+        || (Number(prevSub?.charMods?.inf) || 0) !== (Number(nextSub?.charMods?.inf) || 0);
+      S.subKey = d.sub; S.navigatorHouse = ""; S.navigatorMutation = ""; S.subCharPicks = {};
+      if (S.subKey) { S.drukhariDropImmortality = false; S.infDropRoll = 0; }
+      if (infChanged) { S.infArch = null; S.infArchRolls = []; }
+      this._dropUnavailableArch(); this._invalidateGear(); this._invalidateTraining();
+      if (prevRolls !== nextRolls) this._newSets();
+      return this.render();
     }
     if (d.navHouse) {
       if (S.navigatorHouse !== d.navHouse) { S.navigatorHouse = d.navHouse; S.navigatorMutation = ""; this._invalidateTraining(); }
@@ -247,7 +301,64 @@ export class CharGenEventsComboMixin {
       }
       return this.render();
     }
-    if (d.past) { S[d.pk] = d.past; this._invalidateGear(); this._newSets(); return this.render(); }
+    if (d.past) {
+      if (S[d.pk] === d.past) return;
+      S[d.pk] = d.past;
+      S.subKey = ""; S.paths = []; S.archKey = ""; S.archGroup = ""; S.infArch = null; S.infArchRolls = [];
+      this._resetAeldariOriginFields({ keepPast: true });
+      this._dropUnavailableArch();
+      this._invalidateGear();
+      this._newSets();
+      return this.render();
+    }
+    if (d.aelTab != null) { S.aelOriginTab = d.aelTab; S.aelOriginQuery = ""; return this.render(); }
+    if (d.drFcat) { S.drukhariFactionCat = d.drFcat; S.aelOriginQuery = ""; return this.render(); }
+    if (d.aelWorld != null) {
+      S.aelWorld = S.aelWorld === d.aelWorld ? "" : d.aelWorld;
+      clearPrefixedPicks(S.aelOriginPicks, "world_");
+      this._invalidateTraining();
+      return this.render();
+    }
+    if (d.aelBand != null) {
+      S.aelBand = S.aelBand === d.aelBand ? "" : d.aelBand;
+      S.solarFlareBrother = "";
+      clearPrefixedPicks(S.aelOriginPicks, "band_");
+      this._invalidateTraining();
+      return this.render();
+    }
+    if (d.drDist != null) {
+      S.drukhariDistrict = S.drukhariDistrict === d.drDist ? "" : d.drDist;
+      clearPrefixedPicks(S.aelOriginPicks, "district_");
+      this._invalidateTraining();
+      return this.render();
+    }
+    if (d.drFac != null) {
+      S.drukhariFaction = S.drukhariFaction === d.drFac ? "" : d.drFac;
+      clearPrefixedPicks(S.aelOriginPicks, "faction_");
+      this._invalidateTraining();
+      return this.render();
+    }
+    if (d.hqMasque != null) {
+      S.harlequinMasque = S.harlequinMasque === d.hqMasque ? "" : d.hqMasque;
+      clearPrefixedPicks(S.aelOriginPicks, "masque_");
+      this._invalidateTraining();
+      return this.render();
+    }
+    if (d.hqRole) {
+      S.harlequinRoleMask = d.hqRole;
+      return this.render();
+    }
+    if (d.exWorld) {
+      S.exoditeWorld = d.exWorld;
+      return this.render();
+    }
+    if (d.solarBrother) {
+      S.solarFlareBrother = d.solarBrother;
+      S.aelOriginPicks ||= {};
+      clearPrefixedPicks(S.aelOriginPicks, "band_");
+      S.aelOriginPicks.band_brother = d.solarBrother;
+      return this.render();
+    }
     if (d.pgroup != null) { S.pathGroup = d.pgroup; return this.render(); }
     if (d.pgrade) {
       const [iStr, g] = d.pgrade.split(":");
@@ -288,8 +399,9 @@ export class CharGenEventsComboMixin {
     }
     if (d.agroup != null) { S.archGroup = d.agroup; return this.render(); }
     if (d.arch) {
+      if (S.archKey !== d.arch) S.archCharPicks = {};
       S.archKey = d.arch;
-      S.infArch = null;
+      S.infArch = null; S.infArchRolls = [];
       this._invalidateGear();
       S.prayers = S.prayers.slice(0, this._prayerCount());
       if (!this._startingMiracle()) S.miracle = "";
@@ -328,7 +440,8 @@ export class CharGenEventsComboMixin {
     if (d.reroll != null) {
       ev.stopPropagation();
       const si = Number(d.reroll);
-      S.sets[si] = this.sheet._rollCharSet(this.sheet._creationBonusRolls(S.raceKey, this._pastKey()));
+      const b = this.sheet._creationBonusRolls(S.raceKey, this._pastKey()) + (Number(SUBRACE_DATA[S.subKey]?.bonusRollsAdd) || 0);
+      S.sets[si] = this.sheet._rollCharSet(b);
       if (si === S.active) { S.assign = {}; S.armed = null; }
       S.rolled = false; return this.render();
     }
@@ -348,9 +461,63 @@ export class CharGenEventsComboMixin {
       case "auto-arch": this._autoAssign(); return this.render();
       case "apt-auto": this._autoAptitudes(); return this.render();
       case "apt-clear": S.aptitudes = []; S.aptSwapSlot = null; return this.render();
+      case "ael-roll-origin": {
+        const rnd = list => list[Math.floor((CONFIG.Dice.randomUniform?.() ?? Math.random()) * list.length)];
+        const kind = d.originKind || S.aelOriginTab;
+        if (kind === "world") {
+          const picked = rnd(AELDARI_WORLDS);
+          S.aelWorld = picked.id;
+          clearPrefixedPicks(S.aelOriginPicks, "world_");
+          this._invalidateTraining();
+          ui.notifications?.info(`Мир-Корабль: ${picked.label}`);
+        } else if (kind === "band") {
+          const picked = rnd(AELDARI_CORSAIR_BANDS);
+          S.aelBand = picked.id; S.solarFlareBrother = "";
+          clearPrefixedPicks(S.aelOriginPicks, "band_");
+          this._invalidateTraining();
+          ui.notifications?.info(`Корсарская группа: ${picked.label}`);
+        } else if (kind === "district") {
+          const legal = DRUKHARI_DISTRICTS.filter(x => (!x.truebornOnly || S.subKey === "truebornDrukhari") && (!x.noTrueborn || S.subKey !== "truebornDrukhari"));
+          const picked = rnd(legal.length ? legal : DRUKHARI_DISTRICTS);
+          S.drukhariDistrict = picked.id;
+          clearPrefixedPicks(S.aelOriginPicks, "district_");
+          this._invalidateTraining();
+          ui.notifications?.info(`Район Комморры: ${picked.label}`);
+        } else if (kind === "faction") {
+          const cat = S.drukhariFactionCat;
+          const pool = cat === "cults" ? DRUKHARI_WYCH_CULTS : cat === "covens" ? DRUKHARI_COVENS : DRUKHARI_KABALS;
+          const picked = rnd(pool);
+          S.drukhariFaction = picked.id;
+          clearPrefixedPicks(S.aelOriginPicks, "faction_");
+          this._invalidateTraining();
+          ui.notifications?.info(`Фракция Друкхари: ${picked.label}`);
+        } else if (kind === "masque") {
+          const picked = rnd(HARLEQUIN_MASQUES);
+          S.harlequinMasque = picked.id;
+          clearPrefixedPicks(S.aelOriginPicks, "masque_");
+          this._invalidateTraining();
+          ui.notifications?.info(`Маска Арлекинов: ${picked.label}`);
+        } else if (kind === "exworld") {
+          const picked = rnd(EXODITE_MAIDEN_WORLDS);
+          S.exoditeWorld = picked.id;
+          ui.notifications?.info(`Девичий Мир: ${picked.label}`);
+        }
+        return this.render();
+      }
+      case "ael-clear-origin": {
+        const kind = d.originKind || S.aelOriginTab;
+        if (kind === "world") { S.aelWorld = ""; clearPrefixedPicks(S.aelOriginPicks, "world_"); }
+        else if (kind === "band") { S.aelBand = ""; S.solarFlareBrother = ""; clearPrefixedPicks(S.aelOriginPicks, "band_"); }
+        else if (kind === "district") { S.drukhariDistrict = ""; clearPrefixedPicks(S.aelOriginPicks, "district_"); }
+        else if (kind === "faction") { S.drukhariFaction = ""; clearPrefixedPicks(S.aelOriginPicks, "faction_"); }
+        else if (kind === "masque") { S.harlequinMasque = ""; clearPrefixedPicks(S.aelOriginPicks, "masque_"); }
+        this._invalidateTraining();
+        return this.render();
+      }
       case "aspir-roll-all": {
         this._syncAspirationTables?.();
-        const tables = aspirationTablesFor(S.align);
+        const align = this._aspirAlign?.() || S.align;
+        const tables = aspirationTablesFor(align);
         const rolled = [];
         for (let i = 0; i < tables.length; i++) {
           const r = (await new Roll("1d10").evaluate()).total;
@@ -415,9 +582,65 @@ export class CharGenEventsComboMixin {
     return true;
   }
 
-  _onChange(ev) {
+  async _onChange(ev) {
     const t = ev.target, S = this.S;
-    if (t.matches("[data-cult]")) { S.cultLegion = t.value; S.cultChapter = ""; this._nlRevalidate(); this._invalidateTraining(); this.render(); }
+    if (t.matches('[data-act="toggle-psy-awakening"]')) {
+      S.psyAwakening = !!t.checked;
+      this._invalidateTraining();
+      this.render();
+    }
+    else if (t.matches('[data-act="toggle-ynnari-revenant"]')) {
+      S.ynnariRevenant = !!t.checked;
+      this._invalidateTraining();
+      this.render();
+    }
+    else if (t.matches('[data-act="toggle-drop-immortality"]')) {
+      S.drukhariDropImmortality = !!t.checked;
+      if (S.drukhariDropImmortality && !(S.infDropRoll > 0)) {
+        const r = await new Roll("3d5").evaluate();
+        S.infDropRoll = r.total;
+        ui.notifications?.info(`Отказ от «Цены Бессмертия»: +${r.total} к стартовому Влиянию (3d5).`);
+      } else if (!S.drukhariDropImmortality) {
+        S.infDropRoll = 0;
+      }
+      this.render();
+    }
+    else if (t.matches('[data-act="toggle-band-nostats"]')) {
+      S.aelBandNoStats = !!t.checked;
+      this.render();
+    }
+    else if (t.matches('[data-act="toggle-faction-nostats"]')) {
+      S.drukhariFactionNoStats = !!t.checked;
+      this.render();
+    }
+    else if (t.matches('[data-act="toggle-ael-aspirations"]')) {
+      S.aelAspirationsEnabled = !!t.checked;
+      if (!S.aelAspirationsEnabled) {
+        S.aspirations = [0, 1, 2].map(() => ({ id: "", choice: "", up: "", down: ["", ""] }));
+      } else {
+        this._syncAspirationTables?.();
+      }
+      this.render();
+    }
+    else if (t.matches("[data-ael-pick]")) {
+      const [specId, slotStr] = t.dataset.aelPick.split(":");
+      S.aelOriginPicks ||= {};
+      setPickSlot(S.aelOriginPicks, specId, Number(slotStr) || 0, t.value);
+      this.render();
+    }
+    else if (t.matches("[data-arch-pick]")) {
+      const [specId, slotStr] = t.dataset.archPick.split(":");
+      S.archCharPicks ||= {};
+      setPickSlot(S.archCharPicks, specId, Number(slotStr) || 0, t.value);
+      this.render();
+    }
+    else if (t.matches("[data-sub-pick]")) {
+      const [specId, slotStr] = t.dataset.subPick.split(":");
+      S.subCharPicks ||= {};
+      setPickSlot(S.subCharPicks, specId, Number(slotStr) || 0, t.value);
+      this.render();
+    }
+    else if (t.matches("[data-cult]")) { S.cultLegion = t.value; S.cultChapter = ""; this._nlRevalidate(); this._invalidateTraining(); this.render(); }
     else if (t.matches("[data-cultch]")) { S.cultChapter = t.value; this._invalidateTraining(); this.render(); }
     else if (t.matches("[data-agroup-select]")) { S.archGroup = t.value; this.render(); }
     else if (t.matches("[data-skill-choice]")) { S.skillChoices[Number(t.dataset.skillChoice)] = t.value; this._refreshTraining(); this._saveDraft(); }
@@ -494,6 +717,27 @@ export class CharGenEventsComboMixin {
 
   _onInput(ev) {
     const t = ev.target;
+    if (t.matches("[data-ael-search]")) {
+      this.S.aelOriginQuery = t.value;
+      const q = t.value.trim().toLocaleLowerCase("ru");
+      let visible = 0;
+      for (const card of this.element.querySelectorAll(".cg-ael-grid .cg-ael-card")) {
+        const hide = !!q && !(card.dataset.search || "").includes(q);
+        card.hidden = hide;
+        if (!hide) visible++;
+      }
+      const empty = this.element.querySelector("[data-ael-empty]");
+      if (empty) empty.hidden = visible > 0;
+      const countEl = this.element.querySelector("[data-ael-shown]");
+      if (countEl) countEl.textContent = String(visible);
+      this._saveDraft();
+      return;
+    }
+    if (t.matches("[data-ex-world-name]")) {
+      this.S.exoditeWorldName = t.value;
+      this._saveDraft();
+      return;
+    }
     if (t.matches("[data-patron-saint]")) {
       this.S.patronSaint = t.value;
       const block = this._blocker(this.S.step);

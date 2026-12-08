@@ -156,9 +156,16 @@ const archByRace = r => r === "human"
   ? Object.entries(ARCHETYPES).filter(([, a]) => !OWN_ARCH_RACES.includes(a.race))
   : Object.entries(ARCHETYPES).filter(([, a]) => a.race === r);
 
+/** Субрасы расы, включая унаследованные от Прошлого для Иннари и Арлекинов. */
+export function inheritedSubracesOf(raceKey, ynnariPast = "", harlequinPast = "") {
+  if (raceKey === "ynnari") return ynnariPast ? [...(RACES[ynnariPast]?.subraces || [])] : [];
+  if (raceKey === "harlequin") return harlequinPast ? [...(RACES[harlequinPast]?.subraces || [])] : [];
+  return [...(RACES[raceKey]?.subraces || [])];
+}
+
 /**
  * Архетипы, доступные расе и субрасе. Источник — книги:
- *  · Астартес/Азуриане/Друкхари/Арлекин/Экзодит — свои; Иннари — любые эльдарские;
+ *  · Астартес/Азуриане/Друкхари/Арлекин/Экзодит — свои; Иннари — любые эльдарские (кроме Придворного без Истиннорождённого);
  *  · Полуэльдар — людские или эльдарские (archFrom); Серый Человек — людские;
  *  · Сслит — 5 друкхарийских (archOnly); прочие — людские;
  *  · субрасы сужают/расширяют список (Навигатор, Пария, Мандрагора, Истиннорождённый…).
@@ -166,11 +173,18 @@ const archByRace = r => r === "human"
 export function archetypesFor(rk, subKey = "") {
   const race = RACES[rk], sub = SUBRACE_DATA[subKey];
   const pick = keys => keys.map(k => [k, ARCHETYPES[k]]).filter(([, a]) => a);
+  if (rk === "ynnari") {
+    let list = ELDAR_ARCH_RACES.flatMap(archByRace);
+    if (subKey !== "truebornDrukhari") list = list.filter(([k]) => k !== "drCourtier");
+    return list;
+  }
+  if (rk === "harlequin") {
+    return archByRace("harlequin");
+  }
   let list;
   if (sub?.archOnlyRace) list = archByRace(sub.archOnlyRace);
   else if (race?.archOnly) list = pick(race.archOnly);
   else if (race?.archFrom) list = race.archFrom.flatMap(archByRace);
-  else if (rk === "ynnari") list = ELDAR_ARCH_RACES.flatMap(archByRace);
   else if (OWN_ARCH_RACES.includes(rk)) list = archByRace(rk);
   else list = archByRace("human");
   // Ограничение корбука и Книги Трона Revised (гл. II, стр. 14) по расе:

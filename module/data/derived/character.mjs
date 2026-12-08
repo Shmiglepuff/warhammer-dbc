@@ -12,6 +12,7 @@ import { intoxEffects } from "../../constants/intoxication.mjs";
 import { classifyImplant } from "../../constants/body-map.mjs";
 import { implantMech, ironModForQuality } from "../../constants/implant-mechanics.mjs";
 import { computePathPassives } from "../../constants/aeldari-paths.mjs";
+import { isAeldariBranch } from "../../constants/aeldari-chargen.mjs";
 import { manifestProfile } from "../../constants/possession.mjs";
 import { vitalCharMods } from "../../constants/vitals.mjs";
 import { physiology, effectiveNimble } from "../../helpers/physiology.mjs";
@@ -790,7 +791,27 @@ export function prepareCharacterData(actor, system = actor.system) {
     const burned = Math.max(0, Number(system.fate?.burned) || 0);
     const fateMaxMod = Number(_getFlag(actor, "warhammer-dbc", "fateMaxMod")) || 0;
     let computedMax = base;
-    if (system.alignment === "loyalist") {
+    if (isAeldariBranch(system.race)) {
+      // Канон Аэльдари (Азуриане, Экзодиты, Арлекины, Иннари): базово 1 Очко Судьбы
+      // (не привязано к Inf.b и не получает имперский штраф −1 при Порче 40+ из Книги Трона).
+      const aelBase = Math.max(1, Number(actor?._source?.system?.fate?.base ?? system.fate?.base) || 1);
+      const aelTouched = items
+        .filter(i => itemHasMech(i, "touched-by-fate")
+          || (i.type === "talent" && /Touched by the Fate|Избранный Судьбой/i.test(String(i.name || ""))))
+        .reduce((best, i) => Math.max(best, Number(i.system?.rating) || Number(String(i.name).match(/\+?(\d+)/)?.[1]) || 1), 0);
+      const echoOfFate = Math.min(6, items
+        .filter(i => (i.type === "talent" || i.type === "trait") && /Echo of Fate|Эхо Судьбы/i.test(String(i.name || "")))
+        .reduce((sum, i) => sum + Math.max(1, Number(i.system?.rating) || 1), 0));
+      const eldanarFate = (system.subrace === "eldanar"
+        || items.some(i => i.type === "trait" && /Blood of Eldanesh|Кровь Эльданеша/i.test(String(i.name || "")))) ? 1 : 0;
+      const altansarFate = system.world === "altansar" ? 1 : 0;
+      const crowSpiritsFate = (system.band === "crowSpirits" || system.band === "ravenSpirits") ? -2 : 0;
+      const gazeOfFate = (/Аэльдарии|Aeldarii/i.test(String(system.archetype || ""))
+        || items.some(i => i.type === "trait" && /Gaze of Fate|Взор Судьбы|Just Civilian|Просто Гражданский/i.test(String(i.name || "")))) ? 1 : 0;
+      const eternalExile = (/^Изгнанник(?=$|[\s(/:—–-])|Eternal Exile/i.test(String(system.archetype || ""))
+        || items.some(i => i.type === "trait" && /Eternal Exile|Вечное Изгнание/i.test(String(i.name || "")))) ? 1 : 0;
+      computedMax = Math.max(0, aelBase + aelTouched + echoOfFate + eldanarFate + altansarFate + crowSpiritsFate + gazeOfFate + eternalExile);
+    } else if (system.alignment === "loyalist") {
       // Touched by the Fate не складывается из нескольких источников — берётся максимум (Книга Трона Revised, гл. I, стр. 9).
       let touched = items.filter(i => itemHasMech(i, "touched-by-fate") && !(_getFlag(i, "warhammer-dbc", "saintNature") && saintSup))
         .reduce((best, i) => Math.max(best, Number(i.system?.rating) || Number(String(i.name).match(/\+?(\d+)/)?.[1]) || 1), 0);
@@ -829,8 +850,10 @@ export function prepareCharacterData(actor, system = actor.system) {
   if (system.race === "drukhari" && system.fate) {
     const wb = chars.wp?.bonus ?? 0;
     const bottomless = Math.min(3, items.filter(i => itemHasMech(i, "bottomless-soul")).length);
-    const touchedPain = items.filter(i => itemHasMech(i, "touched-by-fate"))
-      .reduce((sum, i) => sum + 2 * (Number(i.system?.rating) || 1), 0);
+    const touchedPain = items
+      .filter(i => itemHasMech(i, "touched-by-fate")
+        || (i.type === "talent" && /Touched by the Fate|Избранный Судьбой/i.test(String(i.name || ""))))
+      .reduce((sum, i) => sum + 2 * (Number(i.system?.rating) || Number(String(i.name).match(/\+?(\d+)/)?.[1]) || 1), 0);
     const psyPain = system.isPsyker ? 2 * (Number(system.psyker?.rating) || 0) : 0;
     const archMult = (/Архонт|Archon|Повелитель Боли|Master of Pain/i.test(String(system.archetype || ""))
       || hasElite(actor, /Архонт|Archon|Повелитель Боли|Master of Pain/i)) ? 2 : 1;

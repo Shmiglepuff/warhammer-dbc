@@ -1,10 +1,11 @@
 // module/apps/chargen/step-gear-dossier.mjs
 // Этапы VIII–IX мастера создания: Снаряжение (стартовый комплект, Очки Снаряжения, Влияние) и итоговое Досье.
 
-import { RACES, SUBRACES } from "../../constants/races.mjs";
+import { RACES, SUBRACES, SUBRACE_DATA } from "../../constants/races.mjs";
 import { CHARACTERISTICS, APTITUDES } from "../../constants/characteristics.mjs";
 import { getLegion } from "../../constants/legions.mjs";
 import { AZURIANE_PATHS, PATH_GRADES } from "../../constants/aeldari-paths.mjs";
+import { isAeldariBranch, effectiveAeldariBranch, getSolarFlareBrother } from "../../constants/aeldari-chargen.mjs";
 import { ruTalentEntry, describeTalentEntry, ruGearString } from "../../sheets/character/shared.mjs";
 import { imperialFaithByKey, loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
 import { NAVIGATOR_MUTATION_BY_KEY } from "../../constants/navigator-houses.mjs";
@@ -95,30 +96,48 @@ export class CharGenGearDossierMixin {
   }
 
   // ── Влияние и Очки Снаряжения ───────────────────────────────────────────
-  /** Стартовое Inf: бросок архетипа (Пути Аэльдари) или база расы + 1d5 + Стремления (корбук, стр. 4). */
+  /** Стартовое Inf: бросок архетипа (Пути Аэльдари, с best-of-N для субрас) или база расы + 1d5 + происхождение + отказ от Бессмертия + Стремления. */
   _infValue() {
+    const S = this.S;
     const aspInf = this._aspirationFx?.().inf || 0;
-    const loyalInfCap = this.S.align === "loyalist" && !this._noAlign()
+    const bundle = this._aeldariBundle?.();
+    const originInf = Number(bundle?.infBonus) || 0;
+    const dropImmInf = (S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality) ? (Number(S.infDropRoll) || 0) : 0;
+    const loyalInfCap = S.align === "loyalist" && !this._noAlign()
       ? ((Number(this.actor.system.experience?.total) || 0) >= 20000 ? 65 : 60)
       : Infinity;
     if (this.arch?.infRoll) {
-      if (this.S.infArch == null) return null;
-      return Math.min(loyalInfCap, Math.max(0, Number(this.S.infArch) + aspInf));
+      if (S.infArch == null) return null;
+      const subInf = Number(SUBRACE_DATA[S.subKey]?.charMods?.inf) || 0;
+      return Math.min(loyalInfCap, Math.max(0, Number(S.infArch) + subInf + originInf + dropImmInf + aspInf));
     }
-    return Math.min(loyalInfCap, Math.max(0, (Number(this._base().inf) || 0) + (Number(this.S.infBonus) || 0) + aspInf));
+    return Math.min(loyalInfCap, Math.max(0, (Number(this._base().inf) || 0) + (Number(S.infBonus) || 0) + originInf + dropImmInf + aspInf));
   }
   async _ensureInf() {
-    if (this.arch?.infRoll && this.S.infArch == null) {
-      const r = await new Roll(this.arch.infRoll).evaluate();
-      this.S.infArch = r.total;
+    const S = this.S;
+    if (this.arch?.infRoll && S.infArch == null) {
+      const bestOf = Math.max(1, Number(SUBRACE_DATA[S.subKey]?.infBestOf) || 1);
+      const rolls = [];
+      for (let i = 0; i < bestOf; i++) {
+        const r = await new Roll(this.arch.infRoll).evaluate();
+        rolls.push(r.total);
+      }
+      S.infArchRolls = rolls;
+      S.infArch = Math.max(...rolls);
+    }
+    if (S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality && !(S.infDropRoll > 0)) {
+      const r = await new Roll("3d5").evaluate();
+      S.infDropRoll = r.total;
     }
   }
   _gpBudget() {
     const v = this._infValue();
     const base = v == null ? 0 : Math.floor(v / 10);
     const raceBonus = Number(RACES[this.S.raceKey]?.gpBonus) || 0;
+    const subBonus = Number(SUBRACE_DATA[this.S.subKey]?.gpBonus) || 0;
+    const originGp = Number(this._aeldariBundle?.()?.gpBonus) || 0;
     const aspGp = this._aspirationFx?.().gpMod || 0;
-    return Math.max(0, base + raceBonus + aspGp);
+    return Math.max(0, base + raceBonus + subBonus + originGp + aspGp);
   }
   _gpSpent() { return gearPointCost(this.S.gp); }
   async _gpPrepare() {
@@ -146,10 +165,33 @@ export class CharGenGearDossierMixin {
   _gpSection() {
     const S = this.S, budget = this._gpBudget(), spent = this._gpSpent(), inf = this._infValue(), over = spent > budget;
     const aspFx = this._aspirationFx?.() || {};
+    const bundle = this._aeldariBundle?.();
     const aspInf = aspFx.inf || 0, aspGp = aspFx.gpMod || 0, extraR4 = aspFx.extraGearR4 || 0;
-    const aspInfPart = aspInf ? ` ${aspInf > 0 ? "+" : "−"} ${Math.abs(aspInf)} Стремления` : "";
-    const infNote = (this.arch?.infRoll ? `бросок архетипа ${esc(this.arch.infRoll)}` : `база расы ${Number(this._base().inf) || 0} + 1d5 (${S.infBonus})`) + aspInfPart;
-    const gpModNote = aspGp ? ` (включая Стремления: ${aspGp > 0 ? "+" : "−"}${Math.abs(aspGp)} ОС)` : "";
+    const originInf = Number(bundle?.infBonus) || 0;
+    const subInf = this.arch?.infRoll ? (Number(SUBRACE_DATA[S.subKey]?.charMods?.inf) || 0) : 0;
+    const dropImmInf = (S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality) ? (Number(S.infDropRoll) || 0) : 0;
+    const bestOf = Math.max(1, Number(SUBRACE_DATA[S.subKey]?.infBestOf) || 1);
+    const bestOfPart = this.arch?.infRoll && bestOf > 1
+      ? ` · лучший из ${bestOf}${Array.isArray(S.infArchRolls) && S.infArchRolls.length > 1 ? ` [${S.infArchRolls.join(", ")}]` : ""}`
+      : "";
+    const infParts = [
+      this.arch?.infRoll
+        ? `бросок архетипа ${this.arch.infRoll}${bestOfPart}`
+        : `база расы ${Number(this._base().inf) || 0} + 1d5 (${S.infBonus})`,
+      subInf ? `+ ${subInf} субраса` : "",
+      originInf ? `+ ${originInf} происх.` : "",
+      dropImmInf ? `+ ${dropImmInf} отказ от Бессмертия (3d5)` : "",
+      aspInf ? `${aspInf > 0 ? "+" : "−"} ${Math.abs(aspInf)} Стремления` : ""
+    ].filter(Boolean);
+    const infNote = esc(infParts.join(" "));
+    const subGp = Number(SUBRACE_DATA[S.subKey]?.gpBonus) || 0;
+    const originGp = Number(bundle?.gpBonus) || 0;
+    const gpParts = [
+      subGp ? `субраса +${subGp}` : "",
+      originGp ? `происхождение +${originGp}` : "",
+      aspGp ? `Стремления ${aspGp > 0 ? "+" : "−"}${Math.abs(aspGp)}` : ""
+    ].filter(Boolean);
+    const gpModNote = gpParts.length ? ` (вкл. ${esc(gpParts.join(", "))} ОС)` : "";
     const tabs = GP_KINDS.map(([k, l, i]) => `<button type="button" class="cg-gp-tab ${k === S.gpKind ? "on" : ""}" data-gp-kind="${k}"><i class="fa-solid ${i}"></i>${l}</button>`).join("");
     const q = S.gpSearch.trim().toLocaleLowerCase("ru");
     // Без поиска — первые 120 (847 кнопок оружия тормозили этап); поиск идёт по всему списку.
@@ -230,20 +272,51 @@ export class CharGenGearDossierMixin {
 
   _dossier() {
     const S = this.S, { race, arch, sub, past } = this.resolved, tot = this._totals(), base = this._base();
+    const bundle = this._aeldariBundle?.();
+    const isAel = isAeldariBranch(S.raceKey);
+    const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
     const lg = getLegion(S.legion), ch = lg?.chapters?.find(c => c.id === S.chapter);
     const spliceSum = S.raceKey === "splice" ? computeSpliceSummary(S.spliceBase, S.spliceExtras) : null;
-    const raceTraits = S.raceKey === "splice"
+    let raceTraits = S.raceKey === "splice"
       ? spliceResolvedTraits(race?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural })
       : (race?.traits || []);
+    if (S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality) {
+      raceTraits = raceTraits.filter(t => !/^The Price of Immortality/i.test(String(t?.name || "")));
+    }
     const traits = [...raceTraits, ...(past?.traits || []), ...(sub?.traits || []), ...(arch?.trait ? [arch.trait] : []), ...(arch?.extraTraits || [])];
+    const originTraits = bundle?.originTraits || [];
     const row = (k, v) => v ? `<div class="dr"><span>${k}</span><b>${esc(v)}</b></div>` : "";
     const blocked = this._firstBlocked();
     const aspFx = this._aspirationFx?.() || {};
     const divFx = this._divinationFx?.() || {};
     const divSel = this._divinationSelected?.() || {};
     const aspList = this._aspirationSelectedList?.() || [];
-    const extraWMod = (aspFx.wounds || 0) + (divFx.wounds || 0);
+    const extraWMod = (aspFx.wounds || 0) + (divFx.wounds || 0) + (bundle?.woundsMod || 0);
     const woundsDisp = arch?.wounds && (arch.wounds + [race?.woundsMod, past?.woundsMod, extraWMod].filter(Boolean).map(n => (n > 0 ? "+" : "−") + Math.abs(n)).join(""));
+    const wpB = Math.floor((tot.wp || base.wp || 0) / 10);
+    const archFateBonus = ["aelAeldarii", "exExile"].includes(S.archKey) ? 1 : 0;
+    const fateVal = Math.max(0, 1 + (bundle?.fateMod || 0) + (Number(sub?.fateMod) || 0) + archFateBonus);
+    const aelResourceRow = S.raceKey === "drukhari"
+      ? row("Очки Боли", `0 / ${wpB} (W.b · Безбожник)`)
+      : S.raceKey === "ynnari"
+        ? row("Мёртвое Могущество", `0 / ${wpB * 3} (W.b×3) · Судьба ${fateVal}`)
+        : isAel
+          ? row("Очки Судьбы", `${fateVal}${bundle?.fateMod ? ` (происх. ${bundle.fateMod > 0 ? "+" : "−"}${Math.abs(bundle.fateMod)})` : ""}`)
+          : "";
+    const brotherObj = S.solarFlareBrother ? getSolarFlareBrother(S.solarFlareBrother) : null;
+    const aelOriginRows = isAel ? [
+      bundle?.worldObj ? row("Мир-Корабль", bundle.worldObj.label) : "",
+      bundle?.bandObj ? row("Корсарская группа", `${bundle.bandObj.label}${S.aelBandNoStats ? " (без статов)" : ""}${brotherObj ? ` · ${brotherObj.name}` : ""}`) : "",
+      bundle?.districtObj ? row("Район Комморры", bundle.districtObj.label) : "",
+      bundle?.factionObj ? row("Фракция Друкхари", `${bundle.factionObj.label}${S.drukhariFactionNoStats ? " (без статов)" : ""}`) : "",
+      bundle?.masqueObj ? row("Маска Арлекинов", bundle.masqueObj.label) : "",
+      bundle?.roleMaskObj ? row("Маска роли", `${bundle.roleMaskObj.name} (${bundle.roleMaskObj.rune})`) : "",
+      bundle?.exoditeWorldObj ? row("Девичий Мир", S.exoditeWorldName?.trim() ? `${S.exoditeWorldName.trim()} (${bundle.exoditeWorldObj.label})` : bundle.exoditeWorldObj.label) : "",
+      S.psyAwakening && (eff === "azuriane" || eff === "exodite") ? row("Пси-Пробуждение", "+2 бPR, +550 XP на психосилы") : "",
+      S.raceKey === "ynnari" && S.ynnariRevenant ? row("Пробуждение Ревенанта", "PR 1 + фокус Ревенанта (ГМ)") : "",
+      S.raceKey === "drukhari" && !S.subKey && S.drukhariDropImmortality ? row("Цена Бессмертия", `Отказ (+${S.infDropRoll || "3d5"} Inf)`) : "",
+      bundle?.corExprs?.length ? row("Порча (происх.)", `+${bundle.corExprs.join(" + ")} Cor`) : ""
+    ].filter(Boolean).join("") : "";
     return `<div class="cg-dossier">${this._todoList()}
       <div class="cg-file">
         <div class="cg-file-stripe">ADMINISTRATUM · FORMA PERSONAE · №${String(this.actor.id).slice(0, 8).toUpperCase()}</div>
@@ -261,12 +334,13 @@ export class CharGenGearDossierMixin {
                 S.spliceUnnatural && SPLICE_UNNATURAL_META[S.spliceUnnatural] ? `Unnatural ${SPLICE_UNNATURAL_META[S.spliceUnnatural].abbr} (2)` : ""
               ].filter(Boolean).join(" · ")) : ""}
               ${spliceSum ? row("Адаптации", [...spliceSum.baseKeys, ...spliceSum.extraKeys].map(k => SPLICE_ADAPTATION_BY_KEY[k]?.name).filter(Boolean).join(", ")) : ""}
+              ${aelOriginRows}
               ${walksPaths(S) ? row("Пути", S.paths.map(p => `${AZURIANE_PATHS[p.key]?.label} (${PATH_GRADES[p.grade]})`).join(", ") || "—")
-                : row("Мировоззрение", this._noAlign() ? "Вне Империума" : ALIGNS.find(a => a.key === S.align)?.name)}
+                : (!isAel ? row("Мировоззрение", this._noAlign() ? "Вне Империума" : ALIGNS.find(a => a.key === S.align)?.name) : "")}
               ${this._needsVirtue() ? row("Добродетель", loyalVirtueByKey(S.virtue) ? `${loyalVirtueByKey(S.virtue).label} (отражение: ${loyalVirtueByKey(S.virtue).mirror})` : "—") : ""}
               ${row("Архетип", arch?.name)}${row("Легион", lg && S.raceKey === "astartes" ? `${lg.num} ${lg.name}${ch ? ` · ${ch.name}` : ""}` : "")}
               ${this._faithEligible() ? row("Традиция Веры", `${imperialFaithByKey(S.faith)?.name || "—"}${S.patronSaint ? ` · ${S.patronSaint}` : ""}`) : ""}
-              ${row("Раны", woundsDisp)}${row("Влияние", this._infValue() != null ? `${this._infValue()} · Очки Снаряжения ${this._gpBudget()}` : arch?.infRoll)}
+              ${row("Раны", woundsDisp)}${aelResourceRow}${row("Влияние", this._infValue() != null ? `${this._infValue()} · Очки Снаряжения ${this._gpBudget()}` : arch?.infRoll)}
             </div>
           </div>
         </div>
@@ -275,7 +349,7 @@ export class CharGenGearDossierMixin {
           <div class="cg-radar-box">${radarSVG(base, tot, { size: 200, max: 60 })}</div>
         </div>
         ${aspList.length ? `<h5>Стремления <em>${aspList.length} / 3${S.aspirAutoApply === false ? " · справка" : ""}</em></h5>
-          <div class="cg-traits">${aspList.map(x => `<span class="cg-trait" data-tooltip="${esc(aspirationDesc(x.entry, S.align))}">${esc(x.entry.name)} (${esc(x.entry.mods)})</span>`).join("")}</div>
+          <div class="cg-traits">${aspList.map(x => `<span class="cg-trait" data-tooltip="${esc(aspirationDesc(x.entry, this._aspirAlign?.() || S.align))}">${esc(x.entry.name)} (${esc(x.entry.mods)})</span>`).join("")}</div>
           ${aspFx.extraGearR4 ? `<p class="cg-hint"><i class="fa-solid fa-gem"></i> Богатство: +${aspFx.extraGearR4} доп. снаряжение с редкостью до R4 (согласуется с ГМом).</p>` : ""}` : ""}
         ${isDivinationsEnabled() && divSel.entry ? `<h5>Предсказание <em>${S.divination?.roll ? `d100 = ${String(S.divination.roll).padStart(2, "0")}` : esc(divSel.entry.range)}${S.divination?.autoApply === false ? " · справка" : ""}</em></h5>
           <div class="cg-boon ok"><b>«${esc(divSel.entry.name)}»</b><p>${esc(divSel.entry.effectText)}</p></div>` : ""}
@@ -283,6 +357,8 @@ export class CharGenGearDossierMixin {
         <div class="cg-traits"><span class="cg-trait">Общее</span>${(S.aptitudes || []).map(k => `<span class="cg-trait">${esc(APTITUDES[k] || k)}</span>`).join("")}</div>
         <h5>Будут созданы черты <em>${traits.length}</em></h5>
         <div class="cg-traits">${traits.map(t => `<span class="cg-trait" data-tooltip="${esc(t.benefit || "")}">${esc(String(t.name).split(" / ").pop())}</span>`).join("") || `<span class="cg-hint">Нет</span>`}</div>
+        ${originTraits.length ? `<h5>Особенности происхождения <em>${originTraits.length}</em></h5>
+          <div class="cg-traits">${originTraits.map(t => `<span class="cg-trait" data-tooltip="${esc(t.benefit || "")}">${esc(t.name)}</span>`).join("")}</div>` : ""}
         ${this._dossierTraining()}
         ${this._dossierFaith()}
         ${this._psyGrant() ? `<h5>Психосилы <em>${S.psyPicks.length} · ${this._psySpent()} / ${this._psyGrant()} XP</em></h5>

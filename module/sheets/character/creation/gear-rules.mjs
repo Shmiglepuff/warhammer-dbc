@@ -96,7 +96,7 @@ export function resolveRequestQuality(req, itemRarity, slotIndex = 0) {
  */
 export function creationGearRequest(index, label, kind) {
   const r = String(label);
-  const qty = Math.min(20, Number(r.match(/^\s*(\d+)/)?.[1] || 1));
+  const qty = Math.min(20, Number(r.match(/^\s*\+?(\d+)/)?.[1] || 1));
   const tierQualities = parseTierQualities(r);
   const goodN = Number(r.match(/(\d+)\s*Good\.?Q/i)?.[1] || 0), bestN = Number(r.match(/(\d+)\s*Best\.?Q/i)?.[1] || 0);
   const counted = !tierQualities && (goodN + bestN > 0);
@@ -107,7 +107,8 @@ export function creationGearRequest(index, label, kind) {
   const rarity = tierQualities
     ? Math.max(...tierQualities.map(t => t.maxR))
     : (r.match(/R\s*(-?\d+)/i) ? Number(r.match(/R\s*(-?\d+)/i)[1]) : null);
-  return { index, label: r, kind, qty, rarity, quality, qualities, tierQualities };
+  const allowDrukhari = /друкхари|drukhari/i.test(r);
+  return { index, label: r, kind, qty, rarity, quality, qualities, tierQualities, ...(allowDrukhari ? { allowDrukhari: true } : {}) };
 }
 
 /**
@@ -124,14 +125,34 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const itemName = String(doc?.name || "").toLowerCase();
   const cat = String(sys.category || "").toLowerCase();
 
-  const contextText = [context.arch?.race, context.arch?.name, context.arch?.group,
+  const contextText = [context.raceKey, context.ynnariPast, context.harlequinPast,
+    context.arch?.race, context.arch?.name, context.arch?.group,
     context.race?.label, context.race?.name, context.past?.label, context.sub?.label].filter(Boolean).join(" ").toLowerCase();
   const has = re => re.test(contextText);
+  const raceKey = String(context.raceKey || "").toLowerCase();
+  const pastKey = String(context.ynnariPast || context.harlequinPast || "").toLowerCase();
+  const masqueId = String(context.harlequinMasque || context.aeldariOrigin?.harlequinMasque || context.masque || "").trim();
+  const raceLabel = String(context.race?.label || context.race?.name || "").toLowerCase();
+  const pastLabel = String(context.past?.label || context.past?.name || "").toLowerCase();
+
   const custodes = has(/custodes|кустод/);
   const astartes = !!context.isAstartes || has(/astartes|астартес/);
-  const drukhari = has(/drukhari|друкхари/);
-  const harlequin = has(/harlequin|арлекин/);
-  const aeldari = !drukhari && !harlequin && has(/aeldari|eldar|эльдар|азуриан|ynnari|иннари|exodite|экзодит/);
+  const isYnnari = raceKey === "ynnari" || /ynnari|иннари/.test(raceLabel) || has(/ynnari|иннари/);
+  const isHarlequin = raceKey === "harlequin" || /harlequin|арлекин/.test(raceLabel) || (!isYnnari && has(/harlequin|арлекин/));
+  const isExodite = raceKey === "exodite" || /exodite|экзодит/.test(raceLabel) || (!isYnnari && !isHarlequin && has(/exodite|экзодит/));
+  const isDrukhari = raceKey === "drukhari" || /drukhari|друкхари/.test(raceLabel) || (!isYnnari && !isHarlequin && has(/drukhari|друкхари/));
+  const isAzuriane = raceKey === "azuriane" || /azuriane|азуриан/.test(raceLabel)
+    || (!isYnnari && !isHarlequin && !isExodite && !isDrukhari && has(/azuriane|азуриан|aeldari|eldar|эльдар/));
+  const hqDrukhariUnlock = isHarlequin && (
+    pastKey === "drukhari"
+    || /drukhari|друкхари/.test(pastLabel)
+    || /^(shatteredMirage|brokenMirage)$/i.test(masqueId)
+    || /разбитого миража|shattered\s*mirage|broken\s*mirage/i.test(masqueId)
+  );
+  const drukhari = isDrukhari || isYnnari || hqDrukhariUnlock || has(/drukhari|друкхари/);
+  const harlequin = isHarlequin || isYnnari || has(/harlequin|арлекин/);
+  const aeldari = isAzuriane || isExodite || isHarlequin || isYnnari
+    || (!isDrukhari && has(/aeldari|eldar|эльдар|азуриан|ynnari|иннари|exodite|экзодит/));
   const anyEldar = drukhari || harlequin || aeldari;
   const align = String(context.align || "").toLowerCase();
   const heretic = align === "heretic" || has(/хаос|еретик|варп-кузнец|темн[а-я]*\s+механик/);
@@ -142,7 +163,8 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
     || has(/механик|mechanic|техножрец|еретех|технодесант|варп-кузнец|магос/);
   const skitarii = !!context.arch?.grantsWarPlate || has(/скитар|skitarii/);
   const necrosmith = has(/некрокузнец|necrosmith/);
-  const psyker = !!context.arch?.isPsyker || has(/псайкер|колдун|чародей|библиар|провид|астропат/);
+  const psyker = !!context.arch?.isPsyker
+    || has(/псайкер|колдун|чародей|библиар|провид|астропат|варлок|warlock|пустотн[а-я]*\s+мечтател|void\s*dreamer|духовид|spiritseer|певец\s+кост|певец\s+камн|bonesinger|worldsinger|риоссаибх|эсдаинн|идаинн|таинн|веаваратх|теневид|shadowseer/);
 
   const itemDrukhari = root === "друкхари" || /друкхари/.test(pathJoined) || cat === "bioimplant";
   const itemHarlequin = root === "арлекины" || /арлекин/.test(pathJoined);
@@ -189,13 +211,14 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   const { path, root, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemNecron, itemCustodes, itemAstartes, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos } = eff.item;
 
   // Строгие фракционные и орденские замки — чужие арсеналы не попадают в общий магазин.
+  const reqAllowDrukhari = Boolean(req?.allowDrukhari) || (anyEldar && /друкхари|drukhari/i.test(String(req?.label || "")));
   if (itemCustodes && !custodes) return false;
   if (itemAstartes && !astartes) return false;
   if (itemNecron && !necrosmith) return false;
   if (itemSkitarii && !skitarii) return false;
   if (itemMechanicus && !mechanicus && !skitarii) return false;
-  if (itemDrukhari && !drukhari) return false;
-  if (itemHarlequin && !harlequin && !has(/ynnari|иннари/)) return false;
+  if (itemDrukhari && !drukhari && !reqAllowDrukhari) return false;
+  if (itemHarlequin && !harlequin) return false;
   if (itemAeldari && !aeldari) return false;
   if (itemChaos && !chaos) return false;
 
@@ -236,15 +259,15 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
       if (psyker) allowed.add("psybernetic");
       if (!allowed.has(cat)) return false;
       if (cat === "skitarii" && /war plate|боевые латы/.test(itemName)) return false;
-    } else if (anyEldar && !drukhari && cat === "bioimplant") {
+    } else if (anyEldar && !drukhari && !reqAllowDrukhari && cat === "bioimplant") {
       return false;
     }
   }
 
-  if (req.kind === "armor") {
+  if (req.kind === "armor" || doc?.type === "armor") {
     // Экзо-доспехи — отдельная техника/архетипная выдача, а не обычная броня.
     if (path.includes("экзо-костюм")) return false;
-    if (/полный комплект/i.test(req.label || "")) {
+    if (req.kind === "armor" && /полный комплект/i.test(req.label || "")) {
       const zones = ["body", "leftArm", "rightArm", "leftLeg", "rightLeg"];
       if (!zones.every(k => Number(sys[k] || 0) > 0)) return false;
     }

@@ -24,6 +24,12 @@ const LINKED_CUSTODES_WEAPONS = {
   "Executioner Pistol / Пистолет Палача (проф. 1: Болт)": "Пистолет Палача (проф. 2: Игла)"
 };
 
+// Локальные псевдонимы стартового снаряжения (Мандрагора и др.), чтобы резолвились без правки констант.
+const EXTRA_GEAR_ALIASES = {
+  "glimmersteel blade": "блестящий клинок",
+  "xenohide tunic": "туника из ксеношкуры"
+};
+
 const normGear = s => String(s || "").toLowerCase().replace(/[‑–—]/g, "-")
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
@@ -32,6 +38,7 @@ const cleanGearName = txt => String(txt).replace(/\*\*/g, "").replace(/^\s*\d+\s
   .replace(/[.;]+$/g, "").replace(/\s+—.*$/, "").trim();
 
 function gearPackIdsForKind(kind) {
+  if (kind === "any") return ["weapons", "armor", "gear", "tools"];
   if (kind === "implant") return ["implants"];
   if (kind === "chemistry") return ["chemistry"];
   if (kind === "ammo") return ["ammunition"];
@@ -64,6 +71,7 @@ function parseGearLayout(raw, splitTopLevel) {
     ? splitTopLevel(raw.replace(/\*\*/g, "")
       .replace(/Снаряжения\/Инструментов/g, "Снаряжения и Инструментов")
       .replace(/Power\/Wraithbone Weapon/g, "Power Weapon/Wraithbone Weapon")
+      .replace(/Аэльдари\s+или\s+Друкхари/gi, "Аэльдари либо Друкхари")
       .replace(/,\s*или\s+/gi, " или ")
       .replace(/;\s*/g, ", ")
       .replace(/(?<!\bL)\.\s+(?=[A-ZА-ЯЁ])/g, ", "))
@@ -87,17 +95,38 @@ function resolveGearEntries(layout, choiceDefs, picks, fallbackFirst = false) {
   });
 }
 
+function composeCreationGearRaw({ race, past, sub, arch }) {
+  const archGear = String(arch?.gear || "").replace(/как у Еретеха \(корбук, стр\. 20\),?\s*(?:но без запретных томов:\s*)?/i, "");
+  const subGear = Array.isArray(sub?.gear) ? sub.gear.filter(Boolean).join(", ") : String(sub?.gear || "");
+  if (sub?.replacesBaseGear) {
+    // Субраса вроде Мандрагоры заменяет боевое стартовое снаряжение, сохраняя лишь базовые «снаряжение и инструменты».
+    const keepTools = [race?.gear, past?.gear]
+      .filter(Boolean)
+      .flatMap(g => String(g).split(/\s*[;,]\s*/))
+      .filter(part => /снаряжен|инструмент/i.test(part));
+    const raw = [...keepTools, subGear].filter(Boolean).join(", ");
+    return { archGear: "", archHasArmor: /armou?r|броня|доспех|панцирь|tunic|туника/i.test(subGear), raw };
+  }
+  const archHasArmor = /armou?r|броня|доспех|панцирь/i.test(archGear);
+  const raw = [archGear, race?.gear, past?.gear, subGear].filter(Boolean).join(", ");
+  return { archGear, archHasArmor, raw };
+}
+
 function extractGearRequests(resolved) {
   const requests = [];
   for (let ri = 0; ri < resolved.length; ri++) {
     const r = resolved[ri];
-    if (!/люб|модификац|доз|магазин|бионик|биоимплант|кибернетик|мехадендрит|элемент|стандартных|снаряжения|броня до|комплект брони|оружие типа|ядов/i.test(r)) continue;
-    const kind = /мехадендрит|бионик|биоимплант|кибернетик/i.test(r) ? "implant"
+    if (!/люб|модификац|доз|магазин|бионик|биоимплант|кибернетик|мехадендрит|элемент|предмет[а-я]*\s+арсенала|стандартных|снаряжения|броня до|комплект брони|оружие типа|ядов/i.test(r)) continue;
+    const isArsenal = /элемент[а-я]*\s+арсенала|предмет[а-я]*\s+арсенала/i.test(r);
+    const kind = isArsenal ? "any"
+      : /мехадендрит|бионик|биоимплант|кибернетик/i.test(r) ? "implant"
       : /доз|химии|ядов|реагент/i.test(r) ? "chemistry" : /магазин/i.test(r) ? "ammo"
       : /модификац.*брони/i.test(r) ? "armorMod" : /модификац/i.test(r) ? "weaponMod"
       : /рукопашн/i.test(r) ? "melee" : /стрелков/i.test(r) ? "ranged"
       : /броня до|комплект брони|броня эльдар/i.test(r) ? "armor" : "gear";
-    requests.push(creationGearRequest(ri, r, kind));
+    const req = creationGearRequest(ri, r, kind);
+    if (/друкхари|drukhari/i.test(r)) req.allowDrukhari = true;
+    requests.push(req);
   }
   return requests;
 }
@@ -105,9 +134,7 @@ function extractGearRequests(resolved) {
 export class GearGrantCreationMixin {
   /** Модель этапа снаряжения: те же исходные строки и правила, что при выдаче. */
   _buildCreationGearPlan({ race, past, sub, arch, isAstartes, picks = [] }) {
-    const archGear = String(arch?.gear || "").replace(/как у Еретеха \(корбук, стр\. 20\),?\s*(?:но без запретных томов:\s*)?/i, "");
-    const archHasArmor = /armou?r|броня|доспех|панцирь/i.test(archGear);
-    const raw = [archGear, race?.gear, past?.gear, sub?.gear].filter(Boolean).join(", ");
+    const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch });
     const { layout, choiceDefs } = parseGearLayout(raw, s => this._splitTopLevel(s));
     const resolved = resolveGearEntries(layout, choiceDefs, picks, true);
     const requests = extractGearRequests(resolved);
@@ -120,10 +147,12 @@ export class GearGrantCreationMixin {
    * скобок), затем создаёт найденные в компендиумах предметы и постит карту в чат
    * с итоговым списком (нераспознанное/«любое»/количества — выдаются вручную).
    */
-  async _grantCreationGear({ race, past, sub, arch, isAstartes, gearPicks = null, gearLibraryPicks = null }) {
-    const archGear = String(arch?.gear || "").replace(/как у Еретеха \(корбук, стр\. 20\),?\s*(?:но без запретных томов:\s*)?/i, "");
-    const archHasArmor = /armou?r|броня|доспех|панцирь/i.test(archGear);
-    const raw = [archGear, race?.gear, past?.gear, sub?.gear].filter(Boolean).join(", ");
+  async _grantCreationGear({
+    race, past, sub, arch, isAstartes,
+    raceKey = "", ynnariPast = "", harlequinPast = "", harlequinMasque = "", aeldariOrigin = null,
+    gearPicks = null, gearLibraryPicks = null
+  }) {
+    const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch });
     if (!raw.trim() && !isAstartes) return 0;
 
     const { layout, choiceDefs } = parseGearLayout(raw, s => this._splitTopLevel(s));
@@ -152,7 +181,8 @@ export class GearGrantCreationMixin {
 
       const findItem = txt => {
         const s = cleanGearName(txt), legion = isAstartes || /^\s*L\./i.test(txt);
-        const k = normGear(GEAR_NAME_ALIASES[normGear(s)] || s);
+        const rawKey = normGear(s);
+        const k = normGear(EXTRA_GEAR_ALIASES[rawKey] || GEAR_NAME_ALIASES[rawKey] || s);
         if (index.has(k)) return index.get(k);
         if (legion) {
           const variants = all.filter(r => /астартес/i.test(r.name));
@@ -172,7 +202,9 @@ export class GearGrantCreationMixin {
 
       const toCreate = [];
       const requests = extractGearRequests(resolved);
-      const libraryPicks = gearLibraryPicks ?? await this._promptGearLibraryChoices(requests, { race, arch, isAstartes });
+      const libraryPicks = gearLibraryPicks ?? await this._promptGearLibraryChoices(requests, {
+        race, past, sub, arch, isAstartes, raceKey, ynnariPast, harlequinPast, harlequinMasque, aeldariOrigin
+      });
 
       // Батч-загрузка документов выбранных из библиотеки предметов (1 RTT вместо N).
       const libEntries = [...libraryPicks];
@@ -216,7 +248,7 @@ export class GearGrantCreationMixin {
       for (let ri = 0; ri < resolved.length; ri++) {
         if (matched.get(ri)) continue;
         const r = resolved[ri];
-        if (/люб|модификац|доз|магазин|бионик|биоимплант|кибернетик|мехадендрит|ядов|реагент/i.test(r)
+        if (/люб|модификац|доз|магазин|бионик|биоимплант|кибернетик|мехадендрит|ядов|реагент|элемент[а-я]*\s+арсенала|предмет[а-я]*\s+арсенала/i.test(r)
             || /по архетипу/i.test(r) || /^(?:импланты механикум|mechanicum implants)/i.test(r)) continue;
         const qty = Number(r.match(/^\s*(\d+)/)?.[1] || 1);
         const ref = findItem(r);

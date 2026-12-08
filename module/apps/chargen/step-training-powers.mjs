@@ -10,6 +10,7 @@ import { PSY_DISCIPLINES } from "../../constants/disciplines.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { TECH_DISCIPLINE_LABELS, techPowerXpCost } from "../../constants/tech-powers-library.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { isAeldariBranch, effectiveAeldariBranch, getAllowedAeldariPsyDisciplines } from "../../constants/aeldari-chargen.mjs";
 import { isAeldari } from "./constants.mjs";
 import { faithEffect } from "./visuals.mjs";
 import { miracleMetaByName } from "../../helpers/toad-rules.mjs";
@@ -88,7 +89,11 @@ export class CharGenTrainingPowersMixin {
     return JSON.stringify([S.raceKey, S.subKey, S.navigatorHouse, S.navigatorMutation,
       S.spliceBase, S.spliceExtras, S.spliceUnnatural,
       S.ynnariPast, S.harlequinPast, S.archKey,
-      S.legion, S.chapter, S.cultLegion, S.cultChapter, S.nlOrigin]);
+      S.legion, S.chapter, S.cultLegion, S.cultChapter, S.nlOrigin,
+      S.aelWorld, S.aelBand, S.aelBandNoStats, S.solarFlareBrother,
+      S.drukhariDistrict, S.drukhariFaction, S.drukhariFactionNoStats, S.drukhariDropImmortality,
+      S.harlequinMasque, S.harlequinRoleMask, S.exoditeWorld,
+      S.ynnariRevenant, S.psyAwakening]);
   }
   _invalidateTraining() {
     this._trainingSignatureValue = "";
@@ -137,16 +142,22 @@ export class CharGenTrainingPowersMixin {
     this._trainingPlan = { skillPlan, talentPlan, notes, talentNotes };
   }
 
-  /** Отдельный стартовый резерв XP на психосилы, указанный в талантах архетипа. */
+  /** Отдельный стартовый резерв XP на психосилы (архетип + Пси-Пробуждение Аэльдари). */
   _psyGrant() {
     const plan = this._trainingPlan;
-    if (!plan) return 0;
-    const text = [...plan.talentPlan.special, ...plan.talentNotes].join(" ");
-    const direct = text.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+психосил/i);
-    if (direct) return Number(direct[1].replace(/\s/g, "")) || 0;
-    if (!/психосил/i.test(text)) return 0;
-    const match = text.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)/i);
-    return match ? Number(match[1].replace(/\s/g, "")) || 0 : 0;
+    const eff = effectiveAeldariBranch(this.S.raceKey, this.S.ynnariPast);
+    const awakeningBonus = (this.S.psyAwakening && (eff === "azuriane" || eff === "exodite")) ? 550 : 0;
+    let archGrant = 0;
+    if (plan) {
+      const text = [...plan.talentPlan.special, ...plan.talentNotes].join(" ");
+      const direct = text.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+психосил/i);
+      if (direct) archGrant = Number(direct[1].replace(/\s/g, "")) || 0;
+      else if (/психосил/i.test(text)) {
+        const match = text.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)/i);
+        archGrant = match ? Number(match[1].replace(/\s/g, "")) || 0 : 0;
+      }
+    }
+    return archGrant + awakeningBonus;
   }
 
   /** Ограничение дисциплин, указанное в скобках после «на Психосилы (...)», если есть. */
@@ -166,11 +177,17 @@ export class CharGenTrainingPowersMixin {
   }
 
   _startingPsyRating() {
+    const S = this.S;
     const { race, past, sub, arch } = this.resolved;
     const raw = [race?.talents, past?.talents, sub?.talents, arch?.talents, arch?.trait?.benefit].flat().filter(Boolean).join(" ");
     let rating = Number(this.actor.system.psyker?.rating) || 0;
     for (const match of raw.matchAll(/Psy Rating\s*\(\s*[×x]\s*(\d+)\s*\)/gi)) rating = Math.max(rating, Number(match[1]) || 0);
     for (const match of raw.matchAll(/\bPR\s*(\d+)/gi)) rating = Math.max(rating, Number(match[1]) || 0);
+    const bundle = this._aeldariBundle?.();
+    if (bundle?.prBonus) rating += Number(bundle.prBonus) || 0;
+    const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
+    if (S.psyAwakening && (eff === "azuriane" || eff === "exodite")) rating += 2;
+    if (S.raceKey === "ynnari" && S.ynnariRevenant) rating = Math.max(rating, 1);
     return rating;
   }
 
@@ -180,7 +197,10 @@ export class CharGenTrainingPowersMixin {
     const pack = game.packs.get("warhammer-dbc.psychic-powers");
     if (!pack) { this._psyOptions = []; return; }
     this._psyPowerLibrary ||= await packDocs(pack.collection);
-    const aeldari = isAeldari(this.S.raceKey) && this.S.raceKey !== "halfEldar";
+    const aeldariBranch = isAeldariBranch(this.S.raceKey);
+    const allowedAeldariDiscs = aeldariBranch
+      ? new Set(getAllowedAeldariPsyDisciplines(this.S.raceKey, this.S.ynnariPast))
+      : null;
     const discLimit = this._psyDisciplineLimit();
     this._psyOptions = this._psyPowerLibrary.filter(doc => {
       if (doc.type !== "psychicPower") return false;
@@ -188,7 +208,11 @@ export class CharGenTrainingPowersMixin {
       if (cost <= 0 || cost > budget || required > pr) return false;
       if (discLimit) return discLimit.has(doc.system.discipline);
       const group = PSY_DISCIPLINES[doc.system.discipline]?.group || "";
-      if (aeldari) return group === "Аэльдари";
+      if (aeldariBranch) {
+        if (group === "Фундаментальные") return true;
+        if (group === "Аэльдари") return allowedAeldariDiscs.has(doc.system.discipline);
+        return false;
+      }
       if (this.S.align === "loyalist") return ["Фундаментальные", "Регулярные"].includes(group);
       return !["Аэльдари", "Жабья Книга"].includes(group);
     }).map(doc => {
@@ -208,9 +232,25 @@ export class CharGenTrainingPowersMixin {
   }
 
   _psyPowerStep() {
+    const S = this.S;
     const budget = this._psyGrant();
-    if (!budget) return "";
-    const spent = this._psySpent(), selected = new Set(this.S.psyPicks);
+    const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
+    const bundle = this._aeldariBundle?.();
+    const aelNotes = [];
+    if (S.psyAwakening && (eff === "azuriane" || eff === "exodite")) {
+      aelNotes.push("Пси-Пробуждение (M41–M42): +2 бPR сверх лимита и +550 XP к резерву психосил.");
+    }
+    if (S.raceKey === "ynnari" && S.ynnariRevenant) {
+      aelNotes.push("Пробуждение Ревенанта (по решению ГМ): PR 1 и фокус дисциплины Ревенанта.");
+    }
+    if (bundle?.prBonus) {
+      aelNotes.push(`Бонус происхождения: +${bundle.prBonus} PR.`);
+    }
+    const aelBanner = aelNotes.length
+      ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-sparkles"></i>Псайкана Аэльдари</h5>${aelNotes.map(n => `<p>${esc(n)}</p>`).join("")}</div>`
+      : "";
+    if (!budget) return aelBanner;
+    const spent = this._psySpent(), selected = new Set(S.psyPicks);
     const discLimit = this._psyDisciplineLimit();
     const limitNote = discLimit ? ` · дисциплины: ${[...discLimit].map(k => PSY_DISCIPLINES[k]?.label || k).join(", ")}` : "";
     const groups = new Map();
@@ -227,8 +267,9 @@ export class CharGenTrainingPowersMixin {
           <span class="cg-gear-option-text"><b>${esc(option.name)}</b><small>${esc(option.subtype)} · PR ${option.pr}</small></span><em>${option.cost} XP</em><i class="fa-solid fa-check"></i></label>`;
       }).join("")}</div></details>`).join("");
     return `<section class="cg-sec cg-psy-grant"><h4><i class="fa-solid fa-brain"></i>Психосилы за стартовый резерв <small data-psy-spent>${spent} / ${budget} XP</small></h4>
+      ${aelBanner}
       <p class="cg-hint">Доступны силы с требованием не выше PR ${this._startingPsyRating()}${esc(limitNote)}. Резерв не входит в общий опыт персонажа.</p>
-      <label class="cg-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-psy-search value="${esc(this.S.psySearch)}" placeholder="Название, дисциплина или тип силы…" autocomplete="off"/></label>
+      <label class="cg-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-psy-search value="${esc(S.psySearch)}" placeholder="Название, дисциплина или тип силы…" autocomplete="off"/></label>
       <div class="cg-psy-power-groups">${content || `<div class="cg-empty"><i class="fa-solid fa-lock"></i>Нет психосил, доступных при текущем PR.</div>`}</div></section>`;
   }
 

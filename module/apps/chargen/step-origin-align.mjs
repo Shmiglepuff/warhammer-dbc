@@ -17,13 +17,87 @@ import {
 } from "../../constants/splice-adaptations.mjs";
 import { chargenIcon, subraceIconKey } from "../../constants/chargen-iconography.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
+import {
+  isAeldariBranch, effectiveAeldariBranch, EXODITE_MAIDEN_WORLDS,
+  checkDrukhariOriginRestrictions, resolveChoicePicks
+} from "../../constants/aeldari-chargen.mjs";
+import { AELDARI_WORLDS, AELDARI_CORSAIR_BANDS } from "../../constants/aeldari-origins.mjs";
+import {
+  DRUKHARI_DISTRICTS, DRUKHARI_KABALS, DRUKHARI_WYCH_CULTS, DRUKHARI_COVENS
+} from "../../constants/drukhari-factions.mjs";
+import { HARLEQUIN_MASQUES, HARLEQUIN_ROLE_MASKS } from "../../constants/harlequin-masques.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
-  CH, STEPS, RACE_LOOK, ALIGNS, archetypesFor, archGroupOf, walksPaths,
+  CH, STEPS, RACE_LOOK, ALIGNS, archetypesFor, inheritedSubracesOf, archGroupOf, walksPaths,
   PATH_GROUP_ICON, PATH_GROUP_COLOR, PATH_START_STEPS, PATH_STEP_COST, pathStepsUsed,
   requiredPathKeys, RACE_FACTS
 } from "./constants.mjs";
 import { sysPath, archIcon, radarSVG, sparkBars, medal } from "./visuals.mjs";
+
+function fmtSigned(v) {
+  return v > 0 ? `+${v}` : `−${Math.abs(v)}`;
+}
+
+function shortSnippet(text, maxLen = 135) {
+  const s = String(text || "").replace(/\s+/g, " ").trim();
+  if (s.length <= maxLen) return s;
+  return `${s.slice(0, maxLen - 1).trim()}…`;
+}
+
+function renderChoicePickersHtml(specs = [], picksMap = {}, dataAttr = "ael-pick", { solarBrother = "", title = "" } = {}) {
+  if (!Array.isArray(specs) || !specs.length) return "";
+  const resolved = resolveChoicePicks(specs, picksMap);
+  const chosenById = new Map();
+  for (const [k, arr] of Object.entries(resolved.picks)) chosenById.set(k, new Set(arr));
+
+  const groups = specs.map(spec => {
+    if (spec.kind === "preset") {
+      const rawPick = picksMap?.[spec.id] ?? solarBrother ?? "";
+      const activeId = Array.isArray(rawPick) ? (rawPick[0] || "") : String(rawPick || "");
+      const need = !(spec.options || []).some(o => o.id === activeId);
+      const btns = (spec.options || []).map(opt => {
+        const on = activeId === opt.id;
+        return `<a class="cg-sub cg-ael-brother ${on ? "on" : ""}" data-solar-brother="${esc(opt.id)}">
+          <span class="cg-subhead"><b>${esc(opt.label)}</b>${on ? `<em>Выбрано</em>` : ""}</span>
+          ${opt.short ? `<small>${esc(opt.short)}</small>` : ""}
+        </a>`;
+      }).join("");
+      return `<div class="cg-ael-pick-group ${need ? "need" : ""}">
+        <span class="cg-ael-pick-lbl"><i class="fa-solid fa-sun"></i>${esc(spec.source ? `${spec.source}: ${spec.label}` : spec.label)}</span>
+        <div class="cg-ael-brothers">${btns}</div>
+      </div>`;
+    }
+
+    const count = spec.count || 1;
+    const rawArr = picksMap?.[spec.id];
+    const curArr = Array.isArray(rawArr) ? rawArr : (rawArr ? [rawArr] : []);
+    const forbidden = spec.distinctFrom ? (chosenById.get(spec.distinctFrom) || new Set()) : new Set();
+    const got = resolved.picks[spec.id]?.length || 0;
+    const need = got < count;
+
+    const selects = Array.from({ length: count }, (_, slot) => {
+      const cur = String(curArr[slot] || "");
+      const takenHere = new Set(curArr.filter((v, j) => j !== slot && v));
+      const opts = (spec.pool || []).map(st => {
+        const blocked = (forbidden.has(st) || takenHere.has(st)) && st !== cur;
+        const ch = CHARACTERISTICS[st];
+        const lbl = ch ? `${ch.abbr} — ${ch.label}` : st.toUpperCase();
+        return `<option value="${esc(st)}" ${cur === st ? "selected" : ""}${blocked ? " disabled" : ""}>${esc(lbl)}</option>`;
+      }).join("");
+      return `<select data-${dataAttr}="${esc(spec.id)}:${slot}">
+        <option value="">— выберите —</option>${opts}
+      </select>`;
+    }).join("");
+
+    const headText = spec.source && !title ? `${spec.source}: ${spec.label}` : spec.label;
+    return `<div class="cg-ael-pick-group ${need ? "need" : ""}">
+      <span class="cg-ael-pick-lbl"><i class="fa-solid fa-sliders"></i>${esc(headText)} <em>${got}/${count}</em></span>
+      <div class="cg-ael-pick-row">${selects}</div>
+    </div>`;
+  }).join("");
+
+  return `<div class="cg-orig-pick cg-ael-picks">${title ? `<h5><i class="fa-solid fa-sliders"></i>${esc(title)}</h5>` : ""}${groups}</div>`;
+}
 
 export class CharGenOriginAlignMixin {
   // ── I. Происхождение ─────────────────────────────────────────────────────
@@ -41,8 +115,12 @@ export class CharGenOriginAlignMixin {
       </a>`;
     }).join("");
     const { past: pastR, sub } = this.resolved;
+    const bundle = this._aeldariBundle();
     const statSrc = r?.chars ? r : pastR; // откуда характеристики/навыки
     const base = this.sheet._creationCharSum({ race: r, past: pastR, sub });
+    for (const [k, v] of Object.entries(bundle?.resolvedSubMods || {})) {
+      if (v) base[k] = (base[k] || 0) + v;
+    }
     const traitChip = t => `<span class="cg-trait" data-tooltip="${esc(t.benefit || "")}">${esc(String(t.name).split(" / ").pop())}</span>`;
     const displayRaceTraits = S.raceKey === "splice"
       ? spliceResolvedTraits(r?.traits || [], { base: S.spliceBase, extras: S.spliceExtras, unnatural: S.spliceUnnatural })
@@ -50,16 +128,26 @@ export class CharGenOriginAlignMixin {
     const traits = displayRaceTraits.map(traitChip).join("");
     const pastTraits = (pastR?.traits || []).map(traitChip).join("");
     const subTraits = (sub?.traits || []).map(traitChip).join("");
-    const subs = (r?.subraces || []).filter(k => SUBRACES[k]);
+    const subs = inheritedSubracesOf(S.raceKey, S.ynnariPast, S.harlequinPast).filter(k => SUBRACES[k]);
+    const isInheritedSub = S.raceKey === "ynnari" || S.raceKey === "harlequin";
     const modTags = d => Object.entries(d?.charMods || {}).map(([c, v]) => `<span class="cg-tag ${v > 0 ? "up" : "down"}">${CHARACTERISTICS[c]?.abbr || c} ${v > 0 ? "+" : ""}${v}</span>`).join("");
-    const subCards = subs.length ? `<div class="cg-sec"><h4><i class="fa-solid fa-code-branch"></i>Субраса <small>необязательно · стоит опыта</small></h4>
+    const subChoicePicker = bundle?.subChoiceSpecs?.length
+      ? renderChoicePickersHtml(bundle.subChoiceSpecs, S.subCharPicks, "sub-pick", { title: `${sub?.label || "Субраса"}: выбор характеристик` })
+      : "";
+    const subCards = subs.length ? `<div class="cg-sec"><h4><i class="fa-solid fa-code-branch"></i>${isInheritedSub ? "Субраса (от Прошлого)" : "Субраса"} <small>необязательно · стоит опыта</small></h4>
       <div class="cg-subs">
         <a class="cg-sub ${!S.subKey ? "on" : ""}" data-sub=""><b>Без субрасы</b><small>Чистая линия своей расы</small></a>
-        ${subs.map(k => { const d = SUBRACE_DATA[k]; return `<a class="cg-sub ${S.subKey === k ? "on" : ""}" data-sub="${k}">
+        ${subs.map(k => {
+          const d = SUBRACE_DATA[k];
+          const hqMandrakeNote = S.raceKey === "harlequin" && k === "mandrake"
+            ? `<span class="cg-tag up">требуется Маска Разбитого Миража</span>` : "";
+          return `<a class="cg-sub ${S.subKey === k ? "on" : ""}" data-sub="${esc(k)}">
           <span class="cg-subhead">${chargenIcon(subraceIconKey(k), SUBRACES[k])}<b>${esc(SUBRACES[k])}</b>${d?.cost ? `<em>${d.cost} XP</em>` : ""}${d?.god ? `<em class="god">${esc(d.god)}</em>` : ""}</span>
-          ${modTags(d) ? `<span class="cg-subtags">${modTags(d)}</span>` : ""}
-          <small data-tooltip="${esc(d?.effect || "")}">${esc(d?.effect || "")}</small></a>`; }).join("")}
-      </div></div>` : "";
+          ${modTags(d) || hqMandrakeNote ? `<span class="cg-subtags">${modTags(d)}${hqMandrakeNote}</span>` : ""}
+          <small data-tooltip="${esc(d?.effect || "")}">${esc(d?.effect || "")}</small></a>`;
+        }).join("")}
+      </div>${subChoicePicker}</div>` : "";
+    const aelToggles = this._aeldariCampaignTogglesHtml();
     const house = this.navigatorHouse;
     const houseSection = S.subKey === "navigator" ? `<div class="cg-sec cg-navigator-houses"><h4><i class="fa-solid fa-eye"></i>Дом Навис Нобилитэ <small>обязательно · Книга Пустоты, стр. 179–180</small></h4>
       <div class="cg-subs">${Object.values(NAVIGATOR_HOUSES).map(h => `<a class="cg-sub cg-nav-house ${S.navigatorHouse === h.key ? "on" : ""}" data-nav-house="${h.key}">
@@ -129,14 +217,14 @@ export class CharGenOriginAlignMixin {
           ${extraGroups}</div>
       </div>`;
     }
-    const bonus = this.sheet._creationBonusRolls(S.raceKey, this._pastKey());
+    const bonus = this.sheet._creationBonusRolls(S.raceKey, this._pastKey()) + (Number(sub?.bonusRollsAdd) || 0);
     const hasStats = Object.keys(base).length > 0;
     const facts = RACE_FACTS(statSrc || r).map(([k, v, tip]) => `<span ${tip ? `data-tooltip="${esc(tip)}"` : ""}><small>${k}</small><b>${esc(v)}</b></span>`).join("");
     return `<div class="cg-split">
       <div class="cg-col">
         <div class="cg-chips">${groups}</div>
         <div class="cg-grid races">${cards}</div>
-        ${past}${subCards}${houseSection}${spliceSection}
+        ${past}${subCards}${aelToggles}${houseSection}${spliceSection}
       </div>
       <aside class="cg-detail">
         <div class="cg-hero" style="--mc:${RACE_LOOK[S.raceKey]?.c || "#9dffc9"}">${medal(S.raceKey, "lg")}<div><h3>${esc(r?.label)}${pastR ? ` <small>· ${esc(pastR.label)}</small>` : ""}</h3><p>${esc(r?.desc || "")}</p></div></div>
@@ -156,9 +244,44 @@ export class CharGenOriginAlignMixin {
     </div>`;
   }
 
-  // ── II. Мировоззрение ────────────────────────────────────────────────────
+  /** Опциональные тумблеры кампании Аэльдари на этапе I. */
+  _aeldariCampaignTogglesHtml() {
+    const S = this.S;
+    if (!isAeldariBranch(S.raceKey)) return "";
+    const items = [];
+    const canAwaken = S.raceKey === "azuriane"
+      || S.raceKey === "exodite"
+      || (S.raceKey === "ynnari" && (S.ynnariPast === "azuriane" || S.ynnariPast === "exodite"));
+    if (canAwaken) {
+      items.push(`<label class="cg-ael-toggle ${S.psyAwakening ? "on" : ""}">
+        <input type="checkbox" data-act="toggle-psy-awakening" ${S.psyAwakening ? "checked" : ""}/>
+        <span><b>Пси-Пробуждение (M41–M42)</b><small>+2 бPR сверх лимита и +550 XP на психосилы (Eldarten, «Книга Аэльдари»).</small></span>
+      </label>`);
+    }
+    if (S.raceKey === "ynnari") {
+      items.push(`<label class="cg-ael-toggle ${S.ynnariRevenant ? "on" : ""}">
+        <input type="checkbox" data-act="toggle-ynnari-revenant" ${S.ynnariRevenant ? "checked" : ""}/>
+        <span><b>Пробуждение Ревенанта (по решению ГМ)</b><small>PR 1 + фокус дисциплины Ревенанта — открывает эльдарскую псайкану Иннеада.</small></span>
+      </label>`);
+    }
+    if (S.raceKey === "drukhari" && !S.subKey) {
+      const rollNote = S.drukhariDropImmortality && S.infDropRoll > 0 ? ` (выпало +${S.infDropRoll} Inf)` : "";
+      items.push(`<label class="cg-ael-toggle ${S.drukhariDropImmortality ? "on" : ""}">
+        <input type="checkbox" data-act="toggle-drop-immortality" ${S.drukhariDropImmortality ? "checked" : ""}/>
+        <span><b>Отказаться от «Цены Бессмертия» ради +3d5 Влияния</b><small>Стартовый Друкхари без субрасы теряет воскрешение Гемункулами, но получает +3d5 к стартовому Влиянию${esc(rollNote)}.</small></span>
+      </label>`);
+    }
+    if (!items.length) return "";
+    return `<div class="cg-sec cg-ael-toggles-sec">
+      <h4><i class="fa-solid fa-sliders"></i>Опции кампании Аэльдари <small>необязательно</small></h4>
+      <div class="cg-ael-toggles">${items.join("")}</div>
+    </div>`;
+  }
+
+  // ── II. Мировоззрение / Происхождение Аэльдари ───────────────────────────
   _align() {
     const S = this.S;
+    if (isAeldariBranch(S.raceKey)) return this._aeldariOriginStep();
     if (walksPaths(S)) return this._pathsStep();
     if (this._noAlign()) {
       const NOTE = {
@@ -237,8 +360,279 @@ export class CharGenOriginAlignMixin {
     return `<section class="cg-sec cg-loy-mind"><h4><i class="fa-solid fa-scale-balanced"></i>Мировоззрение лоялиста <small>отношение к скверне · Книга Трона, гл. II</small></h4><div class="cg-minds">${minds}</div></section>${origin}`;
   }
 
-  // ── II-бис. Пути (Азуриане, Иннари из мира-корабля) ─────────────────────
-  _pathsStep() {
+  // ── II-альт. Происхождение всех 5 ветвей Аэльдари ────────────────────────
+  _aeldariOriginStep() {
+    const S = this.S;
+    const bundle = this._aeldariBundle();
+    const eff = effectiveAeldariBranch(S.raceKey, S.ynnariPast);
+    const usedSteps = pathStepsUsed(S.paths);
+
+    // Вкладки этапа II в зависимости от эффективной ветви Аэльдари
+    let tabs = [];
+    if (eff === "azuriane") {
+      tabs = [
+        { key: "world", label: "Мир-Корабль", count: AELDARI_WORLDS.length, has: Boolean(bundle.worldObj) },
+        { key: "band",  label: "Корсарская Группа", count: AELDARI_CORSAIR_BANDS.length, has: Boolean(bundle.bandObj), opt: true }
+      ];
+      if (walksPaths(S)) {
+        tabs.push({ key: "paths", label: "Пути Азуриан", count: `${usedSteps}/${PATH_START_STEPS}`, has: S.paths.length > 0 });
+      }
+    } else if (eff === "drukhari") {
+      tabs = [
+        { key: "district", label: "Район Комморры", count: DRUKHARI_DISTRICTS.length, has: Boolean(bundle.districtObj) },
+        { key: "faction",  label: "Кабал / Культ / Ковен", count: DRUKHARI_KABALS.length + DRUKHARI_WYCH_CULTS.length + DRUKHARI_COVENS.length, has: Boolean(bundle.factionObj), opt: true },
+        { key: "band",     label: "Корсарская Группа", count: AELDARI_CORSAIR_BANDS.length, has: Boolean(bundle.bandObj), opt: true }
+      ];
+    } else if (eff === "harlequin") {
+      tabs = [
+        { key: "masque", label: "Маска и Роль в Труппе", count: HARLEQUIN_MASQUES.length, has: Boolean(bundle.masqueObj) },
+        { key: "band",   label: "Корсарская Группа", count: AELDARI_CORSAIR_BANDS.length, has: Boolean(bundle.bandObj), opt: true }
+      ];
+    } else {
+      tabs = [
+        { key: "exworld", label: "Девичий Мир", count: EXODITE_MAIDEN_WORLDS.length, has: true },
+        { key: "band",    label: "Корсарская Группа", count: AELDARI_CORSAIR_BANDS.length, has: Boolean(bundle.bandObj), opt: true }
+      ];
+    }
+
+    const activeTab = tabs.some(t => t.key === S.aelOriginTab) ? S.aelOriginTab : tabs[0].key;
+    const tabChips = tabs.map(t => `<a class="cg-chip ${t.key === activeTab ? "on" : ""}" data-ael-tab="${esc(t.key)}">
+      ${esc(t.label)}<em>${esc(String(t.count))}</em>${t.has ? `<i class="fa-solid fa-check cg-ael-tab-ok"></i>` : ""}
+    </a>`).join("");
+
+    const ynnariBanner = S.raceKey === "ynnari" ? `<div class="cg-gear-intro cg-ael-ynnari-banner">
+      <i class="fa-solid fa-ghost"></i>
+      <div>
+        <b>Наследие Иннари · ${esc(RACES[S.ynnariPast]?.label || "Прошлое")}</b>
+        <p>Иннари наследуют родное происхождение своего Прошлого, теряют штрафы <b>Illiengau</b> и <b>Dorchacarrec</b>, получают «Силу Душ» (Мёртвое Могущество до W.b×3) и доступ ко всем архетипам Аэльдари.</p>
+      </div>
+    </div>` : "";
+
+    const q = String(S.aelOriginQuery || "").trim().toLocaleLowerCase("ru");
+    const renderCardsGrid = (list, activeId, dataAttr, { placeholder, kind, extraToggle = "", badgeFn = null, warnFn = null } = {}) => {
+      let visible = 0;
+      const cardsHtml = list.map(item => {
+        const searchStr = `${item.label || ""} ${item.chars || ""} ${item.special || ""}`.toLocaleLowerCase("ru");
+        const hidden = Boolean(q && !searchStr.includes(q));
+        if (!hidden) visible++;
+        const on = item.id === activeId;
+        const warnText = warnFn ? warnFn(item) : "";
+        const badge = badgeFn ? badgeFn(item) : "";
+        return `<a class="cg-ael-card ${on ? "on" : ""} ${warnText ? "warn" : ""}" ${dataAttr}="${esc(item.id)}" data-search="${esc(searchStr)}"${hidden ? " hidden" : ""} data-tooltip="${esc(item.special || "")}">
+          <span class="cg-ael-card-head">
+            <b>${esc(item.label)}</b>
+            ${badge}
+          </span>
+          <span class="cg-ael-chars">${esc(item.chars || "Без модификаторов")}</span>
+          ${warnText ? `<span class="cg-ael-card-warn"><i class="fa-solid fa-triangle-exclamation"></i>${esc(warnText)}</span>` : ""}
+          <small>${esc(shortSnippet(item.special, 120))}</small>
+        </a>`;
+      }).join("");
+
+      const bar = `<div class="cg-ael-bar">
+        <label class="cg-gear-search cg-ael-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-ael-search value="${esc(S.aelOriginQuery || "")}" placeholder="${esc(placeholder)}" autocomplete="off"/></label>
+        <button type="button" class="cg-raw cg-tool" data-act="ael-roll-origin" data-origin-kind="${esc(kind)}" data-tooltip="Выбрать случайно"><i class="fa-solid fa-dice"></i><span>Случайный</span></button>
+        ${activeId ? `<button type="button" class="cg-raw cg-tool" data-act="ael-clear-origin" data-origin-kind="${esc(kind)}" data-tooltip="Сбросить выбор"><i class="fa-solid fa-xmark"></i><span>Сбросить</span></button>` : ""}
+        ${extraToggle}
+      </div>`;
+
+      return `${bar}
+        <div class="cg-ael-grid-meta"><span>Показано: <b data-ael-shown>${visible}</b> из ${list.length}</span></div>
+        <div class="cg-ael-grid">${cardsHtml}</div>
+        <div class="cg-empty" data-ael-empty${visible > 0 ? " hidden" : ""}><i class="fa-solid fa-magnifying-glass"></i>Ничего не найдено по запросу.</div>`;
+    };
+
+    let tabBody = "";
+    if (activeTab === "world") {
+      tabBody = renderCardsGrid(AELDARI_WORLDS, S.aelWorld, "data-ael-world", {
+        kind: "world",
+        placeholder: "Поиск Мира-Корабля по названию, характеристикам или особенности…"
+      });
+    } else if (activeTab === "band") {
+      const noStatsToggle = `<label class="cg-toggle" data-tooltip="Компромисс ГМ: взять только особенность банды без модификаторов характеристик">
+        <input type="checkbox" data-act="toggle-band-nostats" ${S.aelBandNoStats ? "checked" : ""}/>
+        <span>Без модификаторов статов — только особенность</span>
+      </label>`;
+      tabBody = renderCardsGrid(AELDARI_CORSAIR_BANDS, S.aelBand, "data-ael-band", {
+        kind: "band",
+        placeholder: "Поиск Корсарской Группы…",
+        extraToggle: noStatsToggle
+      });
+    } else if (activeTab === "paths") {
+      tabBody = this._pathsTabColHtml();
+    } else if (activeTab === "district") {
+      tabBody = renderCardsGrid(DRUKHARI_DISTRICTS, S.drukhariDistrict, "data-dr-dist", {
+        kind: "district",
+        placeholder: "Поиск Района Комморры…",
+        warnFn: d => (d.truebornOnly && S.subKey !== "truebornDrukhari")
+          ? "Только Истиннорождённый"
+          : (d.noTrueborn && S.subKey === "truebornDrukhari")
+            ? "Не для Истиннорождённого" : ""
+      });
+    } else if (activeTab === "faction") {
+      const cat = ["kabals", "cults", "covens"].includes(S.drukhariFactionCat) ? S.drukhariFactionCat : "kabals";
+      const fcatChips = `<div class="cg-chips cg-ael-subchips">
+        <a class="cg-chip ${cat === "kabals" ? "on" : ""}" data-dr-fcat="kabals">Кабалы<em>${DRUKHARI_KABALS.length}</em></a>
+        <a class="cg-chip ${cat === "cults" ? "on" : ""}" data-dr-fcat="cults">Культы Ведьм<em>${DRUKHARI_WYCH_CULTS.length}</em></a>
+        <a class="cg-chip ${cat === "covens" ? "on" : ""}" data-dr-fcat="covens">Ковены Гемункулов<em>${DRUKHARI_COVENS.length}</em></a>
+      </div>`;
+      const fList = cat === "cults" ? DRUKHARI_WYCH_CULTS : cat === "covens" ? DRUKHARI_COVENS : DRUKHARI_KABALS;
+      const noStatsToggle = `<label class="cg-toggle" data-tooltip="Компромисс ГМ: взять только особенность фракции без модификаторов характеристик">
+        <input type="checkbox" data-act="toggle-faction-nostats" ${S.drukhariFactionNoStats ? "checked" : ""}/>
+        <span>Без модификаторов статов — только особенность</span>
+      </label>`;
+      tabBody = fcatChips + renderCardsGrid(fList, S.drukhariFaction, "data-dr-fac", {
+        kind: "faction",
+        placeholder: cat === "cults" ? "Поиск Культа Ведьм…" : cat === "covens" ? "Поиск Ковена Гемункулов…" : "Поиск Кабала…",
+        extraToggle: noStatsToggle,
+        warnFn: f => {
+          if (f.districtReq && S.drukhariDistrict !== f.districtReq) return "Требует Высокий Коммораг";
+          if (f.femaleOnly) return "Только жен. пол";
+          if (f.wrackOnly && S.subKey !== "wrack" && S.archKey !== "drAlchemist") return "Для Развалин / Алхимика";
+          return "";
+        }
+      });
+    } else if (activeTab === "masque") {
+      const rolesHtml = `<section class="cg-sec">
+        <h4><i class="fa-solid fa-masks-theater"></i>Роль в Труппе — Мириада Масок <small>выберите одну маску роли</small></h4>
+        <div class="cg-role-grid">${HARLEQUIN_ROLE_MASKS.map(m => {
+          const on = S.harlequinRoleMask === m.id;
+          return `<a class="cg-role-card ${on ? "on" : ""}" data-hq-role="${esc(m.id)}" data-tooltip="${esc(m.benefit)}">
+            <span class="cg-role-rune">${esc(m.rune)}</span>
+            <b>${esc(m.name)}</b>
+            <small>${esc(m.short)}</small>
+          </a>`;
+        }).join("")}</div>
+      </section>`;
+      const mandrakeWarn = S.subKey === "mandrake" && S.harlequinMasque !== "shatteredMirage"
+        ? `<div class="cg-boon warn"><h5><i class="fa-solid fa-triangle-exclamation"></i>Мандрагора-Арлекин</h5>
+            <p>По книге традицию принятия Мандрагор в труппу хранит <b>Маска Разбитого Миража</b>.</p></div>`
+        : "";
+      const masquesGrid = `<section class="cg-sec">
+        <h4><i class="fa-solid fa-wand-sparkles"></i>Маска Арлекинов (Труппа) <small>${HARLEQUIN_MASQUES.length} масок</small></h4>
+        ${mandrakeWarn}
+        ${renderCardsGrid(HARLEQUIN_MASQUES, S.harlequinMasque, "data-hq-masque", {
+          kind: "masque",
+          placeholder: "Поиск Маски Арлекинов…"
+        })}
+      </section>`;
+      tabBody = rolesHtml + masquesGrid;
+    } else if (activeTab === "exworld") {
+      const worldCards = EXODITE_MAIDEN_WORLDS.map(w => {
+        const on = (S.exoditeWorld || "standard") === w.id;
+        return `<a class="cg-ael-card ${on ? "on" : ""}" data-ex-world="${esc(w.id)}" data-tooltip="${esc(w.special)}">
+          <span class="cg-ael-card-head"><b>${esc(w.label)}</b></span>
+          <span class="cg-ael-chars">${esc(w.chars)}</span>
+          <small>${esc(w.special)}</small>
+        </a>`;
+      }).join("");
+      tabBody = `<section class="cg-sec">
+        <h4><i class="fa-solid fa-dragon"></i>Девичий Мир <small>4 каноничных варианта S / T</small></h4>
+        <div class="cg-ael-grid cg-ael-grid-compact">${worldCards}</div>
+      </section>
+      <section class="cg-sec">
+        <h4><i class="fa-solid fa-feather"></i>Название своего Девичьего Мира <small>необязательно · запишется в биографию</small></h4>
+        <input type="text" class="cg-ex-world-name" data-ex-world-name value="${esc(S.exoditeWorldName || "")}" placeholder="Например: Лиилан, Аэлин, Белиалос, Карнак…" maxlength="80" autocomplete="off"/>
+      </section>
+      <div class="cg-boon ok">
+        <h5><i class="fa-solid fa-leaf"></i>Памятка Экзодитов: Дух Мира и Скакуны</h5>
+        <p>Экзодиты отвергли Пути миров-кораблей и психокостяные технологии — их души после смерти уходят в <b>Дух Мира</b>. Черта «Экзодит» снимает требование Inf для миньонов-зверей, расширяет их лимит на <b>+P.b×2</b>, лишает их <b>Bestial</b> и <b>Stampede</b> в вашем присутствии и позволяет обучить до <b>P.b×3</b> зверей командам.</p>
+      </div>`;
+    }
+
+    // Динамические выборы характеристик для выбранных происхождений (и Братство Солнечной Вспышки)
+    const choicePickersHtml = activeTab !== "paths" && bundle.choiceSpecs.length
+      ? renderChoicePickersHtml(bundle.choiceSpecs, S.aelOriginPicks, "ael-pick", {
+          solarBrother: S.solarFlareBrother,
+          title: "Выбор характеристик происхождения"
+        })
+      : "";
+
+    // Предупреждения Друкхари (информативные, не блокируют работу)
+    const drWarnings = eff === "drukhari" ? checkDrukhariOriginRestrictions({
+      districtId: S.drukhariDistrict,
+      factionId: S.drukhariFaction,
+      subKey: S.subKey,
+      archKey: S.archKey
+    }) : [];
+    const drWarnHtml = drWarnings.length ? `<div class="cg-boon warn">
+      <h5><i class="fa-solid fa-triangle-exclamation"></i>Правила Комморры</h5>
+      <ul class="cg-aspir-notes">${drWarnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>
+    </div>` : "";
+
+    return `<div class="cg-split">
+      <div class="cg-col">
+        ${ynnariBanner}
+        <div class="cg-chips">${tabChips}</div>
+        ${tabBody}
+        ${choicePickersHtml}
+        ${drWarnHtml}
+      </div>
+      ${this._aeldariOriginDetailAside(bundle, eff, activeTab)}
+    </div>`;
+  }
+
+  /** Правая панель сводки выбранного происхождения Аэльдари (и Путей на вкладке Путей). */
+  _aeldariOriginDetailAside(bundle, eff, activeTab) {
+    const S = this.S;
+    const modEntries = Object.entries(bundle.resolvedMods || {});
+    const modChips = modEntries.map(([k, v]) => `<span class="cg-tag ${v > 0 ? "up" : "down"}">${esc(CHARACTERISTICS[k]?.abbr || k.toUpperCase())} ${fmtSigned(v)}</span>`).join("");
+
+    const kpis = [
+      bundle.fateMod ? `<span><small>Судьба</small><b>${fmtSigned(bundle.fateMod)}</b></span>` : "",
+      bundle.gpBonus ? `<span><small>Очки Снар.</small><b>+${bundle.gpBonus}</b></span>` : "",
+      bundle.infBonus ? `<span><small>Влияние</small><b>+${bundle.infBonus}</b></span>` : "",
+      bundle.woundsMod ? `<span><small>Раны</small><b>${fmtSigned(bundle.woundsMod)}</b></span>` : "",
+      bundle.prBonus ? `<span><small>Пси-рейтинг</small><b>+${bundle.prBonus}</b></span>` : "",
+      bundle.corExprs.length ? `<span><small>Порча</small><b>+${esc(bundle.corExprs.join(" + "))}</b></span>` : ""
+    ].filter(Boolean).join("");
+
+    const activeItems = [];
+    if (bundle.worldObj) activeItems.push({ kind: "Мир-Корабль", obj: bundle.worldObj, noStats: false });
+    if (bundle.districtObj) activeItems.push({ kind: "Район Комморры", obj: bundle.districtObj, noStats: false });
+    if (bundle.factionObj) activeItems.push({ kind: "Фракция Друкхари", obj: bundle.factionObj, noStats: Boolean(S.drukhariFactionNoStats) });
+    if (bundle.roleMaskObj) activeItems.push({
+      kind: "Мириада Масок",
+      obj: { label: `${bundle.roleMaskObj.name} (${bundle.roleMaskObj.rune})`, chars: "", special: bundle.roleMaskObj.benefit },
+      noStats: false
+    });
+    if (bundle.masqueObj) activeItems.push({ kind: "Маска Арлекинов", obj: bundle.masqueObj, noStats: false });
+    if (bundle.exoditeWorldObj) {
+      const exLabel = S.exoditeWorldName?.trim()
+        ? `${S.exoditeWorldName.trim()} — ${bundle.exoditeWorldObj.label}`
+        : bundle.exoditeWorldObj.label;
+      activeItems.push({ kind: "Девичий Мир", obj: { ...bundle.exoditeWorldObj, label: exLabel }, noStats: false });
+    }
+    if (bundle.bandObj) activeItems.push({ kind: "Корсарская Группа", obj: bundle.bandObj, noStats: Boolean(S.aelBandNoStats) });
+
+    const heroSubMap = {
+      azuriane: "Мир-Корабль, корсары и Пути Азуриан.",
+      drukhari: "Тёмный Город Комморра — районы и дома интриг.",
+      harlequin: "Танец Цегораха — Маска труппы и роль на сцене.",
+      exodite: "Девичьи Миры под защитой Мирового Духа."
+    };
+    const pathsBlock = activeTab === "paths" && walksPaths(S) ? this._pathsDetailPartHtml() : "";
+
+    const detailCards = activeItems.map(({ kind, obj, noStats }) => `<div class="cg-ael-detail-item">
+      <div class="cg-ael-detail-head"><small>${esc(kind)}</small><b>${esc(obj.label)}</b></div>
+      ${obj.chars ? `<span class="cg-ael-chars">${noStats ? "Без модификаторов статов (опция ГМ)" : esc(obj.chars)}</span>` : ""}
+      ${obj.special ? `<p>${esc(obj.special)}</p>` : ""}
+    </div>`).join("");
+
+    return `<aside class="cg-detail cg-ael-detail" data-scroll-key="ael-origin-detail">
+      <div class="cg-hero" style="--mc:${RACE_LOOK[S.raceKey]?.c || "#6fd6ff"}">
+        ${medal(S.raceKey, "lg")}
+        <div><h3>${esc(RACES[S.raceKey]?.label || "Аэльдари")}</h3><p>${esc(heroSubMap[eff] || "")}</p></div>
+      </div>
+      ${pathsBlock}
+      ${modChips ? `<h5>Модификаторы характеристик</h5><div class="cg-aspir-tags">${modChips}</div>` : ""}
+      ${kpis ? `<div class="cg-kpis cg-aspir-kpis">${kpis}</div>` : ""}
+      ${detailCards ? `<div class="cg-ael-detail-list">${detailCards}</div>` : `<div class="cg-empty"><i class="fa-solid fa-hand-pointer"></i>Выберите происхождение слева — здесь отобразятся его модификаторы и полное правило.</div>`}
+    </aside>`;
+  }
+
+  /** Левая колонка Путей Азуриан (для вкладки «Пути Азуриан» и резервного _pathsStep). */
+  _pathsTabColHtml() {
     const S = this.S, need = requiredPathKeys(this.arch);
     const groups = [...new Set(Object.values(AZURIANE_PATHS).map(p => p.group || "Прочие Пути"))];
     const g = groups.includes(S.pathGroup) ? S.pathGroup : groups[0];
@@ -256,6 +650,16 @@ export class CharGenOriginAlignMixin {
       </a>`;
     }).join("");
     const chips = groups.map(x => `<a class="cg-chip ${x === g ? "on" : ""}" data-pgroup="${esc(x)}">${esc(x)}<em>${Object.values(AZURIANE_PATHS).filter(p => (p.group || "Прочие Пути") === x).length}</em></a>`).join("");
+    return `<div class="cg-chips cg-ael-subchips">${chips}</div>
+      <div class="cg-grid paths">${cards}</div>
+      <p class="cg-hint"><i class="fa-solid fa-circle-info"></i> «Житель Мира-Корабля»: персонаж начинает с ${PATH_START_STEPS} Шагами в Путях (Новичок = 1, Следующий = 2, Мастер = 3, Заблудившийся = 4). Клик по Пути — добавить или убрать. Дружественные/Запретные навыки и дары Путей настраиваются на вкладке «Способности».</p>`;
+  }
+
+  /** Блок выбранных Путей и их ступеней для правой панели. */
+  _pathsDetailPartHtml() {
+    const S = this.S, need = requiredPathKeys(this.arch);
+    const chosen = S.paths.map(p => p.key);
+    const usedSteps = pathStepsUsed(S.paths);
     const list = S.paths.map((p, i) => {
       const P = AZURIANE_PATHS[p.key];
       const curCost = PATH_STEP_COST[p.grade] || 1;
@@ -274,18 +678,21 @@ export class CharGenOriginAlignMixin {
         <a class="cg-x" data-pdel="${i}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></a></div>`;
     }).join("");
     const focus = S.paths.length ? PATH_BOOK[S.paths.at(-1).key] : null;
+    return `<h5>Пути Азуриан <em>${usedSteps}/${PATH_START_STEPS} шагов</em></h5>
+      ${list ? `<div class="cg-path-list">${list}</div>` : `<div class="cg-note-box"><i class="fa-solid fa-hand-pointer"></i>Выберите Пути слева.</div>`}
+      ${need.length ? `<div class="cg-boon ${need.some(k => chosen.includes(k)) ? "ok" : "warn"}"><h5><i class="fa-solid ${need.some(k => chosen.includes(k)) ? "fa-circle-check" : "fa-triangle-exclamation"}"></i>Архетип «${esc(this.arch.name)}»</h5><p>Требует: ${esc(this.arch.requiredPath)}</p></div>` : ""}
+      ${focus ? `<p class="cg-hint"><b>${esc(AZURIANE_PATHS[S.paths.at(-1).key]?.label)}:</b> ${esc(focus.short || "")}</p>` : ""}`;
+  }
+
+  // ── II-бис. Пути (Азуриане, Иннари из мира-корабля) ─────────────────────
+  _pathsStep() {
+    const usedSteps = pathStepsUsed(this.S.paths);
     return `<div class="cg-split">
-      <div class="cg-col">
-        <div class="cg-chips">${chips}</div>
-        <div class="cg-grid paths">${cards}</div>
-        <p class="cg-hint"><i class="fa-solid fa-circle-info"></i> «Житель Мира-Корабля»: персонаж начинает с ${PATH_START_STEPS} Шагами в Путях (Новичок = 1, Следующий = 2, Мастер = 3, Заблудившийся = 4). Клик по Пути — добавить или убрать. Дружественные/Запретные навыки и дары Путей настраиваются на вкладке «Способности».</p>
-      </div>
+      <div class="cg-col">${this._pathsTabColHtml()}</div>
       <aside class="cg-detail">
         <div class="cg-hero" style="--mc:${RACE_LOOK.azuriane.c}"><span class="cg-medal lg" style="--mc:${RACE_LOOK.azuriane.c}"><span class="ring"></span><i class="fa-solid fa-route"></i></span>
           <div><h3>Пути <small>${usedSteps}/${PATH_START_STEPS} шагов</small></h3><p>Ай'элетхра — дисциплина, что удерживает душу эльдар от Той-Что-Жаждет.</p></div></div>
-        ${list ? `<div class="cg-path-list">${list}</div>` : `<div class="cg-empty"><i class="fa-solid fa-hand-pointer"></i>Выберите Пути слева.</div>`}
-        ${need.length ? `<div class="cg-boon ${need.some(k => chosen.includes(k)) ? "ok" : "warn"}"><h5><i class="fa-solid ${need.some(k => chosen.includes(k)) ? "fa-circle-check" : "fa-triangle-exclamation"}"></i>Архетип «${esc(this.arch.name)}»</h5><p>Требует: ${esc(this.arch.requiredPath)}</p></div>` : ""}
-        ${focus ? `<h5>${esc(AZURIANE_PATHS[S.paths.at(-1).key]?.label)}</h5><p class="cg-hint">${esc(focus.short || "")}</p>` : ""}
+        ${this._pathsDetailPartHtml()}
       </aside>
     </div>`;
   }
@@ -300,6 +707,10 @@ export class CharGenOriginAlignMixin {
     const g = groups.includes(S.archGroup) ? S.archGroup : "";
     const shown = list.filter(([, a]) => !g || archGroupOf(a) === g);
     const a = this.arch;
+    const bundle = this._aeldariBundle();
+    const archChoiceHtml = a && bundle?.archChoiceSpecs?.length
+      ? renderChoicePickersHtml(bundle.archChoiceSpecs, S.archCharPicks, "arch-pick", { title: "Выбор характеристик архетипа" })
+      : "";
     const groupLabel = x => x.replace(/^Империум\s*—\s*/i, "");
     const chips = groups.length > 1 ? `<div class="cg-arch-tools">
       <label class="cg-arch-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-arch-search placeholder="Найти архетип…" autocomplete="off"/></label>
@@ -338,6 +749,7 @@ export class CharGenOriginAlignMixin {
           ${a.talentsNote ? `<dt>${a.talents ? "" : "Таланты"}</dt><dd class="note">${esc(a.talentsNote)}</dd>` : ""}
           ${a.gear ? `<dt>Снаряжение</dt><dd>${esc(ruGearString(a.gear))}</dd>` : ""}
         </dl>
+        ${archChoiceHtml}
         ${a.trait ? `<div class="cg-boon"><h5><i class="fa-solid fa-star"></i>${esc(ruTraitEntry(a.trait.name))}</h5><p>${esc(a.trait.benefit || "")}</p></div>` : ""}
       ` : `<div class="cg-empty"><i class="fa-solid fa-hand-pointer"></i>Выберите архетип слева — здесь появится его полное описание.</div>`}</aside>
     </div>`;

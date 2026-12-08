@@ -9,6 +9,7 @@ import { evalTest } from "../helpers/test.mjs";
 import { changeInfamy, infamyContext, restoreInfamy, spendInfamy, painContext, spendPain, deadMightContext, spendDeadMight, VIRTUE_MIRROR } from "../apps/infamy-points.mjs";
 import { CHAR_APTITUDES, aptitudeCat, charAptitudeSet } from "../constants/advancement.mjs";
 import { buildBandSelectOptions, buildWorldSelectOptions, getBand, getWorld } from "../constants/aeldari-origins.mjs";
+import { isAeldariBranch, effectiveAeldariBranch, buildExoditeWorldOptions, getExoditeWorld } from "../constants/aeldari-chargen.mjs";
 import { PATH_BOOK, PATH_RULES } from "../constants/aeldari-path-book.mjs";
 import { activeRows, gradeFacts, pathRequirementIssue, pickChoices, tokenChips } from "../constants/aeldari-path-engine.mjs";
 import { AZURIANE_PATHS, PATH_GRADES, PATH_GRADE_ORDER, buildPathSelectOptions } from "../constants/aeldari-paths.mjs";
@@ -23,7 +24,7 @@ import { handWeaponIds } from "../combat/hand-shield.mjs";
 import { buildDrukhariDistrictOptions, buildDrukhariFactionOptions, getDrukhariDistrict, getDrukhariFaction } from "../constants/drukhari-factions.mjs";
 import { isHaemonculus } from "../constants/haemonculus.mjs";
 import { nightTabFor } from "../nightlords/core.mjs";
-import { buildMasqueOptions, getMasque } from "../constants/harlequin-masques.mjs";
+import { buildMasqueOptions, getMasque, buildHarlequinRoleMaskOptions, getHarlequinRoleMask } from "../constants/harlequin-masques.mjs";
 import { POSSESSION_TALENTS, TWIN_SPIRIT_DEMONS, manifestProfile, twinSpiritMeta } from "../constants/possession.mjs";
 import { AELDARI_RACES, RACES, RACE_GROUPS, SUBRACES } from "../constants/races.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
@@ -336,20 +337,30 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       context.pathRules = PATH_RULES;
     }
 
-    // Происхождение Аэльдари: Мир-Корабль и Корсарская Банда (вкладка Записи)
-    context.isDrukhari      = system.race === "drukhari";
-    context.showWorldOrigin = context.isAeldari && !context.isDrukhari;
+    // Происхождение Аэльдари (вкладка Записи): все 5 ветвей (включая Прошлое Иннари) и Полуэльдары
+    const effBranch = effectiveAeldariBranch(system.race, system.ynnariPast);
+    context.isDrukhari          = system.race === "drukhari";
+    context.showCraftworld      = effBranch === "azuriane" || system.race === "halfEldar";
+    context.showDrukhariOrigin  = effBranch === "drukhari";
+    context.showHarlequinOrigin = effBranch === "harlequin";
+    context.showExoditeOrigin   = effBranch === "exodite";
+    context.showCorsairBand     = isAeldariBranch(system.race);
+    context.showWorldOrigin     = context.showCraftworld;
     if (need("notes")) {
-      context.masqueOptions  = buildMasqueOptions(system.harlequinMasque || "");
-      context.selectedMasque = getMasque(system.harlequinMasque || "");
-      context.worldOptions   = buildWorldSelectOptions(system.world || "");
-      context.bandOptions    = buildBandSelectOptions(system.band || "");
-      context.selectedWorld  = getWorld(system.world || "");
-      context.selectedBand   = getBand(system.band || "");
-      context.drukhariFactionOptions = buildDrukhariFactionOptions(system.drukhariFaction || "");
-      context.selectedDrukhariFaction = getDrukhariFaction(system.drukhariFaction || "");
-      context.drukhariDistrictOptions = buildDrukhariDistrictOptions(system.drukhariDistrict || "");
+      context.masqueOptions            = buildMasqueOptions(system.harlequinMasque || "");
+      context.selectedMasque           = getMasque(system.harlequinMasque || "");
+      context.harlequinRoleMaskOptions = buildHarlequinRoleMaskOptions(system.harlequinRoleMask || "");
+      context.harlequinRoleMaskObj     = getHarlequinRoleMask(system.harlequinRoleMask || "");
+      context.worldOptions             = buildWorldSelectOptions(system.world || "");
+      context.bandOptions              = buildBandSelectOptions(system.band || "");
+      context.selectedWorld            = getWorld(system.world || "");
+      context.selectedBand             = getBand(system.band || "");
+      context.drukhariFactionOptions   = buildDrukhariFactionOptions(system.drukhariFaction || "");
+      context.selectedDrukhariFaction  = getDrukhariFaction(system.drukhariFaction || "");
+      context.drukhariDistrictOptions  = buildDrukhariDistrictOptions(system.drukhariDistrict || "");
       context.selectedDrukhariDistrict = getDrukhariDistrict(system.drukhariDistrict || "");
+      context.exoditeWorldOptions      = buildExoditeWorldOptions(system.exoditeWorld || "");
+      context.exoditeWorldObj          = getExoditeWorld(system.exoditeWorld || "standard");
     }
 
     // Телосложение: набор PNG-масок фигуры на вкладке «ТЕЛО» / «ЗАПИСИ».

@@ -157,7 +157,7 @@ export const RACES = {
     pastRaces: ["azuriane", "drukhari", "exodite"],
     chars: { ws:35, bs:35, s:25, t:25, ag:35, int:35, per:35, wp:35, fel:30 },
     bonusRolls: 2, bonusPoints: 10, charShift: 1,
-    fateRoll: "1d10: 1-3 → 1, 4-6 → 2, 7-9 → 3, 10 → 4",
+    fateBase: 1,
     traits: [
       { name: "Дары Цегораха / Базовые Черты Арлекина",
         benefit: "Natural Weapons (A.b, Кулаки; Extreme 8). Nimble (+10). Soul-Bound (Цегорах, защита Чёрной Библиотеки). Unnatural WS (+4), Unnatural BS (+4), Unnatural W (+2), Unnatural A (6/+2 сверх прошлых 4), Unnatural P (6/+2 сверх прошлых 4), Unnatural Senses (A.b). Сохраняет трейты прошлых архетипов. Автопроходит любые тесты против Страха (даже сверхъестественного). Теряет штрафы Illiengau (Эльдар) и Dorchacarrec (Друкхари), но сохраняет бонусы. Им труднее манипулировать; угрозы расе/камням душ/поглощению Хаосом не действуют — душа всегда возвращается к Цегораху.",
@@ -181,7 +181,7 @@ export const RACES = {
     // Illiengau, Stranger Among Human) дописываются из Азуриан ниже, после объявления RACES.
     chars: { ws:30, bs:30, s:25, t:30, ag:30, int:30, per:35, wp:30, fel:25 },
     bonusRolls: 2, bonusPoints: 7, charShift: 1,
-    fateRoll: "1d10: 1-6 → 1, 7-9 → 2, 10 → 3",
+    fateBase: 1,
     skills: "Acrobatics+10, Athletics+10, Awareness+10, Charm, Common Lore (Exodite), Common Lore (любые 2), Dodge, Navigation (Surface)+10, Linguistics (LamEldannar Exodite), Parry, Stealth, Survival+10, Scholastic Lore (Astromancy)+10, Scholastic Lore (Beasts)+10, Trade (любые 4)",
     skillsNote: "Trade (любые 4): два из них — +10.",
     talents: ["Catfall, Eldar Weapon Training, Heightened Senses (любые 3), Journeyman, Jaded, Resistance (любые 2), Slow Shift"],
@@ -584,6 +584,7 @@ export const SUBRACE_DATA = {
   // ── Субрасы Аэльдари ──
   eldanar: {
     label: "Эльданар", cost: 2500, parent: "azuriane",
+    fateMod: 1, infBestOf: 3, charChoice: "+2 к трём на выбор",
     effect: "Потомок Эльданеша. +3 ко всем характеристикам и ещё +2 к трём на выбор; +5 Inf (Inf бросается трижды, берётся лучший); +1 к максимуму Очков Судьбы. 3 Характеристики и 6 Навыков на выбор всегда дружественны. Не получает доп. Порчу от расы, Путей и иных источников. Чует эльдарские артефакты и руины — но и могущественные существа легко находят его.",
     charMods: { ws: 3, bs: 3, s: 3, t: 3, ag: 3, int: 3, per: 3, wp: 3, fel: 3, inf: 5 },
     traits: [{ name: "Blood of Eldanesh / Кровь Эльданеша",
@@ -643,6 +644,7 @@ export const SUBRACE_DATA = {
   truebornDrukhari: {
     archAdd: ["drCourtier"],
     label: "Истиннорождённый", cost: 1500, parent: "drukhari",
+    gpBonus: 3, bonusRollsAdd: 2, infBestOf: 2,
     effect: "Рождён естественным путём. Таланты «Пилот/Смелость/Всадник» +1 враждебнее; «Социальное» +1 дружественнее; Charm/Deceive/Scrutiny +1 дружественнее; Stealth/Survival +1 враждебнее. Талант Paranoia или Lightning Reflexes; Kabalite Weapon Training; +3 Очка Снаряжения; +6 улучшений стартового снаряжения (до R2); дважды бросок на Влияние (выбор большего); +2 броска характеристик или 11 Бонусных Очков. Доступ к архетипу Придворный.",
     talents: ["Paranoia или Lightning Reflexes", "Kabalite Weapon Training"],
     traits: []
@@ -652,6 +654,10 @@ export const SUBRACE_DATA = {
     label: "Мандрагора", cost: 2000, parent: "drukhari",
     effect: "Дитя теневого царства Элиндрах. +5 S/T, −10 I/F. Stealth → +10. Теряет талант Jaded. Таланты Disturbing Voice, Fearless, Unarmed Warrior. Стартовое снаряжение (кроме снаряжения/инструментов) → Glimmersteel Blade (Good.Q) и Xenohide Tunic. Архетипы: Убийца, Неприкаянный, Боец Ямы.",
     charMods: { s: 5, t: 5, int: -10, fel: -10 },
+    skills: ["Stealth+10"],
+    removesTalents: ["Jaded"],
+    gear: ["Glimmersteel Blade (Good.Q)", "Xenohide Tunic"],
+    replacesBaseGear: true,
     talents: ["Disturbing Voice", "Fearless", "Unarmed Warrior"],
     traits: [
       { name: "Unnatural Strength (4) / Сверхъест. Сила (4)", benefit: "+4 к Бонусу Силы.", rating: 4, hasRating: true, effects: { charBonusStat: "s", charBonusValue: 4 } },
@@ -665,7 +671,8 @@ export const SUBRACE_DATA = {
   wrack: {
     archOnly: ["drAssassin", "drAlchemist", "drOutcast", "drPitFighter", "drFreebooter", "drKabalite"],
     label: "Развалина", cost: 2000, parent: "drukhari",
-    effect: "Гемаколит, хирургически перестроенный Гемункулами. +5 S/T. Таланты Ambidextrous, Bulging Biceps, Resistance (Cold, Heat), Unarmed Warrior. Архетипы: Убийца, Алхимик, Неприкаянный, Боец Ямы, Вольный Стрелок, Кабалит. Элитный архетип Гемункул вдвое дешевле.",
+    note: "Можно улучшить один трейт за 3 очка снаряжения",
+    effect: "Гемаколит, хирургически перестроенный Гемункулами. +5 S/T. Таланты Ambidextrous, Bulging Biceps, Resistance (Cold, Heat), Unarmed Warrior. Архетипы: Убийца, Алхимик, Неприкаянный, Боец Ямы, Вольный Стрелок, Кабалит. Элитный архетип Гемункул вдвое дешевле. Можно улучшить один трейт за 3 очка снаряжения.",
     charMods: { s: 5, t: 5 },
     talents: ["Ambidextrous", "Bulging Biceps", "Resistance (Cold, Heat)", "Unarmed Warrior"],
     traits: [
@@ -674,7 +681,7 @@ export const SUBRACE_DATA = {
       { name: "Machine (2) / Машина (2)", benefit: "+2 AP естественной брони; но иммунен к Haywire и лечится ремонтом и медикаментами.", rating: 2, hasRating: true, effects: {} },
       { name: "Toxic (2) / Токсичный (2)", benefit: "Интегрированное рукопашное оружие (природное) получает Toxic (2).", rating: 2, hasRating: true, effects: {} },
       { name: "Wrack’s Body / Тело Развалины",
-        benefit: "Не носит немодифицированную броню (но Size 0). Best.Q Инъекторы в руках; постоянно имеет Best.Q Аптечку, Good.Q Комби-Инструмент, Следовательский Набор и Пыточные Инструменты. Сам ставит импланты/кибернетику за минуту. Броня = Machine + Natural Armour. При потере сознания/гибели создаёт Очко Боли. Трейты можно улучшать у Гемункула (услуга R3): Machine/Multiple Arms/Natural Armour/Toxic/Unnatural S/T → до (4). При создании 1 стартовый трейт можно улучшить бесплатно, ещё один — за 3 Очка Снаряжения.", effects: {} }
+        benefit: "Не носит немодифицированную броню (но Size 0). Best.Q Инъекторы в руках; постоянно имеет Best.Q Аптечку, Good.Q Комби-Инструмент, Следовательский Набор и Пыточные Инструменты. Сам ставит импланты/кибернетику за минуту. Броня = Machine + Natural Armour. При потере сознания/гибели создаёт Очко Боли. Трейты можно улучшать у Гемункула (услуга R3): Machine/Multiple Arms/Natural Armour/Toxic/Unnatural S/T → до (4). Можно улучшить один трейт за 3 очка снаряжения.", effects: {} }
     ]
   }
 };

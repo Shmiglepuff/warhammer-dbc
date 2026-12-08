@@ -8,6 +8,7 @@ import { CREATION_ROLL_CHARS } from "../shared.mjs";
 import { imperialFaithByKey, TRUE_FAITH_BOOK_NOTES } from "../../../constants/imperial-faith.mjs";
 import { navigatorHouseByKey } from "../../../constants/navigator-houses.mjs";
 import { sanitizeSpliceState, spliceResolvedTraits } from "../../../constants/splice-adaptations.mjs";
+import { isAeldariBranch, effectiveAeldariBranch, computeAeldariOriginBundle } from "../../../constants/aeldari-chargen.mjs";
 
 export class ApplyCreationMixin {
   /**
@@ -21,10 +22,29 @@ export class ApplyCreationMixin {
     faith = null, geneSeed = null, paths = null,
     gearPicks = null, gearLibraryPicks = null, skillPicks = null, talentPicks = null,
     psychicPicks = null, techPicks = null, navigatorHouse = null, spliceAdaptations = null,
-    infValue = null, gearPointPicks = null, loyal = null
+    infValue = null, gearPointPicks = null, loyal = null, aeldariOrigin = null
   }) {
     const { race, arch, sub, past, pastKey } =
       this._resolveCreation({ raceKey, subraceKey, archKey, ynnariPast, harlequinPast });
+    const isAelBranch = isAeldariBranch(raceKey);
+    const aelEffBranch = isAelBranch
+      ? effectiveAeldariBranch(raceKey, raceKey === "ynnari" ? ynnariPast : harlequinPast)
+      : "";
+    const aelBundle = isAelBranch
+      ? computeAeldariOriginBundle({
+          raceKey,
+          ynnariPast: raceKey === "ynnari" ? (ynnariPast || "") : "",
+          harlequinPast: raceKey === "harlequin" ? (harlequinPast || "") : "",
+          ...(aeldariOrigin || {}),
+          world: aeldariOrigin?.world || aeldariOrigin?.aelWorld || "",
+          band: aeldariOrigin?.band || aeldariOrigin?.aelBand || "",
+          aelBandNoStats: Boolean(aeldariOrigin?.bandNoStats ?? aeldariOrigin?.aelBandNoStats)
+        }, { arch, sub })
+      : null;
+    const psyAwakeningOn = Boolean(aeldariOrigin?.psyAwakening && ["azuriane", "exodite"].includes(aelEffBranch));
+    const ynnariRevenantOn = Boolean(aeldariOrigin?.ynnariRevenant && raceKey === "ynnari");
+    const aelPrBonus = Number(aelBundle?.prBonus) || 0;
+    const drukhariDropImm = Boolean(aeldariOrigin?.drukhariDropImmortality && raceKey === "drukhari" && !subraceKey);
     const aspirList = Array.isArray(aspirations) ? aspirations : (Array.isArray(aspirations?.list) ? aspirations.list : null);
     const aspFx = (!Array.isArray(aspirations) && aspirations?.autoApply !== false) ? (aspirations?.fx || null) : null;
     const divFx = divination?.autoApply !== false ? (divination?.fx || null) : null;
@@ -43,6 +63,17 @@ export class ApplyCreationMixin {
       "system.ynnariPast":    raceKey === "ynnari"    ? (ynnariPast || "")    : "",
       "system.harlequinPast": raceKey === "harlequin" ? (harlequinPast || "") : ""
     };
+    // Происхождение Аэльдари: сохраняем Мир-Корабль, Банду, Коммораг, Маску/Роль, Девичий Мир.
+    if (isAelBranch && aeldariOrigin) {
+      updates["system.world"]             = aeldariOrigin.world || aeldariOrigin.aelWorld || "";
+      updates["system.band"]              = aeldariOrigin.band || aeldariOrigin.aelBand || "";
+      updates["system.drukhariFaction"]   = aeldariOrigin.drukhariFaction || "";
+      updates["system.drukhariDistrict"]  = aeldariOrigin.drukhariDistrict || "";
+      updates["system.harlequinMasque"]   = aeldariOrigin.harlequinMasque || "";
+      updates["system.harlequinRoleMask"] = aeldariOrigin.harlequinRoleMask || "";
+      updates["system.exoditeWorld"]      = aeldariOrigin.exoditeWorld || "";
+      updates["system.exoditeWorldName"]  = aeldariOrigin.exoditeWorldName || "";
+    }
     const tradition = imperialFaithByKey(faith?.key);
     if (tradition) {
       updates["system.imperialFaith.traditionKey"] = tradition.key;
@@ -59,18 +90,46 @@ export class ApplyCreationMixin {
     if (arch?.isPsyker)     updates["system.isPsyker"]     = true;
     if (arch?.isTechpriest) updates["system.isTechpriest"] = true;
     if (arch?.psykerClass)  updates["system.psyker.class"] = arch.psykerClass;
-    // Азуриане — псайкеры (трейт Psyker, «Древнее Мастерство»); то же для Иннари/Арлекина с Прошлым Азуриан
-    if (["azuriane", "exodite"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey)) updates["system.isPsyker"] = true;
-    // Стартовая Порча расы + субрасы + архетипа + Стремлений/Предсказания (Зверолюд/Гарпия/Нага/Мутант +5, Чародей/Псайкер +1, Ведьма +1d5).
+    // Азуриане / Экзодиты — псайкеры (трейт Psyker, «Древнее Мастерство»); также Ревенант Иннари и Пси-Пробуждение.
+    if (["azuriane", "exodite"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey)
+        || ynnariRevenantOn || psyAwakeningOn || aelPrBonus > 0) {
+      updates["system.isPsyker"] = true;
+    }
+    // Стартовая Порча расы + субрасы + архетипа + происхождений Аэльдари + Стремлений/Предсказания.
+    // Will of Cegorach: Арлекин всегда с 0 Порчи; Эльданар не получает доп. Порчу от происхождений/Путей.
     const extraCorMod = (Number(aspFx?.cor) || 0) + (Number(divFx?.cor) || 0);
-    if (!(this.actor.system.corruption?.value > 0)) {
+    if (raceKey === "harlequin") {
+      updates["system.corruption.value"] = 0;
+    } else if (!(this.actor.system.corruption?.value > 0)) {
+      const isEldanar = subraceKey === "eldanar";
       let corSum = 0;
-      for (const src of [race?.startCor, sub?.startCor, arch?.startCor]) {
-        if (!src) continue;
-        corSum += (typeof src === "number") ? src : (await this._rollWoundsFormula(String(src)));
+      if (!isEldanar) {
+        for (const src of [race?.startCor, sub?.startCor, arch?.startCor]) {
+          if (!src) continue;
+          corSum += (typeof src === "number") ? src : (await this._rollWoundsFormula(String(src)));
+        }
+        for (const expr of (aelBundle?.corExprs || [])) {
+          if (!expr) continue;
+          const s = String(expr).trim();
+          const num = Number(s);
+          if (Number.isFinite(num)) corSum += num;
+          else if (s.startsWith("-")) corSum -= (await this._rollWoundsFormula(s.slice(1)));
+          else corSum += (await this._rollWoundsFormula(s));
+        }
+        corSum += extraCorMod;
       }
-      corSum += extraCorMod;
       if (corSum > 0) updates["system.corruption.value"] = corSum;
+    }
+    // Безумие Аэльдари: Druchiiten (Друкхари) → нет Безумия (0); Crystal Mind (Азуриане/Экзодиты) → ½ стартового Безумия.
+    if (raceKey === "drukhari") {
+      updates["system.insanity.value"] = 0;
+    } else if ((["azuriane", "exodite"].includes(raceKey) || ["azuriane", "exodite"].includes(pastKey))
+        && !this.actor.getFlag("warhammer-dbc", "crystalMindHalved")) {
+      const curIns = (Number(this.actor.system.insanity?.value) || 0) + (Number(divFx?.insanity) || 0);
+      if (curIns > 0) {
+        updates["system.insanity.value"] = Math.floor(curIns / 2);
+        updates["flags.warhammer-dbc.crystalMindHalved"] = true;
+      }
     }
     if (raceKey !== "custodes" && aspirList?.length) {
       updates["system.aspirations"] = aspirList;
@@ -100,7 +159,7 @@ export class ApplyCreationMixin {
     const w0 = await this._rollWoundsFormula(arch?.wounds);
     const subWBonus = (sub?.traits || []).reduce((s, t) => s + (Number(t.effects?.woundsBonus) || 0), 0);
     const hrAstartes = getAstartesHouseruleMods({ type: this.actor.type || "character", system: { race: raceKey } });
-    const extraWoundsMod = (Number(aspFx?.wounds) || 0) + (Number(divFx?.wounds) || 0);
+    const extraWoundsMod = (Number(aspFx?.wounds) || 0) + (Number(divFx?.wounds) || 0) + (Number(aelBundle?.woundsMod) || 0);
     const rawWoundsMax = Number(this.actor._source?.system?.wounds?.max ?? this.actor.system.wounds?.max) || 0;
     const w  = w0 ? Math.max(1, w0 + (Number(race?.woundsMod) || 0) + (Number(past?.woundsMod) || 0) + extraWoundsMod) : 0;
     if (w && rawWoundsMax === 0) {
@@ -118,6 +177,16 @@ export class ApplyCreationMixin {
         if (updates[path] != null) updates[path] += v;
       }
     }
+    // Модификаторы характеристик Аэльдари (происхождения, выборы архетипа и субрасы — только к базе пустых х-к).
+    if (aelBundle) {
+      for (const src of [aelBundle.resolvedMods, aelBundle.resolvedArchMods, aelBundle.resolvedSubMods]) {
+        for (const [k, v] of Object.entries(src || {})) {
+          if (k === "inf" || !v) continue;
+          const path = `system.characteristics.${k}.base`;
+          if (updates[path] != null) updates[path] = Math.max(1, updates[path] + Number(v));
+        }
+      }
+    }
     // Модификаторы характеристик от Стремлений и Предсказания (только к базе пустых х-к).
     for (const src of [aspFx?.chars, divFx?.chars]) {
       for (const [k, v] of Object.entries(src || {})) {
@@ -128,11 +197,18 @@ export class ApplyCreationMixin {
     // Мастер уже посчитал Inf (база расы + 1d5 или бросок архетипа, корбук стр. 4) — от него
     // зависят Очки Снаряжения, поэтому берём его значение, а не бросаем заново.
     // Книга Трона Revised (стр. 9): стартовое Влияние лоялиста не выше 60 (65 при старте от 20 000+ xp).
-    const loyalInfCap = alignment === "loyalist" ? ((Number(this.actor.system.experience?.total) || 0) >= 20000 ? 65 : 60) : Infinity;
+    // К Аэльдари имперский кап лоялистов НЕ применяется!
+    const loyalInfCap = (alignment === "loyalist" && !isAelBranch)
+      ? ((Number(this.actor.system.experience?.total) || 0) >= 20000 ? 65 : 60)
+      : Infinity;
     if (infValue != null && (chars.inf?.base || 0) === 0) updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, Number(infValue) || 0);
     else if (arch?.infRoll && (chars.inf?.base || 0) === 0) {
       const infv = await this._rollWoundsFormula(arch.infRoll);
-      if (infv) updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, infv);
+      if (infv) {
+        const dropImmBonus = drukhariDropImm ? (await this._rollWoundsFormula("3d5")) : 0;
+        const infTotal = infv + (Number(sub?.charMods?.inf) || 0) + (Number(aelBundle?.infBonus) || 0) + dropImmBonus;
+        updates["system.characteristics.inf.base"] = Math.min(loyalInfCap, infTotal);
+      }
     }
 
     // Склонности персонажа (8 выбранных; «Общее» всегда присутствует автоматически).
@@ -159,9 +235,91 @@ export class ApplyCreationMixin {
         .map(i => i.id);
       if (staleIds.length) await this.actor.deleteEmbeddedDocuments("Item", staleIds);
     }
+    if (drukhariDropImm && Array.isArray(raceTraits)) {
+      raceTraits = raceTraits.filter(t => !/The Price of Immortality|Цена Бессмертия/i.test(String(t?.name || "")));
+      const staleImm = this.actor.items
+        .filter(i => i.type === "trait" && /The Price of Immortality|Цена Бессмертия/i.test(String(i.name || "")))
+        .map(i => i.id);
+      if (staleImm.length) await this.actor.deleteEmbeddedDocuments("Item", staleImm);
+    }
     traits += await this._createTraitsFromList(raceTraits, race?.label || raceKey);
-    if (past?.traits) traits += await this._createTraitsFromList(past.traits, past.label || pastKey);
+    let pastTraits = Array.isArray(past?.traits) ? past.traits : null;
+    // Канон (Ответвления, стр. 80, 82, 2612): переход Друкхари в Иннари или Арлекины снимает Жажду Душ и Безбожие.
+    if (pastTraits && (raceKey === "ynnari" || raceKey === "harlequin") && pastKey === "drukhari") {
+      pastTraits = pastTraits.filter(t => !/Through the Pain|Через Боль|Godless|Безбожник/i.test(String(t?.name || "")));
+    }
+    if (pastTraits) traits += await this._createTraitsFromList(pastTraits, past.label || pastKey);
     if (sub?.traits) traits += await this._createTraitsFromList(sub.traits, sub.label || subraceKey);
+    if (raceKey === "harlequin") {
+      const myriad = this.actor.items.filter(i => i.type === "trait" && /Myriad Masks|Мириада Масок/i.test(String(i.name || "")));
+      if (myriad.length > 1) {
+        const dupIds = myriad.slice(1).map(i => i.id);
+        await this.actor.deleteEmbeddedDocuments("Item", dupIds);
+        traits = Math.max(0, traits - dupIds.length);
+      }
+    }
+    // Черты происхождений Аэльдари (Мир-Корабль, Банда, Коммораг, Маска, Роль Труппы).
+    if (aelBundle?.originTraits?.length) {
+      if (aelBundle.roleMaskObj) {
+        const wantRoleName = `Роль Труппы: ${aelBundle.roleMaskObj.name} (${aelBundle.roleMaskObj.rune})`;
+        const staleRoleIds = this.actor.items
+          .filter(i => i.type === "trait" && /^Роль Труппы:/i.test(String(i.name || "")) && i.name !== wantRoleName)
+          .map(i => i.id);
+        if (staleRoleIds.length) await this.actor.deleteEmbeddedDocuments("Item", staleRoleIds);
+      }
+      const existingNames = new Set(this.actor.items.filter(i => i.type === "trait").map(i => i.name));
+      const toCreate = [];
+      for (const tr of aelBundle.originTraits) {
+        if (!tr?.name) continue;
+        const isRoleMask = tr.source === "Мириада Масок" && aelBundle.roleMaskObj;
+        const traitName = isRoleMask
+          ? `Роль Труппы: ${aelBundle.roleMaskObj.name} (${aelBundle.roleMaskObj.rune})`
+          : tr.name;
+        if (existingNames.has(traitName)) continue;
+        existingNames.add(traitName);
+        const roleFx = (isRoleMask && aelBundle.roleMaskObj.id === "light") ? { initMod: 1, speedMod: 1 } : {};
+        toCreate.push({
+          name: traitName,
+          type: "trait",
+          img: "icons/svg/upgrade.svg",
+          system: {
+            benefit: tr.benefit || tr.summary || "",
+            source: tr.source || "Происхождение Аэльдари",
+            hasRating: false,
+            rating: 0,
+            effects: { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0, sizeMod: 0, ...roleFx }
+          }
+        });
+      }
+      if (toCreate.length) {
+        await this.actor.createEmbeddedDocuments("Item", toCreate);
+        traits += toCreate.length;
+      }
+    }
+    // Иннари: Пробуждение Ревенанта (Дисциплина Ревенанта, мин. PR 1).
+    if (ynnariRevenantOn) {
+      const revTraits = [{
+        name: "Пробуждение Ревенанта (Дисциплина Ревенанта)",
+        benefit: "Поток душ Иннеада пробуждает психический дар Иннари: открывает Дисциплину Ревенанта и поднимает базовый Пси-Рейтинг минимум до 1.",
+        hasRating: true, rating: 1, effects: {}
+      }];
+      if (!this.actor.items.some(i => i.type === "trait" && /^(Psyker|Psy Rating)\b/i.test(String(i.name || "")))) {
+        revTraits.push({
+          name: "Psy Rating (1) / Пси-Рейтинг (1)",
+          benefit: "Базовый Пси-Рейтинг 1 (Пробуждение Ревенанта, Иннари).",
+          hasRating: true, rating: 1, effects: {}
+        });
+      }
+      traits += await this._createTraitsFromList(revTraits, "Иннари: Пробуждение Ревенанта");
+    }
+    // Азуриане / Экзодиты: Пси-Пробуждение M41–M42 (+2 бPR сверх лимита и +550 XP на психосилы).
+    if (psyAwakeningOn) {
+      traits += await this._createTraitsFromList([{
+        name: "Пси-Пробуждение M41–M42 (+2 бPR)",
+        benefit: "Эпоха Великого Разлома (M41–M42): +2 к базовому Пси-Рейтингу (бPR) сверх обычного лимита и +550 XP на психосилы при создании.",
+        hasRating: true, rating: 2, effects: {}
+      }], "Пси-Пробуждение M41–M42");
+    }
     // Субраса может удалять часть расовых Черт (напр. Тзаангор теряет Natural Weapons, Aversion to Order, Stepchildren of the Gods).
     if (Array.isArray(sub?.removesTraits) && sub.removesTraits.length) {
       const rmIds = this.actor.items
@@ -234,14 +392,30 @@ export class ApplyCreationMixin {
       house?.talents || [],
       nlx.talents
     );
+    const removedTalents = [
+      ...(Array.isArray(sub?.removesTalents) ? sub.removesTalents : []),
+      ...(archKey === "aelAeldarii" ? ["Jaded"] : [])
+    ].map(x => String(x || "").trim().toLowerCase()).filter(Boolean);
+    const isRemovedTalent = (entry) => {
+      if (!removedTalents.length) return false;
+      const cleaned = String(entry || "").replace(/[.;]+$/g, "").trim();
+      const base = cleaned.split("/")[0].replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
+      return removedTalents.includes(base) || removedTalents.includes(cleaned.toLowerCase());
+    };
+    const talFiltered = removedTalents.length
+      ? talRaw.flatMap(r => this._splitTopLevel(String(r))).filter(e => !isRemovedTalent(e))
+      : talRaw;
+    const picksFiltered = (Array.isArray(talentPicks) && removedTalents.length)
+      ? talentPicks.filter(e => !isRemovedTalent(e))
+      : talentPicks;
     const srcLabel = `${race?.label || raceKey}${arch ? ` / ${arch.name}` : ""}`;
-    let talents = await this._applyStartingTalents(talRaw, srcLabel, talentPicks);
+    let talents = await this._applyStartingTalents(talFiltered, srcLabel, picksFiltered);
     if (divFx?.talents?.length) {
       talents += await this._applyStartingTalents(divFx.talents, `Предсказание: ${divination?.name || divination?.id || ""}`);
     }
     const psyText = [...talRaw, race?.talentsNote, past?.talentsNote, sub?.talentsNote, arch?.talentsNote].filter(Boolean).join(" ");
     const psyMatch = psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+психосил/i) || (/психосил/i.test(psyText) ? psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)/i) : null);
-    const psyBudget = psyMatch ? Number(psyMatch[1].replace(/\s/g, "")) || 0 : 0;
+    const psyBudget = (psyMatch ? Number(psyMatch[1].replace(/\s/g, "")) || 0 : 0) + (psyAwakeningOn ? 550 : 0);
     const psychicPowers = await this._grantCreationPsychicPowers(psychicPicks, srcLabel, psyBudget);
     const techMatch = psyText.match(/(\d[\d\s]*)\s*(?:xp|хр|опыта)\s+на\s+техночудес/i);
     const techBudget = techMatch ? Number(techMatch[1].replace(/\s/g, "")) || 0 : 0;
@@ -313,14 +487,33 @@ export class ApplyCreationMixin {
       await initGodProperty(this.actor);
       if (loyal.affil) await setAffiliation(this.actor, loyal.affil.kind, loyal.affil.name);
     }
-    let gearN = await this._grantCreationGear({ race, past, sub, arch, isAstartes: raceKey === "astartes", gearPicks, gearLibraryPicks });
+    let gearN = await this._grantCreationGear({
+      race, past, sub, arch, isAstartes: raceKey === "astartes",
+      raceKey, ynnariPast, harlequinPast,
+      harlequinMasque: aeldariOrigin?.harlequinMasque || this.actor.system.harlequinMasque || "",
+      aeldariOrigin, gearPicks, gearLibraryPicks
+    });
     if (gearPointPicks?.length) gearN += await this._grantGearPoints(gearPointPicks);
 
     await this.actor.setFlag("warhammer-dbc", "setupDone", true);
     // Новый персонаж начинает с полным запасом Очков Судьбы / Бесчестья и Очков Веры (отдельные пулы).
+    // Исключение: Друкхари используют Очки Боли (в system.fate), которые стартуют с 0, а не с полного W.b!
     const postPools = {};
+    if (isAelBranch) {
+      const prRawText = [race?.talents, past?.talents, sub?.talents, arch?.talents, arch?.trait?.benefit].flat().filter(Boolean).join(" ");
+      let startPR = 0;
+      for (const m of prRawText.matchAll(/Psy Rating\s*\(\s*[×x]\s*(\d+)\s*\)/gi)) startPR = Math.max(startPR, Number(m[1]) || 0);
+      for (const m of prRawText.matchAll(/\bPR\s*(\d+)/gi)) startPR = Math.max(startPR, Number(m[1]) || 0);
+      let targetPR = startPR + aelPrBonus + (psyAwakeningOn ? 2 : 0);
+      if (ynnariRevenantOn) targetPR = Math.max(1, targetPR);
+      const curPR = Number(this.actor.system.psyker?.rating) || 0;
+      if (targetPR > curPR) {
+        postPools["system.psyker.rating"] = targetPR;
+        postPools["system.isPsyker"] = true;
+      }
+    }
     const extraInfPt = Number(divFx?.infPoint) || 0;
-    if (extraInfPt > 0 && !this.actor.getFlag("warhammer-dbc", "divInfPointApplied")) {
+    if (extraInfPt > 0 && raceKey !== "drukhari" && !this.actor.getFlag("warhammer-dbc", "divInfPointApplied")) {
       const curMax = Math.max(
         Number(this.actor._source?.system?.fate?.max) || 0,
         Number(this.actor.system.fate?.max) || 0
@@ -329,7 +522,7 @@ export class ApplyCreationMixin {
       postPools["system.fate.max"] = nextMax;
       postPools["system.fate.value"] = Math.max(Number(this.actor.system.fate?.value) || 0, nextMax);
       postPools["flags.warhammer-dbc.divInfPointApplied"] = true;
-    } else if (this.actor.system.alignment === "loyalist" && (this.actor.system.fate?.max || 0) > (this.actor.system.fate?.value || 0)) {
+    } else if (raceKey !== "drukhari" && (this.actor.system.alignment === "loyalist" || isAelBranch) && (this.actor.system.fate?.max || 0) > (this.actor.system.fate?.value || 0)) {
       postPools["system.fate.value"] = this.actor.system.fate.max;
     }
     if (this.actor.system.hasTrueFaith && (this.actor.system.faithPoints?.max || 0) > (this.actor.system.faithPoints?.value || 0)) {

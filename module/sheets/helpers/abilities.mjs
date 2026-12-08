@@ -14,6 +14,7 @@ import { IMPERIAL_FAITH_TRADITIONS }  from "../../constants/imperial-faith.mjs";
 import { TALENT_MECH }                from "../../constants/talent-mechanics.mjs";
 import { splitName }                  from "../../constants/power-colors.mjs";
 import { miracleMetaByName }          from "../../helpers/toad-rules.mjs";
+import { isAeldariBranch }            from "../../constants/aeldari-chargen.mjs";
 
 // Карта «полное имя таланта → тип (папка компендиума)» + порядок типов — для
 // группировки талантов на листе (стр. 62-105). Берётся из индекса компендиума
@@ -267,11 +268,15 @@ export function applyFaithContext(context, actor, system, allItems, needFaith) {
   context.faithPrayers  = allItems.filter(i => i.type === "talent" && i.system.specialization === "Молитва Воодушевления").map(faithCard).sort(byName);
 }
 
-/** Заполнить стремления и флаг Предсказания (вкладка «Записи»). Кустодии не выбирают Стремлений (гл. II, стр. 17). */
+/** Заполнить стремления и флаг Предсказания (вкладка «Записи»). Кустодии не выбирают Стремлений (гл. II, стр. 17); у Аэльдари пустой блок скрывается. */
 export function applyAspirationsContext(context, system) {
   context.showDivination = isDivinationsEnabled() || Boolean(String(system.bio?.divination || "").trim());
-  context.hideAspirations = system.race === "custodes";
-  context.aspirationsHeaderHint = system.alignment === "loyalist"
+  const isAel = isAeldariBranch(system.race);
+  const rawAspirations = Array.isArray(system.aspirations) ? system.aspirations.filter(Boolean) : [];
+  context.hideAspirations = system.race === "custodes" || (isAel && rawAspirations.length === 0);
+  // Аэльдари не относятся к Империуму (даже при alignment === "loyalist") — никогда не показываем «Мотивация Империума».
+  const aspAlign = isAel ? "neutral" : system.alignment;
+  context.aspirationsHeaderHint = aspAlign === "loyalist"
     ? "// до 3 из Гордости / Мотивации Империума / Слабости"
     : "// до 3 из Гордости / Мотивации / Позора";
   if (context.hideAspirations) {
@@ -279,15 +284,15 @@ export function applyAspirationsContext(context, system) {
     context.aspirations = [];
     return;
   }
-  const aspTables = aspirationTablesFor(system.alignment);
+  const aspTables = aspirationTablesFor(aspAlign);
   context.aspirationGroups = aspTables.map(t => ({
     label:   t.label,
     entries: ASPIRATIONS[t.key].map(e => ({ id: `${t.key}:${e.n}`, name: e.name, mods: e.mods }))
   }));
-  context.aspirations = (Array.isArray(system.aspirations) ? system.aspirations : []).map((a, idx) => {
+  context.aspirations = rawAspirations.map((a, idx) => {
     if (a && a.custom) return { idx, custom: true, id: "", name: a.name || "Своё", mods: a.mods || "", desc: a.desc || "" };
     const e = aspirationById(a?.id || a);
-    return { idx, custom: false, id: a?.id || a || "", name: e?.name || "—", mods: e?.mods || "", desc: aspirationDesc(e, system.alignment) };
+    return { idx, custom: false, id: a?.id || a || "", name: e?.name || "—", mods: e?.mods || "", desc: aspirationDesc(e, aspAlign) };
   });
 }
 
@@ -318,7 +323,8 @@ export function applyTraitsContext(context, allItems) {
     const src = String(s.source || "");
     const fl  = i.flags?.["warhammer-dbc"] || {};
     const group = (fl.eliteGrant || fl.nlNecro || /Элитный архетип/i.test(src)) ? "Элитный архетип"
-      : /^(Происхождение|Путь во тьму|Наследие Легиона|Полк|Обет|Малый Ордос)/i.test(nm.ru) || fl.loyalAffil ? "Происхождение и наследие"
+      : /^(Происхождение|Путь во тьму|Наследие Легиона|Полк|Обет|Малый Ордос|Роль Труппы)/i.test(nm.ru) || fl.loyalAffil
+        || /^(Мир-Корабль|Корсарская Банда|Район Комморага|Фракция Друкхари|Маска |Мириада Масок|Девичий Мир|Кабал |Культ |Ковен |Происхождение Аэльдари)/i.test(src) ? "Происхождение и наследие"
       : /Unnatural|Сверхъест|Size|Размер|Nimble|Amphib|Gene-?Seed|Геносем|Dark Sight|Тёмное Зрение|Machine|Машина|From Beyond|Daemonic|Демонич/i.test(i.name) ? "Природа тела"
       : "Прочие черты";
     return {

@@ -4,6 +4,7 @@
 import { CHARACTERISTICS, APTITUDES } from "../../constants/characteristics.mjs";
 import { CHAR_APTITUDES, CHAR_COST, SKILL_COST, aptitudeCat, virtueXpModeEnabled } from "../../constants/advancement.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF, groupSkillKeyOf } from "../../constants/skills.mjs";
+import { SUBRACE_DATA } from "../../constants/races.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { CH, APT_MAX, APT_CHAR_KEYS, APT_SPEC_META, APT_CHAR_ICON, APT_PRESETS } from "./constants.mjs";
 import { radarSVG } from "./visuals.mjs";
@@ -42,16 +43,24 @@ function parseSkillEntryToDef(raw) {
 
 export class CharGenCharsAptitudesMixin {
   _newSets() {
-    const b = this.sheet._creationBonusRolls(this.S.raceKey, this._pastKey());
+    const b = this.sheet._creationBonusRolls(this.S.raceKey, this._pastKey()) + (Number(SUBRACE_DATA[this.S.subKey]?.bonusRollsAdd) || 0);
     this.S.sets = [this.sheet._rollCharSet(b), this.sheet._rollCharSet(b)];
     this.S.active = 0; this.S.assign = {}; this.S.armed = null; this.S.rolled = false;
   }
 
   _base() {
     const b = this.sheet._creationCharSum(this.resolved);
-    for (const [k, v] of Object.entries(this._loyalOriginMods())) b[k] = (b[k] || 0) + v;
-    for (const [k, v] of Object.entries(this._affilMods())) b[k] = (b[k] || 0) + v;
+    for (const [k, v] of Object.entries(this._loyalOriginMods?.() || {})) b[k] = (b[k] || 0) + v;
+    for (const [k, v] of Object.entries(this._affilMods?.() || {})) b[k] = (b[k] || 0) + v;
     for (const [k, v] of Object.entries(this._aspirAndDivCharMods?.() || {})) b[k] = (b[k] || 0) + v;
+    const bundle = this._aeldariBundle?.();
+    if (bundle) {
+      for (const src of [bundle.resolvedMods, bundle.resolvedArchMods, bundle.resolvedSubMods]) {
+        for (const [k, v] of Object.entries(src || {})) {
+          if (v) b[k] = (b[k] || 0) + v;
+        }
+      }
+    }
     return b;
   }
 
@@ -72,7 +81,9 @@ export class CharGenCharsAptitudesMixin {
   /** Лучшие броски — в характеристики, которые усиливает архетип, затем по базе расы. */
   _autoAssign() {
     const S = this.S, vals = S.sets[S.active]?.vals || [], base = this._base(), bon = this.arch?.charBonus || {};
-    const order = [...CH].sort((a, b) => ((bon[b] || 0) - (bon[a] || 0)) || ((base[b] || 0) - (base[a] || 0)));
+    const archPickBon = this._aeldariBundle?.()?.resolvedArchMods || {};
+    const archWeight = k => (bon[k] || 0) + (archPickBon[k] || 0);
+    const order = [...CH].sort((a, b) => (archWeight(b) - archWeight(a)) || ((base[b] || 0) - (base[a] || 0)));
     const idx = vals.map((v, i) => i).sort((a, b) => vals[b] - vals[a]);
     S.assign = {}; order.forEach((k, n) => { S.assign[k] = idx[n]; }); S.armed = null; S.rolled = true;
   }
@@ -115,7 +126,10 @@ export class CharGenCharsAptitudesMixin {
     const isPariah = ["pariah", "stunted"].includes(S.subKey);
     const pastKey = this._pastKey();
     const isPsyker = !isPariah && Boolean(
-      arch?.isPsyker || ["azuriane", "exodite"].includes(S.raceKey) || ["azuriane", "exodite"].includes(pastKey) || (S.psyPicks?.length > 0)
+      arch?.isPsyker || S.ynnariRevenant || S.psyAwakening
+      || ["azuriane", "exodite"].includes(S.raceKey)
+      || ["azuriane", "exodite"].includes(pastKey)
+      || (S.psyPicks?.length > 0)
     );
     const isTech = Boolean(
       arch?.isTechpriest || arch?.race === "mechanicus" || arch?.grantsWarPlate || arch?.grantsImplants || (S.techPicks?.length > 0)
@@ -235,11 +249,23 @@ export class CharGenCharsAptitudesMixin {
       </div>`).join("");
     const pool = vals.map((v, i) => i).filter(i => !used.has(i));
     const aspirCharMods = this._aspirAndDivCharMods?.() || {};
+    const bundle = this._aeldariBundle?.() || null;
     const slots = CH.map(k => {
       const vi = S.assign[k], has = vi != null, t = tot[k];
-      const up = (this.arch?.charBonus || {})[k];
-      const mod = aspirCharMods[k] || 0;
-      const modBadge = mod ? `<span class="cg-slot-mod ${mod > 0 ? "up" : "down"}" data-tooltip="Модификатор от Стремлений / Предсказания">${mod > 0 ? `+${mod}` : `−${Math.abs(mod)}`}</span>` : "";
+      const up = (this.arch?.charBonus || {})[k] || (bundle?.resolvedArchMods?.[k] || 0);
+      const origM = bundle?.resolvedMods?.[k] || 0;
+      const archM = bundle?.resolvedArchMods?.[k] || 0;
+      const subM = bundle?.resolvedSubMods?.[k] || 0;
+      const aspM = aspirCharMods[k] || 0;
+      const totalMod = origM + archM + subM + aspM;
+      const tipParts = [];
+      if (origM) tipParts.push(`Происхождение: ${origM > 0 ? `+${origM}` : `−${Math.abs(origM)}`}`);
+      if (archM) tipParts.push(`Выбор архетипа: ${archM > 0 ? `+${archM}` : `−${Math.abs(archM)}`}`);
+      if (subM) tipParts.push(`Выбор субрасы: ${subM > 0 ? `+${subM}` : `−${Math.abs(subM)}`}`);
+      if (aspM) tipParts.push(`Стремления/Предсказание: ${aspM > 0 ? `+${aspM}` : `−${Math.abs(aspM)}`}`);
+      const modBadge = totalMod
+        ? `<span class="cg-slot-mod ${totalMod > 0 ? "up" : "down"}" data-tooltip="${esc(tipParts.join(" · "))}">${totalMod > 0 ? `+${totalMod}` : `−${Math.abs(totalMod)}`}</span>`
+        : "";
       return `<div class="cg-slot ${has ? "full" : ""} ${up > 0 ? "fav" : ""}" data-char="${k}">
         <span class="ab">${CHARACTERISTICS[k].abbr}</span>
         <span class="lb">${CHARACTERISTICS[k].label}</span>
@@ -249,6 +275,9 @@ export class CharGenCharsAptitudesMixin {
         ${up > 0 ? `<span class="fv" data-tooltip="Архетип даёт бонус к этой характеристике"><i class="fa-solid fa-star"></i></span>` : ""}
       </div>`;
     }).join("");
+    const origSummary = bundle?.summaryLines?.length
+      ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-sparkles"></i>Учтено в базе</h5><ul class="cg-aspir-notes">${bundle.summaryLines.slice(0, 6).map(line => `<li>${esc(line)}</li>`).join("")}</ul></div>`
+      : "";
     return `<div class="cg-chars ${S.rolled ? "" : "rolling"}">
       <div class="cg-col">
         <div class="cg-sets">${sets}</div>
@@ -271,7 +300,8 @@ export class CharGenCharsAptitudesMixin {
           <span><small>Лучшая</small><b>${CHARACTERISTICS[CH.reduce((m, k) => tot[k] > tot[m] ? k : m, CH[0])].abbr}</b></span>
           <span><small>Слабая</small><b>${CHARACTERISTICS[CH.reduce((m, k) => tot[k] < tot[m] ? k : m, CH[0])].abbr}</b></span>
         </div>
-        <p class="cg-hint">Значения заносятся только в пустые характеристики листа. Влияние: ${this._infValue() ?? "—"} (база расы + 1d5 или бросок архетипа + Стремления) — от него зависят Очки Снаряжения.</p>
+        <p class="cg-hint">Значения заносятся только в пустые характеристики листа. Влияние: ${this._infValue() ?? "—"} (база расы + 1d5 или бросок архетипа + бонусы) — от него зависят Очки Снаряжения.</p>
+        ${origSummary}
       </aside>
     </div>`;
   }
