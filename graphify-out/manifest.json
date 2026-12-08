@@ -528,9 +528,9 @@
     "semantic_hash": ""
   },
   "module/constants/bestiary-portraits.mjs": {
-    "mtime": 1796669813.7011456,
-    "seen": 1796725810.9344244,
-    "ast_hash": "90b3ba9694a5a6dd1f138a3939644bf8",
+    "mtime": 1796759630.729975,
+    "seen": 1796759780.8076346,
+    "ast_hash": "177f9132a99e8f6baa3192247d55a45e",
     "semantic_hash": ""
   },
   "module/constants/bestiary-tyranids.mjs": {
@@ -1620,9 +1620,9 @@
     "semantic_hash": ""
   },
   "system.json": {
-    "mtime": 1796759349.7009134,
-    "seen": 1796759600.291374,
-    "ast_hash": "f73747874e9ff02e64e339b9c182714f",
+    "mtime": 1796759707.133071,
+    "seen": 1796759780.808251,
+    "ast_hash": "8d42e785b5aa05937eae1674594ccd1e",
     "semantic_hash": ""
   },
   "warhammer-dbc.mjs": {
@@ -3654,9 +3654,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
-    "mtime": 1796759382.6968098,
-    "seen": 1796759600.2903497,
-    "ast_hash": "21fca6c34e37e6e32cfd59faeaebc59c",
+    "mtime": 1796759735.5179808,
+    "seen": 1796759780.8073957,
+    "ast_hash": "cfbb8ee3417db4b92c21258e37c24de6",
     "semantic_hash": ""
   },
   "assets/body/female/scan/scan.json": {
@@ -3684,9 +3684,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796759349.7474222,
-    "seen": 1796759600.2913816,
-    "ast_hash": "c96c75f5830e7e490b4e73b489fe0fa5",
+    "mtime": 1796759735.5511372,
+    "seen": 1796759780.8082585,
+    "ast_hash": "e6de1599f95f1ab6b53b8d99305a4bcd",
     "semantic_hash": ""
   },
   "assets/icons/gi/CREDITS.md": {
@@ -3828,123 +3828,123 @@
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/chaos_cultist.webp": {
-    "mtime": 1796076105.7301385,
-    "seen": 1796642982.910556,
-    "ast_hash": "9bc4c2e3d0d0f7fc8fdaf7df10b5854a",
+    "mtime": 1796759630.45287,
+    "seen": 1796759780.8082898,
+    "ast_hash": "197c1c7f9e42e9b778309c7f3c434a5b",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/csm_apostle.webp": {
-    "mtime": 1796076105.2096882,
-    "seen": 1796642982.910557,
-    "ast_hash": "23320c65e976d8c87293a6c874c73ff6",
+    "mtime": 1796759630.455967,
+    "seen": 1796759780.8082962,
+    "ast_hash": "fe6d26cec4a443c88a4118f5a570c6c5",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/csm_berzerker.webp": {
-    "mtime": 1796076104.8084495,
-    "seen": 1796642982.9105582,
-    "ast_hash": "ad9df1c3acf26c6475a90399ddac5d5f",
+    "mtime": 1796759630.457516,
+    "seen": 1796759780.8082974,
+    "ast_hash": "57074164e63f5214aa5738046e78d119",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/csm_helbrute.webp": {
-    "mtime": 1796076105.3731756,
-    "seen": 1796642982.910559,
-    "ast_hash": "86aad105fe155181ebba1cb7fef990fb",
+    "mtime": 1796759630.4595883,
+    "seen": 1796759780.8082998,
+    "ast_hash": "d16eaeffa9dec4ef521a5cc69d198491",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/csm_marine.webp": {
-    "mtime": 1796076104.0637393,
-    "seen": 1796642982.9105604,
-    "ast_hash": "fd0d30576a7f7c9df4d285976a7f99c2",
+    "mtime": 1796759630.4611344,
+    "seen": 1796759780.8083007,
+    "ast_hash": "7b7e9613ba87b5f7baf700b678039a9b",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/csm_noise.webp": {
-    "mtime": 1796076105.0239758,
-    "seen": 1796642982.9105613,
-    "ast_hash": "832c55db70520bfddc679232e4997d9c",
+    "mtime": 1796759630.4628956,
+    "seen": 1796759780.8083022,
+    "ast_hash": "0c74be7397f0d81be7703785010ffda9",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/csm_raptor.webp": {
-    "mtime": 1796076104.2687752,
-    "seen": 1796642982.9105625,
-    "ast_hash": "dedf909b44f699d495146366b9e88465",
+    "mtime": 1796759630.4649034,
+    "seen": 1796759780.8083057,
+    "ast_hash": "bed4c543ca411c115842c5a00f4a9658",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/csm_sorcerer.webp": {
-    "mtime": 1796076104.6221538,
-    "seen": 1796642982.9105632,
-    "ast_hash": "9cf77f35f8111f29c2095ca2ed426662",
+    "mtime": 1796759630.467908,
+    "seen": 1796759780.8083076,
+    "ast_hash": "0cd82438b248b5e8f25cd3d06646e16a",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/csm_terminator.webp": {
-    "mtime": 1796076104.4568582,
-    "seen": 1796642982.9105647,
-    "ast_hash": "70c83b02fa3722e75b326488cbf85e08",
+    "mtime": 1796759630.4689085,
+    "seen": 1796759780.8083093,
+    "ast_hash": "dff18f5dae4a646256c5577ec9ed7014",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_bloodletter.webp": {
-    "mtime": 1796076106.0992062,
-    "seen": 1796642982.9105654,
-    "ast_hash": "949d88e19efc695209d6e79d6d9c09ab",
+    "mtime": 1796759630.470907,
+    "seen": 1796759780.8083115,
+    "ast_hash": "49e1b6fc8e4270ced77da2e272e3af28",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_bloodthirster.webp": {
-    "mtime": 1796076106.2687223,
-    "seen": 1796642982.9105663,
-    "ast_hash": "81b77c931db93b60f2afa198d6438772",
+    "mtime": 1796759630.4728968,
+    "seen": 1796759780.8083127,
+    "ast_hash": "f328c620a96b83950b50985a26e52a86",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_daemonette.webp": {
-    "mtime": 1796076107.4920986,
-    "seen": 1796642982.9105675,
-    "ast_hash": "948db2c64675b68557c2b93760a901b5",
+    "mtime": 1796759630.4737806,
+    "seen": 1796759780.8083138,
+    "ast_hash": "170a65c20ebede48a2bdcaa14b7ec85b",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_fleshhound.webp": {
-    "mtime": 1796076106.4174783,
-    "seen": 1796642982.9105685,
-    "ast_hash": "19e348afc4d68bb603792970bbe8ead9",
+    "mtime": 1796759630.4764893,
+    "seen": 1796759780.8083172,
+    "ast_hash": "109b315e15b1fedb3e7fc5ce55a873eb",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_guo.webp": {
-    "mtime": 1796076106.783553,
-    "seen": 1796642982.9105697,
-    "ast_hash": "5b1d75c8d8e1e79e9d22fca99f8c9404",
+    "mtime": 1796759630.4780421,
+    "seen": 1796759780.8083181,
+    "ast_hash": "c45576fab3495b648d57d4b35b1aed90",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_horror.webp": {
-    "mtime": 1796076107.1322403,
-    "seen": 1796642982.9105704,
-    "ast_hash": "5b95ae1cfc6ee49759bf7b481c670c03",
+    "mtime": 1796759630.4790416,
+    "seen": 1796759780.8083193,
+    "ast_hash": "5d0722c64e3fd56518a656c6ec53cf87",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_kos.webp": {
-    "mtime": 1796076107.6625607,
-    "seen": 1796642982.9105716,
-    "ast_hash": "370498b576519fe0358556c7c02496c1",
+    "mtime": 1796759630.4817126,
+    "seen": 1796759780.8083217,
+    "ast_hash": "045abf62887a6cf34364c8525384c076",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_loc.webp": {
-    "mtime": 1796076107.3163228,
-    "seen": 1796642982.9105723,
-    "ast_hash": "4072a565d202f1a1362ab2c5f1e008c3",
+    "mtime": 1796759630.4832797,
+    "seen": 1796759780.8083231,
+    "ast_hash": "fbf8d7a2beeb11732d6c86d16d4862a4",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_plaguebearer.webp": {
-    "mtime": 1796076106.599053,
-    "seen": 1796642982.9105732,
-    "ast_hash": "74992783df85dfd94017a3e864f09e69",
+    "mtime": 1796759630.4853442,
+    "seen": 1796759780.8083255,
+    "ast_hash": "cb677a659f5b4fae63028756ef25d8a3",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_plaguemarine.webp": {
-    "mtime": 1796076106.9507406,
-    "seen": 1796642982.9105747,
-    "ast_hash": "8e58fba11d9e2e262e7f2b428c64a1da",
+    "mtime": 1796759630.4874303,
+    "seen": 1796759780.808328,
+    "ast_hash": "306af810456e8b460556be3d443e074f",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dae_spawn.webp": {
-    "mtime": 1796076107.8291798,
-    "seen": 1796642982.9105754,
-    "ast_hash": "1816934d4800fb4b6be178b12ede1e2c",
+    "mtime": 1796759630.4895012,
+    "seen": 1796759780.8083313,
+    "ast_hash": "02f8a60d319b115e859dfd85b21e22a9",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/dru_haemonculus.webp": {
@@ -3972,9 +3972,9 @@
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/ganger_underhive.webp": {
-    "mtime": 1796076105.893055,
-    "seen": 1796642982.91058,
-    "ast_hash": "b8ef19d438fbb0a27d065eaf2f2ad955",
+    "mtime": 1796759630.4938147,
+    "seen": 1796759780.808344,
+    "ast_hash": "5ec29e47558f9b2f081bf96421157ae3",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/gsc_acolyte.webp": {
@@ -3990,117 +3990,117 @@
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_arbites.webp": {
-    "mtime": 1796076100.7692492,
-    "seen": 1796642982.9105825,
-    "ast_hash": "6a9b4296928f463b275c73036c699ce0",
+    "mtime": 1796759630.4953606,
+    "seen": 1796759780.8083482,
+    "ast_hash": "4fe16c35a4b20f69d570025caed3c38c",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_assassin.webp": {
-    "mtime": 1796076103.1869113,
-    "seen": 1796642982.9105835,
-    "ast_hash": "fbd1e0f4875cc641c19c40ba8eeb0a88",
+    "mtime": 1796759630.4969141,
+    "seen": 1796759780.8083491,
+    "ast_hash": "d948a8e75ede282b0292260c9fa3f162",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_civilian.webp": {
-    "mtime": 1796076101.6722806,
-    "seen": 1796642982.9105842,
-    "ast_hash": "5304bad9e03d7361b60171cf0de223c2",
+    "mtime": 1796759630.4989872,
+    "seen": 1796759780.8083518,
+    "ast_hash": "6c1bd08fd366b9b07b992675c26edb9a",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_commissar.webp": {
-    "mtime": 1796076100.60692,
-    "seen": 1796642982.9105852,
-    "ast_hash": "7db7956d60494fb8d3e87fc9ea20ceb6",
+    "mtime": 1796759630.500552,
+    "seen": 1796759780.808353,
+    "ast_hash": "1ac1f737681830f9049199ca93080c30",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_custodes.webp": {
-    "mtime": 1796076103.356801,
-    "seen": 1796642982.910586,
-    "ast_hash": "eeb0666d5e4ea2fb536bf0df0bb469d9",
+    "mtime": 1796759630.5026274,
+    "seen": 1796759780.8083556,
+    "ast_hash": "f6359b9fb78ed5a2f854d33259727f62",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_cybermastiff.webp": {
-    "mtime": 1796076100.954246,
-    "seen": 1796642982.910587,
-    "ast_hash": "c1eef30f77d16b7c310a3f8164aaa2eb",
+    "mtime": 1796759630.504654,
+    "seen": 1796759780.8083582,
+    "ast_hash": "c85759ed1f571a6831c3f5e8a7c823f1",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_guardsman.webp": {
-    "mtime": 1796076100.214246,
-    "seen": 1796642982.9105878,
-    "ast_hash": "bbe3e115b3c23bb3793b0ca1cba106b9",
+    "mtime": 1796759630.5071602,
+    "seen": 1796759780.808363,
+    "ast_hash": "1bbd7ea86be25bd15662d2737908fb9d",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_inquisitor.webp": {
-    "mtime": 1796076102.192319,
-    "seen": 1796642982.9105892,
-    "ast_hash": "538f39a057228b9a786d9bb08a9d3715",
+    "mtime": 1796759630.5090542,
+    "seen": 1796759780.8083653,
+    "ast_hash": "0f4b9fd5f9b6367dfd5e84ed44e68f15",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_kasrkin.webp": {
-    "mtime": 1796076100.4426813,
-    "seen": 1796642982.91059,
-    "ast_hash": "aba256a5bb836315a247585d1106bd69",
+    "mtime": 1796759630.511057,
+    "seen": 1796759780.8083665,
+    "ast_hash": "c86ca61e1b41cb99bb5a91b31962195e",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_navigator.webp": {
-    "mtime": 1796076102.522964,
-    "seen": 1796642982.910591,
-    "ast_hash": "c48c3fc79b3006f68706869b554546b0",
+    "mtime": 1796759630.5126438,
+    "seen": 1796759780.8083682,
+    "ast_hash": "d9c74bd358c48f29ef33c92fe6c08f53",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_ogryn.webp": {
-    "mtime": 1796076101.8480854,
-    "seen": 1796642982.910592,
-    "ast_hash": "5692d7dbd00722b11a92cb2c6924a7fc",
+    "mtime": 1796759630.5136442,
+    "seen": 1796759780.8083715,
+    "ast_hash": "7cf3872712a1eb077d0682887d7d345d",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_psyker.webp": {
-    "mtime": 1796076102.3655007,
-    "seen": 1796642982.9105928,
-    "ast_hash": "a6434f7e3a5e1299746eea658dcc99f7",
+    "mtime": 1796759630.5167387,
+    "seen": 1796759780.808375,
+    "ast_hash": "10ecb8de5e9ff5518dbbd79634232616",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_ratling.webp": {
-    "mtime": 1796076102.016822,
-    "seen": 1796642982.9105937,
-    "ast_hash": "e55383e8a15f36f969ea05f4dcca1122",
+    "mtime": 1796759630.518739,
+    "seen": 1796759780.808376,
+    "ast_hash": "df4a1a7d756ad07d2432599f79812256",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_repentia.webp": {
-    "mtime": 1796076102.8629704,
-    "seen": 1796642982.9105945,
-    "ast_hash": "ab70e7686d8df8d8eb078357814158f6",
+    "mtime": 1796759630.5207386,
+    "seen": 1796759780.8083773,
+    "ast_hash": "baacdd033e4ff7f21a387a81abfe3204",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_servitor.webp": {
-    "mtime": 1796076101.1171987,
-    "seen": 1796642982.9105954,
-    "ast_hash": "28d6fd41c1304aa435df68b5194e9a0a",
+    "mtime": 1796759630.5226762,
+    "seen": 1796759780.80838,
+    "ast_hash": "3d975d00759c49ba4815272c780e3007",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_silence.webp": {
-    "mtime": 1796076103.0209703,
-    "seen": 1796642982.9105964,
-    "ast_hash": "0dc1b875d5043e3348f3e9f569708ec7",
+    "mtime": 1796759630.524782,
+    "seen": 1796759780.8083825,
+    "ast_hash": "3ef2ed856f7dfc0a59c87ca0fc63ae1d",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_sister.webp": {
-    "mtime": 1796076102.6891818,
-    "seen": 1796642982.9105973,
-    "ast_hash": "90ff9b686cabf96a0b1d787ab08780dc",
+    "mtime": 1796759630.526326,
+    "seen": 1796759780.8083835,
+    "ast_hash": "6da71c9b95141d50ab79ccc8d2b2314e",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_skitarii.webp": {
-    "mtime": 1796076101.4593184,
-    "seen": 1796642982.9106047,
-    "ast_hash": "1aea6d9c7fec8d2040e72e3676b0d873",
+    "mtime": 1796759630.5278811,
+    "seen": 1796759780.8083851,
+    "ast_hash": "40d408e957bed8b93eaf094f5f90b0ce",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/imp_techpriest.webp": {
-    "mtime": 1796076101.2715442,
-    "seen": 1796642982.910606,
-    "ast_hash": "2b4e0088af3bcfd010e1b9e3b11de09f",
+    "mtime": 1796759630.5299437,
+    "seen": 1796759780.808387,
+    "ast_hash": "e52c2e17fc9811660a8c916a56ea771a",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/nec_warrior.webp": {
@@ -4110,9 +4110,9 @@
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/nl_marine.webp": {
-    "mtime": 1796076105.5461533,
-    "seen": 1796642982.9106076,
-    "ast_hash": "a0a36962e20ecfc0de1640f5dbf19d5a",
+    "mtime": 1796759630.5314875,
+    "seen": 1796759780.8083894,
+    "ast_hash": "b95157d9f68f39aabdb4e48fdfbea486",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/ork_boy.webp": {
@@ -4140,21 +4140,21 @@
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/sm_librarian.webp": {
-    "mtime": 1796076103.8854635,
-    "seen": 1796642982.9106128,
-    "ast_hash": "e57901ae269af38fceba8c6a7a3d6cb9",
+    "mtime": 1796759630.5366535,
+    "seen": 1796759780.8084044,
+    "ast_hash": "0b6038b78cf577ce437859709dce3415",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/sm_tactical.webp": {
-    "mtime": 1796076103.522071,
-    "seen": 1796642982.9106138,
-    "ast_hash": "871ff851d8133f6bd2a58b62f8cd6b98",
+    "mtime": 1796759630.5387514,
+    "seen": 1796759780.8084068,
+    "ast_hash": "a0782235bdbe2930f5395841b02d89eb",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/sm_terminator.webp": {
-    "mtime": 1796076103.7005618,
-    "seen": 1796642982.9106147,
-    "ast_hash": "02e10c6c4453d82a8d48449af5e3358b",
+    "mtime": 1796759630.540398,
+    "seen": 1796759780.8084095,
+    "ast_hash": "4fffc4ec4755f3179b2309301858c3be",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/tau_battlesuit.webp": {
@@ -4176,21 +4176,21 @@
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/tyr_gaunt.webp": {
-    "mtime": 1796076108.0191483,
-    "seen": 1796642982.9106195,
-    "ast_hash": "81a35cf535083bd47455bd4a51b21984",
+    "mtime": 1796759630.5426552,
+    "seen": 1796759780.8084168,
+    "ast_hash": "870dd441e7b22806d1ef0f84ac6a3c3e",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/tyr_genestealer.webp": {
-    "mtime": 1796076108.2173228,
-    "seen": 1796642982.9106205,
-    "ast_hash": "11f62d78b7d8cb881cb5b800447267f9",
+    "mtime": 1796759630.5445335,
+    "seen": 1796759780.8084178,
+    "ast_hash": "ca4da3ea051880af57a722da268e5a41",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/tyr_lictor.webp": {
-    "mtime": 1796076108.3980665,
-    "seen": 1796642982.9106212,
-    "ast_hash": "891923e1818bf04c47b396747752a0fc",
+    "mtime": 1796759630.5460854,
+    "seen": 1796759780.8084188,
+    "ast_hash": "be73936d8e2b41e6a72e601cc24bae44",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/tyr_tyrant.webp": {
@@ -4200,9 +4200,9 @@
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/tyr_zoanthrope.webp": {
-    "mtime": 1796076108.5511036,
-    "seen": 1796642982.9106233,
-    "ast_hash": "d565a342c22783087b39555ca9762b7f",
+    "mtime": 1796759630.5486753,
+    "seen": 1796759780.8084235,
+    "ast_hash": "bb1d810c0d88e06c1139c890d9da3b39",
     "semantic_hash": ""
   },
   "assets/bestiary/portraits/vot_hearthguard.webp": {
@@ -4266,123 +4266,123 @@
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/chaos_cultist.webp": {
-    "mtime": 1796076370.302554,
-    "seen": 1796642982.9106333,
-    "ast_hash": "301b428bda90c3325573e167b6d18c7c",
+    "mtime": 1796759630.550232,
+    "seen": 1796759780.808436,
+    "ast_hash": "31d0c73ea09dff479fe08fdf16303759",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/csm_apostle.webp": {
-    "mtime": 1796076370.3252523,
-    "seen": 1796642982.9106343,
-    "ast_hash": "dc743283693c28fe12bf0e77f6552420",
+    "mtime": 1796759630.5522978,
+    "seen": 1796759780.8084414,
+    "ast_hash": "9369d417db1783305cf0d2c2b21679ab",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/csm_berzerker.webp": {
-    "mtime": 1796076370.3513331,
-    "seen": 1796642982.9106355,
-    "ast_hash": "afd85a81f8564de15039e025c691a681",
+    "mtime": 1796759630.5539644,
+    "seen": 1796759780.808442,
+    "ast_hash": "d765d372b3d3d5acc0239efe691332b4",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/csm_helbrute.webp": {
-    "mtime": 1796076370.3710237,
-    "seen": 1796642982.9106362,
-    "ast_hash": "00d65db1fa8b0b757722d6e56a0d7948",
+    "mtime": 1796759630.555517,
+    "seen": 1796759780.8084447,
+    "ast_hash": "a33a0511030a24af60bfa570d17df297",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/csm_marine.webp": {
-    "mtime": 1796076370.3903787,
-    "seen": 1796642982.9106374,
-    "ast_hash": "513a0d39123386a500699ce6aa76e063",
+    "mtime": 1796759630.5570636,
+    "seen": 1796759780.8084457,
+    "ast_hash": "f2d6adaf357e98ae2c3fb03d3c01b5f1",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/csm_noise.webp": {
-    "mtime": 1796076370.4084134,
-    "seen": 1796642982.910638,
-    "ast_hash": "2492b2403485f996a9ff662721137c8b",
+    "mtime": 1796759630.5586026,
+    "seen": 1796759780.808447,
+    "ast_hash": "0fcac1fb8fdae689675a598b015594de",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/csm_raptor.webp": {
-    "mtime": 1796076370.4279945,
-    "seen": 1796642982.910639,
-    "ast_hash": "997be81c0b4ad5f766e754c1e4a0d396",
+    "mtime": 1796759630.56015,
+    "seen": 1796759780.8084505,
+    "ast_hash": "b4c37b563be7780270ecb33f655b00e4",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/csm_sorcerer.webp": {
-    "mtime": 1796076370.4470577,
-    "seen": 1796642982.9106398,
-    "ast_hash": "54f35d9a8ad7a1abe2d5d8cc5d63f804",
+    "mtime": 1796759630.5619059,
+    "seen": 1796759780.8084526,
+    "ast_hash": "6cb6a9b60e7f8ab5db447df12254b833",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/csm_terminator.webp": {
-    "mtime": 1796076370.4651077,
-    "seen": 1796642982.910641,
-    "ast_hash": "dda7809a33cfd9c309e7e86ec84b2c27",
+    "mtime": 1796759630.5632737,
+    "seen": 1796759780.8084536,
+    "ast_hash": "2a091a985eaf20390838589978d57128",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_bloodletter.webp": {
-    "mtime": 1796076370.4839408,
-    "seen": 1796642982.9106417,
-    "ast_hash": "f76aa83a2e949e4590f1fcec900344e9",
+    "mtime": 1796759630.5642767,
+    "seen": 1796759780.808456,
+    "ast_hash": "fb2d9681c722a6238bc0b3df51fe33d5",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_bloodthirster.webp": {
-    "mtime": 1796076370.503011,
-    "seen": 1796642982.9106424,
-    "ast_hash": "25bde9d1f72f49a6356a098c61493cd0",
+    "mtime": 1796759630.5663946,
+    "seen": 1796759780.808457,
+    "ast_hash": "366546a95b3e8a04b5c5718e9ea194d2",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_daemonette.webp": {
-    "mtime": 1796076370.5205376,
-    "seen": 1796642982.9106433,
-    "ast_hash": "5cf944160b76f6fa60dad94513bcb0b8",
+    "mtime": 1796759630.5673945,
+    "seen": 1796759780.808458,
+    "ast_hash": "14753edac7966c96fa925e0f7b7d9e1a",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_fleshhound.webp": {
-    "mtime": 1796076370.540716,
-    "seen": 1796642982.9106443,
-    "ast_hash": "4aa90fd2def7d257140b148470813cad",
+    "mtime": 1796759630.5693953,
+    "seen": 1796759780.8084607,
+    "ast_hash": "8672dc31f54fa2aaf63e22104cc3744e",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_guo.webp": {
-    "mtime": 1796076370.5601401,
-    "seen": 1796642982.910645,
-    "ast_hash": "16349b34391e97c62cdd67dc23ae8e23",
+    "mtime": 1796759630.570763,
+    "seen": 1796759780.808462,
+    "ast_hash": "14b40533e6b35d5a89602b8fa17781c0",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_horror.webp": {
-    "mtime": 1796076370.5826206,
-    "seen": 1796642982.910646,
-    "ast_hash": "b1518ef7f58d4492bf634a4fc6d7a474",
+    "mtime": 1796759630.572311,
+    "seen": 1796759780.8084629,
+    "ast_hash": "b77ea7147e97624e0c5d3744451eb34f",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_kos.webp": {
-    "mtime": 1796076370.6003766,
-    "seen": 1796642982.9106467,
-    "ast_hash": "63f4119fb7cfb7541bb2aa444638278e",
+    "mtime": 1796759630.5738559,
+    "seen": 1796759780.8084652,
+    "ast_hash": "24da79cd530faa37e428062c1595d999",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_loc.webp": {
-    "mtime": 1796076370.6173873,
-    "seen": 1796642982.9106476,
-    "ast_hash": "0d78f52601a59a5d1daa6cde3a4c31b8",
+    "mtime": 1796759630.575914,
+    "seen": 1796759780.8084662,
+    "ast_hash": "eb7b40a1f24ab88c4cb5d7b6cc8c1fe1",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_plaguebearer.webp": {
-    "mtime": 1796076370.635969,
-    "seen": 1796642982.9106486,
-    "ast_hash": "563010c8242a3d9ed1fc2803d7bf6759",
+    "mtime": 1796759630.5774655,
+    "seen": 1796759780.8084686,
+    "ast_hash": "ebdd9f225fda9d0ad7708d8b50880edb",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_plaguemarine.webp": {
-    "mtime": 1796076370.6550431,
-    "seen": 1796642982.9106495,
-    "ast_hash": "bbbc89655dc7b6d06356121ee4417905",
+    "mtime": 1796759630.5790188,
+    "seen": 1796759780.8084707,
+    "ast_hash": "5c98a729d84b7bf90f0ab00e20cc7cd6",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dae_spawn.webp": {
-    "mtime": 1796076370.6745715,
-    "seen": 1796642982.9106503,
-    "ast_hash": "418404f9b155456e121b861a0c4f3f74",
+    "mtime": 1796759630.580565,
+    "seen": 1796759780.8084743,
+    "ast_hash": "e0476e2a138a5fa9ed03715c68f9db73",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/dru_haemonculus.webp": {
@@ -4410,9 +4410,9 @@
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/ganger_underhive.webp": {
-    "mtime": 1796076370.7770267,
-    "seen": 1796642982.910655,
-    "ast_hash": "10c6516d6c97314cb58845c36df68405",
+    "mtime": 1796759630.5836837,
+    "seen": 1796759780.808486,
+    "ast_hash": "d49e737cd85f68f0b80aa2aa1dd59fd7",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/gsc_acolyte.webp": {
@@ -4428,117 +4428,117 @@
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_arbites.webp": {
-    "mtime": 1796076370.8386798,
-    "seen": 1796642982.9106581,
-    "ast_hash": "b01602bb25a8f9ff57a5298d905253dd",
+    "mtime": 1796759630.5852864,
+    "seen": 1796759780.8084898,
+    "ast_hash": "68c1c31f7badf0d6c903251c3802522f",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_assassin.webp": {
-    "mtime": 1796076370.856288,
-    "seen": 1796642982.910659,
-    "ast_hash": "53f284640592075b698ff5bc10404751",
+    "mtime": 1796759630.5868168,
+    "seen": 1796759780.8084908,
+    "ast_hash": "2464d747679f881f088ddb0871503cda",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_civilian.webp": {
-    "mtime": 1796076370.879622,
-    "seen": 1796642982.91066,
-    "ast_hash": "39e1d09278d22ac75c41eb93917242bc",
+    "mtime": 1796759630.5878167,
+    "seen": 1796759780.808493,
+    "ast_hash": "5e2c23b966307ddb6d8d1df1d2cead60",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_commissar.webp": {
-    "mtime": 1796076370.9012823,
-    "seen": 1796642982.9106612,
-    "ast_hash": "69918d9901a7ffc053873735e5d1083c",
+    "mtime": 1796759630.589816,
+    "seen": 1796759780.8084939,
+    "ast_hash": "18890337dc56f9c526436aea7ff32fa0",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_custodes.webp": {
-    "mtime": 1796076370.9192584,
-    "seen": 1796642982.910662,
-    "ast_hash": "f6a96a2b9af82c40d84574b256594283",
+    "mtime": 1796759630.5910559,
+    "seen": 1796759780.8084958,
+    "ast_hash": "22e9a04bf6ef185cf1db11862d2f672c",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_cybermastiff.webp": {
-    "mtime": 1796076370.94032,
-    "seen": 1796642982.910663,
-    "ast_hash": "f0e2df3bffd7a7d1842b40316f5769bc",
+    "mtime": 1796759630.5920599,
+    "seen": 1796759780.8084981,
+    "ast_hash": "eb2d9cb5267fb72e60de0d231db17de1",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_guardsman.webp": {
-    "mtime": 1796076370.9570005,
-    "seen": 1796642982.910664,
-    "ast_hash": "20248e9f041769fed66e2d7f81c94e9c",
+    "mtime": 1796759630.594059,
+    "seen": 1796759780.808502,
+    "ast_hash": "a4c3a1a3bd658aefbe3384d1c0045997",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_inquisitor.webp": {
-    "mtime": 1796076370.9780765,
-    "seen": 1796642982.9106653,
-    "ast_hash": "06112a0e78e8edf4d93f274af847c325",
+    "mtime": 1796759630.596335,
+    "seen": 1796759780.8085039,
+    "ast_hash": "e1a4662523319bfff9b2d6eae8fb884f",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_kasrkin.webp": {
-    "mtime": 1796076371.0009396,
-    "seen": 1796642982.910666,
-    "ast_hash": "db0252886e5728fecb726030f5090a4b",
+    "mtime": 1796759630.5973356,
+    "seen": 1796759780.808505,
+    "ast_hash": "d5a007126624745b5489621e009356f9",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_navigator.webp": {
-    "mtime": 1796076371.0240207,
-    "seen": 1796642982.910667,
-    "ast_hash": "4ef84dcc94d9b520bca5a7429157da1a",
+    "mtime": 1796759630.5983346,
+    "seen": 1796759780.8085063,
+    "ast_hash": "eb253779a3d34c499534cfbe6c831d45",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_ogryn.webp": {
-    "mtime": 1796076371.0468733,
-    "seen": 1796642982.9106677,
-    "ast_hash": "edfd03ace13c1c2294070abdfd41289c",
+    "mtime": 1796759630.600337,
+    "seen": 1796759780.8085096,
+    "ast_hash": "05681eebaf5a4789a570e6ecb0e2cbd1",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_psyker.webp": {
-    "mtime": 1796076371.0649483,
-    "seen": 1796642982.9106686,
-    "ast_hash": "93ae8a8ce09200ee1c136bbd602223f1",
+    "mtime": 1796759630.6023352,
+    "seen": 1796759780.8085132,
+    "ast_hash": "7b673f54cb763332d86ee480005aad02",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_ratling.webp": {
-    "mtime": 1796076371.0840373,
-    "seen": 1796642982.9106693,
-    "ast_hash": "b62eeaa2db681460033351e0b0e76e26",
+    "mtime": 1796759630.6033359,
+    "seen": 1796759780.8085144,
+    "ast_hash": "6b28d79f4ff43d6b546e9cd12da0f158",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_repentia.webp": {
-    "mtime": 1796076371.106277,
-    "seen": 1796642982.91067,
-    "ast_hash": "624546c2ca0b7885626ba98b79373219",
+    "mtime": 1796759630.6055202,
+    "seen": 1796759780.8085155,
+    "ast_hash": "1ee0ee054423ff80119d0e0e4572a1b7",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_servitor.webp": {
-    "mtime": 1796076371.1268456,
-    "seen": 1796642982.910671,
-    "ast_hash": "5bf66f0bf55ddd5489eacda72f8487a0",
+    "mtime": 1796759630.6070669,
+    "seen": 1796759780.8085182,
+    "ast_hash": "16d90f46f820a917bffaeb5b773154ae",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_silence.webp": {
-    "mtime": 1796076371.1459365,
-    "seen": 1796642982.910672,
-    "ast_hash": "a5352df81a32201d70e3b8b7a82c3972",
+    "mtime": 1796759630.608613,
+    "seen": 1796759780.8085198,
+    "ast_hash": "aef9be6bbaad2f08828b8cc5e4a83c22",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_sister.webp": {
-    "mtime": 1796076371.1648521,
-    "seen": 1796642982.9106727,
-    "ast_hash": "2a69fefe64208ee8d248a8dff4c90158",
+    "mtime": 1796759630.6101549,
+    "seen": 1796759780.8085213,
+    "ast_hash": "56798c22753cb1f682429185d1d582ff",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_skitarii.webp": {
-    "mtime": 1796076371.1869502,
-    "seen": 1796642982.9106736,
-    "ast_hash": "bd85942ddfec44cb43694c97c14e2751",
+    "mtime": 1796759630.6117074,
+    "seen": 1796759780.8085222,
+    "ast_hash": "431ab6a87bf26af25925279b7421aeff",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/imp_techpriest.webp": {
-    "mtime": 1796076371.20434,
-    "seen": 1796642982.9106746,
-    "ast_hash": "9c9e57c615cc0805752da1a660807f59",
+    "mtime": 1796759630.6132488,
+    "seen": 1796759780.808525,
+    "ast_hash": "4f3359631735ec0621efc970d69e3466",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/nec_warrior.webp": {
@@ -4548,9 +4548,9 @@
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/nl_marine.webp": {
-    "mtime": 1796076371.2410357,
-    "seen": 1796642982.9106762,
-    "ast_hash": "53cc0a7929fb163cafc0067b0a278837",
+    "mtime": 1796759630.6148202,
+    "seen": 1796759780.808527,
+    "ast_hash": "43b4069e1d90ef89552aed4fe4a3a12f",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/ork_boy.webp": {
@@ -4578,21 +4578,21 @@
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/sm_librarian.webp": {
-    "mtime": 1796076371.3408902,
-    "seen": 1796642982.9106805,
-    "ast_hash": "825da56a1aad18824d8e6e715764e7a8",
+    "mtime": 1796759630.61845,
+    "seen": 1796759780.808542,
+    "ast_hash": "15e49119c20393a4e9924a5d50cbcccb",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/sm_tactical.webp": {
-    "mtime": 1796076371.3599823,
-    "seen": 1796642982.9106812,
-    "ast_hash": "7faad4002fafc41146aeaa5b52d7b8f0",
+    "mtime": 1796759630.6199987,
+    "seen": 1796759780.808544,
+    "ast_hash": "32f39b1cccb74a862f015772c359488d",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/sm_terminator.webp": {
-    "mtime": 1796076371.3802109,
-    "seen": 1796642982.9106822,
-    "ast_hash": "be7b10e44f843382b5f6045130a7d7b1",
+    "mtime": 1796759630.6220484,
+    "seen": 1796759780.808546,
+    "ast_hash": "078f0325a7d13a87d50f94eea4114870",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/tau_battlesuit.webp": {
@@ -4614,21 +4614,21 @@
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/tyr_gaunt.webp": {
-    "mtime": 1796076371.460535,
-    "seen": 1796642982.9106855,
-    "ast_hash": "756fb53c5ec7df421de273b08161c693",
+    "mtime": 1796759630.6237812,
+    "seen": 1796759780.8085527,
+    "ast_hash": "96302b46778635cf3137237648d83591",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/tyr_genestealer.webp": {
-    "mtime": 1796076371.4801655,
-    "seen": 1796642982.9106863,
-    "ast_hash": "2241ff93c072951b99f8a12cfd4aa326",
+    "mtime": 1796759630.6237812,
+    "seen": 1796759780.808554,
+    "ast_hash": "6a8252b1640ed59c9966aca4d670d5ce",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/tyr_lictor.webp": {
-    "mtime": 1796076371.5010538,
-    "seen": 1796642982.910687,
-    "ast_hash": "d93c1d2d41c1d544f0d932e2641a426b",
+    "mtime": 1796759630.626548,
+    "seen": 1796759780.8085551,
+    "ast_hash": "7628108a14ba879c180baed4aa01b692",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/tyr_tyrant.webp": {
@@ -4638,9 +4638,9 @@
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/tyr_zoanthrope.webp": {
-    "mtime": 1796076371.5419724,
-    "seen": 1796642982.910689,
-    "ast_hash": "bffe14701339b5aa0c3a3263c86ba111",
+    "mtime": 1796759630.628551,
+    "seen": 1796759780.8085597,
+    "ast_hash": "578203c3f0f45cfad510221620d2f0af",
     "semantic_hash": ""
   },
   "assets/bestiary/thumbs/vot_hearthguard.webp": {
@@ -4704,123 +4704,123 @@
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/chaos_cultist.webp": {
-    "mtime": 1796076105.7936397,
-    "seen": 1796642982.910699,
-    "ast_hash": "dcdd881c4eca4b125ea2e6a35eb5fbae",
+    "mtime": 1796759630.6301088,
+    "seen": 1796759780.808573,
+    "ast_hash": "704951335765b1b454522f723c954f0f",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/csm_apostle.webp": {
-    "mtime": 1796076105.27294,
-    "seen": 1796642982.9106998,
-    "ast_hash": "97dbc1b98047dc550398885d045ca84a",
+    "mtime": 1796759630.633617,
+    "seen": 1796759780.8085787,
+    "ast_hash": "a172a47a38ee62149ac4ded35062caa1",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/csm_berzerker.webp": {
-    "mtime": 1796076104.8969045,
-    "seen": 1796642982.9107008,
-    "ast_hash": "f1605fb5bc17cbe0b428a6947cbf78fa",
+    "mtime": 1796759630.6351225,
+    "seen": 1796759780.8085802,
+    "ast_hash": "ef6433df917ce65e6e9e0529f80dc8c6",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/csm_helbrute.webp": {
-    "mtime": 1796076105.439124,
-    "seen": 1796642982.9107015,
-    "ast_hash": "751972436dbe9f7491298070e047fc6c",
+    "mtime": 1796759630.6371267,
+    "seen": 1796759780.808582,
+    "ast_hash": "94b57b9e1e0883a5b079f41ffef52919",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/csm_marine.webp": {
-    "mtime": 1796076104.1604948,
-    "seen": 1796642982.9107022,
-    "ast_hash": "8557af2b9bccf8e34737dda590d46315",
+    "mtime": 1796759630.6391258,
+    "seen": 1796759780.8085835,
+    "ast_hash": "182b768ed61e3044342601ed786c833d",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/csm_noise.webp": {
-    "mtime": 1796076105.105635,
-    "seen": 1796642982.9107032,
-    "ast_hash": "465480968acd1d24f344d38247ee6c76",
+    "mtime": 1796759630.6402223,
+    "seen": 1796759780.8085845,
+    "ast_hash": "c2e833417188d5162d729100593a0d2d",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/csm_raptor.webp": {
-    "mtime": 1796076104.3451965,
-    "seen": 1796642982.9107041,
-    "ast_hash": "0e203529e94f467929963987ae26769e",
+    "mtime": 1796759630.6427941,
+    "seen": 1796759780.8085878,
+    "ast_hash": "324400907ffa605e6d838f4e64eaa964",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/csm_sorcerer.webp": {
-    "mtime": 1796076104.7059877,
-    "seen": 1796642982.9107049,
-    "ast_hash": "0a0ea9b0de9093896ca75dd520b78f8f",
+    "mtime": 1796759630.6449,
+    "seen": 1796759780.8085902,
+    "ast_hash": "0a7952c65b8108a182d9539bbef38890",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/csm_terminator.webp": {
-    "mtime": 1796076104.522908,
-    "seen": 1796642982.9107058,
-    "ast_hash": "b5db1b6fd20272bff227108ee9743b02",
+    "mtime": 1796759630.645933,
+    "seen": 1796759780.8085916,
+    "ast_hash": "af1f7a117883f3b8a6e57451cd8a17d1",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_bloodletter.webp": {
-    "mtime": 1796076106.1718905,
-    "seen": 1796642982.9107068,
-    "ast_hash": "016afd0f922875f7b9691f5fe2a9c098",
+    "mtime": 1796759630.648532,
+    "seen": 1796759780.8085942,
+    "ast_hash": "d3209c04955868ac383426aa825d6781",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_bloodthirster.webp": {
-    "mtime": 1796076106.3317485,
-    "seen": 1796642982.9107077,
-    "ast_hash": "5b9dde75cda1ad61ef9b17e18c7c5a1d",
+    "mtime": 1796759630.65009,
+    "seen": 1796759780.808596,
+    "ast_hash": "51569e4aebcdef394a92e043af0bfe0e",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_daemonette.webp": {
-    "mtime": 1796076107.558952,
-    "seen": 1796642982.9107084,
-    "ast_hash": "3616e16b9ea020c002b202dfa8abda77",
+    "mtime": 1796759630.6516192,
+    "seen": 1796759780.808597,
+    "ast_hash": "f169d09cde46f4aeda68ee82b01bb3d9",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_fleshhound.webp": {
-    "mtime": 1796076106.4909585,
-    "seen": 1796642982.9107091,
-    "ast_hash": "5b8f7c63008c9de1b01276b838e36812",
+    "mtime": 1796759630.653726,
+    "seen": 1796759780.8086004,
+    "ast_hash": "f7726608ed124e091148284f1aa22b73",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_guo.webp": {
-    "mtime": 1796076106.852922,
-    "seen": 1796642982.91071,
-    "ast_hash": "6cb17f12d2e1916af83a28548bc03f9e",
+    "mtime": 1796759630.653726,
+    "seen": 1796759780.8086016,
+    "ast_hash": "8aa3caff28760fff7e57dbf33cf57d85",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_horror.webp": {
-    "mtime": 1796076107.2100892,
-    "seen": 1796642982.9107108,
-    "ast_hash": "e297279855aadc829a4c90c9b92056e4",
+    "mtime": 1796759630.6568043,
+    "seen": 1796759780.8086033,
+    "ast_hash": "d820ef4ebb78e555dd135706b8dea600",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_kos.webp": {
-    "mtime": 1796076107.735121,
-    "seen": 1796642982.9107118,
-    "ast_hash": "2b4bc7ceaedaaf9bc8dd5a43ea2aa082",
+    "mtime": 1796759630.6590374,
+    "seen": 1796759780.8086054,
+    "ast_hash": "97ed61528ce4cc0e09f22c56ff86c560",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_loc.webp": {
-    "mtime": 1796076107.3980389,
-    "seen": 1796642982.9107125,
-    "ast_hash": "49bc529020a9758302b9c93a1e80247c",
+    "mtime": 1796759630.6607232,
+    "seen": 1796759780.8086064,
+    "ast_hash": "3c729a99630897039453b231be43cfdf",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_plaguebearer.webp": {
-    "mtime": 1796076106.6864245,
-    "seen": 1796642982.9107134,
-    "ast_hash": "59c7932619985938d069648d46b33044",
+    "mtime": 1796759630.6627843,
+    "seen": 1796759780.8086088,
+    "ast_hash": "26858dcbd9ba93e93962a7c15edf07b2",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_plaguemarine.webp": {
-    "mtime": 1796076107.0220325,
-    "seen": 1796642982.9107144,
-    "ast_hash": "192a3a8b3800211de09f5e853d614a18",
+    "mtime": 1796759630.6648345,
+    "seen": 1796759780.8086112,
+    "ast_hash": "4a4025cb1dc8ef122aeab6572b773a9f",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dae_spawn.webp": {
-    "mtime": 1796076107.9184446,
-    "seen": 1796642982.910715,
-    "ast_hash": "2a6c6ae2c763ee70d73b7747ca900508",
+    "mtime": 1796759630.6679564,
+    "seen": 1796759780.8086138,
+    "ast_hash": "0f7911bcbe9f39e334a660eaf5a09c21",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/dru_haemonculus.webp": {
@@ -4848,9 +4848,9 @@
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/ganger_underhive.webp": {
-    "mtime": 1796076105.9871101,
-    "seen": 1796642982.9107194,
-    "ast_hash": "caf243654a322a6c1e4df114c86de863",
+    "mtime": 1796759630.6715488,
+    "seen": 1796759780.808626,
+    "ast_hash": "d8746eb7acc849f711b4d6ccb1027005",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/gsc_acolyte.webp": {
@@ -4866,117 +4866,117 @@
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_arbites.webp": {
-    "mtime": 1796076100.8505294,
-    "seen": 1796642982.9107223,
-    "ast_hash": "a67a8a704764ebbf1e8609cbc89c2a32",
+    "mtime": 1796759630.6732147,
+    "seen": 1796759780.8086298,
+    "ast_hash": "46ef6f23e1efc58651a54f040d1109fe",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_assassin.webp": {
-    "mtime": 1796076103.257175,
-    "seen": 1796642982.9107232,
-    "ast_hash": "7dbc511db5603a1fd087f7217164edbc",
+    "mtime": 1796759630.674849,
+    "seen": 1796759780.8086307,
+    "ast_hash": "76a3a497490137fa5be2825bfeee0af9",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_civilian.webp": {
-    "mtime": 1796076101.7417307,
-    "seen": 1796642982.9107244,
-    "ast_hash": "368d1d4f53416fd73b7c86bfe69ed0ae",
+    "mtime": 1796759630.6774375,
+    "seen": 1796759780.808633,
+    "ast_hash": "fe816a377c973f20b10a3d3dfc12b4b3",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_commissar.webp": {
-    "mtime": 1796076100.6764436,
-    "seen": 1796642982.910725,
-    "ast_hash": "593693596b879de59fed22a440047f78",
+    "mtime": 1796759630.678988,
+    "seen": 1796759780.8086345,
+    "ast_hash": "ba741688f2187e432a9179a9aa4f4270",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_custodes.webp": {
-    "mtime": 1796076103.4276452,
-    "seen": 1796642982.910726,
-    "ast_hash": "db774033199df43a7e7b06a1d49b13b0",
+    "mtime": 1796759630.6805317,
+    "seen": 1796759780.8086364,
+    "ast_hash": "d99d13d7537ed117756b09463cc6ff17",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_cybermastiff.webp": {
-    "mtime": 1796076101.0293198,
-    "seen": 1796642982.910727,
-    "ast_hash": "d9eb1a9ddb18036216f24b181a7fc954",
+    "mtime": 1796759630.6825964,
+    "seen": 1796759780.808639,
+    "ast_hash": "d427020530e9acc02f26b5c028efcc74",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_guardsman.webp": {
-    "mtime": 1796076100.3237605,
-    "seen": 1796642982.9107277,
-    "ast_hash": "1868ad7e5621e81f811684a749f1b4bd",
+    "mtime": 1796759630.6856978,
+    "seen": 1796759780.808643,
+    "ast_hash": "529501e17b18b5b1d2add259ccf5c33e",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_inquisitor.webp": {
-    "mtime": 1796076102.268263,
-    "seen": 1796642982.9107287,
-    "ast_hash": "6bbe5ea59522d17c36137ab87702727b",
+    "mtime": 1796759630.687935,
+    "seen": 1796759780.8086455,
+    "ast_hash": "9e209630d1d8a9a37b52b6147aa72a1f",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_kasrkin.webp": {
-    "mtime": 1796076100.5107613,
-    "seen": 1796642982.9107294,
-    "ast_hash": "d6702e0ab8242d4499c666b91191aa5b",
+    "mtime": 1796759630.6899393,
+    "seen": 1796759780.808647,
+    "ast_hash": "48352d10c6ceaa2c99537d298e4e0b55",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_navigator.webp": {
-    "mtime": 1796076102.5928793,
-    "seen": 1796642982.9107301,
-    "ast_hash": "2e5974573f9ba032d4cee01904322a19",
+    "mtime": 1796759630.6915812,
+    "seen": 1796759780.8086479,
+    "ast_hash": "690e3241f5dd55c29c5773dc697c87f3",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_ogryn.webp": {
-    "mtime": 1796076101.9159517,
-    "seen": 1796642982.910731,
-    "ast_hash": "bc8943f0d7ba89c21efb1344cfae4661",
+    "mtime": 1796759630.693637,
+    "seen": 1796759780.808651,
+    "ast_hash": "278a9aefd0eb5b5f702f84b44e9d6dac",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_psyker.webp": {
-    "mtime": 1796076102.4309008,
-    "seen": 1796642982.9107318,
-    "ast_hash": "2b9dc2173b2111e39bc98ab8a29fe0d0",
+    "mtime": 1796759630.696207,
+    "seen": 1796759780.808654,
+    "ast_hash": "be78d84d359cf111688352a5d0a6c8c2",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_ratling.webp": {
-    "mtime": 1796076102.081931,
-    "seen": 1796642982.9107327,
-    "ast_hash": "6ed467187079ff6064655d1d982354ed",
+    "mtime": 1796759630.6977565,
+    "seen": 1796759780.8086555,
+    "ast_hash": "bb4ed9efe24ed1ef6be32dc9e0e0203b",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_repentia.webp": {
-    "mtime": 1796076102.9239216,
-    "seen": 1796642982.910734,
-    "ast_hash": "a623a1cec5fc8fc7f9410d389950158e",
+    "mtime": 1796759630.6998284,
+    "seen": 1796759780.8086567,
+    "ast_hash": "cd13947ab673adfaf3699dbec5631c23",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_servitor.webp": {
-    "mtime": 1796076101.1795895,
-    "seen": 1796642982.9107347,
-    "ast_hash": "a927cf97d153a451f70e22105ca403f9",
+    "mtime": 1796759630.701388,
+    "seen": 1796759780.8086586,
+    "ast_hash": "c3f136474163da5395012cbd17c47d98",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_silence.webp": {
-    "mtime": 1796076103.0929747,
-    "seen": 1796642982.9107356,
-    "ast_hash": "14c247734ce66e10fc1e70c8712b20e8",
+    "mtime": 1796759630.7034507,
+    "seen": 1796759780.808661,
+    "ast_hash": "7c0f75a7c3876b0939e8e11ffbf19e80",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_sister.webp": {
-    "mtime": 1796076102.7645993,
-    "seen": 1796642982.9107363,
-    "ast_hash": "df66a3cdc25644e947dc4584127b7344",
+    "mtime": 1796759630.70532,
+    "seen": 1796759780.8086622,
+    "ast_hash": "64f82861d9513ec83637ae1b98eabff4",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_skitarii.webp": {
-    "mtime": 1796076101.538165,
-    "seen": 1796642982.9107368,
-    "ast_hash": "835783b9c335eb4339e3bbde577308f2",
+    "mtime": 1796759630.7073243,
+    "seen": 1796759780.8086634,
+    "ast_hash": "41003051729e2cf0f4a3c5400425d328",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/imp_techpriest.webp": {
-    "mtime": 1796076101.3546264,
-    "seen": 1796642982.910738,
-    "ast_hash": "223f3a9103978c9a27124a2321cb47c1",
+    "mtime": 1796759630.708907,
+    "seen": 1796759780.8086665,
+    "ast_hash": "4f35ddfc7a6fe883433221f56634fb86",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/nec_warrior.webp": {
@@ -4986,9 +4986,9 @@
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/nl_marine.webp": {
-    "mtime": 1796076105.632285,
-    "seen": 1796642982.9107394,
-    "ast_hash": "1a37a875aedeb64d94ea74f9c232663e",
+    "mtime": 1796759630.7104352,
+    "seen": 1796759780.8086684,
+    "ast_hash": "f5d5c28f09016e42eb463b6258138245",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/ork_boy.webp": {
@@ -5016,21 +5016,21 @@
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/sm_librarian.webp": {
-    "mtime": 1796076103.9578655,
-    "seen": 1796642982.9107444,
-    "ast_hash": "efeda25bb77851fb6312bcdb0f6b6a33",
+    "mtime": 1796759630.7150283,
+    "seen": 1796759780.8086846,
+    "ast_hash": "c1187d1569519508626d849bc6b47184",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/sm_tactical.webp": {
-    "mtime": 1796076103.6056027,
-    "seen": 1796642982.9107451,
-    "ast_hash": "dbd4b2eb4c7db4e34dbf5e41a73432bd",
+    "mtime": 1796759630.7176728,
+    "seen": 1796759780.8086865,
+    "ast_hash": "76b131509195a0fb6dce79a6b911ae64",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/sm_terminator.webp": {
-    "mtime": 1796076103.7700546,
-    "seen": 1796642982.910746,
-    "ast_hash": "675c1fcb8ec0ea54eb16ff4fe4f0d60a",
+    "mtime": 1796759630.719795,
+    "seen": 1796759780.808689,
+    "ast_hash": "e8ef49c16261fa7e446bb0911398a454",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/tau_battlesuit.webp": {
@@ -5052,21 +5052,21 @@
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/tyr_gaunt.webp": {
-    "mtime": 1796076108.1069407,
-    "seen": 1796642982.91075,
-    "ast_hash": "2558c6183cfe18de75c713c59c5263d0",
+    "mtime": 1796759630.7219512,
+    "seen": 1796759780.808696,
+    "ast_hash": "1f803555287ec215d940ff197c20455a",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/tyr_genestealer.webp": {
-    "mtime": 1796076108.2997718,
-    "seen": 1796642982.9107506,
-    "ast_hash": "a64a8398ce7fd1eeba6ba716728c1c9a",
+    "mtime": 1796759630.723955,
+    "seen": 1796759780.8086982,
+    "ast_hash": "985cd77609149399d26abb13c66811a2",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/tyr_lictor.webp": {
-    "mtime": 1796076108.4616313,
-    "seen": 1796642982.9107518,
-    "ast_hash": "0dbef2c44681ff880de00129b60a1bce",
+    "mtime": 1796759630.7259707,
+    "seen": 1796759780.8086998,
+    "ast_hash": "8cf0f6066d46da6ec26729e8812ff6ed",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/tyr_tyrant.webp": {
@@ -5076,9 +5076,9 @@
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/tyr_zoanthrope.webp": {
-    "mtime": 1796076108.6262133,
-    "seen": 1796642982.9107535,
-    "ast_hash": "163d710d8813af22574081a864dc6418",
+    "mtime": 1796759630.7279747,
+    "seen": 1796759780.8087053,
+    "ast_hash": "e4a7a0a0648ba63db8abbd46c5f3ee39",
     "semantic_hash": ""
   },
   "assets/bestiary/tokens/vot_hearthguard.webp": {
@@ -12591,6 +12591,894 @@
     "mtime": 1796758708.5064223,
     "seen": 1796759600.2907352,
     "ast_hash": "2a20321fa0f8110637fcb265d1d5901b",
+    "semantic_hash": ""
+  },
+  "GEMINI.md": {
+    "mtime": 1796759630.4497478,
+    "seen": 1796759780.8082566,
+    "ast_hash": "8676c5500d6d22c052dad3a8fc09ac33",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/chaos_demagogue.webp": {
+    "mtime": 1796759630.4533856,
+    "seen": 1796759780.8082907,
+    "ast_hash": "d4168431566c397d629fc0411ba2e251",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/chaos_khorne_cult.webp": {
+    "mtime": 1796759630.4539,
+    "seen": 1796759780.8082926,
+    "ast_hash": "4e9955f34ebbf8f2353fee19ca803cff",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/chaos_slaanesh_cult.webp": {
+    "mtime": 1796759630.4539,
+    "seen": 1796759780.8082938,
+    "ast_hash": "533ac31db6f851d5164b41cfe5e549cd",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/chaos_witch.webp": {
+    "mtime": 1796759630.454418,
+    "seen": 1796759780.808295,
+    "ast_hash": "3be1729607ddbd530fe7a2be2ae3b6eb",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/csm_executioner.webp": {
+    "mtime": 1796759630.4580352,
+    "seen": 1796759780.8082986,
+    "ast_hash": "c9a5c050ba5de98e82ff63957f589a88",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/csm_obliterator.webp": {
+    "mtime": 1796759630.4628956,
+    "seen": 1796759780.808303,
+    "ast_hash": "50aafb3e498d0acd93235d28000c1e2b",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/csm_possessed.webp": {
+    "mtime": 1796759630.4639,
+    "seen": 1796759780.8083043,
+    "ast_hash": "8b9b85035718153fe393f8a78feda053",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/csm_rubric.webp": {
+    "mtime": 1796759630.4659088,
+    "seen": 1796759780.8083067,
+    "ast_hash": "8f0c0da0bcc999edc5fae112049d938a",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/csm_warpsmith.webp": {
+    "mtime": 1796759630.4699087,
+    "seen": 1796759780.8083103,
+    "ast_hash": "0562c47b676bd5feedaa3df7109a6bea",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dae_fiend.webp": {
+    "mtime": 1796759630.4737806,
+    "seen": 1796759780.8083146,
+    "ast_hash": "2e8cbeb4104e7090fa60ffe32ce2b36e",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dae_flamer.webp": {
+    "mtime": 1796759630.4737806,
+    "seen": 1796759780.808316,
+    "ast_hash": "139e7aab56c0f8ad1f86fab1000cbd8d",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dae_juggernaut.webp": {
+    "mtime": 1796759630.4800415,
+    "seen": 1796759780.8083205,
+    "ast_hash": "d91d2a07282a521a19078a9a24c5c10b",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dae_nurgling.webp": {
+    "mtime": 1796759630.4837968,
+    "seen": 1796759780.8083243,
+    "ast_hash": "0099730e9b1a0bbb3d47884a7137f67b",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dae_plaguedrone.webp": {
+    "mtime": 1796759630.4858654,
+    "seen": 1796759780.808327,
+    "ast_hash": "98f091c605e111ee411c2be4df00a787",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dae_prince.webp": {
+    "mtime": 1796759630.4879484,
+    "seen": 1796759780.8083289,
+    "ast_hash": "41341d5533b5db7dc09392a430365562",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dae_soulgrinder.webp": {
+    "mtime": 1796759630.4879484,
+    "seen": 1796759780.80833,
+    "ast_hash": "3daaeac26a27cdf0cf02697fa11c3b6c",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dg_character.webp": {
+    "mtime": 1796759630.4900239,
+    "seen": 1796759780.8083322,
+    "ast_hash": "666af22f610fd4e253b9088d498b275e",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dg_pestigor.webp": {
+    "mtime": 1796759630.4905455,
+    "seen": 1796759780.8083336,
+    "ast_hash": "b3ef4e26f054a22e3c0e72acb844aeda",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dg_poxwalker.webp": {
+    "mtime": 1796759630.4910803,
+    "seen": 1796759780.8083346,
+    "ast_hash": "14142dc25fb1a3708732a0240795378c",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/dg_terminator.webp": {
+    "mtime": 1796759630.4915998,
+    "seen": 1796759780.8083355,
+    "ast_hash": "da5413087697d08cfb7729758905b2eb",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/ganger_leader.webp": {
+    "mtime": 1796759630.4921477,
+    "seen": 1796759780.8083425,
+    "ast_hash": "7ce065772476d24bc25f70ce2d5a1873",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_callidus.webp": {
+    "mtime": 1796759630.4974284,
+    "seen": 1796759780.8083506,
+    "ast_hash": "d443e8ca82f2159b9688cd836e3a8919",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_culexus.webp": {
+    "mtime": 1796759630.5010736,
+    "seen": 1796759780.8083544,
+    "ast_hash": "beacc739117287a9829f5d2078cb5d10",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_custodes_term.webp": {
+    "mtime": 1796759630.503146,
+    "seen": 1796759780.8083568,
+    "ast_hash": "34333341ed89a4efc4a0bf28fa1879b6",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_electropriest.webp": {
+    "mtime": 1796759630.5051568,
+    "seen": 1796759780.8083594,
+    "ast_hash": "d4cb9114cbb70f3c581164cd93ca9f8d",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_enforcer.webp": {
+    "mtime": 1796759630.5051568,
+    "seen": 1796759780.8083603,
+    "ast_hash": "90ad5d8a07b94136756cdaf54e6f3249",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_eversor.webp": {
+    "mtime": 1796759630.5051568,
+    "seen": 1796759780.8083615,
+    "ast_hash": "2ef4992c1ee1343ddb218e6c0c6941e1",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_heavy_weapon.webp": {
+    "mtime": 1796759630.5081615,
+    "seen": 1796759780.808364,
+    "ast_hash": "2854639f1d6dd6f8c5cf42e0476fff9b",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_noble.webp": {
+    "mtime": 1796759630.5126438,
+    "seen": 1796759780.8083694,
+    "ast_hash": "54efeca074d67bb7c2cd585eafbb3525",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_officer.webp": {
+    "mtime": 1796759630.5126438,
+    "seen": 1796759780.8083704,
+    "ast_hash": "a60da89c8bbdf63d081f3a27d4e09a2c",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_pdf.webp": {
+    "mtime": 1796759630.5136442,
+    "seen": 1796759780.8083725,
+    "ast_hash": "3db30a4b5269be76af39288db8b9edac",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_preacher.webp": {
+    "mtime": 1796759630.5157342,
+    "seen": 1796759780.8083735,
+    "ast_hash": "662c7dbe9b8bfda8b63f5867de98daa1",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_seraphim.webp": {
+    "mtime": 1796759630.5207386,
+    "seen": 1796759780.8083787,
+    "ast_hash": "b14b9c2e869a9f9de3de09fe48d165fa",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_sicarian.webp": {
+    "mtime": 1796759630.5232317,
+    "seen": 1796759780.808381,
+    "ast_hash": "8049d0098a14636702e8815189c018a2",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/imp_sniper.webp": {
+    "mtime": 1796759630.528397,
+    "seen": 1796759780.8083858,
+    "ast_hash": "91f3fabea71ebb4abb10f7a15844772a",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/nl_raptor.webp": {
+    "mtime": 1796759630.5320065,
+    "seen": 1796759780.8083909,
+    "ast_hash": "688d0cbf04b33194b6c3a9c0813153e2",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/nl_terminator.webp": {
+    "mtime": 1796759630.5325198,
+    "seen": 1796759780.8083923,
+    "ast_hash": "6803e575d24d559de5bee3c23ce08829",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/sm_apothecary.webp": {
+    "mtime": 1796759630.5330367,
+    "seen": 1796759780.8083982,
+    "ast_hash": "82cd935e762e53f4e51ca6f9750801d9",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/sm_assault.webp": {
+    "mtime": 1796759630.5335567,
+    "seen": 1796759780.8083994,
+    "ast_hash": "8a0580efc6520b7386a3589ece48019e",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/sm_chaplain.webp": {
+    "mtime": 1796759630.534073,
+    "seen": 1796759780.8084004,
+    "ast_hash": "28d4926317a020484bb8ba40de233181",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/sm_deathwatch.webp": {
+    "mtime": 1796759630.5345874,
+    "seen": 1796759780.8084013,
+    "ast_hash": "48b6ac5da2d2dc8d3a4cdf2f0fc24593",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/sm_devastator.webp": {
+    "mtime": 1796759630.5345874,
+    "seen": 1796759780.808402,
+    "ast_hash": "0e166692df747a1bdd56981a0ae41c3d",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/sm_greyknight.webp": {
+    "mtime": 1796759630.5350962,
+    "seen": 1796759780.8084033,
+    "ast_hash": "4bde969ed1e57a60775c7d5011d3f9e1",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/sm_scout.webp": {
+    "mtime": 1796759630.5371666,
+    "seen": 1796759780.8084054,
+    "ast_hash": "03ddd624d9d7ffaef92147a48a90adc9",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/sm_techmarine.webp": {
+    "mtime": 1796759630.5387514,
+    "seen": 1796759780.808408,
+    "ast_hash": "a65bb4a2c9e5882c7a2892947740de65",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/tyr_broodlord.webp": {
+    "mtime": 1796759630.540398,
+    "seen": 1796759780.8084135,
+    "ast_hash": "b631939c2c2b2075023db2f27b4c7e0b",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/tyr_gargoyle.webp": {
+    "mtime": 1796759630.541402,
+    "seen": 1796759780.8084154,
+    "ast_hash": "320fab0c394ea54f68bc931be47eb3a0",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/tyr_ripper.webp": {
+    "mtime": 1796759630.5460854,
+    "seen": 1796759780.80842,
+    "ast_hash": "cdeb72fff53ec53fd882298723c91370",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/portraits/tyr_warrior.webp": {
+    "mtime": 1796759630.546607,
+    "seen": 1796759780.8084223,
+    "ast_hash": "5d09736b4e6335bcaee09927b83da953",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/chaos_demagogue.webp": {
+    "mtime": 1796759630.550232,
+    "seen": 1796759780.808437,
+    "ast_hash": "aa685d949e233905776d289b5584ae0e",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/chaos_khorne_cult.webp": {
+    "mtime": 1796759630.5507503,
+    "seen": 1796759780.8084383,
+    "ast_hash": "eee2bfb431f6c69aed4bb25bc6bea4e9",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/chaos_slaanesh_cult.webp": {
+    "mtime": 1796759630.5507503,
+    "seen": 1796759780.808439,
+    "ast_hash": "809dc3ac674d188a855072e05139f73d",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/chaos_witch.webp": {
+    "mtime": 1796759630.5512664,
+    "seen": 1796759780.8084402,
+    "ast_hash": "5b2c5128a9db91c2f27994193a09f8ff",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/csm_executioner.webp": {
+    "mtime": 1796759630.5539644,
+    "seen": 1796759780.8084433,
+    "ast_hash": "3a7213bf099f975cd1bcdde357570227",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/csm_obliterator.webp": {
+    "mtime": 1796759630.5586026,
+    "seen": 1796759780.8084483,
+    "ast_hash": "b60ac199d62b76defbabc79bbd01678a",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/csm_possessed.webp": {
+    "mtime": 1796759630.5586026,
+    "seen": 1796759780.8084493,
+    "ast_hash": "b384051bf506747c3f7c5e66979f668d",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/csm_rubric.webp": {
+    "mtime": 1796759630.560664,
+    "seen": 1796759780.8084517,
+    "ast_hash": "e3ed6ca19ed5c7869c90053ffb6cd2a0",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/csm_warpsmith.webp": {
+    "mtime": 1796759630.5632737,
+    "seen": 1796759780.808455,
+    "ast_hash": "ad2ba66d3f7508915845c76372100235",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dae_fiend.webp": {
+    "mtime": 1796759630.5673945,
+    "seen": 1796759780.8084588,
+    "ast_hash": "b519211b13609cf05d7a537930cc58b1",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dae_flamer.webp": {
+    "mtime": 1796759630.5673945,
+    "seen": 1796759780.8084598,
+    "ast_hash": "8a0d7e2cae6bc2c4307e6b510e4fbb7a",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dae_juggernaut.webp": {
+    "mtime": 1796759630.572822,
+    "seen": 1796759780.808464,
+    "ast_hash": "1a0d4f68489ae86187fb4aac12863999",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dae_nurgling.webp": {
+    "mtime": 1796759630.575914,
+    "seen": 1796759780.8084674,
+    "ast_hash": "33b8d0d952d61d99c8fdeaa7218b5f44",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dae_plaguedrone.webp": {
+    "mtime": 1796759630.5774655,
+    "seen": 1796759780.8084695,
+    "ast_hash": "0bb541262fbd1fda757d75dcd57aeb64",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dae_prince.webp": {
+    "mtime": 1796759630.5790188,
+    "seen": 1796759780.808472,
+    "ast_hash": "ddb744c32e90a2be6ef9c04e845b96eb",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dae_soulgrinder.webp": {
+    "mtime": 1796759630.579535,
+    "seen": 1796759780.8084729,
+    "ast_hash": "7857940d64a90c162c753578d8d7a21b",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dg_character.webp": {
+    "mtime": 1796759630.5810823,
+    "seen": 1796759780.8084755,
+    "ast_hash": "d5f780548e6c146853d6c7bd7d4f19da",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dg_pestigor.webp": {
+    "mtime": 1796759630.5810823,
+    "seen": 1796759780.8084764,
+    "ast_hash": "f87ea58a7204981f876e0b75e80bf504",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dg_poxwalker.webp": {
+    "mtime": 1796759630.581599,
+    "seen": 1796759780.8084772,
+    "ast_hash": "9f7780fb62ff84b8a1af1be1747d03f3",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/dg_terminator.webp": {
+    "mtime": 1796759630.581599,
+    "seen": 1796759780.8084784,
+    "ast_hash": "57e5ee67562b5ec6af57b7c56865e46c",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/ganger_leader.webp": {
+    "mtime": 1796759630.5821142,
+    "seen": 1796759780.8084843,
+    "ast_hash": "cb31bf55d058f62f0fc2ef6322047940",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_callidus.webp": {
+    "mtime": 1796759630.5868168,
+    "seen": 1796759780.8084917,
+    "ast_hash": "303866ec7784d3d9b6280e14dc7fad94",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_culexus.webp": {
+    "mtime": 1796759630.589816,
+    "seen": 1796759780.8084948,
+    "ast_hash": "64a2c0da2a8aab4b1269391857c3d7f1",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_custodes_term.webp": {
+    "mtime": 1796759630.5910559,
+    "seen": 1796759780.8084972,
+    "ast_hash": "d6d05b30b1fb7416782efc95ef828f71",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_electropriest.webp": {
+    "mtime": 1796759630.5930588,
+    "seen": 1796759780.808499,
+    "ast_hash": "caeb7794da9412142d36affdd2212bc2",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_enforcer.webp": {
+    "mtime": 1796759630.5930588,
+    "seen": 1796759780.8085003,
+    "ast_hash": "4aac898a5155cbb59d204e1752438647",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_eversor.webp": {
+    "mtime": 1796759630.5930588,
+    "seen": 1796759780.808501,
+    "ast_hash": "e6323fdefac57a69a6565a5742fd4390",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_heavy_weapon.webp": {
+    "mtime": 1796759630.594059,
+    "seen": 1796759780.8085027,
+    "ast_hash": "f1856fb220be75280c89704d4bff76e9",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_noble.webp": {
+    "mtime": 1796759630.5993378,
+    "seen": 1796759780.8085074,
+    "ast_hash": "db320c9916caa6f0cbd600bf536f1fb4",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_officer.webp": {
+    "mtime": 1796759630.5993378,
+    "seen": 1796759780.8085084,
+    "ast_hash": "e9dfb705e0ad1f7001b86942fcefc756",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_pdf.webp": {
+    "mtime": 1796759630.601336,
+    "seen": 1796759780.8085108,
+    "ast_hash": "97bc44786917634ccb8f80622807071e",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_preacher.webp": {
+    "mtime": 1796759630.601336,
+    "seen": 1796759780.808512,
+    "ast_hash": "82a3205b3dd72f3d3c0dc8b564d9cf0b",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_seraphim.webp": {
+    "mtime": 1796759630.6060264,
+    "seen": 1796759780.8085165,
+    "ast_hash": "3dcd930bb25c5421244a6c2b8ce6ed39",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_sicarian.webp": {
+    "mtime": 1796759630.6075816,
+    "seen": 1796759780.808519,
+    "ast_hash": "00a96ef315931daf6ce827f2103376b4",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/imp_sniper.webp": {
+    "mtime": 1796759630.6117074,
+    "seen": 1796759780.8085234,
+    "ast_hash": "d732fc359171e124469638767022e278",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/nl_raptor.webp": {
+    "mtime": 1796759630.6148202,
+    "seen": 1796759780.8085284,
+    "ast_hash": "510c7f03109b85ac7ba79c1632443067",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/nl_terminator.webp": {
+    "mtime": 1796759630.615332,
+    "seen": 1796759780.8085294,
+    "ast_hash": "39d97a190061d24b3fb6bf424409002c",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/sm_apothecary.webp": {
+    "mtime": 1796759630.615332,
+    "seen": 1796759780.808535,
+    "ast_hash": "e785f7f350728b44840f16b583476dfa",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/sm_assault.webp": {
+    "mtime": 1796759630.6158562,
+    "seen": 1796759780.8085363,
+    "ast_hash": "daa901c9f6eff145fb2ae76d5acd6917",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/sm_chaplain.webp": {
+    "mtime": 1796759630.6163726,
+    "seen": 1796759780.808537,
+    "ast_hash": "2c75bce13aac48ee82e3887200770ef1",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/sm_deathwatch.webp": {
+    "mtime": 1796759630.6163726,
+    "seen": 1796759780.8085382,
+    "ast_hash": "fa027368fe690bf6f28d7458f37af104",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/sm_devastator.webp": {
+    "mtime": 1796759630.6168916,
+    "seen": 1796759780.8085394,
+    "ast_hash": "deaf19f369b7d41ac5e6f3d8e326efcd",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/sm_greyknight.webp": {
+    "mtime": 1796759630.6168916,
+    "seen": 1796759780.8085403,
+    "ast_hash": "c7df2403276f9aec1eb7ba827ece925d",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/sm_scout.webp": {
+    "mtime": 1796759630.6189651,
+    "seen": 1796759780.808543,
+    "ast_hash": "8f4664ac796f4ba3c47964b1ef7711fb",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/sm_techmarine.webp": {
+    "mtime": 1796759630.62052,
+    "seen": 1796759780.808545,
+    "ast_hash": "b42907998a14ddfdfe1e9e22b4bde1e2",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/tyr_broodlord.webp": {
+    "mtime": 1796759630.6220484,
+    "seen": 1796759780.8085494,
+    "ast_hash": "76ed9a4896d9bf59f178bfa896b2f40f",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/tyr_gargoyle.webp": {
+    "mtime": 1796759630.6225567,
+    "seen": 1796759780.8085513,
+    "ast_hash": "a6cdb33ee3f70fcbedbe57f48b1369dc",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/tyr_ripper.webp": {
+    "mtime": 1796759630.626548,
+    "seen": 1796759780.808556,
+    "ast_hash": "aa0781572605647f57a1e3dc514788db",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/thumbs/tyr_warrior.webp": {
+    "mtime": 1796759630.626548,
+    "seen": 1796759780.8085582,
+    "ast_hash": "c8311d52ebdf169e003be308f38f0165",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/chaos_demagogue.webp": {
+    "mtime": 1796759630.6301088,
+    "seen": 1796759780.808574,
+    "ast_hash": "6618b44eae87bf9c988cfa04330cec54",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/chaos_khorne_cult.webp": {
+    "mtime": 1796759630.6301088,
+    "seen": 1796759780.808575,
+    "ast_hash": "565c1bb6b1f9331e6e195c13c8f89c04",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/chaos_slaanesh_cult.webp": {
+    "mtime": 1796759630.6311088,
+    "seen": 1796759780.8085766,
+    "ast_hash": "0f099f6376f6f3bbc1ee156074a90d65",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/chaos_witch.webp": {
+    "mtime": 1796759630.6311088,
+    "seen": 1796759780.8085775,
+    "ast_hash": "b19a09aaddc32f9e270bb180416f8df1",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/csm_executioner.webp": {
+    "mtime": 1796759630.6351225,
+    "seen": 1796759780.808581,
+    "ast_hash": "7c2dd61ffd57cd1d1e75fd78813dae34",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/csm_obliterator.webp": {
+    "mtime": 1796759630.6407397,
+    "seen": 1796759780.8085856,
+    "ast_hash": "26360880d3ac8c7166326d328726eac5",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/csm_possessed.webp": {
+    "mtime": 1796759630.6412525,
+    "seen": 1796759780.8085866,
+    "ast_hash": "a9223bf9c51d401456097806041859cb",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/csm_rubric.webp": {
+    "mtime": 1796759630.6433067,
+    "seen": 1796759780.8085887,
+    "ast_hash": "48c17968c42a9d1286c6dbbaa8ab0dc1",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/csm_warpsmith.webp": {
+    "mtime": 1796759630.6464522,
+    "seen": 1796759780.8085928,
+    "ast_hash": "3ecbfe114df46898d38d60adca26ed30",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dae_fiend.webp": {
+    "mtime": 1796759630.6516192,
+    "seen": 1796759780.808598,
+    "ast_hash": "cc650cf74eb201902e2f3c940ec811e4",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dae_flamer.webp": {
+    "mtime": 1796759630.6526184,
+    "seen": 1796759780.808599,
+    "ast_hash": "95691ea919c38c01143c99c54c4f8091",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dae_juggernaut.webp": {
+    "mtime": 1796759630.6568043,
+    "seen": 1796759780.8086045,
+    "ast_hash": "98b1a1a8f18986ff9948a0d6535c1310",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dae_nurgling.webp": {
+    "mtime": 1796759630.6612358,
+    "seen": 1796759780.8086078,
+    "ast_hash": "25cc8a2fb0fdf3017ec36b15846ba87e",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dae_plaguedrone.webp": {
+    "mtime": 1796759630.6632974,
+    "seen": 1796759780.8086097,
+    "ast_hash": "d0bb20ea3e4b36080227f3dfa790553f",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dae_prince.webp": {
+    "mtime": 1796759630.6653504,
+    "seen": 1796759780.808612,
+    "ast_hash": "90f65e7f562ef734d4bd8c6aed897cb2",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dae_soulgrinder.webp": {
+    "mtime": 1796759630.6658745,
+    "seen": 1796759780.808613,
+    "ast_hash": "93287fde840a4f7d0b34eaac9ab5433d",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dg_character.webp": {
+    "mtime": 1796759630.6684728,
+    "seen": 1796759780.808615,
+    "ast_hash": "65c4f796d0ba77535b4113e22a5788a3",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dg_pestigor.webp": {
+    "mtime": 1796759630.6689909,
+    "seen": 1796759780.8086162,
+    "ast_hash": "8a3e07353d15a4e865550241e048f996",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dg_poxwalker.webp": {
+    "mtime": 1796759630.6695063,
+    "seen": 1796759780.8086169,
+    "ast_hash": "e0019c7f3b46587e7a8f5724473c5abc",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/dg_terminator.webp": {
+    "mtime": 1796759630.6700287,
+    "seen": 1796759780.808618,
+    "ast_hash": "6db0c8ee359b49d24072e196e92abcc8",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/ganger_leader.webp": {
+    "mtime": 1796759630.6700287,
+    "seen": 1796759780.808625,
+    "ast_hash": "7537d507f281bc8bbcdc4ea39640bd1d",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_callidus.webp": {
+    "mtime": 1796759630.6753688,
+    "seen": 1796759780.808632,
+    "ast_hash": "9c75c27e52a56bde13dd900690c356b0",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_culexus.webp": {
+    "mtime": 1796759630.6795013,
+    "seen": 1796759780.8086355,
+    "ast_hash": "ff2aaa070d2efedced4cb435f93fe599",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_custodes_term.webp": {
+    "mtime": 1796759630.6810434,
+    "seen": 1796759780.8086376,
+    "ast_hash": "6e1865990dd200e297e5980536d8abe8",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_electropriest.webp": {
+    "mtime": 1796759630.6831162,
+    "seen": 1796759780.80864,
+    "ast_hash": "5bac919f6cd3e05d879f15acfb48c4bb",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_enforcer.webp": {
+    "mtime": 1796759630.684153,
+    "seen": 1796759780.8086407,
+    "ast_hash": "8cf4b8ab178a36777d7a2442bad9ef76",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_eversor.webp": {
+    "mtime": 1796759630.684153,
+    "seen": 1796759780.808642,
+    "ast_hash": "15d0c58d6d69845c5642fec1fbb1e5fe",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_heavy_weapon.webp": {
+    "mtime": 1796759630.6856978,
+    "seen": 1796759780.8086443,
+    "ast_hash": "74734577ec2e06a16af18ee4922d55be",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_noble.webp": {
+    "mtime": 1796759630.692093,
+    "seen": 1796759780.8086486,
+    "ast_hash": "3fc74c64c7dbb142725207fc5f4c4b07",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_officer.webp": {
+    "mtime": 1796759630.692093,
+    "seen": 1796759780.80865,
+    "ast_hash": "522308fb45a65f278ef759df1da6ef2a",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_pdf.webp": {
+    "mtime": 1796759630.6941433,
+    "seen": 1796759780.808652,
+    "ast_hash": "0f57e65e105dd134e5f337a66eeac478",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_preacher.webp": {
+    "mtime": 1796759630.6946669,
+    "seen": 1796759780.8086529,
+    "ast_hash": "8a839a7fc9e8113bf0b7830fd7f39626",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_seraphim.webp": {
+    "mtime": 1796759630.6998284,
+    "seen": 1796759780.8086576,
+    "ast_hash": "213e9ca387a256b04a37223175eae0d4",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_sicarian.webp": {
+    "mtime": 1796759630.701902,
+    "seen": 1796759780.8086598,
+    "ast_hash": "f044a67a4e42fc1cbbf22fe5c6e2bee0",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/imp_sniper.webp": {
+    "mtime": 1796759630.7073243,
+    "seen": 1796759780.808665,
+    "ast_hash": "09477db723763c5fa6d8c3c0ef105a49",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/nl_raptor.webp": {
+    "mtime": 1796759630.710942,
+    "seen": 1796759780.8086693,
+    "ast_hash": "fdbeccddfa0080d9a4ada1da1fe6a215",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/nl_terminator.webp": {
+    "mtime": 1796759630.7114565,
+    "seen": 1796759780.8086708,
+    "ast_hash": "d86cfb56ca442564702ccfdd99027379",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/sm_apothecary.webp": {
+    "mtime": 1796759630.711967,
+    "seen": 1796759780.8086774,
+    "ast_hash": "1153e38eb4606b7a1ce03f7baff81eba",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/sm_assault.webp": {
+    "mtime": 1796759630.7124748,
+    "seen": 1796759780.8086784,
+    "ast_hash": "d7cd1258aba167b1b4feaf3d7f340f62",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/sm_chaplain.webp": {
+    "mtime": 1796759630.7129822,
+    "seen": 1796759780.8086793,
+    "ast_hash": "f8e1f1c7e02a50409c52dcf15ac84581",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/sm_deathwatch.webp": {
+    "mtime": 1796759630.7129822,
+    "seen": 1796759780.8086808,
+    "ast_hash": "fa0fdaad8f14294f89a373e8beb0780a",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/sm_devastator.webp": {
+    "mtime": 1796759630.713491,
+    "seen": 1796759780.808682,
+    "ast_hash": "ac203ed85e810f6839ffcdc270d09256",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/sm_greyknight.webp": {
+    "mtime": 1796759630.7140043,
+    "seen": 1796759780.808683,
+    "ast_hash": "1b13d30feb2f085ad5243400dc8abf2b",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/sm_scout.webp": {
+    "mtime": 1796759630.7155533,
+    "seen": 1796759780.8086855,
+    "ast_hash": "0fee15e9c44ae7fe5e3af2fe277bd1ff",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/sm_techmarine.webp": {
+    "mtime": 1796759630.7176728,
+    "seen": 1796759780.808688,
+    "ast_hash": "21ec9ec64307a9803c9c2bc6437f2918",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/tyr_broodlord.webp": {
+    "mtime": 1796759630.719795,
+    "seen": 1796759780.8086925,
+    "ast_hash": "dfbf11dfcf5a8eda005b5ecbce6bc7c2",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/tyr_gargoyle.webp": {
+    "mtime": 1796759630.720799,
+    "seen": 1796759780.8086944,
+    "ast_hash": "6c56cc4176938aacc1fd3b73f659d575",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/tyr_ripper.webp": {
+    "mtime": 1796759630.7259707,
+    "seen": 1796759780.8087015,
+    "ast_hash": "b55d47191272ca2c06c3ad70f7971e54",
+    "semantic_hash": ""
+  },
+  "assets/bestiary/tokens/tyr_warrior.webp": {
+    "mtime": 1796759630.7259707,
+    "seen": 1796759780.8087041,
+    "ast_hash": "9a95589c8c0ae35a7765e0711c8be582",
     "semantic_hash": ""
   }
 }
