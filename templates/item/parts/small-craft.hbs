@@ -27,6 +27,30 @@
     <input type="number" name="system.squadronSize" value="{{system.squadronSize}}" class="wr-input-xs"/>
   </div>
   <div class="weapon-row">
+    <label class="wr-label">Эскадрилий</label>
+    <input type="number" name="system.qty" value="{{system.qty}}" min="1" class="wr-input-xs"/>
+    <label class="wr-label">Статус</label>
+    <select name="system.state" class="wr-select-md">
+      <option value="stored"    {{#if (eq system.state "stored")}}selected{{/if}}>На борту</option>
+      <option value="prepared"  {{#if (eq system.state "prepared")}}selected{{/if}}>Подготовлена</option>
+      <option value="launched"  {{#if (eq system.state "launched")}}selected{{/if}}>В вылете</option>
+      <option value="returning" {{#if (eq system.state "returning")}}selected{{/if}}>Возврат (топливо!)</option>
+      <option value="rearming"  {{#if (eq system.state "rearming")}}selected{{/if}}>Перевооружение</option>
+    </select>
+    <label class="wr-label">Сила</label>
+    <select name="system.strength" class="wr-select-md">
+      <option value="full"      {{#if (eq system.strength "full")}}selected{{/if}}>Полная</option>
+      <option value="half"      {{#if (eq system.strength "half")}}selected{{/if}}>Полусильная</option>
+      <option value="destroyed" {{#if (eq system.strength "destroyed")}}selected{{/if}}>Уничтожена</option>
+    </select>
+  </div>
+  <div class="weapon-row">
+    <label class="wr-label" data-tooltip="Сколько СХ эскадрилья находится в вылете">СХ в вылете</label>
+    <input type="number" name="system.turnsOut" value="{{system.turnsOut}}" min="0" class="wr-input-xs"/>
+    <label class="wr-label" data-tooltip="Редкость (R) для реквизиции">Редкость (R)</label>
+    <input type="number" name="system.rarity" value="{{system.rarity}}" class="wr-input-xs"/>
+  </div>
+  <div class="weapon-row">
     <label class="wr-label">Свойства</label>
     <input type="text" name="system.props" value="{{system.props}}" class="wr-input-lg" placeholder="напр. Robust Craft, Excellent Pilots…"/>
   </div>

@@ -203,7 +203,7 @@
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.5);
 }
 .wh-cog .bcx-subtabs {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 4px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 3px; padding: 4px;
   border-bottom: 1px solid rgba(var(--cr-b8924a), 0.45);
   background: rgba(0, 0, 0, 0.35);
 }
@@ -290,8 +290,56 @@
 .wh-cog .bcx-pane .effect-desc, .wh-cog .bcx-pane .disease-line { font-size: calc(11px + var(--wfz, 0px)); color: var(--cog-phos-mid); margin-top: 3px; }
 .wh-cog .bcx-pane .effect-card-disease-active { border-color: rgba(var(--cr-ffbf52), 0.55); box-shadow: inset 2px 0 0 var(--cog-amber); }
 
-/* Узкий журнал: сетка 2×3, подписи всегда читаемы */
+/* Узкий журнал: сетка 2×N, подписи всегда читаемы */
 .wh-cog .bcx-journal { container-type: inline-size; }
 @container (max-width: 380px) {
   .wh-cog .bcx-subtabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ── Панель «Тело → Эффекты» (ActiveEffect + активные режимы) ───────── */
+.wh-cog .ae-filter-btn {
+  padding: 0 7px; height: 20px; border-radius: 2px; cursor: pointer;
+  border: 1px solid rgba(var(--cr-b8924a), 0.35); background: rgba(0, 0, 0, 0.35);
+  color: rgba(var(--cr-e6c983), 0.75); font-family: var(--cog-font-label); font-size: calc(10px + var(--wfz, 0px));
+}
+.wh-cog .ae-filter-btn.active { background: var(--cog-amber); border-color: var(--cog-amber); color: var(--c-1a1004); font-weight: 700; }
+.wh-cog .ae-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+.wh-cog .ae-row.is-disabled { opacity: 0.56; border-style: dashed; }
+.wh-cog .ae-row.kind-psy { border-left: 2px solid rgba(180, 120, 255, 0.7); }
+.wh-cog .ae-row.kind-tech { border-left: 2px solid rgba(var(--cr-ffbf52), 0.75); }
+.wh-cog .ae-row-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wh-cog .ae-row-img { width: 20px; height: 20px; object-fit: cover; border-radius: 2px; border: 1px solid rgba(var(--cr-b8924a), 0.35); flex: none; }
+.wh-cog .ae-src-badge {
+  font-family: var(--cog-font-data); font-size: calc(9.5px + var(--wfz, 0px));
+  padding: 1px 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); color: var(--cog-brass-3);
+}
+.wh-cog .ae-dur-badge {
+  font-family: var(--cog-font-data); font-size: calc(9.5px + var(--wfz, 0px)); color: var(--cog-phos-dim);
+}
+.wh-cog .ae-row-btns { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; }
+.wh-cog .ae-row-btns button {
+  display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px;
+  border: 1px solid rgba(var(--cr-b8924a), 0.35); border-radius: 2px;
+  background: rgba(0, 0, 0, 0.45); color: rgba(var(--cr-e6c983), 0.85);
+  font-family: var(--cog-font-label); font-size: calc(10px + var(--wfz, 0px)); cursor: pointer;
+}
+.wh-cog .ae-row-btns button.is-on { border-color: color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 65%, transparent); color: var(--cog-phos-hi); }
+.wh-cog .ae-row-btns button.is-del:hover { border-color: rgba(255, 90, 77, 0.65); color: #ff8e80; }
+.wh-cog .ae-row-btns button:hover { border-color: var(--cog-amber); color: #ffffff; }
+.wh-cog .ae-tags-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.wh-cog .ae-tag {
+  font-family: var(--cog-font-data); font-size: calc(10.5px + var(--wfz, 0px));
+  padding: 1px 6px; border-radius: 2px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(var(--cr-b8924a), 0.22);
+  color: var(--cog-amber);
+}
+.wh-cog .ae-tag.is-dim { color: var(--cog-phos-dim); }
+.wh-cog .ae-passive-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.wh-cog .ae-passive-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 2px;
+  border: 1px solid rgba(var(--cr-b8924a), 0.3); background: rgba(0, 0, 0, 0.38);
+  color: var(--cog-phos); font-family: var(--cog-font-label); font-size: calc(10.5px + var(--wfz, 0px)); cursor: pointer;
+}
+.wh-cog .ae-passive-chip b { color: var(--cog-phos-hi); }
+.wh-cog .ae-passive-chip span { font-family: var(--cog-font-data); font-size: calc(10px + var(--wfz, 0px)); color: var(--cog-amber); }
+.wh-cog .ae-passive-chip:hover { border-color: var(--cog-amber); }

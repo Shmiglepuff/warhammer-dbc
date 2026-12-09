@@ -10,6 +10,11 @@
         {{/each}}
       </div>
 
+      <div class="yd-head-acts">
+        <button type="button" class="ship-library-component shx-hbtn" data-tooltip="Открыть полный каталог корабельных узлов"><i class="fa-solid fa-book-open"></i>Библиотека узлов</button>
+        <button type="button" class="ship-create-component shx-hbtn" data-tooltip="Создать собственный узел вручную"><i class="fa-solid fa-plus"></i>Свой узел</button>
+      </div>
+
       <div class="yd">
         {{!-- ── Гнёзда ── --}}
         <div class="yd-slots">
@@ -46,7 +51,7 @@
             </div>
             {{else}}<div class="yd-none">У корпуса нет орудийных мест.</div>{{/each}}
             {{#each bp.loose as |n|}}
-            <a class="yd-slot {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>без позиции</small><b>{{n.name}}</b></span></a>
+            <a class="yd-slot {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"><b class="yd-n">{{n.n}}</b><i class="wh-gi gi-{{n.gi}}"></i><span><small>{{n.looseLabel}}</small><b>{{n.name}}</b></span></a>
             {{/each}}
           </div>
 

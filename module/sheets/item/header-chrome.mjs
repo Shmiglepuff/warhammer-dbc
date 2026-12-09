@@ -11,6 +11,9 @@ import { SKILLS_DEF, GROUP_SKILLS_DEF }              from "../../constants/skill
 import { CHARACTERISTICS, APTITUDES }                from "../../constants/characteristics.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES }         from "../../constants/disciplines.mjs";
 import { WEAPON_CLASSES, DAMAGE_TYPES, WEAPON_TYPES } from "../../constants/items.mjs";
+import { getCargoType, cargoRarity, isShipNodeDown } from "../../constants/ship.mjs";
+import { torpedoProfile }                            from "../../constants/ship-combat.mjs";
+import { CRAFT_KINDS }                               from "../../constants/small-craft-enums.mjs";
 import { isHelmetOffEffective, isPowerArmourItem }   from "../../constants/power-armour-history.mjs";
 import { isPowerArmourHistoriesEnabled }             from "../../helpers/houserules.mjs";
 
@@ -23,7 +26,8 @@ export function typeLabel(map, key) {
 // Типы предметов с полем качества (бейдж в шапке + акцент реликвария)
 export const QUALITY_ITEM_TYPES = new Set([
   "weapon", "armor", "weaponMod", "armorMod", "forcefield",
-  "gear", "tool", "drug", "cybernetic", "implant"
+  "gear", "tool", "drug", "cybernetic", "implant",
+  "cargo", "component"
 ]);
 
 // Типы предметов, для которых пробрасываем напоминания механики качества
@@ -239,6 +243,47 @@ export function buildItemHeader(item) {
       if (s.weight) add("Вес", `${s.weight} кг`);
       if (normQuality(s.quality) === "poor") add("Качество", "Poor.Q", ixQuality?.hint || "", "warn");
       break;
+    case "cargo": {
+      const ct = getCargoType(s.cargoType);
+      const qty = Math.max(0, Number(s.quantity) || 0);
+      const unitLc = Number(s.lc) || 0;
+      const rr = cargoRarity(s);
+      if (ct?.label) add("Тип", ct.label);
+      add("LC", s.shipSupply ? `${unitLc * qty} (припасы)` : unitLc * qty, "Занимаемый объём в трюме", s.shipSupply ? "" : "hi");
+      add("Кол-во", qty);
+      add("R", rr.known ? rr.value : "?", rr.manual ? "Редкость задана вручную" : "Авторасчёт редкости", "pen");
+      if (Number(s.price) > 0) add("Цена", `${s.price} (${s.price * qty})`);
+      break;
+    }
+    case "component": {
+      if (s.kind === "hull") {
+        add("SPC", s.hull?.spaceMax ?? 0, "Пространство корпуса", "hi");
+        add("P.Gen", s.hull?.powerGen ?? 0, "Выработка энергии");
+        add("HI", s.hull?.hullIntegrity ?? 0, "Прочность корпуса", "pen");
+      } else {
+        const pw = Number(s.power) || 0;
+        add("Энергия", pw < 0 ? `+${-pw}` : pw, pw < 0 ? "Выработка энергии" : "Потребление энергии", pw < 0 ? "hi" : "");
+        add("SPC", s.space ?? 0, "Занимаемое пространство");
+      }
+      add("SP", s.sp ?? 0, "Очки корабля");
+      if (isShipNodeDown(s)) add("Сост.", "Не работает", "Узел выведен из строя", "warn");
+      break;
+    }
+    case "torpedo": {
+      const tp = torpedoProfile(s.warhead, s.navSystem);
+      if (tp?.dmg) add("Урон", tp.dmg, "Урон боеголовки", "hi");
+      if (tp?.crit) add("Крит", `${tp.crit}+`, "Порог крита", "pen");
+      if (tp?.navTR) add("Навед.", `+${tp.navTR}`, "Бонус наведения к BS");
+      add("Запас", Number(s.quantity) || 0, "Боезапас торпед", (Number(s.quantity) || 0) <= 0 ? "warn" : "");
+      break;
+    }
+    case "smallCraft": {
+      add("Тип", CRAFT_KINDS[s.craftKind] || s.craftKind);
+      add("CR", s.cr ?? 0, "Craft Rating", "hi");
+      add("SPD", s.spd ?? 0, "Скорость");
+      add("Эск.", Math.max(1, Number(s.qty) || 1), "Число эскадрилий");
+      break;
+    }
   }
 
   return {

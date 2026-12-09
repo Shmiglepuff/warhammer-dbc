@@ -1,6 +1,6 @@
 // module/sheets/ship/actions-combat.mjs — общие приказы/диалоги мостика, турели, таран, абордаж, криты и орбитальный обстрел.
-import { SHIP_WEAPON_ARCS } from "../../constants/ship.mjs";
-import { getShipCrit, SHIP_MANEUVERS, SHIP_LONG_ACTIONS } from "../../constants/ship-combat.mjs";
+import { SHIP_WEAPON_ARCS, crewRatingSkill } from "../../constants/ship.mjs";
+import { getShipCrit, SHIP_MANEUVERS, SHIP_LONG_ACTIONS, RAM_DAMAGE } from "../../constants/ship-combat.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { evalTest, signedDeg } from "../../helpers/test.mjs";
 import { beginTargeting } from "../../combat/aim.mjs";
@@ -87,7 +87,7 @@ export const ShipActionsCombatMixin = {
         html.find("input, select").on("input change", upd);
         upd();
       }
-    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-attack-dialog", "wh-ship-fire-dialog"], width: cfg.width || 520 }).render(true);
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog", "wh-attack-dialog", "wh-ship-fire-dialog"], width: cfg.width || 520, resizable: true }).render(true);
   },
 
   /** Поле сетки окна приказа. */
@@ -101,9 +101,11 @@ export const ShipActionsCombatMixin = {
   // ── Турели: защита от торпед / малых судов ──────────────────────────────────
   _showTurretDialog() {
     const tr = Number(this.actor.system.derived?.chars?.turretRating) || 0;
+    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const gun = resolveOfficerStat(this.actor, /канонир|турел/i, "bs", { fallback: cr, preferRe: /мастер/i });
     this._orderDialog({
       title: "Турели — защита", gi: "checked-shield", name: "Турели", sub: "Защита от торпед и малых судов", chips: [["TR", tr]],
-      fields: this._odField("tr-bs", "BS (CR корабля)", 30) + this._odField("tr-tr", "Оснащённость турелями (TR)", tr)
+      fields: this._odField("tr-bs", "BS (CR / канонир)", gun.value, { note: gun.name }) + this._odField("tr-tr", "Оснащённость турелями (TR)", tr)
         + this._odField("tr-mod", "Доп. модификатор", 0, { note: "эскорт −10" }) + this._odField("tr-in", "Входящих торпед/судов", 1, { min: 1 }),
       total: v => ({ total: v("#tr-bs") + v("#tr-tr") * 5 + v("#tr-mod"), parts: [["BS", v("#tr-bs")], ["TR×5", v("#tr-tr") * 5], ["мод.", v("#tr-mod")]] }),
       rules: "Бросок BS + 5×TR. Успех = 1 сбитие + 1 за каждые 2 доп. успеха. Каждое сбитие уничтожает 1 торпеду или 1 судно эскадрильи. Эскорт-истребители дают −10 к BS.",
@@ -127,13 +129,14 @@ export const ShipActionsCombatMixin = {
   _showRamDialog() {
     const der = this.actor.system.derived || {};
     const mn  = Number(der.chars?.manoeuvrability) || 0;
-    const RAM_DICE = { transport: "1d5", raider: "1d5", frigate: "1d10", lightCruiser: "2d5" };
-    const dice = RAM_DICE[this.actor.system.shipType] || "2d10";
+    const dice = RAM_DAMAGE[this.actor.system.shipType] || "2d10";
     const prowArm = Number(der.chars?.armour) || 0;
+    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const helm = resolveOfficerStat(this.actor, /рулев|штурман|пилот|капитан/i, "ag", { fallback: cr });
     this._orderDialog({
       title: "Таран", gi: "rocket", name: "Таран", sub: `Урон ${dice} + лобовая броня ${prowArm}`, chips: [["MN", mn], ["Броня", prowArm]],
       target: true, tgtChips: t => [["Броня", Number(t.system.derived?.chars?.armour) || 0], ["Прочность", `${t.system.hullIntegrity?.value ?? 0}`]],
-      fields: this._odField("rm-op", "Operate (Voidship) рулевого", 35) + this._odField("rm-mn", "Манёвренность (MN)", mn) + this._odField("rm-mod", "Доп. модификатор", 0),
+      fields: this._odField("rm-op", "Operate (Voidship) рулевого", helm.value, { note: helm.name }) + this._odField("rm-mn", "Манёвренность (MN)", mn) + this._odField("rm-mod", "Доп. модификатор", 0),
       total: v => ({ total: v("#rm-op") + v("#rm-mn") - 20 + v("#rm-mod"), parts: [["Operate", v("#rm-op")], ["MN", v("#rm-mn")], ["таран", -20], ["мод.", v("#rm-mod")]] }),
       rules: `Тест Operate + MN − 20. Урон цели: ${dice} + лобовая броня (щиты не спасают). Таранящий получает 1d5 + броня цели (сквозь щиты) — применяется к нему сразу, с потерями экипажа.`,
       fireLabel: "Таранить!", fireIcon: "fa-angles-up", reopen: () => this._showRamDialog(),
@@ -158,18 +161,26 @@ export const ShipActionsCombatMixin = {
       const selfR = await (new Roll("1d5")).evaluate(); allRolls.push(selfR);
       const ramDmg  = dmgR.total + prowArm;                 // цели (сквозь щиты)
       const selfDmg = selfR.total + tgtArm;                 // таранящему (сквозь щиты)
-      // Урон таранящему применяем сразу к себе (+ CP/CM по общим правилам).
+      // Урон таранящему применяем сразу к себе (+ CP/CM с учётом crewMods).
       const cur = Number(this.actor.system.hullIntegrity?.value) || 0;
       const next = Math.max(0, cur - selfDmg); const lost = cur - next;
+      const cMods = this.actor.system.derived?.crewMods || {};
+      const cpLost = lost > 0 ? Math.max(0, lost + (Number(cMods.cpLoss) || 0)) : 0;
+      const cmLost = lost > 0 ? Math.max(0, lost + (Number(cMods.cmLoss) || 0)) : 0;
       const cp = Number(this.actor.system.crew?.population) || 0, cm = Number(this.actor.system.crew?.morale) || 0;
-      await this.actor.update({ "system.hullIntegrity.value": next, "system.crew.population": Math.max(0, cp - lost), "system.crew.morale": Math.max(0, cm - lost) });
+      await this.actor.update({
+        "system.hullIntegrity.value": next,
+        "system.crew.population": Math.max(0, cp - cpLost),
+        "system.crew.morale": Math.max(0, cm - cmLost)
+      });
+      const tgtAttr = tgt?.uuid ? ` data-target-uuid="${esc(tgt.uuid)}"` : "";
       body = `
         <div class="roll-outcome"><span class="roll-success">${ICO.hit} Таран удался!</span></div>
         <div class="roll-damage-section">
           <div class="roll-damage-label">${ICO.dmg} Урон цели: <b>${ramDmg}</b> (${dice} ${dmgR.total} + броня ${prowArm}, щиты не спасают)</div>
-          <button class="wh-ship-dmg-btn" type="button" data-hi="${ramDmg}">${ICO.dmg} Применить ${ramDmg} → отмеченной цели</button>
+          <button class="wh-ship-dmg-btn" type="button" data-hi="${ramDmg}"${tgtAttr}>${ICO.dmg} Применить ${ramDmg} → ${esc(tgt?.name || "отмеченной цели")}</button>
         </div>
-        <div class="roll-threshold" style="font-size:0.85em;">Таранящий получил <b>${selfDmg}</b> Прочности (1d5 ${selfR.total} + броня цели ${tgtArm}): ${cur} → ${next}${lost ? `, экипаж −${lost} CP/CM` : ""}.</div>`;
+        <div class="roll-threshold" style="font-size:0.85em;">Таранящий получил <b>${selfDmg}</b> Прочности (1d5 ${selfR.total} + броня цели ${tgtArm}): ${cur} → ${next}${lost ? `, экипаж −${cpLost} CP / −${cmLost} CM` : ""}.</div>`;
     }
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
@@ -189,17 +200,24 @@ export const ShipActionsCombatMixin = {
     const tDer = tgtA?.system.derived || {};
     const g = (o, p, d = 0) => Number(foundry.utils.getProperty(o, p)) || d;
     const nl = isNightShip(this.actor) && voidTerror(this.actor) ? voidTerror(this.actor) : 0;
+    const cr = crewRatingSkill(my.crew?.rating);
+    const cap = resolveOfficerStat(this.actor, /капитан|старпом|оружи|абордаж|комиссар/i, "fel", { fallback: cr, preferRe: /капитан/i });
+    const penCmd = Number(myDer.penalties?.command) || 0;
+    const myBoardDef = Number(myDer.crewMods?.boardingDef) || 0;
+    const tgBoardDef = Number(tDer.crewMods?.boardingDef) || 0;
+    const tgPenCmd = Number(tDer.penalties?.command) || 0;
+    const tgCr = tgtA ? crewRatingSkill(tgtA.system?.crew?.rating) : 40;
     const bonus = (v) => {
       const cpDiff = Math.floor(Math.abs(v("#bd-mcp") - v("#bd-tcp")) / 10) * 10, hiDiff = Math.floor(Math.abs(v("#bd-mhi") - v("#bd-thi")) / 10) * 10;
       return {
-        my: (v("#bd-mcp") >= v("#bd-tcp") ? cpDiff : 0) + (v("#bd-mhi") >= v("#bd-thi") ? hiDiff : 0) + v("#bd-mtr") * 10,
-        tg: (v("#bd-tcp") > v("#bd-mcp") ? cpDiff : 0) + (v("#bd-thi") > v("#bd-mhi") ? hiDiff : 0) + v("#bd-ttr") * 10
+        my: (v("#bd-mcp") >= v("#bd-tcp") ? cpDiff : 0) + (v("#bd-mhi") >= v("#bd-thi") ? hiDiff : 0) + v("#bd-mtr") * 10 + penCmd + myBoardDef,
+        tg: (v("#bd-tcp") > v("#bd-mcp") ? cpDiff : 0) + (v("#bd-thi") > v("#bd-mhi") ? hiDiff : 0) + v("#bd-ttr") * 10 + tgPenCmd + tgBoardDef
       };
     };
     this._orderDialog({
       title: "Абордаж — встречный Command", gi: "two-shadows", name: "Абордаж", sub: "Встречный тест Command", chips: [["CP", g(my, "crew.population")], ["Прочн.", g(my, "hullIntegrity.value")], ["TR", g(myDer, "chars.turretRating")]],
       target: true, tgtChips: t => [["CP", g(t.system, "crew.population")], ["Прочн.", g(t.system, "hullIntegrity.value")], ["TR", g(t.system.derived || {}, "chars.turretRating")]],
-      fields: this._odField("bd-mc", "Наш Command", 40) + this._odField("bd-tc", "Command цели", 40)
+      fields: this._odField("bd-mc", "Наш Command", cap.value, { note: cap.name }) + this._odField("bd-tc", "Command цели", tgCr)
         + this._odField("bd-mcp", "Наш CP", g(my, "crew.population")) + this._odField("bd-tcp", "CP цели", tgtA ? g(tgtA.system, "crew.population") : 0)
         + this._odField("bd-mhi", "Наша прочность", g(my, "hullIntegrity.value")) + this._odField("bd-thi", "Прочность цели", tgtA ? g(tgtA.system, "hullIntegrity.value") : 0)
         + this._odField("bd-mtr", "Наш TR", g(myDer, "chars.turretRating")) + this._odField("bd-ttr", "TR цели", tgtA ? g(tDer, "chars.turretRating") : 0)
@@ -207,15 +225,16 @@ export const ShipActionsCombatMixin = {
       totalLabel: "Наш порог",
       total: (v, html) => {
         const b = bonus(v); const nlB = html.find("#bd-nl").is(":checked") ? nl * 5 : 0;
-        return { total: v("#bd-mc") + b.my + nlB, parts: [["Command", v("#bd-mc")], ["преимущества", b.my], ["Ужас", nlB]], extra: `цель ${v("#bd-tc") + b.tg}` };
+        return { total: v("#bd-mc") + b.my + nlB, parts: [["Command", v("#bd-mc")], ["преимущества/узлы", b.my], ["Ужас", nlB]], extra: `цель ${v("#bd-tc") + b.tg}` };
       },
-      rules: "Сначала сцепка: Operate(Voidship)+MN−20. Затем встречный Command. Модификаторы: +10×TR; +10 за каждые 10 разницы CP; +10 за каждые 10 разницы Прочности — большему. За каждый чистый успех: −1d5 CP и −1d5 CM ИЛИ −1 Прочности проигравшему.",
+      rules: "Сначала сцепка: Operate(Voidship)+MN−20. Затем встречный Command. Модификаторы: +10×TR; +10 за каждые 10 разницы CP; +10 за каждые 10 разницы Прочности — большему; штрафы морали/CP и бонусы защиты узлов учитываются автоматически. За каждый чистый успех: −1d5 CP и −1d5 CM ИЛИ −1 Прочности проигравшему.",
       fireLabel: "Абордаж!", fireIcon: "fa-people-arrows", reopen: () => this._showBoardingDialog(),
       onFire: async (html, tgt) => {
         const v = id => parseInt(html.find(id).val()) || 0;
         await this._resolveBoarding({
           mc: v("#bd-mc"), tc: v("#bd-tc"), mcp: v("#bd-mcp"), tcp: v("#bd-tcp"),
           mhi: v("#bd-mhi"), thi: v("#bd-thi"), mtr: v("#bd-mtr"), ttr: v("#bd-ttr"), tgt,
+          myExtra: penCmd + myBoardDef, tgExtra: tgPenCmd + tgBoardDef,
           nlTerror: html.find("#bd-nl").is(":checked") ? voidTerror(this.actor) : 0
         });
       }
@@ -223,13 +242,13 @@ export const ShipActionsCombatMixin = {
   },
 
   async _resolveBoarding(o) {
-    // Бонусы: TR (обеим сторонам как их турели), разница CP/HI даёт +10/10 большему.
+    // Бонусы: TR (обеим сторонам как их турели), разница CP/HI даёт +10/10 большему + штрафы морали и защита узлов.
     const cpDiff = Math.floor(Math.abs(o.mcp - o.tcp) / 10) * 10;
     const hiDiff = Math.floor(Math.abs(o.mhi - o.thi) / 10) * 10;
     // Liber Noctis: абордаж под началом Повелителя Ночи — +5 за пункт Ужаса пустоты.
     const nlBonus = (o.nlTerror || 0) * 5;
-    const myMod = (o.mcp >= o.tcp ? cpDiff : 0) + (o.mhi >= o.thi ? hiDiff : 0) + o.mtr * 10 + nlBonus;
-    const tgMod = (o.tcp >  o.mcp ? cpDiff : 0) + (o.thi >  o.mhi ? hiDiff : 0) + o.ttr * 10;
+    const myMod = (o.mcp >= o.tcp ? cpDiff : 0) + (o.mhi >= o.thi ? hiDiff : 0) + o.mtr * 10 + (Number(o.myExtra) || 0) + nlBonus;
+    const tgMod = (o.tcp >  o.mcp ? cpDiff : 0) + (o.thi >  o.mhi ? hiDiff : 0) + o.ttr * 10 + (Number(o.tgExtra) || 0);
     const myThr = o.mc + myMod, tgThr = o.tc + tgMod;
     const r1 = await (new Roll("1d100")).evaluate(), r2 = await (new Roll("1d100")).evaluate();
     // Встречный тест: разница степеней со знаком (стр. 25 — 1–5/96+ учитываются).
@@ -240,17 +259,18 @@ export const ShipActionsCombatMixin = {
     const netAbs = Math.abs(net);
     const rollMode = chatMode();
     const loserIsTarget = net > 0;
+    const tgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
     const applyBtn = (net !== 0 && o.tgt) ? `
         <div class="roll-damage-section">
           <div class="roll-damage-label">За каждый успех (${netAbs}): −1d5 CP и −1d5 CM ИЛИ −1 Прочности проигравшему.</div>
-          ${loserIsTarget ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${netAbs}">${ICO.dmg} Применить ${netAbs} Прочности → отмеченной цели</button>` : `<div class="roll-threshold" style="font-size:0.82em;">Проиграл ваш корабль — примените урон/потери к себе вручную.</div>`}
+          ${loserIsTarget ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${netAbs}"${tgtAttr}>${ICO.dmg} Применить ${netAbs} Прочности → ${esc(o.tgt.name)}</button>` : `<div class="roll-threshold" style="font-size:0.82em;">Проиграл ваш корабль — примените урон/потери к себе вручную.</div>`}
         </div>` : "";
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `<div class="wh-roll-result">
         <div class="roll-header">${ICO.hit} Абордаж — встречный Command</div>
-        <div class="roll-threshold">Мы: <b>${o.mc}</b>${myMod ? `+${myMod}` : ""}→${myThr}, бросок <b>${r1.total}</b> (${myDeg} ст.)</div>
-        <div class="roll-threshold">Цель: <b>${o.tc}</b>${tgMod ? `+${tgMod}` : ""}→${tgThr}, бросок <b>${r2.total}</b> (${tgDeg} ст.)</div>
+        <div class="roll-threshold">Мы: <b>${o.mc}</b>${myMod ? `${myMod > 0 ? "+" : ""}${myMod}` : ""}→${myThr}, бросок <b>${r1.total}</b> (${myDeg} ст.)</div>
+        <div class="roll-threshold">Цель: <b>${o.tc}</b>${tgMod ? `${tgMod > 0 ? "+" : ""}${tgMod}` : ""}→${tgThr}, бросок <b>${r2.total}</b> (${tgDeg} ст.)</div>
         <div class="roll-outcome">${net === 0 ? `<span class="roll-failure">Ничья — абордаж продолжается в следующем СХ.</span>` : `<span class="roll-success">Победил: <b>${esc(winner)}</b> — чистых успехов ${netAbs}.</span>`}</div>
         ${applyBtn}
         ${nlBonus ? `<div class="roll-threshold">Ведёт Повелитель Ночи: +${nlBonus} от Ужаса пустоты.${net > 0 ? ` Жертва теряет ещё <b>${netAbs} CM</b> сверх обычного.` : ""}</div>` : ""}
@@ -301,14 +321,26 @@ export const ShipActionsCombatMixin = {
         cancel: { label: "Отмена" }
       },
       default: "ok"
-    }, { classes: ["dialog", "warhammer-dbc", "wh-holo"] }).render(true);
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog"], resizable: true }).render(true);
   },
 
   /** Исполняемый бросок Манёвра или Длительного Действия мостика с автоподстановкой офицера. */
   _showBridgeActionDialog(act, kind) {
+    // Специальные действия запуска МЛА переводим прямо в их боевые диалоги.
+    if (act.key === "launchFighters") return this._showFighterDialog();
+    if (act.key === "launchBombers")  return this._showCraftAttack("bomber");
+    if (act.key === "launchAssault")  return this._showCraftAttack("assault");
+
+    // Действия без теста (например «По умолчанию» / «Запуск патруля») — сразу в чат.
+    if (!act.test || act.test.trim() === "—") {
+      return this._chat(`<div class="roll-header">${esc(act.name)} — ${esc(this.actor.name)}</div>
+        <div class="roll-threshold">${kind === "maneuver" ? "Манёвр" : "Длительное действие"} без броска</div>
+        <div class="roll-distort-desc">${esc(act.desc)}</div>`);
+    }
+
     const der = this.actor.system.derived || {};
     const chars = der.chars || {};
-    const cr = Number(this.actor.system.crew?.rating) || 30;
+    const cr = crewRatingSkill(this.actor.system.crew?.rating);
     const penCmd = Number(der.penalties?.command) || 0;
     const postRe = act.post ? new RegExp(act.post, "i") : null;
     const statKey = /tech|scrutiny|nav|deceive/i.test(act.test) ? ["int", "per"]
@@ -354,17 +386,23 @@ export const ShipActionsCombatMixin = {
 
   /** Орбитальный обстрел планеты (Книга Битв, стр. 15, 19). */
   _showOrbitalBombardDialog() {
-    const cr = Number(this.actor.system.crew?.rating) || 30;
+    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const helm = resolveOfficerStat(this.actor, /рулев|штурман|пилот|капитан/i, "ag", { fallback: cr });
+    const gun  = resolveOfficerStat(this.actor, /канонир/i, "bs", { fallback: cr, preferRe: /мастер/i });
+    const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
     this._orderDialog({
       title: `Орбитальный обстрел — ${this.actor.name}`,
       gi: "meteor", name: "Орбитальный обстрел планеты", sub: "Книга Битв, стр. 15, 19",
       chips: [["CR", cr]],
-      fields: `<div class="shx-od-field"><label>Тип батареи</label><select id="ob-type">
-          <option value="macro">Макробатарея (40+5d10 Числ. / 4d10+5, Pen 4)</option>
-          <option value="lance">Лэнс-батарея (75+5d10 Числ. / 5d10+10 Э, Pen 6)</option>
-        </select></div>`
-        + this._odField("ob-op", "Operate (Voidships) −40", cr - 40)
-        + this._odField("ob-bs", "BS канонира −40", cr - 40),
+      fields: this._odField("ob-type", "Тип батареи", "macro", {
+          wide: true,
+          options: [
+            ["macro", "Макробатарея (40+5d10 Числ. / 4d10+5, Pen 4)", true],
+            ["lance", "Лэнс-батарея (75+5d10 Числ. / 5d10+10 Э, Pen 6)", false]
+          ]
+        })
+        + this._odField("ob-op", "Operate (Voidships) −40", helm.value - 40, { note: helm.name })
+        + this._odField("ob-bs", "BS канонира −40", gun.value - 40 + penBS, { note: gun.name }),
       totalLabel: "Порог BS",
       total: v => ({ total: v("#ob-bs"), parts: [["BS", v("#ob-bs")]] }),
       rules: "Два теста (−40): выход на орбиту (Operate) и наведение (BS). При провале снос 2d10 + СП км. Пережившие обстрел формирования без теста Command −40 обращаются в бегство.",
@@ -399,8 +437,8 @@ export const ShipActionsCombatMixin = {
   }
 };
 
-/** Слушатели действий мостика, щитов/прочности, инициативы и боевых приказов. */
-export function bindCombatActionsListeners(sheet, html) {
+/** Просмотровые слушатели боевых вкладок (доступны и наблюдателям): переход к дугам орудий. */
+export function bindCombatPublicListeners(sheet, html) {
   // Схема корабля: клик по дуге — к её орудиям на вкладке «Бой».
   html.find("[data-arc-go]").on("click", ev => {
     const key = ev.currentTarget.dataset.arcGo;
@@ -415,6 +453,10 @@ export function bindCombatActionsListeners(sheet, html) {
       sec.classList.remove("flash"); void sec.offsetWidth; sec.classList.add("flash");
     }, 60);
   });
+}
+
+/** Редактируемые слушатели действий мостика, щитов/прочности, инициативы и боевых приказов. */
+export function bindCombatActionsListeners(sheet, html) {
 
   // Исполняемые Манёвры и Длительные Действия мостика (Книга Пустоты v.2, стр. 131–137).
   html.find(".ship-bridge-roll").on("click", ev => {

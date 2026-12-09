@@ -4,11 +4,11 @@
     <label class="cargo-field cargo-field-wide">Тип груза
       <select name="system.cargoType" class="cargo-select">{{{cargoTypeOptions}}}</select>
     </label>
-    <label class="cargo-field">Грузоподъёмность (LC)
+    <label class="cargo-field">Объём единицы (LC)
       <input type="number" name="system.lc" value="{{system.lc}}" min="0" step="1"/>
     </label>
     <label class="cargo-field">Количество (шт.)
-      <input type="number" name="system.quantity" value="{{system.quantity}}" min="0" step="1" data-tooltip="Число единиц (для расходуемого снаряжения: боеголовки, системы наведения, снаряды)"/>
+      <input type="number" name="system.quantity" value="{{system.quantity}}" min="1" step="1" data-tooltip="Число единиц (для расходуемого снаряжения: боеголовки, системы наведения, снаряды)"/>
     </label>
     <label class="cargo-field">Качество
       <select name="system.quality">
@@ -16,19 +16,46 @@
         <option value="common" {{#if (eq system.quality "common")}}selected{{/if}}>Comm.Q</option>
         <option value="good"   {{#if (eq system.quality "good")}}selected{{/if}}>Good.Q</option>
         <option value="best"   {{#if (eq system.quality "best")}}selected{{/if}}>Best.Q</option>
-      {{#if system.drukhari}}<option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Ремесленное (Arts.Q)</option>{{/if}}
       </select>
     </label>
-    <label class="cargo-field">Редкость (R)
+    <label class="cargo-field">Цена за ед.
+      <input type="number" name="system.price" value="{{system.price}}" min="0" step="1"/>
+    </label>
+    <label class="cargo-field" data-tooltip="При изменении вручную включается ручной режим R; снимите галочку ниже для авторасчёта">Редкость (R)
       <input type="number" name="system.rarity" value="{{system.rarity}}" step="1"/>
+    </label>
+    <label class="cargo-field">Откуда (происхождение)
+      <input type="text" name="system.origin" value="{{system.origin}}" placeholder="планета / станция…"/>
+    </label>
+    <label class="cargo-field">Кому (получатель)
+      <input type="text" name="system.consignee" value="{{system.consignee}}" placeholder="заказчик / династия…"/>
     </label>
   </div>
 
-  {{#if cargoTypeInfo}}
+  <div class="cargo-flags">
+    <label class="cargo-flag" data-tooltip="Использовать число из поля «Редкость (R)» вместо авторасчёта">
+      <input type="checkbox" name="system.rarityManual" {{#if system.rarityManual}}checked{{/if}}/><span>Задать R вручную</span>
+    </label>
+    <label class="cargo-flag" data-tooltip="Припасы для обслуживания корабля — не занимают LC трюма">
+      <input type="checkbox" name="system.shipSupply" {{#if system.shipSupply}}checked{{/if}}/><span>Припасы корабля</span>
+    </label>
+    <label class="cargo-flag" data-tooltip="Хранится в специализированном грузовом отсеке — не портится и защищён от обычных попаданий">
+      <input type="checkbox" name="system.inHold" {{#if system.inHold}}checked{{/if}}/><span>В спецотсеке</span>
+    </label>
+    <label class="cargo-flag" data-tooltip="Ксенотовар: +1 к итоговой R">
+      <input type="checkbox" name="system.xenos" {{#if system.xenos}}checked{{/if}}/><span>Ксено (+1 R)</span>
+    </label>
+    <label class="cargo-flag" data-tooltip="Снаряжение Астартес: +1 к итоговой R">
+      <input type="checkbox" name="system.astartes" {{#if system.astartes}}checked{{/if}}/><span>Астартес (+1 R)</span>
+    </label>
+  </div>
+
   <div class="cargo-ref">
+    <div class="cargo-ref-row"><span class="cargo-ref-key">Итого:</span> LC {{cargoTotalLc}}{{#if system.shipSupply}} (вне трюма){{/if}} · Итоговая R: <b>{{#if cargoRarityInfo.known}}{{cargoRarityInfo.value}}{{else}}?{{/if}}</b>{{#if system.rarityManual}} (ручная){{/if}}{{#if cargoTotalPrice}} · Стоимость: {{cargoTotalPrice}}{{/if}}</div>
+    {{#if cargoTypeInfo}}
     <div class="cargo-ref-row"><span class="cargo-ref-key">Базовая R типа:</span> {{cargoTypeInfo.rarity}}</div>
     <div class="cargo-ref-row"><span class="cargo-ref-key">Примеры:</span> {{cargoTypeInfo.examples}}</div>
-    <div class="cargo-ref-hint">Ксенотовары и снаряжение Астартес получают +1 к R. R конкретного груза задаётся вручную выше.</div>
+    {{/if}}
+    <div class="cargo-ref-hint">Авторасчёт R = середина базовой R типа + качество + ксено/астартес. Включите «Задать R вручную» или измените поле «Редкость (R)», чтобы зафиксировать точное значение.</div>
   </div>
-  {{/if}}
 </div>

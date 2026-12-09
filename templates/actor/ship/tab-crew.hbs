@@ -6,7 +6,7 @@
             <button type="button" class="ship-mutiny-roll shx-hbtn warn"><i class="fa-solid fa-hand-fist"></i>Тест бунта</button>
           </header>
           <div class="shx-cstat tone-{{shx.crew.cpTone}}">
-            <div class="shx-cstat-h"><span>Численность <small>CP</small></span><input type="number" name="system.crew.population" value="{{system.crew.population}}" min="0" max="100"/><em>%</em></div>
+            <div class="shx-cstat-h"><span>Численность <small>CP</small></span><input type="number" name="system.crew.population" value="{{system.crew.population}}" min="0" max="{{shx.crew.cpMax}}"/><em>/{{shx.crew.cpMax}}%</em></div>
             <div class="shx-meter big"><i style="width:{{shx.crew.cpPct}}%"></i></div>
           </div>
           <div class="shx-cstat tone-{{shx.crew.cmTone}}">

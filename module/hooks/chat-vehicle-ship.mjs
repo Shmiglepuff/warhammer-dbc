@@ -3,8 +3,15 @@
 
 import { resolveActor } from "../helpers/actor-resolve.mjs";
 
-/** Выбирает отмеченный (target) корабль, иначе выделенный на сцене токен корабля. */
-function _resolveTargetShip() {
+/** Выбирает корабль по явному UUID кнопки чата, иначе отмеченный (target), иначе выделенный токен. */
+function _resolveTargetShip(targetUuid = "") {
+  if (targetUuid) {
+    try {
+      const doc = globalThis.fromUuidSync?.(targetUuid);
+      const a = doc?.actor ?? doc;
+      if (a?.type === "ship") return a;
+    } catch { /* fallback ниже */ }
+  }
   const targeted = [...(game.user?.targets ?? [])]
     .map(t => t.actor ?? t.document?.actor).find(a => a?.type === "ship");
   const selected = (canvas.tokens?.controlled ?? [])
@@ -13,8 +20,8 @@ function _resolveTargetShip() {
 }
 
 /** Применение урона Прочности к кораблю-цели. */
-async function _applyShipHullDamage(dmg) {
-  const actor = _resolveTargetShip();
+async function _applyShipHullDamage(dmg, targetUuid = "") {
+  const actor = _resolveTargetShip(targetUuid);
   if (!actor) return ui.notifications.warn("⚠️ Отметьте (target) или выберите токен корабля-цели!");
   if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
 
@@ -90,7 +97,7 @@ export function bindVehicleShipHandlers(html) {
       if (el.disabled) return;
       el.disabled = true;
       try {
-        await _applyShipHullDamage(parseInt(el.dataset.hi || "0", 10));
+        await _applyShipHullDamage(parseInt(el.dataset.hi || "0", 10), el.dataset.targetUuid || "");
       } finally {
         el.disabled = false;
       }
@@ -103,7 +110,7 @@ export function bindVehicleShipHandlers(html) {
       ev.preventDefault();
       const el = ev.currentTarget;
       if (el.disabled) return;
-      const actor = _resolveTargetShip();
+      const actor = _resolveTargetShip(el.dataset.targetUuid || "");
       if (!actor) return ui.notifications.warn("⚠️ Отметьте или выберите токен корабля-цели!");
       if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
       el.disabled = true;

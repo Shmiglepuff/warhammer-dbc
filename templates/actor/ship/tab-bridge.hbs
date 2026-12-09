@@ -10,7 +10,6 @@
             <svg class="shx-schem-svg" viewBox="-50 -20 220 290" aria-hidden="true">
               <defs>
                 <linearGradient id="shxHull-{{actor.id}}" x1="0" x2="1"><stop offset="0" class="h-a"/><stop offset=".5" class="h-b"/><stop offset="1" class="h-a"/></linearGradient>
-                <linearGradient id="shxSweep-{{actor.id}}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="s-0"/><stop offset="1" class="s-1"/></linearGradient>
               </defs>
               {{!-- Радар: кольца дальности, перекрестье, вращающийся луч (только transform) --}}
               <g class="radar">
@@ -67,7 +66,7 @@
             </div>
             <div class="brx-acts">
               <button type="button" class="ship-init-roll" data-tooltip="Инициатива: 1d10 + DT"><i class="wh-gi gi-d10"></i><span>Инициатива</span></button>
-              <button type="button" class="ship-salvo-roll" data-tooltip="Залп всех макробатарей дуги"><i class="wh-gi gi-bright-explosion"></i><span>Залп</span></button>
+              <button type="button" class="ship-salvo-roll" data-tooltip="Объединённый залп выбранных макробатарей"><i class="wh-gi gi-bright-explosion"></i><span>Залп</span></button>
               <button type="button" class="ship-ram-roll" data-tooltip="Таран"><i class="wh-gi gi-rocket"></i><span>Таран</span></button>
               <button type="button" class="ship-board-roll" data-tooltip="Абордаж"><i class="wh-gi gi-two-shadows"></i><span>Абордаж</span></button>
               <button type="button" class="ship-turret-roll" data-tooltip="Турели — защита от торпед и малых судов"><i class="wh-gi gi-checked-shield"></i><span>Турели</span></button>
@@ -83,9 +82,9 @@
               <span class="brx-arc-tag" data-tooltip="{{g.label}}">{{g.abbr}}</span>
               <div class="brx-arc-list">
                 {{#each g.guns as |w|}}
-                <div class="brx-gun {{#if w.damaged}}down{{/if}}" data-item-id="{{w.id}}">
+                <div class="brx-gun ship-comp-row {{#if w.damaged}}down{{/if}}" data-item-id="{{w.id}}">
                   <i class="fa-solid {{w.wIcon}} brx-gun-ic"></i>
-                  <span class="brx-gun-n"><b>{{w.name}}</b><small>{{w.wType}}{{#if w.qualityLabel}} · {{w.qualityLabel}}{{/if}}</small></span>
+                  <span class="brx-gun-n"><a class="ship-comp-open" data-tooltip="Открыть паспорт орудия"><b>{{w.name}}</b></a><small>{{w.wType}}{{#if w.qualityLabel}} · {{w.qualityLabel}}{{/if}}</small></span>
                   <span class="brx-gun-s"><i data-tooltip="Сила">S{{w.strength}}</i><i data-tooltip="Урон">{{w.damage}}</i><i data-tooltip="Крит">к{{w.crit}}</i><i data-tooltip="Дальность">{{w.range}} ПЕ</i>{{#if w.bsBonus}}<i class="good" data-tooltip="Целеуказатель">+{{w.bsBonus}} BS</i>{{/if}}</span>
                   <button type="button" class="ship-fire-weapon {{#if w.damaged}}dis{{/if}}" data-item-id="{{w.id}}" {{#if w.damaged}}disabled data-tooltip="Узел не работает"{{else}}data-tooltip="Огонь"{{/if}}><i class="wh-gi gi-crosshair"></i>Огонь</button>
                 </div>
@@ -127,14 +126,16 @@
           <section class="shx-panel">
             <header class="shx-ph"><i class="wh-gi gi-crown"></i><span>Командный состав</span><em>{{shx.officersFilled}} из {{officers.length}} должностей</em></header>
             <div class="shx-brief">
+              {{#if shx.officersFilled}}
               {{#each officers as |o|}}{{#if o.occupied}}
               <div class="shx-brief-o" data-uuid="{{o.uuid}}">
                 <img class="ship-officer-open" src="{{o.img}}" alt="" data-tooltip="Открыть лист"/>
                 <div><small>{{o.title}}</small><b class="ship-officer-open">{{o.name}}</b></div>
               </div>
-              {{/if}}{{else}}
-              <div class="shx-empty">Должностей нет — назначьте офицеров на вкладке «Экипаж».</div>
-              {{/each}}
+              {{/if}}{{/each}}
+              {{else}}
+              <div class="shx-empty">{{#if officers.length}}Все должности ({{officers.length}}) вакантны — перетащите персонажей на вкладке «Экипаж».{{else}}Должностей нет — назначьте офицеров на вкладке «Экипаж».{{/if}}</div>
+              {{/if}}
             </div>
           </section>
         </div>

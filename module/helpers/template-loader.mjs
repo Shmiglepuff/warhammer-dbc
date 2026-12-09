@@ -47,6 +47,7 @@ export const VEHICLE_TEMPLATES = Object.freeze([
 
 export const HOT_TEMPLATES = Object.freeze([
   ...CHARACTER_TEMPLATES,
+  `${BASE}/actor/parts/stats-buffs-strip.hbs`,
   `${BASE}/apps/hud.hbs`
 ]);
 
@@ -67,6 +68,7 @@ export const ACTOR_TAB_SUBTEMPLATES = Object.freeze({
   ]),
   effects: Object.freeze([
     `${BASE}/actor/parts/effects/vitals-strip.hbs`,
+    `${BASE}/actor/parts/effects/sub-active-effects.hbs`,
     `${BASE}/actor/parts/effects/sub-drugs-diseases.hbs`,
     `${BASE}/actor/parts/effects/sub-mind-mut.hbs`
   ])

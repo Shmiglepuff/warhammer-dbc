@@ -1,10 +1,9 @@
 // module/sheets/ship/shipyard.mjs — «Верфь» (установка/замена/снятие узлов), библиотека и таблица узлов.
-import { SHIP_TYPES } from "../../constants/ship.mjs";
 import { shipHullCategory } from "../../constants/ship-tokens.mjs";
 import { openLibraryBrowser } from "../../apps/library-browser.mjs";
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { KIND_LABELS } from "./constants.mjs";
+import { KIND_LABELS, isNodeDown } from "./constants.mjs";
 import { openContextMenu } from "../v2/dom-compat.mjs";
 
 const SHIPYARD_INDEX_FIELDS = [
@@ -31,11 +30,14 @@ export const ShipyardMixin = {
     root.querySelectorAll("[data-yd-set]").forEach(el => el.addEventListener("click", () => {
       const it = cur(); if (!it || !this.isEditable) return;
       const f = el.dataset.ydSet, v = el.dataset.v === "1";
+      if (f === "damaged") {
+        // Синхронизируем оба поля состояния узла: damaged (bool) и status (enum).
+        if (isNodeDown(it.system) !== v) {
+          it.update({ "system.damaged": v, "system.status": v ? "damaged" : "intact" });
+        }
+        return;
+      }
       if (!!it.system[f] !== v) it.update({ [`system.${f}`]: v });
-    }));
-    root.querySelectorAll("[data-yd-toggle]").forEach(el => el.addEventListener("click", () => {
-      const it = cur(); if (!it || !this.isEditable) return;
-      const f = el.dataset.ydToggle; it.update({ [`system.${f}`]: !it.system[f] });
     }));
     root.querySelectorAll("[data-yd-act]").forEach(el => el.addEventListener("click", async () => {
       const it = cur(); if (!it) return;
@@ -98,6 +100,11 @@ export const ShipyardMixin = {
         if (kind === "weapon") data.system.weapon = { ...(data.system.weapon || {}), arc: arc || old?.system?.weapon?.arc || "" };
         const [it] = await this.actor.createEmbeddedDocuments("Item", [data]);
         if (old) await old.delete();
+        // При установке первого корпуса инициализируем текущую Прочность до максимума корпуса.
+        if (kind === "hull" && (!old || (Number(this.actor.system?.hullIntegrity?.value) || 0) <= 0)) {
+          const hiMax = Number(data.system?.hull?.hullIntegrity) || 0;
+          if (hiMax > 0) await this.actor.update({ "system.hullIntegrity.value": hiMax });
+        }
         this._bpSel = it ? { t: "node", id: it.id } : null;
         this.render(false);
       }));
@@ -111,10 +118,25 @@ export const ShipyardMixin = {
   }
 };
 
-/** Слушатели верфи, библиотеки узлов и таблицы компонентов/грузов/торпед. */
-export function bindShipyardListeners(sheet, html) {
+/** Просмотровые слушатели верфи (доступны и наблюдателям). */
+export function bindShipyardPublicListeners(sheet, html) {
   const idOf = (ev) => ev.currentTarget.closest("[data-item-id]")?.dataset.itemId;
+  sheet._wireShipyard(html);
 
+  // Мостик: неисправный узел → верфь с выбранным узлом.
+  html.find("[data-yd-goto]").on("click", ev => {
+    ev.preventDefault();
+    sheet._bpSel = { t: "node", id: ev.currentTarget.dataset.ydGoto };
+    sheet.activateLegacyTab?.("components");
+    sheet.render(false);
+  });
+
+  // Левый клик по названию — открыть лист узла / груза / торпеды.
+  html.find(".ship-comp-open, .ship-cargo-open, .ship-torpedo-open").click(ev => sheet.actor.items.get(idOf(ev))?.sheet.render(true));
+}
+
+/** Редактируемые слушатели верфи, библиотеки узлов и контекстного меню строк. */
+export function bindShipyardListeners(sheet, html) {
   // Первичная настройка: сначала выбирается только корпус.
   html.find(".ship-hull-start").on("click", async ev => {
     ev.preventDefault();
@@ -122,7 +144,7 @@ export function bindShipyardListeners(sheet, html) {
       title: "Новый корабль — Выбор корпуса",
       packs: ["warhammer-dbc.ship-components"],
       filter: doc => doc.type === "component" && doc.system.kind === "hull",
-      groupBy: doc => doc.system.shipType ? (SHIP_TYPES[doc.system.shipType] || "Корпуса") : "Корпуса",
+      groupBy: doc => doc.folder?.name || "Корпуса",
       custom: { label: "Создать свой корпус", data: { name: "Новый корпус", type: "component", system: { kind: "hull" } } },
       empty: "В библиотеке нет доступных корпусов."
     });
@@ -139,17 +161,6 @@ export function bindShipyardListeners(sheet, html) {
     });
   });
 
-  // ── Верфь («Узлы»): выбор узла/гнезда, инспектор, установка/замена/снятие ──
-  sheet._wireShipyard(html);
-
-  // Мостик: неисправный узел → верфь с выбранным узлом.
-  html.find("[data-yd-goto]").on("click", ev => {
-    ev.preventDefault();
-    sheet._bpSel = { t: "node", id: ev.currentTarget.dataset.ydGoto };
-    sheet.activateLegacyTab?.("components");
-    sheet.render(false);
-  });
-
   // Создать новый узел прямо на корабле.
   html.find(".ship-create-component").click(async () => {
     const [it] = await sheet.actor.createEmbeddedDocuments("Item", [
@@ -158,9 +169,6 @@ export function bindShipyardListeners(sheet, html) {
     it?.sheet.render(true);
   });
 
-  // Левый клик по названию — открыть лист узла / груза / торпеды.
-  html.find(".ship-comp-open, .ship-cargo-open, .ship-torpedo-open").click(ev => sheet.actor.items.get(idOf(ev))?.sheet.render(true));
-
   // Назначение позиции орудия (Оснащённость).
   html.find(".ship-arc-select").on("change", ev => {
     ev.stopPropagation();
@@ -168,8 +176,8 @@ export function bindShipyardListeners(sheet, html) {
     if (id) sheet.actor.items.get(id)?.update({ "system.weapon.arc": ev.currentTarget.value });
   });
 
-  // Правый клик по строке узла — контекстное меню (Редактировать / Удалить).
-  html.find(".ship-comp-row, .cargo-row, .torpedo-row").on("contextmenu", ev => {
+  // Правый клик по строке узла/груза/склада/торпеды — контекстное меню (Редактировать / Удалить).
+  html.find(".ship-comp-row, .cargo-row, .stash-row, .torpedo-row").on("contextmenu", ev => {
     ev.preventDefault(); ev.stopPropagation();
     const id   = ev.currentTarget.dataset.itemId;
     const item = sheet.actor.items.get(id);

@@ -51,6 +51,7 @@ export function parseShipProps(str) {
       const r1 = num(slash[0]);
       if (Number.isInteger(r1)) {
         entry.rating = r1;
+        if (String(slash[0] ?? "").trim().startsWith("+")) entry.additive = true;
         if (slash[1] != null) {
           const r2 = num(slash[1]);
           if (Number.isInteger(r2)) entry.rating2 = r2;
@@ -119,7 +120,7 @@ function E(folder, name, o) {
     name, type: "cargo", img: IMG, folder,
     system: {
       cargoType: o.ct || "equipment", lc: o.lc ?? 1, quantity: o.qty ?? 1, quality: "common",
-      rarity: o.r ?? 0, baseRarity: "", description: o.desc || ""
+      rarity: o.r ?? 0, rarityManual: true, baseRarity: "", description: o.desc || ""
     }
   };
 }

@@ -7,8 +7,8 @@
 
 export const TAB_MANIFEST = Object.freeze({
   stats: Object.freeze({
-    context: ["statsSkills"],
-    listeners: ["conditionsUI", "general", "advance"],
+    context: ["statsSkills", "activeBuffs"],
+    listeners: ["conditionsUI", "activeBuffsUI", "general", "advance", "activeBuffs"],
     draggableItems: false
   }),
   combat: Object.freeze({
@@ -18,8 +18,8 @@ export const TAB_MANIFEST = Object.freeze({
     draggableItems: true
   }),
   effects: Object.freeze({
-    context: ["drugs", "bodyEffects", "bodyEcg", "bodyTypes", "bodyVitals"],
-    listeners: ["conditionsUI", "surgeon", "general", "advance", "items", "conditions"],
+    context: ["drugs", "bodyEffects", "bodyEcg", "bodyTypes", "bodyVitals", "activeBuffs"],
+    listeners: ["conditionsUI", "activeBuffsUI", "surgeon", "general", "advance", "items", "conditions", "activeBuffs"],
     draggableItems: true
   }),
   abilities: Object.freeze({
@@ -96,6 +96,7 @@ export const SAFE_VIEW_SELECTOR = [
   ".psy-chat-btn",
   ".tech-chat-btn",
   ".cbx-subtab", ".bcx-subtab",
+  ".stx-buffs-manage-btn", ".ae-filter-btn", ".ae-edit-btn", ".mech-open-item-btn",
   ".haem-step-head"
 ].join(", ");
 

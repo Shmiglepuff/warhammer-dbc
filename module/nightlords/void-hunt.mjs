@@ -14,6 +14,7 @@
 import { evalTest } from "../helpers/test.mjs";
 import { applyChatMode } from "../helpers/utils.mjs";
 import { gi } from "../helpers/gi.mjs";
+import { isShipNodeDown } from "../constants/ship.mjs";
 import { esc } from "./core.mjs";
 
 const SYS = "warhammer-dbc";
@@ -21,7 +22,7 @@ const NODES = ["Корпус «Безлунная Ночь»", "Вокс-Хор 
   "Отсеки Похитителей", "Ловчие Ауспексы", "Келья Провидца", "Мёртвые Огни"];
 const MAX = 5;
 
-const hasNode = (ship, n) => ship.items.some(i => i.type === "component" && i.name === n && !i.system?.damaged);
+const hasNode = (ship, n) => ship.items.some(i => i.type === "component" && i.name === n && !isShipNodeDown(i.system));
 export const voidState = (ship) => ({ terror: 0, wail: false, ...(ship?.getFlag(SYS, "nlVoid") || {}) });
 const setVoid = (ship, patch) => ship.setFlag(SYS, "nlVoid", { ...voidState(ship), ...patch });
 
@@ -166,7 +167,8 @@ export async function cages(ship) {
 export async function takers(ship) {
   const r = await new Roll("1d5").evaluate();
   const cp = Number(ship.system.crew?.population) || 0;
-  const next = Math.min(100, cp + r.total);
+  const cpMax = Number(ship.system.derived?.cpMax) || (100 + (Number(ship.system.derived?.crewMaxBonus) || 0));
+  const next = Math.min(cpMax, cp + r.total);
   await ship.update({ "system.crew.population": next });
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor: ship }), rolls: [r],

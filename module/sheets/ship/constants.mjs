@@ -1,5 +1,31 @@
 // module/sheets/ship/constants.mjs — справочники, иконки и хелперы листа корабля.
 import { SHIP_PROPERTIES } from "../../constants/ship-properties.mjs";
+import { isShipNodeDown } from "../../constants/ship.mjs";
+
+export const NODE_STATUS_LABELS = {
+  intact: "невредим",
+  unpowered: "обесточен",
+  damaged: "повреждён",
+  fire: "пожар",
+  depressurized: "разгерметиз.",
+  destroyed: "уничтожен"
+};
+
+export const STASH_TYPE_LABELS = {
+  weapon: "Оружие",
+  weaponMod: "Мод оружия",
+  ammo: "Боеприпасы",
+  armor: "Броня",
+  armorMod: "Мод брони",
+  forcefield: "Силовое поле",
+  drug: "Препарат",
+  gear: "Снаряжение",
+  tool: "Инструмент",
+  implant: "Имплант",
+  cybernetic: "Кибернетика",
+  vehicleGear: "Оборуд. техники",
+  smallCraft: "Малое судно"
+};
 
 export const CRAFT_STATE = {
   stored: "На борту",
@@ -22,8 +48,8 @@ export const CRAFT_LAUNCH = {
   torpedoBomber: "bomber",
   assaultBoat: "assault",
   multipurpose: "fighter",
-  support: null,
-  aeronautica: null
+  support: "support",
+  aeronautica: "support"
 };
 
 // Запас топлива/кислорода (СХ автономных действий до обязательного возврата).
@@ -106,12 +132,13 @@ export function propLabel(p) {
   if (!d) return "";
   let s = d.label;
   if (d.rating && (p.rating || p.rating === 0)) {
-    s += ` (${p.rating}${d.rating2 && (p.rating2 || p.rating2 === 0) ? `/${p.rating2}` : ""})`;
+    const r1 = p.additive && Number(p.rating) > 0 ? `+${p.rating}` : p.rating;
+    s += ` (${r1}${d.rating2 && (p.rating2 || p.rating2 === 0) ? `/${p.rating2}` : ""})`;
   }
   return s;
 }
 
-/** Узел выведен из строя (повреждён, обесточен или уничтожен). */
+/** Узел выведен из строя (повреждён, обесточен, пожар или уничтожен; разгерметизация не отключает). */
 export function isNodeDown(s) {
-  return !!s?.damaged || (!!s?.status && s.status !== "intact");
+  return isShipNodeDown(s);
 }

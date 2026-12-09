@@ -451,8 +451,11 @@ export async function sfCreate(sf) {
   }
   for (const c of p.cargo.items) items.push({ name: c.label, type: "cargo", system: { cargoType: c.key, lc: c.lc, quantity: c.qty, quality: c.quality, rarity: c.rarity, baseRarity: c.base, description: c.desc, origin: p.origin } });
   const model = p.model ? SHIP_MODELS[p.model] : null;
-  const notes = [`<p><b>Верфь Кузницы</b> · ${esc(f.label)} · ${esc(roleObj.label)} · состояние: ${esc(condObj.label)} · seed ${esc(p.seed)}</p>`,
-    p.comps.filter(c => c.kind === "history").map(c => `<p>${esc(c.name)}</p>`).join("")].join("");
+  const histLines = p.comps.filter(c => c.kind === "history").map(c => `• ${c.name}`);
+  const notes = [
+    `Верфь Кузницы · ${f.label} · ${roleObj.label} · состояние: ${condObj.label} · seed ${p.seed}`,
+    ...histLines
+  ].join("\n");
   const folder = await yardFolder();
   const actor = await Actor.create({
     name: p.name, type: "ship", img: model?.src || "icons/svg/anchor.svg", folder: folder?.id,

@@ -95,6 +95,9 @@ export function bindOfficerPublicListeners(sheet, html) {
 
 /** Слушатели редактирования должностей и перестановки перетаскиванием. */
 export function bindOfficerEditListeners(sheet, html) {
+  // Запрещаем всплытие change у несвязанного селекта должности (submitOnChange).
+  html.find(".ship-officer-select").on("change", ev => ev.stopPropagation());
+
   // Добавить должность (из списка или свою).
   html.find(".ship-officer-add").on("click", async () => {
     const title = html.find(".ship-officer-select").val() || "Офицер";

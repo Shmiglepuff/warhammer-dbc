@@ -2,7 +2,7 @@
 import { effectiveWeapon, shipQualityMods, QUALITY_LABELS } from "../../constants/ship-quality.mjs";
 import {
   SHIP_CHARS, SHIP_TYPES, getCargoType, CARGO_QUALITY, SHIP_WEAPON_ARCS,
-  buildCargoTypeOptions, CARGO_TRADE, cargoRarity, WC_ORDER,
+  CARGO_TRADE, cargoRarity, WC_ORDER,
   CREW_POP_TABLE, CREW_MORALE_TABLE, CREW_RATING_TABLE, crewActiveRows, OFFICER_POSTS,
   crewActionsPerSR, moralePerInfluence
 } from "../../constants/ship.mjs";
@@ -17,7 +17,7 @@ import { esc } from "../../helpers/html.mjs";
 import {
   CRAFT_STATE, CRAFT_STRENGTH, CRAFT_LAUNCH, CRAFT_FUEL,
   KIND_LABELS, WTYPE_ICONS, KIND_ICONS, ARC_ABBR, WTYPE_LABELS,
-  propLabel, isNodeDown
+  NODE_STATUS_LABELS, STASH_TYPE_LABELS, propLabel, isNodeDown
 } from "./constants.mjs";
 
 /** Сборка полного контекста шаблона ship-sheet.hbs. */
@@ -104,7 +104,7 @@ export function buildShipContext(sheet, context) {
     if (!groupMap.has(key)) groupMap.set(key, {
       key, group: t?.group || "Прочее", typeLabel: t?.label || key,
       rarity: t?.rarity || "—", examples: t?.examples || "",
-      lcTotal: 0, valueTotal: 0, units: 0, collapsed: !!collapsed[key], items: []
+      lcTotal: 0, supplyLc: 0, valueTotal: 0, units: 0, collapsed: !!collapsed[key], items: []
     });
     const g    = groupMap.get(key);
     const qty  = Number(i.system.quantity) || 0;
@@ -112,16 +112,19 @@ export function buildShipContext(sheet, context) {
     const vol  = unit * qty;
     const val  = (Number(i.system.price) || 0) * qty;
     const rr   = cargoRarity(i.system);
-    if (!i.system.shipSupply) g.lcTotal += vol;
+    if (i.system.shipSupply) g.supplyLc += vol; else g.lcTotal += vol;
     g.valueTotal += val;
     g.units      += qty;
     g.items.push({
       id: i.id, name: i.name, img: i.img, unitLc: unit, volume: vol, quantity: qty,
       price: Number(i.system.price) || 0, value: val,
-      shipSupply: !!i.system.shipSupply, origin: i.system.origin || "",
-      consignee: i.system.consignee || "",
+      shipSupply: !!i.system.shipSupply, inHold: !!i.system.inHold,
+      origin: i.system.origin || "", consignee: i.system.consignee || "",
       quality: i.system.quality, qualityLabel: CARGO_QUALITY[i.system.quality] || i.system.quality,
-      rarity: rr.value ?? (i.system.rarity ?? 0), rarityKnown: rr.known !== false,
+      rarity: rr.value ?? (i.system.rarity ?? 0),
+      rarityKnown: rr.known !== false,
+      rarityManual: !!rr.manual,
+      rarityDisplay: rr.known ? String(rr.value) : "?",
       xenos: !!i.system.xenos, astartes: !!i.system.astartes,
       description: i.system.description || ""
     });
@@ -130,8 +133,6 @@ export function buildShipContext(sheet, context) {
   context.cargoGroups = Array.from(groupMap.values())
     .sort((a, b) => a.group.localeCompare(b.group, "ru") || a.typeLabel.localeCompare(b.typeLabel, "ru"));
   context.cargoTrade = CARGO_TRADE;
-  context.cargoTypeOptions = buildCargoTypeOptions("");
-  context.cargoQuality = CARGO_QUALITY;
 
   // Опции порога осквернения для броска искажения.
   const dpNow = Number(sys.defilement) || 0;
@@ -203,11 +204,12 @@ export function buildShipContext(sheet, context) {
   const bays = actor.items.filter(i => i.type === "component" && i.system.kind === "weapon" && i.system.weapon?.wType === "bay");
   context.hasHangar = bays.length > 0;
   if (context.hasHangar) {
-    const capacity = bays.reduce((a, b) => a + (Number(b.system.weapon?.strength) || 0), 0);  // S — запуск/подготовка за СХ
+    const activeCap = bays.filter(b => !isNodeDown(b.system)).reduce((a, b) => a + (Number(b.system.weapon?.strength) || 0), 0);
+    const totalCap  = bays.reduce((a, b) => a + (Number(b.system.weapon?.strength) || 0), 0);
     context.hangar = {
       bays: bays.map(b => ({ id: b.id, name: b.name, s: Number(b.system.weapon?.strength) || 0, damaged: isNodeDown(b.system) })),
-      capacity,
-      storageMax: capacity * 3,   // до 3 эскадрилий на очко S
+      capacity: activeCap,
+      storageMax: totalCap * 3,   // до 3 эскадрилий на очко S
     };
     const craft = actor.items.filter(i => i.type === "smallCraft");
     let stored = 0, prepared = 0;
@@ -220,7 +222,7 @@ export function buildShipContext(sheet, context) {
       return {
         id: i.id, name: i.name, img: i.img, qty,
         kind: CRAFT_KINDS[s.craftKind] || s.craftKind,
-        launchKind: CRAFT_LAUNCH[s.craftKind] || null,
+        launchKind: CRAFT_LAUNCH[s.craftKind] || "support",
         cr: s.cr || 0, crAlt: s.crAlt || 0, spd: s.spd || 0, size: s.squadronSize || 0,
         state, stateLabel: CRAFT_STATE[state] || "На борту",
         strength: s.strength || "full", strengthLabel: CRAFT_STRENGTH[s.strength] || "Полная",
@@ -233,8 +235,35 @@ export function buildShipContext(sheet, context) {
     context.hangar.stored = stored;
     context.hangar.prepared = prepared;
     context.hangar.storageOver = stored > context.hangar.storageMax;
-    context.hangar.prepOver = prepared > capacity;
+    context.hangar.prepOver = prepared > activeCap;
   }
+
+  // ── Бортовой склад: любые личные предметы / снаряжение (и МЛА без ангара) на корабле ──
+  const stashRaw = actor.items.filter(i =>
+    !["component", "cargo", "torpedo"].includes(i.type) && (i.type !== "smallCraft" || !context.hasHangar)
+  );
+  let stashWeight = 0;
+  const stashItems = stashRaw.map(i => {
+    const s = i.system || {};
+    const hasQty = typeof s.quantity === "number" || (typeof s.quantity === "string" && s.quantity !== "");
+    const qty = hasQty ? Math.max(1, Number(s.quantity) || 1) : 1;
+    const w = Math.round(((Number(s.weight) || 0) * qty) * 100) / 100;
+    stashWeight += w;
+    const desc = String(s.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    return {
+      id: i.id, name: i.name, img: i.img || "icons/svg/item-bag.svg",
+      type: i.type, typeLabel: STASH_TYPE_LABELS[i.type] || i.type,
+      qualityLabel: s.quality ? (CARGO_QUALITY[s.quality] || QUALITY_LABELS[s.quality] || "") : "",
+      hasQty, quantity: qty, weight: w,
+      description: desc.length > 140 ? `${desc.slice(0, 140)}…` : desc,
+      noHangar: i.type === "smallCraft" && !context.hasHangar
+    };
+  }).sort((a, b) => a.typeLabel.localeCompare(b.typeLabel, "ru") || a.name.localeCompare(b.name, "ru"));
+  context.onboardStash = {
+    count: stashItems.length,
+    weight: Math.round(stashWeight * 100) / 100,
+    items: stashItems
+  };
 
   // ── Новый лист (shx): шкалы, щиты, дуги, группы ──
   const D = context.derived;
@@ -243,8 +272,9 @@ export function buildShipContext(sheet, context) {
   const hiP   = pctOf(hiVal, hiMax);
   const hiSegN = Math.min(Math.max(hiMax, 1), 40);
   const vsBase = Number(D.voidShieldsBase) || 0, vsNow = Number(D.chars?.voidShields) || 0;
+  const cpMax  = Number(D.cpMax) || (100 + (Number(D.crewMaxBonus) || 0));
   const cmMax  = (Number(sys.crew?.moraleMax) || 100) + (Number(D.moraleMaxBonus) || 0);
-  const cpP = pctOf(cp || 0, 100), cmP = pctOf(cm || 0, cmMax);
+  const cpP = pctOf(cp || 0, cpMax), cmP = pctOf(cm || 0, cmMax);
   const budget = (key, label, icon, used, max) => ({
     key, label, icon, used: used || 0, max: max || 0, free: (max || 0) - (used || 0),
     pct: pctOf(used || 0, max || 0), over: (used || 0) > (max || 0)
@@ -293,7 +323,7 @@ export function buildShipContext(sheet, context) {
       now: vsNow, base: vsBase, down: !!D.voidShieldsDown,
       pips: Array.from({ length: vsBase }, (_, i) => ({ on: i < vsNow }))
     },
-    crew: { cp: cp || 0, cm: cm || 0, cmMax, cpPct: cpP, cmPct: cmP, cpTone: tone(cpP), cmTone: tone(cmP), mutiny: crewMutiny },
+    crew: { cp: cp || 0, cpMax, cm: cm || 0, cmMax, cpPct: cpP, cmPct: cmP, cpTone: tone(cpP), cmTone: tone(cmP), mutiny: crewMutiny },
     budgets: [
       budget("power", "Энергия", "fa-bolt", D.power?.used, D.power?.generated),
       budget("space", "Пространство", "fa-cube", D.space?.used, D.space?.max),
@@ -319,9 +349,11 @@ export function buildShipContext(sheet, context) {
   const bp = buildBlueprint(actor, KIND_LABELS, sheet._bpSel, context.shx.arcs);
   // Мостик: батареи по дугам и готовность.
   const ARC_ORD = ["prow", "dorsal", "port", "star", "keel", ""];
-  const STATE = { unpowered: "обесточен", damaged: "повреждён", destroyed: "уничтожен", intact: "повреждён" };
   const downNodes = actor.items.filter(i => i.type === "component" && i.system.kind !== "hull" && isNodeDown(i.system))
-    .map(i => ({ id: i.id, name: i.name, gi: (BLUEPRINT_ICONS[i.system.kind] || "cog"), state: STATE[i.system.status] || "повреждён" }));
+    .map(i => {
+      const st = i.system.status && i.system.status !== "intact" ? i.system.status : "damaged";
+      return { id: i.id, name: i.name, gi: (BLUEPRINT_ICONS[i.system.kind] || "cog"), state: NODE_STATUS_LABELS[st] || "повреждён" };
+    });
   context.bridge = {
     arcs: ARC_ORD.map(k => ({
       key: k, abbr: ARC_ABBR[k] || "—", label: k ? SHIP_WEAPON_ARCS[k] : "Без позиции",

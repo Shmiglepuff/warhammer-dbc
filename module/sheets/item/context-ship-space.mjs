@@ -4,7 +4,7 @@
 import { shipQualityMods, qualityOptionsFor, effectiveWeapon,
          clampQuality, QUALITY_LABELS }                     from "../../constants/ship-quality.mjs";
 import { SHIP_PROPERTIES, SHIP_PROPERTIES_LIST }            from "../../constants/ship-properties.mjs";
-import { buildCargoTypeOptions, getCargoType }              from "../../constants/ship.mjs";
+import { buildCargoTypeOptions, getCargoType, cargoRarity, SHIP_MOD_CHARS } from "../../constants/ship.mjs";
 import { TORPEDO_WARHEADS, TORPEDO_NAV_SYSTEMS,
          torpedoProfile }                                   from "../../constants/ship-combat.mjs";
 import { BODY_TYPES, ZONES, STAR_CLASSES, BODY_SIZES, GRAVITY,
@@ -24,10 +24,12 @@ const COMP_KINDS = [
 const COMP_ESSENTIAL = new Set(["drive", "warp", "gellar", "voidShield", "bridge", "lifeSustainer", "quarters", "augur"]);
 const COMP_ARCS = [["prow", "Н", "Нос"], ["dorsal", "НП", "Надпалубная"], ["port", "ЛБ", "Левый борт"], ["star", "ПБ", "Правый борт"], ["keel", "К", "Киль"]];
 const COMP_STAT_HINTS = {
-  intact:    "узел работает",
-  unpowered: "обесточен — не работает, чинится",
-  damaged:   "повреждён — не работает, чинится",
-  destroyed: "уничтожен — только замена"
+  intact:        "узел работает",
+  unpowered:     "обесточен — не работает, чинится",
+  damaged:       "повреждён — не работает, чинится",
+  fire:          "пожар — не работает, требует тушения",
+  depressurized: "разгерметизирован — работает в пустотных костюмах",
+  destroyed:     "уничтожен — только замена"
 };
 const HULL_CHAR_ABBR  = { speed: "SPD", manoeuvrability: "MN", detection: "DT", voidShields: "VS", armour: "ARM", turretRating: "TR" };
 const HULL_CHAR_LABEL = { speed: "Скорость", manoeuvrability: "Манёвренность", detection: "Обнаружение", voidShields: "Пустотные щиты", armour: "Броня", turretRating: "Класс турелей" };
@@ -86,7 +88,7 @@ export function applyShipSpaceContext(item, context) {
       kinds:      COMP_KINDS.map(([key, label, short, gi]) => ({ key, label, short, gi, on: key === kind, essential: COMP_ESSENTIAL.has(key) })),
       powerMode:  pw > 0 ? `потребляет ${pw}` : pw < 0 ? `вырабатывает ${-pw}` : "энергию не тратит",
       powerTone:  pw < 0 ? "gen" : pw > 0 ? "use" : "",
-      qualities:  [["poor", "Poor"], ["common", "Common"], ["good", "Good"], ["best", "Best"], ...(sys.drukhari ? [["artisan", "Artisan"]] : [])]
+      qualities:  [["poor", "Poor"], ["common", "Common"], ["good", "Good"], ["best", "Best"]]
         .map(([key, label]) => ({ key, label, on: key === q })),
       hullChars:  ["speed", "manoeuvrability", "detection", "voidShields", "armour", "turretRating"].map(key => ({
         key, value: sys.chars?.[key] ?? 0, abbr: HULL_CHAR_ABBR[key], label: HULL_CHAR_LABEL[key]
@@ -97,12 +99,17 @@ export function applyShipSpaceContext(item, context) {
       statuses:   COMP_STATUSES.map(([key, label, gi]) => ({ key, label, gi, on: key === (sys.status || "intact") })),
       statusHint: COMP_STAT_HINTS[sys.status || "intact"] || ""
     };
+    context.shipModChars = SHIP_MOD_CHARS;
   }
 
   // ── Груз корабля ───────────────────────────────────────────────────────────
   if (item.type === "cargo") {
     context.cargoTypeOptions = buildCargoTypeOptions(sys.cargoType);
     context.cargoTypeInfo    = getCargoType(sys.cargoType);
+    context.cargoRarityInfo  = cargoRarity(sys);
+    const qty = Math.max(0, Number(sys.quantity) || 0);
+    context.cargoTotalLc    = (Number(sys.lc) || 0) * qty;
+    context.cargoTotalPrice = (Number(sys.price) || 0) * qty;
   }
 
   // ── Торпеда (боеголовка + система наведения) ───────────────────────────────

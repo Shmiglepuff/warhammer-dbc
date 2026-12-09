@@ -1,14 +1,17 @@
-// module/sheets/ship/crew-cargo-defile.mjs — трюм и грузы, запасы, осквернение/искажения, восстановление экипажа и бунт.
+// module/sheets/ship/crew-cargo-defile.mjs — трюм и грузы, бортовой склад, запасы, осквернение/искажения, восстановление экипажа и бунт.
 import {
   getCargoType, CARGO_TYPES, CARGO_DAMAGE, CARGO_HOLD_BONUS,
-  moralePerInfluence, SHORE_LEAVE, CREW_RECRUIT, MUTINY_APPROACHES, MUTINY_WIN_DOS
+  moralePerInfluence, SHORE_LEAVE, CREW_RECRUIT, MUTINY_APPROACHES, MUTINY_WIN_DOS,
+  crewRatingSkill
 } from "../../constants/ship.mjs";
 import { SHIP_DEFILEMENT_THRESHOLDS, findDistortion, findSubmutation } from "../../constants/ship-corruption.mjs";
+import { openLibraryBrowser } from "../../apps/library-browser.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { evalTest } from "../../helpers/test.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
-import { ICO } from "./constants.mjs";
+import { ICO, STASH_TYPE_LABELS } from "./constants.mjs";
+import { resolveOfficerStat } from "./officers-drop.mjs";
 
 export const ShipCrewCargoDefileMixin = {
   // Бросок Искажения осквернения (1d100 + модификатор порога с реверсом знака).
@@ -72,10 +75,14 @@ export const ShipCrewCargoDefileMixin = {
   },
 
   _rollMutiny() {
+    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const cap = resolveOfficerStat(this.actor, /капитан|старпом|комиссар/i, "fel", { fallback: cr, preferRe: /капитан/i });
+    const penCmd = Number(this.actor.system.derived?.penalties?.command) || 0;
+    const defCmd = Math.max(0, cap.value + penCmd);
     new Dialog({
       title: "Тест бунта (Command)",
-      content: `<div style="padding:6px;"><div class="atk-dlg-row"><label>Command капитана:</label><input id="mut-cmd" type="number" value="40"/></div>
-        <div class="atk-range-info" style="font-size:0.84em;">Тест Command +0 при падении CM до 70/40/10. Провал → часть экипажа бунтует.</div></div>`,
+      content: `<div style="padding:6px;"><div class="atk-dlg-row"><label>Command капитана${cap.name ? ` (${esc(cap.name)})` : ""}:</label><input id="mut-cmd" type="number" value="${defCmd}"/></div>
+        <div class="atk-range-info" style="font-size:0.84em;">Тест Command +0 при падении CM до 70/40/10${penCmd ? ` (учтён штраф морали/численности ${penCmd})` : ""}. Провал → часть экипажа бунтует.</div></div>`,
       buttons: {
         roll: {
           label: "Бросок!",
@@ -97,7 +104,7 @@ export const ShipCrewCargoDefileMixin = {
         cancel: { label: "Отмена" }
       },
       default: "roll"
-    }, { classes: ["dialog", "warhammer-dbc", "wh-holo"] }).render(true);
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog"], resizable: true }).render(true);
   },
 
   /**
@@ -108,18 +115,20 @@ export const ShipCrewCargoDefileMixin = {
     const groups = {};
     for (const c of CARGO_TYPES) (groups[c.group] ??= []).push(c);
     const cards = Object.entries(groups).map(([g, list]) => `
-      <div class="cp-group"><div class="cp-group-name">${esc(g)}</div>
+      <div class="cp-group" data-cp-group="${esc(g)}"><div class="cp-group-name">${esc(g)}</div>
         <div class="cp-list">${list.map(c => `
-          <button type="button" class="cp-item" data-key="${esc(c.key)}" data-tooltip="${esc(c.examples)}">
+          <button type="button" class="cp-item" data-key="${esc(c.key)}" data-search="${esc((c.label + " " + c.examples + " " + g).toLowerCase())}" data-tooltip="${esc(c.examples)}">
             <span class="cp-item-name">${esc(c.label)}</span>
             <span class="cp-item-ex">${esc(c.examples)}</span>
             <span class="cp-item-r">R ${esc(String(c.rarity))}</span>
           </button>`).join("")}</div>
       </div>`).join("");
 
+    let busy = false;
     const dlg = new Dialog({
       title: "Взять груз на борт",
       content: `<div class="wh-cargo-picker">
+        <input type="search" class="cp-search" placeholder="Поиск по типу груза или примерам…"/>
         <div class="cp-hint">Выберите тип груза. Партия получит имя типа и его базовую редкость —
         переименовать и уточнить («Вооружение (Стаб-дробовики)») можно на её листе.</div>
         ${cards}
@@ -127,82 +136,208 @@ export const ShipCrewCargoDefileMixin = {
       buttons: { close: { label: "Закрыть" } },
       default: "close",
       render: html => {
+        html.find(".cp-search").on("input", ev => {
+          const q = String(ev.currentTarget.value || "").trim().toLowerCase();
+          html.find(".cp-group").each((_, grp) => {
+            let visible = 0;
+            grp.querySelectorAll(".cp-item").forEach(btn => {
+              const ok = !q || (btn.dataset.search || "").includes(q);
+              btn.style.display = ok ? "" : "none";
+              if (ok) visible++;
+            });
+            grp.style.display = visible ? "" : "none";
+          });
+        });
         html.find(".cp-item").click(async ev => {
+          if (busy) return;
           const key = ev.currentTarget.dataset.key;
           const t   = getCargoType(key);
           if (!t) return;
-          const [it] = await this.actor.createEmbeddedDocuments("Item", [{
-            name: t.label, type: "cargo",
-            system: {
-              cargoType: key, lc: 1, quantity: 1, quality: "common",
-              // Базовая редкость — середина диапазона типа; «Различное» даёт 0.
-              rarity: (t.rMin != null) ? Math.round((t.rMin + t.rMax) / 2) : 0,
-              baseRarity: t.rarity, description: t.examples
-            }
-          }]);
-          dlg.close();
-          it?.sheet.render(true);
+          busy = true;
+          try {
+            const [it] = await this.actor.createEmbeddedDocuments("Item", [{
+              name: t.label, type: "cargo",
+              system: {
+                cargoType: key, lc: 1, quantity: 1, quality: "common",
+                // Базовая редкость — середина диапазона типа; «Различное» даёт 0.
+                rarity: (t.rMin != null) ? Math.round((t.rMin + t.rMax) / 2) : 0,
+                rarityManual: false,
+                baseRarity: t.rarity, description: t.examples
+              }
+            }]);
+            dlg.close();
+            it?.sheet.render(true);
+          } finally {
+            busy = false;
+          }
         });
       }
-    }, { classes: ["dialog", "warhammer-dbc", "wh-holo"], width: 640, height: 560 });
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog"], width: 640, height: 580, resizable: true });
     dlg.render(true);
+  },
+
+  /** Создание личного предмета прямо в бортовом складе корабля. */
+  _showCreateStashDialog() {
+    const types = [
+      ["gear", "Снаряжение"],
+      ["weapon", "Оружие"],
+      ["armor", "Броня"],
+      ["ammo", "Боеприпасы"],
+      ["drug", "Препарат"],
+      ["tool", "Инструмент"],
+      ["forcefield", "Силовое поле"]
+    ];
+    const opts = types.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
+    new Dialog({
+      title: "Добавить предмет на бортовой склад",
+      content: `<div style="padding:6px;">
+        <div class="atk-dlg-row"><label>Название:</label><input id="st-name" type="text" value="Новый предмет"/></div>
+        <div class="atk-dlg-row"><label>Тип:</label><select id="st-type">${opts}</select></div>
+        <div class="atk-dlg-row"><label>Количество:</label><input id="st-qty" type="number" value="1" min="1"/></div>
+      </div>`,
+      buttons: {
+        ok: {
+          label: "Добавить",
+          callback: async html => {
+            const name = String(html.find("#st-name").val() || "").trim() || "Новый предмет";
+            const type = String(html.find("#st-type").val() || "gear");
+            const qty  = Math.max(1, parseInt(html.find("#st-qty").val()) || 1);
+            const [it] = await this.actor.createEmbeddedDocuments("Item", [{
+              name, type, system: { quantity: qty }
+            }]);
+            it?.sheet.render(true);
+          }
+        },
+        cancel: { label: "Отмена" }
+      },
+      default: "ok"
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog"], width: 420, resizable: true }).render(true);
+  },
+
+  /** Передача предмета с бортового склада персонажу или другому кораблю. */
+  async _transferStashItem(item) {
+    if (!item) return;
+    const targets = (game.actors?.contents || game.actors || [])
+      .filter(a => a && a.id !== this.actor.id && a.isOwner && ["character", "ship", "vehicle", "daemon", "demonPrince"].includes(a.type))
+      .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+    if (!targets.length) {
+      return ui.notifications.warn("Нет доступных персонажей или кораблей для передачи (вы можете просто перетащить строку на открытый лист).");
+    }
+    const opts = targets.map(a => `<option value="${a.id}">${esc(a.name)} (${a.type === "ship" ? "корабль" : a.type === "vehicle" ? "техника" : "персонаж"})</option>`).join("");
+    const hasQty = typeof item.system?.quantity === "number" && item.system.quantity > 1;
+    const qtyVal = Math.max(1, Number(item.system?.quantity) || 1);
+    new Dialog({
+      title: `Передать: ${item.name}`,
+      content: `<div style="padding:6px;">
+        <div class="atk-dlg-row"><label>Кому передать:</label><select id="tr-actor">${opts}</select></div>
+        ${hasQty ? `<div class="atk-dlg-row"><label>Количество (1–${qtyVal}):</label><input id="tr-qty" type="number" value="${qtyVal}" min="1" max="${qtyVal}"/></div>` : ""}
+      </div>`,
+      buttons: {
+        ok: {
+          label: "Передать",
+          callback: async html => {
+            const dest = game.actors?.get?.(html.find("#tr-actor").val());
+            if (!dest || !dest.isOwner) return ui.notifications.warn("Нет прав на целевого актора.");
+            const moveQty = hasQty ? Math.max(1, Math.min(qtyVal, parseInt(html.find("#tr-qty").val()) || 1)) : qtyVal;
+            const obj = item.toObject();
+            delete obj._id;
+            delete obj.folder;
+            delete obj.sort;
+            if (hasQty) obj.system = { ...(obj.system || {}), quantity: moveQty };
+            await dest.createEmbeddedDocuments("Item", [obj]);
+            if (hasQty && moveQty < qtyVal) {
+              await item.update({ "system.quantity": qtyVal - moveQty });
+            } else {
+              await item.delete();
+            }
+            ui.notifications.info(`«${item.name}»${hasQty ? ` ×${moveQty}` : ""} передан → ${dest.name}.`);
+          }
+        },
+        cancel: { label: "Отмена" }
+      },
+      default: "ok"
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog"], width: 420, resizable: true }).render(true);
   },
 
   /**
    * Броски событий по грузам (раздел «Грузы»): порча, воровство, повреждение
-   * от попаданий и гибель пассажиров. Каждый бросок печатает в чат, сколько LC
-   * или PC потеряно — списывает их ГМ вручную, чтобы выбрать конкретную партию.
+   * от попаданий и гибель пассажиров.
    */
   async _rollCargoEvent(kind) {
     const sys = this.actor.system;
     const d   = sys.derived || {};
-    const hasHold = this.actor.items.some(i => i.type === "component" && i.system.kind === "hold");
-    let title, flavor, roll, lost = 0;
+    const hasHold = this.actor.items.some(i => i.type === "component" && i.system.kind === "hold" && !i.system.damaged && (!i.system.status || i.system.status === "intact" || i.system.status === "depressurized"));
+    const cr = crewRatingSkill(sys.crew?.rating);
 
-    if (kind === "spoil") {
-      // Испорченное: тест Trade (Voidfarer) (I). Каждый провал — −1 качество у 1 LC.
-      title  = "Груз: сохранность в пути";
-      roll   = await new Roll("1d100").evaluate();
-      flavor = `Тест <b>Trade (Voidfarer) (I)</b> — насколько грамотно крепили и хранили груз.
-        Введите порог навыка: каждая степень провала снижает Качество 1 LC, критический провал —
-        уничтожает партию. Груз в специализированных узлах не портится${hasHold ? " (на борту такие есть)" : ""}.`;
-    } else if (kind === "theft") {
-      title  = "Груз: воровство экипажа";
-      roll   = await new Roll("1d100").evaluate();
-      flavor = `Тест <b>CM, Inf или Command (F)</b>${hasHold ? ` с бонусом <b>+${CARGO_HOLD_BONUS}</b> за грузовые узлы` : ""}.
-        Каждая степень провала — часть груза украдена. Полностью «уничтожить» партию воровство
-        обычно не может, но последствия будут: недовольство заказчика, штраф к обмену или потеря Inf.`;
-    } else if (kind === "damage") {
-      // Повреждение узла или падение INT: 1d100, 51-100 губит груз.
-      const th = CARGO_DAMAGE.nodeHit.threshold;
-      roll  = await new Roll("1d100").evaluate();
-      lost  = roll.total >= th ? 1 : 0;
+    if (kind === "spoil" || kind === "theft") {
+      const isSpoil = kind === "spoil";
+      const off = isSpoil
+        ? resolveOfficerStat(this.actor, /квартирмейстер|старпом|магос|капитан/i, "int", { fallback: cr })
+        : resolveOfficerStat(this.actor, /квартирмейстер|мастер порядка|комиссар|капитан/i, "fel", { fallback: Number(sys.crew?.morale) || cr });
+      const defThr = isSpoil ? off.value : Math.max(0, off.value + (hasHold ? CARGO_HOLD_BONUS : 0));
+      new Dialog({
+        title: isSpoil ? "Груз: сохранность в пути" : "Груз: воровство экипажа",
+        content: `<div style="padding:6px;">
+          <div class="atk-dlg-row"><label>${isSpoil ? "Порог Trade (Voidfarer)" : "Порог CM / Inf / Command"}${off.name ? ` (${esc(off.name)})` : ""}:</label><input id="ce-thr" type="number" value="${defThr}"/></div>
+          <div class="atk-dlg-row"><label>Доп. модификатор:</label><input id="ce-mod" type="number" value="0"/></div>
+          <div class="atk-range-info" style="font-size:0.84em;">${isSpoil
+            ? `Каждая степень провала снижает Качество 1 LC, критический провал уничтожает партию.${hasHold ? " Спец. грузовые узлы на борту защищают от порчи." : ""}`
+            : `Каждая степень провала — часть груза украдена.${hasHold ? ` Бонус +${CARGO_HOLD_BONUS} за грузовые узлы уже учтён.` : ""}`}</div>
+        </div>`,
+        buttons: {
+          roll: {
+            label: "Бросок!",
+            callback: async html => {
+              const thr = (parseInt(html.find("#ce-thr").val()) || 0) + (parseInt(html.find("#ce-mod").val()) || 0);
+              const roll = await new Roll("1d100").evaluate();
+              const res = evalTest(roll.total, thr);
+              const title = isSpoil ? "Груз: сохранность в пути" : "Груз: воровство экипажа";
+              const outcome = res.success
+                ? `<span class="roll-success">Успех (${res.deg} СУ) — ${isSpoil ? "груз дошёл в целости" : "хищений нет"}.</span>`
+                : `<span class="roll-failure">Провал (${res.deg} СП) — ${isSpoil
+                  ? `качество ${res.deg} LC снижается на 1 ступень${roll.total >= 96 ? " (крит. провал — партия уничтожена!)" : ""}`
+                  : `часть груза разворована (${res.deg} СП — штраф к обмену / недовольство заказчика)`}.</span>`;
+              await this._chat(`<div class="roll-header">${esc(title)}</div>
+                <div class="roll-threshold">${isSpoil ? "Trade (Voidfarer)" : "CM / Inf / Command"} → Порог <b>${thr}</b>${hasHold ? " (есть спецотсеки)" : ""}</div>
+                <div class="roll-dice">${ICO.dice} 1d100: <b>${roll.total}</b></div>
+                <div class="roll-outcome">${outcome}</div>`, [roll]);
+            }
+          },
+          cancel: { label: "Отмена" }
+        },
+        default: "roll"
+      }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog"], width: 440, resizable: true }).render(true);
+      return;
+    }
+
+    let title, th, note, unitLbl;
+    if (kind === "damage") {
+      th = CARGO_DAMAGE.nodeHit.threshold;
       title = "Груз: повреждение от боя";
-      flavor = `Порог <b>${th}+</b> (повреждение узла без External или падение INT).
-        ${lost ? "<b>Часть груза уничтожена</b> — 1 LC случайной партии за каждую степень провала."
-               : "Груз уцелел."}
-        Груз в специализированных узлах гибнет только при критическом повреждении самого узла.`;
+      unitLbl = "LC";
+      note = "Повреждение узла без External или падение INT. Груз в специализированных отсеках гибнет только при критическом повреждении самого отсека.";
     } else if (kind === "crit") {
-      const th = CARGO_DAMAGE.critEffect.threshold;
-      roll  = await new Roll("1d100").evaluate();
-      lost  = roll.total >= th ? 1 : 0;
+      th = CARGO_DAMAGE.critEffect.threshold;
       title = "Груз: критический эффект";
-      flavor = `Порог <b>${th}+</b>. Критические эффекты 3, 4 и 7 этот тест не вызывают.
-        ${lost ? "<b>Часть груза уничтожена</b> — 1 LC за каждую степень провала." : "Груз уцелел."}`;
+      unitLbl = "LC";
+      note = "Критические эффекты 3, 4 и 7 этот тест не вызывают.";
     } else if (kind === "passengers") {
-      const th = CARGO_DAMAGE.passengers.threshold;
-      roll  = await new Roll("1d100").evaluate();
-      lost  = roll.total >= th ? 1 : 0;
+      th = CARGO_DAMAGE.passengers.threshold;
       title = "Пассажиры: потери при падении CP";
-      flavor = `Порог <b>${th}+</b> при каждом падении CP.
-        ${lost ? "<b>Пассажиры гибнут</b> — по 1 PC за каждую степень провала."
-               : "Пассажиры уцелели."} На борту: ${d.pc?.aboard ?? 0} PC.`;
+      unitLbl = "PC";
+      note = `На борту: ${d.pc?.aboard ?? 0} PC.`;
     } else return;
 
-    await roll.toMessage({
-      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      flavor: `<b>${title}</b><br>${flavor}`
-    }, { rollMode: chatMode() });
+    const roll = await new Roll("1d100").evaluate();
+    const dof = roll.total >= th ? (1 + Math.floor((roll.total - th) / 10)) : 0;
+    const outcome = dof > 0
+      ? `<span class="roll-failure">${kind === "passengers" ? "Пассажиры гибнут" : "Часть груза уничтожена"} — потеряно <b>${dof} ${unitLbl}</b> (${dof} СП от порога ${th}+).</span>`
+      : `<span class="roll-success">${kind === "passengers" ? "Пассажиры уцелели." : "Груз уцелел."}</span>`;
+    await this._chat(`<div class="roll-header">${esc(title)}</div>
+      <div class="roll-threshold">Порог опасности: <b>${th}+</b></div>
+      <div class="roll-dice">${ICO.dice} 1d100: <b>${roll.total}</b></div>
+      <div class="roll-outcome">${outcome}</div>
+      <div class="roll-threshold" style="font-size:0.84em;">${esc(note)}</div>`, [roll]);
   },
 
   /** Пределы CP и CM: восстановление не поднимает показатели выше нормы. */
@@ -299,7 +434,7 @@ export const ShipCrewCargoDefileMixin = {
       buttons: { close: { label: "Закрыть" } },
       default: "close",
       render: html => html.find(".cr-go").click(ev => this._runRecovery(ev.currentTarget.dataset.way, html))
-    }, { classes: ["dialog", "warhammer-dbc", "wh-holo"], width: 560 });
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog"], width: 560, resizable: true });
     dlg.render(true);
   },
 
@@ -387,11 +522,13 @@ export const ShipCrewCargoDefileMixin = {
         <span class="mq-way-note">${a.note}</span>
       </label>`).join("");
 
+    const cr = crewRatingSkill(this.actor.system.crew?.rating);
+    const cap = resolveOfficerStat(this.actor, /капитан|старпом|комиссар/i, "fel", { fallback: cr, preferRe: /капитан/i });
     new Dialog({
       title: "Подавление бунта",
       content: `<div class="wh-mutiny-quell">
-        <div class="mq-row">Навык персонажа: <input id="mq-skill" type="number" value="40"/>
-          · Навык бунтовщиков: <input id="mq-rebels" type="number" value="30"/></div>
+        <div class="mq-row">Навык персонажа: <input id="mq-skill" type="number" value="${cap.value}"/>
+          · Навык бунтовщиков: <input id="mq-rebels" type="number" value="${cr}"/></div>
         ${ways}
         <div class="mq-note">Побеждают бунтовщики — можно пробовать снова. Но если они выиграют
           встречный тест на <b>${MUTINY_WIN_DOS}+ степеней успеха</b>, бунт удался: власть над
@@ -402,7 +539,7 @@ export const ShipCrewCargoDefileMixin = {
         cancel: { label: "Отмена" }
       },
       default: "roll"
-    }, { classes: ["dialog", "warhammer-dbc", "wh-holo"], width: 540 }).render(true);
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog"], width: 540, resizable: true }).render(true);
   },
 
   async _rollMutinyQuell(html) {
@@ -414,14 +551,16 @@ export const ShipCrewCargoDefileMixin = {
 
     const rp = await new Roll("1d100").evaluate();
     const rr = await new Roll("1d100").evaluate();
+    const rolls = [rp, rr];
     const dp = this._dos(rp.total, tv), dr = this._dos(rr.total, rv);
     const win = dp > dr;
     const crushed = !win && (dr - dp) >= MUTINY_WIN_DOS;
 
     let outcome, applied;
     if (win) {
-      const cm = a.cmLoss ? (await new Roll(a.cmLoss).evaluate()).total : 0;
-      const cp = a.cpLoss ? (await new Roll(a.cpLoss).evaluate()).total : 0;
+      let cm = 0, cp = 0;
+      if (a.cmLoss) { const rCm = await new Roll(a.cmLoss).evaluate(); rolls.push(rCm); cm = rCm.total; }
+      if (a.cpLoss) { const rCp = await new Roll(a.cpLoss).evaluate(); rolls.push(rCp); cp = rCp.total; }
       await this._adjustCrew({ cm: -cm, cp: -cp });
       outcome = `<span class="roll-success">Бунт подавлен.</span>`;
       applied = `Потери: ${cp ? `CP −<b>${cp}</b>, ` : ""}CM −<b>${cm}</b>.`;
@@ -442,15 +581,60 @@ export const ShipCrewCargoDefileMixin = {
         <div class="roll-dice">Бунтовщики: ${rr.total} против ${rv} — СУ <b>${dr}</b></div>
         <div class="roll-outcome">${outcome}</div>
         <div class="roll-threshold">${applied}</div></div>`,
-      rolls: [rp, rr], sound: CONFIG.sounds.dice
+      rolls, sound: CONFIG.sounds.dice
     }, chatMode()));
   }
 };
 
-/** Слушатели трюма/грузов, запасов, искажений осквернения и экипажа/бунта. */
+/** Просмотровые слушатели трюма (доступны и наблюдателям): сворачивание групп, открытие предметов, drag-out. */
+export function bindCargoPublicListeners(sheet, html) {
+  const itemOf = (ev) => sheet.actor.items.get(ev.currentTarget.closest("[data-item-id]")?.dataset.itemId);
+
+  html.find(".cargo-group-head").click(ev => {
+    const key = ev.currentTarget.dataset.groupKey;
+    if (!key) return;
+    sheet._cargoCollapse ??= {};
+    sheet._cargoCollapse[key] = !sheet._cargoCollapse[key];
+    sheet.render(false);
+  });
+
+  html.find(".ship-stash-open").click(ev => itemOf(ev)?.sheet.render(true));
+
+  // Перетаскивание грузов и предметов бортового склада с листа корабля на другой лист.
+  html.find(".cargo-row[data-item-id], .stash-row[data-item-id], .torpedo-row[data-item-id], .ship-craft-row[data-item-id]").each((_, el) => {
+    const item = sheet.actor.items.get(el.dataset.itemId);
+    if (!item) return;
+    el.setAttribute("draggable", "true");
+    el.addEventListener("dragstart", ev => {
+      ev.stopPropagation();
+      const payload = typeof item.toDragData === "function"
+        ? item.toDragData()
+        : { type: "Item", uuid: item.uuid };
+      ev.dataTransfer?.setData("text/plain", JSON.stringify(payload));
+      if (ev.dataTransfer) ev.dataTransfer.effectAllowed = "copy";
+    });
+  });
+}
+
+/** Слушатели трюма/грузов, бортового склада, запасов, искажений осквернения и экипажа/бунта. */
 export function bindCrewCargoDefileListeners(sheet, html) {
   // Взять груз на борт: сперва выбор типа.
   html.find(".ship-create-cargo").click(() => sheet._showCargoPicker());
+
+  // Библиотека корабельного снаряжения (грузы: боеголовки, системы наведения, прочее).
+  html.find(".ship-library-cargo").click(async () => {
+    await openLibraryBrowser(sheet.actor, {
+      title: "Библиотека — Снаряжение и грузы корабля",
+      packs: ["warhammer-dbc.ship-components"],
+      filter: doc => doc.type === "cargo",
+      groupBy: doc => doc.folder?.name || "Снаряжение корабля",
+      custom: { label: "Создать свой груз", data: { name: "Новый груз", type: "cargo", system: { cargoType: "equipment", lc: 1, quantity: 1, quality: "common" } } },
+      empty: "В библиотеке нет записей корабельного снаряжения."
+    });
+  });
+
+  // Создать личный предмет прямо в бортовом складе.
+  html.find(".ship-create-stash").click(() => sheet._showCreateStashDialog());
 
   // Броски по грузам (порча, воровство, повреждение) и пассажирам.
   html.find(".cargo-roll").click(ev => sheet._rollCargoEvent(ev.currentTarget.dataset.kind));
@@ -458,15 +642,7 @@ export function bindCrewCargoDefileListeners(sheet, html) {
   // ── Трюм: работа с партиями прямо в списке ──────────────────────────
   const cargoOf = (ev) => sheet.actor.items.get(ev.currentTarget.closest("[data-item-id]")?.dataset.itemId);
 
-  // Сворачивание категории груза (состояние живёт до перерисовки листа).
-  html.find(".cargo-group-head").click(ev => {
-    const key = ev.currentTarget.dataset.groupKey;
-    if (!key) return;
-    sheet._cargoCollapse[key] = !sheet._cargoCollapse[key];
-    sheet.render(false);
-  });
-
-  // Количество: −/+ и прямой ввод. Кнопка «−» не опускается ниже 1.
+  // Количество груза: −/+ и прямой ввод (минимум 1; для удаления — кнопка ×).
   html.find(".cargo-qty-step").click(async ev => {
     ev.stopPropagation();
     const it = cargoOf(ev);
@@ -478,7 +654,7 @@ export function bindCrewCargoDefileListeners(sheet, html) {
   html.find(".cargo-qty-input").change(async ev => {
     ev.stopPropagation();
     const it = cargoOf(ev);
-    if (it) await it.update({ "system.quantity": Math.max(0, Number(ev.currentTarget.value) || 0) });
+    if (it) await it.update({ "system.quantity": Math.max(1, Number(ev.currentTarget.value) || 1) });
   });
 
   // Пометка «для обслуживания корабля» — такой груз не занимает трюм.
@@ -500,17 +676,50 @@ export function bindCrewCargoDefileListeners(sheet, html) {
     if (ok) await it.delete();
   });
 
+  // ── Бортовой склад (личные предметы / снаряжение на борту) ──────────
+  html.find(".stash-qty-step").click(async ev => {
+    ev.stopPropagation();
+    const it = cargoOf(ev);
+    if (!it) return;
+    const d = Number(ev.currentTarget.dataset.step) || 0;
+    const q = Math.max(1, (Number(it.system.quantity) || 1) + d);
+    await it.update({ "system.quantity": q });
+  });
+  html.find(".stash-qty-input").change(async ev => {
+    ev.stopPropagation();
+    const it = cargoOf(ev);
+    if (it) await it.update({ "system.quantity": Math.max(1, Number(ev.currentTarget.value) || 1) });
+  });
+  html.find(".stash-transfer").click(ev => {
+    ev.stopPropagation();
+    const it = cargoOf(ev);
+    if (it) sheet._transferStashItem(it);
+  });
+  html.find(".stash-delete").click(async ev => {
+    ev.stopPropagation();
+    const it = cargoOf(ev);
+    if (!it) return;
+    const ok = await Dialog.confirm({
+      title: "Убрать предмет со склада",
+      content: `<p>Удалить «<b>${esc(it.name)}</b>» (${esc(STASH_TYPE_LABELS[it.type] || it.type)}) с бортового склада?</p>`
+    });
+    if (ok) await it.delete();
+  });
+
   // Запасы путешествия: месяц прошёл / пополнение до максимума.
   html.find(".ship-supplies-step").click(async ev => {
     const d   = Number(ev.currentTarget.dataset.step) || 0;
     const max = sheet.actor.system.derived?.supplies?.max ?? 6;
-    const now = Number(sheet.actor.system.supplies?.value) || 0;
+    const now = sheet.actor.system.derived?.supplies?.value ?? (Number(sheet.actor.system.supplies?.value) || 0);
     await sheet.actor.update({ "system.supplies.value": Math.max(0, Math.min(max, now + d)) });
   });
   html.find(".ship-supplies-full").click(async () => {
     const max = sheet.actor.system.derived?.supplies?.max ?? 6;
     await sheet.actor.update({ "system.supplies.value": max });
   });
+
+  // Запрещаем всплытие change у несвязанного селекта порога искажения (submitOnChange).
+  html.find(".ship-distort-threshold").on("change", ev => ev.stopPropagation());
 
   // Бросок Искажения осквернения и удаление записи из журнала.
   html.find(".ship-roll-distortion").click(() => sheet._rollDefileDistortion(html));

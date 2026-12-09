@@ -63,6 +63,7 @@ export function bindMetaListeners(sheet, html) {
   const item = sheet.item;
 
   // ── Сборка торпеды из грузов корабля ───────────────────────────────────────
+  html.find(".torpedo-assemble-n").on("change", ev => ev.stopPropagation());
   html.find(".torpedo-assemble-btn").on("click", async () => {
     const n = parseInt(html.find(".torpedo-assemble-n").val()) || 1;
     await assembleTorpedo(item, n);

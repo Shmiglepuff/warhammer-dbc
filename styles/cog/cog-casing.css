@@ -138,11 +138,13 @@
   contain: layout style;
 }
 
-/* ── Диалоги DialogV2 в корпусе когитатора: прокрутка контента при переполнении экрана ── */
+/* ── Диалоги DialogV2 системы: гарантированная прокрутка контента при переполнении экрана ── */
+.application.dialog.warhammer-dbc,
 .application.dialog.wh-cog.wh-cog {
   max-height: calc(100vh - 24px);
   max-width: calc(100vw - 24px);
 }
+.application.dialog.warhammer-dbc > .window-content,
 .application.dialog.wh-cog.wh-cog > .window-content {
   display: flex;
   flex-direction: column;
@@ -150,6 +152,8 @@
   min-height: 0;
   overflow: hidden;
 }
+.application.dialog.warhammer-dbc > .window-content > .dialog-form,
+.application.dialog.warhammer-dbc .dialog-form,
 .application.dialog.wh-cog.wh-cog > .window-content > .dialog-form,
 .application.dialog.wh-cog.wh-cog .dialog-form {
   display: flex;
@@ -160,6 +164,7 @@
   justify-content: flex-start;
   overflow: hidden;
 }
+.application.dialog.warhammer-dbc:not(.wh-elite-become-dlg, .wh-elite-picker-dialog) .dialog-content,
 .application.dialog.wh-cog.wh-cog:not(.wh-elite-become-dlg, .wh-elite-picker-dialog) .dialog-content {
   flex: 1 1 auto;
   min-height: 0;
@@ -168,6 +173,7 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
+.application.dialog.warhammer-dbc .dialog-form > .form-footer,
 .application.dialog.wh-cog.wh-cog .dialog-form > .form-footer {
   flex: 0 0 auto;
 }

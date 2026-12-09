@@ -207,20 +207,46 @@ export const CARGO_QUALITY_R = { poor: -1, common: 0, good: 1, best: 2, artisan:
 
 /**
  * Итоговая редкость партии: база типа + качество + пометки (ксено/астартес) +
- * ручная правка. Типы с «Различным» R базы не имеют — тогда считаем от нуля,
+ * ручная правка. Типы с «Различным» R базы не имеют — для них используем
+ * указанную в `sys.rarity` редкость (например, из библиотеки снаряжения),
  * а базовый разброс остаётся подсказкой для МИ.
  */
 export function cargoRarity(sys) {
   const t = getCargoType(sys?.cargoType);
-  const manual = Number(sys?.rarity);
-  if (sys?.rarityManual && sys?.rarity !== "" && sys?.rarity != null && Number.isFinite(manual)) {
-    return { value: manual, known: true, min: manual, max: manual };
+  const hasRaw = sys?.rarity !== "" && sys?.rarity != null;
+  const manual = hasRaw ? Number(sys.rarity) : NaN;
+  if (sys?.rarityManual && Number.isFinite(manual)) {
+    return { value: manual, known: true, min: manual, max: manual, manual: true };
   }
   let base = 0, known = false;
-  if (t && t.rMin != null) { base = Math.round((t.rMin + t.rMax) / 2); known = true; }
+  if (t && t.rMin != null) {
+    base = Math.round((t.rMin + t.rMax) / 2);
+    known = true;
+  } else if (Number.isFinite(manual) && manual !== 0) {
+    base = manual;
+    known = true;
+  }
   let r = base + (CARGO_QUALITY_R[sys?.quality] ?? 0);
   for (const m of CARGO_RARITY_MODS) if (sys?.[m.key]) r += m.mod;
-  return { value: r, known, min: t?.rMin ?? null, max: t?.rMax ?? null };
+  return { value: r, known, min: t?.rMin ?? null, max: t?.rMax ?? null, manual: false };
+}
+
+/**
+ * Единая проверка вывода узла корабля из строя.
+ * По правилам (NODE_STATES) «Разгерметизирован» не считается повреждённым
+ * (узел работает в пустотных костюмах) и не отключает узел.
+ */
+export function isShipNodeDown(s) {
+  return !!s?.damaged || (!!s?.status && s.status !== "intact" && s.status !== "depressurized");
+}
+
+/** Разрешить выучку экипажа (CR) из строки CREW_RATING_TABLE или числа; по умолчанию 30. */
+export function crewRatingSkill(rating, fallback = 30) {
+  if (rating == null || rating === "") return fallback;
+  const n = Number(rating);
+  if (Number.isFinite(n) && n > 0) return n;
+  const row = CREW_RATING_TABLE.find(x => x.label === String(rating).trim());
+  return row ? row.skill : fallback;
 }
 
 // Пороги проверок из книги.

@@ -814,6 +814,10 @@
 
 /* Окно выбора типа груза — строками, как библиотека снаряжения */
 .wh-cargo-picker { padding: 6px 8px 8px; }
+.wh-cargo-picker .cp-search {
+  width: 100%; height: 28px; padding: 2px 8px; margin-bottom: 7px;
+  font-size: .88em;
+}
 .wh-cargo-picker .cp-hint {
   font-size: .8em; font-style: italic; color: var(--wh-panel-mid);
   margin-bottom: 7px; line-height: 1.4;

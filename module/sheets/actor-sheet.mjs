@@ -34,6 +34,7 @@ import { bindPaths } from "./character/listeners/paths.mjs";
 import { bindPowers } from "./character/listeners/powers.mjs";
 import { bindItems } from "./character/listeners/items.mjs";
 import { bindConditions, bindConditionsUI } from "./character/listeners/conditions.mjs";
+import { bindActiveBuffs, bindActiveBuffsUI } from "./character/listeners/active-buffs.mjs";
 import { bindCombat } from "./character/listeners/combat.mjs";
 
 export class WarhammerCharacterSheet extends WhActorSheetBase {
@@ -436,6 +437,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       bindConditionsUI.call(this, html);
       this._bindReadOnlyToggles(html);
     }
+    if (need("activeBuffsUI")) bindActiveBuffsUI.call(this, html);
 
     if (!this.isEditable) return;
 
@@ -471,8 +473,9 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (need("paths"))      bindPaths.call(this, html);
     if (need("powers"))     bindPowers.call(this, html);
     if (need("items"))      bindItems.call(this, html);
-    if (need("conditions")) bindConditions.call(this, html);
-    if (need("combat"))     bindCombat.call(this, html);
+    if (need("conditions"))  bindConditions.call(this, html);
+    if (need("activeBuffs")) bindActiveBuffs.call(this, html);
+    if (need("combat"))      bindCombat.call(this, html);
   }
 }
 

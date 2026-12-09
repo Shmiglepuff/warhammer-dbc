@@ -433,6 +433,15 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 .wh-cog .shx .shx-cargo .cargo-acts { display: flex; gap: 2px; }
 .wh-cog.wh-cog.wh-holo .shx .shx-cargo .cargo-acts button { width: 24px; height: 22px; min-height: 0; padding: 0; margin: 0; }
 .wh-cog.wh-cog.wh-holo .shx .shx-cargo .cargo-supply-toggle.on { color: var(--cy); border-color: var(--cy); }
+.wh-cog.wh-cog.wh-holo .shx .shx-cargo .cq-hold { color: var(--ok); border-color: rgba(var(--cr-4dffa6), 0.45); }
+.wh-cog.wh-cog.wh-holo .shx .shx-stash-list { display: flex; flex-direction: column; }
+.wh-cog.wh-cog.wh-holo .shx .shx-stash .stash-transfer:hover { color: var(--cy); border-color: var(--cy); }
+.wh-cog.wh-cog.wh-holo .shx .shx-stash .stash-delete:hover { color: var(--bad); border-color: var(--bad); }
+.wh-cog.wh-cog.wh-holo .shx .shx-stash-type { color: var(--cog-amber); border-color: rgba(var(--cr-ffbf52), 0.35); }
+.wh-cog.wh-cog.wh-holo .shx .shx-stash-warn { color: var(--warn); border-color: rgba(var(--cr-ffbf52), 0.45); }
+.wh-cog.wh-cog.wh-holo .shx .yd-head-acts { display: flex; gap: 6px; margin-bottom: 8px; justify-content: flex-end; }
+.wh-cog.wh-cog.wh-holo .shx .brx-gun-n .ship-comp-open { cursor: pointer; color: var(--cog-phos-hi); }
+.wh-cog.wh-cog.wh-holo .shx .brx-gun-n .ship-comp-open:hover { color: #ffffff; text-decoration: underline; }
 
 /* ── ЖУРНАЛ ── */
 .wh-cog .shx-notes-grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 10px; align-items: start; }

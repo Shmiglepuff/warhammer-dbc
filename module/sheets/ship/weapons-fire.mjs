@@ -18,7 +18,8 @@ export const ShipWeaponsFireMixin = {
     // Профиль с учётом качества узла: Good/Best.Q правят Урон, Силу, Крит и Дальность.
     const w   = effectiveWeapon(item.system);
     const der = this.actor.system.derived || {};
-    const aimer = der.aimer || 0;
+    const ownAimer = (item.system.shipProps || []).filter(p => p.key === "aimer").reduce((a, p) => a + (Number(p.rating) || 0), 0);
+    const aimer = (der.aimer || 0) + ownAimer;
     const wtKey = w.wType || "macrobattery";
     const isNova = wtKey === "nova";
     const wtLabel = WTYPE_LABELS[wtKey] || wtKey;
@@ -44,8 +45,13 @@ export const ShipWeaponsFireMixin = {
           </select></label>
         <label><span>Пуск, шт. (≤ S ${w.strength || 0})</span><input id="sf-count" type="number" value="1" min="1"/></label>` : "";
 
-    // ── Цель: корабль из game.user.targets (выбран перекрестием) ──
-    const tgtTok = [...(game.user?.targets ?? [])].find(t => (t.actor ?? t.document?.actor)?.type === "ship") || null;
+    // ── Цель: корабль из game.user.targets (не сам корабль) ──
+    const tgtTok = this._orderTarget?.()
+      ?? [...(game.user?.targets ?? [])].find(t => {
+        const a = t.actor ?? t.document?.actor;
+        return a?.type === "ship" && a.id !== this.actor.id;
+      })
+      ?? null;
     const tgt = tgtTok?.actor ?? tgtTok?.document?.actor ?? null;
     const tgtVS  = tgt ? (Number(tgt.system.derived?.chars?.voidShields) || 0) : 0;
     const tgtVSdown = !!tgt?.system?.voidShieldsDown;
@@ -114,7 +120,8 @@ export const ShipWeaponsFireMixin = {
               shields:parseInt(html.find("#sf-vs").val())   || 0,
               armour: parseInt(html.find("#sf-arm").val())  || 0,
               torpedoItemId: html.find("#sf-torp").val()    || "",
-              launchCount:   parseInt(html.find("#sf-count").val()) || 1
+              launchCount:   parseInt(html.find("#sf-count").val()) || 1,
+              tgt
             });
           }
         },
@@ -139,7 +146,7 @@ export const ShipWeaponsFireMixin = {
         html.find("input, select").on("input change", upd);
         upd();
       }
-    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-attack-dialog", "wh-ship-fire-dialog"], width: 520 });
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog", "wh-attack-dialog", "wh-ship-fire-dialog"], width: 520, resizable: true });
     dlg.render(true);
   },
 
@@ -232,10 +239,12 @@ export const ShipWeaponsFireMixin = {
     const tpReroll = torp ? (Number(torp.tp) || 0) : 0;
     const warheadIgnoreArmour = !!torp?.ignoreArmour;
     const navTR = torp ? (Number(torp.navTR) || 0) : 0;
+    // Особые безуроновые боеголовки (Кровопийца, Взломщик): не наносим фиктивный 1d10 урон Прочности.
+    const noHullDmg = Boolean(torp && !String(torp.dmg || "").trim());
     // Очищаем формулу урона от лишнего текста (тип урона и т.п.): «2d10+12 R» → «2d10+12».
     const dmgMatch = String(rawDmg).match(/\(?\d*\s*d\s*\d+\s*(?:[+\-]\s*\d+)?\)?\s*(?:[*x×]\s*\d+)?/i);
-    let dmgF  = (dmgMatch ? dmgMatch[0] : rawDmg).replace(/\s+/g, "").replace(/[x×]/i, "*") || "1d10";
-    if (tpReroll > 0) dmgF = dmgF.replace(/(\d*d\d+)(?!r)/i, `$1r<=${tpReroll}`);
+    let dmgF  = noHullDmg ? "" : ((dmgMatch ? dmgMatch[0] : rawDmg).replace(/\s+/g, "").replace(/[x×]/i, "*") || "1d10");
+    if (dmgF && tpReroll > 0) dmgF = dmgF.replace(/(\d*d\d+)(?!r)/i, `$1r<=${tpReroll}`);
     const penBS = Number(this.actor.system.derived?.penalties?.bs) || 0;
     const novaPenalty = wt === "nova" ? -20 : 0;
     const threshold = o.bs + o.aim + o.range + o.mod + novaPenalty + navTR + penBS;
@@ -245,7 +254,8 @@ export const ShipWeaponsFireMixin = {
     const allRolls = [roll];
 
     let hitsRaw = 0, ignoreArmour = false, shieldsApply = true, sumDamage = true;
-    const effS = this.actor.system.derived?.penalties?.strengthHalved ? Math.max(1, Math.floor(S / 2)) : S;
+    // По правилам (полуразрушенный корабль): S всех орудий вдвое с округлением ВВЕРХ.
+    const effS = this.actor.system.derived?.penalties?.strengthHalved ? Math.max(1, Math.ceil(S / 2)) : S;
     if (wt === "lance")        { hitsRaw = 1 + Math.floor(deg / 3); ignoreArmour = true;  sumDamage = false; }
     else if (wt === "torpedo") { hitsRaw = Math.min(deg, launched); ignoreArmour = warheadIgnoreArmour; shieldsApply = false; sumDamage = false; }
     else if (wt === "nova")    {
@@ -268,24 +278,26 @@ export const ShipWeaponsFireMixin = {
       const hitsAfter   = Math.max(0, hitsRaw - shieldsUsed);
       let totalHI = 0, critByNova = 0;
       const dmgParts = [];
-      for (let i = 0; i < hitsAfter; i++) {
-        let dr;
-        try {
-          dr = await (new Roll(dmgF)).evaluate();
-        } catch (e) {
-          ui.notifications.warn(`Неверная формула урона орудия «${item.name}»: «${w.damage}». Использую 1d10.`);
-          dr = await (new Roll("1d10")).evaluate();
+      if (!noHullDmg) {
+        for (let i = 0; i < hitsAfter; i++) {
+          let dr;
+          try {
+            dr = await (new Roll(dmgF)).evaluate();
+          } catch (e) {
+            ui.notifications.warn(`Неверная формула урона орудия «${item.name}»: «${w.damage}». Использую 1d10.`);
+            dr = await (new Roll("1d10")).evaluate();
+          }
+          allRolls.push(dr);
+          dmgParts.push(dr.total);
+          if (wt === "nova" && dr.dice?.[0]?.results?.some(d => d.result >= 10)) critByNova++;
+          if (wt === "torpedo" && critN && dr.dice?.[0]?.results?.some(d => d.result >= critN)) critByNova++;
         }
-        allRolls.push(dr);
-        dmgParts.push(dr.total);
-        if (wt === "nova" && dr.dice?.[0]?.results?.some(d => d.result >= 10)) critByNova++;
-        if (wt === "torpedo" && critN && dr.dice?.[0]?.results?.some(d => d.result >= critN)) critByNova++;
-      }
-      if (sumDamage) {
-        const sum = dmgParts.reduce((a, b) => a + b, 0);
-        totalHI = ignoreArmour ? sum : Math.max(0, sum - effArmour);
-      } else {
-        totalHI = dmgParts.reduce((a, b) => a + (ignoreArmour ? b : Math.max(0, b - effArmour)), 0);
+        if (sumDamage) {
+          const sum = dmgParts.reduce((a, b) => a + b, 0);
+          totalHI = ignoreArmour ? sum : Math.max(0, sum - effArmour);
+        } else {
+          totalHI = dmgParts.reduce((a, b) => a + (ignoreArmour ? b : Math.max(0, b - effArmour)), 0);
+        }
       }
 
       // Критическое попадание (только если хотя бы одно попадание прошло сквозь щиты)
@@ -318,21 +330,37 @@ export const ShipWeaponsFireMixin = {
           warheadFx = `<div class="roll-distort-desc">🌀 <b>Вортексная боеголовка:</b> броня проигнорирована, цель дополнительно теряет <b>${vcm.total} CM</b>.</div>`;
         } else if (torp.id === "boarding") {
           warheadFx = `<div class="roll-distort-desc">⚔️ <b>Абордажная торпеда:</b> партия пробила обшивку — проведите бесплатный «Ударил-отступил» (+10).</div>`;
+        } else if (torp.id === "atomic") {
+          warheadFx = `<div class="roll-distort-desc">☢️ <b>Атомная боеголовка:</b> колоссальный термоядерный удар; при повреждении пусковых аппаратов боеголовка взрывается (Tech-Use −10).</div>`;
+        } else if (torp.id === "drukhari") {
+          warheadFx = `<div class="roll-distort-desc">🩸 <b>Кровопийца (друкхари):</b> цель теряет <b>−${hitsAfter * 2} SPD</b> и <b>−${hitsAfter * 30}</b> к броскам на увеличение скорости (${hitsAfter} поп.). Снять — Срочным ремонтом.</div>`;
+        } else if (torp.id === "sonic") {
+          warheadFx = `<div class="roll-distort-desc">🔊 <b>Звуковая (эльдар):</b> урон полностью игнорирует броню цели.</div>`;
+        } else if (torp.id === "hacker") {
+          const hk = await new Roll(`1d5+${Math.max(0, deg - 1)}`).evaluate();
+          allRolls.push(hk);
+          warheadFx = `<div class="roll-distort-desc">⚡ <b>Взломщик:</b> хакерская атака выводит из строя <b>${hk.total}</b> случайных систем цели (1d5 + ${Math.max(0, deg - 1)} доп. СУ).</div>`;
         }
       }
 
+      const tgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
+      const overloaded = shieldsApply && o.shields > 0 && hitsRaw >= o.shields;
+      const vsNote = overloaded
+        ? `<div class="roll-threshold" style="font-size:0.82em;color:#c07000;">Щиты перегружены (${hitsRaw} ≥ ${o.shields}) — схлопнулись. <button class="wh-ship-vs-btn" type="button"${tgtAttr}>Отметить щиты цели схлопнутыми</button></div>`
+        : "";
       const dtParts = dmgParts.length ? ` <span style="opacity:.7">[${dmgParts.join(" + ")}]</span>` : "";
-      const armourNote = ignoreArmour ? "игнор брони"
+      const armourNote = noHullDmg ? "особый эффект без урона Прочности"
+        : ignoreArmour ? "игнор брони"
         : `броня ${effArmour}${tpReroll ? ` · TP(${tpReroll}): переброс кубов ≤${tpReroll}` : ""}`;
       body = `
         <div class="roll-outcome"><span class="roll-success">${ICO.hit} Попадание — ${deg} ст. успеха</span></div>
         <div class="roll-threshold">Попаданий: <b>${hitsRaw}</b>${shieldsUsed ? ` ${ICO.shield} −щиты ${shieldsUsed} = <b>${hitsAfter}</b>` : ""} · ${armourNote}</div>
-        <div class="roll-damage-section">
+        ${!noHullDmg ? `<div class="roll-damage-section">
           <div class="roll-damage-label">${ICO.dmg} Урон Прочности: <b>${totalHI}</b>${dtParts}</div>
-          <button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}">${ICO.dmg} Применить ${totalHI} урона Прочности → отмеченной цели</button>
-        </div>
+          ${totalHI > 0 ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}"${tgtAttr}>${ICO.dmg} Применить ${totalHI} урона Прочности → ${esc(o.tgt?.name || "отмеченной цели")}</button>` : ""}
+        </div>` : ""}
         ${warheadFx}
-        ${critSection}`;
+        ${critSection}${vsNote}`;
     }
 
     const subline = `${WTYPE_LABELS[wt] || wt} · S ${S}${critN ? ` · Крит ${critN}${(wt === "torpedo" || wt === "nova") ? "+" : ""}` : ""}${torp ? ` · ${ICO.torp} ${torp.label} ×${launched}${navTR ? ` (наведение +${navTR})` : ""}` : ""}`;
@@ -410,7 +438,7 @@ export const ShipWeaponsFireMixin = {
       const it = this.actor.items.get(id); if (!it || isNodeDown(it.system)) continue;
       const w = effectiveWeapon(it.system);
       const rawS = Number(w.strength) || 1;
-      const S = halfS ? Math.max(1, Math.floor(rawS / 2)) : rawS;
+      const S = halfS ? Math.max(1, Math.ceil(rawS / 2)) : rawS;
       const critN = Number(w.crit) || 0;
       const own = (it.system.shipProps || []).filter(p => p.key === "aimer").reduce((a, p) => a + (Number(p.rating) || 0), 0);
       const thr = o.bs + o.aim + o.range + o.mod + own + penBS;
@@ -437,8 +465,9 @@ export const ShipWeaponsFireMixin = {
       if (totalHI === 0) totalHI = 1;
       critSection = `<div class="roll-damage-section"><div class="roll-damage-label">${ICO.crit} КРИТ! 1d5 = <b>${cr.total}</b> — ${esc(ce?.name || "")}</div><div class="roll-distort-desc">${esc(ce?.text || "")}</div></div>`;
     }
+    const tgtAttr = o.tgt?.uuid ? ` data-target-uuid="${esc(o.tgt.uuid)}"` : "";
     const overloaded = o.shields > 0 && hits.length >= o.shields;
-    const vsNote = overloaded ? `<div class="roll-threshold" style="font-size:0.82em;color:#c07000;">Щиты перегружены (${hits.length} ≥ ${o.shields}) — схлопнулись.${o.tgt ? ` <button class="wh-ship-vs-btn" type="button">Отметить щиты цели схлопнутыми</button>` : ""}</div>` : "";
+    const vsNote = overloaded ? `<div class="roll-threshold" style="font-size:0.82em;color:#c07000;">Щиты перегружены (${hits.length} ≥ ${o.shields}) — схлопнулись.${o.tgt ? ` <button class="wh-ship-vs-btn" type="button"${tgtAttr}>Отметить щиты цели схлопнутыми</button>` : ""}</div>` : "";
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content: `<div class="wh-roll-result">
@@ -448,7 +477,7 @@ export const ShipWeaponsFireMixin = {
         <div class="roll-threshold">Всего попаданий: <b>${hits.length}</b>${shieldsUsed ? ` ${ICO.shield} −щиты ${shieldsUsed} = <b>${passed.length}</b>` : ""} · броня −${o.armour}</div>
         <div class="roll-damage-section">
           <div class="roll-damage-label">${ICO.dmg} Урон Прочности: <b>${totalHI}</b></div>
-          ${(totalHI > 0 || doCrit) ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}">${ICO.dmg} Применить ${totalHI} → отмеченной цели</button>` : ""}
+          ${(totalHI > 0 || doCrit) ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${totalHI}"${tgtAttr}>${ICO.dmg} Применить ${totalHI} → ${esc(o.tgt?.name || "отмеченной цели")}</button>` : ""}
         </div>
         ${critSection}${vsNote}
       </div>`,

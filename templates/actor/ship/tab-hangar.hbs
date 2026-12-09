@@ -35,7 +35,7 @@
             <label class="ship-craft-qty" data-tooltip="Число эскадрилий">×<input type="number" class="ship-craft-qty-inp" value="{{c.qty}}" min="1"/></label>
             <div class="ship-craft-btns">
               {{#if c.isStored}}<button type="button" class="ship-craft-prepare" data-tooltip="Подготовить к вылету"><i class="fas fa-plane-departure"></i></button>{{/if}}
-              {{#if c.isPrepared}}{{#if c.launchKind}}<button type="button" class="ship-craft-launch" data-kind="{{c.launchKind}}" data-tooltip="Запуск (бой)"><i class="fas fa-rocket"></i></button>{{/if}}{{/if}}
+              {{#if c.isPrepared}}<button type="button" class="ship-craft-launch" data-kind="{{c.launchKind}}" data-tooltip="Запуск"><i class="fas fa-rocket"></i></button><button type="button" class="ship-craft-unprepare" data-tooltip="Отменить подготовку (вернуть в ангар)"><i class="fas fa-rotate-left"></i></button>{{/if}}
               {{#if c.isOut}}<button type="button" class="ship-craft-return" data-tooltip="Вернуть на носитель (перевооружение)"><i class="fas fa-plane-arrival"></i></button>{{/if}}
               <button type="button" class="ship-craft-loss" data-tooltip="Отметить потери (полная → полусильная → уничтожена)"><i class="fas fa-heart-crack"></i></button>
               <a class="ship-craft-del" data-tooltip="Удалить"><i class="fas fa-times"></i></a>

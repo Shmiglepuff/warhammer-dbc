@@ -10,6 +10,7 @@ import { CONDITIONS_DEF, buildActiveConditions } from "./helpers/conditions.mjs"
 import { buildSkillDisplay, applyStatsSkillsContext, applyAdvanceContext } from "./helpers/skills.mjs";
 import { buildShieldData, applyCombatWeaponsContext, applyGearContext, applyShieldsContext } from "./helpers/combat-gear.mjs";
 import { applyDrugsContext, applyBodyEffectsContext } from "./helpers/drugs-body.mjs";
+import { applyActiveBuffsContext } from "./helpers/active-buffs.mjs";
 import { applyAbilitiesTalentsContext, applyFaithContext, applyAspirationsContext,
          applyTraitsContext, applyGeneSeedContext } from "./helpers/abilities.mjs";
 import { applyPsyPowersContext, applyNavigatorPowersContext,
@@ -43,6 +44,7 @@ export function buildGetData(actor, tabNeed = null) {
 
   if (needBlk("shields")) applyShieldsContext(context, actor);
   if (needBlk("drugs"))   applyDrugsContext(context, allItems);
+  if (needBlk("activeBuffs")) applyActiveBuffsContext(context, actor, system, allItems);
 
   // Состояния (используются и в шапке, и на вкладке Тело).
   context.activeConditions = buildActiveConditions(system);

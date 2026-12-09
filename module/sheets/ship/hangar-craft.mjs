@@ -38,7 +38,7 @@ export const ShipHangarCraftMixin = {
       content: `<div style="padding:8px;"><div class="atk-dlg-row"><label>Сколько эскадрилий подготовить (1–${max}):</label><input id="prep-n" type="number" value="${max}" min="1" max="${max}"/></div><div class="atk-range-info" style="font-size:0.82em;">В стопке: ${qty}. Свободно к подготовке: ${free} (S ангаров ${cap}).</div></div>`,
       buttons: { ok: { label: "Подготовить", callback: async html => { await apply(parseInt(html.find("#prep-n").val()) || 1); } }, cancel: { label: "Отмена" } },
       default: "ok"
-    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-attack-dialog"], width: 380 }).render(true);
+    }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-cog", "wh-attack-dialog"], width: 380, resizable: true }).render(true);
   },
 
   // СХ носителя для эскадрилий: расход топлива у вылетевших, возврат перевооружённых.
@@ -76,7 +76,7 @@ export const ShipHangarCraftMixin = {
   },
 
   // ── Запуск бомбардировщиков / штурмовых лодок ───────────────────────────────
-  _showCraftAttack(kind, craft = null) {
+  _showCraftAttack(kind, craft = null, { onConfirm = null } = {}) {
     const isBomber = kind === "bomber";
     const cCR = craft ? (Number(craft.system.cr) || 0) : 5;
     const cQty = craft ? Math.max(1, Number(craft.system.qty) || 1) : 1;
@@ -91,8 +91,9 @@ export const ShipHangarCraftMixin = {
       total: v => ({ total: v("#cf-cmd") + v("#cf-cr") + v("#cf-mod") + (Math.max(1, v("#cf-sq")) - 1) * 5,
         parts: [["Command", v("#cf-cmd")], ["CR", v("#cf-cr")], ["крыло", (Math.max(1, v("#cf-sq")) - 1) * 5], ["мод.", v("#cf-mod")]] }),
       rules: isBomber ? "Тест Command + CR. Каждый успех — попадание (макс. 2 + 1×эскадрилья), 1d10+4 урона, щиты не спасают, 4+ успеха — крит." : "Тест Command(F) + CR. Каждый успех — 1 лодка (макс. 6) пробила корпус; 5+ успехов — крит; +10 к Ударил-отступил за каждую лодку.",
-      fireLabel: isBomber ? "Заход!" : "Абордажный заход!", fireIcon: "fa-jet-fighter", reopen: () => this._showCraftAttack(kind, craft),
+      fireLabel: isBomber ? "Заход!" : "Абордажный заход!", fireIcon: "fa-jet-fighter", reopen: () => this._showCraftAttack(kind, craft, { onConfirm }),
       onFire: async (html, tgt) => {
+        if (typeof onConfirm === "function") await onConfirm();
         const cmd = parseInt(html.find("#cf-cmd").val()) || 0, cr = parseInt(html.find("#cf-cr").val()) || 0;
         const sq = parseInt(html.find("#cf-sq").val()) || 1, md = parseInt(html.find("#cf-mod").val()) || 0;
         const arm = parseInt(html.find("#cf-arm").val()) || 0;
@@ -107,11 +108,14 @@ export const ShipHangarCraftMixin = {
           const hits = Math.min(dos, maxHits);
           let sum = 0; const parts = [];
           for (let i = 0; i < hits; i++) { const dr = await new Roll("1d10+4").evaluate(); rolls.push(dr); sum += dr.total; parts.push(dr.total); }
-          const dmg = Math.max(0, sum - arm);
           const crit = dos >= 4;
+          let dmg = Math.max(0, sum - arm);
+          // Крит без урона Прочности всё равно наносит минимум 1 очко Прочности.
+          if (crit && dmg === 0) dmg = 1;
+          const tgtAttr = tgt?.uuid ? ` data-target-uuid="${esc(tgt.uuid)}"` : "";
           body = `<div class="roll-outcome"><span class="roll-success">Попаданий: <b>${hits}</b> (макс ${maxHits})${crit ? ` — <b>КРИТ</b>` : ""}</span></div>
             <div class="roll-damage-section"><div class="roll-damage-label">${ICO.dmg} Урон Прочности: <b>${dmg}</b> [${parts.join("+")}] − броня ${arm} (щиты не спасают)</div>
-            <button class="wh-ship-dmg-btn" type="button" data-hi="${dmg}">${ICO.dmg} Применить ${dmg} → отмеченной цели</button></div>
+            ${dmg > 0 ? `<button class="wh-ship-dmg-btn" type="button" data-hi="${dmg}"${tgtAttr}>${ICO.dmg} Применить ${dmg} → ${esc(tgt?.name || "отмеченной цели")}</button>` : ""}</div>
             ${crit ? `<div class="roll-threshold" style="font-size:0.82em;">4+ успеха — бросьте Крит. таблицу.</div>` : ""}`;
         } else {
           const boats = Math.min(dos, 6);
@@ -127,7 +131,7 @@ export const ShipHangarCraftMixin = {
   },
 
   // ── Бой истребителей (встречный) ────────────────────────────────────────────
-  _showFighterDialog(craft = null) {
+  _showFighterDialog(craft = null, { onConfirm = null } = {}) {
     const cCR = craft ? (Number(craft.system.cr) || 0) : 5;
     this._orderDialog({
       title: "Бой истребителей", gi: "jet-fighter", name: "Бой истребителей", sub: craft?.name || "Встречный тест", chips: [["CR", cCR]],
@@ -137,8 +141,9 @@ export const ShipHangarCraftMixin = {
       total: v => ({ total: v("#fg-mc") + v("#fg-mcr") + v("#fg-mb"), parts: [["Command", v("#fg-mc")], ["CR", v("#fg-mcr")], ["эскадрильи", v("#fg-mb")]],
         extra: `враг ${v("#fg-tc") + v("#fg-tcr") + v("#fg-tb")}` }),
       rules: "Встречный Command + CR. +5 за присутствие бомбардировщиков/штурмовых эскадрилий и +5 за каждые 2 доп. За каждый чистый успех — 1 эскадрилья врага выведена из боя. Победа на 4+ успехов — без потерь у победителя.",
-      fireLabel: "Схватка!", fireIcon: "fa-jet-fighter", reopen: () => this._showFighterDialog(craft),
+      fireLabel: "Схватка!", fireIcon: "fa-jet-fighter", reopen: () => this._showFighterDialog(craft, { onConfirm }),
       onFire: async html => {
+        if (typeof onConfirm === "function") await onConfirm();
         const v = id => parseInt(html.find(id).val()) || 0;
         const myThr = v("#fg-mc") + v("#fg-mcr") + v("#fg-mb"), tgThr = v("#fg-tc") + v("#fg-tcr") + v("#fg-tb");
         const r1 = await new Roll("1d100").evaluate(), r2 = await new Roll("1d100").evaluate();
@@ -157,7 +162,13 @@ export const ShipHangarCraftMixin = {
   }
 };
 
-/** Слушатели ангара и запусков МЛА. */
+/** Просмотровые слушатели ангара (доступны и наблюдателям): открыть лист эскадрильи. */
+export function bindHangarPublicListeners(sheet, html) {
+  const craftId = ev => ev.currentTarget.closest("[data-item-id]")?.dataset.itemId;
+  html.find(".ship-craft-open").click(ev => sheet.actor.items.get(craftId(ev))?.sheet.render(true));
+}
+
+/** Редактируемые слушатели ангара и запусков МЛА. */
 export function bindHangarListeners(sheet, html) {
   html.find(".ship-bomber-roll").click(() => sheet._showCraftAttack("bomber"));
   html.find(".ship-assault-roll").click(() => sheet._showCraftAttack("assault"));
@@ -170,8 +181,15 @@ export function bindHangarListeners(sheet, html) {
     ]);
     it?.sheet.render(true);
   });
-  html.find(".ship-craft-open").click(ev => sheet.actor.items.get(craftId(ev))?.sheet.render(true));
-  html.find(".ship-craft-del").click(ev => sheet.actor.items.get(craftId(ev))?.delete());
+  html.find(".ship-craft-del").click(async ev => {
+    const it = sheet.actor.items.get(craftId(ev));
+    if (!it) return;
+    const ok = await Dialog.confirm({
+      title: "Удалить эскадрилью",
+      content: `<p>Убрать эскадрилью «<b>${esc(it.name)}</b>» из ангара?</p>`
+    });
+    if (ok) await it.delete();
+  });
   html.find(".ship-craft-qty-inp").on("change", ev => {
     ev.stopPropagation();
     const it = sheet.actor.items.get(craftId(ev));
@@ -183,17 +201,26 @@ export function bindHangarListeners(sheet, html) {
     const next = cur === "full" ? "half" : "destroyed";
     it.update({ "system.strength": next, ...(next === "destroyed" ? { "system.state": "stored", "system.turnsOut": 0 } : {}) });
   });
-  // Жизненный цикл: подготовить → запуск → возврат (перевооружение).
+  // Жизненный цикл: подготовить → отменить/запуск → возврат (перевооружение).
   html.find(".ship-craft-prepare").click(ev => {
     const it = sheet.actor.items.get(craftId(ev)); if (it) sheet._prepareCraft(it);
   });
-  html.find(".ship-craft-launch").click(ev => {
+  html.find(".ship-craft-unprepare").click(ev => {
+    const it = sheet.actor.items.get(craftId(ev));
+    if (it) it.update({ "system.state": "stored", "system.turnsOut": 0 });
+  });
+  html.find(".ship-craft-launch").click(async ev => {
     const it = sheet.actor.items.get(craftId(ev)); if (!it) return;
     if (it.system.strength === "destroyed") return ui.notifications.warn("Уничтоженная эскадрилья не может вылетать.");
     const kind = ev.currentTarget.dataset.kind;
-    it.update({ "system.state": "launched", "system.turnsOut": 0 });
-    if (kind === "fighter") sheet._showFighterDialog(it);
-    else if (kind) sheet._showCraftAttack(kind, it);
+    const markLaunched = () => it.update({ "system.state": "launched", "system.turnsOut": 0 });
+    if (kind === "fighter") sheet._showFighterDialog(it, { onConfirm: markLaunched });
+    else if (kind === "bomber" || kind === "assault") sheet._showCraftAttack(kind, it, { onConfirm: markLaunched });
+    else {
+      await markLaunched();
+      await sheet._chat(`<div class="roll-header">${ICO.dice} Вылет МЛА — ${esc(sheet.actor.name)}</div>
+        <div class="roll-outcome"><span class="roll-success">«${esc(it.name)}» (${it.system.qty || 1} эск.) покидает ангар.</span></div>`);
+    }
   });
   html.find(".ship-craft-return").click(ev => {
     const it = sheet.actor.items.get(craftId(ev)); if (!it) return;

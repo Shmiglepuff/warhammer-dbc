@@ -6,7 +6,7 @@
 //  По требованию — выдвижные панели: Экипаж, Узлы, Трюм, Манёвры.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { SHIP_WEAPON_ARCS, WC_ORDER, crewActiveRows, CREW_POP_TABLE, CREW_MORALE_TABLE }
+import { SHIP_WEAPON_ARCS, WC_ORDER, crewActiveRows, CREW_POP_TABLE, CREW_MORALE_TABLE, isShipNodeDown }
   from "../constants/ship.mjs";
 import { SHIP_MANEUVERS } from "../constants/ship-combat.mjs";
 import { effectiveWeapon } from "../constants/ship-quality.mjs";
@@ -33,7 +33,7 @@ function barColor(pct) {
   return "#ff6b6b";
 }
 const pct = (v, max) => (max > 0 ? Math.max(0, Math.min(100, Math.round((v / max) * 100))) : 0);
-const isDown = s => !!s.damaged || (s.status && s.status !== "intact");
+const isDown = s => isShipNodeDown(s);
 
 /**
  * Данные панели корабля. Всё считается из system.derived, который готовит
@@ -73,6 +73,7 @@ export function shipHudData(actor) {
 
   const cp = Number(sys.crew?.population) || 0;
   const cm = Number(sys.crew?.morale) || 0;
+  const cpMax = Number(d.cpMax) || (100 + (Number(d.crewMaxBonus) || 0));
   const cmMax = (Number(sys.crew?.moraleMax) || 100) + (Number(d.moraleMaxBonus) || 0);
   const popRows    = crewActiveRows(CREW_POP_TABLE, cp);
   const moraleRows = crewActiveRows(CREW_MORALE_TABLE, cm);
@@ -118,8 +119,8 @@ export function shipHudData(actor) {
     chars: d.chars || {},
     turnArc: d.turnArc || "—",
     crew: {
-      cp, cm, cmMax, cpPct: pct(cp, 100), cmPct: pct(cm, cmMax),
-      cpColor: barColor(pct(cp, 100)), cmColor: barColor(pct(cm, cmMax)),
+      cp, cpMax, cm, cmMax, cpPct: pct(cp, cpMax), cmPct: pct(cm, cmMax),
+      cpColor: barColor(pct(cp, cpMax)), cmColor: barColor(pct(cm, cmMax)),
       rating: sys.crew?.rating || "",
       penalties, mutiny: penalties.some(r => r.mutiny)
     },
@@ -212,23 +213,26 @@ export function wireShipHud(el, actor) {
     if (next !== now) actor.update({ "system.hullIntegrity.value": next });
   }, { passive: false });
 
-  // Узлы: клик по иконке-состоянию — повреждён/исправен, по названию — лист узла.
+  // Узлы: клик по иконке-состоянию — синхронно меняет damaged и status.
   for (const n of el.querySelectorAll("[data-node-toggle]")) {
     n.addEventListener("click", () => {
       const it = actor.items.get(n.dataset.nodeToggle);
-      if (own && it) it.update({ "system.damaged": !it.system.damaged });
+      if (own && it) {
+        const nextDown = !isShipNodeDown(it.system);
+        it.update({ "system.damaged": nextDown, "system.status": nextDown ? "damaged" : "intact" });
+      }
     });
   }
   for (const n of el.querySelectorAll("[data-node-open]")) {
     n.addEventListener("click", () => actor.items.get(n.dataset.nodeOpen)?.sheet.render(true));
   }
 
-  // Запасы: ±1 месяц.
+  // Запасы: ±1 месяц (с учётом вычисленного derived.supplies.value при пустом поле).
   for (const b of el.querySelectorAll("[data-supplies]")) {
     b.addEventListener("click", () => {
       if (!own) return;
       const max = actor.system.derived?.supplies?.max ?? 6;
-      const now = Number(actor.system.supplies?.value) || 0;
+      const now = actor.system.derived?.supplies?.value ?? (Number(actor.system.supplies?.value) || 0);
       actor.update({ "system.supplies.value": Math.max(0, Math.min(max, now + Number(b.dataset.supplies))) });
     });
   }

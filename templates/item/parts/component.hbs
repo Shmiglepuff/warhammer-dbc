@@ -55,6 +55,18 @@
     <label class="cmx-line" data-tooltip="Классы корпусов, на которые ставится узел: «Все» или через запятую">
       <span>Корпуса</span><input type="text" name="system.hulls" value="{{system.hulls}}" placeholder="Все / Крейсеры, Линейные крейсеры…"/>
     </label>
+    {{#unless cmx.isHull}}
+    <div class="cmx-modrow" data-tooltip="Прямой бонус к характеристике корабля (напр. Пустотные щиты для генераторов VS)">
+      <label class="cmx-line"><span>Мод. стата</span>
+        <select name="system.modChar">
+          {{#each shipModChars as |lbl key|}}<option value="{{key}}" {{#if (eq @root.system.modChar key)}}selected{{/if}}>{{lbl}}</option>{{/each}}
+        </select>
+      </label>
+      <label class="cmx-line cmx-modval"><span>Значение</span>
+        <input type="number" name="system.modValue" value="{{system.modValue}}" step="1"/>
+      </label>
+    </div>
+    {{/unless}}
   </section>
 
   {{!-- ── Качество ── --}}

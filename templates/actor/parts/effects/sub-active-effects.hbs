@@ -1,0 +1,101 @@
+{{!-- ── Подвкладка «Тело → Эффекты»: полный менеджер ActiveEffect, активных режимов и пассивных источников ── --}}
+<div class="bcx-pane ae-pane-root" data-bsub="ae">
+  <div class="bcx-sec">
+    <span class="bcx-sec-t">Активные эффекты (ActiveEffect) · {{buffsSummary.aeActive}}{{#if buffsSummary.aeDisabled}} (+{{buffsSummary.aeDisabled}} откл.){{/if}}</span>
+    <span class="panel-btn-group">
+      <button type="button" class="ae-filter-btn cg-raw active" data-aef="all">Все</button>
+      <button type="button" class="ae-filter-btn cg-raw" data-aef="on">Вкл</button>
+      <button type="button" class="ae-filter-btn cg-raw" data-aef="off">Откл</button>
+      {{#if editable}}
+      <button type="button" class="ae-create-btn" data-tooltip="Добавить новый механический бафф или дебафф"><i class="fa-solid fa-plus"></i> Новый</button>
+      {{#if buffsSummary.aeActive}}
+      <button type="button" class="ae-disable-all-btn" data-tooltip="Отключить все активные ActiveEffect"><i class="fa-solid fa-power-off"></i> Выкл. все</button>
+      {{/if}}
+      {{/if}}
+    </span>
+  </div>
+
+  {{#if activeEffectsList.length}}
+  <div class="ae-list">
+    {{#each activeEffectsList as |ef|}}
+    <div class="effect-card ae-row kind-{{ef.sourceKind}} {{#if ef.disabled}}is-disabled{{else}}is-active{{/if}}" data-disabled="{{#if ef.disabled}}1{{else}}0{{/if}}">
+      <div class="effect-card-header ae-row-head">
+        <img class="ae-row-img" src="{{ef.img}}" alt=""/>
+        <span class="effect-name ae-edit-btn" data-effect-id="{{ef.id}}" data-parent-item-id="{{ef.parentItemId}}" data-tooltip="Открыть редактор эффекта">{{ef.name}}</span>
+        <span class="ae-src-badge kind-{{ef.sourceKind}}">{{ef.sourceLabel}}</span>
+        {{#if ef.durationLabel}}<span class="ae-dur-badge"><i class="fa-solid fa-hourglass-half"></i> {{ef.durationLabel}}</span>{{/if}}
+        <span class="ae-row-btns">
+          {{#if @root.editable}}
+          <button type="button" class="ae-toggle-btn cg-raw {{#if ef.active}}is-on{{/if}}" data-effect-id="{{ef.id}}" data-parent-item-id="{{ef.parentItemId}}" data-tooltip="{{#if ef.disabled}}Включить эффект{{else}}Отключить эффект{{/if}}">
+            <i class="fa-solid {{#if ef.disabled}}fa-toggle-off{{else}}fa-toggle-on{{/if}}"></i> {{#if ef.disabled}}Выкл{{else}}Вкл{{/if}}
+          </button>
+          {{/if}}
+          <button type="button" class="ae-edit-btn cg-raw" data-effect-id="{{ef.id}}" data-parent-item-id="{{ef.parentItemId}}" data-tooltip="Редактировать модификаторы"><i class="fa-solid fa-pen"></i></button>
+          {{#if @root.editable}}
+            {{#if ef.canDelete}}
+            <button type="button" class="ae-delete-btn cg-raw is-del" data-effect-id="{{ef.id}}" data-tooltip="Удалить эффект с персонажа"><i class="fa-solid fa-trash"></i></button>
+            {{else}}
+            <button type="button" class="mech-open-item-btn cg-raw" data-item-id="{{ef.parentItemId}}" data-tooltip="Открыть предмет-источник ({{ef.parentItemName}})"><i class="fa-solid fa-up-right-from-square"></i></button>
+            {{/if}}
+          {{/if}}
+        </span>
+      </div>
+      <div class="ae-tags-row">
+        {{#if ef.tags.length}}
+          {{#each ef.tags as |t|}}<span class="ae-tag">{{t}}</span>{{/each}}
+        {{else}}
+          <span class="ae-tag is-dim">{{ef.summary}}</span>
+        {{/if}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="conditions-empty">На персонаже нет ActiveEffect. Сюда автоматически попадают баффы/дебаффы Псайканы, Техночудес, перенесённые эффекты предметов и ручные баффы («+ Новый»).</div>
+  {{/if}}
+
+  <div class="bcx-sec">
+    <span class="bcx-sec-t">Активные режимы, процессы и аблатив · {{buffsSummary.statesCount}}</span>
+  </div>
+  {{#if mechanicalStatesList.length}}
+  <div class="ae-list">
+    {{#each mechanicalStatesList as |st|}}
+    <div class="effect-card ae-row is-active">
+      <div class="effect-card-header ae-row-head">
+        <img class="ae-row-img" src="{{st.img}}" alt=""/>
+        <span class="effect-name">{{st.name}}</span>
+        <span class="ae-src-badge kind-state">{{st.sourceLabel}}</span>
+        {{#if st.durationLabel}}<span class="ae-dur-badge">{{st.durationLabel}}</span>{{/if}}
+        <span class="ae-row-btns">
+          {{#if st.itemId}}
+          <button type="button" class="mech-open-item-btn cg-raw" data-item-id="{{st.itemId}}" data-tooltip="Открыть источник"><i class="fa-solid fa-up-right-from-square"></i></button>
+          {{/if}}
+          {{#if @root.editable}}
+          <button type="button" class="mech-state-off-btn cg-raw is-del" data-kind="{{st.kind}}" data-item-id="{{st.itemId}}" data-layer-id="{{st.layerId}}" data-tooltip="Отключить / снять"><i class="fa-solid fa-power-off"></i> {{st.offLabel}}</button>
+          {{/if}}
+        </span>
+      </div>
+      <div class="ae-tags-row">
+        {{#each st.tags as |t|}}<span class="ae-tag">{{t}}</span>{{/each}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="conditions-empty">Нет активных поддерживаемых сил, препаратов, аблативных слоёв или особых режимов.</div>
+  {{/if}}
+
+  {{#if passiveModItems.length}}
+  <div class="bcx-sec">
+    <span class="bcx-sec-t">Пассивные модификаторы от предметов/имплантов/черт · {{buffsSummary.passiveCount}}</span>
+  </div>
+  <div class="ae-passive-list">
+    {{#each passiveModItems as |pm|}}
+    <button type="button" class="mech-open-item-btn ae-passive-chip cg-raw" data-item-id="{{pm.id}}" data-tooltip="Клик — открыть предмет для настройки или снятия&#10;{{pm.summary}}">
+      <b>{{pm.name}}</b>
+      <span>{{pm.summary}}</span>
+    </button>
+    {{/each}}
+  </div>
+  {{/if}}
+</div>

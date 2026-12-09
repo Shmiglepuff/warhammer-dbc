@@ -25,6 +25,7 @@
     {{!-- ── Медицинский журнал ── --}}
     <div class="bcx-journal">
       <nav class="bcx-subtabs">
+        <button type="button" class="bcx-subtab cg-raw" data-bsub="ae"><i class="fa-solid fa-sparkles"></i><span>Эффекты</span>{{#if buffsSummary.totalActive}}<b class="bcx-badge">{{buffsSummary.totalActive}}</b>{{/if}}</button>
         <button type="button" class="bcx-subtab cg-raw" data-bsub="cond"><i class="fa-solid fa-triangle-exclamation"></i><span>Состояния</span>{{#if activeConditions.length}}<b class="bcx-badge">{{activeConditions.length}}</b>{{/if}}</button>
         <button type="button" class="bcx-subtab cg-raw" data-bsub="aug"><i class="fa-solid fa-microchip"></i><span>Аугметика</span>{{#if bioscan.count}}<b class="bcx-badge">{{bioscan.count}}</b>{{/if}}</button>
         <button type="button" class="bcx-subtab cg-raw" data-bsub="drug"><i class="fa-solid fa-syringe"></i><span>Препараты</span>{{#if activeDrugs.length}}<b class="bcx-badge">{{activeDrugs.length}}</b>{{/if}}</button>
@@ -74,6 +75,7 @@
         {{/if}}
       </div>
 
+      {{> "systems/warhammer-dbc/templates/actor/parts/effects/sub-active-effects.hbs"}}
       {{> "systems/warhammer-dbc/templates/actor/parts/effects/sub-drugs-diseases.hbs"}}
       {{> "systems/warhammer-dbc/templates/actor/parts/effects/sub-mind-mut.hbs"}}
     </div>

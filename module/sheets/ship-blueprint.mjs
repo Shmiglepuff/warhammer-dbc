@@ -8,7 +8,8 @@
 // ════════════════════════════════════════════════════════════════════════
 import { SHIP_MODELS } from "../constants/ship-models.mjs";
 import { shipModelFor } from "../constants/ship-tokens.mjs";
-import { effectiveWeapon, shipQualityMods, QUALITY_LABELS } from "../constants/ship-quality.mjs";
+import { effectiveWeapon, shipQualityMods, clampQuality, QUALITY_LABELS } from "../constants/ship-quality.mjs";
+import { isShipNodeDown } from "../constants/ship.mjs";
 import { SHIP_PROPERTIES } from "../constants/ship-properties.mjs";
 
 const SPOT = {
@@ -26,8 +27,13 @@ const ARC_ABBR = { prow: "Н", dorsal: "НП", port: "ЛБ", star: "ПБ", keel:
 const ARC_LABEL = { prow: "Нос", dorsal: "Надпалубная", port: "Левый борт", star: "Правый борт", keel: "Киль" };
 export const BLUEPRINT_ICONS = GI;
 
-const down = (s) => !!s.damaged || (s.status && s.status !== "intact");
-const propText = (p) => { const d = SHIP_PROPERTIES[p.key]; if (!d) return ""; return d.label + (d.rating ? ` (${p.rating ?? 0}${d.rating2 ? `/${p.rating2 ?? 0}` : ""})` : ""); };
+const down = (s) => isShipNodeDown(s);
+const propText = (p) => {
+  const d = SHIP_PROPERTIES[p.key];
+  if (!d) return "";
+  const r1 = p.additive && Number(p.rating) > 0 ? `+${p.rating}` : (p.rating ?? 0);
+  return d.label + (d.rating ? ` (${r1}${d.rating2 ? `/${p.rating2 ?? 0}` : ""})` : "");
+};
 
 /** Модель для схем: {key, src, w, h, label} или null. */
 export function blueprintModel(actor) { return shipModelFor(actor); }
@@ -83,7 +89,13 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
     return { arc, abbr: ARC_ABBR[arc], label: ARC_LABEL[arc], max, items: list, free: Array.from({ length: free }, () => ({})),
       over: list.length > max, show: max > 0 || list.length > 0, sel: sel?.t === "slot" && sel.arc === arc };
   }).filter(g => g.show);
-  const loose = comps.filter(i => i.system.kind === "weapon" && (!ARC_ABBR[i.system.weapon?.arc] || i.system.weapon?.wType === "bay")).map(i => withN(i));
+  const loose = comps
+    .filter(i => i.system.kind === "weapon" && (!ARC_ABBR[i.system.weapon?.arc] || i.system.weapon?.wType === "bay"))
+    .map(i => withN(i, {
+      looseLabel: i.system.weapon?.wType === "bay"
+        ? (ARC_ABBR[i.system.weapon?.arc] ? `ангар · ${ARC_ABBR[i.system.weapon.arc]}` : "ангар")
+        : "без позиции"
+    }));
   const extras = comps.filter(i => ["supplemental", "hold", "other"].includes(i.system.kind)).map(i => withN(i));
 
   // ── инспектор ──
@@ -92,13 +104,14 @@ export function buildBlueprint(actor, KIND_LABELS, sel = null, arcs = {}) {
     const it = actor.items.get(sel.id);
     if (it) {
       const s = it.system, qm = shipQualityMods(s), isW = s.kind === "weapon", w = isW ? effectiveWeapon(s) : null;
-      const pw = (Number(s.power) || 0) + (qm.power || 0);
+      const pw = clampQuality(s.power, qm.power);
+      const spc = clampQuality(s.space, qm.space);
       insp = {
         t: "node", ...withN(it), img: it.img, isHull: s.kind === "hull", isWeapon: isW,
         qualityLabel: QUALITY_LABELS[s.quality || "common"] || "Common",
         power: pw, powerMode: pw > 0 ? "потребляет" : pw < 0 ? "вырабатывает" : "—",
-        space: (Number(s.space) || 0) + (qm.space || 0), sp: (Number(s.sp) || 0) + (qm.sp || 0),
-        status: s.status || "intact", damaged: !!s.damaged, essentialKind: ESSENTIAL.includes(s.kind),
+        space: spc, sp: (Number(s.sp) || 0) + (qm.sp || 0),
+        status: s.status || "intact", damaged: isShipNodeDown(s), essentialKind: ESSENTIAL.includes(s.kind),
         props: (s.shipProps || []).map(propText).filter(Boolean), aspects: s.aspects || "",
         weapon: w ? { wType: w.wType, s: w.strength ?? 0, dmg: w.damage || "—", crit: w.crit ?? 0, rng: w.range ?? 0, arc: s.weapon?.arc || "" } : null,
         arcs: Object.entries(ARC_ABBR).map(([k, ab]) => ({ key: k, abbr: ab, label: ARC_LABEL[k], on: s.weapon?.arc === k })),

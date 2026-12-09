@@ -26,6 +26,7 @@
       <section class="shx-panel">
         <header class="shx-ph"><i class="fa-solid fa-box-open"></i><span>Грузы</span>
           <em>{{derived.lc.entries}} партий · {{derived.lc.units}} ед.{{#if derived.lc.value}} · стоимость {{derived.lc.value}}{{/if}}</em>
+          <button type="button" class="ship-library-cargo shx-hbtn" data-tooltip="Корабельное снаряжение, боеголовки и системы наведения из библиотеки"><i class="fa-solid fa-book-open"></i>библиотека</button>
           <button type="button" class="ship-create-cargo shx-hbtn"><i class="fa-solid fa-plus"></i>груз</button>
         </header>
         <div class="shx-cargo-rolls">
@@ -43,12 +44,12 @@
           <div class="cargo-group-head shx-cgh" data-group-key="{{g.key}}" data-tooltip="{{g.examples}}">
             <i class="fas fa-caret-{{#if g.collapsed}}right{{else}}down{{/if}}"></i>
             <span>{{g.typeLabel}}</span><span class="shx-tag">{{g.group}}</span>
-            <em>R {{g.rarity}} · {{g.units}} ед.{{#if g.lcTotal}} · LC {{g.lcTotal}}{{/if}}{{#if g.valueTotal}} · {{g.valueTotal}}{{/if}}</em>
+            <em>R {{g.rarity}} · {{g.units}} ед.{{#if g.lcTotal}} · LC {{g.lcTotal}}{{/if}}{{#if g.supplyLc}} · припасы {{g.supplyLc}}{{/if}}{{#if g.valueTotal}} · {{g.valueTotal}}{{/if}}</em>
           </div>
           {{#unless g.collapsed}}
           <div class="cargo-list">
             {{#each g.items as |c|}}
-            <div class="cargo-row shx-cargo {{#if c.shipSupply}}is-supply{{/if}}" data-item-id="{{c.id}}">
+            <div class="cargo-row shx-cargo {{#if c.shipSupply}}is-supply{{/if}}" data-item-id="{{c.id}}" draggable="true">
               <img class="cargo-img" src="{{c.img}}" alt=""/>
               <div class="cargo-main">
                 <a class="ship-cargo-open cargo-row-name">{{c.name}}</a>
@@ -56,7 +57,8 @@
                   <span data-tooltip="Объём одной единицы">LC {{c.unitLc}}/ед</span>
                   {{#unless c.shipSupply}}<span class="strong" data-tooltip="Занято в трюме">= {{c.volume}}</span>{{/unless}}
                   <span>{{c.qualityLabel}}</span>
-                  <span data-tooltip="Итоговая редкость: тип + качество + пометки">R {{c.rarity}}</span>
+                  <span data-tooltip="Итоговая редкость: {{#if c.rarityManual}}задана вручную{{else}}тип + качество + пометки{{/if}}">R {{c.rarityDisplay}}</span>
+                  {{#if c.inHold}}<span class="cq-hold" data-tooltip="В специализированном грузовом отсеке — не портится и защищён от обычных попаданий">в отсеке</span>{{/if}}
                   {{#if c.xenos}}<span class="cq-mark" data-tooltip="Ксенотовар: +1 к R">ксено</span>{{/if}}
                   {{#if c.astartes}}<span class="cq-mark" data-tooltip="Снаряжение Астартес: +1 к R">астартес</span>{{/if}}
                   {{#if c.price}}<span data-tooltip="Цена за единицу">{{c.price}}/ед · {{c.value}}</span>{{/if}}
@@ -67,7 +69,7 @@
               </div>
               <div class="cargo-qty">
                 <button type="button" class="cargo-qty-step" data-step="-1" data-tooltip="Убавить">−</button>
-                <input type="number" class="cargo-qty-input" value="{{c.quantity}}" min="0" data-tooltip="Количество единиц"/>
+                <input type="number" class="cargo-qty-input" value="{{c.quantity}}" min="1" data-tooltip="Количество единиц"/>
                 <button type="button" class="cargo-qty-step" data-step="1" data-tooltip="Прибавить">+</button>
               </div>
               <div class="cargo-acts">
@@ -80,11 +82,50 @@
           {{/unless}}
         </div>
         {{else}}
-        <div class="shx-empty">Трюм пуст. «+ груз» или перетащите партию сюда.</div>
+        <div class="shx-empty">Трюм пуст. Нажмите «+ груз», откройте «библиотеку» или перетащите партию сюда.</div>
         {{/each}}
 
         <details class="shx-help"><summary>Как считается трюм</summary>
-          Базовая LC = полный SPC корпуса ({{derived.lc.base}}); базовая PC = 1 за каждую полную десятку SPC ({{derived.pc.base}}). Специализированные узлы добавляют LC/PC. LC у партии — объём одной единицы, занятое место = объём × количество. Груз с меткой <i class="fas fa-wrench"></i> идёт на обслуживание корабля (припасы, запчасти, боеприпасы, плазма) и трюм не занимает. Каждое занятое базовое место пассажира даёт Weak Spirit (1). Запасы: базово полгода, свойство Travel Supplies (X) задаёт свой максимум.
+          Базовая LC = полный SPC корпуса ({{derived.lc.base}}); базовая PC = 1 за каждую полную десятку SPC ({{derived.pc.base}}). Специализированные узлы добавляют LC/PC (только исправные). LC у партии — объём одной единицы, занятое место = объём × количество. Груз с меткой <i class="fas fa-wrench"></i> идёт на обслуживание корабля (припасы, запчасти, боеприпасы, плазма) и трюм не занимает. Каждое занятое базовое место пассажира даёт Weak Spirit (1). Запасы: базово полгода; корпус или свойство Travel Supplies (X / +X) меняют максимум.
         </details>
+      </section>
+
+      <section class="shx-panel">
+        <header class="shx-ph"><i class="fa-solid fa-suitcase-rolling"></i><span>Бортовой склад</span>
+          <em>{{onboardStash.count}} предм.{{#if onboardStash.weight}} · {{onboardStash.weight}} кг{{/if}} · личное снаряжение на борту</em>
+          <button type="button" class="ship-create-stash shx-hbtn" data-tooltip="Создать личный предмет или снаряжение в бортовом складе"><i class="fa-solid fa-plus"></i>предмет</button>
+        </header>
+        {{#if onboardStash.items.length}}
+        <div class="shx-stash-list">
+          {{#each onboardStash.items as |it|}}
+          <div class="stash-row shx-cargo shx-stash" data-item-id="{{it.id}}" draggable="true">
+            <img class="cargo-img" src="{{it.img}}" alt=""/>
+            <div class="cargo-main">
+              <a class="ship-stash-open cargo-row-name">{{it.name}}</a>
+              <div class="cargo-row-tags">
+                <span class="shx-stash-type">{{it.typeLabel}}</span>
+                {{#if it.qualityLabel}}<span>{{it.qualityLabel}}</span>{{/if}}
+                {{#if it.weight}}<span data-tooltip="Суммарный вес">{{it.weight}} кг</span>{{/if}}
+                {{#if it.noHangar}}<span class="shx-stash-warn" data-tooltip="На корабле нет ангарного отсека — установите ангар на вкладке «Узлы»">нет ангара</span>{{/if}}
+              </div>
+              {{#if it.description}}<div class="cargo-row-desc">{{it.description}}</div>{{/if}}
+            </div>
+            {{#if it.hasQty}}
+            <div class="cargo-qty">
+              <button type="button" class="stash-qty-step" data-step="-1" data-tooltip="Убавить">−</button>
+              <input type="number" class="stash-qty-input" value="{{it.quantity}}" min="1" data-tooltip="Количество"/>
+              <button type="button" class="stash-qty-step" data-step="1" data-tooltip="Прибавить">+</button>
+            </div>
+            {{/if}}
+            <div class="cargo-acts">
+              <button type="button" class="stash-transfer" data-tooltip="Передать персонажу / на другой корабль"><i class="fa-solid fa-hand-holding-hand"></i></button>
+              <button type="button" class="stash-delete" data-tooltip="Удалить со склада"><i class="fas fa-times"></i></button>
+            </div>
+          </div>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="shx-empty">Бортовой склад пуст. Перетащите сюда любое оружие, броню, снаряжение, препараты или боеприпасы (их можно также вытаскивать обратно на лист персонажа).</div>
+        {{/if}}
       </section>
     </div>

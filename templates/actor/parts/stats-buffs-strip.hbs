@@ -1,0 +1,69 @@
+{{!-- Компактная полоса активных механических баффов / ActiveEffect на вкладке «Показатели»
+     (работает для character, daemon и demonPrince; 1-клик вкл/выкл, ред., удаление). --}}
+<div class="stx-buffs {{#if buffsSummary.hasAny}}has-buffs{{else}}is-empty{{/if}}">
+  <div class="stx-buffs-head">
+    <span class="stx-buffs-title">
+      <i class="fa-solid fa-sparkles" aria-hidden="true"></i>
+      МЕХАНИЧЕСКИЕ БАФФЫ И ЭФФЕКТЫ
+      {{#if buffsSummary.totalActive}}<b class="stx-buffs-cnt">{{buffsSummary.totalActive}}</b>{{/if}}
+      {{#if buffsSummary.aeDisabled}}<span class="stx-buffs-dim" data-tooltip="Отключённые ActiveEffect на персонаже">(откл.: {{buffsSummary.aeDisabled}})</span>{{/if}}
+    </span>
+    <span class="stx-buffs-actions">
+      {{#if editable}}
+      <button type="button" class="ae-create-btn stx-buffs-btn cg-raw" data-tooltip="Добавить новый механический бафф / дебафф (ActiveEffect)"><i class="fa-solid fa-plus"></i> Бафф</button>
+      {{#if buffsSummary.aeActive}}
+      <button type="button" class="ae-disable-all-btn stx-buffs-btn cg-raw" data-tooltip="Отключить все активные ActiveEffect на персонаже"><i class="fa-solid fa-power-off"></i> Выкл. все</button>
+      {{/if}}
+      {{/if}}
+      {{#if (eq actor.type "character")}}
+      <button type="button" class="stx-buffs-manage-btn stx-buffs-btn cg-raw" data-tooltip="Открыть полную панель «Тело → Эффекты» (все ActiveEffect, поддерживаемые силы, препараты и пассивные модификаторы)"><i class="fa-solid fa-sliders"></i> Все эффекты</button>
+      {{/if}}
+    </span>
+  </div>
+
+  {{#if buffsSummary.hasAny}}
+  <div class="stx-buffs-list">
+    {{#each activeEffectsList as |ef|}}
+    <div class="stx-buff-chip kind-{{ef.sourceKind}} {{#if ef.disabled}}is-off{{else}}is-on{{/if}}" data-tooltip="{{ef.sourceLabel}}: {{ef.name}}&#10;{{ef.summary}}{{#if ef.durationLabel}} ({{ef.durationLabel}}){{/if}}">
+      {{#if @root.editable}}
+      <button type="button" class="ae-toggle-btn stx-bc-tog cg-raw" data-effect-id="{{ef.id}}" data-parent-item-id="{{ef.parentItemId}}" data-tooltip="{{#if ef.disabled}}Включить эффект{{else}}Отключить эффект{{/if}}">
+        <i class="fa-solid {{#if ef.disabled}}fa-toggle-off{{else}}fa-toggle-on{{/if}}"></i>
+      </button>
+      {{/if}}
+      <span class="stx-bc-name">{{ef.name}}</span>
+      {{#if ef.tags.length}}
+      <span class="stx-bc-tags">{{#each ef.tags as |t|}}<em>{{t}}</em>{{/each}}</span>
+      {{/if}}
+      {{#if ef.durationLabel}}<span class="stx-bc-dur">{{ef.durationLabel}}</span>{{/if}}
+      <button type="button" class="ae-edit-btn stx-bc-ico cg-raw" data-effect-id="{{ef.id}}" data-parent-item-id="{{ef.parentItemId}}" data-tooltip="Открыть настройки эффекта"><i class="fa-solid fa-pen"></i></button>
+      {{#if @root.editable}}
+        {{#if ef.canDelete}}
+        <button type="button" class="ae-delete-btn stx-bc-ico is-del cg-raw" data-effect-id="{{ef.id}}" data-tooltip="Удалить эффект"><i class="fa-solid fa-xmark"></i></button>
+        {{else}}
+        <button type="button" class="mech-open-item-btn stx-bc-ico cg-raw" data-item-id="{{ef.parentItemId}}" data-tooltip="Источник: {{ef.parentItemName}} — открыть предмет"><i class="fa-solid fa-link"></i></button>
+        {{/if}}
+      {{/if}}
+    </div>
+    {{/each}}
+
+    {{#each mechanicalStatesList as |st|}}
+    <div class="stx-buff-chip kind-state is-on" data-tooltip="{{st.sourceLabel}}: {{st.name}}&#10;{{st.summary}}">
+      <span class="stx-bc-src">{{st.sourceLabel}}</span>
+      <span class="stx-bc-name">{{st.name}}</span>
+      {{#if st.tags.length}}
+      <span class="stx-bc-tags">{{#each st.tags as |t|}}<em>{{t}}</em>{{/each}}</span>
+      {{/if}}
+      {{#if st.durationLabel}}<span class="stx-bc-dur">{{st.durationLabel}}</span>{{/if}}
+      {{#if st.itemId}}
+      <button type="button" class="mech-open-item-btn stx-bc-ico cg-raw" data-item-id="{{st.itemId}}" data-tooltip="Открыть источник"><i class="fa-solid fa-up-right-from-square"></i></button>
+      {{/if}}
+      {{#if @root.editable}}
+      <button type="button" class="mech-state-off-btn stx-bc-off cg-raw" data-kind="{{st.kind}}" data-item-id="{{st.itemId}}" data-layer-id="{{st.layerId}}" data-tooltip="Отключить / снять">{{st.offLabel}}</button>
+      {{/if}}
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="stx-buffs-empty">Активных временных баффов и ActiveEffect нет — сюда попадают эффекты Псайканы, Техночудес, препаратов, аблатива и ручные модификаторы.</div>
+  {{/if}}
+</div>

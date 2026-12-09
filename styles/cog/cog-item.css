@@ -324,6 +324,10 @@
 .wh-cog.wh-cog.wh-holo .ix .cargo-field { display: flex; flex-direction: column; gap: 3px; font: 600 calc(9.5px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .12em; text-transform: uppercase; color: var(--cog-phos-dim); }
 .wh-cog.wh-cog.wh-holo .ix .cargo-field-wide { grid-column: 1 / -1; }
 .wh-cog.wh-cog.wh-holo .ix .cargo-field :is(input, select) { font: calc(12px + var(--wfz, 0px)) var(--cog-font-data); letter-spacing: 0; text-transform: none; color: var(--cog-phos-hi); }
+.wh-cog.wh-cog.wh-holo .ix .cargo-flags { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(var(--cr-5fd39a), 0.2); }
+.wh-cog.wh-cog.wh-holo .ix .cargo-flag { display: inline-flex; align-items: center; gap: 5px; font: 600 calc(11px + var(--wfz, 0px)) var(--cog-font-label); color: var(--cog-phos-mid); cursor: pointer; }
+.wh-cog.wh-cog.wh-holo .ix .cmx-modrow { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 8px; margin-top: 6px; }
+.wh-cog.wh-cog.wh-holo .ix .cmx-modrow .cmx-line { margin-top: 0; }
 
 /* ── Лист предмета: вкладки сверху с подписями (общая боковая рейка тут не нужна — вкладок 3,
       а в узком окне она сжималась до кривых иконок с налезающей точкой) ── */

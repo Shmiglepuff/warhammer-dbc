@@ -3,8 +3,8 @@
 Полноценная русскоязычная система для **Foundry VTT (v13 – v14)** по вселенной **Warhammer 40,000: Doom Black Crusade (DoomBC)**, объединяющая правила Хаоса, Лоялистов Империума, Повелителей Ночи, Аэльдари, пустотных перелётов, техники и масштабных битв.
 
 ![Foundry VTT](https://img.shields.io/badge/Foundry%20VTT-v13%20%E2%80%94%20v14-orange)
-![Version](https://img.shields.io/badge/version-0.6.5-emerald)
-![Tests](https://img.shields.io/badge/tests-307%20passing-brightgreen)
+![Version](https://img.shields.io/badge/version-0.6.6-emerald)
+![Tests](https://img.shields.io/badge/tests-313%20passing-brightgreen)
 ![Compendiums](https://img.shields.io/badge/compendiums-25%20packs-blue)
 
 ---
@@ -29,7 +29,7 @@
    - **macOS:** `~/Library/Application Support/FoundryVTT/Data/systems/warhammer-dbc/`
 3. Перезапустите Foundry VTT и создайте мир с системой **Warhammer DBC**.
 
-> **Карта кода и архитектура:** полная навигация по 697 модулям, 48 фасадам, 25 компендиумам и 7 слоям системы — в [SYSTEM_MAP.md](./SYSTEM_MAP.md) и [ARCHITECTURE.md](./ARCHITECTURE.md).
+> **Карта кода и архитектура:** полная навигация по 700 модулям, 48 фасадам, 25 компендиумам и 7 слоям системы — в [SYSTEM_MAP.md](./SYSTEM_MAP.md) и [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 > **Первый вход ГМа:** при первом запуске мира система автоматически заполнит все **25 встроенных компендиумов** из библиотек и разложит их по папкам книг (обычно 5–15 секунд). Правки ГМа в компендиумах не перезаписываются; ручное управление доступно в **Настройки Warhammer DBC → Сцена и архив**.
 

@@ -99,7 +99,7 @@ flowchart TB
 ```mermaid
 flowchart LR
   Boot["warhammer-dbc.mjs\nHooks: init -> setup -> ready"] --> Models["registerDataModels()\n34 TypeDataModel (v13/v14)"]
-  Boot --> Templates["preloadTemplates()\n13 HOT + ленивые DEFERRED"]
+  Boot --> Templates["preloadTemplates()\n14 HOT + ленивые DEFERRED"]
   Boot --> Services["game.warhammerDBC\nseed / syncActor / automation"]
 
   Doc["WarhammerActor#prepareDerivedData()"] --> Pass1["Derived Character Pass 1\ncharacteristics + modifiers + armor"]
@@ -156,8 +156,8 @@ flowchart LR
 ### Уровень 6: `sheets/`, `apps/`, `ui/`
 | Фасад | Строк | Внутренние блоки |
 |---|---:|---|
-| `module/sheets/actor-sheet.mjs` | 496 | `actor/{lazy-tabs,context-origin-factions,context-vitals-sensors,infamy-controller}.mjs` |
-| `module/sheets/sheet-helpers.mjs` | ≤ 120 | `helpers/{conditions,skills,combat-gear,drugs-body,abilities,powers}.mjs` |
+| `module/sheets/actor-sheet.mjs` | 500 | `actor/{lazy-tabs,context-origin-factions,context-vitals-sensors,infamy-controller}.mjs`, `character/listeners/active-buffs.mjs` |
+| `module/sheets/sheet-helpers.mjs` | ≤ 120 | `helpers/{conditions,skills,combat-gear,drugs-body,abilities,powers,active-buffs}.mjs` |
 | `module/sheets/character/psy.mjs` | ≤ 60 | `psy-{rules,dialog,execute,execute-phenomena,execute-card}.mjs` |
 | `module/sheets/character/tech.mjs` | ≤ 50 | `tech-{rules,dialog,execute}.mjs` |
 | `module/sheets/character/attack.mjs` | ≤ 80 | `attack-{calc,dialog-view,dialog-wire,execute}.mjs` |
@@ -214,10 +214,10 @@ flowchart LR
 
 ## 6. Шаблоны (`.hbs`) и стили (`.css`)
 
-### Шаблоны (`templates/` — 116 файлов, 0 файлов ≥ 300 строк)
-- **Горячий кеш (`HOT_TEMPLATES` = 13 файлов, ≤ 15)** в `module/helpers/template-loader.mjs` — грузится на `init` для мгновенного открытия базовых окон.
+### Шаблоны (`templates/` — 118 файлов, 0 файлов ≥ 300 строк)
+- **Горячий кеш (`HOT_TEMPLATES` = 14 файлов, ≤ 15)** в `module/helpers/template-loader.mjs` — грузится на `init` для мгновенного открытия базовых окон (включая `stats-buffs-strip.hbs`).
 - **Ленивые партиалы (`DEFERRED_TEMPLATES`)** — догружаются по требованию через `ensureActorTabTemplate`, `ensureShipTemplates`, `ensureVehicleTemplates`, `ensureItemPartTemplates`, `ensureTemplates`:
-  - `templates/actor/parts/{gear,effects}/*` (7 партиалов), `templates/actor/ship/*` (8), `templates/actor/vehicle/*` (6)
+  - `templates/actor/parts/{gear,effects}/*` (8 партиалов, включая `effects/sub-active-effects.hbs`), `templates/actor/ship/*` (8), `templates/actor/vehicle/*` (6)
   - `templates/item/parts/{ammo,armor,drug,psy,shared,tech,weapon}/*` (24 партиала)
   - `templates/apps/{veil,command,craft}/*` (10 партиалов)
 
