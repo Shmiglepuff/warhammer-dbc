@@ -424,8 +424,8 @@ test("Bestiary & ActorSheet: существа из Кузницы/Бестиар
   const engineSrc = fs.readFileSync(path.join(root, "module/apps/bestiary-engine.mjs"), "utf8");
   const actorsSeedSrc = fs.readFileSync(path.join(root, "module/seed/libraries/actors.mjs"), "utf8");
 
-  // 1. actor-sheet.mjs показывает экран «Зарегистрировать нового персонажа» только пустым character без bestiary и без предметов.
-  assert.match(sheetSrc, /isBlankCharacter\s*=\s*isChar[\s\S]*?!this\.actor\.getFlag\("warhammer-dbc",\s*"setupDone"\)[\s\S]*?!this\.actor\.getFlag\("warhammer-dbc",\s*"bestiary"\)[\s\S]*?!hasItems/);
+  // 1. actor-sheet.mjs объявляет isChar и показывает экран «Зарегистрировать нового персонажа» только пустым character без bestiary и без предметов.
+  assert.match(sheetSrc, /const\s+isChar\s*=\s*this\.actor\.type\s*===\s*"character";[\s\S]{0,200}isBlankCharacter\s*=\s*isChar[\s\S]*?!this\.actor\.getFlag\("warhammer-dbc",\s*"setupDone"\)[\s\S]*?!this\.actor\.getFlag\("warhammer-dbc",\s*"bestiary"\)[\s\S]*?!hasItems/);
 
   // 2. Кузница Бестиария (и Орды) проставляет setupDone: true и displayName: 30 («Всем при наведении»).
   assert.match(engineSrc, /displayName:\s*baseToken\.displayName\s*\?\?\s*30/);

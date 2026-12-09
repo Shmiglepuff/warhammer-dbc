@@ -103,7 +103,8 @@ class _FallbackSchemaField extends _FallbackDataField {
     const out = {};
     for (const [k, field] of Object.entries(this.fields)) {
       if (options?.partial && !(k in data)) continue;
-      out[k] = field.clean(data[k], options, _state);
+      const innerState = { ..._state, source: _state?.source?.[k] };
+      out[k] = field.clean(data[k], options, innerState);
     }
     return out;
   }

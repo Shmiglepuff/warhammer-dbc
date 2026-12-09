@@ -255,3 +255,55 @@ test("v0.6.0 Domain 4 & 5: Lazy-tab manifest, Item chat card, Daemon Weapon worl
   const draftSrc = fs.readFileSync(path.join(root, "module/apps/chargen/state-draft.mjs"), "utf8");
   assert.match(draftSrc, /Array\.isArray\(row\?\.vals\)/, "CharGen draft loader must accept { vals, sum } roll rows");
 });
+
+test("v0.6.2 Foundry v14 TypeDataModel: LooseSchemaField._cleanType and WarhammerSystemModel.cleanData forward _state", async () => {
+  const modelsSrc = fs.readFileSync(path.join(root, "module/data/models.mjs"), "utf8");
+  assert.match(modelsSrc, /_cleanType\(data,\s*options,\s*_state\s*=\s*\{\}\)/, "LooseSchemaField._cleanType must accept and default _state");
+  assert.match(modelsSrc, /super\._cleanType\(data,\s*options,\s*_state\)/, "LooseSchemaField._cleanType must forward _state to super._cleanType (Foundry v14)");
+  assert.match(modelsSrc, /static cleanData\(source\s*=\s*\{\},\s*options\s*=\s*\{\},\s*_state\s*=\s*\{\}\)/, "WarhammerSystemModel.cleanData must accept and default _state");
+  assert.match(modelsSrc, /super\.cleanData\(source,\s*options,\s*_state\)/, "WarhammerSystemModel.cleanData must forward _state to super.cleanData (Foundry v14)");
+
+  const { _internals, ACTOR_MODELS } = await import("../module/data/models.mjs");
+  const seenStates = [];
+  const origClean = Object.getPrototypeOf(_internals.LooseSchemaField.prototype)._cleanType;
+  Object.getPrototypeOf(_internals.LooseSchemaField.prototype)._cleanType = function(data, options, _state) {
+    // Reproduce Foundry v14 foundry.mjs:9750 dereferencing _state.source
+    assert.ok(_state && typeof _state === "object", "Foundry v14 requires defined _state object in SchemaField._cleanType");
+    seenStates.push(_state.source);
+    return origClean.call(this, data, options, _state);
+  };
+  try {
+    const cleaned = ACTOR_MODELS.character.cleanData(
+      { wounds: { value: "12", max: 18, customKey: "keep" }, customRoot: 42 },
+      { partial: true },
+      { source: { wounds: { value: 10, max: 18 } } }
+    );
+    assert.equal(cleaned.wounds.value, 12);
+    assert.equal(cleaned.wounds.customKey, "keep");
+    assert.equal(cleaned.customRoot, 42);
+    assert.ok(seenStates.length > 0, "Nested LooseSchemaField._cleanType must be exercised");
+  } finally {
+    Object.getPrototypeOf(_internals.LooseSchemaField.prototype)._cleanType = origClean;
+  }
+});
+
+test("v0.6.4 Foundry v14 Bio-Scan: buildBioscan preserves slash when getRoute strips trailing slash", async () => {
+  const { buildBioscan } = await import("../module/sheets/bioscan.mjs");
+  const prevFoundry = globalThis.foundry;
+  globalThis.foundry = {
+    utils: {
+      // Simulate Foundry v14 getRoute stripping trailing slashes
+      getRoute: (p) => "/" + String(p).replace(/^\/+/, "").replace(/\/+$/, "")
+    }
+  };
+  try {
+    const male = buildBioscan({ uid: "m1", bodyType: "male" });
+    const female = buildBioscan({ uid: "f1", bodyType: "female" });
+    assert.match(male.svg, /href="\/systems\/warhammer-dbc\/assets\/body\/scan\/head-fill\.png"/);
+    assert.doesNotMatch(male.svg, /scanhead-fill\.png/);
+    assert.match(female.svg, /href="\/systems\/warhammer-dbc\/assets\/body\/female\/scan\/head-fill\.png"/);
+    assert.doesNotMatch(female.svg, /scanhead-fill\.png/);
+  } finally {
+    globalThis.foundry = prevFoundry;
+  }
+});
