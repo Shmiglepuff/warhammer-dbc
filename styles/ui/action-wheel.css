@@ -203,17 +203,28 @@
 }
 .wh-aw.pinned .aw-halo { stroke: var(--aw-accent); stroke-dasharray: none; stroke-width: 2; }
 
-/* ── Стабильная тактическая панель действий ── */
+/* ── Стабильная тактическая панель действий (открывается напротив активного сектора) ── */
 .wh-aw .aw-subs { position: absolute; left: 0; top: 0; pointer-events: none; }
 .wh-aw .aw-panel {
-  position: absolute; top: 0; transform: translateY(-50%); pointer-events: all;
+  position: absolute; left: 0; top: 0; pointer-events: all;
+  width: max-content; max-width: calc(100vw - 24px);
   display: flex; flex-direction: column; gap: 7px; padding: 10px 10px 8px;
   border: 1px solid rgba(var(--aw-rim-rgb), 0.82); border-radius: 12px;
   background: var(--aw-panel-bg);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
-.wh-aw .aw-panel.right { left: calc(144px + 18px); }
-.wh-aw .aw-panel.left  { right: calc(144px + 18px); }
+/* Невидимый hover-мост через зазор от обода колеса к панели + акцент ближней грани */
+.wh-aw .aw-panel::before {
+  content: ""; position: absolute; pointer-events: all; background: transparent;
+}
+.wh-aw .aw-panel.right { border-left-color: rgba(var(--aw-accent-rgb), 0.75); }
+.wh-aw .aw-panel.right::before { left: -18px; top: 0; bottom: 0; width: 18px; }
+.wh-aw .aw-panel.left { border-right-color: rgba(var(--aw-accent-rgb), 0.75); }
+.wh-aw .aw-panel.left::before { right: -18px; top: 0; bottom: 0; width: 18px; }
+.wh-aw .aw-panel.top { border-bottom-color: rgba(var(--aw-accent-rgb), 0.75); }
+.wh-aw .aw-panel.top::before { bottom: -18px; left: 0; right: 0; height: 18px; }
+.wh-aw .aw-panel.bottom { border-top-color: rgba(var(--aw-accent-rgb), 0.75); }
+.wh-aw .aw-panel.bottom::before { top: -18px; left: 0; right: 0; height: 18px; }
 
 .wh-aw .aw-panel-head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -249,6 +260,10 @@
 .wh-aw .aw-panel-body {
   display: flex; flex-direction: column; gap: 8px;
   max-height: min(440px, 56vh); overflow-y: auto; padding-right: 2px;
+}
+.wh-aw .aw-panel.top .aw-panel-body,
+.wh-aw .aw-panel.bottom .aw-panel-body {
+  max-height: min(260px, 34vh);
 }
 .wh-aw .aw-grp { display: flex; flex-direction: column; gap: 4px; }
 .wh-aw .aw-grp-h {

@@ -18,26 +18,11 @@ import { decorateCogFrame } from "../v2/legacy-sheet.mjs";
 import { _resolveCharFormula } from "./shared.mjs";
 import { beginTargeting } from "../../combat/aim.mjs";
 import { getCommandModifiers } from "../../combat/command.mjs";
+import { computeAimBonus, computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
 import { vehicleTargetAttackMods } from "../../combat/vehicle-defense.mjs";
 import { esc } from "../../helpers/html.mjs";
 
-/**
- * Расчёт бонуса Прицеливания (стр. 34, 166; Книга Аэльдари #1736 Eldar Accurate):
- *  • Eldar Accurate: Полу-прицеливание → Полное (+20), Полное → удвоение (+40).
- *  • Обычное Accurate: на одиночном выстреле (single) бонус Прицеливания ×2.
- */
-export function computeAimBonus(aimingMode, wp = {}, rofMode = "single", { blocked = false, extraAimMod = 0 } = {}) {
-  if (blocked || wp?.noAim || !aimingMode || aimingMode === "none") return 0;
-  const extra = Number(extraAimMod) || 0;
-  if (wp?.eldarAccurate) {
-    if (aimingMode === "half") return 20 + extra;
-    if (aimingMode === "full") return 40 + extra;
-    return 0;
-  }
-  const base = aimingMode === "half" ? 10 : aimingMode === "full" ? 20 : 0;
-  const accX2 = (wp?.accurate && rofMode === "single") ? 2 : 1;
-  return base * accX2 + extra;
-}
+export { computeAimBonus };
 
 export class AttackMixin {
   async _showAttackDialog(item, techniqueOpts = {}) {
@@ -233,39 +218,29 @@ export class AttackMixin {
         </div>`;
     }
 
-    // Состояние первой выбранной цели — авто-отметки ситуативных модификаторов.
+    // Состояние первой выбранной цели — авто-отметки ситуативных модификаторов (единый хелпер target-modifiers.mjs).
     const tgtCond   = tgtActor?.system?.conditions || {};
     const tgtStance = MELEE_STANCES[tgtActor?.system?.meleeStance || "standard"];
     const isEncumbered = (Number(this.actor.system.encumbrance?.current) || 0) > (Number(this.actor.system.encumbrance?.max) || Infinity);
-    // Размер цели (стр. 30): ±10 за каждый уровень Размера к попаданию по ней.
-    // Орда — Размер по Магнитуде (стр. 54); техника — свой Размер.
-    const tgtSize = !tgtActor ? 0
-      : tgtActor.type === "horde" ? (Number(tgtActor.system?.derived?.magSize) || 0)
-      : (Number(tgtActor.system?.sizeTotal ?? tgtActor.system?.size) || 0);
-    // Беспомощная цель (без сознания и т.п.): рукопашная/в упор — авто-попадание и ×2 урона,
-    // стрельба — +30 (стр. 43). Nimble (X) цели: −X ко всем атакам (стр. 109).
-    const tgtHelpless = !!(tgtCond.unconscious || tgtCond.helpless);
-    // Силовая броня снимает Nimble, если его не держит Чёрный Панцирь (стр. 233);
-    // эффективное значение считает актор (helpers/physiology.mjs → system.nimble).
-    const tgtNimbleFx = tgtActor?.system?.nimble;
-    const tgtNimbleBase = !tgtActor ? 0 : tgtNimbleFx ? tgtNimbleFx.value : Math.max(0, ...tgtActor.items
-      .filter(i => i.type === "trait" && /Nimble|Проворн/i.test(i.name))
-      .map(i => Number(i.system.rating) || 0), 0);
-    const tgtNimble = Math.max(tgtNimbleBase, Number(tgtActor?.system?.fieldNimble) || 0);
-    const tgtHolo    = !!(!isMelee && !tgtIsVehicle && tgtActor?.system?.holoField);
-    const tgtClone   = Number(tgtActor?.system?.cloneField?.bonus) || 0;
-    const effTgtSize = (!isMelee && wp.eldarPrecise && tgtSize < 0) ? 0 : tgtSize;
-    const postHoloRawSize = tgtSize + (vehDef.sizeDelta || 0);
-    const postHoloEffSize = (!isMelee && wp.eldarPrecise && postHoloRawSize < 0) ? 0 : postHoloRawSize;
-    const vehSizeDeltaMod = (postHoloEffSize - effTgtSize) * 10;
+    const tgtMods = computeTargetAttackModifiers(tgtActor, { isMelee, pointBlank: false, wp, vehDef: tgtIsVehicle ? vehDef : null });
+    const tgtSize = tgtMods.tgtSize;
+    const tgtHelpless = tgtMods.helpless;
+    const tgtNimbleFx = tgtMods.nimble;
+    const tgtNimble = tgtNimbleFx.rawValue;
+    const tgtHolo = tgtMods.holoMod !== 0;
+    const tgtClone = Math.abs(tgtMods.cloneMod);
+    const effTgtSize = tgtMods.effTgtSize;
+    const postHoloRawSize = tgtMods.postHoloRawSize;
+    const vehSizeDeltaMod = tgtMods.vehSizeDeltaMod;
     const commonMods = [
       ...vehDef.hitMods.map(m => ({ vehKey: m.key, label: m.label, value: m.mod, autoCheck: m.auto })),
       ...(vehSizeDeltaMod !== 0 ? [{ vehKey: "veh_holo_size", label: `Поле цели: Размер ${vehDef.sizeDelta}`, value: vehSizeDeltaMod, autoCheck: true }] : []),
       ...(tgtHolo ? [{ label: "Голо-Поле Эльдар цели (Holo-Field)", value: -20, autoCheck: true }] : []),
       ...(tgtClone > 0 ? [{ label: `Клонирующее Поле цели (−${tgtClone})`, value: -tgtClone, autoCheck: true }] : []),
       ...(!isMelee && wp.impulse ? [{ label: "Импульсное (очередь; ×2 без движения)", value: 10 }] : []),
-      ...(tgtNimble && !(tgtCond.stunned || tgtHelpless) ? [{ label: `Цель Проворна (Nimble ${tgtNimble})`, value: -tgtNimble, autoCheck: true }] : []),
-      ...(!tgtNimble && tgtNimbleFx?.base && tgtNimbleFx.note ? [{ label: `Nimble цели снят: ${tgtNimbleFx.note}`, value: 0 }] : []),
+      ...(tgtNimbleFx.value > 0 ? [{ label: `Цель Проворна (Nimble ${tgtNimbleFx.value})`, value: -tgtNimbleFx.value, autoCheck: true }] : []),
+      ...(tgtNimble > 0 && tgtNimbleFx.suppressed ? [{ label: `Nimble ${tgtNimble} цели снят (Оглушена/Беспомощна)`, value: 0 }] : []),
+      ...(!tgtNimble && tgtNimbleFx.base && tgtNimbleFx.note ? [{ label: `Nimble цели снят: ${tgtNimbleFx.note}`, value: 0 }] : []),
       ...(effTgtSize ? [{ label: `Размер цели ${effTgtSize > 0 ? "+" : ""}${effTgtSize}`, value: effTgtSize * 10, autoCheck: true }] : []),
       // Tireless / Mental Fortitude могут снимать штраф (стр. 67).
       { label: "Усталость",     value: -10, autoCheck: hasFatigue && this._getFatiguePenalty(charKey) !== 0 },
@@ -276,7 +251,7 @@ export class AttackMixin {
       // Собственные состояния (стр. 43): Ослеплён — BS авто-провал, WS −30; лёжа — WS −20.
       { label: "Ослеплён",      value: isMelee ? -30 : -99, autofail: !isMelee, autoCheck: !!this.actor.system.conditions?.blinded },
       ...(isMelee ? [{ label: "Сам лежит",   value: -20, autoCheck: !!this.actor.system.conditions?.prone }] : []),
-      { label: "Цель лежит",    value: isMelee ?  20 : -20, autoCheck: !!tgtCond.prone },
+      { label: "Цель лежит",    value: isMelee ?  20 : -20, autoCheck: !!tgtCond.prone, proneTgt: !isMelee },
       { label: "Цель бежит",    value: isMelee ?  20 : -20 },
       { label: "Цель Оглушена", value: 20, autoCheck: !!tgtCond.stunned },
       tgtDeathWorld
@@ -324,8 +299,9 @@ export class AttackMixin {
       const dispVal   = isAF ? "провал" : (m.value >= 0 ? `+${m.value}` : `${m.value}`);
       const note      = m.note ? ` [${esc(m.note)}]` : "";
       const vehAttr   = m.vehKey ? ` data-veh-key="${esc(m.vehKey)}"` : "";
+      const proneAttr = m.proneTgt ? ` data-prone-tgt="1"` : "";
       return `<label class="attack-mod-check${isChecked ? " atk-mod-auto" : ""}">
-        <input type="checkbox" class="atk-mod-cb"${vehAttr}
+        <input type="checkbox" class="atk-mod-cb"${vehAttr}${proneAttr}
                data-value="${isAF ? 0 : m.value}" data-label="${esc(m.label)}"
                ${isAF    ? 'data-autofail="true"' : ""}
                ${isChecked ? "checked" : ""}/>
@@ -607,10 +583,10 @@ export class AttackMixin {
           <div class="a3-tgt-t"><small>Цель${_tgts.length > 1 ? ` (выбрано ${_tgts.length})` : ""}</small><b>${esc(_tTok.name || tgtActor?.name || "")}</b></div>
           <div class="a3-tgt-chips">
             <span id="a3-tgt-dist" class="hidden"></span>
-            ${tgtSize ? `<span class="${tgtSize > 0 ? "good" : "bad"}">Размер ${tgtSize > 0 ? "+" : ""}${tgtSize}${vehDef.sizeDelta ? ` (${postHoloRawSize >= 0 ? "+" : ""}${postHoloRawSize})` : ""}</span>` : (vehDef.sizeDelta ? `<span class="bad">Размер ${vehDef.sizeDelta}</span>` : "")}
+            ${tgtSize ? `<span class="${tgtSize > 0 ? "good" : "bad"}">Размер ${tgtSize > 0 ? "+" : ""}${tgtSize}${vehDef.sizeDelta ? ` (${postHoloRawSize >= 0 ? "+" : ""}${postHoloRawSize})` : ""} (${effTgtSize * 10 >= 0 ? "+" : ""}${effTgtSize * 10})</span>` : (vehDef.sizeDelta ? `<span class="bad">Размер ${vehDef.sizeDelta}</span>` : "")}
             ${vehDef.blockAim ? `<span class="bad">Поле (без прицела)</span>` : ""}
             ${isMelee && tgtActor?.system?.meleeStance && tgtActor.system.meleeStance !== "standard" ? `<span>Стойка: ${esc(tgtStance?.label || "")}</span>` : ""}
-            ${tgtNimble ? `<span class="bad">Проворна ${tgtNimble}</span>` : ""}
+            ${tgtNimbleFx.value > 0 ? `<span class="bad">Проворна ${tgtNimbleFx.value} (−${tgtNimbleFx.value})</span>` : (tgtNimble > 0 && tgtNimbleFx.suppressed ? `<span>Проворна ${tgtNimble} (снята)</span>` : "")}
             ${tgtHelpless ? `<span class="good">Беспомощна</span>` : ""}
             ${tgtCond.stunned ? `<span class="good">Оглушена</span>` : ""}
             ${tgtCond.prone ? `<span>Лежит</span>` : ""}
@@ -930,28 +906,28 @@ export class AttackMixin {
         if (disp) { disp.textContent = String(total); disp.classList.remove("is-fail"); }
 
         // Расшифровка порога — из чего он сложился.
+        const picked = [...qAll(".atk-mod-cb:checked")];
+        const names  = picked.map(cb =>
+          (cb.closest("label")?.textContent || "").trim().replace(/\s+/g, " "));
         const parts = [[CHARACTERISTICS[ck]?.abbr ?? ck, cTot, true],
           ["Оружие", (sys.attackBonus || 0) + wpAttackMod], ["Хват", gripWs], ["Стойка", stanceBonus],
           ["Приём", techBonus], ["Боеприпас", ammoAtkMod], [rofEl?.dataset.short || "Режим", rofBon],
-          ["Прицел", aimBon], ["Цель прицела", aimPen], ["Ситуации", modsSit], ["Боеприпас (усл.)", modsAmmo], ["Таланты", modsTal],
+          ["Прицел", aimBon], ["Цель прицела", aimPen], ["Ситуации", modsSit, false, picked.length > 0, names.join(", ")], ["Боеприпас (усл.)", modsAmmo], ["Таланты", modsTal],
           ["Особая атака", extra], ["Доп.", mod]];
         const bd = q("#atk-breakdown");
         if (bd) {
           bd.innerHTML = parts
-            .filter(([, v, keep]) => keep || v)
-            .map(([n, v, first]) => `<span class="a3-bd ${first ? "base" : (v > 0 ? "pos" : "neg")}">${n} <b>${first ? v : sgn(v)}</b></span>`)
+            .filter(([, v, keep, keepZero]) => keep || v || keepZero)
+            .map(([n, v, first, , tip]) => `<span class="a3-bd ${first ? "base" : (v > 0 ? "pos" : v < 0 ? "neg" : "")}"${tip ? ` data-tooltip="${esc(tip)}"` : ""}>${n} <b>${first ? v : sgn(v)}</b></span>`)
             .join("") + `<span class="a3-bd eq">= <b>${total}</b></span>`;
         }
 
         // Блок ситуативных свёрнут по умолчанию — его сводка видна в заголовке.
-        const picked = [...qAll(".atk-mod-cb:checked")];
-        const names  = picked.map(cb =>
-          (cb.closest("label")?.textContent || "").trim().replace(/\s+/g, " "));
         const hint = q(".av-adv-hint");
         if (hint) {
           if (picked.length) {
             hint.classList.add("is-active");
-            hint.textContent = `— активно ${picked.length}${modsSit ? ` (${sgn(modsSit)})` : ""}: ${names.join(", ")}`;
+            hint.textContent = `— активно ${picked.length} (${sgn(modsSit)}): ${names.join(", ")}`;
           } else {
             hint.classList.remove("is-active");
             hint.textContent = "— разверни, если нужны";
@@ -993,8 +969,15 @@ export class AttackMixin {
       let lastVehPb = false;
       const syncRz = () => {
         qAll(".a3-rz[data-rz]").forEach(z => z.classList.toggle("is-on", !!rzCb(z.dataset.rz)?.checked));
+        const isPb = !!rzCb("pb")?.checked || !!q("#atk-pointblank")?.checked;
+        // Стрельба по лежачей цели в упор идёт без штрафа −20 (корбук, стр. 32).
+        const proneCb = q(".atk-mod-cb[data-prone-tgt='1']");
+        if (proneCb) {
+          proneCb.dataset.value = isPb ? "0" : "-20";
+          const lblSpan = proneCb.closest("label")?.querySelector("span");
+          if (lblSpan) lblSpan.textContent = isPb ? "Цель лежит (±0 в упор)" : "Цель лежит (-20)";
+        }
         if (vehDef.blockAim || vehDef.sizeDelta) {
-          const isPb = !!rzCb("pb")?.checked || !!q("#atk-pointblank")?.checked;
           if (isPb !== lastVehPb) {
             lastVehPb = isPb;
             for (const vk of ["veh_holo", "veh_holo_size"]) {
@@ -1115,15 +1098,26 @@ export class AttackMixin {
     const stance  = this.actor.system.meleeStance || "standard";
     const stBon   = MELEE_STANCES[stance]?.wsBonus ?? 0;
     const fatigue = this._getFatiguePenalty("ws");
+    const ac      = this.actor.system.conditions || {};
+    const atkCond = (ac.blinded ? -30 : 0) + (ac.prone ? -20 : 0);
+    // Учитываем модификаторы текущей цели (Размер, Nimble, Клон-поле, Стойка, Оглушён, Лежит, Беспомощен).
+    const tgtActor = [...(game.user?.targets ?? [])][0]?.actor ?? null;
+    const tgtMods  = computeTargetAttackModifiers(tgtActor, { isMelee: true });
     // База «Стандартная Атака» даёт +10 (стр. 37), если приём сам не является
     // базой (Натиск/Полная/Осторожная уже несут свой бонус в wsBonus).
     const baseBon = techDef.isBase ? 0 : 10;
     // WS уже включает мод препаратов (см. prepareDerivedData)
-    const final   = ws + baseBon + techDef.wsBonus + stBon + fatigue;
+    const final   = ws + baseBon + techDef.wsBonus + stBon + fatigue + atkCond + tgtMods.totalMod;
 
     const roll     = await new Roll("1d100").evaluate();
     const rv       = roll.total;
     const test     = evalTest(rv, final, testOpts(this.actor, "ws"));
+    if (tgtMods.helpless && !test.success) {
+      test.success = true;
+      test.deg = 1;
+      test.critFail = false;
+      test.autoFail = false;
+    }
     const hit      = test.success;
     const deg      = test.deg;
     const wsB      = Math.max(1, this.actor.system.characteristics.ws?.bonus ?? 1);
@@ -1191,9 +1185,10 @@ export class AttackMixin {
               data-damage-type="${techDef.damageType || "impact"}" data-subtype="Cr"
               data-hit-location="${hitLocLabel}" data-melee-size="${atkSize}"
               data-primitive="${techDef.ignorePrimitive ? 0 : 1}" data-extreme="${hasExtreme ? 1 : 0}"
+              data-helpless="${tgtMods.helpless ? 1 : 0}"
               data-stun-only="${techDef.stunOnly ? 1 : 0}"
               data-weapon-name="${esc(techDef.label)}" data-attacker="${esc(this.actor.name)}">
-              Применить урон: ${dmgRoll.total} → ${hitLocLabel}
+              Применить урон: ${dmgRoll.total}${tgtMods.helpless ? " (×2 Беспомощна)" : ""} → ${hitLocLabel}
             </button>
           </div>`;
       } catch (e) { console.error("Безоружный урон:", e); }
@@ -1214,6 +1209,9 @@ export class AttackMixin {
             ${stBon !== 0 ? ` стойка ${stBon >= 0 ? "+" : ""}${stBon}` : ""}
             ${techDef.wsBonus !== 0 ? ` ${techDef.wsBonus >= 0 ? "+" : ""}${techDef.wsBonus}` : ""}
             ${fatigue !== 0 ? ` усталость ${fatigue}` : ""}
+            ${atkCond !== 0 ? ` состояния ${atkCond}` : ""}
+            ${tgtMods.parts.length ? ` · цель: ${esc(tgtMods.parts.join(", "))}` : ""}
+            ${tgtMods.helpless ? ` · Беспомощна (авто-попадание)` : ""}
             → Порог: <b>${final}</b>
           </div>
           <div class="roll-dice">Бросок: <b>${rv}</b></div>

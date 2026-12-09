@@ -204,17 +204,16 @@ ATTACK_CTX_PROVIDERS.push((actor, weapon, { isMelee }, res) => {
     res.toggles.push({ key: "nl#doomedDmg", label: "Список Обречённых: +2 Dmg (названная цель, из укрытия/темноты)" });
   }
   // ── Элитные консоли Liber Noctis (гл. VI) ────────────────────────────────
-  // 1. Повелитель Когтя: Добыча (+10 в 1-м Раунде) + Первый Клинок (+½ Inf.b макс. +4 Pen, +1d5 по Добыче в Страхе/Ужасе 3+)
+  // 1. Повелитель Когтя: Добыча (+20 в 1-м Раунде) + Первый Клинок (+Inf.b Pen, +1d10 по Добыче под действием Страха)
   const claw = actor.getFlag?.(SYS, "nlClaw");
   if (hasElite(actor, "Повелитель Когтя") && claw?.cid === cid() && claw.prey) {
     const isPrey = tgt && (claw.prey.uuid === tok?.document?.uuid || claw.prey.name === tgt.name);
     if ((game.combat?.round ?? 1) <= 1)
-      res.hit.push({ key: "nl#claw-r1", label: `Добыча (${claw.prey.name}): 1-й Раунд`, mod: 10, auto: !!isPrey });
+      res.hit.push({ key: "nl#claw-r1", label: `Добыча (${claw.prey.name}): 1-й Раунд`, mod: 20, auto: !!isPrey });
     if (isMelee) {
       const infB = Number(actor.system?.characteristics?.inf?.bonus) || 0;
-      const pen = Math.min(4, Math.ceil(infB / 2));
-      res.toggles.push({ key: "nl#first-blade", label: `Первый Клинок по Добыче (${claw.prey.name}): +${pen} Pen` });
-      res.toggles.push({ key: "nl#first-blade-fear", label: "Первый Клинок (1/Раунд): Добыча в Страхе/Шоке/Подавлении или Ужас 3+ (+1d5 урона)" });
+      res.toggles.push({ key: "nl#first-blade", label: `Первый Клинок по Добыче (${claw.prey.name}): +${infB} Pen` });
+      res.toggles.push({ key: "nl#first-blade-fear", label: "Первый Клинок: Добыча под действием Страха (+1d10 урона)" });
     }
   }
   // 2. Атраментар: Обидчики (+10 к попаданию)
@@ -269,10 +268,9 @@ ROLL_FX_PROVIDERS.push((ctx) => {
   if (toggles.includes("nl#doomedDmg")) out.push({ dmg: 2, label: "Список Обречённых: +2 Dmg" });
   if (toggles.includes("nl#first-blade")) {
     const infB = Number(actor.system?.characteristics?.inf?.bonus) || 0;
-    const pen = Math.min(4, Math.ceil(infB / 2));
-    out.push({ pen, label: `Первый Клинок: +${pen} Pen` });
+    out.push({ pen: infB, label: `Первый Клинок: +${infB} Pen` });
   }
-  if (toggles.includes("nl#first-blade-fear")) out.push({ bonusFormula: "1d5", label: "Первый Клинок (Страх/Ужас 3+): +1d5 урона" });
+  if (toggles.includes("nl#first-blade-fear")) out.push({ bonusFormula: "1d10", label: "Первый Клинок (Добыча в Страхе): +1d10 урона" });
   if (toggles.includes("nl#wt-talon")) out.push({ bonusDice: 1, label: "Пике Когтей: +1d10 урона" });
   if (hasElite(actor, "Свежеватель") && isMelee) {
     const hasAnat = actor.items?.some(i => i.type === "trait" && /^Анатомия Боли/i.test(i.name));

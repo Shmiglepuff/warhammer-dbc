@@ -266,6 +266,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   let bionicLegAutoSide = "right";
   let traitFearRating = 0;
   let traitSizeMod = 0;
+  let traitSizeCategory = null;
   let traitSizeMin = null;
   let traitInitMod = 0;
   let daemonicTb = 0;
@@ -476,8 +477,30 @@ export function prepareCharacterData(actor, system = actor.system) {
         }
       }
     }
-    if (e.fearRating)  traitFearRating = Math.max(traitFearRating, e.fearRating);
-    if (e.sizeMod)     traitSizeMod   += e.sizeMod;
+    let fearVal = Number(e.fearRating) || 0;
+    if (!fearVal && t === "trait" && /^(?:Fear|Страх)\b/i.test(String(item.name || "").trim())) {
+      fearVal = Number(item.system?.rating) || Number(String(item.name || "").match(/\(\+?(\d+)\)/)?.[1]) || 0;
+    }
+    if (fearVal) traitFearRating = Math.max(traitFearRating, fearVal);
+
+    const nmTrim = String(item.name || "").trim();
+    const isCatSize = t === "trait"
+      && /^(?:Size|Размер)(?:\s*\(\s*-?\d+\s*\))?(?:\s*\/\s*(?:Размер|Size)(?:\s*\(\s*(?:-?\d+|X)\s*\))?)?$/i.test(nmTrim);
+    const isDeltaSizeTrait = t === "trait" && !isCatSize && /^(?:Size|Размер)\s*\(\s*[+-]\d+\s*\)/i.test(nmTrim);
+    let sVal = Number(e.sizeMod) || 0;
+    if (!sVal && (isCatSize || isDeltaSizeTrait)) {
+      const parsed = nmTrim.match(/\(\s*([+-]?\d+)\s*\)/)?.[1];
+      sVal = Number(item.system?.rating) || (parsed != null ? Number(parsed) : 0);
+    }
+    if (sVal) {
+      if (isCatSize) {
+        traitSizeCategory = traitSizeCategory === null
+          ? sVal
+          : (Math.abs(sVal) >= Math.abs(traitSizeCategory) ? sVal : traitSizeCategory);
+      } else {
+        traitSizeMod += sVal;
+      }
+    }
     if (e.initMod)     traitInitMod   += e.initMod;
     if (e.speedMod)    traitSpeedMod  += e.speedMod;
     if (e.woundsBonus) traitWoundsBonus += Number(e.woundsBonus) || 0;
@@ -647,7 +670,7 @@ export function prepareCharacterData(actor, system = actor.system) {
     carapace: phys.carapace, blindCap: phys.blindCap, susan: phys.susan, betcher: phys.betcher,
     delta: phys.delta, val: phys.muts?.val || {}, init: phys.muts?.init || 0, off: [...phys.off], lost: [...phys.lost]
   } : null;
-  system.nimble = actorType === "character" ? effectiveNimble(actor, phys) : null;
+  system.nimble = effectiveNimble(actor, phys || physiology(actor));
 
   const hasTermOrExo = items.some(i => {
     if (i.type !== "armor" || !i.system?.equipped) return false;
@@ -675,9 +698,8 @@ export function prepareCharacterData(actor, system = actor.system) {
   system.daemonicTb          = daemonicTb;
   system.traitCharValueBonus = traitCharValueBonus;
   const clawFear = Number(_getFlag(actor, "warhammer-dbc", "nlClaw.fearBonus")) || 0;
-  system.fearRating     = clawFear > 0
-    ? Math.max(traitFearRating, Math.min(2, traitFearRating + clawFear))
-    : traitFearRating;
+  const applyClawFear = (base) => (clawFear > 0 ? Math.max(base, Math.min(4, base + clawFear)) : base);
+  system.fearRating     = applyClawFear(traitFearRating);
   system.talentInitMod  = traitInitMod;
   system.traitSpeedMod  = traitSpeedMod;
 
@@ -795,9 +817,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   }
   if (paFearRating > 0) {
     traitFearRating = Math.min(4, traitFearRating + paFearRating);
-    system.fearRating = clawFear > 0
-      ? Math.max(traitFearRating, Math.min(2, traitFearRating + clawFear))
-      : traitFearRating;
+    system.fearRating = applyClawFear(traitFearRating);
   }
   system.powerArmour = {
     equippedId: paEquippedId,
@@ -930,9 +950,7 @@ export function prepareCharacterData(actor, system = actor.system) {
   if (psyFearRating > 0) {
     const combinedFear = Math.max(baseFearRating, psyFearRating);
     traitFearRating = paFearRating > 0 ? Math.min(4, combinedFear + paFearRating) : combinedFear;
-    system.fearRating = clawFear > 0
-      ? Math.max(traitFearRating, Math.min(2, traitFearRating + clawFear))
-      : traitFearRating;
+    system.fearRating = applyClawFear(traitFearRating);
   }
   if (psyWoundsBonus) traitWoundsBonus += psyWoundsBonus;
 
@@ -1437,8 +1455,22 @@ export function prepareCharacterData(actor, system = actor.system) {
 
   // ── Движение (авторасчёт) ─────────────────────────────────────────────
   const agBonus = chars.ag?.bonus ?? 0;
-  const size    = Math.max((system.size ?? 0) + traitSizeMod, armorSize ?? -99, traitSizeMin ?? -99);
-  system.sizeMod   = traitSizeMod;
+  const baseFieldSize = Number(system.size) || 0;
+  let baseSize = baseFieldSize;
+  if (traitSizeCategory !== null) {
+    if (baseFieldSize === 0) {
+      baseSize = traitSizeCategory;
+    } else if ((baseFieldSize > 0 && traitSizeCategory > 0) || (baseFieldSize < 0 && traitSizeCategory < 0)) {
+      // Категория Размера задана и в system.size, и расовым трейтом Size (N) — не удваиваем (Кузница Бестиария).
+      baseSize = baseFieldSize > 0
+        ? Math.max(baseFieldSize, traitSizeCategory)
+        : Math.min(baseFieldSize, traitSizeCategory);
+    } else {
+      baseSize = baseFieldSize + traitSizeCategory;
+    }
+  }
+  const size    = Math.max(baseSize + traitSizeMod, armorSize ?? -99, traitSizeMin ?? -99);
+  system.sizeMod   = size - baseFieldSize;
   system.sizeTotal = size;
   const stance = system.meleeStance || "standard";
 

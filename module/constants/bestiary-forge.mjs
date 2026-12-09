@@ -370,7 +370,7 @@ const NL_MARINES = [
   ["atramentar", "Атраментар", 6, "Тяжёлая элита (терминатор)", "Телепортируется в сердце врага, держит стену в узком проходе и бьёт по командованию.", { ws: 9, bs: 5, t: 6, ag: -5 }, 9, 1,
     [gun("Шторм Болтер"), melee("Силовой Кулак"), termArmor, tal("True Grit"), tal("Horned Silhouette"), tal("Teleport Ambush"), ...nlEliteTraits("Атраментар"), fear(1)]],
   ["lord", "Повелитель Когтя", 5, "Командир и мини-босс", "Первым врезается в строй, назначает Добычу и пробивает её Первым Клинком, гоняет Коготь Приказами и не оставляет раненых братьев.", { ws: 9, bs: 7, wp: 8, fel: 8 }, 8, 1,
-    [gun("Болт Пистолет (Астартес)"), melee(["Молниевые Когти", "Силовой Меч"]), marineArmor, tal("Frontline Commander"), tal("Into the Jaws of Hell"), tal("Combat Master"), tal("Jaw of the Claw"), tal("Battle Rage"), ...nlEliteTraits("Повелитель Когтя"), fear(1)]],
+    [gun("Болт Пистолет (Астартес)"), melee(["Молниевые Когти", "Силовой Меч"]), marineArmor, tal("Frontline Commander"), tal("Into the Jaws of Hell"), tal("Combat Master"), tal("Pincer"), tal("Battle Rage"), ...nlEliteTraits("Повелитель Когтя"), fear(2)]],
   ["winged", "Крылатый Ужас", 5, "Элитный охотник неба", "Пикирует первым, уносит жертву в ночь и визжит над полем боя, ломая строй.", { ws: 8, ag: 6, t: 3 }, 6, 1,
     [gun("Визг-Пистолет (Астартес)"), melee("Когти Ночи"), marineArmor, gear("Прыжковый Ранец «Ночной Крик»"), tal("Talon Dive"), tal("Carry Off"), ...nlEliteTraits("Крылатый Ужас"), fear(1)]],
   ["flayer", "Свежеватель", 5, "Апотекарий-палач", "Срезает трофеи с живых, держит пленников живыми и собирает геносемя павших — своих и чужих.", { int: 7, ws: 5, per: 3 }, 5, 1,
