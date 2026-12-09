@@ -17,7 +17,12 @@ export function bindGeneral(html) {
   // ── Мастер создания / повторный выбор элитного архетипа ─────────────────
   html.find(".char-wizard-btn").click(ev => {
     ev.preventDefault();
-    if (!this.actor.getFlag("warhammer-dbc", "setupDone")) return this._showCreationWizard();
+    const hasSetup = !!this.actor.getFlag("warhammer-dbc", "setupDone")
+      || !!this.actor.getFlag("warhammer-dbc", "bestiary")
+      || !!this.actor.system?.race
+      || !!this.actor.system?.archetype
+      || (this.actor.items?.size ?? this.actor.items?.length ?? 0) > 0;
+    if (!hasSetup) return this._showCreationWizard();
     foundry.applications.api.DialogV2.wait({
       window: { title: "Развитие персонажа" },
       classes: ["dialog", "warhammer-dbc", "wh-holo"],

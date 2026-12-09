@@ -268,14 +268,18 @@ export async function createBestiaryActor(record, { folder = null, placeToken = 
     prototypeToken: {
       ...baseToken,
       name: record.name, actorLink: false, disposition: -1,
+      displayName: baseToken.displayName ?? 30,
       width: tokDim === 1.5 ? 1.5 : (baseToken.width || tokDim),
       height: tokDim === 1.5 ? 1.5 : (baseToken.height || tokDim),
       texture: { ...(baseToken.texture || {}), src: tokImg }
     },
-    flags: { [NS]: { bestiary: {
-      id: record.id, faction: record.faction, origin: record.subfaction,
-      role: record.role, threat: record.threat, forge: !!record.forge, version: 2
-    } } }
+    flags: { [NS]: {
+      setupDone: true,
+      bestiary: {
+        id: record.id, faction: record.faction, origin: record.subfaction,
+        role: record.role, threat: record.threat, forge: !!record.forge, version: 2
+      }
+    } }
   };
   const actor = await Actor.create(data);
   if (placeToken && canvas?.ready && canvas.scene) {
@@ -360,8 +364,8 @@ export async function createBestiaryHorde(record, { magnitude = 30, folder = nul
       gmNotes: `Создано Кузницей Бестиария как Орда (Магнитуда ${mag}, Поглощение ${soak.total} = T.b ${soak.tb} + AP ${soak.ap}).`
     },
     items: hordeItems,
-    prototypeToken: { name: hordeName, actorLink: false, disposition: -1, width: 2, height: 2, texture: { src: tokImg } },
-    flags: { [NS]: { bestiary: { id: record.id, faction: record.faction, origin: record.subfaction, role: record.role, threat: record.threat, horde: true, version: 2 } } }
+    prototypeToken: { name: hordeName, actorLink: false, disposition: -1, displayName: 30, width: 2, height: 2, texture: { src: tokImg } },
+    flags: { [NS]: { setupDone: true, bestiary: { id: record.id, faction: record.faction, origin: record.subfaction, role: record.role, threat: record.threat, horde: true, version: 2 } } }
   };
   const actor = await Actor.create(data);
   if (placeToken && canvas?.ready && canvas.scene) {

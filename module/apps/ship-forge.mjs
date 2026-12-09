@@ -455,6 +455,8 @@ export async function sfCreate(sf) {
   const folder = await yardFolder();
   const actor = await Actor.create({
     name: p.name, type: "ship", img: model?.src || "icons/svg/anchor.svg", folder: folder?.id,
+    prototypeToken: { displayName: 30 },
+    flags: { "warhammer-dbc": { setupDone: true } },
     system: {
       shipType: cat?.[1] || "cruiser", shipRelation: rel, shipModel: p.model || "auto", origin: p.origin,
       supplies: { value: p.supplies }, defilement: p.dp, crewIsChaos: f.side === "chaos" || factionKey === "nightlords",
