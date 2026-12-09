@@ -1,6 +1,6 @@
-# Warhammer DBC — Жёсткая модульно-блочная архитектура системы (`v0.6.0`)
+# Warhammer DBC — Жёсткая модульно-блочная архитектура системы (`v0.6.5`)
 
-Система **Warhammer DBC** для Foundry VTT v13/v14 построена по строгой **7-уровневой однонаправленной блочной архитектуре** с тонкими обратно-совместимыми фасадами (`0` циклических зависимостей, `0` битых импортов, `0` нарушений границ слоёв, ленивая загрузка тяжёлых каталогов и партиалов для быстрого старта по Radmin VPN).
+Система **Warhammer DBC** для Foundry VTT v13/v14 построена по строгой **7-уровневой однонаправленной блочной архитектуре** с тонкими обратно-совместимыми фасадами (`0` циклических зависимостей, `0` битых импортов, `0` нарушений границ слоёв, `0` шаблонов `.hbs` ≥ 300 строк, ленивая загрузка тяжёлых каталогов и партиалов для быстрого старта по Radmin VPN). Подробный навигатор «Хочу изменить X → файл Y» см. в [SYSTEM_MAP.md](./SYSTEM_MAP.md).
 
 ## 1. Иерархия слоёв и правила зависимостей
 
@@ -23,15 +23,19 @@
 ```
 
 ### Запрещённые направления импортов (проверяются автотестом)
-- `constants ↛ automation, apps, sheets, boot, seed`
-- `helpers ↛ apps, sheets, boot, seed` (обновление UI по событиям — через `Hooks.callAll(...)`)
-- `combat ↛ sheets, apps, boot, seed, root` (`CONDITIONS_DEF` в `constants/conditions.mjs`, Завеса в `helpers/veil-state.mjs`, крит-таблицы в `constants/critical-tables.mjs`)
-- `loyalists ↛ apps, sheets` (общие константы в `loyalists/shared.mjs`)
+- `constants ↛ combat, automation, nightlords, apps, sheets, boot, seed` (формулы псайканы в `constants/psy-formula.mjs`, каталоги Liber Noctis в `constants/nightlords-*.mjs`)
+- `helpers ↛ apps, sheets, boot, seed` (обновление UI — через `Hooks.callAll(...)`, обёртка DOM — через `registerDomWrapper`)
+- `combat ↛ sheets, apps, boot, seed, root` (`CONDITIONS_DEF` в `constants/conditions.mjs`, Завеса в `helpers/veil-state.mjs`, крит-таблицы в `constants/critical-tables.mjs`, аблатив-потребитель через `registerAblativeDamageConsumer`)
+- `loyalists ↛ automation, apps, sheets` (усталость/зрение в `helpers/{fatigue,vision}.mjs`, общие константы в `loyalists/shared.mjs`)
+- `nightlords ↛ automation` (усталость/зрение в `helpers/{fatigue,vision}.mjs`)
 - `ui ↛ apps, sheets` (открытие меню настроек — через `registerThemeMenuOpener`)
-- `sheets ↛ seed` (`BOOKS` в `constants/books.mjs`, синк актёра через `game.warhammerDBC.syncActor`)
-- `apps ↛ boot` (`applyShipIdentity` в `helpers/ship-identity.mjs`)
+- `sheets ↛ hooks, seed` (`combat/soul-burn.mjs`, `BOOKS` в `constants/books.mjs`, синк актёра через `game.warhammerDBC.syncActor`)
+- `apps ↛ boot, seed` (`applyShipIdentity` в `helpers/ship-identity.mjs`, сидеры через `game.warhammerDBC.seed`)
+- `seed ↛ sheets` (`talentGroupOf` / `cultFxOf` в `helpers/talent-utils.mjs`)
 
-## 2. Карта декомпозированных функциональных блоков (30 фасадов)
+## 2. Карта декомпозированных функциональных блоков (48 фасадов)
+
+Полный реестр всех 48 фасадов и навигация по 25 компендиумам, GM-релеям, шаблонам и стилям вынесены в [SYSTEM_MAP.md](./SYSTEM_MAP.md). Ключевые блоки:
 
 | Слой | Фасад (обратно-совместим) | Подмодули (блоки ответственности) |
 |---|---|---|

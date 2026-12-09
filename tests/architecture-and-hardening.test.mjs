@@ -88,7 +88,26 @@ test("all 30 decomposed monolith facades stay thin and keep their modular block 
     ["module/sheets/character/pickers.mjs", "module/sheets/character", 50, 10],
     ["module/sheets/item/psy-constructor.mjs", "module/sheets/item", 60, 8],
     ["module/sheets/item/tech-constructor.mjs", "module/sheets/item", 50, 10],
-    ["module/combat/tech-effects.mjs", "module/combat/psy", 100, 7]
+    ["module/combat/tech-effects.mjs", "module/combat/psy", 100, 7],
+    // v0.6.5 deep modular block rebuild
+    ["module/data/derived/vehicle.mjs", "module/data/derived/vehicle", 20, 3],
+    ["module/automation/core/derived/ae-processor.mjs", "module/automation/core/derived/ae", 110, 4],
+    ["module/automation/combat/reactions/pool.mjs", "module/automation/combat/reactions", 40, 5],
+    ["module/automation/apps/elite-hub/definitions.mjs", "module/automation/apps/elite-hub", 70, 5],
+    ["module/seed/libraries/common.mjs", "module/seed/libraries", 70, 10],
+    ["module/sheets/character/listeners/advance.mjs", "module/sheets/character/listeners", 30, 4],
+    ["module/apps/chargen/step-origin-align.mjs", "module/apps/chargen", 40, 15],
+    ["module/apps/chargen/step-training-powers.mjs", "module/apps/chargen", 30, 15],
+    ["module/apps/chargen/step-chars-aptitudes.mjs", "module/apps/chargen", 30, 15],
+    ["module/apps/sector/editor-wire.mjs", "module/apps/sector", 60, 15],
+    ["module/apps/sector/map-render.mjs", "module/apps/sector", 50, 15],
+    ["module/apps/sector-system.mjs", "module/apps/sector", 40, 15],
+    ["module/apps/sector/atlas-store.mjs", "module/apps/sector", 45, 15],
+    ["module/apps/systems-overview.mjs", "module/apps/protectorate", 45, 10],
+    ["module/apps/settings/schema.mjs", "module/apps/settings", 35, 10],
+    ["module/apps/bestiary.mjs", "module/apps/bestiary", 20, 4],
+    ["module/apps/scene-nexus.mjs", "module/apps/nexus", 20, 3],
+    ["module/apps/command-console.mjs", "module/apps/command", 110, 2]
   ];
   for (const [facadeRel, dirRel, maxLines, minBlocks] of facades) {
     const facadePath = path.join(root, facadeRel);
@@ -104,7 +123,9 @@ test("all 30 decomposed monolith facades stay thin and keep their modular block 
 
 test("strict architectural layer boundaries hold (zero forbidden upward imports)", () => {
   const FORBIDDEN = [
+    ["constants", "combat"],
     ["constants", "automation"],
+    ["constants", "nightlords"],
     ["constants", "apps"],
     ["constants", "sheets"],
     ["constants", "boot"],
@@ -118,12 +139,17 @@ test("strict architectural layer boundaries hold (zero forbidden upward imports)
     ["combat", "boot"],
     ["combat", "seed"],
     ["combat", "root"],
+    ["loyalists", "automation"],
     ["loyalists", "apps"],
     ["loyalists", "sheets"],
+    ["nightlords", "automation"],
     ["ui", "apps"],
     ["ui", "sheets"],
+    ["sheets", "hooks"],
     ["sheets", "seed"],
-    ["apps", "boot"]
+    ["apps", "boot"],
+    ["apps", "seed"],
+    ["seed", "sheets"]
   ];
   const forbiddenSet = new Set(FORBIDDEN.map(([a, b]) => `${a}->${b}`));
   const IMP_RE = /(?:import\s+(?:[\s\S]*?\s+from\s+)?|export\s+[\s\S]*?\s+from\s+|import\s*\()\s*["']([^"']+)["']/g;
