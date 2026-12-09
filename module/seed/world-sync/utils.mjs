@@ -1,6 +1,7 @@
 // module/seed/world-sync/utils.mjs
 // Чистые утилиты нормализации имён, глубокого сравнения и разбора строк (без Foundry globals).
 
+import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { NS, CHAR_MAP } from "./config.mjs";
 
 export function normSyncName(s) {
@@ -109,7 +110,9 @@ export function parseEliteCharParts(charBonus) {
     if (/^Cor$/i.test(what)) parts.push({ kind: "cor", sign, amount });
     else if (/^(Ins|Insanity|Безумие|Безумия)$/i.test(what)) parts.push({ kind: "ins", sign, amount });
     else if (/^Ран/i.test(what)) parts.push({ kind: "wounds", sign, amount: Number(amount) || 0 });
-    else {
+    else if (/характеристик/i.test(what)) {
+      parts.push({ kind: "char", sign, amount: Number(amount) || 0, stats: Object.keys(CHARACTERISTICS).filter(k => k !== "inf") });
+    } else {
       const stats = what.split(/\s+или\s+|\s*\/\s*/).map(w => CHAR_MAP[w.trim()]).filter(Boolean);
       if (stats.length) parts.push({ kind: "char", sign, amount: Number(amount) || 0, stats });
     }

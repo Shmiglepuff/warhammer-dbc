@@ -4,7 +4,8 @@
 import { clearRange, clearArcs, clearAimArcs, syncArcsForState } from "./canvas-overlays.mjs";
 import { SYS, vehicleSectors, shipSectors } from "./sectors-units.mjs";
 import { charSectors } from "./sectors-char.mjs";
-import { R_OUT, wheelTheme, wheelHtml, subsHtml, infoText } from "./view.mjs";
+import { WHEEL_PANEL_GAP, computeWheelPanelPlacement, isPointInSafeTriangle } from "../action-wheel-layout.mjs";
+import { R_OUT, preferredWheelSide, wheelTheme, wheelHtml, subsHtml, infoText } from "./view.mjs";
 
 const CHAR_TYPES = new Set(["character", "daemon", "demonPrince"]);
 
@@ -48,45 +49,48 @@ function clampPanelToViewport() {
   if (!W?.el) return;
   const panel = W.el.querySelector(".aw-panel");
   if (!panel) return;
-  panel.style.top = "";
   const sb = document.getElementById("sidebar");
   const sbRect = sb?.getBoundingClientRect?.();
   const maxRight = Math.min(innerWidth - 10, (sbRect && sbRect.left > innerWidth * 0.45 ? sbRect.left : innerWidth) - 10);
   const minLeft = 56;
+  const margin = 12;
+  const wheelX = W.screenX ?? (innerWidth / 2);
+  const wheelY = W.screenY ?? (innerHeight / 2);
+  const segIndex = W.active ?? 0;
+  const totalSectors = W.sectors?.length || 1;
+  const initSide = preferredWheelSide(segIndex, totalSectors);
+
+  panel.classList.remove("top", "bottom", "left", "right");
+  panel.classList.add(initSide);
   let rect = panel.getBoundingClientRect();
-  if (panel.classList.contains("right") && rect.right > maxRight) {
-    const leftEdgeIfFlipped = (W.screenX ?? innerWidth / 2) - (R_OUT + 18) - rect.width;
-    if (leftEdgeIfFlipped >= minLeft) {
-      panel.classList.remove("right");
-      panel.classList.add("left");
-      rect = panel.getBoundingClientRect();
-    } else {
-      const shift = Math.min(rect.right - maxRight, Math.max(0, (W.screenX ?? innerWidth / 2) - (R_OUT + minLeft)));
-      if (shift > 0) {
-        W.screenX = (W.screenX ?? innerWidth / 2) - shift;
-        W.el.style.transform = `translate3d(${Math.round(W.screenX)}px, ${Math.round(W.screenY ?? innerHeight / 2)}px, 0)`;
-        rect = panel.getBoundingClientRect();
-      }
-    }
-  } else if (panel.classList.contains("left") && rect.left < minLeft) {
-    const rightEdgeIfFlipped = (W.screenX ?? innerWidth / 2) + (R_OUT + 18) + rect.width;
-    if (rightEdgeIfFlipped <= maxRight) {
-      panel.classList.remove("left");
-      panel.classList.add("right");
-      rect = panel.getBoundingClientRect();
-    } else {
-      const shift = Math.min(minLeft - rect.left, Math.max(0, maxRight - R_OUT - (W.screenX ?? innerWidth / 2)));
-      if (shift > 0) {
-        W.screenX = (W.screenX ?? innerWidth / 2) + shift;
-        W.el.style.transform = `translate3d(${Math.round(W.screenX)}px, ${Math.round(W.screenY ?? innerHeight / 2)}px, 0)`;
-        rect = panel.getBoundingClientRect();
-      }
-    }
+  let pos = computeWheelPanelPlacement({
+    segIndex, totalSectors, wheelX, wheelY,
+    panelW: rect.width, panelH: rect.height,
+    viewportW: innerWidth, viewportH: innerHeight,
+    maxRight, minLeft, margin, rOut: R_OUT, gap: WHEEL_PANEL_GAP
+  });
+
+  // Если панель переключилась между вертикальным (top/bottom) и боковым (left/right)
+  // режимом, её ограничение max-height меняется — перемеряем и пересчитываем координаты.
+  const orientChanged = ((initSide === "top" || initSide === "bottom") !== (pos.side === "top" || pos.side === "bottom"));
+  if (orientChanged) {
+    panel.classList.remove("top", "bottom", "left", "right");
+    panel.classList.add(pos.side);
+    rect = panel.getBoundingClientRect();
+    pos = computeWheelPanelPlacement({
+      segIndex, totalSectors, wheelX, wheelY,
+      panelW: rect.width, panelH: rect.height,
+      viewportW: innerWidth, viewportH: innerHeight,
+      maxRight, minLeft, margin, rOut: R_OUT, gap: WHEEL_PANEL_GAP
+    });
   }
-  let dy = 0;
-  if (rect.top < 12) dy = 12 - rect.top;
-  else if (rect.bottom > innerHeight - 12) dy = (innerHeight - 12) - rect.bottom;
-  if (Math.abs(dy) > 0.5) panel.style.top = `${Math.round(dy)}px`;
+
+  panel.classList.remove("top", "bottom", "left", "right");
+  panel.classList.add(pos.side);
+  panel.dataset.side = pos.side;
+  panel.style.left = `${pos.left}px`;
+  panel.style.top = `${pos.top}px`;
+  W.panelSide = pos.side;
 }
 
 function position() {
@@ -129,8 +133,15 @@ function render() {
   scheduleArcs();
 }
 
+function cancelPendingSeg() {
+  if (!W) return;
+  if (W.pendingTimer) { clearTimeout(W.pendingTimer); W.pendingTimer = null; }
+  W.pendingSeg = null;
+}
+
 function setActive(i, force = false) {
   if (!W || (W.active === i && !force)) return;
+  cancelPendingSeg();
   W.active = i;
   W.focusSub = null;
   W.el.querySelectorAll(".aw-seg").forEach(g => g.classList.toggle("on", Number(g.dataset.seg) === i));
@@ -155,6 +166,7 @@ export function closeWheel() {
   if (_openTimer) { clearTimeout(_openTimer); _openTimer = null; }
   if (_arcsRaf) { cancelAnimationFrame(_arcsRaf); _arcsRaf = 0; }
   if (!W) return;
+  cancelPendingSeg();
   if (_panRaf) { cancelAnimationFrame(_panRaf); _panRaf = 0; }
   W.el.remove(); W = null; clearArcs();
   document.removeEventListener("pointerdown", onOutside, true);
@@ -201,13 +213,78 @@ export function openWheel(token) {
   const el = document.createElement("div");
   el.id = "wh-action-wheel"; el.className = "wh-aw";
   document.body.appendChild(el);
-  W = { el, token, actor: token.actor, active: null, focusSub: null, sectors: [], opened: Date.now() };
+  W = {
+    el, token, actor: token.actor, active: null, focusSub: null, sectors: [],
+    panelSide: null, lastSegPtr: null, prevPtr: null, curPtr: null,
+    pendingSeg: null, pendingTimer: null, opened: Date.now()
+  };
   render();
   const firstFull = W.sectors.findIndex(s => s.items?.length);
   if (firstFull >= 0) setActive(firstFull);
-  el.addEventListener("pointerover", ev => {
+  el.addEventListener("pointermove", ev => {
+    if (!W) return;
+    W.prevPtr = W.curPtr;
+    W.curPtr = { x: ev.clientX, y: ev.clientY };
+    if (ev.target.closest?.(".aw-panel")) {
+      cancelPendingSeg();
+      return;
+    }
     const g = ev.target.closest?.(".aw-seg");
-    if (g) { setActive(Number(g.dataset.seg)); return; }
+    if (!g) return;
+    const idx = Number(g.dataset.seg);
+    if (idx === W.active) {
+      W.lastSegPtr = { x: ev.clientX, y: ev.clientY };
+      cancelPendingSeg();
+      return;
+    }
+    if (W.pendingSeg === idx) {
+      const panel = W.el.querySelector(".aw-panel");
+      const inCone = panel && isPointInSafeTriangle(
+        ev.clientX, ev.clientY, W.lastSegPtr, panel.getBoundingClientRect(), W.panelSide,
+        { prev: W.prevPtr }
+      );
+      if (!inCone) {
+        cancelPendingSeg();
+        W.lastSegPtr = { x: ev.clientX, y: ev.clientY };
+        setActive(idx);
+      }
+    }
+  });
+  el.addEventListener("pointerover", ev => {
+    if (!W) return;
+    if (ev.target.closest?.(".aw-panel")) cancelPendingSeg();
+    const g = ev.target.closest?.(".aw-seg");
+    if (g) {
+      const idx = Number(g.dataset.seg);
+      if (idx === W.active) {
+        cancelPendingSeg();
+        W.lastSegPtr = { x: ev.clientX, y: ev.clientY };
+        return;
+      }
+      const panel = W.el.querySelector(".aw-panel");
+      const inCone = panel && W.panelSide && W.lastSegPtr && isPointInSafeTriangle(
+        ev.clientX, ev.clientY, W.lastSegPtr, panel.getBoundingClientRect(), W.panelSide,
+        { prev: W.curPtr || W.prevPtr }
+      );
+      if (inCone) {
+        if (W.pendingSeg !== idx) {
+          cancelPendingSeg();
+          W.pendingSeg = idx;
+          W.pendingTimer = setTimeout(() => {
+            if (!W || W.pendingSeg !== idx) return;
+            W.pendingTimer = null;
+            W.pendingSeg = null;
+            if (W.curPtr) W.lastSegPtr = { ...W.curPtr };
+            setActive(idx);
+          }, 180);
+        }
+        return;
+      }
+      cancelPendingSeg();
+      W.lastSegPtr = { x: ev.clientX, y: ev.clientY };
+      setActive(idx);
+      return;
+    }
     const b = ev.target.closest?.(".aw-sub");
     const subIdx = b ? Number(b.dataset.sub) : null;
     if (subIdx === W.focusSub) return;
@@ -218,6 +295,13 @@ export function openWheel(token) {
     if (W?.sectors[W.active]?.key === "fire") syncArcsForState(W, it);
   });
   el.addEventListener("click", async ev => {
+    const seg = ev.target.closest(".aw-seg");
+    if (seg && W) {
+      cancelPendingSeg();
+      W.lastSegPtr = { x: ev.clientX, y: ev.clientY };
+      setActive(Number(seg.dataset.seg));
+      return;
+    }
     if (ev.target.closest(".aw-pin")) {
       PINNED = !PINNED; try { localStorage.setItem("wh-aw-pinned", PINNED ? "1" : "0"); } catch { /* приватный режим */ }
       W.el.classList.toggle("pinned", PINNED); W.el.querySelector(".aw-pin")?.classList.toggle("on", PINNED); return;

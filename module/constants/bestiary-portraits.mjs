@@ -3,41 +3,9 @@
 // 149 уникальных каноничных архетипов Warhammer 40,000 без фоллбеков и placeholder-заглушек.
 
 const BASE = "systems/warhammer-dbc/assets/bestiary";
-// Временные фоллбеки только для 27 новых ксено-архетипов (Фаза 2: догенерация после сброса квоты),
-// чтобы на диске 100% из 149 ключей и 3279 профилей вели на реальные .webp без единого 404.
-const ART_FALLBACK = {
-  tyr_ravener:      "tyr_lictor",
-  tyr_biovore:      "tyr_carnifex",
-  gsc_aberrant:     "gsc_acolyte",
-  gsc_magus:        "gsc_acolyte",
-  gsc_primus:       "gsc_acolyte",
-  gsc_biophagus:    "gsc_neophyte",
-  gsc_patriarch:    "tyr_broodlord",
-  ael_scorpion:     "ael_aspect_melee",
-  ael_aspect_heavy: "ael_aspect_melee",
-  ael_firedragon:   "ael_aspect_melee",
-  ael_deathjester:  "ael_harlequin",
-  dru_grotesque:    "dru_haemonculus",
-  dru_mandrake:     "dru_incubus",
-  ork_warboss:      "ork_nob",
-  ork_kommando:     "ork_boy",
-  ork_squiggoth:    "ork_nob",
-  tau_firewarrior:  "tau_battlesuit",
-  tau_kroot:        "tau_ethereal",
-  nec_overlord:     "nec_warrior",
-  nec_destroyer:    "nec_warrior",
-  vot_grimnyr:      "vot_hearthguard",
-  beast_dragon:     "beast_raptor",
-  beast_drukhari:   "dae_fleshhound",
-  beast_ambull:     "tyr_carnifex",
-  beast_hrud:       "dru_haemonculus",
-  beast_enslaver:   "tyr_zoanthrope",
-  beast_jokaero:    "imp_techpriest"
-};
-const resolveKey = (k) => ART_FALLBACK[k] || k;
-const P  = (k) => `${BASE}/portraits/${resolveKey(k)}.webp`;
-const T  = (k) => `${BASE}/tokens/${resolveKey(k)}.webp`;
-const TH = (k) => `${BASE}/thumbs/${resolveKey(k)}.webp`;
+const P  = (k) => `${BASE}/portraits/${k}.webp`;
+const T  = (k) => `${BASE}/tokens/${k}.webp`;
+const TH = (k) => `${BASE}/thumbs/${k}.webp`;
 
 export const BESTIARY_ART_KEYS = [
   // Wave 1 — Империум: Гвардия, СПО, Арбитрес, Абхуманы (12)

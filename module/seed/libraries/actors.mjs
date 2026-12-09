@@ -455,7 +455,8 @@ export function registerActorSeeders() {
         toAdd.push({
           name: d.name, type: d.type ?? "character", img: art.img,
           folder: idByKey[keyFor(d)] ?? null, system: d.system, items,
-          prototypeToken: { ...pt, width: pt.width || tokDim, height: pt.height || tokDim, texture: { ...(pt.texture || {}), src: art.token } }
+          prototypeToken: { ...pt, displayName: pt.displayName ?? 30, width: pt.width || tokDim, height: pt.height || tokDim, texture: { ...(pt.texture || {}), src: art.token } },
+          flags: { "warhammer-dbc": { setupDone: true } }
         });
       }
       if (toAdd.length) {

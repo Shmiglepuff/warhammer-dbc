@@ -14,7 +14,7 @@ export function prepareEncumbranceAndMovement(ctx) {
     actor, system, items, itemsById, buckets, chars, tb,
     armorModFxByArmor, armorCarrySBonus, armorSize,
     armorNoRun, armorNoMove, armorModFlyer,
-    traitSizeMod, traitSizeMin, traitSpeedMod, traitInitMod,
+    traitSizeMod, traitSizeCategory, traitSizeMin, traitSpeedMod, traitInitMod,
     itemFlyerRating, psyFlyerRating, hrAstartes
   } = ctx;
 
@@ -75,8 +75,22 @@ export function prepareEncumbranceAndMovement(ctx) {
 
   // ── Размер и Движение ─────────────────────────────────────────────────
   const agBonus = chars.ag?.bonus ?? 0;
-  const size    = Math.max((system.size ?? 0) + traitSizeMod, armorSize ?? -99, traitSizeMin ?? -99);
-  system.sizeMod   = traitSizeMod;
+  const baseFieldSize = Number(system.size) || 0;
+  let baseSize = baseFieldSize;
+  if (traitSizeCategory !== null) {
+    if (baseFieldSize === 0) {
+      baseSize = traitSizeCategory;
+    } else if ((baseFieldSize > 0 && traitSizeCategory > 0) || (baseFieldSize < 0 && traitSizeCategory < 0)) {
+      // Категория Размера задана и в system.size, и расовым трейтом Size (N) — не удваиваем (Кузница Бестиария).
+      baseSize = baseFieldSize > 0
+        ? Math.max(baseFieldSize, traitSizeCategory)
+        : Math.min(baseFieldSize, traitSizeCategory);
+    } else {
+      baseSize = baseFieldSize + traitSizeCategory;
+    }
+  }
+  const size    = Math.max(baseSize + traitSizeMod, armorSize ?? -99, traitSizeMin ?? -99);
+  system.sizeMod   = size - baseFieldSize;
   system.sizeTotal = size;
   const stance = system.meleeStance || "standard";
 

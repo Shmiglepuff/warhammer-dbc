@@ -89,7 +89,14 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     const { whTabOn, tabNeed } = resolveTabNeed(this, options);
     context.whTabOn = whTabOn;
 
-    if (this.isEditable && !this.actor.getFlag("warhammer-dbc", "setupDone") && !system.race && !system.archetype) {
+    const hasItems = (this.actor.items?.size ?? this.actor.items?.length ?? 0) > 0;
+    const isBlankCharacter = isChar
+      && !this.actor.getFlag("warhammer-dbc", "setupDone")
+      && !this.actor.getFlag("warhammer-dbc", "bestiary")
+      && !system.race
+      && !system.archetype
+      && !hasItems;
+    if (this.isEditable && isBlankCharacter) {
       context.setupWelcome = {
         title: "Зарегистрировать нового персонажа",
         description: "Мастер проведёт через выбор мировоззрения, расы, архетипа, склонностей и снаряжения, а затем автоматически заполнит лист.",

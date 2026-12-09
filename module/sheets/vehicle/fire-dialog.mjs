@@ -3,6 +3,7 @@
 
 import { MOUNT_TYPES, VEHICLE_AIM_TARGETS } from "../../constants/vehicle.mjs";
 import { _executeAttackRoll } from "../../combat/attack.mjs";
+import { computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
 
@@ -35,7 +36,7 @@ function computeTargetVehicleDefense(targetActor, isMelee) {
     || items.filter(i => i.type === "vehicleGear" && i.system?.active !== false)
       .reduce((s, g) => s + (Number(g.system?.effects?.apVsLaserCover) || 0), 0);
 
-  const rawSize = Number(sys.size) || 0;
+  const rawSize = Number(td.sizeTotal ?? sys.sizeTotal ?? sys.size) || 0;
   const derivedSizeMod = Number(td.sizeModHit) || 0;
   const effSizeMod = !isMelee ? (derivedSizeMod || (hasHoloLike ? -2 : 0)) : 0;
   const effSize = rawSize + effSizeMod;
@@ -134,9 +135,13 @@ export function showVehicleFireDialog(actor, item) {
   ).join("");
 
   const targets = [...(game.user?.targets ?? [])];
+  const firstTargetActor = targets.map(t => t.actor ?? t.document?.actor).find(Boolean) || null;
   const targetVehicleActor = targets.map(t => t.actor ?? t.document?.actor).find(a => a?.type === "vehicle") || null;
   const targetIsVehicle = Boolean(targetVehicleActor);
   const targetDef = computeTargetVehicleDefense(targetVehicleActor, isMelee);
+  const nonVehTargetMods = (!targetIsVehicle && firstTargetActor)
+    ? computeTargetAttackModifiers(firstTargetActor, { isMelee })
+    : null;
 
   const aimTargets = targetIsVehicle
     ? VEHICLE_AIM_TARGETS.map(t => ({ value: t.value, label: t.label, penalty: t.penalty, part: t.part }))
@@ -163,7 +168,7 @@ export function showVehicleFireDialog(actor, item) {
 
   const targetDefAutoMod = targetDef
     ? (targetDef.sizeHitMod + targetDef.rangedPenBeyondPB + targetDef.meleeSkimmerPen)
-    : 0;
+    : (nonVehTargetMods?.totalMod || 0);
 
   const targetDefHtml = targetDef ? `
       <div class="veh-target-def-box">
@@ -172,7 +177,13 @@ export function showVehicleFireDialog(actor, item) {
         </div>
         <ul class="veh-target-def-notes">${targetDef.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>
         ${targetDef.hasHoloLike && !isMelee ? `<label class="veh-check" style="margin-top:4px;"><input type="checkbox" id="vf-pointblank"/> Дистанция «в упор» (снимает −20 от Голополя / Мерцания)</label>` : ""}
-      </div>` : "";
+      </div>` : (nonVehTargetMods?.parts.length ? `
+      <div class="veh-target-def-box">
+        <div class="veh-target-def-head"><i class="fa-solid fa-crosshairs"></i> Цель: <b>${esc(firstTargetActor.name)}</b>
+          <span class="veh-target-def-sum" id="vf-tdef-sum">Авто-мод цели: ${sgn(targetDefAutoMod)}</span>
+        </div>
+        <ul class="veh-target-def-notes">${nonVehTargetMods.parts.map(n => `<li>${esc(n)}</li>`).join("")}</ul>
+      </div>` : "");
 
   const fixedNote = vm.mount === "fixed"
     ? `<div class="atk-range-info" style="font-size:0.82em;">Закреплённое: выстрел комбинирован с Operate +10 мехвода — поворачивайте корпусом.</div>` : "";
@@ -233,7 +244,7 @@ export function showVehicleFireDialog(actor, item) {
 
           const autoTargetMod = targetDef
             ? (targetDef.sizeHitMod + (pointBlank ? 0 : targetDef.rangedPenBeyondPB) + targetDef.meleeSkimmerPen)
-            : 0;
+            : (nonVehTargetMods?.totalMod || 0);
 
           const chosen = aimTargets.find(t => t.value === aimVal);
           const aimMap = { head: "Голова", arm: "Рука", leg: "Нога", eye: "Глаз (Голова)" };

@@ -39,8 +39,9 @@ const makeMods = (arr) => arr.map(m => {
   const dispVal = isAF ? "провал" : (m.value >= 0 ? `+${m.value}` : `${m.value}`);
   const note = m.note ? ` [${esc(m.note)}]` : "";
   const vehAttr = m.vehKey ? ` data-veh-key="${esc(m.vehKey)}"` : "";
+  const proneAttr = m.proneTgt ? ` data-prone-tgt="1"` : "";
   return `<label class="attack-mod-check${isChecked ? " atk-mod-auto" : ""}">
-    <input type="checkbox" class="atk-mod-cb"${vehAttr}
+    <input type="checkbox" class="atk-mod-cb"${vehAttr}${proneAttr}
            data-value="${isAF ? 0 : m.value}" data-label="${esc(m.label)}"
            ${isAF ? 'data-autofail="true"' : ""}
            ${isChecked ? "checked" : ""}/>
@@ -57,7 +58,7 @@ export function renderAttackDialogContent(m) {
     targets, targetTok, tgtActor, tgtIsVehicle, tgtDeathWorld, vehDef,
     charVal, hasFatigue, fatiguePen, effMagMax,
     rofModes, csMod, aimTargets,
-    tgtCond, tgtStance, tgtSize, tgtHelpless, tgtNimble, postHoloRawSize,
+    tgtCond, tgtStance, tgtSize, effTgtSize, tgtHelpless, tgtNimble, tgtNimbleFx, postHoloRawSize,
     commonMods, specificMods, modConds, ammoConds, condModList,
     swiftChk, lightChk, atkRange, rngMult, rngAdd, rangeZones,
     cmdAtk, fortressHatredMods
@@ -287,10 +288,10 @@ export function renderAttackDialogContent(m) {
         <div class="a3-tgt-t"><small>Цель${targets.length > 1 ? ` (выбрано ${targets.length})` : ""}</small><b>${esc(targetTok.name || tgtActor?.name || "")}</b></div>
         <div class="a3-tgt-chips">
           <span id="a3-tgt-dist" class="hidden"></span>
-          ${tgtSize ? `<span class="${tgtSize > 0 ? "good" : "bad"}">Размер ${tgtSize > 0 ? "+" : ""}${tgtSize}${vehDef.sizeDelta ? ` (${postHoloRawSize >= 0 ? "+" : ""}${postHoloRawSize})` : ""}</span>` : (vehDef.sizeDelta ? `<span class="bad">Размер ${vehDef.sizeDelta}</span>` : "")}
+          ${tgtSize ? `<span class="${tgtSize > 0 ? "good" : "bad"}">Размер ${tgtSize > 0 ? "+" : ""}${tgtSize}${vehDef.sizeDelta ? ` (${postHoloRawSize >= 0 ? "+" : ""}${postHoloRawSize})` : ""} (${effTgtSize * 10 >= 0 ? "+" : ""}${effTgtSize * 10})</span>` : (vehDef.sizeDelta ? `<span class="bad">Размер ${vehDef.sizeDelta}</span>` : "")}
           ${vehDef.blockAim ? `<span class="bad">Поле (без прицела)</span>` : ""}
           ${isMelee && tgtActor?.system?.meleeStance && tgtActor.system.meleeStance !== "standard" ? `<span>Стойка: ${esc(tgtStance?.label || "")}</span>` : ""}
-          ${tgtNimble ? `<span class="bad">Проворна ${tgtNimble}</span>` : ""}
+          ${tgtNimbleFx?.value > 0 ? `<span class="bad">Проворна ${tgtNimbleFx.value} (−${tgtNimbleFx.value})</span>` : (tgtNimble > 0 && tgtNimbleFx?.suppressed ? `<span>Проворна ${tgtNimble} (снята)</span>` : "")}
           ${tgtHelpless ? `<span class="good">Беспомощна</span>` : ""}
           ${tgtCond.stunned ? `<span class="good">Оглушена</span>` : ""}
           ${tgtCond.prone ? `<span>Лежит</span>` : ""}

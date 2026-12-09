@@ -4,7 +4,7 @@
 
 ![Foundry VTT](https://img.shields.io/badge/Foundry%20VTT-v13%20%E2%80%94%20v14-orange)
 ![Version](https://img.shields.io/badge/version-0.6.0-emerald)
-![Tests](https://img.shields.io/badge/tests-289%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-295%20passing-brightgreen)
 ![Compendiums](https://img.shields.io/badge/compendiums-25%20packs-blue)
 
 ---

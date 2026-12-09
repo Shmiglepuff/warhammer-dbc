@@ -11,6 +11,7 @@ import { resolveCharFormula, _degWord } from "../helpers/utils.mjs";
 import { resolveWeaponPropsList, aggregateAuto, applyDamageDiceMods,
          buildPropertyChatBlock, buildTargetEffectButtons } from "../combat/weapon-properties.mjs";
 import { getModEffects, mergeWeaponPropEntries } from "../combat/weapon-mods.mjs";
+import { computeTargetAttackModifiers } from "../combat/target-modifiers.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
 import { WhDialog as Dialog } from "../helpers/dialog.mjs";
@@ -193,16 +194,33 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     // Свойства оружия — напоминание.
     const modFx  = getModEffects(this.actor, w);
     const wProps = resolveWeaponPropsList(mergeWeaponPropEntries(w, modFx));
+    const wp     = aggregateAuto(wProps);
     const wpBadges = wProps.map(p => {
       const r = p.def.rating ? ` (${p.rating ?? 0})` : "";
       return `<span class="atk-wprop-badge" data-tooltip="${esc(p.def.desc || "")}">${esc(p.def.label)}${esc(r)}</span>`;
     }).join("");
 
+    // Авто-модификаторы текущей цели (Размер, Nimble, поля, состояния).
+    const tgtActor = [...(game.user?.targets ?? [])][0]?.actor ?? null;
+    const tgtMods = computeTargetAttackModifiers(tgtActor, { isMelee, wp });
+    const tgtCond = tgtActor?.system?.conditions || {};
+    const targetAutoMods = [
+      ...(tgtMods.sizeMod ? [{ label: `Размер цели ${tgtMods.effTgtSize > 0 ? "+" : ""}${tgtMods.effTgtSize}`, value: tgtMods.sizeMod, auto: true }] : []),
+      ...(tgtMods.nimbleMod ? [{ label: `Цель Проворна (Nimble ${tgtMods.nimble.value})`, value: tgtMods.nimbleMod, auto: true }] : []),
+      ...(tgtMods.holoMod ? [{ label: "Голо-Поле Эльдар цели", value: tgtMods.holoMod, auto: true }] : []),
+      ...(tgtMods.cloneMod ? [{ label: `Клонирующее Поле цели`, value: tgtMods.cloneMod, auto: true }] : []),
+      ...(tgtMods.stanceMod ? [{ label: `Стойка цели (${tgtMods.stanceLabel})`, value: tgtMods.stanceMod, auto: true }] : [])
+    ];
+    const targetModsHtml = targetAutoMods.map(m =>
+      `<label class="attack-mod-check atk-mod-auto"><input type="checkbox" class="h-mod" data-value="${m.value}" checked/><span>${esc(m.label)} (${m.value >= 0 ? "+" : ""}${m.value})</span></label>`
+    ).join("");
+
     const rangedModsHtml = !isMelee ? HORDE_RANGED_MODS.map((m, i) =>
       `<label class="attack-mod-check"><input type="radio" name="h-range" class="h-mod" data-value="${m.value}" ${i === 2 ? "checked" : ""}/><span>${esc(m.label)}</span></label>`).join("") : "";
     const commonModsHtml = HORDE_COMMON_MODS.map(m => {
       const v = isMelee ? m.melee : m.ranged;
-      return `<label class="attack-mod-check"><input type="checkbox" class="h-mod" data-value="${v}"/><span>${esc(m.label)} (${v >= 0 ? "+" : ""}${v})</span></label>`;
+      const autoOn = (m.label === "Цель лежит" && tgtCond.prone) || (m.label === "Цель Оглушена" && tgtCond.stunned);
+      return `<label class="attack-mod-check${autoOn ? " atk-mod-auto" : ""}"><input type="checkbox" class="h-mod" data-value="${v}" ${autoOn ? "checked" : ""}/><span>${esc(m.label)} (${v >= 0 ? "+" : ""}${v})</span></label>`;
     }).join("");
 
     const rangeInfo = (!isMelee && sys.range > 0)
@@ -218,6 +236,7 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
       <div class="atk-dlg-row"><label>Базовый порог:</label><input id="h-threshold" type="number" value="${charVal}"/></div>
       <div class="atk-dlg-row"><label>Доп. модификатор:</label><input id="h-modifier" type="number" value="0"/></div>
       ${!isMelee ? `<div class="atk-dlg-modifiers"><div class="atk-mods-title">Дистанция</div><div class="atk-mods-list">${rangedModsHtml}</div></div>` : ""}
+      ${targetModsHtml ? `<div class="atk-dlg-modifiers"><div class="atk-mods-title">Цель (${esc(tgtActor.name)})</div><div class="atk-mods-list">${targetModsHtml}</div></div>` : ""}
       <div class="atk-dlg-modifiers"><div class="atk-mods-title">Модификаторы</div><div class="atk-mods-list">${commonModsHtml}</div></div>
       <div class="atk-dlg-row atk-total-row"><label>Итоговый порог:</label><span id="h-total">${charVal}</span></div>
     </div>`;

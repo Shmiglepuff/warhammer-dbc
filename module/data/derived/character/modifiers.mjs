@@ -36,6 +36,7 @@ export function collectCharacterModifiers(ctx) {
   let bionicLegAutoSide = "right";
   let traitFearRating = 0;
   let traitSizeMod = 0;
+  let traitSizeCategory = null;
   let traitSizeMin = null;
   let traitInitMod = 0;
   let daemonicTb = 0;
@@ -241,8 +242,30 @@ export function collectCharacterModifiers(ctx) {
         }
       }
     }
-    if (e.fearRating)  traitFearRating = Math.max(traitFearRating, e.fearRating);
-    if (e.sizeMod)     traitSizeMod   += e.sizeMod;
+    let fearVal = Number(e.fearRating) || 0;
+    if (!fearVal && t === "trait" && /^(?:Fear|Страх)\b/i.test(String(item.name || "").trim())) {
+      fearVal = Number(item.system?.rating) || Number(String(item.name || "").match(/\(\+?(\d+)\)/)?.[1]) || 0;
+    }
+    if (fearVal) traitFearRating = Math.max(traitFearRating, fearVal);
+
+    const nmTrim = String(item.name || "").trim();
+    const isCatSize = t === "trait"
+      && /^(?:Size|Размер)(?:\s*\(\s*-?\d+\s*\))?(?:\s*\/\s*(?:Размер|Size)(?:\s*\(\s*(?:-?\d+|X)\s*\))?)?$/i.test(nmTrim);
+    const isDeltaSizeTrait = t === "trait" && !isCatSize && /^(?:Size|Размер)\s*\(\s*[+-]\d+\s*\)/i.test(nmTrim);
+    let sVal = Number(e.sizeMod) || 0;
+    if (!sVal && (isCatSize || isDeltaSizeTrait)) {
+      const parsed = nmTrim.match(/\(\s*([+-]?\d+)\s*\)/)?.[1];
+      sVal = Number(item.system?.rating) || (parsed != null ? Number(parsed) : 0);
+    }
+    if (sVal) {
+      if (isCatSize) {
+        traitSizeCategory = traitSizeCategory === null
+          ? sVal
+          : (Math.abs(sVal) >= Math.abs(traitSizeCategory) ? sVal : traitSizeCategory);
+      } else {
+        traitSizeMod += sVal;
+      }
+    }
     if (e.initMod)     traitInitMod   += e.initMod;
     if (e.speedMod)    traitSpeedMod  += e.speedMod;
     if (e.woundsBonus) traitWoundsBonus += Number(e.woundsBonus) || 0;
@@ -411,7 +434,7 @@ export function collectCharacterModifiers(ctx) {
     carapace: phys.carapace, blindCap: phys.blindCap, susan: phys.susan, betcher: phys.betcher,
     delta: phys.delta, val: phys.muts?.val || {}, init: phys.muts?.init || 0, off: [...phys.off], lost: [...phys.lost]
   } : null;
-  system.nimble = actorType === "character" ? effectiveNimble(actor, phys) : null;
+  system.nimble = effectiveNimble(actor, phys || physiology(actor));
 
   // ── Разрешение Natural Armour vs Machine ─────────────────────────────────
   const hasTermOrExo = buckets.equippedArmor.some(i => {
@@ -440,9 +463,8 @@ export function collectCharacterModifiers(ctx) {
   system.daemonicTb          = daemonicTb;
   system.traitCharValueBonus = traitCharValueBonus;
   const clawFear = Number(_getFlag(actor, "warhammer-dbc", "nlClaw.fearBonus")) || 0;
-  system.fearRating     = clawFear > 0
-    ? Math.max(traitFearRating, Math.min(2, traitFearRating + clawFear))
-    : traitFearRating;
+  const applyClawFear = (base) => (clawFear > 0 ? Math.max(base, Math.min(4, base + clawFear)) : base);
+  system.fearRating     = applyClawFear(traitFearRating);
   system.talentInitMod  = traitInitMod;
   system.traitSpeedMod  = traitSpeedMod;
 
@@ -454,7 +476,9 @@ export function collectCharacterModifiers(ctx) {
     traitTbLoc,
     traitFearRating,
     clawFear,
+    applyClawFear,
     traitSizeMod,
+    traitSizeCategory,
     traitSizeMin,
     traitInitMod,
     traitSpeedMod,

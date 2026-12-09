@@ -135,9 +135,7 @@ export function prepareArmorStats(ctx) {
   }
   if (paFearRating > 0) {
     ctx.traitFearRating = Math.min(4, ctx.traitFearRating + paFearRating);
-    system.fearRating = ctx.clawFear > 0
-      ? Math.max(ctx.traitFearRating, Math.min(2, ctx.traitFearRating + ctx.clawFear))
-      : ctx.traitFearRating;
+    system.fearRating = ctx.applyClawFear(ctx.traitFearRating);
   }
 
   system.powerArmour = {

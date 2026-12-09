@@ -47,6 +47,11 @@ export const ITEM_RENAMES = Object.freeze({
   }),
   forcefield: Object.freeze({
     "icon of just / икона правосудия": "Icon of the Just / Икона Правосудия"
+  }),
+  talent: Object.freeze({
+    "jaw of the claw / хватка когтя": "Pincer / Клещи",
+    "jaw of the claw": "Pincer / Клещи",
+    "хватка когтя": "Pincer / Клещи"
   })
 });
 

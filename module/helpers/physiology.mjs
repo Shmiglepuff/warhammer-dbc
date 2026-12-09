@@ -95,12 +95,16 @@ export function organRows(actor) {
  * Панцирь не помогает. Утраченные Оссмодула/Бископея — по −5.
  */
 export function effectiveNimble(actor, phys = physiology(actor)) {
+  const p = phys || physiology(actor);
   let base = 0;
   for (const i of actor.items ?? []) {
     if (i.type !== "trait") continue;
     const nm = String(i.name || "");
     if (/Nimble|Проворн/i.test(nm)) {
-      base = Math.max(base, Number(i.system?.rating) || Number(nm.match(/\(\+?(\d+)\)/)?.[1]) || 0);
+      // Каноничный базовый рейтинг Nimble (корбук, стр. 109) — 10, если на старом
+      // предмете из компендиума не было явно проставлено числовое поле rating.
+      const rated = Number(i.system?.rating) || Number(nm.match(/\(\+?(\d+)\)/)?.[1]) || 10;
+      base = Math.max(base, rated);
       continue;
     }
     // Совместимость со старыми листами Арлекина: Nimble (+10) внутри «Дары Цегораха / Базовые Черты Арлекина».
@@ -111,7 +115,7 @@ export function effectiveNimble(actor, phys = physiology(actor)) {
     }
   }
   if (!base) return { value: 0, note: "" };
-  let value = Math.max(0, base + (phys.astartes ? phys.delta.nimble : 0));
+  let value = Math.max(0, base + (p.astartes ? p.delta.nimble : 0));
   let note = "";
   const worn = (actor.items ?? []).filter(i => i.type === "armor" && i.system?.equipped);
   const nonAeldariWorn = worn.filter(i => !isAeldariNimblePreservingArmor(i));
@@ -128,10 +132,10 @@ export function effectiveNimble(actor, phys = physiology(actor)) {
       note = "Драконья Чешуя сохраняет Nimble (стр. 233)";
     } else if (isAuramiteStd) {
       note = "Броня Аурамита сохраняет Nimble (10) без Чёрного Панциря (Книга Трона, гл. VIII)";
-    } else if (heavy || !phys.carapaceNimble) {
+    } else if (heavy || !p.carapaceNimble) {
       value = 0;
       note = heavy ? "Терминаторская броня / Экзо-Костюм: Nimble теряется"
-           : phys.astartes && phys.has("carapace") ? "Чёрный Панцирь не удерживает Nimble (мутация ордена)"
+           : p.astartes && p.has("carapace") ? "Чёрный Панцирь не удерживает Nimble (мутация ордена)"
            : "Силовая броня: Nimble теряется (нет Чёрного Панциря)";
     } else note = "Чёрный Панцирь сохраняет Nimble в силовой броне";
   } else if (worn.some(i => ARMOR_POWER.has(i.system?.armorType) && isAeldariNimblePreservingArmor(i))) {

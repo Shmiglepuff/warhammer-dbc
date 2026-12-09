@@ -59,9 +59,7 @@ export function evaluatePsykerPass2(ctx) {
   if (psyFearRating > 0) {
     const combinedFear = Math.max(baseFearRating, psyFearRating);
     ctx.traitFearRating = paFearRating > 0 ? Math.min(4, combinedFear + paFearRating) : combinedFear;
-    system.fearRating = clawFear > 0
-      ? Math.max(ctx.traitFearRating, Math.min(2, ctx.traitFearRating + clawFear))
-      : ctx.traitFearRating;
+    system.fearRating = ctx.applyClawFear(ctx.traitFearRating);
   }
   if (psyWoundsBonus) ctx.traitWoundsBonus += psyWoundsBonus;
 

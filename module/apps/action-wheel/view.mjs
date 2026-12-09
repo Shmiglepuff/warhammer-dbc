@@ -6,11 +6,21 @@ import { nightTabFor, sceneState } from "../../nightlords/core.mjs";
 import { isNightShip, voidTerror } from "../../nightlords/void-hunt.mjs";
 import { getCombatantForActor, getTurnBudget } from "../../combat/auto-combat.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { WHEEL_R_OUT } from "../action-wheel-layout.mjs";
 import { shortName } from "./sectors-units.mjs";
 
 export const R_IN = 66;
-export const R_OUT = 144;
+export const R_OUT = WHEEL_R_OUT;
 export const R_SUB = 236;
+
+export function preferredWheelSide(segIndex, totalSectors) {
+  const n = Math.max(1, Number(totalSectors) || 1);
+  const idx = ((Number(segIndex) || 0) % n + n) % n;
+  const mid = ((idx * 360 / n) % 360 + 360) % 360;
+  if (mid <= 28 || mid >= 332) return "top";
+  if (mid >= 152 && mid <= 208) return "bottom";
+  return mid < 180 ? "right" : "left";
+}
 
 const rad = a => (a - 90) * Math.PI / 180;
 const pt = (r, a) => [r * Math.cos(rad(a)), r * Math.sin(rad(a))];
@@ -153,7 +163,6 @@ export function infoText(W, it) {
 export function subsHtml(W, i) {
   const s = W.sectors[i]; if (!s?.items?.length) return "";
   const n = s.items.length;
-  const sideRight = (W.screenX ?? (innerWidth / 2)) <= innerWidth * 0.56;
   const hasGroups = s.items.some(it => it.group);
   const cols = (!hasGroups && n > 10) ? 3 : 2;
   let bodyHtml = "";
@@ -174,7 +183,8 @@ export function subsHtml(W, i) {
   } else {
     bodyHtml = `<div class="aw-panel-grid" style="--cols:${cols}">${s.items.map((it, k) => chipHtml(it, k)).join("")}</div>`;
   }
-  return `<div class="aw-panel ${sideRight ? "right" : "left"}">
+  const initSide = preferredWheelSide(i, W.sectors.length);
+  return `<div class="aw-panel ${initSide}" data-side="${initSide}">
     <div class="aw-panel-head">
       <div class="aw-panel-h"><i class="wh-gi gi-${s.gi}"></i>${esc(s.label)}</div>
       ${targetPillHtml(W)}

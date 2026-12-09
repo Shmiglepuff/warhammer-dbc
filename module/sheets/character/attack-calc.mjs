@@ -9,26 +9,11 @@ import { GRIPS, MELEE_STANCES, checkMeleeTechnique, gripEffects, parseGrips } fr
 import { VEHICLE_AIM_TARGETS } from "../../constants/vehicle.mjs";
 import { qualityEffects } from "../../constants/quality.mjs";
 import { getCommandModifiers } from "../../combat/command.mjs";
+import { computeAimBonus, computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
 import { vehicleTargetAttackMods } from "../../combat/vehicle-defense.mjs";
 import { esc } from "../../helpers/html.mjs";
 
-/**
- * Расчёт бонуса Прицеливания (стр. 34, 166; Книга Аэльдари #1736 Eldar Accurate):
- *  • Eldar Accurate: Полу-прицеливание → Полное (+20), Полное → удвоение (+40).
- *  • Обычное Accurate: на одиночном выстреле (single) бонус Прицеливания ×2.
- */
-export function computeAimBonus(aimingMode, wp = {}, rofMode = "single", { blocked = false, extraAimMod = 0 } = {}) {
-  if (blocked || wp?.noAim || !aimingMode || aimingMode === "none") return 0;
-  const extra = Number(extraAimMod) || 0;
-  if (wp?.eldarAccurate) {
-    if (aimingMode === "half") return 20 + extra;
-    if (aimingMode === "full") return 40 + extra;
-    return 0;
-  }
-  const base = aimingMode === "half" ? 10 : aimingMode === "full" ? 20 : 0;
-  const accX2 = (wp?.accurate && rofMode === "single") ? 2 : 1;
-  return base * accX2 + extra;
-}
+export { computeAimBonus };
 
 /**
  * Единые границы полос дистанции (стр. 35): Короткая = ≤ ceil(effRng / 2).
@@ -211,21 +196,16 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   const tgtCond = tgtActor?.system?.conditions || {};
   const tgtStance = MELEE_STANCES[tgtActor?.system?.meleeStance || "standard"];
   const isEncumbered = (Number(actor.system.encumbrance?.current) || 0) > (Number(actor.system.encumbrance?.max) || Infinity);
-  const tgtSize = !tgtActor ? 0
-    : tgtActor.type === "horde" ? (Number(tgtActor.system?.derived?.magSize) || 0)
-    : (Number(tgtActor.system?.sizeTotal ?? tgtActor.system?.size) || 0);
-  const tgtHelpless = !!(tgtCond.unconscious || tgtCond.helpless);
-  const tgtNimbleFx = tgtActor?.system?.nimble;
-  const tgtNimbleBase = !tgtActor ? 0 : tgtNimbleFx ? tgtNimbleFx.value : Math.max(0, ...tgtActor.items
-    .filter(i => i.type === "trait" && /Nimble|Проворн/i.test(i.name))
-    .map(i => Number(i.system.rating) || 0), 0);
-  const tgtNimble = Math.max(tgtNimbleBase, Number(tgtActor?.system?.fieldNimble) || 0);
-  const tgtHolo = !!(!isMelee && !tgtIsVehicle && tgtActor?.system?.holoField);
-  const tgtClone = Number(tgtActor?.system?.cloneField?.bonus) || 0;
-  const effTgtSize = (!isMelee && wp.eldarPrecise && tgtSize < 0) ? 0 : tgtSize;
-  const postHoloRawSize = tgtSize + (vehDef.sizeDelta || 0);
-  const postHoloEffSize = (!isMelee && wp.eldarPrecise && postHoloRawSize < 0) ? 0 : postHoloRawSize;
-  const vehSizeDeltaMod = (postHoloEffSize - effTgtSize) * 10;
+  const tgtMods = computeTargetAttackModifiers(tgtActor, { isMelee, pointBlank: false, wp, vehDef: tgtIsVehicle ? vehDef : null });
+  const tgtSize = tgtMods.tgtSize;
+  const tgtHelpless = tgtMods.helpless;
+  const tgtNimbleFx = tgtMods.nimble;
+  const tgtNimble = tgtNimbleFx.rawValue;
+  const tgtHolo = tgtMods.holoMod !== 0;
+  const tgtClone = Math.abs(tgtMods.cloneMod);
+  const effTgtSize = tgtMods.effTgtSize;
+  const postHoloRawSize = tgtMods.postHoloRawSize;
+  const vehSizeDeltaMod = tgtMods.vehSizeDeltaMod;
 
   const commonMods = [
     ...vehDef.hitMods.map(m => ({ vehKey: m.key, label: m.label, value: m.mod, autoCheck: m.auto })),
@@ -233,8 +213,9 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
     ...(tgtHolo ? [{ label: "Голо-Поле Эльдар цели (Holo-Field)", value: -20, autoCheck: true }] : []),
     ...(tgtClone > 0 ? [{ label: `Клонирующее Поле цели (−${tgtClone})`, value: -tgtClone, autoCheck: true }] : []),
     ...(!isMelee && wp.impulse ? [{ label: "Импульсное (очередь; ×2 без движения)", value: 10 }] : []),
-    ...(tgtNimble && !(tgtCond.stunned || tgtHelpless) ? [{ label: `Цель Проворна (Nimble ${tgtNimble})`, value: -tgtNimble, autoCheck: true }] : []),
-    ...(!tgtNimble && tgtNimbleFx?.base && tgtNimbleFx.note ? [{ label: `Nimble цели снят: ${tgtNimbleFx.note}`, value: 0 }] : []),
+    ...(tgtNimbleFx.value > 0 ? [{ label: `Цель Проворна (Nimble ${tgtNimbleFx.value})`, value: -tgtNimbleFx.value, autoCheck: true }] : []),
+    ...(tgtNimble > 0 && tgtNimbleFx.suppressed ? [{ label: `Nimble ${tgtNimble} цели снят (Оглушена/Беспомощна)`, value: 0 }] : []),
+    ...(!tgtNimble && tgtNimbleFx.base && tgtNimbleFx.note ? [{ label: `Nimble цели снят: ${tgtNimbleFx.note}`, value: 0 }] : []),
     ...(effTgtSize ? [{ label: `Размер цели ${effTgtSize > 0 ? "+" : ""}${effTgtSize}`, value: effTgtSize * 10, autoCheck: true }] : []),
     { label: "Усталость", value: -10, autoCheck: hasFatigue && fatiguePen !== 0 },
     { label: "Перевес", value: -10, autoCheck: isEncumbered },
@@ -243,7 +224,7 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
     { label: "Тьма", value: isMelee ? -20 : -30 },
     { label: "Ослеплён", value: isMelee ? -30 : -99, autofail: !isMelee, autoCheck: !!actor.system.conditions?.blinded },
     ...(isMelee ? [{ label: "Сам лежит", value: -20, autoCheck: !!actor.system.conditions?.prone }] : []),
-    { label: "Цель лежит", value: isMelee ? 20 : -20, autoCheck: !!tgtCond.prone },
+    { label: "Цель лежит", value: isMelee ? 20 : -20, autoCheck: !!tgtCond.prone, proneTgt: !isMelee },
     { label: "Цель бежит", value: isMelee ? 20 : -20 },
     { label: "Цель Оглушена", value: 20, autoCheck: !!tgtCond.stunned },
     tgtDeathWorld
@@ -322,7 +303,7 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
     targets, targetTok, tgtActor, tgtIsVehicle, tgtDeathWorld, vehDef,
     techBonus, charVal, hasFatigue, fatiguePen, effMagMax,
     rofModes, csMod, aimTargets,
-    tgtCond, tgtStance, tgtSize, tgtHelpless, tgtNimble, postHoloRawSize,
+    tgtCond, tgtStance, tgtSize, effTgtSize, tgtHelpless, tgtNimble, tgtNimbleFx, postHoloRawSize,
     commonMods, specificMods, modConds, ammoConds, condModList,
     swiftChk, lightChk, pbRange, atkRange, rngMult, rngAdd, rangeZones,
     cmdAtk, fortressHatredMods

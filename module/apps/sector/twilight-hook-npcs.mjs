@@ -590,12 +590,14 @@ export async function ensureTwilightHookNPCs() {
         name: spec.name,
         actorLink: spec.actorLink,
         disposition: spec.disposition,
+        displayName: 30,
         width: dim,
         height: dim,
         texture: { src: tImg }
       },
       flags: {
         [NS]: {
+          setupDone: true,
           twilightHookNpcId: spec.key,
           twilightHookBrand: spec.brand,
           twilightHookRole: spec.role

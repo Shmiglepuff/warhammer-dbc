@@ -2,6 +2,7 @@
 // Выполнение броска атаки из диалога, запуск атаки с приёмом и безоружная атака.
 
 import { _executeAttackRoll } from "../../combat/attack.mjs";
+import { computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
 import { MELEE_STANCES, MELEE_TECHNIQUES } from "../../constants/combat.mjs";
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
@@ -172,12 +173,23 @@ export async function showAttackDialogNoWeapon(sheet, techDef) {
   const stance = actor.system.meleeStance || "standard";
   const stBon = MELEE_STANCES[stance]?.wsBonus ?? 0;
   const fatigue = sheet._getFatiguePenalty("ws");
+  const ac = actor.system.conditions || {};
+  const atkCond = (ac.blinded ? -30 : 0) + (ac.prone ? -20 : 0);
+  // Учитываем модификаторы текущей цели (Размер, Nimble, Клон-поле, Стойка, Оглушён, Лежит, Беспомощен).
+  const tgtActor = [...(game.user?.targets ?? [])][0]?.actor ?? null;
+  const tgtMods = computeTargetAttackModifiers(tgtActor, { isMelee: true });
   const baseBon = techDef.isBase ? 0 : 10;
-  const final = ws + baseBon + techDef.wsBonus + stBon + fatigue;
+  const final = ws + baseBon + techDef.wsBonus + stBon + fatigue + atkCond + tgtMods.totalMod;
 
   const roll = await new Roll("1d100").evaluate();
   const rv = roll.total;
   const test = evalTest(rv, final, testOpts(actor, "ws"));
+  if (tgtMods.helpless && !test.success) {
+    test.success = true;
+    test.deg = 1;
+    test.critFail = false;
+    test.autoFail = false;
+  }
   const hit = test.success;
   const deg = test.deg;
   const wsB = Math.max(1, actor.system.characteristics.ws?.bonus ?? 1);
@@ -239,9 +251,10 @@ export async function showAttackDialogNoWeapon(sheet, techDef) {
             data-damage-type="${esc(techDef.damageType || "impact")}" data-subtype="Cr"
             data-hit-location="${esc(hitLocLabel)}" data-melee-size="${atkSize}"
             data-primitive="${techDef.ignorePrimitive ? 0 : 1}" data-extreme="${hasExtreme ? 1 : 0}"
+            data-helpless="${tgtMods.helpless ? 1 : 0}"
             data-stun-only="${techDef.stunOnly ? 1 : 0}"
             data-weapon-name="${esc(techDef.label)}" data-attacker="${esc(actor.name)}">
-            Применить урон: ${dmgRoll.total} → ${esc(hitLocLabel)}
+            Применить урон: ${dmgRoll.total}${tgtMods.helpless ? " (×2 Беспомощна)" : ""} → ${esc(hitLocLabel)}
           </button>
         </div>`;
     } catch (e) { console.error("Безоружный урон:", e); }
@@ -261,6 +274,9 @@ export async function showAttackDialogNoWeapon(sheet, techDef) {
           ${stBon !== 0 ? ` стойка ${stBon >= 0 ? "+" : ""}${stBon}` : ""}
           ${techDef.wsBonus !== 0 ? ` ${techDef.wsBonus >= 0 ? "+" : ""}${techDef.wsBonus}` : ""}
           ${fatigue !== 0 ? ` усталость ${fatigue}` : ""}
+          ${atkCond !== 0 ? ` состояния ${atkCond}` : ""}
+          ${tgtMods.parts.length ? ` · цель: ${esc(tgtMods.parts.join(", "))}` : ""}
+          ${tgtMods.helpless ? ` · Беспомощна (авто-попадание)` : ""}
           → Порог: <b>${final}</b>
         </div>
         <div class="roll-dice">Бросок: <b>${rv}</b></div>

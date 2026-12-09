@@ -28,15 +28,24 @@ import { resolveCanonicalItem, diffItemPatch } from "./match-diff.mjs";
 
 function computeUpdatedMarkerBonuses(charParts, prevBonuses = []) {
   const usedPrev = new Set();
+  const charOnly = charParts.filter(p => p.kind === "char");
+  // Сначала бронируем совпадения для фиксированных (однозначных) бонусов,
+  // чтобы выбор «X или Y» / «любой характеристики» не перехватил чужой слот.
+  for (const p of charOnly) {
+    if (p.stats.length !== 1) continue;
+    for (let i = 0; i < prevBonuses.length; i++) {
+      if (usedPrev.has(i)) continue;
+      if (prevBonuses[i]?.stat === p.stats[0]) { usedPrev.add(i); break; }
+    }
+  }
   const out = [];
-  for (const p of charParts) {
-    if (p.kind !== "char") continue;
+  for (const p of charOnly) {
     const val = p.sign * p.amount;
     if (p.stats.length === 1) {
       out.push({ stat: p.stats[0], value: val });
       continue;
     }
-    // Выбор «X или Y»: сохраняем ранее выбранную игроком характеристику!
+    // Выбор «X или Y» / «любой характеристики»: сохраняем ранее выбранную игроком характеристику!
     let picked = null;
     for (let i = 0; i < prevBonuses.length; i++) {
       if (usedPrev.has(i)) continue;
@@ -365,9 +374,34 @@ function planEliteSync(actor, catalog, items, { actorPatch, mergeItemUpdate, ite
       thisEliteTouched = true;
     }
 
-    // 1c. Фиксированные Unnatural X (+N) из freeTraits.
+    // 1c. Фиксированные Unnatural X (+N) и Fear (N) из freeTraits (обновляем рейтинг, если изменился в книге).
     for (const rawTok of freeTokens) {
       if (/\s+или\s+/i.test(rawTok)) continue;
+      const fm = rawTok.match(/^Fear\s*\(\+?(\d+)\)$/i);
+      if (fm) {
+        const wantFear = Number(fm[1]) || 0;
+        const ex = items.find(it =>
+          it.type === "trait"
+          && !handledEliteTraitIds.has(it.id ?? it._id)
+          && getFlagSafe(it, "lockSync") !== true
+          && nameVariants.has(normSyncName(getFlagSafe(it, "eliteGrant") || ""))
+          && /^(?:Fear|Страх)\b/i.test(it.name || "")
+        );
+        const curFear = Number(ex?.system?.effects?.fearRating) || Number(ex?.system?.rating) || 0;
+        if (ex && wantFear > 0 && curFear !== wantFear) {
+          handledEliteTraitIds.add(ex.id ?? ex._id);
+          mergeItemUpdate({
+            _id: ex.id ?? ex._id,
+            name: `Fear (${wantFear}) / Страх (${wantFear})`,
+            "system.hasRating": true,
+            "system.rating": wantFear,
+            "system.effects.fearRating": wantFear
+          });
+          stats.eliteTraitsUpdated++;
+          thisEliteTouched = true;
+        }
+        continue;
+      }
       const m = rawTok.match(/^Unnatural\s+(\S+)\s*\(\+?(\d+)\)$/i);
       if (!m || !CHAR_MAP[m[1]]) continue;
       const statKey = CHAR_MAP[m[1]];

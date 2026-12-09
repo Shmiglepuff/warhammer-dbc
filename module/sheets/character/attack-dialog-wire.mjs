@@ -3,6 +3,7 @@
 
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
+import { esc } from "../../helpers/html.mjs";
 import { decorateCogFrame } from "../v2/legacy-sheet.mjs";
 import { classifyRangeDistance, computeAimBonus } from "./attack-calc.mjs";
 
@@ -116,28 +117,28 @@ export function wireAttackDialog(dialog, sheet, m, state) {
     const disp = q("#atk-total-display");
     if (disp) { disp.textContent = String(total); disp.classList.remove("is-fail"); }
 
+    const picked = [...qAll(".atk-mod-cb:checked")];
+    const names = picked.map(cb => (cb.closest("label")?.textContent || "").trim().replace(/\s+/g, " "));
     const parts = [
       [CHARACTERISTICS[ck]?.abbr ?? ck, cTot, true],
       ["Оружие", (sys.attackBonus || 0) + wpAttackMod], ["Хват", gripWs], ["Стойка", stanceBonus],
       ["Приём", techBonus], ["Боеприпас", ammoAtkMod], [rofEl?.dataset.short || "Режим", rofBon],
-      ["Прицел", aimBon], ["Цель прицела", aimPen], ["Ситуации", modsSit], ["Боеприпас (усл.)", modsAmmo],
+      ["Прицел", aimBon], ["Цель прицела", aimPen], ["Ситуации", modsSit, false, picked.length > 0, names.join(", ")], ["Боеприпас (усл.)", modsAmmo],
       ["Таланты", modsTal], ["Особая атака", extra], ["Доп.", mod]
     ];
     const bd = q("#atk-breakdown");
     if (bd) {
       bd.innerHTML = parts
-        .filter(([, v, keep]) => keep || v)
-        .map(([n, v, first]) => `<span class="a3-bd ${first ? "base" : (v > 0 ? "pos" : "neg")}">${n} <b>${first ? v : sgn(v)}</b></span>`)
+        .filter(([, v, keep, keepZero]) => keep || v || keepZero)
+        .map(([n, v, first, , tip]) => `<span class="a3-bd ${first ? "base" : (v > 0 ? "pos" : v < 0 ? "neg" : "")}"${tip ? ` data-tooltip="${esc(tip)}"` : ""}>${n} <b>${first ? v : sgn(v)}</b></span>`)
         .join("") + `<span class="a3-bd eq">= <b>${total}</b></span>`;
     }
 
-    const picked = [...qAll(".atk-mod-cb:checked")];
-    const names = picked.map(cb => (cb.closest("label")?.textContent || "").trim().replace(/\s+/g, " "));
     const hint = q(".av-adv-hint");
     if (hint) {
       if (picked.length) {
         hint.classList.add("is-active");
-        hint.textContent = `— активно ${picked.length}${modsSit ? ` (${sgn(modsSit)})` : ""}: ${names.join(", ")}`;
+        hint.textContent = `— активно ${picked.length} (${sgn(modsSit)}): ${names.join(", ")}`;
       } else {
         hint.classList.remove("is-active");
         hint.textContent = "— разверни, если нужны";
@@ -181,9 +182,21 @@ export function wireAttackDialog(dialog, sheet, m, state) {
   let lastVehPb = false;
   const syncRz = (recalc = true) => {
     qAll(".a3-rz[data-rz]").forEach(z => z.classList.toggle("is-on", !!rzCb(z.dataset.rz)?.checked));
+    const isPb = !!rzCb("pb")?.checked || !!q("#atk-pointblank")?.checked;
+    // Стрельба по лежачей цели в упор идёт без штрафа −20 (корбук, стр. 32).
+    let proneChanged = false;
+    const proneCb = q(".atk-mod-cb[data-prone-tgt='1']");
+    if (proneCb) {
+      const nextVal = isPb ? "0" : "-20";
+      if (proneCb.dataset.value !== nextVal) {
+        proneCb.dataset.value = nextVal;
+        proneChanged = true;
+      }
+      const lblSpan = proneCb.closest("label")?.querySelector("span");
+      if (lblSpan) lblSpan.textContent = isPb ? "Цель лежит (±0 в упор)" : "Цель лежит (-20)";
+    }
     let holoChanged = false;
     if (vehDef.blockAim || vehDef.sizeDelta) {
-      const isPb = !!rzCb("pb")?.checked || !!q("#atk-pointblank")?.checked;
       if (isPb !== lastVehPb) {
         lastVehPb = isPb;
         for (const vk of ["veh_holo", "veh_holo_size"]) {
@@ -195,7 +208,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
         }
       }
     }
-    if (holoChanged && recalc) updateTotal();
+    if ((holoChanged || proneChanged) && recalc) updateTotal();
   };
 
   qAll(".a3-rz[data-rz]").forEach(z => z.addEventListener("click", () => {

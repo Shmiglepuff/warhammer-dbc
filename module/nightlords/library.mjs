@@ -101,11 +101,11 @@ export const NL_NECRO_OBSOLETE = {
     "Tomb Relay / Гробничный Ретранслятор"
   ]
 };
-/** Повелитель Когтя v13 + Liber Noctis Revised: устаревшие переименованные/слитые записи (строго по папкам элиток). */
+/** Повелитель Когтя: устаревшие переименованные/убранные записи (строго по папкам элиток). */
 export const NL_CLAWLORD_OBSOLETE = {
   folder: "Повелитель Когтя",
-  traits: ["Коготь", "Власть до первой слабости (изъян)"],
-  talents: ["No Fallen Left / Никого не оставить", "Night Tactics / Ночная Тактика", "Blooded Pack / Стая Крови", "Sentence the Rival / Приговор Сопернику", "Vox of the Hunt / Вокс Охоты", "Pincer / Клещи"]
+  traits: ["Коготь", "Власть до первой слабости (изъян)", "Трон на Лезвии (изъян)"],
+  talents: ["No Fallen Left / Никого не оставить", "Night Tactics / Ночная Тактика", "Blooded Pack / Стая Крови", "Sentence the Rival / Приговор Сопернику", "Vox of the Hunt / Вокс Охоты", "Jaw of the Claw / Хватка Когтя"]
 };
 export const NL_ELITES_OBSOLETE = [
   NL_CLAWLORD_OBSOLETE,

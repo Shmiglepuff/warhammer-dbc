@@ -40,7 +40,7 @@ export const RACES = {
     // Расовые Черты с авто-эффектами (создаются на акторе при применении расы)
     traits: [
       { name: "Amphibious / Амфибия", benefit: "Дышит под водой; перебрасывает Плавание.", effects: {} },
-      { name: "Nimble / Проворный", benefit: "Атакующим по нему −Ag.b к попаданию.", rating: 10, hasRating: true, effects: {} },
+      { name: "Nimble / Проворный", benefit: "Атакующим по нему −10 к попаданию (корбук, стр. 109; сохраняется в силовой броне благодаря Чёрному Панцирю).", rating: 10, hasRating: true, effects: {} },
       { name: "Size (1) / Размер (1)", benefit: "Размер +1 к SPD.", rating: 1, hasRating: true, effects: { sizeMod: 1 } },
       { name: "Unnatural Strength (4) / Сверхъестественная Сила (4)", benefit: "+4 к Бонусу Силы.", rating: 4, hasRating: true, effects: { charBonusStat: "s", charBonusValue: 4 } },
       { name: "Unnatural Toughness (4) / Сверхъестественная Стойкость (4)", benefit: "+4 к Бонусу Стойкости.", rating: 4, hasRating: true, effects: { charBonusStat: "t", charBonusValue: 4 } },
@@ -57,7 +57,7 @@ export const RACES = {
     skills: "Athletics+10, Awareness+10, Common Lore (Imperium, War), Dodge+10, Forbidden Lore (Heresy, Daemons), Linguistics (High Gothic, Low Gothic, Battle Cant), Parry+20, Scrutiny, Scholastic Lore (любые 2)",
     talents: ["Ambidextrous", "Bulging Biceps", "Heightened Senses (All)", "Jaded", "Nerves of Steel", "Quick Draw", "Resistance (Cold, Heat, Poisons, Psychic Powers)", "Unarmed Warrior", "Legion Weapon Training", "Exotic Weapon Training (Оружие Кустодиев)"],
     traits: [
-      { name: "Nimble / Проворный", benefit: "Атакующим по нему −A.b к попаданию.", rating: 10, hasRating: true, effects: {} },
+      { name: "Nimble / Проворный", benefit: "Атакующим по нему −10 к попаданию (корбук, стр. 109).", rating: 10, hasRating: true, effects: {} },
       { name: "Size (1) / Размер (1)", benefit: "Размер +1 к SPD.", rating: 1, hasRating: true, effects: { sizeMod: 1 } },
       { name: "Unnatural Strength (5) / Сверхъестественная Сила (5)", benefit: "+5 к Бонусу Силы.", rating: 5, hasRating: true, effects: { charBonusStat: "s", charBonusValue: 5 } },
       { name: "Unnatural Toughness (5) / Сверхъестественная Стойкость (5)", benefit: "+5 к Бонусу Стойкости.", rating: 5, hasRating: true, effects: { charBonusStat: "t", charBonusValue: 5 } },
@@ -75,7 +75,7 @@ export const RACES = {
     chars: { ws:30, bs:30, s:25, t:25, ag:30, int:35, per:30, wp:30, fel:30 },
     bonusRolls: 2, bonusPoints: 7, charShift: 1,
     traits: [
-      { name: "Nimble / Проворный", benefit: "Атакующим по нему −A.b к попаданию.", rating: 10, hasRating: true, effects: {} },
+      { name: "Nimble / Проворный", benefit: "Атакующим по нему −10 к попаданию (корбук, стр. 109).", rating: 10, hasRating: true, effects: {} },
       { name: "Psyker / Псайкер", benefit: "PR 0. Древнее Мастерство (см. вкладку ПСИ). Отметьте «Пси-Пробуждение».", rating: 0, hasRating: true, effects: {} },
       { name: "Unnatural Agility (4) / Сверхъест. Ловкость (4)", benefit: "+4 к Бонусу Ловкости.", rating: 4, hasRating: true, effects: { charBonusStat: "ag", charBonusValue: 4 } },
       { name: "Unnatural Perception (4) / Сверхъест. Восприятие (4)", benefit: "+4 к Бонусу Восприятия.", rating: 4, hasRating: true, effects: { charBonusStat: "per", charBonusValue: 4 } },
@@ -101,7 +101,7 @@ export const RACES = {
     bonusRolls: 2, bonusPoints: 7, charShift: 1,
     traits: [
       { name: "Dark Sight / Тёмное Зрение", benefit: "Видит в темноте без штрафов.", effects: {} },
-      { name: "Nimble / Проворный", benefit: "Атакующим по нему −A.b к попаданию.", rating: 10, hasRating: true, effects: {} },
+      { name: "Nimble / Проворный", benefit: "Атакующим по нему −10 к попаданию (корбук, стр. 109).", rating: 10, hasRating: true, effects: {} },
       { name: "Psyker / Псайкер", benefit: "PR 0, Связанный. Не может развивать дар без обучения у эльдарского варлока/провидца (см. «Тёмная Душа»). Парии действуют на него как на псайкера.", rating: 0, hasRating: true, effects: {} },
       { name: "Unnatural Agility (4) / Сверхъест. Ловкость (4)", benefit: "+4 к Бонусу Ловкости.", rating: 4, hasRating: true, effects: { charBonusStat: "ag", charBonusValue: 4 } },
       { name: "Unnatural Perception (4) / Сверхъест. Восприятие (4)", benefit: "+4 к Бонусу Восприятия.", rating: 4, hasRating: true, effects: { charBonusStat: "per", charBonusValue: 4 } },
@@ -160,7 +160,7 @@ export const RACES = {
     fateBase: 1,
     talents: ["Bastion of Iron Will / Оплот Железной Воли"],
     traits: [
-      { name: "Nimble / Проворный", benefit: "Атакующим по нему −A.b к попаданию.", rating: 10, hasRating: true, effects: {} },
+      { name: "Nimble / Проворный", benefit: "Атакующим по нему −10 к попаданию (корбук, стр. 109).", rating: 10, hasRating: true, effects: {} },
       { name: "Дары Цегораха / Базовые Черты Арлекина",
         benefit: "Natural Weapons (A.b, Кулаки; Extreme 8). Nimble (+10). Soul-Bound (Цегорах, защита Чёрной Библиотеки). Unnatural WS (+4), Unnatural BS (+4), Unnatural W (+2), Unnatural A (6/+2 сверх прошлых 4), Unnatural P (6/+2 сверх прошлых 4), Unnatural Senses (A.b). Сохраняет трейты прошлых архетипов. Автопроходит любые тесты против Страха (даже сверхъестественного). Теряет штрафы Illiengau (Эльдар) и Dorchacarrec (Друкхари), но сохраняет бонусы. Им труднее манипулировать; угрозы расе/камням душ/поглощению Хаосом не действуют — душа всегда возвращается к Цегораху.",
         effects: { charBonuses: [{ stat: "ws", value: 4 }, { stat: "bs", value: 4 }, { stat: "wp", value: 2 }, { stat: "ag", value: 2 }, { stat: "per", value: 2 }] } },
