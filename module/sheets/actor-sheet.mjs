@@ -90,6 +90,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     const { whTabOn, tabNeed } = resolveTabNeed(this, options);
     context.whTabOn = whTabOn;
 
+    const isChar = this.actor.type === "character";
     const hasItems = (this.actor.items?.size ?? this.actor.items?.length ?? 0) > 0;
     const isBlankCharacter = isChar
       && !this.actor.getFlag("warhammer-dbc", "setupDone")
