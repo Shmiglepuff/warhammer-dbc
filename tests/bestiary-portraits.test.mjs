@@ -37,23 +37,33 @@ test("BESTIARY_ART_KEYS defines 149 unique canonical archetypes and all 149 are 
   assert.deepEqual(unused, [], `Found unused BESTIARY_ART_KEYS: ${unused.join(", ")}`);
 });
 
-test("every Bestiary Forge catalog entry resolves to existing portrait, token, and thumb .webp files on disk", () => {
+test("every Bestiary Forge catalog entry resolves to its own dedicated portrait, token, and thumb .webp (zero fallbacks)", () => {
   const catalog = forgeCatalog();
   const broken = [];
-  const checked = new Set();
+  const mismatched = [];
+  const uniquePortraits = new Set();
+
+  for (const k of BESTIARY_ART_KEYS) {
+    for (const dir of ["portraits", "tokens", "thumbs"]) {
+      const p = path.join(ROOT, "assets", "bestiary", dir, `${k}.webp`);
+      if (!fs.existsSync(p)) broken.push(`${dir}/${k}.webp`);
+    }
+  }
 
   for (const entry of catalog) {
     const art = resolveBestiaryArt({ ...entry, img: "" });
+    uniquePortraits.add(art.img);
+    if (!art.img.endsWith(`/portraits/${art.key}.webp`)) mismatched.push(`img:${art.key}->${art.img}`);
+    if (!art.token.endsWith(`/tokens/${art.key}.webp`)) mismatched.push(`token:${art.key}->${art.token}`);
+    if (!art.thumb.endsWith(`/thumbs/${art.key}.webp`)) mismatched.push(`thumb:${art.key}->${art.thumb}`);
     for (const [kind, url] of [["portrait", art.img], ["token", art.token], ["thumb", art.thumb]]) {
-      if (checked.has(url)) continue;
-      checked.add(url);
       const diskPath = toDiskPath(url);
-      if (!fs.existsSync(diskPath)) {
-        broken.push(`${kind}:${art.key} -> ${url}`);
-      }
+      if (!fs.existsSync(diskPath)) broken.push(`${kind}:${art.key} -> ${url}`);
     }
   }
   assert.deepEqual(broken, [], `Broken bestiary asset URLs: ${broken.slice(0, 10).join("; ")}`);
+  assert.deepEqual(mismatched, [], `Fallback art detected (expected 1:1 unique file per key): ${mismatched.slice(0, 10).join("; ")}`);
+  assert.equal(uniquePortraits.size, BESTIARY_ART_KEYS.length, "Expected all 149 keys to resolve to 149 unique portraits");
 });
 
 test("bestiaryArtKey regex routing regressions stay fixed (Lamenters, Skitarii Ranger, Fire Dragon, Exodite beasts, Drukhari Grotesque)", () => {

@@ -20,5 +20,17 @@
 - Круглые токены персонажей делать с объёмной текстурированной окантовкой цвета фракции и плотным кадрированием по лицу/голове и плечам.
 
 ## 4. Git и публикация обновлений
-- Репозиторий проекта: `https://github.com/Shmiglepuff/warhammer-dbc`.
-- Чтобы не создавать конфликтов с основной веткой `main`, все обновления вести, коммитить и пушить в **отдельный бренч** (например, `bestiary-canonical-art`, `feat/...`, `art/...`), никогда не пушить напрямую в `main` и не делать force-push в `main`.
+- Репозиторий проекта: `https://github.com/Shmiglepuff/warhammer-dbc` (локальный GCM-аккаунт для пуша: `zbezhinskiyeduard-create`).
+- Чтобы не создавать конфликтов с основной веткой `main`, все текущие обновления вести, коммитить и пушить в **отдельный бренч** (например, `bestiary-canonical-art`, `feat/...`, `art/...`); сливать в `main` и выпускать тег релиза только по явному запросу пользователя, никогда не делать force-push в `main`.
+
+## 5. Актуальные ссылки на книги правил (Google Docs)
+Всегда сверять правила, статы, механики, снаряжение и таблицы с этими первоисточниками:
+1. **Книга Аэльдари:** https://docs.google.com/document/d/1xeMIP4S_nYzG_SRT8tfBMUlL-nsPVW2iCQTsofxsqOk/edit?tab=t.0
+2. **Книга Аэльдари: Ответвления:** https://docs.google.com/document/d/1Acj7XDwXvS3eAuIwlqODp0Q-p_3n_1ZVlhvpRIbQdT8/edit?tab=t.xy7cee2z9oj6
+3. **Книга Демонических Оболочек:** https://docs.google.com/document/d/1Q1mFlX1t20XsIfV1yxk-lINKY_t8nQPLO80KjiKGDrs/edit?usp=sharing
+4. **Книга Болезней:** https://docs.google.com/document/d/1T3caZmNaCzKD5kWN_agLeHeWhDS_w_4cHLgL8xWM1KA/edit?usp=sharing
+5. **Книга Аэльдари: Техника:** https://docs.google.com/document/d/159L3KNHn5kTf6axvazydc7QBvxZVxaCNtA1SVHTEg6E/edit?tab=t.0
+6. **Предсказания:** https://docs.google.com/document/d/1XoVhQuwwRALUcSZls-A3S0-9v5nxycbVodGmkwl07CA/edit?tab=t.0
+7. **Силовая броня: без шлема и особенности:** https://docs.google.com/document/d/1vfrTNAtE8fisRC9R93DSvznYqCD4wJLSISVhG0JhWTc/edit?tab=t.0
+8. **Книга Битв:** https://docs.google.com/document/d/1vnc7fzwAGZzpcvk-KLO3BvQYuHj_PgtbmETq3r1erTQ/edit?tab=t.0
+9. **Книга Пустоты:** https://docs.google.com/document/d/1GhFwrGITJQuCHuhgbSsysGIek9LDiLQ6MzpCWPCJqvs/edit?tab=t.0
