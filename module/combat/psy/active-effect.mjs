@@ -7,13 +7,19 @@ import { evaluatePsyEffects } from "./evaluate.mjs";
 const AE_ADD = 2;
 const AE_UPGRADE = 4;
 
-/** Проверяет, содержит ли оценённый эффект психосилы параметры баффа/дебаффа для ActiveEffect. */
+/** Проверяет, содержит ли оценённый эффект психосилы/техночуда параметры баффа/дебаффа для ActiveEffect. */
 export function hasPsyBuffEffect(evaluated) {
   if (!evaluated) return false;
   return Boolean(
     evaluated.charBonuses?.length ||
     evaluated.charValueBonuses?.length ||
     evaluated.armourAll ||
+    evaluated.naturalArmour ||
+    evaluated.apAll ||
+    evaluated.apHead ||
+    evaluated.apBody ||
+    evaluated.apArms ||
+    evaluated.apLegs ||
     evaluated.initMod ||
     evaluated.speedMod ||
     evaluated.flyerRating > 0 ||
@@ -32,15 +38,18 @@ export function hasPsyBuffEffect(evaluated) {
 
 /**
  * Строит данные Foundry ActiveEffect (`changes` с ключами `wda.*`, `duration`,
- * `flags["warhammer-dbc"].psyEffect`) для наложения баффа/дебаффа психосилы на любого актора.
+ * `flags["warhammer-dbc"].psyEffect`) для наложения баффа/дебаффа психосилы или техночуда на любого актора.
  */
 export function buildPsyActiveEffectData(item, evaluated, {
   durationRounds = null,
   casterActorUuid = "",
-  sourceLabel = ""
+  sourceLabel = "",
+  sourceKind = ""
 } = {}) {
-  const ev = evaluated || evaluatePsyEffects(item);
-  const powerName = String(sourceLabel || item?.name || "Эффект психосилы");
+  const effSourceKind = String(sourceKind || evaluated?.sourceKind || (item?.type === "techPower" ? "tech" : "psy"));
+  const ev = evaluated || evaluatePsyEffects(item, { sourceKind: effSourceKind, allowRawChars: effSourceKind === "tech" });
+  const forceFieldNature = String(ev.shieldNature || (effSourceKind === "tech" ? "technological" : "warp"));
+  const powerName = String(sourceLabel || item?.name || (effSourceKind === "tech" ? "Эффект техночуда" : "Эффект психосилы"));
   const powerId = String(item?.id || item?._id || "");
   const img = String(item?.img || "icons/svg/daze.svg");
 
@@ -53,8 +62,23 @@ export function buildPsyActiveEffectData(item, evaluated, {
     if (!cb?.stat || !cb.value) continue;
     changes.push({ key: `wda.char.${cb.stat}.mod`, mode: AE_ADD, value: String(cb.value) });
   }
-  if (ev.armourAll) {
-    changes.push({ key: "wda.armour.all", mode: AE_ADD, value: String(ev.armourAll) });
+  const totalArmourAll = (Number(ev.armourAll) || 0) + (Number(ev.apAll) || 0) + (Number(ev.naturalArmour) || 0);
+  if (totalArmourAll) {
+    changes.push({ key: "wda.armour.all", mode: AE_ADD, value: String(totalArmourAll) });
+  }
+  if (ev.apHead) {
+    changes.push({ key: "wda.armour.head", mode: AE_ADD, value: String(ev.apHead) });
+  }
+  if (ev.apBody) {
+    changes.push({ key: "wda.armour.body", mode: AE_ADD, value: String(ev.apBody) });
+  }
+  if (ev.apArms) {
+    changes.push({ key: "wda.armour.leftArm", mode: AE_ADD, value: String(ev.apArms) });
+    changes.push({ key: "wda.armour.rightArm", mode: AE_ADD, value: String(ev.apArms) });
+  }
+  if (ev.apLegs) {
+    changes.push({ key: "wda.armour.leftLeg", mode: AE_ADD, value: String(ev.apLegs) });
+    changes.push({ key: "wda.armour.rightLeg", mode: AE_ADD, value: String(ev.apLegs) });
   }
   if (ev.initMod) {
     changes.push({ key: "wda.init", mode: AE_ADD, value: String(ev.initMod) });
@@ -104,6 +128,7 @@ export function buildPsyActiveEffectData(item, evaluated, {
     flags: {
       [NS]: {
         psyEffect: {
+          sourceKind: effSourceKind,
           powerName,
           powerId,
           casterActorUuid: String(casterActorUuid || ""),
@@ -112,6 +137,7 @@ export function buildPsyActiveEffectData(item, evaluated, {
           rerollRule: ev.rerollRule || "",
           phenomenaMod: Number(ev.phenomenaMod) || 0,
           forceFieldRating: Number(ev.forceFieldRating) || 0,
+          forceFieldNature,
           fearRating: Number(ev.fearRating) || 0,
           fearAura: Boolean(ev.fearAura),
           extraReactions: Number(ev.extraReactions) || 0,

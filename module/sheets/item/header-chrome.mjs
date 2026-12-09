@@ -6,6 +6,8 @@ import { ITEM_QUALITY, normQuality, qualityAcqMod,
 import { SHIELD_STATUS }                             from "../../constants/shield-enums.mjs";
 import { PSY_POWER_TYPES }                           from "../../constants/psyker.mjs";
 import { TECH_MIRACLE_TYPES }                        from "../../constants/tech.mjs";
+import { techMeta }                                  from "../../constants/tech-header.mjs";
+import { SKILLS_DEF, GROUP_SKILLS_DEF }              from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }                from "../../constants/characteristics.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES }         from "../../constants/disciplines.mjs";
 import { WEAPON_CLASSES, DAMAGE_TYPES, WEAPON_TYPES } from "../../constants/items.mjs";
@@ -43,6 +45,15 @@ const IMPLANT_CAT_LABELS = {
   mechanicus: "Механикус", mechEnergy: "Механикус", mechFocus: "Механикус", mechOther: "Механикус",
   mechadendrite: "Механикус", bionic: "Бионика", cybernetic: "Кибернетика", psybernetic: "Псибернетика",
   archeotech: "Археотех", skitarii: "Скитарии", bioimplant: "Биоимплант", necrodermal: "Гробничная"
+};
+
+const TECH_SKILL_ABBR = {
+  techUse: "Тех", logic: "Лог", medicae: "Мед", awareness: "Бдит",
+  security: "Без", trade: "Рем", scrutiny: "Прон", athletics: "Атл",
+  command: "Ком", operate: "Упр", psyniscience: "Псин", dodge: "Укл",
+  parry: "Пар", deceive: "Обм", intimidate: "Зап", stealth: "Скр",
+  survival: "Выж", acrobatics: "Акр", charm: "Обн", commerce: "Торг",
+  inquiry: "Доз", interrogate: "Допр", sleightOfHand: "ЛР"
 };
 
 /** Шапка листа: иконка и подпись типа, владелец, качество и сводка ключевых параметров. */
@@ -155,12 +166,55 @@ export function buildItemHeader(item) {
       }
       break;
     }
-    case "techPower":
-      add("Дисциплина", TECH_DISCIPLINES[s.discipline]?.label ?? "");
-      add("Тип", typeLabel(TECH_MIRACLE_TYPES, s.miracleType));
-      add("Цена", `⚙${s.cognitionCost ?? 0}${s.energyCost ? ` ⚡${s.energyCost}` : ""}`, "Затраты Познания / Энергии", "hi");
-      add("Дальн.", s.range);
+    case "techPower": {
+      const meta = techMeta(s);
+      const discLbl = TECH_DISCIPLINES[s.discipline]?.label ?? "";
+      add("Дисциплина", discLbl, s.subtype ? `${discLbl} · ${s.subtype}` : discLbl);
+
+      const mtKey = s.miracleType || "standard";
+      const mtDef = TECH_MIRACLE_TYPES[mtKey];
+      const isRated = ["imperative", "compensator", "manipula", "slavoslovie"].includes(mtKey);
+      const ratingVal = s.rating !== undefined && s.rating !== null && s.rating !== ""
+        ? Number(s.rating)
+        : (mtKey === "compensator" ? 0 : 1);
+      let mtLabel = mtDef?.label ?? mtKey;
+      if (isRated && Number.isFinite(ratingVal)) {
+        mtLabel = mtLabel.replace(/\(X[^)]*\)/i, `(${ratingVal})`);
+      }
+      const mtTip = mtKey === "slavoslovie"
+        ? `Славословие (${ratingVal}×5 мин)${s.compiled ? " · Скомпилировано" : ""}`
+        : (mtDef?.desc || mtLabel);
+      add("Тип", mtLabel, mtTip);
+
+      const cogTxt = String(s.cognitionCostFormula || "").trim() || String(s.cognitionCost ?? 0);
+      const enRaw = String(s.energyCostFormula || "").trim() || (Number(s.energyCost) > 0 ? String(s.energyCost) : "");
+      add("Цена", `⚙${cogTxt}${enRaw ? ` ⚡${enRaw}` : ""}`, "Затраты Когниции / Энергии", "hi");
+
+      if (meta.canProcess) {
+        add("Процесс", meta.sustainText, `Поддерживаемый процесс: ${meta.sustainText}`);
+      }
+
+      const requiresTest = s.requiresTest !== undefined ? Boolean(s.requiresTest) : mtKey !== "passive";
+      if (!requiresTest) {
+        add("Тест", "Авто", "Автоматическая активация (без теста)", "pen");
+      } else {
+        const sk = s.testSkill || "techUse";
+        const skDef = SKILLS_DEF[sk] || GROUP_SKILLS_DEF[sk];
+        const skAbbr = TECH_SKILL_ABBR[sk] || CHARACTERISTICS[sk]?.abbr || (skDef?.label ? skDef.label.slice(0, 4) : sk);
+        const skFull = skDef?.label || CHARACTERISTICS[sk]?.label || sk;
+        const tm = Number(s.testMod) || 0;
+        const tmStr = tm ? (tm > 0 ? `+${tm}` : `−${Math.abs(tm)}`) : "";
+        add("Тест", `${skAbbr}${tmStr}`, `Тест активации: ${skFull}${tmStr}`, "pen");
+      }
+
+      if (s.damage) {
+        const penTxt = String(s.penFormula || "").trim() || (Number(s.penetration) > 0 ? String(s.penetration) : "");
+        add("Урон", `${s.damage}${penTxt ? ` Пб ${penTxt}` : ""}`, "Основной профиль урона", "hi");
+      }
+      if (s.range) add("Дальн.", s.range, "Дальность действия");
+      if (Number(s.cost) > 0) add("Опыт", `${s.cost} XP`, "Стоимость изучения в опыте");
       break;
+    }
     case "implant": {
       const qKey = normQuality(s.quality);
       add("Категория", IMPLANT_CAT_LABELS[s.category] ?? s.category);
@@ -192,7 +246,7 @@ export function buildItemHeader(item) {
     ixTypeLabel: game.i18n.localize(`TYPES.Item.${it.type}`),
     ixOwner:     it.parent?.name || "",
     ixQuality,
-    ixSummary:   S.slice(0, 7)
+    ixSummary:   S.slice(0, 8)
   };
 }
 

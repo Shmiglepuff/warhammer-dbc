@@ -157,15 +157,41 @@ export async function rollActiveShield(actor, {
 
   // Психическое силовое поле (Психический Барьер, Мрачная Форма, Нимб Молний — чародейский купол без перегрузки).
   const psyFF = actor.system?.psyForceField || actor.system?.derived?.psyForceField;
-  if (!skipWarp && !ignoreDome && psyFF) {
-    const pRating = Number(psyFF.rating) || 0;
-    const pDist = evaluateDistortionShield({ name: psyFF.label || "Психический щит", shieldType: "dome", quality: "common", rating: pRating }, distortionRating);
-    if (pDist.exempt && pRating > 0 && (!picked || (picked.effRating ?? 0) < pDist.effectiveRating)) {
-      picked = {
-        item: { name: `${psyFF.label || "Психический щит"} (1–${pRating})`, update: async () => {} },
-        s: { currentRating: pRating, overloadThreshold: 0, shieldType: "dome", shieldNature: "warp" },
-        p: "", qual: "common", isSynthetic: true, effRating: pDist.effectiveRating, distPenalty: pDist.penalty
-      };
+  if (!ignoreDome && psyFF) {
+    const psyNature = psyFF.nature === "technological" ? "technological" : "warp";
+    if (!skipWarp || psyNature !== "warp") {
+      const pRating = Number(psyFF.rating) || 0;
+      const pDist = evaluateDistortionShield({ name: psyFF.label || "Психический щит", shieldType: "dome", quality: "common", rating: pRating }, distortionRating);
+      if (pDist.exempt && pRating > 0 && (!picked || (picked.effRating ?? 0) < pDist.effectiveRating)) {
+        picked = {
+          item: { name: `${psyFF.label || "Психический щит"} (1–${pRating})`, update: async () => {} },
+          s: { currentRating: pRating, overloadThreshold: 0, shieldType: "dome", shieldNature: psyNature },
+          p: "", qual: "common", isSynthetic: true, effRating: pDist.effectiveRating, distPenalty: pDist.penalty
+        };
+      }
+    }
+  }
+
+  // Технологическое силовое поле от Техночудес (Вольтагейст Щит / Капелла — не Варп, без перегрузки по умолчанию).
+  const techFF = actor.system?.techForceField || actor.system?.derived?.techForceField;
+  if (!ignoreDome && techFF) {
+    const techNature = techFF.nature === "warp" ? "warp" : "technological";
+    if (!skipWarp || techNature !== "warp") {
+      const tRating = Number(techFF.rating) || 0;
+      const tOverload = Math.max(0, Number(techFF.overloadThreshold) || 0);
+      const tDist = evaluateDistortionShield({
+        name: techFF.label || "Техно-щит",
+        shieldType: techFF.shieldType || "dome",
+        quality: "common",
+        rating: tRating
+      }, distortionRating);
+      if (tDist.exempt && tRating > 0 && (!picked || (picked.effRating ?? 0) < tDist.effectiveRating)) {
+        picked = {
+          item: { name: `${techFF.label || "Техно-щит"} (1–${tRating})`, update: async () => {} },
+          s: { currentRating: tRating, overloadThreshold: tOverload, shieldType: techFF.shieldType || "dome", shieldNature: techNature },
+          p: "", qual: "common", isSynthetic: true, effRating: tDist.effectiveRating, distPenalty: tDist.penalty
+        };
+      }
     }
   }
 

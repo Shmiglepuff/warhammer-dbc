@@ -9,6 +9,7 @@ import { NL } from "../constants/nightlords-data.mjs";
 import { parseShipProps } from "../constants/ship-components.mjs";
 import { NL_ORIGINS, NL_CLOAKED_ORIGINS, NL_ARCHETYPES, cloakedTraitData } from "./chargen.mjs";
 import { applyCatalogOverlay } from "../constants/catalog/apply-catalog.mjs";
+import { compileTechPowerMechanics } from "../constants/tech-effects-compiler.mjs";
 
 const SRC = "Liber Noctis";
 const ROOT = "Повелители Ночи";
@@ -120,23 +121,26 @@ export const NL_ELITES_OBSOLETE = [
 // ── Таинства Криптеков → Техночудеса (⚙ = Данные, ⚡ = Энергия) ─────────────
 const ACT = { "Полное": "full", "Полудействие": "half", "Реакция": "reaction" };
 export const NL_CRYPTEK_RITES = (NL.necroRites || []).map(r => {
-  const sc = Number((r.sustain.match(/(\d+)⚡/) || [])[1]) || 0;
+  const enSustain = Number((r.sustain.match(/(\d+)\s*⚡/) || [])[1]) || 0;
+  const isSust = enSustain > 0 || (Boolean(r.sustain) && !/^нет$/i.test(r.sustain.trim()));
   const cog = r.cognition + 1; // Похищенные Таинства: +1 Когниция к каждой активации
-  // Шапка в формате Техночудес (tech-header.mjs): Поддержание Таинства — это Процесс.
+  // Шапка в формате Техночудес (tech-header.mjs): Поддержание Таинства — это Процесс (в ⚡).
   const hdr = `[Железо: — · Цена: ${cog}К${r.energy ? `+${r.energy}Э` : ""} · Процесс: ${r.sustain} · Тип: ${r.types}]`;
   const arrow = /Antimaterial Arrow/.test(r.name);
-  return {
+  return compileTechPowerMechanics({
     name: r.name, type: "techPower", img: "icons/svg/sun.svg", folder: ["ТАИНСТВА КРИПТЕКОВ (Некрокузнец)"],
     system: {
+      book: "noctis", source: `${SRC}, гл. VI`,
       description: "", notes: `${SRC}, гл. VI · Общие Таинства Криптеков (Стадия 4, 1000 xp)`, discipline: "", subtype: "Таинства Криптеков", cost: 1000,
-      miracleType: r.action === "Реакция" ? "compensator" : "imperative", extraTypes: [], iron: "",
-      rating: 1, cognitionCost: cog, energyCost: r.energy, sustainCost: sc, sustainAction: "free",
-      testSkill: "techUse", testMod: r.testMod, action: ACT[r.action] || "half", sustained: false, compiled: false,
+      miracleType: "standard", extraTypes: [], iron: "",
+      rating: 1, cognitionCost: cog, energyCost: r.energy,
+      sustainable: isSust, sustainCost: 0, sustainHalf: false, sustainEnergyCost: enSustain, sustainAction: "free",
+      requiresTest: true, testSkill: "techUse", testMod: r.testMod, action: ACT[r.action] || "half", sustained: false, compiled: false,
       range: r.range, damage: arrow ? "2d10+I.b" : "", damageType: "energy", penetration: 0,
       effect: `${hdr} ${r.text} Цена уже включает +1⚙ Похищенных Таинств; Провал теста активации — 1 Безумие. ⚙ здесь — Данные Криптека (1 к 1).`,
       effects: { charBonusStat: "", charBonusValue: 0, charBonuses: [] }
     }
-  };
+  });
 });
 
 export const NL_TRAITS_LIBRARY = [

@@ -111,6 +111,17 @@ function readExtraReactionBonuses(actor) {
     }
   }
 
+  if (actor?.system?.techExtraReactions !== undefined && actor?.system?.techExtraReactions !== null) {
+    out.base += Math.max(0, Math.floor(Number(actor.system.techExtraReactions) || 0));
+  } else {
+    for (const item of actorItems(actor)) {
+      if (item?.type !== "techPower" || !(item.system?.sustained || item.system?.miracleType === "passive")) continue;
+      if ((item.system?.effects?.targetScope || "self") === "enemies") continue;
+      const exR = Math.max(0, Math.floor(Number(item.system?.effects?.extraReactions) || 0));
+      if (exR > 0) out.base += exR;
+    }
+  }
+
   if (actor?.system?.wda?.aeReactions !== undefined && actor?.system?.wda?.aeReactions !== null) {
     out.base += Math.max(0, Math.floor(Number(actor.system.wda.aeReactions) || 0));
   } else {

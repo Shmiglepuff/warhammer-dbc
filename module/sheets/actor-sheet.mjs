@@ -24,6 +24,7 @@ import { PickerMixin } from "./character/pickers.mjs";
 import { PossessionMixin } from "./character/possession.mjs";
 import { PowerMixin } from "./character/powers.mjs";
 import { PsyMixin } from "./character/psy.mjs";
+import { TechMixin } from "./character/tech.mjs";
 import { RollMixin } from "./character/rolls.mjs";
 import { SanityMixin } from "./character/sanity.mjs";
 import { XENO_THEMES, applyMixins } from "./character/shared.mjs";
@@ -434,5 +435,6 @@ applyMixins(WarhammerCharacterSheet, [
   HealingMixin,
   DrugMixin,
   PsyMixin,
+  TechMixin,
   PowerMixin
 ]);

@@ -83,9 +83,12 @@ test("all 30 decomposed monolith facades stay thin and keep their modular block 
     ["module/apps/protectorate-ui.mjs", "module/apps/protectorate", 30, 10],
     ["module/apps/hud.mjs", "module/apps/hud", 30, 4],
     ["module/sheets/character/psy.mjs", "module/sheets/character", 60, 10],
+    ["module/sheets/character/tech.mjs", "module/sheets/character", 50, 10],
     ["module/sheets/character/attack.mjs", "module/sheets/character", 80, 10],
     ["module/sheets/character/pickers.mjs", "module/sheets/character", 50, 10],
-    ["module/sheets/item/psy-constructor.mjs", "module/sheets/item", 60, 8]
+    ["module/sheets/item/psy-constructor.mjs", "module/sheets/item", 60, 8],
+    ["module/sheets/item/tech-constructor.mjs", "module/sheets/item", 50, 10],
+    ["module/combat/tech-effects.mjs", "module/combat/psy", 100, 7]
   ];
   for (const [facadeRel, dirRel, maxLines, minBlocks] of facades) {
     const facadePath = path.join(root, facadeRel);

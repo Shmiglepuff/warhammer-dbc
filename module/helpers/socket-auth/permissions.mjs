@@ -74,6 +74,7 @@ export function hasCombatCardMarker(message) {
     flagOf(message, "attack")
     || flagOf(message, "psy")
     || flagOf(message, "psyCast")
+    || flagOf(message, "techCast")
     || flagOf(message, "damageCard")
   ) {
     return true;

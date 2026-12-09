@@ -162,12 +162,17 @@ export function captureDerivedSnapshot(system) {
   const hadPsyForceField = Object.prototype.hasOwnProperty.call(system, "psyForceField");
   const psyForceField = copyShallowObj(system.psyForceField);
 
+  const hadTechForceField = Object.prototype.hasOwnProperty.call(system, "techForceField");
+  const techForceField = copyShallowObj(system.techForceField);
+
   const hasDerived = Boolean(system?.derived && typeof system.derived === "object");
   const derived = hasDerived
     ? {
         ref: system.derived,
         hadPsyForceField: Object.prototype.hasOwnProperty.call(system.derived, "psyForceField"),
-        psyForceField: copyShallowObj(system.derived.psyForceField)
+        psyForceField: copyShallowObj(system.derived.psyForceField),
+        hadTechForceField: Object.prototype.hasOwnProperty.call(system.derived, "techForceField"),
+        techForceField: copyShallowObj(system.derived.techForceField)
       }
     : null;
 
@@ -245,6 +250,19 @@ export function captureDerivedSnapshot(system) {
       }
     : null;
 
+  const hasEnergy = Boolean(system?.energy && typeof system.energy === "object");
+  const energy = hasEnergy
+    ? {
+        ref: system.energy,
+        hadBonusMax: Object.prototype.hasOwnProperty.call(system.energy, "bonusMax"),
+        bonusMax: system.energy.bonusMax,
+        hadMaxTotal: Object.prototype.hasOwnProperty.call(system.energy, "maxTotal"),
+        maxTotal: system.energy.maxTotal,
+        hadValue: Object.prototype.hasOwnProperty.call(system.energy, "value"),
+        value: system.energy.value
+      }
+    : null;
+
   return {
     chars,
     hasAbsorption, absorption,
@@ -256,6 +274,7 @@ export function captureDerivedSnapshot(system) {
     hadSizeMod, sizeMod,
     hasPsyker, psyker,
     hadPsyForceField, psyForceField,
+    hadTechForceField, techForceField,
     hasDerived, derived,
     hasWounds, wounds,
     hasSkills, skills,
@@ -263,7 +282,8 @@ export function captureDerivedSnapshot(system) {
     hasFatigue, fatigue,
     hasEncumbrance, encumbrance,
     hasDeadMight, deadMight,
-    hasCognition, cognition
+    hasCognition, cognition,
+    hasEnergy, energy
   };
 }
 
@@ -319,10 +339,16 @@ export function matchesDerivedFingerprint(system, post) {
   if (system.sizeTotal !== post.sizeTotal || system.sizeMod !== post.sizeMod) return false;
 
   if (!sameShallowValue(system.psyForceField, post.psyForceField)) return false;
+  if (!sameShallowValue(system.techForceField, post.techForceField)) return false;
   if (post.hasDerived) {
     if (!system.derived || system.derived !== post.derived.ref) return false;
     if (!sameShallowValue(system.derived.psyForceField, post.derived.psyForceField)) return false;
-  } else if (system.derived && typeof system.derived === "object" && Object.prototype.hasOwnProperty.call(system.derived, "psyForceField")) {
+    if (!sameShallowValue(system.derived.techForceField, post.derived.techForceField)) return false;
+  } else if (
+    system.derived && typeof system.derived === "object"
+    && (Object.prototype.hasOwnProperty.call(system.derived, "psyForceField")
+      || Object.prototype.hasOwnProperty.call(system.derived, "techForceField"))
+  ) {
     return false;
   }
 
@@ -374,6 +400,13 @@ export function matchesDerivedFingerprint(system, post) {
   if (post.hasCognition) {
     if (!system.cognition || system.cognition !== post.cognition.ref) return false;
     if (system.cognition.max !== post.cognition.max || system.cognition.regen !== post.cognition.regen) return false;
+  }
+
+  if (post.hasEnergy) {
+    if (!system.energy || system.energy !== post.energy.ref) return false;
+    if (post.energy.hadBonusMax && system.energy.bonusMax !== post.energy.bonusMax) return false;
+    if (post.energy.hadMaxTotal && system.energy.maxTotal !== post.energy.maxTotal) return false;
+    if (post.energy.hadValue && system.energy.value !== post.energy.value) return false;
   }
 
   return true;
@@ -464,11 +497,22 @@ export function restoreDerivedSnapshot(system, base, { preserveFrenzied = false 
     delete system.psyForceField;
   }
 
+  if (base.hadTechForceField) {
+    system.techForceField = copyShallowObj(base.techForceField);
+  } else {
+    delete system.techForceField;
+  }
+
   if (base.hasDerived && system.derived && typeof system.derived === "object") {
     if (base.derived.hadPsyForceField) {
       system.derived.psyForceField = copyShallowObj(base.derived.psyForceField);
     } else {
       delete system.derived.psyForceField;
+    }
+    if (base.derived.hadTechForceField) {
+      system.derived.techForceField = copyShallowObj(base.derived.techForceField);
+    } else {
+      delete system.derived.techForceField;
     }
   } else if (!base.hasDerived) {
     delete system.derived;
@@ -525,6 +569,15 @@ export function restoreDerivedSnapshot(system, base, { preserveFrenzied = false 
     else delete system.cognition.max;
     if (base.cognition.hadRegen) system.cognition.regen = base.cognition.regen;
     else delete system.cognition.regen;
+  }
+
+  if (base.hasEnergy && system.energy && typeof system.energy === "object") {
+    if (base.energy.hadBonusMax) system.energy.bonusMax = base.energy.bonusMax;
+    else delete system.energy.bonusMax;
+    if (base.energy.hadMaxTotal) system.energy.maxTotal = base.energy.maxTotal;
+    else delete system.energy.maxTotal;
+    if (base.energy.hadValue) system.energy.value = base.energy.value;
+    else delete system.energy.value;
   }
 }
 

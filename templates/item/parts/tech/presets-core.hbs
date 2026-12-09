@@ -1,0 +1,153 @@
+{{!-- ── ВЕРХНЯЯ ПАНЕЛЬ АВТОМАТИЗАЦИИ & 6 ШАБЛОНОВ ТЕХНОЧУДА ────────────── --}}
+<div class="item-section psy-ctor-banner tech-ctor">
+  <div class="item-section-title">
+    <span>АВТОМАТИЗАЦИЯ ТЕХНОЧУДА</span>
+    <span class="psy-ctor-count">{{#if techAutomationBadges.length}}{{techAutomationBadges.length}} акт.{{else}}ручной режим{{/if}}</span>
+  </div>
+
+  {{#if techAutomationBadges.length}}
+  <div class="psy-auto-badges">
+    {{#each techAutomationBadges as |b|}}
+    <span class="psy-auto-badge is-{{b.kind}}" data-tooltip="{{b.tip}}">{{b.text}}</span>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="psy-auto-empty">Активные автоматические эффекты не заданы — настройте поля ниже или выберите стартовый шаблон.</div>
+  {{/if}}
+
+  <details class="psy-presets-wrap">
+    <summary><i class="fa-solid fa-gears"></i> Шаблоны конструктора (быстрое заполнение в 1 клик)</summary>
+    <div class="psy-presets-row">
+      {{#each techPresets as |pr|}}
+      <button type="button" class="psy-preset-apply tech-preset-apply" data-preset="{{pr.key}}" data-tooltip="{{pr.desc}}">
+        <i class="fa-solid {{pr.icon}}"></i>
+        <span>{{pr.label}}</span>
+      </button>
+      {{/each}}
+    </div>
+  </details>
+</div>
+
+{{!-- ── СЕКЦИЯ 1: ПАСПОРТ ТЕХНОЧУДА ─────────────────────────────────────── --}}
+<div class="item-section">
+  <div class="item-section-title">ПАСПОРТ ТЕХНОЧУДА</div>
+
+  <div class="weapon-row">
+    <label class="wr-label">Дисциплина</label>
+    <select name="system.discipline" class="wr-select tech-discipline-select">
+      <option value="" {{#if (eq system.discipline "")}}selected{{/if}}>— нет —</option>
+      {{#each disciplineGroups as |g|}}
+      <optgroup label="{{g.label}}">
+        {{#each g.items as |d|}}
+        <option value="{{d.key}}" {{#if (eq @root.system.discipline d.key)}}selected{{/if}}>{{d.label}}</option>
+        {{/each}}
+      </optgroup>
+      {{/each}}
+    </select>
+    {{#if disciplineSubtypes.length}}
+    <label class="wr-label">Подтип</label>
+    <select name="system.subtype" class="wr-select">
+      <option value="" {{#if (eq system.subtype "")}}selected{{/if}}>— нет —</option>
+      {{#each disciplineSubtypes as |st|}}
+      <option value="{{st}}" {{#if (eq @root.system.subtype st)}}selected{{/if}}>{{st}}</option>
+      {{/each}}
+    </select>
+    {{/if}}
+  </div>
+
+  <div class="weapon-row">
+    <label class="wr-label">Тип</label>
+    <select name="system.miracleType" class="wr-select">
+      {{#each techMiracleTypeOptions as |mt|}}
+      <option value="{{mt.key}}" {{#if (eq @root.system.miracleType mt.key)}}selected{{/if}}>{{mt.label}}</option>
+      {{/each}}
+    </select>
+
+    {{#if hasRatedMiracleType}}
+    <label class="wr-label" data-tooltip="Значение X в типе (целей / рук / минут / порог Компенсатора)">Рейтинг X</label>
+    <input type="number" name="system.rating" value="{{system.rating}}" min="0" class="wr-input-xs"/>
+    {{/if}}
+
+    {{#if isSlavo}}
+    <label class="drug-fx-cb-label tech-slavo-cb" data-tooltip="Славословие ({{slavoX}}): отметьте после компиляции ({{slavoX}}×5 мин). Держит ⌈{{slavoX}}/2⌉ Когниции до активации.">
+      <input type="checkbox" name="system.compiled" {{#if system.compiled}}checked{{/if}}/>
+      Скомпилировано (X={{slavoX}})
+    </label>
+    {{/if}}
+
+    <label class="wr-label" data-tooltip="Стоимость изучения в Опыте (автоматически суммируется в потраченный опыт)">Цена XP</label>
+    <input type="number" name="system.cost" value="{{system.cost}}" min="0" step="50" class="wr-input-sm"/>
+
+    <label class="wr-label">Действие</label>
+    <select name="system.action" class="wr-select-sm">
+      {{#each techActionOptions as |act|}}
+      <option value="{{act.key}}" {{#if (eq @root.system.action act.key)}}selected{{/if}}>{{act.label}}</option>
+      {{/each}}
+    </select>
+  </div>
+
+  <div class="weapon-row">
+    <label class="wr-label" data-tooltip="Через запятую — имена (или части имён) имплантов-Технофокусов. При активации берётся наименее качественный из установленных: Poor −10 / Good +5 / Best +10 к тесту и к I.b.">Железо (Технофокусы)</label>
+    <input type="text" name="system.iron" value="{{system.iron}}" class="wr-input-lg"
+           placeholder="{{#if techMeta.iron}}{{techMeta.iron}} (из шапки){{else}}напр. Luminen Capacitors, Ferric Lure{{/if}}"/>
+    <label class="drug-fx-cb-label" data-tooltip="Если отмечено — активация возможна и без указанного Железа (без блокировки)">
+      <input type="checkbox" name="system.ironOptional" {{#if system.ironOptional}}checked{{/if}}/>
+      Опционально
+    </label>
+  </div>
+
+  <div class="weapon-row">
+    <label class="drug-fx-cb-label" data-tooltip="Снимите галочку для техночудес, срабатывающих автоматически без броска навыка">
+      <input type="checkbox" name="system.requiresTest" {{#if system.requiresTest}}checked{{/if}}/>
+      Требуется тест
+    </label>
+    {{#if system.requiresTest}}
+    <label class="wr-label" data-tooltip="Навык для теста активации (по умолчанию Tech-Use)">Навык теста</label>
+    <select name="system.testSkill" class="wr-select-sm">
+      {{#each techSkillOptions as |sk|}}
+      <option value="{{sk.key}}" {{#if (eq @root.system.testSkill sk.key)}}selected{{/if}}>{{sk.label}}</option>
+      {{/each}}
+    </select>
+    <label class="wr-label" data-tooltip="Модификатор к тесту активации">Тест-мод</label>
+    <input type="number" name="system.testMod" value="{{system.testMod}}" class="wr-input-xs"/>
+    {{else}}
+    <span class="tech-auto-pill" data-tooltip="Активация тратит ресурсы без проверочного броска">Авто-активация (без броска)</span>
+    {{/if}}
+  </div>
+
+  <div class="weapon-row">
+    <label class="wr-label" data-tooltip="Затраты Когниции на активацию">{{{techIcon "cognition"}}} Когниция</label>
+    <input type="number" name="system.cognitionCost" value="{{system.cognitionCost}}" min="0" class="wr-input-xs"/>
+
+    <label class="wr-label" data-tooltip="Затраты Энергии Катушки Потенции">{{{techIcon "energy"}}} Энергия</label>
+    <input type="number" name="system.energyCost" value="{{system.energyCost}}" min="0" class="wr-input-xs"/>
+
+    <label class="drug-fx-cb-label" data-tooltip="Включить выбор переменного параметра X при активации (цена/урон зависят от X)">
+      <input type="checkbox" name="system.variableX" {{#if system.variableX}}checked{{/if}}/>
+      Переменный X
+    </label>
+  </div>
+
+  {{#if techHasVariableX}}
+  <div class="tech-varx-grid">
+    <div class="weapon-row">
+      <label class="wr-label" data-tooltip="Формула стоимости Когниции от X (напр. X, X+1, 2*X)">Формула ⚙</label>
+      <input type="text" name="system.cognitionCostFormula" value="{{system.cognitionCostFormula}}" class="wr-input-sm psy-formula-inp" placeholder="X"/>
+
+      <label class="wr-label" data-tooltip="Формула стоимости Энергии от X (напр. X)">Формула ⚡</label>
+      <input type="text" name="system.energyCostFormula" value="{{system.energyCostFormula}}" class="wr-input-sm psy-formula-inp" placeholder="X"/>
+
+      <label class="wr-label">X мин.</label>
+      <input type="number" name="system.xMin" value="{{system.xMin}}" min="0" class="wr-input-xs"/>
+
+      <label class="wr-label">X макс.</label>
+      <input type="number" name="system.xMax" value="{{system.xMax}}" min="0" class="wr-input-xs"/>
+
+      <label class="wr-label" data-tooltip="Подпись параметра X в диалоге активации">Подпись X</label>
+      <input type="text" name="system.xLabel" value="{{system.xLabel}}" class="wr-input-sm" placeholder="X"/>
+    </div>
+  </div>
+  {{/if}}
+
+  {{> "systems/warhammer-dbc/templates/item/parts/tech/targeting-sustain.hbs"}}
+</div>

@@ -9,10 +9,14 @@ import { TECH_MIRACLE_TYPES, TECH_ACTIONS, NOOSPHERE_ACTIONS } from "../../const
 import { PSY_DISCIPLINES, TECH_DISCIPLINES }                   from "../../constants/disciplines.mjs";
 import { implantMech }                                         from "../../constants/implant-mechanics.mjs";
 import { gearNameRu }                                          from "../../constants/gear-localization.mjs";
-import { techMeta }                                            from "../../constants/tech-header.mjs";
 import { DISC_COLOR, PSY_ICON, PSY_TARGETED,
          TECH_COLOR, TECH_ICON, splitName }                    from "../../constants/power-colors.mjs";
 import { summarizePsyPowerBadges, resolvePsyCastPreview }      from "../../helpers/psy-preview.mjs";
+import {
+  computeTechUpkeepSummary,
+  resolveTechCastPreview,
+  summarizeTechPowerBadges
+}                                                              from "../../helpers/tech-preview.mjs";
 import { buildItemChatHtml }                                   from "../character/qol-helpers.mjs";
 import { applyChatMode, chatMode }                             from "../../helpers/utils.mjs";
 import { esc }                                                 from "../../helpers/html.mjs";
@@ -219,36 +223,32 @@ export function applyPsykerContext(context, system) {
 
 /** Заполнить техночудеса и ресурсы Техножреца (вкладка ТЕХ). */
 export function applyTechContext(context, system, allItems) {
-  context.abilityTechPowers = allItems.filter(i => i.type === "techPower").map(i => ({
+  const techItems = allItems.filter(i => i.type === "techPower");
+  context.abilityTechPowers = techItems.map(i => ({
     id:   i.id,
     name: gearNameRu(i.name)
   }));
 
-  if (!system.isTechpriest) return;
+  if (!system.isTechpriest && !techItems.length) return;
 
+  const actorStub = { system, items: allItems };
+  const upkeep = computeTechUpkeepSummary(actorStub);
   const _techSk = system.skills?.techUse?.total ?? -20;
-  const _focus  = [
-    ...allItems.filter(i => i.type === "implant" && i.getFlag?.("warhammer-dbc", "installed"))
-      .map(i => ({ name: i.name, quality: i.system.quality || "common" })),
-    ...(system.techFocus || [])
-  ];
-  const ironCheck = (raw) => {
-    const reqs = String(raw || "").split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
-    return reqs.map(req => {
-      const rl = req.toLowerCase();
-      const ok = _focus.some(f => {
-        const fl = f.name.toLowerCase();
-        return fl.includes(rl) || fl.split("/").some(pp => pp.trim() && rl.includes(pp.trim()));
-      });
-      return { label: req, ok };
-    });
-  };
 
-  context.techMiracles = allItems.filter(i => i.type === "techPower").map(i => {
-    const s    = i.system;
-    const nm   = splitName(i.name);
-    const meta = techMeta(s);
-    const iron = ironCheck(meta.iron);
+  context.techMiracles = techItems.map(i => {
+    const s = i.system || {};
+    const nm = splitName(i.name);
+    const preview = resolveTechCastPreview(actorStub, s);
+    const meta = preview.meta;
+    const ironEval = preview.ironEval;
+    const iron = [
+      ...ironEval.matched.map(m => ({ label: m.req, ok: true })),
+      ...ironEval.missing.map(req => ({ label: req, ok: false }))
+    ];
+    const ironMissing = !ironEval.ok && !s.ironOptional;
+    const badges = summarizeTechPowerBadges(s);
+    const penDisp = String(s.penFormula || "").trim() || (Number(s.penetration) > 0 ? String(s.penetration) : "");
+
     return {
       id:                 i.id,
       name:               i.name,
@@ -257,10 +257,21 @@ export function applyTechContext(context, system, allItems) {
       discKey:            s.discipline || "none",
       typeColor:          TECH_COLOR[s.miracleType] || "#ff9a3c",
       typeIcon:           TECH_ICON[s.miracleType] || "fa-gear",
-      threshold:          _techSk + (Number(s.testMod) || 0),
-      iron, ironMissing:  iron.some(x => !x.ok),
+      skillAbbr:          preview.skillAbbr,
+      skillLabel:         preview.skillLabel,
+      autoCast:           !preview.requiresTest,
+      threshold:          preview.requiresTest ? preview.threshold : null,
+      iron,
+      ironMissing,
+      ironOptional:       !!s.ironOptional,
+      ironSummary:        ironEval.summary,
+      ironMod:            ironEval.ok ? ironEval.ironMod : 0,
       isSlavo:            meta.isSlavo,
+      slavoX:             meta.slavoX,
+      hasCompensator:     meta.hasCompensator,
+      compX:              meta.compX,
       process:            meta.process,
+      sustainText:        meta.sustainText,
       typeLine:           meta.typeLine,
       compiled:           !!s.compiled,
       canSustain:         meta.canProcess,
@@ -268,8 +279,8 @@ export function applyTechContext(context, system, allItems) {
       disciplineLabel:    TECH_DISCIPLINES[s.discipline]?.label ?? "",
       subtype:            s.subtype || "",
       rating:             s.rating ?? 0,
-      cognitionCost:      s.cognitionCost ?? 0,
-      energyCost:         s.energyCost ?? 0,
+      cognitionCost:      preview.cogCost,
+      energyCost:         preview.enCost,
       cost:               s.cost ?? 0,
       sustainCost:        s.sustainCost ?? 0,
       sustainActionLabel: TECH_ACTIONS[s.sustainAction] ?? s.sustainAction ?? "Свободное",
@@ -278,7 +289,12 @@ export function applyTechContext(context, system, allItems) {
       damage:             s.damage || "",
       damageType:         DAMAGE_TYPES[s.damageType] ?? s.damageType ?? "",
       penetration:        s.penetration ?? 0,
+      penDisplay:         penDisp,
       sustained:          s.sustained || false,
+      autoBadges:         badges,
+      badgesCompact:      badges.slice(0, 5),
+      badgesMore:         Math.max(0, badges.length - 5),
+      badgesMoreTip:      badges.slice(5).map(b => b.text).join(" · "),
       effect:             meta.body
     };
   });
@@ -286,6 +302,7 @@ export function applyTechContext(context, system, allItems) {
   const cogVal = system.cognition?.value ?? 0, cogMax = system.cognition?.max ?? 0;
   context.cognition = {
     value: cogVal, max: cogMax, regen: system.cognition?.regen ?? 0,
+    upkeep: upkeep.cogTotal,
     pips: Array.from({ length: Math.min(14, Math.max(0, cogMax)) }, (_, i) => ({ on: (i + 1) <= cogVal }))
   };
   const enVal      = system.energy?.value ?? 0;
@@ -295,8 +312,10 @@ export function applyTechContext(context, system, allItems) {
     max:      system.energy?.max ?? 0,
     bonusMax: system.energy?.bonusMax ?? 0,
     maxTotal: enMaxTotal,
+    upkeep:   upkeep.energyTotal,
     pips:     Array.from({ length: Math.min(16, Math.max(0, enMaxTotal)) }, (_, i) => ({ on: (i + 1) <= enVal }))
   };
+  context.upkeepSummary    = upkeep;
   context.noosphereActions = NOOSPHERE_ACTIONS;
   context.techUse          = _techSk;
   context.techTypes = [...new Map(context.techMiracles.map(m => [m.typeKey,

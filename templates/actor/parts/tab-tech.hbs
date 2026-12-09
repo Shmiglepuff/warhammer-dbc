@@ -18,7 +18,8 @@
 
     <div class="tcx-gauge tcx-cog">
       <div class="tcx-g-head">{{{techIcon "cognition"}}} <span>КОГНИЦИЯ</span>
-        <button type="button" class="cognition-rest-btn tcx-mini" data-tooltip="Начало Хода: +½ Int.b Когниции">↻ +{{system.cognition.regen}}</button>
+        {{#if cognition.upkeep}}<em class="tcx-upkeep" data-tooltip="Поддержание активных Процессов и Славословий за ход">−{{cognition.upkeep}}/ход</em>{{/if}}
+        <button type="button" class="cognition-rest-btn tcx-mini" data-tooltip="Начало Хода: +½ Int.b Когниции{{#if cognition.upkeep}} (учитывает поддержание −{{cognition.upkeep}}/ход){{/if}}">↻ +{{system.cognition.regen}}</button>
       </div>
       <div class="tcx-g-read"><input type="number" class="cognition-input" value="{{system.cognition.value}}" min="0"/><span>/</span><b data-tooltip="Пул = Int.b">{{system.cognition.max}}</b></div>
       <div class="tcx-g-pips">{{#each cognition.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}{{#unless cognition.pips.length}}<em>— пул 0 —</em>{{/unless}}</div>
@@ -26,6 +27,7 @@
 
     <div class="tcx-gauge tcx-en">
       <div class="tcx-g-head">{{{techIcon "energy"}}} <span>КАТУШКА ПОТЕНЦИИ</span>
+        {{#if energy.upkeep}}<em class="tcx-upkeep is-en" data-tooltip="Поддержание активных Процессов в Энергии за ход">−{{energy.upkeep}}⚡/ход</em>{{/if}}
         {{#if system.energy.bonusMax}}<em class="tcx-bonus" data-tooltip="Бонус от имплантов (Мотивные Банки и т.п.)">+{{system.energy.bonusMax}} = {{system.energy.maxTotal}}</em>{{/if}}
       </div>
       <div class="tcx-g-read"><input type="number" class="energy-input" value="{{system.energy.value}}" min="0"/><span>/</span><input type="number" class="energy-max-input" value="{{system.energy.max}}" min="0" data-tooltip="База максимума Катушки Потенции"/></div>
@@ -89,22 +91,32 @@
       {{#if sub.label}}<div class="pgx-sub">{{sub.label}} <small>{{sub.items.length}}</small></div>{{/if}}
       {{#each sub.items as |m|}}
       <article class="pgx-row item-row {{#if m.sustained}}is-sus{{/if}} {{#if m.ironMissing}}no-iron{{/if}}" data-item-id="{{m.id}}" data-disc="{{m.discKey}}" style="--tc:{{m.typeColor}}">
-        <div class="pgx-main">
+        <div class="pgx-main pgx-tech-main">
           <span class="pgx-glyph" data-tooltip="{{m.typeLabel}}"><i class="fa-solid {{m.typeIcon}}"></i></span>
           <span class="pgx-name"><b>{{m.nameRu}}</b><small>{{#if m.typeLine}}{{m.typeLine}}{{else}}{{m.typeLabel}}{{/if}}</small></span>
           <span class="pgx-cost" data-tooltip="Цена: Когниция / Энергия"><i class="c">⚙{{m.cognitionCost}}</i>{{#if m.energyCost}}<i class="e">⚡{{m.energyCost}}</i>{{/if}}</span>
-          <span class="pgx-thr" data-tooltip="Порог теста Tech-Use (без Железа и Усталости)"><small>TU≤</small>{{m.threshold}}</span>
-          <span class="pgx-meta"><span>{{m.actionLabel}}</span><span>{{m.range}}</span>{{#if m.iron.length}}<span class="pgx-iron {{#if m.ironMissing}}miss{{else}}ok{{/if}}" data-tooltip="Железо: {{#each m.iron as |r|}}{{r.label}}{{#if r.ok}} ✓{{else}} ✗{{/if}}; {{/each}}"><i class="fa-solid fa-microchip"></i> {{#if m.ironMissing}}нет Железа{{else}}Железо{{/if}}</span>{{/if}}</span>
+          {{#if m.autoCast}}<span class="pgx-thr is-auto" data-tooltip="Автоматическая активация (без теста)">Авто</span>{{else}}<span class="pgx-thr" data-tooltip="Порог теста ({{m.skillLabel}}){{#if m.ironSummary}} · {{m.ironSummary}}{{/if}}"><small>{{m.skillAbbr}}≤</small>{{m.threshold}}</span>{{/if}}
+          <span class="pgx-meta"><span>{{m.actionLabel}}</span><span>{{m.range}}</span>{{#if m.iron.length}}<span class="pgx-iron {{#if m.ironMissing}}miss{{else}}ok{{/if}}" data-tooltip="{{#if m.ironSummary}}{{m.ironSummary}}{{else}}Железо: {{#each m.iron as |r|}}{{r.label}}{{#if r.ok}} ✓{{else}} ✗{{/if}}; {{/each}}{{/if}}"><i class="fa-solid fa-microchip"></i> {{#if m.ironMissing}}нет Железа{{else}}Железо{{/if}}</span>{{/if}}</span>
           {{#if m.canSustain}}
-          <label class="pgx-tgl {{#if m.sustained}}on{{/if}}" data-tooltip="Процесс ({{m.process}}), действие: {{m.sustainActionLabel}}"><input type="checkbox" class="tech-sustain-cb" data-item-id="{{m.id}}" {{#if m.sustained}}checked{{/if}}/><i class="fa-solid fa-infinity"></i></label>
+          <label class="pgx-tgl {{#if m.sustained}}on{{/if}}" data-tooltip="Процесс ({{#if m.sustainText}}{{m.sustainText}}{{else}}{{m.process}}{{/if}}), действие: {{m.sustainActionLabel}}"><input type="checkbox" class="tech-sustain-cb" data-item-id="{{m.id}}" {{#if m.sustained}}checked{{/if}}/><i class="fa-solid fa-infinity"></i></label>
           {{else}}<span class="pgx-tgl-na"></span>{{/if}}
-          {{#if m.isSlavo}}<button type="button" class="tech-compile-btn pgx-tgl {{#if m.compiled}}on{{/if}}" data-item-id="{{m.id}}" data-tooltip="Славословие: {{#if m.compiled}}скомпилировано{{else}}скомпилировать (X×5 минут){{/if}}"><i class="fa-solid fa-microchip"></i></button>{{else}}<span class="pgx-tgl-na"></span>{{/if}}
+          {{#if m.isSlavo}}<button type="button" class="tech-compile-btn pgx-tgl {{#if m.compiled}}on{{/if}}" data-item-id="{{m.id}}" data-tooltip="Славословие ({{m.slavoX}}): {{#if m.compiled}}скомпилировано{{else}}скомпилировать ({{m.slavoX}}×5 мин){{/if}}"><i class="fa-solid fa-microchip"></i></button>{{else}}<span class="pgx-tgl-na"></span>{{/if}}
           <label class="pgx-xp" data-tooltip="Цена изучения в опыте"><input type="number" class="tech-cost-input" data-item-id="{{m.id}}" value="{{m.cost}}" min="0"/><span>XP</span></label>
-          <button type="button" class="tech-activate-btn pgx-go" data-item-id="{{m.id}}" data-tooltip="Активировать (тест Tech-Use)" {{#if m.ironMissing}}disabled{{/if}}><i class="fa-solid fa-gear"></i> Активировать</button>
+          <span class="pgx-tools">
+            <button type="button" class="fb-tool abx-open pgx-ico" data-item-id="{{m.id}}" data-tooltip="Открыть конструктор техночуда"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button type="button" class="tech-chat-btn pgx-ico" data-item-id="{{m.id}}" data-tooltip="Отправить описание в чат"><i class="fa-solid fa-comment-dots"></i></button>
+            <button type="button" class="tech-activate-btn pgx-go" data-item-id="{{m.id}}" data-tooltip="Активировать (Shift+Клик — сразу без диалога)" {{#if m.ironMissing}}disabled{{/if}}><i class="fa-solid fa-gear"></i> Активировать</button>
+          </span>
         </div>
+        {{#if m.badgesCompact.length}}
+        <div class="pgx-badges">
+          {{#each m.badgesCompact as |b|}}<span class="pgx-badge is-{{b.kind}}" data-tooltip="{{b.tip}}">{{b.text}}</span>{{/each}}
+          {{#if m.badgesMore}}<span class="pgx-badge is-more" data-tooltip="{{m.badgesMoreTip}}">+{{m.badgesMore}}</span>{{/if}}
+        </div>
+        {{/if}}
         <div class="pgx-body">
-          {{#if m.iron.length}}<div class="tcx-ironreq"><span>Железо:</span>{{#each m.iron as |r|}}<em class="{{#if r.ok}}ok{{else}}miss{{/if}}"><i class="fa-solid {{#if r.ok}}fa-check{{else}}fa-xmark{{/if}}"></i> {{r.label}}</em>{{/each}}{{#if m.process}} <span class="pgx-proc">Процесс: {{m.process}}</span>{{/if}}</div>{{/if}}
-          {{#if m.damage}}<div class="pgx-dmg">Урон: {{m.damage}}{{#if m.penetration}} · Пб {{m.penetration}}{{/if}}</div>{{/if}}
+          {{#if m.iron.length}}<div class="tcx-ironreq"><span>Железо:</span>{{#each m.iron as |r|}}<em class="{{#if r.ok}}ok{{else}}miss{{/if}}"><i class="fa-solid {{#if r.ok}}fa-check{{else}}fa-xmark{{/if}}"></i> {{r.label}}</em>{{/each}}{{#if m.sustainText}} <span class="pgx-proc">Процесс: {{m.sustainText}}</span>{{else if m.process}} <span class="pgx-proc">Процесс: {{m.process}}</span>{{/if}}</div>{{/if}}
+          {{#if m.damage}}<div class="pgx-dmg">Урон: {{m.damage}}{{#if m.penDisplay}} · Пб {{m.penDisplay}}{{/if}}</div>{{/if}}
           {{#if m.effect}}{{m.effect}}{{else}}<em>Описание не заполнено.</em>{{/if}}
         </div>
       </article>

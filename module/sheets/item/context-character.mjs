@@ -6,13 +6,12 @@ import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS,
          RIG_COMFORT, RIG_SLOT_SIZES }           from "../../constants/items.mjs";
 import { implantMech, formatImplantAutoChips }     from "../../constants/implant-mechanics.mjs";
 import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/diseases.mjs";
-import { TECH_MIRACLE_TYPES }                    from "../../constants/tech.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF }          from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }            from "../../constants/characteristics.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES,
          buildDisciplineContext }                from "../../constants/disciplines.mjs";
-import { typeLabel }                             from "./header-chrome.mjs";
 import { preparePsyConstructorContext }          from "./psy-constructor.mjs";
+import { prepareTechConstructorContext }         from "./tech-constructor.mjs";
 
 /** Заполнить контекст персонажных предметов (болезни, импланты, черты, таланты, силы, химия, снаряжение). */
 export function applyCharacterContext(item, context) {
@@ -69,33 +68,9 @@ export function applyCharacterContext(item, context) {
     context.disciplineSubtypes = dc.subtypes;
   }
 
-  // ── Техночудеса: доп. типы, навык, бонус характеристики ────────────────────
+  // ── Техночудеса: визуальный механический конструктор (tech-constructor.mjs) ─
   if (item.type === "techPower") {
-    const TYPES   = TECH_MIRACLE_TYPES;
-    const primary = sys.miracleType;
-    const active  = sys.extraTypes || [];
-
-    context.extraTypesActive = active.map(e => ({
-      type: e.type, x: e.x ?? 0, label: typeLabel(TYPES, e.type)
-    }));
-    const used = new Set([primary, ...active.map(e => e.type)]);
-    context.extraTypesAvailable = Object.keys(TYPES)
-      .filter(k => !used.has(k))
-      .map(k => ({ key: k, label: typeLabel(TYPES, k) }));
-
-    context.charBonusOptions = Object.entries(CHARACTERISTICS)
-      .map(([k, m]) => ({ key: k, abbr: m.abbr, label: m.label }));
-    if (!sys.effects) sys.effects = {};
-    if (!Array.isArray(sys.effects.charBonuses)) sys.effects.charBonuses = [];
-    context.charBonusesActive = sys.effects.charBonuses.map(cb => ({
-      stat: cb.stat, value: cb.value ?? 0,
-      abbr: CHARACTERISTICS[cb.stat]?.abbr ?? cb.stat
-    }));
-
-    context.techSkillOptions = Object.entries(SKILLS_DEF)
-      .map(([k, d]) => ({ key: k, label: d.label }));
-
-    // Дисциплина → зависимый подтип
+    prepareTechConstructorContext(item, context);
     const dc = buildDisciplineContext(TECH_DISCIPLINES, sys.discipline);
     context.disciplineGroups   = dc.groups;
     context.disciplineSubtypes = dc.subtypes;

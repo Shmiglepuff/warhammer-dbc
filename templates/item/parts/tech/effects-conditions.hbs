@@ -1,0 +1,196 @@
+  {{!-- Памятка формул Техночудес --}}
+  <div class="tech-formula-bar">
+    <span class="psy-formula-legend" data-tooltip="Переменные и функции, доступные во всех формулах конструктора Техночудес">Формулы: <code>I</code> <code>I.b</code> <code>X</code> <code>Успехи</code> <code>Провалы</code> <code>T.b</code> <code>½I окр.▲</code> <code>1-(½I окр.▲+10)</code></span>
+  </div>
+
+  {{!-- 3a. Характеристики, Защита и Движение --}}
+  <details class="psy-sub-details" {{#if techHasStatsDef}}open{{/if}}>
+    <summary><i class="fa-solid fa-shield-halved"></i> Характеристики, Защита и Движение</summary>
+    <div class="psy-sub-content">
+
+      <div class="weapon-props-section">
+        <div class="weapon-props-head">
+          <label class="wr-label" data-tooltip="Прибавка к бонусу характеристики (Unnatural). Число или формула (напр. 2, ½I.b(окр.▲))">Unnatural характеристики</label>
+          <select class="tech-cbonus-add">
+            <option value="">＋ Unnatural…</option>
+            {{#each charOptions as |c|}}
+            <option value="{{c.key}}">{{c.abbr}} — {{c.label}}</option>
+            {{/each}}
+          </select>
+        </div>
+        {{#if charBonusesActive.length}}
+        <div class="weapon-props-list">
+          {{#each charBonusesActive as |cb|}}
+          <div class="wprop-chip">
+            <span class="wprop-name">Unnat. {{cb.abbr}}</span>
+            <input type="text" class="tech-cbonus-val psy-chip-inp psy-formula-inp" data-index="{{cb.idx}}" value="{{cb.displayVal}}" placeholder="½I.b(окр.▲)" data-tooltip="Число или формула"/>
+            <button type="button" class="ix-chip-del tech-cbonus-remove" data-index="{{cb.idx}}" data-tooltip="Убрать">✕</button>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+
+      <div class="weapon-props-section">
+        <div class="weapon-props-head">
+          <label class="wr-label" data-tooltip="Прямой модификатор значения характеристики (+10, −20, 5*I.b)">Модификаторы значений хар-к (±)</label>
+          <select class="tech-cvbonus-add">
+            <option value="">＋ характеристика (±)…</option>
+            {{#each charOptions as |c|}}
+            <option value="{{c.key}}">{{c.abbr}} — {{c.label}}</option>
+            {{/each}}
+          </select>
+        </div>
+        {{#if charValueBonusesActive.length}}
+        <div class="weapon-props-list">
+          {{#each charValueBonusesActive as |cv|}}
+          <div class="wprop-chip">
+            <span class="wprop-name">{{cv.abbr}}</span>
+            <input type="text" class="tech-cvbonus-val psy-chip-inp psy-formula-inp" data-index="{{cv.idx}}" value="{{cv.displayVal}}" placeholder="+10 / 5*I.b" data-tooltip="Число (±) или формула"/>
+            <button type="button" class="ix-chip-del tech-cvbonus-remove" data-index="{{cv.idx}}" data-tooltip="Убрать">✕</button>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Бонус брони на все зоны: число или формула (напр. 2, ½I.b(окр.▲))">Броня (+ОБ)</label>
+        <input type="text" class="wr-input-sm psy-formula-inp tech-hybrid-input" data-num-path="system.effects.armourAll" data-formula-path="system.effects.armourFormula" value="{{armourDisplay}}" placeholder="½I.b(окр.▲)"/>
+        <label class="wr-label" data-tooltip="Естественная броня (+AP на все зоны)">Ест. броня</label>
+        <input type="number" name="system.effects.naturalArmour" value="{{system.effects.naturalArmour}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Рейтинг технощита 1–(X), напр. ½I(окр.▲)+10">Технощит 1–(X)</label>
+        <input type="text" name="system.effects.forceFieldFormula" value="{{system.effects.forceFieldFormula}}" class="wr-input-md psy-formula-inp" placeholder="½I(окр.▲)+10"/>
+        <label class="wr-label">Природа щита</label>
+        <select name="system.effects.shieldNature" class="wr-select-sm">
+          {{#each techShieldNatureOptions as |sn|}}
+          <option value="{{sn.key}}" {{#if (eq @root.system.effects.shieldNature sn.key)}}selected{{/if}}>{{sn.label}}</option>
+          {{/each}}
+        </select>
+        <label class="wr-label" data-tooltip="Аблативные раны / покрытие, поглощающее урон первым">Аблат. раны</label>
+        <input type="text" name="system.effects.ablativeFormula" value="{{system.effects.ablativeFormula}}" class="wr-input-sm psy-formula-inp" placeholder="I.b"/>
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Зональный бонус брони (ОБ): Все / Голова / Торс / Руки / Ноги">ОБ Все</label>
+        <input type="number" name="system.effects.apAll" value="{{system.effects.apAll}}" class="wr-input-xs"/>
+        <label class="wr-label">Голова</label>
+        <input type="number" name="system.effects.apHead" value="{{system.effects.apHead}}" class="wr-input-xs"/>
+        <label class="wr-label">Торс</label>
+        <input type="number" name="system.effects.apBody" value="{{system.effects.apBody}}" class="wr-input-xs"/>
+        <label class="wr-label">Руки</label>
+        <input type="number" name="system.effects.apArms" value="{{system.effects.apArms}}" class="wr-input-xs"/>
+        <label class="wr-label">Ноги</label>
+        <input type="number" name="system.effects.apLegs" value="{{system.effects.apLegs}}" class="wr-input-xs"/>
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Бонус к максимуму Ран: число или формула">Раны (±)</label>
+        <input type="text" class="wr-input-sm psy-formula-inp tech-hybrid-input" data-num-path="system.effects.woundsBonus" data-formula-path="system.effects.woundsFormula" value="{{woundsDisplay}}" placeholder="I.b"/>
+        <label class="wr-label" data-tooltip="Модификатор Инициативы: число или формула">Иниц. (±)</label>
+        <input type="text" class="wr-input-sm psy-formula-inp tech-hybrid-input" data-num-path="system.effects.initMod" data-formula-path="system.effects.initFormula" value="{{initDisplay}}" placeholder="+2 / I.b"/>
+        <label class="wr-label" data-tooltip="Модификатор Скорости (SPD): число или формула">Скор. (±)</label>
+        <input type="text" class="wr-input-sm psy-formula-inp tech-hybrid-input" data-num-path="system.effects.speedMod" data-formula-path="system.effects.speedFormula" value="{{speedDisplay}}" placeholder="+2 / I.b"/>
+        <label class="wr-label" data-tooltip="Полёт / Парение (Flyer / Hoverer), напр. I.b или 6">Полёт / Пар.</label>
+        <input type="text" name="system.effects.flyerFormula" value="{{system.effects.flyerFormula}}" class="wr-input-sm psy-formula-inp" placeholder="I.b"/>
+        <label class="wr-label">Размер (±)</label>
+        <input type="number" name="system.effects.sizeMod" value="{{system.effects.sizeMod}}" class="wr-input-xs"/>
+        <label class="wr-label" data-tooltip="Дополнительные реакции за раунд">Доп. реакц.</label>
+        <input type="number" name="system.effects.extraReactions" value="{{system.effects.extraReactions}}" min="0" class="wr-input-xs"/>
+      </div>
+    </div>
+  </details>
+
+  {{!-- 3b. Исцеление, Ремонт и Ресурсы Механикум --}}
+  <details class="psy-sub-details" {{#if techHasHeal}}open{{/if}}>
+    <summary><i class="fa-solid fa-heart-pulse"></i> Ремонт, Исцеление и Ресурсы</summary>
+    <div class="psy-sub-content">
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Формула восстановления Ран / Структуры (напр. Успехи, 1d5+I.b)">Ремонт / Раны</label>
+        <input type="text" name="system.effects.healFormula" value="{{system.effects.healFormula}}" class="wr-input-md psy-formula-inp" placeholder="Успехи / 1d5+I.b"/>
+        <label class="wr-label" data-tooltip="Снятие уровней Усталости (число, формула или 'all' — всю)">−Усталость</label>
+        <input type="text" name="system.effects.clearFatigue" value="{{system.effects.clearFatigue}}" class="wr-input-sm psy-formula-inp" placeholder="1 или all"/>
+        <label class="wr-label" data-tooltip="Восстановление Когниции (число, формула или 'all')">{{{techIcon "cognition"}}} +Когн.</label>
+        <input type="text" name="system.effects.cognitionGain" value="{{system.effects.cognitionGain}}" class="wr-input-sm psy-formula-inp" placeholder="1 / I.b"/>
+        <label class="wr-label" data-tooltip="Восстановление Энергии Катушки (число, формула или 'all')">{{{techIcon "energy"}}} +Энерг.</label>
+        <input type="text" name="system.effects.energyGain" value="{{system.effects.energyGain}}" class="wr-input-sm psy-formula-inp" placeholder="1 / all"/>
+      </div>
+
+      <div class="weapon-props-section">
+        <div class="weapon-props-head">
+          <label class="wr-label">Снимаемые состояния</label>
+          <select class="tech-clrcond-add">
+            <option value="">＋ снять состояние…</option>
+            {{#each clearConditionsAvailable as |c|}}
+            <option value="{{c.key}}">{{c.label}}</option>
+            {{/each}}
+          </select>
+        </div>
+        {{#if clearConditionsActive.length}}
+        <div class="weapon-props-list">
+          {{#each clearConditionsActive as |c|}}
+          <div class="wprop-chip">
+            <span class="wprop-name">{{c.label}}</span>
+            <button type="button" class="ix-chip-del tech-clrcond-remove" data-key="{{c.key}}" data-tooltip="Убрать">✕</button>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+    </div>
+  </details>
+
+  {{!-- 3c. Контроль, Состояния и Страх --}}
+  <details class="psy-sub-details" {{#if techHasControl}}open{{/if}}>
+    <summary><i class="fa-solid fa-microchip"></i> Контроль, Состояния и Страх</summary>
+    <div class="psy-sub-content">
+      <div class="psy-subblock">
+        <div class="psy-subblock-head">
+          <span>Накладываемые состояния</span>
+          <button type="button" class="tech-cond-add btn-add-small" data-tooltip="Добавить накладываемое состояние">＋ состояние</button>
+        </div>
+        {{#if inflictConditionsActive.length}}
+        {{#each inflictConditionsActive as |ic|}}
+        <div class="psy-rep-card">
+          <div class="psy-rep-grid psy-cond-grid">
+            <label class="psy-mini-f"><span>Состояние</span>
+              <select class="tech-cond-field" data-index="{{ic.idx}}" data-field="key">
+                {{#each @root.psyConditionOptions as |opt|}}
+                <option value="{{opt.key}}" {{#if (eq ic.key opt.key)}}selected{{/if}}>{{opt.label}}</option>
+                {{/each}}
+              </select>
+            </label>
+            <label class="psy-mini-f"><span>Раунды</span><input type="text" class="tech-cond-field psy-formula-inp" data-index="{{ic.idx}}" data-field="rounds" value="{{ic.rounds}}" placeholder="1 / I.b"/></label>
+            <label class="psy-mini-f"><span>Уровень</span><input type="text" class="tech-cond-field psy-formula-inp" data-index="{{ic.idx}}" data-field="level" value="{{ic.level}}" placeholder="—"/></label>
+            <label class="psy-mini-f"><span>Спасбросок</span>
+              <select class="tech-cond-field" data-index="{{ic.idx}}" data-field="resistChar">
+                {{#each @root.psyOpposedChars as |rc|}}
+                <option value="{{rc.key}}" {{#if (eq ic.resistChar rc.key)}}selected{{/if}}>{{rc.label}}</option>
+                {{/each}}
+              </select>
+            </label>
+            <label class="psy-mini-f"><span>Мод.</span><input type="number" class="tech-cond-field" data-index="{{ic.idx}}" data-field="resistMod" value="{{ic.resistMod}}"/></label>
+            <button type="button" class="ix-chip-del tech-cond-remove" data-index="{{ic.idx}}" data-tooltip="Удалить состояние">✕</button>
+          </div>
+          <input type="text" class="tech-cond-field psy-note-inp" data-index="{{ic.idx}}" data-field="note" value="{{ic.note}}" placeholder="Примечание / условие (напр. при 3+ Успехах — отключение имплантов)"/>
+        </div>
+        {{/each}}
+        {{/if}}
+      </div>
+
+      <div class="weapon-row">
+        <label class="wr-label" data-tooltip="Рейтинг Страха (1..4 или формула, напр. min(4,½I.b(окр.▲)))">Страх</label>
+        <input type="text" class="wr-input-sm psy-formula-inp tech-hybrid-input" data-num-path="system.effects.fearRating" data-formula-path="system.effects.fearFormula" data-nonneg="1" value="{{fearDisplay}}" placeholder="1..4 / I.b"/>
+        <label class="drug-fx-cb-label" data-tooltip="При активации требует от врагов пройти тест Страха">
+          <input type="checkbox" name="system.effects.fearAura" {{#if system.effects.fearAura}}checked{{/if}}/>
+          Аура / тест Страха
+        </label>
+        <label class="wr-label" data-tooltip="Усталость цели">Устал. цели</label>
+        <input type="text" name="system.effects.fatigueTarget" value="{{system.effects.fatigueTarget}}" class="wr-input-xs psy-formula-inp" placeholder="1"/>
+        <label class="wr-label" data-tooltip="Порча цели">Порча цели</label>
+        <input type="text" name="system.effects.corTarget" value="{{system.effects.corTarget}}" class="wr-input-xs psy-formula-inp" placeholder="1d5"/>
+        <label class="wr-label" data-tooltip="Безумие цели">Безум. цели</label>
+        <input type="text" name="system.effects.insanityTarget" value="{{system.effects.insanityTarget}}" class="wr-input-xs psy-formula-inp" placeholder="1d5"/>
+      </div>
+    </div>
+  </details>

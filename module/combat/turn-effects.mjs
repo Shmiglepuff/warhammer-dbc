@@ -23,7 +23,7 @@ import { tickVehicleFire } from "./vehicle.mjs";
 import { getCommandModifiers, onCommandTurnStart } from "./command.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { physiology } from "../helpers/physiology.mjs";
-import { techMeta } from "../constants/tech-header.mjs";
+import { computeTechUpkeepSummary } from "../helpers/tech-preview.mjs";
 import { addFatigue } from "./fatigue.mjs";
 export { addFatigue };
 import { esc } from "../helpers/html.mjs";
@@ -258,31 +258,46 @@ export async function startOfTurn(actor) {
   }
   if (c.pinned && !c.unconscious) lines.push(`📌 Подавлен: в укрытии — только одно ОД и −20 BS; вне укрытия — все действия на поиск укрытия.`);
 
-  // Техножрец (стр. 367): в начале Хода регенерация Когниции (½I.b ▲) минус цена поддерживаемых Процессов и скомпилированных Славословий.
-  if (actor.system.isTechpriest && !c.unconscious) {
-    const cog = actor.system.cognition || { value: 0, max: 0, regen: 0 };
-    const regen = Number(cog.regen) || Math.ceil((actor.system.characteristics?.int?.bonus ?? 0) / 2);
-    let upkeep = 0;
-    const upNames = [];
-    for (const it of (actor.items || [])) {
-      if (it.type !== "techPower") continue;
-      if (it.system?.sustained && (Number(it.system.sustainCost) || 0) > 0) {
-        upkeep += Number(it.system.sustainCost) || 0;
-        upNames.push(it.name.split("/")[0].trim());
-      } else if (it.system?.compiled) {
-        const tm = techMeta(it.system);
-        const slCost = Math.ceil((tm.slavoX || 1) / 2);
-        upkeep += slCost;
-        upNames.push(`${it.name.split("/")[0].trim()} (Славосл.)`);
+  // Техножрец / Техночудеса (стр. 367): в начале Хода регенерация Когниции (½I.b ▲) минус цена
+  // поддерживаемых Процессов (включая ½ ⚙, X, Noospheric Piety, Digital Revelation) и Славословий,
+  // а также списание Энергии на энергоёмкие Процессы (включая Таинства Криптеков).
+  const hasActiveTechPowers = [...(actor.items || [])].some(it => it.type === "techPower" && (it.system?.sustained || it.system?.compiled));
+  if ((actor.system.isTechpriest || hasActiveTechPowers) && !c.unconscious) {
+    const summary = computeTechUpkeepSummary(actor);
+    const techUpd = {};
+    if (actor.system.isTechpriest) {
+      const cog = actor.system.cognition || { value: 0, max: 0, regen: 0 };
+      const regen = Number(cog.regen) || Math.ceil((actor.system.characteristics?.int?.bonus ?? 0) / 2);
+      const upkeep = summary.cogTotal;
+      const curCog = Number(cog.value) || 0;
+      const maxCog = Number(cog.max) || 0;
+      const rawCog = Math.max(0, curCog + regen - upkeep);
+      const nextCog = maxCog > 0 ? Math.min(maxCog, rawCog) : rawCog;
+      if (nextCog !== curCog || upkeep > 0) {
+        techUpd["system.cognition.value"] = nextCog;
+        const cogNames = summary.items
+          .filter(it => it.cog > 0 || it.half)
+          .map(it => {
+            const short = esc(it.name.split("/")[0].trim());
+            if (it.kind === "slavoslovie") return `${short} (Славосл.)`;
+            return it.half && !it.cog ? `${short} (½)` : short;
+          });
+        lines.push(`⚙️ Когниция: ${curCog} + ${regen} (реген)${upkeep ? ` − ${upkeep} (${cogNames.join(", ")})` : ""} → <b>${nextCog}${maxCog > 0 ? `/${maxCog}` : ""}</b>.`);
       }
     }
-    const curCog = Number(cog.value) || 0;
-    const maxCog = Number(cog.max) || 0;
-    const rawCog = Math.max(0, curCog + regen - upkeep);
-    const nextCog = maxCog > 0 ? Math.min(maxCog, rawCog) : rawCog;
-    if (nextCog !== curCog || upkeep > 0) {
-      await actor.update({ "system.cognition.value": nextCog });
-      lines.push(`⚙️ Когниция: ${curCog} + ${regen} (реген)${upkeep ? ` − ${upkeep} (${upNames.join(", ")})` : ""} → <b>${nextCog}${maxCog > 0 ? `/${maxCog}` : ""}</b>.`);
+    if (summary.energyTotal > 0 && actor.system.energy) {
+      const curEn = Number(actor.system.energy.value) || 0;
+      const maxEn = Number(actor.system.energy.maxTotal ?? actor.system.energy.max) || 0;
+      const nextEn = Math.max(0, curEn - summary.energyTotal);
+      techUpd["system.energy.value"] = nextEn;
+      const enNames = summary.items
+        .filter(it => it.energy > 0)
+        .map(it => `${esc(it.name.split("/")[0].trim())} (${it.energy}⚡)`);
+      const deficit = curEn < summary.energyTotal ? ` <span class="roll-failure">(нехватка энергии!)</span>` : "";
+      lines.push(`⚡ Энергия (Процессы): ${curEn} − ${summary.energyTotal} (${enNames.join(", ")}) → <b>${nextEn}${maxEn > 0 ? `/${maxEn}` : ""}</b>.${deficit}`);
+    }
+    if (Object.keys(techUpd).length) {
+      await actor.update(techUpd);
     }
   }
   // Хоумрул «Расширенные Болезни»: тики и напоминания в начале Хода.

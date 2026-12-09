@@ -1065,3 +1065,103 @@
   border: 1px solid rgba(242, 184, 75, 0.65);
   color: #ffe8b3 !important;
 }
+
+/* ── Сводные чипы и 1-клик кнопки эффектов Псайканы и Техночудес ── */
+.wh-roll-result .wh-psy-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 4px;
+}
+.wh-roll-result .wh-psy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-family: var(--wf-data, Consolas, monospace);
+  font-size: 0.78em;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--rt-line, var(--c-1f6f4a));
+  background: rgba(0, 0, 0, 0.34);
+  color: var(--rt-bone, var(--c-d8ffe8)) !important;
+  white-space: nowrap;
+}
+.wh-roll-result .wh-psy-chip.is-dmg,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-dmg {
+  border-color: rgba(255, 138, 92, 0.58);
+  background: rgba(140, 38, 18, 0.28);
+  color: #ffc8ad !important;
+}
+.wh-roll-result .wh-psy-chip.is-def,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-def,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-shield {
+  border-color: rgba(var(--cr-74e8ff), 0.55);
+  background: rgba(var(--cr-74e8ff), 0.14);
+  color: #bff5ff !important;
+}
+.wh-roll-result .wh-psy-chip.is-heal,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-heal {
+  border-color: rgba(var(--cr-4dffa6), 0.52);
+  background: rgba(var(--cr-1f6f4a), 0.28);
+  color: #bfffdd !important;
+}
+.wh-roll-result .wh-psy-chip.is-buff,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-buff {
+  border-color: rgba(var(--cr-ffd24d), 0.52);
+  background: rgba(var(--cr-5a3c14), 0.32);
+  color: var(--c-ffe9b0) !important;
+}
+.wh-roll-result .wh-psy-chip.is-ctrl,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-ctrl,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-debuff,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-danger {
+  border-color: rgba(255, 110, 140, 0.55);
+  background: rgba(118, 20, 50, 0.3);
+  color: #ffc4d0 !important;
+}
+.wh-roll-result .wh-psy-chip.is-mod,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-mod,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-info {
+  border-color: rgba(var(--cr-8fd0ff), 0.48);
+  background: rgba(var(--cr-1e3c64), 0.34);
+  color: #d6ecff !important;
+}
+.wh-roll-result .wh-psy-chip.is-tech,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-tech {
+  border-color: rgba(var(--cr-ff9a3c), 0.58);
+  background: rgba(var(--cr-3c1e0a), 0.45);
+  color: var(--c-ffe3c2) !important;
+}
+.wh-roll-result .wh-psy-chip.is-warp,
+.wh-roll-result .wh-psy-chip.wh-psy-chip-warp {
+  border-color: rgba(var(--cr-b06cd9), 0.58);
+  background: rgba(var(--cr-402870), 0.36);
+  color: var(--c-e8d9ff) !important;
+}
+.wh-roll-result .wh-psy-actions {
+  margin-top: 6px;
+}
+.wh-roll-result .wh-psy-oppose-btn {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.86em;
+  background: linear-gradient(180deg, var(--rt-plate-2, var(--u-bg2, var(--c-0e2a1c))), var(--rt-well, var(--u-bg, var(--c-0a1c12))));
+  color: var(--rt-title, var(--u-text, var(--c-d8ffe8))) !important;
+  border: 1px solid var(--rt-rim, var(--u-line, var(--c-2f9e6a)));
+}
+.wh-roll-result .wh-psy-oppose-btn:hover {
+  border-color: var(--c-ff9a3c);
+  box-shadow: 0 0 8px rgba(var(--cr-ff9a3c), 0.35);
+}
+.wh-roll-result.wh-tech-cast-card .roll-header,
+.wh-roll-result.wh-tech-chat-card .roll-header {
+  border-left-color: var(--c-ff9a3c);
+}

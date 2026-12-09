@@ -3,7 +3,8 @@
 // Побеждает тот, у кого больше Успехов (Провалы — со знаком минус); при равенстве —
 // у кого выше Предел, с 1 Успехом. «vss» (безопасный): Провалы проигравшего не
 // прибавляются к Успехам победителя. Психотест псайкера уже успешен (иначе кнопки нет).
-import { CHARACTERISTICS } from "../constants/characteristics.mjs";
+import { CHARACTERISTICS, SKILL_RANKS } from "../constants/characteristics.mjs";
+import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../constants/skills.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { testOpts, rollTest } from "../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../helpers/utils.mjs";
@@ -11,27 +12,66 @@ import { esc } from "../helpers/html.mjs";
 import { buildEnhancedPsyOpposedData } from "../automation/combat/chat-actions.mjs";
 import { formatSigned } from "../automation/core/utils.mjs";
 
-export async function rollPsyOpposed(ds) {
+function _resolveDefenderSkillBase(actor, skillKey) {
+  const singleDef = SKILLS_DEF[skillKey];
+  const groupDef = GROUP_SKILLS_DEF[skillKey];
+  const def = singleDef || groupDef;
+  if (!def) return null;
+  const sys = actor?.system || {};
+  const charKey = def.char || "int";
+  const charTot = Number(sys.characteristics?.[charKey]?.total) || 0;
+  if (singleDef) {
+    const sk = sys.skills?.[skillKey];
+    if (sk && sk.total != null && Number.isFinite(Number(sk.total))) {
+      return { base: Number(sk.total), charKey, label: def.label || skillKey };
+    }
+    const rankBon = SKILL_RANKS[sk?.rank ?? "untrained"]?.bonus ?? -20;
+    return { base: charTot + rankBon + (Number(sk?.misc) || 0), charKey, label: def.label || skillKey };
+  }
+  const arr = sys.groupSkills?.[skillKey];
+  if (Array.isArray(arr) && arr.length) {
+    let best = -999;
+    for (const entry of arr) {
+      if (entry?.total != null && Number.isFinite(Number(entry.total))) {
+        best = Math.max(best, Number(entry.total));
+      } else {
+        const rankBon = SKILL_RANKS[entry?.rank ?? "untrained"]?.bonus ?? -20;
+        best = Math.max(best, charTot + rankBon + (Number(entry?.misc) || 0));
+      }
+    }
+    if (best > -999) return { base: best, charKey, label: def.label || skillKey };
+  }
+  return { base: charTot - 20, charKey, label: def.label || skillKey };
+}
+
+export async function rollPsyOpposed(ds, { isPsyPower = undefined } = {}) {
   const targets = [...(game.user.targets ?? [])];
   const tokens = targets.length ? targets : (canvas.tokens?.controlled ?? []);
   if (!tokens.length) return ui.notifications.warn("⚠️ Отметьте цель или выделите её токен.");
   const casterDeg = Number(ds.deg) || 0, casterThr = Number(ds.threshold) || 0;
+  const skillKey = String(ds.skill || "").trim();
   const key = ds.char || "wp", mod = Number(ds.mod) || 0, safe = ds.safe === "1";
   const isMindControl = ds.mindControl === "1";
   const isInterrogate = ds.interrogate === "1";
   const isHated = ds.hated === "1";
+  const effectiveIsPsy = isPsyPower !== undefined
+    ? Boolean(isPsyPower)
+    : (ds?.isPsy !== "0" && ds?.isPsyPower !== "0" && ds?.isPsyPower !== false);
   const caster = ds.caster ? await fromUuid(ds.caster) : null;
-  const abbr = CHARACTERISTICS[key]?.abbr ?? key.toUpperCase();
 
   for (const tok of tokens) {
     const actor = tok.actor ?? tok.document?.actor;
     if (!actor) continue;
     if (!actor.isOwner && !game.user.isGM) { ui.notifications.warn(`Нет прав бросать за «${actor.name}».`); continue; }
 
+    const skillInfo = skillKey ? _resolveDefenderSkillBase(actor, skillKey) : null;
+    const effCharKey = skillInfo ? skillInfo.charKey : key;
+    const abbr = skillInfo ? skillInfo.label : (CHARACTERISTICS[key]?.abbr ?? key.toUpperCase());
+
     const data = buildEnhancedPsyOpposedData(actor, {
-      charKey: key,
+      charKey: effCharKey,
       baseMod: mod,
-      isPsyPower: true,
+      isPsyPower: effectiveIsPsy,
       isMindControl,
       isInterrogate,
       isHated
@@ -50,8 +90,11 @@ export async function rollPsyOpposed(ds) {
       continue;
     }
 
-    const t = await rollTest(data.threshold, {
-      ...testOpts(actor, key),
+    const effBase = skillInfo ? skillInfo.base : data.base;
+    const effThreshold = skillInfo ? (skillInfo.base + data.totalMod) : data.threshold;
+
+    const t = await rollTest(effThreshold, {
+      ...testOpts(actor, effCharKey),
       mode: data.advantage ? "adv" : "normal"
     });
     const defSigned = t.success ? t.deg : -t.deg;
@@ -62,13 +105,14 @@ export async function rollPsyOpposed(ds) {
       casterWins = casterDeg > defSigned;
       margin = casterWins ? casterDeg - defForDiff : defSigned - casterDeg;
     } else {
-      casterWins = casterThr >= data.threshold;
+      casterWins = casterThr >= effThreshold;
       margin = 1;
     }
 
     const modDesc = data.mods.map(m => `${esc(m.label)} ${esc(formatSigned(m.value))}`).join(", ");
+    const casterFallback = effectiveIsPsy ? "Псайкер" : "Техножрец";
     const verdict = casterWins
-      ? `<span class="roll-failure">${esc(caster?.name ?? "Псайкер")} побеждает — ${margin} ${_degWord(margin)} на встречном</span>`
+      ? `<span class="roll-failure">${esc(caster?.name ?? casterFallback)} побеждает — ${margin} ${_degWord(margin)} на встречном</span>`
       : `<span class="roll-success">${esc(actor.name)} сопротивляется — ${margin} ${_degWord(margin)}</span>`;
     const notesHtml = data.notes.map(n => `<div class="roll-threshold" style="font-size:0.82em;opacity:0.9;">${esc(n)}</div>`).join("");
 
@@ -76,10 +120,10 @@ export async function rollPsyOpposed(ds) {
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `
         <div class="wh-roll-result">
-          <div class="roll-header">${rollIcon("spark", "#c98bff")}Сопротивление: ${esc(ds.power)}</div>
-          <div class="roll-threshold">${abbr}: <b>${data.base}</b>${modDesc ? ` (${modDesc})` : ""} → Порог: <b>${data.threshold}</b>${safe ? " · безопасный (vss)" : ""}</div>
+          <div class="roll-header">${rollIcon("spark", effectiveIsPsy ? "#c98bff" : "#68c8d8")}Сопротивление: ${esc(ds.power)}</div>
+          <div class="roll-threshold">${esc(abbr)}: <b>${effBase}</b>${modDesc ? ` (${modDesc})` : ""} → Порог: <b>${effThreshold}</b>${safe ? " · безопасный (vss)" : ""}</div>
           <div class="roll-dice">Бросок: <b>${t.roll.total}</b>${t.other != null ? ` (Преимущество, второй: ${t.other})` : ""} — ${t.success ? `успех, ${t.deg} ${_degWord(t.deg)}` : `провал, ${t.deg} ${_degWord(t.deg)}`}</div>
-          <div class="roll-threshold" style="font-size:0.85em;">Псайкер: ${casterDeg} ${_degWord(casterDeg)} (Порог ${casterThr})</div>
+          <div class="roll-threshold" style="font-size:0.85em;">${effectiveIsPsy ? "Псайкер" : "Активация"}: ${casterDeg} ${_degWord(casterDeg)} (Порог ${casterThr})</div>
           <div class="roll-outcome">${verdict}</div>
           ${notesHtml}
         </div>`,

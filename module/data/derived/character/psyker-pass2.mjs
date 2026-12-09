@@ -1,14 +1,16 @@
 // module/data/derived/character/psyker-pass2.mjs
-// Stage 5: проход 2 поддерживаемых психосил на финальных бонусах характеристик
+// Stage 5: проход 2 поддерживаемых психосил и техночудес на финальных бонусах характеристик
 // + расчёт финальных psyker.sustain / currentRating (без повторного обхода items).
 
 import { evaluatePsyEffects } from "../../../combat/psy-effects.mjs";
+import { evaluateTechEffects } from "../../../combat/tech-effects.mjs";
 
 export function evaluatePsykerPass2(ctx) {
   const {
     actor, system, sustainedSelfPowers,
+    sustainedTechPowers = [],
     psyBasePR, psySustainedCost, psyScaleCurPR, ancientMastery,
-    baseFearRating, paFearRating, clawFear
+    baseFearRating, paFearRating
   } = ctx;
 
   let psyArmourAll = 0;
@@ -46,22 +48,65 @@ export function evaluatePsykerPass2(ctx) {
     for (const tag of pevFinal.specialTags) psySpecialTags.add(tag);
   }
 
-  if (psyArmourAll) ctx.traitArmourAll += psyArmourAll;
-  if (psyInitMod) {
-    ctx.traitInitMod += psyInitMod;
+  let techArmourAll = 0;
+  let techInitMod = 0;
+  let techSpeedMod = 0;
+  let techWoundsBonus = 0;
+  let techFearRating = 0;
+  let techSizeMod = 0;
+  let techFlyerRating = 0;
+  let techExtraReactions = 0;
+  let techForceFieldRating = 0;
+  let techForceFieldLabel = "";
+  let techForceFieldNature = "technological";
+  const techSpecialTags = new Set();
+
+  for (const tItem of sustainedTechPowers) {
+    const tevFinal = evaluateTechEffects(tItem, {
+      actor,
+      x: Number(tItem.system?.activatedX) || Number(tItem.system?.rating) || 1,
+      deg: Number(tItem.system?.activatedDoS) || 1,
+      ironIbDelta: Number(tItem.system?.activatedIbDelta) || 0
+    });
+    if (tevFinal.armourAll) techArmourAll += tevFinal.armourAll;
+    if (tevFinal.initMod) techInitMod += tevFinal.initMod;
+    if (tevFinal.speedMod) techSpeedMod += tevFinal.speedMod;
+    if (tevFinal.flyerRating > techFlyerRating) techFlyerRating = tevFinal.flyerRating;
+    if (tevFinal.woundsBonus) techWoundsBonus += tevFinal.woundsBonus;
+    if (tevFinal.fearRating > techFearRating) techFearRating = tevFinal.fearRating;
+    if (tevFinal.sizeMod) techSizeMod += tevFinal.sizeMod;
+    if (tevFinal.extraReactions > 0) techExtraReactions += tevFinal.extraReactions;
+    if (tevFinal.forceFieldRating > techForceFieldRating) {
+      techForceFieldRating = tevFinal.forceFieldRating;
+      techForceFieldLabel = tItem.name || "Техно-щит";
+      techForceFieldNature = tevFinal.shieldNature || "technological";
+    }
+    for (const tag of (tevFinal.specialTags || [])) techSpecialTags.add(tag);
+  }
+
+  const totalArmourAll = psyArmourAll + techArmourAll;
+  const totalInitMod = psyInitMod + techInitMod;
+  const totalSpeedMod = psySpeedMod + techSpeedMod;
+  const totalSizeMod = psySizeMod + techSizeMod;
+  const totalFearRating = Math.max(psyFearRating, techFearRating);
+  const totalWoundsBonus = psyWoundsBonus + techWoundsBonus;
+
+  if (totalArmourAll) ctx.traitArmourAll += totalArmourAll;
+  if (totalInitMod) {
+    ctx.traitInitMod += totalInitMod;
     system.talentInitMod = ctx.traitInitMod;
   }
-  if (psySpeedMod) {
-    ctx.traitSpeedMod += psySpeedMod;
+  if (totalSpeedMod) {
+    ctx.traitSpeedMod += totalSpeedMod;
     system.traitSpeedMod = ctx.traitSpeedMod;
   }
-  if (psySizeMod) ctx.traitSizeMod += psySizeMod;
-  if (psyFearRating > 0) {
-    const combinedFear = Math.max(baseFearRating, psyFearRating);
+  if (totalSizeMod) ctx.traitSizeMod += totalSizeMod;
+  if (totalFearRating > 0) {
+    const combinedFear = Math.max(baseFearRating, totalFearRating);
     ctx.traitFearRating = paFearRating > 0 ? Math.min(4, combinedFear + paFearRating) : combinedFear;
     system.fearRating = ctx.applyClawFear(ctx.traitFearRating);
   }
-  if (psyWoundsBonus) ctx.traitWoundsBonus += psyWoundsBonus;
+  if (totalWoundsBonus) ctx.traitWoundsBonus += totalWoundsBonus;
 
   system.psyFlyerRating = psyFlyerRating;
   system.psyExtraReactions = psyExtraReactions;
@@ -72,6 +117,15 @@ export function evaluatePsykerPass2(ctx) {
   system.derived ??= {};
   system.derived.psyForceField = psyFF;
   system.psySpecialTags = [...psySpecialTags];
+
+  system.techFlyerRating = techFlyerRating;
+  system.techExtraReactions = techExtraReactions;
+  const techFF = techForceFieldRating > 0
+    ? { rating: techForceFieldRating, label: techForceFieldLabel || "Техно-щит", nature: techForceFieldNature || "technological" }
+    : null;
+  system.techForceField = techFF;
+  system.derived.techForceField = techFF;
+  system.techSpecialTags = [...techSpecialTags];
 
   // ── Финальный Пси-Рейтинг (использует psySustainedCost из Stage 1) ───────
   if (system.psyker) {
@@ -87,4 +141,6 @@ export function evaluatePsykerPass2(ctx) {
 
   ctx.psyFlyerRating = psyFlyerRating;
   ctx.psyExtraReactions = psyExtraReactions;
+  ctx.techFlyerRating = techFlyerRating;
+  ctx.techExtraReactions = techExtraReactions;
 }

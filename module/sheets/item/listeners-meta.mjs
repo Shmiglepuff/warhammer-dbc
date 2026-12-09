@@ -111,8 +111,8 @@ export function bindMetaListeners(sheet, html) {
     if (p) { p[field] = val; await item.update({ "system.shipProps": props }); }
   });
 
-  // ── Бонусы характеристик и доп. типы (НЕ для psychicPower — ими управляет psy-constructor.mjs) ──
-  if (item.type !== "psychicPower") {
+  // ── Бонусы характеристик и доп. типы (НЕ для psychicPower и techPower — ими управляют их конструкторы) ──
+  if (item.type !== "psychicPower" && item.type !== "techPower") {
     html.find(".cbonus-add").on("change", async ev => {
       ev.stopPropagation();
       const stat = ev.currentTarget.value;

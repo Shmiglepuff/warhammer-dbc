@@ -105,10 +105,16 @@ export const SHIP_COMPONENT_SYNC_KEYS = [
 ];
 
 export const TECH_POWER_SYNC_KEYS = [
-  "miracleType", "rating", "cognitionCost", "energyCost", "sustainCost", "sustainAction",
-  "testSkill", "testMod", "action", "range", "damage", "damageType",
-  "penetration", "effect", "description", "notes", "discipline", "subtype",
-  "iron", "cost", "extraTypes", "book", "source"
+  "miracleType", "rating", "cost", "requirement", "iron", "ironOptional", "extraTypes",
+  "variableX", "xLabel", "xMin", "xMax",
+  "cognitionCost", "cognitionCostFormula", "energyCost", "energyCostFormula",
+  "sustainable", "sustainCost", "sustainHalf", "sustainEnergyCost", "sustainFormula", "sustainConditional", "sustainAction",
+  "requiresTest", "testSkill", "testMod", "action", "range", "duration",
+  "targetMode", "maxTargets", "shootSubtype",
+  "damage", "damageType", "damageSubtype", "penetration", "penFormula",
+  "opposed", "weaponProps", "charDamageStat", "charDamageFormula",
+  "profiles", "variants",
+  "effect", "description", "notes", "discipline", "subtype", "book", "source"
 ];
 
 // Переименования предметов в компендиумах (старое имя → новое). Нужны, чтобы

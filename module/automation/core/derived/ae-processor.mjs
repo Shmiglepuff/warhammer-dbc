@@ -122,6 +122,12 @@ export function collectActiveChanges(actor, modes) {
   for (const effect of actorApplicableEffects(actor)) {
     if (!effect || effect.disabled === true || effect.isSuppressed === true) continue;
     if (isDuplicateSustainedPsyEffect(actor, effect)) continue;
+    const peFlag = effect.flags?.["warhammer-dbc"]?.psyEffect || null;
+    const isTechFF = Boolean(peFlag && (
+      peFlag.forceFieldNature === "technological"
+      || (peFlag.sourceKind === "tech" && peFlag.forceFieldNature !== "warp")
+    ));
+    const ffLabel = String(peFlag?.powerName || effect.name || "");
     const changes = Array.isArray(effect.system?.changes)
       ? effect.system.changes
       : (Array.isArray(effect.changes) ? effect.changes : []);
@@ -143,7 +149,14 @@ export function collectActiveChanges(actor, modes) {
       const priority = ch.priority !== undefined && ch.priority !== null && Number.isFinite(Number(ch.priority))
         ? Number(ch.priority)
         : (modes.priorities[mode] ?? DEFAULT_CHANGE_PRIORITIES[mode] ?? 20);
-      list.push({ key, mode, value: val, priority, seq: seq++ });
+      list.push({
+        key,
+        mode,
+        value: val,
+        priority,
+        seq: seq++,
+        ...(key === "wda.forceField" ? { isTechFF, ffLabel } : {})
+      });
     }
   }
   list.sort((a, b) => (a.priority - b.priority) || (a.seq - b.seq));
@@ -572,31 +585,70 @@ export function applyActiveEffectsCore(actor, system, index = null) {
     system.psyker.currentRating = Math.max(0, baseCur + prDelta);
   }
 
-  let aeForceField = 0;
+  let aePsyForceField = 0;
+  let aeTechForceField = 0;
   if (forceFieldChanges.length > 0) {
-    const existingFF = Number(system.psyForceField?.rating) || 0;
-    aeForceField = existingFF;
-    for (const ch of forceFieldChanges) {
-      aeForceField = applyNumericMode(aeForceField, ch.mode, ch.value, modes);
+    const psyFFChanges = forceFieldChanges.filter(ch => !ch.isTechFF);
+    const techFFChanges = forceFieldChanges.filter(ch => ch.isTechFF);
+
+    if (psyFFChanges.length > 0) {
+      const existingFF = Number(system.psyForceField?.rating) || 0;
+      aePsyForceField = existingFF;
+      let psyLabel = system.psyForceField?.label || "";
+      for (const ch of psyFFChanges) {
+        const prev = aePsyForceField;
+        aePsyForceField = applyNumericMode(aePsyForceField, ch.mode, ch.value, modes);
+        if (aePsyForceField > prev && ch.ffLabel) psyLabel = ch.ffLabel;
+      }
+      aePsyForceField = Math.max(0, Math.min(100, Math.round(aePsyForceField)));
+      if (aePsyForceField > 0) {
+        const ffObj = {
+          rating: aePsyForceField,
+          label: (system.psyForceField?.label && aePsyForceField <= existingFF)
+            ? system.psyForceField.label
+            : (psyLabel || "Пси-щит (ActiveEffect)")
+        };
+        system.psyForceField = ffObj;
+        system.derived ??= {};
+        system.derived.psyForceField = ffObj;
+      } else {
+        delete system.psyForceField;
+        if (system.derived && typeof system.derived === "object") {
+          delete system.derived.psyForceField;
+        }
+      }
     }
-    aeForceField = Math.max(0, Math.min(100, Math.round(aeForceField)));
-    if (aeForceField > 0) {
-      const ffObj = {
-        rating: aeForceField,
-        label: (system.psyForceField?.label && aeForceField <= existingFF)
-          ? system.psyForceField.label
-          : "Пси-щит (ActiveEffect)"
-      };
-      system.psyForceField = ffObj;
-      system.derived ??= {};
-      system.derived.psyForceField = ffObj;
-    } else {
-      delete system.psyForceField;
-      if (system.derived && typeof system.derived === "object") {
-        delete system.derived.psyForceField;
+
+    if (techFFChanges.length > 0) {
+      const existingTechFF = Number(system.techForceField?.rating) || 0;
+      aeTechForceField = existingTechFF;
+      let techLabel = system.techForceField?.label || "";
+      for (const ch of techFFChanges) {
+        const prev = aeTechForceField;
+        aeTechForceField = applyNumericMode(aeTechForceField, ch.mode, ch.value, modes);
+        if (aeTechForceField > prev && ch.ffLabel) techLabel = ch.ffLabel;
+      }
+      aeTechForceField = Math.max(0, Math.min(100, Math.round(aeTechForceField)));
+      if (aeTechForceField > 0) {
+        const tffObj = {
+          rating: aeTechForceField,
+          label: (system.techForceField?.label && aeTechForceField <= existingTechFF)
+            ? system.techForceField.label
+            : (techLabel || "Техно-щит (ActiveEffect)"),
+          nature: "technological"
+        };
+        system.techForceField = tffObj;
+        system.derived ??= {};
+        system.derived.techForceField = tffObj;
+      } else {
+        delete system.techForceField;
+        if (system.derived && typeof system.derived === "object") {
+          delete system.derived.techForceField;
+        }
       }
     }
   }
+  const aeForceField = Math.max(aePsyForceField, aeTechForceField);
 
   system.wda.aeCharDeltas = charDeltas;
   system.wda.aeAblative = aeAblative;
@@ -604,9 +656,10 @@ export function applyActiveEffectsCore(actor, system, index = null) {
   system.wda.hasAeFlyer = hasAeFlyer;
   system.wda.aeReactions = aeReactions;
   system.wda.aeForceField = aeForceField;
+  system.wda.aeTechForceField = aeTechForceField;
   system.wda.aeAppliedCount = appliedCount;
 
-  return { charDeltas, aeAblative, aeFlyer, aeReactions, aeForceField, appliedCount };
+  return { charDeltas, aeAblative, aeFlyer, aeReactions, aeForceField, aeTechForceField, appliedCount };
 }
 
 /**

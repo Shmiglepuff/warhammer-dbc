@@ -6,6 +6,7 @@ import { _reloadWeapon } from "../../combat/reload.mjs";
 import { _toggleShield } from "../../combat/shield.mjs";
 import { handWeaponIds } from "../../combat/hand-shield.mjs";
 import { techMeta } from "../../constants/tech-header.mjs";
+import { toggleTechSustain } from "../../sheets/character/tech-rules.mjs";
 import { _performDodge, _performParry } from "../../combat/defense.mjs";
 import { openEnvironment } from "../environment.mjs";
 import { spendEngine } from "../../loyalists/engine.mjs";
@@ -141,14 +142,16 @@ export function wire(el, actor) {
   });
 
   el.querySelectorAll("[data-tech]").forEach(b => {
-    b.addEventListener("click", () => {
+    b.addEventListener("click", (ev) => {
       const t = actor.items.get(b.dataset.tech);
-      if (own && t) actor.sheet._activateTechMiracle?.(t);
+      if (own && t) actor.sheet._activateTechMiracle?.(t, { quick: Boolean(ev.shiftKey) });
     });
     b.addEventListener("contextmenu", async (ev) => {
       ev.preventDefault();
       const t = actor.items.get(b.dataset.tech);
-      if (own && t && techMeta(t.system).canProcess) await t.update({ "system.sustained": !t.system.sustained });
+      if (own && t && techMeta(t.system).canProcess) {
+        await toggleTechSustain(actor, t, !t.system?.sustained);
+      }
     });
   });
 

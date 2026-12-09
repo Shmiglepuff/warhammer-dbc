@@ -9,6 +9,7 @@ import { GRIPS, parseGrips, MELEE_STANCES } from "../../constants/combat.mjs";
 import { getModEffects, effectiveClip, effectiveRoF } from "../../combat/weapon-mods.mjs";
 import { qualityEffects } from "../../constants/quality.mjs";
 import { techMeta } from "../../constants/tech-header.mjs";
+import { evaluateTechIron } from "../../helpers/tech-iron.mjs";
 import { discColor, TECH_COLOR, DISC_COLOR, splitName } from "../../constants/power-colors.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
@@ -164,19 +165,18 @@ export function hudData(actor) {
   const techItems = actor.items.filter(i => i.type === "techPower");
   let tech = null;
   if (sys.isTechpriest || techItems.length) {
-    const implants = actor.items.filter(i => i.type === "implant" && i.getFlag(SYSTEM, "installed")).map(i => i.name.toLowerCase());
     tech = {
       cog: { value: Number(sys.cognition?.value) || 0, max: Number(sys.cognition?.max) || 0 },
       en:  { value: Number(sys.energy?.value) || 0, max: Number(sys.energy?.maxTotal ?? sys.energy?.max) || 0 },
       miracles: techItems.map(t => {
         const ts = t.system, meta = techMeta(ts);
-        const reqs = String(meta.iron || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+        const ironEval = evaluateTechIron(actor, meta.iron);
         return {
           id: t.id, name: t.name, nameRu: splitName(t.name).ru,
           color: TECH_COLOR[ts.miracleType] || "#ff9a3c",
           cog: Number(ts.cognitionCost) || 0, en: Number(ts.energyCost) || 0,
           sustained: !!ts.sustained, canProcess: meta.canProcess,
-          ironMissing: reqs.some(r => !implants.some(n => n.includes(r)))
+          ironMissing: !ironEval.ok && !ts.ironOptional
         };
       }).sort((a, b) => (Number(b.sustained) - Number(a.sustained)) || a.nameRu.localeCompare(b.nameRu, "ru"))
     };

@@ -549,6 +549,142 @@ body.wh-aiming #board, body.wh-aiming canvas {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
+   Окно активации Техночуда (wh-tech-dialog) — янтарь/медь Механикум + циан Когниции
+   ═══════════════════════════════════════════════════════════════════════ */
+.wh-tech-dialog .window-content { padding: 0; }
+.wh-tech-manifest .tm-sigil {
+  color: var(--c-ff9a3c);
+  filter: drop-shadow(0 0 6px rgba(var(--cr-ff9a3c), 0.55));
+}
+.wh-tech-manifest .pm-name { color: var(--c-ffe3c2); }
+.wh-tech-manifest .pm-sub  { color: var(--c-e6d9c6); opacity: 0.78; }
+
+.wh-tech-manifest .tm-iron-pill {
+  font-size: .72em; font-weight: 700; padding: 2px 8px; border-radius: 10px;
+  white-space: nowrap; flex: none; border: 1px solid transparent;
+}
+.wh-tech-manifest .tm-iron-pill.is-ok {
+  color: var(--c-7fe0a8); background: rgba(var(--cr-1f6f4a), 0.28); border-color: var(--c-1f6f4a);
+}
+.wh-tech-manifest .tm-iron-pill.is-opt {
+  color: var(--c-ffd24d); background: rgba(var(--cr-5a3c14), 0.35); border-color: var(--c-7a5c2e);
+}
+.wh-tech-manifest .tm-iron-pill.is-miss {
+  color: #ffb0b0; background: rgba(var(--cr-7a2a2a), 0.3); border-color: var(--c-7a2a2a);
+}
+
+.wh-tech-manifest .tm-slavo-warn {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.wh-tech-manifest .tm-compile-now-btn {
+  flex: none; padding: 2px 8px; font-size: .88em; font-weight: 700; cursor: pointer;
+  border-radius: 3px; border: 1px solid var(--c-74e8ff);
+  background: rgba(var(--cr-74e8ff), 0.14); color: var(--c-74e8ff);
+}
+.wh-tech-manifest .tm-compile-now-btn:hover {
+  background: rgba(var(--cr-74e8ff), 0.28); color: #ffffff;
+}
+.wh-tech-manifest .tm-target-note {
+  border-left-color: var(--c-74e8ff); background: rgba(var(--cr-74e8ff), 0.08); color: var(--c-d8ffe8);
+}
+
+.wh-tech-manifest .tm-preview {
+  border-color: var(--c-b8783c);
+  background: linear-gradient(180deg, rgba(var(--cr-5a3c14), 0.34), rgba(var(--cr-140c04), 0.72));
+  box-shadow: inset 0 0 14px rgba(var(--cr-ff9a3c), 0.14);
+}
+.wh-tech-manifest .pm-prev-lbl { color: var(--c-e8d9b5); }
+.wh-tech-manifest .pm-prev-thr {
+  color: var(--c-ffd24d);
+  text-shadow: 0 0 12px rgba(var(--cr-ff9a3c), 0.5);
+}
+.wh-tech-manifest .pm-prev-thr.is-auto {
+  font-size: 1.75em; color: var(--c-74e8ff);
+  text-shadow: 0 0 10px rgba(var(--cr-74e8ff), 0.45);
+}
+.wh-tech-manifest .pm-prev-chip {
+  color: var(--c-ffe3c2); background: rgba(var(--cr-060402), 0.55); border-color: var(--c-7a5c2e);
+}
+.wh-tech-manifest .tm-cost-chip {
+  color: var(--c-74e8ff); border-color: rgba(var(--cr-74e8ff), 0.45);
+}
+.wh-tech-manifest .tm-cost-chip.danger {
+  color: #ffb0b0; border-color: var(--c-7a2a2a); background: rgba(var(--cr-7a2a2a), 0.28);
+}
+.wh-tech-manifest .tm-meta-chip {
+  color: var(--c-ffe9b0); border-color: rgba(var(--cr-ff9a3c), 0.4);
+}
+
+.wh-tech-manifest .pm-row > label { color: var(--c-e8d9b5); }
+.wh-tech-manifest .pm-input {
+  background: var(--c-120b04); border-color: var(--c-7a5c2e); color: var(--c-fff1e0);
+}
+.wh-tech-manifest .pm-input:focus {
+  border-color: var(--c-ff9a3c); box-shadow: 0 0 6px rgba(var(--cr-ff9a3c), 0.42);
+}
+.wh-tech-manifest select.pm-input option { background: var(--c-120b04); color: var(--c-fff1e0); }
+.wh-tech-manifest .tm-hint { font-size: .78em; color: var(--c-c8a45a); }
+
+.wh-tech-manifest .tm-opts {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 5px 8px; border-radius: 4px;
+  background: rgba(var(--cr-140c04), 0.55); border: 1px solid rgba(var(--cr-b8783c), 0.35);
+}
+.wh-tech-manifest .tm-check {
+  display: flex; align-items: center; gap: 6px; cursor: pointer;
+  font-size: .84em; color: var(--c-ffe3c2); min-width: 0;
+}
+.wh-tech-manifest .tm-check input { accent-color: var(--c-ff9a3c); margin: 0; flex: none; }
+.wh-tech-manifest .tm-check-full { flex: 1 1 100%; min-width: 0; }
+
+.wh-tech-manifest .pm-adv { border-top-color: var(--c-7a5c2e); }
+.wh-tech-manifest .pm-adv > summary { color: var(--c-c8a45a); }
+
+.wh-tech-dialog .dialog-buttons .activate,
+.wh-tech-dialog .dialog-button.activate,
+.wh-tech-dialog button[data-action="activate"] {
+  background: linear-gradient(180deg, var(--c-b8783c), var(--c-5a3c14));
+  color: var(--c-fff1e0); border: 1px solid var(--c-ff9a3c); font-weight: 700;
+}
+.wh-tech-dialog .dialog-buttons .activate:hover,
+.wh-tech-dialog .dialog-button.activate:hover,
+.wh-tech-dialog button[data-action="activate"]:hover {
+  box-shadow: 0 0 10px rgba(var(--cr-ff9a3c), 0.45);
+}
+
+/* ── Вкладка ТЕХ и Бой: сетка инструментов техночуда, бейдж .is-tech и поддержание в шапке ── */
+.wh-cog .pgx-tech .pgx-main.pgx-tech-main {
+  grid-template-columns: 24px minmax(140px, 1.3fr) auto 66px minmax(0, 1.35fr) 26px auto 50px auto;
+}
+.wh-cog .pgx-thr.is-auto {
+  font-size: calc(11.5px + var(--wfz, 0px)); color: var(--c-74e8ff);
+  text-shadow: 0 0 6px rgba(var(--cr-74e8ff), 0.45);
+}
+.wh-cog .tcx-upkeep {
+  font: 700 calc(9.5px + var(--wfz, 0px)) var(--cog-font-data, Consolas, monospace);
+  font-style: normal; padding: 1px 5px; border-radius: 2px; white-space: nowrap;
+  color: var(--c-74e8ff); background: rgba(var(--cr-74e8ff), 0.14);
+  border: 1px solid rgba(var(--cr-74e8ff), 0.42);
+}
+.wh-cog .tcx-upkeep.is-en {
+  color: var(--c-ffd24d); background: rgba(var(--cr-ffd24d), 0.14);
+  border-color: rgba(var(--cr-ffd24d), 0.42);
+}
+.wh-cog .pgx-badge.is-tech,
+.pgx-chat-badges .pgx-badge.is-tech {
+  border-color: rgba(var(--cr-ff9a3c), 0.48); color: var(--c-ffe3c2);
+  background: rgba(var(--cr-5a3c14), 0.34);
+}
+.wh-cog.wh-cog.wh-holo button.pgx-ico.is-on {
+  border-color: var(--c-74e8ff); color: var(--c-060402); background: var(--c-74e8ff);
+}
+@container (max-width: 860px) {
+  .wh-cog .pgx-tech .pgx-main.pgx-tech-main {
+    grid-template-columns: 24px minmax(110px, 1fr) auto 58px 26px auto auto;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
    Переработанное окно атаки (wh-atk-dialog / wh-atk-v2) — зелёный когитатор
    ═══════════════════════════════════════════════════════════════════════ */
 .wh-atk-dialog .window-content { padding: 0; }

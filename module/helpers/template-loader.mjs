@@ -107,6 +107,14 @@ const PSY_SUBTEMPLATES = Object.freeze([
   `${BASE}/item/parts/psy/variants-adv.hbs`
 ]);
 
+const TECH_SUBTEMPLATES = Object.freeze([
+  `${BASE}/item/parts/tech/presets-core.hbs`,
+  `${BASE}/item/parts/tech/targeting-sustain.hbs`,
+  `${BASE}/item/parts/tech/damage-profiles.hbs`,
+  `${BASE}/item/parts/tech/effects-conditions.hbs`,
+  `${BASE}/item/parts/tech/variants-adv.hbs`
+]);
+
 const DRUG_SUBTEMPLATES = Object.freeze([
   `${BASE}/item/parts/drug/drug-core.hbs`,
   `${BASE}/item/parts/drug/drug-aftereffect.hbs`,
@@ -125,6 +133,7 @@ export const ITEM_PART_SUBTEMPLATES = Object.freeze({
   armor:        ARMOR_SUBTEMPLATES,
   armorMod:     ARMOR_SUBTEMPLATES,
   psychicPower: PSY_SUBTEMPLATES,
+  techPower:    TECH_SUBTEMPLATES,
   drug:         DRUG_SUBTEMPLATES,
   gear:         GEAR_SUBTEMPLATES,
   tool:         GEAR_SUBTEMPLATES

@@ -15,11 +15,12 @@
  */
 
 import { parseTechHeader } from "./tech-header.mjs";
+import { compileTechPowerMechanics } from "./tech-effects-compiler.mjs";
 
 const IMG = "icons/svg/circle.svg";
 
 // o: { mt, rating, cog, en, sc, skill, test, act, rng, dmg, dmgT, pen, hw, proc, type, fx }
-//   mt — miracleType (anima|doctrine|imperative|compensator|manipula|passive|slavoslovie)
+//   mt — miracleType (standard|anima|doctrine|imperative|compensator|manipula|passive|slavoslovie)
 //   cog/en — цена Когниции/Энергии; sc — Процесс (Когниция) для поля; proc — полная строка Процесса
 //   hw — Железо; type — полная строка «Тип»; skill — навык теста (techUse по умолч.)
 function TC(name, o) {
@@ -29,6 +30,11 @@ function TC(name, o) {
   // Железо и доп. Типы — ещё и в структурные поля (механика читает их).
   const parsed = parseTechHeader(hdr);
   const extraTypes = (parsed?.types || []).filter(t => t.type && t.type !== (o.mt || "imperative")).map(t => ({ type: t.type, x: t.x }));
+  const requiresTest = o.requiresTest !== undefined
+    ? Boolean(o.requiresTest)
+    : (o.mt === "passive" || o.mt === "doctrine"
+      ? false
+      : (o.test !== undefined || o.skill !== undefined || Boolean(o.dmg)));
   return {
     name, type: "techPower", img: IMG,
     system: {
@@ -38,6 +44,7 @@ function TC(name, o) {
       iron: parsed?.iron || "", extraTypes, rating: o.rating ?? 1,
       cognitionCost: o.cog ?? 0, energyCost: o.en ?? 0,
       sustainCost: o.sc ?? 0, sustainAction: "free",
+      requiresTest,
       testSkill: o.skill || "techUse", testMod: o.test ?? 0,
       action: o.act || "full", sustained: false, compiled: false,
       range: o.rng || "", damage: o.dmg || "", damageType: o.dmgT || "energy",
@@ -63,7 +70,7 @@ const grp = (folder, arr) => {
   const discipline = DISC_BY_FOLDER[folder[1]] || "";
   const leaf = folder[folder.length - 1];
   const subtype = SUBTYPE_FIX[leaf] ?? (folder.length > 2 ? leaf : "");
-  return arr.map(p => ({ ...p, folder, system: { ...p.system, discipline, subtype } }));
+  return arr.map(p => compileTechPowerMechanics({ ...p, folder, system: { ...p.system, discipline, subtype } }));
 };
 
 export const TECH_POWERS_LIBRARY = [].concat(
@@ -318,7 +325,7 @@ export const TECH_POWERS_LIBRARY = [].concat(
       fx: "Треб.: I 50, Medicae+20, Sanctus Vigour. +5×I.b на тесты Компенсатора, но за каждый предыдущий тест Компенсатора в тот же Ход бонус −10." }),
     TC("Prosanguine / Просангвина", { xp: 500, cog: 4, act: "free", rng: "Сам", skill: "techUse", test: 0, hw: "Sanctus Canister, Autosanguine", proc: "Нет", type: "Славословие (1)",
       fx: "Треб.: For.Lore (Mechanicum)+20. Восстанавливает I.b Ран и +30 к 2 Характеристикам (WS/BS/S/T/A/P). В начале каждого Хода −10 для обеих. В Ход активации +2 полудействия (одна доп. атака и концентрация)." }),
-    TC("Elixir of Elder Albus / Эликсир Старца Альбуса", { xp: 500, act: "free", rng: "Сам", hw: "Sanctus Canister, Fabricator Module", proc: "Нет", type: "Славословие (2)",
+    TC("Elixir of Elder Albus / Эликсир Старца Альбуса", { xp: 500, act: "free", rng: "Сам", hw: "Sanctus Canister, Fabrication Module", proc: "Нет", type: "Славословие (2)",
       fx: "Треб.: For.Lore (Mechanicum)+30. Восстанавливает всю Когницию, +30 к I и Трейт Unnatural I (6) (не складывается с Кортикальным Имплантом). В начале каждого Хода −5 к I и −1 к рейтингу Unnatural I." })
   ]),
 

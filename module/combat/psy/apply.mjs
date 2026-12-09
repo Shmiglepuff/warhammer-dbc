@@ -209,8 +209,26 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
       : buildPsyActiveEffectData(
           { name: powerName, id: payload.powerId || "", img: payload.img || "icons/svg/daze.svg" },
           payload.evaluated,
-          { durationRounds: payload.durationRounds, casterActorUuid: payload.casterActorUuid, sourceLabel: powerName }
+          {
+            durationRounds: payload.durationRounds,
+            casterActorUuid: payload.casterActorUuid,
+            sourceLabel: powerName,
+            sourceKind: payload.sourceKind || ""
+          }
         );
+
+    aeData.flags ??= {};
+    aeData.flags[NS] ??= {};
+    aeData.flags[NS].psyEffect ??= { powerName, powerId: String(payload.powerId || "") };
+    const peMeta = aeData.flags[NS].psyEffect;
+    if (payload.sourceKind && !peMeta.sourceKind) {
+      peMeta.sourceKind = String(payload.sourceKind);
+    }
+    if (payload.forceFieldNature && !peMeta.forceFieldNature) {
+      peMeta.forceFieldNature = String(payload.forceFieldNature);
+    } else if (!peMeta.forceFieldNature && peMeta.sourceKind === "tech") {
+      peMeta.forceFieldNature = "technological";
+    }
 
     let durRounds = Number(aeData.duration?.rounds ?? payload.durationRounds) || 0;
     if (!durRounds && payload.durationFormula) {
@@ -355,6 +373,53 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
       ], rolls);
     }
     return { ok: true, kind, stat, amount };
+  }
+
+  // ── 8. Восстановление Когниции / Энергии Техночудом ───────────────────────
+  if (kind === "techResource") {
+    const upd = {};
+    const lines = [];
+    let cogGained = 0;
+    let energyGained = 0;
+
+    if (payload.cognitionGain) {
+      const curCog = Number(targetActor.system?.cognition?.value) || 0;
+      const maxCog = Number(targetActor.system?.cognition?.max) || 0;
+      let nextCog = curCog;
+      if (String(payload.cognitionGain).trim().toLowerCase() === "all") {
+        nextCog = maxCog > 0 ? Math.max(curCog, maxCog) : curCog;
+        cogGained = Math.max(0, nextCog - curCog);
+      } else {
+        cogGained = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.cognitionGain, rolls)));
+        nextCog = maxCog > 0 ? Math.min(maxCog, curCog + cogGained) : (curCog + cogGained);
+      }
+      upd["system.cognition.value"] = nextCog;
+      lines.push(`⚙️ Когниция: <b>+${esc(cogGained)}</b> (${esc(curCog)} → <b>${esc(nextCog)}${maxCog > 0 ? `/${esc(maxCog)}` : ""}</b>).`);
+    }
+
+    if (payload.energyGain) {
+      const curEn = Number(targetActor.system?.energy?.value) || 0;
+      const maxEn = Number(targetActor.system?.energy?.maxTotal ?? targetActor.system?.energy?.max) || 0;
+      let nextEn = curEn;
+      if (String(payload.energyGain).trim().toLowerCase() === "all") {
+        nextEn = maxEn > 0 ? Math.max(curEn, maxEn) : curEn;
+        energyGained = Math.max(0, nextEn - curEn);
+      } else {
+        energyGained = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.energyGain, rolls)));
+        nextEn = maxEn > 0 ? Math.min(maxEn, curEn + energyGained) : (curEn + energyGained);
+      }
+      upd["system.energy.value"] = nextEn;
+      lines.push(`⚡ Энергия: <b>+${esc(energyGained)}</b> (${esc(curEn)} → <b>${esc(nextEn)}${maxEn > 0 ? `/${esc(maxEn)}` : ""}</b>).`);
+    }
+
+    if (!Object.keys(upd).length) {
+      return { ok: false, reason: "Нет восстанавливаемых ресурсов (Когниция/Энергия)." };
+    }
+    await targetActor.update(upd);
+    if (!payload.silent && lines.length) {
+      await _postPsyApplyCard(targetActor, `${powerName} → ${targetActor.name}`, lines, rolls);
+    }
+    return { ok: true, kind, cogGained, energyGained, updates: upd };
   }
 
   return { ok: false, reason: "Необработанный тип эффекта." };

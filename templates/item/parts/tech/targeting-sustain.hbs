@@ -1,0 +1,123 @@
+{{!-- Нацеливание, Процесс/Поддержание, требования, книга/источник и доп. типы Техночуда --}}
+  <div class="weapon-row">
+    <label class="wr-label" data-tooltip="Дальность действия (напр. I×1м, Касание, Ноосфера, Сам)">Дальность</label>
+    <input type="text" name="system.range" value="{{system.range}}" class="wr-input-md" placeholder="I×1м / Сам"/>
+
+    <label class="wr-label" data-tooltip="Длительность действия (напр. Поддержание, I.b Раундов, 1 Ход)">Длительность</label>
+    <input type="text" name="system.duration" value="{{system.duration}}" class="wr-input-md" placeholder="Поддержание"/>
+
+    <label class="wr-label" data-tooltip="Режим нацеливания в HUD и автоматике">Цель</label>
+    <select name="system.targetMode" class="wr-select-sm">
+      {{#each psyTargetModes as |tm|}}
+      <option value="{{tm.key}}" {{#if (eq @root.system.targetMode tm.key)}}selected{{/if}}>{{tm.label}}</option>
+      {{/each}}
+    </select>
+
+    <label class="wr-label" data-tooltip="Макс. число целей (число или формула: I.b, X, ½I.b(окр.▲))">Макс. целей</label>
+    <input type="text" name="system.maxTargets" value="{{system.maxTargets}}" class="wr-input-sm psy-formula-inp" placeholder="I.b"/>
+
+    <label class="wr-label" data-tooltip="Схема попаданий для техноатак (Снаряд / Обстрел / Шторм / Взрыв / Дыхание)">Стрельба</label>
+    <select name="system.shootSubtype" class="wr-select-sm">
+      {{#each psyShootSubtypes as |ss|}}
+      <option value="{{ss.key}}" {{#if (eq @root.system.shootSubtype ss.key)}}selected{{/if}}>{{ss.label}}</option>
+      {{/each}}
+    </select>
+  </div>
+
+  {{!-- Процесс / Поддержание — ВСЕГДА доступен и не зависит от runtime system.sustained --}}
+  <details class="psy-sub-details tech-process-details" {{#if techHasProcess}}open{{/if}}>
+    <summary>
+      <i class="fa-solid fa-rotate"></i>
+      <span>Процесс и Поддержание</span>
+      {{#if canProcess}}
+      <span class="tech-sustain-pill">{{sustainText}}{{#unless system.sustainable}} (из шапки){{/unless}}</span>
+      {{/if}}
+      {{#if system.sustained}}
+      <span class="tech-sustain-live">АКТИВЕН</span>
+      {{/if}}
+    </summary>
+    <div class="psy-sub-content">
+      <div class="weapon-row tech-sustain-row">
+        <label class="drug-fx-cb-label" data-tooltip="Может поддерживаться как Процесс (занимает Когницию/Энергию каждый ход)">
+          <input type="checkbox" name="system.sustainable" {{#if system.sustainable}}checked{{/if}}/>
+          Поддерживаемый процесс
+        </label>
+
+        <label class="wr-label" data-tooltip="Целая стоимость поддержания в Когниции (⚙)">{{{techIcon "cognition"}}} Подд. ⚙</label>
+        <input type="number" name="system.sustainCost" value="{{system.sustainCost}}" min="0" class="wr-input-xs"/>
+
+        <label class="drug-fx-cb-label" data-tooltip="Половина Когниции (½ ⚙): два процесса по ½ ⚙ = 1 ⚙, нечётный округляется вверх">
+          <input type="checkbox" name="system.sustainHalf" {{#if system.sustainHalf}}checked{{/if}}/>
+          ½ ⚙
+        </label>
+
+        <label class="wr-label" data-tooltip="Стоимость поддержания в Энергии (⚡)">{{{techIcon "energy"}}} Подд. ⚡</label>
+        <input type="number" name="system.sustainEnergyCost" value="{{system.sustainEnergyCost}}" min="0" class="wr-input-xs"/>
+
+        <label class="wr-label" data-tooltip="Формульная стоимость поддержания (напр. X)">Формула ⚙</label>
+        <input type="text" name="system.sustainFormula" value="{{system.sustainFormula}}" class="wr-input-xs psy-formula-inp" placeholder="X"/>
+
+        <label class="drug-fx-cb-label" data-tooltip="Условное поддержание (У): цена платится при выполнении условия из текста правил">
+          <input type="checkbox" name="system.sustainConditional" {{#if system.sustainConditional}}checked{{/if}}/>
+          Условн. (У)
+        </label>
+
+        <label class="wr-label" data-tooltip="Действие, требуемое для поддержания в свой ход">Действие подд.</label>
+        <select name="system.sustainAction" class="wr-select-sm">
+          {{#each techSustainActionOptions as |sa|}}
+          <option value="{{sa.key}}" {{#if (eq @root.system.sustainAction sa.key)}}selected{{/if}}>{{sa.label}}</option>
+          {{/each}}
+        </select>
+      </div>
+
+      <div class="weapon-row tech-runtime-row">
+        <label class="drug-fx-cb-label" data-tooltip="Текущее состояние на листе персонажа: поддерживается ли Процесс прямо сейчас (не влияет на параметры Процесса выше)">
+          <input type="checkbox" name="system.sustained" {{#if system.sustained}}checked{{/if}}/>
+          Активен сейчас (статус на листе)
+        </label>
+      </div>
+    </div>
+  </details>
+
+  <div class="weapon-row">
+    <label class="wr-label">Требование</label>
+    <input type="text" name="system.requirement" value="{{system.requirement}}" class="wr-input-lg" placeholder="напр. I 40, Имплант, Когнитивный уровень…"/>
+  </div>
+
+  <div class="weapon-row">
+    <label class="wr-label">Книга</label>
+    <select name="system.book" class="wr-select">
+      {{#each techBookOptions as |bk|}}
+      <option value="{{bk.key}}" {{#if (eq @root.system.book bk.key)}}selected{{/if}}>{{bk.label}}</option>
+      {{/each}}
+    </select>
+    <label class="wr-label">Источник</label>
+    <input type="text" name="system.source" value="{{system.source}}" class="wr-input-lg" placeholder="Корбук DoomBC, стр. …"/>
+  </div>
+
+  {{!-- Доп. типы техночуда (extraTypes) --}}
+  <div class="weapon-props-section">
+    <div class="weapon-props-head">
+      <label class="wr-label">Доп. типы</label>
+      <select class="xtype-add-select">
+        <option value="">＋ добавить тип…</option>
+        {{#each extraTypesAvailable as |t|}}
+        <option value="{{t.key}}">{{t.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+    {{#if extraTypesActive.length}}
+    <div class="weapon-props-list">
+      {{#each extraTypesActive as |t|}}
+      <div class="wprop-chip">
+        <span class="wprop-name">{{t.label}}</span>
+        {{#if t.hasX}}
+        <span class="wprop-slash">X:</span>
+        <input type="text" class="xtype-x psy-chip-inp" data-index="{{t.idx}}" data-type="{{t.type}}" value="{{t.x}}" placeholder="0" data-tooltip="Значение X для этого типа"/>
+        {{/if}}
+        <button type="button" class="ix-chip-del xtype-remove" data-index="{{t.idx}}" data-type="{{t.type}}" data-tooltip="Убрать тип">✕</button>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>

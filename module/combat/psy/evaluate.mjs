@@ -28,11 +28,13 @@ export const REROLL_LABELS = Object.freeze({
   fail: "Переброс провалов",
   pass: "Переброс успехов",
   all1: "Все 1 на кубах перебрасываются",
-  all10: "Все 10 на кубах перебрасываются"
+  all10: "Все 10 на кубах перебрасываются",
+  damage: "Переброс урона",
+  phenomena: "Переброс Феномена"
 });
 
 export const ALLOWED_PSY_KINDS = new Set([
-  "heal", "ablative", "buff", "debuff", "condition", "charDamage", "fear", "veil"
+  "heal", "ablative", "buff", "debuff", "condition", "charDamage", "fear", "veil", "techResource"
 ]);
 
 export function psySgn(n) {
@@ -133,12 +135,15 @@ export function evaluatePsyEffects(itemOrSys, ctx = {}) {
   const ef = sys.effects || {};
   const c = ctx || {};
   const actor = c.actor ?? null;
+  const sourceKind = String(c.sourceKind || (itemOrSys?.type === "techPower" ? "tech" : "psy"));
+  const allowRawChars = c.allowRawChars !== undefined ? Boolean(c.allowRawChars) : (sourceKind === "tech");
+  const ironIbDelta = Number(c.ironIbDelta ?? (sourceKind === "tech" ? sys.activatedIbDelta : 0)) || 0;
 
   const actorBasePR = Number(actor?.system?.psyker?.rating) || 0;
   const actorCurPR = Number(actor?.system?.psyker?.currentRating) || 0;
   const savedEPR = Number(sys.manifestedEPR) || 0;
   const savedBPR = Number(sys.manifestedBPR) || 0;
-  const savedDoS = Number(sys.manifestedDoS) || 0;
+  const savedDoS = Number(sourceKind === "tech" ? sys.activatedDoS : sys.manifestedDoS) || 0;
 
   const pr = c.pr != null
     ? (Number(c.pr) || 0)
@@ -153,6 +158,9 @@ export function evaluatePsyEffects(itemOrSys, ctx = {}) {
     ? (Number(c.deg) || 0)
     : (c.dos != null ? (Number(c.dos) || 0) : (savedDoS || 0));
   const dof = c.dof != null ? (Number(c.dof) || 0) : 0;
+  const resolvedX = c.x != null
+    ? c.x
+    : (sourceKind === "tech" ? (Number(sys.activatedX) || Number(sys.rating) || 1) : null);
 
   const fCtx = {
     pr,
@@ -161,8 +169,11 @@ export function evaluatePsyEffects(itemOrSys, ctx = {}) {
     deg,
     dof,
     size: c.size ?? null,
-    x: c.x ?? null,
+    x: resolvedX,
     bonuses: c.bonuses ?? null,
+    charTotals: c.charTotals ?? null,
+    ironIbDelta,
+    allowRawChars,
     actor
   };
 
@@ -217,9 +228,36 @@ export function evaluatePsyEffects(itemOrSys, ctx = {}) {
   }
 
   const rawFF = String(ef.forceFieldFormula ?? "").trim();
-  const forceFieldRating = rawFF
-    ? Math.max(0, Math.min(100, _psyVal(rawFF, fCtx) ?? 0))
+  let ffExpr = rawFF;
+  if (ffExpr) {
+    const parenRange = ffExpr.match(/^1\s*[-–−—]\s*\((.+)\)$/);
+    if (parenRange) {
+      ffExpr = parenRange[1].trim();
+    } else {
+      const simpleRange = ffExpr.match(/^1\s*[-–−—]\s*(\d+|WS|BS|Inf|Int|Ag|Per|WP|Fel|[STAIPWF])$/);
+      if (simpleRange) ffExpr = simpleRange[1].trim();
+    }
+  }
+  const forceFieldRating = ffExpr
+    ? Math.max(0, Math.min(100, _psyVal(ffExpr, fCtx) ?? 0))
     : 0;
+  const shieldNature = String(ef.shieldNature || (sourceKind === "tech" ? "technological" : "warp"));
+
+  const naturalArmour = Number(ef.naturalArmour) || 0;
+  const apAll = Number(ef.apAll) || 0;
+  const apHead = Number(ef.apHead) || 0;
+  const apBody = Number(ef.apBody) || 0;
+  const apArms = Number(ef.apArms) || 0;
+  const apLegs = Number(ef.apLegs) || 0;
+
+  const rawCogGain = String(ef.cognitionGain ?? "").trim();
+  const cognitionGain = rawCogGain
+    ? (rawCogGain.toLowerCase() === "all" ? "all" : (_psyEx(rawCogGain, fCtx) || rawCogGain))
+    : "";
+  const rawEnGain = String(ef.energyGain ?? "").trim();
+  const energyGain = rawEnGain
+    ? (rawEnGain.toLowerCase() === "all" ? "all" : (_psyEx(rawEnGain, fCtx) || rawEnGain))
+    : "";
 
   const rawHeal = String(ef.healFormula ?? "").trim();
   const healFormula = rawHeal ? (_psyEx(rawHeal, fCtx) || rawHeal) : "";
@@ -306,10 +344,17 @@ export function evaluatePsyEffects(itemOrSys, ctx = {}) {
   };
 
   return {
+    sourceKind,
     targetScope,
     charBonuses,
     charValueBonuses,
     armourAll,
+    naturalArmour,
+    apAll,
+    apHead,
+    apBody,
+    apArms,
+    apLegs,
     initMod,
     speedMod,
     flyerRating,
@@ -321,9 +366,12 @@ export function evaluatePsyEffects(itemOrSys, ctx = {}) {
     ablativeWounds,
     ablativeFormula,
     forceFieldRating,
+    shieldNature,
     healFormula,
     clearFatigue,
     clearConditions,
+    cognitionGain,
+    energyGain,
     inflictConditions,
     testMods,
     veilDelta,
@@ -339,6 +387,6 @@ export function evaluatePsyEffects(itemOrSys, ctx = {}) {
     charDamageStat,
     charDamageFormula,
     weaponBuff,
-    ctx: { pr, basePR, currentPR, deg, dof }
+    ctx: { pr, basePR, currentPR, deg, dof, x: resolvedX, ironIbDelta, sourceKind }
   };
 }

@@ -21,8 +21,9 @@ export function buildPsySummaryChips(evaluated, sys = {}) {
     const txt = ev.charValueBonuses.map(b => `${psyCharAbbr(b.stat)} ${psySgn(b.value)}`).join(", ");
     chips.push({ icon: pos ? "up" : "down", tone: pos ? "buff" : "debuff", text: txt });
   }
-  if (ev.armourAll) {
-    chips.push({ icon: "shield", tone: ev.armourAll > 0 ? "buff" : "debuff", text: `Броня ${psySgn(ev.armourAll)} AP` });
+  const totalArmour = (Number(ev.armourAll) || 0) + (Number(ev.apAll) || 0) + (Number(ev.naturalArmour) || 0);
+  if (totalArmour) {
+    chips.push({ icon: "shield", tone: totalArmour > 0 ? "buff" : "debuff", text: `Броня ${psySgn(totalArmour)} AP` });
   }
   if (ev.initMod) {
     chips.push({ icon: "bolt", tone: ev.initMod > 0 ? "buff" : "debuff", text: `Инициатива ${psySgn(ev.initMod)}` });
@@ -46,7 +47,20 @@ export function buildPsySummaryChips(evaluated, sys = {}) {
     chips.push({ icon: "shield", tone: "shield", text: `Аблативные Раны: ${ev.ablativeWounds}` });
   }
   if (ev.forceFieldRating > 0) {
-    chips.push({ icon: "shield", tone: "shield", text: `Варп-щит 1–${ev.forceFieldRating}` });
+    const isTechShield = ev.shieldNature === "technological" || (ev.sourceKind === "tech" && ev.shieldNature !== "warp");
+    chips.push({
+      icon: "shield",
+      tone: "shield",
+      text: `${isTechShield ? "Техно-щит" : "Варп-щит"} 1–${ev.forceFieldRating}`
+    });
+  }
+  if (ev.cognitionGain) {
+    const cgTxt = String(ev.cognitionGain).toLowerCase() === "all" ? "вся Когн." : `+${ev.cognitionGain} Когн.`;
+    chips.push({ icon: "bolt", tone: "buff", text: cgTxt });
+  }
+  if (ev.energyGain) {
+    const egTxt = String(ev.energyGain).toLowerCase() === "all" ? "вся Энерг." : `+${ev.energyGain} Энерг.`;
+    chips.push({ icon: "bolt", tone: "buff", text: egTxt });
   }
   if (ev.healFormula) {
     chips.push({ icon: "heart", tone: "heal", text: `Лечение: ${ev.healFormula}` });
@@ -131,47 +145,88 @@ export function buildPsySummaryChips(evaluated, sys = {}) {
   return chips;
 }
 
-/** Формирует безопасный HTML блок 1-клик кнопок применения эффектов психосилы в чате. */
+/** Формирует безопасный HTML блок 1-клик кнопок применения эффектов психосилы или техночуда в чате. */
 export function buildPsyActionButtonsHtml(item, evaluated, durationInfo = null, {
   casterActorUuid = "",
   charDamageStat = "",
   charDamageFormula = "",
-  charDamageRolled = null
+  charDamageRolled = null,
+  sourceKind = "",
+  targetActorUuids = null,
+  durationLabel = ""
 } = {}) {
-  const ev = evaluated || evaluatePsyEffects(item);
-  const powerName = String(item?.name || "Психосила");
+  const effSourceKind = String(sourceKind || evaluated?.sourceKind || (item?.type === "techPower" ? "tech" : "psy"));
+  const ev = evaluated || evaluatePsyEffects(item, { sourceKind: effSourceKind, allowRawChars: effSourceKind === "tech" });
+  const forceFieldNature = String(ev.shieldNature || (effSourceKind === "tech" ? "technological" : "warp"));
+  const powerName = String(item?.name || (effSourceKind === "tech" ? "Техночудо" : "Психосила"));
   const powerId = String(item?.id || "");
   const scope = ev.targetScope || "self";
   const durRounds = durationInfo?.rounds ?? null;
   const durFormula = durationInfo?.rollFormula ?? null;
+  const cleanTargets = Array.isArray(targetActorUuids)
+    ? [...new Set(targetActorUuids.filter(u => typeof u === "string" && u))]
+    : [];
+  const targetsAttr = cleanTargets.length ? ` data-psy-targets="${esc(JSON.stringify(cleanTargets))}"` : "";
   const btns = [];
 
   const mkBtn = (kind, btnScope, label, payload, cls = "") => {
     const safePayload = esc(JSON.stringify({
       kind,
+      sourceKind: effSourceKind,
       powerName,
       powerId,
       casterActorUuid,
       targetScope: btnScope,
       ...payload
     }));
-    return `<button type="button" class="wh-psy-action-btn ${esc(cls)}" data-psy-action="${esc(kind)}" data-psy-scope="${esc(btnScope)}" data-psy-payload="${safePayload}">${esc(label)}</button>`;
+    return `<button type="button" class="wh-psy-action-btn ${esc(cls)}" data-psy-action="${esc(kind)}" data-psy-scope="${esc(btnScope)}"${targetsAttr} data-psy-payload="${safePayload}">${esc(label)}</button>`;
   };
 
   if (hasPsyBuffEffect(ev)) {
     const aeData = buildPsyActiveEffectData(item, ev, {
       durationRounds: durRounds,
       casterActorUuid,
-      sourceLabel: powerName
+      sourceLabel: powerName,
+      sourceKind: effSourceKind
     });
     const isDebuff = scope === "enemies";
-    const durTag = durRounds ? ` (${durRounds} р.)` : (durFormula ? ` (${durFormula} р.)` : "");
+    const durTag = durRounds
+      ? ` (${durRounds} р.)`
+      : (durFormula ? ` (${durFormula} р.)` : (durationLabel ? ` (${durationLabel})` : ""));
     btns.push(mkBtn(
       "buff",
       scope,
       `${isDebuff ? "⚡ Применить дебафф" : "✨ Применить бафф"}${durTag}`,
-      { effectData: aeData, durationRounds: durRounds, durationFormula: durFormula },
+      {
+        effectData: aeData,
+        durationRounds: durRounds,
+        durationFormula: durFormula,
+        sourceKind: effSourceKind,
+        forceFieldNature
+      },
       isDebuff ? "wh-psy-btn-debuff" : "wh-psy-btn-buff"
+    ));
+  }
+
+  if (ev.cognitionGain || ev.energyGain) {
+    const resScope = scope === "enemies" ? "self" : scope;
+    const parts = [];
+    if (ev.cognitionGain) {
+      parts.push(String(ev.cognitionGain).toLowerCase() === "all" ? "вся ⚙" : `+${ev.cognitionGain} ⚙`);
+    }
+    if (ev.energyGain) {
+      parts.push(String(ev.energyGain).toLowerCase() === "all" ? "вся ⚡" : `+${ev.energyGain} ⚡`);
+    }
+    btns.push(mkBtn(
+      "techResource",
+      resScope,
+      `⚙️ Восстановить (${parts.join(" · ")})`,
+      {
+        cognitionGain: ev.cognitionGain || "",
+        energyGain: ev.energyGain || "",
+        sourceKind: effSourceKind
+      },
+      "wh-psy-btn-buff"
     ));
   }
 

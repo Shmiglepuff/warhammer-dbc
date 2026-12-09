@@ -186,7 +186,7 @@
     <button type="button" class="cbx-subtab bcx-subtab cg-raw" data-csub="weapons"><i class="fa-solid fa-gun"></i><span>Оружие</span></button>
     <button type="button" class="cbx-subtab bcx-subtab cg-raw" data-csub="melee"><i class="fa-solid fa-hand-fist"></i><span>Рукопашная</span><b class="cbx-chip">{{combatStanceLabel}}</b></button>
     {{#if system.isPsyker}}<button type="button" class="cbx-subtab bcx-subtab cg-raw" data-csub="psy"><i class="fa-solid fa-eye"></i><span>Психосилы</span>{{#if psyPowers.length}}<b class="bcx-badge">{{psyPowers.length}}</b>{{/if}}</button>{{/if}}
-    {{#if system.isTechpriest}}<button type="button" class="cbx-subtab bcx-subtab cg-raw" data-csub="tech"><i class="fa-solid fa-gear"></i><span>Техночудеса</span>{{#if techMiracles.length}}<b class="bcx-badge">{{techMiracles.length}}</b>{{/if}}</button>{{/if}}
+    {{#if (or system.isTechpriest techMiracles.length)}}<button type="button" class="cbx-subtab bcx-subtab cg-raw" data-csub="tech"><i class="fa-solid fa-gear"></i><span>Техночудеса</span>{{#if techMiracles.length}}<b class="bcx-badge">{{techMiracles.length}}</b>{{/if}}</button>{{/if}}
   </nav>
 
   {{!-- ── Оружие ── --}}
@@ -261,18 +261,19 @@
   </div>
   {{/if}}
 
-  {{#if system.isTechpriest}}
+  {{#if (or system.isTechpriest techMiracles.length)}}
   <div class="cbx-pane" data-csub="tech">
   {{!-- ТЕХНОЧУДЕСА --}}
   
   <div class="combat-section-panel"> <div class="panel-title">ТЕХНОЧУДЕСА</div> <table class="items-table psy-powers-table"> <thead> <tr> <th class="col-wide">Название</th><th>Тип</th> <th class="col-narrow">Ког.</th><th class="col-narrow">Эн.</th> <th>Действие</th><th>Урон</th><th class="col-narrow">Подд.</th><th></th> </tr> </thead> <tbody> {{#if techMiracles.length}}
           {{#each techMiracles as |t|}}
-          <tr class="item-row {{#if t.sustained}}psy-row-sustained{{/if}}" data-item-id="{{t.id}}"> <td class="item-name-cell">{{t.name}}
-              {{#if t.disciplineLabel}}<div class="psy-discipline-sub">{{t.disciplineLabel}}{{#if t.subtype}} · {{t.subtype}}{{/if}}</div>{{/if}}
-            </td> <td>{{t.typeLabel}}</td> <td class="psy-pr-cell">{{t.cognitionCost}}</td> <td class="psy-pr-cell">{{t.energyCost}}</td> <td>{{t.actionLabel}}</td> <td>{{#if t.damage}}{{t.damage}} {{t.damageType}}{{#if t.penetration}} (Пб {{t.penetration}}){{/if}}{{else}}—{{/if}}</td> <td class="psy-sustain-cell"> {{#if t.sustainCost}}
+          <tr class="item-row {{#if t.sustained}}psy-row-sustained{{/if}} {{#if t.ironMissing}}no-iron{{/if}}" data-item-id="{{t.id}}"> <td class="item-name-cell">{{t.name}}
+              <div class="psy-discipline-sub">{{#if t.disciplineLabel}}{{t.disciplineLabel}}{{#if t.subtype}} · {{t.subtype}}{{/if}} · {{/if}}{{#if t.autoCast}}<span data-tooltip="Автоматическая активация (без теста)">Авто</span>{{else}}<span data-tooltip="Порог теста ({{t.skillLabel}}){{#if t.ironSummary}} · {{t.ironSummary}}{{/if}}">{{t.skillAbbr}}≤{{t.threshold}}</span>{{/if}}</div>
+              {{#if t.badgesCompact.length}}<div class="pgx-badges pgx-badges-inline">{{#each t.badgesCompact as |b|}}<span class="pgx-badge is-{{b.kind}}" data-tooltip="{{b.tip}}">{{b.text}}</span>{{/each}}{{#if t.badgesMore}}<span class="pgx-badge is-more" data-tooltip="{{t.badgesMoreTip}}">+{{t.badgesMore}}</span>{{/if}}</div>{{/if}}
+            </td> <td>{{t.typeLabel}}</td> <td class="psy-pr-cell">{{t.cognitionCost}}</td> <td class="psy-pr-cell">{{t.energyCost}}</td> <td>{{t.actionLabel}}</td> <td>{{#if t.damage}}{{t.damage}} {{t.damageType}}{{#if t.penDisplay}} (Пб {{t.penDisplay}}){{/if}}{{else}}—{{/if}}</td> <td class="psy-sustain-cell"> {{#if t.canSustain}}
               <input type="checkbox" class="tech-sustain-cb" data-item-id="{{t.id}}" {{#if t.sustained}}checked{{/if}}
-                     data-tooltip="Поддерживать (−{{t.sustainCost}} Ког./ход, действие: {{t.sustainActionLabel}})"/> {{else}}—{{/if}}
-            </td> <td class="psy-actions-cell"> <button type="button" class="tech-activate-btn" data-item-id="{{t.id}}" data-tooltip="Активировать техночудо">Актив.</button> </td> </tr> {{/each}}
+                     data-tooltip="Поддерживать ({{#if t.sustainText}}{{t.sustainText}}{{else}}{{t.process}}{{/if}}, действие: {{t.sustainActionLabel}})"/> {{else}}—{{/if}}
+            </td> <td class="psy-actions-cell"> <span class="pgx-tools pgx-tools-compact">{{#if t.isSlavo}}<button type="button" class="tech-compile-btn pgx-ico {{#if t.compiled}}is-on{{/if}}" data-item-id="{{t.id}}" data-tooltip="Славословие ({{t.slavoX}}): {{#if t.compiled}}скомпилировано{{else}}скомпилировать{{/if}}"><i class="fa-solid fa-microchip"></i></button>{{/if}}<button type="button" class="fb-tool abx-open pgx-ico" data-item-id="{{t.id}}" data-tooltip="Открыть конструктор техночуда"><i class="fa-solid fa-pen-to-square"></i></button><button type="button" class="tech-chat-btn pgx-ico" data-item-id="{{t.id}}" data-tooltip="Отправить описание в чат"><i class="fa-solid fa-comment-dots"></i></button><button type="button" class="tech-activate-btn" data-item-id="{{t.id}}" data-tooltip="Активировать (Shift+Клик — сразу без диалога)" {{#if t.ironMissing}}disabled{{/if}}>Актив.</button></span> </td> </tr> {{/each}}
         {{else}}
           <tr class="items-empty"><td colspan="8"><em>Нет техночудес</em></td></tr> {{/if}}
       </tbody> </table> </div> 

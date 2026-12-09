@@ -4,6 +4,7 @@
 import { NS } from "../../helpers/html.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
 import { CHAR_KEYS, REROLL_LABELS, psySgn, actorItemsList, actorEffectsList, evaluatePsyEffects } from "./evaluate.mjs";
+import { evaluateTechEffects } from "../tech-effects.mjs";
 
 function _collectActivePsySources(actor) {
   if (!actor) return [];
@@ -13,15 +14,28 @@ function _collectActivePsySources(actor) {
   const curPR = Number(actor.system?.psyker?.currentRating) || 0;
 
   for (const item of actorItemsList(actor)) {
-    if (item?.type !== "psychicPower" || !item.system?.isSustained) continue;
-    const scope = item.system?.effects?.targetScope || "self";
-    if (scope === "enemies") continue;
-    const pr = Number(item.system?.manifestedEPR) || curPR || basePR;
-    const deg = Number(item.system?.manifestedDoS) || 1;
-    const ev = evaluatePsyEffects(item, { pr, basePR, currentPR: curPR, deg, actor });
-    const name = String(item.name || "Психосила");
-    seenNames.add(name);
-    sources.push({ id: `item:${item.id || name}`, name, ev });
+    if (item?.type === "psychicPower" && item.system?.isSustained) {
+      const scope = item.system?.effects?.targetScope || "self";
+      if (scope === "enemies") continue;
+      const pr = Number(item.system?.manifestedEPR) || curPR || basePR;
+      const deg = Number(item.system?.manifestedDoS) || 1;
+      const ev = evaluatePsyEffects(item, { pr, basePR, currentPR: curPR, deg, actor });
+      const name = String(item.name || "Психосила");
+      seenNames.add(name);
+      sources.push({ id: `item:${item.id || name}`, name, ev });
+    } else if (item?.type === "techPower" && (item.system?.sustained || item.system?.miracleType === "passive")) {
+      const scope = item.system?.effects?.targetScope || "self";
+      if (scope === "enemies") continue;
+      const ev = evaluateTechEffects(item, {
+        actor,
+        x: Number(item.system?.activatedX) || Number(item.system?.rating) || 1,
+        deg: Number(item.system?.activatedDoS) || 1,
+        ironIbDelta: Number(item.system?.activatedIbDelta) || 0
+      });
+      const name = String(item.name || "Техночудо");
+      seenNames.add(name);
+      sources.push({ id: `tech:${item.id || name}`, name, ev });
+    }
   }
 
   for (const ef of actorEffectsList(actor)) {
@@ -35,6 +49,7 @@ function _collectActivePsySources(actor) {
       id: `ae:${ef.id || name}`,
       name,
       ev: {
+        sourceKind: String(pe.sourceKind || "psy"),
         targetScope: pe.targetScope || "self",
         testMods: Array.isArray(pe.testMods) ? pe.testMods : [],
         rerollRule: String(pe.rerollRule || ""),
@@ -93,7 +108,9 @@ export function psySustainedTestModProvider(actor, { skillKey = "", charKey = ""
         deg: 0,
         degX2: false,
         auto: chk.auto,
-        note: dis ? "Помеха от психосилы" : (adv ? "Преимущество от психосилы" : "")
+        note: dis
+          ? (src.ev.sourceKind === "tech" ? "Помеха от техночуда" : "Помеха от психосилы")
+          : (adv ? (src.ev.sourceKind === "tech" ? "Преимущество от техночуда" : "Преимущество от психосилы") : "")
       });
     }
     if (src.ev.rerollRule) {

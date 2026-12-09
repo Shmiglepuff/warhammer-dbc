@@ -81,7 +81,9 @@ function _aeInitDelta(actor, baseInit) {
 
   const sustainedNames = new Set();
   for (const it of (actor.items ?? [])) {
-    if (it?.type === "psychicPower" && it.system?.isSustained && (it.system?.effects?.targetScope || "self") !== "enemies") {
+    const isSustPsy = it?.type === "psychicPower" && it.system?.isSustained;
+    const isSustTech = it?.type === "techPower" && (it.system?.sustained || it.system?.miracleType === "passive");
+    if ((isSustPsy || isSustTech) && (it.system?.effects?.targetScope || "self") !== "enemies") {
       if (it.name) sustainedNames.add(String(it.name));
     }
   }

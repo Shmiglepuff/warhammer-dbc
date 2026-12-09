@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { evaluatePsyEffects } from "./psy-effects.mjs";
+import { evaluateTechEffects } from "./tech-effects.mjs";
 import { NS } from "../helpers/html.mjs";
 
 function _iterItems(actor) {
@@ -237,6 +238,30 @@ export function getModEffects(actor, weapon) {
     const pr = Number(power.system?.manifestedEPR) || curPR || basePR;
     const deg = Number(power.system?.manifestedDoS) || 1;
     const ev = evaluatePsyEffects(power, { pr, basePR, currentPR: curPR, deg, actor });
+    const wb = ev.weaponBuff;
+    fx.damageMod += Number(wb.damageMod) || 0;
+    fx.penMod    += Number(wb.penMod)    || 0;
+    fx.rangeMod  += Number(wb.rangeMod)  || 0;
+    if (wb.damageType)    fx.damageType    = wb.damageType;
+    if (wb.damageSubtype) fx.damageSubtype = wb.damageSubtype;
+    for (const p of (wb.addProps || [])) fx.addProps.push(p);
+    fx.names.push(power.name);
+    seenPowerNames.add(power.name);
+  }
+
+  // ── Усиление от поддерживаемых / пассивных Техночудес (weaponBuff) ──
+  for (const power of _iterItems(actor)) {
+    if (power?.type !== "techPower" || !(power.system?.sustained || power.system?.miracleType === "passive")) continue;
+    if ((power.system?.effects?.targetScope || "self") === "enemies") continue;
+    const wbRaw = power.system?.effects?.weaponBuff;
+    if (!wbRaw || !wbRaw.enabled) continue;
+    if (!_weaponMatchesBuffScope(weapon, wbRaw.scope || "equipped")) continue;
+    const ev = evaluateTechEffects(power, {
+      actor,
+      x: Number(power.system?.activatedX) || Number(power.system?.rating) || 1,
+      deg: Number(power.system?.activatedDoS) || 1,
+      ironIbDelta: Number(power.system?.activatedIbDelta) || 0
+    });
     const wb = ev.weaponBuff;
     fx.damageMod += Number(wb.damageMod) || 0;
     fx.penMod    += Number(wb.penMod)    || 0;

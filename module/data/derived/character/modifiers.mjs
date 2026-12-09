@@ -15,6 +15,7 @@ import { getAstartesHouseruleMods, isExpandedDiseasesEnabled } from "../../../he
 import { isHelmetModSuppressed } from "../../../constants/power-armour-history.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { evaluatePsyEffects } from "../../../combat/psy-effects.mjs";
+import { evaluateTechEffects } from "../../../combat/tech-effects.mjs";
 import { _getFlag, _findItem, _hasChaosPatron } from "./predicates.mjs";
 
 export function collectCharacterModifiers(ctx) {
@@ -49,6 +50,7 @@ export function collectCharacterModifiers(ctx) {
   let itemFlyerRating = 0;
   let itemReactionsMod = 0;
   const sustainedSelfPowers = [];
+  const sustainedTechPowers = [];
   const corValNow = Number(system.corruption?.value) || 0;
   const saintSuppressed = corValNow > 0 || !!_getFlag(actor, "warhammer-dbc", "saintSuppressed");
   const omenSuppressed  = corValNow > 20 || !!_getFlag(actor, "warhammer-dbc", "omenFrozen");
@@ -195,6 +197,48 @@ export function collectCharacterModifiers(ctx) {
         traitCharValueBonus[cb.stat] = (traitCharValueBonus[cb.stat] || 0) + cb.value;
       }
       sustainedSelfPowers.push(item);
+      continue;
+    }
+
+    // Поддерживаемые / пассивные Техночудеса (проход 1): модификаторы характеристик (включая формульные)
+    // и плоская натуральная / локационная броня; не-хар-к эффекты считаются в проходе 2 на финальном I / I.b.
+    if (t === "techPower") {
+      if ((item.system?.effects?.targetScope || "self") === "enemies") continue;
+      const preActorView = {
+        system: {
+          ...system,
+          characteristics: Object.fromEntries(
+            Object.entries(chars).map(([ck, cObj]) => {
+              const baseVal = Number(cObj?.base) || 0;
+              const advVal  = Number(cObj?.advance) || 0;
+              const rawTot  = baseVal > 0
+                ? Math.min(ck === "inf" ? 999 : 100, Math.max(0, baseVal + advVal))
+                : (Number(cObj?.total ?? cObj?.value) || 0);
+              return [ck, { ...(cObj || {}), total: rawTot, bonus: preCharBonuses[ck] ?? 0 }];
+            })
+          )
+        }
+      };
+      const tev = evaluateTechEffects(item, {
+        actor: preActorView,
+        x: Number(item.system?.activatedX) || Number(item.system?.rating) || 1,
+        deg: Number(item.system?.activatedDoS) || 1,
+        ironIbDelta: Number(item.system?.activatedIbDelta) || 0
+      });
+      for (const cb of tev.charBonuses) {
+        traitCharBonus[cb.stat] = (traitCharBonus[cb.stat] || 0) + cb.value;
+      }
+      for (const cb of tev.charValueBonuses) {
+        traitCharValueBonus[cb.stat] = (traitCharValueBonus[cb.stat] || 0) + cb.value;
+      }
+      const eNatArm = Number(e.naturalArmour) || 0;
+      if (eNatArm) natArmourAP = Math.max(natArmourAP, eNatArm);
+      if (e.apAll)  { for (const k of Object.keys(traitArmorLoc)) traitArmorLoc[k] += Number(e.apAll) || 0; }
+      if (e.apHead) traitArmorLoc.head += Number(e.apHead) || 0;
+      if (e.apBody) traitArmorLoc.body += Number(e.apBody) || 0;
+      if (e.apArms) { traitArmorLoc.leftArm += Number(e.apArms) || 0; traitArmorLoc.rightArm += Number(e.apArms) || 0; }
+      if (e.apLegs) { traitArmorLoc.leftLeg += Number(e.apLegs) || 0; traitArmorLoc.rightLeg += Number(e.apLegs) || 0; }
+      sustainedTechPowers.push(item);
       continue;
     }
 
@@ -490,6 +534,7 @@ export function collectCharacterModifiers(ctx) {
     itemFlyerRating,
     itemReactionsMod,
     sustainedSelfPowers,
+    sustainedTechPowers,
     diseaseAcrobaticsMod,
     diseaseApAllPenalty,
     hrAstartes

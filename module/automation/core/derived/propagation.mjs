@@ -3,6 +3,7 @@
 // инициативу и движение (включая Acrobatic Mastery Арлекина, Феодальный и Добывающий миры).
 
 import { actorItems, getFlag, toSlug } from "../utils.mjs";
+import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { _calcMaxCarry } from "../../../helpers/utils.mjs";
 import { feudalCarryBonusForActor, miningFatigueThreshold } from "../../../data/derived/character/predicates.mjs";
 import { HIT_LOCATIONS, ABSORPTION_SUB_MAPS } from "./snapshot.mjs";
@@ -303,6 +304,25 @@ export function propagateSecondaryCharPools(actor, system, { deltaSb = 0, deltaT
     }
     if (system.cognition.regen !== undefined) {
       system.cognition.regen = Math.ceil(ib / 2);
+    }
+  }
+  if (deltaIb && system.energy && typeof system.energy === "object") {
+    const hasPowerCache = actorItems(actor).some(i => itemHasMech(i, "power-cache"));
+    if (hasPowerCache) {
+      const nextIb = chars.int ? getCharState(chars.int).bonus : 0;
+      const prevIb = Math.max(0, nextIb - deltaIb);
+      const cacheDelta = Math.ceil(nextIb / 2) - Math.ceil(prevIb / 2);
+      if (cacheDelta !== 0) {
+        const prevBonus = Number(system.energy.bonusMax) || 0;
+        const nextBonus = Math.max(0, prevBonus + cacheDelta);
+        system.energy.bonusMax = nextBonus;
+        const baseMax = Number(system.energy.max) || 0;
+        const nextMaxTotal = Math.max(0, baseMax + nextBonus);
+        system.energy.maxTotal = nextMaxTotal;
+        if (system.energy.value !== undefined && system.energy.value !== null && Number.isFinite(Number(system.energy.value))) {
+          system.energy.value = Math.min(Number(system.energy.value), nextMaxTotal);
+        }
+      }
     }
   }
 }

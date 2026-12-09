@@ -6,6 +6,7 @@
 import { isAeldariBranch } from "../../../constants/aeldari-chargen.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { hasElite } from "../../../helpers/elites.mjs";
+import { computeTechUpkeepSummary } from "../../../helpers/tech-preview.mjs";
 import { _getFlag, miningFatigueThreshold } from "./predicates.mjs";
 
 // Кэш исходной базы extraReactions для мок-объектов без _source (в Foundry всегда используется _source).
@@ -200,6 +201,25 @@ export function prepareResources(ctx) {
     system.energy.maxTotal = Math.max(0, (system.energy.max || 0) + system.energy.bonusMax);
     if ((system.energy.value || 0) > system.energy.maxTotal) {
       system.energy.value = system.energy.maxTotal;
+    }
+  }
+  // ── Сводка поддержания Процессов и Славословий ─────────────────────────
+  if (system.isTechpriest || buckets.techPower.length > 0) {
+    const upkeep = computeTechUpkeepSummary(actor);
+    if (system.cognition) {
+      system.cognition.upkeep = upkeep.cogTotal;
+      system.cognition.upkeepSummary = upkeep;
+    }
+    if (system.energy) {
+      system.energy.upkeep = upkeep.energyTotal;
+    }
+  } else {
+    if (system.cognition) {
+      system.cognition.upkeep = 0;
+      system.cognition.upkeepSummary = null;
+    }
+    if (system.energy) {
+      system.energy.upkeep = 0;
     }
   }
   system.techCompBonus = implantCompBonus;

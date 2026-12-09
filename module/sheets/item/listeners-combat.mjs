@@ -1,8 +1,9 @@
 // module/sheets/item/listeners-combat.mjs
 // Слушатели боевых предметов: оружие, профили, демоническое оружие, броня, моды, боеприпасы, щиты и психосилы.
 
-import { bindArmorHistoryListeners }   from "./armor-history.mjs";
-import { bindPsyConstructorListeners } from "./psy-constructor.mjs";
+import { bindArmorHistoryListeners }    from "./armor-history.mjs";
+import { bindPsyConstructorListeners }  from "./psy-constructor.mjs";
+import { bindTechConstructorListeners } from "./tech-constructor.mjs";
 import { WEAPON_PROPERTIES }           from "../../constants/weapon-properties.mjs";
 import { applyChatMode, chatMode }     from "../../helpers/utils.mjs";
 import { esc }                         from "../../helpers/html.mjs";
@@ -22,6 +23,10 @@ export function bindCombatListeners(sheet, html) {
   const item = sheet.item;
   if (item.type === "psychicPower") {
     bindPsyConstructorListeners(sheet, html);
+    return;
+  }
+  if (item.type === "techPower") {
+    bindTechConstructorListeners(sheet, html);
     return;
   }
 

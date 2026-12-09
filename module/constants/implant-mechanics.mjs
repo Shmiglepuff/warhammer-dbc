@@ -28,13 +28,17 @@
 // toggle: {label, note} — вкл/выкл-состояние (флаг "techActive" на предмете).
 
 // Качество «Железа» → модификатор к тесту активации Техночуда и к I в формулах.
-export const IRON_TEST_MOD = { poor: -10, common: 0, good: 5, best: 10 };
-export const QUALITY_ORDER = { poor: 0, common: 1, good: 2, best: 3 };
-export function ironModForQuality(q) { return IRON_TEST_MOD[q] ?? 0; }
+export const IRON_TEST_MOD = { poor: -10, common: 0, good: 5, best: 10, artisan: 10 };
+export const QUALITY_ORDER = { poor: 0, common: 1, good: 2, best: 3, artisan: 4 };
+export function ironModForQuality(q) {
+  const k = String(q || "common").trim().toLowerCase();
+  return IRON_TEST_MOD[k] ?? 0;
+}
 /** Наихудшее (наименьшее) Качество из списка — по правилам «Железа». */
 export function leastQuality(qualities = []) {
   if (!qualities.length) return null;
-  return qualities.reduce((a, b) => (QUALITY_ORDER[b] < QUALITY_ORDER[a] ? b : a));
+  const rank = (q) => QUALITY_ORDER[String(q || "common").trim().toLowerCase()] ?? 1;
+  return qualities.reduce((a, b) => (rank(b) < rank(a) ? b : a));
 }
 
 export const IMPLANT_MECH = [

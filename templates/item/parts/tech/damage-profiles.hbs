@@ -1,0 +1,170 @@
+{{!-- ── СЕКЦИЯ 2: БОЕВОЙ ПРОФИЛЬ, УРОН И ВСТРЕЧНЫЙ ТЕСТ ─────────────────── --}}
+<details class="item-section psy-ctor-sec" {{#if techHasCombatProfile}}open{{/if}}>
+  <summary class="item-section-title">
+    <span>БОЕВОЙ ПРОФИЛЬ, УРОН И ВСТРЕЧНЫЙ ТЕСТ</span>
+    <span class="psy-sec-hint">{{#if system.damage}}{{system.damage}}{{else}}нажмите, чтобы добавить урон/встречный{{/if}}</span>
+  </summary>
+
+  <div class="psy-sec-body">
+    <div class="weapon-row">
+      <label class="wr-label" data-tooltip="Формула урона: Xd10+I.b, 2d10+2*I.b, 1d10+Успехи">Урон</label>
+      <input type="text" name="system.damage" value="{{system.damage}}" class="wr-input-md psy-formula-inp" placeholder="Xd10+I.b / 2d10+2*I.b"/>
+
+      <label class="wr-label">Тип</label>
+      <select name="system.damageType" class="wr-select-sm">
+        {{#each psyDamageTypes as |lbl k|}}
+        <option value="{{k}}" {{#if (eq @root.system.damageType k)}}selected{{/if}}>{{lbl}}</option>
+        {{/each}}
+      </select>
+
+      <label class="wr-label" data-tooltip="Подвид урона: Cr — без Мягкой и ½ шлема, El — без Проводящей, Fr — Флак ×2">Подвид</label>
+      <select name="system.damageSubtype" class="wr-select-sm">
+        {{#each psyDamageSubtypes as |ds|}}
+        <option value="{{ds.key}}" {{#if (eq @root.system.damageSubtype ds.key)}}selected{{/if}}>{{ds.label}}</option>
+        {{/each}}
+      </select>
+
+      <label class="wr-label" data-tooltip="Пробитие брони: число или формула (2, I.b, ½I.b(окр.▲), X)">Пробитие</label>
+      <input type="text" class="wr-input-sm psy-formula-inp tech-hybrid-input"
+             data-num-path="system.penetration" data-formula-path="system.penFormula" data-nonneg="1"
+             value="{{penDisplay}}" placeholder="2 / I.b"/>
+    </div>
+
+    {{!-- Встречный тест цели (характеристика и/или навык) --}}
+    <div class="weapon-row">
+      <label class="wr-label" data-tooltip="Встречная характеристика цели (в чате появится кнопка сопротивления)">Встречн. (хар.)</label>
+      <select name="system.opposed.char" class="wr-select-sm">
+        {{#each psyOpposedChars as |oc|}}
+        <option value="{{oc.key}}" {{#if (eq @root.system.opposed.char oc.key)}}selected{{/if}}>{{oc.label}}</option>
+        {{/each}}
+      </select>
+
+      <label class="wr-label" data-tooltip="Встречный навык цели (напр. Tech-Use, Logic, Dodge) — приоритетнее характеристики">Встречн. (навык)</label>
+      <select name="system.opposed.skill" class="wr-select-sm">
+        {{#each techOpposedSkillOptions as |os|}}
+        <option value="{{os.key}}" {{#if (eq @root.system.opposed.skill os.key)}}selected{{/if}}>{{os.label}}</option>
+        {{/each}}
+      </select>
+
+      {{#if (or system.opposed.char system.opposed.skill)}}
+      <label class="wr-label">Мод. цели</label>
+      <input type="number" name="system.opposed.mod" value="{{system.opposed.mod}}" class="wr-input-xs" data-tooltip="Модификатор встречного теста цели"/>
+      <label class="drug-fx-cb-label" data-tooltip="vss: Провалы проигравшего не прибавляются к Успехам победителя">
+        <input type="checkbox" name="system.opposed.safe" {{#if system.opposed.safe}}checked{{/if}}/>
+        безопасный (vss)
+      </label>
+      {{/if}}
+    </div>
+
+    {{!-- Урон в характеристику --}}
+    <div class="weapon-row">
+      <label class="wr-label" data-tooltip="Если техночудо наносит урон напрямую в характеристику, а не в Раны">Урон в хар-ку</label>
+      <select name="system.charDamageStat" class="wr-select-sm">
+        <option value="" {{#if (eq system.charDamageStat "")}}selected{{/if}}>— нет —</option>
+        {{#each charOptions as |c|}}
+        <option value="{{c.key}}" {{#if (eq @root.system.charDamageStat c.key)}}selected{{/if}}>{{c.abbr}} — {{c.label}}</option>
+        {{/each}}
+      </select>
+      <label class="wr-label">Формула</label>
+      <input type="text" name="system.charDamageFormula" value="{{system.charDamageFormula}}" class="wr-input-md psy-formula-inp" placeholder="напр. 1d5 или I.b"/>
+    </div>
+
+    {{!-- Особые свойства атаки (поддержка формул ratingF / rating2F) --}}
+    <div class="weapon-props-section">
+      <div class="weapon-props-head">
+        <label class="wr-label">Свойства атаки (поддержка формул: I.b, X, ½I.b(окр.▲), 1+Успехи)</label>
+        <select class="wprop-add-select">
+          <option value="">＋ добавить свойство…</option>
+          {{#each weaponPropsAvailable as |d|}}
+          <option value="{{d.key}}">{{d.label}} ({{d.en}})</option>
+          {{/each}}
+        </select>
+      </div>
+      {{#if weaponPropsActive.length}}
+      <div class="weapon-props-list">
+        {{#each weaponPropsActive as |p|}}
+        <div class="wprop-chip" data-tooltip="{{p.def.desc}}">
+          <span class="wprop-name">{{p.def.label}}</span>
+          {{#if p.hasRating}}
+          <input type="text" class="tech-wprop-input psy-chip-inp" data-key="{{p.key}}" data-slot="1" value="{{p.ratingDisplay}}" placeholder="X / I.b" data-tooltip="Рейтинг X (число или формула)"/>
+          {{/if}}
+          {{#if p.hasRating2}}
+          <span class="wprop-slash">/</span>
+          <input type="text" class="tech-wprop-input psy-chip-inp" data-key="{{p.key}}" data-slot="2" value="{{p.rating2Display}}" placeholder="Y / Xd10" data-tooltip="Второй рейтинг Y (число, кубы или формула)"/>
+          {{/if}}
+          <button type="button" class="ix-chip-del wprop-remove" data-key="{{p.key}}" data-tooltip="Удалить свойство">✕</button>
+        </div>
+        {{/each}}
+      </div>
+      {{/if}}
+    </div>
+
+    {{!-- Альтернативные профили атаки --}}
+    <div class="psy-subblock">
+      <div class="psy-subblock-head">
+        <span>Доп. профили атаки</span>
+        <button type="button" class="tech-profile-add btn-add-small" data-tooltip="Добавить альтернативный профиль урона">＋ профиль</button>
+      </div>
+      {{#if techProfiles.length}}
+      {{#each techProfiles as |pf|}}
+      <div class="psy-rep-card">
+        <div class="psy-rep-top">
+          <input type="text" class="tech-profile-field psy-inp-grow" data-index="{{pf.idx}}" data-field="label" value="{{pf.label}}" placeholder="Название профиля (напр. Разряд / Дуга)"/>
+          <button type="button" class="ix-chip-del tech-profile-remove" data-index="{{pf.idx}}" data-tooltip="Удалить профиль">✕</button>
+        </div>
+        <div class="psy-rep-grid">
+          <label class="psy-mini-f"><span>Урон</span><input type="text" class="tech-profile-field psy-formula-inp" data-index="{{pf.idx}}" data-field="damage" value="{{pf.damage}}" placeholder="1d10+I.b"/></label>
+          <label class="psy-mini-f"><span>Тип</span>
+            <select class="tech-profile-field" data-index="{{pf.idx}}" data-field="damageType">
+              {{#each @root.psyDamageTypes as |lbl k|}}
+              <option value="{{k}}" {{#if (eq pf.damageType k)}}selected{{/if}}>{{lbl}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="psy-mini-f"><span>Подвид</span>
+            <select class="tech-profile-field" data-index="{{pf.idx}}" data-field="damageSubtype">
+              {{#each @root.psyDamageSubtypes as |ds|}}
+              <option value="{{ds.key}}" {{#if (eq pf.damageSubtype ds.key)}}selected{{/if}}>{{ds.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="psy-mini-f"><span>Пробитие</span><input type="text" class="tech-profile-field psy-formula-inp" data-index="{{pf.idx}}" data-field="penHybrid" value="{{pf.penDisplay}}" placeholder="2 / I.b"/></label>
+        </div>
+        <div class="psy-rep-grid psy-rep-grid-2">
+          <label class="psy-mini-f"><span>Свойства (через запятую)</span><input type="text" class="tech-profile-field" data-index="{{pf.idx}}" data-field="propsText" value="{{pf.propsText}}" placeholder="Shocking, Haywire (I.b), Blast (X)"/></label>
+          <div class="psy-rep-inline">
+            <label class="psy-mini-f"><span>Урон в хар-ку</span>
+              <select class="tech-profile-field" data-index="{{pf.idx}}" data-field="charDamageStat">
+                <option value="" {{#if (eq pf.charDamageStat "")}}selected{{/if}}>— нет —</option>
+                {{#each @root.charOptions as |c|}}
+                <option value="{{c.key}}" {{#if (eq pf.charDamageStat c.key)}}selected{{/if}}>{{c.abbr}}</option>
+                {{/each}}
+              </select>
+            </label>
+            <label class="psy-mini-f"><span>Формула</span><input type="text" class="tech-profile-field psy-formula-inp" data-index="{{pf.idx}}" data-field="charDamageFormula" value="{{pf.charDamageFormula}}" placeholder="1d5"/></label>
+          </div>
+        </div>
+      </div>
+      {{/each}}
+      {{/if}}
+    </div>
+
+    {{!-- Вариации активации --}}
+    <div class="psy-subblock">
+      <div class="psy-subblock-head">
+        <span>Вариации активации (режимы / альтернативные модификаторы)</span>
+        <button type="button" class="tech-variant-add btn-add-small" data-tooltip="Добавить вариацию активации">＋ вариация</button>
+      </div>
+      {{#if techVariants.length}}
+      {{#each techVariants as |v|}}
+      <div class="psy-rep-row psy-variant-row">
+        <input type="text" class="tech-variant-field" data-index="{{v.idx}}" data-field="label" value="{{v.label}}" placeholder="Режим А / На машину"/>
+        <input type="number" class="tech-variant-field psy-num-sm" data-index="{{v.idx}}" data-field="testMod" value="{{v.testMod}}" data-tooltip="Модификатор теста"/>
+        <input type="text" class="tech-variant-field" data-index="{{v.idx}}" data-field="note" value="{{v.note}}" placeholder="Памятка к вариации"/>
+        <button type="button" class="ix-chip-del tech-variant-remove" data-index="{{v.idx}}" data-tooltip="Удалить вариацию">✕</button>
+      </div>
+      {{/each}}
+      {{/if}}
+    </div>
+  </div>
+</details>

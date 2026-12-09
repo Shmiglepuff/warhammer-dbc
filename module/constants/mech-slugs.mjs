@@ -33,7 +33,7 @@ export const MECH_SLUGS = Object.freeze({
   "quadruped":        { types: ["trait"],  pattern: /^Quadruped\b|Четвероног/i },
   "amorphous":        { types: ["trait"],  pattern: /^Amorphous\b|Аморфн/i },
   "virtual-memory":   { types: ["talent"], pattern: /^Virtual Memory\b|Виртуальная Память/i },
-  "power-cache":      { types: ["talent"], pattern: /^Power Cache\b|Запас Энергии/i }
+  "power-cache":      { types: ["talent"], pattern: /^Power Cache\b|Запас Энергии|Силовой Заряд/i }
 });
 
 /** Привести произвольный slug к нормализованному виду. */

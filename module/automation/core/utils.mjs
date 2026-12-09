@@ -28,7 +28,9 @@ export function isDuplicateSustainedPsyEffect(actor, effect) {
   const sustainedIds = new Set();
   const sustainedNames = new Set();
   for (const item of actorItems(actor)) {
-    if (!item || item.type !== "psychicPower" || !item.system?.isSustained) continue;
+    const isSustPsy = item?.type === "psychicPower" && item.system?.isSustained;
+    const isSustTech = item?.type === "techPower" && (item.system?.sustained || item.system?.miracleType === "passive");
+    if (!isSustPsy && !isSustTech) continue;
     if ((item.system?.effects?.targetScope || "self") === "enemies") continue;
     if (item.id) sustainedIds.add(String(item.id));
     if (item._id) sustainedIds.add(String(item._id));

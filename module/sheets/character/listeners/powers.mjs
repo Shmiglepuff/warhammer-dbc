@@ -8,7 +8,9 @@ import { _resolveSoulBurn } from "../../../hooks/soul-burn.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES } from "../../../constants/disciplines.mjs";
 import { openLibraryBrowser } from "../../../apps/library-browser.mjs";
 import { esc } from "../../../helpers/html.mjs";
+import { computeTechUpkeepSummary } from "../../../helpers/tech-preview.mjs";
 import { buildPsySustainUpdate } from "../shared.mjs";
+import { toggleTechSustain } from "../tech-rules.mjs";
 
 export function bindPowers(html) {
   // ── Силы навигатора (вкладка НАВ) ──────────────────────────────────────
@@ -156,31 +158,26 @@ export function bindPowers(html) {
     ev.stopPropagation();
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
     if (!item) return;
-    const on = ev.currentTarget.checked;
-    // Одновременно может быть активна только одна Доктрина (стр. 367).
-    const isDoctrine = item.system?.miracleType === "doctrine" || /Доктрина|Doctrine/i.test(item.system?.subtype || item.name || "");
-    if (on && isDoctrine) {
-      const updates = [{ _id: item.id, "system.sustained": true }];
-      for (const other of this.actor.items) {
-        if (other.id === item.id || other.type !== "techPower" || !other.system?.sustained) continue;
-        if (other.system?.miracleType === "doctrine" || /Доктрина|Doctrine/i.test(other.system?.subtype || other.name || "")) {
-          updates.push({ _id: other.id, "system.sustained": false });
-        }
-      }
-      await this.actor.updateEmbeddedDocuments("Item", updates);
-    } else {
-      await item.update({ "system.sustained": on });
-    }
+    await toggleTechSustain(this.actor, item, ev.currentTarget.checked);
   });
   // Славословие: отметка компиляции (X×5 минут; расходуется при успешной активации).
   html.find(".tech-compile-btn").click(async ev => {
     ev.preventDefault();
+    ev.stopPropagation();
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
     if (item) await item.update({ "system.compiled": !item.system.compiled });
   });
-  html.find(".tech-activate-btn").click(ev => {
+  html.find(".tech-chat-btn").click(async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
-    if (item) this._activateTechMiracle(item);
+    if (item) await this._postTechMiracleChat(item);
+  });
+  html.find(".tech-activate-btn").click(ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (item) this._activateTechMiracle(item, { quick: Boolean(ev.shiftKey) });
   });
   html.find(".cognition-input").change(ev => {
     ev.stopPropagation();
@@ -197,8 +194,18 @@ export function bindPowers(html) {
   html.find(".cognition-rest-btn").click(async ev => {
     ev.preventDefault();
     const cog = this.actor.system.cognition || { value: 0, max: 0, regen: 0 };
-    const nv  = Math.min(cog.max || 0, (cog.value || 0) + (cog.regen || 0));
+    const regen = Math.max(0, Number(cog.regen) || 0);
+    const upkeep = computeTechUpkeepSummary(this.actor);
+    const net = Math.max(0, regen - upkeep.cogTotal);
+    const cur = Math.max(0, Number(cog.value) || 0);
+    const max = Math.max(0, Number(cog.max) || 0);
+    const nv = Math.min(max, cur + net);
     await this.actor.update({ "system.cognition.value": nv });
+    const parts = [`Когниция: ${cur} → ${nv}/${max} (+${regen} реген`];
+    if (upkeep.cogTotal > 0) parts.push(`− ${upkeep.cogTotal} поддержание = +${net}`);
+    let note = `${parts.join(" ")})`;
+    if (upkeep.energyTotal > 0) note += ` · ⚠ Поддержание Процессов требует ${upkeep.energyTotal} ⚡/ход!`;
+    ui.notifications?.info?.(note);
   });
   html.find(".tech-scan-btn").click(() => {
     // Ноосферное Сканирование (стр. 367): тест Tech-Use (P) — от Восприятия, а не Интеллекта!

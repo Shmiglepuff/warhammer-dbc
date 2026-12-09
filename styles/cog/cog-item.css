@@ -469,6 +469,7 @@
 .wh-cog .ix .psy-auto-badge.is-ctrl { border-color: rgba(255, 110, 140, 0.55); color: #ffc0ce; background: rgba(128, 22, 56, 0.26); }
 .wh-cog .ix .psy-auto-badge.is-mod  { border-color: rgba(180, 140, 255, 0.52); color: #e2d1ff; background: rgba(74, 42, 128, 0.28); }
 .wh-cog .ix .psy-auto-badge.is-warp { border-color: rgba(192, 111, 255, 0.55); color: #e8c4ff; background: rgba(94, 28, 130, 0.28); }
+.wh-cog .ix .psy-auto-badge.is-tech { border-color: rgba(var(--cr-ffbf52), 0.56); color: var(--c-ffe2a8); background: rgba(var(--cr-b8783c), 0.26); }
 .wh-cog .ix .psy-auto-empty { font-size: calc(11px + var(--wfz, 0px)); font-style: italic; color: var(--cog-phos-dim); margin-bottom: 6px; }
 
 .wh-cog .ix .psy-presets-wrap {
@@ -592,6 +593,74 @@
   .wh-cog .ix .psy-variant-row,
   .wh-cog .ix .psy-tmod-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ── Конструктор Техночудес: янтарно-медный акцент Адептус Механикус ── */
+.wh-cog .ix .psy-ctor-banner.tech-ctor,
+.wh-cog .ix .tech-ctor .psy-ctor-banner {
+  border-color: rgba(var(--cr-ffbf52), 0.38);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(var(--cr-ff9a3c), 0.13), transparent 64%),
+    rgba(var(--cr-020a06), 0.92);
+}
+.wh-cog .ix .tech-ctor .psy-ctor-count {
+  color: var(--c-ffbf52);
+  border-color: rgba(var(--cr-ffbf52), 0.45);
+  background: rgba(var(--cr-ffbf52), 0.12);
+}
+.wh-cog .ix .tech-ctor .psy-formula-legend code {
+  color: var(--c-ffe2a8);
+  background: rgba(var(--cr-ffbf52), 0.12);
+  border-color: rgba(var(--cr-ffbf52), 0.3);
+}
+.wh-cog.wh-cog.wh-holo .ix .tech-ctor input.psy-formula-inp {
+  color: var(--c-ffe2a8);
+  border-color: rgba(var(--cr-ffbf52), 0.38);
+}
+.wh-cog .ix .tech-ctor .psy-sub-details {
+  border-color: rgba(var(--cr-b8783c), 0.34);
+  border-left: 3px solid rgba(var(--cr-ffbf52), 0.65);
+}
+.wh-cog .ix .tech-ctor .psy-sub-details > summary {
+  background: linear-gradient(90deg, rgba(var(--cr-b8783c), 0.16), transparent 72%);
+}
+.wh-cog .ix .tech-ctor .psy-rep-card {
+  border-color: rgba(var(--cr-b8783c), 0.32);
+}
+.wh-cog.wh-cog.wh-holo .ix .tech-ctor button.tech-preset-apply:hover {
+  border-color: var(--c-ffbf52);
+  background: rgba(var(--cr-b8783c), 0.34);
+  box-shadow: 0 0 8px rgba(var(--cr-ffbf52), 0.28);
+}
+.wh-cog .ix .tech-ctor .tech-formula-bar {
+  display: flex; flex-wrap: wrap; align-items: center; margin: 2px 0 6px;
+}
+.wh-cog .ix .tech-ctor .tech-formula-bar .psy-formula-legend { margin-left: 0; }
+.wh-cog .ix .tech-ctor .tech-varx-grid {
+  margin: 4px 0 6px; padding: 5px 8px;
+  border: 1px dashed rgba(var(--cr-ffbf52), 0.36);
+  border-left: 3px solid rgba(var(--cr-ff9a3c), 0.65);
+  background: rgba(var(--cr-b8783c), 0.08);
+}
+.wh-cog .ix .tech-ctor .tech-sustain-row { align-items: flex-end; }
+.wh-cog .ix .tech-ctor .tech-runtime-row {
+  margin-top: 4px; padding-top: 5px;
+  border-top: 1px dashed rgba(var(--cr-b8924a), 0.28);
+}
+.wh-cog .ix .tech-ctor .tech-sustain-pill,
+.wh-cog .ix .tech-ctor .tech-auto-pill {
+  display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 2px;
+  font: 600 calc(9.5px + var(--wfz, 0px))/1.25 var(--cog-font-data); letter-spacing: .04em;
+  color: var(--c-ffe2a8); border: 1px solid rgba(var(--cr-ffbf52), 0.42);
+  background: rgba(var(--cr-b8783c), 0.2); text-transform: none;
+}
+.wh-cog .ix .tech-ctor .tech-sustain-pill { margin-left: 4px; }
+.wh-cog .ix .tech-ctor .tech-sustain-live {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 2px; margin-left: 4px;
+  font: 700 calc(9px + var(--wfz, 0px))/1.25 var(--cog-font-data); letter-spacing: .08em;
+  color: var(--cog-phos-hi); border: 1px solid rgba(var(--cr-5fd39a), 0.55);
+  background: rgba(var(--cr-5fd39a), 0.16);
+}
+.wh-cog .ix .tech-ctor .tech-slavo-cb { color: var(--c-ffe2a8); }
 
 /* ── Сетки авто-эффектов черт и оснащения техники ── */
 .wh-cog .ix .ix-fx-group {

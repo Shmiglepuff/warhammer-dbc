@@ -14,7 +14,7 @@ const ARSENAL_WATCH_FILES = [
   "aeldari-arsenal-ext.mjs", "aeldari-gear-ext.mjs", "drukhari-gear.mjs",
   "toad-extra.mjs", "ammo-library.mjs", "psychic-powers-library.mjs",
   "aeldari-psy-library.mjs", "toad-psy-library.mjs", "shields.mjs",
-  "ship-components.mjs", "small-craft.mjs", "tech-powers-library.mjs",
+  "ship-components.mjs", "small-craft.mjs", "tech-powers-library.mjs", "tech-effects-compiler.mjs",
   "vehicle-equipment.mjs", "vehicle-traits.mjs", "vehicle-weapons-library.mjs",
   "aeldari-vehicles-book.mjs", "houserule-daemon-shells.mjs",
   ...CATALOG_WATCH_FILES

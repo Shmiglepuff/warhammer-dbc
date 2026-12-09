@@ -3,7 +3,7 @@ import { registerSeeder, seedMode } from "../runner.mjs";
 import { isManagedImg, itemIconFor } from "../../constants/item-icons.mjs";
 import {
   CATALOG_WATCH_FILES, TECH_POWER_SYNC_KEYS, seedLog,
-  _diffSystemFields, _diffEffects, _matchesWantPath,
+  _diffSystemFields, _diffEffects, _canonicalEffects, _matchesWantPath,
   _ensureWeaponFolder, _purgeMalformedFolders, _purgeEmptyFolders,
   _unlockPack, _indexMissing, _batchCreate, _batchUpdate
 } from "./common.mjs";
@@ -115,12 +115,15 @@ export async function seedArsenalPowers() {
         if (p.folder && !_matchesWantPath(pack, ex, p.folder)) {
           upd.folder = await _ensureWeaponFolder(pack, p.folder, cache);
         }
-        _diffSystemFields(ex.system, p.system, TECH_POWER_SYNC_KEYS, upd);
-        if (_diffEffects(ex.system?.effects, p.system?.effects)) upd["system.effects"] = p.system.effects;
+        _diffSystemFields(ex.system, p.system, TECH_POWER_SYNC_KEYS, upd, "techPower");
+        if (_diffEffects(ex.system?.effects, p.system?.effects, "techPower")) {
+          upd["system.effects"] = _canonicalEffects("techPower", p.system?.effects);
+        }
         if (Object.keys(upd).length > 1) toUpdate.push(upd);
       }
       if (toAdd.length)    { await _batchCreate(Item, toAdd, pack); seedMode.changed += toAdd.length; }
       if (toUpdate.length) { await _batchUpdate(Item, toUpdate, pack); seedMode.changed += toUpdate.length; }
+      await _purgeEmptyFolders(pack);
       if (toAdd.length || toUpdate.length)
         seedLog(`Warhammer DBC | Техночудеса: добавлено ${toAdd.length}, обновлено ${toUpdate.length}.`);
     }

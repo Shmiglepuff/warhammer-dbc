@@ -157,10 +157,16 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
     "profiles", "variants", "book", "source"
   ]),
   techPower: Object.freeze([
-    "miracleType", "rating", "cognitionCost", "energyCost", "sustainCost", "sustainAction",
-    "testSkill", "testMod", "action", "range", "damage", "damageType",
-    "penetration", "effect", "description", "discipline", "subtype",
-    "iron", "extraTypes", "book", "source"
+    "miracleType", "rating", "requirement", "iron", "ironOptional", "extraTypes",
+    "variableX", "xLabel", "xMin", "xMax",
+    "cognitionCost", "cognitionCostFormula", "energyCost", "energyCostFormula",
+    "sustainable", "sustainCost", "sustainHalf", "sustainEnergyCost", "sustainFormula", "sustainConditional", "sustainAction",
+    "requiresTest", "testSkill", "testMod", "action", "range", "duration",
+    "targetMode", "maxTargets", "shootSubtype",
+    "damage", "damageType", "damageSubtype", "penetration", "penFormula",
+    "opposed", "weaponProps", "charDamageStat", "charDamageFormula",
+    "profiles", "variants",
+    "effect", "description", "discipline", "subtype", "book", "source"
   ]),
   navigatorPower: Object.freeze([
     "description", "requirement", "action", "sustainable",

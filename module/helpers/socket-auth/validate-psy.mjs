@@ -20,7 +20,7 @@ import {
 } from "./permissions.mjs";
 
 export const PSY_ALLOWED_KINDS = new Set([
-  "heal", "ablative", "buff", "debuff", "condition", "charDamage", "fear", "veil"
+  "heal", "ablative", "buff", "debuff", "condition", "charDamage", "fear", "veil", "techResource"
 ]);
 
 const SAFE_AE_EXACT_KEYS = new Set([
@@ -31,8 +31,15 @@ const SAFE_AE_CHAR_RE  = /^wda\.char\.(ws|bs|s|t|ag|int|per|wp|fel|inf)(?:\.(?:m
 const SAFE_AE_UNNAT_RE = /^wda\.unnatural\.(ws|bs|s|t|ag|int|per|wp|fel|inf)$/;
 const SAFE_AE_ARMOR_RE = /^wda\.armou?r\.(all|head|body|leftArm|rightArm|leftLeg|rightLeg)$/;
 const SAFE_AE_MODES     = new Set([2, 3, 4, "add", "subtract", "downgrade", "upgrade"]);
-const SAFE_REROLL_RULES = new Set(["", "fail", "pass", "all1", "all10"]);
-const SAFE_SPECIAL_TAGS = new Set(["ignoreArmor", "unsoakable", "autoHit", "antiDaemon"]);
+const SAFE_REROLL_RULES = new Set(["", "fail", "pass", "all1", "all10", "damage", "phenomena"]);
+const SAFE_SPECIAL_TAGS = new Set([
+  "ignoreArmor", "unsoakable", "autoHit", "antiDaemon",
+  "aura", "techDisrupt", "holo", "invisibility", "teleport",
+  "antiWarp", "dispel", "immuneFlame", "immuneElectric", "immuneFear",
+  "mindControl", "summon", "antiLaser"
+]);
+const SAFE_SOURCE_KINDS  = new Set(["psy", "tech"]);
+const SAFE_SHIELD_NATURES = new Set(["warp", "technological"]);
 
 function isSafePsyAeKey(key) {
   if (typeof key !== "string" || !key) return false;
@@ -165,10 +172,15 @@ function sanitizePsyEffectData(rawEd, powerName) {
 
     const rawReroll = typeof rawPsyFlag.rerollRule === "string" ? rawPsyFlag.rerollRule : "";
     const rawTags = Array.isArray(rawPsyFlag.specialTags) ? rawPsyFlag.specialTags : [];
+    const cleanSourceKind = SAFE_SOURCE_KINDS.has(rawPsyFlag.sourceKind) ? rawPsyFlag.sourceKind : "psy";
+    const cleanForceFieldNature = SAFE_SHIELD_NATURES.has(rawPsyFlag.forceFieldNature)
+      ? rawPsyFlag.forceFieldNature
+      : (cleanSourceKind === "tech" ? "technological" : "warp");
 
     clean.flags = {
       [NS]: {
         psyEffect: {
+          sourceKind: cleanSourceKind,
           powerName: String(rawPsyFlag.powerName || clean.name).slice(0, 120),
           powerId: String(rawPsyFlag.powerId || "").slice(0, 64),
           casterActorUuid: String(rawPsyFlag.casterActorUuid || "").slice(0, 128),
@@ -177,6 +189,7 @@ function sanitizePsyEffectData(rawEd, powerName) {
           rerollRule: SAFE_REROLL_RULES.has(rawReroll) ? rawReroll : "",
           phenomenaMod: clampInt(rawPsyFlag.phenomenaMod, -100, 100, 0),
           forceFieldRating: clampInt(rawPsyFlag.forceFieldRating, 0, 100, 0),
+          forceFieldNature: cleanForceFieldNature,
           fearRating: clampInt(rawPsyFlag.fearRating, 0, 4, 0),
           fearAura: Boolean(rawPsyFlag.fearAura),
           extraReactions: clampInt(rawPsyFlag.extraReactions, 0, 5, 0),
@@ -264,9 +277,10 @@ export function validatePsyApply(msg, {
   // Проверка прав не-ГМ и защита скрытых / вне-сценовых акторов и чужих ПК
   const authorId = message?.author?.id ?? message?.user?.id ?? null;
   const validMsg = Boolean(message && authorId === requester.id && hasCombatCardMarker(message));
+  let ownsCaster = false;
+  let ownsAllTargets = false;
 
   if (!requester.isGM) {
-    let ownsCaster = false;
     if (typeof rawPayload.casterActorUuid === "string" && rawPayload.casterActorUuid && resolver) {
       try {
         const cDoc = resolver(rawPayload.casterActorUuid);
@@ -275,7 +289,7 @@ export function validatePsyApply(msg, {
       } catch { /* ignore */ }
     }
 
-    const ownsAllTargets = resolvedList.length > 0 && resolvedList.every(t => hasOwnerPerm(t.actor, requester));
+    ownsAllTargets = resolvedList.length > 0 && resolvedList.every(t => hasOwnerPerm(t.actor, requester));
     const inSceneOrCombat = userOwnsAnySceneOrCombatActor(requester, { combat, scene });
 
     if (!validMsg && !ownsCaster && !inSceneOrCombat && !ownsAllTargets) {
@@ -299,6 +313,8 @@ export function validatePsyApply(msg, {
   const powerName = String(rawPayload.powerName || "Психосила").slice(0, 120);
   const cleanPayload = {
     kind,
+    ...(SAFE_SOURCE_KINDS.has(rawPayload.sourceKind) ? { sourceKind: rawPayload.sourceKind } : {}),
+    ...(SAFE_SHIELD_NATURES.has(rawPayload.forceFieldNature) ? { forceFieldNature: rawPayload.forceFieldNature } : {}),
     powerName,
     powerId: String(rawPayload.powerId || "").slice(0, 64),
     casterActorUuid: typeof rawPayload.casterActorUuid === "string" ? rawPayload.casterActorUuid.slice(0, 128) : "",
@@ -461,6 +477,31 @@ export function validatePsyApply(msg, {
       const ins = sanitizePsyFormulaOrNum(rawIns, 0, 20);
       if (!ins.ok) return ins;
       cleanPayload.insanityTarget = ins.value;
+    }
+  } else if (kind === "techResource") {
+    if (!requester.isGM && !ownsCaster && !ownsAllTargets && !validMsg) {
+      return { ok: false, reason: "Caster ownership or valid cast card is required for techResource" };
+    }
+    if (rawPayload.cognitionGain !== undefined && rawPayload.cognitionGain !== null && rawPayload.cognitionGain !== "") {
+      if (typeof rawPayload.cognitionGain === "string" && rawPayload.cognitionGain.trim().toLowerCase() === "all") {
+        cleanPayload.cognitionGain = "all";
+      } else {
+        const cg = sanitizePsyFormulaOrNum(rawPayload.cognitionGain, 0, 20);
+        if (!cg.ok) return cg;
+        cleanPayload.cognitionGain = cg.value;
+      }
+    }
+    if (rawPayload.energyGain !== undefined && rawPayload.energyGain !== null && rawPayload.energyGain !== "") {
+      if (typeof rawPayload.energyGain === "string" && rawPayload.energyGain.trim().toLowerCase() === "all") {
+        cleanPayload.energyGain = "all";
+      } else {
+        const eg = sanitizePsyFormulaOrNum(rawPayload.energyGain, 0, 20);
+        if (!eg.ok) return eg;
+        cleanPayload.energyGain = eg.value;
+      }
+    }
+    if (!cleanPayload.cognitionGain && !cleanPayload.energyGain) {
+      return { ok: false, reason: "Empty techResource gains" };
     }
   }
 

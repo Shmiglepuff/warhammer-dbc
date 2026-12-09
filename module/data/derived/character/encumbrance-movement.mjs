@@ -15,7 +15,7 @@ export function prepareEncumbranceAndMovement(ctx) {
     armorModFxByArmor, armorCarrySBonus, armorSize,
     armorNoRun, armorNoMove, armorModFlyer,
     traitSizeMod, traitSizeCategory, traitSizeMin, traitSpeedMod, traitInitMod,
-    itemFlyerRating, psyFlyerRating, hrAstartes
+    itemFlyerRating, psyFlyerRating, techFlyerRating = 0, hrAstartes
   } = ctx;
 
   // ── Вес и грузоподъёмность ────────────────────────────────────────────
@@ -154,7 +154,7 @@ export function prepareEncumbranceAndMovement(ctx) {
 
   const effItemFlyer = Math.max(itemFlyerRating, armorModFlyer);
   system.itemFlyerRating = effItemFlyer;
-  const effFlyer = Math.max(psyFlyerRating, effItemFlyer);
+  const effFlyer = Math.max(psyFlyerRating || 0, techFlyerRating || 0, effItemFlyer);
   if (effFlyer > 0) {
     system.movement.flyer = {
       spd: effFlyer,

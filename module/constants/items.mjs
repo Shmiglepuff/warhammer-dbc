@@ -17,7 +17,7 @@ export const ITEM_TYPES = {
   trait:        "Черта (Трейт)",
   implant:      "Имплант",
   psychicPower: "Психосила",
-  techPower:    "Техносила",
+  techPower:    "Техночудо",
   navigatorPower: "Сила навигатора",
   mentalDisorder: "Ментальное расстройство",
   vehicleGear:    "Оснащение техники",

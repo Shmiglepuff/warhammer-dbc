@@ -105,11 +105,13 @@ export function bindChatAbilityHandlers(message, html) {
     });
   });
 
-  // Встречный тест цели против психосилы (стр. 25)
+  // Встречный тест цели против психосилы / техночуда (стр. 25)
   html.querySelectorAll(".wh-psy-oppose-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      await rollPsyOpposed(ev.currentTarget.dataset);
+      const ds = ev.currentTarget.dataset;
+      const isPsyPower = ds.isPsy !== "0";
+      await rollPsyOpposed(ds, { isPsyPower });
     });
   });
 
@@ -209,7 +211,15 @@ export function bindChatAbilityHandlers(message, html) {
             targetActorUuids = [...new Set(storedTargets(message).filter(Boolean))];
           }
         }
-        if (!targetActorUuids.length && scope === "self" && payload.casterActorUuid) {
+        if (!targetActorUuids.length && el.dataset.psyTargets) {
+          try {
+            const parsed = JSON.parse(el.dataset.psyTargets);
+            if (Array.isArray(parsed)) {
+              targetActorUuids = [...new Set(parsed.filter(u => typeof u === "string" && u))];
+            }
+          } catch { /* ignore */ }
+        }
+        if (!targetActorUuids.length && (scope === "self" || kind === "techResource") && payload.casterActorUuid) {
           targetActorUuids = [payload.casterActorUuid];
         }
       }

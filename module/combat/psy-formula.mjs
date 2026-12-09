@@ -165,15 +165,49 @@ export function psyExpr(expr, ctx = {}) {
     s = out;
   }
   s = s
-    .replace(/[×]/g, "*")
-    .replace(/(\d|\))x(?=\d|\(|P|П|б|э|т|W|T|S|A|I|P|F|У|С)/gi, "$1*")
+    .replace(/\u00d7/g, "*")
+    .replace(/\u00f7/g, "/")
+    .replace(/([1-9]|\d{2,}|\))x(?=\d|\(|P|П|б|э|т|W|T|S|A|I|P|F|У|С)/gi, "$1*")
     .replace(/Ins\.b\.?/gi, `(${insB})`)
     .replace(/Cor\.b\.?/gi, `(${corB})`);
 
-  const charObj = actor?.system?.characteristics || (c.bonuses
+  const ironIbDelta = Number(c.ironIbDelta) || 0;
+  let charObj = actor?.system?.characteristics || (c.bonuses
     ? Object.fromEntries(Object.entries(c.bonuses).map(([k, v]) => [k, { bonus: Number(v) || 0 }]))
     : null);
+  if (ironIbDelta !== 0) {
+    const baseIntBonus = Number(charObj?.int?.bonus) || 0;
+    charObj = {
+      ...(charObj || {}),
+      int: { ...(charObj?.int || {}), bonus: Math.max(0, baseIntBonus + ironIbDelta) }
+    };
+  }
   s = resolveCharFormula(s, charObj, corB);
+
+  // Подстановка сырых значений характеристик (I, T, W, S, A, P, F, WS, BS, Inf) при allowRawChars === true.
+  // Выполняется до сжатия пробелов, чтобы «½I окр.▲ + 10» сохранял границу перед «окр.▲».
+  if (c.allowRawChars === true) {
+    const rawTotals = Object.create(null);
+    const chSrc = actor?.system?.characteristics || {};
+    const totSrc = c.charTotals || {};
+    for (const [tok, key] of [
+      ["WS", "ws"], ["BS", "bs"], ["Inf", "inf"],
+      ["Int", "int"], ["Ag", "ag"], ["Per", "per"], ["WP", "wp"], ["Fel", "fel"],
+      ["S", "s"], ["T", "t"], ["A", "ag"], ["I", "int"], ["P", "per"], ["W", "wp"], ["F", "fel"]
+    ]) {
+      const fromMap = totSrc[key] ?? totSrc[tok] ?? totSrc[tok.toLowerCase()];
+      if (fromMap != null && Number.isFinite(Number(fromMap))) {
+        rawTotals[tok] = Number(fromMap);
+      } else {
+        const ch = chSrc[key];
+        rawTotals[tok] = Number(ch?.total ?? ch?.value ?? ch?.base) || 0;
+      }
+    }
+    s = s.replace(
+      /(?<![A-Za-zА-Яа-яЁё.])(WS|BS|Inf|Int|Ag|Per|WP|Fel|S|T|A|I|P|W|F)(?![A-Za-z.]|(?!окр\.)[А-Яа-яЁё])/g,
+      (_, tok) => `(${rawTotals[tok] ?? 0})`
+    );
+  }
 
   // Сжимаем пробелы; группируем «2*PRd10» → «(2*PR)d10» и «Xd10» до подстановки
   // Сначала подставляем Успехи/Провалы/Размер, чтобы регистронезависимый [PП][RР] не задел кириллическое «Провал».
@@ -191,8 +225,8 @@ export function psyExpr(expr, ctx = {}) {
   if (x != null && Number.isFinite(Number(x))) {
     const xv = `(${Number(x)})`;
     s = s
-      .replace(/(?<![A-Za-zА-Яа-яЁё])[XХ]d(\d+)/g, `${xv}d$1`)
-      .replace(/(?<![A-Za-zА-Яа-яЁё])[XХ](?![A-Za-zА-Яа-яЁё])/g, xv);
+      .replace(/(?<![A-Za-zА-Яа-яЁё0-9])[XХ][dDкК](\d+)/g, `${xv}d$1`)
+      .replace(/(?<![A-Za-zА-Яа-яЁё0-9])[XХ](?![A-Za-zА-Яа-яЁё0-9])/g, xv);
   }
 
   // Сворачивает безкубовые скобки и вызовы ceil/floor/round/min/max (до 8 проходов).
