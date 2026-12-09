@@ -286,3 +286,24 @@ test("v0.6.2 Foundry v14 TypeDataModel: LooseSchemaField._cleanType and Warhamme
     Object.getPrototypeOf(_internals.LooseSchemaField.prototype)._cleanType = origClean;
   }
 });
+
+test("v0.6.4 Foundry v14 Bio-Scan: buildBioscan preserves slash when getRoute strips trailing slash", async () => {
+  const { buildBioscan } = await import("../module/sheets/bioscan.mjs");
+  const prevFoundry = globalThis.foundry;
+  globalThis.foundry = {
+    utils: {
+      // Simulate Foundry v14 getRoute stripping trailing slashes
+      getRoute: (p) => "/" + String(p).replace(/^\/+/, "").replace(/\/+$/, "")
+    }
+  };
+  try {
+    const male = buildBioscan({ uid: "m1", bodyType: "male" });
+    const female = buildBioscan({ uid: "f1", bodyType: "female" });
+    assert.match(male.svg, /href="\/systems\/warhammer-dbc\/assets\/body\/scan\/head-fill\.png"/);
+    assert.doesNotMatch(male.svg, /scanhead-fill\.png/);
+    assert.match(female.svg, /href="\/systems\/warhammer-dbc\/assets\/body\/female\/scan\/head-fill\.png"/);
+    assert.doesNotMatch(female.svg, /scanhead-fill\.png/);
+  } finally {
+    globalThis.foundry = prevFoundry;
+  }
+});

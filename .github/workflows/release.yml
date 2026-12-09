@@ -87,6 +87,7 @@ jobs:
               "```",
               "",
               "### Что входит в релиз",
+              "- **Хотфикс Био-Скана вкладки «ТЕЛО» в Foundry VTT v14 (`module/sheets/bioscan.mjs`):** исправлен сломанный силуэт тела (голубой пиксельный артефакт 404), возникавший из-за того, что `foundry.utils.getRoute()` в v14 обрезает завершающий слэш у пути каталога (`assets/body/scan` + `head-fill.png` → `scanhead-fill.png`). Теперь `getRoute` вызывается для полного пути каждого PNG-файла маски; добавлен регрессионный автотест.",
               "- **Хотфикс открытия листов персонажей (`module/sheets/actor-sheet.mjs`):** восстановлено объявление `const isChar = this.actor.type === \"character\"` в `WarhammerCharacterSheet.getData`, пропавшее при слиянии веток v0.6.0 (устраняет `ReferenceError: isChar is not defined`, блокировавший открытие листов персонажей).",
               "- **Хотфикс совместимости TypeDataModel с Foundry VTT v14 (`module/data/models.mjs`):** исправлено падение инициализации актёров (`TypeError: Cannot read properties of undefined (reading 'source')` в `foundry.mjs:9750`), возникавшее в v0.6.1 из-за потери третьего параметра `_state` в `LooseSchemaField._cleanType` и `WarhammerSystemModel.cleanData`. Добавлен регрессионный автотест, гарантирующий проброс `_state` в Foundry v14 при полной совместимости с v13.",
               "- **Полная переработка Техночудес (`techPower`) до уровня гибкости и удобства конструктора Псайканы (из v0.6.1):**",
