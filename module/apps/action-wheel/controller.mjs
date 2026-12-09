@@ -367,7 +367,7 @@ export function registerActionWheel() {
     clearAimArcs();
   });
   Hooks.on("deleteToken", doc => { if (W?.token?.document === doc) closeWheel(); });
-  Hooks.on("updateToken", doc => { if (W?.token?.document === doc) requestAnimationFrame(() => { position(); syncArcsForState(W); }); });
+  Hooks.on("updateToken", doc => { if (W?.token?.document === doc) { schedulePosition(); scheduleArcs(); } });
   const sameWheelActor = (doc) => {
     if (!W?.actor || !doc) return false;
     const a = doc === W.actor ? doc : doc?.parent;

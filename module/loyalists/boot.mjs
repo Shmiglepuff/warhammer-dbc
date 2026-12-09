@@ -263,9 +263,21 @@ export function registerLoyalistMechanics() {
     Hooks.on("createChatMessage", (msg, _options, userId) => {
       if (userId && userId !== game.user?.id) return;
       const atk = msg.getFlag?.(SYS, "attack");
-      const actor = (atk ? resolveActor({ uuid: atk.actorUuid || atk.tokenUuid, id: atk.actorId }) : null)
-        ?? ChatMessage.getSpeakerActor?.(msg.speaker)
-        ?? resolveActor({ id: msg.speaker?.actor });
+      const hasExplicitAtkUuid = Boolean(atk?.actorUuid || atk?.tokenUuid);
+      const hasSpeakerToken = Boolean(msg.speaker?.token);
+      let actor = null;
+      if (hasExplicitAtkUuid) {
+        actor = resolveActor({ uuid: atk.actorUuid || atk.tokenUuid });
+        if (!actor) return;
+      } else if (hasSpeakerToken) {
+        actor = ChatMessage.getSpeakerActor?.(msg.speaker)
+          ?? resolveActor({ sceneId: msg.speaker?.scene, tokenId: msg.speaker?.token });
+        if (!actor) return;
+      } else {
+        actor = (atk?.actorId ? resolveActor({ id: atk.actorId }) : null)
+          ?? ChatMessage.getSpeakerActor?.(msg.speaker)
+          ?? resolveActor({ id: msg.speaker?.actor });
+      }
       if (!actor?.isOwner) return;
       const ch = peekLoyalEngineCharge(actor);
       if (!ch) return;

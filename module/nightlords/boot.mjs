@@ -205,7 +205,7 @@ ATTACK_CTX_PROVIDERS.push((actor, weapon, { isMelee }, res) => {
   // ── Элитные консоли Liber Noctis (гл. VI) ────────────────────────────────
   // 1. Повелитель Когтя: Добыча (+20 в 1-м Раунде) + Первый Клинок (+Inf.b Pen, +1d10 по Добыче под действием Страха)
   const claw = actor.getFlag?.(SYS, "nlClaw");
-  if (hasElite(actor, "Повелитель Когтя") && claw?.cid === cid() && claw.prey) {
+  if (hasElite(actor, "Повелитель Когтя") && claw?.cid === cid() && claw.prey && !claw.fell) {
     const isPrey = tgt && (claw.prey.uuid === tok?.document?.uuid || claw.prey.name === tgt.name);
     if ((game.combat?.round ?? 1) <= 1)
       res.hit.push({ key: "nl#claw-r1", label: `Добыча (${claw.prey.name}): 1-й Раунд`, mod: 20, auto: !!isPrey });
@@ -334,9 +334,24 @@ export function nightFearMods(actor) {
   });
   if (hasHand) out.push({ key: "blood-hand", label: "Кровавая Ладонь на сцене: против Повелителей Ночи", mod: -10, auto: false });
   if (st.t) out.push({ key: "hunt", label: `Охота, шаг «Загнать»: −5 × Ужас ${st.t} (всего не больше −30 с Ужасом 3+)`, mod: -Math.min(st.t3 ? 20 : 30, 5 * st.t), auto: false });
-  for (const a of game.actors?.contents ?? []) {
-    if (!isNightLord(a)) continue;
-    const hit = openSentences(a).find(s => s.actorUuid === actor.uuid || (!s.actorUuid && s.target === actor.name));
+  const seenNl = new Set();
+  const nlCandidates = [];
+  const pushNl = (cand) => {
+    if (!cand || !isNightLord(cand)) return;
+    const k = cand.uuid || cand.id;
+    if (k && seenNl.has(k)) return;
+    if (k) seenNl.add(k);
+    nlCandidates.push(cand);
+  };
+  for (const t of canvas.scene.tokens ?? []) pushNl(t?.actor);
+  for (const a of game.actors?.contents ?? []) pushNl(a);
+  const tokUuid = actor.token?.uuid || "";
+  for (const a of nlCandidates) {
+    const hit = openSentences(a).find(s =>
+      (s.actorUuid && s.actorUuid === actor.uuid)
+      || (s.tokenUuid && tokUuid && s.tokenUuid === tokUuid)
+      || (!s.actorUuid && !s.tokenUuid && s.target === actor.name)
+    );
     if (hit) { out.push({ key: "sent", label: `Приговор от ${a.name}: −10 к Страху перед Повелителями Ночи`, mod: -10, auto: true }); break; }
   }
   return out;
@@ -455,8 +470,6 @@ export function registerNightLordsHooks() {
         }
         // Повелитель Когтя: новая Добыча, отметки Первого Клинка и лимиты — с нуля.
         if (hasElite(c.actor, "Повелитель Когтя")) await import("./claw-lord.mjs").then(m => m.resetClaw(c.actor));
-        // Некрокузнец: штраф Перехвата Команд считается «в том же столкновении».
-        if (c.actor?.getFlag?.("warhammer-dbc", "nlHack")) await import("./necro-hack.mjs").then(m => m.resetHijack(c.actor));
       }
     }
     const a = combat.combatant?.actor; if (!a) return;
@@ -475,16 +488,25 @@ export function registerNightLordsHooks() {
       await a.update({ "system.magnitude.value": Math.max(0, mag - r.total) });
       ChatMessage.create({ rolls: [r], content: nightCard("Дезертиры", `Ужас сцены ${tier.t}: Орда <b>${esc(a.name)}</b> в начале Хода теряет <b>${r.total}</b> Магнитуды (${mag} → ${Math.max(0, mag - r.total)}). Комиссар? — правило «Комиссарская пуля» (гл. X).`) });
     }
-    // Пир Страха: при Ужасе 6+ в начале своего Хода +1 Рана, но не выше половины максимума.
+    // Пир Страха: при Ужасе 6+ в начале своего Хода +1 Рана (сначала снимая Критические Раны), но не выше половины максимума.
     if (tier.t6 && hasTalent(a, "Feast of Fear")) {
       const w = a.system?.wounds || {}, cur = Number(w.value) || 0, half = Math.floor((Number(w.max) || 0) / 2);
-      const crit = Number(w.critical) || 0;
-      if (cur < half) {
-        const nextVal = cur + 1;
-        const upd = { "system.wounds.value": nextVal };
-        if (nextVal > 0 && crit > 0) upd["system.wounds.critical"] = 0;
-        await a.update(upd);
-        ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: a }), content: nightCard("Пир Страха", `${esc(a.name)} пьёт ужас сцены: <b>+1 Рана</b> (${cur} → ${nextVal}${nextVal > 0 && crit > 0 ? ", Отрицательные Раны сняты" : ""}).`) });
+      const crit = Math.max(0, Number(w.critical) || 0);
+      if (crit > 0 || cur < half) {
+        const critHeal = Math.min(crit, 1);
+        const rem = 1 - critHeal;
+        const nextCrit = crit - critHeal;
+        const nextVal = Math.min(half, cur + rem);
+        const upd = {};
+        if (nextCrit !== crit) upd["system.wounds.critical"] = nextCrit;
+        if (nextVal !== cur) upd["system.wounds.value"] = nextVal;
+        if (Object.keys(upd).length) {
+          await a.update(upd);
+          const detail = critHeal > 0
+            ? `Крит ${crit} → ${nextCrit}`
+            : `Раны ${cur} → ${nextVal}`;
+          ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: a }), content: nightCard("Пир Страха", `${esc(a.name)} пьёт ужас сцены: <b>+1 лечение</b> (${detail}).`) });
+        }
       }
     }
   });

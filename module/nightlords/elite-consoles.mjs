@@ -164,15 +164,24 @@ async function flAction(actor, st, act, d) {
     if (!(await spendRes(actor, 1, act, "Свежеватель"))) return;
     if (act === "fl-heal") {
       const r = await new Roll("1d5").evaluate();
+      const amount = Math.max(0, Number(r.total) || 0);
       const a = t.actor, cur = Number(a.system.wounds?.value) || 0, max = Number(a.system.wounds?.max) || 0;
-      const crit = Number(a.system.wounds?.critical) || 0;
-      const nextW = Math.min(max, cur + r.total);
+      const crit = Math.max(0, Number(a.system.wounds?.critical) || 0);
+      const critHeal = Math.min(crit, amount);
+      const rem = amount - critHeal;
+      const nextCrit = crit - critHeal;
+      const nextW = Math.min(max, cur + rem);
       if (a.isOwner) {
-        const upd = { "system.wounds.value": nextW };
-        if (nextW > 0 && crit > 0) upd["system.wounds.critical"] = 0;
-        await a.update(upd);
+        const upd = {};
+        if (nextCrit !== crit) upd["system.wounds.critical"] = nextCrit;
+        if (nextW !== cur) upd["system.wounds.value"] = nextW;
+        if (Object.keys(upd).length) await a.update(upd);
       }
-      return say(actor, "Нож Апотекария", `${esc(t.name)}: <b>+${r.total}</b> Ран${a.isOwner ? (nextW > 0 && crit > 0 ? " (Отрицательные Раны сняты)" : "") : " (ГМ внесёт)"}; до конца сцены игнорирует один Критический Эффект по выбору.`, [r]);
+      const details = [];
+      if (critHeal > 0) details.push(`Крит ${crit} → ${nextCrit}`);
+      if (nextW !== cur || critHeal === 0) details.push(`Раны ${cur} → ${nextW}`);
+      const statusNote = a.isOwner ? ` (${details.join(", ")})` : " (ГМ внесёт)";
+      return say(actor, "Нож Апотекария", `${esc(t.name)}: <b>+${amount}</b> лечения${statusNote}; до конца сцены игнорирует один Критический Эффект по выбору.`, [r]);
     }
     const r = await new Roll("1d5").evaluate();
     return say(actor, "Боевые Стимуляторы", `${esc(t.name)}: на <b>${r.total}</b> Раунд(ов) +10 WS и S, Усталость не действует; после — 1 уровень Усталости.`, [r]);

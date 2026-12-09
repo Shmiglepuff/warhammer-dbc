@@ -9,6 +9,7 @@
 import { esc } from "../helpers/html.mjs";
 import { hasElite, actorEliteList } from "../helpers/elites.mjs";
 import { sendGmRequest } from "../helpers/socket-auth.mjs";
+import { hasDarkSightUniversal } from "../helpers/vision.mjs";
 export { esc };
 export const SYS = "warhammer-dbc";
 export const SOCK = "system.warhammer-dbc";
@@ -47,9 +48,9 @@ export function isNecrosmith(actor) { return hasElite(actor, /некрокузн
 export function nightTabFor(actor) {
   return actor?.type === "character" && (isNightLord(actor) || isServant(actor) || isNecrosmith(actor));
 }
-/** Dark Sight: Оккулоб крови Нострамо, трейт или Ночные Линзы (гл. VII — замена Оккулоба для Приёмных Сынов). */
+/** Dark Sight: делегировано единому универсальному детектору module/helpers/vision.mjs. */
 export function hasDarkSight(actor) {
-  return nlBlood(actor) || hasItem(actor, "trait", /^Dark Sight|Ночное Зрение|Тёмное Зрение/i) || hasItem(actor, "gear", /^Ночные Линзы/i);
+  return hasDarkSightUniversal(actor);
 }
 /** Иммунитет к Ужасу сцены (гл. X «Те, кто не боится»). */
 export function fearless(actor) {

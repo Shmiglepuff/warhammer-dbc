@@ -15,13 +15,15 @@ import { esc } from "./html.mjs";
 
 export const GI_PATH = "systems/warhammer-dbc/assets/icons/gi";
 const sanitizeGiName = (name) => String(name ?? "").replace(/[^a-z0-9_-]/gi, "");
+const SAFE_CSS_COLOR_RE = /^#[0-9a-f]{3,8}$|^(?:rgb|hsl)a?\([^;{}]+\)$|^[a-z]{3,20}$/i;
 export const giUrl = (name) => `${GI_PATH}/${sanitizeGiName(name)}.svg`;
 
 /** <i class="wh-gi gi-…"> — цвет берётся из текста (или tint). */
 export function gi(name, { cls = "", tint = "", title = "" } = {}) {
   const safeName = sanitizeGiName(name);
   if (!safeName) return "";
-  const st = tint ? ` style="--gi-c:${esc(tint)}"` : "";
+  const rawTint = String(tint ?? "").trim();
+  const st = rawTint && SAFE_CSS_COLOR_RE.test(rawTint) ? ` style="--gi-c:${esc(rawTint)}"` : "";
   const tt = title ? ` data-tooltip="${esc(title)}"` : "";
   const safeCls = cls ? ` ${esc(cls)}` : "";
   return `<i class="wh-gi gi-${safeName}${safeCls}"${st}${tt} aria-hidden="true"></i>`;
@@ -58,6 +60,7 @@ const SKIP_IDS = new Set([
 const SKIP_DIRS = new Set([
   "actors", "items", "scenes", "journal", "tables", "cards", "macros", "playlists", "compendium"
 ]);
+const SKIP_DIR_SELECTOR = [...SKIP_DIRS].map(id => `#${id}`).join(", ");
 const STRIP_TAGS = new Set(["OPTION", "OPTGROUP", "TITLE"]);
 const ATTRS = ["placeholder", "title", "aria-label"];
 
@@ -190,7 +193,7 @@ export function registerGameIcons() {
     let added = false;
     for (const r of records) {
       const t = r.target;
-      if (t instanceof Element && (SKIP_IDS.has(t.id) || SKIP_DIRS.has(t.id) || t.closest?.("#actors, #items") || t.classList?.contains("wh-veil-fx") || t.classList?.contains("wh-gi-skip"))) continue;
+      if (t instanceof Element && (SKIP_IDS.has(t.id) || SKIP_DIRS.has(t.id) || t.closest?.(SKIP_DIR_SELECTOR) || t.classList?.contains("wh-veil-fx") || t.classList?.contains("wh-gi-skip"))) continue;
       for (const n of r.addedNodes) {
         if (!n.isConnected) continue;
         if (n.nodeType === 1) {

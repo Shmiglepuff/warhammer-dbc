@@ -323,11 +323,25 @@ function collectAllOwnerActors() {
 }
 
 let _cleanupHooksRegistered = false;
+const _pruneChains = new Map();
+
+function enqueueOwnerPrune(owner, fn) {
+  const key = String(owner?.uuid || owner?.id || "").trim();
+  if (!key) return Promise.resolve().then(fn);
+  const prev = _pruneChains.get(key) || Promise.resolve();
+  const next = prev.catch(() => {}).then(fn);
+  const tracked = next.finally(() => {
+    if (_pruneChains.get(key) === tracked) _pruneChains.delete(key);
+  });
+  _pruneChains.set(key, tracked);
+  return next;
+}
 
 /**
  * Очистить устаревшие ссылки на удалённого актора/токена из списков миньонов всех мировых акторов
  * и непривязанных токенов-хозяев на всех сценах.
- * Для несвязанного `TokenDocument` чистит ТОЛЬКО собственные UUID токена (не трогая прототип `Actor.<actorId>`).
+ * Сериализовано по `owner.uuid` с повторным чтением флага внутри критической секции,
+ * чтобы одновременное удаление нескольких токенов не теряло правки друг друга.
  */
 export async function pruneDeletedMinionLinks(deletedDoc) {
   if (!deletedDoc || !isActiveGM()) return 0;
@@ -336,13 +350,14 @@ export async function pruneDeletedMinionLinks(deletedDoc) {
 
   let pruned = 0;
   for (const owner of owners) {
-    const links = getLinkedMinions(owner);
-    if (!links.length) continue;
-    const kept = links.filter(m => !linkMatchesDeletedDoc(deletedDoc, m.uuid));
-    if (kept.length !== links.length) {
+    pruned += await enqueueOwnerPrune(owner, async () => {
+      const links = getLinkedMinions(owner);
+      if (!links.length) return 0;
+      const kept = links.filter(m => !linkMatchesDeletedDoc(deletedDoc, m.uuid));
+      if (kept.length === links.length) return 0;
       await setFlag(owner, MODULE_ID, "minions", kept);
-      pruned += (links.length - kept.length);
-    }
+      return links.length - kept.length;
+    });
   }
   return pruned;
 }

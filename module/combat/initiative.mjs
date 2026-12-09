@@ -12,6 +12,9 @@
 import { ownedTalents } from "../constants/talent-mechanics.mjs";
 import { hasElite } from "../helpers/elites.mjs";
 import { getAstartesHouseruleMods } from "../helpers/houserules.mjs";
+import { safeUuidSync } from "../helpers/actor-resolve.mjs";
+import { actorItemsArray } from "../helpers/utils.mjs";
+import { esc } from "../helpers/html.mjs";
 
 const SYS = "warhammer-dbc";
 const SETTING = "autoInitiative";
@@ -22,20 +25,13 @@ const ELDAR_INIT_RACES = new Set(["azuriane", "drukhari", "ynnari", "harlequin",
 const ELDAR_INIT_TRAIT_RE = /Eldarten|Эльдартен|Эльдарское Тело|Druchiiten|Друкхиитен|Друкхарийское Тело|Oteshii|Отешии|Серые Люди/i;
 const LIGHTNING_REFLEXES_RE = /Lightning Reflexes|Молниеносные Рефлексы/i;
 
-function _actorItemsList(actor) {
-  const raw = actor?.items;
-  if (!raw) return [];
-  if (Array.isArray(raw)) return raw;
-  return Array.isArray(raw.contents) ? raw.contents : [...raw];
-}
-
 /** Проверить наличие тройного броска Инициативы Аэльдари (Eldarten / Druchiiten / Oteshii). */
 export function hasEldarTripleInit(actor) {
   if (!actor) return false;
   const sys = actor.system || {};
   if (ELDAR_INIT_RACES.has(sys.race)) return true;
   if (sys.subrace === "grayman") return true;
-  return _actorItemsList(actor).some(i => i?.type === "trait" && ELDAR_INIT_TRAIT_RE.test(String(i.name || "")));
+  return actorItemsArray(actor).some(i => i?.type === "trait" && ELDAR_INIT_TRAIT_RE.test(String(i.name || "")));
 }
 
 /**
@@ -53,7 +49,7 @@ export function initiativeDiceFormula(actor) {
   }
   const tal = ownedTalents(actor);
   const lr = tal.has("Lightning Reflexes")
-    || _actorItemsList(actor).some(i => i?.type === "talent" && LIGHTNING_REFLEXES_RE.test(String(i.name || "")));
+    || actorItemsArray(actor).some(i => i?.type === "talent" && LIGHTNING_REFLEXES_RE.test(String(i.name || "")));
   if (hasEldarTripleInit(actor)) return lr ? "4d10kh" : "3d10kh";
   return lr ? "2d10kh" : "1d10";
 }
@@ -63,9 +59,8 @@ function vehicleOperator(actor) {
   const crew = Array.isArray(actor.system?.stations) ? actor.system.stations : [];
   const seat = ["pilot", "driver", "commander", "gunner"].map(r => crew.find(s => s.role === r && s.uuid)).find(Boolean);
   if (!seat) return null;
-  let op = null;
-  try { op = fromUuidSync(seat.uuid); } catch (e) { op = null; }
-  op = op?.actor ?? op;
+  const doc = safeUuidSync(seat.uuid);
+  const op = doc?.actor ?? doc;
   return op && op !== actor ? op : null;
 }
 
@@ -74,7 +69,9 @@ function _aeInitDelta(actor, baseInit) {
   if (Number.isFinite(Number(actor?.system?.wda?.aeInit))) {
     return Number(actor.system.wda.aeInit);
   }
-  const effects = actor?.effects;
+  const effects = typeof actor?.allApplicableEffects === "function"
+    ? actor.allApplicableEffects()
+    : actor?.effects;
   if (!effects) return 0;
   const list = Array.isArray(effects) ? effects : (Array.isArray(effects.contents) ? effects.contents : [...effects]);
   if (!list.length) return 0;
@@ -148,7 +145,7 @@ export function initiativePlan(actor) {
       return { dice: "1d10", bonus: 0, tie: 0, parts: ["без экипажа — только 1d10"] };
     }
     const p = initiativePlan(op);
-    return p ? { ...p, parts: [`по ${op.name}`, ...p.parts] } : null;
+    return p ? { ...p, parts: [`по ${esc(op.name)}`, ...p.parts] } : null;
   }
   const ch = actor.system?.characteristics || {};
   const b = (k) => Number(ch[k]?.bonus) || 0;
@@ -174,7 +171,7 @@ export function initiativePlan(actor) {
   // Fastest Hand: только ножи и/или пистолеты в руках.
   let fast = 0;
   if (has("Fastest Hand")) {
-    const eq = _actorItemsList(actor).filter(i => i.type === "weapon" && i.system?.equipped);
+    const eq = actorItemsArray(actor).filter(i => i.type === "weapon" && i.system?.equipped);
     if (eq.length && eq.every(w => isKnife(w) || isPistol(w))) {
       fast = Math.max(eq.some(isKnife) ? b("ws") : 0, eq.some(isPistol) ? b("bs") : 0);
       if (fast) parts.push(`Fastest Hand +${fast}`);
@@ -187,7 +184,7 @@ export function initiativePlan(actor) {
   // Арлекин — Мириада Масок: Маска Света даёт +1 к Инициативе (не складывается с talentInitMod).
   const isHarlequinMaskHost = actor.system?.race === "harlequin"
     || (actor.system?.race === "ynnari" && actor.system?.ynnariPast === "harlequin")
-    || _actorItemsList(actor).some(i => i?.type === "trait" && /Myriad Masks|Мириада Масок/i.test(String(i.name || "")));
+    || actorItemsArray(actor).some(i => i?.type === "trait" && /Myriad Masks|Мириада Масок/i.test(String(i.name || "")));
   const maskInit = Number(actor.system?.harlequinMaskPassive?.initMod)
     || ((isHarlequinMaskHost && actor.system?.harlequinRoleMask === "light") ? 1 : 0);
   if (maskInit) parts.push(`Маска Света +${maskInit}`);

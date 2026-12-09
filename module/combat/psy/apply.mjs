@@ -8,7 +8,7 @@ import { readVeil, writeVeil } from "../../helpers/veil-state.mjs";
 import { evalTest, testOpts } from "../../helpers/test.mjs";
 import { applyChatMode, chatMode, _degWord } from "../../helpers/utils.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
-import { evaluateFatiguePenalty } from "../../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 import { CHAR_KEYS, ALLOWED_PSY_KINDS, psySgn, psyCharAbbr, actorEffectsList } from "./evaluate.mjs";
 import { buildPsyActiveEffectData } from "./active-effect.mjs";
 
@@ -86,9 +86,15 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
     const fearRating = Math.max(1, Math.min(4, Math.round(Number(payload.fearRating) || 1)));
     const { resolveFearTest, requestFearTestCard } = await import("../../automation/combat/chat-actions/fear.mjs");
     if (!targetActor) {
-      const caster = payload.casterActorUuid && typeof globalThis.fromUuid === "function"
-        ? await fromUuid(payload.casterActorUuid)
-        : null;
+      let caster = null;
+      if (payload.casterActorUuid && typeof globalThis.fromUuid === "function") {
+        try {
+          const doc = await fromUuid(payload.casterActorUuid);
+          caster = doc?.actor ?? doc ?? null;
+        } catch {
+          caster = null;
+        }
+      }
       await requestFearTestCard(caster, { fearRating, sourceName: powerName });
       return { ok: true, kind, fearRating, requested: true };
     }
@@ -272,6 +278,10 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
 
     let resistedCount = 0;
     let appliedCondCount = 0;
+    let fatiguedHandledInCond = false;
+    let fatiguedResisted = false;
+    let fatiguedAddTotal = 0;
+    const fatiguedNotes = [];
     const multi = condList.length > 1;
 
     for (const cnd of condList) {
@@ -296,11 +306,25 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
         );
         if (t.success) {
           resistedCount += 1;
+          if (key === "fatigued") fatiguedResisted = true;
           continue;
         }
       }
 
       appliedCondCount += 1;
+      if (key === "fatigued") {
+        // Унифицируем начисление Усталости в один бросок (без двойного 1d5 с payload.fatigueTarget).
+        const valSource = cnd.rounds || cnd.level || payload.fatigueTarget || "";
+        const n = valSource ? Math.max(1, Math.min(20, await _rollOrEvalInt(valSource, rolls))) : 1;
+        fatiguedHandledInCond = true;
+        fatiguedAddTotal += n;
+        if (cnd.note) fatiguedNotes.push(cnd.note);
+        upd["system.conditions.fatigued"] = true;
+        const curLvl = Number(targetActor.system?.fatigue?.value ?? targetActor.system?.conditions?.fatiguedLevel) || 0;
+        upd["system.conditions.fatiguedLevel"] = curLvl + fatiguedAddTotal;
+        continue;
+      }
+
       const lvlField = CONDITIONS_DEF[key]?.levelField;
       upd[`system.conditions.${key}`] = true;
       let detail = "";
@@ -335,13 +359,17 @@ export async function applyPsyEffectToActor(targetActor, payload = {}, opts = {}
 
       if (Object.keys(upd).length) await targetActor.update(upd);
 
-      if (payload.fatigueTarget) {
-        const fatAdd = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.fatigueTarget, rolls)));
-        if (fatAdd > 0) {
-          const { addFatigue } = await import("../fatigue.mjs");
-          const f = await addFatigue(targetActor, fatAdd);
-          lines.push(`😓 Усталость: <b>+${esc(fatAdd)}</b> (всего: <b>${esc(f.val)}/${esc(f.thr)}</b>${f.ko ? " — без сознания!" : ""}).`);
-        }
+      let fatAdd = 0;
+      if (fatiguedHandledInCond) {
+        fatAdd = Math.min(20, fatiguedAddTotal);
+      } else if (!fatiguedResisted && payload.fatigueTarget) {
+        fatAdd = Math.max(0, Math.min(20, await _rollOrEvalInt(payload.fatigueTarget, rolls)));
+      }
+      if (fatAdd > 0) {
+        const { addFatigue } = await import("../fatigue.mjs");
+        const f = await addFatigue(targetActor, fatAdd);
+        const noteSuffix = fatiguedNotes.length ? ` — ${esc(fatiguedNotes.join("; "))}` : "";
+        lines.push(`😓 Усталость: <b>+${esc(fatAdd)}</b> (всего: <b>${esc(f.val)}/${esc(f.thr)}</b>${f.ko ? " — без сознания!" : ""})${noteSuffix}.`);
       }
     }
 

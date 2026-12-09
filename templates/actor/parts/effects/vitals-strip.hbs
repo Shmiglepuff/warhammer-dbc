@@ -1,0 +1,74 @@
+{{!-- ═══════════ Монитор жизненных показателей ═══════════ --}}
+<div class="bcx-strip">
+  <div class="bc-ecg bcx-ecg ecg--{{body.ecg.key}}">
+    <div class="bc-ecg-head">
+      <span class="bc-ecg-title"><i class="fa-solid fa-heart-pulse"></i> КАРДИО</span>
+      <span class="bc-ecg-status">{{body.ecg.label}}</span>
+      <label class="bc-ecg-death" data-tooltip="Констатация смерти — остановить кардиомонитор"><input type="checkbox" class="bc-death-toggle" {{#if body.ecg.dead}}checked{{/if}}/> смерть</label>
+    </div>
+    <div class="bc-ecg-screen">
+      <svg class="bc-ecg-wave" viewBox="0 0 300 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="ecgSweep-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="0.70" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="0.95" stop-color="#fff" stop-opacity="0.95"/>
+            <stop offset="1" stop-color="#fff" stop-opacity="1"/>
+          </linearGradient>
+          <mask id="ecgMask-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"><rect class="bc-ecg-sweep" x="-300" y="0" width="300" height="80" fill="url(#ecgSweep-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}})"/></mask>
+        </defs>
+        <path class="bc-ecg-base" d="{{body.ecg.path}}"/>
+        <g mask="url(#ecgMask-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}})"><path class="bc-ecg-lead" d="{{body.ecg.path}}"/></g>
+        <rect class="bc-ecg-bar" x="-1.5" y="0" width="3" height="80"/>
+      </svg>
+    </div>
+    <div class="bc-ecg-read"><span class="bc-ecg-bpm">{{body.ecg.bpm}} <small>уд/мин</small></span></div>
+  </div>
+
+  <div class="bcx-readouts">
+    <div class="bcx-box-head">
+      <span class="bcx-box-title"><i class="fa-solid fa-gauge-high"></i> ПОКАЗАТЕЛИ</span>
+      <span class="bcx-box-code">BIO // VITAL</span>
+    </div>
+    <div class="bcx-ro-grid">
+      <div class="bcx-ro bcx-ro-wounds {{#if body.ecg.crit}}is-crit{{/if}}" data-tooltip="Раны (правятся на вкладке «Бой»)">
+        <span class="bcx-ro-k">Раны</span>
+        <span class="bcx-ro-v"><b>{{body.ecg.value}}</b><small>/{{body.ecg.max}}</small></span>
+        <span class="bcx-ro-bar"><i style="width:{{body.ecg.pct}}%"></i></span>
+        {{#if body.ecg.crit}}<span class="bcx-ro-crit">КРИТ −{{body.ecg.crit}}</span>{{/if}}
+      </div>
+      <div class="bcx-ro bcx-ro-fat {{#if fatigueValue}}is-warn{{/if}}" data-tooltip="Усталость: −10 ко всем тестам, кроме T/Inf; на пороге T.b + W.b — потеря сознания">
+        <span class="bcx-ro-k">Усталость</span>
+        <span class="bcx-ro-v"><b>{{fatigueValue}}</b><small>/{{fatigueThreshold}}</small></span>
+        <span class="bcx-ro-bar"><i style="width:{{fatiguePct}}%"></i></span>
+      </div>
+      <div class="bcx-ro bcx-ro-tb" data-tooltip="Бонус Стойкости — входит в Поглощение каждой части тела">
+        <span class="bcx-ro-k">T.b</span>
+        <span class="bcx-ro-v"><b>{{absorption.toughnessBonus}}</b></span>
+        <span class="bcx-ro-tag">поглощ. AP + T.b</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="bc-life bcx-life">
+    <div class="bcx-box-head">
+      <span class="bcx-box-title"><i class="fa-solid fa-droplet"></i> ЖИЗНЕОБЕСП.</span>
+      <span class="bcx-box-code">BIO // NEEDS</span>
+    </div>
+    <div class="bcx-life-list">
+      {{#each body.life as |v|}}
+      <div class="bc-life-row {{#if v.alert}}is-alert{{/if}} {{#if v.crit}}is-crit{{/if}}" style="--vc:{{v.tone}}" data-tooltip="{{v.label}}: {{v.stageLabel}} — {{v.fx}}">
+        <span class="bc-life-ic">{{v.icon}}</span>
+        <span class="bc-life-lbl">{{v.label}}</span>
+        <span class="bc-life-pips">{{#each v.pips as |p|}}<i class="bc-life-pip {{#if p.on}}on{{/if}}"></i>{{/each}}</span>
+        {{#if v.pen}}<span class="bc-life-pen" data-tooltip="Авто-дебафф к характеристикам">−{{v.pen}}</span>{{/if}}
+        <span class="bc-life-ctl">
+          <button type="button" class="bc-life-btn cg-raw" data-vital-adj="{{v.key}}" data-dir="-1" data-tooltip="Легче">−</button>
+          <button type="button" class="bc-life-btn cg-raw" data-vital-adj="{{v.key}}" data-dir="1" data-tooltip="Хуже">+</button>
+          <button type="button" class="bc-life-btn bc-life-ok cg-raw" data-vital-reset="{{v.key}}" data-tooltip="{{v.action}} — сбросить">✓</button>
+        </span>
+      </div>
+      {{/each}}
+    </div>
+  </div>
+</div>

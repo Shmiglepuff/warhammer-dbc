@@ -1,0 +1,83 @@
+{{!-- Вкладка «Таро Императора» (окно «Завеса и Мистика») --}}
+{{#with tarot}}
+<div class="wv-tarot vx-tarot">
+  <div class="tr-tabs">
+    <button type="button" data-ttab="reading" class="cg-raw tr-tab {{#if isReading}}active{{/if}}">{{{veilIcon "star"}}}Гадание</button>
+    <button type="button" data-ttab="guide" class="cg-raw tr-tab {{#if isGuide}}active{{/if}}"><i class="fa-solid fa-book-open"></i>Гайд по картам</button>
+  </div>
+
+  {{#if isReading}}
+    {{#unless @root.isGM}}<div class="tr-playerhint">Вы можете бросить случайные карты. Ручной выбор карты — только у Мастера.</div>{{/unless}}
+    <div class="tr-top">
+      <div class="tr-row">
+        <label class="tr-lbl">Расклад
+          <select name="tspread">{{#each spreads as |sp|}}<option value="{{sp.key}}" {{#if sp.selected}}selected{{/if}}>{{sp.label}}</option>{{/each}}</select>
+        </label>
+        <div class="tr-actions">
+          <button type="button" data-act="tritual" class="cg-raw tr-btn" data-tooltip="Ритуал гадания Таро (For.Lore Warp−20, Жабья Книга)">🔮 Ритуал Гадания</button>
+          <button type="button" data-act="trandomall" class="cg-raw tr-btn">{{{veilIcon "die"}}}Случайный расклад</button>
+          <button type="button" data-act="tclear" class="cg-raw tr-btn">Очистить</button>
+        </div>
+      </div>
+      <div class="tr-note">{{spreadNote}}</div>
+      <label class="tr-lbl tr-q">Вопрос (сформулируйте точно и детально)
+        <input type="text" name="tquestion" value="{{question}}" placeholder="напр. Что мы найдём в сердце еретического храма под шпилем Альфа?"/>
+      </label>
+      <div class="tr-row">
+        <div class="tr-lbl">Теомант (гадающий)
+          <div class="tr-pickrow"><input type="text" name="tteomant" value="{{teomant}}" placeholder="имя"/>
+            <select data-tpick="teomant" class="tr-pick"><option value="">токен…</option>{{#each tokens as |t|}}<option value="{{t}}">{{t}}</option>{{/each}}</select></div>
+        </div>
+        <div class="tr-lbl">Квирит (вопрошающий)
+          <div class="tr-pickrow"><input type="text" name="tquirit" value="{{quirit}}" placeholder="имя"/>
+            <select data-tpick="quirit" class="tr-pick"><option value="">токен…</option>{{#each tokens as |t|}}<option value="{{t}}">{{t}}</option>{{/each}}</select></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tr-slots">
+      {{#each slots as |sl|}}
+      <div class="tr-slot {{#if sl.signal}}signal{{/if}} {{#if sl.reversed}}reversed{{/if}} {{#if sl.card}}has-card{{/if}}">
+        <div class="tr-slot-head"><span class="tr-slot-name">{{sl.name}}</span>{{#if sl.signal}}<span class="tr-slot-sig">знаковая</span>{{/if}}</div>
+        {{#if sl.card}}
+        <div class="tr-preview">
+          {{#if sl.card.img}}<div class="tr-pv-frame"><img class="tr-pv-art {{#if sl.reversed}}rev{{/if}}" src="{{sl.card.img}}" data-title="{{sl.card.title}}" alt="" data-tooltip="Открыть карту"/></div>{{/if}}
+          <div class="tr-pv-txt"><div class="tr-pv-name">{{sl.card.title}}</div><div class="tr-pv-suit">{{sl.card.suitLine}} · {{#if sl.reversed}}перевёрнутая{{else}}прямая{{/if}}</div><div class="tr-pv-mean">{{sl.card.meaning}}</div></div>
+        </div>
+        {{else}}
+        <div class="tr-cardback"><span>{{{veilIcon "star"}}}</span></div>
+        {{/if}}
+        <div class="tr-slot-ctl {{#unless @root.isGM}}ro{{/unless}}">
+          {{#if @root.isGM}}
+          <select data-tcardsel="{{sl.i}}" class="tr-cardsel"><option value="">— выбрать карту —</option>
+            {{#each ../suitGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.cards as |c|}}<option value="{{c.n}}" {{#if (eq c.n sl.cardN)}}selected{{/if}}>{{c.label}}</option>{{/each}}</optgroup>{{/each}}
+          </select>
+          <select data-torient="{{sl.i}}" class="tr-orient"><option value="up" {{#unless sl.reversed}}selected{{/unless}}>Прямая</option><option value="rev" {{#if sl.reversed}}selected{{/if}}>Перевёрнутая</option></select>
+          {{else}}<div class="tr-cardro">{{#if sl.card}}{{sl.card.title}}{{else}}— бросьте кубик —{{/if}}</div>{{/if}}
+          <button type="button" data-trollslot="{{sl.i}}" class="cg-raw tr-roll" data-tooltip="Случайная карта в этот слот">{{{veilIcon "die"}}}</button>
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{#if readHint}}<div class="tr-hintbox"><b>Толкование:</b> {{readHint}}</div>{{/if}}
+    <div class="tr-footer"><button type="button" data-act="tpost" class="cg-raw tr-btn primary">{{{veilIcon "announce"}}}Огласить пророчество</button></div>
+  {{/if}}
+
+  {{#if isGuide}}
+  <div class="tr-guide">
+    <div class="tr-guide-sec"><div class="tr-guide-h">Принципы трактовки</div>{{#each guide as |g|}}<div class="tr-guide-p"><b>{{g.h}}.</b> {{g.p}}</div>{{/each}}</div>
+    {{#each guideSuits as |suit|}}
+    <div class="tr-guide-sec"><div class="tr-guide-h">{{suit.label}} <span class="tr-guide-hint">— {{suit.hint}}</span></div>
+      {{#each suit.cards as |c|}}
+      <details class="tr-gcard"><summary><span class="tr-gc-n">{{c.n}}.</span> {{c.title}}</summary>
+        <div class="tr-gc-body">{{#if c.img}}<div class="tr-gc-frame"><img class="tr-gc-art" src="{{c.img}}" data-title="{{c.title}}" alt="" data-tooltip="Открыть карту"/></div>{{/if}}
+          <div class="tr-gc-text"><div class="tr-gc-line"><span class="tr-gc-lbl up">Прямое:</span> {{c.up}}</div><div class="tr-gc-line"><span class="tr-gc-lbl rev">Перевёрнутое:</span> {{c.rev}}</div><div class="tr-gc-line"><span class="tr-gc-lbl ch">Изменения:</span> {{c.ch}}</div></div>
+        </div>
+      </details>
+      {{/each}}
+    </div>
+    {{/each}}
+  </div>
+  {{/if}}
+</div>
+{{/with}}

@@ -21,8 +21,20 @@ export function openSheet(actor, tab = "main") {
     sheet.render(true);
     return;
   }
-  sheet.render(true);
-  setTimeout(() => sheet._tabs?.[0]?.activate?.(tab), 60);
+  Promise.resolve(sheet.render(true)).then(() => {
+    if (typeof sheet.changeTab === "function") {
+      sheet.changeTab(tab, "primary");
+      return;
+    }
+    const root = sheet.element instanceof HTMLElement ? sheet.element : sheet.element?.[0];
+    const escTab = typeof CSS?.escape === "function" ? CSS.escape(tab) : String(tab).replace(/["\\]/g, "\\$&");
+    const btn = root?.querySelector?.(`[data-tab="${escTab}"]`);
+    if (btn) {
+      btn.click();
+      return;
+    }
+    sheet._tabs?.[0]?.activate?.(tab);
+  }).catch(err => console.warn("warhammer-dbc | openSheet tab activation:", err));
 }
 
 export function wire(el, actor) {

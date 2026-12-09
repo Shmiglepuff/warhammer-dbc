@@ -7,7 +7,7 @@ import {
 import { rollTest, testOpts } from "../../helpers/test.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
-import { evaluateFatiguePenalty } from "../../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 import {
   loadCommandSquads, canManageSquad, mutateSquad, patchMember,
   getCommandModifiers, resolveCmdActor, memberMatchesActor

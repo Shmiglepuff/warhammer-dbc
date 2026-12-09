@@ -1,0 +1,91 @@
+{{!-- ── Препараты ── --}}
+<div class="bcx-pane" data-bsub="drug">
+  {{#if activeDrugs.length}}
+  <div class="bcx-sec"><span class="bcx-sec-t">Действуют сейчас</span></div>
+  {{#each activeDrugs as |drug|}}
+  <div class="effect-card effect-card-drug {{#if drug.isAfterEffect}}effect-card-after{{/if}}" data-item-id="{{drug.id}}">
+    <div class="effect-card-header">
+      <span class="effect-name">{{drug.name}}</span>
+      {{#if drug.isAfterEffect}}<span class="effect-state-badge effect-state-after">пост-эффект</span>{{else}}<span class="effect-state-badge">активен</span>{{/if}}
+      <span class="effect-category">{{drug.categoryLabel}}</span>
+      {{#if drug.deliveryLabel}}<span class="effect-delivery">· {{drug.deliveryLabel}}</span>{{/if}}
+      {{#if drug.roundsRemaining}}<span class="effect-rounds">{{drug.roundsRemaining}} ход.</span>{{else if drug.duration}}{{#unless drug.isAfterEffect}}<span class="effect-duration">{{drug.duration}}</span>{{/unless}}{{/if}}
+      <button type="button" class="effect-deactivate-btn" data-item-id="{{drug.id}}" data-tooltip="Завершить действие">✕</button>
+    </div>
+    {{#if drug.statModsDisplay}}<div class="effect-stat-mods">{{drug.statModsDisplay}}</div>{{/if}}
+    {{#if drug.charDamageDisplay}}<div class="effect-char-damage">Урон в характеристику: {{drug.charDamageDisplay}}</div>{{/if}}
+    {{#if drug.effect}}<div class="effect-desc">{{drug.effect}}</div>{{/if}}
+    {{#if drug.specialSummary}}<div class="effect-special-list">{{#each drug.specialSummary as |line|}}<div class="effect-special-line">{{line}}</div>{{/each}}</div>{{/if}}
+    {{#if drug.hasAfterEffect}}
+      {{#if drug.isAfterEffect}}
+      <div class="effect-after effect-after-running">Пост-эффект активен{{#if drug.afterEffect}}: {{drug.afterEffect}}{{/if}}</div>
+      {{else}}
+      {{#if drug.afterEffect}}<div class="effect-after">Пост-эффект: {{drug.afterEffect}}{{#if drug.afterEffectDice}} [{{drug.afterEffectDice}}]{{/if}}</div>{{/if}}
+      <div class="effect-card-actions"><button type="button" class="effect-trigger-after-btn" data-item-id="{{drug.id}}" data-tooltip="Завершить основной эффект и перейти к пост-эффекту">Запустить пост-эффект</button></div>
+      {{/if}}
+    {{/if}}
+  </div>
+  {{/each}}
+  {{/if}}
+
+  <div class="bcx-sec"><span class="bcx-sec-t">Аптечка</span></div>
+  {{#if gearDrugs.length}}
+  <table class="items-table effects-drug-table">
+    <thead><tr><th class="col-wide">Препарат</th><th>Категория</th><th>Приём</th><th>Длит.</th><th>Шт.</th><th></th></tr></thead>
+    <tbody>
+    {{#each gearDrugs as |drug|}}
+      <tr class="drug-apply-row {{#if drug.isActive}}drug-row-active{{/if}}">
+        <td class="drug-name-cell">
+          <span class="drug-name-link" data-item-id="{{drug.id}}">{{drug.name}}</span>
+          {{#if drug.isActive}}<span class="drug-active-dot" data-tooltip="Активен · {{drug.roundsRemaining}} ход.">●</span>{{/if}}
+          {{#if drug.hasAddiction}}<button type="button" class="addiction-test-btn drug-name-test-btn" data-item-id="{{drug.id}}" data-char="{{drug.addictionTestChar}}" data-mod="{{drug.addictionTestMod}}" data-tooltip="Тест Зависимости">Зав.</button>{{/if}}
+        </td>
+        <td>{{drug.categoryLabel}}</td>
+        <td>{{drug.deliveryLabel}}</td>
+        <td class="drug-duration-cell">{{#if drug.duration}}<span class="drug-duration-text" data-tooltip="Бросается автоматически при применении">{{drug.duration}}</span>{{else}}—{{/if}}</td>
+        <td class="drug-qty-cell">{{drug.quantity}}</td>
+        <td><div class="drug-apply-actions">
+          <button type="button" class="drug-apply-btn" data-item-id="{{drug.id}}" {{#if (eq drug.quantity 0)}}disabled{{/if}} data-tooltip="Применить на себе: {{drug.name}}">На себе</button>
+          <button type="button" class="drug-apply-other-btn" data-item-id="{{drug.id}}" {{#if (eq drug.quantity 0)}}disabled{{/if}} data-tooltip="Применить на выделенной/нацеленной цели">На цели</button>
+        </div></td>
+      </tr>
+    {{/each}}
+    </tbody>
+  </table>
+  {{else}}
+  <div class="effects-empty">Нет препаратов в снаряжении</div>
+  {{/if}}
+</div>
+
+{{!-- ── Болезни ── --}}
+<div class="bcx-pane" data-bsub="dis">
+  <div class="bcx-sec"><span class="bcx-sec-t">Болезни</span><button type="button" class="disease-add-btn" data-tooltip="Выбрать болезнь из библиотеки">＋ Болезнь</button></div>
+  {{#if diseases.length}}
+  <div class="diseases-list">
+    {{#each diseases as |dis|}}
+    <div class="effect-card effect-card-disease {{#if dis.active}}effect-card-disease-active{{/if}}" data-item-id="{{dis.id}}">
+      <div class="effect-card-header">
+        <span class="effect-icon">☣</span>
+        <span class="effect-name disease-name-link" data-item-id="{{dis.id}}">{{dis.name}}</span>
+        <span class="effect-category {{#if dis.isArtificial}}disease-artificial{{/if}}">{{dis.typeLabel}}</span>
+        {{#if dis.severityLabel}}<span class="effect-category">{{dis.severityLabel}}</span>{{/if}}
+        {{#if dis.godLabel}}<span class="effect-category disease-god">{{dis.godLabel}}</span>{{/if}}
+        {{#if dis.fanmade}}<span class="effect-category disease-fanmade" data-tooltip="Авторская болезнь (В)">(В)</span>{{/if}}
+        {{#if dis.houserule}}<span class="effect-category disease-houserule" data-tooltip="Хоумрул: Расширенные Болезни">Хоумрул</span>{{/if}}
+        {{#if dis.poxFamily}}<span class="effect-category disease-pox" data-tooltip="Семейство Поксов">Поксы</span>{{/if}}
+        {{#if dis.strainLabel}}<span class="effect-category disease-strain" data-tooltip="Активный штамм «Цветения»">Штамм: {{dis.strainLabel}}</span>{{/if}}
+        {{#if dis.active}}<span class="effect-state-badge effect-state-disease">активна</span>{{/if}}
+        <button type="button" class="disease-active-toggle effect-disease-toggle" data-item-id="{{dis.id}}" data-tooltip="Переключить активность">{{#if dis.active}}⏸{{else}}▶{{/if}}</button>
+        <button type="button" class="disease-remove-btn" data-item-id="{{dis.id}}" data-tooltip="Снять болезнь">✕</button>
+      </div>
+      {{#if dis.symptoms}}<div class="effect-desc"><b>Симптомы:</b> {{dis.symptoms}}</div>{{/if}}
+      {{#if dis.vectors}}<div class="disease-line"><b>Векторы:</b> {{dis.vectors}}</div>{{/if}}
+      {{#if dis.incubation}}<div class="disease-line"><b>Инкубация:</b> {{dis.incubation}}</div>{{/if}}
+      {{#if dis.cure}}<div class="disease-line disease-cure"><b>Излечение:</b> {{dis.cure}}</div>{{/if}}
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="conditions-empty">Здоров. Перетащите болезнь из библиотеки или нажмите «＋ Болезнь».</div>
+  {{/if}}
+</div>

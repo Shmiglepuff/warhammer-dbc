@@ -28,6 +28,20 @@ export {
 } from "./socket-auth/validate-night.mjs";
 
 export {
+  hasOwnerPerm,
+  actorIsVisibleOnSceneOrCombat,
+  resolveAuthorizedScene
+} from "./socket-auth/permissions.mjs";
+
+export {
   PSY_ALLOWED_KINDS,
   validatePsyApply
 } from "./socket-auth/validate-psy.mjs";
+
+export {
+  validateSoulBurn
+} from "./socket-auth/validate-soul-burn.mjs";
+
+export {
+  validateWeaponPropEffect
+} from "./socket-auth/validate-wprop.mjs";

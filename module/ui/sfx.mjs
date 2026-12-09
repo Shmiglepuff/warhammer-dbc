@@ -535,7 +535,9 @@ export function playSfx(name, gain = 1) {
       bus.master.gain.setTargetAtTime(masterLevel, a.currentTime, 0.004);
     }
     fn(a, Math.max(0.01, Math.min(2, trim * (Number(gain) || 1))));
-  } catch (e) { /* звук не обязателен */ }
+  } catch (e) {
+    console.debug("warhammer-dbc | playSfx:", e);
+  }
 }
 
 // Не чаще раза в 55 мс на звук: двойные клики и всплытие не «трещат».

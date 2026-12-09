@@ -7,6 +7,7 @@ import { refreshVeilOverlay, stopVeilOverlay } from "../veil-overlay.mjs";
 import { chatMode, applyChatMode, clamp } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
+import { VEIL_SUBTEMPLATES, ensureTemplates } from "../../helpers/template-loader.mjs";
 import {
   _newJourney, _newRitual, _tarotSlots, _newDefile,
   currentScene, veilContainerLabel, veilSigil, navigatorsList, resolveNavigator, ritualActorsList
@@ -16,7 +17,7 @@ import {
   buildTarotData, postTarotReading, openTarotRitualDialog, wireTarotListeners, openCardImage
 } from "./tarot.mjs";
 import {
-  getDefileWeaponSync, buildDefileData, runDefileRitual, runDefileApply, wireDefileListeners
+  getDefileWeaponSync, clearDefileCache, buildDefileData, runDefileRitual, runDefileApply, wireDefileListeners
 } from "./defile.mjs";
 import {
   journeySkillTotal, buildJourneyData, occNavMod, rollNavTest, postJourneyCard,
@@ -51,6 +52,20 @@ export class VeilMystic extends WhAppBase {
     this.defile = _newDefile();
     this._defileWeaponCache = new Map();
     this._defileWeaponLoading = new Set();
+    this._busy = false;
+  }
+
+  async _runGuarded(key, fn) {
+    if (this._busy) return;
+    this._busy = true;
+    try {
+      return await fn();
+    } catch (err) {
+      console.error(`warhammer-dbc | VeilMystic (${key}):`, err);
+      ui.notifications?.error(`Завеса: ${err?.message || "ошибка выполнения действия"}`);
+    } finally {
+      this._busy = false;
+    }
   }
 
   _navigators() { return navigatorsList(); }
@@ -59,7 +74,8 @@ export class VeilMystic extends WhAppBase {
   _jSkillTotal(actor, value) { return journeySkillTotal(actor, value); }
   _journeyData() { return buildJourneyData(this); }
 
-  getData() {
+  async getData() {
+    await ensureTemplates(VEIL_SUBTEMPLATES);
     const scene = currentScene();
     const v = readVeil(scene);
     const total = veilTotal(v);
@@ -153,31 +169,37 @@ export class VeilMystic extends WhAppBase {
   // ── Осквернение ──
   _defileWeapon() { return getDefileWeaponSync(this); }
   _defileData() { return buildDefileData(this); }
-  async _defileRitual() { return runDefileRitual(this); }
-  async _defileApply() { return runDefileApply(this); }
+  async _defileRitual() { return this._runGuarded("defileRitual", () => runDefileRitual(this)); }
+  async _defileApply() { return this._runGuarded("defileApply", () => runDefileApply(this)); }
 
   // ── Навигация / Варп-путешествие ──
   _journeyNav() { return resolveNavigator(this); }
   _occNavMod() { return occNavMod(this.journey); }
   async _roll(eff) { return rollNavTest(eff); }
   async _jPost(title, tier, body, rolls = []) { return postJourneyCard(title, tier, body, rolls); }
-  async _rollNavigation() { return rollNavigation(this); }
-  _postNavPower(id) { postNavPower(this, id); }
-  async _rollStability() { return journeyActions.rollStability(this); }
-  async _rollDuration() { return journeyActions.rollDuration(this); }
-  async _readOmens() { return journeyActions.readOmens(this); }
-  async _enterWarp() { return journeyActions.enterWarp(this); }
-  async _findBeacon() { return journeyActions.findBeacon(this); }
-  async _directShip() { return journeyActions.directShip(this); }
-  async _warpEncounter() { return journeyActions.warpEncounter(this); }
-  async _warpInvasion() { return journeyActions.warpInvasion(this); }
-  async _exitWarp() { return journeyActions.exitWarp(this); }
-  async _warpStorm() { return journeyActions.warpStorm(this); }
+  async _rollNavigation() { return this._runGuarded("rollNavigation", () => rollNavigation(this)); }
+  async _postNavPower(id) { return this._runGuarded("postNavPower", () => postNavPower(this, id)); }
+  async _rollStability() { return this._runGuarded("rollStability", () => journeyActions.rollStability(this)); }
+  async _rollDuration() { return this._runGuarded("rollDuration", () => journeyActions.rollDuration(this)); }
+  async _readOmens() { return this._runGuarded("readOmens", () => journeyActions.readOmens(this)); }
+  async _enterWarp() { return this._runGuarded("enterWarp", () => journeyActions.enterWarp(this)); }
+  async _findBeacon() { return this._runGuarded("findBeacon", () => journeyActions.findBeacon(this)); }
+  async _directShip() { return this._runGuarded("directShip", () => journeyActions.directShip(this)); }
+  async _warpEncounter() { return this._runGuarded("warpEncounter", () => journeyActions.warpEncounter(this)); }
+  async _warpInvasion() { return this._runGuarded("warpInvasion", () => journeyActions.warpInvasion(this)); }
+  async _exitWarp() { return this._runGuarded("exitWarp", () => journeyActions.exitWarp(this)); }
+  async _warpStorm() { return this._runGuarded("warpStorm", () => journeyActions.warpStorm(this)); }
 
   // ── Ритуалы ──
   _applyPreset(idxStr) { applyPresetToRitual(this, idxStr); }
-  async _castRitual() { return castRitual(this); }
+  async _castRitual() { return this._runGuarded("castRitual", () => castRitual(this)); }
   async _ritualFailure(R, failures, prMax, allRolls) { return resolveRitualFailure(R, failures, prMax, allRolls); }
+
+  async close(options) {
+    clearDefileCache(this);
+    if (_veil === this) _veil = null;
+    return super.close(options);
+  }
 
   activateListeners(html) {
     super.activateListeners(html);

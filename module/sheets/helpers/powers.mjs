@@ -17,47 +17,9 @@ import {
   resolveTechCastPreview,
   summarizeTechPowerBadges
 }                                                              from "../../helpers/tech-preview.mjs";
-import { buildItemChatHtml }                                   from "../character/qol-helpers.mjs";
-import { applyChatMode, chatMode }                             from "../../helpers/utils.mjs";
-import { esc }                                                 from "../../helpers/html.mjs";
 
 const RES_LABEL = { cognition: "Когниция", energy: "Энергия" };
 const IRON_MOD  = { poor: "−10", common: "0", good: "+5", best: "+10" };
-
-let _psyChatClickInstalled = false;
-
-function _ensurePsyChatDelegation() {
-  if (_psyChatClickInstalled || typeof document === "undefined" || document._psyChatClickInstalled) return;
-  _psyChatClickInstalled = true;
-  document._psyChatClickInstalled = true;
-  document.addEventListener("click", async (ev) => {
-    const btn = ev.target?.closest?.(".psy-chat-btn[data-item-id]");
-    if (!btn) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    const itemId = btn.dataset.itemId;
-    const actorUuid = btn.dataset.actorUuid || "";
-    const actorId = btn.dataset.actorId || "";
-    let actor = null;
-    try {
-      if (actorUuid && typeof fromUuid === "function") actor = await fromUuid(actorUuid);
-    } catch (_e) { /* fallback below */ }
-    if (!actor && actorId) actor = game?.actors?.get?.(actorId) || null;
-    if (!actor || (!actor.isOwner && !game.user?.isGM)) return;
-    const item = actor.items?.get?.(itemId);
-    if (!item || typeof ChatMessage === "undefined") return;
-    const badges = summarizePsyPowerBadges(item.system);
-    const badgeHtml = badges.length
-      ? `<div class="pgx-chat-badges">${badges.map(b => `<span class="pgx-badge is-${esc(b.kind)}">${esc(b.text)}</span>`).join(" ")}</div>`
-      : "";
-    const baseHtml = buildItemChatHtml(item);
-    const finalHtml = badgeHtml ? `${baseHtml.replace(/<\/div>\s*$/, "")}${badgeHtml}</div>` : baseHtml;
-    await ChatMessage.create(applyChatMode({
-      speaker: ChatMessage.getSpeaker({ actor }),
-      content: finalHtml
-    }, chatMode()));
-  });
-}
 
 /**
  * Группировка сил для вкладок «Пси»/«Тех»: дисциплина (в порядке словаря) →
@@ -98,7 +60,6 @@ function groupPowers(list, DICT, discOf, subOf, cmp, colorOf) {
 
 /** Заполнить психосилы (вкладки ПСИ / Бой / Развитие). */
 export function applyPsyPowersContext(context, actor, allItems) {
-  _ensurePsyChatDelegation();
   context.abilityPsychicPowers = allItems.filter(i => i.type === "psychicPower").map(i => ({
     id:   i.id,
     name: gearNameRu(i.name),

@@ -135,13 +135,7 @@ export function bindCombat(html) {
     await this._fatigueSleep();
   });
 
-  // ── Стойка ───────────────────────────────────────────────────────────
-  html.find(".stance-radio").change(ev => {
-    ev.stopPropagation();
-    this.actor.update({ "system.meleeStance": ev.currentTarget.value });
-  });
-
-  // ── Приёмы ───────────────────────────────────────────────────────────
+  // ── Приёмы (стойка сохраняется атомарно через submitOnChange формы) ──
   html.find(".technique-btn").click(ev => {
     const tech    = ev.currentTarget.dataset.technique;
     const techDef = MELEE_TECHNIQUES[tech];

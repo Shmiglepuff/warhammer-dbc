@@ -269,7 +269,7 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
       revertedHaemorrhaging = true;
     }
 
-    await markRerollUsed(actor, candidate.key, opts);
+    if (!opts.dryRun) await markRerollUsed(actor, candidate.key, opts);
 
     if (!opts.silent) {
       const outcomeHtml = !survived
@@ -358,7 +358,7 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
     const critBonus = origDs.critBonus ?? 0;
     const meleeSize = origDs.meleeSize ?? (isMelee ? (Number(actor.system?.sizeTotal ?? actor.system?.size) || 0) : -99);
 
-    await markRerollUsed(actor, candidate.key, opts);
+    if (!opts.dryRun) await markRerollUsed(actor, candidate.key, opts);
 
     if (!opts.silent) {
       const parts = [`куб <b>${esc(dice.total)}</b>`];
@@ -431,11 +431,11 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
       attackNote: `Переброс (${candidate.label || candidate.name})`
     });
     // Помечаем переброс использованным ТОЛЬКО после успешного завершения _executeAttackRoll
-    await markRerollUsed(actor, candidate.key, opts);
+    if (!opts.dryRun) await markRerollUsed(actor, candidate.key, opts);
     return { ok: true, usedSystem: true, rollType: "1d100", roll: dice.total, threshold, test, candidate };
   }
 
-  await markRerollUsed(actor, candidate.key, opts);
+  if (!opts.dryRun) await markRerollUsed(actor, candidate.key, opts);
 
   if (!opts.silent) {
     const scopeLabel = limitScope === "scene" ? "1/сцену" : "1/раунд";

@@ -1,0 +1,105 @@
+{{!-- Панель «Биолаборатория Друкхари» (Ферментный Чан) --}}
+<div class="wh-bio cwx-bio">
+  <div class="cwx-cols">
+    <div class="cwx-col">
+      <section class="cwx-panel wh-bio-vatpanel">
+        <header class="cwx-ph">{{{@root.icoBio}}}<span>Ферментный чан</span><em>{{#if p.bio.selName}}{{p.bio.selName}}{{else}}образец не заряжен{{/if}}</em></header>
+        <div class="wh-bio-stage">
+          <div class="cwx-vatwrap {{#if p.bio.ripe}}ripe{{/if}} {{#unless p.bio.selName}}empty{{/unless}}">
+          <svg class="wh-bio-vat {{#if p.bio.ripe}}is-ripe{{/if}}" viewBox="0 0 120 170" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="bioFluid" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#b4ff6a" stop-opacity=".45"/><stop offset="55%" stop-color="#4a9c3a" stop-opacity=".75"/><stop offset="100%" stop-color="#1a2a0a" stop-opacity=".95"/>
+              </linearGradient>
+              <radialGradient id="bioGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#f0ffd8"/><stop offset="45%" stop-color="#b4ff6a"/><stop offset="100%" stop-color="#0d2416" stop-opacity="0"/>
+              </radialGradient>
+              <clipPath id="bioJar"><path d="M26 40h68v96a16 16 0 01-16 16H42a16 16 0 01-16-16z"/></clipPath>
+            </defs>
+            <path class="wh-bio-cap" d="M36 20h48v20H36z"/>
+            <path class="wh-bio-pipe" d="M46 20V8h28v12M60 8V2"/>
+            <path class="wh-bio-pipe" d="M26 62H12v46h14M94 62h14v46H94"/>
+            <g clip-path="url(#bioJar)">
+              <rect x="26" y="40" width="68" height="112" fill="url(#bioFluid)"/>
+              <circle class="wh-bio-glow" cx="60" cy="100" r="34" fill="url(#bioGlow)"/>
+              <g class="wh-bio-bubbles"><circle cx="42" cy="150" r="3"/><circle cx="58" cy="150" r="2"/><circle cx="72" cy="150" r="3.5"/><circle cx="50" cy="150" r="2.4"/><circle cx="66" cy="150" r="1.8"/><circle cx="80" cy="150" r="2.6"/></g>
+              <g class="wh-bio-embryo"><path d="M60 84c9 5 13 15 10 24-3 8-11 13-19 11-8-2-13-10-11-19 2-8 11-14 20-16z"/><path d="M60 90c5 4 6 12 3 18M56 96c-4 4-5 10-2 15"/><circle cx="64" cy="96" r="2.2"/></g>
+            </g>
+            <path class="wh-bio-glass" d="M26 40h68v96a16 16 0 01-16 16H42a16 16 0 01-16-16z"/>
+            <path class="wh-bio-scale" d="M30 60h8M30 76h6M30 92h8M30 108h6M30 124h8"/>
+            <path class="wh-bio-shine" d="M36 52v84"/>
+          </svg>
+          {{#if @root.fx}}{{#if (eq @root.fx.pid p.id)}}<div class="cwx-fx bio {{#if @root.fx.ok}}ok{{else}}bad{{/if}}"><span class="burst"></span><b class="pop">{{@root.fx.label}}</b></div>{{/if}}{{/if}}
+          </div>
+          <div class="wh-bio-readout">
+            <div class="cwx-cycles">
+              {{#each (range p.bio.cycles) as |i|}}<i class="{{#if (lt i p.bio.cycle)}}on{{/if}}"></i>{{/each}}
+            </div>
+            <div class="cwx-cycle-lbl">Цикл <b>{{p.bio.cycle}}</b> / {{p.bio.cycles}}{{#if p.bio.ripe}} — <span class="ripe">СБОР УРОЖАЯ</span>{{/if}}</div>
+            <div class="wh-bio-costs">
+              <span class="wh-bio-cost">{{{@root.icoBiomass}}}<b>{{p.bio.biomass}}</b> биомассы</span>
+              <span class="wh-bio-cost {{#if p.bio.freeSolution}}is-free{{/if}}">{{{@root.icoSolution}}}<b>{{p.bio.solution}}</b> раствора</span>
+              <span class="wh-bio-cost {{#unless p.bio.needTemplate}}is-off{{/unless}}">{{{@root.icoTemplate}}}{{#if p.bio.needTemplate}}нужен шаблон{{else}}без шаблона{{/if}}</span>
+              <span class="wh-bio-cost">{{{@root.icoShift}}}<b>{{p.bio.hours}}</b> ч</span>
+            </div>
+            <div class="cwx-cta">
+              <button type="button" class="cg-raw cwx-shift" data-act="bio-cycle" {{#unless p.hasCrafter}}disabled{{/unless}}><span class="hz"></span>{{{@root.icoBio}}}<span>Прогнать цикл (24 ч)</span></button>
+              <button type="button" class="cg-raw cwx-reset" data-act="bio-reset" data-tooltip="Слить чан"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="cwx-hint"><b>Допуск к чану:</b> {{p.bio.entryReq}}</div>
+      </section>
+
+      {{#if p.bio.log.length}}
+      <section class="cwx-panel">
+        <header class="cwx-ph"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>Журнал чана</span></header>
+        <div class="cwx-timeline">
+        {{#each p.bio.log as |l|}}
+        <div class="cwx-log {{#if (gt l.dos 0)}}ok{{else}}bad{{/if}}"><b>Цикл {{l.cycle}}</b><span>{{l.roll}} / {{l.limit}} · {{l.dos}} ст.</span><em>{{l.outcome}}</em><i>{{l.qualityLabel}}</i></div>
+        {{/each}}
+        </div>
+      </section>
+      {{/if}}
+    </div>
+
+    <div class="cwx-col">
+      <section class="cwx-panel">
+        <header class="cwx-ph">{{{@root.icoBio}}}<span>Партия</span></header>
+        <label class="cwx-fld"><span>Что выращиваем</span>
+          <select name="bio-implant">
+            <option value="">— выберите биоимплант —</option>
+            {{#each p.bio.catalogGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.items as |i|}}<option value="{{i.key}}" {{#if i.selected}}selected{{/if}}>{{i.label}}</option>{{/each}}</optgroup>{{/each}}
+          </select>
+        </label>
+        <div class="cwx-grid2">
+          <label class="cwx-fld"><span>Качество чана</span>
+            <select name="vat">{{#each p.bio.vats as |v|}}<option value="{{v.key}}" {{#if v.selected}}selected{{/if}}>{{v.label}} · R{{v.rarity}}</option>{{/each}}</select>
+          </label>
+          <label class="cwx-fld"><span>Желаемое качество</span>
+            <select name="bio-target">{{#each p.bio.targets as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.label}} — {{t.parts}}</option>{{/each}}</select>
+          </label>
+          <label class="cwx-fld"><span>Тест</span>
+            <select name="bio-skill">{{#each p.bio.skills as |k|}}<option value="{{k.key}}" {{#if k.selected}}selected{{/if}}>{{k.label}}</option>{{/each}}</select>
+          </label>
+          <div class="cwx-fld"><span>Модификатор теста</span><b class="cwx-bigmod cwx-{{#if p.bio.blocked}}bad{{else}}good{{/if}}">{{p.bio.modSign}}{{p.bio.mod}}</b></div>
+        </div>
+        <div class="cwx-hint">{{p.bio.vatNote}}{{#if p.bio.rerolls}} · перебросов у чана: {{p.bio.rerolls}}{{/if}}</div>
+        {{#if p.bio.blocked}}<div class="cwx-warn">{{#each p.bio.blocks as |b|}}<div>✕ {{b}}</div>{{/each}}</div>{{/if}}
+        {{#if p.bio.needTemplate}}
+        <details class="cwx-details">
+          <summary>{{{@root.icoTemplate}}} Генетический шаблон — где взять</summary>
+          <div class="cwx-hint">{{p.bio.tplSources}}</div>
+          <div class="cwx-hint">{{p.bio.tplNote}}</div>
+          <div class="cwx-hint">Для R{{p.bio.rarity}} средних габаритов: Good.Q — <b>{{p.bio.tplGood}}</b> успехов, Best.Q — <b>{{p.bio.tplBest}}</b>. Это Исследование Medicae — заведите его отдельным проектом.</div>
+        </details>
+        {{/if}}
+      </section>
+
+      <details class="cwx-panel cwx-ref">
+        <summary class="cwx-ph"><i class="wh-gi gi-open-book" aria-hidden="true"></i><span>Результаты теста</span><em>справка</em></summary>
+        {{#each p.bio.outcomes as |o|}}<div class="cwx-outcome"><b>{{o.label}}</b><em>{{o.dos}}</em><span>{{o.text}}</span></div>{{/each}}
+      </details>
+    </div>
+  </div>
+</div>

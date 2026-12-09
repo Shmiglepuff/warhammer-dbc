@@ -23,7 +23,7 @@ import {
   resolveFrenzyStunClear,
   resolveStuffOfNightmares
 } from "./immunities.mjs";
-import { resolveUndyingStatus } from "./undying.mjs";
+import { resolveUndyingStatus, clearStaleUndyingFlags } from "./undying.mjs";
 
 let _registeredHooks = null;
 
@@ -178,6 +178,32 @@ export function registerTurnAutomation() {
     if (!getSetting("enableTurnAutomation", true)) return;
     sanitizeStuffOfNightmaresChanges(actor, changes);
     sanitizeFrenzyStunChanges(actor, changes);
+  });
+
+  hooks.on("updateActor", async (actor, changes) => {
+    if (!actor || !changes || !isActiveGM()) return;
+    if (!getSetting("enableTurnAutomation", true)) return;
+    const w = Number(actor.system?.wounds?.value) || 0;
+    const c = Number(actor.system?.wounds?.critical) || 0;
+    if (w > 0 && c <= 0) {
+      await clearStaleUndyingFlags(actor);
+    }
+  });
+
+  hooks.on("deleteCombat", async (combat) => {
+    if (!combat || !isActiveGM()) return;
+    const list = Array.isArray(combat.combatants)
+      ? combat.combatants
+      : (combat.combatants?.contents || [...(combat.combatants || [])]);
+    for (const cb of list) {
+      const a = cb?.actor;
+      if (!a) continue;
+      const w = Number(a.system?.wounds?.value) || 0;
+      const c = Number(a.system?.wounds?.critical) || 0;
+      if (w > 0 && c <= 0) {
+        await clearStaleUndyingFlags(a);
+      }
+    }
   });
 
   // Фоллбэк авто-подавления Регенерации для карточек урона, не обработанных напрямую в damage.mjs

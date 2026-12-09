@@ -268,11 +268,12 @@ export class SanityMixin {
         centerPicker(html);
         html.find(".pick-add").on("click", async ev => {
           ev.preventDefault(); ev.stopPropagation();
+          const row = ev.currentTarget.closest(".pick-row");
           const entry = DISORDER_LIBRARY[parseInt(ev.currentTarget.dataset.idx)];
           if (!entry) return;
           const item = await this._createDisorderItem(entry);
           if (item) {
-            ev.currentTarget.closest(".pick-row")?.classList.add("just-added");
+            row?.classList.add("just-added");
             item.sheet?.render(true);
           }
         });

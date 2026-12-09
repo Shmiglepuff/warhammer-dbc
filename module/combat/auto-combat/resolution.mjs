@@ -6,6 +6,7 @@ import { _performDodge, _performParry } from "../defense.mjs";
 import { applyDamageToToken, damageCandidates } from "../damage.mjs";
 import { _performSwerve } from "../vehicle.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
+import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 import {
   calcDetailedReactions,
   chooseAccurateBestDefense
@@ -19,11 +20,6 @@ import {
 } from "./budget.mjs";
 
 const NS = "warhammer-dbc";
-
-function _safeUuidSync(u) {
-  if (!u || typeof globalThis.fromUuidSync !== "function") return null;
-  try { return globalThis.fromUuidSync(u); } catch { return null; }
-}
 
 /** Оставшиеся попадания после отмены первых `evaded` попаданий защитой. */
 export function computeRemainingHits(allHits = [], evaded = 0) {
@@ -126,16 +122,21 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
   const autoApply = isAutoCombatResolveOn() && remaining.length > 0;
 
   const storedUuids = message?.getFlag?.(NS, "targets") || [];
-  const storedDocs = storedUuids.map(_safeUuidSync).filter(Boolean);
+  const storedDocs = storedUuids.map(safeUuidSync).filter(Boolean);
   const matchedDoc = storedDocs.find(d => d?.actor === defender)
     || (defender.token?.uuid ? storedDocs.find(d => d?.uuid === defender.token.uuid) : null)
     || (!defender.token ? storedDocs.find(d => d?.actor?.id === defender.id) : null)
     || null;
   const targetTok = matchedDoc?.object
     || defender.token?.object
-    || defender.getActiveTokens?.()[0]
-    || damageCandidates(storedUuids)[0];
+    || (!defender.isToken && !defender.token ? defender.getActiveTokens?.()[0] : null)
+    || null;
   const targetKey = matchedDoc?.uuid || targetTok?.document?.uuid || defender.token?.uuid || defender.uuid || defender.id;
+
+  let dmgApplied = remaining.length === 0;
+  if (autoApply && targetTok) {
+    dmgApplied = Boolean(await applyDamageToToken(targetTok, remaining, { attackMessageId: message.id }));
+  }
 
   const targetEntry = {
     defenderName: defender.name,
@@ -146,7 +147,7 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
     evaded,
     totalHits: total,
     left: remaining.length,
-    applied: autoApply || remaining.length === 0,
+    applied: dmgApplied,
     ts: Date.now()
   };
 
@@ -156,10 +157,6 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
     ...(targetKey ? { byTarget: { [targetKey]: targetEntry } } : {})
   };
   await saveAttackResolution(message, resolution);
-
-  if (autoApply && targetTok) {
-    await applyDamageToToken(targetTok, remaining, { attackMessageId: message.id });
-  }
 }
 
 /**

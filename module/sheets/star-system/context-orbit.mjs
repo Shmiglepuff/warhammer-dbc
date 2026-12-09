@@ -1,0 +1,192 @@
+// module/sheets/star-system/context-orbit.mjs
+// Подготовка view-model звёздной системы: группы звёзд, зоны орбит, досье тел, сводка ресурсов и шапка ssx.
+
+import {
+  impVisible, visibleImps, impTooltip, effRes, titheLabel, isLifeWorld,
+  ownerInfo, bodySummary, resourceChips
+} from "../../constants/star-view.mjs";
+import { canComplete } from "../../apps/sector-system.mjs";
+import {
+  BODY_TYPES, ZONES, STAR_CLASSES, SYSTEM_FEATURES,
+  XENOS_SPECIES, RESOURCE_TYPES, RESOURCE_ICONS, INHABITANTS, IMP_CATEGORIES
+} from "../../constants/star-system.mjs";
+
+// Цвет звезды по классу — для шапки и схемы орбит (как на карте сектора).
+export const STAR_COLOR = Object.freeze({
+  yellowDwarf: "#ffd65a", orangeDwarf: "#ffa04d", redDwarf: "#ff6a4d", whiteStar: "#f2f6ff",
+  blueGiant: "#7ab8ff", redGiant: "#ff5040", supergiant: "#ffe9a8", whiteDwarf: "#dfe8ff",
+  neutronStar: "#a8e6ff", pulsar: "#9ffbff", blackHole: "#b06cff", flareStar: "#ff9933",
+  protostar: "#ff7ad0", variable: "#ffcf7a"
+});
+
+const ZONE_ORDER = ["innerCauldron", "primaryBiosphere", "outerReaches"];
+
+/** Заполняет контекст листа звёздной системы для Handlebars. */
+export function buildStarSystemContext(sheet, context) {
+  const actor = sheet.actor;
+  const sys = actor.system;
+  context.system  = sys;
+  context.derived = sys.derived || {};
+  const isGM = game.user.isGM;
+  context.isGM = isGM;
+
+  const regions = foundry.utils.deepClone(game.settings.get("warhammer-dbc", "regions") || []);
+  const currentRegion = (sys.region || "").trim();
+  if (currentRegion && !regions.includes(currentRegion)) regions.unshift(currentRegion);
+  context.regions = regions;
+
+  const bodies = actor.items.filter(i => i.type === "celestialBody");
+  const byId = new Map(bodies.map(b => [b.id, b]));
+  const isStar = (b) => b.system.bodyType === "star";
+  const childrenOf = (pid) => bodies
+    .filter(b => !isStar(b) && (b.system.parentId || "") === pid)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const mk = (b, depth, parentName) => {
+    const s = b.system || {};
+    const scouted = isGM || !!s.scouted;
+    const mask = !scouted && !!s.signal;
+    const owner = scouted ? ownerInfo(s) : null;
+    const hasSecret = !!(s.gmNotes || (s.defense && (s.defense.weapons || s.defense.garrison || s.defense.strength)));
+    const showLore = isGM || !!s.revealed;
+    const dossier = {
+      blocked: !scouted,
+      desc: scouted ? (s.description || "") : "",
+      lore: (scouted && showLore) ? (s.gmNotes || "") : "",
+      descDim: isGM && !s.scouted,
+      loreDim: isGM && !s.revealed
+    };
+    const hasDossier = scouted ? !!(s.description || (showLore && s.gmNotes)) : false;
+    const allImps = mask ? [] : (s.improvements || []);
+    const eff = effRes(s, isGM ? allImps : visibleImps(s, false));
+    const impChips = (isGM ? allImps : visibleImps(s, false)).map(im => {
+      const cat = IMP_CATEGORIES[im.cat];
+      return {
+        name: im.name,
+        catSvg: cat ? cat.svg : "",
+        catLabel: cat ? cat.label : "",
+        cat: im.cat || "",
+        tip: impTooltip(im, cat),
+        dim: isGM && !impVisible(im, false, s.scouted, s.revealed),
+        flag: isGM && im.secret ? "🔒" : isGM && im.hidden ? "🕵" : ""
+      };
+    });
+    const plState = isGM ? (!s.scouted ? "hidden" : (s.revealed ? "revealed" : "scouted")) : "";
+    return {
+      id: b.id, name: mask ? "Неопознанный сигнал" : b.name, depth, pad: depth * 18, isChild: depth > 0,
+      bodyType: mask ? "signal" : (s.bodyType || "other"), ownerKey: owner?.key || "",
+      moons: childrenOf(b.id).length,
+      parentName: parentName || "",
+      icon: mask ? "📡" : (BODY_TYPES[s.bodyType]?.icon || "•"),
+      typeLabel: mask ? "неопознанный сигнал" : (BODY_TYPES[s.bodyType]?.label || s.bodyType),
+      owner, presence: scouted ? (s.presence || "") : "",
+      lifeWorld: scouted && isLifeWorld(s),
+      tithe: scouted ? titheLabel(s) : "",
+      impChips, plState,
+      summary: scouted ? bodySummary(b, eff) : "",
+      resChips: scouted ? resourceChips(eff) : [],
+      scouted: !!s.scouted, unscouted: !scouted,
+      hasDossier, dossier,
+      hasSecret, revealed: !!s.revealed,
+      showLock: isGM && hasSecret,
+      showScout: isGM
+    };
+  };
+
+  const renderedIds = new Set();
+  const flatten = (b, depth, parentName, out, visited = new Set()) => {
+    if (!b || visited.has(b.id)) return;
+    visited.add(b.id);
+    renderedIds.add(b.id);
+    out.push(mk(b, depth, parentName));
+    for (const c of childrenOf(b.id)) flatten(c, depth + 1, b.name, out, visited);
+  };
+
+  const buildZones = (orbiting) => {
+    const zones = [];
+    for (const z of [...ZONE_ORDER, ""]) {
+      const zb = orbiting.filter(b => (b.system.zone || "") === z);
+      if (!zb.length) continue;
+      const rows = [];
+      const visited = new Set();
+      zb.forEach(b => flatten(b, 0, "", rows, visited));
+      zones.push({ key: z, label: z ? ZONES[z] : "Прочие орбиты", rows });
+    }
+    return zones;
+  };
+
+  // Группировка по звёздам (кратные звёзды → группы; планеты под своей звездой).
+  const stars = bodies.filter(isStar);
+  const groupsMap = new Map();
+  for (const st of stars) {
+    const gi = Number(st.system.starGroup) || 0;
+    if (!groupsMap.has(gi)) groupsMap.set(gi, []);
+    groupsMap.get(gi).push(st);
+  }
+  context.starGroups = [];
+  for (const [gi, gstars] of [...groupsMap.entries()].sort((a, b) => a[0] - b[0])) {
+    const starIds = new Set(gstars.map(s => s.id));
+    const orbiting = bodies.filter(b => !isStar(b) && starIds.has(b.system.parentId || ""));
+    context.starGroups.push({
+      idx: gi,
+      stars: gstars.map(s => ({
+        id: s.id, name: s.name,
+        classLabel: STAR_CLASSES[s.system.starClass] || s.system.starClass || "звезда",
+        starClass: s.system.starClass || "yellowDwarf",
+        color: STAR_COLOR[s.system.starClass] || "#ffd65a"
+      })),
+      note: gstars[0]?.system.orbitalFeatures || "",
+      zones: buildZones(orbiting)
+    });
+  }
+
+  // Орфаны: тела без звезды-родителя (ручные, потерянная орбита или циклические ссылки).
+  const orphans = bodies.filter(b => !isStar(b) && (!b.system.parentId || !byId.has(b.system.parentId)));
+  context.orphanZones = orphans.length ? buildZones(orphans) : [];
+  const cyclicOrphans = bodies.filter(b => !isStar(b) && !renderedIds.has(b.id));
+  if (cyclicOrphans.length) context.orphanZones.push(...buildZones(cyclicOrphans));
+
+  const active = sys.systemFeatures || [];
+  context.featureOptions = Object.entries(SYSTEM_FEATURES).map(([key, label]) => ({ key, label, active: active.includes(key) }));
+
+  const inh = sys.inhabitants || [];
+  context.inhabitantLabels = inh.map(k => INHABITANTS[k]).filter(Boolean).join(", ");
+  context.xenosLabel = sys.xenosSpecies ? (XENOS_SPECIES[sys.xenosSpecies] || sys.xenosSpecies) : "";
+
+  const counts = context.derived.counts || {};
+  context.typeCounts = Object.entries(counts).map(([k, v]) => ({
+    icon: BODY_TYPES[k]?.icon || "•",
+    label: BODY_TYPES[k]?.label || k,
+    count: v
+  }));
+
+  const resBodies = bodies.filter(b => isGM || b.system.scouted);
+  const sum = {};
+  for (const b of resBodies) {
+    const r = effRes(b.system, visibleImps(b.system, isGM));
+    for (const k of Object.keys(RESOURCE_TYPES)) sum[k] = (sum[k] || 0) + (Number(r[k]) || 0);
+  }
+  context.resourceSummary = Object.entries(RESOURCE_TYPES)
+    .filter(([k]) => Number(sum[k]) > 0)
+    .map(([k, v]) => ({ label: v.label, value: sum[k], icon: RESOURCE_ICONS[k] || "" }));
+
+  context.hasJournal = !!sys.journalUuid;
+
+  const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+  const firstStar = stars[0];
+  const der = context.derived;
+  context.ssx = {
+    color: STAR_COLOR[firstStar?.system.starClass] || "#ffd65a",
+    starLabel: STAR_CLASSES[firstStar?.system.starClass] || "",
+    binary: stars.length > 1,
+    discovered: (actor.ownership?.default ?? 0) >= L.OBSERVER,
+    prot: !!sys.inProtectorate,
+    total: der.total ?? bodies.length, stars: der.stars ?? stars.length, habitable: der.habitable ?? 0,
+    scouted: bodies.filter(b => b.system.scouted && !isStar(b)).length,
+    bodiesNoStar: bodies.filter(b => !isStar(b)).length,
+    inhabitants: (sys.inhabitants || []).map(k => ({ key: k, label: INHABITANTS[k] })).filter(x => x.label),
+    features: (sys.systemFeatures || []).map(k => SYSTEM_FEATURES[k]).filter(Boolean),
+    canComplete: isGM && canComplete(actor)
+  };
+  return context;
+}

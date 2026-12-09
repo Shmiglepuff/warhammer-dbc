@@ -28,8 +28,9 @@ import { addFatigue } from "./fatigue.mjs";
 export { addFatigue };
 import { esc } from "../helpers/html.mjs";
 import { isExpandedDiseasesEnabled } from "../helpers/houserules.mjs";
+import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
+import { _hasChaosPatron } from "../data/derived/character/predicates.mjs";
 import { addAblativeLayer, getAblativeLayers } from "../automation/combat/ablative-undo.mjs";
-import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
 import {
   resolveStuffOfNightmares,
   resolveUndyingStatus,
@@ -40,34 +41,6 @@ import {
 import { getSetting, postChatCard } from "../automation/core/utils.mjs";
 
 const SETTING = "turnEffects";
-
-const CHAOS_PATRON_RE = Object.freeze({
-  nurgle:   /\bnurgle\b|нургл/i,
-  khorne:   /\bkhorne\b|кхорн/i,
-  tzeentch: /\btzeentch\b|тзинч/i,
-  slaanesh: /\bslaanesh\b|слаанеш/i
-});
-const CHAOS_PATRON_ITEM_RE = /покровительств|метк|mark\s+of|посвящ|dedicated|devoted|patron|чемпион|champion|благослов|blessed\s+by|присяг/i;
-
-function _hasChaosPatron(actor, god) {
-  const g = String(god || "").trim().toLowerCase();
-  const re = CHAOS_PATRON_RE[g];
-  if (!re || !actor) return false;
-  const sys = actor.system || {};
-  for (const val of [sys.patronGod, sys.patron, sys.chaosGod, sys.allegiance, sys.alignment]) {
-    if (val && re.test(String(val))) return true;
-  }
-  const list = Array.isArray(actor.items) ? actor.items : [...(actor.items?.values?.() ?? actor.items ?? [])];
-  for (const it of list) {
-    if (!it || (it.type !== "trait" && it.type !== "talent" && it.type !== "mutation")) continue;
-    const slug = String(it.system?.slug || "").toLowerCase();
-    if (slug === `mark-of-${g}` || slug === `patron-${g}` || slug === `dedicated-${g}`) return true;
-    const nm = String(it.name || "");
-    if (re.test(nm) && (CHAOS_PATRON_ITEM_RE.test(nm) || it.system?.god === g)) return true;
-    if (it.system?.god === g && CHAOS_PATRON_ITEM_RE.test(nm)) return true;
-  }
-  return false;
-}
 
 /** Тест характеристики актора без диалога (Усталость, таланты и Unnatural учтены). */
 async function quickTest(actor, charKey, mod = 0) {
@@ -273,6 +246,7 @@ export async function startOfTurn(actor) {
       const maxCog = Number(cog.max) || 0;
       const rawCog = Math.max(0, curCog + regen - upkeep);
       const nextCog = maxCog > 0 ? Math.min(maxCog, rawCog) : rawCog;
+      const cogDeficit = (curCog + regen) < upkeep ? ` <span class="roll-failure">(нехватка Когниции!)</span>` : "";
       if (nextCog !== curCog || upkeep > 0) {
         techUpd["system.cognition.value"] = nextCog;
         const cogNames = summary.items
@@ -282,7 +256,7 @@ export async function startOfTurn(actor) {
             if (it.kind === "slavoslovie") return `${short} (Славосл.)`;
             return it.half && !it.cog ? `${short} (½)` : short;
           });
-        lines.push(`⚙️ Когниция: ${curCog} + ${regen} (реген)${upkeep ? ` − ${upkeep} (${cogNames.join(", ")})` : ""} → <b>${nextCog}${maxCog > 0 ? `/${maxCog}` : ""}</b>.`);
+        lines.push(`⚙️ Когниция: ${curCog} + ${regen} (реген)${upkeep ? ` − ${upkeep} (${cogNames.join(", ")})` : ""} → <b>${nextCog}${maxCog > 0 ? `/${maxCog}` : ""}</b>.${cogDeficit}`);
       }
     }
     if (summary.energyTotal > 0 && actor.system.energy) {

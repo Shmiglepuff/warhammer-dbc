@@ -8,7 +8,7 @@ import { rollTest, testOpts } from "../../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { evaluateFatiguePenalty } from "../../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 import { resolveCmdActor } from "./store.mjs";
 
 export async function postCommandChat(actor, title, lines, rolls = [], extraHtml = "") {

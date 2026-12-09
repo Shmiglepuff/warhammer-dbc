@@ -34,7 +34,7 @@ export const ShipHangarCraftMixin = {
     if (qty <= 1) return apply(1);
     const max = Math.min(qty, free);
     new Dialog({
-      title: `Подготовить: ${esc(item.name)}`,
+      title: `Подготовить: ${item.name}`,
       content: `<div style="padding:8px;"><div class="atk-dlg-row"><label>Сколько эскадрилий подготовить (1–${max}):</label><input id="prep-n" type="number" value="${max}" min="1" max="${max}"/></div><div class="atk-range-info" style="font-size:0.82em;">В стопке: ${qty}. Свободно к подготовке: ${free} (S ангаров ${cap}).</div></div>`,
       buttons: { ok: { label: "Подготовить", callback: async html => { await apply(parseInt(html.find("#prep-n").val()) || 1); } }, cancel: { label: "Отмена" } },
       default: "ok"

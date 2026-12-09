@@ -2,6 +2,7 @@
 // Расчёт и синхронизация общей инициативы стаи (хозяин → миньоны с шагом −0.01) в Combat Tracker Foundry.
 
 import { esc, isActiveGM, postChatCard } from "../../core/utils.mjs";
+import { findCombatantForActor } from "../../core/actor-access.mjs";
 import { normalizeMinionEntry, getLinkedMinions, resolveMinionActor } from "./links.mjs";
 
 /**
@@ -38,19 +39,7 @@ export async function syncPackInitiativeInCombat(ownerActor, combat = globalThis
     return { ok: false, reason: "no-combat", updated: [] };
   }
   const combatants = [...combat.combatants];
-  const ownerUuid = String(ownerActor.uuid || "").trim();
-  const ownerTokUuid = String(ownerActor.token?.uuid || "").trim();
-  const ownerIsToken = ownerUuid.includes(".Token.");
-
-  let ownerCombatant = combatants.find(c =>
-    (ownerUuid && (c.actor?.uuid === ownerUuid || c.token?.uuid === ownerUuid))
-    || (ownerTokUuid && c.token?.uuid === ownerTokUuid)
-  );
-  if (!ownerCombatant && !ownerIsToken) {
-    ownerCombatant = combatants.find(c =>
-      c.actorId === ownerActor.id || c.actor?.id === ownerActor.id
-    );
-  }
+  const ownerCombatant = findCombatantForActor(ownerActor, combat);
   if (!ownerCombatant || ownerCombatant.initiative == null || ownerCombatant.initiative === "" || !Number.isFinite(Number(ownerCombatant.initiative))) {
     globalThis.ui?.notifications?.warn?.(`У «${ownerActor.name}» ещё не брошена инициатива в текущем бою.`);
     return { ok: false, reason: "no-owner-initiative", updated: [] };
@@ -82,10 +71,12 @@ export async function syncPackInitiativeInCombat(ownerActor, combat = globalThis
         );
       }
     }
-    // 3) Фоллбэк по actorId ТОЛЬКО для обычных (не .Token.) ссылок
-    if (!cb && !isTokenLink) {
+    // 3) Фоллбэк по actorId ТОЛЬКО для привязанных мировых акторов (не .Token. и не несвязанный токен)
+    if (!cb && !isTokenLink && !doc?.isToken) {
       cb = combatants.find(c =>
-        !usedCombatantIds.has(c.id) && (
+        !usedCombatantIds.has(c.id)
+        && c.token?.actorLink !== false
+        && (
           (doc?.id && (c.actorId === doc.id || c.actor?.id === doc.id))
           || `Actor.${c.actorId}` === item.uuid
         )

@@ -2,7 +2,14 @@
 // Диспетчер и GM-ретрансляция применения пси-эффектов ("whPsyApply").
 
 import { CONDITIONS_DEF } from "../../constants/conditions.mjs";
-import { validatePsyApply, sendGmRequest, registerGmRequestHandler, installGmRelay } from "../../helpers/socket-auth.mjs";
+import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
+import {
+  validatePsyApply,
+  resolveAuthorizedScene,
+  sendGmRequest,
+  registerGmRequestHandler,
+  installGmRelay
+} from "../../helpers/socket-auth.mjs";
 import { ALLOWED_PSY_KINDS } from "./evaluate.mjs";
 import { applyPsyEffectToActor } from "./apply.mjs";
 
@@ -88,36 +95,49 @@ export function registerPsySocketHandler() {
     }
 
     const rawUuids = Array.isArray(msg?.targetActorUuids) ? msg.targetActorUuids : [];
+    const dedupMsgUuids = [];
     const resolvedTargets = [];
+    const resolvedByUuid = new Map();
+    const seenRaw = new Set();
+    const seenActorKeys = new Set();
     for (const uuid of rawUuids.slice(0, 31)) {
-      if (typeof uuid !== "string" || !uuid) continue;
+      if (typeof uuid !== "string" || !uuid) {
+        dedupMsgUuids.push(uuid);
+        continue;
+      }
+      if (seenRaw.has(uuid)) continue;
+      seenRaw.add(uuid);
       const doc = typeof globalThis.fromUuid === "function"
         ? await fromUuid(uuid).catch(() => null)
         : null;
       const actor = doc?.actor ?? (doc?.system ? doc : null);
       const token = doc?.actor ? doc : null;
-      if (actor) resolvedTargets.push({ uuid, actor, token });
+      if (!actor) {
+        dedupMsgUuids.push(uuid);
+        continue;
+      }
+      const actorKey = actor.uuid || actor.id || uuid;
+      if (seenActorKeys.has(actorKey)) continue;
+      seenActorKeys.add(actorKey);
+      const entry = { uuid, actor, token };
+      dedupMsgUuids.push(uuid);
+      resolvedTargets.push(entry);
+      resolvedByUuid.set(uuid, entry);
     }
 
     const messageId = typeof msg?.messageId === "string" ? msg.messageId : "";
     const message = messageId ? globalThis.game?.messages?.get?.(messageId) : null;
-    const viewed = requester.viewedScene ? globalThis.game?.scenes?.get?.(requester.viewedScene) : null;
-    const viewedAllowed = Boolean(viewed && (viewed.active || viewed.testUserPermission?.(requester, "OBSERVER")));
-    const tokenScene = resolvedTargets.find(t => t.token?.parent?.tokens)?.token?.parent ?? null;
-    const scene = tokenScene
-      ?? (viewedAllowed ? viewed : null)
-      ?? globalThis.canvas?.scene
-      ?? globalThis.game?.scenes?.active
-      ?? null;
+    const firstTokenDoc = resolvedTargets.find(t => t.token?.parent?.tokens)?.token ?? null;
+    const scene = resolveAuthorizedScene(firstTokenDoc, requester);
 
-    const check = validatePsyApply({ ...msg, userId: requester.id }, {
+    const check = validatePsyApply({ ...msg, targetActorUuids: dedupMsgUuids, userId: requester.id }, {
       users: globalThis.game?.users,
       targets: resolvedTargets,
       message,
       combat: globalThis.game?.combat ?? null,
       scene,
       validConditions: CONDITIONS_DEF,
-      resolveUuid: globalThis.fromUuidSync
+      resolveUuid: safeUuidSync
     });
     if (!check.ok) {
       console.warn(`Warhammer DBC | whPsyApply отклонён: ${check.reason}`, msg);
@@ -130,13 +150,14 @@ export function registerPsySocketHandler() {
       return;
     }
 
-    if (!resolvedTargets.length && check.kind === "fear") {
+    if (!check.targetActorUuids.length && check.kind === "fear") {
       await applyPsyEffectToActor(null, check.payload, applyOpts);
       return;
     }
 
-    for (const t of resolvedTargets) {
-      await applyPsyEffectToActor(t.actor, check.payload, applyOpts);
+    for (const uuid of check.targetActorUuids) {
+      const t = resolvedByUuid.get(uuid);
+      if (t?.actor) await applyPsyEffectToActor(t.actor, check.payload, applyOpts);
     }
   });
 }

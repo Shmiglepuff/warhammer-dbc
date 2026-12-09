@@ -129,8 +129,10 @@ class VeilOverlay {
   // total — Истончение завесы; god — доминирующий Бог ("" = смешанный).
   set(total, god = "") {
     const t = Number(total) || 0;
-    this.god = GODS[god] ? god : "";
-    if (t < 3) { this._teardown(); return; }
+    const nextGod = GODS[god] ? god : "";
+    if (t < 3) { this.god = nextGod; this._teardown(); return; }
+    if (this.level === t && this.god === nextGod && this.timer) return;
+    this.god = nextGod;
     this._ensure();
     this.level = t;
     const lvl = t >= 5 ? "lvl-inf" : (t >= 4 ? "lvl-4" : "lvl-3");
@@ -206,5 +208,7 @@ export function refreshVeilOverlay() {
     // Группо-осознанный резолв: сцена в группе → общая Завеса группы.
     const v = readVeilForScene(scene);
     _overlay.set(veilTotal(v), v?.god || "");
-  } catch (e) { /* сцена ещё не готова */ }
+  } catch (e) {
+    if (globalThis.canvas?.ready) console.debug("warhammer-dbc | refreshVeilOverlay:", e);
+  }
 }

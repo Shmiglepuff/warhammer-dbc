@@ -20,19 +20,25 @@ import {
   getFlagSafe
 } from "./utils.mjs";
 
+function isVehicleMounted(vm) {
+  return Boolean(vm && typeof vm === "object" ? vm.isMounted : vm);
+}
+
 export function pickBestCandidate(item, candidates, { actorType = "" } = {}) {
   if (!candidates?.length) return null;
-  if (candidates.length === 1) return candidates[0];
 
   const sys = item.system || {};
-  const isVeh = actorType === "vehicle" || Boolean(sys.vehicleMount);
+  const isVeh = actorType === "vehicle" || isVehicleMounted(sys.vehicleMount);
 
-  // 1. Для оружия разводим бортовое (vehicleMount) и личное.
+  // 1. Для оружия жёстко разводим бортовое (vehicleMount.isMounted) и личное ДО fast-path length === 1:
+  //    личное оружие никогда не сопоставляется с бортовым орудием техники (и наоборот).
   let pool = candidates;
   if (item.type === "weapon") {
-    const vehMatch = pool.filter(c => Boolean(c.system?.vehicleMount) === isVeh);
-    if (vehMatch.length) pool = vehMatch;
+    pool = pool.filter(c => isVehicleMounted(c.system?.vehicleMount) === isVeh);
+    if (!pool.length) return null;
     if (pool.length === 1) return pool[0];
+  } else if (pool.length === 1) {
+    return pool[0];
   }
   // 1б. Для имплантов и кибернетики разводим одноимённые записи по категории (напр. cybernetic vs bioimplant).
   if (item.type === "implant" || item.type === "cybernetic") {
@@ -185,14 +191,21 @@ function diffCanonicalEffects(typeKey, curEffects, wantEffects) {
   const wantFull = canonicalEffectsFor(typeKey, wantEffects);
   if (!wantFull) return null;
   const curFull = canonicalEffectsFor(typeKey, curEffects);
-  const hasStaleExtra = Boolean(
-    curEffects && typeof curEffects === "object" &&
-    Object.keys(curEffects).some(ek => !(ek in wantFull))
-  );
-  if (!deepEqual(curFull, wantFull) || hasStaleExtra) {
-    return wantFull;
+  const staleKeys = (curEffects && typeof curEffects === "object")
+    ? Object.keys(curEffects).filter(ek => !(ek in wantFull))
+    : [];
+  if (!deepEqual(curFull, wantFull) || staleKeys.length > 0) {
+    return { wantFull, staleKeys };
   }
   return null;
+}
+
+function applyEffectsDiffToUpdate(upd, fxDiff) {
+  if (!fxDiff) return;
+  upd["system.effects"] = fxDiff.wantFull;
+  for (const ek of fxDiff.staleKeys) {
+    upd[`system.effects.-=${ek}`] = null;
+  }
 }
 
 export function diffItemPatch(item, canonical, { renameName = false } = {}) {
@@ -220,8 +233,8 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
     }
     if (k === "effects") {
       if (isParametricTrait(item)) continue;
-      const nextFx = diffCanonicalEffects(typeKey, cur.effects, want.effects);
-      if (nextFx) upd["system.effects"] = nextFx;
+      const fxDiff = diffCanonicalEffects(typeKey, cur.effects, want.effects);
+      applyEffectsDiffToUpdate(upd, fxDiff);
       continue;
     }
     if (want[k] === undefined) continue;
@@ -284,8 +297,8 @@ export function diffItemPatch(item, canonical, { renameName = false } = {}) {
     const shouldSyncEffects = (want.effects && typeof want.effects === "object")
       || (EFFECTS_OWNER_TYPES.has(typeKey) && Boolean(SYSTEM_DEFAULTS.Item?.[typeKey]?.effects));
     if (shouldSyncEffects) {
-      const nextFx = diffCanonicalEffects(typeKey, cur.effects, want.effects);
-      if (nextFx) upd["system.effects"] = nextFx;
+      const fxDiff = diffCanonicalEffects(typeKey, cur.effects, want.effects);
+      applyEffectsDiffToUpdate(upd, fxDiff);
     }
   }
 

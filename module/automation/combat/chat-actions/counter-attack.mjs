@@ -129,6 +129,11 @@ export function computeCounterAttackThreshold(actor, weapon, opts = {}) {
  */
 export async function performCounterAttack(actor, opts = {}) {
   if (!actor) return { ok: false, reason: "Актор не найден." };
+  if (!canEditActor(actor)) {
+    const reason = "Нет прав на Контратаку для этого актора.";
+    if (!opts.silent) globalThis.ui?.notifications?.warn?.(`${actor.name || "Персонаж"}: ${reason}`);
+    return { ok: false, blocked: true, reason };
+  }
 
   const enforceLimit = opts.enforceLimit !== undefined ? Boolean(opts.enforceLimit) : true;
   if (enforceLimit && !isCounterAttackAvailable(actor, opts)) {

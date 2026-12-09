@@ -1,0 +1,96 @@
+{{!-- ── Психика: расстройства и зависимости ── --}}
+<div class="bcx-pane" data-bsub="mind">
+  <div class="bcx-sec"><span class="bcx-sec-t">Ментальные расстройства</span>
+    <span class="panel-btn-group">
+      <button type="button" class="panel-mini-btn disorder-roll-btn" data-tooltip="Случайное расстройство (d100)">🎲 d100</button>
+      <button type="button" class="panel-mini-btn disorder-add-btn" data-tooltip="Добавить расстройство из списка">＋</button>
+    </span>
+  </div>
+  {{#if mentalDisorders.length}}
+  <div class="disorders-list">
+    {{#each mentalDisorders as |d|}}
+    <div class="effect-card" data-item-id="{{d.id}}">
+      <div class="effect-card-header">
+        <span class="effect-name disorder-name-link" data-item-id="{{d.id}}">{{d.name}}</span>
+        <span class="addiction-test">Тест: <b>{{d.testLabel}}</b></span>
+        <button type="button" class="disorder-test-btn" data-item-id="{{d.id}}" data-tooltip="Бросок теста расстройства">Тест</button>
+        <button type="button" class="disorder-remove-btn" data-item-id="{{d.id}}" data-tooltip="Снять расстройство">✕</button>
+      </div>
+      {{#if d.desc}}<div class="effect-desc">{{d.desc}}</div>{{/if}}
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="conditions-empty">Разум ясен. Расстройств нет.</div>
+  {{/if}}
+
+  <div class="bcx-sec"><span class="bcx-sec-t">Зависимости</span></div>
+  {{#if addictions.length}}
+  <div class="addictions-list">
+    {{#each addictions as |add|}}
+    <div class="addiction-entry" data-item-id="{{add.id}}">
+      <div class="addiction-header">
+        <span class="addiction-name">{{add.name}}</span>
+        <span class="addiction-status-on">● зависим</span>
+        <span class="addiction-test">Тест: <b>{{add.testChar}}{{#if add.testMod}}{{signedNum add.testMod}}{{/if}}</b></span>
+        {{#if add.frequency}}<span class="addiction-freq">{{add.frequency}}</span>{{/if}}
+        <button type="button" class="addiction-test-btn" data-item-id="{{add.id}}" data-char="{{add.testCharKey}}" data-mod="{{add.testMod}}" data-tooltip="Тест на срыв зависимости (успех — избавление)">Тест</button>
+        <button type="button" class="addiction-remove-btn" data-item-id="{{add.id}}" data-tooltip="Снять зависимость вручную">✕</button>
+      </div>
+      {{#if add.minDose}}<div class="addiction-dose">Мин. опасная доза/нед.: <b>{{add.minDose}}</b></div>{{/if}}
+      {{#if add.penalty}}<div class="addiction-penalty">Штраф зависимости: {{add.penalty}}</div>{{/if}}
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+  <div class="conditions-empty">Зависимостей нет.</div>
+  {{/if}}
+</div>
+
+{{!-- ── Мутации и Дары ── --}}
+<div class="bcx-pane" data-bsub="mut">
+  <div class="bcx-sec"><span class="bcx-sec-t">Мутации</span>
+    <span class="panel-btn-group">
+      <button type="button" class="mutation-roll-btn" data-tooltip="Бросок 1d100 по таблице Общих Мутаций (стр. 440)">🎲 d100</button>
+      <button type="button" class="mutation-add-btn" data-tooltip="Добавить мутацию из компендиума">＋</button>
+    </span>
+  </div>
+  <table class="items-table">
+    <tbody>
+    {{#if abilityMutations.length}}
+      {{#each abilityMutations as |m|}}
+      <tr class="item-row" data-item-id="{{m.id}}">
+        <td class="ability-toggle-cell"><button type="button" class="ability-detail-toggle" data-item-id="{{m.id}}" data-tooltip="Показать/скрыть описание">▸</button></td>
+        <td class="item-name-cell">{{m.name}}</td>
+      </tr>
+      <tr class="ability-detail-row" data-item-id="{{m.id}}" style="display:none;"><td colspan="2"><div class="ability-detail-text">{{#if m.benefit}}{{m.benefit}}{{else}}—{{/if}}</div></td></tr>
+      {{/each}}
+    {{else}}
+      <tr class="items-empty"><td colspan="2"><em>Плоть чиста. Мутаций нет.</em></td></tr>
+    {{/if}}
+    </tbody>
+  </table>
+
+  <div class="bcx-sec"><span class="bcx-sec-t">Дары Богов</span>
+    <span class="panel-btn-group">
+      <button type="button" class="godgift-roll-btn" data-tooltip="Бросок по таблице Даров своего Бога (стр. 453-460)">🎲 d100</button>
+      <button type="button" class="godgift-add-btn" data-tooltip="Добавить Дар из компендиума">＋</button>
+    </span>
+  </div>
+  <table class="items-table">
+    <tbody>
+    {{#if godGifts.length}}
+      {{#each godGifts as |g|}}
+      <tr class="item-row" data-item-id="{{g.id}}">
+        <td class="ability-toggle-cell"><button type="button" class="ability-detail-toggle" data-item-id="{{g.id}}" data-tooltip="Показать/скрыть описание">▸</button></td>
+        <td class="item-name-cell">{{g.name}}</td>
+        <td class="godgift-god">{{g.godLabel}}</td>
+      </tr>
+      <tr class="ability-detail-row" data-item-id="{{g.id}}" style="display:none;"><td colspan="3"><div class="ability-detail-text">{{#if g.benefit}}{{g.benefit}}{{else}}—{{/if}}</div></td></tr>
+      {{/each}}
+    {{else}}
+      <tr class="items-empty"><td colspan="3"><em>Даров нет.</em></td></tr>
+    {{/if}}
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,201 @@
+// module/apps/sector/system-look.mjs
+// Внешний вид небесных тел, спрайты объектов, фоны туманностей и общие константы слоя системы.
+
+import { BODY_TYPES, ZONES, WORLD_CLASSES } from "../../constants/star-system.mjs";
+import { ownerInfo } from "../../constants/star-view.mjs";
+import { esc } from "../../helpers/html.mjs";
+
+// Абсолютный путь: url() внутри CSS-переменной иначе разрешается от файла стилей.
+export const ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/sector") ?? "/systems/warhammer-dbc/assets/sector";
+export const C = 1400;
+export const CX = 700;
+export const CY = 700;
+
+export const ZONE_BANDS = {
+  innerCauldron:    { r: [100, 250], label: "Внутренний Котёл" },
+  primaryBiosphere: { r: [250, 432], label: "Первичная Биосфера" },
+  outerReaches:     { r: [432, 640], label: "Внешние Пределы" }
+};
+export const ZONE_ORDER = ["innerCauldron", "primaryBiosphere", "outerReaches"];
+export const MANDEVILLE_R = 690;
+
+export const STAR_TINT = {
+  yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8e2d0",
+  blueGiant: "#8fb3d9", redGiant: "#b8442f", supergiant: "#f0dca0", whiteDwarf: "#d9dccf",
+  neutronStar: "#a9c9d6", pulsar: "#9fd0d0", blackHole: "#7b4e8e", flareStar: "#d9822b",
+  protostar: "#c2709a", variable: "#d9b26a"
+};
+export const STAR_SIZE = {
+  yellowDwarf: 78, orangeDwarf: 70, redDwarf: 54, whiteStar: 84, blueGiant: 128, redGiant: 140,
+  supergiant: 156, whiteDwarf: 30, neutronStar: 22, pulsar: 24, blackHole: 70, flareStar: 60,
+  protostar: 90, variable: 76
+};
+export const STAR_TEX = {
+  yellowDwarf: "yellow", orangeDwarf: "orange", redDwarf: "red", whiteStar: "white", blueGiant: "blue",
+  redGiant: "red", supergiant: "yellow", whiteDwarf: "white", neutronStar: "white", pulsar: "blue",
+  blackHole: "violet", flareStar: "orange", protostar: "violet", variable: "yellow"
+};
+
+export const ORBITING = new Set(["planet", "gasGiant", "asteroidBelt", "station"]);
+export const SIZE_PX = { lowDensity: 20, small: 24, large: 31, vast: 38, gargantuan: 46 };
+export const MANDEVILLE_ART = `${ART}/sprites/mandeville-0.webp`;
+export const CLOUD_SPRITE = {
+  asteroidField: h => `${ART}/sprites/asteroids-${h % 3}.webp?v=2`,
+  asteroidCluster: h => `${ART}/sprites/asteroids-${(h + 1) % 3}.webp?v=2`,
+  dustCloud: h => `${ART}/sprites/dust-${h % 2}.webp`,
+  radiationField: () => `${ART}/sprites/radiation-0.webp`,
+  gravityRiptide: () => `${ART}/sprites/riptide-0.webp`
+};
+
+const LIVABLE = ["liquidWater", "limitedEcosystem", "verdant"];
+
+export function rng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
+export function hashStr(str) {
+  let h = 2166136261;
+  for (const c of String(str)) {
+    h ^= c.charCodeAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export const isStar = b => b.system.bodyType === "star";
+
+/** Видит ли зритель тело как «неопознанный сигнал». */
+export const masked = (b, isGM) => !isGM && !b.system.scouted && !!b.system.signal;
+
+/** Период обращения ~ r^1.5 (Кеплер), в секундах. */
+export const orbitDur = r => Math.round(150 * Math.pow(Math.max(60, r) / 150, 1.5));
+
+/** Отрицательная задержка анимации от абсолютного времени: фаза не сбрасывается при перерисовке. */
+export const phaseDelay = (dur, seed) => -(((Date.now() / 1000) + (seed % 997) / 997 * dur) % dur).toFixed(2);
+
+/** Ключ текстуры поверхности (assets/sector/planets/<kind>-<v>.webp). */
+function texKind(s, id) {
+  const h = hashStr(id);
+  if (s.bodyType === "gasGiant") {
+    if (s.exotic) return "gas-violet";
+    if (["burning", "hot"].includes(s.climate)) return "gas-warm";
+    if (["cold", "ice"].includes(s.climate)) return "gas-cold";
+    return h % 4 === 0 ? "gas-violet" : "gas-tan";
+  }
+  if (s.worldClass === "hive") return "hive";
+  if (s.worldClass === "forge") return "forge";
+  if (s.climate === "burning" && (!s.worldEnv || ["desert", "dead", "death"].includes(s.worldEnv))) return "lava";
+  if (s.atmospherePresence === "heavy" && ["toxic", "corrosive"].includes(s.atmosphereType) && !["ocean", "ice"].includes(s.worldEnv)) return "toxic";
+  const env = s.worldEnv;
+  if (env === "ice") return "ice";
+  if (env === "desert") return "desert";
+  if (env === "jungle") return "jungle";
+  if (env === "ocean") return "ocean";
+  if (env === "death") return "death";
+  if (env === "temperate") return LIVABLE.includes(s.habitability) ? "terra" : "barren";
+  if (s.climate === "burning") return "lava";
+  if (s.climate === "hot") return h % 2 ? "desert" : "barren";
+  if (s.climate === "ice" || s.climate === "cold") return h % 3 === 0 ? "dead" : "ice";
+  if (LIVABLE.includes(s.habitability)) return "terra";
+  if (env === "dead") return h % 2 ? "dead" : "barren";
+  return ["dead", "barren", "dead"][h % 3];
+}
+
+/** Полный «облик» тела для разметки и иконок. */
+export function bodyLook(s, id = "") {
+  const h = hashStr(id || s.bodyType);
+  const kind = texKind(s, id);
+  const tex = `${ART}/planets/${kind}-${h % 3}.webp`;
+  const atmP = s.atmospherePresence;
+  const hasAtm = (atmP && atmP !== "none") || s.bodyType === "gasGiant";
+  const clouds = ["terra", "ocean", "jungle", "death", "ice", "toxic"].includes(kind) && ["moderate", "heavy", "thin"].includes(atmP);
+  const popStr = `${s.population?.size || ""}`;
+  const big = /миллиард|улей/i.test(popStr);
+  const hasCities = /миллион|тысяч|колони|улей|анклав|город|крепост|кузн|гарнизон/i.test(`${popStr} ${s.presence || ""}`)
+    || (s.allegiance && !["", "abandoned", "unknown"].includes(s.allegiance) && Number(s.resources?.manpower || 0) >= 15);
+  const lights = s.worldClass === "hive" || big ? "dense"
+    : (["forge", "industrial", "civilised", "fortress", "cardinal", "shrine", "knight", "agri", "penal", "mining", "quarry", "pleasure", "frontier", "research", "warZone"].includes(s.worldClass) || hasCities) ? "sparse" : "";
+  const atm = s.bodyType === "gasGiant" ? ({ "gas-warm": "#e0a060", "gas-cold": "#9fc0d8", "gas-violet": "#b89ac8" }[kind] || "#d8c090")
+    : kind === "lava" ? "#e06a38"
+    : ["toxic", "corrosive"].includes(s.atmosphereType) ? "#b8b04a" : s.atmosphereType === "deadly" ? "#c06040" : "#8fb8e0";
+  return {
+    kind, tex, atm: hasAtm ? atm : "",
+    clouds: clouds ? `${ART}/planets/clouds-${h % 3}.webp` : "", cloudOp: atmP === "heavy" ? 0.85 : atmP === "thin" ? 0.35 : 0.6,
+    lights: lights ? `${ART}/planets/lights-${lights}-${h % 2}.webp` : "",
+    ring: s.bodyType === "gasGiant" && h % 3 === 0,
+    spin: 70 + (h % 90)
+  };
+}
+
+export function bodySize(sys, main, isMoon = false) {
+  const t = sys.bodyType;
+  if (t === "gasGiant") return sys.bodySize === "gargantuan" ? 48 : 40;
+  if (t === "moon") return Math.max(10, Math.round((SIZE_PX[sys.bodySize] || 20) * 0.5));
+  if (t === "station") return isMoon ? 24 : 38;
+  if (t === "derelict") return isMoon ? 26 : 44;
+  if (t === "warpGate" || t === "anomaly") return isMoon ? 24 : 40;
+  return (SIZE_PX[sys.bodySize] || 26) + (main ? 6 : 0);
+}
+
+/** Выбор тематического арта (WebP-спрайта) для любого не-планетного объекта системы. */
+export function objectSprite(b, isGM) {
+  const s = b?.system || {};
+  if (masked(b, isGM)) return `${ART}/sprites/signal-0.webp`;
+  const t = s.bodyType;
+  const h = hashStr(b?.id || b?.name || t || "obj");
+  if (t === "asteroidField" || t === "asteroidCluster" || t === "asteroidBelt") {
+    const nm = `${b?.name || ""} ${s.description || ""}`;
+    if (/лом|облом|зуб|корсар|контрабанд|остов|пират/i.test(nm)) return `${ART}/sprites/asteroids-2.webp?v=2`;
+    if (/лёд|лед|кристал|иней|мороз/i.test(nm)) return `${ART}/sprites/asteroids-1.webp?v=2`;
+    return `${ART}/sprites/asteroids-${h % 3}.webp?v=2`;
+  }
+  if (CLOUD_SPRITE[t]) return CLOUD_SPRITE[t](h);
+  if (t === "warpGate") return `${ART}/sprites/warpgate-0.webp`;
+  if (t === "anomaly") return `${ART}/sprites/anomaly-0.webp`;
+  if (t === "signal") return `${ART}/sprites/signal-0.webp`;
+  if (t === "derelict") {
+    const nm = `${b?.name || ""} ${s.stationType || ""}`;
+    if (s.allegiance === "chaos" || /чум|моров|гнил|хаос|слиз/i.test(nm)) return `${ART}/sprites/derelict-chaos.webp`;
+    if (/мученик|гнев|крейсер|линкор|транспорт/i.test(nm)) return `${ART}/sprites/derelict-0.webp`;
+    return `${ART}/sprites/derelict-${h % 2}.webp`;
+  }
+  if (t === "station") {
+    const nm = `${b?.name || ""} ${s.stationType || ""} ${s.presence || ""}`;
+    if (s.allegiance === "chaos" || /чум|слиз|хаос|скверн/i.test(nm)) return `${ART}/sprites/station-chaos.webp`;
+    if (s.allegiance === "mechanicus" || /кузн|рудовоз|мануфактор|механику/i.test(nm)) return `${ART}/sprites/station-mechanicus.webp`;
+    if (s.allegiance === "xenos") {
+      return s.xenosSpecies === "tau" ? `${ART}/sprites/station-tau.webp` : `${ART}/sprites/station-drukhari.webp`;
+    }
+    if (s.allegiance === "astartes" || s.allegiance === "humans"
+      || /схрон|причал|дозор|корсар|пират|астероид|остов титана|вольная верфь/i.test(nm)) {
+      return `${ART}/sprites/station-renegade.webp`;
+    }
+    return `${ART}/sprites/station-imperial-0.webp`;
+  }
+  return `${ART}/sprites/signal-0.webp`;
+}
+
+/** Фон слоя (туманность) — по зерну системы. */
+export function systemBackdrop(actorId) {
+  return `${ART}/bg-system-${hashStr(actorId) % 4}.webp`;
+}
+
+/** Подпись для карточки у курсора: data-атрибуты. */
+export function hoverAttrs(b, isGM, extra = "") {
+  const s = b.system, mk = masked(b, isGM);
+  const own = !mk && (isGM || s.scouted) ? ownerInfo(s) : null;
+  const sub = mk ? "Неопознанный сигнал" : [BODY_TYPES[s.bodyType]?.label, s.worldClass && (isGM || s.scouted) ? WORLD_CLASSES[s.worldClass] : "", s.zone ? ZONES[s.zone] : ""].filter(Boolean).join(" · ");
+  return `data-hn="${esc(mk ? "Неопознанный сигнал" : b.name)}" data-ht="${esc(sub)}" data-ho="${esc(own?.label || "")}" data-hk="${own?.key || ""}"${extra}`;
+}
+
+/** Мини-сфера или арт-иконка тела для шапки досье и списков. */
+export function bodyIcon(b, isGM) {
+  const s = b.system;
+  if (isStar(b)) return `<span class="sv-ico sun" style="--c:${STAR_TINT[s.starClass] || "#e9c46a"};--tex:url('${ART}/planets/star-${STAR_TEX[s.starClass] || "yellow"}.webp')"><i class="sh"></i></span>`;
+  if (masked(b, isGM) || !["planet", "moon", "gasGiant"].includes(s.bodyType)) {
+    return `<span class="sv-ico spr"><img src="${objectSprite(b, isGM)}" alt=""/></span>`;
+  }
+  const lk = bodyLook(s, b.id);
+  return `<span class="sv-ico" style="--tex:url('${lk.tex}');--atm:${lk.atm || "transparent"}"><i class="sh"></i></span>`;
+}

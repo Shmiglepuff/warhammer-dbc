@@ -333,8 +333,8 @@ export function bindVehicleRulesListeners(sheet, html, { isEditable = false } = 
     ev.stopPropagation();
     const field = ev.currentTarget.dataset.kind === "faction" ? "factionRules" : "specialRules";
     const idx = parseInt(ev.currentTarget.dataset.idx);
-    if (!Number.isFinite(idx)) return;
     const list = foundry.utils.deepClone(actor.system[field] || []);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return;
     list.splice(idx, 1);
     await actor.update({ [`system.${field}`]: list });
   });
@@ -347,8 +347,8 @@ export function bindVehicleRulesListeners(sheet, html, { isEditable = false } = 
     ev.preventDefault();
     ev.stopPropagation();
     const idx = parseInt(ev.currentTarget.dataset.idx);
-    if (!Number.isFinite(idx)) return;
     const list = foundry.utils.deepClone(actor.system.options || []);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return;
     list.splice(idx, 1);
     await actor.update({ "system.options": list });
   });
@@ -361,8 +361,8 @@ export function bindVehicleRulesListeners(sheet, html, { isEditable = false } = 
     ev.preventDefault();
     ev.stopPropagation();
     const idx = parseInt(ev.currentTarget.dataset.idx);
-    if (!Number.isFinite(idx)) return;
     const list = foundry.utils.deepClone(actor.system.variants || []);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return;
     list.splice(idx, 1);
     await actor.update({ "system.variants": list });
   });

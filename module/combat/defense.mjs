@@ -1,5 +1,6 @@
 import { talentTestMods } from "../constants/talent-mechanics.mjs";
-import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
+import { safeUuidSync } from "../helpers/actor-resolve.mjs";
 import { SKILL_RANKS }    from "../constants/characteristics.mjs";
 import { MELEE_STANCES, BALANCE_PARRY_MOD, weaponEffectiveBalance } from "../constants/combat.mjs";
 import { qualityEffects } from "../constants/quality.mjs";
@@ -81,9 +82,8 @@ function walkerPilot(vehicle) {
   const crew = Array.isArray(vehicle.system?.stations) ? vehicle.system.stations : [];
   const seat = ["pilot", "driver", "commander"].map(r => crew.find(s => s.role === r && s.uuid)).find(Boolean);
   if (!seat) return null;
-  let op = null;
-  try { op = fromUuidSync(seat.uuid); } catch (e) { op = null; }
-  op = op?.actor ?? op;
+  const doc = safeUuidSync(seat.uuid);
+  const op = doc?.actor ?? doc;
   return op && op !== vehicle ? op : null;
 }
 
@@ -99,7 +99,7 @@ export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
     const pilot = walkerPilot(actor);
     if (!pilot) return ui.notifications.warn(`${actor.name}: назначьте Пилота на место экипажа для Уклонения Шагохода.`);
     roller = pilot;
-    const wSizePen = -(Number(actor.system.size) || 0) * 10;
+    const wSizePen = -(Number(actor.system?.derived?.sizeTotal ?? actor.system?.sizeTotal ?? actor.system?.size) || 0) * 10;
     const wDmgPen = Number(actor.system.derived?.damagePenalty) || 0;
     walkerPen = wSizePen + wDmgPen;
     walkerParts.push(`пилот ${esc(pilot.name)}`);
@@ -174,7 +174,7 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
     const pilot = walkerPilot(actor);
     if (!pilot) return ui.notifications.warn(`${actor.name}: назначьте Пилота на место экипажа для Парирования Шагохода.`);
     roller = pilot;
-    const wSizePen = -(Number(actor.system.size) || 0) * 10;
+    const wSizePen = -(Number(actor.system?.derived?.sizeTotal ?? actor.system?.sizeTotal ?? actor.system?.size) || 0) * 10;
     const wDmgPen = Number(actor.system.derived?.damagePenalty) || 0;
     walkerPen = wSizePen + wDmgPen;
     walkerParts.push(`пилот ${esc(pilot.name)}`);
@@ -201,7 +201,7 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
 
   // Проверка разницы Размеров (стр. 33): на 1/2/3 больше требуется Parry +10/+20/+30; на 4+ — невозможно.
   // Для Шагохода берём Размер самого Шагохода (actor), а не пилота!
-  const defSize = Number(actor.system?.sizeTotal ?? actor.system?.size) || 0;
+  const defSize = Number(actor.system?.derived?.sizeTotal ?? actor.system?.sizeTotal ?? actor.system?.size) || 0;
   const rawSizeDiff = (attackerSize !== null && Number.isFinite(Number(attackerSize)) && Number(attackerSize) > -90)
     ? (Number(attackerSize) - defSize) : 0;
   const sizeDiff = Math.max(0, rawSizeDiff - parrySizeBonus);

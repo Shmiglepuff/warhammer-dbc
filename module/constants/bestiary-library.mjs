@@ -2872,7 +2872,7 @@ function Dw(name, o) {
 }
 
 // «Liber Noctis»: герои VIII Легиона (гл. XI) — папка «Повелители Ночи → Герои Легиона».
-import { NL_BESTIARY } from "../nightlords/library.mjs";
+import { NL_BESTIARY } from "./nightlords-library.mjs";
 BESTIARY_LIBRARY.push(...NL_BESTIARY);
 
 // ── Призванные Духи и Конструкты Аэльдари (Провидец Духа / Мировой Певец) ──

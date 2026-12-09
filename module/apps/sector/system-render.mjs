@@ -1,0 +1,326 @@
+// module/apps/sector/system-render.mjs
+// HTML-рендер слоя звёздной системы, досье небесного тела и дерева тел по зонам.
+
+import {
+  BODY_TYPES, ZONES, STAR_CLASSES, BODY_SIZES, GRAVITY, ATMOSPHERE_PRESENCE,
+  ATMOSPHERE_TYPE, CLIMATE, HABITABILITY, WORLD_CLASSES, WORLD_ENVIRONMENTS, IMP_CATEGORIES
+} from "../../constants/star-system.mjs";
+import { ixFrame, ixSec, ixRow, ixNote, ixBadge } from "../sector-ix.mjs";
+import {
+  impVisible, visibleImps, impTooltip, effRes, titheLabel, isLifeWorld, ownerInfo, resourceChips
+} from "../../constants/star-view.mjs";
+import { esc } from "../../helpers/html.mjs";
+import {
+  ART, C, CX, CY, ZONE_BANDS, ZONE_ORDER, STAR_TINT, STAR_SIZE, STAR_TEX,
+  MANDEVILLE_ART, CLOUD_SPRITE, rng, hashStr, isStar, masked, bodyLook,
+  bodySize, orbitDur, phaseDelay, objectSprite, hoverAttrs, bodyIcon
+} from "./system-look.mjs";
+import { layoutSystem } from "./system-layout.mjs";
+
+function sunHTML(st, extraCls = "") {
+  const sc = st?.system.starClass || "yellowDwarf";
+  const col = STAR_TINT[sc] || "#e9c46a", d = STAR_SIZE[sc] || 70;
+  const tex = `${ART}/planets/star-${STAR_TEX[sc] || "yellow"}.webp`;
+  return `<div class="sv-sun k-${sc} ${extraCls}" data-body="${st?.id || ""}" data-hn="${esc(st?.name || "Звезда")}" data-ht="${esc(STAR_CLASSES[sc] || "Звезда")}" style="--c:${col};--d:${d}px;--tex:url('${tex}')">
+    <i class="halo"></i><i class="corona"></i><i class="disk"><i class="surf"></i><i class="limb"></i></i><i class="flare"></i></div>`;
+}
+
+function planetHTML(b, size, opts, up = true) {
+  const s = b.system, isGM = opts.isGM;
+  const rotCls = up ? "art-up" : "art-mup";
+  if (masked(b, isGM)) {
+    return `<span class="sv-glyph art g-signal ${rotCls}" style="--sz:${size}px"><img src="${objectSprite(b, isGM)}" alt="" draggable="false"/></span>`;
+  }
+  const t = s.bodyType;
+  if (!["planet", "moon", "gasGiant"].includes(t)) {
+    const ownK = (isGM || s.scouted) ? (ownerInfo(s)?.key || "none") : "none";
+    const art = objectSprite(b, isGM);
+    return `<span class="sv-glyph art g-${t} own-${ownK} ${rotCls}" style="--sz:${size}px"><img src="${art}" alt="" draggable="false"/></span>`;
+  }
+  const lk = bodyLook(s, b.id);
+  const upc = up ? "pl-up" : "pl-fix";
+  const hs = hashStr(b.id);
+  const ring = (half) => `<i class="pl-ringbox ${upc === "pl-up" ? "pl-rup" : ""}"><svg viewBox="-130 -130 260 260"><g transform="rotate(-18)">${half === "back"
+    ? `<path class="rg r1" d="M-118 0A118 30 0 0 1 118 0"/><path class="rg r2" d="M-100 0A100 25 0 0 1 100 0"/><path class="rg r3" d="M-84 0A84 21 0 0 1 84 0"/>`
+    : `<path class="rg r1" d="M118 0A118 30 0 0 1-118 0"/><path class="rg r2" d="M100 0A100 25 0 0 1-100 0"/><path class="rg r3" d="M84 0A84 21 0 0 1-84 0"/>`}</g></svg></i>`;
+  return `<span class="pl k-${lk.kind} ${isGM && !s.scouted ? "unsc" : ""} ${lk.ring ? "ringed" : ""}" style="--sz:${size}px;--tex:url('${lk.tex}');--spin:${lk.spin}s;--spd:${phaseDelay(lk.spin, hs)}s;--cpd:${phaseDelay(lk.spin * 0.62, hs + 7)}s;--atm:${lk.atm || "transparent"}${lk.clouds ? `;--cl:url('${lk.clouds}');--clo:${lk.cloudOp}` : ""}${lk.lights ? `;--li:url('${lk.lights}')` : ""}">
+    ${lk.ring ? ring("back") : ""}
+    <span class="pl-ball">
+      <i class="${upc}"><i class="pl-surf"></i>${lk.clouds ? `<i class="pl-cl"></i>` : ""}</i>
+      ${lk.lights ? `<i class="pl-night"><i class="${upc}"><i class="pl-li"></i></i></i>` : ""}
+      <i class="pl-shade"></i>
+    </span>
+    ${lk.atm ? `<i class="pl-atm"></i>` : ""}
+    ${lk.ring ? ring("front") : ""}
+  </span>`;
+}
+
+function shipsHTML(ships, bodyId) {
+  const here = ships.filter(s => (s.body || "") === (bodyId || ""));
+  return here.map((s, i) => `<span class="sv-ship ${s.sel ? "sel" : ""}" data-ship="${s.id}" data-hn="${esc(s.name)}" data-ht="Корабль на орбите" style="--c:${s.color};--i:${i}"><i class="ping"></i><svg viewBox="-12 -12 24 24"><circle r="10.5" class="disc"/><path class="hull" d="M8 0 L-4.5 -5 L-7.5 -2.2 L-5.6 0 L-7.5 2.2 L-4.5 5 Z"/></svg><b class="nm">${esc(s.name)}</b></span>`).join("");
+}
+
+/**
+ * Разметка слоя системы. opts: { isGM, sel (bodyId), ships:[{id,name,color,body,sel}] }
+ * Возвращает `{ html, sig, ext }`.
+ */
+export function systemLayerHTML(actor, opts = {}) {
+  const isGM = !!opts.isGM;
+  const L = layoutSystem(actor, isGM);
+  const sel = opts.sel || "";
+  const ships = opts.ships || [];
+  const sig = JSON.stringify([actor.id, L.bodies.map(b => {
+    const s = b.system;
+    return [b.id, b.name, s.bodyType, s.starClass, s.starGroup, s.scouted, s.signal, s.allegiance, s.xenosSpecies, s.dynasty, s.worldClass, s.worldEnv, s.climate, s.atmospherePresence, s.atmosphereType, s.habitability, s.exotic, s.bodySize, s.population?.size, s.parentId, s.zone, s.stationType];
+  }), ships.map(x => [x.id, x.body, x.name, x.color]), isGM]);
+  const g0 = L.groups[0];
+  const sc0 = g0.stars[0]?.system.starClass || "yellowDwarf";
+  const col0 = STAR_TINT[sc0] || "#e9c46a";
+
+  const r = rng(hashStr(actor.id + "bg"));
+  let stars = "";
+  const E = L.ext, SPAN = E * 2;
+  for (let i = 0; i < 260; i++) stars += `<circle cx="${(CX - E + r() * SPAN).toFixed(0)}" cy="${(CY - E + r() * SPAN).toFixed(0)}" r="${(0.35 + r() * 0.9).toFixed(2)}" opacity="${(0.15 + r() * 0.5).toFixed(2)}"/>`;
+  const bio = L.zoneR.primaryBiosphere;
+  const zoneEdges = [L.zoneR.innerCauldron[1], L.zoneR.primaryBiosphere[1], L.zoneR.outerReaches[1]]
+    .map(rr => `<circle class="sv-zone-edge" cx="${CX}" cy="${CY}" r="${rr}"/>`).join("");
+  const zoneLbl = ZONE_ORDER.map(z => {
+    const rl = L.zoneR[z][1] - 12;
+    return `<path id="svz-${z}" d="M ${CX - rl} ${CY} A ${rl} ${rl} 0 0 1 ${CX + rl} ${CY}" fill="none"/>
+      <text class="sv-zone-lbl"><textPath href="#svz-${z}" startOffset="50%">${ZONE_BANDS[z].label.toUpperCase()}</textPath></text>`;
+  }).join("");
+  const rings = L.groups.flatMap(gr => gr.orbits.map(o => `<circle class="sv-ring ${o.main ? "main" : ""} ${o.b.id === sel ? "sel" : ""}" data-ring="${o.b.id}" cx="${gr.c[0]}" cy="${gr.c[1]}" r="${o.r}"/>`)).join("");
+  const beltBands = L.belts.map(o => `<circle class="sv-beltband" cx="${o.gr.c[0]}" cy="${o.gr.c[1]}" r="${o.r}" stroke-width="${o.gr.gi > 0 ? 6 : 26}"/>`).join("");
+  const mv = L.mandeville;
+  const back = `<svg class="sv-back" viewBox="0 0 ${C} ${C}" width="${C}" height="${C}">
+      <defs>
+        <radialGradient id="svWarm" cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.3)}" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="${col0}" stop-opacity=".30"/><stop offset=".18" stop-color="${col0}" stop-opacity=".12"/>
+          <stop offset=".45" stop-color="${col0}" stop-opacity=".03"/><stop offset="1" stop-color="${col0}" stop-opacity="0"/></radialGradient>
+        <filter id="svSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>
+      </defs>
+      <g class="sv-stars">${stars}</g>
+      <circle cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.3)}" fill="url(#svWarm)"/>
+      <circle class="sv-bio" cx="${CX}" cy="${CY}" r="${(bio[0] + bio[1]) / 2}" stroke-width="${bio[1] - bio[0] - 30}" filter="url(#svSoft)"/>
+      <g class="sv-zones">${zoneEdges}${zoneLbl}</g>
+      <g class="sv-belts">${beltBands}</g>
+      <g class="sv-rings">${rings}</g>
+      <line class="sv-mv-ln" x1="${CX}" y1="${CY}" x2="${mv.x}" y2="${mv.y}"/>
+    </svg>`;
+
+  const sunsHTML = L.groups.map(gr => {
+    const st = gr.stars;
+    const far = gr.gi > 0 ? "far" : "";
+    if (st.length > 1) {
+      const pair = st.slice(0, 2).map((s, i) => `<div class="sv-pair-arm" style="--a:${i * 180}deg">${sunHTML(s, `small ${far}`)}</div>`).join("");
+      return `<div class="sv-grp" style="left:${gr.c[0]}px;top:${gr.c[1]}px"><div class="sv-pair ${far}">${pair}</div></div>`;
+    }
+    return `<div class="sv-grp" style="left:${gr.c[0]}px;top:${gr.c[1]}px">${sunHTML(st[0], far)}</div>`;
+  }).join("");
+
+  const topIdSet = new Set([
+    ...L.groups.flatMap(g => g.orbits.map(o => o.b.id)),
+    ...L.belts.map(o => o.b.id),
+    ...L.statics.map(s => s.b.id)
+  ]);
+  const kids = pid => L.bodies.filter(b => !isStar(b) && !topIdSet.has(b.id) && b.system.parentId === pid);
+  const orbitsHTML = L.groups.flatMap(gr => gr.orbits.map(o => {
+    const b = o.b, s = b.system, size = Math.round(bodySize(s, o.main) * (gr.gi > 0 ? 0.55 : 1));
+    const dur = orbitDur(o.r * (gr.gi > 0 ? 3 : 1)), del = phaseDelay(dur, hashStr(b.id));
+    const moons = kids(b.id).map((m, k) => {
+      const ms = bodySize(m.system, false, true), mr = size / 2 + 12 + k * 12, md = 70 + k * 30;
+      const mdel = phaseDelay(md, hashStr(m.id));
+      const mShips = shipsHTML(ships, m.id);
+      return `<div class="sv-moon-orbit" style="--mr:${mr}px;--md:${md}s;--mdel:${mdel}s">
+        <div class="sv-moon ${m.id === sel ? "sel" : ""}" data-body="${m.id}" ${hoverAttrs(m, isGM)} style="--sz:${ms}px">${planetHTML(m, ms, opts, false)}${mShips ? `<span class="sv-moon-up"><span class="sv-upright">${mShips}</span></span>` : ""}</div></div>`;
+    }).join("");
+    const name = masked(b, isGM) ? "Неопознанный сигнал" : b.name;
+    const own = (isGM || s.scouted) && !masked(b, isGM) ? ownerInfo(s) : null;
+    const major = o.main || ((isGM || s.scouted) && !masked(b, isGM) && !!(s.worldClass || s.population?.size));
+    return `<div class="sv-orbit" style="left:${gr.c[0]}px;top:${gr.c[1]}px;--r:${o.r}px;--dur:${dur}s;--del:${del}s">
+      <div class="sv-carrier">
+        <div class="sv-body ${b.id === sel ? "sel" : ""} ${o.main ? "main" : ""} ${major && gr.gi === 0 ? "" : "minor"} t-${s.bodyType} own-${own?.key || "none"}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="--sz:${size}px">
+          ${planetHTML(b, size, opts)}${moons}
+          <span class="sv-upright"><span class="sv-lbl">${o.main ? "✠ " : ""}${own && own.key !== "abandoned" ? `<i class="own-dot own-${own.key}"></i>` : ""}${esc(name)}</span>${shipsHTML(ships, b.id)}</span>
+        </div>
+      </div></div>`;
+  })).join("");
+
+  const beltsHTML = L.belts.map(o => {
+    const rr = rng(hashStr(o.b.id)), n = Math.round(o.r * (o.gr.gi > 0 ? 0.3 : 0.55));
+    let rocks = "";
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 360 + rr() * 4, off = (rr() - 0.5) * (o.gr.gi > 0 ? 6 : 24), sz = 1.2 + (rr() ** 2) * 3.4;
+      const g = Math.round(90 + rr() * 60);
+      rocks += `<i style="--a:${a.toFixed(1)}deg;--off:${off.toFixed(1)}px;--s:${sz.toFixed(1)}px;--o:${(0.4 + rr() * 0.55).toFixed(2)};--g:rgb(${g + 18},${g + 8},${g - 12})"></i>`;
+    }
+    const dur = orbitDur(o.r) * 3;
+    return `<div class="sv-belt ${o.b.id === sel ? "sel" : ""}" data-body="${o.b.id}" ${hoverAttrs(o.b, isGM)} style="left:${o.gr.c[0]}px;top:${o.gr.c[1]}px;--r:${o.r}px;--dur:${dur}s;--del:${phaseDelay(dur, hashStr(o.b.id))}s">${rocks}</div>`;
+  }).join("");
+
+  const staticsHTML = L.statics.map(st => {
+    const b = st.b, s = b.system, mk = masked(b, isGM), h = hashStr(b.id);
+    const t = mk ? "signal" : s.bodyType;
+    const name = mk ? "Неопознанный сигнал" : b.name;
+    const far = st.gr.gi > 0 ? "far" : "";
+    const art = objectSprite(b, isGM);
+    if (CLOUD_SPRITE[t]) {
+      return `<div class="sv-cloud c-${t} ${far} ${b.id === sel ? "sel" : ""}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="left:${st.x.toFixed(0)}px;top:${st.y.toFixed(0)}px;--rot:${h % 360}deg"><img src="${art}" alt="" draggable="false"/><span class="sv-lbl">${esc(name)}</span>${shipsHTML(ships, b.id)}</div>`;
+    }
+    const own = !mk && (isGM || s.scouted) ? ownerInfo(s) : null;
+    const tilt = t === "derelict" ? ((h % 35) - 17) : 0;
+    return `<div class="sv-mark m-${t} ${far} own-${own?.key || "none"} ${b.id === sel ? "sel" : ""}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="left:${st.x.toFixed(0)}px;top:${st.y.toFixed(0)}px;--tilt:${tilt}deg"><span class="sv-glyph art g-${t}"><img src="${art}" alt="" draggable="false"/></span><span class="sv-lbl">${esc(name)}</span>${shipsHTML(ships, b.id)}</div>`;
+  }).join("");
+
+  const mvHTML = `<div class="sv-mv" style="left:${mv.x.toFixed(0)}px;top:${mv.y.toFixed(0)}px" data-hn="Точка Мандевилля" data-ht="Безопасный вход в варп и выход из него"><span class="sv-glyph art g-mandeville"><img src="${MANDEVILLE_ART}" alt="" draggable="false"/></span><span class="sv-lbl">Точка Мандевилля</span>${shipsHTML(ships, "")}</div>`;
+
+  const html = `<div class="sv-cam" data-ext="${Math.round(L.ext)}">${back}${beltsHTML}${staticsHTML}${sunsHTML}${orbitsHTML}${mvHTML}</div>`;
+  return { html, sig, ext: L.ext };
+}
+
+function row(label, val) {
+  return val ? `<div class="sv-kv"><span>${label}</span><b>${esc(val)}</b></div>` : "";
+}
+
+function moveHTML(b, opts) {
+  const mine = (opts.ships || []).filter(sh => sh.canMove && sh.sys === opts.actor.id);
+  const toHere = mine.filter(sh => sh.body !== b.id);
+  const atHere = mine.filter(sh => sh.body === b.id);
+  if (!toHere.length && !atHere.length) return "";
+  return ixSec("Флот", `<div class="sx-btns">${toHere.map(sh => `<button type="button" data-act="ship-orbit" data-ship="${sh.id}" data-body="${b.id}"><i class="fa-solid fa-arrows-spin"></i>${esc(sh.name)}: на орбиту</button>`).join("")}${atHere.map(sh => `<button type="button" data-act="ship-orbit" data-ship="${sh.id}" data-body="" data-tooltip="Вернуть корабль к точке прыжка (Мандевилля)"><i class="fa-solid fa-compass"></i>${esc(sh.name)}: к Мандевиллю</button>`).join("")}</div>`);
+}
+
+/** Досье небесного тела. */
+export function bodyDossierHTML(b, opts = {}) {
+  const isGM = !!opts.isGM, actor = opts.actor, s = b.system;
+  const mk = masked(b, isGM);
+  const scouted = isGM || !!s.scouted;
+  const parent = actor.items.get(s.parentId);
+  const typeLabel = mk ? "Неопознанный сигнал" : (BODY_TYPES[s.bodyType]?.label || s.bodyType);
+  const where = [s.zone ? ZONES[s.zone] : "", parent && !isStar(parent) ? `орбита ${parent.name}` : ""].filter(Boolean).join(" · ");
+  const crumbs = [{ label: opts.sectorName || "Сектор", data: { act: "ix-home" } }, { label: actor.name, data: { act: "body-back" } },
+    parent && !isStar(parent) ? { label: parent.name, data: { "sv-body": parent.id } } : null];
+  const base = { key: "body", kind: "body", crumbs, icon: bodyIcon(b, isGM), title: esc(mk ? "Неопознанный сигнал" : b.name), sub: `${esc(typeLabel)}${where ? ` · ${esc(where)}` : ""}` };
+  const backAct = { act: "body-back", icon: "fa-sun", label: "К системе" };
+  const scanShip = (opts.ships || []).find(sh => sh.canMove && sh.sys === actor.id);
+  const auspexAct = !s.scouted && scanShip ? { act: "body-auspex", icon: "fa-radar", label: "Ауспекс", cls: "pri", tip: `Просканировать тело ауспексом корабля «${scanShip.name}»` } : null;
+  if (mk) return ixFrame({ ...base, acts: [backAct, auspexAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
+    html: `<div class="ix-art-card"><img src="${objectSprite(b, isGM)}" alt=""/></div>${ixNote("Сенсоры держат слабый отклик. Что это — станет ясно только после разведки.", "call")}${moveHTML(b, opts)}` }] });
+  if (isStar(b)) {
+    return ixFrame({ ...base, sub: esc(STAR_CLASSES[s.starClass] || "Звезда"), accent: STAR_TINT[s.starClass], acts: [backAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
+      html: `${s.orbitalFeatures ? `<div class="sx-desc">${esc(s.orbitalFeatures)}</div>` : ""}${actor.system.starConfig ? ixNote(`Конфигурация: ${esc(actor.system.starConfig)}`) : ""}` }] });
+  }
+  const own = scouted ? ownerInfo(s) : null;
+  const imps = isGM ? (s.improvements || []) : visibleImps(s, false);
+  const eff = effRes(s, imps);
+  const chips = scouted ? resourceChips(eff) : [];
+  const tithe = scouted ? titheLabel(s) : "";
+  const showLore = isGM || !!s.revealed;
+  const def = s.defense || {};
+  const hasDef = !!(def.weapons || def.garrison || def.strength || def.notes);
+  const planetish = ["planet", "moon", "gasGiant"].includes(s.bodyType);
+  const moons = actor.items.filter(i => i.type === "celestialBody" && i.system.parentId === b.id);
+  const lk = planetish ? bodyLook(s, b.id) : null;
+
+  const objArt = !planetish ? objectSprite(b, isGM) : "";
+  const customLocImg = (!planetish && b.img && !/^icons\/svg\//i.test(b.img))
+    ? (globalThis.foundry?.utils?.getRoute?.(b.img) ?? `/${String(b.img).replace(/^\/+/, "")}`)
+    : "";
+  const bodyJournalUuid = b.getFlag?.("warhammer-dbc", "journalUuid") || "";
+
+  const tabMain = scouted ? `
+    ${lk ? `<div class="ix-globe" style="--tex:url('${lk.tex}');--atm:${lk.atm || "transparent"};--gd:${phaseDelay(60, hashStr(b.id))}s;--gcd:${phaseDelay(38, hashStr(b.id) + 3)}s"><i class="surf"></i>${lk.clouds ? `<i class="cl" style="--cl:url('${lk.clouds}')"></i>` : ""}<i class="sh"></i></div>`
+      : customLocImg ? `<a class="ix-loc-banner" data-act="body-art-popout" data-src="${esc(customLocImg)}" data-title="${esc(b.name)}" data-tooltip="Открыть арт крупно (можно показать игрокам)"><img src="${esc(customLocImg)}" alt="${esc(b.name)}"/><span class="ix-loc-zoom"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></span></a>`
+      : objArt ? `<div class="ix-art-card t-${esc(s.bodyType)}"><img src="${objArt}" alt=""/></div>` : ""}
+    ${s.presence && s.presence !== WORLD_CLASSES[s.worldClass] && !(s.description || "").startsWith(s.presence) ? ixNote(esc(s.presence)) : ""}
+    ${s.description ? `<div class="sx-desc">${esc(s.description)}</div>` : ""}
+    ${planetish ? ixSec("Мир", `<div class="sv-kvs">
+      ${row("Размер", BODY_SIZES[s.bodySize])}${row("Гравитация", GRAVITY[s.gravity])}
+      ${row("Атмосфера", [ATMOSPHERE_PRESENCE[s.atmospherePresence], ATMOSPHERE_TYPE[s.atmosphereType]].filter(Boolean).join(", "))}
+      ${row("Климат", CLIMATE[s.climate])}${row("Обитаемость", HABITABILITY[s.habitability])}${row("Среда", WORLD_ENVIRONMENTS[s.worldEnv])}</div>`) : ""}
+    ${(s.population?.size || s.population?.species || s.government || s.stationType) ? ixSec("Население и власть", `<div class="sv-kvs">
+      ${row("Народ", s.population?.species)}${row("Численность", s.population?.size)}${row("Власть", s.government)}${row("Станция", s.stationType)}</div>`) : ""}
+    ${s.threat && isGM ? ixNote(`Угроза: ${esc(s.threat)}`) : ""}`
+    : ixNote("Тело известно лишь по каталогу картографов. Нужна разведка, чтобы узнать ресурсы, население и ценность.", "call");
+  const tabRes = scouted ? `
+    ${ixSec("Ресурсы", chips.length ? `<div class="sx-res">${chips.map(c => `<span data-tooltip="${esc(c.label)}"><img src="${c.icon}" alt=""/><small>${esc(c.label)}</small><b>${c.value}</b></span>`).join("")}</div>` : ixNote("Ресурсов не обнаружено."), "с улучшениями")}
+    ${ixSec("Развитие колонии", imps.length ? `<div class="sx-chips">${imps.map(im => {
+      const cat = IMP_CATEGORIES[im.cat];
+      const dim = isGM && !impVisible(im, false, s.scouted, s.revealed);
+      return `<span class="sv-imp ${dim ? "dim" : ""}" data-tooltip="${esc(impTooltip(im, cat))}">${cat?.svg ? `<img src="${cat.svg}" alt=""/>` : ""}${esc(im.name)}</span>`;
+    }).join("")}</div>` : "")}` : null;
+  const tabOrbit = `
+    ${ixSec("На орбите", moons.map(m => ixRow({ icon: bodyIcon(m, isGM), name: esc(masked(m, isGM) ? "Неопознанный сигнал" : m.name), meta: esc(masked(m, isGM) ? "" : (BODY_TYPES[m.system.bodyType]?.label || "")), data: { "sv-body": m.id } })).join("") || ixNote("Спутников и станций нет."), moons.length ? String(moons.length) : "")}
+    ${moveHTML(b, opts)}`;
+  const tabSecret = (scouted && showLore && (hasDef || s.gmNotes)) ? `
+    ${hasDef ? ixSec(`Оборона${def.strength ? ` · ${esc(def.strength)}` : ""}`, `<div class="sv-kvs one">${row("Орудия", def.weapons)}${row("Гарнизон", def.garrison)}${row("Патрули", def.patrols !== "—" ? def.patrols : "")}${row("Примечание", def.notes)}</div>`) : ""}
+    ${s.gmNotes ? `<div class="sx-secret-box"><h5><i class="fa-solid fa-user-secret"></i>${isGM ? (s.revealed ? "Раскрыто игрокам" : "Видно только Мастеру") : "Раскрытые сведения"}</h5><div>${esc(s.gmNotes)}</div></div>` : ""}` : null;
+  return ixFrame({ ...base, accent: own ? `var(--oc-${own.key}, var(--brass-hi))` : undefined,
+    badges: [own ? `<span class="ix-badge own own-${own.key}">${esc(own.label)}</span>` : "",
+      scouted && isLifeWorld(s) ? ixBadge("Жизнь", "ok", "fa-seedling") : "",
+      s.worldClass && scouted ? ixBadge(esc(WORLD_CLASSES[s.worldClass] || s.worldClass), "gold") : "",
+      tithe ? ixBadge(esc(tithe), "", "fa-scale-balanced", "Имперская десятина") : "",
+      !scouted ? ixBadge("Не разведано", "dim", "fa-binoculars") : "",
+      isGM ? ixBadge(s.scouted ? "Разведано" : "Игроки не знают", s.scouted ? "ok" : "dim", s.scouted ? "fa-eye" : "fa-eye-slash") : ""],
+    acts: [backAct, auspexAct,
+      bodyJournalUuid ? { act: "body-journal", icon: "fa-book-atlas", label: "Локации", cls: "pri", tip: "Открыть иллюстрированный журнал локаций станции" } : null,
+      { act: "body-sheet", icon: "fa-book-open", label: "Досье" },
+      isGM ? { act: "body-scout", icon: s.scouted ? "fa-eye-slash" : "fa-binoculars", label: s.scouted ? "Скрыть" : "Разведать", tip: s.scouted ? "Скрыть разведку от игроков" : "Открыть игрокам данные разведки" } : null,
+      isGM ? { act: "body-reveal", icon: s.revealed ? "fa-lock" : "fa-lock-open", label: "Тайны", tip: s.revealed ? "Скрыть тайны от игроков" : "Раскрыть тайны игрокам", cls: s.revealed ? "on" : "" } : null],
+    tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll", html: tabMain },
+      { key: "res", label: "Ресурсы", icon: "fa-gem", html: tabRes },
+      { key: "orbit", label: "Орбита", icon: "fa-moon", count: moons.length || null, html: tabOrbit },
+      { key: "secret", label: "Тайное", icon: "fa-user-secret", html: tabSecret }],
+    tab: opts.tab });
+}
+
+/** Список тел системы по зонам. */
+export function bodiesListHTML(actor, isGM, sel, sysId = actor.id) {
+  const bodies = actor.items.filter(i => i.type === "celestialBody" && !isStar(i));
+  if (!bodies.length) return ixNote("Тела системы не занесены в каталог.");
+  const byId = new Map(bodies.map(b => [b.id, b]));
+  const isInCycle = b => {
+    const seen = new Set([b.id]);
+    let pid = b.system.parentId;
+    while (pid && byId.has(pid)) {
+      if (seen.has(pid)) return true;
+      seen.add(pid);
+      pid = byId.get(pid).system.parentId;
+    }
+    return false;
+  };
+  const zoneKey = b => (b.system.zone && ZONE_ORDER.includes(b.system.zone)) ? b.system.zone : "";
+  const roots = bodies.filter(b => !byId.has(b.system.parentId) || isInCycle(b));
+  const rootIds = new Set(roots.map(b => b.id));
+  const shown = new Set();
+  const rowFor = (b, indent = false) => {
+    if (shown.has(b.id)) return "";
+    shown.add(b.id);
+    const mk = masked(b, isGM), s = b.system;
+    const own = (isGM || s.scouted) ? ownerInfo(s) : null;
+    const childBodies = bodies.filter(m => !rootIds.has(m.id) && m.system.parentId === b.id);
+    const rowHtml = ixRow({
+      icon: bodyIcon(b, isGM),
+      name: `${indent ? "↳ " : ""}${esc(mk ? "Неопознанный сигнал" : b.name)}`,
+      on: sel === b.id,
+      data: { "sv-body": b.id, sys: sysId },
+      meta: `${own ? `<i class="own-dot own-${own.key}"></i>` : ""}${esc(mk ? "" : (s.worldClass && (isGM || s.scouted) ? WORLD_CLASSES[s.worldClass] : BODY_TYPES[s.bodyType]?.label || ""))}${childBodies.length ? ` · ${childBodies.length}☾` : ""}`
+    });
+    return rowHtml + childBodies.map(k => rowFor(k, true)).join("");
+  };
+  const out = [];
+  for (const z of [...ZONE_ORDER, ""]) {
+    const zb = roots.filter(b => zoneKey(b) === z);
+    if (!zb.length) continue;
+    out.push(`<details class="ix-grp" open><summary>${z ? ZONES[z] : "Прочие орбиты"}<em>${zb.length}</em></summary>`);
+    for (const b of zb) out.push(rowFor(b, false));
+    out.push(`</details>`);
+  }
+  const stray = bodies.filter(b => !shown.has(b.id));
+  if (stray.length) {
+    out.push(`<details class="ix-grp" open><summary>Прочие орбиты<em>${stray.length}</em></summary>`);
+    for (const b of stray) out.push(rowFor(b, false));
+    out.push(`</details>`);
+  }
+  return out.join("");
+}

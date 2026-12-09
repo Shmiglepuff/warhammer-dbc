@@ -11,6 +11,7 @@ import {
   ironModForQuality,
   leastQuality
 } from "../constants/implant-mechanics.mjs";
+import { actorItemsArray } from "./utils.mjs";
 
 const Q_LABELS = Object.freeze({
   poor:    "Poor.Q",
@@ -93,10 +94,7 @@ export function normalizeIronQuality(raw) {
 }
 
 function getActorItems(actor) {
-  if (!actor?.items) return [];
-  if (Array.isArray(actor.items)) return actor.items;
-  if (typeof actor.items.values === "function") return [...actor.items.values()];
-  return [...actor.items];
+  return actorItemsArray(actor);
 }
 
 function isImplantInstalled(item) {
@@ -169,7 +167,7 @@ function candidateMatchesAliases(candidateName, aliases) {
   for (const alias of aliases) {
     if (full.includes(alias)) return true;
     for (const h of halves) {
-      if (h === alias || h.includes(alias) || (h.length >= 4 && alias.includes(h))) return true;
+      if (h === alias || h.includes(alias)) return true;
     }
   }
   return false;
@@ -244,7 +242,7 @@ export function evaluateTechIron(actor, ironStr) {
   const required = raw.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
   const candidates = collectIronCandidates(actor);
   const intTot = Number(actor?.system?.characteristics?.int?.total) || 0;
-  const calcIbDelta = (mod) => (mod ? Math.floor((intTot + mod) / 10) - Math.floor(intTot / 10) : 0);
+  const calcIbDelta = (mod) => (mod ? Math.floor(Math.max(0, intTot + mod) / 10) - Math.floor(Math.max(0, intTot) / 10) : 0);
 
   const matched = [];
   const missing = [];

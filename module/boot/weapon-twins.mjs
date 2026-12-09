@@ -62,9 +62,12 @@ Hooks.on("createItem", async (item, options, userId) => {
     if (item.getFlag(TWIN_FLAG, "twinOf")) return;
     // Предмет мог быть удалён, пока грузились библиотеки.
     if (!actor.items.get(item.id)) return;
-    // Уже есть пара (перетащили лист целиком / повторный хук) — не плодим.
+    // Уже есть симметричная пара именно для этого предмета — не плодим.
+    // При дублировании предмета скопированный twinId указывает на чужого двойника (twinOf !== item.id):
+    // такой дубликат обязан получить собственного двойника.
     const existingTwinId = item.getFlag(TWIN_FLAG, "twinId");
-    if (existingTwinId && actor.items.get(existingTwinId)) return;
+    const existingTwin = existingTwinId ? actor.items.get(existingTwinId) : null;
+    if (existingTwin && existingTwin.getFlag(TWIN_FLAG, "twinOf") === item.id) return;
     if (actor.items.some(i => i.getFlag(TWIN_FLAG, "twinOf") === item.id)) return;
 
     const doc = await _twinLookup(link);
@@ -80,7 +83,18 @@ Hooks.on("createItem", async (item, options, userId) => {
     delete obj._id;
     foundry.utils.setProperty(obj, `flags.${TWIN_FLAG}.twinOf`, item.id);
     const [made] = await actor.createEmbeddedDocuments("Item", [obj]);
-    if (made && actor.items.get(item.id)) await item.setFlag(TWIN_FLAG, "twinId", made.id);
+    if (!made) return;
+    if (!actor.items.get(item.id)) {
+      // Носитель удалили во время await createEmbeddedDocuments — убираем осиротевшего двойника.
+      _twinDeleting.add(made.id);
+      try {
+        await actor.deleteEmbeddedDocuments("Item", [made.id]);
+      } finally {
+        _twinDeleting.delete(made.id);
+      }
+      return;
+    }
+    await item.setFlag(TWIN_FLAG, "twinId", made.id);
   } catch (err) {
     console.error("Warhammer DBC | weapon-twins createItem:", err);
   }
@@ -92,11 +106,17 @@ Hooks.on("deleteItem", async (item, options, userId) => {
   if (!(actor instanceof Actor)) return;
   // Это удаление затеяли мы сами — второй раз по кругу не идём.
   if (_twinDeleting.delete(item.id)) return;
-  const partnerId = item.getFlag(TWIN_FLAG, "twinId")
-                 || item.getFlag(TWIN_FLAG, "twinOf");
+  const twinId = item.getFlag(TWIN_FLAG, "twinId");
+  const twinOf = item.getFlag(TWIN_FLAG, "twinOf");
+  const partnerId = twinId || twinOf;
   if (!partnerId) return;
   const partner = actor.items.get(partnerId);
   if (!partner) return;
+  // Проверка симметрии обратной ссылки: удаление дубликата никогда не сносит двойника/носителя оригинала.
+  const isSymmetric = twinId
+    ? partner.getFlag(TWIN_FLAG, "twinOf") === item.id
+    : partner.getFlag(TWIN_FLAG, "twinId") === item.id;
+  if (!isSymmetric) return;
   _twinDeleting.add(partnerId);
   try {
     const deleted = await actor.deleteEmbeddedDocuments("Item", [partnerId]);

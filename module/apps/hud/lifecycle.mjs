@@ -68,6 +68,8 @@ export async function refreshHUD() {
     _lastHtml = html; _lastRenderedKey = key;
     el.innerHTML = html;
     wire(el, actor);
+  } catch (err) {
+    console.error("warhammer-dbc | HUD refresh:", err);
   } finally {
     _busy = false;
     if (_again) { _again = false; scheduleHUD(); }

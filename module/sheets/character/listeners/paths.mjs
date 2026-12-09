@@ -76,17 +76,4 @@ export function bindPaths(html) {
     const row = getPaths()[parseInt(ev.currentTarget.dataset.plost)]; if (!row?.key) return;
     await rollLostChance(this.actor, row, row.grade || "novice");
   });
-
-  // Сворачивание панели Путей (состояние держится между перерисовками)
-  if (this._pathsOpen === false) {
-    html.find(".paths-collapse").addClass("collapsed");
-    html.find(".paths-toggle-btn").text("▸ Пути");
-  }
-  html.find(".paths-toggle-btn").click(ev => {
-    ev.preventDefault();
-    const nowOpen = this._pathsOpen === false; // был свёрнут → разворачиваем
-    this._pathsOpen = nowOpen;
-    html.find(".paths-collapse").toggleClass("collapsed", !nowOpen);
-    ev.currentTarget.textContent = (nowOpen ? "▾" : "▸") + " Пути";
-  });
 }

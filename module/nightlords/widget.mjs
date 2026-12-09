@@ -5,7 +5,7 @@
 //  игроки с Повелителем Ночи создают и тратят Ужас через сокет активного ГМа.
 // ════════════════════════════════════════════════════════════════════════
 import { evalTest, testOpts } from "../helpers/test.mjs";
-import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { LIGHT, sceneState, terrorTier, nightOp, nlData, nlCulture, myActor, esc, hasTalent } from "./core.mjs";
 
@@ -180,10 +180,19 @@ export async function openCreateTerror(actorArg = null) {
     if (!ok) return;
     return ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: card(act, actor, `Автоматически: <b>+${act.terror}</b> Ужаса.`) });
   }
-  // Лучший из вариантов теста по навыку персонажа.
-  const pick = opts.map(o => ({ ...o, total: (Number(actor.system?.skills?.[o.key]?.total) || 0) + o.mod })).sort((a, b) => b.total - a.total)[0];
+  // Лучший из вариантов теста по навыку персонажа (для нетренированного навыка: Характеристика − 20).
+  const SKILL_CHAR = { intimidate: "wp", interrogate: "wp", techUse: "int", security: "int", stealth: "ag" };
+  const skillTotal = (o) => {
+    const raw = actor.system?.skills?.[o.key]?.total;
+    if (raw !== undefined && raw !== null && raw !== "" && typeof raw !== "boolean" && Number.isFinite(Number(raw))) {
+      return Number(raw);
+    }
+    const ck = SKILL_CHAR[o.key];
+    return (Number(actor.system?.characteristics?.[ck]?.total) || 0) - 20;
+  };
+  const pick = opts.map(o => ({ ...o, total: skillTotal(o) + o.mod })).sort((a, b) => b.total - a.total)[0];
   const signMod = res.sign && /Знак Ночи/.test(act.name) ? 10 : 0;
-  const charKey = { intimidate: "wp", interrogate: "wp", techUse: "int", security: "int", stealth: "ag" }[pick.key];
+  const charKey = SKILL_CHAR[pick.key];
   const fatPen = evaluateFatiguePenalty(actor, charKey).penalty;
   const target = pick.total + res.mod + signMod + fatPen;
   const roll = await new Roll("1d100").evaluate();

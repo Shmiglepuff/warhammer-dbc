@@ -119,12 +119,13 @@ export class MutationMixin {
         centerPicker(html);
         html.find(".pick-add").on("click", async ev => {
           ev.preventDefault(); ev.stopPropagation();
+          const row = ev.currentTarget.closest(".pick-row");
           const { name, god } = ev.currentTarget.dataset;
           const data = foundry.utils.deepClone(mutationItemData(name, god));
           delete data.folder; delete data.folderParent;
           await this.actor.createEmbeddedDocuments("Item", [data]);
           ui.notifications.info(`Добавлено: ${name}`);
-          ev.currentTarget.closest(".pick-row")?.classList.add("just-added");
+          row?.classList.add("just-added");
         });
         const toggle = (r) => {
           const d = r.querySelector(".pick-desc"), e = r.querySelector(".pick-exp");

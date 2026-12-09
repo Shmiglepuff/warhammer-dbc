@@ -1,16 +1,18 @@
 // module/combat/damage/relay.mjs
 // Применение урона к токенам, GM-релей чужих целей и подбор кандидатов.
 
-import { validateDamageRelay, sendGmRequest, registerGmRequestHandler, installGmRelay } from "../../helpers/socket-auth.mjs";
+import {
+  validateDamageRelay,
+  resolveAuthorizedScene,
+  sendGmRequest,
+  registerGmRequestHandler,
+  installGmRelay
+} from "../../helpers/socket-auth.mjs";
+import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 import { applyDamageToActor } from "./apply-character.mjs";
 import { applyVolleyToHorde } from "./apply-horde.mjs";
 
 const getDialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
-
-function _safeUuidSync(u) {
-  if (!u || typeof globalThis.fromUuidSync !== "function") return null;
-  try { return globalThis.fromUuidSync(u); } catch { return null; }
-}
 
 /** Применить урон к токену: свой — сразу, чужой — через активного ГМа (User-флаг релей). */
 export async function applyDamageToToken(token, damageData, { attackMessageId = "" } = {}) {
@@ -75,14 +77,14 @@ export function registerDamageRelay() {
     try { doc = await fromUuid(msg.tokenUuid); } catch { doc = null; }
     const actor = doc?.actor;
     const message = msg.attackMessageId ? game.messages?.get(msg.attackMessageId) : null;
-    const tokenScene = doc?.parent?.tokens ? doc.parent : null;
-    const reqScene = requester.viewedScene ? game.scenes?.get(requester.viewedScene) : null;
+    const scene = resolveAuthorizedScene(doc, requester);
     const check = validateDamageRelay({ ...msg, userId: requester.id }, {
       users: game.users,
       actor,
+      token: doc,
       message,
       combat: game.combat,
-      scene: tokenScene ?? reqScene ?? canvas?.scene
+      scene
     });
     if (!check.ok) {
       console.warn(`Warhammer DBC | whApplyDamage отклонён: ${check.reason}`, msg);
@@ -96,7 +98,7 @@ export function registerDamageRelay() {
 export function damageCandidates(storedUuids = []) {
   const targets = [...(game.user?.targets ?? [])];
   if (targets.length) return targets;
-  const stored = (storedUuids || []).map(_safeUuidSync).filter(Boolean).map(d => d.object ?? d);
+  const stored = (storedUuids || []).map(safeUuidSync).filter(Boolean).map(d => d.object ?? d);
   if (stored.length) return stored;
   return canvas.tokens?.controlled ?? [];
 }

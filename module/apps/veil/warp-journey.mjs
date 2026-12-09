@@ -41,7 +41,9 @@ export function buildJourneyData(app) {
   const opts = (cur) => skills.map(s => ({ value: s.value, label: s.label, selected: s.value === cur }));
 
   return {
-    ships, shipName: ship?.name || "", hasNav: !!nav,
+    ships: ships.map(s => ({ ...s, selected: s.id === J.shipId })),
+    shipId: J.shipId,
+    shipName: ship?.name || "", hasNav: !!nav,
     gellar: J.gellar, occulum: J.occulum, warpEngineDmg: J.warpEngineDmg, emergency: J.emergency,
     entryLoc: J.entryLoc, entryLocations: ENTRY_LOCATIONS.map(l => ({ ...l, selected: l.key === J.entryLoc })),
     stability: J.stability, stabilityMult: J.stabilityMult,
@@ -100,12 +102,12 @@ export async function rollNavigation(app) {
   }, chatMode()));
 }
 
-export function postNavPower(app, id) {
+export async function postNavPower(app, id) {
   const actor = resolveNavigator(app);
   const item = actor?.items.get(id);
   if (!item) return;
   const s = item.system;
-  ChatMessage.create(applyChatMode({
+  await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `<div class="wh-roll-result">
       <div class="roll-header">${veilIcon("eye")} Сила Навигатора: ${esc(item.name)}</div>

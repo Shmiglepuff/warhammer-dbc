@@ -79,7 +79,7 @@ export async function nameSets() {
     ...(e.talents || []).map(t => Array.isArray(t) ? t[0] : t?.name).filter(Boolean).map(n => `talent::${n}`),
     ...(e.traits || []).map(t => Array.isArray(t) ? t[0] : t?.name).filter(Boolean).map(n => `trait::${n}`)
   ]);
-  const NLL = await import("../nightlords/library.mjs");
+  const NLL = await import("../constants/nightlords-library.mjs");
   const LOY = await import("../constants/loyalists.mjs");
   const IMP = await import("../constants/imperial-arsenal.mjs");
   _sets = {
@@ -170,12 +170,34 @@ export async function organizeLibraries({ quiet = false } = {}) {
  * так «Мутации и Дары Богов» висели отдельно от остальных библиотек.)
  */
 export async function ensurePackFolders() {
-  const walk = (list, out = []) => { for (const f of list || []) { for (const p of f.packs || []) out.push([p, f.name]); walk(f.folders, out); } return out; };
-  const want = new Map(walk(game.system.packFolders ?? game.system.toObject?.().packFolders));
+  const roots = game.system.packFolders ?? game.system.toObject?.().packFolders ?? [];
+  const folderByPack = new Map();
+  const ensureTree = async (list, parentId = null) => {
+    for (const def of list || []) {
+      let folder = game.folders.find(f =>
+        f.type === "Compendium"
+        && f.name === def.name
+        && ((f.folder?.id ?? null) === parentId)
+      );
+      if (!folder && typeof Folder?.create === "function") {
+        folder = await Folder.create({
+          name: def.name,
+          type: "Compendium",
+          sorting: def.sorting || "m",
+          ...(parentId ? { folder: parentId } : {})
+        });
+      }
+      if (!folder) continue;
+      for (const p of def.packs || []) folderByPack.set(p, folder);
+      if (Array.isArray(def.folders) && def.folders.length) {
+        await ensureTree(def.folders, folder.id);
+      }
+    }
+  };
+  await ensureTree(roots, null);
   for (const pack of game.packs.filter(p => p.metadata.packageName === NS)) {
     if (pack.folder) continue;
-    const fname = want.get(pack.metadata.name);
-    const folder = fname && game.folders.find(f => f.type === "Compendium" && f.name === fname);
+    const folder = folderByPack.get(pack.metadata.name);
     if (folder) await pack.configure({ folder: folder.id });
   }
 }

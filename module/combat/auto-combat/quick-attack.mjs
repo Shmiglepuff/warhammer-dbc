@@ -10,7 +10,7 @@ import { getCommandModifiers } from "../command.mjs";
 import { computeAimBonus, computeTargetAttackModifiers } from "../target-modifiers.mjs";
 import { vehicleTargetAttackMods } from "../vehicle-defense.mjs";
 import { _executeAttackRoll } from "../attack.mjs";
-import { evaluateFatiguePenalty } from "../../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 
 export async function executeQuickAttack(actor, item, targetToken = null) {
   if (!actor || !item) return null;

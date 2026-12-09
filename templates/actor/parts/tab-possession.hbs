@@ -6,29 +6,29 @@
   <div class="poss-runeband" aria-hidden="true">
     <svg viewBox="0 0 384 28" preserveAspectRatio="xMinYMid slice">
       <defs>
-        <g id="tt-r1-{{actor.id}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 3 L5 25 M5 14 L15 8 M5 14 L15 20"/></g>
-        <g id="tt-r2-{{actor.id}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M10 3 L4 25 L16 25 Z M10 10 L10 25"/></g>
-        <g id="tt-r3-{{actor.id}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 5 C15 5 15 23 5 23 M5 14 L16 14"/></g>
-        <g id="tt-r4-{{actor.id}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 4 L16 4 M10 4 L10 24 M4 24 L16 24"/></g>
-        <g id="tt-r5-{{actor.id}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="10" cy="14" r="7"/><path d="M10 5 L10 23"/></g>
-        <g id="tt-r6-{{actor.id}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 3 L11 14 L5 25 M11 14 L17 9 M11 14 L17 19"/></g>
-        <g id="tt-r7-{{actor.id}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 3 L5 25 M5 3 L14 3 L14 12 L5 12 M14 12 L17 25"/></g>
-        <g id="tt-r8-{{actor.id}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 25 L10 3 L16 25 M6 18 L14 18"/></g>
-        <g id="tt-r9-{{actor.id}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 5 L16 5 L9 14 L16 23 L4 23 M9 14 L4 14"/></g>
-        <g id="tt-r10-{{actor.id}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 3 L15 7 L4 14 L15 18 L4 24"/></g>
+        <g id="tt-r1-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 3 L5 25 M5 14 L15 8 M5 14 L15 20"/></g>
+        <g id="tt-r2-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M10 3 L4 25 L16 25 Z M10 10 L10 25"/></g>
+        <g id="tt-r3-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 5 C15 5 15 23 5 23 M5 14 L16 14"/></g>
+        <g id="tt-r4-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 4 L16 4 M10 4 L10 24 M4 24 L16 24"/></g>
+        <g id="tt-r5-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="10" cy="14" r="7"/><path d="M10 5 L10 23"/></g>
+        <g id="tt-r6-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 3 L11 14 L5 25 M11 14 L17 9 M11 14 L17 19"/></g>
+        <g id="tt-r7-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 3 L5 25 M5 3 L14 3 L14 12 L5 12 M14 12 L17 25"/></g>
+        <g id="tt-r8-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 25 L10 3 L16 25 M6 18 L14 18"/></g>
+        <g id="tt-r9-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 5 L16 5 L9 14 L16 23 L4 23 M9 14 L4 14"/></g>
+        <g id="tt-r10-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4 3 L15 7 L4 14 L15 18 L4 24"/></g>
       </defs>
       <g class="poss-runeband-scroll">
         <g>
-          <use href="#tt-r1-{{actor.id}}"  x="0"/>   <use href="#tt-r6-{{actor.id}}"  x="24"/>  <use href="#tt-r3-{{actor.id}}"  x="48"/>  <use href="#tt-r9-{{actor.id}}"  x="72"/>
-          <use href="#tt-r2-{{actor.id}}"  x="96"/>  <use href="#tt-r7-{{actor.id}}"  x="120"/> <use href="#tt-r10-{{actor.id}}" x="144"/> <use href="#tt-r5-{{actor.id}}"  x="168"/>
-          <use href="#tt-r4-{{actor.id}}"  x="192"/> <use href="#tt-r8-{{actor.id}}"  x="216"/> <use href="#tt-r6-{{actor.id}}"  x="240"/> <use href="#tt-r1-{{actor.id}}"  x="264"/>
-          <use href="#tt-r9-{{actor.id}}"  x="288"/> <use href="#tt-r3-{{actor.id}}"  x="312"/> <use href="#tt-r7-{{actor.id}}"  x="336"/> <use href="#tt-r10-{{actor.id}}" x="360"/>
+          <use href="#tt-r1-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="0"/>   <use href="#tt-r6-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="24"/>  <use href="#tt-r3-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="48"/>  <use href="#tt-r9-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="72"/>
+          <use href="#tt-r2-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="96"/>  <use href="#tt-r7-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="120"/> <use href="#tt-r10-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" x="144"/> <use href="#tt-r5-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="168"/>
+          <use href="#tt-r4-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="192"/> <use href="#tt-r8-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="216"/> <use href="#tt-r6-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="240"/> <use href="#tt-r1-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="264"/>
+          <use href="#tt-r9-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="288"/> <use href="#tt-r3-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="312"/> <use href="#tt-r7-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="336"/> <use href="#tt-r10-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" x="360"/>
         </g>
         <g transform="translate(384,0)">
-          <use href="#tt-r1-{{actor.id}}"  x="0"/>   <use href="#tt-r6-{{actor.id}}"  x="24"/>  <use href="#tt-r3-{{actor.id}}"  x="48"/>  <use href="#tt-r9-{{actor.id}}"  x="72"/>
-          <use href="#tt-r2-{{actor.id}}"  x="96"/>  <use href="#tt-r7-{{actor.id}}"  x="120"/> <use href="#tt-r10-{{actor.id}}" x="144"/> <use href="#tt-r5-{{actor.id}}"  x="168"/>
-          <use href="#tt-r4-{{actor.id}}"  x="192"/> <use href="#tt-r8-{{actor.id}}"  x="216"/> <use href="#tt-r6-{{actor.id}}"  x="240"/> <use href="#tt-r1-{{actor.id}}"  x="264"/>
-          <use href="#tt-r9-{{actor.id}}"  x="288"/> <use href="#tt-r3-{{actor.id}}"  x="312"/> <use href="#tt-r7-{{actor.id}}"  x="336"/> <use href="#tt-r10-{{actor.id}}" x="360"/>
+          <use href="#tt-r1-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="0"/>   <use href="#tt-r6-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="24"/>  <use href="#tt-r3-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="48"/>  <use href="#tt-r9-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="72"/>
+          <use href="#tt-r2-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="96"/>  <use href="#tt-r7-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="120"/> <use href="#tt-r10-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" x="144"/> <use href="#tt-r5-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="168"/>
+          <use href="#tt-r4-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="192"/> <use href="#tt-r8-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="216"/> <use href="#tt-r6-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="240"/> <use href="#tt-r1-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="264"/>
+          <use href="#tt-r9-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="288"/> <use href="#tt-r3-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="312"/> <use href="#tt-r7-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  x="336"/> <use href="#tt-r10-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" x="360"/>
         </g>
       </g>
     </svg>
@@ -39,14 +39,14 @@
     <div class="poss-sigil" data-tooltip="{{possession.meta.godLabel}}">
       <svg class="poss-rune-ring" viewBox="0 0 100 100" aria-hidden="true">
         <g class="poss-rune-ring-spin">
-          <use href="#tt-r1-{{actor.id}}"  transform="translate(46,2)  scale(0.5)"/>
-          <use href="#tt-r6-{{actor.id}}"  transform="rotate(45 50 50)  translate(46,2) scale(0.5)"/>
-          <use href="#tt-r3-{{actor.id}}"  transform="rotate(90 50 50)  translate(46,2) scale(0.5)"/>
-          <use href="#tt-r9-{{actor.id}}"  transform="rotate(135 50 50) translate(46,2) scale(0.5)"/>
-          <use href="#tt-r2-{{actor.id}}"  transform="rotate(180 50 50) translate(46,2) scale(0.5)"/>
-          <use href="#tt-r7-{{actor.id}}"  transform="rotate(225 50 50) translate(46,2) scale(0.5)"/>
-          <use href="#tt-r5-{{actor.id}}"  transform="rotate(270 50 50) translate(46,2) scale(0.5)"/>
-          <use href="#tt-r8-{{actor.id}}"  transform="rotate(315 50 50) translate(46,2) scale(0.5)"/>
+          <use href="#tt-r1-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  transform="translate(46,2)  scale(0.5)"/>
+          <use href="#tt-r6-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  transform="rotate(45 50 50)  translate(46,2) scale(0.5)"/>
+          <use href="#tt-r3-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  transform="rotate(90 50 50)  translate(46,2) scale(0.5)"/>
+          <use href="#tt-r9-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  transform="rotate(135 50 50) translate(46,2) scale(0.5)"/>
+          <use href="#tt-r2-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  transform="rotate(180 50 50) translate(46,2) scale(0.5)"/>
+          <use href="#tt-r7-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  transform="rotate(225 50 50) translate(46,2) scale(0.5)"/>
+          <use href="#tt-r5-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  transform="rotate(270 50 50) translate(46,2) scale(0.5)"/>
+          <use href="#tt-r8-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}"  transform="rotate(315 50 50) translate(46,2) scale(0.5)"/>
         </g>
       </svg>
       <div class="poss-sigil-mask"

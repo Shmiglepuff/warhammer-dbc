@@ -7,12 +7,12 @@ import { qualityEffects }                        from "../../constants/quality.m
 import { splinterFullAutoTearing }               from "../../constants/drukhari-splinter.mjs";
 import { talentRollFx }                          from "../../constants/talent-mechanics.mjs";
 import { hasHomeworld }                          from "../../constants/homeworlds.mjs";
+import { actorItemsArray }                       from "../../helpers/utils.mjs";
 
 function _findActorItem(actor, id) {
   if (!actor || !id) return null;
   if (typeof actor.items?.get === "function") return actor.items.get(id) || null;
-  if (Array.isArray(actor.items)) return actor.items.find(i => i?.id === id) || null;
-  return null;
+  return actorItemsArray(actor).find(i => i?.id === id) || null;
 }
 
 export const FERAL_OLD_WAYS_NOTE = "Старые Пути (Дикий мир): оружие теряет Primitive и получает Proven (3).";
@@ -230,9 +230,7 @@ export function buildAttackProfile(actor, item, rofMode, opts = {}) {
       })
     : { dmg: 0, pen: 0, deg: 0, reliability: 0, props: [], tearingExtra: 0, critBonus: 0, bonusDice: 0, bonusFormulas: [], notes: [] };
   for (const tp of tfx.props) {
-    const ex = mergedEntries.find(x => x.key === tp.key);
-    if (ex) ex.rating = Math.max(Number(ex.rating) || 0, tp.rating || 0);
-    else mergedEntries.push({ rating2: 0, ...tp });
+    mergePropEntry(mergedEntries, tp);
   }
 
   // Максимальный режим (Maximal, стр. 168): добавляет Blast (2) до сборки свойств,

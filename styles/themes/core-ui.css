@@ -290,5 +290,14 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .45; cu
 html { --wh-tier1: #c8834a; --wh-tier2: #c9d3dc; --wh-tier3: #ffcf5a; }
 
 /* Выпадающие списки не переносят выбранный текст на вторую строку (в узком
-   окне от «Левый борт (ЛБ)» оставались обрывки) — режут многоточием. */
-select { white-space: nowrap !important; text-overflow: ellipsis; overflow: hidden; }
+   окне от «Левый борт (ЛБ)» оставались обрывки) — режут многоточием.
+   Ограничено только поверхностями Warhammer DBC, чтобы не затрагивать сторонние диалоги Foundry. */
+.warhammer-dbc select,
+.wh-window select,
+.wh-dialog select,
+.wh-hud select,
+#wh-hud select,
+#wh-sector select,
+.wh-sheet select,
+.wh-cog select,
+.wh-cgn select { white-space: nowrap !important; text-overflow: ellipsis; overflow: hidden; }

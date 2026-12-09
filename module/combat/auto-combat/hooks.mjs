@@ -1,7 +1,13 @@
 // module/combat/auto-combat/hooks.mjs
 // Регистрация настроек, боевых хуков и атомарного GM-релея whAttackResolution.
 
-import { validateAttackResolution, registerGmRequestHandler, installGmRelay } from "../../helpers/socket-auth.mjs";
+import {
+  validateAttackResolution,
+  resolveAuthorizedScene,
+  registerGmRequestHandler,
+  installGmRelay
+} from "../../helpers/socket-auth.mjs";
+import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 import { resetTurnBudget } from "./budget.mjs";
 import { mergeAttackResolution } from "./resolution.mjs";
 
@@ -17,11 +23,6 @@ function _enqueueMsgResolution(messageId, fn) {
   });
   _resWriteQueues.set(messageId, cleanup);
   return next;
-}
-
-function _safeUuidSync(u) {
-  if (!u || typeof globalThis.fromUuidSync !== "function") return null;
-  try { return globalThis.fromUuidSync(u); } catch { return null; }
 }
 
 /** Идемпотентная регистрация настроек и хуков Боевого Режиссёра. */
@@ -80,17 +81,14 @@ export function registerAutoCombat() {
         if (!m) return;
         const storedUuids = m.getFlag?.(NS, "targets") || [];
         const tokUuid = msg?.resolution?.defenderTokenUuid || storedUuids[0] || "";
-        const doc = tokUuid ? _safeUuidSync(tokUuid) : null;
-        const tokenScene = doc?.parent?.tokens ? doc.parent : null;
-        const viewed = requester.viewedScene ? game.scenes?.get(requester.viewedScene) : null;
-        const viewedAllowed = Boolean(viewed && (viewed.active || viewed.testUserPermission?.(requester, "OBSERVER")));
-        const scene = tokenScene ?? (viewedAllowed ? viewed : null) ?? canvas?.scene ?? null;
+        const doc = tokUuid ? safeUuidSync(tokUuid) : null;
+        const scene = resolveAuthorizedScene(doc, requester);
 
         const check = validateAttackResolution({ ...msg, userId: requester.id }, {
           users: game.users,
           message: m,
           actors: game.actors,
-          resolveUuid: globalThis.fromUuidSync,
+          resolveUuid: safeUuidSync,
           combat: game.combat,
           scene
         });

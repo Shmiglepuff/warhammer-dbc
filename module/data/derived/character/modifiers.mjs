@@ -4,6 +4,7 @@
 // расширенные болезни, хоумрул Астартес, одержимость, гемункул (до Int),
 // поля клонирования/голо, физиология и проворность, разрешение Natural Armour vs Machine.
 
+import { IMPROVEMENT_BONUS } from "../../../constants/characteristics.mjs";
 import { HAEM_STAGES, isHaemonculus } from "../../../constants/haemonculus.mjs";
 import { isActiveGearOrTool, POWER_SYSTEM_ARMOR_TYPES } from "../../../combat/armor-mods.mjs";
 import { cloneFieldTier } from "../../../constants/drukhari-gear.mjs";
@@ -21,7 +22,7 @@ import { _getFlag, _findItem, _hasChaosPatron } from "./predicates.mjs";
 export function collectCharacterModifiers(ctx) {
   const {
     actor, system, actorType, items, itemsById, buckets, chars,
-    psyBasePR, psyScaleCurPR, preCharBonuses
+    drugCharMods, psyBasePR, psyScaleCurPR, preCharBonuses
   } = ctx;
 
   const traitCharBonus = {};
@@ -211,8 +212,10 @@ export function collectCharacterModifiers(ctx) {
             Object.entries(chars).map(([ck, cObj]) => {
               const baseVal = Number(cObj?.base) || 0;
               const advVal  = Number(cObj?.advance) || 0;
+              const impVal  = IMPROVEMENT_BONUS[cObj?.improvement] || 0;
+              const drugVal = drugCharMods?.[ck] || 0;
               const rawTot  = baseVal > 0
-                ? Math.min(ck === "inf" ? 999 : 100, Math.max(0, baseVal + advVal))
+                ? Math.min(ck === "inf" ? 999 : 100, Math.max(0, baseVal + advVal + impVal + drugVal))
                 : (Number(cObj?.total ?? cObj?.value) || 0);
               return [ck, { ...(cObj || {}), total: rawTot, bonus: preCharBonuses[ck] ?? 0 }];
             })

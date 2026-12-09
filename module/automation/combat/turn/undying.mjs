@@ -36,6 +36,20 @@ export function isUndyingExpired(actor) {
   return Boolean(state && (state.expired || state.remaining <= 0));
 }
 
+/** Снять устаревшие флаги обратного отсчёта Undying, если актор вылечился (`wounds > 0 && critical <= 0`). */
+export async function clearStaleUndyingFlags(actor, { force = false } = {}) {
+  if (!actor) return false;
+  const hasRounds = getAutoFlag(actor, FLAG_UNDYING_ROUNDS) !== undefined;
+  const hasLethal = getAutoFlag(actor, "undyingLethal") !== undefined;
+  if (!hasRounds && !hasLethal) return false;
+  const wounds = Number(actor.system?.wounds?.value) || 0;
+  const critical = Number(actor.system?.wounds?.critical) || 0;
+  if (!force && !(wounds > 0 && critical <= 0)) return false;
+  if (hasRounds) await unsetFlag(actor, MODULE_ID, FLAG_UNDYING_ROUNDS);
+  if (hasLethal) await unsetFlag(actor, MODULE_ID, "undyingLethal");
+  return true;
+}
+
 /** Проверить наличие черты Undying / Неумирающий. */
 export function actorHasUndying(actor) {
   return hasItemBySlugOrPattern(actor, {
@@ -95,8 +109,8 @@ export async function resolveUndyingStatus(actor, opts = {}) {
     };
   }
 
-  // Стабилизация: критические раны полностью вылечены (даже если статус dead ещё висит)
-  if (hasStored && critical <= 0 && (!isLethal || wounds > 0)) {
+  // Стабилизация: критические раны полностью вылечены (даже если статус dead ещё не сняли вручную)
+  if (hasStored && critical <= 0) {
     if (!opts.dryRun) {
       await unsetFlag(actor, MODULE_ID, FLAG_UNDYING_ROUNDS);
       if (getAutoFlag(actor, "undyingLethal") !== undefined) {

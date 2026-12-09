@@ -117,6 +117,7 @@ export async function openGearPicker(sheet) {
       });
       html.find(".pick-add").on("click", async ev => {
         ev.preventDefault(); ev.stopPropagation();
+        const row = ev.currentTarget.closest(".pick-row");
         const doc = await fromUuid(ev.currentTarget.dataset.uuid);
         if (!doc) return;
         const obj = doc.toObject();
@@ -125,7 +126,7 @@ export async function openGearPicker(sheet) {
         delete obj.sort;
         await actor.createEmbeddedDocuments("Item", [obj]);
         ui.notifications.info(`Добавлено: ${doc.name}`);
-        ev.currentTarget.closest(".pick-row")?.classList.add("just-added");
+        row?.classList.add("just-added");
       });
       const toggle = (r) => {
         const d = r.querySelector(".pick-desc"), e = r.querySelector(".pick-exp");

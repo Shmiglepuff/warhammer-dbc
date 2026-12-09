@@ -219,11 +219,11 @@ export function jamThreshold(auto) {
 
 // ─── Отображение в чате ───────────────────────────────────────────────────────
 
-/** Подставляет рейтинги X/Y в текст напоминания. */
+/** Подставляет рейтинги X/Y в текст напоминания (с экранированием). */
 function fillRating(text, p) {
   let t = String(text || "");
-  if (p.def.rating)  t = t.replace(/\bX\b/g, String(p.rating ?? 0));
-  if (p.def.rating2) t = t.replace(/\bY\b/g, String(p.rating2 ?? 0));
+  if (p.def.rating)  t = t.replace(/\bX\b/g, esc(p.rating ?? 0));
+  if (p.def.rating2) t = t.replace(/\bY\b/g, esc(p.rating2 ?? 0));
   return t;
 }
 

@@ -13,7 +13,7 @@ import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { evalTest, testOpts } from "../helpers/test.mjs";
-import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { SYS, VIRTUE_MIRROR as MIRROR, GOD_RU, virtueFromGod as unmirror } from "./shared.mjs";
 
 export const LOYAL_SIGNS = [
@@ -126,17 +126,26 @@ export function registerCorruptionHooks() {
   Hooks.on("renderChatMessageHTML", (msg, html) => {
     html.querySelector?.(".loy-ins-test")?.addEventListener("click", async (ev) => {
       const b = ev.currentTarget;
+      if (b.disabled) return;
+      b.disabled = true;
       const doc = typeof fromUuid === "function" ? await fromUuid(b.dataset.actor).catch(() => null) : null;
       const actor = doc?.actor ?? doc;
-      if (!actor?.isOwner) return ui.notifications.warn("Бросает владелец персонажа.");
-      const fatPen = evaluateFatiguePenalty(actor, "wp").penalty;
-      const thr = (Number(actor.system.characteristics?.wp?.total) || 0) + Number(b.dataset.mod || 0) + fatPen;
-      const r = await new Roll("1d100").evaluate();
-      const t = evalTest(r.total, thr, testOpts(actor, "wp"));
-      ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [r], sound: CONFIG.sounds.dice,
-        content: card("Порог Безумия — тест W", `<div class="roll-threshold">Порог <b>${thr}</b>${fatPen ? ` (Усталость ${fatPen})` : ""}, бросок <b>${r.total}</b></div>
-          <div class="roll-outcome">${t.success ? `<span class="roll-success">Выдержал (${t.deg} ст.).</span>` : `<span class="roll-failure">Провал (${t.deg} ст.): Ментальное Расстройство — бросок на вкладке Показателей («Расстройство»).</span>`}</div>`) }, chatMode()));
-      b.disabled = true;
+      if (!actor?.isOwner) {
+        b.disabled = false;
+        return ui.notifications.warn("Бросает владелец персонажа.");
+      }
+      try {
+        const fatPen = evaluateFatiguePenalty(actor, "wp").penalty;
+        const thr = (Number(actor.system.characteristics?.wp?.total) || 0) + Number(b.dataset.mod || 0) + fatPen;
+        const r = await new Roll("1d100").evaluate();
+        const t = evalTest(r.total, thr, testOpts(actor, "wp"));
+        ChatMessage.create(applyChatMode({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [r], sound: CONFIG.sounds.dice,
+          content: card("Порог Безумия — тест W", `<div class="roll-threshold">Порог <b>${thr}</b>${fatPen ? ` (Усталость ${fatPen})` : ""}, бросок <b>${r.total}</b></div>
+            <div class="roll-outcome">${t.success ? `<span class="roll-success">Выдержал (${t.deg} ст.).</span>` : `<span class="roll-failure">Провал (${t.deg} ст.): Ментальное Расстройство — бросок на вкладке Показателей («Расстройство»).</span>`}</div>`) }, chatMode()));
+      } catch (err) {
+        b.disabled = false;
+        console.error("Warhammer DBC | loy-ins-test:", err);
+      }
     });
   });
 }

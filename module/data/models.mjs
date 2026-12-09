@@ -25,11 +25,43 @@ const _isPlainObject = (v) => (typeof globalThis.foundry?.utils?.getType === "fu
 
 const _UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
+function _isDataOperator(v) {
+  if (!v || typeof v !== "object") return false;
+  const ops = globalThis.foundry?.data?.operators;
+  if (ops) {
+    if (ops.ForcedDeletion && v instanceof ops.ForcedDeletion) return true;
+    if (ops.ForcedReplacement && v instanceof ops.ForcedReplacement) return true;
+  }
+  const name = v.constructor?.name;
+  return name === "ForcedDeletion" || name === "ForcedReplacement";
+}
+
+function _isForcedDeletion(v) {
+  if (!v || typeof v !== "object") return false;
+  const ops = globalThis.foundry?.data?.operators;
+  if (ops?.ForcedDeletion && v instanceof ops.ForcedDeletion) return true;
+  return v.constructor?.name === "ForcedDeletion";
+}
+
 function _preserveUnknownKeys(raw, cleaned, knownFields) {
   if (!raw || !cleaned || typeof cleaned !== "object") return cleaned;
   const known = knownFields || {};
+  const deletedKeys = new Set();
   for (const [k, v] of Object.entries(raw)) {
-    if (k.startsWith("-=") || _UNSAFE_KEYS.has(k)) continue;
+    if (k.startsWith("-=")) {
+      const target = k.slice(2);
+      if (target && !_UNSAFE_KEYS.has(target)) {
+        deletedKeys.add(target);
+        if (!(target in known) && target in cleaned) delete cleaned[target];
+      }
+    } else if (_isForcedDeletion(v)) {
+      deletedKeys.add(k);
+      if (!(k in known) && k in cleaned) delete cleaned[k];
+    }
+  }
+  for (const [k, v] of Object.entries(raw)) {
+    if (k.startsWith("-=") || k.startsWith("==") || _UNSAFE_KEYS.has(k)) continue;
+    if (deletedKeys.has(k) || _isDataOperator(v)) continue;
     if (!(k in known) && !(k in cleaned) && v !== undefined) {
       cleaned[k] = v;
     }
@@ -48,10 +80,10 @@ class _FallbackDataField {
     return typeof this.initial === "function" ? this.initial(data) : this.initial;
   }
   _cast(value) { return value; }
-  _cleanType(value, _options) { return value; }
-  clean(value, options = {}) {
+  _cleanType(value, _options, _state) { return value; }
+  clean(value, options = {}, _state = {}) {
     if (value === undefined) return this.getInitialValue();
-    return this._cleanType(this._cast(value), options);
+    return this._cleanType(this._cast(value), options, _state);
   }
 }
 
@@ -67,11 +99,11 @@ class _FallbackSchemaField extends _FallbackDataField {
     super(options);
     this.fields = fieldsObj;
   }
-  _cleanType(data, options = {}) {
+  _cleanType(data, options = {}, _state = {}) {
     const out = {};
     for (const [k, field] of Object.entries(this.fields)) {
       if (options?.partial && !(k in data)) continue;
-      out[k] = field.clean(data[k], options);
+      out[k] = field.clean(data[k], options, _state);
     }
     return out;
   }
@@ -86,8 +118,8 @@ class _FallbackTypeDataModel {
   }
   static defineSchema() { return {}; }
   static migrateData(source) { return source; }
-  static cleanData(source = {}, options = {}) {
-    return this.schema.clean(source, options);
+  static cleanData(source = {}, options = {}, _state = {}) {
+    return this.schema.clean(source, options, _state);
   }
 }
 
@@ -171,7 +203,18 @@ class LooseArrayField extends fields.ArrayField {
   _cast(value) {
     if (Array.isArray(value)) return value;
     if (value === null || value === undefined || value === "") return this.getInitialValue();
-    if (_isPlainObject(value)) return Object.values(value);
+    if (_isPlainObject(value)) {
+      const keys = Object.keys(value);
+      if (!keys.length) return this.getInitialValue();
+      const numKeys = [];
+      for (const k of keys) {
+        if (k.startsWith("-=") || k.startsWith("==")) continue;
+        if (/^\d+$/.test(k)) numKeys.push(k);
+        else return this.getInitialValue();
+      }
+      if (!numKeys.length) return this.getInitialValue();
+      return numKeys.sort((a, b) => Number(a) - Number(b)).map(k => value[k]);
+    }
     return [value];
   }
 }
@@ -191,9 +234,9 @@ class LooseSchemaField extends fields.SchemaField {
   _cast(value) {
     return (value && typeof value === "object" && !Array.isArray(value)) ? value : {};
   }
-  _cleanType(data, options) {
+  _cleanType(data, options, _state = {}) {
     const raw = (data && typeof data === "object" && !Array.isArray(data)) ? { ...data } : null;
-    const cleaned = super._cleanType(data, options);
+    const cleaned = super._cleanType(data, options, _state);
     return _preserveUnknownKeys(raw, cleaned, this.fields);
   }
 }
@@ -234,9 +277,9 @@ class WarhammerSystemModel extends BaseTypeDataModel {
   }
 
   /** Не выбрасываем неизвестные ключи корневого уровня из старых данных (v13 и v14). */
-  static cleanData(source = {}, options = {}) {
+  static cleanData(source = {}, options = {}, _state = {}) {
     const raw = (source && typeof source === "object" && !Array.isArray(source)) ? { ...source } : null;
-    const cleaned = super.cleanData(source, options);
+    const cleaned = super.cleanData(source, options, _state);
     return _preserveUnknownKeys(raw, cleaned, this.schema?.fields);
   }
 }

@@ -1,0 +1,88 @@
+{{!-- Вкладка «Отряд и Состав» Командного Пульта --}}
+<section class="cc-card">
+  <div class="cc-sec-title"><i class="fa-solid fa-sliders"></i> Параметры Отряда</div>
+  <div class="cc-form-grid">
+    <label>Название отряда
+      <input type="text" data-cc-meta="name" value="{{sq.name}}" {{#unless canManage}}disabled{{/unless}}/>
+    </label>
+    <label>Роль командующего
+      <select data-cc-meta="role" {{#unless canManage}}disabled{{/unless}}>
+        {{#each roles}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </label>
+    <label>Командир / Дрессировщик
+      <select data-cc-meta="commanderId" {{#unless canManage}}disabled{{/unless}}>
+        <option value="">— выберите актёра —</option>
+        {{#each leaderActors}}<option value="{{id}}" {{#if isCmd}}selected{{/if}}>{{name}}</option>{{/each}}
+      </select>
+    </label>
+    <label>Делегирующий Лидер (необяз.)
+      <select data-cc-meta="leaderId" {{#unless canManage}}disabled{{/unless}}>
+        <option value="">— нет (личный авторитет) —</option>
+        {{#each leaderActors}}<option value="{{id}}" {{#if isLdr}}selected{{/if}}>{{name}}</option>{{/each}}
+      </select>
+    </label>
+    <label>Стартовая Слаженность (−30..+30)
+      <input type="number" min="-30" max="30" step="5" data-cc-meta="baseCohesion" value="{{sq.baseCohesion}}" {{#unless canManage}}disabled{{/unless}}/>
+    </label>
+  </div>
+  <p class="cc-note">{{sq.roleHint}}</p>
+</section>
+
+<section class="cc-card">
+  <div class="cc-sec-head">
+    <div class="cc-sec-title"><i class="fa-solid fa-users"></i> Подчинённые ({{sq.memberCount}} / {{sq.cap}})</div>
+    {{#if canManage}}
+      <div class="cc-sec-acts">
+        <button type="button" class="cc-btn primary" data-cc-add-selected data-tooltip="Добавить всех выделенных токенов на текущей сцене"><i class="fa-solid fa-crosshairs"></i> + Выделенные токены</button>
+        <select data-cc-add-select>
+          {{#each sq.addableActors}}<option value="{{id}}">{{name}}</option>{{/each}}
+        </select>
+        <button type="button" class="cc-btn" data-cc-add-member><i class="fa-solid fa-user-plus"></i> Добавить</button>
+      </div>
+    {{/if}}
+  </div>
+
+  {{#if sq.members.length}}
+    <div class="cc-member-list">
+      {{#each sq.members}}
+        <div class="cc-member {{#if moraleBroken}}broken{{/if}}">
+          <div class="cc-member-main">
+            {{#if img}}<img class="cc-member-img" src="{{img}}" alt="" width="28" height="28"/>{{/if}}
+            <div>
+              <b>{{name}}</b>
+              <small>
+                {{#if isHorde}}Орда (только Присутствие #1 и #3){{else}}W {{wVal}} · макс. командиров: {{maxCmds}}{{/if}}
+                {{#if isAdjutant}} · <span class="cc-tag good">Адъютант</span>{{/if}}
+                {{#if isProtege}} · <span class="cc-tag acc">Протеже</span>{{/if}}
+              </small>
+            </div>
+          </div>
+          <div class="cc-member-flags">
+            {{#unless isHorde}}
+              <label class="cc-cb" data-tooltip="Игрок, не признавший авторитет Командира, получает Команды как от Координатора (стр. 51)">
+                <input type="checkbox" data-cc-mflag="refusesAuthority" data-actor-id="{{actorId}}" {{#if refusesAuthority}}checked{{/if}} {{#unless ../canManage}}disabled{{/unless}}/> Как Коорд.
+              </label>
+              <label class="cc-cb" data-tooltip="Провалил тест Морали: на 1 Раунд блокированы команды, кроме Укрепления Морали и Храбрости">
+                <input type="checkbox" data-cc-mflag="moraleBroken" data-actor-id="{{actorId}}" {{#if moraleBroken}}checked{{/if}} {{#unless ../canManage}}disabled{{/unless}}/> Сломлен (1р.)
+              </label>
+              {{#if ../sq.tal.warChant}}
+                <label class="cc-cb" data-tooltip="Подпевает Боевой Песне: переброс Морали, +1 Усп. к командам, +3 Intimidate командиру">
+                  <input type="checkbox" data-cc-mflag="singing" data-actor-id="{{actorId}}" {{#if singing}}checked{{/if}} {{#unless ../canManage}}disabled{{/unless}}/> Поёт
+                </label>
+              {{/if}}
+              {{#if ../sq.tal.protege}}
+                <button type="button" class="cc-mini {{#if isProtege}}acc{{/if}}" data-cc-set-protege="{{actorId}}" {{#unless ../canManage}}disabled{{/unless}}>★</button>
+              {{/if}}
+            {{/unless}}
+            {{#if ../canManage}}
+              <button type="button" class="cc-mini danger" data-cc-rem-member="{{actorId}}" data-tooltip="Убрать из отряда"><i class="fa-solid fa-xmark"></i></button>
+            {{/if}}
+          </div>
+        </div>
+      {{/each}}
+    </div>
+  {{else}}
+    <p class="cc-note">В отряде пока нет подчинённых. Выделите токены на карте и нажмите «+ Выделенные токены» либо выберите актёра из списка.</p>
+  {{/if}}
+</section>

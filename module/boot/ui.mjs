@@ -226,39 +226,8 @@ Hooks.on("updateUser", async (user, changes) => {
   } catch (e) { console.error("Warhammer DBC | Нексус updateUser:", e); }
 });
 
-// ── Одноразовая раскладка компендиумов по папкам ─────────────────────────────
-// packFolders из манифеста не переприменяется к уже созданному миру, поэтому
-// раскладываем программно один раз (по версии-флагу; ручную перестановку не трогаем).
-Hooks.once("ready", async () => {
-  if (game.user !== game.users?.activeGM) return;
-  const VERSION = 7;
-  if ((game.settings.get("warhammer-dbc", "packFoldersVersion") || 0) >= VERSION) return;
-  const STRUCT = [
-    ["Арсенал", ["weapons", "ammunition", "armor", "shields", "armour-systems", "armor-mods", "weapon-mods", "gear", "tools", "chemistry", "implants"]],
-    ["Продвижение", ["traits", "talents"]],
-    ["Псайкана и Мистика", ["psychic-powers", "tech-powers", "navigator-powers"]],
-    ["Порча и Хаос", ["diseases", "mutations"]],
-    ["Корабли и техника", ["ship-components", "vehicle-equipment", "vehicle-traits", "vehicle-weapons", "vehicles", "small-craft"]],
-    ["Другое", ["bestiary"]]
-  ];
-  try {
-    let parent = game.folders.find(f => f.type === "Compendium" && f.name === "Warhammer DBC");
-    if (!parent) parent = await Folder.create({ name: "Warhammer DBC", type: "Compendium" });
-    for (const [name, packs] of STRUCT) {
-      let folder = game.folders.find(f => f.type === "Compendium" && f.name === name && ((f.folder?.id ?? null) === parent.id));
-      if (!folder) folder = await Folder.create({ name, type: "Compendium", folder: parent.id });
-      for (const p of packs) {
-        const pack = game.packs.get(`warhammer-dbc.${p}`);
-        if (pack && (pack.folder?.id ?? null) !== folder.id) {
-          try { await pack.setFolder(folder); } catch (e) { console.warn("Warhammer DBC | setFolder", p, e); }
-        }
-      }
-    }
-    await game.settings.set("warhammer-dbc", "packFoldersVersion", VERSION);
-    console.log("Warhammer DBC | Компендиумы разложены по папкам.");
-    ui.notifications?.info("Warhammer DBC: компендиумы разложены по папкам.");
-  } catch (e) { console.error("Warhammer DBC | Раскладка компендиумов:", e); }
-});
+// Раскладкой папок компендиумов управляет последовательно seed/runner.mjs → seed/organize.mjs (ensurePackFolders),
+// чтобы избежать гонки между pack.setFolder и pack.configure при старте мира.
 // Авто-обновление окна обзора при изменении систем/планет (экстракциумы, улучшения и т.п.)
 Hooks.on("updateItem", (item) => { if (item?.type === "celestialBody") refreshSystemsOverview(); });
 Hooks.on("createItem", (item) => { if (item?.type === "celestialBody") refreshSystemsOverview(); });

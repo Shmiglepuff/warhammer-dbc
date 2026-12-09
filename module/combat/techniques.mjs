@@ -1,7 +1,7 @@
 import { GRIPS, MELEE_STANCES, MELEE_TECHNIQUES, gripEffects, parseGrips } from "../constants/combat.mjs";
 import { CHARACTERISTICS }                  from "../constants/characteristics.mjs";
 import { qualityEffects }                   from "../constants/quality.mjs";
-import { evaluateFatiguePenalty }           from "../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty }           from "../helpers/fatigue.mjs";
 import { getModEffects }                    from "./weapon-mods.mjs";
 import { handWeaponIds }                    from "./hand-shield.mjs";
 import { _degWord }                         from "../helpers/utils.mjs";

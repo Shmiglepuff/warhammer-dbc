@@ -170,10 +170,11 @@ export function registerNavigatorPowersSeeder() {
       "damage", "damageType", "penetration", "effect", "book", "source"
     ];
     try {
-      await _unlockPack(pack);
       const index = await pack.getIndex();
       const existing = new Set(index.map(entry => entry.name));
       const toAdd = NAVIGATOR_POWER_LIBRARY.filter(item => !existing.has(item.name));
+      if (!seedMode.sync && !toAdd.length) return;
+      await _unlockPack(pack);
       if (toAdd.length) {
         await _batchCreate(Item, toAdd, pack);
         seedMode.changed += toAdd.length;

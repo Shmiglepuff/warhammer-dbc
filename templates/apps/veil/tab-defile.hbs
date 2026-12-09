@@ -1,0 +1,84 @@
+{{!-- Вкладка «Осквернение» (окно «Завеса и Мистика») --}}
+{{#with defile}}
+<div class="wv-defile vx-defile" style="--gc:{{godMeta.color}};">
+  <div class="dfl-intro">Ритуал Создания Демонического Оружия — заключение духа Нерождённого в оружие-сосуд (корбук 429-432). Перетащите оружие из вкладки СНАРЯЖЕНИЕ листа, выберите демона и ритуалиста, соберите резонанс и оскверните.</div>
+
+  <div class="dfl-top">
+    <div class="dfl-drop {{#if hasWeapon}}has{{/if}}" data-defiledrop>
+      {{#if hasWeapon}}
+      <div class="dfl-weapon">
+        <img class="dfl-wimg" src="{{weaponImg}}" alt=""/>
+        <div class="dfl-wmeta"><div class="dfl-wname">{{weaponName}}</div><div class="dfl-wline">{{weaponLine}}</div></div>
+        <button type="button" class="cg-raw dfl-wclear" data-act="defileClear" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      {{#if alreadyDaemon}}<div class="dfl-warn">Это оружие уже демоническое.</div>{{/if}}
+      {{else}}
+      <div class="dfl-drop-hint"><span class="dfl-drop-ico">{{{veilIcon "demon"}}}</span>Перетащите сюда оружие-сосуд<br/><span class="dfl-drop-sub">из вкладки СНАРЯЖЕНИЕ листа персонажа</span></div>
+      {{/if}}
+    </div>
+
+    <div class="dfl-panel dfl-demon">
+      <div class="dfl-panel-h">ДЕМОН-НЕРОЖДЁННЫЙ</div>
+      <div class="dfl-gods">
+        {{#each gods as |g|}}<button type="button" class="cg-raw dfl-god {{#if g.selected}}on{{/if}}" data-defgod="{{g.key}}" style="--c:{{g.color}}"><span class="dfl-god-dot" style="background:{{g.color}}"></span>{{g.label}}</button>{{/each}}
+      </div>
+      <label class="dfl-lbl">Тип демона (Бесчестие)
+        <select name="defFormula">{{#each formulas as |f|}}<option value="{{f.key}}" {{#if f.selected}}selected{{/if}}>{{f.label}} · {{f.inf}}</option>{{/each}}</select>
+      </label>
+      <label class="dfl-lbl">Имя демона<input type="text" name="defDemonName" value="{{demonName}}" placeholder="— опционально —"/></label>
+      <div class="dfl-row3">
+        <label class="dfl-lbl">W.b демона<input type="number" name="defWb" value="{{demonWb}}" min="1"/></label>
+        <label class="dfl-lbl">Inf демона<input type="number" name="defInf" value="{{demonInf}}" min="0"/></label>
+        <label class="dfl-lbl">Связывание<input type="number" name="defBinding" value="{{binding}}" min="0"/></label>
+      </div>
+      <div class="dfl-note">Демонических свойств при осквернении: <b>{{propCount}}</b> (W.b − Связывание, мин. 1).</div>
+    </div>
+  </div>
+
+  <div class="dfl-panel">
+    <div class="dfl-panel-h">РЕЗОНАНС СОСУДА <span class="dfl-res-total {{#if resonanceTotal}}on{{/if}}">{{resonanceSigned}}</span></div>
+    <div class="dfl-res-cols">
+      {{#each resGroups as |grp|}}
+      <div class="dfl-res-group"><div class="dfl-res-gh">{{grp.group}}</div>
+        {{#each grp.mods as |m|}}
+        <label class="dfl-res {{#if m.active}}on{{/if}}"><input type="checkbox" data-defres="{{m.key}}" {{#if m.active}}checked{{/if}}/><span class="dfl-res-v {{#if m.pos}}pos{{else}}neg{{/if}}">{{m.signed}}</span><span class="dfl-res-l">{{m.label}}</span></label>
+        {{/each}}
+      </div>
+      {{/each}}
+    </div>
+    <label class="dfl-lbl dfl-iconwork">Доп. иконография/вязи (штраф к крафту → бонус резонанса, 0–30)
+      <input type="number" name="defIronwork" value="{{ironwork}}" min="0" max="30"/>
+    </label>
+  </div>
+
+  <div class="dfl-panel">
+    <div class="dfl-panel-h">РИТУАЛ ЗАКЛЮЧЕНИЯ</div>
+    {{#if noActors}}<div class="dfl-warn">На сцене нет персонажей-ритуалистов (нужны токены).</div>{{/if}}
+    <div class="dfl-ritgrid">
+      <label class="dfl-lbl">Ритуалист (со сцены)
+        <select name="defRitualist">{{#each actors as |a|}}<option value="{{a.id}}" {{#if a.selected}}selected{{/if}}>{{a.name}}</option>{{/each}}</select>
+      </label>
+      <label class="dfl-lbl">Навык теста (FL Демоны/Варп/Ересь — поиск по названию)
+        <select name="defSkill">{{#each skills as |s|}}<option value="{{s.value}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}</select>
+      </label>
+    </div>
+    <div class="dfl-row3">
+      <label class="dfl-lbl">Жертвы-ассистенты (+10 каждый)<input type="number" name="defSacrifice" value="{{sacrificedAssist}}" min="0"/></label>
+      <label class="dfl-lbl">ГМ-мод<input type="number" name="defGmMod" value="{{gmMod}}"/></label>
+      <div class="dfl-checks">
+        <label class="dfl-check"><input type="checkbox" name="defTrueName" {{#if trueNameKnown}}checked{{/if}}/> Истинное Имя (+20)</label>
+        <label class="dfl-check"><input type="checkbox" name="defWilling" {{#if demonWilling}}checked{{/if}}/> Демон желает (+10)</label>
+      </div>
+    </div>
+    <div class="dfl-rows">
+      {{#each rows as |r|}}<div class="dfl-trow {{#if r.primary}}primary{{/if}}"><span>{{r.label}}</span><span class="dfl-trow-v">{{r.signed}}</span></div>{{/each}}
+      <div class="dfl-trow total"><span>Порог ритуала</span><span class="dfl-trow-v">{{thresholdSigned}}</span></div>
+    </div>
+    <div class="dfl-actions">
+      <button type="button" class="cg-raw dfl-btn" data-act="defileRitual" {{#unless hasWeapon}}disabled{{/unless}}>{{{veilIcon "die"}}}Провести ритуал (тест)</button>
+      <button type="button" class="cg-raw dfl-btn primary" data-act="defileApply" {{#unless hasWeapon}}disabled{{/unless}}>{{{veilIcon "demon"}}}Осквернить оружие</button>
+    </div>
+    <div class="dfl-common"><b>Общие свойства демон-оружия:</b> {{#each common as |c|}}{{c}} {{/each}}</div>
+  </div>
+</div>
+{{/with}}

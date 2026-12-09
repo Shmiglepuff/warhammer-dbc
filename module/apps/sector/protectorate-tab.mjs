@@ -2,7 +2,8 @@
 //  КАРТОГРАФ СЕКТОРА — вкладка «Протекторат» и ленивая загрузка v2-консоли.
 // ════════════════════════════════════════════════════════════════════════
 
-import { StarSystemsOverview, canManageProtectorate } from "../systems-overview.mjs";
+import { canManageProtectorate } from "../protectorate/state.mjs";
+import { openPlanetContextMenu } from "../protectorate/planet-menu.mjs";
 import { captureScroll } from "../../helpers/scroll-keeper.mjs";
 import { D, CB, setOpenFlag, mergedProtectorateAtlas } from "./state-storage.mjs";
 
@@ -10,7 +11,6 @@ import { D, CB, setOpenFlag, mergedProtectorateAtlas } from "./state-storage.mjs
 let _protUI = null;
 let _protEng = null;
 let _protLoading = null;
-let _ov = null;
 
 export function getProtUI() { return _protUI; }
 export function getProtEng() { return _protEng; }
@@ -23,10 +23,6 @@ export function ensureProtLoaded() {
       .catch(err => { console.error("warhammer-dbc | lazy protectorate load", err); _protLoading = null; });
   }
   return false;
-}
-
-export function overview() {
-  return (_ov ??= new StarSystemsOverview());
 }
 
 /** Отрисовка вкладки Протектората с сохранением прокрутки. */
@@ -68,7 +64,7 @@ export async function handleProtSubmit(form) {
 /** Контекстное меню планеты Протектората (`[data-pactor]`). */
 export function handleProtContextMenu(ev, pl) {
   ev.preventDefault();
-  if (canManageProtectorate()) overview()._planetMenu(ev, pl.dataset.pactor, pl.dataset.pitem, () => CB.refresh());
+  if (canManageProtectorate()) openPlanetContextMenu(ev, pl.dataset.pactor, pl.dataset.pitem, () => CB.refresh());
 }
 
 /** Снабжение или ремонт корабля у системы Протектората с карты. */

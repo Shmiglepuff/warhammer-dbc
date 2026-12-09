@@ -278,10 +278,4 @@ export function bindMetaListeners(sheet, html) {
       });
     });
   }
-
-  // ── Зависимость: показать/скрыть блок ──────────────────────────────────────
-  html.find(".drug-addiction-toggle").on("change", ev => {
-    ev.stopPropagation();
-    item.update({ "system.addiction.hasAddiction": ev.currentTarget.checked });
-  });
 }

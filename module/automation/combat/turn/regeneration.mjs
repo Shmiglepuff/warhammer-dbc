@@ -15,7 +15,7 @@ import {
   evaluateDice
 } from "../../core/utils.mjs";
 import { evalD100Test } from "../../core/rules-math.mjs";
-import { actorHasUndying, isUndyingExpired } from "./undying.mjs";
+import { actorHasUndying, isUndyingExpired, clearStaleUndyingFlags } from "./undying.mjs";
 
 const FLAG_REGEN_SUPPRESSED = "regenSuppressed";
 
@@ -229,7 +229,13 @@ export async function resolveRegenerationTick(actor, opts = {}) {
   const canHealCrit = allowCritHeal && prevWounds === 0 && prevCritical > 0;
   const missing = Math.max(0, maxWounds - prevWounds);
 
-  // Окончательно погибший Undying (отсчёт достиг 0) больше не регенерирует
+  // Если актор уже вылечен до положительных Ран без крита, снимаем устаревший флаг Undying
+  // (иначе старый expired из прошлого боя навсегда заблокирует будущую регенерацию).
+  if (isUndyingExpired(actor) && prevWounds > 0 && prevCritical <= 0 && !opts.dryRun) {
+    await clearStaleUndyingFlags(actor);
+  }
+
+  // Окончательно погибший Undying (отсчёт достиг 0 и всё ещё в критах на 0 Ран) больше не регенерирует
   if (isUndyingExpired(actor) && prevWounds <= 0 && prevCritical > 0) {
     return {
       triggered: false,

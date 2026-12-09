@@ -78,6 +78,11 @@ async function etag(f, cache) {
 const SEED_CODE_FILES = [
   "seed/libraries.mjs",
   "seed/libraries/common.mjs",
+  "seed/libraries/sync-keys.mjs",
+  "seed/libraries/diff-helpers.mjs",
+  "seed/libraries/pack-ops.mjs",
+  "seed/libraries/fill-mod-library.mjs",
+  "seed/libraries/pack-seeder.mjs",
   "seed/libraries/items-core.mjs",
   "seed/libraries/mods-talents.mjs",
   "seed/libraries/nightlords-implants.mjs",
@@ -259,6 +264,12 @@ class SeedMenu extends ApplicationV2 {
  */
 export async function runStartupSync() {
   if (!game.user.isGM || (game.users.activeGM && game.users.activeGM !== game.user)) return;
+  try {
+    const { ensurePackFolders } = await import("./organize.mjs");
+    await ensurePackFolders();
+  } catch (e) {
+    console.warn("Warhammer DBC | Папки компендиумов:", e);
+  }
   const curVer = String(game.system?.version || "").trim();
   const prevVer = String(game.settings.get(NS, "worldSyncVersion") || "").trim();
   const autoOn = game.settings.get(NS, "autoSyncOnUpgrade") !== false;
@@ -316,17 +327,26 @@ Hooks.once("init", () => {
 
 // Автозаливка и автообновление мира при апдейте системы: только активный ГМ, после отрисовки интерфейса.
 Hooks.once("ready", () => {
+  const organizeLibrariesProxy = (o) => import("./organize.mjs").then(m => m.organizeLibraries(o));
+  const syncWorldActorsProxy = (o) => import("./world-sync.mjs").then(m => m.syncWorldActors(o));
+  const syncActorFromLibrariesProxy = (actor, o) => import("./world-sync.mjs").then(m => m.syncActorFromLibraries(actor, o));
+  const seedService = Object.assign((...args) => runSeeding(...args), {
+    getStatus: getSeederStatuses,
+    runSeed: runSeeding,
+    organizeLibraries: organizeLibrariesProxy,
+    syncWorldActors: syncWorldActorsProxy,
+    syncActorFromLibraries: syncActorFromLibrariesProxy
+  });
   game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, {
-    seed: runSeeding,
+    seed: seedService,
     seederIds,
-    organizeLibraries: (o) => import("./organize.mjs").then(m => m.organizeLibraries(o)),
-    syncWorldActors: (o) => import("./world-sync.mjs").then(m => m.syncWorldActors(o)),
-    syncActor: (actor, o) => import("./world-sync.mjs").then(m => m.syncActorFromLibraries(actor, o)),
+    organizeLibraries: organizeLibrariesProxy,
+    syncWorldActors: syncWorldActorsProxy,
+    syncActor: syncActorFromLibrariesProxy,
     registerDerivedActorProvider,
     DERIVED_ACTOR_PROVIDERS
   });
   if (!game.user.isGM || (game.users.activeGM && game.users.activeGM !== game.user)) return;
   setTimeout(() => runStartupSync(), 1500);
-  import("./organize.mjs").then(m => m.ensurePackFolders()).catch(e => console.warn("Warhammer DBC | Папки компендиумов:", e));
 });
 }

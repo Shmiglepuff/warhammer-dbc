@@ -61,7 +61,9 @@ export function buildRitualData(app) {
   ].map(r => ({ ...r, signed: sgn(r.val) }));
 
   return {
-    actors, hasActor: !!actor, ritualistName: actor?.name || "",
+    actors: actors.map(a => ({ ...a, selected: a.id === R.ritualistId })),
+    ritualistId: R.ritualistId,
+    hasActor: !!actor, ritualistName: actor?.name || "",
     types: RITUAL_TYPES.map(t => ({ ...t, selected: t.key === R.type })),
     isCurse, isSummonLike: ["summon", "dominion", "binding", "gate"].includes(R.type),
     name: R.name, gmMod: R.gmMod, assistants: R.assistants, assistBonus: R.assistBonus,

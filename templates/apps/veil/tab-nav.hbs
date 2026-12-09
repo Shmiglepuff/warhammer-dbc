@@ -1,0 +1,79 @@
+{{!-- Вкладка «Навигация» (окно «Завеса и Мистика») --}}
+<div class="vx-navtab">
+  <section class="vx-panel">
+    <header>{{{veilIcon "compass"}}}<span>Навигатор в Варпе</span>{{#if navHouse}}<em>Дом {{navHouse}}</em>{{/if}}</header>
+    {{#if navigators.length}}
+    <div class="vx-navhead">
+      <select name="navPick">{{#each navigators as |n|}}<option value="{{n.id}}" {{#if n.selected}}selected{{/if}}>{{n.name}}</option>{{/each}}</select>
+      {{#if hasNav}}
+      <div class="vx-navstat"><small>Навигация</small><b>{{#if navSkillTotal}}{{navSkillTotal}}{{else}}—{{/if}}</b></div>
+      <div class="vx-navstat turb"><small>Турбулентность</small><b>{{#if (gt navMod 0)}}+{{/if}}{{navMod}}</b></div>
+      <button type="button" class="cg-raw vx-cast sm" data-act="navRoll">{{{veilIcon "compass"}}}<span>Проложить курс</span></button>
+      {{/if}}
+    </div>
+    {{else}}<div class="vx-empty">Нет навигаторов (персонаж с субрасой «Навигатор») на сцене или в мире.</div>{{/if}}
+  </section>
+
+  {{#if hasNav}}
+  <section class="vx-panel">
+    <header>{{{veilIcon "eye"}}}<span>Силы навигатора</span><em>{{navPowerCount}}</em></header>
+    {{#if navPowers.length}}
+    <div class="vx-powers">
+      {{#each navPowers as |p|}}
+      <div class="vx-power" data-navpower="{{p.id}}" data-tooltip="Огласить в чат">
+        <div class="h"><b>{{p.name}}</b>{{#if p.sustainable}}<em>поддерж.</em>{{/if}}</div>
+        <small>{{#if p.action}}{{p.action}}{{/if}}{{#if p.range}} · {{p.range}}{{/if}}</small>
+        {{#if p.effect}}<p>{{p.effect}}</p>{{/if}}
+      </div>
+      {{/each}}
+    </div>
+    {{else}}<div class="vx-empty">У навигатора нет добавленных сил.</div>{{/if}}
+  </section>
+  {{/if}}
+
+  {{#with journey}}
+  <section class="vx-panel vx-journey">
+    <header>{{{veilIcon "spiral"}}}<span>Варп-путешествие</span><button type="button" class="cg-raw vx-hbtn" data-act="jReset">сброс</button></header>
+    <div class="vx-jship">
+      <div class="vx-form">
+        <label class="wide"><small>Корабль</small>
+          <select name="jShip">{{#each ships as |s|}}<option value="{{s.id}}" {{#if s.selected}}selected{{/if}}>{{s.name}}</option>{{/each}}</select></label>
+        <label><small>Поле Геллера</small>
+          <select name="jGellar"><option value="ok" {{#if (eq gellar "ok")}}selected{{/if}}>Работает</option><option value="damaged" {{#if (eq gellar "damaged")}}selected{{/if}}>Повреждено</option><option value="off" {{#if (eq gellar "off")}}selected{{/if}}>Не работает</option></select></label>
+        <label><small>Оккулум</small>
+          <select name="jOcculum"><option value="ok" {{#if (eq occulum "ok")}}selected{{/if}}>Цел</option><option value="damaged" {{#if (eq occulum "damaged")}}selected{{/if}}>Повреждён (−20)</option><option value="destroyed" {{#if (eq occulum "destroyed")}}selected{{/if}}>Уничтожен (−40)</option></select></label>
+        <label class="vx-check"><input type="checkbox" name="jEngine" {{#if warpEngineDmg}}checked{{/if}}/><span>Варп-двигатель повреждён (×2)</span></label>
+        <label class="vx-check"><input type="checkbox" name="jEmergency" {{#if emergency}}checked{{/if}}/><span>Экстренный вход (−20)</span></label>
+        <label data-tooltip="Чтение знамений и поиск маяка (обычно Psyniscience)"><small>Чутьё</small><select name="jSense">{{#each senseSkills as |s|}}<option value="{{s.value}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}</select></label>
+        <label data-tooltip="Направление и выход (обычно Navigation (Warp))"><small>Навигация</small><select name="jNav">{{#each navSkills as |s|}}<option value="{{s.value}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}</select></label>
+        <label data-tooltip="Вход в варп (обычно Operate (Voidship) рулевого)"><small>Руление</small><select name="jHelm">{{#each helmSkills as |s|}}<option value="{{s.value}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}</select></label>
+      </div>
+      <div class="vx-jstate">
+        <div><small>Маршрут</small><b>{{#if stability}}{{stability}}{{else}}—{{/if}}</b>{{#if stability}}<em>×{{stabilityMult}}</em>{{/if}}</div>
+        <div><small>Длительность</small><b>{{#if baseDuration}}{{baseDuration}}{{else}}—{{/if}}</b>{{#if baseDuration}}<em>дн.</em>{{/if}}</div>
+        <div><small>Мод. навигации</small><b>{{navModSigned}}</b></div>
+      </div>
+    </div>
+    <ol class="vx-steps">
+      <li><span class="n">0</span><div class="b"><b>Подготовка</b><div class="bt">
+        <button type="button" class="cg-raw vx-jbtn" data-act="jStability">{{{veilIcon "die"}}}Стабильность</button>
+        <button type="button" class="cg-raw vx-jbtn" data-act="jDuration">{{{veilIcon "hourglass"}}}Длительность</button></div></div></li>
+      <li><span class="n">1</span><div class="b"><b>Знамения</b><div class="bt">
+        <button type="button" class="cg-raw vx-jbtn" data-act="jOmens">{{{veilIcon "eye"}}}Чтение знамений</button></div></div></li>
+      <li><span class="n">2</span><div class="b"><b>Вход</b><div class="bt">
+        <select name="jEntry">{{#each entryLocations as |l|}}<option value="{{l.key}}" {{#if l.selected}}selected{{/if}}>{{l.label}}</option>{{/each}}</select>
+        <button type="button" class="cg-raw vx-jbtn" data-act="jEnter">{{{veilIcon "spiral"}}}Вход в варп</button></div></div></li>
+      <li><span class="n">3</span><div class="b"><b>Маяк</b><div class="bt">
+        <button type="button" class="cg-raw vx-jbtn" data-act="jBeacon">{{{veilIcon "star"}}}Поиск Астрономикона</button></div></div></li>
+      <li><span class="n">4</span><div class="b"><b>Переход</b><div class="bt">
+        <button type="button" class="cg-raw vx-jbtn" data-act="jDirect">{{{veilIcon "compass"}}}Направление</button>
+        <button type="button" class="cg-raw vx-jbtn warn" data-act="jEncounter">{{{veilIcon "warning"}}}Столкновение</button>
+        <button type="button" class="cg-raw vx-jbtn danger" data-act="jInvasion">{{{veilIcon "demon"}}}Вторжение</button></div></div></li>
+      <li><span class="n">5</span><div class="b"><b>Выход</b><div class="bt">
+        <button type="button" class="cg-raw vx-jbtn" data-act="jExit">{{{veilIcon "door"}}}Выход из варпа</button>
+        <button type="button" class="cg-raw vx-jbtn danger" data-act="jStorm">{{{veilIcon "storm"}}}Варп-шторм</button></div></div></li>
+    </ol>
+    <div class="vx-hint">Шаг 0 определяет стабильность и длительность; каждый следующий шаг бросает нужный тест по реальным навыкам Проводника. Варп-столкновения — раз в 5 дней. Варп-шторм истончает Завесу сцены.</div>
+  </section>
+  {{/with}}
+</div>

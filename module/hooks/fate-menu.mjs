@@ -4,24 +4,21 @@
 import { _executeAttackRoll } from "../combat/attack.mjs";
 import { runWithoutAPSpend }  from "../combat/auto-combat.mjs";
 import { evalTest, testOpts } from "../helpers/test.mjs";
+import { safeUuidSync }       from "../helpers/actor-resolve.mjs";
 import { fateTerm, _degWord, chatMode, applyChatMode } from "../helpers/utils.mjs";
 
 // Единый обработчик закрытия активного меню: предотвращает утечки слушателей и гонку setTimeout.
 let activeCloseMenu = null;
 
 function _resolveAttackActor(atk, fallbackActor) {
-  if (atk?.tokenUuid && typeof globalThis.fromUuidSync === "function") {
-    try {
-      const doc = fromUuidSync(atk.tokenUuid);
-      if (doc?.actor) return doc.actor;
-    } catch { /* ignore */ }
+  if (atk?.tokenUuid) {
+    const doc = safeUuidSync(atk.tokenUuid);
+    if (doc?.actor) return doc.actor;
   }
-  if (atk?.actorUuid && typeof globalThis.fromUuidSync === "function") {
-    try {
-      const doc = fromUuidSync(atk.actorUuid);
-      const a = doc?.actor ?? doc;
-      if (a) return a;
-    } catch { /* ignore */ }
+  if (atk?.actorUuid) {
+    const doc = safeUuidSync(atk.actorUuid);
+    const a = doc?.actor ?? doc;
+    if (a) return a;
   }
   // Для несвязанного (synthetic) токена сохраняем актора токена из message.speaker.token
   if (fallbackActor && (!atk?.actorId || fallbackActor.id === atk.actorId)) {
@@ -29,6 +26,16 @@ function _resolveAttackActor(atk, fallbackActor) {
   }
   return game.actors?.get(atk?.actorId) ?? fallbackActor ?? null;
 }
+
+const SINGLE_CHAR_MAP = Object.freeze({
+  S: "s", "С": "s",
+  T: "t", "Т": "t",
+  A: "ag", "А": "ag",
+  I: "int", "І": "int",
+  P: "per", "Р": "per",
+  W: "wp",
+  F: "fel"
+});
 
 function _parseCardThreshold(content) {
   const m = String(content || "").match(/Порог[^<]*?:?\s*<b>([-−+]?\d+)<\/b>/i);
@@ -42,10 +49,14 @@ function _resolveCardCharKey(message) {
   const direct = fl?.charKey || fl?.attack?.charKey || fl?.testChar || "";
   if (direct) return String(direct).toLowerCase();
   const text = String(message?.content || "").replace(/<[^>]+>/g, " ");
-  const m = text.match(/\b(WS|BS|Ag|WP|Int|Per|Fel|Inf|Cor)\s*[:(]?\s*\d/i);
-  if (m) {
-    const k = m[1].toLowerCase();
+  const mMulti = text.match(/\b(WS|BS|Ag|WP|Int|Per|Fel|Inf|Cor)\s*(?:[:(]|[+-−]\s*\d|\s+\d)/i);
+  if (mMulti) {
+    const k = mMulti[1].toLowerCase();
     return k === "cor" ? "cor" : k;
+  }
+  const mSingle = text.match(/(?:^|[^\p{L}])([STAPWFIТACСPРІ])\s*(?:[:(]|[+-−]\s*\d|\s+\d)/u);
+  if (mSingle && SINGLE_CHAR_MAP[mSingle[1]]) {
+    return SINGLE_CHAR_MAP[mSingle[1]];
   }
   if (/\bУклонение\b/i.test(text)) return "ag";
   if (/\bПарирование\b/i.test(text)) return "ws";
@@ -147,6 +158,12 @@ export function attachFateContextMenu(message, html) {
     menu.appendChild(btnBonus);
 
     document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    const pad = 8;
+    const vw = window.innerWidth || document.documentElement?.clientWidth || 1280;
+    const vh = window.innerHeight || document.documentElement?.clientHeight || 720;
+    menu.style.left = `${Math.max(pad, Math.min(vw - rect.width - pad, ev.clientX))}px`;
+    menu.style.top  = `${Math.max(pad, Math.min(vh - rect.height - pad, ev.clientY))}px`;
 
     // Закрытие по клику/ПКМ вне меню с полной очисткой таймера и слушателей
     let attachTimer = null;
@@ -179,6 +196,9 @@ export function attachFateContextMenu(message, html) {
 
       const atk = message.flags?.["warhammer-dbc"]?.attack;
       const atkActor = atk ? _resolveAttackActor(atk, actor) : null;
+      if (atk && atkActor && actor.uuid && atkActor.uuid && actor.uuid !== atkActor.uuid) {
+        return ui.notifications.warn("⚠️ Можно тратить только Очки Судьбы самого атакующего персонажа.");
+      }
       const atkItem  = atk ? atkActor?.items?.get(atk.itemId) : null;
       const roll = rolls[0];
       if (!atkItem && !roll) return;
@@ -260,7 +280,13 @@ export function attachFateContextMenu(message, html) {
       const roll = rolls[0];
       if (!roll) return;
 
-      // Тратим очко судьбы только после проверки наличия броска
+      const atkB = message.flags?.["warhammer-dbc"]?.attack;
+      const atkActorB = atkB ? _resolveAttackActor(atkB, actor) : null;
+      if (atkB && atkActorB && actor.uuid && atkActorB.uuid && actor.uuid !== atkActorB.uuid) {
+        return ui.notifications.warn("⚠️ Можно тратить только Очки Судьбы самого атакующего персонажа.");
+      }
+
+      // Тратим очко судьбы только после проверки наличия броска и совпадения атакующего
       const curFate = Number(actor.system?.fate?.value ?? fateVal);
       if (curFate <= 0) return;
       const nextFate = curFate - 1;
@@ -270,13 +296,11 @@ export function attachFateContextMenu(message, html) {
 
       // Если это была атака — повторяем атаку с порогом +10 и тем же значением d100,
       // чтобы не сдвигались место попадания (реверс d100) и криты 1–5 / 96+.
-      const atkB = message.flags?.["warhammer-dbc"]?.attack;
       if (atkB) {
-        const atkActor = _resolveAttackActor(atkB, actor);
-        const atkItem  = atkActor?.items?.get(atkB.itemId);
+        const atkItem = atkActorB?.items?.get(atkB.itemId);
         if (atkItem) {
-          await runWithoutAPSpend(atkActor, () =>
-            _executeAttackRoll(atkActor, atkItem, atkB.charKey, (Number(atkB.threshold) || 0) + 10,
+          await runWithoutAPSpend(atkActorB, () =>
+            _executeAttackRoll(atkActorB, atkItem, atkB.charKey, (Number(atkB.threshold) || 0) + 10,
               atkB.rofMode, atkB.aimTarget,
               { ...(atkB.opts || {}), forcedRoll: oldRv, skipAmmo: true, skipAP: true })
           );

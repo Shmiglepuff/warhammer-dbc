@@ -14,7 +14,10 @@ import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 import { esc } from "../helpers/html.mjs";
 
-const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const _api = globalThis.foundry?.applications?.api || {};
+const BaseApp = (_api.ApplicationV2 && _api.HandlebarsApplicationMixin)
+  ? _api.HandlebarsApplicationMixin(_api.ApplicationV2)
+  : class {};
 
 let _inst = null;
 export function openBattleHQ(tab = "roster") {
@@ -26,23 +29,55 @@ export function openBattleHQ(tab = "roster") {
 
 const SETTING_KEY = "battleFormations";
 
-function loadRoster() {
+/**
+ * Безопасная загрузка ростера: каждая запись разбирается отдельно, битая запись
+ * логируется и пропускается; ошибка чтения самой настройки помечается `loadFailed`,
+ * чтобы мутации не перезаписали настройку пустым массивом.
+ */
+export function loadRosterState() {
+  let raw;
   try {
-    const raw = game.settings.get("warhammer-dbc", SETTING_KEY);
-    return Array.isArray(raw) ? raw.map(f => buildFormation(f)) : [];
-  } catch (e) { return []; }
+    raw = game.settings.get("warhammer-dbc", SETTING_KEY);
+  } catch (e) {
+    console.error("warhammer-dbc | BattleHQ loadRoster failed:", e);
+    return { list: [], loadFailed: true };
+  }
+  if (raw == null) return { list: [], loadFailed: false };
+  if (!Array.isArray(raw)) {
+    console.error("warhammer-dbc | BattleHQ battleFormations setting is corrupted (not an array):", raw);
+    return { list: [], loadFailed: true };
+  }
+  const list = [];
+  for (let i = 0; i < raw.length; i++) {
+    try {
+      if (!raw[i] || typeof raw[i] !== "object") throw new Error("Formation entry is not an object");
+      list.push(buildFormation(raw[i]));
+    } catch (err) {
+      console.error(`warhammer-dbc | BattleHQ skipping corrupt formation at index ${i}:`, err, raw[i]);
+    }
+  }
+  return { list, loadFailed: false };
+}
+
+function loadRosterForMutation() {
+  const res = loadRosterState();
+  if (res.loadFailed) {
+    ui.notifications?.error("Штаб Битв: не удалось прочитать ростер формирований — изменение отменено для защиты данных.");
+    return null;
+  }
+  return res.list;
 }
 
 async function saveRoster(list) {
   if (!game.user.isGM) {
-    ui.notifications.warn("Только ГМ может изменять ростер формирований.");
+    ui.notifications?.warn("Только ГМ может изменять ростер формирований.");
     return false;
   }
   await game.settings.set("warhammer-dbc", SETTING_KEY, list);
   return true;
 }
 
-export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
+export class BattleHQ extends BaseApp {
   static DEFAULT_OPTIONS = {
     id: "wh-battle-hq",
     classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-battle-hq"],
@@ -60,10 +95,24 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
     this._clash = { attackerId: "", defenderId: "", terrain: "open", extraCover: 0, aaCover: 0, surprise: false, orderMod: 0, orbital: "" };
     this._builder = { name: "", side: "ally", unitType: "infMed", scale: "battalion", tech: "modern", training: "tithe", gear: "standard", personnel: 500 };
     this._orderPick = { formationId: "", orderKey: "attack", extraMod: 0 };
+    this._busy = false;
+  }
+
+  async _runGuarded(label, fn) {
+    if (this._busy) return;
+    this._busy = true;
+    try {
+      return await fn();
+    } catch (err) {
+      console.error(`warhammer-dbc | BattleHQ (${label}):`, err);
+      ui.notifications?.error(`Штаб Битв: ${err?.message || "ошибка выполнения действия"}`);
+    } finally {
+      this._busy = false;
+    }
   }
 
   async _prepareContext() {
-    const roster = loadRoster();
+    const { list: roster, loadFailed } = loadRosterState();
     const hasId = (id) => Boolean(id && roster.some(f => f.id === id));
     if (!hasId(this._clash.attackerId)) this._clash.attackerId = roster[0]?.id || "";
     if (!hasId(this._clash.defenderId)) {
@@ -88,6 +137,7 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
 
     return {
       isGM: game.user.isGM,
+      loadFailed,
       tab: this._tab,
       isRoster: this._tab === "roster",
       isClash: this._tab === "clash",
@@ -140,28 +190,31 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     });
 
-    el.querySelector("[data-act='add-formation']")?.addEventListener("click", async () => {
-      const list = loadRoster();
+    el.querySelector("[data-act='add-formation']")?.addEventListener("click", () => this._runGuarded("add-formation", async () => {
+      const list = loadRosterForMutation();
+      if (!list) return;
       const created = buildFormation({ ...this._builder, id: foundry.utils.randomID() });
       list.push(created);
       if (!(await saveRoster(list))) return;
       this._builder.name = "";
       this.render();
-    });
+    }));
 
     // Действия с формированиями в ростере
-    el.querySelectorAll("[data-del-id]").forEach(btn => btn.addEventListener("click", async () => {
+    el.querySelectorAll("[data-del-id]").forEach(btn => btn.addEventListener("click", () => this._runGuarded("del-formation", async () => {
       const id = btn.dataset.delId;
-      const next = loadRoster().filter(f => f.id !== id);
+      const list = loadRosterForMutation();
+      if (!list) return;
+      const next = list.filter(f => f.id !== id);
       if (!(await saveRoster(next))) return;
       if (this._clash.attackerId === id) this._clash.attackerId = next[0]?.id || "";
       if (this._clash.defenderId === id) this._clash.defenderId = next[1]?.id || next[0]?.id || "";
       if (this._orderPick.formationId === id) this._orderPick.formationId = next[0]?.id || "";
       this.render();
-    }));
+    })));
 
-    el.querySelectorAll("[data-init-id]").forEach(btn => btn.addEventListener("click", async () => {
-      const f = loadRoster().find(x => x.id === btn.dataset.initId);
+    el.querySelectorAll("[data-init-id]").forEach(btn => btn.addEventListener("click", () => this._runGuarded("init-roll", async () => {
+      const f = loadRosterState().list.find(x => x.id === btn.dataset.initId);
       if (!f) return;
       const r = await new Roll(`1d10 + ${f.initBonus}`).evaluate();
       await ChatMessage.create(applyChatMode({
@@ -171,10 +224,10 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
           <div class="roll-outcome">Инициатива: <b>${r.total}</b></div></div>`,
         rolls: [r], sound: CONFIG.sounds.dice
       }, chatMode()));
-    }));
+    })));
 
-    el.querySelectorAll("[data-morale-id]").forEach(btn => btn.addEventListener("click", async () => {
-      const f = loadRoster().find(x => x.id === btn.dataset.moraleId);
+    el.querySelectorAll("[data-morale-id]").forEach(btn => btn.addEventListener("click", () => this._runGuarded("morale-roll", async () => {
+      const f = loadRosterState().list.find(x => x.id === btn.dataset.moraleId);
       if (!f) return;
       if (f.isTitan) return ui.notifications.info(`${f.name}: Титаны проходят все тесты Боевого Духа автоматически!`);
       const r = await new Roll("1d100").evaluate();
@@ -188,10 +241,11 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
             : `<span class="roll-failure">Провал (${res.deg} СП) — ФОРМИРОВАНИЕ БЕЖИТ С ПОЛЯ БОЯ!</span>`}</div></div>`,
         rolls: [r], sound: CONFIG.sounds.dice
       }, chatMode()));
-    }));
+    })));
 
-    el.querySelectorAll("[data-dig-id]").forEach(btn => btn.addEventListener("click", async () => {
-      const list = loadRoster();
+    el.querySelectorAll("[data-dig-id]").forEach(btn => btn.addEventListener("click", () => this._runGuarded("dig-in", async () => {
+      const list = loadRosterForMutation();
+      if (!list) return;
       const f = list.find(x => x.id === btn.dataset.digId);
       if (!f) return;
       if (!game.user.isGM) return saveRoster(list);
@@ -212,10 +266,11 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
         rolls, sound: CONFIG.sounds.dice
       }, chatMode()));
       this.render();
-    }));
+    })));
 
-    el.querySelectorAll("[data-adj-id]").forEach(btn => btn.addEventListener("click", async () => {
-      const list = loadRoster();
+    el.querySelectorAll("[data-adj-id]").forEach(btn => btn.addEventListener("click", () => this._runGuarded("adjust-formation", async () => {
+      const list = loadRosterForMutation();
+      if (!list) return;
       const f = list.find(x => x.id === btn.dataset.adjId);
       if (!f) return;
       const field = btn.dataset.adjField;
@@ -225,7 +280,7 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
       if (field === "cover")    f.cover    = Math.max(0, (f.cover || 0) + delta);
       if (!(await saveRoster(list))) return;
       this.render();
-    }));
+    })));
 
     // Вкладка «Столкновение»
     el.querySelectorAll("[data-c-field]").forEach(inp => {
@@ -249,7 +304,7 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
     el.querySelector("[data-act='issue-order']")?.addEventListener("click", () => this._issueOrder());
 
     // Вкладка «Ключевые события»
-    el.querySelectorAll("[data-event-post]").forEach(btn => btn.addEventListener("click", async () => {
+    el.querySelectorAll("[data-event-post]").forEach(btn => btn.addEventListener("click", () => this._runGuarded("event-post", async () => {
       const ev = KEY_EVENTS.find(e => e.key === btn.dataset.eventPost);
       if (!ev) return;
       await ChatMessage.create(applyChatMode({
@@ -259,114 +314,120 @@ export class BattleHQ extends HandlebarsApplicationMixin(ApplicationV2) {
           <div class="roll-outcome">${esc(ev.desc)}</div>
           <div class="dmg-tb-note">Успех события даёт всем задействованным формированиям +20 на тесты и +1d10 урона в следующем раунде.</div></div>`
       }, chatMode()));
-    }));
+    })));
   }
 
   async _runClash() {
-    if (!game.user?.isGM) {
-      ui.notifications?.warn("Только ГМ может проводить столкновения формирований.");
-      return;
-    }
-    const list = loadRoster();
-    const c = this._clash;
-    const defender = list.find(f => f.id === c.defenderId);
-    const attacker = c.orbital ? null : list.find(f => f.id === c.attackerId);
-    if (!defender) return ui.notifications.warn("Выберите обороняющееся формирование.");
-    if (!c.orbital && !attacker) return ui.notifications.warn("Выберите атакующее формирование.");
+    return this._runGuarded("run-clash", async () => {
+      if (!game.user?.isGM) {
+        ui.notifications?.warn("Только ГМ может проводить столкновения формирований.");
+        return;
+      }
+      const list = loadRosterForMutation();
+      if (!list) return;
+      const c = this._clash;
+      const defender = list.find(f => f.id === c.defenderId);
+      const attacker = c.orbital ? null : list.find(f => f.id === c.attackerId);
+      if (!defender) return ui.notifications.warn("Выберите обороняющееся формирование.");
+      if (!c.orbital && !attacker) return ui.notifications.warn("Выберите атакующее формирование.");
 
-    const diceFormula = c.orbital ? "5d10" : `${attacker.diceCount}d10`;
-    const onsRoll = await new Roll(diceFormula).evaluate();
-    const rolls = [onsRoll];
+      const diceFormula = c.orbital ? "5d10" : `${attacker.diceCount}d10`;
+      const onsRoll = await new Roll(diceFormula).evaluate();
+      const rolls = [onsRoll];
 
-    const res = resolveFormationClash({
-      attacker, defender,
-      rollTotal: onsRoll.total,
-      terrainKey: c.terrain,
-      extraCover: c.extraCover,
-      aaCover: c.aaCover,
-      surprise: c.surprise,
-      orderDamageMod: c.orderMod,
-      orbitalMode: c.orbital
+      const res = resolveFormationClash({
+        attacker, defender,
+        rollTotal: onsRoll.total,
+        terrainKey: c.terrain,
+        extraCover: c.extraCover,
+        aaCover: c.aaCover,
+        surprise: c.surprise,
+        orderDamageMod: c.orderMod,
+        orbitalMode: c.orbital
+      });
+
+      let moraleLoss = 0;
+      if (res.moraleDice > 0) {
+        const mRoll = await new Roll(`${res.moraleDice}d10`).evaluate();
+        rolls.push(mRoll);
+        moraleLoss = mRoll.total;
+      }
+      const attr = applyAttritionAndMorale({
+        moraleBefore: defender.morale,
+        moraleMax: defender.moraleMax,
+        moraleLoss,
+        isTitan: defender.isTitan
+      });
+
+      defender.strength = res.newStrength;
+      if (!defender.isTitan) defender.morale = attr.moraleAfter;
+      if (!(await saveRoster(list))) return;
+
+      const atkTitle = c.orbital === "lance" ? "☄️ Орбитальный Лэнс (75+5d10)"
+        : c.orbital === "macro" ? "💥 Орбитальная Макробатарея (40+5d10)"
+        : `${esc(attacker.name)} (${attacker.onsFormula})`;
+      const alerts = [];
+      if (res.destroyed) alerts.push("💀 <b>Численность = 0: ФОРМИРОВАНИЕ РАЗБИТО!</b>");
+      if (attr.routed) alerts.push("🏳️ <b>Боевой дух = 0: ФОРМИРОВАНИЕ БЕЖИТ!</b>");
+      else if (attr.needQuarterCheck) alerts.push("⚠️ <b>Дух ≤ 25%: требуется тест Боевого духа!</b>");
+      else if (attr.needHalfCheck) alerts.push("⚠️ <b>Дух ≤ 50%: требуется тест Боевого духа!</b>");
+      if (res.orbitalBreak) alerts.push("⚠️ <b>Орбитальный удар:</b> пережившие бегут, если командир не пройдёт Command (F) −40!");
+
+      await ChatMessage.create(applyChatMode({
+        speaker: { alias: "Штаб Битв" },
+        content: `<div class="wh-roll-result">
+          <div class="roll-header">⚔️ Столкновение: ${atkTitle} → ${esc(defender.name)}</div>
+          <div class="roll-threshold">Бросок (${diceFormula}): <b>${onsRoll.total}</b> → Наступление (ONS): <b>${res.rawOns}</b>${res.halfAir ? " <i>(½ по авиации)</i>" : ""} · Оборона (DEF + укр. ${res.coverTotal}): <b>${res.defTotal}</b></div>
+          <div class="roll-outcome">Урон по Численности: <b>${res.netDamage}</b> · Численность: <b>${res.prevStr} → ${res.newStrength}</b> / ${defender.strengthMax}</div>
+          ${!defender.isTitan ? `<div class="roll-threshold">Потеря Духа (${res.moraleDice}d10): <b>−${moraleLoss}</b> → Дух: <b>${attr.moraleAfter} / ${defender.moraleMax}</b>${attr.moralePenalty ? ` (штраф истощения ${attr.moralePenalty})` : ""}</div>` : ""}
+          ${alerts.length ? `<div class="roll-allout-note">${alerts.join("<br/>")}</div>` : ""}
+        </div>`,
+        rolls, sound: CONFIG.sounds.dice
+      }, chatMode()));
+      this.render();
     });
-
-    let moraleLoss = 0;
-    if (res.moraleDice > 0) {
-      const mRoll = await new Roll(`${res.moraleDice}d10`).evaluate();
-      rolls.push(mRoll);
-      moraleLoss = mRoll.total;
-    }
-    const attr = applyAttritionAndMorale({
-      moraleBefore: defender.morale,
-      moraleMax: defender.moraleMax,
-      moraleLoss,
-      isTitan: defender.isTitan
-    });
-
-    defender.strength = res.newStrength;
-    if (!defender.isTitan) defender.morale = attr.moraleAfter;
-    if (!(await saveRoster(list))) return;
-
-    const atkTitle = c.orbital === "lance" ? "☄️ Орбитальный Лэнс (75+5d10)"
-      : c.orbital === "macro" ? "💥 Орбитальная Макробатарея (40+5d10)"
-      : `${esc(attacker.name)} (${attacker.onsFormula})`;
-    const alerts = [];
-    if (res.destroyed) alerts.push("💀 <b>Численность = 0: ФОРМИРОВАНИЕ РАЗБИТО!</b>");
-    if (attr.routed) alerts.push("🏳️ <b>Боевой дух = 0: ФОРМИРОВАНИЕ БЕЖИТ!</b>");
-    else if (attr.needQuarterCheck) alerts.push("⚠️ <b>Дух ≤ 25%: требуется тест Боевого духа!</b>");
-    else if (attr.needHalfCheck) alerts.push("⚠️ <b>Дух ≤ 50%: требуется тест Боевого духа!</b>");
-    if (res.orbitalBreak) alerts.push("⚠️ <b>Орбитальный удар:</b> пережившие бегут, если командир не пройдёт Command (F) −40!");
-
-    await ChatMessage.create(applyChatMode({
-      speaker: { alias: "Штаб Битв" },
-      content: `<div class="wh-roll-result">
-        <div class="roll-header">⚔️ Столкновение: ${atkTitle} → ${esc(defender.name)}</div>
-        <div class="roll-threshold">Бросок (${diceFormula}): <b>${onsRoll.total}</b> → Наступление (ONS): <b>${res.rawOns}</b>${res.halfAir ? " <i>(½ по авиации)</i>" : ""} · Оборона (DEF + укр. ${res.coverTotal}): <b>${res.defTotal}</b></div>
-        <div class="roll-outcome">Урон по Численности: <b>${res.netDamage}</b> · Численность: <b>${res.prevStr} → ${res.newStrength}</b> / ${defender.strengthMax}</div>
-        ${!defender.isTitan ? `<div class="roll-threshold">Потеря Духа (${res.moraleDice}d10): <b>−${moraleLoss}</b> → Дух: <b>${attr.moraleAfter} / ${defender.moraleMax}</b>${attr.moralePenalty ? ` (штраф истощения ${attr.moralePenalty})` : ""}</div>` : ""}
-        ${alerts.length ? `<div class="roll-allout-note">${alerts.join("<br/>")}</div>` : ""}
-      </div>`,
-      rolls, sound: CONFIG.sounds.dice
-    }, chatMode()));
-    this.render();
   }
 
   async _issueOrder() {
-    if (!game.user?.isGM) {
-      ui.notifications?.warn("Только ГМ может отдавать приказы формированиям.");
-      return;
-    }
-    const list = loadRoster();
-    const f = list.find(x => x.id === this._orderPick.formationId);
-    const ord = BATTLE_ORDERS.find(o => o.key === this._orderPick.orderKey);
-    if (!f || !ord) return ui.notifications.warn("Выберите формирование и приказ.");
+    return this._runGuarded("issue-order", async () => {
+      if (!game.user?.isGM) {
+        ui.notifications?.warn("Только ГМ может отдавать приказы формированиям.");
+        return;
+      }
+      const list = loadRosterForMutation();
+      if (!list) return;
+      const f = list.find(x => x.id === this._orderPick.formationId);
+      const ord = BATTLE_ORDERS.find(o => o.key === this._orderPick.orderKey);
+      if (!f || !ord) return ui.notifications.warn("Выберите формирование и приказ.");
 
-    const mPen = f.isTitan ? 0 : -5 * Math.floor(Math.max(0, f.moraleMax - f.morale) / 20);
-    const rolls = [];
-    let outcome = `<span>Приказ отдан (тест не требуется).</span>`;
-    let orderPassed = true;
-    if (ord.test) {
-      const thr = f.trainingSkill + ord.mod + mPen + (Number(this._orderPick.extraMod) || 0);
-      const r = await new Roll("1d100").evaluate();
-      rolls.push(r);
-      const res = evalTest(r.total, thr);
-      orderPassed = res.success;
-      outcome = `Порог (${f.trainingSkill}${ord.mod ? ` ${ord.mod}` : ""}${mPen ? ` ${mPen} истощ.` : ""}${this._orderPick.extraMod ? ` ${this._orderPick.extraMod >= 0 ? "+" : ""}${this._orderPick.extraMod}` : ""}): <b>${thr}</b> · 1d100: <b>${r.total}</b> → ${res.success ? `<span class="roll-success">Успех (${res.deg} СУ)</span>` : `<span class="roll-failure">Провал (${res.deg} СП — приказ не принят)</span>`}`;
-    }
+      const mPen = f.isTitan ? 0 : -5 * Math.floor(Math.max(0, f.moraleMax - f.morale) / 20);
+      const rolls = [];
+      let outcome = `<span>Приказ отдан (тест не требуется).</span>`;
+      let orderPassed = true;
+      if (ord.test) {
+        const thr = f.trainingSkill + ord.mod + mPen + (Number(this._orderPick.extraMod) || 0);
+        const r = await new Roll("1d100").evaluate();
+        rolls.push(r);
+        const res = evalTest(r.total, thr);
+        orderPassed = res.success;
+        outcome = `Порог (${f.trainingSkill}${ord.mod ? ` ${ord.mod}` : ""}${mPen ? ` ${mPen} истощ.` : ""}${this._orderPick.extraMod ? ` ${this._orderPick.extraMod >= 0 ? "+" : ""}${this._orderPick.extraMod}` : ""}): <b>${thr}</b> · 1d100: <b>${r.total}</b> → ${res.success ? `<span class="roll-success">Успех (${res.deg} СУ)</span>` : `<span class="roll-failure">Провал (${res.deg} СП — приказ не принят)</span>`}`;
+      }
 
-    if (orderPassed) {
-      f.order = ord.key;
-      if (!(await saveRoster(list))) return;
-    }
+      if (orderPassed) {
+        f.order = ord.key;
+        if (!(await saveRoster(list))) return;
+      }
 
-    await ChatMessage.create(applyChatMode({
-      speaker: { alias: "Штаб Битв" },
-      content: `<div class="wh-roll-result">
-        <div class="roll-header">📜 Приказ: ${esc(ord.label)} — ${esc(f.name)}</div>
-        <div class="roll-threshold">${outcome}</div>
-        <div class="dmg-tb-note">${esc(ord.desc)}</div>
-      </div>`,
-      rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
-    }, chatMode()));
-    this.render();
+      await ChatMessage.create(applyChatMode({
+        speaker: { alias: "Штаб Битв" },
+        content: `<div class="wh-roll-result">
+          <div class="roll-header">📜 Приказ: ${esc(ord.label)} — ${esc(f.name)}</div>
+          <div class="roll-threshold">${outcome}</div>
+          <div class="dmg-tb-note">${esc(ord.desc)}</div>
+        </div>`,
+        rolls, sound: rolls.length ? CONFIG.sounds.dice : undefined
+      }, chatMode()));
+      this.render();
+    });
   }
 }

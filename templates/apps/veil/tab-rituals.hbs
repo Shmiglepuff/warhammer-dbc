@@ -1,0 +1,104 @@
+{{!-- Вкладка «Ритуалы» (окно «Завеса и Мистика») --}}
+{{#with ritual}}
+<div class="vx-rit">
+  {{#if actors.length}}
+  <div class="vx-rit-grid">
+    <div class="vx-col">
+      <section class="vx-panel">
+        <header>{{{veilIcon "ritual"}}}<span>Анатомия ритуала</span></header>
+        <div class="vx-form">
+          <label class="wide"><small>Пресет из книги</small>
+            <select name="ritPreset">
+              <option value="">— выбрать ритуал… —</option>
+              {{#each presetGroups as |g|}}<optgroup label="{{g.cat}}">{{#each g.items as |p|}}<option value="{{p.idx}}">{{p.label}}</option>{{/each}}</optgroup>{{/each}}
+            </select>
+          </label>
+          <label><small>Ритуалист</small>
+            <select name="ritActor">{{#each actors as |a|}}<option value="{{a.id}}" {{#if a.selected}}selected{{/if}}>{{a.name}}</option>{{/each}}</select>
+          </label>
+          <label><small>Тип</small>
+            <select name="ritType">{{#each types as |t|}}<option value="{{t.key}}" {{#if t.selected}}selected{{/if}}>{{t.label}}</option>{{/each}}</select>
+          </label>
+          <label class="wide"><small>Название</small><input type="text" name="ritName" value="{{name}}" placeholder="напр. Призыв Низшего Демона"/></label>
+          <label class="wide"><small>Навык</small>
+            <select name="ritSkill">{{#each skills as |s|}}<option value="{{s.value}}" {{#if s.selected}}selected{{/if}}>{{s.label}}</option>{{/each}}</select>
+          </label>
+          <label><small>Тест через</small>
+            <select name="ritChar">{{#each testChars as |c|}}<option value="{{c.key}}" {{#if c.selected}}selected{{/if}}>{{c.abbr}} — {{c.label}}</option>{{/each}}</select>
+          </label>
+          <label><small>Сложность</small><input type="number" name="ritGmMod" value="{{gmMod}}"/></label>
+          <label><small>Ассистенты</small><input type="number" name="ritAssist" value="{{assistants}}" min="0"/></label>
+          <label><small>× бонус ассистента</small><input type="number" name="ritAssistB" value="{{assistBonus}}"/></label>
+          <label class="vx-check" data-tooltip="Псайкер-Ритуалист: +2×PR к тесту, но такой же бонус к броскам провала."><input type="checkbox" name="ritPsyker" {{#if psyker}}checked{{/if}}/><span>Псайкер</span></label>
+          {{#if psyker}}<label><small>Пси-бонус (до +{{prMax}})</small><input type="number" name="ritPsykerB" value="{{psykerBonus}}" min="0" max="{{prMax}}"/></label>{{/if}}
+        </div>
+      </section>
+
+      {{#if isSummonLike}}
+      <section class="vx-panel">
+        <header>{{{veilIcon "demon"}}}<span>Модификаторы призыва</span></header>
+        <div class="vx-mods">
+          {{#each summonMods as |m|}}
+          <label class="vx-mod {{#if m.active}}on{{/if}} {{#if m.pos}}pos{{else}}neg{{/if}}"><input type="checkbox" data-summon="{{m.key}}" {{#if m.active}}checked{{/if}}/><b>{{m.signed}}</b><span>{{m.label}}</span></label>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+
+      {{#if isCurse}}
+      <section class="vx-panel">
+        <header>{{{veilIcon "eye"}}}<span>Проклятье — знакомство и симпатия</span></header>
+        <div class="vx-form"><label class="wide"><small>Знакомство с целью</small>
+          <select name="ritCurseFam">{{#each famOptions as |f|}}<option value="{{f.key}}" {{#if f.selected}}selected{{/if}}>{{f.signed}} · {{f.label}}</option>{{/each}}</select></label></div>
+        <div class="vx-mods">
+          {{#each sympMods as |m|}}
+          <label class="vx-mod {{#if m.active}}on{{/if}} pos"><input type="checkbox" data-symp="{{m.key}}" {{#if m.active}}checked{{/if}}/><b>{{m.signed}}</b><span>{{m.label}}</span></label>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+
+      <section class="vx-panel">
+        <header>{{{veilIcon "star"}}}<span>Нумерология</span><em>сочетаемо</em></header>
+        <div class="vx-mods">
+          {{#each numerology as |n|}}
+          <label class="vx-mod {{#if n.active}}on{{/if}} pos" data-tooltip="{{n.note}}"><input type="checkbox" data-num="{{n.key}}" {{#if n.active}}checked{{/if}}/><b>◆</b><span>{{n.label}}</span></label>
+          {{/each}}
+        </div>
+        <div class="vx-form"><label><small>Бонус дат и мест</small><input type="number" name="ritNumMod" value="{{numMod}}"/></label></div>
+        {{#each numerology as |n|}}{{#if n.active}}<div class="vx-hint">◆ {{n.note}}</div>{{/if}}{{/each}}
+      </section>
+    </div>
+
+    <div class="vx-col">
+      <section class="vx-panel vx-rit-cast">
+        <header>{{{veilIcon "die"}}}<span>Тест ритуала</span></header>
+        <div class="vx-circle">
+          <svg viewBox="0 0 200 200" class="vx-circle-svg">
+            <circle cx="100" cy="100" r="92"/><circle cx="100" cy="100" r="74"/>
+            <polygon points="100,12 176,144 24,144"/><polygon points="100,188 24,56 176,56"/>
+          </svg>
+          <div class="vx-circle-v"><small>ПОРОГ</small><b>{{thresholdSigned}}</b></div>
+        </div>
+        <div class="vx-break">
+          {{#each rows as |r|}}<div class="{{#if r.primary}}primary{{/if}}"><span>{{r.label}}</span><b>{{r.signed}}</b></div>{{/each}}
+        </div>
+        <button type="button" class="cg-raw vx-cast" data-act="castRitual">{{{veilIcon "ritual"}}}<span>Провести ритуал</span></button>
+        <label class="vx-perfail"><span>Цена ошибки: +</span><input type="number" name="ritPerFail" value="{{aversionPerFail}}"/><span>за каждый Провал после первого</span></label>
+      </section>
+      <section class="vx-panel vx-lore">
+        <header>{{{veilIcon "door"}}}<span>Формы призыва</span></header>
+        {{#each summonForms as |f|}}<div class="vx-formrow"><b>{{f.label}}</b><em>{{f.dur}}</em><p>{{f.note}}</p></div>{{/each}}
+      </section>
+    </div>
+  </div>
+  {{else}}
+  <div class="vx-panel"><div class="vx-empty">Нет доступных Ритуалистов: нужны персонажи с токенами на текущей сцене.</div></div>
+  {{/if}}
+  <section class="vx-panel vx-lore">
+    <header>{{{veilIcon "warning"}}}<span>О ритуалах и Нестабильности</span></header>
+    <p>Выберите Ритуалиста и Навык, задайте сложность и модификаторы, затем «Провести ритуал». При провале движок бросит <b>Отвращение Варпа</b> (призыв/владычество), Феномен или Прорыв — по типу ритуала и с ценой ошибки за каждый Провал после первого. Пси-бонус добавляется и к тесту, и к броску провала.</p>
+    <p>При отрицательном истончении демоны проходят <b>Нестабильность</b> при любом действии; Истинная Форма не может войти и мгновенно изгоняется.</p>
+  </section>
+</div>
+{{/with}}

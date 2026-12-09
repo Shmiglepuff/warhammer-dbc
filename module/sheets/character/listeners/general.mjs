@@ -32,7 +32,7 @@ export function bindGeneral(html) {
         <b>Элитный архетип</b> открывает Становление с проверкой требований и выдачей преимуществ.</p></div>`,
       buttons: [
         { action: "create", label: "Создание персонажа", icon: "fa-solid fa-user-plus", callback: () => this._showCreationWizard() },
-        { action: "elite", label: "Элитный архетип", icon: "fa-solid fa-star", default: true, callback: () => this._showElitePicker(html) }
+        { action: "elite", label: "Элитный архетип", icon: "fa-solid fa-star", default: true, callback: () => this._showElitePicker() }
       ],
       rejectClose: false
     });
@@ -243,12 +243,6 @@ export function bindGeneral(html) {
   html.find(".corruption-roll").click(() => {
     const wp = this.actor.system.characteristics.wp?.total ?? 0;
     this._rollCharacteristic("Воля (Порча)", "WP", wp, "wp");
-  });
-
-  // ── Смена расы ────────────────────────────────────────────────────────
-  html.find(".race-select").change(ev => {
-    ev.stopPropagation();
-    this.actor.update({ "system.race": ev.currentTarget.value, "system.subrace": "" });
   });
 
   // ── Бросок характеристики (Shift+клик — мгновенный бросок ±0) ──────────

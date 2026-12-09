@@ -76,12 +76,13 @@ const range2 = (v) => String(v === 100 ? "00" : v).padStart(2, "0");
  */
 export function buildBioscan({ uid = "x", implants = [], absorption = {}, bodyType = "male", mechMark = false, plates: showPlates = true } = {}) {
   const A = ANCHORS[bodyType === "female" ? "female" : "male"];
-  const IMG = assetUrl(BODY_ROOT + A.dir);
+  const imgUrl = (f) => esc(assetUrl(`${BODY_ROOT}${A.dir}${f}.png`));
   const state = buildBodyState(implants);
   const R = state.regions, O = state.overlays;
   const ao = absorption.armorOnly || {};
   const tb = absorption.toughnessBonus ?? 0;
-  const id = (k) => `bs-${uid}-${k}`;
+  const safeUid = String(uid || "x").replace(/[^A-Za-z0-9_-]/g, "-");
+  const id = (k) => `bs-${safeUid}-${k}`;
 
   // ── Группы имплантов по месту установки (номер метки = номер группы) ──
   const LOCUS = {
@@ -123,7 +124,7 @@ export function buildBioscan({ uid = "x", implants = [], absorption = {}, bodyTy
 
   // ── SVG ──
   const full = `x="0" y="0" width="1000" height="1600"`;
-  const maskDef = (k, files) => `<mask id="${id(k)}" maskUnits="userSpaceOnUse" ${full}>${files.map(f => `<image href="${IMG}${f}.png" ${full}/>`).join("")}</mask>`;
+  const maskDef = (k, files) => `<mask id="${id(k)}" maskUnits="userSpaceOnUse" ${full}>${files.map(f => `<image href="${imgUrl(f)}" ${full}/>`).join("")}</mask>`;
   let defs = `<pattern id="${id("grid")}" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" class="bs-grid-line"/></pattern>`
     + `<pattern id="${id("scan")}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="3" class="bs-scanline"/></pattern>`
     + `<linearGradient id="${id("sweep")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9dffc9" stop-opacity="0"/><stop offset=".85" stop-color="#9dffc9" stop-opacity=".14"/><stop offset="1" stop-color="#dcfff0" stop-opacity=".5"/></linearGradient>`

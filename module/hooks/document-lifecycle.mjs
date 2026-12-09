@@ -11,6 +11,49 @@ const DAEMON_SIGILS = new Set(DEMON_ALLEGIANCES.map(a => allegianceMeta(a.key).s
 const DP_SIGILS     = new Set(DP_GODS.map(g => dpGodMeta(g.key).sigil));
 
 let _registered = false;
+let _fatigueSyncInstalled = false;
+
+/**
+ * Идемпотентная двусторонняя синхронизация `system.fatigue.value` ↔ `system.conditions.fatigued` / `fatiguedLevel`.
+ * Вынесена из слоя sheets в слой hooks (preUpdateActor).
+ */
+export function installFatigueSyncHook() {
+  if (_fatigueSyncInstalled || typeof globalThis.Hooks?.on !== "function") return;
+  _fatigueSyncInstalled = true;
+  globalThis.Hooks.on("preUpdateActor", (actor, change) => {
+    if (!["character", "daemon", "demonPrince"].includes(actor?.type)) return;
+    const fu = globalThis.foundry?.utils;
+    if (!fu) return;
+    const hasFat  = fu.hasProperty(change, "system.fatigue.value");
+    const hasCond = fu.hasProperty(change, "system.conditions.fatigued");
+    const hasLvl  = fu.hasProperty(change, "system.conditions.fatiguedLevel");
+    if (!hasFat && !hasCond && !hasLvl) return;
+
+    const curFat  = Math.max(0, Number(actor.system?.fatigue?.value) || 0);
+    const curCond = Boolean(actor.system?.conditions?.fatigued);
+    const curLvl  = Math.max(0, Number(actor.system?.conditions?.fatiguedLevel) || 0);
+
+    const nextFat  = hasFat  ? Math.max(0, Number(fu.getProperty(change, "system.fatigue.value")) || 0) : curFat;
+    const nextCond = hasCond ? Boolean(fu.getProperty(change, "system.conditions.fatigued")) : curCond;
+    const nextLvl  = hasLvl  ? Math.max(0, Number(fu.getProperty(change, "system.conditions.fatiguedLevel")) || 0) : curLvl;
+
+    const fatChanged  = hasFat  && nextFat  !== curFat;
+    const condChanged = hasCond && nextCond !== curCond;
+    const lvlChanged  = hasLvl  && nextLvl  !== curLvl;
+
+    if (fatChanged || (hasFat && !condChanged && !lvlChanged)) {
+      fu.setProperty(change, "system.conditions.fatigued", nextFat > 0);
+      fu.setProperty(change, "system.conditions.fatiguedLevel", nextFat);
+    } else if (condChanged) {
+      const synced = nextCond ? Math.max(1, lvlChanged ? nextLvl : (curLvl || curFat || 1)) : 0;
+      fu.setProperty(change, "system.fatigue.value", synced);
+      fu.setProperty(change, "system.conditions.fatiguedLevel", synced);
+    } else if (lvlChanged) {
+      fu.setProperty(change, "system.fatigue.value", nextLvl);
+      fu.setProperty(change, "system.conditions.fatigued", nextLvl > 0);
+    }
+  });
+}
 
 /** Общая синхронизация аватара, прототипа и активных токенов при смене бога-покровителя. */
 async function _syncSigilAndTokens(actor, sigilPaths, meta, extraUpd, logTag) {
@@ -72,8 +115,9 @@ async function _syncSigilAndTokens(actor, sigilPaths, meta, extraUpd, logTag) {
   }
 }
 
-/** Регистрирует системные хуки preCreateActor / updateActor / preCreateItem (идемпотентно). */
+/** Регистрирует системные хуки preCreateActor / updateActor / preCreateItem / preUpdateActor (идемпотентно). */
 export function registerDocumentLifecycleHooks() {
+  installFatigueSyncHook();
   if (_registered) return;
   if (typeof globalThis.Hooks?.on !== "function") return;
   _registered = true;
@@ -139,8 +183,22 @@ export function registerDocumentLifecycleHooks() {
           const rmax = 10 * Math.max(1, curFavor);
           const shieldUpd = actor.items
             .filter(i => i.type === "forcefield" && (i.getFlag?.("warhammer-dbc", "dpGiftKey") === "warpflameHalo" || haloGiftIds.has(i.getFlag?.("warhammer-dbc", "dpGift"))))
-            .filter(i => Number(i.system?.ratingMax) !== rmax || Number(i.system?.currentRating) !== rmax)
-            .map(i => ({ _id: i.id, "system.ratingMax": rmax, "system.currentRating": rmax }));
+            .map(i => {
+              const isActive = (i.system?.status || "active") === "active";
+              const patch = { _id: i.id };
+              let dirty = false;
+              if (Number(i.system?.ratingMax) !== rmax) {
+                patch["system.ratingMax"] = rmax;
+                dirty = true;
+              }
+              // Не сбрасываем currentRating у перегруженного/отключённого щита — только у активного.
+              if (isActive && Number(i.system?.currentRating) !== rmax) {
+                patch["system.currentRating"] = rmax;
+                dirty = true;
+              }
+              return dirty ? patch : null;
+            })
+            .filter(Boolean);
           if (shieldUpd.length) await actor.updateEmbeddedDocuments("Item", shieldUpd);
         } catch (err) {
           console.warn("warhammer-dbc | demonPrince warpflameHalo sync:", err);

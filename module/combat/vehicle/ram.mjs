@@ -103,9 +103,24 @@ async function _resolveRam(actor, fast, targetBigger) {
 
   const diceLabel = diceCount > 1 ? `${diceCount}×1d10` : "1d10";
   const diceDetail = `${fast ? "разгон +1d10" : ""}${fast && bonusDice ? ", " : ""}${bonusDice ? `оснащ. +${bonusDice}d10` : ""}`;
+  const targetUuids = [...(globalThis.game?.user?.targets ?? [])]
+    .map(t => t?.document?.uuid || t?.uuid || "")
+    .filter(Boolean);
 
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
+    flags: {
+      "warhammer-dbc": {
+        attack: {
+          actorId: actor.id || "",
+          actorUuid: actor.uuid || "",
+          tokenUuid: attackerTokenUuid,
+          weaponName: "Таран",
+          ram: true
+        },
+        ...(targetUuids.length ? { targets: targetUuids } : {})
+      }
+    },
     content: `
       <div class="wh-roll-result">
         <div class="roll-header">${rollIcon("burst", "#ff8a3a")}Таран — ${esc(actor.name)}</div>

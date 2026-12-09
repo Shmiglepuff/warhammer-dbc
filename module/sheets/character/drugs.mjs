@@ -197,7 +197,11 @@ export class DrugMixin {
     const fx = sys.specialEffects || {};
     _mergeConditionAndFatigueEffects(actor, fx, actorUpdates, { allowRemovals: true });
 
-    if (fx.counteractsDrugs) {
+    const extras = await _applyEffectExtras(actor, fx);
+    _mergeExtrasUpdates(actorUpdates, extras.updates, fx);
+
+    const clearActiveDrugsOnTarget = async () => {
+      if (!fx.counteractsDrugs) return;
       for (const drugItem of actor.items.filter(
         i => i.type === "drug" && i.id !== item.id && i.system.activeEffect?.isActive
       )) {
@@ -209,42 +213,47 @@ export class DrugMixin {
           "system.activeEffect.charDamageAmount": 0
         });
       }
-    }
+    };
 
-    const extras = await _applyEffectExtras(actor, fx);
-    _mergeExtrasUpdates(actorUpdates, extras.updates, fx);
-
-    if (Object.keys(actorUpdates).length > 0) await actor.update(actorUpdates);
-
-    if (applyToOther) {
-      await item.update({ "system.quantity": qty });
-      const hasOngoing =
-        sys.hasAfterEffect ||
-        Object.values(sys.statMods || {}).some(v => typeof v === "number" && v !== 0);
-
-      if (hasOngoing) {
-        const drugData = item.toObject();
-        delete drugData._id;
-        delete drugData.folder;
-        delete drugData.sort;
-        drugData.system.quantity     = 0;
-        drugData.system.activeEffect = {
-          isActive:         true,
-          isAfterEffect:    false,
-          appliedAt:        game.time.worldTime,
-          expiresAt:        null,
-          roundsRemaining:  resolvedRounds,
-          charDamageStat:   "",
-          charDamageAmount: 0
-        };
-        try {
+    let gmAssisted = false;
+    let remainingQty = qty;
+    if (applyToOther && !actor.isOwner) {
+      gmAssisted = true;
+      remainingQty = sys.quantity || 0;
+      ui.notifications.warn(`Нет прав на изменение «${actor.name}»: отправлена карточка для ГМа/владельца, количество «${item.name}» не списано.`);
+    } else if (applyToOther) {
+      try {
+        await clearActiveDrugsOnTarget();
+        if (Object.keys(actorUpdates).length > 0) await actor.update(actorUpdates);
+        const hasOngoing =
+          sys.hasAfterEffect ||
+          Object.values(sys.statMods || {}).some(v => typeof v === "number" && v !== 0);
+        if (hasOngoing) {
+          const drugData = item.toObject();
+          delete drugData._id;
+          delete drugData.folder;
+          delete drugData.sort;
+          drugData.system.quantity     = 0;
+          drugData.system.activeEffect = {
+            isActive:         true,
+            isAfterEffect:    false,
+            appliedAt:        game.time.worldTime,
+            expiresAt:        null,
+            roundsRemaining:  resolvedRounds,
+            charDamageStat:   "",
+            charDamageAmount: 0
+          };
           await Item.create(drugData, { parent: actor });
-        } catch (e) {
-          ui.notifications.error(`Не удалось применить «${item.name}» на ${actor.name} (нет прав на изменение цели?).`);
-          console.error(e);
         }
+        await item.update({ "system.quantity": qty });
+      } catch (e) {
+        ui.notifications.error(`Не удалось применить «${item.name}» на ${actor.name} (нет прав на изменение цели?). Количество не списано.`);
+        console.error(e);
+        return;
       }
     } else {
+      await clearActiveDrugsOnTarget();
+      if (Object.keys(actorUpdates).length > 0) await actor.update(actorUpdates);
       await item.update(itemUpdates);
     }
 
@@ -318,7 +327,10 @@ export class DrugMixin {
       if (sys.afterEffectDice) chatContent += ` [${esc(sys.afterEffectDice)}]`;
       chatContent += `</span></div>`;
     }
-    chatContent += `<div class="roll-threshold" style="font-size:0.85em;color:var(--cog-phos-dim, #9fc2b0);">Осталось: ${qty}</div></div>`;
+    if (gmAssisted) {
+      chatContent += `<div class="roll-outcome"><span class="roll-failure">${rollIcon("warn","#ffb84d")}Требуется помощь ГМа / владельца «${esc(actor.name)}» для применения эффектов (количество не списано).</span></div>`;
+    }
+    chatContent += `<div class="roll-threshold" style="font-size:0.85em;color:var(--cog-phos-dim, #9fc2b0);">Осталось: ${remainingQty}</div></div>`;
 
     const rollMode = chatMode();
     const allRolls = [...(durationRoll ? [durationRoll] : []), ...extras.rolls];

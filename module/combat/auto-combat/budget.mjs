@@ -7,6 +7,7 @@ import {
   resetTypedReactions
 } from "../../automation/combat/reaction-tracker.mjs";
 import { getSetting, setFlag } from "../../automation/core/utils.mjs";
+import { actorItemsArray } from "../../helpers/utils.mjs";
 
 const NS = "warhammer-dbc";
 const ELDAR_AGILITY_RE = /Eldar Agility|Эльдарская Ловкость/i;
@@ -14,8 +15,7 @@ const ACROBATIC_MASTERY_RE = /Acrobatic Mastery|Акробатическое М�
 
 /** Подсчитать ранги повторяемого таланта «Eldar Agility / Эльдарская Ловкость» (макс. 3). */
 export function eldarAgilityRanks(actor) {
-  const raw = actor?.items;
-  const items = !raw ? [] : (Array.isArray(raw) ? raw : (Array.isArray(raw.contents) ? raw.contents : [...raw]));
+  const items = actorItemsArray(actor);
   let total = 0;
   for (const i of items) {
     if (!i || (i.type !== "talent" && i.type !== "ability")) continue;
@@ -39,8 +39,7 @@ export function calcMaxAP(actor) {
   if (c.unconscious || c.stunned) return 0;
   if (c.pinned) return 1;
   const sys = actor?.system || {};
-  const raw = actor?.items;
-  const items = !raw ? [] : (Array.isArray(raw) ? raw : (Array.isArray(raw.contents) ? raw.contents : [...raw]));
+  const items = actorItemsArray(actor);
   const hasAcrobatic = sys.race === "harlequin"
     || (sys.race === "ynnari" && sys.ynnariPast === "harlequin")
     || items.some(i => i?.type === "trait" && ACROBATIC_MASTERY_RE.test(String(i.name || "")));
@@ -63,10 +62,19 @@ export function actionCostForRof(rofMode, { isSwift = false, isLightning = false
 export function getCombatantForActor(actor) {
   const combat = game.combat;
   if (!combat?.started || !actor) return null;
-  const tokId = actor.token?.id || actor.getActiveTokens?.()[0]?.id || "";
+  const isSynthetic = Boolean(actor.isToken || actor.token?.id || String(actor.uuid || "").includes(".Token."));
+  const tokUuid = actor.token?.uuid || "";
+  const tokId = actor.token?.id || (!isSynthetic ? (actor.getActiveTokens?.()[0]?.id || "") : "");
+  if (tokUuid) {
+    const byUuid = combat.combatants.find(c => c.token?.uuid === tokUuid || c.actor?.uuid === actor.uuid);
+    if (byUuid) return byUuid;
+  }
   if (tokId) {
-    const byTok = combat.combatants.find(c => c.tokenId === tokId);
+    const byTok = combat.combatants.find(c => c.tokenId === tokId || c.token?.id === tokId);
     if (byTok) return byTok;
+  }
+  if (isSynthetic) {
+    return combat.combatants.find(c => c.actor === actor) || null;
   }
   return combat.combatants.find(c => c.actorId === actor.id) || null;
 }

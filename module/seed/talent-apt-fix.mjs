@@ -11,8 +11,8 @@
 // ════════════════════════════════════════════════════════════════════════
 import { charAptitudeSet, specialTalentCostXP, talentCostXP, dynamicAptKind, virtueCatForItem } from "../constants/advancement.mjs";
 import { cultureCat } from "../constants/legions.mjs";
-import { affilEntry } from "../loyalists/throne.mjs";
-import { cultFxOf, talentGroupOf } from "../sheets/character/shared.mjs";
+import { affilEntry } from "../constants/loyalist-affiliations.mjs";
+import { cultFxOf, talentGroupOf } from "../helpers/talent-utils.mjs";
 import { psyRatingTalentCost } from "../helpers/toad-rules.mjs";
 import { esc } from "../helpers/html.mjs";
 import { withUnlockedPack } from "./libraries/common.mjs";

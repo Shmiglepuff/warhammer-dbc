@@ -17,7 +17,7 @@
  * требования сохраняются в тексте effect, чтобы ничего не терялось.
  */
 
-import { parsePsyProps } from "../combat/psy-formula.mjs";
+import { parsePsyProps } from "./psy-formula.mjs";
 import { compilePsychicPowerMechanics, createEmptyPsyEffects } from "./psy-effects-compiler.mjs";
 import { AELDARI_PSY_RAW } from "./aeldari-psy-library.mjs";
 import { TOAD_PSY_RAW } from "./toad-psy-library.mjs";

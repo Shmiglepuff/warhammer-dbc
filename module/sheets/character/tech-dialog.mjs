@@ -266,12 +266,29 @@ export function wireTechActivationPreview(sheet, item, html, dlg = null) {
   const root = html?.[0] ?? html;
   if (!root) return;
   const q = (sel) => root.querySelector(sel);
+  const compEl = q("#tm-use-comp");
+  if (compEl) {
+    compEl.addEventListener("change", () => {
+      compEl.dataset.userTouched = "1";
+    });
+  }
+  let prevEnCost = computeTechActivationPlan(sheet.actor, item, readDialogOpts(root), {
+    getFatiguePenalty: (k) => sheet._getFatiguePenalty(k)
+  }).enCost;
 
   const recalc = () => {
-    const opts = readDialogOpts(root);
-    const plan = computeTechActivationPlan(sheet.actor, item, opts, {
+    let opts = readDialogOpts(root);
+    let plan = computeTechActivationPlan(sheet.actor, item, opts, {
       getFatiguePenalty: (k) => sheet._getFatiguePenalty(k)
     });
+    if (compEl && !compEl.dataset.userTouched && prevEnCost <= 0 && plan.enCost > 0 && !compEl.checked) {
+      compEl.checked = true;
+      opts = readDialogOpts(root);
+      plan = computeTechActivationPlan(sheet.actor, item, opts, {
+        getFatiguePenalty: (k) => sheet._getFatiguePenalty(k)
+      });
+    }
+    prevEnCost = plan.enCost;
 
     const thrEl = q("#tm-thr");
     if (thrEl) {

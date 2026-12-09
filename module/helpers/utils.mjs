@@ -252,6 +252,33 @@ export function normStr(s) {
 export function cleanNorm(s) {
   return String(s ?? "").trim().replace(/[.;]+$/g, "").trim().toLowerCase().replace(/\s+/g, " ");
 }
+
+/** Безопасно возвращает массив предметов актора из Foundry Collection или plain Array. */
+export function actorItemsArray(actor) {
+  const raw = actor?.items;
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  if (Array.isArray(raw.contents)) return raw.contents;
+  if (typeof raw.values === "function") return [...raw.values()];
+  if (typeof raw[Symbol.iterator] === "function") return [...raw];
+  return [];
+}
+
+/** Безопасное чтение настройки системы warhammer-dbc с фоллбэком (без зависимости от automation/). */
+export function getSystemSetting(key, fallback) {
+  try {
+    const g = globalThis.game;
+    if (g?.settings?.settings?.has?.(`warhammer-dbc.${key}`)) {
+      return g.settings.get("warhammer-dbc", key);
+    }
+    if (typeof g?.settings?.get === "function") {
+      return g.settings.get("warhammer-dbc", key);
+    }
+  } catch {
+    // Настройка ещё не зарегистрирована или вне Foundry
+  }
+  return fallback;
+}
 // ── Режим видимости сообщений чата ──────────────────────────────────────────
 // v14: core.messageMode + ChatMessage.applyMode (public/gm/blind/self).
 // v13: core.rollMode + ChatMessage.applyRollMode (publicroll/gmroll/…).

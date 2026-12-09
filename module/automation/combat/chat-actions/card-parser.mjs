@@ -168,7 +168,8 @@ export function parseDamageButtonDataset(ds = {}) {
     stunOnly:          d.stunOnly === "1",
     changeRating:      parseInt(d.changeRating ?? "0", 10) || 0,
     baneRating:        parseInt(d.baneRating ?? "0", 10) || 0,
-    distortion:        d.distortion === "1",
+    distortionRating:  parseInt(d.distortionRating ?? d.distortion ?? "0", 10) || 0,
+    distortion:        (parseInt(d.distortionRating ?? d.distortion ?? "0", 10) || 0) >= 1,
     unsoakable:        d.unsoakable === "1"
   };
 }

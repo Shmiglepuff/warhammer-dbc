@@ -596,3 +596,9 @@ export const NL_ELITES_RAW = [
    "lore": "Там, где Адептус Механикус видит волю Омниссии, а Тёмные Механикум — плоть для демонической ковки, Некрокузнец ищет третье: бессмертие без Варпа и без бога. Он вскрывает гробницы спящих династий и шаг за шагом замещает собственную плоть живым металлом."
   }
 ];
+
+export const NL_ELITES = NL_ELITES_RAW.map(e => ({
+  name: e.name, god: e.god, race: e.race, group: e.group, req: e.req, become: e.become, lore: e.lore,
+  note: e.note, charBonus: e.charBonus, freeTalents: e.freeTalents, freeTraits: e.freeTraits, gear: e.gear,
+  traits: e.traits, talents: e.talents, source: e.source
+}));

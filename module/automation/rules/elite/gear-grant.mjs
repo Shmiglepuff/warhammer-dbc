@@ -44,6 +44,7 @@ export async function grantResolvedEliteGear(actor, gearString, {
 
   const { matched, unmatched } = resolveGearFromPacks(gearString, packsMap || {});
   const toCreate = [];
+  const actuallyGranted = [];
   const existingItems = Array.isArray(actor.items) ? actor.items
     : (actor.items?.contents ? actor.items.contents : (actor.items ? [...actor.items] : []));
   const implantCounts = new Map();
@@ -82,7 +83,10 @@ export async function grantResolvedEliteGear(actor, gearString, {
       for (let i = 0; i < addCount; i++) {
         toCreate.push(i === 0 ? base : structuredClone(base));
       }
-      if (addCount > 0 && k) implantCounts.set(k, have + addCount);
+      if (addCount > 0) {
+        if (k) implantCounts.set(k, have + addCount);
+        actuallyGranted.push({ name: m.doc.name, qty: addCount });
+      }
       continue;
     }
     if (m.qty > 1) {
@@ -92,10 +96,12 @@ export async function grantResolvedEliteGear(actor, gearString, {
         for (let i = 0; i < m.qty; i++) {
           toCreate.push(structuredClone(base));
         }
+        actuallyGranted.push({ name: m.doc.name, qty: m.qty });
         continue;
       }
     }
     toCreate.push(base);
+    actuallyGranted.push({ name: m.doc.name, qty: m.qty || 1 });
   }
 
   let created = [];
@@ -106,8 +112,8 @@ export async function grantResolvedEliteGear(actor, gearString, {
   if (postChat) {
     const titleName = eliteName || grantFlag;
     const lines = [];
-    if (matched.length) {
-      lines.push(`Выдано автоматически: ${matched.map(m => `${esc(m.doc.name)}${m.qty > 1 ? ` ×${m.qty}` : ""}`).join(", ")}`);
+    if (actuallyGranted.length) {
+      lines.push(`Выдано автоматически: ${actuallyGranted.map(g => `${esc(g.name)}${g.qty > 1 ? ` ×${g.qty}` : ""}`).join(", ")}`);
     }
     if (unmatched.length) {
       lines.push(`Выдать вручную / как компаньонов: ${unmatched.map(u => esc(u.raw)).join(", ")}`);

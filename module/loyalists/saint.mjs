@@ -241,10 +241,20 @@ export async function saintReturn(actor) {
   } catch (e) { console.warn("warhammer-dbc | saintReturn clear dead:", e); }
   if (game.user?.isGM && game.combat?.combatants) {
     try {
-      const tokId = actor.token?.id || actor.getActiveTokens?.()[0]?.id || "";
-      const cbs = [...game.combat.combatants].filter(c =>
-        (tokId ? c.tokenId === tokId : (c.actor?.uuid === actor.uuid || c.actorId === actor.id)) && c.defeated
-      );
+      const isTok = Boolean(actor.isToken || actor.token);
+      const tokUuid = actor.token?.uuid || "";
+      const tokId = actor.token?.id || (!isTok ? (actor.getActiveTokens?.()[0]?.id || "") : "");
+      const cbs = [...game.combat.combatants].filter(c => {
+        if (!c?.defeated) return false;
+        if (isTok) {
+          return (tokUuid && c.token?.uuid === tokUuid)
+            || (tokId && c.tokenId === tokId)
+            || (actor.uuid && c.actor?.uuid === actor.uuid);
+        }
+        return (tokId && c.tokenId === tokId)
+          || (actor.uuid && c.actor?.uuid === actor.uuid)
+          || (c.actorId === actor.id && c.token?.actorLink !== false);
+      });
       if (cbs.length) {
         if (typeof game.combat.updateEmbeddedDocuments === "function") {
           await game.combat.updateEmbeddedDocuments("Combatant", cbs.map(c => ({ _id: c.id, defeated: false })));
@@ -316,13 +326,12 @@ export function miracleHook(actor, item) {
             [`flags.${SYS}.saintFreeMiracles`]: [...latest, item.id],
             [`flags.${SYS}.freeMiracleScene`]: sceneId
           });
-          if (actor.getFlag?.(SYS, "freeMiracleScene") === sceneId) {
-            _claimedMiracleScenes.delete(claimKey);
-          }
         })
         .catch(err => {
-          _claimedMiracleScenes.delete(claimKey);
           console.error("Warhammer DBC | saintFreeMiracles:", err);
+        })
+        .finally(() => {
+          _claimedMiracleScenes.delete(claimKey);
         });
       _saintFlagQueues.set(actor, next);
       notes.push(`Чудотворец (${used.length + 1}/${maxFree} за сессию, макс. 1 бесплатное за сцену): без траты Очка Веры/Судьбы.`);

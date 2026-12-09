@@ -299,3 +299,10 @@ export const NL_CHARGEN = {
   ]
  }
 };
+
+/** Архетипы Liber Noctis (у смертных добавляются общие черты и навыки слуг). */
+export const NL_ARCHETYPES = Object.fromEntries(Object.entries(NL_CHARGEN.archetypes).map(([k, a]) => [k, {
+  ...a,
+  ...(a.race === "human" ? { skills: [a.skills, NL_CHARGEN.servant.skills].filter(Boolean).join(", "), extraTraits: NL_CHARGEN.servant.traits } : {}),
+  trait: a.trait?.name ? { name: a.trait.name, benefit: a.trait.benefit } : null
+}]));

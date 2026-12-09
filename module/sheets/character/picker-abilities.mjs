@@ -293,6 +293,7 @@ export async function openItemPicker(sheet, kind) {
       });
       html.find(".pick-add").on("click", async ev => {
         ev.preventDefault(); ev.stopPropagation();
+        const row = ev.currentTarget.closest(".pick-row");
         const d = docs.find(x => x.id === ev.currentTarget.dataset.id);
         if (!d) return;
         if (kind === "talent") {
@@ -339,7 +340,7 @@ export async function openItemPicker(sheet, kind) {
         }
         ui.notifications.info(kind === "talent" && obj.system?.cost
           ? `Куплено: ${d.name} (−${obj.system.cost} XP)` : `Добавлено: ${d.name}`);
-        ev.currentTarget.closest(".pick-row")?.classList.add("just-added");
+        row?.classList.add("just-added");
       });
       const toggle = row => {
         const desc = row.querySelector(".pick-desc");

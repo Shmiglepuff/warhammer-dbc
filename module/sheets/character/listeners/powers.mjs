@@ -4,7 +4,7 @@ import { imperialFaithByKey } from "../../../constants/imperial-faith.mjs";
 import { beginTargeting } from "../../../combat/aim.mjs";
 import { SKILL_RANKS } from "../../../constants/characteristics.mjs";
 import { SKILLS_DEF } from "../../../constants/skills.mjs";
-import { _resolveSoulBurn } from "../../../hooks/soul-burn.mjs";
+import { _resolveSoulBurn } from "../../../combat/soul-burn.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES } from "../../../constants/disciplines.mjs";
 import { openLibraryBrowser } from "../../../apps/library-browser.mjs";
 import { esc } from "../../../helpers/html.mjs";
@@ -166,12 +166,6 @@ export function bindPowers(html) {
     ev.stopPropagation();
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
     if (item) await item.update({ "system.compiled": !item.system.compiled });
-  });
-  html.find(".tech-chat-btn").click(async ev => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
-    if (item) await this._postTechMiracleChat(item);
   });
   html.find(".tech-activate-btn").click(ev => {
     ev.preventDefault();

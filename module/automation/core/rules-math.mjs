@@ -2,10 +2,11 @@
 // Общие чистые формулы правил DoomBC: оценка d100, Unnatural, критпровал,
 // таблицы рангов/качества, единый детектор Dark Sight и классификаторы оружия.
 
-import { actorItems, pluralRu, toSlug } from "./utils.mjs";
-import { isImplantInstalled } from "./actor-access.mjs";
+import { pluralRu } from "./utils.mjs";
 import { parseGrips } from "../../constants/combat.mjs";
-import { isHelmetOffEffective, isHelmetModSuppressed } from "../../constants/power-armour-history.mjs";
+import { hasDarkSightUniversal } from "../../helpers/vision.mjs";
+
+export { hasDarkSightUniversal };
 
 // ── Таблицы модификаторов навыков и качества ────────────────────────────────
 
@@ -98,133 +99,7 @@ export function failWord(n) {
   return pluralRu(n, "Провал", "Провала", "Провалов");
 }
 
-// ── Единый детектор Dark Sight ──────────────────────────────────────────────
-
-const POWER_ARMOR_TYPES = new Set(["power", "aspect", "terminator", "exosuit"]);
-
-const DARK_SIGHT_ITEM_SLUGS = new Set([
-  "dark-sight",
-  "occulobe",
-  "auto-senses",
-  "photovisor",
-  "photo-visor",
-  "preysense",
-  "preysense-visor",
-  "night-lenses",
-  "tsagualsa-helm",
-  "phaeton-targeter",
-  "diagnostor-helm"
-]);
-
-const DARK_SIGHT_ITEM_PATTERN =
-  /Dark[\s-]*Sight|Ночное\s*Зрение|Т[её]мное\s*Зрение|Occulobe|Оккулоб|Auto[\s-]*Senses|Авто[\s-]*чувств|Photo[\s-]*Visor|Фото[\s-]*визор|Preysense|Пре[ий]?сенс|Охотнич[ьи][ейя]?\s*Визор|Охотничье\s*Зрение|Ночные\s*Линзы|Night\s*Lenses|Шлем\s*Тсагуальсы|Целеуказател[ья]\s*Фаэтон|Шлем\s*Диагностор|Tsagualsa|Phaeton\s*Targeter|Diagnostor\s*Helm/i;
-
-const DARK_SIGHT_PASSIVE_TYPES = new Set(["trait", "talent", "ability", "mutation"]);
-const DARK_SIGHT_EQUIPMENT_TYPES = new Set(["implant", "cybernetic", "armorMod", "armor", "gear", "tool"]);
-
-function hasAstartesOcculobe(system) {
-  if (!system) return false;
-  const isAstartes =
-    String(system.race || "").toLowerCase() === "astartes" ||
-    Boolean(system.physio?.astartes) ||
-    Boolean(String(system.geneSeed?.legion || "").trim());
-  if (!isAstartes) return false;
-
-  const normList = (arr) => Array.isArray(arr) ? arr.map(s => String(s).toLowerCase()) : [];
-  const disabled = new Set([
-    ...normList(system.geneSeed?.lost),
-    ...normList(system.physio?.lost),
-    ...normList(system.physio?.off)
-  ]);
-  return !disabled.has("occulobe") && !disabled.has("оккулоб");
-}
-
-function itemMatchesDarkSight(item) {
-  const rawSlug = String(item?.system?.slug || "").trim().toLowerCase();
-  if (rawSlug) {
-    const suffix = rawSlug.includes(":") ? rawSlug.slice(rawSlug.lastIndexOf(":") + 1) : rawSlug;
-    if (DARK_SIGHT_ITEM_SLUGS.has(rawSlug) || DARK_SIGHT_ITEM_SLUGS.has(suffix)) return true;
-  }
-  const derivedSlug = toSlug(item?.name);
-  if (derivedSlug && DARK_SIGHT_ITEM_SLUGS.has(derivedSlug)) return true;
-  return DARK_SIGHT_ITEM_PATTERN.test(String(item?.name || ""));
-}
-
-function isDarkSightEquipmentActive(item, equippedArmorById) {
-  const sys = item?.system || {};
-  if (sys.activatable && !sys.active) return false;
-
-  if (item.type === "armor") {
-    if (isHelmetOffEffective(item)) return false;
-    return sys.equipped === true || sys.worn === true;
-  }
-  if (item.type === "implant" || item.type === "cybernetic") {
-    return isImplantInstalled(item);
-  }
-  if (item.type === "armorMod") {
-    const installedOn = String(sys.installedOn || "").trim();
-    if (installedOn) {
-      const hostArmor = equippedArmorById.get(installedOn);
-      if (!hostArmor) return false;
-      const hostType = hostArmor.system?.armorType;
-      if (sys.category === "powerSystem" && hostType && !POWER_ARMOR_TYPES.has(hostType)) {
-        return false;
-      }
-      if (isHelmetModSuppressed(hostArmor, item)) return false;
-      return true;
-    }
-    return sys.installed === true || sys.equipped === true || sys.active === true;
-  }
-  if (item.type === "gear" || item.type === "tool") {
-    if (sys.equipped === false || sys.worn === false) return false;
-    return sys.equipped === true
-      || sys.worn === true
-      || (typeof sys.worn === "string" && sys.worn.trim() !== "")
-      || sys.installed === true
-      || sys.active === true;
-  }
-  return false;
-}
-
-/**
- * Единый универсальный детектор Dark Sight (Тёмного / Ночного Зрения):
- *  - Оккулоб Астартес (`race === "astartes"` / `physio.astartes` / `geneSeed.legion`, если не утрачен/отключён);
- *  - Все типы пассивных способностей (`trait`, `talent`, `ability`, `mutation`);
- *  - Активные/надетые/установленные `implant`, `cybernetic`, `armorMod`, `armor`, `gear`, `tool`
- *    (вкл. Photo-Visor, Preysense, Auto-Senses, Ночные Линзы, Шлем Тсагуальсы, Целеуказатель Фаэтон, Шлем Диагностор);
- *  - Строковое поле `system.traits`.
- */
-export function hasDarkSightUniversal(actor) {
-  if (!actor || typeof actor !== "object") return false;
-  if (hasAstartesOcculobe(actor.system)) return true;
-
-  const items = actorItems(actor);
-  const equippedArmorById = new Map();
-  for (const item of items) {
-    if (item?.type === "armor" && (item.system?.equipped === true || item.system?.worn === true)) {
-      if (item.id) equippedArmorById.set(String(item.id), item);
-      if (item._id) equippedArmorById.set(String(item._id), item);
-    }
-  }
-
-  for (const item of items) {
-    if (!item || typeof item !== "object") continue;
-    const t = item.type;
-    if (DARK_SIGHT_PASSIVE_TYPES.has(t)) {
-      if (itemMatchesDarkSight(item)) return true;
-      continue;
-    }
-    if (DARK_SIGHT_EQUIPMENT_TYPES.has(t)) {
-      if (!itemMatchesDarkSight(item)) continue;
-      if (isDarkSightEquipmentActive(item, equippedArmorById)) return true;
-    }
-  }
-
-  if (typeof actor.system?.traits === "string" && /Dark[\s-]*Sight|Ночное\s*Зрение|Т[её]мное\s*Зрение/i.test(actor.system.traits)) {
-    return true;
-  }
-  return false;
-}
+// ── Единый детектор Dark Sight делегирован в module/helpers/vision.mjs ─────
 
 // ── Единые классификаторы оружия ────────────────────────────────────────────
 

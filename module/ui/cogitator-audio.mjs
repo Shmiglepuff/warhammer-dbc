@@ -146,7 +146,9 @@ export function registerCogitatorAudioSettings() {
       try {
         if (Math.abs((Number(game.settings.get(NS, "uiSfx")) || 0) - target) > 0.005) {
           globalThis.__whSyncingAudioVol = true;
-          Promise.resolve(game.settings.set(NS, "uiSfx", target)).finally(() => { globalThis.__whSyncingAudioVol = false; });
+          Promise.resolve(game.settings.set(NS, "uiSfx", target))
+            .catch(err => console.warn("warhammer-dbc | cogAudioMaster -> uiSfx sync:", err))
+            .finally(() => { globalThis.__whSyncingAudioVol = false; });
         }
       } catch { globalThis.__whSyncingAudioVol = false; }
     }
@@ -378,7 +380,8 @@ export function play(cue, { volumeScale = 1, pitchJitter = 0.04 } = {}) {
     _activeVoices++;
     setTimeout(releaseVoice, Math.ceil(voiceDurSec * 1000) + 60);
     return true;
-  } catch {
+  } catch (err) {
+    console.debug("warhammer-dbc | cogitator-audio play:", err);
     return false;
   }
 }
@@ -469,10 +472,12 @@ export function initCogitatorAudio() {
       if (Number(game.settings.get(NS, "cogAudioVolAlertChat")) === 90) {
         ops.push(game.settings.set(NS, "cogAudioVolAlertChat", 100));
       }
-      Promise.all(ops).finally(() => {
-        globalThis.__whSyncingAudioVol = false;
-        try { globalThis.localStorage?.setItem(syncFlag, "1"); } catch { /* ignore */ }
-      });
+      Promise.all(ops)
+        .catch(err => console.warn("warhammer-dbc | audioLevelSyncV1:", err))
+        .finally(() => {
+          globalThis.__whSyncingAudioVol = false;
+          try { globalThis.localStorage?.setItem(syncFlag, "1"); } catch { /* ignore */ }
+        });
     }
   } catch { globalThis.__whSyncingAudioVol = false; }
 

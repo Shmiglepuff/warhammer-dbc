@@ -1,0 +1,70 @@
+{{!-- ═══════════════════ ОРУЖИЕ ═══════════════════ --}}
+<section class="gear-cat {{#if gearCollapse.weapons}}collapsed{{/if}}" data-cat="weapons">
+  <div class="gear-cat-head" data-gear-cat="weapons">
+    <span class="gear-cat-chevron">▾</span>
+    <span class="gear-cat-title">ОРУЖИЕ</span>
+    <span class="gear-cat-count">{{gearWeapons.length}}</span>
+  </div>
+  <div class="gear-cat-body">
+    <table class="items-table gear-table">
+      <thead><tr>
+        <th class="gear-equip-th">Экип.</th><th>Оружие</th><th>Класс</th><th>Тип</th>
+        <th>Урон</th><th>Тип урона</th><th>Маг.</th><th>Вес</th>
+      </tr></thead>
+      <tbody>
+        {{#if gearWeapons.length}}
+          {{#each gearWeapons as |w|}}
+          <tr class="item-row gear-host-row {{#if w.mods.length}}has-mods{{/if}}" data-item-id="{{w.id}}">
+            <td class="gear-equip-cell"><input type="checkbox" class="weapon-equip-cb" data-item-id="{{w.id}}" {{#if w.equipped}}checked{{/if}}/></td>
+            <td class="item-name-cell"><img class="gx-img" src="{{w.img}}" alt=""/>{{w.name}}{{#if w.mods.length}} <button type="button" class="gear-mods-toggle" data-host-id="{{w.id}}" data-tooltip="Свернуть/развернуть улучшения"><span class="gmt-chevron">▾</span>⚙{{w.mods.length}}</button>{{/if}}</td>
+            <td>{{w.weaponClass}}</td><td>{{w.weaponType}}</td>
+            <td>{{w.damage}}</td><td>{{w.damageType}}</td>
+            <td class="gx-mag">{{#if w.magazineMax}}{{w.magazineCur}}/{{w.magazineMax}}{{else}}—{{/if}}</td><td>{{w.weight}}</td>
+          </tr>
+          {{#each w.mods as |m|}}
+          <tr class="item-row gear-modsub-row" data-item-id="{{m.id}}" data-host-id="{{w.id}}">
+            <td class="gear-modsub-arrow">↳</td>
+            <td class="gear-modsub-main" colspan="6">
+              <button type="button" class="ability-detail-toggle gear-modsub-toggle" data-item-id="{{m.id}}" data-tooltip="Показать/скрыть описание">▸</button>
+              <span class="gear-modsub-name">{{m.name}}</span>
+              {{#if m.groupLabel}}<span class="gear-modsub-group">{{m.groupLabel}}</span>{{/if}}
+              <button type="button" class="gear-mod-uninstall" data-item-id="{{m.id}}" data-tooltip="Снять модификацию">✕ снять</button>
+            </td>
+            <td>{{m.weight}}</td>
+          </tr>
+          <tr class="ability-detail-row" data-item-id="{{m.id}}" data-host-id="{{w.id}}" style="display:none;"><td colspan="8"><div class="ability-detail-text">{{#if m.benefit}}{{m.benefit}}{{else}}—{{/if}}</div></td></tr>
+          {{/each}}
+          {{/each}}
+        {{else}}
+          <tr class="items-empty"><td colspan="8"><div class="gx-empty"><span class="gx-empty-ic" aria-hidden="true"><i class="fa-solid fa-crosshairs"></i></span><div class="gx-empty-txt"><b>Нет оружия</b><small>Выберите вооружение из библиотеки или добавьте предмет вручную</small></div><div class="gx-empty-acts"><button type="button" class="gear-lib-btn gx-empty-btn" data-tooltip="Выбрать оружие, броню или снаряжение из библиотеки"><i class="fa-solid fa-book-open"></i> Из библиотеки</button><button type="button" class="add-item-btn gx-empty-btn"><i class="fa-solid fa-plus"></i> Добавить</button></div></div></td></tr>
+        {{/if}}
+      </tbody>
+    </table>
+
+    {{!-- Не установленные модификации оружия --}}
+    {{#if gearWeaponModsFree.length}}
+    <div class="gear-free-block">
+      <div class="gear-free-title">Модификации оружия — не установлены</div>
+      <table class="items-table gear-table gear-free-table">
+        <tbody>
+          {{#each gearWeaponModsFree as |m|}}
+          <tr class="item-row gear-free-row" data-item-id="{{m.id}}">
+            <td class="ability-toggle-cell"><button type="button" class="ability-detail-toggle" data-item-id="{{m.id}}" data-tooltip="Показать/скрыть описание">▸</button></td>
+            <td class="item-name-cell">{{m.name}}</td>
+            <td class="gear-free-group">{{m.groupLabel}}</td>
+            <td class="gear-free-install">
+              <select class="gear-mod-install" data-item-id="{{m.id}}" data-tooltip="Установить на оружие">
+                <option value="">Установить на…</option>
+                {{#each m.targets as |t|}}<option value="{{t.id}}">{{t.name}}{{#if t.equipped}} ✓{{/if}}</option>{{/each}}
+              </select>
+            </td>
+            <td class="gear-free-weight">{{m.weight}}</td>
+          </tr>
+          <tr class="ability-detail-row" data-item-id="{{m.id}}" style="display:none;"><td colspan="5"><div class="ability-detail-text">{{#if m.benefit}}{{m.benefit}}{{else}}—{{/if}}</div></td></tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+    {{/if}}
+  </div>
+</section>

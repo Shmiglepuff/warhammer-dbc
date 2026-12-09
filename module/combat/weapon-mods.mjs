@@ -8,15 +8,7 @@
 import { evaluatePsyEffects } from "./psy-effects.mjs";
 import { evaluateTechEffects } from "./tech-effects.mjs";
 import { NS } from "../helpers/html.mjs";
-
-function _iterItems(actor) {
-  const it = actor?.items;
-  if (!it) return [];
-  if (Array.isArray(it)) return it;
-  if (Array.isArray(it.contents)) return it.contents;
-  if (typeof it[Symbol.iterator] === "function") return [...it];
-  return [];
-}
+import { actorItemsArray } from "../helpers/utils.mjs";
 
 function _iterEffects(actor) {
   const ef = actor?.effects;
@@ -30,7 +22,7 @@ function _iterEffects(actor) {
 function _getItem(actor, id) {
   if (!actor || !id) return null;
   if (typeof actor.items?.get === "function") return actor.items.get(id) || null;
-  return _iterItems(actor).find(i => i?.id === id) || null;
+  return actorItemsArray(actor).find(i => i?.id === id) || null;
 }
 
 function _ammoData(ammo) {
@@ -49,7 +41,8 @@ function _normPropEntry(p) {
  * Сливает одно свойство `entry` в массив `list`:
  *  • если строковый рейтинг-формула (напр. «2d10» / «1d10») задан у нового свойства — он заменяет старый;
  *  • если строковый рейтинг у существующего, а у нового пусто/0 — сохраняем существующий;
- *  • для числовых рейтингов берём Math.max.
+ *  • для числовых рейтингов берём Math.max (кроме `extreme`, где меньший порог сильнее → Math.min);
+ *  • знаковый `rating2` сохраняется без обрезания до >= 0.
  */
 export function mergePropEntry(list, rawEntry) {
   const p = _normPropEntry(rawEntry);
@@ -59,12 +52,26 @@ export function mergePropEntry(list, rawEntry) {
     const newRStr = typeof p.rating === "string" && p.rating.trim() !== "";
     const oldRStr = typeof existing.rating === "string" && existing.rating.trim() !== "";
     if (newRStr) existing.rating = p.rating.trim();
-    else if (!oldRStr) existing.rating = Math.max(Number(existing.rating) || 0, Number(p.rating) || 0);
+    else if (!oldRStr) {
+      const oldR = Number(existing.rating) || 0;
+      const newR = Number(p.rating) || 0;
+      if (p.key === "extreme") {
+        existing.rating = (oldR > 0 && newR > 0) ? Math.min(oldR, newR) : (oldR > 0 ? oldR : newR);
+      } else {
+        existing.rating = Math.max(oldR, newR);
+      }
+    }
 
     const newR2Str = typeof p.rating2 === "string" && p.rating2.trim() !== "";
     const oldR2Str = typeof existing.rating2 === "string" && existing.rating2.trim() !== "";
     if (newR2Str) existing.rating2 = p.rating2.trim();
-    else if (!oldR2Str) existing.rating2 = Math.max(Number(existing.rating2) || 0, Number(p.rating2) || 0);
+    else if (!oldR2Str) {
+      const oldR2 = Number(existing.rating2) || 0;
+      const newR2 = Number(p.rating2) || 0;
+      if (oldR2 === 0) existing.rating2 = newR2;
+      else if (newR2 === 0) existing.rating2 = oldR2;
+      else existing.rating2 = Math.abs(newR2) >= Math.abs(oldR2) ? newR2 : oldR2;
+    }
   } else {
     list.push({ key: p.key, rating: p.rating, rating2: p.rating2 });
   }
@@ -117,7 +124,7 @@ function _weaponMatchesBuffScope(weapon, scope = "equipped") {
 /** Все установленные на данное оружие модификации (среди предметов актора). */
 export function getInstalledMods(actor, weapon) {
   if (!actor || !weapon) return [];
-  return _iterItems(actor).filter(i =>
+  return actorItemsArray(actor).filter(i =>
     i.type === "weaponMod" && i.system?.installedOn === weapon.id
   );
 }
@@ -230,7 +237,7 @@ export function getModEffects(actor, weapon) {
   const seenPowerNames = new Set();
   const basePR = Number(actor?.system?.psyker?.rating) || 0;
   const curPR  = Number(actor?.system?.psyker?.currentRating) || 0;
-  for (const power of _iterItems(actor)) {
+  for (const power of actorItemsArray(actor)) {
     if (power?.type !== "psychicPower" || !power.system?.isSustained) continue;
     const wbRaw = power.system?.effects?.weaponBuff;
     if (!wbRaw || !wbRaw.enabled) continue;
@@ -250,7 +257,7 @@ export function getModEffects(actor, weapon) {
   }
 
   // ── Усиление от поддерживаемых / пассивных Техночудес (weaponBuff) ──
-  for (const power of _iterItems(actor)) {
+  for (const power of actorItemsArray(actor)) {
     if (power?.type !== "techPower" || !(power.system?.sustained || power.system?.miracleType === "passive")) continue;
     if ((power.system?.effects?.targetScope || "self") === "enemies") continue;
     const wbRaw = power.system?.effects?.weaponBuff;

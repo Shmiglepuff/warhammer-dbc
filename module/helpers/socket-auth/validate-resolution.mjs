@@ -2,6 +2,7 @@
 // Валидация обновления флага резолюции авто-боя (`whAttackResolution`).
 
 import { PROTO_KEYS, isPlainObject } from "./sanitize.mjs";
+import { safeUuidSync } from "../actor-resolve.mjs";
 import { flagOf, hasOwnerPerm, actorIsVisibleOnSceneOrCombat } from "./permissions.mjs";
 
 const MAX_BY_TARGET_ENTRIES = 30;
@@ -96,7 +97,7 @@ export function validateAttackResolution(msg, {
     if (!isAuthor) {
       const resolver = typeof resolveUuid === "function"
         ? resolveUuid
-        : (typeof globalThis.fromUuidSync === "function" ? globalThis.fromUuidSync : null);
+        : (typeof globalThis.fromUuidSync === "function" ? safeUuidSync : null);
       const actorStore = actors ?? globalThis.game?.actors ?? null;
 
       const siblingTargets = flagOf(message, "targets");

@@ -1,0 +1,95 @@
+{{!-- Даруемые/убираемые свойства и условные модификаторы боеприпасов --}}
+<div class="item-section">
+  <div class="item-section-title">ДАРУЕМЫЕ И УБИРАЕМЫЕ СВОЙСТВА</div>
+  <div class="weapon-props-section">
+    <div class="weapon-props-head">
+      <label class="wr-label">Даруемые свойства</label>
+      <select class="ammoprop-add">
+        <option value="">＋ свойство…</option>
+        {{#each ammoPropsAvailable as |d|}}
+        <option value="{{d.key}}">{{d.label}} ({{d.en}})</option>
+        {{/each}}
+      </select>
+    </div>
+    {{#if ammoPropsActive.length}}
+    <div class="weapon-props-list">
+      {{#each ammoPropsActive as |p|}}
+      <div class="wprop-chip" data-tooltip="{{p.def.desc}}">
+        <span class="wprop-name">{{p.def.label}}</span>
+        {{#if p.def.rating}}
+        {{#if p.def.ratingDice}}
+        <input type="text" class="ammoprop-rating-dice wprop-rating-dice" data-key="{{p.key}}" data-field="rating"
+               value="{{p.rating}}" data-tooltip="Формула (напр. 1d10)" placeholder="1d10"/>
+        {{else}}
+        <input type="number" class="ammoprop-rating wprop-rating" data-key="{{p.key}}" data-field="rating"
+               value="{{p.rating}}" data-tooltip="Рейтинг X"/>
+        {{/if}}
+        {{/if}}
+        {{#if p.def.rating2}}
+        <span class="wprop-slash">/</span>
+        {{#if p.def.rating2Dice}}
+        <input type="text" class="ammoprop-rating-dice wprop-rating-dice" data-key="{{p.key}}" data-field="rating2"
+               value="{{p.rating2}}" data-tooltip="Бросок Y (напр. 2d10)" placeholder="2d10"/>
+        {{else}}
+        <input type="number" class="ammoprop-rating wprop-rating" data-key="{{p.key}}" data-field="rating2"
+               value="{{p.rating2}}" data-tooltip="Рейтинг Y"/>
+        {{/if}}
+        {{/if}}
+        <button type="button" class="wprop-remove ammoprop-remove" data-key="{{p.key}}" data-tooltip="Убрать">✕</button>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>
+
+  <div class="weapon-props-section" style="margin-top:6px;">
+    <div class="weapon-props-head">
+      <label class="wr-label">Убираемые свойства</label>
+      <select class="ammorem-add">
+        <option value="">＋ убрать…</option>
+        {{#each ammoRemovePropsAvailable as |d|}}
+        <option value="{{d.key}}">{{d.label}} ({{d.en}})</option>
+        {{/each}}
+      </select>
+    </div>
+    {{#if ammoRemovePropsActive.length}}
+    <div class="weapon-props-list">
+      {{#each ammoRemovePropsActive as |p|}}
+      <div class="wprop-chip" data-tooltip="Это свойство будет убрано у оружия">
+        <span class="wprop-name">− {{p.def.label}}</span>
+        <button type="button" class="wprop-remove ammorem-remove" data-key="{{p.key}}" data-tooltip="Не убирать">✕</button>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>
+</div>
+
+<div class="item-section">
+  <div class="item-section-title">
+    <span>УСЛОВНЫЕ МОДИФИКАТОРЫ</span>
+    <button type="button" class="ammocond-add btn-add-small" data-tooltip="Добавить ситуативный модификатор">＋ условие</button>
+  </div>
+  {{#if ammoCondMods.length}}
+  {{#each ammoCondMods as |cm|}}
+  <div class="psy-rep-card">
+    <div class="psy-rep-top">
+      <input type="text" class="ammocond-field psy-inp-grow" data-index="{{cm.idx}}" data-field="label" value="{{cm.label}}" placeholder="Условие (напр. Против псайкеров и демонов)"/>
+      <button type="button" class="ix-chip-del ammocond-remove" data-index="{{cm.idx}}" data-tooltip="Удалить условие">✕</button>
+    </div>
+    <div class="psy-rep-grid">
+      <label class="psy-mini-f"><span>Атака</span><input type="number" class="ammocond-field" data-index="{{cm.idx}}" data-field="atk" value="{{cm.atk}}"/></label>
+      <label class="psy-mini-f"><span>Урон</span><input type="number" class="ammocond-field" data-index="{{cm.idx}}" data-field="dmg" value="{{cm.dmg}}"/></label>
+      <label class="psy-mini-f"><span>Проб.</span><input type="number" class="ammocond-field" data-index="{{cm.idx}}" data-field="pen" value="{{cm.pen}}"/></label>
+      <label class="psy-mini-f"><span>Куб. ±</span><input type="number" class="ammocond-field" data-index="{{cm.idx}}" data-field="dmgDice" value="{{cm.dmgDice}}"/></label>
+    </div>
+    <input type="text" class="ammocond-field psy-note-inp" data-index="{{cm.idx}}" data-field="note" value="{{cm.note}}" placeholder="Примечание / доп. эффект"/>
+    {{#if cm.wpLabels}}
+    <div class="wprop-hint">Свойства при условии: <span class="roll-wprop">{{cm.wpLabels}}</span></div>
+    {{/if}}
+  </div>
+  {{/each}}
+  {{else}}
+  <div class="wprop-hint">Нет условных модификаторов (появляются галочками в диалоге атаки).</div>
+  {{/if}}
+</div>

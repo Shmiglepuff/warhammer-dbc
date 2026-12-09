@@ -62,7 +62,9 @@ globalThis.Hooks?.once?.("init", () => {
       try {
         if (Math.abs((Number(game.settings.get(NS, "cogAudioMaster")) || 0) - target) >= 1) {
           globalThis.__whSyncingAudioVol = true;
-          Promise.resolve(game.settings.set(NS, "cogAudioMaster", target)).finally(() => { globalThis.__whSyncingAudioVol = false; });
+          Promise.resolve(game.settings.set(NS, "cogAudioMaster", target))
+            .catch(err => console.warn("warhammer-dbc | uiSfx -> cogAudioMaster sync:", err))
+            .finally(() => { globalThis.__whSyncingAudioVol = false; });
         }
       } catch { globalThis.__whSyncingAudioVol = false; }
     }

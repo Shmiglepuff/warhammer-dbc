@@ -9,9 +9,9 @@ import {
 } from "../../core/utils.mjs";
 import {
   canEditActor,
-  actorApplicableEffects,
   actorInstanceKey
 } from "../../core/actor-access.mjs";
+import { computeStandaloneAeAblative } from "../../core/derived/ae-processor.mjs";
 
 export const FLAG_ABLATIVE = "ablativeLayers";
 export const FLAG_AE_USED = "aeAblativeUsed";
@@ -21,7 +21,7 @@ export const FLAG_LAST_ABLATIVE_EVENT = "lastAblativeEvent";
 /** Очередь сериализации записей слоёв по ключу актора (защита от гонок add/remove). */
 const _layerChains = new Map();
 
-function enqueueActorLayerOp(actor, fn) {
+export function enqueueActorLayerOp(actor, fn) {
   const key = actorInstanceKey(actor);
   if (!key) return Promise.resolve().then(fn);
   const prev = _layerChains.get(key) || Promise.resolve();
@@ -88,46 +88,39 @@ export function effectHasAblativeChange(effect) {
   });
 }
 
-function computeActorActiveAeAblative(actor) {
-  let sum = 0;
-  for (const ef of actorApplicableEffects(actor)) {
-    if (!ef || ef.disabled === true || ef.isSuppressed === true) continue;
-    sum += effectAblativeContribution(ef);
-  }
-  return Math.max(0, sum);
-}
-
 /**
  * Синхронизировать / сбросить `aeAblativeUsed` при удалении, отключении, создании или обновлении
  * ActiveEffect с `wda.ablative` / `system.wounds.ablative`.
- * При `deleted` / `disabled` НЕ вычитает полный максимум удалённого AE из `curUsed`,
- * чтобы выключение свежего щита не «лечило» урон, полученный другими активными AE.
+ * Использует `computeStandaloneAeAblative` (учитывает AE-режимы и дедупликацию дублирующихся психосил)
+ * и сериализуется в `enqueueActorLayerOp`, исключая гонки RMW по `aeAblativeUsed`.
  */
 export async function reconcileAeAblativeUsed(actor, { mode = "sync", effect = null } = {}) {
   if (!actor) return 0;
-  const curUsed = Math.max(0, Math.floor(Number(getAutoFlag(actor, FLAG_AE_USED)) || 0));
-  if (curUsed <= 0) return 0;
+  return enqueueActorLayerOp(actor, async () => {
+    const curUsed = Math.max(0, Math.floor(Number(getAutoFlag(actor, FLAG_AE_USED)) || 0));
+    if (curUsed <= 0) return 0;
 
-  const activeRaw = computeActorActiveAeAblative(actor);
-  const effectVal = effectAblativeContribution(effect);
+    const activeRaw = Math.max(0, Math.floor(Number(computeStandaloneAeAblative(actor)) || 0));
+    const effectVal = effectAblativeContribution(effect);
 
-  let nextUsed = curUsed;
-  if (activeRaw <= 0) {
-    nextUsed = 0;
-  } else if (mode === "deleted" || mode === "disabled") {
-    nextUsed = Math.min(curUsed, activeRaw);
-  } else if (mode === "created" || mode === "refreshed") {
-    // Новый или обновлённый щит даёт полный свежий запас, не сбрасывая износ чужих активных щитов
-    const otherRaw = Math.max(0, activeRaw - effectVal);
-    nextUsed = Math.min(curUsed, otherRaw);
-  } else {
-    nextUsed = Math.min(curUsed, activeRaw);
-  }
+    let nextUsed = curUsed;
+    if (activeRaw <= 0) {
+      nextUsed = 0;
+    } else if (mode === "deleted" || mode === "disabled") {
+      nextUsed = Math.min(curUsed, activeRaw);
+    } else if (mode === "created" || mode === "refreshed") {
+      // Новый или обновлённый щит даёт полный свежий запас, не сбрасывая износ чужих активных щитов
+      const otherRaw = Math.max(0, activeRaw - effectVal);
+      nextUsed = Math.min(curUsed, otherRaw);
+    } else {
+      nextUsed = Math.min(curUsed, activeRaw);
+    }
 
-  if (nextUsed !== curUsed) {
-    await setFlag(actor, MODULE_ID, FLAG_AE_USED, nextUsed);
-  }
-  return nextUsed;
+    if (nextUsed !== curUsed) {
+      await setFlag(actor, MODULE_ID, FLAG_AE_USED, nextUsed);
+    }
+    return nextUsed;
+  });
 }
 
 /** Получить активные (value > 0) временные аблативные слои актора из флага. */

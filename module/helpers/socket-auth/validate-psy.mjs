@@ -2,6 +2,8 @@
 // Валидация и пересборка полезной нагрузки ретрансляции пси-эффектов (`whPsyApply`).
 
 import { NS } from "../html.mjs";
+import { SPECIAL_TAG_KEYS } from "../../constants/psy-constructor.mjs";
+import { safeUuidSync } from "../actor-resolve.mjs";
 import {
   CHAR_KEYS,
   isPlainObject,
@@ -32,12 +34,7 @@ const SAFE_AE_UNNAT_RE = /^wda\.unnatural\.(ws|bs|s|t|ag|int|per|wp|fel|inf)$/;
 const SAFE_AE_ARMOR_RE = /^wda\.armou?r\.(all|head|body|leftArm|rightArm|leftLeg|rightLeg)$/;
 const SAFE_AE_MODES     = new Set([2, 3, 4, "add", "subtract", "downgrade", "upgrade"]);
 const SAFE_REROLL_RULES = new Set(["", "fail", "pass", "all1", "all10", "damage", "phenomena"]);
-const SAFE_SPECIAL_TAGS = new Set([
-  "ignoreArmor", "unsoakable", "autoHit", "antiDaemon",
-  "aura", "techDisrupt", "holo", "invisibility", "teleport",
-  "antiWarp", "dispel", "immuneFlame", "immuneElectric", "immuneFear",
-  "mindControl", "summon", "antiLaser"
-]);
+const SAFE_SPECIAL_TAGS = new Set(SPECIAL_TAG_KEYS);
 const SAFE_SOURCE_KINDS  = new Set(["psy", "tech"]);
 const SAFE_SHIELD_NATURES = new Set(["warp", "technological"]);
 
@@ -130,12 +127,9 @@ function sanitizePsyEffectData(rawEd, powerName) {
     const cleanTestMods = [];
     for (const tm of (Array.isArray(rawPsyFlag.testMods) ? rawPsyFlag.testMods.slice(0, 16) : [])) {
       if (!isPlainObject(tm) || typeof tm.scope !== "string" || !tm.scope.trim()) continue;
-      let cleanFormula = "";
-      if (tm.formula !== undefined && tm.formula !== null && tm.formula !== "") {
-        const fCheck = sanitizePsyFormulaOrNum(tm.formula, -100, 100);
-        if (!fCheck.ok) return fCheck;
-        cleanFormula = String(fCheck.value);
-      }
+      const cleanFormula = tm.formula !== undefined && tm.formula !== null
+        ? String(tm.formula).trim().slice(0, 48)
+        : "";
       cleanTestMods.push({
         scope: tm.scope.trim().slice(0, 32),
         label: String(tm.label || "").slice(0, 120),
@@ -155,7 +149,7 @@ function sanitizePsyEffectData(rawEd, powerName) {
         addProps.push({
           key: p.key.trim().slice(0, 32),
           ...(p.rating != null ? { rating: clampInt(p.rating, 0, 50, 0) } : {}),
-          ...(p.rating2 != null ? { rating2: clampInt(p.rating2, 0, 50, 0) } : {})
+          ...(p.rating2 != null ? { rating2: clampInt(p.rating2, -50, 50, 0) } : {})
         });
       }
       cleanWeaponBuff = {
@@ -247,7 +241,7 @@ export function validatePsyApply(msg, {
   const validCondSet = resolveValidConditionsSet(validConditions);
   const resolver = typeof resolveUuid === "function"
     ? resolveUuid
-    : (typeof globalThis.fromUuidSync === "function" ? globalThis.fromUuidSync : null);
+    : (typeof globalThis.fromUuidSync === "function" ? safeUuidSync : null);
 
   // Резолв целей и отклонение неразрешённых UUID, если переданы targets или активен resolver
   const resolvedList = [];
@@ -301,10 +295,10 @@ export function validatePsyApply(msg, {
       if (!actorIsVisibleOnSceneOrCombat(actor, token, { combat, scene })) {
         return { ok: false, reason: "Cannot apply psy effect to hidden or off-scene actor" };
       }
-      if (actorHasOtherPlayerOwner(actor, requester, users) && !validMsg && !ownsCaster) {
+      if (actorHasOtherPlayerOwner(actor, requester, users) && !validMsg) {
         return {
           ok: false,
-          reason: "Psy card or owned caster is required to apply psy effects to another player's actor"
+          reason: "Valid cast card authored by requester is required to apply psy effects to another player's actor"
         };
       }
     }
@@ -337,6 +331,9 @@ export function validatePsyApply(msg, {
       cleanPayload.durationFormula = df.value;
     }
   } else if (kind === "veil") {
+    if (!requester.isGM && !validMsg) {
+      return { ok: false, reason: "Valid cast card authored by requester is required to modify scene Veil" };
+    }
     const rawDelta = Number(rawPayload.veilDelta);
     if (!Number.isFinite(rawDelta)) return { ok: false, reason: "Non-finite veilDelta" };
     const clamped = Math.max(-5, Math.min(5, Math.round(rawDelta)));

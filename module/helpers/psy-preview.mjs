@@ -5,63 +5,14 @@
 import { CHARACTERISTICS, SKILL_RANKS } from "../constants/characteristics.mjs";
 import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
 import { DAMAGE_TYPES } from "../constants/items.mjs";
+import {
+  PSY_CONDITIONS_MAP,
+  PSY_TEST_MOD_SCOPES,
+  PSY_REROLL_RULES
+} from "../constants/psy-constructor.mjs";
 
 const DMG_SHORT = Object.freeze({
   energy: "E", impact: "I", rending: "R", blast: "X", chemical: "Ch"
-});
-
-const PSY_CONDITIONS_MAP = Object.freeze({
-  bleeding:       "Кровотечение",
-  haemorrhaging:  "Обескровливание",
-  stunned:        "Оглушён",
-  fatigued:       "Усталость",
-  poisoned:       "Отравление",
-  prone:          "Повален",
-  unconscious:    "Без сознания",
-  blinded:        "Ослеплён",
-  deafened:       "Оглох",
-  burning:        "Горение",
-  radiation:      "Радиация",
-  hallucinogenic: "Галлюцинации",
-  pinned:         "Подавлен",
-  crippling:      "Калечение",
-  addicted:       "Зависимость",
-  frenzied:       "Ярость",
-  helpless:       "Беспомощен",
-  stupor:         "Ступор",
-  nullField:      "Нуль-поле"
-});
-
-const PSY_TEST_MOD_SCOPES = Object.freeze({
-  all:          "Все тесты",
-  attack:       "Атаки (WS/BS)",
-  evade:        "Избегание (Укл./Пар.)",
-  fear:         "Страх / Мораль",
-  stealth:      "Скрытность",
-  awareness:    "Бдительность",
-  command:      "Командование",
-  intimidate:   "Запугивание",
-  psyniscience: "Психонаука",
-  psy:          "Психотесты",
-  ws:           "WS (Рукопашный)",
-  bs:           "BS (Стрелковый)",
-  s:            "S (Сила)",
-  t:            "T (Стойкость)",
-  ag:           "Ag (Ловкость)",
-  int:          "Int (Интеллект)",
-  per:          "Per (Восприятие)",
-  wp:           "WP (Воля)",
-  fel:          "Fel (Товарищество)"
-});
-
-const PSY_REROLL_RULES = Object.freeze({
-  "":          "— нет —",
-  fail:        "Переброс провалов",
-  pass:        "Переброс успехов (враг)",
-  all1:        "Замена кубов на 1",
-  all10:       "Замена кубов на 10",
-  damage:      "Переброс урона",
-  phenomena:   "Переброс Феномена"
 });
 
 function charAbbr(key) {
@@ -185,7 +136,7 @@ export function summarizePsyPowerBadges(sys) {
   }
 
   // 5. Защита: Броня / Силовое поле / Аблативные раны
-  const arm = String(ef.armourFormula || "").trim() || (Number(ef.armourAll) > 0 ? String(ef.armourAll) : "");
+  const arm = String(ef.armourFormula || "").trim() || (Number(ef.armourAll) !== 0 ? String(ef.armourAll) : "");
   if (arm) {
     const armStr = /^[+−-]/.test(arm) ? arm : `+${arm}`;
     push("def", `🛡 ${armStr} ОБ`, `Естественная броня на все зоны: ${armStr} AP`);

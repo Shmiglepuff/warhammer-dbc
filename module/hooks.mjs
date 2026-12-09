@@ -12,7 +12,7 @@ import { attachFateContextMenu }        from "./hooks/fate-menu.mjs";
 import { registerDocumentLifecycleHooks } from "./hooks/document-lifecycle.mjs";
 
 export { dmgFromDataset }   from "./hooks/dataset.mjs";
-export { _resolveSoulBurn } from "./hooks/soul-burn.mjs";
+export { _resolveSoulBurn } from "./combat/soul-burn.mjs";
 
 let _hooksRegistered = false;
 

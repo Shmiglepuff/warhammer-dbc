@@ -3,13 +3,14 @@
 
 import { unnaturalRating } from "../../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
+import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { resolveActorPowerArmour } from "../../constants/power-armour-history.mjs";
 
 export function resolveDamageAttacker(damageData) {
   if (damageData?.attackerActor) return damageData.attackerActor;
-  if (damageData?.attackerTokenUuid && typeof globalThis.fromUuidSync === "function") {
-    try { return globalThis.fromUuidSync(damageData.attackerTokenUuid)?.actor || null; } catch { /* ignore */ }
+  if (damageData?.attackerTokenUuid) {
+    return safeUuidSync(damageData.attackerTokenUuid)?.actor || null;
   }
   return null;
 }

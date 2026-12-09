@@ -27,6 +27,18 @@ export function validateNightOp(msg, {
 
   const rawOp = msg.op;
   const op = sanitizePlainObject(rawOp, NIGHT_OP_KEYS);
+  if (rawOp.terror !== undefined && op.terror === undefined) {
+    return { ok: false, reason: "Non-finite or invalid terror value" };
+  }
+  if (isPlainObject(rawOp.terror) && rawOp.terror.set !== undefined && op.terror?.set === undefined) {
+    return { ok: false, reason: "Non-finite or invalid terror.set value" };
+  }
+  if (rawOp.shift !== undefined && op.shift === undefined) {
+    return { ok: false, reason: "Non-finite or invalid terror shift" };
+  }
+  if (rawOp.round !== undefined && op.round === undefined) {
+    return { ok: false, reason: "Non-finite or invalid night op.round" };
+  }
   const actorList = Array.isArray(actors) ? actors : (actors?.contents ?? []);
 
   if (op.light !== undefined && !validLights.includes(op.light)) {

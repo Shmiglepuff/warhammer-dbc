@@ -78,8 +78,13 @@ export function showVariantPalette(tokenDoc) {
       root.querySelectorAll(".tv-card").forEach(btn => btn.addEventListener("click", async ev => {
         const img = ev.currentTarget.dataset.img;
         const proto = root.querySelector("#tv-proto")?.checked;
-        await applyVariant(tokenDoc, img, proto);
-        dlg.close();
+        try {
+          await applyVariant(tokenDoc, img, proto);
+          dlg.close();
+        } catch (err) {
+          console.error("warhammer-dbc | token-variants applyVariant:", err);
+          ui.notifications?.error(`Облик токена: не удалось применить вариант — ${err?.message || err}`);
+        }
       }));
       root.querySelector(".tv-manage")?.addEventListener("click", () => { dlg.close(); showVariantManager(actor); });
     }
@@ -149,19 +154,29 @@ function wireManager(html, actor, dlg, draw) {
   root.querySelectorAll(".tvm-del").forEach(btn => btn.addEventListener("click", async ev => {
     const i = Number(ev.currentTarget.closest(".tvm-row")?.dataset.idx);
     if (!Number.isInteger(i) || i < 0) return;
-    const arr = list();
-    arr.splice(i, 1);
-    await save(arr);
+    try {
+      const arr = list();
+      arr.splice(i, 1);
+      await save(arr);
+    } catch (err) {
+      console.error("warhammer-dbc | token-variants removeVariant:", err);
+      ui.notifications?.error(`Варианты токена: не удалось удалить облик — ${err?.message || err}`);
+    }
   }));
 
   // Подписи сохраняем на уходе фокуса, чтобы не дёргать флаг на каждой букве.
   root.querySelectorAll(".tvm-label").forEach(inp => inp.addEventListener("change", async ev => {
     const i = Number(ev.currentTarget.closest(".tvm-row")?.dataset.idx);
     if (!Number.isInteger(i) || i < 0) return;
-    const arr = list();
-    if (arr[i]) {
-      arr[i] = { ...arr[i], label: ev.currentTarget.value };
-      await actor.setFlag(SYSTEM, FLAG, arr);
+    try {
+      const arr = list();
+      if (arr[i]) {
+        arr[i] = { ...arr[i], label: ev.currentTarget.value };
+        await actor.setFlag(SYSTEM, FLAG, arr);
+      }
+    } catch (err) {
+      console.error("warhammer-dbc | token-variants rename:", err);
+      ui.notifications?.error(`Варианты токена: не удалось сохранить подпись — ${err?.message || err}`);
     }
   }));
 
@@ -170,10 +185,15 @@ function wireManager(html, actor, dlg, draw) {
       type: "image",
       current: actor.prototypeToken?.texture?.src || "",
       callback: async (path) => {
-        const arr = list();
-        if (arr.some(v => v.img === path)) return ui.notifications.info("Этот облик уже в наборе.");
-        arr.push({ id: newId(), label: labelFromPath(path), img: path });
-        await save(arr);
+        try {
+          const arr = list();
+          if (arr.some(v => v.img === path)) return ui.notifications.info("Этот облик уже в наборе.");
+          arr.push({ id: newId(), label: labelFromPath(path), img: path });
+          await save(arr);
+        } catch (err) {
+          console.error("warhammer-dbc | token-variants add:", err);
+          ui.notifications?.error(`Варианты токена: не удалось добавить облик — ${err?.message || err}`);
+        }
       }
     });
     picker.browse();
@@ -183,39 +203,49 @@ function wireManager(html, actor, dlg, draw) {
     const picker = new (FP())({
       type: "folder",
       callback: async (path, fp) => {
-        const source = fp?.activeSource || picker?.activeSource || "data";
-        let res;
-        try { res = await FP().browse(source, path); }
-        catch (e) { return ui.notifications.error("Не удалось прочитать папку: " + e.message); }
-        const imgs = (res?.files || []).filter(f => /\.(webp|png|jpe?g|gif|svg|avif)$/i.test(f));
-        if (!imgs.length) return ui.notifications.warn("В папке нет картинок.");
-        const arr = list();
-        let added = 0;
-        for (const f of imgs) {
-          if (arr.some(v => v.img === f)) continue;
-          arr.push({ id: newId(), label: labelFromPath(f), img: f });
-          added++;
+        try {
+          const source = fp?.activeSource || picker?.activeSource || "data";
+          let res;
+          try { res = await FP().browse(source, path); }
+          catch (e) { return ui.notifications.error("Не удалось прочитать папку: " + e.message); }
+          const imgs = (res?.files || []).filter(f => /\.(webp|png|jpe?g|gif|svg|avif)$/i.test(f));
+          if (!imgs.length) return ui.notifications.warn("В папке нет картинок.");
+          const arr = list();
+          let added = 0;
+          for (const f of imgs) {
+            if (arr.some(v => v.img === f)) continue;
+            arr.push({ id: newId(), label: labelFromPath(f), img: f });
+            added++;
+          }
+          await save(arr);
+          ui.notifications.info(`Добавлено обликов: ${added}.`);
+        } catch (err) {
+          console.error("warhammer-dbc | token-variants addFolder:", err);
+          ui.notifications?.error(`Варианты токена: не удалось добавить папку — ${err?.message || err}`);
         }
-        await save(arr);
-        ui.notifications.info(`Добавлено обликов: ${added}.`);
       }
     });
     picker.browse();
   });
 
   root.querySelector(".tvm-add-current")?.addEventListener("click", async () => {
-    const controlled = canvas?.tokens?.controlled || [];
-    const matched = controlled.find(t =>
-      (actor.uuid && t.actor?.uuid === actor.uuid)
-      || (actor.id && t.actor?.id === actor.id)
-    );
-    const img = matched?.document?.texture?.src
-             || actor.prototypeToken?.texture?.src;
-    if (!img) return ui.notifications.warn("Не удалось определить текущий токен.");
-    const arr = list();
-    if (arr.some(v => v.img === img)) return ui.notifications.info("Этот облик уже в наборе.");
-    arr.push({ id: newId(), label: labelFromPath(img), img });
-    await save(arr);
+    try {
+      const controlled = canvas?.tokens?.controlled || [];
+      const matched = controlled.find(t =>
+        (actor.uuid && t.actor?.uuid === actor.uuid)
+        || (actor.id && t.actor?.id === actor.id)
+      );
+      const img = matched?.document?.texture?.src
+               || actor.prototypeToken?.texture?.src;
+      if (!img) return ui.notifications.warn("Не удалось определить текущий токен.");
+      const arr = list();
+      if (arr.some(v => v.img === img)) return ui.notifications.info("Этот облик уже в наборе.");
+      arr.push({ id: newId(), label: labelFromPath(img), img });
+      await save(arr);
+    } catch (err) {
+      console.error("warhammer-dbc | token-variants addCurrent:", err);
+      ui.notifications?.error(`Варианты токена: не удалось добавить текущий токен — ${err?.message || err}`);
+    }
   });
 }
 

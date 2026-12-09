@@ -1,0 +1,172 @@
+// module/apps/sector/map-backdrop.mjs
+// Подложка SVG-карты (звёздное поле, астролябия, сетка, градиенты), дуги маршрутов и базовая геометрия viewBox.
+
+import { W, H, STAR_COLOR, D, atlasRaw, atlasSize } from "./state-storage.mjs";
+import { smoothPath, rng } from "./geometry.mjs";
+
+export const SECTOR_BG = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/sector/bg-sector.webp")
+  ?? "/systems/warhammer-dbc/assets/sector/bg-sector.webp";
+
+export const STAR_SCALE = {
+  blueGiant: 1.35, redGiant: 1.35, supergiant: 1.45, whiteStar: 1.1, yellowDwarf: 1, orangeDwarf: 0.95, redDwarf: 0.82,
+  whiteDwarf: 0.7, neutronStar: 0.65, pulsar: 0.7, blackHole: 1, flareStar: 0.9, protostar: 1.15, variable: 1
+};
+export const STAR_BRIGHT = new Set(["blueGiant", "supergiant", "whiteStar", "pulsar", "neutronStar", "redGiant"]);
+
+export const ZONE_RENDER = {
+  warpstorm: { mist: "sxWarp",  core: "sxWarpCore", pat: "none" },
+  nebula:    { mist: "sxCloud", core: "sxCloud",    pat: "none" },
+  void:      { mist: "sxVoid",  core: "sxSoft",     pat: "none" },
+  xenos:     { mist: "sxCloud", core: "sxCloud",    pat: "none" },
+  chaos:     { mist: "sxWarp",  core: "sxWarpCore", pat: "none" },
+  hazard:    { mist: "sxSoft",  core: "",           pat: "url(#sxHatchH)" }
+};
+
+const _starCache = new Map();
+const _astroCache = new Map();
+
+function putCache(map, key, val) {
+  if (map.size >= 8) map.delete(map.keys().next().value);
+  map.set(key, val);
+  return val;
+}
+
+export function starfieldSvg(w, h) {
+  const key = `${w}x${h}`;
+  const hit = _starCache.get(key);
+  if (hit !== undefined) return hit;
+  const r = rng(40042), out = [];
+  const tints = ["#fff7e2", "#e8eefc", "#f3d5a5", "#c8d9f2", "#e6c3b0"];
+  const count = Math.max(120, Math.min(520, Math.round(165 * (w * h) / (W * H))));
+  const mx = Math.round(w * 0.11), my = Math.round(h * 0.13);
+  for (let i = 0; i < count; i++) {
+    const x = Math.round(-mx + r() * (w + mx * 2));
+    const y = Math.round(-my + r() * (h + my * 2));
+    const rad = (0.55 + Math.pow(r(), 2.4) * 1.45).toFixed(2);
+    const op = (0.14 + r() * 0.44).toFixed(2);
+    const fill = tints[Math.floor(r() * tints.length)];
+    out.push(`<circle cx="${x}" cy="${y}" r="${rad}" fill="${fill}" opacity="${op}"/>`);
+  }
+  return putCache(_starCache, key, out.join(""));
+}
+
+export function astrolabeSvg(w, h) {
+  const key = `${w}x${h}`;
+  const hit = _astroCache.get(key);
+  if (hit !== undefined) return hit;
+  const cx = Math.round(w * 0.495), cy = Math.round(h * 0.492), parts = [];
+  const rMax = 0.48 * Math.max(w, h);
+  const rMin = rMax * 0.25;
+  for (const [rad, cls] of [
+    [rMin, "ring"], [rMax * 0.49, "ring dash"], [rMax * 0.74, "ring"], [rMax, "ring dash"]
+  ]) {
+    parts.push(`<circle class="${cls}" cx="${cx}" cy="${cy}" r="${rad.toFixed(1)}"/>`);
+  }
+  const rOuter = rMax * 1.02;
+  for (let a = 0; a < 360; a += 30) {
+    const rad = a * Math.PI / 180;
+    const x1 = (cx + Math.cos(rad) * rMin).toFixed(1), y1 = (cy + Math.sin(rad) * rMin).toFixed(1);
+    const x2 = (cx + Math.cos(rad) * rOuter).toFixed(1), y2 = (cy + Math.sin(rad) * rOuter).toFixed(1);
+    parts.push(`<line class="ray" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`);
+  }
+  for (let x = 200; x < w; x += 200) {
+    for (let y = 200; y < h; y += 200) {
+      parts.push(`<path class="tick" d="M${x - 7} ${y}H${x + 7}M${x} ${y - 7}V${y + 7}"/>`);
+    }
+  }
+  const br = Math.round(Math.max(26, Math.min(48, Math.min(w, h) * 0.022)));
+  parts.push(`<path class="corner" d="M0 ${br}V0H${br}M${w - br} 0H${w}V${br}M${w} ${h - br}V${h}H${w - br}M${br} ${h}H0V${h - br}"/>`);
+  return putCache(_astroCache, key, parts.join(""));
+}
+
+export function colLabel(i) {
+  let n = i, s = "";
+  do { s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } while (n >= 0);
+  return s;
+}
+
+/** Реальный масштаб карты (единиц viewBox на пиксель экрана) с учётом xMidYMid meet. */
+export function svgScale(svg, v = D.view) {
+  const cw = svg?.clientWidth || 1000, ch = svg?.clientHeight || 600;
+  return Math.max(v.w / cw, v.h / ch);
+}
+
+export function svgPoint(svg, ev) {
+  const ctm = svg?.getScreenCTM?.();
+  if (!ctm) { const { w, h } = atlasSize(atlasRaw()); return [w / 2, h / 2]; }
+  const pt = svg.createSVGPoint();
+  pt.x = ev.clientX; pt.y = ev.clientY;
+  const p = pt.matrixTransform(ctm.inverse());
+  return [p.x, p.y];
+}
+
+/** Построение плавной дуги варп-маршрута (мягкий изгиб, огибающий посторонние звёзды). */
+export function routeCurve(a, b, id, allPos = []) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  let h = 0;
+  for (const ch of String(id || "")) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  let bend = ((h & 1) ? 1 : -1) * Math.min(36, len * 0.085);
+  for (const p of allPos) {
+    if ((p[0] === a[0] && p[1] === a[1]) || (p[0] === b[0] && p[1] === b[1])) continue;
+    const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (len * len);
+    if (t <= 0.14 || t >= 0.86) continue;
+    const px = a[0] + dx * t, py = a[1] + dy * t;
+    const dLine = Math.hypot(p[0] - px, p[1] - py);
+    if (dLine < 42) {
+      const side = (p[0] - px) * nx + (p[1] - py) * ny;
+      bend = (side >= 0 ? -1 : 1) * Math.max(Math.abs(bend), Math.min(72, (48 - dLine) * 1.65 + 22));
+      break;
+    }
+  }
+  const cx = mx + nx * bend, cy = my + ny * bend;
+  return { d: `M${a[0].toFixed(1)} ${a[1].toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`, cx, cy };
+}
+
+/** Построить `<defs>` и фоновые слои (небула, звёзды, сетка, астролябия, маска границ сектора). */
+export function buildMapBackdrop(cw, ch, k, visSectors) {
+  const bgPad = Math.max(3000, Math.round(Math.max(cw, ch) * 1.5));
+  const imgPadX = Math.round(cw * 0.21), imgPadY = Math.round(ch * 0.216);
+
+  const starDefs = Object.entries(STAR_COLOR).map(([cls, c]) => `
+    <radialGradient id="sxH-${cls}"><stop offset="0" stop-color="#fff8e8" stop-opacity=".72"/><stop offset=".24" stop-color="${c}" stop-opacity=".46"/><stop offset=".58" stop-color="${c}" stop-opacity=".14"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="sxC-${cls}"><stop offset="0" stop-color="#fffef6"/><stop offset=".42" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".92"/></radialGradient>`).join("");
+  const defs = `<defs>
+    <clipPath id="sxFrameClip"><rect x="0" y="0" width="${cw}" height="${ch}"/></clipPath>
+    <filter id="sxWarp" x="-35%" y="-35%" width="170%" height="170%"><feTurbulence type="fractalNoise" baseFrequency=".0085" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="52"/><feGaussianBlur stdDeviation="20"/></filter>
+    <filter id="sxWarpCore" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="2" seed="19"/><feDisplacementMap in="SourceGraphic" scale="28"/><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="sxCloud" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".007" numOctaves="3" seed="11"/><feDisplacementMap in="SourceGraphic" scale="42"/><feGaussianBlur stdDeviation="20"/></filter>
+    <filter id="sxVoid" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="sxSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
+    <radialGradient id="sxVig" cx="50%" cy="50%" r="72%"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".8"/></radialGradient>
+    <pattern id="sxHatchH" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="14" stroke="rgba(224,162,68,.24)" stroke-width="1.15"/></pattern>
+    ${starDefs}
+  </defs>`;
+
+  let grid = "";
+  for (let x = 0; x <= cw; x += 200) grid += `<line x1="${x}" y1="0" x2="${x}" y2="${ch}"/>`;
+  for (let y = 0; y <= ch; y += 200) grid += `<line x1="0" y1="${y}" x2="${cw}" y2="${y}"/>`;
+  const nCols = Math.ceil(cw / 200), nRows = Math.ceil(ch / 200), gl = [];
+  const topY = (-8 * k).toFixed(1), botY = (ch + 15 * k).toFixed(1);
+  const leftX = (-13 * k).toFixed(1), rightX = (cw + 13 * k).toFixed(1);
+  for (let i = 0; i < nCols; i++) {
+    const cx = (i * 200 + Math.min(100, (cw - i * 200) / 2)).toFixed(1);
+    const lbl = colLabel(i);
+    gl.push(`<text x="${cx}" y="${topY}">${lbl}</text><text x="${cx}" y="${botY}">${lbl}</text>`);
+  }
+  for (let j = 0; j < nRows; j++) {
+    const cy = (j * 200 + Math.min(100, (ch - j * 200) / 2) + 3.5 * k).toFixed(1);
+    gl.push(`<text x="${leftX}" y="${cy}">${j + 1}</text><text x="${rightX}" y="${cy}">${j + 1}</text>`);
+  }
+  const outsideHoles = visSectors.map(sc => smoothPath(sc.poly)).join(" ");
+  const bg = `<rect class="sx-bg" x="${-bgPad}" y="${-bgPad}" width="${cw + bgPad * 2}" height="${ch + bgPad * 2}"/>
+    <image class="sx-bgimg" href="${SECTOR_BG}" x="${-imgPadX}" y="${-imgPadY}" width="${cw + imgPadX * 2}" height="${ch + imgPadY * 2}" preserveAspectRatio="xMidYMid slice"/>
+    <g class="sx-starfield">${starfieldSvg(cw, ch)}</g>
+    <g class="sx-grid">${grid}</g>
+    <g class="sx-astrolabe" clip-path="url(#sxFrameClip)">${astrolabeSvg(cw, ch)}</g>
+    <rect class="sx-frame" x="0" y="0" width="${cw}" height="${ch}"/>
+    <g class="sx-gridlbl" style="font-size:${10.5 * k}px">${gl.join("")}</g>
+    ${visSectors.length ? `<path class="sx-outside" fill-rule="evenodd" d="M${-bgPad} ${-bgPad}H${cw + bgPad}V${ch + bgPad}H${-bgPad}Z ${outsideHoles}"/>` : ""}`;
+  return defs + bg;
+}

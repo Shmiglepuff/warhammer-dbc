@@ -4,21 +4,22 @@
 import { rollPsyOpposed }          from "../combat/psy-opposed.mjs";
 import { dispatchPsyApply }        from "../combat/psy-effects.mjs";
 import { markDead }                from "../combat/crit-fx.mjs";
-import { guardAndConsumeReactionOnClick, evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
+import { guardAndConsumeReactionOnClick } from "../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty }  from "../helpers/fatigue.mjs";
+import { resolveTokenActor }       from "../helpers/actor-resolve.mjs";
 import { evalTest, testOpts }      from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc }                     from "../helpers/html.mjs";
 import { defenderActor, storedTargets } from "./dataset.mjs";
 
 function _resolveAbilityActor(ds) {
-  if (ds.actorUuid && typeof globalThis.fromUuidSync === "function") {
-    try {
-      const doc = fromUuidSync(ds.actorUuid);
-      const a = doc?.actor ?? doc;
-      if (a) return a;
-    } catch { /* ignore */ }
-  }
-  return (ds.tokenId && canvas.tokens?.get(ds.tokenId)?.actor) || game.actors.get(ds.actorId) || null;
+  const au = String(ds?.actorUuid || "").trim();
+  return resolveTokenActor({
+    tokenUuid: au.includes(".Token.") ? au : "",
+    tokenId: ds?.tokenId || "",
+    actorUuid: au,
+    actorId: ds?.actorId || ""
+  });
 }
 
 /** Привязывает обработчики Сус-ан Мембраны, Насмешки Над Жизнью и встречных пси-тестов. */
@@ -109,9 +110,16 @@ export function bindChatAbilityHandlers(message, html) {
   html.querySelectorAll(".wh-psy-oppose-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      const ds = ev.currentTarget.dataset;
-      const isPsyPower = ds.isPsy !== "0";
-      await rollPsyOpposed(ds, { isPsyPower });
+      const el = ev.currentTarget;
+      if (el.disabled) return;
+      el.disabled = true;
+      try {
+        const ds = el.dataset;
+        const isPsyPower = ds.isPsy !== "0";
+        await rollPsyOpposed(ds, { isPsyPower });
+      } finally {
+        el.disabled = false;
+      }
     });
   });
 
@@ -119,10 +127,12 @@ export function bindChatAbilityHandlers(message, html) {
   html.querySelectorAll(".wh-psy-interfere-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
+      const el = ev.currentTarget;
+      if (el.disabled) return;
       const sel = canvas.tokens?.controlled?.[0]?.actor;
       const actor = sel?.isOwner ? sel : defenderActor(message);
       if (!actor) return ui.notifications.warn("⚠️ Выберите токен персонажа, выполняющего Вмешательство.");
-      const ds = ev.currentTarget.dataset;
+      const ds = el.dataset;
       const casterDeg = parseInt(ds.casterDeg || "0") || 0;
       const pName = ds.powerName || "психосила";
       const tals = new Set((actor.items || []).filter(i => i.type === "talent").map(i => i.name.toLowerCase()));
@@ -133,32 +143,37 @@ export function bindChatAbilityHandlers(message, html) {
       if (pr <= 0 && !hasStop) {
         return ui.notifications.warn(`${actor.name}: для Вмешательства нужен Пси-Рейтинг > 0 или талант «Stop Grumbling! / Не Бухти!».`);
       }
-      const reactGuard = await guardAndConsumeReactionOnClick(actor, "other");
-      if (!reactGuard.allowed) return;
-      const statKey = (pr <= 0 && hasStop) ? "ws" : "wp";
-      const base = Number(actor.system.characteristics?.[statKey]?.total) || 0;
-      const fatPen = evaluateFatiguePenalty(actor, statKey).penalty;
-      const thr = base + (statKey === "wp" ? pr * 5 : 0) + fatPen;
-      const r = await new Roll("1d100").evaluate();
-      const res = evalTest(r.total, thr, testOpts(actor, statKey));
-      const removed = res.success ? res.deg : 0;
-      const left = Math.max(0, casterDeg - removed);
-      const notes = [];
-      if (hasStop && pr <= 0) notes.push("Не Бухти! (через WS, без Пси-Рейтинга)");
-      if (hasWits) notes.push("Битва Умов (без рукопашной атаки)");
-      if (hasCntr) notes.push("Контрмера (можно совместить с Пси-Капюшоном за ту же Реакцию)");
-      await ChatMessage.create(applyChatMode({
-        speaker: ChatMessage.getSpeaker({ actor }),
-        content: `<div class="wh-roll-result">
-          <div class="roll-header">⚔️ Вмешательство — ${esc(actor.name)} → ${esc(pName)}</div>
-          <div class="roll-threshold">${statKey.toUpperCase()} <b>${base}</b>${statKey === "wp" ? ` + 5×тPR(${pr})` : ""}${fatPen ? ` ${fatPen >= 0 ? "+" : "−"}${Math.abs(fatPen)} (уст.)` : ""} → порог <b>${thr}</b> · 1d100: <b>${r.total}</b></div>
-          <div class="roll-outcome">${res.success
-            ? `<span class="roll-success">Снято ${removed} СУ → у манифестации осталось <b>${left}</b>${left === 0 ? " (СИЛА СОРВАНА!)" : ""}</span>`
-            : `<span class="roll-failure">Провал (${res.deg} СП) — манифестация не нарушена (осталось ${casterDeg} СУ).</span>`}</div>
-          ${notes.length ? `<div class="dmg-tb-note">${notes.join(" · ")}</div>` : ""}
-        </div>`,
-        rolls: [r], sound: CONFIG.sounds.dice
-      }, chatMode()));
+      el.disabled = true;
+      try {
+        const reactGuard = await guardAndConsumeReactionOnClick(actor, "other");
+        if (!reactGuard.allowed) return;
+        const statKey = (pr <= 0 && hasStop) ? "ws" : "wp";
+        const base = Number(actor.system.characteristics?.[statKey]?.total) || 0;
+        const fatPen = evaluateFatiguePenalty(actor, statKey).penalty;
+        const thr = base + (statKey === "wp" ? pr * 5 : 0) + fatPen;
+        const r = await new Roll("1d100").evaluate();
+        const res = evalTest(r.total, thr, testOpts(actor, statKey));
+        const removed = res.success ? res.deg : 0;
+        const left = Math.max(0, casterDeg - removed);
+        const notes = [];
+        if (hasStop && pr <= 0) notes.push("Не Бухти! (через WS, без Пси-Рейтинга)");
+        if (hasWits) notes.push("Битва Умов (без рукопашной атаки)");
+        if (hasCntr) notes.push("Контрмера (можно совместить с Пси-Капюшоном за ту же Реакцию)");
+        await ChatMessage.create(applyChatMode({
+          speaker: ChatMessage.getSpeaker({ actor }),
+          content: `<div class="wh-roll-result">
+            <div class="roll-header">⚔️ Вмешательство — ${esc(actor.name)} → ${esc(pName)}</div>
+            <div class="roll-threshold">${statKey.toUpperCase()} <b>${base}</b>${statKey === "wp" ? ` + 5×тPR(${pr})` : ""}${fatPen ? ` ${fatPen >= 0 ? "+" : "−"}${Math.abs(fatPen)} (уст.)` : ""} → порог <b>${thr}</b> · 1d100: <b>${r.total}</b></div>
+            <div class="roll-outcome">${res.success
+              ? `<span class="roll-success">Снято ${removed} СУ → у манифестации осталось <b>${left}</b>${left === 0 ? " (СИЛА СОРВАНА!)" : ""}</span>`
+              : `<span class="roll-failure">Провал (${res.deg} СП) — манифестация не нарушена (осталось ${casterDeg} СУ).</span>`}</div>
+            ${notes.length ? `<div class="dmg-tb-note">${notes.join(" · ")}</div>` : ""}
+          </div>`,
+          rolls: [r], sound: CONFIG.sounds.dice
+        }, chatMode()));
+      } finally {
+        el.disabled = false;
+      }
     });
   });
 
@@ -200,16 +215,10 @@ export function bindChatAbilityHandlers(message, html) {
       if (scope === "self" && payload.casterActorUuid) {
         targetActorUuids = [payload.casterActorUuid];
       } else {
+        // Приоритет: текущие targets → data-psy-targets → storedTargets → controlled (чтобы враждебные эффекты не били выделенного кастера).
         const targeted = [...(game.user?.targets ?? [])];
         if (targeted.length) {
           targetActorUuids = resolveTokensToUuids(targeted);
-        } else {
-          const controlled = [...(canvas.tokens?.controlled ?? [])];
-          if (controlled.length) {
-            targetActorUuids = resolveTokensToUuids(controlled);
-          } else {
-            targetActorUuids = [...new Set(storedTargets(message).filter(Boolean))];
-          }
         }
         if (!targetActorUuids.length && el.dataset.psyTargets) {
           try {
@@ -218,6 +227,15 @@ export function bindChatAbilityHandlers(message, html) {
               targetActorUuids = [...new Set(parsed.filter(u => typeof u === "string" && u))];
             }
           } catch { /* ignore */ }
+        }
+        if (!targetActorUuids.length) {
+          targetActorUuids = [...new Set(storedTargets(message).filter(Boolean))];
+        }
+        if (!targetActorUuids.length) {
+          const controlled = [...(canvas.tokens?.controlled ?? [])];
+          if (controlled.length) {
+            targetActorUuids = resolveTokensToUuids(controlled);
+          }
         }
         if (!targetActorUuids.length && (scope === "self" || kind === "techResource") && payload.casterActorUuid) {
           targetActorUuids = [payload.casterActorUuid];

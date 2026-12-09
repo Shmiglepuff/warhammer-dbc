@@ -24,6 +24,8 @@ import {
   evaluateFatiguePenalty,
   guardAndConsumeReactionOnClick
 } from "../reaction-tracker.mjs";
+import { isActiveGearOrTool } from "../../../combat/armor-mods.mjs";
+import { isHelmetModSuppressed } from "../../../constants/power-armour-history.mjs";
 
 const CHAR_ABBR = Object.freeze({
   ws: "WS", bs: "BS", s: "S", t: "T", ag: "Ag",
@@ -86,20 +88,29 @@ function actorHasNullField(actor) {
 /** Проверить, активен / надет / установлен ли предмет Психического Капюшона. */
 function isPsychicHoodItemActive(actor, item) {
   if (!item) return false;
+  if (item.type === "ability" || item.type === "talent" || item.type === "trait") return true;
   const sys = item.system || {};
-  if (sys.equipped === false || sys.worn === false) return false;
   if (sys.activatable && !sys.active) return false;
   if (item.type === "implant" || item.type === "cybernetic") {
     return isImplantInstalled(item);
   }
-  if (item.type === "armorMod" && sys.installedOn) {
+  if (item.type === "armor") {
+    return sys.equipped === true || sys.worn === true;
+  }
+  if (item.type === "armorMod") {
+    const installedOn = String(sys.installedOn || "").trim();
+    if (!installedOn) return false;
     const items = actor?.items;
     const host = typeof items?.get === "function"
-      ? items.get(sys.installedOn)
-      : [...(items || [])].find(x => x.id === sys.installedOn);
-    if (host && host.system?.equipped === false) return false;
+      ? items.get(installedOn)
+      : [...(items || [])].find(x => x?.id === installedOn || x?._id === installedOn);
+    if (!host || (host.system?.equipped !== true && host.system?.worn !== true)) return false;
+    return !isHelmetModSuppressed(host, item);
   }
-  return true;
+  if (item.type === "gear" || item.type === "tool") {
+    return isActiveGearOrTool(item);
+  }
+  return false;
 }
 
 /** Проверить наличие надетого/активного Психического Капюшона (Psychic Hood) на акторе. */
@@ -222,7 +233,7 @@ export function buildEnhancedPsyOpposedData(actor, {
   if (fat.penalty !== 0) {
     totalMod += fat.penalty;
     mods.push({ key: "fatigue", label: fat.reason, value: fat.penalty });
-  } else if (fat.immune && (Number(sys.fatigue?.value) || 0) >= 1) {
+  } else if ((fat.suppressed || fat.immune) && (Number(sys.fatigue?.value) || 0) >= 1) {
     notes.push(`${fat.reason} (без штрафа Усталости)`);
   }
 

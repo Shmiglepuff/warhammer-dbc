@@ -1,0 +1,117 @@
+{{!-- Вкладка «Завеса» (окно «Завеса и Мистика») --}}
+<div class="vx-veil">
+  {{!-- Окулус --}}
+  <section class="vx-hero">
+    <div class="vx-sigil {{#if sStable}}stable{{/if}}" style="--ward:{{sWard}}; --warp:{{sWarp}}; --spin:{{sSpin}}s;">
+      <span class="vx-s-glow"></span>
+      <svg class="vx-s-svg" viewBox="0 0 260 260">
+        <defs>
+          <path id="vxLitany" d="M130 130 m-92 0 a92 92 0 1 1 184 0 a92 92 0 1 1 -184 0"/>
+        </defs>
+        <g class="vx-s-outer">
+          <circle class="r1" cx="130" cy="130" r="126"/><circle class="r2" cx="130" cy="130" r="98"/>
+          {{#each sRunes as |r|}}<text class="vx-rune {{r.cls}}" x="{{r.x}}" y="{{r.y}}" transform="rotate({{r.rot}} {{r.x}} {{r.y}})" style="--d:{{r.d}}s">{{r.g}}</text>{{/each}}
+        </g>
+        <g class="vx-s-litany"><text><textPath href="#vxLitany">EXORCISMUS · PURGATIO · VELUM MATERII · CUSTODI NOS · IMPERATOR PROTEGIT · EXORCISMUS · PURGATIO ·</textPath></text></g>
+        <circle class="r3" cx="130" cy="130" r="80"/>
+        <g class="vx-s-star">
+          {{#each sRays as |y|}}<g class="vx-ray {{#if y.lit}}lit{{/if}}" style="--d:{{y.d}}s"><line x1="{{y.x1}}" y1="{{y.y1}}" x2="{{y.x2}}" y2="{{y.y2}}"/><polygon points="{{y.head}}"/></g>{{/each}}
+          <circle class="core" cx="130" cy="130" r="18"/>
+        </g>
+      </svg>
+      <span class="vx-s-seal"></span>
+      <button type="button" class="cg-raw vx-eye" data-act="godpick" {{#unless isGM}}disabled{{/unless}}
+        data-tooltip="{{#if isGM}}{{#if godMeta}}Прорыв: {{godMeta.label}} — сменить{{else}}Выбрать прорыв Бога{{/if}}{{else}}Варпометр{{/if}}"></button>
+      {{#if godPickerOpen}}
+      <div class="vx-godpicker">
+        <button type="button" class="cg-raw vx-god {{#unless god}}on{{/unless}}" data-setgod="" style="--c:#b477ff"><i></i>Смешанный</button>
+        {{#each gods as |g|}}<button type="button" class="cg-raw vx-god {{#if g.selected}}on{{/if}}" data-setgod="{{g.key}}" style="--c:{{g.color}}"><i></i>{{g.label}}</button>{{/each}}
+      </div>
+      {{/if}}
+    </div>
+    <div class="vx-readout">
+      <b class="vx-num">{{totalSigned}}</b>
+      <span class="vx-level">{{levelLabel}}</span>
+      {{#if godMeta}}<span class="vx-god-line">Прорыв: <em>{{godMeta.label}}</em></span>{{/if}}
+    </div>
+    <div class="vx-poles"><span>Материум</span><i></i><span>Варп</span></div>
+    <div class="vx-consequence">{{consequence}}</div>
+    {{#if isGM}}<button type="button" class="cg-raw vx-announce" data-act="announce">{{{veilIcon "announce"}}}Огласить Завесу в чат</button>{{/if}}
+  </section>
+
+  <div class="vx-cols">
+    <section class="vx-panel">
+      <header>{{{veilIcon "spiral"}}}<span>Факторы истончения</span><em>активно {{activeFactors}}</em></header>
+      <div class="vx-factors">
+        {{#each factors as |f|}}
+        <label class="vx-factor {{#if f.active}}on{{/if}} {{#if f.pos}}pos{{/if}} {{#if f.neg}}neg{{/if}}">
+          <input type="checkbox" data-factor="{{f.key}}" data-group="{{f.group}}" {{#if f.active}}checked{{/if}} {{#unless @root.isGM}}disabled{{/unless}}/>
+          <span class="v">{{f.signed}}</span><span class="l">{{f.label}}</span>
+        </label>
+        {{/each}}
+      </div>
+    </section>
+
+    {{#if isGM}}
+    <section class="vx-panel">
+      <header>{{{veilIcon "warning"}}}<span>Сдвиг Завесы</span></header>
+      <div class="vx-nudge">
+        <label class="vx-num-fld"><small>База</small><input type="number" name="base" value="{{base}}"/></label>
+        <label class="vx-num-fld"><small>Ручной сдвиг</small><input type="number" name="manual" value="{{manual}}"/></label>
+        <div class="vx-nudge-btns">
+          <button type="button" class="cg-raw dn" data-nudge="-1" data-tooltip="Уплотнить на 1">−1</button>
+          <button type="button" class="cg-raw up" data-nudge="1" data-tooltip="Истончить на 1">+1</button>
+        </div>
+      </div>
+      <div class="vx-events">
+        {{#each events as |e|}}
+        <button type="button" class="cg-raw vx-event {{#if (gt e.delta 0)}}pos{{else}}neg{{/if}}" data-event="{{e.key}}" data-tooltip="{{e.label}}">
+          <span class="ic">{{e.icon}}</span><span class="l">{{e.label}}</span><b>{{#if (gt e.delta 0)}}+{{/if}}{{e.delta}}</b>
+        </button>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="vx-panel">
+      <header>{{{veilIcon "ritual"}}}<span>Ритуалы, держащие Завесу</span>
+        <button type="button" class="cg-raw vx-hbtn" data-act="ritualAdd"><i class="fa-solid fa-plus"></i>добавить</button></header>
+      {{#if rituals.length}}
+      <div class="vx-vrituals">
+        {{#each rituals as |r|}}
+        <div class="vx-vritual {{#if r.active}}on{{/if}}">
+          <label class="vx-sw"><input type="checkbox" data-ritual-active="{{r.idx}}" {{#if r.active}}checked{{/if}}/><span></span></label>
+          <input type="text" data-ritual-name="{{r.idx}}" value="{{r.name}}"/>
+          <input type="number" class="d" data-ritual-delta="{{r.idx}}" value="{{r.delta}}"/>
+          <button type="button" class="cg-raw x" data-ritual-del="{{r.idx}}" data-tooltip="Удалить"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        {{/each}}
+      </div>
+      {{else}}<div class="vx-empty">Нет ритуалов, влияющих на Завесу.</div>{{/if}}
+    </section>
+    {{/if}}
+
+    {{#if anomalies.length}}
+    <section class="vx-panel">
+      <header>{{{veilIcon "warning"}}}<span>Аномалии Феноменов («Жабья Книга»)</span>
+        {{#if isGM}}<button type="button" class="cg-raw vx-hbtn" data-act="clearanomalies">очистить</button>{{/if}}</header>
+      <ol class="vx-log">
+        {{#each anomalies as |a|}}
+        <li class="pos"><b>{{a.roll}}</b><span><b>{{a.title}}:</b> {{a.text}}</span></li>
+        {{/each}}
+      </ol>
+    </section>
+    {{/if}}
+
+    <section class="vx-panel">
+      <header>{{{veilIcon "hourglass"}}}<span>Журнал варп-событий</span>
+        {{#if isGM}}<span class="vx-hacts"><button type="button" class="cg-raw vx-hbtn" data-act="clearlog">очистить</button><button type="button" class="cg-raw vx-hbtn" data-act="reset">сброс</button></span>{{/if}}</header>
+      {{#if log.length}}
+      <ol class="vx-log">
+        {{#each log as |l|}}
+        <li class="{{#if l.pos}}pos{{/if}} {{#if l.neg}}neg{{/if}}"><b>{{l.signed}}</b><span>{{l.note}}</span><time>{{l.when}}</time></li>
+        {{/each}}
+      </ol>
+      {{else}}<div class="vx-empty">Варп пока молчит.</div>{{/if}}
+    </section>
+  </div>
+</div>

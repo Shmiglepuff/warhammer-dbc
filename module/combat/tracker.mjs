@@ -12,7 +12,7 @@ import { evalTest, testOpts } from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { _reloadWeapon } from "./reload.mjs";
 import { getTurnBudget, setTurnBudget, spendAP, executeQuickAttack, isAutoCombatResolveOn } from "./auto-combat.mjs";
-import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 

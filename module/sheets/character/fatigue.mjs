@@ -5,47 +5,7 @@ import { CONDITIONS_DEF } from "../sheet-helpers.mjs";
 import { Dialog } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
 
-// Двусторонняя синхронизация system.fatigue.value ↔ system.conditions.fatigued / fatiguedLevel.
-let _fatigueSyncInstalled = false;
-function installFatigueSyncHook() {
-  if (_fatigueSyncInstalled || typeof globalThis.Hooks?.on !== "function") return;
-  _fatigueSyncInstalled = true;
-  globalThis.Hooks.on("preUpdateActor", (actor, change) => {
-    if (!["character", "daemon", "demonPrince"].includes(actor?.type)) return;
-    const fu = globalThis.foundry?.utils;
-    if (!fu) return;
-    const hasFat  = fu.hasProperty(change, "system.fatigue.value");
-    const hasCond = fu.hasProperty(change, "system.conditions.fatigued");
-    const hasLvl  = fu.hasProperty(change, "system.conditions.fatiguedLevel");
-    if (!hasFat && !hasCond && !hasLvl) return;
-
-    const curFat  = Math.max(0, Number(actor.system?.fatigue?.value) || 0);
-    const curCond = Boolean(actor.system?.conditions?.fatigued);
-    const curLvl  = Math.max(0, Number(actor.system?.conditions?.fatiguedLevel) || 0);
-
-    const nextFat  = hasFat  ? Math.max(0, Number(fu.getProperty(change, "system.fatigue.value")) || 0) : curFat;
-    const nextCond = hasCond ? Boolean(fu.getProperty(change, "system.conditions.fatigued")) : curCond;
-    const nextLvl  = hasLvl  ? Math.max(0, Number(fu.getProperty(change, "system.conditions.fatiguedLevel")) || 0) : curLvl;
-
-    const fatChanged  = hasFat  && nextFat  !== curFat;
-    const condChanged = hasCond && nextCond !== curCond;
-    const lvlChanged  = hasLvl  && nextLvl  !== curLvl;
-
-    if (fatChanged || (hasFat && !condChanged && !lvlChanged)) {
-      fu.setProperty(change, "system.conditions.fatigued", nextFat > 0);
-      fu.setProperty(change, "system.conditions.fatiguedLevel", nextFat);
-    } else if (condChanged) {
-      const synced = nextCond ? Math.max(1, lvlChanged ? nextLvl : (curLvl || curFat || 1)) : 0;
-      fu.setProperty(change, "system.fatigue.value", synced);
-      fu.setProperty(change, "system.conditions.fatiguedLevel", synced);
-    } else if (lvlChanged) {
-      fu.setProperty(change, "system.fatigue.value", nextLvl);
-      fu.setProperty(change, "system.conditions.fatigued", nextLvl > 0);
-    }
-  });
-}
-installFatigueSyncHook();
-
+// Двусторонняя синхронизация усталости регистрируется в module/hooks/document-lifecycle.mjs.
 export class FatigueMixin {
   async _addFatigue(amount = 1) {
     const system   = this.actor.system;

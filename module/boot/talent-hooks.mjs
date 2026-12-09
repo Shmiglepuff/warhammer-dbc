@@ -43,7 +43,8 @@ function applyOnAdd(item, sign) {
       }
       if (fx.psyRating && a.system?.psyker) {
         const d = sign * fx.psyRating;
-        const nextPR = Math.max(0, (Number(a.system.psyker?.rating) || 0) + d);
+        const basePR = Number(a._source?.system?.psyker?.rating ?? a.system.psyker?.rating) || 0;
+        const nextPR = Math.max(0, basePR + d);
         upd["system.psyker.rating"] = nextPR;
         if (sign > 0 && nextPR > 0) upd["system.isPsyker"] = true;
         notes.push(`бPR ${d > 0 ? "+" : ""}${d}`);

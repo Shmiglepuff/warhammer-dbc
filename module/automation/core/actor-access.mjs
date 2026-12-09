@@ -18,10 +18,7 @@ const TOKEN_UUID_PARTS_RE = /^Scene\.([^.]+)\.Token\.([^.]+)(?:\.Actor\.([^.]+))
  */
 export function canEditActor(actor, { requireActiveGM = false } = {}) {
   if (!actor) return false;
-  const gmOk = requireActiveGM
-    ? isActiveGM()
-    : (Boolean(globalThis.game?.user?.isGM) || isActiveGM());
-  if (gmOk) return true;
+  if (globalThis.game?.user?.isGM) return requireActiveGM ? isActiveGM() : true;
   if (actor.isOwner === true) return true;
   if (actor.isOwner === false) return false;
   return !globalThis.game?.user;

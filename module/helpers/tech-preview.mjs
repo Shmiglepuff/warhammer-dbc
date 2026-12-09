@@ -18,6 +18,7 @@ import {
 } from "../constants/tech-constructor.mjs";
 import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
 import { evaluateTechIron } from "./tech-iron.mjs";
+import { actorItemsArray } from "./utils.mjs";
 
 const DMG_SHORT = Object.freeze({
   energy: "E", impact: "I", rending: "R", blast: "X", chemical: "Ch"
@@ -54,10 +55,7 @@ const DIGITAL_REVELATION_RE = /Digital Revelation|Цифров[а-яё]*\s+От�
 const FATIGUE_EXEMPT = new Set(["t", "inf", "cor", "cog", "pf"]);
 
 function getActorItems(actor) {
-  if (!actor?.items) return [];
-  if (Array.isArray(actor.items)) return actor.items;
-  if (typeof actor.items.values === "function") return [...actor.items.values()];
-  return [...actor.items];
+  return actorItemsArray(actor);
 }
 
 function charAbbr(key) {
@@ -263,7 +261,7 @@ export function resolveTechCastPreview(actor, itemSys, opts = {}) {
 
   const requiresTest = s.requiresTest !== undefined
     ? Boolean(s.requiresTest)
-    : s.miracleType !== "passive";
+    : (s.miracleType !== "passive" && s.miracleType !== "doctrine");
 
   const { skillKey, skillChar, skillLabel, skillAbbr, skillTotal } = resolveSkillInfo(actor, s.testSkill || "techUse");
   const testMod = Number(s.testMod) || 0;

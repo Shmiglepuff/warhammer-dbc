@@ -1,7 +1,9 @@
 // module/seed/libraries/actors.mjs — Actor-сидеры: «Техника» и «Бестиарий».
 import { registerSeeder, seedMode } from "../runner.mjs";
+import { BOOKS, normalizeBookKey } from "../organize.mjs";
 import {
-  CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, seedLog,
+  CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, BOOK_FOLDER_NAMES,
+  BOOK_ROOT_STRIP_BY_NAME, seedLog,
   _diffSystemFields, _diffEffects, _withSlug, _matchesWantPath,
   _ensureWeaponFolder, _unlockPack, _batchCreate, _batchUpdate
 } from "./common.mjs";
@@ -345,7 +347,7 @@ export function registerActorSeeders() {
   // Неразрушающе по имени. Снаряжение/способности (kit) резолвятся из уже
   // существующих компендиумов по гибкому совпадению имени (RU/EN токены) и
   // вкладываются копиями в актора. Отсутствующее пропускается с предупреждением.
-  registerSeeder("bestiary", ["nightlords-data.mjs", "nightlords/library.mjs", "aeldari-weapons.mjs", "bestiary-library.mjs", "aeldari-beasts-ext.mjs", "drukhari-bestiary.mjs", "bestiary-portraits.mjs", "toad-npcs.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("bestiary", ["nightlords-data.mjs", "nightlords-library.mjs", "aeldari-weapons.mjs", "bestiary-library.mjs", "aeldari-beasts-ext.mjs", "drukhari-bestiary.mjs", "bestiary-portraits.mjs", "toad-npcs.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { AELDARI_WEAPONS, MECHADENDRITE_WEAPONS } = await import("../../constants/aeldari-weapons.mjs");
     const { BESTIARY_LIBRARY } = await import("../../constants/bestiary-library.mjs");
     const { resolveBestiaryArt, isPlaceholderArt, bestiaryTokenDim } = await import("../../constants/bestiary-portraits.mjs");
@@ -414,36 +416,38 @@ export function registerActorSeeders() {
       const missing  = BESTIARY_LIBRARY.filter(d => !existing.has(d.name));
       if (!missing.length && !seedMode.sync) return;
 
-      // 1) Папки (тип Actor): родитель + листья по составному ключу «Родитель/Лист».
-      const folders = pack.folders?.contents ?? [];
-      const byId    = new Map(folders.map(f => [f.id, f]));
-      const parentName = (f) => {
-        const p = (typeof f.folder === "string") ? byId.get(f.folder) : f.folder;
-        return p?.name ?? null;
+      // 1) Папки (тип Actor): если Бестиарий уже разложен по книгам (BOOK_FOLDER_NAMES),
+      //    кладём добавляемые записи внутрь соответствующей книжной папки, не плодя дубликаты корней.
+      const hasBookRoots = (pack.folders?.contents ?? [])
+        .some(f => !(f.folder?.id ?? f.folder) && BOOK_FOLDER_NAMES.has(f.name));
+      const bookKeyForBestiary = (d) => {
+        const explicit = normalizeBookKey(d.system?.book);
+        if (explicit) return explicit;
+        const root = String(d.folderParent || d.folder || "");
+        const src = String(d.system?.source || d.system?.notes || "");
+        if (/Повелители Ночи|Liber Noctis/i.test(`${root} ${src}`)) return "noctis";
+        if (/Жаб(ья|ьей) Книг/i.test(`${root} ${src}`)) return "toad";
+        if (/Книг[аиуе] Трона/i.test(`${root} ${src}`)) return "throne";
+        if (/Друкхар|Арлекин|Экзодит|Иннари|Ответвлени/i.test(`${root} ${src}`) || d.system?.drukhari) return "aeldari-branches";
+        if (/Аэльдари|Эльдар|Азуриан/i.test(`${root} ${src}`)) return "aeldari";
+        if (/Книг[аиуе] Пустоты/i.test(`${root} ${src}`)) return "void";
+        return "core";
       };
-      const idByKey = {};
-      for (const f of folders) {
-        const pn = parentName(f);
-        idByKey[pn ? `${pn}/${f.name}` : f.name] = f.id;
-      }
-      const keyFor = (d) => d.folderParent ? `${d.folderParent}/${d.folder}` : d.folder;
-      const folderSource = seedMode.sync ? BESTIARY_LIBRARY : missing;
-      const parents = [...new Set(folderSource.map(d => d.folderParent).filter(Boolean))];
-      for (const pn of parents) {
-        if (idByKey[pn]) continue;
+      const bestiaryPathFor = (d) => {
+        const segs = [d.folderParent, d.folder].filter(Boolean);
+        if (!hasBookRoots) return segs;
+        const bookName = BOOKS[bookKeyForBestiary(d)] || BOOKS.core;
+        const stripRe = BOOK_ROOT_STRIP_BY_NAME.get(bookName);
+        while (segs.length && (BOOK_FOLDER_NAMES.has(segs[0]) || stripRe?.test(segs[0]))) segs.shift();
+        return [bookName, ...segs];
+      };
+      const folderCache = {};
+      const ensureActorFolder = async (d) => {
+        const segs = bestiaryPathFor(d);
+        if (!segs.length) return null;
         await _unlockPack(pack);
-        const [cf] = await Folder.createDocuments([{ name: pn, type: "Actor", sorting: "m" }], { pack: pack.collection });
-        idByKey[pn] = cf.id; byId.set(cf.id, cf);
-      }
-      for (const key of [...new Set(folderSource.map(keyFor))]) {
-        if (!key || idByKey[key]) continue;
-        const d = folderSource.find(x => keyFor(x) === key);
-        await _unlockPack(pack);
-        const data = { name: d.folder, type: "Actor", sorting: "m" };
-        if (d.folderParent) data.folder = idByKey[d.folderParent];
-        const [cf] = await Folder.createDocuments([data], { pack: pack.collection });
-        idByKey[key] = cf.id;
-      }
+        return _ensureWeaponFolder(pack, segs, folderCache);
+      };
 
       // 2) Неразрушающе добавляем недостающих акторов (по имени).
       const toAdd    = [];
@@ -452,9 +456,10 @@ export function registerActorSeeders() {
         const art = resolveBestiaryArt(d);
         const tokDim = bestiaryTokenDim(d);
         const pt = d.prototypeToken || {};
+        const folderId = await ensureActorFolder(d);
         toAdd.push({
           name: d.name, type: d.type ?? "character", img: art.img,
-          folder: idByKey[keyFor(d)] ?? null, system: d.system, items,
+          folder: folderId, system: d.system, items,
           prototypeToken: { ...pt, displayName: pt.displayName ?? 30, width: pt.width || tokDim, height: pt.height || tokDim, texture: { ...(pt.texture || {}), src: art.token } },
           flags: { "warhammer-dbc": { setupDone: true } }
         });
@@ -496,7 +501,7 @@ export function registerActorSeeders() {
           const art = resolveBestiaryArt(lib);
           const curTok = actor.prototypeToken?.texture?.src || "";
           const needImg = isPlaceholderArt(actor.img);
-          const needTok = isPlaceholderArt(curTok) || curTok === actor.img;
+          const needTok = isPlaceholderArt(curTok) || (needImg && curTok === actor.img);
           if (needImg || needTok) {
             const u = { _id: actor.id };
             if (needImg) u.img = art.img;

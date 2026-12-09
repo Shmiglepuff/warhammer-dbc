@@ -18,7 +18,8 @@ async function _applyShipHullDamage(dmg) {
   if (!actor) return ui.notifications.warn("⚠️ Отметьте (target) или выберите токен корабля-цели!");
   if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
 
-  const d    = Number(dmg) || 0;
+  const d = Math.max(0, Number(dmg) || 0);
+  if (d <= 0) return;
   const cur  = actor.system.hullIntegrity?.value ?? 0;
   const next = Math.max(0, cur - d);
   const lost = cur - next;                       // фактически снятая Прочность
@@ -43,28 +44,41 @@ export function bindVehicleShipHandlers(html) {
   html.querySelectorAll(".wh-vehicle-track-dmg-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      const ds = ev.currentTarget.dataset;
+      const el = ev.currentTarget;
+      if (el.disabled) return;
+      const ds = el.dataset;
       const actor = resolveActor({ uuid: ds.actorUuid, id: ds.actorId });
       if (!actor) return ui.notifications.warn("⚠️ Машина не найдена.");
       if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение машины (требуется владелец или ГМ).");
 
-      const dmg = parseInt(ds.dmg || "0") || 0;
-      const cur = Number(actor.system.structure?.value) || 0;
-      const curCrit = Number(actor.system.structure?.critical) || 0;
-      const next = Math.max(0, cur - dmg);
-      const overflow = Math.max(0, dmg - cur);
-      const chType = actor.system.chassis?.type || "tracked";
-      const spdAdd = chType === "wheeled" ? (await new Roll("1d5").evaluate()).total
-        : (chType === "tracked" && overflow > 0 ? overflow : 0);
-      const curSpdDmg = Number(actor.system.chassis?.spdDamage) || 0;
-      const curManDmg = Number(actor.system.chassis?.manoeuvreDamage) || 0;
-      await actor.update({
-        "system.structure.value": next,
-        "system.structure.critical": curCrit + overflow,
-        "system.chassis.spdDamage": curSpdDmg + spdAdd,
-        ...(chType === "wheeled" && dmg > 0 ? { "system.chassis.manoeuvreDamage": curManDmg + 10 } : {})
-      });
-      ui.notifications.info(`${actor.name}: Ходовая повреждена — Структура ${cur} → ${next} (−${dmg})${spdAdd ? `, −${spdAdd} SPD` : ""}.`);
+      const dmg = Math.max(0, parseInt(ds.dmg || "0", 10) || 0);
+      if (dmg <= 0) return;
+
+      el.disabled = true;
+      try {
+        const cur = Number(actor.system.structure?.value) || 0;
+        const curCrit = Number(actor.system.structure?.critical) || 0;
+        const next = Math.max(0, cur - dmg);
+        const overflow = Math.max(0, dmg - cur);
+        const chType = actor.system.chassis?.type || "tracked";
+        const ignoreWheelSpdDmg = Boolean(
+          actor.system.derived?.ignoreWheelSpdDmg || actor.system.derived?.traitFlags?.ignoreWheelSpdDmg
+        );
+        const spdAdd = (chType === "wheeled" && !ignoreWheelSpdDmg)
+          ? (await new Roll("1d5").evaluate()).total
+          : (chType === "tracked" && overflow > 0 ? overflow : 0);
+        const curSpdDmg = Number(actor.system.chassis?.spdDamage) || 0;
+        const curManDmg = Number(actor.system.chassis?.manoeuvreDamage) || 0;
+        await actor.update({
+          "system.structure.value": next,
+          "system.structure.critical": curCrit + overflow,
+          "system.chassis.spdDamage": curSpdDmg + spdAdd,
+          ...(chType === "wheeled" && dmg > 0 ? { "system.chassis.manoeuvreDamage": curManDmg + 10 } : {})
+        });
+        ui.notifications.info(`${actor.name}: Ходовая повреждена — Структура ${cur} → ${next} (−${dmg})${spdAdd ? `, −${spdAdd} SPD` : ""}.`);
+      } finally {
+        el.disabled = false;
+      }
     });
   });
 
@@ -72,7 +86,14 @@ export function bindVehicleShipHandlers(html) {
   html.querySelectorAll(".wh-ship-dmg-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
-      await _applyShipHullDamage(parseInt(ev.currentTarget.dataset.hi || "0"));
+      const el = ev.currentTarget;
+      if (el.disabled) return;
+      el.disabled = true;
+      try {
+        await _applyShipHullDamage(parseInt(el.dataset.hi || "0", 10));
+      } finally {
+        el.disabled = false;
+      }
     });
   });
 
@@ -80,11 +101,18 @@ export function bindVehicleShipHandlers(html) {
   html.querySelectorAll(".wh-ship-vs-btn").forEach(btn => {
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
+      const el = ev.currentTarget;
+      if (el.disabled) return;
       const actor = _resolveTargetShip();
       if (!actor) return ui.notifications.warn("⚠️ Отметьте или выберите токен корабля-цели!");
       if (!actor.isOwner) return ui.notifications.warn("⚠️ Нет прав на изменение корабля (требуется владелец или ГМ).");
-      await actor.update({ "system.voidShieldsDown": true });
-      ui.notifications.info(`${actor.name}: пустотные щиты схлопнуты (VS = 0). Восстановите на листе, когда накопятся.`);
+      el.disabled = true;
+      try {
+        await actor.update({ "system.voidShieldsDown": true });
+        ui.notifications.info(`${actor.name}: пустотные щиты схлопнуты (VS = 0). Восстановите на листе, когда накопятся.`);
+      } finally {
+        el.disabled = false;
+      }
     });
   });
 }

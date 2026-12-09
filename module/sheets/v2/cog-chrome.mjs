@@ -1,0 +1,119 @@
+// module/sheets/v2/cog-chrome.mjs
+// Корпус когитатора для окон ApplicationV2: литании, бинарный/рунный кант,
+// декоративная рамка и кнопка защиты от авто-синхронизации (lockSync) в шапке.
+
+export const LITANIES = Object.freeze([
+  "+++ ДУХ МАШИНЫ БЛАГОСЛОВЕН +++",
+  "+++ ЗНАНИЕ ЕСТЬ СИЛА · ХРАНИ ЕГО +++",
+  "+++ ИМПЕРАТОР ЗАЩИЩАЕТ +++",
+  "+++ IMPERIUM HUMANI GENERIS +++",
+  "+++ AVE OMNISSIAH +++",
+  "+++ НЕВИННОСТЬ НИЧЕГО НЕ ДОКАЗЫВАЕТ +++",
+  "+++ ПЛОТЬ СЛАБА · СТАЛЬ ВЕЧНА +++",
+  "+++ СОМНЕНИЕ — ПЕРВЫЙ ШАГ К ЕРЕСИ +++",
+  "+++ ЗАПРОС ПРИНЯТ · ПОЖАЛУЙСТА, ОЖИДАЙТЕ +++",
+  "+++ ДАННЫЕ ОСВЯЩЕНЫ ЛИТАНИЕЙ ЦЕЛОСТНОСТИ +++"
+]);
+
+const LITANIES_CHAOS = Object.freeze([
+  "✶ КРОВЬ КРОВАВОМУ БОГУ ✶", "✶ ВСЁ ИЗМЕНИТСЯ ✶", "✶ ДЕНЬ ГРЯДЁТ — БОГИ ЖДУТ ✶", "✶ СМЕРТЬ ЛОЖНОМУ ИМПЕРАТОРУ ✶",
+  "✶ ВАРП ПОМНИТ ТВОЁ ИМЯ ✶", "✶ ЖЕРТВА ПРИНЯТА ✶", "✶ ВОСЕМЬ ПУТЕЙ — ОДНА ЦЕЛЬ ✶"
+]);
+
+const LITANIES_NIGHT = Object.freeze([
+  "— МЫ ПРИШЛИ ЗА ТОБОЙ —", "— НОСТРАМО НЕ ЗНАЕТ РАССВЕТА —", "— СТРАХ ЕСТЬ ОРУЖИЕ —", "— ВО ТЬМЕ МЫ ДОМА —",
+  "— ОТЕЦ ВИДЕЛ ЭТО —", "— ПРАВОСУДИЕ ВОЗДАЁТСЯ КРОВЬЮ —", "— КОГОТЬ ЖДЁТ ПРИКАЗА —"
+]);
+
+const RUNES = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ✶";
+
+const pickOf = (arr, seed) => arr[seed % arr.length];
+
+/** 01-последовательность «бинарного канта» для декоративной ленты. */
+export function binaryCant(seed, len = 96) {
+  let x = (seed * 9301 + 49297) % 233280, out = "";
+  for (let i = 0; i < len; i++) {
+    x = (x * 9301 + 49297) % 233280;
+    out += (x / 233280) > 0.5 ? "1" : "0";
+    if (i % 8 === 7) out += " ";
+  }
+  return out.trim();
+}
+
+/** Случайная литания для нового окна. */
+export const randomLitany = () => LITANIES[Math.floor(Math.random() * LITANIES.length)];
+
+/** Рунная лента (Скверна) и «вокс-пеленг» (Нострамо) — детерминированно от seed. */
+export function themedCant(seed, kind, len = 40) {
+  let x = (seed * 7919 + 104729) % 233280, out = "";
+  for (let i = 0; i < len; i++) {
+    x = (x * 9301 + 49297) % 233280;
+    const r = x / 233280;
+    if (kind === "chaos") out += RUNES[Math.floor(r * RUNES.length)];
+    else out += r < 0.45 ? "·" : r < 0.75 ? "–" : r < 0.9 ? "—" : " ";
+  }
+  return out;
+}
+
+/**
+ * Корпус когитатора для любого окна ApplicationV2 (листы, Хирургеон и т.д.):
+ * заклёпки, печать чистоты, нижняя строка с литанией и «бинарным кантом».
+ * Окну нужны классы `wh-cog` (+ `wh-holo` для компонентов).
+ */
+export function decorateCogFrame(el, litany = randomLitany(), seed = Math.floor(Math.random() * 1e5)) {
+  if (!el || typeof document === "undefined" || el.querySelector(":scope > .whc-casing")) return;
+  const casing = document.createElement("div");
+  casing.className = "whc-casing wh-gi-skip";
+  casing.innerHTML = `
+    <i class="whc-bezel tl" aria-hidden="true"></i><i class="whc-bezel tr" aria-hidden="true"></i>
+    <i class="whc-bezel bl" aria-hidden="true"></i><i class="whc-bezel br" aria-hidden="true"></i>
+    <i class="whc-gland l" aria-hidden="true"></i><i class="whc-gland r" aria-hidden="true"></i>
+    <i class="whc-rivet tl"></i><i class="whc-rivet tr"></i><i class="whc-rivet bl"></i><i class="whc-rivet br"></i>
+    <div class="whc-footer" aria-hidden="true">
+      <span class="whc-led"></span><span class="whc-litany" data-t="imperium">${litany}</span><span class="whc-litany" data-t="chaos">${pickOf(LITANIES_CHAOS, seed)}</span><span class="whc-litany" data-t="night">${pickOf(LITANIES_NIGHT, seed)}</span>
+      <span class="whc-cant" data-t="imperium">${binaryCant(seed, 48)}</span><span class="whc-cant" data-t="chaos">${themedCant(seed, "chaos")}</span><span class="whc-cant" data-t="night">${themedCant(seed, "night", 56)}</span>
+    </div>`;
+  el.appendChild(casing);
+  // «Включение экрана» — только при первом открытии; потом перерисовки без вспышки.
+  setTimeout(() => el.classList.add("whc-booted"), 150);
+}
+
+/** Кнопка защиты от авто-синхронизации (flags.warhammer-dbc.lockSync) в шапке окна. */
+export function syncLockSyncChrome(sheet) {
+  const el = sheet.element;
+  if (!el || typeof el.querySelector !== "function" || typeof document === "undefined") return;
+  const header = el.querySelector(":scope > .window-header");
+  if (!header) return;
+  const doc = sheet.document;
+  const canLock = (doc?.documentName === "Actor" || doc?.documentName === "Item")
+    && sheet.isEditable && (game.user?.isGM || doc.isOwner);
+  const existing = header.querySelector(":scope > .wh-lock-sync-btn");
+  if (!canLock) { existing?.remove(); return; }
+  const locked = Boolean(doc.getFlag?.("warhammer-dbc", "lockSync"));
+  const label = locked ? "Защищено от синхронизации" : "Защитить от авто-синхронизации";
+  const iconCls = locked ? "fa-solid fa-lock" : "fa-solid fa-lock-open";
+  let btn = existing;
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "header-control icon wh-lock-sync-btn";
+    btn.dataset.action = "toggleLockSync";
+    const firstCtrl = header.querySelector(":scope > .header-control");
+    if (firstCtrl) firstCtrl.before(btn);
+    else header.appendChild(btn);
+  }
+  btn.className = `header-control icon wh-lock-sync-btn ${iconCls}${locked ? " is-locked" : ""}`;
+  btn.setAttribute("data-tooltip", label);
+  btn.setAttribute("aria-label", label);
+  btn.setAttribute("aria-pressed", locked ? "true" : "false");
+  btn.style.color = locked ? "var(--cog-amber, #f5b942)" : "";
+
+  // Синхронизируем пункт в выпадающем меню шапки, если оно уже отрендерено.
+  const menuBtn = el.querySelector('.controls-dropdown [data-action="toggleLockSync"]');
+  if (menuBtn) {
+    const ico = menuBtn.querySelector("i");
+    if (ico) ico.className = iconCls;
+    const lbl = menuBtn.querySelector(".control-label");
+    if (lbl) lbl.textContent = label;
+  }
+}

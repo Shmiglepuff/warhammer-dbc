@@ -58,6 +58,20 @@ export const RARE_ACTOR_TABS = Object.freeze({
   haemonculus: `${BASE}/actor/parts/tab-haemonculus.hbs`
 });
 
+export const ACTOR_TAB_SUBTEMPLATES = Object.freeze({
+  gear: Object.freeze([
+    `${BASE}/actor/parts/gear/weapons.hbs`,
+    `${BASE}/actor/parts/gear/armor.hbs`,
+    `${BASE}/actor/parts/gear/shields-consumables.hbs`,
+    `${BASE}/actor/parts/gear/implants.hbs`
+  ]),
+  effects: Object.freeze([
+    `${BASE}/actor/parts/effects/vitals-strip.hbs`,
+    `${BASE}/actor/parts/effects/sub-drugs-diseases.hbs`,
+    `${BASE}/actor/parts/effects/sub-mind-mut.hbs`
+  ])
+});
+
 export const ITEM_PART_TEMPLATES = Object.freeze({
   weapon:          `${BASE}/item/parts/weapon.hbs`,
   weaponMod:       `${BASE}/item/parts/weapon.hbs`,
@@ -123,6 +137,12 @@ const DRUG_SUBTEMPLATES = Object.freeze([
   `${BASE}/item/parts/shared/condition-select-options.hbs`
 ]);
 
+const AMMO_SUBTEMPLATES = Object.freeze([
+  `${BASE}/item/parts/ammo/weapon-types.hbs`,
+  `${BASE}/item/parts/ammo/modifiers.hbs`,
+  `${BASE}/item/parts/ammo/props-conds.hbs`
+]);
+
 const GEAR_SUBTEMPLATES = Object.freeze([
   `${BASE}/item/parts/shared/gear-automation.hbs`
 ]);
@@ -130,6 +150,7 @@ const GEAR_SUBTEMPLATES = Object.freeze([
 export const ITEM_PART_SUBTEMPLATES = Object.freeze({
   weapon:       WEAPON_SUBTEMPLATES,
   weaponMod:    WEAPON_SUBTEMPLATES,
+  ammo:         AMMO_SUBTEMPLATES,
   armor:        ARMOR_SUBTEMPLATES,
   armorMod:     ARMOR_SUBTEMPLATES,
   psychicPower: PSY_SUBTEMPLATES,
@@ -142,15 +163,38 @@ export const ITEM_PART_SUBTEMPLATES = Object.freeze({
 export const SURGEON_SLOT_TEMPLATE = `${BASE}/apps/surgeon-slot.hbs`;
 export const NEXUS_CARD_TEMPLATE   = `${BASE}/apps/nexus-card.hbs`;
 
+export const VEIL_SUBTEMPLATES = Object.freeze([
+  `${BASE}/apps/veil/tab-veil.hbs`,
+  `${BASE}/apps/veil/tab-rituals.hbs`,
+  `${BASE}/apps/veil/tab-nav.hbs`,
+  `${BASE}/apps/veil/tab-tarot.hbs`,
+  `${BASE}/apps/veil/tab-defile.hbs`
+]);
+
+export const COMMAND_SUBTEMPLATES = Object.freeze([
+  `${BASE}/apps/command/tab-orders.hbs`,
+  `${BASE}/apps/command/tab-squad.hbs`,
+  `${BASE}/apps/command/tab-rules.hbs`
+]);
+
+export const CRAFT_SUBTEMPLATES = Object.freeze([
+  `${BASE}/apps/craft/panel-core-craft.hbs`,
+  `${BASE}/apps/craft/panel-bio.hbs`
+]);
+
 export const DEFERRED_TEMPLATES = Object.freeze([
   ...new Set([
     ...SHIP_TEMPLATES,
     ...VEHICLE_TEMPLATES,
     ...Object.values(RARE_ACTOR_TABS),
+    ...Object.values(ACTOR_TAB_SUBTEMPLATES).flat(),
     ...Object.values(ITEM_PART_TEMPLATES),
     ...Object.values(ITEM_PART_SUBTEMPLATES).flat(),
     SURGEON_SLOT_TEMPLATE,
-    NEXUS_CARD_TEMPLATE
+    NEXUS_CARD_TEMPLATE,
+    ...VEIL_SUBTEMPLATES,
+    ...COMMAND_SUBTEMPLATES,
+    ...CRAFT_SUBTEMPLATES
   ])
 ]);
 
@@ -191,8 +235,10 @@ export function ensureItemPartTemplate(type) {
 }
 
 export function ensureActorTabTemplate(tab) {
-  const tpl = RARE_ACTOR_TABS[tab];
-  return tpl ? ensureTemplates([tpl]) : Promise.resolve();
+  const tpl  = RARE_ACTOR_TABS[tab];
+  const subs = ACTOR_TAB_SUBTEMPLATES[tab] || [];
+  const all  = tpl ? [tpl, ...subs] : [...subs];
+  return all.length ? ensureTemplates(all) : Promise.resolve();
 }
 
 export function ensureShipTemplates() {

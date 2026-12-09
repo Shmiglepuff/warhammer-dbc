@@ -1,0 +1,247 @@
+// module/sheets/character/listeners/advance-meta.mjs
+// Слушатели снаряжения/пикеров, склонностей (с пересчётом цен), стремлений и списка талантов развития.
+
+import {
+  charAptitudeSet, resolveTalentAptitudes, specialTalentCostXP, talentCostXP, virtueCatForItem
+} from "../../../constants/advancement.mjs";
+import { APTITUDES, aptitudeKey } from "../../../constants/characteristics.mjs";
+import { cultureCat } from "../../../constants/legions.mjs";
+import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../../constants/skills.mjs";
+import { psyRatingTalentCost } from "../../../helpers/toad-rules.mjs";
+import { Dialog, cultFxOf, talentGroupOf } from "../shared.mjs";
+import { esc } from "../../../helpers/html.mjs";
+import { charImpCostFor, loyalAffilFriendly } from "./advance-chars.mjs";
+import { skillCumCostFor } from "./advance-skills.mjs";
+
+export function bindAdvanceMeta(html) {
+  // ── Снаряжение и импланты ──────────────────────────────────────────────
+  html.find(".add-item-btn").click(() => { this._showAddItemDialog(); });
+  html.find(".rig-open-btn").click(() => { import("../../../apps/rig-manager.mjs").then(m => m.openRigManager(this.actor)); });
+
+  html.find(".implant-toggle-install-btn").on("click", async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (!item || (item.type !== "implant" && item.type !== "cybernetic")) return;
+    const wasInstalled = Boolean(item.getFlag?.("warhammer-dbc", "installed"));
+    if (wasInstalled) {
+      await item.unsetFlag("warhammer-dbc", "installed");
+      if (item.system?.shield?.status === "active" || item.system?.shield?.equipped) {
+        const shPatch = { "system.shield.status": "inactive", "system.shield.equipped": false };
+        if (!item.system.shield.isSpecialRating) shPatch["system.shield.currentRating"] = 0;
+        await item.update(shPatch);
+      }
+      ui.notifications?.info(`Имплант извлечён (на складе): ${item.name}`);
+    } else {
+      await item.setFlag("warhammer-dbc", "installed", true);
+      ui.notifications?.info(`🔧 Имплант установлен: ${item.name}`);
+    }
+  });
+
+  // Пикеры Черт / Талантов / Снаряжения / Мутаций / Даров Богов.
+  html.find(".trait-add-btn").on("click", ev => { ev.preventDefault(); this._openItemPicker("trait"); });
+  html.find(".trait-add-btn").on("contextmenu", async ev => {
+    ev.preventDefault();
+    const item = await Item.create({ name: "Новая черта", type: "trait" }, { parent: this.actor });
+    item?.sheet?.render(true);
+  });
+  html.find(".talent-add-btn").on("click", ev => { ev.preventDefault(); this._openItemPicker("talent"); });
+  html.find(".talent-add-btn").on("contextmenu", async ev => {
+    ev.preventDefault();
+    const item = await Item.create({ name: "Новый талант", type: "talent" }, { parent: this.actor });
+    item?.sheet?.render(true);
+  });
+
+  html.find(".gear-lib-btn").click(ev => { ev.preventDefault(); this._openGearPicker(); });
+
+  html.find(".mutation-add-btn").click(async ev => {
+    ev.preventDefault();
+    if (ev.shiftKey) {
+      const item = await Item.create({ name: "Новая мутация", type: "mutation" }, { parent: this.actor });
+      return item?.sheet?.render(true);
+    }
+    this._openMutationPicker("common");
+  });
+  html.find(".godgift-add-btn").click(ev => {
+    ev.preventDefault();
+    this._openMutationPicker("gift");
+  });
+  html.find(".mutation-roll-btn").click(async ev => {
+    ev.preventDefault();
+    await this._rollMutation();
+  });
+  html.find(".godgift-roll-btn").click(async ev => {
+    ev.preventDefault();
+    await this._rollGodGift();
+  });
+
+  // ── Склонности персонажа (Развитие) ────────────────────────────────────
+  const getAptitudes = () => {
+    const v = this.actor.system.aptitudes;
+    if (Array.isArray(v)) return [...v];
+    if (v && typeof v === "object") return Object.values(v);
+    return [];
+  };
+  const recalcAptCosts = async () => {
+    const upd = {};
+    for (const [k, c] of Object.entries(this.actor.system.characteristics || {}))
+      if (c?.improvement && c.improvement !== "none")
+        upd[`system.characteristics.${k}.cost`] = charImpCostFor(this.actor, k, c.improvement, c.grantedImp || "none");
+    for (const [k, s] of Object.entries(this.actor.system.skills || {}))
+      if (s?.rank && s.rank !== "untrained")
+        upd[`system.skills.${k}.cost`] = skillCumCostFor(this.actor, SKILLS_DEF[k], s.rank, null, s.grantedRank || "untrained", { skill: k });
+    for (const [gk, arr2] of Object.entries(this.actor.system.groupSkills || {})) {
+      if (!Array.isArray(arr2) || !arr2.length) continue;
+      const def = GROUP_SKILLS_DEF[gk];
+      const nw = arr2.map(e => ({
+        ...e,
+        cost: (e?.rank && e.rank !== "untrained")
+          ? skillCumCostFor(this.actor, def, e.rank, e.char, e.grantedRank || "untrained", { group: gk, specialty: e.specialty || "", spec: e.specialty || "" })
+          : (e.cost || 0)
+      }));
+      upd[`system.groupSkills.${gk}`] = nw;
+    }
+    if (Object.keys(upd).length) await this.actor.update(upd);
+    const apts = charAptitudeSet(this.actor.system.aptitudes);
+    const defs = { skills: SKILLS_DEF, groupSkills: GROUP_SKILLS_DEF };
+    const talUpd = this.actor.items
+      .filter(it => it.type === "talent" && it.system?.purchased && psyRatingTalentCost(this.actor, it.name) == null)
+      .map(it => {
+        const a = it.system.aptSource
+          ? resolveTalentAptitudes(it.name, it.system.aptitudes || [], it.system.aptSource, defs)
+          : (it.system.aptitudes || []);
+        const branch = talentGroupOf(it.name);
+        const cultCat = cultureCat("talent", it.name, branch, cultFxOf(this.actor))
+          || (loyalAffilFriendly(this.actor, it.name) ? "ally" : null)
+          || virtueCatForItem(this.actor, it.system.god || it.system.virtue);
+        const talOpts = { branch, name: it.name, alwaysHostile: !!it.system?.alwaysHostile, tier: it.system?.tier };
+        const cost = specialTalentCostXP(this.actor, it.name, it)
+          ?? talentCostXP(it.system.tier, a, apts, cultCat, this.actor, it.system.god || it.system.virtue, talOpts);
+        return { _id: it.id, "system.cost": cost };
+      });
+    if (talUpd.length) await this.actor.updateEmbeddedDocuments("Item", talUpd);
+  };
+
+  html.find(".apt-char-add-btn").click(async ev => {
+    ev.preventDefault();
+    const arr = [...new Set(getAptitudes().map(x => aptitudeKey(x)).filter(k => k && k !== "general"))];
+    if (arr.length >= 8) {
+      return ui.notifications.warn("У персонажа может быть не больше 8 склонностей (плюс «Общее» 9-й).");
+    }
+    const used = new Set(arr);
+    const free = Object.keys(APTITUDES).find(k => k !== "general" && !used.has(k));
+    if (!free) return;
+    arr.push(free);
+    await this.actor.update({ "system.aptitudes": arr });
+    await recalcAptCosts();
+  });
+
+  html.find(".apt-char-remove").click(async ev => {
+    ev.preventDefault();
+    const idx = parseInt(ev.currentTarget.dataset.index);
+    const arr = getAptitudes();
+    arr.splice(idx, 1);
+    await this.actor.update({ "system.aptitudes": arr });
+    await recalcAptCosts();
+  });
+
+  html.find(".apt-char-select").on("change", async ev => {
+    ev.stopPropagation();
+    const changed = ev.currentTarget;
+    const raw = [];
+    html.find(".apt-char-select").each((_, el) => raw.push(aptitudeKey(el.value) || el.value));
+    const seen = new Set();
+    const clean = [];
+    let dup = false;
+    for (const k of raw) {
+      if (!k || k === "general") continue;
+      if (seen.has(k)) { dup = true; continue; }
+      seen.add(k);
+      clean.push(k);
+    }
+    if (dup) {
+      ui.notifications.warn(`Склонность «${APTITUDES[changed.value] || changed.value}» уже выбрана.`);
+      return this.render();
+    }
+    await this.actor.update({ "system.aptitudes": clean.slice(0, 8) });
+    await recalcAptCosts();
+  });
+
+  // ── Стремления (стр. 22) ───────────────────────────────────────────────
+  const getAspir = () => {
+    const v = this.actor.system.aspirations;
+    return Array.isArray(v) ? foundry.utils.deepClone(v) : [];
+  };
+  html.find(".aspir-add-btn").click(async ev => {
+    ev.preventDefault();
+    const arr = getAspir();
+    if (arr.length >= 3) return ui.notifications.warn("Стремлений можно взять не больше 3.");
+    arr.push({ id: "" });
+    await this.actor.update({ "system.aspirations": arr });
+  });
+  html.find(".aspir-remove").click(async ev => {
+    ev.preventDefault();
+    const arr = getAspir(); arr.splice(parseInt(ev.currentTarget.dataset.index), 1);
+    await this.actor.update({ "system.aspirations": arr });
+  });
+  html.find(".aspir-select").on("change", async ev => {
+    ev.stopPropagation();
+    const i = parseInt(ev.currentTarget.dataset.index);
+    const arr = getAspir(); if (!arr[i]) return;
+    arr[i] = (ev.currentTarget.value === "__custom__")
+      ? { custom: true, name: "", mods: "", desc: "" }
+      : { id: ev.currentTarget.value };
+    await this.actor.update({ "system.aspirations": arr });
+  });
+  html.find(".aspir-custom-name, .aspir-custom-mods").on("change", async ev => {
+    ev.stopPropagation();
+    const i = parseInt(ev.currentTarget.dataset.index);
+    const arr = getAspir(); if (!arr[i]) return;
+    arr[i].custom = true;
+    if (ev.currentTarget.classList.contains("aspir-custom-name")) arr[i].name = ev.currentTarget.value;
+    else arr[i].mods = ev.currentTarget.value;
+    await this.actor.update({ "system.aspirations": arr });
+  });
+
+  // ── Таланты в Развитии (название + цена) ───────────────────────────────
+  const getAdvTalents = () => {
+    const v = this.actor.system.advanceTalents;
+    if (Array.isArray(v)) return foundry.utils.deepClone(v);
+    if (v && typeof v === "object") return Object.values(v);
+    return [];
+  };
+  html.find(".advtal-add-btn").click(async ev => {
+    ev.preventDefault();
+    const arr = getAdvTalents();
+    arr.push({ name: "", cost: 0 });
+    await this.actor.update({ "system.advanceTalents": arr });
+  });
+  html.find(".advtal-remove").click(async ev => {
+    ev.preventDefault();
+    const idx = parseInt(ev.currentTarget.dataset.index);
+    const arr = getAdvTalents();
+    arr.splice(idx, 1);
+    await this.actor.update({ "system.advanceTalents": arr });
+  });
+  html.find(".advtal-item-remove").click(async ev => {
+    ev.preventDefault();
+    const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
+    if (!item) return;
+    const ok = await Dialog.confirm({
+      title: "Удалить талант",
+      content: `<p>Удалить <b>${esc(item.name)}</b> с листа? Потраченный опыт (${parseInt(item.system?.cost) || 0}) вернётся.</p>`
+    });
+    if (ok) await item.delete();
+  });
+  html.find(".advtal-input").on("change", async ev => {
+    ev.stopPropagation();
+    const arr = [];
+    html.find(".advtal-input").each((_, el) => {
+      const i = parseInt(el.dataset.index);
+      if (!arr[i]) arr[i] = { name: "", cost: 0 };
+      if (el.dataset.field === "cost") arr[i].cost = parseInt(el.value) || 0;
+      else                             arr[i].name = el.value;
+    });
+    await this.actor.update({ "system.advanceTalents": arr });
+  });
+}

@@ -1,7 +1,8 @@
 // module/helpers/socket-auth/validate-damage.mjs
 // Валидация ретрансляции урона (`whApplyDamage`).
 
-import { isPlainObject, sanitizePlainObject } from "./sanitize.mjs";
+import { WEAPON_PROPERTIES } from "../../constants/weapon-properties.mjs";
+import { isPlainObject, sanitizePlainObject, clampInt } from "./sanitize.mjs";
 import {
   hasOwnerPerm,
   actorHasOtherPlayerOwner,
@@ -24,8 +25,52 @@ export const HIT_ALLOWED_KEYS = new Set([
   "cover", "blastHit", "helpless", "critBonus", "stunOnly",
   "changeRating", "baneRating", "distortion", "distortionRating", "unsoakable",
   "shieldRatingPenalty", "deflagrate", "calledShot",
-  "rearAttack", "template", "tainted", "isDaemon"
+  "rearAttack", "template", "tainted", "isDaemon", "weaponProps"
 ]);
+
+const MAX_HIT_WEAPON_PROPS = 20;
+
+function sanitizeHitWeaponProps(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  if (Array.isArray(raw)) {
+    const out = [];
+    for (const entry of raw.slice(0, MAX_HIT_WEAPON_PROPS)) {
+      if (typeof entry === "string") {
+        const k = entry.trim();
+        if (k && WEAPON_PROPERTIES[k]) out.push(k);
+      } else if (isPlainObject(entry) && typeof entry.key === "string") {
+        const k = entry.key.trim();
+        if (!k || !WEAPON_PROPERTIES[k]) continue;
+        const clean = { key: k };
+        if (entry.rating !== undefined && entry.rating !== null) {
+          clean.rating = typeof entry.rating === "string"
+            ? entry.rating.trim().slice(0, 32)
+            : clampInt(entry.rating, -50, 100, 0);
+        }
+        if (entry.rating2 !== undefined && entry.rating2 !== null) {
+          clean.rating2 = typeof entry.rating2 === "string"
+            ? entry.rating2.trim().slice(0, 32)
+            : clampInt(entry.rating2, -50, 100, 0);
+        }
+        out.push(clean);
+      }
+    }
+    return out;
+  }
+  if (isPlainObject(raw)) {
+    const out = {};
+    let count = 0;
+    for (const [k, v] of Object.entries(raw)) {
+      if (count >= MAX_HIT_WEAPON_PROPS) break;
+      if (WEAPON_PROPERTIES[k]) {
+        out[k] = Boolean(v);
+        count++;
+      }
+    }
+    return out;
+  }
+  return undefined;
+}
 
 const HIT_NUM_BOUNDS = {
   rawDamage:           [-1000, 10000],
@@ -74,7 +119,13 @@ export function validateDamageRelay(msg, { users, actor, token = null, message =
         return { ok: false, reason: `Invalid numeric bound for ${field}` };
       }
     }
-    hits.push(sanitizePlainObject(hit, HIT_ALLOWED_KEYS));
+    const cleanHit = sanitizePlainObject(hit, HIT_ALLOWED_KEYS);
+    if (hit.weaponProps !== undefined) {
+      const cleanProps = sanitizeHitWeaponProps(hit.weaponProps);
+      if (cleanProps !== undefined) cleanHit.weaponProps = cleanProps;
+      else delete cleanHit.weaponProps;
+    }
+    hits.push(cleanHit);
   }
 
   if (!requester.isGM) {

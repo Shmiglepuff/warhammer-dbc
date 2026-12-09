@@ -215,13 +215,15 @@ export function bindChatResolutionHandlers(message, html) {
       if (!allHits.length) return;
       const curRes = message?.getFlag?.("warhammer-dbc", "resolution");
       const byTarget = (curRes?.byTarget && typeof curRes.byTarget === "object") ? curRes.byTarget : {};
-      const tokens = damageCandidates(storedTargets(message));
+      const storedUuids = storedTargets(message);
+      const tokens = damageCandidates(storedUuids);
       if (!tokens.length) return ui.notifications.warn("⚠️ Выберите или отметьте токен цели!");
 
       el.disabled = true;
       let allOk = true;
       let anyApplied = false;
       const updatedByTarget = {};
+      let lastTargetEntry = null;
       try {
         for (const t of tokens) {
           const tActor = t?.actor ?? t?.document?.actor;
@@ -231,32 +233,68 @@ export function bindChatResolutionHandlers(message, html) {
             || (!Object.keys(byTarget).length ? curRes : null);
           const evadedForTarget = Math.max(0, Number(targetRes?.evaded) || 0);
           const { remaining } = computeRemainingHits(allHits, evadedForTarget);
+          const mkEntry = () => (targetRes
+            ? { ...targetRes, applied: true, ts: Date.now() }
+            : {
+                defenderName: tActor?.name || "Цель",
+                defenderId: tActor?.id || "",
+                defenderUuid: tActor?.uuid || "",
+                defenderTokenUuid: tokUuid,
+                verb: "Без защиты",
+                evaded: evadedForTarget,
+                totalHits: allHits.length,
+                left: remaining.length,
+                applied: true,
+                ts: Date.now()
+              });
           if (!remaining.length) {
-            if (tokKey && targetRes) updatedByTarget[tokKey] = { ...targetRes, applied: true };
+            const entry = mkEntry();
+            if (tokKey) updatedByTarget[tokKey] = entry;
+            lastTargetEntry = entry;
+            anyApplied = true;
             continue;
           }
           const ok = Boolean(await applyDamageToToken(t, remaining, { attackMessageId: message.id }));
           if (ok) {
             anyApplied = true;
-            if (tokKey && targetRes) updatedByTarget[tokKey] = { ...targetRes, applied: true };
+            const entry = mkEntry();
+            if (tokKey) updatedByTarget[tokKey] = entry;
+            lastTargetEntry = entry;
           } else {
             allOk = false;
           }
         }
-        if (anyApplied && allOk) {
-          html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")
-            .forEach(b => b.classList.add("wh-applied"));
-          if (curRes) {
-            await saveAttackResolution(message, {
-              ...curRes,
-              applied: true,
-              ...(Object.keys(updatedByTarget).length ? { byTarget: updatedByTarget } : {})
-            });
+        const mergedByTarget = { ...byTarget, ...updatedByTarget };
+        const hasUnresolvedAoE = storedUuids.length > 1
+          && !storedUuids.every(u => Boolean(mergedByTarget[u]?.applied));
+
+        if (anyApplied) {
+          if (allOk && !hasUnresolvedAoE) {
+            html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")
+              .forEach(b => b.classList.add("wh-applied"));
           }
+          const base = curRes || lastTargetEntry || {
+            defenderName: "Цель",
+            verb: "Без защиты",
+            evaded: 0,
+            totalHits: allHits.length,
+            left: allHits.length
+          };
+          await saveAttackResolution(message, {
+            ...base,
+            applied: allOk && !hasUnresolvedAoE,
+            ...(Object.keys(updatedByTarget).length ? { byTarget: updatedByTarget } : {})
+          });
         }
       } finally {
-        const freshApplied = Boolean(message?.getFlag?.("warhammer-dbc", "resolution")?.applied);
-        if (!freshApplied && !(anyApplied && allOk)) el.disabled = false;
+        const freshRes = message?.getFlag?.("warhammer-dbc", "resolution");
+        const freshByTarget = (freshRes?.byTarget && typeof freshRes.byTarget === "object")
+          ? { ...byTarget, ...freshRes.byTarget, ...updatedByTarget }
+          : { ...byTarget, ...updatedByTarget };
+        const unresolvedAoE = storedUuids.length > 1
+          && !storedUuids.every(u => Boolean(freshByTarget[u]?.applied));
+        const freshApplied = Boolean(freshRes?.applied);
+        if (unresolvedAoE || (!freshApplied && !(anyApplied && allOk))) el.disabled = false;
       }
     });
   });

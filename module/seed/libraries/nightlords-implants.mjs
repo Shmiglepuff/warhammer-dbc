@@ -5,7 +5,7 @@ import {
   CATALOG_WATCH_FILES, WEAPON_SYNC_KEYS, IMPLANT_SYNC_KEYS,
   SHIP_COMPONENT_SYNC_KEYS, TECH_POWER_SYNC_KEYS, BOOK_FOLDER_NAMES,
   BOOK_ROOT_STRIP_BY_NAME, seedLog,
-  _valEqual, _diffSystemFields, _diffEffects, _canonicalEffects, _withSlug,
+  _valEqual, _diffSystemFields, _applyEffectsPatch, _withSlug,
   _matchesWantPath, _ensureWeaponFolder, _unlockPack, _fillModLibrary,
   _batchCreate, _batchUpdate
 } from "./common.mjs";
@@ -14,8 +14,8 @@ export function registerNightlordsAndImplantSeeders() {
   // ─── «Liber Noctis»: Повелители Ночи ───────────────────────────────────────
   // Таланты Ужаса/Рока, черты (Происхождения, слуги, Некрокузнец), оружие и
   // реликвии, модификации брони, снаряжение, узлы и предыстории кораблей.
-  registerSeeder("nightlords", ["nightlords-data.mjs", "nightlords/library.mjs", "nightlords/chargen.mjs", "ship-components.mjs", "elite-archetypes.mjs", ...CATALOG_WATCH_FILES], async () => {
-    const L = await import("../../nightlords/library.mjs");
+  registerSeeder("nightlords", ["nightlords-data.mjs", "nightlords-library.mjs", "nightlords-chargen.mjs", "ship-components.mjs", "elite-archetypes.mjs", ...CATALOG_WATCH_FILES], async () => {
+    const L = await import("../../constants/nightlords-library.mjs");
     if (!game.user.isGM) return;
     await _fillModLibrary("warhammer-dbc.talents", L.NL_TALENTS_LIBRARY);
     await _fillModLibrary("warhammer-dbc.traits", L.NL_TRAITS_LIBRARY);
@@ -67,23 +67,23 @@ export function registerNightlordsAndImplantSeeders() {
     ]) {
       try {
         const pack = game.packs.get(packId); if (!pack) continue;
-        await _unlockPack(pack);
         const cache = {};
         if (!seedMode.sync) {
           const index = await pack.getIndex(), have = new Set(index.map(e => e.name));
+          const missing = list.filter(d => !have.has(d.name));
+          if (!missing.length) continue;
+          await _unlockPack(pack);
           const toAdd = [];
-          for (const d of list) {
-            if (have.has(d.name)) continue;
+          for (const d of missing) {
             const sys = defType === "weapon" ? _withSlug(d, "weapon") : d.system;
             toAdd.push({ name: d.name, type: d.type, img: d.img, folder: await _ensureWeaponFolder(pack, d.folder, cache), system: sys });
           }
-          if (toAdd.length) {
-            await _batchCreate(Item, toAdd, pack);
-            seedMode.changed += toAdd.length;
-            seedLog(`Warhammer DBC | Liber Noctis → ${packId}: добавлено ${toAdd.length}.`);
-          }
+          await _batchCreate(Item, toAdd, pack);
+          seedMode.changed += toAdd.length;
+          seedLog(`Warhammer DBC | Liber Noctis → ${packId}: добавлено ${toAdd.length}.`);
           continue;
         }
+        await _unlockPack(pack);
         const docs = await pack.getDocuments();
         const byName = new Map(docs.map(d => [d.name, d]));
         const toAdd = [], toUpdate = [];
@@ -99,8 +99,8 @@ export function registerNightlordsAndImplantSeeders() {
             upd.folder = await _ensureWeaponFolder(pack, d.folder, cache);
           }
           _diffSystemFields(ex.system, wantSys, syncKeys, upd, defType);
-          if (defType === "techPower" && _diffEffects(ex.system?.effects, wantSys.effects, "techPower")) {
-            upd["system.effects"] = _canonicalEffects("techPower", wantSys.effects);
+          if (defType === "techPower" && !("system.effects" in upd)) {
+            _applyEffectsPatch(ex.system?.effects, wantSys.effects, upd, "techPower");
           }
           if (Object.keys(upd).length > 1) toUpdate.push(upd);
         }
@@ -223,22 +223,22 @@ export function registerNightlordsAndImplantSeeders() {
       const updates = [];
       for (const d of docs) {
         if (d.type !== "implant") continue;
+        // Пропускаем кастомные импланты ГМа, отсутствующие в библиотеке — не мигрируем их папки!
+        const entry = libByName.get(d.name);
+        if (!entry) continue;
         const wantPath = pathOfDoc(d);
         const upd = { _id: d.id };
         if (!_matchesWantPath(pack, d, wantPath)) {
           const target = await _ensureWeaponFolder(pack, wantPath, cache);
           if ((d.folder?.id ?? null) !== target) upd.folder = target;
         }
-        const entry = libByName.get(d.name);
-        if (entry) {
-          const wantSys = _withSlug(entry, "implant");
-          _diffSystemFields(d.system, wantSys, IMPLANT_SYNC_KEYS, upd, "implant");
-          if (_diffEffects(d.system?.effects, wantSys.effects, "implant")) {
-            upd["system.effects"] = _canonicalEffects("implant", wantSys.effects);
-          }
-          if (wantSys.shield !== undefined && !_valEqual(d.system?.shield, wantSys.shield)) {
-            upd["system.shield"] = wantSys.shield;
-          }
+        const wantSys = _withSlug(entry, "implant");
+        _diffSystemFields(d.system, wantSys, IMPLANT_SYNC_KEYS, upd, "implant");
+        if (!("system.effects" in upd)) {
+          _applyEffectsPatch(d.system?.effects, wantSys.effects, upd, "implant");
+        }
+        if (wantSys.shield !== undefined && !_valEqual(d.system?.shield, wantSys.shield)) {
+          upd["system.shield"] = wantSys.shield;
         }
         if (Object.keys(upd).length > 1) updates.push(upd);
       }

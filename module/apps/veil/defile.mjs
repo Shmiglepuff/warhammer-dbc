@@ -18,31 +18,41 @@ function ensureCache(app) {
   if (!app._defileWeaponLoading) app._defileWeaponLoading = new Set();
 }
 
+export function clearDefileCache(app) {
+  app?._defileWeaponCache?.clear?.();
+  app?._defileWeaponLoading?.clear?.();
+}
+
 export function getDefileWeaponSync(app) {
   const uuid = app.defile.weaponUuid;
   if (!uuid) return null;
   ensureCache(app);
+  // Мировые документы всегда читаем свежими через fromUuidSync; кэшируем только компендиумные.
+  try {
+    const doc = fromUuidSync(uuid);
+    if (doc && typeof doc === "object" && doc.system) {
+      if (doc.pack) app._defileWeaponCache.set(uuid, doc);
+      return doc;
+    }
+  } catch (err) {
+    console.warn("warhammer-dbc | defile fromUuidSync:", err);
+  }
   if (app._defileWeaponCache.has(uuid)) {
     return app._defileWeaponCache.get(uuid);
   }
-  try {
-    const doc = fromUuidSync(uuid);
-    // Compendium entries return an index stub without `.system` from fromUuidSync — resolve async.
-    if (doc && typeof doc === "object" && doc.system) {
-      app._defileWeaponCache.set(uuid, doc);
-      return doc;
-    }
-  } catch { /* fall through to async resolve */ }
 
   if (!app._defileWeaponLoading.has(uuid) && typeof fromUuid === "function") {
     app._defileWeaponLoading.add(uuid);
     Promise.resolve(fromUuid(uuid)).then(resolved => {
       app._defileWeaponLoading.delete(uuid);
       if (resolved && resolved.system) {
-        app._defileWeaponCache.set(uuid, resolved);
+        if (resolved.pack) app._defileWeaponCache.set(uuid, resolved);
         if (app.defile.weaponUuid === uuid && app.rendered) app.render(false);
       }
-    }).catch(() => { app._defileWeaponLoading.delete(uuid); });
+    }).catch(err => {
+      app._defileWeaponLoading.delete(uuid);
+      console.warn("warhammer-dbc | defile fromUuid:", err);
+    });
   }
   return null;
 }
@@ -51,22 +61,26 @@ export async function resolveDefileWeaponAsync(app) {
   const uuid = app.defile.weaponUuid;
   if (!uuid) return null;
   ensureCache(app);
-  const cached = app._defileWeaponCache.get(uuid);
-  if (cached && cached.system) return cached;
   try {
     const syncDoc = fromUuidSync(uuid);
     if (syncDoc && syncDoc.system) {
-      app._defileWeaponCache.set(uuid, syncDoc);
+      if (syncDoc.pack) app._defileWeaponCache.set(uuid, syncDoc);
       return syncDoc;
     }
-  } catch { /* try async */ }
+  } catch (err) {
+    console.warn("warhammer-dbc | defile resolveDefileWeaponAsync sync:", err);
+  }
+  const cached = app._defileWeaponCache.get(uuid);
+  if (cached && cached.system) return cached;
   try {
     const doc = await fromUuid(uuid);
     if (doc && doc.system) {
-      app._defileWeaponCache.set(uuid, doc);
+      if (doc.pack) app._defileWeaponCache.set(uuid, doc);
       return doc;
     }
-  } catch { /* ignore */ }
+  } catch (err) {
+    console.warn("warhammer-dbc | defile resolveDefileWeaponAsync:", err);
+  }
   return null;
 }
 
@@ -302,18 +316,23 @@ export function wireDefileListeners(app, el, rr) {
         if (item?.documentName === "Item" && item.type === "weapon") {
           ensureCache(app);
           D.weaponUuid = item.uuid;
-          app._defileWeaponCache.set(item.uuid, item);
+          if (item.pack) app._defileWeaponCache.set(item.uuid, item);
+          else app._defileWeaponCache.delete(item.uuid);
           app._defileLastSuccess = null;
           rr();
         } else {
           ui.notifications?.warn("Перетащите предмет типа «оружие».");
         }
-      } catch { ui.notifications?.warn("Не удалось прочитать перетащенный объект."); }
+      } catch (err) {
+        console.warn("warhammer-dbc | defile drop:", err);
+        ui.notifications?.warn("Не удалось прочитать перетащенный объект.");
+      }
     });
   }
   el.querySelector("[data-act=defileClear]")?.addEventListener("click", () => {
     D.weaponUuid = "";
     app._defileLastSuccess = null;
+    clearDefileCache(app);
     rr();
   });
   el.querySelectorAll("[data-defgod]").forEach(b => b.addEventListener("click", () => { D.god = b.dataset.defgod; rr(); }));

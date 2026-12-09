@@ -1,0 +1,297 @@
+{{!-- Вкладка «Приказы» Командного Пульта --}}
+<!-- Сводная строка командира и параметров броска -->
+<section class="cc-card cc-status-bar">
+  <div class="cc-status-left">
+    <div><span class="cc-k">Роль:</span> <b>{{sq.roleLabel}}</b> · <span class="cc-k">Командир:</span> <b>{{sq.commanderName}}</b>{{#if sq.leaderName}} · <span class="cc-k">Лидер:</span> <b>{{sq.leaderName}}</b> (W {{sq.leaderW}}){{/if}}</div>
+    <div class="cc-subline">
+      Порог теста: <b>{{sq.previewThr}}</b>
+      ({{sq.baseInfo.charAbbr}} {{sq.baseInfo.charVal}}{{#if sq.baseInfo.rankMod}} {{sq.baseInfo.rankMod}}{{/if}} · Слаж. {{sq.cohModSign}}{{#if sq.riskInfo.testBonus}} · Тал. +{{sq.riskInfo.testBonus}}{{/if}}{{#if sq.protegePenalty}} · Протеже −30{{/if}})
+      · Max.У: <b>{{#if sq.riskInfo.maxDos}}{{sq.riskInfo.maxDos}}{{else}}∞{{/if}}</b>
+    </div>
+    {{#if sq.commandLost}}
+      <div class="cc-alert danger"><i class="fa-solid fa-triangle-exclamation"></i> Командование потеряно (провал Морали)! Подчинённые не получают бонусов до восстановления.</div>
+    {{/if}}
+    {{#if sq.heroicEndRounds}}
+      <div class="cc-alert good"><i class="fa-solid fa-skull"></i> Героический Конец активен: осталось раундов — <b>{{sq.heroicEndRounds}}</b>.</div>
+    {{/if}}
+    {{#if sq.overCap}}
+      <div class="cc-alert warn"><i class="fa-solid fa-users-slash"></i> Подчинённых ({{sq.memberCount}}) больше лимита ({{sq.cap}}): командир выбирает, кто получает преимущества (стр. 51).</div>
+    {{/if}}
+  </div>
+
+  <div class="cc-roll-opts">
+    <label>Доп. мод <input type="number" data-cc-ropt="extraMod" value="{{rollOpts.extraMod}}"/></label>
+    <label>Бросок
+      <select data-cc-ropt="mode">
+        <option value="normal" {{#if (eq rollOpts.mode "normal")}}selected{{/if}}>Обычный</option>
+        <option value="adv" {{#if (eq rollOpts.mode "adv")}}selected{{/if}}>Преимущество</option>
+        <option value="dis" {{#if (eq rollOpts.mode "dis")}}selected{{/if}}>Помеха</option>
+      </select>
+    </label>
+    {{#if sq.tal.rancor}}
+      <label class="cc-cb" data-tooltip="Злопамятность (+10 и +1 Max.У против Ненавистных врагов)"><input type="checkbox" data-cc-ropt="rancor" {{#if rollOpts.rancor}}checked{{/if}}/> Злопамятность</label>
+    {{/if}}
+    {{#if sq.tal.eloquence}}
+      <label class="cc-cb" data-tooltip="Красноречие (+5/+10/+15 от Linguistics)"><input type="checkbox" data-cc-ropt="useEloquence" {{#if rollOpts.useEloquence}}checked{{/if}}/> Красноречие</label>
+    {{/if}}
+    {{#if sq.tal.livingLegend}}
+      <label class="cc-cb" data-tooltip="Живая Легенда (Inf вместо F)"><input type="checkbox" data-cc-ropt="useLivingLegend" {{#if rollOpts.useLivingLegend}}checked{{/if}}/> Жив. Легенда</label>
+    {{/if}}
+    {{#if sq.adjLimit}}
+      <button type="button" class="cc-btn mini" data-cc-spend-adj {{#unless sq.adjLeft}}disabled{{/unless}} data-tooltip="Адъютант даёт ⌈I.b/2⌉ перебросов Command за бой">
+        <i class="fa-solid fa-rotate"></i> Адъютант ({{sq.adjLeft}}/{{sq.adjLimit}})
+      </button>
+    {{/if}}
+  </div>
+</section>
+
+<!-- Активная Команда -->
+{{#if sq.activeSummary}}
+  <div class="cc-active-banner">
+    <div><i class="fa-solid fa-bolt"></i> <b>Активно сейчас:</b> {{sq.activeSummary}}</div>
+    {{#if canManage}}<button type="button" class="cc-mini" data-cc-clear-cmd>Снять</button>{{/if}}
+  </div>
+{{/if}}
+
+<!-- Командное Присутствие -->
+{{#unless sq.isCoordinator}}
+  <section class="cc-card">
+    <div class="cc-sec-head">
+      <div class="cc-sec-title"><i class="fa-solid fa-crown"></i> Командное Присутствие <small>Свободное действие · до конца боя</small></div>
+      <div class="cc-sec-acts">
+        {{#if sq.tal.warChant}}
+          <button type="button" class="cc-btn {{#if sq.warChantActive}}primary{{/if}}" data-cc-toggle-warchant {{#unless canManage}}disabled{{/unless}} data-tooltip="Все 3 Присутствия, переброс Морали, +1 Усп. поющим, +{{sq.warChantIntimBonus}} Intimidate">
+            <i class="fa-solid fa-music"></i> Боевая Песнь {{#if sq.warChantActive}}(Вкл · поют {{sq.singersCount}}){{/if}}
+          </button>
+        {{/if}}
+        <button type="button" class="cc-btn {{#if sq.presenceActive}}good{{else}}primary{{/if}}" data-cc-roll-presence {{#unless canManage}}disabled{{/unless}}>
+          <i class="fa-solid fa-dice-d20"></i> {{#if sq.presenceActive}}Присутствие активно (перебросить){{else}}Активировать Присутствие{{/if}}
+        </button>
+      </div>
+    </div>
+    <div class="cc-pres-grid">
+      {{#each sq.presenceList}}
+        <button type="button" class="cc-pres-item {{#if active}}on{{/if}}" data-cc-presence-mode="{{key}}" {{#unless ../canManage}}disabled{{/unless}} data-tooltip="{{desc}}">
+          <b>{{num}}. {{label}}</b>
+          <span>{{short}}</span>
+        </button>
+      {{/each}}
+    </div>
+  </section>
+{{/unless}}
+
+<!-- Короткие Команды -->
+<section class="cc-card">
+  <div class="cc-sec-head">
+    <div class="cc-sec-title"><i class="fa-solid fa-bolt-lightning"></i> Короткая Команда <small>Полудействие · до начала след. Хода Командира · включает Присутствие</small></div>
+    {{#if sq.tal.frontline}}<span class="cc-pill">Фронтовой Командир: в рукопашной — Свободное!</span>{{/if}}
+  </div>
+
+  <div class="cc-short-grid">
+    <article class="cc-cmd-box">
+      <b>1. Воодушевление</b>
+      <p>+(Успехи × 1) на все применимые тесты всем подчинённым.</p>
+      <button type="button" class="cc-btn primary" data-cc-roll-short="inspire" {{#unless canManage}}disabled{{/unless}}><i class="fa-solid fa-dice-d20"></i> Отдать</button>
+    </article>
+
+    <article class="cc-cmd-box">
+      <b>2. Общая Команда</b>
+      <p>+(Успехи × 3) на один вид тестов всем подчинённым.</p>
+      <select data-cc-short-field="generalCategory">
+        {{#each generalTypes}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+      <input type="text" data-cc-short-field="generalCustom" value="{{shortForm.generalCustom}}" placeholder="Уточнение (необязательно)"/>
+      <button type="button" class="cc-btn primary" data-cc-roll-short="general" {{#unless canManage}}disabled{{/unless}}><i class="fa-solid fa-dice-d20"></i> Отдать</button>
+    </article>
+
+    <article class="cc-cmd-box">
+      <b>3. Личная Команда</b>
+      <p>+(Успехи × 5) одному выбранному подчинённому.</p>
+      <select data-cc-short-field="targetActorId">
+        {{#each sq.members}}<option value="{{actorId}}" {{#if (eq actorId ../shortForm.targetActorId)}}selected{{/if}}>{{name}}{{#if isProtege}} ★{{/if}}</option>{{/each}}
+      </select>
+      <div class="cc-inline-cbs">
+        {{#if sq.tal.protege}}<label class="cc-cb" data-tooltip="Свободное действие любимчику, −30 на команды остальным до конца боя"><input type="checkbox" data-cc-short-field="protegeFree" {{#if shortForm.protegeFree}}checked{{/if}}/> Протеже</label>{{/if}}
+        {{#if sq.tal.voiceOfGod}}<label class="cc-cb" data-tooltip="Риск 4+: даёт временное ОБ (осталось {{sq.vogLeft}}/{{sq.vogLimit}})"><input type="checkbox" data-cc-short-field="useVoiceOfGod" {{#if shortForm.useVoiceOfGod}}checked{{/if}}/> Глас Божий ({{sq.vogLeft}})</label>{{/if}}
+      </div>
+      <button type="button" class="cc-btn primary" data-cc-roll-short="personal" {{#unless canManage}}disabled{{/unless}}><i class="fa-solid fa-dice-d20"></i> Отдать</button>
+    </article>
+
+    <article class="cc-cmd-box">
+      <b>4. Укрепление Морали</b>
+      <p>+(Успехи × 5) на Мораль + сброс Подавления/Шока в начале и конце Хода. Работает на сломленных.</p>
+      <button type="button" class="cc-btn primary" data-cc-roll-short="morale" {{#unless canManage}}disabled{{/unless}}><i class="fa-solid fa-dice-d20"></i> Отдать</button>
+    </article>
+  </div>
+</section>
+
+<!-- Детальная Команда -->
+{{#unless sq.isTamer}}
+  <section class="cc-card">
+    <div class="cc-sec-head">
+      <div class="cc-sec-title"><i class="fa-solid fa-chess"></i> Детальная Команда <small>Полное действие · трата Успехов до след. Хода</small></div>
+      <div class="cc-sec-acts">
+        {{#if sq.tal.frontline}}<span class="cc-pill">В рукопашной — Полудействие</span>{{/if}}
+        <button type="button" class="cc-btn primary" data-cc-roll-detailed {{#unless canManage}}disabled{{/unless}}><i class="fa-solid fa-dice-d20"></i> Бросок Детальной Команды</button>
+      </div>
+    </div>
+
+    {{#if sq.pendingDetailed}}
+      <div class="cc-pending-box">
+        <div class="cc-pending-head">
+          <b>Распределение Успехов:</b> получено <b>{{sq.pendingDetailed.dos}}</b> · выбрано <b>{{sq.pendingCheck.spent}}</b> · остаток <b class="{{#if (lt sq.pendingCheck.remaining 0)}}bad{{else}}good{{/if}}">{{sq.pendingCheck.remaining}}</b>
+        </div>
+        <div class="cc-det-grid">
+          <label class="cc-det-opt"><input type="checkbox" data-cc-det="courage" {{#if detailedDraft.courage}}checked{{/if}}/> <span><b>Храбрость (1 Усп.)</b> — авто-выход из Подавления/Шока/Горения + переброс Морали</span></label>
+          <label class="cc-det-opt"><input type="checkbox" data-cc-det="rally" {{#if detailedDraft.rally}}checked{{/if}}/> <span><b>Сплочение (2 Усп.)</b> — +5 к Слаженности (если ниже стартовой {{sq.baseCohSign}})</span></label>
+          <label class="cc-det-opt"><input type="checkbox" data-cc-det="volley" {{#if detailedDraft.volley}}checked{{/if}}/> <span><b>Залповый Огонь (2 Усп.)</b> — +½ действия Прицеливания + Подавление цели при 3+ стрелках</span></label>
+          <label class="cc-det-opt"><input type="checkbox" data-cc-det="onslaught" {{#if detailedDraft.onslaught}}checked{{/if}}/> <span><b>Синхронный Натиск (3 Усп.)</b> — свободное Давление после рукопашной (+10/соратник)</span></label>
+          <div class="cc-det-opt">
+            <span><b>Прикрытие (3+ Усп.):</b></span>
+            <input type="number" min="0" max="{{sq.pendingDetailed.dos}}" data-cc-det="cover" value="{{detailedDraft.cover}}" style="width:60px"/>
+            <small>0 или 3+ (даёт +Усп×3 Избегания, Парир. +1 Размер)</small>
+          </div>
+          <div class="cc-det-opt">
+            <span><b>Особая Тактика (4 Усп.):</b></span>
+            <select data-cc-det="tactics">
+              <option value="">— не брать —</option>
+              {{#each specialTactics}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+          </div>
+        </div>
+        <div class="cc-pending-acts">
+          <button type="button" class="cc-btn primary" data-cc-apply-detailed {{#unless sq.pendingCheck.ok}}disabled{{/unless}}><i class="fa-solid fa-check"></i> Применить к отряду</button>
+          <button type="button" class="cc-btn" data-cc-cancel-detailed>Отмена</button>
+        </div>
+      </div>
+    {{else}}
+      <div class="cc-det-ref">
+        {{#each detailedList}}<span><b>{{label}}</b> ({{cost}}{{#if variable}}+{{/if}} Усп.): {{short}}</span>{{/each}}
+      </div>
+    {{/if}}
+  </section>
+{{/unless}}
+
+<!-- Особые Командные Действия -->
+<section class="cc-card">
+  <div class="cc-sec-title"><i class="fa-solid fa-star"></i> Особые действия, Брифинг и Мораль</div>
+  <div class="cc-spec-grid">
+    {{#unless sq.isCoordinator}}
+      <div class="cc-spec-item">
+        <b>Приказ подчинения (Своб.)</b>
+        <small>Встречный Command(F)+0 vs W+0</small>
+        <div class="cc-spec-row">
+          <select data-cc-spec="obedienceTargetId">
+            {{#each sq.members}}<option value="{{actorId}}" {{#if (eq actorId ../specialForm.obedienceTargetId)}}selected{{/if}}>{{name}}</option>{{/each}}
+          </select>
+          <button type="button" class="cc-btn" data-cc-obedience {{#unless canManage}}disabled{{/unless}}>Приказать</button>
+        </div>
+      </div>
+    {{/unless}}
+
+    {{#unless sq.isTamer}}
+      <div class="cc-spec-item">
+        <b>Подвиг (Своб., одобрение ГМ)</b>
+        <small>Авто-Присутствие + Короткая Команда через хар-ку Подвига</small>
+        <div class="cc-spec-row">
+          <select data-cc-spec="featChar">
+            {{#each featChars}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+          <select data-cc-spec="featSubKind">
+            {{#each shortList}}<option value="{{key}}" {{#if (eq key ../specialForm.featSubKind)}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+          <button type="button" class="cc-btn" data-cc-feat {{#unless canManage}}disabled{{/unless}}>Подвиг!</button>
+        </div>
+      </div>
+
+      <div class="cc-spec-item">
+        <b>Брифинг (до боя) · Зарядов: {{sq.briefingCharges}} (по {{sq.briefingDos}} Усп.)</b>
+        <small>Комбин. Command(I)−10 + Logic(I)−10</small>
+        <div class="cc-spec-row">
+          <button type="button" class="cc-btn" data-cc-briefing {{#unless canManage}}disabled{{/unless}}>Провести Брифинг</button>
+          {{#if sq.briefingCharges}}
+            <select data-cc-spec="briefSubKind">
+              {{#each shortList}}<option value="{{key}}" {{#if (eq key ../specialForm.briefSubKind)}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+            <select data-cc-spec="briefTargetId" aria-label="Цель брифинга" data-tooltip="Цель (для Личной Команды)">
+              {{#each sq.members}}<option value="{{actorId}}" {{#if (eq actorId ../specialForm.briefTargetId)}}selected{{/if}}>{{name}}{{#if isProtege}} ★{{/if}}</option>{{/each}}
+            </select>
+            <button type="button" class="cc-btn primary" data-cc-spend-brief {{#unless canManage}}disabled{{/unless}}>Потратить заряд</button>
+          {{/if}}
+        </div>
+      </div>
+
+      {{#unless sq.isCoordinator}}
+        <div class="cc-spec-item">
+          <b>Героический Конец</b>
+          <small>При выбытии: Command(W)+0 vs Intimidate(W) врага</small>
+          <div class="cc-spec-row">
+            <label>Intim. врага <input type="number" data-cc-spec="enemyIntimidate" value="{{specialForm.enemyIntimidate}}" style="width:58px"/></label>
+            <button type="button" class="cc-btn" data-cc-heroic-end {{#unless canManage}}disabled{{/unless}}>Проверить</button>
+          </div>
+        </div>
+      {{/unless}}
+    {{/unless}}
+
+    <div class="cc-spec-item">
+      <b>Сломленный Отряд (Слаженность &lt; 0)</b>
+      <small>Тест W+0 (Мораль); страх перед командиром (Усп. Intimidate) держит строй</small>
+      <div class="cc-spec-row">
+        <select data-cc-spec="brokenTargetId">
+          {{#each sq.members}}<option value="{{actorId}}" {{#if (eq actorId ../specialForm.brokenTargetId)}}selected{{/if}}>{{name}}</option>{{/each}}
+        </select>
+        <label data-tooltip="Успехи Intimidate командира, если подчинённый запуган">Intim. <input type="number" min="0" data-cc-spec="cmdIntimidateDos" value="{{specialForm.cmdIntimidateDos}}" style="width:48px"/></label>
+        <button type="button" class="cc-btn" data-cc-broken>Тест W+0</button>
+      </div>
+    </div>
+
+    {{#unless sq.isCoordinator}}
+      <div class="cc-spec-item">
+        <b>Провал Морали Командира / Сокрытие</b>
+        <small>Charm/Deceive +0 скрывает трусость; иначе потеря Командования</small>
+        <div class="cc-spec-row">
+          <select data-cc-spec="hideSkill">
+            <option value="deceive" {{#if (eq specialForm.hideSkill "deceive")}}selected{{/if}}>Deceive (F)</option>
+            <option value="charm" {{#if (eq specialForm.hideSkill "charm")}}selected{{/if}}>Charm (F)</option>
+          </select>
+          <button type="button" class="cc-btn" data-cc-hide-coward {{#unless canManage}}disabled{{/unless}}>Скрыть</button>
+          <button type="button" class="cc-btn {{#if sq.commandLost}}primary{{else}}danger{{/if}}" data-cc-toggle-lost {{#unless canManage}}disabled{{/unless}}>{{#if sq.commandLost}}Вернуть Команд.{{else}}Потерять{{/if}}</button>
+        </div>
+      </div>
+    {{/unless}}
+
+    {{#if sq.hordes.length}}
+      <div class="cc-spec-item">
+        <b>Контроль Орды (стр. 54)</b>
+        <small>Восстановление Психологического урона тестом Command</small>
+        <div class="cc-spec-row">
+          <select data-cc-spec="hordeActorId">
+            {{#each sq.hordes}}<option value="{{actorId}}" {{#if (eq actorId ../specialForm.hordeActorId)}}selected{{/if}}>{{name}} (психо: {{psychDamage}})</option>{{/each}}
+          </select>
+          <button type="button" class="cc-btn primary" data-cc-horde-heal {{#unless canManage}}disabled{{/unless}}>Воодушевить Орду</button>
+        </div>
+      </div>
+    {{/if}}
+
+    {{#if sq.tal.fanOut}}
+      <div class="cc-spec-item">
+        <b>Разбежаться! / Fan Out!</b>
+        <small>После Инициативы: Command(P)+0 → Reposition до Успехи союзникам</small>
+        <div class="cc-spec-row"><button type="button" class="cc-btn primary" data-cc-fan-out {{#unless canManage}}disabled{{/unless}}>Бросить Command(P)+0</button></div>
+      </div>
+    {{/if}}
+
+    {{#if sq.tal.fieldExecution}}
+      <div class="cc-spec-item">
+        <b>Полевая Казнь / Field Execution</b>
+        <small>Казнь сломленного → все остальные сбрасывают Шок, Подавление и панику</small>
+        <div class="cc-spec-row">
+          <select data-cc-spec="execVictimId">
+            {{#each sq.members}}<option value="{{actorId}}" {{#if (eq actorId ../specialForm.execVictimId)}}selected{{/if}}>{{name}}</option>{{/each}}
+          </select>
+          <button type="button" class="cc-btn danger" data-cc-field-exec {{#unless canManage}}disabled{{/unless}}>Казнить</button>
+        </div>
+      </div>
+    {{/if}}
+  </div>
+</section>

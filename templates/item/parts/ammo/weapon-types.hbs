@@ -1,0 +1,136 @@
+{{!-- Типы оружия — чекбоксы --}}
+<div class="weapon-row ammo-weapon-types-row">
+  <label class="wr-label">Для типов оружия</label>
+  <div class="ammo-types-checkboxes">
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="laser"
+             {{#if (ammoHasType system.weaponTypes "laser")}}checked{{/if}}/>
+      <span>Лазерное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="solid"
+             {{#if (ammoHasType system.weaponTypes "solid")}}checked{{/if}}/>
+      <span>Твердотельное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="bolt"
+             {{#if (ammoHasType system.weaponTypes "bolt")}}checked{{/if}}/>
+      <span>Болтерное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="melta"
+             {{#if (ammoHasType system.weaponTypes "melta")}}checked{{/if}}/>
+      <span>Мельта</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="plasma"
+             {{#if (ammoHasType system.weaponTypes "plasma")}}checked{{/if}}/>
+      <span>Плазма</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="flame"
+             {{#if (ammoHasType system.weaponTypes "flame")}}checked{{/if}}/>
+      <span>Зажигательное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="lowtech"
+             {{#if (ammoHasType system.weaponTypes "lowtech")}}checked{{/if}}/>
+      <span>Низкотехнол.</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="launcher"
+             {{#if (ammoHasType system.weaponTypes "launcher")}}checked{{/if}}/>
+      <span>Пусковое</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="explosive"
+             {{#if (ammoHasType system.weaponTypes "explosive")}}checked{{/if}}/>
+      <span>Взрывчатка</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="exotic"
+             {{#if (ammoHasType system.weaponTypes "exotic")}}checked{{/if}}/>
+      <span>Экзотическое</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="chain"
+             {{#if (ammoHasType system.weaponTypes "chain")}}checked{{/if}}/>
+      <span>Цепное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="power"
+             {{#if (ammoHasType system.weaponTypes "power")}}checked{{/if}}/>
+      <span>Силовое</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="shock"
+             {{#if (ammoHasType system.weaponTypes "shock")}}checked{{/if}}/>
+      <span>Шоковое</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="psychic"
+             {{#if (ammoHasType system.weaponTypes "psychic")}}checked{{/if}}/>
+      <span>Психосиловое</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="splinter"
+             {{#if (ammoHasType system.weaponTypes "splinter")}}checked{{/if}}/>
+      <span>Осколочное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="darklight"
+             {{#if (ammoHasType system.weaponTypes "darklight")}}checked{{/if}}/>
+      <span>Тёмносветовое</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="shuriken"
+             {{#if (ammoHasType system.weaponTypes "shuriken")}}checked{{/if}}/>
+      <span>Сюрикеновое</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="wraithbone"
+             {{#if (ammoHasType system.weaponTypes "wraithbone")}}checked{{/if}}/>
+      <span>Психокостяное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="fusion"
+             {{#if (ammoHasType system.weaponTypes "fusion")}}checked{{/if}}/>
+      <span>Фузионное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="prisma"
+             {{#if (ammoHasType system.weaponTypes "prisma")}}checked{{/if}}/>
+      <span>Призменное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="rocket"
+             {{#if (ammoHasType system.weaponTypes "rocket")}}checked{{/if}}/>
+      <span>Ракетное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="grenade"
+             {{#if (ammoHasType system.weaponTypes "grenade")}}checked{{/if}}/>
+      <span>Гранатное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="primitive"
+             {{#if (ammoHasType system.weaponTypes "primitive")}}checked{{/if}}/>
+      <span>Примитивное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="acid"
+             {{#if (ammoHasType system.weaponTypes "acid")}}checked{{/if}}/>
+      <span>Кислотное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="monofilament"
+             {{#if (ammoHasType system.weaponTypes "monofilament")}}checked{{/if}}/>
+      <span>Мономолекулярное</span>
+    </label>
+    <label class="ammo-type-cb-label">
+      <input type="checkbox" class="ammo-type-cb" data-type="needler"
+             {{#if (ammoHasType system.weaponTypes "needler")}}checked{{/if}}/>
+      <span>Игольное</span>
+    </label>
+  </div>
+</div>

@@ -154,13 +154,26 @@ export async function martyrdom(actor) {
   }
   let relayed = false;
   if (gmPending.length) {
+    const nonce = typeof foundry?.utils?.randomID === "function"
+      ? foundry.utils.randomID(12)
+      : Math.random().toString(36).slice(2, 14);
+    const combatScope = combat || "scene";
+    const round = game.combat?.started && Number.isFinite(Number(game.combat.round)) ? Number(game.combat.round) : null;
     if (actor.isOwner && typeof actor.setFlag === "function") {
-      await actor.setFlag(SYS, "martyrdomPending", { sceneId, at: Date.now() }).catch(() => {});
+      await actor.setFlag(SYS, "martyrdomPending", {
+        sceneId,
+        combatId: combatScope,
+        round,
+        nonce,
+        actorUuid: actor.uuid
+      }).catch(() => {});
     }
     relayed = await sendGmRequest("loyalMartyrdom", {
       martyrActorUuid: actor.uuid,
       sceneId,
-      combatId: combat || "scene",
+      combatId: combatScope,
+      round,
+      nonce,
       targets: gmPending.map(p => ({ actorUuid: p.actorUuid, rolled: p.rolled }))
     });
   }
@@ -332,7 +345,14 @@ export function registerThroneHooks() {
       if (!sceneTokens.some(t => sameActorRef(t?.actor, martyr))) return;
       if (martyr.getFlag?.(SYS, "martyrdomAppliedScene") === sceneId) return;
       const pending = martyr.getFlag?.(SYS, "martyrdomPending");
-      const hasPending = !!(pending && pending.sceneId === sceneId && (Date.now() - Number(pending.at || 0)) <= 120_000);
+      const reqNonce = typeof payload.nonce === "string" ? payload.nonce.trim() : "";
+      const nonceOk = !pending?.nonce || (reqNonce !== "" && reqNonce === pending.nonce);
+      const actorOk = !pending?.actorUuid || pending.actorUuid === martyr.uuid;
+      const combatOk = !pending?.combatId
+        || pending.combatId === "scene"
+        || !game.combat?.started
+        || pending.combatId === game.combat.id;
+      const hasPending = !!(pending && pending.sceneId === sceneId && nonceOk && actorOk && combatOk);
       const wVal = Number(martyr.system?.wounds?.value);
       const isDyingOrDead = (Number.isFinite(wVal) && wVal <= 0)
         || !!martyr.statuses?.has?.("dead")

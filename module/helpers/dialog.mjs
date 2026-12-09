@@ -1,9 +1,21 @@
 // module/helpers/dialog.mjs
 // Адаптер классического Dialog V1 -> foundry.applications.api.DialogV2 (Foundry v13+/v14+).
 
+let _domWrapper = null;
+
+/**
+ * Регистрация резервной DOM-обёртки (вызывается из sheets/v2/dom-compat.mjs при загрузке),
+ * чтобы `dialog.mjs` не имел запрещённых импортов вверх из `sheets/` и поддерживал
+ * jQuery-подобные колбэки в Foundry v16 без глобального `$`.
+ */
+export function registerDomWrapper(fn) {
+  _domWrapper = typeof fn === "function" ? fn : null;
+}
+
 function wrapHtml(el) {
   if (!el) return el;
-  return typeof globalThis.$ === "function" ? globalThis.$(el) : el;
+  if (typeof globalThis.$ === "function") return globalThis.$(el);
+  return _domWrapper ? _domWrapper(el) : el;
 }
 
 function parseIconClass(iconHtml) {

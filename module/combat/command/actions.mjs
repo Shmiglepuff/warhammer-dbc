@@ -11,7 +11,7 @@ import { rollTest, testOpts, testNotes } from "../../helpers/test.mjs";
 import { _degWord } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
-import { evaluateFatiguePenalty } from "../../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 import { loadCommandSquads, canManageSquad, mutateSquad, resolveCmdActor } from "./store.mjs";
 import { postCommandChat, performCommandRoll } from "./rolls.mjs";
 

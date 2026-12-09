@@ -250,18 +250,7 @@ export function ruSkillString(str) {
  * Машинная культура легиона персонажа. Культура может быть от ДРУГОГО легиона,
  * чем геносемя (в системе это отдельные поля), поэтому берём именно её.
  */
-/** Группа таланта (папка библиотеки корбука) — для правил культуры «группа:Имя». */
-let _talGroup = null;
-export function talentGroupOf(name) {
-  if (!_talGroup) _talGroup = new Map(TALENT_LIBRARY.map(t => [String(t.name).toLowerCase(), t.folder || ""]));
-  return _talGroup.get(String(name || "").toLowerCase()) || "";
-}
-
-export function cultFxOf(actor) {
-  const gs = actor?.system?.geneSeed;
-  if (!gs) return null;
-  return resolveCultureFx(gs.cultureLegion || gs.legion, gs.cultureChapter || gs.chapter);
-}
+export { talentGroupOf, cultFxOf } from "../../helpers/talent-utils.mjs";
 
 /**
  * Позиция окна-пикера: Foundry считает top по запрошенной высоте, а окно

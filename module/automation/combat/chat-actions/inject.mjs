@@ -44,6 +44,9 @@ function findActorFromMessage(message, explicitName = "") {
     if (tok?.actor) return tok.actor;
     const crossScene = resolveTokenActor({ sceneId: sp.scene || "", tokenId: sp.token });
     if (crossScene) return crossScene;
+    // Сообщение привязано к конкретному токену, но он удалён/недоступен —
+    // НИКОГДА не откатываемся на базовый прототип `game.actors.get(sp.actor)`.
+    return null;
   }
   if (explicitName) {
     const cb = globalThis.game?.combat?.combatants?.find?.(c => c.actor?.name === explicitName || c.name === explicitName);

@@ -43,7 +43,7 @@ export async function _performSwerve(actor, extraMod = 0, hits = 1, cost = 1) {
   }
 
   const modParts = [];
-  modParts.push(`Размер ${sgn(-(Number(actor.system.size) || 0) * 10)}`);
+  modParts.push(`Размер ${sgn(-(Number(der.sizeTotal ?? actor.system.size) || 0) * 10)}`);
   if (der.chassisType === "tracked") modParts.push("гусеничная −10");
   if (der.traitFlags?.swerveMod)     modParts.push(`черты/оснащ. ${sgn(der.traitFlags.swerveMod)}`);
   if (der.damagePenalty)             modParts.push(`поврежд. ${sgn(der.damagePenalty)}`);

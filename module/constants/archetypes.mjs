@@ -567,5 +567,5 @@ import { LOYALIST_ARCHETYPES } from "./loyalists.mjs";
 Object.assign(ARCHETYPES, LOYALIST_ARCHETYPES);
 
 // «Liber Noctis»: архетипы Повелителей Ночи (только легион VIII) и смертных слуг Легиона.
-import { NL_ARCHETYPES } from "../nightlords/chargen.mjs";
+import { NL_ARCHETYPES } from "./nightlords-chargen.mjs";
 Object.assign(ARCHETYPES, NL_ARCHETYPES);

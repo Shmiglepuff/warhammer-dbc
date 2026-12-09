@@ -1,0 +1,31 @@
+{{!-- ═══════════════════ ИМПЛАНТЫ ═══════════════════ --}}
+<section class="gear-cat {{#if gearCollapse.implants}}collapsed{{/if}}" data-cat="implants">
+  <div class="gear-cat-head" data-gear-cat="implants">
+    <span class="gear-cat-chevron">▾</span>
+    <span class="gear-cat-title">ИМПЛАНТЫ</span>
+    <button type="button" class="bc-surgeon-btn gear-cat-action" data-tooltip="Открыть Хирургеон — установка и снятие имплантов"><i class="fa-solid fa-screwdriver-wrench"></i> Хирургеон</button>
+    <span class="gear-cat-count">{{gearImplants.length}}</span>
+  </div>
+  <div class="gear-cat-body">
+    <table class="items-table gear-table">
+      <thead><tr><th>Имплант</th><th>Статус</th><th>Категория</th><th>Качество</th><th>Эффект</th></tr></thead>
+      <tbody>
+        {{#if gearImplants.length}}
+          {{#each gearImplants as |im|}}
+          <tr class="item-row {{#if im.isInstalled}}item-row-equipped{{/if}}" data-item-id="{{im.id}}">
+            <td class="item-name-cell"><img class="gx-img" src="{{im.img}}" alt=""/>{{im.name}}{{#if im.bodySide}} <span class="gear-modsub-group">({{#if (eq im.bodySide "left")}}Л{{else if (eq im.bodySide "right")}}П{{else}}{{im.bodySide}}{{/if}})</span>{{/if}}</td>
+            <td class="implant-status-cell">
+              <button type="button" class="implant-toggle-install-btn {{#if im.isInstalled}}is-installed{{else}}is-stowed{{/if}}" data-item-id="{{im.id}}" data-tooltip="{{#if im.isInstalled}}Имплант установлен и даёт бонусы. Клик — извлечь на склад{{else}}Имплант на складе (не даёт бонусов). Клик — установить{{/if}}">{{im.installedLabel}}</button>
+            </td>
+            <td>{{im.category}}</td>
+            <td>{{im.quality}}</td>
+            <td class="implant-effect-cell">{{im.effect}}</td>
+          </tr>
+          {{/each}}
+        {{else}}
+          <tr class="items-empty"><td colspan="5"><div class="gx-empty"><span class="gx-empty-ic" aria-hidden="true"><i class="fa-solid fa-microchip"></i></span><div class="gx-empty-txt"><b>Нет имплантов</b><small>Установите аугметику в Хирургеоне, выберите из библиотеки или добавьте вручную</small></div><div class="gx-empty-acts"><button type="button" class="bc-surgeon-btn gx-empty-btn" data-tooltip="Открыть Хирургеон — установка и снятие имплантов"><i class="fa-solid fa-screwdriver-wrench"></i> Хирургеон</button><button type="button" class="gear-lib-btn gx-empty-btn" data-tooltip="Выбрать оружие, броню, импланты или снаряжение из библиотеки"><i class="fa-solid fa-book-open"></i> Из библиотеки</button><button type="button" class="add-item-btn gx-empty-btn"><i class="fa-solid fa-plus"></i> Добавить</button></div></div></td></tr>
+        {{/if}}
+      </tbody>
+    </table>
+  </div>
+</section>

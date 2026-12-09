@@ -1,94 +1,43 @@
 // module/hooks/weapon-prop-effects.mjs
 // Применение эффектов особых свойств оружия (Оглушающее, Ослепляющее, Грав, Моносеть, Вибро и т.д.).
 
-import { CONDITION_LEVEL_FIELD }   from "../combat/weapon-properties.mjs";
-import { applyDamageToToken }      from "../combat/damage.mjs";
-import { evaluateFatiguePenalty }  from "../automation/combat/reaction-tracker.mjs";
-import { rollIcon }                from "../constants/roll-icons.mjs";
-import { evalTest, testOpts }      from "../helpers/test.mjs";
+import { CONDITION_LEVEL_FIELD } from "../combat/weapon-properties.mjs";
+import { applyDamageToToken } from "../combat/damage.mjs";
+import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
+import { rollIcon } from "../constants/roll-icons.mjs";
+import {
+  haywireTableResult,
+  DISTORTION_TABLE_INFANTRY,
+  DISTORTION_TABLE_VEHICLE,
+  distortionTableResult,
+  computeMonofilamentHit,
+  evaluateVibroKnockback,
+  evaluateVibroVehicleBlast
+} from "../constants/weapon-prop-tables.mjs";
+import { evalTest, testOpts } from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
-import { physiology }              from "../helpers/physiology.mjs";
-import { esc }                     from "../helpers/html.mjs";
-import { sendGmRequest, registerGmRequestHandler, installGmRelay, isPlainObject } from "../helpers/socket-auth.mjs";
+import { physiology } from "../helpers/physiology.mjs";
+import { esc } from "../helpers/html.mjs";
+import {
+  sendGmRequest,
+  registerGmRequestHandler,
+  installGmRelay,
+  resolveAuthorizedScene,
+  validateWeaponPropEffect
+} from "../helpers/socket-auth.mjs";
+import { SAFE_BURN_FORMULA_RE } from "../helpers/socket-auth/validate-wprop.mjs";
 
-const ALLOWED_WPROP_CONDS = new Set([
-  "stunned", "blinded", "burning", "radiation", "bleeding", "fatigued",
-  "haemorrhaging", "poisoned", "pinned", "hallucinogenic", "prone", "helpless", "stupor"
-]);
-const SAFE_BURN_FORMULA_RE = /^\d{1,2}d\d{1,2}(?:\s*[+-]\s*\d{1,3})?$/i;
+export {
+  haywireTableResult,
+  DISTORTION_TABLE_INFANTRY,
+  DISTORTION_TABLE_VEHICLE,
+  distortionTableResult,
+  computeMonofilamentHit,
+  evaluateVibroKnockback,
+  evaluateVibroVehicleBlast
+};
 
 let _wpropRelayReady = false;
-
-function _hasOwnerPerm(doc, user) {
-  if (!doc || !user) return false;
-  if (typeof doc.testUserPermission === "function") return !!doc.testUserPermission(user, "OWNER");
-  return (doc.ownership?.[user.id] ?? doc.ownership?.default ?? 0) >= 3;
-}
-
-function _resolveRequestScene(token, requester) {
-  if (token?.parent?.tokens) return token.parent;
-  const viewed = requester?.viewedScene ? globalThis.game?.scenes?.get?.(requester.viewedScene) : null;
-  const viewedAllowed = Boolean(viewed && (viewed.active || viewed.testUserPermission?.(requester, "OBSERVER")));
-  return (viewedAllowed ? viewed : null)
-    ?? globalThis.canvas?.scene
-    ?? globalThis.game?.scenes?.active
-    ?? null;
-}
-
-function _isVisibleOnSceneOrCombat(actor, token, scene = null) {
-  if (!actor) return false;
-  if (token?.hidden === true || actor.hidden === true || actor.token?.hidden === true) return false;
-  const effScene = scene ?? (token?.parent?.tokens ? token.parent : (globalThis.canvas?.scene ?? globalThis.game?.scenes?.active ?? null));
-  const combat = globalThis.game?.combat ?? null;
-  if (!effScene && !combat) return true;
-  for (const t of (effScene?.tokens ?? [])) {
-    if (!t || t.hidden) continue;
-    if (token && (t === token || (t.uuid && t.uuid === token.uuid))) return true;
-    if (actor.id && (t.actor?.id === actor.id || t.actorId === actor.id)) return true;
-  }
-  for (const c of (combat?.combatants ?? [])) {
-    if (!c || c.hidden || c.token?.hidden) continue;
-    if (actor.id && (c.actor?.id === actor.id || c.actorId === actor.id)) return true;
-  }
-  return false;
-}
-
-function _sanitizeConditionPatch(rawPatch, actor) {
-  if (!isPlainObject(rawPatch)) return {};
-  const clean = {};
-  for (const [k, v] of Object.entries(rawPatch)) {
-    if (k === "system.fatigue.value") {
-      const n = Number(v);
-      if (Number.isFinite(n)) {
-        const cur = Number(actor?.system?.fatigue?.value) || 0;
-        const clamped = Math.max(cur, Math.min(100, Math.min(cur + 20, Math.round(n))));
-        clean[k] = clamped;
-        if (clamped > 0) clean["system.conditions.fatigued"] = true;
-        const thr = Number(actor?.system?.fatigue?.max)
-          || ((Number(actor?.system?.characteristics?.t?.bonus) || 0) + (Number(actor?.system?.characteristics?.wp?.bonus) || 0));
-        if (thr > 0 && clamped >= thr) clean["system.conditions.unconscious"] = true;
-      }
-      continue;
-    }
-    if (k.startsWith("system.conditions.")) {
-      const field = k.slice("system.conditions.".length);
-      if (ALLOWED_WPROP_CONDS.has(field)) {
-        clean[k] = Boolean(v);
-        continue;
-      }
-      if (Object.values(CONDITION_LEVEL_FIELD).includes(field)) {
-        const n = Number(v);
-        if (Number.isFinite(n)) {
-          const cur = Number(actor?.system?.conditions?.[field]) || 0;
-          clean[k] = Math.max(cur, Math.max(0, Math.min(50, Math.round(n))));
-        }
-      }
-    } else if (k === "flags.warhammer-dbc.burningFormula" && typeof v === "string" && SAFE_BURN_FORMULA_RE.test(v.trim())) {
-      clean[k] = v.trim();
-    }
-  }
-  return clean;
-}
 
 export function registerWeaponPropRelay() {
   if (_wpropRelayReady) return;
@@ -96,32 +45,32 @@ export function registerWeaponPropRelay() {
   installGmRelay();
   registerGmRequestHandler("whWeaponPropEffect", async (msg, requester) => {
     if (!requester || typeof msg?.targetUuid !== "string" || !msg.targetUuid) return;
-    const doc = typeof globalThis.fromUuid === "function" ? await fromUuid(msg.targetUuid).catch(() => null) : null;
+    const doc = typeof globalThis.fromUuid === "function"
+      ? await fromUuid(msg.targetUuid).catch(() => null)
+      : null;
     const actor = doc?.actor ?? (doc?.system ? doc : null);
     const token = doc?.actor ? doc : null;
     if (!actor) return;
 
-    const effScene = _resolveRequestScene(token, requester);
-    if (!requester.isGM) {
-      let hasParticipant = _hasOwnerPerm(actor, requester);
-      if (!hasParticipant) {
-        for (const t of (effScene?.tokens ?? [])) {
-          if (_hasOwnerPerm(t?.actor, requester)) { hasParticipant = true; break; }
-        }
-      }
-      if (!hasParticipant) {
-        for (const c of (globalThis.game?.combat?.combatants ?? [])) {
-          if (_hasOwnerPerm(c?.actor, requester)) { hasParticipant = true; break; }
-        }
-      }
-      if (!hasParticipant || (!_hasOwnerPerm(actor, requester) && !_isVisibleOnSceneOrCombat(actor, token, effScene))) {
-        console.warn("Warhammer DBC | whWeaponPropEffect отклонён: недостаточно прав или цель скрыта", msg);
-        return;
-      }
+    const message = (typeof msg.attackMessageId === "string" && msg.attackMessageId)
+      ? globalThis.game?.messages?.get?.(msg.attackMessageId)
+      : null;
+    const scene = resolveAuthorizedScene(token, requester);
+
+    const check = validateWeaponPropEffect({ ...msg, userId: requester.id }, {
+      users: globalThis.game?.users,
+      actor,
+      token,
+      message,
+      combat: globalThis.game?.combat ?? null,
+      scene
+    });
+    if (!check.ok) {
+      console.warn(`Warhammer DBC | whWeaponPropEffect отклонён: ${check.reason}`, msg);
+      return;
     }
 
-    const patch = _sanitizeConditionPatch(msg.update, actor);
-    if (Object.keys(patch).length) await actor.update(patch);
+    await actor.update(check.patch);
   });
 }
 
@@ -129,7 +78,7 @@ if (typeof globalThis.Hooks?.once === "function") {
   globalThis.Hooks.once("ready", () => registerWeaponPropRelay());
 }
 
-async function _commitTargetPatch(token, actor, patch) {
+async function _commitTargetPatch(token, actor, patch, attackMessageId = "") {
   if (!actor || !patch || !Object.keys(patch).length) return false;
   if (actor.isOwner) {
     await actor.update(patch);
@@ -141,155 +90,11 @@ async function _commitTargetPatch(token, actor, patch) {
   }
   const targetUuid = token?.document?.uuid || actor.token?.uuid || actor.uuid || "";
   if (!targetUuid) return false;
-  return Boolean(await sendGmRequest("whWeaponPropEffect", { targetUuid, update: patch }));
-}
-
-/** Таблица интенсивности ЭМИ / Haywire (DoomBC, стр. 167–168). */
-export function haywireTableResult(val) {
-  const v = Number(val) || 1;
-  if (v <= 2) {
-    return {
-      range: "1–2",
-      tier: "Незначительные помехи",
-      text: "Заметного эффекта нет (лёгкие помехи в вокс-связи и приборах)."
-    };
-  }
-  if (v <= 4) {
-    return {
-      range: "3–4",
-      tier: "Слабое нарушение",
-      text: "Все действия с электроникой, ауспексами, связью и управлением техникой получают штраф −10."
-    };
-  }
-  if (v <= 6) {
-    return {
-      range: "5–6",
-      tier: "Сильное нарушение",
-      text: "Все действия с электроникой и техникой получают штраф −20; силовое и шоковое оружие выключается (как Примитивное); силовые щиты снижают рейтинг вдвое (окр.▲)."
-    };
-  }
-  if (v <= 8) {
-    return {
-      range: "7–8",
-      tier: "Мёртвая зона",
-      text: "Вся электроника, силовая броня, ауспексы, воксы и энергооружие отключаются; силовые щиты гаснут; техника с электроприводами обездвиживается до спада поля."
-    };
-  }
-  return {
-    range: "9–10+",
-    tier: "Пробой / Выгорание",
-    text: "Как «Мёртвая зона», но электроника и цепи выгорают — приборы и узлы техники выходят из строя (требуется ремонт Tech-Use), кибернетика причиняет 1d5 Усталости."
-  };
-}
-
-/** Таблица Деформирования (Distortion) для не-техники (Книга Аэльдари #1731, 8 строк). */
-export const DISTORTION_TABLE_INFANTRY = Object.freeze([
-  {
-    min: 1, max: 1, range: "1", title: "Великолепная Удача",
-    text: "Цель перемещается в случайную сторону на 2d10 м (1d10: 7–10 вертикально, 1–6 горизонтально). Если оказывается внутри объекта — 1d5 непоглощаемого X урона и выброс в ближайшее свободное пространство (+1d5 непоглощаемого урона за каждые 10 м выброса)."
-  },
-  {
-    min: 2, max: 15, range: "2–15", title: "Перемещенный",
-    text: "Цель перемещается в случайную сторону на 3d10 м (1d10: 1–8 горизонтально, 9–10 вертикально). Если внутри объекта — тест T−20 (неважные) / T+10 (важные): провал → выброс и детонация на месте Blast (1d10+2), 1d10 непоглощаемого X урона (нельзя избежать); успех → высвобождается."
-  },
-  {
-    min: 16, max: 30, range: "16–30", title: "Хруст",
-    text: "Перемещается и мгновенно возвращается лишь часть тела: существо получает критический I эффект 1d5+2 в место попадания (игнорирует иммунитет к критическим эффектам)."
-  },
-  {
-    min: 31, max: 45, range: "31–45", title: "Толчок",
-    text: "На цели центрируется гравитационная аномалия Blast (3d10) (нельзя избежать): тест S−30 против отталкивания или отбрасывание на 5d10+5 м; при приземлении 1 непоглощаемый I(Cr) урон за каждые 5 м, Ничком и тест T−20 или Оглушение на Провалы раундов."
-  },
-  {
-    min: 46, max: 60, range: "46–60", title: "Обжигающий Жар И Хлад",
-    text: "Временный варп-разлом (1d10: 1–5 жар, 6–10 холод). Жар: Blast (2d10), 4d10+5 E(Fl), Pen 4, Flame (3d10), Rad (2d10). Холод: Blast (2d10), 1d10 непоглощаемого R урона и снижение AP на 1d5+1."
-  },
-  {
-    min: 61, max: 80, range: "61–80", title: "Выброс Энергии",
-    text: "В начале каждого раунда 1d10: на 10 (порог снижается на 1 каждый раунд: 10→9→8…) разлом закрывается с шаблоном Blast (6), 2d10 E, Pen 15, Warp Weapon. Пока открыт — бросок на Феномен +30 (Прорыв +5) и шаблон Haywire (2d10, 5d5)."
-  },
-  {
-    min: 81, max: 99, range: "81–99", title: "Неизбежная Смерть",
-    text: "На цели центрируется Blast (9) на 2 раунда: попавшие проходят Athletics(S)−60 или притягиваются к разлому; в начале хода внутри шаблона — 2d10 непоглощаемого X урона и критический X эффект 1d5+2 в случайную часть тела (в голову бонус +2 пропадает); погибшие испаряются."
-  },
-  {
-    min: 100, max: 100, range: "100", title: "Обреченность",
-    text: "Существо и все в радиусе 15 м телепортируются в ядро планеты/звезды, пустоту космоса, царство Хаоса, хаотичный регион Паутины, мир-гробницу некрон или иное гибельное место без шансов на спасение (даже вмешательство потусторонних сущностей не спасает)."
-  }
-]);
-
-/** Таблица Деформирования (Distortion) для техники (Книга Аэльдари #1732, 8 строк). */
-export const DISTORTION_TABLE_VEHICLE = Object.freeze([
-  {
-    min: 1, max: 1, range: "1", title: "Легкая Царапина",
-    text: "Техника насильно перемещается на 3d10 м в случайную сторону и снижает AP со стороны попадания на 1d5."
-  },
-  {
-    min: 2, max: 15, range: "2–15", title: "Глубокое Повреждение",
-    text: "Несмотря на структуру, техника получает Тяжёлые Повреждения и критический эффект 1d5−1 (мин. 1) в случайную часть техники; AP в месте попадания снижается на 1d5."
-  },
-  {
-    min: 16, max: 30, range: "16–30", title: "Перелом Малых",
-    text: "Всё не-основное оружие техники ломается и заклинивает (требуется серьёзный ручной ремонт). Если повреждено энергетическое или огнемётное оружие — в технике начинается Пожар."
-  },
-  {
-    min: 31, max: 45, range: "31–45", title: "Изгиб",
-    text: "Основное оружие техники ломается и заклинивает (требуется серьёзный ручной ремонт). Если повреждено энергетическое или огнемётное оружие — в технике начинается Пожар."
-  },
-  {
-    min: 46, max: 60, range: "46–60", title: "Погибельное Пламя",
-    text: "Техника получает Пожар: попытки тушения и не загореться получают штраф −30 (для тушения нужно 3 успешных теста, необязательно подряд); гибель члена экипажа даёт ещё −10; гибель всего экипажа детонирует технику изнутри."
-  },
-  {
-    min: 61, max: 80, range: "61–80", title: "Перемещение",
-    text: "Техника перемещается на 3d10 м в случайную сторону (1d10: 1–8 горизонтально, 9–10 вертикально). Если внутри объекта — немедленный выброс в свободное пространство и 1d5 непоглощаемого X урона за каждые 3 м."
-  },
-  {
-    min: 81, max: 99, range: "81–99", title: "Взлет",
-    text: "Техника подкидывается вверх на 10d1000 м на сверхвысокой скорости (у скиммеров/самолётов временно отключаются управление и двигатели); препятствия пробиваются с получением урона; приземление обычно летально; все тесты экипажа −30 на 1d5 раундов."
-  },
-  {
-    min: 100, max: 100, range: "100", title: "Обреченность",
-    text: "Техника и экипаж телепортируются в ядро планеты/звезды, пустоту космоса, царство Хаоса, хаотичный регион Паутины, мир-гробницу некрон или иное гибельное место без шансов на спасение (даже вмешательство потусторонних сущностей не спасает)."
-  }
-]);
-
-/** Выбрать строку таблицы Деформирования по броску 1d100 (пехота или техника). */
-export function distortionTableResult(val, { isVehicle = false } = {}) {
-  const v = Math.max(1, Math.min(100, Math.round(Number(val) || 1)));
-  const tbl = isVehicle ? DISTORTION_TABLE_VEHICLE : DISTORTION_TABLE_INFANTRY;
-  return tbl.find(r => v >= r.min && v <= r.max) || tbl[tbl.length - 1];
-}
-
-/** Расчёт попадания Моносети (Monofilament X, Книга Аэльдари #1744): (X×3)+DoF R, Pen = X. */
-export function computeMonofilamentHit(rating, dof) {
-  const x = Math.max(0, Number(rating) || 0);
-  const d = Math.max(0, Number(dof) || 0);
-  return {
-    damage: x * 3 + d,
-    damageType: "rending",
-    pen: x,
-    cripplingRating: x,
-    extremeCritBonus: 2
-  };
-}
-
-/** Расчёт отброса Вибро (Vibro X, Книга Аэльдари #1752): S−10×X; Ничком ТОЛЬКО при 5+ Провалах. */
-export function evaluateVibroKnockback(rating, success, dof) {
-  const x = Math.max(0, Number(rating) || 0);
-  const d = Math.max(0, Number(dof) || 0);
-  if (success) return { knockedBackMeters: 0, prone: false };
-  return { knockedBackMeters: x, prone: d >= 5 };
-}
-
-/** Расчёт Вибро + Blast по технике (Книга Аэльдари #1752): Operate (Surface) (A) − 10×X, 1 крит/DoF (макс. 6). */
-export function evaluateVibroVehicleBlast(rating, success, dof) {
-  const x = Math.max(0, Number(rating) || 0);
-  const d = Math.max(0, Number(dof) || 0);
-  return {
-    testMod: -10 * x,
-    critCount: success ? 0 : Math.min(6, Math.max(1, d))
-  };
+  return Boolean(await sendGmRequest("whWeaponPropEffect", {
+    targetUuid,
+    update: patch,
+    ...(attackMessageId ? { attackMessageId } : {})
+  }));
 }
 
 /** Привязывает обработчик кнопок применения особых свойств оружия. */
@@ -320,17 +125,16 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
   const kind       = ds.wpKind      || "";
   const condition  = ds.wpCondition || "";
   const testChar   = ds.wpTestChar  || "";
-  const testMod    = parseInt(ds.wpTestMod || "0");
+  const testMod    = parseInt(ds.wpTestMod || "0", 10) || 0;
   const perDoP     = ds.wpLevelPerDop === "1";
   const useRounds  = ds.wpRounds === "1";
   const oddDoP     = ds.wpOddDop === "1";
-  const fixedRnd   = parseInt(ds.wpFixedRounds || "0");
+  const fixedRnd   = parseInt(ds.wpFixedRounds || "0", 10) || 0;
   const dmgFormula = ds.wpDamage  || "";
   const isFlame    = propKey === "flame" || (condition === "burning" && /Огонь|Flame/i.test(label));
   const rollMode   = chatMode();
 
-  // ЭМИ / Haywire (DoomBC, стр. 167–168): проверка иммунитета Психокости / haywireImmune
-  // у техники от технологических источников, иначе бросок 1d10 (+ рейтинг/мод) по таблице ЭМИ.
+  // ЭМИ / Haywire (DoomBC, стр. 167–168)
   if (kind === "haywire") {
     const isWarpOrPsy = ds.wpSource === "warp" || ds.wpSource === "psy"
       || /варп|пси|warp|psy|деформ|distortion/i.test(label);
@@ -372,10 +176,9 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     return;
   }
 
-  // Погибель (Bane X, Нургл): техника уже автоматически получает +X непоглощаемого урона
-  // в applyDamageToVehicle (vehicle.mjs) — не дублируем урон повторно при клике по кнопке.
+  // Погибель (Bane X, Нургл): техника уже получает +X непоглощаемого урона в applyDamageToVehicle
   if (kind === "bane" && actor.type === "vehicle") {
-    const rating = parseInt(ds.wpRating || dmgFormula || "0") || 0;
+    const rating = parseInt(ds.wpRating || dmgFormula || "0", 10) || 0;
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="wh-roll-result"><div class="roll-header">${safeLabel} → ${esc(actor.name)}</div><div class="roll-outcome"><span class="roll-success">Погибель (${rating}) по технике уже учитывается автоматически при применении урона атаки (без повторного списания).</span></div></div>`
@@ -383,7 +186,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     return;
   }
 
-  // Грав (стр. 167): Размер 4+ иммунен; тест S − (20×Размер) − (3×AP торса).
+  // Грав (стр. 167): Размер 4+ иммунен
   if (kind === "grav" && (Number(actor.system.sizeTotal ?? actor.system.size) || 0) >= 4) {
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor }),
@@ -393,19 +196,16 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
   }
 
   const allRolls = [];
-  const ratingVal = parseInt(ds.wpRating || dmgFormula || "0") || 0;
+  const ratingVal = parseInt(ds.wpRating || dmgFormula || "0", 10) || 0;
 
-  // Тест сопротивления цели (если задана характеристика)
+  // Тест сопротивления цели
   let resisted = false, rollHtml = "", deg = 1;
-  // Моносеть (Monofilament X): цель выбирает лучшую из A или S.
   let effChar = testChar;
   if (kind === "monofilament") {
     const agV = actor.system.characteristics?.ag?.total ?? 0;
     const sV  = actor.system.characteristics?.s?.total ?? 0;
     effChar = agV >= sV ? "ag" : "s";
   }
-  // Техника: Distortion просто наносит X непоглощаемого урона без теста T (Книга Аэльдари #1729);
-  // Vibro по технике в Blast — тест Operate (Surface) (A) − 10×X (1 крит за Провал, макс. 6; #1752).
   if ((kind === "distortion" || kind === "vibro") && actor.type === "vehicle") {
     effChar = "";
   }
@@ -413,7 +213,6 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     const charTotal = actor.system.characteristics?.[effChar]?.total ?? 0;
     let effMod = testMod;
     if (kind === "distortion" && ratingVal > 0) {
-      // Канон (Книга Аэльдари #1729): всегда T − 10×X (защита от устаревших кнопок чата с −15×X).
       effMod = -(ratingVal * 10);
     } else if (kind === "grav") {
       const sz = Number(actor.system.sizeTotal ?? actor.system.size) || 0;
@@ -426,7 +225,6 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     const roll      = await new Roll("1d100").evaluate();
     allRolls.push(roll);
     const rv        = roll.total;
-    // Общий тест (стр. 25) с Unnatural характеристики сопротивления.
     const _t        = evalTest(rv, threshold, testOpts(actor, effChar));
     resisted        = _t.success;
     deg             = _t.deg;
@@ -438,11 +236,11 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
         : `<span class="roll-failure">Провал (${deg} ст.) — эффект наложен</span>`}</div>`;
   }
 
-  // Состояния, которые накладываем при провале
+  // Состояния при провале
   const conditionsToApply = [];
   if (kind === "grav") conditionsToApply.push(["prone", false], ["helpless", false]);
   else if (kind === "monofilament") conditionsToApply.push(["pinned", false], ["helpless", false]);
-  else if (condition)  conditionsToApply.push([condition, true]);
+  else if (condition) conditionsToApply.push([condition, true]);
 
   let appliedNote = "";
   if (!resisted && conditionsToApply.length) {
@@ -450,7 +248,6 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     const applied = [];
     for (const [cond, hasLevel] of conditionsToApply) {
       if (cond === "fatigued") {
-        // Источник истины для усталости — system.fatigue.value (statuses.mjs сбрасывает conditions.fatigued при value === 0).
         const fatAdd = hasLevel
           ? (perDoP ? (oddDoP ? Math.ceil(deg / 2) : deg) : (fixedRnd || 1))
           : 1;
@@ -469,7 +266,6 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
       const levelField = CONDITION_LEVEL_FIELD[cond];
       if (hasLevel && levelField) {
         let lvl = perDoP ? (oddDoP ? Math.ceil(deg / 2) : deg) : (fixedRnd || 1);
-        // Оккулоб (стр. 486): Blinding ослепляет не дольше 1 Раунда (кроме VIII/XVIII).
         if (cond === "blinded" && physiology(actor).blindCap) lvl = Math.min(lvl, 1);
         const cur = actor.system.conditions?.[levelField] ?? 0;
         update[`system.conditions.${levelField}`] = Math.max(cur, lvl);
@@ -484,14 +280,11 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
         );
       }
     }
-    // Flame (напр. 2d10): рейтинг задаёт формулу урона Горения в конце хода (поглощается T.b), а не мгновенный непоглощаемый урон!
     const burnFormula = isFlame && SAFE_BURN_FORMULA_RE.test(String(dmgFormula || "").trim())
       ? String(dmgFormula).trim()
       : "";
-    if (burnFormula) {
-      update["flags.warhammer-dbc.burningFormula"] = burnFormula;
-    }
-    const okPatch = await _commitTargetPatch(token, actor, update);
+    if (burnFormula) update["flags.warhammer-dbc.burningFormula"] = burnFormula;
+    const okPatch = await _commitTargetPatch(token, actor, update, attackMessageId);
     const burnNote = burnFormula ? ` (горение в конце хода: ${esc(burnFormula)} E(Fl) без брони)` : "";
     appliedNote = `<div class="roll-threshold">Состояние: <b>${applied.join(", ")}</b>${burnNote}${!actor.isOwner && okPatch ? " (отправлено ГМу)" : ""}</div>`;
   }
@@ -509,7 +302,6 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
   }
   if (kind === "vibro") {
     if (actor.type === "vehicle") {
-      // Книга Аэльдари #1752: если оружие с Blast и техника полностью в шаблоне — Operate (Surface) (A) − 10×X, 1 крит за Провал (макс. 6).
       const opBase = Number(actor.system?.derived?.effectiveOperate ?? actor.system?.operate) || 0;
       const opMod = -(ratingVal * 10);
       const opThr = opBase + opMod;
@@ -530,7 +322,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
       const sRes = evalTest(sRoll.total, sThr, testOpts(actor, "s"));
       const kb = evaluateVibroKnockback(ratingVal, sRes.success, sRes.deg);
       if (kb.prone) {
-        await _commitTargetPatch(token, actor, { "system.conditions.prone": true });
+        await _commitTargetPatch(token, actor, { "system.conditions.prone": true }, attackMessageId);
       }
       extraNote += `<div class="roll-threshold">〰️ <b>Вибро — отброс (S${sMod}${sFatPen ? ` ${sFatPen >= 0 ? "+" : "−"}${Math.abs(sFatPen)} уст.` : ""}):</b> порог <b>${sThr}</b>, 1d100 = <b>${sRoll.total}</b> → ${sRes.success
         ? `<span class="roll-success">устоял</span>`
@@ -546,9 +338,7 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     extraNote += `<div class="roll-threshold">🕳️ <b>Таблица Деформирования (${isVeh ? "техника" : "не-техника"}, 1d100 = ${dv} · ${esc(entry.range)}):</b> <b>${esc(entry.title)}:</b> ${esc(entry.text)}</div>`;
   }
 
-  // Доп. урон (Токсичное, Грав, Погибель, Вибро, Деформирование) — через applyDamageToToken
-  // (сохраняет крит-таблицы, откат урона, корректную обработку Орд/техники и GM-релей).
-  // Flame НЕ наносит мгновенного непоглощаемого урона — его рейтинг уходит в Горение!
+  // Доп. урон (с проверкой Roll.validate + try/catch для защиты от неразбираемых формул вроде "Xd5")
   let dmgNote = "";
   const effDmgFormula = isFlame ? ""
     : (kind === "vibro" && actor.type === "vehicle") ? ""
@@ -557,30 +347,40 @@ async function _applyWeaponPropEffect(ds, { attackMessageId = "" } = {}) {
     : (!resisted && kind === "bane") ? String(deg)
     : (!resisted && (kind === "vibro" || kind === "distortion")) ? String(ratingVal + deg)
     : (kind === "monofilament" || kind === "challenge") ? ""
-    : dmgFormula;
+    : String(dmgFormula || "").trim();
   if (!resisted && effDmgFormula) {
-    const dmgRoll = await new Roll(effDmgFormula).evaluate();
-    allRolls.push(dmgRoll);
-    const dmg = Math.max(0, Number(dmgRoll.total) || 0);
-    if (dmg > 0) {
-      const extraDmgType = kind === "grav" ? "impact"
-        : kind === "bane" ? "chemical"
-        : (kind === "distortion" || kind === "vibro") ? "blast"
-        : "energy";
-      const extraSubtype = kind === "grav" ? "Cr" : "";
-      const applied = await applyDamageToToken(token, {
-        rawDamage: dmg,
-        penetration: 0,
-        damageType: extraDmgType,
-        subtype: extraSubtype,
-        hitLocation: "Торс",
-        attackerName: label,
-        weaponName: label,
-        unsoakable: true,
-        ignoreShield: true,
-        ignoreArmor: true
-      }, { attackMessageId });
-      dmgNote = `<div class="roll-threshold">${rollIcon("burst","#ffb84d")}Доп. непоглощаемый урон${kind === "grav" ? " (I(Cr) в ногу/торс)" : kind === "bane" ? " (C, Погибель — минуя иммунитет к ядам)" : (kind === "vibro" || kind === "distortion") ? " (X, взрывной)" : ""}: <b>${dmg}</b>${!actor.isOwner && applied ? " (отправлено ГМу)" : ""}</div>`;
+    const canRoll = typeof globalThis.Roll?.validate !== "function" || globalThis.Roll.validate(effDmgFormula);
+    if (canRoll) {
+      try {
+        const dmgRoll = await new Roll(effDmgFormula).evaluate();
+        allRolls.push(dmgRoll);
+        const dmg = Math.max(0, Number(dmgRoll.total) || 0);
+        if (dmg > 0) {
+          const extraDmgType = kind === "grav" ? "impact"
+            : kind === "bane" ? "chemical"
+            : (kind === "distortion" || kind === "vibro") ? "blast"
+            : "energy";
+          const extraSubtype = kind === "grav" ? "Cr" : "";
+          const applied = await applyDamageToToken(token, {
+            rawDamage: dmg,
+            penetration: 0,
+            damageType: extraDmgType,
+            subtype: extraSubtype,
+            hitLocation: "Торс",
+            attackerName: label,
+            weaponName: label,
+            unsoakable: true,
+            ignoreShield: true,
+            ignoreArmor: true
+          }, { attackMessageId });
+          dmgNote = `<div class="roll-threshold">${rollIcon("burst","#ffb84d")}Доп. непоглощаемый урон${kind === "grav" ? " (I(Cr) в ногу/торс)" : kind === "bane" ? " (C, Погибель — минуя иммунитет к ядам)" : (kind === "vibro" || kind === "distortion") ? " (X, взрывной)" : ""}: <b>${dmg}</b>${!actor.isOwner && applied ? " (отправлено ГМу)" : ""}</div>`;
+        }
+      } catch (err) {
+        console.warn(`Warhammer DBC | weapon-prop-effects некорректная формула урона «${effDmgFormula}»:`, err);
+        dmgNote = `<div class="roll-threshold">${rollIcon("warn","#ffb84d")}Формула доп. урона «<b>${esc(effDmgFormula)}</b>» требует ручного броска.</div>`;
+      }
+    } else {
+      dmgNote = `<div class="roll-threshold">${rollIcon("warn","#ffb84d")}Формула доп. урона «<b>${esc(effDmgFormula)}</b>» требует ручного броска.</div>`;
     }
   }
 

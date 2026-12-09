@@ -7,11 +7,9 @@ import { applyCriticalEffects, isLethalCritEffect } from "../crit-fx.mjs";
 import { talentDamageIn } from "../../constants/talent-mechanics.mjs";
 import { applyDamageToVehicle } from "../vehicle.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
-import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
+import { chatMode, applyChatMode, actorItemsArray, getSystemSetting } from "../../helpers/utils.mjs";
+import { safeUuidSync } from "../../helpers/actor-resolve.mjs";
 import { esc } from "../../helpers/html.mjs";
-import { consumeAllAblativePools, captureActorDamageState, recordDamageSnapshot } from "../../automation/combat/ablative-undo.mjs";
-import { suppressRegeneration, getRegenerationRating } from "../../automation/combat/turn-automation.mjs";
-import { getSetting } from "../../automation/core/utils.mjs";
 import { isHelmetOffEffective, resolveActorPowerArmour } from "../../constants/power-armour-history.mjs";
 import { rollActiveShield } from "./shield-roll.mjs";
 import { LOCATION_TO_ARMOR, SIDE_RU, vehicleSideFrom, calculateDamageAbsorption } from "./absorption.mjs";
@@ -19,9 +17,28 @@ import { applyDamageToHorde, resolveDamageAttacker } from "./apply-horde.mjs";
 
 const getDialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
 
-function _safeUuidSync(u) {
-  if (!u || typeof globalThis.fromUuidSync !== "function") return null;
-  try { return globalThis.fromUuidSync(u); } catch { return null; }
+let _ablativeConsumer = null;
+
+/**
+ * Зарегистрировать потребитель входящего урона для аблативных пулов / атомарного Undo-снимка.
+ * Позволяет слою automation подключаться к combat/damage без обратной статической зависимости.
+ * @param {Function|null} fn
+ */
+export function registerAblativeDamageConsumer(fn) {
+  _ablativeConsumer = typeof fn === "function" ? fn : null;
+}
+
+function _actorHasRegeneration(actor) {
+  if ((Number(actor?.system?.haemActive?.regen) || 0) > 0) return true;
+  const types = new Set(["trait", "ability", "mutation"]);
+  for (const it of actorItemsArray(actor)) {
+    if (!types.has(it.type)) continue;
+    const nm = String(it.name || "");
+    if (/Wraithbone/i.test(nm)) continue;
+    const slug = String(it.system?.mechSlug || it.system?.slug || it.flags?.["warhammer-dbc"]?.mechSlug || "").toLowerCase();
+    if (slug === "regeneration" || /^(?:Regeneration|Регенерация)\b/i.test(nm)) return true;
+  }
+  return false;
 }
 
 /**
@@ -63,9 +80,9 @@ export async function applyDamageToActor(actor, damageData = {}) {
     const VEH_PARTS = ["Ходовая", "Корпус", "Орудие", "Башня"];
     let side = damageData.side, autoSide = "";
     if (!side && damageData.attackerTokenUuid) {
-      const vt = (damageData.targetTokenUuid && _safeUuidSync(damageData.targetTokenUuid))
+      const vt = (damageData.targetTokenUuid && safeUuidSync(damageData.targetTokenUuid))
         || actor.token || actor.getActiveTokens?.()[0]?.document;
-      const at = _safeUuidSync(damageData.attackerTokenUuid);
+      const at = safeUuidSync(damageData.attackerTokenUuid);
       side = vehicleSideFrom(vt, at);
       if (side) autoSide = SIDE_RU[side];
     }
@@ -169,45 +186,48 @@ export async function applyDamageToActor(actor, damageData = {}) {
   let critEffect  = null;
   let gotCritical = false;
 
-  const enableUndo = Boolean(getSetting("enableUndoDamage", true));
-  const preDamageSnapshot = (netDamage > 0 && enableUndo) ? captureActorDamageState(actor) : null;
   const actorUpdate = {};
 
   // Аблативные Раны брони (сверхброня, стр. 235) тратятся РАНЬШЕ настоящих и проверки ухода в минус.
   let ablativeLine = "";
   let armorAblativeAbsorbed = 0;
+  const armorAblativeSnapshot = [];
   if (netDamage > 0 && !damageData.ignoreArmor && !unsoakable && !warpSoak) {
-    const abl = actor.items?.find?.(i => i.type === "armor" && i.system.equipped
+    const abl = actorItemsArray(actor).find(i => i.type === "armor" && i.system.equipped
       && !(armorKey === "head" && isHelmetOffEffective(i))
       && (Number(i.system.ablative?.value) || 0) > 0 && (Number(i.system[armorKey]) || 0) > 0);
     if (abl) {
       const cur = Number(abl.system.ablative.value) || 0;
       const used = Math.min(cur, netDamage);
       armorAblativeAbsorbed = used;
-      if (preDamageSnapshot) {
-        const list = Array.isArray(preDamageSnapshot.armorAblative) ? preDamageSnapshot.armorAblative : [];
-        if (!list.some(e => e.id === abl.id)) list.push({ id: abl.id, value: cur });
-        preDamageSnapshot.armorAblative = list;
-      }
+      if (abl.id) armorAblativeSnapshot.push({ id: abl.id, value: cur });
       netDamage -= used;
       await abl.update({ "system.ablative.value": cur - used });
       ablativeLine = `Аблативные Раны (${esc(abl.name)}): <b>${cur}</b> → <b>${cur - used}</b>`;
     }
   }
 
-  // Временные аблативные слои (ablativeLayers + ActiveEffect aeAblative) — не поглощают Unsoakable.
+  // Временные аблативные пулы и единый атомарный Undo-снимок (через зарегистрированный consumer).
   let tempAblativeAbsorbed = 0;
-  if (netDamage > 0 && !unsoakable && getSetting("autoAbsorbAblative", true)) {
-    const ablRes = consumeAllAblativePools(actor, netDamage);
-    if (ablRes.absorbed > 0) {
-      tempAblativeAbsorbed = ablRes.absorbed;
-      netDamage = ablRes.remainingDamage;
-      actorUpdate["flags.warhammer-dbc.ablativeLayers"] = ablRes.nextLayers;
-      if (ablRes.absorbedFromAE > 0) {
-        actorUpdate["flags.warhammer-dbc.aeAblativeUsed"] = ablRes.nextAeUsed;
+  let ablUndoSnapshotId = null;
+  if (netDamage > 0 && typeof _ablativeConsumer === "function") {
+    const consumerDamageData = armorAblativeSnapshot.length
+      ? { ...damageData, armorAblativeSnapshot }
+      : damageData;
+    const ablRes = await _ablativeConsumer({ actor, netDamage, hitLocation, damageData: consumerDamageData });
+    if (ablRes && typeof ablRes === "object") {
+      if (ablRes.undoSnapshotId) ablUndoSnapshotId = String(ablRes.undoSnapshotId);
+      const absorbed = Math.max(0, Number(ablRes.absorbed) || 0);
+      if (absorbed > 0) {
+        tempAblativeAbsorbed = absorbed;
+        netDamage = Number.isFinite(Number(ablRes.remaining))
+          ? Math.max(0, Number(ablRes.remaining))
+          : Math.max(0, netDamage - absorbed);
+        if (Array.isArray(ablRes.log) && ablRes.log.length) {
+          const tempSummary = ablRes.log.map(l => esc(l)).join("<br>");
+          ablativeLine = ablativeLine ? `${ablativeLine}<br>${tempSummary}` : tempSummary;
+        }
       }
-      const tempSummary = ablRes.log.map(l => esc(l)).join("<br>");
-      ablativeLine = ablativeLine ? `${ablativeLine}<br>${tempSummary}` : tempSummary;
     }
   }
 
@@ -262,31 +282,10 @@ export async function applyDamageToActor(actor, damageData = {}) {
     }
   }
 
-  let snapshotEntry = null;
-  if (preDamageSnapshot && (netDamage > 0 || tempAblativeAbsorbed > 0 || armorAblativeAbsorbed > 0)) {
-    const critGain = Math.max(0, newCritical - currentCritical);
-    const woundDrop = Math.max(0, currentWounds - newWounds);
-    const totalAblAbsorbed = tempAblativeAbsorbed + armorAblativeAbsorbed;
-    const reason = critGain > 0
-      ? `Урон: Раны −${woundDrop}, Крит +${critGain}${totalAblAbsorbed ? `, Абл. −${totalAblAbsorbed}` : ""}`
-      : netDamage > 0
-        ? `Урон: Раны −${woundDrop}${totalAblAbsorbed ? `, Абл. −${totalAblAbsorbed}` : ""}`
-        : `Аблативное поглощение (−${totalAblAbsorbed})`;
-    const ring = await recordDamageSnapshot(actor, preDamageSnapshot, {
-      reason,
-      deltaWounds: -woundDrop,
-      deltaCritical: critGain,
-      weaponName: weaponName || "",
-      attackerName: attackerName || ""
-    }, { commit: false, returnRing: true });
-    if (ring) {
-      snapshotEntry = ring.entry;
-      actorUpdate["flags.warhammer-dbc.damageUndo"] = ring.next;
-    }
-  }
-
   if (Object.keys(actorUpdate).length > 0) {
-    await actor.update(actorUpdate, { whAblativeHandled: true, whSkipUndo: true });
+    const updateOpts = { whAblativeHandled: true };
+    if (ablUndoSnapshotId) updateOpts.whUndoSnapshotId = ablUndoSnapshotId;
+    await actor.update(actorUpdate, updateOpts);
   }
 
   // ── Сообщение в чат ──────────────────────────────────────────────────────
@@ -356,8 +355,8 @@ export async function applyDamageToActor(actor, damageData = {}) {
     </div>` : "";
 
   const whFlags = { damageHandled: true };
-  if (snapshotEntry) {
-    whFlags.undoRef = { actorUuid: actor.uuid, snapshotId: snapshotEntry.id };
+  if (ablUndoSnapshotId) {
+    whFlags.undoRef = { actorUuid: actor.uuid, snapshotId: ablUndoSnapshotId };
   }
 
   const messageData = applyChatMode({
@@ -391,7 +390,7 @@ export async function applyDamageToActor(actor, damageData = {}) {
   await ChatMessage.create(messageData);
 
   // Структурированное подавление Регенерации (огонь/кислота/варп) — без парсинга HTML имён.
-  if (netDamage > 0 && getSetting("enableTurnAutomation", true)) {
+  if (netDamage > 0 && getSystemSetting("enableTurnAutomation", true)) {
     const regenReason = resolveRegenSuppressionReason({
       damageType,
       subtype: sub,
@@ -400,8 +399,20 @@ export async function applyDamageToActor(actor, damageData = {}) {
       warpSoak,
       melta
     });
-    if (regenReason && getRegenerationRating(actor) > 0) {
-      await suppressRegeneration(actor, regenReason, game.combat?.round ?? null);
+    if (regenReason && _actorHasRegeneration(actor)) {
+      const suppPayload = {
+        active: true,
+        reason: String(regenReason),
+        round: globalThis.game?.combat?.round ?? null,
+        ts: Date.now()
+      };
+      if (typeof actor.setFlag === "function") {
+        await actor.setFlag("warhammer-dbc", "regenSuppressed", suppPayload);
+      } else {
+        actor.flags ??= {};
+        actor.flags["warhammer-dbc"] ??= {};
+        actor.flags["warhammer-dbc"].regenSuppressed = suppPayload;
+      }
     }
   }
 

@@ -35,11 +35,13 @@ export {
 
 export {
   estimateNetDamageForTarget,
+  installAblativeChatInterception,
   interceptApplyDamageClick,
   interceptWoundLossWithAblative,
   applyAblativeInterceptionToChanges
 } from "./ablative/interception.mjs";
 
 export {
+  consumeDamageWithAblative,
   registerAblativeHooks
 } from "./ablative/hooks.mjs";

@@ -35,8 +35,11 @@ export function isPlainObject(v) {
 }
 
 function sanitizeValue(v, depth) {
-  if (v === null || typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+  if (v === null || typeof v === "string" || typeof v === "boolean") {
     return v;
+  }
+  if (typeof v === "number") {
+    return Number.isFinite(v) ? v : undefined;
   }
   if (v === undefined || depth > MAX_SANITIZE_DEPTH) return undefined;
   if (Array.isArray(v)) {

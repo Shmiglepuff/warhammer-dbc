@@ -8,8 +8,7 @@ import { implantMech, formatImplantAutoChips }     from "../../constants/implant
 import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/diseases.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF }          from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }            from "../../constants/characteristics.mjs";
-import { PSY_DISCIPLINES, TECH_DISCIPLINES,
-         buildDisciplineContext }                from "../../constants/disciplines.mjs";
+import { PSY_DISCIPLINES, buildDisciplineContext } from "../../constants/disciplines.mjs";
 import { preparePsyConstructorContext }          from "./psy-constructor.mjs";
 import { prepareTechConstructorContext }         from "./tech-constructor.mjs";
 
@@ -71,9 +70,6 @@ export function applyCharacterContext(item, context) {
   // ── Техночудеса: визуальный механический конструктор (tech-constructor.mjs) ─
   if (item.type === "techPower") {
     prepareTechConstructorContext(item, context);
-    const dc = buildDisciplineContext(TECH_DISCIPLINES, sys.discipline);
-    context.disciplineGroups   = dc.groups;
-    context.disciplineSubtypes = dc.subtypes;
   }
 
   // ── Импланты / Черты: множественные бонусы характеристик (как у психосил) ──

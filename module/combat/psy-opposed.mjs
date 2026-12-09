@@ -7,10 +7,9 @@ import { CHARACTERISTICS, SKILL_RANKS } from "../constants/characteristics.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../constants/skills.mjs";
 import { rollIcon } from "../constants/roll-icons.mjs";
 import { testOpts, rollTest } from "../helpers/test.mjs";
-import { _degWord, applyChatMode, chatMode } from "../helpers/utils.mjs";
+import { _degWord, applyChatMode, chatMode, formatSigned } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
 import { buildEnhancedPsyOpposedData } from "../automation/combat/chat-actions.mjs";
-import { formatSigned } from "../automation/core/utils.mjs";
 
 function _resolveDefenderSkillBase(actor, skillKey) {
   const singleDef = SKILLS_DEF[skillKey];
@@ -57,7 +56,15 @@ export async function rollPsyOpposed(ds, { isPsyPower = undefined } = {}) {
   const effectiveIsPsy = isPsyPower !== undefined
     ? Boolean(isPsyPower)
     : (ds?.isPsy !== "0" && ds?.isPsyPower !== "0" && ds?.isPsyPower !== false);
-  const caster = ds.caster ? await fromUuid(ds.caster) : null;
+  let caster = null;
+  if (ds.caster && typeof globalThis.fromUuid === "function") {
+    try {
+      const doc = await fromUuid(ds.caster);
+      caster = doc?.actor ?? doc ?? null;
+    } catch {
+      caster = null;
+    }
+  }
 
   for (const tok of tokens) {
     const actor = tok.actor ?? tok.document?.actor;

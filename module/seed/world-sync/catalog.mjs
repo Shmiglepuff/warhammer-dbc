@@ -214,7 +214,7 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
     import("../../constants/loyalists.mjs"),
     import("../../constants/possession.mjs"),
     import("../../constants/elite-archetypes.mjs"),
-    import("../../nightlords/library.mjs")
+    import("../../constants/nightlords-library.mjs")
   ]);
 
   const obsoleteElites = [

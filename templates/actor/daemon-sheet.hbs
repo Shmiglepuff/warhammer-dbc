@@ -4,8 +4,8 @@
     <div class="dx-flames"><i></i><i></i><i></i></div>
     <div class="dx-portrait daemon-sigil" data-tooltip="{{daemon.alg.label}} — клик: сменить аватар · ПКМ: вернуть сигил">
       <svg class="dx-ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56"/><circle class="in" cx="60" cy="60" r="49"/>
-        <text><textPath href="#dxRunes{{actor.id}}">ᚦ ᛉ ᚱ ᛟ ᚹ ᛞ ᛗ ᛏ ᛊ ᚾ ᛚ ᚠ ᚦ ᛉ ᚱ ᛟ ᚹ ᛞ ᛗ ᛏ</textPath></text>
-        <defs><path id="dxRunes{{actor.id}}" d="M60 60 m-52 0 a52 52 0 1 1 104 0 a52 52 0 1 1 -104 0"/></defs></svg>
+        <text><textPath href="#dxRunes-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}">ᚦ ᛉ ᚱ ᛟ ᚹ ᛞ ᛗ ᛏ ᛊ ᚾ ᛚ ᚠ ᚦ ᛉ ᚱ ᛟ ᚹ ᛞ ᛗ ᛏ</textPath></text>
+        <defs><path id="dxRunes-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" d="M60 60 m-52 0 a52 52 0 1 1 104 0 a52 52 0 1 1 -104 0"/></defs></svg>
       <div class="dx-face">
         {{#if daemon.customImg}}<img class="daemon-avatar" src="{{daemon.img}}" alt=""/>
         {{else}}<div class="daemon-sigil-mask" style="-webkit-mask:url('{{daemon.alg.sigil}}') center/contain no-repeat; mask:url('{{daemon.alg.sigil}}') center/contain no-repeat;"></div>{{/if}}

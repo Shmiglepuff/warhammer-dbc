@@ -38,6 +38,8 @@ import { bindCombat } from "./character/listeners/combat.mjs";
 
 export class WarhammerCharacterSheet extends WhActorSheetBase {
 
+  static SAFE_VIEW_SELECTOR = SAFE_VIEW_SELECTOR;
+
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ["warhammer-dbc", "sheet", "actor", "character", "wh-holo"],
@@ -89,7 +91,9 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     const system  = this.actor.system;
     const { whTabOn, tabNeed } = resolveTabNeed(this, options);
     context.whTabOn = whTabOn;
+    context.svgUid = String(this.actor.uuid || this.actor.id || "x").replace(/[^A-Za-z0-9_-]/g, "-");
 
+    const isChar = this.actor.type === "character";
     const hasItems = (this.actor.items?.size ?? this.actor.items?.length ?? 0) > 0;
     const isBlankCharacter = isChar
       && !this.actor.getFlag("warhammer-dbc", "setupDone")
@@ -113,6 +117,21 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     applyOriginFactionsContext(this, context, tabNeed);
     applyVitalsSensorsContext(this, context, tabNeed);
     return context;
+  }
+
+  async _processSubmitData(event, form, submitData, options) {
+    if (submitData && typeof submitData === "object") {
+      const hasFlat = Object.prototype.hasOwnProperty.call(submitData, "system.race");
+      const nextRace = hasFlat ? submitData["system.race"] : foundry.utils.getProperty(submitData, "system.race");
+      if (nextRace !== undefined && nextRace !== this.actor.system?.race) {
+        if (hasFlat || Object.keys(submitData).some(k => k.includes("."))) {
+          submitData["system.subrace"] = "";
+        } else {
+          foundry.utils.setProperty(submitData, "system.subrace", "");
+        }
+      }
+    }
+    return super._processSubmitData(event, form, submitData, options);
   }
 
   // ── Вспомогательные методы ────────────────────────────────────────────────
@@ -187,6 +206,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
           if (el.matches(SAFE_VIEW_SELECTOR)) return;
           el.disabled = true;
         });
+        this._unlockSafeViewControls(next);
       }
     } catch (e) {
       console.error(`Warhammer DBC | Ленивая вкладка «${tab}»:`, e);
@@ -293,6 +313,42 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
         if (id) this.actor.items.get(id)?.sheet?.render(true);
       });
     });
+
+    if (this._pathsOpen === false) {
+      html.find(".paths-collapse").addClass("collapsed");
+      html.find(".paths-toggle-btn").text("▸ Пути");
+    }
+    rootEl.querySelectorAll(".paths-toggle-btn").forEach(btn => {
+      if (btn.dataset.whBound) return;
+      btn.dataset.whBound = "1";
+      btn.addEventListener("click", ev => {
+        ev.preventDefault();
+        const nowOpen = this._pathsOpen === false;
+        this._pathsOpen = nowOpen;
+        html.find(".paths-collapse").toggleClass("collapsed", !nowOpen);
+        btn.textContent = (nowOpen ? "▾" : "▸") + " Пути";
+      });
+    });
+
+    rootEl.querySelectorAll(".psy-chat-btn[data-item-id]").forEach(btn => {
+      if (btn.dataset.whBound) return;
+      btn.dataset.whBound = "1";
+      btn.addEventListener("click", async ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        const item = this.actor.items.get(btn.dataset.itemId);
+        if (item) await this._postPsyPowerChat(item);
+      });
+    });
+
+    rootEl.querySelectorAll(".tech-chat-btn[data-item-id]").forEach(btn => {
+      if (btn.dataset.whBound) return;
+      btn.dataset.whBound = "1";
+      btn.addEventListener("click", async ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        const item = this.actor.items.get(btn.dataset.itemId);
+        if (item) await this._postTechMiracleChat(item);
+      });
+    });
   }
 
   _bindTabListeners(html, onlyTab = null) {
@@ -309,6 +365,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     }
 
     if (need("navEye")) {
+      if (!onlyTab) this._cleanupNavEye();
       const eyeMove = html.find(".nav-eye-move")[0];
       const eyeSvg  = html.find(".nav-eye")[0];
       if (eyeMove && eyeSvg) {
@@ -383,7 +440,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (!this.isEditable) return;
 
     if (need("elitePick")) {
-      html.find(".elite-pick-btn").click(() => this._showElitePicker(wrapLegacyDom(this.element)));
+      html.find(".elite-pick-btn").click(() => this._showElitePicker());
     }
 
     if (need("haemEdit")) {

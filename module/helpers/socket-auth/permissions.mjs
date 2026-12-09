@@ -9,6 +9,27 @@ export function flagOf(doc, key) {
   return doc.flags?.[NS]?.[key];
 }
 
+/**
+ * Разрешить сцену для GM-релея строго с проверкой прав отправителя:
+ *   1) `tokenScene` принимается ТОЛЬКО если `isGM || active || OBSERVER`;
+ *   2) иначе `viewedScene` отправителя ТОЛЬКО если `isGM || active || OBSERVER`;
+ *   3) иначе `canvas.scene` ТОЛЬКО если `isGM || canvas.scene.active`;
+ *   4) иначе `null`.
+ */
+export function resolveAuthorizedScene(tokenDoc, requester) {
+  const isGM = Boolean(requester?.isGM);
+  const canUse = (sc) => Boolean(
+    sc && (isGM || sc.active || sc.testUserPermission?.(requester, "OBSERVER"))
+  );
+  const tokenScene = tokenDoc?.parent?.tokens ? tokenDoc.parent : null;
+  if (canUse(tokenScene)) return tokenScene;
+  const viewed = requester?.viewedScene ? globalThis.game?.scenes?.get?.(requester.viewedScene) : null;
+  if (canUse(viewed)) return viewed;
+  const canvasScene = globalThis.canvas?.scene ?? null;
+  if (canvasScene && (isGM || canvasScene.active)) return canvasScene;
+  return null;
+}
+
 export function hasOwnerPerm(doc, user) {
   if (!doc || !user) return false;
   if (typeof doc.testUserPermission === "function") return !!doc.testUserPermission(user, "OWNER");

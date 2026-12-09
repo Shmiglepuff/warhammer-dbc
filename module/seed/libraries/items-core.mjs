@@ -368,7 +368,7 @@ export function registerCoreItemSeeders() {
   });
 
   // ─── Расовые Черты субрас Зверолюдов (вложенная папка «Трейты рас → Зверолюды») ─
-  registerSeeder("traits+mutations", ["nightlords-data.mjs", "nightlords/library.mjs", "elite-archetypes.mjs", "elite-archetypes-aeldari.mjs", "mutations.mjs", "traits-library.mjs", "toad-extra.mjs", "loyalists.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("traits+mutations", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "elite-archetypes-aeldari.mjs", "mutations.mjs", "traits-library.mjs", "toad-extra.mjs", "loyalists.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { ELITE_TRAITS_LIBRARY } = await import("../../constants/elite-archetypes.mjs");
     const { LOYALIST_TRAITS_LIBRARY } = await import("../../constants/loyalists.mjs");
     const { GOD_GIFT_LIBRARY, MUTATION_LIBRARY } = await import("../../constants/mutations.mjs");

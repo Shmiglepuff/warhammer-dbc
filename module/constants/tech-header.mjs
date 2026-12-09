@@ -74,23 +74,36 @@ export function parseTechProcess(rawProcess = "") {
     return { sustainCog, sustainHalf, sustainEnergy, sustainFormula, sustainConditional, canProcess, sustainAction };
   }
 
-  // Формат «1⚙ + 1⚡» / «1 , 1» / «½ , 1» / «1 , 2»
+  // Формат «1⚙ + 1⚡» / «1⚡ + 1⚙» / «1⚡, 1» / «1 , 1» / «½ , 1» / «1½ , 1» / «1 , 2»
   if (core.includes(",") || core.includes("+")) {
     const parts = core.split(/[,+]/).map(s => s.trim()).filter(Boolean);
     if (parts.length >= 2) {
       const [p1, p2] = parts;
-      if (/⚡/.test(p1) && !/⚡/.test(p2)) {
-        const m1 = p1.match(/(\d+)/);
-        if (m1) sustainEnergy = Number(m1[1]) || 0;
-      } else {
-        if (/½|0[.,]5/.test(p1)) sustainHalf = true;
-        else if (/^[XХ]$/i.test(p1.replace(/[⚙К]/gi, "").trim())) sustainFormula = "X";
-        else {
-          const m1 = p1.match(/(\d+)/);
-          if (m1) sustainCog = Number(m1[1]) || 0;
+      const parseCogPart = (part) => {
+        if (/½|0[.,]5/.test(part)) {
+          sustainHalf = true;
+          const mInt = part.match(/(\d+)\s*½/);
+          if (mInt) sustainCog += Number(mInt[1]) || 0;
+        } else if (/^[XХ]$/i.test(part.replace(/[⚙К]/gi, "").trim())) {
+          sustainFormula = "X";
+        } else {
+          const m = part.match(/(\d+)/);
+          if (m) sustainCog += Number(m[1]) || 0;
         }
-        const m2 = p2.match(/(\d+)/);
-        if (m2) sustainEnergy = Number(m2[1]) || 0;
+      };
+      const parseEnergyPart = (part) => {
+        const m = part.match(/(\d+)/);
+        if (m) sustainEnergy += Number(m[1]) || 0;
+      };
+      if (/⚡/.test(p1) && !/⚡/.test(p2)) {
+        parseEnergyPart(p1);
+        parseCogPart(p2);
+      } else if (/⚡/.test(p1) && /⚡/.test(p2)) {
+        parseEnergyPart(p1);
+        parseEnergyPart(p2);
+      } else {
+        parseCogPart(p1);
+        parseEnergyPart(p2);
       }
       return { sustainCog, sustainHalf, sustainEnergy, sustainFormula, sustainConditional, canProcess, sustainAction };
     }
@@ -133,7 +146,7 @@ export function formatTechSustain({
   const cog = Number(sustainCog) || 0;
   const en = Number(sustainEnergy) || 0;
   if (form) {
-    parts.push(`${form} ⚙`);
+    parts.push(/[⚡⚙]/.test(form) ? form : `${form} ⚙`);
   } else if (cog > 0 && sustainHalf) {
     parts.push(`${cog}½ ⚙`);
   } else if (cog > 0) {

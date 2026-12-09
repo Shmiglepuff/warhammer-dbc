@@ -13,7 +13,7 @@ const sgn = (n) => `${n >= 0 ? "+" : ""}${n}`;
 export async function showRepairDialog(actor) {
   if (actor.type !== "vehicle") return;
   const sys       = actor.system;
-  const structMax = Number(sys.structure?.max) || 0;
+  const structMax = Number(sys.derived?.structureMax ?? sys.structure?.max) || 0;
   const repairBonus = Number(sys.derived?.traitFlags?.repairBonus) || 0;
 
   const condOpts = REPAIR_CONDITIONS
@@ -71,7 +71,7 @@ async function _resolveRepair(actor, { skill, cond, pace, mod, per, stateId }) {
   const rv        = roll.total;
   const { success: passed, critFail, deg } = evalTest(rv, threshold);
 
-  const structMax = Number(actor.system.structure?.max) || 0;
+  const structMax = Number(actor.system.derived?.structureMax ?? actor.system.structure?.max) || 0;
   const curVal    = Number(actor.system.structure?.value) || 0;
   const curCrit   = Number(actor.system.structure?.critical) || 0;
 

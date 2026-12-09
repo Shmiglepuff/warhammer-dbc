@@ -8,6 +8,8 @@
 //     manager replacing ad-hoc jQuery `.wh-context-menu` and document click handlers.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { registerDomWrapper } from "../../helpers/dialog.mjs";
+
 const _listenerStore = new WeakMap();
 
 function _kebabToCamel(key) {
@@ -124,6 +126,8 @@ export class NativeDomList {
       next: () => (i < this.length ? { value: this[i++], done: false } : { done: true })
     };
   }
+
+  get id() { return this[0]?.id; }
 
   get(index) {
     if (index === undefined) return [...this];
@@ -471,6 +475,8 @@ export function wrapLegacyDom(target) {
   if (target instanceof NativeDomList) return target;
   return new NativeDomList(target);
 }
+
+registerDomWrapper(wrapLegacyDom);
 
 // ── Native DOM floating context menu (`.wh-context-menu`) ───────────────────
 

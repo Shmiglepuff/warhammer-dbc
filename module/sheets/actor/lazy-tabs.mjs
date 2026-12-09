@@ -92,6 +92,9 @@ export const SAFE_VIEW_SELECTOR = [
   ".gear-mods-toggle",
   ".ability-detail-toggle",
   ".gene-toggle-btn",
+  ".paths-toggle-btn",
+  ".psy-chat-btn",
+  ".tech-chat-btn",
   ".cbx-subtab", ".bcx-subtab",
   ".haem-step-head"
 ].join(", ");
@@ -106,7 +109,7 @@ export function resolveTabNeed(sheet, options = {}) {
   const whTabOn = options?.onlyTab
     ? { [options.onlyTab]: true }
     : Object.fromEntries(["stats", activeTab, ...(sheet._whWarm || [])].map(t => [t, true]));
-  return { whTabOn, tabNeed: isChar ? whTabOn : null };
+  return { whTabOn, tabNeed: isChar ? whTabOn : null, isChar };
 }
 
 /** Нужен ли контекстный блок `block` для текущего набора вкладок `tabNeed`? */

@@ -1,0 +1,324 @@
+// module/apps/settings/render-sections.mjs
+// Генерация HTML всех 6 разделов настроек и экрана результатов поиска.
+
+import { esc } from "../../helpers/html.mjs";
+import {
+  SETTING_ITEMS,
+  SETTING_MAP,
+  SEEDER_LABELS,
+  coerceSettingValue
+} from "./schema.mjs";
+import {
+  renderToggleRow,
+  renderSegmentedRow,
+  renderSliderRow,
+  renderPresetStrip
+} from "./render-controls.mjs";
+
+const SCREEN_PREVIEW_META = [
+  { key: "phosphor", title: "Зелёный люминофор", desc: "Классический изумрудный CRT", bg: "#06150e", border: "#4dffa6", fg: "#9dffc9" },
+  { key: "amber",    title: "Янтарный логис",     desc: "Тёплый монохромный янтарь",  bg: "#171005", border: "#f2b84b", fg: "#ffe19c" },
+  { key: "contrast", title: "Высокий контраст",   desc: "Максимум чёткости и линий",   bg: "#050708", border: "#e6f5ee", fg: "#ffffff" }
+];
+
+const AUDIO_SOUNDBOARD = [
+  { id: "click",          kind: "theme", label: "Клик",     icon: "fa-solid fa-computer-mouse" },
+  { id: "tab",            kind: "theme", label: "Вкладка",  icon: "fa-solid fa-folder-open" },
+  { id: "open",           kind: "theme", label: "Окно",     icon: "fa-solid fa-window-maximize" },
+  { id: "pause",          kind: "theme", label: "Пауза",    icon: "fa-solid fa-circle-pause" },
+  { id: "unpause",        kind: "theme", label: "Старт",    icon: "fa-solid fa-circle-play" },
+  { id: "map-ping",       kind: "cue",   label: "Ауспекс",  icon: "fa-solid fa-radar" },
+  { id: "craft-complete", kind: "cue",   label: "Кузница",  icon: "fa-solid fa-hammer" },
+  { id: "alert-warn",     kind: "cue",   label: "Тревога",  icon: "fa-solid fa-triangle-exclamation" }
+];
+
+export function renderAppearanceSection(values, { themes, accents }) {
+  const curTheme = coerceSettingValue(SETTING_MAP.uiTheme, values.uiTheme);
+  const curAcc = coerceSettingValue(SETTING_MAP.uiAccent, values.uiAccent);
+  const curScreen = coerceSettingValue(SETTING_MAP.uiScreenMode, values.uiScreenMode);
+  const curSize = coerceSettingValue(SETTING_MAP.uiTextSize, values.uiTextSize);
+  const accColor = accents[curAcc]?.[1] || "#e2412f";
+
+  const themeCards = Object.entries(themes).map(([key, th]) => {
+    const active = key === curTheme;
+    const swatches = key === "chaos"
+      ? th.swatches.map((c, i) => (i === 2 ? accColor : c))
+      : th.swatches;
+    const style = key === "chaos" ? ` style="--wtm-chaos-acc:${esc(accColor)}"` : "";
+    return `<button type="button" class="whs-theme-card whs-tc-${esc(key)} ${active ? "is-on" : ""}"
+      data-setting-choice="uiTheme" data-value="${esc(key)}" aria-pressed="${active ? "true" : "false"}"${style}>
+      <span class="whs-tc-top">
+        <span class="whs-tc-title">${esc(th.label)}</span>
+        ${active ? `<span class="whs-tc-active"><i class="fa-solid fa-check" aria-hidden="true"></i> Активна</span>` : ""}
+      </span>
+      <span class="whs-tc-body">
+        <span class="whs-tc-desc">${esc(th.desc)}</span>
+        <span class="whs-tc-sigil" aria-hidden="true"></span>
+        <span class="whs-tc-swatches">${swatches.map(c => `<i style="background:${esc(c)}"></i>`).join("")}</span>
+      </span>
+    </button>`;
+  }).join("");
+
+  const godSeals = Object.entries(accents).map(([key, [name, color]]) => {
+    const active = key === curAcc && curTheme === "chaos";
+    const selected = key === curAcc;
+    return `<button type="button" class="whs-god-btn ${active ? "is-on" : ""} ${selected ? "is-picked" : ""}"
+      data-act="pick-accent" data-value="${esc(key)}"
+      style="--whs-god:${esc(color)}" aria-pressed="${active ? "true" : "false"}">
+      <span class="whs-god-dot" style="background:${esc(color)}"></span>
+      <span>${esc(name)}</span>
+    </button>`;
+  }).join("");
+
+  const screenCards = SCREEN_PREVIEW_META.map(sc => {
+    const active = sc.key === curScreen;
+    return `<button type="button" class="whs-screen-card ${active ? "is-on" : ""}"
+      data-setting-choice="uiScreenMode" data-value="${esc(sc.key)}"
+      aria-pressed="${active ? "true" : "false"}"
+      style="--sc-bg:${sc.bg};--sc-b:${sc.border};--sc-fg:${sc.fg}">
+      <span class="whs-sc-swatch" aria-hidden="true"><span>Aa</span></span>
+      <span class="whs-sc-meta">
+        <strong>${esc(sc.title)}</strong>
+        <small>${esc(sc.desc)}</small>
+      </span>
+    </button>`;
+  }).join("");
+
+  const textSizeItem = SETTING_MAP.uiTextSize;
+  const textSizePx = curSize === "2" ? 15.5 : curSize === "1" ? 14 : 12.5;
+
+  return `<section class="whs-block">
+      <div class="whs-theme-grid">${themeCards}</div>
+      <div class="whs-accent-bar">
+        <div class="whs-accent-meta">
+          <span class="whs-row-label">Акцент Скверны</span>
+          <span class="whs-accent-sub">Палитра Бога Хаоса для темы «Скверна»</span>
+        </div>
+        <div class="whs-god-row" role="group" aria-label="Акцент Скверны">${godSeals}</div>
+      </div>
+    </section>
+
+    <section class="whs-block">
+      <h3 class="whs-group-title">Экран и типографика</h3>
+      <div class="whs-screen-grid" role="group" aria-label="Режим экрана когитатора">${screenCards}</div>
+      <div class="whs-list">
+        ${renderSegmentedRow(textSizeItem, values, { isGM: true })}
+      </div>
+      <div class="whs-type-sample" style="font-size:${textSizePx}px">
+        <span class="whs-sample-tag">Пример чтения</span>
+        <span>Болтер Mk IV · Попадание в корпус (31–70), пробитие 4. Текущий размер текста сразу применяется ко всем листам системы.</span>
+      </div>
+    </section>`;
+}
+
+export function renderAudioSection(values) {
+  const switches = SETTING_ITEMS.filter(i => i.section === "audio" && i.subgroup === "switches");
+  const sliders = SETTING_ITEMS.filter(i => i.section === "audio" && i.subgroup === "mixer");
+  const audioOn = Boolean(coerceSettingValue(SETTING_MAP.cogAudioEnabled, values.cogAudioEnabled));
+
+  const pads = AUDIO_SOUNDBOARD.map(p => `<button type="button" class="whs-pad-btn"
+    ${p.kind === "theme" ? `data-sfx-theme="${esc(p.id)}"` : `data-sfx-cue="${esc(p.id)}"`}
+    data-no-click-sfx>
+    <i class="${esc(p.icon)}" aria-hidden="true"></i>
+    <span>${esc(p.label)}</span>
+  </button>`).join("");
+
+  return `<section class="whs-block">
+      <h3 class="whs-group-title">Питание и клики</h3>
+      <div class="whs-list">
+        ${switches.map(i => renderToggleRow(i, values, { isGM: true })).join("")}
+      </div>
+    </section>
+
+    <section class="whs-block ${audioOn ? "" : "is-dimmed"}">
+      <h3 class="whs-group-title">Микшер шин громкости</h3>
+      <div class="whs-list">
+        ${sliders.map(i => renderSliderRow(i, values, { isGM: true })).join("")}
+      </div>
+    </section>
+
+    <section class="whs-block">
+      <h3 class="whs-group-title">Проверка сигналов</h3>
+      <p class="whs-group-note">Нажмите, чтобы услышать звук текущей темы и когитатора с выбранной громкостью.</p>
+      <div class="whs-soundboard">${pads}</div>
+    </section>`;
+}
+
+export function renderInterfaceSection(values) {
+  const perfItems = SETTING_ITEMS.filter(i => i.section === "interface" && i.subgroup === "perf");
+  const ctlItems = SETTING_ITEMS.filter(i => i.section === "interface" && i.subgroup === "controls");
+  return `<section class="whs-block">
+      ${renderPresetStrip("interface", values, { title: "Быстрый профиль производительности" })}
+      <div class="whs-list">
+        ${perfItems.map(i => renderSegmentedRow(i, values, { isGM: true })).join("")}
+      </div>
+    </section>
+
+    <section class="whs-block">
+      <h3 class="whs-group-title">Управление на сцене</h3>
+      <div class="whs-list">
+        ${ctlItems.map(i => renderToggleRow(i, values, { isGM: true })).join("")}
+      </div>
+    </section>`;
+}
+
+export function renderCombatSection(values, { isGM }) {
+  const coreItems = SETTING_ITEMS.filter(i => i.section === "combat" && i.subgroup === "combat-core");
+  const autoItems = SETTING_ITEMS.filter(i => i.section === "combat" && i.subgroup === "combat-auto");
+  return `${!isGM ? `<div class="whs-gm-banner"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span>Настройки боя задаёт ГМ — ниже показаны активные правила текущей кампании.</span></div>` : ""}
+    <section class="whs-block">
+      ${isGM ? renderPresetStrip("combat", values, { title: "Стиль ведения боя", locked: !isGM }) : ""}
+      <h3 class="whs-group-title">Ход боя, инициатива и урон</h3>
+      <div class="whs-list">
+        ${coreItems.map(i => renderToggleRow(i, values, { isGM })).join("")}
+      </div>
+    </section>
+
+    <section class="whs-block">
+      <h3 class="whs-group-title">Автоматика карточек, реакций и состояний</h3>
+      <div class="whs-list">
+        ${autoItems.map(i => renderToggleRow(i, values, { isGM })).join("")}
+      </div>
+    </section>`;
+}
+
+export function renderRulesSection(values, { isGM }) {
+  const coreMods = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "core-modules");
+  const hrAstartes = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-astartes");
+  const hrExtra = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-extra");
+  const hrContent = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-content");
+  const toadItems = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "toad");
+  const renderItem = (i) => i.kind === "segmented"
+    ? renderSegmentedRow(i, values, { isGM })
+    : renderToggleRow(i, values, { isGM });
+
+  return `${!isGM ? `<div class="whs-gm-banner"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Правила мира настраивает ГМ — здесь видно, какие опциональные правила включены в вашей игре.</span></div>` : ""}
+    <section class="whs-block">
+      <h3 class="whs-group-title">Встроенные модули механик</h3>
+      <div class="whs-list">
+        ${coreMods.map(renderItem).join("")}
+      </div>
+    </section>
+
+    <section class="whs-block whs-houserules-block">
+      <div class="whs-group-head-row">
+        <h3 class="whs-group-title">Хоумрулы кампании</h3>
+        <span class="whs-group-pill">Включаются отдельно · без перезагрузки</span>
+      </div>
+      ${isGM ? renderPresetStrip("houserules", values, { title: "Быстрый профиль хоумрулов", locked: !isGM }) : ""}
+      <h4 class="whs-subgroup-title" style="margin:10px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78">Усиление Астартес</h4>
+      <div class="whs-list">
+        ${hrAstartes.map(renderItem).join("")}
+      </div>
+      <h4 class="whs-subgroup-title" style="margin:12px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78">Дополнения «Адептус Тяпляпус» (Предсказания и Силовая броня)</h4>
+      <div class="whs-list">
+        ${hrExtra.map(renderItem).join("")}
+      </div>
+      <h4 class="whs-subgroup-title" style="margin:12px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78">Дополнительные библиотеки (Хоумрулы)</h4>
+      <div class="whs-list">
+        ${hrContent.map(renderItem).join("")}
+      </div>
+    </section>
+
+    <section class="whs-block whs-toad-block">
+      <div class="whs-group-head-row">
+        <h3 class="whs-group-title">Жабья Книга Псайкеров</h3>
+        <span class="whs-group-pill">Опциональные правила</span>
+      </div>
+      ${isGM ? renderPresetStrip("toad", values, { locked: !isGM }) : ""}
+      <div class="whs-list">
+        ${toadItems.map(renderItem).join("")}
+      </div>
+    </section>`;
+}
+
+export function renderWorldSection(values, { isGM, seeders = [], seedBusy = false }) {
+  const sceneItems = SETTING_ITEMS.filter(i => i.section === "world");
+  const renderItem = (i) => i.kind === "segmented"
+    ? renderSegmentedRow(i, values, { isGM })
+    : renderToggleRow(i, values, { isGM });
+
+  const doneCount = seeders.filter(s => s.done).length;
+  const seederList = seeders.map(s => `<li class="whs-seed-item ${s.done ? "is-done" : ""}" title="${esc((s.files || []).join(", "))}">
+      <i class="fa-solid ${s.done ? "fa-circle-check" : "fa-circle-dot"}" aria-hidden="true"></i>
+      <span>${esc(SEEDER_LABELS[s.id] || s.id)}</span>
+    </li>`).join("");
+
+  return `${!isGM ? `<div class="whs-gm-banner"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Параметры сцены и библиотек доступны только ГМу.</span></div>` : ""}
+    <section class="whs-block">
+      <h3 class="whs-group-title">Карта, токены и отладка</h3>
+      <div class="whs-list">
+        ${sceneItems.map(renderItem).join("")}
+      </div>
+    </section>
+
+    ${isGM ? `<section class="whs-block">
+      <div class="whs-group-head-row">
+        <h3 class="whs-group-title">Библиотеки компендиумов</h3>
+        <span class="whs-group-pill">${doneCount} / ${seeders.length || 15} залито</span>
+      </div>
+      <p class="whs-group-note">Компендиумы — главный источник: ваши правки в Foundry не перезаписываются при добавлении недостающего.</p>
+      <ul class="whs-seed-grid">${seederList}</ul>
+      <div class="whs-seed-actions">
+        <button type="button" class="whs-action-btn is-primary" data-act="seed-add" ${seedBusy ? "disabled" : ""}>
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> Добавить недостающее
+        </button>
+        <button type="button" class="whs-action-btn" data-act="seed-organize" ${seedBusy ? "disabled" : ""}>
+          <i class="fa-solid fa-book-bookmark" aria-hidden="true"></i> Разложить по книгам
+        </button>
+        <button type="button" class="whs-action-btn" data-act="sync-world-actors" ${seedBusy ? "disabled" : ""} title="Подтянуть обновления элиток, предметов, талантов и психосил на всех готовых персонажей и токены (сохраняя надетое, патроны, качество и опыт)">
+          <i class="fa-solid fa-users-gear" aria-hidden="true"></i> Обновить персонажей…
+        </button>
+        <button type="button" class="whs-action-btn is-danger" data-act="seed-sync" ${seedBusy ? "disabled" : ""}>
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i> Синхронизировать…
+        </button>
+      </div>
+    </section>` : ""}`;
+}
+
+export function renderSearchResults(items, values, { isGM, query, onlyModified }) {
+  if (!items.length) {
+    const msg = query
+      ? `По запросу «${esc(query)}» ничего не найдено.`
+      : "Все настройки сейчас стоят по умолчанию.";
+    return `<div class="whs-empty">
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <p>${msg}</p>
+      <button type="button" class="whs-action-btn" data-act="clear-filter">Показать все разделы</button>
+    </div>`;
+  }
+
+  const rows = items.map(item => {
+    if (item.kind === "slider") return renderSliderRow(item, values, { isGM, showSectionTag: true });
+    if (item.kind === "segmented") return renderSegmentedRow(item, values, { isGM, showSectionTag: true });
+    if (item.kind === "theme-cards" || item.kind === "accent-pills" || item.kind === "screen-cards") {
+      const val = String(coerceSettingValue(item, values[item.key]));
+      return `<div class="whs-row" data-setting-row="${esc(item.key)}">
+        <div class="whs-row-info">
+          <div class="whs-row-head">
+            <span class="whs-row-label">${esc(item.label)}</span>
+            <span class="whs-sec-chip">Облик и тема</span>
+          </div>
+          <p class="whs-row-desc">${esc(item.desc)}</p>
+        </div>
+        <div class="whs-row-ctl">
+          <button type="button" class="whs-action-btn" data-jump-section="appearance">Открыть (${esc(val)})</button>
+        </div>
+      </div>`;
+    }
+    return renderToggleRow(item, values, { isGM, showSectionTag: true });
+  }).join("");
+
+  const title = query
+    ? `Результаты поиска: ${items.length}`
+    : `Изменённые настройки (${items.length})`;
+
+  return `<header class="whs-stage-head">
+      <div class="whs-stage-head-row">
+        <h2>${esc(title)}</h2>
+        <button type="button" class="whs-link-btn" data-act="clear-filter">Сбросить фильтр</button>
+      </div>
+      <p>${onlyModified ? "Показаны только параметры, отличающиеся от значений по умолчанию." : "Настройки из всех разделов, подходящие под запрос."}</p>
+    </header>
+    <section class="whs-block"><div class="whs-list">${rows}</div></section>`;
+}

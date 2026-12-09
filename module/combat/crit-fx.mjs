@@ -11,10 +11,19 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { addFatigue } from "./fatigue.mjs";
-import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 
 const SETTING = "critAutoApply";
-const CHAR = { T: "t", A: "ag", W: "wp", S: "s", P: "per", I: "int", "І": "int", F: "fel", WS: "ws", BS: "bs" };
+const CHAR = {
+  T: "t", "Т": "t",
+  A: "ag", "А": "ag",
+  W: "wp",
+  S: "s", "С": "s",
+  P: "per", "Р": "per",
+  I: "int", "І": "int",
+  F: "fel",
+  WS: "ws", BS: "bs"
+};
 const DICE = String.raw`(\d+d\d+|\d+)`;
 
 const LETHAL_CRIT_RE = /умира|умереть|убива|погиба|мертв|мёртв|не способна пережить|не удается пережить|уходит жизнь|смерт|труп|прекращает сво[её] существование|Голова цели взрывается|разрывает цель в|превращает цель в кровавое|мгновенн/i;
@@ -162,7 +171,9 @@ export async function applyCriticalEffects(actor, critText, opts = {}) {
     html: "", rolls: [],
     died: false, savedFromDeath: false, pendingDeath: false, sawDeadOp: false, autoApplied: false
   };
-  if (!critText || !game.settings.get("warhammer-dbc", SETTING)) return empty;
+  let critAutoOn = false;
+  try { critAutoOn = Boolean(globalThis.game?.settings?.get("warhammer-dbc", SETTING)); } catch { critAutoOn = false; }
+  if (!critText || !critAutoOn) return empty;
   const plan = parseCritical(critText);
   if (!plan.length) return { ...empty, autoApplied: true };
 

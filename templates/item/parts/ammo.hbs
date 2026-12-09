@@ -4,17 +4,17 @@
   <div class="weapon-row">
     <label class="wr-label">Категория</label>
     <select name="system.ammoCategory" class="wr-select">
-      <option value="bullets"        {{#if (eq system.ammoCategory "bullets")}}selected{{/if}}>Пули</option>
-      <option value="shotgun_shells" {{#if (eq system.ammoCategory "shotgun_shells")}}selected{{/if}}>Патроны для Дробовика</option>
-      <option value="auto_shells"    {{#if (eq system.ammoCategory "auto_shells")}}selected{{/if}}>Снаряды для Автопушки</option>
-      <option value="batteries"      {{#if (eq system.ammoCategory "batteries")}}selected{{/if}}>Батареи</option>
-      <option value="bolts"          {{#if (eq system.ammoCategory "bolts")}}selected{{/if}}>Болты</option>
-      <option value="plasma_fuel"    {{#if (eq system.ammoCategory "plasma_fuel")}}selected{{/if}}>Плазменное топливо</option>
-      <option value="melta_fuel"     {{#if (eq system.ammoCategory "melta_fuel")}}selected{{/if}}>Мельта-топливо</option>
-      <option value="flame_fuel"     {{#if (eq system.ammoCategory "flame_fuel")}}selected{{/if}}>Огнемётное топливо</option>
-      <option value="arrows"         {{#if (eq system.ammoCategory "arrows")}}selected{{/if}}>Стрелы</option>
-      <option value="exotic"         {{#if (eq system.ammoCategory "exotic")}}selected{{/if}}>Экзотические</option>
-      <option value="mechanus"       {{#if (eq system.ammoCategory "mechanus")}}selected{{/if}}>Боеприпасы Механикум</option>
+      <option value="bullets"           {{#if (eq system.ammoCategory "bullets")}}selected{{/if}}>Пули</option>
+      <option value="shotgun_shells"    {{#if (eq system.ammoCategory "shotgun_shells")}}selected{{/if}}>Патроны для Дробовика</option>
+      <option value="auto_shells"       {{#if (eq system.ammoCategory "auto_shells")}}selected{{/if}}>Снаряды для Автопушки</option>
+      <option value="batteries"         {{#if (eq system.ammoCategory "batteries")}}selected{{/if}}>Батареи</option>
+      <option value="bolts"             {{#if (eq system.ammoCategory "bolts")}}selected{{/if}}>Болты</option>
+      <option value="plasma_fuel"       {{#if (eq system.ammoCategory "plasma_fuel")}}selected{{/if}}>Плазменное топливо</option>
+      <option value="melta_fuel"        {{#if (eq system.ammoCategory "melta_fuel")}}selected{{/if}}>Мельта-топливо</option>
+      <option value="flame_fuel"        {{#if (eq system.ammoCategory "flame_fuel")}}selected{{/if}}>Огнемётное топливо</option>
+      <option value="arrows"            {{#if (eq system.ammoCategory "arrows")}}selected{{/if}}>Стрелы</option>
+      <option value="exotic"            {{#if (eq system.ammoCategory "exotic")}}selected{{/if}}>Экзотические</option>
+      <option value="mechanus"          {{#if (eq system.ammoCategory "mechanus")}}selected{{/if}}>Боеприпасы Механикум</option>
       <option value="splinter_crystals" {{#if (eq system.ammoCategory "splinter_crystals")}}selected{{/if}}>Ядокристаллы (осколочное)</option>
       <option value="shuriken_crystals" {{#if (eq system.ammoCategory "shuriken_crystals")}}selected{{/if}}>Сюрикены (психокристаллы)</option>
       <option value="monofilament"      {{#if (eq system.ammoCategory "monofilament")}}selected{{/if}}>Моносети</option>
@@ -26,244 +26,8 @@
     <input type="number" name="system.weight" value="{{system.weight}}" min="0" step="0.01" class="wr-input-xs"/>
   </div>
 
-  {{!-- Типы оружия — чекбоксы --}}
-  <div class="weapon-row ammo-weapon-types-row">
-    <label class="wr-label">Для типов оружия</label>
-    <div class="ammo-types-checkboxes">
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="laser"
-               {{#if (ammoHasType system.weaponTypes "laser")}}checked{{/if}}/>
-        <span>Лазерное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="solid"
-               {{#if (ammoHasType system.weaponTypes "solid")}}checked{{/if}}/>
-        <span>Твердотельное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="bolt"
-               {{#if (ammoHasType system.weaponTypes "bolt")}}checked{{/if}}/>
-        <span>Болтерное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="melta"
-               {{#if (ammoHasType system.weaponTypes "melta")}}checked{{/if}}/>
-        <span>Мельта</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="plasma"
-               {{#if (ammoHasType system.weaponTypes "plasma")}}checked{{/if}}/>
-        <span>Плазма</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="flame"
-               {{#if (ammoHasType system.weaponTypes "flame")}}checked{{/if}}/>
-        <span>Зажигательное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="lowtech"
-               {{#if (ammoHasType system.weaponTypes "lowtech")}}checked{{/if}}/>
-        <span>Низкотехнол.</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="launcher"
-               {{#if (ammoHasType system.weaponTypes "launcher")}}checked{{/if}}/>
-        <span>Пусковое</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="explosive"
-               {{#if (ammoHasType system.weaponTypes "explosive")}}checked{{/if}}/>
-        <span>Взрывчатка</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="exotic"
-               {{#if (ammoHasType system.weaponTypes "exotic")}}checked{{/if}}/>
-        <span>Экзотическое</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="chain"
-               {{#if (ammoHasType system.weaponTypes "chain")}}checked{{/if}}/>
-        <span>Цепное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="power"
-               {{#if (ammoHasType system.weaponTypes "power")}}checked{{/if}}/>
-        <span>Силовое</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="shock"
-               {{#if (ammoHasType system.weaponTypes "shock")}}checked{{/if}}/>
-        <span>Шоковое</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="psychic"
-               {{#if (ammoHasType system.weaponTypes "psychic")}}checked{{/if}}/>
-        <span>Психосиловое</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="splinter"
-               {{#if (ammoHasType system.weaponTypes "splinter")}}checked{{/if}}/>
-        <span>Осколочное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="darklight"
-               {{#if (ammoHasType system.weaponTypes "darklight")}}checked{{/if}}/>
-        <span>Тёмносветовое</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="shuriken"
-               {{#if (ammoHasType system.weaponTypes "shuriken")}}checked{{/if}}/>
-        <span>Сюрикеновое</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="wraithbone"
-               {{#if (ammoHasType system.weaponTypes "wraithbone")}}checked{{/if}}/>
-        <span>Психокостяное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="fusion"
-               {{#if (ammoHasType system.weaponTypes "fusion")}}checked{{/if}}/>
-        <span>Фузионное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="prisma"
-               {{#if (ammoHasType system.weaponTypes "prisma")}}checked{{/if}}/>
-        <span>Призменное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="rocket"
-               {{#if (ammoHasType system.weaponTypes "rocket")}}checked{{/if}}/>
-        <span>Ракетное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="grenade"
-               {{#if (ammoHasType system.weaponTypes "grenade")}}checked{{/if}}/>
-        <span>Гранатное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="primitive"
-               {{#if (ammoHasType system.weaponTypes "primitive")}}checked{{/if}}/>
-        <span>Примитивное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="acid"
-               {{#if (ammoHasType system.weaponTypes "acid")}}checked{{/if}}/>
-        <span>Кислотное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="monofilament"
-               {{#if (ammoHasType system.weaponTypes "monofilament")}}checked{{/if}}/>
-        <span>Мономолекулярное</span>
-      </label>
-      <label class="ammo-type-cb-label">
-        <input type="checkbox" class="ammo-type-cb" data-type="needler"
-               {{#if (ammoHasType system.weaponTypes "needler")}}checked{{/if}}/>
-        <span>Игольное</span>
-      </label>
-    </div>
-  </div>
-
-  {{!-- Модификаторы --}}
-  <div class="ammo-mods-section">
-    <div class="ammo-mods-title">МОДИФИКАТОРЫ</div>
-    <div class="ammo-mods-grid">
-      <div class="ammo-mod-cell">
-        <label>Атака</label>
-        <input type="number" name="system.attackMod" value="{{system.attackMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label>Урон</label>
-        <input type="number" name="system.damageMod" value="{{system.damageMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Изменение числа кубиков урона (±d10)">Кубики ±</label>
-        <input type="number" name="system.damageDiceMod" value="{{system.damageDiceMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label>Пробитие</label>
-        <input type="number" name="system.penetrationMod" value="{{system.penetrationMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label>Дальность +м</label>
-        <input type="number" name="system.rangeMod" value="{{system.rangeMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label>Дальность ×</label>
-        <input type="number" name="system.rangeMultiplier" value="{{system.rangeMultiplier}}"
-               min="0.1" step="0.25" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Изменение Надёжности (+/−)">Надёжность ±</label>
-        <input type="number" name="system.reliabilityMod" value="{{system.reliabilityMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Множитель магазина">Маг. ×</label>
-        <input type="number" name="system.clipMult" value="{{system.clipMult}}" min="0.1" step="0.1" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Жёсткая установка размера магазина (0 = без замены)">Маг. =</label>
-        <input type="number" name="system.clipSet" value="{{system.clipSet}}" min="0" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Изменение СКС короткой очереди">RoF кор. ±</label>
-        <input type="number" name="system.rofSemiMod" value="{{system.rofSemiMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Изменение СКС длинной очереди">RoF дл. ±</label>
-        <input type="number" name="system.rofFullMod" value="{{system.rofFullMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Бонус попадания для короткой очереди">Кор. оч. ±</label>
-        <input type="number" name="system.semiMod" value="{{system.semiMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Бонус попадания для длинной очереди">Дл. оч. ±</label>
-        <input type="number" name="system.fullMod" value="{{system.fullMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Прибавка к критическому урону">Крит +</label>
-        <input type="number" name="system.critBonus" value="{{system.critBonus}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Модификатор Избегания цели">Избег. цели</label>
-        <input type="number" name="system.targetEvadeMod" value="{{system.targetEvadeMod}}" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label data-tooltip="Замена размера куба урона (напр. 5 = d5; 0 = стандарт d10)">Куб dX</label>
-        <input type="number" name="system.dieSizeOverride" value="{{system.dieSizeOverride}}" min="0" class="wr-input-xs"/>
-      </div>
-      <div class="ammo-mod-cell">
-        <label>Тип урона</label>
-        <select name="system.damageTypeOverride" class="wr-select-sm">
-          <option value=""        {{#if (eq system.damageTypeOverride "")}}selected{{/if}}>— без замены —</option>
-          <option value="energy"  {{#if (eq system.damageTypeOverride "energy")}}selected{{/if}}>Энергетический</option>
-          <option value="impact"  {{#if (eq system.damageTypeOverride "impact")}}selected{{/if}}>Ударный</option>
-          <option value="rending" {{#if (eq system.damageTypeOverride "rending")}}selected{{/if}}>Режущий</option>
-          <option value="blast"   {{#if (eq system.damageTypeOverride "blast")}}selected{{/if}}>Взрывной</option>
-          <option value="chemical"{{#if (eq system.damageTypeOverride "chemical")}}selected{{/if}}>Химический</option>
-        </select>
-      </div>
-      <div class="ammo-mod-cell">
-        <label>Подтип</label>
-        <select name="system.damageSubtype" class="wr-select-sm">
-          <option value=""   {{#if (eq system.damageSubtype "")}}selected{{/if}}>— нет —</option>
-          <option value="Fl" {{#if (eq system.damageSubtype "Fl")}}selected{{/if}}>E(Fl) Огненный</option>
-          <option value="El" {{#if (eq system.damageSubtype "El")}}selected{{/if}}>E(El) Электрический</option>
-          <option value="Ls" {{#if (eq system.damageSubtype "Ls")}}selected{{/if}}>E(Ls) Лазерный</option>
-          <option value="Cr" {{#if (eq system.damageSubtype "Cr")}}selected{{/if}}>I(Cr) Дробящий</option>
-          <option value="Fr" {{#if (eq system.damageSubtype "Fr")}}selected{{/if}}>X(Fr) Осколочный</option>
-          <option value="Tx" {{#if (eq system.damageSubtype "Tx")}}selected{{/if}}>C(Tx) Токсический</option>
-          <option value="Ac" {{#if (eq system.damageSubtype "Ac")}}selected{{/if}}>C(Ac) Кислотный</option>
-        </select>
-      </div>
-    </div>
-    <div class="weapon-row">
-      <label class="drug-fx-cb-label" data-tooltip="Боеприпас не наносит прямого урона — только особые эффекты (дым, газ, сетка и т.п.)">
-        <input type="checkbox" name="system.noDamage" {{#if system.noDamage}}checked{{/if}}/>
-        Без урона (только эффекты)
-      </label>
-    </div>
-  </div>
+  {{> "systems/warhammer-dbc/templates/item/parts/ammo/weapon-types.hbs"}}
+  {{> "systems/warhammer-dbc/templates/item/parts/ammo/modifiers.hbs"}}
 
   <div class="weapon-row">
     <label class="wr-label">Свойства (текст)</label>
@@ -274,113 +38,19 @@
   <div class="weapon-row">
     <label class="wr-label">Доступность</label>
     <select class="wr-select-avail availability-select">
-  <option value="-5" {{#if (eq system.availabilityStr "-5")}}selected{{/if}}>−5 Повсеместно</option>
-  <option value="-4" {{#if (eq system.availabilityStr "-4")}}selected{{/if}}>−4 Распространено</option>
-  <option value="-3" {{#if (eq system.availabilityStr "-3")}}selected{{/if}}>−3 Изобильно</option>
-  <option value="-2" {{#if (eq system.availabilityStr "-2")}}selected{{/if}}>−2 Обычно</option>
-  <option value="-1" {{#if (eq system.availabilityStr "-1")}}selected{{/if}}>−1 Средне</option>
-  <option value="0"  {{#if (eq system.availabilityStr "0")}}selected{{/if}}>0 Дефицит</option>
-  <option value="1"  {{#if (eq system.availabilityStr "1")}}selected{{/if}}>+1 Редко</option>
-  <option value="2"  {{#if (eq system.availabilityStr "2")}}selected{{/if}}>+2 Очень редко</option>
-  <option value="3"  {{#if (eq system.availabilityStr "3")}}selected{{/if}}>+3 Чрезвычайно редко</option>
-  <option value="4"  {{#if (eq system.availabilityStr "4")}}selected{{/if}}>+4 Почти уникально</option>
-  <option value="5"  {{#if (eq system.availabilityStr "5")}}selected{{/if}}>+5 Уникально</option>
-</select>
-  </div>
-
-</div>
-
-<div class="item-section">
-  <div class="item-section-title">ДАРУЕМЫЕ И УБИРАЕМЫЕ СВОЙСТВА</div>
-  <div class="weapon-props-section">
-    <div class="weapon-props-head">
-      <label class="wr-label">Даруемые свойства</label>
-      <select class="ammoprop-add">
-        <option value="">＋ свойство…</option>
-        {{#each ammoPropsAvailable as |d|}}
-        <option value="{{d.key}}">{{d.label}} ({{d.en}})</option>
-        {{/each}}
-      </select>
-    </div>
-    {{#if ammoPropsActive.length}}
-    <div class="weapon-props-list">
-      {{#each ammoPropsActive as |p|}}
-      <div class="wprop-chip" data-tooltip="{{p.def.desc}}">
-        <span class="wprop-name">{{p.def.label}}</span>
-        {{#if p.def.rating}}
-        {{#if p.def.ratingDice}}
-        <input type="text" class="ammoprop-rating-dice wprop-rating-dice" data-key="{{p.key}}" data-field="rating"
-               value="{{p.rating}}" data-tooltip="Формула (напр. 1d10)" placeholder="1d10"/>
-        {{else}}
-        <input type="number" class="ammoprop-rating wprop-rating" data-key="{{p.key}}" data-field="rating"
-               value="{{p.rating}}" data-tooltip="Рейтинг X"/>
-        {{/if}}
-        {{/if}}
-        {{#if p.def.rating2}}
-        <span class="wprop-slash">/</span>
-        {{#if p.def.rating2Dice}}
-        <input type="text" class="ammoprop-rating-dice wprop-rating-dice" data-key="{{p.key}}" data-field="rating2"
-               value="{{p.rating2}}" data-tooltip="Бросок Y (напр. 2d10)" placeholder="2d10"/>
-        {{else}}
-        <input type="number" class="ammoprop-rating wprop-rating" data-key="{{p.key}}" data-field="rating2"
-               value="{{p.rating2}}" data-tooltip="Рейтинг Y"/>
-        {{/if}}
-        {{/if}}
-        <button type="button" class="wprop-remove ammoprop-remove" data-key="{{p.key}}" data-tooltip="Убрать">✕</button>
-      </div>
-      {{/each}}
-    </div>
-    {{/if}}
-  </div>
-
-  <div class="weapon-props-section" style="margin-top:6px;">
-    <div class="weapon-props-head">
-      <label class="wr-label">Убираемые свойства</label>
-      <select class="ammorem-add">
-        <option value="">＋ убрать…</option>
-        {{#each ammoRemovePropsAvailable as |d|}}
-        <option value="{{d.key}}">{{d.label}} ({{d.en}})</option>
-        {{/each}}
-      </select>
-    </div>
-    {{#if ammoRemovePropsActive.length}}
-    <div class="weapon-props-list">
-      {{#each ammoRemovePropsActive as |p|}}
-      <div class="wprop-chip" data-tooltip="Это свойство будет убрано у оружия">
-        <span class="wprop-name">− {{p.def.label}}</span>
-        <button type="button" class="wprop-remove ammorem-remove" data-key="{{p.key}}" data-tooltip="Не убирать">✕</button>
-      </div>
-      {{/each}}
-    </div>
-    {{/if}}
+      <option value="-5" {{#if (eq system.availabilityStr "-5")}}selected{{/if}}>−5 Повсеместно</option>
+      <option value="-4" {{#if (eq system.availabilityStr "-4")}}selected{{/if}}>−4 Распространено</option>
+      <option value="-3" {{#if (eq system.availabilityStr "-3")}}selected{{/if}}>−3 Изобильно</option>
+      <option value="-2" {{#if (eq system.availabilityStr "-2")}}selected{{/if}}>−2 Обычно</option>
+      <option value="-1" {{#if (eq system.availabilityStr "-1")}}selected{{/if}}>−1 Средне</option>
+      <option value="0"  {{#if (eq system.availabilityStr "0")}}selected{{/if}}>0 Дефицит</option>
+      <option value="1"  {{#if (eq system.availabilityStr "1")}}selected{{/if}}>+1 Редко</option>
+      <option value="2"  {{#if (eq system.availabilityStr "2")}}selected{{/if}}>+2 Очень редко</option>
+      <option value="3"  {{#if (eq system.availabilityStr "3")}}selected{{/if}}>+3 Чрезвычайно редко</option>
+      <option value="4"  {{#if (eq system.availabilityStr "4")}}selected{{/if}}>+4 Почти уникально</option>
+      <option value="5"  {{#if (eq system.availabilityStr "5")}}selected{{/if}}>+5 Уникально</option>
+    </select>
   </div>
 </div>
 
-<div class="item-section">
-  <div class="item-section-title">
-    <span>УСЛОВНЫЕ МОДИФИКАТОРЫ</span>
-    <button type="button" class="ammocond-add btn-add-small" data-tooltip="Добавить ситуативный модификатор">＋ условие</button>
-  </div>
-  {{#if ammoCondMods.length}}
-  {{#each ammoCondMods as |cm|}}
-  <div class="psy-rep-card">
-    <div class="psy-rep-top">
-      <input type="text" class="ammocond-field psy-inp-grow" data-index="{{cm.idx}}" data-field="label" value="{{cm.label}}" placeholder="Условие (напр. Против псайкеров и демонов)"/>
-      <button type="button" class="ix-chip-del ammocond-remove" data-index="{{cm.idx}}" data-tooltip="Удалить условие">✕</button>
-    </div>
-    <div class="psy-rep-grid">
-      <label class="psy-mini-f"><span>Атака</span><input type="number" class="ammocond-field" data-index="{{cm.idx}}" data-field="atk" value="{{cm.atk}}"/></label>
-      <label class="psy-mini-f"><span>Урон</span><input type="number" class="ammocond-field" data-index="{{cm.idx}}" data-field="dmg" value="{{cm.dmg}}"/></label>
-      <label class="psy-mini-f"><span>Проб.</span><input type="number" class="ammocond-field" data-index="{{cm.idx}}" data-field="pen" value="{{cm.pen}}"/></label>
-      <label class="psy-mini-f"><span>Куб. ±</span><input type="number" class="ammocond-field" data-index="{{cm.idx}}" data-field="dmgDice" value="{{cm.dmgDice}}"/></label>
-    </div>
-    <input type="text" class="ammocond-field psy-note-inp" data-index="{{cm.idx}}" data-field="note" value="{{cm.note}}" placeholder="Примечание / доп. эффект"/>
-    {{#if cm.wpLabels}}
-    <div class="wprop-hint">Свойства при условии: <span class="roll-wprop">{{cm.wpLabels}}</span></div>
-    {{/if}}
-  </div>
-  {{/each}}
-  {{else}}
-  <div class="wprop-hint">Нет условных модификаторов (появляются галочками в диалоге атаки).</div>
-  {{/if}}
-</div>
+{{> "systems/warhammer-dbc/templates/item/parts/ammo/props-conds.hbs"}}

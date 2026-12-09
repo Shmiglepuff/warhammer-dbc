@@ -222,8 +222,10 @@ export function applyVitalsSensorsContext(sheet, context, tabNeed) {
         installed: i.system.installed || "", side: side === "left" || side === "right" ? side : undefined
       };
     });
+    const svgUid = context.svgUid || String(actor.uuid || actor.id || "x").replace(/[^A-Za-z0-9_-]/g, "-");
+    context.svgUid = svgUid;
     context.bioscan = buildBioscan({
-      uid: actor.id, implants: raw, absorption: context.absorption || {},
+      uid: svgUid, implants: raw, absorption: context.absorption || {},
       bodyType: system.bodyType || "male", mechMark: !!context.body?.mechMark
     });
 

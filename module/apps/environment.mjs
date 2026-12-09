@@ -94,11 +94,16 @@ export class EnvironmentApp extends WhAppBase {
   async _patch(patch) {
     const scene = currentScene();
     if (!scene) { ui.notifications?.warn("Окружение: нет активной сцены."); return; }
-    const c = resolveEnvContainer(scene, this._uiState.target);
-    // Первое сохранение override сцены — засеять текущим эффективным окружением.
-    const base = (this._uiState.target === "scene" && !envSceneHasOverride(scene)) ? readEnvForScene(scene) : c.read();
-    await c.write({ ...base, ...patch });
-    this.render(false);
+    try {
+      const c = resolveEnvContainer(scene, this._uiState.target);
+      // Первое сохранение override сцены — засеять текущим эффективным окружением.
+      const base = (this._uiState.target === "scene" && !envSceneHasOverride(scene)) ? readEnvForScene(scene) : c.read();
+      await c.write({ ...base, ...patch });
+      if (this.rendered) this.render(false);
+    } catch (err) {
+      console.error("warhammer-dbc | EnvironmentApp _patch:", err);
+      ui.notifications?.error(`Окружение: не удалось сохранить изменения — ${err?.message || err}`);
+    }
   }
 
   activateListeners(html) {
@@ -115,9 +120,14 @@ export class EnvironmentApp extends WhAppBase {
     // Убрать переопределение сцены → вернуться к окружению группы
     el.querySelector("[data-act=clearOverride]")?.addEventListener("click", async () => {
       const scene = currentScene(); if (!scene) return;
-      await resolveEnvContainer(scene, "scene").clear?.();
-      this._uiState.target = "group";
-      this.render(false);
+      try {
+        await resolveEnvContainer(scene, "scene").clear?.();
+        this._uiState.target = "group";
+        if (this.rendered) this.render(false);
+      } catch (err) {
+        console.error("warhammer-dbc | EnvironmentApp clearOverride:", err);
+        ui.notifications?.error(`Окружение: не удалось сбросить переопределение сцены — ${err?.message || err}`);
+      }
     });
 
     // Погода

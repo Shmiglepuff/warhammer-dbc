@@ -6,6 +6,16 @@
 const TOKEN_UUID_RE = /^Scene\.([^.]+)\.Token\.([^.]+)(?:\.Actor\.([^.]+))?$/;
 const ACTOR_UUID_RE = /^Actor\.([^.]+)$/;
 
+/** Каноническая безопасная обёртка над globalThis.fromUuidSync (null при ошибке/отсутствии). */
+export function safeUuidSync(uuid) {
+  if (!uuid || typeof uuid !== "string" || typeof globalThis.fromUuidSync !== "function") return null;
+  try {
+    return globalThis.fromUuidSync(uuid) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function _collectionGet(col, id) {
   if (!col || !id) return null;
   if (typeof col.get === "function") return col.get(id) ?? null;

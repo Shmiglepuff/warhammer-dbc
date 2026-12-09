@@ -1,0 +1,176 @@
+// module/apps/sector/map-camera.mjs
+// Камера карты сектора и слоя звёздной системы: viewBox, анимации с корректной отменой, вход/выход в систему.
+
+import { systemLayerHTML, systemBackdrop } from "../sector-system.mjs";
+import { fleetList } from "../sector-fleet.mjs";
+import { EL_ID, D, RT, CB, atlasRaw, atlasSize, fitViewRect, maxZoomW } from "./state-storage.mjs";
+import { renderMap } from "./map-svg.mjs";
+
+/** Отменяет текущую анимацию камеры и корректно завершает её Promise значением `false`. */
+export function cancelViewAnim() {
+  if (RT.anim) {
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(RT.anim);
+    RT.anim = 0;
+  }
+  const resolve = RT.animResolve;
+  RT.animResolve = null;
+  if (typeof resolve === "function") resolve(false);
+}
+
+export function setView(v, rerender = true) {
+  const rawA = atlasRaw();
+  const { w: cw, h: ch } = atlasSize(rawA);
+  const w = Math.max(220, Math.min(maxZoomW(rawA), v.w)), h = w * (ch / cw);
+  const padX = Math.max(240, w * 0.3), padY = Math.max(180, h * 0.3);
+  const x = Math.max(-padX, Math.min(cw + padX - w, v.x));
+  const y = Math.max(-padY, Math.min(ch + padY - h, v.y));
+  D.view = { x, y, w, h };
+  const svg = typeof document !== "undefined" ? document.querySelector(`#${EL_ID} .sx-map`) : null;
+  svg?.setAttribute("viewBox", `${D.view.x} ${D.view.y} ${D.view.w} ${D.view.h}`);
+  if (rerender) scheduleMap();
+}
+
+export function centerOn(p, w) {
+  cancelViewAnim();
+  const { w: cw, h: ch } = atlasSize(atlasRaw());
+  const ww = w ?? Math.min(D.view.w, Math.max(800, cw * 0.4));
+  setView({ x: p[0] - ww / 2, y: p[1] - ww * (ch / cw) / 2, w: ww });
+}
+
+/** Плавно перемещает viewBox к `to`. Возвращает `true` по завершении и `false` при прерывании. */
+export function animateView(to, ms = 320) {
+  cancelViewAnim();
+  return new Promise(res => {
+    RT.animResolve = res;
+    const from = { ...D.view };
+    const t0 = performance.now();
+    const dur = Math.max(1, Number(ms) || 1);
+    const step = now => {
+      if (RT.animResolve !== res) return;
+      const t = Math.min(1, (now - t0) / dur);
+      const e = 1 - Math.pow(1 - t, 3);
+      setView({
+        x: from.x + (to.x - from.x) * e,
+        y: from.y + (to.y - from.y) * e,
+        w: from.w + (to.w - from.w) * e
+      }, false);
+      if (t < 1) {
+        RT.anim = requestAnimationFrame(step);
+      } else {
+        RT.anim = 0;
+        RT.animResolve = null;
+        res(true);
+      }
+    };
+    RT.anim = requestAnimationFrame(step);
+  });
+}
+
+/** Только карта (масштаб/сдвиг) — подписи пересчитываются под новый масштаб. */
+export function scheduleMap() {
+  clearTimeout(RT.mapT);
+  RT.mapT = setTimeout(() => {
+    const el = typeof document !== "undefined" ? document.getElementById(EL_ID) : null;
+    if (el && RT.ctx && D.open && D.tab === "map" && D.layer === "sector") renderMap(el, RT.ctx);
+  }, 90);
+}
+
+let _enterSeq = 0;
+export async function enterSystem(id, { animate = true } = {}) {
+  const rawA = atlasRaw();
+  const a = game.actors.get(id), p = rawA?.pos?.[id];
+  if (!a || (!game.user.isGM && !a.testUserPermission(game.user, "OBSERVER"))) return;
+  const { w: cw, h: ch } = atlasSize(rawA);
+  const seq = ++_enterSeq;
+  if (D.layer !== "system") D.prevView = { ...D.view };
+  if (animate && p && D.layer !== "system") {
+    const w = 240;
+    const completed = await animateView({ x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w });
+    if (!completed || seq !== _enterSeq || !D.open || D.tab !== "map" || D.edit) return;
+  }
+  if (D.sysId !== id) { D.itab.system = "main"; D.itab.body = "main"; }
+  D.layer = "system"; D.sysId = id; D.body = null; D.sel = { kind: "system", id };
+  RT.svCam = null; RT.svSig = "";
+  CB.refresh();
+}
+
+export function exitSystem() {
+  if (D.layer !== "system") return;
+  ++_enterSeq;
+  cancelViewAnim();
+  const rawA = atlasRaw();
+  const { w: cw, h: ch } = atlasSize(rawA);
+  const p = rawA?.pos?.[D.sysId];
+  D.layer = "sector"; D.body = null; RT.svSig = "";
+  if (p) { const w = 240; D.view = { x: p[0] - w / 2, y: p[1] - w * (ch / cw) / 2, w, h: w * (ch / cw) }; }
+  CB.refresh();
+  let back = D.prevView || fitViewRect(rawA);
+  if (back.w < 760) {
+    const cx = back.x + back.w / 2, cy = back.y + back.w * (ch / cw) / 2;
+    back = { x: cx - 380, y: cy - 380 * (ch / cw), w: 760 };
+  }
+  animateView(back, 360).then(ok => { if (ok) scheduleMap(); });
+}
+
+export function svFit(host) {
+  const w = host.clientWidth || 1000, h = host.clientHeight || 600;
+  const ext = Number(host.querySelector(".sv-cam")?.dataset.ext) || 700;
+  const s = Math.min(w, h) / (ext * 2) * 1.02;
+  return { s, x: w / 2 - 700 * s, y: h / 2 - 700 * s };
+}
+
+export function applyCam(host) {
+  if (!RT.svCam || RT.svCam.id !== D.sysId) RT.svCam = { id: D.sysId, ...svFit(host) };
+  const fit = svFit(host);
+  const maxPan = Math.max(host.clientWidth || 800, host.clientHeight || 600) * Math.max(1, RT.svCam.s / fit.s) * 0.9;
+  const cx = (host.clientWidth || 1000) / 2 - 700 * RT.svCam.s;
+  const cy = (host.clientHeight || 600) / 2 - 700 * RT.svCam.s;
+  RT.svCam.x = Math.max(cx - maxPan, Math.min(cx + maxPan, RT.svCam.x));
+  RT.svCam.y = Math.max(cy - maxPan, Math.min(cy + maxPan, RT.svCam.y));
+  const cam = host.querySelector(".sv-cam");
+  if (cam) cam.style.transform = `translate(${RT.svCam.x}px, ${RT.svCam.y}px) scale(${RT.svCam.s})`;
+  host.style.setProperty("--inv", (1 / RT.svCam.s).toFixed(4));
+  const bg = host.querySelector(".sv-bg");
+  host.classList.toggle("zoomed", RT.svCam.s > fit.s * 1.8);
+  if (bg) {
+    bg.style.transform = `translate(${((RT.svCam.x - fit.x) * 0.08).toFixed(1)}px, ${((RT.svCam.y - fit.y) * 0.08).toFixed(1)}px) scale(${(1 + Math.log2(Math.max(0.2, RT.svCam.s / fit.s)) * 0.05).toFixed(3)})`;
+  }
+}
+
+export function renderSystemLayer(el, ctx) {
+  const host = el.querySelector(".sx-sysview");
+  const actor = game.actors.get(D.sysId);
+  if (!host || !actor) return;
+  const ships = fleetList(ctx.A).filter(f => f.sys === D.sysId)
+    .map(f => ({ id: f.id, name: f.name, color: f.color, body: f.body, sel: D.sel?.kind === "ship" && D.sel.id === f.id }));
+  const { html, sig } = systemLayerHTML(actor, { isGM: game.user.isGM, sel: D.body || "", ships });
+  host.classList.toggle("paused", !D.spin);
+  if (sig !== RT.svSig || !host.querySelector(".sv-cam")) {
+    host.innerHTML = `<div class="sv-bg" style="background-image:url('${systemBackdrop(actor.id)}')"></div>` + html + `<div class="sv-hover"></div><div class="sv-ctl">
+      <a data-act="sv-spin" data-tooltip="${D.spin ? "Остановить орбиты" : "Запустить орбиты"}"><i class="fa-solid ${D.spin ? "fa-pause" : "fa-play"}"></i></a>
+      <a data-act="sv-zoom" data-z="1.25" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a>
+      <a data-act="sv-zoom" data-z="0.8" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a>
+      <a data-act="sv-fit" data-tooltip="Вписать систему"><i class="fa-solid fa-expand"></i></a>
+    </div>`;
+    RT.svSig = sig;
+  }
+  host.querySelectorAll(".sel[data-body], .sv-ring.sel, .sv-ship.sel").forEach(e => e.classList.remove("sel"));
+  if (D.body) {
+    host.querySelectorAll(`[data-body="${D.body}"]`).forEach(e => e.classList.add("sel"));
+    host.querySelector(`[data-ring="${D.body}"]`)?.classList.add("sel");
+  }
+  if (D.sel?.kind === "ship") host.querySelectorAll(`[data-ship="${D.sel.id}"]`).forEach(e => e.classList.add("sel"));
+  applyCam(host);
+}
+
+export function svZoom(host, f, cx, cy) {
+  if (!RT.svCam) return;
+  const r = host.getBoundingClientRect();
+  const mx = (cx ?? r.left + r.width / 2) - r.left, my = (cy ?? r.top + r.height / 2) - r.top;
+  const fit = svFit(host).s;
+  const ns = Math.max(fit * 0.55, Math.min(fit * 7, RT.svCam.s * f));
+  if (f < 1 && RT.svCam.s <= fit * 0.62) { exitSystem(); return; }
+  const k = ns / RT.svCam.s;
+  RT.svCam = { ...RT.svCam, s: ns, x: mx - (mx - RT.svCam.x) * k, y: my - (my - RT.svCam.y) * k };
+  applyCam(host);
+}

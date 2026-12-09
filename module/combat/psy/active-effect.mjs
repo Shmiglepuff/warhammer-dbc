@@ -133,7 +133,15 @@ export function buildPsyActiveEffectData(item, evaluated, {
           powerId,
           casterActorUuid: String(casterActorUuid || ""),
           targetScope: ev.targetScope || "self",
-          testMods: (ev.testMods || []).map(tm => ({ ...tm })),
+          testMods: (ev.testMods || []).map(tm => {
+            const numMod = Number(tm.mod);
+            const hasNumMod = tm.mod !== undefined && tm.mod !== null && Number.isFinite(numMod);
+            return {
+              ...tm,
+              mod: hasNumMod ? numMod : 0,
+              formula: hasNumMod ? "" : String(tm.formula || "")
+            };
+          }),
           rerollRule: ev.rerollRule || "",
           phenomenaMod: Number(ev.phenomenaMod) || 0,
           forceFieldRating: Number(ev.forceFieldRating) || 0,

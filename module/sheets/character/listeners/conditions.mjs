@@ -278,19 +278,36 @@ export function bindConditionsUI(html) {
         cats.forEach(c => {
           const baseHidden = f !== "all" && c.dataset.cat !== f;
           let matchedRows = 0;
+          const isRowEquipped = (row) => {
+            if (!row) return false;
+            if (row.classList.contains("gear-modsub-row")) {
+              const hid = row.dataset.hostId;
+              const host = hid ? c.querySelector(`tr.gear-host-row[data-item-id="${hid}"]`) : null;
+              return isRowEquipped(host);
+            }
+            const eqCb = row.querySelector("input[type='checkbox']");
+            return Boolean(eqCb?.checked || row.classList.contains("item-row-equipped"));
+          };
+          const toggleDetail = (row, hidden) => {
+            const id = row.dataset.itemId;
+            if (!id) return;
+            c.querySelectorAll(`tr.ability-detail-row[data-item-id="${id}"]`).forEach(dr => {
+              dr.classList.toggle("wh-search-hide", hidden);
+            });
+          };
           const rows = [...c.querySelectorAll("tr.item-row")];
           for (const tr of rows) {
             if (!filtering) {
               tr.classList.remove("wh-search-hide");
+              toggleDetail(tr, false);
               matchedRows++;
               continue;
             }
             const textOk = !q || (tr.textContent || "").toLowerCase().includes(q);
-            const eqCb = tr.querySelector("input[type='checkbox']");
-            const isEq = Boolean(eqCb?.checked || tr.classList.contains("item-row-equipped") || tr.classList.contains("gear-modsub-row"));
-            const eqOk = !onlyEq || isEq;
+            const eqOk = !onlyEq || isRowEquipped(tr);
             const show = textOk && eqOk;
             tr.classList.toggle("wh-search-hide", !show);
+            toggleDetail(tr, !show);
             if (show) matchedRows++;
           }
           const hideCat = baseHidden || (filtering && matchedRows === 0);

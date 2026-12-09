@@ -161,7 +161,7 @@ export function renderAttackDialogContent(m) {
   const wpDialogList = wProps.map(p => {
     const r = p.def.rating ? ` (${p.rating ?? 0}${p.def.rating2 ? "/" + (p.rating2 ?? 0) : ""})` : "";
     const tip = esc(p.def.desc || "");
-    return `<span class="atk-wprop-badge" data-tooltip="${tip}">${esc(p.def.label)}${r}</span>`;
+    return `<span class="atk-wprop-badge" data-tooltip="${tip}">${esc(p.def.label)}${esc(r)}</span>`;
   }).join("");
   const wpDialogHtml = wProps.length ? `
     <div class="atk-dlg-modifiers">

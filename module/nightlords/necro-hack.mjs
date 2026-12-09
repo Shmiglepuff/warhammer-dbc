@@ -12,7 +12,7 @@
 //   Предел Порабощённых: I.b; со Стадии 2 — I.b + P.b; со Стадии 5 ещё +I.b.
 // ════════════════════════════════════════════════════════════════════════
 import { evalTest, signedDeg, testOpts } from "../helpers/test.mjs";
-import { evaluateFatiguePenalty } from "../automation/combat/reaction-tracker.mjs";
+import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { applyChatMode } from "../helpers/utils.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "./core.mjs";

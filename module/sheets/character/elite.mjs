@@ -36,7 +36,7 @@ export class EliteMixin {
   }
 
   /** Реестр слева и полное досье справа; Становление запускается отдельной кнопкой. */
-  async _showElitePicker(sheetHtml) {
+  async _showElitePicker() {
     const [{ ELITE_ARCHETYPES }, talentNames] = await Promise.all([lazyElite(), eliteTalentNames()]);
     const ownedList = actorEliteList(this.actor);
     const ownedSet = new Set(ownedList);
@@ -67,6 +67,7 @@ export class EliteMixin {
     let talentLookup = null;
     let activeRecord = initial;
     let closed = false;
+    let searchTimer = 0;
 
     const dlg = new Dialog({
       title: "Реестр элитных архетипов",
@@ -82,7 +83,7 @@ export class EliteMixin {
         <main class="ep-dossier" aria-label="Досье элитного архетипа"></main>
       </div>`,
       buttons: {},
-      close: () => { closed = true; },
+      close: () => { closed = true; clearTimeout(searchTimer); searchTimer = 0; },
       render: html => {
         const listEl = html.find(".ep-list")[0];
         const dossierEl = html.find(".ep-dossier")[0];
@@ -114,7 +115,7 @@ export class EliteMixin {
         // Рендерим в DOM только отфильтрованные карточки (по умолчанию ~25–45 вместо 152) —
         // мгновенное открытие окна и ноль лишних картинок/обработчиков.
         const renderList = () => {
-          if (!listEl) return;
+          if (closed || !listEl) return;
           const q = String(searchEl?.value || "").trim().toLowerCase();
           const scope = scopeEl?.value || "fit";
           let visible = 0;
@@ -133,7 +134,6 @@ export class EliteMixin {
           if (activeRecord) markSelected(activeRecord.index);
         };
 
-        let searchTimer = 0;
         const scheduleFilter = () => {
           clearTimeout(searchTimer);
           searchTimer = setTimeout(renderList, 50);

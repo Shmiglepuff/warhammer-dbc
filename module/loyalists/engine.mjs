@@ -222,14 +222,21 @@ export async function spendEngine(actor, i) {
     }
     if (fx.healDice) {
       const r = await new Roll(fx.healDice).evaluate(); rolls.push(r);
+      const amount = Math.max(0, Number(r.total) || 0);
       const w = Number(actor.system.wounds?.value) || 0, wm = Number(actor.system.wounds?.max) || w;
-      const crit = Number(actor.system.wounds?.critical) || 0;
-      const nw = Math.min(wm, w + r.total);
+      const crit = Math.max(0, Number(actor.system.wounds?.critical) || 0);
+      const critHeal = Math.min(crit, amount);
+      const rem = amount - critHeal;
+      const nextCrit = crit - critHeal;
+      const nw = Math.min(wm, w + rem);
       const upd = {};
-      if (nw > w) upd["system.wounds.value"] = nw;
-      if (nw > 0 && crit > 0) upd["system.wounds.critical"] = 0;
+      if (nextCrit !== crit) upd["system.wounds.critical"] = nextCrit;
+      if (nw !== w) upd["system.wounds.value"] = nw;
       if (Object.keys(upd).length) await actor.update(upd);
-      extra.push(`Лечение (${fx.healDice}): <b>+${r.total}</b> Ран (${w} → ${nw}${nw > 0 && crit > 0 ? ", Отрицательные Раны сняты" : ""}).`);
+      const details = [];
+      if (critHeal > 0) details.push(`Крит ${crit} → ${nextCrit}`);
+      if (nw !== w || critHeal === 0) details.push(`Раны ${w} → ${nw}`);
+      extra.push(`Лечение (${fx.healDice}): <b>+${amount}</b> (${details.join(", ")}).`);
     }
     if (_hasAnyChargeFx(fx)) {
       const prevCharge = actor.getFlag(SYS, "lengCharge");

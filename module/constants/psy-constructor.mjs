@@ -170,6 +170,16 @@ export const PSY_WEAPON_BUFF_SCOPES = Object.freeze([
   { key: "ranged",   label: "Стрелковому" }
 ]);
 
+/** Канонический реестр допустимых specialTags психосил и техночудес (разделяется с socket-auth). */
+export const SPECIAL_TAG_KEYS = Object.freeze([
+  "ignoreArmor", "ignoreToughness", "unsoakable", "autoHit",
+  "antiDaemon", "antiXenos", "antiWarp", "antiLaser",
+  "aura", "dispel", "divination", "time", "void",
+  "techDisrupt", "holo", "invisibility", "teleport",
+  "immuneFlame", "immuneElectric", "immuneFear",
+  "mindControl", "summon", "resurrect", "forceFocus", "bloodSacrifice"
+]);
+
 // ── Пустая структура system.effects ─────────────────────────────────────────
 
 export function createBlankPsyEffects() {
