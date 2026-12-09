@@ -48,10 +48,10 @@ class _FallbackDataField {
     return typeof this.initial === "function" ? this.initial(data) : this.initial;
   }
   _cast(value) { return value; }
-  _cleanType(value, _options) { return value; }
-  clean(value, options = {}) {
+  _cleanType(value, _options, _state) { return value; }
+  clean(value, options = {}, _state = {}) {
     if (value === undefined) return this.getInitialValue();
-    return this._cleanType(this._cast(value), options);
+    return this._cleanType(this._cast(value), options, _state);
   }
 }
 
@@ -67,11 +67,12 @@ class _FallbackSchemaField extends _FallbackDataField {
     super(options);
     this.fields = fieldsObj;
   }
-  _cleanType(data, options = {}) {
+  _cleanType(data, options = {}, _state = {}) {
     const out = {};
     for (const [k, field] of Object.entries(this.fields)) {
       if (options?.partial && !(k in data)) continue;
-      out[k] = field.clean(data[k], options);
+      const innerState = { ..._state, source: _state?.source?.[k] };
+      out[k] = field.clean(data[k], options, innerState);
     }
     return out;
   }
@@ -86,8 +87,8 @@ class _FallbackTypeDataModel {
   }
   static defineSchema() { return {}; }
   static migrateData(source) { return source; }
-  static cleanData(source = {}, options = {}) {
-    return this.schema.clean(source, options);
+  static cleanData(source = {}, options = {}, _state = {}) {
+    return this.schema.clean(source, options, _state);
   }
 }
 
@@ -191,9 +192,9 @@ class LooseSchemaField extends fields.SchemaField {
   _cast(value) {
     return (value && typeof value === "object" && !Array.isArray(value)) ? value : {};
   }
-  _cleanType(data, options) {
+  _cleanType(data, options, _state = {}) {
     const raw = (data && typeof data === "object" && !Array.isArray(data)) ? { ...data } : null;
-    const cleaned = super._cleanType(data, options);
+    const cleaned = super._cleanType(data, options, _state);
     return _preserveUnknownKeys(raw, cleaned, this.fields);
   }
 }
@@ -234,9 +235,9 @@ class WarhammerSystemModel extends BaseTypeDataModel {
   }
 
   /** Не выбрасываем неизвестные ключи корневого уровня из старых данных (v13 и v14). */
-  static cleanData(source = {}, options = {}) {
+  static cleanData(source = {}, options = {}, _state = {}) {
     const raw = (source && typeof source === "object" && !Array.isArray(source)) ? { ...source } : null;
-    const cleaned = super.cleanData(source, options);
+    const cleaned = super.cleanData(source, options, _state);
     return _preserveUnknownKeys(raw, cleaned, this.schema?.fields);
   }
 }
