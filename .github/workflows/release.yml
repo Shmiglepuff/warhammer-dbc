@@ -95,7 +95,7 @@ jobs:
               "- **Разнообразные грузы кораблей (референс FFG Rogue Trader + CRPG Rogue Trader):**",
               "  - Новая библиотека `ship-cargo-catalog.mjs`: **69** каноничных пресетов груза в **8** категориях, расширенный список из **32** типов груза (`CARGO_TYPES`), **6** фракций-покупателей, **7** тегов риска/особенностей груза, **8** таблиц случайных трофеев и контрактов, модификатор редкости `archeotech (+2 R)`.",
               "  - Обновлённый интерфейс трюма (`tab-cargo.hbs`, `cargo.hbs`, `crew-cargo-defile.mjs`) и Корабельной кузницы (`ship-forge.mjs`): двухвкладочный пикер с фильтрами по категориям/фракциям, генератор случайных трофеев/контрактов и броски **Таможни / Досмотра**.",
-              "- **Полная верификация качества:** `npm run check` (`755` `.mjs`, `0` ошибок), `npm test` (**329 / 329 PASS**, включая `cold-trader.test.mjs`, `primaris-gdoc.test.mjs` и `ship-cargo-rt.test.mjs`), `validate-system` **0 ошибок / 0 предупреждений**, `0` битых импортов, `0` циклов, `0` XSS и `0` неопределённых CSS-токенов."
+              "- **Полная верификация качества:** `npm run check` (`756` `.mjs`, `0` ошибок), `npm test` (**330 / 330 PASS**, включая `cold-trader.test.mjs`, `primaris-gdoc.test.mjs`, `ship-cargo-rt.test.mjs` и `scene-nexus-ui.test.mjs`), `validate-system` **0 ошибок / 0 предупреждений**, `0` битых импортов, `0` циклов, `0` XSS и `0` неопределённых CSS-токенов."
             ].join("\n") + "\n";
             fs.writeFileSync("release-notes.md", notes, "utf8");
           '

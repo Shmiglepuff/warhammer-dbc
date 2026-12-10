@@ -5,11 +5,20 @@ import { veilTotal, veilLevelInfo } from "../../constants/veil.mjs";
 import { sceneGroups, sceneNexus, normalizeVeil } from "../../constants/scene-nexus.mjs";
 import { esc } from "../../helpers/html.mjs";
 
-export function buildNexusContext({ collapsed = {}, compact = false, query = "" } = {}) {
+export function buildNexusContext({
+  collapsed = {},
+  compact = false,
+  query = "",
+  activeGroup = "all",
+  visFilter = "all",
+  editMode = false
+} = {}) {
   const isGM    = game.user.isGM;
   const curId   = canvas?.scene?.id || game.scenes?.current?.id || "";
   const activeId = game.scenes?.active?.id || "";
   const controlled = canvas?.tokens?.controlled || [];
+  const effectiveFilter = isGM ? (visFilter || "all") : "all";
+  const effectiveEdit = isGM ? Boolean(editMode) : false;
 
   // Присутствие игроков: активный (не-ГМ) пользователь → сцена, которую он смотрит.
   const presence = {};
@@ -49,8 +58,9 @@ export function buildNexusContext({ collapsed = {}, compact = false, query = "" 
     const nx = sceneNexus(sc);
     if (!isGM && !nx.open) return null;
     const here = presence[sc.id] || [];
+    const label = nx.label || sc.name;
     return {
-      id: sc.id, name: nx.label || sc.name, lower: String(nx.label || sc.name).toLowerCase(), groupId, subId: subId || "",
+      id: sc.id, name: label, lower: String(label).toLowerCase(), groupId, subId: subId || "",
       thumb: sc.thumb || sc.background?.src || "",
       isCurrent: sc.id === curId, isActive: sc.id === activeId,
       open: nx.open, hasEntry: !!nx.entry,
@@ -59,27 +69,52 @@ export function buildNexusContext({ collapsed = {}, compact = false, query = "" 
   };
 
   const list = sceneGroups().slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const groups = [];
+  const allGroups = [];
+  let totalScenes = 0;
+  let totalOpen = 0;
+  let totalClosed = 0;
+
   for (const g of list) {
     const inIds = new Set(g.sceneIds || []);
     const subs = Array.isArray(g.subgroups) ? g.subgroups : [];
     const subSceneIds = new Set(subs.flatMap(s => s.sceneIds || []));
     let count = 0;
+    let openCount = 0;
+    let closedCount = 0;
+    let hasCurrent = false;
+    let hasActive = false;
+
+    const trackCard = (c) => {
+      count++;
+      totalScenes++;
+      if (c.open) { openCount++; totalOpen++; } else { closedCount++; totalClosed++; }
+      if (c.isCurrent) hasCurrent = true;
+      if (c.isActive) hasActive = true;
+    };
+
+    const matchesFilter = (c) => {
+      if (effectiveFilter === "open") return c.open;
+      if (effectiveFilter === "closed") return !c.open;
+      return true;
+    };
 
     // Подгруппы
     const subgroups = subs.map(sub => {
-      const cards = (sub.sceneIds || []).map(id => card(id, g.id, sub.id)).filter(Boolean);
-      count += cards.length;
+      const allCards = (sub.sceneIds || []).map(id => card(id, g.id, sub.id)).filter(Boolean);
+      allCards.forEach(trackCard);
+      const cards = allCards.filter(matchesFilter);
       return {
         id: sub.id, name: sub.name, key: `${g.id}:${sub.id}`,
-        cards, hasCards: cards.length > 0, count: cards.length,
+        cards, hasCards: cards.length > 0, count: cards.length, totalCount: allCards.length,
         collapsed: !!collapsed[`${g.id}:${sub.id}`]
       };
-    }).filter(s => isGM || s.hasCards);
+    }).filter(s => (isGM && effectiveEdit) || s.hasCards || (isGM && effectiveFilter === "all"));
 
     // «Прочие» сцены группы (не в подгруппах)
-    const looseCards = (g.sceneIds || []).filter(id => !subSceneIds.has(id)).map(id => card(id, g.id, "")).filter(Boolean);
-    count += looseCards.length;
+    const allLoose = (g.sceneIds || []).filter(id => !subSceneIds.has(id)).map(id => card(id, g.id, "")).filter(Boolean);
+    allLoose.forEach(trackCard);
+    const looseCards = allLoose.filter(matchesFilter);
+    const visibleCount = subgroups.reduce((sum, s) => sum + s.count, 0) + looseCards.length;
 
     if (!isGM && count === 0) continue;
 
@@ -90,11 +125,13 @@ export function buildNexusContext({ collapsed = {}, compact = false, query = "" 
 
     const total = veilTotal(normalizeVeil(g.veil));
     const info  = veilLevelInfo(total);
-    groups.push({
+    allGroups.push({
       id: g.id, name: g.name, color: g.color || "#4dffa6",
       collapsed: !!collapsed[g.id],
       subgroups, hasSubgroups: subgroups.length > 0,
-      looseCards, hasLoose: looseCards.length > 0, count,
+      looseCards, hasLoose: looseCards.length > 0,
+      count, visibleCount, openCount, closedCount,
+      hasCurrent, hasActive,
       veilTotal: total, veilSigned: (total > 0 ? "+" : "") + total,
       veilTier: info.tier, veilLabel: info.label,
       addable: isGM ? addableByFolder(inIds) : [],
@@ -102,9 +139,39 @@ export function buildNexusContext({ collapsed = {}, compact = false, query = "" 
     });
   }
 
+  // Выбранная группа в боковой навигации (если удалена — сбрасываем на "all")
+  const selectedGroupId = (activeGroup && activeGroup !== "all" && allGroups.some(g => g.id === activeGroup))
+    ? activeGroup
+    : "all";
+
+  const navGroups = allGroups.map(g => ({
+    id: g.id,
+    name: g.name,
+    color: g.color,
+    count: g.count,
+    openCount: g.openCount,
+    hasCurrent: g.hasCurrent,
+    hasActive: g.hasActive,
+    selected: g.id === selectedGroupId,
+    subgroups: g.subgroups.map(s => ({ id: s.id, key: s.key, name: s.name, count: s.totalCount }))
+  }));
+
+  const groups = selectedGroupId === "all"
+    ? allGroups
+    : allGroups.filter(g => g.id === selectedGroupId).map(g => ({ ...g, collapsed: false }));
+
   return {
     isGM,
-    groups, hasGroups: groups.length > 0,
+    groups, hasGroups: allGroups.length > 0, hasVisibleGroups: groups.length > 0,
+    navGroups,
+    selectedGroupId,
+    isAllGroups: selectedGroupId === "all",
+    totalScenes, totalOpen, totalClosed,
+    visFilter: effectiveFilter,
+    isFilterAll: effectiveFilter === "all",
+    isFilterOpen: effectiveFilter === "open",
+    isFilterClosed: effectiveFilter === "closed",
+    editMode: effectiveEdit,
     selCount: controlled.length, hasSel: controlled.length > 0,
     selText: controlled.map(t => t.name).join(", "),
     selTokens: controlled.slice(0, 6).map(t => ({ name: t.name, img: t.document?.texture?.src || t.actor?.img || "icons/svg/mystery-man.svg" })),

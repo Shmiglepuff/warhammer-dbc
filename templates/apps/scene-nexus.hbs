@@ -1,109 +1,206 @@
-<div class="wh-nx {{#if compact}}compact{{/if}}">
+<div class="wh-nx {{#if compact}}compact{{/if}} {{#if editMode}}edit-mode{{/if}}">
 
-  {{!-- ── Шапка: где вы, кого ведёте, поиск, вид, новая группа ── --}}
+  {{!-- ── Верхняя панель: текущая сцена, выбранные токены, поиск, фильтр, режим настройки ── --}}
   <header class="wh-nx-status">
     <div class="wh-nx-here">
       <span class="wh-nx-here-lbl">Текущая сцена</span>
-      <span class="wh-nx-here-name">{{curName}}</span>
+      <span class="wh-nx-here-name" data-tooltip="{{curName}}">{{curName}}</span>
     </div>
+
     <div class="wh-nx-sel {{#if hasSel}}on{{/if}}">
       {{#if hasSel}}
         <span class="wh-nx-sel-toks">{{#each selTokens as |t|}}<img src="{{t.img}}" alt="" data-tooltip="{{t.name}}"/>{{/each}}</span>
-        <span>Ведёте: <b>{{selText}}</b> — нажмите на сцену, чтобы перейти</span>
+        <span>Ведёте: <b>{{selText}}</b> — нажмите на карточку сцены, чтобы перенести</span>
       {{else}}
-        <i class="fa-regular fa-hand-pointer"></i><span>Выберите свой токен на сцене, затем нажмите на карточку перехода</span>
+        <i class="fa-regular fa-hand-pointer"></i><span>Выберите токен на карте и кликните по сцене</span>
       {{/if}}
     </div>
-    <label class="wh-nx-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" data-nxq placeholder="Найти сцену…" value="{{query}}"/></label>
+
+    <label class="wh-nx-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" data-nxq placeholder="Найти сцену…" value="{{query}}"/>
+      <button type="button" class="wh-nx-qclear" data-act="clearQuery" data-tooltip="Очистить поиск" aria-label="Очистить поиск"><i class="fa-solid fa-xmark"></i></button>
+    </label>
+
+    {{#if isGM}}
+    <div class="wh-nx-filter" role="group" aria-label="Фильтр доступности сцен">
+      <button type="button" class="{{#if isFilterAll}}on{{/if}}" data-vis-filter="all" data-tooltip="Показать все сцены">Все <span>{{totalScenes}}</span></button>
+      <button type="button" class="{{#if isFilterOpen}}on{{/if}}" data-vis-filter="open" data-tooltip="Только открытые для игроков">Открыты <span>{{totalOpen}}</span></button>
+      <button type="button" class="{{#if isFilterClosed}}on{{/if}}" data-vis-filter="closed" data-tooltip="Только скрытые от игроков">Скрыты <span>{{totalClosed}}</span></button>
+    </div>
+    {{/if}}
+
     <div class="wh-nx-tools">
-      <button type="button" data-act="size" data-tooltip="{{#if compact}}Крупные карточки{{else}}Компактные карточки{{/if}}"><i class="fa-solid {{#if compact}}fa-table-cells-large{{else}}fa-table-cells{{/if}}"></i></button>
-      <button type="button" data-act="collapseAll" data-tooltip="Свернуть всё"><i class="fa-solid fa-angles-up"></i></button>
-      <button type="button" data-act="expandAll" data-tooltip="Развернуть всё"><i class="fa-solid fa-angles-down"></i></button>
-      {{#if isGM}}<button type="button" class="pri" data-act="addGroup" data-tooltip="Новая группа сцен"><i class="fa-solid fa-plus"></i><span>Группа</span></button>{{/if}}
+      <button type="button" class="wh-nx-tbtn" data-act="size" data-tooltip="{{#if compact}}Переключить на крупные карточки{{else}}Переключить на компактную сетку{{/if}}">
+        <i class="fa-solid {{#if compact}}fa-table-cells-large{{else}}fa-table-cells{{/if}}"></i>
+        <span>{{#if compact}}Крупно{{else}}Сетка{{/if}}</span>
+      </button>
+      {{#if isAllGroups}}
+      <button type="button" data-act="collapseAll" data-tooltip="Свернуть все группы"><i class="fa-solid fa-angles-up"></i></button>
+      <button type="button" data-act="expandAll" data-tooltip="Развернуть все группы"><i class="fa-solid fa-angles-down"></i></button>
+      {{/if}}
+      {{#if isGM}}
+      <button type="button" class="wh-nx-tbtn {{#if editMode}}on{{/if}}" data-act="editMode" data-tooltip="Показать или скрыть инструменты настройки групп, подгрупп и сцен">
+        <i class="fa-solid fa-sliders"></i>
+        <span>Настройка</span>
+      </button>
+      {{/if}}
     </div>
   </header>
 
-  <div class="wh-nx-body">
+  {{!-- ── Основное поле: боковой реестр групп + галерея карточек ── --}}
+  <div class="wh-nx-shell">
     {{#if hasGroups}}
-      {{#each groups as |g|}}
-      <section class="wh-nx-group {{#if g.collapsed}}collapsed{{/if}}" style="--gc:{{g.color}}">
-        <header class="wh-nx-ghead">
-          <button type="button" class="wh-nx-caret" data-gcollapse="{{g.id}}" data-tooltip="Свернуть / развернуть"><i class="fa-solid {{#if g.collapsed}}fa-chevron-right{{else}}fa-chevron-down{{/if}}"></i></button>
-          <span class="wh-nx-gname">{{g.name}}</span>
-          <span class="wh-nx-gcount">{{g.count}}</span>
-          {{#if @root.isGM}}
-          <span class="wh-nx-veil tier-{{g.veilTier}}" data-tooltip="Общая Завеса группы: {{g.veilLabel}}"><i class="fa-solid fa-hurricane"></i>Завеса {{g.veilSigned}} · {{g.veilLabel}}</span>
-          <span class="wh-nx-gtools">
-            <label class="wh-nx-gcolor-w" data-tooltip="Цвет группы"><input type="color" class="wh-nx-gcolor" value="{{g.color}}" data-gcolor="{{g.id}}"/></label>
-            <button type="button" data-gveil="{{g.id}}" data-tooltip="Завеса группы"><i class="fa-solid fa-hurricane"></i></button>
-            <button type="button" data-genv="{{g.id}}" data-tooltip="Окружающая среда группы"><i class="fa-solid fa-temperature-half"></i></button>
-            <button type="button" data-grename="{{g.id}}" data-tooltip="Переименовать"><i class="fa-solid fa-pen"></i></button>
-            <button type="button" data-gup="{{g.id}}" data-tooltip="Выше"><i class="fa-solid fa-arrow-up"></i></button>
-            <button type="button" data-gdown="{{g.id}}" data-tooltip="Ниже"><i class="fa-solid fa-arrow-down"></i></button>
-            <button type="button" class="bad" data-gdel="{{g.id}}" data-tooltip="Удалить группу"><i class="fa-solid fa-xmark"></i></button>
-          </span>
+    <aside class="wh-nx-nav" aria-label="Группы сцен">
+      <div class="wh-nx-nav-title">Группы сцен</div>
+      <button type="button" class="wh-nx-nav-item all {{#if isAllGroups}}on{{/if}}" data-nav-group="all">
+        <span class="wh-nx-nav-lbl"><i class="fa-solid fa-compass"></i>Все группы</span>
+        <span class="wh-nx-nav-cnt">{{totalScenes}}</span>
+      </button>
+      <div class="wh-nx-nav-list">
+        {{#each navGroups as |ng|}}
+        <div class="wh-nx-nav-block" style="--gc:{{ng.color}}">
+          <button type="button" class="wh-nx-nav-item {{#if ng.selected}}on{{/if}}" data-nav-group="{{ng.id}}">
+            <span class="wh-nx-nav-dot {{#if ng.hasActive}}act{{else}}{{#if ng.hasCurrent}}cur{{/if}}{{/if}}"></span>
+            <span class="wh-nx-nav-lbl">{{ng.name}}</span>
+            <span class="wh-nx-nav-cnt">{{#if @root.isGM}}{{ng.openCount}}/{{ng.count}}{{else}}{{ng.count}}{{/if}}</span>
+          </button>
+          {{#if ng.subgroups.length}}
+          <div class="wh-nx-nav-subs">
+            {{#each ng.subgroups as |ns|}}
+            <button type="button" class="wh-nx-nav-sub" data-nav-sub="{{ns.key}}" data-nav-sub-group="{{ng.id}}">
+              <span class="wh-nx-nav-sub-lbl">{{ns.name}}</span>
+              <span class="wh-nx-nav-sub-cnt">{{ns.count}}</span>
+            </button>
+            {{/each}}
+          </div>
           {{/if}}
-        </header>
+        </div>
+        {{/each}}
+      </div>
+      {{#if isGM}}
+      <div class="wh-nx-nav-foot">
+        <button type="button" class="pri wh-nx-newgrp" data-act="addGroup" data-tooltip="Создать новую группу сцен"><i class="fa-solid fa-plus"></i><span>Новая группа</span></button>
+      </div>
+      {{/if}}
+    </aside>
+    {{/if}}
 
-        {{#unless g.collapsed}}
-        <div class="wh-nx-gbody">
-        {{#each g.subgroups as |sub|}}
-        <section class="wh-nx-sub {{#if sub.collapsed}}collapsed{{/if}}">
-          <header class="wh-nx-subhead">
-            <button type="button" class="wh-nx-caret" data-gcollapse="{{sub.key}}" data-tooltip="Свернуть подгруппу"><i class="fa-solid {{#if sub.collapsed}}fa-chevron-right{{else}}fa-chevron-down{{/if}}"></i></button>
-            <span class="wh-nx-subname">{{sub.name}}</span>
-            <span class="wh-nx-subcount">{{sub.count}}</span>
+    <main class="wh-nx-body">
+      {{#if hasVisibleGroups}}
+        {{#each groups as |g|}}
+        <section class="wh-nx-group {{#if g.collapsed}}collapsed{{/if}}" style="--gc:{{g.color}}">
+          <header class="wh-nx-ghead">
+            <button type="button" class="wh-nx-caret" data-gcollapse="{{g.id}}" data-tooltip="Свернуть / развернуть группу"><i class="fa-solid {{#if g.collapsed}}fa-chevron-right{{else}}fa-chevron-down{{/if}}"></i></button>
+            <span class="wh-nx-gname">{{g.name}}</span>
+            <span class="wh-nx-gcount" data-tooltip="{{#if @root.isGM}}Открыто игрокам: {{g.openCount}} из {{g.count}}{{else}}Сцен в группе: {{g.count}}{{/if}}">{{#if @root.isGM}}{{g.openCount}} / {{g.count}}{{else}}{{g.count}}{{/if}}</span>
+
             {{#if @root.isGM}}
-            <span class="wh-nx-subtools">
-              <button type="button" data-subrename="{{g.id}}" data-sub="{{sub.id}}" data-tooltip="Переименовать подгруппу"><i class="fa-solid fa-pen"></i></button>
-              <button type="button" class="bad" data-subdel="{{g.id}}" data-sub="{{sub.id}}" data-tooltip="Удалить подгруппу (сцены вернутся в группу)"><i class="fa-solid fa-xmark"></i></button>
+            <div class="wh-nx-gquick">
+              <button type="button" class="wh-nx-veil tier-{{g.veilTier}}" data-gveil="{{g.id}}" data-tooltip="Открыть настройку общей Завесы группы: {{g.veilLabel}}">
+                <i class="fa-solid fa-hurricane"></i><span>Завеса {{g.veilSigned}} · {{g.veilLabel}}</span>
+              </button>
+              <button type="button" class="wh-nx-gchip" data-genv="{{g.id}}" data-tooltip="Настроить климат и условия окружающей среды группы">
+                <i class="fa-solid fa-temperature-half"></i><span>Среда</span>
+              </button>
+            </div>
+            {{/if}}
+
+            {{#if @root.editMode}}
+            <span class="wh-nx-gtools">
+              <label class="wh-nx-gcolor-w" data-tooltip="Цвет акцента группы"><input type="color" class="wh-nx-gcolor" value="{{g.color}}" data-gcolor="{{g.id}}"/></label>
+              <button type="button" class="wh-nx-gchip" data-subcreate="{{g.id}}" data-tooltip="Создать подгруппу внутри группы"><i class="fa-solid fa-folder-plus"></i><span>Подгруппа</span></button>
+              <button type="button" class="wh-nx-gchip" data-grename="{{g.id}}" data-tooltip="Переименовать группу"><i class="fa-solid fa-pen"></i><span>Имя</span></button>
+              <button type="button" data-gup="{{g.id}}" data-tooltip="Поднять группу выше"><i class="fa-solid fa-arrow-up"></i></button>
+              <button type="button" data-gdown="{{g.id}}" data-tooltip="Опустить группу ниже"><i class="fa-solid fa-arrow-down"></i></button>
+              <button type="button" class="bad" data-gdel="{{g.id}}" data-tooltip="Удалить группу (сцены останутся)"><i class="fa-solid fa-xmark"></i></button>
             </span>
             {{/if}}
           </header>
-          {{#unless sub.collapsed}}
-            {{#if sub.hasCards}}
-            <div class="wh-nx-grid">{{#each sub.cards as |c|}}{{> "systems/warhammer-dbc/templates/apps/nexus-card.hbs" c}}{{/each}}</div>
-            {{else}}<div class="wh-nx-empty">В подгруппе нет сцен.</div>{{/if}}
-            {{#if @root.isGM}}{{#if g.hasLooseAddable}}
-            <div class="wh-nx-add">
-              <select data-subaddscene="{{g.id}}" data-sub="{{sub.id}}">
-                <option value="">Перенести сцену группы в подгруппу…</option>
-                {{#each g.looseAddable as |s|}}<option value="{{s.id}}">{{s.name}}</option>{{/each}}
-              </select>
-            </div>
-            {{/if}}{{/if}}
+
+          {{#unless g.collapsed}}
+          <div class="wh-nx-gbody">
+            {{#each g.subgroups as |sub|}}
+            <section class="wh-nx-sub {{#if sub.collapsed}}collapsed{{/if}}" data-sub-section="{{sub.key}}">
+              <header class="wh-nx-subhead">
+                <button type="button" class="wh-nx-caret" data-gcollapse="{{sub.key}}" data-tooltip="Свернуть подгруппу"><i class="fa-solid {{#if sub.collapsed}}fa-chevron-right{{else}}fa-chevron-down{{/if}}"></i></button>
+                <span class="wh-nx-subname">{{sub.name}}</span>
+                <span class="wh-nx-subcount">{{sub.count}}</span>
+                {{#if @root.editMode}}
+                <span class="wh-nx-subtools">
+                  <button type="button" class="wh-nx-gchip" data-subrename="{{g.id}}" data-sub="{{sub.id}}" data-tooltip="Переименовать подгруппу"><i class="fa-solid fa-pen"></i><span>Имя</span></button>
+                  <button type="button" class="bad" data-subdel="{{g.id}}" data-sub="{{sub.id}}" data-tooltip="Удалить подгруппу (сцены вернутся в группу)"><i class="fa-solid fa-xmark"></i></button>
+                </span>
+                {{/if}}
+              </header>
+              {{#unless sub.collapsed}}
+                {{#if sub.hasCards}}
+                <div class="wh-nx-grid">{{#each sub.cards as |c|}}{{> "systems/warhammer-dbc/templates/apps/nexus-card.hbs" c}}{{/each}}</div>
+                {{else}}<div class="wh-nx-empty">Нет сцен по текущему фильтру.</div>{{/if}}
+                {{#if @root.editMode}}{{#if g.hasLooseAddable}}
+                <div class="wh-nx-add">
+                  <select data-subaddscene="{{g.id}}" data-sub="{{sub.id}}">
+                    <option value="">Перенести свободную сцену группы в «{{sub.name}}»…</option>
+                    {{#each g.looseAddable as |s|}}<option value="{{s.id}}">{{s.name}}</option>{{/each}}
+                  </select>
+                </div>
+                {{/if}}{{/if}}
+              {{/unless}}
+            </section>
+            {{/each}}
+
+            {{#if g.hasLoose}}
+            <div class="wh-nx-grid">{{#each g.looseCards as |c|}}{{> "systems/warhammer-dbc/templates/apps/nexus-card.hbs" c}}{{/each}}</div>
+            {{/if}}
+            {{#unless g.visibleCount}}
+            <div class="wh-nx-empty">{{#if g.count}}По выбранному фильтру сцен нет.{{else}}В группе пока нет сцен — добавьте их ниже.{{/if}}</div>
+            {{/unless}}
+
+            {{#if @root.isGM}}
+              {{#if @root.editMode}}
+              <div class="wh-nx-add wh-nx-add-row">
+                <select data-gaddscene="{{g.id}}">
+                  <option value="">Добавить сцену в группу «{{g.name}}»…</option>
+                  {{#each g.addable as |fld|}}
+                  <optgroup label="{{fld.label}}">
+                    {{#each fld.scenes as |s|}}<option value="{{s.id}}">{{s.name}}</option>{{/each}}
+                  </optgroup>
+                  {{/each}}
+                </select>
+                <button type="button" class="wh-nx-btn" data-subcreate="{{g.id}}" data-tooltip="Создать подгруппу внутри группы"><i class="fa-solid fa-folder-plus"></i><span>Новая подгруппа</span></button>
+              </div>
+              {{else}}
+                {{#unless g.count}}
+                <div class="wh-nx-add wh-nx-add-row">
+                  <select data-gaddscene="{{g.id}}">
+                    <option value="">Добавить первую сцену в группу…</option>
+                    {{#each g.addable as |fld|}}
+                    <optgroup label="{{fld.label}}">
+                      {{#each fld.scenes as |s|}}<option value="{{s.id}}">{{s.name}}</option>{{/each}}
+                    </optgroup>
+                    {{/each}}
+                  </select>
+                </div>
+                {{/unless}}
+              {{/if}}
+            {{/if}}
+          </div>
           {{/unless}}
         </section>
         {{/each}}
-
-        {{#if g.hasLoose}}
-        <div class="wh-nx-grid">{{#each g.looseCards as |c|}}{{> "systems/warhammer-dbc/templates/apps/nexus-card.hbs" c}}{{/each}}</div>
-        {{/if}}
-        {{#unless g.count}}<div class="wh-nx-empty">В группе нет сцен.</div>{{/unless}}
-
-        {{#if @root.isGM}}
-        <div class="wh-nx-add wh-nx-add-row">
-          <select data-gaddscene="{{g.id}}">
-            <option value="">Добавить сцену в группу…</option>
-            {{#each g.addable as |fld|}}
-            <optgroup label="{{fld.label}}">
-              {{#each fld.scenes as |s|}}<option value="{{s.id}}">{{s.name}}</option>{{/each}}
-            </optgroup>
-            {{/each}}
-          </select>
-          <button type="button" class="wh-nx-btn" data-subcreate="{{g.id}}" data-tooltip="Создать подгруппу внутри группы"><i class="fa-solid fa-folder-plus"></i>Подгруппа</button>
+      {{else}}
+        <div class="wh-nx-empty-big">
+          <i class="fa-solid fa-door-open"></i>
+          {{#if isGM}}
+            <b>Групп пока нет</b>
+            <span>Создайте первую группу, добавьте в неё сцены и открывайте переходы для игроков.</span>
+            <button type="button" class="pri wh-nx-newgrp" data-act="addGroup"><i class="fa-solid fa-plus"></i><span>Создать группу</span></button>
+          {{else}}
+            <b>Переходов нет</b>
+            <span>Мастер ещё не открыл ни одного перехода.</span>
+          {{/if}}
         </div>
-        {{/if}}
-        </div>
-        {{/unless}}
-      </section>
-      {{/each}}
-    {{else}}
-      <div class="wh-nx-empty-big">
-        <i class="fa-solid fa-door-open"></i>
-        {{#if isGM}}<b>Групп пока нет</b><span>Нажмите «+ Группа», добавьте в неё сцены и откройте переходы.</span>
-        {{else}}<b>Переходов нет</b><span>Мастер ещё не открыл ни одного перехода.</span>{{/if}}
-      </div>
-    {{/if}}
+      {{/if}}
+    </main>
   </div>
 </div>

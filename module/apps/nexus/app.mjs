@@ -17,15 +17,25 @@ import { buildNexusContext, buildTokenTipContent } from "./context.mjs";
 
 const _dialogV2 = () => globalThis.foundry?.applications?.api?.DialogV2;
 
+function _defaultWindowSize() {
+  const vw = Number(globalThis.window?.innerWidth) || 1440;
+  const vh = Number(globalThis.window?.innerHeight) || 960;
+  return {
+    width: Math.min(1220, Math.max(920, vw - 80)),
+    height: Math.min(840, Math.max(620, vh - 80))
+  };
+}
+
 export class SceneNexus extends WhAppBase {
   static get defaultOptions() {
+    const { width, height } = _defaultWindowSize();
     return foundry.utils.mergeObject(super.defaultOptions, {
       id: "wh-scene-nexus",
       classes: ["warhammer-dbc", "wh-scene-nexus", "wh-sx-win"],
       title: "Нексус Сцен",
       template: "systems/warhammer-dbc/templates/apps/scene-nexus.hbs",
-      width: 880, height: 720, resizable: true,
-      scrollY: [".wh-nx-body"]
+      width, height, resizable: true,
+      scrollY: [".wh-nx-body", ".wh-nx-nav"]
     });
   }
 
@@ -33,19 +43,32 @@ export class SceneNexus extends WhAppBase {
     super(...args);
     this._collapsed = this._loadCollapsed();
     try { this._compact = localStorage.getItem("wh-nexus-compact") === "1"; } catch { this._compact = false; }
+    try { this._editMode = localStorage.getItem("wh-nexus-edit") === "1"; } catch { this._editMode = false; }
+    try { this._activeGroup = localStorage.getItem("wh-nexus-group") || "all"; } catch { this._activeGroup = "all"; }
+    this._visFilter = "all";
     this._query = "";
+    this._pendingScrollSub = "";
   }
 
   _loadCollapsed() { try { return JSON.parse(localStorage.getItem("wh-nexus-collapsed") || "{}") || {}; } catch { return {}; } }
   _saveCollapsed() { try { localStorage.setItem("wh-nexus-collapsed", JSON.stringify(this._collapsed)); } catch { /* приватный режим */ } }
   _toggleCollapse(id) { this._collapsed[id] = !this._collapsed[id]; this._saveCollapsed(); this.render(false); }
 
+  _setActiveGroup(groupId) {
+    this._activeGroup = groupId || "all";
+    try { localStorage.setItem("wh-nexus-group", this._activeGroup); } catch { /* приватный режим */ }
+    this.render(false);
+  }
+
   async getData() {
     await ensureTemplates([NEXUS_CARD_TEMPLATE]);
     return buildNexusContext({
       collapsed: this._collapsed,
       compact: this._compact,
-      query: this._query
+      query: this._query,
+      activeGroup: this._activeGroup,
+      visFilter: this._visFilter,
+      editMode: this._editMode
     });
   }
 
@@ -116,11 +139,46 @@ export class SceneNexus extends WhAppBase {
     const isGM = game.user.isGM;
     const DialogV2 = _dialogV2();
 
-    // Клик по карточке — телепорт выбранных токенов.
+    // Прокрутка к выбранной из навигации подгруппе после рендера
+    if (this._pendingScrollSub) {
+      const targetKey = this._pendingScrollSub;
+      this._pendingScrollSub = "";
+      const subEl = [...el.querySelectorAll("[data-sub-section]")].find(n => n.dataset.subSection === targetKey);
+      subEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    // Боковая навигация по группам и подгруппам
+    el.querySelectorAll("[data-nav-group]").forEach(b => b.addEventListener("click", () => {
+      this._setActiveGroup(b.dataset.navGroup);
+    }));
+    el.querySelectorAll("[data-nav-sub]").forEach(b => b.addEventListener("click", () => {
+      const gid = b.dataset.navSubGroup;
+      const key = b.dataset.navSub;
+      if (this._collapsed[key]) {
+        this._collapsed[key] = false;
+        this._saveCollapsed();
+      }
+      this._pendingScrollSub = key;
+      if (this._activeGroup !== gid && this._activeGroup !== "all") {
+        this._setActiveGroup(gid);
+      } else {
+        this._setActiveGroup(gid);
+      }
+    }));
+
+    // Клик по карточке (превью или названию) — телепорт выбранных токенов.
     el.querySelectorAll("[data-jump]").forEach(c => c.addEventListener("click", ev => {
       if (ev.target.closest("[data-card-tool]")) return;
       this.requestTeleport(c.dataset.jump);
     }));
+
+    // Закрывать открытые меню «Ещё» (details.wh-nx-more) при клике вне них
+    el.addEventListener("click", ev => {
+      const curDetails = ev.target.closest("details.wh-nx-more");
+      el.querySelectorAll("details.wh-nx-more[open]").forEach(d => {
+        if (d !== curDetails) d.removeAttribute("open");
+      });
+    });
 
     // Смотреть сцену без перемещения токена (только своя канва) — доступно всем.
     el.querySelectorAll("[data-peek]").forEach(b => b.addEventListener("click", ev => {
@@ -133,12 +191,29 @@ export class SceneNexus extends WhAppBase {
       const q = this._query.trim().toLowerCase();
       el.querySelectorAll(".wh-nx-card").forEach(c => { c.style.display = !q || (c.dataset.q || "").includes(q) ? "" : "none"; });
     };
-    el.querySelector("[data-nxq]")?.addEventListener("input", e => { this._query = e.target.value; applyQuery(); });
+    const qInput = el.querySelector("[data-nxq]");
+    qInput?.addEventListener("input", e => { this._query = e.target.value; applyQuery(); });
+    el.querySelector("[data-act=clearQuery]")?.addEventListener("click", () => {
+      this._query = "";
+      if (qInput) qInput.value = "";
+      applyQuery();
+      qInput?.focus();
+    });
     applyQuery();
-    // Вид карточек и свернуть/развернуть всё.
+
+    // Вид карточек, фильтр видимости, режим настройки, свернуть/развернуть всё.
     el.querySelector("[data-act=size]")?.addEventListener("click", () => {
       this._compact = !this._compact;
       try { localStorage.setItem("wh-nexus-compact", this._compact ? "1" : "0"); } catch { /* приватный режим */ }
+      this.render(false);
+    });
+    el.querySelectorAll("[data-vis-filter]").forEach(b => b.addEventListener("click", () => {
+      this._visFilter = b.dataset.visFilter || "all";
+      this.render(false);
+    }));
+    el.querySelector("[data-act=editMode]")?.addEventListener("click", () => {
+      this._editMode = !this._editMode;
+      try { localStorage.setItem("wh-nexus-edit", this._editMode ? "1" : "0"); } catch { /* приватный режим */ }
       this.render(false);
     });
     const allKeys = () => sceneGroups().flatMap(g => [g.id, ...(g.subgroups || []).map(sb => `${g.id}:${sb.id}`)]);
@@ -155,20 +230,21 @@ export class SceneNexus extends WhAppBase {
 
     this._syncTransitionPerms().catch(err => console.error("Warhammer DBC | Нексус syncTransitionPerms:", err));
 
-    // Подсказка со списком токенов сцены при наведении на карточку (только ГМ).
-    el.querySelectorAll(".wh-nx-card").forEach(card => {
-      const sc = game.scenes.get(card.dataset.jump);
+    // Подсказка со списком токенов сцены при наведении на превью карточки (только ГМ).
+    el.querySelectorAll(".wh-nx-card .wh-nx-thumb").forEach(thumb => {
+      const card = thumb.closest(".wh-nx-card");
+      const sc = game.scenes.get(card?.dataset.jump);
       if (!sc) return;
-      card.addEventListener("mouseenter", () => {
+      thumb.addEventListener("mouseenter", () => {
         try {
           const c = this._tokenTipContent(sc);
-          game.tooltip.activate(card, { content: c, cssClass: "wh-nx-tip-tt" });
+          game.tooltip.activate(thumb, { content: c, cssClass: "wh-nx-tip-tt" });
         } catch (e) {
           console.error("Warhammer DBC | Нексус tooltip activate:", e);
           ui.notifications?.error("Нексус: не удалось показать подсказку токенов.");
         }
       });
-      card.addEventListener("mouseleave", () => {
+      thumb.addEventListener("mouseleave", () => {
         try {
           game.tooltip.deactivate();
         } catch (e) {
@@ -179,9 +255,16 @@ export class SceneNexus extends WhAppBase {
     });
 
     // Создать группу
-    el.querySelector("[data-act=addGroup]")?.addEventListener("click", async () => {
-      await createGroup("Новая группа"); this.render();
-    });
+    el.querySelectorAll("[data-act=addGroup]").forEach(b => b.addEventListener("click", async () => {
+      const g = await createGroup("Новая группа");
+      if (g?.id) {
+        this._editMode = true;
+        try { localStorage.setItem("wh-nexus-edit", "1"); } catch { /* приватный режим */ }
+        this._activeGroup = g.id;
+        try { localStorage.setItem("wh-nexus-group", g.id); } catch { /* приватный режим */ }
+      }
+      this.render();
+    }));
 
     // Заголовок группы: переименовать / цвет / порядок / удалить / Завеса / Окружение
     el.querySelectorAll("[data-grename]").forEach(b => b.addEventListener("click", () => {

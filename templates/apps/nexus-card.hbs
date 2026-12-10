@@ -1,31 +1,83 @@
 {{!-- Карточка сцены Нексуса. Контекст = объект карточки (id, name, thumb, open,
      isCurrent, isActive, hasEntry, hasPlayers, players, groupId, subId). --}}
-<div class="wh-nx-card {{#if isCurrent}}here{{/if}} {{#if isActive}}active{{/if}} {{#unless open}}locked{{/unless}}" data-jump="{{id}}" data-q="{{lower}}">
+<article class="wh-nx-card {{#if isCurrent}}here{{/if}} {{#if isActive}}active{{/if}} {{#unless open}}locked{{/unless}}" data-jump="{{id}}" data-q="{{lower}}">
   <div class="wh-nx-thumb" style="background-image:url('{{thumb}}')">
     {{#unless thumb}}<span class="wh-nx-noimg"><i class="fa-solid fa-image"></i></span>{{/unless}}
     <div class="wh-nx-badges">
-      {{#if isCurrent}}<span class="wh-nx-b cur" data-tooltip="Вы смотрите эту сцену"><i class="fa-solid fa-location-dot"></i>вы здесь</span>{{/if}}
+      {{#if isCurrent}}<span class="wh-nx-b cur" data-tooltip="Вы сейчас смотрите эту сцену"><i class="fa-solid fa-location-dot"></i>вы здесь</span>{{/if}}
       {{#if isActive}}<span class="wh-nx-b act" data-tooltip="Активная сцена для всех игроков"><i class="fa-solid fa-bolt"></i>активна</span>{{/if}}
-      {{#if @root.isGM}}{{#unless open}}<span class="wh-nx-b shut" data-tooltip="Переход закрыт: игроки этой сцены не видят"><i class="fa-solid fa-lock"></i>закрыт</span>{{/unless}}{{/if}}
-      {{#if hasEntry}}<span class="wh-nx-b entry" data-tooltip="Задана точка входа"><i class="fa-solid fa-flag"></i></span>{{/if}}
+      {{#if @root.isGM}}
+        {{#if open}}
+          <span class="wh-nx-b vis" data-tooltip="Переход открыт: игроки видят эту сцену в Нексусе"><i class="fa-solid fa-door-open"></i>открыта</span>
+        {{else}}
+          <span class="wh-nx-b shut" data-tooltip="Переход скрыт: игроки не видят эту сцену"><i class="fa-solid fa-lock"></i>скрыта</span>
+        {{/if}}
+      {{/if}}
+      {{#if hasEntry}}<span class="wh-nx-b entry" data-tooltip="Задана точка входа для телепорта токенов"><i class="fa-solid fa-flag"></i>вход</span>{{/if}}
     </div>
     {{#if hasPlayers}}
     <div class="wh-nx-players" data-tooltip="Игроки на этой сцене">
       {{#each players as |p|}}<span class="wh-nx-pc" style="--pc:{{p.color}}" data-tooltip="{{p.name}}">{{p.initials}}</span>{{/each}}
     </div>
     {{/if}}
-    <div class="wh-nx-go"><i class="fa-solid fa-person-walking-arrow-right"></i>Перейти</div>
-    <button type="button" class="wh-nx-peek" data-peek="{{id}}" data-card-tool data-tooltip="Посмотреть сцену, не перемещая токен"><i class="fa-solid fa-eye"></i></button>
-    {{#if @root.isGM}}
-    <div class="wh-nx-ctools" data-card-tool>
-      <button type="button" class="{{#if open}}on{{/if}}" data-toggleopen="{{id}}" data-tooltip="{{#if open}}Переход открыт — закрыть для игроков{{else}}Переход закрыт — открыть игрокам{{/if}}"><i class="fa-solid {{#if open}}fa-door-open{{else}}fa-door-closed{{/if}}"></i></button>
-      <button type="button" data-view="{{id}}" data-tooltip="Открыть сцену (просмотр Мастера)"><i class="fa-solid fa-map"></i></button>
-      <button type="button" data-activate="{{id}}" data-tooltip="Сделать активной для всех"><i class="fa-solid fa-bolt"></i></button>
-      <button type="button" data-setentry="{{id}}" data-tooltip="Точка входа = позиция выбранного токена (на этой сцене)"><i class="fa-solid fa-flag"></i></button>
-      {{#if subId}}<button type="button" data-unassign="{{id}}" data-group="{{groupId}}" data-tooltip="Вынуть из подгруппы"><i class="fa-solid fa-arrow-turn-up"></i></button>{{/if}}
-      <button type="button" class="bad" data-remove="{{id}}" data-group="{{groupId}}" data-tooltip="Убрать из группы"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    {{/if}}
+    <div class="wh-nx-go"><i class="fa-solid fa-person-walking-arrow-right"></i><span>Перейти</span></div>
   </div>
-  <div class="wh-nx-cname">{{name}}</div>
-</div>
+
+  <div class="wh-nx-cname" title="{{name}}">{{name}}</div>
+
+  <footer class="wh-nx-actions" data-card-tool>
+    {{#if @root.isGM}}
+      <button type="button" class="wh-nx-act vis {{#if open}}on{{/if}}" data-toggleopen="{{id}}" data-tooltip="{{#if open}}Скрыть сцену от игроков (закрыть переход){{else}}Открыть сцену игрокам в Нексусе{{/if}}">
+        <i class="fa-solid {{#if open}}fa-lock{{else}}fa-door-open{{/if}}"></i>
+        <span>{{#if open}}Скрыть{{else}}Открыть{{/if}}</span>
+      </button>
+      <button type="button" class="wh-nx-act" data-view="{{id}}" data-tooltip="Открыть сцену только на вашем экране (не переводя игроков)">
+        <i class="fa-solid fa-eye"></i>
+        <span>Обзор</span>
+      </button>
+      <button type="button" class="wh-nx-act {{#if isActive}}on{{/if}}" data-activate="{{id}}" data-tooltip="Сделать сцену активной для всех игроков">
+        <i class="fa-solid fa-bolt"></i>
+        <span>Для всех</span>
+      </button>
+      {{#unless @root.editMode}}
+      <details class="wh-nx-more">
+        <summary class="wh-nx-act more-btn" data-tooltip="Дополнительные действия со сценой" aria-label="Ещё"><i class="fa-solid fa-ellipsis"></i></summary>
+        <div class="wh-nx-more-pop">
+          <button type="button" class="{{#if hasEntry}}on{{/if}}" data-setentry="{{id}}" data-tooltip="Точка входа = позиция выбранного токена на этой сцене">
+            <i class="fa-solid fa-flag"></i><span>{{#if hasEntry}}Обновить точку входа{{else}}Задать точку входа{{/if}}</span>
+          </button>
+          {{#if subId}}
+          <button type="button" data-unassign="{{id}}" data-group="{{groupId}}" data-tooltip="Убрать сцену из подгруппы обратно в корень группы">
+            <i class="fa-solid fa-arrow-turn-up"></i><span>Из подгруппы</span>
+          </button>
+          {{/if}}
+          <button type="button" class="bad" data-remove="{{id}}" data-group="{{groupId}}" data-tooltip="Убрать карточку из этой группы (сама сцена не удалится)">
+            <i class="fa-solid fa-xmark"></i><span>Убрать из группы</span>
+          </button>
+        </div>
+      </details>
+      {{/unless}}
+    {{else}}
+      <button type="button" class="wh-nx-act full" data-peek="{{id}}" data-tooltip="Посмотреть сцену без перемещения своего токена">
+        <i class="fa-solid fa-eye"></i>
+        <span>Посмотреть сцену</span>
+      </button>
+    {{/if}}
+  </footer>
+
+  {{#if @root.editMode}}
+  <div class="wh-nx-editrow" data-card-tool>
+    <button type="button" class="wh-nx-act {{#if hasEntry}}on{{/if}}" data-setentry="{{id}}" data-tooltip="Задать точку входа по выбранному токену">
+      <i class="fa-solid fa-flag"></i><span>Точка входа</span>
+    </button>
+    {{#if subId}}
+    <button type="button" class="wh-nx-act" data-unassign="{{id}}" data-group="{{groupId}}" data-tooltip="Вынуть из подгруппы">
+      <i class="fa-solid fa-arrow-turn-up"></i><span>Вверх</span>
+    </button>
+    {{/if}}
+    <button type="button" class="wh-nx-act bad" data-remove="{{id}}" data-group="{{groupId}}" data-tooltip="Убрать из группы">
+      <i class="fa-solid fa-xmark"></i><span>Убрать</span>
+    </button>
+  </div>
+  {{/if}}
+</article>
