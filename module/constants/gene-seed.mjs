@@ -59,7 +59,20 @@ export const GENE_SEED_ORGANS = [
     effect: "Связь с ЭФМ и сенсорами силовой брони: сохраняет Nimble в силовой броне (не в Терминаторской и Экзо-Костюмах). Без брони — нагрудник AP 4.",
     auto: "Nimble в силовой броне и AP 4 на торс без брони" }
 ];
-export const GENE_ORGAN_BY_ID = Object.fromEntries(GENE_SEED_ORGANS.map(o => [o.id, o]));
+export const PRIMARIS_GENE_ORGANS = [
+  { id: "sinewCoils", n: "3а", name: "Витые Жилы (Примарис)", primaris: true,
+    effect: "Дурометаллические кабели поверх сухожилий (установка между Бископеей и Гемастаменом: Medicae−30 + For.Lore (Astartes)+0, провал — d10 урона в T). +1 Unnatural (S) и +1 Unnatural (T), +1 рана. Poor.Q: без +1 раны. Good.Q: +10 Athletics. Best.Q: как Good.Q и +10 Acrobatics.",
+    auto: "без органа −1 к Unnatural S и T, −1 Рана" },
+  { id: "magnificat", n: "3б", name: "Магнификат (Примарис)", primaris: true,
+    effect: "Доля в коре мозга, усиливающая рост и прочие импланты (установка между Бископеей и Гемастаменом: Medicae−30 + For.Lore (Astartes)+0, провал — d10 урона в T; итог всех имплантов — UnS (6) и UnT (6)). +1 Unnatural (S) и +1 Unnatural (T), +1 рана. Poor.Q: без +1 раны. Good.Q: +2 раны. Best.Q: +3 раны.",
+    auto: "без органа −1 к Unnatural S и T, −1 Рана" },
+  { id: "belisarianFurnace", n: "3в", name: "Велизариево Горнило (Примарис)", primaris: true,
+    effect: "Подключено к обоим сердцам. При уроне до Тяжело/Критически раненого состояния даёт Regeneration (+T.b) и +5×T.b на тесты Регенерации; каждый ход трейт −2 и бонус −10; затем гибернация (обычно 1/миссию). Poor.Q: Regeneration (+½T.b окр.▲) и +2×T.b. Good.Q: +30 на любые тесты регенерации. Best.Q: как Good.Q + пассивно Regeneration (+5)." }
+];
+
+export const GENE_ORGAN_BY_ID = Object.fromEntries(
+  [...GENE_SEED_ORGANS, ...PRIMARIS_GENE_ORGANS].map(o => [o.id, o])
+);
 
 // ── Мутации Геносемени легионов и орденов (числовые/отключающие части) ─────
 // off — органы, которые «не работают»; val — прибавки к ЗНАЧЕНИЮ характеристик;

@@ -15,6 +15,7 @@ const IMG = "icons/svg/item-bag.svg";
 const FX0 = { charBonusStat: "", charBonusValue: 0, armourAll: 0, fearRating: 0, sizeMod: 0 };
 import { TOAD_TRUE_FAITH } from "./toad-extra.mjs";
 import { TRUE_FAITH_BOOK_NOTES } from "./imperial-faith.mjs";
+import { SUBRACE_DATA } from "./races.mjs";
 
 const T = (name, rating, hasRating, description, benefit, source = "", effects = FX0, hasRating2 = false, rating2 = 0) => ({
   name, type: "trait", img: IMG,
@@ -415,6 +416,24 @@ export const BEASTMAN_RACE_TRAITS = [
   RT("Pestigor Mourner / Пестигор Плакальщик", "Нургл", "Cor 30, Inf 30",
     "Раз за бой или сцену после получения непоглощённого урона Пестигор может уменьшить его до 1 и на 1 Раунд удвоить свой T.b в расчёте поглощения.")
 ];
+
+export const PRIMARIS_RACE_TRAITS = (SUBRACE_DATA.primaris?.traits || []).map(tr => ({
+  name: tr.name,
+  type: "trait",
+  img: IMG,
+  folder: "Примарис",
+  folderParent: "Трейты рас",
+  system: {
+    description: "",
+    benefit: tr.benefit || "",
+    source: "Примарис",
+    hasRating: Boolean(tr.hasRating),
+    rating: Number(tr.rating) || 0,
+    hasRating2: false,
+    rating2: 0,
+    effects: { ...FX0, ...(tr.effects || {}) }
+  }
+}));
 
 // «Жабья Книга Псайкеров» (автор — Жаба): трейт Истинной Веры — доступ к Чудесам Веры.
 TRAIT_LIBRARY.push(T(TOAD_TRUE_FAITH.name, 0, false, TOAD_TRUE_FAITH.intro,

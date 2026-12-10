@@ -1,9 +1,10 @@
 // module/automation/rules/elite/zagonshchik.mjs
 // Реэкспорт данных «Загонщика» из constants/elites/zagonshchik.mjs, билдеры предметов и идемпотентная регистрация.
 
-import { ZAGONSHCHIK_ELITE, CUSTOM_ELITES } from "../../../constants/elites/zagonshchik.mjs";
+import { ZAGONSHCHIK_ELITE, COLD_TRADER_ELITE, CUSTOM_ELITES } from "../../../constants/elites/zagonshchik.mjs";
+import { eliteEmblemPath } from "../../../constants/elite-icons.mjs";
 
-export { ZAGONSHCHIK_ELITE, CUSTOM_ELITES };
+export { ZAGONSHCHIK_ELITE, COLD_TRADER_ELITE, CUSTOM_ELITES };
 
 export const IMG_TRAIT = "systems/warhammer-dbc/assets/elite-icons/elite-houndmaster.webp";
 export const IMG_TALENT = "systems/warhammer-dbc/assets/elite-icons/elite-houndmaster.webp";
@@ -33,10 +34,11 @@ function godFromReq(req, fallback) {
 
 export function buildEliteTraitItems(elite) {
   if (!elite?.name || !Array.isArray(elite.traits)) return [];
+  const img = eliteEmblemPath(elite) || IMG_TRAIT;
   return elite.traits.map(([name, text]) => ({
     name,
     type: "trait",
-    img: IMG_TRAIT,
+    img,
     folderParent: ROOT_FOLDER,
     folder: elite.name,
     system: {
@@ -55,10 +57,11 @@ export function buildEliteTraitItems(elite) {
 
 export function buildEliteTalentItems(elite) {
   if (!elite?.name || !Array.isArray(elite.talents)) return [];
+  const img = eliteEmblemPath(elite) || IMG_TALENT;
   return elite.talents.map(([name, tier, req, text, godOverride, aptsOverride]) => ({
     name,
     type: "talent",
-    img: IMG_TALENT,
+    img,
     folderParent: ROOT_FOLDER,
     folder: elite.name,
     system: {

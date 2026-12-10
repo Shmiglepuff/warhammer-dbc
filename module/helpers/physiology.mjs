@@ -4,7 +4,7 @@
 // других рас («лечится как Космодесантник», d20 на Кровотечение и т.п.).
 // Одна точка правды для листа, окна теста, автоматизации ходов, урона и лечения.
 
-import { GENE_SEED_ORGANS, resolveGeneMuts } from "../constants/gene-seed.mjs";
+import { GENE_SEED_ORGANS, PRIMARIS_GENE_ORGANS, resolveGeneMuts } from "../constants/gene-seed.mjs";
 import { getLegion, getChapter } from "../constants/legions.mjs";
 
 // Расы, которые по книге «лечатся как Космодесантник».
@@ -20,6 +20,12 @@ const ORGAN_LOSS = {
   ossmodula:   { t: 2, size: 1, nimble: 5 },
   biscopea:    { s: 2, nimble: 5 },
   haemastamen: { s: 1, t: 1 }
+};
+
+// Потери при утрате имплантов Примарис (Витые Жилы, Магнификат).
+const PRIMARIS_ORGAN_LOSS = {
+  sinewCoils: { s: 1, t: 1, wounds: 1 },
+  magnificat: { s: 1, t: 1, wounds: 1 }
 };
 
 const ARMOR_POWER = new Set(["power", "terminator", "exosuit"]);
@@ -48,6 +54,7 @@ export function physiology(actor) {
   const s = actor?.system || {};
   const race = s.race || "";
   const astartes = race === "astartes";
+  const primaris = astartes && s.subrace === "primaris";
   const gs = s.geneSeed || {};
   const legion  = astartes ? getLegion(gs.legion || "") : null;
   const chapter = legion ? getChapter(gs.legion || "", gs.chapter || "") : null;
@@ -57,14 +64,22 @@ export function physiology(actor) {
   const has  = (id) => astartes && !lost.has(id) && !off.has(id);
 
   // Потери от отсутствующих органов (только утраченных/выключенных).
-  const delta = { s: 0, t: 0, size: 0, nimble: 0 };
-  if (astartes) for (const [id, l] of Object.entries(ORGAN_LOSS)) {
-    if (has(id)) continue;
-    delta.s -= l.s || 0; delta.t -= l.t || 0; delta.size -= l.size || 0; delta.nimble -= l.nimble || 0;
+  const delta = { s: 0, t: 0, size: 0, nimble: 0, wounds: 0 };
+  if (astartes) {
+    for (const [id, l] of Object.entries(ORGAN_LOSS)) {
+      if (has(id)) continue;
+      delta.s -= l.s || 0; delta.t -= l.t || 0; delta.size -= l.size || 0; delta.nimble -= l.nimble || 0;
+    }
+    if (primaris) {
+      for (const [id, l] of Object.entries(PRIMARIS_ORGAN_LOSS)) {
+        if (has(id)) continue;
+        delta.s -= l.s || 0; delta.t -= l.t || 0; delta.wounds -= l.wounds || 0;
+      }
+    }
   }
 
   return {
-    race, astartes, legion, chapter, muts, lost, off, has, delta,
+    race, astartes, primaris, legion, chapter, muts, lost, off, has, delta,
     bleedD20:     has("larraman") || BLEED_D20.has(race),
     bleedStop:    has("larraman") || BLEED_STOP.has(race),
     healAsMarine: has("heart2") || MARINE_HEAL.has(race),
@@ -78,10 +93,17 @@ export function physiology(actor) {
   };
 }
 
-/** Состояние органов для панели листа. */
+/** Состояние органов для панели листа (для Примарис 3 органа вставляются между Бископеей и Гемастаменом). */
 export function organRows(actor) {
   const p = physiology(actor);
-  return GENE_SEED_ORGANS.map(o => ({
+  const baseList = p.primaris
+    ? [
+        ...GENE_SEED_ORGANS.slice(0, 3),
+        ...PRIMARIS_GENE_ORGANS,
+        ...GENE_SEED_ORGANS.slice(3)
+      ]
+    : GENE_SEED_ORGANS;
+  return baseList.map(o => ({
     ...o,
     lost: p.lost.has(o.id),
     off:  p.off.has(o.id),

@@ -5,6 +5,7 @@ import { shipQualityMods, qualityOptionsFor, effectiveWeapon,
          clampQuality, QUALITY_LABELS }                     from "../../constants/ship-quality.mjs";
 import { SHIP_PROPERTIES, SHIP_PROPERTIES_LIST }            from "../../constants/ship-properties.mjs";
 import { buildCargoTypeOptions, getCargoType, cargoRarity, SHIP_MOD_CHARS } from "../../constants/ship.mjs";
+import { CARGO_FACTIONS } from "../../constants/ship-cargo-catalog.mjs";
 import { TORPEDO_WARHEADS, TORPEDO_NAV_SYSTEMS,
          torpedoProfile }                                   from "../../constants/ship-combat.mjs";
 import { BODY_TYPES, ZONES, STAR_CLASSES, BODY_SIZES, GRAVITY,
@@ -107,6 +108,7 @@ export function applyShipSpaceContext(item, context) {
     context.cargoTypeOptions = buildCargoTypeOptions(sys.cargoType);
     context.cargoTypeInfo    = getCargoType(sys.cargoType);
     context.cargoRarityInfo  = cargoRarity(sys);
+    context.cargoFactions    = CARGO_FACTIONS;
     const qty = Math.max(0, Number(sys.quantity) || 0);
     context.cargoTotalLc    = (Number(sys.lc) || 0) * qty;
     context.cargoTotalPrice = (Number(sys.price) || 0) * qty;

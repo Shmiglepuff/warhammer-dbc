@@ -285,6 +285,17 @@ export function createEliteEngineHubClass() {
         const stageLocked = def.hasStages && (Number(sp.minStage) || 0) > state.stage;
         let extraLack = false;
         const extraBadges = [];
+        const minReqHints = [];
+        if (sp.minCounter) {
+          for (const [mk, mv] of Object.entries(sp.minCounter)) {
+            const mDef = def.counters.find(c => c.key === mk);
+            const mNeed = Math.max(0, Number(mv) || 0);
+            if ((Number(state.counters[mk]) || 0) < mNeed) {
+              extraLack = true;
+              minReqHints.push(`Требуется «${mDef?.label || mk}» ≥ ${mNeed}`);
+            }
+          }
+        }
         if (sp.extraCost) {
           for (const [ek, ev] of Object.entries(sp.extraCost)) {
             const eDef = def.counters.find(c => c.key === ek);
@@ -305,6 +316,7 @@ export function createEliteEngineHubClass() {
             </div>
             <div class="wda-spend-desc">${esc(sp.text)}</div>
             ${stageLocked ? `<div class="wda-stage-lock">Требуется Стадия Пакта ${esc(sp.minStage)}</div>` : ""}
+            ${minReqHints.length ? `<div class="wda-stage-lock">${esc(minReqHints.join(" · "))}</div>` : ""}
           </button>`;
       }).join("");
 

@@ -7,6 +7,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import { SHIP_PROPERTIES } from "./ship-properties.mjs";
+import { SHIP_CARGO_PRESETS } from "./ship-cargo-catalog.mjs";
 import { applyCatalogOverlay } from "./catalog/apply-catalog.mjs";
 
 const IMG = "icons/svg/item-bag.svg";
@@ -817,4 +818,7 @@ const _SHIP_EQUIPMENT = [
   E(SNAR_STAT, "Двойной Трон", { ct:"equipment", lc:2, r:3, desc:"Обладатель Psyniscience ведёт корабль по правилам Навигатора. Poor: варп-навигация −10. Good: читает навигаторские карты как навигатор дома. Best: использует Psyniscience и Navigation (Warp) самого пленного навигатора." })
 ];
 
-export const SHIP_EQUIPMENT = applyCatalogOverlay(_SHIP_EQUIPMENT, { pack: "ship-components", extra: [] });
+export const SHIP_EQUIPMENT = applyCatalogOverlay(
+  [..._SHIP_EQUIPMENT, ...SHIP_CARGO_PRESETS],
+  { pack: "ship-components", extra: [] }
+);

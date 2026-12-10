@@ -12,10 +12,68 @@ import {
   resolveRequestQuality,
   creationGearRequest,
   effectiveGearRarity,
-  creationGearDocAllowed
+  creationGearDocAllowed,
+  isPrimarisContext
 } from "./gear-rules.mjs";
 
-const GEAR_PACK_NAMES = ["weapons", "armor", "gear", "ammunition", "shields", "tools", "armour-systems"];
+const GEAR_PACK_NAMES = ["weapons", "armor", "gear", "ammunition", "shields", "tools", "armour-systems", "weapon-mods"];
+
+/** Стартовое снаряжение расы Астартес для начинающего игру Примарис (Mk X Primaris + альтернативный выбор оружия). */
+export const PRIMARIS_RACE_GEAR = "Mk X Primaris, L. Bolter или L. Bolt Pistol или L. Heavy Bolt Pistol или L. Bolt Rifle, Astartes Combat Knife";
+
+const PRIMARIS_ARCH_GEAR = {
+  chosen:   "L. Chain Weapon (до R1) или L. Flamer или Pyreblaster, L. Meltagun или L. Plasmagun или Plasma Incinerator или Assault Plasma Incinerator или Melta Rifle",
+  seeker:   "L. Combi-Bolter / L. Storm Bolter / L. Stalker Bolter / Atrox Bolt Rifle / Auto Bolt Rifle / Heavy Bolt Rifle / Shrike Bolt Rifle / Las-Fusil; +Ammo Selector; 4 магазина болтов до R2 и 2 до R3 или 20 обойм Хот-Шот Дампер для Лаз Фузеи за каждую замену магазина болтов R2 и 40 за каждую замену болтов R3; L. Combi-Flamer (Best.Q) / L. Combi-Melta (Good.Q) / L. Combi-Plasma / L. Auxiliary Grenade Launcher (Best.Q)",
+  havoc:    "L. Heavy Bolter / L. Plasma Cannon / L. Multimelta / L. Autocannon / Assault Bolter / Plasma Exterminator / Heavy Melta Rifle / Accelerator Autocannon, Backpack Feed или Heavy Power Cable",
+  sorcerer: "L. Bolt Pistol или Heavy Bolt Pistol, L. Force Weapon (до R4)"
+};
+
+const PRIMARIS_ARCH_BY_NAME = {
+  "избранный": "chosen",
+  "искатель":  "seeker",
+  "хавок":     "havoc",
+  "чародей":   "sorcerer"
+};
+
+/**
+ * Разделяет строку снаряжения на верхнем уровне по `,` и `;` (не разрывая текст внутри скобок).
+ */
+function splitGearTopSegments(str) {
+  const out = [];
+  let depth = 0, cur = "";
+  for (const ch of String(str || "")) {
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    if (depth === 0 && (ch === "," || ch === ";")) {
+      if (cur.trim()) out.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/**
+ * Заменяет стартовое снаряжение архетипа для Примарис:
+ * - применяет альтернативные наборы оружия Избранного, Искателя, Хавока и Чародея;
+ * - убирает дублирующуюся стартовую броню архетипа (напр. Scout Carapace или L. Power Armour (Эгида)),
+ *   поскольку любой выбор стартовой брони Примарис заменяется на Mk X Primaris.
+ */
+export function primarisOverrideArchGear(arch, archKey = "") {
+  const key = String(archKey || "").trim().toLowerCase()
+    || PRIMARIS_ARCH_BY_NAME[String(arch?.name || "").trim().toLowerCase()]
+    || "";
+  const raw = PRIMARIS_ARCH_GEAR[key] ?? String(arch?.gear || "");
+  if (!raw.trim()) return "";
+  const kept = splitGearTopSegments(raw).filter(seg => {
+    if (/модификац|систем[а-я]*\s+для\s+брони|шлем-череп|интегрирован/i.test(seg)) return true;
+    if (/терминатор|экзо[\s-]?костюм|terminator|exo[\s-]?suit/i.test(seg)) return true;
+    return !/\b(?:power\s+armou?r|scout\s+carapace|carapace|flak\s+armou?r|mesh\s+armou?r)\b|силов[а-я]*\s+брон|панцирь\s+скаут/i.test(seg);
+  });
+  return kept.join(", ");
+}
 
 const LINKED_CUSTODES_WEAPONS = {
   "Копьё Стража": "Болт-Каст (Копьё Стража)",
@@ -25,10 +83,30 @@ const LINKED_CUSTODES_WEAPONS = {
   "Executioner Pistol / Пистолет Палача (проф. 1: Болт)": "Пистолет Палача (проф. 2: Игла)"
 };
 
-// Локальные псевдонимы стартового снаряжения (Мандрагора и др.), чтобы резолвились без правки констант.
+// Локальные псевдонимы стартового снаряжения (Мандрагора, Примарис, Астартес), чтобы точно резолвились в паках.
 const EXTRA_GEAR_ALIASES = {
   "glimmersteel blade": "блестящий клинок",
-  "xenohide tunic": "туника из ксеношкуры"
+  "xenohide tunic": "туника из ксеношкуры",
+  "stalker bolter": "сталкер болтер",
+  "atrox bolt rifle": "болт винтовка атрокс",
+  "storm bolter": "шторм болтер",
+  "ammo selector": "селектор патронов",
+  "mk x primaris": "мк x примарис",
+  "heavy bolt pistol": "тяжёлый болт пистолет",
+  "bolt rifle": "болт винтовка",
+  "auto bolt rifle": "авто болт винтовка",
+  "heavy bolt rifle": "тяжёлая болт винтовка",
+  "shrike bolt rifle": "болт винтовка сорокопут",
+  "las fusil": "лаз фузея",
+  "assault bolter": "штурмовой болтер",
+  "pyreblaster": "пиробластер",
+  "plasma incinerator": "плазменный испепелитель",
+  "assault plasma incinerator": "штурмовой плазменный испепелитель",
+  "heavy plasma incinerator": "тяжёлый плазменный испепелитель",
+  "plasma exterminator": "плазменный экстерминатор",
+  "melta rifle": "мельта винтовка",
+  "heavy melta rifle": "тяжёлая мельта винтовка",
+  "accelerator autocannon": "ускорительная автопушка"
 };
 
 const normGear = s => String(s || "").toLowerCase().replace(/[‑–—]/g, "-")
@@ -99,8 +177,13 @@ function resolveGearEntries(layout, choiceDefs, picks, fallbackFirst = false) {
   });
 }
 
-function composeCreationGearRaw({ race, past, sub, arch }) {
-  const archGear = String(arch?.gear || "").replace(/как у Еретеха \(корбук, стр\. 20\),?\s*(?:но без запретных томов:\s*)?/i, "");
+function composeCreationGearRaw({ race, past, sub, arch, archKey = "", subKey = "" }) {
+  const isPrimaris = isPrimarisContext({ sub, subKey });
+  const archGearBase = isPrimaris
+    ? primarisOverrideArchGear(arch, archKey)
+    : String(arch?.gear || "");
+  const archGear = archGearBase.replace(/как у Еретеха \(корбук, стр\. 20\),?\s*(?:но без запретных томов:\s*)?/i, "");
+  const raceGear = isPrimaris ? PRIMARIS_RACE_GEAR : String(race?.gear || "");
   const subGear = Array.isArray(sub?.gear) ? sub.gear.filter(Boolean).join(", ") : String(sub?.gear || "");
   if (sub?.replacesBaseGear) {
     // Субраса вроде Мандрагоры заменяет боевое стартовое снаряжение, сохраняя лишь базовые «снаряжение и инструменты».
@@ -112,7 +195,7 @@ function composeCreationGearRaw({ race, past, sub, arch }) {
     return { archGear: "", archHasArmor: /armou?r|броня|доспех|панцирь|tunic|туника/i.test(subGear), raw };
   }
   const archHasArmor = /armou?r|броня|доспех|панцирь/i.test(archGear);
-  const raw = [archGear, race?.gear, past?.gear, subGear].filter(Boolean).join(", ");
+  const raw = [archGear, raceGear, past?.gear, subGear].filter(Boolean).join(", ");
   return { archGear, archHasArmor, raw };
 }
 
@@ -120,6 +203,7 @@ function extractGearRequests(resolved) {
   const requests = [];
   for (let ri = 0; ri < resolved.length; ri++) {
     const r = resolved[ri];
+    if (/хот-?шот\s+дампер/i.test(r)) continue;
     if (!/люб|модификац|доз|магазин|бионик|биоимплант|кибернетик|мехадендрит|элемент|предмет[а-я]*\s+арсенала|стандартных|снаряжения|броня до|комплект брони|оружие типа|ядов/i.test(r)) continue;
     const isArsenal = /элемент[а-я]*\s+арсенала|предмет[а-я]*\s+арсенала/i.test(r);
     const kind = isArsenal ? "any"
@@ -137,8 +221,8 @@ function extractGearRequests(resolved) {
 
 export class GearGrantCreationMixin {
   /** Модель этапа снаряжения: те же исходные строки и правила, что при выдаче. */
-  _buildCreationGearPlan({ race, past, sub, arch, isAstartes, picks = [] }) {
-    const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch });
+  _buildCreationGearPlan({ race, past, sub, arch, archKey = "", subKey = "", isAstartes, picks = [] }) {
+    const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch, archKey, subKey });
     const { layout, choiceDefs } = parseGearLayout(raw, s => this._splitTopLevel(s));
     const resolved = resolveGearEntries(layout, choiceDefs, picks, true);
     const requests = extractGearRequests(resolved);
@@ -152,11 +236,11 @@ export class GearGrantCreationMixin {
    * с итоговым списком (нераспознанное/«любое»/количества — выдаются вручную).
    */
   async _grantCreationGear({
-    race, past, sub, arch, isAstartes,
+    race, past, sub, arch, archKey = "", subKey = "", align = "", isAstartes,
     raceKey = "", ynnariPast = "", harlequinPast = "", harlequinMasque = "", aeldariOrigin = null,
-    gearPicks = null, gearLibraryPicks = null
+    talents = null, gearPicks = null, gearLibraryPicks = null
   }) {
-    const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch });
+    const { archGear, archHasArmor, raw } = composeCreationGearRaw({ race, past, sub, arch, archKey, subKey });
     if (!raw.trim() && !isAstartes) return 0;
 
     const { layout, choiceDefs } = parseGearLayout(raw, s => this._splitTopLevel(s));
@@ -187,12 +271,12 @@ export class GearGrantCreationMixin {
         const s = cleanGearName(txt), legion = isAstartes || /^\s*L\./i.test(txt);
         const rawKey = normGear(s);
         const k = normGear(EXTRA_GEAR_ALIASES[rawKey] || GEAR_NAME_ALIASES[rawKey] || s);
-        if (index.has(k)) return index.get(k);
         if (legion) {
           const variants = all.filter(r => /астартес/i.test(r.name));
           const hit = variants.find(r => r.name.split("/").some(p => normGear(p).replace(/ астартес/g, "").trim() === k));
           if (hit) return hit;
         }
+        if (index.has(k)) return index.get(k);
         for (const [name, ref] of index) {
           if (k.length > 4 && (name.includes(k) || k.includes(name)) && Math.abs(name.length - k.length) < 6) return ref;
         }
@@ -207,7 +291,8 @@ export class GearGrantCreationMixin {
       const toCreate = [];
       const requests = extractGearRequests(resolved);
       const libraryPicks = gearLibraryPicks ?? await this._promptGearLibraryChoices(requests, {
-        race, past, sub, arch, isAstartes, raceKey, ynnariPast, harlequinPast, harlequinMasque, aeldariOrigin
+        race, past, sub, arch, archKey, subKey, align, isAstartes, raceKey, ynnariPast, harlequinPast, harlequinMasque, aeldariOrigin,
+        talents, actorItems: [...this.actor.items]
       });
 
       // Батч-загрузка документов выбранных из библиотеки предметов (1 RTT вместо N).

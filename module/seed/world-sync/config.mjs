@@ -179,8 +179,9 @@ export const ACTOR_SYNC_KEYS = Object.freeze({
     "modChar", "modValue", "shipProps", "hull", "chars", "weapon", "book", "source"
   ]),
   cargo: Object.freeze([
-    "description", "notes", "cargoType", "lc", "rarity", "baseRarity",
-    "shipSupply", "xenos", "astartes", "price", "origin", "consignee", "book", "source"
+    "description", "notes", "cargoType", "lc", "rarity", "rarityManual", "baseRarity",
+    "shipSupply", "xenos", "astartes", "archeotech", "contraband", "heretical", "perishable", "volatile",
+    "price", "origin", "consignee", "buyers", "book", "source"
   ]),
   vehicleGear: Object.freeze([
     "description", "availability", "category", "compatible",

@@ -44,10 +44,11 @@ const SPEC_RU = {
   stellar: "звёздн", "low gothic": "низкий готик", "high gothic": "высокий готик", thoughtmark: "мыслезнак",
   "chaos marks": "хаос", archeotech: "археотех", occult: "оккульт", legend: "легенд", genetics: "генетик",
   xenobiology: "ксенобиолог", "imperial guard": "гвард", ecclesiarchy: "экклезиарх", administratum: "администрат",
-  underworld: "преступн", cryptology: "криптолог", astromancy: "астромант", tech: "тех", imperialis: "империал"
+  underworld: "преступн", cryptology: "криптолог", astromancy: "астромант", tech: "тех", imperialis: "империал",
+  merchant: "торгов", intrigue: "интриг", nobility: "знат", bureaucracy: "бюрократ"
 };
 const RANK_BONUS = { knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 };
-const rankOk = (rank, need) => rank && rank !== "untrained" && (RANK_BONUS[rank] ?? -1) >= need;
+const rankOk = (rank, need) => Boolean(rank && rank !== "untrained" && (RANK_BONUS[rank] ?? -1) >= need);
 const GOD_PREFIX_RE = /^(?:Кхорн|Слаанеш|Нургл|Тзинч|Неделимый|Доблесть|Стойкость|Чистота|Совершенство|Прозрение|Вера|Нет|None|—|-)$/i;
 const VIRTUE_ALIASES = {
   "доблесть": "valour", "стойкость": "fortitude", "чистота": "perfection", "совершенство": "perfection",
@@ -186,6 +187,29 @@ function splitTopLevelSimple(str) {
   return out;
 }
 
+function splitTopLevelOr(str) {
+  const s = String(str || "");
+  const out = [];
+  let depth = 0, last = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0) {
+      const m = s.slice(i).match(/^\s+или\s+/i);
+      if (m) {
+        const part = s.slice(last, i).trim();
+        if (part) out.push(part);
+        i += m[0].length - 1;
+        last = i + 1;
+      }
+    }
+  }
+  const tail = s.slice(last).trim();
+  if (tail) out.push(tail);
+  return out.length ? out : [s.trim()].filter(Boolean);
+}
+
 export function eliteReqRows(entry, actor, split = splitTopLevelSimple, opts = {}) {
   const rows = [];
   const exoBypassPath = exoditeIgnoresPathReq(actor, entry);
@@ -198,7 +222,7 @@ export function eliteReqRows(entry, actor, split = splitTopLevelSimple, opts = {
       rows.push({ text: tok, ok: true, have: "Экзодит (игнор Пути)" });
       continue;
     }
-    const alts = tok.includes("(") ? [tok] : tok.split(/\s+или\s+/i).map(t => t.trim()).filter(Boolean);
+    const alts = splitTopLevelOr(tok);
     const res = alts.map(t => checkToken(t, actor, opts));
     if (res.every(r => r.skip)) continue;
     const active = res.filter(r => !r.skip);

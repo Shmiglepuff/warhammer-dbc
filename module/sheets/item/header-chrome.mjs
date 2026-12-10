@@ -253,6 +253,17 @@ export function buildItemHeader(item) {
       add("Кол-во", qty);
       add("R", rr.known ? rr.value : "?", rr.manual ? "Редкость задана вручную" : "Авторасчёт редкости", "pen");
       if (Number(s.price) > 0) add("Цена", `${s.price} (${s.price * qty})`);
+      if (s.buyers || ct?.buyers) add("Сбыт", s.buyers || ct.buyers, "Фракции-покупатели");
+      const risks = [
+        s.archeotech && "Археотех",
+        s.xenos && "Ксено",
+        s.astartes && "Астартес",
+        s.contraband && "Контрабанда",
+        s.heretical && "Ересь",
+        s.volatile && "Опасный",
+        s.perishable && "Хрупкий"
+      ].filter(Boolean);
+      if (risks.length) add("Свойства", risks.join(", "), "Особые свойства и риски груза", (s.heretical || s.contraband || s.volatile) ? "warn" : "");
       break;
     }
     case "component": {

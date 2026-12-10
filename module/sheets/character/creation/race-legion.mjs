@@ -48,7 +48,18 @@ export class RaceLegionCreationMixin {
     if (Object.keys(upd).length) await this.actor.update(upd);
     const sub = SUBRACE_DATA[this.actor.system.subrace] || null;
     const raceTraits = filterRemovedTraits(race.traits || [], sub);
-    const n  = await this._createTraitsFromList(raceTraits, race.label || raceKey);
+    let n  = await this._createTraitsFromList(raceTraits, race.label || raceKey);
+    if (this.actor.system.subrace === "primaris" && sub?.traits?.length) {
+      // Обновляем устаревшие имена/эффекты старой версии Примарис (Сухожильные Катушки / Велизарианская Печь / старый Магнификат)
+      const legacyPrimaris = this.actor.items.filter(i =>
+        i.type === "trait" && (
+          /Сухожильные Катушки|Велизарианская Печь/i.test(String(i.name || ""))
+          || (/^Magnificat\b|Магнификат/i.test(String(i.name || "")) && Number(i.system?.effects?.woundsBonus) === 3)
+        )
+      ).map(i => i.id);
+      if (legacyPrimaris.length) await this.actor.deleteEmbeddedDocuments("Item", legacyPrimaris);
+      n += await this._createTraitsFromList(sub.traits, sub.label || "Примарис");
+    }
     const nt = await this._applyStartingTalents(race.talents || [], race.label || raceKey);
     ui.notifications.info(`🧬 ${race.label}: характеристик ${Object.keys(upd).length}, Черт ${n}, Талантов ${nt}.`);
   }

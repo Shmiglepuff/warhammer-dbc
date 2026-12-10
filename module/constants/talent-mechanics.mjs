@@ -142,7 +142,7 @@ export const TALENT_MECH = {
                                 { char: ["inf"], mod: 10, when: "Реквизиция в участке Арбитрес любого мира (кап +20 со Значком)" }] },
   "Amputator Drill":   { roll: ({ isMelee, weapon }) => (!isMelee && (weapon.system.weaponType === "solid" || /дробовик|shotgun/i.test(weapon.name || ""))) ? { label: "Amputator Drill: патроны Ампутатор +1 Pen (итого +3 Pen); 1/Ход смена типа патронов / Chamber In свободным действием" } : null },
   "Letter of the Lex": { test: [{ char: ["inf"], mod: 10, when: "Давление со ссылкой на Лекс Империалис (кап +20 с Ордером и Значком; Ордер за 10 мин)" }] },
-  "Veteran of Two Eras": { test: [{ skill: ["charm", "command"], mod: 10, when: "общение с братьями-Перворождёнными (носит Mk I–VIII и Терминатор без подгонки)" }] },
+  "Veteran of Two Eras": { test: [{ skill: ["charm", "command"], mod: 10, when: "общение с братьями-Перворождёнными (носит обычную силовую броню Mk I–VIII без доводки)" }] },
   "Angels of Death":   { test: [{ skill: ["intimidate"], mod: 10, when: "после личного убийства врага (также +1 SPD и +10 к Натиску до конца след. Хода)" }],
                          hit: [{ melee: true, rof: ["charge"], mod: 10, when: "после личного убийства врага до конца след. Хода (+1 SPD)" }] },
   "Rite of Calibration": { test: [{ skill: ["techUse"], mod: 0, when: "10 мин калибровки: +5 к атакам оружия или +1 AP одной зоны брони (1 предмет, не скл. с Blessing of Steel)" }] },

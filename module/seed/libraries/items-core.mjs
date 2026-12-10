@@ -367,14 +367,15 @@ export function registerCoreItemSeeders() {
     }
   });
 
-  // ─── Расовые Черты субрас Зверолюдов (вложенная папка «Трейты рас → Зверолюды») ─
-  registerSeeder("traits+mutations", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "elite-archetypes-aeldari.mjs", "mutations.mjs", "traits-library.mjs", "toad-extra.mjs", "loyalists.mjs", ...CATALOG_WATCH_FILES], async () => {
+  // ─── Расовые Черты субрас (Зверолюды, Примарис) и Черты Книги Трона / Элитных архетипов ─
+  registerSeeder("traits+mutations", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "constants/elites/zagonshchik.mjs", "constants/elites/cold-trader.mjs", "elite-archetypes-aeldari.mjs", "mutations.mjs", "traits-library.mjs", "races.mjs", "toad-extra.mjs", "loyalists.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { ELITE_TRAITS_LIBRARY } = await import("../../constants/elite-archetypes.mjs");
     const { LOYALIST_TRAITS_LIBRARY } = await import("../../constants/loyalists.mjs");
     const { GOD_GIFT_LIBRARY, MUTATION_LIBRARY } = await import("../../constants/mutations.mjs");
-    const { BEASTMAN_RACE_TRAITS } = await import("../../constants/traits-library.mjs");
+    const { BEASTMAN_RACE_TRAITS, PRIMARIS_RACE_TRAITS } = await import("../../constants/traits-library.mjs");
     if (!game.user.isGM) return;
     await _fillModLibrary("warhammer-dbc.traits", BEASTMAN_RACE_TRAITS);
+    await _fillModLibrary("warhammer-dbc.traits", PRIMARIS_RACE_TRAITS);
     await _fillModLibrary("warhammer-dbc.traits", LOYALIST_TRAITS_LIBRARY);
     await _fillModLibrary("warhammer-dbc.traits", ELITE_TRAITS_LIBRARY);
     // Мутации (стр. 440-452) и Дары Богов (стр. 453-460) — общий компендиум,

@@ -67,9 +67,11 @@ export async function resetEngineState(actor, engineKey) {
   const nextCounters = {};
   for (const cDef of def.counters) {
     const cap = Math.max(0, Number(cur.caps[cDef.capKey]) || 0);
-    nextCounters[cDef.key] = typeof cDef.resetTo === "number"
-      ? clamp(cDef.resetTo, 0, cap)
-      : (cDef.resetTo === "max" ? cap : 0);
+    nextCounters[cDef.key] = cDef.resetTo === "keep"
+      ? clamp(cur.counters[cDef.key] ?? 0, 0, cap)
+      : (typeof cDef.resetTo === "number"
+        ? clamp(cDef.resetTo, 0, cap)
+        : (cDef.resetTo === "max" ? cap : 0));
   }
   const nextToggles = {};
   for (const tDef of (def.toggles || [])) {
@@ -193,6 +195,24 @@ export async function spendEngineAction(actor, engineKey, spendIndex) {
     return { ok: false, reason: "stage-too-low", requiredStage: reqStage, currentStage: cur.stage, state: cur };
   }
 
+  const minReqs = spend.minCounter && typeof spend.minCounter === "object" ? Object.entries(spend.minCounter) : [];
+  for (const [mk, mv] of minReqs) {
+    const mNeed = Math.max(0, Number(mv) || 0);
+    const mAvail = Number(cur.counters[mk]) || 0;
+    if (mAvail < mNeed) {
+      const mDef = def.counters.find(c => c.key === mk);
+      globalThis.ui?.notifications?.warn?.(`${def.name}: «${spend.name}» требует «${mDef?.label || mk}» не ниже ${mNeed} (сейчас: ${mAvail}).`);
+      return {
+        ok: false,
+        reason: "counter-too-low",
+        counter: mk,
+        required: mNeed,
+        available: mAvail,
+        state: cur
+      };
+    }
+  }
+
   const counterKey = spend.counter || def.primaryCounter;
   const counterDef = def.counters.find(c => c.key === counterKey) || def.counters[0];
   const cost = spend.cost != null ? Math.max(0, Number(spend.cost) || 0) : 1;
@@ -273,6 +293,18 @@ export async function spendEngineAction(actor, engineKey, spendIndex) {
     nextState = { ...nextState, toggles: { ...nextState.toggles, [tk]: tv } };
     const tDef = (def.toggles || []).find(t => t.key === tk);
     effects.push(`${tDef?.label || tk}: ${tv ? "активно" : "отключено"}`);
+  }
+  if (spend.fx?.adjustCounter) {
+    const ak = spend.fx.adjustCounter.key;
+    const ad = Number(spend.fx.adjustCounter.delta) || 0;
+    const aDef = def.counters.find(c => c.key === ak);
+    if (aDef && ad !== 0) {
+      const aCap = Number(cur.caps[aDef.capKey]) || 0;
+      const before = Number(nextState.counters[ak]) || 0;
+      nextState = mutateEngineCounter(nextState, ak, ad, aCap);
+      const after = Number(nextState.counters[ak]) || 0;
+      effects.push(`${aDef.label}: ${before} → ${after}/${aCap}`);
+    }
   }
   if (spend.fx?.clearAllFatigue) {
     const curFatigue = Number(actor.system?.fatigue?.value) || 0;

@@ -115,8 +115,9 @@ export const SHIELD_SYNC_KEYS = [
 ];
 
 export const CARGO_SYNC_KEYS = [
-  "cargoType", "lc", "rarity", "baseRarity", "shipSupply",
-  "xenos", "astartes", "price", "origin", "consignee",
+  "cargoType", "lc", "rarity", "rarityManual", "baseRarity", "shipSupply",
+  "xenos", "astartes", "archeotech", "contraband", "heretical", "perishable", "volatile",
+  "price", "origin", "consignee", "buyers",
   "description", "notes", "book", "source"
 ];
 

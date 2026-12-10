@@ -1,8 +1,8 @@
-# Warhammer DBC — Полная карта системы (`v0.6.5`)
+# Warhammer DBC — Полная карта системы (`v0.6.7`)
 
 > **Назначение документа:** точный навигатор по всей кодовой базе **Warhammer DBC** (Foundry VTT v13–v14) для быстрого поиска нужной механики, безопасного редактирования и контроля границ между блоками.
 >
-> **Снимок кодовой базы (`v0.6.5`):** `697` runtime `.mjs` файлов (`696` в `module/` + `warhammer-dbc.mjs`), `116` шаблонов `.hbs` (**0** шаблонов ≥ 300 строк), `100` CSS-файлов (сшиваются в 2 файла на релизе), `25` встроенных LevelDB-компендиумов (`7 600` документов), **48** тонких фасадов с модульными блоками, `0` циклических зависимостей, `0` битых импортов, `0` XSS-точек.
+> **Снимок кодовой базы (`v0.6.7`):** `702` runtime `.mjs` файлов (`701` в `module/` + `warhammer-dbc.mjs`), `118` шаблонов `.hbs` (**0** шаблонов ≥ 300 строк), `100` CSS-файлов (сшиваются в 2 файла на релизе), `25` встроенных LevelDB-компендиумов (`7 600` документов), **48** тонких фасадов с модульными блоками, `0` циклических зависимостей, `0` битых импортов, `0` XSS-точек.
 
 ---
 
@@ -28,10 +28,10 @@
 | **Ожёг Души (Soul Burn) и поглощение Очками Боли Друкхари** | `module/combat/soul-burn.mjs`, `module/hooks/soul-burn.mjs`, `module/helpers/socket-auth/validate-soul-burn.mjs` |
 | **Парный бой (Two-Weapon) и Кнопки чата (перебросы, страх, пси-защита, контратака)** | `module/automation/combat/two-weapon/` (`classifiers`, `rules`, `dialog`), `module/automation/combat/chat-actions/` (`card-parser`, `rerolls`, `psy-defense`, `fear`, `counter-attack`, `inject`) |
 | **Бой на технике (вираж, таран, попадания, ремонт, стрельба) и лист техники** | `module/combat/vehicle/` (`swerve`, `terrain`, `ram`, `damage`, `fire`, `repair`), `module/sheets/vehicle-sheet.mjs`, `module/sheets/vehicle/*`, `module/apps/vehicle-hud.mjs` |
-| **Космический бой, корабли, верфь, ангар МЛА, экипаж, лист корабля** | `module/sheets/ship-sheet.mjs`, `module/sheets/ship/*`, `module/apps/ship-hud.mjs`, `module/constants/ship-models.mjs`, `module/constants/ship-components.mjs` |
+| **Космический бой, корабли, верфь, ангар МЛА, трюм и грузы (69 пресетов)** | `module/sheets/ship-sheet.mjs`, `module/sheets/ship/*`, `module/apps/ship-hud.mjs`, `module/constants/ship-models.mjs`, `module/constants/ship-components.mjs`, `module/constants/ship-cargo-catalog.mjs` |
 | **Отряды и приказы Командования (Command Console)** | `module/combat/command/` (`schema`, `relay`, `store`, `rolls`, `actions`, `morale-talents`, `turn-hook`), `module/apps/command-console.mjs`, `module/apps/command/{context,wire}.mjs` |
 | **Активные Эффекты (AE) автоматизации и производный снимок `system.wda`** | `module/automation/core/derived/` (`ability-index`, `snapshot-schema`, `snapshot`, `propagation`, `frenzy`, `movement-ablative`), `module/automation/core/derived/ae/` (`modes-collect`, `key-classifier`, `appliers-stats`, `appliers-combat`) |
-| **Элитные архетипы (150 элиток) и Хаб Движков Элиток** | `module/constants/elite-archetypes.mjs`, `module/automation/apps/elite-hub/` (`definitions`, `defs-core`, `defs-expansions`, `state`, `actions`, `view`), `module/automation/rules/elite/*`, `module/sheets/character/elite-{become,requirements}.mjs` |
+| **Элитные архетипы (151 элитка) и Хаб Движков Элиток** | `module/constants/elite-archetypes.mjs`, `module/constants/elites/{zagonshchik,cold-trader}.mjs`, `module/automation/apps/elite-hub/` (`definitions`, `defs-core`, `defs-expansions`, `state`, `actions`, `view`), `module/automation/rules/elite/*`, `module/sheets/character/elite-{become,requirements}.mjs` |
 | **Миньоны / Спутники (связывание, общая инициатива, UI)** | `module/automation/apps/minions/` (`links`, `rules`, `initiative`, `conditions-ui`, `templates`, `view`) |
 | **Импланты, Био-Скан (SVG тела) и окно Хирургеона** | `module/constants/implants.mjs`, `module/constants/implant-mechanics.mjs`, `module/constants/body-map.mjs`, `module/sheets/bioscan.mjs`, `module/apps/surgeon.mjs` |
 | **Лоялисты (Throne of the Damned: движки, Чудеса Веры, Святые, Порча)** | `module/constants/loyalist-affiliations.mjs`, `module/constants/loyalist-engines/*`, `module/loyalists/` (`throne`, `engine`, `engines`, `faith`, `fate`, `saint`, `corruption`, `boot`) |
@@ -249,6 +249,6 @@ flowchart LR
 ```powershell
 npm.cmd run check       # Синтаксис всех .mjs файлов (745+ файлов)
 npm.cmd test            # Полный прогон всех unit/regression/architecture тестов
-npm.cmd run validate    # Граф импортов, 0 циклов, 25 паков, 94 свойства, 150 элиток, XSS-сканер, CSS-токены
+npm.cmd run validate    # Граф импортов, 0 циклов, 25 паков, 94 свойства, 151 элитка, XSS-сканер, CSS-токены
 npm.cmd run release     # Сборка чистого оптимизированного релиза в dist/warhammer-dbc/
 ```

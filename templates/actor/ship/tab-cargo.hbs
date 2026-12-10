@@ -26,13 +26,15 @@
       <section class="shx-panel">
         <header class="shx-ph"><i class="fa-solid fa-box-open"></i><span>Грузы</span>
           <em>{{derived.lc.entries}} партий · {{derived.lc.units}} ед.{{#if derived.lc.value}} · стоимость {{derived.lc.value}}{{/if}}</em>
-          <button type="button" class="ship-library-cargo shx-hbtn" data-tooltip="Корабельное снаряжение, боеголовки и системы наведения из библиотеки"><i class="fa-solid fa-book-open"></i>библиотека</button>
+          <button type="button" class="ship-roll-cargo shx-hbtn" data-tooltip="Сгенерировать случайные торговые партии / трофеи (Rogue Trader)"><i class="fa-solid fa-dice"></i>трофей</button>
+          <button type="button" class="ship-library-cargo shx-hbtn" data-tooltip="Библиотека торговых грузов, реликвий, ксенотоваров, боеголовок и снаряжения корабля"><i class="fa-solid fa-book-open"></i>библиотека</button>
           <button type="button" class="ship-create-cargo shx-hbtn"><i class="fa-solid fa-plus"></i>груз</button>
         </header>
         <div class="shx-cargo-rolls">
           <span class="shx-k">События</span>
           <button type="button" class="cargo-roll" data-kind="spoil" data-tooltip="Trade (Voidfarer) — грамотно ли крепили и хранили груз">Сохранность</button>
           <button type="button" class="cargo-roll" data-kind="theft" data-tooltip="CM / Inf / Command (F) — не разворовал ли экипаж">Воровство</button>
+          <button type="button" class="cargo-roll" data-kind="inspection" data-tooltip="Таможня / Досмотр Инквизиции или Арбитрес: проверка контрабанды, ксеноартефактов и ереси">Досмотр</button>
           <button type="button" class="cargo-roll" data-kind="damage" data-tooltip="Повреждение узла или падение INT — порог 51+">Урон грузу</button>
           <button type="button" class="cargo-roll" data-kind="crit" data-tooltip="Критический эффект (кроме 3, 4 и 7) — порог 76+">От крита</button>
           <button type="button" class="cargo-roll" data-kind="passengers" data-tooltip="Падение CP — порог 75+, по 1 PC за провал">Пассажиры</button>
@@ -59,8 +61,14 @@
                   <span>{{c.qualityLabel}}</span>
                   <span data-tooltip="Итоговая редкость: {{#if c.rarityManual}}задана вручную{{else}}тип + качество + пометки{{/if}}">R {{c.rarityDisplay}}</span>
                   {{#if c.inHold}}<span class="cq-hold" data-tooltip="В специализированном грузовом отсеке — не портится и защищён от обычных попаданий">в отсеке</span>{{/if}}
-                  {{#if c.xenos}}<span class="cq-mark" data-tooltip="Ксенотовар: +1 к R">ксено</span>{{/if}}
-                  {{#if c.astartes}}<span class="cq-mark" data-tooltip="Снаряжение Астартес: +1 к R">астартес</span>{{/if}}
+                  {{#if c.xenos}}<span class="cq-mark cq-xenos" data-tooltip="Ксенотовар: +1 к R">ксено</span>{{/if}}
+                  {{#if c.astartes}}<span class="cq-mark cq-astartes" data-tooltip="Снаряжение Астартес: +1 к R">астартес</span>{{/if}}
+                  {{#if c.archeotech}}<span class="cq-mark cq-archeo" data-tooltip="Археотех ТЭТ: +2 к R">археотех</span>{{/if}}
+                  {{#if c.contraband}}<span class="cq-mark cq-contraband" data-tooltip="Контрабанда: риск изъятия и штрафов при досмотре">контрабанда</span>{{/if}}
+                  {{#if c.heretical}}<span class="cq-mark cq-heretic" data-tooltip="Ересь / Осквернённый груз: смертельный риск при досмотре и риск +DP вне стазиса">ересь</span>{{/if}}
+                  {{#if c.perishable}}<span class="cq-mark cq-perish" data-tooltip="Хрупкий / скоропортящийся / живой груз: провал Сохранности вдвое тяжелее без спецотсека">хрупкий</span>{{/if}}
+                  {{#if c.volatile}}<span class="cq-mark cq-volatile" data-tooltip="Опасный / взрывоопасный груз: при уроне трюму в бою риск пожара/детонации">опасный</span>{{/if}}
+                  {{#if c.buyers}}<span class="cq-buyers" data-tooltip="Кому выгодно сбыть эту партию">сбыт: {{c.buyers}}</span>{{/if}}
                   {{#if c.price}}<span data-tooltip="Цена за единицу">{{c.price}}/ед · {{c.value}}</span>{{/if}}
                   {{#if c.origin}}<span data-tooltip="Откуда груз">из: {{c.origin}}</span>{{/if}}
                   {{#if c.consignee}}<span data-tooltip="Кому предназначен">кому: {{c.consignee}}</span>{{/if}}

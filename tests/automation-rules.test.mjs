@@ -752,28 +752,31 @@ test("ZAGONSHCHIK_ELITE соответствует PDF-спецификации 
   }
 });
 
-test("registerCustomElites идемпотентно добавляет Загонщика во все 3 массива без дубликатов", () => {
+test("registerCustomElites идемпотентно добавляет кастомные элитки (Загонщик, Холодный Торговец) во все 3 массива без дубликатов", () => {
   const mockMod = {
     ELITE_ARCHETYPES: [{ name: "Ведьма" }],
     ELITE_TRAITS_LIBRARY: [],
     ELITE_TALENTS_LIBRARY: []
   };
 
+  const expectedTraits = CUSTOM_ELITES.reduce((s, e) => s + (e.traits?.length || 0), 0);
+  const expectedTalents = CUSTOM_ELITES.reduce((s, e) => s + (e.talents?.length || 0), 0);
+
   const first = registerCustomElites(mockMod);
-  assert.deepEqual(first.addedElites, ["Загонщик"]);
-  assert.equal(first.addedTraits, 3);
-  assert.equal(first.addedTalents, 7);
+  assert.deepEqual(first.addedElites, ["Загонщик", "Холодный Торговец"]);
+  assert.equal(first.addedTraits, expectedTraits);
+  assert.equal(first.addedTalents, expectedTalents);
   assert.equal(mockMod.ELITE_ARCHETYPES.length, 1 + CUSTOM_ELITES.length);
-  assert.equal(mockMod.ELITE_TRAITS_LIBRARY.length, 3);
-  assert.equal(mockMod.ELITE_TALENTS_LIBRARY.length, 7);
+  assert.equal(mockMod.ELITE_TRAITS_LIBRARY.length, expectedTraits);
+  assert.equal(mockMod.ELITE_TALENTS_LIBRARY.length, expectedTalents);
 
   const second = registerCustomElites(mockMod);
   assert.deepEqual(second.addedElites, []);
   assert.equal(second.addedTraits, 0);
   assert.equal(second.addedTalents, 0);
   assert.equal(mockMod.ELITE_ARCHETYPES.length, 1 + CUSTOM_ELITES.length);
-  assert.equal(mockMod.ELITE_TRAITS_LIBRARY.length, 3);
-  assert.equal(mockMod.ELITE_TALENTS_LIBRARY.length, 7);
+  assert.equal(mockMod.ELITE_TRAITS_LIBRARY.length, expectedTraits);
+  assert.equal(mockMod.ELITE_TALENTS_LIBRARY.length, expectedTalents);
 });
 
 test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархия папок, идемпотентность и re-lock при ошибке", async () => {
@@ -808,15 +811,19 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
       users: { activeGM: { id: "gm1" } },
       packs: packsMap
     };
+    const expectedFolders = 1 + CUSTOM_ELITES.length;
+    const expectedTraits = CUSTOM_ELITES.reduce((s, e) => s + (e.traits?.length || 0), 0);
+    const expectedTalents = CUSTOM_ELITES.reduce((s, e) => s + (e.talents?.length || 0), 0);
+
     const first = await seedCustomElitesToCompendiums(CUSTOM_ELITES, {
       ...env,
       packCache: mockCache
     });
     assert.equal(first.seeded, true);
-    assert.equal(first.packs["warhammer-dbc.traits"].createdFolders, 2);
-    assert.equal(first.packs["warhammer-dbc.traits"].createdItems, 3);
-    assert.equal(first.packs["warhammer-dbc.talents"].createdFolders, 2);
-    assert.equal(first.packs["warhammer-dbc.talents"].createdItems, 7);
+    assert.equal(first.packs["warhammer-dbc.traits"].createdFolders, expectedFolders);
+    assert.equal(first.packs["warhammer-dbc.traits"].createdItems, expectedTraits);
+    assert.equal(first.packs["warhammer-dbc.talents"].createdFolders, expectedFolders);
+    assert.equal(first.packs["warhammer-dbc.talents"].createdItems, expectedTalents);
 
     assert.equal(traitsPack.locked, true);
     assert.deepEqual(traitsPack.lockHistory, [false, true]);
@@ -829,12 +836,25 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
       d => d.folder?.name === "Загонщик" && d.folder?.folder?.name === "Элитные архетипы"
     );
     assert.equal(ownTraits.length, 3);
+    const ctTraits = traitsPack.docs.filter(
+      d => d.folder?.name === "Холодный Торговец" && d.folder?.folder?.name === "Элитные архетипы"
+    );
+    assert.equal(ctTraits.length, 3);
 
-    assert.equal(talentsPack.docs.length, 7);
-    for (const td of talentsPack.docs) {
-      assert.equal(td.folder?.name, "Загонщик");
+    assert.equal(talentsPack.docs.length, expectedTalents);
+    const zagTalents = talentsPack.docs.filter(d => d.folder?.name === "Загонщик");
+    assert.equal(zagTalents.length, 7);
+    for (const td of zagTalents) {
       assert.equal(td.folder?.folder?.name, "Элитные архетипы");
       assert.deepEqual(td.system.aptitudes, [], "Таланты Загонщика не имеют склонностей (всегда Нейтральные 250/500/750 XP)");
+      assert.ok(td.system.slug && td.system.slug.length > 0);
+      assert.equal(td.system.god, "Неделимый");
+    }
+    const ctTalents = talentsPack.docs.filter(d => d.folder?.name === "Холодный Торговец");
+    assert.equal(ctTalents.length, 7);
+    for (const td of ctTalents) {
+      assert.equal(td.folder?.folder?.name, "Элитные архетипы");
+      assert.equal(td.system.aptitudes.length, 2, "Таланты Холодного Торговца имеют стандартные пары Склонностей");
       assert.ok(td.system.slug && td.system.slug.length > 0);
       assert.equal(td.system.god, "Неделимый");
     }
@@ -848,8 +868,8 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
     assert.equal(second.packs["warhammer-dbc.traits"].alreadyUpToDate, true);
     assert.equal(second.packs["warhammer-dbc.talents"].alreadyUpToDate, true);
     assert.deepEqual(traitsPack.lockHistory, [false, true], "При повторном вызове не должно быть лишних unlock/lock");
-    assert.equal(traitsPack.docs.length, 3);
-    assert.equal(talentsPack.docs.length, 7);
+    assert.equal(traitsPack.docs.length, expectedTraits);
+    assert.equal(talentsPack.docs.length, expectedTalents);
     assert.equal(invalidated.length, 0);
 
     traitsPack.docs.pop();
@@ -860,7 +880,7 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
     assert.equal(partial.seeded, true);
     assert.equal(partial.packs["warhammer-dbc.traits"].createdFolders, 0);
     assert.equal(partial.packs["warhammer-dbc.traits"].createdItems, 1);
-    assert.equal(traitsPack.docs.length, 3);
+    assert.equal(traitsPack.docs.length, expectedTraits);
     assert.equal(traitsPack.locked, true);
 
     const failPack = makeMockCompendiumPack("warhammer-dbc.traits", { locked: true });

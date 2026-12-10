@@ -27,9 +27,22 @@ import { qualityMix, gearDescriptionHTML, capFirst, radarSVG } from "./visuals.m
 
 export class CharGenGearDossierMixin {
   // ── VIII. Снаряжение ─────────────────────────────────────────────────────
+  _gearTalentNames() {
+    const tPlan = this._trainingPlan;
+    const tPicks = this._trainingPicks?.() || {};
+    const free = this._freeTalentPicksFlat?.() || [];
+    const actorTals = (this.actor?.items || []).filter(i => i.type === "talent").map(i => i.name);
+    return [
+      ...(tPlan?.talentPlan?.fixed || []),
+      ...(tPicks.talentPicks || []),
+      ...free,
+      ...actorTals
+    ].filter(Boolean);
+  }
   _gearSignature() {
     const S = this.S;
-    return JSON.stringify([S.raceKey, S.subKey, S.align, S.ynnariPast, S.harlequinPast, S.archKey]);
+    const hasAW = this._gearTalentNames().some(t => /ancient\s+warrior|древний\s+воин/i.test(String(t)));
+    return JSON.stringify([S.raceKey, S.subKey, S.align, S.ynnariPast, S.harlequinPast, S.archKey, hasAW]);
   }
   _invalidateGear() {
     this._gearSignatureValue = "";
@@ -47,7 +60,12 @@ export class CharGenGearDossierMixin {
     }
     this._gearOptionCache ||= new Map();
     const { race, past, sub, arch } = this.resolved;
-    const base = { race, past, sub, arch, align: S.align, isAstartes: S.raceKey === "astartes" };
+    const talents = this._gearTalentNames();
+    const base = {
+      race, past, sub, arch,
+      raceKey: S.raceKey, subKey: S.subKey, archKey: S.archKey, align: S.align,
+      isAstartes: S.raceKey === "astartes", talents
+    };
     let plan = this.sheet._buildCreationGearPlan({ ...base, picks: S.gearPicks });
     const picks = plan.choiceDefs.map((options, i) => options.includes(S.gearPicks[i]) ? S.gearPicks[i] : options[0]);
     if (picks.some((value, i) => value !== S.gearPicks[i])) {
@@ -153,7 +171,12 @@ export class CharGenGearDossierMixin {
     const kind = this.S.gpKind, sig = `${kind}|${this._gearSignature()}`;
     if (!this._gpCache.has(sig)) {
       const { race, past, sub, arch } = this.resolved;
-      const ctx = { race, past, sub, arch, align: this.S.align, isAstartes: this.S.raceKey === "astartes" };
+      const talents = this._gearTalentNames();
+      const ctx = {
+        race, past, sub, arch,
+        raceKey: this.S.raceKey, subKey: this.S.subKey, archKey: this.S.archKey, align: this.S.align,
+        isAstartes: this.S.raceKey === "astartes", talents
+      };
       const reqKind = kind === "implants" ? "implant" : kind === "armor" ? "armor" : "gear";
       const docs = await packDocs(`warhammer-dbc.${kind}`);
       const opts = [];
@@ -210,7 +233,7 @@ export class CharGenGearDossierMixin {
     const shown = S.gpAll || q ? all : all.slice(0, CAP);
     const more = all.length - shown.length;
     const list = shown.map(o => `<button type="button" class="cg-gp-opt" data-gp-add="${esc(o.value)}">
-        <img src="${esc(o.img || "icons/svg/item-bag.svg")}" alt="" loading="lazy"/><span>${esc(o.name)}</span><em class="r${Math.max(0, o.rarity)}">R ${o.rarity}</em><i class="fa-solid fa-plus"></i></button>`).join("");
+        <img src="${esc(o.img || "icons/svg/item-bag.svg")}" alt="" loading="lazy"/><span>${esc(o.name)}</span><em class="r${Math.max(0, o.rarity)}"${o.reason ? ` data-tooltip="${esc(o.reason)}"` : ""}>R ${o.rarity}</em><i class="fa-solid fa-plus"></i></button>`).join("");
     const cart = S.gp.map((c, i) => `<li><img src="${esc(c.img || "icons/svg/item-bag.svg")}" alt=""/><span><b>${esc(c.name)}</b><small>R ${c.rarity}</small></span>
         <select data-gp-q="${i}">${Object.entries(GP_QUALITY).map(([k, l]) => `<option value="${k}" ${c.quality === k ? "selected" : ""}>${l}</option>`).join("")}</select>
         <button type="button" class="cg-raw cg-gp-del" data-gp-del="${i}" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button></li>`).join("");
@@ -218,6 +241,7 @@ export class CharGenGearDossierMixin {
         <span class="cg-gp-meter"><b>${spent}</b> / ${budget}</span></h4>
       <div class="cg-gp-head"><span>Влияние <b>${inf ?? "—"}</b> <small>(${infNote})</small> → ОС <b>${budget}</b><small>${gpModNote}</small></span>
         <span class="cg-gp-prices">1 очко: 50 шт. R≤−1 · 10 шт. R0 · 3 шт. R1 · 1 шт. R2 · R3 — 2 · R4 — 5. Качество: +1 трём R≤1 или +2 одному R≤1 — 1; +1 предмету R2–4 — 1.</span></div>
+      ${S.subKey === "primaris" ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-shield-halved"></i>Примарис: снаряжение и редкость Legion (P)</h5><p>Любая стартовая броня заменена на Mk X Primaris. На старте игры редкость любого оружия со свойством <b>Legion (P)</b> снижена на 1 (не складывается с талантом <i>Ancient Warrior</i>).</p></div>` : ""}
       ${tbGp ? `<div class="cg-boon ok"><h5><i class="fa-solid fa-crown"></i>Истиннорождённый (+${tbGp} ОП на R2)</h5><p>В бюджет Очков Снаряжения включены +${subGp} ОС и +${tbGp} ОП на улучшения стартового снаряжения до редкости R2.</p></div>` : ""}
       ${extraR4 ? `<div class="cg-boon ok cg-gp-wealth"><h5><i class="fa-solid fa-gem"></i>Стремление «Богатство»</h5><p>+${extraR4} доп. снаряжение с редкостью до R4 (согласуется с ГМом отдельно сверх Очков Снаряжения).</p></div>` : ""}
       <div class="cg-gp-grid"><div class="cg-gp-shop"><div class="cg-gp-tabs">${tabs}</div>

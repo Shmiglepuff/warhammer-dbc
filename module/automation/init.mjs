@@ -126,9 +126,10 @@ const {
 } = eliteGearMod;
 
 const ZAGONSHCHIK_ELITE = eliteGearMod.ZAGONSHCHIK_ELITE ?? null;
+const COLD_TRADER_ELITE = eliteGearMod.COLD_TRADER_ELITE ?? null;
 
 const CUSTOM_ELITES = eliteGearMod.CUSTOM_ELITES
-  ?? (ZAGONSHCHIK_ELITE ? [ZAGONSHCHIK_ELITE] : []);
+  ?? [ZAGONSHCHIK_ELITE, COLD_TRADER_ELITE].filter(Boolean);
 
 export const AUTOMATION_SETTINGS_DEF = [
   {
@@ -175,8 +176,8 @@ export const AUTOMATION_SETTINGS_DEF = [
   },
   {
     key: "enableCustomElites",
-    name: "Кастомная элитка «Загонщик» (3000 XP)",
-    hint: "Включает сбалансированного падшего Арбитра-кинолога «Загонщик» и авто-выдачу снаряжения из реестра ELITE_ARCHETYPES.",
+    name: "Кастомные элитки («Загонщик», «Холодный Торговец»)",
+    hint: "Включает кастомные элитные архетипы («Загонщик» 3000 XP, «Холодный Торговец» 2000 XP), их трекеры в Хабе Элиток и авто-выдачу снаряжения.",
     default: true,
     requiresReload: true
   },
@@ -278,6 +279,7 @@ export function buildAutomationApi() {
     hasDarkSightUniversal,
     rollBonusDiceFormula,
     ZAGONSHCHIK_ELITE,
+    COLD_TRADER_ELITE,
     CUSTOM_ELITES,
     parseGearTokens,
     resolveGearFromPacks,

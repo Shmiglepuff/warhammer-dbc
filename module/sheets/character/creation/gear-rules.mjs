@@ -112,9 +112,49 @@ export function creationGearRequest(index, label, kind) {
 }
 
 /**
+ * Проверяет, имеет ли оружие свойство Legion (P) (оружие Примарис / Астартес M42).
+ * В парсере aeldari-weapons.mjs строка «Legion (P)» сохраняется как { key: "legion" }
+ * в weaponProps и «Legion: P» в system.special; также поддерживаем явное «Legion (P)».
+ */
+export function isLegionPrimarisWeapon(doc) {
+  if (doc?.type && doc.type !== "weapon") return false;
+  const sys = doc?.system || {};
+  const props = Array.isArray(sys.weaponProps) ? sys.weaponProps : [];
+  if (props.some(p => {
+    const k = String(p?.key || "").toLowerCase();
+    if (k === "legionp" || k === "legion_p") return true;
+    if (k === "legion" && /^[pп]$/i.test(String(p?.rating ?? "").trim())) return true;
+    return false;
+  })) return true;
+  const text = `${sys.special || ""} ${sys.props || ""}`;
+  return /(?:^|[^\p{L}])(?:Legion|Легион)\s*(?:\(\s*[PП]\s*\)|:\s*[PП](?=$|[^\p{L}]))/iu.test(text);
+}
+
+/** Является ли персонаж в контексте создания Примарис. */
+export function isPrimarisContext(context = {}) {
+  const subKey = String(context?.subKey || context?.subraceKey || "").toLowerCase();
+  if (subKey === "primaris" || context?.sub?.isPrimaris === true) return true;
+  return /primaris|примарис/i.test(String(context?.sub?.label || ""));
+}
+
+/** Имеет ли персонаж талант Ancient Warrior (не складывается со стартовым −1 к редкости Legion (P) у Примарис). */
+export function hasAncientWarriorTalent(context = {}) {
+  if (context?.hasAncientWarrior) return true;
+  const re = /ancient\s+warrior|древний\s+воин/i;
+  if (Array.isArray(context?.talents) && context.talents.some(t => re.test(String(typeof t === "string" ? t : t?.name || "")))) {
+    return true;
+  }
+  if (Array.isArray(context?.actorItems) && context.actorItems.some(i => i?.type === "talent" && re.test(String(i?.name || "")))) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Эффективная редкость предмета и фракционная принадлежность по книгам
  * (Книга Аэльдари, стр. 133; Ответвления, стр. 110: +3 для не-эльдар на эльдарское/друкхарийское,
- * +1 для эльдар на имперскую аугметику, +2 на имперскую пси-кибернетику).
+ * +1 для эльдар на имперскую аугметику, +2 на имперскую пси-кибернетику;
+ * Примарис: −1 к редкости любого оружия со свойством Legion (P) на старте игры, не складывается с Ancient Warrior).
  */
 export function effectiveGearRarity(doc, context = {}, folderPath = creationGearFolderPath(doc)) {
   const sys = doc?.system || {};
@@ -136,7 +176,8 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const pastLabel = String(context.past?.label || context.past?.name || "").toLowerCase();
 
   const custodes = has(/custodes|кустод/);
-  const astartes = !!context.isAstartes || has(/astartes|астартес/);
+  const primaris = isPrimarisContext(context);
+  const astartes = !!context.isAstartes || primaris || has(/astartes|астартес/);
   const isYnnari = raceKey === "ynnari" || /ynnari|иннари/.test(raceLabel) || has(/ynnari|иннари/);
   const isHarlequin = raceKey === "harlequin" || /harlequin|арлекин/.test(raceLabel) || (!isYnnari && has(/harlequin|арлекин/));
   const isExodite = raceKey === "exodite" || /exodite|экзодит/.test(raceLabel) || (!isYnnari && !isHarlequin && has(/exodite|экзодит/));
@@ -172,7 +213,8 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const itemAnyEldar = itemDrukhari || itemHarlequin || itemAeldari;
   const itemNecron = /гробнич|некрокузнец|некрон/.test(pathJoined) || cat === "necrodermal";
   const itemCustodes = !!sys.auramite || /адептус кустодес|кустодес|аурамит/.test(`${pathJoined} ${itemName}`);
-  const itemAstartes = root === "астартес" || /астартес|\(легион\)|\bl\.\s|легиона\b/.test(`${pathJoined} ${itemName}`);
+  const itemLegionP = isLegionPrimarisWeapon(doc);
+  const itemAstartes = itemLegionP || root === "астартес" || /астартес|\(легион\)|\bl\.\s|легиона\b/.test(`${pathJoined} ${itemName}`);
   const itemSkitarii = cat === "skitarii" || /скитари/.test(`${pathJoined} ${itemName}`);
   const itemMechanicus = ["mechanicus", "mechenergy", "mechfocus", "mechother", "mechadendrite"].includes(cat)
     || /адептус механикус|кибернетика механикум|мехадендрит/.test(pathJoined);
@@ -188,11 +230,15 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
     shift = itemPsybernetic ? 2 : 1;
     reason = itemPsybernetic ? "подгонка пси-кибернетики +2" : "подгонка аугметики +1";
   }
+  if (primaris && itemLegionP && !hasAncientWarriorTalent(context)) {
+    shift -= 1;
+    reason = reason ? `${reason}; Примарис: Legion (P) −1` : "Примарис: Legion (P) −1";
+  }
 
   return {
     base, rarity: base + shift, shift, foreign: shift > 0, reason,
-    actor: { custodes, astartes, drukhari, harlequin, aeldari, anyEldar, chaos, heretic, renegade, imperial, mechanicus, skitarii, necrosmith, psyker, has },
-    item: { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemAnyEldar, itemNecron, itemCustodes, itemAstartes, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos }
+    actor: { custodes, astartes, primaris, drukhari, harlequin, aeldari, anyEldar, chaos, heretic, renegade, imperial, mechanicus, skitarii, necrosmith, psyker, has },
+    item: { path, root, pathJoined, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemAnyEldar, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos }
   };
 }
 
@@ -208,7 +254,7 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   if (req.kind === "ranged" && sys.weaponClass === "melee") return false;
 
   const { custodes, astartes, drukhari, harlequin, aeldari, anyEldar, chaos, imperial, mechanicus, skitarii, necrosmith, psyker, has } = eff.actor;
-  const { path, root, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemNecron, itemCustodes, itemAstartes, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos } = eff.item;
+  const { path, root, itemName, cat, itemDrukhari, itemHarlequin, itemAeldari, itemNecron, itemCustodes, itemAstartes, itemLegionP, itemSkitarii, itemMechanicus, itemPsybernetic, itemChaos } = eff.item;
 
   // Строгие фракционные и орденские замки — чужие арсеналы не попадают в общий магазин.
   const reqAllowDrukhari = Boolean(req?.allowDrukhari) || (anyEldar && /друкхари|drukhari/i.test(String(req?.label || "")));
@@ -223,7 +269,7 @@ export function creationGearDocAllowed(doc, req, context = {}, folderPath = crea
   if (itemChaos && !chaos) return false;
 
   if (root === "имперское") {
-    if (!imperial) return false;
+    if (!imperial && !(astartes && itemLegionP)) return false;
     if (path.includes("адептус кустодес") && !custodes) return false;
     if (path.includes("сёстры безмолвия") && !has(/безмолви|silent sister/)) return false;
     if (path.includes("официо ассасинорум") && !has(/ассасин|assassin|callidus|eversor|vindicare|culexus/)) return false;

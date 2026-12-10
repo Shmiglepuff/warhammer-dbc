@@ -12,10 +12,11 @@
     </label>
     <label class="cargo-field">Качество
       <select name="system.quality">
-        <option value="poor"   {{#if (eq system.quality "poor")}}selected{{/if}}>Poor.Q</option>
-        <option value="common" {{#if (eq system.quality "common")}}selected{{/if}}>Comm.Q</option>
-        <option value="good"   {{#if (eq system.quality "good")}}selected{{/if}}>Good.Q</option>
-        <option value="best"   {{#if (eq system.quality "best")}}selected{{/if}}>Best.Q</option>
+        <option value="poor"    {{#if (eq system.quality "poor")}}selected{{/if}}>Poor.Q</option>
+        <option value="common"  {{#if (eq system.quality "common")}}selected{{/if}}>Comm.Q</option>
+        <option value="good"    {{#if (eq system.quality "good")}}selected{{/if}}>Good.Q</option>
+        <option value="best"    {{#if (eq system.quality "best")}}selected{{/if}}>Best.Q</option>
+        <option value="artisan" {{#if (eq system.quality "artisan")}}selected{{/if}}>Arts.Q</option>
       </select>
     </label>
     <label class="cargo-field">Цена за ед.
@@ -29,6 +30,12 @@
     </label>
     <label class="cargo-field">Кому (получатель)
       <input type="text" name="system.consignee" value="{{system.consignee}}" placeholder="заказчик / династия…"/>
+    </label>
+    <label class="cargo-field cargo-field-wide">Фракции-покупатели (сбыт)
+      <input type="text" name="system.buyers" value="{{system.buyers}}" list="wh-cargo-buyers-list" placeholder="Флот, Механикус, Друзиане, Братство, Касбаллика, Чёрн. рынок…"/>
+      <datalist id="wh-cargo-buyers-list">
+        {{#each cargoFactions as |f|}}<option value="{{f.short}}">{{f.label}}</option>{{/each}}
+      </datalist>
     </label>
   </div>
 
@@ -48,14 +55,29 @@
     <label class="cargo-flag" data-tooltip="Снаряжение Астартес: +1 к итоговой R">
       <input type="checkbox" name="system.astartes" {{#if system.astartes}}checked{{/if}}/><span>Астартес (+1 R)</span>
     </label>
+    <label class="cargo-flag" data-tooltip="Реликвия Тёмной Эры Технологий: +2 к итоговой R">
+      <input type="checkbox" name="system.archeotech" {{#if system.archeotech}}checked{{/if}}/><span>Археотех (+2 R)</span>
+    </label>
+    <label class="cargo-flag" data-tooltip="Нелегальный или подакцизный груз: риск изъятия и штрафов при обыске таможни/Арбитрес">
+      <input type="checkbox" name="system.contraband" {{#if system.contraband}}checked{{/if}}/><span>Контрабанда</span>
+    </label>
+    <label class="cargo-flag" data-tooltip="Осквернённый или запрещённый груз: смертельный риск при обыске лоялистов и риск +DP кораблю">
+      <input type="checkbox" name="system.heretical" {{#if system.heretical}}checked{{/if}}/><span>Ересь / Осквернён</span>
+    </label>
+    <label class="cargo-flag" data-tooltip="Скоропортящийся, хрупкий или живой груз: без спецотсека провал Сохранности вдвое тяжелее">
+      <input type="checkbox" name="system.perishable" {{#if system.perishable}}checked{{/if}}/><span>Хрупкий / Живой</span>
+    </label>
+    <label class="cargo-flag" data-tooltip="Взрывоопасный, токсичный или нестабильный груз: при уроне трюму в бою риск пожара/детонации">
+      <input type="checkbox" name="system.volatile" {{#if system.volatile}}checked{{/if}}/><span>Опасный / Взрывной</span>
+    </label>
   </div>
 
   <div class="cargo-ref">
     <div class="cargo-ref-row"><span class="cargo-ref-key">Итого:</span> LC {{cargoTotalLc}}{{#if system.shipSupply}} (вне трюма){{/if}} · Итоговая R: <b>{{#if cargoRarityInfo.known}}{{cargoRarityInfo.value}}{{else}}?{{/if}}</b>{{#if system.rarityManual}} (ручная){{/if}}{{#if cargoTotalPrice}} · Стоимость: {{cargoTotalPrice}}{{/if}}</div>
     {{#if cargoTypeInfo}}
-    <div class="cargo-ref-row"><span class="cargo-ref-key">Базовая R типа:</span> {{cargoTypeInfo.rarity}}</div>
+    <div class="cargo-ref-row"><span class="cargo-ref-key">Базовая R типа:</span> {{cargoTypeInfo.rarity}}{{#if cargoTypeInfo.buyers}} · <span class="cargo-ref-key">Сбыт:</span> {{cargoTypeInfo.buyers}}{{/if}}</div>
     <div class="cargo-ref-row"><span class="cargo-ref-key">Примеры:</span> {{cargoTypeInfo.examples}}</div>
     {{/if}}
-    <div class="cargo-ref-hint">Авторасчёт R = середина базовой R типа + качество + ксено/астартес. Включите «Задать R вручную» или измените поле «Редкость (R)», чтобы зафиксировать точное значение.</div>
+    <div class="cargo-ref-hint">Авторасчёт R = середина базовой R типа + качество + ксено (+1) / астартес (+1) / археотех (+2). Включите «Задать R вручную» или измените поле «Редкость (R)», чтобы зафиксировать точное значение.</div>
   </div>
 </div>

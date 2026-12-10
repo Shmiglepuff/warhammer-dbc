@@ -37,7 +37,7 @@ export function resolveEngineDef(engineKeyOrDef) {
  */
 export function getAvailableEngineDefs() {
   const customEnabled = getSetting("enableCustomElites", true);
-  return Object.values(CORE_ELITE_ENGINES).filter(d => customEnabled || d.slug !== "zagonshchik");
+  return Object.values(CORE_ELITE_ENGINES).filter(d => customEnabled || (!d.isCustom && d.slug !== "zagonshchik"));
 }
 
 /**

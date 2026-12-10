@@ -464,6 +464,7 @@ export function collectCharacterModifiers(ctx) {
     traitCharBonus.s = (traitCharBonus.s || 0) + phys.delta.s;
     traitCharBonus.t = (traitCharBonus.t || 0) + phys.delta.t;
     traitSizeMod    += phys.delta.size;
+    if (phys.delta.wounds) traitWoundsBonus += phys.delta.wounds;
     for (const [k, v] of Object.entries(phys.muts?.val || {})) traitCharValueBonus[k] = (traitCharValueBonus[k] || 0) + v;
     traitInitMod    += phys.muts?.init || 0;
   }

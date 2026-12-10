@@ -14,9 +14,16 @@ export {
   creationGearRarity,
   resolveRequestQuality,
   creationGearRequest,
+  isLegionPrimarisWeapon,
+  isPrimarisContext,
+  hasAncientWarriorTalent,
   effectiveGearRarity,
   creationGearDocAllowed
 } from "./creation/gear-rules.mjs";
+export {
+  PRIMARIS_RACE_GEAR,
+  primarisOverrideArchGear
+} from "./creation/gear-grant.mjs";
 
 import { RaceLegionCreationMixin } from "./creation/race-legion.mjs";
 import { PowersCreationMixin } from "./creation/powers.mjs";

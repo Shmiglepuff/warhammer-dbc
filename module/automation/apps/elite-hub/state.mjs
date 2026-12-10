@@ -157,7 +157,20 @@ export function computeEngineCaps(defOrKey, actor = null, stage = 0) {
         const vals = spec.maxOf.map(ch => getCharacteristicBonus(actor, ch, 0));
         caps[k] = Math.max(spec.min ?? 1, ...vals);
       } else if (spec?.char) {
-        caps[k] = getCharacteristicBonus(actor, spec.char, spec.min ?? 1);
+        let val = getCharacteristicBonus(actor, spec.char, spec.min ?? 1);
+        if (spec.halfCeil) {
+          val = Math.max(spec.min ?? 1, Math.ceil(val / 2));
+        }
+        if (Number.isFinite(Number(spec.max))) {
+          val = Math.min(Number(spec.max), val);
+        }
+        if (spec.bonusIfTalent?.matcher && actor) {
+          const hasTal = actorItems(actor).some(
+            it => (it?.type === "talent" || it?.type === "trait") && spec.bonusIfTalent.matcher.test(String(it.name || ""))
+          );
+          if (hasTal) val += Number(spec.bonusIfTalent.value) || 0;
+        }
+        caps[k] = val;
       }
     }
   }

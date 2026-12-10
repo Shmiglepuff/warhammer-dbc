@@ -6,6 +6,7 @@
 // Ничего не меняет в мире до «Спустить на воду».
 import { SHIP_MODELS, HULL_MODEL, CHAOS_HULLS, MODEL_FALLBACK } from "../constants/ship-models.mjs";
 import { CARGO_TYPES, CREW_RATING_TABLE } from "../constants/ship.mjs";
+import { SHIP_CARGO_PRESETS } from "../constants/ship-cargo-catalog.mjs";
 import { esc } from "../helpers/html.mjs";
 import { packIndex } from "../helpers/pack-cache.mjs";
 import { applyShipIdentity } from "../helpers/ship-identity.mjs";
@@ -43,12 +44,30 @@ const FACTIONS = {
 
 // Назначение: веса доп. узлов (регэкспы по названию) и заполнение трюма.
 const ROLES = {
-  warship:  { label: "Боевой", fill: [5, 25], sup: [/турел|брон|щит|орудийн|прицел|целеуказ|арсенал|артиллер/i, /казарм|абордаж/i], cargo: ["ammo", "fuel", "parts", "provisions", "plasma"] },
-  raider:   { label: "Рейдер / пират", fill: [20, 60], sup: [/абордаж|штурм|скрыт|десант|похищ|клетк|быстр|контрабанд/i, /трюм|отсек/i], cargo: ["luxury", "weaponry", "ammo", "provisions", "medicaments", "chemicals"] },
+  warship:  { label: "Боевой", fill: [5, 25], sup: [/турел|брон|щит|орудийн|прицел|целеуказ|арсенал|артиллер/i, /казарм|абордаж/i], cargo: ["ammo", "fuel", "parts", "provisions", "plasma", "voidTrophies", "explosives"] },
+  raider:   { label: "Рейдер / пират", fill: [20, 60], sup: [/абордаж|штурм|скрыт|десант|похищ|клетк|быстр|контрабанд/i, /трюм|отсек/i], cargo: ["luxury", "weaponry", "ammo", "provisions", "medicaments", "contraband", "voidTrophies", "livingCargo", "xenoArtefacts"] },
   trader:   { label: "Торговец", fill: [60, 95], sup: [/трюм|склад|отсек|груз|стазис|контейнер/i, /пассаж|казарм|жил/i], cargo: null },
-  patrol:   { label: "Патруль", fill: [10, 30], sup: [/ауспик|сенсор|турел|прицел|маяк/i], cargo: ["ammo", "fuel", "provisions", "parts"] },
-  explorer: { label: "Исследователь", fill: [15, 45], sup: [/исслед|лаборат|ауспик|сенсор|картограф|архив|библиот/i, /трюм|склад/i], cargo: ["rareMinerals", "techComplex", "provisions", "rareMaterials", "machinery"] },
-  troop:    { label: "Транспорт войск", fill: [30, 70], sup: [/казарм|десант|абордаж|пассаж|жил/i], cargo: ["provisions", "ammo", "armor", "weaponry", "milVehicles"] }
+  patrol:   { label: "Патруль", fill: [10, 30], sup: [/ауспик|сенсор|турел|прицел|маяк/i], cargo: ["ammo", "fuel", "provisions", "parts", "voidTrophies", "dataCharts"] },
+  explorer: { label: "Исследователь", fill: [15, 45], sup: [/исслед|лаборат|ауспик|сенсор|картограф|архив|библиот/i, /трюм|склад/i], cargo: ["rareMinerals", "techComplex", "provisions", "rareMaterials", "machinery", "archeotech", "dataCharts", "xenoArtefacts", "xenoFauna"] },
+  troop:    { label: "Транспорт войск", fill: [30, 70], sup: [/казарм|десант|абордаж|пассаж|жил/i], cargo: ["provisions", "ammo", "armor", "weaponry", "milVehicles", "livingCargo", "holyGifts", "medicaments"] }
+};
+
+// Фракционные предпочтения грузов (Rogue Trader + CRPG + Black Crusade).
+const FACTION_CARGO_EXTRA = {
+  rogue:      ["xenoArtefacts", "luxury", "archeotech", "dataCharts", "contraband", "holyGifts", "xenoFauna"],
+  mechanicus: ["archeotech", "machinery", "techComplex", "cybernetics", "rareMinerals", "rareMaterials", "chemicals"],
+  astartes:   ["ammo", "armor", "weaponry", "parts", "holyGifts", "voidTrophies"],
+  chaos:      ["hereticTrophies", "livingCargo", "contraband", "weaponry", "explosives", "voidTrophies"],
+  khorne:     ["hereticTrophies", "weaponry", "ammo", "livingCargo", "voidTrophies"],
+  nurgle:     ["hereticTrophies", "chemicals", "livingCargo", "xenoFauna", "medicaments"],
+  slaanesh:   ["hereticTrophies", "luxury", "contraband", "livingCargo", "medicaments", "xenoArtefacts"],
+  tzeentch:   ["hereticTrophies", "dataCharts", "archeotech", "xenoArtefacts", "rareMinerals"],
+  nightlords: ["hereticTrophies", "livingCargo", "voidTrophies", "weaponry", "contraband"],
+  aeldari:    ["xenoArtefacts", "dataCharts", "luxury", "rareMaterials"],
+  drukhari:   ["xenoArtefacts", "livingCargo", "xenoFauna", "contraband", "luxury"],
+  necron:     ["xenoArtefacts", "rareMinerals", "rareMaterials", "archeotech"],
+  ork:        ["xenoArtefacts", "weaponry", "explosives", "voidTrophies", "parts"],
+  tau:        ["xenoArtefacts", "techComplex", "machinery", "dataCharts"]
 };
 
 // Состояние: качество узлов, повреждения, прочность, экипаж.
@@ -276,17 +295,55 @@ function genCargo(r, opts, lcMax) {
   const role = ROLES[opts.role];
   const pct = opts.fill === "empty" ? 0 : opts.fill === "full" ? rint(r, [85, 100]) : rint(r, role.fill);
   let left = Math.floor(lcMax * pct / 100);
-  const pool = role.cargo ? CARGO_TYPES.filter(t => role.cargo.includes(t.key)) : CARGO_TYPES.filter(t => !["milVehicles", "aviation"].includes(t.key) || r() < 0.3);
+  const facExtra = FACTION_CARGO_EXTRA[opts.faction] || [];
+  const allowedKeys = role.cargo ? [...new Set([...role.cargo, ...facExtra])] : null;
+  const fMeta = FACTIONS[opts.faction] || FACTIONS.imperial;
+  const isChaosFac = fMeta.side === "chaos" || opts.faction === "nightlords";
+  const pool = allowedKeys
+    ? CARGO_TYPES.filter(t => allowedKeys.includes(t.key))
+    : CARGO_TYPES.filter(t => {
+        if (["milVehicles", "aviation"].includes(t.key) && r() >= 0.3) return false;
+        if (t.key === "hereticTrophies" && !isChaosFac && r() >= 0.2) return false;
+        return true;
+      });
   const out = [];
+  const usedPresetNames = new Set();
   // Партии делят заполнение примерно поровну (±40 %), последняя добирает остаток.
   for (let lots = Math.min(rint(r, [2, 5]), Math.max(1, left)); lots > 0 && left > 0; lots--) {
     const t = pick(r, pool); if (!t) break;
     const vol = lots === 1 ? left : Math.max(1, Math.min(left, Math.round(left / lots * (0.6 + r() * 0.8))));
+    // С высокой вероятностью берём конкретную лорную партию из каталога Rogue Trader.
+    const matchingPresets = SHIP_CARGO_PRESETS.filter(p => p.system.cargoType === t.key && !usedPresetNames.has(p.name));
+    const preset = (matchingPresets.length && r() < 0.8) ? pick(r, matchingPresets) : null;
+    if (preset) {
+      usedPresetNames.add(preset.name);
+      const ps = preset.system;
+      const lcU = Math.max(1, Math.min(vol, Number(ps.lc) || 1));
+      const qty = Math.max(1, Math.floor(vol / lcU));
+      out.push({
+        key: t.key, label: preset.name, img: preset.img, lc: lcU, qty, rarity: ps.rarity,
+        quality: wpick(r, ["poor", "common", "good", "best"], k => ({ poor: 2, common: 6, good: 2, best: 0.5 })[k]),
+        base: t.rarity, desc: ps.description, buyers: ps.buyers || t.buyers || "",
+        xenos: !!ps.xenos, astartes: !!ps.astartes, archeotech: !!ps.archeotech,
+        contraband: !!ps.contraband, heretical: !!ps.heretical, perishable: !!ps.perishable, volatile: !!ps.volatile
+      });
+      left -= lcU * qty;
+      continue;
+    }
     const lcU = rint(r, [1, Math.max(1, Math.min(5, Math.floor(vol / 2)))]);
     const qty = Math.max(1, Math.floor(vol / lcU));
     const ex = String(t.examples || "").split(/[;,]/).map(s => s.trim()).filter(Boolean);
     const rar = t.rMin != null ? rint(r, [t.rMin, t.rMax]) : rint(r, [-1, 2]);
-    out.push({ key: t.key, label: ex.length && r() < 0.6 ? `${t.label} (${pick(r, ex)})` : t.label, lc: lcU, qty, rarity: rar, quality: wpick(r, ["poor", "common", "good", "best"], k => ({ poor: 2, common: 6, good: 2, best: 0.5 })[k]), base: t.rarity, desc: t.examples });
+    out.push({
+      key: t.key, label: ex.length && r() < 0.6 ? `${t.label} (${pick(r, ex)})` : t.label,
+      lc: lcU, qty, rarity: rar,
+      quality: wpick(r, ["poor", "common", "good", "best"], k => ({ poor: 2, common: 6, good: 2, best: 0.5 })[k]),
+      base: t.rarity, desc: t.examples, buyers: t.buyers || "",
+      xenos: t.key === "xenoArtefacts", archeotech: t.key === "archeotech",
+      contraband: t.key === "contraband", heretical: t.key === "hereticTrophies",
+      perishable: t.key === "livingCargo" || t.key === "xenoFauna",
+      volatile: t.key === "explosives" || t.key === "fuel" || t.key === "plasma"
+    });
     left -= lcU * qty;
   }
   return { pct, items: out };
@@ -449,7 +506,17 @@ export async function sfCreate(sf) {
     if (c.arc) o.system.weapon = { ...(o.system.weapon || {}), arc: c.arc };
     items.push(o);
   }
-  for (const c of p.cargo.items) items.push({ name: c.label, type: "cargo", system: { cargoType: c.key, lc: c.lc, quantity: c.qty, quality: c.quality, rarity: c.rarity, baseRarity: c.base, description: c.desc, origin: p.origin } });
+  for (const c of p.cargo.items) items.push({
+    name: c.label, type: "cargo", ...(c.img ? { img: c.img } : {}),
+    system: {
+      cargoType: c.key, lc: c.lc, quantity: c.qty, quality: c.quality,
+      rarity: c.rarity, rarityManual: true, baseRarity: c.base,
+      buyers: c.buyers || "", description: c.desc, origin: p.origin,
+      xenos: !!c.xenos, astartes: !!c.astartes, archeotech: !!c.archeotech,
+      contraband: !!c.contraband, heretical: !!c.heretical,
+      perishable: !!c.perishable, volatile: !!c.volatile
+    }
+  });
   const model = p.model ? SHIP_MODELS[p.model] : null;
   const histLines = p.comps.filter(c => c.kind === "history").map(c => `• ${c.name}`);
   const notes = [

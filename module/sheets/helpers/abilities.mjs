@@ -387,6 +387,7 @@ export function applyGeneSeedContext(context, actor, system, allItems, need) {
   if (d.s)         out.push(`Unnatural S ${sg(d.s)}`);
   if (d.t)         out.push(`Unnatural T ${sg(d.t)}`);
   if (d.size)      out.push(`Размер ${sg(d.size)}`);
+  if (d.wounds)    out.push(`Раны ${sg(d.wounds)}`);
   if (ph.carapace) out.push("торс без брони AP 4");
   if (ph.bleedD20) out.push("Кровотечение d20");
   const nb = system.nimble;

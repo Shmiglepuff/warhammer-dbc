@@ -200,10 +200,13 @@ export async function applyCreationGrants(sheet, ctx, { appliedPaths, nlx }) {
   traits += await applyCreationLoyalistOrigin(sheet, ctx);
 
   let gearN = await sheet._grantCreationGear({
-    race, past, sub, arch, isAstartes: raceKey === "astartes",
+    race, past, sub, arch, archKey, subKey: subraceKey, align: ctx.alignment || "",
+    isAstartes: raceKey === "astartes",
     raceKey, ynnariPast, harlequinPast,
     harlequinMasque: aeldariOrigin?.harlequinMasque || actor.system.harlequinMasque || "",
-    aeldariOrigin, gearPicks, gearLibraryPicks
+    aeldariOrigin,
+    talents: actor.items.filter(i => i.type === "talent").map(i => i.name),
+    gearPicks, gearLibraryPicks
   });
   if (gearPointPicks?.length) gearN += await sheet._grantGearPoints(gearPointPicks);
 

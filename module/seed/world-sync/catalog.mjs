@@ -246,6 +246,7 @@ export async function loadCanonicalCatalog({ forceReload = false } = {}) {
     traits: [
       ...(trMod.TRAIT_LIBRARY || []),
       ...(trMod.BEASTMAN_RACE_TRAITS || []),
+      ...(trMod.PRIMARIS_RACE_TRAITS || []),
       ...(loyMod.LOYALIST_TRAITS_LIBRARY || []),
       ...(eliteMod.ELITE_TRAITS_LIBRARY || []),
       ...(nlMod.NL_TRAITS_LIBRARY || [])

@@ -808,14 +808,49 @@
 .warhammer-dbc .cargo-roll:hover { background: var(--wh-accent); color: var(--c-04100a); border-color: var(--wh-accent); }
 .warhammer-dbc .cargo-trade-hint { margin-left: auto; font-size: .76em; color: var(--wh-panel-mid); }
 .warhammer-dbc .cq-mark {
-  font-size: .95em; padding: 0 5px; border-radius: 7px;
+  font-size: .92em; padding: 0 5px; border-radius: 7px;
   color: var(--c-d98cff); border: 1px solid var(--c-7a3f9e);
 }
+.warhammer-dbc .cq-archeo     { color: var(--c-c8a13a); border-color: var(--c-a37a20); }
+.warhammer-dbc .cq-contraband { color: var(--c-c8a13a); border-color: var(--c-7a5a1a); }
+.warhammer-dbc .cq-heretic    { color: var(--c-b5402a); border-color: var(--c-8a1820); }
+.warhammer-dbc .cq-perish     { color: var(--c-2f7a4a); border-color: var(--c-2f7a4a); }
+.warhammer-dbc .cq-volatile   { color: var(--c-b5402a); border-color: var(--c-b5402a); }
+.warhammer-dbc .cq-buyers {
+  font-size: .92em; padding: 0 5px; border-radius: 7px;
+  color: var(--wh-accent); border: 1px solid rgba(var(--cr-2f9e6a), 0.35);
+}
 
-/* Окно выбора типа груза — строками, как библиотека снаряжения */
+/* Окно выбора груза — готовые партии (Rogue Trader) + типы + генератор трофеев */
 .wh-cargo-picker { padding: 6px 8px 8px; }
+.wh-cargo-picker .cp-tabs {
+  display: flex; gap: 4px; margin-bottom: 6px;
+}
+.wh-cargo-picker .cp-tab {
+  flex: 1 1 0; height: auto; padding: 4px 10px; margin: 0; line-height: 1.4;
+  font-size: .84em; cursor: pointer;
+  background: var(--wh-input-dark); color: var(--wh-text-mid);
+  border: 1px solid var(--wh-border); border-radius: 3px;
+}
+.wh-cargo-picker .cp-tab.on,
+.wh-cargo-picker .cp-tab:hover {
+  background: var(--wh-accent); color: var(--c-04100a); border-color: var(--wh-accent); font-weight: bold;
+}
+.wh-cargo-picker .cp-factions {
+  display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px;
+}
+.wh-cargo-picker .cp-chip {
+  flex: 0 0 auto; width: auto; height: auto; padding: 2px 8px; margin: 0; line-height: 1.4;
+  font-size: .76em; cursor: pointer;
+  background: var(--wh-input-dark); color: var(--wh-text-mid);
+  border: 1px solid var(--wh-border); border-radius: 10px;
+}
+.wh-cargo-picker .cp-chip.on,
+.wh-cargo-picker .cp-chip:hover {
+  background: rgba(var(--cr-4dffa6), 0.16); color: var(--wh-accent); border-color: var(--wh-accent);
+}
 .wh-cargo-picker .cp-search {
-  width: 100%; height: 28px; padding: 2px 8px; margin-bottom: 7px;
+  width: 100%; height: 28px; padding: 2px 8px; margin-bottom: 6px;
   font-size: .88em;
 }
 .wh-cargo-picker .cp-hint {
@@ -824,22 +859,24 @@
 }
 .wh-cargo-picker .cp-group { margin-bottom: 7px; }
 .wh-cargo-picker .cp-group-name {
+  display: flex; justify-content: space-between; align-items: center;
   font-size: .74em; letter-spacing: .08em; text-transform: uppercase;
   color: var(--wh-panel-mid); margin-bottom: 2px;
   padding: 2px 6px; background: var(--wh-parchment3);
   border: 1px solid var(--wh-border); border-radius: 3px;
 }
+.wh-cargo-picker .cp-group-name em { font-style: normal; opacity: .75; }
 .wh-cargo-picker .cp-list { display: flex; flex-direction: column; }
 .wh-cargo-picker .cp-item {
   display: flex; align-items: baseline; gap: 8px; width: 100%;
-  padding: 3px 8px; margin: 0; cursor: pointer; text-align: left;
+  padding: 4px 8px; margin: 0; cursor: pointer; text-align: left;
   height: auto; line-height: 1.45;
   background: transparent; border: none; border-radius: 0; color: var(--wh-text);
   border-bottom: 1px solid rgba(var(--cr-2f9e6a), 0.18);
 }
 .wh-cargo-picker .cp-item:hover { background: rgba(var(--cr-4dffa6), 0.1); }
 .wh-cargo-picker .cp-item-name {
-  flex: 0 0 auto; font-weight: bold; color: var(--wh-text-dark); font-size: .92em;
+  flex: 0 0 auto; font-weight: bold; color: var(--wh-text-dark); font-size: .9em;
 }
 .wh-cargo-picker .cp-item-r {
   flex: 0 0 auto; margin-left: auto; font-size: .78em; color: var(--wh-panel-mid); white-space: nowrap;
@@ -848,6 +885,30 @@
   flex: 1 1 auto; min-width: 0; font-size: .76em; color: var(--wh-text-mid);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.wh-cargo-picker .cp-badge {
+  display: inline-block; font-size: .88em; padding: 0 4px; margin-right: 3px;
+  border-radius: 6px; border: 1px solid var(--c-7a3f9e); color: var(--c-d98cff);
+}
+.wh-cargo-picker .cp-badge.cq-archeo     { color: var(--c-c8a13a); border-color: var(--c-a37a20); }
+.wh-cargo-picker .cp-badge.cq-contraband { color: var(--c-c8a13a); border-color: var(--c-7a5a1a); }
+.wh-cargo-picker .cp-badge.cq-heretic    { color: var(--c-b5402a); border-color: var(--c-8a1820); }
+.wh-cargo-picker .cp-badge.cq-perish     { color: var(--c-2f7a4a); border-color: var(--c-2f7a4a); }
+.wh-cargo-picker .cp-badge.cq-volatile   { color: var(--c-b5402a); border-color: var(--c-b5402a); }
+.wh-cargo-picker .cp-buyers {
+  color: var(--wh-accent); font-weight: 600; margin-right: 4px;
+}
+.wh-cargo-roll .cp-roll-list {
+  display: flex; flex-direction: column; gap: 6px; margin-top: 8px;
+  max-height: 360px; overflow-y: auto;
+}
+.wh-cargo-roll .cp-roll-row {
+  padding: 6px 8px; background: var(--wh-parchment3);
+  border: 1px solid var(--wh-border); border-radius: 3px;
+}
+.wh-cargo-roll .cp-roll-main b { display: block; color: var(--wh-text-dark); font-size: .92em; }
+.wh-cargo-roll .cp-roll-meta { display: block; font-size: .78em; color: var(--wh-accent); margin-top: 1px; }
+.wh-cargo-roll .cp-roll-flags { margin-top: 3px; }
+.wh-cargo-roll .cp-roll-desc { font-size: .78em; color: var(--wh-text-mid); margin-top: 3px; line-height: 1.38; }
 
 /* ═════════ Экипаж: восстановление и бунт ═════════ */
 .warhammer-dbc .crew-acts {

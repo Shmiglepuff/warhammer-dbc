@@ -126,6 +126,10 @@ export function buildShipContext(sheet, context) {
       rarityManual: !!rr.manual,
       rarityDisplay: rr.known ? String(rr.value) : "?",
       xenos: !!i.system.xenos, astartes: !!i.system.astartes,
+      archeotech: !!i.system.archeotech, contraband: !!i.system.contraband,
+      heretical: !!i.system.heretical, perishable: !!i.system.perishable,
+      volatile: !!i.system.volatile,
+      buyers: i.system.buyers || t?.buyers || "",
       description: i.system.description || ""
     });
   }

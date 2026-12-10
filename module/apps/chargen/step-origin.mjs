@@ -17,6 +17,7 @@ import {
   RACE_FACTS, pointBuyBudget, charShiftBudget
 } from "./constants.mjs";
 import { filterRemovedTraits } from "../../sheets/character/creation/race-legion.mjs";
+import { PRIMARIS_RACE_GEAR } from "../../sheets/character/creation/gear-grant.mjs";
 import { radarSVG, sparkBars, medal } from "./visuals.mjs";
 
 export function fmtSigned(v) {
@@ -241,7 +242,7 @@ export class CharGenOriginMixin {
         <dl class="cg-dl">
           ${statSrc?.skills ? `<dt>Навыки</dt><dd>${esc(this.sheet._ruSkills(statSrc.skills))}</dd>` : ""}
           ${statSrc?.talents?.length ? `<dt>Таланты</dt><dd>${esc(ruTalentString([].concat(statSrc.talents).join(", ")))}</dd>` : ""}
-          ${statSrc?.gear ? `<dt>Снаряжение</dt><dd>${esc(ruGearString(statSrc.gear))}</dd>` : ""}
+          ${statSrc?.gear ? `<dt>Снаряжение</dt><dd>${esc(ruGearString(S.subKey === "primaris" ? PRIMARIS_RACE_GEAR : statSrc.gear))}</dd>` : ""}
           ${r?.skillsNote ? `<dt>Заметка</dt><dd>${esc(r.skillsNote)}</dd>` : ""}
         </dl>
         ${traits ? `<h5>Расовые черты <em>${displayRaceTraits.length}</em></h5><div class="cg-traits">${traits}</div>` : ""}

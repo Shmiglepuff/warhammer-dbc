@@ -370,13 +370,27 @@ export class EliteBecomeMixin {
       const traitDocs = await packDocs("warhammer-dbc.traits").catch(() => []);
       const own = traitDocs.filter(d => d.folder?.name === entry.name && d.folder?.folder?.name === "Элитные архетипы");
       const mergeFlag = (baseFlags) => foundry.utils.mergeObject(foundry.utils.deepClone(baseFlags || {}), flag, { inplace: false });
-      const create = [marker, ...own.map(d => {
-        const o = d.toObject();
-        delete o._id;
-        delete o.folder;
-        delete o.sort;
-        return { ...o, flags: mergeFlag(o.flags) };
-      })];
+      const ownTraitsData = own.length
+        ? own.map(d => {
+            const o = d.toObject();
+            delete o._id;
+            delete o.folder;
+            delete o.sort;
+            return { ...o, flags: mergeFlag(o.flags) };
+          })
+        : (entry.traits || []).map(([tName, tText]) => ({
+            name: tName,
+            type: "trait",
+            img: eliteEmblemPath(entry),
+            system: {
+              description: "", notes: "", benefit: tText,
+              source: `Элитный архетип: ${entry.name}`,
+              hasRating: false, rating: 0, hasRating2: false, rating2: 0,
+              effects: { charBonusStat: "", charBonusValue: 0, charBonuses: [], charValueBonuses: [], armourAll: 0, fearRating: 0, sizeMod: 0, initMod: 0, speedMod: 0 }
+            },
+            flags: mergeFlag({})
+          }));
+      const create = [marker, ...ownTraitsData];
       for (const [i, raw] of traitTokens.entries()) {
         const tok = /\s+или\s+/i.test(raw) ? (form[`trait-${i}`] || orOptions(raw)[0]) : raw;
         create.push(this._eliteTraitData(tok, traitDocs, flag));

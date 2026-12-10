@@ -7,6 +7,7 @@
 
 export {
   ZAGONSHCHIK_ELITE,
+  COLD_TRADER_ELITE,
   CUSTOM_ELITES,
   buildEliteTraitItems,
   buildEliteTalentItems,

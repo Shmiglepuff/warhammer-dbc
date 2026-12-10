@@ -13,7 +13,7 @@ export function registerModAndTalentSeeders() {
   });
 
   // ─── Автозаполнение библиотеки Талантов (папки = функциональные группы) ─────
-  registerSeeder("talents", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "elite-archetypes-aeldari.mjs", "possession.mjs", "talents-library.mjs", "aeldari-paths-ext.mjs", "aeldari-talents-ext.mjs", "toad-extra.mjs", "loyalists.mjs", "imperial-faith.mjs", ...CATALOG_WATCH_FILES], async () => {
+  registerSeeder("talents", ["nightlords-data.mjs", "nightlords-library.mjs", "elite-archetypes.mjs", "constants/elites/zagonshchik.mjs", "constants/elites/cold-trader.mjs", "elite-archetypes-aeldari.mjs", "possession.mjs", "talents-library.mjs", "aeldari-paths-ext.mjs", "aeldari-talents-ext.mjs", "toad-extra.mjs", "loyalists.mjs", "imperial-faith.mjs", ...CATALOG_WATCH_FILES], async () => {
     const { ELITE_TALENTS_LIBRARY } = await import("../../constants/elite-archetypes.mjs");
     const { POSSESSION_LIBRARY } = await import("../../constants/possession.mjs");
     const { TALENT_LIBRARY } = await import("../../constants/talents-library.mjs");
