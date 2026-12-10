@@ -9,7 +9,10 @@
 import {
   WEATHER, WEATHER_GROUPS, RAD_TABLE, RAD_PROTECTION, envView, defaultEnv
 } from "../constants/environment.mjs";
-import { resolveEnvContainer, readEnvForScene, primaryGroupForScene, envSceneHasOverride } from "../constants/scene-nexus.mjs";
+import {
+  resolveEnvContainer, readEnvForScene, primaryGroupForScene, primarySubgroupForScene,
+  getGroup, getSubgroup, envSceneHasOverride, envSubgroupHasOverride, isNexusSubgroupControlsOn
+} from "../constants/scene-nexus.mjs";
 import { esc } from "../helpers/html.mjs";
 import { WhAppBase } from "../sheets/v2/legacy-app.mjs";
 
@@ -44,27 +47,49 @@ export class EnvironmentApp extends WhAppBase {
     });
   }
 
-  constructor(...args) { super(...args); this._uiState = { cat: "weather", target: null }; }
+  constructor(...args) { super(...args); this._uiState = { cat: "weather", target: null, scope: null }; }
 
   getData() {
     const isGM  = game.user.isGM;
     const scene = currentScene();
-    const group = scene ? primaryGroupForScene(scene.id) : null;
+    const scope = this._uiState.scope || null;
+    const subFound = (scope?.groupId && scope?.subId)
+      ? getSubgroup(scope.groupId, scope.subId)
+      : (scene ? primarySubgroupForScene(scene.id) : null);
+    const group = (scope?.groupId ? getGroup(scope.groupId) : null)
+      || subFound?.group
+      || (scene ? primaryGroupForScene(scene.id) : null);
     const inGroup = !!group;
-    const hasOverride = envSceneHasOverride(scene);
-    // Область правки: по умолчанию — группа (если сцена в группе), иначе сцена.
-    if (this._uiState.target == null) this._uiState.target = hasOverride ? "scene" : (inGroup ? "group" : "scene");
-    if (!inGroup) this._uiState.target = "scene";
+    const inSubgroup = !!subFound && isNexusSubgroupControlsOn();
+    const hasSceneOverride = envSceneHasOverride(scene);
+    const hasSubOverride = subFound ? envSubgroupHasOverride(subFound.group.id, subFound.subgroup.id) : false;
+    // Область правки: по умолчанию — явный target → override сцены → override подгруппы → группа → сцена.
+    if (this._uiState.target == null) {
+      this._uiState.target = hasSceneOverride ? "scene"
+        : (inSubgroup && hasSubOverride ? "subgroup" : (inGroup ? "group" : "scene"));
+    }
+    if (this._uiState.target === "subgroup" && !inSubgroup) this._uiState.target = inGroup ? "group" : "scene";
+    if (this._uiState.target === "group" && !inGroup) this._uiState.target = "scene";
     const target = this._uiState.target;
-    // Для показа: если правим сцену без override — показываем унаследованное от группы.
-    const shown = (target === "scene" && !hasOverride) ? readEnvForScene(scene) : resolveEnvContainer(scene, target).read();
+    const hasOverride = target === "scene" ? hasSceneOverride : (target === "subgroup" ? hasSubOverride : false);
+    const containerOpts = scope?.groupId ? scope : (subFound ? { groupId: subFound.group.id, subId: subFound.subgroup.id } : (group ? { groupId: group.id } : null));
+    // Для показа: если правим сцену без override — показываем унаследованное.
+    const shown = (target === "scene" && !hasSceneOverride)
+      ? readEnvForScene(scene)
+      : resolveEnvContainer(scene, target, containerOpts).read();
     const v = envView(shown);
     return {
       isGM,
       sceneName: scene?.name || "— нет активной сцены —",
-      inGroup, groupName: group?.name || "", target,
-      isTargetGroup: target === "group", isTargetScene: target === "scene",
+      inGroup, groupName: group?.name || "",
+      inSubgroup, subgroupName: subFound?.subgroup?.name || "",
+      target,
+      isTargetGroup: target === "group",
+      isTargetSubgroup: target === "subgroup",
+      isTargetScene: target === "scene",
       hasOverride,
+      hasSceneOverride,
+      hasSubOverride,
       cat: this._uiState.cat,
       cats: CATS.map(c => ({ ...c, active: c.key === this._uiState.cat })),
       isWeather: this._uiState.cat === "weather",
@@ -93,11 +118,14 @@ export class EnvironmentApp extends WhAppBase {
 
   async _patch(patch) {
     const scene = currentScene();
-    if (!scene) { ui.notifications?.warn("Окружение: нет активной сцены."); return; }
+    const scope = this._uiState.scope || null;
+    if (!scene && !scope?.groupId) { ui.notifications?.warn("Окружение: нет активной сцены."); return; }
     try {
-      const c = resolveEnvContainer(scene, this._uiState.target);
-      // Первое сохранение override сцены — засеять текущим эффективным окружением.
-      const base = (this._uiState.target === "scene" && !envSceneHasOverride(scene)) ? readEnvForScene(scene) : c.read();
+      const c = resolveEnvContainer(scene, this._uiState.target, scope);
+      // Первое сохранение override сцены или подгруппы — засеять текущим эффективным окружением.
+      const base = (this._uiState.target === "scene" && !envSceneHasOverride(scene))
+        ? readEnvForScene(scene)
+        : c.read();
       await c.write({ ...base, ...patch });
       if (this.rendered) this.render(false);
     } catch (err) {
@@ -117,16 +145,19 @@ export class EnvironmentApp extends WhAppBase {
 
     // Область правки: Группа / Сцена
     el.querySelectorAll("[data-target]").forEach(b => b.addEventListener("click", () => { this._uiState.target = b.dataset.target; this.render(false); }));
-    // Убрать переопределение сцены → вернуться к окружению группы
+    // Убрать переопределение сцены или подгруппы → вернуться к родительскому уровню
     el.querySelector("[data-act=clearOverride]")?.addEventListener("click", async () => {
-      const scene = currentScene(); if (!scene) return;
+      const scene = currentScene();
+      const scope = this._uiState.scope || null;
+      if (!scene && !scope?.groupId) return;
       try {
-        await resolveEnvContainer(scene, "scene").clear?.();
+        const tgt = this._uiState.target === "subgroup" ? "subgroup" : "scene";
+        await resolveEnvContainer(scene, tgt, scope).clear?.();
         this._uiState.target = "group";
         if (this.rendered) this.render(false);
       } catch (err) {
         console.error("warhammer-dbc | EnvironmentApp clearOverride:", err);
-        ui.notifications?.error(`Окружение: не удалось сбросить переопределение сцены — ${err?.message || err}`);
+        ui.notifications?.error(`Окружение: не удалось сбросить переопределение — ${err?.message || err}`);
       }
     });
 
@@ -141,10 +172,11 @@ export class EnvironmentApp extends WhAppBase {
     el.querySelector("[name=tempRange]")?.addEventListener("change", e => this._patch({ temp: Math.round(Number(e.target.value) || 0) }));
     el.querySelectorAll("[data-tempstep]").forEach(b => b.addEventListener("click", () => {
       const scene = currentScene();
-      if (!scene) return;
+      const scope = this._uiState.scope || null;
+      if (!scene && !scope?.groupId) return;
       const cur = (this._uiState.target === "scene" && !envSceneHasOverride(scene))
         ? readEnvForScene(scene)
-        : resolveEnvContainer(scene, this._uiState.target).read();
+        : resolveEnvContainer(scene, this._uiState.target, scope).read();
       this._patch({ temp: Math.round((Number(cur?.temp) || 0) + Number(b.dataset.tempstep)) });
     }));
 
@@ -167,9 +199,16 @@ export class EnvironmentApp extends WhAppBase {
 }
 
 let _instance = null;
-export function openEnvironment() {
+export function openEnvironment(opts = null) {
   if (!game.user.isGM) { ui.notifications?.info("Окружающая среда настраивается Мастером."); return null; }
   if (!_instance) _instance = new EnvironmentApp();
+  if (opts && typeof opts === "object") {
+    _instance._uiState.scope = opts.groupId ? { groupId: opts.groupId, subId: opts.subId || "" } : null;
+    _instance._uiState.target = opts.target || (opts.subId ? "subgroup" : opts.groupId ? "group" : null);
+  } else {
+    _instance._uiState.scope = null;
+    _instance._uiState.target = null;
+  }
   _instance.render(true);
   return _instance;
 }

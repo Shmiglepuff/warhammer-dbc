@@ -245,6 +245,61 @@
 }
 .wh-nx-gchip:hover { color: #ffffff; border-color: var(--brass-hi); }
 
+.wh-nx-night {
+  width: auto !important; height: 26px; min-height: 0; margin: 0; padding: 0 9px !important;
+  display: inline-flex !important; align-items: center; gap: 5px; cursor: pointer; border-radius: 0;
+  font: 600 calc(11px + var(--wfz, 0px)) var(--f-label); color: #b9cae8;
+  border: 1px solid rgba(74, 106, 168, 0.55); background: rgba(10, 16, 32, 0.72); white-space: nowrap;
+}
+.wh-nx-night i { color: #8fc4ff; }
+.wh-nx-night:hover { color: #ffffff; border-color: #8fc4ff; background: rgba(17, 26, 48, 0.9); }
+.wh-nx-night.is-dark {
+  color: #e6f2ff;
+  border-color: #8fc4ff;
+  background: linear-gradient(180deg, rgba(27, 46, 94, 0.92), rgba(10, 16, 32, 0.96));
+  box-shadow: inset 0 0 10px rgba(143, 196, 255, 0.25);
+}
+.wh-nx-night.wh-nx-terror.is-hot {
+  color: #ffe3df;
+  border-color: #ff4a52;
+  background: linear-gradient(180deg, rgba(72, 14, 22, 0.92), rgba(26, 6, 10, 0.95));
+}
+.wh-nx-night.wh-nx-terror.is-hot i { color: #ff6b72; }
+.wh-nx-fear-eye { font-size: 9.5px; opacity: 0.88; margin-left: 1px; }
+
+.wh-nx-subquick { flex-wrap: wrap; }
+.wh-nx-subquick .wh-nx-veil.is-inherit { opacity: 0.78; border-style: dashed; }
+.wh-nx-subquick .wh-nx-veil.is-override,
+.wh-nx-subquick .wh-nx-gchip.is-override { border-color: var(--brass-hi); }
+
+.wh-nx-subhead { flex-wrap: wrap; }
+
+/* Диалог настройки Тьмы и Террора для группы/подгруппы */
+.wh-nx-ndlg { display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; }
+.wh-nx-ndlg-sub { opacity: 0.85; padding-bottom: 4px; border-bottom: 1px solid rgba(168, 132, 63, 0.28); }
+.wh-nx-ndlg-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.wh-nx-ndlg-presets button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 28px; min-height: 0; padding: 0 8px; margin: 0; cursor: pointer;
+  border: 1px solid rgba(74, 106, 168, 0.55); background: rgba(12, 18, 36, 0.82); color: #e6dcc6;
+  font-size: 11.5px;
+}
+.wh-nx-ndlg-presets button:hover { border-color: #ff4a52; color: #ffffff; background: rgba(58, 12, 18, 0.85); }
+.wh-nx-ndlg-row { display: flex; flex-direction: column; gap: 4px; }
+.wh-nx-ndlg-row > label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.8; }
+.wh-nx-ndlg-range { display: flex; align-items: center; gap: 8px; }
+.wh-nx-ndlg-range input[type="range"] { flex: 1; }
+.wh-nx-ndlg-range input[type="number"] { width: 58px; text-align: center; }
+.wh-nx-ndlg-lights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.wh-nx-nlight {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; cursor: pointer;
+  border: 1px solid rgba(74, 106, 168, 0.45); background: rgba(10, 16, 32, 0.65); color: #b9cae8; font-size: 11px;
+}
+.wh-nx-nlight input { display: none; }
+.wh-nx-nlight.on { border-color: #8fc4ff; background: rgba(27, 46, 94, 0.9); color: #ffffff; }
+.wh-nx-ndlg-chk { display: flex; align-items: center; gap: 7px; font-size: 12px; cursor: pointer; }
+.wh-nx-ndlg-chk input { flex: 0 0 auto; }
+
 .wh-nx-gtools, .wh-nx-subtools { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .wh-nx-gtools button, .wh-nx-subtools button { width: 26px; height: 26px; font-size: calc(11px + var(--wfz, 0px)); }
 .wh-nx-gcolor-w { width: 26px; height: 26px; display: inline-block; overflow: hidden; border: 1px solid rgba(var(--cr-a8843f), 0.45); cursor: pointer; }

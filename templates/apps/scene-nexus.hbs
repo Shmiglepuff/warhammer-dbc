@@ -103,6 +103,14 @@
               <button type="button" class="wh-nx-gchip" data-genv="{{g.id}}" data-tooltip="Настроить климат и условия окружающей среды группы">
                 <i class="fa-solid fa-temperature-half"></i><span>Среда</span>
               </button>
+              {{#if @root.nightTerrorOn}}
+              <button type="button" class="wh-nx-night {{#if g.nightIsDark}}is-dark{{/if}}" data-gnight-dark="{{g.id}}" data-tooltip="{{#if g.nightIsDark}}Тьма включена на всех сценах группы (клик — вернуть обычный свет){{else}}Повелители Ночи: 1 клик — накрыть Тьмой все сцены группы{{/if}}">
+                <i class="fa-solid fa-moon"></i><span>{{#if g.nightIsDark}}Тьма: ВКЛ{{else}}Тьма{{/if}}</span>
+              </button>
+              <button type="button" class="wh-nx-night wh-nx-terror {{#if g.nightHot}}is-hot{{/if}}" data-gnight="{{g.id}}" data-tooltip="Настроить Тьму, Ужас (0–10) и шкалу Страха сразу по всем сценам группы">
+                <i class="fa-solid fa-skull"></i><span>Террор {{g.nightTerror}}</span>{{#if g.nightShowFear}}<i class="fa-solid fa-eye wh-nx-fear-eye" aria-hidden="true"></i>{{/if}}
+              </button>
+              {{/if}}
             </div>
             {{/if}}
 
@@ -126,6 +134,24 @@
                 <button type="button" class="wh-nx-caret" data-gcollapse="{{sub.key}}" data-tooltip="Свернуть подгруппу"><i class="fa-solid {{#if sub.collapsed}}fa-chevron-right{{else}}fa-chevron-down{{/if}}"></i></button>
                 <span class="wh-nx-subname">{{sub.name}}</span>
                 <span class="wh-nx-subcount">{{sub.count}}</span>
+                {{#if @root.isGM}}{{#if @root.subgroupControlsOn}}
+                <div class="wh-nx-gquick wh-nx-subquick">
+                  <button type="button" class="wh-nx-veil tier-{{sub.veilTier}} {{#if sub.hasVeilOverride}}is-override{{else}}is-inherit{{/if}}" data-subveil="{{g.id}}" data-sub="{{sub.id}}" data-tooltip="{{#if sub.hasVeilOverride}}Своя Завеса подгруппы ({{sub.veilLabel}}) — клик для настройки{{else}}Наследует Завесу группы ({{sub.veilLabel}}) — клик, чтобы задать отдельно для подгруппы{{/if}}">
+                    <i class="fa-solid fa-hurricane"></i><span>Завеса {{sub.veilSigned}} · {{sub.veilLabel}}</span>
+                  </button>
+                  <button type="button" class="wh-nx-gchip {{#if sub.hasEnvOverride}}is-override{{/if}}" data-subenv="{{g.id}}" data-sub="{{sub.id}}" data-tooltip="{{#if sub.hasEnvOverride}}Своё окружение подгруппы — клик для настройки{{else}}Настроить климат и среду для сцен этой подгруппы{{/if}}">
+                    <i class="fa-solid fa-temperature-half"></i><span>Среда</span>
+                  </button>
+                  {{#if @root.nightTerrorOn}}
+                  <button type="button" class="wh-nx-night {{#if sub.nightIsDark}}is-dark{{/if}}" data-subnight-dark="{{g.id}}" data-sub="{{sub.id}}" data-tooltip="{{#if sub.nightIsDark}}Тьма включена в подгруппе (клик — вернуть свет){{else}}Повелители Ночи: 1 клик — накрыть Тьмой все сцены подгруппы{{/if}}">
+                    <i class="fa-solid fa-moon"></i><span>{{#if sub.nightIsDark}}Тьма: ВКЛ{{else}}Тьма{{/if}}</span>
+                  </button>
+                  <button type="button" class="wh-nx-night wh-nx-terror {{#if sub.nightHot}}is-hot{{/if}}" data-subnight="{{g.id}}" data-sub="{{sub.id}}" data-tooltip="Настроить Тьму, Ужас (0–10) и шкалу Страха по всем сценам подгруппы">
+                    <i class="fa-solid fa-skull"></i><span>Террор {{sub.nightTerror}}</span>{{#if sub.nightShowFear}}<i class="fa-solid fa-eye wh-nx-fear-eye" aria-hidden="true"></i>{{/if}}
+                  </button>
+                  {{/if}}
+                </div>
+                {{/if}}{{/if}}
                 {{#if @root.editMode}}
                 <span class="wh-nx-subtools">
                   <button type="button" class="wh-nx-gchip" data-subrename="{{g.id}}" data-sub="{{sub.id}}" data-tooltip="Переименовать подгруппу"><i class="fa-solid fa-pen"></i><span>Имя</span></button>

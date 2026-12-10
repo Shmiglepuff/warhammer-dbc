@@ -10,17 +10,21 @@
       {{#if inGroup}}
       <div class="ex-target">
         <button type="button" class="cg-raw {{#if isTargetGroup}}on{{/if}}" data-target="group" data-tooltip="Общее окружение группы «{{groupName}}»"><i class="fa-solid fa-layer-group"></i>Группа</button>
-        <button type="button" class="cg-raw {{#if isTargetScene}}on{{/if}}" data-target="scene" data-tooltip="Только эта сцена (перекрывает группу)"><i class="fa-solid fa-map"></i>Сцена</button>
+        {{#if inSubgroup}}
+        <button type="button" class="cg-raw {{#if isTargetSubgroup}}on{{/if}}" data-target="subgroup" data-tooltip="Окружение подгруппы «{{subgroupName}}» (перекрывает группу)"><i class="fa-solid fa-folder-tree"></i>Подгруппа</button>
+        {{/if}}
+        <button type="button" class="cg-raw {{#if isTargetScene}}on{{/if}}" data-target="scene" data-tooltip="Только эта сцена (перекрывает группу и подгруппу)"><i class="fa-solid fa-map"></i>Сцена</button>
       </div>
-      {{#if hasOverride}}<button type="button" class="cg-raw ex-chip warn" data-act="clearOverride" data-tooltip="Убрать переопределение сцены — вернуть окружение группы"><i class="fa-solid fa-xmark"></i>override</button>{{/if}}
+      {{#if hasOverride}}<button type="button" class="cg-raw ex-chip warn" data-act="clearOverride" data-tooltip="Убрать переопределение — вернуть окружение группы"><i class="fa-solid fa-xmark"></i>override</button>{{/if}}
       {{/if}}
-      <button type="button" class="cg-raw ex-chip" data-act="reset" data-tooltip="Сбросить {{#if isTargetScene}}эту сцену{{else}}группу{{/if}} к норме"><i class="fa-solid fa-rotate-left"></i>Сброс</button>
+      <button type="button" class="cg-raw ex-chip" data-act="reset" data-tooltip="Сбросить {{#if isTargetScene}}эту сцену{{else}}{{#if isTargetSubgroup}}подгруппу{{else}}группу{{/if}}{{/if}} к норме"><i class="fa-solid fa-rotate-left"></i>Сброс</button>
     {{/if}}
   </header>
   {{#if isGM}}{{#if inGroup}}
   <div class="ex-scope {{#if isTargetScene}}scene{{/if}}">
-    {{#if isTargetGroup}}Правится общее окружение группы «{{groupName}}» — применится ко всем её сценам.
-    {{else}}Правится ТОЛЬКО эта сцена — переопределяет окружение группы «{{groupName}}».{{/if}}
+    {{#if isTargetGroup}}Правится общее окружение группы «{{groupName}}» — применится ко всем её сценам (без переопределений).
+    {{else}}{{#if isTargetSubgroup}}Правится окружение подгруппы «{{subgroupName}}» — применится ко всем сценам подгруппы (перекрывает группу «{{groupName}}»).
+    {{else}}Правится ТОЛЬКО эта сцена — переопределяет окружение группы «{{groupName}}».{{/if}}{{/if}}
   </div>
   {{/if}}{{/if}}
 

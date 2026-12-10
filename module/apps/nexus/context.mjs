@@ -2,8 +2,25 @@
 // Построение контекста шаблона и HTML-подсказки токенов для окна «Нексус Сцен».
 
 import { veilTotal, veilLevelInfo } from "../../constants/veil.mjs";
-import { sceneGroups, sceneNexus, normalizeVeil } from "../../constants/scene-nexus.mjs";
+import {
+  sceneGroups, sceneNexus, normalizeVeil, normalizeNightTerror,
+  isNexusSubgroupControlsOn, isNexusNightTerrorOn
+} from "../../constants/scene-nexus.mjs";
 import { esc } from "../../helpers/html.mjs";
+
+const NIGHT_LIGHT_SHORT = { bright: "Яркий", normal: "Свет", dim: "Полутьма", dark: "Тьма" };
+
+function buildNightSummary(raw) {
+  const n = normalizeNightTerror(raw);
+  return {
+    nightTerror: n.terror,
+    nightLight: n.light,
+    nightLightLabel: NIGHT_LIGHT_SHORT[n.light] || "Свет",
+    nightIsDark: n.light === "dark",
+    nightShowFear: Boolean(n.showFear),
+    nightHot: n.terror >= 3 || n.light === "dark"
+  };
+}
 
 export function buildNexusContext({
   collapsed = {},
@@ -98,15 +115,29 @@ export function buildNexusContext({
       return true;
     };
 
-    // Подгруппы
+    // Подгруппы (включая Завесу, Среду и Тьму/Террор подгруппы)
+    const subgroupControlsOn = isNexusSubgroupControlsOn();
+    const nightTerrorOn = isNexusNightTerrorOn();
+    const gNight = buildNightSummary(g.night);
     const subgroups = subs.map(sub => {
       const allCards = (sub.sceneIds || []).map(id => card(id, g.id, sub.id)).filter(Boolean);
       allCards.forEach(trackCard);
       const cards = allCards.filter(matchesFilter);
+      const subVeilTotal = veilTotal(normalizeVeil(sub.veil || g.veil));
+      const subVeilInfo = veilLevelInfo(subVeilTotal);
+      const subNight = buildNightSummary(sub.night || g.night);
       return {
         id: sub.id, name: sub.name, key: `${g.id}:${sub.id}`,
         cards, hasCards: cards.length > 0, count: cards.length, totalCount: allCards.length,
-        collapsed: !!collapsed[`${g.id}:${sub.id}`]
+        collapsed: !!collapsed[`${g.id}:${sub.id}`],
+        veilTotal: subVeilTotal,
+        veilSigned: (subVeilTotal > 0 ? "+" : "") + subVeilTotal,
+        veilTier: subVeilInfo.tier,
+        veilLabel: subVeilInfo.label,
+        hasVeilOverride: Boolean(sub.veil),
+        hasEnvOverride: Boolean(sub.env),
+        hasNightOverride: Boolean(sub.night),
+        ...subNight
       };
     }).filter(s => (isGM && effectiveEdit) || s.hasCards || (isGM && effectiveFilter === "all"));
 
@@ -134,6 +165,9 @@ export function buildNexusContext({
       hasCurrent, hasActive,
       veilTotal: total, veilSigned: (total > 0 ? "+" : "") + total,
       veilTier: info.tier, veilLabel: info.label,
+      ...gNight,
+      subgroupControlsOn,
+      nightTerrorOn,
       addable: isGM ? addableByFolder(inIds) : [],
       looseAddable, hasLooseAddable: looseAddable.length > 0
     });
@@ -176,6 +210,8 @@ export function buildNexusContext({
     selText: controlled.map(t => t.name).join(", "),
     selTokens: controlled.slice(0, 6).map(t => ({ name: t.name, img: t.document?.texture?.src || t.actor?.img || "icons/svg/mystery-man.svg" })),
     compact, query,
+    subgroupControlsOn: isNexusSubgroupControlsOn(),
+    nightTerrorOn: isNexusNightTerrorOn(),
     curName: canvas?.scene?.name || "— нет активной сцены —"
   };
 }

@@ -18,6 +18,38 @@ export const GROUPS_KEY    = "sceneGroups";      // мир-настройка (A
 export const SCENE_FLAG    = "nexus";            // флаг сцены { open, entry, label }
 const VEIL_FLAG            = "veil";             // легаси-флаг Завесы на сцене
 
+const NIGHT_LIGHTS = new Set(["bright", "normal", "dim", "dark"]);
+
+export function defaultNightTerror() {
+  return { terror: 0, light: "normal", shift: 0, showFear: false, syncDarkness: false };
+}
+
+export function normalizeNightTerror(raw) {
+  const def = defaultNightTerror();
+  if (!raw || typeof raw !== "object") return def;
+  const terror = Math.max(0, Math.min(10, Math.round(Number(raw.terror) || 0)));
+  const light = NIGHT_LIGHTS.has(raw.light) ? raw.light : "normal";
+  const rawShift = Number(raw.shift) || 0;
+  const shift = rawShift < 0 ? -1 : rawShift > 0 ? 1 : 0;
+  return {
+    terror,
+    light,
+    shift,
+    showFear: Boolean(raw.showFear),
+    syncDarkness: Boolean(raw.syncDarkness)
+  };
+}
+
+export function isNexusSubgroupControlsOn() {
+  try { return game.settings.get(NEXUS_SCOPE, "nexusSubgroupControls") !== false; }
+  catch { return true; }
+}
+
+export function isNexusNightTerrorOn() {
+  try { return game.settings.get(NEXUS_SCOPE, "nexusNightTerror") !== false; }
+  catch { return true; }
+}
+
 // ── Группы: чтение/запись настройки ───────────────────────────────────────
 export function sceneGroups() {
   const raw = game.settings.get(NEXUS_SCOPE, GROUPS_KEY);
@@ -31,15 +63,28 @@ async function saveGroups(list) {
 function cloneGroups() { return foundry.utils.deepClone(sceneGroups()); }
 
 export function getGroup(id) { return sceneGroups().find(g => g.id === id) || null; }
+export function getSubgroup(groupId, subId) {
+  const g = getGroup(groupId);
+  if (!g || !subId) return null;
+  const sub = (g.subgroups || []).find(s => s.id === subId) || null;
+  return sub ? { group: g, subgroup: sub } : null;
+}
 export function groupsForScene(sceneId) { return sceneGroups().filter(g => (g.sceneIds || []).includes(sceneId)); }
 // Первичная группа сцены (для канвы/оверлея, когда сцена в нескольких группах).
 export function primaryGroupForScene(sceneId) { return groupsForScene(sceneId)[0] || null; }
+// Первичная подгруппа сцены внутри её первичной группы (если назначена).
+export function primarySubgroupForScene(sceneId) {
+  const g = primaryGroupForScene(sceneId);
+  if (!g) return null;
+  const sub = (g.subgroups || []).find(s => (s.sceneIds || []).includes(sceneId)) || null;
+  return sub ? { group: g, subgroup: sub } : null;
+}
 
 // ── CRUD групп (ГМ) ───────────────────────────────────────────────────────
 export async function createGroup(name = "Новая группа") {
   const list = cloneGroups();
   const g = { id: foundry.utils.randomID(), name: String(name || "Группа").trim() || "Группа",
-    color: "#4dffa6", sceneIds: [], subgroups: [], veil: defaultVeil(), env: defaultEnv(), order: list.length };
+    color: "#4dffa6", sceneIds: [], subgroups: [], veil: defaultVeil(), env: defaultEnv(), night: defaultNightTerror(), order: list.length };
   list.push(g);
   await saveGroups(list);
   return g.id;
@@ -76,7 +121,7 @@ export async function removeSceneFromGroup(groupId, sceneId) {
   await saveGroups(list);
 }
 
-// ── Подгруппы внутри группы (визуальная организация сцен) ─────────────────
+// ── Подгруппы внутри группы (визуальная организация + свои Завеса/Среда/Тьма) ──
 export async function createSubgroup(groupId, name = "Подгруппа") {
   const list = cloneGroups(); const g = list.find(x => x.id === groupId); if (!g) return;
   (g.subgroups ||= []).push({ id: foundry.utils.randomID(), name: String(name || "Подгруппа").trim() || "Подгруппа", sceneIds: [] });
@@ -111,7 +156,7 @@ export function sceneNexus(scene) {
   return { open: !!f.open, entry: f.entry || null, label: f.label || "" };
 }
 
-// ── Завеса: нормализация + резолв контейнера (группа → иначе сцена) ────────
+// ── Завеса: нормализация + резолв контейнера (подгруппа → группа → сцена) ──
 export function normalizeVeil(raw) {
   const def = defaultVeil();
   if (!raw) return def;
@@ -130,13 +175,69 @@ export async function writeGroupVeil(groupId, veil) {
   const list = cloneGroups(); const g = list.find(x => x.id === groupId); if (!g) return;
   g.veil = veil; await saveGroups(list);
 }
+// Сохранить / сбросить переопределение Завесы конкретной подгруппы (ГМ).
+export async function writeSubgroupVeil(groupId, subId, veil) {
+  const list = cloneGroups();
+  const sg = list.find(x => x.id === groupId)?.subgroups?.find(s => s.id === subId);
+  if (!sg) return;
+  sg.veil = veil;
+  await saveGroups(list);
+}
+export async function clearSubgroupVeil(groupId, subId) {
+  const list = cloneGroups();
+  const sg = list.find(x => x.id === groupId)?.subgroups?.find(s => s.id === subId);
+  if (!sg) return;
+  delete sg.veil;
+  await saveGroups(list);
+}
 
-// Контейнер Завесы для сцены: { kind, id, label, read(), write(veil) }.
-// Если сцена входит в группу — источник группа; иначе легаси-флаг сцены.
-export function resolveVeilContainer(scene) {
+// Контейнер Завесы для сцены или явно указанной группы/подгруппы: { kind, id, groupId?, subId?, label, hasOverride?, read(), write(veil), clear?() }.
+export function resolveVeilContainer(scene, opts = null) {
+  if (opts?.groupId && opts?.subId) {
+    const found = getSubgroup(opts.groupId, opts.subId);
+    if (found) {
+      const { group, subgroup } = found;
+      return {
+        kind: "subgroup",
+        id: `${group.id}:${subgroup.id}`,
+        groupId: group.id,
+        subId: subgroup.id,
+        label: `${group.name} / ${subgroup.name}`,
+        hasOverride: !!subgroup.veil,
+        read:  () => normalizeVeil(subgroup.veil || group.veil),
+        write: (v) => writeSubgroupVeil(group.id, subgroup.id, v),
+        clear: () => clearSubgroupVeil(group.id, subgroup.id)
+      };
+    }
+  }
+  if (opts?.groupId) {
+    const g = getGroup(opts.groupId);
+    if (g) return {
+      kind: "group", id: g.id, groupId: g.id, label: g.name,
+      read:  () => normalizeVeil(g.veil),
+      write: (v) => writeGroupVeil(g.id, v)
+    };
+  }
+  if (scene && isNexusSubgroupControlsOn()) {
+    const found = primarySubgroupForScene(scene.id);
+    if (found?.subgroup?.veil) {
+      const { group, subgroup } = found;
+      return {
+        kind: "subgroup",
+        id: `${group.id}:${subgroup.id}`,
+        groupId: group.id,
+        subId: subgroup.id,
+        label: `${group.name} / ${subgroup.name}`,
+        hasOverride: true,
+        read:  () => normalizeVeil(subgroup.veil),
+        write: (v) => writeSubgroupVeil(group.id, subgroup.id, v),
+        clear: () => clearSubgroupVeil(group.id, subgroup.id)
+      };
+    }
+  }
   const g = scene ? primaryGroupForScene(scene.id) : null;
   if (g) return {
-    kind: "group", id: g.id, label: g.name,
+    kind: "group", id: g.id, groupId: g.id, label: g.name,
     read:  () => normalizeVeil(g.veil),
     write: (v) => writeGroupVeil(g.id, v)
   };
@@ -150,18 +251,40 @@ export function resolveVeilContainer(scene) {
 // Готовое состояние Завесы для сцены (для варп-оверлея у всех клиентов).
 export function readVeilForScene(scene) { return resolveVeilContainer(scene).read(); }
 
-// ── Окружающая среда: тот же принцип (группа → иначе флаг сцены) ───────────
+// ── Окружающая среда: сцена override → подгруппа override → группа → сцена ─
 export async function writeGroupEnv(groupId, env) {
   const list = cloneGroups(); const g = list.find(x => x.id === groupId); if (!g) return;
   g.env = env; await saveGroups(list);
 }
-// У сцены есть собственное окружение (override), перекрывающее группу?
+export async function writeSubgroupEnv(groupId, subId, env) {
+  const list = cloneGroups();
+  const sg = list.find(x => x.id === groupId)?.subgroups?.find(s => s.id === subId);
+  if (!sg) return;
+  sg.env = env;
+  await saveGroups(list);
+}
+export async function clearSubgroupEnv(groupId, subId) {
+  const list = cloneGroups();
+  const sg = list.find(x => x.id === groupId)?.subgroups?.find(s => s.id === subId);
+  if (!sg) return;
+  delete sg.env;
+  await saveGroups(list);
+}
+// У сцены есть собственное окружение (override), перекрывающее группу/подгруппу?
 export function envSceneHasOverride(scene) { return !!scene?.getFlag?.(NEXUS_SCOPE, "env"); }
+export function envSubgroupHasOverride(sceneOrGroupId, subId = null) {
+  if (subId) return !!getSubgroup(sceneOrGroupId, subId)?.subgroup?.env;
+  return !!primarySubgroupForScene(sceneOrGroupId?.id)?.subgroup?.env;
+}
 
-// target: "scene" — принудительно флаг сцены; "group" — окружение группы;
-// "auto"/undefined (для чтения) — override сцены, если есть, иначе группа.
-export function resolveEnvContainer(scene, target = "auto") {
-  const g = scene ? primaryGroupForScene(scene.id) : null;
+// target: "scene" | "subgroup" | "group" | "auto"
+export function resolveEnvContainer(scene, target = "auto", opts = null) {
+  const subFound = (opts?.groupId && opts?.subId)
+    ? getSubgroup(opts.groupId, opts.subId)
+    : (scene ? primarySubgroupForScene(scene.id) : null);
+  const g = (opts?.groupId ? getGroup(opts.groupId) : null)
+    || subFound?.group
+    || (scene ? primaryGroupForScene(scene.id) : null);
   const sceneC = {
     kind: "scene", id: scene?.id || "", label: scene?.name || "",
     read:  () => normalizeEnv(scene?.getFlag?.(NEXUS_SCOPE, "env")),
@@ -169,14 +292,49 @@ export function resolveEnvContainer(scene, target = "auto") {
     clear: () => scene?.unsetFlag?.(NEXUS_SCOPE, "env")
   };
   const groupC = g ? {
-    kind: "group", id: g.id, label: g.name,
+    kind: "group", id: g.id, groupId: g.id, label: g.name,
     read:  () => normalizeEnv(g.env),
     write: (v) => writeGroupEnv(g.id, v)
   } : null;
+  const subC = subFound ? {
+    kind: "subgroup",
+    id: `${subFound.group.id}:${subFound.subgroup.id}`,
+    groupId: subFound.group.id,
+    subId: subFound.subgroup.id,
+    label: `${subFound.group.name} / ${subFound.subgroup.name}`,
+    hasOverride: !!subFound.subgroup.env,
+    read:  () => normalizeEnv(subFound.subgroup.env || subFound.group.env),
+    write: (v) => writeSubgroupEnv(subFound.group.id, subFound.subgroup.id, v),
+    clear: () => clearSubgroupEnv(subFound.group.id, subFound.subgroup.id)
+  } : null;
+
   if (target === "scene") return sceneC;
+  if (target === "subgroup") return subC || groupC || sceneC;
   if (target === "group") return groupC || sceneC;
-  // auto (чтение): override сцены важнее группы
+  // auto (чтение): override сцены → override подгруппы (если включены настройки подгрупп) → группа → сцена
   if (envSceneHasOverride(scene)) return sceneC;
+  if (isNexusSubgroupControlsOn() && subC?.hasOverride) return subC;
   return groupC || sceneC;
 }
 export function readEnvForScene(scene) { return resolveEnvContainer(scene).read(); }
+
+// ── Тьма и Террор Повелителей Ночи на группе / подгруппе ──────────────────
+export async function writeGroupNight(groupId, night) {
+  const list = cloneGroups(); const g = list.find(x => x.id === groupId); if (!g) return;
+  g.night = normalizeNightTerror(night);
+  await saveGroups(list);
+}
+export async function writeSubgroupNight(groupId, subId, night) {
+  const list = cloneGroups();
+  const sg = list.find(x => x.id === groupId)?.subgroups?.find(s => s.id === subId);
+  if (!sg) return;
+  sg.night = normalizeNightTerror(night);
+  await saveGroups(list);
+}
+export async function clearSubgroupNight(groupId, subId) {
+  const list = cloneGroups();
+  const sg = list.find(x => x.id === groupId)?.subgroups?.find(s => s.id === subId);
+  if (!sg) return;
+  delete sg.night;
+  await saveGroups(list);
+}

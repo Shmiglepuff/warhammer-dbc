@@ -240,6 +240,42 @@ Hooks.once("init", () => {
       try { refreshEnvironment(); } catch (e) {}
     }
   });
+  game.settings.register("warhammer-dbc", "nexusSubgroupControls", {
+    name: "Нексус Сцен: Завеса, Среда и Тьма на подгруппах",
+    hint: "Показывает кнопки настройки Завесы, Окружения и Тьмы прямо в заголовках подгрупп Нексуса (с независимым переопределением от группы).",
+    scope: "world", config: true, type: Boolean, default: true,
+    onChange: () => {
+      try { Hooks.callAll("warhammerDbc.sceneNexusRefresh"); } catch (e) {}
+      try { refreshVeilOverlay(); } catch (e) {}
+      try { refreshVeilWindow(); } catch (e) {}
+      try { refreshEnvWidget(); } catch (e) {}
+      try { refreshEnvironment(); } catch (e) {}
+    }
+  });
+  game.settings.register("warhammer-dbc", "nexusNightTerror", {
+    name: "Нексус Сцен: быстрая Тьма и Террор Повелителей Ночи",
+    hint: "Добавляет в заголовки групп и подгрупп Нексуса кнопки быстрого затемнения и настройки Ужаса (Liber Noctis) сразу для всех сцен.",
+    scope: "world", config: true, type: Boolean, default: true,
+    onChange: () => {
+      try { Hooks.callAll("warhammerDbc.sceneNexusRefresh"); } catch (e) {}
+    }
+  });
+  game.settings.register("warhammer-dbc", "enableFearHud", {
+    name: "Визуальная шкала Уровня Страха на сцене (Liber Noctis)",
+    hint: "Показывает наглядный индикатор Уровня Страха / Ужаса сцены (0–10) и освещения поверх карты для всех игроков.",
+    scope: "world", config: true, type: Boolean, default: true,
+    onChange: () => {
+      import("../nightlords/widget.mjs").then(m => { m.refreshFearHud(); m.refreshNightWidget(); }).catch(() => {});
+    }
+  });
+  game.settings.register("warhammer-dbc", "clientShowFearHud", {
+    name: "Показывать шкалу Уровня Страха на этом экране",
+    hint: "Личный выключатель визуальной панели Уровня Страха / Ужаса сцены поверх карты (если она включена ГМом).",
+    scope: "client", config: true, type: Boolean, default: true,
+    onChange: () => {
+      import("../nightlords/widget.mjs").then(m => m.refreshFearHud()).catch(() => {});
+    }
+  });
 
   // Голографические зелёные иконки заметок (для звёздных карт).
   try {

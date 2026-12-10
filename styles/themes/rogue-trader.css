@@ -259,13 +259,14 @@ html.wh-theme-night {
   filter: drop-shadow(0 0 12px var(--pgl, rgba(184, 146, 74, 0.7)));
 }
 
-/* Герб Liber Noctis (Повелители Ночи) в рамке-щите */
+/* Герб Liber Noctis (Повелители Ночи) — ровный круг без белой полосы и обрезки */
 .nlt-mark img, .nlg-mark img, .nlw-mark img, .cg-nl-head img {
   object-fit: cover !important;
-  padding: 1.5px;
-  background: linear-gradient(160deg, #ede4ce, #586a94 55%, #8c1922) !important;
-  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%);
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+  padding: 0 !important;
+  background: #05070d !important;
+  border-radius: 50% !important;
+  clip-path: none !important;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
 }
 
 /* ── 2. Экран первичной настройки (setup-welcome) — живописный фон Rogue Trader ── */

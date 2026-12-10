@@ -2,13 +2,15 @@
 // Класс SceneNexus (когитаторное окно «Нексус Сцен») и синглтон-открытие / обновление.
 
 import {
-  NEXUS_SCOPE, SCENE_FLAG, sceneGroups, getGroup, sceneNexus,
+  NEXUS_SCOPE, SCENE_FLAG, sceneGroups, getGroup, getSubgroup, sceneNexus,
   createGroup, renameGroup, setGroupColor, deleteGroup, moveGroup,
   addSceneToGroup, removeSceneFromGroup,
-  createSubgroup, renameSubgroup, deleteSubgroup, assignSceneToSub, unassignScene
+  createSubgroup, renameSubgroup, deleteSubgroup, assignSceneToSub, unassignScene,
+  normalizeNightTerror, writeGroupNight, writeSubgroupNight, clearSubgroupNight
 } from "../../constants/scene-nexus.mjs";
 import { openVeilMystic } from "../veil.mjs";
 import { openEnvironment } from "../environment.mjs";
+import { applyNightToScenes } from "../../nightlords/core.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { NEXUS_CARD_TEMPLATE, ensureTemplates } from "../../helpers/template-loader.mjs";
 import { WhAppBase } from "../../sheets/v2/legacy-app.mjs";
@@ -283,29 +285,36 @@ export class SceneNexus extends WhAppBase {
     }));
     el.querySelectorAll("[data-gveil]").forEach(b => b.addEventListener("click", async () => {
       const g = getGroup(b.dataset.gveil); if (!g) return;
-      const first = (g.sceneIds || []).map(id => game.scenes.get(id)).find(Boolean);
-      if (!first) { ui.notifications?.warn("В группе нет сцен — добавьте сцену, чтобы задать Завесу."); return; }
-      try {
-        await first.view();
-      } catch (e) {
-        console.error("Warhammer DBC | Нексус [data-gveil] first.view():", e);
-        ui.notifications?.error(`Нексус: не удалось открыть сцену «${first.name}» для настройки Завесы.`);
-        return;
-      }
-      openVeilMystic();
+      openVeilMystic({ groupId: g.id });
     }));
     el.querySelectorAll("[data-genv]").forEach(b => b.addEventListener("click", async () => {
       const g = getGroup(b.dataset.genv); if (!g) return;
-      const first = (g.sceneIds || []).map(id => game.scenes.get(id)).find(Boolean);
-      if (!first) { ui.notifications?.warn("В группе нет сцен — добавьте сцену, чтобы задать Окружение."); return; }
-      try {
-        await first.view();
-      } catch (e) {
-        console.error("Warhammer DBC | Нексус [data-genv] first.view():", e);
-        ui.notifications?.error(`Нексус: не удалось открыть сцену «${first.name}» для настройки Окружения.`);
-        return;
-      }
-      openEnvironment();
+      openEnvironment({ target: "group", groupId: g.id });
+    }));
+    el.querySelectorAll("[data-subveil]").forEach(b => b.addEventListener("click", async () => {
+      const gid = b.dataset.subveil, sid = b.dataset.sub;
+      if (!getSubgroup(gid, sid)) return;
+      openVeilMystic({ groupId: gid, subId: sid });
+    }));
+    el.querySelectorAll("[data-subenv]").forEach(b => b.addEventListener("click", async () => {
+      const gid = b.dataset.subenv, sid = b.dataset.sub;
+      if (!getSubgroup(gid, sid)) return;
+      openEnvironment({ target: "subgroup", groupId: gid, subId: sid });
+    }));
+
+    // 1-клик Тьма Повелителей Ночи на все сцены группы / подгруппы
+    el.querySelectorAll("[data-gnight-dark]").forEach(b => b.addEventListener("click", async () => {
+      await this._quickToggleDarkness(b.dataset.gnightDark, "");
+    }));
+    el.querySelectorAll("[data-subnight-dark]").forEach(b => b.addEventListener("click", async () => {
+      await this._quickToggleDarkness(b.dataset.subnightDark, b.dataset.sub);
+    }));
+    // Панель настройки Тьмы, Ужаса (0–10) и шкалы Страха на группу / подгруппу
+    el.querySelectorAll("[data-gnight]").forEach(b => b.addEventListener("click", async () => {
+      await this._openNightDialog(b.dataset.gnight, "");
+    }));
+    el.querySelectorAll("[data-subnight]").forEach(b => b.addEventListener("click", async () => {
+      await this._openNightDialog(b.dataset.subnight, b.dataset.sub);
     }));
 
     // Добавить сцену в группу
@@ -355,6 +364,189 @@ export class SceneNexus extends WhAppBase {
       ui.notifications?.info(`Точка входа для «${sc.name}» задана.`);
       this.render();
     }));
+  }
+
+  async _quickToggleDarkness(groupId, subId = "") {
+    const foundSub = subId ? getSubgroup(groupId, subId) : null;
+    const g = foundSub ? foundSub.group : getGroup(groupId);
+    if (!g) return;
+    const label = foundSub ? `${g.name} / ${foundSub.subgroup.name}` : g.name;
+    const sceneIds = foundSub ? (foundSub.subgroup.sceneIds || []) : (g.sceneIds || []);
+    const cur = normalizeNightTerror(foundSub ? (foundSub.subgroup.night || g.night) : g.night);
+    const nextLight = cur.light === "dark" ? "normal" : "dark";
+    const next = {
+      ...cur,
+      light: nextLight,
+      showFear: nextLight === "dark" ? true : cur.showFear
+    };
+    if (foundSub) await writeSubgroupNight(g.id, foundSub.subgroup.id, next);
+    else await writeGroupNight(g.id, next);
+    const n = await applyNightToScenes(sceneIds, {
+      light: next.light,
+      showFear: next.showFear,
+      syncDarkness: next.syncDarkness,
+      reason: nextLight === "dark" ? `Тьма Повелителей Ночи: ${label}` : `Свет восстановлен: ${label}`
+    });
+    ui.notifications?.info(
+      nextLight === "dark"
+        ? `«${label}»: Тьма накрыла ${n} сцен(ы).`
+        : `«${label}»: обычный свет восстановлен на ${n} сцен(ах).`
+    );
+    this.render(false);
+  }
+
+  async _openNightDialog(groupId, subId = "") {
+    const DialogV2 = _dialogV2();
+    const foundSub = subId ? getSubgroup(groupId, subId) : null;
+    const g = foundSub ? foundSub.group : getGroup(groupId);
+    if (!g || !DialogV2) return;
+    const isSub = Boolean(foundSub);
+    const label = isSub ? `${g.name} / ${foundSub.subgroup.name}` : g.name;
+    const sceneIds = isSub ? (foundSub.subgroup.sceneIds || []) : (g.sceneIds || []);
+    const cur = normalizeNightTerror(isSub ? (foundSub.subgroup.night || g.night) : g.night);
+    const hasSubOverride = isSub && Boolean(foundSub.subgroup.night);
+
+    const lightOpts = [
+      ["bright", "Яркий свет", "fa-sun"],
+      ["normal", "Свет", "fa-cloud-sun"],
+      ["dim", "Полутьма", "fa-cloud-moon"],
+      ["dark", "Тьма (VIII)", "fa-moon"]
+    ];
+    const shiftOpts = [
+      [-1, "2 / 5 / 8 (Повелитель Страха)"],
+      [0, "3 / 6 / 9 (стандарт)"],
+      [1, "4 / 7 / 10 (стойкие враги)"]
+    ];
+
+    const content = `<div class="wh-nx-ndlg">
+      <div class="wh-nx-ndlg-sub">Область: <b>${esc(label)}</b> · сцен: <b>${sceneIds.length}</b></div>
+      <div class="wh-nx-ndlg-presets">
+        <button type="button" data-npreset="hunt"><i class="fa-solid fa-moon"></i> Охота (Тьма, Ужас 3)</button>
+        <button type="button" data-npreset="terror"><i class="fa-solid fa-skull"></i> Террор (Тьма, Ужас 6)</button>
+        <button type="button" data-npreset="night"><i class="fa-solid fa-droplet"></i> Ночь VIII (Тьма, Ужас 9)</button>
+        <button type="button" data-npreset="reset"><i class="fa-solid fa-sun"></i> Сброс (Свет, 0)</button>
+      </div>
+      <div class="wh-nx-ndlg-row">
+        <label>Уровень Ужаса / Страха (0–10)</label>
+        <div class="wh-nx-ndlg-range">
+          <input type="range" name="terrorRange" min="0" max="10" step="1" value="${cur.terror}"/>
+          <input type="number" name="terror" min="0" max="10" step="1" value="${cur.terror}"/>
+        </div>
+      </div>
+      <div class="wh-nx-ndlg-row">
+        <label>Освещение сцен</label>
+        <div class="wh-nx-ndlg-lights">
+          ${lightOpts.map(([k, lbl, ic]) => `<label class="wh-nx-nlight ${cur.light === k ? "on" : ""}"><input type="radio" name="light" value="${k}" ${cur.light === k ? "checked" : ""}/><i class="fa-solid ${ic}"></i><span>${lbl}</span></label>`).join("")}
+        </div>
+      </div>
+      <div class="wh-nx-ndlg-row">
+        <label>Пороги эффектов Ужаса</label>
+        <select name="shift">${shiftOpts.map(([v, lbl]) => `<option value="${v}" ${cur.shift === v ? "selected" : ""}>${lbl}</option>`).join("")}</select>
+      </div>
+      <label class="wh-nx-ndlg-chk">
+        <input type="checkbox" name="showFear" ${cur.showFear ? "checked" : ""}/>
+        <span>Показывать визуальную шкалу Уровня Страха на всех сценах этой ${isSub ? "подгруппы" : "группы"}</span>
+      </label>
+      <label class="wh-nx-ndlg-chk">
+        <input type="checkbox" name="syncDarkness" ${cur.syncDarkness ? "checked" : ""}/>
+        <span>Синхронизировать затемнение карты Foundry (darknessLevel) со светом Liber Noctis</span>
+      </label>
+      <label class="wh-nx-ndlg-chk">
+        <input type="checkbox" name="resetUsed"/>
+        <span>Сбросить использованные в сценах действия создания Ужаса</span>
+      </label>
+    </div>`;
+
+    const buttons = [
+      {
+        action: "apply",
+        label: `Применить (${sceneIds.length} сц.)`,
+        icon: "fa-solid fa-skull",
+        default: true,
+        callback: (_ev, btn) => {
+          const f = btn.form;
+          return {
+            action: "apply",
+            terror: Number(f.elements.terror?.value) || 0,
+            light: f.elements.light?.value || "normal",
+            shift: Number(f.elements.shift?.value) || 0,
+            showFear: Boolean(f.elements.showFear?.checked),
+            syncDarkness: Boolean(f.elements.syncDarkness?.checked),
+            resetUsed: Boolean(f.elements.resetUsed?.checked)
+          };
+        }
+      }
+    ];
+    if (hasSubOverride) {
+      buttons.push({
+        action: "clearSub",
+        label: "Наследовать от группы",
+        icon: "fa-solid fa-rotate-left",
+        callback: () => ({ action: "clearSub" })
+      });
+    }
+    buttons.push({ action: "cancel", label: "Отмена", icon: "fa-solid fa-xmark", callback: () => null });
+
+    const res = await DialogV2.wait({
+      window: { title: `Тьма и Террор — ${label}`, icon: "fa-solid fa-moon" },
+      classes: ["warhammer-dbc", "wh-sx-dlg"],
+      position: { width: 480 },
+      content,
+      buttons,
+      rejectClose: false,
+      render: (_ev, dlg) => {
+        const root = dlg?.element ?? dlg;
+        if (!root?.querySelector) return;
+        const rng = root.querySelector("input[name=terrorRange]");
+        const num = root.querySelector("input[name=terror]");
+        const radios = [...root.querySelectorAll("input[name=light]")];
+        const showCb = root.querySelector("input[name=showFear]");
+        const syncLights = () => {
+          radios.forEach(r => r.closest(".wh-nx-nlight")?.classList.toggle("on", r.checked));
+        };
+        rng?.addEventListener("input", () => { if (num) num.value = rng.value; });
+        num?.addEventListener("input", () => { if (rng) rng.value = num.value; });
+        radios.forEach(r => r.addEventListener("change", syncLights));
+        const PRESETS = {
+          hunt:   { terror: 3, light: "dark", showFear: true },
+          terror: { terror: 6, light: "dark", showFear: true },
+          night:  { terror: 9, light: "dark", showFear: true },
+          reset:  { terror: 0, light: "normal", showFear: false }
+        };
+        root.querySelectorAll("[data-npreset]").forEach(btn => btn.addEventListener("click", () => {
+          const p = PRESETS[btn.dataset.npreset];
+          if (!p) return;
+          if (num) num.value = String(p.terror);
+          if (rng) rng.value = String(p.terror);
+          const radio = radios.find(r => r.value === p.light);
+          if (radio) radio.checked = true;
+          if (showCb) showCb.checked = p.showFear;
+          syncLights();
+        }));
+      }
+    });
+
+    if (!res) return;
+    if (res.action === "clearSub" && isSub) {
+      await clearSubgroupNight(g.id, foundSub.subgroup.id);
+      const inherited = normalizeNightTerror(g.night);
+      await applyNightToScenes(sceneIds, { ...inherited, reason: `Наследовано от группы «${g.name}»` });
+      ui.notifications?.info(`Подгруппа «${foundSub.subgroup.name}» теперь наследует Тьму и Террор от группы «${g.name}».`);
+      this.render(false);
+      return;
+    }
+    if (res.action === "apply") {
+      const payload = normalizeNightTerror(res);
+      if (isSub) await writeSubgroupNight(g.id, foundSub.subgroup.id, payload);
+      else await writeGroupNight(g.id, payload);
+      const n = await applyNightToScenes(sceneIds, {
+        ...payload,
+        resetUsed: res.resetUsed,
+        reason: `Нексус (${label}): Ужас ${payload.terror}, свет ${payload.light}`
+      });
+      ui.notifications?.info(`«${label}»: применено к ${n} сцен(ам) (Ужас ${payload.terror}/10, ${payload.light === "dark" ? "Тьма" : payload.light === "dim" ? "Полутьма" : payload.light === "bright" ? "Яркий свет" : "Свет"}).`);
+      this.render(false);
+    }
   }
 
   async _promptText(title, value, cb) {

@@ -18,6 +18,193 @@ import { esc } from "../helpers/html.mjs";
 
 const SYS = "warhammer-dbc";
 
+/** Включено ли ручное редактирование Инициативы в трекере боя. */
+export function isManualInitiativeEditOn() {
+  try { return game.settings.get(SYS, "manualInitiativeEdit") !== false; }
+  catch { return true; }
+}
+
+/**
+ * Рассчитать новое значение инициативы при сдвиге бойца на 1 позицию вверх (dir < 0) или вниз (dir > 0)
+ * в отсортированном списке `turns` (убывание инициативы). Возвращает число с точностью до 2 знаков.
+ */
+export function computeNudgeInitiative(turns, combatantId, dir) {
+  const list = Array.isArray(turns) ? turns : [];
+  const idx = list.findIndex(t => t?.id === combatantId);
+  if (idx < 0) return null;
+  const cur = Number(list[idx]?.initiative);
+  if (!Number.isFinite(cur)) return null;
+  const round2 = (n) => Math.round(n * 100) / 100;
+
+  if (dir < 0) {
+    // Сдвиг выше (увеличить инициативу)
+    const prev = idx > 0 ? list[idx - 1] : null;
+    const prevVal = prev && Number.isFinite(Number(prev.initiative)) ? Number(prev.initiative) : null;
+    if (prevVal == null) return round2(cur + 1);
+    const prevPrev = idx > 1 ? list[idx - 2] : null;
+    const prevPrevVal = prevPrev && Number.isFinite(Number(prevPrev.initiative)) ? Number(prevPrev.initiative) : null;
+    if (prevPrevVal != null && prevPrevVal > prevVal + 0.02) {
+      return round2((prevVal + prevPrevVal) / 2);
+    }
+    return round2(prevVal + 0.01);
+  }
+  // Сдвиг ниже (уменьшить инициативу)
+  const next = idx + 1 < list.length ? list[idx + 1] : null;
+  const nextVal = next && Number.isFinite(Number(next.initiative)) ? Number(next.initiative) : null;
+  if (nextVal == null) return round2(cur - 1);
+  const nextNext = idx + 2 < list.length ? list[idx + 2] : null;
+  const nextNextVal = nextNext && Number.isFinite(Number(nextNext.initiative)) ? Number(nextNext.initiative) : null;
+  if (nextNextVal != null && nextVal > nextNextVal + 0.02) {
+    return round2((nextVal + nextNextVal) / 2);
+  }
+  return round2(nextVal - 0.01);
+}
+
+function fmtInitValue(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return "";
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+}
+
+async function applyCombatantInitiative(combat, cb, val) {
+  if (!combat || !cb) return;
+  if (typeof combat.setInitiative === "function") {
+    await combat.setInitiative(cb.id, val);
+  } else {
+    await cb.update({ initiative: val });
+  }
+}
+
+function mountManualInitiative(li, combat, cb) {
+  if (!isManualInitiativeEditOn()) return;
+  if (!(game.user.isGM || cb?.isOwner)) return;
+  const box = li.querySelector(".token-initiative");
+  if (!box) return;
+  box.querySelector(".whc-init-editor")?.remove();
+  box.querySelector(".whc-init-set-btn")?.remove();
+
+  const stop = (ev) => { ev.stopPropagation(); };
+  const openInlineInput = (initialVal) => {
+    box.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "whc-init-editor is-editing";
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.inputMode = "decimal";
+    inp.className = "whc-init-input";
+    inp.value = initialVal;
+    inp.placeholder = "—";
+    inp.setAttribute("aria-label", `Инициатива: ${cb.name || ""}`);
+    inp.dataset.tooltip = "Введите число (Enter — применить, пусто — сбросить, Esc — отмена)";
+    wrap.appendChild(inp);
+
+    let done = false;
+    const commit = async (cancel = false) => {
+      if (done) return;
+      done = true;
+      if (cancel) { rerender(); return; }
+      const raw = inp.value.trim().replace(",", ".");
+      if (raw === "") {
+        if (cb.initiative != null) await applyCombatantInitiative(combat, cb, null);
+        else rerender();
+        return;
+      }
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed)) {
+        ui.notifications?.warn?.("Инициатива должна быть числом (например, 14 или 12.5).");
+        rerender();
+        return;
+      }
+      const next = Math.round(parsed * 100) / 100;
+      if (next !== cb.initiative) await applyCombatantInitiative(combat, cb, next);
+      else rerender();
+    };
+    inp.addEventListener("pointerdown", stop);
+    inp.addEventListener("mousedown", stop);
+    inp.addEventListener("click", stop);
+    inp.addEventListener("dblclick", stop);
+    inp.addEventListener("keydown", (ev) => {
+      ev.stopPropagation();
+      if (ev.key === "Enter") { ev.preventDefault(); commit(false); }
+      else if (ev.key === "Escape") { ev.preventDefault(); commit(true); }
+    });
+    inp.addEventListener("blur", () => commit(false));
+    box.appendChild(wrap);
+    inp.focus();
+    inp.select();
+  };
+
+  if (cb.initiative == null) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "whc-init-set-btn";
+    btn.dataset.tooltip = "Задать инициативу вручную";
+    btn.setAttribute("aria-label", "Задать инициативу вручную");
+    btn.innerHTML = `<i class="fa-solid fa-pen" aria-hidden="true"></i>`;
+    btn.addEventListener("pointerdown", stop);
+    btn.addEventListener("mousedown", stop);
+    btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openInlineInput("");
+    });
+    box.appendChild(btn);
+    return;
+  }
+
+  const initSpan = box.querySelector(".initiative");
+  const curText = fmtInitValue(cb.initiative);
+  const wrap = document.createElement("div");
+  wrap.className = "whc-init-editor";
+  for (const evt of ["pointerdown", "mousedown", "click", "dblclick"]) wrap.addEventListener(evt, stop);
+
+  if (game.user.isGM) {
+    const nudges = document.createElement("span");
+    nudges.className = "whc-init-nudges";
+    const up = document.createElement("button");
+    up.type = "button";
+    up.className = "whc-init-step";
+    up.dataset.tooltip = "Поднять на 1 позицию выше в порядке хода";
+    up.setAttribute("aria-label", "Поднять инициативу выше");
+    up.innerHTML = `<i class="fa-solid fa-caret-up" aria-hidden="true"></i>`;
+    up.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const next = computeNudgeInitiative(combat.turns, cb.id, -1);
+      if (next != null) await applyCombatantInitiative(combat, cb, next);
+    });
+    const down = document.createElement("button");
+    down.type = "button";
+    down.className = "whc-init-step";
+    down.dataset.tooltip = "Опустить на 1 позицию ниже в порядке хода";
+    down.setAttribute("aria-label", "Опустить инициативу ниже");
+    down.innerHTML = `<i class="fa-solid fa-caret-down" aria-hidden="true"></i>`;
+    down.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const next = computeNudgeInitiative(combat.turns, cb.id, 1);
+      if (next != null) await applyCombatantInitiative(combat, cb, next);
+    });
+    nudges.append(up, down);
+    wrap.appendChild(nudges);
+  }
+
+  const badge = document.createElement("button");
+  badge.type = "button";
+  badge.className = "initiative whc-init-btn";
+  badge.textContent = curText;
+  badge.dataset.tooltip = "Клик — изменить инициативу вручную";
+  badge.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    openInlineInput(curText);
+  });
+  wrap.appendChild(badge);
+
+  if (initSpan) initSpan.replaceWith(wrap);
+  else box.appendChild(wrap);
+}
+
 /** Жизненные показатели актора для полоски. */
 function vitals(actor) {
   const s = actor?.system || {};
@@ -270,6 +457,19 @@ let _trackerRegistered = false;
 export function registerTracker() {
   if (_trackerRegistered) return;
   _trackerRegistered = true;
+
+  try {
+    game.settings.register(SYS, "manualInitiativeEdit", {
+      name: "Ручное изменение Инициативы в трекере боя",
+      hint: "Позволяет ГМу и владельцам токенов вручную менять значение Инициативы и сдвигать порядок хода стрелками в трекере боя.",
+      scope: "world",
+      config: true,
+      type: Boolean,
+      default: true,
+      onChange: () => rerender()
+    });
+  } catch (e) { /* уже зарегистрировано */ }
+
   Hooks.on("renderCombatTracker", (app, html) => {
     const root = html instanceof HTMLElement ? html : html?.[0];
     const combat = app.viewed ?? game.combat;
@@ -278,6 +478,7 @@ export function registerTracker() {
       const cb = combat.combatants.get(li.dataset.combatantId);
       const actor = cb?.actor;
       if (cb || actor) li.dataset.disp = dispositionKey(cb, actor);
+      if (cb) mountManualInitiative(li, combat, cb);
       if (!actor) continue;
       li.querySelector(".whc-vitals")?.remove();
       const isActive = combat.started && combat.combatant?.id === cb.id;

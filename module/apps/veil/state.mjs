@@ -82,8 +82,9 @@ export function currentScene() {
   return globalThis.canvas?.scene ?? globalThis.game?.scenes?.current ?? null;
 }
 
-export function veilContainerLabel(scene) {
-  const c = resolveVeilContainer(scene);
+export function veilContainerLabel(scene, opts = null) {
+  const c = resolveVeilContainer(scene, opts);
+  if (c.kind === "subgroup") return `Подгруппа: ${c.label}`;
   return c.kind === "group" ? `Группа: ${c.label}` : (scene?.name || "— нет сцены —");
 }
 

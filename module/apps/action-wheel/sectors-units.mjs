@@ -54,11 +54,103 @@ export function statusSector(actor) {
   };
 }
 
+export function isMultiTokenWheelOn() {
+  try { return game.settings.get(SYS, "actionWheelMultiToken") !== false; }
+  catch { return true; }
+}
+
+/**
+ * Определить целевую группу токенов для массовых действий сектора «Ещё» («В бой», «Скрыть», «Цель»).
+ * Если включена настройка и выделено >1 токена (включая текущий), применяем ко всем выделенным.
+ */
+export function resolveBatchTokens(token, controlled = globalThis.canvas?.tokens?.controlled, enabled = isMultiTokenWheelOn()) {
+  if (!token) return [];
+  if (!enabled || !Array.isArray(controlled) || controlled.length <= 1) return [token];
+  const contains = controlled.some(t => t === token || (t?.id && t.id === token.id));
+  return contains ? controlled.filter(Boolean) : [token];
+}
+
+export async function batchToggleCombat(targets) {
+  const list = (targets || []).filter(Boolean);
+  const docs = list.map(t => t.document).filter(Boolean);
+  if (!docs.length) return;
+  if (docs.length === 1) return docs[0].toggleCombatant();
+  const allIn = list.every(t => Boolean(t.inCombat ?? t.document?.inCombat));
+  const wantIn = !allIn;
+  const DocCls = globalThis.CONFIG?.Token?.documentClass ?? globalThis.TokenDocument;
+  if (wantIn && typeof DocCls?.createCombatants === "function") {
+    const toAdd = docs.filter(d => !d.inCombat);
+    if (toAdd.length) return DocCls.createCombatants(toAdd);
+    return;
+  }
+  if (!wantIn && typeof DocCls?.deleteCombatants === "function") {
+    const toDel = docs.filter(d => d.inCombat);
+    if (toDel.length) return DocCls.deleteCombatants(toDel);
+    return;
+  }
+  for (const d of docs) {
+    if (Boolean(d.inCombat) !== wantIn) await d.toggleCombatant();
+  }
+}
+
+export async function batchToggleHidden(targets) {
+  const docs = (targets || []).map(t => t?.document).filter(Boolean);
+  if (!docs.length) return;
+  const allHidden = docs.every(d => Boolean(d.hidden));
+  const nextHidden = !allHidden;
+  if (docs.length === 1) return docs[0].update({ hidden: nextHidden });
+  const byScene = new Map();
+  for (const d of docs) {
+    const sc = d.parent;
+    if (!sc) continue;
+    if (!byScene.has(sc)) byScene.set(sc, []);
+    byScene.get(sc).push({ _id: d.id, hidden: nextHidden });
+  }
+  if (byScene.size) {
+    await Promise.all([...byScene.entries()].map(([sc, updates]) => sc.updateEmbeddedDocuments("Token", updates)));
+  } else {
+    await Promise.all(docs.map(d => d.update({ hidden: nextHidden })));
+  }
+}
+
+export function batchToggleTarget(targets) {
+  const list = (targets || []).filter(Boolean);
+  if (!list.length) return;
+  const allTargeted = list.every(t => Boolean(t.isTargeted));
+  const next = !allTargeted;
+  list.forEach((t, i) => t.setTarget?.(next, { releaseOthers: false, groupSelection: i < list.length - 1 }));
+}
+
 export function moreSector(actor, token, openFoundryHud) {
+  const batch = resolveBatchTokens(token);
+  const multi = batch.length > 1;
+  const subN = multi ? `${batch.length} ток.` : "";
+  const allTargeted = batch.every(t => Boolean(t.isTargeted));
+  const allInCombat = batch.every(t => Boolean(t.inCombat ?? t.document?.inCombat));
+  const allHidden = batch.every(t => Boolean(t.document?.hidden));
+
   const items = [
     { label: "Лист", gi: "open-book", tip: "Открыть лист", ...closeAfter(() => actor.sheet.render(true)) },
-    { label: "Цель", gi: "targeted", on: token.isTargeted, tip: "Отметить/снять цель", ...keepOpen(() => token.setTarget(!token.isTargeted, { releaseOthers: false })) },
-    { label: "В бой", gi: "crossed-swords", on: token.inCombat, tip: "Добавить в бой / убрать", ...keepOpen(() => token.document.toggleCombatant()) },
+    {
+      label: "Цель",
+      sub: subN,
+      gi: "targeted",
+      on: allTargeted,
+      tip: multi
+        ? (allTargeted ? `Снять цель со всех выделенных (${batch.length})` : `Отметить целью все выделенные токены (${batch.length})`)
+        : "Отметить/снять цель",
+      ...keepOpen(() => batchToggleTarget(batch))
+    },
+    {
+      label: allInCombat ? "Из боя" : "В бой",
+      sub: subN,
+      gi: "crossed-swords",
+      on: allInCombat,
+      tip: multi
+        ? (allInCombat ? `Убрать все выделенные токены (${batch.length}) из боя` : `Добавить все выделенные токены (${batch.length}) в бой`)
+        : "Добавить в бой / убрать",
+      ...keepOpen(() => batchToggleCombat(batch))
+    },
     { label: "Меню Foundry", gi: "settings-knobs", tip: "Стандартное меню токена (Shift+ПКМ)", ...closeAfter(() => openFoundryHud(token)) }
   ];
   if (game.user.isGM || tokenVariants(actor).length) {
@@ -66,14 +158,20 @@ export function moreSector(actor, token, openFoundryHud) {
   }
   if (game.user.isGM) {
     items.splice(items.length - 1, 0, {
-      label: token.document.hidden ? "Показать" : "Скрыть",
+      label: allHidden ? "Показать" : "Скрыть",
+      sub: subN,
       gi: "invisible",
-      on: token.document.hidden,
-      tip: "Видимость токена для игроков",
-      ...keepOpen(() => token.document.update({ hidden: !token.document.hidden }))
+      on: allHidden,
+      tip: multi
+        ? (allHidden ? `Показать все выделенные токены (${batch.length}) игрокам` : `Скрыть все выделенные токены (${batch.length}) от игроков`)
+        : "Видимость токена для игроков",
+      ...keepOpen(() => batchToggleHidden(batch))
     });
   }
-  return { key: "more", label: "Ещё", gi: "settings-knobs", hint: "Лист, цель, облик, бой, стандартное меню Foundry (Shift+ПКМ).", items };
+  const hint = multi
+    ? `Выделено токенов: ${batch.length} — «Цель», «В бой» и «Скрыть» сработают на все выделенные.`
+    : "Лист, цель, облик, бой, стандартное меню Foundry (Shift+ПКМ).";
+  return { key: "more", label: "Ещё", gi: "settings-knobs", hint, items };
 }
 
 export function vehicleSectors(actor, token, openFoundryHud) {

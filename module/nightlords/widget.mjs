@@ -7,7 +7,7 @@
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { gi } from "../helpers/gi.mjs";
-import { LIGHT, sceneState, terrorTier, nightOp, nlData, nlCulture, myActor, esc, hasTalent } from "./core.mjs";
+import { LIGHT, sceneState, terrorTier, nightOp, nlData, nlCulture, myActor, esc, hasTalent, SYS } from "./core.mjs";
 
 const LIGHT_ORDER = ["bright", "normal", "dim", "dark"];
 
@@ -17,6 +17,25 @@ const TIER = [[3, "−10 к Страху, Шоку, Подавлению про�
 /** Виджет скрыт, пока его не открыли кнопкой «Ночь» на левой панели (состояние — на клиенте). */
 const isOpen = () => { try { return localStorage.getItem("wh-nl-open") === "1"; } catch (e) { return false; } };
 const visible = () => !!canvas?.scene && isOpen();
+
+/** Включена ли визуальная шкала Уровня Страха в настройках мира и клиента DBC. */
+export function isFearHudEnabled() {
+  try {
+    if (game.settings.get(SYS, "enableFearHud") === false) return false;
+  } catch { /* по умолчанию включено */ }
+  try {
+    if (game.settings.get(SYS, "clientShowFearHud") === false) return false;
+  } catch { /* по умолчанию включено */ }
+  return true;
+}
+
+/** Должна ли отображаться шкала Уровня Страха на указанной сцене (чистая проверка для тестов и UI). */
+export function shouldShowFearHud(st, enabled = isFearHudEnabled()) {
+  if (!enabled || !st) return false;
+  if (st.showFear === true) return true;
+  if (st.showFear === false) return false;
+  return (Number(st.terror) || 0) > 0 || st.light === "dark";
+}
 
 /** Открыть/закрыть виджет (force: true — только открыть). */
 export function toggleNightWidget(force) {
@@ -36,7 +55,8 @@ function html() {
   const shift = gm ? `<select class="nlw-shift" data-tooltip="Сдвиг порогов: Повелитель Страха −1, Ультрамарины +1 (гл. IV, X)">
       ${[[-1, "2/5/8"], [0, "3/6/9"], [1, "4/7/10"]].map(([v, l]) => `<option value="${v}" ${Number(st.shift || 0) === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : "";
   const log = st.log.slice(0, 4).map(l => `<li><b class="${l.d > 0 ? "up" : l.d < 0 ? "down" : ""}">${l.d > 0 ? `+${l.d}` : l.d < 0 ? `−${-l.d}` : "·"}</b><span>${esc(l.r)}</span><small>${esc(l.by || "")}</small></li>`).join("");
-  return `<div class="nlw-head"><a class="nlw-mark" data-tooltip="Кодекс Ночи — правила Liber Noctis"><img src="systems/warhammer-dbc/assets/elite-icons/elite-nightlords.webp" alt=""/></a><span>НОЧЬ</span><em>${esc(canvas.scene?.name || "")}</em><a class="nlw-collapse" data-tooltip="Свернуть">▾</a><a class="nlw-close" data-tooltip="Закрыть (кнопка с луной на панели слева)">✕</a></div>
+  const fearOn = shouldShowFearHud(st, true);
+  return `<div class="nlw-head"><a class="nlw-mark" data-tooltip="Кодекс Ночи — правила Liber Noctis"><img src="systems/warhammer-dbc/assets/elite-icons/elite-nightlords.webp" alt=""/></a><span>НОЧЬ</span><em>${esc(canvas.scene?.name || "")}</em>${gm ? `<a class="nlw-eye ${fearOn ? "on" : ""}" data-act="toggle-fear-hud" data-tooltip="${fearOn ? "Скрыть визуальную шкалу Страха на этой сцене" : "Показать визуальную шкалу Страха игрокам на этой сцене"}"><i class="fa-solid ${fearOn ? "fa-eye" : "fa-eye-slash"}"></i></a>` : ""}<a class="nlw-collapse" data-tooltip="Свернуть">▾</a><a class="nlw-close" data-tooltip="Закрыть (кнопка с луной на панели слева)">✕</a></div>
     <div class="nlw-body">
       <div class="nlw-dial">
         <div class="nlw-num ${tier.t9 ? "t9" : tier.t6 ? "t6" : tier.t3 ? "t3" : ""}"><b>${st.terror}</b><small>Ужас</small></div>
@@ -79,7 +99,7 @@ function place(el) {
 function wire(el) {
   const head = el.querySelector(".nlw-head");
   head.onpointerdown = (ev) => {
-    if (ev.target.closest(".nlw-collapse, .nlw-close, .nlw-mark")) return;
+    if (ev.target.closest(".nlw-collapse, .nlw-close, .nlw-mark, .nlw-eye")) return;
     el._endDrag?.();
     const r = el.getBoundingClientRect();
     const startLeft = r.left, startTop = r.top, startX = ev.clientX, startY = ev.clientY;
@@ -135,7 +155,156 @@ function wire(el) {
     if (b.dataset.act === "create") openCreateTerror();
     if (b.dataset.act === "spend") openSpendTerror();
     if (b.dataset.act === "reset") nightOp({ terror: { set: 0 }, resetUsed: true, reason: "Новая сцена" });
+    if (b.dataset.act === "toggle-fear-hud") {
+      const cur = sceneState();
+      const nextVis = !shouldShowFearHud(cur, true);
+      nightOp({ showFear: nextVis, reason: nextVis ? "Шкала Страха показана" : "Шкала Страха скрыта" });
+    }
   });
+}
+
+// ── Визуальный HUD «Уровень Страха» поверх сцены (опция DBC + тумблер сцены) ──
+function fearTierSummary(st, tier) {
+  const sh = Number(st.shift || 0);
+  if (tier.t9) return { cls: "t9", short: `Паника ${9 + sh}+`, tip: `Порог ${9 + sh}+: рядовые бегут/сдаются при Натиске, приказы требуют теста W−10.` };
+  if (tier.t6) return { cls: "t6", short: `Ужас ${6 + sh}+`, tip: `Порог ${6 + sh}+: Орды теряют 1d5 Магнитуды в начале Хода, Паника при первой встрече.` };
+  if (tier.t3) return { cls: "t3", short: `Дрожь ${3 + sh}+`, tip: `Порог ${3 + sh}+: −10 к тестам Страха, Шока и Подавления против Повелителей Ночи.` };
+  return { cls: "t0", short: "Покой", tip: `Пороги эффектов Ужаса: ${3 + sh} / ${6 + sh} / ${9 + sh}.` };
+}
+
+function fearHudHtml() {
+  const st = sceneState();
+  const tier = terrorTier();
+  const light = LIGHT[st.light] || LIGHT.normal;
+  const gm = Boolean(game.user?.isGM);
+  const sh = Number(st.shift || 0);
+  const sum = fearTierSummary(st, tier);
+  const marks = new Set([3 + sh, 6 + sh, 9 + sh]);
+  const pips = Array.from({ length: 10 }, (_, i) => {
+    const n = i + 1;
+    return `<i class="${n <= st.terror ? "on" : ""} ${marks.has(n) ? "mark" : ""}" ${gm ? `data-fh-set="${n}"` : ""}></i>`;
+  }).join("");
+  return `<div class="wh-fh-inner ${sum.cls} light-${esc(light.key)}">
+    <div class="wh-fh-drag" data-tooltip="Уровень Страха сцены (Liber Noctis) — можно перетащить">
+      <img class="wh-fh-crest" src="systems/warhammer-dbc/assets/elite-icons/elite-nightlords.webp" alt=""/>
+      <span class="wh-fh-lbl">УРОВЕНЬ СТРАХА</span>
+      <b class="wh-fh-val">${st.terror}</b><small class="wh-fh-max">/10</small>
+    </div>
+    <div class="wh-fh-pips" data-tooltip="${esc(sum.tip)}">${pips}</div>
+    ${gm ? `<div class="wh-fh-pm"><button type="button" data-fh-d="-1" data-tooltip="Уменьшить Страх">−</button><button type="button" data-fh-d="1" data-tooltip="Увеличить Страх">+</button></div>` : ""}
+    <button type="button" class="wh-fh-light ${light.key === "dark" ? "is-dark" : ""}" ${gm ? `data-fh-light` : "disabled"} data-tooltip="Освещение сцены: ${esc(light.label)}${gm ? " (клик — сменить)" : ""}">${gi(light.icon)}<span>${esc(light.label)}</span></button>
+    <span class="wh-fh-tier" data-tooltip="${esc(sum.tip)}">${esc(sum.short)}</span>
+    <div class="wh-fh-tools">
+      <button type="button" class="wh-fh-icon" data-fh-collapse data-tooltip="Свернуть/развернуть"><i class="fa-solid fa-chevron-up"></i></button>
+      ${gm ? `<button type="button" class="wh-fh-icon" data-fh-hide data-tooltip="Скрыть шкалу Страха на этой сцене"><i class="fa-solid fa-eye-slash"></i></button>` : ""}
+    </div>
+  </div>`;
+}
+
+function placeFearHud(el) {
+  let pos = null;
+  try { pos = JSON.parse(localStorage.getItem("wh-fear-hud-pos") || "null"); } catch { /* empty */ }
+  if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
+    el.style.left = `${Math.max(8, Math.min((window.innerWidth || 1280) - 80, pos.left))}px`;
+    el.style.top = `${Math.max(8, Math.min((window.innerHeight || 800) - 40, pos.top))}px`;
+    el.style.transform = "";
+  } else {
+    el.style.left = "50%";
+    el.style.top = "58px";
+    el.style.transform = "translateX(-50%)";
+  }
+}
+
+function wireFearHud(el) {
+  const dragHandle = el.querySelector(".wh-fh-drag");
+  if (dragHandle) {
+    dragHandle.onpointerdown = (ev) => {
+      el._endDrag?.();
+      const r = el.getBoundingClientRect();
+      const startLeft = r.left, startTop = r.top, startX = ev.clientX, startY = ev.clientY;
+      el.style.left = `${startLeft}px`;
+      el.style.top = `${startTop}px`;
+      el.style.transform = "";
+      let dx = 0, dy = 0, raf = 0, ended = false;
+      const move = (e) => {
+        if (!el.isConnected) { up(); return; }
+        const left = Math.max(8, Math.min(innerWidth - 80, startLeft + (e.clientX - startX)));
+        const top  = Math.max(8, Math.min(innerHeight - 36, startTop + (e.clientY - startY)));
+        dx = Math.round(left - startLeft);
+        dy = Math.round(top - startTop);
+        if (!raf) raf = requestAnimationFrame(() => {
+          raf = 0;
+          if (!el.isConnected) return;
+          el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        });
+      };
+      const up = () => {
+        if (ended) return;
+        ended = true;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        removeEventListener("pointermove", move);
+        removeEventListener("pointerup", up);
+        removeEventListener("pointercancel", up);
+        removeEventListener("blur", up);
+        if (el._endDrag === up) el._endDrag = null;
+        if (!el.isConnected) return;
+        el.style.transform = "";
+        const finalLeft = startLeft + dx, finalTop = startTop + dy;
+        el.style.left = `${finalLeft}px`;
+        el.style.top = `${finalTop}px`;
+        try { localStorage.setItem("wh-fear-hud-pos", JSON.stringify({ left: finalLeft, top: finalTop })); } catch { /* ignore */ }
+      };
+      el._endDrag = up;
+      addEventListener("pointermove", move, { passive: true });
+      addEventListener("pointerup", up);
+      addEventListener("pointercancel", up);
+      addEventListener("blur", up);
+    };
+  }
+  el.querySelector("[data-fh-collapse]")?.addEventListener("click", () => {
+    const c = el.classList.toggle("collapsed");
+    try { localStorage.setItem("wh-fear-hud-collapsed", c ? "1" : "0"); } catch { /* ignore */ }
+  });
+  el.querySelector("[data-fh-hide]")?.addEventListener("click", () => {
+    nightOp({ showFear: false, reason: "Шкала Страха скрыта" });
+  });
+  el.querySelectorAll("[data-fh-set]").forEach(pip => pip.addEventListener("click", () => {
+    const cur = sceneState();
+    const n = Number(pip.dataset.fhSet);
+    nightOp({ terror: { set: cur.terror === n ? n - 1 : n }, showFear: true, reason: "ГМ выставил Страх" });
+  }));
+  el.querySelectorAll("[data-fh-d]").forEach(btn => btn.addEventListener("click", () => {
+    nightOp({ terror: Number(btn.dataset.fhD), showFear: true, reason: "ГМ" });
+  }));
+  el.querySelector("[data-fh-light]")?.addEventListener("click", () => {
+    const cur = sceneState();
+    const idx = LIGHT_ORDER.indexOf(cur.light);
+    const next = LIGHT_ORDER[(idx + 1) % LIGHT_ORDER.length];
+    nightOp({ light: next, reason: `Свет: ${LIGHT[next].label}`, logAlways: true });
+  });
+}
+
+export function refreshFearHud() {
+  if (typeof document === "undefined") return;
+  let el = document.getElementById("wh-fear-hud");
+  const scene = canvas?.scene;
+  const show = Boolean(scene) && shouldShowFearHud(sceneState(scene), isFearHudEnabled());
+  if (!show) {
+    el?._endDrag?.();
+    el?.remove();
+    return;
+  }
+  const fresh = !el;
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "wh-fear-hud";
+    document.body.appendChild(el);
+    try { if (localStorage.getItem("wh-fear-hud-collapsed") === "1") el.classList.add("collapsed"); } catch { /* ignore */ }
+  }
+  el._endDrag?.();
+  el.innerHTML = fearHudHtml();
+  if (fresh) placeFearHud(el);
+  wireFearHud(el);
 }
 
 // ── Создание Ужаса (гл. IV) ───────────────────────────────────────────────

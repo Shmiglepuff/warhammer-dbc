@@ -70,10 +70,51 @@ export const LIGHT = {
 };
 
 // ── Состояние сцены ───────────────────────────────────────────────────────
-const DEF_STATE = { terror: 0, light: "normal", acted: false, round: 0, used: [], log: [] };
+const DEF_STATE = { terror: 0, light: "normal", shift: 0, acted: false, round: 0, used: [], log: [], showFear: null };
 export function sceneState(scene = canvas?.scene ?? game.scenes?.viewed) {
   const s = scene?.getFlag(SYS, "night") || {};
   return { ...DEF_STATE, ...s, used: s.used || [], log: s.log || [] };
+}
+
+const DARKNESS_BY_LIGHT = { bright: 0, normal: 0.12, dim: 0.55, dark: 0.88 };
+
+/**
+ * Применить настройки Тьмы и Террора (Liber Noctis) сразу ко всем указанным сценам (группа / подгруппа Нексуса).
+ * Возвращает число обновлённых сцен.
+ */
+export async function applyNightToScenes(sceneIds, opts = {}) {
+  if (!game?.user?.isGM) return 0;
+  const ids = [...new Set((sceneIds || []).filter(Boolean))];
+  if (!ids.length) return 0;
+  const light = LIGHT[opts.light] ? opts.light : undefined;
+  const terror = opts.terror != null ? Math.max(0, Math.min(10, Math.round(Number(opts.terror) || 0))) : undefined;
+  const shift = opts.shift != null ? (Number(opts.shift) < 0 ? -1 : Number(opts.shift) > 0 ? 1 : 0) : undefined;
+  const showFear = opts.showFear !== undefined ? (opts.showFear === null ? null : Boolean(opts.showFear)) : undefined;
+  const syncDarkness = Boolean(opts.syncDarkness);
+  const reason = opts.reason || "Нексус: настройка Тьмы и Террора";
+  let count = 0;
+
+  await Promise.all(ids.map(async (sid) => {
+    const sc = game.scenes?.get?.(sid);
+    if (!sc) return;
+    const op = { reason, logAlways: true };
+    if (terror !== undefined) op.terror = { set: terror };
+    if (light !== undefined) op.light = light;
+    if (shift !== undefined) op.shift = shift;
+    if (showFear !== undefined) op.showFear = showFear;
+    if (opts.resetUsed) op.resetUsed = true;
+    await applyNightOp(sc, op);
+    if (syncDarkness && light !== undefined) {
+      const darkLvl = DARKNESS_BY_LIGHT[light] ?? 0.12;
+      try {
+        await sc.update({ "environment.darknessLevel": darkLvl });
+      } catch {
+        try { await sc.update({ darkness: darkLvl }); } catch { /* ignore */ }
+      }
+    }
+    count++;
+  }));
+  return count;
 }
 export const terrorOf = (scene) => sceneState(scene).terror;
 export const lightOf  = (scene) => LIGHT[sceneState(scene).light] || LIGHT.normal;
@@ -139,6 +180,7 @@ async function _applyNightOpImpl(scene, op) {
   }
   if (op.light && LIGHT[op.light]) st.light = op.light;
   if (op.shift != null) st.shift = Number(op.shift) || 0;
+  if (op.showFear !== undefined) st.showFear = op.showFear === null ? null : Boolean(op.showFear);
   if (op.used) st.used = [...new Set([...st.used, op.used])];
   if (op.usedPush) st.used = [...st.used, op.usedPush];
   if (op.resetUsed) st.used = [];

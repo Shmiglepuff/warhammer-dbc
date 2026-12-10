@@ -422,14 +422,16 @@ export function registerNightLordsHooks() {
       const cur = m.getFlag?.(SYS, "nlTerrorDone") || {};
       if (!cur[key]) await m.setFlag(SYS, "nlTerrorDone", { ...cur, [key]: true });
     });
-    import("./widget.mjs").then(m => m.refreshNightWidget());
+    import("./widget.mjs").then(m => { m.refreshNightWidget(); m.refreshFearHud(); });
   });
 
-  Hooks.on("canvasReady", () => import("./widget.mjs").then(m => m.refreshNightWidget()));
+  Hooks.on("canvasReady", () => import("./widget.mjs").then(m => { m.refreshNightWidget(); m.refreshFearHud(); }));
+  Hooks.on("canvasTearDown", () => import("./widget.mjs").then(m => m.refreshFearHud()));
   Hooks.on("updateScene", (scene, diff) => {
     if (!foundry.utils.hasProperty(diff, `flags.${SYS}.night`)) return;
-    if (scene.id === canvas?.scene?.id) import("./widget.mjs").then(m => m.refreshNightWidget());
+    if (scene.id === canvas?.scene?.id) import("./widget.mjs").then(m => { m.refreshNightWidget(); m.refreshFearHud(); });
     import("./tab.mjs").then(m => m.refreshNightTabs());
+    try { Hooks.callAll("warhammerDbc.sceneNexusRefresh"); } catch { /* ignore */ }
   });
 
   // Атака Повелителя Ночи в бою — Ужас в этом Раунде не гаснет.

@@ -15,7 +15,11 @@
       </svg>
       <b>{{totalSigned}}</b>
     </div>
-    <div class="vx-rail-scene"><small>{{#if isGM}}Сцена / группа{{else}}Сцена{{/if}}</small><span>{{sceneName}}</span></div>
+    <div class="vx-rail-scene">
+      <small>{{#if isSubgroupScope}}Подгруппа{{else}}{{#if isGM}}Сцена / группа{{else}}Сцена{{/if}}{{/if}}</small>
+      <span>{{sceneName}}</span>
+      {{#if isGM}}{{#if subHasOverride}}<button type="button" class="cg-raw vx-sub-reset" data-act="clearSubVeil" data-tooltip="Убрать переопределение подгруппы и наследовать Завесу группы"><i class="fa-solid fa-rotate-left"></i> К группе</button>{{/if}}{{/if}}
+    </div>
     <nav class="vx-nav">
       <button type="button" class="cg-raw vx-navbtn {{#if isVeil}}on{{/if}}" data-tab="veil">{{{veilIcon "eye"}}}<span><b>Завеса</b><small>{{levelLabel}}</small></span></button>
       <button type="button" class="cg-raw vx-navbtn {{#if isRituals}}on{{/if}}" data-tab="rituals">{{{veilIcon "ritual"}}}<span><b>Ритуалы</b><small>призыв · проклятья · круги</small></span></button>

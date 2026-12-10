@@ -12,19 +12,19 @@ function _currentScene() {
   return globalThis.canvas?.scene ?? globalThis.game?.scenes?.current ?? null;
 }
 
-/** Прочитать состояние Завесы сцены (или группы Нексуса, в которую входит сцена). */
-export function readVeil(scene = _currentScene()) {
-  return resolveVeilContainer(scene).read();
+/** Прочитать состояние Завесы сцены (или группы/подгруппы Нексуса). */
+export function readVeil(scene = _currentScene(), opts = null) {
+  return resolveVeilContainer(scene, opts).read();
 }
 
-/** Записать состояние Завесы сцены/группы (только ГМ). */
-export async function writeVeil(scene, value) {
-  if (!scene) {
+/** Записать состояние Завесы сцены/группы/подгруппы (только ГМ). */
+export async function writeVeil(scene, value, opts = null) {
+  if (!scene && !opts?.groupId) {
     globalThis.ui?.notifications?.warn?.("Завеса: нет активной сцены.");
     return;
   }
   if (!globalThis.game?.user?.isGM) return;
-  await resolveVeilContainer(scene).write(value);
+  await resolveVeilContainer(scene, opts).write(value);
 }
 
 /** Итоговое Истончение Завесы текущей/переданной сцены (с учётом Нексуса). */

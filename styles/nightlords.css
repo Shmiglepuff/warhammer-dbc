@@ -128,10 +128,10 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
   display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: center; padding: 10px 14px;
   border: 1px solid var(--nl-line); border-radius: 6px; background: radial-gradient(120% 160% at 0% 50%, var(--c-1b2a55) 0%, var(--nl-deep) 48%, var(--nl-ink) 100%);
 }
-.nlt-mark { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
-  background: radial-gradient(circle, var(--c-1f3164) 0%, var(--nl-ink) 72%); border: 1px solid var(--nl-line); transition: border-color 0.15s, box-shadow 0.15s; }
+.nlt-mark { width: 84px; height: 84px; border-radius: 50%; overflow: hidden; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: radial-gradient(circle, var(--c-1f3164) 0%, var(--nl-ink) 72%); border: 1.5px solid var(--nl-line); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 10px rgba(0, 0, 0, 0.75); transition: border-color 0.15s, box-shadow 0.15s; }
 .nlt-mark:hover { border-color: var(--nl-bolt); box-shadow: 0 0 14px -2px var(--nl-bolt); }
-.nlt-mark img { width: 64px; height: 64px; object-fit: contain; border: 0; pointer-events: none; }
+.nlt-mark img { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; border: 0; pointer-events: none; }
 .nlt-id { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .nlt-id em { font-style: normal; font-size: 0.66em; letter-spacing: 0.3em; text-transform: uppercase; color: var(--nl-bolt); }
 .nlt-id h2 { margin: 0; border: 0; font-size: 1.4em; color: var(--nl-bone); letter-spacing: 0.04em; }
@@ -145,9 +145,10 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .nlt-chip.warn { border-color: var(--c-7a0f17); color: #ffb0a0; }
 .nlt-chip.warn i { color: var(--nl-blood-hi); }
 .nlt-chip.ok i { color: var(--nl-blood-hi); }
-.nlt-title { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 160px; min-width: 140px; max-width: 280px; }
-.nlt-title i { color: var(--nl-bolt); font-size: 0.85em; }
-.nlt-title input { flex: 1; min-width: 0; height: 24px; border-radius: 12px !important; padding: 0 10px; font-size: 0.85em; }
+.nlt-title { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 140px; min-width: 120px; max-width: 240px; height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--nl-line); background: var(--nl-ink); transition: border-color 0.15s; }
+.nlt-title:focus-within { border-color: var(--nl-bolt); }
+.nlt-title i { color: var(--nl-bolt); font-size: 0.82em; flex: 0 0 auto; }
+.nlt-title input { flex: 1; min-width: 0; width: 100%; height: 22px; border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: 0 !important; font-size: 0.85em; box-shadow: none !important; }
 
 /* Сетка карточек */
 .nlt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
@@ -256,10 +257,143 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 
 /* Виджет: герб и закрытие */
 .nlw-mark { display: grid; place-items: center; width: 20px; height: 20px; cursor: pointer; }
-.nlw-mark img { width: 20px; height: 20px; object-fit: contain; border: 0; }
+.nlw-mark img { width: 20px; height: 20px; object-fit: cover; border-radius: 50%; border: 0; }
+.nlw-eye { cursor: pointer; color: var(--nl-mute); padding: 0 2px; transition: color 0.12s; }
+.nlw-eye:hover { color: var(--nl-bone); }
+.nlw-eye.on { color: var(--nl-blood-hi); }
 .nlw-close { cursor: pointer; color: var(--nl-mute); padding-left: 2px; }
 .nlw-close:hover { color: var(--nl-blood-hi); }
 .nlw-log li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ══════════════════════ ВИЗУАЛЬНАЯ ШКАЛА УРОВНЯ СТРАХА (HUD) ══════════════════════ */
+#wh-fear-hud {
+  position: fixed;
+  z-index: 57;
+  pointer-events: auto;
+  user-select: none;
+  font-family: var(--nl-font);
+  color: var(--nl-bone);
+}
+.wh-fh-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 5px;
+  border: 1px solid var(--nl-line);
+  background: linear-gradient(175deg, rgba(13, 20, 40, 0.94), rgba(5, 7, 13, 0.95));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.85), inset 0 0 20px -12px var(--nl-bolt);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.wh-fh-inner.t3 { border-color: rgba(196, 30, 42, 0.65); }
+.wh-fh-inner.t6 {
+  border-color: var(--nl-blood);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.9), 0 0 16px -4px rgba(196, 30, 42, 0.55), inset 0 0 18px -8px var(--nl-blood);
+}
+.wh-fh-inner.t9 {
+  border-color: var(--nl-blood-hi);
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.95), 0 0 22px -2px rgba(255, 74, 82, 0.7), inset 0 0 24px -6px var(--nl-blood-hi);
+}
+.wh-fh-drag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: grab;
+  white-space: nowrap;
+}
+.wh-fh-crest {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--nl-line);
+  background: #05070d;
+  flex: 0 0 auto;
+}
+.wh-fh-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--nl-bolt);
+  text-transform: uppercase;
+}
+.wh-fh-val {
+  font-size: 16px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--nl-bone);
+}
+.wh-fh-inner.t3 .wh-fh-val { color: #ffb0a0; }
+.wh-fh-inner.t6 .wh-fh-val, .wh-fh-inner.t9 .wh-fh-val { color: var(--nl-blood-hi); text-shadow: 0 0 8px rgba(196, 30, 42, 0.8); }
+.wh-fh-max { font-size: 10px; color: var(--nl-mute); margin-left: -4px; }
+.wh-fh-pips {
+  display: grid;
+  grid-template-columns: repeat(10, 10px);
+  gap: 2px;
+}
+.wh-fh-pips i {
+  height: 13px;
+  border-radius: 2px;
+  background: var(--c-1a2340);
+  border: 1px solid var(--c-222e52);
+}
+.wh-fh-pips i[data-fh-set] { cursor: pointer; }
+.wh-fh-pips i.mark { border-right: 2px solid var(--nl-bolt); }
+.wh-fh-pips i.on {
+  background: linear-gradient(180deg, var(--nl-blood-hi), var(--nl-blood));
+  border-color: var(--c-7a0f17);
+  box-shadow: 0 0 5px rgba(255, 74, 82, 0.45);
+}
+.wh-fh-pm { display: inline-flex; gap: 2px; }
+.wh-fh-pm button {
+  width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0;
+  display: grid; place-items: center;
+  border: 1px solid var(--nl-line); border-radius: 3px;
+  background: var(--nl-deep); color: var(--nl-bone); cursor: pointer;
+  font-size: 12px; line-height: 1;
+}
+.wh-fh-pm button:hover { border-color: var(--nl-bolt); color: #ffffff; }
+.wh-fh-light {
+  width: auto; height: 22px; min-height: 0; padding: 0 7px; margin: 0;
+  display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid var(--nl-line); border-radius: 3px;
+  background: var(--nl-deep); color: var(--nl-mute);
+  font-family: var(--nl-font); font-size: 10.5px; letter-spacing: 0.04em; white-space: nowrap;
+  cursor: pointer;
+}
+.wh-fh-light:disabled { cursor: default; opacity: 0.92; }
+.wh-fh-light.is-dark {
+  background: rgba(19, 32, 74, 0.9);
+  border-color: var(--nl-bolt);
+  color: var(--nl-bolt);
+}
+.wh-fh-light:not(:disabled):hover { border-color: var(--nl-bolt); color: #ffffff; }
+.wh-fh-tier {
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(143, 196, 255, 0.25);
+  background: rgba(10, 16, 32, 0.75);
+  color: var(--nl-mute);
+  white-space: nowrap;
+}
+.wh-fh-inner.t3 .wh-fh-tier { color: #ffb0a0; border-color: rgba(196, 30, 42, 0.5); }
+.wh-fh-inner.t6 .wh-fh-tier, .wh-fh-inner.t9 .wh-fh-tier { color: #ffffff; background: rgba(122, 15, 23, 0.65); border-color: var(--nl-blood-hi); }
+.wh-fh-tools { display: inline-flex; align-items: center; gap: 2px; }
+.wh-fh-icon {
+  width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0;
+  display: grid; place-items: center;
+  border: 1px solid transparent; border-radius: 3px;
+  background: transparent; color: var(--nl-mute); cursor: pointer; font-size: 10.5px;
+}
+.wh-fh-icon:hover { color: var(--nl-bone); border-color: var(--nl-line); }
+#wh-fear-hud.collapsed .wh-fh-pips,
+#wh-fear-hud.collapsed .wh-fh-pm,
+#wh-fear-hud.collapsed .wh-fh-light,
+#wh-fear-hud.collapsed .wh-fh-tier { display: none; }
+#wh-fear-hud.collapsed [data-fh-collapse] i { transform: rotate(180deg); }
 
 /* Мастер создания: блок Liber Noctis */
 .cg-nl { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--nl-line); border-left: 3px solid var(--nl-blood); border-radius: 0 6px 6px 0; background: rgba(var(--cr-0a1020), 0.55); }
@@ -429,12 +563,17 @@ body.wh-hud-on #wh-nl-widget { bottom: auto; }
 .warhammer-dbc .nlt-root .nlh-slave i { font-size: 0.85em; color: var(--c-6fe39a); }
 .warhammer-dbc .nlt-root .nlh-slave a { color: var(--nl-mute); cursor: pointer; }
 
-/* Узкий лист — одна колонка, счётчики под именем */
+/* Узкий лист — счётчики под именем, затем одна колонка */
+@container (max-width: 860px) {
+.nlt-head { grid-template-columns: 76px minmax(0, 1fr); }
+.nlt-mark { width: 76px; height: 76px; }
+.nlt-kpis { grid-column: 1 / -1; grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+}
 @container (max-width: 720px) {
 .nlt-board { grid-template-columns: minmax(0, 1fr); }
 .nlt-head { grid-template-columns: 64px minmax(0, 1fr); }
 .nlt-mark { width: 64px; height: 64px; }
-.nlt-mark img { width: 48px; height: 48px; }
+.nlt-mark img { width: 100%; height: 100%; }
 .nlt-kpis { grid-column: 1 / -1; grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
 .warhammer-dbc .nlt-root .nlt-track { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 10px; }
 .warhammer-dbc .nlt-root .nlt-track::before, .warhammer-dbc .nlt-root .nlt-track::after { display: none; }

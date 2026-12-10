@@ -347,6 +347,12 @@ export function registerActionWheel() {
     hint: "ПКМ по токену персонажа, корабля или техники открывает полупрозрачное радиальное колесо действий. Стандартное меню Foundry — Shift+ПКМ или «Ещё → Меню Foundry».",
     scope: "client", config: true, type: Boolean, default: true
   });
+  game.settings.register(SYS, "actionWheelMultiToken", {
+    name: "Колесо действий: массовые команды для выделенных токенов",
+    hint: "Кнопки «В бой», «Скрыть/Показать» и «Цель» в секторе «Ещё» срабатывают сразу на все выделенные токены.",
+    scope: "client", config: true, type: Boolean, default: true,
+    onChange: () => { if (W) render(); }
+  });
   const C = CONFIG.Token?.hudClass ?? foundry.applications?.hud?.TokenHUD;
   if (!C || C.prototype._whWheel) return;
   const orig = C.prototype.bind;
@@ -383,4 +389,7 @@ export function registerActionWheel() {
   Hooks.on("createActiveEffect", refresh);
   Hooks.on("updateActiveEffect", refresh);
   Hooks.on("deleteActiveEffect", refresh);
+  Hooks.on("createCombatant", () => { if (W) render(); });
+  Hooks.on("deleteCombatant", () => { if (W) render(); });
+  Hooks.on("controlToken", () => { if (W) render(); });
 }

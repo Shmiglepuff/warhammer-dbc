@@ -199,6 +199,18 @@ export const CLIENT_SETTING_ITEMS = Object.freeze([
     keywords: "колесо действий токен пкм меню hud радиальное"
   },
   {
+    key: "actionWheelMultiToken",
+    section: "interface",
+    subgroup: "controls",
+    scope: "client",
+    kind: "toggle",
+    valueType: "boolean",
+    default: true,
+    label: "Колесо действий: массовые команды для выделенных токенов",
+    desc: "Кнопки «В бой», «Скрыть/Показать» и «Цель» в секторе «Ещё» срабатывают сразу на все выделенные на карте токены.",
+    keywords: "колесо действий выделенные токены массово бой скрыть цель"
+  },
+  {
     key: "autoSelectTurnToken",
     section: "interface",
     subgroup: "controls",
@@ -209,5 +221,17 @@ export const CLIENT_SETTING_ITEMS = Object.freeze([
     label: "Авто-фокус камеры в начале хода",
     desc: "Плавно наводит камеру на токен активного участника боя и выделяет его (для ГМа или владельца).",
     keywords: "камера фокус ход токен трекер боя выделение"
+  },
+  {
+    key: "clientShowFearHud",
+    section: "interface",
+    subgroup: "controls",
+    scope: "client",
+    kind: "toggle",
+    valueType: "boolean",
+    default: true,
+    label: "Показывать шкалу Уровня Страха на этом экране",
+    desc: "Личный выключатель визуальной панели Уровня Страха / Ужаса сцены поверх карты (если она включена ГМом).",
+    keywords: "страх ужас шкала виджет hud ночь повелители ночи скрыть"
   }
 ]);

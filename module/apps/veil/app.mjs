@@ -2,6 +2,7 @@
 // Класс VeilMystic (глобальное окно «Завеса и Мистика»), открытие и хуки обновления/выгрузки сцены.
 
 import { VEIL_FACTORS, VEIL_EVENTS, WARP_GODS, warpGod, defaultVeil, veilTotal, veilLevelInfo, veilNavMod } from "../../constants/veil.mjs";
+import { resolveVeilContainer } from "../../constants/scene-nexus.mjs";
 import { readVeil, writeVeil } from "../../helpers/veil-state.mjs";
 import { refreshVeilOverlay, stopVeilOverlay } from "../veil-overlay.mjs";
 import { chatMode, applyChatMode, clamp } from "../../helpers/utils.mjs";
@@ -45,7 +46,7 @@ export class VeilMystic extends WhAppBase {
 
   constructor(...args) {
     super(...args);
-    this._uiState = { tab: "veil", navId: "", godPicker: false };
+    this._uiState = { tab: "veil", navId: "", godPicker: false, scope: null };
     this.ritual = _newRitual();
     this.journey = _newJourney();
     this.tarot = { subtab: "reading", spread: "cross", question: "", teomant: "", quirit: "", slots: _tarotSlots("cross") };
@@ -77,7 +78,9 @@ export class VeilMystic extends WhAppBase {
   async getData() {
     await ensureTemplates(VEIL_SUBTEMPLATES);
     const scene = currentScene();
-    const v = readVeil(scene);
+    const scope = this._uiState.scope || null;
+    const container = resolveVeilContainer(scene, scope);
+    const v = readVeil(scene, scope);
     const total = veilTotal(v);
     const info = veilLevelInfo(total);
     const isGM = game.user.isGM;
@@ -133,7 +136,9 @@ export class VeilMystic extends WhAppBase {
       isDefile: this._uiState.tab === "defile",
       tarot: this._uiState.tab === "tarot" ? this._tarotData() : null,
       defile: this._uiState.tab === "defile" ? this._defileData() : null,
-      sceneName: veilContainerLabel(scene),
+      sceneName: veilContainerLabel(scene, scope),
+      isSubgroupScope: container.kind === "subgroup",
+      subHasOverride: Boolean(container.kind === "subgroup" && container.hasOverride),
       base: v.base, manual: v.manual,
       total, totalSigned: (total > 0 ? "+" : "") + total,
       tier: info.tier, levelLabel: info.label, consequence: info.consequence,
@@ -219,82 +224,94 @@ export class VeilMystic extends WhAppBase {
     if (!isGM) return;
 
     const scene = currentScene();
+    const scope = this._uiState.scope || null;
+    const _read = () => readVeil(scene, scope);
+    const _write = (v) => writeVeil(scene, v, scope);
+
+    el.querySelector("[data-act=clearSubVeil]")?.addEventListener("click", async () => {
+      const c = resolveVeilContainer(scene, scope);
+      if (c?.kind === "subgroup" && typeof c.clear === "function") {
+        await c.clear();
+        rr();
+      }
+    });
 
     el.querySelector("[data-act=godpick]")?.addEventListener("click", () => {
       this._uiState.godPicker = !this._uiState.godPicker; rr();
     });
     el.querySelectorAll("[data-setgod]").forEach(b => b.addEventListener("click", async () => {
       this._uiState.godPicker = false;
-      const v = readVeil(scene); v.god = b.dataset.setgod || ""; await writeVeil(scene, v);
+      const v = _read(); v.god = b.dataset.setgod || ""; await _write(v);
     }));
 
     el.querySelectorAll("[data-factor]").forEach(cb => cb.addEventListener("change", async e => {
       const key = cb.dataset.factor;
       const grp = cb.dataset.group || "";
-      const v = readVeil(scene);
+      const v = _read();
       v.factors[key] = e.target.checked;
       if (grp && e.target.checked) {
         for (const f of VEIL_FACTORS) if (f.group === grp && f.key !== key) v.factors[f.key] = false;
       }
-      await writeVeil(scene, v);
+      await _write(v);
     }));
 
     el.querySelector("[name=base]")?.addEventListener("change", async e => {
-      const v = readVeil(scene); v.base = parseInt(e.target.value) || 0; await writeVeil(scene, v);
+      const v = _read(); v.base = parseInt(e.target.value) || 0; await _write(v);
     });
     el.querySelector("[name=manual]")?.addEventListener("change", async e => {
-      const v = readVeil(scene); v.manual = parseInt(e.target.value) || 0; await writeVeil(scene, v);
+      const v = _read(); v.manual = parseInt(e.target.value) || 0; await _write(v);
     });
     el.querySelectorAll("[data-nudge]").forEach(b => b.addEventListener("click", async () => {
-      const v = readVeil(scene); v.manual = (v.manual || 0) + Number(b.dataset.nudge); await writeVeil(scene, v);
+      const v = _read(); v.manual = (v.manual || 0) + Number(b.dataset.nudge); await _write(v);
     }));
 
     el.querySelectorAll("[data-event]").forEach(b => b.addEventListener("click", async () => {
       const ev = VEIL_EVENTS.find(x => x.key === b.dataset.event);
       if (!ev) return;
-      const v = readVeil(scene);
+      const v = _read();
       v.manual = (v.manual || 0) + ev.delta;
       v.log = [{ delta: ev.delta, note: ev.label, time: Date.now() }, ...(v.log || [])].slice(0, 30);
-      await writeVeil(scene, v);
+      await _write(v);
     }));
 
     el.querySelector("[data-act=clearlog]")?.addEventListener("click", async () => {
-      const v = readVeil(scene); v.log = []; await writeVeil(scene, v);
+      const v = _read(); v.log = []; await _write(v);
     });
     el.querySelector("[data-act=clearanomalies]")?.addEventListener("click", async () => {
-      const v = readVeil(scene); v.anomalies = []; await writeVeil(scene, v);
+      const v = _read(); v.anomalies = []; await _write(v);
     });
     el.querySelector("[data-act=reset]")?.addEventListener("click", async () => {
-      await writeVeil(scene, defaultVeil());
+      await _write(defaultVeil());
     });
     el.querySelector("[data-act=announce]")?.addEventListener("click", () => this._announce());
 
     el.querySelector("[data-act=ritualAdd]")?.addEventListener("click", async () => {
-      const v = readVeil(scene);
+      const v = _read();
       v.rituals = [...(v.rituals || []), { name: "Новый ритуал", delta: -1, active: true }];
-      await writeVeil(scene, v);
+      await _write(v);
     });
     el.querySelectorAll("[data-ritual-name]").forEach(inp => inp.addEventListener("change", async e => {
-      const i = Number(inp.dataset.ritualName); const v = readVeil(scene);
-      if (v.rituals[i]) { v.rituals[i].name = e.target.value; await writeVeil(scene, v); }
+      const i = Number(inp.dataset.ritualName); const v = _read();
+      if (v.rituals[i]) { v.rituals[i].name = e.target.value; await _write(v); }
     }));
     el.querySelectorAll("[data-ritual-delta]").forEach(inp => inp.addEventListener("change", async e => {
-      const i = Number(inp.dataset.ritualDelta); const v = readVeil(scene);
-      if (v.rituals[i]) { v.rituals[i].delta = parseInt(e.target.value) || 0; await writeVeil(scene, v); }
+      const i = Number(inp.dataset.ritualDelta); const v = _read();
+      if (v.rituals[i]) { v.rituals[i].delta = parseInt(e.target.value) || 0; await _write(v); }
     }));
     el.querySelectorAll("[data-ritual-active]").forEach(cb => cb.addEventListener("change", async e => {
-      const i = Number(cb.dataset.ritualActive); const v = readVeil(scene);
-      if (v.rituals[i]) { v.rituals[i].active = e.target.checked; await writeVeil(scene, v); }
+      const i = Number(cb.dataset.ritualActive); const v = _read();
+      if (v.rituals[i]) { v.rituals[i].active = e.target.checked; await _write(v); }
     }));
     el.querySelectorAll("[data-ritual-del]").forEach(b => b.addEventListener("click", async () => {
-      const i = Number(b.dataset.ritualDel); const v = readVeil(scene);
-      v.rituals.splice(i, 1); await writeVeil(scene, v);
+      const i = Number(b.dataset.ritualDel); const v = _read();
+      v.rituals.splice(i, 1); await _write(v);
     }));
   }
 
   _announce() {
     const scene = currentScene();
-    const v = readVeil(scene);
+    const scope = this._uiState.scope || null;
+    const v = readVeil(scene, scope);
     const total = veilTotal(v);
     const info = veilLevelInfo(total);
     const active = VEIL_FACTORS.filter(f => v.factors[f.key])
@@ -307,7 +324,7 @@ export class VeilMystic extends WhAppBase {
       speaker: { alias: "Завеса" },
       content: `<div class="wh-veil-chat wv-tier-${info.tier}">
         <div class="wv-chat-head">◈ ИСТОНЧЕНИЕ ЗАВЕСЫ ◈</div>
-        <div class="wv-chat-scene">${esc(scene?.name || "")}</div>
+        <div class="wv-chat-scene">${esc(veilContainerLabel(scene, scope))}</div>
         <div class="wv-chat-total">${total > 0 ? "+" : ""}${total}</div>
         <div class="wv-chat-label">${esc(info.label)}</div>
         ${factorsHtml}${ritualsHtml}
@@ -318,9 +335,15 @@ export class VeilMystic extends WhAppBase {
 }
 
 let _veil = null;
-export function openVeilMystic(tab = null) {
+export function openVeilMystic(tab = null, scope = null) {
   if (!_veil) _veil = new VeilMystic();
-  if (tab) _veil._uiState.tab = tab;
+  if (tab && typeof tab === "object") {
+    _veil._uiState.scope = tab.groupId ? { groupId: tab.groupId, subId: tab.subId || "" } : null;
+    _veil._uiState.tab = tab.tab || "veil";
+  } else {
+    _veil._uiState.scope = scope?.groupId ? { groupId: scope.groupId, subId: scope.subId || "" } : null;
+    if (tab) _veil._uiState.tab = tab;
+  }
   _veil.render(true);
   return _veil;
 }
