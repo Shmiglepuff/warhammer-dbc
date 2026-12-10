@@ -64,6 +64,9 @@ export const RARE_ACTOR_TABS = Object.freeze({
 });
 
 export const ACTOR_TAB_SUBTEMPLATES = Object.freeze({
+  combat: Object.freeze([
+    `${BASE}/actor/parts/combat-minions.hbs`
+  ]),
   gear: Object.freeze([
     `${BASE}/actor/parts/gear/weapons.hbs`,
     `${BASE}/actor/parts/gear/armor.hbs`,

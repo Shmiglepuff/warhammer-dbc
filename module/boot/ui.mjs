@@ -7,6 +7,7 @@ import { initTokenVariants } from "../apps/token-variants.mjs";
 import { initSelectSkin } from "../ui/select-skin.mjs";
 import { registerCogitatorAudioSettings, initCogitatorAudio } from "../ui/cogitator-audio.mjs";
 import { openTarotReader, openVeilMystic, veilShift } from "../apps/veil.mjs";
+import { mountSceneDock, refreshSceneDock } from "../apps/scene-dock.mjs";
 import { registerSystemSettingsUI } from "../apps/system-settings.mjs";
 import { addSceneControlTools } from "../automation/apps/hotbar-macros.mjs";
 import { getSetting } from "../automation/core/utils.mjs";
@@ -167,14 +168,19 @@ Hooks.on("updateScene", (scene) => {
   refreshEnvironment();                                 // окно ГМа
 });
 
-// ── Нексус Сцен: держать открытое окно в актуальном состоянии ─────────────────
-// Сцены (имя/превью/флаг-переход/активна) и выбор токенов влияют на галерею.
-Hooks.on("warhammerDbc.sceneNexusRefresh", () => refreshSceneNexus());
-Hooks.on("createScene", () => refreshSceneNexus());
-Hooks.on("deleteScene", () => refreshSceneNexus());
-Hooks.on("updateScene", () => refreshSceneNexus());
+// ── Нексус Сцен и верхне-левая панель сцены: держать в актуальном состоянии ──
+// Сцены (имя/превью/флаг-переход/активна) и выбор токенов влияют на галерею и панель.
+const refreshSceneUi = () => { refreshSceneNexus(); refreshSceneDock(); };
+Hooks.on("warhammerDbc.sceneNexusRefresh", refreshSceneUi);
+Hooks.on("createScene", refreshSceneUi);
+Hooks.on("deleteScene", refreshSceneUi);
+Hooks.on("updateScene", refreshSceneUi);
 Hooks.on("controlToken", () => refreshSceneNexus());
-Hooks.on("canvasReady",  () => refreshSceneNexus());
+Hooks.on("canvasReady",  refreshSceneUi);
+Hooks.on("createToken",  () => refreshSceneDock());
+Hooks.on("deleteToken",  () => refreshSceneDock());
+Hooks.on("updateCombat", () => refreshSceneDock());
+Hooks.on("deleteCombat", () => refreshSceneDock());
 Hooks.on("updateUser", (_user, changes) => {
   // Не перерисовываем Нексус Сцен на служебных обновлениях GM-релея (gmReq / nexusReq / nexusGoto).
   if (changes && typeof changes === "object") {
@@ -193,10 +199,10 @@ Hooks.on("updateUser", (_user, changes) => {
       }
     }
   }
-  refreshSceneNexus();
+  refreshSceneUi();
 });
 // Список игроков перерисовывается при активности/подключении — обновляем присутствие.
-Hooks.on("renderPlayerList", () => refreshSceneNexus());
+Hooks.on("renderPlayerList", refreshSceneUi);
 
 // ── Нексус: перенос через единый GM-релей (`nexusTeleport`) + совместимость с nexusReq ──
 Hooks.once("ready", () => {
@@ -234,21 +240,21 @@ Hooks.on("createItem", (item) => { if (item?.type === "celestialBody") refreshSy
 Hooks.on("deleteItem", (item) => { if (item?.type === "celestialBody") refreshSystemsOverview(); });
 Hooks.on("updateActor", (actor) => { if (actor?.type === "starSystem") refreshSystemsOverview(); });
 
-// ── Навигация сцен: вместо ванильного выпадающего списка — кнопка Нексуса ──
-// Стрелка «развернуть» превращается в кнопку «Нексус» (та же позиция у плашки
-// текущей сцены), список остальных сцен скрыт стилями (cog/cog-nav.css).
-Hooks.on("renderSceneNavigation", (app, element) => {
+// ── Навигация сцен: верхне-левая панель «ВЫ ЗДЕСЬ» + «ТЕХ. ИНФА» + жетоны игроков ──
+const dockCallbacks = {
+  openSceneNexus,
+  openVeilMystic,
+  openEnvironment,
+  openCogitatorManager,
+  toggleSectorDrawer
+};
+Hooks.on("renderSceneNavigation", (_app, element) => {
   const root = element instanceof HTMLElement ? element : element?.[0];
-  const btn = root?.querySelector("#scene-navigation-expand");
-  if (!btn || btn.dataset.whNexus) return;
-  btn.dataset.whNexus = "1";
-  btn.removeAttribute("data-action");               // без ванильного toggleExpand
-  btn.classList.add("wh-nav-nexus");
-  btn.setAttribute("data-tooltip", "Нексус Сцен");
-  btn.setAttribute("aria-label", "Нексус Сцен");
-  btn.innerHTML = `<i class="fa-solid fa-diagram-project" inert></i><span>Нексус</span>`;
-  btn.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); openSceneNexus(); });
-  root.classList.remove("expanded");
+  if (root) mountSceneDock(root, dockCallbacks);
+});
+Hooks.once("ready", () => {
+  const nav = document.getElementById("scene-navigation");
+  if (nav) mountSceneDock(nav, dockCallbacks);
 });
 
 let _cogTriggerAt = 0;

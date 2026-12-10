@@ -1,30 +1,392 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   НАВИГАЦИЯ СЦЕН: ванильный выпадающий список убран, вместо стрелки —
-   кнопка «Нексус» (хук renderSceneNavigation в warhammer-dbc.mjs).
+   НАВИГАЦИЯ СЦЕН: верхне-левая тактическая панель «ВЫ ЗДЕСЬ» (Нексус Сцен)
+   + полоска «ТЕХ. ИНФА ›» (выпадающая телеметрия) + цветные жетоны игроков.
+   Монтируется через module/apps/scene-dock.mjs из renderSceneNavigation.
    ═══════════════════════════════════════════════════════════════════════ */
-/* Ванильная навигация убрана целиком: список сцен, плашки активной и просматриваемой сцены. */
+
+/* Ванильная навигация скрыта целиком — её место занимает #wh-scene-dock. */
 #scene-navigation #scene-navigation-inactive,
 #scene-navigation #scene-navigation-active,
-#scene-navigation #scene-navigation-viewed { display: none !important; }
+#scene-navigation #scene-navigation-viewed,
+#scene-navigation.wh-has-dock #scene-navigation-expand {
+  display: none !important;
+}
 
-#scene-navigation #scene-navigation-expand.wh-nav-nexus {
-  width: auto; height: 26px; top: 3px; padding: 0 10px; gap: 6px;
-  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-  font: 600 calc(11px + var(--wfz, 0px)) "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--c-e6c983); text-decoration: none; white-space: nowrap;
-  border: 1px solid rgba(var(--cr-b8924a), 0.6); border-radius: 3px;
-  background: linear-gradient(180deg, rgba(var(--cr-e6c983), 0.14), rgba(0, 0, 0, 0.55)), var(--c-120e08);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(var(--cr-e6c983), 0.25);
+#scene-navigation.wh-has-dock {
+  opacity: 1 !important;
+  pointer-events: none;
+  padding: 2px 0 0 2px;
+  overflow: visible !important;
+  z-index: 65;
+}
+
+#wh-scene-dock {
+  pointer-events: none;
+  position: relative;
+  user-select: none;
+}
+
+.wh-sd-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+/* ── 1. Карточка «ВЫ ЗДЕСЬ» с выступающим металлическим медальоном ─────── */
+.wh-sd-hero {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  text-align: left;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.72));
+  transition: transform 0.14s ease;
+}
+.wh-sd-hero:hover { transform: translateY(-1px); }
+.wh-sd-hero:active { transform: translateY(0); }
+.wh-sd-hero:focus-visible { outline: 2px solid #e6c983; outline-offset: 2px; border-radius: 14px; }
+
+/* Круглый металлический медальон с 4 клёпками */
+.wh-sd-medallion {
+  position: relative;
+  z-index: 2;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  border-radius: 50%;
+  padding: 4px;
+  background:
+    radial-gradient(circle at 50% 4%, #1a1816 0 1.4px, transparent 1.8px),
+    radial-gradient(circle at 96% 50%, #1a1816 0 1.4px, transparent 1.8px),
+    radial-gradient(circle at 50% 96%, #1a1816 0 1.4px, transparent 1.8px),
+    radial-gradient(circle at 4% 50%, #1a1816 0 1.4px, transparent 1.8px),
+    linear-gradient(145deg, #d7d2c6 0%, #9b9588 30%, #4e4942 58%, #b8b2a5 86%, #6a645a 100%);
+  box-shadow:
+    0 0 0 1.5px #0b0a09,
+    0 3px 10px rgba(0, 0, 0, 0.75),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45);
+  transition: box-shadow 0.16s ease, filter 0.16s ease;
+}
+.wh-sd-hero:hover .wh-sd-medallion {
+  box-shadow:
+    0 0 0 1.5px #18130c,
+    0 0 12px rgba(230, 201, 131, 0.45),
+    inset 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+.wh-sd-stack.is-alert-warp .wh-sd-medallion {
+  box-shadow: 0 0 0 1.5px #12091c, 0 0 12px rgba(176, 114, 255, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+}
+.wh-sd-stack.is-alert-danger .wh-sd-medallion {
+  box-shadow: 0 0 0 1.5px #1e0909, 0 0 12px rgba(235, 82, 68, 0.58), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+}
+
+.wh-sd-med-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid #0b0d10;
+  background: radial-gradient(circle at 38% 30%, #2c333c 0%, #161b22 65%, #0b0e13 100%);
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.85);
+}
+.wh-sd-med-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wh-sd-qmark {
+  font: 400 28px/1 Georgia, "Times New Roman", serif;
+  color: #e4e8ee;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.85);
+}
+
+/* Тёмная фактурная пилюля с внутренней пунктирной строчкой */
+.wh-sd-pill {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-left: -26px;
+  padding: 7px 13px 7px 36px;
+  min-width: 196px;
+  max-width: 266px;
+  min-height: 50px;
+  border-radius: 12px;
+  border: 1.5px solid #0c0a08;
+  background:
+    radial-gradient(120% 90% at 30% 0%, rgba(164, 134, 96, 0.14), transparent 62%),
+    linear-gradient(180deg, #2a241f 0%, #1c1814 55%, #13100d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 198, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.wh-sd-pill::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 8px;
+  border: 1px dashed rgba(214, 186, 140, 0.34);
+  pointer-events: none;
+}
+.wh-sd-hero:hover .wh-sd-pill {
+  border-color: rgba(216, 180, 114, 0.62);
+}
+.wh-sd-hero:hover .wh-sd-pill::before {
+  border-color: rgba(232, 200, 138, 0.56);
+}
+
+.wh-sd-pill-tx {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.wh-sd-eyebrow {
+  font: 700 9.5px/1.15 "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: #b7a17d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wh-sd-title {
+  font: 600 15.5px/1.18 Georgia, "Times New Roman", serif;
+  color: #f3ede0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+.wh-sd-chev {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: rgba(226, 214, 192, 0.78);
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+.wh-sd-hero:hover .wh-sd-chev {
+  color: #fff3d6;
+  transform: translateX(2px);
+}
+
+/* ── 2. Узкая плашка «ТЕХ. ИНФА ›» под карточкой ──────────────────────── */
+.wh-sd-techbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 26px;
+  margin-top: 6px;
+  padding: 0 11px 0 10px;
+  height: 29px;
+  min-width: 196px;
+  max-width: 244px;
+  border-radius: 3px;
+  border: 1px solid rgba(12, 10, 9, 0.92);
+  border-top-color: rgba(212, 184, 136, 0.22);
+  background: linear-gradient(180deg, rgba(44, 39, 34, 0.95), rgba(24, 21, 18, 0.97));
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 238, 200, 0.08);
+  color: #ece4d4;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.wh-sd-techbar:hover,
+.wh-sd-stack.is-open .wh-sd-techbar {
+  border-color: rgba(222, 186, 118, 0.62);
+  background: linear-gradient(180deg, rgba(56, 48, 40, 0.96), rgba(28, 24, 20, 0.98));
+  color: #ffffff;
+}
+.wh-sd-tech-ico {
+  font-size: 12px;
+  color: #d8b56c;
+  flex: 0 0 auto;
+}
+.wh-sd-tech-lbl {
+  font: 700 11px/1 "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.wh-sd-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  min-width: 0;
+}
+.wh-sd-chip {
+  padding: 1px 5px;
+  border-radius: 2px;
+  font: 700 9.5px/1.25 "Bahnschrift", sans-serif;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #d8e2ec;
+}
+.wh-sd-chip.is-warn { background: rgba(224, 152, 48, 0.2); border-color: rgba(235, 174, 76, 0.5); color: #ffd992; }
+.wh-sd-chip.is-danger { background: rgba(212, 54, 46, 0.25); border-color: rgba(238, 92, 82, 0.6); color: #ffb3aa; }
+.wh-sd-chip.is-warp { background: rgba(154, 88, 240, 0.24); border-color: rgba(182, 126, 255, 0.58); color: #e2c8ff; }
+.wh-sd-chip.is-sacred { background: rgba(82, 198, 146, 0.2); border-color: rgba(102, 218, 166, 0.5); color: #bdf8dd; }
+.wh-sd-chip.is-cold { background: rgba(74, 176, 232, 0.2); border-color: rgba(114, 204, 248, 0.5); color: #c2ebff; }
+.wh-sd-stack.is-open .wh-sd-techbar .wh-sd-chev {
+  transform: rotate(90deg);
+  color: #f4d68c;
+}
+
+/* ── Выпадающая панель «ТЕХ. ИНФА СЦЕНЫ» ───────────────────────────────── */
+.wh-sd-popover {
+  margin-left: 26px;
+  margin-top: 5px;
+  width: 274px;
+  padding: 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 176, 110, 0.48);
+  background: linear-gradient(180deg, rgba(22, 20, 18, 0.97), rgba(12, 13, 16, 0.98));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 235, 190, 0.12);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wh-sd-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed rgba(212, 176, 110, 0.3);
+  font: 700 10.5px/1 "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif;
+  letter-spacing: 0.12em;
+  color: #dfbe78;
+}
+.wh-sd-pop-head i { margin-right: 4px; }
+.wh-sd-pop-x {
+  width: 18px; height: 18px; padding: 0; border-radius: 2px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05);
+  color: rgba(235, 228, 214, 0.78); display: inline-flex; align-items: center; justify-content: center;
+}
+.wh-sd-pop-x:hover { border-color: #e6c983; color: #fff; }
+
+.wh-sd-rows { display: flex; flex-direction: column; gap: 4px; }
+.wh-sd-row {
+  display: flex; flex-direction: column; gap: 2px;
+  width: 100%; padding: 5px 7px; border-radius: 3px; text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: #e6dfd2;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.wh-sd-row.is-click { cursor: pointer; }
+.wh-sd-row.is-click:hover {
+  border-color: rgba(224, 186, 114, 0.55);
+  background: rgba(224, 186, 114, 0.1);
+}
+.wh-sd-rk {
+  font: 700 9px/1 "Bahnschrift", sans-serif;
+  letter-spacing: 0.12em; text-transform: uppercase; color: #a79678;
+}
+.wh-sd-rv {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px;
+  font-size: 12px; line-height: 1.25;
+}
+.wh-sd-rv b { font-weight: 700; color: #f6efe0; }
+.wh-sd-rv em { font-style: normal; font-size: 11px; font-weight: 600; color: #cfd8e3; }
+.wh-sd-rv b.is-veil-torn,
+.wh-sd-rv b.is-veil-infernal { color: #d6a4ff; }
+.wh-sd-rv b.is-veil-sacred,
+.wh-sd-rv b.is-veil-dense { color: #8be8be; }
+.wh-sd-rv em.is-ter-warn { color: #f5c368; }
+.wh-sd-rv em.is-ter-high { color: #ff8e6b; }
+.wh-sd-rv em.is-ter-crit { color: #ff5d55; }
+.wh-sd-rsub { font-size: 10.5px; color: rgba(212, 218, 226, 0.72); }
+.wh-sd-rnote { font-size: 10.5px; font-style: italic; color: #e2cfa6; }
+
+.wh-sd-quick {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  padding-top: 4px; border-top: 1px dashed rgba(212, 176, 110, 0.25);
+}
+.wh-sd-quick button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 23px; padding: 0 5px; border-radius: 2px; cursor: pointer;
+  border: 1px solid rgba(212, 176, 110, 0.35); background: rgba(255, 255, 255, 0.04);
+  color: #e4d4b0; font: 600 10px/1 "Bahnschrift", sans-serif;
+}
+.wh-sd-quick button:hover {
+  border-color: #f0c975; background: rgba(212, 176, 110, 0.18); color: #ffffff;
+}
+
+/* ── 3. Ряд цветных круглых жетонов игроков (Д В К М М) ───────────────── */
+.wh-sd-players {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-left: 12px;
+  margin-top: 7px;
   pointer-events: auto;
 }
-#scene-navigation #scene-navigation-expand.wh-nav-nexus i { font-size: calc(12px + var(--wfz, 0px)); color: var(--c-d9bd7a); transform: none; }
-#scene-navigation #scene-navigation-expand.wh-nav-nexus:hover {
-  color: #ffffff; border-color: var(--c-ffbf52); box-shadow: 0 0 10px rgba(var(--cr-ffbf52), 0.4), inset 0 1px 0 rgba(var(--cr-e6c983), 0.25);
+.wh-sd-orb {
+  position: relative;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(232, 220, 196, 0.8);
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.34), transparent 56%),
+    var(--pcol, #3b5998);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(0, 0, 0, 0.85),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+  font: 800 12.5px/1 "Bahnschrift", "Segoe UI", sans-serif;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.88);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
+}
+.wh-sd-orb:hover {
+  transform: translateY(-2px) scale(1.08);
+  border-color: #fff6db;
+  filter: brightness(1.12);
+}
+.wh-sd-orb.is-away {
+  opacity: 0.62;
+  border-color: rgba(196, 188, 172, 0.45);
+}
+.wh-sd-orb.is-away:hover { opacity: 1; }
+.wh-sd-orb.is-gm::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f5cd6a;
+  border: 1.5px solid #16110a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
-/* Кнопка — в потоке справа от плашки сцены, а не абсолютом поверх неё. */
-#scene-navigation:has(.wh-nav-nexus) { flex-direction: row; align-items: flex-start; gap: 6px; }
-#scene-navigation #scene-navigation-active { order: 1; }
-#scene-navigation #scene-navigation-expand.wh-nav-nexus { position: static; order: 2; margin-top: 3px; }
-/* Ванильное «гашение» области (faded-ui) кнопке не нужно — она всегда видна. */
-#scene-navigation:has(.wh-nav-nexus) { opacity: 1 !important; }
+body.wh-anim-off .wh-sd-hero,
+body.wh-anim-off .wh-sd-orb,
+body.wh-anim-off .wh-sd-chev {
+  transition: none !important;
+}

@@ -1,0 +1,178 @@
+{{!-- ══════════════════════════════════════════════════════════════════════
+     ПОДВКЛАДКА «СВИТА И МИНЬОНЫ» (внутри вкладки «Бой»)
+     Понятное управление привязанными миньонами, кибермастифами и зверями
+     прямо из листа персонажа: Drag-and-Drop, выбор из Актёров, синхронизация боя.
+     ══════════════════════════════════════════════════════════════════════ --}}
+<div class="mnx-wrap" data-minion-drop="1">
+
+  <header class="mnx-bar">
+    <div class="mnx-bar-title">
+      <i class="fa-solid fa-paw"></i>
+      <span>СВИТА И МИНЬОНЫ</span>
+      <b class="mnx-cnt">{{minions.count}}</b>
+      {{#if minions.hasLinks}}
+      <small class="mnx-substat">на сцене: {{minions.onSceneCount}} · иниц.: {{minions.syncedCount}}</small>
+      {{/if}}
+    </div>
+    <div class="mnx-bar-acts">
+      {{#if minions.canEdit}}
+      <button type="button" class="mnx-btn mnx-btn-pri mnx-pick-actor cg-raw" data-tooltip="Выбрать миньона из списка Актёров мира">
+        <i class="fa-solid fa-user-plus"></i> Из Актёров
+      </button>
+      <button type="button" class="mnx-btn mnx-link-selected cg-raw" data-tooltip="Привязать выделенные сейчас токены на сцене">
+        <i class="fa-solid fa-crosshairs"></i> Выделенный токен
+      </button>
+      <button type="button" class="mnx-btn mnx-btn-tac mnx-sync-combat cg-raw" {{#unless minions.hasLinks}}disabled{{/unless}} data-tooltip="Добавить токены свиты в текущий бой и выставить инициативу сразу после хозяина (−0.01)">
+        <i class="fa-solid fa-bolt"></i> В бой / Иниц.
+      </button>
+      {{/if}}
+      <button type="button" class="mnx-btn mnx-btn-ghost mnx-open-window cg-raw" data-tooltip="Открыть расширенное отдельное окно Менеджера Миньонов">
+        <i class="fa-solid fa-up-right-from-square"></i> Окно
+      </button>
+    </div>
+  </header>
+
+  {{!-- Короткая понятная памятка (раскрыта, пока свита пуста, и свёрнута, когда миньоны уже есть) --}}
+  <details class="mnx-guide" {{#unless minions.hasLinks}}open{{/unless}}>
+    <summary class="mnx-guide-toggle"><i class="fa-solid fa-circle-question"></i> Как работает Свита — 3 шага</summary>
+    <ol class="mnx-steps">
+      <li><b>Привяжите миньона:</b> перетащите любого Актёра прямо сюда, нажмите <em>«Из Актёров»</em> или выделите токен на сцене и нажмите <em>«Выделенный токен»</em>.</li>
+      <li><b>Настройте роль и ход:</b> выберите роль (Кибермастиф, Зверь, Телохранитель и т.д.) и оставьте галочку <em>«Иниц.»</em>, чтобы миньон ходил единым блоком за хозяином (<code>−0.01</code>).</li>
+      <li><b>Управляйте в бою:</b> кнопка <em>«В бой / Иниц.»</em> добавит токены свиты со сцены в трекер боя и синхронизирует их инициативу. На карточке: <em>Атака</em> (экипированное оружие / Бдительность), <em>Токен</em> (камера · Shift — цель), <em>Лист</em>.</li>
+    </ol>
+  </details>
+
+  {{!-- Спецправила хозяина (Знать, Загонщик, Экзодит) --}}
+  {{#if minions.showRuleBanners}}
+  <div class="mnx-banners">
+    {{#if minions.highbornLoyalty}}
+    <div class="mnx-banner is-ok"><i class="fa-solid fa-crown"></i> <span><b>Знать · Привычка к власти:</b> все миньоны получают <b>+{{minions.highbornLoyalty}}</b> к Лояльности.</span></div>
+    {{/if}}
+    {{#if minions.showZagonBanner}}
+    <div class="mnx-banner {{#if minions.validation.errors.length}}is-err{{else if minions.validation.warnings.length}}is-warn{{else}}is-info{{/if}}">
+      <i class="fa-solid fa-dog"></i>
+      <div>
+        <b>Стая Загонщика:</b> активных мастифов <b>{{minions.validation.activeMastiffs}} / {{minions.validation.maxActiveMastiffs}}</b> · Реакций хозяина: <b>{{minions.validation.packReactionCap}}</b> · Триангуляция: цель до Размера <b>+{{minions.validation.triangulationMaxSize}}</b>
+        {{#each minions.validation.errors as |e|}}<div class="mnx-b-note is-err">⚠ {{e.message}}</div>{{/each}}
+        {{#each minions.validation.warnings as |w|}}<div class="mnx-b-note is-warn">• {{w.message}}</div>{{/each}}
+      </div>
+    </div>
+    {{/if}}
+    {{#if minions.showExoditeBanner}}
+    <div class="mnx-banner {{#if minions.exoditeInfo.errors.length}}is-err{{else}}is-ok{{/if}}">
+      <i class="fa-solid fa-dragon"></i>
+      <div>
+        <b>Экзодит · Повелитель зверей:</b> слоты зверей <b>{{minions.exoditeInfo.activeBeasts}} / {{minions.exoditeInfo.maxBeastSlots}}</b> (+P.b×2, без требований Inf) · обучение до <b>{{minions.exoditeInfo.maxTrainableBeasts}}</b> зверей.
+        {{#each minions.exoditeInfo.errors as |e|}}<div class="mnx-b-note is-err">⚠ {{e.message}}</div>{{/each}}
+      </div>
+    </div>
+    {{/if}}
+  </div>
+  {{/if}}
+
+  {{!-- Зона перетаскивания --}}
+  {{#if minions.canEdit}}
+  <div class="mnx-drop {{#if minions.hasLinks}}is-slim{{/if}}" data-minion-drop="1">
+    <i class="fa-solid fa-hand-holding-hand"></i>
+    {{#if minions.hasLinks}}
+    <span>Перетащите Актёра сюда, чтобы добавить ещё одного члена свиты</span>
+    {{else}}
+    <div>
+      <b>Свита пока пуста</b>
+      <small>Перетащите карточку Актёра из боковой панели сюда или нажмите «Из Актёров» выше</small>
+    </div>
+    {{/if}}
+  </div>
+  {{/if}}
+
+  {{!-- Карточки привязанных миньонов --}}
+  {{#if minions.hasLinks}}
+  <div class="mnx-grid">
+    {{#each minions.cards as |m|}}
+    <article class="mnx-card is-{{m.hpState}}" data-minion-uuid="{{m.uuid}}">
+      <div class="mnx-card-top">
+        <img class="mnx-ava" src="{{m.img}}" alt="{{m.name}}" loading="lazy" decoding="async"/>
+        <div class="mnx-ident">
+          <div class="mnx-name-row">
+            <b class="mnx-name" title="{{m.name}}">{{m.name}}</b>
+            {{#if m.missing}}
+            <span class="mnx-pill is-err">не найден</span>
+            {{else if m.inCombat}}
+            <span class="mnx-pill is-cbt" data-tooltip="Участвует в текущем бою">В бою</span>
+            {{else if m.hasTokenOnScene}}
+            <span class="mnx-pill is-scn" data-tooltip="Токен размещён на текущей сцене">На сцене</span>
+            {{else}}
+            <span class="mnx-pill is-off" data-tooltip="Токена нет на текущей сцене">Вне сцены</span>
+            {{/if}}
+          </div>
+          <div class="mnx-meta">
+            {{#if @root.minions.canEdit}}
+            <select class="mnx-role-sel" data-minion-uuid="{{m.uuid}}" data-tooltip="Роль в свите">
+              {{#each m.roleOptions as |opt|}}
+              <option value="{{opt.key}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+              {{/each}}
+            </select>
+            <label class="mnx-sync-lbl" data-tooltip="Синхронизировать инициативу сразу после хозяина (−0.01)">
+              <input type="checkbox" class="mnx-sync-cb" data-minion-uuid="{{m.uuid}}" {{#if m.initiativeSync}}checked{{/if}}/>
+              <span>Иниц.</span>
+            </label>
+            {{else}}
+            <span class="mnx-role-tag">{{m.roleLabel}}</span>
+            {{/if}}
+            {{#if m.loyalty}}
+            <span class="mnx-loy" data-tooltip="Лояльность: база {{m.loyalty.base}} + Знать +{{m.loyalty.bonus}}">Лояльн. <b>{{m.loyalty.total}}</b></span>
+            {{/if}}
+          </div>
+        </div>
+        {{#if @root.minions.canEdit}}
+        <button type="button" class="mnx-x mnx-unlink cg-raw" data-minion-uuid="{{m.uuid}}" data-tooltip="Отвязать из свиты (сам Актёр не удаляется)">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        {{/if}}
+      </div>
+
+      {{#unless m.missing}}
+      <div class="mnx-hp">
+        <div class="mnx-hp-head">
+          <span>РАНЫ <b>{{m.woundsCur}} / {{m.woundsMax}}</b></span>
+          {{#if m.crit}}<span class="mnx-crit">КРИТ {{m.crit}}</span>{{/if}}
+        </div>
+        <div class="mnx-hp-bar"><i style="width:{{m.hpPct}}%"></i></div>
+      </div>
+
+      {{#if m.conds.length}}
+      <div class="mnx-conds">
+        {{#each m.conds as |c|}}<span class="mnx-cond">{{c.label}}</span>{{/each}}
+      </div>
+      {{/if}}
+
+      <div class="mnx-acts">
+        {{#if m.canRoll}}
+        <button type="button" class="mnx-act is-atk mnx-quick-roll cg-raw" data-minion-uuid="{{m.uuid}}" data-tooltip="Быстрая атака экипированным оружием (или Бдительность, если оружия нет)">
+          <i class="fa-solid fa-dice-d20"></i> Бросок
+        </button>
+        {{/if}}
+        <button type="button" class="mnx-act mnx-focus-token cg-raw" data-minion-uuid="{{m.uuid}}" {{#unless m.hasTokenOnScene}}disabled{{/unless}} data-tooltip="Клик — выбрать токен и навести камеру · Shift+Клик — взять в цель">
+          <i class="fa-solid fa-location-crosshairs"></i> Токен
+        </button>
+        <button type="button" class="mnx-act mnx-open-sheet cg-raw" data-minion-uuid="{{m.uuid}}" data-tooltip="Открыть лист миньона">
+          <i class="fa-solid fa-id-card"></i> Лист
+        </button>
+        {{#if m.canSuppressExodite}}
+        <button type="button" class="mnx-act is-exo mnx-exodite-suppress cg-raw" data-minion-uuid="{{m.uuid}}" data-tooltip="Экзодит на поле боя: обратимо снять черты {{m.suppressedLabel}}">
+          <i class="fa-solid fa-leaf"></i> Подавить
+        </button>
+        {{/if}}
+        {{#if m.canRestoreExodite}}
+        <button type="button" class="mnx-act is-exo mnx-exodite-restore cg-raw" data-minion-uuid="{{m.uuid}}" data-tooltip="Восстановить ранее снятые черты ({{m.savedExoditeCount}})">
+          <i class="fa-solid fa-rotate-left"></i> Вернуть
+        </button>
+        {{/if}}
+      </div>
+      {{/unless}}
+    </article>
+    {{/each}}
+  </div>
+  {{/if}}
+
+</div>

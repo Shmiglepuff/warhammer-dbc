@@ -8,10 +8,12 @@
 export { canEditActor } from "../core/actor-access.mjs";
 
 export {
+  ROLE_LABELS,
   getLinkedMinions,
   linkMinion,
   unlinkMinion,
   setMinionInitiativeSync,
+  setMinionRole,
   resolveMinionActor,
   pruneDeletedMinionLinks,
   registerMinionCleanupHooks

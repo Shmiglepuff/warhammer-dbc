@@ -13,6 +13,8 @@ import { resolveHitScan } from "../../ui/cogitator-terminal.mjs";
 import { buildBioscan } from "../bioscan.mjs";
 import { _charLabel } from "../character/shared.mjs";
 import { needContextBlock } from "./lazy-tabs.mjs";
+import { buildMinionsSheetContext } from "./context-minions.mjs";
+import { getLinkedMinions } from "../../automation/apps/minion-manager.mjs";
 
 const STANCE_NAMES = {
   standard: "Стандартная",
@@ -71,6 +73,11 @@ export function applyVitalsSensorsContext(sheet, context, tabNeed) {
   const actor = sheet.actor;
   const system = actor.system;
   const needBlock = (block) => needContextBlock(tabNeed, block);
+
+  context.minionCount = getLinkedMinions(actor).length;
+  if (needBlock("minions")) {
+    context.minions = buildMinionsSheetContext(actor);
+  }
 
   // ── Бой: стойки, приёмы и хит-скан ──────────────────────────────────────
   context.combatStanceCollapsed = !!sheet._combatCollapse?.stance;

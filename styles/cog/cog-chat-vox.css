@@ -1,0 +1,362 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   IMPERIAL VOX-LOG — СОВРЕМЕННЫЕ КАРТОЧКИ ЧАТА WARHAMMER DBC
+   Единый визуальный язык для всех сообщений: портрет-медальон отправителя,
+   бейдж категории, телеметрия силовых щитов, инфо-карточки Ноосферы, броски
+   и боевые распечатки. Работает со всеми 3 темами (Империум / Хаос / Нострамо).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#chat .chat-log .chat-message.wh-vx-msg,
+#chat-notifications .chat-message.wh-vx-msg,
+.chat-popout .chat-message.wh-vx-msg {
+  --vx-acc: var(--rt-rim-hi, #d6b269);
+  --vx-glow: rgba(214, 178, 105, 0.22);
+  --vx-tint: rgba(214, 178, 105, 0.07);
+  position: relative;
+  margin: 6px 5px !important;
+  padding: 7px 9px 8px !important;
+  border-radius: 4px !important;
+  border: 1px solid color-mix(in srgb, var(--vx-acc) 36%, var(--rt-line, #2a3330)) !important;
+  border-left: 3px solid var(--vx-acc) !important;
+  background:
+    radial-gradient(120% 70% at 0% 0%, var(--vx-tint), transparent 58%),
+    linear-gradient(180deg, color-mix(in srgb, var(--rt-plate-2, #161d1c) 94%, #000000), var(--rt-well, #0a0f10)) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--vx-acc) 26%, transparent),
+    inset 0 0 18px rgba(0, 0, 0, 0.42),
+    0 5px 14px rgba(0, 0, 0, 0.56) !important;
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#chat .chat-log .chat-message.wh-vx-msg:hover {
+  border-color: color-mix(in srgb, var(--vx-acc) 62%, var(--rt-line, #2a3330)) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--vx-acc) 36%, transparent),
+    0 0 12px var(--vx-glow),
+    0 6px 16px rgba(0, 0, 0, 0.62) !important;
+}
+
+/* Тонкие латунные уголки справа-сверху */
+#chat .chat-log .chat-message.wh-vx-msg::after,
+#chat-notifications .chat-message.wh-vx-msg::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  border-top: 1px solid color-mix(in srgb, var(--vx-acc) 55%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--vx-acc) 55%, transparent);
+  pointer-events: none;
+}
+
+/* ── Семантические палитры категорий и исходов ── */
+.chat-message.wh-vx-msg[data-wh-cat="shield"]       { --vx-acc: #5ad7ff; --vx-glow: rgba(90, 215, 255, 0.24); --vx-tint: rgba(90, 215, 255, 0.11); }
+.chat-message.wh-vx-msg[data-wh-cat="noosphere"]    { --vx-acc: #54e8b4; --vx-glow: rgba(84, 232, 180, 0.24); --vx-tint: rgba(84, 232, 180, 0.11); }
+.chat-message.wh-vx-msg[data-wh-cat="psy"]          { --vx-acc: #b982ff; --vx-glow: rgba(185, 130, 255, 0.26); --vx-tint: rgba(185, 130, 255, 0.12); }
+.chat-message.wh-vx-msg[data-wh-cat="tech"]         { --vx-acc: #f0b956; --vx-glow: rgba(240, 185, 86, 0.24); --vx-tint: rgba(240, 185, 86, 0.10); }
+.chat-message.wh-vx-msg[data-wh-cat="apothecarion"] { --vx-acc: #7de8a8; --vx-glow: rgba(125, 232, 168, 0.22); --vx-tint: rgba(125, 232, 168, 0.10); }
+.chat-message.wh-vx-msg[data-wh-cat="night"]        { --vx-acc: #e0424c; --vx-glow: rgba(224, 66, 76, 0.28); --vx-tint: rgba(224, 66, 76, 0.13); }
+.chat-message.wh-vx-msg[data-wh-cat="attack"]       { --vx-acc: #e88948; --vx-glow: rgba(232, 137, 72, 0.22); --vx-tint: rgba(232, 137, 72, 0.10); }
+
+.chat-message.wh-vx-msg[data-wh-tone="ok"]     { --vx-acc: #58e69d; --vx-glow: rgba(88, 230, 157, 0.25); --vx-tint: rgba(88, 230, 157, 0.11); }
+.chat-message.wh-vx-msg[data-wh-tone="fail"]   { --vx-acc: #ff6666; --vx-glow: rgba(255, 102, 102, 0.26); --vx-tint: rgba(255, 102, 102, 0.11); }
+.chat-message.wh-vx-msg[data-wh-tone="warn"]   { --vx-acc: #ffbe4d; --vx-glow: rgba(255, 190, 77, 0.26); --vx-tint: rgba(255, 190, 77, 0.11); }
+.chat-message.wh-vx-msg[data-wh-tone="crit"]   { --vx-acc: #ffd978; --vx-glow: rgba(255, 217, 120, 0.34); --vx-tint: rgba(255, 217, 120, 0.15); }
+.chat-message.wh-vx-msg[data-wh-tone="fumble"] { --vx-acc: #ff3b4d; --vx-glow: rgba(255, 59, 77, 0.36); --vx-tint: rgba(255, 59, 77, 0.16); }
+.chat-message.wh-vx-msg[data-wh-tone="off"]    { --vx-acc: #7f8f99; --vx-glow: rgba(127, 143, 153, 0.16); --vx-tint: rgba(127, 143, 153, 0.06); }
+
+/* ── Шапка сообщения: портрет-медальон + имя + микро-бейдж категории + время ── */
+#chat .chat-log .chat-message.wh-vx-msg .message-header,
+#chat-notifications .chat-message.wh-vx-msg .message-header,
+.chat-popout .chat-message.wh-vx-msg .message-header {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  margin: 0 0 6px !important;
+  padding: 0 0 6px !important;
+  border-bottom: 1px solid transparent !important;
+  border-image: linear-gradient(90deg, color-mix(in srgb, var(--vx-acc) 65%, transparent), var(--rt-line, #2a3330) 52%, transparent) 1 !important;
+}
+
+.chat-message.wh-vx-msg .wh-vx-ava {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--vx-acc) 78%, #ffffff);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--vx-acc) 28%, #151c1d), #070b0c 80%);
+  box-shadow: 0 0 8px var(--vx-glow), inset 0 0 4px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  color: var(--vx-acc);
+  font-size: 11px;
+}
+.chat-message.wh-vx-msg .wh-vx-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border: none !important;
+}
+
+#chat .chat-log .chat-message.wh-vx-msg .message-sender,
+#chat-notifications .chat-message.wh-vx-msg .message-sender,
+.chat-popout .chat-message.wh-vx-msg .message-sender {
+  flex: 0 1 auto !important;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--wf-engrave, Georgia, serif) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase;
+  color: var(--rt-title, #f3e6c8) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.chat-message.wh-vx-msg .wh-vx-cat {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--vx-acc) 48%, transparent);
+  background: color-mix(in srgb, var(--vx-acc) 14%, rgba(6, 10, 12, 0.8));
+  color: color-mix(in srgb, var(--vx-acc) 85%, #ffffff);
+  font-family: var(--wf-data, Consolas, monospace);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1;
+}
+.chat-message.wh-vx-msg .wh-vx-cat i {
+  font-size: 8.5px;
+  color: var(--vx-acc);
+}
+
+.chat-message.wh-vx-msg .message-metadata {
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px !important;
+  color: var(--rt-muted, #8e9e98) !important;
+}
+.chat-message.wh-vx-msg .message-metadata .message-delete {
+  opacity: 0.5;
+  transition: opacity 0.14s ease, color 0.14s ease;
+}
+.chat-message.wh-vx-msg:hover .message-metadata .message-delete { opacity: 0.9; }
+.chat-message.wh-vx-msg .message-metadata .message-delete:hover { color: #ff6b6b !important; }
+
+/* ── Бесшовная интеграция вложенных карточек (.wh-roll-result, .wh-cog-hackmsg) ── */
+#chat .chat-log .chat-message.wh-vx-msg .wh-roll-result,
+#chat-notifications .chat-message.wh-vx-msg .wh-roll-result,
+.chat-popout .chat-message.wh-vx-msg .wh-roll-result {
+  border: none !important;
+  border-left: none !important;
+  border-top: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 1px 0 0 !important;
+  margin: 0 !important;
+}
+#chat .chat-log .chat-message.wh-vx-msg .wh-roll-result::before { display: none !important; }
+
+.chat-message.wh-vx-msg .wh-roll-result .roll-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px !important;
+  padding: 4px 8px !important;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--vx-acc) 32%, transparent) !important;
+  border-left: 3px solid var(--vx-acc) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--vx-acc) 18%, rgba(8, 12, 14, 0.82)), rgba(8, 12, 14, 0.45)) !important;
+  color: var(--rt-title, #f5e9ce) !important;
+  font-family: var(--wf-engrave, Georgia, serif) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.04em;
+}
+
+.chat-message.wh-vx-msg .wh-roll-result.wh-vx-info {
+  font-family: var(--wf-ui, "Segoe UI", sans-serif);
+  font-size: calc(12px + var(--wfz, 0px));
+  line-height: 1.46;
+  color: var(--rt-bone, #d8ded9);
+}
+.chat-message.wh-vx-msg .wh-roll-result.wh-vx-info .roll-threshold {
+  margin: 4px 0 0 !important;
+  padding: 5px 8px;
+  border-radius: 3px;
+  background: rgba(4, 9, 11, 0.56);
+  border: 1px solid color-mix(in srgb, var(--rt-line, #2a3330) 75%, transparent);
+  color: var(--rt-bone, #d8ded9) !important;
+  font-style: normal !important;
+}
+
+/* ── Телеметрическая карточка Силового Щита (.wh-shield-msg.wh-vx-shield) ── */
+.chat-message.wh-vx-msg .wh-shield-msg.wh-vx-shield {
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 !important;
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--vx-acc) 36%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--vx-acc) 18%, rgba(6, 12, 15, 0.85)), rgba(6, 12, 15, 0.4));
+  color: var(--rt-title, #f4ebda) !important;
+  font-family: var(--wf-engrave, Georgia, serif);
+  font-size: calc(12.5px + var(--wfz, 0px));
+  letter-spacing: 0.03em;
+}
+.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-header svg,
+.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-header img {
+  display: none;
+}
+
+.wh-vx-beacon {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vx-acc);
+  box-shadow: 0 0 8px var(--vx-acc);
+}
+.wh-vx-beacon.is-ok {
+  background: #4dffa6;
+  box-shadow: 0 0 9px rgba(77, 255, 166, 0.85);
+  animation: whVxPulse 2.2s ease-in-out infinite;
+}
+.wh-vx-beacon.is-warn { background: #ffbe4d; box-shadow: 0 0 9px rgba(255, 190, 77, 0.8); }
+.wh-vx-beacon.is-fail { background: #ff5e5e; box-shadow: 0 0 9px rgba(255, 94, 94, 0.85); }
+.wh-vx-beacon.is-off  { background: #6b7b85; box-shadow: none; }
+.wh-vx-beacon.is-info { background: #67dcff; box-shadow: 0 0 8px rgba(103, 220, 255, 0.75); }
+
+body.wh-anim-off .wh-vx-beacon.is-ok { animation: none; }
+
+@keyframes whVxPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.55; transform: scale(0.84); }
+}
+
+.wh-vx-sh-pill {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 2px;
+  font-family: var(--wf-data, Consolas, monospace);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border: 1px solid color-mix(in srgb, var(--vx-acc) 55%, transparent);
+  background: color-mix(in srgb, var(--vx-acc) 18%, rgba(4, 9, 12, 0.85));
+  color: color-mix(in srgb, var(--vx-acc) 90%, #ffffff);
+}
+.wh-vx-sh-pill.is-off {
+  border-color: rgba(130, 148, 160, 0.45);
+  color: #aebcc4;
+  background: rgba(30, 38, 44, 0.7);
+}
+
+.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-shield-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 !important;
+  padding: 0 2px;
+  font-size: calc(11.5px + var(--wfz, 0px));
+  font-weight: 600;
+  color: color-mix(in srgb, var(--rt-bone, #d8ded9) 92%, #ffffff) !important;
+}
+
+.wh-vx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wh-vx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--vx-acc) 30%, var(--rt-line, #2a3330));
+  background: rgba(4, 10, 13, 0.72);
+  font-size: 11px;
+  line-height: 1.25;
+}
+.wh-vx-chip i { font-size: 9.5px; color: var(--vx-acc); }
+.wh-vx-chip small {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--rt-muted, #8e9e98);
+}
+.wh-vx-chip b {
+  font-family: var(--wf-data, Consolas, monospace);
+  color: #ffffff;
+  font-weight: 700;
+}
+.wh-vx-chip.is-rating b { color: #7dffbe; }
+.wh-vx-chip.is-overload b { color: #ffd17a; }
+
+.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-body {
+  padding: 4px 7px;
+  border-radius: 3px;
+  background: rgba(4, 9, 12, 0.45);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  color: var(--rt-bone, #cfd8d4);
+}
+.wh-vx-sr-redundant { display: none !important; }
+
+/* ── Когитаторный взлом в чате (.wh-cog-hackmsg) ── */
+.chat-message.wh-vx-msg .wh-cog-hackmsg {
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--vx-acc) 35%, transparent);
+  background: rgba(4, 11, 10, 0.62);
+  font-family: var(--wf-data, Consolas, monospace);
+  font-size: calc(11.5px + var(--wfz, 0px));
+  line-height: 1.45;
+  color: var(--rt-bone, #d5e8df);
+}
+.chat-message.wh-vx-msg .wh-cog-hackmsg > b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--vx-acc);
+  letter-spacing: 0.04em;
+}
+
+/* ── Улучшенный вид броска d100 и кнопок действий ── */
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-dice {
+  padding: 4px 10px !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.65), 0 0 8px var(--vx-glow);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts > button {
+  height: 25px;
+  border-radius: 3px !important;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  transition: transform 0.1s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts > button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}

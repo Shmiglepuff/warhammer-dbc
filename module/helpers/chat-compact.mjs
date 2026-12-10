@@ -14,6 +14,7 @@
  */
 
 import { esc } from "./html.mjs";
+import { enhanceChatMessage } from "./chat-enhance.mjs";
 
 const D100_LABEL = /^(?:Бросок(?: d100)?|Новый бросок|Психотест|Результат|1d100)\s*[:=]?\s*$/i;
 
@@ -54,6 +55,7 @@ export function compactChatCards(root, message) {
     if (card.dataset.cc) continue;
     try { compactCard(card); } catch (e) { console.warn("warhammer-dbc | chat-compact:", e); }
   }
+  try { enhanceChatMessage(root, message); } catch (e) { console.warn("warhammer-dbc | chat-enhance:", e); }
 }
 
 function compactCard(card) {

@@ -102,6 +102,7 @@
 @import url("themes/core-ui.css");
 @import url("themes/rogue-trader.css");
 @import url("themes/cogitator-hardware.css");
+@import url("cog/cog-chat-vox.css");
 @import url("ui/system-settings.css");
 @import url("cogitator-motion.css");
 @import url("sector-polish.css");

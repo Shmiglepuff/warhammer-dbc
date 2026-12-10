@@ -370,6 +370,23 @@ export function bindConditionsUI(html) {
     }
   }
 
+  // Быстрый переход на «Бой → Свита» с вкладки Способностей (Shift+Клик — отдельное окно).
+  rootEl.querySelectorAll(".abx-open-minions").forEach(btn => {
+    if (btn.dataset.whBound) return;
+    btn.dataset.whBound = "1";
+    btn.addEventListener("click", ev => {
+      ev.preventDefault();
+      if (ev.shiftKey) {
+        import("../../../automation/apps/minion-manager.mjs").then(m => m.openMinionManager(this.actor));
+        return;
+      }
+      this._combatSub = "minions";
+      const sheetRoot = this.element instanceof HTMLElement ? this.element : rootEl.closest?.(".window-content") || rootEl;
+      sheetRoot?.querySelector?.('.sheet-tabs a.item[data-tab="combat"]')?.click();
+      sheetRoot?.querySelector?.('.cbx-subtab[data-csub="minions"]')?.click();
+    });
+  });
+
   // «Тело»: подвкладки медицинского журнала + подсветка/переход аугметики (без перерисовки).
   {
     const subtabs = [...rootEl.querySelectorAll(".bcx-subtab[data-bsub]")];

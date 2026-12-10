@@ -212,6 +212,36 @@ export async function setMinionInitiativeSync(ownerActor, uuid, enabled) {
 }
 
 /**
+ * Изменить роль привязанного миньона (синхронно обновляет флаги `isMastiff` / `isBeast`).
+ */
+export async function setMinionRole(ownerActor, uuid, role) {
+  const existing = getLinkedMinions(ownerActor);
+  if (!ownerActor) {
+    return { ok: false, reason: "no-owner", minions: existing };
+  }
+  if (!canEditActor(ownerActor)) {
+    globalThis.ui?.notifications?.warn?.(`Нет прав для изменения роли миньонов «${ownerActor.name}».`);
+    return { ok: false, reason: "no-permission", minions: existing };
+  }
+  const cleanUuid = String(uuid || "").trim();
+  const cleanRole = Object.prototype.hasOwnProperty.call(ROLE_LABELS, role) ? role : "minion";
+  let found = false;
+  const updated = existing.map(m => {
+    if (m.uuid !== cleanUuid) return m;
+    found = true;
+    return {
+      ...m,
+      role: cleanRole,
+      isMastiff: cleanRole === "mastiff",
+      isBeast: cleanRole === "beast"
+    };
+  });
+  if (!found) return { ok: false, reason: "not-found", minions: existing };
+  await setFlag(ownerActor, MODULE_ID, "minions", updated);
+  return { ok: true, role: cleanRole, minions: updated };
+}
+
+/**
  * Разрешить документ актора по UUID (работает для Actor.<id> и несвязанных Scene.<s>.Token.<t>.Actor.<id>).
  * Сначала использует единый `resolveActorByUuid`, при необходимости добирает через async `fromUuid`
  * и `canvas.tokens.placeables` (никогда не откатываясь на прототип для `.Token.` UUID).

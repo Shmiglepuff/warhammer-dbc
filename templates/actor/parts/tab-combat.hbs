@@ -187,6 +187,7 @@
     <button type="button" class="cbx-subtab bcx-subtab cg-raw" data-csub="melee"><i class="fa-solid fa-hand-fist"></i><span>Рукопашная</span><b class="cbx-chip">{{combatStanceLabel}}</b></button>
     {{#if system.isPsyker}}<button type="button" class="cbx-subtab bcx-subtab cg-raw" data-csub="psy"><i class="fa-solid fa-eye"></i><span>Психосилы</span>{{#if psyPowers.length}}<b class="bcx-badge">{{psyPowers.length}}</b>{{/if}}</button>{{/if}}
     {{#if (or system.isTechpriest techMiracles.length)}}<button type="button" class="cbx-subtab bcx-subtab cg-raw" data-csub="tech"><i class="fa-solid fa-gear"></i><span>Техночудеса</span>{{#if techMiracles.length}}<b class="bcx-badge">{{techMiracles.length}}</b>{{/if}}</button>{{/if}}
+    <button type="button" class="cbx-subtab bcx-subtab cg-raw" data-csub="minions"><i class="fa-solid fa-paw"></i><span>Свита</span>{{#if minionCount}}<b class="bcx-badge">{{minionCount}}</b>{{/if}}</button>
   </nav>
 
   {{!-- ── Оружие ── --}}
@@ -281,5 +282,10 @@
 
   </div>
   {{/if}}
+
+  {{!-- ── Свита и Миньоны ── --}}
+  <div class="cbx-pane" data-csub="minions">
+    {{> "systems/warhammer-dbc/templates/actor/parts/combat-minions.hbs"}}
+  </div>
 
 </div>{{!-- /tab combat --}}

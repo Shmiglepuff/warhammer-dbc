@@ -36,6 +36,7 @@ import { bindItems } from "./character/listeners/items.mjs";
 import { bindConditions, bindConditionsUI } from "./character/listeners/conditions.mjs";
 import { bindActiveBuffs, bindActiveBuffsUI } from "./character/listeners/active-buffs.mjs";
 import { bindCombat } from "./character/listeners/combat.mjs";
+import { bindMinions, bindMinionsUI, handleSheetActorDrop } from "./character/listeners/minions.mjs";
 import { applySubraceChange } from "./character/subrace-apply.mjs";
 
 export class WarhammerCharacterSheet extends WhActorSheetBase {
@@ -143,6 +144,10 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       await applySubraceChange(this, prevSub, nextSub);
     }
     return res;
+  }
+
+  async _onDropActor(event, data) {
+    return handleSheetActorDrop(this, event, data);
   }
 
   // ── Вспомогательные методы ────────────────────────────────────────────────
@@ -448,6 +453,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       this._bindReadOnlyToggles(html);
     }
     if (need("activeBuffsUI")) bindActiveBuffsUI.call(this, html);
+    if (need("minionsUI"))     bindMinionsUI.call(this, html);
 
     if (!this.isEditable) return;
 
@@ -486,6 +492,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (need("conditions"))  bindConditions.call(this, html);
     if (need("activeBuffs")) bindActiveBuffs.call(this, html);
     if (need("combat"))      bindCombat.call(this, html);
+    if (need("minions"))     bindMinions.call(this, html);
   }
 }
 
