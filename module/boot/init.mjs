@@ -277,6 +277,55 @@ Hooks.once("init", () => {
     }
   });
 
+  // Корабельный Апотекарион Астартес (DoomBC Core, стр. 485–490): тумблеры переключения модулей.
+  const _refreshShipSheets = () => {
+    try {
+      for (const app of Object.values(ui.windows || {})) {
+        if (app?.actor?.type === "ship" || app?.document?.type === "ship") app.render(false);
+      }
+      if (foundry?.applications?.instances) {
+        for (const app of foundry.applications.instances.values()) {
+          if (app?.actor?.type === "ship" || app?.document?.type === "ship") app.render(false);
+        }
+      }
+    } catch (_e) {}
+  };
+  game.settings.register("warhammer-dbc", "shipApothecarionEnabled", {
+    name: "Корабельный Апотекарион Астартес (вкладка корабля)",
+    hint: "Включает вкладку «Апотекарион» на листе корабля с узлом «Апотекарион астартес»: Генный Свод, создание Астартес по DoomBC Core (стр. 485–490) и операционный стол.",
+    scope: "world", config: true, type: Boolean, default: true, onChange: _refreshShipSheets
+  });
+  game.settings.register("warhammer-dbc", "shipApothecarionCohorts", {
+    name: "Апотекарион: Когорты рекрутов и Фермы Геносемени",
+    hint: "Открывает массовый набор партий рекрутов (10–100 чел.) с прогоном отсева и 10-летние циклы Ферм Геносемени (стр. 488).",
+    scope: "world", config: true, type: Boolean, default: true, onChange: _refreshShipSheets
+  });
+  game.settings.register("warhammer-dbc", "shipApothecarionPrimaris", {
+    name: "Апотекарион: Протокол Примарис и Рубикон Примарис",
+    hint: "Разрешает матрицы «Сангримортус» (22 органа), операцию 1П (Витые Жилы / Магнификат / Велизариево Горнило) и переход через Рубикон Примарис на операционном столе.",
+    scope: "world", config: true, type: Boolean, default: true, onChange: _refreshShipSheets
+  });
+  game.settings.register("warhammer-dbc", "shipApothecarionRaptorPseudo", {
+    name: "Апотекарион: Раптор-Формула и Псевдо-Астартес",
+    hint: "Включает ускоренную 2-месячную Раптор-Формулу («Колыбель Новорождённых») и взрослую имплантацию Псевдо-Астартес (19–50 лет) по стр. 488.",
+    scope: "world", config: true, type: Boolean, default: true, onChange: _refreshShipSheets
+  });
+  game.settings.register("warhammer-dbc", "shipApothecarionHeresy", {
+    name: "Апотекарион: Запретные методы, Химеризация и Био-чаны",
+    hint: "Включает работу с осквернённым/мутировавшим геносеменем, химерную спайку двух легионов, химерную подсадку чужого органа и еретические био-чаны (+Порча / +DP).",
+    scope: "world", config: true, type: Boolean, default: true, onChange: _refreshShipSheets
+  });
+  game.settings.register("warhammer-dbc", "shipApothecarionStasisRisk", {
+    name: "Апотекарион: Тревога стазиса и риск Осквернения (DP)",
+    hint: "При повреждении/обесточивании узла показывает тревогу стазиса (риск деградации прогеноидов >24 ч) и отмечает варп-риск от высокого DP корабля.",
+    scope: "world", config: true, type: Boolean, default: true, onChange: _refreshShipSheets
+  });
+  game.settings.register("warhammer-dbc", "shipApothecarionBioLabUnlock", {
+    name: "Апотекарион: открывать вкладку от «Лаборатории Биологис»",
+    hint: "Если включено, вкладка «Апотекарион» появляется также при наличии корабельной «Лаборатории Биологис» даже без отдельного узла «Апотекарион астартес».",
+    scope: "world", config: true, type: Boolean, default: false, onChange: _refreshShipSheets
+  });
+
   // Голографические зелёные иконки заметок (для звёздных карт).
   try {
     const base = "systems/warhammer-dbc/assets/map-icons/";

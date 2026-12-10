@@ -1,0 +1,123 @@
+    {{!-- ═════════════ АПОТЕКАРИОН АСТАРТЕС ═════════════ --}}
+    {{#if hasApothecarion}}
+    <div class="tab ship-tab shx-apo" data-tab="apothecarion" data-group="primary">
+
+      {{!-- Аварийная тревога стазиса / Варп-риск DP --}}
+      {{#if apothecarion.diag.stasisAlarm}}
+      <div class="shx-warn shx-apo-alarm">
+        <i class="fa-solid fa-snowflake"></i>
+        <span><b>ТРЕВОГА СТАЗИСА:</b> Апотекарион повреждён или обесточен! Операции остановлены; 24 часа вне стазиса портят прогеноиды (DoomBC Core, стр. 485).</span>
+        {{#if @root.editable}}<button type="button" class="apo-stasis-tick shx-hbtn warn"><i class="fa-solid fa-clock-rotate-left"></i>Тик деградации (>24 ч)</button>{{/if}}
+      </div>
+      {{/if}}
+      {{#if apothecarion.diag.warpRiskLevel}}
+      <div class="shx-warn sm">
+        <i class="fa-solid fa-biohazard"></i>
+        <b>{{apothecarion.diag.warpRiskLabel}}:</b> высокий фон Варпа в отсеке (DP {{apothecarion.diag.dp}}) — повышен риск мутаций при выращивании и имплантации.
+      </div>
+      {{/if}}
+
+      {{!-- Верхняя сводка: Статус отсека + Главный Апотекарий --}}
+      <div class="shx-apo-top">
+        <section class="shx-panel">
+          <header class="shx-ph">
+            <i class="fa-solid fa-dna"></i>
+            <span>{{apothecarion.diag.facility.label}}</span>
+            {{#if apothecarion.diag.primaryNode}}<span class="shx-tag">{{apothecarion.diag.primaryNode.qualityLabel}}</span>{{/if}}
+            <button type="button" class="apo-open-settings shx-hbtn" data-tooltip="Открыть тумблеры Апотекариона в настройках DBC"><i class="fa-solid fa-sliders"></i>Тумблеры</button>
+          </header>
+          <div class="shx-apo-kpis">
+            <div class="shx-apo-kpi">
+              <small>Условия Med / FL(AI)</small>
+              <b>{{apothecarion.medCondStr}} <em>/ {{apothecarion.flCondStr}}</em></b>
+            </div>
+            <div class="shx-apo-kpi {{#if apothecarion.vault.over}}over{{/if}}">
+              <small>Генный Свод</small>
+              <b>{{apothecarion.vault.totalUnits}}<em>/{{apothecarion.vault.cap}}</em></b>
+            </div>
+            <div class="shx-apo-kpi {{#if apothecarion.bedsOver}}over{{/if}}">
+              <small>Стазис-койки</small>
+              <b>{{apothecarion.bedsUsed}}<em>/{{apothecarion.diag.bedsMax}}</em></b>
+            </div>
+          </div>
+          <div class="shx-chips">
+            {{#if apothecarion.diag.hasActiveBiologis}}<span class="shx-chip" data-tooltip="Усиливает условия до +70/+30 и открывает очистку/химеризацию"><i class="fa-solid fa-microscope"></i> Лаб. Биологис (+70/+30)</span>{{/if}}
+            {{#if apothecarion.diag.hasActiveCells}}<span class="shx-chip" data-tooltip="Казармы неофитов: +4 стазис-койки за узел и капсулы индоктринации"><i class="fa-solid fa-shield"></i> Кельи Астартес (×{{apothecarion.diag.cellsCount}})</span>{{/if}}
+            {{#if apothecarion.diag.hypnoCapsules}}<span class="shx-chip"><i class="fa-solid fa-brain"></i> Капсулы гипно-индоктринации</span>{{/if}}
+            {{#if apothecarion.diag.canCleanse}}<span class="shx-chip"><i class="fa-solid fa-sparkles"></i> Очистка геносемени</span>{{/if}}
+          </div>
+        </section>
+
+        <section class="shx-panel shx-apo-chief" data-apo-drop="chief">
+          <header class="shx-ph">
+            <i class="fa-solid fa-user-doctor"></i>
+            <span>Главный Апотекарий</span>
+            {{#if @root.editable}}
+              <button type="button" class="apo-pick-chief shx-hbtn"><i class="fa-solid fa-user-check"></i>Выбрать</button>
+              {{#if apothecarion.chief.assigned}}<button type="button" class="apo-clear-chief shx-hbtn" data-tooltip="Снять с поста"><i class="fa-solid fa-xmark"></i></button>{{/if}}
+            {{/if}}
+          </header>
+          {{#if apothecarion.chief.assigned}}
+          <div class="shx-apo-person">
+            <img class="apo-open-actor" data-uuid="{{apothecarion.chief.uuid}}" src="{{apothecarion.chief.img}}" alt=""/>
+            <div class="shx-apo-person-info">
+              <div class="shx-apo-person-name apo-open-actor" data-uuid="{{apothecarion.chief.uuid}}">{{apothecarion.chief.name}}</div>
+              <div class="shx-apo-person-meta">
+                Medicae(I) <b>{{apothecarion.chief.medInt}}</b> · Medicae(A) <b>{{apothecarion.chief.medAg}}</b> · FL(AI) <b>{{apothecarion.chief.flAi}}</b>
+                {{#unless apothecarion.chief.meetsSurgeonReq}}<span class="shx-tag bad" data-tooltip="По DoomBC Core стр. 485 хирургу требуются Medicae+20 и For.Lore(Astartes Implants)+10">ниже порога хирурга</span>{{/unless}}
+              </div>
+              {{#if apothecarion.chief.badges.length}}
+              <div class="shx-chips">
+                {{#each apothecarion.chief.badges as |b|}}<span class="shx-chip">{{b}}</span>{{/each}}
+              </div>
+              {{/if}}
+            </div>
+          </div>
+          {{else}}
+          <div class="shx-empty">Перетащите Актора Апотекария/Биологиса сюда или нажмите «Выбрать» (без поста используется дежурный персонал: Med 35 / FL 25).</div>
+          {{/if}}
+        </section>
+      </div>
+
+      {{!-- Внутренняя навигация Апотекариона --}}
+      <nav class="shx-apo-subnav">
+        <button type="button" class="shx-apo-stbtn {{#if apothecarion.isVault}}active{{/if}}" data-apo-subtab="vault">
+          <i class="fa-solid fa-vials"></i><span>Генный Свод</span><em class="shx-tag">{{apothecarion.vault.totalUnits}}</em>
+        </button>
+        <button type="button" class="shx-apo-stbtn {{#if apothecarion.isAscension}}active{{/if}}" data-apo-subtab="ascension">
+          <i class="fa-solid fa-dna"></i><span>Конвейер Вознесения</span><em class="shx-tag">{{apothecarion.aspirants.length}}</em>
+        </button>
+        <button type="button" class="shx-apo-stbtn {{#if apothecarion.isSurgery}}active{{/if}}" data-apo-subtab="surgery">
+          <i class="fa-solid fa-heart-pulse"></i><span>Операционный Стол</span>
+        </button>
+        <button type="button" class="shx-apo-stbtn {{#if apothecarion.isLog}}active{{/if}}" data-apo-subtab="log">
+          <i class="fa-solid fa-scroll"></i><span>Летопись</span><em class="shx-tag">{{apothecarion.logRows.length}}</em>
+        </button>
+      </nav>
+
+      {{#if apothecarion.isVault}}{{> "systems/warhammer-dbc/templates/actor/ship/apothecarion/sub-vault.hbs"}}{{/if}}
+      {{#if apothecarion.isAscension}}{{> "systems/warhammer-dbc/templates/actor/ship/apothecarion/sub-ascension.hbs"}}{{/if}}
+      {{#if apothecarion.isSurgery}}{{> "systems/warhammer-dbc/templates/actor/ship/apothecarion/sub-surgery.hbs"}}{{/if}}
+
+      {{#if apothecarion.isLog}}
+      <section class="shx-panel">
+        <header class="shx-ph">
+          <i class="fa-solid fa-scroll"></i>
+          <span>Летопись Апотекариона</span>
+          {{#if @root.editable}}{{#if apothecarion.logRows.length}}<button type="button" class="apo-log-clear shx-hbtn"><i class="fa-solid fa-broom"></i>Очистить</button>{{/if}}{{/if}}
+        </header>
+        <div class="shx-apo-list">
+          {{#each apothecarion.logRows as |l|}}
+          <div class="shx-apo-logrow tone-{{l.tone}}">
+            <div class="shx-apo-loghead"><b>{{l.title}}</b><span>{{l.when}}</span></div>
+            <div class="shx-apo-vmeta">{{l.text}}</div>
+          </div>
+          {{else}}
+          <div class="shx-empty">Летопись операций пуста.</div>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+
+    </div>
+    {{/if}}

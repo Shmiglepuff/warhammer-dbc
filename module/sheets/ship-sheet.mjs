@@ -10,6 +10,7 @@ import { ShipWeaponsFireMixin, bindWeaponsFireListeners } from "./ship/weapons-f
 import { ShipHangarCraftMixin, bindHangarPublicListeners, bindHangarListeners } from "./ship/hangar-craft.mjs";
 import { ShipActionsCombatMixin, bindCombatPublicListeners, bindCombatActionsListeners } from "./ship/actions-combat.mjs";
 import { ShipCrewCargoDefileMixin, bindCargoPublicListeners, bindCrewCargoDefileListeners } from "./ship/crew-cargo-defile.mjs";
+import { ShipApothecarionMixin, bindApothecarionPublicListeners, bindApothecarionListeners } from "./ship/apothecarion.mjs";
 
 const SHIP_NATIVE_TYPES = new Set(["component", "cargo", "torpedo", "smallCraft"]);
 
@@ -21,7 +22,10 @@ export class WarhammerShipSheet extends WhActorSheetBase {
     "[data-yd-slot]",
     "[data-yd-goto]",
     "[data-yd-act='edit']",
-    ".cargo-group-head"
+    ".cargo-group-head",
+    "[data-apo-subtab]",
+    ".apo-filter",
+    ".apo-open-actor"
   ].join(", ");
 
   static get defaultOptions() {
@@ -49,7 +53,10 @@ export class WarhammerShipSheet extends WhActorSheetBase {
   async _onDrop(event) {
     let data = null;
     try { data = JSON.parse(event?.dataTransfer?.getData("text/plain") || ""); } catch (e) {}
-    if (data && (data.type === "Token" || data.type === "Actor")) return this._onDropActor(event, data);
+    if (data && (data.type === "Token" || data.type === "Actor")) {
+      if (await this._onDropApothecarionActor(event, data)) return true;
+      return this._onDropActor(event, data);
+    }
     return super._onDrop(event);
   }
 
@@ -97,6 +104,7 @@ export class WarhammerShipSheet extends WhActorSheetBase {
     bindCargoPublicListeners(this, html);
     bindCombatPublicListeners(this, html);
     bindHangarPublicListeners(this, html);
+    bindApothecarionPublicListeners(this, html);
 
     if (!this.isEditable) return;
 
@@ -106,6 +114,7 @@ export class WarhammerShipSheet extends WhActorSheetBase {
     bindCombatActionsListeners(this, html);
     bindWeaponsFireListeners(this, html);
     bindHangarListeners(this, html);
+    bindApothecarionListeners(this, html);
   }
 }
 
@@ -116,5 +125,6 @@ Object.assign(
   ShipWeaponsFireMixin,
   ShipHangarCraftMixin,
   ShipActionsCombatMixin,
-  ShipCrewCargoDefileMixin
+  ShipCrewCargoDefileMixin,
+  ShipApothecarionMixin
 );

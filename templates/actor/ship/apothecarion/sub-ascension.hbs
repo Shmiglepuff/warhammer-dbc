@@ -1,0 +1,148 @@
+      {{!-- ═══════════════ ПОДВКЛАДКА 2: КОНВЕЙЕР ВОЗНЕСЕНИЯ ═══════════════ --}}
+      <section class="shx-panel">
+        <header class="shx-ph">
+          <i class="fa-solid fa-dna"></i>
+          <span>Именные Аспиранты (13 операций DoomBC)</span>
+          <em>Активные протоколы: {{apothecarion.activeProtocolsSummary}}</em>
+          {{#if @root.editable}}<button type="button" class="apo-asp-add shx-hbtn"><i class="fa-solid fa-user-plus"></i>Новый аспирант</button>{{/if}}
+        </header>
+
+        <div class="shx-apo-asplist">
+          {{#each apothecarion.aspirants as |a|}}
+          <article class="shx-apo-asp {{a.statusCls}}" data-asp-id="{{a.id}}">
+            <div class="shx-apo-asp-head">
+              <div class="shx-apo-asp-id">
+                <b>{{a.name}}</b>
+                <span class="shx-tag">{{a.statusLabel}}</span>
+                <span class="shx-tag">{{a.lineageLabel}}</span>
+                <span class="shx-tag {{#if a.isPrimaris}}apo-prim{{/if}}">{{a.protocolLabel}}</span>
+                <span class="shx-tag">{{a.age}} лет</span>
+              </div>
+              <div class="shx-apo-asp-btns">
+                {{#if @root.editable}}
+                  {{#if a.canScreen}}<button type="button" class="apo-asp-screen shx-hbtn" data-tooltip="Генетический скрининг (1 смена, FL+0 + условия)"><i class="fa-solid fa-dna"></i>Скрининг</button>{{/if}}
+                  {{#if a.needsCanisHelix}}<button type="button" class="apo-asp-canis shx-hbtn warn" data-tooltip="VI Легион: обязательная инъекция перед Операцией 1"><i class="fa-solid fa-syringe"></i>Канис Хеликс</button>{{/if}}
+                  {{#if a.needsSarcophagus}}<button type="button" class="apo-asp-sarco shx-hbtn warn" data-tooltip="IX Легион: 2 года в Инсангвинационном Саркофаге"><i class="fa-solid fa-bed-pulse"></i>Саркофаг (2 г.)</button>{{/if}}
+                  {{#if a.isAlive}}
+                    {{#if a.isFast}}
+                      {{#unless a.isReady}}<button type="button" class="apo-asp-fast shx-hbtn warp"><i class="fa-solid fa-bolt"></i>Провести ускоренный цикл</button>{{/unless}}
+                    {{else}}
+                      {{#if a.nextOp}}<button type="button" class="apo-asp-op shx-hbtn" data-op-id="{{a.nextOp.id}}"><i class="fa-solid fa-scalpel"></i>Следующая: {{a.nextOp.name}}</button>{{/if}}
+                    {{/if}}
+                    {{#if a.hypnoUnlocked}}<button type="button" class="apo-asp-hypno shx-hbtn" data-tooltip="Капсулы гипно-индоктринации (24 ч)"><i class="fa-solid fa-brain"></i>Гипно ({{a.hypnoDoneCount}}/7 · верн. {{a.loyaltySessions}}/10)</button>{{/if}}
+                  {{/if}}
+                  {{#if a.isReady}}<button type="button" class="apo-asp-graduate shx-hbtn apo-grad-btn"><i class="fa-solid fa-award"></i>Выпустить Боевого Брата</button>{{/if}}
+                  {{#if a.canSalvage}}<button type="button" class="apo-asp-salvage shx-hbtn warn" data-tooltip="Спасти уцелевшие органы (Medicae−60, стр. 485)"><i class="fa-solid fa-kit-medical"></i>Спасти органы</button>{{/if}}
+                  {{#if a.isGraduated}}{{#if a.graduatedActorUuid}}<button type="button" class="apo-open-actor shx-hbtn" data-uuid="{{a.graduatedActorUuid}}"><i class="fa-solid fa-id-card"></i>Лист Брата</button>{{/if}}{{/if}}
+                  <button type="button" class="apo-asp-del shx-hbtn" data-tooltip="Удалить карточку"><i class="fa-solid fa-xmark"></i></button>
+                {{/if}}
+              </div>
+            </div>
+
+            <div class="shx-apo-asp-bar">
+              <div class="shx-meter"><i style="width:{{a.pct}}%"></i></div>
+              <span>{{a.doneCount}}/{{a.totalCount}} ({{a.pct}}%)</span>
+            </div>
+
+            <div class="shx-apo-asp-meta">
+              Мир: <b>{{a.origin}}</b> · Чистота: <b>{{a.purityLabel}}</b>
+              {{#if a.screened}}· <span class="apo-ok-txt">Скрининг пройден</span>{{/if}}
+              {{#if a.lostCount}}· <span class="apo-warn-txt" data-tooltip="{{a.lostNames}}">Отсутств./неакт. органов: {{a.lostCount}}</span>{{/if}}
+              {{#if a.disorders}}· <span class="apo-bad-txt">Расстройств: {{a.disorders}}</span>{{/if}}
+              {{#if a.corruption}}· <span class="apo-warn-txt">Порча: {{a.corruption}}</span>{{/if}}
+            </div>
+            {{#if a.lineageNotes}}<div class="shx-apo-asp-note">{{a.lineageNotes}}</div>{{/if}}
+
+            {{#unless a.isFast}}
+            <details class="shx-apo-ops-wrap">
+              <summary>Матрица операций имплантации ({{a.doneCount}}/{{a.totalCount}}) — развернуть все органы</summary>
+              <div class="shx-apo-ops-grid">
+                {{#each a.ops as |op|}}
+                <div class="shx-apo-oprow {{#if op.done}}done{{/if}} {{#if op.lockedByProgenoid}}locked{{/if}}">
+                  <div class="shx-apo-opname">
+                    <i class="fa-solid {{#if op.done}}fa-circle-check{{else}}fa-circle{{/if}}"></i>
+                    <span>{{op.name}}</span>
+                    <small>{{op.ageWindow}} л · {{op.duration}}</small>
+                  </div>
+                  <div class="shx-apo-opthr">{{op.medStatLabel}} <b>{{op.medThr}}</b> · FL <b>{{op.flThr}}</b></div>
+                  {{#if @root.editable}}
+                    {{#if a.isAlive}}
+                      {{#unless op.done}}
+                        <button type="button" class="apo-asp-op shx-hbtn" data-op-id="{{op.id}}" {{#if op.lockedByProgenoid}}disabled title="Сначала имплантируйте Прогеноиды (#18)!"{{/if}}>Оперировать</button>
+                      {{/unless}}
+                    {{/if}}
+                  {{/if}}
+                </div>
+                {{/each}}
+              </div>
+            </details>
+            {{/unless}}
+          </article>
+          {{else}}
+          <div class="shx-empty">Операционный конвейер свободен. Нажмите «+ Новый аспирант», чтобы начать вознесение рекрута.</div>
+          {{/each}}
+        </div>
+      </section>
+
+      {{!-- Когорты рекрутов и Фермы Геносемени (управляются тумблером shipApothecarionCohorts) --}}
+      {{#if apothecarion.config.shipApothecarionCohorts}}
+      <div class="shx-apo-two">
+        <section class="shx-panel">
+          <header class="shx-ph">
+            <i class="fa-solid fa-users"></i>
+            <span>Когорты рекрутов</span>
+            {{#if @root.editable}}<button type="button" class="apo-cohort-add shx-hbtn"><i class="fa-solid fa-plus"></i>Набрать</button>{{/if}}
+          </header>
+          <div class="shx-apo-list">
+            {{#each apothecarion.cohorts as |c|}}
+            <div class="shx-apo-minirow" data-cohort-id="{{c.id}}">
+              <div>
+                <b>{{c.name}}</b> <span class="shx-tag">{{c.lineageLabel}}</span> <span class="shx-tag">{{c.protocolLabel}}</span>
+                <div class="shx-apo-vmeta">
+                  Рекрутов: <b>{{c.recruits}}</b> · Комплектов: <b>{{c.geneSets}}</b>
+                  {{#if c.done}}
+                    → <span class="apo-ok-txt"><b>Выжило братьев: {{c.results.survived}}</b></span> (погибло {{c.results.died}}, отсев {{c.results.rejected}}, возвр. {{c.results.salvagedSets}})
+                  {{/if}}
+                </div>
+              </div>
+              {{#if @root.editable}}
+              <div class="shx-apo-vacts">
+                {{#unless c.done}}<button type="button" class="apo-cohort-run" data-tooltip="Прогнать полный цикл вознесения когорты"><i class="fa-solid fa-play"></i></button>{{/unless}}
+                {{#if c.done}}{{#if c.results.survived}}<button type="button" class="apo-cohort-grad" data-tooltip="Создать Актора Астартес из выпускника"><i class="fa-solid fa-user-plus"></i></button>{{/if}}{{/if}}
+                <button type="button" class="apo-cohort-del" data-tooltip="Удалить"><i class="fa-solid fa-trash"></i></button>
+              </div>
+              {{/if}}
+            </div>
+            {{else}}
+            <div class="shx-empty">Нет активных когорт призыва.</div>
+            {{/each}}
+          </div>
+        </section>
+
+        <section class="shx-panel">
+          <header class="shx-ph">
+            <i class="fa-solid fa-seedling"></i>
+            <span>Фермы Геносемени (стр. 488)</span>
+            {{#if @root.editable}}<button type="button" class="apo-farm-add shx-hbtn"><i class="fa-solid fa-plus"></i>Заложить</button>{{/if}}
+          </header>
+          <div class="shx-apo-list">
+            {{#each apothecarion.farms as |f|}}
+            <div class="shx-apo-minirow" data-farm-id="{{f.id}}">
+              <div>
+                <b>{{f.lineageLabel}}</b> <span class="shx-tag">{{f.genLabel}}</span> <span class="shx-tag">Вложено: {{f.seedsIn}}</span>
+                <div class="shx-apo-vmeta">Циклов (10 лет): <b>{{f.cyclesDone}}</b>{{#if f.lastYield}} · Последний урожай: <b>+{{f.lastYield}}</b> прогеноид(ов) Poor.Q{{/if}}</div>
+              </div>
+              {{#if @root.editable}}
+              <div class="shx-apo-vacts">
+                <button type="button" class="apo-farm-harvest" data-tooltip="Завершить 10-летний цикл и собрать прогеноиды в Свод"><i class="fa-solid fa-wheat-awn"></i></button>
+                <button type="button" class="apo-farm-del" data-tooltip="Удалить"><i class="fa-solid fa-trash"></i></button>
+              </div>
+              {{/if}}
+            </div>
+            {{else}}
+            <div class="shx-empty">Фермы Геносемени не заложены (10-летнее удвоение прогеноидов, источник Ферма R 2, Poor.Q).</div>
+            {{/each}}
+          </div>
+        </section>
+      </div>
+      {{/if}}

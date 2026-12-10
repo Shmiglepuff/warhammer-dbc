@@ -480,6 +480,15 @@ export const SYSTEM_DEFAULTS = {
         "rating": ""
       },
       "officers": [],
+      "apothecarion": {
+        "chiefUuid": "",
+        "patientUuid": "",
+        "vault": [],
+        "aspirants": [],
+        "cohorts": [],
+        "farms": [],
+        "log": []
+      },
       "notes": ""
     },
     "character": makeCharacterActorDefaults(),

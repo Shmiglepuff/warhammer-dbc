@@ -197,6 +197,42 @@ export const SETTINGS_PRESETS = Object.freeze({
         hrExpandedDiseases: true
       }
     }
+  ],
+  apothecarion: [
+    {
+      id: "apo-full",
+      label: "Всё включено",
+      hint: "Классика + Примарис/Рубикон + Раптор/Псевдо + Когорты + Химеризация и Стазис",
+      values: {
+        shipApothecarionEnabled: true,
+        shipApothecarionCohorts: true,
+        shipApothecarionPrimaris: true,
+        shipApothecarionRaptorPseudo: true,
+        shipApothecarionHeresy: true,
+        shipApothecarionStasisRisk: true
+      }
+    },
+    {
+      id: "apo-classic",
+      label: "Классический DoomBC",
+      hint: "Стр. 485–490: 19 органов, Раптор-Формула, Псевдо-Астартес, Фермы; без Примарис и химеризации",
+      values: {
+        shipApothecarionEnabled: true,
+        shipApothecarionCohorts: true,
+        shipApothecarionPrimaris: false,
+        shipApothecarionRaptorPseudo: true,
+        shipApothecarionHeresy: false,
+        shipApothecarionStasisRisk: true
+      }
+    },
+    {
+      id: "apo-off",
+      label: "Выключено",
+      hint: "Полностью скрыть вкладку «Апотекарион» на всех кораблях",
+      values: {
+        shipApothecarionEnabled: false
+      }
+    }
   ]
 });
 

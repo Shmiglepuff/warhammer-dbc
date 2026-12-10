@@ -1,0 +1,63 @@
+      {{!-- ═══════════════ ПОДВКЛАДКА 3: ОПЕРАЦИОННЫЙ СТОЛ ═══════════════ --}}
+      <section class="shx-panel" data-apo-drop="patient">
+        <header class="shx-ph">
+          <i class="fa-solid fa-heart-pulse"></i>
+          <span>Операционный Стол — действующие Астартес</span>
+          {{#if @root.editable}}
+            <button type="button" class="apo-pick-patient shx-hbtn"><i class="fa-solid fa-user-check"></i>Выбрать пациента</button>
+            {{#if apothecarion.patient}}<button type="button" class="apo-clear-patient shx-hbtn" data-tooltip="Освободить стол"><i class="fa-solid fa-xmark"></i></button>{{/if}}
+          {{/if}}
+        </header>
+
+        {{#if apothecarion.patient}}
+        <div class="shx-apo-person shx-apo-patient-card">
+          <img class="apo-open-actor" data-uuid="{{apothecarion.patient.uuid}}" src="{{apothecarion.patient.img}}" alt=""/>
+          <div class="shx-apo-person-info">
+            <div class="shx-apo-person-name apo-open-actor" data-uuid="{{apothecarion.patient.uuid}}">
+              {{apothecarion.patient.name}}
+              <span class="shx-tag">{{apothecarion.patient.lineageLabel}}</span>
+              {{#if apothecarion.patient.isPrimaris}}<span class="shx-tag apo-prim">Примарис</span>{{/if}}
+            </div>
+            <div class="shx-apo-person-meta">
+              Раны: <b>{{apothecarion.patient.wounds}}</b> · Порча: <b>{{apothecarion.patient.corruption}}</b>
+              {{#unless apothecarion.patient.isAstartes}}· <span class="shx-tag bad">Не Астартес</span>{{/unless}}
+            </div>
+            {{#if apothecarion.patient.hasLostOrgans}}
+            <div class="shx-chips">
+              <span class="shx-tag bad">Утраченные органы:</span>
+              {{#each apothecarion.patient.lostOrgans as |lo|}}<span class="shx-chip warn">{{lo.name}}</span>{{/each}}
+            </div>
+            {{/if}}
+          </div>
+        </div>
+        {{else}}
+        <div class="shx-empty">Перетащите Актора Астартес на стол или нажмите «Выбрать пациента», чтобы провести Рубикон Примарис, пересадку органа, сбор прогеноидов или вывод из Сус-ан анабиоза.</div>
+        {{/if}}
+
+        {{#if @root.editable}}
+        <div class="shx-deck shx-apo-opdeck">
+          {{#if apothecarion.config.shipApothecarionPrimaris}}
+          <button type="button" class="apo-op-rubicon shx-act" {{#unless apothecarion.patient.canRubicon}}disabled{{/unless}}>
+            <i class="fa-solid fa-bolt"></i><b>Рубикон Примарис</b><small>3× (Med−50 + FL−20)</small>
+          </button>
+          {{/if}}
+          <button type="button" class="apo-op-restore shx-act" {{#unless apothecarion.patient.hasLostOrgans}}disabled{{/unless}}>
+            <i class="fa-solid fa-heart-circle-plus"></i><b>Восстановить орган</b><small>из geneSeed.lost</small>
+          </button>
+          {{#if apothecarion.config.shipApothecarionHeresy}}
+          <button type="button" class="apo-op-chimera shx-act" {{#unless apothecarion.patient.canChimericGraft}}disabled{{/unless}}>
+            <i class="fa-solid fa-biohazard"></i><b>Химерная подсадка</b><small>чужой орган · +Порча</small>
+          </button>
+          {{/if}}
+          <button type="button" class="apo-op-extract shx-act" {{#unless apothecarion.patient}}disabled{{/unless}}>
+            <i class="fa-solid fa-syringe"></i><b>Извлечь Прогеноид</b><small>сразу в Генный Свод</small>
+          </button>
+          <button type="button" class="apo-op-susan shx-act" {{#unless apothecarion.patient}}disabled{{/unless}}>
+            <i class="fa-solid fa-bed-pulse"></i><b>Вывод из Сус-ан</b><small>Medicae−40 (стр. 487)</small>
+          </button>
+          <button type="button" class="apo-op-care shx-act">
+            <i class="fa-solid fa-kit-medical"></i><b>Интенсивная терапия</b><small>Болезни / кома / бионика</small>
+          </button>
+        </div>
+        {{/if}}
+      </section>

@@ -184,6 +184,7 @@ export function renderCombatSection(values, { isGM }) {
 
 export function renderRulesSection(values, { isGM }) {
   const coreMods = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "core-modules");
+  const apoItems = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "apothecarion");
   const hrAstartes = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-astartes");
   const hrExtra = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-extra");
   const hrContent = SETTING_ITEMS.filter(i => i.section === "rules" && i.subgroup === "houserules-content");
@@ -197,6 +198,17 @@ export function renderRulesSection(values, { isGM }) {
       <h3 class="whs-group-title">Встроенные модули механик</h3>
       <div class="whs-list">
         ${coreMods.map(renderItem).join("")}
+      </div>
+    </section>
+
+    <section class="whs-block whs-apothecarion-block">
+      <div class="whs-group-head-row">
+        <h3 class="whs-group-title">Корабельный Апотекарион Астартес</h3>
+        <span class="whs-group-pill">DoomBC Core, стр. 485–490 · мгновенные тумблеры</span>
+      </div>
+      ${isGM ? renderPresetStrip("apothecarion", values, { title: "Профиль Апотекариона", locked: !isGM }) : ""}
+      <div class="whs-list">
+        ${apoItems.map(renderItem).join("")}
       </div>
     </section>
 

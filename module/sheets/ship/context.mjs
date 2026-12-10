@@ -19,6 +19,7 @@ import {
   KIND_LABELS, WTYPE_ICONS, KIND_ICONS, ARC_ABBR, WTYPE_LABELS,
   NODE_STATUS_LABELS, STASH_TYPE_LABELS, propLabel, isNodeDown
 } from "./constants.mjs";
+import { buildApothecarionContext } from "./apothecarion-context.mjs";
 
 /** Сборка полного контекста шаблона ship-sheet.hbs. */
 export function buildShipContext(sheet, context) {
@@ -373,6 +374,9 @@ export function buildShipContext(sheet, context) {
   context.shx.blueprint = bp;
   context.shx.schemImg = schemImage(bp.model);
   context.shx.modelChoice = sys.shipModel || "auto";
+
+  // ── Корабельный Апотекарион Астартес (условная вкладка по наличию узла + тумблер DBC) ──
+  buildApothecarionContext(sheet, context);
 
   return context;
 }

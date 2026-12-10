@@ -31,6 +31,10 @@ export const SHIP_TEMPLATES = Object.freeze([
   `${BASE}/actor/ship/tab-combat.hbs`,
   `${BASE}/actor/ship/tab-shipyard.hbs`,
   `${BASE}/actor/ship/tab-hangar.hbs`,
+  `${BASE}/actor/ship/tab-apothecarion.hbs`,
+  `${BASE}/actor/ship/apothecarion/sub-vault.hbs`,
+  `${BASE}/actor/ship/apothecarion/sub-ascension.hbs`,
+  `${BASE}/actor/ship/apothecarion/sub-surgery.hbs`,
   `${BASE}/actor/ship/tab-crew.hbs`,
   `${BASE}/actor/ship/tab-cargo.hbs`,
   `${BASE}/actor/ship/tab-notes.hbs`

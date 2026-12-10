@@ -1,0 +1,93 @@
+      {{!-- ═══════════════ ПОДВКЛАДКА 1: ГЕННЫЙ СВОД ═══════════════ --}}
+      <section class="shx-panel">
+        <header class="shx-ph">
+          <i class="fa-solid fa-vials"></i>
+          <span>Генный Свод — Криохранилище</span>
+          <em>Прогеноидов: {{apothecarion.vault.progenoids}} · Комплектов: {{apothecarion.vault.sets}} · Органов: {{apothecarion.vault.single}}</em>
+          {{#if @root.editable}}<button type="button" class="apo-vault-add shx-hbtn"><i class="fa-solid fa-plus"></i>Добавить образец</button>{{/if}}
+        </header>
+
+        <div class="shx-apo-filters">
+          <select class="apo-filter" data-f="lineage">
+            <option value="">Все легионы / ордена</option>
+            {{#each apothecarion.vault.lineageFilterOpts as |o|}}
+              <option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>
+            {{/each}}
+          </select>
+          <select class="apo-filter" data-f="kind">
+            <option value="">Все форматы</option>
+            <option value="progenoid" {{#if (eq apothecarion.vault.filters.kind "progenoid")}}selected{{/if}}>Зрелые прогеноиды</option>
+            <option value="organSet" {{#if (eq apothecarion.vault.filters.kind "organSet")}}selected{{/if}}>Комплекты органов</option>
+            <option value="singleOrgan" {{#if (eq apothecarion.vault.filters.kind "singleOrgan")}}selected{{/if}}>Отдельные органы</option>
+          </select>
+          <select class="apo-filter" data-f="purity">
+            <option value="">Любая чистота</option>
+            <option value="exemplar" {{#if (eq apothecarion.vault.filters.purity "exemplar")}}selected{{/if}}>Эталонное</option>
+            <option value="stable" {{#if (eq apothecarion.vault.filters.purity "stable")}}selected{{/if}}>Стабильное</option>
+            <option value="degraded" {{#if (eq apothecarion.vault.filters.purity "degraded")}}selected{{/if}}>Деградировавшее</option>
+            <option value="tainted" {{#if (eq apothecarion.vault.filters.purity "tainted")}}selected{{/if}}>Осквернённое</option>
+          </select>
+        </div>
+
+        {{#if apothecarion.vault.hasCargoContainers}}
+        <div class="shx-apo-cargo-bar">
+          <span><i class="fa-solid fa-box-open"></i> Стазис-контейнеры в Трюме:</span>
+          {{#each apothecarion.vault.cargoContainers as |cc|}}
+            {{#if @root.editable}}
+            <button type="button" class="apo-cargo-import shx-hbtn" data-item-id="{{cc.id}}" data-tooltip="Загрузить из Трюма в Генный Свод">
+              <i class="fa-solid fa-download"></i>{{cc.name}} ×{{cc.qty}}
+            </button>
+            {{else}}
+            <span class="shx-tag">{{cc.name}} ×{{cc.qty}}</span>
+            {{/if}}
+          {{/each}}
+        </div>
+        {{/if}}
+
+        <div class="shx-apo-list">
+          {{#each apothecarion.vault.rows as |b|}}
+          <div class="shx-apo-vrow tone-{{b.purityTone}}" data-batch-id="{{b.id}}">
+            <div class="shx-apo-vico"><i class="fa-solid {{b.kindIcon}}"></i></div>
+            <div class="shx-apo-vmain">
+              <div class="shx-apo-vtitle">
+                <b>{{b.lineageLabel}}</b>
+                <span class="shx-tag">{{b.kindLabel}}</span>
+                {{#if b.isPrimaris}}<span class="shx-tag apo-prim">Примарис</span>{{/if}}
+                {{#if b.isChimeric}}<span class="shx-tag apo-chim">Химера</span>{{/if}}
+                {{#if b.organName}}<span class="shx-tag">{{b.organName}}</span>{{/if}}
+                <span class="shx-tag apo-pur-{{b.purity}}">{{b.purityLabel}} ({{b.purityModStr}})</span>
+              </div>
+              <div class="shx-apo-vmeta">
+                Источник: <b>{{b.sourceLabel}}</b> (R {{b.rarity}}) · Выдержка: <b>{{b.maturityLabel}}</b>
+                {{#if b.assessed}}· <span class="apo-ok-txt"><i class="fa-solid fa-certificate"></i> Подтверждено</span>{{/if}}
+                {{#if b.missingCount}}· <span class="apo-warn-txt" data-tooltip="Отсутствуют зиготы: {{b.missingTip}}">Нет органов: {{b.missingCount}}</span>{{/if}}
+                {{#if b.note}}· <em>{{b.note}}</em>{{/if}}
+              </div>
+            </div>
+            <div class="shx-apo-vqty">
+              {{#if @root.editable}}<button type="button" class="apo-vault-qty" data-delta="-1" title="−1">−</button>{{/if}}
+              <b>×{{b.qty}}</b>
+              {{#if @root.editable}}<button type="button" class="apo-vault-qty" data-delta="1" title="+1">+</button>{{/if}}
+            </div>
+            {{#if @root.editable}}
+            <div class="shx-apo-vacts">
+              {{#if b.canCultivate}}<button type="button" class="apo-vault-cultivate" data-tooltip="Культивировать в комплект 19/22 органов (8 смен, FL+0)"><i class="fa-solid fa-flask"></i></button>{{/if}}
+              {{#if b.canClone}}<button type="button" class="apo-vault-clone" data-tooltip="Клонировать прогеноид из зиготы (стр. 485, FL−10)"><i class="fa-solid fa-clone"></i></button>{{/if}}
+              {{#if b.canAssess}}<button type="button" class="apo-vault-assess" data-tooltip="Оценить выдержку и источник (стр. 488, FL+20)"><i class="fa-solid fa-magnifying-glass"></i></button>{{/if}}
+              {{#if b.canCleanse}}<button type="button" class="apo-vault-cleanse" data-tooltip="Очистить и стабилизировать чистоту (Лаб. Биологис / Best.Q)"><i class="fa-solid fa-sparkles"></i></button>{{/if}}
+              <button type="button" class="apo-vault-tocargo" data-tooltip="Переложить в Трюм корабля как стазис-контейнер"><i class="fa-solid fa-box"></i></button>
+              <button type="button" class="apo-vault-del" data-tooltip="Удалить из Свода"><i class="fa-solid fa-trash"></i></button>
+            </div>
+            {{/if}}
+          </div>
+          {{else}}
+          <div class="shx-empty">В Генном Своде пока пусто. Нажмите «+ Добавить образец» или извлеките прогеноид на Операционном Столе.</div>
+          {{/each}}
+        </div>
+        <details class="shx-help">
+          <summary>Справка DoomBC Core (стр. 485, 488): Прогеноиды, Культивация и Ценность</summary>
+          <b>Культивация:</b> 1 зрелый прогеноид → комплект 19 (или 22) органов за 8 смен работы, тест <code>For.Lore (Astartes Implants)+0</code> + условия (Апотекарион +10, Апотекарион Астартес +20, Лаб. Биологис +30; качество −10/+0/+10/+20).
+          При провале <code>Провалы</code> случайных зигот уничтожаются, выжившие можно дорастить повторно. Готовые прогеноиды можно клонировать.<br/>
+          <b>Ценность торговли:</b> Ферма R2 · Новорождённый R3 · Легионер R4 · Офицер R5. Выдержка: 10–15 лет Poor.Q · 16–90 Comm.Q · 91–300 Good.Q · 301+ Best.Q.
+        </details>
+      </section>
