@@ -103,21 +103,35 @@ const CHAPTER = {
 };
 
 /** Мутации Геносемени для выбранного легиона/ордена: {off,val,init,wounds,tests,traits,noCarapaceNimble}. */
-export function resolveGeneMuts(legion, chapter = null) {
+export function resolveGeneMuts(legion, chapter = null, { pureSeeded = false } = {}) {
   const L = (legion && LEGION[legion.num]) || {};
   const own = chapter ? CHAPTER[chapter.id] : null;
   const inherits = !chapter || /^Как у/i.test(String(chapter.geneseed || "")) || (own && !/Нет мутаций/i.test(chapter.geneseed || ""));
   const base = inherits ? L : {};
   const c = own || {};
+  const rawVal = { ...(base.val || {}), ...(c.val || {}) };
+  const val = pureSeeded
+    ? Object.fromEntries(Object.entries(rawVal).filter(([, v]) => Number(v) > 0))
+    : rawVal;
+  const rawInit = (base.init || 0) + (c.init || 0);
+  const rawTraits = [...(base.traits || []), ...(c.traits || [])];
+  const traits = pureSeeded
+    ? rawTraits.map(tr => (/Dark Sight|Тёмное Зрение/i.test(String(tr?.name || ""))
+      ? {
+          ...tr,
+          benefit: "Оккулоб Повелителей Ночи (Чистокровный — Плоть от плоти примарха): видит во тьме; зрение во тьме +20, в полутьме +10; без штрафа на ярком свету, защищает от ослепления."
+        }
+      : tr))
+    : rawTraits;
   return {
-    off:    [...new Set([...(base.off || []), ...(c.off || [])])],
-    val:    { ...(base.val || {}), ...(c.val || {}) },
-    init:   (base.init || 0) + (c.init || 0),
+    off:    pureSeeded ? [] : [...new Set([...(base.off || []), ...(c.off || [])])],
+    val,
+    init:   pureSeeded ? Math.max(0, rawInit) : rawInit,
     wounds: (base.wounds || 0) + (c.wounds || 0),
     tests:  [...(base.tests || []), ...(c.tests || [])],
-    traits: [...(base.traits || []), ...(c.traits || [])],
-    noCarapaceNimble: !!(base.noCarapaceNimble || c.noCarapaceNimble),
-    noBlindCap: !!(base.noBlindCap || c.noBlindCap),
+    traits,
+    noCarapaceNimble: pureSeeded ? false : !!(base.noCarapaceNimble || c.noCarapaceNimble),
+    noBlindCap: pureSeeded ? false : !!(base.noBlindCap || c.noBlindCap),
     fireSoak: (base.fireSoak || 0) + (c.fireSoak || 0)
   };
 }

@@ -22,6 +22,7 @@ import {
   isHelmetlessEnabled,
   isPowerArmourHistoriesEnabled
 }                                                  from "../../helpers/houserules.mjs";
+import { buildItemCyberBadges }                    from "../../helpers/noosphere-hacking.mjs";
 
 export const IMPL_CAT = {
   mechanicus: "Механикус", mechEnergy: "Механикус", mechFocus: "Механикус",
@@ -67,7 +68,8 @@ export function buildShieldData(actor) {
       statusCss:         status.css,
       needsRepair:       (s.status === "overloaded" || s.status === "damaged"),
       weight:            s.weight             ?? (i.system.weight ?? 0),
-      quality:           s.quality            || i.system.quality || "common"
+      quality:           s.quality            || i.system.quality || "common",
+      cyberBadges:       buildItemCyberBadges(i, actor)
     };
   });
 
@@ -157,6 +159,7 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
       hasMods,
       modNames:        modFx.names.join(", "),
       attackThreshold: (system.characteristics[ck]?.total ?? 0) + (s.attackBonus || 0) + stBon + (modFx.attackMod || 0) + qTestMod,
+      cyberBadges:     buildItemCyberBadges(i, actor),
       compatAmmo, magLow, magEmpty
     };
   };
@@ -236,6 +239,7 @@ export function applyGearContext(context, allItems) {
     magazineCur: i.system.magazineCur,
     magazineMax: i.system.magazineMax,
     weight:      i.system.weight,
+    cyberBadges: buildItemCyberBadges(i),
     mods:        allWeaponMods.filter(m => m.system.installedOn === i.id).map(weaponModView)
   }));
 
@@ -276,6 +280,7 @@ export function applyGearContext(context, allItems) {
       rightLeg:  i.system.rightLeg   ?? 0,
       weight:    i.system.weight     ?? 0,
       stacks:    i.system.stacks     ?? false,
+      cyberBadges: buildItemCyberBadges(i),
       mods:      allArmorMods.filter(m => m.system.installedOn === i.id).map(m => armorModView(m, i))
     };
   });
@@ -311,6 +316,7 @@ export function applyGearContext(context, allItems) {
       summaryFull,
       quantity:    i.system.quantity,
       weight:      i.system.weight,
+      cyberBadges: buildItemCyberBadges(i),
       totalWeight: Math.round((i.system.weight || 0) * (i.system.quantity || 0) * 100) / 100
     };
   });
@@ -325,7 +331,8 @@ export function applyGearContext(context, allItems) {
       summary,
       summaryFull,
       quantity: i.system.quantity,
-      weight:   i.system.weight
+      weight:   i.system.weight,
+      cyberBadges: buildItemCyberBadges(i)
     };
   });
 
@@ -352,7 +359,8 @@ export function applyGearContext(context, allItems) {
       isInstalled,
       bodySide,
       installedLabel: isInstalled ? "Установлен" : "На складе",
-      effect:         i.system.effect || ""
+      effect:         i.system.effect || "",
+      cyberBadges:    buildItemCyberBadges(i)
     };
   });
 }

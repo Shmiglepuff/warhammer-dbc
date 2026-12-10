@@ -121,6 +121,9 @@ export function wireEditListeners(app, el, rerender) {
   el.querySelector("[name=clickable-tokens]")?.addEventListener("change", e => { d.clickableTokens = e.target.checked; });
   el.querySelector("[name=hackable]")?.addEventListener("change", e => { d.hackable = e.target.checked; });
   el.querySelector("[name=security]")?.addEventListener("change", e => { d.security = e.target.value; });
+  el.querySelector("[name=info-ward]")?.addEventListener("change", e => {
+    d.infoWard = Math.max(0, Math.min(20, Math.trunc(Number(e.target.value) || 0)));
+  });
   d.binaryAccess ||= { techpriest: true, users: [] };
   el.querySelector("[name=bin-techpriest]")?.addEventListener("change", e => { d.binaryAccess.techpriest = e.target.checked; });
   el.querySelectorAll("[data-binuser]").forEach(cb => cb.addEventListener("change", e => {

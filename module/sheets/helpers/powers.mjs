@@ -6,6 +6,7 @@ import { DAMAGE_TYPES }                                        from "../../const
 import { PSY_POWER_TYPES, PSY_ACTIONS, PSY_NATURES }           from "../../constants/psyker.mjs";
 import { AELDARI_RACES }                                       from "../../constants/races.mjs";
 import { TECH_MIRACLE_TYPES, TECH_ACTIONS, NOOSPHERE_ACTIONS } from "../../constants/tech.mjs";
+import { NOOSPHERE_ENVS }                                      from "../../constants/noosphere-hacking.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES }                   from "../../constants/disciplines.mjs";
 import { implantMech }                                         from "../../constants/implant-mechanics.mjs";
 import { gearNameRu }                                          from "../../constants/gear-localization.mjs";
@@ -17,9 +18,15 @@ import {
   resolveTechCastPreview,
   summarizeTechPowerBadges
 }                                                              from "../../helpers/tech-preview.mjs";
+import {
+  computeActorCyberDefense,
+  computeElectooProfile,
+  computeNoosphereUpkeep,
+  normalizeNoosphereState
+}                                                              from "../../helpers/noosphere-hacking.mjs";
 
 const RES_LABEL = { cognition: "Когниция", energy: "Энергия" };
-const IRON_MOD  = { poor: "−10", common: "0", good: "+5", best: "+10" };
+const IRON_MOD  = { poor: "−10", common: "0", good: "+5", best: "+10", artisan: "+10" };
 
 /**
  * Группировка сил для вкладок «Пси»/«Тех»: дисциплина (в порядке словаря) →
@@ -296,8 +303,8 @@ export function applyTechContext(context, system, allItems) {
 
   const techGen = [], techToggles = [], techFocusList = [];
   for (const it of allItems) {
-    if (it.type !== "implant" || !it.getFlag?.("warhammer-dbc", "installed")) continue;
-    const mech = implantMech(it.name);
+    if ((it.type !== "implant" && it.type !== "cybernetic") || !it.getFlag?.("warhammer-dbc", "installed")) continue;
+    const mech = implantMech(it.name, it.system?.category);
     if (!mech) continue;
     const q = it.system.quality || "common";
     if (Array.isArray(mech.gen)) {
@@ -326,4 +333,37 @@ export function applyTechContext(context, system, allItems) {
   context.techGenActions = techGen;
   context.techToggles    = techToggles;
   context.techFocusList  = techFocusList;
+
+  // Ноосфера, Электу-Индукторы и активные Техномистические таланты
+  const noos = normalizeNoosphereState(system.noosphere);
+  const noosUpkeep = computeNoosphereUpkeep(actorStub);
+  const cyberDef = computeActorCyberDefense(actorStub);
+  const electoo = computeElectooProfile(actorStub);
+  const techUsePer = cyberDef.techUsePerTotal;
+  const uplinkMod = cyberDef.uplink.testMod;
+  context.techUsePer = techUsePer;
+  context.techScanThreshold = techUsePer + uplinkMod;
+  context.noosphere = {
+    ...noos,
+    upkeep: noosUpkeep.total,
+    upkeepLabel: noosUpkeep.label,
+    emittersDiscount: noosUpkeep.emittersDiscount,
+    envOptions: Object.values(NOOSPHERE_ENVS).map(e => ({
+      key: e.key, label: e.short, full: e.label, desc: e.desc, selected: e.key === noos.env
+    })),
+    showPeers: noos.env === "wastes" || noos.env === "both",
+    uplinkMod,
+    uplinkModStr: uplinkMod > 0 ? `+${uplinkMod}` : (uplinkMod < 0 ? `−${Math.abs(uplinkMod)}` : ""),
+    canControl: cyberDef.uplink.canControl,
+    hasInfoVigil: cyberDef.hasInfoVigil,
+    hasGlimpse: cyberDef.hasGlimpseOfOmniscience,
+    hasDecompile: cyberDef.hasDecompile,
+    hasOverclock: cyberDef.hasOverclock,
+    hasCloudCognition: cyberDef.hasCloudCognition,
+    hasMotiveEucharist: cyberDef.hasMotiveEucharist,
+    hasElectrovigour: cyberDef.hasElectrovigour,
+    hasOmnimnesis: cyberDef.hasOmnimnesis,
+    techsorcismWardBonus: cyberDef.techsorcismWardBonus,
+    electoo
+  };
 }

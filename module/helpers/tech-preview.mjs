@@ -18,6 +18,7 @@ import {
 } from "../constants/tech-constructor.mjs";
 import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
 import { evaluateTechIron } from "./tech-iron.mjs";
+import { computeNoosphereUpkeep } from "./noosphere-hacking.mjs";
 import { actorItemsArray } from "./utils.mjs";
 
 const DMG_SHORT = Object.freeze({
@@ -165,13 +166,30 @@ export function computeTechUpkeepSummary(actor) {
   const revelationStacks = countTalentStacks(actorItems, DIGITAL_REVELATION_RE, 3);
 
   const cogSlavo = Math.max(0, rawSlavo - pietyStacks);
-  const cogTotal = Math.max(0, cogInt + cogHalfTotal + cogSlavo - revelationStacks);
+  const processCog = Math.max(0, cogInt + cogHalfTotal + cogSlavo - revelationStacks);
+
+  // Генерация Ноосферы в Когнитивных Пустошах / Ксеноосфере (стр. 368; не снижается Digital Revelation).
+  const noosUpkeep = computeNoosphereUpkeep(actor);
+  const noosphereCog = noosUpkeep.total;
+  if (noosphereCog > 0) {
+    items.push({
+      id: "noosphere-env",
+      name: noosUpkeep.label,
+      kind: "noosphere",
+      cog: noosphereCog,
+      half: false,
+      energy: 0,
+      conditional: false
+    });
+  }
+  const cogTotal = processCog + noosphereCog;
 
   return {
     cogInt,
     cogHalves,
     cogHalfTotal,
     cogSlavo,
+    noosphereCog,
     cogTotal,
     energyTotal,
     items
@@ -294,7 +312,9 @@ export function resolveTechCastPreview(actor, itemSys, opts = {}) {
   if (hasCompensator) {
     const tTot = Number(aSys.characteristics?.t?.total) || 0;
     const compBonus = Number(aSys.techCompBonus) || 0;
-    const haemPen = -5 * (Number(aSys.conditions?.haemorrhagingLevel) || 0);
+    const haemPen = aSys.conditions?.haemorrhaging
+      ? (-5 * (Number(aSys.conditions?.haemorrhagingLevel) || 0))
+      : 0;
     compThreshold = tTot - 10 * (compX ?? 0) + compBonus + haemPen;
   }
 

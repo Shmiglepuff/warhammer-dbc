@@ -105,9 +105,9 @@ function makeAstartesActor({ subrace = "", lost = [], woundsMax = 20 } = {}) {
   };
 }
 
-test("SUBRACE_DATA.primaris matches Google Doc spec (2000 XP, all Astartes, exact 3 organs, no extra subraces)", () => {
-  assert.deepEqual(RACES.astartes.subraces, ["primaris"], "Only primaris should be added to Astartes subraces");
-  assert.equal(SUBRACES.pureSeeded, undefined);
+test("SUBRACE_DATA.primaris matches Google Doc spec (2000 XP, all Astartes, exact 3 organs, plus pureSeeded)", () => {
+  assert.deepEqual(RACES.astartes.subraces, ["primaris", "pureSeeded"], "Primaris and Pure-seeded should be the Astartes subraces from Google Doc");
+  assert.equal(SUBRACES.pureSeeded, "Чистокровный");
   assert.equal(SUBRACES.inductii, undefined);
   assert.equal(SUBRACES.neophyte, undefined);
   assert.equal(SUBRACES.pseudoAstartes, undefined);

@@ -14,6 +14,8 @@ import {
   getApothecarionConfig,
   inspectShipApothecarion,
   resolveChiefApothecary,
+  planAssignChiefApothecary,
+  planClearChiefApothecary,
   normalizeApothecarionState,
   pushApothecarionLog,
   addVaultBatch,
@@ -60,28 +62,31 @@ const SGN = (n) => `${n >= 0 ? "+" : ""}${n}`;
 //  КОНВЕЙЕР ВОЗНЕСЕНИЯ (ИМЕННЫЕ АСПИРАНТЫ)
 // ═══════════════════════════════════════════════════════════════════════════
 
-function openAddAspirantDialog(sheet) {
+function openAddAspirantDialog(sheet, preset = null) {
   const config = getApothecarionConfig();
   const state = normalizeApothecarionState(sheet.actor.system?.apothecarion);
   const availProto = Object.values(ASCENSION_PROTOCOLS).filter(p => !p.settingKey || config[p.settingKey]);
   const protoOpts = availProto.map(p => `<option value="${p.key}">${esc(p.label)}</option>`).join("");
   const sets = state.vault.filter(b => b.kind === "organSet" || b.kind === "progenoid");
   const batchOpts = [`<option value="">— без списания со склада —</option>`]
-    .concat(sets.map(b => `<option value="${esc(b.id)}">${esc(getLineageMeta(b.lineage).label)} · ${esc(PROGENOID_KINDS[b.kind]?.short || b.kind)} (${esc(PROGENOID_PURITY[b.purity]?.label || b.purity)}) ×${b.qty}</option>`)).join("");
+    .concat(sets.map(b => `<option value="${esc(b.id)}" data-lineage="${esc(b.lineage)}" data-sec="${esc(b.secondaryLineage || "")}">${esc(getLineageMeta(b.lineage).label)} · ${esc(PROGENOID_KINDS[b.kind]?.short || b.kind)} (${esc(PROGENOID_PURITY[b.purity]?.label || b.purity)}) ×${b.qty}</option>`)).join("");
+  const defName = String(preset?.name || "").trim();
+  const defOrigin = String(preset?.origin || "Мир-улей / Дикий мир").trim();
 
   new Dialog({
     title: "Новый аспирант на вознесение",
     content: `<div class="shx-apo-dlg">
       <div class="shx-apo-grid2">
-        <label><span>Имя кандидата</span><input id="as-name" type="text" placeholder="напр. Кассиан"/></label>
+        <label><span>Имя кандидата</span><input id="as-name" type="text" value="${esc(defName)}" placeholder="напр. Кассиан"/></label>
         <label><span>Возраст (лет)</span><input id="as-age" type="number" min="8" max="60" value="11"/></label>
       </div>
       <div class="shx-apo-grid2">
-        <label><span>Мир / происхождение</span><input id="as-orig" type="text" value="Мир-улей / Дикий мир"/></label>
+        <label><span>Мир / происхождение</span><input id="as-orig" type="text" value="${esc(defOrigin)}"/></label>
         <label><span>Протокол вознесения</span><select id="as-proto">${protoOpts}</select></label>
       </div>
       <label><span>Комплект органов из Генного Свода (опц.)</span><select id="as-batch">${batchOpts}</select></label>
-      <label><span>Линия геносемени (если без списания)</span><select id="as-lin">${lineageSelectOptions("XIII")}</select></label>
+      <label><span>Линия геносемени</span><select id="as-lin">${lineageSelectOptions("XIII")}</select></label>
+      <div id="as-lin-hint" class="shx-apo-note" style="display:none">Линия задаётся выбранным комплектом со склада (из семени одного легиона нельзя создать другой, кроме смешения двух линий через Химеру).</div>
       ${config.shipApothecarionHeresy ? `<label id="as-sec-wrap"><span>Вторая линия (для Химеры)</span><select id="as-sec"><option value="">— нет —</option>${lineageSelectOptions("")}</select></label>` : ""}
       <label><span>Заметки / испытания отбора</span><input id="as-notes" type="text" placeholder="Победитель испытаний..."/></label>
     </div>`,
@@ -91,8 +96,25 @@ function openAddAspirantDialog(sheet) {
         html.find("#as-sec-wrap").toggle(p === "chimeric");
         if (p === "pseudo" && Number(html.find("#as-age").val()) < 19) html.find("#as-age").val(24);
       };
+      const syncBatch = () => {
+        const $sel = html.find("#as-batch option:selected");
+        const batchId = String(html.find("#as-batch").val() || "");
+        const lin = String($sel.data("lineage") || "");
+        const sec = String($sel.data("sec") || "");
+        const $lin = html.find("#as-lin");
+        if (batchId && lin) {
+          $lin.val(lin).prop("disabled", true);
+          html.find("#as-lin-hint").show();
+          if (sec) html.find("#as-sec").val(sec);
+        } else {
+          $lin.prop("disabled", false);
+          html.find("#as-lin-hint").hide();
+        }
+      };
       html.find("#as-proto").on("change", syncProto);
+      html.find("#as-batch").on("change", syncBatch);
       syncProto();
+      syncBatch();
     },
     buttons: {
       ok: {
@@ -119,6 +141,7 @@ function openAddAspirantDialog(sheet) {
           }
           const asp = createAspirant({
             name: String(html.find("#as-name").val() || "Аспирант").trim(),
+            sourceActorUuid: String(preset?.uuid || ""),
             age: Number(html.find("#as-age").val()) || 11,
             origin: String(html.find("#as-orig").val() || "").trim(),
             lineage, secondaryLineage, protocol, purity, maturity, source, missingOrgans,
@@ -454,17 +477,31 @@ export const ShipApothecarionMixin = {
     let doc = null; try { doc = await fromUuid(uuid); } catch (_e) {}
     const actor = doc?.actor ?? doc;
     if (!actor || actor.id === this.actor.id) return false;
+    if (!this.actor.isOwner) {
+      ui.notifications.warn("Назначать персонал и пациентов Апотекариона может только владелец корабля или ГМ.");
+      return true;
+    }
     const cur = normalizeApothecarionState(this.actor.system?.apothecarion);
     if (zone === "chief") {
-      cur.chiefUuid = uuid;
-      await persistApoState(this, cur);
-      ui.notifications.info(`${actor.name} назначен Главным Апотекарием «${this.actor.name}».`);
+      const { apothecarion, officers } = planAssignChiefApothecary(this.actor, {
+        uuid, name: actor.name, img: actor.img
+      });
+      await this.actor.update({ "system.apothecarion": apothecarion, "system.officers": officers });
+      ui.notifications.info(`${actor.name} назначен Старшим Апотекарием «${this.actor.name}».`);
       return true;
     }
     if (zone === "patient") {
       cur.patientUuid = uuid;
       await persistApoState(this, cur);
       ui.notifications.info(`${actor.name} помещён на Операционный Стол Апотекариона.`);
+      return true;
+    }
+    if (zone === "aspirant") {
+      openAddAspirantDialog(this, {
+        uuid,
+        name: actor.name,
+        origin: actor.system?.homeworldName || actor.system?.bio?.homeworld || "Имперский мир"
+      });
       return true;
     }
     return false;
@@ -497,20 +534,35 @@ export function bindApothecarionPublicListeners(sheet, html) {
 }
 
 export function bindApothecarionListeners(sheet, html) {
-  // Назначение / снятие Главного Апотекария.
+  // Визуальная подсветка зон перетаскивания (Старший Апотекарий, Операционный Стол, Аспиранты).
+  html.find("[data-apo-drop]")
+    .on("dragover", ev => { ev.preventDefault(); ev.currentTarget.classList.add("is-dragover"); })
+    .on("dragenter", ev => { ev.currentTarget.classList.add("is-dragover"); })
+    .on("dragleave", ev => {
+      if (!ev.currentTarget.contains(ev.relatedTarget)) ev.currentTarget.classList.remove("is-dragover");
+    })
+    .on("drop", ev => { ev.currentTarget.classList.remove("is-dragover"); });
+
+  // Назначение / снятие Старшего Апотекария (двусторонняя синхронизация с ростером должностей).
   html.find(".apo-pick-chief").on("click", () => openActorPickerDialog(sheet, {
-    title: "Назначить Главного Апотекария",
+    title: "Назначить Старшего Апотекария",
     filterFn: a => ["character", "daemon", "demonPrince"].includes(a.type),
     onPick: async uuid => {
-      const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
-      cur.chiefUuid = uuid;
-      await persistApoState(sheet, cur);
+      let doc = null; try { doc = await fromUuid(uuid); } catch (_e) {}
+      const off = doc?.actor ?? doc;
+      const { apothecarion, officers } = planAssignChiefApothecary(sheet.actor, {
+        uuid, name: off?.name || "", img: off?.img || ""
+      });
+      await sheet.actor.update({ "system.apothecarion": apothecarion, "system.officers": officers });
+      if (off?.name) ui.notifications.info(`${off.name} — Старший Апотекарий на «${sheet.actor.name}».`);
     }
   }));
-  html.find(".apo-clear-chief").on("click", async () => {
-    const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
-    cur.chiefUuid = "";
-    await persistApoState(sheet, cur);
+  html.find(".apo-clear-chief").on("click", async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const { apothecarion, officers } = planClearChiefApothecary(sheet.actor);
+    await sheet.actor.update({ "system.apothecarion": apothecarion, "system.officers": officers });
+    ui.notifications.info(`Должность «Старший Апотекарий» на «${sheet.actor.name}» освобождена.`);
   });
 
   // Назначение / снятие Пациента Операционного Стола.

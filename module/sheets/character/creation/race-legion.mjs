@@ -59,6 +59,8 @@ export class RaceLegionCreationMixin {
       ).map(i => i.id);
       if (legacyPrimaris.length) await this.actor.deleteEmbeddedDocuments("Item", legacyPrimaris);
       n += await this._createTraitsFromList(sub.traits, sub.label || "Примарис");
+    } else if (this.actor.system.subrace === "pureSeeded" && sub?.traits?.length) {
+      n += await this._createTraitsFromList(sub.traits, sub.label || "Чистокровный");
     }
     const nt = await this._applyStartingTalents(race.talents || [], race.label || raceKey);
     ui.notifications.info(`🧬 ${race.label}: характеристик ${Object.keys(upd).length}, Черт ${n}, Талантов ${nt}.`);
@@ -130,7 +132,9 @@ export class RaceLegionCreationMixin {
       const old = this.actor.items.filter(i => i.type === "trait" && i.system?.source === "Легион").map(i => i.id);
       if (old.length) await this.actor.deleteEmbeddedDocuments("Item", old);
       // Мутации Геносемени (gene-seed.mjs): трейты (Dark Sight Повелителей Ночи…) и Раны.
-      const muts = resolveGeneMuts(legion, chapter);
+      // Чистокровный («Плоть от плоти примарха»): без негативных дефектов имплантов легиона.
+      const pureSeeded = physiology(this.actor).pureSeeded;
+      const muts = resolveGeneMuts(legion, chapter, { pureSeeded });
       const list = [...baseList, ...muts.traits];
       if (curseEntry) list.push({ name: `Проклятье: ${curseEntry.name}`, benefit: curseEntry.text });
       const n = await this._createTraitsFromList(list, "Легион");

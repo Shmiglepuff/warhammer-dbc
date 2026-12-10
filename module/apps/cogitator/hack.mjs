@@ -1,7 +1,8 @@
 // module/apps/cogitator/hack.mjs
 // Взлом когитатора (Tech-Use + тревога + шёпот ГМу) и сохранение дневника терминала.
 
-import { signedDeg } from "../../helpers/test.mjs";
+import { evalTest, testOpts } from "../../helpers/test.mjs";
+import { computeActorCyberDefense, resolveSkillEffectiveTotal } from "../../helpers/noosphere-hacking.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 import { NS, FLAG, secMod, secLabel, getCog } from "./model.mjs";
@@ -29,36 +30,48 @@ export async function runCogitatorHack(app) {
     if (!page) return;
     const actor = app._hacker();
     if (!actor) { app.cmdMsg = "> НЕТ ОПЕРАТОРА: ВЫБЕРИТЕ СВОЙ ТОКЕН"; app.render(false); return; }
-    const sk = actor.system?.skills?.techUse;
-    const isRank = r => r && r !== "untrained";
-    const trained = !!sk && (isRank(sk.rank) || isRank(sk.grantedRank));
-    const hasTotal = sk?.total !== null && sk?.total !== "" && sk?.total !== undefined && Number.isFinite(Number(sk.total));
-    const base = hasTotal ? Number(sk.total) : ((actor.system?.characteristics?.int?.total ?? 25) - 20);
+
+    // DoomBC Core стр. 25, 61: взлом электронных систем — комбинированный Tech-Use(I) + Security(I)
+    // (учитывает grantedRank, miscBonus и модификатор Ноосферного Подключения при подключении к Ноосфере).
+    const def = computeActorCyberDefense(actor);
     const mod = secMod(d.security);
-    const target = Math.max(1, base + mod);
+    const uplinkMod = def.connected ? def.uplink.testMod : 0;
+    const baseTech = resolveSkillEffectiveTotal(actor, "techUse");
+    const baseSec = resolveSkillEffectiveTotal(actor, "security");
+    const thrTech = baseTech + mod + uplinkMod;
+    const thrSec = baseSec + mod;
+    const target = Math.max(1, Math.min(thrTech, thrSec));
+    const infoWard = Math.max(0, Math.trunc(Number(d.infoWard) || 0));
+
     const roll = await new Roll("1d100").evaluate();
     const rv = roll.total;
-    const dos = signedDeg(rv, target);
-    const ok = dos > 0;
+    const tRes = evalTest(rv, target, testOpts(actor, "int"));
+    const dos = tRes.success ? tRes.deg : -tRes.deg;
+    const ok = tRes.success && (infoWard <= 0 || tRes.deg > infoWard);
     const title = esc(d.title || app.journal?.name || "Когитатор");
     if (ok) {
       app.unlocked.add(page.id);
       const names = Object.fromEntries((d.pages || []).map(p => [p.id, p.name]));
       app.foundPage = page.id;
       app.found = (page.links || []).filter(l => !l.token && l.command && l.target).map(l => `${l.command} → ${names[l.target] || "?"}`);
-      app.cmdMsg = `> ВЗЛОМ УСПЕШЕН (${dos} ст.)${app.found.length ? "" : (/【B】/.test(page.body || "") ? ": ДАННЫЕ РАСШИФРОВАНЫ" : ": СКРЫТЫХ ДАННЫХ НЕТ")}`;
+      app.cmdMsg = `> ВЗЛОМ УСПЕШЕН (${tRes.deg} ст.)${app.found.length ? "" : (/【B】/.test(page.body || "") ? ": ДАННЫЕ РАСШИФРОВАНЫ" : ": СКРЫТЫХ ДАННЫХ НЕТ")}`;
       app._typedPage = null;
     } else {
-      const secs = 20 * Math.abs(dos);
+      const failMag = tRes.success ? 1 : Math.max(1, tRes.deg);
+      const secs = 20 * failMag;
       app.lockUntil = Date.now() + secs * 1000;
       app._alarm = true;
-      app.cmdMsg = `> ТРЕВОГА: НЕСАНКЦИОНИРОВАННЫЙ ДОСТУП. БЛОКИРОВКА ${secs} С`;
+      app.cmdMsg = tRes.success && infoWard > 0
+        ? `> ИНФОГРАЖДЕНИЕ (${infoWard}) ОТРАЗИЛО ВТОРЖЕНИЕ. БЛОКИРОВКА ${secs} С`
+        : `> ТРЕВОГА: НЕСАНКЦИОНИРОВАННЫЙ ДОСТУП. БЛОКИРОВКА ${secs} С`;
     }
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
+      rolls: [roll],
+      sound: CONFIG.sounds.dice,
       content: `<div class="wh-cog-hackmsg ${ok ? "ok" : "bad"}"><b><i class="fa-solid fa-terminal"></i> Взлом когитатора «${title}»</b>
-        <div>Tech-Use${trained ? "" : " (без навыка, Инт −20)"} ${base}, защита «${secLabel(d.security)}» ${mod >= 0 ? "+" : ""}${mod} → предел <b>${target}</b></div>
-        <div>1d100 = <b>${rv}</b> — ${ok ? `успех, ${dos} ст.` : `провал, ${Math.abs(dos)} ст.`}</div></div>`
+        <div>Комб. тест (стр. 61): Tech-Use ${baseTech}${uplinkMod ? ` ${uplinkMod > 0 ? "+" : ""}${uplinkMod} Аплинк` : ""} / Security ${baseSec}, защита «${secLabel(d.security)}» ${mod >= 0 ? "+" : ""}${mod} → предел <b>${target}</b>${infoWard ? ` · Инфограждение <b>${infoWard}</b>` : ""}</div>
+        <div>1d100 = <b>${rv}</b> — ${ok ? `успех, ${tRes.deg} ст.` : (tRes.success && infoWard > 0 ? `отражено Инфограждением (${tRes.deg} ≤ ${infoWard})` : `провал, ${tRes.deg} ст.`)}</div></div>`
     });
     if (!ok && dos <= -3) {
       await ChatMessage.create({

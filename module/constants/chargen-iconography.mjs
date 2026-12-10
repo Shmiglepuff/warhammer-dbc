@@ -22,6 +22,7 @@ const PAINTERLY_MAP = {
   astartes: `${ELITE}elite-astartes.webp`,
   cruxTerminatus: `${ELITE}elite-astartes.webp`,
   primaris: `${ELITE}elite-astartes.webp`,
+  pureSeeded: `${ELITE}elite-astartes.webp`,
   deathwatch: `${ELITE}elite-astartes.webp`,
   bolt: `${ELITE}elite-astartes.webp`,
   jump: `${ELITE}elite-astartes.webp`,
@@ -150,7 +151,7 @@ export const CHARGEN_RACE_ICONS = {
 
 export const CHARGEN_SUBRACE_ICONS = {
   mutant: "mutation", stunted: "stunted", afriel: "clone", inheritor: "halo",
-  saintBlood: "saintBlood", primaris: "primaris",
+  saintBlood: "saintBlood", primaris: "primaris", pureSeeded: "pureSeeded",
   pariah: "null", discordant: "haywire", navigator: "navigator", eldanar: "eldarCrown",
   grayman: "gray", slaangor: "hornsSlaanesh", pestigor: "hornsNurgle",
   khorngor: "hornsKhorne", tzaangor: "hornsTzeentch", truebornDrukhari: "druCrown",

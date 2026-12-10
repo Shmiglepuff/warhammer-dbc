@@ -13,7 +13,7 @@
         {{#if gearImplants.length}}
           {{#each gearImplants as |im|}}
           <tr class="item-row {{#if im.isInstalled}}item-row-equipped{{/if}}" data-item-id="{{im.id}}">
-            <td class="item-name-cell"><img class="gx-img" src="{{im.img}}" alt=""/>{{im.name}}{{#if im.bodySide}} <span class="gear-modsub-group">({{#if (eq im.bodySide "left")}}Л{{else if (eq im.bodySide "right")}}П{{else}}{{im.bodySide}}{{/if}})</span>{{/if}}</td>
+            <td class="item-name-cell"><img class="gx-img" src="{{im.img}}" alt=""/>{{im.name}}{{#if im.bodySide}} <span class="gear-modsub-group">({{#if (eq im.bodySide "left")}}Л{{else if (eq im.bodySide "right")}}П{{else}}{{im.bodySide}}{{/if}})</span>{{/if}}{{#each im.cyberBadges as |cb|}} <span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}</td>
             <td class="implant-status-cell">
               <button type="button" class="implant-toggle-install-btn {{#if im.isInstalled}}is-installed{{else}}is-stowed{{/if}}" data-item-id="{{im.id}}" data-tooltip="{{#if im.isInstalled}}Имплант установлен и даёт бонусы. Клик — извлечь на склад{{else}}Имплант на складе (не даёт бонусов). Клик — установить{{/if}}">{{im.installedLabel}}</button>
             </td>

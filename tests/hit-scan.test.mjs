@@ -92,7 +92,7 @@ test("every subrace in SUBRACES resolves to a unique WebP image distinct from it
     const sig = SUBRACE_SIGNATURES[subKey];
     assert.ok(sig && sig.profile && SCAN_PROFILES[sig.profile], `Missing dedicated profile for subrace ${subKey}`);
     const parentRace =
-      subKey === "primaris" ? "astartes"
+      (subKey === "primaris" || subKey === "pureSeeded") ? "astartes"
       : ["slaangor", "pestigor", "khorngor", "tzaangor"].includes(subKey) ? "beastman"
       : ["truebornDrukhari", "mandrake", "wrack"].includes(subKey) ? "drukhari"
       : subKey === "eldanar" ? "azuriane"
@@ -105,12 +105,12 @@ test("every subrace in SUBRACES resolves to a unique WebP image distinct from it
     assert.ok(subScan.label.toLowerCase().includes(sig.label.toLowerCase()), `Subrace ${subKey} missing from label: ${subScan.label}`);
     seenSubSrcs.add(subScan.src);
 
-    if (subKey !== "primaris") {
+    if (subKey !== "primaris" && subKey !== "pureSeeded") {
       const bareSub = resolveHitScan(makeActor({ id: `bare-${subKey}`, system: { race: parentRace, subrace: subKey }, items: [] }));
       assert.equal(bareSub.src, subScan.src, `Unarmored subrace ${subKey} should still display its dedicated subrace silhouette`);
     }
   }
-  assert.equal(seenSubSrcs.size, Object.keys(SUBRACES).length, "All 18 subraces must have 18 distinct WebP images");
+  assert.equal(seenSubSrcs.size, Object.keys(SUBRACES).length, "All subraces must have distinct WebP images");
 });
 
 test("Astartes scans adapt to alignment, Chaos Gods, Primaris, Terminator armor and VIII Legion", () => {

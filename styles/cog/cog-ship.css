@@ -790,6 +790,14 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 .wh-cog .shx-apo-person-meta { font-size: calc(11px + var(--wfz, 0px)); color: var(--cog-phos-mid); margin-top: 2px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .wh-cog .shx-apo-person-meta b { color: #ffffff; font-family: var(--cog-font-data); }
 .wh-cog .shx-apo-patient-card { padding: 8px; margin-bottom: 10px; border: 1px solid rgba(var(--cr-5fd39a), 0.28); background: rgba(0, 0, 0, 0.32); }
+.wh-cog .shx-apo-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; padding: 11px 10px; border: 1px dashed rgba(var(--cr-74e8ff), 0.42); background: rgba(var(--cr-74e8ff), 0.04); color: var(--cog-phos-mid); font-size: calc(11.5px + var(--wfz, 0px)); transition: border-color .15s, background .15s, box-shadow .15s; }
+.wh-cog .shx-apo-dropzone i { font-size: 16px; color: var(--cy); opacity: 0.85; margin-bottom: 2px; }
+.wh-cog .shx-apo-dropzone b { color: var(--cog-brass-3); }
+.wh-cog .shx-apo-dropzone small { font-size: calc(10px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
+.wh-cog .shx-apo-drophint { display: flex; align-items: center; gap: 5px; margin-top: 5px; padding-top: 4px; border-top: 1px dashed rgba(var(--cr-5fd39a), 0.16); font-size: calc(10px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
+.wh-cog .shx-apo-drophint i { color: var(--cy); opacity: 0.75; }
+.wh-cog.wh-cog.wh-holo .shx [data-apo-drop].is-dragover { border-color: var(--cy); box-shadow: 0 0 14px rgba(var(--cr-74e8ff), 0.38), inset 0 0 18px rgba(var(--cr-74e8ff), 0.14); }
+.wh-cog [data-apo-drop].is-dragover .shx-apo-dropzone { border-color: var(--cy); background: rgba(var(--cr-74e8ff), 0.12); color: #ffffff; }
 
 .wh-cog .shx-apo-subnav { display: flex; gap: 6px; margin: 0 0 10px; flex-wrap: wrap; }
 .wh-cog.wh-cog.wh-holo .shx .shx-apo-stbtn {

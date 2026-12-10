@@ -279,4 +279,22 @@ export function bindMetaListeners(sheet, html) {
       });
     });
   }
+
+  // ── Киберзащита предмета: быстрый сброс взлома / Скрапкода ────────────────
+  html.find(".ix-cyber-clear-hack").on("click", async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    await item.update({
+      "system.cyber.hacked": { active: false, mode: "", by: "", dos: 0, roundsLeft: 0 }
+    });
+    ui.notifications?.info(`Блокировка/перехват снят с «${item.name}».`);
+  });
+  html.find(".ix-cyber-clear-scrap").on("click", async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    await item.update({
+      "system.cyber.scrapcode": { state: "none", dos: 0, corBonus: 0, ownerName: "", residualEcho: false }
+    });
+    ui.notifications?.info(`Скрапкод и остаточное эхо очищены с «${item.name}».`);
+  });
 }

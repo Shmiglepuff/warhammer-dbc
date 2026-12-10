@@ -7,6 +7,12 @@ import { isAeldariBranch } from "../../../constants/aeldari-chargen.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { hasElite } from "../../../helpers/elites.mjs";
 import { computeTechUpkeepSummary } from "../../../helpers/tech-preview.mjs";
+import {
+  computeNoosphereUpkeep,
+  computeNoosphereUplinkProfile,
+  computePotentiaCoilBaseCharges,
+  normalizeNoosphereState
+} from "../../../helpers/noosphere-hacking.mjs";
 import { _getFlag, miningFatigueThreshold } from "./predicates.mjs";
 
 // Кэш исходной базы extraReactions для мок-объектов без _source (в Foundry всегда используется _source).
@@ -185,19 +191,40 @@ export function prepareResources(ctx) {
     system.fateMaxAuto = true;
   }
 
+  // ── Ноосфера (подключение, среда, поддержание, профиль аплинка) ────────
+  const noosState = normalizeNoosphereState(system.noosphere);
+  const noosUpkeep = computeNoosphereUpkeep(actor);
+  const noosUplink = computeNoosphereUplinkProfile(actor);
+  system.noosphere = {
+    ...noosState,
+    upkeep: noosUpkeep.total,
+    upkeepInfo: noosUpkeep,
+    uplink: noosUplink
+  };
+
   // ── Когниция (Техножрец) ────────────────────────────────────────────────
   if (system.cognition) {
     const ib = chars.int?.bonus ?? 0;
-    const virtMem = Math.min(3, items.filter(i => itemHasMech(i, "virtual-memory")).length);
-    system.cognition.max   = ib + virtMem * 2;
+    const virtMem = Math.min(3, items
+      .filter(i => itemHasMech(i, "virtual-memory")
+        || (i.type === "talent" && /Virtual Memory|Виртуальн[а-яё]*\s+Памят/i.test(String(i.name || ""))))
+      .reduce((sum, i) => sum + Math.max(1, Number(i.system?.rating) || 1), 0));
+    // DoomBC Core стр. 105: Virtual Memory (+2⚙/стек) работает ТОЛЬКО при подключении к Ноосфере.
+    const virtBonus = noosState.connected ? virtMem * 2 : 0;
+    system.cognition.max   = ib + virtBonus;
     system.cognition.regen = Math.ceil(ib / 2);
+    if (!noosState.connected && (system.cognition.value || 0) > system.cognition.max) {
+      system.cognition.value = system.cognition.max;
+    }
   }
 
   // ── Энергия (Катушка Потенции) ─────────────────────────────────────────
   if (system.energy) {
-    const hasPowerCache = items.some(i => itemHasMech(i, "power-cache"));
+    const hasPowerCache = items.some(i => itemHasMech(i, "power-cache")
+      || (i.type === "talent" && /Power Cache|Силов[а-яё]*\s+Заряд/i.test(String(i.name || ""))));
     const powerCacheBonus = hasPowerCache ? Math.ceil((chars.int?.bonus ?? 0) / 2) : 0;
-    system.energy.bonusMax = implantEnergyMax + powerCacheBonus;
+    const coilBase = (Number(system.energy.max) || 0) <= 0 ? computePotentiaCoilBaseCharges(actor) : 0;
+    system.energy.bonusMax = coilBase + implantEnergyMax + powerCacheBonus;
     system.energy.maxTotal = Math.max(0, (system.energy.max || 0) + system.energy.bonusMax);
     if ((system.energy.value || 0) > system.energy.maxTotal) {
       system.energy.value = system.energy.maxTotal;

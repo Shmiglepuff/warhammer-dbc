@@ -27,6 +27,7 @@ import { techIcon } from "../../constants/tech-icons.mjs";
 import { reverseRoll } from "../../constants/vehicle.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { evalTest, testNotes, testOpts } from "../../helpers/test.mjs";
+import { computeActorCyberDefense } from "../../helpers/noosphere-hacking.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { computeTechActivationPlan, toggleTechSustain } from "./tech-rules.mjs";
 
@@ -62,6 +63,24 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
     return null;
   }
 
+  // ── 2б. Проверка подключения к Ноосфере (стр. 368: Анима работает без Ноосферы) ──
+  const isAnima = sys.miracleType === "anima"
+    || (Array.isArray(plan.meta?.extraTypes) && plan.meta.extraTypes.some(e => e?.type === "anima"));
+  const cyberDef = computeActorCyberDefense(actor);
+  if (!isAnima && !plan.isCryptekRite && actor.system?.noosphere?.connected === false) {
+    const proceedOffline = await foundry.applications.api.DialogV2.confirm({
+      window: { title: `Нет подключения к Ноосфере — ${item.name}` },
+      classes: ["warhammer-dbc", "wh-holo"],
+      rejectClose: false,
+      content: `<p>По правилам DoomBC Core (стр. 368) для не-Анима Техночудес необходимо подключение к Ноосфере (свободное действие).</p>
+        <p>Подключиться к Ноосфере сейчас и выполнить активацию?</p>`,
+      yes: { label: "Подключиться и активировать" },
+      no:  { label: "Отмена" }
+    });
+    if (!proceedOffline) return null;
+    await actor.update({ "system.noosphere.connected": true });
+  }
+
   // ── 3. Проверка Когниции ─────────────────────────────────────────────────
   if (plan.cogInsufficient) {
     ui.notifications.warn(`Недостаточно Когниции: нужно ${plan.cogCost}, есть ${plan.curCog}.`);
@@ -73,21 +92,32 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
   let compLine = "";
 
   // ── 4. Компенсатор (X): тест T−(10×X) снижает цену в ⚡ на 1 за Успех ───
-  // Работает и при compX === 0 (T+0)!
+  // Работает и при compX === 0 (T+0); Electrovigour даёт Преимущество (стр. 106)!
   if (plan.useCompensator && plan.hasCompensator && enCost > 0) {
     const cx = plan.compX ?? 0;
     const compBonus = Number(actor.system?.techCompBonus) || 0;
     const tTot = Number(actor.system?.characteristics?.t?.total) || 0;
-    const haemPen = -5 * (Number(actor.system?.conditions?.haemorrhagingLevel) || 0);
+    const haemPen = actor.system?.conditions?.haemorrhaging
+      ? (-5 * (Number(actor.system?.conditions?.haemorrhagingLevel) || 0))
+      : 0;
     const compTh = tTot - 10 * cx + compBonus + haemPen;
+    const hasElectrovigour = cyberDef.hasElectrovigour;
     const cRoll = await new Roll("1d100").evaluate();
     allRolls.push(cRoll);
-    const { success: cSucc, deg: cDeg } = evalTest(cRoll.total, compTh, testOpts(actor, "t"));
+    let cVal = cRoll.total;
+    let advNote = "";
+    if (hasElectrovigour) {
+      const cRoll2 = await new Roll("1d100").evaluate();
+      allRolls.push(cRoll2);
+      cVal = Math.min(cRoll.total, cRoll2.total);
+      advNote = ` [Electrovigour: ${cRoll.total}/${cRoll2.total} → ${cVal}]`;
+    }
+    const { success: cSucc, deg: cDeg } = evalTest(cVal, compTh, testOpts(actor, "t"));
     const reduce = cSucc ? Math.min(enCost, cDeg) : 0;
     const enBefore = enCost;
     enCost = Math.max(0, enCost - reduce);
     const modTxt = cx > 0 ? `T−${10 * cx}` : "T+0";
-    compLine = `Компенсатор (${cx}): ${modTxt}${compBonus ? ` +${compBonus}` : ""}${haemPen ? ` ${haemPen} (об.)` : ""} → Порог ${compTh}, бросок ${cRoll.total} → `
+    compLine = `Компенсатор (${cx}): ${modTxt}${compBonus ? ` +${compBonus}` : ""}${haemPen ? ` ${haemPen} (об.)` : ""} → Порог ${compTh}, бросок ${cVal}${advNote} → `
       + (cSucc ? `−${reduce} ⚡ (${enBefore}→${enCost})` : `Провал, цена ${enCost} ⚡`);
   }
 
@@ -393,7 +423,8 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
       ? `<div class="roll-damage-section psy-opposed">
            <div class="roll-section-head">Встречный тест${opp.safe ? " (безопасный, vss)" : ""}: цель — <b>${esc(oppLabel)}</b></div>
            <button class="wh-psy-oppose-btn" type="button"
-             data-is-psy="0"
+             data-is-psy="${isAnima ? 1 : 0}"
+             data-is-anima="${isAnima ? 1 : 0}"
              data-caster="${esc(actor.uuid || "")}" data-power="${esc(item.name)}"
              data-deg="${deg}" data-dos="${deg}" data-threshold="${plan.requiresTest ? plan.threshold : 0}"
              data-char="${esc(oppCharKey)}" data-skill="${esc(oppSkillKey)}"

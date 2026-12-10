@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
+import { OFFICER_POSTS } from "../module/constants/ship.mjs";
 import {
   APOTHECARION_FACILITY_TIERS,
   IMPLANT_OPERATIONS,
@@ -18,9 +19,12 @@ import {
 } from "../module/constants/ship-apothecarion.mjs";
 import {
   APOTHECARION_SETTING_DEFAULTS,
+  CHIEF_APOTHECARY_POST_TITLE,
   getApothecarionConfig,
   inspectShipApothecarion,
   resolveChiefApothecary,
+  planAssignChiefApothecary,
+  planClearChiefApothecary,
   normalizeApothecarionState,
   addVaultBatch,
   consumeVaultUnits,
@@ -274,7 +278,12 @@ test("Операционный Стол: Рубикон Примарис, изв
     system: {
       characteristics: { int: { total: 55 }, ag: { total: 45 } },
       skills: { medicae: { rank: "expert" } },
-      groupSkills: { forbiddenLore: [{ spec: "Astartes Implants", rank: "veteran" }] },
+      groupSkills: {
+        forbiddenLore: [
+          { specialty: "Астартес", rank: "knows" },
+          { specialty: "Импланты Астартес", rank: "veteran" }
+        ]
+      },
       geneSeed: { legion: "III", chapter: "consortium" }
     },
     items: [
@@ -294,6 +303,41 @@ test("Операционный Стол: Рубикон Примарис, изв
   assert.equal(chief.isConsortium, true);
   assert.equal(chief.meetsSurgeonReq, true);
   assert.equal(chief.hasMedMastery && chief.hasFlMastery, true);
+});
+
+test("Должность «Старший Апотекарий» в OFFICER_POSTS и двусторонняя синхронизация назначения/снятия с поста", () => {
+  assert.ok(OFFICER_POSTS.includes(CHIEF_APOTHECARY_POST_TITLE), "«Старший Апотекарий» должен быть в OFFICER_POSTS");
+
+  const fakeDoc = {
+    name: "Брат Варион", img: "apo.png",
+    system: { characteristics: { int: { total: 50 }, ag: { total: 40 } }, skills: { medicae: { rank: "veteran" } }, groupSkills: {} },
+    items: []
+  };
+  const resolver = u => (u === "Actor.varion" ? fakeDoc : null);
+
+  // Обычный «Старший Медикарий» НЕ подменяет Старшего Апотекария.
+  const shipMed = makeShip([], {
+    officers: [{ id: "m1", title: "Старший Медикарий", uuid: "Actor.varion", name: "Брат Варион", img: "apo.png" }]
+  });
+  assert.equal(resolveChiefApothecary(shipMed, resolver).assigned, false, "Старший Медикарий не должен намертво занимать пост Старшего Апотекария");
+
+  // Назначение создаёт/заполняет должность «Старший Апотекарий» и chiefUuid.
+  const assigned = planAssignChiefApothecary(shipMed, { uuid: "Actor.varion", name: "Брат Варион", img: "apo.png" });
+  assert.equal(assigned.apothecarion.chiefUuid, "Actor.varion");
+  const apoPost = assigned.officers.find(o => o.title === "Старший Апотекарий");
+  assert.ok(apoPost && apoPost.uuid === "Actor.varion");
+
+  const shipAssigned = makeShip([], { apothecarion: assigned.apothecarion, officers: assigned.officers });
+  assert.equal(resolveChiefApothecary(shipAssigned, resolver).assigned, true);
+
+  // Снятие очищает и chiefUuid, и должность «Старший Апотекарий» (не трогая «Старший Медикарий»).
+  const cleared = planClearChiefApothecary(shipAssigned);
+  assert.equal(cleared.apothecarion.chiefUuid, "");
+  assert.equal(cleared.officers.find(o => o.title === "Старший Апотекарий").uuid, "");
+  assert.equal(cleared.officers.find(o => o.title === "Старший Медикарий").uuid, "Actor.varion");
+
+  const shipCleared = makeShip([], { apothecarion: cleared.apothecarion, officers: cleared.officers });
+  assert.equal(resolveChiefApothecary(shipCleared, resolver).assigned, false, "После снятия пост Старшего Апотекария должен быть свободен");
 });
 
 test("Все 7 тумблеров Корабельного Апотекариона зарегистрированы в init.mjs и схеме настроек DBC", () => {

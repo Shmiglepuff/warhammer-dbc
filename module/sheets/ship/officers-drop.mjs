@@ -1,5 +1,6 @@
 // module/sheets/ship/officers-drop.mjs — офицерский ростер, drag-and-drop посадка и резолв характеристик офицеров.
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
+import { RE_APOTHECARY_POST } from "../../helpers/ship-apothecarion.mjs";
 
 /**
  * Найти характеристику подходящего офицера по регулярному выражению должности.
@@ -65,6 +66,9 @@ export const ShipOfficersMixin = {
     if (target.uuid === uuid) { ui.notifications.info(`${actor.name} уже на этой должности.`); return false; }
     target.uuid = uuid; target.name = actor.name; target.img = actor.img;
     const ok = await this._persistOfficers(officers);
+    if (ok && this.actor.isOwner && RE_APOTHECARY_POST.test(String(target.title || ""))) {
+      await this.actor.update({ "system.apothecarion.chiefUuid": uuid });
+    }
     if (ok) ui.notifications.info(`${actor.name} — ${target.title} на «${this.actor.name}».`);
     return ok;
   }
@@ -88,8 +92,13 @@ export function bindOfficerPublicListeners(sheet, html) {
       const occActor = occ?.actor ?? occ;
       if (!occActor?.isOwner) return ui.notifications.warn("Освободить можно только своё место.");
     }
+    const prevUuid = o.uuid;
+    const wasApo = RE_APOTHECARY_POST.test(String(o.title || ""));
     o.uuid = ""; o.name = ""; o.img = "";
     await sheet._persistOfficers(officers);
+    if (sheet.actor.isOwner && wasApo && prevUuid && sheet.actor.system?.apothecarion?.chiefUuid === prevUuid) {
+      await sheet.actor.update({ "system.apothecarion.chiefUuid": "" });
+    }
   });
 }
 
@@ -114,8 +123,14 @@ export function bindOfficerEditListeners(sheet, html) {
   });
   html.find(".ship-officer-remove").on("click", async ev => {
     const id = ev.currentTarget.closest("[data-officer-id]")?.dataset.officerId;
+    const removed = (sheet.actor.system.officers || []).find(o => o.id === id);
     const officers = (sheet.actor.system.officers || []).filter(o => o.id !== id);
-    await sheet.actor.update({ "system.officers": officers });
+    const upd = { "system.officers": officers };
+    if (removed && RE_APOTHECARY_POST.test(String(removed.title || "")) && removed.uuid
+        && sheet.actor.system?.apothecarion?.chiefUuid === removed.uuid) {
+      upd["system.apothecarion.chiefUuid"] = "";
+    }
+    await sheet.actor.update(upd);
   });
 
   // Перестановка должностей перетаскиванием (за «ручку»).

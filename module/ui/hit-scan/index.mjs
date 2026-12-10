@@ -69,6 +69,7 @@ function resolveAstartesKey(sys, equippedArmors, roleStr) {
   }
   if (align === "renegade") return "astartes-renegade";
   if (sub === "primaris" || RE_PRIMARIS.test(armorNames)) return "astartes-primaris";
+  if (sub === "pureseeded") return "astartes-pureseeded";
   return "astartes";
 }
 

@@ -51,10 +51,10 @@
         <section class="shx-panel shx-apo-chief" data-apo-drop="chief">
           <header class="shx-ph">
             <i class="fa-solid fa-user-doctor"></i>
-            <span>Главный Апотекарий</span>
+            <span>Старший Апотекарий</span>
             {{#if @root.editable}}
               <button type="button" class="apo-pick-chief shx-hbtn"><i class="fa-solid fa-user-check"></i>Выбрать</button>
-              {{#if apothecarion.chief.assigned}}<button type="button" class="apo-clear-chief shx-hbtn" data-tooltip="Снять с поста"><i class="fa-solid fa-xmark"></i></button>{{/if}}
+              {{#if apothecarion.chief.assigned}}<button type="button" class="apo-clear-chief shx-hbtn" data-tooltip="Снять с поста Старшего Апотекария"><i class="fa-solid fa-xmark"></i></button>{{/if}}
             {{/if}}
           </header>
           {{#if apothecarion.chief.assigned}}
@@ -73,8 +73,13 @@
               {{/if}}
             </div>
           </div>
+          {{#if @root.editable}}<div class="shx-apo-drophint"><i class="fa-solid fa-arrow-down-to-bracket"></i>Можно перенести токен/персонажа из списка Актёров сюда для замены</div>{{/if}}
           {{else}}
-          <div class="shx-empty">Перетащите Актора Апотекария/Биологиса сюда или нажмите «Выбрать» (без поста используется дежурный персонал: Med 35 / FL 25).</div>
+          <div class="shx-apo-dropzone">
+            <i class="fa-solid fa-arrow-down-to-bracket"></i>
+            <span>Перетащите сюда персонажа или токен из списка Актёров — либо нажмите <b>«Выбрать»</b></span>
+            <small>Без поста работает дежурный персонал: Medicae 35 / FL(AI) 25</small>
+          </div>
           {{/if}}
         </section>
       </div>

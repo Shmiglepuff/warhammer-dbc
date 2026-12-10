@@ -70,6 +70,9 @@ export const ACTOR_TAB_SUBTEMPLATES = Object.freeze({
     `${BASE}/actor/parts/gear/shields-consumables.hbs`,
     `${BASE}/actor/parts/gear/implants.hbs`
   ]),
+  tech: Object.freeze([
+    `${BASE}/actor/parts/tech/noosphere-bar.hbs`
+  ]),
   effects: Object.freeze([
     `${BASE}/actor/parts/effects/vitals-strip.hbs`,
     `${BASE}/actor/parts/effects/sub-active-effects.hbs`,
@@ -108,15 +111,19 @@ export const ITEM_PART_TEMPLATES = Object.freeze({
   smallCraft:      `${BASE}/item/parts/small-craft.hbs`
 });
 
+const ITEM_CYBER_TEMPLATE = `${BASE}/item/parts/shared/item-cyber.hbs`;
+
 const WEAPON_SUBTEMPLATES = Object.freeze([
   `${BASE}/item/parts/weapon/weapon-base.hbs`,
-  `${BASE}/item/parts/weapon/weapon-mod.hbs`
+  `${BASE}/item/parts/weapon/weapon-mod.hbs`,
+  ITEM_CYBER_TEMPLATE
 ]);
 
 const ARMOR_SUBTEMPLATES = Object.freeze([
   `${BASE}/item/parts/armor/armor-base.hbs`,
   `${BASE}/item/parts/armor/armor-pa-history.hbs`,
-  `${BASE}/item/parts/armor/armor-mod.hbs`
+  `${BASE}/item/parts/armor/armor-mod.hbs`,
+  ITEM_CYBER_TEMPLATE
 ]);
 
 const PSY_SUBTEMPLATES = Object.freeze([
@@ -150,7 +157,12 @@ const AMMO_SUBTEMPLATES = Object.freeze([
 ]);
 
 const GEAR_SUBTEMPLATES = Object.freeze([
-  `${BASE}/item/parts/shared/gear-automation.hbs`
+  `${BASE}/item/parts/shared/gear-automation.hbs`,
+  ITEM_CYBER_TEMPLATE
+]);
+
+const CYBER_ONLY_SUBTEMPLATES = Object.freeze([
+  ITEM_CYBER_TEMPLATE
 ]);
 
 export const ITEM_PART_SUBTEMPLATES = Object.freeze({
@@ -159,6 +171,10 @@ export const ITEM_PART_SUBTEMPLATES = Object.freeze({
   ammo:         AMMO_SUBTEMPLATES,
   armor:        ARMOR_SUBTEMPLATES,
   armorMod:     ARMOR_SUBTEMPLATES,
+  forcefield:   CYBER_ONLY_SUBTEMPLATES,
+  implant:      CYBER_ONLY_SUBTEMPLATES,
+  cybernetic:   CYBER_ONLY_SUBTEMPLATES,
+  vehicleGear:  CYBER_ONLY_SUBTEMPLATES,
   psychicPower: PSY_SUBTEMPLATES,
   techPower:    TECH_SUBTEMPLATES,
   drug:         DRUG_SUBTEMPLATES,

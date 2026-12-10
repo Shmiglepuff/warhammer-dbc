@@ -148,6 +148,65 @@
   font-size: calc(10px + var(--wfz, 0px)); line-height: 1.35; color: var(--rt-muted, var(--cog-phos-dim));
 }
 .wh-cog .tcx-empty-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 5px; }
+
+/* ── Интерактивная панель Ноосферы, Киберзащиты предметов и Консоль Взлома ── */
+.wh-cog .tcx-noos-panel {
+  display: flex; flex-direction: column; gap: 6px; padding: 7px 9px;
+  border: 1px solid rgba(var(--cr-ff9a3c), 0.35);
+  background: linear-gradient(180deg, rgba(var(--cr-140c04), 0.8), rgba(var(--cr-060402), 0.9));
+}
+.wh-cog .tcx-noos-head, .wh-cog .tcx-noos-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.wh-cog.wh-cog.wh-holo .tcx-noos-sel { height: 22px; padding: 0 6px; font-size: calc(10.5px + var(--wfz, 0px)); width: auto; }
+.wh-cog .tcx-noos-cost { font: 700 calc(10.5px + var(--wfz, 0px)) var(--cog-font-data); color: var(--c-74e8ff); padding: 1px 6px; border: 1px solid rgba(var(--cr-74e8ff), 0.45); }
+.wh-cog .tcx-noos-tag { font-size: calc(10px + var(--wfz, 0px)); padding: 1px 6px; border: 1px solid rgba(var(--cr-ff9a3c), 0.35); color: var(--cog-brass-3); }
+.wh-cog .tcx-noos-tag.is-on { color: var(--c-7dff9a); border-color: rgba(var(--cr-7dff9a), 0.5); background: rgba(var(--cr-7dff9a), 0.1); }
+.wh-cog.wh-cog.wh-holo .tcx-noos-btn {
+  height: 24px; min-height: 0; padding: 0 9px; font-size: calc(10.5px + var(--wfz, 0px));
+  border: 1px solid color-mix(in srgb, var(--th-phos-mid, var(--c-5fd39a)) 45%, transparent);
+  color: var(--cog-phos); background: rgba(0, 0, 0, 0.45); cursor: pointer;
+}
+.wh-cog.wh-cog.wh-holo .tcx-noos-btn:hover { border-color: var(--mc); color: var(--c-ffe3c2); }
+.wh-cog.wh-cog.wh-holo .tcx-noos-btn.is-hack { border-color: rgba(var(--cr-74e8ff), 0.65); color: var(--c-74e8ff); }
+.wh-cog.wh-cog.wh-holo .tcx-noos-btn.is-tal { border-color: rgba(var(--cr-ff9a3c), 0.6); color: var(--mc); }
+
+/* Бейджи киберзащиты / Скрапкода / взлома в строках Снаряжения */
+.gx-cy-b {
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; margin-left: 3px;
+  font-size: 0.78em; font-weight: 600; border-radius: 2px; border: 1px solid; vertical-align: middle;
+}
+.gx-cy-b.is-ward { color: var(--c-5fd39a); border-color: rgba(var(--cr-5fd39a), 0.5); background: rgba(var(--cr-5fd39a), 0.1); }
+.gx-cy-b.is-link { color: var(--c-74e8ff); border-color: rgba(var(--cr-74e8ff), 0.45); background: rgba(var(--cr-74e8ff), 0.08); }
+.gx-cy-b.is-scrap, .gx-cy-b.is-hack { color: var(--cog-red, #ff6b6b); border-color: rgba(255, 90, 77, 0.65); background: rgba(255, 90, 77, 0.14); }
+.gx-cy-b.is-echo, .gx-cy-b.is-sec { color: var(--c-ffd24d); border-color: rgba(var(--cr-ffd24d), 0.5); background: rgba(var(--cr-ffd24d), 0.1); }
+
+/* Блок Киберзащиты на листе предмета */
+.ix-cyber-sec.has-alert { border-color: rgba(255, 90, 77, 0.65); }
+.ix-cyber-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; list-style: none; }
+.ix-cyber-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.ix-cy-pill { font-style: normal; font-size: 0.8em; padding: 1px 6px; border: 1px solid; border-radius: 2px; }
+.ix-cy-pill.is-ward { color: var(--c-5fd39a); border-color: rgba(var(--cr-5fd39a), 0.5); }
+.ix-cy-pill.is-link { color: var(--c-74e8ff); border-color: rgba(var(--cr-74e8ff), 0.5); }
+.ix-cy-pill.is-warn { color: var(--c-ffd24d); border-color: rgba(var(--cr-ffd24d), 0.5); }
+.ix-cy-pill.is-bad  { color: var(--cog-red, #ff6b6b); border-color: rgba(255, 90, 77, 0.65); background: rgba(255, 90, 77, 0.12); }
+.ix-cyber-body { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.ix-cy-locked { font-size: 0.86em; color: var(--cog-phos-dim); }
+.ix-cy-alert { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border: 1px solid rgba(255, 90, 77, 0.6); background: rgba(255, 90, 77, 0.1); font-size: 0.86em; }
+.ix-cy-btn { padding: 2px 8px; font-size: 0.82em; cursor: pointer; }
+
+/* Диалоги Ноосферы и Консоли Взлома */
+.cyh-dlg { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }
+.cyh-dlg label { display: flex; flex-direction: column; gap: 3px; font-size: 0.86em; }
+.cyh-dlg label.cyh-chk { flex-direction: row; align-items: center; gap: 6px; cursor: pointer; }
+.cyh-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cyh-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.cyh-top-stats { display: flex; flex-wrap: wrap; gap: 10px; padding: 5px 8px; border: 1px solid rgba(var(--cr-ff9a3c), 0.35); background: rgba(0, 0, 0, 0.35); font-size: 0.85em; }
+.cyh-hint { font-size: 0.82em; line-height: 1.38; opacity: 0.9; padding: 5px 7px; border-left: 2px solid var(--c-74e8ff); background: rgba(0, 0, 0, 0.25); }
+.cyh-note { font-size: 0.82em; line-height: 1.35; opacity: 0.85; }
+.cyh-def-strip { font-size: 0.82em; padding: 4px 8px; border: 1px solid rgba(var(--cr-5fd39a), 0.35); background: rgba(var(--cr-5fd39a), 0.06); }
+.cyh-preview { display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border: 1px solid rgba(var(--cr-ff9a3c), 0.45); background: rgba(0, 0, 0, 0.45); font-size: 0.88em; }
+.cyh-preview small { opacity: 0.85; font-size: 0.85em; }
+.cyh-preview .is-bad { color: var(--cog-red, #ff6b6b); font-weight: 600; }
+.cyh-rcpt-list { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 4px 6px; border: 1px solid rgba(var(--cr-74e8ff), 0.25); }
 .wh-cog.wh-cog.wh-holo .tcx-empty .tcx-add { margin-left: 0; }
 .wh-cog .tcx-types { flex: 1 1 auto; min-width: 0; }
 .wh-cog.wh-cog.wh-holo .tcx-add { flex: none; }

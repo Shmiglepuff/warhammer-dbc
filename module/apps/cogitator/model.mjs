@@ -40,6 +40,7 @@ export function defaultCogitator(title = "НОВЫЙ КОГИТАТОР") {
     title,
     theme: { fg: "#33ff66", bg: "#020a04", accent: "#8dffb0", crt: true },
     clickableTokens: false,
+    infoWard: 0,
     binaryAccess: { techpriest: true, users: [] },
     startPage: p.id,
     pages: [p]

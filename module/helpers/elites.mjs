@@ -265,6 +265,14 @@ export function calcEliteXpCost(entry, actor, { slotIndex = null, freezeSlot = f
     base = Math.floor(base / 2);
   }
 
+  // Чистокровный (Weight of Ages / Груз Веков): Ветеран Долгой Войны со скидкой 50%.
+  const actorItems = Array.isArray(actor?.items) ? actor.items : [...(actor?.items || [])];
+  const hasWeightOfAges = sys.subrace === "pureSeeded"
+    || actorItems.some(i => i?.type === "trait" && /Weight of Ages|Груз Веков/i.test(String(i.name || "")));
+  if (hasWeightOfAges && /Ветеран Долгой Войны|Veteran of the Long War/i.test(entryName)) {
+    base = Math.floor(base / 2);
+  }
+
   // Боец Ямы Друкхари (drPitFighter): Гладиатор −1000 XP и без удвоения слота.
   const isPitGladiator = isPitFighterActor(actor) && /^Гладиатор$/i.test(entryName);
   if (isPitGladiator) {

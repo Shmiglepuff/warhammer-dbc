@@ -55,10 +55,15 @@ export function physiology(actor) {
   const race = s.race || "";
   const astartes = race === "astartes";
   const primaris = astartes && s.subrace === "primaris";
+  const actorItems = Array.isArray(actor?.items) ? actor.items : [...(actor?.items || [])];
+  const hasFleshOfPrimarch = actorItems.some(i =>
+    i?.type === "trait" && /Flesh of the Primarch|Плоть от плоти примарха/i.test(String(i.name || ""))
+  );
+  const pureSeeded = astartes && (s.subrace === "pureSeeded" || hasFleshOfPrimarch);
   const gs = s.geneSeed || {};
   const legion  = astartes ? getLegion(gs.legion || "") : null;
   const chapter = legion ? getChapter(gs.legion || "", gs.chapter || "") : null;
-  const muts = astartes ? resolveGeneMuts(legion, chapter) : null;
+  const muts = astartes ? resolveGeneMuts(legion, chapter, { pureSeeded }) : null;
   const lost = new Set(Array.isArray(gs.lost) ? gs.lost : []);
   const off  = new Set(muts?.off || []);
   const has  = (id) => astartes && !lost.has(id) && !off.has(id);
@@ -79,7 +84,7 @@ export function physiology(actor) {
   }
 
   return {
-    race, astartes, primaris, legion, chapter, muts, lost, off, has, delta,
+    race, astartes, primaris, pureSeeded, legion, chapter, muts, lost, off, has, delta,
     bleedD20:     has("larraman") || BLEED_D20.has(race),
     bleedStop:    has("larraman") || BLEED_STOP.has(race),
     healAsMarine: has("heart2") || MARINE_HEAL.has(race),

@@ -45,3 +45,7 @@ export {
 export {
   validateWeaponPropEffect
 } from "./socket-auth/validate-wprop.mjs";
+
+export {
+  validateCyberItemPatch
+} from "./socket-auth/validate-cyber.mjs";

@@ -51,8 +51,11 @@ export class WarhammerShipSheet extends WhActorSheetBase {
   _canDragDrop(_selector) { return true; }
 
   async _onDrop(event) {
-    let data = null;
-    try { data = JSON.parse(event?.dataTransfer?.getData("text/plain") || ""); } catch (e) {}
+    const TextEditorCls = globalThis.foundry?.applications?.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
+    let data = TextEditorCls?.getDragEventData?.(event) ?? null;
+    if (!data) {
+      try { data = JSON.parse(event?.dataTransfer?.getData("text/plain") || ""); } catch (e) {}
+    }
     if (data && (data.type === "Token" || data.type === "Actor")) {
       if (await this._onDropApothecarionActor(event, data)) return true;
       return this._onDropActor(event, data);

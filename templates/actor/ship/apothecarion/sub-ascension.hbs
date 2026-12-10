@@ -1,5 +1,5 @@
       {{!-- ═══════════════ ПОДВКЛАДКА 2: КОНВЕЙЕР ВОЗНЕСЕНИЯ ═══════════════ --}}
-      <section class="shx-panel">
+      <section class="shx-panel" data-apo-drop="aspirant">
         <header class="shx-ph">
           <i class="fa-solid fa-dna"></i>
           <span>Именные Аспиранты (13 операций DoomBC)</span>
@@ -79,7 +79,11 @@
             {{/unless}}
           </article>
           {{else}}
-          <div class="shx-empty">Операционный конвейер свободен. Нажмите «+ Новый аспирант», чтобы начать вознесение рекрута.</div>
+          <div class="shx-apo-dropzone">
+            <i class="fa-solid fa-arrow-down-to-bracket"></i>
+            <span>Перетащите сюда кандидата из списка Актёров — либо нажмите <b>«+ Новый аспирант»</b></span>
+            <small>13 каноничных операций DoomBC Core (стр. 485–488), Раптор-Формула, Псевдо-Астартес, Примарис и Химеры</small>
+          </div>
           {{/each}}
         </div>
       </section>

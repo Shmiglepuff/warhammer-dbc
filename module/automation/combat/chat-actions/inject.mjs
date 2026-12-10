@@ -228,10 +228,11 @@ export function registerChatActions() {
       }
     }
 
-    // ── C. Кнопка «🛡 Отринуть Ведьму» на психосилах ──
+    // ── C. Кнопка «🛡 Отринуть Ведьму» на психосилах и Анима-техночудесах (стр. 367) ──
     const psyOppBtn = card.querySelector(".wh-psy-oppose-btn");
     const psyIntBtn = card.querySelector(".wh-psy-interfere-btn");
-    if (psyOppBtn || psyIntBtn) {
+    const isRealPsy = (psyOppBtn && psyOppBtn.dataset.isPsy !== "0") || Boolean(psyIntBtn);
+    if (isRealPsy) {
       const powerName = psyOppBtn?.dataset?.power || psyIntBtn?.dataset?.powerName || headerText || "Психосила";
       const casterDeg = parseInt(psyOppBtn?.dataset?.deg || psyIntBtn?.dataset?.casterDeg || "0", 10) || 0;
       const parsedCasterThr = parseThresholdFromCardText(contentText);

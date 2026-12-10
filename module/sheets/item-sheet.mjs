@@ -7,6 +7,7 @@ import { buildItemHeader, applyQualityReminders, wrapIxFields } from "./item/hea
 import { applyCombatContext }                                from "./item/context-combat.mjs";
 import { applyShipSpaceContext }                             from "./item/context-ship-space.mjs";
 import { applyCharacterContext }                             from "./item/context-character.mjs";
+import { applyCyberContext }                                 from "./item/context-cyber.mjs";
 import { bindCombatFieldMode, bindCombatListeners }          from "./item/listeners-combat.mjs";
 import { assembleTorpedo, bindShipQualityListeners,
          bindMetaListeners }                                 from "./item/listeners-meta.mjs";
@@ -36,6 +37,7 @@ export class WarhammerItemSheet extends WhItemSheetBase {
     applyCombatContext(this.item, context);
     applyShipSpaceContext(this.item, context);
     applyCharacterContext(this.item, context);
+    applyCyberContext(this.item, context);
     applyQualityReminders(this.item, context);
 
     return context;

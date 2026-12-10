@@ -14,6 +14,14 @@ export const GARDEN_SHOCK_TRAUMA_NOTE = "Безмятежность Зелени
 export const HELLFORGE_FEAR_NOTE = "🔥 Дым сожжённых душ (Адская кузня): можно перебросить проваленную проверку Страха от демонического существа.";
 export const CEMETERY_FEAR_NOTE = "🕯️ Абсолютная вера в прошлое (Мир-кладбище): 1/столкновение можно потратить Очко Бесчестия/Судьбы → тест Страха пройден с 1 Успехом (+1 Порча).";
 
+/** Чистокровный Астартес («Груз Веков» / Weight of Ages): +20 к броску на Ментальную Травму, +1 Тяжести при получении Расстройства. */
+export function hasWeightOfAges(actor) {
+  if (!actor) return false;
+  if (actor.system?.subrace === "pureSeeded") return true;
+  const items = Array.isArray(actor.items) ? actor.items : [...(actor.items || [])];
+  return items.some(i => i?.type === "trait" && /Weight of Ages|Груз Веков/i.test(String(i.name || "")));
+}
+
 /** Мир-сад («Безмятежность Зелени») и Мир Удовольствий («Нега разума»): +10 на Подавление Травм и Расстройств. */
 export function homeworldSuppressionBonus(actor) {
   return (hasHomeworld(actor, "garden") || hasHomeworld(actor, "pleasure")) ? 10 : 0;
@@ -182,10 +190,11 @@ export class SanityMixin {
     if (supBon > 0) traumaHtml += `<div class="roll-threshold" style="font-size:0.85em;">Родной мир (Подавление Травм и Расстройств): <b>+${supBon}</b></div>`;
     if (!success) {
       const tRoll = await new Roll("1d100").evaluate(); allRolls.push(tRoll);
-      const total = tRoll.total + 10 * (dof - 1);
+      const weightMod = hasWeightOfAges(this.actor) ? 20 : 0;
+      const total = tRoll.total + 10 * (dof - 1) + weightMod;
       const row   = lookupTable(TRAUMA_TABLE, total);
       traumaHtml += `<div class="roll-damage-section">
-        <div class="roll-damage-label">Травма (${tRoll.total}${dof > 1 ? ` +${10 * (dof - 1)}` : ""} = ${total}):</div>
+        <div class="roll-damage-label">Травма (${tRoll.total}${dof > 1 ? ` +${10 * (dof - 1)}` : ""}${weightMod ? ` +${weightMod} Груз Веков` : ""} = ${total}):</div>
         <div class="roll-threshold">${row?.text ?? "—"}</div></div>`;
       const gardenNote = homeworldShockTraumaNote(this.actor);
       if (gardenNote) traumaHtml += `<div class="roll-wprop-note">${esc(gardenNote)}</div>`;
@@ -197,6 +206,7 @@ export class SanityMixin {
   async _rollDisorder() {
     const roll = await new Roll("1d100").evaluate();
     const row  = rollDisorderEntry(roll.total);
+    const weightSev = hasWeightOfAges(this.actor);
     if (row) await this._createDisorderItem(row);
     const rollMode = chatMode();
     const dice = await roll.render();
@@ -206,7 +216,7 @@ export class SanityMixin {
         <div class="wh-roll-result">
           <div class="roll-header">${rollIcon("dice","#6fe6ff")}Ментальное Расстройство — ${esc(this.actor.name)}</div>
           <div class="roll-dice">Бросок d100: <b>${roll.total}</b></div>
-          <div class="roll-outcome"><span class="roll-failure">${rollIcon("warn","#ffb84d")}${esc(row?.name ?? "—")}</span></div>
+          <div class="roll-outcome"><span class="roll-failure">${rollIcon("warn","#ffb84d")}${esc(row?.name ?? "—")}${weightSev ? " (+1 Тяжести — Груз Веков)" : ""}</span></div>
           ${row?.desc ? `<div class="roll-threshold">${esc(row.desc)}</div>` : ""}
           <details class="roll-dice-details"><summary>${rollIcon("chart","#8fd0ff")}Показать кубы</summary>${dice}</details>
         </div>`,
@@ -220,9 +230,10 @@ export class SanityMixin {
       ui.notifications.info(`Расстройство «${entry.name}» уже есть.`);
       return null;
     }
+    const baseSev = hasWeightOfAges(this.actor) ? 1 : 0;
     const [item] = await this.actor.createEmbeddedDocuments("Item", [{
       name: entry.name, type: "mentalDisorder",
-      system: { description: entry.desc || "", testChar: "wp", testMod: entry.testMod || 0 }
+      system: { description: entry.desc || "", testChar: "wp", testMod: entry.testMod || 0, severity: baseSev }
     }]);
     return item;
   }

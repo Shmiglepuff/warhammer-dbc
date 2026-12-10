@@ -1,0 +1,77 @@
+{{!-- Киберзащита, Инфограждение (стр. 368), Ноосфера и Скрапкод (стр. 385, 388) --}}
+{{#if itemCyber.eligible}}
+<details class="item-section ix-cyber-sec {{#if itemCyber.hasAlert}}has-alert{{/if}}" {{#if itemCyber.openByDefault}}open{{/if}}>
+  <summary class="item-section-title ix-cyber-sum">
+    <span><i class="fa-solid fa-shield-halved"></i> КИБЕРЗАЩИТА И НООСФЕРА</span>
+    <span class="ix-cyber-pills">
+      {{#if system.cyber.infoWard}}<em class="ix-cy-pill is-ward">Инфограждение {{system.cyber.infoWard}}</em>{{/if}}
+      {{#if system.cyber.noosphereLinked}}<em class="ix-cy-pill is-link">Ноосфера/Вокс</em>{{/if}}
+      {{#if itemCyber.isScrapActive}}<em class="ix-cy-pill is-bad">{{itemCyber.scrapMeta.label}}</em>{{/if}}
+      {{#if system.cyber.scrapcode.residualEcho}}<em class="ix-cy-pill is-warn">Эхо Скрапкода</em>{{/if}}
+      {{#if system.cyber.hacked.active}}<em class="ix-cy-pill is-bad">Взломан / Откл.</em>{{/if}}
+    </span>
+  </summary>
+
+  <div class="ix-cyber-body">
+    <div class="weapon-row">
+      <label class="wr-label" data-tooltip="Авто-Успехи на встречном тесте против Ноотеургии и Аниматеургии (½ смены, Tech-Use+0 без инструментов, кроме Топора Омниссии, без Unnatural I, Успехи ÷ 2 ▲, стр. 368)">Инфограждение</label>
+      {{#if itemCyber.canInfoWard}}
+      <input type="number" name="system.cyber.infoWard" value="{{system.cyber.infoWard}}" min="0" max="30" class="wr-input-xs"/>
+      <label class="wr-label">Наложил</label>
+      <input type="text" name="system.cyber.wardedBy" value="{{system.cyber.wardedBy}}" class="wr-input-md" placeholder="Техножрец..."/>
+      {{else}}
+      <span class="ix-cy-locked" data-tooltip="{{itemCyber.wardBlockedReason}}"><i class="fa-solid fa-ban"></i> Недопустимо (стр. 368)</span>
+      {{/if}}
+    </div>
+
+    <div class="weapon-row">
+      <label class="wr-label" data-tooltip="Устройство подключено к Ноосфере или вокс-каналу — доступно для Ноосферного Контроля и Нумерики">
+        <input type="checkbox" name="system.cyber.noosphereLinked" {{#if system.cyber.noosphereLinked}}checked{{/if}}/>
+        Связь с Ноосферой / Воксом
+      </label>
+      <label class="wr-label" data-tooltip="Сложность комбинированного электронного взлома Tech-Use(I) + Security(I) (стр. 61)">Эл. защита</label>
+      <select name="system.cyber.electronicSecurity" class="wr-select-sm">
+        {{#each itemCyber.securityOptions as |opt|}}
+        <option value="{{opt.key}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </div>
+
+    <div class="weapon-row">
+      <label class="wr-label" data-tooltip="Заражение Скрапкодом, ИИ или ксенокодом (стр. 388)">Скрапкод / Код</label>
+      <select name="system.cyber.scrapcode.state" class="wr-select-sm">
+        {{#each itemCyber.scrapOptions as |sc|}}
+        <option value="{{sc.key}}" {{#if sc.selected}}selected{{/if}}>{{sc.label}}</option>
+        {{/each}}
+      </select>
+      <label class="wr-label" data-tooltip="Успехи заражения (порог Чистки Техзорцизма = max(Инфограждение, Успехи))">Усп.</label>
+      <input type="number" name="system.cyber.scrapcode.dos" value="{{system.cyber.scrapcode.dos}}" min="0" max="30" class="wr-input-xs"/>
+      <label class="wr-label" data-tooltip="Cor.b еретеха (штраф ремонта −Cor.b×5, эхо −2×Cor.b)">Cor.b</label>
+      <input type="number" name="system.cyber.scrapcode.corBonus" value="{{system.cyber.scrapcode.corBonus}}" min="0" max="20" class="wr-input-xs"/>
+    </div>
+
+    {{#if (or itemCyber.isScrapActive system.cyber.scrapcode.residualEcho)}}
+    <div class="weapon-row">
+      <label class="wr-label">Еретех</label>
+      <input type="text" name="system.cyber.scrapcode.ownerName" value="{{system.cyber.scrapcode.ownerName}}" class="wr-input-md" placeholder="Имя еретеха..."/>
+      <label class="wr-label" data-tooltip="Остаточное эхо Исповеди Скрапкода после обычного ремонта (−2×Cor.b до Техзорцизма)">
+        <input type="checkbox" name="system.cyber.scrapcode.residualEcho" {{#if system.cyber.scrapcode.residualEcho}}checked{{/if}}/>
+        Эхо Скрапкода
+      </label>
+      <button type="button" class="ix-cyber-clear-scrap ix-cy-btn" data-tooltip="Полностью очистить Скрапкод и эхо"><i class="fa-solid fa-broom"></i> Очистить</button>
+    </div>
+    {{/if}}
+
+    {{#if system.cyber.hacked.active}}
+    <div class="ix-cy-alert">
+      <span><i class="fa-solid fa-triangle-exclamation"></i> Статус взлома: <b>{{system.cyber.hacked.mode}}</b>{{#if system.cyber.hacked.by}} ({{system.cyber.hacked.by}}){{/if}}{{#if system.cyber.hacked.roundsLeft}} · осталось <b>{{system.cyber.hacked.roundsLeft}}</b> р.{{/if}}{{#if system.cyber.hacked.dos}} · порог перезапуска &gt;{{system.cyber.hacked.dos}} Усп.{{/if}}</span>
+      <button type="button" class="ix-cyber-clear-hack ix-cy-btn" data-tooltip="Снять блокировку / вернуть управление"><i class="fa-solid fa-power-off"></i> Снять</button>
+    </div>
+    {{/if}}
+
+    {{#if itemCyber.effectiveWardNotes}}
+    <div class="wprop-hint">Итоговое Инфограждение против Скрапкода/ИИ/Ксенотеха: <b>{{itemCyber.effectiveWardTotal}}</b> ({{itemCyber.effectiveWardNotes}}).</div>
+    {{/if}}
+  </div>
+</details>
+{{/if}}

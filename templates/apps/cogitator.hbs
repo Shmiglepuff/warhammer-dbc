@@ -19,8 +19,9 @@
     </div>
     <div class="cog-b-access">
       <label class="cog-b-crt"><input type="checkbox" name="clickable-tokens" {{#if clickableTokens}}checked{{/if}}/> Кликабельные токены (иначе только ввод команд)</label>
-      <label class="cog-b-crt"><input type="checkbox" name="hackable" {{#if hackable}}checked{{/if}}/> Можно взломать (Tech-Use)</label>
+      <label class="cog-b-crt"><input type="checkbox" name="hackable" {{#if hackable}}checked{{/if}}/> Можно взломать (Tech-Use + Security)</label>
       <label class="cog-b-crt">Защита <select name="security">{{#each securityOptions as |o|}}<option value="{{o.key}}" {{#if o.selected}}selected{{/if}}>{{o.label}} ({{o.modStr}})</option>{{/each}}</select></label>
+      <label class="cog-b-crt" data-tooltip="Инфограждение (DoomBC стр. 368): авто-Ст.У. защиты от вторжения и ноотургии">Инфограждение <input type="number" name="info-ward" value="{{infoWard}}" min="0" max="20" style="width:52px;"/></label>
     </div>
     <div class="cog-b-access">
       <span class="cog-b-access-lbl">Двоичный код (текст «техножрец») читают:</span>
@@ -107,9 +108,9 @@
   <div class="cog-status">
     {{#if asPlayer}}<span class="cog-asplayer">◉ ГЛАЗАМИ ИГРОКА</span>{{/if}}
     {{#if broadcasting}}<span class="cog-casting"><span class="led"></span>НА ЭКРАНАХ ИГРОКОВ <a data-act="caststop" data-tooltip="Остановить трансляцию">■ СТОП</a></span>{{/if}}
-    <span class="cog-sec">ЗАЩИТА: {{secLabel}}</span>
+    <span class="cog-sec">ЗАЩИТА: {{secLabel}}{{#if infoWard}} · ИНФ.{{infoWard}}{{/if}}</span>
     {{#if lockLeft}}<span class="cog-lock">БЛОКИРОВКА <b>{{lockLeft}}</b> С</span>{{/if}}
-    {{#if hackable}}<button type="button" class="cog-hackbtn" style="margin-top:0;padding:1px 8px;min-height:0;" data-act="hack" data-tooltip="Попытка взлома (Tech-Use)">⚡ Взлом</button>{{/if}}
+    {{#if hackable}}<button type="button" class="cog-hackbtn" style="margin-top:0;padding:1px 8px;min-height:0;" data-act="hack" data-tooltip="Попытка взлома (комб. Tech-Use + Security)">⚡ Взлом</button>{{/if}}
     {{#if isGM}}<button type="button" class="cog-hackbtn" style="margin-top:0;padding:1px 8px;min-height:0;" data-act="edit" data-tooltip="Режим правки">✎ Правка</button>{{/if}}
   </div>
   {{#if imageUrl}}<div class="cog-image-frame"><img class="cog-image" src="{{imageUrl}}" alt=""/></div>{{/if}}

@@ -106,6 +106,9 @@
 {{#if (eq item.type "smallCraft")}}
 {{> "systems/warhammer-dbc/templates/item/parts/small-craft.hbs"}}
 {{/if}}
+{{#if itemCyber.eligible}}
+{{> "systems/warhammer-dbc/templates/item/parts/shared/item-cyber.hbs"}}
+{{/if}}
 
     </div>
 

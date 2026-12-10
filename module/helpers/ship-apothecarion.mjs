@@ -183,29 +183,41 @@ function skillRankBonus(rank) {
 function findGroupSkill(actor, groupKey, specRe) {
   const arr = actor?.system?.groupSkills?.[groupKey];
   if (!Array.isArray(arr)) return null;
-  return arr.find(e => specRe.test(String(e?.spec || e?.name || ""))) || null;
+  const matches = arr.filter(e => specRe.test(String(e?.specialty || e?.spec || e?.name || "")));
+  if (!matches.length) return null;
+  return matches.sort((a, b) => skillRankBonus(b?.rank) - skillRankBonus(a?.rank))[0];
 }
 
+export const CHIEF_APOTHECARY_POST_TITLE = "Старший Апотекарий";
+export const RE_SENIOR_APOTHECARY_POST   = /старш\w*\s+апотекар|главн\w*\s+апотекар/i;
+export const RE_APOTHECARY_POST          = /старш\w*\s+апотекар|главн\w*\s+апотекар|апотекар|биологис|свежевател/i;
+
 /**
- * Резолвит Главного Апотекария (назначенного на пост Апотекариона или
- * среди офицеров корабля) и собирает его хирургический профиль.
+ * Резолвит Старшего Апотекария (назначенного на пост Апотекариона или
+ * в должности «Старший Апотекарий» / Апотекарий / Биологис на вкладке «Экипаж»)
+ * и собирает его хирургический профиль. Обычный «Старший Медикарий» не подменяет пост.
  */
 export function resolveChiefApothecary(shipActor, resolver = null) {
   const resolveDoc = resolver || ((u) => {
     try { return globalThis.fromUuidSync?.(u) ?? null; } catch (_e) { return null; }
   });
+  const officers = Array.isArray(shipActor?.system?.officers) ? shipActor.system.officers : [];
   let uuid = String(shipActor?.system?.apothecarion?.chiefUuid || "").trim();
   let source = uuid ? "post" : "";
-  if (!uuid) {
-    const officers = Array.isArray(shipActor?.system?.officers) ? shipActor.system.officers : [];
-    const hit = officers.find(o => o?.uuid && /апотекар|биологис|хирург|медик|свежевател/i.test(String(o.title || "")));
-    if (hit) { uuid = hit.uuid; source = "officer"; }
+  let officerId = "";
+  if (uuid) {
+    const linked = officers.find(o => o?.uuid === uuid && RE_APOTHECARY_POST.test(String(o.title || "")));
+    if (linked) officerId = linked.id || "";
+  } else {
+    const hit = officers.find(o => o?.uuid && RE_SENIOR_APOTHECARY_POST.test(String(o.title || "")))
+      || officers.find(o => o?.uuid && RE_APOTHECARY_POST.test(String(o.title || "")));
+    if (hit) { uuid = hit.uuid; source = "officer"; officerId = hit.id || ""; }
   }
   const doc = uuid ? resolveDoc(uuid) : null;
   const off = doc?.actor ?? doc;
   if (!off || !off.system?.characteristics) {
     return {
-      assigned: false, uuid: "", source: "", name: "", img: "icons/svg/mystery-man.svg",
+      assigned: false, uuid: "", source: "", officerId: "", name: "", img: "icons/svg/mystery-man.svg",
       medInt: 35, medAg: 35, medRank: "untrained", medBonus: -20,
       flAi: 25, flRank: "untrained", flBonus: -20,
       chymist: 25, toolBonus: 0, reductorBonus: 0,
@@ -224,7 +236,7 @@ export function resolveChiefApothecary(shipActor, resolver = null) {
   const medInt = intVal + medB;
   const medAg  = agVal + medB;
 
-  const flEntry = findGroupSkill(off, "forbiddenLore", /astartes\s*implant|имплант.*астартес|астартес|геносем/i)
+  const flEntry = findGroupSkill(off, "forbiddenLore", /astartes\s*implant|имплант\w*\s*астартес|астартес\s*имплант|геносем/i)
     || findGroupSkill(off, "forbiddenLore", /astartes|астартес/i);
   const flB  = flEntry ? skillRankBonus(flEntry.rank) : -20;
   const flAi = intVal + flB;
@@ -260,8 +272,8 @@ export function resolveChiefApothecary(shipActor, resolver = null) {
   if (hasMedMastery && hasFlMastery) badges.push("Mastery (Псевдо-Астартес)");
 
   return {
-    assigned: true, uuid, source,
-    name: off.name || "Апотекарий",
+    assigned: true, uuid, source, officerId,
+    name: off.name || CHIEF_APOTHECARY_POST_TITLE,
     img: off.img || "icons/svg/mystery-man.svg",
     actor: off,
     medInt, medAg, medRank: medSk.rank || "untrained", medBonus: medB,
@@ -272,6 +284,52 @@ export function resolveChiefApothecary(shipActor, resolver = null) {
     hasLegionSurgery, isConsortium, isBiologis, isFlayer,
     meetsSurgeonReq, badges
   };
+}
+
+/**
+ * Готовит синхронное назначение Старшего Апотекария в `system.apothecarion`
+ * и в ростер должностей `system.officers` (вкладка «Экипаж»).
+ */
+export function planAssignChiefApothecary(shipActor, { uuid = "", name = "", img = "" } = {}) {
+  const apothecarion = normalizeApothecarionState(shipActor?.system?.apothecarion);
+  const officers = Array.isArray(shipActor?.system?.officers)
+    ? shipActor.system.officers.map(o => ({ ...o }))
+    : [];
+  apothecarion.chiefUuid = String(uuid || "");
+  if (uuid) {
+    let slot = officers.find(o => RE_SENIOR_APOTHECARY_POST.test(String(o.title || "")))
+      || officers.find(o => RE_APOTHECARY_POST.test(String(o.title || "")));
+    if (!slot) {
+      slot = { id: makeId("off"), title: CHIEF_APOTHECARY_POST_TITLE, uuid: "", name: "", img: "" };
+      officers.push(slot);
+    }
+    slot.uuid = uuid;
+    slot.name = name || slot.name || "";
+    slot.img  = img  || slot.img  || "icons/svg/mystery-man.svg";
+  }
+  return { apothecarion, officers };
+}
+
+/**
+ * Готовит полное снятие Старшего Апотекария с поста: очищает `chiefUuid`
+ * и освобождает соответствующую должность Апотекария в `system.officers`,
+ * чтобы пост не восстанавливался автоматически после перерендера.
+ */
+export function planClearChiefApothecary(shipActor) {
+  const apothecarion = normalizeApothecarionState(shipActor?.system?.apothecarion);
+  apothecarion.chiefUuid = "";
+  const officers = Array.isArray(shipActor?.system?.officers)
+    ? shipActor.system.officers.map(o => {
+        const copy = { ...o };
+        if (RE_APOTHECARY_POST.test(String(copy.title || ""))) {
+          copy.uuid = "";
+          copy.name = "";
+          copy.img  = "";
+        }
+        return copy;
+      })
+    : [];
+  return { apothecarion, officers };
 }
 
 /** Безопасная нормализация данных system.apothecarion на корабле. */

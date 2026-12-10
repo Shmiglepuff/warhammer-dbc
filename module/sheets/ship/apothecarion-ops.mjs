@@ -395,7 +395,7 @@ export function openAddCohortDialog(sheet) {
   const batchOpts = [`<option value="">— без списания со склада (свободно) —</option>`]
     .concat(setBatches.map(b => {
       const m = getLineageMeta(b.lineage);
-      return `<option value="${esc(b.id)}">${esc(m.label)} · ${esc(PROGENOID_KINDS[b.kind]?.short || b.kind)} ×${b.qty}</option>`;
+      return `<option value="${esc(b.id)}" data-lineage="${esc(b.lineage)}" data-qty="${b.qty}">${esc(m.label)} · ${esc(PROGENOID_KINDS[b.kind]?.short || b.kind)} ×${b.qty}</option>`;
     })).join("");
   const protoOpts = Object.values(ASCENSION_PROTOCOLS)
     .filter(p => !p.settingKey || config[p.settingKey])
@@ -411,11 +411,39 @@ export function openAddCohortDialog(sheet) {
         <label><span>Линия геносемени</span><select id="ch-lin">${lineageSelectOptions("XIII")}</select></label>
         <label><span>Протокол вознесения</span><select id="ch-proto">${protoOpts}</select></label>
       </div>
+      <div id="ch-lin-hint" class="shx-apo-note" style="display:none">Линия жёстко определяется выбранным геносеменем со склада: из прогеноида одного легиона вырастают Астартес только этой линии (для смешения двух линий используйте «Химерную спайку»).</div>
+      ${config.shipApothecarionHeresy ? `<label id="ch-sec-wrap" style="display:none"><span>Вторая линия для Химерной спайки</span><select id="ch-sec"><option value="">— выберите вторую линию —</option>${lineageSelectOptions("")}</select></label>` : ""}
       <div class="shx-apo-grid2">
         <label><span>Число рекрутов</span><input id="ch-rec" type="number" min="1" max="500" value="20"/></label>
         <label><span>Комплектов геносемени</span><input id="ch-sets" type="number" min="1" max="500" value="10"/></label>
       </div>
     </div>`,
+    render: (html) => {
+      const sync = () => {
+        const $sel = html.find("#ch-batch option:selected");
+        const batchId = String(html.find("#ch-batch").val() || "");
+        const lin = String($sel.data("lineage") || "");
+        const qty = Number($sel.data("qty")) || 0;
+        const $lin = html.find("#ch-lin");
+        if (batchId && lin) {
+          $lin.val(lin).prop("disabled", true);
+          html.find("#ch-lin-hint").show();
+          if (qty > 0) {
+            const $sets = html.find("#ch-sets");
+            $sets.attr("max", qty);
+            if ((Number($sets.val()) || 1) > qty) $sets.val(qty);
+          }
+        } else {
+          $lin.prop("disabled", false);
+          html.find("#ch-lin-hint").hide();
+          html.find("#ch-sets").attr("max", 500);
+        }
+        const proto = String(html.find("#ch-proto").val() || "classic");
+        html.find("#ch-sec-wrap").toggle(proto === "chimeric");
+      };
+      html.find("#ch-batch, #ch-proto").on("change", sync);
+      sync();
+    },
     buttons: {
       ok: {
         icon: '<i class="fas fa-users"></i>', label: "Сформировать когорту",
@@ -426,6 +454,7 @@ export function openAddCohortDialog(sheet) {
           let sets = Math.max(1, Number(html.find("#ch-sets").val()) || 1);
           const recruits = Math.max(1, Number(html.find("#ch-rec").val()) || 1);
           const protocol = String(html.find("#ch-proto").val() || "classic");
+          const secondaryLineage = protocol === "chimeric" ? String(html.find("#ch-sec").val() || "") : "";
           if (batchId) {
             const b = cur.vault.find(x => x.id === batchId);
             if (b) {
@@ -437,14 +466,17 @@ export function openAddCohortDialog(sheet) {
           const cohort = {
             id: foundry.utils.randomID(),
             name: String(html.find("#ch-name").val() || "Когорта").trim(),
-            lineage, protocol, recruits, geneSets: sets,
+            lineage, secondaryLineage, protocol, recruits, geneSets: sets,
             status: "queued", results: null, ts: Date.now()
           };
           cur.cohorts.unshift(cohort);
+          const linLabel = secondaryLineage && secondaryLineage !== lineage
+            ? `${getLineageMeta(lineage).label} + ${getLineageMeta(secondaryLineage).label}`
+            : getLineageMeta(lineage).label;
           cur = pushApothecarionLog(cur, {
             kind: "cohort", tone: "ok",
             title: `Сформирована когорта «${cohort.name}»`,
-            text: `${recruits} рекрутов, ${sets} компл. (${getLineageMeta(lineage).label}).`
+            text: `${recruits} рекрутов, ${sets} компл. (${linLabel}).`
           });
           await persistApoState(sheet, cur);
         }
@@ -503,7 +535,7 @@ export async function graduateCohortBrother(sheet, cohortId) {
   if (!c || !c.results?.survived) return ui.notifications.warn("В этой когорте нет выживших выпускников.");
   const fakeAsp = {
     name: `Брат из «${c.name}»`,
-    age: 18, lineage: c.lineage, protocol: c.protocol,
+    age: 18, lineage: c.lineage, secondaryLineage: c.secondaryLineage || "", protocol: c.protocol,
     lostOrgans: [], statPenalties: c.protocol === "raptor" ? { int: -5, fel: -5, wp: -10 } : {},
     corruption: ASCENSION_PROTOCOLS[c.protocol]?.corruptionGain || 0,
     loyaltySessions: 10,
@@ -523,7 +555,7 @@ export function openAddFarmDialog(sheet) {
   const state = normalizeApothecarionState(sheet.actor.system?.apothecarion);
   const progs = state.vault.filter(b => b.kind === "progenoid");
   const opts = [`<option value="">— без списания со склада —</option>`]
-    .concat(progs.map(b => `<option value="${esc(b.id)}">${esc(getLineageMeta(b.lineage).label)} ×${b.qty}</option>`)).join("");
+    .concat(progs.map(b => `<option value="${esc(b.id)}" data-lineage="${esc(b.lineage)}" data-qty="${b.qty}">${esc(getLineageMeta(b.lineage).label)} ×${b.qty}</option>`)).join("");
   new Dialog({
     title: "Заложить Ферму Геносемени (стр. 488)",
     content: `<div class="shx-apo-dlg">
@@ -535,6 +567,28 @@ export function openAddFarmDialog(sheet) {
       </div>
       ${config.shipApothecarionPrimaris ? `<label><span>Поколение</span><select id="fm-gen"><option value="firstborn">Перворождённый</option><option value="primaris">Примарис</option></select></label>` : ""}
     </div>`,
+    render: (html) => {
+      const sync = () => {
+        const $sel = html.find("#fm-batch option:selected");
+        const batchId = String(html.find("#fm-batch").val() || "");
+        const lin = String($sel.data("lineage") || "");
+        const qty = Number($sel.data("qty")) || 0;
+        const $lin = html.find("#fm-lin");
+        if (batchId && lin) {
+          $lin.val(lin).prop("disabled", true);
+          if (qty > 0) {
+            const $qty = html.find("#fm-qty");
+            $qty.attr("max", qty);
+            if ((Number($qty.val()) || 1) > qty) $qty.val(qty);
+          }
+        } else {
+          $lin.prop("disabled", false);
+          html.find("#fm-qty").attr("max", 100);
+        }
+      };
+      html.find("#fm-batch").on("change", sync);
+      sync();
+    },
     buttons: {
       ok: {
         icon: '<i class="fas fa-seedling"></i>', label: "Запустить цикл",

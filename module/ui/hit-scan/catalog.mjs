@@ -77,6 +77,10 @@ export const SCAN_PROFILES = {
     key: "astartes-primaris", label: "Астартес Примарис", code: "PRIMARIS // MK-X",
     src: p("scan-astartes-primaris.webp"), bareSrc: p("scan-astartes-bare.webp")
   },
+  "astartes-pureseeded": {
+    key: "astartes-pureseeded", label: "Чистокровный Астартес", code: "HERESY // PURE-SEEDED",
+    src: p("scan-astartes-pureseeded.webp"), bareSrc: p("scan-astartes-bare.webp")
+  },
   "astartes-terminator": {
     key: "astartes-terminator", label: "Астартес Терминатор", code: "ASTARTES // TERMINATOR",
     src: p("scan-astartes-terminator.webp"), bareSrc: p("scan-astartes-bare.webp")
@@ -228,6 +232,7 @@ export const SUBRACE_SIGNATURES = {
   inheritor:        { tag: "INHERITOR", label: "Наследник",        profile: "sub-inheritor" },
   saintBlood:       { tag: "SAINT",     label: "Кровь Святого",    profile: "sub-saintblood" },
   primaris:         { tag: "MK-X",      label: "Примарис",         profile: "astartes-primaris" },
+  pureSeeded:       { tag: "HERESY",    label: "Чистокровный",     profile: "astartes-pureseeded" },
   pariah:           { tag: "NULL",      label: "Пария",            profile: "sub-pariah" },
   discordant:       { tag: "HAYWIRE",   label: "Дискордант",       profile: "sub-discordant" },
   navigator:        { tag: "NAVIGATOR", label: "Навигатор",        profile: "sub-navigator" },

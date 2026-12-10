@@ -32,6 +32,29 @@ function makeCharacterCharDamage() {
   return Object.fromEntries(CHARACTER_CHAR_KEYS.map(k => [k, 0]));
 }
 
+function makeItemCyberDefaults() {
+  return {
+    infoWard: 0,
+    wardedBy: "",
+    noosphereLinked: false,
+    electronicSecurity: "none",
+    scrapcode: {
+      state: "none",
+      dos: 0,
+      corBonus: 0,
+      ownerName: "",
+      residualEcho: false
+    },
+    hacked: {
+      active: false,
+      mode: "",
+      by: "",
+      dos: 0,
+      roundsLeft: 0
+    }
+  };
+}
+
 function makeCharacterSkills() {
   return Object.fromEntries(CHARACTER_SKILL_KEYS.map(k => [k, {
     rank: "untrained",
@@ -165,6 +188,16 @@ function makeCharacterActorDefaults(overrides = {}) {
     energy: {
       value: 0,
       max: 0
+    },
+    noosphere: {
+      connected: true,
+      env: "standard",
+      peersCount: 1,
+      voxNetwork: "",
+      voxWard: 0,
+      scannedRound: false,
+      infoWhisperX: 0,
+      techsorcismWardBonus: 0
     },
     geneSeed: {
       origin: "",
@@ -340,7 +373,8 @@ export const SYSTEM_DEFAULTS = {
       "damageStates": [],
       "notes": "",
       "gmNotes": "",
-      "availability": 0
+      "availability": 0,
+      "cyber": makeItemCyberDefaults()
     },
     "horde": {
       "speciesName": "",
@@ -605,7 +639,8 @@ export const SYSTEM_DEFAULTS = {
         "unnaturalSMod": 0,
         "skillBonuses": [],
         "grantTraits": []
-      }
+      },
+      "cyber": makeItemCyberDefaults()
     },
     "vehicleTrait": {
       "book": "",
@@ -917,7 +952,8 @@ export const SYSTEM_DEFAULTS = {
       "installedOn": "",
       "modGroup": "",
       "requirement": "",
-      "damageSubtype": ""
+      "damageSubtype": "",
+      "cyber": makeItemCyberDefaults()
     },
     "weaponMod": {
       "book": "",
@@ -1109,7 +1145,8 @@ export const SYSTEM_DEFAULTS = {
       "chosenGod": "",
       "heroTrance": false,
       "unknownRoll": 0,
-      "retreatCount": 0
+      "retreatCount": 0,
+      "cyber": makeItemCyberDefaults()
     },
     "armorMod": {
       "book": "",
@@ -1213,7 +1250,8 @@ export const SYSTEM_DEFAULTS = {
       "quality": "common",
       "availability": 2,
       "weight": 0,
-      "drukhari": false
+      "drukhari": false,
+      "cyber": makeItemCyberDefaults()
     },
     "gear": {
       "book": "",
@@ -1268,7 +1306,8 @@ export const SYSTEM_DEFAULTS = {
       "eldar": false,
       "folderPath": [],
       "installed": "",
-      "toolCategory": ""
+      "toolCategory": "",
+      "cyber": makeItemCyberDefaults()
     },
     "drug": {
       "book": "",
@@ -1418,7 +1457,8 @@ export const SYSTEM_DEFAULTS = {
         "backSlot": false,
         "comfort": ""
       },
-      "worn": ""
+      "worn": "",
+      "cyber": makeItemCyberDefaults()
     },
     "cybernetic": {
       "book": "",
@@ -1487,7 +1527,8 @@ export const SYSTEM_DEFAULTS = {
         "equipped": false,
         "status": "inactive"
       },
-      "weaponProps": []
+      "weaponProps": [],
+      "cyber": makeItemCyberDefaults()
     },
     "talent": {
       "book": "",
@@ -1580,6 +1621,7 @@ export const SYSTEM_DEFAULTS = {
       "notes": "",
       "testChar": "wp",
       "testMod": 0,
+      "severity": 0,
       "benefit": "",
       "cost": 0,
       "effects": {
@@ -1702,7 +1744,8 @@ export const SYSTEM_DEFAULTS = {
         "equipped": false,
         "status": "inactive"
       },
-      "weaponProps": []
+      "weaponProps": [],
+      "cyber": makeItemCyberDefaults()
     },
     "psychicPower": {
       "description": "",

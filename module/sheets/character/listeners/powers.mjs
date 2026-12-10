@@ -9,6 +9,17 @@ import { PSY_DISCIPLINES, TECH_DISCIPLINES } from "../../../constants/discipline
 import { openLibraryBrowser } from "../../../apps/library-browser.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { computeTechUpkeepSummary } from "../../../helpers/tech-preview.mjs";
+import { getItemCyberBlockWarning } from "../../../helpers/noosphere-hacking.mjs";
+import { openCyberHackConsole } from "../../../apps/cyber-hack-console.mjs";
+import {
+  openElectooRechargeDialog,
+  openInfoSpeechDialog,
+  openInfoWardingDialog,
+  openNoosphericControlDialog,
+  postInfoSight,
+  runNoosphericScan,
+  runTechnomysticAction
+} from "../noosphere-actions.mjs";
 import { buildPsySustainUpdate } from "../shared.mjs";
 import { toggleTechSustain } from "../tech-rules.mjs";
 
@@ -190,24 +201,62 @@ export function bindPowers(html) {
     const cog = this.actor.system.cognition || { value: 0, max: 0, regen: 0 };
     const regen = Math.max(0, Number(cog.regen) || 0);
     const upkeep = computeTechUpkeepSummary(this.actor);
-    const net = Math.max(0, regen - upkeep.cogTotal);
     const cur = Math.max(0, Number(cog.value) || 0);
     const max = Math.max(0, Number(cog.max) || 0);
-    const nv = Math.min(max, cur + net);
-    await this.actor.update({ "system.cognition.value": nv });
-    const parts = [`Когниция: ${cur} → ${nv}/${max} (+${regen} реген`];
-    if (upkeep.cogTotal > 0) parts.push(`− ${upkeep.cogTotal} поддержание = +${net}`);
-    let note = `${parts.join(" ")})`;
+    // DoomBC Core стр. 367: сначала регенерация ½I.b до максимума, ЗАТЕМ оплата Процессов и среды Ноосферы.
+    const afterRegen = max > 0 ? Math.min(max, cur + regen) : (cur + regen);
+    const nv = Math.max(0, afterRegen - upkeep.cogTotal);
+    const upd = { "system.cognition.value": nv };
+    if (this.actor.system.noosphere?.scannedRound) upd["system.noosphere.scannedRound"] = false;
+    await this.actor.update(upd);
+    const parts = [`Когниция: ${cur} + ${regen} → ${afterRegen}`];
+    if (upkeep.cogTotal > 0) parts.push(`− ${upkeep.cogTotal} поддержание = ${nv}/${max}`);
+    else parts.push(`(${nv}/${max})`);
+    let note = parts.join(" ");
+    if (afterRegen < upkeep.cogTotal) note += " · ⚠ Нехватка Когниции: отключите лишние Процессы!";
     if (upkeep.energyTotal > 0) note += ` · ⚠ Поддержание Процессов требует ${upkeep.energyTotal} ⚡/ход!`;
     ui.notifications?.info?.(note);
   });
-  html.find(".tech-scan-btn").click(() => {
-    // Ноосферное Сканирование (стр. 367): тест Tech-Use (P) — от Восприятия, а не Интеллекта!
-    const sk  = this.actor.system.skills?.techUse;
-    const rankBon = SKILL_RANKS[sk?.rank ?? "untrained"]?.bonus ?? -20;
-    const perTot = this.actor.system.characteristics?.per?.total ?? 0;
-    const misc   = Number(sk?.misc) || 0;
-    this._rollSkill("📡 Ноосферное Сканирование (Tech-Use P)", perTot + rankBon + misc, "per");
+  html.find(".tech-scan-btn").click(ev => {
+    ev.preventDefault();
+    runNoosphericScan(this.actor, { quick: Boolean(ev.shiftKey) });
+  });
+  html.find(".tech-electoo-btn").click(ev => {
+    ev.preventDefault();
+    openElectooRechargeDialog(this.actor);
+  });
+  // ── Ноосфера: подключение, среда, жрецы, 5 действий, Консоль Взлома, Техномистик ──
+  html.find(".noos-connect-cb").change(ev => {
+    ev.stopPropagation();
+    const on = Boolean(ev.currentTarget.checked);
+    const upd = { "system.noosphere.connected": on };
+    if (!on) upd["system.noosphere.scannedRound"] = false;
+    this.actor.update(upd);
+  });
+  html.find(".noos-env-select").change(ev => {
+    ev.stopPropagation();
+    this.actor.update({ "system.noosphere.env": String(ev.currentTarget.value || "standard") });
+  });
+  html.find(".noos-peers-select").change(ev => {
+    ev.stopPropagation();
+    this.actor.update({ "system.noosphere.peersCount": Math.max(1, parseInt(ev.currentTarget.value, 10) || 1) });
+  });
+  html.find(".noos-action-btn").click(ev => {
+    ev.preventDefault();
+    const act = ev.currentTarget.dataset.action;
+    if (act === "inforech") return openInfoSpeechDialog(this.actor);
+    if (act === "infosight") return postInfoSight(this.actor);
+    if (act === "nooscan") return runNoosphericScan(this.actor, { quick: Boolean(ev.shiftKey) });
+    if (act === "nooscontrol") return openNoosphericControlDialog(this.actor);
+    if (act === "infoguard") return openInfoWardingDialog(this.actor);
+  });
+  html.find(".cyber-hack-console-btn").click(ev => {
+    ev.preventDefault();
+    openCyberHackConsole(this.actor);
+  });
+  html.find(".tech-talent-act-btn").click(ev => {
+    ev.preventDefault();
+    runTechnomysticAction(this.actor, ev.currentTarget.dataset.kind);
   });
   // Кнопки генерации ⚙/⚡ от имплантов Кибернетики Механикум
   html.find(".tech-gen-btn").click(ev => {
@@ -241,9 +290,21 @@ export function bindPowers(html) {
     if (item) await item.update({ "system.equipped": equipped });
   });
 
-  html.find(".weapon-attack-roll").click(ev => {
+  html.find(".weapon-attack-roll").click(async ev => {
     const item = this.actor.items.get(ev.currentTarget.dataset.itemId);
     if (!item) return;
+    const cyberWarn = getItemCyberBlockWarning(item, this.actor);
+    if (cyberWarn) {
+      const ok = await foundry.applications.api.DialogV2.confirm({
+        window: { title: "Оружие выведено из строя / заражено Скрапкодом" },
+        classes: ["warhammer-dbc", "wh-holo"],
+        rejectClose: false,
+        content: `<p>${esc(cyberWarn)}</p><p>Всё равно открыть диалог атаки (например, по решению ГМа)?</p>`,
+        yes: { label: "Продолжить" },
+        no:  { label: "Отмена" }
+      });
+      if (!ok) return;
+    }
     // Стрельба по клику: у стрелкового/метательного оружия без уже выбранной
     // цели — сперва прицеливание перекрестием, диалог откроется по выбору цели.
     // Ближний бой и уже назначенная цель — сразу диалог (прежнее поведение).

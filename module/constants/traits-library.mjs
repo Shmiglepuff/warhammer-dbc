@@ -435,6 +435,24 @@ export const PRIMARIS_RACE_TRAITS = (SUBRACE_DATA.primaris?.traits || []).map(tr
   }
 }));
 
+export const PURE_SEEDED_RACE_TRAITS = (SUBRACE_DATA.pureSeeded?.traits || []).map(tr => ({
+  name: tr.name,
+  type: "trait",
+  img: IMG,
+  folder: "Чистокровный",
+  folderParent: "Трейты рас",
+  system: {
+    description: "",
+    benefit: tr.benefit || "",
+    source: "Чистокровный",
+    hasRating: Boolean(tr.hasRating),
+    rating: Number(tr.rating) || 0,
+    hasRating2: false,
+    rating2: 0,
+    effects: { ...FX0, ...(tr.effects || {}) }
+  }
+}));
+
 // «Жабья Книга Псайкеров» (автор — Жаба): трейт Истинной Веры — доступ к Чудесам Веры.
 TRAIT_LIBRARY.push(T(TOAD_TRUE_FAITH.name, 0, false, TOAD_TRUE_FAITH.intro,
   TOAD_TRUE_FAITH.desc + " ◆ Источник: «Жабья Книга Псайкеров», автор — Жаба.\n\n" + TRUE_FAITH_BOOK_NOTES, "Жабья Книга"));

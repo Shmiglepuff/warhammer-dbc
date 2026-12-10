@@ -1,0 +1,52 @@
+{{!-- Интерактивная консоль Ноосферы, Инфограждения и Кибервойны (DoomBC Core, стр. 367–388) --}}
+<section class="tcx-noos-panel">
+  <div class="tcx-noos-head">
+    <span class="tcx-strip-l"><i class="fa-solid fa-network-wired"></i> НООСФЕРА И КИБЕРВОЙНА</span>
+    <label class="tcx-switch {{#if noosphere.connected}}is-active{{/if}}" data-tooltip="Свободное действие: подключиться к Ноосфере или отключиться (отключение обнуляет бонус Virtual Memory, стр. 105, 368)">
+      <input type="checkbox" class="noos-connect-cb" {{#if noosphere.connected}}checked{{/if}}/>
+      <span class="tcx-led"></span><span>{{#if noosphere.connected}}Подключён{{else}}Отключён{{/if}}</span>
+    </label>
+    <select class="noos-env-select tcx-noos-sel" data-tooltip="Среда Ноосферы (стр. 368): Пустоши 2 ⚙ (1/2/3+ жрецов), Ксеноосфера 1 ⚙, Эмиттеры −1 ⚙">
+      {{#each noosphere.envOptions as |e|}}
+      <option value="{{e.key}}" {{#if e.selected}}selected{{/if}}>{{e.label}}</option>
+      {{/each}}
+    </select>
+    {{#if noosphere.showPeers}}
+    <select class="noos-peers-select tcx-noos-sel" data-tooltip="Число техножрецов, совместно генерирующих Ноосферу в Когнитивных Пустошах (1 → 2⚙, 2 → 1⚙, 3+ → 0⚙)">
+      <option value="1" {{#if (eq noosphere.peersCount 1)}}selected{{/if}}>1 жрец (2⚙)</option>
+      <option value="2" {{#if (eq noosphere.peersCount 2)}}selected{{/if}}>2 жреца (1⚙)</option>
+      <option value="3" {{#if (gte noosphere.peersCount 3)}}selected{{/if}}>3+ жрецов (0⚙)</option>
+    </select>
+    {{/if}}
+    {{#if noosphere.upkeep}}
+    <span class="tcx-noos-cost" data-tooltip="Стоимость среды Ноосферы в начале Хода (включена в поддержание Когниции)">−{{noosphere.upkeep}}⚙/ход</span>
+    {{/if}}
+    {{#if noosphere.uplinkModStr}}
+    <span class="tcx-noos-tag" data-tooltip="Модификатор Качества Ноосферного Подключения на тесты работы с Ноосферой (стр. 20)">Аплинк {{noosphere.uplinkModStr}}</span>
+    {{/if}}
+    {{#if noosphere.scannedRound}}
+    <span class="tcx-noos-tag is-on" data-tooltip="Ноосферное Сканирование активно до начала следующего Хода (позволяет Избегать Незримых техноатак)">📡 Скан активен</span>
+    {{/if}}
+    {{#if noosphere.techsorcismWardBonus}}
+    <span class="tcx-noos-tag is-on" data-tooltip="Оберег Техзорцизма активен: +{{noosphere.techsorcismWardBonus}} к Инфограждению предметов против Скрапкода, ИИ и ксенотеха">✨ Оберег +{{noosphere.techsorcismWardBonus}}</span>
+    {{/if}}
+  </div>
+
+  <div class="tcx-noos-acts">
+    {{#each noosphereActions as |a|}}
+    <button type="button" class="noos-action-btn tcx-noos-btn" data-action="{{a.key}}" data-tooltip="{{a.desc}}">{{a.label}}</button>
+    {{/each}}
+    <button type="button" class="cyber-hack-console-btn tcx-noos-btn is-hack" data-tooltip="Консоль Взлома: Электронный взлом (Tech-Use+Security), Нумерика, Перехват Вокса, Скрапкод, Техзорцизм и Ремонт Скрапкода">
+      <i class="fa-solid fa-terminal"></i> Консоль Взлома
+    </button>
+    {{#if noosphere.hasOverclock}}
+    <button type="button" class="tech-talent-act-btn tcx-noos-btn is-tal" data-kind="overclock" data-tooltip="Разгон / Overclock (стр. 106): 1/Ход своб., −1⚡ → +до I.b ⚙ (2 урона в I за каждую ⚙)">🔥 Разгон</button>
+    {{/if}}
+    {{#if noosphere.hasCloudCognition}}
+    <button type="button" class="tech-talent-act-btn tcx-noos-btn is-tal" data-kind="cloudCognition" data-tooltip="Облачная Когниция (стр. 105): 1/Ход своб., Tech-Use(I)+0 → передать до 2 ⚙ союзнику в Ноосфере">☁ Передать ⚙</button>
+    {{/if}}
+    {{#if noosphere.hasMotiveEucharist}}
+    <button type="button" class="tech-talent-act-btn tcx-noos-btn is-tal" data-kind="motiveEucharist" data-tooltip="Мотивное Причастие (стр. 105): 1/Ход своб. → передать до 3 ⚡ союзнику в контакте">⚡ Передать ⚡</button>
+    {{/if}}
+  </div>
+</section>

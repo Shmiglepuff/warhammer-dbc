@@ -22,7 +22,7 @@
           {{#each gearForcefields as |f|}}
           <tr class="item-row shield-row shield-row-{{f.statusKey}} {{#if f.equipped}}item-row-equipped{{/if}}" data-item-id="{{f.id}}">
             <td class="shield-status-cell"><span class="shield-status-dot shield-dot-{{f.statusKey}}" data-tooltip="{{f.statusLabel}}">{{f.statusIcon}}</span></td>
-            <td class="item-name-cell">{{f.name}}</td>
+            <td class="item-name-cell">{{f.name}}{{#each f.cyberBadges as |cb|}} <span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}</td>
             <td class="shield-nature-cell">
               {{#if (eq f.shieldNature "technological")}}<span class="shield-nature-tech" data-tooltip="Технологический"><i class="fa-solid fa-microchip" aria-hidden="true"></i></span>{{else}}<span class="shield-nature-warp" data-tooltip="Чародейский"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></span>{{/if}}
             </td>
@@ -85,7 +85,7 @@
       <tbody>
         {{#if gearGear.length}}
           {{#each gearGear as |g|}}
-          <tr class="item-row" data-item-id="{{g.id}}"><td class="item-name-cell"><img class="gx-img" src="{{g.img}}" alt=""/>{{g.name}}</td><td class="gear-desc-cell"{{#if g.summaryFull}} data-tooltip="{{g.summaryFull}}"{{/if}}>{{#if g.summary}}{{g.summary}}{{else}}—{{/if}}</td><td>{{g.quantity}}</td><td>{{g.weight}}</td><td>{{g.totalWeight}}</td></tr>
+          <tr class="item-row" data-item-id="{{g.id}}"><td class="item-name-cell"><img class="gx-img" src="{{g.img}}" alt=""/>{{g.name}}{{#each g.cyberBadges as |cb|}} <span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}</td><td class="gear-desc-cell"{{#if g.summaryFull}} data-tooltip="{{g.summaryFull}}"{{/if}}>{{#if g.summary}}{{g.summary}}{{else}}—{{/if}}</td><td>{{g.quantity}}</td><td>{{g.weight}}</td><td>{{g.totalWeight}}</td></tr>
           {{/each}}
         {{else}}
           <tr class="items-empty"><td colspan="5"><div class="gx-empty"><span class="gx-empty-ic" aria-hidden="true"><i class="fa-solid fa-toolbox"></i></span><div class="gx-empty-txt"><b>Нет снаряжения</b><small>Добавьте экипировку из библиотеки или создайте предмет</small></div><div class="gx-empty-acts"><button type="button" class="gear-lib-btn gx-empty-btn" data-tooltip="Выбрать оружие, броню или снаряжение из библиотеки"><i class="fa-solid fa-book-open"></i> Из библиотеки</button><button type="button" class="add-item-btn gx-empty-btn"><i class="fa-solid fa-plus"></i> Добавить</button></div></div></td></tr>
@@ -131,7 +131,7 @@
       <tbody>
         {{#if gearTools.length}}
           {{#each gearTools as |t|}}
-          <tr class="item-row" data-item-id="{{t.id}}"><td class="item-name-cell"><img class="gx-img" src="{{t.img}}" alt=""/>{{t.name}}</td><td class="gear-desc-cell"{{#if t.summaryFull}} data-tooltip="{{t.summaryFull}}"{{/if}}>{{#if t.summary}}{{t.summary}}{{else}}—{{/if}}</td><td>{{t.quantity}}</td><td>{{t.weight}}</td></tr>
+          <tr class="item-row" data-item-id="{{t.id}}"><td class="item-name-cell"><img class="gx-img" src="{{t.img}}" alt=""/>{{t.name}}{{#each t.cyberBadges as |cb|}} <span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}</td><td class="gear-desc-cell"{{#if t.summaryFull}} data-tooltip="{{t.summaryFull}}"{{/if}}>{{#if t.summary}}{{t.summary}}{{else}}—{{/if}}</td><td>{{t.quantity}}</td><td>{{t.weight}}</td></tr>
           {{/each}}
         {{else}}
           <tr class="items-empty"><td colspan="4"><div class="gx-empty"><span class="gx-empty-ic" aria-hidden="true"><i class="fa-solid fa-wrench"></i></span><div class="gx-empty-txt"><b>Нет инструментов</b><small>Добавьте наборы инструментов из библиотеки или вручную</small></div><div class="gx-empty-acts"><button type="button" class="gear-lib-btn gx-empty-btn" data-tooltip="Выбрать оружие, броню или снаряжение из библиотеки"><i class="fa-solid fa-book-open"></i> Из библиотеки</button><button type="button" class="add-item-btn gx-empty-btn"><i class="fa-solid fa-plus"></i> Добавить</button></div></div></td></tr>

@@ -1,6 +1,11 @@
 // module/boot/vehicle-seats.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
 import { handleSectorFleetSocket } from "../apps/sector-drawer.mjs";
-import { installGmRelay, registerGmRequestHandler } from "../helpers/socket-auth.mjs";
+import {
+  installGmRelay,
+  registerGmRequestHandler,
+  validateCyberItemPatch,
+  resolveAuthorizedScene
+} from "../helpers/socket-auth.mjs";
 import { resolveActor } from "../helpers/actor-resolve.mjs";
 
 // ── GM-релей: посадка игрока в чужую технику/корабль, флот сектора, дневник когитатора ──
@@ -207,6 +212,24 @@ Hooks.once("ready", () => {
       else { (page.entries ||= {})[requester.id] = text; }   // всегда под id отправителя
       await j.update({ "flags.warhammer-dbc.cogitator.pages": pages });
     });
+  });
+
+  registerGmRequestHandler("whCyberItemPatch", async (data, requester) => {
+    if (!requester || typeof data?.actorUuid !== "string" || typeof data?.itemId !== "string") return;
+    const doc = await fromUuid(data.actorUuid);
+    const actor = doc?.actor ?? doc;
+    const token = doc?.documentName === "Token" ? doc : null;
+    const item = actor?.items?.get?.(data.itemId);
+    if (!actor || !item) return;
+    const scene = resolveAuthorizedScene(token?.parent?.id || data.sceneId || null, { scenes: game.scenes, requester });
+    const res = validateCyberItemPatch(
+      { userId: requester.id, patch: data.patch },
+      { users: game.users, actor, item, token, combat: game.combat, scene }
+    );
+    if (!res.ok) {
+      return console.warn(`Warhammer DBC | whCyberItemPatch отклонён (${requester.name}): ${res.reason}`);
+    }
+    await item.update(res.patch);
   });
 });
 

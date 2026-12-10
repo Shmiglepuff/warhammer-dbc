@@ -231,22 +231,25 @@ export async function startOfTurn(actor) {
   }
   if (c.pinned && !c.unconscious) lines.push(`📌 Подавлен: в укрытии — только одно ОД и −20 BS; вне укрытия — все действия на поиск укрытия.`);
 
-  // Техножрец / Техночудеса (стр. 367): в начале Хода регенерация Когниции (½I.b ▲) минус цена
-  // поддерживаемых Процессов (включая ½ ⚙, X, Noospheric Piety, Digital Revelation) и Славословий,
-  // а также списание Энергии на энергоёмкие Процессы (включая Таинства Криптеков).
+  // Техножрец / Техночудеса (стр. 367–368): в начале Хода регенерация Когниции (½I.b ▲ до макс.)
+  // минус цена поддерживаемых Процессов, Славословий и среды Ноосферы (Пустоши / Ксеноосфера),
+  // сброс активного Ноосферного Сканирования и списание Энергии на энергоёмкие Процессы.
   const hasActiveTechPowers = [...(actor.items || [])].some(it => it.type === "techPower" && (it.system?.sustained || it.system?.compiled));
   if ((actor.system.isTechpriest || hasActiveTechPowers) && !c.unconscious) {
     const summary = computeTechUpkeepSummary(actor);
     const techUpd = {};
+    if (actor.system.noosphere?.scannedRound) {
+      techUpd["system.noosphere.scannedRound"] = false;
+    }
     if (actor.system.isTechpriest) {
       const cog = actor.system.cognition || { value: 0, max: 0, regen: 0 };
       const regen = Number(cog.regen) || Math.ceil((actor.system.characteristics?.int?.bonus ?? 0) / 2);
       const upkeep = summary.cogTotal;
       const curCog = Number(cog.value) || 0;
       const maxCog = Number(cog.max) || 0;
-      const rawCog = Math.max(0, curCog + regen - upkeep);
-      const nextCog = maxCog > 0 ? Math.min(maxCog, rawCog) : rawCog;
-      const cogDeficit = (curCog + regen) < upkeep ? ` <span class="roll-failure">(нехватка Когниции!)</span>` : "";
+      const afterRegen = maxCog > 0 ? Math.min(maxCog, curCog + regen) : (curCog + regen);
+      const nextCog = Math.max(0, afterRegen - upkeep);
+      const cogDeficit = afterRegen < upkeep ? ` <span class="roll-failure">(нехватка Когниции — отключите лишние Процессы!)</span>` : "";
       if (nextCog !== curCog || upkeep > 0) {
         techUpd["system.cognition.value"] = nextCog;
         const cogNames = summary.items
@@ -254,9 +257,10 @@ export async function startOfTurn(actor) {
           .map(it => {
             const short = esc(it.name.split("/")[0].trim());
             if (it.kind === "slavoslovie") return `${short} (Славосл.)`;
+            if (it.kind === "noosphere") return `Ноосфера: ${short}`;
             return it.half && !it.cog ? `${short} (½)` : short;
           });
-        lines.push(`⚙️ Когниция: ${curCog} + ${regen} (реген)${upkeep ? ` − ${upkeep} (${cogNames.join(", ")})` : ""} → <b>${nextCog}${maxCog > 0 ? `/${maxCog}` : ""}</b>.${cogDeficit}`);
+        lines.push(`⚙️ Когниция: ${curCog} + ${regen} (реген → ${afterRegen})${upkeep ? ` − ${upkeep} (${cogNames.join(", ")})` : ""} → <b>${nextCog}${maxCog > 0 ? `/${maxCog}` : ""}</b>.${cogDeficit}`);
       }
     }
     if (summary.energyTotal > 0 && actor.system.energy) {
@@ -267,12 +271,31 @@ export async function startOfTurn(actor) {
       const enNames = summary.items
         .filter(it => it.energy > 0)
         .map(it => `${esc(it.name.split("/")[0].trim())} (${it.energy}⚡)`);
-      const deficit = curEn < summary.energyTotal ? ` <span class="roll-failure">(нехватка энергии!)</span>` : "";
+      const deficit = curEn < summary.energyTotal ? ` <span class="roll-failure">(нехватка энергии — можно оплатить Усталостью!)</span>` : "";
       lines.push(`⚡ Энергия (Процессы): ${curEn} − ${summary.energyTotal} (${enNames.join(", ")}) → <b>${nextEn}${maxEn > 0 ? `/${maxEn}` : ""}</b>.${deficit}`);
     }
     if (Object.keys(techUpd).length) {
       await actor.update(techUpd);
     }
+  }
+  // Тик таймеров взломанных/отключённых предметов (Нумерика Проклятье / Восстание Техзорцизма).
+  const hackedTimers = [...(actor.items || [])].filter(it => it.system?.cyber?.hacked?.active && Number(it.system.cyber.hacked.roundsLeft) > 0);
+  if (hackedTimers.length) {
+    const itemUpds = [];
+    for (const it of hackedTimers) {
+      const left = Math.max(0, (Number(it.system.cyber.hacked.roundsLeft) || 0) - 1);
+      if (left <= 0) {
+        itemUpds.push({
+          _id: it.id,
+          "system.cyber.hacked": { active: false, mode: "", by: "", dos: 0, roundsLeft: 0 }
+        });
+        lines.push(`🔌 <b>${esc(it.name)}</b>: блокировка/изоляция снята, предмет снова работает.`);
+      } else {
+        itemUpds.push({ _id: it.id, "system.cyber.hacked.roundsLeft": left });
+        lines.push(`⛔ <b>${esc(it.name)}</b>: отключён/изолирован (осталось <b>${left}</b> раунд.).`);
+      }
+    }
+    if (itemUpds.length) await actor.updateEmbeddedDocuments("Item", itemUpds);
   }
   // Хоумрул «Расширенные Болезни»: тики и напоминания в начале Хода.
   if (isExpandedDiseasesEnabled()) {
