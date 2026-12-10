@@ -2,7 +2,7 @@
   "id": "warhammer-dbc",
   "title": "Warhammer DBC",
   "description": "Система для Warhammer 40k — DBC (Doom BC). Объединяет Rogue Trader, Dark Heresy и другие линейки.",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "compatibility": {
     "minimum": "13",
     "verified": "14"
@@ -14,7 +14,7 @@
   ],
   "url": "https://github.com/Shmiglepuff/warhammer-dbc",
   "manifest": "https://github.com/Shmiglepuff/warhammer-dbc/releases/latest/download/system.json",
-  "download": "https://github.com/Shmiglepuff/warhammer-dbc/releases/download/v0.6.7/warhammer-dbc.zip",
+  "download": "https://github.com/Shmiglepuff/warhammer-dbc/releases/download/v0.6.8/warhammer-dbc.zip",
   "esmodules": [
     "warhammer-dbc.mjs"
   ],
