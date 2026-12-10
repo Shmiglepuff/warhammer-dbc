@@ -28,6 +28,7 @@ import { resolveGeneMuts } from "../module/constants/gene-seed.mjs";
 import { physiology } from "../module/helpers/physiology.mjs";
 import { calcEliteXpCost } from "../module/helpers/elites.mjs";
 import { hasWeightOfAges } from "../module/sheets/character/sanity.mjs";
+import { planSubraceTransition, subraceNeedsApply } from "../module/sheets/character/subrace-apply.mjs";
 
 function makeTechActor({
   name = "Магос Кассиан",
@@ -536,4 +537,86 @@ test("Pure-seeded Weight of Ages gives 50% discount on Veteran of the Long War a
     system: { subrace: "" },
     items: [{ type: "trait", name: "Weight of Ages / Груз Веков" }]
   }), true);
+});
+
+test("Subrace sheet transition applies and cleanly switches Primaris and Pure-seeded traits, stats, skills, talents & XP", () => {
+  const baseSys = structuredClone(SYSTEM_DEFAULTS.Actor.character);
+  baseSys.race = "astartes";
+  baseSys.subrace = "";
+  for (const k of ["ws", "bs", "s", "t", "ag", "int", "per", "wp", "fel", "inf"]) {
+    baseSys.characteristics[k].base = 40;
+  }
+  baseSys.experience = { total: 5000, spentOther: 0 };
+
+  const actor = {
+    type: "character",
+    name: "Каэлен Ворр",
+    system: baseSys,
+    _source: { system: structuredClone(baseSys) },
+    items: [
+      { id: "ds1", type: "trait", name: "Dark Sight / Тёмное Зрение", system: { benefit: "Оккулоб: на ярком свету −10. Не защищает от ослепления." } }
+    ],
+    flags: {}
+  };
+
+  // 1. Выбор Примарис прямо на листе: 3 черты + 2000 XP
+  const toPrim = planSubraceTransition(actor, "", "primaris");
+  assert.equal(toPrim.traitsToCreate.length, 3);
+  assert.deepEqual(toPrim.traitsToCreate.map(t => t.name), SUBRACE_DATA.primaris.traits.map(t => t.name));
+  assert.equal(toPrim.actorUpdates["system.experience.spentOther"], 2000);
+  assert.equal(toPrim.actorUpdates["flags.warhammer-dbc.subraceXpCost"], 2000);
+
+  // Симулируем применённый Примарис и переход в Чистокровного
+  const primActor = {
+    ...actor,
+    system: { ...baseSys, subrace: "primaris", experience: { total: 5000, spentOther: 2000 } },
+    _source: { system: { ...structuredClone(baseSys), subrace: "primaris", experience: { total: 5000, spentOther: 2000 } } },
+    items: [
+      ...actor.items,
+      ...toPrim.traitsToCreate.map((t, i) => ({ ...t, id: `pt${i}` }))
+    ],
+    flags: { "warhammer-dbc": { subraceXpCost: 2000 } }
+  };
+
+  // 2. Переход Примарис → Чистокровный: удаляет 3 черты Примарис, выдаёт 3 черты Чистокровного, +5 S/T/WP/Int/Inf, 1500 XP, Ancient Warrior, 4 знания, обновляет Dark Sight
+  const toPure = planSubraceTransition(primActor, "primaris", "pureSeeded");
+  assert.equal(toPure.removeTraitIds.length, 3);
+  assert.equal(toPure.traitsToCreate.length, 3);
+  assert.equal(toPure.actorUpdates["system.characteristics.s.base"], 45);
+  assert.equal(toPure.actorUpdates["system.characteristics.t.base"], 45);
+  assert.equal(toPure.actorUpdates["system.characteristics.wp.base"], 45);
+  assert.equal(toPure.actorUpdates["system.characteristics.int.base"], 45);
+  assert.equal(toPure.actorUpdates["system.characteristics.inf.base"], 45);
+  assert.equal(toPure.actorUpdates["system.experience.spentOther"], 1500);
+  assert.deepEqual(toPure.talentsToGrant, ["Ancient Warrior"]);
+  assert.match(toPure.skillsText, /Horus Heresy and Long War/);
+  assert.equal(toPure.itemUpdates.length, 1);
+  assert.match(toPure.itemUpdates[0]["system.benefit"], /без штрафа на ярком свету/i);
+
+  // 3. Снятие Чистокровного (→ "") откатывает черты, ровно −5 с S/T/WP/Int/Inf и −1500 XP
+  const pureSys = structuredClone(baseSys);
+  pureSys.subrace = "pureSeeded";
+  for (const k of ["s", "t", "wp", "int", "inf"]) pureSys.characteristics[k].base = 45;
+  pureSys.experience.spentOther = 1500;
+  const pureActor = {
+    ...actor,
+    system: pureSys,
+    _source: { system: structuredClone(pureSys) },
+    items: [
+      ...actor.items,
+      ...toPure.traitsToCreate.map((t, i) => ({ ...t, id: `ps${i}` }))
+    ],
+    flags: { "warhammer-dbc": { subraceXpCost: 1500, subraceCharMods: { s: 5, t: 5, wp: 5, int: 5, inf: 5 } } }
+  };
+  assert.equal(subraceNeedsApply(pureActor), false);
+
+  const cleared = planSubraceTransition(pureActor, "pureSeeded", "");
+  assert.equal(cleared.removeTraitIds.length, 3);
+  assert.equal(cleared.actorUpdates["system.characteristics.s.base"], 40);
+  assert.equal(cleared.actorUpdates["system.characteristics.inf.base"], 40);
+  assert.equal(cleared.actorUpdates["system.experience.spentOther"], 0);
+
+  // 4. Актор с уже выбранной субрасой без выданных черт детектируется subraceNeedsApply() === true
+  const unapplied = { ...actor, system: { ...baseSys, subrace: "pureSeeded" } };
+  assert.equal(subraceNeedsApply(unapplied), true);
 });

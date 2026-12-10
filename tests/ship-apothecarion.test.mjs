@@ -26,6 +26,10 @@ import {
   planAssignChiefApothecary,
   planClearChiefApothecary,
   normalizeApothecarionState,
+  pushApothecarionLog,
+  removeApothecarionLogEntry,
+  resolveChimericVaultPartners,
+  validateChimericSpliceSelection,
   addVaultBatch,
   consumeVaultUnits,
   cultivateProgenoid,
@@ -348,4 +352,75 @@ test("Все 7 тумблеров Корабельного Апотекарио�
     assert.ok(initSrc.includes(`"${key}"`), `Отсутствует регистрация ${key} в init.mjs`);
     assert.ok(schemaSrc.includes(`"${key}"`), `Отсутствует тумблер ${key} в schema-items-world.mjs`);
   }
+});
+
+test("Химерная спайка требует вторую имеющуюся партию ДРУГОГО легиона (и не допускает один и тот же легион)", () => {
+  let state = normalizeApothecarionState({});
+  const bNL = addVaultBatch(state, { lineage: "VIII", kind: "progenoid", qty: 74 });
+  state = bNL.state;
+
+  // В Своде только VIII Легион → партнёров нет, Химерная спайка со складом заблокирована!
+  assert.equal(resolveChimericVaultPartners(state.vault, "VIII", { excludeBatchId: bNL.batch.id }).length, 0);
+  const blockedSolo = validateChimericSpliceSelection({
+    vault: state.vault, primaryBatchId: bNL.batch.id, secondaryBatchId: "", sets: 10
+  });
+  assert.equal(blockedSolo.ok, false);
+  assert.match(blockedSolo.error, /другого.*легион|другой линии/i);
+
+  // Добавляем второй легион (XIII Ультрамарины ×4)
+  const bUM = addVaultBatch(state, { lineage: "XIII", kind: "progenoid", qty: 4 });
+  state = bUM.state;
+
+  const partners = resolveChimericVaultPartners(state.vault, "VIII", { excludeBatchId: bNL.batch.id });
+  assert.equal(partners.length, 1);
+  assert.equal(partners[0].lineage, "XIII");
+
+  // Если не выбрали вторую партию — отклоняется
+  assert.equal(validateChimericSpliceSelection({
+    vault: state.vault, primaryBatchId: bNL.batch.id, secondaryBatchId: "", sets: 6
+  }).ok, false);
+
+  // Валидная когорта (запрошено 10 комплектов, но XIII ×4 → макс. 8 химерных: 4 VIII + 4 XIII)
+  const okCoh = validateChimericSpliceSelection({
+    vault: state.vault, primaryBatchId: bNL.batch.id, secondaryBatchId: bUM.batch.id, sets: 10
+  });
+  assert.equal(okCoh.ok, true);
+  assert.equal(okCoh.primaryLineage, "VIII");
+  assert.equal(okCoh.secondaryLineage, "XIII");
+  assert.equal(okCoh.totalSets, 8);
+  assert.deepEqual(okCoh.consume.map(c => c.qty), [4, 4]);
+
+  // Одиночный аспирант (sets: 1) списывает по 1 ед. из каждой линии
+  const okAsp = validateChimericSpliceSelection({
+    vault: state.vault, primaryBatchId: bNL.batch.id, secondaryBatchId: bUM.batch.id, sets: 1
+  });
+  assert.equal(okAsp.ok, true);
+  assert.deepEqual(okAsp.consume.map(c => c.qty), [1, 1]);
+
+  // Свободный режим ГМа (без склада) всё равно запрещает один и тот же легион
+  assert.equal(validateChimericSpliceSelection({
+    vault: state.vault, primaryBatchId: "", primaryLineage: "VIII", secondaryLineage: "VIII", sets: 5
+  }).ok, false);
+  assert.equal(validateChimericSpliceSelection({
+    vault: state.vault, primaryBatchId: "", primaryLineage: "VIII", secondaryLineage: "IV", sets: 5
+  }).ok, true);
+});
+
+test("Летопись Апотекариона поддерживает выборочное удаление отдельных записей по id и индексу", () => {
+  let state = normalizeApothecarionState({});
+  state = pushApothecarionLog(state, { title: "Запись 1", text: "A" });
+  state = pushApothecarionLog(state, { title: "Запись 2", text: "B" });
+  state = pushApothecarionLog(state, { title: "Запись 3", text: "C" });
+  assert.equal(state.log.length, 3);
+
+  // Удаляем среднюю запись по id
+  const midId = state.log[1].id;
+  const afterId = removeApothecarionLogEntry(state, { id: midId });
+  assert.equal(afterId.log.length, 2);
+  assert.deepEqual(afterId.log.map(l => l.title), ["Запись 3", "Запись 1"]);
+
+  // Удаляем запись без id (legacy) по индексу
+  const legacy = { ...afterId, log: [{ title: "Старая 1" }, { title: "Старая 2" }] };
+  const afterIdx = removeApothecarionLogEntry(legacy, { id: "", index: 0 });
+  assert.deepEqual(afterIdx.log.map(l => l.title), ["Старая 2"]);
 });

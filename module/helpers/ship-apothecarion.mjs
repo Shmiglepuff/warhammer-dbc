@@ -363,6 +363,150 @@ export function pushApothecarionLog(state, { kind = "info", title = "", text = "
   return next;
 }
 
+/** Удаляет одну запись из Летописи Апотекариона по id (или индексу для старых записей без id). */
+export function removeApothecarionLogEntry(state, { id = "", index = -1 } = {}) {
+  const next = normalizeApothecarionState(state);
+  const cleanId = String(id || "").trim();
+  if (cleanId) {
+    const idx = next.log.findIndex(l => String(l?.id || "") === cleanId);
+    if (idx >= 0) {
+      next.log.splice(idx, 1);
+      return next;
+    }
+  }
+  const numIdx = Number(index);
+  if (Number.isInteger(numIdx) && numIdx >= 0 && numIdx < next.log.length) {
+    next.log.splice(numIdx, 1);
+  }
+  return next;
+}
+
+/**
+ * Партии Генного Свода, подходящие в качестве ВТОРОЙ линии для Химерной спайки:
+ * строго другой легион/орден (b.lineage !== primaryLineage) и не та же самая партия.
+ */
+export function resolveChimericVaultPartners(vault = [], primaryLineage = "", { kinds = ["organSet", "progenoid"], excludeBatchId = "" } = {}) {
+  const prim = String(primaryLineage || "").trim();
+  const kindSet = new Set(kinds || []);
+  return (Array.isArray(vault) ? vault : []).filter(b => {
+    if (!b || (Number(b.qty) || 0) <= 0) return false;
+    if (excludeBatchId && b.id === excludeBatchId) return false;
+    if (kindSet.size && !kindSet.has(b.kind)) return false;
+    const lin = String(b.lineage || "").trim();
+    if (!lin || lin === prim) return false;
+    return true;
+  });
+}
+
+/**
+ * Проверка и расчёт списания геносемени для Химерной спайки (2 разных легиона).
+ * - При выборе партии со склада вторая линия ОБЯЗАНА браться из другой партии другого легиона
+ *   в Генном Своде (если только основная партия сама уже не является химерной).
+ * - При свободном режиме ГМа (без склада) вторая линия всё равно должна отличаться от первой.
+ */
+export function validateChimericSpliceSelection({
+  vault = [],
+  primaryBatchId = "",
+  primaryLineage = "",
+  secondaryBatchId = "",
+  secondaryLineage = "",
+  sets = 1
+} = {}) {
+  const wantSets = Math.max(1, Math.floor(Number(sets) || 1));
+  const list = Array.isArray(vault) ? vault : [];
+
+  if (primaryBatchId) {
+    const b1 = list.find(x => x.id === primaryBatchId);
+    if (!b1 || (Number(b1.qty) || 0) <= 0) {
+      return { ok: false, error: "Основная партия геносемени не найдена в Генном Своде." };
+    }
+    const lin1 = String(b1.lineage || "").trim();
+    const qty1 = Math.max(0, Math.floor(Number(b1.qty) || 0));
+
+    // Если сама партия уже химерная (2 разных линии), она самодостаточна.
+    if (b1.secondaryLineage && b1.secondaryLineage !== lin1) {
+      const use = Math.min(wantSets, qty1);
+      return {
+        ok: true,
+        alreadyChimeric: true,
+        primaryLineage: lin1,
+        secondaryLineage: String(b1.secondaryLineage),
+        consume: [{ id: b1.id, qty: use, lineage: lin1 }],
+        totalSets: use,
+        maxSets: qty1
+      };
+    }
+
+    const partners = resolveChimericVaultPartners(list, lin1, { excludeBatchId: b1.id });
+    if (!partners.length) {
+      return {
+        ok: false,
+        error: "Для Химерной спайки на складе нужно геносемя второго (другого) легиона! Сейчас в Генном Своде нет образцов другой линии."
+      };
+    }
+
+    const b2 = partners.find(x => x.id === secondaryBatchId);
+    if (!b2) {
+      return {
+        ok: false,
+        error: "Выберите вторую партию геносемени другого легиона со склада для Химерной спайки."
+      };
+    }
+    const lin2 = String(b2.lineage || "").trim();
+    const qty2 = Math.max(0, Math.floor(Number(b2.qty) || 0));
+
+    if (wantSets <= 1) {
+      return {
+        ok: true,
+        alreadyChimeric: false,
+        primaryLineage: lin1,
+        secondaryLineage: lin2,
+        consume: [
+          { id: b1.id, qty: 1, lineage: lin1 },
+          { id: b2.id, qty: 1, lineage: lin2 }
+        ],
+        totalSets: 1,
+        maxSets: Math.min(qty1, qty2) * 2
+      };
+    }
+
+    const maxSets = Math.min(qty1, qty2) * 2;
+    const totalSets = Math.min(wantSets, maxSets);
+    const use1 = Math.ceil(totalSets / 2);
+    const use2 = Math.max(1, totalSets - use1);
+    return {
+      ok: true,
+      alreadyChimeric: false,
+      primaryLineage: lin1,
+      secondaryLineage: lin2,
+      consume: [
+        { id: b1.id, qty: use1, lineage: lin1 },
+        { id: b2.id, qty: use2, lineage: lin2 }
+      ],
+      totalSets,
+      maxSets
+    };
+  }
+
+  const pLin = String(primaryLineage || "").trim();
+  const sLin = String(secondaryLineage || "").trim();
+  if (!sLin || sLin === pLin) {
+    return {
+      ok: false,
+      error: "Для Химерной спайки выберите вторую линию другого легиона (отличную от первой)."
+    };
+  }
+  return {
+    ok: true,
+    alreadyChimeric: false,
+    primaryLineage: pLin,
+    secondaryLineage: sLin,
+    consume: [],
+    totalSets: wantSets,
+    maxSets: 500
+  };
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 //  1. ГЕННЫЙ СВОД (Склад Геносемени)
 // ═══════════════════════════════════════════════════════════════════════════

@@ -866,8 +866,10 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 .wh-cog .shx-apo-opdeck { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .wh-cog .shx-apo-opdeck button:disabled { opacity: 0.42; cursor: not-allowed; }
 .wh-cog .shx-apo-logrow { padding: 5px 8px; border: 1px solid rgba(var(--cr-5fd39a), 0.14); border-left: 3px solid var(--tc, var(--ok)); background: rgba(0, 0, 0, 0.26); }
-.wh-cog .shx-apo-loghead { display: flex; justify-content: space-between; gap: 8px; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--cog-phos-hi); }
-.wh-cog .shx-apo-loghead span { font-size: calc(10px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
+.wh-cog .shx-apo-loghead { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: calc(11.5px + var(--wfz, 0px)); color: var(--cog-phos-hi); }
+.wh-cog .shx-apo-logmeta { display: inline-flex; align-items: center; gap: 6px; font-size: calc(10px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
+.wh-cog.wh-cog.wh-holo .shx .shx-apo-logdel { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; display: grid; place-items: center; font-size: 10px; opacity: 0.65; }
+.wh-cog.wh-cog.wh-holo .shx .shx-apo-logdel:hover { opacity: 1; color: var(--bad); border-color: rgba(255, 90, 77, 0.55); }
 
 /* Диалоги Апотекариона */
 .shx-apo-dlg { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px; }

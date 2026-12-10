@@ -109,12 +109,18 @@
         <header class="shx-ph">
           <i class="fa-solid fa-scroll"></i>
           <span>Летопись Апотекариона</span>
-          {{#if @root.editable}}{{#if apothecarion.logRows.length}}<button type="button" class="apo-log-clear shx-hbtn"><i class="fa-solid fa-broom"></i>Очистить</button>{{/if}}{{/if}}
+          {{#if @root.editable}}{{#if apothecarion.logRows.length}}<button type="button" class="apo-log-clear shx-hbtn"><i class="fa-solid fa-broom"></i>Очистить всё</button>{{/if}}{{/if}}
         </header>
         <div class="shx-apo-list">
           {{#each apothecarion.logRows as |l|}}
-          <div class="shx-apo-logrow tone-{{l.tone}}">
-            <div class="shx-apo-loghead"><b>{{l.title}}</b><span>{{l.when}}</span></div>
+          <div class="shx-apo-logrow tone-{{l.tone}}" data-log-id="{{l.id}}" data-log-idx="{{@index}}">
+            <div class="shx-apo-loghead">
+              <b>{{l.title}}</b>
+              <span class="shx-apo-logmeta">
+                <span>{{l.when}}</span>
+                {{#if @root.editable}}<button type="button" class="apo-log-del shx-apo-logdel" data-tooltip="Удалить эту запись"><i class="fa-solid fa-trash-can"></i></button>{{/if}}
+              </span>
+            </div>
             <div class="shx-apo-vmeta">{{l.text}}</div>
           </div>
           {{else}}

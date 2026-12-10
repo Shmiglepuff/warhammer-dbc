@@ -6,6 +6,7 @@ import { esc } from "../../../helpers/html.mjs";
 import { UNKNOWN_ORIGIN_ROLLS, getArmourHistoryDef } from "../../../constants/power-armour-history.mjs";
 import { chatMode, applyChatMode } from "../../../helpers/utils.mjs";
 import { openLibraryBrowser } from "../../../apps/library-browser.mjs";
+import { applySubraceChange } from "../subrace-apply.mjs";
 
 const DISEASE_GROUP_LABELS = {
   common: "Обычные болезни",
@@ -48,6 +49,14 @@ export function bindGeneral(html) {
     const max = Math.max(0, Number(this.actor.system.fate?.max ?? 0));
     const next = (idx + 1 === cur) ? idx : Math.min(max || idx + 1, idx + 1);
     await this.actor.update({ "system.fate.value": Math.max(0, next) });
+  });
+
+  // ── Субраса: ручное доприменение (если выбрана до обновления системы) ────
+  html.find(".subrace-apply-btn").click(async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const cur = String(this.actor.system?.subrace || "").trim();
+    if (cur) await applySubraceChange(this, cur, cur);
   });
 
   // ── Геносемя (Астартес) ─────────────────────────────────────────────────

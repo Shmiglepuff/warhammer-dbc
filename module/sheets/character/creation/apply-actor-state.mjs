@@ -132,6 +132,9 @@ export async function applyCreationActorState(sheet, ctx) {
     updates["flags.warhammer-dbc.subraceXpCost"] = nextSubXp;
     updates["flags.warhammer-dbc.subraceXpLabel"] = nextSubXp > 0 ? (sub?.label || subraceKey || "") : "";
   }
+  if (sub?.charMods && Object.keys(sub.charMods).length) {
+    updates["flags.warhammer-dbc.subraceCharMods"] = { ...sub.charMods };
+  }
 
   // Серый Человек (br[2760-2761]): Связанный псайкер (PR 1). Не пишем неиспользуемый psyker.baseRating.
   if (subraceKey === "grayman" || sub?.isPsyker) {

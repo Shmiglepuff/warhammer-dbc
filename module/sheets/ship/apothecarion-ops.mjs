@@ -22,6 +22,8 @@ import {
   resolveChiefApothecary,
   normalizeApothecarionState,
   pushApothecarionLog,
+  resolveChimericVaultPartners,
+  validateChimericSpliceSelection,
   addVaultBatch,
   consumeVaultUnits,
   cultivateProgenoid,
@@ -145,7 +147,10 @@ export function openAddVaultDialog(sheet) {
             kind: html.find("#av-kind").val(),
             generation: html.find("#av-gen").val(),
             lineage: html.find("#av-lin").val(),
-            secondaryLineage: config.shipApothecarionHeresy ? String(html.find("#av-sec").val() || "") : "",
+            secondaryLineage: (() => {
+              const sec = config.shipApothecarionHeresy ? String(html.find("#av-sec").val() || "") : "";
+              return sec && sec !== html.find("#av-lin").val() ? sec : "";
+            })(),
             organId: html.find("#av-kind").val() === "singleOrgan" ? html.find("#av-org").val() : "",
             source: html.find("#av-src").val(),
             maturity: html.find("#av-mat").val(),
@@ -395,7 +400,8 @@ export function openAddCohortDialog(sheet) {
   const batchOpts = [`<option value="">— без списания со склада (свободно) —</option>`]
     .concat(setBatches.map(b => {
       const m = getLineageMeta(b.lineage);
-      return `<option value="${esc(b.id)}" data-lineage="${esc(b.lineage)}" data-qty="${b.qty}">${esc(m.label)} · ${esc(PROGENOID_KINDS[b.kind]?.short || b.kind)} ×${b.qty}</option>`;
+      const secTag = b.secondaryLineage && b.secondaryLineage !== b.lineage ? ` + ${getLineageMeta(b.secondaryLineage).label}` : "";
+      return `<option value="${esc(b.id)}" data-lineage="${esc(b.lineage)}" data-sec="${esc(b.secondaryLineage || "")}" data-qty="${b.qty}">${esc(m.label)}${esc(secTag)} · ${esc(PROGENOID_KINDS[b.kind]?.short || b.kind)} ×${b.qty}</option>`;
     })).join("");
   const protoOpts = Object.values(ASCENSION_PROTOCOLS)
     .filter(p => !p.settingKey || config[p.settingKey])
@@ -411,37 +417,109 @@ export function openAddCohortDialog(sheet) {
         <label><span>Линия геносемени</span><select id="ch-lin">${lineageSelectOptions("XIII")}</select></label>
         <label><span>Протокол вознесения</span><select id="ch-proto">${protoOpts}</select></label>
       </div>
-      <div id="ch-lin-hint" class="shx-apo-note" style="display:none">Линия жёстко определяется выбранным геносеменем со склада: из прогеноида одного легиона вырастают Астартес только этой линии (для смешения двух линий используйте «Химерную спайку»).</div>
-      ${config.shipApothecarionHeresy ? `<label id="ch-sec-wrap" style="display:none"><span>Вторая линия для Химерной спайки</span><select id="ch-sec"><option value="">— выберите вторую линию —</option>${lineageSelectOptions("")}</select></label>` : ""}
+      <div id="ch-lin-hint" class="shx-apo-note" style="display:none">Линия жёстко определяется выбранным геносеменем со склада: из прогеноида одного легиона вырастают Астартес только этой линии (для Химерной спайки требуется второе имеющееся геносемя другого легиона).</div>
+      ${config.shipApothecarionHeresy ? `
+      <label id="ch-sec-batch-wrap" style="display:none"><span>Вторая партия другого легиона со склада (Химера)</span><select id="ch-sec-batch"></select></label>
+      <label id="ch-sec-wrap" style="display:none"><span>Вторая линия для Химерной спайки (режим ГМа)</span><select id="ch-sec"><option value="">— выберите другой легион —</option>${lineageSelectOptions("")}</select></label>
+      <div id="ch-chim-info" class="shx-apo-note" style="display:none"></div>
+      <div id="ch-chim-err" class="shx-apo-warn" style="display:none"></div>` : ""}
       <div class="shx-apo-grid2">
         <label><span>Число рекрутов</span><input id="ch-rec" type="number" min="1" max="500" value="20"/></label>
         <label><span>Комплектов геносемени</span><input id="ch-sets" type="number" min="1" max="500" value="10"/></label>
       </div>
     </div>`,
     render: (html) => {
+      const $dlgRoot = html.closest(".window-content, .application, .dialog");
+      const $okBtn = $dlgRoot.find('button[data-action="ok"], button.ok');
+      const rebuildPartnerBatches = (primaryBatchId, primaryLineage) => {
+        const $secBatch = html.find("#ch-sec-batch");
+        if (!$secBatch.length) return [];
+        const prevVal = String($secBatch.val() || "");
+        const partners = resolveChimericVaultPartners(setBatches, primaryLineage, { excludeBatchId: primaryBatchId });
+        const optsHtml = partners.map(b =>
+          `<option value="${esc(b.id)}" data-lineage="${esc(b.lineage)}" data-qty="${b.qty}">${esc(getLineageMeta(b.lineage).label)} · ${esc(PROGENOID_KINDS[b.kind]?.short || b.kind)} ×${b.qty}</option>`
+        ).join("");
+        $secBatch.html(optsHtml || `<option value="">— нет геносемени других легионов —</option>`);
+        if (prevVal && partners.some(p => p.id === prevVal)) $secBatch.val(prevVal);
+        return partners;
+      };
       const sync = () => {
         const $sel = html.find("#ch-batch option:selected");
         const batchId = String(html.find("#ch-batch").val() || "");
-        const lin = String($sel.data("lineage") || "");
-        const qty = Number($sel.data("qty")) || 0;
+        const batchLin = String($sel.data("lineage") || "");
+        const batchSec = String($sel.data("sec") || "");
+        const qty1 = Number($sel.data("qty")) || 0;
         const $lin = html.find("#ch-lin");
-        if (batchId && lin) {
-          $lin.val(lin).prop("disabled", true);
+        const proto = String(html.find("#ch-proto").val() || "classic");
+        const isChim = proto === "chimeric";
+
+        if (batchId && batchLin) {
+          $lin.val(batchLin).prop("disabled", true);
           html.find("#ch-lin-hint").show();
-          if (qty > 0) {
-            const $sets = html.find("#ch-sets");
-            $sets.attr("max", qty);
-            if ((Number($sets.val()) || 1) > qty) $sets.val(qty);
-          }
         } else {
           $lin.prop("disabled", false);
           html.find("#ch-lin-hint").hide();
-          html.find("#ch-sets").attr("max", 500);
         }
-        const proto = String(html.find("#ch-proto").val() || "classic");
-        html.find("#ch-sec-wrap").toggle(proto === "chimeric");
+
+        const effLin = (batchId && batchLin) ? batchLin : String($lin.val() || "");
+        const $secBatchWrap = html.find("#ch-sec-batch-wrap");
+        const $secWrap = html.find("#ch-sec-wrap");
+        const $chimInfo = html.find("#ch-chim-info");
+        const $chimErr = html.find("#ch-chim-err");
+        const $sets = html.find("#ch-sets");
+        let blocked = false;
+
+        $secBatchWrap.hide();
+        $secWrap.hide();
+        $chimInfo.hide();
+        $chimErr.hide();
+
+        if (!isChim) {
+          const maxN = (batchId && qty1 > 0) ? qty1 : 500;
+          $sets.attr("max", maxN);
+          if ((Number($sets.val()) || 1) > maxN) $sets.val(maxN);
+        } else if (batchId && batchLin) {
+          if (batchSec && batchSec !== batchLin) {
+            $chimInfo.text(`Выбранная партия уже химерная: ${getLineageMeta(batchLin).label} + ${getLineageMeta(batchSec).label}.`).show();
+            $sets.attr("max", qty1 || 1);
+            if ((Number($sets.val()) || 1) > (qty1 || 1)) $sets.val(qty1 || 1);
+          } else {
+            const partners = rebuildPartnerBatches(batchId, batchLin);
+            $secBatchWrap.show();
+            if (!partners.length) {
+              $chimErr.text("⚠ В Генном Своде нет геносемени другого легиона — Химерная спайка со складом невозможна. Добавьте образец другой линии в Свод или выберите другой протокол.").show();
+              blocked = true;
+            } else {
+              const $b2 = html.find("#ch-sec-batch option:selected");
+              const lin2 = String($b2.data("lineage") || "");
+              const qty2 = Number($b2.data("qty")) || 0;
+              const maxComb = Math.min(qty1, qty2) * 2;
+              $sets.attr("max", maxComb);
+              if ((Number($sets.val()) || 1) > maxComb) $sets.val(maxComb);
+              const want = Math.max(1, Number($sets.val()) || 1);
+              const use1 = want <= 1 ? 1 : Math.ceil(want / 2);
+              const use2 = want <= 1 ? 1 : Math.max(1, want - use1);
+              $chimInfo.text(`Химерное списание: ${use1} ед. (${getLineageMeta(batchLin).label}) + ${use2} ед. (${getLineageMeta(lin2).label}) → ${want} химерн. компл.`).show();
+            }
+          }
+        } else {
+          // Свободный режим ГМа (без склада): всё равно запрещаем тот же самый легион.
+          $secWrap.show();
+          const $secSel = html.find("#ch-sec");
+          $secSel.find("option").each((_, opt) => {
+            const v = String(opt.value || "");
+            opt.disabled = Boolean(v && v === effLin);
+          });
+          if (String($secSel.val() || "") === effLin) $secSel.val("");
+          $sets.attr("max", 500);
+          if (!String($secSel.val() || "")) {
+            $chimErr.text("Выберите вторую линию (другой легион) для Химерной спайки.").show();
+            blocked = true;
+          }
+        }
+        $okBtn.prop("disabled", blocked);
       };
-      html.find("#ch-batch, #ch-proto").on("change", sync);
+      html.find("#ch-batch, #ch-proto, #ch-lin, #ch-sec-batch, #ch-sec, #ch-sets").on("change input", sync);
       sync();
     },
     buttons: {
@@ -454,8 +532,28 @@ export function openAddCohortDialog(sheet) {
           let sets = Math.max(1, Number(html.find("#ch-sets").val()) || 1);
           const recruits = Math.max(1, Number(html.find("#ch-rec").val()) || 1);
           const protocol = String(html.find("#ch-proto").val() || "classic");
-          const secondaryLineage = protocol === "chimeric" ? String(html.find("#ch-sec").val() || "") : "";
-          if (batchId) {
+          let secondaryLineage = "";
+
+          if (protocol === "chimeric") {
+            const check = validateChimericSpliceSelection({
+              vault: cur.vault,
+              primaryBatchId: batchId,
+              primaryLineage: lineage,
+              secondaryBatchId: String(html.find("#ch-sec-batch").val() || ""),
+              secondaryLineage: String(html.find("#ch-sec").val() || ""),
+              sets
+            });
+            if (!check.ok) {
+              ui.notifications.warn(check.error);
+              return false;
+            }
+            lineage = check.primaryLineage;
+            secondaryLineage = check.secondaryLineage;
+            sets = check.totalSets;
+            for (const c of check.consume) {
+              cur = consumeVaultUnits(cur, c.id, c.qty).state;
+            }
+          } else if (batchId) {
             const b = cur.vault.find(x => x.id === batchId);
             if (b) {
               lineage = b.lineage;
@@ -484,7 +582,7 @@ export function openAddCohortDialog(sheet) {
       cancel: { label: "Отмена" }
     },
     default: "ok"
-  }, { width: 480 }).render(true);
+  }, { width: 490 }).render(true);
 }
 
 export async function runCohortCycle(sheet, cohortId) {
@@ -816,28 +914,62 @@ export async function openChimericGraftDialog(sheet) {
   if (!patient) return ui.notifications.warn("Поместите Астартес на Операционный Стол.");
   const chief = resolveChiefApothecary(sheet.actor);
   const state = normalizeApothecarionState(sheet.actor.system?.apothecarion);
-  const donorOpts = [`<option value="">— свободный донор —</option>`]
-    .concat(state.vault.map(b => `<option value="${esc(b.id)}">${esc(getLineageMeta(b.lineage).label)} · ${esc(PROGENOID_KINDS[b.kind]?.short || b.kind)} ×${b.qty}</option>`)).join("");
+  const pLeg = String(patient.system?.geneSeed?.legion || "").trim();
+  const pChap = String(patient.system?.geneSeed?.chapter || "").trim();
+  const patientLineage = pLeg ? (pChap ? `${pLeg}:${pChap}` : pLeg) : "";
+  const foreignBatches = resolveChimericVaultPartners(state.vault, patientLineage, { kinds: ["progenoid", "organSet", "singleOrgan"] });
+  const donorOpts = [`<option value="">— свободный донор (режим ГМа) —</option>`]
+    .concat(foreignBatches.map(b => `<option value="${esc(b.id)}" data-lineage="${esc(b.lineage)}">${esc(getLineageMeta(b.lineage).label)} · ${esc(PROGENOID_KINDS[b.kind]?.short || b.kind)} ×${b.qty}</option>`)).join("");
+  const defDonor = patientLineage === "VIII" ? "XIII" : "VIII";
   const baseThr = chief.medInt + diag.medCondMod + chief.toolBonus - 10;
 
   new Dialog({
     title: `Химерная подсадка органа — ${patient.name}`,
     content: `<div class="shx-apo-dlg">
-      <div class="shx-apo-note">Вживление органа чужого легиона («Сшитый Брат» / Консорциум / Ересь): успех даёт химерную черту донора и +1d5 Порчи; провал — образец сгорает, пациенту +1d10 Порчи.</div>
+      <div class="shx-apo-note">Вживление органа <b>чужого</b> легиона («Сшитый Брат» / Консорциум / Ересь): успех даёт химерную черту донора и +1d5 Порчи; провал — образец сгорает, пациенту +1d10 Порчи.</div>
+      ${!foreignBatches.length ? `<div class="shx-apo-warn">В Генном Своде сейчас нет образцов других легионов (отличных от линии пациента) — выберите свободного донора ниже или добавьте чужое геносемя в Свод.</div>` : ""}
       <label><span>Образец чужого легиона из Свода</span><select id="cg-batch">${donorOpts}</select></label>
-      <label><span>Линия донора (если без списания)</span><select id="cg-lin">${lineageSelectOptions("VIII")}</select></label>
+      <label><span>Линия донора (если без списания)</span><select id="cg-lin">${lineageSelectOptions(defDonor)}</select></label>
       <label><span>Предел Medicae−10 + условия</span><input id="cg-thr" type="number" value="${baseThr}"/></label>
     </div>`,
+    render: (html) => {
+      const sync = () => {
+        const $sel = html.find("#cg-batch option:selected");
+        const bId = String(html.find("#cg-batch").val() || "");
+        const bLin = String($sel.data("lineage") || "");
+        const $lin = html.find("#cg-lin");
+        if (bId && bLin) {
+          $lin.val(bLin).prop("disabled", true);
+        } else {
+          $lin.prop("disabled", false);
+          $lin.find("option").each((_, opt) => {
+            opt.disabled = Boolean(patientLineage && opt.value === patientLineage);
+          });
+          if (patientLineage && String($lin.val() || "") === patientLineage) $lin.val(defDonor);
+        }
+      };
+      html.find("#cg-batch").on("change", sync);
+      sync();
+    },
     buttons: {
       ok: {
         icon: '<i class="fas fa-biohazard"></i>', label: "Вживить химерный орган",
         callback: async (html) => {
           const batchId = String(html.find("#cg-batch").val() || "");
-          let lineage = String(html.find("#cg-lin").val() || "VIII");
+          let lineage = String(html.find("#cg-lin").val() || defDonor);
           let cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
           if (batchId) {
             const b = cur.vault.find(x => x.id === batchId);
-            if (b) { lineage = b.lineage; cur = consumeVaultUnits(cur, batchId, 1).state; }
+            if (!b) { ui.notifications.warn("Выбранная партия не найдена в Своде."); return false; }
+            if (patientLineage && b.lineage === patientLineage) {
+              ui.notifications.warn("Химерная подсадка требует геносемя другого легиона (отличного от линии пациента).");
+              return false;
+            }
+            lineage = b.lineage;
+            cur = consumeVaultUnits(cur, batchId, 1).state;
+          } else if (patientLineage && lineage === patientLineage) {
+            ui.notifications.warn("Химерная подсадка требует донора другого легиона.");
+            return false;
           }
           const thr = Number(html.find("#cg-thr").val()) || 0;
           const roll = await (new Roll("1d100")).evaluate();

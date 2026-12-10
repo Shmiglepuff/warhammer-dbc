@@ -50,6 +50,7 @@
             <option value="">— выберите —</option>
             {{#each availableSubraces as |sub|}}<option value="{{sub.key}}" {{#if (eq @root.system.subrace sub.key)}}selected{{/if}}>{{sub.label}}</option>{{/each}}
           </select>
+          {{#if subraceNeedsApply}}<button type="button" class="subrace-apply-btn" data-tooltip="Применить черты, характеристики, навыки и таланты выбранной субрасы"><i class="fas fa-wand-magic-sparkles"></i></button>{{/if}}
           {{else}}
           <input type="text" name="system.subrace" value="{{system.subrace}}" placeholder="—"/>
           {{/if}}

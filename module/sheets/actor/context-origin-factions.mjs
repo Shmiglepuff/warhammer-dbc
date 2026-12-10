@@ -23,6 +23,7 @@ import { buildMasqueOptions, getMasque, buildHarlequinRoleMaskOptions, getHarleq
 import { POSSESSION_TALENTS, TWIN_SPIRIT_DEMONS, manifestProfile, twinSpiritMeta } from "../../constants/possession.mjs";
 import { AELDARI_RACES, RACES, RACE_GROUPS, SUBRACES } from "../../constants/races.mjs";
 import { _groupGifts } from "../character/shared.mjs";
+import { subraceNeedsApply } from "../character/subrace-apply.mjs";
 import { AELDARI_NO_VIRTUE } from "./infamy-controller.mjs";
 import { needContextBlock } from "./lazy-tabs.mjs";
 
@@ -47,6 +48,7 @@ export function applyOriginFactionsContext(sheet, context, tabNeed) {
   const subKeys = currentRace?.subraces?.length ? currentRace.subraces : (RACES[pastKey]?.subraces || []);
   context.availableSubraces = subKeys.map(key => ({ key, label: SUBRACES[key] }));
   context.hasSubraces = context.availableSubraces.length > 0;
+  context.subraceNeedsApply = subraceNeedsApply(actor);
   context.isAeldari = AELDARI_RACES.includes(system.race);
   context.isYnnari = system.race === "ynnari";
   context.profitFactorBonus = Math.floor((Number(system.profitFactor) || 0) / 10);

@@ -36,6 +36,7 @@ import { bindItems } from "./character/listeners/items.mjs";
 import { bindConditions, bindConditionsUI } from "./character/listeners/conditions.mjs";
 import { bindActiveBuffs, bindActiveBuffsUI } from "./character/listeners/active-buffs.mjs";
 import { bindCombat } from "./character/listeners/combat.mjs";
+import { applySubraceChange } from "./character/subrace-apply.mjs";
 
 export class WarhammerCharacterSheet extends WhActorSheetBase {
 
@@ -121,6 +122,8 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   }
 
   async _processSubmitData(event, form, submitData, options) {
+    const prevSub = String(this.actor.system?.subrace || "");
+    let nextSub = undefined;
     if (submitData && typeof submitData === "object") {
       const hasFlat = Object.prototype.hasOwnProperty.call(submitData, "system.race");
       const nextRace = hasFlat ? submitData["system.race"] : foundry.utils.getProperty(submitData, "system.race");
@@ -131,8 +134,15 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
           foundry.utils.setProperty(submitData, "system.subrace", "");
         }
       }
+      const hasSubFlat = Object.prototype.hasOwnProperty.call(submitData, "system.subrace");
+      const rawSub = hasSubFlat ? submitData["system.subrace"] : foundry.utils.getProperty(submitData, "system.subrace");
+      if (rawSub !== undefined) nextSub = String(rawSub || "");
     }
-    return super._processSubmitData(event, form, submitData, options);
+    const res = await super._processSubmitData(event, form, submitData, options);
+    if (nextSub !== undefined && nextSub !== prevSub && this.actor?.type === "character") {
+      await applySubraceChange(this, prevSub, nextSub);
+    }
+    return res;
   }
 
   // ── Вспомогательные методы ────────────────────────────────────────────────
