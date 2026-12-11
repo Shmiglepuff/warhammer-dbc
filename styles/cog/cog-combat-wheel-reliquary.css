@@ -25,9 +25,18 @@
   color: var(--rt-title, #f3e6c8) !important;
   text-shadow: 0 2px 4px #000 !important;
 }
-:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button, a.combat-button, .combat-control) {
-  width: 24px;
-  height: 24px;
+/* Квадратные кнопки-иконки шапки трекера — строго 1:1 без растягивания rt-rail-btn */
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button.icon, a.combat-button, .combat-control.icon) {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  flex: 0 0 26px !important;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
   border: none !important;
   border-radius: 0 !important;
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
@@ -35,7 +44,47 @@
   box-shadow: none !important;
   transition: filter 0.14s ease, color 0.14s ease;
 }
-:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button, a.combat-button, .combat-control):hover {
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button.icon, a.combat-button, .combat-control.icon):hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+/* Широкие текстовые кнопки шапки («+ Создать бой», вкладки боёв) — чёткая 9-slice рама rt-chat-btn */
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button.combat-control-lg, button[data-action="createCombat"]:not(.icon), button.inline-control:not(.icon)) {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  border: 7px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 7px 12px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  text-shadow: 0 1px 2px #000 !important;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button.inline-control:not(.icon):not(.combat-control-lg)) {
+  width: auto !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button.combat-control-lg, button.combat-control-lg[data-action="createCombat"]) {
+  width: 100% !important;
+  flex: 1 1 100% !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button.combat-control-lg, button[data-action="createCombat"]:not(.icon), button.inline-control:not(.icon)) i {
+  color: var(--rt-rim-hi, #e8ca82) !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button.combat-control-lg, button[data-action="createCombat"]:not(.icon), button.inline-control:not(.icon)):hover {
   color: #ffffff !important;
   filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
 }
@@ -143,8 +192,12 @@
   border-top: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 62%, #000) !important;
   background: linear-gradient(180deg, var(--rt-plate, #0d1512), var(--rt-shell-0, #060908)) !important;
 }
-:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) :is(button, a.combat-control) {
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) :is(button:not(.icon), a.combat-control:not(.icon)) {
   min-height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
@@ -157,6 +210,24 @@
   font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
   font-weight: 700 !important;
   letter-spacing: 0.06em !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) :is(button.icon, a.combat-control.icon) {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  flex: 0 0 28px !important;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  border-image: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  color: var(--rt-rim-hi, #e8ca82) !important;
+  box-shadow: none !important;
 }
 :is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) :is(button, a.combat-control):hover {
   color: #ffffff !important;

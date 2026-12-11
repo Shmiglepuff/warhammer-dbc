@@ -7,7 +7,7 @@
 
   <header class="shx-head">
     <div class="ssx-reliq" style="--c:{{ssx.color}}">
-      <img src="{{actor.img}}" data-edit="img" data-action="editImage" data-tooltip="Изображение системы"/>
+      <img src="{{ssx.reliqImg}}" data-edit="img" data-action="editImage" data-tooltip="Изображение системы"/>
       <span class="ssx-glyph"><i></i>{{#if ssx.binary}}<i class="b"></i>{{/if}}</span>
     </div>
 
@@ -56,8 +56,8 @@
     {{!-- ═════════════ ОРБИТЫ ═════════════ --}}
     <div class="tab ship-tab" data-tab="overview" data-group="primary">
 
-      <section class="shx-panel">
-        <header class="shx-ph"><i class="fa-solid fa-circle-nodes"></i><span>Схема орбит</span><em>клик по телу — досье · ПКМ — лист</em>
+      <section class="shx-panel ssx-chart-panel">
+        <header class="shx-ph"><i class="fa-solid fa-compass"></i><span>Звёздная карта системы</span><em>ЛКМ — досье · ПКМ — лист тела</em>
           <span class="shx-addpost ssx-tools">
             <button type="button" class="body-create shx-hbtn" data-tooltip="Добавить тело вручную"><i class="fa-solid fa-plus"></i>Тело</button>
             <button type="button" class="system-generate shx-hbtn" data-tooltip="Сгенерировать систему"><i class="fa-solid fa-dice"></i>Генератор</button>
@@ -69,25 +69,64 @@
         </header>
 
         {{#each starGroups as |g|}}
-        <div class="ssx-orrery">
-          <div class="ssx-suns">
-            {{#each g.stars as |st|}}<span class="ssx-sun c-{{st.starClass}}" style="--c:{{st.color}}" data-tooltip="{{st.name}} · {{st.classLabel}}"><i></i><b>{{st.name}}</b><small>{{st.classLabel}}</small></span>{{/each}}
+        <div class="ssx-orrery ssx-rt-chart" style="--star-c:{{g.chart.primaryColor}}">
+          <svg class="ssx-rt-svg" viewBox="0 0 {{g.chart.w}} {{g.chart.h}}" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <radialGradient id="ssx-sun-glow-{{g.idx}}" cx="{{g.chart.cx}}" cy="{{g.chart.cy}}" r="260" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="{{g.chart.primaryColor}}" stop-opacity="0.34"/>
+                <stop offset="28%" stop-color="{{g.chart.primaryColor}}" stop-opacity="0.10"/>
+                <stop offset="100%" stop-color="{{g.chart.primaryColor}}" stop-opacity="0"/>
+              </radialGradient>
+              {{#each g.chart.shadows as |sh|}}
+              <linearGradient id="{{sh.gradId}}" x1="{{sh.x1}}" y1="{{sh.y1}}" x2="{{sh.x2}}" y2="{{sh.y2}}" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#010504" stop-opacity="0.88"/>
+                <stop offset="52%" stop-color="#010504" stop-opacity="0.62"/>
+                <stop offset="100%" stop-color="#010504" stop-opacity="0.14"/>
+              </linearGradient>
+              {{/each}}
+            </defs>
+            <circle cx="{{g.chart.cx}}" cy="{{g.chart.cy}}" r="260" fill="url(#ssx-sun-glow-{{g.idx}})"/>
+            {{#each g.chart.belts as |bl|}}<ellipse class="ssx-rt-beltband" cx="{{g.chart.cx}}" cy="{{g.chart.cy}}" rx="{{bl.rx}}" ry="{{bl.ry}}" stroke-width="{{bl.bandW}}"/>{{/each}}
+            <g class="ssx-rt-dust">{{#each g.chart.dustDots as |d|}}<circle cx="{{d.cx}}" cy="{{d.cy}}" r="{{d.r}}" fill="{{d.fill}}" fill-opacity="{{d.op}}"/>{{/each}}</g>
+            <g class="ssx-rt-shadows">{{#each g.chart.shadows as |sh|}}<polygon points="{{sh.points}}" fill="url(#{{sh.gradId}})"/>{{/each}}</g>
+            <g class="ssx-rt-orbits">{{#each g.chart.orbits as |ob|}}<ellipse class="ssx-rt-ring {{#if ob.isBelt}}is-belt{{/if}} {{#if ob.isLife}}is-life{{/if}} {{#if ob.isUnscouted}}is-unk{{/if}}" cx="{{g.chart.cx}}" cy="{{g.chart.cy}}" rx="{{ob.rx}}" ry="{{ob.ry}}"/>{{/each}}</g>
+          </svg>
+
+          {{#each g.chart.stars as |st|}}
+          <div class="ssx-rt-sun ss-star-line {{#if st.isSecondary}}is-sec{{/if}} c-{{st.starClass}}" data-item-id="{{st.id}}" data-tooltip="{{st.name}} · {{st.classLabel}} (ПКМ — действия)" style="left:{{st.xPct}}%;top:{{st.yPct}}%;--sz:{{st.sz}}px;--c:{{st.color}}">
+            <i class="ssx-sun-corona"></i><img src="{{st.img}}" alt="{{st.name}}" draggable="false"/>
           </div>
-          <div class="ssx-zones">
-            {{#each g.zones as |z|}}
-            <div class="ssx-zone z-{{z.key}}">
-              <small>{{z.label}}</small>
-              <div class="ssx-orbs">
-                {{#each z.rows as |r|}}{{#unless r.isChild}}
-                <a class="ssx-orb t-{{r.bodyType}} {{#if r.ownerKey}}o-{{r.ownerKey}}{{/if}} {{#if r.lifeWorld}}life{{/if}} {{#if r.unscouted}}unk{{/if}} {{#if r.plState}}pl-{{r.plState}}{{/if}}" data-orb="{{r.id}}" data-tooltip="{{r.name}} · {{r.typeLabel}}{{#if r.owner}} · {{r.owner.label}}{{/if}}{{#if r.moons}} · спутников: {{r.moons}}{{/if}}">
-                  <i>{{#if r.moons}}<em>{{r.moons}}</em>{{/if}}</i><span>{{r.name}}</span>
-                </a>
-                {{/unless}}{{/each}}
-              </div>
-            </div>
-            {{/each}}
-            {{#unless g.zones.length}}<div class="shx-empty">Нет тел на орбите.</div>{{/unless}}
+          {{/each}}
+
+          <div class="ssx-rt-ship" style="left:{{g.chart.ship.xPct}}%;top:{{g.chart.ship.yPct}}%;--rot:{{g.chart.ship.rot}}deg" aria-hidden="true">
+            <svg viewBox="-10 -16 20 32"><path d="M0 -14 L3.6 -5 L5.4 3 L2.6 10 L4 13 L0 11 L-4 13 L-2.6 10 L-5.4 3 L-3.6 -5 Z"/></svg>
           </div>
+
+          {{#each g.chart.nodes as |n|}}
+          <a class="ssx-rt-node ssx-orb t-{{n.bodyType}} {{#if n.ownerKey}}o-{{n.ownerKey}}{{/if}} {{#if n.lifeWorld}}life{{/if}} {{#if n.unscouted}}unk{{/if}} {{#if n.plState}}pl-{{n.plState}}{{/if}} {{#if n.labelLeft}}lbl-left{{/if}}" data-orb="{{n.id}}" data-tooltip="{{n.tooltip}}" style="left:{{n.xPct}}%;top:{{n.yPct}}%;--sz:{{n.sz}}px;--ldeg:{{n.lightDeg}}deg">
+            <span class="ssx-rt-halo">
+              <img class="ssx-rt-disc {{#if n.isPlanetSphere}}is-sphere{{/if}}" src="{{n.artImg}}" alt="{{n.name}}" draggable="false"/>
+              {{#if n.isPlanetSphere}}<i class="ssx-rt-term"></i>{{/if}}
+            </span>
+            <span class="ssx-rt-callout">
+              <i class="ssx-rt-bracket"></i>
+              <span class="ssx-rt-meta">
+                <b class="ssx-rt-title">{{n.name}}</b>
+                <span class="ssx-rt-badges">
+                  {{#if n.lifeWorld}}<i class="fa-solid fa-seedling is-life" data-tooltip="Обитаемый мир"></i>{{/if}}
+                  {{#if n.hasRes}}<em class="ssx-rt-res" data-tooltip="Ресурсов: {{n.resCount}}"><i class="fa-solid fa-gem"></i>{{n.resCount}}</em>{{/if}}
+                  {{#if n.moons}}<em class="ssx-rt-moons" data-tooltip="Спутников: {{n.moons}}"><i class="fa-solid fa-moon"></i>{{n.moons}}</em>{{/if}}
+                  {{#if n.unscouted}}<em class="ssx-rt-unk" data-tooltip="Не разведано">?</em>{{/if}}
+                  {{#if n.ownerKey}}<i class="ssx-rt-own own-{{n.ownerKey}}" data-tooltip="{{n.ownerLabel}}"></i>{{/if}}
+                </span>
+                <small class="ssx-rt-glyph">{{n.telemetry}}</small>
+              </span>
+            </span>
+          </a>
+          {{/each}}
+
+          <div class="ssx-rt-hud-tl"><b>{{g.chart.primaryName}}</b>{{#if g.chart.primaryClass}}<small>{{g.chart.primaryClass}}</small>{{/if}}</div>
+          {{#unless g.chart.hasBodies}}<div class="ssx-rt-empty">Нет тел на орбите. Нажмите «+ Тело» или «Генератор».</div>{{/unless}}
         </div>
         {{/each}}
         {{#unless starGroups.length}}{{#unless orphanZones.length}}
@@ -100,7 +139,7 @@
       <div class="ss-body-row body-row{{#if isChild}} ss-child{{/if}}{{#if revealed}} ss-revealed{{/if}}{{#if unscouted}} ss-unscouted{{/if}}{{#if hasDossier}} ss-has-dossier{{/if}}{{#if plState}} ss-pl-{{plState}}{{/if}} t-{{bodyType}}" data-item-id="{{id}}" data-depth="{{depth}}" data-tooltip="ЛКМ — описание · ПКМ — действия">
         <div class="ss-body-line" style="padding-left:{{pad}}px;">
           {{#if isChild}}<span class="ss-branch">↳</span>{{/if}}
-          <span class="ss-body-icon">{{icon}}</span>
+          <span class="ss-body-icon"><img class="ss-body-art" src="{{artImg}}" alt="" draggable="false"/></span>
           <span class="ss-body-name">{{name}}</span>
           {{#if lifeWorld}}<span class="ss-life" data-tooltip="Планета с жизнью">ЖИЗНЬ</span>{{/if}}
           {{#if owner}}<span class="ss-owner ss-owner-{{owner.key}}">{{owner.label}}</span>{{/if}}

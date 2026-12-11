@@ -137,10 +137,11 @@ export function systemLayerHTML(actor, opts = {}) {
     const name = masked(b, isGM) ? "Неопознанный сигнал" : b.name;
     const own = (isGM || s.scouted) && !masked(b, isGM) ? ownerInfo(s) : null;
     const major = o.main || ((isGM || s.scouted) && !masked(b, isGM) && !!(s.worldClass || s.population?.size));
+    const castShadow = ["planet", "gasGiant", "station"].includes(s.bodyType) && !masked(b, isGM);
     return `<div class="sv-orbit" style="left:${gr.c[0]}px;top:${gr.c[1]}px;--r:${o.r}px;--dur:${dur}s;--del:${del}s">
       <div class="sv-carrier">
         <div class="sv-body ${b.id === sel ? "sel" : ""} ${o.main ? "main" : ""} ${major && gr.gi === 0 ? "" : "minor"} t-${s.bodyType} own-${own?.key || "none"}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="--sz:${size}px">
-          ${planetHTML(b, size, opts)}${moons}
+          ${castShadow ? `<i class="sv-shadow" aria-hidden="true"></i>` : ""}<i class="sv-rt-halo" aria-hidden="true"></i>${planetHTML(b, size, opts)}${moons}
           <span class="sv-upright"><span class="sv-lbl">${o.main ? "✠ " : ""}${own && own.key !== "abandoned" ? `<i class="own-dot own-${own.key}"></i>` : ""}${esc(name)}</span>${shipsHTML(ships, b.id)}</span>
         </div>
       </div></div>`;
@@ -151,8 +152,8 @@ export function systemLayerHTML(actor, opts = {}) {
     let rocks = "";
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 360 + rr() * 4, off = (rr() - 0.5) * (o.gr.gi > 0 ? 6 : 24), sz = 1.2 + (rr() ** 2) * 3.4;
-      const g = Math.round(90 + rr() * 60);
-      rocks += `<i style="--a:${a.toFixed(1)}deg;--off:${off.toFixed(1)}px;--s:${sz.toFixed(1)}px;--o:${(0.4 + rr() * 0.55).toFixed(2)};--g:rgb(${g + 18},${g + 8},${g - 12})"></i>`;
+      const g = Math.round(135 + rr() * 68);
+      rocks += `<i style="--a:${a.toFixed(1)}deg;--off:${off.toFixed(1)}px;--s:${sz.toFixed(1)}px;--o:${(0.38 + rr() * 0.55).toFixed(2)};--g:rgb(${Math.min(245, g + 34)},${Math.min(220, g + 14)},${Math.max(40, g - 52)})"></i>`;
     }
     const dur = orbitDur(o.r) * 3;
     return `<div class="sv-belt ${o.b.id === sel ? "sel" : ""}" data-body="${o.b.id}" ${hoverAttrs(o.b, isGM)} style="left:${o.gr.c[0]}px;top:${o.gr.c[1]}px;--r:${o.r}px;--dur:${dur}s;--del:${phaseDelay(dur, hashStr(o.b.id))}s">${rocks}</div>`;

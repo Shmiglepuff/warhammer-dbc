@@ -136,14 +136,67 @@ export function hudData(actor) {
   ];
   const mainHand = hands[0];
   const offHand = hands[1];
-  const showOff = !hands[1].empty || equippedWeapons(actor).length > 1;
+  const allWeaponItems = actor.items.filter(i => i.type === "weapon");
+  const eqWeaponItems = equippedWeapons(actor);
+  const showOff = !hands[1].empty || eqWeaponItems.length > 1;
   if (!showOff) hands[1].hide = true;
 
-  const slots = equippedWeapons(actor).map(w => ({
+  const slots = eqWeaponItems.map(w => ({
     id: w.id, name: w.name, img: resolveHudWeaponIcon(w),
     hand: w.id === mainId ? "main" : w.id === offId ? "off" : null,
     melee: w.system.weaponClass === "melee"
   }));
+
+  const handRank = (id, eq) => (id === mainId ? 0 : id === offId ? 1 : eq ? 2 : 3);
+  const allWeapons = allWeaponItems.map(w => {
+    const g = w.system ?? {};
+    const melee = g.weaponClass === "melee";
+    const isThrown = g.weaponClass === "thrown";
+    const equipped = Boolean(g.equipped);
+    const ammo = (!melee && g.loadedAmmoId) ? actor.items.get(g.loadedAmmoId) : null;
+    const modFx = getModEffects(actor, w);
+    const clipMax = (melee || isThrown) ? 0 : effectiveClip(w, modFx, ammo);
+    const clip = Number(g.magazineCur) || 0;
+    const pen = Number(g.penetration) || 0;
+    const dmg = String(g.damage || "").trim();
+    const metaParts = [];
+    if (dmg) metaParts.push(dmg);
+    if (pen > 0) metaParts.push(`Пб ${pen}`);
+    if (clipMax > 0) metaParts.push(`${clip}/${clipMax}`);
+    else if (melee) metaParts.push("ближн.");
+    else if (isThrown) metaParts.push(g.weaponType === "grenade" ? "граната" : "метан.");
+    return {
+      id: w.id,
+      name: w.name,
+      nameRu: splitName(w.name).ru,
+      img: resolveHudWeaponIcon(w),
+      hand: w.id === mainId ? "main" : w.id === offId ? "off" : null,
+      equipped,
+      stowed: !equipped,
+      melee,
+      isThrown,
+      damage: dmg,
+      pen,
+      clip,
+      clipMax,
+      meta: metaParts.join(" · ")
+    };
+  }).sort((a, b) =>
+    (handRank(a.id, a.equipped) - handRank(b.id, b.equipped)) ||
+    a.nameRu.localeCompare(b.nameRu, "ru")
+  );
+
+  const weaponCount = allWeapons.length;
+  const hasWeaponPicker = weaponCount > 1;
+  // В узкой нижней полочке (.whx-slots) помещается ровно 2 ячейки (49px из 63px):
+  // если оружия > 1 — показываем 1 быстрый слот (основная рука или первое экипированное) + кнопку «+».
+  const featuredSlot = slots.find(s => s.hand === "main")
+    || slots.find(s => s.hand === "off")
+    || slots[0]
+    || null;
+  const rackSlots = hasWeaponPicker
+    ? (featuredSlot ? [featuredSlot] : [])
+    : (slots.length ? slots.slice(0, 1) : (allWeapons.length === 1 ? [allWeapons[0]] : []));
 
   const shieldSources = [];
   for (const i of actor.items) {
@@ -356,7 +409,7 @@ export function hudData(actor) {
     lamps,
     hands, mainHand, offHand, showOff,
     hasWeapon: !!(mainId || offId),
-    slots,
+    slots, rackSlots, allWeapons, weaponCount, hasWeaponPicker,
     shield: shieldSrc ? {
       id: shieldSrc.item.id, name: shieldSrc.item.name,
       active: shieldSrc.s?.status === "active",

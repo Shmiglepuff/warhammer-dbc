@@ -58,7 +58,9 @@ export const UNIQUE_ARMOR_SLOTS = Object.freeze([
 
 export const PSY_ICON_SLOTS = Object.freeze([
   "psy-telepathy", "psy-pyromancy", "psy-biomancy", "psy-telekinesis",
-  "psy-divination", "psy-daemonology", "psy-chaos", "psy-aeldari"
+  "psy-divination", "psy-daemonology", "psy-chaos", "psy-aeldari",
+  "psy-navigator", "psy-tzeentch", "psy-nurgle", "psy-slaanesh",
+  "psy-blood", "psy-umbra", "psy-storm", "psy-technomancy"
 ]);
 
 export const TECH_ICON_SLOTS = Object.freeze([
@@ -71,6 +73,76 @@ export const GEAR_ICON_SLOTS = Object.freeze([
   "gear-jumppack", "gear-medicae", "gear-relic", "gear-visor",
   "gear-bionic", "gear-cloak", "gear-spirit-stone", "gear-drug",
   "gear-nl-trophy", "gear-ammo", "gear-tool", "gear-dataslate"
+]);
+
+export const SHIP_ICON_SLOTS = Object.freeze([
+  "ship-macrobattery", "ship-lance", "ship-nova", "ship-torpedo",
+  "ship-hangar", "craft-fighter", "craft-bomber", "craft-assault",
+  "ship-plasma-drive", "ship-warp-drive", "ship-geller", "ship-void-shield",
+  "ship-bridge", "ship-augur", "ship-lifesupport", "ship-aux"
+]);
+
+export const TALENT_ICON_SLOTS = Object.freeze([
+  "tal-melee", "tal-ranged", "tal-defense", "tal-agility",
+  "tal-psy", "tal-tech", "tal-command", "tal-lore"
+]);
+
+export const TRAIT_ICON_SLOTS = Object.freeze([
+  "trt-armor", "trt-beast", "trt-fly", "trt-machine",
+  "trt-daemon", "trt-fear", "trt-psyker", "trt-regen"
+]);
+
+export const MUTATION_ICON_SLOTS = Object.freeze([
+  "mut-body", "mut-khorne", "mut-nurgle", "mut-tzeentch",
+  "mut-slaanesh", "mut-undivided", "mut-warp", "mut-madness"
+]);
+
+export const WEAPON_MOD_ICON_SLOTS = Object.freeze([
+  "mod-wpn-scope", "mod-wpn-sight", "mod-wpn-silencer", "mod-wpn-mag",
+  "mod-wpn-bayonet", "mod-wpn-grip", "mod-wpn-overcharge", "mod-wpn-sacred"
+]);
+
+export const ARMOR_MOD_ICON_SLOTS = Object.freeze([
+  "mod-arm-autosenses", "mod-arm-servo", "mod-arm-plating", "mod-arm-stealth",
+  "mod-arm-medicae", "mod-arm-hexagram", "mod-arm-powerpack", "mod-arm-xenotech"
+]);
+
+export const AMMO_ICON_SLOTS = Object.freeze([
+  "ammo-bolt", "ammo-las", "ammo-plasma", "ammo-fuel",
+  "ammo-shell", "ammo-missile", "ammo-needle", "ammo-psy"
+]);
+
+export const DRUG_ICON_SLOTS = Object.freeze([
+  "drug-stimm", "drug-medicae", "drug-poison", "drug-narcotic"
+]);
+
+export const DISEASE_ICON_SLOTS = Object.freeze([
+  "dis-plague", "dis-blood", "dis-scrap", "dis-warp"
+]);
+
+export const IMPLANT_ICON_SLOTS = Object.freeze([
+  "imp-limb", "imp-eye", "imp-cortex", "imp-organ",
+  "imp-mechadendrite", "imp-geneseed", "imp-psyber", "imp-necro"
+]);
+
+export const VEHICLE_WEAPON_ICON_SLOTS = Object.freeze([
+  "veh-wpn-battlecannon", "veh-wpn-autocannon", "veh-wpn-lascannon", "veh-wpn-missile",
+  "veh-wpn-flamer", "veh-wpn-plasma", "veh-wpn-xenos", "veh-wpn-daemon"
+]);
+
+export const VEHICLE_GEAR_ICON_SLOTS = Object.freeze([
+  "veh-gear-dozer", "veh-gear-armor", "veh-gear-smoke", "veh-gear-sensor", "veh-gear-engine"
+]);
+
+export const VEHICLE_TRAIT_ICON_SLOTS = Object.freeze([
+  "veh-trt-tracks", "veh-trt-skimmer", "veh-trt-daemon"
+]);
+
+export const STAR_ICON_SLOTS = Object.freeze([
+  "star-sun", "star-hive", "star-forge", "star-ice",
+  "star-death", "star-gas", "star-station", "star-warp",
+  "star-terra", "star-ocean", "star-desert", "star-jungle",
+  "star-toxic", "star-barren", "star-gas-cold", "star-asteroid"
 ]);
 
 const UNIQUE_WEAPON_SLOT_SET = new Set(UNIQUE_WEAPON_SLOTS);
@@ -226,8 +298,8 @@ function resolveCoreAssetSkin(skin) {
   return LEGION_CORE_ASSET_FALLBACK[skin] || "";
 }
 
-const STOCK_WEAPON_ICON_RE = /(?:^|\/)(?:assets\/item-icons\/[^/]+\.svg|icons\/svg\/[^/]+\.svg|mystery-man\.svg)(?:\?.*)?$/i;
-const SYSTEM_WEAPON_MODEL_RE = /(?:^|\/)assets\/rogue-trader\/hud-icons\/(?:(?:skins\/[a-z0-9_-]+\/)?(?:wpn-(pistol|rifle|heavy|chainsword|axe|knife|staff|gauntlet)|nat-(bite|claw|tentacle|horn|spit|whip|grenade|bow))|unique\/unq-[a-z0-9_-]+)\.webp(?:\?.*)?$/i;
+const STOCK_WEAPON_ICON_RE = /(?:^|\/)(?:assets\/(?:item-icons|actor-icons)\/[^/]+\.svg|icons\/svg\/[^/]+\.svg|mystery-man\.svg)(?:\?.*)?$/i;
+const SYSTEM_WEAPON_MODEL_RE = /(?:^|\/)assets\/rogue-trader\/hud-icons\/(?:(?:skins\/[a-z0-9_-]+\/)?(?:wpn-(pistol|rifle|heavy|chainsword|axe|knife|staff|gauntlet)|nat-(bite|claw|tentacle|horn|spit|whip|grenade|bow))|unique\/unq-[a-z0-9_-]+|vehicle\/veh-wpn-[a-z0-9_-]+)\.webp(?:\?.*)?$/i;
 const SYSTEM_ARMOR_MODEL_RE  = /(?:^|\/)assets\/rogue-trader\/hud-icons\/(?:(?:skins\/[a-z0-9_-]+\/)?(?:arm-(simple|flak|mesh|carapace|power|terminator|aspect|shield)|mod-armor)|unique\/unq-[a-z0-9_-]+)\.webp(?:\?.*)?$/i;
 
 /** Проверяет, является ли путь стоковой SVG-заглушкой системы или Foundry (можно безопасно заменить на 40k-арт). */
@@ -362,6 +434,9 @@ export function resolveHudWeaponIcon(weapon, { skin, folderHint = "" } = {}) {
   const manualOverride = skin !== undefined || Boolean(skinInfo?.isCustom);
 
   if (!manualOverride) {
+    if (isVehicleWeaponItem(weapon, folderHint)) {
+      return resolveVehicleWeaponIcon(weapon, { folderHint });
+    }
     const uniqueSlot = resolveUniqueWeaponSlot(weapon);
     if (uniqueSlot) {
       return `${HUD_ICON_DIR}/unique/${uniqueSlot}.webp`;
@@ -476,25 +551,49 @@ export function resolvePsyIcon(item, { folderHint = "" } = {}) {
   const lowRaw = raw.toLowerCase();
   const ctx = `${disc} ${sub} ${item?.name || ""} ${folderHint}`.toLowerCase();
 
-  if (type === "navigatorpower" || lowRaw.includes("navigatorpower") || disc === "divination" || disc === "chronomancy" || disc === "toadweave" || disc === "toadinquisition" || lowRaw.includes("psy-divination") || lowRaw.includes("psy-chronomancy") || /прорицан|хрономант|навигатор|третий\s+глаз|divination|chronomancy|navigator/i.test(ctx)) {
+  if (type === "navigatorpower" || lowRaw.includes("navigatorpower") || /навигатор|третий\s+глаз|астрономикон|сил[аы]\s+навигатора|navigator/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/psy/psy-navigator.webp`;
+  }
+  if (disc === "tzeentch" || disc === "toadtzeentch" || lowRaw.includes("psy-tzeentch") || /тзинч|tzeentch/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/psy/psy-tzeentch.webp`;
+  }
+  if (disc === "nurgle" || disc === "toadnurgle" || lowRaw.includes("psy-nurgle") || /нургл|nurgle/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/psy/psy-nurgle.webp`;
+  }
+  if (disc === "slaanesh" || disc === "toadslaanesh" || lowRaw.includes("psy-slaanesh") || /слаанеш|slaanesh/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/psy/psy-slaanesh.webp`;
+  }
+  if (disc === "bloodmagic" || lowRaw.includes("psy-bloodmagic") || /маги[яи]\s+крови|гемомант|blood\s*magic/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/psy/psy-blood.webp`;
+  }
+  if (disc === "umbramancy" || lowRaw.includes("psy-umbramancy") || /умбрамант|тенемант|umbramancy/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/psy/psy-umbra.webp`;
+  }
+  if (disc === "fulmination" || disc === "cryomancy" || lowRaw.includes("psy-fulmination") || lowRaw.includes("psy-cryomancy") || /фульминац|криомант|fulmination|cryomancy/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/psy/psy-storm.webp`;
+  }
+  if (disc === "technomancy" || disc === "librarium" || disc === "toadastartes" || lowRaw.includes("psy-technomancy") || lowRaw.includes("psy-librarium") || /техномант|либрариум|библиари|technomancy|librarium/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/psy/psy-technomancy.webp`;
+  }
+  if (disc === "divination" || disc === "chronomancy" || disc === "toadweave" || disc === "toadinquisition" || lowRaw.includes("psy-divination") || lowRaw.includes("psy-chronomancy") || /прорицан|хрономант|divination|chronomancy/i.test(ctx)) {
     return `${HUD_ICON_DIR}/psy/psy-divination.webp`;
   }
   if (disc === "pyromancy" || lowRaw.includes("psy-pyromancy") || /пиромант|пламен|огнен|pyromancy/i.test(ctx)) {
     return `${HUD_ICON_DIR}/psy/psy-pyromancy.webp`;
   }
-  if (disc === "biomancy" || disc === "bloodmagic" || disc === "worldsinger" || disc === "toadbeasthead" || disc === "toadbeastmen" || lowRaw.includes("psy-biomancy") || lowRaw.includes("psy-bloodmagic") || /биомант|маги[яи]\s+крови|миров[а-яё]+\s+пев|biomancy|blood\s*magic/i.test(ctx)) {
+  if (disc === "biomancy" || disc === "worldsinger" || disc === "toadbeasthead" || disc === "toadbeastmen" || lowRaw.includes("psy-biomancy") || /биомант|миров[а-яё]+\s+пев|biomancy/i.test(ctx)) {
     return `${HUD_ICON_DIR}/psy/psy-biomancy.webp`;
   }
-  if (disc === "telekinesis" || disc === "fulmination" || disc === "geomancy" || disc === "cryomancy" || disc === "toadwaaagh" || lowRaw.includes("psy-telekinesis") || lowRaw.includes("psy-fulmination") || lowRaw.includes("psy-geomancy") || lowRaw.includes("psy-cryomancy") || /телекинез|фульминац|геомант|криомант|telekinesis|fulmination|geomancy|cryomancy/i.test(ctx)) {
+  if (disc === "telekinesis" || disc === "geomancy" || disc === "toadwaaagh" || lowRaw.includes("psy-telekinesis") || lowRaw.includes("psy-geomancy") || /телекинез|геомант|telekinesis|geomancy/i.test(ctx)) {
     return `${HUD_ICON_DIR}/psy/psy-telekinesis.webp`;
   }
   if (disc === "farseer" || disc === "warlock" || disc === "spiritseer" || disc === "voiddreamer" || disc === "runesfatebattle" || disc === "revenant" || disc === "toadfarseer" || disc === "toadvoiddreamer" || disc === "toadrevenant" || /psy-(?:farseer|warlock|spiritseer|voiddreamer|runesfatebattle|revenant)/i.test(lowRaw) || /аэльдар|азуриан|провидец|духовидец|колдун\s+аэльдар|руны\s+(?:судьбы|битвы|войны)|пустотн[а-яё]*\s+сновидец|иннеад|farseer|warlock|spiritseer|aeldari/i.test(ctx)) {
     return `${HUD_ICON_DIR}/psy/psy-aeldari.webp`;
   }
-  if (disc === "sorcery" || disc === "highsorcery" || disc === "slaanesh" || disc === "nurgle" || disc === "tzeentch" || disc === "umbramancy" || disc === "toadsorcery" || disc === "toadslaanesh" || disc === "toadnurgle" || disc === "toadtzeentch" || /psy-(?:sorcery|highsorcery|slaanesh|nurgle|tzeentch|umbramancy)/i.test(lowRaw) || /колдовств|малефик|умбрамант|тзинч|нургл|слаанеш|хаос|sorcery|malefic|umbramancy/i.test(ctx)) {
+  if (disc === "sorcery" || disc === "highsorcery" || disc === "toadsorcery" || /psy-(?:sorcery|highsorcery)/i.test(lowRaw) || /колдовств|малефик|хаос|sorcery|malefic/i.test(ctx)) {
     return `${HUD_ICON_DIR}/psy/psy-chaos.webp`;
   }
-  if (disc === "daemonology" || disc === "librarium" || disc === "thaumaturgy" || disc === "technomancy" || disc === "toadastartes" || /psy-(?:daemonology|librarium|thaumaturgy|technomancy)/i.test(lowRaw) || /демонологи|санкц|экзорциз|либрариум|тауматург|техномант|daemonology|sanctic|librarium|thaumaturgy/i.test(ctx)) {
+  if (disc === "daemonology" || disc === "thaumaturgy" || /psy-(?:daemonology|thaumaturgy)/i.test(lowRaw) || /демонологи|санкц|экзорциз|тауматург|daemonology|sanctic|thaumaturgy/i.test(ctx)) {
     return `${HUD_ICON_DIR}/psy/psy-daemonology.webp`;
   }
   return `${HUD_ICON_DIR}/psy/psy-telepathy.webp`;
@@ -534,18 +633,363 @@ export function resolveTechIcon(item, { folderHint = "" } = {}) {
   return `${HUD_ICON_DIR}/tech/tech-cybertheurgy.webp`;
 }
 
+/** Подбирает 40k-иконку для модификации оружия (`weaponMod`). */
+export function resolveWeaponModIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const s = item?.system || {};
+  const grp = String(s.modGroup || "").toLowerCase();
+  const ctx = `${item?.name || ""} ${folderHint}`.toLowerCase();
+
+  if (/оптическ|телескоп|термальн|джинн-?прицел|окулюс|снайпер|scope|telescop|thermal|omni-?scope/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-wpn-scope.webp`;
+  }
+  if (grp === "sights" || /прицел|коллиматор|лазерн|целеуказат|предсказател|sight|red-?dot|targeter|motion\s+predict/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-wpn-sight.webp`;
+  }
+  if (/глушител|пламегас|компенсатор|дульн|silenc|suppress|muzzle|flash\s*hider/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-wpn-silencer.webp`;
+  }
+  if (grp === "magazines" || /магазин|барабан|лент|обойм|автоподач|перезаряд|clip|mag|drum|loader|backpack\s+ammo/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-wpn-mag.webp`;
+  }
+  if (grp === "melee" || /штык|лезви|шип|подствольн|цепн|клинк|bayonet|auxiliary|underbarrel|chain|blade|mono/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-wpn-bayonet.webp`;
+  }
+  if (/освящ|священ|реликт|мастер|психосил|рун|аэльдар|благослов|щит|sacred|holy|relic|sanctified|psy|force|shield|runic|master/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-wpn-sacred.webp`;
+  }
+  if (/плазм|мельт|лаз|огнем[её]т|охлад|перегруз|катушк|усилител|конденсат|силов|шок|электр|overcharge|cool|plasma|melta|las|flame|power|shock/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-wpn-overcharge.webp`;
+  }
+  return `${HUD_ICON_DIR}/mod/mod-wpn-grip.webp`;
+}
+
+/** Подбирает 40k-иконку для модификации брони или системы силовой брони (`armorMod`). */
+export function resolveArmorModIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const s = item?.system || {};
+  const grp = String(s.modGroup || "").toLowerCase();
+  const ctx = `${item?.name || ""} ${folderHint}`.toLowerCase();
+
+  if (/гексаграмм|пентаграмм|варп|мистическ|вторая\s+кожа|оберег|освят|свящ|hexagram|pentagram|warp|ward|sanctified|mystic/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-arm-hexagram.webp`;
+  }
+  if (/аэльдар|друкхар|арлекин|психокост|призрачн|голо-?кост|ксено|wraithbone|aeldari|drukhari|xeno|holo/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-arm-xenotech.webp`;
+  }
+  if (grp === "helmet" || /шлем|авточувств|визор|вокс|люмен|забрал|фаэтон|горн|оптик|режим\s+охотник|helmet|auto-?sense|visor|vox/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-arm-autosenses.webp`;
+  }
+  if (/био-?монитор|жизнеобесп|осмотическ|переработч|инжектор|медик|диагностор|герметиз|закрыт|пустотн|пен[аы]|охладител|термальн|medicae|bio-?monitor|life\s*support|sealed|void|injector|cooler/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-arm-medicae.webp`;
+  }
+  if (/хамелеол|стелс|скрыт|отражающ|тенев|рефлекс|камуфляж|гидрофоб|cameleoline|stealth|reflec|shadow|cloak|camo/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-arm-stealth.webp`;
+  }
+  if (grp === "backpack" || /ранец|питани|реактор|кабел|ускорител|двигател|backpack|power\s*pack|reactor|thruster|cable/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-arm-powerpack.webp`;
+  }
+  if (grp === "arms" || grp === "legs" || /экзоскелет|серво|подошв|отдач|перчатк|рук|ног|конечност|гидравл|усилител|servo|exo|limb|recoil|mag-?boot|actuator/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mod/mod-arm-servo.webp`;
+  }
+  return `${HUD_ICON_DIR}/mod/mod-arm-plating.webp`;
+}
+
+/** Подбирает 40k-иконку по типу боеприпасов (`ammo`). */
+export function resolveAmmoIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const s = item?.system || {};
+  const cat = String(s.ammoCategory || "").toLowerCase();
+  const lowRaw = raw.toLowerCase();
+  const ctx = `${item?.name || ""} ${folderHint} ${(s.weaponTypes || []).join(" ")}`.toLowerCase();
+
+  if (/(?:^|[\s(«"'-])пси(?:[-\s]|болт|заряд)|психо(?!кост)|свящ|освящ|серебр|варп|демон|экзорц|благослов|сильвер|\bpsy(?:-?bolt|k|chic)?|sanctified|holy|silver|warp|daemon/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/ammo/ammo-psy.webp`;
+  }
+  if (
+    ["shuriken_crystals", "monofilament", "arrows", "splinter", "needles"].includes(cat)
+    || lowRaw.includes("ammo-arrow")
+    || /игл|осколоч|сюрикен|психокост|мононит|моносет|дротик|стрел|ядовит|токсич|splinter|shuriken|needle|arrow|dart|monofilament/i.test(ctx)
+  ) {
+    return `${HUD_ICON_DIR}/ammo/ammo-needle.webp`;
+  }
+  if (
+    ["missiles", "grenades", "rockets"].includes(cat)
+    || /ракет|гранат|(?:^|[\s(«"'-])крак(?=$|[\s),»"'.:-])|(?:^|[\s(«"'-])фраг(?=$|[\s),»"'.:-])|боеголовк|missile|rocket|grenade|\bkrak\b|\bfrag\b/i.test(ctx)
+  ) {
+    return `${HUD_ICON_DIR}/ammo/ammo-missile.webp`;
+  }
+  if (["plasma_fuel", "melta_fuel", "darklight_fuel"].includes(cat) || /плазм|мельт|фузион|темносвет|призм|волькит|грав|plasma|melta|fusion|darklight|prism/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/ammo/ammo-plasma.webp`;
+  }
+  if (cat === "flame_fuel" || lowRaw.includes("ammo-fuel") || /промети|огнем[её]т|топлив|напалм|flame|promethium|fuel/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/ammo/ammo-fuel.webp`;
+  }
+  if (cat === "batteries" || lowRaw.includes("ammo-battery") || /батар|энерго|лаз|зарядн|ячейк|battery|charge\s*pack|\blas\b|power\s*cell/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/ammo/ammo-las.webp`;
+  }
+  if (cat === "bolts" || lowRaw.includes("ammo-bolt") || /болт|кракен|адск.*плам|дракон|металл\s+шторм|bolt|kraken|hellfire|dragonfire|vengeance/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/ammo/ammo-bolt.webp`;
+  }
+  return `${HUD_ICON_DIR}/ammo/ammo-shell.webp`;
+}
+
+/** Подбирает 40k-иконку по категории химии / препаратов (`drug`). */
+export function resolveDrugIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const s = item?.system || {};
+  const cat = String(s.drugCategory || "").toLowerCase();
+  const lowRaw = raw.toLowerCase();
+  const ctx = `${item?.name || ""} ${folderHint}`.toLowerCase();
+
+  if (cat === "poison" || lowRaw.includes("drug-poison") || /яд|отрав|токсин|кислот|веном|паралит|poison|venom|toxin|acid/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/drug/drug-poison.webp`;
+  }
+  if (/стимм|френзон|слон|адреналин|боевой\s+препарат|ярост|stimm|frenzon|slaught|onslaught|adrenal|combat\s+drug|spur/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/drug/drug-stimm.webp`;
+  }
+  if (cat === "medicine" || lowRaw.includes("drug-medicine") || /медик|детокс|антидот|антитокс|контртокс|кров|синтекож|плумбат|соль|лечеб|medicine|detox|blood|countertox|antidote|healing|medicae/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/drug/drug-medicae.webp`;
+  }
+  if (cat === "narcotic" || cat === "elixir" || lowRaw.includes("drug-narcotic") || lowRaw.includes("drug-elixir") || /наркот|обскур|спук|эликсир|алхим|вино|алкогол|дым|гриб|транс|галлюцин|narcotic|elixir|obscura|spook|lho|amasec/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/drug/drug-narcotic.webp`;
+  }
+  return `${HUD_ICON_DIR}/drug/drug-stimm.webp`;
+}
+
+/** Подбирает 40k-иконку по природе болезни (`disease`). */
+export function resolveDiseaseIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const s = item?.system || {};
+  const god = String(s.god || "").toLowerCase();
+  const dType = String(s.diseaseType || "").toLowerCase();
+  const ctx = `${item?.name || ""} ${folderHint}`.toLowerCase();
+
+  if (/скрап|ржавч|механик|желез|машин|кибер|техно|корроз|scrap|rust|tech|iron|machine|cyber|corros/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/disease/dis-scrap.webp`;
+  }
+  if (/кров|геморр|лихорадк|паразит|черв|жук|листери|красн|алый|blood|fever|hemorrh|parasit|crimson|red\s+flux/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/disease/dis-blood.webp`;
+  }
+  if (
+    (!s.poxFamily && ["tzeentch", "slaanesh", "khorne", "other"].includes(god))
+    || (dType === "artificial" && !/гнил|чум|осп|покс/i.test(ctx))
+    || /радиац|лучев|кристалл|стекл|тзинч|слаанеш|кхорн|безум|эфир|radiat|crystal|tzeentch|slaanesh|khorne|blight/i.test(ctx)
+  ) {
+    return `${HUD_ICON_DIR}/disease/dis-warp.webp`;
+  }
+  return `${HUD_ICON_DIR}/disease/dis-plague.webp`;
+}
+
+/** Подбирает 40k-иконку для импланта, кибернетики, мехадендрита или органа Геносемени Астартес. */
+export function resolveImplantIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const type = String(item?.type || "").toLowerCase();
+  const s = item?.system || {};
+  const cat = String(s.category || "").toLowerCase();
+  const ctx = `${item?.name || ""} ${folderHint}`.toLowerCase();
+
+  if (/геносем|прогеноид|ч[её]рн[а-яё]*\s+панцир|оссмодул|бископе|гемастамен|ларраман|каталептическ|преомнор|омофаге|мульти-?л[её]гк|оккулоб|лиман|сус-?ан|меланохром|оолитическ|нейроглот|мукраноид|бетчер|витые\s+жилы|магнификат|велизариев|орган[а-яё]*\s+астартес|gene-?seed|progenoid|black\s+carapace|astartes\s+organ/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/implant/imp-geneseed.webp`;
+  }
+  if (type === "mechadendrite" || cat === "mechadendrite" || /мехадендрит|механодендрит|мехатендрил|даташип|щупальц|mechadendrite|dataspike/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/implant/imp-mechadendrite.webp`;
+  }
+  if (cat === "psybernetic" || /псибер|эфирн|пси-?имплант|психо|телепат|psyber|psi-|aetheric/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/implant/imp-psyber.webp`;
+  }
+  if (cat === "necrodermal" || cat === "archeotech" || /гробнич|некро|археотех|ксено|древн|т[её]мн[а-яё]*\s+механикум|necro|archeotech|xeno/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/implant/imp-necro.webp`;
+  }
+  if (/глаз|окуляр|зрен|оптик|ухо|слух|чувств|ауспик|визор|линз|eye|ocular|optic|ear|sense|auspex|photovisor/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/implant/imp-eye.webp`;
+  }
+  if (/мозг|череп|кортекс|миу|\bmiu\b|когитатор|вокс|мнемо|память|логис|инфо|нейро|электро-?имплант|ноосфер|cortex|cranial|brain|cogitator|mind\s+impulse|electro-?graft|neural|memlock/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/implant/imp-cortex.webp`;
+  }
+  if (cat === "bioimplant" || cat === "skitarii" || /сердц|л[её]гк|респиратор|подкожн|кож[аи]|орган|желез|почк|кров|манти|потенциа|электу|латы|брон|скелет|heart|lung|respirator|subskin|organ|potentia|mantle|bioimplant|dermal|synth-?muscle/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/implant/imp-organ.webp`;
+  }
+  return `${HUD_ICON_DIR}/implant/imp-limb.webp`;
+}
+
+/** Проверяет, является ли орудие стрелковым орудием техники (борт/турель/компендиум Орудий техники). */
+export function isVehicleWeaponItem(weapon, folderHint = "") {
+  if (!weapon) return false;
+  const cls = String(weapon.system?.weaponClass || "").toLowerCase();
+  if (cls === "melee" || cls === "thrown") return false;
+  const raw = String(weapon.img || "").trim();
+  const isMounted = Boolean(weapon.system?.vehicleMount?.isMounted);
+  const onVehicle = weapon.parent?.type === "vehicle" || weapon.actor?.type === "vehicle";
+  if (onVehicle || isMounted) return true;
+  if (/assets\/actor-icons\/vehicle\.svg/i.test(raw)) return true;
+  if (/оруди[яй]\s+техники|vehicle-?weapons/i.test(String(folderHint || ""))) return true;
+  return false;
+}
+
+/** Подбирает 40k-иконку турели / бортового орудия техники. */
+export function resolveVehicleWeaponIcon(weapon, { folderHint = "" } = {}) {
+  const raw = String(weapon?.img || "").trim();
+  if (raw && !isSystemWeaponIcon(raw)) return raw;
+  const s = weapon?.system || {};
+  const ctx = `${weapon?.name || ""} ${s.weaponType || ""} ${folderHint}`.toLowerCase();
+
+  if (/эктоплазм|адск[а-яё]*\s+(?:автопушк|огнем[её]т|пушк)|аид|балефлейм|скверн|демон|варп-?пушк|чумн[а-яё]*\s+(?:мином[её]т|пушк|изверг)|звуков[а-яё]*|бластмастер|ectoplasma|hades|baleflamer|daemon|soulburner|defiler|helbrute|plagueburst/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-wpn-daemon.webp`;
+  }
+  if (/сияющ[а-яё]*\s+копь|т[её]мн[а-яё]*\s+копь|зв[её]здн[а-яё]*\s+пушк|призменн|дезинтегратор|сюрикен|осколочн[а-яё]*\s+пушк|рассеивающ[а-яё]*\s+лазер|искажающ[а-яё]*\s+пушк|теплов[а-яё]*\s+копь|аэльдар|друкхар|арлекин|экзодит|рельсотрон|ионн[а-яё]*\s+пушк|bright\s*lance|dark\s*lance|starcannon|prism\s*cannon|scatter\s*laser|shuriken\s*cannon|splinter\s*cannon|disintegrator|d-?cannon|pulse\s*laser|night\s*spinner|railgun|aeldari|drukhari/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-wpn-xenos.webp`;
+  }
+  if (/ракет|мином[её]т|охотник-?убийц|вихр|мантикор|смертоудар|выстрел\s+ада|удар\s+разума|missile|rocket|mortar|whirlwind|manticore|hunter-?killer|havoc|typhoon|cyclone|hellstrike|skyspear/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-wpn-missile.webp`;
+  }
+  if (/плазм|волькит|гравитон|грав-?пушк|конверсион|нейтрон|фосфор|эррадикатор|plasma|volkite|grav|neutron|conversion|phosphor/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-wpn-plasma.webp`;
+  }
+  if (/огнем[её]т|инферн|сжигатель|мельт|мульти-?мельт|термальн|хим-?пушк|flamer|inferno|incinerator|melta|thermal\s+cannon|chem\s+cannon/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-wpn-flamer.webp`;
+  }
+  if (/лазпушк|лазерн|лаз-?резак|лаз-?деструктор|мульти-?лазер|lascannon|laser\s+destroyer|multi-?laser|las-?talon|turbolaser/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-wpn-lascannon.webp`;
+  }
+  if (/автопушк|болтер|штурмов[а-яё]*\s+пушк|пулем[её]т|стаббер|карател|гатлинг|роторн|вулкан|икар|гидр|псипушк|псиглуш|autocannon|heavy\s+bolter|assault\s+cannon|punisher|gatling|stubber|hurricane|storm\s+bolter|hydra|icarus|kheres|psycannon|psylencer/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-wpn-autocannon.webp`;
+  }
+  return `${HUD_ICON_DIR}/vehicle/veh-wpn-battlecannon.webp`;
+}
+
+/** Подбирает 40k-иконку для снаряжения / обвеса техники (`vehicleGear`). */
+export function resolveVehicleGearIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const ctx = `${item?.name || ""} ${item?.system?.category || ""} ${folderHint}`.toLowerCase();
+
+  if (/отвал|бульдозер|плуг|таран|шип|клинк|лезви|dozer|plow|ram|spike|blade|wrecking|chain/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-gear-dozer.webp`;
+  }
+  if (/дым|мортирк|прожектор|камуфляж|сетк|распылител|пожаротуш|вспышк|smoke|searchlight|camo|sprinkler|flare|stealth/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-gear-smoke.webp`;
+  }
+  if (/авгур|аугур|ауспекс|вокс|кастер|целеуказат|сенсор|сканер|прицел|прометей|когитат|комм|augur|auspex|vox|sensor|targeter|scanner|cogitator|comm/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-gear-sensor.webp`;
+  }
+  if (/двигател|саркофаг|гибернац|турбо|ускорител|топлив|реактор|колес|колёс|гусениц|привод|движок|генератор|перезаряд|engine|sarcophagus|hibernation|turbo|booster|wheel|track|reactor|drive|loader/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-gear-engine.webp`;
+  }
+  return `${HUD_ICON_DIR}/vehicle/veh-gear-armor.webp`;
+}
+
+/** Подбирает 40k-эмблему для черты техники (`vehicleTrait`). */
+export function resolveVehicleTraitIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const s = item?.system || {};
+  const fx = s.effects || {};
+  const ctx = `${item?.name || ""} ${s.book || ""} ${folderHint}`.toLowerCase();
+
+  if (fx.deflectorDaemonic || fx.ignoreCrewCrits || (Number(fx.fearRating) || 0) > 0 || /демон|хаос|варп|одержим|страх|ужас|порч|скверн|кров|плоть|daemon|chaos|warp|possessed|fear|tainted|corrupt/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-trt-daemon.webp`;
+  }
+  if (fx.flyer || fx.holoField || fx.flickerfield || fx.nightShield || fx.swerveReroll || /скиммер|летун|пол[её]т|парящ|антиграв|небес|голопол|мерцающ|домино|ночн[а-яё]*\s+щит|психокост|аэльдар|друкхар|арлекин|быстр|маневр|skimmer|flyer|hover|grav|holo|flicker|night\s*shield|heavens|fast|jet|wraithbone/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/vehicle/veh-trt-skimmer.webp`;
+  }
+  return `${HUD_ICON_DIR}/vehicle/veh-trt-tracks.webp`;
+}
+
+/** Подбирает живописную 40k-иконку небесного тела (`celestialBody`, 16 уникальных видов). */
+export function resolveCelestialBodyIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const s = item?.system || {};
+  const bt = String(s.bodyType || "").toLowerCase();
+  const wc = String(s.worldClass || "").toLowerCase();
+  const env = String(s.worldEnv || "").toLowerCase();
+  const clim = String(s.climate || "").toLowerCase();
+  const atm = String(s.atmosphereType || "").toLowerCase();
+  const hab = String(s.habitability || "").toLowerCase();
+  const sc = String(s.starClass || "").toLowerCase();
+  const ctx = `${item?.name || ""} ${folderHint}`.toLowerCase();
+
+  if (bt === "star" && sc === "blackhole") return `${HUD_ICON_DIR}/star/star-warp.webp`;
+  if (bt === "star" || /звезд|солнц|карлик|пульсар|нейтрон|star|sun|dwarf|pulsar/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-sun.webp`;
+  }
+  if (bt === "gasgiant" || /газов[а-яё]*\s+гигант|gas\s*giant/i.test(ctx)) {
+    if (clim === "cold" || clim === "ice" || s.exotic || /ледян|холод|син|фиолет|ice|cold|violet/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/star/star-gas-cold.webp`;
+    }
+    return `${HUD_ICON_DIR}/star/star-gas.webp`;
+  }
+  if (["asteroidbelt", "asteroidfield", "asteroidcluster"].includes(bt) || /астероид|пояс\s+камн|осколочн.*пояс|asteroid/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-asteroid.webp`;
+  }
+  if (bt === "station" || bt === "derelict" || /станц|орбитал|верф|форт|цитадел|крепост|остов|обломк|station|orbital|spire|derelict|port/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-station.webp`;
+  }
+  if (["warpgate", "anomaly", "gravityriptide", "radiationfield", "signal", "dustcloud"].includes(bt) || /варп|аномал|разлом|врата|ч[её]рн[а-яё]*\s+дыр|сигнал|радиац|туманност|warp|anomaly|rift|gate|black\s*hole/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-warp.webp`;
+  }
+  if (wc === "forge" || /кузн|механику|индустриал|мануфактор|forge|industrial|factory/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-forge.webp`;
+  }
+  if (wc === "hive" || /улей|уль|hive/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-hive.webp`;
+  }
+  if (atm === "toxic" || atm === "corrosive" || /токсич|кислот|ядовит|чумн|гнил|химич|toxic|acid|corrosive|chem/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-toxic.webp`;
+  }
+  if (env === "ocean" || /океан|водн|морск|архипелаг|ocean|pelagic|water|aquatic/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-ocean.webp`;
+  }
+  if (env === "jungle" || wc === "feral" || wc === "paradise" || /джунгл|тропич|лесн|райск|дикий\s+мир|jungle|feral|paradise|forest/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-jungle.webp`;
+  }
+  if (env === "desert" || /пустын|песчан|засуш|бархан|desert|arid|dune|sand/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-desert.webp`;
+  }
+  if (env === "ice" || clim === "ice" || clim === "cold" || /ледян|мороз|снеж|крио|ice|frozen|glacial|cold/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-ice.webp`;
+  }
+  if (wc === "death" || env === "death" || clim === "burning" || clim === "hot" || /смерт|вулкан|выжжен|лавов|огнен|пепел|death|volcanic|scorched|lava|burning|ash/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-death.webp`;
+  }
+  if (env === "temperate" || wc === "agri" || wc === "civilised" || wc === "shrine" || wc === "cardinal" || wc === "knight" || ["liquidwater", "limitedecosystem", "verdant"].includes(hab) || /агро|терра|зелён|зелен|цивилиз|святы|кардинал|рыцар|agri|terra|civilised|shrine|temperate/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-terra.webp`;
+  }
+  if (bt === "moon" || env === "dead" || /скалист|м[её]ртв|бесплод|луна|спутник|кратер|камен|barren|rocky|dead|moon|crater/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-barren.webp`;
+  }
+  // Детерминированное разнообразие для неразмеченных планет по id/имени (чтобы не все были одинаковыми)
+  const seed = String(item?.id || item?.name || "planet");
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (Math.imul(31, h) + seed.charCodeAt(i)) >>> 0;
+  const fallbackPool = ["star-barren", "star-desert", "star-terra", "star-ice", "star-hive", "star-ocean", "star-toxic", "star-death"];
+  return `${HUD_ICON_DIR}/star/${fallbackPool[h % fallbackPool.length]}.webp`;
+}
+
 /** Подбирает живописную 40k-иконку снаряжения, имплантов, препаратов, боеприпасов и инструментов. */
 export function resolveGearIcon(item, { folderHint = "" } = {}) {
   const raw = String(item?.img || "").trim();
   if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
   const type = String(item?.type || "").toLowerCase();
-  const s = item?.system || {};
   const name = String(item?.name || "").toLowerCase();
   const ctx = `${name} ${folderHint}`.toLowerCase();
 
-  if (type === "ammo") return `${HUD_ICON_DIR}/gear/gear-ammo.webp`;
-  if (type === "drug") return `${HUD_ICON_DIR}/gear/gear-drug.webp`;
-  if (type === "disease") return `${HUD_ICON_DIR}/mod-cond.webp`;
+  if (type === "ammo") return resolveAmmoIcon(item, { folderHint });
+  if (type === "drug") return resolveDrugIcon(item, { folderHint });
+  if (type === "disease") return resolveDiseaseIcon(item, { folderHint });
+  if (type === "weaponmod") return resolveWeaponModIcon(item, { folderHint });
+  if (type === "armormod") return resolveArmorModIcon(item, { folderHint });
+  if (type === "vehiclegear") return resolveVehicleGearIcon(item, { folderHint });
+  if (type === "implant" || type === "cybernetic" || type === "mechadendrite") {
+    return resolveImplantIcon(item, { folderHint });
+  }
 
   // Именные и узнаваемые категории снаряжения (вокс-бусина, ауспекс, розетта, сервочереп, прыжковый ранец и т.д.)
   if (/вокс-?визгун|шлем\s+ужаса|атраментар|тсагуальс|плащ\s+из\s+кожи|цепи\s+трофе|трофейн|корон[аы]\s+нокс|кровав[а-яё]*\s+знак|знамя\s+нострамо|шлем\s+злобы|night\s*lord|terror\s*helm|trophy\s*rack/i.test(name)) {
@@ -584,15 +1028,7 @@ export function resolveGearIcon(item, { folderHint = "" } = {}) {
   if (/визор|фото-?визор|очки|линз|противогаз|респиратор|ребризер|маск|капюшон|оккулюм|шлем|visor|rebreather|respirator|gas\s*mask|goggles|helm|hood|occulum/i.test(name)) {
     return `${HUD_ICON_DIR}/gear/gear-visor.webp`;
   }
-  if (type === "implant" || type === "cybernetic" || type === "mechadendrite") {
-    const cat = String(s.category || "").toLowerCase();
-    if (cat === "psybernetic" || /псибер|эфирн|мысл|psyber|psi-/i.test(name)) {
-      return `${HUD_ICON_DIR}/psy/psy-telepathy.webp`;
-    }
-    return `${HUD_ICON_DIR}/gear/gear-bionic.webp`;
-  }
-  if (type === "armormod") return `${HUD_ICON_DIR}/mod-armor.webp`;
-  if (type === "tool" || type === "weaponmod" || /инструмент|мультиключ|ремнабор|отмычк|модификац|прицел|глушител|ключ|tool|multikey|sight|scope/i.test(name)) {
+  if (type === "tool" || /инструмент|мультиключ|ремнабор|отмычк|модификац|прицел|глушител|ключ|tool|multikey|sight|scope/i.test(name)) {
     return `${HUD_ICON_DIR}/gear/gear-tool.webp`;
   }
   if (/плащ|роба|мант|униформ|фуражк|рюкзак|бандольер|ремень|кобур|ножны|разгрузк|маг-?сапог|перчатк|ошейник|наручник|cloak|robe|backpack|bandolier|belt|holster|boots|harness|collar|manacles/i.test(name)) {
@@ -610,6 +1046,168 @@ export function resolveGearIcon(item, { folderHint = "" } = {}) {
   return `${HUD_ICON_DIR}/gear/gear-tool.webp`;
 }
 
+/** Подбирает живописную 40k-иконку корабельного узла, торпеды или малого судна (МЛА). */
+export function resolveShipComponentIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const type = String(item?.type || "").toLowerCase();
+  const s = item?.system || {};
+  const kind = String(s.kind || "").toLowerCase();
+  const craftKind = String(s.craftKind || "").toLowerCase();
+  const ctx = `${item?.name || ""} ${folderHint}`.toLowerCase();
+
+  if (type === "torpedo") return `${HUD_ICON_DIR}/ship/ship-torpedo.webp`;
+
+  if (type === "smallcraft") {
+    if (craftKind === "bomber" || /бомбардир|ястреб|огонь\s+погибели|ор[её]л|bomber|starhawk/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/ship/craft-bomber.webp`;
+    }
+    if (craftKind === "assaultboat" || /штурм|лодк|акул|клешн|живод[её]р|assault|boarding|shark/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/ship/craft-assault.webp`;
+    }
+    return `${HUD_ICON_DIR}/ship/craft-fighter.webp`;
+  }
+
+  if (kind === "weapon") return resolveShipWeaponIcon(item, { folderHint });
+  if (kind === "drive") return `${HUD_ICON_DIR}/ship/ship-plasma-drive.webp`;
+  if (kind === "warp") return `${HUD_ICON_DIR}/ship/ship-warp-drive.webp`;
+  if (kind === "gellar") return `${HUD_ICON_DIR}/ship/ship-geller.webp`;
+  if (kind === "voidshield") return `${HUD_ICON_DIR}/ship/ship-void-shield.webp`;
+  if (kind === "bridge" || kind === "hull") return `${HUD_ICON_DIR}/ship/ship-bridge.webp`;
+  if (kind === "augur") return `${HUD_ICON_DIR}/ship/ship-augur.webp`;
+  if (kind === "lifesustainer") return `${HUD_ICON_DIR}/ship/ship-lifesupport.webp`;
+
+  // Классификация по папке/названию (работает и для индекса компендиума без system.kind, и для доп. узлов)
+  if (/ангар|пусков[а-яё]*\s+отсек|hangar|launch\s*bay/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-hangar.webp`;
+  if (/лэнс|lance/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-lance.webp`;
+  if (/(?:^|[\s(«"'-])нова(?=$|[\s),»"'.:-])|нова-?пушк|nova\s*cannon/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-nova.webp`;
+  if (/торпед|боеголовк|torpedo/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-torpedo.webp`;
+  if (/оруди|макро|вооружен|батаре|ракетн|энергетическ|экзотическ|macrobattery/i.test(ctx) && !/плазменн[а-яё]*\s+двигат/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/ship/ship-macrobattery.webp`;
+  }
+  if (/варп-?двигат|стрелов-|марков-|милослав|албанов-|кленова|путешественник|впередсмотрящ|warp\s*drive/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/ship/ship-warp-drive.webp`;
+  }
+  if (/геллер|gellar/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-geller.webp`;
+  if (/пустотн[а-яё]*\s+щит|щит[а-яё]*\s+(?:восс|кастелян)|репульсорн[а-яё]*\s+щит|квантов[а-яё]*\s+щит|призрачн[а-яё]*\s+пол|комплекс\s+щит|блок\s+щит|void\s*shield/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/ship/ship-void-shield.webp`;
+  }
+  if (/плазменн[а-яё]*\s+двигат|модель\s+(?:юпитер|марс|сатурн|станк|кипр|мези|люциус|грай|монс)|солнечн[а-яё]*\s+парус|безынерционн|мимикрирующ|пиратск[а-яё]*\s+двигат|plasma\s*drive/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/ship/ship-plasma-drive.webp`;
+  }
+  if (/ауспик|авгур|аугур|сканер|сенсор|augur/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-augur.webp`;
+  if (/мостик|корпус|транспорт|рейдер|фрегат|крейсер|линкор|bridge|hull/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-bridge.webp`;
+  if (/жизнеобесп|медик|экипаж|жил[а-яё]*\s+отсек|life\s*sustain|quarters/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-lifesupport.webp`;
+
+  return `${HUD_ICON_DIR}/ship/ship-aux.webp`;
+}
+
+/** Подбирает тематический 40k-медальон для Таланта (работает и по system.aptitudes, и по папке/названию). */
+export function resolveTalentIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const s = item?.system || {};
+  const apts = Array.isArray(s.aptitudes) ? s.aptitudes.map(a => String(a).toLowerCase()) : [];
+  const ctx = `${item?.name || ""} ${folderHint} ${s.god || ""}`.toLowerCase();
+
+  if (apts.includes("psyker") || /псайкан|псайкер|оккульт|пси-|варп|навигатор|провидец|духовидец|варлок|иннар|вмешательств|psy|warp|aetheric|daemon|ritual/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/talent/tal-psy.webp`;
+  }
+  if (apts.includes("tech") || /механикум|скитари|техно|дух\s+машин|крафт|когитат|оружейник|дредноут|кузнец|ремесленник|пилот|tech|mechanicus|servo|mechadendrite|cogitator|armour-?monger/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/talent/tal-tech.webp`;
+  }
+  if (/рукопашн|берсерк|пугилист|клинок|клинк|меч|натиск|париров|кхейн|двуручн|melee|berserk|frenzy|charge|blade|sword|parry|crushing|furious|blademaster|assault|lightning\s+attack|swift\s+attack/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/talent/tal-melee.webp`;
+  }
+  if (/стрелок|огнем[её]т|метан|арсенал|два\s+оруж|метк|прицел|очеред|выстрел|снайпер|шут\s+смерти|охотник|ballistic|marksman|deadeye|hip\s+shoot|gun|shot|sniper|flame|throw|reload|mighty\s+shot|crack\s+shot|rapid\s+reload/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/talent/tal-ranged.webp`;
+  }
+  if (/стойкост|смелост|геносем|брон|щит|несокруш|железн|живуч|таланты\s+боли|defense|defence|tough|iron\s+jaw|true\s+grit|hard\s+target|bulwark|adamantium|juggernaut|die\s+hard|fearless|nerves\s+of\s+steel|sound\s+constitution/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/talent/tal-defense.webp`;
+  }
+  if (/скорост|разбойник|избеган|внимательност|скрытн|ловк|уклонен|рефлекс|спринт|прыг|следопыт|арлекин|теневидец|солитер|мимик|танцор|воин\s+троп|корсар|друкхари|повелител[ьия]\s+ноч|всадник|агент\s+кабал|agil|stealth|dodge|sprint|leap|reflex|assassin|shadow|catfall|step\s+aside|quick\s+draw|blind\s+fight|paranoia/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/talent/tal-agility.webp`;
+  }
+  if (/лидер|социальн|миньон|команд|влияни|авторитет|аутарх|барон|феларх|владыка|мастер\s+труппы|оратор|интриг|пустоход|пустотн.*волк|command|leader|social|minion|peer|enemy|master\s+orator|air\s+of\s+authority|inspiring|combat\s+formation/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/talent/tal-command.webp`;
+  }
+  if (/медик|мудрец|знани|вер[аы]|чудес|избранн.*иши|уч[её]н|интеллект|память|язык|lore|medicae|faith|miracle|scholar|polyglot|total\s+recall|wisdom|pure\s+faith|holy|litany/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/talent/tal-lore.webp`;
+  }
+  if (apts.includes("ws")) return `${HUD_ICON_DIR}/talent/tal-melee.webp`;
+  if (apts.includes("bs")) return `${HUD_ICON_DIR}/talent/tal-ranged.webp`;
+  if (apts.includes("defence") || apts.includes("t")) return `${HUD_ICON_DIR}/talent/tal-defense.webp`;
+  if (apts.includes("finesse") || apts.includes("ag") || apts.includes("fieldcraft")) return `${HUD_ICON_DIR}/talent/tal-agility.webp`;
+  if (apts.includes("social") || apts.includes("fel")) return `${HUD_ICON_DIR}/talent/tal-command.webp`;
+  if (apts.includes("offence") || apts.includes("s")) return `${HUD_ICON_DIR}/talent/tal-melee.webp`;
+  return `${HUD_ICON_DIR}/talent/tal-lore.webp`;
+}
+
+/** Подбирает 40k-эмблему для Черты (Трейта) или Особой способности. */
+export function resolveTraitIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const s = item?.system || {};
+  const fx = s.effects || {};
+  const ctx = `${item?.name || ""} ${s.source || ""} ${folderHint}`.toLowerCase();
+
+  if (/машин|конструкт|авто-?стабилиз|автомат|кибер|механикум|имплант|серво|дредноут|бронетех|machine|auto-?stabil|automaton|construct|mechanic/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/trait/trt-machine.webp`;
+  }
+  if (/демон|варп|порождени|нематериальн|призрачн|нестабильн|эфирн|daemon|warp|incorporeal|phase|stuff\s+of\s+nightmares/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/trait/trt-daemon.webp`;
+  }
+  if ((Number(fx.fearRating) || 0) > 0 || /страх|ужас|террор|кошмар|зловещ|жутк|fear|terror|fright|horrif|nightmare/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/trait/trt-fear.webp`;
+  }
+  if (/псайкер|неприкасаем|пуст[оа]|затуплен|пси-?|вера|чудо|истинн.*вер|навигатор|psyker|untouchable|blunted|psychic|true\s+faith|null|pariah/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/trait/trt-psyker.webp`;
+  }
+  if (/пол[её]т|парен|крыл|левит|прыг|flyer|hover|wing|glide|amphib/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/trait/trt-fly.webp`;
+  }
+  if (/звер|когт|укус|клык|жало|натиск|естественн.*оруж|хищн|квадрупед|двусоставн|четвероног|ползун|бурильщик|лучш.*чуть|ночн.*зрен|слеп|bestial|claw|bite|fang|natural\s+weapon|brutal\s+charge|quadruped|burrow|crawler|dark\s+sight|stampede|digitigrade/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/trait/trt-beast.webp`;
+  }
+  if (/регенерац|яд|токсич|кислот|аморф|болезн|зараз|живуч|иммун|кров|плоть|regen|toxic|venom|acid|amorphous|plague|disease|undying|from\s+beyond/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/trait/trt-regen.webp`;
+  }
+  return `${HUD_ICON_DIR}/trait/trt-armor.webp`;
+}
+
+/** Подбирает 40k-иконку для Мутации, Дара Богов или Ментального расстройства. */
+export function resolveMutationIcon(item, { folderHint = "" } = {}) {
+  const raw = String(item?.img || "").trim();
+  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
+  const type = String(item?.type || "").toLowerCase();
+  const s = item?.system || {};
+  const god = String(s.god || "").toLowerCase();
+  const ctx = `${item?.name || ""} ${s.source || ""} ${folderHint}`.toLowerCase();
+
+  if (type === "mentaldisorder" || /расстройств|безум|фоби|мани[яи]|параной|галлюцин|шизо|психоз|disorder|madness|phobia|delusion/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mutation/mut-madness.webp`;
+  }
+  if (god === "khorne" || /кхорн|khorne/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mutation/mut-khorne.webp`;
+  }
+  if (god === "nurgle" || /нургл|nurgle|миазм|гнил|чум/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mutation/mut-nurgle.webp`;
+  }
+  if (god === "tzeentch" || /тзинч|tzeentch|перемен|архитектор\s+судеб/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mutation/mut-tzeentch.webp`;
+  }
+  if (god === "slaanesh" || /слаанеш|slaanesh|жаждущ/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mutation/mut-slaanesh.webp`;
+  }
+  if (god === "undivided" || /неделим|демоничеств|доспех[а-яё]*\s+богов|икона\s+богохульств|укутанн[а-яё]*\s+в\s+хаос|undivided|daemonhood|chaos\s+spawn/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mutation/mut-undivided.webp`;
+  }
+  if (/варп|порч|пространственн|вирд|т[её]мн[а-яё]*\s+душ|душевидец|затронут[а-яё]*\s+варп|пожирател[а-яё]*\s+варп|иллюзи|энигм|инфернальн|знания\s+веков|warp|rift|curse|brand/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/mutation/mut-warp.webp`;
+  }
+  return `${HUD_ICON_DIR}/mutation/mut-body.webp`;
+}
+
 /**
  * Подбирает живописную 40k-иконку для любого предмета (в листе, компендиуме, библиотеке и сайдбаре),
  * заменяя все стоковые зелёные SVG-схемы на .webp и сохраняя пользовательский арт.
@@ -625,6 +1223,9 @@ export function resolveSheetItemIcon(item, { skin, folderHint = "" } = {}) {
     const skinInfo = skin !== undefined ? null : resolveItemSkin(item);
     const manualOverride = skin !== undefined || Boolean(skinInfo?.isCustom);
     if (!manualOverride) {
+      if (isVehicleWeaponItem(item, folderHint)) {
+        return resolveVehicleWeaponIcon(item, { folderHint });
+      }
       const uniqueSlot = resolveUniqueWeaponSlot(item);
       if (uniqueSlot) return `${HUD_ICON_DIR}/unique/${uniqueSlot}.webp`;
     }
@@ -644,7 +1245,28 @@ export function resolveSheetItemIcon(item, { skin, folderHint = "" } = {}) {
   if (type === "techpower") {
     return resolveTechIcon(item, { folderHint });
   }
-  if (["gear", "tool", "drug", "disease", "implant", "cybernetic", "mechadendrite", "ammo", "weaponmod", "armormod", "vehiclegear"].includes(type)) {
+  if (type === "component" || type === "smallcraft" || type === "torpedo") {
+    return resolveShipComponentIcon(item, { folderHint });
+  }
+  if (type === "talent") {
+    return resolveTalentIcon(item, { folderHint });
+  }
+  if (type === "trait" || type === "ability") {
+    return resolveTraitIcon(item, { folderHint });
+  }
+  if (type === "mutation" || type === "mentaldisorder") {
+    return resolveMutationIcon(item, { folderHint });
+  }
+  if (type === "vehiclegear") {
+    return resolveVehicleGearIcon(item, { folderHint });
+  }
+  if (type === "vehicletrait") {
+    return resolveVehicleTraitIcon(item, { folderHint });
+  }
+  if (type === "celestialbody") {
+    return resolveCelestialBodyIcon(item, { folderHint });
+  }
+  if (["gear", "tool", "drug", "disease", "implant", "cybernetic", "mechadendrite", "ammo", "weaponmod", "armormod"].includes(type)) {
     return resolveGearIcon(item, { folderHint });
   }
   return `${HUD_ICON_DIR}/mod-skills.webp`;
@@ -706,7 +1328,7 @@ export function resolveChatIcon({ cat = "roll", title = "", rawImg = "", weapon 
  * Подбирает живописную 40k-иконку для корабельного орудия (макробатарея, лэнс, торпеды, нова, ангар).
  * Сохраняет пользовательский арт, если он не является стоковым SVG.
  */
-export function resolveShipWeaponIcon(weaponOrType) {
+export function resolveShipWeaponIcon(weaponOrType, { folderHint = "" } = {}) {
   const isObj = weaponOrType && typeof weaponOrType === "object";
   const raw = isObj ? String(weaponOrType.img || "").trim() : "";
   if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
@@ -715,9 +1337,18 @@ export function resolveShipWeaponIcon(weaponOrType) {
     isObj ? (weaponOrType.system?.weapon?.wType || weaponOrType.wType || "") : (weaponOrType || "")
   ).toLowerCase();
 
-  if (wType === "lance") return `${HUD_ICON_DIR}/wpn-rifle.webp`;
-  if (wType === "nova") return `${HUD_ICON_DIR}/mod-psy.webp`;
-  if (wType === "torpedo") return `${HUD_ICON_DIR}/wpn-heavy.webp`;
-  if (wType === "bay") return `${HUD_ICON_DIR}/act-dodge.webp`;
-  return `${HUD_ICON_DIR}/wpn-heavy.webp`;
+  if (wType === "lance") return `${HUD_ICON_DIR}/ship/ship-lance.webp`;
+  if (wType === "nova") return `${HUD_ICON_DIR}/ship/ship-nova.webp`;
+  if (wType === "torpedo") return `${HUD_ICON_DIR}/ship/ship-torpedo.webp`;
+  if (wType === "bay") return `${HUD_ICON_DIR}/ship/ship-hangar.webp`;
+  if (wType === "macrobattery") return `${HUD_ICON_DIR}/ship/ship-macrobattery.webp`;
+
+  if (isObj) {
+    const ctx = `${weaponOrType.name || ""} ${folderHint}`.toLowerCase();
+    if (/ангар|пусков[а-яё]*\s+отсек|hangar|launch\s*bay/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-hangar.webp`;
+    if (/лэнс|lance/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-lance.webp`;
+    if (/(?:^|[\s(«"'-])нова(?=$|[\s),»"'.:-])|нова-?пушк|nova\s*cannon/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-nova.webp`;
+    if (/торпед|torpedo/i.test(ctx)) return `${HUD_ICON_DIR}/ship/ship-torpedo.webp`;
+  }
+  return `${HUD_ICON_DIR}/ship/ship-macrobattery.webp`;
 }

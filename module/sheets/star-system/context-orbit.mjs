@@ -6,6 +6,8 @@ import {
   ownerInfo, bodySummary, resourceChips
 } from "../../constants/star-view.mjs";
 import { canComplete } from "../../apps/sector-system.mjs";
+import { buildStarChart, resolveBodyArtImg } from "./context-chart.mjs";
+import { HUD_ICON_DIR } from "../../helpers/hud-icons.mjs";
 import {
   BODY_TYPES, ZONES, STAR_CLASSES, SYSTEM_FEATURES,
   XENOS_SPECIES, RESOURCE_TYPES, RESOURCE_ICONS, INHABITANTS, IMP_CATEGORIES
@@ -78,6 +80,7 @@ export function buildStarSystemContext(sheet, context) {
       moons: childrenOf(b.id).length,
       parentName: parentName || "",
       icon: mask ? "📡" : (BODY_TYPES[s.bodyType]?.icon || "•"),
+      artImg: resolveBodyArtImg(b, mask),
       typeLabel: mask ? "неопознанный сигнал" : (BODY_TYPES[s.bodyType]?.label || s.bodyType),
       owner, presence: scouted ? (s.presence || "") : "",
       lifeWorld: scouted && isLifeWorld(s),
@@ -127,16 +130,20 @@ export function buildStarSystemContext(sheet, context) {
   for (const [gi, gstars] of [...groupsMap.entries()].sort((a, b) => a[0] - b[0])) {
     const starIds = new Set(gstars.map(s => s.id));
     const orbiting = bodies.filter(b => !isStar(b) && starIds.has(b.system.parentId || ""));
+    const mappedStars = gstars.map(s => ({
+      id: s.id, name: s.name,
+      classLabel: STAR_CLASSES[s.system.starClass] || s.system.starClass || "звезда",
+      starClass: s.system.starClass || "yellowDwarf",
+      color: STAR_COLOR[s.system.starClass] || "#ffd65a",
+      artImg: resolveBodyArtImg(s, false)
+    }));
+    const builtZones = buildZones(orbiting);
     context.starGroups.push({
       idx: gi,
-      stars: gstars.map(s => ({
-        id: s.id, name: s.name,
-        classLabel: STAR_CLASSES[s.system.starClass] || s.system.starClass || "звезда",
-        starClass: s.system.starClass || "yellowDwarf",
-        color: STAR_COLOR[s.system.starClass] || "#ffd65a"
-      })),
+      stars: mappedStars,
       note: gstars[0]?.system.orbitalFeatures || "",
-      zones: buildZones(orbiting)
+      zones: builtZones,
+      chart: buildStarChart(mappedStars, builtZones, `${actor.id || "sys"}-g${gi}`)
     });
   }
 
@@ -175,8 +182,14 @@ export function buildStarSystemContext(sheet, context) {
   const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
   const firstStar = stars[0];
   const der = context.derived;
+  const rawActorImg = String(actor.img || "").trim();
+  const isDefaultActorImg = !rawActorImg || /mystery-man\.svg|actor-icons\/|icons\/svg\//i.test(rawActorImg);
+  const reliqImg = isDefaultActorImg
+    ? (firstStar?.system.starClass === "blackHole" ? `${HUD_ICON_DIR}/star/star-warp.webp` : `${HUD_ICON_DIR}/star/star-sun.webp`)
+    : rawActorImg;
   context.ssx = {
     color: STAR_COLOR[firstStar?.system.starClass] || "#ffd65a",
+    reliqImg,
     starLabel: STAR_CLASSES[firstStar?.system.starClass] || "",
     binary: stars.length > 1,
     discovered: (actor.ownership?.default ?? 0) >= L.OBSERVER,

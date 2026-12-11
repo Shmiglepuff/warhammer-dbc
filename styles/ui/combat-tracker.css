@@ -45,7 +45,7 @@
   border-top: 1px solid var(--rt-rim, var(--u-line));
   background: linear-gradient(180deg, var(--rt-plate, var(--u-bg2)), var(--rt-shell-0, var(--u-bg)));
 }
-:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) :is(button, a.combat-control) {
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) :is(button:not(.icon), a.combat-control:not(.icon)) {
   border: 1px solid var(--rt-rim, var(--u-line));
   border-radius: var(--u-r, 3px);
   background: linear-gradient(180deg, var(--rt-plate-2, var(--u-bg2)), var(--rt-well, var(--u-bg)));

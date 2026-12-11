@@ -159,9 +159,9 @@ test("resolveHudWeaponIcon & resolveChatIcon map stock SVGs to painted 40k webp 
   assert.ok(resolveSheetItemIcon({ type: "weapon", name: "Болт Пистолет", img: "systems/warhammer-dbc/assets/item-icons/weapon-pistol.svg", system: { weaponClass: "pistol" } }).endsWith("/wpn-pistol.webp"));
   assert.ok(resolveSheetItemIcon({ type: "weapon", name: "Боевой Нож Астартес", img: "systems/warhammer-dbc/assets/item-icons/weapon-melee.svg", system: { weaponClass: "melee" } }).endsWith("/wpn-knife.webp"));
   assert.ok(resolveSheetItemIcon({ type: "armor", name: "Силовая Броня", img: "systems/warhammer-dbc/assets/item-icons/armor.svg" }).endsWith("/arm-power.webp"));
-  assert.ok(resolveSheetItemIcon({ type: "implant", name: "Бионическое сердце", img: "systems/warhammer-dbc/assets/item-icons/implant.svg", system: { category: "bioimplant" } }).endsWith("/gear/gear-bionic.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "implant", name: "Бионическое сердце", img: "systems/warhammer-dbc/assets/item-icons/implant.svg", system: { category: "bioimplant" } }).endsWith("/implant/imp-organ.webp"));
   assert.ok(resolveSheetItemIcon({ type: "gear", name: "Ауспекс", img: "systems/warhammer-dbc/assets/item-icons/gear.svg" }).endsWith("/gear/gear-auspex.webp"));
-  assert.ok(resolveSheetItemIcon({ type: "ammo", name: "Болтерные патроны", img: "systems/warhammer-dbc/assets/item-icons/ammo-bolt.svg" }).endsWith("/gear/gear-ammo.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "ammo", name: "Болтерные патроны", img: "systems/warhammer-dbc/assets/item-icons/ammo-bolt.svg" }).endsWith("/ammo/ammo-bolt.webp"));
   assert.equal(resolveSheetItemIcon({ type: "armor", name: "Авторская броня", img: "worlds/x/my-armor.webp" }), "worlds/x/my-armor.webp");
 });
 
@@ -691,14 +691,17 @@ test("Reliquary character sheet CSS, Bioscan SVG, and all 51 painted 7-theme ass
   assert.ok(checkedUrls >= 60, `Expected >= 60 verified asset URLs across sheet reliquary CSS, found ${checkedUrls}`);
 });
 
-test("Sidebar Rail hides 7 extra tabs for players and lets GM/allowed users toggle visibility", () => {
-  assert.deepEqual([...HIDDEN_SIDEBAR_TABS], ["scenes", "items", "journal", "tables", "cards", "macros", "playlists"]);
-  assert.deepEqual([...PLAYER_CORE_TABS], ["chat", "combat", "actors", "compendium", "settings"]);
+test("Sidebar Rail keeps Journals visible, hides 6 extra tabs for players and lets GM/allowed users toggle visibility", () => {
+  assert.deepEqual([...HIDDEN_SIDEBAR_TABS], ["scenes", "items", "tables", "cards", "macros", "playlists"]);
+  assert.deepEqual([...PLAYER_CORE_TABS], ["chat", "combat", "actors", "journal", "compendium", "settings"]);
+
+  const chatCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-chat-vox.css"), "utf8");
+  assert.ok(!chatCss.includes('[data-tab="journal"]'), "Compact sidebar CSS must keep journal tab visible");
 
   const pDef = computeSidebarVisibility({ compactMode: true, showAllTabs: false, isGM: false, allowPlayerToggle: false });
   assert.equal(pDef.hideExtra, true);
   assert.equal(pDef.canToggle, false);
-  assert.equal(pDef.hiddenTabs.length, 7);
+  assert.equal(pDef.hiddenTabs.length, 6);
 
   const pLocked = computeSidebarVisibility({ compactMode: true, showAllTabs: true, isGM: false, allowPlayerToggle: false });
   assert.equal(pLocked.hideExtra, true);
@@ -757,11 +760,11 @@ test("Scene Nexus painted CSS is imported, uses zero dashed/Consolas styles, and
 
 test("Voidship Bridge HUD v4 has all 7 faction chassis, resolves ship icons, preserves vehicle HUD and all CSS asset URLs", () => {
   // 1) Ship weapon icon resolver (L1)
-  assert.ok(resolveShipWeaponIcon({ name: "Макробатарея Марс", img: "icons/svg/item-bag.svg", system: { weapon: { wType: "macrobattery" } } }).endsWith("/wpn-heavy.webp"));
-  assert.ok(resolveShipWeaponIcon({ name: "Лэнс Солнцебог", img: "", system: { weapon: { wType: "lance" } } }).endsWith("/wpn-rifle.webp"));
-  assert.ok(resolveShipWeaponIcon({ name: "Нова-пушка", img: "", system: { weapon: { wType: "nova" } } }).endsWith("/mod-psy.webp"));
-  assert.ok(resolveShipWeaponIcon({ name: "Торпеды", img: "", system: { weapon: { wType: "torpedo" } } }).endsWith("/wpn-heavy.webp"));
-  assert.ok(resolveShipWeaponIcon("bay").endsWith("/act-dodge.webp"));
+  assert.ok(resolveShipWeaponIcon({ name: "Макробатарея Марс", img: "icons/svg/item-bag.svg", system: { weapon: { wType: "macrobattery" } } }).endsWith("/ship/ship-macrobattery.webp"));
+  assert.ok(resolveShipWeaponIcon({ name: "Лэнс Солнцебог", img: "", system: { weapon: { wType: "lance" } } }).endsWith("/ship/ship-lance.webp"));
+  assert.ok(resolveShipWeaponIcon({ name: "Нова-пушка", img: "", system: { weapon: { wType: "nova" } } }).endsWith("/ship/ship-nova.webp"));
+  assert.ok(resolveShipWeaponIcon({ name: "Торпеды", img: "", system: { weapon: { wType: "torpedo" } } }).endsWith("/ship/ship-torpedo.webp"));
+  assert.ok(resolveShipWeaponIcon("bay").endsWith("/ship/ship-hangar.webp"));
   assert.equal(
     resolveShipWeaponIcon({ name: "Реликтовый лэнс", img: "worlds/w1/custom-lance.webp", system: { weapon: { wType: "lance" } } }),
     "worlds/w1/custom-lance.webp"

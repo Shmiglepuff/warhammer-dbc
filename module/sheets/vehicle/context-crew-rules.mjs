@@ -2,6 +2,7 @@
 // Экипаж, правила, черты, оснащение, опции и тревоги техники.
 
 import { CHASSIS_TYPES, VEHICLE_TYPES, CREW_ROLES } from "../../constants/vehicle.mjs";
+import { resolveSheetItemIcon } from "../../helpers/hud-icons.mjs";
 import { formatTraitRating, formatTraitEffectChips } from "./context-weapons.mjs";
 
 const ROLE_ORDER = ["commander", "driver", "gunner", "loader", "pilot", "passenger"];
@@ -126,7 +127,7 @@ export function buildVehicleCrewAndRulesContext(actor, sys, context, deps) {
       const s = i.system || {};
       const displayRating = formatTraitRating(s);
       return {
-        id: i.id, name: i.name, img: i.img, displayRating,
+        id: i.id, name: i.name, img: resolveSheetItemIcon(i), displayRating,
         rating: displayRating ? `(${displayRating})` : "",
         benefit: s.benefit || "",
         description: s.description || "",
@@ -142,7 +143,7 @@ export function buildVehicleCrewAndRulesContext(actor, sys, context, deps) {
     const s = i.system || {};
     const gr = formatRarity(s.availability);
     return {
-      id: i.id, name: i.name, img: i.img,
+      id: i.id, name: i.name, img: resolveSheetItemIcon(i),
       active: s.active !== false,
       rarity: gr.badge, rarityLabel: gr.label,
       category: s.category || "general",

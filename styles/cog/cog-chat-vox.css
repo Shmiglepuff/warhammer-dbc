@@ -1649,14 +1649,12 @@ html.wh-theme-chaos .chat-message.wh-vx-msg .wh-vx-ico-box {
 /* Мгновенное скрытие лишних вкладок в компактном режиме (до и после рендера) */
 html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="scenes"]),
 html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="items"]),
-html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="journal"]),
 html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="tables"]),
 html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="cards"]),
 html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="macros"]),
 html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="playlists"]),
 html.wh-sidebar-compact #sidebar-tabs > [data-tab="scenes"],
 html.wh-sidebar-compact #sidebar-tabs > [data-tab="items"],
-html.wh-sidebar-compact #sidebar-tabs > [data-tab="journal"],
 html.wh-sidebar-compact #sidebar-tabs > [data-tab="tables"],
 html.wh-sidebar-compact #sidebar-tabs > [data-tab="cards"],
 html.wh-sidebar-compact #sidebar-tabs > [data-tab="macros"],
@@ -1900,7 +1898,7 @@ html #sidebar .header-actions {
 }
 html #sidebar .directory-header .header-actions button,
 html #sidebar .directory-footer > button:not(.wh-bestiary-open),
-html #combat :is(#combat-controls, .combat-controls) :is(button, a.combat-control) {
+html #combat :is(#combat-controls, .combat-controls) :is(button:not(.icon), a.combat-control:not(.icon)) {
   height: 30px !important;
   min-height: 30px !important;
   padding: 0 8px !important;

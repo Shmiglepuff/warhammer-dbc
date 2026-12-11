@@ -28,12 +28,50 @@ export function buildSkillDisplay(key, system) {
   };
 }
 
+/** Тематические группы базовых навыков (2 сбалансированные колонки по 3 секции — в едином стиле с правой колонкой). */
+export const BASIC_SKILL_COL1_GROUPS = Object.freeze([
+  { label: "Бой и манёвр",       keys: ["parry", "dodge", "acrobatics", "athletics"] },
+  { label: "Поле и скрытность",  keys: ["stealth", "sleightOfHand", "survival"] },
+  { label: "Восприятие и Варп",  keys: ["awareness", "scrutiny", "psyniscience"] }
+]);
+
+export const BASIC_SKILL_COL2_GROUPS = Object.freeze([
+  { label: "Техника и наука",    keys: ["techUse", "security", "medicae", "logic"] },
+  { label: "Влияние и общение",  keys: ["charm", "command", "deceive", "commerce"] },
+  { label: "Дознание и натиск",  keys: ["inquiry", "interrogate", "intimidate"] }
+]);
+
+function buildGroupedBasicColumn(groups, system, seen) {
+  const out = [];
+  for (const g of groups) {
+    const valid = g.keys.filter(k => SKILLS_DEF[k]);
+    valid.forEach((k, idx) => {
+      seen.add(k);
+      out.push({
+        ...buildSkillDisplay(k, system),
+        groupLabel: g.label,
+        isFirstInGroup: idx === 0
+      });
+    });
+  }
+  return out;
+}
+
 /** Заполнить контекст вкладки «Характеристики» (колонки навыков и групповые навыки). */
 export function applyStatsSkillsContext(context, system) {
-  const skillKeys = Object.keys(SKILLS_DEF);
-  const half      = Math.ceil(skillKeys.length / 2);
-  context.skillsCol1 = skillKeys.slice(0, half).map(k => buildSkillDisplay(k, system));
-  context.skillsCol2 = skillKeys.slice(half).map(k  => buildSkillDisplay(k, system));
+  const seen = new Set();
+  context.skillsCol1 = buildGroupedBasicColumn(BASIC_SKILL_COL1_GROUPS, system, seen);
+  context.skillsCol2 = buildGroupedBasicColumn(BASIC_SKILL_COL2_GROUPS, system, seen);
+
+  // Страховка на случай добавления новых базовых навыков в SKILLS_DEF
+  const leftovers = Object.keys(SKILLS_DEF).filter(k => !seen.has(k));
+  leftovers.forEach((k, idx) => {
+    context.skillsCol2.push({
+      ...buildSkillDisplay(k, system),
+      groupLabel: "Прочее",
+      isFirstInGroup: idx === 0
+    });
+  });
 
   context.groupSkillsDisplay = [];
   for (const [groupKey, entries] of Object.entries(system.groupSkills || {})) {

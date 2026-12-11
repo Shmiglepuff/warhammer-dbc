@@ -8,7 +8,9 @@ import { isStockSystemIcon, resolveSheetItemIcon } from "../helpers/hud-icons.mj
 const SKINNED_ITEM_TYPES = new Set([
   "weapon", "armor", "forcefield", "psychicPower", "techPower", "navigatorPower",
   "gear", "tool", "drug", "disease", "implant", "cybernetic", "mechadendrite",
-  "ammo", "weaponMod", "armorMod", "vehicleGear"
+  "ammo", "weaponMod", "armorMod", "vehicleGear", "vehicleTrait",
+  "component", "smallCraft", "torpedo", "talent", "trait", "ability",
+  "mutation", "mentalDisorder", "celestialBody"
 ]);
 
 function buildFolderPathMap(collection) {

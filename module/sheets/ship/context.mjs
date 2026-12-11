@@ -12,6 +12,7 @@ import {
 } from "../../constants/ship-combat.mjs";
 import { SHIP_RELATIONS } from "../../constants/ship-tokens.mjs";
 import { resolveCargoIcon } from "../../constants/ship-cargo-icons.mjs";
+import { resolveSheetItemIcon, resolveShipWeaponIcon } from "../../helpers/hud-icons.mjs";
 import { buildBlueprint, schemImage, BLUEPRINT_ICONS } from "../ship-blueprint.mjs";
 import { CRAFT_KINDS } from "../../constants/small-craft-enums.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -51,7 +52,7 @@ export function buildShipContext(sheet, context) {
     .filter(i => i.type === "component")
     .sort((a, b) => (a.system.kind === "hull" ? -1 : b.system.kind === "hull" ? 1 : a.name.localeCompare(b.name)))
     .map(i => ({
-      id: i.id, name: i.name, img: i.img,
+      id: i.id, name: i.name, img: resolveSheetItemIcon(i),
       kind: i.system.kind, kindLabel: KIND_LABELS[i.system.kind] || i.system.kind,
       kindIcon: KIND_ICONS[i.system.kind] || "fa-gear",
       isHull: i.system.kind === "hull",
@@ -75,7 +76,7 @@ export function buildShipContext(sheet, context) {
       const ownAimer = props.filter(p => p.key === "aimer").reduce((a, p) => a + (Number(p.rating) || 0), 0);
       const arcKey = SHIP_WEAPON_ARCS[w.arc] ? w.arc : "";
       return {
-        id: i.id, name: i.name, img: i.img, damaged: isNodeDown(i.system),
+        id: i.id, name: i.name, img: resolveShipWeaponIcon(i), damaged: isNodeDown(i.system),
         wKey: w.wType || "other", wIcon: WTYPE_ICONS[w.wType] || "fa-burst",
         wType: WTYPE_LABELS[w.wType] || w.wType || "—",
         strength: w.strength || 0, damage: w.wType === "torpedo" ? "боеголовка" : (w.damage || "—"),
@@ -170,7 +171,7 @@ export function buildShipContext(sheet, context) {
   context.torpedoes = actor.items.filter(i => i.type === "torpedo").map(i => {
     const p = torpedoProfile(i.system.warhead, i.system.navSystem);
     return {
-      id: i.id, name: i.name, quantity: Number(i.system.quantity) || 0,
+      id: i.id, name: i.name, img: resolveSheetItemIcon(i), quantity: Number(i.system.quantity) || 0,
       label: p?.label || "—", dmg: p?.dmg || "—", crit: p?.crit || 0,
       navTR: p?.navTR || 0, tp: p?.tp || 0, rng: p?.rng || 0
     };
@@ -229,7 +230,7 @@ export function buildShipContext(sheet, context) {
       const fuel = CRAFT_FUEL[s.craftKind] || 4;
       const turns = Math.max(0, Number(s.turnsOut) || 0);
       return {
-        id: i.id, name: i.name, img: i.img, qty,
+        id: i.id, name: i.name, img: resolveSheetItemIcon(i), qty,
         kind: CRAFT_KINDS[s.craftKind] || s.craftKind,
         launchKind: CRAFT_LAUNCH[s.craftKind] || "support",
         cr: s.cr || 0, crAlt: s.crAlt || 0, spd: s.spd || 0, size: s.squadronSize || 0,
@@ -260,7 +261,7 @@ export function buildShipContext(sheet, context) {
     stashWeight += w;
     const desc = String(s.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     return {
-      id: i.id, name: i.name, img: i.img || "icons/svg/item-bag.svg",
+      id: i.id, name: i.name, img: resolveSheetItemIcon(i) || i.img || "icons/svg/item-bag.svg",
       type: i.type, typeLabel: STASH_TYPE_LABELS[i.type] || i.type,
       qualityLabel: s.quality ? (CARGO_QUALITY[s.quality] || QUALITY_LABELS[s.quality] || "") : "",
       hasQty, quantity: qty, weight: w,

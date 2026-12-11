@@ -278,6 +278,7 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 .wh-cog .shx .shx-gun:last-child { border-bottom: none; }
 .wh-cog .shx .shx-gun:hover { background: rgba(var(--cr-4dffa6), 0.05); }
 .wh-cog .shx-gun-ic { width: 34px; height: 34px; display: grid; place-items: center; font-size: calc(16px + var(--wfz2, 0px)); color: var(--warn); border: 1px solid rgba(var(--cr-ffbf52), 0.4); background: radial-gradient(circle, rgba(var(--cr-ffbf52), 0.12), rgba(0, 0, 0, 0.5)); }
+.wh-cog .shx-gun-ic .shx-gun-art { width: 100%; height: 100%; object-fit: contain; display: block; border: none; margin: 0; }
 .wh-cog .shx .gun-lance .shx-gun-ic { color: var(--cy); border-color: rgba(var(--cr-74e8ff), 0.45); background: radial-gradient(circle, rgba(var(--cr-74e8ff), 0.14), rgba(0, 0, 0, 0.5)); }
 .wh-cog .shx .gun-nova .shx-gun-ic { color: var(--c-ff9d5c); border-color: rgba(var(--cr-ff9d5c), 0.5); }
 .wh-cog .shx .gun-torpedo .shx-gun-ic { color: #ff7a7a; border-color: rgba(255, 122, 122, 0.45); }
@@ -302,8 +303,9 @@ body.wh-anim-off .wh-cog .shx-dpgauge.daemon .shx-dpfill { animation: none; }
 .wh-cog .shx .comp-damaged :is(.shx-gun-name, .shx-comp-name) { text-decoration: line-through; text-decoration-color: rgba(255, 90, 77, 0.7); }
 
 .wh-cog .shx-torps { display: flex; flex-direction: column; gap: 4px; }
-.wh-cog .shx-torp { display: grid; grid-template-columns: 22px minmax(0, 1fr) repeat(4, auto); gap: 6px; align-items: center; padding: 4px 8px; border: 1px solid rgba(var(--cr-5fd39a), 0.15); background: rgba(0, 0, 0, 0.25); }
+.wh-cog .shx-torp { display: grid; grid-template-columns: 28px minmax(0, 1fr) repeat(4, auto); gap: 6px; align-items: center; padding: 4px 8px; border: 1px solid rgba(var(--cr-5fd39a), 0.15); background: rgba(0, 0, 0, 0.25); }
 .wh-cog .shx-torp > i { color: #ff7a7a; }
+.wh-cog .shx-torp .shx-torp-art { width: 26px; height: 26px; object-fit: contain; display: block; border: none; margin: 0; }
 .wh-cog .shx-torp-main small { display: block; font-size: calc(10.5px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
 .wh-cog .shx-torp > span.qty b { color: var(--warn); }
 

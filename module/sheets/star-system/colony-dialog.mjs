@@ -6,6 +6,7 @@ import {
   WORLD_CLASSES, colonizeUpdate, ruinUpdate, genImprovements, IMP_CATEGORIES
 } from "../../constants/star-system.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { resolveCelestialBodyIcon } from "../../helpers/hud-icons.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
 
 export function colonyDevKey(s) {
@@ -30,15 +31,26 @@ export function openColonizeDialog(item) {
   const wcopts = `<option value="">— авто (по фракции/жизни) —</option>`
     + Object.entries(WORLD_CLASSES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
   const isPlanet = (item.system.bodyType || "planet") === "planet";
+  const bodyArt = resolveCelestialBodyIcon(item);
 
   new Dialog({
     title: `Заселить: ${item.name}`,
     content: `<div class="ss-gen">
-      <section class="ss-gen-cols">
-        <label class="ss-gen-field"><span>Фракция</span><select id="col-fac">${fopts}</select></label>
-        <label class="ss-gen-field"><span>Вид ксеносов</span><select id="col-xeno">${xopts}</select></label>
-        <label class="ss-gen-field ss-col-dyn" style="display:none; grid-column:1 / -1;"><span>Династия (ВТ)</span><select id="col-dyn">${dopts}</select></label>
-        ${isPlanet ? `<label class="ss-gen-field ss-col-wc" style="grid-column:1 / -1;"><span>Класс мира</span><select id="col-wc">${wcopts}</select></label>` : ""}
+      <div class="ssx-gen-hero">
+        <div class="ssx-gen-hero-orb"><img src="${esc(bodyArt)}" alt=""/></div>
+        <div class="ssx-gen-hero-txt">
+          <b>${esc(item.name)}</b>
+          <small>Назначение фракции, династии и класса мира</small>
+        </div>
+      </div>
+      <section class="ss-gen-sec">
+        <h4><i class="fa-solid fa-users"></i>Параметры заселения</h4>
+        <div class="ss-gen-cols two">
+          <label class="ss-gen-field"><span>Фракция</span><select id="col-fac">${fopts}</select></label>
+          <label class="ss-gen-field"><span>Вид ксеносов</span><select id="col-xeno">${xopts}</select></label>
+          <label class="ss-gen-field ss-col-dyn" style="display:none; grid-column:1 / -1;"><span>Династия (ВТ)</span><select id="col-dyn">${dopts}</select></label>
+          ${isPlanet ? `<label class="ss-gen-field ss-col-wc" style="grid-column:1 / -1;"><span>Класс мира</span><select id="col-wc">${wcopts}</select></label>` : ""}
+        </div>
       </section>
       <p class="ss-gen-hint">Присутствие подбирается по фракции автоматически (у Друкхари, Стиксис и Азуриан колоний не бывает — будет опорная точка). Класс мира задаётся вручную только для имперских ветвей (Империум/Механикус/Астартес/Вольный Торговец). Оборона перегенерируется.</p>
     </div>`,
@@ -68,7 +80,7 @@ export function openColonizeDialog(item) {
       html.find("#col-fac").on("change", toggle);
       toggle();
     }
-  }, { width: 420, classes: ["warhammer-dbc", "wh-holo"] }).render(true);
+  }, { width: 450, classes: ["warhammer-dbc", "wh-holo", "ssx-builder-dlg"] }).render(true);
 }
 
 /** Мобильные Экстракциумы: какие добываемые ресурсы качать в доход протектората. */
@@ -107,7 +119,7 @@ export function openExtractiumDialog(item) {
       cancel: { label: "Отмена" }
     },
     default: "ok"
-  }, { width: 360, classes: ["warhammer-dbc", "wh-holo"] }).render(true);
+  }, { width: 390, classes: ["warhammer-dbc", "wh-holo", "ssx-builder-dlg"] }).render(true);
 }
 
 /** Уничтожить цивилизацию на теле → руины (если масштаб предполагает). */
@@ -234,7 +246,7 @@ export function openColonyDevDialog(sheet, item) {
         reopen({ "system.improvements": [...getImps(), imp] });
       });
     }
-  }, { width: 620, height: 600, resizable: true, classes: ["warhammer-dbc", "wh-holo"] });
+  }, { width: 620, height: 600, resizable: true, classes: ["warhammer-dbc", "wh-holo", "ssx-builder-dlg"] });
   sheet._colonyDialogs.set(item.id, dlg);
   dlg.render(true);
 }

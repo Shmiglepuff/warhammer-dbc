@@ -1,13 +1,13 @@
 // module/automation/apps/hotbar/hooks.mjs
-// Хуки Foundry VTT: `getSceneControlButtons` (кнопки Хаба Элиток и Менеджера Миньонов) и `hotbarDrop`.
+// Хуки Foundry VTT: `getSceneControlButtons` (кнопка Хаба Элиток) и `hotbarDrop`.
 
 import { MODULE_ID, getSetting } from "../../core/utils.mjs";
 import { openEliteEngineHub } from "../elite-engine-hub.mjs";
-import { openMinionManager } from "../minion-manager.mjs";
 import { isHandledHotbarDrop, buildHotbarMacroSpec } from "./spec-builder.mjs";
 
 /**
- * Безопасно добавить кнопки Хаба Элиток и Менеджера Миньонов в Scene Controls.
+ * Безопасно добавить кнопку Хаба Элиток в Scene Controls.
+ * (Управление Свитой и Миньонами перенесено внутрь вкладки «Бой → Свита» листа персонажа.)
  *  • Foundry v12/legacy Array (`Array.isArray(controls)` или `Array.isArray(tokenCtrl.tools)`): использует `onClick`.
  *  • Foundry v13+/v14 Record-объект (`controls.tokens.tools[name]`): использует ТОЛЬКО `onChange` (без устаревшего `onClick`) и `order = max + 1`.
  */
@@ -22,19 +22,10 @@ export function addSceneControlTools(controls) {
     onClick: () => openEliteEngineHub()
   };
 
-  const legacyMinionTool = {
-    name: "wda-minion-manager",
-    title: "Менеджер Миньонов и Кибермастифов",
-    icon: "fa-solid fa-paw",
-    button: true,
-    onClick: () => openMinionManager()
-  };
-
   if (Array.isArray(controls)) {
     const tokenCtrl = controls.find(c => c?.name === "token" || c?.name === "tokens");
     if (tokenCtrl && Array.isArray(tokenCtrl.tools)) {
       if (!tokenCtrl.tools.some(t => t?.name === legacyHubTool.name)) tokenCtrl.tools.push(legacyHubTool);
-      if (!tokenCtrl.tools.some(t => t?.name === legacyMinionTool.name)) tokenCtrl.tools.push(legacyMinionTool);
     }
     return controls;
   }
@@ -44,7 +35,6 @@ export function addSceneControlTools(controls) {
     if (tokenCtrl && tokenCtrl.tools && typeof tokenCtrl.tools === "object") {
       if (Array.isArray(tokenCtrl.tools)) {
         if (!tokenCtrl.tools.some(t => t?.name === legacyHubTool.name)) tokenCtrl.tools.push(legacyHubTool);
-        if (!tokenCtrl.tools.some(t => t?.name === legacyMinionTool.name)) tokenCtrl.tools.push(legacyMinionTool);
       } else {
         let nextOrder = Math.max(
           0,
@@ -58,16 +48,6 @@ export function addSceneControlTools(controls) {
             button: true,
             order: nextOrder++,
             onChange: () => openEliteEngineHub()
-          };
-        }
-        if (!tokenCtrl.tools["wda-minion-manager"]) {
-          tokenCtrl.tools["wda-minion-manager"] = {
-            name: "wda-minion-manager",
-            title: "Менеджер Миньонов и Кибермастифов",
-            icon: "fa-solid fa-paw",
-            button: true,
-            order: nextOrder++,
-            onChange: () => openMinionManager()
           };
         }
       }

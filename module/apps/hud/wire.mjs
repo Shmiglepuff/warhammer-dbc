@@ -141,6 +141,11 @@ export function wire(el, actor) {
 
   const assign = async (id, hand) => {
     const ids = handWeaponIds(actor);
+    const removing = (hand === "main" && ids.mainId === id) || (hand === "off" && ids.offId === id);
+    if (!removing) {
+      const w = actor.items.get(id);
+      if (w && !w.system?.equipped) await w.update({ "system.equipped": true });
+    }
     const upd = {};
     if (hand === "main") {
       upd["flags." + SYSTEM + ".hudMainHand"] = (ids.mainId === id) ? "" : id;
@@ -152,8 +157,23 @@ export function wire(el, actor) {
     await actor.update(upd);
   };
   el.querySelectorAll("[data-weapon]").forEach(b => {
-    b.addEventListener("click", (ev) => { ev.preventDefault(); if (own) assign(b.dataset.weapon, "main"); });
-    b.addEventListener("contextmenu", (ev) => { ev.preventDefault(); if (own) assign(b.dataset.weapon, "off"); });
+    b.addEventListener("click", (ev) => {
+      if (ev.target?.closest?.("[data-weapon-hand]")) return;
+      ev.preventDefault();
+      if (own) assign(b.dataset.weapon, "main");
+    });
+    b.addEventListener("contextmenu", (ev) => {
+      if (ev.target?.closest?.("[data-weapon-hand]")) return;
+      ev.preventDefault();
+      if (own) assign(b.dataset.weapon, "off");
+    });
+  });
+  el.querySelectorAll("[data-weapon-hand]").forEach(b => {
+    b.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (own) assign(b.dataset.weaponId, b.dataset.weaponHand);
+    });
   });
 
   el.querySelectorAll("[data-reload]").forEach(b => b.addEventListener("click", () => {

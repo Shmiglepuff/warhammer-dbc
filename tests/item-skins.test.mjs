@@ -31,6 +31,20 @@ import {
   PSY_ICON_SLOTS,
   TECH_ICON_SLOTS,
   GEAR_ICON_SLOTS,
+  SHIP_ICON_SLOTS,
+  TALENT_ICON_SLOTS,
+  TRAIT_ICON_SLOTS,
+  MUTATION_ICON_SLOTS,
+  WEAPON_MOD_ICON_SLOTS,
+  ARMOR_MOD_ICON_SLOTS,
+  AMMO_ICON_SLOTS,
+  DRUG_ICON_SLOTS,
+  DISEASE_ICON_SLOTS,
+  IMPLANT_ICON_SLOTS,
+  VEHICLE_WEAPON_ICON_SLOTS,
+  VEHICLE_GEAR_ICON_SLOTS,
+  VEHICLE_TRAIT_ICON_SLOTS,
+  STAR_ICON_SLOTS,
   SKINNED_CORE_SKINS,
   LEGION_WEAPON_SKINS,
   SKINNED_WEAPON_SKINS,
@@ -43,11 +57,27 @@ import {
   resolvePsyIcon,
   resolveTechIcon,
   resolveGearIcon,
+  resolveWeaponModIcon,
+  resolveArmorModIcon,
+  resolveAmmoIcon,
+  resolveDrugIcon,
+  resolveDiseaseIcon,
+  resolveImplantIcon,
+  resolveVehicleWeaponIcon,
+  resolveVehicleGearIcon,
+  resolveVehicleTraitIcon,
+  resolveCelestialBodyIcon,
+  resolveShipComponentIcon,
+  resolveShipWeaponIcon,
+  resolveTalentIcon,
+  resolveTraitIcon,
+  resolveMutationIcon,
   resolveHudWeaponIcon,
   resolveHudArmorIcon,
   resolveSheetItemIcon,
   resolveChatIcon
 } from "../module/helpers/hud-icons.mjs";
+import { buildStarChart } from "../module/sheets/star-system/context-chart.mjs";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -689,7 +719,7 @@ test("all 71 unique weapon models, Custodes Auramite armor, 8 Psy, 8 Tech & 16 G
 
   // Psykana, Tech Miracles, and Iconic Gear resolvers
   assert.equal(resolvePsyIcon({ type: "psychicPower", name: "Огненный шар", img: "systems/warhammer-dbc/assets/item-icons/psy-pyromancy.svg" }), `${HUD_ICON_DIR}/psy/psy-pyromancy.webp`);
-  assert.equal(resolvePsyIcon({ type: "navigatorPower", name: "Взгляд Навигатора", img: "systems/warhammer-dbc/assets/item-icons/navigatorpower.svg" }), `${HUD_ICON_DIR}/psy/psy-divination.webp`);
+  assert.equal(resolvePsyIcon({ type: "navigatorPower", name: "Взгляд Навигатора", img: "systems/warhammer-dbc/assets/item-icons/navigatorpower.svg" }), `${HUD_ICON_DIR}/psy/psy-navigator.webp`);
   assert.equal(resolveTechIcon({ type: "techPower", name: "Ноосферный щит", system: { discipline: "nootheurgy" } }), `${HUD_ICON_DIR}/tech/tech-nootheurgy.webp`);
   assert.equal(resolveTechIcon({ type: "techPower", name: "Скрапкод-проклятие", system: { subtype: "Скрапкод" } }), `${HUD_ICON_DIR}/tech/tech-scrapcode.webp`);
   assert.equal(resolveGearIcon({ type: "gear", name: "Vox-Bead / Вокс Бусина" }), `${HUD_ICON_DIR}/gear/gear-vox-bead.webp`);
@@ -784,4 +814,339 @@ test("unique, relic, xenos, Mechanicus, Night Lords & Daemon weapons auto-resolv
   const praesidium = makeMockItem({ type: "weapon", system: { weaponClass: "melee", shieldAP: 6 } });
   praesidium.name = "Президиум Протектива";
   assert.equal(resolveSheetItemIcon(praesidium), `${HUD_ICON_DIR}/unique/unq-praesidium-shield.webp`);
+});
+
+test("all 40 Priority 1 painted icons (16 ship/craft + 8 talent + 8 trait + 8 mutation/madness) exist on disk", () => {
+  const baseDir = path.join(ROOT_DIR, "assets", "rogue-trader", "hud-icons");
+  assert.equal(SHIP_ICON_SLOTS.length, 16);
+  assert.equal(TALENT_ICON_SLOTS.length, 8);
+  assert.equal(TRAIT_ICON_SLOTS.length, 8);
+  assert.equal(MUTATION_ICON_SLOTS.length, 8);
+
+  for (const [sub, slots] of [
+    ["ship", SHIP_ICON_SLOTS],
+    ["talent", TALENT_ICON_SLOTS],
+    ["trait", TRAIT_ICON_SLOTS],
+    ["mutation", MUTATION_ICON_SLOTS]
+  ]) {
+    for (const slot of slots) {
+      const p = path.join(baseDir, sub, `${slot}.webp`);
+      assert.ok(fs.existsSync(p) && fs.statSync(p).size > 500, `missing Priority 1 icon: ${sub}/${slot}.webp`);
+    }
+  }
+});
+
+test("ship weapons, components, torpedoes, small craft, talents, traits & mutations resolve authentic 40k icons", () => {
+  // Ship weapons (both by system.weapon.wType and by string/index)
+  assert.equal(resolveShipWeaponIcon("macrobattery"), `${HUD_ICON_DIR}/ship/ship-macrobattery.webp`);
+  assert.equal(resolveShipWeaponIcon("lance"), `${HUD_ICON_DIR}/ship/ship-lance.webp`);
+  assert.equal(resolveShipWeaponIcon("nova"), `${HUD_ICON_DIR}/ship/ship-nova.webp`);
+  assert.equal(resolveShipWeaponIcon("torpedo"), `${HUD_ICON_DIR}/ship/ship-torpedo.webp`);
+  assert.equal(resolveShipWeaponIcon("bay"), `${HUD_ICON_DIR}/ship/ship-hangar.webp`);
+
+  // Ship components & small craft (full doc + bare compendium index with folderHint)
+  assert.equal(
+    resolveShipComponentIcon({ type: "component", name: "Модель Юпитер класса 4", img: "icons/svg/item-bag.svg", system: { kind: "drive" } }),
+    `${HUD_ICON_DIR}/ship/ship-plasma-drive.webp`
+  );
+  assert.equal(
+    resolveShipComponentIcon({ type: "component", name: "Стрелов-2", img: "icons/svg/item-bag.svg" }, { folderHint: "Варп-двигатели" }),
+    `${HUD_ICON_DIR}/ship/ship-warp-drive.webp`
+  );
+  assert.equal(
+    resolveShipComponentIcon({ type: "component", name: "Поле Геллера", img: "icons/svg/item-bag.svg", system: { kind: "gellar" } }),
+    `${HUD_ICON_DIR}/ship/ship-geller.webp`
+  );
+  assert.equal(
+    resolveShipComponentIcon({ type: "component", name: "Щит «Кастелян»", img: "icons/svg/item-bag.svg" }, { folderHint: "Пустотные щиты" }),
+    `${HUD_ICON_DIR}/ship/ship-void-shield.webp`
+  );
+  assert.equal(
+    resolveShipComponentIcon({ type: "component", name: "Боевой мостик", img: "icons/svg/item-bag.svg", system: { kind: "bridge" } }),
+    `${HUD_ICON_DIR}/ship/ship-bridge.webp`
+  );
+  assert.equal(
+    resolveShipComponentIcon({ type: "component", name: "Ауспик-матрица", img: "icons/svg/item-bag.svg", system: { kind: "augur" } }),
+    `${HUD_ICON_DIR}/ship/ship-augur.webp`
+  );
+  assert.equal(
+    resolveShipComponentIcon({ type: "component", name: "Система Витаэ", img: "icons/svg/item-bag.svg", system: { kind: "lifeSustainer" } }),
+    `${HUD_ICON_DIR}/ship/ship-lifesupport.webp`
+  );
+  assert.equal(
+    resolveShipComponentIcon({ type: "component", name: "Храм Бога-Императора", img: "icons/svg/item-bag.svg", system: { kind: "supplemental" } }),
+    `${HUD_ICON_DIR}/ship/ship-aux.webp`
+  );
+  assert.equal(
+    resolveSheetItemIcon({ type: "torpedo", name: "Плазменная торпеда", img: "systems/warhammer-dbc/assets/item-icons/torpedo.svg" }),
+    `${HUD_ICON_DIR}/ship/ship-torpedo.webp`
+  );
+  assert.equal(
+    resolveSheetItemIcon({ type: "smallCraft", name: "Перехватчик «Фурия»", img: "systems/warhammer-dbc/assets/item-icons/small-craft.svg", system: { craftKind: "fighter" } }),
+    `${HUD_ICON_DIR}/ship/craft-fighter.webp`
+  );
+  assert.equal(
+    resolveSheetItemIcon({ type: "smallCraft", name: "Бомбардировщик «Звёздный Ястреб»", img: "systems/warhammer-dbc/assets/item-icons/small-craft.svg" }),
+    `${HUD_ICON_DIR}/ship/craft-bomber.webp`
+  );
+  assert.equal(
+    resolveSheetItemIcon({ type: "smallCraft", name: "Штурмовая лодка «Акула»", img: "systems/warhammer-dbc/assets/item-icons/small-craft.svg" }),
+    `${HUD_ICON_DIR}/ship/craft-assault.webp`
+  );
+
+  // Talents
+  assert.equal(resolveTalentIcon({ type: "talent", name: "Frenzy / Берсерк", img: "icons/svg/upgrade.svg" }, { folderHint: "Берсерк" }), `${HUD_ICON_DIR}/talent/tal-melee.webp`);
+  assert.equal(resolveTalentIcon({ type: "talent", name: "Deadeye Shot / Снайпер", img: "icons/svg/upgrade.svg" }, { folderHint: "Стрелок" }), `${HUD_ICON_DIR}/talent/tal-ranged.webp`);
+  assert.equal(resolveTalentIcon({ type: "talent", name: "Iron Jaw / Железная Челюсть", img: "icons/svg/upgrade.svg" }, { folderHint: "Стойкость" }), `${HUD_ICON_DIR}/talent/tal-defense.webp`);
+  assert.equal(resolveTalentIcon({ type: "talent", name: "Sprint / Спринт", img: "icons/svg/upgrade.svg" }, { folderHint: "Скорость" }), `${HUD_ICON_DIR}/talent/tal-agility.webp`);
+  assert.equal(resolveTalentIcon({ type: "talent", name: "Warp Conduit", img: "icons/svg/upgrade.svg", system: { aptitudes: ["psyker"] } }), `${HUD_ICON_DIR}/talent/tal-psy.webp`);
+  assert.equal(resolveTalentIcon({ type: "talent", name: "Technical Knock", img: "icons/svg/upgrade.svg", system: { aptitudes: ["int", "tech"] } }), `${HUD_ICON_DIR}/talent/tal-tech.webp`);
+  assert.equal(resolveTalentIcon({ type: "talent", name: "Master Orator", img: "icons/svg/upgrade.svg" }, { folderHint: "Социальные" }), `${HUD_ICON_DIR}/talent/tal-command.webp`);
+  assert.equal(resolveTalentIcon({ type: "talent", name: "Total Recall", img: "icons/svg/upgrade.svg" }, { folderHint: "Мудрец" }), `${HUD_ICON_DIR}/talent/tal-lore.webp`);
+
+  // Traits & Abilities
+  assert.equal(resolveTraitIcon({ type: "trait", name: "Natural Armour / Естественная Броня (2)", img: "icons/svg/item-bag.svg" }), `${HUD_ICON_DIR}/trait/trt-armor.webp`);
+  assert.equal(resolveTraitIcon({ type: "trait", name: "Bestial / Зверь", img: "icons/svg/item-bag.svg" }), `${HUD_ICON_DIR}/trait/trt-beast.webp`);
+  assert.equal(resolveTraitIcon({ type: "trait", name: "Flyer / Полёт (8)", img: "icons/svg/item-bag.svg" }), `${HUD_ICON_DIR}/trait/trt-fly.webp`);
+  assert.equal(resolveTraitIcon({ type: "trait", name: "Machine / Машина (4)", img: "icons/svg/item-bag.svg" }), `${HUD_ICON_DIR}/trait/trt-machine.webp`);
+  assert.equal(resolveTraitIcon({ type: "trait", name: "Daemonic / Демонический (2)", img: "icons/svg/item-bag.svg" }), `${HUD_ICON_DIR}/trait/trt-daemon.webp`);
+  assert.equal(resolveTraitIcon({ type: "trait", name: "Fear / Страх (3)", img: "icons/svg/item-bag.svg", system: { effects: { fearRating: 3 } } }), `${HUD_ICON_DIR}/trait/trt-fear.webp`);
+  assert.equal(resolveTraitIcon({ type: "trait", name: "Untouchable / Неприкасаемый", img: "icons/svg/item-bag.svg" }), `${HUD_ICON_DIR}/trait/trt-psyker.webp`);
+  assert.equal(resolveTraitIcon({ type: "trait", name: "Regeneration / Регенерация (2)", img: "icons/svg/item-bag.svg" }), `${HUD_ICON_DIR}/trait/trt-regen.webp`);
+
+  // Mutations, Gifts of the Gods & Mental Disorders
+  assert.equal(resolveMutationIcon({ type: "mutation", name: "Дополнительная Рука", img: "icons/svg/acid.svg" }, { folderHint: "Общие мутации" }), `${HUD_ICON_DIR}/mutation/mut-body.webp`);
+  assert.equal(resolveMutationIcon({ type: "mutation", name: "Кровавая Ярость", img: "icons/svg/aura.svg", system: { god: "khorne" } }), `${HUD_ICON_DIR}/mutation/mut-khorne.webp`);
+  assert.equal(resolveMutationIcon({ type: "mutation", name: "Дар Гнили", img: "icons/svg/aura.svg" }, { folderHint: "Дары Богов · Нургл" }), `${HUD_ICON_DIR}/mutation/mut-nurgle.webp`);
+  assert.equal(resolveMutationIcon({ type: "mutation", name: "Взор Перемен", img: "icons/svg/aura.svg" }, { folderHint: "Дары Богов · Тзинч" }), `${HUD_ICON_DIR}/mutation/mut-tzeentch.webp`);
+  assert.equal(resolveMutationIcon({ type: "mutation", name: "Голос Искушения", img: "icons/svg/aura.svg", system: { god: "slaanesh" } }), `${HUD_ICON_DIR}/mutation/mut-slaanesh.webp`);
+  assert.equal(resolveMutationIcon({ type: "mutation", name: "Доспехи Богов", img: "icons/svg/acid.svg" }), `${HUD_ICON_DIR}/mutation/mut-undivided.webp`);
+  assert.equal(resolveMutationIcon({ type: "mutation", name: "Затронутый Варпом", img: "icons/svg/acid.svg" }), `${HUD_ICON_DIR}/mutation/mut-warp.webp`);
+  assert.equal(resolveSheetItemIcon({ type: "mentalDisorder", name: "Острая паранойя", img: "systems/warhammer-dbc/assets/item-icons/mentaldisorder.svg" }), `${HUD_ICON_DIR}/mutation/mut-madness.webp`);
+
+  // Custom user artwork is preserved across all Priority 1 types
+  assert.equal(
+    resolveSheetItemIcon({ type: "talent", name: "Берсерк", img: "worlds/campaign/custom-berserk.webp" }),
+    "worlds/campaign/custom-berserk.webp"
+  );
+  assert.equal(
+    resolveShipWeaponIcon({ name: "Лэнс", img: "worlds/campaign/custom-lance.webp", system: { weapon: { wType: "lance" } } }),
+    "worlds/campaign/custom-lance.webp"
+  );
+
+  // Directory & item-sheet chrome wire all Priority 1 item types
+  const dirSrc = fs.readFileSync(path.join(ROOT_DIR, "module", "ui", "directory-icons.mjs"), "utf8");
+  const chromeSrc = fs.readFileSync(path.join(ROOT_DIR, "module", "sheets", "item", "header-chrome.mjs"), "utf8");
+  for (const t of ["component", "smallCraft", "torpedo", "talent", "trait", "ability", "mutation", "mentalDisorder"]) {
+    assert.ok(dirSrc.includes(`"${t}"`), `directory-icons.mjs missing type ${t}`);
+    assert.ok(chromeSrc.includes(`"${t}"`), `header-chrome.mjs missing type ${t}`);
+  }
+});
+
+test("all 40 Priority 2 painted icons (8 wpnMod + 8 armMod + 8 ammo + 4 drug + 4 disease + 8 implant) exist on disk", () => {
+  const baseDir = path.join(ROOT_DIR, "assets", "rogue-trader", "hud-icons");
+  assert.equal(WEAPON_MOD_ICON_SLOTS.length, 8);
+  assert.equal(ARMOR_MOD_ICON_SLOTS.length, 8);
+  assert.equal(AMMO_ICON_SLOTS.length, 8);
+  assert.equal(DRUG_ICON_SLOTS.length, 4);
+  assert.equal(DISEASE_ICON_SLOTS.length, 4);
+  assert.equal(IMPLANT_ICON_SLOTS.length, 8);
+
+  for (const [sub, slots] of [
+    ["mod", WEAPON_MOD_ICON_SLOTS],
+    ["mod", ARMOR_MOD_ICON_SLOTS],
+    ["ammo", AMMO_ICON_SLOTS],
+    ["drug", DRUG_ICON_SLOTS],
+    ["disease", DISEASE_ICON_SLOTS],
+    ["implant", IMPLANT_ICON_SLOTS]
+  ]) {
+    for (const slot of slots) {
+      const p = path.join(baseDir, sub, `${slot}.webp`);
+      assert.ok(fs.existsSync(p) && fs.statSync(p).size > 500, `missing Priority 2 icon: ${sub}/${slot}.webp`);
+    }
+  }
+});
+
+test("weapon/armor mods, ammunition, chemistry, diseases & implants resolve specialized 40k icons", () => {
+  // Weapon Mods
+  assert.equal(resolveWeaponModIcon({ type: "weaponMod", name: "Оптический Прицел", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-wpn-scope.webp`);
+  assert.equal(resolveWeaponModIcon({ type: "weaponMod", name: "Коллиматорный Прицел", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-wpn-sight.webp`);
+  assert.equal(resolveWeaponModIcon({ type: "weaponMod", name: "Глушитель", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-wpn-silencer.webp`);
+  assert.equal(resolveWeaponModIcon({ type: "weaponMod", name: "Расширенный магазин", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-wpn-mag.webp`);
+  assert.equal(resolveWeaponModIcon({ type: "weaponMod", name: "Пилоштык", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-wpn-bayonet.webp`);
+  assert.equal(resolveWeaponModIcon({ type: "weaponMod", name: "Охладитель ствола", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-wpn-overcharge.webp`);
+  assert.equal(resolveWeaponModIcon({ type: "weaponMod", name: "Освящённые руны", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-wpn-sacred.webp`);
+  assert.equal(resolveWeaponModIcon({ type: "weaponMod", name: "Тактический ремень", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-wpn-grip.webp`);
+
+  // Armor Mods & Power Armour Systems
+  assert.equal(resolveArmorModIcon({ type: "armorMod", name: "Авточувства", img: "icons/svg/upgrade.svg", system: { modGroup: "helmet" } }), `${HUD_ICON_DIR}/mod/mod-arm-autosenses.webp`);
+  assert.equal(resolveArmorModIcon({ type: "armorMod", name: "Экзоскелет", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-arm-servo.webp`);
+  assert.equal(resolveArmorModIcon({ type: "armorMod", name: "Керамит", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-arm-plating.webp`);
+  assert.equal(resolveArmorModIcon({ type: "armorMod", name: "Хамелеолиновое покрытие", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-arm-stealth.webp`);
+  assert.equal(resolveArmorModIcon({ type: "armorMod", name: "Био-Монитор", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-arm-medicae.webp`);
+  assert.equal(resolveArmorModIcon({ type: "armorMod", name: "Гексаграмматические Печати", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-arm-hexagram.webp`);
+  assert.equal(resolveArmorModIcon({ type: "armorMod", name: "Поддерживаемый Источник Питания", img: "icons/svg/upgrade.svg", system: { modGroup: "backpack" } }), `${HUD_ICON_DIR}/mod/mod-arm-powerpack.webp`);
+  assert.equal(resolveArmorModIcon({ type: "armorMod", name: "Психокостяная вставка", img: "icons/svg/upgrade.svg" }, { folderHint: "Аэльдари" }), `${HUD_ICON_DIR}/mod/mod-arm-xenotech.webp`);
+
+  // Ammunition
+  assert.equal(resolveAmmoIcon({ type: "ammo", name: "Болты Кракен", system: { ammoCategory: "bolts" } }), `${HUD_ICON_DIR}/ammo/ammo-bolt.webp`);
+  assert.equal(resolveAmmoIcon({ type: "ammo", name: "Батарея лазгана", system: { ammoCategory: "batteries" } }), `${HUD_ICON_DIR}/ammo/ammo-las.webp`);
+  assert.equal(resolveAmmoIcon({ type: "ammo", name: "Плазменное топливо", system: { ammoCategory: "plasma_fuel" } }), `${HUD_ICON_DIR}/ammo/ammo-plasma.webp`);
+  assert.equal(resolveAmmoIcon({ type: "ammo", name: "Прометий", system: { ammoCategory: "flame_fuel" } }), `${HUD_ICON_DIR}/ammo/ammo-fuel.webp`);
+  assert.equal(resolveAmmoIcon({ type: "ammo", name: "Дробь", system: { ammoCategory: "shotgun_shells" } }), `${HUD_ICON_DIR}/ammo/ammo-shell.webp`);
+  assert.equal(resolveAmmoIcon({ type: "ammo", name: "Крак-ракета", system: { ammoCategory: "missiles" } }), `${HUD_ICON_DIR}/ammo/ammo-missile.webp`);
+  assert.equal(resolveAmmoIcon({ type: "ammo", name: "Психокостяные кристаллы", system: { ammoCategory: "shuriken_crystals" } }), `${HUD_ICON_DIR}/ammo/ammo-needle.webp`);
+  assert.equal(resolveAmmoIcon({ type: "ammo", name: "Пси-болты Серых Рыцарей", system: { ammoCategory: "bolts" } }), `${HUD_ICON_DIR}/ammo/ammo-psy.webp`);
+
+  // Chemistry / Drugs
+  assert.equal(resolveDrugIcon({ type: "drug", name: "Френзон", system: { drugCategory: "narcotic" } }), `${HUD_ICON_DIR}/drug/drug-stimm.webp`);
+  assert.equal(resolveDrugIcon({ type: "drug", name: "Detox / Детокс", system: { drugCategory: "medicine" } }), `${HUD_ICON_DIR}/drug/drug-medicae.webp`);
+  assert.equal(resolveDrugIcon({ type: "drug", name: "Смертельный Яд", system: { drugCategory: "poison" } }), `${HUD_ICON_DIR}/drug/drug-poison.webp`);
+  assert.equal(resolveDrugIcon({ type: "drug", name: "Обскура", system: { drugCategory: "narcotic" } }), `${HUD_ICON_DIR}/drug/drug-narcotic.webp`);
+
+  // Diseases
+  assert.equal(resolveDiseaseIcon({ type: "disease", name: "Гниль Нургла", system: { god: "nurgle" } }), `${HUD_ICON_DIR}/disease/dis-plague.webp`);
+  assert.equal(resolveDiseaseIcon({ type: "disease", name: "Листерия (В)", system: { diseaseType: "common" } }), `${HUD_ICON_DIR}/disease/dis-blood.webp`);
+  assert.equal(resolveDiseaseIcon({ type: "disease", name: "Техно-Ржавчина", system: { diseaseType: "artificial" } }), `${HUD_ICON_DIR}/disease/dis-scrap.webp`);
+  assert.equal(resolveDiseaseIcon({ type: "disease", name: "Кристальная Хворь Тзинча", system: { god: "tzeentch" } }), `${HUD_ICON_DIR}/disease/dis-warp.webp`);
+
+  // Implants, Cybernetics, Mechadendrites & Astartes Gene-Seed
+  assert.equal(resolveImplantIcon({ type: "implant", name: "Бионическая рука", system: { category: "bionic" } }), `${HUD_ICON_DIR}/implant/imp-limb.webp`);
+  assert.equal(resolveImplantIcon({ type: "implant", name: "Кибер-глаз", system: { category: "cybernetic" } }), `${HUD_ICON_DIR}/implant/imp-eye.webp`);
+  assert.equal(resolveImplantIcon({ type: "implant", name: "MIU / Нейроинтерфейс", system: { category: "cybernetic" } }), `${HUD_ICON_DIR}/implant/imp-cortex.webp`);
+  assert.equal(resolveImplantIcon({ type: "implant", name: "Потенциа Коил", system: { category: "mechanicus" } }), `${HUD_ICON_DIR}/implant/imp-organ.webp`);
+  assert.equal(resolveImplantIcon({ type: "mechadendrite", name: "Мехадендрит медики" }), `${HUD_ICON_DIR}/implant/imp-mechadendrite.webp`);
+  assert.equal(resolveImplantIcon({ type: "implant", name: "Чёрный Панцирь" }), `${HUD_ICON_DIR}/implant/imp-geneseed.webp`);
+  assert.equal(resolveImplantIcon({ type: "implant", name: "Эфирный резонатор", system: { category: "psybernetic" } }), `${HUD_ICON_DIR}/implant/imp-psyber.webp`);
+  assert.equal(resolveImplantIcon({ type: "implant", name: "Гробничная кожа", system: { category: "necrodermal" } }), `${HUD_ICON_DIR}/implant/imp-necro.webp`);
+
+  // resolveSheetItemIcon delegates cleanly & preserves custom artwork
+  assert.equal(resolveSheetItemIcon({ type: "weaponMod", name: "Оптический Прицел", img: "icons/svg/upgrade.svg" }), `${HUD_ICON_DIR}/mod/mod-wpn-scope.webp`);
+  assert.equal(resolveSheetItemIcon({ type: "disease", name: "Чума Неверия", img: "icons/svg/biohazard.svg" }), `${HUD_ICON_DIR}/disease/dis-plague.webp`);
+  assert.equal(resolveSheetItemIcon({ type: "implant", name: "Прогеноиды", img: "worlds/campaign/my-geneseed.webp" }), "worlds/campaign/my-geneseed.webp");
+});
+
+test("all 40 Priority 3 painted icons (8 Psy + 16 Vehicle + 16 Diverse Planets/Stars) and Rogue Trader star chart art exist on disk", () => {
+  const baseDir = path.join(ROOT_DIR, "assets", "rogue-trader", "hud-icons");
+  assert.equal(PSY_ICON_SLOTS.length, 16);
+  assert.equal(VEHICLE_WEAPON_ICON_SLOTS.length, 8);
+  assert.equal(VEHICLE_GEAR_ICON_SLOTS.length, 5);
+  assert.equal(VEHICLE_TRAIT_ICON_SLOTS.length, 3);
+  assert.equal(STAR_ICON_SLOTS.length, 16);
+
+  for (const [sub, slots] of [
+    ["psy", PSY_ICON_SLOTS],
+    ["vehicle", [...VEHICLE_WEAPON_ICON_SLOTS, ...VEHICLE_GEAR_ICON_SLOTS, ...VEHICLE_TRAIT_ICON_SLOTS]],
+    ["star", STAR_ICON_SLOTS]
+  ]) {
+    for (const slot of slots) {
+      const p = path.join(baseDir, sub, `${slot}.webp`);
+      assert.ok(fs.existsSync(p) && fs.statSync(p).size > 500, `missing Priority 3 icon: ${sub}/${slot}.webp`);
+    }
+  }
+
+  const uiDir = path.join(ROOT_DIR, "assets", "rogue-trader", "ui");
+  for (const fn of [
+    "rt-star-chart-bg.webp",
+    "rt-star-chart-bg-night.webp",
+    "rt-star-chart-bg-khorne.webp",
+    "rt-star-chart-bg-nurgle.webp",
+    "rt-star-chart-bg-tzeentch.webp",
+    "rt-star-chart-bg-slaanesh.webp",
+    "rt-star-chart-bg-undivided.webp"
+  ]) {
+    const chartBg = path.join(uiDir, fn);
+    assert.ok(fs.existsSync(chartBg) && fs.statSync(chartBg).size > 5000, `missing star chart backdrop: ${fn}`);
+  }
+
+  // All 7 theme selectors & constructor styles exist in cog-starsys.css
+  const starCss = fs.readFileSync(path.join(ROOT_DIR, "styles", "cog", "cog-starsys.css"), "utf8");
+  for (const sel of [
+    "html.wh-theme-imperium",
+    "html.wh-theme-night",
+    "html.wh-theme-chaos",
+    "html.wh-theme-chaos.wh-accent-nurgle",
+    "html.wh-theme-chaos.wh-accent-tzeentch",
+    "html.wh-theme-chaos.wh-accent-slaanesh",
+    "html.wh-theme-chaos.wh-accent-undivided",
+    ".ssx-builder-dlg"
+  ]) {
+    assert.ok(starCss.includes(sel), `cog-starsys.css missing selector: ${sel}`);
+  }
+  const genSrc = fs.readFileSync(path.join(ROOT_DIR, "module", "sheets", "star-system", "generator-dialog.mjs"), "utf8");
+  assert.ok(genSrc.includes("ssx-builder-dlg") && genSrc.includes("ssx-gen-presets"), "generator-dialog must use redesigned constructor UI");
+});
+
+test("Priority 3 resolvers cover Navigator, expanded Psykana, Vehicle weapons/gear/traits, 16 celestial types & Rogue Trader star chart", () => {
+  // Expanded Psykana & Navigator
+  assert.equal(resolvePsyIcon({ type: "navigatorPower", name: "Око Астрономикона" }), `${HUD_ICON_DIR}/psy/psy-navigator.webp`);
+  assert.equal(resolvePsyIcon({ type: "psychicPower", name: "Пламя Перемен", system: { discipline: "tzeentch" } }), `${HUD_ICON_DIR}/psy/psy-tzeentch.webp`);
+  assert.equal(resolvePsyIcon({ type: "psychicPower", name: "Дар Чумы", system: { discipline: "nurgle" } }), `${HUD_ICON_DIR}/psy/psy-nurgle.webp`);
+  assert.equal(resolvePsyIcon({ type: "psychicPower", name: "Хлыст Искушения", system: { discipline: "slaanesh" } }), `${HUD_ICON_DIR}/psy/psy-slaanesh.webp`);
+  assert.equal(resolvePsyIcon({ type: "psychicPower", name: "Кровавый Ритуал", system: { discipline: "bloodmagic" } }), `${HUD_ICON_DIR}/psy/psy-blood.webp`);
+  assert.equal(resolvePsyIcon({ type: "psychicPower", name: "Покров Тени", system: { discipline: "umbramancy" } }), `${HUD_ICON_DIR}/psy/psy-umbra.webp`);
+  assert.equal(resolvePsyIcon({ type: "psychicPower", name: "Цепная Молния", system: { discipline: "fulmination" } }), `${HUD_ICON_DIR}/psy/psy-storm.webp`);
+  assert.equal(resolvePsyIcon({ type: "psychicPower", name: "Библиарийский Код", system: { discipline: "technomancy" } }), `${HUD_ICON_DIR}/psy/psy-technomancy.webp`);
+
+  // Stock vehicle.svg is now treated as replaceable stock SVG
+  const vehSvg = "systems/warhammer-dbc/assets/actor-icons/vehicle.svg";
+  assert.equal(isStockSystemIcon(vehSvg), true);
+
+  // Vehicle weapons (both via compendium vehicle.svg and via mounted vehicle parent)
+  assert.equal(resolveSheetItemIcon({ type: "weapon", name: "Боевая пушка / Battle Cannon", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-wpn-battlecannon.webp`);
+  assert.equal(resolveSheetItemIcon({ type: "weapon", name: "Спаренная Автопушка", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-wpn-autocannon.webp`);
+  assert.equal(resolveSheetItemIcon({ type: "weapon", name: "Спаренная Лазпушка", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-wpn-lascannon.webp`);
+  assert.equal(resolveSheetItemIcon({ type: "weapon", name: "Ракетная установка «Вихрь»", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-wpn-missile.webp`);
+  assert.equal(resolveSheetItemIcon({ type: "weapon", name: "Тяжёлый огнемёт Инферно", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-wpn-flamer.webp`);
+  assert.equal(resolveSheetItemIcon({ type: "weapon", name: "Плазма-пушка «Палач»", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-wpn-plasma.webp`);
+  assert.equal(resolveSheetItemIcon({ type: "weapon", name: "Сияющее Копьё / Bright Lance", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-wpn-xenos.webp`);
+  assert.equal(resolveSheetItemIcon({ type: "weapon", name: "Эктоплазменная пушка", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-wpn-daemon.webp`);
+  assert.equal(resolveVehicleWeaponIcon({ name: "Кастомная пушка", img: "worlds/campaign/turret.webp" }), "worlds/campaign/turret.webp");
+
+  // Vehicle equipment & traits
+  assert.equal(resolveVehicleGearIcon({ type: "vehicleGear", name: "Бульдозерный Отвал / Dozer Blade", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-gear-dozer.webp`);
+  assert.equal(resolveVehicleGearIcon({ type: "vehicleGear", name: "Дополнительное Бронирование", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-gear-armor.webp`);
+  assert.equal(resolveVehicleGearIcon({ type: "vehicleGear", name: "Дымовые Мортирки / Smoke Launchers", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-gear-smoke.webp`);
+  assert.equal(resolveVehicleGearIcon({ type: "vehicleGear", name: "Поисковый Авгур Дредноута", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-gear-sensor.webp`);
+  assert.equal(resolveVehicleGearIcon({ type: "vehicleGear", name: "Саркофаг Дредноута", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-gear-engine.webp`);
+  assert.equal(resolveVehicleTraitIcon({ type: "vehicleTrait", name: "Штурмовая Рампа", img: vehSvg }), `${HUD_ICON_DIR}/vehicle/veh-trt-tracks.webp`);
+  assert.equal(resolveVehicleTraitIcon({ type: "vehicleTrait", name: "Голополе Эльдар", img: vehSvg, system: { effects: { holoField: true } } }), `${HUD_ICON_DIR}/vehicle/veh-trt-skimmer.webp`);
+  assert.equal(resolveVehicleTraitIcon({ type: "vehicleTrait", name: "Демоническая машина", img: vehSvg, system: { effects: { ignoreCrewCrits: true } } }), `${HUD_ICON_DIR}/vehicle/veh-trt-daemon.webp`);
+
+  // All 16 diverse celestial bodies
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Солнце", system: { bodyType: "star" } }), `${HUD_ICON_DIR}/star/star-sun.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Улей Прайм", system: { bodyType: "planet", worldClass: "hive" } }), `${HUD_ICON_DIR}/star/star-hive.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Марс-Бета", system: { bodyType: "planet", worldClass: "forge" } }), `${HUD_ICON_DIR}/star/star-forge.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Ледяной мир", system: { bodyType: "planet", worldEnv: "ice" } }), `${HUD_ICON_DIR}/star/star-ice.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Выжженный мир", system: { bodyType: "planet", climate: "burning" } }), `${HUD_ICON_DIR}/star/star-death.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Гигант I", system: { bodyType: "gasGiant", climate: "hot" } }), `${HUD_ICON_DIR}/star/star-gas.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Гигант II", system: { bodyType: "gasGiant", climate: "cold" } }), `${HUD_ICON_DIR}/star/star-gas-cold.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Порт Странник", system: { bodyType: "station" } }), `${HUD_ICON_DIR}/star/star-station.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Варп-аномалия", system: { bodyType: "anomaly" } }), `${HUD_ICON_DIR}/star/star-warp.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Агромир Каллисто", system: { bodyType: "planet", worldClass: "agri" } }), `${HUD_ICON_DIR}/star/star-terra.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Океанида", system: { bodyType: "planet", worldEnv: "ocean" } }), `${HUD_ICON_DIR}/star/star-ocean.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Талларн", system: { bodyType: "planet", worldEnv: "desert" } }), `${HUD_ICON_DIR}/star/star-desert.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Катачан", system: { bodyType: "planet", worldEnv: "jungle" } }), `${HUD_ICON_DIR}/star/star-jungle.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Хим-мир", system: { bodyType: "planet", atmosphereType: "toxic" } }), `${HUD_ICON_DIR}/star/star-toxic.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Скалистый мир", system: { bodyType: "planet", worldEnv: "dead" } }), `${HUD_ICON_DIR}/star/star-barren.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Пояс Хепри", system: { bodyType: "asteroidBelt" } }), `${HUD_ICON_DIR}/star/star-asteroid.webp`);
+
+  // Rogue Trader Star Chart layout builder produces elliptical orbits, shadow cones & dust
+  const chart = buildStarChart(
+    [{ id: "st1", name: "Колыбель Хепри", classLabel: "Оранжевый карлик", starClass: "orangeDwarf", color: "#ffa04d" }],
+    [{
+      key: "primaryBiosphere", label: "Биосфера",
+      rows: [
+        { id: "p1", name: "Ледяной мир", bodyType: "planet", isChild: false, typeLabel: "Планета", artImg: `${HUD_ICON_DIR}/star/star-ice.webp` },
+        { id: "p2", name: "Пояс Хепри", bodyType: "asteroidBelt", isChild: false, typeLabel: "Пояс", artImg: `${HUD_ICON_DIR}/star/star-asteroid.webp` }
+      ]
+    }],
+    "test-sys"
+  );
+  assert.equal(chart.stars.length, 1);
+  assert.equal(chart.orbits.length, 2);
+  assert.equal(chart.nodes.length, 2);
+  assert.equal(chart.shadows.length, 1, "planet casts radial shadow away from star, asteroid belt does not");
+  assert.ok(chart.dustDots.length >= 150, "asteroid belt generates golden dust particles");
+  assert.ok(chart.orbits[0].ry < chart.orbits[0].rx, "orbits use elliptical Rogue Trader perspective");
 });

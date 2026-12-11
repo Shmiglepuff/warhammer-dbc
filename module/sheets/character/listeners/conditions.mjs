@@ -216,12 +216,11 @@ export function bindConditionsUI(html) {
           const hay = (r.textContent || "").toLowerCase();
           r.classList.toggle("wh-search-hide", !hay.includes(q));
         }
-        // Скрываем заголовки групп, если все их строки отфильтрованы (поиском или «только изученные»)
-        const groupCol = panel.querySelector(".skills-column-groups");
-        if (groupCol) {
+        // Скрываем заголовки групп во всех колонках, если все их строки отфильтрованы (поиском или «только изученные»)
+        for (const col of panel.querySelectorAll(".skills-column")) {
           let curHead = null, anyVis = false;
           const flush = () => { if (curHead) curHead.classList.toggle("wh-search-hide", (Boolean(q) || on) && !anyVis); };
-          for (const ch of groupCol.children) {
+          for (const ch of col.children) {
             if (ch.classList.contains("skill-group-header")) { flush(); curHead = ch; anyVis = false; }
             else if (ch.classList.contains("skill-row") && !ch.classList.contains("wh-search-hide") && !(on && ch.dataset.rank === "0")) anyVis = true;
           }

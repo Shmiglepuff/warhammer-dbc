@@ -36,7 +36,7 @@
       {{/each}}
 
       {{!-- Силуэт или портрет корабля (клик — открыть лист корабля) --}}
-      <a class="whs-hull-btn" data-ship-open data-tooltip="Открыть лист корабля: {{name}}{{#if shipClass}} · {{shipClass}}{{/if}}">
+      <a class="whs-hull-btn {{#if model}}has-model{{/if}}" data-ship-open data-tooltip="Открыть лист корабля: {{name}}{{#if shipClass}} · {{shipClass}}{{/if}}">
         {{#if model}}<img class="noborder whs-hull-model" src="{{model}}" alt=""/>{{else}}<img class="noborder whs-hull-img" src="{{img}}" alt=""/>{{/if}}
       </a>
 
@@ -45,9 +45,10 @@
         <circle class="whx-hp-bg" cx="50" cy="50" r="46"/>
         <circle class="whx-hp-fg" cx="50" cy="50" r="46" stroke-dasharray="289" stroke-dashoffset="{{#if hi.pct}}{{hi.ringOffset}}{{else}}289{{/if}}"/>
       </svg>
-
-      <span class="whx-port-name whs-orb-name" data-ship-open data-tooltip="{{name}}{{#if shipClass}} · {{shipClass}}{{/if}}">{{name}}</span>
     </div>
+
+    {{!-- Шильдик имени корабля — вынесен из круглой маски гололита, чтобы не съезжал и не обрезался --}}
+    <span class="whx-port-name whs-orb-name" data-ship-open data-tooltip="{{name}}{{#if shipClass}} · {{shipClass}}{{/if}}">{{name}}</span>
 
     {{!-- Пипсы пустотных щитов на стыке иллюминатора и пьедестала (клик — схлопнуть/восстановить) --}}
     {{#if vsBase}}

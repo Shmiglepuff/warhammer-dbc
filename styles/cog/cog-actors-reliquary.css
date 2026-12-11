@@ -398,10 +398,17 @@ html .application.wh-cog.vehicle .vhx-daemon-strip {
   border-image-repeat: stretch !important;
   background: transparent !important;
 }
-html .application.wh-cog.star-system .ssx-orrery,
+html .application.wh-cog.star-system .ssx-orrery:not(.ssx-rt-chart),
 html .application.wh-cog.star-system .ss-body-row {
   border: 1px solid color-mix(in srgb, var(--cs-rim) 34%, transparent) !important;
   background: color-mix(in srgb, var(--cs-bg-1) 76%, #000) !important;
+}
+html .application.wh-cog.star-system .ssx-orrery.ssx-rt-chart {
+  border: 1px solid var(--ssx-hud-border, rgba(110, 184, 142, 0.45)) !important;
+  box-shadow:
+    inset 0 0 0 1px var(--ssx-hud-rim, rgba(212, 180, 106, 0.25)),
+    inset 0 0 42px rgba(0, 0, 0, 0.72),
+    0 8px 24px rgba(0, 0, 0, 0.72) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

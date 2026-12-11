@@ -612,7 +612,7 @@ test("isHandledHotbarDrop, addSceneControlTools (Foundry v13 Array & v14 Record)
   const v13Controls = [{ name: "token", tools: [{ name: "select" }] }];
   addSceneControlTools(v13Controls);
   addSceneControlTools(v13Controls);
-  assert.deepEqual(v13Controls[0].tools.map(t => t.name), ["select", "wda-elite-hub", "wda-minion-manager"]);
+  assert.deepEqual(v13Controls[0].tools.map(t => t.name), ["select", "wda-elite-hub"]);
   assert.equal(typeof v13Controls[0].tools[1].onClick, "function");
   assert.equal("onChange" in v13Controls[0].tools[1], false);
 
@@ -628,15 +628,11 @@ test("isHandledHotbarDrop, addSceneControlTools (Foundry v13 Array & v14 Record)
   addSceneControlTools(v14Controls);
   addSceneControlTools(v14Controls);
   const hubTool = v14Controls.tokens.tools["wda-elite-hub"];
-  const minTool = v14Controls.tokens.tools["wda-minion-manager"];
   assert.ok(hubTool);
-  assert.ok(minTool);
+  assert.equal(v14Controls.tokens.tools["wda-minion-manager"], undefined, "Minion manager paw button should live inside character sheet Combat -> Retinue, not Scene Controls");
   assert.equal(typeof hubTool.onChange, "function");
-  assert.equal(typeof minTool.onChange, "function");
   assert.equal("onClick" in hubTool, false, "v14 object tool must not define deprecated onClick");
-  assert.equal("onClick" in minTool, false, "v14 object tool must not define deprecated onClick");
   assert.equal(hubTool.order, 11);
-  assert.equal(minTool.order, 12);
 
   // Check native boot/ui.mjs integrates addSceneControlTools cleanly
   const bootUiSrc = fs.readFileSync(path.resolve(__dirname, "../module/boot/ui.mjs"), "utf8");

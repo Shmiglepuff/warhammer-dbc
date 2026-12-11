@@ -1,16 +1,4 @@
-{{!-- ══════════════════════════════════════════════════════════════════════
-     БОЕВОЙ HUD — ЕДИНЫЙ ЖИВОПИСНЫЙ КОРПУС ROGUE TRADER (v6)
-     Полностью пересобранный HUD поверх единого живописного шасси
-     rt-hud-chassis.webp (1600×366) с минимумом HTML-рамок:
-      • Центр: круглый иллюминатор портрета + радиальная шкала Ран + пьедестал
-        «РАНЫ | УСТАЛ.» + Судьба на ободе.
-      • Слева и справа от центра: парные круглые гнёзда оружия (Правая / Левая)
-        с всплывающей панелью хватов/профилей (не раздувает высоту HUD!).
-      • Левое крыло: Реакции, Стойка, Силовое поле и слоты быстрого оружия.
-      • Правое крыло: Модули когитатора (Броня/Вера/Ночь/Пси/Тех/Навыки/Среда)
-        и рычаг макро-хотбара.
-     Все data-* обработчики сохранены 1:1 для module/apps/hud/wire.mjs.
-     ══════════════════════════════════════════════════════════════════════ --}}
+{{!-- БОЕВОЙ HUD — Единый живописный корпус Rogue Trader (data-* обработчики в module/apps/hud/wire.mjs) --}}
 <div class="whx-bar whx-char {{#if idle}}is-idle{{else}}is-chassis{{/if}}" data-open="{{drawer}}">
 
   {{#if idle}}
@@ -111,7 +99,7 @@
     {{!-- ══ ПРАВОЕ ГНЕЗДО ОРУЖИЯ: ЛЕВАЯ (ВТОРАЯ) РУКА ══ --}}
     <div class="whx-socket is-off {{#if offHand.empty}}is-empty{{/if}} {{#if offHand.isMelee}}is-melee{{/if}} {{#if offHand.empty2}}is-dry{{/if}} {{#if offHand.recharge}}is-recharge{{/if}}">
       {{#if offHand.empty}}
-      <a class="whx-sock-disc is-vacant" data-open-sheet="gear" data-tooltip="Левая рука свободна · ПКМ по слоту оружия слева или клик для Снаряжения">
+      <a class="whx-sock-disc is-vacant" {{#if hasWeaponPicker}}data-drawer="weapons" data-tooltip="Левая рука свободна · Клик — выбрать оружие из снаряжения"{{else}}data-open-sheet="gear" data-tooltip="Левая рука свободна · ПКМ по слоту оружия слева или клик для Снаряжения"{{/if}}>
         <img class="whx-art-ico is-vacant-art noborder" src="{{hudIconDir}}/wpn-gauntlet.webp" alt=""/>
       </a>
       <span class="whx-sock-bot is-dim">ЛЕВАЯ</span>
@@ -166,14 +154,8 @@
       </div>
       <div class="whx-w-rack">
         <span class="whx-slots">
-          {{#each slots as |s|}}
-          <a class="whx-slot {{#if s.hand}}on hand-{{s.hand}}{{/if}}" data-weapon="{{s.id}}" data-tooltip="{{s.name}} · ЛКМ — правая, ПКМ — левая">
-            {{#if s.img}}<img class="whx-art-ico noborder" src="{{s.img}}" alt=""/>{{/if}}
-            {{#if s.hand}}<b>{{#if (eq s.hand "main")}}П{{else}}Л{{/if}}</b>{{/if}}
-          </a>
-          {{else}}
-          <a class="whx-rack-gear" data-open-sheet="gear" data-tooltip="Открыть Снаряжение"><i class="wh-gi gi-knapsack"></i></a>
-          {{/each}}
+          {{#each rackSlots as |s|}}<a class="whx-slot {{#if s.hand}}on hand-{{s.hand}}{{/if}} {{#if s.stowed}}is-stowed{{/if}}" data-weapon="{{s.id}}" data-tooltip="{{s.name}}{{#if s.stowed}} (в рюкзаке){{/if}} · ЛКМ — правая, ПКМ — левая">{{#if s.img}}<img class="whx-art-ico noborder" src="{{s.img}}" alt=""/>{{/if}}{{#if s.hand}}<b>{{#if (eq s.hand "main")}}П{{else}}Л{{/if}}</b>{{/if}}</a>{{/each}}
+          {{#if hasWeaponPicker}}<a class="whx-slot whx-slot-add {{#if (eq drawer 'weapons')}}active{{/if}}" data-drawer="weapons" data-tooltip="Выбрать оружие из снаряжения ({{weaponCount}})"><i class="fa-solid fa-plus" aria-hidden="true"></i></a>{{else unless rackSlots.length}}<a class="whx-rack-gear" data-open-sheet="gear" data-tooltip="Открыть Снаряжение"><i class="wh-gi gi-knapsack"></i></a>{{/if}}
         </span>
         <span class="whx-unarmed">
           <a data-unarmed="fist" data-tooltip="Удар кулаком (ББ {{unarmedWs}})"><img class="whx-ico is-xs noborder" src="{{hudIconDir}}/wpn-gauntlet.webp" alt=""/></a>
@@ -205,6 +187,21 @@
   </div>
 
   {{!-- ══ Выдвижные панели (по центру над консолью) ══ --}}
+  {{#if hasWeaponPicker}}
+  <div class="whx-drawer whx-dr-weapons" data-panel="weapons">
+    <div class="whx-dr-h"><img class="whx-ico is-hd noborder" src="{{hudIconDir}}/wpn-rifle.webp" alt=""/> АРСЕНАЛ <small>ЛКМ — правая · ПКМ — левая</small><a class="whx-dr-link" data-open-sheet="gear">Снаряжение</a><a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a></div>
+    <div class="whx-wpn-grid">
+      {{#each allWeapons as |w|}}
+      <div class="whx-wpn-item {{#if w.hand}}on hand-{{w.hand}}{{/if}} {{#if w.stowed}}is-stowed{{/if}}" data-weapon="{{w.id}}" data-tooltip="{{w.name}}{{#if w.stowed}} · в рюкзаке (наденется автоматически){{/if}} · ЛКМ — правая, ПКМ — левая">
+        <span class="whx-wpn-ico"><img class="whx-art-ico noborder" src="{{w.img}}" alt=""/></span>
+        <span class="whx-wpn-tx"><b>{{w.nameRu}}</b><small>{{#if w.meta}}{{w.meta}}{{/if}}{{#if w.stowed}}{{#if w.meta}} · {{/if}}<em>в рюкзаке</em>{{/if}}</small></span>
+        <span class="whx-wpn-hands"><button type="button" class="whx-wpn-hbtn is-main {{#if (eq w.hand 'main')}}on{{/if}}" data-weapon-hand="main" data-weapon-id="{{w.id}}" data-tooltip="{{#if (eq w.hand 'main')}}Убрать из правой руки{{else}}Взять в правую руку{{/if}}">П</button><button type="button" class="whx-wpn-hbtn is-off {{#if (eq w.hand 'off')}}on{{/if}}" data-weapon-hand="off" data-weapon-id="{{w.id}}" data-tooltip="{{#if (eq w.hand 'off')}}Убрать из левой руки{{else}}Взять в левую руку{{/if}}">Л</button></span>
+      </div>
+      {{/each}}
+    </div>
+  </div>
+  {{/if}}
+
   <div class="whx-drawer" data-panel="armor">
     <div class="whx-dr-h"><img class="whx-ico is-hd noborder" src="{{#if armorTabIcon}}{{armorTabIcon}}{{else}}{{hudIconDir}}/mod-armor.webp{{/if}}" alt=""/> ПОГЛОЩЕНИЕ <small>броня + T.b</small><a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a></div>
     <div class="whx-dr-armor">

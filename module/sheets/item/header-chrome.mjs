@@ -306,7 +306,9 @@ export function buildItemHeader(item, { isEditable = false } = {}) {
   const SKINNED_SHEET_TYPES = new Set([
     "weapon", "armor", "forcefield", "psychicPower", "techPower", "navigatorPower",
     "gear", "tool", "drug", "disease", "implant", "cybernetic", "mechadendrite",
-    "ammo", "weaponMod", "armorMod", "vehicleGear"
+    "ammo", "weaponMod", "armorMod", "vehicleGear", "vehicleTrait",
+    "component", "smallCraft", "torpedo", "talent", "trait", "ability",
+    "mutation", "mentalDisorder", "celestialBody"
   ]);
   const ixImg         = SKINNED_SHEET_TYPES.has(it.type)
     ? resolveSheetItemIcon(it, ixSkin.isCustom ? { skin: ixSkin.key } : {})

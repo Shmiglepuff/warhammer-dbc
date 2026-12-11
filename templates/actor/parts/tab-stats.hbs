@@ -67,9 +67,10 @@
     <div class="skills-grid">
       <div class="skills-column">
         {{#each skillsCol1 as |sk|}}
-        <div class="skill-row" data-rank="{{sk.rankN}}">
+        {{#if sk.isFirstInGroup}}<div class="skill-group-header">{{sk.groupLabel}}</div>{{/if}}
+        <div class="skill-row skill-row-basic" data-rank="{{sk.rankN}}">
           <a class="skill-roll skill-name" data-skill="{{sk.key}}" data-tooltip="Бросок: {{sk.label}} ({{sk.rankLabel}}) · Shift+клик — быстро">{{sk.label}}</a>
-          <span class="stx-sk-char">{{sk.charAbbr}}</span>
+          <span class="stx-sk-char" data-tooltip="Базовая характеристика: {{sk.charAbbr}}">{{sk.charAbbr}}</span>
           <span class="stx-pips" data-tooltip="{{sk.rankLabel}}">{{#each sk.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}</span>
           <span class="skill-total {{#if (lt sk.total 0)}}skill-neg{{else}}skill-pos{{/if}}">{{sk.total}}</span>
         </div>
@@ -77,9 +78,10 @@
       </div>
       <div class="skills-column">
         {{#each skillsCol2 as |sk|}}
-        <div class="skill-row" data-rank="{{sk.rankN}}">
+        {{#if sk.isFirstInGroup}}<div class="skill-group-header">{{sk.groupLabel}}</div>{{/if}}
+        <div class="skill-row skill-row-basic" data-rank="{{sk.rankN}}">
           <a class="skill-roll skill-name" data-skill="{{sk.key}}" data-tooltip="Бросок: {{sk.label}} ({{sk.rankLabel}}) · Shift+клик — быстро">{{sk.label}}</a>
-          <span class="stx-sk-char">{{sk.charAbbr}}</span>
+          <span class="stx-sk-char" data-tooltip="Базовая характеристика: {{sk.charAbbr}}">{{sk.charAbbr}}</span>
           <span class="stx-pips" data-tooltip="{{sk.rankLabel}}">{{#each sk.pips as |p|}}<i class="{{#if p.on}}on{{/if}}"></i>{{/each}}</span>
           <span class="skill-total {{#if (lt sk.total 0)}}skill-neg{{else}}skill-pos{{/if}}">{{sk.total}}</span>
         </div>

@@ -1,7 +1,212 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   ЛИСТ ЗВЁЗДНОЙ СИСТЕМЫ (.shx.ssx) — каркас листа корабля (cog-ship.css)
-   + схема орбит и строки тел в стиле когитатора.
+   ЛИСТ ЗВЁЗДНОЙ СИСТЕМЫ (.shx.ssx) + КОНСТРУКТОР СИСТЕМ (.ssx-builder-dlg)
+   7 тем: Империум · Повелители Ночи · Кхорн · Нургл · Тзинч · Слаанеш · Неделимый Хаос
    ═══════════════════════════════════════════════════════════════════════ */
+:root,
+html.wh-theme-imperium {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg.webp");
+  --ssx-chart-tint:  rgba(28, 66, 48, 0.26);
+  --ssx-ring:        rgba(74, 212, 148, 0.44);
+  --ssx-ring-life:   rgba(114, 245, 178, 0.68);
+  --ssx-ring-belt:   rgba(214, 174, 96, 0.36);
+  --ssx-ring-unk:    rgba(118, 168, 146, 0.28);
+  --ssx-halo:        rgba(76, 224, 158, 0.78);
+  --ssx-halo-glow:   rgba(64, 214, 148, 0.30);
+  --ssx-halo-bg:     rgba(76, 224, 158, 0.10);
+  --ssx-halo-hi:     #f0d07a;
+  --ssx-halo-hi-gl:  rgba(240, 208, 122, 0.58);
+  --ssx-bracket:     rgba(94, 228, 168, 0.74);
+  --ssx-bracket-dim: rgba(94, 228, 168, 0.36);
+  --ssx-title:       #eaf5ec;
+  --ssx-title-hi:    #ffebb0;
+  --ssx-accent:      #85eab4;
+  --ssx-glyph:       rgba(132, 204, 168, 0.64);
+  --ssx-unk-bg:      #6bf0ab;
+  --ssx-unk-fg:      #051810;
+  --ssx-ship-fill:   #4af282;
+  --ssx-ship-glow:   rgba(74, 242, 130, 0.90);
+  --ssx-hud-border:  rgba(114, 198, 152, 0.56);
+  --ssx-hud-rim:     rgba(212, 180, 106, 0.32);
+  --ssx-hud-bg0:     rgba(12, 26, 19, 0.92);
+  --ssx-hud-bg1:     rgba(5, 11, 8, 0.94);
+  --ssx-meta-bg:     rgba(4, 11, 9, 0.78);
+  --ssx-sub:         #9ac6ae;
+}
+html.wh-theme-night {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-night.webp");
+  --ssx-chart-tint:  rgba(26, 48, 98, 0.30);
+  --ssx-ring:        rgba(108, 168, 255, 0.44);
+  --ssx-ring-life:   rgba(162, 210, 255, 0.72);
+  --ssx-ring-belt:   rgba(180, 194, 224, 0.34);
+  --ssx-ring-unk:    rgba(112, 136, 184, 0.30);
+  --ssx-halo:        rgba(118, 180, 255, 0.80);
+  --ssx-halo-glow:   rgba(92, 154, 255, 0.36);
+  --ssx-halo-bg:     rgba(96, 160, 255, 0.12);
+  --ssx-halo-hi:     #ff5b6e;
+  --ssx-halo-hi-gl:  rgba(235, 62, 82, 0.62);
+  --ssx-bracket:     rgba(130, 190, 255, 0.78);
+  --ssx-bracket-dim: rgba(130, 190, 255, 0.36);
+  --ssx-title:       #e6eefc;
+  --ssx-title-hi:    #ffc2c9;
+  --ssx-accent:      #9cc6ff;
+  --ssx-glyph:       rgba(148, 186, 238, 0.66);
+  --ssx-unk-bg:      #78b8ff;
+  --ssx-unk-fg:      #050b1c;
+  --ssx-ship-fill:   #74c4ff;
+  --ssx-ship-glow:   rgba(116, 196, 255, 0.92);
+  --ssx-hud-border:  rgba(112, 164, 240, 0.56);
+  --ssx-hud-rim:     rgba(198, 56, 72, 0.42);
+  --ssx-hud-bg0:     rgba(11, 18, 36, 0.92);
+  --ssx-hud-bg1:     rgba(5, 8, 18, 0.95);
+  --ssx-meta-bg:     rgba(5, 9, 20, 0.82);
+  --ssx-sub:         #96b2de;
+}
+html.wh-theme-chaos {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-khorne.webp");
+  --ssx-chart-tint:  rgba(84, 18, 22, 0.28);
+  --ssx-ring:        rgba(224, 92, 74, 0.44);
+  --ssx-ring-life:   rgba(255, 166, 98, 0.72);
+  --ssx-ring-belt:   rgba(218, 158, 86, 0.38);
+  --ssx-ring-unk:    rgba(168, 92, 86, 0.32);
+  --ssx-halo:        rgba(236, 92, 74, 0.82);
+  --ssx-halo-glow:   rgba(224, 62, 48, 0.38);
+  --ssx-halo-bg:     rgba(224, 68, 52, 0.12);
+  --ssx-halo-hi:     #f5c56b;
+  --ssx-halo-hi-gl:  rgba(245, 197, 107, 0.62);
+  --ssx-bracket:     rgba(236, 114, 86, 0.78);
+  --ssx-bracket-dim: rgba(236, 114, 86, 0.36);
+  --ssx-title:       #f8e6dc;
+  --ssx-title-hi:    #ffd88a;
+  --ssx-accent:      #ff9878;
+  --ssx-glyph:       rgba(218, 142, 118, 0.66);
+  --ssx-unk-bg:      #f27457;
+  --ssx-unk-fg:      #1c0404;
+  --ssx-ship-fill:   #ff6248;
+  --ssx-ship-glow:   rgba(255, 86, 62, 0.92);
+  --ssx-hud-border:  rgba(216, 94, 72, 0.58);
+  --ssx-hud-rim:     rgba(216, 166, 86, 0.38);
+  --ssx-hud-bg0:     rgba(30, 10, 10, 0.93);
+  --ssx-hud-bg1:     rgba(14, 5, 5, 0.95);
+  --ssx-meta-bg:     rgba(16, 5, 5, 0.82);
+  --ssx-sub:         #d6a28e;
+}
+html.wh-theme-chaos.wh-accent-nurgle {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-nurgle.webp");
+  --ssx-chart-tint:  rgba(44, 68, 22, 0.28);
+  --ssx-ring:        rgba(154, 196, 82, 0.44);
+  --ssx-ring-life:   rgba(196, 238, 104, 0.72);
+  --ssx-ring-belt:   rgba(196, 164, 78, 0.38);
+  --ssx-ring-unk:    rgba(138, 156, 98, 0.32);
+  --ssx-halo:        rgba(166, 212, 86, 0.80);
+  --ssx-halo-glow:   rgba(148, 198, 64, 0.36);
+  --ssx-halo-bg:     rgba(154, 198, 74, 0.12);
+  --ssx-halo-hi:     #e8d474;
+  --ssx-halo-hi-gl:  rgba(232, 212, 116, 0.60);
+  --ssx-bracket:     rgba(170, 214, 92, 0.78);
+  --ssx-bracket-dim: rgba(170, 214, 92, 0.36);
+  --ssx-title:       #edf2dc;
+  --ssx-title-hi:    #f6f09e;
+  --ssx-accent:      #c6e67c;
+  --ssx-glyph:       rgba(174, 196, 126, 0.66);
+  --ssx-unk-bg:      #b6e062;
+  --ssx-unk-fg:      #111805;
+  --ssx-ship-fill:   #b4ec58;
+  --ssx-ship-glow:   rgba(180, 236, 88, 0.90);
+  --ssx-hud-border:  rgba(156, 192, 86, 0.56);
+  --ssx-hud-rim:     rgba(186, 146, 68, 0.38);
+  --ssx-hud-bg0:     rgba(20, 28, 12, 0.93);
+  --ssx-hud-bg1:     rgba(9, 13, 6, 0.95);
+  --ssx-meta-bg:     rgba(10, 15, 6, 0.82);
+  --ssx-sub:         #b2c68c;
+}
+html.wh-theme-chaos.wh-accent-tzeentch {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-tzeentch.webp");
+  --ssx-chart-tint:  rgba(22, 42, 98, 0.30);
+  --ssx-ring:        rgba(72, 214, 242, 0.44);
+  --ssx-ring-life:   rgba(140, 238, 255, 0.72);
+  --ssx-ring-belt:   rgba(232, 192, 96, 0.40);
+  --ssx-ring-unk:    rgba(128, 166, 212, 0.32);
+  --ssx-halo:        rgba(84, 224, 250, 0.82);
+  --ssx-halo-glow:   rgba(72, 206, 246, 0.38);
+  --ssx-halo-bg:     rgba(72, 206, 246, 0.12);
+  --ssx-halo-hi:     #f4c96b;
+  --ssx-halo-hi-gl:  rgba(244, 201, 107, 0.62);
+  --ssx-bracket:     rgba(96, 224, 248, 0.78);
+  --ssx-bracket-dim: rgba(96, 224, 248, 0.36);
+  --ssx-title:       #e8f6ff;
+  --ssx-title-hi:    #ffe6a2;
+  --ssx-accent:      #88e6ff;
+  --ssx-glyph:       rgba(148, 210, 236, 0.68);
+  --ssx-unk-bg:      #68e4ff;
+  --ssx-unk-fg:      #041422;
+  --ssx-ship-fill:   #58e8ff;
+  --ssx-ship-glow:   rgba(88, 232, 255, 0.92);
+  --ssx-hud-border:  rgba(86, 204, 236, 0.58);
+  --ssx-hud-rim:     rgba(232, 188, 92, 0.44);
+  --ssx-hud-bg0:     rgba(10, 18, 42, 0.93);
+  --ssx-hud-bg1:     rgba(5, 8, 22, 0.95);
+  --ssx-meta-bg:     rgba(5, 10, 24, 0.82);
+  --ssx-sub:         #9acae4;
+}
+html.wh-theme-chaos.wh-accent-slaanesh {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-slaanesh.webp");
+  --ssx-chart-tint:  rgba(76, 22, 92, 0.30);
+  --ssx-ring:        rgba(222, 114, 232, 0.44);
+  --ssx-ring-life:   rgba(255, 166, 242, 0.72);
+  --ssx-ring-belt:   rgba(234, 192, 110, 0.40);
+  --ssx-ring-unk:    rgba(172, 118, 186, 0.32);
+  --ssx-halo:        rgba(232, 122, 242, 0.82);
+  --ssx-halo-glow:   rgba(218, 92, 232, 0.38);
+  --ssx-halo-bg:     rgba(218, 96, 232, 0.12);
+  --ssx-halo-hi:     #f5d282;
+  --ssx-halo-hi-gl:  rgba(245, 210, 130, 0.62);
+  --ssx-bracket:     rgba(236, 132, 244, 0.78);
+  --ssx-bracket-dim: rgba(236, 132, 244, 0.36);
+  --ssx-title:       #f9eaff;
+  --ssx-title-hi:    #ffe6ad;
+  --ssx-accent:      #f0a4ff;
+  --ssx-glyph:       rgba(218, 154, 230, 0.68);
+  --ssx-unk-bg:      #eb8cff;
+  --ssx-unk-fg:      #1c0422;
+  --ssx-ship-fill:   #f280ff;
+  --ssx-ship-glow:   rgba(242, 128, 255, 0.92);
+  --ssx-hud-border:  rgba(218, 112, 230, 0.58);
+  --ssx-hud-rim:     rgba(232, 192, 108, 0.44);
+  --ssx-hud-bg0:     rgba(28, 10, 34, 0.93);
+  --ssx-hud-bg1:     rgba(13, 5, 17, 0.95);
+  --ssx-meta-bg:     rgba(15, 6, 20, 0.82);
+  --ssx-sub:         #d4a2de;
+}
+html.wh-theme-chaos.wh-accent-undivided {
+  --ssx-bg-url:      url("../../assets/rogue-trader/ui/rt-star-chart-bg-undivided.webp");
+  --ssx-chart-tint:  rgba(68, 46, 24, 0.26);
+  --ssx-ring:        rgba(220, 172, 92, 0.44);
+  --ssx-ring-life:   rgba(255, 214, 128, 0.72);
+  --ssx-ring-belt:   rgba(202, 146, 86, 0.38);
+  --ssx-ring-unk:    rgba(164, 134, 98, 0.32);
+  --ssx-halo:        rgba(232, 182, 96, 0.82);
+  --ssx-halo-glow:   rgba(214, 152, 68, 0.38);
+  --ssx-halo-bg:     rgba(214, 158, 72, 0.12);
+  --ssx-halo-hi:     #ff7264;
+  --ssx-halo-hi-gl:  rgba(240, 88, 74, 0.62);
+  --ssx-bracket:     rgba(232, 184, 102, 0.78);
+  --ssx-bracket-dim: rgba(232, 184, 102, 0.36);
+  --ssx-title:       #f6edd8;
+  --ssx-title-hi:    #ffd29a;
+  --ssx-accent:      #ebc47c;
+  --ssx-glyph:       rgba(208, 174, 122, 0.66);
+  --ssx-unk-bg:      #e8b862;
+  --ssx-unk-fg:      #1a1004;
+  --ssx-ship-fill:   #f2be62;
+  --ssx-ship-glow:   rgba(242, 190, 98, 0.92);
+  --ssx-hud-border:  rgba(212, 162, 82, 0.58);
+  --ssx-hud-rim:     rgba(196, 66, 62, 0.42);
+  --ssx-hud-bg0:     rgba(24, 17, 12, 0.93);
+  --ssx-hud-bg1:     rgba(11, 8, 6, 0.95);
+  --ssx-meta-bg:     rgba(12, 8, 6, 0.82);
+  --ssx-sub:         #cbb28a;
+}
+
 .wh-cog .ssx { --life: var(--c-7dff6a); }
 .wh-cog.wh-cog.wh-holo .ssx .shx-head { grid-template-columns: 104px minmax(0, 1fr) 300px; }
 
@@ -41,47 +246,345 @@
 .wh-cog .ssx .ssx-tools { display: inline-flex; gap: 3px; }
 .wh-cog.wh-cog.wh-holo .ssx .ssx-tools .shx-hbtn { padding: 0 7px; }
 
-/* ── Схема орбит ── */
-.wh-cog .ssx-orrery { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 0; margin-bottom: 8px; border: 1px solid rgba(var(--cr-5fd39a), 0.18);
-  background: radial-gradient(ellipse at 0% 50%, rgba(var(--cr-ffd65a), 0.08), transparent 40%), var(--c-02060a); }
-.wh-cog .ssx-suns { display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 10px; border-right: 1px solid rgba(var(--cr-5fd39a), 0.15); }
-.wh-cog .ssx-sun { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
-.wh-cog .ssx-sun i { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffffff, var(--c) 42%, color-mix(in srgb, var(--c) 35%, #000000)); box-shadow: 0 0 22px var(--c), 0 0 50px color-mix(in srgb, var(--c) 40%, transparent); }
-.wh-cog .ssx-sun.c-blackHole i { background: radial-gradient(circle, #000000 45%, var(--c) 52%, transparent 70%); }
-.wh-cog .ssx-sun + .ssx-sun i { width: 30px; height: 30px; }
-.wh-cog .ssx-sun b { font: 700 calc(12px + var(--wfz, 0px)) var(--cog-font-engrave); color: var(--cog-brass-3); }
-.wh-cog .ssx-sun small { font-size: calc(9.5px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
-.wh-cog .ssx-zones { display: flex; min-width: 0; }
-.wh-cog .ssx-zone { --zc: var(--c-74e8ff); flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 6px 6px 8px; border-right: 1px dashed rgba(var(--cr-5fd39a), 0.15);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--zc) 7%, transparent), transparent 40%); }
-.wh-cog .ssx-zone:last-child { border-right: none; }
-.wh-cog .ssx-zone.z-innerCauldron { --zc: var(--c-ff8c3a); } .wh-cog .ssx-zone.z-primaryBiosphere { --zc: var(--c-7dff6a); } .wh-cog .ssx-zone.z-outerReaches { --zc: var(--c-74e8ff); }
-.wh-cog .ssx-zone > small { font: 700 calc(9px + var(--wfz, 0px)) var(--cog-font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--zc); opacity: .85; margin-bottom: 4px; }
-.wh-cog .ssx-orbs { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 6px; padding-top: 4px; }
-.wh-cog .ssx-orbs::before { content: ""; position: absolute; left: 0; right: 0; top: 26px; border-top: 1px dashed color-mix(in srgb, var(--zc) 35%, transparent); pointer-events: none; }
-.wh-cog .ssx-orb { --oc: var(--c-9fb7d6); position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 58px; cursor: pointer; text-decoration: none; }
-.wh-cog .ssx-orb i { position: relative; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffffff, var(--oc) 40%, color-mix(in srgb, var(--oc) 35%, #000000)); box-shadow: 0 0 6px color-mix(in srgb, var(--oc) 60%, transparent); transition: transform .12s; }
-.wh-cog .ssx-orb i em { position: absolute; right: -6px; top: -6px; min-width: 13px; height: 13px; display: grid; place-items: center; font: 700 calc(8.5px + var(--wfz, 0px)) var(--cog-font-data); font-style: normal; color: var(--c-04140d); background: var(--c-cfe9ff); border-radius: 7px; padding: 0 2px; }
-.wh-cog .ssx-orb span { max-width: 58px; font: 600 calc(9.5px + var(--wfz, 0px)) var(--cog-font-label); line-height: 1.1; text-align: center; color: var(--cog-phos-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wh-cog .ssx-orb:hover i { transform: scale(1.18); }
-.wh-cog .ssx-orb:hover span { color: #ffffff; }
-/* Тип тела → размер/цвет */
-.wh-cog .ssx-orb.t-planet { --oc: var(--c-6fb7ff); }
-.wh-cog .ssx-orb.t-gasGiant { --oc: var(--c-e0b47a); } .wh-cog .ssx-orb.t-gasGiant i { width: 32px; height: 32px; }
-.wh-cog .ssx-orb.t-moon { --oc: var(--c-b8c2c8); } .wh-cog .ssx-orb.t-moon i { width: 14px; height: 14px; }
-.wh-cog .ssx-orb.t-station i, .wh-cog .ssx-orb.t-derelict i, .wh-cog .ssx-orb.t-warpGate i { border-radius: 3px; width: 16px; height: 16px; }
-.wh-cog .ssx-orb.t-station { --oc: var(--c-74e8ff); } .wh-cog .ssx-orb.t-derelict { --oc: var(--c-8fa79a); } .wh-cog .ssx-orb.t-warpGate { --oc: var(--c-b06cff); }
-.wh-cog .ssx-orb:is(.t-asteroidBelt, .t-asteroidField, .t-asteroidCluster, .t-dustCloud) i { width: 30px; height: 10px; border-radius: 5px; background: repeating-linear-gradient(90deg, var(--c-8f8f86) 0 3px, transparent 3px 6px); box-shadow: none; }
-.wh-cog .ssx-orb:is(.t-anomaly, .t-gravityRiptide, .t-radiationField, .t-signal) { --oc: var(--c-ffbf52); }
-.wh-cog .ssx-orb:is(.t-anomaly, .t-gravityRiptide, .t-radiationField, .t-signal) i { animation: ssxPulse 1.8s ease-in-out infinite; }
-@keyframes ssxPulse { 50% { box-shadow: 0 0 14px var(--oc); } }
-.wh-cog .ssx-orb.life i { box-shadow: 0 0 0 2px var(--life), 0 0 10px var(--life); }
-.wh-cog .ssx-orb[class*=" o-"] i::after { content: ""; position: absolute; left: 50%; bottom: -7px; translate: -50% 0; width: 6px; height: 6px; border-radius: 50%; background: var(--own, var(--c-e6c983)); }
-.wh-cog .ssx-orb.o-mechanicus { --own: #ff5a4d; } .wh-cog .ssx-orb.o-astartes { --own: var(--c-9fb7d6); } .wh-cog .ssx-orb.o-chaos { --own: var(--c-d0304a); }
-.wh-cog .ssx-orb.o-xenos { --own: var(--c-7dff6a); } .wh-cog .ssx-orb.o-rogueTrader { --own: var(--c-ffbf52); } .wh-cog .ssx-orb.o-humans { --own: var(--c-4fd6c8); }
-.wh-cog .ssx-orb.o-abandoned, .wh-cog .ssx-orb.o-unknown { --own: var(--c-7a8a96); }
-.wh-cog .ssx-orb.unk i { filter: grayscale(1) brightness(.6); }
-.wh-cog .ssx-orb.pl-hidden span { font-style: italic; color: var(--cog-phos-dim); }
+/* ── Звёздная карта системы в стиле Warhammer 40,000: Rogue Trader (7 тем) ── */
+.wh-cog .ssx-chart-panel { padding-bottom: 10px; }
+.wh-cog .ssx-orrery.ssx-rt-chart {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1000 / 540;
+  min-height: 390px;
+  max-height: 540px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border: 1px solid var(--ssx-hud-border);
+  box-shadow:
+    inset 0 0 0 1px var(--ssx-hud-rim),
+    inset 0 0 44px rgba(0, 0, 0, 0.72),
+    0 8px 24px rgba(0, 0, 0, 0.65);
+  background:
+    radial-gradient(ellipse at 50% 51%, var(--ssx-chart-tint) 0%, rgba(8, 12, 14, 0.14) 55%, rgba(3, 5, 7, 0.62) 100%),
+    var(--ssx-bg-url) center / cover no-repeat,
+    #06090b;
+}
+.wh-cog .ssx-rt-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.wh-cog .ssx-rt-beltband {
+  fill: none;
+  stroke: rgba(196, 158, 86, 0.085);
+}
+.wh-cog .ssx-rt-ring {
+  fill: none;
+  stroke: var(--ssx-ring);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.wh-cog .ssx-rt-ring.is-life {
+  stroke: var(--ssx-ring-life);
+  stroke-width: 1.5;
+}
+.wh-cog .ssx-rt-ring.is-belt {
+  stroke: var(--ssx-ring-belt);
+  stroke-dasharray: 4 6;
+}
+.wh-cog .ssx-rt-ring.is-unk {
+  stroke: var(--ssx-ring-unk);
+  stroke-dasharray: 5 5;
+}
+
+/* Центральная звезда */
+.wh-cog .ssx-rt-sun {
+  position: absolute;
+  width: var(--sz, 76px);
+  height: var(--sz, 76px);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  z-index: 3;
+  cursor: context-menu;
+}
+.wh-cog .ssx-rt-sun .ssx-sun-corona {
+  position: absolute;
+  inset: -44%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c, #ffa04d) 62%, #fff) 0%, color-mix(in srgb, var(--c, #ffa04d) 36%, transparent) 38%, transparent 72%);
+  pointer-events: none;
+  animation: ssxSunPulse 6s ease-in-out infinite;
+}
+@keyframes ssxSunPulse { 0%, 100% { opacity: .82; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.06); } }
+.wh-cog .ssx-rt-sun img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: none;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--c, #ffa04d) 80%, #fff));
+  transition: transform .18s ease;
+}
+.wh-cog .ssx-rt-sun:hover img { transform: scale(1.08); }
+.wh-cog .ssx-rt-sun.c-blueGiant img,
+.wh-cog .ssx-rt-sun.c-pulsar img,
+.wh-cog .ssx-rt-sun.c-neutronStar img { filter: hue-rotate(175deg) saturate(1.2) drop-shadow(0 0 14px var(--c)); }
+.wh-cog .ssx-rt-sun.c-whiteStar img,
+.wh-cog .ssx-rt-sun.c-whiteDwarf img { filter: saturate(0.22) brightness(1.22) drop-shadow(0 0 14px #f2f6ff); }
+.wh-cog .ssx-rt-sun.c-redDwarf img,
+.wh-cog .ssx-rt-sun.c-redGiant img { filter: hue-rotate(-14deg) saturate(1.25) drop-shadow(0 0 14px var(--c)); }
+.wh-cog .ssx-rt-sun.c-protostar img { filter: hue-rotate(-52deg) saturate(1.3) drop-shadow(0 0 14px var(--c)); }
+
+/* Маркер корабля на орбите */
+.wh-cog .ssx-rt-ship {
+  position: absolute;
+  width: 18px;
+  height: 28px;
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px var(--ssx-ship-glow));
+}
+.wh-cog .ssx-rt-ship svg { width: 100%; height: 100%; display: block; }
+.wh-cog .ssx-rt-ship path {
+  fill: var(--ssx-ship-fill);
+  stroke: #050809;
+  stroke-width: 0.9;
+}
+
+/* Узел небесного тела с фракционным кольцом-целеуказателем и дугой-скобкой ')' */
+.wh-cog .ssx-rt-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  z-index: 5;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--ssx-title);
+}
+.wh-cog .ssx-rt-node:hover { z-index: 12; }
+.wh-cog .ssx-rt-halo {
+  position: relative;
+  width: calc(var(--sz, 36px) + 12px);
+  height: calc(var(--sz, 36px) + 12px);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 1.5px solid var(--ssx-halo);
+  background: radial-gradient(circle, rgba(2, 6, 8, 0.48) 45%, var(--ssx-halo-bg) 100%);
+  box-shadow: 0 0 10px var(--ssx-halo-glow), inset 0 0 6px var(--ssx-halo-bg);
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.wh-cog .ssx-rt-node:hover .ssx-rt-halo {
+  transform: scale(1.12);
+  border-color: var(--ssx-halo-hi);
+  box-shadow: 0 0 16px var(--ssx-halo-hi-gl), inset 0 0 8px var(--ssx-halo-hi-gl);
+}
+.wh-cog .ssx-rt-node.life .ssx-rt-halo {
+  border-color: var(--ssx-ring-life);
+  box-shadow: 0 0 12px var(--ssx-halo-glow);
+}
+.wh-cog .ssx-rt-node.unk .ssx-rt-halo {
+  border-style: dashed;
+  border-color: var(--ssx-ring-unk);
+}
+.wh-cog .ssx-rt-disc {
+  width: var(--sz, 36px);
+  height: var(--sz, 36px);
+  object-fit: contain;
+  border: none;
+  display: block;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+}
+.wh-cog .ssx-rt-node.unk .ssx-rt-disc { filter: grayscale(0.75) brightness(0.72) contrast(1.08); }
+.wh-cog .ssx-rt-term {
+  position: absolute;
+  width: var(--sz, 36px);
+  height: var(--sz, 36px);
+  border-radius: 50%;
+  pointer-events: none;
+  background: linear-gradient(calc(var(--ldeg, 0deg) + 90deg), rgba(255, 240, 200, 0.14) 0%, transparent 40%, rgba(2, 6, 8, 0.52) 78%, rgba(1, 3, 5, 0.80) 100%);
+}
+.wh-cog .ssx-rt-node.t-gasGiant .ssx-rt-term { display: none; }
+
+/* Выноска справа (или слева у правого края карты) с фирменной дугой-скобкой Rogue Trader */
+.wh-cog .ssx-rt-callout {
+  position: absolute;
+  left: calc(100% + 2px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.wh-cog .ssx-rt-node.lbl-left .ssx-rt-callout {
+  left: auto;
+  right: calc(100% + 2px);
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.wh-cog .ssx-rt-bracket {
+  display: block;
+  width: 7px;
+  height: calc(var(--sz, 36px) + 6px);
+  border-right: 1.5px solid var(--ssx-bracket);
+  border-top: 1px solid var(--ssx-bracket-dim);
+  border-bottom: 1px solid var(--ssx-bracket-dim);
+  border-radius: 0 14px 14px 0 / 0 50% 50% 0;
+  flex: none;
+}
+.wh-cog .ssx-rt-node.lbl-left .ssx-rt-bracket {
+  border-right: none;
+  border-left: 1.5px solid var(--ssx-bracket);
+  border-radius: 14px 0 0 14px / 50% 0 0 50%;
+}
+.wh-cog .ssx-rt-node:hover .ssx-rt-bracket { border-color: var(--ssx-halo-hi); }
+.wh-cog .ssx-rt-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px 5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ssx-meta-bg), rgba(4, 8, 10, 0.26) 82%, transparent);
+}
+.wh-cog .ssx-rt-node.lbl-left .ssx-rt-meta {
+  align-items: flex-end;
+  background: linear-gradient(270deg, var(--ssx-meta-bg), rgba(4, 8, 10, 0.26) 82%, transparent);
+}
+.wh-cog .ssx-rt-title {
+  font: 700 calc(11.5px + var(--wfz, 0px))/1.12 var(--cog-font-engrave);
+  letter-spacing: .04em;
+  color: var(--ssx-title);
+  text-shadow: 0 1px 3px #000000, 0 0 8px rgba(0, 0, 0, 0.92);
+  max-width: 155px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wh-cog .ssx-rt-node:hover .ssx-rt-title { color: var(--ssx-title-hi); }
+.wh-cog .ssx-rt-node.pl-hidden .ssx-rt-title { font-style: italic; color: var(--ssx-sub); }
+.wh-cog .ssx-rt-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 9.5px var(--cog-font-data);
+  color: var(--ssx-accent);
+}
+.wh-cog .ssx-rt-badges .is-life { color: #7dff8a; font-size: 9.5px; filter: drop-shadow(0 0 4px rgba(125, 255, 138, 0.6)); }
+.wh-cog .ssx-rt-badges em {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-style: normal;
+  color: var(--ssx-title);
+}
+.wh-cog .ssx-rt-badges .ssx-rt-res i { color: #e8c772; font-size: 8.5px; }
+.wh-cog .ssx-rt-badges .ssx-rt-moons i { color: #b6d6ec; font-size: 8.5px; }
+.wh-cog .ssx-rt-badges .ssx-rt-unk {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--ssx-unk-fg);
+  background: var(--ssx-unk-bg);
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  margin: 0 1px;
+  filter: drop-shadow(0 0 4px var(--ssx-halo-glow));
+}
+.wh-cog .ssx-rt-own {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--own, #e6c983);
+  border: 1px solid rgba(0, 0, 0, 0.85);
+  box-shadow: 0 0 4px var(--own, #e6c983);
+}
+.wh-cog .ssx-rt-own.own-mechanicus { --own: #ff5a4d; }
+.wh-cog .ssx-rt-own.own-astartes { --own: #9fb7d6; }
+.wh-cog .ssx-rt-own.own-chaos { --own: #d0304a; }
+.wh-cog .ssx-rt-own.own-xenos { --own: #7dff6a; }
+.wh-cog .ssx-rt-own.own-rogueTrader { --own: #ffbf52; }
+.wh-cog .ssx-rt-own.own-humans { --own: #4fd6c8; }
+.wh-cog .ssx-rt-own.own-abandoned,
+.wh-cog .ssx-rt-own.own-unknown { --own: #7a8a96; }
+.wh-cog .ssx-rt-glyph {
+  font: 600 8.5px/1 var(--cog-font-data);
+  letter-spacing: .12em;
+  color: var(--ssx-glyph);
+  text-transform: uppercase;
+}
+
+/* Центральный картуш названия звезды сверху (оставляет герб слева и циферблат справа открытыми) */
+.wh-cog .ssx-rt-hud-tl {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 16px;
+  max-width: 76%;
+  white-space: nowrap;
+  overflow: hidden;
+  border: 1px solid var(--ssx-hud-border);
+  outline: 1px solid var(--ssx-hud-rim);
+  outline-offset: 2px;
+  background: linear-gradient(180deg, var(--ssx-hud-bg0), var(--ssx-hud-bg1));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.78);
+  pointer-events: none;
+}
+.wh-cog .ssx-rt-hud-tl b {
+  font: 700 calc(13px + var(--wfz, 0px)) var(--cog-font-engrave);
+  letter-spacing: .08em;
+  color: var(--ssx-title);
+  text-transform: uppercase;
+}
+.wh-cog .ssx-rt-hud-tl small {
+  font: 600 10px var(--cog-font-label);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ssx-sub);
+}
+.wh-cog .ssx-rt-empty {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 5px 14px;
+  font: 600 11.5px var(--cog-font-label);
+  color: var(--ssx-title);
+  border: 1px solid var(--ssx-hud-border);
+  background: var(--ssx-hud-bg1);
+}
+
+/* Иконки небесных тел в строках каталога */
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-icon {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.wh-cog.wh-cog.wh-holo .ssx .ss-body-art {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  border: none;
+  display: block;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
+}
 
 /* ── Группы звёзд и строки тел ── */
 .wh-cog.wh-cog.wh-holo .ssx .ss-star-head { gap: 10px; }
@@ -151,3 +654,398 @@
 .wh-cog .ssx-counts b { font: 700 calc(15px + var(--wfz2, 0px)) var(--cog-font-data); color: #ffffff; }
 .wh-cog .ssx-counts small { font-size: calc(10.5px + var(--wfz, 0px)); color: var(--cog-phos-dim); }
 .wh-cog.wh-cog.wh-holo .ssx .shx-notes textarea { min-height: 160px; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   КОНСТРУКТОР ЗВЁЗДНОЙ СИСТЕМЫ И ДИАЛОГИ ТЕЛ/КОЛОНИЙ (.ssx-builder-dlg)
+   7-темный реликвариум Rogue Trader: картографическая шапка, быстрые пресеты,
+   фракционные тумблеры, живое превью звезды/тела, тёмные 9-slice секции.
+   ═══════════════════════════════════════════════════════════════════════ */
+.ssx-builder-dlg .ss-gen,
+.ssx-builder-dlg .ss-colony,
+.ssx-builder-dlg .ss-extr-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px;
+  color: var(--ssx-title);
+  font-family: var(--cog-font-label);
+}
+.ssx-gen-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--ssx-hud-border);
+  outline: 1px solid var(--ssx-hud-rim);
+  outline-offset: -4px;
+  background:
+    radial-gradient(ellipse at 12% 50%, var(--ssx-chart-tint), transparent 62%),
+    var(--ssx-bg-url) center / cover no-repeat,
+    var(--ssx-hud-bg1);
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.72), 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+.ssx-gen-hero-orb {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ssx-halo);
+  background: radial-gradient(circle, rgba(4, 10, 10, 0.72), var(--ssx-halo-bg));
+  box-shadow: 0 0 14px var(--ssx-halo-glow);
+}
+.ssx-gen-hero-orb img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border: none;
+  filter: drop-shadow(0 0 8px var(--orb-c, var(--ssx-halo-glow)));
+  transition: transform .18s ease, filter .18s ease;
+}
+.ssx-gen-hero-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ssx-gen-hero-txt b {
+  font: 700 14.5px/1.15 var(--cog-font-engrave);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ssx-title);
+  text-shadow: 0 2px 5px #000000;
+}
+.ssx-gen-hero-txt small {
+  font: 600 10.5px/1.3 var(--cog-font-label);
+  color: var(--ssx-sub);
+  letter-spacing: .04em;
+}
+
+/* Быстрые пресеты систем */
+.ssx-gen-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.ssx-gen-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 5px;
+  margin: 0;
+  min-height: 0;
+  width: 100%;
+  cursor: pointer;
+  border: 1px solid var(--ssx-hud-border);
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--ssx-hud-bg0), var(--ssx-hud-bg1));
+  color: var(--ssx-title);
+  font: 700 10.5px/1.15 var(--cog-font-label);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  transition: border-color .14s ease, filter .14s ease, box-shadow .14s ease;
+}
+.ssx-gen-preset i {
+  font-size: 13px;
+  color: var(--ssx-accent);
+}
+.ssx-gen-preset small {
+  font-size: 9px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ssx-sub);
+}
+.ssx-gen-preset:hover,
+.ssx-gen-preset.is-on {
+  border-color: var(--ssx-halo-hi);
+  color: var(--ssx-title-hi);
+  box-shadow: 0 0 10px var(--ssx-halo-glow), inset 0 0 12px var(--ssx-halo-bg);
+}
+
+/* Секции конструктора */
+.ssx-builder-dlg .ss-gen-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 10px 9px;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 62%, transparent);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.62));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+.ssx-builder-dlg .ss-gen-sec h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: -8px -10px 4px;
+  padding: 5px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ssx-hud-border) 55%, transparent);
+  background: linear-gradient(90deg, var(--ssx-hud-bg0), rgba(0, 0, 0, 0.35));
+  font: 700 11px var(--cog-font-engrave);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ssx-title);
+}
+.ssx-builder-dlg .ss-gen-sec h4 i {
+  color: var(--ssx-accent);
+  font-size: 11px;
+}
+.ssx-builder-dlg .ss-gen-sec h4 em {
+  margin-left: auto;
+  font: 500 10px var(--cog-font-label);
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ssx-sub);
+  opacity: .9;
+}
+
+/* Фракционные плашки-переключатели */
+.ssx-builder-dlg .ss-gen-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.ssx-builder-dlg .ss-gen-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  margin: 0;
+  cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 42%, transparent);
+  background: rgba(0, 0, 0, 0.44);
+  font: 600 11.5px var(--cog-font-label);
+  color: var(--ssx-sub);
+  transition: border-color .12s ease, background .12s ease, color .12s ease;
+}
+.ssx-builder-dlg .ss-gen-opt:hover {
+  border-color: var(--ssx-halo);
+  color: var(--ssx-title);
+}
+.ssx-builder-dlg .ss-gen-opt:has(input:checked) {
+  border-color: var(--ssx-halo);
+  background: linear-gradient(90deg, var(--ssx-halo-bg), rgba(0, 0, 0, 0.35));
+  color: var(--ssx-title);
+  box-shadow: inset 2px 0 0 var(--ssx-halo);
+}
+.ssx-builder-dlg .ss-gen-opt input {
+  flex: none;
+  accent-color: var(--ssx-ship-fill);
+  margin: 0;
+}
+
+/* Поля и выпадающие списки */
+.ssx-builder-dlg .ss-gen-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ssx-builder-dlg .ss-gen-cols.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ssx-builder-dlg .ss-gen-field {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+}
+.ssx-builder-dlg .ss-gen-field > span {
+  font: 700 9.5px var(--cog-font-label);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ssx-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ssx-builder-dlg .ss-gen-field :is(select, input[type="text"], input[type="number"]) {
+  width: 100%;
+  height: 28px;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 62%, transparent);
+  border-radius: 0;
+  background: rgba(5, 8, 10, 0.82);
+  color: var(--ssx-title);
+  font: 600 12px var(--cog-font-label);
+}
+.ssx-builder-dlg .ss-gen-field :is(select, input):focus {
+  outline: none;
+  border-color: var(--ssx-halo-hi);
+  box-shadow: 0 0 8px var(--ssx-halo-glow);
+}
+.ssx-builder-dlg .ss-gen-field select option {
+  background: #0a1012;
+  color: #edf5ef;
+}
+.ssx-builder-dlg .ss-gen-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 48%, transparent);
+  background: rgba(0, 0, 0, 0.42);
+  color: var(--ssx-title);
+  font: 600 11.5px var(--cog-font-label);
+  cursor: pointer;
+}
+.ssx-builder-dlg .ss-gen-check input {
+  accent-color: var(--ssx-ship-fill);
+  margin: 0;
+}
+
+/* Обязательные миры и чипы */
+.ssx-builder-dlg .ss-gen-wc-add {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.ssx-builder-dlg .ss-gen-wc-add select {
+  flex: 1 1 auto;
+  height: 28px;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 62%, transparent);
+  border-radius: 0;
+  background: rgba(5, 8, 10, 0.82);
+  color: var(--ssx-title);
+  font: 600 12px var(--cog-font-label);
+}
+.ssx-builder-dlg .ss-gen-wc-btn {
+  flex: none;
+  width: 34px;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  border: 1px solid var(--ssx-halo);
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--ssx-hud-bg0), var(--ssx-hud-bg1));
+  color: var(--ssx-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ssx-builder-dlg .ss-gen-wc-btn:hover {
+  border-color: var(--ssx-halo-hi);
+  color: var(--ssx-title-hi);
+  box-shadow: 0 0 8px var(--ssx-halo-glow);
+}
+.ssx-builder-dlg .ss-gen-wc-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.ssx-builder-dlg .ss-gen-wc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 5px 2px 6px;
+  border: 1px solid var(--ssx-hud-border);
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--ssx-hud-bg0), rgba(0, 0, 0, 0.55));
+  color: var(--ssx-title);
+  font: 600 11px var(--cog-font-label);
+}
+.ssx-builder-dlg .ss-gen-wc-chip img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border: none;
+}
+.ssx-builder-dlg .ss-gen-wc-chip button {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 50%, transparent);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--ssx-sub);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ssx-builder-dlg .ss-gen-wc-chip button:hover {
+  color: #ff8a80;
+  border-color: #ff8a80;
+}
+
+/* Живая строка телеметрии и подсказка */
+.ssx-gen-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 55%, transparent);
+  background: var(--ssx-hud-bg1);
+  font: 600 10.5px var(--cog-font-data);
+  color: var(--ssx-accent);
+}
+.ssx-gen-telemetry span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ssx-gen-telemetry b {
+  color: var(--ssx-title-hi);
+}
+.ssx-builder-dlg .ss-gen-hint {
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 35%, transparent);
+  border-left: 3px solid var(--ssx-halo);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.44);
+  color: var(--ssx-sub);
+  font: 500 11px/1.45 var(--cog-font-label);
+}
+.ssx-builder-dlg .ss-gen-hint b { color: var(--ssx-title); }
+
+/* Диалоги колоний и экстракциумов в том же 7-темном стиле */
+.ssx-builder-dlg .ss-imp-row {
+  background: rgba(0, 0, 0, 0.48);
+  border: 1px solid color-mix(in srgb, var(--ssx-hud-border) 45%, transparent);
+  border-left: 3px solid var(--ssx-halo);
+  border-radius: 0;
+  padding: 6px 10px;
+  color: var(--ssx-title);
+}
+.ssx-builder-dlg .ss-imp-desc { color: var(--ssx-sub); font-size: 11.5px; margin-top: 2px; }
+.ssx-builder-dlg .ss-imp-bonus { color: var(--ssx-accent); font-size: 11px; font-family: var(--cog-font-data); margin-top: 3px; }
+.ssx-builder-dlg .ss-imp-empty { color: var(--ssx-sub); font-style: italic; text-align: center; padding: 10px; margin: 0; }
+.ssx-builder-dlg .ss-imp-actions { display: flex; gap: 6px; }
+.ssx-builder-dlg .ss-imp-actions button,
+.ssx-builder-dlg .ss-imp-form-foot button {
+  flex: 1 1 0;
+  height: 30px;
+  min-height: 0;
+  margin: 0;
+  border: 1px solid var(--ssx-hud-border);
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--ssx-hud-bg0), var(--ssx-hud-bg1));
+  color: var(--ssx-title);
+  font: 700 11.5px var(--cog-font-label);
+  cursor: pointer;
+}
+.ssx-builder-dlg .ss-imp-actions button:hover,
+.ssx-builder-dlg .ss-imp-form-foot button:hover {
+  border-color: var(--ssx-halo-hi);
+  color: var(--ssx-title-hi);
+}
+.ssx-builder-dlg .ss-extr-row {
+  border-bottom: 1px solid color-mix(in srgb, var(--ssx-hud-border) 32%, transparent);
+  color: var(--ssx-title);
+}
+.ssx-builder-dlg .ss-extr-row b { color: var(--ssx-accent); font-family: var(--cog-font-data); }
