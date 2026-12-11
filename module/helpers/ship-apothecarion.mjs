@@ -720,7 +720,7 @@ export function buildCargoPayloadFromBatch(batch, qty = 1) {
   return {
     name,
     type: "cargo",
-    img: "icons/svg/vial.svg",
+    img: "systems/warhammer-dbc/assets/item-icons/drug-elixir.svg",
     flags: {
       [NS]: {
         geneseedCargo: {

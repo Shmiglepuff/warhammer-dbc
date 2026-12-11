@@ -11,6 +11,7 @@ import {
   SHIP_MANEUVERS, SHIP_LONG_ACTIONS, TORPEDO_NAV_SYSTEMS, NODE_STATES, torpedoProfile
 } from "../../constants/ship-combat.mjs";
 import { SHIP_RELATIONS } from "../../constants/ship-tokens.mjs";
+import { resolveCargoIcon } from "../../constants/ship-cargo-icons.mjs";
 import { buildBlueprint, schemImage, BLUEPRINT_ICONS } from "../ship-blueprint.mjs";
 import { CRAFT_KINDS } from "../../constants/small-craft-enums.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -120,7 +121,7 @@ export function buildShipContext(sheet, context) {
     g.valueTotal += val;
     g.units      += qty;
     g.items.push({
-      id: i.id, name: i.name, img: i.img, unitLc: unit, volume: vol, quantity: qty,
+      id: i.id, name: i.name, img: resolveCargoIcon(i), unitLc: unit, volume: vol, quantity: qty,
       price: Number(i.system.price) || 0, value: val,
       shipSupply: !!i.system.shipSupply, inHold: !!i.system.inHold,
       origin: i.system.origin || "", consignee: i.system.consignee || "",

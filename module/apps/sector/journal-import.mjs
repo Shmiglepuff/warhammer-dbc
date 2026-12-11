@@ -304,7 +304,7 @@ export async function importJournal(journalId) {
           items: [
             { _id: starId, name: w.name, type: "celestialBody", img: "icons/svg/sun.svg", system: { bodyType: "star", starClass: pickStar(hashStr(w.name)), scouted: true } },
             {
-              _id: worldId, name: w.name, type: "celestialBody", img: "icons/svg/planet.svg", system: {
+              _id: worldId, name: w.name, type: "celestialBody", img: "systems/warhammer-dbc/assets/icons/gi/ringed-planet.svg", system: {
                 bodyType: pr.bodyType, zone: "primaryBiosphere", parentId: starId, worldClass: pr.wc,
                 allegiance: pr.allegiance, presence: w.type, scouted: !pr.hidden,
                 description: `${w.type}. Население: ${w.pop}.`, gmNotes: w.desc,

@@ -12,6 +12,7 @@ import { CHARACTERISTICS, APTITUDES }                from "../../constants/chara
 import { PSY_DISCIPLINES, TECH_DISCIPLINES }         from "../../constants/disciplines.mjs";
 import { WEAPON_CLASSES, DAMAGE_TYPES, WEAPON_TYPES } from "../../constants/items.mjs";
 import { getCargoType, cargoRarity, isShipNodeDown } from "../../constants/ship.mjs";
+import { resolveCargoIcon }                          from "../../constants/ship-cargo-icons.mjs";
 import { torpedoProfile }                            from "../../constants/ship-combat.mjs";
 import { CRAFT_KINDS }                               from "../../constants/small-craft-enums.mjs";
 import { isHelmetOffEffective, isPowerArmourItem }   from "../../constants/power-armour-history.mjs";
@@ -305,7 +306,7 @@ export function buildItemHeader(item, { isEditable = false } = {}) {
   const isSkinnedModelType = it.type === "weapon" || it.type === "armor" || it.type === "forcefield";
   const ixImg         = isSkinnedModelType
     ? resolveSheetItemIcon(it, { skin: ixSkin.key })
-    : (it.img || "");
+    : (it.type === "cargo" ? resolveCargoIcon(it) : (it.img || ""));
   const ixImgIsWeaponModel = (it.type === "weapon" && (isSystemWeaponIcon(it.img) || isSystemArmorIcon(it.img)))
     || ((it.type === "armor" || it.type === "forcefield") && isSystemArmorIcon(it.img));
 

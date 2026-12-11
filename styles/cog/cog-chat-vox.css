@@ -482,8 +482,10 @@ html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.c
   color: var(--vx-theme-acc) !important;
 }
 
-/* Живописный 12-сегментный хроно-циферблат (rt-chat-dial.webp, 64×64) */
+/* Живописный 12-сегментный хроно-циферблат (rt-chat-dial.webp, 64×64) — благородная глубинная подсветка кромки */
 .wh-vx-dial-wrap {
+  --dial-rim: color-mix(in srgb, var(--vx-rim-hi, #e8ca82) 48%, transparent);
+  --dial-glow: rgba(212, 184, 120, 0.16);
   position: relative;
   width: 64px;
   height: 64px;
@@ -491,17 +493,47 @@ html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.c
   display: grid;
   place-items: center;
 }
+/* Мягкий рефлекс по внутренней кромке тёмного стекла без кислотного неона */
 .wh-vx-dial-wrap::before {
   content: "";
   position: absolute;
-  inset: 14px;
+  inset: 11px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--vx-acc) 22%, transparent), transparent 72%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(3, 5, 8, 0.25) 48%,
+    color-mix(in srgb, var(--dial-rim) 22%, transparent) 84%,
+    color-mix(in srgb, var(--dial-rim) 46%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 0 7px color-mix(in srgb, var(--dial-rim) 36%, transparent),
+    inset 0 0 2px color-mix(in srgb, var(--dial-rim) 52%, transparent);
   pointer-events: none;
-  z-index: 3;
+  z-index: 2;
 }
-.wh-vx-dial-wrap.is-crit   { filter: drop-shadow(0 0 9px rgba(240, 210, 125, 0.52)); }
-.wh-vx-dial-wrap.is-fumble { filter: drop-shadow(0 0 9px rgba(229, 59, 71, 0.52)); }
+/* Приглушённые благородные тона: изумруд — успех, тёмный кармин — провал */
+.wh-vx-dial-wrap.is-ok {
+  --dial-rim: #4fb87d;
+  --dial-glow: rgba(79, 184, 125, 0.28);
+}
+.wh-vx-dial-wrap.is-crit {
+  --dial-rim: #6ad196;
+  --dial-glow: rgba(106, 209, 150, 0.40);
+  filter: drop-shadow(0 0 4px rgba(106, 209, 150, 0.24));
+}
+.wh-vx-dial-wrap.is-warn {
+  --dial-rim: #cfa048;
+  --dial-glow: rgba(207, 160, 72, 0.28);
+}
+.wh-vx-dial-wrap.is-fail {
+  --dial-rim: #c94650;
+  --dial-glow: rgba(201, 70, 80, 0.30);
+}
+.wh-vx-dial-wrap.is-fumble {
+  --dial-rim: #dc4854;
+  --dial-glow: rgba(220, 72, 84, 0.42);
+  filter: drop-shadow(0 0 4px rgba(220, 72, 84, 0.26));
+}
 
 .wh-vx-dial-cog {
   position: absolute;
@@ -517,8 +549,25 @@ html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.c
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
 }
+.wh-vx-dial-svg .wh-vx-dial-rim-glow {
+  stroke: var(--dial-rim);
+  stroke-width: 2.2;
+  stroke-opacity: 0.14;
+}
+.wh-vx-dial-svg .wh-vx-dial-rim {
+  stroke: var(--dial-rim);
+  stroke-width: 1.05;
+  stroke-opacity: 0.62;
+}
+.wh-vx-dial-wrap.is-crit .wh-vx-dial-rim,
+.wh-vx-dial-wrap.is-fumble .wh-vx-dial-rim {
+  stroke-width: 1.25;
+  stroke-opacity: 0.78;
+}
+.wh-vx-dial-wrap.is-neutral .wh-vx-dial-rim-glow { stroke-opacity: 0.06; }
+.wh-vx-dial-wrap.is-neutral .wh-vx-dial-rim      { stroke-opacity: 0.32; stroke-width: 0.9; }
 .wh-vx-dial-inner {
   position: relative;
   z-index: 4;
@@ -1725,20 +1774,26 @@ html #sidebar .directory-item.folder > .folder-header {
   gap: 6px;
   border: none !important;
   border-radius: 2px !important;
-  background-color: color-mix(in srgb, var(--sidebar-folder-color, var(--rt-plate, #14191e)) 38%, #080b0f) !important;
-  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.36) 78%) !important;
-  background-blend-mode: normal !important;
+  /* БЕЗ !important — сохраняем пользовательский цвет папки из inline style Foundry! */
+  background-color: var(--rt-plate, #14191e);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(0, 0, 0, 0.16) 100%);
+  background-blend-mode: normal;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 240, 200, 0.28),
+    0 2px 6px rgba(0, 0, 0, 0.52) !important;
+  color: #faf4e6 !important;
+}
+html #sidebar .directory-item.folder > .folder-header:not([style*="background-color"]) {
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--rt-rim, #b69049) 42%, #000),
     inset 3px 0 0 var(--rt-rim-hi, #e8ca82),
     0 2px 6px rgba(0, 0, 0, 0.55) !important;
-  color: var(--rt-title, #f3e6c8) !important;
 }
 html #sidebar .directory-item.folder > .folder-header:hover {
+  filter: brightness(1.1);
   box-shadow:
     inset 0 0 0 1px var(--rt-rim-hi, #e8ca82),
-    inset 3px 0 0 var(--rt-rim-hi, #e8ca82),
-    0 2px 6px rgba(0, 0, 0, 0.65) !important;
+    0 2px 7px rgba(0, 0, 0, 0.65) !important;
 }
 html #sidebar .directory-item.folder > .folder-header h3,
 html #sidebar .directory-item.folder > .folder-header .folder-name {
@@ -1748,12 +1803,16 @@ html #sidebar .directory-item.folder > .folder-header .folder-name {
   font-weight: 700 !important;
   line-height: var(--sidebar-folder-height, 24px) !important;
   letter-spacing: 0.04em !important;
-  color: var(--rt-title, #f3e6c8) !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  color: #faf4e6 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 0 5px rgba(0, 0, 0, 0.86);
 }
 html #sidebar .directory-item.folder > .folder-header > i {
   margin-right: 4px !important;
   font-size: 13px !important;
+  color: #faf4e6 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.94);
+}
+html #sidebar .directory-item.folder > .folder-header:not([style*="background-color"]) > i {
   color: var(--rt-rim-hi, #e8ca82) !important;
 }
 html #sidebar .directory-item.folder > .folder-header .create-button {
@@ -1776,7 +1835,10 @@ html #sidebar .directory-item.folder > .folder-header .create-button:hover {
   color: #ffffff !important;
 }
 html #sidebar .directory-item.folder > .subdirectory {
-  border-left: 3px solid color-mix(in srgb, var(--sidebar-folder-color, var(--rt-rim, #b69049)) 65%, #000) !important;
+  border-left-width: 3px !important;
+  border-left-style: solid !important;
+  /* БЕЗ !important — сохраняем inline border-left-color цветной папки Foundry! */
+  border-left-color: color-mix(in srgb, var(--rt-rim, #b69049) 62%, #000);
   padding: 3px 0 1px 4px !important;
   margin: 0 0 2px 3px !important;
 }

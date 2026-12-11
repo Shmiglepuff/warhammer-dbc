@@ -10,7 +10,7 @@
 // ════════════════════════════════════════════════════════════════════════
 import {
   LOYALIST_ORIGINS, GOD_TYRANNY, LOYAL_MINDSETS
-} from "../constants/loyalists.mjs";
+} from "../constants/loyalist-throne-data.mjs";
 import {
   AFFILIATIONS, affilKindFor, affilEntry, affilTitle, affilBenefit
 } from "../constants/loyalist-affiliations.mjs";

@@ -3,7 +3,7 @@
 
 import { VEHICLE_BREAKAGES, VEHICLE_STATUS_EFFECTS } from "../../constants/vehicle.mjs";
 import { _performSwerve, showRamDialog, showTerrainDialog, showRepairDialog } from "../../combat/vehicle.mjs";
-import { openLibraryBrowser } from "../../apps/library-browser.mjs";
+const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 import { evalTest } from "../../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";

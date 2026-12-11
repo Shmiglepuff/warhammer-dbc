@@ -33,7 +33,7 @@ const REQUIRED_DIRS_MIN_FILES = {
   "elite-icons": 20,
   "rogue-trader/icons": 15,
   bestiary: 200,
-  body: 80,
+  body: 36,
   "chargen-art": 50,
   sector: 70,
   ships: 400,

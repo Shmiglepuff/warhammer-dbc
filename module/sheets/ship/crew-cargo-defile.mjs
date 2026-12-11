@@ -8,8 +8,9 @@ import {
   CARGO_FACTIONS, CARGO_TRAITS, CARGO_CONTRACT_SOURCES,
   SHIP_CARGO_PRESETS, rollRandomCargoLots
 } from "../../constants/ship-cargo-catalog.mjs";
+import { CARGO_ICONS, resolveCargoIcon } from "../../constants/ship-cargo-icons.mjs";
 import { SHIP_DEFILEMENT_THRESHOLDS, findDistortion, findSubmutation } from "../../constants/ship-corruption.mjs";
-import { openLibraryBrowser } from "../../apps/library-browser.mjs";
+const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";
 import { evalTest } from "../../helpers/test.mjs";
 import { esc } from "../../helpers/html.mjs";
@@ -230,23 +231,25 @@ export const ShipCrewCargoDefileMixin = {
           if (!t) return;
           busy = true;
           try {
+            const cargoSys = {
+              cargoType: key, lc: 1, quantity: 1, quality: "common",
+              // Базовая редкость — середина диапазона типа; «Различное» даёт 0.
+              rarity: (t.rMin != null) ? Math.round((t.rMin + t.rMax) / 2) : 0,
+              rarityManual: false,
+              baseRarity: t.rarity,
+              buyers: t.buyers || "",
+              xenos: key === "xenoArtefacts",
+              archeotech: key === "archeotech",
+              contraband: key === "contraband",
+              heretical: key === "hereticTrophies",
+              perishable: key === "livingCargo" || key === "xenoFauna",
+              volatile: key === "explosives" || key === "fuel" || key === "plasma",
+              description: t.examples
+            };
             const [it] = await this.actor.createEmbeddedDocuments("Item", [{
               name: t.label, type: "cargo",
-              system: {
-                cargoType: key, lc: 1, quantity: 1, quality: "common",
-                // Базовая редкость — середина диапазона типа; «Различное» даёт 0.
-                rarity: (t.rMin != null) ? Math.round((t.rMin + t.rMax) / 2) : 0,
-                rarityManual: false,
-                baseRarity: t.rarity,
-                buyers: t.buyers || "",
-                xenos: key === "xenoArtefacts",
-                archeotech: key === "archeotech",
-                contraband: key === "contraband",
-                heretical: key === "hereticTrophies",
-                perishable: key === "livingCargo" || key === "xenoFauna",
-                volatile: key === "explosives" || key === "fuel" || key === "plasma",
-                description: t.examples
-              }
+              img: resolveCargoIcon({ system: cargoSys }),
+              system: cargoSys
             }]);
             dlg.close();
             it?.sheet.render(true);
@@ -853,7 +856,7 @@ export function bindCrewCargoDefileListeners(sheet, html) {
       packs: ["warhammer-dbc.ship-components"],
       filter: doc => doc.type === "cargo",
       groupBy: doc => doc.folder?.name || "Снаряжение корабля",
-      custom: { label: "Создать свой груз", data: { name: "Новый груз", type: "cargo", system: { cargoType: "equipment", lc: 1, quantity: 1, quality: "common" } } },
+      custom: { label: "Создать свой груз", data: { name: "Новый груз", type: "cargo", img: CARGO_ICONS.crate, system: { cargoType: "equipment", lc: 1, quantity: 1, quality: "common" } } },
       empty: "В библиотеке нет записей корабельного снаряжения."
     });
   });

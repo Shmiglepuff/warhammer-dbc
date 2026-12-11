@@ -99,6 +99,8 @@ Hooks.once("ready", async () => {
   await game.settings.set("warhammer-dbc", "shipArtVersion", SHIP_ART_VERSION);
 });
 
+const _MYSTERY_MAN_RE = /mystery-man\.svg$/i;
+const _TOKENS_PATH_RE = /\/tokens\//;
 const _isHullComp = (item) => item?.type === "component" && item.system?.kind === "hull";
 Hooks.on("createItem", (item) => { if (item.parent?.type === "ship" && _isHullComp(item)) applyShipIdentity(item.parent); });
 Hooks.on("deleteItem", (item) => { if (item.parent?.type === "ship" && _isHullComp(item)) applyShipIdentity(item.parent); });
@@ -130,7 +132,7 @@ Hooks.on("preUpdateActor", (doc, changes, options) => {
   // и ТОЛЬКО если прототип-токен ещё не имеет отдельного кастомного арта.
   if (typeof changes.img === "string" && doc.type !== "ship" && !foundry.utils.hasProperty(changes, "prototypeToken.texture.src")) {
     const curPtSrc = doc.prototypeToken?.texture?.src;
-    const isDefaultOrSynced = !curPtSrc || /mystery-man\.svg$/i.test(curPtSrc) || curPtSrc === doc.img;
+    const isDefaultOrSynced = !curPtSrc || _MYSTERY_MAN_RE.test(curPtSrc) || curPtSrc === doc.img;
     if (isDefaultOrSynced) {
       foundry.utils.setProperty(changes, "prototypeToken.texture.src", changes.img);
     }
@@ -162,10 +164,10 @@ Hooks.on("updateActor", async (doc, changes, options) => {
       }
       if (imgChanged && t.texture?.src !== changes.img) {
         const curSrc = t.texture?.src;
-        const isDefault = !curSrc || /mystery-man\.svg$/i.test(curSrc);
+        const isDefault = !curSrc || _MYSTERY_MAN_RE.test(curSrc);
         const matchesPrev = prevImg != null
           ? curSrc === prevImg
-          : (!/\/tokens\//.test(String(curSrc)) && !variants?.has(curSrc));
+          : (!_TOKENS_PATH_RE.test(String(curSrc)) && !variants?.has(curSrc));
         if (isDefault || matchesPrev) {
           u["texture.src"] = changes.img; dirty = true;
         }

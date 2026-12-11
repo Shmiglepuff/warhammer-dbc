@@ -7,8 +7,7 @@ import { saintContext } from "../../loyalists/saint.mjs";
 import { engineContext } from "../../loyalists/engine.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, godOwner, claimOf, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
 import { infamyContext, painContext, deadMightContext } from "../../apps/infamy-points.mjs";
-import { buildBandSelectOptions, buildWorldSelectOptions, getBand, getWorld } from "../../constants/aeldari-origins.mjs";
-import { isAeldariBranch, effectiveAeldariBranch, buildExoditeWorldOptions, getExoditeWorld } from "../../constants/aeldari-chargen.mjs";
+import { isAeldariBranch, effectiveAeldariBranch, buildExoditeWorldOptions, getExoditeWorld } from "../../constants/aeldari-branches.mjs";
 import { PATH_BOOK, PATH_RULES } from "../../constants/aeldari-path-book.mjs";
 import { activeRows, gradeFacts, pathRequirementIssue, pickChoices, tokenChips } from "../../constants/aeldari-path-engine.mjs";
 import { AZURIANE_PATHS, PATH_GRADES, PATH_GRADE_ORDER, buildPathSelectOptions } from "../../constants/aeldari-paths.mjs";
@@ -16,10 +15,8 @@ import { BODY_TYPES } from "../../constants/body-map.mjs";
 import { CHAOS_PATRONS, chaosPatronMeta } from "../../constants/chaos-patron.mjs";
 import { LOYAL_VIRTUES, loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
-import { buildDrukhariDistrictOptions, buildDrukhariFactionOptions, getDrukhariDistrict, getDrukhariFaction } from "../../constants/drukhari-factions.mjs";
 import { isHaemonculus } from "../../constants/haemonculus.mjs";
 import { nightTabFor } from "../../nightlords/core.mjs";
-import { buildMasqueOptions, getMasque, buildHarlequinRoleMaskOptions, getHarlequinRoleMask } from "../../constants/harlequin-masques.mjs";
 import { POSSESSION_TALENTS, TWIN_SPIRIT_DEMONS, manifestProfile, twinSpiritMeta } from "../../constants/possession.mjs";
 import { AELDARI_RACES, RACES, RACE_GROUPS, SUBRACES } from "../../constants/races.mjs";
 import { _groupGifts } from "../character/shared.mjs";
@@ -31,7 +28,7 @@ const PATH_ICON = { "Путь Видящих": "fa-eye", "Путь Воина": 
 const GOD_RU = { khorne: "Кхорн", nurgle: "Нургл", slaanesh: "Слаанеш", tzeentch: "Тзинч" };
 
 /** Заполняет блок рас, путей, происхождения, Хаоса/Лоялистов, Гемункула и Одержимости. */
-export function applyOriginFactionsContext(sheet, context, tabNeed) {
+export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   const actor = sheet.actor;
   const system = actor.system;
   const needBlock = (block) => needContextBlock(tabNeed, block);
@@ -134,20 +131,40 @@ export function applyOriginFactionsContext(sheet, context, tabNeed) {
   context.showCorsairBand = isAeldariBranch(system.race);
   context.showWorldOrigin = context.showCraftworld;
   if (needBlock("aeldariOrigins")) {
-    context.masqueOptions = buildMasqueOptions(system.harlequinMasque || "");
-    context.selectedMasque = getMasque(system.harlequinMasque || "");
-    context.harlequinRoleMaskOptions = buildHarlequinRoleMaskOptions(system.harlequinRoleMask || "");
-    context.harlequinRoleMaskObj = getHarlequinRoleMask(system.harlequinRoleMask || "");
-    context.worldOptions = buildWorldSelectOptions(system.world || "");
-    context.bandOptions = buildBandSelectOptions(system.band || "");
-    context.selectedWorld = getWorld(system.world || "");
-    context.selectedBand = getBand(system.band || "");
-    context.drukhariFactionOptions = buildDrukhariFactionOptions(system.drukhariFaction || "");
-    context.selectedDrukhariFaction = getDrukhariFaction(system.drukhariFaction || "");
-    context.drukhariDistrictOptions = buildDrukhariDistrictOptions(system.drukhariDistrict || "");
-    context.selectedDrukhariDistrict = getDrukhariDistrict(system.drukhariDistrict || "");
-    context.exoditeWorldOptions = buildExoditeWorldOptions(system.exoditeWorld || "");
-    context.exoditeWorldObj = getExoditeWorld(system.exoditeWorld || "standard");
+    const loaders = [];
+    if (context.showHarlequinOrigin) {
+      loaders.push(import("../../constants/harlequin-masques.mjs").then(m => {
+        context.masqueOptions = m.buildMasqueOptions(system.harlequinMasque || "");
+        context.selectedMasque = m.getMasque(system.harlequinMasque || "");
+        context.harlequinRoleMaskOptions = m.buildHarlequinRoleMaskOptions(system.harlequinRoleMask || "");
+        context.harlequinRoleMaskObj = m.getHarlequinRoleMask(system.harlequinRoleMask || "");
+      }));
+    }
+    if (context.showCraftworld || context.showCorsairBand) {
+      loaders.push(import("../../constants/aeldari-origins.mjs").then(m => {
+        if (context.showCraftworld) {
+          context.worldOptions = m.buildWorldSelectOptions(system.world || "");
+          context.selectedWorld = m.getWorld(system.world || "");
+        }
+        if (context.showCorsairBand) {
+          context.bandOptions = m.buildBandSelectOptions(system.band || "");
+          context.selectedBand = m.getBand(system.band || "");
+        }
+      }));
+    }
+    if (context.showDrukhariOrigin) {
+      loaders.push(import("../../constants/drukhari-factions.mjs").then(m => {
+        context.drukhariFactionOptions = m.buildDrukhariFactionOptions(system.drukhariFaction || "");
+        context.selectedDrukhariFaction = m.getDrukhariFaction(system.drukhariFaction || "");
+        context.drukhariDistrictOptions = m.buildDrukhariDistrictOptions(system.drukhariDistrict || "");
+        context.selectedDrukhariDistrict = m.getDrukhariDistrict(system.drukhariDistrict || "");
+      }));
+    }
+    if (context.showExoditeOrigin) {
+      context.exoditeWorldOptions = buildExoditeWorldOptions(system.exoditeWorld || "");
+      context.exoditeWorldObj = getExoditeWorld(system.exoditeWorld || "standard");
+    }
+    if (loaders.length) await Promise.all(loaders);
   }
 
   // ── Телосложение (PNG-маски фигуры на вкладке Тело / Записи) ────────────

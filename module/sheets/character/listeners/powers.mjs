@@ -6,7 +6,7 @@ import { SKILL_RANKS } from "../../../constants/characteristics.mjs";
 import { SKILLS_DEF } from "../../../constants/skills.mjs";
 import { _resolveSoulBurn } from "../../../combat/soul-burn.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES } from "../../../constants/disciplines.mjs";
-import { openLibraryBrowser } from "../../../apps/library-browser.mjs";
+const openLibraryBrowser = (...args) => import("../../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 import { esc } from "../../../helpers/html.mjs";
 import { computeTechUpkeepSummary } from "../../../helpers/tech-preview.mjs";
 import { getItemCyberBlockWarning } from "../../../helpers/noosphere-hacking.mjs";

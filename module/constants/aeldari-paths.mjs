@@ -479,16 +479,17 @@ export function buildGradeSelectOptions(path, selectedGrade) {
  * opts: { pure?: boolean, alignment?: string } (по умолчанию pure = true)
  * → { charBonus: { wp: 2, ... }, corLimit: 25 }
  */
+const _CHAOS_ALIGNS = new Set(["khorne", "nurgle", "slaanesh", "tzeentch", "unaligned"]);
+
 export function computePathPassives(paths, opts = {}) {
   const charBonus = {};
   let corLimit = 0;
-  if (!Array.isArray(paths)) return { charBonus, corLimit };
-  const CHAOS_ALIGNS = new Set(["khorne", "nurgle", "slaanesh", "tzeentch", "unaligned"]);
+  if (!Array.isArray(paths) || !paths.length) return { charBonus, corLimit };
   const pure = typeof opts === "boolean"
     ? opts
     : (opts?.pure !== undefined
       ? Boolean(opts.pure)
-      : (opts?.alignment ? !CHAOS_ALIGNS.has(String(opts.alignment).toLowerCase()) : true));
+      : (opts?.alignment ? !_CHAOS_ALIGNS.has(String(opts.alignment).toLowerCase()) : true));
   for (const row of paths) {
     const path = AZURIANE_PATHS[row?.key];
     if (!path) continue;

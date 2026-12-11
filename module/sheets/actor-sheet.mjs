@@ -12,7 +12,6 @@ import { applyVitalsSensorsContext } from "./actor/context-vitals-sensors.mjs";
 import { InfamyControllerMixin } from "./actor/infamy-controller.mjs";
 import { SAFE_VIEW_SELECTOR, needListener, resolveTabNeed, tabNeedsDraggableItems } from "./actor/lazy-tabs.mjs";
 import { AttackMixin } from "./character/attack.mjs";
-import { CreationMixin } from "./character/creation.mjs";
 import { DialogMixin } from "./character/dialogs.mjs";
 import { DrugMixin } from "./character/drugs.mjs";
 import { EliteMixin } from "./character/elite.mjs";
@@ -89,7 +88,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
 
   // ── getData ───────────────────────────────────────────────────────────────
 
-  getData(options = {}) {
+  async getData(options = {}) {
     const context = super.getData();
     const system  = this.actor.system;
     const { whTabOn, tabNeed } = resolveTabNeed(this, options);
@@ -117,7 +116,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     }
 
     Object.assign(context, buildGetData(this.actor, tabNeed));
-    applyOriginFactionsContext(this, context, tabNeed);
+    await applyOriginFactionsContext(this, context, tabNeed);
     applyVitalsSensorsContext(this, context, tabNeed);
     return context;
   }
@@ -502,7 +501,6 @@ applyMixins(WarhammerCharacterSheet, [
   PickerMixin,
   MutationMixin,
   SanityMixin,
-  CreationMixin,
   EliteMixin,
   EliteBecomeMixin,
   FatigueMixin,
@@ -515,3 +513,34 @@ applyMixins(WarhammerCharacterSheet, [
   TechMixin,
   PowerMixin
 ]);
+
+// Ленивая подгрузка CreationMixin (creation/* + archetypes + chargen/constants ≈ 1.4 МБ):
+// при первом вызове любого асинхронного метода мастера или смены расы/легиона миксин
+// устанавливается на прототип WarhammerCharacterSheet навсегда.
+let _creationMixinPromise = null;
+WarhammerCharacterSheet.prototype._ensureCreationMixin = function _ensureCreationMixin() {
+  if (!_creationMixinPromise) {
+    _creationMixinPromise = import("./character/creation.mjs").then(({ CreationMixin }) => {
+      applyMixins(WarhammerCharacterSheet, [CreationMixin]);
+    }).catch(err => {
+      _creationMixinPromise = null;
+      throw err;
+    });
+  }
+  return _creationMixinPromise;
+};
+for (const method of [
+  "_showCreationWizard",
+  "_applyCreation",
+  "_applyAstartesRace",
+  "_syncGeneOrganItems",
+  "_applyYnnari",
+  "_applyHarlequin",
+  "_applyLegion",
+  "_grantCreationSkills"
+]) {
+  WarhammerCharacterSheet.prototype[method] = async function (...args) {
+    await this._ensureCreationMixin();
+    return this[method](...args);
+  };
+}

@@ -41,8 +41,8 @@
         <circle class="whx-hp-bg" cx="50" cy="50" r="46"/>
         <circle class="whx-hp-fg" cx="50" cy="50" r="46" stroke-dasharray="289" stroke-dashoffset="{{#if wounds.pct}}{{wounds.ringOffset}}{{else}}289{{/if}}"/>
       </svg>
-      <span class="whx-port-name">{{name}}</span>
     </a>
+    <span class="whx-port-name" title="{{name}}">{{name}}</span>
 
     {{#if fate.max}}
     <span class="whx-fate-arc" data-tooltip="{{fateTerm.plural}}: {{fate.value}}/{{fate.max}}">

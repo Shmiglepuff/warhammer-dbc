@@ -5,9 +5,10 @@
 //  "disease"; отображаются на вкладке «Эффекты».
 // ════════════════════════════════════════════════════════════════════════
 
-import { HR_DISEASE_LIBRARY, BLOOM_STRAINS } from "./houserule-diseases.mjs";
+import { HR_DISEASE_LIBRARY } from "./houserule-diseases.mjs";
+import { DISEASE_TYPES, DISEASE_GODS, DISEASE_SEVERITY, BLOOM_STRAINS } from "./disease-meta.mjs";
 
-export { HR_DISEASE_LIBRARY, BLOOM_STRAINS };
+export { HR_DISEASE_LIBRARY, BLOOM_STRAINS, DISEASE_TYPES, DISEASE_GODS, DISEASE_SEVERITY };
 
 const IMG = "icons/svg/biohazard.svg";
 
@@ -110,7 +111,3 @@ export const DISEASE_LIBRARY = [
   ...CORE_DISEASE_LIBRARY,
   ...HR_DISEASE_LIBRARY
 ];
-
-export const DISEASE_TYPES = { common: "Обычная болезнь", artificial: "Искусственная болезнь", warp: "Варп-болезнь" };
-export const DISEASE_GODS = { "": "—", nurgle: "Нургл", tzeentch: "Тзинч", slaanesh: "Слаанеш", khorne: "Кхорн", other: "Иное" };
-export const DISEASE_SEVERITY = { "": "—", light: "Лёгкая", severe: "Тяжёлая", deadly: "Смертельная" };

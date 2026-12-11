@@ -282,12 +282,20 @@
   background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat;
   color: var(--sd-rim-hi);
   font-size: 11px;
-  transition: filter 0.14s ease, color 0.14s ease, transform 0.2s ease;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+.wh-sd-aus-gear > i {
+  display: inline-block;
+  line-height: 1;
+  transform-origin: center center;
+  transition: transform 0.28s ease;
 }
 .wh-sd-aus-gear:hover {
   color: #ffffff;
   filter: brightness(1.26) drop-shadow(0 0 6px var(--sd-glow));
-  transform: rotate(35deg);
+}
+.wh-sd-aus-gear:hover > i {
+  transform: rotate(60deg);
 }
 
 /* ── 3. Нижняя интегрированная полоса: «АУСПЕКС МИРА» + жетоны игроков ──── */

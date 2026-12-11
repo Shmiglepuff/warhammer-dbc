@@ -16,7 +16,7 @@ import { IMPERIAL_FAITH_TRADITIONS }  from "../../constants/imperial-faith.mjs";
 import { TALENT_MECH }                from "../../constants/talent-mechanics.mjs";
 import { splitName }                  from "../../constants/power-colors.mjs";
 import { miracleMetaByName }          from "../../helpers/toad-rules.mjs";
-import { isAeldariBranch }            from "../../constants/aeldari-chargen.mjs";
+import { isAeldariBranch }            from "../../constants/aeldari-branches.mjs";
 
 // Карта «полное имя таланта → тип (папка компендиума)» + порядок типов — для
 // группировки талантов на листе (стр. 62-105). Берётся из индекса компендиума

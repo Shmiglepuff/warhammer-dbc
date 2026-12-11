@@ -556,11 +556,38 @@ test("Rogue Trader UI assets exist and Scene Dock uses euphonic 'АУСПЕКС 
   const chatCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-chat-vox.css"), "utf8");
   assert.ok(!chatJs.includes("wh-vx-pips"), "Result well should not render cryptic vertical pips");
   assert.ok(!chatJs.includes("wh-vx-scale"), "Result well should not render unlabeled progress slider");
+  assert.ok(!chatJs.includes("makeDialNeedleSvg"), "Chat dial should use full rim glow instead of crooked needle dash");
+  assert.ok(!/<line\b[^>]*x1="32"\s+y1="9\.5"/i.test(chatJs), "Chat dial SVG must not draw radial needle tick line");
+  assert.ok(chatJs.includes("wh-vx-dial-rim"), "Chat dial SVG should render glowing rim ring");
+  assert.ok(
+    /\.wh-sd-aus-gear:hover\s*>\s*i\s*\{[^}]*rotate\(/i.test(navCss) && !/\.wh-sd-aus-gear:hover\s*\{[^}]*rotate\(/i.test(navCss),
+    "Scene Dock gear button must rotate only its inner <i> icon, not the entire square frame"
+  );
   assert.ok(!chatCss.includes(".wh-vx-pips"), "Chat CSS should have dead pips rules removed");
   assert.ok(!chatCss.includes(".wh-vx-scale"), "Chat CSS should have dead scale slider rules removed");
   assert.ok(
     /\.folder-header\s*\{[^}]*position:\s*sticky/i.test(chatCss),
     "Sidebar .folder-header must preserve position: sticky so Foundry's nested top offsets do not displace headers onto items"
+  );
+  const folderHdrRule = chatCss.match(/\.folder-header\s*\{([^}]*)\}/i)?.[1] || "";
+  assert.ok(
+    !/background(?:-color)?\s*:[^;]*!important/i.test(folderHdrRule),
+    "Sidebar .folder-header must NOT override background-color with !important (breaks Foundry custom folder colors)"
+  );
+  const subdirRule = chatCss.match(/\.directory-item\.folder\s*>\s*\.subdirectory\s*\{([^}]*)\}/i)?.[1] || "";
+  assert.ok(
+    !/border-left(?:-color)?\s*:[^;]*!important/i.test(subdirRule),
+    "Sidebar .subdirectory must NOT override border-left-color with !important (breaks Foundry custom folder colors)"
+  );
+  assert.ok(
+    /<\/a>\s*<span class="whx-port-name"/i.test(hudTpl),
+    "HUD .whx-port-name must sit outside .whx-orb-port circular mask so names are never clipped"
+  );
+  const shipRelCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-ship-reliquary.css"), "utf8");
+  const apoSubRule = shipRelCss.match(/button\.shx-apo-stbtn\s*\{([^}]*)\}/i)?.[1] || "";
+  assert.ok(
+    /white-space:\s*nowrap/i.test(apoSubRule) && /height:\s*auto/i.test(apoSubRule),
+    "Apothecarion sub-tab buttons must use white-space: nowrap and height: auto so long labels never wrap into borders"
   );
 });
 

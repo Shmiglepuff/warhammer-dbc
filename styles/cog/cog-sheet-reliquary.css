@@ -898,18 +898,22 @@ html .application.wh-cog.wh-holo.character .stx-buffs-title {
 /* Подвкладки (Бой · Тело) */
 html .application.wh-cog.wh-holo.character :is(.cbx-subtabs, .bcx-subtabs) { gap: 5px !important; }
 html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab) {
-  min-height: 30px !important;
-  border: 5px solid transparent !important;
+  min-height: 32px !important;
+  height: auto !important;
+  padding: 4px 10px !important;
+  border: 4px solid transparent !important;
   border-left-width: 10px !important;
   border-right-width: 10px !important;
   border-radius: 0 !important;
-  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 5px 10px stretch !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 4px 10px stretch !important;
   background: transparent !important;
   box-shadow: none !important;
   filter: var(--cs-tab-flt);
   font-family: var(--cs-f-ui) !important;
   font-weight: 600 !important;
-  letter-spacing: 0.06em !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.04em !important;
+  white-space: nowrap !important;
   color: var(--cs-ink) !important;
 }
 html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab):hover { filter: var(--cs-tab-flt) brightness(1.18); color: #ffffff !important; }
@@ -977,17 +981,29 @@ html .application.wh-cog.wh-holo.character :is(
   overflow: hidden;
   box-sizing: border-box !important;
 }
-html .application.wh-cog.wh-holo.character :is(.stx-m-bar, .xp-bar, .gl-bar) {
-  min-height: 19px !important;
-  height: 19px !important;
+html .application.wh-cog.wh-holo.character :is(.stx-m-bar, .xp-bar) {
+  min-height: 22px !important;
+  height: 22px !important;
+}
+html .application.wh-cog.wh-holo.character .gl-bar {
+  position: relative !important;
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 2px 3px !important;
+  overflow: hidden !important;
 }
 html .application.wh-cog.wh-holo.character .stx-m-bar .side-pct,
-html .application.wh-cog.wh-holo.character .xp-bar .xp-bar-pct,
-html .application.wh-cog.wh-holo.character .gl-bar .gl-pct {
-  right: 12px !important;
+html .application.wh-cog.wh-holo.character .xp-bar .xp-bar-pct {
+  position: absolute !important;
+  right: 10px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  z-index: 3 !important;
+  line-height: 1 !important;
   font-family: var(--cs-f-num) !important;
   color: var(--cs-ink-hi) !important;
-  text-shadow: 0 1px 3px #000000 !important;
+  text-shadow: 0 1px 3px #000000, 0 0 6px #000000 !important;
+  pointer-events: none;
 }
 html .application.wh-cog.wh-holo.character .wpx-mag-bar,
 html .application.wh-cog.wh-holo.character .bcx-ro-bar {

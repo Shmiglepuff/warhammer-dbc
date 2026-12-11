@@ -194,7 +194,8 @@ for (const Part of [
   Object.defineProperties(CharGenApp.prototype, descriptors);
 }
 
-export function openCharGen(sheet) {
+export async function openCharGen(sheet) {
+  await sheet?._ensureCreationMixin?.();
   const id = `wh-chargen-${sheet.actor.id}`;
   const open = foundry.applications.instances.get(id);
   if (open) return open.bringToFront?.() ?? open.render({ force: true });

@@ -1,6 +1,6 @@
 // module/sheets/ship/shipyard.mjs — «Верфь» (установка/замена/снятие узлов), библиотека и таблица узлов.
 import { shipHullCategory } from "../../constants/ship-tokens.mjs";
-import { openLibraryBrowser } from "../../apps/library-browser.mjs";
+const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 import { packIndex } from "../../helpers/pack-cache.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { KIND_LABELS, isNodeDown } from "./constants.mjs";

@@ -3,7 +3,7 @@
 // _itemReactionsApplied), лимиты Порчи/Безумия, Усталость, Сила Мёртвых,
 // Очки Веры, Очки Судьбы / Бесчестья / Боли, Когниция и Энергия.
 
-import { isAeldariBranch } from "../../../constants/aeldari-chargen.mjs";
+import { isAeldariBranch } from "../../../constants/aeldari-branches.mjs";
 import { itemHasMech } from "../../../constants/mech-slugs.mjs";
 import { hasElite } from "../../../helpers/elites.mjs";
 import { computeTechUpkeepSummary } from "../../../helpers/tech-preview.mjs";

@@ -62,14 +62,10 @@ function stripSpeakerSuffix(rawTitle, message) {
   return title;
 }
 
-function makeDialNeedleSvg(rollVal) {
-  const n = Number(rollVal);
-  const angle = Number.isFinite(n) ? Math.round((Math.max(0, Math.min(100, n)) / 100) * 360) : 0;
+function makeDialRingSvg() {
   return `<svg class="wh-vx-dial-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-    <circle cx="32" cy="32" r="20.5" stroke="var(--vx-acc)" stroke-opacity="0.30" stroke-width="1.2"/>
-    <g transform="rotate(${angle} 32 32)">
-      <line x1="32" y1="9.5" x2="32" y2="14.2" stroke="var(--vx-acc)" stroke-width="2.4" stroke-linecap="round"/>
-    </g>
+    <circle class="wh-vx-dial-rim-glow" cx="32" cy="32" r="21.5"/>
+    <circle class="wh-vx-dial-rim" cx="32" cy="32" r="21.5"/>
   </svg>`;
 }
 
@@ -395,7 +391,7 @@ function buildHeroBand({ iconSrc, isToken = false, title, subtitleHtml = "", dia
           <b class="wh-vx-dial-val">${esc(dialMain)}</b>
           ${dialSub ? `<small class="wh-vx-dial-unit">${esc(dialSub)}</small>` : ""}
         </span>
-        ${makeDialNeedleSvg(needleVal ?? dialMain)}
+        ${makeDialRingSvg()}
         <span class="wh-vx-dial-cog" aria-hidden="true"></span>
       </div>`
     : rightHtml;

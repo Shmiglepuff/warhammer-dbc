@@ -277,10 +277,10 @@ html.wh-theme-chaos.wh-accent-nurgle .whs4 .whs-stage {
 .whs-orb {
   --wc: var(--hud-hp-ok);
   position: absolute;
-  left: 43.55%;
-  top: 21.8%;
-  width: 12.9%;
-  height: 43.1%;
+  left: 43.65%;
+  top: 22.4%;
+  width: 12.6%;
+  height: 42.1%;
   z-index: 1; /* сидит ПОД кованой оправой центрального иллюминатора шасси */
   border-radius: 50%;
   overflow: hidden;
@@ -473,9 +473,9 @@ html.wh-theme-chaos.wh-accent-nurgle .whs4 .whs-stage {
 /* ── 3. ШИРОКИЕ КРЫЛЬЯ МОСТИКА (замер 1600×480: полный запас от угловых кронштейнов всех 7 фракций) ── */
 .whs-wing {
   position: absolute;
-  top: 35.7%;
-  width: 23.6%;
-  height: 38.2%;
+  top: 36.8%;
+  width: 23.4%;
+  height: 36.2%;
   z-index: 4;
   display: flex;
   flex-direction: column;
@@ -484,8 +484,8 @@ html.wh-theme-chaos.wh-accent-nurgle .whs4 .whs-stage {
   pointer-events: auto;
   overflow: hidden;
 }
-.whs-wing.is-left  { left: 16.05%; gap: 3px; }
-.whs-wing.is-right { left: 60.35%; justify-content: space-between; gap: 3px; }
+.whs-wing.is-left  { left: 16.15%; gap: 3px; }
+.whs-wing.is-right { left: 60.45%; justify-content: space-between; gap: 3px; }
 
 /* Заголовок левого крыла (Орудийные палубы) */
 .whs-wing-h {
@@ -1090,16 +1090,16 @@ body.wh-hotbar-on .whs-dock-tabs .whs-macro-tab {
   color: var(--sh-shield);
 }
 
-/* Пропорциональное масштабирование всей консоли мостика (0 сдвига вырезов!) */
-@container (max-width: 1480px) {
-  .whs4 .whs-stage { zoom: 0.92; }
+/* Масштабируем только по реальной ширине экрана (@media), а не по узкому #ui-middle (60%) */
+@media (max-width: 1560px) {
+  .whs4 .whs-stage { zoom: 0.90; }
 }
-@container (max-width: 1320px) {
-  .whs4 .whs-stage { zoom: 0.84; }
+@media (max-width: 1360px) {
+  .whs4 .whs-stage { zoom: 0.80; }
 }
-@container (max-width: 1160px) {
-  .whs4 .whs-stage { zoom: 0.74; }
+@media (max-width: 1180px) {
+  .whs4 .whs-stage { zoom: 0.70; }
 }
-@container (max-width: 980px) {
-  .whs4 .whs-stage { zoom: 0.64; }
+@media (max-width: 1000px) {
+  .whs4 .whs-stage { zoom: 0.62; }
 }

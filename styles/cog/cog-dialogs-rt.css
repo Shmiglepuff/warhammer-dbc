@@ -31,7 +31,7 @@ html body :is(.app.window-app, .application):is(.dialog, .wh-test-dialog, .wh-at
   --dlg-ok:      #88dda9;
   --dlg-bad:     #f08080;
   --dlg-f-title: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", Georgia, serif));
-  --dlg-f-dial:  "WH Cormorant Garamond", "WH Playfair Display SC", "WH Forum", Georgia, serif;
+  --dlg-f-dial:  "WH Tektur", "Bahnschrift", "WH PT Serif", sans-serif;
   --dlg-f-ui:    var(--cs-f-ui, var(--wf-label, "WH Oswald", sans-serif));
   --dlg-f-num:   var(--cs-f-num, var(--wf-data, "WH Tektur", sans-serif));
   --dlg-f-body:  var(--cs-f-body, var(--wf-body, "WH PT Serif", Georgia, serif));
@@ -471,14 +471,18 @@ html body :is(.app.window-app.window-app, .application.application):is(.dialog, 
   color: var(--dlg-muted) !important;
 }
 
-/* Итоговый порог в 12-сегментном хроно-циферблате — скульптурные готические цифры с воздухом */
+/* Итоговый порог в 12-сегментном хроно-циферблате — идеально по центру */
 .wh-test-dialog .wt-dial {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
   width: 76px !important;
   height: 76px !important;
   min-width: 76px !important;
   padding: 0 !important;
-  justify-content: center;
-  gap: 1px;
+  gap: 2px !important;
   border: none !important;
   border-radius: 0 !important;
   background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat !important;
@@ -486,19 +490,24 @@ html body :is(.app.window-app.window-app, .application.application):is(.dialog, 
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.94));
 }
 .wh-test-dialog .wt-dial small {
-  font: 600 7px/1 var(--dlg-f-ui) !important;
-  letter-spacing: 0.14em !important;
+  margin: 0 !important;
+  text-align: center !important;
+  font: 700 8px/1 var(--dlg-f-ui) !important;
+  letter-spacing: 0.12em !important;
   color: var(--dlg-rim-hi) !important;
-  opacity: 0.86;
-  margin-top: 2px;
+  opacity: 0.92;
 }
 html body .application.wh-cog.wh-cog.wh-test-dialog .wt-dial #wt-total,
 .wh-test-dialog .wt-dial b {
+  min-width: 0 !important;
+  width: auto !important;
+  margin: 0 !important;
+  text-align: center !important;
   font-family: var(--dlg-f-dial) !important;
-  font-size: 26px !important;
+  font-size: 23px !important;
   font-weight: 700 !important;
-  line-height: 0.88 !important;
-  letter-spacing: -0.02em !important;
+  line-height: 1 !important;
+  letter-spacing: -0.01em !important;
   color: var(--dlg-title) !important;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.98), 0 0 8px var(--dlg-glow) !important;
   font-variant-numeric: lining-nums tabular-nums;
@@ -877,9 +886,17 @@ html body .application.wh-test-dialog.wh-cog.wh-holo .window-content button.wt-n
   color: var(--dlg-rim-hi) !important;
 }
 .wh-atk3-dialog .wh-atk3 .a3-dial {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  justify-self: center;
+  text-align: center !important;
   width: 76px !important;
   height: 76px !important;
-  gap: 1px;
+  min-width: 76px !important;
+  padding: 0 !important;
+  gap: 2px !important;
   border: none !important;
   clip-path: none !important;
   box-shadow: none !important;
@@ -887,18 +904,23 @@ html body .application.wh-test-dialog.wh-cog.wh-holo .window-content button.wt-n
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.94));
 }
 .wh-atk3-dialog .wh-atk3 .a3-dial small {
-  font: 600 7px/1 var(--dlg-f-ui) !important;
-  letter-spacing: 0.14em !important;
+  margin: 0 !important;
+  text-align: center !important;
+  font: 700 8px/1 var(--dlg-f-ui) !important;
+  letter-spacing: 0.12em !important;
   color: var(--dlg-rim-hi) !important;
-  opacity: 0.86;
-  margin-top: 2px;
+  opacity: 0.92;
 }
 html body .application.wh-cog.wh-cog.wh-atk3-dialog .wh-atk3 .a3-dial #atk-total-display {
+  min-width: 0 !important;
+  width: auto !important;
+  margin: 0 !important;
+  text-align: center !important;
   font-family: var(--dlg-f-dial) !important;
-  font-size: 26px !important;
+  font-size: 23px !important;
   font-weight: 700 !important;
-  line-height: 0.88 !important;
-  letter-spacing: -0.02em !important;
+  line-height: 1 !important;
+  letter-spacing: -0.01em !important;
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--dlg-title) !important;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.98), 0 0 8px var(--dlg-glow) !important;

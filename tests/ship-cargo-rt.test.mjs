@@ -3,12 +3,16 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { CARGO_TYPES, CARGO_RARITY_MODS, getCargoType, buildCargoTypeOptions, cargoRarity } from "../module/constants/ship.mjs";
 import {
   CARGO_FACTIONS, CARGO_FACTION_BY_KEY, CARGO_TRAITS,
   CARGO_CONTRACT_SOURCES, SHIP_CARGO_PRESETS, rollRandomCargoLots
 } from "../module/constants/ship-cargo-catalog.mjs";
+import { CARGO_ICONS, resolveCargoIcon } from "../module/constants/ship-cargo-icons.mjs";
 import { SHIP_EQUIPMENT } from "../module/constants/ship-components.mjs";
 import { SYSTEM_DEFAULTS } from "../module/data/defaults.mjs";
 import { CARGO_SYNC_KEYS } from "../module/seed/libraries/sync-keys.mjs";
@@ -112,4 +116,24 @@ test("Cargo schema defaults and sync keys include all new Rogue Trader flags and
     assert.ok(field in def, `Missing default field on Item.cargo: ${field}`);
     assert.ok(CARGO_SYNC_KEYS.includes(field), `Missing CARGO_SYNC_KEYS entry: ${field}`);
   }
+});
+
+test("Painted cargo icons exist on disk and resolveCargoIcon repairs broken/stock Foundry SVGs while keeping custom art", () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  for (const [k, p] of Object.entries(CARGO_ICONS)) {
+    assert.ok(p.startsWith("systems/warhammer-dbc/assets/rogue-trader/cargo/"), `Unexpected path for ${k}: ${p}`);
+    const abs = path.join(root, p.replace(/^systems\/warhammer-dbc\//, ""));
+    assert.ok(fs.existsSync(abs), `Missing cargo icon asset on disk: ${abs}`);
+  }
+  for (const preset of SHIP_CARGO_PRESETS) {
+    assert.ok(!preset.img.startsWith("icons/svg/"), `Preset ${preset.name} must not use broken/stock SVG: ${preset.img}`);
+    const abs = path.join(root, preset.img.replace(/^systems\/warhammer-dbc\//, ""));
+    assert.ok(fs.existsSync(abs), `Preset ${preset.name} points to missing asset: ${preset.img}`);
+  }
+  assert.equal(resolveCargoIcon({ img: "icons/svg/stone-pile.svg", system: { cargoType: "materials" } }), CARGO_ICONS.ore);
+  assert.equal(resolveCargoIcon({ img: "icons/svg/paw.svg", system: { cargoType: "xenoFauna" } }), CARGO_ICONS.living);
+  assert.equal(resolveCargoIcon({ img: "icons/svg/scroll.svg", system: { cargoType: "dataCharts" } }), CARGO_ICONS.scroll);
+  assert.equal(resolveCargoIcon({ img: "icons/svg/chest.svg", system: { cargoType: "armor" } }), CARGO_ICONS.weapon);
+  assert.equal(resolveCargoIcon({ img: "icons/svg/chest.svg", system: { cargoType: "contraband", heretical: true } }), CARGO_ICONS.heretic);
+  assert.equal(resolveCargoIcon({ img: "worlds/my-game/custom-crate.webp", system: { cargoType: "materials" } }), "worlds/my-game/custom-crate.webp");
 });

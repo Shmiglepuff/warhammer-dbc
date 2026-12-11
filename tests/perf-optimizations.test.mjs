@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
+import { TALENT_LIBRARY } from "../module/constants/talents-library.mjs";
+import { TRAIT_LIBRARY } from "../module/constants/traits-library.mjs";
+import { getTalentFolderMap, getTalentRuMap, getTraitRuMap } from "../module/constants/talent-trait-index.mjs";
 import { GEAR_LIBRARY_NAMES } from "../module/constants/gear-localization-names.mjs";
 import { GEAR_LIBRARY } from "../module/constants/gear-library.mjs";
 import { TOOLS_LIBRARY } from "../module/constants/tools-library.mjs";
@@ -85,10 +88,34 @@ test("eager JS boot graph excludes catalog patches (item-patches, new-items, veh
     "module/constants/catalog/vehicle-patches.mjs",
     "module/constants/catalog/apply-catalog.mjs",
     "module/constants/elite-archetypes.mjs",
-    "module/seed/libraries.mjs"
+    "module/constants/loyalists.mjs",
+    "module/constants/talents-library.mjs",
+    "module/constants/traits-library.mjs",
+    "module/constants/toad-extra.mjs",
+    "module/constants/drukhari-factions.mjs",
+    "module/constants/aeldari-origins.mjs",
+    "module/constants/houserule-diseases.mjs",
+    "module/constants/diseases.mjs",
+    "module/constants/tech-powers-library.mjs",
+    "module/constants/archetypes.mjs",
+    "module/seed/libraries.mjs",
+    "module/seed/talent-apt-fix.mjs",
+    "module/apps/library-browser.mjs"
   ]) {
     assert.ok(!rels.has(heavy), `Heavy module leaked back into eager boot graph: ${heavy}`);
   }
+});
+
+test("talent-trait-index stays 100% in sync with TALENT_LIBRARY and TRAIT_LIBRARY without eager boot imports", () => {
+  const expectedFolders = new Map(TALENT_LIBRARY.map(t => [String(t.name).toLowerCase(), t.folder || ""]));
+  assert.deepEqual([...getTalentFolderMap().entries()], [...expectedFolders.entries()]);
+
+  const toRuMap = lib => new Map(lib.map(entry => {
+    const parts = String(entry?.name || "").split("/").map(x => x.trim());
+    return parts.length > 1 ? [parts[0].toLowerCase().replace(/\s+/g, " ").trim(), parts.at(-1)] : null;
+  }).filter(Boolean));
+  assert.deepEqual([...getTalentRuMap().entries()], [...toRuMap(TALENT_LIBRARY).entries()]);
+  assert.deepEqual([...getTraitRuMap().entries()], [...toRuMap(TRAIT_LIBRARY).entries()]);
 });
 
 test("installFastWindowClose defaults ApplicationV2#close to animate: false while preserving explicit animate: true", () => {

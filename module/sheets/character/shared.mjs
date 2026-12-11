@@ -8,8 +8,7 @@ import { WEAPON_PROPERTIES } from "../../constants/weapon-properties.mjs";
 import { parsePsyProps } from "../../combat/psy-formula.mjs";
 import { resolveCharFormula } from "../../helpers/utils.mjs";
 import { CONDITIONS_DEF } from "../sheet-helpers.mjs";
-import { TALENT_LIBRARY } from "../../constants/talents-library.mjs";
-import { TRAIT_LIBRARY } from "../../constants/traits-library.mjs";
+import { getTalentRuMap, getTraitRuMap } from "../../constants/talent-trait-index.mjs";
 import { gearTextRu } from "../../constants/gear-localization.mjs";
 import { esc } from "../../helpers/html.mjs";
 export { gearNameRu } from "../../constants/gear-localization.mjs";
@@ -34,13 +33,6 @@ export const TALENT_ALIAS = {
 
 // Отображение исходных книжных строк в мастере. Машинные имена не меняем:
 // они по-прежнему используются для поиска и выдачи предметов.
-const _ruNameMap = library => new Map(library.map(entry => {
-  const parts = String(entry?.name || "").split("/").map(x => x.trim());
-  return parts.length > 1 ? [parts[0].toLowerCase().replace(/\s+/g, " ").trim(), parts.at(-1)] : null;
-}).filter(Boolean));
-const _RU_TALENTS = _ruNameMap(TALENT_LIBRARY);
-const _RU_TRAITS = _ruNameMap(TRAIT_LIBRARY);
-
 export function displayName(raw) {
   const parts = String(raw || "").split("/").map(x => x.trim()).filter(Boolean);
   return parts.length > 1 ? parts.at(-1) : (parts[0] || "");
@@ -54,63 +46,9 @@ export function ruTalentEntry(raw) {
   const base = (match?.[1] || clean).trim();
   const spec = match?.[2] ? ` (${_ruInsideSpecs(match[2])})` : "";
   const key = _norm(base);
-  const ru = _RU_TALENTS.get(key) || _RU_TALENTS.get(TALENT_ALIAS[key]);
+  const ruMap = getTalentRuMap();
+  const ru = ruMap.get(key) || ruMap.get(TALENT_ALIAS[key]);
   return ru ? `${ru}${spec}` : (match?.[2] ? `${base}${spec}` : clean);
-}
-
-let _talentLookupCache = null;
-function _getTalentLookup() {
-  if (_talentLookupCache) return _talentLookupCache;
-  const byKey = new Map();
-  for (const entry of TALENT_LIBRARY) {
-    const parts = String(entry?.name || "").split("/").map(x => x.trim()).filter(Boolean);
-    for (const part of parts) {
-      const k = _norm(part);
-      if (k && !byKey.has(k)) byKey.set(k, entry);
-      const base = _norm(part.replace(/\s*\([^)]*\)\s*$/, ""));
-      if (base && !byKey.has(base)) byKey.set(base, entry);
-    }
-  }
-  _talentLookupCache = byKey;
-  return byKey;
-}
-
-/**
- * Возвращает подробное описание таланта по книжной строке (для мастера создания и пикеров).
- */
-export function describeTalentEntry(raw, extraDocs = []) {
-  const clean = String(raw || "").replace(/[.;]+$/g, "").trim();
-  if (!clean) return null;
-  const match = clean.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
-  const base = (match?.[1] || clean).trim();
-  const keys = [_norm(clean), _norm(base), TALENT_ALIAS[_norm(base)], TALENT_ALIAS[_norm(clean)]].filter(Boolean);
-  let doc = null;
-  if (Array.isArray(extraDocs) && extraDocs.length) {
-    for (const d of extraDocs) {
-      const parts = String(d?.name || "").split("/").map(x => _norm(x));
-      if (parts.some(p => keys.includes(p) || keys.includes(_norm(p.replace(/\s*\([^)]*\)\s*$/, ""))))) {
-        doc = d;
-        break;
-      }
-    }
-  }
-  if (!doc) {
-    const cache = _getTalentLookup();
-    for (const k of keys) {
-      if (cache.has(k)) { doc = cache.get(k); break; }
-    }
-  }
-  const sys = doc?.system || {};
-  const benefit = String(sys.benefit || sys.description || sys.notes || "").trim();
-  return {
-    raw: clean,
-    ruName: ruTalentEntry(clean),
-    fullName: String(doc?.name || "").trim(),
-    tier: Number(sys.tier) || 0,
-    requirement: String(sys.requirement || "").trim(),
-    aptitudes: Array.isArray(sys.aptitudes) ? sys.aptitudes : [],
-    benefit
-  };
 }
 
 export function ruTalentString(raw) {
@@ -131,7 +69,7 @@ export function ruTalentString(raw) {
 export function ruTraitEntry(raw) {
   const clean = String(raw || "").trim();
   if (clean.includes("/") && /[а-яё]/i.test(clean.split("/").at(-1))) return displayName(clean);
-  return _RU_TRAITS.get(_norm(clean.replace(/[.;]+$/g, ""))) || clean;
+  return getTraitRuMap().get(_norm(clean.replace(/[.;]+$/g, ""))) || clean;
 }
 
 export function ruGearString(raw) {

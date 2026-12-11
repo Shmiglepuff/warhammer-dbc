@@ -5,7 +5,7 @@ import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS,
          GEAR_CATEGORIES, TOOL_CATEGORIES,
          RIG_COMFORT, RIG_SLOT_SIZES }           from "../../constants/items.mjs";
 import { implantMech, formatImplantAutoChips, resolveActorFrameState } from "../../constants/implant-mechanics.mjs";
-import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/diseases.mjs";
+import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/disease-meta.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF }          from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }            from "../../constants/characteristics.mjs";
 import { PSY_DISCIPLINES, buildDisciplineContext } from "../../constants/disciplines.mjs";

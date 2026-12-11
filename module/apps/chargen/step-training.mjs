@@ -4,7 +4,8 @@
 import { SKILLS_DEF, GROUP_SKILLS_DEF, groupSkillKeyOf } from "../../constants/skills.mjs";
 import { resolveCultureFx } from "../../constants/legions.mjs";
 import { nlOrigin, nlCreationExtras } from "../../nightlords/chargen.mjs";
-import { ruTalentString, ruTalentEntry, describeTalentEntry } from "../../sheets/character/shared.mjs";
+import { ruTalentString, ruTalentEntry } from "../../sheets/character/shared.mjs";
+import { describeTalentEntry } from "../../sheets/character/talent-describe.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { freeTalentPoolOptions } from "./constants.mjs";
 import { FLAT_SKILL_EN, GROUP_SKILL_EN, parseBonusSkillSlot, sortWeaponTrainingOpts } from "./choice-helpers.mjs";

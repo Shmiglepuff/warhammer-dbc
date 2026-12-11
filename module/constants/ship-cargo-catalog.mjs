@@ -5,16 +5,18 @@
 //  Rogue Trader (Owlcat) и Black Crusade / DoomBC.
 // ════════════════════════════════════════════════════════════════════════════
 
-const IMG_CRATE   = "icons/svg/chest.svg";
-const IMG_ORE     = "icons/svg/stone-pile.svg";
-const IMG_SUPPLY  = "icons/svg/barrel.svg";
-const IMG_WEAPON  = "icons/svg/sword.svg";
-const IMG_TECH    = "icons/svg/sun.svg";
-const IMG_RELIC   = "icons/svg/angel.svg";
-const IMG_XENO    = "icons/svg/eye.svg";
-const IMG_HERETIC = "icons/svg/skull.svg";
-const IMG_LIVING  = "icons/svg/paw.svg";
-const IMG_SCROLL  = "icons/svg/scroll.svg";
+import { CARGO_ICONS } from "./ship-cargo-icons.mjs";
+
+const IMG_CRATE   = CARGO_ICONS.crate;
+const IMG_ORE     = CARGO_ICONS.ore;
+const IMG_SUPPLY  = CARGO_ICONS.supply;
+const IMG_WEAPON  = CARGO_ICONS.weapon;
+const IMG_TECH    = CARGO_ICONS.tech;
+const IMG_RELIC   = CARGO_ICONS.relic;
+const IMG_XENO    = CARGO_ICONS.xeno;
+const IMG_HERETIC = CARGO_ICONS.heretic;
+const IMG_LIVING  = CARGO_ICONS.living;
+const IMG_SCROLL  = CARGO_ICONS.scroll;
 
 /** Торговые фракции-покупатели (референс CRPG Rogue Trader + FFG Rogue Trader / Black Crusade). */
 export const CARGO_FACTIONS = [

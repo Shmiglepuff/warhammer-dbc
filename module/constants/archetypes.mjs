@@ -563,7 +563,7 @@ export const ARCHETYPES = {
 };
 
 // «Книга Трона»: архетипы лоялистов используют тот же Мастер создания.
-import { LOYALIST_ARCHETYPES } from "./loyalists.mjs";
+import { LOYALIST_ARCHETYPES } from "./loyalist-archetypes.mjs";
 Object.assign(ARCHETYPES, LOYALIST_ARCHETYPES);
 
 // «Liber Noctis»: архетипы Повелителей Ночи (только легион VIII) и смертных слуг Легиона.

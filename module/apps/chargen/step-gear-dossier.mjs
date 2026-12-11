@@ -6,7 +6,8 @@ import { CHARACTERISTICS, APTITUDES } from "../../constants/characteristics.mjs"
 import { getLegion } from "../../constants/legions.mjs";
 import { AZURIANE_PATHS, PATH_GRADES } from "../../constants/aeldari-paths.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, getSolarFlareBrother } from "../../constants/aeldari-chargen.mjs";
-import { ruTalentEntry, describeTalentEntry, ruGearString } from "../../sheets/character/shared.mjs";
+import { ruTalentEntry, ruGearString } from "../../sheets/character/shared.mjs";
+import { describeTalentEntry } from "../../sheets/character/talent-describe.mjs";
 import { imperialFaithByKey, loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
 import { NAVIGATOR_MUTATION_BY_KEY } from "../../constants/navigator-houses.mjs";
 import {

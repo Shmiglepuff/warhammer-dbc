@@ -5,7 +5,7 @@ import { _charLabel } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { UNKNOWN_ORIGIN_ROLLS, getArmourHistoryDef } from "../../../constants/power-armour-history.mjs";
 import { chatMode, applyChatMode } from "../../../helpers/utils.mjs";
-import { openLibraryBrowser } from "../../../apps/library-browser.mjs";
+const openLibraryBrowser = (...args) => import("../../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 import { applySubraceChange } from "../subrace-apply.mjs";
 
 const DISEASE_GROUP_LABELS = {

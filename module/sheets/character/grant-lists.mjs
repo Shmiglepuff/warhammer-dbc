@@ -4,7 +4,8 @@
 import { esc } from "../../helpers/html.mjs";
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { cleanNorm } from "../../helpers/utils.mjs";
-import { Dialog, TALENT_ALIAS, TALENT_CHOICE_SEP, describeTalentEntry, ruSpec, ruTalentEntry } from "./shared.mjs";
+import { Dialog, TALENT_ALIAS, TALENT_CHOICE_SEP, ruSpec, ruTalentEntry } from "./shared.mjs";
+import { describeTalentEntry } from "./talent-describe.mjs";
 
 function normImplantName(s) {
   return String(s || "")

@@ -4,7 +4,7 @@
 //  Обет Ордена Сороритас, полк Астра Милитарум, малый Ордос.
 //  Вынесено в слой constants, чтобы seed/ не зависел от loyalists/.
 // ════════════════════════════════════════════════════════════════════════
-import { SORORITAS_ORDERS, GUARD_REGIMENTS, MINOR_ORDOS } from "./loyalists.mjs";
+import { SORORITAS_ORDERS, GUARD_REGIMENTS, MINOR_ORDOS } from "./loyalist-throne-data.mjs";
 
 /** Виды принадлежности: какие архетипы их выбирают и откуда список. */
 export const AFFILIATIONS = {

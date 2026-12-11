@@ -1,7 +1,7 @@
 // module/sheets/vehicle/listeners-rules.mjs
 // Слушатели уникальных правил, черт, опций, вариантов, 1-клик установки оснащения и GM-редакторов.
 
-import { openLibraryBrowser } from "../../apps/library-browser.mjs";
+const openLibraryBrowser = (...args) => import("../../apps/library-browser.mjs").then(m => m.openLibraryBrowser(...args));
 import { packDocs } from "../../helpers/pack-cache.mjs";
 import { isHouseruleDocAllowed } from "../../helpers/houserules.mjs";
 import { chatMode, applyChatMode } from "../../helpers/utils.mjs";

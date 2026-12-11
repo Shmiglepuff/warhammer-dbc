@@ -11,6 +11,8 @@
   right: 0 !important;
   bottom: 0 !important;
   padding: 0 8px !important;
+  overflow: visible !important;
+  contain: none !important;
   container-type: inline-size;
 }
 body.wh-hud-on #wh-env-widget { display: none !important; }
@@ -29,23 +31,24 @@ body.wh-hud-on #wh-env-widget { display: none !important; }
   --red: #d94348;
   --cyan: #72cf9c;
 
-  --hud-ink-hi: #faf1dc;
-  --hud-ink: #e4d6b8;
-  --hud-label: #cca964;
-  --hud-muted: #938a76;
-  --hud-ranged: #72cf9c;
-  --hud-melee: #e0b35a;
-  --hud-hp-ok: #74cf9b;
-  --hud-num: #faf1dc;
-  --hud-danger: #d94348;
+  --hud-ink-hi: #ece1ca;
+  --hud-ink: #d5c7ab;
+  --hud-label: #bfa063;
+  --hud-muted: #8f8774;
+  --hud-ranged: #67ba8d;
+  --hud-melee: #cfa24f;
+  --hud-hp-ok: #67ba8d;
+  --hud-num: #f0e6d2;
+  --hud-danger: #c9464b;
   --hud-icon-flt: none;
-  --hud-glow: rgba(114, 207, 156, 0.34);
-  --hud-line: color-mix(in srgb, var(--brass) 36%, transparent);
+  --hud-glow: rgba(103, 186, 141, 0.24);
+  --hud-line: color-mix(in srgb, var(--brass) 28%, transparent);
+  --hud-btn-rim: rgba(140, 112, 62, 0.36);
   --hud-ink-bg: var(--rt-well, #060908);
 
-  --f-engrave: "WH Cormorant SC", "WH Playfair Display SC", "WH Forum", Georgia, serif;
-  --f-label: "WH Oswald", "WH PT Sans Narrow", "Bahnschrift SemiCondensed", sans-serif;
-  --f-data: "WH Tektur", "WH Oswald", "Bahnschrift", sans-serif;
+  --f-engrave: "WH PT Serif", "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
+  --f-label: "Segoe UI", "Bahnschrift", "WH PT Sans Narrow", system-ui, sans-serif;
+  --f-data: "Bahnschrift", "Segoe UI", "WH Tektur", system-ui, sans-serif;
 
   position: relative;
   pointer-events: auto;
@@ -77,6 +80,7 @@ html.wh-theme-chaos .whx-bar {
   --hud-danger: #ff4238;
   --hud-icon-flt: sepia(0.14) saturate(1.06) brightness(0.98);
   --hud-glow: rgba(226, 84, 66, 0.42);
+  --hud-btn-rim: rgba(144, 88, 54, 0.38);
 }
 
 /* ── Нургл: проржавевшая бронза, окисленная медь и чумная патина ── */
@@ -97,6 +101,7 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-bar {
   --hud-num: #f0f4df;
   --hud-icon-flt: hue-rotate(16deg) saturate(0.86) brightness(0.96);
   --hud-glow: rgba(156, 196, 90, 0.36);
+  --hud-btn-rim: rgba(128, 138, 78, 0.36);
 }
 
 /* ── Тзинч: лазурный обсидиан, арканное золото Тысячи Сынов, сапфировый варп ── */
@@ -117,6 +122,7 @@ html.wh-theme-chaos.wh-accent-tzeentch .whx-bar {
   --hud-num: #f3edff;
   --hud-icon-flt: saturate(1.06) brightness(1.04);
   --hud-glow: rgba(104, 184, 255, 0.40);
+  --hud-btn-rim: rgba(114, 134, 182, 0.38);
 }
 
 /* ── Слаанеш: бархатный обсидиан, бледное розовое золото, серебро и аметист ── */
@@ -137,6 +143,7 @@ html.wh-theme-chaos.wh-accent-slaanesh .whx-bar {
   --hud-num: #fcedfa;
   --hud-icon-flt: hue-rotate(-24deg) saturate(0.74) brightness(1.04);
   --hud-glow: rgba(227, 114, 183, 0.40);
+  --hud-btn-rim: rgba(158, 114, 146, 0.36);
 }
 
 /* ── Хаос Неделимый: чёрное железо Воителя, тусклое золото, алый отблеск ── */
@@ -157,27 +164,29 @@ html.wh-theme-chaos.wh-accent-undivided .whx-bar {
   --hud-num: #f7eed9;
   --hud-icon-flt: saturate(0.88) brightness(0.98) contrast(1.04);
   --hud-glow: rgba(217, 178, 95, 0.36);
+  --hud-btn-rim: rgba(138, 118, 76, 0.36);
 }
 
 /* ── Ночники (Нострамо / VIII Легион): полуночная сталь, кость, молния и кровь ── */
 html.wh-theme-night .whx-bar {
-  --phos: #8db9ea;
-  --phos-hi: #dcecff;
-  --phos-mid: #b6c4df;
-  --phos-dim: #8492b0;
-  --amber: #d93842;
-  --cyan: #8db9ea;
-  --hud-ink-hi: #f2ece0;
-  --hud-ink: #d4cdbe;
-  --hud-label: #bcc0ce;
+  --phos: #84aedb;
+  --phos-hi: #cfe2f7;
+  --phos-mid: #b2c0d8;
+  --phos-dim: #8290ab;
+  --amber: #c73c45;
+  --cyan: #84aedb;
+  --hud-ink-hi: #e4e2da;
+  --hud-ink: #ccd2de;
+  --hud-label: #aeb9ce;
   --hud-muted: #7f8ca8;
-  --hud-ranged: #8db9ea;
-  --hud-melee: #d93842;
-  --hud-hp-ok: #8fb8e6;
-  --hud-num: #eef3fc;
-  --hud-danger: #e23844;
-  --hud-icon-flt: saturate(0.60) brightness(1.06) contrast(1.04);
-  --hud-glow: rgba(141, 185, 234, 0.38);
+  --hud-ranged: #84aedb;
+  --hud-melee: #c73c45;
+  --hud-hp-ok: #84aedb;
+  --hud-num: #ebeef5;
+  --hud-danger: #cf404a;
+  --hud-icon-flt: saturate(0.62) brightness(1.04) contrast(1.04);
+  --hud-glow: rgba(132, 174, 219, 0.26);
+  --hud-btn-rim: rgba(98, 118, 148, 0.36);
 }
 
 /* ── Режимы экрана: Янтарный логис и Высокий контраст ── */
@@ -339,13 +348,13 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
 .whx-lamps.big span { font-size: 10.5px; line-height: 18px; padding: 0 8px; }
 @keyframes whxBlink { 50% { opacity: .62; } }
 
-/* ── 1. ЦЕНТРАЛЬНЫЙ ПОРТРЕТ + РАДИАЛЬНОЕ КОЛЬЦО РАН (замер 1600×480: left 43.77%, top 22.75%, 12.31%×41.25%) ── */
+/* ── 1. ЦЕНТРАЛЬНЫЙ ПОРТРЕТ + РАДИАЛЬНОЕ КОЛЬЦО РАН (точный замер 1600×480: hole 43.94..55.94% × 23.12..63.75%, центр 49.94% × 43.44%) ── */
 .whx-orb-port {
   position: absolute;
-  left: 43.55%;
-  top: 21.8%;
-  width: 12.9%;
-  height: 43.1%;
+  left: 43.65%;
+  top: 22.4%;
+  width: 12.6%;
+  height: 42.1%;
   z-index: 1; /* сидит ПОД зубчатой оправой и гербом шасси */
   border-radius: 50%;
   overflow: hidden;
@@ -358,46 +367,52 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 24%;
   display: block;
   border: none;
-  filter: contrast(1.06) saturate(0.96);
+  filter: contrast(1.06) saturate(0.98);
   transition: transform 0.2s ease, filter 0.2s ease;
 }
 .whx-orb-port:hover img { transform: scale(1.05); filter: contrast(1.1) brightness(1.08); }
 
-/* Радиальная шкала здоровья по внутреннему ободу портрета */
+/* Радиальная шкала здоровья по внутреннему ободу портрета (целиком видна внутри выреза оправы) */
 .whx-hp-ring {
   position: absolute;
-  inset: 1px;
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
+  inset: 3.5%;
+  width: 93%;
+  height: 93%;
   transform: rotate(-90deg);
   pointer-events: none;
 }
-.whx-hp-bg { fill: none; stroke: rgba(0, 0, 0, 0.68); stroke-width: 5.5; }
+.whx-hp-bg { fill: none; stroke: rgba(0, 0, 0, 0.72); stroke-width: 5.2; }
 .whx-hp-fg {
   fill: none;
   stroke: var(--wc, var(--hud-hp-ok));
-  stroke-width: 4.2;
+  stroke-width: 4.0;
   stroke-linecap: butt;
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--wc, var(--hud-hp-ok)) 70%, transparent));
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--wc, var(--hud-hp-ok)) 75%, transparent));
   transition: stroke-dashoffset 0.25s ease, stroke 0.25s ease;
 }
 
-/* Имя персонажа по нижней дуге портрета — гравированная антиква */
+/* Шильдик имени персонажа — вынесен из круглой маски, не обрезается по краям */
 .whx-port-name {
   position: absolute;
-  left: 7%;
-  right: 7%;
-  bottom: 7%;
-  padding: 6px 4px 2px;
-  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.86) 45%, rgba(0, 0, 0, 0.94));
-  font: 700 9.5px/1.1 var(--f-engrave);
-  letter-spacing: 0.06em;
+  left: 50%;
+  top: 56.2%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: 150px;
+  padding: 2px 9px 2.5px;
+  border-radius: 2px;
+  border: 1px solid var(--hud-btn-rim);
+  background: linear-gradient(180deg, rgba(14, 19, 26, 0.92), rgba(5, 7, 11, 0.96));
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.94), inset 0 1px 0 rgba(255, 245, 220, 0.08);
+  font: 700 10px/1.15 var(--f-label);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   text-align: center;
   color: var(--hud-ink-hi);
-  text-shadow: 0 1px 3px #000000;
+  text-shadow: 0 1px 2px #000000;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -408,7 +423,7 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
 .whx-fate-arc {
   position: absolute;
   left: 50%;
-  top: 63.4%;
+  top: 63.8%;
   transform: translateX(-50%);
   z-index: 6;
   display: inline-flex;
@@ -416,8 +431,8 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   gap: 4px;
   padding: 2px 7px;
   border-radius: 9px;
-  background: rgba(5, 7, 10, 0.92);
-  border: 1px solid color-mix(in srgb, var(--brass) 70%, #000);
+  background: rgba(5, 7, 10, 0.94);
+  border: 1px solid color-mix(in srgb, var(--brass) 74%, #000);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
   pointer-events: auto;
 }
@@ -446,13 +461,13 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   pointer-events: auto;
 }
 
-/* ── 2. ПЬЕДЕСТАЛ «РАНЫ | УСТАЛОСТЬ» (замер 1600×480: left 42.04%, top 70.25%, 15.77%×11.00%) ── */
+/* ── 2. ПЬЕДЕСТАЛ «РАНЫ | УСТАЛОСТЬ» (точный замер 1600×480: 42.1..57.8% × 70.6..81.0%) ── */
 .whx-pedestal {
   position: absolute;
-  left: 42.1%;
-  top: 70.1%;
-  width: 15.8%;
-  height: 11.4%;
+  left: 42.2%;
+  top: 71.0%;
+  width: 15.6%;
+  height: 10.2%;
   z-index: 4;
   display: flex;
   align-items: center;
@@ -465,58 +480,60 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 2px;
   text-decoration: none;
   cursor: pointer;
   position: relative;
   line-height: 1;
 }
 .whx-ped-side small {
-  font: 600 7.5px/1 var(--f-label);
-  letter-spacing: 0.16em;
+  font: 700 9.5px/1 var(--f-label);
+  letter-spacing: 0.09em;
   color: var(--hud-label);
+  text-shadow: 0 1px 2px #000000;
 }
 .whx-ped-side b {
-  font: 700 16px/1 var(--f-engrave);
+  font: 700 15px/1 var(--f-data);
   font-variant-numeric: tabular-nums;
   color: var(--wc, var(--hud-ink-hi));
-  text-shadow: 0 1px 4px #000000, 0 0 8px color-mix(in srgb, var(--wc, transparent) 40%, transparent);
+  text-shadow: 0 1px 3px #000000, 0 0 8px color-mix(in srgb, var(--wc, transparent) 44%, transparent);
 }
 .whx-ped-side b em {
   font-style: normal;
-  font: 500 10.5px/1 var(--f-data);
-  color: var(--hud-muted);
+  font: 600 11px/1 var(--f-data);
+  color: var(--hud-ink);
+  opacity: 0.85;
 }
 .whx-ped-side.is-fat b { color: var(--hud-ink-hi); }
 .whx-ped-side.is-fat.is-warn b { color: var(--warn); }
 .whx-ped-side.is-fat.is-over b { color: var(--hud-danger); animation: whxBlink 1.3s steps(2) infinite; }
-.whx-ped-side:hover small { color: var(--hud-ink-hi); }
+.whx-ped-side:hover small { color: #ffffff; }
 .whx-ped-sep {
   width: 1px;
-  height: 62%;
-  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--brass) 62%, transparent), transparent);
+  height: 64%;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--brass-hi) 68%, transparent), transparent);
 }
 .whx-ped-side .whx-crit {
   position: absolute;
   top: -3px;
   right: 2px;
-  font: 700 8.5px/1 var(--f-data);
+  font: 700 9px/1 var(--f-data);
   color: var(--hud-danger);
   text-shadow: 0 0 5px #000;
 }
 
-/* ── 3. ПАРНЫЕ КРУГЛЫЕ ГНЁЗДА ОРУЖИЯ (замер 1600×480: left 32.58% / 59.76%, top 41.75%, 7.66%×25.25%) ── */
+/* ── 3. ПАРНЫЕ КРУГЛЫЕ ГНЁЗДА ОРУЖИЯ (точный замер 1600×480: left 32.67% / 59.74%, top 42.0%, 7.5%×25.0%, центры 36.42% / 63.49% × 54.5%) ── */
 .whx-socket {
   --hc: var(--hud-ranged);
   position: absolute;
-  top: 41.6%;
-  width: 7.7%;
-  height: 25.6%;
+  top: 42.0%;
+  width: 7.5%;
+  height: 25.0%;
   z-index: 4;
   pointer-events: auto;
 }
-.whx-socket.is-main { left: 32.55%; }
-.whx-socket.is-off  { left: 59.75%; }
+.whx-socket.is-main { left: 32.67%; }
+.whx-socket.is-off  { left: 59.74%; }
 .whx-socket.is-melee { --hc: var(--hud-melee); }
 .whx-socket.is-dry { --hc: var(--hud-danger); }
 
@@ -529,22 +546,22 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   cursor: pointer;
   text-decoration: none;
   overflow: hidden;
-  background: radial-gradient(circle at 42% 34%, color-mix(in srgb, var(--hc) 14%, transparent), rgba(0, 0, 0, 0.32) 78%);
+  background: radial-gradient(circle at 44% 36%, color-mix(in srgb, var(--hc) 16%, transparent), rgba(0, 0, 0, 0.34) 78%);
   transition: box-shadow 0.16s ease, transform 0.14s ease, background 0.16s ease;
 }
 .whx-sock-disc img,
 .whx-sock-disc img.whx-art-ico {
-  width: 78%;
-  height: 78%;
+  width: 76%;
+  height: 76%;
   object-fit: contain;
   border: none;
   filter: var(--hud-icon-flt, none) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.95));
   transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease;
 }
 .whx-sock-disc img.is-vacant-art {
-  opacity: 0.34;
+  opacity: 0.50;
   transform: scaleX(-1);
-  filter: grayscale(0.45) brightness(0.88) drop-shadow(0 2px 4px #000);
+  filter: grayscale(0.35) brightness(0.96) drop-shadow(0 2px 4px #000);
 }
 .whx-sock-disc:hover {
   box-shadow: inset 0 0 16px color-mix(in srgb, var(--hc) 48%, transparent), 0 0 12px color-mix(in srgb, var(--hc) 38%, transparent);
@@ -554,7 +571,7 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   filter: var(--hud-icon-flt, none) brightness(1.1) drop-shadow(0 3px 7px rgba(0, 0, 0, 0.95));
 }
 .whx-sock-disc:hover img.is-vacant-art {
-  opacity: 0.62;
+  opacity: 0.78;
   transform: scaleX(-1) scale(1.06);
 }
 
@@ -566,37 +583,38 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   transform: translateX(-50%);
   z-index: 6;
   white-space: nowrap;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 3px;
   text-decoration: none;
-  line-height: 1.05;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.95);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.96);
 }
 .whx-sock-top {
-  top: -15px;
-  border: 1px solid color-mix(in srgb, var(--hc) 72%, var(--brass));
-  background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 22%, #131618), #050709);
-  font: 700 10.5px/1.1 var(--f-data);
+  top: -16px;
+  border: 1px solid color-mix(in srgb, var(--hc) 56%, #181c22);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 20%, #14181e), #07090d);
+  font: 700 10.5px/1.15 var(--f-data);
   letter-spacing: 0.04em;
   color: var(--hud-ink-hi);
   text-shadow: 0 1px 2px #000;
   cursor: pointer;
 }
-.whx-sock-top:hover { border-color: var(--hud-ink-hi); box-shadow: 0 0 10px color-mix(in srgb, var(--hc) 65%, transparent); }
+.whx-sock-top:hover { border-color: var(--hud-ink-hi); box-shadow: 0 0 8px color-mix(in srgb, var(--hc) 52%, transparent); }
 
 .whx-sock-bot {
-  bottom: -15px;
-  border: 1px solid color-mix(in srgb, var(--brass) 56%, #000);
-  background: rgba(6, 8, 11, 0.94);
-  font: 600 9.5px/1.1 var(--f-data);
-  letter-spacing: 0.03em;
+  bottom: -16px;
+  border: 1px solid var(--hud-btn-rim);
+  background: linear-gradient(180deg, rgba(14, 18, 24, 0.92), rgba(5, 7, 11, 0.96));
+  font: 600 10px/1.15 var(--f-label);
+  letter-spacing: 0.04em;
   color: var(--hud-ink);
+  text-shadow: 0 1px 2px #000;
 }
-.whx-sock-bot.is-mag { cursor: pointer; }
+.whx-sock-bot.is-mag { cursor: pointer; font-family: var(--f-data); }
 .whx-sock-bot .whx-mag-ic { color: var(--hud-label); margin-left: 2px; font-weight: 700; }
 .whx-sock-bot.is-mag:hover { border-color: var(--hc); color: var(--hud-ink-hi); }
-.whx-sock-bot.is-dim { opacity: 0.62; font: 600 8.5px/1.1 var(--f-label); letter-spacing: 0.14em; color: var(--hud-muted); }
+.whx-sock-bot.is-dim { opacity: 0.85; font: 600 9.5px/1.15 var(--f-label); letter-spacing: 0.08em; color: var(--hud-label); }
 
 /* Всплывающая панель оружия (имя, урон, ВСЕ хваты 1р/2р/Об/Бл/Мх, профили, приклад) */
 .whx-sock-pop {
@@ -658,71 +676,85 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
 .whx-opt:hover { border-color: var(--brass-hi); color: var(--hud-ink-hi); }
 .whx-opt.on { color: #120d05; background: linear-gradient(180deg, var(--brass-hi), var(--brass)); border-color: var(--brass-hi); }
 
-/* ── 4. ЛЕВОЕ И ПРАВОЕ КРЫЛЬЯ (замер 1600×480: left 14.49% / 69.82%, top 35.50%, 15.69%×38.50%) ── */
+/* ── 4. ЛЕВОЕ И ПРАВОЕ КРЫЛЬЯ (точный замер 1600×480: строго внутри тёмных ниш 14.8..29.9% и 70.1..85.2% × 37.0..72.8%) ── */
 .whx-wing {
   position: absolute;
-  top: 35.6%;
-  width: 15.7%;
-  height: 38.4%;
+  top: 37.0%;
+  width: 15.3%;
+  height: 35.8%;
   z-index: 4;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 3px 5px;
+  padding: 3px 4px;
   box-sizing: border-box;
   pointer-events: auto;
 }
-.whx-wing.is-left  { left: 14.55%; }
-.whx-wing.is-right { left: 69.75%; }
+.whx-wing.is-left  { left: 14.7%; }
+.whx-wing.is-right { left: 70.0%; }
 
-/* Чистая типографика на тёмной живописной пластине */
-.whx-w-defs { display: flex; flex-direction: column; gap: 1px; }
+/* Сдержанные матовые кованые кнопки крыльев — чёткие без вырвиглазной белой обводки */
+.whx-w-defs { display: flex; flex-direction: column; gap: 3px; }
 .whx-row-btn {
   display: flex;
   align-items: center;
   gap: 5px;
-  height: 23px;
-  padding: 0 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--brass) 18%, transparent);
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--hud-btn-rim);
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(16, 22, 30, 0.62), rgba(6, 9, 14, 0.78));
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.06), 0 1px 2px rgba(0, 0, 0, 0.58);
   color: var(--hud-ink);
-  font: 500 11.5px/1 var(--f-label);
-  letter-spacing: 0.03em;
+  font: 600 11px/1 var(--f-label);
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px #000000;
   text-decoration: none;
   cursor: pointer;
-  border-radius: 2px;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 .whx-row-btn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .whx-row-btn b {
-  font: 700 13px/1 var(--f-data);
+  font: 700 12px/1 var(--f-data);
   font-variant-numeric: tabular-nums;
   color: var(--hud-num);
-  text-shadow: 0 1px 3px #000, 0 0 6px var(--hud-glow);
+  text-shadow: 0 1px 2px #000000;
 }
-.whx-row-btn:hover { background: color-mix(in srgb, var(--hud-ranged) 14%, transparent); color: var(--hud-ink-hi); }
-.whx-row-btn:hover .whx-ico { transform: scale(1.1); }
+.whx-row-btn:hover {
+  border-color: color-mix(in srgb, var(--brass) 62%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hud-ranged) 16%, rgba(18, 24, 32, 0.82)), rgba(7, 10, 15, 0.88));
+  box-shadow: inset 0 1px 0 rgba(255, 248, 228, 0.12), 0 0 6px var(--hud-glow);
+  color: var(--hud-ink-hi);
+}
+.whx-row-btn:hover .whx-ico { transform: scale(1.08); }
 
-.whx-w-strow { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.whx-w-strow { display: flex; align-items: center; gap: 4px; margin-top: 0; }
 .whx-stance {
-  flex: 1 1 auto; min-width: 0; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 2px 0 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--brass) 34%, transparent);
-  color: var(--hud-label);
+  flex: 1 1 auto; min-width: 0; height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 5px;
+  border: 1px solid var(--hud-btn-rim);
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(14, 19, 26, 0.58), rgba(5, 8, 13, 0.78));
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.05), 0 1px 2px rgba(0, 0, 0, 0.58);
+  color: var(--hud-ink);
 }
+.whx-stance:hover { border-color: color-mix(in srgb, var(--brass) 58%, transparent); }
 #wh-hud .whx-stance select {
   flex: 1 1 auto; min-width: 0; width: 100%; height: 20px; min-height: 0; margin: 0; padding: 0 14px 0 2px;
-  border: none; background: transparent; color: var(--hud-label);
-  font: 500 11px/20px var(--f-label); letter-spacing: 0.02em; cursor: pointer; text-overflow: ellipsis;
+  border: none; background: transparent; color: var(--hud-ink);
+  font: 600 10.5px/20px var(--f-label); letter-spacing: 0.01em; cursor: pointer; text-overflow: ellipsis;
+  text-shadow: 0 1px 2px #000;
 }
 #wh-hud .whx-stance select:focus { outline: none; box-shadow: none; }
 #wh-hud .whx-stance select option { background: var(--rt-shell-1, #0c1210); color: var(--hud-ink-hi); }
 
 .whx-shield {
-  flex: 0 0 auto; height: 21px; padding: 0 5px; display: inline-flex; align-items: center; gap: 3px;
+  flex: 0 0 auto; height: 22px; padding: 0 6px; display: inline-flex; align-items: center; gap: 3px;
   border-radius: 2px; border: 1px solid color-mix(in srgb, var(--hud-ranged) 34%, transparent);
-  background: rgba(0, 0, 0, 0.42); color: var(--hud-muted); font: 700 10px/1 var(--f-data);
+  background: rgba(8, 11, 16, 0.78);
+  color: var(--hud-ink); font: 700 10px/1 var(--f-data);
   text-decoration: none; cursor: pointer;
 }
-.whx-shield.on { background: var(--hud-ranged); color: #050a08; border-color: var(--phos-hi); box-shadow: 0 0 7px var(--hud-glow); }
+.whx-shield.on { background: var(--hud-ranged); color: #050a08; border-color: var(--phos-hi); box-shadow: 0 0 6px var(--hud-glow); }
 
 /* Нижняя полочка левого крыла: быстрые слоты оружия + безоружный бой */
 .whx-w-rack {
@@ -730,45 +762,49 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding-top: 3px;
-  border-top: 1px solid color-mix(in srgb, var(--brass) 24%, transparent);
+  padding-top: 2px;
 }
 .whx-slots { display: flex; gap: 3px; overflow: hidden; }
 .whx-slot {
   position: relative; width: 23px; height: 23px; flex: 0 0 23px; display: grid; place-items: center; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--brass) 44%, #000); border-radius: 2px; background: rgba(0, 0, 0, 0.52);
-  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  border: 1px solid var(--hud-btn-rim); border-radius: 2px;
+  background: linear-gradient(180deg, rgba(14, 19, 26, 0.68), rgba(4, 6, 10, 0.85));
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.06), 0 1px 2px rgba(0, 0, 0, 0.65);
+  transition: box-shadow 0.12s ease;
 }
 .whx-slot img.whx-art-ico {
   width: 19px; height: 19px; object-fit: contain; border: none;
   filter: var(--hud-icon-flt, none) drop-shadow(0 1px 2px #000);
 }
 .whx-slot:hover { border-color: var(--brass-hi); }
-.whx-slot.on { border-color: var(--hud-ranged); box-shadow: 0 0 5px var(--hud-glow); }
-.whx-slot.hand-off { border-color: var(--hud-melee); }
+.whx-slot.on { border-color: color-mix(in srgb, var(--hud-ranged) 75%, transparent); box-shadow: 0 0 5px var(--hud-glow); }
+.whx-slot.hand-off { border-color: color-mix(in srgb, var(--hud-melee) 75%, transparent); }
 .whx-slot b {
   position: absolute; right: -2px; bottom: -2px; padding: 0 2px;
-  font: 700 7.5px/9.5px var(--f-data); color: #060908; background: var(--hud-ranged); border-radius: 1px;
+  font: 700 8px/10px var(--f-data); color: #060908; background: var(--hud-ranged); border-radius: 1px;
 }
 .whx-slot.hand-off b { background: var(--hud-melee); color: #120906; }
 html.wh-theme-night .whx-slot.hand-off b { color: #ffffff; }
-.whx-rack-gear { width: 22px; height: 22px; display: grid; place-items: center; color: var(--hud-label); opacity: 0.82; cursor: pointer; }
-.whx-rack-gear:hover { opacity: 1; color: var(--hud-ink-hi); }
+.whx-rack-gear { width: 23px; height: 23px; display: grid; place-items: center; color: var(--hud-label); cursor: pointer; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--brass) 28%, transparent); background: rgba(6, 9, 14, 0.62); }
+.whx-rack-gear:hover { border-color: var(--brass-hi); color: var(--hud-ink-hi); }
 
-.whx-unarmed { display: flex; gap: 2px; }
+.whx-unarmed { display: flex; gap: 3px; }
 .whx-unarmed a {
-  width: 22px; height: 22px; display: grid; place-items: center; cursor: pointer; text-decoration: none;
+  width: 23px; height: 23px; display: grid; place-items: center; cursor: pointer; text-decoration: none;
   color: var(--hud-label); border-radius: 2px; font-size: 11px;
+  border: 1px solid var(--hud-btn-rim);
+  background: linear-gradient(180deg, rgba(14, 19, 26, 0.60), rgba(5, 7, 11, 0.78));
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.05), 0 1px 2px rgba(0, 0, 0, 0.58);
   transition: background 0.12s ease, color 0.12s ease;
 }
-.whx-unarmed a:hover { background: color-mix(in srgb, var(--brass) 22%, transparent); color: var(--hud-ink-hi); }
+.whx-unarmed a:hover { border-color: color-mix(in srgb, var(--brass) 60%, transparent); background: color-mix(in srgb, var(--brass) 18%, rgba(12, 16, 22, 0.85)); color: var(--hud-ink-hi); }
 
-/* ── Правое крыло: модули когитатора с живописными эмблемами + нижняя полоса ── */
+/* ── Правое крыло: модули когитатора с благородными матовыми кнопками + нижняя полоса ── */
 .whx-tabs {
   flex: 1 1 auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2px 3px;
+  gap: 3px;
   align-content: center;
 }
 .whx-tab {
@@ -777,40 +813,43 @@ html.wh-theme-night .whx-slot.hand-off b { color: #ffffff; }
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 23px;
-  padding: 0 4px;
+  height: 24px;
+  padding: 0 5px;
   cursor: pointer;
   text-decoration: none;
   border-radius: 2px;
-  border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--hud-btn-rim);
+  background: linear-gradient(180deg, rgba(16, 22, 30, 0.62), rgba(6, 9, 14, 0.78));
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.06), 0 1px 2px rgba(0, 0, 0, 0.58);
   color: var(--hud-ink);
-  font: 500 10.5px/1 var(--f-label);
-  letter-spacing: 0.04em;
+  font: 600 10.5px/1 var(--f-label);
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px #000000;
   white-space: nowrap;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 .whx-tabs > .whx-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .whx-tab b { font: 700 10px/1 var(--f-data); color: var(--hud-num); }
-.whx-tab.psy b { color: #d8bfff; }
+.whx-tab.psy b { color: #d6bff7; }
 .whx-tab.tech b { color: var(--hud-ranged); }
 .whx-tab:hover {
-  background: color-mix(in srgb, var(--brass) 16%, transparent);
-  border-color: color-mix(in srgb, var(--brass) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brass) 18%, rgba(18, 24, 32, 0.82)), rgba(7, 10, 15, 0.88));
+  border-color: color-mix(in srgb, var(--brass) 62%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 228, 0.12), 0 0 6px var(--hud-glow);
   color: var(--hud-ink-hi);
 }
-.whx-tab:hover .whx-ico { transform: scale(1.12); }
+.whx-tab:hover .whx-ico { transform: scale(1.1); }
 #wh-hud .whx-tab.active {
-  background: color-mix(in srgb, var(--hud-ranged) 20%, rgba(0, 0, 0, 0.45));
-  border-color: var(--hud-ranged);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hud-ranged) 22%, #0e1620), color-mix(in srgb, var(--hud-ranged) 10%, #05080d));
+  border-color: color-mix(in srgb, var(--hud-ranged) 75%, transparent);
   color: var(--hud-ink-hi);
-  box-shadow: 0 0 8px var(--hud-glow);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 7px var(--hud-glow);
 }
-#wh-hud .whx-tab.alert:not(.active) { border-color: color-mix(in srgb, var(--hud-danger) 72%, transparent); color: #ffc8c4; }
+#wh-hud .whx-tab.alert:not(.active) { border-color: color-mix(in srgb, var(--hud-danger) 68%, transparent); color: #f2c2be; }
 .whx-badge {
-  position: absolute; top: -4px; right: -3px; min-width: 13px; height: 13px;
+  position: absolute; top: -4px; right: -3px; min-width: 14px; height: 14px;
   display: grid; place-items: center; padding: 0 3px; border-radius: 7px;
-  font: 700 8.5px var(--f-data) !important; color: #ffffff !important; background: var(--hud-danger);
+  font: 700 9px var(--f-data) !important; color: #ffffff !important; background: var(--hud-danger);
 }
 .whx-env-ic { font-size: 12px; line-height: 1; }
 .whx-envchip { width: auto; padding: 0 8px; }
@@ -823,20 +862,32 @@ html.wh-theme-night .whx-slot.hand-off b { color: #ffffff; }
 .whx-w-foot {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding-top: 3px;
-  border-top: 1px solid color-mix(in srgb, var(--brass) 24%, transparent);
+  gap: 3px;
+  padding-top: 2px;
 }
 .whx-foot-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 20px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2.5px; height: 22px; padding: 0 2px;
   border-radius: 2px; cursor: pointer; text-decoration: none;
-  font: 600 9.5px/1 var(--f-label); letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--hud-label); opacity: 0.88;
-  transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
+  border: 1px solid var(--hud-btn-rim);
+  background: linear-gradient(180deg, rgba(14, 19, 26, 0.58), rgba(5, 7, 11, 0.78));
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.05), 0 1px 2px rgba(0, 0, 0, 0.58);
+  font: 600 9.5px/1 var(--f-label); letter-spacing: -0.01em; text-transform: none;
+  color: var(--hud-ink); opacity: 1; text-shadow: 0 1px 2px #000000;
+  white-space: nowrap; overflow: hidden;
+  transition: color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
 }
 .whx-foot-btn i { font-size: 10px; color: var(--hud-label); }
-.whx-foot-btn:hover { opacity: 1; color: var(--hud-ink-hi); background: color-mix(in srgb, var(--brass) 16%, transparent); }
-body.wh-hotbar-on .whx-macro-btn { color: var(--hud-ink-hi); opacity: 1; text-shadow: 0 0 6px var(--hud-glow); }
+.whx-foot-btn:hover {
+  border-color: color-mix(in srgb, var(--brass) 60%, transparent);
+  color: var(--hud-ink-hi);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brass) 18%, rgba(18, 24, 32, 0.82)), rgba(7, 10, 15, 0.88));
+  box-shadow: 0 0 6px var(--hud-glow);
+}
+body.wh-hotbar-on .whx-macro-btn {
+  border-color: color-mix(in srgb, var(--hud-ranged) 72%, transparent);
+  color: var(--hud-ink-hi);
+  text-shadow: 0 0 5px var(--hud-glow);
+}
 
 /* ── Выдвижные панели (по центру прямо над консолью) ── */
 .whx-drawer {
@@ -1009,13 +1060,14 @@ html.wh-theme-chaos body.wh-hud-on.wh-hotbar-on #hotbar::after  { right: -35px; 
   box-shadow: 0 0 10px var(--rt-acc-glow, rgba(114, 207, 156, 0.36)) !important;
 }
 
-/* Пропорциональное масштабирование всей консоли целиком на узких экранах (0 сдвига вырезов!) */
-@container (max-width: 1320px) {
-  .whx-stage { zoom: 0.9; }
+/* Масштабируем только по реальной ширине экрана (@media), а не по узкому #ui-middle (60%),
+   чтобы на 1080p/1440p шрифт и графика оставались 1:1 без размытого zoom! */
+@media (max-width: 1320px) {
+  .whx-stage { zoom: 0.90; }
 }
-@container (max-width: 1160px) {
-  .whx-stage { zoom: 0.8; }
+@media (max-width: 1140px) {
+  .whx-stage { zoom: 0.80; }
 }
-@container (max-width: 980px) {
-  .whx-stage { zoom: 0.7; }
+@media (max-width: 980px) {
+  .whx-stage { zoom: 0.70; }
 }
