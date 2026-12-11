@@ -51,7 +51,7 @@ export function extractBrutalChargeBonus(actor) {
 
   const sources = findItemsBySlugOrPattern(actor, {
     slug: "brutal-charge",
-    pattern: /Brutal Charge|Брутальн\w*\s+Натиск|Жесток\w*\s+Натиск/i,
+    pattern: /Brutal Charge|Брутальн[а-яё]*\s+Натиск|Жесток[а-яё]*\s+Натиск/i,
     types: ["trait", "ability", "mutation"]
   });
   for (const item of sources) {
@@ -60,7 +60,7 @@ export function extractBrutalChargeBonus(actor) {
   }
 
   if (best === 0 && typeof actor.system?.traits === "string") {
-    const sm = actor.system.traits.match(/(?:Brutal Charge|Брутальн\w*\s+Натиск|Жесток\w*\s+Натиск)\s*\(\s*([+-]?\d+)\s*\)/i);
+    const sm = actor.system.traits.match(/(?:Brutal Charge|Брутальн[а-яё]*\s+Натиск|Жесток[а-яё]*\s+Натиск)\s*\(\s*([+-]?\d+)\s*\)/i);
     if (sm) best = Math.max(0, Number(sm[1]) || 0);
   }
   return best;

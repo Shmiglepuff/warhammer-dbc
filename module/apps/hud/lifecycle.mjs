@@ -5,7 +5,7 @@ import { SHIP_TPL, shipHudData, wireShipHud } from "../ship-hud.mjs";
 import { VEH_TPL, vehicleHudData, wireVehicleHud } from "../vehicle-hud.mjs";
 import { TPL, EL_ID, hudActor, hudEnv } from "./model.mjs";
 import { hudData, HUD_ICON_DIR } from "./view-data.mjs";
-import { wire } from "./wire.mjs";
+import { wire, pinSocketPopup, clearPinnedSocketPopup } from "./wire.mjs";
 
 let _busy = false, _again = false, _raf = 0, _debounceT = 0;
 let _lastActorKey = null, _lastHtml = "", _lastRenderedKey = null;
@@ -45,6 +45,7 @@ export async function refreshHUD() {
     if (actor?.type === "ship") {
       const html = await foundry.applications.handlebars.renderTemplate(SHIP_TPL, shipHudData(actor));
       if (html === _lastHtml && key === _lastRenderedKey) return;
+      clearPinnedSocketPopup(el);
       _lastHtml = html; _lastRenderedKey = key;
       el.innerHTML = html;
       wireShipHud(el, actor);
@@ -53,6 +54,7 @@ export async function refreshHUD() {
     if (actor?.type === "vehicle") {
       const html = await foundry.applications.handlebars.renderTemplate(VEH_TPL, vehicleHudData(actor));
       if (html === _lastHtml && key === _lastRenderedKey) return;
+      clearPinnedSocketPopup(el);
       _lastHtml = html; _lastRenderedKey = key;
       el.innerHTML = html;
       wireVehicleHud(el, actor);
@@ -65,9 +67,16 @@ export async function refreshHUD() {
     data.drawer = drawer;
     const html = await foundry.applications.handlebars.renderTemplate(TPL, data);
     if (html === _lastHtml && key === _lastRenderedKey) return;
+    const sameActor = key === _lastRenderedKey;
+    const hoveredSock = sameActor ? el.querySelector(".whx-socket.is-pop-open, .whx-socket:hover") : null;
+    const keepSlot = sameActor
+      ? (el.dataset.keepPopSlot || (hoveredSock?.classList.contains("is-off") ? "off" : (hoveredSock?.classList.contains("is-main") ? "main" : "")))
+      : "";
+    clearPinnedSocketPopup(el);
     _lastHtml = html; _lastRenderedKey = key;
     el.innerHTML = html;
     wire(el, actor);
+    if (keepSlot) pinSocketPopup(el, keepSlot);
   } catch (err) {
     console.error("warhammer-dbc | HUD refresh:", err);
   } finally {

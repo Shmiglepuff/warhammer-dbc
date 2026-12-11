@@ -236,7 +236,7 @@ export function LegacySheetMixin(Base) {
         if (options?.onlyTab) tabs.add(options.onlyTab);
         await Promise.all([...tabs].map(t => ensureActorTabTemplate(t)));
       } else if (this.document?.type === "daemon" || this.document?.type === "demonPrince") {
-        await ensureActorTabTemplate("gear");
+        await Promise.all([ensureActorTabTemplate("gear"), ensureActorTabTemplate("combat")]);
       }
       const base = await super._prepareContext(options);
       const legacy = await this.getData(options);

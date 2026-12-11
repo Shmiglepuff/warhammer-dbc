@@ -575,7 +575,7 @@
 }
 :is(#combat, #combat-popout, .combat-sidebar) .token-initiative .combatant-control.roll::before {
   content: "\f6cd";
-  font: var(--fa-font-solid);
+  font: var(--fa-font-solid, 900 14px/1 "Font Awesome 6 Pro", "Font Awesome 6 Free");
   font-size: calc(14px + var(--wfz2, 0px));
 }
 :is(#combat, #combat-popout, .combat-sidebar) .token-initiative .combatant-control.roll:hover {

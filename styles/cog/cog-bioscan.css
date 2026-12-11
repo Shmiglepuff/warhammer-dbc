@@ -32,7 +32,7 @@
 .wh-cog .bs-part.is-aug .bs-fill { fill-opacity: .30; }
 .wh-cog .bs-part.is-aug .bs-line { fill-opacity: 1; }
 .wh-cog .bs-body { filter: drop-shadow(0 0 3px oklch(from rgba(var(--cr-6fe0a8), 0.35) l calc(c * var(--th-chroma, 1)) calc(h + var(--th-hue, 0)))); }
-.wh-cog .bs-body.has-skin { filter: drop-shadow(0 0 2px var(--skin)) drop-shadow(0 0 6px var(--skin)); }
+.wh-cog .bs-body.has-skin { filter: drop-shadow(0 0 2px var(--skin, var(--c, #7fe0a8))) drop-shadow(0 0 6px var(--skin, var(--c, #7fe0a8))); }
 .wh-cog .bs-part.is-aug { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 70%, transparent)); }
 .wh-cog .bs-svg.is-armored .bs-part .bs-line { fill-opacity: 1; }
 .wh-cog .bs-scanline { fill: color-mix(in srgb, var(--th-phos, var(--c-9dffc9)) 7%, transparent); }

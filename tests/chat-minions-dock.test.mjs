@@ -1147,7 +1147,105 @@ test("Melee weapon grip resolution, HUD hover grip selector, and compact multi-h
   const hudTpl = fs.readFileSync(path.join(ROOT_DIR, "templates/apps/hud.hbs"), "utf8");
   assert.ok(hudTpl.includes("whx-grip-list") && hudTpl.includes("data-grip-set"), "hud.hbs must render hover grip selector list");
 
+  const hudWire = fs.readFileSync(path.join(ROOT_DIR, "module/apps/hud/wire.mjs"), "utf8");
+  const hudLife = fs.readFileSync(path.join(ROOT_DIR, "module/apps/hud/lifecycle.mjs"), "utf8");
+  const hudCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-hud.css"), "utf8");
+  assert.ok(hudWire.includes("pinSocketPopup") && hudWire.includes("clearPinnedSocketPopup"), "wire.mjs must pin weapon popup across grip/profile selection");
+  assert.ok(hudLife.includes("keepPopSlot") && hudLife.includes("pinSocketPopup(el, keepSlot)"), "lifecycle.mjs must restore open weapon popup after same-actor HUD re-render");
+  assert.ok(hudCss.includes(".whx-socket.is-pop-open .whx-sock-pop"), "cog-hud.css must keep .whx-sock-pop visible while .is-pop-open is active");
+
   const compactSrc = fs.readFileSync(path.join(ROOT_DIR, "module/helpers/chat-compact.mjs"), "utf8");
   assert.ok(compactSrc.includes("cc-burst-sum") && compactSrc.includes("cc-hits-fold") && compactSrc.includes("cc-hit-defl"),
     "chat-compact.mjs must compact multi-hit bursts with zone summary, foldable hit list, and inline deflagrate buttons");
+});
+
+test("Total audit regression guard: Parry/Dodge verdict, Cyrillic regexes, Psy/Tech extreme-level, Daemon preload", async () => {
+  // 1. Successful Parry/Dodge ('Атака промахивается.') must NEVER be misclassified as fail!
+  const parryOkWithCls = parseRollVerdict({
+    outcomeText: "Парирование успешно — 1 степень! Атака промахивается.",
+    rollVal: "25",
+    targetVal: "34",
+    classes: "wh-roll-result cc is-ok <span class=\"roll-success\">Парирование успешно — 1 степень! Атака промахивается.</span>"
+  });
+  assert.equal(parryOkWithCls.kind, "ok");
+  assert.equal(parryOkWithCls.stamp, "УСПЕХ");
+  assert.equal(parryOkWithCls.degrees, 1);
+  assert.equal(parryOkWithCls.degLabel, "+1 СУ");
+
+  const dodgeOkNoCls = parseRollVerdict({
+    outcomeText: "Уклонение успешно — 2 степени! Атака промахивается.",
+    rollVal: "18",
+    targetVal: "35",
+    classes: ""
+  });
+  assert.equal(dodgeOkNoCls.kind, "ok");
+  assert.equal(dodgeOkNoCls.degLabel, "+2 СУ");
+
+  const dodgeNotEnough = parseRollVerdict({
+    outcomeText: "Уклонение удалось (1 степень), но Успехов не хватает ни на одно попадание.",
+    rollVal: "32",
+    targetVal: "35",
+    classes: "roll-failure"
+  });
+  assert.equal(dodgeNotEnough.kind, "fail");
+
+  // 2. Russian parametric traits, gear quality, and Chief Apothecary regexes work on Cyrillic strings
+  const { PARAMETRIC_TRAIT_RE } = await import("../module/seed/world-sync/config.mjs");
+  for (const t of ["Страх (3)", "Размер (5)", "Полёт (8)", "Полет (6)", "Парение (4)", "Машина (4)", "Псайкер (3)"]) {
+    assert.ok(PARAMETRIC_TRAIT_RE.test(t), `PARAMETRIC_TRAIT_RE must match Russian trait '${t}'`);
+  }
+
+  const { extractGearQuality } = await import("../module/automation/rules/elite/gear-parser.mjs");
+  assert.equal(extractGearQuality("Силовой меч (Хорошее качество)"), "good");
+  assert.equal(extractGearQuality("Болтер (Лучшее качество)"), "best");
+  assert.equal(extractGearQuality("Лазган (Плохое качество)"), "poor");
+
+  const { RE_SENIOR_APOTHECARY_POST } = await import("../module/helpers/ship-apothecarion.mjs");
+  assert.ok(RE_SENIOR_APOTHECARY_POST.test("Старший Апотекарий"));
+  assert.ok(RE_SENIOR_APOTHECARY_POST.test("Главный Апотекарий"));
+
+  // 3. Damage dataset parity (damageSubtype fallback + card-parser fields + Psy/Tech extremeLevel)
+  const { dmgFromDataset } = await import("../module/hooks/dataset.mjs");
+  const { parseDamageButtonDataset } = await import("../module/automation/combat/chat-actions/card-parser.mjs");
+  assert.equal(dmgFromDataset({ damageSubtype: "El" }).subtype, "El");
+  const parsed = parseDamageButtonDataset({ damage: "15", damageSubtype: "Fl", ignoreArmor: "1", meltaDoubled: "1", shieldRatingPenalty: "-10", basePenetration: "4" });
+  assert.equal(parsed.subtype, "Fl");
+  assert.equal(parsed.ignoreArmor, true);
+  assert.equal(parsed.meltaDoubled, true);
+  assert.equal(parsed.shieldRatingPenalty, -10);
+  assert.equal(parsed.basePenetration, 4);
+
+  for (const rel of ["module/sheets/character/psy-execute-card.mjs", "module/sheets/character/tech-execute.mjs"]) {
+    const src = fs.readFileSync(path.join(ROOT_DIR, rel), "utf8");
+    assert.ok(src.includes("data-extreme-level=") && src.includes("data-ignore-deflector="), `${rel} must emit data-extreme-level and data-ignore-deflector`);
+  }
+
+  // 4. Daemon & Demon Prince sheets preload both gear and combat subtemplates
+  const legSheet = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/v2/legacy-sheet.mjs"), "utf8");
+  assert.ok(legSheet.includes('ensureActorTabTemplate("combat")'), "legacy-sheet.mjs must preload combat subtemplates (combat-minions.hbs) for Daemon/DemonPrince sheets");
+
+  // 5. Zero Cyrillic \b or \w regex traps across module/
+  const walk = (d, out = []) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p, out);
+      else if (e.name.endsWith(".mjs")) out.push(p);
+    }
+    return out;
+  };
+  const cyrTraps = [];
+  for (const fp of walk(path.join(ROOT_DIR, "module"))) {
+    const lines = fs.readFileSync(fp, "utf8").split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const s = lines[i].trim();
+      if (s.startsWith("//") || s.startsWith("*")) continue;
+      for (const m of lines[i].matchAll(/(?<!:)\/(?![/*])((?:\\.|[^/\\\n])+)\/([gimsuy]*)/g)) {
+        const pat = m[1];
+        if (/[А-Яа-яЁё]/.test(pat) && /(?:[А-Яа-яЁё]\??\]?\??\\b|\\b\[?[А-Яа-яЁё]|[А-Яа-яЁё]\]?\\w)/.test(pat)) {
+          cyrTraps.push(`${path.relative(ROOT_DIR, fp)}:${i + 1}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(cyrTraps, [], `Found broken Cyrillic regexes using \\b or \\w: ${cyrTraps.join(", ")}`);
 });

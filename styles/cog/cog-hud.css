@@ -618,7 +618,8 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   color: var(--hud-ink-hi);
   border-color: color-mix(in srgb, var(--brass) 52%, var(--hud-btn-rim));
 }
-.whx-socket:hover .whx-sock-bot.is-grip {
+.whx-socket:hover .whx-sock-bot.is-grip,
+.whx-socket.is-pop-open .whx-sock-bot.is-grip {
   border-color: var(--brass-hi);
   color: var(--brass-hi);
 }
@@ -656,7 +657,8 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   height: 24px;
 }
 .whx-socket:hover .whx-sock-pop,
-.whx-socket:focus-within .whx-sock-pop {
+.whx-socket:focus-within .whx-sock-pop,
+.whx-socket.is-pop-open .whx-sock-pop {
   display: flex;
 }
 .whx-sp-h { display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--hud-line); padding-bottom: 5px; }

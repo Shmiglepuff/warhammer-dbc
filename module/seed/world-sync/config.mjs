@@ -231,7 +231,7 @@ export const TRAIT_SYSTEM_RESET = Object.freeze({
   weaponProps: []
 });
 
-export const PARAMETRIC_TRAIT_RE = /^(?:Unnatural\s+|Сверхъест|Fear\b|Страх\b|Daemonic\b|Демонич|Natural\s+Armou?r\b|Естеств\.\s*Брон|Size\b|Размер\b|Regeneration\b|Регенерац|Brutal\s+Charge\b|Жестокий\s+Натиск|Flyer\b|Пол[её]т\b|Hoverer\b|Парение\b|Auto-?Stabilised|Machine\b|Машина\b|Psyker\b|Псайкер\b|Touched\s+by\s+the\s+Fates?)/i;
+export const PARAMETRIC_TRAIT_RE = /^(?:Unnatural\s+|Сверхъест|Fear\b|Страх(?=$|[^а-яё])|Daemonic\b|Демонич|Natural\s+Armou?r\b|Естеств\.\s*Брон|Size\b|Размер(?=$|[^а-яё])|Regeneration\b|Регенерац|Brutal\s+Charge\b|Жестокий\s+Натиск|Flyer\b|Пол[её]т(?=$|[^а-яё])|Hoverer\b|Парение(?=$|[^а-яё])|Auto-?Stabilised|Machine\b|Машина(?=$|[^а-яё])|Psyker\b|Псайкер(?=$|[^а-яё])|Touched\s+by\s+the\s+Fates?)/i;
 
 export const EFFECTS_OWNER_TYPES = Object.freeze(new Set([
   "weaponMod", "armorMod", "implant", "gear", "tool",

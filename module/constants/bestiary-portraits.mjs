@@ -132,7 +132,7 @@ export function bestiaryArtKey(record) {
   }
 
   // ── 6. Лиги Вотанна (строго по фракции или точным именам — НЕ задевая «Плакальщиков»!) ──
-  if (fLow.includes("вотанн") || /вотанн|гримнир|эйнхир|брокир|гернкир|хтонц|воин очага|votann|\bкаль\b/i.test(`${fac} ${sub} ${baseN}`)) {
+  if (fLow.includes("вотанн") || /вотанн|гримнир|эйнхир|брокир|гернкир|хтонц|воин очага|votann|(?<![а-яёa-z0-9_])каль(?![а-яёa-z0-9_])/i.test(`${fac} ${sub} ${baseN}`)) {
     if (/гримнир|берсерк/.test(baseN)) return "vot_grimnyr";
     if (/эйнхир|каль|железный мастер/.test(baseN)) return "vot_hearthguard";
     return "vot_hearthkyn";

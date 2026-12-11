@@ -87,8 +87,9 @@ export function runBoot(screen, done) {
         if (left <= 0) break;
       }
       typed = target;
-      if (bar) bar.style.transform = `scaleX(${(typed / total).toFixed(3)})`;
-      if (pct) pct.textContent = Math.round(typed / total * 100) + "%";
+      const ratio = total > 0 ? typed / total : 1;
+      if (bar) bar.style.transform = `scaleX(${ratio.toFixed(3)})`;
+      if (pct) pct.textContent = Math.round(ratio * 100) + "%";
     }
     if (typed >= total) { sched(end, 260); return; }
     rafId = requestAnimationFrame(step);

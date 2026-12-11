@@ -12,6 +12,79 @@ import { openEnvironment } from "../environment.mjs";
 import { spendEngine } from "../../loyalists/engine.mjs";
 import { SYSTEM, PSY_TARGETED, UNARMED_STRIKES, gunMeleeStrike } from "./model.mjs";
 
+let _popWatcherCleanup = null;
+
+/** Снимает фиксацию всплывающей панели оружия и глобальный watcher ухода курсора. */
+export function clearPinnedSocketPopup(el) {
+  if (_popWatcherCleanup) {
+    _popWatcherCleanup();
+    _popWatcherCleanup = null;
+  }
+  if (el?.dataset) delete el.dataset.keepPopSlot;
+  el?.querySelectorAll?.(".whx-socket.is-pop-open").forEach(s => s.classList.remove("is-pop-open"));
+}
+
+/**
+ * Удерживает всплывающую панель оружия открытой после перерисовки HUD (смена хвата/профиля),
+ * чтобы игрок мог продолжать выбор или сразу атаковать; закрывает при уводе курсора.
+ */
+export function pinSocketPopup(el, slot) {
+  clearPinnedSocketPopup(el);
+  if (!el || (slot !== "main" && slot !== "off")) return;
+  const sock = el.querySelector(`.whx-socket.is-${slot}`);
+  const pop = sock?.querySelector?.(".whx-sock-pop");
+  if (!sock || !pop) return;
+
+  el.dataset.keepPopSlot = slot;
+  sock.classList.add("is-pop-open");
+
+  const close = () => clearPinnedSocketPopup(el);
+  const inside = (x, y) => {
+    const pad = 12;
+    const sr = sock.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    const inRect = (r, p = pad) => r.width > 0 && r.height > 0
+      && x >= r.left - p && x <= r.right + p
+      && y >= r.top - p && y <= r.bottom + p;
+    if (inRect(sr) || inRect(pr)) return true;
+    // Мостик между верхним краем гнезда и нижним краем всплывающей панели
+    if (sr.width > 0 && pr.width > 0) {
+      const bLeft = Math.min(sr.left, pr.left) - pad;
+      const bRight = Math.max(sr.right, pr.right) + pad;
+      const bTop = pr.bottom - 4;
+      const bBot = sr.top + 4;
+      if (bBot >= bTop && x >= bLeft && x <= bRight && y >= bTop && y <= bBot) return true;
+    }
+    return false;
+  };
+
+  const onMove = (ev) => {
+    if (!sock.isConnected) { close(); return; }
+    if (ev.target?.closest?.(`.whx-socket.is-${slot}`)) return;
+    if (!inside(ev.clientX, ev.clientY)) close();
+  };
+  const onDown = (ev) => {
+    if (!sock.isConnected) { close(); return; }
+    if (!ev.target?.closest?.(`.whx-socket.is-${slot}`)) close();
+  };
+  const onKey = (ev) => {
+    if (ev.key === "Escape") close();
+  };
+
+  document.addEventListener("pointermove", onMove, { passive: true });
+  document.addEventListener("pointerdown", onDown, { capture: true, passive: true });
+  document.addEventListener("keydown", onKey);
+  sock.addEventListener("mouseleave", (ev) => {
+    if (!inside(ev.clientX, ev.clientY)) close();
+  });
+
+  _popWatcherCleanup = () => {
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerdown", onDown, { capture: true });
+    document.removeEventListener("keydown", onKey);
+  };
+}
+
 export function openSheet(actor, tab = "main") {
   const sheet = actor?.sheet;
   if (!sheet) return;
@@ -90,6 +163,7 @@ export function wire(el, actor) {
 
   el.querySelectorAll("[data-fire]").forEach(b => b.addEventListener("click", () => {
     const w = handWeapon(b.dataset.fire);
+    clearPinnedSocketPopup(el);
     if (!own || !w) return;
     beginTargeting(actor, w, () => actor.sheet._showAttackDialog?.(w));
   }));
@@ -99,6 +173,9 @@ export function wire(el, actor) {
     ev.stopPropagation();
     const w = actor.items.get(b.dataset.gripSet);
     if (!own || !w) return;
+    const sock = b.closest(".whx-socket");
+    const slot = sock?.classList.contains("is-off") ? "off" : (sock?.classList.contains("is-main") ? "main" : "");
+    if (slot) pinSocketPopup(el, slot);
     b.closest(".whx-grip-list")?.querySelectorAll("[data-grip-set]").forEach(x => x.classList.toggle("on", x === b));
     await w.setFlag(SYSTEM, "hudGrip", b.dataset.key);
   }));
@@ -108,12 +185,16 @@ export function wire(el, actor) {
     ev.stopPropagation();
     const w = actor.items.get(b.dataset.profileSet);
     if (!own || !w) return;
+    const sock = b.closest(".whx-socket");
+    const slot = sock?.classList.contains("is-off") ? "off" : (sock?.classList.contains("is-main") ? "main" : "");
+    if (slot) pinSocketPopup(el, slot);
     b.closest(".whx-sp-opts")?.querySelectorAll("[data-profile-set]").forEach(x => x.classList.toggle("on", x === b));
     await w.setFlag(SYSTEM, "hudProfile", Number(b.dataset.idx));
   }));
 
   el.querySelectorAll("[data-melee-gun]").forEach(b => b.addEventListener("click", () => {
     const w = actor.items.get(b.dataset.meleeGun);
+    clearPinnedSocketPopup(el);
     if (!own || !w) return;
     beginTargeting(actor, w, () => actor.sheet._showAttackDialogNoWeapon?.(gunMeleeStrike(w)), `${w.name} (в упор)`);
   }));

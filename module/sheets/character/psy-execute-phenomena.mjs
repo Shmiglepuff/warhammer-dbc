@@ -50,7 +50,7 @@ export async function resolveLoyalAndAstralEffects({
       }
     } else if (disc === "bloodMagic") {
       const gs = actor.system.geneSeed || {};
-      const isIX = /Кровав\w*\s+Ангел|Blood\s+Angel|Сангвин|\bIX\b/i.test(
+      const isIX = /Кровав[а-яё]*\s+Ангел|Blood\s+Angel|Сангвин|\bIX\b/i.test(
         `${gs.chapter || ""} ${gs.legion || ""} ${gs.cultureChapter || ""} ${gs.cultureLegion || ""} ${actor.system.chapter || ""} ${actor.system.legion || ""} ${actor.system.archetype || ""}`
       );
       if (isIX) {

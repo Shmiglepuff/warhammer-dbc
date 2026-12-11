@@ -21,9 +21,9 @@ const QUALITY_TAG_RE = /\(\s*(?:[^()]*?,\s*)?(poor|common|good|best)\.?\s*q(?:ua
 function extractPureQualityParen(p) {
   const m = String(p || "").trim().match(/^(poor|common|good|best)\.?\s*q(?:uality)?$/i);
   if (m) return m[1].toLowerCase();
-  if (/^плох\w*\s+качеств\w*$/i.test(p)) return "poor";
-  if (/^хорош\w*\s+качеств\w*$/i.test(p)) return "good";
-  if (/^лучш\w*\s+качеств\w*$/i.test(p)) return "best";
+  if (/^плох[а-яё]*\s+качеств[а-яё]*$/i.test(p)) return "poor";
+  if (/^хорош[а-яё]*\s+качеств[а-яё]*$/i.test(p)) return "good";
+  if (/^лучш[а-яё]*\s+качеств[а-яё]*$/i.test(p)) return "best";
   return null;
 }
 
@@ -32,9 +32,9 @@ export function extractGearQuality(text) {
   const s = String(text || "");
   const m = s.match(QUALITY_TAG_RE);
   if (m) return m[1].toLowerCase();
-  if (/плох\w*\s+качеств/i.test(s)) return "poor";
-  if (/хорош\w*\s+качеств/i.test(s)) return "good";
-  if (/лучш\w*\s+качеств/i.test(s)) return "best";
+  if (/плох[а-яё]*\s+качеств/i.test(s)) return "poor";
+  if (/хорош[а-яё]*\s+качеств/i.test(s)) return "good";
+  if (/лучш[а-яё]*\s+качеств/i.test(s)) return "best";
   return null;
 }
 

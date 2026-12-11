@@ -99,7 +99,7 @@ export function dmgFromDataset(ds = {}) {
     devastating:         Math.max(0, safeInt(ds.devastating, 0)),
     hordeHits:           Math.max(0, safeInt(ds.hordeHits, 0)),
     meleeSize:           safeInt(ds.meleeSize, -99),
-    subtype:             ds.subtype || "",
+    subtype:             ds.subtype || ds.damageSubtype || "",
     cover:               Math.max(0, safeInt(ds.cover, 0)),
     blastHit:            ds.blast === "1",
     helpless:            ds.helpless === "1",

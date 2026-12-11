@@ -189,8 +189,8 @@ function findGroupSkill(actor, groupKey, specRe) {
 }
 
 export const CHIEF_APOTHECARY_POST_TITLE = "Старший Апотекарий";
-export const RE_SENIOR_APOTHECARY_POST   = /старш\w*\s+апотекар|главн\w*\s+апотекар/i;
-export const RE_APOTHECARY_POST          = /старш\w*\s+апотекар|главн\w*\s+апотекар|апотекар|биологис|свежевател/i;
+export const RE_SENIOR_APOTHECARY_POST   = /старш[а-яё]*\s+апотекар|главн[а-яё]*\s+апотекар/i;
+export const RE_APOTHECARY_POST          = /старш[а-яё]*\s+апотекар|главн[а-яё]*\s+апотекар|апотекар|биологис|свежевател/i;
 
 /**
  * Резолвит Старшего Апотекария (назначенного на пост Апотекариона или
@@ -236,7 +236,7 @@ export function resolveChiefApothecary(shipActor, resolver = null) {
   const medInt = intVal + medB;
   const medAg  = agVal + medB;
 
-  const flEntry = findGroupSkill(off, "forbiddenLore", /astartes\s*implant|имплант\w*\s*астартес|астартес\s*имплант|геносем/i)
+  const flEntry = findGroupSkill(off, "forbiddenLore", /astartes\s*implant|имплант[а-яё]*\s*астартес|астартес\s*имплант|геносем/i)
     || findGroupSkill(off, "forbiddenLore", /astartes|астартес/i);
   const flB  = flEntry ? skillRankBonus(flEntry.rank) : -20;
   const flAi = intVal + flB;

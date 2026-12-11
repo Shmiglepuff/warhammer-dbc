@@ -9,7 +9,7 @@ import { SCAN_BASE, SCAN_PROFILES, SUBRACE_SIGNATURES } from "./catalog.mjs";
 export { SCAN_BASE, SCAN_PROFILES, SUBRACE_SIGNATURES };
 
 const RE_TERMINATOR = /терминат|terminator|indomitus|индомит|cataphract|катафракт|tartaros|тартарос|сатурнин|saturnine|dreadnought armou?r/i;
-const RE_PRIMARIS   = /примарис|primaris|mk\s*[xх]\b|tacticus|тактикус|gravis|гравис|phobos|фобос/i;
+const RE_PRIMARIS   = /примарис|primaris|mk\s*[xх](?![а-яёa-z0-9_])|tacticus|тактикус|gravis|гравис|phobos|фобос/i;
 const RE_NIGHTLORDS = /night\s*lord|повелител[а-яё]*\s+ноч|нострам|nostram|claw\s*lord|повелител[а-яё]*\s+когт|viii\b|8-?й\s+легион/i;
 const RE_MECHANICUS = /техножрец|магос|механикус|скитари|еретех|некрокузн|tech-?priest|magos|mechanicus|skitarii|heretek|dark\s*mech/i;
 const RE_SORORITAS  = /сестр|сороритас|канонисс|целестин|репенти|госпитальер|sororitas|sister|adepta/i;

@@ -107,9 +107,11 @@ export async function buildPsyDamageAndEffectsSections({
         if (actor.system?.minorNpc && !(wpAuto.extremeThreshold < 10)) extreme = false;
         const loc = locFor(h);
         let exLine = "";
+        let exTotal = 0;
         if (extreme) {
           const ex = await new Roll("1d5").evaluate();
           extraRolls.push(ex);
+          exTotal = ex.total;
           const crit = getCriticalEffect(atk.damageType, loc, ex.total);
           exLine = `<div class="roll-crit-effect">Экстремальный урон ${ex.total}${crit ? `: ${crit}` : ""}</div>`;
         }
@@ -126,7 +128,8 @@ export async function buildPsyDamageAndEffectsSections({
               data-warp-soak="${wpAuto.warpSoak ? 1 : 0}" data-lance="${wpAuto.lance ? 1 : 0}"
               data-power-field="${wpAuto.powerField ? 1 : 0}" data-melta="${wpAuto.melta || wpAuto.meltaShort ? 1 : 0}"
               data-sanctified="${wpAuto.sanctified ? 1 : 0}" data-force="${wpAuto.forcePR ? 1 : 0}"
-              data-extreme="${extreme ? 1 : 0}"
+              data-extreme="${extreme ? 1 : 0}" data-extreme-level="${exTotal}"
+              data-ignore-deflector="${(wpAuto.sanctified || wpAuto.forcePR || wpAuto.warpSoak) ? 1 : 0}"
               data-devastating="${wpAuto.devastatingRating || 0}" data-horde-hits="${hordeHits}"
               data-change-rating="${wpAuto.changeRating || 0}" data-bane-rating="${wpAuto.baneRating || 0}"
               data-distortion="${wpAuto.distortionRating || 0}"

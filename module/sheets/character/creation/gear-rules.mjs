@@ -214,7 +214,7 @@ export function effectiveGearRarity(doc, context = {}, folderPath = creationGear
   const itemNecron = /гробнич|некрокузнец|некрон/.test(pathJoined) || cat === "necrodermal";
   const itemCustodes = !!sys.auramite || /адептус кустодес|кустодес|аурамит/.test(`${pathJoined} ${itemName}`);
   const itemLegionP = isLegionPrimarisWeapon(doc);
-  const itemAstartes = itemLegionP || root === "астартес" || /астартес|\(легион\)|\bl\.\s|легиона\b/.test(`${pathJoined} ${itemName}`);
+  const itemAstartes = itemLegionP || root === "астартес" || /астартес|\(легион\)|\bl\.\s|легиона(?![а-яё])/.test(`${pathJoined} ${itemName}`);
   const itemSkitarii = cat === "skitarii" || /скитари/.test(`${pathJoined} ${itemName}`);
   const itemMechanicus = ["mechanicus", "mechenergy", "mechfocus", "mechother", "mechadendrite"].includes(cat)
     || /адептус механикус|кибернетика механикум|мехадендрит/.test(pathJoined);

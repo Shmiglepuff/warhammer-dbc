@@ -58,9 +58,9 @@ function _resolveCardCharKey(message) {
   if (mSingle && SINGLE_CHAR_MAP[mSingle[1]]) {
     return SINGLE_CHAR_MAP[mSingle[1]];
   }
-  if (/\bУклонение\b/i.test(text)) return "ag";
-  if (/\bПарирование\b/i.test(text)) return "ws";
-  if (/\bСтрах\b|\bМорал/i.test(text)) return "wp";
+  if (/(?:^|[^\p{L}])Уклонени[ея](?=$|[^\p{L}])/iu.test(text)) return "ag";
+  if (/(?:^|[^\p{L}])Парировани[ея](?=$|[^\p{L}])/iu.test(text)) return "ws";
+  if (/(?:^|[^\p{L}])(?:Страх(?=$|[^\p{L}])|Морал)/iu.test(text)) return "wp";
   return "";
 }
 

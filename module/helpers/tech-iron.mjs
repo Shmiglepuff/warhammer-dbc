@@ -76,7 +76,7 @@ function normIronText(raw) {
     .toLowerCase()
     .replace(/ё/g, "е")
     .replace(/\bmcd\b/gi, "mechadendrite")
-    .replace(/\bмкд\b/gi, "мехадендрит")
+    .replace(/(^|[^а-яёa-z0-9_])мкд(?=$|[^а-яёa-z0-9_])/gi, "$1мехадендрит")
     .replace(/\s+/g, " ")
     .trim();
 }
