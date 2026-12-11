@@ -60,7 +60,7 @@
     {{/if}}
   </div>
   <div class="wpx-fire">
-    <small>{{w.ckLabel}} ≤</small><b>{{w.attackThreshold}}</b>
+    <small>ПОРОГ {{w.ckLabel}}</small><b>{{w.attackThreshold}}</b>
     <button type="button" class="weapon-attack-roll wpx-atk" data-item-id="{{w.id}}" data-tooltip="Атака: {{w.name}}{{#if w.needsRecharge}} · Требует подзарядки{{/if}}" {{#if w.magEmpty}}disabled{{/if}}><i class="fa-solid {{#if w.isMelee}}fa-hand-fist{{else}}fa-crosshairs{{/if}}"></i> {{#if w.isMelee}}Удар{{else if w.isThrown}}Бросок{{else}}Огонь{{/if}}</button>
   </div>
 </article>

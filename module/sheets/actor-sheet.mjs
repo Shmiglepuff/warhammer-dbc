@@ -312,7 +312,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       if (btn.dataset.whBound) return;
       btn.dataset.whBound = "1";
       btn.addEventListener("click", ev => {
-        ev.preventDefault();
+        ev.preventDefault(); ev.stopPropagation();
         this._geneSeedOpen = !this._geneSeedOpen;
         html.find(".gene-organs").toggleClass("collapsed", !this._geneSeedOpen);
         btn.textContent = (this._geneSeedOpen ? "▾" : "▸") + " Импланты";
@@ -325,6 +325,17 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
       btn.addEventListener("click", ev => {
         ev.preventDefault();
         const id = btn.dataset.itemId || btn.closest(".item-row")?.dataset.itemId;
+        if (id) this.actor.items.get(id)?.sheet?.render(true);
+      });
+    });
+
+    rootEl.querySelectorAll(".advtal-bought[data-item-id]").forEach(row => {
+      if (row.dataset.whBound) return;
+      row.dataset.whBound = "1";
+      row.addEventListener("click", ev => {
+        if (ev.target.closest("button, input, select")) return;
+        ev.preventDefault();
+        const id = row.dataset.itemId || ev.target.closest("[data-item-id]")?.dataset.itemId;
         if (id) this.actor.items.get(id)?.sheet?.render(true);
       });
     });

@@ -87,6 +87,7 @@ export const SAFE_VIEW_SELECTOR = [
   "[data-fold]",
   "[data-disc-f]",
   ".abx-q", ".abx-kind", ".abx-tier", ".abx-autof", ".abx-grp", ".abx-group-h", ".abx-open", ".abx-chat",
+  ".advtal-open-btn",
   ".gx-chip", ".gx-search-q", ".gx-eq-toggle",
   ".stx-skill-q", ".stx-trained-toggle",
   ".gear-mods-toggle",

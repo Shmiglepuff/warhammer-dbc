@@ -324,6 +324,9 @@
 .wh-cog .cg-fold-caret { order: 99; margin-left: auto; font-size: calc(10px + var(--wfz, 0px)); opacity: .6; transition: transform .15s; }
 .wh-cog .panel-title:has(> button) .cg-fold-caret { margin-left: 6px; }
 .wh-cog .cg-fold > .panel-title .cg-fold-caret { transform: rotate(-90deg); opacity: .9; color: var(--cog-amber); }
+.wh-cog .cg-fold > .panel-title :is(.gene-toggle-btn, .paths-toggle-btn) { display: none !important; }
+.wh-cog .cg-fold.gene-seed-panel > .panel-title .cg-fold-caret,
+.wh-cog .cg-fold.aeldari-paths-panel > .panel-title .cg-fold-caret { margin-left: auto; }
 .wh-cog .cg-fold > :not(.panel-title) { display: none !important; }
 .wh-cog .cg-fold { min-height: 0 !important; height: auto !important; }
 

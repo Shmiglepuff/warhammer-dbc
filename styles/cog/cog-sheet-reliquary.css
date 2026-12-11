@@ -2188,12 +2188,34 @@ html .application.wh-cog.wh-holo.character .stx-group-empty {
   background: transparent !important;
 }
 
-/* Таблицы снаряжения, развития, психосил и техночудес */
-html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) th {
+/* Таблицы снаряжения, развития, психосил и техночудес: непрозрачная sticky-шапка без просвечивания строк */
+html .application.wh-cog.wh-holo.character :is(.panel-scroll, .skills-advance-scroll) {
+  padding-top: 0 !important;
+}
+html .application.wh-cog.wh-holo.character :is(.panel-scroll, .skills-advance-scroll) > :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) {
+  margin: 0 !important;
+  overflow: visible !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) thead {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) thead th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 8 !important;
+  padding: 5px 5px !important;
   font-family: var(--cs-f-ui) !important;
   color: var(--cs-rim-hi) !important;
+  border: none !important;
   border-bottom: 1px solid var(--cs-line) !important;
-  background: rgba(0, 0, 0, 0.36) !important;
+  background-color: var(--cs-bg-1, #0c1210) !important;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--cs-rim) 14%, var(--cs-bg-1, #0c1210)), var(--cs-bg-0, #060908)) !important;
+  background-clip: padding-box !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.92) !important;
 }
 html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) td {
   border-bottom-color: color-mix(in srgb, var(--cs-rim) 14%, transparent) !important;

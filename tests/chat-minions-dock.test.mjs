@@ -1410,3 +1410,36 @@ test("moveShipFree moves ships without warp checks, rescues from inWarp, and cle
   assert.ok(wireSrc.includes('case "ship-exec-free":') && wireSrc.includes('case "ship-move-free":'));
   assert.ok(sockSrc.includes('data.op === "freeMove"'));
 });
+
+test("character sheet fixes: buffs moved to Body tab, banner removed, talent click, sticky headers, WPN badge & gene-seed button", () => {
+  const tabStats = fs.readFileSync(path.join(ROOT_DIR, "templates/actor/parts/tab-stats.hbs"), "utf8");
+  const tabEffects = fs.readFileSync(path.join(ROOT_DIR, "templates/actor/parts/tab-effects.hbs"), "utf8");
+  assert.ok(!tabStats.includes("stats-buffs-strip.hbs"), "stats-buffs-strip.hbs must be moved off tab-stats");
+  assert.ok(tabEffects.includes("stats-buffs-strip.hbs"), "stats-buffs-strip.hbs must be mounted on Body tab (tab-effects)");
+
+  const tabAbilities = fs.readFileSync(path.join(ROOT_DIR, "templates/actor/parts/tab-abilities.hbs"), "utf8");
+  assert.ok(!tabAbilities.includes("wh-creation-reopen") && !tabAbilities.includes("Создание и Становление"),
+    "Creation banner must be removed from tab-abilities");
+
+  const tabAdvance = fs.readFileSync(path.join(ROOT_DIR, "templates/actor/parts/tab-advance.hbs"), "utf8");
+  assert.ok(tabAdvance.includes('class="advtal-bought-name advtal-open-btn"') && tabAdvance.includes('data-item-id="{{p.id}}"'),
+    "Advancements talents must be clickable to open item sheet");
+
+  const actorSheet = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/actor-sheet.mjs"), "utf8");
+  assert.ok(actorSheet.includes('.advtal-bought[data-item-id]'), "actor-sheet.mjs must bind click handler to open talent sheet");
+
+  const weaponCard = fs.readFileSync(path.join(ROOT_DIR, "templates/actor/parts/combat-weapon-card.hbs"), "utf8");
+  assert.ok(!weaponCard.includes("≤"), "combat-weapon-card.hbs must not use broken ≤ glyph in WH Oswald");
+
+  const relSheetCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sheet-reliquary.css"), "utf8");
+  assert.ok(relSheetCss.includes("background-color: var(--cs-bg-1, #0c1210) !important;") && relSheetCss.includes("position: sticky !important;"),
+    "Reliquary table sticky headers must have an opaque background");
+
+  const tabsRelCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sheet-tabs-reliquary.css"), "utf8");
+  assert.ok(tabsRelCss.includes(".wpx-card::before") && tabsRelCss.includes(".advance-xp:not(.cg-fold)") && tabsRelCss.includes(".cbx-mrow"),
+    "cog-sheet-tabs-reliquary.css must hide WPN-0x badge, prevent XP clip, and wrap Movement row cleanly");
+
+  const compCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-components.css"), "utf8");
+  assert.ok(compCss.includes(".cg-fold > .panel-title :is(.gene-toggle-btn, .paths-toggle-btn)"),
+    "Gene-seed implants toggle button must be hidden when gene-seed panel is collapsed");
+});
