@@ -72,7 +72,7 @@ export function scheduleMap() {
   RT.mapT = setTimeout(() => {
     const el = typeof document !== "undefined" ? document.getElementById(EL_ID) : null;
     if (el && RT.ctx && D.open && D.tab === "map" && D.layer === "sector") renderMap(el, RT.ctx);
-  }, 90);
+  }, 160);
 }
 
 let _enterSeq = 0;

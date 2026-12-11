@@ -46,9 +46,19 @@ function planetHTML(b, size, opts, up = true) {
   </span>`;
 }
 
+const _svRoute = p => globalThis.foundry?.utils?.getRoute?.(p) ?? `/${String(p || "").replace(/^\/+/, "")}`;
+const SV_SHIP_IMP = _svRoute("systems/warhammer-dbc/assets/rogue-trader/sector/map-ship-imperial.webp");
+const SV_SHIP_RAID = _svRoute("systems/warhammer-dbc/assets/rogue-trader/sector/map-ship-raider.webp");
+const SV_RAIDER_RE = /ноч|полумрак|хаос|рейдер|корсар|пират|пожират|кров|чум|варп|ерет|night|chaos|raider|corsair/i;
+
 function shipsHTML(ships, bodyId) {
   const here = ships.filter(s => (s.body || "") === (bodyId || ""));
-  return here.map((s, i) => `<span class="sv-ship ${s.sel ? "sel" : ""}" data-ship="${s.id}" data-hn="${esc(s.name)}" data-ht="Корабль на орбите" style="--c:${s.color};--i:${i}"><i class="ping"></i><svg viewBox="-12 -12 24 24"><circle r="10.5" class="disc"/><path class="hull" d="M8 0 L-4.5 -5 L-7.5 -2.2 L-5.6 0 L-7.5 2.2 L-4.5 5 Z"/></svg><b class="nm">${esc(s.name)}</b></span>`).join("");
+  const cls = typeof document !== "undefined" ? document.documentElement?.classList : null;
+  const darkTheme = !!(cls && (cls.contains("wh-theme-night") || cls.contains("wh-theme-chaos")));
+  return here.map((s, i) => {
+    const img = (SV_RAIDER_RE.test(s.name || "") || darkTheme) ? SV_SHIP_RAID : SV_SHIP_IMP;
+    return `<span class="sv-ship ${s.sel ? "sel" : ""}" data-ship="${s.id}" data-hn="${esc(s.name)}" data-ht="Корабль на орбите" style="--c:${s.color};--i:${i}"><i class="ping"></i><img class="sv-ship-art" src="${img}" alt="" draggable="false"/><b class="nm">${esc(s.name)}</b></span>`;
+  }).join("");
 }
 
 /**
@@ -105,11 +115,10 @@ export function systemLayerHTML(actor, opts = {}) {
         <radialGradient id="svWarm" cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.3)}" gradientUnits="userSpaceOnUse">
           <stop offset="0" stop-color="${col0}" stop-opacity=".30"/><stop offset=".18" stop-color="${col0}" stop-opacity=".12"/>
           <stop offset=".45" stop-color="${col0}" stop-opacity=".03"/><stop offset="1" stop-color="${col0}" stop-opacity="0"/></radialGradient>
-        <filter id="svSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>
       </defs>
       <g class="sv-stars">${stars}</g>
       <circle cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.45)}" fill="url(#svWarm)"/>
-      <circle class="sv-bio" cx="${CX}" cy="${CY}" r="${(bio[0] + bio[1]) / 2}" stroke-width="${bio[1] - bio[0] - 30}" filter="url(#svSoft)"/>
+      <circle class="sv-bio" cx="${CX}" cy="${CY}" r="${(bio[0] + bio[1]) / 2}" stroke-width="${bio[1] - bio[0] - 30}"/>
       <g class="sv-astro-far">${outerAstro}</g>
       <g class="sv-zones">${zoneEdges}${zoneLbl}</g>
       <g class="sv-belts">${beltBands}</g>

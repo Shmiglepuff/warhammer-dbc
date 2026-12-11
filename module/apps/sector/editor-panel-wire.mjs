@@ -2,7 +2,7 @@
 // Делегирование событий панели картографа (клики, поля форм, сабмиты и фильтры).
 
 import { completeSystem } from "../sector-system.mjs";
-import { executeCourse, orbitShip, surveyRoute, auspexScanBody } from "../sector-fleet.mjs";
+import { executeCourse, moveShipFree, orbitShip, surveyRoute, auspexScanBody } from "../sector-fleet.mjs";
 import {
   NS, D, RT, CB, atlas, atlasRaw, saveAtlas, rid, findShape,
   atlasSize, fitViewRect, maxZoomW, activeAtlasId, activeAtlasMeta, activeAtlasName,
@@ -280,6 +280,49 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
         if (!plan || !game.user.isGM || !RT.ctx?.nodes) break;
         D.plan = null;
         await executeCourse({ A, nodes: RT.ctx.nodes, inPoly, saveAtlas }, plan.ship, plan);
+        break;
+      }
+      case "ship-exec-free": {
+        const sid = D.sel?.id;
+        const A = getA();
+        const plan = (A.plan?.ship === sid ? A.plan : null) || (D.plan?.ship === sid ? D.plan : null);
+        if (!plan || !sid || !RT.ctx?.nodes) break;
+        const path = plan.legs?.length ? [plan.legs[0].a, ...plan.legs.map(l => l.b)] : null;
+        D.plan = null; D.course = null;
+        if (game.user.isGM) {
+          await moveShipFree({ A, nodes: RT.ctx.nodes, saveAtlas }, plan.ship, plan.to, { path });
+        } else {
+          if (!game.users?.activeGM) { ui.notifications?.warn("Мастер вне сети — перемещение корабля требует активного Мастера."); break; }
+          try {
+            await fleetRequest("freeMove", { ship: plan.ship, to: plan.to, path });
+            ui.notifications?.info(`Корабль направлен в «${RT.ctx.nodes[plan.to]?.name || "систему"}» (без проверки).`);
+            CB.refresh();
+          } catch (err) {
+            console.error("warhammer-dbc | fleetRequest freeMove:", err);
+            ui.notifications?.error("Не удалось переместить корабль.");
+          }
+        }
+        break;
+      }
+      case "ship-move-free": {
+        const sid = D.sel?.id;
+        const toSysId = t.closest(".sx-ship-free")?.querySelector("[data-ship-move-sys]")?.value
+          || el.querySelector("[data-ship-move-sys]")?.value;
+        if (!sid || !toSysId || !RT.ctx?.nodes) break;
+        D.plan = null; D.course = null;
+        if (game.user.isGM) {
+          await moveShipFree({ A: getA(), nodes: RT.ctx.nodes, saveAtlas }, sid, toSysId);
+        } else {
+          if (!game.users?.activeGM) { ui.notifications?.warn("Мастер вне сети — перемещение корабля требует активного Мастера."); break; }
+          try {
+            await fleetRequest("freeMove", { ship: sid, to: toSysId });
+            ui.notifications?.info(`Корабль направлен в «${RT.ctx.nodes[toSysId]?.name || "систему"}» (без проверки).`);
+            CB.refresh();
+          } catch (err) {
+            console.error("warhammer-dbc | fleetRequest freeMove:", err);
+            ui.notifications?.error("Не удалось переместить корабль.");
+          }
+        }
         break;
       }
       case "ship-sheet": game.actors.get(D.sel?.id)?.sheet.render(true); break;

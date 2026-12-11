@@ -6,6 +6,7 @@ import { planCourse } from "../sector-fleet.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { NS, STAR_COLOR, ZONE_KINDS, ROUTE_KINDS, TOOLS, D, plural } from "./state-storage.mjs";
 import { dist, inPoly } from "./geometry.mjs";
+import { MAP_ART } from "./map-backdrop.mjs";
 
 export function renderOverlays() {
   const OVS = [
@@ -47,7 +48,7 @@ export function renderHead(ctx) {
     : `<b>${esc(sectorName)}</b>`;
   return `
     <div class="sx-title">
-      ${crest ? `<img class="sx-crest" src="${esc(crest)}" alt=""/>` : `<span class="sx-crest-ph"><i class="fa-solid fa-book-atlas"></i></span>`}
+      ${crest ? `<img class="sx-crest" src="${esc(crest)}" alt=""/>` : `<span class="sx-crest-ph"><img src="${esc(MAP_ART.crestSector)}" alt=""/></span>`}
       <div class="sx-title-t"><small>Картограф сектора</small>${titleSlot}</div>
     </div>
     <div class="sx-stats">

@@ -1507,9 +1507,17 @@ html.wh-theme-chaos .chat-popout .window-content {
   border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, rgba(255, 255, 255, 0.06)) !important;
   background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 88%, #000), var(--rt-well, #07080a)) !important;
   color: var(--rt-bone, #dcd1bc) !important;
-  font-family: var(--wf-label, "WH Oswald", sans-serif) !important;
   border-radius: 2px !important;
   transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+#chat #chat-controls select,
+#chat .chat-controls select,
+#chat .roll-type-select,
+#chat #chat-controls button:not(.icon):not([class*="fa-"]),
+#chat .chat-controls button:not(.icon):not([class*="fa-"]),
+#chat #roll-privacy button:not(.icon):not([class*="fa-"]),
+#chat .roll-privacy button:not(.icon):not([class*="fa-"]) {
+  font-family: var(--wf-label, "WH Oswald", sans-serif) !important;
 }
 #chat #chat-controls button:hover,
 #chat .chat-controls button:hover,

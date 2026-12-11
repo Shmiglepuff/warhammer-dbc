@@ -1319,3 +1319,94 @@ test("resolveCelestialBodyIcon prioritizes molten lava worlds over corrosive fum
   });
   assert.ok(renos1.endsWith("/star/star-death.webp"), `Expected lava world star-death.webp, got ${renos1}`);
 });
+
+test("chat footer Font Awesome icons are not overridden by label font-family", () => {
+  const chatCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-chat-vox.css"), "utf8");
+  const blockMatch = chatCss.match(/#chat #chat-controls select,[\s\S]*?\}/);
+  assert.ok(blockMatch, "Expected #chat-controls shared styling block in cog-chat-vox.css");
+  assert.ok(
+    !/font-family\s*:/i.test(blockMatch[0]),
+    "Shared #chat-controls/#roll-privacy button rule must NOT set font-family (breaks Font Awesome icons)"
+  );
+  assert.ok(
+    chatCss.includes('#chat #roll-privacy button:not(.icon):not([class*="fa-"])'),
+    "font-family override must exclude .icon and fa-* buttons"
+  );
+});
+
+test("sector map uses 15 painted assets with zero heavy SVG filters or GPU blend/mask bottlenecks", () => {
+  const paintedAssets = [
+    "assets/rogue-trader/ui/rt-sector-cartouche.webp",
+    "assets/rogue-trader/sector/zone-warpstorm.webp",
+    "assets/rogue-trader/sector/zone-nebula.webp",
+    "assets/rogue-trader/sector/zone-void.webp",
+    "assets/rogue-trader/sector/zone-xenos.webp",
+    "assets/rogue-trader/sector/zone-chaos.webp",
+    "assets/rogue-trader/sector/zone-hazard.webp",
+    "assets/rogue-trader/sector/map-key-ring.webp",
+    "assets/rogue-trader/sector/map-prot-ring.webp",
+    "assets/rogue-trader/sector/map-reticle.webp",
+    "assets/rogue-trader/sector/map-crest-sector.webp",
+    "assets/rogue-trader/sector/map-ship-imperial.webp",
+    "assets/rogue-trader/sector/map-ship-raider.webp",
+    "assets/rogue-trader/sector/map-blackhole.webp",
+    "assets/rogue-trader/sector/map-lost-seal.webp"
+  ];
+  for (const rel of paintedAssets) {
+    assert.ok(fs.existsSync(path.join(ROOT_DIR, rel)), `Missing painted sector asset: ${rel}`);
+  }
+
+  const backdropSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/map-backdrop.mjs"), "utf8");
+  assert.ok(!/feTurbulence|feDisplacementMap|feGaussianBlur/.test(backdropSrc), "map-backdrop.mjs must not contain heavy CPU SVG filters");
+  assert.ok(backdropSrc.includes("sx-void-tint") && backdropSrc.includes("ZONE_ART") && backdropSrc.includes("MAP_ART"));
+
+  const sysRenSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/system-render.mjs"), "utf8");
+  assert.ok(!/feGaussianBlur|svSoft/.test(sysRenSrc), "system-render.mjs must not contain heavy SVG Gaussian blur filters");
+
+  const relCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sector-reliquary.css"), "utf8");
+  assert.ok(!/mix-blend-mode|mask-image|background-blend-mode|backdrop-filter/.test(relCss), "cog-sector-reliquary.css must have zero GPU-stalling blend/mask/backdrop rules");
+  assert.ok(relCss.includes("rt-sector-cartouche.webp") && relCss.includes("contain: strict"));
+
+  const baseSectorCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sector.css"), "utf8");
+  const svBefore = baseSectorCss.match(/#wh-sector \.sx-sysview::before\s*\{[^}]*\}/);
+  assert.ok(svBefore && !/mix-blend-mode/.test(svBefore[0]), "cog-sector.css .sx-sysview::before must not use mix-blend-mode");
+
+  const ptrSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/editor-canvas-pointer.mjs"), "utf8");
+  assert.ok(ptrSrc.includes("RT.lastRenderW") && ptrSrc.includes('D.drag.mode = "ship"') && ptrSrc.includes("drop-target"),
+    "editor-canvas-pointer.mjs must skip full SVG rebuild on pure pan and support ship drag-and-drop");
+});
+
+test("moveShipFree moves ships without warp checks, rescues from inWarp, and clears plan", async () => {
+  const { moveShipFree } = await import("../module/apps/sector-fleet.mjs");
+  let saved = null;
+  const A = {
+    pos: { sysA: [100, 100], sysB: [420, 260], sysC: [700, 310] },
+    ships: { ship1: { sys: "sysA", body: "body1", inWarp: true } },
+    plan: { ship: "ship1", to: "sysC", legs: [{ a: "sysA", b: "sysB" }, { a: "sysB", b: "sysC" }] },
+    jump: null
+  };
+  const nodes = {
+    sysA: { id: "sysA", name: "Сумеречный Затон", pos: [100, 100] },
+    sysB: { id: "sysB", name: "Порог Скорби", pos: [420, 260] },
+    sysC: { id: "sysC", name: "Феррум-Ноктис", pos: [700, 310] }
+  };
+  const res = await moveShipFree(
+    { A, nodes, ship: { id: "ship1", name: "Первый Полумрак" }, saveAtlas: async next => { saved = next; } },
+    "ship1",
+    "sysC",
+    { path: ["sysA", "sysB", "sysC"], silent: true }
+  );
+  assert.ok(res && saved === A, "moveShipFree must save and return atlas");
+  assert.equal(A.ships.ship1.sys, "sysC");
+  assert.equal(A.ships.ship1.body, "");
+  assert.equal(A.ships.ship1.inWarp, false);
+  assert.equal(A.plan, null);
+  assert.deepEqual(A.jump?.path, ["sysA", "sysB", "sysC"]);
+
+  const inspSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/inspector.mjs"), "utf8");
+  const wireSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/editor-panel-wire.mjs"), "utf8");
+  const sockSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/systems-ctx.mjs"), "utf8");
+  assert.ok(inspSrc.includes('data-act="ship-exec-free"') && inspSrc.includes('data-act="ship-move-free"'));
+  assert.ok(wireSrc.includes('case "ship-exec-free":') && wireSrc.includes('case "ship-move-free":'));
+  assert.ok(sockSrc.includes('data.op === "freeMove"'));
+});

@@ -333,6 +333,53 @@ export async function executeCourse(ctx, shipId, plan) {
   }
 }
 
+/**
+ * Свободное перемещение / переход корабля в целевую систему БЕЗ варп-проверок,
+ * бросков Навигатора, расхода припасов и варп-столкновений.
+ * Работает как с проложенным курсом, так и при перетаскивании корабля по карте
+ * или выборе цели из досье (в том числе выводит корабль из состояния inWarp).
+ */
+export async function moveShipFree(ctx, shipId, toSysId, { path = null, silent = false } = {}) {
+  const { A, nodes = {}, saveAtlas } = ctx || {};
+  if (!A?.ships?.[shipId] || !toSysId) return null;
+  const entry = A.ships[shipId];
+  const ship = ctx.ship || globalThis.game?.actors?.get?.(shipId) || null;
+  const destNode = nodes[toSysId] || (A.pos?.[toSysId] ? { id: toSysId, name: globalThis.game?.actors?.get?.(toSysId)?.name || toSysId, pos: A.pos[toSysId] } : null);
+  if (!destNode) return null;
+
+  const fromId = entry.sys || "";
+  if (fromId === toSysId && !entry.inWarp) {
+    if (A.plan?.ship === shipId) {
+      A.plan = null;
+      if (typeof saveAtlas === "function") await saveAtlas(A);
+    }
+    return A;
+  }
+
+  let jumpPath = [];
+  if (Array.isArray(path) && path.length >= 2) {
+    jumpPath = path.filter(id => id && (nodes[id]?.pos || A.pos?.[id]));
+    if (jumpPath.at(-1) !== toSysId) jumpPath.push(toSysId);
+  } else if (fromId && fromId !== toSysId && (nodes[fromId]?.pos || A.pos?.[fromId])) {
+    jumpPath = [fromId, toSysId];
+  }
+
+  entry.sys = toSysId;
+  entry.body = "";
+  entry.inWarp = false;
+  const jid = globalThis.foundry?.utils?.randomID?.(8) || Math.random().toString(36).slice(2, 10);
+  A.jump = jumpPath.length >= 2 ? { id: jid, ship: shipId, path: jumpPath, at: Date.now() } : null;
+  if (A.plan?.ship === shipId) A.plan = null;
+
+  if (typeof saveAtlas === "function") await saveAtlas(A);
+  if (!silent) {
+    const shipName = ship?.name || "Корабль";
+    const destName = destNode.name || globalThis.game?.actors?.get?.(toSysId)?.name || "систему";
+    globalThis.ui?.notifications?.info?.(`«${shipName}» перемещён в систему «${destName}» (без проверки).`);
+  }
+  return A;
+}
+
 /** Неточный выход: доп. сутки или увод корабля в другую систему. */
 async function inaccurate(v, leg, ctx) {
   const { nodes } = ctx;

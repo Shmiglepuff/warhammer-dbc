@@ -371,9 +371,9 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 #wh-sector .sx-mapwrap.in-sys .sx-legend { display: none; }
 #wh-sector .sx-sysview.paused .sv-cam * { animation-play-state: paused !important; }
 #wh-sector .sv-bg { position: absolute; inset: -12%; background: center / cover no-repeat; filter: saturate(.70) brightness(.60); pointer-events: none; will-change: transform; }
-#wh-sector .sx-sysview::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+#wh-sector .sx-sysview::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
   background: var(--ssx-bg-url, url("../../assets/rogue-trader/ui/rt-star-chart-bg.webp")) center / cover no-repeat;
-  opacity: 0.62; mix-blend-mode: screen; }
+  opacity: 0.32; }
 #wh-sector .sx-sysview::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
   background: radial-gradient(ellipse at 50% 50%, var(--ssx-chart-tint, rgba(16, 46, 34, 0.12)) 0%, transparent 48%, rgba(2, 5, 6, 0.74) 100%); }
 #wh-sector .sv-cam { position: absolute; left: 0; top: 0; width: 1400px; height: 1400px; transform-origin: 0 0; z-index: 1; }

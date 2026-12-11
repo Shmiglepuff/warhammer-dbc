@@ -20,6 +20,9 @@ import { inPoly, dist } from "./geometry.mjs";
 import { travelEstimate, regionList } from "./systems-ctx.mjs";
 import { worldJournals } from "./journal-import.mjs";
 
+const SECTOR_CREST_ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp")
+  ?? "/systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp";
+
 function chipList(arr) { return arr.length ? `<div class="sx-chips">${arr.join("")}</div>` : ""; }
 
 function resChips(res, limit = 13) {
@@ -192,7 +195,7 @@ function inspOverview(ctx) {
       <label class="sx-fld"><span>Журнал</span><select data-imp-journal>${js.map(j => `<option value="${j.id}">${esc(j.name)}</option>`).join("")}</select></label>
       <div class="sx-btns"><button type="button" data-act="import-journal"><i class="fa-solid fa-file-import"></i>Импортировать</button></div>`) : ""}` : null;
   return ixFrame({
-    key: "sector", kind: "sector", icon: `<span class="ix-seal">✠</span>`, title: sec?.name || sectorName,
+    key: "sector", kind: "sector", icon: `<span class="ix-seal ix-seal-art"><img src="${esc(SECTOR_CREST_ART)}" alt=""/></span>`, title: sec?.name || sectorName,
     sub: sec?.subtitle || "Имперская картографическая проекция",
     badges: [unplaced.length ? ixBadge(`Не на карте: ${unplaced.length}`, "dim", "fa-map-pin") : ""],
     acts: [{ act: "map-fit", icon: "fa-expand", label: "Вся карта" }, { act: "tab-prot", icon: "fa-crown", label: "Протекторат" }],
@@ -314,6 +317,15 @@ function inspShip(f, ctx) {
       <button type="button" data-act="ship-resupply-map" data-tooltip="Пополнить запасы из складов Протектората (Провизия)"><i class="fa-solid fa-boxes-packing"></i>Припасы (${sup}/${supMax})</button>
       ${hullM > hullV ? `<button type="button" data-act="ship-repair-map" data-tooltip="Ремонт корпуса из складов Протектората (Пласталь и Техника)"><i class="fa-solid fa-wrench"></i>Ремонт (${hullV}/${hullM})</button>` : ""}
     </div>`) : "";
+  const canFreeMove = isGM || f.canMove;
+  const placedTargets = (ctx.systems || []).filter(s => s.pos).sort((x, y) => x.name.localeCompare(y.name, "ru"));
+  const freeMoveOpts = placedTargets.map(s => `<option value="${s.id}" ${s.id === f.sys && !f.inWarp ? "selected" : ""}>${esc(s.name)}${s.region ? ` · ${esc(s.region)}` : ""}</option>`).join("");
+  const freeMoveBox = canFreeMove && placedTargets.length ? ixSec("Переход без проверки", `
+    <div class="sx-shipplace sx-ship-free">
+      <select data-ship-move-sys>${freeMoveOpts}</select>
+      <button type="button" data-act="ship-move-free" class="go" data-tooltip="Мгновенно переместить корабль в выбранную систему без бросков Навигатора и варп-проверок"><i class="fa-solid fa-location-arrow"></i>Перейти</button>
+    </div>
+    ${ixNote("Можно также просто перетащить иконку корабля на любую звезду на карте сектора.")}`) : "";
   const tabShip = `
     ${ixKpis([{ v: `${sup}/${supMax}`, l: "запасы, мес.", cls: sup <= 1 ? "bad" : "", tip: "Варп-переход съедает 1 мес. на 30 суток" },
               { v: nav ? nav.total : "—", l: "навигация", tip: nav ? nav.label : "Без Навигатора — только слепые прыжки (×4 к сроку)" }])}
@@ -324,6 +336,7 @@ function inspShip(f, ctx) {
       meta: bodyName ? `орбита ${esc(bodyName)}` : f.sys && !f.inWarp ? "точка Мандевилля" : "",
       data: f.sys ? { pick: "system", id: f.sys } : null
     }))}
+    ${freeMoveBox}
     ${protDockHtml}`;
   let tabCourse;
   if (plan) {
@@ -340,15 +353,20 @@ function inspShip(f, ctx) {
         <button type="button" data-act="ship-direct"><i class="fa-solid ${plan.direct ? "fa-route" : "fa-bolt"}"></i>${plan.direct ? "По маршрутам" : "Напрямую"}</button>
         <button type="button" data-act="ship-uncourse" class="bad"><i class="fa-solid fa-xmark"></i>Сбросить</button>
       </div>
-      ${isGM ? `<div class="sx-btns main"><button type="button" data-act="ship-exec" class="go"><i class="fa-solid fa-hurricane"></i>Начать варп-переход</button></div>`
-        : shared ? ixNote("Курс передан Мастеру — переход начнёт он.", "call")
-        : `<div class="sx-btns main"><button type="button" data-act="ship-send"><i class="fa-solid fa-paper-plane"></i>Передать курс Мастеру</button></div>`}
+      ${isGM ? `<div class="sx-btns main">
+          <button type="button" data-act="ship-exec" class="go" data-tooltip="Полный варп-переход с проверками Навигатора, стабильности и столкновений"><i class="fa-solid fa-hurricane"></i>Варп-переход</button>
+          <button type="button" data-act="ship-exec-free" data-tooltip="Перейти в систему назначения сразу, без бросков и проверок"><i class="fa-solid fa-location-arrow"></i>Без проверки</button>
+        </div>`
+        : `<div class="sx-btns main">
+            ${shared ? "" : `<button type="button" data-act="ship-send"><i class="fa-solid fa-paper-plane"></i>Передать Мастеру</button>`}
+            ${f.canMove ? `<button type="button" data-act="ship-exec-free" class="go" data-tooltip="Перейти в систему назначения без проверки (при активном Мастере)"><i class="fa-solid fa-location-arrow"></i>Без проверки</button>` : ""}
+          </div>${shared ? ixNote("Курс передан Мастеру — или нажмите «Без проверки» для свободного перехода.", "call") : ""}`}
     </div>`;
   } else {
-    tabCourse = f.canMove && !f.inWarp && f.sys
+    tabCourse = (f.canMove && !f.inWarp && f.sys
       ? `${ixNote(D.course === f.id ? "Выберите систему назначения на карте сектора · Esc — отмена." : "Курс прокладывается по известным варп-маршрутам; без них — прямым прыжком.", D.course === f.id ? "call" : "")}
          <div class="sx-btns main"><button type="button" data-act="ship-course" class="${D.course === f.id ? "on" : "go"}"><i class="fa-solid fa-route"></i>${D.course === f.id ? "Выбор цели…" : "Проложить курс"}</button></div>`
-      : ixNote(f.inWarp ? "Корабль в варпе." : "Курс прокладывает капитан корабля или Мастер.");
+      : ixNote(f.inWarp ? "Корабль в варпе — выберите систему ниже, чтобы вывести его без проверки." : "Курс прокладывает капитан корабля или Мастер.")) + freeMoveBox;
   }
   return ixFrame({
     key: "ship", kind: "ship", accent: f.color,

@@ -99,6 +99,7 @@ export const RT = {
   ctx: null,
   busy: false,
   mapT: null,
+  lastRenderW: 0,
   jumpSeen: null,
   jumpT: null,
   svCam: null,

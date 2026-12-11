@@ -77,11 +77,9 @@
   --sx-sys-key:     #ffe59c;
   --sx-ruler:       #76f0c8;
 
-  /* Градация подложки сектора и компаса */
-  --sx-bg-filter:      saturate(0.96) brightness(0.92) contrast(1.08);
-  --sx-compass-filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.90));
-  --sx-astro-frame-op: 0.56;
-  --sx-vig-tint:       rgba(12, 34, 26, 0.22);
+  /* Безфильтровая 7-темная атмосферная вуаль пустоты (60 FPS поверх WebGL) */
+  --sx-void-tint:      rgba(8, 28, 22, 0.24);
+  --sx-vig-tint:       rgba(12, 34, 26, 0.24);
 
   /* Активная кнопка / CTA (благородный приглушённый реликвариевый рельеф) */
   --sx-pri-fg:      #0e150e;
@@ -150,10 +148,8 @@ html.wh-theme-night .wh-extr-menu.sx-menu {
   --sx-sys-key:     #ffd0d6;
   --sx-ruler:       #88ccff;
 
-  --sx-bg-filter:      hue-rotate(36deg) saturate(1.18) brightness(0.86) contrast(1.14);
-  --sx-compass-filter: saturate(0.45) hue-rotate(175deg) brightness(1.00) contrast(1.10) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.94));
-  --sx-astro-frame-op: 0.58;
-  --sx-vig-tint:       rgba(14, 28, 66, 0.28);
+  --sx-void-tint:      rgba(8, 22, 62, 0.34);
+  --sx-vig-tint:       rgba(14, 28, 66, 0.30);
 
   --sx-pri-fg:      #fff4f5;
   --sx-pri-bg:      linear-gradient(180deg, #c22e3c 0%, #78141e 100%);
@@ -221,10 +217,8 @@ html.wh-theme-chaos .wh-extr-menu.sx-menu {
   --sx-sys-key:     #ffd68a;
   --sx-ruler:       #ff9c82;
 
-  --sx-bg-filter:      hue-rotate(-145deg) saturate(1.24) brightness(0.84) contrast(1.14);
-  --sx-compass-filter: hue-rotate(-16deg) saturate(1.22) brightness(0.95) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.94));
-  --sx-astro-frame-op: 0.56;
-  --sx-vig-tint:       rgba(64, 14, 14, 0.28);
+  --sx-void-tint:      rgba(56, 10, 10, 0.32);
+  --sx-vig-tint:       rgba(64, 14, 14, 0.30);
 
   --sx-pri-fg:      #1a0504;
   --sx-pri-bg:      linear-gradient(180deg, #dc9a56 0%, #984620 100%);
@@ -292,10 +286,8 @@ html.wh-theme-chaos.wh-accent-nurgle .wh-extr-menu.sx-menu {
   --sx-sys-key:     #f4ee98;
   --sx-ruler:       #c4f078;
 
-  --sx-bg-filter:      hue-rotate(-58deg) saturate(1.16) brightness(0.88) contrast(1.10);
-  --sx-compass-filter: hue-rotate(28deg) saturate(0.96) brightness(0.95) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.94));
-  --sx-astro-frame-op: 0.58;
-  --sx-vig-tint:       rgba(34, 52, 16, 0.28);
+  --sx-void-tint:      rgba(26, 44, 12, 0.30);
+  --sx-vig-tint:       rgba(34, 52, 16, 0.30);
 
   --sx-pri-fg:      #0e1605;
   --sx-pri-bg:      linear-gradient(180deg, #c2cc6a 0%, #7c8a36 100%);
@@ -363,9 +355,7 @@ html.wh-theme-chaos.wh-accent-tzeentch .wh-extr-menu.sx-menu {
   --sx-sys-key:     #ffe59c;
   --sx-ruler:       #76ecff;
 
-  --sx-bg-filter:      hue-rotate(24deg) saturate(1.30) brightness(0.90) contrast(1.14);
-  --sx-compass-filter: saturate(1.18) brightness(1.04) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.94));
-  --sx-astro-frame-op: 0.58;
+  --sx-void-tint:      rgba(14, 24, 72, 0.32);
   --sx-vig-tint:       rgba(16, 30, 82, 0.30);
 
   --sx-pri-fg:      #0c091c;
@@ -434,9 +424,7 @@ html.wh-theme-chaos.wh-accent-slaanesh .wh-extr-menu.sx-menu {
   --sx-sys-key:     #ffe5ac;
   --sx-ruler:       #f6a4ff;
 
-  --sx-bg-filter:      hue-rotate(112deg) saturate(1.20) brightness(0.88) contrast(1.12);
-  --sx-compass-filter: hue-rotate(-56deg) saturate(0.88) brightness(1.00) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.94));
-  --sx-astro-frame-op: 0.58;
+  --sx-void-tint:      rgba(48, 12, 60, 0.30);
   --sx-vig-tint:       rgba(58, 16, 70, 0.30);
 
   --sx-pri-fg:      #1a051d;
@@ -505,10 +493,8 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   --sx-sys-key:     #ffd48e;
   --sx-ruler:       #f2c478;
 
-  --sx-bg-filter:      hue-rotate(-118deg) saturate(0.88) brightness(0.86) contrast(1.14);
-  --sx-compass-filter: sepia(0.18) saturate(1.08) brightness(0.96) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.94));
-  --sx-astro-frame-op: 0.56;
-  --sx-vig-tint:       rgba(54, 34, 18, 0.26);
+  --sx-void-tint:      rgba(36, 22, 10, 0.28);
+  --sx-vig-tint:       rgba(54, 34, 18, 0.28);
 
   --sx-pri-fg:      #180e04;
   --sx-pri-bg:      linear-gradient(180deg, #dcb464 0%, #986d2a 100%);
@@ -517,95 +503,107 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   2. КОРПУС ШТОРКИ, НИЖНИЙ ЯЗЫЧОК И ШАПКА КОМАНДНОГО МОСТИКА
+   2. КОРПУС ШТОРКИ, КРЫЛАТЫЙ ЗАМОК И ШАПКА КОМАНДНОГО МОСТИКА (9-SLICE АРТ)
    ═══════════════════════════════════════════════════════════════════════════ */
 #wh-sector {
   color: var(--sx-ink);
 }
 
 #wh-sector .sx-panel {
-  border: 2px solid var(--sx-edge);
-  border-top: none;
-  border-radius: 0 0 8px 8px;
-  background:
-    linear-gradient(180deg, var(--sx-bg-1) 0%, var(--sx-bg-0) 68%),
-    url("../../assets/rogue-trader/ui/rt-hud-plate-bg.webp") center / 260px repeat;
-  background-blend-mode: normal, soft-light;
-  box-shadow:
-    0 22px 64px rgba(0, 0, 0, 0.94),
-    0 0 28px var(--sx-rim-glow),
-    inset 0 -1px 0 var(--sx-edge-hi);
+  box-sizing: border-box;
+  border: 0 solid transparent;
+  border-radius: 0 0 6px 6px;
+  padding: 0 7px 7px;
+  background: var(--sx-bg-0);
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 0 var(--rt-chat-panel-biw, 11px) var(--rt-chat-panel-biw, 11px) var(--rt-chat-panel-biw, 11px);
+  border-image-repeat: stretch;
+  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.94);
 }
-
 #wh-sector .sx-panel::after {
-  left: 36px;
-  right: 36px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--sx-edge) 12%, var(--sx-acc) 50%, var(--sx-edge) 88%, transparent);
-  box-shadow: 0 0 10px var(--sx-acc-glow);
+  display: none;
 }
 
-/* Нижний язычок «Свернуть» — в унисон с верхней крылатой балкой */
+/* Нижний замок «Свернуть» — кованая пластина + 7-темные фракционные крылья */
 #wh-sector .sx-handle-close {
-  padding: 4px 22px 6px;
+  position: absolute;
+  padding: 6px 28px 7px;
   gap: 10px;
   font: 700 calc(11.5px + var(--wfz, 0px)) var(--f-engrave);
   letter-spacing: 0.22em;
   color: var(--sx-edge-hi);
-  border: 1.5px solid var(--sx-edge);
-  border-top: none;
-  border-radius: 0 0 6px 6px;
-  background:
-    url("../../assets/rogue-trader/ui/rt-hud-plate-bg.webp") center / 180px repeat,
-    linear-gradient(180deg, var(--sx-head-0), var(--sx-bg-0));
-  background-blend-mode: soft-light, normal;
-  box-shadow:
-    0 8px 20px rgba(0, 0, 0, 0.9),
-    inset 0 -1px 0 var(--sx-edge-soft),
-    inset 0 0 12px var(--sx-acc-dim);
-  transition: border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 10px;
+  border-image-repeat: stretch;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.88);
+  transition: color 0.16s ease, box-shadow 0.16s ease;
 }
+#wh-sector .sx-handle-close::before,
+#wh-sector .sx-handle-close::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 34px;
+  height: 22px;
+  translate: 0 -50%;
+  pointer-events: none;
+  background: var(--rt-finial-url, url("../../assets/rogue-trader/ui/rt-wing-finial.webp")) center / contain no-repeat;
+}
+#wh-sector .sx-handle-close::before { left: -30px; }
+#wh-sector .sx-handle-close::after  { right: -30px; transform: scaleX(-1); }
 #wh-sector .sx-handle-close i {
   color: var(--sx-acc);
   font-size: 10px;
 }
 #wh-sector .sx-handle-close:hover {
   color: #ffffff;
-  border-color: var(--sx-edge-hi);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.94), 0 0 14px var(--sx-acc-glow);
 }
 
-/* Шапка Картографа */
+/* Шапка Картографа — живописная 7-темная кованая переборка cs-header */
 #wh-sector .sx-head {
   position: relative;
-  min-height: 58px;
+  min-height: 60px;
   padding: 7px 16px;
-  gap: 14px;
+  gap: 12px;
   border-bottom: 1.5px solid var(--sx-edge);
   background:
-    linear-gradient(90deg, var(--sx-acc-dim) 0%, transparent 28%, transparent 72%, var(--sx-acc-dim) 100%),
-    linear-gradient(180deg, var(--sx-head-0) 0%, var(--sx-head-1) 100%),
-    var(--cs-header-url, none) center / cover no-repeat;
-  background-blend-mode: normal, normal, soft-light;
+    linear-gradient(180deg, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.44) 100%),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / 100% 100% no-repeat;
   box-shadow:
-    inset 0 -1px 0 rgba(0, 0, 0, 0.8),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.82),
     inset 0 1px 0 var(--sx-edge-soft),
-    0 4px 18px rgba(0, 0, 0, 0.55);
+    0 4px 18px rgba(0, 0, 0, 0.58);
 }
 
-/* Герб династии / печать картографа в шапке */
+/* Герб династии / медальон Ордо Картографика в кованой оправе rt-chat-ico-frame */
 #wh-sector :is(.sx-crest, .sx-crest-ph) {
-  width: 42px;
-  height: 42px;
-  border: 1.5px solid var(--sx-edge-hi);
-  background: radial-gradient(circle at 42% 35%, var(--sx-bg-2), var(--sx-bg-0) 78%);
+  width: 46px;
+  height: 46px;
+  padding: 5px;
+  border: none;
+  clip-path: none;
+  background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat;
   color: var(--sx-edge-hi);
-  box-shadow: inset 0 0 12px var(--sx-acc-dim), 0 0 10px rgba(0, 0, 0, 0.85);
+  box-shadow: none;
+}
+#wh-sector .sx-crest-ph img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: none;
+  display: block;
 }
 #wh-sector .sx-title-t small {
   color: var(--sx-acc);
   letter-spacing: 0.24em;
-  opacity: 0.9;
+  opacity: 0.92;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 #wh-sector .sx-title-t b {
   color: var(--sx-ink-hi);
@@ -614,22 +612,24 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 14px var(--sx-rim-glow);
 }
 
-/* Селектор сектора и кнопка «+» */
+/* Селектор сектора и кнопка «+» — 9-slice ниша и кнопка */
 #wh-sector .sx-sec-pick {
-  height: 28px;
-  padding: 0 26px 0 10px;
-  border-radius: 2px;
-  border: 1px solid var(--sx-edge);
-  background:
-    linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  height: 30px;
+  padding: 0 26px 0 11px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
   color: var(--sx-ink-hi);
-  font: 700 calc(14px + var(--wfz, 0px)) var(--f-engrave);
+  font: 700 calc(13.5px + var(--wfz, 0px)) var(--f-engrave);
   letter-spacing: 0.06em;
-  box-shadow: inset 0 1px 0 var(--sx-edge-soft), 0 2px 6px rgba(0, 0, 0, 0.65);
+  box-shadow: none;
 }
 #wh-sector .sx-sec-pick:hover,
 #wh-sector .sx-sec-pick:focus {
-  border-color: var(--sx-edge-hi);
   color: #ffffff;
   box-shadow: 0 0 10px var(--sx-acc-glow);
 }
@@ -640,34 +640,35 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   color: var(--sx-ink);
 }
 #wh-sector .sx-sec-add {
-  width: 28px;
-  height: 28px;
-  border-radius: 2px;
-  border: 1px solid var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  width: 30px;
+  height: 30px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
   color: var(--sx-edge-hi);
-  box-shadow: inset 0 1px 0 var(--sx-edge-soft);
+  box-shadow: none;
 }
 #wh-sector .sx-sec-add:hover {
   color: #ffffff;
-  border-color: var(--sx-acc);
-  background: var(--sx-bg-2);
-  box-shadow: 0 0 10px var(--sx-acc-glow);
+  box-shadow: inset 0 0 10px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
 }
 
-/* Телеметрия систем/миров в шапке (перекрываем жёсткий #e8d298 !important из sector-polish.css) */
+/* Телеметрия систем/миров в шапке — живописные мини-пластины cs-mini-plate */
 #wh-sector .sx-stats {
-  gap: 6px;
+  gap: 5px;
 }
 #wh-sector .sx-stats span {
   position: relative;
-  padding: 4px 10px;
-  border-radius: 2px;
-  border: 1px solid var(--sx-edge-soft);
-  border-top: 2px solid var(--sx-edge);
-  background:
-    linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 8px rgba(0, 0, 0, 0.6);
+  padding: 5px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 6px 8px stretch;
+  box-shadow: none;
 }
 #wh-sector .sx-stats b {
   color: var(--sx-ink-hi) !important;
@@ -676,9 +677,6 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 }
 #wh-sector .sx-stats small {
   color: var(--sx-ink-dim);
-}
-#wh-sector .sx-stats span.gold {
-  border-top-color: var(--sx-acc);
 }
 #wh-sector .sx-stats span.gold b {
   color: var(--sx-edge-hi) !important;
@@ -689,23 +687,26 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   text-shadow: none !important;
 }
 
-/* Поле поиска систем */
+/* Поле поиска систем — углублённая 9-slice ниша rt-chat-well */
 #wh-sector .sx-search {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 2px;
-  border: 1px solid var(--sx-edge-soft);
-  background: var(--sx-well);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.8), 0 1px 0 var(--sx-edge-soft);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  height: 33px;
+  padding: 0 11px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  box-shadow: none;
+  transition: box-shadow 0.16s ease;
 }
 #wh-sector .sx-search:focus-within {
-  border-color: var(--sx-acc);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85), 0 0 10px var(--sx-acc-glow);
+  box-shadow: 0 0 10px var(--sx-acc-glow);
 }
 #wh-sector .sx-search i {
   color: var(--sx-acc);
-  opacity: 0.85;
+  opacity: 0.9;
 }
 #wh-sector .sx-search input {
   color: var(--sx-ink-hi);
@@ -722,14 +723,14 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  height: 32px;
-  padding: 0 15px;
-  border-radius: 2px;
-  border: 1px solid var(--sx-edge);
-  background: var(--sx-card-1);
+  height: 34px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: var(--sx-ink);
   letter-spacing: 0.12em;
-  transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition: color 0.15s ease, box-shadow 0.15s ease;
 }
 #wh-sector .sx-tabs a::before {
   content: "";
@@ -737,100 +738,91 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   inset: 0;
   z-index: -1;
   background: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") center / 100% 100% no-repeat;
-  filter: var(--cs-tab-flt, none);
-  opacity: 0.72;
+  opacity: 0.88;
   pointer-events: none;
 }
 #wh-sector .sx-tabs a i {
   color: var(--sx-edge-hi);
-  opacity: 0.88;
+  opacity: 0.9;
 }
 #wh-sector .sx-tabs a:hover {
   color: #ffffff;
-  border-color: var(--sx-edge-hi);
   box-shadow: 0 0 10px var(--sx-rim-glow);
 }
 #wh-sector .sx-tabs a.active {
   color: #ffffff;
-  border-color: var(--sx-edge-hi);
   box-shadow: inset 0 -2px 0 var(--sx-acc), 0 0 14px var(--sx-acc-glow);
 }
 #wh-sector .sx-tabs a.active::before {
   background-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp");
-  filter: var(--cs-tab-act-flt, none);
-  opacity: 0.92;
+  opacity: 1;
 }
 #wh-sector .sx-tabs a.active i {
   color: var(--sx-acc-hi);
 }
 
-/* Кнопка «Редактор карты» (ГМ) */
+/* Кнопка «Редактор карты» (ГМ) — 9-slice кованая клавиша */
 #wh-sector :is(.sx-tabs a, .sx-editbtn) {
   white-space: nowrap;
   flex-shrink: 0;
 }
 #wh-sector .sx-editbtn {
-  height: 32px;
-  padding: 0 13px;
-  border-radius: 2px;
-  border: 1px dashed var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
-  color: var(--sx-ink-dim);
-  transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  height: 34px;
+  padding: 0 15px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  color: var(--sx-ink);
+  transition: color 0.15s ease, box-shadow 0.15s ease;
 }
 @media (max-width: 1360px) {
-  #wh-sector :is(.sx-tabs a, .sx-editbtn) { padding: 0 10px; font-size: calc(10.5px + var(--wfz, 0px)); }
+  #wh-sector :is(.sx-tabs a, .sx-editbtn) { padding: 0 11px; font-size: calc(10.5px + var(--wfz, 0px)); }
 }
 #wh-sector .sx-editbtn:hover {
-  color: var(--sx-ink-hi);
-  border-color: var(--sx-edge-hi);
-  border-style: solid;
+  color: #ffffff;
+  box-shadow: inset 0 0 10px var(--sx-rim-glow);
 }
 #wh-sector .sx-editbtn.on {
-  color: var(--sx-on-fg);
-  background: var(--sx-on-bg);
-  border: 1px solid var(--sx-acc-hi);
-  box-shadow: 0 0 14px var(--sx-acc-glow);
+  color: var(--sx-acc-hi);
+  box-shadow: inset 0 0 16px var(--sx-acc-dim), 0 0 14px var(--sx-acc-glow);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   3. ХОЛСТ КАРТЫ СЕКТОРА, 7-ТЕМНАЯ АСТРОЛЯБИЯ И SVG-КАРТОГРАФИЯ
+   3. ХОЛСТ КАРТЫ СЕКТОРА (60 FPS БЕЗ GPU-ФИЛЬТРОВ) И ЖИВОПИСНЫЕ ОБЪЕКТЫ SVG
    ═══════════════════════════════════════════════════════════════════════════ */
 #wh-sector .sx-mapwrap {
   background: var(--sx-void);
+  contain: strict;
 }
 #wh-sector.is-edit .sx-mapwrap {
   box-shadow: inset 0 0 0 2px var(--sx-acc);
 }
 
-/* 7-темная обрамляющая астролябия Rogue Trader по периметру карты сектора
-   (центр карты мягко вырезан радиальной маской — звёзды и маршруты не забиваются) */
+/* Без экранных режимов наложения и радиальных масок поверх WebGL — стабильные 60 FPS */
 #wh-sector .sx-mapwrap:not(.in-sys)::before {
-  content: "" !important;
-  display: block !important;
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: var(--ssx-bg-url, url("../../assets/rogue-trader/ui/rt-star-chart-bg.webp")) center / cover no-repeat;
-  opacity: var(--sx-astro-frame-op, 0.44);
-  mix-blend-mode: screen;
-  -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 50%, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.22) 52%, rgba(0, 0, 0, 0.94) 100%);
-  mask-image: radial-gradient(ellipse 68% 64% at 50% 50%, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.22) 52%, rgba(0, 0, 0, 0.94) 100%);
+  display: none !important;
 }
 #wh-sector .sx-mapwrap:not(.in-sys)::after {
-  background:
-    radial-gradient(ellipse at 50% 50%, transparent 48%, var(--sx-vig-tint) 76%, rgba(0, 0, 0, 0.78) 100%);
+  background: radial-gradient(ellipse at 50% 50%, transparent 52%, var(--sx-vig-tint) 82%, rgba(0, 0, 0, 0.72) 100%);
   box-shadow: inset 0 0 0 1px var(--sx-edge-soft);
 }
 
-/* Фон и сетка SVG-карты */
+/* Фон, 7-темная безфильтровая вуаль пустоты и сетка SVG-карты */
 #wh-sector .sx-bg {
   fill: var(--sx-void);
 }
 #wh-sector .sx-bgimg {
-  filter: var(--sx-bg-filter);
+  filter: none !important;
   opacity: 0.94;
+  pointer-events: none;
+}
+#wh-sector .sx-void-tint {
+  fill: var(--sx-void-tint);
+  pointer-events: none;
 }
 #wh-sector .sx-grid line {
   stroke: var(--sx-grid-ln);
@@ -879,7 +871,29 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   fill: rgba(2, 5, 8, 0.42);
 }
 
-/* Периметр сектора — 7-темная гравированная кромка */
+/* Живописные космические феномены (zone-*.webp вместо SVG feTurbulence) */
+#wh-sector .sx-zone .zone-art {
+  pointer-events: none;
+  opacity: 0.86;
+}
+#wh-sector .sx-zone.z-warpstorm .zone-art { opacity: 0.92; }
+#wh-sector .sx-zone.z-chaos .zone-art     { opacity: 0.88; }
+#wh-sector .sx-zone.z-void .zone-art      { opacity: 0.92; }
+#wh-sector .sx-zone.z-hazard .zone-art    { opacity: 0.95; }
+#wh-sector .sx-zone.z-hazard .body {
+  stroke: #d9a046;
+  stroke-opacity: 0.22;
+  stroke-width: 1px;
+  stroke-dasharray: 5 5;
+}
+#wh-sector .sx-zone:hover .body,
+#wh-sector .sx-zone.sel .body {
+  stroke-opacity: 0.92;
+  stroke-width: 1.6px;
+  stroke-dasharray: none;
+}
+
+/* Периметр сектора — 7-темная гравированная кромка (без тяжёлого drop-shadow) */
 #wh-sector .sx-sector .ticks {
   stroke: var(--sx-sec-ticks);
   stroke-width: 5px;
@@ -888,6 +902,7 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sx-sector .inner {
   stroke: var(--sx-sec-inner);
   stroke-width: 1.45px;
+  filter: none;
 }
 #wh-sector .sx-sector .hairline {
   stroke: var(--sx-sec-hair);
@@ -906,7 +921,7 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sx-sub-name {
   fill: color-mix(in srgb, var(--c, #c49e56) 54%, var(--sx-ink-hi));
   font-family: var(--f-engrave);
-  opacity: 0.68;
+  opacity: 0.72;
 }
 
 /* Варп-маршруты */
@@ -916,15 +931,38 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sx-route.r-uncharted path.ln { stroke: var(--sx-route-uc); stroke-width: 1.05px; stroke-opacity: 0.62; }
 #wh-sector .sx-route.corridor path.ln    { stroke: var(--sx-route-cor); stroke-width: 2.3px; stroke-opacity: 0.96; }
 
-/* Звёзды, кольца ключевых миров, протекторат, целеуказатель и подписи */
-#wh-sector .sx-sys .kring  { stroke: var(--sx-edge-hi); stroke-width: 1.2px; opacity: 0.94; }
-#wh-sector .sx-sys .kring2 { stroke: var(--sx-edge); stroke-width: 0.9px; opacity: 0.78; }
-#wh-sector .sx-sys .ktick  { stroke: var(--sx-edge-hi); stroke-width: 1.05px; opacity: 0.82; }
-#wh-sector .sx-sys .pring  { stroke: var(--sx-acc); stroke-width: 1.15px; opacity: 0.88; }
-#wh-sector .sx-sys .reticle {
+/* Живописные звёзды, кольца, чёрные дыры, печати и подсветка drop-target */
+#wh-sector .sx-sys :is(.star-art, .bh-art, .lost-art, .key-art, .prot-art, .reticle-art) {
+  pointer-events: none;
+}
+#wh-sector .sx-sys .star-art.cool {
+  opacity: 0.42;
+}
+#wh-sector .sx-sys .core {
+  opacity: 0.62;
+  stroke: none;
+}
+#wh-sector .sx-sys .core.spectral {
+  opacity: 0.92;
+}
+#wh-sector .sx-sys .core2 {
+  stroke: none;
+}
+#wh-sector .sx-sys:hover .halo {
+  opacity: 1;
+  filter: none;
+}
+#wh-sector .sx-sys.drop-target .hitc {
+  fill: var(--sx-acc-dim);
   stroke: var(--sx-acc-hi);
-  stroke-width: 1.75px;
-  filter: drop-shadow(0 0 5px var(--sx-acc-glow));
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+}
+#wh-sector .sx-drag-line {
+  stroke: var(--sx-acc-hi);
+  stroke-width: 2px;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
 }
 #wh-sector .sx-sys-name {
   fill: var(--sx-sys-lbl);
@@ -950,27 +988,43 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sx-course-lbl {
   fill: var(--sx-acc-hi);
 }
+
+/* Живописные миниатюры кораблей и перетаскивание на карте */
+#wh-sector .sx-ship {
+  cursor: grab;
+}
+#wh-sector .sx-ship.dragging {
+  cursor: grabbing;
+}
+#wh-sector .sx-ship .disc {
+  fill: color-mix(in srgb, var(--c) 20%, rgba(4, 7, 14, 0.72));
+  stroke: var(--c);
+  stroke-width: 1.5px;
+  stroke-opacity: 0.88;
+  filter: none;
+}
+#wh-sector .sx-ship .ship-art {
+  pointer-events: none;
+}
 #wh-sector .sx-ship .nm-bg {
-  fill: var(--sx-well);
+  fill: rgba(5, 8, 16, 0.90);
   stroke: color-mix(in srgb, var(--c) 70%, var(--sx-edge-hi));
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   4. ПЛАВАЮЩИЙ HUD КАРТЫ (КАРТУШ, РОЗА ВЕТРОВ, СЛОИ, ЗУМ, ЛЕГЕНДА, РЕДАКТОР)
+   4. ПЛАВАЮЩИЙ HUD КАРТЫ (ЖИВОПИСНЫЙ КАРТУШ, РОЗА ВЕТРОВ, 9-SLICE ПУЛЬТЫ)
    ═══════════════════════════════════════════════════════════════════════════ */
-
-/* Роза ветров — живописный латунный компас Rogue Trader */
 #wh-sector .sx-compass {
   left: 14px;
   bottom: 12px;
   width: 108px;
   height: 108px;
-  opacity: 0.92;
+  opacity: 0.94;
   z-index: 3;
   overflow: visible;
 }
 #wh-sector .sx-compass .compass-art {
-  filter: var(--sx-compass-filter);
+  filter: none;
 }
 #wh-sector .sx-compass .rim {
   fill: none;
@@ -990,97 +1044,105 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   stroke-linejoin: round;
 }
 
-/* Картуш (Ordo Cartographica) — двойная реликвариевая табличка */
+/* Живописный кованый картуш Ordo Cartographica (rt-sector-cartouche.webp) */
+#wh-sector .sx-cartouche {
+  left: 10px;
+  top: 8px;
+  z-index: 5;
+}
 #wh-sector .sx-cart-in {
   position: relative;
-  padding: 9px 24px 10px;
-  border: 1.5px solid var(--sx-edge);
-  outline: 1px solid var(--sx-edge-soft);
-  outline-offset: 3px;
-  border-radius: 2px;
-  background:
-    url("../../assets/rogue-trader/ui/rt-hud-plate-bg.webp") center / 200px repeat,
-    linear-gradient(180deg, var(--sx-card-0), var(--sx-card-1));
-  background-blend-mode: soft-light, normal;
-  box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.84),
-    inset 0 1px 0 var(--sx-edge-soft),
-    inset 0 0 18px var(--sx-acc-dim);
+  min-width: 356px;
+  gap: 2px;
+  padding: 26px 78px 25px;
+  border: none;
+  outline: none;
+  border-radius: 0;
+  background: url("../../assets/rogue-trader/ui/rt-sector-cartouche.webp") center / 100% 100% no-repeat;
+  box-shadow: none;
 }
 #wh-sector .sx-cart-in::before,
 #wh-sector .sx-cart-in::after {
-  content: "";
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  width: 4px;
-  border-top: 1.5px solid var(--sx-acc);
-  border-bottom: 1.5px solid var(--sx-acc);
-  pointer-events: none;
-  opacity: 0.8;
+  display: none;
 }
-#wh-sector .sx-cart-in::before { left: 5px; border-left: 1.5px solid var(--sx-acc); }
-#wh-sector .sx-cart-in::after  { right: 5px; border-right: 1.5px solid var(--sx-acc); }
 #wh-sector .sx-cart-in small {
   color: var(--sx-acc);
-  letter-spacing: 0.28em;
+  font-size: calc(8.5px + var(--wfz, 0px));
+  line-height: 1.15;
+  letter-spacing: 0.22em;
+  text-shadow: 0 1px 3px #000000;
 }
 #wh-sector .sx-cart-in b {
   color: var(--sx-ink-hi);
-  text-shadow: 0 1px 4px #000000, 0 0 16px var(--sx-rim-glow);
+  font-size: 19px;
+  line-height: 1.12;
+  letter-spacing: 0.12em;
+  text-shadow: 0 2px 5px #000000, 0 0 14px var(--sx-rim-glow);
 }
 #wh-sector .sx-cart-in em {
   color: var(--sx-ink-dim);
+  font-size: calc(10px + var(--wfz, 0px));
+  line-height: 1.2;
+  text-shadow: 0 1px 3px #000000;
 }
 
-/* Кнопка возврата из системы к сектору */
+/* Кнопка возврата из системы к сектору — 9-slice кованая клавиша */
 #wh-sector .sx-back {
-  margin-top: 8px;
-  padding: 5px 14px;
-  border-radius: 2px;
-  border: 1px solid var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  margin-top: 6px;
+  padding: 6px 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
   color: var(--sx-edge-hi);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.78), inset 0 1px 0 var(--sx-edge-soft);
-  transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.78);
+  transition: color 0.15s ease, box-shadow 0.15s ease;
 }
 #wh-sector .sx-back:hover {
   color: #ffffff;
-  border-color: var(--sx-acc);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.84), 0 0 12px var(--sx-acc-glow);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.84), inset 0 0 12px var(--sx-acc-dim), 0 0 12px var(--sx-acc-glow);
 }
 
-/* Тактические слои карты и дальномер */
+/* Тактические слои карты и дальномер — 9-slice лоток и клавиши */
 #wh-sector .sx-overlays {
   gap: 4px;
-  padding: 3px;
-  border: 1px solid var(--sx-edge-soft);
-  border-radius: 3px;
-  background: rgba(3, 6, 8, 0.78);
+  padding: 5px 6px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.78);
 }
 #wh-sector .sx-ov-btn {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 2px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
   color: var(--sx-ink-dim);
-  border: 1px solid var(--sx-edge-soft);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
-  transition: border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+  transition: color 0.14s ease, box-shadow 0.14s ease;
 }
 #wh-sector .sx-ov-btn i {
   color: var(--sx-edge-hi);
-  opacity: 0.85;
+  opacity: 0.88;
 }
 #wh-sector .sx-ov-btn:hover {
   color: var(--sx-ink-hi);
-  border-color: var(--sx-edge-hi);
+  box-shadow: inset 0 0 10px var(--sx-rim-glow);
 }
 #wh-sector .sx-ov-btn.on {
-  color: var(--sx-on-fg);
-  background: var(--sx-on-bg);
-  border-color: var(--sx-acc);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 10px var(--sx-acc-glow);
+  color: var(--sx-acc-hi);
+  box-shadow: inset 0 0 14px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
 }
 #wh-sector .sx-ov-btn.on i {
   color: var(--sx-acc-hi);
@@ -1088,56 +1150,71 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 }
 
 #wh-sector .sx-ruler-box {
-  border-radius: 2px;
-  border: 1px solid var(--sx-ruler);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  padding: 6px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 8px;
+  border-image-repeat: stretch;
   color: var(--sx-ink);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.82), 0 0 12px var(--sx-acc-dim);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.82);
 }
 #wh-sector .sx-ruler-box i,
 #wh-sector .sx-ruler-box b {
   color: var(--sx-ruler);
 }
 
-/* Кнопки зума карты и пульта слоя системы */
+/* Кнопки зума карты и пульта слоя системы — 9-slice кованые клавиши */
 #wh-sector .sx-mapctl a,
 #wh-sector .sv-ctl a {
-  width: 32px;
-  height: 32px;
-  border-radius: 3px;
-  border: 1px solid var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  width: 34px;
+  height: 34px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
   color: var(--sx-edge-hi);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.78), inset 0 1px 0 var(--sx-edge-soft);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.78);
 }
 #wh-sector .sx-mapctl a:hover,
 #wh-sector .sv-ctl a:hover {
-  border-color: var(--sx-acc);
   color: #ffffff;
-  background: var(--sx-bg-2);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.85), 0 0 10px var(--sx-acc-glow);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.85), inset 0 0 10px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
 }
 
-/* Легенда и подсказки */
+/* Легенда и подсказки — 9-slice кованые пластины */
 #wh-sector .sx-leg-btn {
-  padding: 5px 12px;
-  border-radius: 2px;
+  padding: 6px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
   color: var(--sx-ink);
-  border: 1px solid var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.78);
 }
 #wh-sector .sx-leg-btn:hover,
 #wh-sector .sx-leg-btn.on {
   color: var(--sx-edge-hi);
-  border-color: var(--sx-acc);
+  box-shadow: inset 0 0 12px var(--sx-acc-dim), 0 6px 16px rgba(0, 0, 0, 0.82);
 }
 #wh-sector .sx-leg-body {
-  padding: 8px 14px 12px;
-  border-radius: 2px;
-  border: 1px solid var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-card-1));
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.88), inset 0 1px 0 var(--sx-edge-soft);
+  padding: 12px 16px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: var(--rt-chat-panel-biw, 11px);
+  border-image-repeat: stretch;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.88);
 }
 #wh-sector .sx-leg-sec b {
   color: var(--sx-acc);
@@ -1160,24 +1237,32 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   border-color: var(--sx-edge-hi);
 }
 #wh-sector .sx-hint {
-  border-radius: 2px;
+  padding: 7px 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
   color: var(--sx-ink);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
-  border: 1px solid var(--sx-edge);
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 8px;
+  border-image-repeat: stretch;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.8);
 }
 #wh-sector .sx-hint i {
   color: var(--sx-acc);
 }
 
-/* Всплывающая карточка сканирования у курсора */
+/* Всплывающая карточка сканирования у курсора — 9-slice реликвариевая рамка */
 #wh-sector .sv-hover {
-  border-radius: 2px;
-  background:
-    linear-gradient(180deg, var(--sx-card-0), var(--sx-card-1));
-  border: 1px solid var(--sx-edge);
-  border-left: 3px solid var(--oc, var(--sx-acc));
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.86), 0 0 12px var(--sx-acc-dim);
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.9);
 }
 #wh-sector .sv-hover b {
   color: var(--sx-ink-hi);
@@ -1192,56 +1277,57 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 /* Панель инструментов редактора карты (ГМ) */
 #wh-sector .sx-tools {
   padding: 7px 6px;
-  gap: 4px;
-  border-right: 1px solid var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-head-0), var(--sx-bg-0));
+  gap: 5px;
+  border-right: 1.5px solid var(--sx-edge);
+  background:
+    linear-gradient(180deg, rgba(4, 7, 12, 0.52), rgba(3, 5, 10, 0.78)),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center top / cover no-repeat;
 }
 #wh-sector .sx-tool {
-  border-radius: 2px;
+  border: 0 solid transparent;
+  border-radius: 0;
   color: var(--sx-ink-dim);
-  border: 1px solid var(--sx-edge-soft);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
 }
 #wh-sector .sx-tool:hover {
   color: #ffffff;
-  border-color: var(--sx-edge-hi);
-  background: var(--sx-bg-2);
+  box-shadow: inset 0 0 10px var(--sx-rim-glow);
 }
 #wh-sector .sx-tool.active {
-  color: var(--sx-on-fg);
-  background: var(--sx-on-bg);
-  border-color: var(--sx-acc-hi);
-  box-shadow: 0 0 10px var(--sx-acc-glow);
+  color: var(--sx-acc-hi);
+  box-shadow: inset 0 0 14px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
 }
 #wh-sector .sx-tools-sep {
   background: var(--sx-edge-soft);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   5. ПРАВАЯ ПАНЕЛЬ — РЕЛИКВАРИЕВОЕ ДОСЬЕ ИНСПЕКТОРА (.sx-insp / .ix)
+   5. ПРАВАЯ ПАНЕЛЬ — ЖИВОПИСНОЕ ДОСЬЕ ИНСПЕКТОРА (.sx-insp / .ix)
    ═══════════════════════════════════════════════════════════════════════════ */
 #wh-sector .sx-insp {
   border-left: 1.5px solid var(--sx-edge);
   background:
-    linear-gradient(180deg, var(--sx-card-0) 0%, var(--sx-bg-0) 74%),
-    var(--cs-canvas-url, none) center top / cover no-repeat;
-  background-blend-mode: normal, soft-light;
+    linear-gradient(180deg, rgba(4, 8, 12, 0.42) 0%, rgba(3, 6, 10, 0.68) 100%),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center top / cover no-repeat;
   box-shadow: inset 8px 0 22px rgba(0, 0, 0, 0.65);
   color: var(--sx-ink);
 }
 
 #wh-sector .ix-head {
-  padding: 11px 14px 0;
-  border-bottom: 1px solid var(--sx-edge);
+  padding: 12px 14px 0;
+  border-bottom: 1.5px solid var(--sx-edge);
   background:
-    linear-gradient(90deg, var(--sx-acc-dim), transparent 55%),
-    linear-gradient(180deg, var(--sx-head-0) 0%, var(--sx-head-1) 100%);
+    linear-gradient(180deg, rgba(0, 0, 0, 0.16) 0%, rgba(0, 0, 0, 0.54) 100%),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center top / cover no-repeat;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.62);
 }
 #wh-sector .ix-head::before {
   width: 3px;
   background: linear-gradient(180deg, var(--ac, var(--sx-acc)), transparent);
-  box-shadow: 0 0 8px var(--sx-acc-glow);
 }
 #wh-sector .ix-crumbs {
   color: var(--sx-ink-faint);
@@ -1262,19 +1348,29 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .ix-title em {
   color: var(--sx-ink-dim);
 }
-#wh-sector .ix-seal {
-  border: 1.5px solid var(--sx-edge-hi);
-  color: var(--sx-edge-hi);
-  background: radial-gradient(circle, var(--sx-bg-2), var(--sx-bg-0) 78%);
-  box-shadow: inset 0 0 12px var(--sx-acc-dim);
-}
+#wh-sector .ix-seal,
 #wh-sector .ix-sw {
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--c, var(--sx-edge)) 14%, var(--sx-bg-0));
+  width: 46px;
+  height: 46px;
+  padding: 5px;
+  border: none;
+  border-radius: 0;
+  clip-path: none;
+  color: var(--sx-edge-hi);
+  background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+#wh-sector .ix-seal-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: none;
+  display: block;
 }
 #wh-sector .ix-img {
-  border-color: var(--ac, var(--sx-edge));
-  background: var(--sx-bg-0);
+  padding: 4px;
+  border: none;
+  background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat;
 }
 
 /* Отметки-бейджи */
@@ -1300,48 +1396,48 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   background: var(--sx-danger-bg);
 }
 
-/* Панель действий досье */
+/* Панель действий досье — живописные 9-slice кнопки rt-chat-btn */
 #wh-sector .ix-acts button {
   height: 44px;
-  border-radius: 2px;
+  border: 0 solid transparent;
+  border-radius: 0;
   color: var(--sx-edge-hi);
-  border: 1px solid var(--sx-edge);
-  background:
-    url("../../assets/rogue-trader/ui/rt-hud-plate-bg.webp") center / 140px repeat,
-    linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
-  background-blend-mode: soft-light, normal;
-  box-shadow: inset 0 1px 0 var(--sx-edge-soft);
-  transition: border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  box-shadow: none;
+  transition: color 0.14s ease, box-shadow 0.14s ease;
 }
 #wh-sector .ix-acts button:hover {
   color: #ffffff;
-  border-color: var(--sx-acc);
-  box-shadow: 0 0 10px var(--sx-acc-glow);
+  box-shadow: inset 0 0 12px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
 }
 #wh-sector .ix-acts button.pri {
-  color: var(--sx-pri-fg);
-  border-color: var(--sx-edge-hi);
-  background: var(--sx-pri-bg);
-  box-shadow: 0 0 12px var(--sx-rim-glow);
+  color: #ffffff;
+  box-shadow: inset 0 0 16px var(--sx-rim-glow), 0 0 12px var(--sx-rim-glow);
+}
+#wh-sector .ix-acts button.pri i {
+  color: var(--sx-edge-hi);
 }
 #wh-sector .ix-acts button.pri:hover {
-  color: var(--sx-pri-fg);
-  filter: brightness(1.12);
+  color: #ffffff;
+  box-shadow: inset 0 0 20px var(--sx-acc-dim), 0 0 14px var(--sx-acc-glow);
 }
 #wh-sector .ix-acts button.on {
-  color: var(--sx-on-fg);
-  border-color: var(--sx-acc-hi);
-  background: var(--sx-on-bg);
+  color: var(--sx-acc-hi);
+  box-shadow: inset 0 0 14px var(--sx-acc-dim);
 }
 #wh-sector .ix-acts button.bad {
   color: var(--sx-danger);
-  border-color: color-mix(in srgb, var(--sx-danger) 60%, transparent);
+  box-shadow: inset 0 0 10px var(--sx-danger-bg);
 }
 
 /* Вкладки досье */
 #wh-sector .ix-tabs {
   border-top-color: var(--sx-edge-soft);
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(0, 0, 0, 0.36);
 }
 #wh-sector .ix-tabs a {
   color: var(--sx-ink-dim);
@@ -1363,22 +1459,20 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   border-radius: 2px;
 }
 
-/* Заголовки секций досье — живописная реликвариевая плашка cs-sec-bar */
+/* Заголовки секций досье — живописная 9-slice реликвариевая плашка cs-sec-bar */
 #wh-sector .ix-sec h4,
 #wh-sector .sx-insp h4 {
   position: relative;
   margin: 0 0 8px;
-  padding: 5px 10px 4px;
-  border: 1px solid var(--sx-edge-soft);
-  border-left: 2.5px solid var(--sx-acc);
-  border-radius: 2px;
-  background:
-    linear-gradient(90deg, var(--sx-card-0) 0%, var(--sx-well) 100%),
-    url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") center / cover no-repeat;
-  background-blend-mode: normal, soft-light;
+  padding: 6px 14px 5px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch;
   color: var(--sx-edge-hi);
   letter-spacing: 0.16em;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  box-shadow: none;
 }
 #wh-sector .ix-sec h4::after {
   display: none;
@@ -1389,21 +1483,20 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   color: var(--sx-ink-dim);
 }
 
-/* Карточки KPI в досье и Протекторате */
+/* Карточки KPI в досье и Протекторате — живописные 9-slice пластины cs-mini-plate */
 #wh-sector .ix-kpis span,
 #wh-sector .sx-kpis span {
-  border-radius: 2px;
-  border: 1px solid var(--sx-edge-soft);
-  border-top: 2px solid var(--sx-acc);
-  background:
-    linear-gradient(180deg, var(--sx-card-0), var(--sx-well)),
-    url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") center / cover no-repeat;
-  background-blend-mode: normal, soft-light;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 3px 8px rgba(0, 0, 0, 0.5);
+  padding: 8px 6px 7px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 6px 8px stretch;
+  box-shadow: none;
 }
 #wh-sector .ix-kpis b,
 #wh-sector .sx-kpis b {
   color: var(--sx-ink-hi);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
 }
 #wh-sector .ix-kpis small,
 #wh-sector .sx-kpis small {
@@ -1436,9 +1529,14 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 }
 
 #wh-sector .ix-grp {
-  border-radius: 2px;
-  border-color: var(--sx-edge-soft);
-  background: var(--sx-well);
+  border: 0 solid transparent;
+  border-radius: 0;
+  padding: 4px;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 7px 9px;
+  border-image-repeat: stretch;
 }
 #wh-sector .ix-grp > summary {
   color: var(--sx-ink-hi);
@@ -1449,16 +1547,22 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   color: var(--sx-acc);
 }
 
+/* Карточки субсекторов — 9-slice кованая табличка с цветной полоской фракции */
 #wh-sector .ix-card {
-  border-radius: 2px;
-  border: 1px solid var(--sx-edge-soft);
-  border-left: 3px solid var(--c);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 16%, var(--sx-card-0)), var(--sx-card-1));
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
-  transition: border-color 0.14s ease, transform 0.14s ease;
+  position: relative;
+  padding: 9px 11px 9px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 7px 9px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 var(--c, var(--sx-edge));
+  transition: box-shadow 0.14s ease, transform 0.14s ease;
 }
 #wh-sector .ix-card:hover {
-  border-color: color-mix(in srgb, var(--c) 76%, #ffffff);
+  box-shadow: inset 4px 0 0 color-mix(in srgb, var(--c) 82%, #ffffff), 0 0 12px var(--sx-acc-dim);
   transform: translateY(-1px);
 }
 #wh-sector .ix-card b  { color: var(--sx-ink-hi); }
@@ -1470,20 +1574,30 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   background: var(--sx-void);
 }
 #wh-sector .ix-filter {
-  border-radius: 2px;
-  border-color: var(--sx-edge-soft);
-  background: var(--sx-well);
+  border: 0 solid transparent;
+  border-radius: 0;
+  padding: 2px 10px;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
 }
 #wh-sector .ix-filter:focus-within {
-  border-color: var(--sx-acc);
+  box-shadow: 0 0 10px var(--sx-acc-glow);
 }
 #wh-sector .ix-filter i { color: var(--sx-acc); }
 #wh-sector .ix-filter input { color: var(--sx-ink-hi); }
 
 #wh-sector .sx-res span {
-  border-radius: 2px;
-  border-color: var(--sx-edge-soft);
-  background: var(--sx-well);
+  padding: 5px 8px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
 }
 #wh-sector .sx-res img,
 #wh-sector .sv-imp img,
@@ -1497,24 +1611,46 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sx-res b     { color: var(--sx-ink-hi); }
 
 #wh-sector .sx-desc {
+  padding: 10px 13px;
   color: var(--sx-ink);
-  border-left: 2.5px solid var(--sx-acc);
-  background: var(--sx-well);
+  border: 0 solid transparent;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 8px 10px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 var(--sx-acc);
 }
 #wh-sector .ix-note.call,
 #wh-sector .sx-callout {
-  border-color: var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  padding: 9px 12px;
+  border: 0 solid transparent;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 7px 9px;
+  border-image-repeat: stretch;
   color: var(--sx-ink);
 }
 #wh-sector .ix-note.rule {
-  border-left-color: var(--ac, var(--sx-acc));
-  background: var(--sx-well);
+  padding: 8px 12px;
+  border: 0 solid transparent;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 7px 9px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 var(--ac, var(--sx-acc));
   color: var(--sx-ink);
 }
 #wh-sector .sx-course-box {
-  border-color: var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  padding: 12px 13px;
+  border: 0 solid transparent;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
 }
 #wh-sector .sx-secret-box,
 #wh-sector .sx-secret {
@@ -1528,11 +1664,15 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 
 #wh-sector .ix-art-card {
   background: radial-gradient(circle at 46% 42%, var(--sx-bg-2) 0%, var(--sx-bg-0) 68%, #020305 100%);
-  border-color: var(--sx-edge);
-  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.88), 0 0 16px var(--sx-acc-dim);
+  border: 0 solid transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.88);
 }
 #wh-sector .ix-art-card::after {
-  border-color: var(--sx-edge-soft);
+  display: none;
 }
 #wh-sector .ix-loc-banner {
   border-color: var(--sx-edge);
@@ -1544,60 +1684,80 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   color: var(--sx-edge-hi);
 }
 
-/* Поля, пресеты размера и кнопки в инспекторе */
+/* Поля, пресеты размера и кнопки в инспекторе — 9-slice металл */
 #wh-sector .sx-gm {
   border-color: var(--sx-edge-soft);
   background: var(--sx-well);
 }
 #wh-sector .sx-fld :is(input[type="text"], input[type="number"], select, textarea),
 #wh-sector .sx-shipplace :is(select, input[type="text"]) {
+  padding-left: 8px;
+  padding-right: 8px;
   color: var(--sx-ink-hi);
-  background: var(--sx-well);
-  border-color: var(--sx-edge-soft);
-  border-radius: 2px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
 }
-#wh-sector .sx-fld :is(input, select, textarea):focus {
-  border-color: var(--sx-acc);
+#wh-sector .sx-fld :is(input, select, textarea):focus,
+#wh-sector .sx-shipplace select:focus {
+  box-shadow: 0 0 10px var(--sx-acc-glow);
   outline: none;
 }
 #wh-sector .sx-btns button,
 #wh-sector .sx-shipplace button {
-  border-radius: 2px;
+  border: 0 solid transparent;
+  border-radius: 0;
   color: var(--sx-edge-hi);
-  border-color: var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  transition: color 0.14s ease, box-shadow 0.14s ease;
 }
 #wh-sector .sx-btns button:hover,
 #wh-sector .sx-shipplace button:hover {
   color: #ffffff;
-  border-color: var(--sx-acc);
-  box-shadow: 0 0 10px var(--sx-acc-glow);
+  box-shadow: inset 0 0 12px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
 }
-#wh-sector .sx-btns button.go {
-  color: var(--sx-pri-fg);
-  border-color: var(--sx-edge-hi);
-  background: var(--sx-pri-bg);
+#wh-sector .sx-btns button.go,
+#wh-sector .sx-shipplace button.go {
+  color: #ffffff;
+  box-shadow: inset 0 0 16px var(--sx-rim-glow), 0 0 10px var(--sx-rim-glow);
+}
+#wh-sector .sx-btns button.go i,
+#wh-sector .sx-shipplace button.go i {
+  color: var(--sx-edge-hi);
 }
 #wh-sector .sx-btns button.on {
-  color: var(--sx-on-fg);
-  border-color: var(--sx-acc-hi);
-  background: var(--sx-on-bg);
+  color: var(--sx-acc-hi);
+  box-shadow: inset 0 0 16px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
+}
+#wh-sector .sx-btns button.bad {
+  color: var(--sx-danger);
+  box-shadow: inset 0 0 10px var(--sx-danger-bg);
 }
 #wh-sector .sx-size-presets button {
-  border-radius: 2px;
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
-  border-color: var(--sx-edge-soft);
+  padding: 6px 8px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
 }
 #wh-sector .sx-size-presets button b { color: var(--sx-edge-hi); }
 #wh-sector .sx-size-presets button small { color: var(--sx-ink-dim); }
 #wh-sector .sx-size-presets button:hover {
-  border-color: var(--sx-edge-hi);
-  background: var(--sx-bg-2);
+  box-shadow: inset 0 0 12px var(--sx-rim-glow);
 }
 #wh-sector .sx-size-presets button.on {
-  border-color: var(--sx-acc);
-  background: linear-gradient(180deg, var(--sx-acc-dim), var(--sx-well));
-  box-shadow: inset 0 0 0 1px var(--sx-acc-dim);
+  box-shadow: inset 0 0 14px var(--sx-acc-dim), 0 0 8px var(--sx-acc-glow);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1609,21 +1769,19 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .px-left {
   border-right: 1.5px solid var(--sx-edge);
   background:
-    linear-gradient(180deg, var(--sx-card-0) 0%, var(--sx-bg-0) 74%),
-    var(--cs-canvas-url, none) center top / cover no-repeat;
-  background-blend-mode: normal, soft-light;
+    linear-gradient(180deg, rgba(4, 8, 12, 0.44) 0%, rgba(3, 6, 10, 0.72) 100%),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center top / cover no-repeat;
 }
 #wh-sector .px-center {
   background:
-    radial-gradient(ellipse at 50% 0%, var(--sx-acc-dim), transparent 56%),
-    linear-gradient(180deg, var(--sx-bg-1) 0%, var(--sx-bg-0) 100%);
+    linear-gradient(180deg, rgba(4, 8, 12, 0.56) 0%, rgba(2, 5, 9, 0.80) 100%),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center / cover no-repeat;
 }
 #wh-sector .px-right {
   border-left: 1.5px solid var(--sx-edge);
   background:
-    linear-gradient(180deg, var(--sx-card-0) 0%, var(--sx-bg-0) 74%),
-    var(--cs-canvas-url, none) center top / cover no-repeat;
-  background-blend-mode: normal, soft-light;
+    linear-gradient(180deg, rgba(4, 8, 12, 0.44) 0%, rgba(3, 6, 10, 0.72) 100%),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center top / cover no-repeat;
 }
 
 /* Династия и Фактор Прибыли */
@@ -1631,23 +1789,26 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   border-bottom-color: var(--sx-edge-soft);
 }
 #wh-sector .px-crest {
-  border: 1.5px solid var(--sx-edge-hi);
+  border: none;
+  padding: 5px;
   color: var(--sx-edge-hi);
-  background: radial-gradient(circle, var(--sx-bg-2), var(--sx-bg-0) 78%);
-  box-shadow: inset 0 0 16px var(--sx-acc-dim);
+  background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat;
+  box-shadow: none;
 }
 #wh-sector .px-dyn-t small { color: var(--sx-acc); }
 #wh-sector .px-dyn-t b     { color: var(--sx-ink-hi); }
 #wh-sector .px-dyn-t em    { color: var(--sx-ink-dim); }
 
 #wh-sector .px-pf-box {
-  border-radius: 3px;
-  border: 1.5px solid var(--sx-edge);
-  background:
-    url("../../assets/rogue-trader/ui/rt-hud-plate-bg.webp") center / 180px repeat,
-    linear-gradient(135deg, var(--sx-acc-dim), var(--sx-card-1) 68%);
-  background-blend-mode: soft-light, normal;
-  box-shadow: inset 0 1px 0 var(--sx-edge-soft), 0 6px 16px rgba(0, 0, 0, 0.55);
+  padding: 11px 13px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
 }
 #wh-sector .px-pf-val {
   border-right-color: var(--sx-edge-soft);
@@ -1662,39 +1823,44 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .px-pf-acts button,
 #wh-sector .px-cycle-acts button,
 #wh-sector .px-w-acts button {
-  border-radius: 2px;
+  border: 0 solid transparent;
+  border-radius: 0;
   color: var(--sx-edge-hi);
-  border-color: var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
 }
 #wh-sector .px-pf-acts button:hover,
 #wh-sector .px-cycle-acts button:hover,
 #wh-sector .px-w-acts button:hover {
   color: #ffffff;
-  border-color: var(--sx-acc);
-  box-shadow: 0 0 8px var(--sx-acc-glow);
+  box-shadow: inset 0 0 10px var(--sx-acc-dim), 0 0 8px var(--sx-acc-glow);
 }
 #wh-sector .px-pf-acts button.go,
 #wh-sector .px-cycle-acts button.go {
-  color: var(--sx-pri-fg);
-  border-color: var(--sx-edge-hi);
-  background: var(--sx-pri-bg);
+  color: #ffffff;
+  box-shadow: inset 0 0 14px var(--sx-rim-glow);
 }
 #wh-sector .px-cycle-acts button.on,
 #wh-sector .px-w-acts button.on {
-  color: var(--sx-on-fg);
-  border-color: var(--sx-acc-hi);
-  background: var(--sx-on-bg);
+  color: var(--sx-acc-hi);
+  box-shadow: inset 0 0 14px var(--sx-acc-dim);
 }
 
 #wh-sector .px-cycle-box {
-  border-radius: 3px;
-  border-color: var(--sx-edge-soft);
-  background: var(--sx-well);
+  padding: 10px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 8px 10px;
+  border-image-repeat: stretch;
 }
 #wh-sector .px-cycle-box.ready {
-  border-color: var(--sx-acc);
-  box-shadow: inset 0 0 16px var(--sx-acc-dim);
+  box-shadow: inset 0 0 18px var(--sx-acc-dim);
 }
 #wh-sector .px-cycle-top i { color: var(--sx-acc); }
 #wh-sector .px-cycle-top b { color: var(--sx-edge-hi); }
@@ -1709,22 +1875,24 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   box-shadow: inset 2.5px 0 0 var(--sx-acc);
 }
 #wh-sector .px-mini {
-  border-radius: 2px;
-  border-color: var(--sx-edge-soft);
-  background: var(--sx-well);
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
   color: var(--sx-ink-dim);
 }
 #wh-sector .px-mini:hover {
   color: #ffffff;
-  border-color: var(--sx-acc);
+  box-shadow: inset 0 0 10px var(--sx-acc-dim);
 }
 #wh-sector .px-mini.add {
   color: var(--sx-edge-hi);
-  border-color: var(--sx-edge);
 }
 #wh-sector .px-mini.add:hover {
-  color: var(--sx-on-fg);
-  background: var(--sx-on-bg);
+  color: var(--sx-acc-hi);
 }
 
 #wh-sector .px-chead > b {
@@ -1732,19 +1900,22 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 #wh-sector .px-filter a {
-  border-radius: 2px;
+  padding: 5px 11px;
+  border: 0 solid transparent;
+  border-radius: 0;
   color: var(--sx-ink-dim);
-  border-color: var(--sx-edge-soft);
-  background: var(--sx-well);
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
 }
 #wh-sector .px-filter a:hover {
   color: var(--sx-ink-hi);
-  border-color: var(--sx-edge);
 }
 #wh-sector .px-filter a.on {
-  color: var(--sx-on-fg);
-  background: var(--sx-on-bg);
-  border-color: var(--sx-acc-hi);
+  color: var(--sx-acc-hi);
+  box-shadow: inset 0 0 14px var(--sx-acc-dim);
 }
 
 #wh-sector .px-sys > header {
@@ -1753,63 +1924,68 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .px-sys > header span { color: var(--sx-ink-hi); }
 #wh-sector .px-sys > header em   { color: var(--sx-ink-dim); }
 
-/* Карточки миров Протектората */
+/* Карточки миров Протектората — 9-slice кованая панель rt-chat-panel */
 #wh-sector .px-world {
-  border-radius: 3px;
-  border: 1px solid var(--sx-edge-soft);
-  background:
-    url("../../assets/rogue-trader/ui/rt-hud-plate-bg.webp") center / 220px repeat,
-    linear-gradient(180deg, var(--sx-card-0), var(--sx-card-1));
-  background-blend-mode: soft-light, normal;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  padding: 12px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.56);
+  transition: box-shadow 0.15s ease;
 }
 #wh-sector .px-world:hover {
-  border-color: var(--sx-edge);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.7), inset 0 0 12px var(--sx-rim-glow);
 }
 #wh-sector .px-world.cap {
-  border-color: var(--sx-edge-hi);
-  box-shadow: 0 0 0 1px var(--sx-acc-dim), 0 6px 18px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 0 18px var(--sx-acc-dim), 0 6px 18px rgba(0, 0, 0, 0.65);
 }
 #wh-sector .px-w-head b { color: var(--sx-ink-hi); }
 #wh-sector .px-w-head b i { color: var(--sx-edge-hi); }
 #wh-sector .px-w-head small { color: var(--sx-ink-dim); }
-#wh-sector .px-w-lbl { color: var(--sx-acc); opacity: 0.82; }
+#wh-sector .px-w-lbl { color: var(--sx-acc); opacity: 0.85; }
+#wh-sector .px-raw,
+#wh-sector .px-imp {
+  padding: 4px 8px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+  color: var(--sx-ink);
+}
 #wh-sector .px-raw {
-  border-radius: 2px;
   color: var(--sx-ink-dim);
-  border-color: var(--sx-edge-soft);
-  background: var(--sx-well);
 }
 #wh-sector .px-raw:hover {
   color: #ffffff;
-  border-color: var(--sx-edge-hi);
+  box-shadow: inset 0 0 8px var(--sx-rim-glow);
 }
 #wh-sector .px-raw.on {
   color: #ffffff;
-  border-color: var(--sx-acc);
-  background: linear-gradient(180deg, var(--sx-acc-dim), var(--sx-well));
+  box-shadow: inset 0 0 12px var(--sx-acc-dim);
 }
 #wh-sector .px-raw.on i { color: var(--sx-acc-hi); }
-#wh-sector .px-imp {
-  border-radius: 2px;
-  color: var(--sx-ink);
-  border-color: var(--sx-edge-soft);
-  background: var(--sx-well);
-}
 
 /* Правая колонка Протектората (Баланс, Контракты, Указы, Флот, Кризисы, Летопись) */
 #wh-sector .px-tabs {
-  background: var(--sx-head-0);
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.48)),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / cover no-repeat;
   border-bottom-color: var(--sx-edge);
 }
 #wh-sector .sx-balgrp h4 {
   margin: 10px 0 6px;
-  padding: 4px 8px;
-  border: 1px solid var(--sx-edge-soft);
-  border-left: 2.5px solid var(--sx-acc);
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--sx-card-0), var(--sx-well));
+  padding: 6px 14px 5px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch;
   color: var(--sx-edge-hi);
   letter-spacing: 0.16em;
 }
@@ -1839,33 +2015,37 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 
 #wh-sector .px-contract,
 #wh-sector .px-edict,
-#wh-sector .px-hist {
-  border-radius: 2px;
-  border-color: var(--sx-edge-soft);
-  border-left-color: var(--sx-edge-hi);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+#wh-sector .px-hist,
+#wh-sector .px-crisis-card {
+  padding: 10px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 8px 10px;
+  border-image-repeat: stretch;
+  box-shadow: inset 3px 0 0 var(--sx-edge-hi);
 }
 #wh-sector .px-crisis-card {
-  border-radius: 2px;
-  border-color: color-mix(in srgb, var(--sx-danger) 60%, transparent);
-  border-left-color: var(--sx-danger);
-  background: var(--sx-danger-bg);
+  box-shadow: inset 3px 0 0 var(--sx-danger), inset 0 0 16px var(--sx-danger-bg);
 }
 #wh-sector .px-crisis-card.sev-low {
-  border-color: var(--sx-edge);
-  border-left-color: var(--sx-edge-hi);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  box-shadow: inset 3px 0 0 var(--sx-edge-hi);
 }
 #wh-sector .px-cr-opts button {
-  border-radius: 2px;
+  border: 0 solid transparent;
+  border-radius: 0;
   color: var(--sx-edge-hi);
-  border-color: var(--sx-edge);
-  background: var(--sx-well);
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
 }
 #wh-sector .px-cr-opts button:hover {
   color: #ffffff;
-  border-color: var(--sx-acc);
-  background: var(--sx-acc-dim);
+  box-shadow: inset 0 0 12px var(--sx-acc-dim);
 }
 #wh-sector .px-costs label {
   border-radius: 2px;
@@ -1879,54 +2059,78 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   7. ДИАЛОГИ И КОНТЕКСТНЫЕ МЕНЮ ПРОТЕКТОРАТА И КАРТОГРАФА
+   7. ДИАЛОГИ И КОНТЕКСТНЫЕ МЕНЮ ПРОТЕКТОРАТА И КАРТОГРАФА (9-SLICE АРТ)
    ═══════════════════════════════════════════════════════════════════════════ */
 .warhammer-dbc.wh-sx-dlg {
-  border: 1.5px solid var(--sx-edge);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.92), 0 0 20px var(--sx-rim-glow);
+  border: 0 solid transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: var(--rt-chat-panel-biw, 11px);
+  border-image-repeat: stretch;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.92);
 }
 .warhammer-dbc.wh-sx-dlg .window-header {
-  background: linear-gradient(180deg, var(--sx-head-0), var(--sx-head-1));
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.5)),
+    var(--cs-header-url, url("../../assets/rogue-trader/sheet/cs-header-imperium.webp")) center / cover no-repeat;
   color: var(--sx-edge-hi);
   border-bottom: 1px solid var(--sx-edge);
   font-family: var(--f-engrave);
 }
 .warhammer-dbc.wh-sx-dlg .window-content {
   color: var(--sx-ink);
-  background: linear-gradient(180deg, var(--sx-bg-1), var(--sx-bg-0));
+  background:
+    linear-gradient(180deg, rgba(4, 8, 12, 0.52), rgba(3, 6, 10, 0.78)),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp")) center / cover no-repeat;
   font-family: var(--f-label);
 }
 .warhammer-dbc.wh-sx-dlg :is(input[type="text"], input[type="number"], select, textarea) {
   color: var(--sx-ink-hi);
-  background: var(--sx-well);
-  border-color: var(--sx-edge-soft);
-  border-radius: 2px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
 }
 .warhammer-dbc.wh-sx-dlg .dialog-buttons button {
-  border-radius: 2px;
+  border: 0 solid transparent;
+  border-radius: 0;
   color: var(--sx-edge-hi);
-  border-color: var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-well));
+  background: transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
 }
 .warhammer-dbc.wh-sx-dlg .dialog-buttons button:hover {
   color: #ffffff;
-  border-color: var(--sx-acc);
-  box-shadow: 0 0 10px var(--sx-acc-glow);
+  box-shadow: inset 0 0 12px var(--sx-acc-dim), 0 0 10px var(--sx-acc-glow);
 }
 .px-acq-banner {
-  border-radius: 2px;
-  border-color: var(--sx-edge);
-  background: linear-gradient(180deg, var(--sx-acc-dim), var(--sx-well));
+  border: 0 solid transparent;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 7px 9px;
+  border-image-repeat: stretch;
 }
 .px-acq-banner b {
   color: var(--sx-edge-hi);
   font-family: var(--f-data);
 }
 .wh-extr-menu.sx-menu {
-  background: linear-gradient(180deg, var(--sx-card-0), var(--sx-bg-0));
-  border: 1.5px solid var(--sx-edge);
+  padding: 6px;
+  background: transparent;
+  border: 0 solid transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: 10px;
+  border-image-repeat: stretch;
   color: var(--sx-ink);
-  border-radius: 3px;
+  border-radius: 0;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.9);
 }
 .wh-extr-menu.sx-menu .wh-extr-head {
@@ -1942,25 +2146,30 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   8. СЛОЙ ЗВЁЗДНОЙ СИСТЕМЫ (.sx-sysview) — ЖИВОПИСНЫЕ ПЛАНЕТЫ И ЗВЁЗДЫ RT
+   8. СЛОЙ ЗВЁЗДНОЙ СИСТЕМЫ (.sx-sysview) — 60 FPS И ЖИВОПИСНЫЕ ПЛАНЕТЫ RT
    ═══════════════════════════════════════════════════════════════════════════ */
 #wh-sector .sx-sysview {
   background: var(--sx-void);
 }
 #wh-sector .sx-sysview .sv-bg {
-  filter: var(--sx-bg-filter);
+  filter: none !important;
   opacity: 0.94;
 }
 #wh-sector .sx-sysview::before {
-  opacity: 0.56;
-  -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 50%, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.28) 54%, rgba(0, 0, 0, 0.96) 100%);
-  mask-image: radial-gradient(ellipse 68% 64% at 50% 50%, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.28) 54%, rgba(0, 0, 0, 0.96) 100%);
+  z-index: 0;
+  opacity: 0.28;
+  pointer-events: none;
 }
 #wh-sector .sx-sysview::after {
-  background: radial-gradient(ellipse at 50% 50%, var(--ssx-chart-tint, var(--sx-vig-tint)) 0%, transparent 50%, rgba(2, 5, 7, 0.78) 100%);
+  background: radial-gradient(ellipse at 50% 50%, var(--sx-void-tint) 0%, transparent 52%, rgba(2, 5, 7, 0.76) 100%);
+}
+#wh-sector .sv-bio {
+  stroke: var(--sx-acc-dim);
+  fill: none;
+  opacity: 0.34;
 }
 
-/* Живописная звезда в центре системы с класс-специфичным спектром */
+/* Живописная звезда в центре системы */
 #wh-sector .sv-sun.art-sun .disk {
   overflow: visible;
   background: none;
@@ -1978,12 +2187,11 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   max-width: none;
   pointer-events: auto;
   user-select: none;
-  filter: var(--sf, none) drop-shadow(0 0 calc(var(--d) * 0.28) var(--c));
-  transition: transform 0.22s ease, filter 0.22s ease;
+  filter: var(--sf, none);
+  transition: transform 0.22s ease;
 }
 #wh-sector .sv-sun.art-sun:hover .sun-img {
   transform: scale(1.06);
-  filter: var(--sf, none) brightness(1.16) drop-shadow(0 0 calc(var(--d) * 0.42) var(--c));
 }
 #wh-sector .sv-sun.art-sun.k-blackHole .sun-img {
   width: 152%;
@@ -1999,7 +2207,7 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   pointer-events: none;
 }
 
-/* Живописные планеты, луны и газовые гиганты на орбитах */
+/* Живописные планеты, луны и газовые гиганты на орбитах (без per-frame filter) */
 #wh-sector .sv-glyph.art.pl-art {
   width: var(--sz, 36px);
   height: var(--sz, 36px);
@@ -2009,19 +2217,11 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   height: calc(var(--sz, 56px) * 1.18);
 }
 #wh-sector .sv-glyph.art.pl-art img {
-  filter:
-    drop-shadow(0 0 7px color-mix(in srgb, var(--atm, transparent) 52%, transparent))
-    drop-shadow(0 4px 10px rgba(0, 0, 0, 0.90));
-  transition: transform 0.18s ease, filter 0.18s ease;
-}
-#wh-sector .sv-glyph.art.pl-art.is-exotic img {
-  filter:
-    hue-rotate(48deg) saturate(1.18)
-    drop-shadow(0 0 9px rgba(196, 138, 240, 0.58))
-    drop-shadow(0 4px 10px rgba(0, 0, 0, 0.90));
+  filter: none;
+  transition: transform 0.18s ease;
 }
 #wh-sector .sv-glyph.art.pl-art.unsc img {
-  filter: saturate(0.38) brightness(0.72) contrast(1.06) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+  opacity: 0.62;
 }
 #wh-sector .sv-body.main .sv-rt-halo {
   width: calc(var(--sz, 38px) + 16px);
@@ -2038,11 +2238,19 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sv-moon:hover .sv-glyph.art.pl-art img {
   scale: 1.08;
 }
-#wh-sector .sv-body.sel .sv-glyph.art.pl-art img {
-  filter:
-    brightness(1.14)
-    drop-shadow(0 0 12px var(--ssx-halo-hi, var(--sx-edge-hi)))
-    drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+#wh-sector .sv-body.sel .sv-rt-halo {
+  border-color: var(--sx-acc-hi);
+  box-shadow: 0 0 14px var(--sx-acc-glow);
+}
+
+/* Живописный спрайт корабля на орбите внутри системы */
+#wh-sector .sv-ship .sv-ship-art {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  border: none;
+  pointer-events: none;
+  transform: rotate(-28deg);
 }
 
 /* Усиленная глубина и чёткость иконок в списках, досье и Протекторате */
@@ -2050,50 +2258,32 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
   transform: scale(1.12);
 }
 #wh-sector .sv-ico.spr.sun-ico img {
-  filter: var(--sf, none) drop-shadow(0 0 4px var(--c, #e9c46a));
+  filter: var(--sf, none);
 }
 
 /* Витрина живописной планеты / звезды в правом досье */
 #wh-sector .ix-art-card.ix-planet-card {
   width: 158px;
   height: 158px;
-  border: 1.5px solid var(--sx-edge);
-  background:
-    radial-gradient(circle at 42% 38%, color-mix(in srgb, var(--atm, var(--sx-acc)) 22%, var(--sx-bg-2)) 0%, var(--sx-bg-0) 64%, #020305 100%);
-  box-shadow:
-    inset 0 0 28px rgba(0, 0, 0, 0.88),
-    0 0 22px color-mix(in srgb, var(--atm, var(--sx-acc)) 32%, transparent);
+  background: radial-gradient(circle at 42% 38%, color-mix(in srgb, var(--atm, var(--sx-acc)) 22%, var(--sx-bg-2)) 0%, var(--sx-bg-0) 64%, #020305 100%);
 }
 #wh-sector .ix-art-card.ix-planet-card img {
   width: 82%;
   height: 82%;
-  filter:
-    drop-shadow(0 0 14px color-mix(in srgb, var(--atm, var(--sx-acc)) 46%, transparent))
-    drop-shadow(0 8px 18px rgba(0, 0, 0, 0.92));
 }
 #wh-sector .ix-art-card.ix-planet-card.is-gas img {
   width: 90%;
   height: 90%;
 }
-#wh-sector .ix-art-card.ix-planet-card.is-exotic img {
-  filter: hue-rotate(48deg) saturate(1.18) drop-shadow(0 0 14px rgba(196, 138, 240, 0.52)) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.92));
-}
 #wh-sector .ix-art-card.ix-star-card {
   width: 154px;
   height: 154px;
-  border: 1.5px solid color-mix(in srgb, var(--c, var(--sx-edge)) 68%, var(--sx-edge));
   background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--c, #e9c46a) 26%, var(--sx-bg-1)) 0%, var(--sx-bg-0) 68%, #020305 100%);
-  box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.85), 0 0 24px color-mix(in srgb, var(--c, #e9c46a) 34%, transparent);
 }
 #wh-sector .ix-art-card.ix-star-card img {
   width: 84%;
   height: 84%;
-  filter: var(--sf, none) drop-shadow(0 0 16px var(--c, #e9c46a));
-}
-
-/* Лёгкое благородное свечение контура сектора на обзорной карте */
-#wh-sector .sx-sector .inner {
-  filter: drop-shadow(0 0 5px var(--sx-acc-dim));
+  filter: var(--sf, none);
 }
 
 /* Разнесение планет по квадрантам (работает и в движении, и на паузе / wh-anim-off) */
@@ -2157,5 +2347,3 @@ html.wh-theme-chaos.wh-accent-undivided .wh-extr-menu.sx-menu {
 #wh-sector .sv-body.far .sv-lbl {
   opacity: 0.78;
 }
-
-

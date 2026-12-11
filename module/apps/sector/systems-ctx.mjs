@@ -4,7 +4,7 @@
 
 import { SYSTEM_FEATURES, INHABITANTS, RESOURCE_TYPES } from "../../constants/star-system.mjs";
 import { effRes, visibleImps } from "../../constants/star-view.mjs";
-import { fleetList, canCommand, orbitShip, planCourse, legFormula } from "../sector-fleet.mjs";
+import { fleetList, canCommand, orbitShip, moveShipFree, planCourse, legFormula } from "../sector-fleet.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
 import {
   NS, ROUTE_KINDS, PRIMARY_ID, atlas, rawEnvelope, atlasEntries,
@@ -246,6 +246,27 @@ export async function handleSectorFleetSocket(data, requester) {
     ui.notifications.info(`${requester.name} проложил курс «${ship.name}» → ${nodes[to]?.name || game.actors.get(to)?.name || "?"}. Карта сектора → корабль → «Начать варп-переход».`);
   } else if (data.op === "clearPlan") {
     if (A.plan?.ship === shipId) { A.plan = null; await saveTarget(A); }
+  } else if (data.op === "freeMove") {
+    const to = String(data.to || "");
+    if (!to) return;
+    const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+    const isReqGM = !!requester.isGM;
+    const from = A.ships[shipId]?.sys || "";
+    const nodes = {};
+    for (const a of game.actors.filter(x => x.type === "starSystem")) {
+      if (!A.pos?.[a.id]) continue;
+      if (!isReqGM && a.id !== from && !a.testUserPermission(requester, L.OBSERVER)) continue;
+      nodes[a.id] = { id: a.id, kind: "system", name: a.name, pos: A.pos[a.id], region: (a.system.region || "").trim() };
+    }
+    for (const w of (A.worlds || [])) {
+      if (!isReqGM && w.gmOnly) continue;
+      nodes[w.id] = { id: w.id, kind: "world", name: w.name, pos: [w.x, w.y], region: w.sub || "" };
+    }
+    if (!nodes[to]) return;
+    const rawPath = Array.isArray(data.path) ? data.path.map(id => String(id || "")).filter(id => nodes[id]) : [];
+    const safePath = rawPath.length >= 2 && rawPath.at(-1) === to && (!from || rawPath[0] === from) ? rawPath : null;
+    await moveShipFree({ A, nodes, saveAtlas: saveTarget, ship }, shipId, to, { path: safePath, silent: true });
+    ui.notifications?.info?.(`${requester.name} переместил «${ship.name}» → ${nodes[to].name} (без проверки).`);
   } else if (data.op === "orbit") {
     const sysA = game.actors.get(data.sys);
     const bodyId = data.body ? String(data.body) : "";

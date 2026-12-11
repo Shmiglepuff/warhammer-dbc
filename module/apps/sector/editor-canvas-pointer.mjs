@@ -4,11 +4,12 @@
 import { INHABITANTS, STAR_CLASSES } from "../../constants/star-system.mjs";
 import { SHIP_RELATIONS } from "../../constants/ship-tokens.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { moveShipFree } from "../sector-fleet.mjs";
 import {
-  ROUTE_KINDS, D, RT, editing, atlas, atlasRaw, saveAtlas, findShape, maxZoomW
+  ROUTE_KINDS, D, RT, CB, editing, atlas, atlasRaw, saveAtlas, findShape, maxZoomW
 } from "./state-storage.mjs";
 import { ptsAttr, dist, smoothPath } from "./geometry.mjs";
-import { assignRegions, travelEstimate } from "./systems-ctx.mjs";
+import { assignRegions, travelEstimate, fleetRequest } from "./systems-ctx.mjs";
 import { handleProtContextMenu } from "./protectorate-tab.mjs";
 import {
   svgScale, svgPoint, setView, cancelViewAnim, scheduleMap,
@@ -17,8 +18,34 @@ import {
 import { safeAsync } from "./editor-dialogs.mjs";
 import { finishPolygon, svActivate, onMapClick } from "./editor-map-actions.mjs";
 
+function parseTranslate(str) {
+  const m = String(str || "").match(/translate\(\s*([-\d.]+)[,\s]+([-\d.]+)/);
+  return m ? [Number(m[1]) || 0, Number(m[2]) || 0] : [0, 0];
+}
+
+function findSnapSystem(p, radius) {
+  const list = RT.ctx?.systems;
+  if (!list?.length) return null;
+  let best = null, bd = radius;
+  for (const s of list) {
+    if (!s.pos) continue;
+    const d = dist(s.pos, p);
+    if (d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+
 export function wireCanvasPointers(el) {
   const svgOf = () => el.querySelector(".sx-map");
+  let _panRaf = 0, _panNext = null;
+  let _shipSnapEl = null;
+
+  const clearShipDragFx = (svg = svgOf()) => {
+    if (_shipSnapEl) { _shipSnapEl.classList.remove("drop-target"); _shipSnapEl = null; }
+    svg?.querySelectorAll(".sx-sys.drop-target").forEach(n => n.classList.remove("drop-target"));
+    svg?.querySelectorAll(".sx-drag-line").forEach(n => n.remove());
+    svg?.querySelectorAll(".sx-tether").forEach(n => { n.style.opacity = ""; });
+  };
 
   el.addEventListener("wheel", ev => {
     const host = ev.target.closest(".sx-sysview");
@@ -53,17 +80,26 @@ export function wireCanvasPointers(el) {
     const tgt = ev.target.closest("[data-k]");
     const rawA = atlasRaw();
     let origPos = null;
+    let shipBase = null;
     if (tgt?.dataset.k === "system") origPos = rawA?.pos?.[tgt.dataset.id] ? [...rawA.pos[tgt.dataset.id]] : null;
     else if (tgt?.dataset.k === "label") {
       const lb = (rawA?.labels || []).find(x => x.id === tgt.dataset.id);
       if (lb) origPos = [lb.x, lb.y];
+    } else if (tgt?.dataset.k === "ship") {
+      shipBase = parseTranslate(tgt.getAttribute("transform"));
     }
     D.drag = {
-      start: [ev.clientX, ev.clientY], p0: p, origPos, moved: false,
+      start: [ev.clientX, ev.clientY], p0: p, origPos, shipBase, moved: false,
       tgt: tgt ? { k: tgt.dataset.k, id: tgt.dataset.id, i: Number(tgt.dataset.i) } : null,
-      view0: { ...D.view }, mode: "pan"
+      view0: { ...D.view }, mode: "pan",
+      shipEl: tgt?.dataset.k === "ship" ? tgt : null,
+      shipBaseAttr: tgt?.dataset.k === "ship" ? (tgt.getAttribute("transform") || "") : ""
     };
-    if (editing() && D.tool === "select") {
+    const canDragShip = tgt?.dataset.k === "ship" && (!editing() || D.tool === "select")
+      && (game.user.isGM || !!RT.ctx?.fleetById?.[tgt.dataset.id]?.canMove);
+    if (canDragShip) {
+      D.drag.mode = "ship";
+    } else if (editing() && D.tool === "select") {
       if (tgt?.dataset.k === "vtx") D.drag.mode = "vtx";
       else if (tgt?.dataset.k === "system") D.drag.mode = "sys";
       else if (tgt?.dataset.k === "label") D.drag.mode = "label";
@@ -71,7 +107,14 @@ export function wireCanvasPointers(el) {
     svg.setPointerCapture(ev.pointerId);
   });
 
-  const cancelDrag = () => { D.drag = null; RT.svDrag = null; RT.svMoved = false; };
+  const cancelDrag = () => {
+    if (D.drag?.mode === "ship" && D.drag.shipEl) {
+      D.drag.shipEl.setAttribute("transform", D.drag.shipBaseAttr || "");
+      D.drag.shipEl.classList.remove("dragging");
+      clearShipDragFx();
+    }
+    D.drag = null; RT.svDrag = null; RT.svMoved = false;
+  };
   el.addEventListener("pointercancel", cancelDrag);
   el.addEventListener("lostpointercapture", cancelDrag);
 
@@ -86,8 +129,11 @@ export function wireCanvasPointers(el) {
     }
     const svg = ev.target.closest?.(".sx-map") || (D.drag ? svgOf() : null);
     if (!svg) return;
-    const p = svgPoint(svg, ev);
-    if (!D.drag && editing() && (D.pts.length || D.routeFrom)) { D.cursor = p; drawDraft(svg); return; }
+    if (!D.drag && editing() && (D.pts.length || D.routeFrom)) {
+      D.cursor = svgPoint(svg, ev);
+      drawDraft(svg);
+      return;
+    }
     if (!D.drag) return;
     const dx = ev.clientX - D.drag.start[0], dy = ev.clientY - D.drag.start[1];
     if (!D.drag.moved && Math.hypot(dx, dy) < 4) return;
@@ -95,7 +141,48 @@ export function wireCanvasPointers(el) {
     const m = D.drag.mode, t = D.drag.tgt;
     if (m === "pan") {
       const kk = svgScale(svg, D.drag.view0);
-      setView({ x: D.drag.view0.x - dx * kk, y: D.drag.view0.y - dy * kk, w: D.drag.view0.w }, false);
+      _panNext = { x: D.drag.view0.x - dx * kk, y: D.drag.view0.y - dy * kk, w: D.drag.view0.w };
+      if (!_panRaf) {
+        _panRaf = requestAnimationFrame(() => {
+          _panRaf = 0;
+          if (_panNext) { setView(_panNext, false); _panNext = null; }
+        });
+      }
+      return;
+    }
+    const p = svgPoint(svg, ev);
+    if (m === "ship") {
+      const g = D.drag.shipEl || svg.querySelector(`.sx-ship[data-id="${t.id}"]`);
+      const [bx, by] = D.drag.shipBase || [0, 0];
+      const nx = bx + (p[0] - D.drag.p0[0]), ny = by + (p[1] - D.drag.p0[1]);
+      if (g) {
+        g.classList.add("dragging");
+        g.setAttribute("transform", `translate(${nx.toFixed(1)} ${ny.toFixed(1)})`);
+      }
+      svg.querySelectorAll(".sx-tether").forEach(ln => { ln.style.opacity = "0.18"; });
+      const snapR = Math.max(44, 48 * svgScale(svg));
+      const snap = findSnapSystem(p, snapR);
+      const nextSnapEl = snap ? svg.querySelector(`.sx-sys[data-id="${snap.id}"]`) : null;
+      if (_shipSnapEl !== nextSnapEl) {
+        _shipSnapEl?.classList.remove("drop-target");
+        nextSnapEl?.classList.add("drop-target");
+        _shipSnapEl = nextSnapEl;
+      }
+      const editLayer = svg.querySelector(".sx-l-edit");
+      const curSysPos = RT.ctx?.nodes?.[RT.ctx?.fleetById?.[t.id]?.sys]?.pos || [bx, by];
+      if (editLayer) {
+        let ln = editLayer.querySelector(".sx-drag-line");
+        if (!ln) {
+          ln = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          ln.setAttribute("class", "sx-drag-line");
+          editLayer.appendChild(ln);
+        }
+        const tx = snap ? snap.pos[0] : nx, ty = snap ? snap.pos[1] : ny;
+        ln.setAttribute("x1", curSysPos[0].toFixed(1));
+        ln.setAttribute("y1", curSysPos[1].toFixed(1));
+        ln.setAttribute("x2", tx.toFixed(1));
+        ln.setAttribute("y2", ty.toFixed(1));
+      }
     } else if (m === "sys") {
       const o = D.drag.p0, tr = `translate(${p[0] - o[0]} ${p[1] - o[1]})`;
       svg.querySelector(`.sx-sys[data-id="${t.id}"]`)?.setAttribute("transform", tr);
@@ -129,10 +216,48 @@ export function wireCanvasPointers(el) {
     const svg = svgOf();
     if (!D.drag || !svg) return;
     const drag = D.drag; D.drag = null;
+    if (_panRaf) { cancelAnimationFrame(_panRaf); _panRaf = 0; }
+    if (_panNext) { setView(_panNext, false); _panNext = null; }
     const p = svgPoint(svg, ev);
     const t = drag.tgt;
     if (drag.moved) {
-      if (drag.mode === "pan") { scheduleMap(); return; }
+      if (drag.mode === "pan") {
+        // При чистом панорамировании масштаб (D.view.w) не меняется — полная перестройка SVG не нужна.
+        if (Math.abs(D.view.w - (RT.lastRenderW || D.view.w)) > 1) scheduleMap();
+        return;
+      }
+      if (drag.mode === "ship") {
+        drag.shipEl?.classList.remove("dragging");
+        clearShipDragFx(svg);
+        const snapR = Math.max(54, 58 * svgScale(svg));
+        const snap = findSnapSystem(p, snapR);
+        const shipEntry = RT.ctx?.fleetById?.[t.id];
+        if (snap && (snap.id !== shipEntry?.sys || shipEntry?.inWarp)) {
+          D.plan = null; D.course = null;
+          D.sel = { kind: "ship", id: t.id };
+          if (game.user.isGM) {
+            await moveShipFree({ A: atlas(), nodes: RT.ctx.nodes, saveAtlas }, t.id, snap.id);
+          } else {
+            if (!game.users?.activeGM) {
+              drag.shipEl?.setAttribute("transform", drag.shipBaseAttr || "");
+              ui.notifications?.warn("Мастер вне сети — перемещение корабля требует активного Мастера.");
+              return;
+            }
+            try {
+              await fleetRequest("freeMove", { ship: t.id, to: snap.id });
+              ui.notifications?.info(`Корабль направлен в «${snap.name}» (без проверки).`);
+              CB.refresh();
+            } catch (err) {
+              drag.shipEl?.setAttribute("transform", drag.shipBaseAttr || "");
+              console.error("warhammer-dbc | fleetRequest freeMove drag:", err);
+              ui.notifications?.error("Не удалось переместить корабль.");
+            }
+          }
+        } else {
+          drag.shipEl?.setAttribute("transform", drag.shipBaseAttr || "");
+        }
+        return;
+      }
       if (!editing()) return;
       const A = atlas();
       if (drag.mode === "sys") {
@@ -184,66 +309,103 @@ export function wireCanvasPointers(el) {
   }));
 
   let _hoverRaf = 0, _hoverEv = null;
+  let _lastMapKey = "", _mapCardW = 220, _mapCardH = 74;
+  let _sysHoverRaf = 0, _sysHoverEv = null;
+  let _lastSysEl = null, _sysCardW = 200, _sysCardH = 60;
+
   el.addEventListener("pointermove", ev => {
+    if (D.drag) return;
+    const sysHost = ev.target.closest?.(".sx-sysview");
+    if (sysHost) {
+      _sysHoverEv = ev;
+      if (_sysHoverRaf) return;
+      _sysHoverRaf = requestAnimationFrame(() => {
+        _sysHoverRaf = 0;
+        const e = _sysHoverEv; if (!e) return;
+        const host = el.querySelector(".sx-sysview");
+        const card = host?.querySelector(".sv-hover");
+        if (!host || !card) return;
+        const t = RT.svDrag ? null : e.target.closest?.("[data-hn]");
+        if (!t) {
+          if (_lastSysEl) { _lastSysEl = null; card.classList.remove("on"); }
+          return;
+        }
+        if (t !== _lastSysEl) {
+          _lastSysEl = t;
+          card.className = `sv-hover on own-${t.dataset.hk || "none"}`;
+          card.innerHTML = `<b>${esc(t.dataset.hn)}</b>${t.dataset.ht ? `<small>${esc(t.dataset.ht)}</small>` : ""}${t.dataset.ho ? `<em>${esc(t.dataset.ho)}</em>` : ""}`;
+          _sysCardW = card.offsetWidth || 200;
+          _sysCardH = card.offsetHeight || 60;
+        }
+        const r = host.getBoundingClientRect();
+        const x = e.clientX - r.left + 16, y = e.clientY - r.top + 14;
+        card.style.left = `${Math.min(x, r.width - _sysCardW - 8)}px`;
+        card.style.top = `${Math.min(y, r.height - _sysCardH - 8)}px`;
+      });
+      return;
+    }
+
     _hoverEv = ev;
     if (_hoverRaf) return;
     _hoverRaf = requestAnimationFrame(() => {
       _hoverRaf = 0;
-      const e = _hoverEv; if (!e) return;
+      const e = _hoverEv; if (!e || D.drag) return;
       const wrap = el.querySelector(".sx-mapwrap"), card = el.querySelector(".sx-hovercard");
       if (!card || !wrap) return;
-      const g = !D.drag && e.target.closest?.(".sx-map .sx-sys, .sx-map .sx-sys-name, .sx-map .sx-ship, .sx-map .sx-route");
+      const g = e.target.closest?.(".sx-map .sx-sys, .sx-map .sx-sys-name, .sx-map .sx-ship, .sx-map .sx-route");
       const isRoute = g?.classList.contains("sx-route");
       const isShip = g?.classList.contains("sx-ship");
-      const s = g && !isShip && !isRoute ? RT.ctx?.byId?.[g.dataset.id || g.dataset.for] : null;
-      const f = isShip ? RT.ctx?.fleetById?.[g.dataset.id] : null;
-      const rt = isRoute ? (RT.ctx?.A?.routes || []).find(x => x.id === g.dataset.id) : null;
-      if (!s && !f && !rt) { card.classList.remove("on"); return; }
-      if (s) {
-        const inh = s.inhabitants.filter(kk => game.user.isGM || kk !== "heretics").map(kk => INHABITANTS[kk]).join(", ");
-        card.className = `sv-hover sx-hovercard on own-${s.chaos && game.user.isGM ? "chaos" : s.inhabitants.includes("mechanicus") ? "mechanicus" : s.inhabitants.includes("astartes") ? "astartes" : s.lost ? "abandoned" : "imperial"}`;
-        card.innerHTML = `<b>${s.key || s.capital ? "✠ " : ""}${esc(s.name)}</b><small>${esc(STAR_CLASSES[s.starClass] || "")}${s.region ? ` · ${esc(s.region)}` : ""}</small>
-          <em>${s.lost ? "Потерянный мир · " : ""}тел ${s.total || 0} · обитаемых ${s.habitable || 0}${inh ? ` · ${esc(inh)}` : ""}</em>
-          <i class="hc-hint">${D.ruler ? "клик — точка дальномера" : D.course ? "клик — цель курса" : "клик — войти в систему"}</i>`;
-      } else if (f) {
-        card.className = "sv-hover sx-hovercard on";
-        card.innerHTML = `<b>${esc(f.name)}</b><small>${esc(SHIP_RELATIONS[f.rel]?.label || "Корабль")}</small><em>${esc(RT.ctx?.byId?.[f.sys]?.name || "")}</em>`;
-      } else if (rt) {
-        const nodes = RT.ctx?.nodes;
-        const na = nodes?.[rt.a]?.name || "?", nb = nodes?.[rt.b]?.name || "?";
-        const kd = ROUTE_KINDS[rt.kind] || ROUTE_KINDS.stable;
-        const est = nodes ? travelEstimate(rt, nodes, RT.ctx?.A) : null;
-        card.className = "sv-hover sx-hovercard on";
-        card.innerHTML = `<b>${esc(na)} ↔ ${esc(nb)}</b><small style="color:${kd.color}">${esc(kd.label)}${est ? ` · ${esc(est.formula)} сут.${est.mult > 1 ? ` ×${est.mult}` : ""}` : ""}</small>${rt.note ? `<em>${esc(rt.note)}</em>` : ""}`;
+      const id = g ? (g.dataset.id || g.dataset.for || "") : "";
+      const key = !g ? "" : `${isShip ? "sh" : isRoute ? "rt" : "sy"}:${id}:${D.ruler ? 1 : 0}:${D.course ? 1 : 0}`;
+      if (!key) {
+        if (_lastMapKey) { _lastMapKey = ""; card.classList.remove("on"); }
+        return;
+      }
+      if (key !== _lastMapKey) {
+        const s = !isShip && !isRoute ? RT.ctx?.byId?.[id] : null;
+        const f = isShip ? RT.ctx?.fleetById?.[id] : null;
+        const rt = isRoute ? (RT.ctx?.A?.routes || []).find(x => x.id === id) : null;
+        if (!s && !f && !rt) { _lastMapKey = ""; card.classList.remove("on"); return; }
+        _lastMapKey = key;
+        if (s) {
+          const inh = s.inhabitants.filter(kk => game.user.isGM || kk !== "heretics").map(kk => INHABITANTS[kk]).join(", ");
+          card.className = `sv-hover sx-hovercard on own-${s.chaos && game.user.isGM ? "chaos" : s.inhabitants.includes("mechanicus") ? "mechanicus" : s.inhabitants.includes("astartes") ? "astartes" : s.lost ? "abandoned" : "imperial"}`;
+          card.innerHTML = `<b>${s.key || s.capital ? "✠ " : ""}${esc(s.name)}</b><small>${esc(STAR_CLASSES[s.starClass] || "")}${s.region ? ` · ${esc(s.region)}` : ""}</small>
+            <em>${s.lost ? "Потерянный мир · " : ""}тел ${s.total || 0} · обитаемых ${s.habitable || 0}${inh ? ` · ${esc(inh)}` : ""}</em>
+            <i class="hc-hint">${D.ruler ? "клик — точка дальномера" : D.course ? "клик — цель курса" : "клик — войти в систему"}</i>`;
+        } else if (f) {
+          card.className = "sv-hover sx-hovercard on";
+          card.innerHTML = `<b>${esc(f.name)}</b><small>${esc(SHIP_RELATIONS[f.rel]?.label || "Корабль")}</small><em>${esc(RT.ctx?.byId?.[f.sys]?.name || "")}</em>${(game.user.isGM || f.canMove) ? `<i class="hc-hint">перетащите на звезду — переместить · клик — досье</i>` : ""}`;
+        } else if (rt) {
+          const nodes = RT.ctx?.nodes;
+          const na = nodes?.[rt.a]?.name || "?", nb = nodes?.[rt.b]?.name || "?";
+          const kd = ROUTE_KINDS[rt.kind] || ROUTE_KINDS.stable;
+          const est = nodes ? travelEstimate(rt, nodes, RT.ctx?.A) : null;
+          card.className = "sv-hover sx-hovercard on";
+          card.innerHTML = `<b>${esc(na)} ↔ ${esc(nb)}</b><small style="color:${kd.color}">${esc(kd.label)}${est ? ` · ${esc(est.formula)} сут.${est.mult > 1 ? ` ×${est.mult}` : ""}` : ""}</small>${rt.note ? `<em>${esc(rt.note)}</em>` : ""}`;
+        }
+        _mapCardW = card.offsetWidth || 220;
+        _mapCardH = card.offsetHeight || 74;
       }
       const r = wrap.getBoundingClientRect();
-      card.style.left = `${Math.min(e.clientX - r.left + 16, r.width - card.offsetWidth - 8)}px`;
-      card.style.top = `${Math.min(e.clientY - r.top + 14, r.height - card.offsetHeight - 8)}px`;
+      card.style.left = `${Math.min(e.clientX - r.left + 16, r.width - _mapCardW - 8)}px`;
+      card.style.top = `${Math.min(e.clientY - r.top + 14, r.height - _mapCardH - 8)}px`;
     });
   });
 
-  el.addEventListener("pointermove", ev => {
-    const host = ev.target.closest?.(".sx-sysview");
-    if (!host) return;
-    const card = host.querySelector(".sv-hover");
-    if (!card) return;
-    const t = RT.svDrag ? null : ev.target.closest?.("[data-hn]");
-    if (!t) { card.classList.remove("on"); return; }
-    const r = host.getBoundingClientRect();
-    card.className = `sv-hover on own-${t.dataset.hk || "none"}`;
-    card.innerHTML = `<b>${esc(t.dataset.hn)}</b>${t.dataset.ht ? `<small>${esc(t.dataset.ht)}</small>` : ""}${t.dataset.ho ? `<em>${esc(t.dataset.ho)}</em>` : ""}`;
-    const x = ev.clientX - r.left + 16, y = ev.clientY - r.top + 14;
-    card.style.left = `${Math.min(x, r.width - card.offsetWidth - 8)}px`;
-    card.style.top = `${Math.min(y, r.height - card.offsetHeight - 8)}px`;
-  });
-
   el.querySelector(".sx-mapwrap")?.addEventListener("pointerleave", () => {
+    _lastMapKey = "";
+    _lastSysEl = null;
     el.querySelectorAll(".sv-hover").forEach(c => c.classList.remove("on"));
   });
 
+  let _lastHoverSysName = null;
   el.addEventListener("pointerover", ev => {
     const g = ev.target.closest?.(".sx-sys");
-    el.querySelectorAll(".sx-sys-name.hover").forEach(n => n.classList.remove("hover"));
-    if (g) el.querySelector(`.sx-sys-name[data-for="${g.dataset.id}"]`)?.classList.add("hover");
+    const next = g ? el.querySelector(`.sx-sys-name[data-for="${g.dataset.id}"]`) : null;
+    if (_lastHoverSysName === next) return;
+    _lastHoverSysName?.classList.remove("hover");
+    next?.classList.add("hover");
+    _lastHoverSysName = next;
   });
 }

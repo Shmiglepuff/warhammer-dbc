@@ -4,23 +4,37 @@
 import { W, H, STAR_COLOR, D, atlasRaw, atlasSize } from "./state-storage.mjs";
 import { smoothPath, rng } from "./geometry.mjs";
 
-export const SECTOR_BG = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/ui/rt-sector-nebula.webp")
-  ?? "/systems/warhammer-dbc/assets/rogue-trader/ui/rt-sector-nebula.webp";
+const routeUrl = p => globalThis.foundry?.utils?.getRoute?.(p) ?? `/${String(p || "").replace(/^\/+/, "")}`;
+
+export const SECTOR_BG = routeUrl("systems/warhammer-dbc/assets/rogue-trader/ui/rt-sector-nebula.webp");
+export const SECTOR_ART_DIR = routeUrl("systems/warhammer-dbc/assets/rogue-trader/sector");
+export const STAR_SUN_ART = routeUrl("systems/warhammer-dbc/assets/rogue-trader/hud-icons/star/star-sun.webp");
+
+export const ZONE_ART = {
+  warpstorm: `${SECTOR_ART_DIR}/zone-warpstorm.webp`,
+  nebula:    `${SECTOR_ART_DIR}/zone-nebula.webp`,
+  void:      `${SECTOR_ART_DIR}/zone-void.webp`,
+  xenos:     `${SECTOR_ART_DIR}/zone-xenos.webp`,
+  chaos:     `${SECTOR_ART_DIR}/zone-chaos.webp`,
+  hazard:    `${SECTOR_ART_DIR}/zone-hazard.webp`
+};
+
+export const MAP_ART = {
+  keyRing:      `${SECTOR_ART_DIR}/map-key-ring.webp`,
+  protRing:     `${SECTOR_ART_DIR}/map-prot-ring.webp`,
+  reticle:      `${SECTOR_ART_DIR}/map-reticle.webp`,
+  crestSector:  `${SECTOR_ART_DIR}/map-crest-sector.webp`,
+  shipImperial: `${SECTOR_ART_DIR}/map-ship-imperial.webp`,
+  shipRaider:   `${SECTOR_ART_DIR}/map-ship-raider.webp`,
+  blackhole:    `${SECTOR_ART_DIR}/map-blackhole.webp`,
+  lostSeal:     `${SECTOR_ART_DIR}/map-lost-seal.webp`
+};
 
 export const STAR_SCALE = {
   blueGiant: 1.35, redGiant: 1.35, supergiant: 1.45, whiteStar: 1.1, yellowDwarf: 1, orangeDwarf: 0.95, redDwarf: 0.82,
   whiteDwarf: 0.7, neutronStar: 0.65, pulsar: 0.7, blackHole: 1, flareStar: 0.9, protostar: 1.15, variable: 1
 };
 export const STAR_BRIGHT = new Set(["blueGiant", "supergiant", "whiteStar", "pulsar", "neutronStar", "redGiant"]);
-
-export const ZONE_RENDER = {
-  warpstorm: { mist: "sxWarp",  core: "sxWarpCore", pat: "none" },
-  nebula:    { mist: "sxCloud", core: "sxCloud",    pat: "none" },
-  void:      { mist: "sxVoid",  core: "sxSoft",     pat: "none" },
-  xenos:     { mist: "sxCloud", core: "sxCloud",    pat: "none" },
-  chaos:     { mist: "sxWarp",  core: "sxWarpCore", pat: "none" },
-  hazard:    { mist: "sxSoft",  core: "",           pat: "url(#sxHatchH)" }
-};
 
 const _starCache = new Map();
 const _astroCache = new Map();
@@ -143,17 +157,11 @@ export function buildMapBackdrop(cw, ch, k, visSectors) {
   const imgPadX = Math.round(cw * 0.21), imgPadY = Math.round(ch * 0.216);
 
   const starDefs = Object.entries(STAR_COLOR).map(([cls, c]) => `
-    <radialGradient id="sxH-${cls}"><stop offset="0" stop-color="#fff8e8" stop-opacity=".72"/><stop offset=".24" stop-color="${c}" stop-opacity=".46"/><stop offset=".58" stop-color="${c}" stop-opacity=".14"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
-    <radialGradient id="sxC-${cls}"><stop offset="0" stop-color="#fffef6"/><stop offset=".42" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".92"/></radialGradient>`).join("");
+    <radialGradient id="sxH-${cls}"><stop offset="0" stop-color="#fffdf4" stop-opacity=".86"/><stop offset=".24" stop-color="${c}" stop-opacity=".64"/><stop offset=".56" stop-color="${c}" stop-opacity=".22"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="sxC-${cls}"><stop offset="0" stop-color="#fffef8"/><stop offset=".38" stop-color="${c}"/><stop offset=".78" stop-color="${c}" stop-opacity=".86"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");
   const defs = `<defs>
     <clipPath id="sxFrameClip"><rect x="0" y="0" width="${cw}" height="${ch}"/></clipPath>
-    <filter id="sxWarp" x="-35%" y="-35%" width="170%" height="170%"><feTurbulence type="fractalNoise" baseFrequency=".0085" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="52"/><feGaussianBlur stdDeviation="20"/></filter>
-    <filter id="sxWarpCore" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="2" seed="19"/><feDisplacementMap in="SourceGraphic" scale="28"/><feGaussianBlur stdDeviation="12"/></filter>
-    <filter id="sxCloud" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".007" numOctaves="3" seed="11"/><feDisplacementMap in="SourceGraphic" scale="42"/><feGaussianBlur stdDeviation="20"/></filter>
-    <filter id="sxVoid" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
-    <filter id="sxSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
     <radialGradient id="sxVig" cx="50%" cy="50%" r="72%"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".8"/></radialGradient>
-    <pattern id="sxHatchH" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="14" stroke="rgba(224,162,68,.24)" stroke-width="1.15"/></pattern>
     ${starDefs}
   </defs>`;
 
@@ -175,6 +183,7 @@ export function buildMapBackdrop(cw, ch, k, visSectors) {
   const outsideHoles = visSectors.map(sc => smoothPath(sc.poly)).join(" ");
   const bg = `<rect class="sx-bg" x="${-bgPad}" y="${-bgPad}" width="${cw + bgPad * 2}" height="${ch + bgPad * 2}"/>
     <image class="sx-bgimg" href="${SECTOR_BG}" x="${-imgPadX}" y="${-imgPadY}" width="${cw + imgPadX * 2}" height="${ch + imgPadY * 2}" preserveAspectRatio="xMidYMid slice"/>
+    <rect class="sx-void-tint" x="${-imgPadX}" y="${-imgPadY}" width="${cw + imgPadX * 2}" height="${ch + imgPadY * 2}"/>
     <g class="sx-starfield">${starfieldSvg(cw, ch)}</g>
     <g class="sx-grid">${grid}</g>
     <g class="sx-astrolabe" clip-path="url(#sxFrameClip)">${astrolabeSvg(cw, ch)}</g>
