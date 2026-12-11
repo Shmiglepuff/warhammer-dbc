@@ -1,10 +1,13 @@
 // module/apps/scene-dock.mjs
 // ════════════════════════════════════════════════════════════════════════
-//  Верхне-левая панель сцены:
-//   1. Медальон + карточка «ВЫ ЗДЕСЬ» (клик → Нексус Сцен)
-//   2. Компактная плашка «ТЕХ. ИНФА ›» + выпадающая панель телеметрии
-//      (Окружающая среда · Завеса Варпа · Ночь/Свет/Ужас · Сетка/Токены/Бой)
-//   3. Ряд цветных круглых жетонов игроков онлайн (клик → фокус на токен / лист)
+//  Тактический интерфейс канваса Warhammer 40k (адаптирован ко всем 3 темам:
+//  Империум · Хаос (5 Богов) · Нострамо):
+//   • Верх-лево (#wh-scene-dock):
+//     1. Кованый иллюминатор-шестерня Rogue Trader + плашка локации (Нексус Сцен)
+//     2. Тонкая плашка «АУСПЕКС МИРА ›» + выпадающая 3-KPI сводка «Показания ауспекса»
+//     3. Ряд геральдических жетонов игроков онлайн (клик → фокус на токен / лист)
+//     4. Единая живая плашка среды/Завесы/Ужаса с иллюминатором и шестернёй настроек
+//   (Крылатая верхне-центральная кнопка сектора — единая #wh-sector .sx-handle в sector-drawer.mjs.)
 // ════════════════════════════════════════════════════════════════════════
 
 import { esc } from "../helpers/html.mjs";
@@ -19,7 +22,15 @@ import { envView } from "../constants/environment.mjs";
 import { LIGHT, sceneState } from "../nightlords/core.mjs";
 
 const COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
-const DEFAULT_USER_COLORS = ["#b85d19", "#b51f1f", "#1d5b2c", "#7c1fa2", "#16467a", "#8a6d20"];
+const DEFAULT_USER_COLORS = ["#9e4d18", "#9c2024", "#1f5a30", "#6f248f", "#1e4978", "#856a24"];
+const WEATHER_FA_ICONS = {
+  clear: "fa-sun", clouds: "fa-cloud", rain: "fa-cloud-rain", storm: "fa-cloud-bolt",
+  snow: "fa-snowflake", fog: "fa-smog", wind: "fa-wind", heat: "fa-fire",
+  ash: "fa-volcano", acid: "fa-biohazard", toxic: "fa-skull-crossbones", radstorm: "fa-radiation",
+  shipnorm: "fa-shuttle-space", materium: "fa-star", orbit: "fa-satellite", void: "fa-moon",
+  translation: "fa-hurricane", warp: "fa-hurricane", warpstorm: "fa-bolt", gellar: "fa-shield-virus",
+  breach: "fa-wind"
+};
 
 function safeColor(raw, idx = 0) {
   const s = String(raw || "").trim();
@@ -41,8 +52,37 @@ function formatSigned(n) {
   return "0";
 }
 
+/** Безопасно прочитать название активного сектора из настроек мира (без импорта тяжёлого картографа). */
+export function resolveActiveSectorName(settingsGetter = null, storedAtlasId = "") {
+  const get = typeof settingsGetter === "function"
+    ? settingsGetter
+    : (k) => { try { return globalThis.game?.settings?.get?.("warhammer-dbc", k); } catch { return null; } };
+  let chosenId = String(storedAtlasId || "").trim();
+  if (!chosenId) {
+    try { chosenId = String(globalThis.localStorage?.getItem?.("wh-sector-atlas") || "").trim(); } catch { /* ignore */ }
+  }
+  const env = get("sectorAtlas");
+  if (env && typeof env === "object") {
+    const priId = String(env._primaryMeta?.id || "primary");
+    if (chosenId && chosenId !== priId && env._extra && typeof env._extra[chosenId] === "object") {
+      const extraNm = String(env._extra[chosenId]?.name || "").trim();
+      if (extraNm) return extraNm;
+    }
+    const priNm = String(env._primaryMeta?.name || env.name || "").trim();
+    if (priNm) return priNm;
+    const atlases = env.atlases && typeof env.atlases === "object" ? env.atlases : null;
+    if (atlases) {
+      const picked = (chosenId && atlases[chosenId]) || (env.primaryId && atlases[env.primaryId]) || Object.values(atlases)[0];
+      const nm = String(picked?.name || "").trim();
+      if (nm) return nm;
+    }
+  }
+  const def = String(get("defaultSector") || "").trim();
+  return def || "Картограф";
+}
+
 /**
- * Чистая функция сборки модели данных верхне-левой панели сцены (100% Node-тестируемая).
+ * Чистая функция сборки модели данных тактического HUD сцены (100% Node-тестируемая).
  */
 export function buildSceneDockModel({
   scene = null,
@@ -54,7 +94,8 @@ export function buildSceneDockModel({
   env = null,
   night = null,
   combat = null,
-  isGM = false
+  isGM = false,
+  sectorName = ""
 } = {}) {
   const sceneId = scene?.id || "";
   const sceneName = String(scene?.name || "").trim() || "Неизвестное место";
@@ -89,13 +130,22 @@ export function buildSceneDockModel({
   const combatTurn = combat?.started ? (Number(combat.turn ?? 0) + 1) : 0;
   const combatTotal = combat?.combatants?.size ?? (Array.isArray(combat?.combatants) ? combat.combatants.length : 0);
 
-  // ── Тревожный тон обода медальона ───────────────────────────────────────
+  // ── Тревожный тон обода и статус-индикатора ─────────────────────────────
   let alertTone = "";
   if (envV.rad.lvl >= 4 || terrorVal >= 6) alertTone = "danger";
   else if (veilNum >= 3 || envV.weather.key === "gellar" || envV.weather.key === "warpstorm") alertTone = "warp";
   else if (envV.temp.active || envV.gravity.kind !== "norm" || nightSt.light === "dark" || veilNum !== 0 || terrorVal >= 3) alertTone = "warn";
 
-  // ── Компактные чипы прямо на полоске «ТЕХ. ИНФА» (макс. 2) ──────────────
+  // ── Активные штрафы / угрозы (только реальные отклонения) ───────────────
+  const activeAlerts = [];
+  if (envV.temp.active) activeAlerts.push({ tone: envV.temp.kind === "hot" ? "danger" : "cold", text: `Температура: тест T${envV.temp.testSigned} (${envV.temp.freq})` });
+  if (envV.gravity.kind !== "norm") activeAlerts.push({ tone: "warn", text: envV.gravity.label });
+  if (envV.rad.active) activeAlerts.push({ tone: envV.rad.lvl >= 4 ? "danger" : "warn", text: `☢ Радиация ур. ${envV.rad.lvl} (${envV.rad.freq})` });
+  if (lightMeta.melee || lightMeta.ranged) activeAlerts.push({ tone: "warn", text: `${lightMeta.label}: ББ ${lightMeta.melee} / ДБ ${lightMeta.ranged}` });
+  if (navMod !== 0) activeAlerts.push({ tone: veilNum >= 3 ? "warp" : "ok", text: `Варп-навигация: ${formatSigned(navMod)}` });
+  if (godMeta) activeAlerts.push({ tone: "warp", text: `Отзвук Варпа: ${godMeta.label}` });
+
+  // ── Компактные чипы (для совместимости модели и тревоги на полоске) ─────
   const summaryPills = [];
   if (veilNum !== 0) {
     summaryPills.push({
@@ -126,7 +176,25 @@ export function buildSceneDockModel({
     });
   }
 
-  // ── Игроки онлайн (круглые цветные жетоны Д В К М М) ───────────────────
+  // На самой полоске «АУСПЕКС МИРА» показываем только тревожный маркер (чтобы не дублировать нижнюю плашку среды).
+  const hazardBadge = envV.rad.active
+    ? { text: `☢ ${envV.rad.lvl}`, tone: envV.rad.lvl >= 4 ? "danger" : "warn" }
+    : (terrorVal >= 3
+      ? { text: `Ужас ${terrorVal}`, tone: terrorVal >= 6 ? "danger" : "warn" }
+      : (veilNum >= 3 || veilNum <= -2
+        ? { text: `Завеса ${formatSigned(veilNum)}`, tone: veilNum >= 3 ? "warp" : "sacred" }
+        : null));
+
+  // ── Нижняя плашка живого ауспекса (единственное место для погоды/среды) ─
+  const auspexTop = envV.rad.active
+    ? `${tempStr} · ☢${envV.rad.lvl}`
+    : `${tempStr} · ${gravStr}`;
+  const auspexSubParts = [
+    `Завеса ${formatSigned(veilNum)}`,
+    terrorVal > 0 ? `Ужас ${terrorVal}` : lightMeta.label
+  ];
+
+  // ── Игроки онлайн (тактические жетоны) ──────────────────────────────────
   const sceneMap = new Map();
   for (const sc of scenes) {
     if (sc?.id) sceneMap.set(sc.id, sc.name || "Сцена");
@@ -172,12 +240,23 @@ export function buildSceneDockModel({
     thumb,
     alertTone,
     isGM: Boolean(isGM),
+    sectorName: String(sectorName || "").trim() || "Картограф",
     summaryPills: summaryPills.slice(0, 2),
+    hazardBadge,
+    activeAlerts,
+    auspex: {
+      icon: envV.weather.icon,
+      faIcon: envV.rad.active ? "fa-radiation" : (WEATHER_FA_ICONS[envV.weather.key] || "fa-sun"),
+      iconTone: envV.weather.tone,
+      top: auspexTop,
+      sub: auspexSubParts.join(" · ")
+    },
     veil: {
       total: veilNum,
       signed: formatSigned(veilNum),
       tier: veilInfo.tier,
       label: veilInfo.label,
+      shortLabel: veilNum === 0 ? "Стабильна" : (veilInfo.label.split("—")[0].trim()),
       navMod,
       navModSigned: formatSigned(navMod),
       godLabel: godMeta?.label || "",
@@ -186,6 +265,7 @@ export function buildSceneDockModel({
     env: {
       rowLabel: envV.weather.rowLabel,
       weatherIcon: envV.weather.icon,
+      weatherFaIcon: WEATHER_FA_ICONS[envV.weather.key] || "fa-sun",
       weatherLabel: envV.weather.label,
       weatherTone: envV.weather.tone,
       tempStr,
@@ -220,7 +300,7 @@ export function buildSceneDockModel({
   };
 }
 
-// ── DOM-контроллер верхне-левой панели ─────────────────────────────────────
+// ── DOM-контроллер верхне-левой панели сцены ───────────────────────────────
 
 let _dockEl = null;
 let _callbacks = {};
@@ -254,108 +334,123 @@ function readLiveSceneModel() {
     env,
     night,
     combat: g?.combat || null,
-    isGM: Boolean(g?.user?.isGM)
+    isGM: Boolean(g?.user?.isGM),
+    sectorName: resolveActiveSectorName()
   });
 }
 
 function renderDockHTML(m, open) {
-  const pillsHtml = m.summaryPills
-    .map(p => `<span class="wh-sd-chip is-${esc(p.tone)}">${esc(p.text)}</span>`)
-    .join("");
+  // Чтобы на плашке не было дубля «-25°C · ☢4 [☢ 4]», при радиации выносим ☢N в отдельный
+  // цветовой чип рядом с температурой; для Ужаса/Завесы (уже есть в нижней строке) дубль не нужен.
+  const auspexTopText = m.env.radActive ? m.env.tempStr : m.auspex.top;
+  const hazardHtml = m.env.radActive && m.hazardBadge
+    ? `<span class="wh-sd-chip is-${esc(m.hazardBadge.tone)}"><i class="fa-solid fa-radiation" aria-hidden="true"></i> ${esc(m.env.radLvl)}</span>`
+    : "";
 
   const playersHtml = m.players.map(p => {
     const cls = `wh-sd-orb${p.onThisScene ? " is-here" : " is-away"}${p.isGM ? " is-gm" : ""}`;
-    return `<button type="button" class="${cls}" style="--pcol:${esc(p.color)}" data-sd-user="${esc(p.id)}" data-sd-actor="${esc(p.actorId)}" data-tooltip="${esc(p.tooltip)}" aria-label="${esc(p.tooltip)}"><span>${esc(p.initial)}</span></button>`;
+    return `<div role="button" tabindex="0" class="${cls}" style="--pcol:${esc(p.color)}" data-sd-user="${esc(p.id)}" data-sd-actor="${esc(p.actorId)}" data-tooltip="${esc(p.tooltip)}" aria-label="${esc(p.tooltip)}"><span>${esc(p.initial)}</span></div>`;
   }).join("");
 
-  const envExtraBits = [
-    m.env.tempActive ? m.env.tempTest : "",
-    m.env.gravNonNorm ? m.env.gravLabel : "",
-    m.env.radActive ? `☢ Ур. ${m.env.radLvl} (${m.env.radFreq})` : ""
-  ].filter(Boolean).join(" · ");
+  const alertsHtml = m.activeAlerts.length
+    ? `<div class="wh-sd-alerts">${m.activeAlerts.map(a => `<div class="wh-sd-alert is-${esc(a.tone)}"><i class="fa-solid fa-triangle-exclamation"></i><span>${esc(a.text)}</span></div>`).join("")}</div>`
+    : "";
+
+  const noteHtml = m.env.note
+    ? `<div class="wh-sd-note"><i class="fa-solid fa-scroll"></i><span>${esc(m.env.note)}</span></div>`
+    : "";
 
   const popoverHtml = open ? `
-    <div class="wh-sd-popover" role="region" aria-label="Техническая информация сцены">
+    <div class="wh-sd-popover" role="region" aria-label="Показания ауспекса">
       <div class="wh-sd-pop-head">
-        <span><i class="fa-solid fa-microchip"></i> ТЕХ. ИНФА СЦЕНЫ</span>
-        <button type="button" class="wh-sd-pop-x" data-sd-close="1" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
+        <span class="wh-sd-pop-t"><i class="fa-solid fa-compass-drafting"></i> ПОКАЗАНИЯ АУСПЕКСА</span>
+        <span class="wh-sd-pop-x" role="button" tabindex="0" data-sd-close="1" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></span>
       </div>
-      <div class="wh-sd-rows">
-        <button type="button" class="wh-sd-row ${m.isGM ? "is-click" : ""}" data-sd-act="env" data-tooltip="${m.isGM ? "Открыть настройки Окружающей Среды" : "Окружающая среда сцены"}">
-          <span class="wh-sd-rk">${esc(m.env.rowLabel)}</span>
-          <span class="wh-sd-rv">
-            <b style="color:${esc(m.env.weatherTone)}">${esc(m.env.weatherIcon)} ${esc(m.env.weatherLabel)}</b>
-            <em style="color:${esc(m.env.tempTone)}">${esc(m.env.tempStr)}</em>
-            <em style="color:${esc(m.env.gravTone)}">${esc(m.env.gravStr)}</em>
-          </span>
-          ${envExtraBits ? `<small class="wh-sd-rsub">${esc(envExtraBits)}</small>` : ""}
-          ${m.env.note ? `<small class="wh-sd-rnote">«${esc(m.env.note)}»</small>` : ""}
-        </button>
 
-        <button type="button" class="wh-sd-row is-click" data-sd-act="veil" data-tooltip="Открыть окно «Завеса и Мистика»">
-          <span class="wh-sd-rk">Завеса</span>
-          <span class="wh-sd-rv">
-            <b class="is-veil-${esc(m.veil.tier)}">${esc(m.veil.signed)} · ${esc(m.veil.label)}</b>
-            ${m.veil.godLabel ? `<em style="color:${esc(m.veil.godColor)}">${esc(m.veil.godLabel)}</em>` : ""}
-          </span>
-          <small class="wh-sd-rsub">Варп-навигация: ${esc(m.veil.navModSigned)}</small>
-        </button>
+      <div class="wh-sd-kpis">
+        <div class="wh-sd-kpi ${m.isGM ? "is-click" : ""}" role="${m.isGM ? "button" : "group"}" tabindex="${m.isGM ? "0" : "-1"}" data-sd-act="env" data-tooltip="${m.isGM ? "Настроить Окружающую Среду (ГМ)" : "Окружающая среда сцены"}">
+          <span class="wh-sd-kl">${esc(m.env.rowLabel)}</span>
+          <b class="wh-sd-kv" style="color:${esc(m.env.tempTone)}"><i class="fa-solid ${esc(m.env.weatherFaIcon || "fa-sun")}" aria-hidden="true"></i> ${esc(m.env.tempStr)}</b>
+          <small class="wh-sd-ks">${esc(m.env.weatherLabel)} · ${esc(m.env.gravStr)}</small>
+        </div>
 
-        <button type="button" class="wh-sd-row is-click" data-sd-act="night" data-tooltip="Открыть / скрыть панель Ночи и Ужаса">
-          <span class="wh-sd-rk">Свет / Ужас</span>
-          <span class="wh-sd-rv">
-            <b>${esc(m.night.lightLabel)}</b>
-            <em class="is-ter-${esc(m.night.terrorTone)}">Ужас ${esc(m.night.terror)}/10</em>
-          </span>
-          <small class="wh-sd-rsub">${esc(m.night.darkPenalty)}</small>
-        </button>
+        <div class="wh-sd-kpi is-click" role="button" tabindex="0" data-sd-act="veil" data-tooltip="Открыть окно «Завеса и Мистика»">
+          <span class="wh-sd-kl">Завеса</span>
+          <b class="wh-sd-kv is-veil-${esc(m.veil.tier)}">${esc(m.veil.signed)}</b>
+          <small class="wh-sd-ks">${esc(m.veil.shortLabel)}</small>
+        </div>
 
-        <div class="wh-sd-row is-static">
-          <span class="wh-sd-rk">Сцена</span>
-          <span class="wh-sd-rv">
-            <b>${esc(m.sceneMeta.gridText)}</b>
-            <em>Токенов: ${esc(m.sceneMeta.tokenCount)}</em>
-          </span>
-          <small class="wh-sd-rsub">${esc(m.sceneMeta.combatText)}${m.scopeLabel ? ` · ${esc(m.scopeLabel)}` : ""}</small>
+        <div class="wh-sd-kpi is-click" role="button" tabindex="0" data-sd-act="night" data-tooltip="Открыть / скрыть панель Ночи и Ужаса">
+          <span class="wh-sd-kl">Ужас / Свет</span>
+          <b class="wh-sd-kv is-ter-${esc(m.night.terrorTone)}">${esc(m.night.terror)}<small>/10</small></b>
+          <small class="wh-sd-ks">${esc(m.night.lightLabel)}</small>
         </div>
       </div>
 
+      ${alertsHtml}
+      ${noteHtml}
+
+      <div class="wh-sd-meta">
+        <span><i class="fa-solid fa-border-all"></i> ${esc(m.sceneMeta.gridText)}</span>
+        <span><i class="fa-solid fa-users"></i> Токенов: <b>${esc(m.sceneMeta.tokenCount)}</b></span>
+        <span class="${m.sceneMeta.combatActive ? "is-cbt" : ""}">${esc(m.sceneMeta.combatText)}</span>
+      </div>
+
       <div class="wh-sd-quick">
-        <button type="button" data-sd-act="nexus"><i class="fa-solid fa-diagram-project"></i> Нексус</button>
-        <button type="button" data-sd-act="cog"><i class="fa-solid fa-terminal"></i> Когитатор</button>
-        <button type="button" data-sd-act="sector"><i class="fa-solid fa-circle-nodes"></i> Сектор</button>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="nexus"><i class="fa-solid fa-diagram-project"></i> Нексус</div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="cog"><i class="fa-solid fa-terminal"></i> Когитатор</div>
+        <div role="button" tabindex="0" class="wh-sd-qbtn" data-sd-act="sector"><i class="fa-solid fa-circle-nodes"></i> Сектор</div>
       </div>
     </div>` : "";
 
   const thumbHtml = m.thumb
     ? `<img src="${esc(m.thumb)}" alt="" loading="lazy" decoding="async"/>`
-    : `<span class="wh-sd-qmark">?</span>`;
+    : `<span class="wh-sd-sigil" aria-hidden="true"></span>`;
+
+  const auspexAction = m.isGM ? "env" : "veil";
+  const auspexTip = m.isGM ? "Открыть настройки Окружающей Среды (ГМ)" : "Открыть окно «Завеса и Мистика»";
 
   return `
     <div class="wh-sd-stack${m.alertTone ? ` is-alert-${esc(m.alertTone)}` : ""}${open ? " is-open" : ""}">
-      <button type="button" class="wh-sd-hero" data-sd-act="nexus" data-tooltip="Нексус Сцен — переход между сценами и группами" aria-label="Нексус Сцен: ${esc(m.sceneName)}">
-        <span class="wh-sd-medallion">
-          <span class="wh-sd-med-inner">${thumbHtml}</span>
-        </span>
-        <span class="wh-sd-pill">
+      <div class="wh-sd-card">
+        <div role="button" tabindex="0" class="wh-sd-hero" data-sd-act="nexus" data-tooltip="Нексус Сцен — переход между сценами и группами" aria-label="Нексус Сцен: ${esc(m.sceneName)}">
+          <span class="wh-sd-medallion">
+            <span class="wh-sd-cog-frame" aria-hidden="true"></span>
+            <span class="wh-sd-med-inner">${thumbHtml}</span>
+          </span>
           <span class="wh-sd-pill-tx">
             <span class="wh-sd-eyebrow">${esc(m.eyebrow)}</span>
             <span class="wh-sd-title">${esc(m.sceneName)}</span>
           </span>
           <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
-        </span>
-      </button>
+        </div>
 
-      <button type="button" class="wh-sd-techbar" data-sd-toggle="1" aria-expanded="${open ? "true" : "false"}" data-tooltip="Техническая информация сцены: Среда, Завеса, Свет и Ужас">
-        <i class="wh-sd-tech-ico fa-solid fa-microchip" aria-hidden="true"></i>
-        <span class="wh-sd-tech-lbl">ТЕХ. ИНФА</span>
-        <span class="wh-sd-chips">${pillsHtml}</span>
-        <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
-      </button>
+        <div class="wh-sd-auspex" role="group" aria-label="Сводка среды и Завесы">
+          <div role="button" tabindex="0" class="wh-sd-aus-main" data-sd-toggle="1" data-tooltip="Нажмите, чтобы раскрыть показания ауспекса">
+            <span class="wh-sd-aus-lens" style="--alens:${esc(m.auspex.iconTone)}">
+              <i class="fa-solid ${esc(m.auspex.faIcon || "fa-sun")}" aria-hidden="true"></i>
+            </span>
+            <span class="wh-sd-aus-tx">
+              <span class="wh-sd-aus-top"><b>${esc(auspexTopText)}</b>${hazardHtml}</span>
+              <small>${esc(m.auspex.sub)}</small>
+            </span>
+          </div>
+          <div role="button" tabindex="0" class="wh-sd-aus-gear" data-sd-act="${auspexAction}" data-tooltip="${esc(auspexTip)}" aria-label="${esc(auspexTip)}">
+            <i class="fa-solid fa-gear" aria-hidden="true"></i>
+          </div>
+        </div>
+
+        <div class="wh-sd-foot">
+          <div role="button" tabindex="0" class="wh-sd-techbar" data-sd-toggle="1" aria-expanded="${open ? "true" : "false"}" data-tooltip="Показания ауспекса: Среда, Завеса, Свет и Ужас">
+            <i class="wh-sd-tech-ico fa-solid fa-compass-drafting" aria-hidden="true"></i>
+            <span class="wh-sd-tech-lbl">АУСПЕКС МИРА</span>
+            <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
+          </div>
+          ${playersHtml ? `<div class="wh-sd-players" aria-label="Игроки в сети">${playersHtml}</div>` : ""}
+        </div>
+      </div>
 
       ${popoverHtml}
-
-      ${playersHtml ? `<div class="wh-sd-players" aria-label="Игроки в сети">${playersHtml}</div>` : ""}
     </div>
   `;
 }
@@ -382,29 +477,38 @@ function handlePlayerOrbClick(userId, actorId) {
   }
 }
 
-function wireDockInteractions(el) {
-  el.querySelectorAll("[data-sd-toggle]").forEach(btn => {
-    btn.addEventListener("click", ev => {
+function bindActivate(el, fn) {
+  el.addEventListener("click", ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    fn(ev);
+  });
+  el.addEventListener("keydown", ev => {
+    if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();
       ev.stopPropagation();
+      fn(ev);
+    }
+  });
+}
+
+function wireDockInteractions(el) {
+  el.querySelectorAll("[data-sd-toggle]").forEach(btn => {
+    bindActivate(btn, () => {
       _popoverOpen = !_popoverOpen;
       refreshSceneDock();
     });
   });
 
   el.querySelectorAll("[data-sd-close]").forEach(btn => {
-    btn.addEventListener("click", ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
+    bindActivate(btn, () => {
       _popoverOpen = false;
       refreshSceneDock();
     });
   });
 
   el.querySelectorAll("[data-sd-act]").forEach(btn => {
-    btn.addEventListener("click", ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
+    bindActivate(btn, () => {
       const act = btn.dataset.sdAct;
       if (act === "nexus") _callbacks.openSceneNexus?.();
       else if (act === "veil") _callbacks.openVeilMystic?.();
@@ -418,9 +522,7 @@ function wireDockInteractions(el) {
   });
 
   el.querySelectorAll("[data-sd-user]").forEach(btn => {
-    btn.addEventListener("click", ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
+    bindActivate(btn, () => {
       handlePlayerOrbClick(btn.dataset.sdUser, btn.dataset.sdActor);
     });
   });
@@ -442,13 +544,17 @@ function ensureGlobalDockListeners() {
     refreshSceneDock();
   });
   document.addEventListener("wh-env-changed", () => refreshSceneDock());
+  document.addEventListener("wh-sector-changed", () => refreshSceneDock());
 }
 
-/** Смонтировать верхне-левую панель сцены внутри `#scene-navigation`. */
+/** Смонтировать верхне-левую панель сцены. */
 export function mountSceneDock(navRoot, callbacks = {}) {
   if (!navRoot || typeof document === "undefined") return null;
   _callbacks = { ..._callbacks, ...callbacks };
   ensureGlobalDockListeners();
+
+  // Убираем возможный дубликат старой плашки сектора (единая кнопка — #wh-sector .sx-handle)
+  document.getElementById("wh-sector-pill")?.remove();
 
   let dock = navRoot.querySelector("#wh-scene-dock");
   if (!dock) {
@@ -464,7 +570,7 @@ export function mountSceneDock(navRoot, callbacks = {}) {
   return dock;
 }
 
-/** Перерисовать верхне-левую панель сцены актуальными данными. */
+/** Перерисовать верхне-левую панель сцены. */
 export function refreshSceneDock() {
   if (typeof document === "undefined") return;
   if (!_dockEl || !_dockEl.isConnected) {

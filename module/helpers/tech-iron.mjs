@@ -8,8 +8,10 @@
 import {
   IRON_TEST_MOD,
   QUALITY_ORDER,
+  effectiveImplantQuality,
   ironModForQuality,
-  leastQuality
+  leastQuality,
+  resolveActorFrameState
 } from "../constants/implant-mechanics.mjs";
 import { actorItemsArray } from "./utils.mjs";
 
@@ -113,14 +115,15 @@ function isMechadendriteImplant(item) {
   return MECHADENDRITE_NAME_RE.test(String(item.name || ""));
 }
 
-/** Список установленных мехадендритов актора (с учётом Servo-Harness = 4 слота). */
+/** Список установленных мехадендритов актора (с учётом Servo-Harness = 4 слота и +1Q Максимуса). */
 function collectInstalledMechadendrites(actor, { excludeOptical = false } = {}) {
   const list = [];
+  const qBoost = resolveActorFrameState(actor).qualityBoost;
   for (const item of getActorItems(actor)) {
     if (!isMechadendriteImplant(item)) continue;
     const nm = String(item.name || "");
     if (excludeOptical && OPTICAL_RE.test(nm)) continue;
-    const quality = normalizeIronQuality(item.system?.quality);
+    const quality = normalizeIronQuality(effectiveImplantQuality(item, qBoost));
     const weight = HARNESS_RE.test(nm) ? 4 : Math.max(1, Number(item.system?.quantity) || 1);
     list.push({
       itemName: nm,
@@ -176,6 +179,7 @@ function candidateMatchesAliases(candidateName, aliases) {
 /** Собрать пул кандидатов «Железа» с актора (установленные импланты, снаряжение/оружие, techFocus). */
 function collectIronCandidates(actor) {
   const pool = [];
+  const qBoost = resolveActorFrameState(actor).qualityBoost;
   for (const item of getActorItems(actor)) {
     const t = item?.type || "";
     if (IMPLANT_IRON_TYPES.has(t)) {
@@ -183,7 +187,7 @@ function collectIronCandidates(actor) {
       pool.push({
         itemName: String(item.name || ""),
         itemType: t,
-        quality: normalizeIronQuality(item.system?.quality),
+        quality: normalizeIronQuality(effectiveImplantQuality(item, qBoost)),
         priority: 2
       });
     } else if (GEAR_IRON_TYPES.has(t)) {

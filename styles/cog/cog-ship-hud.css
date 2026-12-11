@@ -1,6 +1,10 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   HUD КОРАБЛЯ (.whx-ship, templates/apps/ship-hud.hbs) — на каркасе HUD v3
-   (cog-hud.css: .whx-bar/.whx-cell/.whx-tab/.whx-drawer).
+   HUD КОРАБЛЯ (.whx-ship.whs4, templates/apps/ship-hud.hbs)
+   7 индивидуальных ширококрылых живописных шасси мостика Rogue Trader
+   (Империум · Ночники · Кхорн · Нургл · Тзинч · Слаанеш · Хаос Неделимый,
+   rt-ship-chassis*.webp 1600×480), 9-slice кнопки/ячейки/панели под все 7 тем,
+   живописные иконки, типографика WH Cormorant SC / WH Oswald / WH Tektur.
+   (Базовые классы .whs-* в верхней секции сохранены для HUD техники .whx-veh.)
    ═══════════════════════════════════════════════════════════════════════ */
 .whx-bar[data-open="nlhunt"] .whx-drawer[data-panel="nlhunt"],
 .whx-bar[data-open="crew"]  .whx-drawer[data-panel="crew"],
@@ -8,255 +12,1094 @@
 .whx-bar[data-open="hold"]  .whx-drawer[data-panel="hold"],
 .whx-bar[data-open="man"]   .whx-drawer[data-panel="man"] { display: block; }
 
-.whx-ship .whs-id { flex: 0 0 236px; }
-.whx-ship .whs-frame img { object-fit: contain; background: radial-gradient(circle, rgba(var(--cr-0b2e1e), 0.95), var(--c-020a06) 75%); }
-.whs-class { font-size: calc(10px + var(--wfz, 0px)); color: var(--phos-dim); letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.whs-hi { display: flex; align-items: baseline; gap: 4px; cursor: ns-resize; }
-.whs-hi b { font: 700 17px var(--f-data); color: var(--wc); text-shadow: 0 0 6px var(--wc); }
-.whs-hi small { font: calc(11px + var(--wfz, 0px)) var(--f-data); color: var(--phos-dim); }
-.whx-ship .whx-k { font: 600 calc(9.5px + var(--wfz, 0px)) var(--f-label); letter-spacing: .12em; color: var(--phos-dim); }
-.whs-segs { cursor: ns-resize; }
-.whs-flag { margin-left: auto; padding: 0 5px; font: 700 calc(9px + var(--wfz, 0px)) var(--f-label); letter-spacing: .08em; border: 1px solid; }
-.whs-flag.crit { color: var(--red); border-color: var(--red); animation: whxBlink 1.6s steps(2) infinite; }
+/* ── Общая база для HUD техники (.whx-veh) — сохранена без регрессий ── */
+.whx-veh .whs-id { flex: 0 0 236px; }
+.whx-veh .whs-frame img { object-fit: contain; background: radial-gradient(circle, rgba(var(--cr-0b2e1e), 0.95), var(--c-020a06) 75%); }
+.whx-veh .whs-class { font-size: calc(10px + var(--wfz, 0px)); color: var(--phos-dim); letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whx-veh .whs-hi { display: flex; align-items: baseline; gap: 4px; cursor: ns-resize; }
+.whx-veh .whs-hi b { font: 700 17px var(--f-data); color: var(--wc); text-shadow: 0 0 6px var(--wc); }
+.whx-veh .whs-hi small { font: calc(11px + var(--wfz, 0px)) var(--f-data); color: var(--phos-dim); }
+.whx-veh .whx-k { font: 600 calc(9.5px + var(--wfz, 0px)) var(--f-label); letter-spacing: .12em; color: var(--phos-dim); }
+.whx-veh .whs-segs { cursor: ns-resize; }
+.whx-veh .whs-flag { margin-left: auto; padding: 0 5px; font: 700 calc(9px + var(--wfz, 0px)) var(--f-label); letter-spacing: .08em; border: 1px solid; }
+.whx-veh .whs-flag.crit { color: var(--red); border-color: var(--red); animation: whxBlink 1.6s steps(2) infinite; }
 
-.whx-ship .whs-def { flex: 0 0 168px; gap: 5px; }
-.whs-vs { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; cursor: pointer; border: 1px solid rgba(var(--cr-74e8ff), 0.4); background: rgba(0, 0, 0, 0.4); }
-.whx-ship .whs-vs .whx-k { color: var(--cyan); }
-.whs-vs em { font-size: calc(10.5px + var(--wfz, 0px)); color: var(--phos-dim); }
-.whs-pips { display: flex; gap: 4px; }
-.whs-pips i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(var(--cr-74e8ff), 0.5); }
-.whs-pips i.on { background: radial-gradient(circle at 35% 35%, var(--c-e6fbff), var(--cyan) 60%, var(--c-1d6f86)); box-shadow: 0 0 7px rgba(var(--cr-74e8ff), 0.7); }
-.whs-vs.down { border-color: rgba(255, 90, 77, 0.6); }
-.whx-ship .whs-vs.down .whx-k { color: var(--red); text-decoration: line-through; }
-.whs-vs:hover { border-color: var(--cyan); }
-.whs-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-.whs-stats span { display: flex; align-items: baseline; justify-content: space-between; gap: 3px; padding: 0 4px; border: 1px solid rgba(var(--cr-5fd39a), 0.18); background: rgba(0, 0, 0, 0.35); min-width: 0; }
-.whs-stats small { font: 600 calc(8.5px + var(--wfz, 0px)) var(--f-label); letter-spacing: .06em; color: var(--phos-dim); }
-.whs-stats b { font: 700 calc(11.5px + var(--wfz, 0px)) var(--f-data); color: #ffffff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whx-veh .whs-def { flex: 0 0 168px; gap: 5px; }
+.whx-veh .whs-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.whx-veh .whs-stats span { display: flex; align-items: baseline; justify-content: space-between; gap: 3px; padding: 0 4px; border: 1px solid rgba(var(--cr-5fd39a), 0.18); background: rgba(0, 0, 0, 0.35); min-width: 0; }
+.whx-veh .whs-stats small { font: 600 calc(8.5px + var(--wfz, 0px)) var(--f-label); letter-spacing: .06em; color: var(--phos-dim); }
+.whx-veh .whs-stats b { font: 700 calc(11.5px + var(--wfz, 0px)) var(--f-data); color: #ffffff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.whx-ship .whs-guns { flex: 1 1 auto; justify-content: flex-start; gap: 3px; }
-.whs-guns-h { display: flex; align-items: baseline; gap: 8px; }
-.whs-guns-h em { font: calc(10px + var(--wfz, 0px)) var(--f-data); font-style: normal; color: var(--cyan); }
-.whs-guns-h em.bad { color: var(--red); }
-.whs-gunlist { display: flex; flex-wrap: wrap; gap: 4px; max-height: 64px; overflow-y: auto; scrollbar-width: thin; }
-.whx-ship .whs-gun {
+.whx-veh .whs-guns { flex: 1 1 auto; min-width: 230px; justify-content: flex-start; gap: 3px; }
+.whx-veh .whs-guns-h { display: flex; align-items: baseline; gap: 8px; }
+.whx-veh .whs-guns-h em { font: calc(10px + var(--wfz, 0px)) var(--f-data); font-style: normal; color: var(--cyan); }
+.whx-veh .whs-guns-h em.bad { color: var(--red); }
+.whx-veh .whs-gunlist { display: flex; flex-wrap: wrap; gap: 4px; max-height: 64px; overflow-y: auto; scrollbar-width: thin; }
+.whx-veh .whs-gun {
   flex: 1 1 170px; max-width: 260px; width: auto; height: 30px; min-height: 0; margin: 0; padding: 0 6px 0 0;
   display: flex; align-items: center; gap: 6px; cursor: pointer; text-align: left;
   border: 1px solid rgba(var(--cr-ffbf52), 0.45); border-radius: 0;
   background: linear-gradient(90deg, rgba(var(--cr-ffbf52), 0.14), rgba(0, 0, 0, 0.45)); color: var(--brass-hi);
 }
-.whx-ship .whs-gun:hover { border-color: var(--amber); box-shadow: 0 0 9px rgba(var(--cr-ffbf52), 0.4); color: #ffffff; }
-.whs-gun-arc { align-self: stretch; display: grid; place-items: center; min-width: 26px; padding: 0 3px; font: 700 calc(10.5px + var(--wfz, 0px)) var(--f-data); color: var(--c-120e08); background: var(--amber); }
-.whs-gun.loose .whs-gun-arc { background: var(--phos-dim); }
-.whs-gun > i { font-size: calc(12px + var(--wfz, 0px)); color: var(--amber); }
-.whs-gun.gun-lance > i { color: var(--cyan); }
-.whs-gun.gun-torpedo > i { color: #ff7a7a; }
-.whs-gun-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
-.whs-gun-n { font: 600 calc(11px + var(--wfz, 0px)) var(--f-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.whs-gun-m { font: calc(9.5px + var(--wfz, 0px)) var(--f-data); color: var(--phos-mid); white-space: nowrap; }
-.whx-ship .whs-gun.down { opacity: .5; border-color: rgba(255, 90, 77, 0.5); background: rgba(var(--cr-3c0a08), 0.4); }
-.whs-gun.down .whs-gun-arc { background: var(--red); }
+.whx-veh .whs-gun:hover { border-color: var(--amber); box-shadow: 0 0 9px rgba(var(--cr-ffbf52), 0.4); color: #ffffff; }
+.whx-veh .whs-gun-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+.whx-veh .whs-gun-n { font: 600 calc(11px + var(--wfz, 0px)) var(--f-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whx-veh .whs-gun-m { font: calc(9.5px + var(--wfz, 0px)) var(--f-data); color: var(--phos-mid); white-space: nowrap; }
+.whx-veh .whs-gun.down { opacity: .5; border-color: rgba(255, 90, 77, 0.5); background: rgba(var(--cr-3c0a08), 0.4); }
 
-.whx-ship .whs-guns { min-width: 230px; }
-.whx-ship .whs-cmd { flex: 0 0 216px; gap: 3px; padding: 4px 5px; justify-content: flex-start; }
-.whx-ship .whs-acts { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
-.whx-ship.whx-ship .whs-acts button { height: 27px; }
-.whx-ship .whs-acts button i { font-size: calc(10px + var(--wfz, 0px)); margin-bottom: 1px; }
-.whx-ship .whs-acts button span { font-size: calc(8px + var(--wfz, 0px)); }
-.whx-ship .whs-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
-.whx-ship.whx-ship .whs-tabs .whx-tab { height: 22px; padding: 0 2px; gap: 3px; font-size: calc(9px + var(--wfz, 0px)); }
-.whx-ship .whs-tabs .whx-tab i { font-size: calc(10px + var(--wfz, 0px)); }
-.whx-ship :is(.whs-acts, .whs-drbtns) button {
-  width: auto; height: 28px; min-height: 0; margin: 0; padding: 0 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1;
+.whx-veh .whs-cmd { flex: 0 0 216px; gap: 3px; padding: 4px 5px; justify-content: flex-start; }
+.whx-veh .whs-acts { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.whx-veh .whs-acts button {
+  width: auto; height: 27px; min-height: 0; margin: 0; padding: 0 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1;
   border: 1px solid rgba(var(--cr-b8924a), 0.45); border-radius: 0; background: linear-gradient(180deg, rgba(var(--cr-e6c983), 0.12), rgba(0, 0, 0, 0.45)), var(--c-120e08);
   color: var(--brass-hi); font: 600 calc(9.5px + var(--wfz, 0px)) var(--f-label); letter-spacing: .03em; cursor: pointer;
 }
-.whs-acts button i { font-size: calc(11px + var(--wfz, 0px)); color: var(--amber); margin-bottom: 2px; }
-.whs-acts button.crit i { color: var(--red); }
-.whx-ship :is(.whs-acts, .whs-drbtns) button:hover { border-color: var(--amber); color: #ffffff; box-shadow: 0 0 7px rgba(var(--cr-ffbf52), 0.35); }
+.whx-veh .whs-acts button i { font-size: calc(10px + var(--wfz, 0px)); color: var(--amber); margin-bottom: 1px; }
+.whx-veh .whs-acts button span { font-size: calc(8px + var(--wfz, 0px)); }
+.whx-veh .whs-acts button:hover { border-color: var(--amber); color: #ffffff; box-shadow: 0 0 7px rgba(var(--cr-ffbf52), 0.35); }
+.whx-veh .whs-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+.whx-veh .whs-tabs .whx-tab { height: 22px; padding: 0 2px; gap: 3px; font-size: calc(9px + var(--wfz, 0px)); }
+.whx-veh .whs-tabs .whx-tab i { font-size: calc(10px + var(--wfz, 0px)); }
 
-/* Панели корабля */
-.whs-crewbars { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
-.whs-crewbars > div, .whs-holds > div { display: flex; align-items: center; gap: 6px; --wc: var(--c-4dffa6); }
-.whs-crewbars .whx-k, .whs-holds .whx-k { min-width: 74px; }
-.whs-bar { flex: 1; height: 8px; border: 1px solid rgba(var(--cr-9dffc9), 0.18); background: rgba(var(--cr-9dffc9), 0.06); }
-.whs-bar i { display: block; height: 100%; background: var(--wc); box-shadow: 0 0 6px var(--wc); }
-.whs-crewbars b, .whs-holds b { font: 700 calc(13px + var(--wfz2, 0px)) var(--f-data); color: var(--wc); min-width: 30px; text-align: right; }
-.whs-crewbars small, .whs-holds small { font: calc(10px + var(--wfz, 0px)) var(--f-data); color: var(--phos-dim); }
-.whs-holds { display: flex; flex-direction: column; gap: 5px; }
-.whs-holds > div.low { --wc: var(--amber); }
-.whs-holds > div.over { --wc: var(--red); }
-.whs-mini { padding: 0 6px; font: 700 calc(10px + var(--wfz, 0px)) var(--f-data); color: var(--brass-hi); border: 1px solid rgba(var(--cr-b8924a), 0.45); cursor: pointer; text-decoration: none; }
-.whs-mini:hover { color: #ffffff; border-color: var(--amber); }
-.whs-pen { display: grid; grid-template-columns: 62px 1fr; gap: 6px; padding: 3px 6px; margin-bottom: 2px; font-size: calc(11px + var(--wfz, 0px)); line-height: 1.35; border-left: 2px solid var(--amber); background: rgba(var(--cr-ffbf52), 0.05); color: var(--phos-hi); }
-.whs-pen b { font: 700 calc(10.5px + var(--wfz, 0px)) var(--f-data); color: var(--amber); }
-.whs-pen.mutiny { border-left-color: var(--red); }
-.whs-pen.mutiny b { color: var(--red); }
-.whs-drbtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
-.whx-ship .whs-drbtns button { flex-direction: row; gap: 5px; font-size: calc(10.5px + var(--wfz, 0px)); }
-.whs-drbtns button i { color: var(--amber); }
-.whs-nodes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
-.whs-node { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border: 1px solid rgba(var(--cr-5fd39a), 0.15); background: rgba(0, 0, 0, 0.3); min-width: 0; }
-.whs-node-tg { width: 22px; height: 20px; display: grid; place-items: center; flex: none; cursor: pointer; color: var(--phos-mid); border: 1px solid rgba(var(--cr-5fd39a), 0.3); }
-.whs-node-tg:hover { border-color: var(--amber); }
-.whs-node-n { font-size: calc(11px + var(--wfz, 0px)); color: var(--phos-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; text-decoration: none; }
-.whs-node-n:hover { color: #ffffff; }
-.whs-node.down { border-color: rgba(255, 90, 77, 0.5); background: rgba(255, 90, 77, 0.08); }
-.whs-node.down .whs-node-tg { color: var(--red); border-color: var(--red); }
-.whs-node.down .whs-node-n { text-decoration: line-through; text-decoration-color: rgba(255, 90, 77, 0.7); }
-.whx-ship .whs-man { width: 640px; }
-.whs-man-row { display: grid; grid-template-columns: 130px 120px 1fr; gap: 8px; padding: 3px 2px; font-size: calc(11px + var(--wfz, 0px)); line-height: 1.35; border-top: 1px dashed rgba(var(--cr-5fd39a), 0.12); color: var(--phos-hi); }
-.whs-man-row b { color: var(--brass-hi); }
-.whs-man-row em { font-style: normal; color: var(--cyan); }
+.whx-veh .whs-pen { display: grid; grid-template-columns: 62px 1fr; gap: 6px; padding: 3px 6px; margin-bottom: 2px; font-size: calc(11px + var(--wfz, 0px)); line-height: 1.35; border-left: 2px solid var(--amber); background: rgba(var(--cr-ffbf52), 0.05); color: var(--phos-hi); }
+.whx-veh .whs-pen b { font: 700 calc(10.5px + var(--wfz, 0px)) var(--f-data); color: var(--amber); }
+.whx-veh .whs-pen.mutiny { border-left-color: var(--red); }
+.whx-veh .whs-pen.mutiny b { color: var(--red); }
+.whx-veh .whs-mini { padding: 0 6px; font: 700 calc(10px + var(--wfz, 0px)) var(--f-data); color: var(--brass-hi); border: 1px solid rgba(var(--cr-b8924a), 0.45); cursor: pointer; text-decoration: none; }
+.whx-veh .whs-mini:hover { color: #ffffff; border-color: var(--amber); }
 
 @container (max-width: 1150px) {
-  .whx-ship .whs-id { flex-basis: 200px; }
-  .whx-ship .whs-def { flex-basis: 136px; }
-  .whx-ship .whs-cmd { flex-basis: 196px; }
-  .whx-ship .whs-tabs .whx-tab span { display: none; }
+  .whx-veh .whs-id { flex-basis: 200px; }
+  .whx-veh .whs-def { flex-basis: 136px; }
+  .whx-veh .whs-cmd { flex-basis: 196px; }
+  .whx-veh .whs-tabs .whx-tab span { display: none; }
 }
 @container (max-width: 860px) {
-  .whx-ship { flex-wrap: wrap; }
-  .whx-ship .whs-guns { order: 9; flex-basis: 100%; }
-  .whx-ship .whs-gun { flex-basis: 140px; }
+  .whx-veh { flex-wrap: wrap; }
+  .whx-veh .whs-guns { order: 9; flex-basis: 100%; }
+  .whx-veh .whs-gun { flex-basis: 140px; }
 }
 
-/* ══ HUD корабля v3: тактический пост (.whs3) ══ */
-.whs3 { align-items: stretch; }
-.whs3 .whx-cell { padding: 5px 8px; }
+/* ═══════════════════════════════════════════════════════════════════════
+   КОРАБЕЛЬНЫЙ HUD v4 (.whx-bar.whx-ship.whs4) — ЖИВОПИСНЫЙ МОСТИК ROGUE TRADER
+   ═══════════════════════════════════════════════════════════════════════ */
+.whx-bar.whx-ship.whs4 {
+  /* Империум (Лоялист) — благородная античная латунь, изумруд корпуса, ледяной щит */
+  --sh-shield: #78cbe8;
+  --sh-shield-hi: #d8f4ff;
+  --sh-shield-glow: rgba(120, 203, 232, 0.56);
+  --sh-arc-ok: #d6aa55;
+  --sh-arc-ok-ink: #161005;
+  --sh-arc-part: #de8a42;
+  --sh-arc-dead: #c93b40;
+  --sh-grid: rgba(114, 207, 156, 0.16);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #0c1f19 0%, #040908 76%, #020405 100%);
+  --sh-fire: #e0b35a;
+  --sh-lance: #7ad4f2;
+  --sh-torp: #de6a5a;
+  --sh-nova: #f0d88b;
+  --sh-def-bar: #c9584a;
+  --sh-nav-bar: #72cf9c;
 
-/* 1. Плот: компас дуг + силуэт + кольцо щитов */
-.whs3 .whs-plotcell { flex: 0 0 300px; flex-direction: row; align-items: center; gap: 10px; }
-.whs-plot { position: relative; flex: none; width: 88px; height: 88px; border-radius: 50%;
-  background: radial-gradient(circle, var(--c-0b2e1e) 0%, var(--c-020a06) 72%);
-  box-shadow: inset 0 0 0 1px rgba(var(--cr-5fd39a), 0.3), inset 0 0 14px rgba(0, 0, 0, 0.9), 0 0 0 3px var(--c-0d0a07), 0 0 0 4px rgba(var(--cr-b8924a), 0.55); }
-.whs-plot::before { content: ""; position: absolute; inset: 18%; border-radius: 50%; border: 1px dashed rgba(var(--cr-5fd39a), 0.22); pointer-events: none; }
-.whs-wedge { position: absolute; inset: 0; cursor: help; transition: opacity .15s;
-  background: rgba(var(--cr-5fd39a), 0.05); }
-.whs-wedge.w-n { clip-path: polygon(50% 50%, 20% 10%, 35% 3%, 50% 0, 65% 3%, 80% 10%); }
-.whs-wedge.w-s { clip-path: polygon(50% 50%, 20% 90%, 35% 97%, 50% 100%, 65% 97%, 80% 90%); }
-.whs-wedge.w-w { clip-path: polygon(50% 50%, 10% 20%, 3% 35%, 0 50%, 3% 65%, 10% 80%); }
-.whs-wedge.w-e { clip-path: polygon(50% 50%, 90% 20%, 97% 35%, 100% 50%, 97% 65%, 90% 80%); }
-.whs-wedge.w-c { inset: 30%; border-radius: 50%; clip-path: none; background: transparent; box-shadow: 0 0 0 2px rgba(var(--cr-5fd39a), 0.12); z-index: 2; pointer-events: none; }
-.whs-wedge b { position: absolute; font: 700 calc(8.5px + var(--wfz, 0px))/1 var(--f-data); color: var(--c-3d8d65); letter-spacing: 0; pointer-events: none; }
-.whs-wedge.w-n b { top: 3px; left: 50%; transform: translateX(-50%); }
-.whs-wedge.w-s b { bottom: 3px; left: 50%; transform: translateX(-50%); }
-.whs-wedge.w-w b { left: 3px; top: 50%; transform: translateY(-50%); }
-.whs-wedge.w-e b { right: 3px; top: 50%; transform: translateY(-50%); }
-.whs-wedge.w-c b { display: none; }
-.whs-wedge.st-ok   { background: radial-gradient(circle at 50% 50%, transparent 30%, rgba(var(--cr-ffbf52), 0.42) 100%); }
-.whs-wedge.st-part { background: radial-gradient(circle at 50% 50%, transparent 30%, rgba(var(--cr-ff8c3c), 0.38) 100%); }
-.whs-wedge.st-dead { background: radial-gradient(circle at 50% 50%, transparent 30%, rgba(255, 90, 77, 0.42) 100%); }
-.whs-wedge:is(.st-ok, .st-part) b { color: var(--c-ffe0a8); }
-.whs-wedge.st-dead b { color: #ffb0a0; }
-.whs-wedge.w-c.st-ok   { box-shadow: 0 0 0 2px rgba(var(--cr-ffbf52), 0.7), 0 0 8px rgba(var(--cr-ffbf52), 0.4); }
-.whs-wedge.w-c.st-part { box-shadow: 0 0 0 2px rgba(var(--cr-ff8c3c), 0.7); }
-.whs-wedge.w-c.st-dead { box-shadow: 0 0 0 2px rgba(255, 90, 77, 0.7); }
-.whs-wedge:hover { filter: brightness(1.5); }
-.whs-hull { position: absolute; inset: 20%; z-index: 3; display: block; cursor: pointer; }
-.whs-hull img { display: block; width: 100%; height: 100%; object-fit: contain; border: 0; }
-.whs-hull img.whs-hull-img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-.whs-plot.crippled .whs-hull img { }
-.whs-ring { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
-.whs-ring i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; pointer-events: auto; cursor: pointer;
-  transform: rotate(var(--a)) translateY(-49px); border: 1px solid rgba(var(--cr-74e8ff), 0.55); background: var(--c-020a06); }
-.whs-ring i.on { background: radial-gradient(circle at 35% 35%, var(--c-e6fbff), var(--c-74e8ff) 60%, var(--c-1d6f86)); box-shadow: 0 0 7px rgba(var(--cr-74e8ff), 0.8); }
-.whs-plot.vs-down .whs-ring i { border-color: rgba(255, 90, 77, 0.7); background: var(--c-3c0a08); box-shadow: none; }
-.whs-plot:not(.vs-down)::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;
-  border-top: 2px solid rgba(var(--cr-74e8ff), 0.45); border-left: 2px solid transparent; border-right: 2px solid transparent; }
-
-.whs-idbox { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.whs3 .whs-idbox .whx-name { font-size: calc(13px + var(--wfz, 0px)); }
-.whs-hi3 { cursor: ns-resize; }
-.whs-hi-n { display: flex; align-items: baseline; gap: 4px; }
-.whs-hi-n b { font: 700 calc(20px + var(--wfz, 0px))/1 var(--f-data); color: var(--wc); text-shadow: 0 0 8px var(--wc); }
-.whs-hi-n small { font: calc(11px + var(--wfz, 0px)) var(--f-data); color: var(--phos-dim); }
-.whs3 .whs-segs { height: 5px; margin-top: 2px; }
-.whs-vsline { display: flex; align-items: baseline; gap: 4px; }
-.whs-vsline b { font: 700 calc(13px + var(--wfz, 0px)) var(--f-data); color: var(--c-74e8ff); }
-.whs-vsline small { font: calc(10px + var(--wfz, 0px)) var(--f-data); color: var(--phos-dim); }
-.whs-vsline.down b { color: #ff5a4d; text-decoration: line-through; }
-.whs-vsline em { margin-left: auto; font: calc(10px + var(--wfz, 0px)) var(--f-data); font-style: normal; color: var(--c-74e8ff); }
-.whs-alerts { display: flex; flex-wrap: nowrap; gap: 3px; overflow: hidden; }
-.whs-alerts span { flex: none; padding: 0 5px; font: 700 calc(8.5px + var(--wfz, 0px))/14px var(--f-label); letter-spacing: .06em; text-transform: uppercase; color: var(--c-120b04); background: var(--c-ffbf52); }
-.whs-alerts span.crit { background: #ff5a4d; animation: whxBlink 1.4s steps(2) infinite; }
-
-/* 2. Ход и экипаж */
-.whs3 .whs-helm { flex: 0 0 186px; gap: 5px; }
-.whs-stats3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
-.whs-stats3 span { display: flex; flex-direction: column; align-items: center; padding: 1px 2px; min-width: 0; border: 1px solid rgba(var(--cr-5fd39a), 0.18); border-top: 2px solid rgba(var(--cr-74e8ff), 0.45); background: rgba(0, 0, 0, 0.35); }
-.whs-stats3 span.red { border-top-color: rgba(255, 106, 90, 0.65); }
-.whs-stats3 small { font: 600 calc(8px + var(--wfz, 0px))/1.1 var(--f-label); letter-spacing: .1em; color: var(--phos-dim); }
-.whs-stats3 b { font: 700 calc(13px + var(--wfz, 0px))/1.1 var(--f-data); color: #ffffff; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.whs-crew3 { display: flex; flex-direction: column; gap: 2px; cursor: pointer; text-decoration: none; padding: 2px 3px; border: 1px solid transparent; }
-.whs-crew3:hover { border-color: rgba(var(--cr-ffbf52), 0.4); }
-.whs-crew3.mutiny { border-color: rgba(255, 90, 77, 0.7); animation: whxBlink 1.6s steps(2) infinite; }
-.whs-crew3 > span { display: grid; grid-template-columns: 20px minmax(0, 1fr) 26px; align-items: center; gap: 4px; }
-.whs-crew3 small { font: 600 calc(8.5px + var(--wfz, 0px)) var(--f-label); letter-spacing: .08em; color: var(--phos-dim); }
-.whs-crew3 .whs-bar { display: block; height: 6px; }
-.whs-crew3 b { font: 700 calc(11px + var(--wfz, 0px)) var(--f-data); color: var(--wc); text-align: right; }
-
-/* 3. Батареи по дугам */
-.whs3 .whs-guns3 { flex: 1 1 auto; min-width: 240px; justify-content: flex-start; gap: 3px; }
-.whs3 .whs-guns-h em { font: calc(10px + var(--wfz, 0px)) var(--f-data); font-style: normal; color: var(--c-ffbf52); }
-.whs3 .whs-guns-h em.bad { color: #ff5a4d; }
-.whs-hint { margin-left: auto; font-size: calc(9px + var(--wfz, 0px)); color: var(--phos-dim); font-style: italic; }
-.whs-arcrows { display: flex; flex-direction: column; gap: 3px; max-height: 70px; overflow-y: auto; scrollbar-width: thin; padding-right: 2px; }
-.whs-arcrow { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 4px; align-items: stretch; transition: background .15s; }
-.whs-arcrow.hl { background: rgba(var(--cr-ffbf52), 0.12); box-shadow: inset 0 0 0 1px rgba(var(--cr-ffbf52), 0.5); }
-.whs-arctag { display: grid; place-items: center; min-height: 24px; font: 700 calc(10px + var(--wfz, 0px)) var(--f-data); color: var(--c-120e08); background: var(--c-ffbf52); }
-.whs-arcrow.st-part .whs-arctag { background: var(--c-ff8c3c); }
-.whs-arcrow.st-dead .whs-arctag { background: #ff5a4d; }
-.whs-arcrow[data-arc-row="none"] .whs-arctag { background: var(--c-3d8d65); color: var(--c-dcfff0); }
-.whs-arcguns { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
-.whs3 .whs-gun3 { flex: 1 1 150px; max-width: 250px; width: auto; height: 24px; min-height: 0; margin: 0; padding: 0 6px; display: flex; align-items: center; gap: 5px; cursor: pointer; text-align: left;
-  border: 1px solid rgba(255, 106, 90, 0.45); border-radius: 0; background: linear-gradient(90deg, rgba(var(--cr-5a1610), 0.75), rgba(0, 0, 0, 0.45)); color: var(--c-ffd8c8); line-height: 1; }
-.whs3 .whs-gun3:hover { border-color: #ff6a5a; color: #ffffff; box-shadow: 0 0 10px rgba(255, 90, 70, 0.45); }
-.whs3 .whs-gun3 > i { font-size: calc(11px + var(--wfz, 0px)); color: #ff8a7a; }
-.whs3 .whs-gun3.gun-lance > i { color: var(--c-74e8ff); }
-.whs3 .whs-gun3.gun-torpedo > i { color: var(--c-ffbf52); }
-.whs3 .whs-gun3 .whs-gun-n { flex: 1; min-width: 0; font: 600 calc(11px + var(--wfz, 0px)) var(--f-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.whs3 .whs-gun3 .whs-gun-m { font: calc(9.5px + var(--wfz, 0px)) var(--f-data); color: var(--c-c8a090); white-space: nowrap; }
-.whs3 .whs-gun3.down { opacity: .5; background: rgba(var(--cr-3c0a08), 0.45); }
-.whs3 .whs-gun3.down .whs-gun-n { text-decoration: line-through; }
-
-/* 4. Приказы */
-.whs3 .whs-orders { flex: 0 0 232px; gap: 4px; padding: 4px 5px; justify-content: space-between; }
-.whs-ogrp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
-.whs3 .whs-ogrp button { width: auto; height: 26px; min-height: 0; margin: 0; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: 4px; line-height: 1;
-  border: 1px solid rgba(var(--cr-b8924a), 0.45); border-radius: 0; background: linear-gradient(180deg, rgba(var(--cr-e6c983), 0.12), rgba(0, 0, 0, 0.45)), var(--c-120e08);
-  color: var(--c-e6c983); font: 600 calc(10px + var(--wfz, 0px)) var(--f-label); letter-spacing: .03em; cursor: pointer; }
-.whs3 .whs-ogrp button .wh-gi { width: 14px; height: 14px; color: var(--c-ffbf52); flex: none; }
-.whs3 .whs-ogrp button.fire { border-color: rgba(255, 106, 90, 0.6); background: linear-gradient(180deg, var(--c-5a1610), var(--c-2a0806)); color: var(--c-ffd8c8); }
-.whs3 .whs-ogrp button.fire .wh-gi, .whs3 .whs-ogrp button.crit .wh-gi { color: #ff6a5a; }
-.whs3 .whs-ogrp button:hover { border-color: var(--c-ffbf52); color: #ffffff; box-shadow: 0 0 7px rgba(var(--cr-ffbf52), 0.35); }
-.whs-tabs3 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
-.whs3 .whs-tabs3 .whx-tab { height: 24px; padding: 0 2px; gap: 3px; font-size: calc(9px + var(--wfz, 0px)); }
-.whs3 .whs-tabs3 .whx-tab .wh-gi { width: 13px; height: 13px; flex: none; }
-.whs3 .whs-drbtns .wh-gi, .whs3 .whx-dr-h .wh-gi { width: 14px; height: 14px; color: var(--c-ffbf52); }
-
-@container (max-width: 1250px) {
-  .whs3 .whs-plotcell { flex-basis: 236px; gap: 8px; }
-  .whs3 .whs-helm { flex-basis: 150px; }
-  .whs3 .whs-orders { flex-basis: 150px; }
-  .whs3 .whs-guns3 { min-width: 200px; }
-  .whs3 .whs-ogrp button span, .whs3 .whs-tabs3 .whx-tab span { display: none; }
-  .whs-hint { display: none; }
-}
-@container (max-width: 760px) {
-  .whs3 { flex-wrap: wrap; }
-  .whs3 .whs-guns3 { order: 9; flex-basis: 100%; }
+  display: block;
+  width: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
 }
 
-/* изоляция перерисовки ячеек HUD корабля */
-.whs3 > .whx-cell:not(.whs-plotcell) { contain: layout paint; }
+/* ── 7-фракционная палитра мостика (Кхорн · Нургл · Тзинч · Слаанеш · Неделимый · Ночники) ── */
+html.wh-theme-chaos .whx-bar.whx-ship.whs4 {
+  --sh-shield: #e69d52;
+  --sh-shield-hi: #ffe3ba;
+  --sh-shield-glow: rgba(230, 157, 82, 0.52);
+  --sh-arc-ok: #d95541;
+  --sh-arc-ok-ink: #fff2ec;
+  --sh-arc-part: #e09545;
+  --sh-arc-dead: #8c2020;
+  --sh-grid: rgba(226, 84, 66, 0.2);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #240b09 0%, #0c0404 76%, #050202 100%);
+  --sh-fire: #e86248;
+  --sh-lance: #f0b164;
+  --sh-torp: #ff6e58;
+  --sh-nova: #ffd48a;
+  --sh-def-bar: #e25442;
+  --sh-nav-bar: #d9944c;
+}
 
-/* Батареи без прокрутки: компактные строки, список целиком (HUD подрастает, если орудий много) */
-.whs3 .whs-guns3 { gap: 2px; padding-top: 4px; padding-bottom: 4px; }
-.whs3 .whs-arcrows { max-height: none; overflow: visible; gap: 2px; padding-right: 0; }
-.whs3 .whs-arcrow { grid-template-columns: 24px minmax(0, 1fr); gap: 3px; }
-.whs3 .whs-arctag { min-height: 20px; font-size: calc(9.5px + var(--wfz, 0px)); }
-.whs3 .whs-arcguns { gap: 2px; }
-.whs3 .whs-gun3 { height: 20px; flex-basis: 140px; padding: 0 5px; }
-.whs3 .whs-gun3 .whs-gun-n { font-size: calc(10.5px + var(--wfz, 0px)); }
-.whs3 .whs-gun3 .whs-gun-m { font-size: calc(9px + var(--wfz, 0px)); }
+html.wh-theme-chaos.wh-accent-nurgle .whx-bar.whx-ship.whs4 {
+  --sh-shield: #a2c762;
+  --sh-shield-hi: #e2f2bd;
+  --sh-shield-glow: rgba(162, 199, 98, 0.48);
+  --sh-arc-ok: #b7b95c;
+  --sh-arc-ok-ink: #121508;
+  --sh-arc-part: #cc9442;
+  --sh-arc-dead: #b5453c;
+  --sh-grid: rgba(156, 196, 90, 0.18);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #14200e 0%, #070b05 76%, #030502 100%);
+  --sh-fire: #c9ab54;
+  --sh-lance: #b5d976;
+  --sh-torp: #cf764a;
+  --sh-nova: #e4dd88;
+  --sh-def-bar: #a89948;
+  --sh-nav-bar: #9cc45a;
+}
+
+html.wh-theme-chaos.wh-accent-tzeentch .whx-bar.whx-ship.whs4 {
+  --sh-shield: #6ec0ff;
+  --sh-shield-hi: #dff2ff;
+  --sh-shield-glow: rgba(110, 192, 255, 0.58);
+  --sh-arc-ok: #deb65c;
+  --sh-arc-ok-ink: #130b20;
+  --sh-arc-part: #c788e6;
+  --sh-arc-dead: #c94662;
+  --sh-grid: rgba(104, 184, 255, 0.22);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #131130 0%, #070514 76%, #03020a 100%);
+  --sh-fire: #e5be69;
+  --sh-lance: #78c8ff;
+  --sh-torp: #d982d8;
+  --sh-nova: #f5df96;
+  --sh-def-bar: #cfa24c;
+  --sh-nav-bar: #68b8ff;
+}
+
+html.wh-theme-chaos.wh-accent-slaanesh .whx-bar.whx-ship.whs4 {
+  --sh-shield: #e67cc0;
+  --sh-shield-hi: #ffe0f4;
+  --sh-shield-glow: rgba(230, 124, 192, 0.52);
+  --sh-arc-ok: #d696bd;
+  --sh-arc-ok-ink: #18081a;
+  --sh-arc-part: #d9849e;
+  --sh-arc-dead: #bd3b5a;
+  --sh-grid: rgba(227, 114, 183, 0.2);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #240c26 0%, #0c040e 76%, #050206 100%);
+  --sh-fire: #e8b5c9;
+  --sh-lance: #f090d2;
+  --sh-torp: #e26486;
+  --sh-nova: #fce0f0;
+  --sh-def-bar: #d4669c;
+  --sh-nav-bar: #e372b7;
+}
+
+html.wh-theme-chaos.wh-accent-undivided .whx-bar.whx-ship.whs4 {
+  --sh-shield: #d9b25f;
+  --sh-shield-hi: #faebc2;
+  --sh-shield-glow: rgba(217, 178, 95, 0.48);
+  --sh-arc-ok: #cfa34e;
+  --sh-arc-ok-ink: #140f08;
+  --sh-arc-part: #d97a40;
+  --sh-arc-dead: #c93b38;
+  --sh-grid: rgba(217, 178, 95, 0.16);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #1d160c 0%, #090705 76%, #040302 100%);
+  --sh-fire: #d94a3f;
+  --sh-lance: #e8c77a;
+  --sh-torp: #e0604c;
+  --sh-nova: #f5deb0;
+  --sh-def-bar: #d94a3f;
+  --sh-nav-bar: #d9b25f;
+}
+
+html.wh-theme-night .whx-bar.whx-ship.whs4 {
+  --sh-shield: #8db9ea;
+  --sh-shield-hi: #e2f0ff;
+  --sh-shield-glow: rgba(141, 185, 234, 0.56);
+  --sh-arc-ok: #8db9ea;
+  --sh-arc-ok-ink: #070d1c;
+  --sh-arc-part: #c77b54;
+  --sh-arc-dead: #d93842;
+  --sh-grid: rgba(141, 185, 234, 0.2);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #0e1c3a 0%, #050914 76%, #02040a 100%);
+  --sh-fire: #d93842;
+  --sh-lance: #9ccaff;
+  --sh-torp: #e04d56;
+  --sh-nova: #dfe8f8;
+  --sh-def-bar: #d93842;
+  --sh-nav-bar: #8db9ea;
+}
+
+/* Режимы экрана: Янтарный логис и Высокий контраст */
+html.wh-mode-amber .whx-bar.whx-ship.whs4 {
+  --sh-shield: #f2be58; --sh-shield-hi: #fff0c4; --sh-shield-glow: rgba(242, 190, 88, 0.55);
+  --sh-arc-ok: #e5ac44; --sh-arc-ok-ink: #171004; --sh-grid: rgba(240, 174, 68, 0.2);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #241908 0%, #0b0703 76%, #050301 100%);
+  --sh-fire: #f5c768; --sh-lance: #ffdf96; --sh-nav-bar: #f0ae44; --sh-def-bar: #e27f42;
+}
+html.wh-mode-contrast .whx-bar.whx-ship.whs4 {
+  --sh-shield: #ffffff; --sh-shield-hi: #ffffff; --sh-shield-glow: rgba(255, 255, 255, 0.4);
+  --sh-arc-ok: #ffe58f; --sh-arc-ok-ink: #050505; --sh-grid: rgba(255, 255, 255, 0.24);
+  --sh-holo-bg: radial-gradient(circle at 50% 42%, #10141c 0%, #030406 80%);
+  --sh-fire: #ffe58f; --sh-lance: #ffffff; --sh-nav-bar: #ffffff; --sh-def-bar: #ffe58f;
+}
+
+/* Подъём хотбара макросов Foundry выше корабельного герба при активном .whs4 */
+body.wh-hud-on.wh-hotbar-on:has(.whs4) #hotbar {
+  bottom: 298px !important;
+}
+
+/* ── Пропорциональная сцена ширококрылого мостика (1600 : 480 → 1180 × 354) ── */
+.whs4 .whs-stage {
+  position: relative;
+  width: 1180px;
+  height: 354px;
+  margin: 0 auto -42px;
+  pointer-events: none;
+  user-select: none;
+}
+/* У Нургла подвесные колокола и кадила опускаются ниже — даём полный выдох */
+html.wh-theme-chaos.wh-accent-nurgle .whs4 .whs-stage {
+  margin-bottom: -8px;
+}
+
+.whs-chassis-art {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-image: var(--rt-ship-chassis-url, url("../../assets/rogue-trader/ui/rt-ship-chassis.webp"));
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.95));
+  pointer-events: none;
+}
+
+.whs-alerts-top {
+  bottom: 92%;
+  max-width: 520px;
+  transition: opacity 0.14s ease;
+}
+.whs4:not([data-open=""]) .whs-alerts-top {
+  opacity: 0;
+}
+
+/* ── 1. ЦЕНТРАЛЬНЫЙ ГОЛОЛИТ ПЛОТА + КОМПАС ДУГ + РАДИАЛЬНЫЙ КОРПУС ── */
+.whs-orb {
+  --wc: var(--hud-hp-ok);
+  position: absolute;
+  left: 43.55%;
+  top: 21.8%;
+  width: 12.9%;
+  height: 43.1%;
+  z-index: 1; /* сидит ПОД кованой оправой центрального иллюминатора шасси */
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--sh-holo-bg);
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.92);
+}
+.whs-orb.st-warn { --wc: var(--warn); }
+.whs-orb.st-crit { --wc: var(--hud-danger); }
+
+.whs-orb-grid {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, transparent 27%, var(--sh-grid) 27.5%, transparent 29%, transparent 56%, var(--sh-grid) 56.5%, transparent 58%),
+    linear-gradient(90deg, transparent calc(50% - 0.5px), var(--sh-grid) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(0deg, transparent calc(50% - 0.5px), var(--sh-grid) 50%, transparent calc(50% + 0.5px));
+}
+
+/* Компас огневых дуг внутри гололита */
+.whs4 .whs-wedge {
+  position: absolute;
+  inset: 5%;
+  border-radius: 50%;
+  cursor: help;
+  z-index: 2;
+  transition: filter 0.14s ease, opacity 0.14s ease;
+  background: rgba(255, 255, 255, 0.02);
+}
+.whs4 .whs-wedge.w-n { clip-path: polygon(50% 50%, 19% 9%, 36% 2%, 50% 0, 64% 2%, 81% 9%); }
+.whs4 .whs-wedge.w-s { clip-path: polygon(50% 50%, 19% 91%, 36% 98%, 50% 100%, 64% 98%, 81% 91%); }
+.whs4 .whs-wedge.w-w { clip-path: polygon(50% 50%, 9% 19%, 2% 36%, 0 50%, 2% 64%, 9% 81%); }
+.whs4 .whs-wedge.w-e { clip-path: polygon(50% 50%, 91% 19%, 98% 36%, 100% 50%, 98% 64%, 91% 81%); }
+.whs4 .whs-wedge.w-c {
+  inset: 28%;
+  border-radius: 50%;
+  clip-path: none;
+  background: transparent;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--brass) 22%, transparent);
+  z-index: 3;
+  pointer-events: none;
+}
+.whs4 .whs-wedge b {
+  position: absolute;
+  font: 700 8.5px/1 var(--f-data);
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--hud-muted) 72%, transparent);
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.whs4 .whs-wedge.w-n b { top: 4px; left: 50%; transform: translateX(-50%); }
+.whs4 .whs-wedge.w-s b { bottom: 26px; left: 50%; transform: translateX(-50%); }
+.whs4 .whs-wedge.w-w b { left: 4px; top: 50%; transform: translateY(-50%); }
+.whs4 .whs-wedge.w-e b { right: 4px; top: 50%; transform: translateY(-50%); }
+.whs4 .whs-wedge.w-c b { display: none; }
+
+.whs4 .whs-wedge.st-ok {
+  background: radial-gradient(circle at 50% 50%, transparent 32%, color-mix(in srgb, var(--sh-arc-ok) 36%, transparent) 100%);
+}
+.whs4 .whs-wedge.st-part {
+  background: radial-gradient(circle at 50% 50%, transparent 32%, color-mix(in srgb, var(--sh-arc-part) 38%, transparent) 100%);
+}
+.whs4 .whs-wedge.st-dead {
+  background: radial-gradient(circle at 50% 50%, transparent 32%, color-mix(in srgb, var(--sh-arc-dead) 44%, transparent) 100%);
+}
+.whs4 .whs-wedge:is(.st-ok, .st-part) b { color: var(--hud-ink-hi); }
+.whs4 .whs-wedge.st-dead b { color: #ffb4ae; }
+.whs4 .whs-wedge.w-c.st-ok { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sh-arc-ok) 72%, transparent), 0 0 10px color-mix(in srgb, var(--sh-arc-ok) 45%, transparent); }
+.whs4 .whs-wedge.w-c.st-part { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sh-arc-part) 78%, transparent); }
+.whs4 .whs-wedge.w-c.st-dead { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sh-arc-dead) 80%, transparent); }
+.whs4 .whs-wedge:hover,
+.whs4 .whs-wedge.is-hl { filter: brightness(1.65); }
+
+/* Силуэт / портрет судна в центре гололита */
+.whs-hull-btn {
+  position: absolute;
+  inset: 22%;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border-radius: 50%;
+  overflow: hidden;
+  text-decoration: none;
+}
+.whs-hull-btn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.whs-hull-btn img.whs-hull-model {
+  object-fit: contain;
+  filter: drop-shadow(0 0 7px var(--hud-glow)) drop-shadow(0 2px 4px #000);
+}
+.whs-hull-btn img.whs-hull-img {
+  object-fit: cover;
+  filter: contrast(1.06) saturate(0.95);
+}
+.whs-hull-btn:hover img { transform: scale(1.07); filter: brightness(1.12) drop-shadow(0 0 9px var(--hud-glow)); }
+.whs-orb.crippled .whs-hull-btn img { filter: sepia(0.35) hue-rotate(-25deg) brightness(0.82); }
+
+/* Радиальная шкала корпуса по ободу */
+.whs-hp-ring { z-index: 5; }
+.whs-orb-name {
+  z-index: 6;
+  cursor: pointer;
+  pointer-events: auto;
+  left: 16%;
+  right: 16%;
+  bottom: 10.5%;
+  padding: 3px 4px 2px;
+  border-radius: 6px;
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+}
+
+/* Пипсы пустотных щитов на стыке иллюминатора и пьедестала */
+.whs-shields-arc {
+  position: absolute;
+  left: 50%;
+  top: 63.2%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2.5px 9px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-decoration: none;
+  background: rgba(5, 8, 12, 0.94);
+  border: 1px solid color-mix(in srgb, var(--sh-shield) 65%, var(--brass));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 10px color-mix(in srgb, var(--sh-shield) 28%, transparent);
+  pointer-events: auto;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.whs-shields-arc:hover {
+  border-color: var(--sh-shield-hi);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 12px var(--sh-shield-glow);
+}
+.whs-shields-arc i {
+  width: 7.5px;
+  height: 7.5px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--sh-shield) 52%, #000);
+  background: rgba(255, 255, 255, 0.06);
+}
+.whs-shields-arc i.on {
+  background: radial-gradient(circle at 36% 32%, #ffffff, var(--sh-shield-hi) 38%, var(--sh-shield) 85%);
+  border-color: var(--sh-shield-hi);
+  box-shadow: 0 0 7px var(--sh-shield-glow);
+}
+.whs-shields-arc.is-down {
+  border-color: color-mix(in srgb, var(--hud-danger) 75%, #000);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+.whs-shields-arc.is-down i {
+  border-color: color-mix(in srgb, var(--hud-danger) 72%, #000);
+  background: rgba(140, 22, 24, 0.45);
+  box-shadow: none;
+}
+
+/* ── 2. ПЬЕДЕСТАЛ «КОРПУС | ЩИТЫ» ── */
+.whs-pedestal {
+  z-index: 4;
+}
+.whs-pedestal .whx-ped-side.is-hi { --wc: var(--hud-hp-ok); cursor: ns-resize; }
+.whs-pedestal .whx-ped-side.is-hi.st-warn { --wc: var(--warn); }
+.whs-pedestal .whx-ped-side.is-hi.st-crit { --wc: var(--hud-danger); }
+.whs-pedestal .whx-ped-side.is-vs b {
+  color: var(--sh-shield-hi);
+  text-shadow: 0 1px 4px #000, 0 0 8px var(--sh-shield-glow);
+}
+.whs-pedestal .whx-ped-side.is-vs small i {
+  font-style: normal;
+  font-family: var(--f-data);
+  color: var(--sh-shield);
+  letter-spacing: 0.02em;
+}
+.whs-pedestal .whx-ped-side.is-vs.is-down b {
+  color: var(--hud-danger);
+  text-decoration: line-through;
+  text-shadow: 0 1px 3px #000;
+}
+
+/* ── 3. ШИРОКИЕ КРЫЛЬЯ МОСТИКА (замер 1600×480: полный запас от угловых кронштейнов всех 7 фракций) ── */
+.whs-wing {
+  position: absolute;
+  top: 35.7%;
+  width: 23.6%;
+  height: 38.2%;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 5px;
+  box-sizing: border-box;
+  pointer-events: auto;
+  overflow: hidden;
+}
+.whs-wing.is-left  { left: 16.05%; gap: 3px; }
+.whs-wing.is-right { left: 60.35%; justify-content: space-between; gap: 3px; }
+
+/* Заголовок левого крыла (Орудийные палубы) */
+.whs-wing-h {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--brass) 28%, transparent);
+  flex: 0 0 auto;
+}
+.whs-wing-t {
+  font: 700 10.5px/1 var(--f-engrave);
+  letter-spacing: 0.14em;
+  color: var(--hud-label);
+}
+.whs-wing-h em {
+  font: 600 10px/1 var(--f-data);
+  font-style: normal;
+  color: var(--hud-ink);
+}
+.whs-wing-h em.whs-cnt-bad { color: var(--hud-danger); }
+.whs-wing-hint {
+  margin-left: auto;
+  font: 400 9px/1 var(--f-label);
+  color: var(--hud-muted);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+/* Строки орудий по дугам (левое крыло) */
+.whs4 .whs-arcrows {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--brass) 65%, transparent) transparent;
+}
+.whs4 .whs-arcrow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 4px;
+  align-items: stretch;
+  border-radius: 2px;
+  transition: background 0.12s ease, box-shadow 0.12s ease;
+}
+.whs4 .whs-arcrow.hl {
+  background: color-mix(in srgb, var(--sh-arc-ok) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sh-arc-ok) 65%, transparent);
+}
+.whs4 .whs-arctag {
+  display: grid;
+  place-items: center;
+  min-height: 22px;
+  border-radius: 2px;
+  font: 700 9.5px/1 var(--f-data);
+  letter-spacing: 0.03em;
+  color: var(--sh-arc-ok-ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sh-arc-ok) 72%, #fff), var(--sh-arc-ok) 58%, color-mix(in srgb, var(--sh-arc-ok) 68%, #000));
+  border: 1px solid color-mix(in srgb, var(--sh-arc-ok) 80%, #fff);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.38), 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+.whs4 .whs-arcrow.st-part .whs-arctag {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sh-arc-part) 74%, #fff), var(--sh-arc-part) 60%, color-mix(in srgb, var(--sh-arc-part) 68%, #000));
+  border-color: color-mix(in srgb, var(--sh-arc-part) 80%, #fff);
+  color: #160c04;
+}
+.whs4 .whs-arcrow.st-dead .whs-arctag {
+  background: linear-gradient(180deg, #df4c4e, var(--sh-arc-dead));
+  border-color: #f06e70;
+  color: #fff2f0;
+}
+.whs4 .whs-arcrow[data-arc-row="none"] .whs-arctag {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--hud-line);
+  color: var(--hud-muted);
+}
+
+.whs4 .whs-arcguns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2.5px;
+  min-width: 0;
+}
+
+/* Кнопка огня орудия — живописная 9-slice кованая пластина под текущую фракцию */
+.whs4 .whs-gun4 {
+  box-sizing: border-box;
+  flex: 1 1 112px;
+  min-width: 0;
+  width: auto;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  text-align: left;
+  line-height: 1;
+  border: 1px solid transparent;
+  border-radius: 0;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+  background: transparent;
+  color: var(--hud-ink-hi);
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+  transition: filter 0.12s ease, transform 0.1s ease, color 0.12s ease;
+}
+.whs4 .whs-gun4:hover {
+  color: #ffffff;
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--hud-glow));
+}
+.whs4 .whs-gun4:active { transform: translateY(1px); }
+.whs4 .whs-gun4 > i {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--sh-fire);
+  filter: drop-shadow(0 1px 2px #000);
+}
+.whs4 .whs-gun4.gun-lance > i   { color: var(--sh-lance); }
+.whs4 .whs-gun4.gun-torpedo > i { color: var(--sh-torp); }
+.whs4 .whs-gun4.gun-nova > i    { color: var(--sh-nova); }
+.whs4 .whs-gun4 .whs-gun-n {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 500 10.5px/1 var(--f-label);
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+}
+.whs4 .whs-gun4 .whs-gun-m {
+  flex: 0 0 auto;
+  font: 600 8.5px/1 var(--f-data);
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-label);
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+}
+.whs4 .whs-gun4.down {
+  opacity: 0.5;
+  filter: saturate(0.45) brightness(0.82);
+}
+.whs4 .whs-gun4.down .whs-gun-n {
+  text-decoration: line-through;
+  text-decoration-color: var(--hud-danger);
+}
+.whs-no-guns {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--hud-muted);
+  font: 500 11px/1.2 var(--f-engrave);
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  cursor: pointer;
+}
+.whs-no-guns:hover { color: var(--hud-ink-hi); }
+
+/* ── 4. ПРАВОЕ КРЫЛО: ТЕЛЕМЕТРИЯ, ЭКИПАЖ, ПРИКАЗЫ И ВКЛАДКИ ── */
+/* 4.1. 6 параметров хода и защиты в кованых 9-slice ячейках */
+.whs-telemetry {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2.5px;
+  flex: 0 0 auto;
+}
+.whs-telemetry span {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 29px;
+  min-width: 0;
+  padding: 2px 3px;
+  border: 1px solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 5px 6px;
+  border-image-repeat: stretch;
+  background: transparent;
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--sh-nav-bar) 68%, transparent);
+}
+.whs-telemetry span.is-def {
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--sh-def-bar) 78%, transparent);
+}
+.whs-telemetry small {
+  font: 600 7.5px/1 var(--f-label);
+  letter-spacing: 0.1em;
+  color: var(--hud-label);
+}
+.whs-telemetry b {
+  font: 700 12px/1.05 var(--f-data);
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-ink-hi);
+  text-shadow: 0 1px 2px #000;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 4.2. Шкалы экипажа CP / CM с кованым желобом cs-bar-track.webp */
+.whs-crew-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+  height: 18px;
+  padding: 0 3px;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background 0.12s ease;
+}
+.whs-crew-strip:hover {
+  background: color-mix(in srgb, var(--brass) 14%, transparent);
+}
+.whs-crew-strip.mutiny {
+  background: color-mix(in srgb, var(--hud-danger) 20%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hud-danger) 75%, transparent);
+  animation: whxBlink 1.5s steps(2) infinite;
+}
+.whs-crew-strip > span {
+  --wc: var(--hud-hp-ok);
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 4px;
+}
+.whs-crew-strip > span.st-warn { --wc: var(--warn); }
+.whs-crew-strip > span.st-crit { --wc: var(--hud-danger); }
+.whs-crew-strip small {
+  font: 600 8.5px/1 var(--f-label);
+  letter-spacing: 0.08em;
+  color: var(--hud-label);
+}
+.whs-crew-strip b {
+  font: 700 11px/1 var(--f-data);
+  font-variant-numeric: tabular-nums;
+  color: var(--wc);
+  text-align: right;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* Живописный кованый желоб прогресса (общий для полосы экипажа и выдвижных панелей) */
+.whs-track {
+  display: block;
+  height: 11px;
+  box-sizing: border-box;
+  padding: 2px 3px;
+  border: 1px solid transparent;
+  border-image: url("../../assets/rogue-trader/sheet/cs-bar-track.webp") 22 48 22 48 fill / 3px 7px stretch;
+  background: transparent;
+  overflow: hidden;
+}
+.whs-track > i {
+  display: block;
+  height: 100%;
+  border-radius: 1px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wc) 68%, #fff), var(--wc) 55%, color-mix(in srgb, var(--wc) 62%, #000));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--wc) 78%, transparent);
+}
+
+/* 4.3. 6 боевых приказов мостика (3×2) на 7-темных 9-slice кнопках */
+.whs-orders4 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  flex: 0 0 auto;
+}
+.whs-orders4 button {
+  box-sizing: border-box;
+  width: auto;
+  height: 23px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 0;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+  background: transparent;
+  color: var(--hud-ink-hi);
+  font: 600 10px/1 var(--f-label);
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px #000;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.82));
+  transition: filter 0.12s ease, transform 0.1s ease, color 0.12s ease;
+}
+.whs-orders4 button .wh-gi {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  color: var(--hud-label);
+}
+.whs-orders4 button.is-fire {
+  color: #fff2de;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 4px color-mix(in srgb, var(--sh-fire) 40%, transparent));
+}
+.whs-orders4 button.is-crit .wh-gi { color: var(--hud-danger); }
+.whs-orders4 button:hover {
+  color: #ffffff;
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--hud-glow));
+}
+.whs-orders4 button:hover .whx-ico { transform: scale(1.1); }
+.whs-orders4 button:active { transform: translateY(1px); }
+
+/* 4.4. Нижняя полочка правого крыла: модули мостика + макросы */
+.whs-dock-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-top: 3px;
+  border-top: 1px solid color-mix(in srgb, var(--brass) 24%, transparent);
+  flex: 0 0 auto;
+}
+.whs-dock-tabs .whx-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 21px;
+  padding: 0 3px;
+  gap: 3px;
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+}
+.whs-dock-tabs:has(.is-night) .whx-tab {
+  padding: 0 1px;
+  gap: 1.5px;
+  font-size: 8.5px;
+  letter-spacing: 0;
+}
+.whs-dock-tabs:has(.is-night) .whx-tab .whx-ico {
+  width: 10px;
+  height: 10px;
+  flex-basis: 10px;
+}
+.whs-dock-tabs:has(.is-night) .whs-macro-tab {
+  flex-basis: 18px;
+}
+.whs-dock-tabs .whx-tab .whx-badge {
+  top: -3px;
+  right: 0;
+}
+.whs-dock-tabs .whx-tab span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.whs-dock-tabs .whx-tab .wh-gi {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  color: var(--hud-label);
+}
+.whs-dock-tabs .whs-macro-tab {
+  flex: 0 0 22px;
+  padding: 0;
+  color: var(--hud-label);
+}
+body.wh-hotbar-on .whs-dock-tabs .whs-macro-tab {
+  color: var(--hud-ink-hi);
+  border-color: var(--hud-ranged);
+  background: color-mix(in srgb, var(--hud-ranged) 20%, rgba(0, 0, 0, 0.45));
+}
+
+/* ── 5. ВЫДВИЖНЫЕ ПАНЕЛИ МОСТИКА — 7-ТЕМНЫЕ ЖИВОПИСНЫЕ 9-SLICE ПАНЕЛИ ── */
+.whs4 .whx-drawer.whs-drawer {
+  bottom: calc(100% - 8px);
+  width: min(560px, calc(100vw - 360px));
+  padding: 8px 10px 10px;
+  border: var(--rt-chat-panel-biw, 11px) solid transparent;
+  border-radius: 2px;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: var(--rt-chat-panel-biw, 11px);
+  border-image-repeat: stretch;
+  background: var(--rt-shell-0, #060908);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.94);
+}
+.whs4 .whx-drawer.whs-man {
+  width: min(680px, calc(100vw - 340px));
+}
+.whs4 .whx-dr-h .wh-gi {
+  width: 16px;
+  height: 16px;
+  color: var(--hud-label);
+}
+
+/* Шкалы в панелях «Экипаж» и «Трюм» */
+.whs4 .whs-crewbars,
+.whs4 .whs-holds {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.whs4 .whs-crewbars > div,
+.whs4 .whs-holds > div {
+  --wc: var(--hud-hp-ok);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.whs4 .whs-crewbars > div.st-warn,
+.whs4 .whs-holds > div.low { --wc: var(--warn); }
+.whs4 .whs-crewbars > div.st-crit,
+.whs4 .whs-holds > div.over { --wc: var(--hud-danger); }
+
+.whs4 .whs-crewbars .whx-k,
+.whs4 .whs-holds .whx-k {
+  min-width: 112px;
+  font: 600 10px/1 var(--f-label);
+  letter-spacing: 0.1em;
+  color: var(--hud-label);
+}
+.whs4 .whs-crewbars .whs-track,
+.whs4 .whs-holds .whs-track {
+  flex: 1 1 auto;
+  height: 13px;
+}
+.whs4 .whs-crewbars b,
+.whs4 .whs-holds b {
+  font: 700 14px/1 var(--f-data);
+  font-variant-numeric: tabular-nums;
+  color: var(--wc);
+  min-width: 34px;
+  text-align: right;
+  text-shadow: 0 1px 3px #000;
+}
+.whs4 .whs-crewbars small,
+.whs4 .whs-holds small {
+  font: 500 10.5px/1 var(--f-data);
+  color: var(--hud-muted);
+}
+
+/* Кнопки −1 / +1 запасов и карточки штрафов */
+.whs4 .whs-mini {
+  box-sizing: border-box;
+  padding: 2px 8px;
+  font: 700 10.5px/1.2 var(--f-data);
+  color: var(--hud-ink-hi);
+  border: 1px solid transparent;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 4px 6px;
+  border-image-repeat: stretch;
+  background: transparent;
+  cursor: pointer;
+  text-decoration: none;
+}
+.whs4 .whs-mini:hover { color: #ffffff; filter: brightness(1.22); }
+
+.whs4 .whs-pen {
+  display: grid;
+  grid-template-columns: 68px 1fr;
+  gap: 8px;
+  padding: 4px 8px;
+  margin-bottom: 3px;
+  font: 500 11px/1.35 var(--f-label);
+  border-left: 3px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, rgba(0, 0, 0, 0.45));
+  color: var(--hud-ink);
+}
+.whs4 .whs-pen b { font: 700 10.5px var(--f-data); color: var(--warn); }
+.whs4 .whs-pen.mutiny { border-left-color: var(--hud-danger); background: color-mix(in srgb, var(--hud-danger) 14%, rgba(0, 0, 0, 0.5)); }
+.whs4 .whs-pen.mutiny b { color: var(--hud-danger); }
+
+/* Кнопки действий в выдвижных панелях («Экипаж», «Охота в пустоте») */
+.whs4 .whs-drbtns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 5px;
+  margin-top: 7px;
+}
+.whs4 .whs-drbtns button {
+  box-sizing: border-box;
+  width: auto;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 0;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
+  border-image-slice: 26 34 26 34 fill;
+  border-image-width: 6px 8px;
+  border-image-repeat: stretch;
+  background: transparent;
+  color: var(--hud-ink-hi);
+  font: 600 11px/1 var(--f-label);
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 2px #000;
+  transition: filter 0.12s ease, transform 0.1s ease;
+}
+.whs4 .whs-drbtns button .wh-gi { width: 13px; height: 13px; color: var(--hud-label); flex: 0 0 13px; }
+.whs4 .whs-drbtns button:hover { color: #ffffff; filter: brightness(1.22) drop-shadow(0 0 6px var(--hud-glow)); }
+.whs4 .whs-drbtns button:active { transform: translateY(1px); }
+
+/* Узлы корабля — 7-темные кованые ячейки */
+.whs4 .whs-nodes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.whs4 .whs-node {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 5px 7px;
+  border-image-repeat: stretch;
+  background: transparent;
+}
+.whs4 .whs-node-tg {
+  width: 22px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  cursor: pointer;
+  color: var(--hud-ranged);
+  border: 1px solid var(--hud-line);
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.45);
+  transition: border-color 0.12s ease, color 0.12s ease;
+}
+.whs4 .whs-node-tg:hover { border-color: var(--brass-hi); color: var(--hud-ink-hi); }
+.whs4 .whs-node-n {
+  font: 500 11px/1.2 var(--f-label);
+  color: var(--hud-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+}
+.whs4 .whs-node-n:hover { color: #ffffff; }
+.whs4 .whs-node.down {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hud-danger) 70%, transparent);
+  background: color-mix(in srgb, var(--hud-danger) 12%, transparent);
+}
+.whs4 .whs-node.down .whs-node-tg { color: var(--hud-danger); border-color: var(--hud-danger); }
+.whs4 .whs-node.down .whs-node-n {
+  color: #ffc5c0;
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--hud-danger) 80%, transparent);
+}
+
+/* Таблица манёвров */
+.whs4 .whs-man-row {
+  display: grid;
+  grid-template-columns: 146px 128px 1fr;
+  gap: 8px;
+  padding: 4px 3px;
+  font: 400 11px/1.35 var(--f-label);
+  border-top: 1px solid color-mix(in srgb, var(--brass) 22%, transparent);
+  color: var(--hud-ink);
+}
+.whs4 .whs-man-row:first-of-type { border-top: none; }
+.whs4 .whs-man-row b {
+  font-family: var(--f-engrave);
+  font-weight: 700;
+  color: var(--hud-ink-hi);
+  letter-spacing: 0.03em;
+}
+.whs4 .whs-man-row em {
+  font-style: normal;
+  font-family: var(--f-data);
+  font-weight: 600;
+  color: var(--sh-shield);
+}
+
+/* Пропорциональное масштабирование всей консоли мостика (0 сдвига вырезов!) */
+@container (max-width: 1480px) {
+  .whs4 .whs-stage { zoom: 0.92; }
+}
+@container (max-width: 1320px) {
+  .whs4 .whs-stage { zoom: 0.84; }
+}
+@container (max-width: 1160px) {
+  .whs4 .whs-stage { zoom: 0.74; }
+}
+@container (max-width: 980px) {
+  .whs4 .whs-stage { zoom: 0.64; }
+}

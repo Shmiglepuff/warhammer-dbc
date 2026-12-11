@@ -1,0 +1,451 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WARHAMMER DBC — RELIQUARY COMBAT TRACKER, ACTION WHEEL & CANVAS CHROME
+   Единый 7-темный стиль Rogue Trader для всех боевых и канвас-элементов:
+     1. Трекер боя (#combat, #combat-popout, .combat-sidebar)
+     2. Радиальное Колесо Действий (.wh-aw)
+     3. Виджет Ночи и Ужаса (#wh-nl-widget)
+     4. Системные панели канваса (#hotbar, #players, #context-menu, .wh-context-menu)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   1. ТРЕКЕР БОЯ (#combat, #combat-popout, .combat-sidebar)
+   ═══════════════════════════════════════════════════════════════════════════ */
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header {
+  padding: 5px 8px 6px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 62%, #000) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--rt-acc, #5bf0a8) 14%, transparent), transparent 56%),
+    linear-gradient(180deg, var(--rt-plate-2, #15211b), var(--rt-shell-0, #060908)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.16), 0 4px 12px rgba(0, 0, 0, 0.62);
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(h3, .encounter-title, .encounter-count) {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  text-shadow: 0 2px 4px #000 !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button, a.combat-button, .combat-control) {
+  width: 24px;
+  height: 24px;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  color: var(--rt-rim-hi, #e8ca82) !important;
+  box-shadow: none !important;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .combat-tracker-header :is(button, a.combat-button, .combat-control):hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+
+/* Карта текущего хода — 9-slice рама фракции */
+:is(#combat, #combat-popout, .combat-sidebar) .whc-turn {
+  margin: 5px 6px 6px !important;
+  padding: 5px 7px 6px !important;
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 10px !important;
+  border-image-repeat: stretch !important;
+  background: var(--rt-shell-0, #060908) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.85));
+}
+:is(#combat, #combat-popout, .combat-sidebar) .whc-turn-head > img {
+  flex: 0 0 44px !important;
+  width: 44px !important;
+  height: 44px !important;
+  padding: 4px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9));
+}
+:is(#combat, #combat-popout, .combat-sidebar) .whc-turn-id b {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  font-size: calc(15px + var(--wfz2, 0px)) !important;
+  text-shadow: 0 2px 4px #000 !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .whc-acts .whc-act {
+  height: 26px !important;
+  padding: 0 9px !important;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .whc-acts .whc-act:hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+:is(#combat, #combat-popout, .combat-sidebar) .whc-acts .whc-act.whc-end {
+  color: var(--rt-title, #f3e6c8) !important;
+  filter: brightness(1.15) drop-shadow(0 0 5px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+
+/* Строки участников боя — утопленные 9-slice лотки */
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant {
+  padding: 5px 7px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: filter 0.14s ease;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant:hover {
+  filter: brightness(1.16);
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant.active {
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  background: transparent !important;
+  filter: brightness(1.16) drop-shadow(0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-name :is(.name, h4) {
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+  letter-spacing: 0.03em;
+}
+:is(#combat, #combat-popout, .combat-sidebar) li.combatant .token-initiative .initiative {
+  border: 3px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  padding: 2px 7px !important;
+  font-family: var(--cs-f-num, "WH Tektur", sans-serif) !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) .whc-bar {
+  height: 7px !important;
+  border: 2px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-bar-track.webp") 18 28 18 28 fill / 2px 4px stretch !important;
+  background: transparent !important;
+}
+
+/* Нижняя панель управления раундами и ходами */
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) {
+  padding: 6px 8px !important;
+  border-top: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 62%, #000) !important;
+  background: linear-gradient(180deg, var(--rt-plate, #0d1512), var(--rt-shell-0, #060908)) !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) :is(button, a.combat-control) {
+  min-height: 28px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+}
+:is(#combat, #combat-popout, .combat-sidebar) :is(#combat-controls, .combat-controls) :is(button, a.combat-control):hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   2. РАДИАЛЬНОЕ КОЛЕСО ДЕЙСТВИЙ (.wh-aw) — 7-ТЕМНЫЙ ТАКТИЧЕСКИЙ КОМПАС
+   ═══════════════════════════════════════════════════════════════════════════ */
+.wh-aw {
+  --aw-accent: var(--rt-rim-hi, #e8ca82);
+  --aw-text:   var(--rt-title, #f3e6c8);
+  --aw-muted:  var(--rt-muted, #97b3a4);
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+}
+
+/* Скульптурный 7-темный циферблат внутри кольца ХП центрального хаба колеса */
+.wh-aw .aw-hubin::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 118px;
+  height: 118px;
+  transform: translate(-50%, -50%);
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+  opacity: 0.94;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.92));
+  pointer-events: none;
+}
+.wh-aw .aw-hubin b {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.04em;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+.wh-aw .aw-hubin small {
+  font-family: var(--cs-f-num, "WH Tektur", sans-serif) !important;
+  color: var(--rt-bone, #e7dec9) !important;
+}
+.wh-aw .aw-seg-in span {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  letter-spacing: 0.06em !important;
+}
+.wh-aw .aw-hubbtns button {
+  width: 24px !important;
+  height: 24px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  color: var(--rt-rim-hi, #e8ca82) !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+}
+.wh-aw .aw-hubbtns button:hover,
+.wh-aw .aw-hubbtns .aw-pin.on {
+  background: var(--rt-rail-btn-act-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp")) center / 100% 100% no-repeat !important;
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+
+/* Выдвижная тактическая панель колеса — 9-slice рама Rogue Trader */
+.wh-aw .aw-panel {
+  padding: 6px 8px 8px !important;
+  border: 10px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 11px !important;
+  border-image-repeat: stretch !important;
+  background: var(--rt-shell-0, #060908) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.94));
+}
+.wh-aw .aw-panel-head {
+  margin: -2px -4px 4px !important;
+  padding: 3px 10px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+}
+.wh-aw .aw-panel-h {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.12em !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  text-shadow: 0 1px 4px #000 !important;
+}
+.wh-aw .aw-grp-h {
+  font-family: var(--cs-f-num, "WH Tektur", sans-serif) !important;
+  color: var(--rt-rim-hi, #e8ca82) !important;
+  letter-spacing: 0.12em !important;
+}
+
+/* Карточки действий колеса — 9-slice кованые кнопки + скульптурные оправы иконок */
+.wh-aw .aw-sub {
+  padding: 4px 6px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: filter 0.13s ease;
+}
+.wh-aw .aw-sub:hover {
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: brightness(1.18) drop-shadow(0 0 7px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+.wh-aw .aw-sub.on {
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  filter: brightness(1.16) drop-shadow(0 0 6px rgba(94, 227, 154, 0.45));
+}
+.wh-aw .aw-sub .aw-ic {
+  width: 32px !important;
+  height: 32px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat !important;
+}
+.wh-aw .aw-sub.compact .aw-ic {
+  width: 24px !important;
+  height: 24px !important;
+}
+.wh-aw .aw-sub .aw-t b {
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+.wh-aw .aw-qatk {
+  width: 24px !important;
+  height: 24px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-act-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp")) center / 100% 100% no-repeat !important;
+  color: #ffe28a !important;
+}
+.wh-aw .aw-info {
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) !important;
+  border-image-slice: 24 34 24 34 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   3. ВИДЖЕТ НОЧИ И УЖАСА (#wh-nl-widget) — ЕДИНЫЙ СТИЛЬ С #wh-scene-dock
+   ═══════════════════════════════════════════════════════════════════════════ */
+#wh-nl-widget {
+  width: 256px !important;
+  border: 10px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 11px !important;
+  border-image-repeat: stretch !important;
+  background: var(--rt-shell-0, #05070d) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.94));
+  overflow: visible !important;
+}
+#wh-nl-widget .nlw-head {
+  margin: -4px -4px 4px !important;
+  padding: 3px 10px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  letter-spacing: 0.14em !important;
+  color: var(--rt-title, #f3ebda) !important;
+}
+#wh-nl-widget .nlw-num {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-num, "WH Tektur", sans-serif) !important;
+}
+#wh-nl-widget .nlw-btn {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--rt-bone, #e6dcc6) !important;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+}
+#wh-nl-widget .nlw-btn:hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(143, 196, 255, 0.40)));
+}
+#wh-nl-widget .nlw-light,
+#wh-nl-widget .nlw-pm a {
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+}
+#wh-nl-widget .nlw-light.on {
+  background: var(--rt-rail-btn-act-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp")) center / 100% 100% no-repeat !important;
+  color: #ffffff !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   4. СИСТЕМНЫЕ ПАНЕЛИ КАНВАСА (#context-menu, .wh-context-menu, #players, #hotbar)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.wh-context-menu,
+#context-menu,
+.context-menu,
+nav#context-menu,
+menu#context-menu {
+  padding: 4px 5px !important;
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 10px !important;
+  border-image-repeat: stretch !important;
+  background: var(--rt-shell-0, #060908) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.94));
+}
+.wh-context-menu .wh-ctx-head {
+  margin: -2px -3px 4px !important;
+  padding: 3px 10px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+.wh-context-menu .wh-ctx-item,
+#context-menu :is(.context-item, li, .context-menu-item) {
+  border-radius: 2px !important;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif) !important;
+  letter-spacing: 0.03em;
+}
+.wh-context-menu .wh-ctx-item:hover,
+#context-menu :is(.context-item, li, .context-menu-item):hover {
+  background: color-mix(in srgb, var(--rt-rim, #b69049) 22%, rgba(0, 0, 0, 0.55)) !important;
+  color: #ffffff !important;
+}
+
+/* Список игроков (#players) и панель макросов (#hotbar) */
+#players {
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 10px !important;
+  border-image-repeat: stretch !important;
+  background: var(--rt-shell-0, #060908) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.9));
+}
+#hotbar #action-bar .slot {
+  border: none !important;
+  border-radius: 0 !important;
+  background:
+    var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat,
+    var(--rt-shell-0, #060908) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.88));
+}
+#hotbar #action-bar .slot:hover {
+  filter: brightness(1.18) drop-shadow(0 0 7px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+#hotbar :is(#hotbar-directory-controls, #hotbar-page-controls) :is(button, a) {
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  color: var(--rt-rim-hi, #e8ca82) !important;
+}

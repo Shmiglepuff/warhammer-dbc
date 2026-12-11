@@ -22,6 +22,7 @@ import {
 } from "../constants/noosphere-hacking.mjs";
 import { evalTest, testOpts } from "./test.mjs";
 import { evaluateTechIron, normalizeIronQuality } from "./tech-iron.mjs";
+import { effectiveImplantQuality, resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 import { actorItemsArray } from "./utils.mjs";
 
 const RE_MECHANICUM_IMPLANT_NAME = /mechanicum\s+implant|имплант[а-яё]*\s+механикум|noospheric\s+uplink|ноосферн[а-яё]*\s+(?:подключен|аплинк)|potentia\s+coil|потенциа\s+коил|катушк[а-яё]*\s+потенц|electoo-?inductor|электу-?индуктор|cranial\s+circuit|черепн[а-яё]*\s+цеп|cyber-?mantle|кибер-?мант|electro-?graft|электро-?(?:графт|имплант)|respirator\s+unit|респираторн[а-яё]*\s+блок/i;
@@ -38,6 +39,7 @@ const RE_SCRAPCODE_FRACTURE = /scrapcode\s+fracture|излом\s+скрапко�
 const RE_HASTA_NUMERICA = /hasta\s+numerica|гаста\s+нумерик/i;
 const RE_PREHENSILE_DATASPIKE = /prehensile\s+dataspike|цепк[а-яё]*\s+даташип/i;
 const RE_COG_OCCULTARIS = /cog\s+occultaris|шестерн[а-яё]*\s+оккультар/i;
+const RE_NOOSPHERIC_FIREWALL = /noospheric\s+firewall|ноосферн[а-яё]*\s+файрвол/i;
 const RE_COMM_LEACH = /comm\s+leach|комм-?пиявк/i;
 const RE_INTERFACE_CONNECT = /\bmiu\b|мысле-?импульс|миу|interface\s+port|интерфейсн[а-яё]*\s+порт|black\s+carapace|ч[её]рн[а-яё]*\s+панцир|electro-?graft|электро-?(?:графт|имплант)|neuroconnector\s+crown|корона\s+нейро/i;
 
@@ -57,6 +59,7 @@ const RE_POWER_VOX_WARDING = /vox\s+warding|вокс\s+огражден/i;
 
 const OMNISSIAH_COMBI_BONUS = Object.freeze({ poor: 5, common: 10, good: 15, best: 20, artisan: 20 });
 const COMM_LEACH_Q_MOD = Object.freeze({ poor: -10, common: 0, good: 5, best: 10, artisan: 10 });
+const NOOSPHERIC_FIREWALL_MOD = Object.freeze({ poor: 0, common: 10, good: 10, best: 20, artisan: 20 });
 
 function isInstalledImplant(item) {
   if (!item || (item.type !== "implant" && item.type !== "cybernetic")) return false;
@@ -72,14 +75,15 @@ function hasTraitOrItem(actor, re, types = null) {
   return false;
 }
 
-/** Найти установленный имплант/кибернетику актора по regex (с лучшим качеством). */
+/** Найти установленный имплант/кибернетику актора по regex (с лучшим качеством, учитывая +1Q Максимуса). */
 export function findInstalledImplant(actor, re) {
   const rank = { poor: 0, common: 1, good: 2, best: 3, artisan: 3 };
+  const qBoost = resolveActorFrameState(actor).qualityBoost;
   let best = null;
   for (const it of actorItemsArray(actor)) {
     if (!isInstalledImplant(it)) continue;
     if (!re.test(String(it.name || ""))) continue;
-    const q = normalizeIronQuality(it.system?.quality);
+    const q = normalizeIronQuality(effectiveImplantQuality(it, qBoost));
     if (!best || (rank[q] ?? 1) > (rank[best.quality] ?? 1)) {
       best = { item: it, quality: q };
     }
@@ -227,17 +231,21 @@ export function computeNoosphereUpkeep(actor) {
       label: "Отключён от Ноосферы"
     };
   }
+  const frameState = resolveActorFrameState(actor);
   const wastesBase = (noos.env === "wastes" || noos.env === "both")
     ? (noos.peersCount >= 3 ? 0 : (noos.peersCount === 2 ? 1 : 2))
     : 0;
-  const xenoBase = (noos.env === "xenoosphere" || noos.env === "both") ? 1 : 0;
+  const xenoEnv = noos.env === "xenoosphere" || noos.env === "both";
+  // Фрейм Ксенарита (стр. 274): не тратит ⚙ на расшифровку Ксеноосферы.
+  const xenoBase = (xenoEnv && !frameState.freeXenoosphere) ? 1 : 0;
   const base = wastesBase + xenoBase;
   const emitters = findInstalledImplant(actor, RE_NOOSPHERIC_EMITTERS);
   const emittersDiscount = (emitters && base > 0) ? 1 : 0;
   const total = Math.max(0, base - emittersDiscount);
+  const xenariteFreeXeno = Boolean(xenoEnv && frameState.freeXenoosphere);
   const label = total > 0
     ? `${envDef.short}${emittersDiscount ? " (Эмиттеры −1)" : ""}`
-    : envDef.short;
+    : (xenariteFreeXeno ? `${envDef.short} (Ксенарит 0⚙)` : envDef.short);
   return {
     connected: true,
     env: noos.env,
@@ -245,16 +253,19 @@ export function computeNoosphereUpkeep(actor) {
     peersCount: noos.peersCount,
     base,
     emittersDiscount,
+    xenariteFreeXeno,
     total,
     label
   };
 }
 
-/** Базовый заряд Катушки Потенции по Качеству (если установлен имплант Potentia Coil, стр. 20). */
+/** Базовый заряд Катушки Потенции по Качеству (или 1⚡ от Актуаторных Банков Лат Скитарии). */
 export function computePotentiaCoilBaseCharges(actor) {
   const coil = findInstalledImplant(actor, RE_POTENTIA_COIL);
-  if (!coil) return 0;
-  return POTENTIA_COIL_CHARGES[coil.quality] ?? 3;
+  if (coil) return POTENTIA_COIL_CHARGES[coil.quality] ?? 3;
+  // Боевые Латы Скитарии (Актуаторные Банки): работают как Потенциа Коил на 1⚡.
+  if (findInstalledImplant(actor, RE_SKITARII_WAR_PLATE)) return 1;
+  return 0;
 }
 
 /** Профиль Электу-Индукторов для зарядки Катушки Потенции (стр. 20, 271, 367). */
@@ -294,6 +305,7 @@ export function computeActorCyberDefense(actor) {
   const noos = normalizeNoosphereState(actor?.system?.noosphere);
   const lex = findInstalledImplant(actor, RE_LEX_INVIOLATE);
   const cogOcc = findInstalledImplant(actor, RE_COG_OCCULTARIS);
+  const firewall = findInstalledImplant(actor, RE_NOOSPHERIC_FIREWALL);
   const omniAxe = items.find(i => ["weapon", "gear", "tool"].includes(i.type) && RE_OMNISSIAH_AXE.test(String(i.name || ""))) || null;
   const commLeach = items.find(i => ["gear", "tool"].includes(i.type) && RE_COMM_LEACH.test(String(i.name || ""))) || null;
 
@@ -322,6 +334,7 @@ export function computeActorCyberDefense(actor) {
     hasHastaNumerica: Boolean(findInstalledImplant(actor, RE_HASTA_NUMERICA)),
     hasPrehensileDataspike: Boolean(findInstalledImplant(actor, RE_PREHENSILE_DATASPIKE)),
     cogOccultarisDos: cogOcc ? (COG_OCCULTARIS_DOS[cogOcc.quality] ?? 3) : 0,
+    noosphericFirewallMod: firewall ? (NOOSPHERIC_FIREWALL_MOD[firewall.quality] ?? 10) : 0,
     omnissiahAxe: omniAxe ? { name: omniAxe.name, quality: normalizeIronQuality(omniAxe.system?.quality), bonus: OMNISSIAH_COMBI_BONUS[normalizeIronQuality(omniAxe.system?.quality)] ?? 10 } : null,
     commLeach: commLeach ? { name: commLeach.name, quality: normalizeIronQuality(commLeach.system?.quality), mod: COMM_LEACH_Q_MOD[normalizeIronQuality(commLeach.system?.quality)] ?? 0 } : null,
     hasInfoVigil: hasSustPower(RE_POWER_INFO_VIGIL),
@@ -389,9 +402,11 @@ export function evaluateInfoWarding({ actor, item, ownerActor = null, rollValue,
   const omnissiahAxeBonus = (useOmnissiahAxe && def.omnissiahAxe) ? def.omnissiahAxe.bonus : 0;
   const threshold = baseTech + uplinkMod + omnissiahAxeBonus + (Number(extraMod) || 0);
   // КРИТИЧЕСКОЕ ПРАВИЛО стр. 368: Успехи на Инфограждение НЕ учитывают бонус от Трейта Unnatural I!
+  // Фрейм Ремесленника (стр. 273): НЕ уменьшает вдвое Успехи на тесты Инфограждения.
+  const fs = resolveActorFrameState(actor);
   const res = evalTest(Number(rollValue) || 100, threshold, { unnatural: 0 });
   const rawDos = res.success ? res.deg : 0;
-  const wardRating = res.success ? Math.ceil(rawDos / 2) : 0;
+  const wardRating = res.success ? (fs.noHalfInfoWarding ? rawDos : Math.ceil(rawDos / 2)) : 0;
 
   return {
     allowed: true,
@@ -407,6 +422,7 @@ export function evaluateInfoWarding({ actor, item, ownerActor = null, rollValue,
     threshold,
     rawDos,
     dof: res.success ? 0 : res.deg,
+    noHalfInfoWarding: fs.noHalfInfoWarding,
     wardRating
   };
 }
@@ -672,9 +688,10 @@ export function evaluateOpposedCyberHack({
     );
     if (canDefRoll && defenderRoll !== null && defenderRoll !== undefined) {
       defenderMode = defenderAutoDos > 0 ? "opposedOrWard" : "opposed";
+      const firewallBonus = defDef?.noosphericFirewallMod || 0;
       defenderThreshold = (manualDefenderStat !== null && manualDefenderStat !== undefined)
         ? Number(manualDefenderStat)
-        : (defDef?.techUseTotal ?? 25);
+        : ((defDef?.techUseTotal ?? 25) + firewallBonus);
       defenderRes = evalTest(Number(defenderRoll) || 100, defenderThreshold, defenderActor ? testOpts(defenderActor, "int") : {});
       defenderRollDos = defenderRes.success ? defenderRes.deg : 0;
     }

@@ -225,7 +225,7 @@
   border-radius: 2px;
   border: 1px solid var(--rt-line, var(--u-line));
   background: var(--rt-well, rgba(0, 0, 0, 0.48));
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   font-variant-numeric: tabular-nums;
   font-size: calc(12px + var(--wfz, 0px));
   font-weight: 700;
@@ -268,7 +268,7 @@
   border: 1px solid var(--hw-crt, var(--u-acc));
   background: var(--rt-well, #050806);
   color: var(--hw-crt-hi, var(--rt-title));
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   font-variant-numeric: tabular-nums;
   font-size: calc(12px + var(--wfz, 0px));
   font-weight: 700;
@@ -367,7 +367,7 @@
 .whc-num {
   flex: 0 0 auto;
   white-space: nowrap;
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   font-variant-numeric: tabular-nums;
   color: var(--rt-bone, var(--u-text));
 }
@@ -376,7 +376,7 @@
 .whc-fat {
   flex: 0 0 auto;
   color: var(--wh-warn, #f2b84b);
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -393,7 +393,7 @@
   border-radius: 2px;
   border: 1px solid color-mix(in srgb, var(--rt-rim, var(--u-rim)) 62%, transparent);
   background: color-mix(in srgb, var(--rt-well, #060908) 85%, transparent);
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   font-variant-numeric: tabular-nums;
   font-size: 9.5px;
   font-weight: 700;
@@ -448,7 +448,7 @@
 .whc-turn-id { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .whc-turn-id small {
   color: var(--rt-muted, var(--u-dim));
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   font-variant-numeric: tabular-nums;
   font-size: calc(9.5px + var(--wfz, 0px));
   letter-spacing: 0.08em;
@@ -603,7 +603,7 @@
 .whc-bgrp small { opacity: 0.82; text-transform: uppercase; font-size: 9.5px; letter-spacing: 0.05em; }
 .whc-bgrp b {
   color: var(--rt-title, var(--u-text));
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   font-variant-numeric: tabular-nums;
   font-size: 11px;
 }
@@ -640,7 +640,7 @@
   border: 1px solid var(--rt-line, var(--u-line));
   background: var(--rt-plate, var(--u-bg2));
   color: var(--rt-muted, var(--u-dim));
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   font-size: 10px;
   cursor: pointer;
 }

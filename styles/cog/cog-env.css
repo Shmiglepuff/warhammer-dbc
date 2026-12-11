@@ -6,7 +6,7 @@
 .wh-environment > .window-content { padding: 0 !important; overflow: hidden; position: relative; min-height: 0; }
 .wh-environment .ex {
   --br: var(--c-b8924a); --br-hi: var(--c-e6c983); --bone: var(--c-dcd6c2); --dim: var(--c-8a8a7c);
-  --fl: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif); --fe: var(--wf-engrave, "Palatino Linotype", serif); --fd: var(--wf-data, Consolas, monospace);
+  --fl: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif); --fe: var(--wf-engrave, "Palatino Linotype", serif); --fd: var(--wf-data, "WH Tektur", sans-serif);
   position: absolute; inset: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 16px; color: var(--bone); font-family: var(--fl);
   background: radial-gradient(ellipse at 50% -20%, rgba(var(--cr-6fa8d0), 0.14), transparent 60%), linear-gradient(180deg, var(--c-0d1013), var(--c-050607)); color-scheme: dark;
 }

@@ -8,6 +8,7 @@
 
 import { isHelmetModSuppressed } from "../constants/power-armour-history.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF, specialtyMatches } from "../constants/skills.mjs";
+import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 
 // Типы брони, считающиеся «силовыми» для систем силовой брони.
 export const POWER_SYSTEM_ARMOR_TYPES = new Set(["power", "aspect"]);
@@ -390,6 +391,36 @@ export function collectItemSkillBonuses(actor, { skill = "", skillKey = "", spec
         source: it.name || ""
       });
     }
+  }
+
+  // 3) Ситуативные модификаторы установленных Фреймов Механикум (безусловные +30 Awareness / −10 Уклонение уже в skills-and-xp.mjs)
+  const fs = resolveActorFrameState(items);
+  if (fs.baseFrame === "explorator" && fs.exploratorActive) {
+    rawEntries.push(
+      { skill: ["athletics", "acrobatics"], spec: "", char: "", value: 20, cond: "передвижение (протискивание, карабканье, прыжки)", note: "", source: "Эксплоратор (фрейм)" },
+      { skill: "", spec: "", char: "t", value: 20, cond: "против экстремальных температур", note: "", source: "Эксплоратор (фрейм)" }
+    );
+  }
+  if (fs.baseFrame === "artisan") {
+    rawEntries.push({ skill: "trade", spec: "", char: "", value: 10, cond: "подключение к инструментам Крафта через порты", note: "", source: "Ремесленник (фрейм)" });
+  }
+  if (fs.baseFrame === "lexmechanic") {
+    rawEntries.push({ skill: ["commonLore", "scholasticLore", "forbiddenLore"], spec: "", char: "", value: 10, cond: "вспоминание информации / Исследования", note: "", source: "Лексмеханик (фрейм)" });
+  }
+  if (fs.baseFrame === "factor") {
+    rawEntries.push({ skill: ["charm", "commerce", "deceive", "inquiry", "intimidate"], spec: "", char: "", value: 10, cond: "соц. взаимодействие с не-Механикум", note: "", source: "Фактор (фрейм)" });
+  }
+  if (fs.baseFrame === "dominus") {
+    rawEntries.push({ skill: ["commonLore", "scholasticLore", "forbiddenLore"], spec: "", char: "", value: 30, cond: "опознание оружия, техники, тактики и бойцов", note: "", source: "Доминус (фрейм)" });
+  }
+  if (fs.baseFrame === "xenarite" && !fs.penaltiesNegated) {
+    rawEntries.push(
+      { skill: ["charm", "commerce", "deceive", "inquiry", "intimidate"], spec: "", char: "", value: -20, cond: "соц. взаимодействие вне Механикум/Скитарии", note: "", source: "Ксенарит (фрейм)" },
+      { skill: "command", spec: "", char: "", value: -40, cond: "командование вне Механикум/Скитарии", note: "", source: "Ксенарит (фрейм)" }
+    );
+  }
+  if (fs.hasMaximus) {
+    rawEntries.push({ skill: ["charm", "commerce", "deceive", "inquiry", "intimidate", "command"], spec: "", char: "", value: 20, cond: "соц. взаимодействие через Ноосферу", note: "", source: "Максимус (фрейм)" });
   }
 
   for (const entry of rawEntries) {

@@ -55,14 +55,14 @@
 .warhammer-dbc .daemon-sheet .dx-wounds .t { stroke: rgba(255, 255, 255, 0.07); }
 .warhammer-dbc .daemon-sheet .dx-wounds .b { stroke: var(--gc); stroke-linecap: round; filter: drop-shadow(0 0 5px var(--glow)); transition: stroke-dasharray .8s; }
 .warhammer-dbc .daemon-sheet .dx-wounds > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.warhammer-dbc .daemon-sheet .dx-wounds b { font: 700 22px/1 Consolas, monospace; color: #ffffff; text-shadow: 0 0 8px var(--glow); }
+.warhammer-dbc .daemon-sheet .dx-wounds b { font: 700 22px/1 var(--wf-data, "WH Tektur", sans-serif); color: #ffffff; text-shadow: 0 0 8px var(--glow); }
 .warhammer-dbc .daemon-sheet .dx-wounds small { font-size: calc(10px + var(--wfz, 0px)); color: color-mix(in srgb, var(--gc) 55%, var(--c-aaaaaa)); }
 .warhammer-dbc .daemon-sheet .dx-stats { grid-area: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .warhammer-dbc .daemon-sheet .dx-seal, .warhammer-dbc .daemon-sheet .dx-mini { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; border: 1px solid color-mix(in srgb, var(--gc) 30%, transparent); background: rgba(0, 0, 0, 0.35); }
 .warhammer-dbc .daemon-sheet .dx-seal { border-color: color-mix(in srgb, var(--gc) 60%, transparent); clip-path: polygon(50% 0, 100% 22%, 100% 78%, 50% 100%, 0 78%, 0 22%); padding: 8px 2px; }
 .warhammer-dbc .daemon-sheet .dx-seal small, .warhammer-dbc .daemon-sheet .dx-mini small { font: 700 calc(8.5px + var(--wfz, 0px)) "Bahnschrift", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, var(--gc) 55%, var(--c-999999)); }
-.warhammer-dbc .daemon-sheet .dx-seal input { width: 40px; height: 22px; text-align: center; font: 700 17px Consolas, monospace; color: #ffffff !important; background: transparent !important; border: 0 !important; }
-.warhammer-dbc .daemon-sheet .dx-mini b { font: 700 17px Consolas, monospace; color: #ffffff; }
+.warhammer-dbc .daemon-sheet .dx-seal input { width: 40px; height: 22px; text-align: center; font: 700 17px var(--wf-data, "WH Tektur", sans-serif); color: #ffffff !important; background: transparent !important; border: 0 !important; }
+.warhammer-dbc .daemon-sheet .dx-mini b { font: 700 17px var(--wf-data, "WH Tektur", sans-serif); color: #ffffff; }
 .warhammer-dbc .daemon-sheet .dx-btns { grid-area: b; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .warhammer-dbc .daemon-sheet .dx-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; width: auto; padding: 0 6px; cursor: pointer;
   border: 1px solid color-mix(in srgb, var(--gc) 55%, transparent); border-radius: 2px; background: linear-gradient(180deg, color-mix(in srgb, var(--gc) 22%, var(--c-0a0510)), var(--c-07030a));

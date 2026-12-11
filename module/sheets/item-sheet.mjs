@@ -9,8 +9,8 @@ import { applyShipSpaceContext }                             from "./item/contex
 import { applyCharacterContext }                             from "./item/context-character.mjs";
 import { applyCyberContext }                                 from "./item/context-cyber.mjs";
 import { bindCombatFieldMode, bindCombatListeners }          from "./item/listeners-combat.mjs";
-import { assembleTorpedo, bindShipQualityListeners,
-         bindMetaListeners }                                 from "./item/listeners-meta.mjs";
+import { assembleTorpedo, applyItemSkinToWindow, bindItemSkinListeners,
+         bindShipQualityListeners, bindMetaListeners }       from "./item/listeners-meta.mjs";
 
 export class WarhammerItemSheet extends WhItemSheetBase {
 
@@ -27,7 +27,7 @@ export class WarhammerItemSheet extends WhItemSheetBase {
   getData() {
     const context  = super.getData();
     context.system = foundry.utils.deepClone(this.item.system);
-    Object.assign(context, buildItemHeader(this.item));
+    Object.assign(context, buildItemHeader(this.item, { isEditable: this.isEditable }));
 
     context.system.balanceStr      = String(context.system.balance      ?? "0");
     // availabilityStr всегда строка для корректного сравнения в HBS
@@ -48,7 +48,7 @@ export class WarhammerItemSheet extends WhItemSheetBase {
   }
 
   _ixHeader() {
-    return buildItemHeader(this.item);
+    return buildItemHeader(this.item, { isEditable: this.isEditable });
   }
 
   _ixWrapFields(root) {
@@ -117,10 +117,12 @@ export class WarhammerItemSheet extends WhItemSheetBase {
     wrapIxFields(html[0] ?? html);
     super.activateListeners(html);
 
+    applyItemSkinToWindow(this);
     // Голо-тема для листа небесного тела (планеты/станции).
-    if (this.item.type === "celestialBody") this.element?.classList?.add("wh-holo");
+    if (this.item.type === "celestialBody") (this.element?.[0] ?? this.element)?.classList?.add("wh-holo");
     if (!this.isEditable) return;
 
+    bindItemSkinListeners(this, html);
     bindCombatFieldMode(this, html);
     bindShipQualityListeners(this, html);
     bindMetaListeners(this, html);

@@ -1,10 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { classifyChatContent, parseShieldTelemetry } from "../module/helpers/chat-enhance.mjs";
+import { classifyChatContent, parseRollVerdict, parseShieldTelemetry, resolveSpeakerTokenImage } from "../module/helpers/chat-enhance.mjs";
+import { resolveHudWeaponIcon, resolveChatIcon, resolveSheetItemIcon, resolveShipWeaponIcon } from "../module/helpers/hud-icons.mjs";
 import { linkMinion, setMinionRole, getLinkedMinions } from "../module/automation/apps/minion-manager.mjs";
 import { buildMinionsSheetContext } from "../module/sheets/actor/context-minions.mjs";
-import { buildSceneDockModel } from "../module/apps/scene-dock.mjs";
+import { buildSceneDockModel, resolveActiveSectorName } from "../module/apps/scene-dock.mjs";
+import { computeSidebarVisibility, HIDDEN_SIDEBAR_TABS, PLAYER_CORE_TABS } from "../module/ui/sidebar-rail.mjs";
+import {
+  GROUP_SKILLS_DEF,
+  GROUP_SKILL_CATALOG,
+  GROUP_SKILL_SPECIALTIES,
+  buildGroupSkillSelectModel,
+  getGroupSkillSpecMeta,
+  ruSpecialty,
+  specialtyMatches
+} from "../module/constants/skills.mjs";
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function makeFlagActor(id, name, system = {}, items = []) {
   const flags = { "warhammer-dbc": {} };
@@ -71,6 +87,171 @@ test("classifyChatContent detects every DBC category and outcome tone", () => {
   const rp = classifyChatContent({ html: "<p>Во имя Императора!</p>", text: "Во имя Императора!" });
   assert.equal(rp.cat, "rp");
   assert.equal(rp.tone, "neutral");
+
+  const sys = classifyChatContent({ html: '<div class="wh-roll-result"><div class="roll-header">АВТООБНОВЛЕНИЕ МИРА → V0.6.12</div></div>', text: "АВТООБНОВЛЕНИЕ МИРА → V0.6.12 · Версия системы" });
+  assert.equal(sys.cat, "system");
+  assert.equal(sys.label, "СИСТЕМА");
+
+  const faith = classifyChatContent({ html: '<div class="wh-dp-card"><div class="wh-dp-card-h">Очки Судьбы восстановлены</div></div>', text: "Очки Судьбы восстановлены" });
+  assert.equal(faith.cat, "faith");
+
+  const craft = classifyChatContent({ html: '<div class="wh-craft-msg"><div class="wh-craft-msg-sum ok">Итог смены</div></div>', text: "Мастерская" });
+  assert.equal(craft.cat, "craft");
+  assert.equal(craft.tone, "ok");
+
+  const nlWidget = classifyChatContent({ html: '<div class="wh-nl-card"><header><b>Создать ужас</b></header></div>', text: "Создать ужас" });
+  assert.equal(nlWidget.cat, "night");
+
+  const ship = classifyChatContent({ html: '<div class="wh-roll-result"><button class="wh-ship-dmg-btn">Урон</button></div>', text: "Макробатарея" });
+  assert.equal(ship.cat, "ship");
+
+  const rawDice = classifyChatContent({ html: '<div class="dice-roll"><div class="dice-total">42</div></div>', text: "1d100 42" });
+  assert.equal(rawDice.cat, "roll");
+
+  const dmgApplied = classifyChatContent({ html: '<div class="wh-roll-result"><div class="roll-header">Урон → Драйзен</div><div class="dmg-absorption-detail">AP 4</div><div class="roll-hit-dmg roll-hit-dmg-bad">7</div></div>', text: "Урон → Драйзен" });
+  assert.equal(dmgApplied.cat, "attack");
+  assert.equal(dmgApplied.tone, "fail");
+
+  const dmgAbsorbed = classifyChatContent({ html: '<div class="wh-roll-result"><div class="roll-header">Урон → Драйзен</div><div class="dmg-absorption-detail">AP 8</div></div>', text: "Урон → Драйзен" });
+  assert.equal(dmgAbsorbed.cat, "attack");
+  assert.equal(dmgAbsorbed.tone, "ok");
+
+  const pathLost = classifyChatContent({ html: '<div class="wh-path-card lost"><b>Путь Воина</b></div>', text: "Путь Воина" });
+  assert.equal(pathLost.cat, "psy");
+  assert.equal(pathLost.tone, "fail");
+
+  const possOk = classifyChatContent({ html: '<div class="wh-poss-card"><div class="wh-poss-card-r"><span class="ok">Успех</span></div></div>', text: "Проявление" });
+  assert.equal(possOk.cat, "psy");
+  assert.equal(possOk.tone, "ok");
+
+  const veilHigh = classifyChatContent({ html: '<div class="wh-veil-chat wv-tier-3"></div>', text: "Истончение Завесы" });
+  assert.equal(veilHigh.cat, "psy");
+  assert.equal(veilHigh.tone, "fail");
+
+  const tarot = classifyChatContent({ html: '<div class="wh-tarot-reading"><div class="tr-head">Таро</div></div>', text: "Таро Императора" });
+  assert.equal(tarot.cat, "faith");
+
+  const prot = classifyChatContent({ html: '<div class="wh-chat-card sx-jump-card"><div class="wh-cc-head">Приобретение</div></div>', text: "Успех" });
+  assert.equal(prot.cat, "ship");
+  assert.equal(prot.tone, "ok");
+});
+
+test("resolveHudWeaponIcon & resolveChatIcon map stock SVGs to painted 40k webp and preserve custom art", () => {
+  assert.ok(resolveHudWeaponIcon({ name: "Болт-пистолет", img: "systems/warhammer-dbc/assets/item-icons/weapon-pistol.svg", system: { weaponClass: "pistol" } }).endsWith("/wpn-pistol.webp"));
+  assert.ok(resolveHudWeaponIcon({ name: "Хотшот-лазган", img: "systems/warhammer-dbc/assets/item-icons/weapon-basic.svg", system: { weaponClass: "basic" } }).endsWith("/wpn-rifle.webp"));
+  assert.ok(resolveHudWeaponIcon({ name: "Пиломеч", img: "systems/warhammer-dbc/assets/item-icons/weapon-melee.svg", system: { weaponClass: "melee" } }).endsWith("/wpn-chainsword.webp"));
+  assert.ok(resolveHudWeaponIcon({ name: "Тяжёлый болтер", img: "icons/svg/sword.svg", system: { weaponClass: "heavy" } }).endsWith("/wpn-heavy.webp"));
+  assert.ok(resolveHudWeaponIcon({ name: "Силовой топор", img: "", system: { weaponClass: "melee" } }).endsWith("/wpn-axe.webp"));
+  assert.ok(resolveHudWeaponIcon({ name: "Боевой нож", img: "", system: { weaponClass: "melee" } }).endsWith("/wpn-knife.webp"));
+  assert.ok(resolveHudWeaponIcon({ name: "Психосиловой посох", img: "", system: { weaponClass: "melee" } }).endsWith("/wpn-staff.webp"));
+  assert.ok(resolveHudWeaponIcon({ name: "Силовой кулак", img: "", system: { weaponClass: "melee" } }).endsWith("/wpn-gauntlet.webp"));
+  assert.equal(resolveHudWeaponIcon({ name: "Реликтовый клинок", img: "worlds/mygame/custom-blade.webp", system: { weaponClass: "melee" } }), "worlds/mygame/custom-blade.webp");
+
+  assert.ok(resolveChatIcon({ cat: "roll", title: "Уклонение" }).endsWith("/act-dodge.webp"));
+  assert.ok(resolveChatIcon({ cat: "roll", title: "Парирование" }).endsWith("/act-parry.webp"));
+  assert.ok(resolveChatIcon({ cat: "psy", title: "Молния Варпа" }).endsWith("/mod-psy.webp"));
+  assert.ok(resolveChatIcon({ cat: "night", title: "Создать ужас" }).endsWith("/mod-night.webp"));
+  assert.ok(resolveChatIcon({ cat: "faith", title: "Молитва" }).endsWith("/mod-faith.webp"));
+  assert.ok(resolveChatIcon({ cat: "shield", title: "Рефрактор" }).endsWith("/mod-armor.webp"));
+
+  // Sheet item icons: weapons, armor, ammo, gear, tools, implants (preserving custom art)
+  assert.ok(resolveSheetItemIcon({ type: "weapon", name: "Болтер (Астартес)", img: "systems/warhammer-dbc/assets/item-icons/weapon-basic.svg", system: { weaponClass: "basic" } }).endsWith("/wpn-rifle.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "weapon", name: "Болт Пистолет", img: "systems/warhammer-dbc/assets/item-icons/weapon-pistol.svg", system: { weaponClass: "pistol" } }).endsWith("/wpn-pistol.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "weapon", name: "Боевой Нож Астартес", img: "systems/warhammer-dbc/assets/item-icons/weapon-melee.svg", system: { weaponClass: "melee" } }).endsWith("/wpn-knife.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "armor", name: "Силовая Броня", img: "systems/warhammer-dbc/assets/item-icons/armor.svg" }).endsWith("/arm-power.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "implant", name: "Бионическое сердце", img: "systems/warhammer-dbc/assets/item-icons/implant.svg", system: { category: "bioimplant" } }).endsWith("/mod-cond.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "gear", name: "Ауспекс", img: "systems/warhammer-dbc/assets/item-icons/gear.svg" }).endsWith("/mod-tech.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "ammo", name: "Болтерные патроны", img: "systems/warhammer-dbc/assets/item-icons/ammo-bolt.svg" }).endsWith("/wpn-rifle.webp"));
+  assert.equal(resolveSheetItemIcon({ type: "armor", name: "Авторская броня", img: "worlds/x/my-armor.webp" }), "worlds/x/my-armor.webp");
+});
+
+test("resolveSpeakerTokenImage prefers clean actor portrait without round token border, falls back to token texture, skips mystery-man", () => {
+  const actorA = { id: "a1", name: "Офицер Гвардии", img: "worlds/w1/officer-portrait.webp", prototypeToken: { texture: { src: "worlds/w1/officer-token.webp" } } };
+  const actorB = { id: "a2", name: "Новичок", img: "icons/svg/mystery-man.svg", prototypeToken: { texture: { src: "worlds/w1/recruit-token.webp" } } };
+  const actorEmpty = { id: "a3", name: "Пустой", img: "icons/svg/mystery-man.svg", prototypeToken: { texture: { src: "icons/svg/mystery-man.svg" } } };
+
+  const fakeGame = {
+    scenes: {
+      get: (id) => id === "sc1" ? { tokens: { get: (tid) => tid === "t1" ? { texture: { src: "worlds/w1/live-token.webp" }, actor: actorA } : null } } : null,
+      active: { tokens: { find: () => null } }
+    },
+    actors: {
+      get: (id) => ({ a1: actorA, a2: actorB, a3: actorEmpty }[id] || null),
+      find: (fn) => [actorA, actorB, actorEmpty].find(fn) || null
+    }
+  };
+
+  assert.equal(resolveSpeakerTokenImage({ speaker: { scene: "sc1", token: "t1", actor: "a1" } }, { gameRef: fakeGame }), "worlds/w1/officer-portrait.webp");
+  assert.equal(resolveSpeakerTokenImage({ speaker: { actor: "a1" } }, { gameRef: fakeGame }), "worlds/w1/officer-portrait.webp");
+  assert.equal(resolveSpeakerTokenImage({ speaker: { actor: "a2" } }, { gameRef: fakeGame }), "worlds/w1/recruit-token.webp");
+  assert.equal(resolveSpeakerTokenImage({ speaker: { alias: "Офицер Гвардии" } }, { gameRef: fakeGame }), "worlds/w1/officer-portrait.webp");
+  assert.equal(resolveSpeakerTokenImage({ speaker: { actor: "a3" } }, { gameRef: fakeGame }), null);
+});
+
+test("parseRollVerdict extracts 40k stamp, degrees of success/failure, pips & math fallback", () => {
+  const ok = parseRollVerdict({
+    outcomeText: "Успех — 4 степени успеха",
+    rollVal: "32",
+    targetVal: "65",
+    classes: "wh-roll-result cc is-ok"
+  });
+  assert.equal(ok.kind, "ok");
+  assert.equal(ok.stamp, "УСПЕХ");
+  assert.equal(ok.degrees, 4);
+  assert.equal(ok.degLabel, "+4 СУ");
+  assert.equal(ok.pipCount, 4);
+  assert.equal(ok.extraPips, 0);
+  assert.equal(ok.extraNote, "");
+
+  const crit = parseRollVerdict({
+    outcomeText: "Крит. успех — 10 степеней успеха · Попадание в голову",
+    rollVal: "01",
+    targetVal: "95",
+    classes: "is-crit"
+  });
+  assert.equal(crit.kind, "crit");
+  assert.equal(crit.degrees, 10);
+  assert.equal(crit.degLabel, "+10 СУ");
+  assert.equal(crit.pipCount, 8);
+  assert.equal(crit.extraPips, 2);
+  assert.ok(crit.extraNote.includes("Попадание в голову"));
+
+  const failMath = parseRollVerdict({
+    outcomeText: "Провал",
+    rollVal: "84",
+    targetVal: "52",
+    classes: "is-fail"
+  });
+  assert.equal(failMath.kind, "fail");
+  assert.equal(failMath.degrees, 4);
+  assert.equal(failMath.degLabel, "−4 СП");
+
+  const dodgeFail = parseRollVerdict({
+    outcomeText: "✗ Уклонение провалено — 4 степени. Попадания проходят.",
+    rollVal: "84",
+    targetVal: "48",
+    classes: "is-fail"
+  });
+  assert.equal(dodgeFail.kind, "fail");
+  assert.equal(dodgeFail.degrees, 4);
+  assert.equal(dodgeFail.extraNote, "Попадания проходят.");
+
+  const psyOk = parseRollVerdict({
+    outcomeText: "Манифестация удалась — 2 степени",
+    rollVal: "21",
+    targetVal: "55",
+    classes: "is-ok"
+  });
+  assert.equal(psyOk.kind, "ok");
+  assert.equal(psyOk.degrees, 2);
+  assert.equal(psyOk.extraNote, "");
+
+  const techAuto = parseRollVerdict({
+    outcomeText: "Автоматическая активация (без теста)",
+    classes: "is-ok"
+  });
+  assert.equal(techAuto.kind, "ok");
+  assert.equal(techAuto.extraNote, "");
 });
 
 test("parseShieldTelemetry extracts structured chips for technological & sorcerous shields", () => {
@@ -218,4 +399,630 @@ test("buildSceneDockModel formats fallback location, Nexus group eyebrow, teleme
   assert.equal(model.players[1].onThisScene, true);
   assert.equal(model.players[2].isGM, true);
   assert.equal(model.players[2].initial, "М");
+  assert.equal(model.auspex.top, "-25°C · ☢4");
+  assert.ok(model.auspex.sub.includes("Завеса +3"));
+  assert.ok(model.auspex.sub.includes("Ужас 7"));
+  assert.ok(model.activeAlerts.length >= 4);
+
+  // Active sector name resolution (v3 envelope primary + extra atlas)
+  const fakeSettings = (k) => k === "sectorAtlas" ? {
+    _primaryMeta: { id: "primary", name: "Предел Безмолвия" },
+    _extra: { calixis: { name: "Сектор Каликсида" } }
+  } : "Сектор";
+  assert.equal(resolveActiveSectorName(fakeSettings, ""), "Предел Безмолвия");
+  assert.equal(resolveActiveSectorName(fakeSettings, "calixis"), "Сектор Каликсида");
+});
+
+test("Rogue Trader UI assets exist and Scene Dock uses euphonic 'АУСПЕКС МИРА' litany", () => {
+  const uiAssets = [
+    "assets/rogue-trader/ui/rt-cog-porthole.webp",
+    "assets/rogue-trader/ui/rt-wing-finial.webp",
+    "assets/rogue-trader/ui/rt-gothic-arch.webp",
+    "assets/rogue-trader/ui/rt-purity-seal.webp",
+    "assets/rogue-trader/ui/rt-portrait-reliquary.webp",
+    "assets/rogue-trader/ui/rt-hud-chassis.webp",
+    "assets/rogue-trader/ui/rt-hud-chassis-night.webp",
+    "assets/rogue-trader/ui/rt-hud-chassis-khorne.webp",
+    "assets/rogue-trader/ui/rt-hud-chassis-nurgle.webp",
+    "assets/rogue-trader/ui/rt-hud-chassis-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-hud-chassis-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-hud-chassis-undivided.webp",
+    "assets/rogue-trader/ui/rt-wing-finial-night.webp",
+    "assets/rogue-trader/ui/rt-wing-finial-khorne.webp",
+    "assets/rogue-trader/ui/rt-wing-finial-nurgle.webp",
+    "assets/rogue-trader/ui/rt-wing-finial-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-wing-finial-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-wing-finial-undivided.webp",
+    "assets/rogue-trader/ui/rt-chat-panel.webp",
+    "assets/rogue-trader/ui/rt-chat-panel-night.webp",
+    "assets/rogue-trader/ui/rt-chat-panel-khorne.webp",
+    "assets/rogue-trader/ui/rt-chat-panel-nurgle.webp",
+    "assets/rogue-trader/ui/rt-chat-panel-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-chat-panel-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-chat-panel-undivided.webp",
+    "assets/rogue-trader/ui/rt-chat-dial.webp",
+    "assets/rogue-trader/ui/rt-chat-dial-night.webp",
+    "assets/rogue-trader/ui/rt-chat-dial-khorne.webp",
+    "assets/rogue-trader/ui/rt-chat-dial-nurgle.webp",
+    "assets/rogue-trader/ui/rt-chat-dial-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-chat-dial-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-chat-dial-undivided.webp",
+    "assets/rogue-trader/ui/rt-chat-auspex-well.webp",
+    "assets/rogue-trader/ui/rt-chat-auspex-well-night.webp",
+    "assets/rogue-trader/ui/rt-chat-auspex-well-khorne.webp",
+    "assets/rogue-trader/ui/rt-chat-auspex-well-nurgle.webp",
+    "assets/rogue-trader/ui/rt-chat-auspex-well-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-chat-auspex-well-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-chat-auspex-well-undivided.webp",
+    "assets/rogue-trader/ui/rt-chat-lozenge.webp",
+    "assets/rogue-trader/ui/rt-chat-lozenge-night.webp",
+    "assets/rogue-trader/ui/rt-chat-lozenge-khorne.webp",
+    "assets/rogue-trader/ui/rt-chat-lozenge-nurgle.webp",
+    "assets/rogue-trader/ui/rt-chat-lozenge-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-chat-lozenge-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-chat-lozenge-undivided.webp",
+    "assets/rogue-trader/ui/rt-chat-ico-frame.webp",
+    "assets/rogue-trader/ui/rt-chat-ico-frame-night.webp",
+    "assets/rogue-trader/ui/rt-chat-ico-frame-khorne.webp",
+    "assets/rogue-trader/ui/rt-chat-ico-frame-nurgle.webp",
+    "assets/rogue-trader/ui/rt-chat-ico-frame-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-chat-ico-frame-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-chat-ico-frame-undivided.webp",
+    "assets/rogue-trader/ui/rt-chat-well.webp",
+    "assets/rogue-trader/ui/rt-chat-well-night.webp",
+    "assets/rogue-trader/ui/rt-chat-well-khorne.webp",
+    "assets/rogue-trader/ui/rt-chat-well-nurgle.webp",
+    "assets/rogue-trader/ui/rt-chat-well-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-chat-well-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-chat-well-undivided.webp",
+    "assets/rogue-trader/ui/rt-chat-btn.webp",
+    "assets/rogue-trader/ui/rt-chat-btn-night.webp",
+    "assets/rogue-trader/ui/rt-chat-btn-khorne.webp",
+    "assets/rogue-trader/ui/rt-chat-btn-nurgle.webp",
+    "assets/rogue-trader/ui/rt-chat-btn-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-chat-btn-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-chat-btn-undivided.webp",
+    "assets/rogue-trader/ui/rt-rail-plate.webp",
+    "assets/rogue-trader/ui/rt-rail-plate-night.webp",
+    "assets/rogue-trader/ui/rt-rail-plate-khorne.webp",
+    "assets/rogue-trader/ui/rt-rail-plate-nurgle.webp",
+    "assets/rogue-trader/ui/rt-rail-plate-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-rail-plate-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-rail-plate-undivided.webp",
+    "assets/rogue-trader/ui/rt-rail-btn.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-night.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-khorne.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-nurgle.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-undivided.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-active.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-active-night.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-active-khorne.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-active-nurgle.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-active-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-active-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-rail-btn-active-undivided.webp",
+    "assets/rogue-trader/hud-icons/wpn-pistol.webp",
+    "assets/rogue-trader/hud-icons/wpn-rifle.webp",
+    "assets/rogue-trader/hud-icons/wpn-chainsword.webp",
+    "assets/rogue-trader/hud-icons/wpn-heavy.webp",
+    "assets/rogue-trader/hud-icons/wpn-axe.webp",
+    "assets/rogue-trader/hud-icons/wpn-knife.webp",
+    "assets/rogue-trader/hud-icons/wpn-staff.webp",
+    "assets/rogue-trader/hud-icons/wpn-gauntlet.webp",
+    "assets/rogue-trader/hud-icons/act-dodge.webp",
+    "assets/rogue-trader/hud-icons/act-parry.webp",
+    "assets/rogue-trader/hud-icons/mod-armor.webp",
+    "assets/rogue-trader/hud-icons/mod-faith.webp",
+    "assets/rogue-trader/hud-icons/mod-night.webp",
+    "assets/rogue-trader/hud-icons/mod-psy.webp",
+    "assets/rogue-trader/hud-icons/mod-tech.webp",
+    "assets/rogue-trader/hud-icons/mod-skills.webp",
+    "assets/rogue-trader/hud-icons/mod-cond.webp",
+    "assets/rogue-trader/ui/rt-hud-portrait-metal.webp",
+    "assets/rogue-trader/ui/rt-hud-shoulder.webp",
+    "assets/rogue-trader/ui/rt-hud-rail-tile.webp",
+    "assets/rogue-trader/ui/rt-hud-crest-center.webp",
+    "assets/rogue-trader/ui/rt-hud-plate-bg.webp",
+    "assets/rogue-trader/ui/rt-pilaster.webp",
+    "assets/rogue-trader/ui/rt-candles.webp"
+  ];
+  for (const rel of uiAssets) {
+    const abs = path.join(ROOT_DIR, rel);
+    assert.ok(fs.existsSync(abs), `Missing Rogue Trader UI asset: ${rel}`);
+    assert.ok(fs.statSync(abs).size > 1000, `Empty/corrupt UI asset: ${rel}`);
+  }
+
+  const dockSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/scene-dock.mjs"), "utf8");
+  const navCss  = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-nav.css"), "utf8");
+  assert.ok(dockSrc.includes("АУСПЕКС МИРА"), "Scene Dock should display euphonic 'АУСПЕКС МИРА' label");
+  assert.ok(dockSrc.includes("ПОКАЗАНИЯ АУСПЕКСА"), "Scene Dock popover should display 'ПОКАЗАНИЯ АУСПЕКСА'");
+  assert.ok(!dockSrc.includes("ТЕХ. ИНФА"), "Scene Dock should no longer contain 'ТЕХ. ИНФА'");
+  assert.ok(dockSrc.includes("wh-sd-card"), "Scene Dock should render unified .wh-sd-card cartouche");
+  assert.ok(dockSrc.includes("WEATHER_FA_ICONS") && dockSrc.includes("weatherFaIcon"), "Scene Dock should map weather keys to FontAwesome icons");
+  assert.ok(
+    /\.wh-sd-cog-frame\s*\{[^}]*z-index:\s*1\b/i.test(navCss) && /\.wh-sd-med-inner\s*\{[^}]*z-index:\s*2\b/i.test(navCss),
+    "Scene Dock dial frame must stay behind .wh-sd-med-inner (z-index 1 vs 2) so opaque dial texture never blacks out portrait/sigil"
+  );
+
+  const hudTpl = fs.readFileSync(path.join(ROOT_DIR, "templates/apps/hud.hbs"), "utf8");
+  const hudCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-hud.css"), "utf8");
+  assert.ok(!hudTpl.includes("whx-chassis-seal"), "HUD template should have purity seal removed");
+  assert.ok(!hudCss.includes("whx-chassis-seal"), "HUD CSS should have purity seal removed");
+  assert.ok(!hudCss.includes("Consolas"), "HUD CSS should use bundled WH Cyrillic fonts instead of Consolas");
+
+  const chatJs = fs.readFileSync(path.join(ROOT_DIR, "module/helpers/chat-enhance.mjs"), "utf8");
+  const chatCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-chat-vox.css"), "utf8");
+  assert.ok(!chatJs.includes("wh-vx-pips"), "Result well should not render cryptic vertical pips");
+  assert.ok(!chatJs.includes("wh-vx-scale"), "Result well should not render unlabeled progress slider");
+  assert.ok(!chatCss.includes(".wh-vx-pips"), "Chat CSS should have dead pips rules removed");
+  assert.ok(!chatCss.includes(".wh-vx-scale"), "Chat CSS should have dead scale slider rules removed");
+  assert.ok(
+    /\.folder-header\s*\{[^}]*position:\s*sticky/i.test(chatCss),
+    "Sidebar .folder-header must preserve position: sticky so Foundry's nested top offsets do not displace headers onto items"
+  );
+});
+
+test("Reliquary character sheet CSS, Bioscan SVG, and all 51 painted 7-theme assets exist and resolve cleanly", async () => {
+  const themes = ["imperium", "night", "khorne", "nurgle", "tzeentch", "slaanesh", "undivided"];
+  const kinds = ["portrait", "header", "panel", "stat", "canvas-bg"];
+  const sheetAssets = [
+    "assets/rogue-trader/sheet/cs-tab-idle.webp",
+    "assets/rogue-trader/sheet/cs-tab-active.webp",
+    "assets/rogue-trader/sheet/cs-sec-bar.webp",
+    "assets/rogue-trader/sheet/cs-well-slot.webp",
+    "assets/rogue-trader/sheet/cs-bar-track.webp",
+    "assets/rogue-trader/sheet/cs-mini-plate.webp",
+    "assets/rogue-trader/sheet/cs-bonus-boss.webp",
+    "assets/rogue-trader/sheet/cs-canvas-bg.webp",
+    "assets/rogue-trader/sheet/cs-bioscan-frame.webp",
+    "assets/rogue-trader/sheet/cs-bioscan-bg.webp",
+    "assets/rogue-trader/sheet/cs-tier-1.webp",
+    "assets/rogue-trader/sheet/cs-tier-2.webp",
+    "assets/rogue-trader/sheet/cs-tier-3.webp",
+    "assets/rogue-trader/sheet/cs-tier-trait.webp",
+    "assets/rogue-trader/sheet/cs-codex-crest.webp",
+    "assets/rogue-trader/sheet/cs-codex-kpi.webp",
+    ...themes.flatMap(t => kinds.map(k => `assets/rogue-trader/sheet/cs-${k}-${t}.webp`))
+  ];
+  assert.equal(sheetAssets.length, 51);
+  for (const rel of sheetAssets) {
+    const abs = path.join(ROOT_DIR, rel);
+    assert.ok(fs.existsSync(abs), `Missing character sheet painted asset: ${rel}`);
+    assert.ok(fs.statSync(abs).size > 2000, `Empty/corrupt character sheet asset: ${rel}`);
+  }
+
+  const mainCss = fs.readFileSync(path.join(ROOT_DIR, "styles/warhammer-dbc.css"), "utf8");
+  assert.ok(mainCss.includes('cog/cog-sheet-reliquary.css'), "warhammer-dbc.css must import cog-sheet-reliquary.css");
+  assert.ok(mainCss.includes('cog/cog-sheet-tabs-reliquary.css'), "warhammer-dbc.css must import cog-sheet-tabs-reliquary.css");
+
+  const relCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sheet-reliquary.css"), "utf8");
+  const tabsCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sheet-tabs-reliquary.css"), "utf8");
+  assert.ok(!relCss.includes("Consolas"), "Reliquary character sheet CSS should not use Consolas");
+  assert.ok(!tabsCss.includes("Consolas"), "Reliquary tabs CSS should not use Consolas");
+  assert.ok(tabsCss.includes("act-dodge.webp") && tabsCss.includes("act-parry.webp"), "Combat reactions must use painted 40k icons");
+  assert.ok(tabsCss.includes("--rt-chat-dial-url"), "Weapon threshold & specialty orbs must use 7-theme painted chrono dials");
+  assert.ok(tabsCss.includes("--rt-chat-auspex-url"), "Vitals, ECG, shields, XP, load, and tech gauges must use 7-theme painted auspex bays");
+  assert.ok(relCss.includes("repeat(10, minmax(0, 1fr))"), "Characteristics strip must keep all 10 stats on one row");
+  assert.ok(relCss.includes("repeat(11, minmax(0, 1fr))"), "Characteristics strip must keep 11 stats (with PF) on one row");
+  for (const token of [
+    "cs-well-slot.webp",
+    "cs-bar-track.webp",
+    "cs-mini-plate.webp",
+    "cs-bonus-boss.webp",
+    "cs-canvas-bg.webp",
+    "cs-bioscan-frame.webp",
+    "cs-bioscan-bg.webp",
+    "cs-tier-1.webp",
+    "cs-tier-2.webp",
+    "cs-tier-3.webp",
+    "cs-tier-trait.webp",
+    "cs-codex-crest.webp",
+    "cs-codex-kpi.webp"
+  ]) {
+    assert.ok(relCss.includes(token), `Reliquary CSS must use painted asset: ${token}`);
+  }
+  for (const sel of [
+    "html.wh-theme-night",
+    "html.wh-theme-chaos",
+    "html.wh-theme-chaos.wh-accent-nurgle",
+    "html.wh-theme-chaos.wh-accent-tzeentch",
+    "html.wh-theme-chaos.wh-accent-slaanesh",
+    "html.wh-theme-chaos.wh-accent-undivided"
+  ]) {
+    assert.ok(relCss.includes(sel), `Reliquary CSS missing theme block: ${sel}`);
+  }
+
+  // Verify Body Bioscan SVG uses painted chamber, viewport frame, mini-plates & medallions
+  const { buildBioscan } = await import("../module/sheets/bioscan.mjs");
+  const bio = buildBioscan({
+    uid: "qa",
+    implants: [{ id: "imp1", name: "Бионический глаз", category: "bionic", installed: "eye", side: "left" }],
+    absorption: { head: 8, body: 9, leftArm: 7, rightArm: 7, leftLeg: 7, rightLeg: 7, toughnessBonus: 4, armorOnly: { head: 4, body: 5, leftArm: 3, rightArm: 3, leftLeg: 3, rightLeg: 3 } }
+  });
+  assert.ok(bio.svg.includes("cs-bioscan-bg.webp"), "Bioscan SVG must embed painted gothic chamber backdrop");
+  assert.ok(bio.svg.includes("cs-bioscan-frame.webp"), "Bioscan SVG must embed painted viewing viewport frame");
+  assert.ok(bio.svg.includes("cs-codex-kpi.webp"), "Bioscan SVG hit-location console must use painted KPI plates");
+  assert.ok(bio.svg.includes("scan-human-bare.webp"), "Bioscan SVG must embed 3D X-Ray anatomical hologram");
+  assert.ok(bio.svg.includes("clipPath"), "Bioscan SVG chamber and sweep must be strictly clipped inside glass");
+  assert.ok(bio.svg.includes("cs-bonus-boss.webp"), "Bioscan SVG implant markers must use painted circular medallions");
+
+  // Verify every file url("...") referenced in both reliquary sheet CSS files resolves on disk
+  const urlRe = /url\(["']([^"')]+)["']\)/g;
+  let m;
+  let checkedUrls = 0;
+  for (const [fname, cssText] of [["cog-sheet-reliquary.css", relCss], ["cog-sheet-tabs-reliquary.css", tabsCss]]) {
+    urlRe.lastIndex = 0;
+    while ((m = urlRe.exec(cssText)) !== null) {
+      if (m[1].startsWith("data:")) continue;
+      const resolved = path.resolve(path.join(ROOT_DIR, "styles/cog"), m[1]);
+      assert.ok(fs.existsSync(resolved), `Broken asset URL in ${fname}: ${m[1]}`);
+      checkedUrls++;
+    }
+  }
+  assert.ok(checkedUrls >= 60, `Expected >= 60 verified asset URLs across sheet reliquary CSS, found ${checkedUrls}`);
+});
+
+test("Sidebar Rail hides 7 extra tabs for players and lets GM/allowed users toggle visibility", () => {
+  assert.deepEqual([...HIDDEN_SIDEBAR_TABS], ["scenes", "items", "journal", "tables", "cards", "macros", "playlists"]);
+  assert.deepEqual([...PLAYER_CORE_TABS], ["chat", "combat", "actors", "compendium", "settings"]);
+
+  const pDef = computeSidebarVisibility({ compactMode: true, showAllTabs: false, isGM: false, allowPlayerToggle: false });
+  assert.equal(pDef.hideExtra, true);
+  assert.equal(pDef.canToggle, false);
+  assert.equal(pDef.hiddenTabs.length, 7);
+
+  const pLocked = computeSidebarVisibility({ compactMode: true, showAllTabs: true, isGM: false, allowPlayerToggle: false });
+  assert.equal(pLocked.hideExtra, true);
+  assert.equal(pLocked.canToggle, false);
+
+  const pAllowed = computeSidebarVisibility({ compactMode: true, showAllTabs: true, isGM: false, allowPlayerToggle: true });
+  assert.equal(pAllowed.hideExtra, false);
+  assert.equal(pAllowed.canToggle, true);
+  assert.equal(pAllowed.expanded, true);
+
+  const gmCol = computeSidebarVisibility({ compactMode: true, showAllTabs: false, isGM: true, allowPlayerToggle: false });
+  assert.equal(gmCol.hideExtra, true);
+  assert.equal(gmCol.canToggle, true);
+
+  const gmExp = computeSidebarVisibility({ compactMode: true, showAllTabs: true, isGM: true, allowPlayerToggle: false });
+  assert.equal(gmExp.hideExtra, false);
+  assert.equal(gmExp.expanded, true);
+  assert.equal(gmExp.hiddenTabs.length, 0);
+
+  const allOff = computeSidebarVisibility({ compactMode: false, showAllTabs: false, isGM: false, allowPlayerToggle: false });
+  assert.equal(allOff.hideExtra, false);
+  assert.equal(allOff.canToggle, false);
+});
+
+test("Scene Nexus painted CSS is imported, uses zero dashed/Consolas styles, and resolves all asset URLs", () => {
+  const mainCss = fs.readFileSync(path.join(ROOT_DIR, "styles/warhammer-dbc.css"), "utf8");
+  assert.ok(mainCss.includes('cog/cog-scene-nexus.css'), "warhammer-dbc.css must import cog-scene-nexus.css");
+
+  const nxCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-scene-nexus.css"), "utf8");
+  assert.ok(!nxCss.includes("Consolas"), "Scene Nexus CSS should not use Consolas");
+  assert.ok(!/border[^;]*dashed/i.test(nxCss), "Scene Nexus CSS should not use dashed HTML borders");
+  for (const token of [
+    "cs-canvas-bg.webp",
+    "rt-chat-auspex-well.webp",
+    "rt-chat-well.webp",
+    "rt-chat-btn.webp",
+    "rt-rail-btn.webp",
+    "rt-rail-btn-active.webp",
+    "rt-chat-panel.webp",
+    "--rt-sigil-url"
+  ]) {
+    assert.ok(nxCss.includes(token), `Scene Nexus CSS must reference painted asset/token: ${token}`);
+  }
+
+  const urlRe = /url\(["']([^"')]+)["']\)/g;
+  let m;
+  let checkedUrls = 0;
+  while ((m = urlRe.exec(nxCss)) !== null) {
+    if (m[1].startsWith("data:")) continue;
+    const resolved = path.resolve(path.join(ROOT_DIR, "styles/cog"), m[1]);
+    assert.ok(fs.existsSync(resolved), `Broken asset URL in cog-scene-nexus.css: ${m[1]}`);
+    checkedUrls++;
+  }
+  assert.ok(checkedUrls >= 6, `Expected >= 6 verified asset URLs in cog-scene-nexus.css, found ${checkedUrls}`);
+});
+
+test("Voidship Bridge HUD v4 has all 7 faction chassis, resolves ship icons, preserves vehicle HUD and all CSS asset URLs", () => {
+  // 1) Ship weapon icon resolver (L1)
+  assert.ok(resolveShipWeaponIcon({ name: "Макробатарея Марс", img: "icons/svg/item-bag.svg", system: { weapon: { wType: "macrobattery" } } }).endsWith("/wpn-heavy.webp"));
+  assert.ok(resolveShipWeaponIcon({ name: "Лэнс Солнцебог", img: "", system: { weapon: { wType: "lance" } } }).endsWith("/wpn-rifle.webp"));
+  assert.ok(resolveShipWeaponIcon({ name: "Нова-пушка", img: "", system: { weapon: { wType: "nova" } } }).endsWith("/mod-psy.webp"));
+  assert.ok(resolveShipWeaponIcon({ name: "Торпеды", img: "", system: { weapon: { wType: "torpedo" } } }).endsWith("/wpn-heavy.webp"));
+  assert.ok(resolveShipWeaponIcon("bay").endsWith("/act-dodge.webp"));
+  assert.equal(
+    resolveShipWeaponIcon({ name: "Реликтовый лэнс", img: "worlds/w1/custom-lance.webp", system: { weapon: { wType: "lance" } } }),
+    "worlds/w1/custom-lance.webp"
+  );
+
+  // 2) All 7 bespoke wide-wing painted Voidship Bridge Chassis exist on disk
+  const chassisFiles = [
+    "assets/rogue-trader/ui/rt-ship-chassis.webp",
+    "assets/rogue-trader/ui/rt-ship-chassis-night.webp",
+    "assets/rogue-trader/ui/rt-ship-chassis-khorne.webp",
+    "assets/rogue-trader/ui/rt-ship-chassis-nurgle.webp",
+    "assets/rogue-trader/ui/rt-ship-chassis-tzeentch.webp",
+    "assets/rogue-trader/ui/rt-ship-chassis-slaanesh.webp",
+    "assets/rogue-trader/ui/rt-ship-chassis-undivided.webp"
+  ];
+  for (const rel of chassisFiles) {
+    const abs = path.join(ROOT_DIR, rel);
+    assert.ok(fs.existsSync(abs), `Missing Voidship HUD painted chassis: ${rel}`);
+    assert.ok(fs.statSync(abs).size > 20000, `Voidship HUD chassis looks empty/corrupt: ${rel}`);
+  }
+
+  // 3) Theme wiring in rogue-trader.css & cog-hud.css
+  const rtCss = fs.readFileSync(path.join(ROOT_DIR, "styles/themes/rogue-trader.css"), "utf8");
+  for (const rel of chassisFiles) {
+    assert.ok(rtCss.includes(path.basename(rel)), `rogue-trader.css missing --rt-ship-chassis-url for ${path.basename(rel)}`);
+  }
+  assert.ok(rtCss.includes(".whx-bar:not(.whx-char):not(.whs4)"), "rogue-trader.css must exempt .whs4 from rectangular bar chrome");
+
+  const hudCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-hud.css"), "utf8");
+  assert.ok(hudCss.includes(".whx-bar:not(.whx-char):not(.whs4)"), "cog-hud.css must exempt .whs4 from rectangular bar chrome");
+
+  // 4) Template preserves every Voidship HUD action & omits purity seal
+  const shipTpl = fs.readFileSync(path.join(ROOT_DIR, "templates/apps/ship-hud.hbs"), "utf8");
+  assert.ok(shipTpl.includes("whx-bar whx-ship whs4 is-ship-chassis"), "ship-hud.hbs must mount .whs4 chassis layout");
+  assert.ok(!shipTpl.includes("rt-purity-seal"), "ship-hud.hbs must not include a purity seal");
+  for (const hook of [
+    "data-ship-open", "data-ship-hi", "data-ship-shields", "data-fire-id",
+    "data-arc-hl", "data-arc-row", "data-ship-act", "data-drawer",
+    "data-drawer-close", "data-toggle-hotbar", "data-node-toggle", "data-supplies"
+  ]) {
+    assert.ok(shipTpl.includes(hook), `ship-hud.hbs missing required handler attribute: ${hook}`);
+  }
+
+  // 5) cog-ship-hud.css covers all 7 themes + modes, preserves .whx-veh, has zero Consolas/invalid color-mix, and valid URLs
+  const shipCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-ship-hud.css"), "utf8");
+  assert.ok(!shipCss.includes("Consolas"), "cog-ship-hud.css must not use Consolas");
+  assert.ok(!/color-mix\([^)]*1[1-9]\d%/.test(shipCss), "cog-ship-hud.css must not use invalid >100% percentages in color-mix()");
+  assert.ok(shipCss.includes(".whx-veh .whs-id") && shipCss.includes(".whx-veh .whs-gun"), "cog-ship-hud.css must preserve .whx-veh rules");
+  for (const sel of [
+    "html.wh-theme-night .whx-bar.whx-ship.whs4",
+    "html.wh-theme-chaos .whx-bar.whx-ship.whs4",
+    "html.wh-theme-chaos.wh-accent-nurgle .whx-bar.whx-ship.whs4",
+    "html.wh-theme-chaos.wh-accent-tzeentch .whx-bar.whx-ship.whs4",
+    "html.wh-theme-chaos.wh-accent-slaanesh .whx-bar.whx-ship.whs4",
+    "html.wh-theme-chaos.wh-accent-undivided .whx-bar.whx-ship.whs4",
+    "html.wh-mode-amber .whx-bar.whx-ship.whs4",
+    "html.wh-mode-contrast .whx-bar.whx-ship.whs4"
+  ]) {
+    assert.ok(shipCss.includes(sel), `cog-ship-hud.css missing theme/mode block: ${sel}`);
+  }
+
+  const urlRe = /url\(["']([^"')]+)["']\)/g;
+  let m;
+  let checkedUrls = 0;
+  while ((m = urlRe.exec(shipCss)) !== null) {
+    if (m[1].startsWith("data:")) continue;
+    const resolved = path.resolve(path.join(ROOT_DIR, "styles/cog"), m[1]);
+    assert.ok(fs.existsSync(resolved), `Broken asset URL in cog-ship-hud.css: ${m[1]}`);
+    checkedUrls++;
+  }
+  assert.ok(checkedUrls >= 5, `Expected >= 5 verified asset URLs in cog-ship-hud.css, found ${checkedUrls}`);
+});
+
+test("Rogue Trader painted dialog CSS & roll/buff UX controls are wired cleanly with valid asset URLs", () => {
+  const mainCss = fs.readFileSync(path.join(ROOT_DIR, "styles/warhammer-dbc.css"), "utf8");
+  assert.ok(mainCss.includes("cog/cog-dialogs-rt.css"), "warhammer-dbc.css must import cog-dialogs-rt.css");
+
+  const dlgCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-dialogs-rt.css"), "utf8");
+  assert.ok(!dlgCss.includes("Consolas"), "Painted dialogs CSS should not use Consolas");
+  assert.ok(!/border[^;]*dashed/i.test(dlgCss), "Painted dialogs CSS should not use dashed HTML borders");
+  for (const token of [
+    "cs-canvas-bg.webp",
+    "rt-chat-panel.webp",
+    "rt-chat-dial.webp",
+    "rt-chat-ico-frame.webp",
+    "rt-chat-auspex-well.webp",
+    "rt-chat-well.webp",
+    "rt-chat-btn.webp",
+    "rt-rail-btn.webp",
+    "--rt-sigil-url",
+    "repeat(14, minmax(0, 1fr))",
+    ".wt-mod-box"
+  ]) {
+    assert.ok(dlgCss.includes(token), `cog-dialogs-rt.css must include painted asset/layout rule: ${token}`);
+  }
+
+  const urlRe = /url\(["']([^"')]+)["']\)/g;
+  let m;
+  let checkedUrls = 0;
+  while ((m = urlRe.exec(dlgCss)) !== null) {
+    if (m[1].startsWith("data:")) continue;
+    const resolved = path.resolve(path.join(ROOT_DIR, "styles/cog"), m[1]);
+    assert.ok(fs.existsSync(resolved), `Broken asset URL in cog-dialogs-rt.css: ${m[1]}`);
+    checkedUrls++;
+  }
+  assert.ok(checkedUrls >= 8, `Expected >= 8 verified asset URLs in cog-dialogs-rt.css, found ${checkedUrls}`);
+
+  const rollsSrc = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/character/rolls.mjs"), "utf8");
+  assert.ok(rollsSrc.includes('data-nudge="-10"') && rollsSrc.includes('data-nudge="10"'), "Skill roll dialog should expose ±10/±5 quick modifier steppers");
+  assert.ok(rollsSrc.includes("resolveChatIcon"), "Skill roll dialog should render painted 40k action icon");
+
+  const atkViewSrc = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/character/attack-dialog-view.mjs"), "utf8");
+  assert.ok(atkViewSrc.includes("resolveHudWeaponIcon(item)"), "Attack dialog should replace stock green weapon SVG via resolveHudWeaponIcon");
+
+  const buffsSrc = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/character/listeners/active-buffs.mjs"), "utf8");
+  assert.ok(buffsSrc.includes("wh-ae-dialog"), "Create buff dialog should attach wh-ae-dialog class");
+  assert.ok(!buffsSrc.includes('style="display:grid;grid-template-columns:1fr 100px 100px'), "Create buff dialog should not use rigid inline grid styles");
+});
+
+test("Group Skill Catalog covers DoomBC Core & expansion books without duplicates and supports dropdown model", () => {
+  for (const gk of Object.keys(GROUP_SKILLS_DEF)) {
+    const secs = GROUP_SKILL_CATALOG[gk];
+    assert.ok(Array.isArray(secs) && secs.length > 0, `Missing catalog sections for group ${gk}`);
+    const seen = new Set();
+    for (const sec of secs) {
+      assert.ok(sec.section && sec.items.length > 0, `Empty section in ${gk}`);
+      for (const it of sec.items) {
+        const key = it.name.toLowerCase();
+        assert.ok(!seen.has(key), `Duplicate specialty '${it.name}' in group ${gk}`);
+        seen.add(key);
+        assert.ok(it.hint && it.hint.length > 8, `Missing rulebook hint for ${gk}:${it.name}`);
+      }
+    }
+    assert.equal(GROUP_SKILL_SPECIALTIES[gk].length, seen.size);
+  }
+
+  // Spot-check previously missing book specializations across Core, Throne, Noctis, Aeldari, Legions
+  assert.ok(getGroupSkillSpecMeta("commonLore", "Милитарум Темпестус"));
+  assert.ok(getGroupSkillSpecMeta("commonLore", "Знать"));
+  assert.ok(getGroupSkillSpecMeta("commonLore", "Преступный мир"));
+  assert.ok(getGroupSkillSpecMeta("forbiddenLore", "Ересь Хоруса и Долгая Война"));
+  assert.ok(getGroupSkillSpecMeta("forbiddenLore", "Последователи Хаоса"));
+  assert.ok(getGroupSkillSpecMeta("forbiddenLore", "Ксено-Оккультизм"));
+  assert.ok(getGroupSkillSpecMeta("forbiddenLore", "Xenos (Ork)"));
+  assert.ok(getGroupSkillSpecMeta("forbiddenLore", "Xenos (Necron)"));
+  assert.ok(getGroupSkillSpecMeta("forbiddenLore", "Жалящие Скорпионы"));
+  assert.ok(getGroupSkillSpecMeta("linguistics", "Thoughtmark"));
+  assert.ok(getGroupSkillSpecMeta("linguistics", "Нострамский"));
+  assert.ok(getGroupSkillSpecMeta("linguistics", "Фенрисийский"));
+  assert.ok(getGroupSkillSpecMeta("navigation", "Паутина"));
+  assert.equal(getGroupSkillSpecMeta("operate", "Космос")?.char, "int");
+  assert.equal(getGroupSkillSpecMeta("operate", "Voidship")?.char, "int");
+  assert.equal(getGroupSkillSpecMeta("trade", "Каллиграф")?.char, "ag");
+  assert.equal(getGroupSkillSpecMeta("trade", "Повар")?.char, "per");
+  assert.ok(getGroupSkillSpecMeta("trade", "Земляные работы"));
+  assert.ok(getGroupSkillSpecMeta("trade", "Фермер"));
+  assert.equal(ruSpecialty("Thoughtmark"), "Мыслезнак");
+  assert.equal(specialtyMatches("Мыслезнак", "Thoughtmark"), true);
+
+  // Dropdown model marks owned entries (including EN↔RU matches) and selects first available
+  const model = buildGroupSkillSelectModel("operate", [{ specialty: "Surface" }]);
+  const flat = model.sections.flatMap(s => s.items);
+  assert.equal(flat.find(x => x.name === "Поверхность")?.owned, true);
+  assert.equal(flat.find(x => x.name === "Авиа")?.owned, false);
+  assert.equal(model.firstAvailable, "Авиа");
+
+  // Dialog & template wiring
+  const dlgSrc = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/character/dialogs.mjs"), "utf8");
+  assert.ok(dlgSrc.includes("wh-spec-select") && dlgSrc.includes("wh-spec-filter"), "Add-group-skill dialog should render categorized dropdown + search filter");
+  assert.ok(!dlgSrc.includes("#0c2418"), "dialogs.mjs should not contain hardcoded inline green background styles");
+
+  const advTpl = fs.readFileSync(path.join(ROOT_DIR, "templates/actor/parts/tab-advance.hbs"), "utf8");
+  assert.ok(advTpl.includes("{{entry.charAbbr}}"), "tab-advance.hbs should render per-entry charAbbr (e.g. Int for Operate: Voidship)");
+});
+
+test("Voidship Sheet Reliquary CSS covers all 8 tabs, 7 themes, zero Consolas, valid URLs, and ship portrait fallback", () => {
+  const entryCss = fs.readFileSync(path.join(ROOT_DIR, "styles/warhammer-dbc.css"), "utf8");
+  assert.ok(entryCss.includes('@import url("cog/cog-ship-reliquary.css")'), "warhammer-dbc.css must import cog-ship-reliquary.css");
+
+  const relCss  = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-ship-reliquary.css"), "utf8");
+  const baseCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-ship.css"), "utf8");
+
+  assert.ok(!/Consolas/i.test(relCss), "cog-ship-reliquary.css must not use Consolas");
+  assert.ok(!/Consolas/i.test(baseCss), "cog-ship.css must not use Consolas");
+
+  // Guard against CSS Color 5 invalid color-mix percentages (>100%)
+  const mixRe = /color-mix\([^)]*\b(\d+(?:\.\d+)?)%/g;
+  let mm;
+  while ((mm = mixRe.exec(relCss)) !== null) {
+    assert.ok(Number(mm[1]) <= 100, `Invalid >100% color-mix value in cog-ship-reliquary.css: ${mm[0]}`);
+  }
+
+  for (const sel of [
+    "html .application.wh-cog.wh-holo.ship .shx",
+    "html.wh-theme-night .application.wh-cog.wh-holo.ship .shx",
+    "html.wh-theme-chaos .application.wh-cog.wh-holo.ship .shx",
+    "html.wh-theme-chaos.wh-accent-nurgle .application.wh-cog.wh-holo.ship .shx",
+    "html.wh-theme-chaos.wh-accent-tzeentch .application.wh-cog.wh-holo.ship .shx",
+    "html.wh-theme-chaos.wh-accent-slaanesh .application.wh-cog.wh-holo.ship .shx",
+    "html.wh-theme-chaos.wh-accent-undivided .application.wh-cog.wh-holo.ship .shx",
+    "html.wh-mode-amber .application.wh-cog.wh-holo.ship .shx",
+    "html.wh-mode-contrast .application.wh-cog.wh-holo.ship .shx",
+    "--cs-panel-url",
+    "--cs-header-url",
+    "--cs-portrait-url",
+    "--cs-stat-url",
+    "--cs-canvas-url",
+    "--rt-chat-btn-url",
+    "--rt-chat-well-url",
+    "--rt-chat-ico-url",
+    ".shx-bridge",
+    ".brx-char",
+    ".shx-deck",
+    ".nlv-terror",
+    ".yd-ship-wrap",
+    ".shx-craft",
+    "button.shx-apo-stbtn.active",
+    "input.ship-officer-title",
+    ".shx-cargo",
+    ".shx-distort",
+    ".sfd-total"
+  ]) {
+    assert.ok(relCss.includes(sel), `cog-ship-reliquary.css must include rule/token: ${sel}`);
+  }
+
+  const urlRe = /url\(["']([^"')]+)["']\)/g;
+  let u;
+  let checkedUrls = 0;
+  while ((u = urlRe.exec(relCss)) !== null) {
+    if (u[1].startsWith("data:")) continue;
+    const resolved = path.resolve(path.join(ROOT_DIR, "styles/cog"), u[1]);
+    assert.ok(fs.existsSync(resolved), `Broken asset URL in cog-ship-reliquary.css: ${u[1]}`);
+    checkedUrls++;
+  }
+  assert.ok(checkedUrls >= 15, `Expected >= 15 verified asset URLs in cog-ship-reliquary.css, found ${checkedUrls}`);
+
+  // Ship portrait fallback when actor.img is default mystery-man.svg
+  const ctxSrc = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/ship/context.mjs"), "utf8");
+  const hdrTpl = fs.readFileSync(path.join(ROOT_DIR, "templates/actor/ship/header.hbs"), "utf8");
+  assert.ok(ctxSrc.includes("context.shipImg") && ctxSrc.includes("rt-ship-imperial.webp"), "ship context.mjs should provide painted rt-ship-imperial.webp fallback");
+  assert.ok(hdrTpl.includes('src="{{shipImg}}"'), "ship header.hbs should render {{shipImg}}");
+  assert.ok(fs.existsSync(path.join(ROOT_DIR, "assets/rogue-trader/icons/rt-ship-imperial.webp")), "rt-ship-imperial.webp fallback asset must exist");
+});
+
+test("System-wide Reliquary overhaul modules (Item, Actors+VehHUD, Combat+Wheel, Apps) resolve all assets, themes and portrait fallbacks", () => {
+  const entryCss = fs.readFileSync(path.join(ROOT_DIR, "styles/warhammer-dbc.css"), "utf8");
+  const modules = [
+    "styles/cog/cog-item-reliquary.css",
+    "styles/cog/cog-actors-reliquary.css",
+    "styles/cog/cog-combat-wheel-reliquary.css",
+    "styles/cog/cog-apps-reliquary.css"
+  ];
+  const urlRe = /url\(["']([^"')]+)["']\)/g;
+  const mixRe = /color-mix\([^)]*\b(\d+(?:\.\d+)?)%/g;
+  let totalUrls = 0;
+
+  for (const rel of modules) {
+    assert.ok(entryCss.includes(rel.replace(/^styles\//, "")), `warhammer-dbc.css must import ${rel}`);
+    const css = fs.readFileSync(path.join(ROOT_DIR, rel), "utf8");
+    assert.ok(!/Consolas/i.test(css), `${rel} must not use Consolas`);
+    let m;
+    while ((m = mixRe.exec(css)) !== null) {
+      assert.ok(Number(m[1]) <= 100, `Invalid >100% color-mix in ${rel}: ${m[0]}`);
+    }
+    let u;
+    while ((u = urlRe.exec(css)) !== null) {
+      if (u[1].startsWith("data:")) continue;
+      const resolved = path.resolve(path.join(ROOT_DIR, path.dirname(rel)), u[1]);
+      assert.ok(fs.existsSync(resolved), `Broken asset URL in ${rel}: ${u[1]}`);
+      totalUrls++;
+    }
+  }
+  assert.ok(totalUrls >= 40, `Expected >= 40 verified painted asset URLs across Reliquary overhaul CSS, found ${totalUrls}`);
+
+  // Vehicle HUD 4th drawer (vrules) bugfix + painted portraits
+  const vehHudCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-vehicle-hud.css"), "utf8");
+  assert.ok(vehHudCss.includes('data-open="vrules"') && vehHudCss.includes('data-panel="vrules"'), "cog-vehicle-hud.css must open vrules drawer");
+
+  const vehCtx = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/vehicle/context.mjs"), "utf8");
+  const vehHud = fs.readFileSync(path.join(ROOT_DIR, "module/apps/vehicle-hud.mjs"), "utf8");
+  const hordeJs = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/horde-sheet.mjs"), "utf8");
+  assert.ok(vehCtx.includes("rt-vehicle-tank.webp"), "vehicle context.mjs should fallback to rt-vehicle-tank.webp");
+  assert.ok(vehHud.includes("rt-vehicle-tank.webp"), "vehicle-hud.mjs should fallback to rt-vehicle-tank.webp");
+  assert.ok(hordeJs.includes("rt-horde-swarm.webp"), "horde-sheet.mjs should fallback to rt-horde-swarm.webp");
+
+  // Cleaned Consolas leaks in combat tracker, action wheel and horde sheet
+  for (const rel of ["styles/ui/combat-tracker.css", "styles/ui/action-wheel.css", "styles/sheets/horde-sheet.css"]) {
+    const css = fs.readFileSync(path.join(ROOT_DIR, rel), "utf8");
+    assert.ok(!/Consolas/i.test(css), `${rel} should have Consolas replaced with WH Tektur`);
+  }
 });

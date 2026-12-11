@@ -80,11 +80,13 @@
 
 /* Метки имплантов */
 .wh-cog .bs-mark { cursor: pointer; }
-.wh-cog .bs-mark polygon { fill: var(--c-140d05); stroke: var(--c); stroke-width: 5; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 70%, transparent)); transition: transform .15s; transform-box: fill-box; transform-origin: center; }
+.wh-cog .bs-mark polygon,
+.wh-cog .bs-mark .bs-mark-ring { fill: var(--c-140d05); stroke: var(--c); stroke-width: 5; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 70%, transparent)); transition: transform .15s, fill .15s, stroke-width .15s; transform-box: fill-box; transform-origin: center; }
 .wh-cog .bs-mark text { font-family: var(--cog-font-data); font-size: 30px; font-weight: 700; fill: var(--c); pointer-events: none; }
 .wh-cog .bs-pin { stroke: var(--c); stroke-width: 3; stroke-dasharray: 7 5; opacity: .85; }
 .wh-cog .bs-pin-dot { fill: var(--c); }
-.wh-cog .bs-mark:hover polygon, .wh-cog .bs-mark.is-hot polygon { fill: var(--c); transform: scale(1.25); }
+.wh-cog .bs-mark:hover polygon, .wh-cog .bs-mark.is-hot polygon,
+.wh-cog .bs-mark:hover .bs-mark-ring, .wh-cog .bs-mark.is-hot .bs-mark-ring { fill: var(--c); transform: scale(1.18); }
 .wh-cog .bs-mark:hover text, .wh-cog .bs-mark.is-hot text { fill: var(--c-120b04); }
 
 /* Развёртка сканера */

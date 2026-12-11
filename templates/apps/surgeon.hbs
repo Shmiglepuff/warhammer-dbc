@@ -1,24 +1,259 @@
-<div class="wh-surgeon-window"> {{#if missing}}
-  <div class="wh-surg-missing">Актор не найден.</div> {{else}}
-  <div class="wh-surg-head"> <span class="wh-surg-title"><i class="fa-solid fa-screwdriver-wrench"></i> ◄ ХИРУРГЕОН · ИМПЛАНТАЦИЯ ►</span> <span class="wh-surg-sub">SUBJECT // {{actorName}} · аугметика: {{implantTotal}}</span> </div>
+<div class="wh-surgeon-window" data-surg-view-state="{{view}}">
+  {{#if missing}}
+  <div class="wh-surg-missing">Актор не найден.</div>
+  {{else}}
 
+  {{!-- ═══ ЖИВОПИСНАЯ ШАПКА ХИРУРГЕОНА ═══ --}}
+  <header class="wh-surg-head">
+    <div class="wh-surg-head-l">
+      <span class="wh-surg-crest" aria-hidden="true"></span>
+      <div class="wh-surg-titles">
+        <span class="wh-surg-title">ХИРУРГЕОН · МЕДИКЭ-ОТСЕК</span>
+        <span class="wh-surg-sub">СУБЪЕКТ // {{actorName}} · БАЗА: {{libraryTotal}} ИМПЛ.</span>
+      </div>
+    </div>
+
+    <div class="wh-surg-head-metrics">
+      <div class="wh-surg-kpi" data-tooltip="Установлено имплантов на субъекте">
+        <span class="wh-surg-kpi-n">{{implantTotal}}</span>
+        <span class="wh-surg-kpi-l">В ТЕЛЕ</span>
+      </div>
+      {{#if stowedTotal}}
+      <button type="button" class="wh-surg-kpi is-stowed" data-surg-open-catalog="all" data-surg-filter="owned" data-tooltip="Импланты на складе субъекта — открыть для установки">
+        <span class="wh-surg-kpi-n">{{stowedTotal}}</span>
+        <span class="wh-surg-kpi-l">СКЛАД</span>
+      </button>
+      {{/if}}
+    </div>
+
+    <div class="wh-surg-head-acts">
+      {{#if isBodyView}}
+      <button type="button" class="wh-surg-btn is-primary" data-surg-open-catalog="all" data-surg-filter="all" data-tooltip="Открыть полный каталог всех имплантов системы">
+        <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+        <span>Каталог имплантов</span>
+      </button>
+      {{else}}
+      <button type="button" class="wh-surg-btn is-primary" data-surg-view="body" data-tooltip="Вернуться к анатомической схеме тела (Esc)">
+        <i class="fa-solid fa-person" aria-hidden="true"></i>
+        <span>Схема тела</span>
+      </button>
+      {{/if}}
+      {{#if canEdit}}
+      <button type="button" class="wh-surg-btn {{#if isCustomView}}is-on{{/if}}" data-surg-view="custom" data-tooltip="Выковать и установить собственный имплант">
+        <i class="fa-solid fa-hammer" aria-hidden="true"></i>
+        <span>Свой</span>
+      </button>
+      <button type="button" class="wh-surg-btn {{#if isSyncing}}is-busy{{/if}}" data-surg-sync {{#if isSyncing}}disabled{{/if}} data-tooltip="Синхронизировать базу имплантов, компендиум и субъекта">
+        <i class="fa-solid fa-rotate {{#if isSyncing}}fa-spin{{/if}}" aria-hidden="true"></i>
+        <span>Синхр.</span>
+      </button>
+      {{/if}}
+    </div>
+  </header>
+
+  {{!-- ═══ РЕЖИМ 1: АНАТОМИЧЕСКАЯ СХЕМА + 3D БИО-СКАН ═══ --}}
+  {{#if isBodyView}}
   <div class="wh-surg-body">
-    {{!-- ── ЛЕВАЯ КОЛОНКА СИСТЕМ ─────────────────────────────── --}}
-    <div class="wh-surg-col wh-surg-col-l"> {{#each systemsL as |sys|}}
-      {{> "systems/warhammer-dbc/templates/apps/surgeon-slot.hbs"}}
-    {{/each}}
+    <div class="wh-surg-col wh-surg-col-l">
+      {{#each systemsL as |sys|}}
+        {{> "systems/warhammer-dbc/templates/apps/surgeon-slot.hbs"}}
+      {{/each}}
     </div>
 
-    {{!-- ── ФИГУРА ПО ЦЕНТРУ ─────────────────────────────────── --}}
-    <div class="wh-surg-figure bsx-stage">{{{bioscan.svg}}}
-      <div class="wh-surg-legend">наведи на систему — подсветка на скане · клик по метке — к слоту</div>
+    <div class="wh-surg-figure bsx-stage">
+      <div class="wh-surg-fig-bar">
+        <span class="wh-surg-fig-tag">БИО-СКАН АУГМЕТИКИ</span>
+        <span class="wh-surg-fig-code">{{scanCode}}</span>
+      </div>
+      <div class="wh-surg-scan-wrap">
+        {{{bioscan.svg}}}
+      </div>
+      <div class="wh-surg-legend">наведение на систему подсвечивает зоны · клик по метке ведёт к слоту</div>
     </div>
 
-    {{!-- ── ПРАВАЯ КОЛОНКА СИСТЕМ ────────────────────────────── --}}
-    <div class="wh-surg-col wh-surg-col-r"> {{#each systemsR as |sys|}}
-      {{> "systems/warhammer-dbc/templates/apps/surgeon-slot.hbs"}}
-    {{/each}}
+    <div class="wh-surg-col wh-surg-col-r">
+      {{#each systemsR as |sys|}}
+        {{> "systems/warhammer-dbc/templates/apps/surgeon-slot.hbs"}}
+      {{/each}}
     </div>
   </div>
+  {{/if}}
+
+  {{!-- ═══ РЕЖИМ 2: ЖИВОПИСНЫЙ КАТАЛОГ ВСЕХ ИМПЛАНТОВ ═══ --}}
+  {{#if isCatalogView}}
+  <section class="wh-surg-catalog">
+    <div class="wh-surg-cat-top">
+      <div class="wh-surg-cat-titlebar">
+        <span class="wh-surg-cat-heading">{{catalogHeading}}</span>
+        <span class="wh-surg-cat-counter" data-surg-cat-count>{{catalogCount}}</span>
+      </div>
+
+      <div class="wh-surg-search-box">
+        <i class="fa-solid fa-magnifying-glass wh-surg-search-ic" aria-hidden="true"></i>
+        <input type="text" class="wh-surg-search-input" data-surg-search value="{{catalogQuery}}" placeholder="Поиск по названию, эффекту, типу…"/>
+        <button type="button" class="wh-surg-search-clear" data-surg-search-clear data-tooltip="Очистить поиск">✕</button>
+      </div>
+
+      <div class="wh-surg-qual-bar" data-tooltip="Качество, с которым будут устанавливаться выбранные импланты">
+        <span class="wh-surg-bar-lbl">КАЧЕСТВО</span>
+        <div class="wh-surg-pill-row">
+          {{#each qualityChoices as |q|}}
+          <button type="button" class="wh-surg-pill is-qual {{#if q.active}}is-on{{/if}}" data-surg-qual="{{q.id}}" data-tooltip="{{q.hint}}">{{q.label}}</button>
+          {{/each}}
+        </div>
+      </div>
+    </div>
+
+    <div class="wh-surg-filters">
+      <div class="wh-surg-filter-strip">
+        <span class="wh-surg-bar-lbl">СИСТЕМА</span>
+        <div class="wh-surg-pill-row">
+          {{#each systemPills as |sp|}}
+          <button type="button" class="wh-surg-pill {{#if sp.active}}is-on{{/if}}" data-surg-sys="{{sp.id}}" {{#if sp.fullLabel}}data-tooltip="{{sp.fullLabel}}"{{/if}}>
+            <span>{{sp.label}}</span>
+            <em>{{sp.count}}</em>
+          </button>
+          {{/each}}
+        </div>
+      </div>
+
+      <div class="wh-surg-filter-strip">
+        <span class="wh-surg-bar-lbl">КЛАСС</span>
+        <div class="wh-surg-pill-row">
+          {{#each categoryPills as |cp|}}
+          <button type="button" class="wh-surg-pill is-cat {{#if cp.active}}is-on{{/if}}" data-surg-cat="{{cp.id}}" style="--pill-c:{{cp.color}};">
+            <i class="wh-surg-pill-dot" aria-hidden="true"></i>
+            <span>{{cp.label}}</span>
+            <em>{{cp.count}}</em>
+          </button>
+          {{/each}}
+        </div>
+      </div>
+    </div>
+
+    <div class="wh-surg-cat-grid">
+      {{#each catalogItems as |it|}}
+      <article class="wh-surg-card {{#if it.isOwned}}is-owned{{/if}} {{#if it.disabled}}is-done{{/if}} {{#if it.expanded}}is-expanded{{/if}}" style="--imp-col:{{it.catColor}};" data-hay="{{it.searchHay}}">
+        <div class="wh-surg-card-head">
+          <span class="wh-surg-card-ico"><img src="{{it.img}}" alt=""/></span>
+          <div class="wh-surg-card-titles">
+            <div class="wh-surg-card-name" title="{{it.name}}">{{it.ruName}}</div>
+            {{#if it.enName}}<div class="wh-surg-card-en">{{it.enName}}</div>{{/if}}
+          </div>
+          <div class="wh-surg-card-badges">
+            {{#if it.sourceBadge}}<span class="wh-surg-src-tag {{#if it.isOwned}}is-own{{/if}}">{{it.sourceBadge}}</span>{{/if}}
+            <span class="wh-surg-cat-tag">{{it.catLabel}}</span>
+            {{#if it.defaultQualityLabel}}<span class="wh-surg-q-tag">{{it.defaultQualityLabel}}</span>{{/if}}
+          </div>
+        </div>
+
+        <div class="wh-surg-card-meta">
+          <span class="wh-surg-meta-sys">{{it.systemLabel}}</span>
+          {{#if (not (eq it.rarity null))}}<span class="wh-surg-meta-r">R:{{it.rarity}}</span>{{/if}}
+          {{#if it.folderLabel}}<span class="wh-surg-meta-f">{{it.folderLabel}}</span>{{/if}}
+        </div>
+
+        {{#if it.autoChips.length}}
+        <div class="wh-surg-card-chips">
+          {{#each it.autoChips as |ch|}}<span class="wh-surg-chip">{{ch}}</span>{{/each}}
+        </div>
+        {{/if}}
+
+        {{#if it.summary}}
+        <div class="wh-surg-card-desc">
+          <p class="wh-surg-desc-short">{{it.summary}}</p>
+          <p class="wh-surg-desc-full">{{it.fullText}}</p>
+        </div>
+        {{/if}}
+
+        <div class="wh-surg-card-foot">
+          {{#if it.hasLongText}}
+          <button type="button" class="wh-surg-more-btn" data-surg-expand="{{it.key}}">{{#if it.expanded}}Свернуть{{else}}Подробнее{{/if}}</button>
+          {{/if}}
+          {{#if ../canEdit}}
+          <button type="button" class="wh-surg-install-btn {{#if it.disabled}}is-done{{/if}}" data-surg-install-key="{{it.key}}" {{#if it.disabled}}disabled{{/if}}>
+            <i class="fa-solid {{#if it.disabled}}fa-check{{else}}fa-syringe{{/if}}" aria-hidden="true"></i>
+            <span>{{it.actionLabel}}</span>
+          </button>
+          {{/if}}
+        </div>
+      </article>
+      {{/each}}
+
+      <div class="wh-surg-cat-empty {{#if catalogItems.length}}is-hidden{{/if}}">
+        <span class="wh-surg-empty-crest" aria-hidden="true"></span>
+        <b>Импланты не найдены</b>
+        <small>Измените запрос или фильтры системы и класса, либо выкуйте свой имплант.</small>
+      </div>
+    </div>
+  </section>
+  {{/if}}
+
+  {{!-- ═══ РЕЖИМ 3: КУЗНЯ СВОЕГО (КАСТОМНОГО) ИМПЛАНТА ═══ --}}
+  {{#if isCustomView}}
+  <section class="wh-surg-custom">
+    <div class="wh-surg-custom-scroll">
+      <div class="wh-surg-custom-panel">
+        <div class="wh-surg-custom-head">
+          <span class="wh-surg-cat-heading">КУЗНЯ АВТОРСКОГО ИМПЛАНТА</span>
+          <span class="wh-surg-custom-hint">Создаётся на субъекте и сразу имплантируется в выбранную систему тела</span>
+        </div>
+
+        <div class="wh-surg-field">
+          <label class="wh-surg-lbl">НАЗВАНИЕ ИМПЛАНТА</label>
+          <input type="text" class="wh-surg-input" data-custom-name value="{{customDraft.name}}" placeholder="Например: Реликтовый Окуляр Магоса"/>
+        </div>
+
+        <div class="wh-surg-field">
+          <label class="wh-surg-lbl">АНАТОМИЧЕСКАЯ СИСТЕМА</label>
+          <div class="wh-surg-pill-row">
+            {{#each customSystems as |cs|}}
+            <button type="button" class="wh-surg-pill {{#if cs.active}}is-on{{/if}}" data-custom-sys="{{cs.id}}" data-tooltip="{{cs.fullLabel}}">{{cs.label}}</button>
+            {{/each}}
+          </div>
+        </div>
+
+        <div class="wh-surg-field">
+          <label class="wh-surg-lbl">КЛАСС АУГМЕТИКИ</label>
+          <div class="wh-surg-pill-row">
+            {{#each customCategories as |cc|}}
+            <button type="button" class="wh-surg-pill is-cat {{#if cc.active}}is-on{{/if}}" data-custom-cat="{{cc.id}}" style="--pill-c:{{cc.color}};">
+              <i class="wh-surg-pill-dot" aria-hidden="true"></i>
+              <span>{{cc.label}}</span>
+            </button>
+            {{/each}}
+          </div>
+        </div>
+
+        <div class="wh-surg-field">
+          <label class="wh-surg-lbl">КАЧЕСТВО ИСПОЛНЕНИЯ</label>
+          <div class="wh-surg-pill-row">
+            {{#each customQualities as |cq|}}
+            <button type="button" class="wh-surg-pill is-qual {{#if cq.active}}is-on{{/if}}" data-custom-qual="{{cq.id}}" data-tooltip="{{cq.hint}}">{{cq.label}}</button>
+            {{/each}}
+          </div>
+        </div>
+
+        <div class="wh-surg-field">
+          <label class="wh-surg-lbl">ОПИСАНИЕ И ЭФФЕКТЫ</label>
+          <textarea class="wh-surg-textarea" data-custom-effect rows="4" placeholder="Опишите бонусы, свойства или особенности импланта…">{{customDraft.effect}}</textarea>
+        </div>
+
+        <div class="wh-surg-custom-acts">
+          <button type="button" class="wh-surg-btn is-primary" data-custom-create>
+            <i class="fa-solid fa-syringe" aria-hidden="true"></i>
+            <span>Выковать и установить</span>
+          </button>
+          <button type="button" class="wh-surg-btn" data-custom-create-open>
+            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+            <span>Установить и открыть лист</span>
+          </button>
+          <button type="button" class="wh-surg-btn" data-surg-view="body">Отмена</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  {{/if}}
+
   {{/if}}
 </div>

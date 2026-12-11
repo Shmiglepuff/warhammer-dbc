@@ -8,7 +8,12 @@ import { AELDARI_RACES }                                       from "../../const
 import { TECH_MIRACLE_TYPES, TECH_ACTIONS, NOOSPHERE_ACTIONS } from "../../constants/tech.mjs";
 import { NOOSPHERE_ENVS }                                      from "../../constants/noosphere-hacking.mjs";
 import { PSY_DISCIPLINES, TECH_DISCIPLINES }                   from "../../constants/disciplines.mjs";
-import { implantMech }                                         from "../../constants/implant-mechanics.mjs";
+import {
+  effectiveImplantQuality,
+  implantMech,
+  isImplantToggleActive,
+  resolveActorFrameState
+} from "../../constants/implant-mechanics.mjs";
 import { gearNameRu }                                          from "../../constants/gear-localization.mjs";
 import { DISC_COLOR, PSY_ICON, PSY_TARGETED,
          TECH_COLOR, TECH_ICON, splitName }                    from "../../constants/power-colors.mjs";
@@ -302,18 +307,27 @@ export function applyTechContext(context, system, allItems) {
   context.techMultiDisc = context.techGroups.length > 1;
 
   const techGen = [], techToggles = [], techFocusList = [];
+  const frameState = resolveActorFrameState(allItems);
   for (const it of allItems) {
     if ((it.type !== "implant" && it.type !== "cybernetic") || !it.getFlag?.("warhammer-dbc", "installed")) continue;
     const mech = implantMech(it.name, it.system?.category);
     if (!mech) continue;
-    const q = it.system.quality || "common";
+    const q = effectiveImplantQuality(it, frameState.qualityBoost);
+    const isAbeyant = /\babeyant\b|абейянт/i.test(String(it.name || ""));
     if (Array.isArray(mech.gen)) {
       mech.gen.forEach((g, gi) => {
+        let amt = g.amount;
+        let lbl = g.label;
+        if (isAbeyant && q === "poor") {
+          if (g.res === "cognition") { amt = 1; lbl = "Абейянт (Poor.Q): +1⚙/Ход"; }
+          else if (g.res === "energy") { amt = 0; }
+        }
+        if (!amt) return;
         techGen.push({
           itemId: it.id, genIdx: gi,
           implant: it.name.split("/")[0].trim(),
           res: g.res, resLabel: RES_LABEL[g.res] || g.res,
-          amount: g.amount, label: g.label,
+          amount: amt, label: lbl,
           fromCognition: g.fromCognition ?? 0
         });
       });
@@ -323,7 +337,7 @@ export function applyTechContext(context, system, allItems) {
         itemId: it.id,
         implant: it.name.split("/")[0].trim(),
         label: mech.toggle.label, note: mech.toggle.note || "",
-        active: !!it.getFlag?.("warhammer-dbc", "techActive")
+        active: isImplantToggleActive(it, mech)
       });
     }
     if (mech.ironFocus) {

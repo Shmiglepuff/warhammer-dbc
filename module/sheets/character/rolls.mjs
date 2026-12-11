@@ -8,6 +8,7 @@ import { rollTest, testNotes, testOpts } from "../../helpers/test.mjs";
 import { _degWord, applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { Dialog } from "./shared.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { resolveChatIcon } from "../../helpers/hud-icons.mjs";
 import { hasHomeworld } from "../../constants/homeworlds.mjs";
 
 export const SCHOLA_WP_NOTE = "Закалка (Схола): штрафы W ополовинены";
@@ -155,7 +156,7 @@ export class RollMixin {
     const content = `
       <div class="wt-form">
         <div class="wt-head">
-          <span class="wt-ico"><i class="wh-gi gi-${isSkill ? "rolling-dices" : "d10"}"></i></span>
+          <span class="wt-ico"><img src="${esc(resolveChatIcon({ cat: "roll", title: label }))}" alt=""/></span>
           <div class="wt-title"><b>${esc(label)}</b><small>${isSkill ? `Навык${rankBonus ? ` · ранг ${sgn(rankBonus)}` : ""}` : "Характеристика"}</small></div>
           <div class="wt-dial" data-tooltip="Итоговый порог теста"><small>ПОРОГ</small><b id="wt-total">${baseTotal}</b></div>
         </div>
@@ -164,9 +165,17 @@ export class RollMixin {
         <div class="wt-lbl">Сложность</div>
         <div class="wt-diffs">${diffPills}</div>
         <div class="wt-row3">
-          <label><span class="wt-lbl">База теста</span><input id="skill-target" type="number" value="${baseTotal}"/></label>
-          <label><span class="wt-lbl">Доп. модификатор</span><input id="skill-modifier" type="number" value="0"/></label>
-          <div><span class="wt-lbl" data-tooltip="Каждый ассистент: +10 и +1 Успех при успехе; обычно не больше двух (стр. 25).">Ассистенты</span>
+          <label class="wt-base-field"><span class="wt-lbl">База теста</span><input id="skill-target" type="number" value="${baseTotal}"/></label>
+          <div class="wt-mod-field"><span class="wt-lbl">Доп. модификатор</span>
+            <div class="wt-mod-box">
+              <button type="button" class="wt-nudge neg" data-nudge="-10" data-tooltip="−10 к модификатору">−10</button>
+              <button type="button" class="wt-nudge neg" data-nudge="-5" data-tooltip="−5 к модификатору">−5</button>
+              <input id="skill-modifier" type="number" value="0" aria-label="Доп. модификатор"/>
+              <button type="button" class="wt-nudge pos" data-nudge="5" data-tooltip="+5 к модификатору">+5</button>
+              <button type="button" class="wt-nudge pos" data-nudge="10" data-tooltip="+10 к модификатору">+10</button>
+            </div>
+          </div>
+          <div class="wt-assist-field"><span class="wt-lbl" data-tooltip="Каждый ассистент: +10 и +1 Успех при успехе; обычно не больше двух (стр. 25).">Ассистенты</span>
             <div class="wt-seg">${[0, 1, 2].map(n => `<label><input type="radio" name="wt-assist" value="${n}" ${n === 0 ? "checked" : ""}/><span>${n ? `+${n * 10}` : "нет"}</span></label>`).join("")}</div></div>
         </div>
         <div><span class="wt-lbl" data-tooltip="Два броска: лучший (Преимущество) или худший (Помеха); вместе гасятся (стр. 26).">Бросок</span>
@@ -219,6 +228,13 @@ export class RollMixin {
         root.querySelector("#skill-target").value = (chars[charKey]?.total ?? 0) + rankBonus;
         upd();
       }));
+      root.querySelectorAll(".wt-nudge[data-nudge]").forEach(btn => btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        const inp = root.querySelector("#skill-modifier");
+        if (!inp) return;
+        inp.value = (parseInt(inp.value, 10) || 0) + (parseInt(btn.dataset.nudge, 10) || 0);
+        upd();
+      }));
       root.querySelectorAll("input, select").forEach(el => el.addEventListener("input", upd));
       root.querySelectorAll("input, select").forEach(el => el.addEventListener("change", upd));
       upd();
@@ -235,7 +251,7 @@ export class RollMixin {
     return foundry.applications.api.DialogV2.wait({
       window: { title: `Проверка: ${label}`, icon: "fa-solid fa-dice-d20", resizable: true },
       classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-test-dialog"],
-      position: { width: 520, height: "auto" },
+      position: { width: 556, height: "auto" },
       content: holder,
       buttons: [
         { action: "roll", label: "Бросок!", icon: "fa-solid fa-dice-d20", default: true, class: "wt-roll",

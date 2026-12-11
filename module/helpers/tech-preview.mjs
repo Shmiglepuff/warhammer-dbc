@@ -19,6 +19,7 @@ import {
 import { WEAPON_PROPERTIES } from "../constants/weapon-properties.mjs";
 import { evaluateTechIron } from "./tech-iron.mjs";
 import { computeNoosphereUpkeep } from "./noosphere-hacking.mjs";
+import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 import { actorItemsArray } from "./utils.mjs";
 
 const DMG_SHORT = Object.freeze({
@@ -53,7 +54,15 @@ const SKILL_ABBR = Object.freeze({
 
 const NOOSPHERIC_PIETY_RE = /Noospheric Piety|Ноосферн[а-яё]*\s+(?:Набожност|Благочести)/i;
 const DIGITAL_REVELATION_RE = /Digital Revelation|Цифров[а-яё]*\s+Откровен/i;
+const CYBERTHEURGY_DISC_RE = /cybertheurg|кибертеург/i;
+const NOO_ANIMA_DISC_RE = /nootheurg|ноотеург|animatheurg|аниматеург/i;
 const FATIGUE_EXEMPT = new Set(["t", "inf", "cor", "cog", "pf"]);
+
+function _techDiscHay(sys) {
+  return `${sys?.discipline || ""} ${sys?.school || ""} ${sys?.path || ""}`;
+}
+function isCybertheurgyTech(sys) { return CYBERTHEURGY_DISC_RE.test(_techDiscHay(sys)); }
+function isNooOrAnimaTech(sys) { return NOO_ANIMA_DISC_RE.test(_techDiscHay(sys)); }
 
 function getActorItems(actor) {
   return actorItemsArray(actor);
@@ -112,6 +121,7 @@ function countTalentStacks(items, re, cap = 3) {
  */
 export function computeTechUpkeepSummary(actor) {
   const actorItems = getActorItems(actor);
+  const frameState = resolveActorFrameState(actor);
   let cogInt = 0;
   let cogHalves = 0;
   let rawSlavo = 0;
@@ -147,7 +157,12 @@ export function computeTechUpkeepSummary(actor) {
         conditional
       });
     } else if (s.compiled) {
-      const slCost = Math.ceil((meta.slavoX || 1) / 2);
+      // Фрейм Технопровидца (стр. 273): +1 к рейтингу всех Славословий, кроме Кибертеургии (снимается Максимусом).
+      const slavoPen = (frameState.slavoslovieRatingMod > 0 && !isCybertheurgyTech(s))
+        ? frameState.slavoslovieRatingMod
+        : 0;
+      const effSlavoX = (meta.slavoX || 1) + slavoPen;
+      const slCost = Math.ceil(effSlavoX / 2);
       rawSlavo += slCost;
       items.push({
         id: it.id ?? it._id ?? "",
@@ -299,9 +314,23 @@ export function resolveTechCastPreview(actor, itemSys, opts = {}) {
     : (Number(s.activatedX) || Number(s.xMin) || Number(s.rating) || 1);
   const xVal = Number.isFinite(rawX) ? rawX : 1;
 
-  const cogCost = s.cognitionCostFormula
+  const frameState = resolveActorFrameState(actor);
+  const baseCogCost = s.cognitionCostFormula
     ? evalSimpleXCost(s.cognitionCostFormula, xVal, s.cognitionCost)
     : Math.max(0, Number(s.cognitionCost) || 0);
+  // Фрейм Технопровидца (стр. 273): +1⚙ к цене активации (не Процессов) Ноотеургии и Аниматеургии;
+  // +1 к рейтингу Славословий кроме Кибертеургии (снимается Максимусом).
+  const engineseerCogPen = (frameState.nooAnimaCogCostMod > 0
+    && !meta.isSlavo
+    && s.miracleType !== "passive"
+    && s.miracleType !== "doctrine"
+    && isNooOrAnimaTech(s))
+    ? frameState.nooAnimaCogCostMod
+    : 0;
+  const cogCost = baseCogCost + engineseerCogPen;
+  const effSlavoX = meta.isSlavo
+    ? ((meta.slavoX || 1) + (frameState.slavoslovieRatingMod > 0 && !isCybertheurgyTech(s) ? frameState.slavoslovieRatingMod : 0))
+    : meta.slavoX;
   const enCost = s.energyCostFormula
     ? evalSimpleXCost(s.energyCostFormula, xVal, s.energyCost)
     : Math.max(0, Number(s.energyCost) || 0);
@@ -336,7 +365,8 @@ export function resolveTechCastPreview(actor, itemSys, opts = {}) {
     compX,
     compThreshold,
     isSlavo: meta.isSlavo,
-    slavoX: meta.slavoX,
+    slavoX: effSlavoX,
+    engineseerCogPen,
     meta
   };
 }

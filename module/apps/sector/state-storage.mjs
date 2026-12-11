@@ -194,6 +194,7 @@ export function setActiveAtlas(id) {
   RT.svSig = "";
   RT.inspKey = "";
   D.view = fitViewRect(atlas());
+  try { globalThis.document?.dispatchEvent?.(new CustomEvent("wh-sector-changed")); } catch { /* ignore */ }
   return D.atlasId;
 }
 

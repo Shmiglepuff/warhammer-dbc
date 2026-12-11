@@ -146,7 +146,7 @@
 }
 .wh-aw .aw-hubin small {
   font-size: calc(9.5px + var(--wfz, 0px)); color: var(--aw-text);
-  font-family: var(--wf-data, Consolas, monospace); line-height: 1.05;
+  font-family: var(--wf-data, "WH Tektur", sans-serif); line-height: 1.05;
 }
 .wh-aw .aw-hub-ap {
   display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px;
@@ -177,7 +177,7 @@
 .wh-aw .aw-pill {
   display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px;
   border-radius: 999px; font-size: 9.5px; font-weight: 700; line-height: 1.25;
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   background: rgba(var(--aw-accent-rgb), 0.18);
   border: 1px solid rgba(var(--aw-accent-rgb), 0.48);
   color: var(--aw-accent);
@@ -245,7 +245,7 @@
   background: rgba(var(--cr-d23444), 0.28);
   border: 1px solid rgba(255, 118, 128, 0.65);
   color: #ffd5d8; font-size: 10.5px; line-height: 1.15;
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
 }
 .wh-aw .aw-tgt-pill i { color: #ff7e88; font-size: 10px; }
 .wh-aw .aw-tgt-pill b { color: #ffffff; font-weight: 700; }
@@ -336,7 +336,7 @@
 }
 .wh-aw .aw-sub .aw-meta em {
   font-style: normal; font-size: calc(9.5px + var(--wfz, 0px)); line-height: 1.1;
-  color: var(--aw-meta); font-family: var(--wf-data, Consolas, monospace);
+  color: var(--aw-meta); font-family: var(--wf-data, "WH Tektur", sans-serif);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
 
@@ -344,7 +344,7 @@
 .wh-aw .aw-key {
   position: absolute; top: 2px; left: 2px; z-index: 2;
   font-size: 9.5px; font-weight: 800; line-height: 1; padding: 1px 3px;
-  border-radius: 3px; font-family: var(--wf-data, Consolas, monospace);
+  border-radius: 3px; font-family: var(--wf-data, "WH Tektur", sans-serif);
   color: var(--aw-accent);
   background: rgba(0, 0, 0, 0.78);
   border: 1px solid rgba(var(--aw-accent-rgb), 0.38);
@@ -356,7 +356,7 @@
   flex: none; align-self: flex-start;
   padding: 1px 5px; border-radius: 4px;
   font-size: 9.5px; font-weight: 800; letter-spacing: .03em; line-height: 1.25;
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   border: 1px solid rgba(var(--aw-rim-rgb), 0.45);
   background: rgba(var(--aw-accent-rgb), 0.16); color: var(--aw-accent);
 }
@@ -384,7 +384,7 @@
 .wh-aw .aw-arc {
   flex: none; padding: 1px 5px; border-radius: 4px;
   font-size: 9.5px; font-weight: 800; letter-spacing: .04em; line-height: 1.15;
-  font-family: var(--wf-data, Consolas, monospace);
+  font-family: var(--wf-data, "WH Tektur", sans-serif);
   background: rgba(var(--aw-rim-rgb), 0.24); color: var(--c-ffe4ae);
   border: 1px solid rgba(var(--aw-rim-rgb), 0.55);
 }

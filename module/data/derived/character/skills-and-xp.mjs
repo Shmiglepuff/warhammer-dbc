@@ -8,14 +8,22 @@ import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../../constants/skills.mjs";
 import { actorHomeworldKey, homeworldByKey } from "../../../constants/homeworlds.mjs";
 
 export function prepareSkillsAndXp(ctx) {
-  const { actor, system, buckets, chars, diseaseAcrobaticsMod } = ctx;
+  const { actor, system, buckets, chars, diseaseAcrobaticsMod, frameState } = ctx;
 
   // ── Навыки ────────────────────────────────────────────────────────────
   const skills = system.skills || {};
   for (const [key, sk] of Object.entries(skills)) {
     const def     = SKILLS_DEF[key];
     const charVal = def ? (chars[def.char]?.total ?? 0) : 0;
-    const misc    = (key === "acrobatics") ? diseaseAcrobaticsMod : 0;
+    let misc      = (key === "acrobatics") ? diseaseAcrobaticsMod : 0;
+    // Безусловные модификаторы Фреймов Механикум (DoomBC Core, стр. 273):
+    // Эксплоратор (+30 Awareness при активных системах), Ремесленник (−10 Уклонение, снимается Максимусом).
+    if (key === "awareness" && frameState?.baseFrame === "explorator" && frameState.exploratorActive) {
+      misc += 30;
+    }
+    if (key === "dodge" && frameState?.baseFrame === "artisan" && !frameState.penaltiesNegated) {
+      misc -= 10;
+    }
     sk.miscBonus  = misc;
     sk.total      = charVal + (SKILL_RANKS[sk.rank]?.bonus ?? -20) + misc;
   }

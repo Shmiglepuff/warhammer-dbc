@@ -12,6 +12,7 @@ import { Dialog, cultFxOf, talentGroupOf } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { charImpCostFor, loyalAffilFriendly } from "./advance-chars.mjs";
 import { skillCumCostFor } from "./advance-skills.mjs";
+import { pickFreeBodySide, systemDefForImplant } from "../../../apps/surgeon-catalog.mjs";
 
 export function bindAdvanceMeta(html) {
   // ── Снаряжение и импланты ──────────────────────────────────────────────
@@ -33,8 +34,15 @@ export function bindAdvanceMeta(html) {
       }
       ui.notifications?.info(`Имплант извлечён (на складе): ${item.name}`);
     } else {
-      await item.setFlag("warhammer-dbc", "installed", true);
-      ui.notifications?.info(`🔧 Имплант установлен: ${item.name}`);
+      const sysDef = systemDefForImplant(item);
+      const existingSide = item.getFlag?.("warhammer-dbc", "bodySide");
+      const side = (existingSide === "left" || existingSide === "right")
+        ? null
+        : pickFreeBodySide(this.actor.items.contents ?? [...this.actor.items], sysDef);
+      const patch = { "flags.warhammer-dbc.installed": true };
+      if (side) patch["flags.warhammer-dbc.bodySide"] = side;
+      await item.update(patch);
+      ui.notifications?.info(`🔧 Имплант установлен: ${item.name}${side ? (side === "left" ? " (левый)" : " (правый)") : ""}`);
     }
   });
 

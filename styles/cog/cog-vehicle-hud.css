@@ -4,7 +4,8 @@
    ═══════════════════════════════════════════════════════════════════════ */
 .whx-bar[data-open="vcrew"]  .whx-drawer[data-panel="vcrew"],
 .whx-bar[data-open="vstate"] .whx-drawer[data-panel="vstate"],
-.whx-bar[data-open="vmove"]  .whx-drawer[data-panel="vmove"] { display: block; }
+.whx-bar[data-open="vmove"]  .whx-drawer[data-panel="vmove"],
+.whx-bar[data-open="vrules"] .whx-drawer[data-panel="vrules"] { display: block; }
 
 .whx-veh .whv-def { flex-basis: 198px; }
 .whv-arm { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
@@ -33,7 +34,7 @@
 
 .whx-veh .whv-cmd { flex-basis: 176px; }
 .whx-veh .whv-acts { grid-template-columns: repeat(3, 1fr); }
-.whx-veh .whv-tabs { grid-template-columns: repeat(3, 1fr); }
+.whx-veh .whv-tabs { grid-template-columns: repeat(4, 1fr); }
 .whv-cnt { font: 700 calc(9px + var(--wfz, 0px)) var(--f-data) !important; color: var(--phos-mid) !important; }
 
 .whv-crew { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }

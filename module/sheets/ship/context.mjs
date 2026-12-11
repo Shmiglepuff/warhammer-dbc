@@ -39,6 +39,9 @@ export function buildShipContext(sheet, context) {
   }
   context.system        = sys;
   context.derived       = sys.derived || {};
+  context.shipImg       = (actor.img && !/mystery-man\.svg|actor-icons\/ship\.svg|icons\/svg\/anchor\.svg/i.test(actor.img))
+    ? actor.img
+    : "systems/warhammer-dbc/assets/rogue-trader/icons/rt-ship-imperial.webp";
   context.shipTypes     = SHIP_TYPES;
   context.shipChars     = SHIP_CHARS;
   context.shipRelations = SHIP_RELATIONS;

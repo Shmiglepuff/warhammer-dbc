@@ -18,6 +18,9 @@ import { activePrayerOf } from "../../loyalists/boot.mjs";
 import { nightTabFor, sceneState, LIGHT, openSentences, hasTalent, nlCulture, eliteRes, resValue } from "../../nightlords/core.mjs";
 import { resolvePsyCastPreview } from "../../sheets/item/psy-constructor.mjs";
 import { SYSTEM, ARMOR_PARTS, clamp, pctOf, armorColor, WOUND_COLOR } from "./model.mjs";
+import { HUD_ICON_DIR, resolveHudWeaponIcon, resolveHudArmorIcon } from "../../helpers/hud-icons.mjs";
+
+export { HUD_ICON_DIR, resolveHudWeaponIcon };
 
 export function hudData(actor) {
   const sys = actor.system ?? {};
@@ -78,7 +81,7 @@ export function hudData(actor) {
     );
     return {
       slot: slotKey, label, empty: false,
-      id: w.id, name: w.name, nameRu: splitName(w.name).ru, img: w.img, isMelee: melee,
+      id: w.id, name: w.name, nameRu: splitName(w.name).ru, img: resolveHudWeaponIcon(w), isMelee: melee,
       threshold, ckLabel: ck.toUpperCase(),
       magPct: clipMax ? clamp(Math.round((Number(g.magazineCur) || 0) / clipMax * 100), 0, 100) : 0,
       loaded: ammo?.name ?? "",
@@ -89,6 +92,8 @@ export function hudData(actor) {
       recharge: !!g.needsRecharge,
       rof,
       gripOpts, profOpts, hasOptions: gripOpts.length > 0 || profOpts.length > 0,
+      activeGripShort: gripOpts.find(x => x.active)?.short || "",
+      activeProfLabel: profOpts.find(x => x.active)?.label || "",
       damage: g.damage || "", pen: effPen
     };
   };
@@ -96,11 +101,13 @@ export function hudData(actor) {
     weaponView(mainId, "main", "ПРАВАЯ"),
     weaponView(offId,  "off",  "ЛЕВАЯ")
   ];
+  const mainHand = hands[0];
+  const offHand = hands[1];
   const showOff = !hands[1].empty || equippedWeapons(actor).length > 1;
   if (!showOff) hands[1].hide = true;
 
   const slots = equippedWeapons(actor).map(w => ({
-    id: w.id, name: w.name, img: w.img,
+    id: w.id, name: w.name, img: resolveHudWeaponIcon(w),
     hand: w.id === mainId ? "main" : w.id === offId ? "off" : null,
     melee: w.system.weaponClass === "melee"
   }));
@@ -154,9 +161,20 @@ export function hudData(actor) {
   ].filter(l => l.on);
 
   const woundPct = pctOf(ws.value, ws.max);
+  const ringCirc = 289; // 2 * Math.PI * 46
+  const ringOffset = Number(((100 - woundPct) / 100 * ringCirc).toFixed(1));
   const segN = clamp(Number(ws.max) || 0, 0, 30);
   const segOn = ws.max ? Math.round((Number(ws.value) || 0) / ws.max * segN) : 0;
   const woundSegs = Array.from({ length: segN }, (_, i) => ({ on: i < segOn }));
+  const fatVal = Number(sys.fatigue?.value) || 0;
+  const fatMax = Number(sys.fatigue?.max) || 0;
+  const fatigue = {
+    value: fatVal,
+    max: fatMax,
+    over: fatMax > 0 && fatVal >= fatMax,
+    warn: fatVal > 0
+  };
+  const unarmedWs = Number(sys.characteristics?.ws?.total) || 0;
 
   const bodyDir = `systems/${SYSTEM}/assets/body/${sys.bodyType === "female" ? "female/scan/" : "scan/"}`;
   const stanceKey = MELEE_STANCES[sys.meleeStance] ? sys.meleeStance : "standard";
@@ -217,7 +235,14 @@ export function hudData(actor) {
     { label: "Безумие",   value: Number(sys.insanity?.value) || 0 },
     { label: "Порча",     value: Number(sys.corruption?.value) || 0 }
   ];
-  const equippedArmor = actor.items.filter(i => i.type === "armor" && i.system.equipped).map(i => splitName(i.name).ru);
+  const equippedArmorItems = actor.items.filter(i => i.type === "armor" && i.system.equipped);
+  const equippedArmor = equippedArmorItems.map(i => splitName(i.name).ru);
+  const primaryArmor = equippedArmorItems
+    .slice()
+    .sort((a, b) => (Number(Boolean(a.system?.stacks)) - Number(Boolean(b.system?.stacks))) || ((Number(b.system?.body) || 0) - (Number(a.system?.body) || 0)))[0] || null;
+  const armorTabIcon = primaryArmor
+    ? resolveHudArmorIcon(primaryArmor)
+    : resolveHudArmorIcon({ type: "armor", system: { armorType: "power" }, parent: actor });
 
   const prayers = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Молитва Воодушевления")
     .map(p => ({ id: p.id, name: p.name, nameRu: splitName(p.name).ru }));
@@ -257,6 +282,8 @@ export function hudData(actor) {
 
   return {
     name: actor.name, img: actor.img,
+    hudIconDir: HUD_ICON_DIR,
+    armorTabIcon,
     isGM: game.user.isGM,
     skills, psyGroups, tracks2: tracks, equippedArmor,
     faith, hasFaith: !!faith,
@@ -264,9 +291,12 @@ export function hudData(actor) {
     armor,
     wounds: {
       value: ws.value, max: ws.max, crit: ws.crit,
-      pct: woundPct, color: WOUND_COLOR[ws.key] || WOUND_COLOR.healthy,
+      pct: woundPct, ringCirc, ringOffset,
+      color: WOUND_COLOR[ws.key] || WOUND_COLOR.healthy,
       key: ws.key
     },
+    fatigue,
+    unarmedWs,
     tracks: [],
     fateTerm: fateTerm(sys),
     fate: {
@@ -280,7 +310,7 @@ export function hudData(actor) {
       max: Number(sys.deadMight?.max) || 0
     } : null,
     lamps,
-    hands, showOff,
+    hands, mainHand, offHand, showOff,
     hasWeapon: !!(mainId || offId),
     slots,
     shield: shieldBtn ? {

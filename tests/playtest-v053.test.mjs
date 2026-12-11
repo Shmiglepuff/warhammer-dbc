@@ -276,7 +276,7 @@ test("v0.5.3 Bug 8 & 9: Оружейная Тренировка включает
   assert.equal(SKILL_SPECIALTY_RU.fian, "Фиан");
 
   const dlgSrc = fs.readFileSync(path.join(ROOT, "module/sheets/character/dialogs.mjs"), "utf8");
-  assert.match(dlgSrc, /GROUP_SKILL_SPECIALTIES/, "dialogs.mjs должен предлагать специализации из GROUP_SKILL_SPECIALTIES");
+  assert.match(dlgSrc, /(?:GROUP_SKILL_SPECIALTIES|buildGroupSkillSelectModel)/, "dialogs.mjs должен предлагать специализации из каталога навыков");
 });
 
 test("v0.5.4 UI CSS: кнопка «＋ Каталог» и кнопки «＋» в .panel-title не сжимаются в 18px и не вылезают по высоте", () => {

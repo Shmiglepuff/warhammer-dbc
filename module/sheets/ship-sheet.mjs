@@ -32,8 +32,8 @@ export class WarhammerShipSheet extends WhActorSheetBase {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ["warhammer-dbc", "sheet", "actor", "ship", "wh-holo", "wh-shx"],
       template: "systems/warhammer-dbc/templates/actor/ship-sheet.hbs",
-      width: Math.min(1560, Math.max(1100, (globalThis.innerWidth || 1500) - 140)),
-      height: Math.min(1020, Math.max(820, (globalThis.innerHeight || 1000) - 24)),
+      width: Math.min(1220, Math.max(1060, (globalThis.innerWidth || 1360) - 220)),
+      height: Math.min(900, Math.max(740, (globalThis.innerHeight || 960) - 70)),
       tabs: [{ navSelector: ".sheet-tabs", contentSelector: ".sheet-body", initial: "overview" }]
     });
   }

@@ -245,6 +245,9 @@ export function prepareVehicleContext(sheet, context) {
   });
   context.weapons = buildVehicleWeaponsContext(actor, stations, labelById);
   context.vhx = buildVehicleAlertsContext(sys, derived, context, stations, sMax, sVal);
+  context.vehImg = (actor.img && !/mystery-man\.svg|actor-icons\/vehicle\.svg/i.test(actor.img))
+    ? actor.img
+    : "systems/warhammer-dbc/assets/rogue-trader/icons/rt-vehicle-tank.webp";
 
   return context;
 }

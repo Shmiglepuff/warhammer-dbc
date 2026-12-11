@@ -6,7 +6,16 @@ import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { CONDITIONS_DEF } from "../../constants/conditions.mjs";
 import { MELEE_STANCES } from "../../constants/combat.mjs";
 import { DRUG_CHAR_KEYS } from "../../constants/items.mjs";
+import { classifyImplant } from "../../constants/body-map.mjs";
+import {
+  effectiveImplantQuality,
+  formatImplantAutoChips,
+  implantMech,
+  isImplantToggleActive,
+  resolveActorFrameState
+} from "../../constants/implant-mechanics.mjs";
 import { getAblativeLayers } from "../../automation/combat/ablative-undo.mjs";
+import { HUD_ICON_DIR, resolveSheetItemIcon, resolveChatIcon } from "../../helpers/hud-icons.mjs";
 
 const LOC_LABELS = {
   head: "Голова",
@@ -155,7 +164,11 @@ export function describeActiveEffect(ef, actor) {
     parentItemId: parentItem ? String(parentItem.id || "") : "",
     parentItemName: parentItem ? String(parentItem.name || "") : "",
     name,
-    img: String(ef?.img || ef?.icon || "icons/svg/aura.svg"),
+    img: resolveChatIcon({
+      cat: sourceKind === "tech" ? "tech" : sourceKind === "psy" ? "psy" : "roll",
+      title: name,
+      rawImg: String(ef?.img || ef?.icon || "")
+    }),
     disabled,
     active: !disabled,
     sourceKind,
@@ -236,7 +249,7 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
         kind: "sustainPsy",
         itemId: it.id,
         name: it.name,
-        img: it.img || "icons/svg/daze.svg",
+        img: resolveSheetItemIcon(it),
         sourceLabel: "Псайкана · Поддерж.",
         tags,
         summary: tags.join(" · "),
@@ -248,7 +261,7 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
         kind: "sustainTech",
         itemId: it.id,
         name: it.name,
-        img: it.img || "icons/svg/upgrade.svg",
+        img: resolveSheetItemIcon(it),
         sourceLabel: "Техночудо · Процесс",
         tags,
         summary: tags.join(" · "),
@@ -259,7 +272,7 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
         kind: "sustainNav",
         itemId: it.id,
         name: it.name,
-        img: it.img || "icons/svg/eye.svg",
+        img: resolveSheetItemIcon(it),
         sourceLabel: "Навигатор · Поддерж.",
         tags: ["Поддерживается"],
         summary: "Поддерживаемая сила навигатора",
@@ -281,7 +294,7 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
         kind: "drug",
         itemId: it.id,
         name: `${it.name}${isAfter ? " (пост-эффект)" : ""}`,
-        img: it.img || "icons/svg/acid.svg",
+        img: resolveSheetItemIcon(it),
         sourceLabel: isAfter ? "Препарат · Откат" : "Препарат",
         durationLabel: Number(ae.roundsRemaining) > 0 ? `${ae.roundsRemaining} р.` : "",
         tags,
@@ -297,7 +310,7 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
       kind: "ablative",
       layerId: layer.id,
       name: layer.label || "Аблативный слой",
-      img: "icons/svg/shield.svg",
+      img: `${HUD_ICON_DIR}/mod-armor.webp`,
       sourceLabel: "Аблативная броня",
       durationLabel: layer.expiresRound != null ? `до р.${layer.expiresRound}` : "",
       tags,
@@ -311,7 +324,7 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
     mechanicalStatesList.push({
       kind: "frenzy",
       name: "Ярость (Frenzy)",
-      img: "icons/svg/fire.svg",
+      img: `${HUD_ICON_DIR}/wpn-axe.webp`,
       sourceLabel: "Боевой режим",
       tags,
       summary: tags.join(" · "),
@@ -329,7 +342,7 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
     mechanicalStatesList.push({
       kind: "stance",
       name: `Стойка: ${st.label}`,
-      img: "icons/svg/sword.svg",
+      img: `${HUD_ICON_DIR}/act-parry.webp`,
       sourceLabel: "Рукопашная стойка",
       tags: tags.length ? tags : [st.note || "Активна"],
       summary: tags.join(" · ") || st.note || "",
@@ -339,10 +352,59 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
 
   // 3. Пассивные источники модификаторов (экипированные предметы / установленные импланты / черты с эффектами)
   const passiveModItems = [];
+  const frameState = resolveActorFrameState(items);
   for (const it of items) {
     const s = it.system || {};
-    const fx = s.effects || {};
+    const isEquipType = ["gear", "tool", "armor", "weapon", "forcefield", "armorMod", "weaponMod"].includes(it.type);
+    const isImplantType = it.type === "implant" || it.type === "cybernetic";
+    if (isEquipType && !s.equipped) continue;
+    if (isImplantType && !(typeof it.getFlag === "function" ? it.getFlag("warhammer-dbc", "installed") : it.flags?.["warhammer-dbc"]?.installed)) continue;
+    if (it.type === "psychicPower" || it.type === "techPower") continue;
+
     const gearBonuses = Array.isArray(s.bonuses) ? s.bonuses.filter(b => Number(b?.value)) : [];
+
+    if (isImplantType) {
+      const tags = formatImplantAutoChips(it, { qualityBoost: frameState.qualityBoost, frameState });
+      const cat = String(s.category || "").toLowerCase();
+      if (cat === "bionic") {
+        const kind = classifyImplant(it.name, s.installed, cat)?.kind;
+        if ((kind === "arm" && !Number(s.effects?.apArms)) || (kind === "leg" && !Number(s.effects?.apLegs))) {
+          tags.push(kind === "arm" ? "+2 AP (бион. рука)" : "+2 AP (бион. нога)");
+        }
+      } else if (cat === "bioimplant") {
+        if (/flesh-?crafted\s+arm|биологическ[а-яё]*\s+рук/i.test(String(it.name || ""))) tags.push("+1 T.b поглощения (рука)");
+        if (/flesh-?crafted\s+leg|биологическ[а-яё]*\s+ног/i.test(String(it.name || ""))) tags.push("+1 T.b поглощения (нога)");
+      }
+      const mech = implantMech(it.name, cat);
+      if (mech) {
+        const effQ = effectiveImplantQuality(it, frameState.qualityBoost);
+        const q = effQ === "artisan" ? "best" : effQ;
+        if (mech.energyMax) {
+          const ev = typeof mech.energyMax === "object" ? (mech.energyMax[q] ?? 0) : mech.energyMax;
+          if (ev) tags.push(`${_fmtSigned(ev)}⚡ макс.`);
+        }
+        if (mech.compensator && (!mech.compensatorRequiresToggle || isImplantToggleActive(it, mech))) {
+          const cv = Number(mech.compensator[q]) || 0;
+          if (cv) tags.push(`${_fmtSigned(cv)} Компенсатор`);
+        }
+        if (mech.cognitionRegen && (!mech.cognitionRegenRequiresToggle || isImplantToggleActive(it, mech))) {
+          const rv = typeof mech.cognitionRegen === "object" ? (mech.cognitionRegen[q] ?? 0) : mech.cognitionRegen;
+          if (rv) tags.push(`${_fmtSigned(rv)}⚙/Ход`);
+        }
+      }
+      for (const b of gearBonuses) tags.push(`${b.skill || "Тест"} ${_fmtSigned(b.value)}`);
+      if (!tags.length) continue;
+      passiveModItems.push({
+        id: it.id,
+        name: it.name,
+        type: it.type,
+        tags,
+        summary: tags.join(" · ")
+      });
+      continue;
+    }
+
+    const fx = s.effects || {};
     const hasNumFx = Boolean(
       fx.charBonusStat && Number(fx.charBonusValue)
       || fx.charBonuses?.some(c => c?.stat && Number(c.value))
@@ -351,13 +413,9 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
       || Number(fx.armourAll) || Number(fx.naturalArmour) || Number(fx.machine)
       || Number(fx.initMod) || Number(fx.speedMod) || Number(fx.sizeMod)
       || Number(fx.fearRating) || Number(fx.flyer)
+      || Number(fx.woundsBonus) || Number(fx.tbAbsorption) || Number(fx.tbAbsorptionBody)
     );
     if (!hasNumFx) continue;
-    const isEquipType = ["gear", "tool", "armor", "weapon", "forcefield", "armorMod", "weaponMod"].includes(it.type);
-    const isImplantType = it.type === "implant" || it.type === "cybernetic";
-    if (isEquipType && !s.equipped) continue;
-    if (isImplantType && !it.getFlag?.("warhammer-dbc", "installed")) continue;
-    if (it.type === "psychicPower" || it.type === "techPower") continue;
     const tags = [];
     if (fx.charBonusStat && Number(fx.charBonusValue)) tags.push(`Неест. ${CHARACTERISTICS[fx.charBonusStat]?.abbr || fx.charBonusStat} ${_fmtSigned(fx.charBonusValue)}`);
     for (const cb of (fx.charBonuses || [])) if (cb?.stat && Number(cb.value)) tags.push(`Неест. ${CHARACTERISTICS[cb.stat]?.abbr || cb.stat} ${_fmtSigned(cb.value)}`);
@@ -365,6 +423,9 @@ export function applyActiveBuffsContext(context, actor, system, allItems = []) {
     for (const b of gearBonuses) tags.push(`${b.skill || "Тест"} ${_fmtSigned(b.value)}`);
     const ap = (Number(fx.armourAll) || 0) + (Number(fx.naturalArmour) || 0) + (Number(fx.machine) || 0);
     if (ap) tags.push(`AP ${_fmtSigned(ap)}`);
+    if (Number(fx.tbAbsorption)) tags.push(`${_fmtSigned(fx.tbAbsorption)} T.b погл.`);
+    if (Number(fx.tbAbsorptionBody)) tags.push(`${_fmtSigned(fx.tbAbsorptionBody)} T.b торс`);
+    if (Number(fx.woundsBonus)) tags.push(`${_fmtSigned(fx.woundsBonus)} Ран`);
     if (Number(fx.initMod)) tags.push(`Иниц. ${_fmtSigned(fx.initMod)}`);
     if (Number(fx.speedMod)) tags.push(`Скор. ${_fmtSigned(fx.speedMod)}`);
     if (Number(fx.sizeMod)) tags.push(`Разм. ${_fmtSigned(fx.sizeMod)}`);

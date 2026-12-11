@@ -11,12 +11,14 @@ import { SHIP_WEAPON_ARCS, WC_ORDER, crewActiveRows, CREW_POP_TABLE, CREW_MORALE
 import { SHIP_MANEUVERS } from "../constants/ship-combat.mjs";
 import { effectiveWeapon } from "../constants/ship-quality.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
+import { HUD_ICON_DIR, resolveShipWeaponIcon } from "../helpers/hud-icons.mjs";
 import { shipModelFor } from "../constants/ship-tokens.mjs";
 import { isNightShip, voidTerror, hasVoidNode, stepVoidTerror, resetVoidTerror, wailDialog, cages, takers, seerCell } from "../nightlords/void-hunt.mjs";
 
 const SYSTEM = "warhammer-dbc";
 export const SHIP_TPL = `systems/${SYSTEM}/templates/apps/ship-hud.hbs`;
 const DRAWER_KEY = "wh-hud-ship-drawer";
+const DEFAULT_SHIP_ART = `systems/${SYSTEM}/assets/rogue-trader/icons/rt-ship-imperial.webp`;
 
 const ARC_ABBR = { prow: "Н", dorsal: "НП", port: "ЛБ", star: "ПБ", keel: "К" };
 const WTYPE_ICON = { macrobattery: "gi-bright-explosion", lance: "gi-lightning-helix", nova: "gi-sun", torpedo: "gi-rocket", bay: "gi-jet-fighter" };
@@ -26,11 +28,18 @@ const KIND_ICON = {
   augur: "fa-satellite-dish", weapon: "fa-burst", hold: "fa-boxes-stacked", supplemental: "fa-screwdriver-wrench"
 };
 
-/** Цвет полосы по доле оставшегося: зелёный → янтарь → красный. */
-function barColor(pct) {
-  if (pct > 66) return "#4dffa6";
-  if (pct > 33) return "#ffc14d";
-  return "#ff6b6b";
+/** Состояние шкалы по доле оставшегося: ok → warn → crit. */
+function barState(pctVal) {
+  if (pctVal > 66) return "ok";
+  if (pctVal > 33) return "warn";
+  return "crit";
+}
+
+/** Цвет полосы по доле оставшегося (резервное значение для обратной совместимости). */
+function barColor(pctVal) {
+  if (pctVal > 66) return "#74cf9b";
+  if (pctVal > 33) return "#e0ad4f";
+  return "#d94348";
 }
 const pct = (v, max) => (max > 0 ? Math.max(0, Math.min(100, Math.round((v / max) * 100))) : 0);
 const isDown = s => isShipNodeDown(s);
@@ -46,12 +55,14 @@ export function shipHudData(actor) {
   const hiMax = Number(d.hullIntegrityMax) || 0;
   const hiVal = Number(sys.hullIntegrity?.value) || 0;
   const hiPct = pct(hiVal, hiMax);
+  const hiRingOffset = Math.round(289 * (1 - hiPct / 100));
+  const hiState = hiMax > 0 && hiVal <= 0 ? "crit" : barState(hiPct);
   const segN  = Math.min(Math.max(hiMax, 1), 30);
   const hiSegs = Array.from({ length: segN }, (_, i) => ({ on: hiMax > 0 && i < Math.ceil(hiVal / hiMax * segN) }));
 
   const vsBase = Number(d.voidShieldsBase) || 0;
   const vsNow  = Number(d.chars?.voidShields) || 0;
-  // Пипсы щитов раскладываются дугой над силуэтом (−60°…+60°).
+  // Пипсы щитов раскладываются дугой под/над силуэтом.
   const shields = Array.from({ length: vsBase }, (_, i) => ({ on: i < vsNow, a: vsBase > 1 ? Math.round(-60 + 120 * i / (vsBase - 1)) : 0 }));
 
   // Орудия по дугам (ангары — не орудия огня).
@@ -61,7 +72,9 @@ export function shipHudData(actor) {
     return {
       id: w.id, name: w.name, down: isDown(w.system),
       arcKey, arcAbbr: ARC_ABBR[arcKey] || "—", arcLabel: arcKey ? SHIP_WEAPON_ARCS[arcKey] : "Позиция не назначена",
-      icon: WTYPE_ICON[wp.wType] || "gi-crosshair", wKey: wp.wType || "other",
+      icon: WTYPE_ICON[wp.wType] || "gi-crosshair",
+      artIcon: resolveShipWeaponIcon(w),
+      wKey: wp.wType || "other",
       strength: wp.strength || 0, damage: wp.wType === "torpedo" ? "торп." : (wp.damage || "—"),
       crit: wp.crit || 0, range: wp.range || 0
     };
@@ -75,6 +88,8 @@ export function shipHudData(actor) {
   const cm = Number(sys.crew?.morale) || 0;
   const cpMax = Number(d.cpMax) || (100 + (Number(d.crewMaxBonus) || 0));
   const cmMax = (Number(sys.crew?.moraleMax) || 100) + (Number(d.moraleMaxBonus) || 0);
+  const cpPct = pct(cp, cpMax);
+  const cmPct = pct(cm, cmMax);
   const popRows    = crewActiveRows(CREW_POP_TABLE, cp);
   const moraleRows = crewActiveRows(CREW_MORALE_TABLE, cm);
   const penalties  = [...popRows.map(r => ({ t: `CP ≤${r.t}`, fx: r.fx, mutiny: r.mutiny })),
@@ -110,17 +125,25 @@ export function shipHudData(actor) {
     takers: hasVoidNode(actor, "Отсеки Похитителей"),
     seer: hasVoidNode(actor, "Келья Провидца")
   } : null;
+
+  const rawImg = String(actor.img || "").trim();
+  const shipImg = (!rawImg || /mystery-man\.svg$/i.test(rawImg)) ? DEFAULT_SHIP_ART : rawImg;
+
   return {
-    ship: true, drawer, nightHunt,
-    id: actor.id, name: actor.name, img: actor.img, model: shipModelFor(actor)?.src || "",
+    ship: true, drawer, nightHunt, hudIconDir: HUD_ICON_DIR,
+    id: actor.id, name: actor.name, img: shipImg, model: shipModelFor(actor)?.src || "",
     shipClass: sys.shipClass || "", isOwner: actor.isOwner,
-    hi: { value: hiVal, max: hiMax, pct: hiPct, color: barColor(hiPct), crippled: hiMax > 0 && hiVal <= 0, segs: hiSegs },
+    hi: {
+      value: hiVal, max: hiMax, pct: hiPct, ringOffset: hiRingOffset,
+      state: hiState, color: barColor(hiPct), crippled: hiMax > 0 && hiVal <= 0, segs: hiSegs
+    },
     shields, vsNow, vsBase, vsDown: !!d.voidShieldsDown,
     chars: d.chars || {},
     turnArc: d.turnArc || "—",
     crew: {
-      cp, cpMax, cm, cmMax, cpPct: pct(cp, cpMax), cmPct: pct(cm, cmMax),
-      cpColor: barColor(pct(cp, cpMax)), cmColor: barColor(pct(cm, cmMax)),
+      cp, cpMax, cm, cmMax, cpPct, cmPct,
+      cpState: barState(cpPct), cmState: barState(cmPct),
+      cpColor: barColor(cpPct), cmColor: barColor(cmPct),
       rating: sys.crew?.rating || "",
       penalties, mutiny: penalties.some(r => r.mutiny)
     },
@@ -141,21 +164,31 @@ export function shipHudData(actor) {
  * напрямую, лист при этом открывать не нужно.
  */
 export function wireShipHud(el, actor) {
+  el.querySelector("[data-toggle-hotbar]")?.addEventListener("click", () => {
+    document.body.classList.toggle("wh-hotbar-on");
+  });
   if (!actor) return;
   const sheet = actor.sheet;
   const own   = actor.isOwner;
   const bar   = el.querySelector(".whx-bar");
 
+  const setDrawer = (next) => {
+    if (!bar) return;
+    bar.dataset.open = next;
+    el.querySelectorAll("[data-drawer]").forEach(x => x.classList.toggle("active", x.dataset.drawer === next));
+    try { localStorage.setItem(DRAWER_KEY, next); } catch (e) { /* приватный режим */ }
+  };
+
   for (const n of el.querySelectorAll("[data-ship-open]")) n.addEventListener("click", () => actor.sheet.render(true));
 
-  // Выдвижные панели: повторный клик — закрыть.
+  // Выдвижные панели: повторный клик или крестик — закрыть.
   for (const t of el.querySelectorAll("[data-drawer]")) {
     t.addEventListener("click", () => {
-      const key = bar.dataset.open === t.dataset.drawer ? "" : t.dataset.drawer;
-      bar.dataset.open = key;
-      el.querySelectorAll("[data-drawer]").forEach(x => x.classList.toggle("active", x.dataset.drawer === key));
-      try { localStorage.setItem(DRAWER_KEY, key); } catch (e) { /* приватный режим */ }
+      setDrawer(bar?.dataset.open === t.dataset.drawer ? "" : t.dataset.drawer);
     });
+  }
+  for (const c of el.querySelectorAll("[data-drawer-close]")) {
+    c.addEventListener("click", (ev) => { ev.preventDefault(); setDrawer(""); });
   }
 
   // Огонь из конкретного орудия.
@@ -168,11 +201,17 @@ export function wireShipHud(el, actor) {
     b.addEventListener("contextmenu", ev => { ev.preventDefault(); actor.items.get(b.dataset.fireId)?.sheet.render(true); });
   }
 
-  // Компас: наведение на сектор подсвечивает орудия этой дуги.
+  // Двусторонняя подсветка: сектор компаса ↔ строка орудий этой дуги.
   for (const w of el.querySelectorAll("[data-arc-hl]")) {
     const k = w.dataset.arcHl;
     w.addEventListener("mouseenter", () => el.querySelectorAll(`[data-arc-row="${k}"]`).forEach(r => r.classList.add("hl")));
     w.addEventListener("mouseleave", () => el.querySelectorAll(`[data-arc-row="${k}"]`).forEach(r => r.classList.remove("hl")));
+  }
+  for (const row of el.querySelectorAll("[data-arc-row]")) {
+    const k = row.dataset.arcRow;
+    if (!k || k === "none") continue;
+    row.addEventListener("mouseenter", () => el.querySelectorAll(`[data-arc-hl="${k}"]`).forEach(w => w.classList.add("is-hl")));
+    row.addEventListener("mouseleave", () => el.querySelectorAll(`[data-arc-hl="${k}"]`).forEach(w => w.classList.remove("is-hl")));
   }
 
   // Боевые действия.
@@ -198,20 +237,24 @@ export function wireShipHud(el, actor) {
     b.addEventListener("click", () => { if (own) act[b.dataset.shipAct]?.(); });
   }
 
-  // Щиты схлопнулись / восстановлены.
-  el.querySelector("[data-ship-shields]")?.addEventListener("click", () => {
-    if (own) actor.update({ "system.voidShieldsDown": !actor.system.voidShieldsDown });
-  });
+  // Щиты схлопнулись / восстановлены (работает и на пипсах, и на пьедестале).
+  for (const sh of el.querySelectorAll("[data-ship-shields]")) {
+    sh.addEventListener("click", () => {
+      if (own) actor.update({ "system.voidShieldsDown": !actor.system.voidShieldsDown });
+    });
+  }
 
   // Прочность корпуса: колесо мыши по шкале — ±1.
-  el.querySelector("[data-ship-hi]")?.addEventListener("wheel", ev => {
-    if (!own) return;
-    ev.preventDefault();
-    const max = Number(actor.system.derived?.hullIntegrityMax) || 0;
-    const now = Number(actor.system.hullIntegrity?.value) || 0;
-    const next = Math.max(0, Math.min(max, now + (ev.deltaY < 0 ? 1 : -1)));
-    if (next !== now) actor.update({ "system.hullIntegrity.value": next });
-  }, { passive: false });
+  for (const hiEl of el.querySelectorAll("[data-ship-hi]")) {
+    hiEl.addEventListener("wheel", ev => {
+      if (!own) return;
+      ev.preventDefault();
+      const max = Number(actor.system.derived?.hullIntegrityMax) || 0;
+      const now = Number(actor.system.hullIntegrity?.value) || 0;
+      const next = Math.max(0, Math.min(max, now + (ev.deltaY < 0 ? 1 : -1)));
+      if (next !== now) actor.update({ "system.hullIntegrity.value": next });
+    }, { passive: false });
+  }
 
   // Узлы: клик по иконке-состоянию — синхронно меняет damaged и status.
   for (const n of el.querySelectorAll("[data-node-toggle]")) {

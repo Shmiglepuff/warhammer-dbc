@@ -6,6 +6,7 @@
 
 import { GENE_SEED_ORGANS, PRIMARIS_GENE_ORGANS, resolveGeneMuts } from "../constants/gene-seed.mjs";
 import { getLegion, getChapter } from "../constants/legions.mjs";
+import { resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 
 // Расы, которые по книге «лечатся как Космодесантник».
 const MARINE_HEAL = new Set(["squat", "naga", "replicant", "yigori", "sslyth"]);
@@ -141,6 +142,9 @@ export function effectiveNimble(actor, phys = physiology(actor)) {
       base = Math.max(base, Number(m?.[1]) || 10);
     }
   }
+  // Фрейм Максимус (DoomBC Core, стр. 274): даёт Трейт Nimble (10).
+  const frameNimble = resolveActorFrameState(actor).nimbleRating;
+  if (frameNimble > 0) base = Math.max(base, frameNimble);
   if (!base) return { value: 0, note: "" };
   let value = Math.max(0, base + (p.astartes ? p.delta.nimble : 0));
   let note = "";

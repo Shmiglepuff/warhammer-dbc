@@ -1,0 +1,980 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WARHAMMER DBC — RELIQUARY ACTOR SHEETS & VEHICLE HUD (7 THEMES)
+   Единый живописный стиль Rogue Trader для всех остальных чарлистов и HUD:
+     1. Лист Техники (.application.wh-cog.vehicle)
+     2. Лист Звёздной Системы (.application.wh-cog.star-system)
+     3. Лист Орды (.application.wh-cog.horde)
+     4. Листы Демона и Демон-Принца (.application.wh-cog.daemon / .demon-prince)
+     5. Тактический HUD Техники (.whx-bar.whx-veh) — на 7-темном шасси с крыльями
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   1. ОБЩИЙ КАРКАС ОКНА ДЛЯ ВСЕХ 5 ЧАРЛИСТОВ (7-темная рама + соборный фон)
+   ═══════════════════════════════════════════════════════════════════════════ */
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) {
+  background: var(--cs-bg-0) !important;
+  border: 11px solid transparent !important;
+  border-radius: 3px !important;
+  border-image: var(--cs-panel-url) 76 fill / 11px stretch !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.90), 0 0 0 1px rgba(0, 0, 0, 0.95) !important;
+  overflow: visible;
+}
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince).minimized {
+  border-width: 0 !important;
+  border-image: none !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .whc-casing :is(.whc-bezel, .whc-gland, .whc-rivet, .whc-seal) {
+  display: none !important;
+}
+
+/* Шапка окна Foundry с цветным гербом темы */
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header {
+  min-height: 36px !important;
+  margin: -11px -11px 0 -11px !important;
+  padding: 0 12px 0 46px !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 72%, #000) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 16%, transparent) 0%, transparent 42%, color-mix(in srgb, var(--cs-rim) 12%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-rim) 8%), var(--cs-bg-0)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 4px 14px rgba(0, 0, 0, 0.78) !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince).minimized > .window-header {
+  margin: 0 !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(.app.window-app, .application).warhammer-dbc.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 10px !important;
+  transform: translateY(-50%) !important;
+  width: 25px !important;
+  height: 25px !important;
+  opacity: 1 !important;
+  -webkit-mask: none !important;
+          mask: none !important;
+  background: var(--rt-sigil-url) center / cover no-repeat !important;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%) !important;
+  box-shadow: 0 0 0 1px var(--cs-rim-hi), 0 0 6px var(--cs-glow);
+  filter: drop-shadow(0 2px 5px #000000) !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header::after {
+  display: none !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header .window-title {
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(15.5px + var(--wfz2, 0px)) !important;
+  letter-spacing: 0.11em !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 2px 6px #000000 !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header :is(.header-control, .header-button) {
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  color: var(--cs-rim-hi) !important;
+  box-shadow: none !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-header :is(.header-control, .header-button):hover {
+  color: #ffffff !important;
+  filter: brightness(1.25) drop-shadow(0 0 6px var(--cs-glow));
+}
+
+/* Верхняя телеметрия .whc-term-bar */
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .whc-term-bar {
+  margin: 0 -2px !important;
+  padding: 3px 10px !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid var(--cs-line) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 10%, transparent), transparent 46%),
+    var(--cs-bg-0) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 10px !important;
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .whc-term-bar .whc-term-pill {
+  border: 3px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  padding: 1px 7px !important;
+  font-family: var(--cs-f-num) !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .whc-term-bar .whc-mode-switch {
+  border: 3px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  padding: 0 2px !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .whc-term-bar .whc-mode-btn {
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 600 !important;
+  border: none !important;
+  color: var(--cs-muted) !important;
+  background: transparent !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .whc-term-bar .whc-mode-btn.is-on {
+  background: color-mix(in srgb, var(--cs-acc) 26%, rgba(0, 0, 0, 0.72)) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+/* Соборный фон содержимого окна */
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-content {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.84) !important;
+  background:
+    radial-gradient(ellipse at 50% 6%, color-mix(in srgb, var(--cs-acc) 10%, transparent), transparent 56%),
+    linear-gradient(180deg, rgba(2, 4, 8, 0.24) 0%, rgba(2, 4, 8, 0.46) 58%, rgba(2, 4, 8, 0.58) 100%),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg.webp")) center top / cover no-repeat !important;
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-content::before,
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) > .window-content::after {
+  display: none !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) :is(.shx, .wh-horde, .daemon-sheet, .demon-prince-sheet, .sheet-body, .sheet-body > .tab) {
+  background: transparent !important;
+}
+
+/* Общие <select> с видимым золотым шевроном для всех 5 чарлистов */
+html body .application.wh-cog.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) .window-content select {
+  min-height: 26px !important;
+  padding: 2px 24px 2px 8px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 56%, #000) !important;
+  border-radius: 2px !important;
+  border-image: none !important;
+  background-color: var(--cs-bg-0) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 7px center !important;
+  background-size: 9px 6px !important;
+  -webkit-appearance: none !important;
+          appearance: none !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85) !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  cursor: pointer;
+}
+html body .application.wh-cog.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) .window-content select:focus {
+  border-color: var(--cs-rim-hi) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85), 0 0 8px var(--cs-glow) !important;
+  outline: none !important;
+}
+html body .application.wh-cog.wh-cog:is(.vehicle, .star-system, .horde, .daemon, .demon-prince) .window-content select option {
+  background-color: var(--cs-bg-1) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   2. ЛИСТ ТЕХНИКИ (.vehicle) И ЛИСТ ЗВЁЗДНОЙ СИСТЕМЫ (.star-system)
+   ═══════════════════════════════════════════════════════════════════════════ */
+html .application.wh-cog:is(.vehicle, .star-system) .shx-head {
+  position: relative;
+  gap: 12px !important;
+  padding: 10px 14px !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 72%, #000) !important;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.30) 48%, rgba(0, 0, 0, 0.46) 100%),
+    var(--cs-header-url) center / 100% 100% no-repeat !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Портрет техники в готическом 7-темном реликварии (--cs-portrait-url) */
+html .application.wh-cog.vehicle .shx-reliq {
+  position: relative !important;
+  width: 118px !important;
+  height: 142px !important;
+  padding: 0 !important;
+  clip-path: none !important;
+  background: transparent !important;
+  overflow: visible !important;
+  justify-self: center;
+}
+html .application.wh-cog.vehicle .shx-reliq::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--cs-portrait-url) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.90));
+  pointer-events: none;
+}
+html .application.wh-cog.vehicle .shx-reliq img {
+  position: absolute !important;
+  z-index: 1;
+  top: var(--cs-p-top) !important;
+  right: var(--cs-p-right) !important;
+  bottom: var(--cs-p-bottom) !important;
+  left: var(--cs-p-left) !important;
+  width: calc(100% - var(--cs-p-left) - var(--cs-p-right)) !important;
+  height: calc(100% - var(--cs-p-top) - var(--cs-p-bottom)) !important;
+  object-fit: cover !important;
+  clip-path: var(--cs-p-clip) !important;
+  background: #040507 !important;
+}
+
+/* Портрет звёздной системы в резной оправе --rt-chat-dial-url */
+html .application.wh-cog.star-system .ssx-reliq {
+  position: relative !important;
+  width: 110px !important;
+  height: 110px !important;
+  padding: 15px !important;
+  border: none !important;
+  border-radius: 50% !important;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 5px 14px rgba(0, 0, 0, 0.90));
+}
+html .application.wh-cog.star-system .ssx-reliq img {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50% !important;
+  object-fit: cover !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 65%, #000) !important;
+}
+
+/* Название, поля шапки, броня, структура */
+html .application.wh-cog:is(.vehicle, .star-system) input.shx-name {
+  height: 36px !important;
+  padding: 0 2px 3px !important;
+  font-family: var(--cs-f-title) !important;
+  font-size: 24px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  color: var(--cs-ink-hi) !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 60%, transparent) !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95) !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system) .shx-idgrid label > span {
+  font-family: var(--cs-f-ui) !important;
+  color: var(--cs-rim-hi) !important;
+  opacity: 0.85;
+}
+html .application.wh-cog:is(.vehicle, .star-system) .shx-idgrid input {
+  min-height: 26px !important;
+  padding: 2px 8px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+/* Плитки брони / структуры / KPI */
+html .application.wh-cog:is(.vehicle, .star-system) .shx-hi,
+html .application.wh-cog:is(.vehicle, .star-system) .shx-mini,
+html .application.wh-cog.star-system .ssx-kpis > span {
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 7px stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.72));
+}
+html .application.wh-cog.vehicle .shx-hi-v input,
+html .application.wh-cog.vehicle .vhx-crit input {
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 45%, #000) !important;
+  border-image: none !important;
+  background: rgba(0, 0, 0, 0.56) !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-num) !important;
+  font-weight: 700 !important;
+}
+html .application.wh-cog.vehicle .shx-segs {
+  padding: 2px 4px !important;
+  border: 3px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-bar-track.webp") 18 28 18 28 fill / 3px 5px stretch !important;
+  background: transparent !important;
+}
+
+/* Вкладки листа техники и звёздной системы (cs-tab-idle / cs-tab-active) */
+html .application.wh-cog:is(.vehicle, .star-system) nav.sheet-tabs {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.34)) !important;
+  border-color: color-mix(in srgb, var(--cs-rim) 55%, #000) !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system) nav.sheet-tabs .item {
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 8px stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-muted) !important;
+  font-family: var(--cs-f-title) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  filter: var(--cs-tab-flt, none);
+}
+html .application.wh-cog:is(.vehicle, .star-system) nav.sheet-tabs .item:hover {
+  color: var(--cs-ink-hi) !important;
+  filter: var(--cs-tab-flt, none) brightness(1.18);
+}
+html .application.wh-cog:is(.vehicle, .star-system) nav.sheet-tabs .item.active {
+  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px #000, 0 0 8px var(--cs-glow) !important;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-cog:is(.vehicle, .star-system) nav.sheet-tabs .item::after { display: none !important; }
+
+/* 9-slice панели .shx-panel и гравированные заголовки .shx-ph */
+html .application.wh-cog:is(.vehicle, .star-system) .shx-panel {
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image: var(--cs-panel-url) 76 fill / 9px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.58) !important;
+  padding: 8px 10px 10px !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system) .shx-panel::before,
+html .application.wh-cog:is(.vehicle, .star-system) .shx-panel::after {
+  display: none !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system) .shx-ph {
+  margin: -6px -8px 10px !important;
+  padding: 3px 12px !important;
+  min-height: 28px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(13px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.12em !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 4px #000000 !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system) .shx-ph i { color: var(--cs-rim-hi) !important; }
+
+/* Поля и кованые кнопки внутри техники / звёздной системы */
+html .application.wh-cog:is(.vehicle, .star-system) .sheet-body :is(input[type="text"], input[type="number"], textarea) {
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog:is(.vehicle, .star-system) :is(button.shx-hbtn, a.ssx-tg, .vhx-action-btn, .veh-fire-btn, .shx-fire, .shx-btn) {
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+html .application.wh-cog:is(.vehicle, .star-system) :is(button.shx-hbtn, a.ssx-tg, .vhx-action-btn, .veh-fire-btn, .shx-fire, .shx-btn):hover {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-cog.vehicle .vhx-daemon-strip {
+  border: 6px solid transparent !important;
+  border-image-source: var(--rt-chat-auspex-url) !important;
+  border-image-slice: 24 34 24 34 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+}
+html .application.wh-cog.star-system .ssx-orrery,
+html .application.wh-cog.star-system .ss-body-row {
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 34%, transparent) !important;
+  background: color-mix(in srgb, var(--cs-bg-1) 76%, #000) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   3. ЛИСТ ОРДЫ (.application.wh-cog.horde) — КОМАНДНОЕ ДОСЬЕ РОЯ
+   ═══════════════════════════════════════════════════════════════════════════ */
+html .application.wh-cog.horde .hx {
+  color: var(--cs-ink) !important;
+  font-family: var(--cs-f-ui) !important;
+}
+html .application.wh-cog.horde .hx-head {
+  padding: 12px 16px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 72%, #000) !important;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.38) 54%, rgba(0, 0, 0, 0.56) 100%),
+    var(--cs-header-url) center / 100% 100% no-repeat !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65) !important;
+}
+html .application.wh-cog.horde .hx-portrait {
+  position: relative !important;
+  width: 96px !important;
+  height: 96px !important;
+  padding: 9px !important;
+  border: none !important;
+  border-radius: 2px !important;
+  background: var(--rt-chat-ico-url) center / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.90));
+  box-shadow: none !important;
+}
+html .application.wh-cog.horde .hx-portrait img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 50%, #000) !important;
+  border-radius: 2px !important;
+}
+html .application.wh-cog.horde .hx-kicker {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-rim-hi) !important;
+  letter-spacing: 0.16em !important;
+}
+html .application.wh-cog.horde input.hx-name {
+  font-family: var(--cs-f-title) !important;
+  font-size: 24px !important;
+  font-weight: 700 !important;
+  color: var(--cs-ink-hi) !important;
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 55%, transparent) !important;
+  text-shadow: 0 2px 6px #000 !important;
+}
+html .application.wh-cog.horde .hx-sub input {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.horde .hx-state {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  letter-spacing: 0.08em !important;
+}
+
+/* Левый рельс Магнитуды: 9-slice рама + кованый 12-сегментный циферблат позади кольца */
+html .application.wh-cog.horde .hx-rail {
+  border: none !important;
+  border-right: 1px solid color-mix(in srgb, var(--cs-rim) 52%, #000) !important;
+  background:
+    radial-gradient(ellipse at 50% 24%, color-mix(in srgb, var(--cs-acc) 12%, transparent), transparent 62%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.56), rgba(0, 0, 0, 0.78)) !important;
+}
+html .application.wh-cog.horde .hx-ring {
+  position: relative;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(0, 0, 0, 0.88) 0 58%, transparent 72%),
+    var(--rt-chat-dial-url) center / 100% 100% no-repeat !important;
+  padding: 12px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.90));
+}
+html .application.wh-cog.horde .hx-mag {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 2px 8px #000 !important;
+}
+html .application.wh-cog.horde .hx-btn,
+html .application.wh-cog.horde .hx-attack,
+html .application.wh-cog.horde .hx-add {
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+}
+html .application.wh-cog.horde .hx-btn:hover,
+html .application.wh-cog.horde .hx-attack:hover,
+html .application.wh-cog.horde .hx-add:hover {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-cog.horde .hx-btn-dmg { filter: hue-rotate(-16deg) saturate(1.18); }
+html .application.wh-cog.horde .hx-btn-heal { filter: hue-rotate(14deg) saturate(1.10); }
+
+/* Вкладки, боевые плитки, характеристики и 9-slice панели Орды */
+html .application.wh-cog.horde .hx-tabs {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.56), rgba(0, 0, 0, 0.24)) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000) !important;
+  padding: 6px 10px 4px !important;
+  gap: 6px !important;
+}
+html .application.wh-cog.horde .hx-tabs .item {
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 8px stretch !important;
+  background: transparent !important;
+  color: var(--cs-muted) !important;
+  font-family: var(--cs-f-title) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.09em !important;
+  filter: var(--cs-tab-flt, none);
+}
+html .application.wh-cog.horde .hx-tabs .item.active {
+  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px #000, 0 0 8px var(--cs-glow) !important;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
+}
+
+html .application.wh-cog.horde .hx-tile {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.72));
+}
+html .application.wh-cog.horde .hx-tile b {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+/* Плашки характеристик Орды (7-темные --cs-stat-url!) */
+html .application.wh-cog.horde .hx-char {
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--cs-stat-url) center / 100% 100% no-repeat !important;
+  padding: 10px 6px 8px !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.80));
+}
+html .application.wh-cog.horde .hx-char-roll {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+html .application.wh-cog.horde .hx-char-k {
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-cog.horde .hx-char-v {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 2px 5px #000 !important;
+}
+html .application.wh-cog.horde .hx-char-in input {
+  background: rgba(0, 0, 0, 0.65) !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 42%, #000) !important;
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+/* 9-slice панели Орды */
+html .application.wh-cog.horde .hx-panel {
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image: var(--cs-panel-url) 76 fill / 9px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.56) !important;
+  padding: 8px 10px 10px !important;
+}
+html .application.wh-cog.horde .hx-panel-h {
+  margin: -6px -8px 8px !important;
+  padding: 3px 12px !important;
+  min-height: 28px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.horde .hx-wrow,
+html .application.wh-cog.horde .hx-trow,
+html .application.wh-cog.horde .hx-th {
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 28%, transparent) !important;
+  background: color-mix(in srgb, var(--cs-bg-1) 72%, #000) !important;
+}
+html .application.wh-cog.horde textarea.hx-text {
+  border: 5px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink) !important;
+  font-family: var(--cs-f-body) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   4. ЛИСТЫ ДЕМОНА (.daemon) И ДЕМОН-ПРИНЦА (.demon-prince)
+   Сохраняем варп-свечение Бога (--gc / --gc2), добавляем 9-slice реликварий!
+   ═══════════════════════════════════════════════════════════════════════════ */
+html .application.wh-cog:is(.daemon, .demon-prince) :is(.dx-altar, .dp-header) {
+  border-bottom: 1px solid color-mix(in srgb, var(--gc, var(--cs-rim)) 65%, #000) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72), inset 0 0 36px color-mix(in srgb, var(--gc, var(--cs-acc)) 14%, transparent) !important;
+}
+html .application.wh-cog.daemon .dx-wounds {
+  background:
+    radial-gradient(circle, rgba(0, 0, 0, 0.82) 0 56%, transparent 72%),
+    var(--rt-chat-dial-url) center / 100% 100% no-repeat !important;
+  border-radius: 50%;
+  padding: 5px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+}
+html .application.wh-cog:is(.daemon, .demon-prince) :is(.dx-scroll, .dp-truename-strip) {
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-auspex-url) !important;
+  border-image-slice: 24 34 24 34 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+}
+html .application.wh-cog:is(.daemon, .demon-prince) nav.sheet-tabs {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.28)) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--gc, var(--cs-rim)) 55%, #000) !important;
+}
+html .application.wh-cog:is(.daemon, .demon-prince) nav.sheet-tabs .item {
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 8px stretch !important;
+  background: transparent !important;
+  color: var(--cs-muted) !important;
+  font-family: var(--cs-f-title) !important;
+  font-weight: 700 !important;
+  filter: var(--cs-tab-flt, none);
+}
+html .application.wh-cog:is(.daemon, .demon-prince) nav.sheet-tabs .item.active {
+  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px #000, 0 0 8px var(--gc, var(--cs-glow)) !important;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 7px color-mix(in srgb, var(--gc, var(--cs-acc)) 60%, transparent));
+}
+html .application.wh-cog:is(.daemon, .demon-prince) :is(.stat-panel, .dp-panel) {
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image: var(--cs-panel-url) 76 fill / 9px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.58) !important;
+  padding: 8px 10px 10px !important;
+}
+html .application.wh-cog:is(.daemon, .demon-prince) :is(.panel-title, .dp-panel-title) {
+  margin: -6px -8px 8px !important;
+  padding: 3px 12px !important;
+  min-height: 28px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog:is(.daemon, .demon-prince) :is(.dx-btns button, .dp-btns button, .dp-ascend-btn, .dp-manifest-btn, .dp-ascend-favor-btn, .dp-favor-infamy-btn, .daemon-gifts-btn, .daemon-barrier-toggle) {
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  cursor: pointer;
+}
+html .application.wh-cog:is(.daemon, .demon-prince) :is(.dx-btns button, .dp-btns button, .dp-ascend-btn, .dp-manifest-btn, .dp-ascend-favor-btn, .dp-favor-infamy-btn, .daemon-gifts-btn, .daemon-barrier-toggle):hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 8px var(--gc, var(--cs-glow)));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   5. ТАКТИЧЕСКИЙ HUD ТЕХНИКИ (.whx-bar.whx-veh) — 7-ТЕМНОЕ ШАССИ ROGUE TRADER
+   Полный паритет с Character HUD и Voidship HUD v4: живописное шасси,
+   фракционные крылья слева/справа, металлический реликварий портрета,
+   9-slice ячейки/кнопки и 9-slice выдвижные ящики.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.whx-bar.whx-ship.whx-veh {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
+  flex-wrap: nowrap !important;
+  width: min(1080px, calc(100vw - 170px)) !important;
+  min-height: 104px !important;
+  padding: 6px 10px !important;
+  gap: 7px !important;
+  border: 11px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 12px !important;
+  border-image-repeat: stretch !important;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--rt-acc, #5bf0a8) 12%, transparent), transparent 64%),
+    var(--rt-shell-0, #060908) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.94));
+  overflow: visible !important;
+  font-family: var(--cs-f-ui, "WH Oswald", sans-serif);
+}
+.whx-bar.whx-ship.whx-veh > .whx-rivet { display: none !important; }
+
+/* Левое и правое фракционные крылья (как у Character HUD и Ship HUD) */
+.whx-bar.whx-ship.whx-veh::before,
+.whx-bar.whx-ship.whx-veh::after {
+  content: "";
+  position: absolute;
+  bottom: -10px;
+  width: 68px;
+  height: 78px;
+  background: var(--rt-finial-url, url("../../assets/rogue-trader/ui/rt-wing-finial.webp")) bottom center / contain no-repeat;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.92));
+  pointer-events: none;
+  z-index: -1;
+}
+.whx-bar.whx-ship.whx-veh::before { left: -66px; }
+.whx-bar.whx-ship.whx-veh::after  { right: -66px; transform: scaleX(-1); }
+
+/* Ячейки телеметрии внутри HUD техники — 9-slice утопленные лотки */
+.whx-bar.whx-ship.whx-veh > .whx-cell {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 5px 7px !important;
+}
+.whx-bar.whx-ship.whx-veh > .whx-cell.whx-id.whs-id {
+  flex: 0 1 258px !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 9px !important;
+}
+.whx-bar.whx-ship.whx-veh > .whx-cell.whs-def.whv-def {
+  flex: 0 0 202px !important;
+  gap: 5px !important;
+}
+.whx-bar.whx-ship.whx-veh .whs-stats span {
+  padding: 2px 3px !important;
+  justify-content: center !important;
+  gap: 3px !important;
+}
+.whx-bar.whx-ship.whx-veh > .whx-cell.whs-guns {
+  flex: 1 1 260px !important;
+  min-width: 200px !important;
+  justify-content: flex-start !important;
+}
+.whx-bar.whx-ship.whx-veh .whs-gunlist {
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+  max-height: 76px !important;
+  overflow-y: auto !important;
+}
+.whx-bar.whx-ship.whx-veh .whv-gun {
+  flex: 0 0 auto !important;
+  max-width: none !important;
+  width: 100% !important;
+}
+.whx-bar.whx-ship.whx-veh > .whx-cell.whs-cmd.whv-cmd {
+  flex: 0 0 220px !important;
+  gap: 5px !important;
+}
+.whx-bar.whx-ship.whx-veh .whv-acts {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 3px !important;
+}
+.whx-bar.whx-ship.whx-veh .whv-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 3px !important;
+}
+.whx-bar.whx-ship.whx-veh .whs-tabs .whx-tab {
+  height: 24px !important;
+  padding: 0 5px !important;
+  justify-content: center !important;
+}
+
+/* Портрет машины в металлическом реликварии */
+.whx-bar.whx-ship.whx-veh .whs-frame {
+  width: 62px !important;
+  height: 72px !important;
+  padding: 6px !important;
+  border: none !important;
+  background: url("../../assets/rogue-trader/ui/rt-hud-portrait-metal.webp") center / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.92));
+}
+.whx-bar.whx-ship.whx-veh .whs-frame img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 2px !important;
+  background: #040608 !important;
+}
+.whx-bar.whx-ship.whx-veh .whx-name {
+  font-family: var(--cs-f-title, "WH Cormorant SC", Georgia, serif) !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  text-shadow: 0 2px 5px #000 !important;
+}
+.whx-bar.whx-ship.whx-veh .whs-class {
+  color: var(--rt-muted, #97b3a4) !important;
+  font-family: var(--cs-f-ui) !important;
+}
+.whx-bar.whx-ship.whx-veh .whx-k {
+  color: var(--rt-rim-hi, #e8ca82) !important;
+  font-family: var(--cs-f-num) !important;
+}
+.whx-bar.whx-ship.whx-veh .whs-hi b {
+  font-family: var(--cs-f-num) !important;
+}
+
+/* Плашки брони (ЛОБ / БОРТ / КОРМА) и скорости */
+.whx-bar.whx-ship.whx-veh .whv-arm span,
+.whx-bar.whx-ship.whx-veh .whs-stats span {
+  border: 3px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  padding: 2px 3px !important;
+}
+.whx-bar.whx-ship.whx-veh .whv-arm small,
+.whx-bar.whx-ship.whx-veh .whs-stats small {
+  color: var(--rt-muted) !important;
+  font-family: var(--cs-f-ui) !important;
+}
+.whx-bar.whx-ship.whx-veh .whv-arm b,
+.whx-bar.whx-ship.whx-veh .whs-stats b {
+  color: var(--rt-title) !important;
+  font-family: var(--cs-f-num) !important;
+}
+.whx-bar.whx-ship.whx-veh .whv-arm span.f b { color: #7ef2b2 !important; }
+.whx-bar.whx-ship.whx-veh .whv-arm span.s b { color: var(--rt-rim-hi) !important; }
+.whx-bar.whx-ship.whx-veh .whv-arm span.r b { color: #ff8a80 !important; }
+
+/* Кнопки орудий, перезарядки, манёвров и вкладок */
+.whx-bar.whx-ship.whx-veh .whs-gun,
+.whx-bar.whx-ship.whx-veh .whs-acts button,
+.whx-bar.whx-ship.whx-veh .whs-tabs .whx-tab {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+.whx-bar.whx-ship.whx-veh .whs-gun:hover,
+.whx-bar.whx-ship.whx-veh .whs-acts button:hover,
+.whx-bar.whx-ship.whx-veh .whs-tabs .whx-tab:hover,
+.whx-bar.whx-ship.whx-veh .whs-tabs .whx-tab.active {
+  color: #ffffff !important;
+  filter: brightness(1.25) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.36)));
+}
+.whx-bar.whx-ship.whx-veh .whs-acts button i,
+.whx-bar.whx-ship.whx-veh .whs-tabs .whx-tab i {
+  color: var(--rt-rim-hi, #e8ca82) !important;
+}
+.whx-bar.whx-ship.whx-veh .whv-gun-img {
+  width: 28px !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim) 48%, #000) !important;
+  background: #050709 !important;
+}
+.whx-bar.whx-ship.whx-veh .whv-mag {
+  border: 4px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 5px stretch !important;
+  background: transparent !important;
+  color: var(--rt-rim-hi) !important;
+}
+
+/* Выдвижные ящики HUD техники (.whx-drawer) — 9-slice рама фракции */
+.whx-bar.whx-ship.whx-veh .whx-drawer {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: min(680px, 94%) !important;
+  bottom: calc(100% + 10px) !important;
+  border: 10px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 11px !important;
+  border-image-repeat: stretch !important;
+  background: var(--rt-shell-0, #060908) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 -10px 26px rgba(0, 0, 0, 0.94));
+}
+.whx-bar.whx-ship.whx-veh .whx-drawer .whx-dr-h {
+  margin: -4px -4px 8px !important;
+  padding: 3px 10px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  color: var(--rt-title) !important;
+}
+.whx-bar.whx-ship.whx-veh .whv-st {
+  border: 4px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 4px 6px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+}
+.whx-bar.whx-ship.whx-veh .whv-rules-sub {
+  font-family: var(--cs-f-title) !important;
+  color: var(--rt-rim-hi) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--rt-rim) 36%, transparent);
+  margin: 6px 0 4px;
+  padding-bottom: 2px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 11px;
+}
+.whx-bar.whx-ship.whx-veh .whv-rule-row {
+  padding: 3px 6px;
+  margin-bottom: 3px;
+  border-left: 2px solid color-mix(in srgb, var(--rt-rim) 65%, transparent);
+  background: rgba(0, 0, 0, 0.32);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--rt-bone);
+}
+.whx-bar.whx-ship.whx-veh .whv-rule-row b { color: var(--rt-title); margin-right: 4px; }

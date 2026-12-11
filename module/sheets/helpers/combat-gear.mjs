@@ -23,6 +23,7 @@ import {
   isPowerArmourHistoriesEnabled
 }                                                  from "../../helpers/houserules.mjs";
 import { buildItemCyberBadges }                    from "../../helpers/noosphere-hacking.mjs";
+import { resolveSheetItemIcon }                    from "../../helpers/hud-icons.mjs";
 
 export const IMPL_CAT = {
   mechanicus: "Механикус", mechEnergy: "Механикус", mechFocus: "Механикус",
@@ -133,7 +134,7 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
     const nmEn  = nmRu !== i.name ? (slash > 0 ? i.name.slice(0, slash).trim() : i.name) : "";
     const specialList = String(s.special || "").split(";").map(x => x.trim()).filter(Boolean);
     return {
-      id: i.id, name: gearNameRu(i.name), img: i.img,
+      id: i.id, name: gearNameRu(i.name), img: resolveSheetItemIcon(i),
       nameRu: nmRu, nameEn: nmEn, specialList,
       isMelee: melee, isThrown, ckLabel: melee ? "WS" : "BS",
       magPct: effClipMax ? Math.max(0, Math.min(100, Math.round((s.magazineCur || 0) / effClipMax * 100))) : 0,
@@ -230,7 +231,7 @@ export function applyGearContext(context, allItems) {
     .map(a => ({ id: a.id, name: gearNameRu(a.name), equipped: a.system.equipped ?? false }));
 
   context.gearWeapons = weaponItems.map(i => ({
-    id: i.id, name: gearNameRu(i.name), img: i.img, equipped: i.system.equipped ?? false,
+    id: i.id, name: gearNameRu(i.name), img: resolveSheetItemIcon(i), equipped: i.system.equipped ?? false,
     isMelee:     ["melee", "thrown"].includes(i.system.weaponClass) && !Number(i.system.magazineMax),
     weaponClass: WEAPON_CLASSES[i.system.weaponClass] ?? i.system.weaponClass,
     weaponType:  WEAPON_TYPES[i.system.weaponType] ?? i.system.weaponType,
@@ -261,7 +262,7 @@ export function applyGearContext(context, allItems) {
     return {
       id:        i.id,
       name:      gearNameRu(i.name),
-      img:       i.img,
+      img:       resolveSheetItemIcon(i),
       equipped:  i.system.equipped   ?? false,
       armorType: i.system.armorType  ?? "simple",
       isPower:   ["power", "aspect"].includes(i.system.armorType),
@@ -308,7 +309,7 @@ export function applyGearContext(context, allItems) {
   context.gearGear = allItems.filter(i => i.type === "gear").map(i => {
     const { summary, summaryFull } = shortSummary(i.system);
     return {
-      id: i.id, name: gearNameRu(i.name), img: i.img,
+      id: i.id, name: gearNameRu(i.name), img: resolveSheetItemIcon(i),
       effect:      i.system.effect || "",
       description: i.system.description || "",
       notes:       i.system.notes || "",
@@ -324,7 +325,7 @@ export function applyGearContext(context, allItems) {
   context.gearTools = allItems.filter(i => i.type === "tool").map(i => {
     const { summary, summaryFull } = shortSummary(i.system);
     return {
-      id: i.id, name: gearNameRu(i.name), img: i.img,
+      id: i.id, name: gearNameRu(i.name), img: resolveSheetItemIcon(i),
       effect:      i.system.effect || "",
       description: i.system.description || "",
       notes:       i.system.notes || "",
@@ -352,7 +353,7 @@ export function applyGearContext(context, allItems) {
       ? i.getFlag("warhammer-dbc", "bodySide")
       : i.flags?.["warhammer-dbc"]?.bodySide) || "";
     return {
-      id: i.id, name: gearNameRu(i.name), img: i.img,
+      id: i.id, name: gearNameRu(i.name), img: resolveSheetItemIcon(i),
       category:       IMPL_CAT[i.system.category] ?? i.system.category ?? "",
       quality:        IMPL_QUAL[i.system.quality] ?? i.system.quality ?? "",
       installed:      i.system.installed || "",

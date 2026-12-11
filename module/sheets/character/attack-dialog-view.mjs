@@ -8,6 +8,7 @@ import { rollIcon } from "../../constants/roll-icons.mjs";
 import { WEAPON_PROPERTIES } from "../../constants/weapon-properties.mjs";
 import { _buildAmmoModString } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { resolveHudWeaponIcon } from "../../helpers/hud-icons.mjs";
 
 const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
 const splitLbl = (t) => { const i = t.indexOf(" ("); return i < 0 ? [t, ""] : [t.slice(0, i), t.slice(i + 2, -1)]; };
@@ -326,7 +327,7 @@ export function renderAttackDialogContent(m) {
       </div>` : ""}
 
       <div class="a3-head">
-        <img class="a3-img" src="${esc(item.img)}" alt=""/>
+        <img class="a3-img" src="${esc(resolveHudWeaponIcon(item))}" alt=""/>
         <div class="a3-title">
           <div class="a3-name">${esc(nameRu)}</div>
           <div class="a3-sub">${forceMelee ? "в упор / приклад" : esc(WEAPON_CLASSES[sys.weaponClass] || "")}${sys.damage ? ` · <b>${esc(sys.damage)}</b>` : ""}${sys.penetration ? ` · Пб ${sys.penetration}` : ""}${!isMelee && sys.range ? ` · ${sys.range} м` : ""}</div>

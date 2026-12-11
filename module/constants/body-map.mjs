@@ -14,35 +14,41 @@ import { esc } from "../helpers/html.mjs";
 const IMPLANT_KINDS = [
   { kind: "arm",
     re: /servo-?manipulator|серво-?манипулятор/i },
+  { kind: "skeleton",
+    re: /efm\s*circuit|эфм\s*цеп/i },
   { kind: "mechadendrite",
-    re: /servo-?arm|серво-?рук|mechadendr|механодендр|мехадендр|манипул|dataspike|даташип|даташп|scribe-tine|писар|prehensile|цепк|gordii|гордий/i },
+    re: /servo-?arm|серво-?рук|servo-?talon|серво-?ког|servo-?harness|серво-?обвяз|mechadendr|механодендр|мехадендр|dendrite\s*blade|дендрит\s*лезв|mechatendril|мехатендрил|fyceline|фуцелин|plasma\s*cutter|плазменн[а-яё]*\s*резак|манипул(?!юс)|dataspike|даташип|даташп|scribe-tine|писар|prehensile|цепк|unctor\s*cognis|унктор\s*когнис|cyberleash|киберпривяз|strings\s+of\s+elder\s+sophos|нити\s+старца\s+софос/i },
   { kind: "eye",
-    re: /\beye\b|глаз|ocular|окуляр|visor|визор|ranger visor|auspex|ауспекс|target focus|прицельн/i },
+    re: /\beye\b|глаз|око\b|ocular|окуляр|visor|визор|ranger visor|auspex|ауспекс|target focus|прицельн/i },
   { kind: "cranial",
-    re: /cranial|черепн|cortical|кортикал|cerebr|мозж|mind|мысл|разум|memoranc|меморанс|\bmiu\b|миу|neuro|нейро|crown|корон|skull|череп|infoslave|инфораб|marshal|маршал|volitor|волитор|circuitry|цепи|catechism|катехиз|noospher|ноосфер|logic|логик/i },
+    re: /cranial|черепн|cortical|кортикал|cerebr|мозж|mind|мысл|разум|memoranc|меморанс|\bmiu\b|миу|neuro|нейро|crown|корон|skull|череп|infoslave|инфораб|marshal|маршал|volitor|волитор|circuitry|цепи|catechism|катехиз|noospher|ноосфер|logic|логик|logis|логис|hearing|слух|\bears?\b|уш(и|ей)|noise\s*reductor|шумов[а-яё]*\s*редуктор|pain\s*ward|болеогражд|pain\s*conduction|болепровод|pain\s*sensor|сенсор\s*боли|emotion|эмоц|enhanced\s*reflex|ускоренн[а-яё]*\s*рефлекс|aggression\s*module|модуль\s*агресс|lex\s*inviolate|лекс\s*(инвиолат|неприкоснов)|scrapcode|скрапкод|thrall\s+of\s+stone|тралл\s+камн|cog\s*occultaris|шестерн[а-яё]*\s*оккультар|hasta\s*numerica|гаста\s*нумерик|repository\s+of\s+moravec|репозитор[а-яё]*\s*моравек|mental\s*citadel|ментальн[а-яё]*\s*цитадел|memory\s*leech|паразит\s*памят|echo\s*parasite|эхо-?паразит|sensory\s*crest|сенсорн[а-яё]*\s*гребен|tendril\s*hair|симбиотическ[а-яё]*\s*волос|flock\s*channel|стайн[а-яё]*\s*канал|psi-?(booster|amplifier)|пси-?усилител|psyber|псайбер|null-?inhibitor|нуль-?ингибитор|null\s*parasite|нуль-?паразит|sanction|санкцион|primaris\s*circuit|примарис\s*цеп|interface\s*port|интерфейсн[а-яё]*\s*порт|genome\s*archive|геномн[а-яё]*\s*архив|chrono\s*worm|хроно-?паразит|hallucinogen\s*worm|addiction\s*worm|assassin\s*worm|паразит-(убийц|галлюцинатор)|паразит\s*зависимост/i },
   { kind: "heart",
-    re: /heart|сердц|autosangu|автосангв|potentia|потенциа/i },
+    re: /heart|сердц|autosangu|автосангв|potentia|потенциа|living\s*blood|живая\s*кровь|blood\s*brother|кровян[а-яё]*\s*брат|agony\s*pump|насос\s*страдан|adrenal|адреналин|metabolic\s*engine|метаболическ[а-яё]*\s*двигател|sanctus\s*canister|канистр[а-яё]*\s*санктус|autosimulacra|автосимулякр|gordii|гордий|manipulus\s*motive|мотивн[а-яё]*\s*банк|flesh\s*furnace|печь\s*плот|infernia\s*coil|катушк[а-яё]*\s*инферн|solar\s*converter|солнечн[а-яё]*\s*конвертер|cold\s*fusion|холодного\s*синтез|rad\s*furnace|рад\s*печ|living\s*bioreactor|жив[а-яё]*\s*биореактор|luminen|люмин[а-яё]*\s*конденсатор/i },
   { kind: "respirator",
-    re: /respirator|респират|breath|дыхан|воздух|противогаз|маск|rebreath/i },
+    re: /respirator|респират|breath|дыхан|воздух|противогаз|маск|rebreath|scent|нюх|vox-?bead|вокс-?бусин|sonic\s*shrieker|звуков[а-яё]*\s*крикун|dragon\s*tongue|дракон[а-яё]*\s*язык|tongue\s*worm|симбиот-?переводчик|voice\s*resonator|резонатор\s*голос|multivoice|мультиголос|infrasonic|инфразвуков|beak|клюв/i },
   { kind: "lung",
     re: /lung|лёгк|легк/i },
   { kind: "arm",
-    re: /\barm\b|рук(а|у|и|е)|weapon brace|оружейн[а-яё]* зажим|iron fist|железн[а-яё]* кулак|blade tine|когт.?-?лезв|manip(?!ul)|iron hand/i },
+    re: /\barm\b|рук(а|у|и|е)|weapon brace|оружейн[а-яё]* зажим|iron fist|железн[а-яё]* кулак|blade tine|когт.?-?лезв|neural\s*tine|нейральн[а-яё]*\s*когт|monoclaw|монокогт|blade\s+of\s+elder\s+samael|клинок\s+старца\s+самуил|ferric\s*lure|ферромагнитн[а-яё]*\s*имплант|manip(?!ul)|iron hand/i },
   { kind: "leg",
     re: /\bleg\b|нога|ноги|ногу|ноге|tracked|гусениц|digitigrad|дигитигр|all-?terrain|вездеход|talon|коготь птер|птераксии|arachnid|арахнид|serpentine|серпентин|repulsor|репульсор/i },
   { kind: "skeleton",
-    re: /skeletal|скелет|petrifaction|petrif|укреплен|spined|шипаст|reinforced skel|усиленн[а-яё]* скелет|flexible skel|гибк[а-яё]* скелет|joint reconfig|реконфиг сустав|\bbone\b|кост(ь|и|ей|ный)|adamant|адамант|sicarian efm|сикарианск/i },
+    re: /skeletal|скелет|petrifaction|petrif|укреплен|spined|шипаст|reinforced skel|усиленн[а-яё]* скелет|flexible skel|гибк[а-яё]* скелет|joint reconfig|реконфиг сустав|\bbone\b|кост(ь|и|ей|ный)|adamant|адамант|sicarian efm|сикарианск|muscle|мышц|мышеч|myokinetic|миокинет|ossified|окостенел|aether\s*veins|эфирн[а-яё]*\s*жил|auramite|аурамит|gyroscopic|гироскоп|maglev|маглев/i },
   { kind: "skin",
-    re: /subdermal|подкожн|voidskin|пустотн[а-яё]* кож|synthmusc|синтемускул|\bdermal\b|slime skin|слизист[а-яё]* кож|scale skin|чешу|skin mite|кожн[а-яё]* параз|membrane|мембран|reconstructor|реконструктор/i },
+    re: /subdermal|подкожн|voidskin|пустотн[а-яё]* кож|synthmusc|синтемускул|\bdermal\b|slime skin|слизист[а-яё]* кож|scale skin|чешу|skin mite|кожн[а-яё]* параз|membrane|мембран|reconstructor|реконструктор|skin\b|кож(а|и|у|е|н)|hide\b|шкур|feather|перь|ink\s*parasite|живая\s*татуиров|shadow\s*shroud|покров\s*теней|shadow\s*symbiote|тенев[а-яё]*\s*симбиот|glow\s*symbiote|жив[а-яё]*\s*фонар|living\s*armor|жив[а-яё]*\s*доспех|electro-?graft|электро-?имплант|electoo|электу|pheromone|феромон/i },
   { kind: "torso",
-    re: /carapace|панцирь|war plate|латы|mantle|мантия|rib|рёбр|ребр|torso|тулов|\bbody\b|тело|internal|внутрен|bio-monitor|биомонитор|gastral|гастрал|sucroregul|сахарорег|waste proc|обработк[а-яё]* отход/i },
+    re: /carapace|панцирь|war plate|латы|mantle|мантия|rib|рёбр|ребр|torso|тулов|\bbody\b|тело|internal|внутрен|bio-monitor|биомонитор|gastral|гастрал|sucroregul|сахарорег|waste proc|обработк[а-яё]* отход|wing|крыл|scapuli|скапули|abeyant|абейянт|manus\s*poenae|манус\s*поэнаэ|fabrication\s*module|модуль\s*фабрикац|servo-?shunt|серво-?шунт|tertia\s*interface|терция\s*интерфейс|refractor|рефрактор|omnion|омнион|excursion\s*field|прогулочн[а-яё]*\s*пол|cage\s+of\s+elder|клеть\s+старца|protector\s*servomatrix|сервоматрица\s*протектор|secutarii|секутарии|maw-?bag|брюхо|stomach|желуд|kidney|почк|gland|желез|enzyme\s*vat|ферментн[а-яё]*\s*чан|swarm\s*colony|роевая\s*колон|somatic\s*arsenal|соматическ[а-яё]*\s*арсенал|bio-?forge|био-?кузн|bio-?smelter|био-?плавильн|flesh\s*sculptor|скульптор\s*плот|biotic\s*resonator|биотическ[а-яё]*\s*резонатор|electric\s*arc|электрическ[а-яё]*\s*дуг|energeia|энергейя/i },
 ];
 
+const FULLBODY_RE = /всё тело|все тело|полностью|whole body|full body|all body|crux\s*mechanicus|крукс\s*механикус/i;
+const FULLBODY_CHASSIS_RE = /^(?:hominis|engineseer|explorator|factor|lexmechanic|artisan|dominus|reductor|xenarite|maximus|хоминис|технопровидец|эксплоратор|фактор|лексмеханик|ремесленник|доминус|редуктор|ксенарит|максимус)(?:\s*\/|\s*$)/i;
+
 /** Возвращает {kind} для импланта или null, если не удалось локализовать. */
-export function classifyImplant(name = "", installed = "") {
-  const hay = `${name} ${installed}`.toLowerCase();
-  if (/всё тело|все тело|полностью|whole body|full body|all body/i.test(hay))
-    return { kind: "fullbody" };
+export function classifyImplant(name = "", installed = "", category = "") {
+  const cleanName = String(name || "").trim();
+  const hay = `${cleanName} ${installed}`.toLowerCase();
+  if (FULLBODY_RE.test(hay) || FULLBODY_CHASSIS_RE.test(cleanName)) return { kind: "fullbody" };
+  if (String(category || "").toLowerCase() === "mechadendrite") return { kind: "mechadendrite" };
   for (const def of IMPLANT_KINDS) if (def.re.test(hay)) return { kind: def.kind };
   return null;
 }
@@ -91,7 +97,7 @@ export function buildBodyState(implants = []) {
 
   for (let idx = 0; idx < implants.length; idx++) {
     const imp = implants[idx];
-    const c = classifyImplant(imp.name, imp.installed) || { kind: "other" };
+    const c = classifyImplant(imp.name, imp.installed, imp.category) || { kind: "other" };
     const cat = imp.category || "cybernetic";
     let locus = "", side = null;
     if (/iron fist|железн[а-яё]* кулак|multiple arms|дополнительн[а-яё]* конечн/i.test(`${imp.name || ""} ${imp.installed || ""}`)) {
@@ -121,7 +127,7 @@ export function buildBodyState(implants = []) {
       slots.push({ name: imp.name, kind: c.kind, cat, side });
     }
   }
-  mechadendrites = Math.min(mechadendrites, 4);
+  mechadendrites = Math.min(mechadendrites, 8);
   return { regions, overlays, mechadendrites, extraArms, placed, cats: [...cats], slots };
 }
 

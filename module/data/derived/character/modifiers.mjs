@@ -9,7 +9,14 @@ import { HAEM_STAGES, isHaemonculus } from "../../../constants/haemonculus.mjs";
 import { isActiveGearOrTool, POWER_SYSTEM_ARMOR_TYPES } from "../../../combat/armor-mods.mjs";
 import { cloneFieldTier } from "../../../constants/drukhari-gear.mjs";
 import { classifyImplant } from "../../../constants/body-map.mjs";
-import { implantMech, ironModForQuality, resolveImplantEffects } from "../../../constants/implant-mechanics.mjs";
+import {
+  effectiveImplantQuality,
+  implantMech,
+  ironModForQuality,
+  isImplantToggleActive,
+  resolveActorFrameState,
+  resolveImplantEffects
+} from "../../../constants/implant-mechanics.mjs";
 import { manifestProfile } from "../../../constants/possession.mjs";
 import { physiology, effectiveNimble } from "../../../helpers/physiology.mjs";
 import { getAstartesHouseruleMods, isExpandedDiseasesEnabled } from "../../../helpers/houserules.mjs";
@@ -34,8 +41,11 @@ export function collectCharacterModifiers(ctx) {
   const natArmourLoc = { head: 0, body: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
   const traitArmorLoc = { head: 0, body: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
   const traitTbLoc = { head: 0, body: 0, leftArm: 0, rightArm: 0, leftLeg: 0, rightLeg: 0 };
+  const frameState = resolveActorFrameState(items);
   let bionicArmAutoSide = "right";
   let bionicLegAutoSide = "right";
+  let fleshArmAutoSide = "right";
+  let fleshLegAutoSide = "right";
   let traitFearRating = 0;
   let traitSizeMod = 0;
   let traitSizeCategory = null;
@@ -46,6 +56,7 @@ export function collectCharacterModifiers(ctx) {
   let traitWoundsBonus = 0;
   let hasFortitudeOmen = false;
   let implantEnergyMax = 0;
+  let implantCogRegenBonus = 0;
   let implantCompBonus = 0;
   const techFocusInstalled = [];
   let itemFlyerRating = 0;
@@ -82,7 +93,7 @@ export function collectCharacterModifiers(ctx) {
     if (isImplantType && !_getFlag(item, "warhammer-dbc", "installed")) continue;
 
     if (isImplantType) {
-      const impFx = resolveImplantEffects(item);
+      const impFx = resolveImplantEffects(item, { qualityBoost: frameState.qualityBoost, frameState });
 
       // Бионическая конечность: +2 AP к этой руке/ноге (при отсутствии явного bodySide — чередуем прав./лев.)
       if (item.system?.category === "bionic") {
@@ -111,14 +122,49 @@ export function collectCharacterModifiers(ctx) {
         }
       }
 
-      // Нечисловые метаданные импланта (энергия, компенсаторы, технофокусы)
+      // Биологическая конечность Друкхари (Flesh-Crafted Arm / Leg): +1 к эфф. T.b поглощения этой частью тела
+      if (item.system?.category === "bioimplant") {
+        const nm = String(item.name || "");
+        const rawSide = _getFlag(item, "warhammer-dbc", "bodySide");
+        if (/flesh-?crafted\s+arm|биологическ[а-яё]*\s+рук/i.test(nm)) {
+          let side;
+          if (rawSide === "left" || rawSide === "right") {
+            side = rawSide;
+            if (fleshArmAutoSide === side) fleshArmAutoSide = side === "right" ? "left" : "right";
+          } else {
+            side = fleshArmAutoSide;
+            fleshArmAutoSide = side === "right" ? "left" : "right";
+          }
+          traitTbLoc[side === "left" ? "leftArm" : "rightArm"] += 1;
+        } else if (/flesh-?crafted\s+leg|биологическ[а-яё]*\s+ног/i.test(nm)) {
+          let side;
+          if (rawSide === "left" || rawSide === "right") {
+            side = rawSide;
+            if (fleshLegAutoSide === side) fleshLegAutoSide = side === "right" ? "left" : "right";
+          } else {
+            side = fleshLegAutoSide;
+            fleshLegAutoSide = side === "right" ? "left" : "right";
+          }
+          traitTbLoc[side === "left" ? "leftLeg" : "rightLeg"] += 1;
+        }
+      }
+
+      // Нечисловые метаданные импланта (энергия, реген когниции, компенсаторы, технофокусы с учётом +1Q Максимуса)
       const mech = implantMech(item.name, item.system?.category);
       if (mech) {
-        const rawQ = String(item.system?.quality || "common").trim().toLowerCase();
-        const q = rawQ === "artisan" ? "best" : rawQ;
-        if (mech.energyMax) implantEnergyMax += mech.energyMax;
-        if (mech.compensator && (mech.compensator[q] ?? 0) > implantCompBonus) {
-          implantCompBonus = mech.compensator[q] ?? 0;
+        const effQ = effectiveImplantQuality(item, frameState.qualityBoost);
+        const q = effQ === "artisan" ? "best" : effQ;
+        if (mech.energyMax) {
+          const eVal = typeof mech.energyMax === "object" ? (mech.energyMax[q] ?? 0) : mech.energyMax;
+          implantEnergyMax += Number(eVal) || 0;
+        }
+        if (mech.compensator && (!mech.compensatorRequiresToggle || isImplantToggleActive(item, mech))) {
+          const cVal = Number(mech.compensator[q]) || 0;
+          if (cVal > implantCompBonus) implantCompBonus = cVal;
+        }
+        if (mech.cognitionRegen && (!mech.cognitionRegenRequiresToggle || isImplantToggleActive(item, mech))) {
+          const rVal = typeof mech.cognitionRegen === "object" ? (mech.cognitionRegen[q] ?? 0) : mech.cognitionRegen;
+          implantCogRegenBonus += Number(rVal) || 0;
         }
         if (mech.ironFocus) {
           techFocusInstalled.push({ name: item.name, quality: q, mod: ironModForQuality(q) });
@@ -507,6 +553,14 @@ export function collectCharacterModifiers(ctx) {
     traitArmorLoc[k] += locBonus;
   }
 
+  // ── Фреймы Механикум (Доминус −20 A пешком, Максимус +5⚡, Лексмеханик −2⚡, Эксплоратор −20 Комп.) ─
+  if (frameState.dominusAgPenalty) {
+    traitCharValueBonus.ag = (traitCharValueBonus.ag || 0) + frameState.dominusAgPenalty;
+  }
+  implantEnergyMax += frameState.energyMaxMod;
+  implantCompBonus += frameState.compBonusMod;
+  system.frameState = frameState;
+
   system.traitCharBonus      = traitCharBonus;
   system.daemonicTb          = daemonicTb;
   system.traitCharValueBonus = traitCharValueBonus;
@@ -517,6 +571,7 @@ export function collectCharacterModifiers(ctx) {
   system.traitSpeedMod  = traitSpeedMod;
 
   Object.assign(ctx, {
+    frameState,
     traitCharBonus,
     traitCharValueBonus,
     traitArmourAll,
@@ -533,6 +588,7 @@ export function collectCharacterModifiers(ctx) {
     traitWoundsBonus,
     hasFortitudeOmen,
     implantEnergyMax,
+    implantCogRegenBonus,
     implantCompBonus,
     techFocusInstalled,
     itemFlyerRating,

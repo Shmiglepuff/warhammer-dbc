@@ -51,7 +51,7 @@
           <tr class="item-row gear-free-row" data-item-id="{{m.id}}">
             <td class="ability-toggle-cell"><button type="button" class="ability-detail-toggle" data-item-id="{{m.id}}" data-tooltip="Показать/скрыть описание">▸</button></td>
             <td class="item-name-cell">{{m.name}}</td>
-            <td class="gear-free-group">{{m.groupLabel}}</td>
+            <td class="gear-free-group">{{#if m.groupLabel}}<span class="gear-mod-cat-pill">{{m.groupLabel}}</span>{{/if}}</td>
             <td class="gear-free-install">
               <select class="gear-mod-install" data-item-id="{{m.id}}" data-tooltip="Установить на оружие">
                 <option value="">Установить на…</option>

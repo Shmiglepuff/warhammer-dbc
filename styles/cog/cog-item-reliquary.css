@@ -1,0 +1,1420 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WARHAMMER DBC — RELIQUARY ITEM SHEET (v3 · ALL 27 ITEM TYPES · 23 SKINS)
+   Полностью живописное оформление листа предмета (.application.wh-cog.wh-holo.item)
+   под ВСЕ 23 СКИНА (11 фракций/Богов + 12 Легионов Астартес = все 18 Легионов):
+     • Империум · Лоялист      • Ренегат · Вольный клинок   • VIII · Повелители Ночи
+     • XVI · Хаос Неделимый    • XII · Кхорн                • XIV · Нургл
+     • XV · Тзинч              • III · Слаанеш
+     • I · Тёмные Ангелы       • IV · Железные Воины        • V · Белые Шрамы
+     • VI · Космические Волки  • VII · Имперские Кулаки     • IX · Кровавые Ангелы
+     • X · Железные Руки       • XIII · Ультрамарины        • XVII · Несущие Слово
+     • XVIII · Саламандры      • XIX · Гвардия Ворона       • XX · Альфа-Легион
+     • Аэльдари · Психокость   • Друкхари · Комморра        • Адептус Механикус · Марс
+   Скин вешается атрибутом data-item-skin="..." на окно и на .item-sheet.ix.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 0. Палитры и живописные ассеты всех 23 скинов предметов ── */
+html .application.wh-cog.wh-holo.item[data-item-skin="loyalist"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="loyalist"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-imperium.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-imperium.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp");
+  --cs-bg-0:            #060908;
+  --cs-bg-1:            #0c1210;
+  --cs-bg-tint:         rgba(10, 18, 15, 0.74);
+  --cs-well:            rgba(4, 7, 7, 0.86);
+  --cs-rim:             #c49c4e;
+  --cs-rim-hi:          #f0d48a;
+  --cs-line:            rgba(196, 156, 78, 0.36);
+  --cs-acc:             #5bf0a8;
+  --cs-acc-hi:          #b8ffdc;
+  --cs-glow:            rgba(91, 240, 168, 0.38);
+  --cs-ink-hi:          #f6edd6;
+  --cs-ink:             #e2d7be;
+  --cs-muted:           #92a99c;
+  --cs-tab-flt:         none;
+  --cs-tab-act-flt:     none;
+  --cs-f-title:         "WH Cormorant SC", "WH Forum", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/rogue-trader/icons/rt-aquila.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn.webp");
+  --rt-rim:             #c49c4e;
+  --rt-rim-hi:          #f0d48a;
+  --rt-muted:           #92a99c;
+  --rt-title:           #f6edd6;
+  --rt-bone:            #e2d7be;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="renegade"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="renegade"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-renegade.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-renegade.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-renegade.webp");
+  --cs-bg-0:            #0b0c0e;
+  --cs-bg-1:            #141619;
+  --cs-bg-tint:         rgba(18, 20, 24, 0.78);
+  --cs-well:            rgba(9, 10, 12, 0.88);
+  --cs-rim:             #a8704a;
+  --cs-rim-hi:          #dea57a;
+  --cs-line:            rgba(168, 112, 74, 0.38);
+  --cs-acc:             #e67e45;
+  --cs-acc-hi:          #ffc89e;
+  --cs-glow:            rgba(230, 126, 69, 0.42);
+  --cs-ink-hi:          #f2eae1;
+  --cs-ink:             #dad0c5;
+  --cs-muted:           #9da3ab;
+  --cs-tab-flt:         saturate(0.45) brightness(0.92) contrast(1.06);
+  --cs-tab-act-flt:     hue-rotate(-14deg) saturate(0.88) brightness(0.98);
+  --cs-f-title:         "WH Cormorant SC", "WH Forum", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/rogue-trader/icons/rt-pirate-void.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-undivided.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-undivided.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-undivided.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-undivided.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-undivided.webp");
+  --rt-rim:             #a8704a;
+  --rt-rim-hi:          #dea57a;
+  --rt-muted:           #9da3ab;
+  --rt-title:           #f2eae1;
+  --rt-bone:            #dad0c5;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="nightlords"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="nightlords"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-night.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-night.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-night.webp");
+  --cs-bg-0:            #040712;
+  --cs-bg-1:            #091024;
+  --cs-bg-tint:         rgba(7, 13, 30, 0.76);
+  --cs-well:            rgba(4, 8, 20, 0.86);
+  --cs-rim:             #c6bca4;
+  --cs-rim-hi:          #f2ead8;
+  --cs-line:            rgba(198, 188, 164, 0.30);
+  --cs-acc:             #d62f3a;
+  --cs-acc-hi:          #94cbff;
+  --cs-glow:            rgba(143, 196, 255, 0.44);
+  --cs-ink-hi:          #f4ecda;
+  --cs-ink:             #dcd3be;
+  --cs-muted:           #8f9ec0;
+  --cs-tab-flt:         saturate(0.32) hue-rotate(175deg) brightness(0.96);
+  --cs-tab-act-flt:     saturate(0.42) hue-rotate(185deg) brightness(1.02) contrast(1.06);
+  --cs-f-title:         "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-nightlords.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-night.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-night.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-night.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-night.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-night.webp");
+  --rt-rim:             #c6bca4;
+  --rt-rim-hi:          #f2ead8;
+  --rt-muted:           #8f9ec0;
+  --rt-title:           #f4ecda;
+  --rt-bone:            #dcd3be;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="undivided"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="undivided"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-undivided.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-undivided.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-undivided.webp");
+  --cs-bg-0:            #080604;
+  --cs-bg-1:            #120e0a;
+  --cs-bg-tint:         rgba(18, 14, 10, 0.76);
+  --cs-well:            rgba(9, 7, 5, 0.86);
+  --cs-rim:             #c49c52;
+  --cs-rim-hi:          #f0d38e;
+  --cs-line:            rgba(196, 156, 82, 0.36);
+  --cs-acc:             #e2a442;
+  --cs-acc-hi:          #ffe6ad;
+  --cs-glow:            rgba(226, 164, 66, 0.42);
+  --cs-ink-hi:          #f7ecd6;
+  --cs-ink:             #e8dac0;
+  --cs-muted:           #b09b7d;
+  --cs-tab-flt:         saturate(0.86) brightness(0.94);
+  --cs-tab-act-flt:     saturate(1.04) brightness(1.0);
+  --cs-f-title:         "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-chaos-undivided.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-undivided.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-undivided.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-undivided.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-undivided.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-undivided.webp");
+  --rt-rim:             #c49c52;
+  --rt-rim-hi:          #f0d38e;
+  --rt-muted:           #b09b7d;
+  --rt-title:           #f7ecd6;
+  --rt-bone:            #e8dac0;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="khorne"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="khorne"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-khorne.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-khorne.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-khorne.webp");
+  --cs-bg-0:            #090303;
+  --cs-bg-1:            #140706;
+  --cs-bg-tint:         rgba(22, 8, 7, 0.76);
+  --cs-well:            rgba(12, 4, 4, 0.86);
+  --cs-rim:             #b86c3a;
+  --cs-rim-hi:          #e8a468;
+  --cs-line:            rgba(206, 92, 58, 0.38);
+  --cs-acc:             #e63b2e;
+  --cs-acc-hi:          #ffb8ab;
+  --cs-glow:            rgba(230, 59, 46, 0.48);
+  --cs-ink-hi:          #f8ead8;
+  --cs-ink:             #e6d0ba;
+  --cs-muted:           #b68d7c;
+  --cs-tab-flt:         hue-rotate(-18deg) saturate(1.16) brightness(0.90);
+  --cs-tab-act-flt:     hue-rotate(-24deg) saturate(1.36) brightness(0.95);
+  --cs-f-title:         "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-khorne.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-khorne.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-khorne.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-khorne.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-khorne.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-khorne.webp");
+  --rt-rim:             #b86c3a;
+  --rt-rim-hi:          #e8a468;
+  --rt-muted:           #b68d7c;
+  --rt-title:           #f8ead8;
+  --rt-bone:            #e6d0ba;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="nurgle"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="nurgle"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-nurgle.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-nurgle.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-nurgle.webp");
+  --cs-bg-0:            #050904;
+  --cs-bg-1:            #0c1409;
+  --cs-bg-tint:         rgba(11, 20, 9, 0.76);
+  --cs-well:            rgba(6, 11, 5, 0.86);
+  --cs-rim:             #8f934a;
+  --cs-rim-hi:          #d0d67c;
+  --cs-line:            rgba(143, 147, 74, 0.36);
+  --cs-acc:             #9ec947;
+  --cs-acc-hi:          #def7a1;
+  --cs-glow:            rgba(158, 201, 71, 0.42);
+  --cs-ink-hi:          #f0f5dd;
+  --cs-ink:             #dce5c4;
+  --cs-muted:           #98ab7c;
+  --cs-tab-flt:         hue-rotate(28deg) saturate(0.92) brightness(0.92);
+  --cs-tab-act-flt:     hue-rotate(36deg) saturate(1.06) brightness(0.96);
+  --cs-f-title:         "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-nurgle.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-nurgle.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-nurgle.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-nurgle.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-nurgle.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-nurgle.webp");
+  --rt-rim:             #8f934a;
+  --rt-rim-hi:          #d0d67c;
+  --rt-muted:           #98ab7c;
+  --rt-title:           #f0f5dd;
+  --rt-bone:            #dce5c4;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="tzeentch"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="tzeentch"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-tzeentch.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-tzeentch.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-tzeentch.webp");
+  --cs-bg-0:            #070412;
+  --cs-bg-1:            #110924;
+  --cs-bg-tint:         rgba(16, 10, 34, 0.78);
+  --cs-well:            rgba(8, 5, 20, 0.88);
+  --cs-rim:             #cfa24c;
+  --cs-rim-hi:          #f5d88e;
+  --cs-line:            rgba(207, 162, 76, 0.38);
+  --cs-acc:             #4fb8ff;
+  --cs-acc-hi:          #bce9ff;
+  --cs-glow:            rgba(79, 184, 255, 0.44);
+  --cs-ink-hi:          #f4edff;
+  --cs-ink:             #e2d6f8;
+  --cs-muted:           #a493c9;
+  --cs-tab-flt:         hue-rotate(195deg) saturate(0.75) brightness(0.98);
+  --cs-tab-act-flt:     saturate(1.18) brightness(1.04);
+  --cs-f-title:         "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-tzeentch.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-tzeentch.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-tzeentch.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-tzeentch.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-tzeentch.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-tzeentch.webp");
+  --rt-rim:             #cfa24c;
+  --rt-rim-hi:          #f5d88e;
+  --rt-muted:           #a493c9;
+  --rt-title:           #f4edff;
+  --rt-bone:            #e2d6f8;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="slaanesh"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="slaanesh"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-slaanesh.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-slaanesh.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-slaanesh.webp");
+  --cs-bg-0:            #0a030c;
+  --cs-bg-1:            #160819;
+  --cs-bg-tint:         rgba(22, 8, 25, 0.78);
+  --cs-well:            rgba(12, 4, 15, 0.88);
+  --cs-rim:             #c496b8;
+  --cs-rim-hi:          #f2cbe8;
+  --cs-line:            rgba(196, 150, 184, 0.36);
+  --cs-acc:             #e656ae;
+  --cs-acc-hi:          #ffc4e9;
+  --cs-glow:            rgba(230, 86, 174, 0.44);
+  --cs-ink-hi:          #fcedfa;
+  --cs-ink:             #edd6ea;
+  --cs-muted:           #ba8db3;
+  --cs-tab-flt:         hue-rotate(-58deg) saturate(0.76) brightness(0.98);
+  --cs-tab-act-flt:     hue-rotate(-68deg) saturate(0.96) brightness(1.04);
+  --cs-f-title:         "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-slaanesh.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-slaanesh.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-slaanesh.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-slaanesh.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-slaanesh.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-slaanesh.webp");
+  --rt-rim:             #c496b8;
+  --rt-rim-hi:          #f2cbe8;
+  --rt-muted:           #ba8db3;
+  --rt-title:           #fcedfa;
+  --rt-bone:            #edd6ea;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="aeldari"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="aeldari"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-aeldari.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-aeldari.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-aeldari.webp");
+  --cs-bg-0:            #061013;
+  --cs-bg-1:            #0c1d22;
+  --cs-bg-tint:         rgba(10, 26, 30, 0.78);
+  --cs-well:            rgba(5, 13, 16, 0.88);
+  --cs-rim:             #d8caa4;
+  --cs-rim-hi:          #f7ecd0;
+  --cs-line:            rgba(216, 202, 164, 0.36);
+  --cs-acc:             #5cf2de;
+  --cs-acc-hi:          #c2fff6;
+  --cs-glow:            rgba(92, 242, 222, 0.42);
+  --cs-ink-hi:          #faf5e6;
+  --cs-ink:             #e2ece8;
+  --cs-muted:           #8eb8b6;
+  --cs-tab-flt:         hue-rotate(138deg) saturate(0.55) brightness(1.04);
+  --cs-tab-act-flt:     hue-rotate(130deg) saturate(0.85) brightness(1.08);
+  --cs-f-title:         "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-aeldari-seer.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn.webp");
+  --rt-rim:             #d8caa4;
+  --rt-rim-hi:          #f7ecd0;
+  --rt-muted:           #8eb8b6;
+  --rt-title:           #faf5e6;
+  --rt-bone:            #e2ece8;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="drukhari"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="drukhari"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-drukhari.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-drukhari.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-drukhari.webp");
+  --cs-bg-0:            #050a09;
+  --cs-bg-1:            #0b1513;
+  --cs-bg-tint:         rgba(9, 19, 17, 0.80);
+  --cs-well:            rgba(4, 9, 8, 0.90);
+  --cs-rim:             #8fa6a0;
+  --cs-rim-hi:          #d0e2dc;
+  --cs-line:            rgba(59, 224, 149, 0.28);
+  --cs-acc:             #3be095;
+  --cs-acc-hi:          #a8ffda;
+  --cs-glow:            rgba(59, 224, 149, 0.44);
+  --cs-ink-hi:          #edf7f3;
+  --cs-ink:             #cfe0da;
+  --cs-muted:           #7fa397;
+  --cs-tab-flt:         saturate(0.38) hue-rotate(112deg) brightness(0.90) contrast(1.08);
+  --cs-tab-act-flt:     saturate(0.82) hue-rotate(112deg) brightness(1.00) contrast(1.08);
+  --cs-f-title:         "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-drukhari-wych.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn.webp");
+  --rt-rim:             #8fa6a0;
+  --rt-rim-hi:          #d0e2dc;
+  --rt-muted:           #7fa397;
+  --rt-title:           #edf7f3;
+  --rt-bone:            #cfe0da;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="mechanicus"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="mechanicus"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-mechanicus.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-mechanicus.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-mechanicus.webp");
+  --cs-bg-0:            #0c0606;
+  --cs-bg-1:            #180c0c;
+  --cs-bg-tint:         rgba(24, 11, 11, 0.78);
+  --cs-well:            rgba(11, 5, 5, 0.88);
+  --cs-rim:             #c4954e;
+  --cs-rim-hi:          #edd08e;
+  --cs-line:            rgba(196, 149, 78, 0.38);
+  --cs-acc:             #54f09c;
+  --cs-acc-hi:          #b9ffd8;
+  --cs-glow:            rgba(84, 240, 156, 0.38);
+  --cs-ink-hi:          #f7ece0;
+  --cs-ink:             #e3d3c3;
+  --cs-muted:           #b89b8a;
+  --cs-tab-flt:         hue-rotate(-10deg) saturate(0.95) brightness(0.90);
+  --cs-tab-act-flt:     hue-rotate(-14deg) saturate(1.12) brightness(0.98);
+  --cs-f-title:         "WH Cormorant SC", "WH Forum", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-mechanicus.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-khorne.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-khorne.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-khorne.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-khorne.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-khorne.webp");
+  --rt-rim:             #c4954e;
+  --rt-rim-hi:          #edd08e;
+  --rt-muted:           #b89b8a;
+  --rt-title:           #f7ece0;
+  --rt-bone:            #e3d3c3;
+}
+
+/* ── 0b. 12 дополнительных скинов Легионов Астартес (все 18 Легионов) ── */
+html .application.wh-cog.wh-holo.item[data-item-skin="darkangels"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="darkangels"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-imperium.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-imperium.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp");
+  --cs-bg-0:            #050b07;
+  --cs-bg-1:            #0b1810;
+  --cs-bg-tint:         rgba(9, 22, 13, 0.78);
+  --cs-well:            rgba(4, 10, 6, 0.88);
+  --cs-rim:             #c49c4e;
+  --cs-rim-hi:          #f0d48a;
+  --cs-line:            rgba(196, 156, 78, 0.36);
+  --cs-acc:             #46e282;
+  --cs-acc-hi:          #baffd3;
+  --cs-glow:            rgba(70, 226, 130, 0.40);
+  --cs-ink-hi:          #f4edd6;
+  --cs-ink:             #ded6bc;
+  --cs-muted:           #87a892;
+  --cs-tab-flt:         hue-rotate(10deg) saturate(0.92) brightness(0.94);
+  --cs-tab-act-flt:     hue-rotate(14deg) saturate(1.08) brightness(1.00);
+  --cs-f-title:         "WH Cormorant SC", "WH Forum", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-astartes.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn.webp");
+  --rt-rim:             #c49c4e;
+  --rt-rim-hi:          #f0d48a;
+  --rt-muted:           #87a892;
+  --rt-title:           #f4edd6;
+  --rt-bone:            #ded6bc;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="ironwarriors"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="ironwarriors"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-renegade.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-renegade.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-renegade.webp");
+  --cs-bg-0:            #090a0c;
+  --cs-bg-1:            #14161a;
+  --cs-bg-tint:         rgba(18, 20, 24, 0.80);
+  --cs-well:            rgba(8, 9, 11, 0.90);
+  --cs-rim:             #a8adb5;
+  --cs-rim-hi:          #e6c367;
+  --cs-line:            rgba(234, 178, 50, 0.34);
+  --cs-acc:             #eab232;
+  --cs-acc-hi:          #ffe399;
+  --cs-glow:            rgba(234, 178, 50, 0.42);
+  --cs-ink-hi:          #f3efe4;
+  --cs-ink:             #d8d5cc;
+  --cs-muted:           #9ca3ad;
+  --cs-tab-flt:         saturate(0.25) brightness(0.92) contrast(1.08);
+  --cs-tab-act-flt:     saturate(0.95) brightness(1.00);
+  --cs-f-title:         "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-chaos-undivided.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-undivided.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-undivided.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-undivided.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-undivided.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-undivided.webp");
+  --rt-rim:             #a8adb5;
+  --rt-rim-hi:          #e6c367;
+  --rt-muted:           #9ca3ad;
+  --rt-title:           #f3efe4;
+  --rt-bone:            #d8d5cc;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="whitescars"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="whitescars"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-imperium.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-imperium.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp");
+  --cs-bg-0:            #0a0b0d;
+  --cs-bg-1:            #16181c;
+  --cs-bg-tint:         rgba(20, 22, 26, 0.78);
+  --cs-well:            rgba(9, 10, 13, 0.88);
+  --cs-rim:             #d9d2c0;
+  --cs-rim-hi:          #fff8e8;
+  --cs-line:            rgba(230, 58, 53, 0.36);
+  --cs-acc:             #e63a35;
+  --cs-acc-hi:          #ffb8b2;
+  --cs-glow:            rgba(230, 58, 53, 0.44);
+  --cs-ink-hi:          #faf7f0;
+  --cs-ink:             #e6e0d4;
+  --cs-muted:           #a7adb5;
+  --cs-tab-flt:         saturate(0.32) brightness(1.02);
+  --cs-tab-act-flt:     hue-rotate(-22deg) saturate(1.12) brightness(1.02);
+  --cs-f-title:         "WH Cormorant SC", "WH Forum", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-astartes.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn.webp");
+  --rt-rim:             #d9d2c0;
+  --rt-rim-hi:          #fff8e8;
+  --rt-muted:           #a7adb5;
+  --rt-title:           #faf7f0;
+  --rt-bone:            #e6e0d4;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="spacewolves"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="spacewolves"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-night.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-night.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-night.webp");
+  --cs-bg-0:            #060b10;
+  --cs-bg-1:            #0e1924;
+  --cs-bg-tint:         rgba(13, 24, 34, 0.78);
+  --cs-well:            rgba(6, 11, 17, 0.88);
+  --cs-rim:             #c7b07a;
+  --cs-rim-hi:          #f2dfb0;
+  --cs-line:            rgba(127, 180, 216, 0.36);
+  --cs-acc:             #6cc4ff;
+  --cs-acc-hi:          #c7ebff;
+  --cs-glow:            rgba(108, 196, 255, 0.42);
+  --cs-ink-hi:          #f2f7fc;
+  --cs-ink:             #d7e3ee;
+  --cs-muted:           #8fa8be;
+  --cs-tab-flt:         saturate(0.48) hue-rotate(165deg) brightness(0.98);
+  --cs-tab-act-flt:     saturate(0.74) hue-rotate(170deg) brightness(1.04);
+  --cs-f-title:         "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-astartes.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-night.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-night.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-night.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-night.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-night.webp");
+  --rt-rim:             #c7b07a;
+  --rt-rim-hi:          #f2dfb0;
+  --rt-muted:           #8fa8be;
+  --rt-title:           #f2f7fc;
+  --rt-bone:            #d7e3ee;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="imperialfists"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="imperialfists"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-imperium.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-imperium.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp");
+  --cs-bg-0:            #0b0904;
+  --cs-bg-1:            #171208;
+  --cs-bg-tint:         rgba(22, 17, 7, 0.78);
+  --cs-well:            rgba(10, 8, 3, 0.88);
+  --cs-rim:             #dfb038;
+  --cs-rim-hi:          #ffe07d;
+  --cs-line:            rgba(223, 176, 56, 0.42);
+  --cs-acc:             #ffd147;
+  --cs-acc-hi:          #fff0b5;
+  --cs-glow:            rgba(255, 209, 71, 0.44);
+  --cs-ink-hi:          #fcf3dc;
+  --cs-ink:             #e8dcbe;
+  --cs-muted:           #b8a57a;
+  --cs-tab-flt:         hue-rotate(-8deg) saturate(1.12) brightness(0.98);
+  --cs-tab-act-flt:     hue-rotate(-6deg) saturate(1.28) brightness(1.04);
+  --cs-f-title:         "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-astartes.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn.webp");
+  --rt-rim:             #dfb038;
+  --rt-rim-hi:          #ffe07d;
+  --rt-muted:           #b8a57a;
+  --rt-title:           #fcf3dc;
+  --rt-bone:            #e8dcbe;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="bloodangels"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="bloodangels"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-khorne.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-khorne.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-khorne.webp");
+  --cs-bg-0:            #0e0406;
+  --cs-bg-1:            #1c080c;
+  --cs-bg-tint:         rgba(26, 8, 12, 0.78);
+  --cs-well:            rgba(12, 4, 6, 0.88);
+  --cs-rim:             #d8ae54;
+  --cs-rim-hi:          #fae09b;
+  --cs-line:            rgba(216, 174, 84, 0.38);
+  --cs-acc:             #f03a47;
+  --cs-acc-hi:          #ffb8be;
+  --cs-glow:            rgba(240, 58, 71, 0.46);
+  --cs-ink-hi:          #fbf0df;
+  --cs-ink:             #ead8c3;
+  --cs-muted:           #c09692;
+  --cs-tab-flt:         hue-rotate(-14deg) saturate(1.10) brightness(0.94);
+  --cs-tab-act-flt:     hue-rotate(-18deg) saturate(1.28) brightness(1.00);
+  --cs-f-title:         "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-astartes.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-khorne.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-khorne.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-khorne.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-khorne.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-khorne.webp");
+  --rt-rim:             #d8ae54;
+  --rt-rim-hi:          #fae09b;
+  --rt-muted:           #c09692;
+  --rt-title:           #fbf0df;
+  --rt-bone:            #ead8c3;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="ironhands"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="ironhands"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-renegade.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-renegade.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-renegade.webp");
+  --cs-bg-0:            #07090b;
+  --cs-bg-1:            #111519;
+  --cs-bg-tint:         rgba(15, 19, 24, 0.80);
+  --cs-well:            rgba(7, 9, 12, 0.90);
+  --cs-rim:             #adb8c4;
+  --cs-rim-hi:          #e2ebf5;
+  --cs-line:            rgba(173, 184, 196, 0.34);
+  --cs-acc:             #70d2ff;
+  --cs-acc-hi:          #ccf0ff;
+  --cs-glow:            rgba(112, 210, 255, 0.40);
+  --cs-ink-hi:          #f2f6fa;
+  --cs-ink:             #d4dde6;
+  --cs-muted:           #8d9ba8;
+  --cs-tab-flt:         saturate(0.18) brightness(0.94) contrast(1.08);
+  --cs-tab-act-flt:     saturate(0.50) hue-rotate(165deg) brightness(1.04);
+  --cs-f-title:         "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-mechanicus.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-night.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-night.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-night.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-night.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-night.webp");
+  --rt-rim:             #adb8c4;
+  --rt-rim-hi:          #e2ebf5;
+  --rt-muted:           #8d9ba8;
+  --rt-title:           #f2f6fa;
+  --rt-bone:            #d4dde6;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="ultramarines"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="ultramarines"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-night.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-night.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-night.webp");
+  --cs-bg-0:            #040915;
+  --cs-bg-1:            #0a152e;
+  --cs-bg-tint:         rgba(10, 21, 46, 0.78);
+  --cs-well:            rgba(4, 10, 24, 0.88);
+  --cs-rim:             #d9b150;
+  --cs-rim-hi:          #fae093;
+  --cs-line:            rgba(217, 177, 80, 0.38);
+  --cs-acc:             #5aa8ff;
+  --cs-acc-hi:          #c2e1ff;
+  --cs-glow:            rgba(90, 168, 255, 0.44);
+  --cs-ink-hi:          #f7f1df;
+  --cs-ink:             #dee4f2;
+  --cs-muted:           #92a9cc;
+  --cs-tab-flt:         saturate(0.75) hue-rotate(185deg) brightness(0.98);
+  --cs-tab-act-flt:     saturate(1.05) brightness(1.04);
+  --cs-f-title:         "WH Cormorant SC", "WH Playfair Display SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-astartes.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-night.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-night.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-night.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-night.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-night.webp");
+  --rt-rim:             #d9b150;
+  --rt-rim-hi:          #fae093;
+  --rt-muted:           #92a9cc;
+  --rt-title:           #f7f1df;
+  --rt-bone:            #dee4f2;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="wordbearers"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="wordbearers"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-khorne.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-khorne.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-khorne.webp");
+  --cs-bg-0:            #0c0306;
+  --cs-bg-1:            #19070d;
+  --cs-bg-tint:         rgba(25, 7, 13, 0.80);
+  --cs-well:            rgba(11, 3, 6, 0.90);
+  --cs-rim:             #b89c94;
+  --cs-rim-hi:          #e8d1c8;
+  --cs-line:            rgba(255, 122, 46, 0.36);
+  --cs-acc:             #ff7a2e;
+  --cs-acc-hi:          #ffd1a8;
+  --cs-glow:            rgba(255, 122, 46, 0.46);
+  --cs-ink-hi:          #f7eae2;
+  --cs-ink:             #e0cfc7;
+  --cs-muted:           #b38d8c;
+  --cs-tab-flt:         hue-rotate(-26deg) saturate(0.95) brightness(0.88);
+  --cs-tab-act-flt:     hue-rotate(-20deg) saturate(1.18) brightness(0.98);
+  --cs-f-title:         "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-chaos-undivided.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-khorne.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-khorne.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-khorne.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-khorne.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-khorne.webp");
+  --rt-rim:             #b89c94;
+  --rt-rim-hi:          #e8d1c8;
+  --rt-muted:           #b38d8c;
+  --rt-title:           #f7eae2;
+  --rt-bone:            #e0cfc7;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="salamanders"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="salamanders"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-imperium.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-imperium.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp");
+  --cs-bg-0:            #040c06;
+  --cs-bg-1:            #0a1a0e;
+  --cs-bg-tint:         rgba(10, 26, 14, 0.78);
+  --cs-well:            rgba(4, 11, 6, 0.88);
+  --cs-rim:             #cf9844;
+  --cs-rim-hi:          #f5ce80;
+  --cs-line:            rgba(255, 139, 46, 0.36);
+  --cs-acc:             #ff8b2e;
+  --cs-acc-hi:          #ffd8a8;
+  --cs-glow:            rgba(255, 139, 46, 0.44);
+  --cs-ink-hi:          #f8f0dc;
+  --cs-ink:             #e2dbc4;
+  --cs-muted:           #90ad94;
+  --cs-tab-flt:         hue-rotate(16deg) saturate(1.05) brightness(0.95);
+  --cs-tab-act-flt:     hue-rotate(-8deg) saturate(1.18) brightness(1.02);
+  --cs-f-title:         "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-astartes.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn.webp");
+  --rt-rim:             #cf9844;
+  --rt-rim-hi:          #f5ce80;
+  --rt-muted:           #90ad94;
+  --rt-title:           #f8f0dc;
+  --rt-bone:            #e2dbc4;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="ravenguard"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="ravenguard"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-renegade.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-renegade.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-renegade.webp");
+  --cs-bg-0:            #060709;
+  --cs-bg-1:            #101216;
+  --cs-bg-tint:         rgba(14, 16, 20, 0.82);
+  --cs-well:            rgba(6, 7, 9, 0.90);
+  --cs-rim:             #b8c2cc;
+  --cs-rim-hi:          #edf3f8;
+  --cs-line:            rgba(184, 194, 204, 0.32);
+  --cs-acc:             #d9e4f0;
+  --cs-acc-hi:          #ffffff;
+  --cs-glow:            rgba(217, 228, 240, 0.36);
+  --cs-ink-hi:          #f7f9fc;
+  --cs-ink:             #d8dee6;
+  --cs-muted:           #8f99a6;
+  --cs-tab-flt:         saturate(0.08) brightness(0.90) contrast(1.08);
+  --cs-tab-act-flt:     saturate(0.14) brightness(1.04);
+  --cs-f-title:         "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-astartes.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-night.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-night.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-night.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-night.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-night.webp");
+  --rt-rim:             #b8c2cc;
+  --rt-rim-hi:          #edf3f8;
+  --rt-muted:           #8f99a6;
+  --rt-title:           #f7f9fc;
+  --rt-bone:            #d8dee6;
+}
+
+html .application.wh-cog.wh-holo.item[data-item-skin="alphalegion"],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin="alphalegion"] {
+  --cs-header-url:      url("../../assets/rogue-trader/sheet/cs-header-drukhari.webp");
+  --cs-panel-url:       url("../../assets/rogue-trader/sheet/cs-panel-drukhari.webp");
+  --cs-canvas-url:      url("../../assets/rogue-trader/sheet/cs-canvas-bg-drukhari.webp");
+  --cs-bg-0:            #040d0f;
+  --cs-bg-1:            #091c20;
+  --cs-bg-tint:         rgba(9, 28, 32, 0.80);
+  --cs-well:            rgba(4, 13, 15, 0.90);
+  --cs-rim:             #9ec4c2;
+  --cs-rim-hi:          #dcf2f0;
+  --cs-line:            rgba(52, 224, 210, 0.34);
+  --cs-acc:             #34e0d2;
+  --cs-acc-hi:          #b8fff8;
+  --cs-glow:            rgba(52, 224, 210, 0.44);
+  --cs-ink-hi:          #eefaf8;
+  --cs-ink:             #d0e6e4;
+  --cs-muted:           #7fa8a6;
+  --cs-tab-flt:         saturate(0.45) hue-rotate(132deg) brightness(0.94);
+  --cs-tab-act-flt:     saturate(0.86) hue-rotate(138deg) brightness(1.04);
+  --cs-f-title:         "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --rt-sigil-url:       url("../../assets/elite-icons/elite-chaos-undivided.webp");
+  --rt-chat-panel-url:  url("../../assets/rogue-trader/ui/rt-chat-panel-night.webp");
+  --rt-chat-well-url:   url("../../assets/rogue-trader/ui/rt-chat-well-night.webp");
+  --rt-chat-btn-url:    url("../../assets/rogue-trader/ui/rt-chat-btn-night.webp");
+  --rt-chat-ico-url:    url("../../assets/rogue-trader/ui/rt-chat-ico-frame-night.webp");
+  --rt-rail-btn-url:    url("../../assets/rogue-trader/ui/rt-rail-btn-night.webp");
+  --rt-rim:             #9ec4c2;
+  --rt-rim-hi:          #dcf2f0;
+  --rt-muted:           #7fa8a6;
+  --rt-title:           #eefaf8;
+  --rt-bone:            #d0e6e4;
+}
+
+/* Синхронизация legacy-переменных (--cog-*, --wt-acc, --u-*) со скином предмета */
+html .application.wh-cog.wh-holo.item[data-item-skin],
+html .application.wh-cog.wh-holo.item .ix[data-item-skin] {
+  --cog-phos:     var(--cs-acc);
+  --cog-phos-dim: var(--cs-muted);
+  --cog-amber:    var(--cs-rim-hi);
+  --cog-brass-1:  var(--cs-rim);
+  --cog-brass-2:  var(--cs-rim);
+  --cog-brass-3:  var(--cs-rim-hi);
+  --wt-acc:       var(--cs-acc);
+  --u-accent:     var(--cs-acc);
+  --u-text:       var(--cs-ink);
+  --u-dim:        var(--cs-muted);
+}
+
+/* ── 1. Корпус окна и шапка Foundry с гербом фракции ── */
+html .application.wh-cog.wh-holo.item {
+  background: var(--cs-bg-0) !important;
+  border: 11px solid transparent !important;
+  border-radius: 3px !important;
+  border-image: var(--cs-panel-url) 76 fill / 11px stretch !important;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.90), 0 0 0 1px rgba(0, 0, 0, 0.95) !important;
+  overflow: visible;
+}
+html .application.wh-cog.wh-holo.item.minimized {
+  border-width: 0 !important;
+  border-image: none !important;
+}
+html .application.wh-cog.wh-holo.item > .whc-casing :is(.whc-bezel, .whc-gland, .whc-rivet, .whc-seal) {
+  display: none !important;
+}
+
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.item > .window-header {
+  min-height: 36px !important;
+  margin: -11px -11px 0 -11px !important;
+  padding: 0 10px 0 44px !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 72%, #000) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 16%, transparent) 0%, transparent 44%, color-mix(in srgb, var(--cs-rim) 12%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-rim) 8%), var(--cs-bg-0)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.22), 0 4px 12px rgba(0, 0, 0, 0.78) !important;
+}
+html .application.wh-cog.wh-holo.item.minimized > .window-header { margin: 0 !important; }
+html body:is(body) :is(.app.window-app, .application).wh-cog.wh-holo.item > .window-header::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 10px !important;
+  transform: translateY(-50%) !important;
+  width: 24px !important;
+  height: 24px !important;
+  opacity: 1 !important;
+  -webkit-mask: none !important;
+          mask: none !important;
+  background: var(--rt-sigil-url) center / cover no-repeat !important;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%) !important;
+  box-shadow: 0 0 0 1px var(--cs-rim-hi), 0 0 6px var(--cs-glow);
+  filter: drop-shadow(0 2px 5px #000000) !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.item > .window-header::after {
+  display: none !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.item > .window-header .window-title {
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(15.5px + var(--wfz2, 0px)) !important;
+  letter-spacing: 0.1em !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 2px 6px #000000 !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.item > .window-header :is(.header-control, .header-button) {
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  color: var(--cs-rim-hi) !important;
+  box-shadow: none !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.item > .window-header :is(.header-control, .header-button):hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow));
+}
+
+/* Верхняя телеметрия окна */
+html .application.wh-cog.wh-holo.item > .whc-term-bar {
+  margin: 0 -2px !important;
+  padding: 2px 8px !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid var(--cs-line) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 10%, transparent), transparent 46%),
+    var(--cs-bg-0) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 9.5px !important;
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog.wh-holo.item > .whc-term-bar .whc-term-pill {
+  border: 3px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  padding: 1px 6px !important;
+  font-family: var(--cs-f-num) !important;
+}
+html .application.wh-cog.wh-holo.item > .whc-term-bar .whc-mode-switch {
+  border: 3px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  padding: 0 2px !important;
+}
+html .application.wh-cog.wh-holo.item > .whc-term-bar .whc-mode-btn {
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 600 !important;
+  border: none !important;
+  color: var(--cs-muted) !important;
+  background: transparent !important;
+}
+html .application.wh-cog.wh-holo.item > .whc-term-bar .whc-mode-btn.is-on {
+  background: color-mix(in srgb, var(--cs-acc) 26%, rgba(0, 0, 0, 0.72)) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+/* Внутренний соборный холст предмета */
+html .application.wh-cog.wh-holo.item > .window-content {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.84) !important;
+  background:
+    radial-gradient(ellipse at 50% 6%, color-mix(in srgb, var(--cs-acc) 10%, transparent), transparent 56%),
+    linear-gradient(180deg, rgba(2, 4, 8, 0.28) 0%, rgba(2, 4, 8, 0.50) 60%, rgba(2, 4, 8, 0.62) 100%),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg.webp")) center top / cover no-repeat !important;
+  color: var(--cs-ink) !important;
+  font-family: var(--cs-f-ui);
+}
+html .application.wh-cog.wh-holo.item > .window-content::before,
+html .application.wh-cog.wh-holo.item > .window-content::after {
+  display: none !important;
+}
+html .application.wh-cog.wh-holo.item .ix,
+html .application.wh-cog.wh-holo.item .ix .sheet-body,
+html .application.wh-cog.wh-holo.item .ix .sheet-body > .tab {
+  background: transparent !important;
+}
+html .application.wh-cog.wh-holo.item > .whc-casing .whc-footer {
+  left: 14px;
+  right: 26px;
+  bottom: -9px;
+  height: 11px;
+  font-family: var(--cs-f-title);
+  font-size: 8.5px;
+  color: color-mix(in srgb, var(--cs-rim-hi) 76%, transparent);
+}
+
+/* ── 2. Шапка предмета: живописный баннер, скульптурная оправа иконки и KPI ── */
+html .application.wh-cog.wh-holo.item .ix-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) !important;
+  gap: 14px !important;
+  align-items: center !important;
+  padding: 12px 14px 12px 14px !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 70%, #000) !important;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.36) 52%, rgba(0, 0, 0, 0.52) 100%),
+    var(--cs-header-url) center / 100% 100% no-repeat !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.62) !important;
+}
+
+/* Скульптурная 7-темная оправа иконки предмета (--rt-chat-ico-url) с ореолом качества */
+html .application.wh-cog.wh-holo.item .ix-reliq {
+  position: relative !important;
+  width: 90px !important;
+  height: 90px !important;
+  padding: 9px !important;
+  clip-path: none !important;
+  border-radius: 2px !important;
+  background:
+    var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat !important;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.88));
+  transition: filter 0.16s ease, transform 0.14s ease;
+}
+html .application.wh-cog.wh-holo.item .ix-reliq:hover {
+  filter: brightness(1.12) drop-shadow(0 5px 14px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 10px var(--cs-glow));
+  transform: scale(1.02);
+}
+html .application.wh-cog.wh-holo.item .ix[data-quality="poor"] .ix-reliq    { filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 7px rgba(230, 137, 92, 0.50)); }
+html .application.wh-cog.wh-holo.item .ix[data-quality="good"] .ix-reliq    { filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 8px rgba(110, 231, 168, 0.45)); }
+html .application.wh-cog.wh-holo.item .ix[data-quality="best"] .ix-reliq    { filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 10px rgba(245, 203, 98, 0.62)); }
+html .application.wh-cog.wh-holo.item .ix[data-quality="artisan"] .ix-reliq { filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 12px rgba(207, 166, 255, 0.68)); }
+
+html .application.wh-cog.wh-holo.item .ix-reliq img.item-img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  clip-path: none !important;
+  border-radius: 2px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 42%, #000) !important;
+  background: radial-gradient(circle, color-mix(in srgb, var(--cs-bg-1) 80%, var(--cs-rim) 20%), #040608 82%) !important;
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.78) !important;
+}
+html .application.wh-cog.wh-holo.item .ix-reliq img.item-img.is-wpn-model {
+  object-fit: contain !important;
+  padding: 4px !important;
+  background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--cs-acc) 16%, var(--cs-bg-1)), #040608 84%) !important;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 5px var(--cs-glow));
+}
+
+/* Гравированное название предмета */
+html .application.wh-cog.wh-holo.item .ix-head input.ix-name.item-name-input {
+  height: 36px !important;
+  padding: 2px 10px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.95) !important;
+  box-shadow: none !important;
+}
+html .application.wh-cog.wh-holo.item .ix-head input.ix-name.item-name-input:focus {
+  filter: brightness(1.16) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo.item .ix-type {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-rim-hi) !important;
+  text-shadow: 0 1px 3px #000;
+}
+html .application.wh-cog.wh-holo.item .ix-type-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html .application.wh-cog.wh-holo.item .ix-type-right {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+html .application.wh-cog.wh-holo.item .ix-type-right .ix-q-badge {
+  margin-left: 0 !important;
+}
+
+/* Переключатель скина (только ГМ) и компактный бейдж скина (игроки) */
+html .application.wh-cog.wh-holo.item .ix-skin-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 3px 0 6px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 56%, #000);
+  border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-acc) 8%), rgba(0, 0, 0, 0.86));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.14), 0 1px 4px rgba(0, 0, 0, 0.65);
+  letter-spacing: 0;
+  text-transform: none;
+}
+html .application.wh-cog.wh-holo.item .ix-skin-ctrl.is-custom {
+  border-color: color-mix(in srgb, var(--cs-acc) 72%, var(--cs-rim-hi));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.18), 0 0 7px var(--cs-glow);
+}
+html .application.wh-cog.wh-holo.item .ix-skin-ctrl .ix-skin-ico {
+  font-size: 10px;
+  color: var(--cs-acc);
+  margin: 0 !important;
+  flex: none;
+  filter: drop-shadow(0 0 4px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo.item .ix-skin-ctrl select.ix-skin-select {
+  height: 20px !important;
+  min-height: 20px !important;
+  max-width: 158px;
+  padding: 0 18px 0 3px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  background-position: right 4px center !important;
+  background-size: 8px 5px !important;
+  box-shadow: none !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+  text-overflow: ellipsis;
+}
+html .application.wh-cog.wh-holo.item .ix-skin-ctrl select.ix-skin-select:hover,
+html .application.wh-cog.wh-holo.item .ix-skin-ctrl select.ix-skin-select:focus {
+  border: none !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo.item .ix-skin-ctrl button.ix-skin-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  min-height: 17px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 58%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cs-acc) 22%, rgba(0, 0, 0, 0.78));
+  color: var(--cs-ink-hi) !important;
+  font-size: 9.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: filter 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+html .application.wh-cog.wh-holo.item .ix-skin-ctrl button.ix-skin-reset i {
+  margin: 0 !important;
+}
+html .application.wh-cog.wh-holo.item .ix-skin-ctrl button.ix-skin-reset:hover {
+  border-color: var(--cs-rim-hi);
+  color: #ffffff;
+  filter: brightness(1.2) drop-shadow(0 0 5px var(--cs-glow));
+}
+
+html .application.wh-cog.wh-holo.item .ix-skin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px 2px;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 52%, transparent);
+  border-left: 2px solid var(--cs-acc);
+  border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cs-acc) 14%, var(--cs-bg-1)), rgba(0, 0, 0, 0.78));
+  color: var(--cs-ink-hi);
+  font-family: var(--cs-f-ui);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: help;
+}
+html .application.wh-cog.wh-holo.item .ix-skin-badge i {
+  font-size: 9.5px;
+  color: var(--cs-acc);
+  margin: 0 !important;
+}
+html .application.wh-cog.wh-holo.item .ix-skin-badge.is-custom {
+  border-color: color-mix(in srgb, var(--cs-acc) 62%, var(--cs-rim));
+  box-shadow: 0 0 6px var(--cs-glow);
+}
+
+/* Кованые KPI-плитки сводки в шапке (cs-mini-plate) */
+html .application.wh-cog.wh-holo.item .ix-sum {
+  gap: 6px !important;
+  margin-top: 3px !important;
+}
+html .application.wh-cog.wh-holo.item .ix-sum > span {
+  padding: 2px 9px 3px !important;
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72));
+}
+html .application.wh-cog.wh-holo.item .ix-sum > span.ix-s-hi {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 5px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo.item .ix-sum > span.ix-s-warn {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 5px rgba(226, 72, 62, 0.45));
+}
+html .application.wh-cog.wh-holo.item .ix-sum small {
+  font-family: var(--cs-f-ui) !important;
+  color: var(--cs-muted) !important;
+}
+html .application.wh-cog.wh-holo.item .ix-sum b {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+/* ── 3. Резные верхние вкладки (cs-tab-idle / cs-tab-active) ── */
+html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs {
+  padding: 6px 10px 4px !important;
+  gap: 6px !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000) !important;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.56), rgba(0, 0, 0, 0.24)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08) !important;
+}
+html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs .item {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 28 18 28 fill / 5px 8px stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-muted) !important;
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.1em !important;
+  filter: var(--cs-tab-flt, none);
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs .item:hover {
+  color: var(--cs-ink-hi) !important;
+  filter: var(--cs-tab-flt, none) brightness(1.18);
+}
+html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs .item.active {
+  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px #000, 0 0 8px var(--cs-glow) !important;
+  filter: var(--cs-tab-act-flt, none) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo.item nav.sheet-tabs.ix-tabs .item::after { display: none !important; }
+
+/* ── 4. Живописные 9-slice секции-панели и гравированные заголовки ── */
+html .application.wh-cog.wh-holo.item .ix .sheet-body {
+  padding: 10px 12px 24px !important;
+}
+html .application.wh-cog.wh-holo.item .ix .item-section {
+  position: relative;
+  margin: 0 0 12px !important;
+  padding: 8px 10px 10px !important;
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image: var(--cs-panel-url) 76 fill / 9px stretch !important;
+  background: color-mix(in srgb, var(--cs-bg-0) 90%, transparent) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.56) !important;
+}
+html .application.wh-cog.wh-holo.item .ix .item-section::before,
+html .application.wh-cog.wh-holo.item .ix .item-section::after {
+  display: none !important;
+}
+html .application.wh-cog.wh-holo.item .ix .item-section-title {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: -6px -8px 10px !important;
+  padding: 3px 12px !important;
+  min-height: 28px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 12px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(12.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.14em !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 4px #000000 !important;
+}
+html .application.wh-cog.wh-holo.item .ix .item-section-title::before {
+  content: "◆";
+  font-size: 9px;
+  color: var(--cs-acc) !important;
+  text-shadow: 0 0 6px var(--cs-glow);
+}
+
+/* Подписи полей */
+html .application.wh-cog.wh-holo.item .ix .ix-field > :is(.wr-label, .drug-fx-lbl, .shield-param-label, .drug-effect-label),
+html .application.wh-cog.wh-holo.item .ix .cargo-field,
+html .application.wh-cog.wh-holo.item .ix .weapon-props-head .wr-label {
+  font-family: var(--cs-f-ui) !important;
+  color: var(--cs-muted) !important;
+  letter-spacing: 0.1em !important;
+}
+
+/* ── 5. Поля ввода и текстовые области (9-slice лотки --rt-chat-well-url) ── */
+html .application.wh-cog.wh-holo.item .ix :is(input[type="text"], input[type="number"], input[type="search"], textarea):not(.ix-name) {
+  min-height: 28px !important;
+  padding: 2px 8px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-body) !important;
+}
+html .application.wh-cog.wh-holo.item .ix input[type="number"]:not(.ix-name) {
+  font-family: var(--cs-f-num) !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+}
+html .application.wh-cog.wh-holo.item .ix textarea.item-textarea {
+  padding: 6px 10px !important;
+  line-height: 1.5 !important;
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog.wh-holo.item .ix :is(input, textarea):not(.ix-name):focus {
+  outline: none !important;
+  filter: brightness(1.16) drop-shadow(0 0 5px var(--cs-glow)) !important;
+}
+
+/* Выпадающие списки <select> — ОТДЕЛЬНЫМ селектором с видимой золотой стрелкой! */
+html .application.wh-cog.wh-holo.item .ix select {
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 2px 24px 2px 8px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 56%, #000) !important;
+  border-radius: 2px !important;
+  border-image: none !important;
+  background-color: var(--cs-bg-0) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23e8ca82' d='M1.2 1.2L6 6.2l4.8-5z'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 7px center !important;
+  background-size: 9px 6px !important;
+  -webkit-appearance: none !important;
+          appearance: none !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85) !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
+  cursor: pointer;
+}
+html .application.wh-cog.wh-holo.item .ix select:hover,
+html .application.wh-cog.wh-holo.item .ix select:focus {
+  border-color: var(--cs-rim-hi) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85), 0 0 8px var(--cs-glow) !important;
+  outline: none !important;
+}
+html .application.wh-cog.wh-holo.item .ix select option,
+html .application.wh-cog.wh-holo.item .ix select optgroup {
+  background-color: var(--cs-bg-1) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+/* ── 6. Секции свойств, профили оружия, чипы, кибер-защита и кованые кнопки ── */
+html .application.wh-cog.wh-holo.item .ix :is(.weapon-props-section, .weapon-profiles, .wprofile-card) {
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  padding: 6px 8px !important;
+}
+html .application.wh-cog.wh-holo.item .ix .wprofiles-head {
+  color: var(--cs-rim-hi) !important;
+  font-family: var(--cs-f-title) !important;
+  letter-spacing: 0.1em !important;
+}
+html .application.wh-cog.wh-holo.item .ix .wprop-chip {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 2px 6px 2px 9px !important;
+}
+html .application.wh-cog.wh-holo.item .ix .wprop-chip:hover {
+  filter: brightness(1.16) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo.item .ix .wprop-chip input {
+  min-height: 20px !important;
+  height: 20px !important;
+  padding: 0 3px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 45%, #000) !important;
+  border-image: none !important;
+  background: rgba(0, 0, 0, 0.72) !important;
+  font-family: var(--cs-f-num) !important;
+}
+
+/* Кованые кнопки внутри листа предмета */
+html .application.wh-cog.wh-holo.item .ix button:not(.wprop-remove):not(.ix-chip-del):not(.aprop-remove):not(.wprofile-prop-remove):not(.shipprop-remove):not(.wbuff-remove):not(.cg-raw),
+html .application.wh-cog.wh-holo.item .ix a.wprofile-add {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px;
+  min-height: 28px !important;
+  padding: 2px 10px !important;
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+html .application.wh-cog.wh-holo.item .ix button:not(.wprop-remove):not(.ix-chip-del):not(.aprop-remove):not(.wprofile-prop-remove):not(.shipprop-remove):not(.wbuff-remove):not(.cg-raw):hover,
+html .application.wh-cog.wh-holo.item .ix a.wprofile-add:hover {
+  color: #ffffff !important;
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo.item .ix input[type="checkbox"] {
+  accent-color: var(--cs-rim-hi);
+}

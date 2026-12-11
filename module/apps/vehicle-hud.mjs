@@ -8,6 +8,7 @@
 import { CREW_ROLES, CHASSIS_TYPES, CHASSIS_NOTES } from "../constants/vehicle.mjs";
 import { showRamDialog, showTerrainDialog, showRepairDialog } from "../combat/vehicle.mjs";
 import { formatTraitRating } from "../sheets/vehicle/context.mjs";
+import { resolveHudWeaponIcon } from "../helpers/hud-icons.mjs";
 
 const SYSTEM = "warhammer-dbc";
 export const VEH_TPL = `systems/${SYSTEM}/templates/apps/vehicle-hud.hbs`;
@@ -52,7 +53,7 @@ export function vehicleHudData(actor) {
     const cur = Number(s.magazineCur) || 0, max = Number(s.magazineMax) || 0;
     const op = stations.find(x => x.id === vm.stationId);
     return {
-      id: i.id, name: i.name, img: i.img, isMelee,
+      id: i.id, name: i.name, img: resolveHudWeaponIcon(i), isMelee,
       damage: s.damage || "—", pen: s.penetration || 0, range: s.range || 0,
       cur: (cur > 9999 || max > 9999) ? "∞" : cur, max: max > 9999 ? "∞" : max,
       magPct: pct(cur, max), empty: !isMelee && max > 0 && cur <= 0,
@@ -106,9 +107,13 @@ export function vehicleHudData(actor) {
     d.flickerfield || d.traitFlags?.flickerfield
     || actor.items.some(i => (i.type === "vehicleTrait" || (i.type === "vehicleGear" && i.system?.active !== false)) && i.system?.effects?.flickerfield)
   );
+  const rawVehImg = String(actor.img || "");
+  const vehImg = (!rawVehImg || /mystery-man\.svg|actor-icons\/vehicle\.svg/i.test(rawVehImg))
+    ? "systems/warhammer-dbc/assets/rogue-trader/icons/rt-vehicle-tank.webp"
+    : rawVehImg;
   return {
     vehicle: true, drawer,
-    id: actor.id, name: actor.name, img: actor.img, cls: sys.vehicleClass || "",
+    id: actor.id, name: actor.name, img: vehImg, cls: sys.vehicleClass || "",
     struct: {
       value: sVal, max: sMax, crit: Number(st.critical) || 0, color: barColor(sPct), dead: sMax > 0 && sVal <= 0,
       segs: Array.from({ length: segN }, (_, i) => ({ on: sMax > 0 && i < Math.ceil(Math.max(0, sVal) / sMax * segN) }))

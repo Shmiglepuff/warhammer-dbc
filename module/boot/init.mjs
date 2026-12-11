@@ -27,6 +27,7 @@ import { registerThroneHooks } from "../loyalists/fate.mjs";
 import { registerLoyalistMechanics } from "../loyalists/boot.mjs";
 import { registerTalentAptFix } from "../seed/talent-apt-fix.mjs";
 import { registerHandlebarsHelpers } from "../helpers/handlebars.mjs";
+import { registerSidebarRailSettings, applySidebarRail } from "../ui/sidebar-rail.mjs";
 import { HOT_TEMPLATES, ensureTemplates, scheduleDeferredTemplateWarmup } from "../helpers/template-loader.mjs";
 import { installPackCache } from "../helpers/pack-cache.mjs";
 import { installPerf } from "../helpers/perf.mjs";
@@ -276,6 +277,8 @@ Hooks.once("init", () => {
       import("../nightlords/widget.mjs").then(m => m.refreshFearHud()).catch(() => {});
     }
   });
+  registerSidebarRailSettings();
+  try { applySidebarRail(); } catch { /* до готовности DOM */ }
 
   // Корабельный Апотекарион Астартес (DoomBC Core, стр. 485–490): тумблеры переключения модулей.
   const _refreshShipSheets = () => {

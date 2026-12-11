@@ -4,7 +4,7 @@
 import { DRUG_CATEGORIES, DRUG_DELIVERY, DRUG_CHAR_KEYS,
          GEAR_CATEGORIES, TOOL_CATEGORIES,
          RIG_COMFORT, RIG_SLOT_SIZES }           from "../../constants/items.mjs";
-import { implantMech, formatImplantAutoChips }     from "../../constants/implant-mechanics.mjs";
+import { implantMech, formatImplantAutoChips, resolveActorFrameState } from "../../constants/implant-mechanics.mjs";
 import { DISEASE_GODS, DISEASE_TYPES, BLOOM_STRAINS } from "../../constants/diseases.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF }          from "../../constants/skills.mjs";
 import { CHARACTERISTICS, APTITUDES }            from "../../constants/characteristics.mjs";
@@ -34,7 +34,8 @@ export function applyCharacterContext(item, context) {
       sys.shield = { enabled: false, status: "inactive", currentRating: 0 };
     }
     const mech   = implantMech(item.name, item.system?.category);
-    const auto   = typeof formatImplantAutoChips === "function" ? (formatImplantAutoChips(item) || []) : [];
+    const frameState = item.parent ? resolveActorFrameState(item.parent) : null;
+    const auto   = typeof formatImplantAutoChips === "function" ? (formatImplantAutoChips(item, { frameState }) || []) : [];
     const traits = mech?.traits || [];
     const skills = mech?.skills || [];
     const q      = (mech?.q && Object.keys(mech.q).length) ? mech.q : null;

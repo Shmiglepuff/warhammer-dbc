@@ -12,7 +12,7 @@
   --ok: var(--c-5fd39a); --bad: #ff5a4d; --warn: var(--c-ffbf52);
   --fl: var(--wf-label, "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif);
   --fe: var(--wf-engrave, "Palatino Linotype", "Book Antiqua", Palatino, serif);
-  --fd: var(--wf-data, Consolas, "Lucida Console", monospace);
+  --fd: var(--wf-data, "WH Tektur", sans-serif);
   --t: var(--c-5fd39a);
   position: absolute; inset: 0; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); color: var(--bone); font-family: var(--fl);
   background: radial-gradient(ellipse at 70% -10%, color-mix(in srgb, var(--t) 12%, transparent), transparent 60%), linear-gradient(180deg, var(--c-120d14), var(--c-07050a));

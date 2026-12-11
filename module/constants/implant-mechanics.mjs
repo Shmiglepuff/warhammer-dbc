@@ -30,6 +30,8 @@
 // Качество «Железа» → модификатор к тесту активации Техночуда и к I в формулах.
 export const IRON_TEST_MOD = { poor: -10, common: 0, good: 5, best: 10, artisan: 10 };
 export const QUALITY_ORDER = { poor: 0, common: 1, good: 2, best: 3, artisan: 4 };
+export const QUALITY_LADDER = Object.freeze(["poor", "common", "good", "best"]);
+
 export function ironModForQuality(q) {
   const k = String(q || "common").trim().toLowerCase();
   return IRON_TEST_MOD[k] ?? 0;
@@ -39,6 +41,302 @@ export function leastQuality(qualities = []) {
   if (!qualities.length) return null;
   const rank = (q) => QUALITY_ORDER[String(q || "common").trim().toLowerCase()] ?? 1;
   return qualities.reduce((a, b) => (rank(b) < rank(a) ? b : a));
+}
+
+/** Сдвинуть Качество импланта вверх/вниз по шкале poor → common → good → best (artisan сохраняется). */
+export function bumpImplantQuality(quality, steps = 1) {
+  const raw = String(quality || "common").trim().toLowerCase();
+  if (raw === "artisan") return "artisan";
+  const baseIdx = QUALITY_LADDER.indexOf(raw);
+  const idx = baseIdx >= 0 ? baseIdx : 1;
+  const next = Math.max(0, Math.min(QUALITY_LADDER.length - 1, idx + (Number(steps) || 0)));
+  return QUALITY_LADDER[next];
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  Фреймы Механикум (DoomBC Core, стр. 273–274)
+// ════════════════════════════════════════════════════════════════════════
+export const MECHANICUS_FRAME_DEFS = Object.freeze({
+  hominis:     Object.freeze({ id: "hominis",     ru: "Хоминис",       en: "Hominis",     re: /^(?:hominis|хоминис)(?:\s*\/|\s*$)/i,           overlay: false, compatibleWithMaximus: false }),
+  engineseer:  Object.freeze({ id: "engineseer",  ru: "Технопровидец", en: "Engineseer",  re: /^(?:engineseer|технопровидец)(?:\s*\/|\s*$)/i,  overlay: false, compatibleWithMaximus: true }),
+  explorator:  Object.freeze({ id: "explorator",  ru: "Эксплоратор",   en: "Explorator",  re: /^(?:explorator|эксплоратор)(?:\s*\/|\s*$)/i,    overlay: false, compatibleWithMaximus: true }),
+  factor:      Object.freeze({ id: "factor",      ru: "Фактор",        en: "Factor",      re: /^(?:factor|фактор)(?:\s*\/|\s*$)/i,             overlay: false, compatibleWithMaximus: false }),
+  lexmechanic: Object.freeze({ id: "lexmechanic", ru: "Лексмеханик",   en: "Lexmechanic", re: /^(?:lexmechanic|лексмеханик)(?:\s*\/|\s*$)/i,   overlay: false, compatibleWithMaximus: true }),
+  artisan:     Object.freeze({ id: "artisan",     ru: "Ремесленник",   en: "Artisan",     re: /^(?:artisan|ремесленник)(?:\s*\/|\s*$)/i,       overlay: false, compatibleWithMaximus: true }),
+  dominus:     Object.freeze({ id: "dominus",     ru: "Доминус",       en: "Dominus",     re: /^(?:dominus|доминус)(?:\s*\/|\s*$)/i,           overlay: false, compatibleWithMaximus: true }),
+  reductor:    Object.freeze({ id: "reductor",    ru: "Редуктор",      en: "Reductor",    re: /^(?:reductor|редуктор)(?:\s*\/|\s*$)/i,         overlay: false, compatibleWithMaximus: true }),
+  xenarite:    Object.freeze({ id: "xenarite",    ru: "Ксенарит",      en: "Xenarite",    re: /^(?:xenarite|ксенарит)(?:\s*\/|\s*$)/i,         overlay: false, compatibleWithMaximus: true }),
+  maximus:     Object.freeze({ id: "maximus",     ru: "Максимус",      en: "Maximus",     re: /^(?:maximus|максимус)(?:\s*\/|\s*$)/i,          overlay: true,  compatibleWithMaximus: false })
+});
+
+const _FRAME_LIST = Object.values(MECHANICUS_FRAME_DEFS);
+const _DOMINUS_CHASSIS_LEGS_RE = /tracked|гусениц|arachnid|арахнид|serpentine|серпентин/i;
+const _ABEYANT_NAME_RE = /\babeyant\b|абейянт/i;
+
+function _readItemFlag(item, key) {
+  if (!item) return undefined;
+  if (typeof item.getFlag === "function") return item.getFlag("warhammer-dbc", key);
+  return item.flags?.["warhammer-dbc"]?.[key];
+}
+
+function _isInstalledImplantItem(item) {
+  if (!item || (item.type !== "implant" && item.type !== "cybernetic")) return false;
+  return Boolean(_readItemFlag(item, "installed"));
+}
+
+function _extractItemsArray(actorOrItems) {
+  if (!actorOrItems) return [];
+  if (Array.isArray(actorOrItems)) return actorOrItems;
+  const raw = actorOrItems.items ?? actorOrItems;
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw.values === "function") return [...raw.values()];
+  if (typeof raw[Symbol.iterator] === "function") return [...raw];
+  return [];
+}
+
+/** Определить ID фрейма Механикум по предмету или названию (или null). */
+export function identifyMechanicusFrame(itemOrName) {
+  if (!itemOrName) return null;
+  let rawName = "";
+  if (typeof itemOrName === "string") {
+    rawName = itemOrName;
+  } else if (typeof itemOrName === "object") {
+    if (itemOrName.type && itemOrName.type !== "implant" && itemOrName.type !== "cybernetic") return null;
+    rawName = String(itemOrName.name || "");
+  }
+  const clean = rawName.trim().replace(/^(?:frame|фрейм)\s+/i, "");
+  if (!clean) return null;
+  for (const def of _FRAME_LIST) {
+    if (def.re.test(clean)) return def.id;
+  }
+  return null;
+}
+
+/** Является ли предмет/имя фреймом Механикум. */
+export function isMechanicusFrame(itemOrName) {
+  return Boolean(identifyMechanicusFrame(itemOrName));
+}
+
+/** Получает ли предмет +1 Качество от фрейма Максимус (вся бионика и кибернетика, кроме фреймов и биоимплантов). */
+export function isQualityBoostEligible(item) {
+  if (!item || (item.type !== "implant" && item.type !== "cybernetic")) return false;
+  if (isMechanicusFrame(item)) return false;
+  const cat = String(item.system?.category || "").trim().toLowerCase();
+  if (cat === "bioimplant") return false;
+  return true;
+}
+
+/** Эффективное Качество импланта с учётом +1 Качества от фрейма Максимус. */
+export function effectiveImplantQuality(item, qualityBoost = 0) {
+  const raw = String(item?.system?.quality || "common").trim().toLowerCase();
+  const norm = (raw === "poor" || raw === "common" || raw === "good" || raw === "best" || raw === "artisan")
+    ? raw
+    : "common";
+  if ((Number(qualityBoost) || 0) > 0 && isQualityBoostEligible(item)) {
+    return bumpImplantQuality(norm, Number(qualityBoost) || 0);
+  }
+  return norm;
+}
+
+/** Активен ли переключатель импланта (уважает mech.toggle.defaultActive). */
+export function isImplantToggleActive(item, mech = null) {
+  const resolved = mech || implantMech(item?.name, item?.system?.category);
+  const flag = _readItemFlag(item, "techActive");
+  if (resolved?.toggle?.defaultActive) return flag !== false;
+  return Boolean(flag);
+}
+
+/**
+ * Свести активное состояние фреймов Механикум для актора (или массива предметов).
+ * Учитывает наложение «Максимус» поверх совместимого базового фрейма,
+ * нивелирование штрафов, переключатель Эксплоратора, ноги Доминуса и бонусы ресурсов.
+ */
+export function resolveActorFrameState(actorOrItems) {
+  const items = _extractItemsArray(actorOrItems);
+  let baseFrame = null;
+  let baseItem = null;
+  let hasMaximus = false;
+  let maximusItem = null;
+  let hasDominusChassisLegs = false;
+  let hasActiveAbeyant = false;
+
+  for (const it of items) {
+    if (!_isInstalledImplantItem(it)) continue;
+    const nm = String(it.name || "");
+    const fid = identifyMechanicusFrame(it);
+    if (fid === "maximus") {
+      hasMaximus = true;
+      maximusItem = it;
+    } else if (fid) {
+      // Если вдруг стоят и Хоминис, и специализированный фрейм — приоритет специализированному.
+      if (!baseFrame || baseFrame === "hominis") {
+        baseFrame = fid;
+        baseItem = it;
+      }
+    }
+    if (String(it.system?.category || "").toLowerCase() === "bionic" && _DOMINUS_CHASSIS_LEGS_RE.test(nm)) {
+      hasDominusChassisLegs = true;
+    }
+    if (_ABEYANT_NAME_RE.test(nm) && _readItemFlag(it, "techActive") !== false) {
+      hasActiveAbeyant = true;
+    }
+  }
+
+  const baseDef = baseFrame ? MECHANICUS_FRAME_DEFS[baseFrame] : null;
+  const maximusCompatible = Boolean(hasMaximus && (!baseDef || baseDef.compatibleWithMaximus));
+  const maximusIncompatibleBase = Boolean(hasMaximus && baseDef && !baseDef.compatibleWithMaximus);
+  const penaltiesNegated = Boolean(hasMaximus && baseDef && baseDef.compatibleWithMaximus);
+
+  const exploratorFlag = baseFrame === "explorator" ? _readItemFlag(baseItem, "techActive") : undefined;
+  const exploratorActive = baseFrame === "explorator"
+    ? (penaltiesNegated ? true : exploratorFlag !== false)
+    : false;
+
+  const cognitionMaxMod = hasMaximus ? 5 : 0;
+  const cognitionRegenMod = (baseFrame === "lexmechanic" ? 1 : 0)
+    + (baseFrame === "explorator" && exploratorActive && !penaltiesNegated ? -1 : 0);
+  const energyMaxMod = (hasMaximus ? 5 : 0)
+    + (baseFrame === "lexmechanic" && !penaltiesNegated ? -2 : 0);
+  const compBonusMod = (baseFrame === "explorator" && exploratorActive && !penaltiesNegated) ? -20 : 0;
+  const nimbleRating = hasMaximus ? 10 : 0;
+  const qualityBoost = hasMaximus ? 1 : 0;
+  const runEqualsCharge = Boolean(baseFrame === "artisan" && !penaltiesNegated);
+  const noHalfInfoWarding = Boolean(baseFrame === "artisan");
+  const freeXenoosphere = Boolean(baseFrame === "xenarite");
+  const slavoslovieRatingMod = (baseFrame === "engineseer" && !penaltiesNegated) ? 1 : 0;
+  const nooAnimaCogCostMod = (baseFrame === "engineseer" && !penaltiesNegated) ? 1 : 0;
+  const sizeNonSpdMod = (baseFrame === "reductor" && !penaltiesNegated) ? 1 : 0;
+  const dominusAgPenalty = (baseFrame === "dominus" && !penaltiesNegated && !hasDominusChassisLegs && !hasActiveAbeyant)
+    ? -20
+    : 0;
+  const friendlyCyberneticExcellence = Boolean(baseFrame === "dominus");
+  const friendlyXenosExoticWeapon = Boolean(baseFrame === "xenarite");
+
+  const summaryTags = [];
+  if (cognitionMaxMod) summaryTags.push(`+${cognitionMaxMod}⚙ макс.`);
+  if (cognitionRegenMod) summaryTags.push(`${cognitionRegenMod > 0 ? "+" : ""}${cognitionRegenMod}⚙/Ход`);
+  if (energyMaxMod) summaryTags.push(`${energyMaxMod > 0 ? "+" : ""}${energyMaxMod}⚡ макс.`);
+  if (compBonusMod) summaryTags.push(`${compBonusMod} Компенсатор`);
+  if (nimbleRating) summaryTags.push(`Nimble (${nimbleRating})`);
+  if (qualityBoost) summaryTags.push(`+${qualityBoost} Качество аугметики`);
+  if (penaltiesNegated) summaryTags.push("Штрафы базового фрейма сняты");
+  if (dominusAgPenalty) summaryTags.push(`${dominusAgPenalty} A (пешком)`);
+  if (runEqualsCharge) summaryTags.push("Бег = Натиск");
+  if (noHalfInfoWarding) summaryTags.push("Инфограждение без ÷2");
+  if (freeXenoosphere) summaryTags.push("Ксеноосфера 0⚙");
+  if (slavoslovieRatingMod) summaryTags.push(`+${slavoslovieRatingMod} рейтинг Славословий`);
+  if (nooAnimaCogCostMod) summaryTags.push(`+${nooAnimaCogCostMod}⚙ Ноо/Анима`);
+  if (sizeNonSpdMod) summaryTags.push(`+${sizeNonSpdMod} Размер (не SPD)`);
+  if (baseFrame === "explorator" && exploratorActive) summaryTags.push("+30 Awareness");
+  if (baseFrame === "explorator" && !exploratorActive) summaryTags.push("Системы Эксплоратора выкл.");
+  if (baseFrame === "artisan" && !penaltiesNegated) summaryTags.push("−10 Уклонение");
+
+  return {
+    baseFrame,
+    baseDef,
+    baseItem,
+    hasMaximus,
+    maximusItem,
+    maximusCompatible,
+    maximusIncompatibleBase,
+    penaltiesNegated,
+    exploratorActive,
+    hasDominusChassisLegs,
+    hasActiveAbeyant,
+    cognitionMaxMod,
+    cognitionRegenMod,
+    energyMaxMod,
+    compBonusMod,
+    nimbleRating,
+    qualityBoost,
+    runEqualsCharge,
+    noHalfInfoWarding,
+    freeXenoosphere,
+    slavoslovieRatingMod,
+    nooAnimaCogCostMod,
+    sizeNonSpdMod,
+    dominusAgPenalty,
+    friendlyCyberneticExcellence,
+    friendlyXenosExoticWeapon,
+    summaryTags
+  };
+}
+
+/** Дополнительные чипы механик для конкретного предмета-фрейма (помимо числовых system.effects). */
+export function formatFrameExtraChips(item, frameState = null) {
+  const fid = identifyMechanicusFrame(item);
+  if (!fid) return [];
+  const negated = Boolean(frameState?.penaltiesNegated && fid !== "maximus");
+  const chips = [];
+  switch (fid) {
+    case "engineseer":
+      chips.push("−2ч Крафт/ремонт");
+      if (!negated) {
+        chips.push("+1 рейтинг Славословий");
+        chips.push("+1⚙ Ноо/Анима");
+      }
+      break;
+    case "explorator": {
+      const active = frameState ? frameState.exploratorActive : (_readItemFlag(item, "techActive") !== false);
+      if (active) {
+        chips.push("+30 Awareness");
+        chips.push("Обзор 360°");
+        if (!negated) {
+          chips.push("−1⚙/Ход");
+          chips.push("−20 Компенсатор");
+        }
+      } else {
+        chips.push("Обзор 360° (системы выкл.)");
+      }
+      break;
+    }
+    case "factor":
+      chips.push("+10 соц. (не-Механикум)");
+      chips.push("Маскировка бионики");
+      break;
+    case "lexmechanic":
+      chips.push("+1⚙/Ход");
+      chips.push("Infused Knowledge");
+      if (!negated) chips.push("−2⚡ макс.");
+      break;
+    case "artisan":
+      chips.push("Инфограждение без ÷2");
+      chips.push("+10 Крафт (порты)");
+      if (!negated) {
+        chips.push("−10 Уклонение");
+        chips.push("Бег = Натиск");
+      }
+      break;
+    case "dominus":
+      chips.push("+1 полуд. (Команд./Прицел.)");
+      chips.push("+1⚙/Ход (Cognis)");
+      chips.push("Cybernetic Excellence друж.");
+      if (!negated && (!frameState || frameState.dominusAgPenalty < 0)) {
+        chips.push("−20 A пешком");
+      }
+      break;
+    case "reductor":
+      chips.push("Arcing авто за 1⚙");
+      chips.push("Усиление техники за 2⚙");
+      if (!negated) chips.push("+1 Размер (не SPD)");
+      break;
+    case "xenarite":
+      chips.push("Ксеноосфера 0⚙");
+      chips.push("For.Lore (Xenos) +0");
+      if (!negated) chips.push("−20 соц. / −40 Команд.");
+      break;
+    case "maximus":
+      chips.push("+5⚙ макс.");
+      chips.push("+5⚡ макс.");
+      chips.push("Nimble (10)");
+      chips.push("+1 Качество аугметики");
+      chips.push("Снимает штрафы фрейма");
+      break;
+    default:
+      break;
+  }
+  return chips;
 }
 
 export const IMPLANT_MECH = [
@@ -152,8 +450,9 @@ export const IMPLANT_MECH = [
     q: { poor: "15 минут медитации на +1⚡.", good: "1 минута.", best: "2 Хода." } },
 
   { re: /flesh furnace|печь плоти/i,
-    toggle: { label: "Печь Плоти активна", note: "Пока активна: +1⚡/час, но 1 приём пищи или 1 Усталость (несбрасываемая тратой ⚡) в час." },
+    toggle: { label: "Печь Плоти активна", note: "Пока активна: +1⚡/час и бонус Компенсатора, но 1 приём пищи или 1 Усталость (несбрасываемая тратой ⚡) в час." },
     compensator: { poor: 0, common: 10, good: 10, best: 15 },
+    compensatorRequiresToggle: true,
     note: "R:1. Химический реактор в ЖКТ. Активна → +1⚡/час и +10 на тесты Компенсатора. Бесполезна для полных киборгов.",
     q: { poor: "не даёт бонуса на Компенсатор.", good: "восстанавливает каждые 30 минут вместо часа.", best: "как Good.Q, но +15 вместо +10 на Компенсатор." } },
 
@@ -244,72 +543,118 @@ export const IMPLANT_MECH = [
     q: { poor: "2 Успеха.", good: "4 Успеха.", best: "5 Успехов." } },
 
   { re: /embedded refractor|встроен[а-яё]* рефрактор/i,
-    note: "R:2. Технологический щит-купол 1-35/10, совместим с другим тех-щитом без взаимной перегрузки (высший рейтинг). Реактивация после перегрузки: 1⚡+3⚡ свободным действием. Расширение купола до 3м: 1⚡ (не от атак изнутри).",
+    note: "R:2. Технологический щит-купол 1-35/10, совместим с другим тех-щитом без взаимной перегрузки (высший рейтинг). Реактивация после перегрузки: 1⚡+3⚙ свободным действием. Расширение купола до 3м: 1⚙ (не от атак изнутри).",
     q: { poor: "не расширяется, 1-35/20.", good: "1-40/5 без расширения.", best: "1-45/1 без расширения, 1-35/1 расширен." } },
 
   { re: /energeia enhancer|энергейя усилител/i,
     note: "R:2. При выстреле из лаз/плазма/оружия Механикум в бионике: 1/2/3⚡ (по RoF) → +1 кубик урона и −1 Надёжность на выстрел. Quad/Maximal/Storm/Twin-Linked умножают расход.",
-    q: { poor: "−2 Надёжность вместо −1 и +1⚡ на активацию.", good: "не уменьшает Надёжность.", best: "как Good.Q + свойство Extreme (9/−1)." } },
+    q: { poor: "−2 Надёжность вместо −1 и +1⚙ на активацию.", good: "не уменьшает Надёжность.", best: "как Good.Q + свойство Extreme (9/−1)." } },
 
   { re: /excursion field|прогулочн[а-яё]* поле/i,
-    toggle: { label: "Прогулочное Поле активно", note: "Аура до 5м: чистый воздух, очистка от ядов/дыма/болезней, стоп ветра/мусора, фон. радиация −3. Активация 2⚡, поддержка 1⚡/Ход (Процесс)." },
-    note: "R:2. Защитная аура среды. Активация 2⚡, Процесс 1⚡/Ход.",
-    q: { poor: "не создаёт воздух в вакууме/непригодной атмосфере, без защиты от радиации.", good: "Flyer (3) в невесомости, полный блок фон. радиации.", best: "как Good.Q, но не тратит ⚡." } },
+    toggle: { label: "Прогулочное Поле активно", note: "Аура до 5м: чистый воздух, очистка от ядов/дыма/болезней, стоп ветра/мусора, фон. радиация −3. Активация 2⚙, поддержка 1⚙/Ход (Процесс)." },
+    note: "R:2. Защитная аура среды. Активация 2⚙, Процесс 1⚙/Ход.",
+    q: { poor: "не создаёт воздух в вакууме/непригодной атмосфере, без защиты от радиации.", good: "Flyer (3) в невесомости, полный блок фон. радиации.", best: "как Good.Q, но не тратит ⚙." } },
 
   { re: /fabrication module|модуль фабрикаци/i,
     note: "R:2. Мини-кузница: не нужны материалы для ремонта/модификации/Крафта предметов/техники/Machine Размером до 1 (кроме особо редких — адамантий/психокристаллы).",
     q: { poor: "только металлы и пластики.", good: "+5 на тесты, где используются материалы.", best: "+10." } },
 
   { re: /gyroscopic anchors|гироскопическ[а-яё]* якор/i,
-    note: "R:2. Потратить 2⚡: Встать свободным действием (даже вне Хода), проигнорировать Сбивание/смещение против воли (кроме телепортации), или на 1 Раунд игнорировать штрафы за нестабильную платформу.",
-    q: { poor: "3⚡.", good: "1⚡.", best: "раз/Раунд бесплатно, далее 1⚡." } },
+    note: "R:2. Потратить 2⚙: Встать свободным действием (даже вне Хода), проигнорировать Сбивание/смещение против воли (кроме телепортации), или на 1 Раунд игнорировать штрафы за нестабильную платформу.",
+    q: { poor: "3⚙.", good: "1⚙.", best: "раз/Раунд бесплатно, далее 1⚙." } },
 
   { re: /manus poenae|манус поэна/i,
-    note: "R:2. Турель с грав-суспензорами: длинная винтовка/винтовка/пистолет получает Cognis и Independent. Не-пистолет стреляет только при активации Cognis тратой 1⚡.",
-    q: { poor: "активация Cognis 2⚡.", good: "стреляет из любого оружия без активации.", best: "как Good.Q, активация Cognis 0⚡." } },
+    note: "R:2. Турель с грав-суспензорами: длинная винтовка/винтовка/пистолет получает Cognis и Independent. Не-пистолет стреляет только при активации Cognis тратой 1⚙.",
+    q: { poor: "активация Cognis 2⚙.", good: "стреляет из любого оружия без активации.", best: "как Good.Q, активация Cognis 0⚙." } },
 
   { re: /noise reductor|шумов[а-яё]* редуктор/i,
-    note: "R:2. Свободным действием 1⚡ → Трейт Sonar Sense до начала следующего Хода.",
-    q: { poor: "активация 2⚡.", good: "+10 слух, даже когда не включён.", best: "+20 слух, всегда активен без ⚡." } },
+    note: "R:2. Свободным действием 1⚙ → Трейт Sonar Sense до начала следующего Хода.",
+    q: { poor: "активация 2⚙.", good: "+10 слух, даже когда не включён.", best: "+20 слух, всегда активен без ⚙." } },
 
   { re: /omnion shield|омнион[а-яё]* щит/i,
     note: "R:2. Нейтрализует ионизирующую радиацию в куполе: иммунитет к фон. радиации и Rad, но свои сенсоры радиации ничего не засекают.",
     q: { poor: "только фон. радиация, не свойство Rad.", good: "не мешает сенсорам радиации.", best: "как Good.Q + защищает всех в 5м (радиус меняется свободным действием раз/Ход)." } },
 
   { re: /blade of elder samael|клинок старца саму/i,
-    note: "R:3. При попадании рукопашной/безоружной атакой рукой (до Уклонений): 2⚡+3⚡ → всем попаданиям +10 Pen, Extreme (9/−1), Power Field, Lance и −15 к рейтингу тех-щитов цели (до порога перегрузки).",
-    q: { poor: "3⚡/5⚡.", good: "2⚡/1⚡.", best: "1⚡/0⚡." } },
+    note: "R:3. При попадании рукопашной/безоружной атакой рукой (до Уклонений): 2⚡+3⚙ → всем попаданиям +10 Pen, Extreme (9/−1), Power Field, Lance и −15 к рейтингу тех-щитов цели (до порога перегрузки).",
+    q: { poor: "3⚡/5⚙.", good: "2⚡/1⚙.", best: "1⚡/0⚙." } },
 
   { re: /cage of elder taxiarch|клеть старца такси/i,
     note: "R:3. Любой Haywire −2. Раз/Ход свободным действием 1⚡ → удвоить для себя (−4 Haywire) и расширить обычный эффект на всех в 3м до начала следующего Хода.",
     q: { poor: "только пассивный эффект.", good: "активируется вне Хода как реакция на попадание в Haywire, без траты Реакций.", best: "как Good.Q, −3/−6 Haywire." } },
 
   { re: /heart of elder stephanus|сердце старца стеф/i,
-    note: "R:3. +2 AP на всех частях (авто через эффекты). При непоглощённом уроне — потратить любое число ⚡: +5 AP за каждую против ЭТОГО попадания (не всей атаки).",
-    q: { poor: "3 AP за ⚡.", good: "7 AP за ⚡.", best: "10 AP за ⚡." } },
+    note: "R:3. +2 AP на всех частях (авто через эффекты). При непоглощённом уроне — потратить любое число ⚙: +5 AP за каждую против ЭТОГО попадания (не всей атаки).",
+    q: { poor: "3 AP за ⚙.", good: "7 AP за ⚙.", best: "10 AP за ⚙." } },
 
   { re: /strings of elder sophos|нити старца соф/i,
-    note: "R:3. Попав рукопашной мехадендритом (можно без урона) по цели с Machine/Имплантами Механикум/Латами Скитарии/в силовой броне: +10 на все Техночудеса против неё до разрыва контакта. Контакт 3+ мехадендритами с генерирующей ⚡ целью — она генерирует на 1 меньше, персонаж +1⚡ в начале её Хода.",
-    q: { poor: "+5, без «воровства» ⚡.", good: "воровство при 2 мехадендритах (2⚡ при 5+).", best: "как Good.Q + +3 за контакт на прочие тесты против цели." } },
+    note: "R:3. Попав рукопашной мехадендритом (можно без урона) по цели с Machine/Имплантами Механикум/Латами Скитарии/в силовой броне: +10 на все Техночудеса против неё до разрыва контакта. Контакт 3+ мехадендритами с генерирующей ⚙ целью — она генерирует на 1⚙ меньше, персонаж +1⚙ в начале её Хода.",
+    q: { poor: "+5, без «воровства» ⚙.", good: "воровство при 2 мехадендритах (2⚙ при 5+).", best: "как Good.Q + +3 за контакт на прочие тесты против цели." } },
 
   { re: /\babeyant\b|абейянт/i,
+    toggle: { label: "Подключён к Абейянту", defaultActive: true, note: "Свободным действием раз/Ход: подключение даёт Flyer, Размер мин. 1, +2⚙ и +1⚡/Ход (Poor: +1⚙/+0⚡), +20 Компенсаторы, перебросы Техночудес/Tech-Use." },
     compensator: { poor: 0, common: 20, good: 20, best: 20 },
-    gen: [{ res: "energy", amount: 2, action: "free", label: "Абейянт: +2⚡ (подключение)" },
+    compensatorRequiresToggle: true,
+    cognitionRegen: { poor: 1, common: 2, good: 2, best: 2 },
+    cognitionRegenRequiresToggle: true,
+    gen: [{ res: "cognition", amount: 2, action: "turn", label: "Абейянт: +2⚙/Ход" },
           { res: "energy", amount: 1, action: "turn", label: "Абейянт: +1⚡/Ход" }],
     traits: ["Flyer (5)"],
-    note: "R:4. Парящий трон. Подключённый: +2⚡ и +1⚡/Ход, +20 Компенсаторы, переброс Техночудес и встречных Tech-Use; Flyer, +20 аблативных Ран, доп. полудействие на движение. AP до 10 и T.b до 8, если ниже.",
-    q: { poor: "Раны 20/AP 8/T.b 6, +1⚡ и +0/Ход, без бонусов Компенсаторов/перебросов.", good: "Раны 25/AP 12/T.b 9, Flyer (6).", best: "Раны 30/AP 14/T.b 10, Flyer (7)." } },
+    note: "R:4. Парящий трон. Подключённый: +2⚙ и +1⚡/Ход, +20 Компенсаторы, переброс Техночудес и встречных Tech-Use; Flyer, +20 аблативных Ран, доп. полудействие на движение. AP до 10 и T.b до 8, если ниже.",
+    q: { poor: "Раны 20/AP 8/T.b 6, +1⚙/+0⚡ в Ход, без бонусов Компенсаторов/перебросов.", good: "Раны 25/AP 12/T.b 9, Flyer (6).", best: "Раны 30/AP 14/T.b 10, Flyer (7)." } },
 
   { re: /cortex bank|кортикальн[а-яё]* банк/i,
-    gen: [{ res: "energy", amount: 1, action: "turn", label: "Кортикальный Банк: +1⚡/Ход (мозг)" }],
-    note: "R:4. До 3 вторичных мозгов (по 4 Навыка Знаний): доп. броски на эти тесты, лучший результат. Каждый мозг даёт 1⚡ в начале Хода (накопление до 4); ментальным полудействием перенести всю ⚡ мозга себе.",
-    q: { poor: "1 контейнер.", good: "⚡ одного мозга (фикс.) как своя, только на Процессы/Ноосферу.", best: "⚡ одного мозга (фикс.) как своя." } },
+    gen: [{ res: "cognition", amount: 1, action: "turn", label: "Кортикальный Банк: +1⚙/Ход (мозг)" }],
+    note: "R:4. До 3 вторичных мозгов (по 4 Навыка Знаний): доп. броски на эти тесты, лучший результат. Каждый мозг вырабатывает 1⚙ в начале Хода (накопление до 4⚙); ментальным полудействием перенести всю ⚙ мозга себе.",
+    q: { poor: "1 контейнер.", good: "⚙ одного мозга (фикс.) как своя, только на Процессы/Ноосферу.", best: "⚙ одного мозга (фикс.) как своя." } },
 
   { re: /thrall of stone|тралл камня/i, traits: ["Parasite (ИИ)"],
-    note: "R:5. Изуверский ИИ ТЭТ: свободным действием дать команду и время активации — Тралл получает контроль над телом (Parasite). Тралл: WS/BS/I/P/F 95, Unnatural (8) на них, W 50, From Beyond; полная ⚡ в начале Хода, до 4 полудействий (половина — не физические). Крайне опасен для дачи свободы." },
+    note: "R:5. Изуверский ИИ ТЭТ: свободным действием дать команду и время активации — Тралл получает контроль над телом (Parasite). Тралл: WS/BS/I/P/F 95, Unnatural (8) на них, W 50, From Beyond; полная ⚙ в начале Хода, до 4 полудействий (половина — не физические). Крайне опасен для дачи свободы." },
+
+  // ── ФРЕЙМЫ МЕХАНИКУМ (DoomBC Core, стр. 273–274) ─────────────────────────
+  { re: /^(?:(?:frame|фрейм)\s+)?(?:hominis|хоминис)(?:\s*\/|\s*$)/i,
+    frame: "hominis",
+    note: "R:1. Фрейм «по умолчанию» (обычное человеческое тело). Замена внешности или отказ от специализированного фрейма; Ноосферный образ не меняется." },
+  { re: /^(?:(?:frame|фрейм)\s+)?(?:engineseer|технопровидец)(?:\s*\/|\s*$)/i,
+    frame: "engineseer",
+    note: "R:2. +2 AP (тело/руки/ноги), −2ч смены Крафта/ремонта, Манипулятор/Серво-Рука/Серво-Коготь как ассистенты, переброс диагностики. Штраф: +1 рейтинг Славословий (кроме Кибертеургии), +1⚙ к активации Ноотеургии и Аниматеургии." },
+  { re: /^(?:(?:frame|фрейм)\s+)?(?:explorator|эксплоратор)(?:\s*\/|\s*$)/i,
+    frame: "explorator",
+    toggle: { label: "Системы Эксплоратора", defaultActive: true, note: "Свободным действием вкл/выкл: отключение убирает штрафы (−1⚙/Ход, −20 Компенсатор) ценой бонусов (+30 Awareness, +2 SPD, +20 передвижение/температуры), оставляя круговой обзор." },
+    skills: ["+30 Awareness", "+20 передвижение/экстрем. темп."],
+    note: "R:2. +30 Awareness, круговой обзор, +2 SPD, Трудный Ландшафт как обычный, +20 против температур/на передвижение, Навыки +0 при разведке. Штраф: −1⚙/Ход, −20 Компенсаторы." },
+  { re: /^(?:(?:frame|фрейм)\s+)?(?:factor|фактор)(?:\s*\/|\s*$)/i,
+    frame: "factor",
+    skills: ["+10 соц. (не-Механикум)"],
+    note: "R:2. +10 соц. с не-Механикум; раз/сцену Logic vs Scrutiny (+5/Успех). Бионика выглядит как Best.Q или живая. Ограничения: без Энергосистем, ≤4 Технофокуса, ≤2 прочей кибернетики Механикум, ≤2 втяжных мехадендрита (Мехатендрил/Дендрит Лезвие/Оптический)." },
+  { re: /^(?:(?:frame|фрейм)\s+)?(?:lexmechanic|лексмеханик)(?:\s*\/|\s*$)/i,
+    frame: "lexmechanic",
+    traits: ["Infused Knowledge"],
+    skills: ["+10 Знания (вспоминание/Исследования)"],
+    note: "R:2. +1⚙ генерации/Ход, +10 Знания/Исследования, Infused Knowledge, смена Исследований 4ч. Штраф: −2⚡ макс., −3 Раны, −2 T.b поглощения; +20 слуху на обнаружение." },
+  { re: /^(?:(?:frame|фрейм)\s+)?(?:artisan|ремесленник)(?:\s*\/|\s*$)/i,
+    frame: "artisan",
+    skills: ["+10 Крафт (порты)", "−10 Уклонение"],
+    note: "R:3. Интерфейсные порты (+10 Крафт), −2ч Крафт/ремонт, Качество крафта −1 для сложности/Банка, Инфограждение БЕЗ деления Успехов пополам. Штраф: −1 SPD, −10 Уклонение, +1 Размер (атаки/скрытность), Бег = Натиск." },
+  { re: /^(?:(?:frame|фрейм)\s+)?(?:dominus|доминус)(?:\s*\/|\s*$)/i,
+    frame: "dominus",
+    skills: ["+30 опознание оружия/техники/тактики"],
+    note: "R:3. +1/3/2/2 AP, +1 полудействие/Ход (командование/прицеливание), +1 бонусная ⚙/Ход (Cognis), +30 опознание (Знания как +0), Cybernetic Excellence всегда дружественный. Штраф: −20 A пешком (без ног Гусеницы/Арахнид/Серпентин), −20 BS естественными руками." },
+  { re: /^(?:(?:frame|фрейм)\s+)?(?:reductor|редуктор)(?:\s*\/|\s*$)/i,
+    frame: "reductor",
+    note: "R:3. Авто-успех траектории Arcing за 1⚙; трата 2⚙ даёт технике +30/15/10 (Электро-Графты) или +20/10/5 (Ноосфера) на 1 Раунд. Штраф: +1 Размер (кроме SPD), штраф Избирательной атаки в голову снижен до −10." },
+  { re: /^(?:(?:frame|фрейм)\s+)?(?:xenarite|ксенарит)(?:\s*\/|\s*$)/i,
+    frame: "xenarite",
+    note: "R:3. Ксеноосфера без траты ⚙; все For.Lore (Xenos) +0; Exotic Weapon Training (ксенооружие) дружественный (штраф без него −10). Фазовый Якорь (Некроны 3м), Бесконечный Ретранслятор (Эльдар 3м), Генератор Ван-Рихтена (Орки). Штраф: −20 соц. (−40 Командование) вне Механикум/Скитарии." },
+  { re: /^(?:(?:frame|фрейм)\s+)?(?:maximus|максимус)(?:\s*\/|\s*$)/i,
+    frame: "maximus",
+    traits: ["Nimble (10)", "Unnatural T (+2)"],
+    skills: ["+20 соц. через Ноосферу"],
+    note: "R:4. Ставится поверх другого фрейма (кроме Фактор/Хоминис; треб. For.Lore(Mechanicum)+30): сохраняет бонусы и снимает штрафы базового фрейма. +10 Ран, Размер мин. 1, Nimble (10), Unnatural T (+2), +5⚙ макс., +5⚡ макс., +1 к Качеству всей бионики и кибернетики." },
 
   // ── БРОНЯ AP-ИМПЛАНТЫ (числовые) ────────────────────────────────────────
-  // Skitarii War Plate обрабатывается через system.effects (не дублируем).
+  { re: /skitarii war plate|боевые латы скитарии|латы скитарии/i,
+    note: "R:1. Интегрированная броня 6/7/7/5/5 + технологический дефлектор (1–10). Актуаторные Банки работают как Потенциа-Коил на 1⚡ и дают иммунитет к Усталости от бега/марша; встроенный Ноосферный Фид и Черепные Цепи." }
 ];
 
 /** Находит запись механики по имени и категории импланта (или null). */
@@ -411,8 +756,64 @@ export const IMPLANT_QUALITY_RULES = [
     good:   { charBonuses: { bs: 2 }, charValueBonuses: {} },
     best:   { charBonuses: { bs: 2 }, charValueBonuses: {} }
   },
+  {
+    re: /bionic leg|бионическ[а-яё]* нога/i,
+    excludeCategory: "bioimplant",
+    poor:   { speedMod: -1 },
+    common: { speedMod: 0 },
+    good:   { speedMod: 0 },
+    best:   { speedMod: 0 }
+  },
+  {
+    re: /ranger visor|визор[а-яё]* рейнджер/i,
+    excludeCategory: "bioimplant",
+    poor:   { charValueBonuses: { int: -10 } },
+    common: { charValueBonuses: {} },
+    good:   { charValueBonuses: {} },
+    best:   { charValueBonuses: {} }
+  },
+  {
+    re: /aggression module|модул[а-яё]* агресси/i,
+    excludeCategory: "bioimplant",
+    poor:   { charValueBonuses: { int: -10 } },
+    common: { charValueBonuses: {} },
+    good:   { charValueBonuses: {} },
+    best:   { charValueBonuses: {} }
+  },
+  {
+    re: /scapuli superior|скапули супериор/i,
+    excludeCategory: "bioimplant",
+    poor:   { flyer: 10, charValueBonuses: { per: -10, fel: -10 } },
+    common: { flyer: 10, charValueBonuses: {} },
+    good:   { flyer: 10, charValueBonuses: {} },
+    best:   { flyer: 10, charValueBonuses: {} }
+  },
+  {
+    re: /\babeyant\b|абейянт/i,
+    excludeCategory: "bioimplant",
+    poor:   { flyer: 5, sizeMin: 1 },
+    common: { flyer: 5, sizeMin: 1 },
+    good:   { flyer: 6, sizeMin: 1 },
+    best:   { flyer: 7, sizeMin: 1 }
+  },
 
   // ── Биоимпланты Друкхари (строго category === "bioimplant") ──────────────
+  {
+    re: /flesh-?crafted leg|биологическ[а-яё]* нога/i,
+    category: "bioimplant",
+    poor:   { speedMod: -1 },
+    common: { speedMod: 0 },
+    good:   { speedMod: 0 },
+    best:   { speedMod: 0 }
+  },
+  {
+    re: /mind companion|ментальн[а-яё]* спутник/i,
+    category: "bioimplant",
+    poor:   { charValueBonuses: { int: -5, wp: -5, per: -5 } },
+    common: { charValueBonuses: {} },
+    good:   { charValueBonuses: {} },
+    best:   { charValueBonuses: {} }
+  },
   {
     re: /flesh-?crafted heart|биологическ[а-яё]* сердц/i,
     category: "bioimplant",
@@ -646,10 +1047,10 @@ function _findQualityRule(name, category) {
 }
 
 /**
- * Разрешить все числовые эффекты импланта с учётом его Качества и ручных правок.
+ * Разрешить все числовые эффекты импланта с учётом его Качества, фрейма Максимус (+1 Качество / снятие штрафов) и ручных правок.
  * Принимает Foundry Item или plain-объект `{ name, type, system: { category, quality, effects } }`.
  */
-export function resolveImplantEffects(item) {
+export function resolveImplantEffects(item, opts = {}) {
   const out = {
     charBonuses: {},
     unnaturalFloor: {},
@@ -675,6 +1076,8 @@ export function resolveImplantEffects(item) {
 
   const sys = item.system || {};
   const e = sys.effects || {};
+  const frameState = opts?.frameState || null;
+  const qualityBoost = Number(opts?.qualityBoost ?? frameState?.qualityBoost ?? 0) || 0;
 
   // 1) Читаем явные значения из item.system.effects (ручные правки ГМа работают всегда)
   const addMap = (target, stat, val) => {
@@ -724,56 +1127,77 @@ export function resolveImplantEffects(item) {
   out.flyer            = Number(e.flyer) || 0;
   out.reactionsMod     = Number(e.reactionsMod) || 0;
 
-  // 2) Нормализация качества (artisan → best)
-  const rawQ = String(sys.quality || "common").trim().toLowerCase();
-  const q = rawQ === "artisan" ? "best"
-    : (rawQ === "poor" || rawQ === "common" || rawQ === "good" || rawQ === "best") ? rawQ
-    : "common";
+  // 2) Нормализация качества с учётом +1 Качества от фрейма Максимус (artisan → best)
+  const effQ = effectiveImplantQuality(item, qualityBoost);
+  const q = effQ === "artisan" ? "best" : effQ;
 
-  // 3) Правило масштабирования по Качеству (только если не переопределено вручную ГМом)
+  // 3) Особая логика фреймов Механикум и Абейянта (переключатель и снятие штрафов Максимусом)
+  const frameId = identifyMechanicusFrame(item);
+  if (frameId === "explorator") {
+    const active = frameState ? frameState.exploratorActive : (_readItemFlag(item, "techActive") !== false);
+    if (!active && out.speedMod === 2) out.speedMod = 0;
+  }
+  if (frameId && frameId !== "maximus" && frameState?.penaltiesNegated) {
+    if (out.tbAbsorption < 0) out.tbAbsorption = 0;
+    if (out.tbAbsorptionBody < 0) out.tbAbsorptionBody = 0;
+    if (out.woundsBonus < 0) out.woundsBonus = 0;
+    if (out.speedMod < 0) out.speedMod = 0;
+    if (out.initMod < 0) out.initMod = 0;
+    for (const [k, v] of Object.entries(out.charValueBonuses)) {
+      if (v < 0) delete out.charValueBonuses[k];
+    }
+  }
+
+  // 4) Правило масштабирования по Качеству (только если не переопределено вручную ГМом)
   const rule = _findQualityRule(item.name, sys.category);
-  if (!rule) return out;
+  if (rule) {
+    if (rule.synthmuscle) {
+      // Synthmuscle: unnaturalFloor.s = 2 (poor/common) или 4 (good/best) + ag −10 (только good),
+      // если ГМ не задал явный charBonuses/charBonusStat для s вручную.
+      if (!out.charBonuses.s) {
+        const floorS = (q === "good" || q === "best") ? 4 : 2;
+        out.unnaturalFloor.s = Math.max(out.unnaturalFloor.s || 0, floorS);
+        if (q === "good" && out.charValueBonuses.ag === undefined) {
+          out.charValueBonuses.ag = -10;
+        }
+      }
+      return out;
+    }
 
-  if (rule.synthmuscle) {
-    // Synthmuscle: unnaturalFloor.s = 2 (poor/common) или 4 (good/best) + ag −10 (только good),
-    // если ГМ не задал явный charBonuses/charBonusStat для s вручную.
-    if (!out.charBonuses.s) {
-      const floorS = (q === "good" || q === "best") ? 4 : 2;
-      out.unnaturalFloor.s = Math.max(out.unnaturalFloor.s || 0, floorS);
-      if (q === "good" && out.charValueBonuses.ag === undefined) {
-        out.charValueBonuses.ag = -10;
+    const managedKeys = new Set();
+    for (const tier of ["poor", "common", "good", "best"]) {
+      if (rule[tier] && typeof rule[tier] === "object") {
+        for (const k of Object.keys(rule[tier])) managedKeys.add(k);
       }
     }
-    return out;
-  }
 
-  const managedKeys = new Set();
-  for (const tier of ["poor", "common", "good", "best"]) {
-    if (rule[tier] && typeof rule[tier] === "object") {
-      for (const k of Object.keys(rule[tier])) managedKeys.add(k);
-    }
-  }
+    const matchesCommon = [...managedKeys].every(k => _fieldEquals(k, out[k], rule.common?.[k]));
+    const isEmpty = _isResolvedEmpty(out);
 
-  const matchesCommon = [...managedKeys].every(k => _fieldEquals(k, out[k], rule.common?.[k]));
-  const isEmpty = _isResolvedEmpty(out);
-
-  if (matchesCommon || isEmpty) {
-    const ov = rule[q] ?? rule.common ?? {};
-    for (const k of managedKeys) {
-      if (_MAP_KEYS.has(k)) {
-        out[k] = _normMap(ov[k]);
-      } else if (k === "naturalArmourLoc") {
-        const loc = ov.naturalArmourLoc || {};
-        out.naturalArmourLoc = {
-          head: Number(loc.head) || 0,
-          body: Number(loc.body) || 0,
-          arms: Number(loc.arms) || 0,
-          legs: Number(loc.legs) || 0
-        };
-      } else {
-        out[k] = Number(ov[k]) || 0;
+    if (matchesCommon || isEmpty) {
+      const ov = rule[q] ?? rule.common ?? {};
+      for (const k of managedKeys) {
+        if (_MAP_KEYS.has(k)) {
+          out[k] = _normMap(ov[k]);
+        } else if (k === "naturalArmourLoc") {
+          const loc = ov.naturalArmourLoc || {};
+          out.naturalArmourLoc = {
+            head: Number(loc.head) || 0,
+            body: Number(loc.body) || 0,
+            arms: Number(loc.arms) || 0,
+            legs: Number(loc.legs) || 0
+          };
+        } else {
+          out[k] = Number(ov[k]) || 0;
+        }
       }
     }
+  }
+
+  // Абейянт: если отключён от техножреца — не даёт Flyer и не повышает Размер.
+  if (_ABEYANT_NAME_RE.test(String(item.name || "")) && _readItemFlag(item, "techActive") === false) {
+    out.flyer = 0;
+    out.sizeMin = 0;
   }
 
   return out;
@@ -788,10 +1212,10 @@ const NAT_LOC_LABELS = Object.freeze([
 ]);
 
 /**
- * Построить список читаемых русских чипов авто-эффектов импланта из resolveImplantEffects(item).
+ * Построить список читаемых русских чипов авто-эффектов импланта из resolveImplantEffects(item) + фрейм-механик.
  */
-export function formatImplantAutoChips(item) {
-  const fx = resolveImplantEffects(item);
+export function formatImplantAutoChips(item, opts = {}) {
+  const fx = resolveImplantEffects(item, opts);
   const chips = [];
   const sgn = (n) => `${n > 0 ? "+" : ""}${n}`;
   const abbr = (k) => CHAR_CHIP_ABBR[k] || String(k).toUpperCase();
@@ -829,6 +1253,10 @@ export function formatImplantAutoChips(item) {
   if (fx.sizeMin > 0)      chips.push(`Мин. Размер ${fx.sizeMin}`);
   if (fx.fearRating > 0)   chips.push(`Fear (${fx.fearRating})`);
   if (fx.reactionsMod)     chips.push(`Реакции ${sgn(fx.reactionsMod)}`);
+
+  for (const fc of formatFrameExtraChips(item, opts?.frameState || null)) {
+    if (!chips.includes(fc)) chips.push(fc);
+  }
 
   return chips;
 }

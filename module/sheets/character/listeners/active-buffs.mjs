@@ -52,30 +52,30 @@ function _openCreateEffectDialog(sheet) {
     .map(p => `<option value="${esc(p.key)}">${esc(p.label)}</option>`)
     .join("");
 
-  const content = `<div class="wh-ae-create-dlg" style="display:flex;flex-direction:column;gap:8px;padding:4px 2px;">
-    <label style="display:flex;flex-direction:column;gap:3px;">
-      <span style="font-size:11px;opacity:.8;">Название баффа / эффекта</span>
+  const content = `<div class="wh-ae-create-dlg">
+    <label class="wh-ae-field">
+      <span class="wh-ae-lbl">Название баффа / эффекта</span>
       <input type="text" id="wh-ae-name" value="Боевой эффект" placeholder="Напр. Благословение, Укрытие, Боевой стимул"/>
     </label>
-    <label style="display:flex;flex-direction:column;gap:3px;">
-      <span style="font-size:11px;opacity:.8;">Тип механического модификатора</span>
+    <label class="wh-ae-field">
+      <span class="wh-ae-lbl">Тип механического модификатора</span>
       <select id="wh-ae-preset">${presetOpts}</select>
     </label>
-    <div style="display:grid;grid-template-columns:1fr 100px 100px;gap:6px;align-items:end;">
-      <label id="wh-ae-stat-wrap" style="display:flex;flex-direction:column;gap:3px;">
-        <span style="font-size:11px;opacity:.8;">Характеристика</span>
+    <div class="wh-ae-grid">
+      <label id="wh-ae-stat-wrap" class="wh-ae-field wh-ae-stat">
+        <span class="wh-ae-lbl">Характеристика</span>
         <select id="wh-ae-stat">${statOpts}</select>
       </label>
-      <label id="wh-ae-val-wrap" style="display:flex;flex-direction:column;gap:3px;">
-        <span style="font-size:11px;opacity:.8;">Значение</span>
+      <label id="wh-ae-val-wrap" class="wh-ae-field wh-ae-num">
+        <span class="wh-ae-lbl">Значение</span>
         <input type="number" id="wh-ae-val" value="10"/>
       </label>
-      <label style="display:flex;flex-direction:column;gap:3px;">
-        <span style="font-size:11px;opacity:.8;">Раундов (0 = ∞)</span>
+      <label class="wh-ae-field wh-ae-num">
+        <span class="wh-ae-lbl">Раундов (0 = ∞)</span>
         <input type="number" id="wh-ae-rounds" value="0" min="0"/>
       </label>
     </div>
-    <div style="font-size:11px;opacity:.72;">Эффект можно в любой момент включить/отключить, изменить или удалить на вкладках «Показатели» и «Тело → Эффекты».</div>
+    <div class="wh-ae-hint">Эффект можно в любой момент включить/отключить, изменить или удалить на вкладках «Показатели» и «Тело → Эффекты».</div>
   </div>`;
 
   const createEffect = async (html, openSheet) => {
@@ -119,14 +119,14 @@ function _openCreateEffectDialog(sheet) {
       const sel = html.find("#wh-ae-preset");
       const sync = () => {
         const p = QUICK_PRESETS.find(x => x.key === sel.val()) || QUICK_PRESETS[0];
-        html.find("#wh-ae-stat-wrap").css("visibility", p.needsStat ? "visible" : "hidden");
-        html.find("#wh-ae-val-wrap").css("visibility", p.key === "custom" ? "hidden" : "visible");
+        html.find("#wh-ae-stat-wrap").css("display", p.needsStat ? "" : "none");
+        html.find("#wh-ae-val-wrap").css("display", p.key === "custom" ? "none" : "");
         if (p.key !== "custom") html.find("#wh-ae-val").val(p.defaultVal);
       };
       sel.change(sync);
       sync();
     }
-  }, { classes: ["dialog", "warhammer-dbc", "wh-holo"], width: 470 }).render(true);
+  }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "wh-ae-dialog"], width: 520 }).render(true);
 }
 
 /** Немутирующие слушатели (доступны наблюдателям и при ленивой достройке вкладок). */

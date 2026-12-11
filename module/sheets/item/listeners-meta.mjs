@@ -3,6 +3,38 @@
 
 import { qualityOptionsFor }                       from "../../constants/ship-quality.mjs";
 import { TORPEDO_WARHEADS, TORPEDO_NAV_SYSTEMS }   from "../../constants/ship-combat.mjs";
+import { ITEM_SKIN_SCOPE, ITEM_SKIN_FLAG, ITEM_SKIN_AUTO,
+         ITEM_SKIN_SYSTEM, ITEM_SKINS_MAP, resolveItemSkin } from "../../constants/item-skins.mjs";
+
+/** Проставляет атрибут data-item-skin на корневое окно предмета (.application) для всех пользователей. */
+export function applyItemSkinToWindow(sheet) {
+  const winEl = sheet?.element?.[0] ?? sheet?.element;
+  if (!winEl?.dataset) return;
+  const skin = resolveItemSkin(sheet.item);
+  if (skin.key) winEl.dataset.itemSkin = skin.key;
+  else delete winEl.dataset.itemSkin;
+}
+
+/** Переключатель скина предмета в шапке листа — доступен только ГМу. */
+export function bindItemSkinListeners(sheet, html) {
+  if (!globalThis.game?.user?.isGM) return;
+  const item = sheet.item;
+  html.find(".ix-skin-select").on("change", async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const val = String(ev.currentTarget.value || ITEM_SKIN_AUTO).trim();
+    if (val === ITEM_SKIN_AUTO) {
+      await item.unsetFlag(ITEM_SKIN_SCOPE, ITEM_SKIN_FLAG);
+    } else if (val === ITEM_SKIN_SYSTEM || ITEM_SKINS_MAP[val]) {
+      await item.setFlag(ITEM_SKIN_SCOPE, ITEM_SKIN_FLAG, val);
+    }
+  });
+  html.find(".ix-skin-reset").on("click", async ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    await item.unsetFlag(ITEM_SKIN_SCOPE, ITEM_SKIN_FLAG);
+  });
+}
 
 /**
  * Собрать N торпед, списав боеголовку (и систему наведения, если не Стандартная)

@@ -122,8 +122,8 @@ html.wh-theme-night {
 html.wh-theme-night #sidebar .header-actions button, html.wh-theme-night #sidebar .directory-footer button { clip-path: none; }
 #sidebar .header-actions button:hover, #sidebar .directory-footer button:hover { border-color: var(--u-acc-hi, var(--u-acc)) !important; color: var(--u-acc-hi, var(--u-acc)) !important; }
 
-/* ── Чат: карточки сообщений ── */
-#chat .chat-log .chat-message, #chat-notifications .chat-message {
+/* ── Чат: карточки сообщений (фоллбэк для нестандартных сообщений; .wh-vx-msg стилизуется в cog-chat-vox.css) ── */
+#chat .chat-log .chat-message:not(.wh-vx-msg), #chat-notifications .chat-message:not(.wh-vx-msg) {
   background: linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
   border: 1px solid var(--u-line) !important;
   border-left: 3px solid var(--u-hi) !important;
@@ -131,28 +131,28 @@ html.wh-theme-night #sidebar .header-actions button, html.wh-theme-night #sideba
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
   color: var(--u-text);
 }
-#chat .chat-log .chat-message .message-header, #chat-notifications .chat-message .message-header {
+#chat .chat-log .chat-message:not(.wh-vx-msg) .message-header, #chat-notifications .chat-message:not(.wh-vx-msg) .message-header {
   border-bottom: 1px solid color-mix(in srgb, var(--u-line) 70%, transparent);
   padding-bottom: 3px; margin-bottom: 4px;
 }
-#chat .chat-log .chat-message .message-sender, #chat-notifications .chat-message .message-sender {
+#chat .chat-log .chat-message:not(.wh-vx-msg) .message-sender, #chat-notifications .chat-message:not(.wh-vx-msg) .message-sender {
   font-family: var(--u-head) !important; color: var(--u-text) !important; letter-spacing: .04em;
 }
-#chat .chat-log .chat-message .message-metadata { font-family: var(--u-font); color: var(--u-dim) !important; }
-#chat .chat-log .chat-message.whisper { border-left-color: #8a6ac8 !important; }
-#chat .chat-log .chat-message.blind { border-left-color: #c8a04a !important; }
+#chat .chat-log .chat-message:not(.wh-vx-msg) .message-metadata { font-family: var(--u-font); color: var(--u-dim) !important; }
+#chat .chat-log .chat-message:not(.wh-vx-msg).whisper { border-left-color: #8a6ac8 !important; }
+#chat .chat-log .chat-message:not(.wh-vx-msg).blind { border-left-color: #c8a04a !important; }
 /* Империум: латунная кромка сверху */
-html:not(.wh-theme-chaos):not(.wh-theme-night) #chat .chat-log .chat-message { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--u-rim) 45%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45) !important; }
-/* Скверна: срезанный угол и тлеющий край (clip-path на каждой карточке — только в полном режиме) */
-html.wh-theme-chaos #chat .chat-log .chat-message {
+html:not(.wh-theme-chaos):not(.wh-theme-night) #chat .chat-log .chat-message:not(.wh-vx-msg) { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--u-rim) 45%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45) !important; }
+/* Скверна: срезанный угол и тлеющий край (только для не-vox карточек) */
+html.wh-theme-chaos #chat .chat-log .chat-message:not(.wh-vx-msg) {
   border-radius: 0 !important; border-left-color: var(--wt-acc) !important;
   background: radial-gradient(120% 60% at 0% 100%, color-mix(in srgb, var(--wt-acc) 9%, transparent), transparent 60%), linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
 }
-html.wh-theme-chaos body.wh-anim-full #chat .chat-log .chat-message {
+html.wh-theme-chaos body.wh-anim-full #chat .chat-log .chat-message:not(.wh-vx-msg) {
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
 }
 /* Нострамо: кровавая черта и костяной заголовок */
-html.wh-theme-night #chat .chat-log .chat-message {
+html.wh-theme-night #chat .chat-log .chat-message:not(.wh-vx-msg) {
   border-left-color: var(--u-acc) !important;
   background: radial-gradient(140% 50% at 100% 0%, rgba(143, 196, 255, 0.06), transparent 55%), linear-gradient(180deg, var(--u-bg2), var(--u-bg)) !important;
 }

@@ -86,10 +86,10 @@ export function armorColor(ap) {
 }
 
 export const WOUND_COLOR = {
-  healthy: "var(--hw-crt, #4dffa6)",
-  wounded: "#e0c060",
-  nearcrit: "#e0762a",
-  critical: "#ff6b6b"
+  healthy: "var(--hud-hp-ok, var(--hw-crt, #69d49a))",
+  wounded: "#dfbd64",
+  nearcrit: "#dd7c35",
+  critical: "#d94348"
 };
 
 export function hudEnv() {

@@ -1,12 +1,35 @@
-<div class="warhammer-dbc item-sheet {{item.type}}-sheet ix"{{#if ixQuality}} data-quality="{{ixQuality.key}}"{{/if}}>
+<div class="warhammer-dbc item-sheet {{item.type}}-sheet ix"{{#if ixQuality}} data-quality="{{ixQuality.key}}"{{/if}}{{#if ixSkin.key}} data-item-skin="{{ixSkin.key}}"{{/if}}>
 
-  {{!-- ── Шапка: реликварий, тип, имя, сводка ключевых параметров ── --}}
+  {{!-- ── Шапка: реликварий, тип, скин, имя, сводка ключевых параметров ── --}}
   <header class="item-sheet-header ix-head">
-    <div class="ix-reliq"><img class="profile-img item-img" src="{{item.img}}" data-edit="img" data-action="editImage" data-tooltip="Сменить изображение"/></div>
+    <div class="ix-reliq"><img class="profile-img item-img{{#if ixImgIsWeaponModel}} is-wpn-model{{/if}}" src="{{ixImg}}" data-edit="img" data-action="editImage" data-tooltip="Сменить изображение"/></div>
     <div class="ix-head-main">
       <div class="ix-type">
         <span class="ix-type-meta"><i class="fa-solid {{ixIcon}}"></i> {{ixTypeLabel}}{{#if ixOwner}} <span class="ix-owner">· {{ixOwner}}</span>{{/if}}</span>
-        {{#if ixQuality}}<span class="ix-q-badge q-{{ixQuality.key}}" data-tooltip="{{ixQuality.hint}}">{{ixQuality.label}}</span>{{/if}}
+        <span class="ix-type-right">
+          {{#if ixCanEditSkin}}
+          <span class="ix-skin-ctrl{{#if ixSkin.isCustom}} is-custom{{/if}}" data-tooltip="{{ixSkin.badgeHint}}">
+            <i class="fa-solid {{ixSkin.icon}} ix-skin-ico" aria-hidden="true"></i>
+            <select class="ix-skin-select" aria-label="Скин предмета">
+              <option value="auto"{{#if ixSkinIsAuto}} selected{{/if}}>Авто ({{ixSkin.autoLabel}})</option>
+              {{#each ixSkinGroups as |grp|}}
+              <optgroup label="{{grp.label}}">
+                {{#each grp.options as |opt|}}
+                <option value="{{opt.key}}"{{#if opt.selected}} selected{{/if}}>{{opt.label}}</option>
+                {{/each}}
+              </optgroup>
+              {{/each}}
+              <optgroup label="Особое">
+                <option value="system"{{#if ixSkinIsSystem}} selected{{/if}}>Системная тема (без скина)</option>
+              </optgroup>
+            </select>
+            {{#if ixSkin.isCustom}}<button type="button" class="ix-skin-reset cg-raw" data-tooltip="Вернуть авто-скин по владельцу"><i class="fa-solid fa-rotate-left"></i></button>{{/if}}
+          </span>
+          {{else if ixSkin.key}}
+          <span class="ix-skin-badge{{#if ixSkin.isCustom}} is-custom{{/if}}" data-tooltip="{{ixSkin.badgeHint}}"><i class="fa-solid {{ixSkin.icon}}" aria-hidden="true"></i>{{ixSkin.shortLabel}}</span>
+          {{/if}}
+          {{#if ixQuality}}<span class="ix-q-badge q-{{ixQuality.key}}" data-tooltip="{{ixQuality.hint}}">{{ixQuality.label}}</span>{{/if}}
+        </span>
       </div>
       <input name="name" type="text" value="{{item.name}}" placeholder="Название предмета" class="item-name-input ix-name"/>
       {{#if ixSummary.length}}

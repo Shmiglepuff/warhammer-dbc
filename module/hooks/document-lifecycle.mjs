@@ -6,6 +6,7 @@
 
 import { DEMON_ALLEGIANCES, allegianceMeta } from "../constants/demon-mechanics.mjs";
 import { DP_GODS, dpGodMeta } from "../constants/demon-prince.mjs";
+import { actorChangesAffectItemSkin } from "../constants/item-skins.mjs";
 
 const DAEMON_SIGILS = new Set(DEMON_ALLEGIANCES.map(a => allegianceMeta(a.key).sigil));
 const DP_SIGILS     = new Set(DP_GODS.map(g => dpGodMeta(g.key).sigil));
@@ -161,6 +162,20 @@ export function registerDocumentLifecycleHooks() {
   });
 
   Hooks.on("updateActor", async (actor, changes, _options, userId) => {
+    // Живое обновление открытых листов предметов этого актора при смене его мировоззрения/бога/расы/фракции.
+    if (actorChangesAffectItemSkin(changes)) {
+      const openApps = new Set([
+        ...Object.values(ui.windows ?? {}),
+        ...(foundry.applications?.instances?.values?.() ?? [])
+      ]);
+      for (const app of openApps) {
+        const it = app?.item;
+        if (it?.documentName === "Item" && it.parent?.id === actor.id && app.rendered) {
+          app.render(false);
+        }
+      }
+    }
+
     if (actor.type === "daemon") {
       if (changes?.system?.allegiance === undefined) return;
       const activeGM = game.users.activeGM;

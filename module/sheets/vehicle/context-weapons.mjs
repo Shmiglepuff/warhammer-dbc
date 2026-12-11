@@ -2,6 +2,7 @@
 // Орудия, защитные поля, бейджи и чипы эффектов черт техники.
 
 import { MOUNT_TYPES, MOUNT_NOTES } from "../../constants/vehicle.mjs";
+import { resolveHudWeaponIcon } from "../../helpers/hud-icons.mjs";
 
 const sgn = n => (n > 0 ? `+${n}` : `${n}`);
 
@@ -166,7 +167,7 @@ export function buildVehicleWeaponsContext(actor, stations, labelById) {
       const isThrown = s.weaponClass === "thrown";
       const stOp = stations.find(x => x.id === vm.stationId);
       return {
-        id: i.id, name: i.name, img: i.img, isMelee, isThrown,
+        id: i.id, name: i.name, img: resolveHudWeaponIcon(i), isMelee, isThrown,
         magPct: (Number(s.magazineMax) || 0) > 0
           ? Math.max(0, Math.min(100, Math.round((Number(s.magazineCur) || 0) / Number(s.magazineMax) * 100))) : 0,
         magEmpty: !isMelee && !isThrown && (Number(s.magazineMax) || 0) > 0 && !(Number(s.magazineCur) > 0),

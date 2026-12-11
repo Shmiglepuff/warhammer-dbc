@@ -102,7 +102,17 @@
 @import url("themes/core-ui.css");
 @import url("themes/rogue-trader.css");
 @import url("themes/cogitator-hardware.css");
+@import url("cog/cog-sheet-reliquary.css");
+@import url("cog/cog-sheet-tabs-reliquary.css");
+@import url("cog/cog-surgeon-reliquary.css");
+@import url("cog/cog-ship-reliquary.css");
+@import url("cog/cog-item-reliquary.css");
+@import url("cog/cog-actors-reliquary.css");
+@import url("cog/cog-combat-wheel-reliquary.css");
+@import url("cog/cog-apps-reliquary.css");
 @import url("cog/cog-chat-vox.css");
+@import url("cog/cog-scene-nexus.css");
+@import url("cog/cog-dialogs-rt.css");
 @import url("ui/system-settings.css");
 @import url("cogitator-motion.css");
 @import url("sector-polish.css");

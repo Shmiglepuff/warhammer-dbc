@@ -1,0 +1,721 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   НЕКСУС СЦЕН — ЖИВОПИСНОЕ ОФОРМЛЕНИЕ ROGUE TRADER (минимум HTML, все 7 тем)
+   Построено полностью на готовых 9-slice живописных ассетах текущей фракции:
+     • --rt-chat-panel-url  — клёпаная рама групп, карточек сцен и меню
+     • --rt-chat-auspex-url — гравированная пластина текущей сцены
+     • --rt-chat-btn-url    — кованые кнопки действий, фильтров и «Новая группа»
+     • --rt-chat-well-url   — утопленные лотки поиска, подсказки и выбора сцен
+     • --rt-rail-btn-url    — восьмиугольные медальоны иконок-кнопок
+     • --rt-sigil-url       — геральдический герб фракции на фоне галереи
+   Адаптируется под Империум, Повелителей Ночи и всех 5 Богов Хаоса.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Окно и шапка Нексуса Сцен ── */
+html :is(.app, .application).wh-scene-nexus {
+  --nx-rim:     var(--rt-rim, #b69049);
+  --nx-rim-hi:  var(--rt-rim-hi, #e8ca82);
+  --nx-line:    var(--rt-line, rgba(182, 144, 73, 0.34));
+  --nx-acc:     var(--rt-acc, #5bf0a8);
+  --nx-glow:    var(--rt-acc-glow, rgba(91, 240, 168, 0.36));
+  --nx-title:   var(--rt-title, #f3e6c8);
+  --nx-bone:    var(--rt-bone, #e7dec9);
+  --nx-muted:   var(--rt-muted, #97b3a4);
+  --nx-shell-0: var(--rt-shell-0, #060908);
+  --nx-shell-1: var(--rt-shell-1, #0c1210);
+  --nx-shell-2: var(--rt-shell-2, #141d19);
+  --nx-well:    var(--rt-well, #050907);
+  --nx-f-title: var(--cs-f-title, var(--wf-engrave, "WH Cormorant SC", Georgia, serif));
+  --nx-f-ui:    var(--cs-f-ui, var(--wf-label, "WH Oswald", sans-serif));
+  --nx-f-num:   var(--cs-f-num, var(--wf-data, "WH Tektur", sans-serif));
+  --nx-f-body:  var(--cs-f-body, var(--wf-body, "WH PT Serif", Georgia, serif));
+
+  border: 1.5px solid color-mix(in srgb, var(--nx-rim) 78%, #000) !important;
+  border-radius: 2px !important;
+  box-shadow:
+    0 18px 54px rgba(0, 0, 0, 0.94),
+    0 0 0 1px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 color-mix(in srgb, var(--nx-rim-hi) 26%, transparent) !important;
+  background: var(--nx-shell-0) !important;
+}
+
+html :is(.window-app, .application).wh-scene-nexus > .window-header {
+  position: relative;
+  min-height: 38px;
+  padding: 0 12px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--nx-rim) 58%, #000) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--nx-acc) 16%, transparent), transparent 46%),
+    linear-gradient(180deg, var(--nx-shell-2), var(--nx-shell-0)) !important;
+  color: var(--nx-title) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--nx-rim-hi) 24%, transparent);
+}
+html :is(.window-app, .application).wh-scene-nexus > .window-header::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  margin-right: 4px;
+  background: var(--rt-sigil-url) center / contain no-repeat;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.9));
+}
+html :is(.window-app, .application).wh-scene-nexus > .window-header .window-title {
+  font-family: var(--nx-f-title) !important;
+  font-size: calc(16px + var(--wfz2, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.1em !important;
+  color: var(--nx-title) !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
+}
+html :is(.window-app, .application).wh-scene-nexus > .window-header :is(.header-control, .header-button) {
+  color: var(--nx-rim-hi) !important;
+}
+html :is(.window-app, .application).wh-scene-nexus > .window-header :is(.header-control, .header-button):hover {
+  color: #ffffff !important;
+  text-shadow: 0 0 8px var(--nx-glow);
+}
+
+html :is(.window-app, .application).wh-scene-nexus > .window-content {
+  background:
+    radial-gradient(85% 42% at 58% 0%, color-mix(in srgb, var(--nx-acc) 11%, transparent), transparent 64%),
+    linear-gradient(180deg, color-mix(in srgb, var(--nx-shell-1) 90%, #000), var(--nx-shell-0)),
+    url("../../assets/rogue-trader/sheet/cs-canvas-bg.webp") center / cover no-repeat !important;
+  background-blend-mode: normal, multiply, normal;
+  color: var(--nx-bone) !important;
+}
+
+.wh-scene-nexus .wh-nx {
+  font-family: var(--nx-f-ui);
+  color: var(--nx-bone);
+}
+
+/* ── 2. Верхняя командная полоса (плашка сцены · токен · поиск · фильтры · инструменты) ── */
+.wh-scene-nexus .wh-nx-status {
+  gap: 8px !important;
+  padding: 9px 12px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--nx-rim) 48%, #000) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--nx-acc) 12%, transparent), transparent 44%),
+    linear-gradient(180deg, color-mix(in srgb, var(--nx-shell-2) 94%, #000), color-mix(in srgb, var(--nx-shell-0) 96%, #000)) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), inset 0 1px 0 color-mix(in srgb, var(--nx-rim-hi) 18%, transparent);
+}
+
+/* Гравированная ауспекс-пластина текущей сцены */
+.wh-scene-nexus .wh-nx-here {
+  min-width: 158px;
+  max-width: 248px;
+  padding: 5px 14px 6px;
+  background: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85));
+}
+.wh-scene-nexus .wh-nx-here-lbl {
+  font: 700 8.5px/1.1 var(--nx-f-num) !important;
+  letter-spacing: 0.16em !important;
+  color: var(--nx-rim-hi) !important;
+  opacity: 0.86;
+}
+.wh-scene-nexus .wh-nx-here-name {
+  font: 700 calc(15px + var(--wfz2, 0px))/1.15 var(--nx-f-title) !important;
+  color: var(--nx-title) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96);
+}
+
+/* Утопленный лоток подсказки переноса токенов (без пунктирной HTML-рамки!) */
+.wh-scene-nexus .wh-nx-sel {
+  min-height: 36px;
+  padding: 2px 10px !important;
+  border: 8px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 8px 10px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--nx-muted) !important;
+  font: 400 12px/1.2 var(--nx-f-body);
+}
+.wh-scene-nexus .wh-nx-sel i { color: var(--nx-rim-hi) !important; }
+.wh-scene-nexus .wh-nx-sel.on {
+  color: var(--nx-title) !important;
+  filter: brightness(1.18) drop-shadow(0 0 6px var(--nx-glow));
+}
+.wh-scene-nexus .wh-nx-sel b { color: var(--nx-rim-hi) !important; }
+.wh-scene-nexus .wh-nx-sel-toks img {
+  border: 1.5px solid var(--nx-rim-hi) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.9) !important;
+}
+
+/* Утопленный лоток поиска */
+.wh-scene-nexus .wh-nx-search {
+  height: 36px !important;
+  padding: 0 4px 0 6px !important;
+  border: 8px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 8px 10px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+}
+.wh-scene-nexus .wh-nx-search i { color: var(--nx-rim-hi) !important; opacity: 0.85; }
+.wh-scene-nexus .wh-nx-search input {
+  color: var(--nx-title) !important;
+  font: 400 12.5px/1.2 var(--nx-f-body) !important;
+}
+.wh-scene-nexus .wh-nx-search input::placeholder { color: var(--nx-muted) !important; font-style: italic; }
+.wh-scene-nexus .wh-nx-qclear,
+.wh-scene-nexus .wh-nx-qclear:hover {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--nx-muted) !important;
+}
+.wh-scene-nexus .wh-nx-qclear:hover { color: #ffffff !important; }
+
+/* Фильтр доступности: утопленный лоток с аккуратными сегментами */
+.wh-scene-nexus .wh-nx-filter {
+  border: 7px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 7px 9px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  gap: 2px;
+}
+.wh-scene-nexus .wh-nx-filter button {
+  height: 22px !important;
+  padding: 0 8px !important;
+  border: none !important;
+  border-radius: 2px !important;
+  background: transparent !important;
+  color: var(--nx-muted) !important;
+  font: 600 11px/1 var(--nx-f-ui) !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.wh-scene-nexus .wh-nx-filter button span {
+  font: 700 10px/1 var(--nx-f-num) !important;
+  color: var(--nx-bone);
+  opacity: 0.78;
+}
+.wh-scene-nexus .wh-nx-filter button:hover {
+  color: #ffffff !important;
+  background: color-mix(in srgb, var(--nx-rim) 18%, transparent) !important;
+}
+.wh-scene-nexus .wh-nx-filter button.on {
+  color: var(--nx-title) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--nx-acc) 26%, var(--nx-shell-2)), color-mix(in srgb, var(--nx-acc) 12%, var(--nx-well))) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nx-rim-hi) 52%, transparent) !important;
+}
+.wh-scene-nexus .wh-nx-filter button.on span { color: var(--nx-rim-hi) !important; opacity: 1; }
+
+/* Кованые кнопки тулбара и восьмиугольные медальоны иконок */
+.wh-scene-nexus .wh-nx-tools button.wh-nx-tbtn,
+.wh-scene-nexus .wh-nx-btn,
+.wh-scene-nexus button.pri,
+.wh-scene-nexus .wh-nx-newgrp {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 11px !important;
+  border: 7px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 7px 9px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.78) !important;
+  color: var(--nx-title) !important;
+  font: 600 11.5px/1 var(--nx-f-ui) !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase;
+  transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+.wh-scene-nexus .wh-nx-tools button.wh-nx-tbtn i,
+.wh-scene-nexus .wh-nx-btn i,
+.wh-scene-nexus .wh-nx-newgrp i {
+  color: var(--nx-rim-hi) !important;
+}
+.wh-scene-nexus .wh-nx-tools button.wh-nx-tbtn:hover,
+.wh-scene-nexus .wh-nx-btn:hover,
+.wh-scene-nexus button.pri:hover,
+.wh-scene-nexus .wh-nx-newgrp:hover {
+  filter: brightness(1.24) drop-shadow(0 0 7px var(--nx-glow)) !important;
+  color: #ffffff !important;
+}
+.wh-scene-nexus .wh-nx-tools button.wh-nx-tbtn.on {
+  filter: brightness(1.22) drop-shadow(0 0 8px var(--nx-glow)) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nx-acc) 68%, transparent), 0 3px 10px rgba(0, 0, 0, 0.84) !important;
+}
+
+/* Восьмиугольные кованые медальоны (свернуть/развернуть все, шеврон группы, инструменты правки) */
+.wh-scene-nexus .wh-nx-tools button:not(.wh-nx-tbtn),
+.wh-scene-nexus .wh-nx-caret,
+.wh-scene-nexus .wh-nx-gtools button:not(.wh-nx-gchip),
+.wh-scene-nexus .wh-nx-subtools button:not(.wh-nx-gchip) {
+  width: 30px !important;
+  height: 30px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  color: var(--nx-rim-hi) !important;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+  transition: filter 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+.wh-scene-nexus .wh-nx-tools button:not(.wh-nx-tbtn):hover,
+.wh-scene-nexus .wh-nx-caret:hover,
+.wh-scene-nexus .wh-nx-gtools button:not(.wh-nx-gchip):hover,
+.wh-scene-nexus .wh-nx-subtools button:not(.wh-nx-gchip):hover {
+  color: #ffffff !important;
+  filter: brightness(1.25) drop-shadow(0 0 6px var(--nx-glow)) !important;
+  transform: scale(1.06);
+}
+.wh-scene-nexus .wh-nx-gtools button.bad:hover,
+.wh-scene-nexus .wh-nx-subtools button.bad:hover {
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  border: none !important;
+  color: #ff8088 !important;
+  filter: brightness(1.18) drop-shadow(0 0 6px rgba(226, 65, 65, 0.72)) !important;
+}
+.wh-scene-nexus .wh-nx button:focus-visible,
+.wh-scene-nexus .wh-nx summary:focus-visible {
+  outline: 1.5px solid var(--nx-rim-hi) !important;
+  outline-offset: -2px;
+}
+
+/* ── 3. Левый реестр групп (.wh-nx-nav) ── */
+.wh-scene-nexus .wh-nx-nav {
+  flex: 0 0 232px;
+  border-right: 1px solid color-mix(in srgb, var(--nx-rim) 44%, #000) !important;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--nx-shell-2) 72%, #000), color-mix(in srgb, var(--nx-shell-0) 94%, #000)) !important;
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.85), 4px 0 18px rgba(0, 0, 0, 0.45);
+}
+.wh-scene-nexus .wh-nx-nav-title {
+  padding: 11px 12px 7px !important;
+  margin-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--nx-rim) 26%, transparent);
+  font: 700 10.5px/1.1 var(--nx-f-title) !important;
+  letter-spacing: 0.16em !important;
+  color: var(--nx-rim-hi) !important;
+}
+.wh-scene-nexus .wh-nx-nav-item {
+  min-height: 34px !important;
+  padding: 6px 10px !important;
+  border: 1px solid transparent !important;
+  border-left: 2.5px solid color-mix(in srgb, var(--gc, var(--nx-rim)) 60%, var(--nx-rim)) !important;
+  border-radius: 2px !important;
+  background: transparent !important;
+  color: var(--nx-bone) !important;
+  font: 600 12.5px/1.2 var(--nx-f-ui) !important;
+  letter-spacing: 0.03em;
+  transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+}
+.wh-scene-nexus .wh-nx-nav-item.all {
+  margin: 4px 6px 6px !important;
+  border-left-color: var(--nx-rim-hi) !important;
+}
+.wh-scene-nexus .wh-nx-nav-item.all i { color: var(--nx-rim-hi) !important; }
+.wh-scene-nexus .wh-nx-nav-item:hover {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--nx-acc) 12%, transparent), transparent 85%) !important;
+  color: #ffffff !important;
+}
+.wh-scene-nexus .wh-nx-nav-item.on {
+  border: 7px solid transparent !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 7px 9px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  padding: 2px 6px !important;
+  color: var(--nx-title) !important;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.78));
+}
+.wh-scene-nexus .wh-nx-nav-dot {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 1px !important;
+  transform: rotate(45deg);
+  background: color-mix(in srgb, var(--gc, var(--nx-rim)) 75%, var(--nx-rim-hi)) !important;
+  box-shadow: 0 0 5px color-mix(in srgb, var(--gc, var(--nx-rim)) 55%, transparent);
+}
+.wh-scene-nexus .wh-nx-nav-dot.cur {
+  background: var(--nx-rim-hi) !important;
+  box-shadow: 0 0 7px var(--nx-glow);
+}
+.wh-scene-nexus .wh-nx-nav-dot.act {
+  background: #7ce0a8 !important;
+  box-shadow: 0 0 7px rgba(124, 224, 168, 0.72);
+}
+.wh-scene-nexus .wh-nx-nav-cnt,
+.wh-scene-nexus .wh-nx-nav-sub-cnt {
+  font: 700 10.5px/1 var(--nx-f-num) !important;
+  color: var(--nx-muted) !important;
+}
+.wh-scene-nexus .wh-nx-nav-item.on .wh-nx-nav-cnt { color: var(--nx-rim-hi) !important; }
+
+.wh-scene-nexus .wh-nx-nav-sub {
+  border-left: 1px solid color-mix(in srgb, var(--nx-rim) 32%, transparent) !important;
+  color: var(--nx-muted) !important;
+  font: 500 11.5px/1.2 var(--nx-f-ui) !important;
+}
+.wh-scene-nexus .wh-nx-nav-sub:hover {
+  color: var(--nx-title) !important;
+  border-left-color: var(--nx-rim-hi) !important;
+  background: color-mix(in srgb, var(--nx-rim) 10%, transparent) !important;
+}
+
+/* Нижняя кнопка «+ НОВАЯ ГРУППА» — кованая рельефная пластина (вместо светло-синего прямоугольника) */
+.wh-scene-nexus .wh-nx-nav-foot {
+  padding: 9px 8px !important;
+  border-top: 1px solid color-mix(in srgb, var(--nx-rim) 34%, transparent) !important;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.48));
+}
+.wh-scene-nexus .wh-nx-nav-foot .wh-nx-newgrp {
+  width: 100% !important;
+  height: 36px !important;
+  font-family: var(--nx-f-title) !important;
+  font-size: 12px !important;
+  letter-spacing: 0.1em !important;
+}
+
+/* ── 4. Галерея групп (.wh-nx-body + 9-slice рамы групп .wh-nx-group) ── */
+.wh-scene-nexus .wh-nx-body {
+  position: relative;
+  padding: 14px 16px 24px !important;
+  scrollbar-color: var(--nx-rim) transparent;
+}
+.wh-scene-nexus .wh-nx-shell {
+  position: relative;
+}
+.wh-scene-nexus .wh-nx-shell::after {
+  content: "";
+  position: absolute;
+  left: calc(50% + 110px);
+  top: 52%;
+  width: 240px;
+  height: 240px;
+  transform: translate(-50%, -50%);
+  background: var(--rt-sigil-url) center / contain no-repeat;
+  opacity: 0.055;
+  pointer-events: none;
+  z-index: 0;
+}
+.wh-scene-nexus .wh-nx-nav,
+.wh-scene-nexus .wh-nx-body {
+  position: relative;
+  z-index: 1;
+}
+
+/* Карточка группы: 9-slice живописная рама текущей фракции (без кислотной зелёной полосы!) */
+.wh-scene-nexus .wh-nx-group {
+  margin-bottom: 16px !important;
+  padding: 4px 6px 6px !important;
+  border: 11px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: var(--rt-chat-panel-biw, 11px) !important;
+  border-image-repeat: stretch !important;
+  background: var(--nx-shell-1) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.78) !important;
+}
+
+.wh-scene-nexus .wh-nx-ghead {
+  gap: 8px !important;
+  padding: 5px 6px 8px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--nx-rim) 34%, transparent) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--gc, var(--nx-rim)) 16%, transparent), transparent 48%) !important;
+}
+.wh-scene-nexus .wh-nx-group.collapsed .wh-nx-ghead {
+  padding-bottom: 5px !important;
+  border-bottom-color: transparent !important;
+}
+.wh-scene-nexus .wh-nx-gcolor-w {
+  border: 1px solid color-mix(in srgb, var(--nx-rim) 68%, #000) !important;
+  background: var(--nx-well) !important;
+  border-radius: 2px;
+}
+.wh-scene-nexus .wh-nx-gname {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 calc(16px + var(--wfz2, 0px))/1.1 var(--nx-f-title) !important;
+  letter-spacing: 0.08em !important;
+  color: var(--nx-title) !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.96);
+}
+.wh-scene-nexus .wh-nx-gname::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  transform: rotate(45deg);
+  background: color-mix(in srgb, var(--gc, var(--nx-rim-hi)) 78%, var(--nx-rim-hi));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--gc, var(--nx-rim-hi)) 58%, transparent);
+}
+
+/* Сдержанный металлический счётчик вместо неоново-зелёной плашки 0 / 0 */
+.wh-scene-nexus .wh-nx-gcount,
+.wh-scene-nexus .wh-nx-subcount {
+  padding: 2px 7px !important;
+  border-radius: 2px !important;
+  border: 1px solid color-mix(in srgb, var(--gc, var(--nx-rim)) 52%, var(--nx-rim)) !important;
+  background: rgba(4, 6, 10, 0.72) !important;
+  color: var(--nx-rim-hi) !important;
+  font: 700 10.5px/1.1 var(--nx-f-num) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Быстрые кованые кнопки группы и подгруппы (Завеса · Среда · Тьма · Террор · Правка) */
+.wh-scene-nexus .wh-nx-veil,
+.wh-scene-nexus .wh-nx-gchip,
+.wh-scene-nexus .wh-nx-night {
+  height: 28px !important;
+  padding: 0 8px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
+  color: var(--nx-bone) !important;
+  font: 600 11px/1 var(--nx-f-ui) !important;
+  letter-spacing: 0.04em;
+  transition: filter 0.14s ease, color 0.14s ease;
+}
+.wh-scene-nexus .wh-nx-veil:hover,
+.wh-scene-nexus .wh-nx-gchip:hover,
+.wh-scene-nexus .wh-nx-night:hover {
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--nx-glow)) !important;
+  color: #ffffff !important;
+}
+.wh-scene-nexus .wh-nx-veil i { color: #b994e8 !important; }
+.wh-scene-nexus .wh-nx-gchip i { color: var(--nx-rim-hi) !important; }
+.wh-scene-nexus .wh-nx-night i { color: #8fc4ff !important; }
+.wh-scene-nexus .wh-nx-night.is-dark {
+  color: #e8f4ff !important;
+  filter: drop-shadow(0 0 7px rgba(130, 198, 255, 0.52));
+}
+.wh-scene-nexus .wh-nx-night.wh-nx-terror.is-hot {
+  color: #ffd8dc !important;
+  filter: drop-shadow(0 0 7px rgba(232, 62, 74, 0.62));
+}
+.wh-scene-nexus .wh-nx-night.wh-nx-terror.is-hot i { color: #ff6670 !important; }
+.wh-scene-nexus .wh-nx-veil.tier-torn { color: #e8b0f0 !important; }
+.wh-scene-nexus .wh-nx-veil.tier-infernal { color: #ff8c8c !important; }
+.wh-scene-nexus .wh-nx-subquick .wh-nx-veil.is-inherit { opacity: 0.72; border-style: solid !important; }
+
+.wh-scene-nexus .wh-nx-gbody {
+  padding: 9px 6px 4px !important;
+}
+
+/* Подгруппы */
+.wh-scene-nexus .wh-nx-sub {
+  margin-bottom: 10px !important;
+  border: 1px solid color-mix(in srgb, var(--nx-rim) 30%, transparent) !important;
+  border-radius: 2px !important;
+  background: rgba(4, 6, 10, 0.44) !important;
+}
+.wh-scene-nexus .wh-nx-subhead {
+  padding: 5px 8px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--nx-rim) 22%, transparent) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--nx-rim) 10%, transparent), transparent 60%) !important;
+}
+.wh-scene-nexus .wh-nx-subname {
+  font: 700 13.5px/1.15 var(--nx-f-title) !important;
+  color: var(--nx-title) !important;
+}
+
+/* Селект добавления сцены в группу (утопленный живописный лоток без пунктира!) */
+.wh-scene-nexus .wh-nx-add select {
+  height: 34px !important;
+  padding: 0 10px !important;
+  border: 7px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 7px 9px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--nx-title) !important;
+  font: 400 12px/1.2 var(--nx-f-body) !important;
+}
+.wh-scene-nexus .wh-nx-add option,
+.wh-scene-nexus .wh-nx-add optgroup {
+  background: var(--nx-shell-1) !important;
+  color: var(--nx-bone) !important;
+}
+.wh-scene-nexus .wh-nx-empty {
+  padding: 6px 4px 8px !important;
+  font: italic 12px/1.35 var(--nx-f-body) !important;
+  color: var(--nx-muted) !important;
+}
+.wh-scene-nexus .wh-nx-empty-big {
+  padding: 26px 24px;
+  border: 11px solid transparent;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill;
+  border-image-width: var(--rt-chat-panel-biw, 11px);
+  border-image-repeat: stretch;
+  background: var(--nx-shell-1);
+  color: var(--nx-muted) !important;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.85));
+}
+.wh-scene-nexus .wh-nx-empty-big i { color: var(--nx-rim) !important; }
+.wh-scene-nexus .wh-nx-empty-big b { font-family: var(--nx-f-title) !important; color: var(--nx-title) !important; }
+
+/* ── 5. Карточки сцен (.wh-nx-card — 9-slice рама фракции + кованые кнопки) ── */
+.wh-scene-nexus .wh-nx-card {
+  padding: 2px !important;
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 10px !important;
+  border-image-repeat: stretch !important;
+  background: var(--nx-well) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78) !important;
+  transition: filter 0.15s ease, transform 0.14s ease, box-shadow 0.15s ease;
+}
+.wh-scene-nexus .wh-nx-card:hover {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.88), 0 0 12px var(--nx-glow) !important;
+}
+.wh-scene-nexus .wh-nx-card.here {
+  box-shadow: 0 0 0 1px var(--nx-acc), 0 0 18px var(--nx-glow), 0 8px 22px rgba(0, 0, 0, 0.88) !important;
+}
+.wh-scene-nexus .wh-nx-thumb {
+  border-bottom: 1px solid color-mix(in srgb, var(--nx-rim) 34%, transparent);
+}
+.wh-scene-nexus .wh-nx-b {
+  font: 700 9.5px/1.1 var(--nx-f-num) !important;
+  letter-spacing: 0.06em !important;
+  border-radius: 2px !important;
+  background: rgba(5, 7, 11, 0.88) !important;
+  border: 1px solid color-mix(in srgb, var(--nx-rim) 55%, transparent) !important;
+  color: var(--nx-title) !important;
+}
+.wh-scene-nexus .wh-nx-b.cur {
+  background: color-mix(in srgb, var(--nx-acc) 26%, #050a0c) !important;
+  border-color: var(--nx-acc) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 8px var(--nx-glow);
+}
+.wh-scene-nexus .wh-nx-b.vis {
+  color: #8ee0b2 !important;
+  border-color: rgba(116, 207, 155, 0.62) !important;
+  background: rgba(8, 24, 16, 0.9) !important;
+}
+.wh-scene-nexus .wh-nx-b.shut {
+  color: #ff9ba2 !important;
+  border-color: rgba(226, 72, 82, 0.68) !important;
+  background: rgba(34, 8, 12, 0.92) !important;
+}
+
+.wh-scene-nexus .wh-nx-go {
+  padding: 5px 14px !important;
+  border: 6px solid transparent !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  font: 700 11px/1 var(--nx-f-title) !important;
+  letter-spacing: 0.14em !important;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.95));
+}
+
+.wh-scene-nexus .wh-nx-cname {
+  padding: 6px 6px 5px !important;
+  border-top: none !important;
+  font: 700 calc(13.5px + var(--wfz2, 0px))/1.2 var(--nx-f-title) !important;
+  color: var(--nx-title) !important;
+}
+.wh-scene-nexus .wh-nx-card.here .wh-nx-cname { color: var(--nx-rim-hi) !important; }
+
+.wh-scene-nexus .wh-nx-actions,
+.wh-scene-nexus .wh-nx-editrow {
+  padding: 0 3px 3px !important;
+  gap: 4px !important;
+}
+.wh-scene-nexus .wh-nx-act {
+  height: 28px !important;
+  padding: 0 5px !important;
+  border: 6px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--nx-bone) !important;
+  font: 600 10.5px/1 var(--nx-f-ui) !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: filter 0.13s ease, color 0.13s ease;
+}
+.wh-scene-nexus .wh-nx-act:hover {
+  filter: brightness(1.24) drop-shadow(0 0 5px var(--nx-glow)) !important;
+  color: #ffffff !important;
+}
+.wh-scene-nexus .wh-nx-act.vis:not(.on) { color: #8ee0b2 !important; }
+.wh-scene-nexus .wh-nx-act.on { color: var(--nx-rim-hi) !important; }
+
+.wh-scene-nexus .wh-nx-more > summary.wh-nx-act {
+  width: 28px !important;
+  border: none !important;
+  border-image: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+}
+.wh-scene-nexus .wh-nx-more[open] > summary.wh-nx-act {
+  background: var(--rt-rail-btn-active-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp")) center / 100% 100% no-repeat !important;
+  color: #ffffff !important;
+  filter: drop-shadow(0 0 6px var(--nx-glow));
+}
+.wh-scene-nexus .wh-nx-more-pop {
+  padding: 4px !important;
+  border: 9px solid transparent !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: 10px !important;
+  border-image-repeat: stretch !important;
+  background: var(--nx-shell-0) !important;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.94));
+}
+.wh-scene-nexus .wh-nx-more-pop button {
+  font-family: var(--nx-f-ui) !important;
+  color: var(--nx-bone) !important;
+}
+.wh-scene-nexus .wh-nx-more-pop button i { color: var(--nx-rim-hi) !important; }
+.wh-scene-nexus .wh-nx-more-pop button:hover {
+  background: color-mix(in srgb, var(--nx-acc) 16%, transparent) !important;
+  border-color: color-mix(in srgb, var(--nx-rim) 44%, transparent) !important;
+  color: #ffffff !important;
+}
+
+/* ── 6. Диалоги Тьмы/Террора и подсказки токенов ── */
+.wh-nx-ndlg-presets button,
+.wh-nx-nlight {
+  border: 6px solid transparent !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  font-family: var(--wf-label, "WH Oswald", sans-serif) !important;
+}
+.wh-nx-nlight.on {
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(143, 196, 255, 0.55)));
+  color: #ffffff !important;
+}
+.wh-nx-tip-tt {
+  background: var(--rt-shell-0, #060908) !important;
+  border: 1px solid var(--rt-rim, #b69049) !important;
+  color: var(--rt-bone, #e7dec9) !important;
+}

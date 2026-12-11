@@ -4,7 +4,7 @@
 import { SHIP_TPL, shipHudData, wireShipHud } from "../ship-hud.mjs";
 import { VEH_TPL, vehicleHudData, wireVehicleHud } from "../vehicle-hud.mjs";
 import { TPL, EL_ID, hudActor, hudEnv } from "./model.mjs";
-import { hudData } from "./view-data.mjs";
+import { hudData, HUD_ICON_DIR } from "./view-data.mjs";
 import { wire } from "./wire.mjs";
 
 let _busy = false, _again = false, _raf = 0, _debounceT = 0;
@@ -58,7 +58,7 @@ export async function refreshHUD() {
       wireVehicleHud(el, actor);
       return;
     }
-    const data = actor ? hudData(actor) : { idle: true, isGM: !!game.user?.isGM };
+    const data = actor ? hudData(actor) : { idle: true, isGM: !!game.user?.isGM, hudIconDir: HUD_ICON_DIR };
     data.env = hudEnv();
     let drawer = "";
     try { drawer = localStorage.getItem("wh-hud-drawer") || ""; } catch { /* приватный режим */ }

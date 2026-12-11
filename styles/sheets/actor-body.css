@@ -74,8 +74,8 @@
 }
 .warhammer-dbc .bc-figure-title { color: var(--bc-teal); text-shadow: 0 0 6px color-mix(in srgb, var(--bc-teal) 60%, transparent); }
 .warhammer-dbc .bc-figure-serial { opacity: 0.75; font-family: monospace; }
-/* Кнопка-панель хирургикона (на месте бывшего реестра, тянется вниз) */
-.warhammer-dbc .bc-surgeon-btn {
+/* Кнопка-панель хирургикона (на месте бывшего реестра, тянется вниз — не трогает строчные кнопки .gear-cat-action/.gx-empty-btn/.bsx-surg*) */
+.warhammer-dbc .bc-surgeon-btn:not(.gear-cat-action):not(.gx-empty-btn):not(.bsx-surg-wide):not(.bsx-surg) {
   flex: 1 1 auto; min-height: 90px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
   background:

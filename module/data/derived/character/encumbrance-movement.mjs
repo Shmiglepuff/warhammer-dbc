@@ -15,7 +15,7 @@ export function prepareEncumbranceAndMovement(ctx) {
     armorModFxByArmor, armorCarrySBonus, armorSize,
     armorNoRun, armorNoMove, armorModFlyer,
     traitSizeMod, traitSizeCategory, traitSizeMin, traitSpeedMod, traitInitMod,
-    itemFlyerRating, psyFlyerRating, techFlyerRating = 0, hrAstartes
+    itemFlyerRating, psyFlyerRating, techFlyerRating = 0, hrAstartes, frameState
   } = ctx;
 
   // ── Вес и грузоподъёмность ────────────────────────────────────────────
@@ -89,12 +89,14 @@ export function prepareEncumbranceAndMovement(ctx) {
       baseSize = baseFieldSize + traitSizeCategory;
     }
   }
-  const size    = Math.max(baseSize + traitSizeMod, armorSize ?? -99, traitSizeMin ?? -99);
+  const sizeForSpd = Math.max(baseSize + traitSizeMod, armorSize ?? -99, traitSizeMin ?? -99);
+  // Редуктор (стр. 274): +1 к Размеру, КРОМЕ как в расчёте SPD (снимается Максимусом).
+  const size = sizeForSpd + (frameState?.sizeNonSpdMod || 0);
   system.sizeMod   = size - baseFieldSize;
   system.sizeTotal = size;
   const stance = system.meleeStance || "standard";
 
-  let { spd, halfMove, move, charge, run } = calcMovement(agBonus, size);
+  let { spd, halfMove, move, charge, run } = calcMovement(agBonus, sizeForSpd);
 
   if (traitSpeedMod) spd = Math.max(0.5, spd + traitSpeedMod);
   if (lightMaskBonus) spd = Math.max(0.5, spd + lightMaskBonus);
@@ -131,6 +133,11 @@ export function prepareEncumbranceAndMovement(ctx) {
     run      = (isProne || stance === "rapidstrike" || navigatorMutations.has("bloatedBody")) ? 0 : spd * 6;
   }
 
+  // Фрейм Ремесленника (стр. 273): скорость Бега уменьшается до скорости Натиска (снимается Максимусом).
+  if (frameState?.runEqualsCharge && run > charge) {
+    run = charge;
+  }
+
   if (armorNoMove) {
     halfMove = 0;
     move     = 0;
@@ -152,7 +159,29 @@ export function prepareEncumbranceAndMovement(ctx) {
     delete system.movement.sprint;
   }
 
-  const effItemFlyer = Math.max(itemFlyerRating, armorModFlyer);
+  // Крылья Бичевателя Друкхари (bioimplant): Flyer (A.b в воздухе + 4 [+2 Крылья Ястреба] [+2 Перья Ястреба])
+  // при наличии Полых Костей и Модифицированных Мышц (Unnatural A +2 в воздухе), иначе Flyer (8).
+  let wingsFlyer = 0;
+  let hasScourgeWings = false, hasHollowBones = false, hasModMuscles = false, hasHawkWings = false, hasHawkFeathers = false;
+  for (const it of items) {
+    if ((it.type !== "implant" && it.type !== "cybernetic") || !_getFlag(it, "warhammer-dbc", "installed")) continue;
+    if (String(it.system?.category || "").toLowerCase() !== "bioimplant") continue;
+    const nm = String(it.name || "");
+    if (/hollow\s+bones|полые\s+кости/i.test(nm)) hasHollowBones = true;
+    if (/modified\s+muscles|модифицированн[а-яё]*\s+мышц/i.test(nm)) hasModMuscles = true;
+    if (/wings\s+of\s+a\s+hawk|крылья\s+ястреба/i.test(nm)) { hasScourgeWings = true; hasHawkWings = true; }
+    else if (/feathers\s+of\s+a\s+hawk|перья\s+ястреба/i.test(nm)) hasHawkFeathers = true;
+    else if (/^(?:wings|razorwing\s+wings|bat\s+wings|shadow\s+wings|spiral\s+wings|dragon'?s\s+wings|reactive\s+wings|bone\s+wings|aelindrach\s+wings)(?:\s|\/|$)|(?:^|\/\s*)(?:крылья(?:\s|$|\/)|теневые\s+крылья|спиральные\s+крылья|реактивные\s+крылья|костяные\s+крылья)/i.test(nm)) {
+      hasScourgeWings = true;
+    }
+  }
+  if (hasScourgeWings) {
+    wingsFlyer = (hasHollowBones && hasModMuscles)
+      ? Math.max(1, (agBonus + 2) + 4 + (hasHawkWings ? 2 : 0) + (hasHawkFeathers ? 2 : 0))
+      : 8;
+  }
+
+  const effItemFlyer = Math.max(itemFlyerRating, armorModFlyer, wingsFlyer);
   system.itemFlyerRating = effItemFlyer;
   const effFlyer = Math.max(psyFlyerRating || 0, techFlyerRating || 0, effItemFlyer);
   if (effFlyer > 0) {

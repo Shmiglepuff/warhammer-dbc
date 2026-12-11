@@ -143,18 +143,69 @@ export async function runNoosphericScan(actor, { quick = false } = {}) {
 
   const baseThr = def.techUsePerTotal + def.uplink.testMod;
   return new WhDialog({
-    title: "📡 Ноосферное Сканирование (стр. 368)",
-    content: `<div class="cyh-dlg">
-      <div class="cyh-hint">1/Раунд, тест <b>Tech-Use(P)+0</b> (база <b>${baseThr}</b>${def.hasInfoVigil ? " · Преимущество от Инфо Бдения" : ""}). При успехе активно до начала следующего Хода.</div>
-      <div class="cyh-grid2">
-        <label><span>Доп. модификатор (±)</span><input id="ns-mod" type="number" value="0"/></label>
-        <label><span>Инфо Шёпот цели (X)</span><input id="ns-whisp" type="number" min="0" max="15" value="0"/></label>
+    title: "Ноосферное Сканирование",
+    content: `<div class="cyh-dlg nsx-dlg">
+      <div class="nsx-hud">
+        <div class="nsx-kpi is-pri"><span>ПОРОГ ТЕСТА</span><b id="ns-live-thr">${baseThr}%</b><small>Tech-Use(P)${def.uplink.testMod ? ` ${def.uplink.testMod > 0 ? "+" : ""}${def.uplink.testMod}` : ""}</small></div>
+        <div class="nsx-kpi"><span>НУЖНО УСПЕХОВ</span><b id="ns-live-dos">1</b><small id="ns-live-dos-sub">обычная цель</small></div>
+        <div class="nsx-kpi ${def.hasInfoVigil ? "is-ok" : ""}"><span>РЕЖИМ</span><b>${def.hasInfoVigil ? "2d100" : "1/Раунд"}</b><small>${def.hasInfoVigil ? "Преим. (Инфо Бдение)" : "Свободное"}</small></div>
       </div>
+
+      <div class="nsx-what"><i class="fa-solid fa-satellite-dish"></i><span><b>Зачем нужно:</b> засекает скрытые техночудеса и ноосферные атаки до начала след. Хода — даёт право уклоняться от <b>Незримых</b> техноатак.</span></div>
+
       <div class="cyh-grid2">
-        <label><span>Шестерня Оккультарис (Усп.)</span><input id="ns-cog" type="number" min="0" max="5" value="0" placeholder="0 (обычно 1)"/></label>
-        <label class="cyh-chk"><input id="ns-quake" type="checkbox"/><span>Дататрясение (−20)</span></label>
+        <label class="nsx-field">
+          <span>Ситуац. модификатор (±)</span>
+          <input id="ns-mod" type="number" value="0"/>
+          <small>Бонус или штраф ГМа к порогу (напр. +10 / −10)</small>
+        </label>
+        <label class="nsx-field">
+          <span>Инфо Шёпот цели (уровень)</span>
+          <input id="ns-whisp" type="number" min="0" max="15" value="0"/>
+          <small>Если цель скрывается: каждый уровень требует +1 Успех</small>
+        </label>
       </div>
+
+      <div class="cyh-grid2">
+        <label class="nsx-field">
+          <span>Шестерня Оккультарис цели</span>
+          <input id="ns-cog" type="number" min="0" max="5" value="0"/>
+          <small>Доп. Успехи скрытности цели от таланта (обычно 0 или 1)</small>
+        </label>
+        <label class="nsx-check-card">
+          <input id="ns-quake" type="checkbox"/>
+          <span><b>Дататрясение (−20)</b><small>Помехи в ноосфере — снижают порог теста на 20</small></span>
+        </label>
+      </div>
+
+      <details class="nsx-rules">
+        <summary><i class="fa-solid fa-book-open"></i> Подробные правила (DoomBC Core, стр. 368)</summary>
+        <p>1/Раунд тест <b>Tech-Use(P)+0</b> с учётом модификатора Аплинка. При успехе действует до начала следующего Хода. При наличии <i>Инфо Бдения</i> бросается 2d100 с выбором лучшего результата, а засечённое Техночудо распознаётся сразу.</p>
+      </details>
     </div>`,
+    render: (html) => {
+      const root = html?.[0] ?? html;
+      const q = (s) => root.querySelector(s);
+      const updateLive = () => {
+        const extra = parseInt(q("#ns-mod")?.value, 10) || 0;
+        const whisp = Math.max(0, parseInt(q("#ns-whisp")?.value, 10) || 0);
+        const cog = Math.max(0, parseInt(q("#ns-cog")?.value, 10) || 0);
+        const quake = q("#ns-quake")?.checked ? -20 : 0;
+        const thr = Math.max(1, baseThr + extra + quake);
+        const needDos = 1 + whisp + cog;
+        const thrEl = q("#ns-live-thr");
+        if (thrEl) thrEl.textContent = `${thr}%`;
+        const dosEl = q("#ns-live-dos");
+        if (dosEl) dosEl.textContent = String(needDos);
+        const subEl = q("#ns-live-dos-sub");
+        if (subEl) subEl.textContent = needDos > 1 ? `база 1 + защита ${whisp + cog}` : "обычная цель";
+      };
+      ["#ns-mod", "#ns-whisp", "#ns-cog", "#ns-quake"].forEach(s => {
+        q(s)?.addEventListener("input", updateLive);
+        q(s)?.addEventListener("change", updateLive);
+      });
+      updateLive();
+    },
     buttons: {
       scan: {
         icon: '<i class="fa-solid fa-satellite-dish"></i>',
@@ -169,7 +220,7 @@ export async function runNoosphericScan(actor, { quick = false } = {}) {
       cancel: { label: "Отмена" }
     },
     default: "scan"
-  }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "cyh-dialog"], width: 420 }).render(true);
+  }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "cyh-dialog"], width: 470 }).render(true);
 }
 
 /** 2. Инфоречь (стр. 368): направленные сообщения на Бинарном Канте в Ноосфере. */
@@ -183,12 +234,12 @@ export function openInfoSpeechDialog(actor) {
     <label class="cyh-chk"><input type="checkbox" class="is-rcpt" value="${esc(u.id)}" ${u.isGM ? "checked" : ""}/><span>${esc(u.name)}${u.isGM ? " (ГМ)" : ""}</span></label>`).join("");
 
   new WhDialog({
-    title: "🗣 Инфоречь — Бинарный Кант (стр. 368)",
-    content: `<div class="cyh-dlg">
-      <div class="cyh-hint">Направленный пакет на Бинарном Канте: содержание читают только адресаты, но остальные подключённые к Ноосфере видят сам факт обмена данными.</div>
-      <label><span>Получатели</span><div class="cyh-rcpt-list">${userChecks || "<em>Нет других игроков в сети</em>"}</div></label>
-      <label><span>Сообщение (Бинарный Кант)</span><textarea id="is-msg" rows="3" placeholder="01001101... Введите передачу..."></textarea></label>
-      <label class="cyh-chk"><input id="is-ping" type="checkbox" checked/><span>Показать открытый импульс трафика в Ноосфере (по канону стр. 368)</span></label>
+    title: "Инфоречь — Бинарный Кант",
+    content: `<div class="cyh-dlg nsx-dlg">
+      <div class="nsx-what"><i class="fa-solid fa-tower-broadcast"></i><span><b>Скрытый канал Ноосферы:</b> текст читают только выбранные получатели; остальные в Ноосфере видят лишь факт передачи.</span></div>
+      <label class="nsx-field"><span>Кому передать</span><div class="cyh-rcpt-list">${userChecks || "<em>Нет других игроков в сети</em>"}</div></label>
+      <label class="nsx-field"><span>Сообщение</span><textarea id="is-msg" rows="3" placeholder="01001101... Введите передачу..."></textarea></label>
+      <label class="nsx-check-card"><input id="is-ping" type="checkbox" checked/><span><b>Открытый импульс трафика</b><small>Показывает в чате, что идёт шифрованный обмен (по канону стр. 368)</small></span></label>
     </div>`,
     buttons: {
       send: {
@@ -270,15 +321,20 @@ export function openNoosphericControlDialog(actor) {
     .concat(targets.map(t => `<option value="${esc(t.uuid)}" ${t.isTargeted ? "selected" : ""}>${esc(t.name)}</option>`)).join("");
 
   new WhDialog({
-    title: "🕹 Ноосферный Контроль (1 ⚙, стр. 368)",
-    content: `<div class="cyh-dlg">
-      <div class="cyh-hint">При наличии кодов вокс-доступа трата <b>1 ⚙</b> (есть ${curCog} ⚙) даёт доступ к сенсорам и командам подключённой машины/силовой брони. При просмотре чужих чувств: <b>−30</b> на соответствующее своё чувство.</div>
-      <label><span>Цель / носитель устройства</span><select id="nc-tgt">${tOpts}</select></label>
-      <label><span>Устройство / канал</span><input id="nc-dev" type="text" placeholder="Авточувства силовой брони, вокс-бусина, турель..."/></label>
-      <div class="cyh-note">
-        ${def.hasHastaNumerica ? "✓ <b>Hasta Numerica:</b> оператор цели должен выиграть встречный Tech-Use(I)+0, чтобы закрыть доступ.<br/>" : "Обычный приоритет: вводы настоящего оператора имеют приоритет.<br/>"}
-        ${def.hasPrehensileDataspike ? "✓ <b>Цепкий Даташип:</b> после рукопашного попадания союзные жрецы получают приоритетный контроль." : ""}
+    title: "Ноосферный Контроль",
+    content: `<div class="cyh-dlg nsx-dlg">
+      <div class="nsx-hud">
+        <div class="nsx-kpi is-pri"><span>ЦЕНА</span><b>1 ⚙</b><small>Когниция</small></div>
+        <div class="nsx-kpi ${curCog > 0 ? "is-ok" : "is-bad"}"><span>ДОСТУПНО</span><b>${curCog} ⚙</b><small>у персонажа</small></div>
+        <div class="nsx-kpi"><span>ПРИОРИТЕТ</span><b>${def.hasHastaNumerica ? "Ваш" : "Оператор"}</b><small>${def.hasHastaNumerica ? "Hasta Numerica" : "стандарт"}</small></div>
       </div>
+      <div class="nsx-what"><i class="fa-solid fa-gamepad"></i><span><b>Что даёт:</b> подключение к сенсорам и командам машины или силовой брони при наличии кодов доступа (просмотр чужих чувств: <b>−30</b> к своему).</span></div>
+      <label class="nsx-field"><span>Цель / носитель устройства</span><select id="nc-tgt">${tOpts}</select></label>
+      <label class="nsx-field"><span>Устройство / канал</span><input id="nc-dev" type="text" placeholder="Авточувства силовой брони, вокс-бусина, турель..."/></label>
+      <details class="nsx-rules">
+        <summary><i class="fa-solid fa-book-open"></i> Таланты и правила (стр. 368)</summary>
+        <p>${def.hasHastaNumerica ? "✓ <b>Hasta Numerica:</b> оператор цели должен выиграть встречный Tech-Use(I)+0, чтобы закрыть доступ." : "Обычный приоритет: вводы физического оператора имеют приоритет."}${def.hasPrehensileDataspike ? "<br/>✓ <b>Цепкий Даташип:</b> после рукопашного попадания союзные жрецы получают приоритетный контроль." : ""}</p>
+      </details>
     </div>`,
     buttons: {
       go: {
@@ -329,31 +385,85 @@ export function openInfoWardingDialog(actor) {
     }).join("");
   };
 
+  const baseWardThr = def.techUseTotal + def.uplink.testMod;
+  const axeBonus = def.omnissiahAxe?.bonus || 0;
+
   new WhDialog({
-    title: "🛡 Инфограждение предмета (½ смены, стр. 368)",
-    content: `<div class="cyh-dlg">
-      <div class="cyh-hint">
-        <b>Правила DoomBC Core (стр. 368):</b> ½ смены (4 ч), тест <b>Tech-Use(I)+0</b> (${def.techUseTotal}${def.uplink.testMod ? ` ${def.uplink.testMod > 0 ? "+" : ""}${def.uplink.testMod} Аплинк` : ""})
-        <b>БЕЗ бонусов от механических инструментов</b> (кроме Комби-Инструмента Топора Омниссии).
-        Успехи <b>НЕ учитывают Unnatural I</b> и делятся пополам с округлением вверх (<b>⌈Усп. ÷ 2⌉</b>).
-        Нельзя наложить на Импланты Механикум и подключённую к ним бионику/кибернетику.
+    title: "Инфограждение предмета",
+    content: `<div class="cyh-dlg nsx-dlg">
+      <div class="nsx-hud">
+        <div class="nsx-kpi is-pri"><span>ПОРОГ ТЕСТА</span><b id="iw-live-thr">${baseWardThr + axeBonus}%</b><small>Tech-Use(I), без Unn. I</small></div>
+        <div class="nsx-kpi"><span>ТЕКУЩАЯ ЗАЩИТА</span><b id="iw-live-cur">—</b><small id="iw-live-status">выберите предмет</small></div>
+        <div class="nsx-kpi"><span>ВРЕМЯ</span><b>4 ч</b><small>½ смены</small></div>
       </div>
-      <label><span>Владелец предмета</span><select id="iw-actor">${tOpts}</select></label>
-      <label><span>Технологический предмет</span><select id="iw-item"></select></label>
+
+      <div class="nsx-what"><i class="fa-solid fa-shield-halved"></i><span><b>Зачем нужно:</b> ставит защитный барьер от взлома и Ноотеургии — взломщику придётся набрать больше Успехов, чем рейтинг Инфограждения.</span></div>
+
+      <div class="nsx-scale">
+        <span><b>1–2 Усп.</b> → Инф. 1</span>
+        <span><b>3–4 Усп.</b> → Инф. 2</span>
+        <span><b>5–6 Усп.</b> → Инф. 3</span>
+        <span><b>⌈Усп. ÷ 2⌉</b></span>
+      </div>
+
       <div class="cyh-grid2">
-        <label><span>Ситуат. модификатор (±)</span><input id="iw-mod" type="number" value="0"/></label>
-        ${def.omnissiahAxe
-          ? `<label class="cyh-chk"><input id="iw-axe" type="checkbox" checked/><span>Топор Омниссии (+${def.omnissiahAxe.bonus})</span></label>`
-          : `<div class="cyh-note">Топора Омниссии нет: бонусы инструментов не применимы.</div>`}
+        <label class="nsx-field"><span>Владелец предмета</span><select id="iw-actor">${tOpts}</select></label>
+        <label class="nsx-field"><span>Технологический предмет</span><select id="iw-item"></select></label>
       </div>
+
+      <div class="cyh-grid2">
+        <label class="nsx-field">
+          <span>Ситуац. модификатор (±)</span>
+          <input id="iw-mod" type="number" value="0"/>
+          <small>Обычные инструменты не дают бонус</small>
+        </label>
+        ${def.omnissiahAxe
+          ? `<label class="nsx-check-card"><input id="iw-axe" type="checkbox" checked/><span><b>Топор Омниссии (+${axeBonus})</b><small>Единственный инструмент, дающий бонус</small></span></label>`
+          : `<div class="nsx-info-box"><i class="fa-solid fa-ban"></i><span>Топора Омниссии нет — бонусы инструментов не применяются.</span></div>`}
+      </div>
+
+      <details class="nsx-rules">
+        <summary><i class="fa-solid fa-book-open"></i> Подробные правила (DoomBC Core, стр. 368)</summary>
+        <p>Ритуал длится ½ смены (4 ч), тест <b>Tech-Use(I)+0</b> без бонусов обычных инструментов и <b>без Unnatural I</b> в подсчёте Успехов. Итоговый рейтинг: <b>⌈Успехи ÷ 2⌉</b>. Нельзя наложить на Импланты Механикум и подключённую к ним бионику/кибернетику.</p>
+      </details>
     </div>`,
     render: (html) => {
-      const syncItems = () => {
-        const uuid = String(html.find("#iw-actor").val() || "");
-        const a = targets.find(t => t.uuid === uuid)?.actor || actor;
-        html.find("#iw-item").html(renderItemOpts(a));
+      const root = html?.[0] ?? html;
+      const q = (s) => root.querySelector(s);
+      const updateLive = () => {
+        const extra = parseInt(q("#iw-mod")?.value, 10) || 0;
+        const useAxe = q("#iw-axe")?.checked ? axeBonus : 0;
+        const thr = Math.max(1, baseWardThr + useAxe + extra);
+        const thrEl = q("#iw-live-thr");
+        if (thrEl) thrEl.textContent = `${thr}%`;
+
+        const uuid = String(q("#iw-actor")?.value || "");
+        const targetActor = targets.find(t => t.uuid === uuid)?.actor || actor;
+        const itemId = String(q("#iw-item")?.value || "");
+        const item = targetActor?.items?.get?.(itemId) || null;
+        const curEl = q("#iw-live-cur");
+        const stEl = q("#iw-live-status");
+        if (!item) {
+          if (curEl) curEl.textContent = "—";
+          if (stEl) stEl.textContent = "нет предмета";
+          return;
+        }
+        const curWard = normalizeItemCyber(item.system?.cyber).infoWard;
+        const check = canItemBeInfoWarded(item, targetActor);
+        if (curEl) curEl.textContent = curWard > 0 ? `Инф. ${curWard}` : "Нет (0)";
+        if (stEl) stEl.textContent = check.allowed ? "можно защитить" : "запрещено стр. 368";
       };
-      html.find("#iw-actor").on("change", syncItems);
+      const syncItems = () => {
+        const uuid = String(q("#iw-actor")?.value || "");
+        const a = targets.find(t => t.uuid === uuid)?.actor || actor;
+        const sel = q("#iw-item");
+        if (sel) sel.innerHTML = renderItemOpts(a);
+        updateLive();
+      };
+      q("#iw-actor")?.addEventListener("change", syncItems);
+      q("#iw-item")?.addEventListener("change", updateLive);
+      q("#iw-mod")?.addEventListener("input", updateLive);
+      q("#iw-axe")?.addEventListener("change", updateLive);
       syncItems();
     },
     buttons: {
@@ -404,7 +514,7 @@ export function openInfoWardingDialog(actor) {
       cancel: { label: "Отмена" }
     },
     default: "ward"
-  }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "cyh-dialog"], width: 480 }).render(true);
+  }, { classes: ["dialog", "warhammer-dbc", "wh-holo", "cyh-dialog"], width: 495 }).render(true);
 }
 
 /** 6. Зарядка Катушки Потенции Электу-Индукторами (таблица стр. 367 + Мотивные Банки). */
@@ -419,17 +529,41 @@ export function openElectooRechargeDialog(actor) {
   ).join("");
   const baseTech = computeActorCyberDefense(actor).techUseTotal;
 
+  const baseChargeThr = baseTech + (prof.totalMod || 0);
+  const curEn = Number(actor.system?.energy?.value) || 0;
+  const maxEn = Number(actor.system?.energy?.maxTotal ?? actor.system?.energy?.max) || 0;
+  const initSrc = ELECTOO_SOURCES[0] || { limit: 1, drain: "—" };
+
   new WhDialog({
-    title: "⚡ Электу-Индукторы — Зарядка Катушки (стр. 367)",
-    content: `<div class="cyh-dlg">
-      <div class="cyh-hint">
-        Действие: <b>${esc(prof.actionLabel)}</b>${prof.unctorBatteryFree ? " · Унктор Когнис (Best): от батарейного оружия — свободным действием" : ""}.
-        Тест: <b>Tech-Use(I)+0</b> (${baseTech}${prof.qualityMod ? ` ${prof.qualityMod > 0 ? "+" : ""}${prof.qualityMod} Индукторы` : ""}${prof.banksMod ? ` +${prof.banksMod} Мотивные Банки` : ""}).
-        Восстанавливает 1 ⚡ за Успех до лимита источника.
+    title: "Зарядка Катушки Потенции",
+    content: `<div class="cyh-dlg nsx-dlg">
+      <div class="nsx-hud">
+        <div class="nsx-kpi is-pri"><span>ПОРОГ ТЕСТА</span><b id="el-live-thr">${baseChargeThr}%</b><small>Tech-Use(I)</small></div>
+        <div class="nsx-kpi is-ok"><span>ЛИМИТ ИСТОЧНИКА</span><b id="el-live-lim">+${initSrc.limit} ⚡</b><small id="el-live-drain">${esc(initSrc.drain)}</small></div>
+        <div class="nsx-kpi"><span>КАТУШКА</span><b>${curEn}/${maxEn} ⚡</b><small>${esc(prof.actionLabel)}</small></div>
       </div>
-      <label><span>Источник питания (таблица стр. 367)</span><select id="el-src">${srcOpts}</select></label>
-      <label><span>Доп. модификатор (±)</span><input id="el-mod" type="number" value="0"/></label>
+      <div class="nsx-what"><i class="fa-solid fa-bolt"></i><span><b>Эффект:</b> восстанавливает <b>+1 ⚡</b> за каждый Успех теста до лимита выбранного источника.${prof.unctorBatteryFree ? " Унктор Когнис (Best): от батарей — свободно." : ""}</span></div>
+      <label class="nsx-field"><span>Источник питания</span><select id="el-src">${srcOpts}</select></label>
+      <label class="nsx-field"><span>Доп. модификатор (±)</span><input id="el-mod" type="number" value="0"/><small>Ситуационный бонус/штраф ГМа к порогу</small></label>
     </div>`,
+    render: (html) => {
+      const root = html?.[0] ?? html;
+      const q = (s) => root.querySelector(s);
+      const updateLive = () => {
+        const extra = parseInt(q("#el-mod")?.value, 10) || 0;
+        const srcKey = q("#el-src")?.value;
+        const src = ELECTOO_SOURCES.find(s => s.key === srcKey) || initSrc;
+        const thrEl = q("#el-live-thr");
+        if (thrEl) thrEl.textContent = `${Math.max(1, baseChargeThr + extra)}%`;
+        const limEl = q("#el-live-lim");
+        if (limEl) limEl.textContent = `+${src.limit} ⚡`;
+        const drEl = q("#el-live-drain");
+        if (drEl) drEl.textContent = src.drain;
+      };
+      q("#el-src")?.addEventListener("change", updateLive);
+      q("#el-mod")?.addEventListener("input", updateLive);
+      updateLive();
+    },
     buttons: {
       charge: {
         icon: '<i class="fa-solid fa-bolt"></i>',

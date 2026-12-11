@@ -51,7 +51,18 @@ export function initSectorDrawer() {
   el.className = "wh-sector";
   document.body.appendChild(el);
   el.innerHTML = `
-    <a class="sx-handle" data-act="toggle" data-tooltip="Картограф сектора"><i class="fa-solid fa-book-atlas"></i><span class="sx-handle-name"></span><i class="fa-solid fa-chevron-down sx-handle-car"></i></a>
+    <a class="sx-handle sx-winged" data-act="toggle" data-tooltip="Картограф сектора">
+      <span class="sx-wing is-left" aria-hidden="true"></span>
+      <span class="sx-handle-plate">
+        <i class="fa-solid fa-book-atlas"></i>
+        <span class="sx-handle-tx">
+          <small class="sx-handle-eye">КАРТА СЕКТОРА</small>
+          <span class="sx-handle-name"></span>
+        </span>
+        <i class="fa-solid fa-chevron-down sx-handle-car"></i>
+      </span>
+      <span class="sx-wing is-right" aria-hidden="true"></span>
+    </a>
     <div class="sx-panel">
       <header class="sx-head"></header>
       <a class="sx-handle-close" data-act="toggle" data-tooltip="Свернуть шторку"><i class="fa-solid fa-chevron-up"></i><span>Свернуть</span><i class="fa-solid fa-chevron-up"></i></a>

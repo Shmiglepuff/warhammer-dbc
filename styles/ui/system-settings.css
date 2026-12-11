@@ -308,12 +308,20 @@
 }
 
 /* ── Правая основная область ── */
-.wh-settings-hub .whs-stage {
+#wh-settings-hub.wh-settings-hub .whs-stage {
   grid-area: stage;
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
   padding: 18px 26px 22px;
   overscroll-behavior: contain;
+  pointer-events: auto;
+  user-select: auto;
+  zoom: 1;
 }
 .wh-settings-hub .whs-stage-inner {
   max-width: 740px;

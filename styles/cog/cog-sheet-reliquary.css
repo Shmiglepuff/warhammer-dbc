@@ -1,0 +1,2121 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   WARHAMMER DBC — RELIQUARY CHARACTER SHEET (v7 · BIOSCAN, CODEX & FULL PAINTED)
+   Полностью живописное оформление ВСЕХ вкладок, плашек, полей ввода, шкал,
+   кнопок, подкарточек и рамок листа персонажа (минимум HTML-обвязки) под
+   ВСЕ 7 СТИЛЕЙ: Империум · Нострамо · Кхорн · Нургл · Тзинч · Слаанеш · Хаос.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. БЕСШОВНЫЕ ТОКЕНЫ И ЖИВОПИСНЫЕ АССЕТЫ ВСЕХ 7 ТЕМ ── */
+html {
+  --cs-portrait-url: url("../../assets/rogue-trader/sheet/cs-portrait-imperium.webp");
+  --cs-header-url:   url("../../assets/rogue-trader/sheet/cs-header-imperium.webp");
+  --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-imperium.webp");
+  --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-imperium.webp");
+  --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-imperium.webp");
+
+  /* Точное окно портрета внутри живописной рамы */
+  --cs-p-top:    9.5%;
+  --cs-p-right:  19%;
+  --cs-p-bottom: 11.5%;
+  --cs-p-left:   19%;
+  --cs-p-clip:   inset(0 round 38% 38% 0 0 / 13% 13% 0 0);
+
+  /* Внутренние отступы плашки характеристики (под 10-в-ряд) */
+  --cs-st-top: 15px;
+  --cs-st-bot: 11px;
+
+  /* Палитра и шрифты */
+  --cs-bg-0:      #060908;
+  --cs-bg-1:      #0c1210;
+  --cs-bg-tint:   rgba(10, 18, 15, 0.72);
+  --cs-well:      rgba(4, 7, 7, 0.84);
+  --cs-rim:       #c49c4e;
+  --cs-rim-hi:    #f0d48a;
+  --cs-line:      rgba(196, 156, 78, 0.34);
+  --cs-acc:       #5bf0a8;
+  --cs-acc-hi:    #b8ffdc;
+  --cs-glow:      rgba(91, 240, 168, 0.36);
+  --cs-ink-hi:    #f6edd6;
+  --cs-ink:       #e2d7be;
+  --cs-muted:     #92a99c;
+  --cs-tab-flt:     none;
+  --cs-tab-act-flt: none;
+  --cs-sec-flt:     none;
+  --cs-scan-flt:    hue-rotate(6deg) saturate(1.15) brightness(1.12) contrast(1.06);
+  --cs-f-title:   "WH Cormorant SC", "WH Forum", Georgia, serif;
+  --cs-f-ui:      "WH Oswald", "WH PT Sans Narrow", sans-serif;
+  --cs-f-num:     "WH Tektur", "WH Oswald", sans-serif;
+  --cs-f-body:    "WH PT Serif", Georgia, serif;
+}
+
+/* ── Нострамо · Повелители Ночи ── */
+html.wh-theme-night {
+  --cs-portrait-url: url("../../assets/rogue-trader/sheet/cs-portrait-night.webp");
+  --cs-header-url:   url("../../assets/rogue-trader/sheet/cs-header-night.webp");
+  --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-night.webp");
+  --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-night.webp");
+  --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-night.webp");
+  --cs-p-top:    16%;
+  --cs-p-right:  21%;
+  --cs-p-bottom: 14%;
+  --cs-p-left:   21%;
+  --cs-p-clip:   polygon(50% 0%, 82% 11%, 100% 34%, 100% 100%, 0% 100%, 0% 34%, 18% 11%);
+  --cs-st-top: 20px;
+  --cs-st-bot: 16px;
+  --cs-bg-0:      #040712;
+  --cs-bg-1:      #091024;
+  --cs-bg-tint:   rgba(7, 13, 30, 0.76);
+  --cs-well:      rgba(4, 8, 20, 0.86);
+  --cs-rim:       #c6bca4;
+  --cs-rim-hi:    #f2ead8;
+  --cs-line:      rgba(198, 188, 164, 0.30);
+  --cs-acc:       #d62f3a;
+  --cs-acc-hi:    #94cbff;
+  --cs-glow:      rgba(143, 196, 255, 0.42);
+  --cs-ink-hi:    #f4ecda;
+  --cs-ink:       #dcd3be;
+  --cs-muted:     #8f9ec0;
+  --cs-tab-flt:     saturate(0.32) hue-rotate(175deg) brightness(0.96);
+  --cs-tab-act-flt: saturate(0.42) hue-rotate(185deg) brightness(1.02) contrast(1.06);
+  --cs-sec-flt:     none;
+  --cs-scan-flt:    hue-rotate(62deg) saturate(1.15) brightness(1.18) contrast(1.10);
+  --cs-f-title:   "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+}
+
+/* ── Хаос · Кхорн (по умолчанию для Скверны) ── */
+html.wh-theme-chaos {
+  --cs-portrait-url: url("../../assets/rogue-trader/sheet/cs-portrait-khorne.webp");
+  --cs-header-url:   url("../../assets/rogue-trader/sheet/cs-header-khorne.webp");
+  --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-khorne.webp");
+  --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-khorne.webp");
+  --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-khorne.webp");
+  --cs-p-top:    13%;
+  --cs-p-right:  19%;
+  --cs-p-bottom: 13.5%;
+  --cs-p-left:   19%;
+  --cs-p-clip:   none;
+  --cs-st-top: 21px;
+  --cs-st-bot: 11px;
+  --cs-bg-0:      #090303;
+  --cs-bg-1:      #140706;
+  --cs-bg-tint:   rgba(22, 8, 7, 0.76);
+  --cs-well:      rgba(12, 4, 4, 0.86);
+  --cs-rim:       #b86c3a;
+  --cs-rim-hi:    #e8a468;
+  --cs-line:      rgba(206, 92, 58, 0.36);
+  --cs-acc:       #e63b2e;
+  --cs-acc-hi:    #ffb8ab;
+  --cs-glow:      rgba(230, 59, 46, 0.46);
+  --cs-ink-hi:    #f8ead8;
+  --cs-ink:       #e6d0ba;
+  --cs-muted:     #b68d7c;
+  --cs-tab-flt:     hue-rotate(-18deg) saturate(1.16) brightness(0.90);
+  --cs-tab-act-flt: hue-rotate(-24deg) saturate(1.36) brightness(0.95);
+  --cs-sec-flt:     none;
+  --cs-scan-flt:    hue-rotate(-142deg) saturate(1.85) brightness(1.08) contrast(1.12);
+  --cs-f-title:   "WH Cormorant SC", Georgia, serif;
+  --cs-f-body:    "WH Cormorant Garamond", "WH PT Serif", Georgia, serif;
+}
+
+/* ── Хаос · Нургл ── */
+html.wh-theme-chaos.wh-accent-nurgle {
+  --cs-portrait-url: url("../../assets/rogue-trader/sheet/cs-portrait-nurgle.webp");
+  --cs-header-url:   url("../../assets/rogue-trader/sheet/cs-header-nurgle.webp");
+  --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-nurgle.webp");
+  --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-nurgle.webp");
+  --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-nurgle.webp");
+  --cs-p-top:    18%;
+  --cs-p-right:  17%;
+  --cs-p-bottom: 10%;
+  --cs-p-left:   17%;
+  --cs-st-top: 20px;
+  --cs-st-bot: 13px;
+  --cs-bg-0:      #050904;
+  --cs-bg-1:      #0c1409;
+  --cs-bg-tint:   rgba(11, 20, 9, 0.76);
+  --cs-well:      rgba(6, 11, 5, 0.86);
+  --cs-rim:       #8f934a;
+  --cs-rim-hi:    #d0d67c;
+  --cs-line:      rgba(143, 147, 74, 0.36);
+  --cs-acc:       #9ec947;
+  --cs-acc-hi:    #def7a1;
+  --cs-glow:      rgba(158, 201, 71, 0.40);
+  --cs-ink-hi:    #f0f5dd;
+  --cs-ink:       #dce5c4;
+  --cs-muted:     #98ab7c;
+  --cs-tab-flt:     hue-rotate(28deg) saturate(0.92) brightness(0.92);
+  --cs-tab-act-flt: hue-rotate(36deg) saturate(1.06) brightness(0.96);
+  --cs-sec-flt:     none;
+  --cs-scan-flt:    hue-rotate(-62deg) saturate(1.45) brightness(1.10) contrast(1.08);
+}
+
+/* ── Хаос · Тзинч (Тысяча Сынов) ── */
+html.wh-theme-chaos.wh-accent-tzeentch {
+  --cs-portrait-url: url("../../assets/rogue-trader/sheet/cs-portrait-tzeentch.webp");
+  --cs-header-url:   url("../../assets/rogue-trader/sheet/cs-header-tzeentch.webp");
+  --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-tzeentch.webp");
+  --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-tzeentch.webp");
+  --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-tzeentch.webp");
+  --cs-p-top:    17%;
+  --cs-p-right:  18.5%;
+  --cs-p-bottom: 8.5%;
+  --cs-p-left:   18.5%;
+  --cs-st-top: 18px;
+  --cs-st-bot: 11px;
+  --cs-bg-0:      #070412;
+  --cs-bg-1:      #110924;
+  --cs-bg-tint:   rgba(16, 10, 34, 0.78);
+  --cs-well:      rgba(8, 5, 20, 0.88);
+  --cs-rim:       #cfa24c;
+  --cs-rim-hi:    #f5d88e;
+  --cs-line:      rgba(207, 162, 76, 0.38);
+  --cs-acc:       #4fb8ff;
+  --cs-acc-hi:    #bce9ff;
+  --cs-glow:      rgba(79, 184, 255, 0.44);
+  --cs-ink-hi:    #f4edff;
+  --cs-ink:       #e2d6f8;
+  --cs-muted:     #a493c9;
+  --cs-tab-flt:     hue-rotate(195deg) saturate(0.75) brightness(0.98);
+  --cs-tab-act-flt: saturate(1.18) brightness(1.04);
+  --cs-sec-flt:     none;
+  --cs-scan-flt:    hue-rotate(46deg) saturate(1.50) brightness(1.18) contrast(1.10);
+}
+
+/* ── Хаос · Слаанеш ── */
+html.wh-theme-chaos.wh-accent-slaanesh {
+  --cs-portrait-url: url("../../assets/rogue-trader/sheet/cs-portrait-slaanesh.webp");
+  --cs-header-url:   url("../../assets/rogue-trader/sheet/cs-header-slaanesh.webp");
+  --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-slaanesh.webp");
+  --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-slaanesh.webp");
+  --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-slaanesh.webp");
+  --cs-p-top:    18.5%;
+  --cs-p-right:  20.5%;
+  --cs-p-bottom: 14.5%;
+  --cs-p-left:   20.5%;
+  --cs-st-top: 21px;
+  --cs-st-bot: 11px;
+  --cs-bg-0:      #0a030c;
+  --cs-bg-1:      #160819;
+  --cs-bg-tint:   rgba(22, 8, 25, 0.78);
+  --cs-well:      rgba(12, 4, 15, 0.88);
+  --cs-rim:       #c496b8;
+  --cs-rim-hi:    #f2cbe8;
+  --cs-line:      rgba(196, 150, 184, 0.36);
+  --cs-acc:       #e656ae;
+  --cs-acc-hi:    #ffc4e9;
+  --cs-glow:      rgba(230, 86, 174, 0.44);
+  --cs-ink-hi:    #fcedfa;
+  --cs-ink:       #edd6ea;
+  --cs-muted:     #ba8db3;
+  --cs-tab-flt:     hue-rotate(-58deg) saturate(0.76) brightness(0.98);
+  --cs-tab-act-flt: hue-rotate(-68deg) saturate(0.96) brightness(1.04);
+  --cs-sec-flt:     none;
+  --cs-scan-flt:    hue-rotate(166deg) saturate(1.25) brightness(1.12) contrast(1.08);
+}
+
+/* ── Хаос · Неделимый (Чёрный Легион) ── */
+html.wh-theme-chaos.wh-accent-undivided {
+  --cs-portrait-url: url("../../assets/rogue-trader/sheet/cs-portrait-undivided.webp");
+  --cs-header-url:   url("../../assets/rogue-trader/sheet/cs-header-undivided.webp");
+  --cs-panel-url:    url("../../assets/rogue-trader/sheet/cs-panel-undivided.webp");
+  --cs-stat-url:     url("../../assets/rogue-trader/sheet/cs-stat-undivided.webp");
+  --cs-canvas-url:   url("../../assets/rogue-trader/sheet/cs-canvas-bg-undivided.webp");
+  --cs-p-top:    16%;
+  --cs-p-right:  20.5%;
+  --cs-p-bottom: 12%;
+  --cs-p-left:   20.5%;
+  --cs-st-top: 20px;
+  --cs-st-bot: 11px;
+  --cs-bg-0:      #080604;
+  --cs-bg-1:      #120e0a;
+  --cs-bg-tint:   rgba(18, 14, 10, 0.76);
+  --cs-well:      rgba(9, 7, 5, 0.86);
+  --cs-rim:       #c49c52;
+  --cs-rim-hi:    #f0d38e;
+  --cs-line:      rgba(196, 156, 82, 0.36);
+  --cs-acc:       #e2a442;
+  --cs-acc-hi:    #ffe6ad;
+  --cs-glow:      rgba(226, 164, 66, 0.42);
+  --cs-ink-hi:    #f7ecd6;
+  --cs-ink:       #e8dac0;
+  --cs-muted:     #b09b7d;
+  --cs-tab-flt:     saturate(0.86) brightness(0.94);
+  --cs-tab-act-flt: saturate(1.04) brightness(1.0);
+  --cs-sec-flt:     none;
+  --cs-scan-flt:    hue-rotate(-104deg) saturate(1.50) brightness(1.16) contrast(1.10);
+}
+
+/* Совместимость с Янтарным логисом и Высоким контрастом */
+html.wh-mode-amber {
+  --cs-acc:    #ffb845;
+  --cs-acc-hi: #ffecc2;
+  --cs-glow:   rgba(255, 184, 69, 0.44);
+}
+html.wh-mode-contrast {
+  --cs-bg-0:   #020304;
+  --cs-bg-1:   #07090b;
+  --cs-ink-hi: #ffffff;
+  --cs-ink:    #f4f6f9;
+  --cs-muted:  #ccd4dc;
+  --cs-rim-hi: #fff1c2;
+}
+
+/* ── 2. КОРПУС ОКНА ЧАРЛИСТА: ЖИВОПИСНАЯ РАМА + ГОТИЧЕСКАЯ ПЕРЕБОРКА ── */
+html .application.wh-cog.wh-holo.character {
+  background: var(--cs-bg-0) !important;
+  border: 12px solid transparent !important;
+  border-radius: 3px !important;
+  border-image: var(--cs-panel-url) 76 fill / 12px stretch !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.90), 0 0 0 1px rgba(0, 0, 0, 0.95) !important;
+  overflow: visible;
+}
+html .application.wh-cog.wh-holo.character.minimized {
+  border-width: 0 !important;
+  border-image: none !important;
+}
+
+/* Убираем накладные SVG-скобы, кабельные вводы и кружки-заклёпки */
+html .application.wh-cog.wh-holo.character > .whc-casing .whc-bezel,
+html .application.wh-cog.wh-holo.character > .whc-casing .whc-gland,
+html .application.wh-cog.wh-holo.character > .whc-casing .whc-rivet {
+  display: none !important;
+}
+
+/* Шапка окна приложения с геральдическим гербом темы */
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header {
+  min-height: 36px !important;
+  margin: -12px -12px 0 -12px !important;
+  padding: 0 12px 0 46px !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 72%, #000) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 16%, transparent) 0%, transparent 38%, color-mix(in srgb, var(--cs-rim) 12%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-rim) 8%), var(--cs-bg-0)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 4px 14px rgba(0, 0, 0, 0.78) !important;
+}
+html .application.wh-cog.wh-holo.character.minimized > .window-header { margin: 0 !important; }
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header::before {
+  left: 10px !important;
+  width: 26px !important;
+  height: 26px !important;
+  -webkit-mask: none !important;
+          mask: none !important;
+  background: var(--rt-sigil-url) center / cover no-repeat !important;
+  clip-path: polygon(16% 0, 84% 0, 100% 16%, 100% 80%, 50% 100%, 0 80%, 0 16%) !important;
+  box-shadow: 0 0 0 1px var(--cs-rim);
+  filter: drop-shadow(0 2px 5px #000000) !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header::after { display: none !important; }
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header .window-title {
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(16px + var(--wfz2, 0px)) !important;
+  letter-spacing: 0.12em !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 2px 6px #000000 !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header :is(.header-control, .header-button) {
+  color: var(--cs-rim-hi) !important;
+  border-color: color-mix(in srgb, var(--cs-rim) 45%, #000) !important;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--cs-bg-1) 80%, var(--cs-rim) 20%), var(--cs-bg-0)) !important;
+}
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application.wh-cog.wh-holo.character > .window-header :is(.header-control, .header-button):hover {
+  color: #ffffff !important;
+  border-color: var(--cs-acc-hi) !important;
+  box-shadow: 0 0 8px var(--cs-glow) !important;
+}
+
+/* Верхняя телеметрия окна (.whc-term-bar) — шрифт WH Tektur, живописные мини-плашки */
+html .application.wh-cog.wh-holo.character > .whc-term-bar {
+  margin: 0 -2px !important;
+  padding: 3px 10px !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid var(--cs-line) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 10%, transparent), transparent 44%, color-mix(in srgb, var(--cs-rim) 8%, transparent)),
+    var(--cs-bg-0) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 10px !important;
+  letter-spacing: 0.06em !important;
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog.wh-holo.character > .whc-term-bar .whc-term-pill,
+html .application.wh-cog.wh-holo.character > .whc-term-bar .whc-term-xp {
+  border: 3px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  padding: 1px 7px !important;
+  height: auto !important;
+  min-height: 20px !important;
+  font-family: var(--cs-f-num) !important;
+}
+html .application.wh-cog.wh-holo.character > .whc-term-bar .whc-mode-switch {
+  border: 3px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  padding: 0 2px !important;
+}
+html .application.wh-cog.wh-holo.character > .whc-term-bar .whc-mode-btn {
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 600 !important;
+  border: none !important;
+}
+html .application.wh-cog.wh-holo.character > .whc-term-bar .whc-mode-btn.is-on {
+  background: color-mix(in srgb, var(--cs-acc) 26%, rgba(0, 0, 0, 0.7)) !important;
+  color: var(--cs-ink-hi) !important;
+}
+
+/* Внутренняя область чарлиста: живой 7-темный готический соборный фон с арками и астролябией! */
+html .application.wh-cog.wh-holo.character > .window-content {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: inset 0 0 44px rgba(0, 0, 0, 0.82) !important;
+  background:
+    radial-gradient(ellipse at 50% 8%, color-mix(in srgb, var(--cs-acc) 11%, transparent), transparent 58%),
+    linear-gradient(180deg, rgba(2, 4, 8, 0.24) 0%, rgba(2, 4, 8, 0.42) 55%, rgba(2, 4, 8, 0.54) 100%),
+    var(--cs-canvas-url, url("../../assets/rogue-trader/sheet/cs-canvas-bg.webp")) center top / cover no-repeat !important;
+}
+html .application.wh-cog.wh-holo.character :is(.character-sheet, .sheet-body, .sheet-body > .tab) {
+  background: transparent !important;
+}
+html .application.wh-cog.wh-holo.character > .window-content::before,
+html .application.wh-cog.wh-holo.character > .window-content::after {
+  display: none !important;
+}
+
+/* Нижняя строка литании внутри нижней рамки */
+html .application.wh-cog.wh-holo.character > .whc-casing .whc-footer {
+  left: 14px;
+  right: 28px;
+  bottom: -10px;
+  height: 11px;
+  font-family: var(--cs-f-title);
+  font-size: 8.5px;
+  color: color-mix(in srgb, var(--cs-rim-hi) 76%, transparent);
+}
+html .application.wh-cog.wh-holo.character > .whc-casing .whc-led {
+  background: var(--cs-acc);
+  box-shadow: 0 0 6px var(--cs-acc);
+}
+
+/* ── 3. ШАПКА ПЕРСОНАЖА: ЖИВОПИСНЫЙ БАННЕР + РЕЛИКВАРИЙ ПОРТРЕТА ── */
+html .application.wh-cog.wh-holo.character .cg-head.sheet-header {
+  position: relative;
+  grid-template-columns: 152px minmax(0, 1fr) 224px !important;
+  gap: 14px !important;
+  padding: 12px 14px 12px 12px !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 72%, #000) !important;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.24) 46%, rgba(0, 0, 0, 0.38) 100%),
+    var(--cs-header-url) center / 100% 100% no-repeat !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Снимаем HTML-мусор шапки и бинарную ленту Техножреца */
+html .application.wh-cog.wh-holo.character .cg-crest,
+html .application.wh-cog.wh-holo.character .cg-frame-scan,
+html .application.wh-cog.wh-holo.character .cg-barcode,
+html .application.wh-cog.wh-holo.character .tech-binary {
+  display: none !important;
+}
+
+/* Живописный реликварий портрета (360×440 → 146×178) */
+html .application.wh-cog.wh-holo.character .cg-reliquary {
+  padding-top: 0 !important;
+  justify-content: center;
+}
+html .application.wh-cog.wh-holo.character .cg-frame {
+  position: relative;
+  width: 146px !important;
+  height: 178px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  clip-path: none !important;
+  filter: none !important;
+  overflow: visible !important;
+}
+html .application.wh-cog.wh-holo.character .cg-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--cs-portrait-url) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.90));
+  pointer-events: none;
+}
+html .application.wh-cog.wh-holo.character .cg-frame .cg-portrait {
+  position: absolute !important;
+  z-index: 1;
+  top: var(--cs-p-top) !important;
+  right: var(--cs-p-right) !important;
+  bottom: var(--cs-p-bottom) !important;
+  left: var(--cs-p-left) !important;
+  width: calc(100% - var(--cs-p-left) - var(--cs-p-right)) !important;
+  height: calc(100% - var(--cs-p-top) - var(--cs-p-bottom)) !important;
+  object-fit: cover !important;
+  object-position: 50% 18% !important;
+  clip-path: var(--cs-p-clip) !important;
+  background: #040507 !important;
+  filter: contrast(1.06) saturate(0.96) !important;
+  transition: filter 0.16s ease;
+}
+html .application.wh-cog.wh-holo.character .cg-frame:hover .cg-portrait {
+  filter: contrast(1.10) saturate(1.04) brightness(1.06) !important;
+}
+
+/* Аккуратная кованая бирка под портретом */
+html .application.wh-cog.wh-holo.character .cg-plate {
+  margin-top: 2px !important;
+  padding: 1px 10px !important;
+  border: 3px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: calc(8.5px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.1em !important;
+  color: var(--cs-rim-hi) !important;
+}
+
+/* Досье в центре шапки */
+html .application.wh-cog.wh-holo.character .cg-dossier { gap: 5px !important; justify-content: center; }
+html .application.wh-cog.wh-holo.character .cg-dossier-tag {
+  font-family: var(--cs-f-num) !important;
+  font-size: calc(9.5px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.14em !important;
+  color: var(--cs-rim-hi) !important;
+  opacity: 0.78;
+  text-shadow: 0 1px 4px #000000 !important;
+}
+html .application.wh-cog.wh-holo.character .window-content input.cg-name {
+  font-family: var(--cs-f-title) !important;
+  font-size: 27px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  line-height: 1.1 !important;
+  color: var(--cs-ink-hi) !important;
+  background: transparent !important;
+  border: none !important;
+  border-image: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 55%, transparent) !important;
+  box-shadow: none !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95) !important;
+  padding: 0 2px 3px !important;
+}
+html .application.wh-cog.wh-holo.character .window-content input.cg-name:focus {
+  border-bottom-color: var(--cs-rim-hi) !important;
+  box-shadow: 0 6px 12px -8px var(--cs-glow) !important;
+}
+
+/* Кованая плашка-штамп мировоззрения */
+html .application.wh-cog.wh-holo.character .cg-stamp {
+  transform: none !important;
+  padding: 2px 10px !important;
+  border: 4px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 4px 6px stretch !important;
+  outline: none !important;
+  background: transparent !important;
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.14em !important;
+  border-radius: 0 !important;
+}
+html .application.wh-cog.wh-holo.character .cg-k {
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(9.5px + var(--wfz, 0px)) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.14em !important;
+  color: var(--cs-rim-hi) !important;
+  opacity: 0.86;
+  text-shadow: 0 1px 2px #000000;
+}
+html .application.wh-cog.wh-holo.character .cg-fields {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px 10px !important;
+  align-items: end;
+}
+/* 5 полей (Раса · Субраса · Архетип / Элитный архетип · Мировоззрение): ровно 2 строки без висящего поля! */
+html .application.wh-cog.wh-holo.character .cg-fields:has(> .cg-field:nth-child(5)):not(:has(> .cg-field:nth-child(6))) {
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+}
+html .application.wh-cog.wh-holo.character .cg-fields:has(> .cg-field:nth-child(5)):not(:has(> .cg-field:nth-child(6))) > .cg-field:nth-child(-n+3) {
+  grid-column: span 2;
+}
+html .application.wh-cog.wh-holo.character .cg-fields:has(> .cg-field:nth-child(5)):not(:has(> .cg-field:nth-child(6))) > .cg-field:nth-child(n+4) {
+  grid-column: span 3;
+}
+/* 6 полей (Навигатор, Иннари, Арлекин): ровно 3 × 2 */
+html .application.wh-cog.wh-holo.character .cg-fields:has(> .cg-field:nth-child(6)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+html .application.wh-cog.wh-holo.character .window-content .cg-field :is(input, select) {
+  height: 26px !important;
+}
+
+/* Правый столбец шапки: Судьба и Усталость — компактные кованые лотки */
+html .application.wh-cog.wh-holo.character .cg-status { justify-content: center; gap: 6px !important; }
+html .application.wh-cog.wh-holo.character .cg-meter {
+  padding: 4px 6px !important;
+  border: 7px solid transparent !important;
+  border-image: var(--cs-panel-url) 76 fill / 7px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72) !important;
+}
+html .application.wh-cog.wh-holo.character .cg-meter .fate-values input {
+  font-family: var(--cs-f-num) !important;
+  font-weight: 700 !important;
+  height: 24px !important;
+  width: 36px !important;
+}
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.on {
+  border-color: var(--cs-acc) !important;
+  box-shadow: 0 0 8px var(--cs-glow), inset 0 0 6px var(--cs-glow) !important;
+}
+html .application.wh-cog.wh-holo.character .cg-fuse.cg-candle.on::before {
+  background: linear-gradient(180deg, #ffffff 0%, var(--cs-acc-hi) 30%, var(--cs-acc) 82%, var(--cs-rim) 100%) !important;
+  box-shadow: 0 0 8px var(--cs-acc) !important;
+}
+html .application.wh-cog.wh-holo.character .cg-collapse {
+  width: 24px !important;
+  height: 24px !important;
+  border: none !important;
+  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  filter: var(--cs-tab-flt);
+  color: var(--cs-ink-hi) !important;
+}
+
+/* Свёрнутый режим шапки (.cg-head.is-min) сохраняет живописную раму */
+html .application.wh-cog.wh-holo.character .cg-head.is-min.sheet-header {
+  grid-template-columns: 60px minmax(200px, 1fr) auto !important;
+  padding: 7px 12px !important;
+  gap: 10px !important;
+}
+html .application.wh-cog.wh-holo.character .cg-head.is-min .cg-frame { width: 56px !important; height: 68px !important; }
+html .application.wh-cog.wh-holo.character .cg-head.is-min .cg-meter { border-width: 5px !important; padding: 2px 5px !important; }
+
+/* Полоса Очков Судьбы / Бесчестия под шапкой */
+html .application.wh-cog.wh-holo.character .character-sheet > .dp-ip-strip {
+  padding: 5px 12px !important;
+  border: none !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 12%, transparent), transparent 46%, color-mix(in srgb, var(--cs-rim) 8%, transparent)),
+    var(--cs-bg-0) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08) !important;
+}
+html .application.wh-cog.wh-holo.character .dp-ip-label { font-family: var(--cs-f-title) !important; color: var(--cs-rim-hi) !important; }
+html .application.wh-cog.wh-holo.character .dp-ip-value { font-family: var(--cs-f-num) !important; color: var(--cs-ink-hi) !important; }
+html .application.wh-cog.wh-holo.character .dp-ip-pip.on {
+  background: var(--cs-acc) !important;
+  border-color: var(--cs-acc-hi) !important;
+  box-shadow: 0 0 6px var(--cs-glow) !important;
+}
+html .application.wh-cog.wh-holo.character .dp-ip-bound {
+  border: 3px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  font-family: var(--cs-f-num) !important;
+}
+
+/* ── 4. ЛЕВАЯ НАВИГАЦИЯ ВКЛАДОК: ЖИВОПИСНЫЕ КОВАНЫЕ ПЛАСТИНЫ ── */
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) {
+  grid-template-columns: 184px minmax(0, 1fr) !important;
+}
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs {
+  padding: 10px 7px 12px 7px !important;
+  gap: 5px !important;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.72)),
+    var(--cs-bg-0) !important;
+  border-right: 1px solid color-mix(in srgb, var(--cs-rim) 55%, #000) !important;
+  box-shadow: inset -8px 0 18px rgba(0, 0, 0, 0.65) !important;
+}
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item::before { display: none !important; }
+
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item {
+  position: relative;
+  min-height: 36px !important;
+  padding: 0 8px !important;
+  gap: 8px !important;
+  border: 6px solid transparent !important;
+  border-left-width: 12px !important;
+  border-right-width: 12px !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 6px 12px stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: var(--cs-tab-flt) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.75));
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.09em !important;
+  color: var(--cs-ink) !important;
+  transition: transform 0.12s ease, filter 0.14s ease, color 0.14s ease;
+}
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item > i {
+  color: var(--cs-rim-hi) !important;
+  opacity: 0.85;
+  flex: 0 0 auto;
+}
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item:hover {
+  transform: translateX(2px);
+  color: #ffffff !important;
+  filter: var(--cs-tab-flt) brightness(1.18) drop-shadow(0 0 8px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active {
+  border-left-width: 16px !important;
+  border-right-width: 13px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 6px 13px 6px 16px stretch !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px #000000, 0 0 10px var(--cs-glow) !important;
+  filter: var(--cs-tab-act-flt) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 8px var(--cs-glow));
+  transform: translateX(2px);
+}
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active > i { color: var(--cs-acc-hi) !important; opacity: 1; }
+html .application.wh-cog.wh-holo.character .window-content > div:has(> nav.sheet-tabs + .sheet-body) > nav.sheet-tabs .item.active::after { display: none !important; }
+
+/* ── 5. ПЛАШКИ ХАРАКТЕРИСТИК: ВСЕ 10 (И 11 С PF) В ОДИН РОВНЫЙ РЯД БЕЗ ВЫСТУПАНИЯ! ── */
+html .application.wh-cog.wh-holo.character .stx {
+  gap: 10px !important;
+  padding: 10px 10px 12px !important;
+}
+html .application.wh-cog.wh-holo.character .stx-chars {
+  display: grid !important;
+  grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  align-items: stretch !important;
+}
+html .application.wh-cog.wh-holo.character .stx-chars:has(> :nth-child(11)) {
+  grid-template-columns: repeat(11, minmax(0, 1fr)) !important;
+  gap: 3px !important;
+}
+@container (max-width: 740px) {
+  html .application.wh-cog.wh-holo.character .stx-chars,
+  html .application.wh-cog.wh-holo.character .stx-chars:has(> :nth-child(11)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+}
+
+html .application.wh-cog.wh-holo.character .stx-char {
+  position: relative;
+  min-width: 0 !important;
+  border: none !important;
+  border-top: none !important;
+  border-radius: 0 !important;
+  background: var(--cs-stat-url) center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.82));
+  padding: var(--cs-st-top) 10px var(--cs-st-bot) !important;
+  transition: transform 0.14s ease, filter 0.16s ease;
+}
+html .application.wh-cog.wh-holo.character .stx-char::before,
+html .application.wh-cog.wh-holo.character .stx-char::after { display: none !important; }
+html .application.wh-cog.wh-holo.character .stx-char:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.13) drop-shadow(0 0 10px var(--cs-glow)) drop-shadow(0 7px 14px rgba(0, 0, 0, 0.90)) !important;
+}
+html .application.wh-cog.wh-holo.character .stx-char.is-debuffed {
+  filter: drop-shadow(0 0 9px rgba(235, 62, 62, 0.65)) drop-shadow(0 5px 10px rgba(0, 0, 0, 0.86)) !important;
+}
+
+html .application.wh-cog.wh-holo.character .stx-face { padding: 1px 1px 4px !important; background: transparent !important; }
+html .application.wh-cog.wh-holo.character .stx-face:hover { background: transparent !important; }
+html .application.wh-cog.wh-holo.character .stx-abbr {
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.1em !important;
+  color: var(--cs-rim-hi) !important;
+  text-shadow: 0 1px 4px #000000 !important;
+}
+html .application.wh-cog.wh-holo.character .stx-total {
+  min-width: 0 !important;
+  margin: 1px 0 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 24px !important;
+  font-weight: 700 !important;
+  line-height: 1.02 !important;
+  letter-spacing: -0.02em;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 2px 6px #000000, 0 0 14px var(--cs-glow) !important;
+}
+html .application.wh-cog.wh-holo.character .stx-char-pf .stx-total input {
+  width: 50px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-image: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  text-align: center !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .stx-char.is-debuffed .stx-total {
+  border: none !important;
+  background: transparent !important;
+  color: #ff9a8e !important;
+  text-shadow: 0 2px 6px #000000, 0 0 12px rgba(255, 76, 66, 0.72) !important;
+}
+html .application.wh-cog.wh-holo.character .stx-name {
+  min-height: 2em !important;
+  padding: 0 3px !important;
+  overflow-wrap: anywhere;
+  font-family: var(--cs-f-ui) !important;
+  font-size: calc(8px + var(--wfz, 0px)) !important;
+  font-weight: 500 !important;
+  line-height: 1.06 !important;
+  color: var(--cs-muted) !important;
+}
+
+/* Нижний отсек плашки: живописный медальон бонуса + бесшовный ввод урона ВНУТРИ границ! */
+html .application.wh-cog.wh-holo.character .stx-foot {
+  margin-top: auto;
+  padding: 3px 2px 1px !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  border-top: none !important;
+  background: transparent !important;
+}
+html .application.wh-cog.wh-holo.character .stx-bonus {
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  padding: 0 !important;
+  clip-path: none !important;
+  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  filter: var(--cs-tab-flt) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.92));
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  text-shadow: 0 1px 2px #000000 !important;
+  box-shadow: none !important;
+}
+html .application.wh-cog.wh-holo.character .stx-dmg {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  padding: 0 !important;
+  color: rgba(224, 78, 72, 0.72) !important;
+}
+html .application.wh-cog.wh-holo.character .stx-dmg input {
+  width: 18px !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-image: none !important;
+  border-bottom: 1px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  text-align: center !important;
+  color: var(--cs-muted) !important;
+}
+html .application.wh-cog.wh-holo.character .stx-dmg input:hover,
+html .application.wh-cog.wh-holo.character .stx-dmg input:focus {
+  color: #ffb2a8 !important;
+  border-bottom-color: var(--cs-rim-hi) !important;
+  box-shadow: none !important;
+}
+html .application.wh-cog.wh-holo.character .stx-char.is-debuffed .stx-dmg input {
+  color: #ff8e82 !important;
+}
+
+/* ── 6. КРУПНЫЕ ПАНЕЛИ ВСЕХ 13 ВКЛАДОК: ЖИВОПИСНЫЕ 9-SLICE КОРПУСА ── */
+html .application.wh-cog.wh-holo.character :is(
+  .stx-skills, .stx-meter, .stx-buffs,
+  .cbx-card, .wpx-card, .combat-section-panel, .shield-combat-bar, .pain-panel, .mnx-bar, .mnx-card, .mnx-guide, .mnx-drop,
+  .stat-panel, .gear-cat, .gear-load-panel,
+  .ability-section-panel, .notes-section-panel, .effects-subsection,
+  .abx-bar, .abx-list, .abx-doc,
+  .tech-panel, .poss-panel, .poss-header, .nav-panel, .haem-panel,
+  .bcx-card, .bcx-figure, .bcx-journal, .bcx-ecg, .bcx-readouts, .bcx-life,
+  .pcx-hero, .pcx-rules, .pgx-sec, .tcx-hero, .tcx-strip,
+  .fb-bar, .fb-col, .fb-active,
+  .leng-card, .apx-card, .abx-reopen, .nlt-card
+) {
+  border: 9px solid transparent !important;
+  border-radius: 2px !important;
+  border-image: var(--cs-panel-url) 76 fill / 9px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.62) !important;
+}
+html .application.wh-cog.wh-holo.character .cbx-card::before,
+html .application.wh-cog.wh-holo.character .cbx-card::after { display: none !important; }
+
+/* Заголовки секций и категорий: живописная кованая планка с ромбами (cs-sec-bar.webp) */
+html .application.wh-cog.wh-holo.character :is(
+  .panel-title, .stx-buffs-head, .tech-panel-title, .poss-panel-title, .haem-panel-title,
+  .gear-cat-head, .pgx-sec-h, .fb-col-head, .bc-ecg-head, .bcx-box-head, .bcx-fig-head, .nlt-card > h3
+) {
+  min-height: 28px !important;
+  margin: -3px -3px 6px -3px !important;
+  padding: 2px 10px 2px 12px !important;
+  border: 5px solid transparent !important;
+  border-left-width: 18px !important;
+  border-right-width: 18px !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 5px 18px stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: var(--cs-sec-flt) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.8));
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(12.5px + var(--wfz2, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.13em !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 4px #000000 !important;
+}
+html .application.wh-cog.wh-holo.character :is(.panel-title, .tech-panel-title, .poss-panel-title)::before,
+html .application.wh-cog.wh-holo.character :is(.panel-title, .tech-panel-title, .poss-panel-title)::after {
+  display: none !important;
+}
+html .application.wh-cog.wh-holo.character .fb-col-head h3,
+html .application.wh-cog.wh-holo.character .stx-buffs-title {
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 4px #000000 !important;
+}
+
+/* Подвкладки (Бой · Тело) */
+html .application.wh-cog.wh-holo.character :is(.cbx-subtabs, .bcx-subtabs) { gap: 5px !important; }
+html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab) {
+  min-height: 30px !important;
+  border: 5px solid transparent !important;
+  border-left-width: 10px !important;
+  border-right-width: 10px !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-idle.webp") 18 72 18 72 fill / 5px 10px stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: var(--cs-tab-flt);
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab):hover { filter: var(--cs-tab-flt) brightness(1.18); color: #ffffff !important; }
+html .application.wh-cog.wh-holo.character :is(.cbx-subtab, .bcx-subtab).active {
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 5px 11px 5px 14px stretch !important;
+  filter: var(--cs-tab-act-flt) drop-shadow(0 0 7px var(--cs-glow));
+  color: #ffffff !important;
+}
+
+/* ── 7. ВСЕ ПОДКАРТОЧКИ, ЧИПЫ, ЗОНЫ БРОНИ, СТОЙКИ И СОСТОЯНИЯ: КОВАНЫЕ МИНИ-ПЛАШКИ (cs-mini-plate.webp) ── */
+html .application.wh-cog.wh-holo.character :is(
+  .stx-buff-chip, .cbx-loc, .cbx-mv > div, .cbx-def-kpi, .cbx-def-flag,
+  .cbx-stance, .cbx-stance-desc, .cbx-integrity-strip, .wpx-empty,
+  .bcx-ro, .bc-life-row, .bcx-cond, .bsx-aug-group,
+  .wpx-st, .wpx-special span, .fb-meter, .fb-row,
+  .pgx-row, .tcx-gauge, .tcx-skill, .poss-mcell,
+  .haem-step, .haem-chip, .body-type-opt, .loy-chip,
+  .gene-organ, .apx-grade, .nlt-row-card, .nlt-vision, .nlt-stage, .mnx-banner
+) {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 7px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.60) !important;
+}
+/* Убираем фальшивые моноширинные «STANDBY / STBY» подписи на стойках и состояниях */
+html .application.wh-cog.wh-holo.character .cbx-stance::after,
+html .application.wh-cog.wh-holo.character .bcx-cond::after {
+  display: none !important;
+}
+html .application.wh-cog.wh-holo.character :is(.cbx-stance.stance-active, .bcx-cond.is-on, .body-type-opt.sel, .loy-chip.on) {
+  border-image: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") 18 76 18 84 fill / 5px 10px 5px 12px stretch !important;
+  filter: var(--cs-tab-act-flt) drop-shadow(0 0 7px var(--cs-glow)) !important;
+  color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo.character .cbx-loc:hover,
+html .application.wh-cog.wh-holo.character .cbx-stance:hover,
+html .application.wh-cog.wh-holo.character .bcx-cond:hover {
+  filter: brightness(1.16) drop-shadow(0 0 6px var(--cs-glow));
+}
+
+/* Миниатюры оружия и снаряжения — в живописной 7-темной оправе (--rt-chat-ico-url) */
+html .application.wh-cog.wh-holo.character :is(.wpx-img, .gx-img, .mnx-ava, .ae-row-img) {
+  padding: 4px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background:
+    var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat,
+    #06080a !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.85) !important;
+}
+
+/* ── 8. ВСЕ ШКАЛЫ И ПРОГРЕСС-БАРЫ: КОВАНЫЕ ЖЕЛОБА (cs-bar-track.webp) ── */
+html .application.wh-cog.wh-holo.character :is(
+  .cg-segbar.fatigue-bar, .stx-m-bar, .cbx-wbar, .xp-bar, .gl-bar, .bcx-ro-bar, .wpx-mag-bar
+) {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-bar-track.webp") 22 48 22 48 fill / 4px 10px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.72) !important;
+  min-height: 14px !important;
+  height: auto !important;
+  padding: 1px 0 !important;
+  overflow: hidden;
+  box-sizing: border-box !important;
+}
+html .application.wh-cog.wh-holo.character :is(.stx-m-bar, .xp-bar, .gl-bar) {
+  min-height: 19px !important;
+  height: 19px !important;
+}
+html .application.wh-cog.wh-holo.character .stx-m-bar .side-pct,
+html .application.wh-cog.wh-holo.character .xp-bar .xp-bar-pct,
+html .application.wh-cog.wh-holo.character .gl-bar .gl-pct {
+  right: 12px !important;
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 3px #000000 !important;
+}
+html .application.wh-cog.wh-holo.character .wpx-mag-bar,
+html .application.wh-cog.wh-holo.character .bcx-ro-bar {
+  display: block;
+  min-height: 11px !important;
+  border-width: 3px 6px !important;
+  border-image-width: 3px 7px !important;
+}
+
+/* ── 9. ВСЕ ПОЛЯ ВВОДА, СПИСКИ И ПОИСК: УТОПЛЕННЫЕ КОВАНЫЕ ЛОТКИ (cs-well-slot.webp) ── */
+html .application.wh-cog.wh-holo.character .window-content :is(
+  input[type="text"], input[type="number"], input:not([type]), input[type="search"], select, textarea
+):not(.cg-name):not(.char-debuff-input):not(.char-pf-input) {
+  border: 4px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+  background: transparent !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65) !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  padding: 1px 6px !important;
+  box-sizing: border-box !important;
+}
+html .application.wh-cog.wh-holo.character .window-content input[type="number"] {
+  font-family: var(--cs-f-num) !important;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+       appearance: textfield;
+}
+html .application.wh-cog.wh-holo.character .window-content input[type="number"]::-webkit-inner-spin-button,
+html .application.wh-cog.wh-holo.character .window-content input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+/* Свой аккуратный шеврон у <select> поверх тёмного лотка (border-image без fill, чтобы не перекрывал шеврон!) */
+html .application.wh-cog.wh-holo.character .window-content select {
+  -webkit-appearance: none !important;
+          appearance: none !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 / 4px 6px stretch !important;
+  padding-right: 22px !important;
+  background-color: #070b11 !important;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23e8ca82' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(4, 7, 12, 0.96), rgba(10, 15, 23, 0.94)) !important;
+  background-repeat: no-repeat, no-repeat !important;
+  background-position: right 7px center, center !important;
+  background-size: 9px 6px, 100% 100% !important;
+}
+html .application.wh-cog.wh-holo.character .window-content select option,
+html .application.wh-cog.wh-holo.character .window-content select optgroup {
+  background: var(--cs-bg-1) !important;
+  color: var(--cs-ink-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .window-content :is(
+  .char-table-edit, .skills-advance-table, .items-table, .gear-table, .wpx-ammo, .cbx-pa-trance-wrap, .xp-table
+) :is(input, select) {
+  border-width: 3px 5px !important;
+  border-image-width: 3px 5px !important;
+  height: 24px !important;
+  min-height: 22px !important;
+  padding: 0 5px !important;
+}
+html .application.wh-cog.wh-holo.character .window-content :is(
+  .char-table-edit, .skills-advance-table, .items-table, .gear-table, .wpx-ammo, .cbx-pa-trance-wrap
+) select {
+  padding-right: 18px !important;
+}
+html .application.wh-cog.wh-holo.character .window-content textarea {
+  padding: 6px 8px !important;
+  min-height: 76px;
+}
+html .application.wh-cog.wh-holo.character .window-content :is(input, select, textarea):not(.cg-name):not(.char-debuff-input):not(.char-pf-input):focus {
+  box-shadow: 0 0 0 1px var(--cs-rim), 0 0 10px var(--cs-glow) !important;
+}
+/* Поиск по навыкам в заголовке секции */
+html .application.wh-cog.wh-holo.character .stx-skill-search {
+  border: none !important;
+  background: transparent !important;
+}
+html .application.wh-cog.wh-holo.character .stx-skill-search input.stx-skill-q {
+  border-width: 3px 5px !important;
+  border-image-width: 3px 5px !important;
+  height: 22px !important;
+  padding: 0 6px !important;
+  font-size: 11px !important;
+}
+
+/* ── 10. ВСЕ КНОПКИ (ВКЛЮЧАЯ cg-raw!): РОДНЫЕ 7-ТЕМНЫЕ КОВАНЫЕ ПЛАСТИНЫ (--rt-chat-btn-url) ── */
+html .application.wh-cog.wh-holo.character .window-content :is(
+  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico),
+  .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
+  .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn,
+  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend,
+  .abx-kind, .abx-tier, .abx-autof, .abx-grp, .abx-open, .abx-chat,
+  .ae-filter-btn, .ae-toggle-btn, .mech-state-off-btn,
+  .elite-pick-btn, .subrace-apply-btn
+) {
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 5px 7px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
+  filter: none;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-ui) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-shadow: 0 1px 3px #000000 !important;
+  transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+html .application.wh-cog.wh-holo.character .window-content :is(
+  button:not(.cg-raw):not(.wh-sel-opt):not(.grant-toggle):not(.pgx-ico),
+  .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
+  .cbx-def-stance, .cbx-helmet-pill, .cbx-pa-chip, .cbx-pa-btn,
+  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type, .leng-mode, .leng-spend,
+  .abx-kind, .abx-tier, .abx-autof, .abx-grp, .abx-open, .abx-chat,
+  .ae-filter-btn, .ae-toggle-btn, .mech-state-off-btn,
+  .elite-pick-btn, .subrace-apply-btn
+):hover:not(:disabled):not(.dis) {
+  filter: brightness(1.24) drop-shadow(0 0 8px var(--cs-glow)) !important;
+  color: #ffffff !important;
+}
+html .application.wh-cog.wh-holo.character .window-content :is(
+  .stx-trained-toggle.active, .apx-cur.on, .leng-mode.on,
+  .abx-kind.active, .abx-tier.active, .abx-autof.active,
+  .ae-filter-btn.active, .ae-toggle-btn.is-on, .pcx-disc.active, .tcx-type.active,
+  .shield-hand-btn.is-on, .shield-raise-btn.is-on, .haem-toggle-btn.is-on
+) {
+  border-image-source: url("../../assets/rogue-trader/sheet/cs-tab-active.webp") !important;
+  border-image-slice: 18 76 18 84 fill !important;
+  border-image-width: 4px 10px 4px 12px !important;
+  filter: var(--cs-tab-act-flt) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  color: #ffffff !important;
+}
+
+/* Компактные мини-кнопки — без обрезки текста! */
+html .application.wh-cog.wh-holo.character .window-content :is(
+  .cg-btnrow button, .stx-m-btns .side-roll-btn, .panel-title button,
+  .cbx-heal, .dp-ip-spend, .loy-fate, .stx-buffs-btn, .stx-trained-toggle,
+  .cbx-pa-btn, .cbx-pa-chip, .cbx-helmet-pill, .gear-helmet-btn, .tcx-mini,
+  .mnx-btn, .mnx-act, .apx-cur, .apx-btn, .pcx-add, .pcx-disc, .tcx-type,
+  .abx-kind, .abx-tier, .abx-autof, .abx-grp, .abx-open, .abx-chat, .abx-add,
+  .ae-filter-btn, .ae-toggle-btn, .mech-state-off-btn, .panel-mini-btn,
+  .shield-hand-btn, .shield-raise-btn, .gear-mods-toggle, .gear-mod-uninstall,
+  .gear-cat-action, .implant-toggle-install-btn, .gx-empty-btn, .bsx-surg-wide,
+  .tcx-chipbtn, .tcx-noos-btn, .fb-tool, .fb-act,
+  .elite-pick-btn, .subrace-apply-btn
+) {
+  border-width: 3px 5px !important;
+  border-image-width: 4px 6px !important;
+  height: auto !important;
+  min-height: 22px !important;
+  padding: 1px 7px !important;
+  line-height: 1.15 !important;
+}
+html .application.wh-cog.wh-holo.character .window-content :is(.gear-cat-action, .implant-toggle-install-btn, .gx-empty-btn, .bsx-surg-wide) {
+  flex: 0 0 auto !important;
+  flex-direction: row !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  width: auto !important;
+  min-height: 22px !important;
+  margin: 0 !important;
+  padding: 2px 9px !important;
+  white-space: nowrap !important;
+  font-size: calc(10.5px + var(--wfz, 0px)) !important;
+}
+html .application.wh-cog.wh-holo.character .window-content .gear-cat-action {
+  margin-right: 4px !important;
+}
+html .application.wh-cog.wh-holo.character .window-content :is(.abx-autof, .abx-tier) {
+  width: auto !important;
+  min-width: 28px !important;
+  padding: 1px 6px !important;
+}
+html .application.wh-cog.wh-holo.character .window-content :is(.elite-pick-btn, .subrace-apply-btn) {
+  width: 26px !important;
+  height: 26px !important;
+  padding: 0 !important;
+}
+/* Мелкие +/-/✓/✕ кнопки-медальоны */
+html .application.wh-cog.wh-holo.character :is(
+  .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .bc-life-btn, .bsx-surg,
+  .apt-char-remove, .advtal-item-remove, .advtal-remove, .add-group-skill
+) {
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-image: none !important;
+  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  filter: var(--cs-tab-flt);
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-num) !important;
+  line-height: 1 !important;
+}
+html .application.wh-cog.wh-holo.character :is(
+  .dp-ip-minus, .dp-ip-plus, .dp-ip-restore, .bc-life-btn, .bsx-surg,
+  .apt-char-remove, .advtal-item-remove, .advtal-remove, .add-group-skill
+):hover {
+  filter: var(--cs-tab-act-flt) brightness(1.22) drop-shadow(0 0 6px var(--cs-glow)) !important;
+  color: #ffffff !important;
+}
+/* Многострочные кнопки рукопашных приёмов */
+html .application.wh-cog.wh-holo.character .technique-btn {
+  height: auto !important;
+  min-height: 44px !important;
+  padding: 4px 6px !important;
+  border-width: 4px 6px !important;
+  border-image-width: 4px 6px !important;
+}
+
+/* Кнопка атаки оружия и кнопки реакций */
+html .application.wh-cog.wh-holo.character .wpx-atk {
+  clip-path: none !important;
+  height: 28px !important;
+  font-family: var(--cs-f-ui) !important;
+  letter-spacing: 0.12em !important;
+}
+html .application.wh-cog.wh-holo.character :is(.wpx-fire b, .cbx-loc b, .cbx-mv b, .cbx-react b, .stx-skills .skill-total, .stx-m-val, .bcx-ro-v b, .gl-cur) {
+  font-family: var(--cs-f-num) !important;
+  font-variant-numeric: tabular-nums;
+}
+html .application.wh-cog.wh-holo.character .cbx-react {
+  border: 5px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/ui/rt-chat-btn.webp") 26 34 26 34 fill / 5px 8px stretch !important;
+  background: transparent !important;
+  height: auto !important;
+  min-height: 36px !important;
+  padding: 2px 6px !important;
+  filter: var(--cs-tab-flt);
+}
+html .application.wh-cog.wh-holo.character .cbx-react:hover {
+  filter: var(--cs-tab-act-flt) brightness(1.20) drop-shadow(0 0 8px var(--cs-glow)) !important;
+  box-shadow: none !important;
+}
+html .application.wh-cog.wh-holo.character .cbx-card-h {
+  font-family: var(--cs-f-title) !important;
+  font-weight: 700 !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  letter-spacing: 0.12em !important;
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .cbx-card-h > i { color: var(--cs-acc) !important; }
+
+/* ── 11. НАВЫКИ, ТАБЛИЦЫ И ТИПОГРАФИКА ── */
+html .application.wh-cog.wh-holo.character .stx-skills .skills-grid {
+  padding: 4px 4px 4px !important;
+  gap: 0 14px !important;
+}
+html .application.wh-cog.wh-holo.character .stx-skills .skills-column + .skills-column {
+  border-left: 1px solid color-mix(in srgb, var(--cs-rim) 18%, transparent);
+  padding-left: 10px;
+}
+html .application.wh-cog.wh-holo.character .stx-skills .skill-row {
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 14%, transparent) !important;
+  min-height: 23px;
+}
+html .application.wh-cog.wh-holo.character .stx-skills .skill-name { font-family: var(--cs-f-ui) !important; color: var(--cs-ink) !important; }
+html .application.wh-cog.wh-holo.character .stx-skills .skill-row[data-rank="0"] .skill-name { color: var(--cs-muted) !important; }
+html .application.wh-cog.wh-holo.character .stx-skills .skill-row[data-rank]:not([data-rank="0"]):not([data-rank="untrained"]) {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cs-rim) 12%, transparent), transparent 76%) !important;
+  box-shadow: inset 2px 0 0 var(--cs-rim) !important;
+}
+html .application.wh-cog.wh-holo.character .stx-skills .skill-row[data-rank]:not([data-rank="0"]):not([data-rank="untrained"]) .skill-name { color: var(--cs-ink-hi) !important; }
+html .application.wh-cog.wh-holo.character .stx-skills .skill-row:hover {
+  background: color-mix(in srgb, var(--cs-acc) 14%, transparent) !important;
+  box-shadow: inset 2px 0 0 var(--cs-acc-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .stx-sk-char { font-family: var(--cs-f-num) !important; color: var(--cs-muted) !important; }
+html .application.wh-cog.wh-holo.character .stx-pips i {
+  width: 8px !important;
+  height: 8px !important;
+  border: 1px solid color-mix(in srgb, var(--cs-rim) 58%, #000) !important;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.85)) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9) !important;
+}
+html .application.wh-cog.wh-holo.character .stx-pips i.on {
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, var(--cs-acc-hi) 26%, var(--cs-acc) 78%, #000 100%) !important;
+  border-color: var(--cs-acc-hi) !important;
+  box-shadow: 0 0 6px var(--cs-glow), inset 0 0 2px #ffffff !important;
+}
+
+/* ── 12. БИОСКАН И СХЕМА ЗОН (БОЙ + ТЕЛО): ЖИВОПИСНАЯ ГОТИЧЕСКАЯ КАМЕРА АУСПЕКСА ── */
+@keyframes csScanSweep {
+  0%   { transform: translateY(-100%); opacity: 0; }
+  12%  { opacity: 0.75; }
+  88%  { opacity: 0.75; }
+  100% { transform: translateY(360%); opacity: 0; }
+}
+html .application.wh-cog.wh-holo.character .cbx-matrix-wrap {
+  min-height: 222px !important;
+  gap: 8px !important;
+}
+html .application.wh-cog.wh-holo.character .cbx-matrix-scan {
+  position: relative;
+  height: 222px !important;
+  padding: 24px 20px 30px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background:
+    radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--cs-acc) 16%, transparent), transparent 64%),
+    url("../../assets/rogue-trader/sheet/cs-bioscan-bg.webp") center / 88% 92% no-repeat !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+/* Мягкий луч сканера строго внутри стекла камеры */
+html .application.wh-cog.wh-holo.character .cbx-matrix-scan::before {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 12%;
+  height: 28%;
+  z-index: 2;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--cs-acc-hi) 14%, transparent) 78%, color-mix(in srgb, var(--cs-acc-hi) 46%, transparent) 100%);
+  pointer-events: none;
+  animation: csScanSweep 5.5s linear infinite;
+}
+html .application.wh-cog.wh-holo.character .cbx-matrix-scan::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: url("../../assets/rogue-trader/sheet/cs-bioscan-frame.webp") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.88));
+  pointer-events: none;
+}
+html .application.wh-cog.wh-holo.character .cbx-matrix-svg { display: none !important; }
+html .application.wh-cog.wh-holo.character .cbx-matrix-wire {
+  position: relative;
+  z-index: 2;
+  height: 82% !important;
+  max-height: 152px !important;
+  max-width: 76% !important;
+  transform: translateY(-5px);
+  filter: var(--cs-scan-flt) drop-shadow(0 0 10px var(--cs-glow)) !important;
+}
+/* Изящная гравированная лента кода строго внутри нижнего стекла — не закрывает нижний щиток рамы! */
+html .application.wh-cog.wh-holo.character .cbx-matrix-code {
+  bottom: 20px !important;
+  z-index: 4 !important;
+  padding: 2px 12px !important;
+  border: none !important;
+  border-image: none !important;
+  border-top: 1px solid color-mix(in srgb, var(--cs-rim) 50%, transparent) !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 50%, transparent) !important;
+  border-radius: 0 !important;
+  background: linear-gradient(90deg, transparent, rgba(4, 7, 14, 0.90) 18%, rgba(4, 7, 14, 0.90) 82%, transparent) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 8px !important;
+  letter-spacing: 0.14em !important;
+  color: var(--cs-rim-hi) !important;
+  text-shadow: 0 1px 3px #000000 !important;
+  box-shadow: none !important;
+}
+html .application.wh-cog.wh-holo.character .cbx-hit-matrix .cbx-loc {
+  padding: 5px 10px !important;
+  border-image-width: 5px 6px !important;
+}
+html .application.wh-cog.wh-holo.character .cbx-hit-matrix .cbx-loc-rng {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-rim-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .cbx-hit-matrix .cbx-loc-k {
+  font-family: var(--cs-f-ui) !important;
+  color: var(--cs-ink) !important;
+}
+html .application.wh-cog.wh-holo.character .cbx-hit-matrix .cbx-loc b {
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 4px #000, 0 0 10px var(--cs-glow) !important;
+}
+html .application.wh-cog.wh-holo.character .cbx-hit-matrix .cbx-loc small {
+  font-family: var(--cs-f-num) !important;
+  color: var(--cs-muted) !important;
+}
+
+/* Вкладка «Тело» и окно «Хирургеон» — Медикэ Био-Скан (.bcx-figure / .bs-svg):
+   чистый 3D-рентген, биолюминесцентная телеметрия имплантов и боковые выносные рейки */
+html .application.wh-cog.wh-holo.character .bcx-figure.bc-figure-panel {
+  overflow: hidden !important;
+}
+html .application.wh-cog.wh-holo.character .bsx-stage {
+  padding: 2px 0 0 !important;
+  color: var(--cs-acc-hi);
+}
+html .application.wh-cog.wh-holo.character .bs-svg {
+  max-height: 550px !important;
+  overflow: hidden !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-xray-holo {
+  mix-blend-mode: screen !important;
+  filter: var(--cs-scan-flt) drop-shadow(0 0 12px var(--cs-glow)) !important;
+}
+/* Оптическая разметка стекла Медикэ-Ауспекса */
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-optics {
+  pointer-events: none;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-axis {
+  stroke: color-mix(in srgb, var(--cs-acc-hi) 12%, transparent) !important;
+  stroke-width: 1.4 !important;
+  stroke-dasharray: 5 11 !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-optic-arc {
+  fill: none;
+  stroke: color-mix(in srgb, var(--cs-rim) 16%, transparent);
+  stroke-width: 1.4;
+  stroke-dasharray: 12 18;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-optic-arc.is-outer {
+  stroke: color-mix(in srgb, var(--cs-acc-hi) 9%, transparent);
+  stroke-dasharray: 4 14;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-optic-ticks {
+  fill: none;
+  stroke: color-mix(in srgb, var(--cs-rim-hi) 26%, transparent);
+  stroke-width: 1.4;
+}
+
+/* Интерактивные голографические зоны попаданий (видны ТОЛЬКО при наведении на плашку брони / слот!) */
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-zones {
+  pointer-events: none;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-part {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-zone-halo {
+  mix-blend-mode: screen;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-zone-brk {
+  fill: none;
+  stroke: var(--cs-rim-hi);
+  stroke-width: 2.2;
+  opacity: 0.82;
+  filter: drop-shadow(0 0 6px var(--cs-glow));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-part.is-hot,
+html .application.wh-cog.wh-holo.character .bs-svg:has(.bs-plate[data-loc="head"]:hover)     .bs-part[data-loc="head"],
+html .application.wh-cog.wh-holo.character .bs-svg:has(.bs-plate[data-loc="body"]:hover)     .bs-part[data-loc="body"],
+html .application.wh-cog.wh-holo.character .bs-svg:has(.bs-plate[data-loc="rightArm"]:hover) .bs-part[data-loc="rightArm"],
+html .application.wh-cog.wh-holo.character .bs-svg:has(.bs-plate[data-loc="leftArm"]:hover)  .bs-part[data-loc="leftArm"],
+html .application.wh-cog.wh-holo.character .bs-svg:has(.bs-plate[data-loc="rightLeg"]:hover) .bs-part[data-loc="rightLeg"],
+html .application.wh-cog.wh-holo.character .bs-svg:has(.bs-plate[data-loc="leftLeg"]:hover)  .bs-part[data-loc="leftLeg"] {
+  opacity: 1 !important;
+}
+
+/* Биолюминесцентная 3D-телеметрия имплантов (мягкое свечение сквозь рентген, без мультяшных наклеек) */
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-holo-augs {
+  pointer-events: none;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-organ-aura {
+  mix-blend-mode: screen;
+  opacity: 0.78;
+  transition: opacity 0.16s ease;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg [data-aug-locus].is-hot .bs-organ-aura {
+  opacity: 1;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-limb-aura {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 18;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.24;
+  mix-blend-mode: screen;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-limb-vec {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 10 5;
+  opacity: 0.82;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-limb-ring {
+  fill: rgba(4, 8, 12, 0.55);
+  stroke: var(--c);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 4px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-limb-core {
+  fill: #ffffff;
+  filter: drop-shadow(0 0 4px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-eye-reticle {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-eye-ticks {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.3;
+  opacity: 0.85;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-eye-core {
+  fill: #ffffff;
+  stroke: var(--c);
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 6px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-lung-filigree {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.68;
+  filter: drop-shadow(0 0 4px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-lung-ring {
+  fill: color-mix(in srgb, var(--c) 8%, transparent);
+  stroke: var(--c);
+  stroke-width: 1.3;
+  stroke-dasharray: 5 5;
+  opacity: 0.52;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-heart-pulse {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.4;
+  opacity: 0.65;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bsHeartRipple 1.6s ease-out infinite;
+}
+@keyframes bsHeartRipple {
+  0%   { transform: scale(0.7); opacity: 0.82; }
+  70%  { transform: scale(1.45); opacity: 0.12; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-heart-ring {
+  fill: color-mix(in srgb, var(--c) 24%, rgba(4, 8, 12, 0.5));
+  stroke: var(--c);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 6px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-heart-core {
+  fill: #ffffff;
+  filter: drop-shadow(0 0 6px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-cranial-arc,
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-skin-arc {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.8;
+  stroke-dasharray: 8 5;
+  opacity: 0.8;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-resp-arc {
+  fill: color-mix(in srgb, var(--c) 14%, transparent);
+  stroke: var(--c);
+  stroke-width: 1.6;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-resp-slits {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.3;
+  opacity: 0.82;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-spine-vec {
+  stroke: var(--c);
+  stroke-width: 2.2;
+  opacity: 0.82;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-spine-ticks {
+  stroke: var(--c);
+  stroke-width: 1.4;
+  opacity: 0.72;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-core-diamond {
+  fill: color-mix(in srgb, var(--c) 24%, rgba(4, 8, 12, 0.5));
+  stroke: var(--c);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-full-frame {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.8;
+  stroke-dasharray: 18 14;
+  opacity: 0.48;
+  filter: drop-shadow(0 0 6px var(--c));
+}
+/* Настоящая 3D-голографическая замена конечностей и тонкая ауспекс-телеметрия органов */
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-aug-limb-3d {
+  mix-blend-mode: screen;
+  opacity: 0.98;
+  transition: opacity 0.16s ease, filter 0.16s ease;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-aug-limb.is-hot .bs-aug-limb-3d {
+  opacity: 1;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-cyb-seam {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 85%, #ffffff);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 5 3;
+  opacity: 0.72;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-cyb-holo-box {
+  fill: color-mix(in srgb, var(--c) 14%, transparent);
+  stroke: color-mix(in srgb, var(--c) 82%, #ffffff);
+  stroke-width: 1.2;
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 4px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-cyb-wire {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 76%, #ffffff);
+  stroke-width: 1.05;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.82;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-cyb-wire-hi {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 88%, #ffffff);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.92;
+  filter: drop-shadow(0 0 4px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-cyb-hex {
+  fill: color-mix(in srgb, var(--c) 10%, transparent);
+  stroke: color-mix(in srgb, var(--c) 74%, #ffffff);
+  stroke-width: 1.0;
+  opacity: 0.72;
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 3px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-cyb-vertebra {
+  fill: color-mix(in srgb, var(--c) 18%, transparent);
+  stroke: color-mix(in srgb, var(--c) 84%, #ffffff);
+  stroke-width: 1.1;
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 3px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-bio-vein {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 82%, #ffffff);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.72;
+  filter: drop-shadow(0 0 4px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg [data-aug-locus].is-hot .bs-cyb-seam,
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg [data-aug-locus].is-hot .bs-cyb-holo-box {
+  opacity: 1;
+  filter: brightness(1.3) drop-shadow(0 0 8px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mech-glow {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 14;
+  stroke-linecap: round;
+  opacity: 0.22;
+  mix-blend-mode: screen;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-socket {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 76%, transparent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 5 3;
+  filter: drop-shadow(0 0 4px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-cable {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 65%, #ffffff);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.68;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-piston-cyl {
+  stroke: var(--c);
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  opacity: 0.88;
+  filter: drop-shadow(0 0 4px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-piston-rod {
+  stroke: #ffffff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.92;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-hose {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 82%, #ffffff);
+  stroke-width: 1.8;
+  stroke-dasharray: 4 3;
+  opacity: 0.82;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-plates {
+  fill: color-mix(in srgb, var(--c) 22%, rgba(6, 10, 14, 0.82));
+  stroke: var(--c);
+  stroke-width: 1.55;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 70%, transparent));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-joint {
+  fill: rgba(6, 10, 16, 0.88);
+  stroke: var(--c);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 4px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-bolt {
+  fill: #ffffff;
+  opacity: 0.92;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-body {
+  fill: color-mix(in srgb, var(--c) 28%, rgba(6, 10, 14, 0.88));
+  stroke: color-mix(in srgb, var(--c) 88%, #ffffff);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-blade {
+  fill: color-mix(in srgb, var(--c) 38%, rgba(16, 20, 24, 0.74));
+  stroke: color-mix(in srgb, var(--c) 86%, #ffffff);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-coil {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-energy {
+  fill: color-mix(in srgb, var(--c) 62%, #ffffff);
+  stroke: #ffffff;
+  stroke-width: 1.3;
+  filter: drop-shadow(0 0 8px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-detail {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 82%, #ffffff);
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-laser {
+  stroke: #ff5850;
+  stroke-width: 1.8;
+  stroke-dasharray: 6 3.5;
+  opacity: 0.94;
+  filter: drop-shadow(0 0 6px #ff382e);
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-cone {
+  fill: color-mix(in srgb, var(--c) 24%, transparent);
+  stroke: color-mix(in srgb, var(--c) 60%, transparent);
+  stroke-width: 1.1;
+  stroke-dasharray: 4 3.5;
+  mix-blend-mode: screen;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-scan-arc {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 80%, #ffffff);
+  stroke-width: 1.15;
+  stroke-dasharray: 3 3;
+  opacity: 0.72;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-saw-gear {
+  fill: color-mix(in srgb, var(--c) 26%, rgba(8, 12, 16, 0.84));
+  stroke: color-mix(in srgb, var(--c) 90%, #ffffff);
+  stroke-width: 1.4;
+  stroke-linejoin: miter;
+  filter: drop-shadow(0 0 5px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-ring-ping {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  opacity: 0.88;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-ping-outer {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 64%, transparent);
+  stroke-width: 1.1;
+  stroke-dasharray: 3 4;
+  opacity: 0.56;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mh-core {
+  fill: #ffffff;
+  filter: drop-shadow(0 0 6px var(--c));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-aug-mech.is-hot .bs-mh-plates,
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-aug-mech.is-hot .bs-mh-body {
+  filter: brightness(1.3) drop-shadow(0 0 9px var(--c));
+}
+
+/* Архитектурные выносные линии и боковые кованые медальоны (1, 2, 3…) */
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-pin-shadow {
+  fill: none;
+  stroke: rgba(2, 4, 8, 0.82);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-pin {
+  fill: none !important;
+  stroke: color-mix(in srgb, var(--c, var(--cs-rim-hi)) 82%, #ffffff) !important;
+  stroke-width: 1.7 !important;
+  stroke-dasharray: none !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.84 !important;
+  transition: stroke-width 0.14s ease, opacity 0.14s ease;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-pin-ring {
+  fill: none;
+  stroke: var(--c, var(--cs-rim-hi));
+  stroke-width: 1.4;
+  opacity: 0.72;
+  transition: opacity 0.14s ease, stroke-width 0.14s ease;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-pin-dot {
+  fill: #ffffff !important;
+  stroke: var(--c, var(--cs-rim-hi));
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 5px var(--c, var(--cs-rim-hi)));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mark-ring {
+  fill: none !important;
+  stroke: var(--c, var(--cs-rim-hi)) !important;
+  stroke-width: 2.6 !important;
+  opacity: 0.92 !important;
+  transition: stroke-width 0.14s ease, opacity 0.14s ease;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mark-img {
+  filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.92)) !important;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mark:hover .bs-pin,
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mark.is-hot .bs-pin {
+  stroke-width: 2.8 !important;
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 6px var(--c, var(--cs-rim-hi)));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mark:hover .bs-pin-ring,
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mark.is-hot .bs-pin-ring {
+  stroke-width: 2.4;
+  opacity: 1;
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mark:hover .bs-mark-ring,
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mark.is-hot .bs-mark-ring {
+  stroke-width: 4.2 !important;
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 9px var(--c, var(--cs-rim-hi)));
+}
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-mark text {
+  font-family: var(--cs-f-num) !important;
+  font-size: 27px !important;
+  font-weight: 700 !important;
+  fill: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 4px #000000;
+}
+
+html .application.wh-cog.wh-holo:is(.character, .wh-surgeon) .bs-svg .bs-chamber-frame {
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85));
+}
+html .application.wh-cog.wh-holo.character .bs-svg .bs-pl-img {
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.88));
+  transition: filter 0.15s ease;
+}
+html .application.wh-cog.wh-holo.character .bs-svg .bs-plate:hover .bs-pl-img {
+  filter: brightness(1.25) drop-shadow(0 0 10px var(--cs-glow)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+}
+html .application.wh-cog.wh-holo.character .bs-svg .bs-pl-name {
+  font-family: var(--cs-f-ui) !important;
+  font-size: 27px !important;
+  fill: var(--cs-rim-hi) !important;
+  font-weight: 700 !important;
+}
+html .application.wh-cog.wh-holo.character .bs-svg .bs-pl-range {
+  font-family: var(--cs-f-num) !important;
+  font-size: 23px !important;
+  fill: var(--cs-muted) !important;
+}
+html .application.wh-cog.wh-holo.character .bs-svg .bs-pl-abs {
+  font-family: var(--cs-f-num) !important;
+  font-size: 68px !important;
+  fill: var(--cs-ink-hi) !important;
+  filter: drop-shadow(0 2px 4px #000) drop-shadow(0 0 8px var(--cs-glow)) !important;
+}
+html .application.wh-cog.wh-holo.character .bs-svg .bs-pl-ap {
+  font-family: var(--cs-f-num) !important;
+  font-size: 27px !important;
+  fill: var(--cs-acc-hi) !important;
+}
+html .application.wh-cog.wh-holo.character .bsx-aug-n {
+  width: 22px !important;
+  height: 22px !important;
+  clip-path: none !important;
+  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-num) !important;
+}
+
+/* ── 13. КОДЕКС СПОСОБНОСТЕЙ (ТАЛАНТЫ И ЧЕРТЫ · .abx2): НОЛЬ СЫРОГО HTML ── */
+html .application.wh-cog.wh-holo.character .abx2 {
+  gap: 8px !important;
+  padding: 6px 6px 10px !important;
+}
+html .application.wh-cog.wh-holo.character .abx2 .abx-bar {
+  top: 0 !important;
+  padding: 5px 8px !important;
+  gap: 6px !important;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.72) !important;
+}
+html .application.wh-cog.wh-holo.character .abx2 .abx-seg {
+  border: none !important;
+  background: transparent !important;
+  gap: 3px !important;
+}
+html .application.wh-cog.wh-holo.character .abx2 .abx-search input.abx-q {
+  border-width: 3px 5px !important;
+  border-image-width: 3px 5px !important;
+  height: 24px !important;
+}
+html .application.wh-cog.wh-holo.character .abx2 .abx-list {
+  padding: 4px 2px 6px !important;
+}
+html .application.wh-cog.wh-holo.character .abx2 .abx-group-h {
+  height: auto !important;
+  min-height: 28px !important;
+  margin: 2px 0 3px !important;
+  padding: 2px 10px !important;
+  border: 4px solid transparent !important;
+  border-left-width: 14px !important;
+  border-right-width: 14px !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-sec-bar.webp") 15 62 15 62 fill / 4px 14px stretch !important;
+  background: transparent !important;
+  filter: var(--cs-sec-flt);
+}
+html .application.wh-cog.wh-holo.character .abx2 .abx-group-n {
+  font-family: var(--cs-f-title) !important;
+  font-size: calc(11.5px + var(--wfz, 0px)) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.12em !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 1px 3px #000000 !important;
+}
+html .application.wh-cog.wh-holo.character .abx2 .abx-group-c {
+  width: 22px !important;
+  height: 22px !important;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  clip-path: none !important;
+  background: url("../../assets/rogue-trader/sheet/cs-bonus-boss.webp") center / contain no-repeat !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-num) !important;
+  font-size: 10px !important;
+  text-shadow: 0 1px 2px #000000 !important;
+}
+html .application.wh-cog.wh-holo.character .abx-row {
+  padding: 4px 8px 4px 6px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--cs-rim) 12%, transparent) !important;
+}
+html .application.wh-cog.wh-holo.character .abx-row.on {
+  border-left-color: var(--cs-acc-hi) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cs-acc) 18%, transparent), transparent 85%) !important;
+}
+/* Живописные медальоны уровней I/II/III и черт вместо CSS-шестигранников */
+html .application.wh-cog.wh-holo.character .abx-pip {
+  width: 24px !important;
+  height: 24px !important;
+  clip-path: none !important;
+  background: url("../../assets/rogue-trader/sheet/cs-tier-1.webp") center / contain no-repeat !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-title) !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 2px #000000 !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+}
+html .application.wh-cog.wh-holo.character .abx-row.tier-2 .abx-pip {
+  background-image: url("../../assets/rogue-trader/sheet/cs-tier-2.webp") !important;
+}
+html .application.wh-cog.wh-holo.character .abx-row.tier-3 .abx-pip,
+html .application.wh-cog.wh-holo.character .abx-row.tier-4 .abx-pip {
+  background-image: url("../../assets/rogue-trader/sheet/cs-tier-3.webp") !important;
+  color: #fff4d2 !important;
+}
+html .application.wh-cog.wh-holo.character .abx-row.is-trait .abx-pip {
+  background-image: url("../../assets/rogue-trader/sheet/cs-tier-trait.webp") !important;
+  color: var(--cs-acc-hi) !important;
+  font-size: 9.5px !important;
+}
+/* Правое досье Кодекса */
+html .application.wh-cog.wh-holo.character .abx-doc {
+  padding: 10px 12px !important;
+}
+html .application.wh-cog.wh-holo.character .abx-doc-h {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--cs-line);
+}
+html .application.wh-cog.wh-holo.character .abx-doc-t h3 {
+  font-family: var(--cs-f-title) !important;
+  color: var(--cs-ink-hi) !important;
+  text-shadow: 0 2px 5px #000000;
+}
+html .application.wh-cog.wh-holo.character .abx-badge {
+  width: 52px !important;
+  height: 52px !important;
+  clip-path: none !important;
+  background: url("../../assets/rogue-trader/sheet/cs-codex-crest.webp") center / contain no-repeat !important;
+  color: var(--cs-ink-hi) !important;
+  font-family: var(--cs-f-title) !important;
+  font-size: 18px !important;
+  text-shadow: 0 2px 4px #000000 !important;
+  filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.88)) !important;
+}
+html .application.wh-cog.wh-holo.character .abx-doc.tier-1 .abx-badge {
+  background-image: url("../../assets/rogue-trader/sheet/cs-tier-1.webp") !important;
+}
+html .application.wh-cog.wh-holo.character .abx-doc.tier-2 .abx-badge {
+  background-image: url("../../assets/rogue-trader/sheet/cs-tier-2.webp") !important;
+}
+html .application.wh-cog.wh-holo.character .abx-doc.tier-3 .abx-badge,
+html .application.wh-cog.wh-holo.character .abx-doc.tier-4 .abx-badge {
+  background-image: url("../../assets/rogue-trader/sheet/cs-tier-3.webp") !important;
+}
+html .application.wh-cog.wh-holo.character .abx-doc.is-trait .abx-badge {
+  background-image: url("../../assets/rogue-trader/sheet/cs-tier-trait.webp") !important;
+}
+/* 5 обзорных кованых KPI-плашек Кодекса */
+html .application.wh-cog.wh-holo.character .abx-ov { gap: 6px !important; }
+html .application.wh-cog.wh-holo.character .abx-ov-cell {
+  border: 7px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-codex-kpi.webp") 54 60 54 60 fill / 8px 9px stretch !important;
+  background: transparent !important;
+  padding: 5px 4px 6px !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.72) !important;
+}
+html .application.wh-cog.wh-holo.character .abx-ov-cell b {
+  font-family: var(--cs-f-num) !important;
+  font-size: 21px !important;
+  text-shadow: 0 2px 5px #000000 !important;
+}
+html .application.wh-cog.wh-holo.character .abx-ov-cell span {
+  font-family: var(--cs-f-ui) !important;
+  color: var(--cs-muted) !important;
+}
+html .application.wh-cog.wh-holo.character :is(.abx-mech, .abx-tips, .abx-empty, .abx-none) {
+  border: 5px solid transparent !important;
+  border-radius: 0 !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 5px 7px stretch !important;
+  background: transparent !important;
+  padding: 7px 10px !important;
+}
+html .application.wh-cog.wh-holo.character :is(.abx-apt, .abx-goto, .abx-god) {
+  border: 3px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-mini-plate.webp") 38 46 38 46 fill / 3px 5px stretch !important;
+  background: transparent !important;
+  padding: 1px 7px !important;
+}
+html .application.wh-cog.wh-holo.character .stx-m-title { font-family: var(--cs-f-title) !important; color: var(--cs-rim-hi) !important; }
+html .application.wh-cog.wh-holo.character .stx-group-empty {
+  border: 4px solid transparent !important;
+  border-image: url("../../assets/rogue-trader/sheet/cs-well-slot.webp") 26 32 26 32 fill / 4px 6px stretch !important;
+  background: transparent !important;
+}
+
+/* Таблицы снаряжения, развития, психосил и техночудес */
+html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) th {
+  font-family: var(--cs-f-ui) !important;
+  color: var(--cs-rim-hi) !important;
+  border-bottom: 1px solid var(--cs-line) !important;
+  background: rgba(0, 0, 0, 0.36) !important;
+}
+html .application.wh-cog.wh-holo.character :is(.items-table, .gear-table, .char-table-edit, .skills-advance-table) td {
+  border-bottom-color: color-mix(in srgb, var(--cs-rim) 14%, transparent) !important;
+  color: var(--cs-ink) !important;
+}
+
+/* Редактор текста / Записи: комфортный книжный шрифт */
+html .application.wh-cog.wh-holo.character .notes-cog textarea,
+html .application.wh-cog.wh-holo.character .editor-content {
+  font-family: var(--cs-f-body) !important;
+  line-height: 1.5;
+}
+
+/* Адаптация под узкое окно листа */
+@container (max-width: 760px) {
+  html .application.wh-cog.wh-holo.character .cg-head.sheet-header {
+    grid-template-columns: 124px minmax(0, 1fr) !important;
+  }
+  html .application.wh-cog.wh-holo.character .cg-fields,
+  html .application.wh-cog.wh-holo.character .cg-fields:has(> .cg-field:nth-child(5)),
+  html .application.wh-cog.wh-holo.character .cg-fields:has(> .cg-field:nth-child(6)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  html .application.wh-cog.wh-holo.character .cg-fields > .cg-field { grid-column: auto !important; }
+  html .application.wh-cog.wh-holo.character .cg-fields > .cg-field:last-child:nth-child(odd) { grid-column: 1 / -1 !important; }
+  html .application.wh-cog.wh-holo.character .cg-frame {
+    width: 118px !important;
+    height: 144px !important;
+  }
+  html .application.wh-cog.wh-holo.character .stx-skills .skills-column + .skills-column {
+    border-left: none;
+    padding-left: 0;
+  }
+}

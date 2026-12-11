@@ -4,7 +4,6 @@
     <div class="bc-ecg-head">
       <span class="bc-ecg-title"><i class="fa-solid fa-heart-pulse"></i> КАРДИО</span>
       <span class="bc-ecg-status">{{body.ecg.label}}</span>
-      <label class="bc-ecg-death" data-tooltip="Констатация смерти — остановить кардиомонитор"><input type="checkbox" class="bc-death-toggle" {{#if body.ecg.dead}}checked{{/if}}/> смерть</label>
     </div>
     <div class="bc-ecg-screen">
       <svg class="bc-ecg-wave" viewBox="0 0 300 80" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
@@ -22,7 +21,10 @@
         <rect class="bc-ecg-bar" x="-1.5" y="0" width="3" height="80"/>
       </svg>
     </div>
-    <div class="bc-ecg-read"><span class="bc-ecg-bpm">{{body.ecg.bpm}} <small>уд/мин</small></span></div>
+    <div class="bc-ecg-read">
+      <label class="bc-ecg-death" data-tooltip="Констатация смерти — остановить кардиомонитор"><input type="checkbox" class="bc-death-toggle" {{#if body.ecg.dead}}checked{{/if}}/><span>Смерть</span></label>
+      <span class="bc-ecg-bpm">{{body.ecg.bpm}} <small>уд/мин</small></span>
+    </div>
   </div>
 
   <div class="bcx-readouts">

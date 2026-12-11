@@ -117,7 +117,8 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
     const enBefore = enCost;
     enCost = Math.max(0, enCost - reduce);
     const modTxt = cx > 0 ? `T−${10 * cx}` : "T+0";
-    compLine = `Компенсатор (${cx}): ${modTxt}${compBonus ? ` +${compBonus}` : ""}${haemPen ? ` ${haemPen} (об.)` : ""} → Порог ${compTh}, бросок ${cVal}${advNote} → `
+    const compBonusStr = compBonus > 0 ? ` +${compBonus}` : (compBonus < 0 ? ` −${Math.abs(compBonus)}` : "");
+    compLine = `Компенсатор (${cx}): ${modTxt}${compBonusStr}${haemPen ? ` ${haemPen} (об.)` : ""} → Порог ${compTh}, бросок ${cVal}${advNote} → `
       + (cSucc ? `−${reduce} ⚡ (${enBefore}→${enCost})` : `Провал, цена ${enCost} ⚡`);
   }
 

@@ -348,34 +348,34 @@
   --wh-xp-current: var(--hw-crt, var(--u-acc, var(--c-4dffa6)));
   --wh-xp-spent: var(--wh-fail, #ff6b6b);
 }
-#chat-log .message,
-#chat .message,
-.chat-popout .message {
+#chat-log .message:not(.wh-vx-msg),
+#chat .message:not(.wh-vx-msg),
+.chat-popout .message:not(.wh-vx-msg) {
   background: linear-gradient(180deg, var(--rt-plate-2, var(--u-bg2, var(--c-08160e))), var(--rt-well, var(--u-bg, var(--c-08160e)))) !important;
   color: var(--rt-bone, var(--u-text, var(--c-c6ffe0)));
   border: 1px solid var(--rt-line, var(--u-line, var(--c-1f6f4a))) !important;
   border-radius: var(--u-r, 3px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.48);
 }
-#chat-log .message .message-header,
-.chat-popout .message .message-header {
+#chat-log .message:not(.wh-vx-msg) .message-header,
+.chat-popout .message:not(.wh-vx-msg) .message-header {
   color: var(--rt-muted, var(--u-dim, var(--c-8fe8b0)));
   border-bottom: 1px solid var(--rt-line, rgba(var(--cr-2f9e6a), 0.4));
 }
-/* Текст сообщения и имя отправителя — светлые (а не тёмные/чёрные), не перебивая семантику бросков. */
-#chat-log .message .message-content,
-#chat-log .message .message-content p,
-#chat-log .message .message-content span:not([class*="roll-"]):not([class*="dmg-"]):not([class*="cc-"]),
-#chat-notifications .message .message-content,
-.chat-popout .message .message-content { color: var(--rt-bone, var(--u-text, var(--c-d8ffe8))) !important; }
-#chat-log .message .message-sender,
-#chat-log .message h4.message-sender,
-#chat-notifications .message .message-sender,
-.chat-popout .message .message-sender { color: var(--rt-title, var(--u-text, var(--c-b8ffd8))) !important; }
-#chat-log .message .message-metadata,
-#chat-log .message .whisper-to,
-.chat-popout .message .message-metadata,
-.chat-popout .message .whisper-to { color: var(--rt-muted, var(--u-dim, var(--c-5fb588))); }
+/* Текст сообщения и имя отправителя — только для не-vox карточек (.wh-vx-msg оформлен в cog-chat-vox.css). */
+#chat-log .message:not(.wh-vx-msg) .message-content,
+#chat-log .message:not(.wh-vx-msg) .message-content p,
+#chat-log .message:not(.wh-vx-msg) .message-content span:not([class*="roll-"]):not([class*="dmg-"]):not([class*="cc-"]),
+#chat-notifications .message:not(.wh-vx-msg) .message-content,
+.chat-popout .message:not(.wh-vx-msg) .message-content { color: var(--rt-bone, var(--u-text, var(--c-d8ffe8))) !important; }
+#chat-log .message:not(.wh-vx-msg) .message-sender,
+#chat-log .message:not(.wh-vx-msg) h4.message-sender,
+#chat-notifications .message:not(.wh-vx-msg) .message-sender,
+.chat-popout .message:not(.wh-vx-msg) .message-sender { color: var(--rt-title, var(--u-text, var(--c-b8ffd8))) !important; }
+#chat-log .message:not(.wh-vx-msg) .message-metadata,
+#chat-log .message:not(.wh-vx-msg) .whisper-to,
+.chat-popout .message:not(.wh-vx-msg) .message-metadata,
+.chat-popout .message:not(.wh-vx-msg) .whisper-to { color: var(--rt-muted, var(--u-dim, var(--c-5fb588))); }
 #chat-log .message a.content-link,
 #chat-log .message a.inline-roll,
 .chat-popout .message a.content-link,
@@ -407,24 +407,24 @@
 
 /* Широкая сеть: текст любых элементов броска в чате (в т.ч. блайнд «???/?»),
    без привязки к классу-предку — разметка v13 могла отличаться. */
-#chat-log .dice-formula, #chat-log .dice-total, #chat-log .dice-result,
-#chat-log .part-formula, #chat-log .part-total, #chat-log .dice-tooltip,
-#chat-log .dice-tooltip .dice, #chat-log .dice-tooltip .roll,
-#chat-notifications .dice-formula, #chat-notifications .dice-total,
-.chat-popout .dice-formula, .chat-popout .dice-total {
+#chat-log .message:not(.wh-vx-msg) .dice-formula, #chat-log .message:not(.wh-vx-msg) .dice-total, #chat-log .message:not(.wh-vx-msg) .dice-result,
+#chat-log .message:not(.wh-vx-msg) .part-formula, #chat-log .message:not(.wh-vx-msg) .part-total, #chat-log .message:not(.wh-vx-msg) .dice-tooltip,
+#chat-log .message:not(.wh-vx-msg) .dice-tooltip .dice, #chat-log .message:not(.wh-vx-msg) .dice-tooltip .roll,
+#chat-notifications .message:not(.wh-vx-msg) .dice-formula, #chat-notifications .message:not(.wh-vx-msg) .dice-total,
+.chat-popout .message:not(.wh-vx-msg) .dice-formula, .chat-popout .message:not(.wh-vx-msg) .dice-total {
   color: var(--rt-title, var(--u-text, var(--c-eafff4))) !important;
   font-variant-numeric: tabular-nums;
 }
-#chat-log .dice-formula, #chat-log .dice-total,
-#chat-notifications .dice-formula, #chat-notifications .dice-total,
-.chat-popout .dice-formula, .chat-popout .dice-total {
+#chat-log .message:not(.wh-vx-msg) .dice-formula, #chat-log .message:not(.wh-vx-msg) .dice-total,
+#chat-notifications .message:not(.wh-vx-msg) .dice-formula, #chat-notifications .message:not(.wh-vx-msg) .dice-total,
+.chat-popout .message:not(.wh-vx-msg) .dice-formula, .chat-popout .message:not(.wh-vx-msg) .dice-total {
   background: var(--rt-well, var(--u-bg2, var(--c-0e2a1c))) !important;
   border: 1px solid var(--rt-line, var(--u-line, var(--c-2f9e6a))) !important;
 }
-/* Катч-олл: любой текст внутри блока броска — светлый. */
-#chat-log .dice-roll, #chat-log .dice-roll *,
-#chat-notifications .dice-roll, #chat-notifications .dice-roll *,
-.chat-popout .dice-roll, .chat-popout .dice-roll * {
+/* Катч-олл: любой текст внутри блока броска (не-vox) — светлый. */
+#chat-log .message:not(.wh-vx-msg) .dice-roll, #chat-log .message:not(.wh-vx-msg) .dice-roll *,
+#chat-notifications .message:not(.wh-vx-msg) .dice-roll, #chat-notifications .message:not(.wh-vx-msg) .dice-roll *,
+.chat-popout .message:not(.wh-vx-msg) .dice-roll, .chat-popout .message:not(.wh-vx-msg) .dice-roll * {
   color: var(--rt-title, var(--u-text, var(--c-eafff4))) !important;
 }
 /* Шёпот/блайнд-сообщения Foundry приглушает прозрачностью — возвращаем полную. */
@@ -435,10 +435,10 @@
 .chat-message.whisper, .chat-message.blind {
   opacity: 1 !important;
 }
-#chat-log .chat-message.whisper .dice-formula, #chat-log .message.whisper .dice-formula,
-#chat-log .chat-message.whisper .dice-total,   #chat-log .message.whisper .dice-total,
-#chat-log .chat-message.blind .dice-formula,   #chat-log .message.blind .dice-formula,
-#chat-log .chat-message.blind .dice-total,     #chat-log .message.blind .dice-total {
+#chat-log .chat-message.whisper:not(.wh-vx-msg) .dice-formula, #chat-log .message.whisper:not(.wh-vx-msg) .dice-formula,
+#chat-log .chat-message.whisper:not(.wh-vx-msg) .dice-total,   #chat-log .message.whisper:not(.wh-vx-msg) .dice-total,
+#chat-log .chat-message.blind:not(.wh-vx-msg) .dice-formula,   #chat-log .message.blind:not(.wh-vx-msg) .dice-formula,
+#chat-log .chat-message.blind:not(.wh-vx-msg) .dice-total,     #chat-log .message.blind:not(.wh-vx-msg) .dice-total {
   color: var(--rt-title, var(--u-text, var(--c-eafff4))) !important;
   background: var(--rt-well, var(--u-bg2, var(--c-0e2a1c))) !important;
   border: 1px solid var(--rt-line, var(--u-line, var(--c-2f9e6a))) !important;
@@ -455,19 +455,19 @@
   align-items: center;
   gap: 6px;
 }
-#chat .chat-log .chat-message.message.whisper,
-#chat-notifications .chat-message.whisper,
-.chat-popout .chat-message.whisper,
-.chat-message.whisper, .message.whisper {
+#chat .chat-log .chat-message.message.whisper:not(.wh-vx-msg),
+#chat-notifications .chat-message.whisper:not(.wh-vx-msg),
+.chat-popout .chat-message.whisper:not(.wh-vx-msg),
+.chat-message.whisper:not(.wh-vx-msg), .message.whisper:not(.wh-vx-msg) {
   border-left: 4px solid #9d74ff !important;
   box-shadow: inset 0 1px 0 rgba(181, 145, 255, 0.14), 0 0 8px rgba(157, 116, 255, 0.26) !important;
 }
-.chat-message.whisper .wh-roll-result,
-.message.whisper .wh-roll-result { border-color: rgba(157, 116, 255, 0.55) !important; }
-.chat-message.whisper .wh-roll-result .roll-header,
-.message.whisper .wh-roll-result .roll-header { border-left-color: #b794ff !important; }
-.chat-message.whisper .message-sender,
-.message.whisper .message-sender { color: #d1bcff !important; }
+.chat-message.whisper:not(.wh-vx-msg) .wh-roll-result,
+.message.whisper:not(.wh-vx-msg) .wh-roll-result { border-color: rgba(157, 116, 255, 0.55) !important; }
+.chat-message.whisper:not(.wh-vx-msg) .wh-roll-result .roll-header,
+.message.whisper:not(.wh-vx-msg) .wh-roll-result .roll-header { border-left-color: #b794ff !important; }
+.chat-message.whisper:not(.wh-vx-msg) .message-sender,
+.message.whisper:not(.wh-vx-msg) .message-sender { color: #d1bcff !important; }
 .chat-message.whisper .message-header::after,
 .message.whisper .message-header::after {
   content: "ПРИВАТНО";
@@ -486,19 +486,19 @@
 }
 
 /* Слепой бросок — фиксированный янтарный (перебивает фиолетовый шёпота) */
-#chat .chat-log .chat-message.message.blind,
-#chat-notifications .chat-message.blind,
-.chat-popout .chat-message.blind,
-.chat-message.blind, .message.blind {
+#chat .chat-log .chat-message.message.blind:not(.wh-vx-msg),
+#chat-notifications .chat-message.blind:not(.wh-vx-msg),
+.chat-popout .chat-message.blind:not(.wh-vx-msg),
+.chat-message.blind:not(.wh-vx-msg), .message.blind:not(.wh-vx-msg) {
   border-left: 4px solid var(--wh-warn, #f2b84b) !important;
   box-shadow: inset 0 1px 0 rgba(242, 184, 75, 0.18), 0 0 8px rgba(242, 184, 75, 0.26) !important;
 }
-.chat-message.blind .wh-roll-result,
-.message.blind .wh-roll-result { border-color: rgba(242, 184, 75, 0.58) !important; }
-.chat-message.blind .wh-roll-result .roll-header,
-.message.blind .wh-roll-result .roll-header { border-left-color: var(--wh-warn, #f2b84b) !important; }
-.chat-message.blind .message-sender,
-.message.blind .message-sender { color: #ffdfa0 !important; }
+.chat-message.blind:not(.wh-vx-msg) .wh-roll-result,
+.message.blind:not(.wh-vx-msg) .wh-roll-result { border-color: rgba(242, 184, 75, 0.58) !important; }
+.chat-message.blind:not(.wh-vx-msg) .wh-roll-result .roll-header,
+.message.blind:not(.wh-vx-msg) .wh-roll-result .roll-header { border-left-color: var(--wh-warn, #f2b84b) !important; }
+.chat-message.blind:not(.wh-vx-msg) .message-sender,
+.message.blind:not(.wh-vx-msg) .message-sender { color: #ffdfa0 !important; }
 .chat-message.blind .message-header::after,
 .message.blind .message-header::after {
   content: "СЛЕПОЙ";

@@ -106,16 +106,16 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
     </div>
 
     <div class="cyh-grid3">
-      <label id="cyh-x-wrap" style="display:none"><span>Усиление X (⚙)</span><input id="cyh-x" type="number" min="1" max="10" value="1"/></label>
-      <label id="cyh-ward-wrap"><span>Инфограждение (ручн.)</span><input id="cyh-ward" type="number" min="0" max="20" value="0"/></label>
-      <label><span>Доп. мод. (±)</span><input id="cyh-mod" type="number" value="0"/></label>
+      <label class="nsx-field" id="cyh-x-wrap" style="display:none"><span>Усиление X (⚙)</span><input id="cyh-x" type="number" min="1" max="10" value="1"/><small>Трата Когниции на усиление</small></label>
+      <label class="nsx-field" id="cyh-ward-wrap"><span>Инфограждение цели</span><input id="cyh-ward" type="number" min="0" max="20" value="0"/><small>Авто-Успехи защиты узла (0 = нет)</small></label>
+      <label class="nsx-field"><span>Доп. модификатор (±)</span><input id="cyh-mod" type="number" value="0"/><small>Ситуац. бонус/штраф ГМа</small></label>
     </div>
 
     <div class="cyh-preview" id="cyh-preview"></div>
   </div>`;
 
   const dlg = new WhDialog({
-    title: `💻 Консоль Взлома и Кибервойны — ${actor.name}`,
+    title: `Консоль Взлома — ${actor.name}`,
     content,
     render: (html) => {
       const root = html?.[0] ?? html;

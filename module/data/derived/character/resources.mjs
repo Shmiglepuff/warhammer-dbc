@@ -59,6 +59,7 @@ export function prepareResources(ctx) {
     actor, system, items, buckets, chars,
     traitWoundsBonus, hrAstartes, itemReactionsMod,
     pathPassives, hasFortitudeOmen,
+    frameState, implantCogRegenBonus = 0,
     implantEnergyMax, implantCompBonus, techFocusInstalled
   } = ctx;
 
@@ -210,9 +211,10 @@ export function prepareResources(ctx) {
         || (i.type === "talent" && /Virtual Memory|Виртуальн[а-яё]*\s+Памят/i.test(String(i.name || ""))))
       .reduce((sum, i) => sum + Math.max(1, Number(i.system?.rating) || 1), 0));
     // DoomBC Core стр. 105: Virtual Memory (+2⚙/стек) работает ТОЛЬКО при подключении к Ноосфере.
+    // Фреймы: Максимус (+5⚙ макс.), Лексмеханик (+1⚙/Ход), Эксплоратор (−1⚙/Ход), Абейянт (+2⚙/Ход, Poor +1⚙).
     const virtBonus = noosState.connected ? virtMem * 2 : 0;
-    system.cognition.max   = ib + virtBonus;
-    system.cognition.regen = Math.ceil(ib / 2);
+    system.cognition.max   = Math.max(0, ib + virtBonus + (frameState?.cognitionMaxMod || 0));
+    system.cognition.regen = Math.max(0, Math.ceil(ib / 2) + (frameState?.cognitionRegenMod || 0) + implantCogRegenBonus);
     if (!noosState.connected && (system.cognition.value || 0) > system.cognition.max) {
       system.cognition.value = system.cognition.max;
     }

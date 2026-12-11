@@ -16,6 +16,9 @@ import { torpedoProfile }                            from "../../constants/ship-
 import { CRAFT_KINDS }                               from "../../constants/small-craft-enums.mjs";
 import { isHelmetOffEffective, isPowerArmourItem }   from "../../constants/power-armour-history.mjs";
 import { isPowerArmourHistoriesEnabled }             from "../../helpers/houserules.mjs";
+import { ITEM_SKIN_AUTO, ITEM_SKIN_SYSTEM,
+         resolveItemSkin, buildItemSkinGroups }      from "../../constants/item-skins.mjs";
+import { resolveSheetItemIcon, isSystemWeaponIcon, isSystemArmorIcon } from "../../helpers/hud-icons.mjs";
 
 // Метка типа (в PSY это строки, в TECH — объекты {label})
 export function typeLabel(map, key) {
@@ -60,8 +63,8 @@ const TECH_SKILL_ABBR = {
   inquiry: "Доз", interrogate: "Допр", sleightOfHand: "ЛР"
 };
 
-/** Шапка листа: иконка и подпись типа, владелец, качество и сводка ключевых параметров. */
-export function buildItemHeader(item) {
+/** Шапка листа: иконка и подпись типа, владелец, скин, качество и сводка ключевых параметров. */
+export function buildItemHeader(item, { isEditable = false } = {}) {
   const it = item, s = it.system ?? {};
   const S = [];
   const add = (k, v, t, cls) => {
@@ -297,12 +300,28 @@ export function buildItemHeader(item) {
     }
   }
 
+  const ixSkin        = resolveItemSkin(it);
+  const ixCanEditSkin = Boolean(globalThis.game?.user?.isGM && isEditable);
+  const isSkinnedModelType = it.type === "weapon" || it.type === "armor" || it.type === "forcefield";
+  const ixImg         = isSkinnedModelType
+    ? resolveSheetItemIcon(it, { skin: ixSkin.key })
+    : (it.img || "");
+  const ixImgIsWeaponModel = (it.type === "weapon" && (isSystemWeaponIcon(it.img) || isSystemArmorIcon(it.img)))
+    || ((it.type === "armor" || it.type === "forcefield") && isSystemArmorIcon(it.img));
+
   return {
-    ixIcon:      TYPE_ICONS[it.type] || "fa-cube",
-    ixTypeLabel: game.i18n.localize(`TYPES.Item.${it.type}`),
-    ixOwner:     it.parent?.name || "",
+    ixIcon:             TYPE_ICONS[it.type] || "fa-cube",
+    ixTypeLabel:        game.i18n.localize(`TYPES.Item.${it.type}`),
+    ixOwner:            it.parent?.name || "",
+    ixImg,
+    ixImgIsWeaponModel,
     ixQuality,
-    ixSummary:   S.slice(0, 8)
+    ixSkin,
+    ixCanEditSkin,
+    ixSkinGroups:       ixCanEditSkin ? buildItemSkinGroups(ixSkin.override) : [],
+    ixSkinIsAuto:       ixSkin.override === ITEM_SKIN_AUTO,
+    ixSkinIsSystem:     ixSkin.override === ITEM_SKIN_SYSTEM,
+    ixSummary:          S.slice(0, 8)
   };
 }
 

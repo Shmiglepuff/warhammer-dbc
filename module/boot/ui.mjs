@@ -12,8 +12,10 @@ import { registerSystemSettingsUI } from "../apps/system-settings.mjs";
 import { addSceneControlTools } from "../automation/apps/hotbar-macros.mjs";
 import { getSetting } from "../automation/core/utils.mjs";
 import { registerGmRequestHandler } from "../helpers/socket-auth.mjs";
+import { initSidebarRail, applySidebarRail } from "../ui/sidebar-rail.mjs";
 
 registerSystemSettingsUI();
+initSidebarRail();
 
 // Тяжёлые окна и разовые миграции грузятся лениво по первому обращению —
 // чтобы не тащить при старте ~1.5+ МБ библиотек бестиария, био-лаборатории, когитатора и т.п.
@@ -39,7 +41,7 @@ export const refreshSceneNexus = () => { _nexusMod?.refreshSceneNexus?.(); };
 // ── Кнопка «Обзор звёздных систем» в меню управления сценой ───────────────────
 // Доступ-фолбэк (на случай иной версии API контролов): game.warhammerDBC.openSystemsOverview()
 Hooks.once("ready", () => {
-  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, toggleSectorDrawer, openCraftWorkshop, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, migrateWeaponGrips });
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, toggleSectorDrawer, openCraftWorkshop, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, migrateWeaponGrips, applySidebarRail });
 });
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.

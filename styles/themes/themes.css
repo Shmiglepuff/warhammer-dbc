@@ -20,15 +20,15 @@ html.wh-theme-imperium {
 }
 html.wh-theme-chaos {
   --wf-engrave: "WH Cormorant SC", "Palatino Linotype", Georgia, serif;
-  --wf-label: "WH Cormorant SC", "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif;
-  --wf-body: "WH Cormorant Garamond", Georgia, serif;
-  --wf-data: "Cascadia Mono", Consolas, "Lucida Console", monospace;
+  --wf-label: "WH Oswald", "WH PT Sans Narrow", "Bahnschrift SemiCondensed", sans-serif;
+  --wf-body: "WH Cormorant Garamond", "WH PT Serif", Georgia, serif;
+  --wf-data: "WH Tektur", "WH Oswald", sans-serif;
 }
 html.wh-theme-night {
   --wf-engrave: "WH Playfair Display SC", "Palatino Linotype", Georgia, serif;
-  --wf-label: "WH Oswald", "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif;
+  --wf-label: "WH Oswald", "WH PT Sans Narrow", "Bahnschrift SemiCondensed", sans-serif;
   --wf-body: "WH PT Serif", Georgia, serif;
-  --wf-data: "Cascadia Mono", Consolas, "Lucida Console", monospace;
+  --wf-data: "WH Tektur", "WH Oswald", sans-serif;
 }
 
 /* ── Скверна: угли и почерневшая бронза (по умолчанию — Кхорн) ───────── */

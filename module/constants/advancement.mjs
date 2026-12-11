@@ -10,6 +10,7 @@
 import { aptitudeKey } from "./characteristics.mjs";
 import { hasHomeworld, parseFriendlyLoreSpecs } from "./homeworlds.mjs";
 import { specialtyMatches } from "./skills.mjs";
+import { resolveActorFrameState } from "./implant-mechanics.mjs";
 
 // Склонности характеристик (стр. 24): Хар → [склонность хар-ки, склонность спец.].
 export const CHAR_APTITUDES = {
@@ -469,11 +470,24 @@ export function aptitudeCat(charApts, itemApts) {
 
 const clampIdx = (v, max) => Math.max(0, Math.min(max, (parseInt(v) || 0)));
 
-/** Итоговая категория цены таланта с учётом alwaysHostile, культуры, добродетели и расовых сдвигов. */
+/** Итоговая категория цены таланта с учётом alwaysHostile, фреймов Механикум, культуры, добродетели и расовых сдвигов. */
 export function talentAffinityCat(itemApts, charApts, cultCat = null, actor = null, itemGodOrVirtue = "", opts = {}) {
   const tName = String(opts?.name || opts?.talentName || "");
   if (opts?.alwaysHostile || opts?.system?.alwaysHostile || /Echo of Fate|Эхо Судьбы/i.test(tName)) {
     return "enemy";
+  }
+  if (actor && tName) {
+    const fs = resolveActorFrameState(actor);
+    // Доминус (стр. 274): Cybernetic Excellence всегда дружественный.
+    if (fs.friendlyCyberneticExcellence && /Cybernetic Excellence|Кибернетическ[а-яё]*\s+Совершенств/i.test(tName)) {
+      return "ally";
+    }
+    // Ксенарит (стр. 274): Exotic Weapon Training (ксенооружие) всегда дружественный.
+    if (fs.friendlyXenosExoticWeapon
+      && /Exotic Weapon Training|Оружейная\s+Тренировка.*Экзот/i.test(tName)
+      && /xenos|ксено|eldar|эльдар|drukhari|друкхари|necron|некрон|ork|орк|tau|тау|tyranid|тиранид|kroot|круут|jokaero|джокаеро/i.test(`${tName} ${opts?.spec || opts?.specialty || ""}`)) {
+      return "ally";
+    }
   }
   const baseCat = cultCat || (actor ? virtueCatForItem(actor, itemGodOrVirtue) : null) || aptitudeCat(charApts, itemApts);
   if (actor && !cultCat) {

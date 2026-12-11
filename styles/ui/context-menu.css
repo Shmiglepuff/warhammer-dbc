@@ -15,7 +15,7 @@
 
 .wh-ctx-head {
   padding: 6px 12px;
-  font: 700 10.5px/1.2 var(--wf-data, monospace);
+  font: 700 10.5px/1.2 var(--wf-data, "WH Tektur", sans-serif);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--rt-rim-hi, #e6c983);
@@ -73,22 +73,22 @@
 .wh-rename-dialog .dialog-button {
   flex: 1;
   padding: 5px;
-  font-family: var(--wf-engrave, "Book Antiqua", Palatino, serif);
+  font-family: var(--wf-engrave, "WH Cormorant SC", Georgia, serif);
   font-size: 0.9em;
   cursor: pointer;
-  border: 1px solid var(--wh-border);
-  border-radius: 3px;
-  background: var(--wh-parchment2);
-  color: var(--wh-text);
-  transition: background 0.15s;
+  border: 1px solid var(--rt-line, rgba(182, 144, 73, 0.34));
+  border-radius: 2px;
+  background: var(--rt-plate, #0d1512);
+  color: var(--rt-bone, #e7dec9);
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.wh-rename-dialog .dialog-button:hover { background: var(--wh-input-bg); }
+.wh-rename-dialog .dialog-button:hover { background: var(--rt-plate-2, #15211b); border-color: var(--rt-rim, #b69049); }
 
 .wh-rename-dialog .dialog-button[data-button="ok"] {
-  background: var(--wh-panel-dark);
-  color: var(--wh-text-light);
-  border-color: var(--wh-panel-dark);
+  background: var(--rt-plate-2, #15211b);
+  color: var(--rt-title, #f3e6c8);
+  border-color: var(--rt-rim, #b69049);
 }
 
-.wh-rename-dialog .dialog-button[data-button="ok"]:hover { background: var(--wh-red); }
+.wh-rename-dialog .dialog-button[data-button="ok"]:hover { border-color: var(--rt-rim-hi, #e8ca82); }

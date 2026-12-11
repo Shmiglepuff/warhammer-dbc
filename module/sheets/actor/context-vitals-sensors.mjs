@@ -224,16 +224,20 @@ export function applyVitalsSensorsContext(sheet, context, tabNeed) {
     );
     const raw = installed.map(i => {
       const side = i.getFlag?.("warhammer-dbc", "bodySide");
+      const mechPreset = i.getFlag?.("warhammer-dbc", "mechPreset") || "";
       return {
         id: i.id, name: i.name, category: i.system.category || "cybernetic",
-        installed: i.system.installed || "", side: side === "left" || side === "right" ? side : undefined
+        installed: i.system.installed || "", side: side === "left" || side === "right" ? side : undefined,
+        mechPreset
       };
     });
     const svgUid = context.svgUid || String(actor.uuid || actor.id || "x").replace(/[^A-Za-z0-9_-]/g, "-");
     context.svgUid = svgUid;
+    const bodyScan = context.combatHitScan || resolveHitScan(actor);
     context.bioscan = buildBioscan({
       uid: svgUid, implants: raw, absorption: context.absorption || {},
-      bodyType: system.bodyType || "male", mechMark: !!context.body?.mechMark
+      bodyType: system.bodyType || "male", mechMark: !!context.body?.mechMark,
+      scanSrc: bodyScan?.bareSrc || ""
     });
 
     const conds = system.conditions || {};

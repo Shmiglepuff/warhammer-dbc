@@ -1,362 +1,1890 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   IMPERIAL VOX-LOG — СОВРЕМЕННЫЕ КАРТОЧКИ ЧАТА WARHAMMER DBC
-   Единый визуальный язык для всех сообщений: портрет-медальон отправителя,
-   бейдж категории, телеметрия силовых щитов, инфо-карточки Ноосферы, броски
-   и боевые распечатки. Работает со всеми 3 темами (Империум / Хаос / Нострамо).
+   IMPERIAL VOX-LOG — ЖИВОПИСНЫЕ КАРТОЧКИ ЧАТА WARHAMMER 40,000 (v5)
+   Построены на реальных живописных ассетах Rogue Trader (минимум HTML):
+     • rt-chat-panel.webp       — 9-slice кованый корпус карточки с заклёпками
+     • rt-chat-ico-frame.webp   — квадратная оправа живописной иконки действия
+     • rt-chat-dial.webp        — 12-сегментный хроно-циферблат степеней (+СУ/−СП)
+     • rt-chat-auspex-well.webp — утопленный лоток ауспекса с гравировкой астролябии
+     • rt-chat-lozenge.webp     — гранёный латунно-стальной ромб выпавшего d100
+     • rt-chat-well.webp        — 9-slice лоток телеметрии, урона и бросков /r
+     • rt-chat-btn.webp         — 9-slice кованая тактическая кнопка защиты/урона
+   Адаптируется под Империум, Нострамо и всех 5 Богов Хаоса.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-#chat .chat-log .chat-message.wh-vx-msg,
-#chat-notifications .chat-message.wh-vx-msg,
-.chat-popout .chat-message.wh-vx-msg {
-  --vx-acc: var(--rt-rim-hi, #d6b269);
-  --vx-glow: rgba(214, 178, 105, 0.22);
-  --vx-tint: rgba(214, 178, 105, 0.07);
+/* ── Благородные живописные палитры текста и исходов для всех 7 тем (без кислотного неона) ── */
+.chat-message.wh-vx-msg {
+  --vx-card-bg: #101316;
+  --vx-theme-acc: #c9a45c;
+  --vx-acc: #c9a45c;
+  --vx-rim: #b69049;
+  --vx-title-col: #f0e4c8;
+  --vx-ink-hi: #ede1c7;
+  --vx-ink: #cfc4ae;
+  --vx-muted: #938a7a;
+  --vx-header-line: rgba(182, 144, 73, 0.24);
+  --vx-tag-bg: rgba(8, 10, 11, 0.54);
+  --vx-tag-line: rgba(182, 144, 73, 0.28);
+  --vx-fold-bg: rgba(6, 8, 10, 0.50);
+  --vx-well-tint: transparent;
+  --vx-glow: rgba(212, 178, 108, 0.34);
+  --vx-ok: #8bc29a;
+  --vx-crit: #ebd082;
+  --vx-warn: #d8a758;
+  --vx-fail: #cc5e58;
+  --vx-fumble: #de4848;
+  --vx-f-title: "WH Forum", "WH Cormorant SC", Georgia, serif;
+  --vx-f-ui: "WH PT Sans Narrow", "WH Oswald", sans-serif;
+  --vx-f-num: "WH Tektur", "WH Oswald", sans-serif;
+  --vx-f-body: "WH PT Serif", Georgia, serif;
+}
+
+/* ── Единый кованый корпус сообщения чата (9-slice rt-chat-panel*.webp под все 7 тем) ── */
+html #chat .chat-log .chat-message.wh-vx-msg,
+html #chat .chat-log .chat-message.message.wh-vx-msg,
+html #chat-notifications .chat-message.wh-vx-msg,
+html .chat-popout .chat-message.wh-vx-msg {
   position: relative;
-  margin: 6px 5px !important;
-  padding: 7px 9px 8px !important;
-  border-radius: 4px !important;
-  border: 1px solid color-mix(in srgb, var(--vx-acc) 36%, var(--rt-line, #2a3330)) !important;
-  border-left: 3px solid var(--vx-acc) !important;
-  background:
-    radial-gradient(120% 70% at 0% 0%, var(--vx-tint), transparent 58%),
-    linear-gradient(180deg, color-mix(in srgb, var(--rt-plate-2, #161d1c) 94%, #000000), var(--rt-well, #0a0f10)) !important;
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--vx-acc) 26%, transparent),
-    inset 0 0 18px rgba(0, 0, 0, 0.42),
-    0 5px 14px rgba(0, 0, 0, 0.56) !important;
-  overflow: hidden;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  margin: 7px 4px !important;
+  padding: 5px 7px 7px !important;
+  border: 11px solid transparent !important;
+  border-radius: 2px !important;
+  clip-path: none !important;
+  border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp")) !important;
+  border-image-slice: var(--rt-chat-panel-slice, 78) fill !important;
+  border-image-width: var(--rt-chat-panel-biw, 11px) !important;
+  border-image-repeat: stretch !important;
+  background: var(--vx-card-bg, #101316) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.76) !important;
+  color: var(--vx-ink) !important;
+  font-family: var(--vx-f-ui);
+  overflow: visible;
 }
 
-#chat .chat-log .chat-message.wh-vx-msg:hover {
-  border-color: color-mix(in srgb, var(--vx-acc) 62%, var(--rt-line, #2a3330)) !important;
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--vx-acc) 36%, transparent),
-    0 0 12px var(--vx-glow),
-    0 6px 16px rgba(0, 0, 0, 0.62) !important;
+/* Убираем дешёвую неоновую полосу поверх кованой рамки — работает сама живописная рамка */
+.chat-message.wh-vx-msg::before { display: none !important; }
+
+/* ── ПОЛНЫЕ ГАРМОНИЧНЫЕ ПАЛИТРЫ ДЛЯ ПОВЕЛИТЕЛЕЙ НОЧИ И ВСЕХ 5 БОГОВ ХАОСА ── */
+
+/* Повелители Ночи (Нострамо): полуночная сталь, кость, холодное серебро, сдержанный багрянец */
+html.wh-theme-night .chat-message.wh-vx-msg {
+  --vx-card-bg: #080f1e;
+  --vx-theme-acc: #8eb4d9;
+  --vx-acc: #b8424a;
+  --vx-rim: #bfb6a0;
+  --vx-title-col: #ece4d2;
+  --vx-ink-hi: #e8e1d2;
+  --vx-ink: #c6cddc;
+  --vx-muted: #7d8da8;
+  --vx-header-line: rgba(142, 180, 217, 0.22);
+  --vx-tag-bg: rgba(7, 14, 30, 0.68);
+  --vx-tag-line: rgba(142, 180, 217, 0.26);
+  --vx-fold-bg: rgba(5, 10, 22, 0.60);
+  --vx-well-tint: rgba(88, 138, 206, 0.09);
+  --vx-glow: rgba(142, 180, 217, 0.36);
+  --vx-ok: #8cc2b4;
+  --vx-crit: #e6dab8;
+  --vx-warn: #c9a76e;
+  --vx-fail: #d25058;
+  --vx-fumble: #e43f4a;
+  --vx-f-title: "WH Playfair Display SC", "WH Cormorant SC", Georgia, serif;
+  --vx-f-ui: "WH Oswald", "WH PT Sans Narrow", sans-serif;
+  --vx-f-body: "WH PT Serif", Georgia, serif;
 }
 
-/* Тонкие латунные уголки справа-сверху */
-#chat .chat-log .chat-message.wh-vx-msg::after,
-#chat-notifications .chat-message.wh-vx-msg::after {
-  content: "";
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 9px;
-  height: 9px;
-  border-top: 1px solid color-mix(in srgb, var(--vx-acc) 55%, transparent);
-  border-right: 1px solid color-mix(in srgb, var(--vx-acc) 55%, transparent);
-  pointer-events: none;
+/* Кхорн: кованое чёрное железо, состаренная латунь, тёмная кровь и обожжённая кость */
+html.wh-theme-chaos .chat-message.wh-vx-msg {
+  --vx-card-bg: #170a09;
+  --vx-theme-acc: #cf7240;
+  --vx-acc: #cf5140;
+  --vx-rim: #b86c3d;
+  --vx-title-col: #f0dcc6;
+  --vx-ink-hi: #edd6be;
+  --vx-ink: #d4bcb0;
+  --vx-muted: #9a796a;
+  --vx-header-line: rgba(184, 108, 61, 0.28);
+  --vx-tag-bg: rgba(28, 9, 8, 0.68);
+  --vx-tag-line: rgba(184, 108, 61, 0.30);
+  --vx-fold-bg: rgba(18, 6, 5, 0.60);
+  --vx-well-tint: rgba(196, 62, 42, 0.09);
+  --vx-glow: rgba(218, 98, 56, 0.36);
+  --vx-ok: #a6ba7b;
+  --vx-crit: #ebb96b;
+  --vx-warn: #d9944c;
+  --vx-fail: #d95244;
+  --vx-fumble: #eb3c2e;
+  --vx-f-title: "WH Cormorant SC", "Palatino Linotype", Georgia, serif;
+  --vx-f-ui: "WH Oswald", "WH PT Sans Narrow", sans-serif;
+  --vx-f-body: "WH Cormorant Garamond", "WH PT Serif", Georgia, serif;
 }
 
-/* ── Семантические палитры категорий и исходов ── */
-.chat-message.wh-vx-msg[data-wh-cat="shield"]       { --vx-acc: #5ad7ff; --vx-glow: rgba(90, 215, 255, 0.24); --vx-tint: rgba(90, 215, 255, 0.11); }
-.chat-message.wh-vx-msg[data-wh-cat="noosphere"]    { --vx-acc: #54e8b4; --vx-glow: rgba(84, 232, 180, 0.24); --vx-tint: rgba(84, 232, 180, 0.11); }
-.chat-message.wh-vx-msg[data-wh-cat="psy"]          { --vx-acc: #b982ff; --vx-glow: rgba(185, 130, 255, 0.26); --vx-tint: rgba(185, 130, 255, 0.12); }
-.chat-message.wh-vx-msg[data-wh-cat="tech"]         { --vx-acc: #f0b956; --vx-glow: rgba(240, 185, 86, 0.24); --vx-tint: rgba(240, 185, 86, 0.10); }
-.chat-message.wh-vx-msg[data-wh-cat="apothecarion"] { --vx-acc: #7de8a8; --vx-glow: rgba(125, 232, 168, 0.22); --vx-tint: rgba(125, 232, 168, 0.10); }
-.chat-message.wh-vx-msg[data-wh-cat="night"]        { --vx-acc: #e0424c; --vx-glow: rgba(224, 66, 76, 0.28); --vx-tint: rgba(224, 66, 76, 0.13); }
-.chat-message.wh-vx-msg[data-wh-cat="attack"]       { --vx-acc: #e88948; --vx-glow: rgba(232, 137, 72, 0.22); --vx-tint: rgba(232, 137, 72, 0.10); }
+/* Нургл: тёмное болотное железо, окисленная бронза, пергаментный мох */
+html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg {
+  --vx-card-bg: #0c140b;
+  --vx-theme-acc: #9eb356;
+  --vx-acc: #97ad4e;
+  --vx-rim: #949c52;
+  --vx-title-col: #e6ecd0;
+  --vx-ink-hi: #e2e8cb;
+  --vx-ink: #c4cfb0;
+  --vx-muted: #829169;
+  --vx-header-line: rgba(148, 156, 82, 0.26);
+  --vx-tag-bg: rgba(12, 22, 10, 0.68);
+  --vx-tag-line: rgba(148, 156, 82, 0.30);
+  --vx-fold-bg: rgba(8, 15, 7, 0.60);
+  --vx-well-tint: rgba(122, 162, 58, 0.09);
+  --vx-glow: rgba(158, 179, 86, 0.34);
+  --vx-ok: #a5c965;
+  --vx-crit: #dadb78;
+  --vx-warn: #c7a654;
+  --vx-fail: #c86452;
+  --vx-fumble: #da4d3f;
+}
 
-.chat-message.wh-vx-msg[data-wh-tone="ok"]     { --vx-acc: #58e69d; --vx-glow: rgba(88, 230, 157, 0.25); --vx-tint: rgba(88, 230, 157, 0.11); }
-.chat-message.wh-vx-msg[data-wh-tone="fail"]   { --vx-acc: #ff6666; --vx-glow: rgba(255, 102, 102, 0.26); --vx-tint: rgba(255, 102, 102, 0.11); }
-.chat-message.wh-vx-msg[data-wh-tone="warn"]   { --vx-acc: #ffbe4d; --vx-glow: rgba(255, 190, 77, 0.26); --vx-tint: rgba(255, 190, 77, 0.11); }
-.chat-message.wh-vx-msg[data-wh-tone="crit"]   { --vx-acc: #ffd978; --vx-glow: rgba(255, 217, 120, 0.34); --vx-tint: rgba(255, 217, 120, 0.15); }
-.chat-message.wh-vx-msg[data-wh-tone="fumble"] { --vx-acc: #ff3b4d; --vx-glow: rgba(255, 59, 77, 0.36); --vx-tint: rgba(255, 59, 77, 0.16); }
-.chat-message.wh-vx-msg[data-wh-tone="off"]    { --vx-acc: #7f8f99; --vx-glow: rgba(127, 143, 153, 0.16); --vx-tint: rgba(127, 143, 153, 0.06); }
+/* Тзинч: глубокий лазурит Тысячи Сынов, античное золото, сдержанный звёздный циан */
+html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg {
+  --vx-card-bg: #0f0d22;
+  --vx-theme-acc: #d9b45c;
+  --vx-acc: #6ab5db;
+  --vx-rim: #d6ac54;
+  --vx-title-col: #f0e8fa;
+  --vx-ink-hi: #ebe2f6;
+  --vx-ink: #cbc4df;
+  --vx-muted: #8984ad;
+  --vx-header-line: rgba(214, 172, 84, 0.28);
+  --vx-tag-bg: rgba(14, 14, 40, 0.68);
+  --vx-tag-line: rgba(214, 172, 84, 0.28);
+  --vx-fold-bg: rgba(10, 9, 28, 0.62);
+  --vx-well-tint: rgba(76, 146, 212, 0.10);
+  --vx-glow: rgba(106, 181, 219, 0.36);
+  --vx-ok: #72c2d4;
+  --vx-crit: #f0ca72;
+  --vx-warn: #dbad5c;
+  --vx-fail: #d4627a;
+  --vx-fumble: #e64b6a;
+}
 
-/* ── Шапка сообщения: портрет-медальон + имя + микро-бейдж категории + время ── */
+/* Слаанеш: обсидиановый бархат, розовое золото, жемчужно-сиреневая кость */
+html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg {
+  --vx-card-bg: #170b18;
+  --vx-theme-acc: #d494bf;
+  --vx-acc: #cf72b2;
+  --vx-rim: #c998b8;
+  --vx-title-col: #f3e2ee;
+  --vx-ink-hi: #eedce9;
+  --vx-ink: #d4bfd0;
+  --vx-muted: #987a92;
+  --vx-header-line: rgba(201, 152, 184, 0.26);
+  --vx-tag-bg: rgba(28, 10, 30, 0.68);
+  --vx-tag-line: rgba(201, 152, 184, 0.28);
+  --vx-fold-bg: rgba(18, 7, 20, 0.62);
+  --vx-well-tint: rgba(176, 78, 152, 0.09);
+  --vx-glow: rgba(212, 148, 191, 0.36);
+  --vx-ok: #b2c79d;
+  --vx-crit: #efc4df;
+  --vx-warn: #daa67c;
+  --vx-fail: #d95d7e;
+  --vx-fumble: #e84470;
+}
+
+/* Неделимый Хаос (Чёрный Легион): угольное железо, тяжёлое золото, тёплый пергамент */
+html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg {
+  --vx-card-bg: #14100b;
+  --vx-theme-acc: #d8ad5a;
+  --vx-acc: #d6a954;
+  --vx-rim: #c79f52;
+  --vx-title-col: #f2e5cb;
+  --vx-ink-hi: #eee0c5;
+  --vx-ink: #d3c4aa;
+  --vx-muted: #96876f;
+  --vx-header-line: rgba(199, 159, 82, 0.28);
+  --vx-tag-bg: rgba(24, 18, 11, 0.68);
+  --vx-tag-line: rgba(199, 159, 82, 0.30);
+  --vx-fold-bg: rgba(16, 12, 8, 0.60);
+  --vx-well-tint: rgba(196, 146, 62, 0.08);
+  --vx-glow: rgba(216, 173, 90, 0.36);
+  --vx-ok: #99bf8c;
+  --vx-crit: #f0c870;
+  --vx-warn: #d8a254;
+  --vx-fail: #d15b50;
+  --vx-fumble: #e3433a;
+}
+
+/* Семантика исхода берёт гармонизированные цвета АКТИВНОЙ темы (--vx-ok / --vx-fail / --vx-crit) */
+html .chat-message.wh-vx-msg[data-wh-tone="ok"],
+html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="ok"],
+html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="ok"],
+html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="ok"],
+html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="ok"],
+html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="ok"],
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="ok"]     { --vx-acc: var(--vx-ok); }
+
+html .chat-message.wh-vx-msg[data-wh-tone="fail"],
+html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="fail"],
+html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="fail"],
+html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="fail"],
+html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="fail"],
+html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="fail"],
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="fail"]   { --vx-acc: var(--vx-fail); }
+
+html .chat-message.wh-vx-msg[data-wh-tone="warn"],
+html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="warn"],
+html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="warn"],
+html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="warn"],
+html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="warn"],
+html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="warn"],
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="warn"]   { --vx-acc: var(--vx-warn); }
+
+html .chat-message.wh-vx-msg[data-wh-tone="crit"],
+html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="crit"],
+html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="crit"],
+html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="crit"],
+html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="crit"],
+html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="crit"],
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="crit"]   { --vx-acc: var(--vx-crit); }
+
+html .chat-message.wh-vx-msg[data-wh-tone="fumble"],
+html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="fumble"],
+html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="fumble"],
+html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="fumble"],
+html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="fumble"],
+html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="fumble"],
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="fumble"] { --vx-acc: var(--vx-fumble); }
+
+html .chat-message.wh-vx-msg[data-wh-tone="off"],
+html.wh-theme-chaos .chat-message.wh-vx-msg[data-wh-tone="off"],
+html.wh-theme-chaos.wh-accent-nurgle .chat-message.wh-vx-msg[data-wh-tone="off"],
+html.wh-theme-chaos.wh-accent-tzeentch .chat-message.wh-vx-msg[data-wh-tone="off"],
+html.wh-theme-chaos.wh-accent-slaanesh .chat-message.wh-vx-msg[data-wh-tone="off"],
+html.wh-theme-chaos.wh-accent-undivided .chat-message.wh-vx-msg[data-wh-tone="off"],
+html.wh-theme-night .chat-message.wh-vx-msg[data-wh-tone="off"]    { --vx-acc: var(--vx-muted); }
+
+/* ── 1. ОДНОСТРОЧНАЯ ШАПКА СООБЩЕНИЯ (как в эталоне: • Имя слева · время справа) ── */
 #chat .chat-log .chat-message.wh-vx-msg .message-header,
 #chat-notifications .chat-message.wh-vx-msg .message-header,
 .chat-popout .chat-message.wh-vx-msg .message-header {
   display: flex !important;
+  flex-wrap: nowrap !important;
   align-items: center !important;
-  gap: 7px !important;
-  margin: 0 0 6px !important;
-  padding: 0 0 6px !important;
-  border-bottom: 1px solid transparent !important;
-  border-image: linear-gradient(90deg, color-mix(in srgb, var(--vx-acc) 65%, transparent), var(--rt-line, #2a3330) 52%, transparent) 1 !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  margin: -2px -2px 7px !important;
+  padding: 1px 2px 5px !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--vx-header-line) !important;
+  border-radius: 0 !important;
 }
-
-.chat-message.wh-vx-msg .wh-vx-ava {
-  flex: 0 0 26px;
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--vx-acc) 78%, #ffffff);
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--vx-acc) 28%, #151c1d), #070b0c 80%);
-  box-shadow: 0 0 8px var(--vx-glow), inset 0 0 4px rgba(0, 0, 0, 0.7);
-  overflow: hidden;
-  color: var(--vx-acc);
-  font-size: 11px;
+html .chat-message.wh-vx-msg:is(.whisper, .blind) .message-header::after {
+  margin-left: 0 !important;
+  padding: 1px 5px !important;
+  border: 1px solid var(--vx-tag-line) !important;
+  background: var(--vx-tag-bg) !important;
+  color: var(--vx-muted) !important;
+  font-family: var(--vx-f-num) !important;
+  font-size: 8px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.09em !important;
+  order: 2;
 }
-.chat-message.wh-vx-msg .wh-vx-ava img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  border: none !important;
+html .chat-message.wh-vx-msg.blind .message-header::after {
+  border-color: color-mix(in srgb, var(--vx-warn) 48%, transparent) !important;
+  color: var(--vx-warn) !important;
 }
+html .chat-message.wh-vx-msg .message-metadata { order: 3; }
 
 #chat .chat-log .chat-message.wh-vx-msg .message-sender,
 #chat-notifications .chat-message.wh-vx-msg .message-sender,
 .chat-popout .chat-message.wh-vx-msg .message-sender {
-  flex: 0 1 auto !important;
+  flex: 1 1 auto;
   min-width: 0;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--wf-engrave, Georgia, serif) !important;
-  font-size: calc(12.5px + var(--wfz, 0px)) !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.06em !important;
-  text-transform: uppercase;
-  color: var(--rt-title, #f3e6c8) !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  font-family: var(--vx-f-ui) !important;
+  font-size: calc(12px + var(--wfz, 0px)) !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.03em !important;
+  line-height: 1.15 !important;
+  color: var(--vx-title-col) !important;
+}
+#chat .chat-log .chat-message.wh-vx-msg .message-sender::before,
+#chat-notifications .chat-message.wh-vx-msg .message-sender::before,
+.chat-popout .chat-message.wh-vx-msg .message-sender::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  transform: rotate(45deg);
+  background: var(--vx-rim);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--vx-rim) 50%, transparent);
 }
 
-.chat-message.wh-vx-msg .wh-vx-cat {
+#chat .chat-log .chat-message.wh-vx-msg .message-metadata,
+#chat-notifications .chat-message.wh-vx-msg .message-metadata,
+.chat-popout .chat-message.wh-vx-msg .message-metadata,
+#chat .chat-log .chat-message.wh-vx-msg .message-timestamp,
+#chat-notifications .chat-message.wh-vx-msg .message-timestamp,
+.chat-popout .chat-message.wh-vx-msg .message-timestamp {
   flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: 2px;
-  border: 1px solid color-mix(in srgb, var(--vx-acc) 48%, transparent);
-  background: color-mix(in srgb, var(--vx-acc) 14%, rgba(6, 10, 12, 0.8));
-  color: color-mix(in srgb, var(--vx-acc) 85%, #ffffff);
-  font-family: var(--wf-data, Consolas, monospace);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  line-height: 1;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  font-family: var(--vx-f-ui) !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  color: var(--vx-muted) !important;
+  opacity: 0.88;
 }
-.chat-message.wh-vx-msg .wh-vx-cat i {
-  font-size: 8.5px;
-  color: var(--vx-acc);
-}
-
-.chat-message.wh-vx-msg .message-metadata {
-  flex: 0 0 auto !important;
-  margin-left: auto !important;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 10.5px !important;
-  color: var(--rt-muted, #8e9e98) !important;
-}
+#chat .chat-log .chat-message.wh-vx-msg .message-metadata a,
 .chat-message.wh-vx-msg .message-metadata .message-delete {
-  opacity: 0.5;
+  color: var(--vx-muted) !important;
+  opacity: 0.45;
   transition: opacity 0.14s ease, color 0.14s ease;
 }
-.chat-message.wh-vx-msg:hover .message-metadata .message-delete { opacity: 0.9; }
-.chat-message.wh-vx-msg .message-metadata .message-delete:hover { color: #ff6b6b !important; }
+.chat-message.wh-vx-msg:hover .message-metadata .message-delete { opacity: 0.92; }
+.chat-message.wh-vx-msg .message-metadata .message-delete:hover { color: var(--vx-fail) !important; }
 
-/* ── Бесшовная интеграция вложенных карточек (.wh-roll-result, .wh-cog-hackmsg) ── */
-#chat .chat-log .chat-message.wh-vx-msg .wh-roll-result,
-#chat-notifications .chat-message.wh-vx-msg .wh-roll-result,
-.chat-popout .chat-message.wh-vx-msg .wh-roll-result {
+/* Наследуем единый гармоничный цвет текста внутри всех подблоков (блокируем зелёные/бурые протечки из старого CSS) */
+.chat-message.wh-vx-msg .message-content { color: var(--vx-ink) !important; }
+.chat-message.wh-vx-msg .wh-roll-result,
+.chat-message.wh-vx-msg .wh-roll-result .roll-threshold,
+.chat-message.wh-vx-msg .wh-roll-result .roll-aim-note { color: var(--vx-ink) !important; }
+.chat-message.wh-vx-msg .wh-roll-result :is(.roll-threshold b, .roll-damage-meta b, .roll-dice b) { color: var(--vx-ink-hi) !important; }
+.chat-message.wh-vx-msg .wh-roll-result .roll-success { color: var(--vx-ok) !important; }
+.chat-message.wh-vx-msg .wh-roll-result .roll-failure { color: var(--vx-fail) !important; }
+.chat-message.wh-vx-msg .wh-roll-result .roll-hit-idx { color: var(--vx-muted) !important; }
+.chat-message.wh-vx-msg .wh-roll-result .roll-hit-pen { color: var(--vx-warn) !important; }
+
+.chat-message.wh-vx-msg .whisper-to,
+.chat-message.wh-vx-msg .flavor-text {
+  display: block;
+  margin: 0 0 5px !important;
+  font: italic 11px/1.3 var(--vx-f-body) !important;
+  color: var(--vx-muted) !important;
+}
+
+/* ── Бесшовное снятие старых двойных рамок и цветных полос у всех вложенных карточек ── */
+html #chat .chat-log .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.cc, .wh-roll-result.cc.is-ok, .wh-roll-result.cc.is-fail, .wh-roll-result.cc.is-warn, .wh-roll-result.cc.is-crit, .wh-roll-result.cc.is-fumble, .shx-apo-chat, .wh-nl-card, .wh-dp-card, .wh-craft-msg, .wh-shield-msg, .wh-cog-hackmsg, .wh-path-card, .wh-poss-card, .wh-veil-chat, .wh-warp-card, .wh-tarot-reading, .wh-chat-card),
+html #chat-notifications .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.cc, .wh-roll-result.cc.is-ok, .wh-roll-result.cc.is-fail, .wh-roll-result.cc.is-warn, .wh-roll-result.cc.is-crit, .wh-roll-result.cc.is-fumble, .shx-apo-chat, .wh-nl-card, .wh-dp-card, .wh-craft-msg, .wh-shield-msg, .wh-cog-hackmsg, .wh-path-card, .wh-poss-card, .wh-veil-chat, .wh-warp-card, .wh-tarot-reading, .wh-chat-card),
+html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.cc, .wh-roll-result.cc.is-ok, .wh-roll-result.cc.is-fail, .wh-roll-result.cc.is-warn, .wh-roll-result.cc.is-crit, .wh-roll-result.cc.is-fumble, .shx-apo-chat, .wh-nl-card, .wh-dp-card, .wh-craft-msg, .wh-shield-msg, .wh-cog-hackmsg, .wh-path-card, .wh-poss-card, .wh-veil-chat, .wh-warp-card, .wh-tarot-reading, .wh-chat-card) {
   border: none !important;
   border-left: none !important;
   border-top: none !important;
   background: transparent !important;
   box-shadow: none !important;
-  padding: 1px 0 0 !important;
+  padding: 0 !important;
   margin: 0 !important;
 }
 #chat .chat-log .chat-message.wh-vx-msg .wh-roll-result::before { display: none !important; }
+.wh-vx-sr-redundant { display: none !important; }
 
-.chat-message.wh-vx-msg .wh-roll-result .roll-header {
-  display: flex;
+/* ── 2. HERO-ПОЛОСА: ЖИВОПИСНАЯ ИКОНКА В ОПРАВЕ · НАЗВАНИЕ · ЦИФЕРБЛАТ ── */
+.wh-vx-hero {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 10px;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 6px !important;
-  padding: 4px 8px !important;
-  border-radius: 3px;
-  border: 1px solid color-mix(in srgb, var(--vx-acc) 32%, transparent) !important;
-  border-left: 3px solid var(--vx-acc) !important;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--vx-acc) 18%, rgba(8, 12, 14, 0.82)), rgba(8, 12, 14, 0.45)) !important;
-  color: var(--rt-title, #f5e9ce) !important;
-  font-family: var(--wf-engrave, Georgia, serif) !important;
-  font-size: calc(12.5px + var(--wfz, 0px)) !important;
-  letter-spacing: 0.04em;
+  margin: 1px 0 8px;
+}
+.wh-vx-hero.has-dial {
+  grid-template-columns: 44px minmax(0, 1fr) 64px;
+}
+.wh-vx-hero.has-right {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
 }
 
-.chat-message.wh-vx-msg .wh-roll-result.wh-vx-info {
-  font-family: var(--wf-ui, "Segoe UI", sans-serif);
-  font-size: calc(12px + var(--wfz, 0px));
-  line-height: 1.46;
-  color: var(--rt-bone, #d8ded9);
+/* Иконка действия в живописной квадратной оправе (rt-chat-ico-frame.webp) */
+.wh-vx-ico-box {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 5px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 42% 34%, rgba(28, 34, 38, 0.92), #06080a 88%);
+  overflow: hidden;
 }
-.chat-message.wh-vx-msg .wh-roll-result.wh-vx-info .roll-threshold {
-  margin: 4px 0 0 !important;
-  padding: 5px 8px;
-  border-radius: 3px;
-  background: rgba(4, 9, 11, 0.56);
-  border: 1px solid color-mix(in srgb, var(--rt-line, #2a3330) 75%, transparent);
-  color: var(--rt-bone, #d8ded9) !important;
-  font-style: normal !important;
+.wh-vx-ico-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat;
+  pointer-events: none;
+  z-index: 2;
 }
-
-/* ── Телеметрическая карточка Силового Щита (.wh-shield-msg.wh-vx-shield) ── */
-.chat-message.wh-vx-msg .wh-shield-msg.wh-vx-shield {
-  padding: 0 !important;
+.wh-vx-ico-box img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
   border: none !important;
-  background: transparent !important;
-  border-radius: 0 !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92));
+}
+.wh-vx-ico-box.is-token {
+  padding: 2px;
+}
+.wh-vx-ico-box.is-token img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  border-radius: 0;
+  filter: none;
+}
+
+.wh-vx-hero-tx {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
-
-.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-header {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 !important;
-  padding: 5px 8px;
-  border-radius: 3px;
-  border: 1px solid color-mix(in srgb, var(--vx-acc) 36%, transparent);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--vx-acc) 18%, rgba(6, 12, 15, 0.85)), rgba(6, 12, 15, 0.4));
-  color: var(--rt-title, #f4ebda) !important;
-  font-family: var(--wf-engrave, Georgia, serif);
-  font-size: calc(12.5px + var(--wfz, 0px));
-  letter-spacing: 0.03em;
-}
-.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-header svg,
-.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-header img {
-  display: none;
-}
-
-.wh-vx-beacon {
-  flex: 0 0 8px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--vx-acc);
-  box-shadow: 0 0 8px var(--vx-acc);
-}
-.wh-vx-beacon.is-ok {
-  background: #4dffa6;
-  box-shadow: 0 0 9px rgba(77, 255, 166, 0.85);
-  animation: whVxPulse 2.2s ease-in-out infinite;
-}
-.wh-vx-beacon.is-warn { background: #ffbe4d; box-shadow: 0 0 9px rgba(255, 190, 77, 0.8); }
-.wh-vx-beacon.is-fail { background: #ff5e5e; box-shadow: 0 0 9px rgba(255, 94, 94, 0.85); }
-.wh-vx-beacon.is-off  { background: #6b7b85; box-shadow: none; }
-.wh-vx-beacon.is-info { background: #67dcff; box-shadow: 0 0 8px rgba(103, 220, 255, 0.75); }
-
-body.wh-anim-off .wh-vx-beacon.is-ok { animation: none; }
-
-@keyframes whVxPulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50%      { opacity: 0.55; transform: scale(0.84); }
-}
-
-.wh-vx-sh-pill {
-  margin-left: auto;
-  padding: 1px 6px;
-  border-radius: 2px;
-  font-family: var(--wf-data, Consolas, monospace);
-  font-size: 9.5px;
+.wh-vx-hero-t {
+  font-family: var(--vx-f-title);
+  font-size: calc(14px + var(--wfz, 0px));
   font-weight: 700;
-  letter-spacing: 0.08em;
-  border: 1px solid color-mix(in srgb, var(--vx-acc) 55%, transparent);
-  background: color-mix(in srgb, var(--vx-acc) 18%, rgba(4, 9, 12, 0.85));
-  color: color-mix(in srgb, var(--vx-acc) 90%, #ffffff);
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  color: var(--vx-title-col);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  word-break: break-word;
 }
-.wh-vx-sh-pill.is-off {
-  border-color: rgba(130, 148, 160, 0.45);
-  color: #aebcc4;
-  background: rgba(30, 38, 44, 0.7);
+.wh-vx-hero-sub {
+  font-family: var(--vx-f-ui);
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--vx-muted);
 }
-
-.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-shield-name {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin: 0 !important;
-  padding: 0 2px;
-  font-size: calc(11.5px + var(--wfz, 0px));
-  font-weight: 600;
-  color: color-mix(in srgb, var(--rt-bone, #d8ded9) 92%, #ffffff) !important;
-}
-
-.wh-vx-chips {
+.wh-vx-hero-tx .cc-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  margin-top: 2px !important;
+}
+.chat-message.wh-vx-msg .wh-vx-hero-tx .cc-tag {
+  height: 16px;
+  padding: 0 5px;
+  font: 500 10px/15px var(--vx-f-ui);
+  color: var(--vx-ink) !important;
+  border: 1px solid var(--vx-tag-line) !important;
+  background: var(--vx-tag-bg) !important;
+  border-radius: 2px;
+}
+.chat-message.wh-vx-msg .wh-vx-hero-tx .cc-tag i {
+  font-size: 8.5px;
+  color: var(--vx-theme-acc) !important;
+}
+
+/* Живописный 12-сегментный хроно-циферблат (rt-chat-dial.webp, 64×64) */
+.wh-vx-dial-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  display: grid;
+  place-items: center;
+}
+.wh-vx-dial-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--vx-acc) 22%, transparent), transparent 72%);
+  pointer-events: none;
+  z-index: 3;
+}
+.wh-vx-dial-wrap.is-crit   { filter: drop-shadow(0 0 9px rgba(240, 210, 125, 0.52)); }
+.wh-vx-dial-wrap.is-fumble { filter: drop-shadow(0 0 9px rgba(229, 59, 71, 0.52)); }
+
+.wh-vx-dial-cog {
+  position: absolute;
+  inset: 0;
+  background: var(--rt-chat-dial-url, url("../../assets/rogue-trader/ui/rt-chat-dial.webp")) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.94));
+  pointer-events: none;
+  z-index: 1;
+}
+.wh-vx-dial-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+.wh-vx-dial-inner {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1;
+}
+.wh-vx-dial-val {
+  font-family: var(--vx-f-num);
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--vx-ink-hi);
+  text-shadow: 0 2px 5px #000000;
+}
+.wh-vx-dial-unit {
+  font-family: var(--vx-f-ui);
+  font-size: 7.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  color: var(--vx-muted);
+}
+.wh-vx-dial-wrap.is-ok .wh-vx-dial-val     { color: var(--vx-ok); }
+.wh-vx-dial-wrap.is-crit .wh-vx-dial-val   { color: var(--vx-crit); }
+.wh-vx-dial-wrap.is-warn .wh-vx-dial-val   { color: var(--vx-warn); }
+.wh-vx-dial-wrap.is-fail .wh-vx-dial-val   { color: var(--vx-fail); }
+.wh-vx-dial-wrap.is-fumble .wh-vx-dial-val { color: var(--vx-fumble); }
+
+/* ── 3. УТОПЛЕННЫЙ АУСПЕКС-ЛОТОК РЕЗУЛЬТАТА (ромб d100 · вердикт по центру · порог) ── */
+.wh-vx-well {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+  margin: 0 0 6px;
+  padding: 2px 6px;
+  border: 10px solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 10px 12px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.78));
+}
+/* Полноценная живописная пластина ауспекса с уникальной гравировкой под каждую из 7 тем */
+.wh-vx-well.is-roll {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) minmax(44px, auto);
+  align-items: center;
+  gap: 8px;
+  border: none;
+  border-image: none;
+  min-height: 64px;
+  padding: 8px 14px 8px 11px;
+  background:
+    radial-gradient(62% 84% at 50% 50%, color-mix(in srgb, var(--vx-acc) 12%, transparent), transparent 72%),
+    radial-gradient(90% 90% at 50% 50%, var(--vx-well-tint, transparent), transparent 78%),
+    var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.86));
+}
+.wh-vx-well.is-roll::before { display: none; }
+.wh-vx-well:not(.is-roll)::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 68px;
+  height: 30px;
+  transform: translate(-50%, -50%);
+  background: var(--rt-rim-hi, #e2c27a);
+  -webkit-mask: var(--wt-sigil) center / contain no-repeat;
+          mask: var(--wt-sigil) center / contain no-repeat;
+  opacity: 0.08;
+  pointer-events: none;
+}
+.wh-vx-wmid {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+.wh-vx-wright {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  text-align: right;
+  line-height: 1;
+}
+.wh-vx-wright.is-empty {
+  min-width: 42px;
+}
+.wh-vx-wright small {
+  font: 600 8.5px/1 var(--vx-f-ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--vx-muted);
+}
+.wh-vx-wright b {
+  font-family: var(--vx-f-num);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--vx-ink-hi);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  white-space: nowrap;
+}
+
+/* Гранёный ромб с выпавшим d100 поверх живописного rt-chat-lozenge.webp */
+.wh-vx-loz {
+  position: relative;
+  z-index: 1;
+  width: 38px;
+  height: 48px;
+  margin: -2px 0;
+  display: grid;
+  place-items: center;
+  background: var(--rt-chat-loz-url, url("../../assets/rogue-trader/ui/rt-chat-lozenge.webp")) center / contain no-repeat;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.95));
+}
+.wh-vx-loz b {
+  font: 700 13.5px/1 var(--vx-f-num);
+  letter-spacing: -0.02em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--vx-ink-hi);
+  text-shadow: 0 1px 3px #000000;
+}
+.wh-vx-loz.is-word b   { font-size: 8.5px; letter-spacing: 0.02em; }
+.wh-vx-loz.is-ok b     { color: var(--vx-ok); }
+.wh-vx-loz.is-crit b   { color: var(--vx-crit); }
+.wh-vx-loz.is-warn b   { color: var(--vx-warn); }
+.wh-vx-loz.is-fail b   { color: var(--vx-fail); }
+.wh-vx-loz.is-fumble b { color: var(--vx-fumble); }
+
+/* Центральный гравированный вердикт поверх астролябии */
+.wh-vx-stamp {
+  font-family: var(--vx-f-title);
+  font-size: calc(14.5px + var(--wfz, 0px));
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.05;
+  color: var(--vx-acc);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+}
+.wh-vx-wsub {
+  font: 500 10px/1.15 var(--vx-f-ui);
+  letter-spacing: 0.03em;
+  color: var(--vx-ink);
+  opacity: 0.85;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wh-vx-well.is-crit .wh-vx-stamp   { color: var(--vx-crit); }
+.wh-vx-well.is-ok .wh-vx-stamp     { color: var(--vx-ok); }
+.wh-vx-well.is-warn .wh-vx-stamp   { color: var(--vx-warn); }
+.wh-vx-well.is-fail .wh-vx-stamp   { color: var(--vx-fail); }
+.wh-vx-well.is-fumble .wh-vx-stamp { color: var(--vx-fumble); }
+
+.wh-vx-pill {
+  padding: 2px 7px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--vx-acc) 55%, #000);
+  background: rgba(5, 7, 9, 0.72);
+  font: 700 9.5px/1.2 var(--vx-f-num);
+  letter-spacing: 0.08em;
+  color: var(--vx-acc);
+  white-space: nowrap;
+}
+.wh-vx-pill.is-off { color: var(--vx-muted); border-color: rgba(130, 142, 154, 0.35); }
+
+/* Дополнительная короткая заметка исхода (если кроме «Успех» есть факт эффекта) */
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-res.wh-vx-res-note {
+  display: block !important;
+  margin: 0 0 6px !important;
+  padding: 0 2px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.chat-message.wh-vx-msg .wh-vx-out-sub {
+  font: 400 11px/1.38 var(--vx-f-body) !important;
+  color: var(--vx-muted) !important;
+}
+.chat-message.wh-vx-msg .wh-vx-out-sub :is(.roll-failure, .roll-success, .roll-warning) {
+  color: var(--vx-ink) !important;
+  font-weight: 500 !important;
+  font-size: inherit !important;
+}
+
+/* ── 4. УРОН ПОПАДАНИЙ (чистые компактные строки с кованой кнопкой «Применить») ── */
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-damage-section {
+  margin: 4px 0 6px !important;
+  padding: 4px 6px !important;
+  border: 8px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 8px 10px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-damage-meta {
+  font: 500 10px/1.2 var(--vx-f-ui) !important;
+  color: var(--vx-muted) !important;
+  margin-bottom: 3px !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0 !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-dmg {
+  font-family: var(--vx-f-num) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: var(--vx-ink-hi) !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-loc {
+  font: 500 11px/1.1 var(--vx-f-ui) !important;
+  color: var(--vx-ink) !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .wh-apply-dmg-btn.cc-apply {
+  height: 24px !important;
+  padding: 0 8px !important;
+  border: 6px solid transparent !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 6px 8px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  color: var(--vx-ink-hi) !important;
+  font: 600 10px/1 var(--vx-f-ui) !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .wh-apply-dmg-btn.cc-apply:hover:not(:disabled) {
+  filter: brightness(1.22) drop-shadow(0 0 6px var(--vx-glow));
+  color: #ffffff !important;
+}
+
+/* ── 5. ТИХАЯ СТРОКА «▸ ИЗ ЧЕГО СЛОЖИЛОСЬ» (как в эталоне — без коробки!) ── */
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-more,
+.chat-message.wh-vx-msg .wh-vx-fold {
+  margin: 4px 0 2px !important;
+  border: none !important;
+  background: transparent !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-more > summary,
+.chat-message.wh-vx-msg .wh-vx-fold > summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 1px !important;
+  font: 500 11px/1.2 var(--vx-f-ui) !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+  color: var(--vx-muted) !important;
+  background: transparent !important;
+  border: none !important;
+  user-select: none;
+  transition: color 0.14s ease;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-more > summary:hover,
+.chat-message.wh-vx-msg .wh-vx-fold > summary:hover { color: var(--vx-ink-hi) !important; }
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-more > summary::-webkit-details-marker,
+.chat-message.wh-vx-msg .wh-vx-fold > summary::-webkit-details-marker { display: none; }
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-more > summary::before,
+.chat-message.wh-vx-msg .wh-vx-fold > summary::before {
+  content: "▸";
+  font-size: 10px;
+  color: var(--vx-rim);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-more[open] > summary::before,
+.chat-message.wh-vx-msg .wh-vx-fold[open] > summary::before { content: "▾"; }
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-more > summary::after,
+.chat-message.wh-vx-msg .wh-vx-fold > summary::after { content: none !important; }
+html .chat-message.wh-vx-msg .wh-roll-result.cc .cc-more > summary span,
+html .chat-message.wh-vx-msg .wh-vx-fold > summary span {
+  text-transform: lowercase !important;
+  font-family: var(--vx-f-ui) !important;
+  font-weight: 500 !important;
+  color: var(--vx-muted) !important;
+}
+html .chat-message.wh-vx-msg .wh-roll-result.cc .cc-more > summary:hover span,
+html .chat-message.wh-vx-msg .wh-vx-fold > summary:hover span {
+  color: var(--vx-ink-hi) !important;
+}
+html .chat-message.wh-vx-msg .wh-roll-result.cc .cc-more > summary em,
+html .chat-message.wh-vx-msg .wh-vx-fold > summary em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--vx-muted) !important;
+  opacity: 0.72;
+  background: transparent !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-more[open] > :not(summary),
+.chat-message.wh-vx-msg .wh-vx-fold[open] > :not(summary) {
+  margin: 4px 0 0 !important;
+  padding: 5px 8px !important;
+  border-left: 2px solid color-mix(in srgb, var(--vx-rim) 68%, transparent) !important;
+  background: var(--vx-fold-bg) !important;
+  font: 400 11px/1.38 var(--vx-f-body) !important;
+  color: var(--vx-ink) !important;
+}
+
+/* ── 6. ТАКТИЧЕСКИЕ КНОПКИ ВНИЗУ КАРТОЧКИ (9-slice rt-chat-btn.webp) ── */
+.wh-vx-acts-cap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font: 600 9px/1 var(--vx-f-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--vx-muted);
+  white-space: nowrap;
+}
+.wh-vx-acts-cap::before,
+.wh-vx-acts-cap::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--vx-rim) 44%, transparent), transparent);
+}
+
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  margin-top: 6px !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts.is-def-only {
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+}
+.wh-vx-def-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 5px;
+  width: 100%;
+}
+.wh-vx-wide-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts button {
+  height: 30px !important;
+  min-height: 30px !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  border: 7px solid transparent !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 7px 9px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
+  color: var(--vx-ink-hi) !important;
+  font: 600 11px/1 var(--vx-f-ui) !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts button.wh-vx-btn-wide {
+  width: 100% !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts button:hover:not(:disabled) {
+  filter: brightness(1.26) drop-shadow(0 0 7px var(--vx-glow));
+  color: #ffffff !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ── 7. СИЛОВЫЕ ЩИТЫ, АПОТЕКАРИОН, СУДЬБА, НОЧЬ, КРАФТ, ВЗЛОМ, DICE-ROLL И RP ── */
+.wh-vx-well.wh-vx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 5px 10px;
+  min-height: 0;
+  padding: 2px 6px;
 }
 .wh-vx-chip {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 4px;
-  padding: 2px 7px;
-  border-radius: 3px;
-  border: 1px solid color-mix(in srgb, var(--vx-acc) 30%, var(--rt-line, #2a3330));
-  background: rgba(4, 10, 13, 0.72);
-  font-size: 11px;
-  line-height: 1.25;
+  font: 500 11px/1.2 var(--vx-f-ui);
 }
-.wh-vx-chip i { font-size: 9.5px; color: var(--vx-acc); }
-.wh-vx-chip small {
-  font-size: 9.5px;
+.wh-vx-chip small { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--vx-muted); }
+.wh-vx-chip b { font-family: var(--vx-f-num); color: var(--vx-ink-hi); font-weight: 700; }
+
+.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-body,
+.chat-message.wh-vx-msg .wh-vx-dp .wh-dp-card-r,
+.chat-message.wh-vx-msg .wh-vx-nl .body,
+.chat-message.wh-vx-msg .wh-vx-craft .wh-craft-msg-sum,
+.chat-message.wh-vx-msg .wh-vx-craft .wh-bio-msg-out,
+.chat-message.wh-vx-msg .wh-cog-hackmsg,
+.chat-message.wh-vx-msg .wh-path-card > div,
+.chat-message.wh-vx-msg .wh-poss-card .wh-poss-card-n,
+.chat-message.wh-vx-msg .wh-veil-chat .wv-chat-cons,
+.chat-message.wh-vx-msg .wh-warp-card .dc-line,
+.chat-message.wh-vx-msg .wh-chat-card .sx-jleg {
+  font: 400 12px/1.4 var(--vx-f-body) !important;
+  color: var(--vx-ink) !important;
+}
+.chat-message.wh-vx-msg .wh-vx-craft .wh-bio-msg-out {
+  margin: 2px 0 4px;
+  font-family: var(--vx-f-ui) !important;
+  font-weight: 500 !important;
+}
+.chat-message.wh-vx-msg .wh-chat-card .sx-jleg > div { margin: 2px 0; }
+.chat-message.wh-vx-msg .wh-chat-card .sx-jleg ul { margin: 2px 0 0 16px; padding: 0; }
+.chat-message.wh-vx-msg .wh-chat-card .sx-jleg .bad { color: var(--vx-fail) !important; }
+
+/* Критический урон, Феномены и Угрозы Варпа, Особые боеголовки и памятки */
+.chat-message.wh-vx-msg .dmg-critical-block,
+.chat-message.wh-vx-msg .psy-phenomenon,
+.chat-message.wh-vx-msg .psy-peril,
+.chat-message.wh-vx-msg .psy-warpshock {
+  margin: 5px 0 4px !important;
+  padding: 6px 8px !important;
+  border: 1px solid color-mix(in srgb, var(--vx-fail) 42%, transparent) !important;
+  border-left: 3px solid var(--vx-fail) !important;
+  border-radius: 2px !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--vx-fail) 20%, rgba(12, 6, 8, 0.72)), var(--vx-fold-bg)) !important;
+  font: 400 11.5px/1.38 var(--vx-f-body) !important;
+  color: var(--vx-ink-hi) !important;
+}
+.chat-message.wh-vx-msg .psy-phenomenon {
+  border-color: color-mix(in srgb, var(--vx-rim) 42%, rgba(164, 124, 204, 0.35)) !important;
+  border-left-color: #a986cc !important;
+  background: linear-gradient(90deg, rgba(76, 42, 114, 0.28), var(--vx-fold-bg)) !important;
+}
+.chat-message.wh-vx-msg .roll-crit-effect {
+  margin-top: 3px;
+  font: 400 11px/1.38 var(--vx-f-body);
+  color: var(--vx-ink);
+}
+.chat-message.wh-vx-msg .roll-damage-label {
+  font: 600 12px/1.3 var(--vx-f-ui) !important;
+  color: var(--vx-ink-hi) !important;
+}
+.chat-message.wh-vx-msg .roll-distort-desc,
+.chat-message.wh-vx-msg .roll-allout-note,
+.chat-message.wh-vx-msg .roll-suppression {
+  margin: 4px 0 !important;
+  padding: 4px 7px !important;
+  border: none !important;
+  border-left: 2px solid color-mix(in srgb, var(--vx-acc) 70%, transparent) !important;
+  background: rgba(6, 8, 11, 0.56) !important;
+  font: 400 11px/1.36 var(--vx-f-body) !important;
+  color: var(--vx-ink) !important;
+}
+.chat-message.wh-vx-msg .psy-chips,
+.chat-message.wh-vx-msg .tech-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 !important;
+}
+.chat-message.wh-vx-msg .psy-chip,
+.chat-message.wh-vx-msg .tech-chip {
+  padding: 2px 6px !important;
+  border-radius: 2px !important;
+  border: 1px solid color-mix(in srgb, var(--vx-acc) 36%, rgba(255, 255, 255, 0.08)) !important;
+  background: rgba(5, 8, 11, 0.68) !important;
+  font: 500 10.5px/1.2 var(--vx-f-ui) !important;
+  color: var(--vx-ink-hi) !important;
+}
+
+/* Расклад Таро Императора */
+.chat-message.wh-vx-msg .wh-tarot-reading .tr-meta,
+.chat-message.wh-vx-msg .wh-tarot-reading .tr-hint {
+  font: 400 11px/1.35 var(--vx-f-body);
+  color: var(--vx-muted);
+  margin: 2px 0 5px;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tr-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .wh-tarot-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 7px;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--vx-rim) 36%, transparent);
+  background: rgba(6, 8, 12, 0.64);
+  border-radius: 2px;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-pos {
+  grid-column: 1 / -1;
+  font: 600 9.5px/1.1 var(--vx-f-ui);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--rt-muted, #8e9e98);
-}
-.wh-vx-chip b {
-  font-family: var(--wf-data, Consolas, monospace);
-  color: #ffffff;
-  font-weight: 700;
-}
-.wh-vx-chip.is-rating b { color: #7dffbe; }
-.wh-vx-chip.is-overload b { color: #ffd17a; }
-
-.chat-message.wh-vx-msg .wh-vx-shield .shield-msg-body {
-  padding: 4px 7px;
-  border-radius: 3px;
-  background: rgba(4, 9, 12, 0.45);
-  font-size: calc(11.5px + var(--wfz, 0px));
-  color: var(--rt-bone, #cfd8d4);
-}
-.wh-vx-sr-redundant { display: none !important; }
-
-/* ── Когитаторный взлом в чате (.wh-cog-hackmsg) ── */
-.chat-message.wh-vx-msg .wh-cog-hackmsg {
-  padding: 5px 8px;
-  border-radius: 3px;
-  border: 1px solid color-mix(in srgb, var(--vx-acc) 35%, transparent);
-  background: rgba(4, 11, 10, 0.62);
-  font-family: var(--wf-data, Consolas, monospace);
-  font-size: calc(11.5px + var(--wfz, 0px));
-  line-height: 1.45;
-  color: var(--rt-bone, #d5e8df);
-}
-.chat-message.wh-vx-msg .wh-cog-hackmsg > b {
-  display: block;
-  margin-bottom: 3px;
   color: var(--vx-acc);
-  letter-spacing: 0.04em;
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-art {
+  width: 44px;
+  height: auto;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--vx-rim) 48%, transparent);
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-name {
+  font: 700 12px/1.2 var(--vx-f-title);
+  color: var(--vx-ink-hi);
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-orient {
+  font: 600 10px/1.2 var(--vx-f-ui);
+  color: var(--vx-muted);
+}
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-mean,
+.chat-message.wh-vx-msg .wh-tarot-reading .tc-change {
+  font: 400 11px/1.35 var(--vx-f-body);
+  color: var(--vx-ink);
+  margin-top: 2px;
 }
 
-/* ── Улучшенный вид броска d100 и кнопок действий ── */
-.chat-message.wh-vx-msg .wh-roll-result.cc .cc-dice {
-  padding: 4px 10px !important;
-  border-radius: 3px !important;
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.65), 0 0 8px var(--vx-glow);
+.chat-message.wh-vx-msg .shx-apo-chat .shx-apo-chat-res {
+  display: block;
+  padding: 2px 6px !important;
+  border: 9px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 9px 11px !important;
+  border-image-repeat: stretch !important;
+  font: 600 12px/1.35 var(--vx-f-ui) !important;
+  color: var(--vx-ink-hi) !important;
 }
-.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts > button {
-  height: 25px;
-  border-radius: 3px !important;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  transition: transform 0.1s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+.chat-message.wh-vx-msg .wh-roll-result.wh-vx-info > .roll-threshold,
+.chat-message.wh-vx-msg .wh-roll-result.wh-vx-info > .roll-outcome {
+  font: 400 12px/1.4 var(--vx-f-body) !important;
+  color: var(--vx-ink) !important;
+  margin: 2px 0 0 !important;
 }
-.chat-message.wh-vx-msg .wh-roll-result.cc .cc-acts > button:hover:not(:disabled) {
-  transform: translateY(-1px);
+
+/* Обычные броски Foundry (/r 1d100, /r 2d10+5) внутри нашего кованого корпуса */
+.chat-message.wh-vx-msg .message-content > .dice-roll {
+  margin: 2px 0 0 !important;
+}
+.chat-message.wh-vx-msg .message-content > .dice-roll .dice-formula {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font: 500 11px/1.3 var(--vx-f-num) !important;
+  color: var(--vx-muted) !important;
+  text-align: left !important;
+  margin-bottom: 4px !important;
+}
+.chat-message.wh-vx-msg .message-content > .dice-roll .dice-total {
+  border: 9px solid transparent !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 9px 11px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font: 700 19px/1.2 var(--vx-f-title) !important;
+  color: var(--vx-title-col) !important;
+  padding: 2px 8px !important;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip {
+  background: rgba(6, 8, 12, 0.82) !important;
+  border: 1px solid color-mix(in srgb, var(--vx-rim) 36%, transparent) !important;
+  border-radius: 2px !important;
+  padding: 5px 7px !important;
+  margin: 4px 0 !important;
+  color: var(--vx-ink) !important;
+}
+.chat-message.wh-vx-msg .dice-roll .dice-tooltip .part-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: var(--vx-muted) !important;
+  font-family: var(--vx-f-ui) !important;
+}
+
+/* Раскрытие кликом длинных заметок/критов */
+.chat-message.wh-vx-msg .cc-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+}
+.chat-message.wh-vx-msg .cc-clamp.is-open {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+/* ── 8. ПОЛНАЯ ТЕМАТИЗАЦИЯ ВКЛАДКИ ЧАТА, ЛОГА, РЕЖИМОВ БРОСКА И ПОЛЯ ВВОДА ПОД ВСЕ 7 ТЕМ ── */
+#chat,
+.chat-popout .window-content {
+  position: relative;
+  background:
+    radial-gradient(90% 34% at 50% 0%, color-mix(in srgb, var(--rt-rim, #b69049) 8%, transparent), transparent 65%),
+    linear-gradient(180deg, #101215, #090a0c) !important;
+}
+html.wh-theme-night #chat,
+html.wh-theme-night .chat-popout .window-content {
+  background:
+    radial-gradient(90% 36% at 50% 0%, rgba(92, 140, 204, 0.11), transparent 64%),
+    radial-gradient(85% 28% at 50% 100%, rgba(180, 46, 56, 0.08), transparent 64%),
+    linear-gradient(180deg, #091122, #040711) !important;
+}
+html.wh-theme-chaos #chat,
+html.wh-theme-chaos .chat-popout .window-content {
+  background:
+    radial-gradient(90% 36% at 50% 0%, color-mix(in srgb, var(--rt-rim, #9e683c) 11%, transparent), transparent 65%),
+    linear-gradient(180deg, var(--rt-shell-1, #130807), var(--rt-shell-0, #090404)) !important;
+}
+#chat::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 164px;
+  height: 164px;
+  transform: translate(-50%, -50%);
+  background: var(--rt-sigil-url) center / contain no-repeat;
+  opacity: 0.04;
+  pointer-events: none;
+  z-index: 0;
+}
+#chat > * { position: relative; z-index: 1; }
+
+#chat .chat-log,
+.chat-popout .chat-log {
+  position: relative;
+  background: transparent !important;
+  scrollbar-color: color-mix(in srgb, var(--rt-rim, #b69049) 55%, #181818) transparent;
+}
+#chat .chat-log::-webkit-scrollbar-thumb,
+.chat-popout .chat-log::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--rt-rim, #b69049) 42%, var(--rt-shell-1, #101215));
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 65%, transparent);
+}
+
+/* Встроенные ссылки и инлайн-броски внутри карточек */
+.chat-message.wh-vx-msg a.content-link,
+.chat-message.wh-vx-msg a.inline-roll {
+  background: var(--vx-tag-bg) !important;
+  color: var(--vx-ink-hi) !important;
+  border: 1px solid var(--vx-tag-line) !important;
+}
+.chat-message.wh-vx-msg a.content-link i,
+.chat-message.wh-vx-msg a.inline-roll i {
+  color: var(--vx-rim) !important;
+}
+
+/* Сдержанная кованая панель контролов чата и Foundry v13/v14 #roll-privacy */
+#chat #chat-controls,
+#chat .chat-controls {
+  padding: 5px 6px 4px;
+  border-top: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #111316) 85%, #000), var(--rt-shell-0, #08090b)) !important;
+}
+#chat #chat-controls select,
+#chat .chat-controls select,
+#chat #chat-controls button,
+#chat .chat-controls button,
+#chat #roll-privacy button,
+#chat .roll-privacy button,
+#chat .roll-type-select,
+#chat .chat-control-icon {
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, rgba(255, 255, 255, 0.06)) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 88%, #000), var(--rt-well, #07080a)) !important;
+  color: var(--rt-bone, #dcd1bc) !important;
+  font-family: var(--wf-label, "WH Oswald", sans-serif) !important;
+  border-radius: 2px !important;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+#chat #chat-controls button:hover,
+#chat .chat-controls button:hover,
+#chat #roll-privacy button:hover,
+#chat .roll-privacy button:hover,
+#chat .chat-control-icon:hover {
+  border-color: var(--rt-rim, #b69049) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  box-shadow: none !important;
+}
+#chat #chat-controls button:is(.active, [aria-pressed="true"]),
+#chat .chat-controls button:is(.active, [aria-pressed="true"]),
+#chat #roll-privacy button:is(.active, [aria-pressed="true"]),
+#chat .roll-privacy button:is(.active, [aria-pressed="true"]) {
+  border-color: var(--rt-rim-hi, #e8ca82) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-rim, #b69049) 24%, var(--rt-plate, #121518)), var(--rt-well, #07080a)) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi, #e8ca82) 30%, transparent) !important;
+}
+
+#chat .jump-to-bottom {
+  background: linear-gradient(180deg, var(--rt-plate, #131619), var(--rt-well, #07080a)) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 52%, transparent) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.8) !important;
+}
+
+#chat #chat-form,
+#chat .chat-form {
+  padding: 4px 6px 6px;
+  background: var(--rt-shell-0, #08090b) !important;
+}
+#chat #chat-message,
+#chat-form textarea#chat-message {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-well, #07080a) 92%, #000), color-mix(in srgb, var(--rt-plate, #121518) 60%, #000)) !important;
+  color: var(--rt-title, #f0e4c8) !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 38%, rgba(255, 255, 255, 0.06)) !important;
+  border-radius: 2px !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.84) !important;
+  font-family: var(--wf-body, "WH PT Serif", Georgia, serif) !important;
+}
+#chat #chat-message:focus,
+#chat-form textarea#chat-message:focus {
+  border-color: var(--rt-rim-hi, #e8ca82) !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.84) !important;
+  outline: none !important;
+}
+#chat #chat-message::placeholder,
+#chat-form textarea#chat-message::placeholder {
+  color: color-mix(in srgb, var(--rt-bone, #dcd1bc) 45%, transparent) !important;
+  font-style: italic;
+}
+
+/* Подложка иконки внутри оправы под тему */
+html.wh-theme-night .chat-message.wh-vx-msg .wh-vx-ico-box {
+  background: radial-gradient(circle at 42% 34%, rgba(24, 42, 82, 0.96), #040814 88%);
+}
+html.wh-theme-chaos .chat-message.wh-vx-msg .wh-vx-ico-box {
+  background: radial-gradient(circle at 42% 34%, color-mix(in srgb, var(--rt-plate-2, #220f0d) 96%, #000), var(--rt-well, #080303) 88%);
+}
+
+/* Скрытый бросок ГМа */
+.chat-message.wh-vx-msg .message-content .cc-hidden {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  border: 8px solid transparent;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp"));
+  border-image-slice: 40 50 40 50 fill;
+  border-image-width: 8px 10px;
+  border-image-repeat: stretch;
+  font: 500 11.5px/1.3 var(--vx-f-ui);
+  letter-spacing: 0.05em;
+  color: var(--vx-muted) !important;
+}
+.chat-message.wh-vx-msg .message-content .cc-hidden i { color: var(--vx-acc) !important; }
+
+/* Ролевые / Вокс-сообщения (чистая читаемая проза на кованой пластине) */
+.chat-message.wh-vx-msg[data-wh-cat="rp"] .message-content {
+  font: 400 12.5px/1.44 var(--vx-f-body);
+  color: var(--vx-ink);
+}
+.chat-message.wh-vx-msg.emote .message-content {
+  font-style: italic;
+  color: var(--vx-ink-hi);
+}
+.chat-message.wh-vx-msg .wh-res-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 0 0;
+  padding: 4px 8px;
+  border-left: 2.5px solid var(--vx-rim);
+  background: var(--vx-fold-bg);
+  font: 500 11px/1.3 var(--vx-f-ui);
+  color: var(--vx-ink-hi);
+}
+.chat-message.wh-vx-msg .wh-res-banner.ok { border-left-color: var(--vx-ok); color: var(--vx-ink-hi); }
+.chat-message.wh-vx-msg .wh-res-banner.warn { border-left-color: var(--vx-warn); }
+.chat-message.wh-vx-msg .wh-res-banner.done { border-left-color: var(--vx-rim); }
+
+/* Лоток кубов (.wh-dice-tray) внутри чата — в сдержанном металле текущей темы */
+#chat .wh-dice-tray {
+  margin: 0 6px 4px !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent) !important;
+  border-radius: 2px !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate, #121518) 88%, #000), var(--rt-well, #07080a)) !important;
+  color: var(--rt-bone, #dcd1bc) !important;
+}
+#chat .wh-dice-tray .wh-dt-head {
+  font-family: var(--wf-label, "WH Oswald", sans-serif) !important;
+  color: var(--rt-title, #f0e4c8) !important;
+}
+#chat .wh-dice-tray button {
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 32%, rgba(255, 255, 255, 0.06)) !important;
+  background: color-mix(in srgb, var(--rt-shell-1, #101215) 90%, #000) !important;
+  color: var(--rt-bone, #dcd1bc) !important;
+}
+#chat .wh-dice-tray button:hover,
+#chat .wh-dice-tray button.on,
+#chat .wh-dice-tray button.wh-dt-roll {
+  border-color: var(--rt-rim-hi, #e8ca82) !important;
+  color: var(--rt-title, #f0e4c8) !important;
+  box-shadow: none !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   9. ГОТИЧЕСКАЯ КОЛОННА ВКЛАДОК САЙДБАРА (#sidebar-tabs — минимум HTML)
+   Построена на 3 живописных ассетах под все 7 тем (Империум, Нострамо,
+   Кхорн, Нургл, Тзинч, Слаанеш, Неделимый Хаос):
+     • rt-rail-plate*.webp      — 9-slice готическая колонна с аркой и цоколем
+     • rt-rail-btn*.webp        — кованый восьмиугольный медальон вкладки
+     • rt-rail-btn-active*.webp — сияющий активный медальон
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Мгновенное скрытие лишних вкладок в компактном режиме (до и после рендера) */
+html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="scenes"]),
+html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="items"]),
+html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="journal"]),
+html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="tables"]),
+html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="cards"]),
+html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="macros"]),
+html.wh-sidebar-compact #sidebar-tabs li:has(> [data-tab="playlists"]),
+html.wh-sidebar-compact #sidebar-tabs > [data-tab="scenes"],
+html.wh-sidebar-compact #sidebar-tabs > [data-tab="items"],
+html.wh-sidebar-compact #sidebar-tabs > [data-tab="journal"],
+html.wh-sidebar-compact #sidebar-tabs > [data-tab="tables"],
+html.wh-sidebar-compact #sidebar-tabs > [data-tab="cards"],
+html.wh-sidebar-compact #sidebar-tabs > [data-tab="macros"],
+html.wh-sidebar-compact #sidebar-tabs > [data-tab="playlists"],
+#sidebar-tabs .wh-tab-hidden {
+  display: none !important;
+}
+
+/* Вертикальная готическая колонна-реликварий */
+html #sidebar #sidebar-tabs {
+  position: relative;
+  z-index: 4;
+  align-self: flex-start;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: auto !important;
+  min-width: 48px !important;
+  height: auto !important;
+  max-height: calc(100vh - 16px);
+  margin: 6px 0 6px 0 !important;
+  padding: 25px 7px 17px !important;
+  border: 0 solid transparent !important;
+  border-image-source: var(--rt-rail-plate-url, url("../../assets/rogue-trader/ui/rt-rail-plate.webp")) !important;
+  border-image-slice: 102 32 58 32 fill !important;
+  border-image-width: 26px 9px 16px 9px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: drop-shadow(-3px 6px 14px rgba(0, 0, 0, 0.86));
+  overflow: visible !important;
+}
+
+html #sidebar #sidebar-tabs menu {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 5px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+  width: auto !important;
+}
+html #sidebar #sidebar-tabs li {
+  display: flex;
+  justify-content: center;
+  margin: 0 !important;
+  padding: 0 !important;
+  position: relative;
+}
+
+/* Тонкий латунный разделитель перед служебными кнопками (тумблер / настройки / свернуть) */
+html #sidebar #sidebar-tabs li.wh-rail-toggle-li,
+html #sidebar #sidebar-tabs > button.collapse {
+  margin-top: 6px !important;
+  padding-top: 7px !important;
+}
+html #sidebar #sidebar-tabs li.wh-rail-toggle-li::before,
+html #sidebar #sidebar-tabs > button.collapse::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 24px;
+  height: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, var(--rt-rim, #b69049), transparent);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+/* Восьмиугольные живописные медальоны вкладок (побеждают core-ui.css и ядро Foundry) */
+html #sidebar #sidebar-tabs .ui-control,
+html #sidebar #sidebar-tabs button.ui-control {
+  position: relative;
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  border: none !important;
+  border-radius: 0 !important;
+  clip-path: none !important;
+  outline: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  font-size: 13.5px !important;
+  line-height: 1 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  overflow: visible !important;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease, color 0.14s ease;
+}
+
+html #sidebar #sidebar-tabs .ui-control:hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.48)));
+  transform: scale(1.06);
+}
+html #sidebar #sidebar-tabs .ui-control:active {
+  transform: scale(0.97);
+}
+
+/* Активная вкладка: сияющий золотой/фракционный медальон + тонкая грань-индикатор */
+html #sidebar #sidebar-tabs .ui-control:is(.active, [aria-pressed="true"]:not(.wh-rail-toggle)) {
+  background: var(--rt-rail-btn-act-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp")) center / 100% 100% no-repeat !important;
+  color: #ffffff !important;
+  text-shadow: 0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.72)), 0 1px 3px #000000;
+  filter: drop-shadow(0 0 7px var(--rt-acc-glow, rgba(91, 240, 168, 0.56)));
+}
+html #sidebar #sidebar-tabs .ui-control:is(.active, [aria-pressed="true"]:not(.wh-rail-toggle))::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 7px;
+  bottom: 7px;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--rt-acc, #5bf0a8);
+  box-shadow: 0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.85));
+  pointer-events: none;
+}
+
+/* Кнопка-глаз показа/скрытия вкладок */
+html #sidebar #sidebar-tabs .ui-control.wh-rail-toggle {
+  color: var(--rt-rim-hi, #e8ca82) !important;
+}
+html #sidebar #sidebar-tabs .ui-control.wh-rail-toggle.is-expanded {
+  background: var(--rt-rail-btn-act-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp")) center / 100% 100% no-repeat !important;
+  color: #ffffff !important;
+  filter: drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.5)));
+}
+
+/* Пип непрочитанных сообщений чата поверх медальона */
+html #sidebar #sidebar-tabs .ui-control .notification-pip {
+  top: -2px !important;
+  right: -2px !important;
+  z-index: 3;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+}
+
+/* Убираем серую/зелёную подложку внешнего #sidebar, чтобы колонна вкладок паряще стыковалась с панелью */
+html #sidebar,
+html aside#sidebar,
+html #sidebar.app {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+html #sidebar #sidebar-tabs,
+html nav#sidebar-tabs {
+  border-bottom: none !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   10. ЛЕВАЯ ПАНЕЛЬ ИНСТРУМЕНТОВ СЦЕНЫ (#scene-controls — минимум HTML, 7 тем)
+   Каждая кнопка — кованый восьмиугольный медальон rt-rail-btn*.webp
+   ═══════════════════════════════════════════════════════════════════════════ */
+html #scene-controls {
+  gap: 5px !important;
+  padding-top: 4px;
+}
+html #scene-controls menu,
+html #scene-controls ol {
+  gap: 4px !important;
+}
+html #scene-controls .ui-control,
+html #scene-controls button.ui-control {
+  position: relative;
+  border: none !important;
+  border-radius: 0 !important;
+  clip-path: none !important;
+  outline: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  color: var(--rt-bone, #e7dec9) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+  transition: transform 0.13s ease, filter 0.14s ease, color 0.14s ease;
+}
+html #scene-controls .ui-control:hover {
+  color: #ffffff !important;
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.52)));
+  transform: scale(1.06);
+}
+html #scene-controls .ui-control:active {
+  transform: scale(0.96);
+}
+html #scene-controls .ui-control:is(.active, [aria-pressed="true"]) {
+  background: var(--rt-rail-btn-act-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp")) center / 100% 100% no-repeat !important;
+  color: #ffffff !important;
+  text-shadow: 0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.72)), 0 1px 3px #000000;
+  filter: drop-shadow(0 0 7px var(--rt-acc-glow, rgba(91, 240, 168, 0.58)));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   11. ПРАВАЯ ПАНЕЛЬ САЙДБАРА (#sidebar-content — Актёры, Бой, Библиотека)
+   Единый кованый дизайн с чатом: 9-slice кнопки, лоток поиска, оправы аватаров,
+   сдержанные папки и гравированная табличка «Кузница Бестиария» под все 7 тем.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html #sidebar #sidebar-content {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 52%, #000) !important;
+  border-left: none !important;
+  border-radius: 2px !important;
+  background:
+    linear-gradient(90deg, transparent 0 12px, var(--rt-rim, #b69049) 12px 14px, transparent 14px),
+    radial-gradient(95% 36% at 50% 0%, color-mix(in srgb, var(--rt-acc, #5bf0a8) 12%, transparent), transparent 68%),
+    linear-gradient(180deg, var(--rt-shell-2, #141d19), var(--rt-shell-0, #060908)) !important;
+  box-shadow: -6px 10px 28px rgba(0, 0, 0, 0.88), inset 0 1px 0 color-mix(in srgb, var(--rt-rim-hi, #e8ca82) 22%, transparent) !important;
+}
+html.wh-theme-night #sidebar #sidebar-content {
+  background:
+    linear-gradient(90deg, transparent 0 12px, #c6bca4 12px 14px, transparent 14px),
+    radial-gradient(95% 38% at 50% 0%, rgba(130, 198, 255, 0.15), transparent 64%),
+    radial-gradient(85% 30% at 50% 100%, rgba(212, 50, 60, 0.13), transparent 64%),
+    linear-gradient(180deg, #0b152c, #040814) !important;
+}
+html.wh-theme-chaos #sidebar #sidebar-content {
+  background:
+    linear-gradient(90deg, transparent 0 12px, var(--rt-rim, #9e683c) 12px 14px, transparent 14px),
+    radial-gradient(95% 40% at 50% 0%, color-mix(in srgb, var(--rt-acc, #e2412f) 16%, transparent), transparent 66%),
+    linear-gradient(180deg, var(--rt-shell-2, #200d0b), var(--rt-shell-0, #090404)) !important;
+}
+
+/* Шапка директорий (Актёры, Библиотека и др.): кованые кнопки + утопленный поиск */
+html #sidebar .directory-header {
+  padding: 6px 7px 7px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 36%, transparent) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rt-plate-2, #15211b) 88%, #000), transparent) !important;
+}
+html #sidebar .header-actions {
+  gap: 5px !important;
+  margin-bottom: 5px;
+}
+html #sidebar .directory-header .header-actions button,
+html #sidebar .directory-footer > button:not(.wh-bestiary-open),
+html #combat :is(#combat-controls, .combat-controls) :is(button, a.combat-control) {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 8px !important;
+  border: 7px solid transparent !important;
+  border-radius: 0 !important;
+  clip-path: none !important;
+  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp")) !important;
+  border-image-slice: 26 34 26 34 fill !important;
+  border-image-width: 7px 9px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  font-family: var(--wf-label, "WH Oswald", sans-serif) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase;
+  transition: filter 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+html #sidebar .directory-header .header-actions button:hover,
+html #sidebar .directory-footer > button:not(.wh-bestiary-open):hover,
+html #combat :is(#combat-controls, .combat-controls) :is(button, a.combat-control):hover {
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.44)));
+  color: #ffffff !important;
+}
+html #sidebar .directory-header .header-actions button i {
+  color: var(--rt-rim-hi, #e8ca82) !important;
+}
+
+/* Поле поиска и кнопки сортировки/сворачивания (Foundry v13/v14 <search> и .header-search) */
+html #sidebar .directory-header search,
+html #sidebar .header-search {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+html #sidebar .directory-header search > i,
+html #sidebar .header-search > i {
+  color: var(--rt-rim-hi, #e8ca82) !important;
+  opacity: 0.85;
+}
+html #sidebar .header-search input[type="search"],
+html #sidebar .directory-header input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px !important;
+  padding: 0 8px !important;
+  border: 7px solid transparent !important;
+  border-radius: 0 !important;
+  border-image-source: var(--rt-chat-well-url, url("../../assets/rogue-trader/ui/rt-chat-well.webp")) !important;
+  border-image-slice: 40 50 40 50 fill !important;
+  border-image-width: 7px 9px !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  font-family: var(--wf-body, "WH PT Serif", Georgia, serif) !important;
+  font-size: 12px !important;
+}
+html #sidebar .directory-header input[type="search"]::placeholder {
+  color: var(--rt-muted, #97b3a4) !important;
+  font-style: italic;
+}
+html #sidebar .directory-header search button,
+html #sidebar .directory-header button.inline-control,
+html #sidebar .header-search :is(button, a.header-control, .ui-control),
+html #sidebar .directory-header :is(button.toggle-sort, button.collapse-all) {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  flex: 0 0 30px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  clip-path: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  color: var(--rt-rim-hi, #e8ca82) !important;
+  display: inline-grid !important;
+  place-items: center !important;
+}
+html #sidebar .directory-header search button:hover,
+html #sidebar .directory-header button.inline-control:hover,
+html #sidebar .header-search :is(button, a.header-control, .ui-control):hover,
+html #sidebar .directory-header :is(button.toggle-sort, button.collapse-all):hover {
+  filter: brightness(1.24) drop-shadow(0 0 6px var(--rt-acc-glow, rgba(91, 240, 168, 0.45)));
+  color: #ffffff !important;
+}
+
+/* Папки в сайдбаре: сохраняем нативный position: sticky (БЕЗ position: relative, иначе top смещает вложенные папки!) */
+html #sidebar .directory-list {
+  padding: 4px 5px !important;
+}
+html #sidebar .directory-item.folder {
+  --folder-padding: 6px;
+  margin: 0 0 3px !important;
+  border: none !important;
+  background: transparent !important;
+}
+html #sidebar .directory-item.folder > .folder-header {
+  position: sticky;
+  padding: var(--folder-padding, 6px) 8px !important;
+  gap: 6px;
+  border: none !important;
+  border-radius: 2px !important;
+  background-color: color-mix(in srgb, var(--sidebar-folder-color, var(--rt-plate, #14191e)) 38%, #080b0f) !important;
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.36) 78%) !important;
+  background-blend-mode: normal !important;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--rt-rim, #b69049) 42%, #000),
+    inset 3px 0 0 var(--rt-rim-hi, #e8ca82),
+    0 2px 6px rgba(0, 0, 0, 0.55) !important;
+  color: var(--rt-title, #f3e6c8) !important;
+}
+html #sidebar .directory-item.folder > .folder-header:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--rt-rim-hi, #e8ca82),
+    inset 3px 0 0 var(--rt-rim-hi, #e8ca82),
+    0 2px 6px rgba(0, 0, 0, 0.65) !important;
+}
+html #sidebar .directory-item.folder > .folder-header h3,
+html #sidebar .directory-item.folder > .folder-header .folder-name {
+  margin: 0 !important;
+  font-family: var(--wf-engrave, "WH Cormorant SC", Georgia, serif) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: var(--sidebar-folder-height, 24px) !important;
+  letter-spacing: 0.04em !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+}
+html #sidebar .directory-item.folder > .folder-header > i {
+  margin-right: 4px !important;
+  font-size: 13px !important;
+  color: var(--rt-rim-hi, #e8ca82) !important;
+}
+html #sidebar .directory-item.folder > .folder-header .create-button {
+  flex: 0 0 24px !important;
+  width: 24px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  margin: 0 0 0 2px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: none !important;
+  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  color: var(--rt-rim-hi, #e8ca82) !important;
+}
+html #sidebar .directory-item.folder > .folder-header .create-button:hover {
+  filter: brightness(1.22);
+  color: #ffffff !important;
+}
+html #sidebar .directory-item.folder > .subdirectory {
+  border-left: 3px solid color-mix(in srgb, var(--sidebar-folder-color, var(--rt-rim, #b69049)) 65%, #000) !important;
+  padding: 3px 0 1px 4px !important;
+  margin: 0 0 2px 3px !important;
+}
+html #sidebar .directory-item.folder > .subdirectory:empty {
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* Строки актёров и компендиумов: ровное центрирование, утопленный металл и кованая оправа портрета */
+html #sidebar .directory-list .directory-item.document,
+html #sidebar .directory-list .directory-item.compendium-pack {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 46px !important;
+  margin: 0 0 3px !important;
+  padding: 3px 6px !important;
+  border: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 24%, rgba(255, 255, 255, 0.04)) !important;
+  border-left: 2px solid color-mix(in srgb, var(--rt-rim, #b69049) 52%, transparent) !important;
+  border-radius: 2px !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rt-plate, #0d1512) 86%, #000), color-mix(in srgb, var(--rt-well, #050907) 92%, #000)) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+  transition: border-color 0.13s ease, background 0.13s ease;
+}
+html #sidebar .directory-list .directory-item.document:hover,
+html #sidebar .directory-list .directory-item.compendium-pack:hover {
+  border-color: color-mix(in srgb, var(--rt-rim-hi, #e8ca82) 72%, transparent) !important;
+  border-left-color: var(--rt-rim-hi, #e8ca82) !important;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--rt-rim, #b69049) 14%, transparent), transparent 62%),
+    linear-gradient(90deg, var(--rt-plate-2, #15211b), var(--rt-well, #050907)) !important;
+}
+html #sidebar .directory-list .directory-item .thumbnail,
+html #sidebar .directory-list .directory-item img.thumbnail {
+  flex: 0 0 40px !important;
+  width: 40px !important;
+  height: 40px !important;
+  box-sizing: border-box !important;
+  object-fit: cover !important;
+  object-position: center 15% !important;
+  border: 3px solid transparent !important;
+  border-image-source: var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) !important;
+  border-image-slice: 24 fill !important;
+  border-image-width: 3px !important;
+  border-image-repeat: stretch !important;
+  background: #05070a !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.85) !important;
+}
+html #sidebar .directory-list .directory-item .entry-name,
+html #sidebar .directory-list .directory-item .document-name,
+html #sidebar .directory-list .directory-item h4 {
+  margin: 0 !important;
+  font-family: var(--wf-label, "WH Oswald", sans-serif) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.03em !important;
+  color: var(--rt-title, #f3e6c8) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+/* Нижняя пластина «Кузница Бестиария» в Актёрах (на гравированном ауспекс-лотке текущей темы) */
+html #sidebar #actors .directory-footer {
+  padding: 6px !important;
+  border-top: 1px solid color-mix(in srgb, var(--rt-rim, #b69049) 34%, transparent) !important;
+  background: transparent !important;
+}
+html #ui-right #actors .directory-footer button.wh-bestiary-open,
+html #sidebar #actors .directory-footer button.wh-bestiary-open {
+  min-height: 52px !important;
+  margin: 0 !important;
+  padding: 6px 12px 6px 10px !important;
+  border: none !important;
+  border-radius: 2px !important;
+  background: var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.9));
+  color: var(--rt-title, #f3e6c8) !important;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+html #ui-right #actors .directory-footer button.wh-bestiary-open:hover,
+html #sidebar #actors .directory-footer button.wh-bestiary-open:hover {
+  filter: brightness(1.18) drop-shadow(0 0 8px var(--rt-acc-glow, rgba(91, 240, 168, 0.45)));
+}
+html #actors .wh-bestiary-open .wbo-sigil {
+  flex: 0 0 34px !important;
+  width: 34px !important;
+  height: 34px !important;
+  margin-left: 0 !important;
+  border: none !important;
+  transform: none !important;
+  background: var(--rt-rail-btn-act-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp")) center / 100% 100% no-repeat !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
+html #actors .wh-bestiary-open .wbo-sigil i {
+  transform: none !important;
+  font-size: 14px !important;
+}
+html #actors .wh-bestiary-open .wbo-text b {
+  color: var(--rt-title, #f3e6c8) !important;
+  font-family: var(--wf-engrave, "WH Cormorant SC", Georgia, serif) !important;
+}
+html #actors .wh-bestiary-open .wbo-text small {
+  color: var(--rt-muted, #97b3a4) !important;
+  font-family: var(--wf-label, "WH Oswald", sans-serif) !important;
+}
+html #actors .wh-bestiary-open .wbo-arrow {
+  color: var(--rt-rim-hi, #e8ca82) !important;
 }

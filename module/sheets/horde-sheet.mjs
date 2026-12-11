@@ -15,6 +15,7 @@ import { computeTargetAttackModifiers } from "../combat/target-modifiers.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
 import { WhDialog as Dialog } from "../helpers/dialog.mjs";
+import { resolveHudWeaponIcon } from "../helpers/hud-icons.mjs";
 // v13+/v14: FilePicker живёт в foundry.applications.apps (берём реализацию лениво — её могут подменить модули).
 const FilePicker = class { constructor(o) { return new foundry.applications.apps.FilePicker.implementation(o); } };
 
@@ -64,7 +65,7 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
 
     context.d = system.derived || {};
     context.weapons = this.actor.items.filter(i => i.type === "weapon")
-      .map(i => ({ id: i.id, name: i.name, img: i.img, sys: i.system, cls: WEAPON_CLASSES[i.system?.weaponClass] || "" }));
+      .map(i => ({ id: i.id, name: i.name, img: resolveHudWeaponIcon(i), sys: i.system, cls: WEAPON_CLASSES[i.system?.weaponClass] || "" }));
     context.talents = this.actor.items.filter(i => i.type === "talent" || i.type === "trait")
       .map(i => ({ id: i.id, name: i.name, img: i.img, type: i.type,
         summary: i.system?.summary || i.system?.description || "" }));
@@ -77,6 +78,9 @@ export class WarhammerHordeSheet extends WhActorSheetBase {
     };
 
     context.stateLabel = { steady: "Боеспособна", weakened: "Ослаблена потерями", broken: "Сломлена — рассыпается" }[context.d.state] || "";
+    context.hordeImg = (this.actor.img && !/mystery-man\.svg|actor-icons\/horde\.svg/i.test(this.actor.img))
+      ? this.actor.img
+      : "systems/warhammer-dbc/assets/rogue-trader/icons/rt-horde-swarm.webp";
     context.isGM = game.user.isGM;
     return context;
   }
