@@ -1053,3 +1053,101 @@ test("System-wide Reliquary overhaul modules (Item, Actors+VehHUD, Combat+Wheel,
     assert.ok(!/Consolas/i.test(css), `${rel} should have Consolas replaced with WH Tektur`);
   }
 });
+
+test("Async getData regression guard: lazy tab hydration and daemon/demon-prince sheets await getData", () => {
+  const actorSheet = fs.readFileSync(path.join(ROOT_DIR, "module/sheets/actor-sheet.mjs"), "utf8");
+  assert.match(
+    actorSheet,
+    /const\s+ctx\s*=\s*await\s+this\.getData\(\{\s*onlyTab:\s*tab\s*\}\)/,
+    "_hydrateLazyTab must await async this.getData({ onlyTab: tab }) so lazy tabs never render with a Promise"
+  );
+  for (const rel of ["module/sheets/daemon-sheet.mjs", "module/sheets/demon-prince-sheet.mjs"]) {
+    const src = fs.readFileSync(path.join(ROOT_DIR, rel), "utf8");
+    assert.match(src, /async\s+getData\s*\(/, `${rel} must declare async getData() when extending WarhammerCharacterSheet`);
+    assert.match(src, /await\s+super\.getData\s*\(/, `${rel} must await super.getData()`);
+  }
+});
+
+test("Melee weapon grip resolution, HUD hover grip selector, and compact multi-hit chat parsing", async () => {
+  const { resolveWeaponGrips, gripShortEffect } = await import("../module/constants/combat.mjs");
+  const { hudData } = await import("../module/apps/hud/view-data.mjs");
+
+  // Unmigrated knife (blank system.grips) still resolves canonical 1р / Об grips
+  const knifeGrips = resolveWeaponGrips({ name: "Боевой нож / Combat Knife", system: { weaponClass: "melee", grips: "", special: "" } });
+  assert.deepEqual(knifeGrips, ["1р", "Об"]);
+  assert.equal(gripShortEffect("1р", false), "осн.");
+  assert.equal(gripShortEffect("Об", true), "−10 WS, ½S.b");
+  assert.equal(gripShortEffect("2р", true), "+3 ур.");
+
+  // Bastard / long sword resolves 1р / 2р / Об even if grips field is empty
+  const swordGrips = resolveWeaponGrips({ name: "Силовой полуторный меч", system: { weaponClass: "melee", grips: "", special: "" } });
+  assert.ok(swordGrips.includes("1р") && swordGrips.includes("2р") && swordGrips.includes("Об"));
+
+  // Explicit system.grips takes precedence
+  const customGrips = resolveWeaponGrips({ name: "Копьё", system: { weaponClass: "melee", grips: "2р, Мх", special: "" } });
+  assert.deepEqual(customGrips, ["2р", "Мх"]);
+
+  // HUD view-data exposes rich gripOpts & updates live WS threshold when hudGrip changes
+  const makeActor = (gripFlag = "") => {
+    const weapon = {
+      id: "w1",
+      name: "Боевой нож",
+      type: "weapon",
+      img: "systems/warhammer-dbc/assets/rogue-trader/icons/wpn-knife.webp",
+      system: { equipped: true, weaponClass: "melee", damage: "1d5+2", penetration: 0, grips: "", special: "", attackBonus: 0, magazineMax: 0 },
+      getFlag: (_ns, k) => (k === "hudGrip" ? gripFlag : undefined)
+    };
+    return {
+      id: "a1",
+      name: "Доктор Сильван",
+      type: "character",
+      isOwner: true,
+      img: "",
+      items: Object.assign([weapon], { get: (id) => (id === "w1" ? weapon : null) }),
+      getFlag: (_ns, k) => (k === "hudMainHand" ? "w1" : ""),
+      system: {
+        characteristics: { ws: { total: 41 }, bs: { total: 35 }, ag: { total: 40 }, s: { total: 35, bonus: 3 }, t: { total: 35, bonus: 3 }, wp: { total: 40, bonus: 4 } },
+        skills: { dodge: { total: 40 }, parry: { total: 36 } },
+        wounds: { value: 14, max: 14, critical: 0 },
+        fatigue: { value: 0, max: 7 },
+        fate: { value: 2, max: 3 },
+        meleeStance: "standard",
+        conditions: {},
+        absorption: { head: 3, body: 3, leftArm: 3, rightArm: 3, leftLeg: 3, rightLeg: 3, armorOnly: {} }
+      }
+    };
+  };
+  const prevGame = globalThis.game;
+  globalThis.game = { user: { isGM: false }, settings: { get: () => false } };
+  let vStd, vRev;
+  try {
+    vStd = hudData(makeActor(""));
+    vRev = hudData(makeActor("Об"));
+  } finally {
+    if (prevGame === undefined) delete globalThis.game;
+    else globalThis.game = prevGame;
+  }
+  assert.equal(vStd.mainHand.threshold, 41);
+  assert.equal(vStd.mainHand.activeGripShort, "1р");
+  assert.equal(vStd.mainHand.hasMultiGrips, true);
+  assert.equal(vStd.mainHand.gripOpts.length, 2);
+  assert.equal(vRev.mainHand.threshold, 31, "Reverse grip (-10 WS) must update HUD WS threshold live");
+  assert.equal(vRev.mainHand.activeGripShort, "Об");
+
+  // Multi-hit chat verdict parsing must NOT clip 'степеней' into stray 'й (10 попаданий)'
+  const burst = parseRollVerdict({
+    outcomeText: "Попадание — 12 степеней (10 попаданий)",
+    rollVal: "31",
+    targetVal: "143",
+    classes: "is-ok"
+  });
+  assert.equal(burst.degrees, 12);
+  assert.equal(burst.extraNote, "10 попаданий");
+
+  const hudTpl = fs.readFileSync(path.join(ROOT_DIR, "templates/apps/hud.hbs"), "utf8");
+  assert.ok(hudTpl.includes("whx-grip-list") && hudTpl.includes("data-grip-set"), "hud.hbs must render hover grip selector list");
+
+  const compactSrc = fs.readFileSync(path.join(ROOT_DIR, "module/helpers/chat-compact.mjs"), "utf8");
+  assert.ok(compactSrc.includes("cc-burst-sum") && compactSrc.includes("cc-hits-fold") && compactSrc.includes("cc-hit-defl"),
+    "chat-compact.mjs must compact multi-hit bursts with zone summary, foldable hit list, and inline deflagrate buttons");
+});

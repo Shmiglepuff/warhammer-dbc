@@ -206,7 +206,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     pane.dataset.hydrating = "1";
     try {
       await ensureActorTabTemplate(tab);
-      const ctx = this.getData({ onlyTab: tab });
+      const ctx = await this.getData({ onlyTab: tab });
       const htmlStr = await foundry.applications.handlebars.renderTemplate(tpl, ctx);
       if (!pane.isConnected) return;
       const tmp = document.createElement("template");

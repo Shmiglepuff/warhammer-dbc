@@ -38,8 +38,8 @@ export class WarhammerDaemonSheet extends WarhammerCharacterSheet {
     return { gc: a.color, gc2: a.gc2, sigil: a.sigil };
   }
 
-  getData() {
-    const context = super.getData();
+  async getData(options = {}) {
+    const context = await super.getData(options);
     const s = this.actor.system;
 
     // У демонов Inf — это Бесчестие (независимо от alignment).

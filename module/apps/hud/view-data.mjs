@@ -5,7 +5,7 @@ import { woundStatus } from "../../constants/body-map.mjs";
 import { fateTerm } from "../../helpers/utils.mjs";
 import { actorEliteList } from "../../helpers/elites.mjs";
 import { equippedWeapons, handWeaponIds } from "../../combat/hand-shield.mjs";
-import { GRIPS, parseGrips, MELEE_STANCES } from "../../constants/combat.mjs";
+import { GRIPS, resolveWeaponGrips, gripEffects, gripShortEffect, MELEE_STANCES } from "../../constants/combat.mjs";
 import { getModEffects, effectiveClip, effectiveRoF } from "../../combat/weapon-mods.mjs";
 import { qualityEffects } from "../../constants/quality.mjs";
 import { techMeta } from "../../constants/tech-header.mjs";
@@ -47,15 +47,30 @@ export function hudData(actor) {
     const rof = [effRoF.single ? "•" : null, effRoF.semi ? "≈" : null, effRoF.full ? "≡" : null]
       .filter(Boolean).join(" ");
 
-    const gripKeys = melee ? parseGrips(g.grips) : [];
+    const gripKeys = melee ? resolveWeaponGrips(w) : [];
+    const primGrip = gripKeys[0] || "";
     let curGrip = w.getFlag(SYSTEM, "hudGrip");
-    if (!GRIPS[curGrip] || !gripKeys.includes(curGrip)) curGrip = gripKeys[0] || "";
+    if (!GRIPS[curGrip] || !gripKeys.includes(curGrip)) curGrip = primGrip;
+    const activeGripFx = (melee && curGrip && GRIPS[curGrip])
+      ? gripEffects(curGrip, Boolean(primGrip && curGrip !== primGrip))
+      : null;
     const gripOpts = gripKeys.length > 1
-      ? gripKeys.map(k => ({
-          key: k, label: (GRIPS[k]?.label || k),
-          short: k, note: GRIPS[k]?.note || "", active: k === curGrip
-        }))
+      ? gripKeys.map(k => {
+          const fullLbl = GRIPS[k]?.label || k;
+          const cleanName = fullLbl.replace(/\s*\([^)]*\)\s*$/, "").trim() || k;
+          const isSec = Boolean(primGrip && k !== primGrip);
+          return {
+            key: k,
+            label: fullLbl,
+            name: cleanName,
+            short: k,
+            effect: gripShortEffect(k, isSec),
+            note: GRIPS[k]?.note || "",
+            active: k === curGrip
+          };
+        })
       : [];
+    const singleGripLabel = (melee && gripKeys.length === 1) ? (GRIPS[gripKeys[0]]?.label || gripKeys[0]) : "";
 
     const profList = Array.isArray(g.profiles) ? g.profiles : [];
     let curProf = Number(w.getFlag(SYSTEM, "hudProfile"));
@@ -71,14 +86,16 @@ export function hudData(actor) {
     const ck = meleeLike ? "ws" : "bs";
     const qAuto = qualityEffects(w).auto || {};
     const stanceBonus = meleeLike ? (MELEE_STANCES[sys.meleeStance || "standard"]?.wsBonus ?? 0) : 0;
+    const gripWs = activeGripFx?.ws || 0;
     const threshold = (Number(sys.characteristics?.[ck]?.total) || 0) + (Number(g.attackBonus) || 0)
-      + stanceBonus + (meleeLike ? (qAuto.testMod || 0) : 0) + (modFx.attackMod || 0);
+      + stanceBonus + gripWs + (meleeLike ? (qAuto.testMod || 0) : 0) + (modFx.attackMod || 0);
     const clipMax = effectiveClip(w, modFx, ammo);
     const effPen = Math.max(0,
       (Number(modFx.penSet) > 0 ? Number(modFx.penSet) : (Number(g.penetration) || 0))
       + (modFx.penMod || 0)
       + (ammo ? (Number(ammo.system?.penetrationMod) || 0) : 0)
     );
+    const activeGripOpt = gripOpts.find(x => x.active);
     return {
       slot: slotKey, label, empty: false,
       id: w.id, name: w.name, nameRu: splitName(w.name).ru, img: resolveHudWeaponIcon(w), isMelee: melee,
@@ -92,7 +109,10 @@ export function hudData(actor) {
       recharge: !!g.needsRecharge,
       rof,
       gripOpts, profOpts, hasOptions: gripOpts.length > 0 || profOpts.length > 0,
-      activeGripShort: gripOpts.find(x => x.active)?.short || "",
+      activeGripShort: activeGripOpt?.short || (gripKeys.length === 1 ? gripKeys[0] : ""),
+      activeGripName: activeGripOpt?.name || singleGripLabel || "",
+      hasMultiGrips: gripOpts.length > 1,
+      singleGripLabel,
       activeProfLabel: profOpts.find(x => x.active)?.label || "",
       damage: g.damage || "", pen: effPen
     };
@@ -284,7 +304,7 @@ export function hudData(actor) {
     name: actor.name, img: actor.img,
     hudIconDir: HUD_ICON_DIR,
     armorTabIcon,
-    isGM: game.user.isGM,
+    isGM: Boolean(globalThis.game?.user?.isGM),
     skills, psyGroups, tracks2: tracks, equippedArmor,
     faith, hasFaith: !!faith,
     night, hasNight: !!night,

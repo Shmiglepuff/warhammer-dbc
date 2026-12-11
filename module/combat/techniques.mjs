@@ -1,4 +1,4 @@
-import { GRIPS, MELEE_STANCES, MELEE_TECHNIQUES, gripEffects, parseGrips } from "../constants/combat.mjs";
+import { GRIPS, MELEE_STANCES, MELEE_TECHNIQUES, gripEffects, resolveWeaponGrips } from "../constants/combat.mjs";
 import { CHARACTERISTICS }                  from "../constants/characteristics.mjs";
 import { qualityEffects }                   from "../constants/quality.mjs";
 import { evaluateFatiguePenalty }           from "../helpers/fatigue.mjs";
@@ -47,7 +47,7 @@ export async function _showContestDialog(actor, techDef, weapon = null) {
       mod -= 10; notes.push("Пружинящая стойка −10");
     }
     if (weapon) {
-      const grips = parseGrips(weapon.system?.grips);
+      const grips = resolveWeaponGrips(weapon);
       const prim = grips[0] || "";
       const gripKey = weapon.getFlag?.("warhammer-dbc", "hudGrip") || prim;
       const isSec = !!prim && gripKey !== prim;

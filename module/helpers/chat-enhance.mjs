@@ -328,8 +328,9 @@ export function parseRollVerdict({ outcomeText = "", rollVal = null, targetVal =
   const stripped = txt
     .replace(/^[✓✔✕✖✗×✦★⚔🔥💀\u2600-\u27BF\uFE0F\u200D\s]+/u, "")
     .replace(/^(?:(?:крит(?:ическ\w*)?\.?\s*)?(?:успех|провал|попадание|промах|манифестация\s+удалась|психотест\s+провален|активировано|автоматическая\s+активация(?:\s*\(без\s+теста\))?|сбой|уклонение\s+(?:успешно|провалено)|парирование\s+(?:успешно|провалено)|вираж\s+(?:успешен|провален)|тест\s+(?:пройден|успешен|провален)|бросок\s+(?:успешен|провален)))\s*[:!—–-]*\s*/i, "")
-    .replace(/^\(?\s*[+-]?\d+\s*(?:ст(?:епен[иьяей]|еп\.?)\s*(?:успеха|провала)?|усп(?:ех(?:а|ов)?|\.)|пров(?:ал(?:а|ов)?|\.)|су|сп|dos|dof)\s*\)?\.?\s*/i, "")
+    .replace(/^\(?\s*[+-]?\d+\s*(?:ст(?:епен(?:и|ья|ей|ь)?|еп\.?)\s*(?:успеха|провала)?|усп(?:ех(?:а|ов)?|\.)|пров(?:ал(?:а|ов)?|\.)|су|сп|dos|dof)\s*\)?\.?\s*/i, "")
     .replace(/^[:!—–·.,-]+\s*/, "")
+    .replace(/^\(([^()]+)\)$/, "$1")
     .trim();
 
   let gaugePct = null;
@@ -585,14 +586,22 @@ function upgradeRollVerdict(card, message = null, cat = "roll") {
   // 2. Утопленный лоток результата (ромб с выпавшим d100 + вердикт + порог + локация попадания)
   if (verdict.kind !== "neutral") {
     const locEl = outCol.querySelector(".cc-loc");
-    const locText = locEl ? locEl.textContent.replace(/\s+/g, " ").trim() : "";
+    let locText = locEl ? locEl.textContent.replace(/\s+/g, " ").trim() : "";
     if (locEl) locEl.classList.add("wh-vx-sr-redundant");
+
+    const hasInteractive = Boolean(outEl.querySelector("button, a, input, select"));
+    const hitsOnlyNote = !hasInteractive && verdict.extraNote
+      ? verdict.extraNote.match(/^(\d+)\s+попадан[а-яё]*$/i)
+      : null;
+    if (hitsOnlyNote) {
+      const hitChip = `${hitsOnlyNote[1]} попад.`;
+      locText = locText ? `${locText} · ${hitChip}` : hitChip;
+    }
 
     const well = buildResultWell(verdict, { rollVal, thrVal, locText });
     res.before(well);
 
-    const hasInteractive = Boolean(outEl.querySelector("button, a, input, select"));
-    if (!hasInteractive && (!verdict.extraNote || verdict.extraNote.length < 3)) {
+    if (!hasInteractive && (hitsOnlyNote || !verdict.extraNote || verdict.extraNote.length < 3)) {
       res.classList.add("wh-vx-sr-redundant");
     } else if (!hasInteractive) {
       outEl.textContent = verdict.extraNote;

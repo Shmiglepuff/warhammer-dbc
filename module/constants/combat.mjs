@@ -204,6 +204,58 @@ export function parseGrips(str) {
   return [...new Set(keys)].filter(k => GRIPS[k]);
 }
 
+// Резолвит каноничный список хватов рукопашного оружия:
+// 1) явное system.grips; 2) «Хват …» из system.special; 3) эвристика по названию/урону.
+export function resolveWeaponGrips(item) {
+  const sys = item?.system || {};
+  const explicit = parseGrips(sys.grips);
+  if (explicit.length) return explicit;
+  const sp = String(sys.special || "");
+  const gm = sp.match(/Хват\s+([^;.\[\n]+?)(?:\s*\[([^\]]+)\])?\s*(?:;|\.|Досягаемость|$)/i);
+  if (gm) {
+    const parsed = parseGrips(`${gm[1]} ${gm[2] || ""}`);
+    if (parsed.length) return parsed;
+  }
+  if (sys.weaponClass !== "melee") return [];
+  const n = String(item?.name || "").toLowerCase();
+  const twoDice = /^\s*[2-9]d/.test(String(sys.damage || ""));
+  if (/щит|баклер|гоплон|shield|buckler/.test(n))                   return ["1р"];
+  if (/штык|bayonet/.test(n))                                       return ["2р", "1р"];
+  if (/кнут|плеть|хлыст|стрекал|whip|lash/.test(n))                 return ["1р"];
+  if (/запястн|наручн|клешн/.test(n))                               return ["П"];
+  if (/руки-лезв|рука-ножниц/.test(n))                              return ["Л"];
+  if (/перчатк|кулак|коготь|когти|gauntlet|fist|claw/.test(n))      return ["П+Л"];
+  if (/мехадендрит|мехатендрил|серво-рук|серво-коготь|servo|mecha|dendrite|дендрит|манипулятор/.test(n)) return ["1р"];
+  if (/копь[её]|пика|пилокоп|spear|lance|pike/.test(n))             return ["1р", "2р"];
+  if (/глеф|алебард|секир|кос[аеуы]|клэйв|клэв|полукл|билл|пронзател|люцернск|посох|halberd|glaive|staff|scythe/.test(n))
+    return ["2р", "1р"];
+  if (/двуручн|кувалд|таран|эвисцератор|камнепил|камнерез|камнедрел|eviscerator|greatsword|great\s/.test(n))
+    return ["2р", "1р"];
+  if (/крозиус|клевец|молот|булав|палиц|кистен|кирк|дубин|цеп|метеоритн|топор|axe|hammer|maul|mace|flail|crozius/.test(n))
+    return twoDice ? ["2р", "1р"] : ["1р", "2р"];
+  if (/нож|кинжал|бритв|жало|атам|клык|осколок|стилет|knife|dagger|stiletto|blade/.test(n))
+    return ["1р", "Об"];
+  if (/меч|клинок|сабл|рапир|гладий|фальшион|фальчион|кортик|тесак|хопеш|крюкомеч|sword|sabre|saber|rapier/.test(n))
+    return twoDice ? ["2р", "1р"] : ["1р", "2р", "Об"];
+  return twoDice ? ["2р", "1р"] : ["1р", "2р", "Об"];
+}
+
+// Короткая сводка эффекта хвата для компактного отображения в HUD.
+export function gripShortEffect(key, isSecondary = false) {
+  const fx = gripEffects(key, isSecondary);
+  const parts = [];
+  if (fx.ws) parts.push(`${fx.ws > 0 ? "+" : "−"}${Math.abs(fx.ws)} WS`);
+  if (fx.dmgFlat) parts.push(`${fx.dmgFlat > 0 ? "+" : "−"}${Math.abs(fx.dmgFlat)} ур.`);
+  if (fx.secDieDrop) parts.push("−1 куб");
+  if (fx.sbHalf) parts.push("½S.b");
+  if (fx.addProps?.includes("precise")) parts.push("Precise");
+  if (fx.addProps?.includes("cheapShot")) parts.push("Cheap Shot");
+  if (fx.balSet !== null && fx.balSet !== undefined) parts.push(`Бал ${fx.balSet}`);
+  else if (fx.balMod) parts.push(`Бал ${fx.balMod > 0 ? "+" : "−"}${Math.abs(fx.balMod)}`);
+  if (!parts.length) return isSecondary ? "альт." : "осн.";
+  return parts.slice(0, 2).join(", ");
+}
+
 // Сводит эффекты выбранного хвата с учётом, основной он или вторичный.
 // isSecondary — хват отличается от основного (первого в профиле оружия).
 export function gripEffects(key, isSecondary = false) {
@@ -230,7 +282,7 @@ export function gripEffects(key, isSecondary = false) {
 export function weaponEffectiveBalance(item, { balanceMod = 0, gripKey = "" } = {}) {
   const sys = item?.system || {};
   const base = (parseInt(sys.balance ?? 0, 10) || 0) + (Number(balanceMod) || 0);
-  const grips = parseGrips(sys.grips);
+  const grips = resolveWeaponGrips(item);
   const prim = grips[0] || "";
   const chosen = gripKey || item?.getFlag?.("warhammer-dbc", "hudGrip") || prim;
   const gDef = GRIPS[chosen] ? gripEffects(chosen, !!prim && chosen !== prim) : null;

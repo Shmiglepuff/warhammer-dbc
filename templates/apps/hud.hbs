@@ -83,7 +83,7 @@
       {{#unless mainHand.noMag}}
       <a class="whx-sock-bot is-mag" data-reload="main" data-tooltip="Перезарядить {{mainHand.nameRu}}{{#if mainHand.loaded}} · {{mainHand.loaded}}{{/if}}">{{mainHand.clip}}/{{mainHand.clipMax}} <span class="whx-mag-ic" aria-hidden="true">↻</span></a>
       {{else}}
-      <span class="whx-sock-bot">{{#if mainHand.activeGripShort}}{{mainHand.activeGripShort}} ▾{{else}}клинок{{/if}}</span>
+      <span class="whx-sock-bot {{#if mainHand.activeGripShort}}is-grip{{/if}}" data-tooltip="{{#if mainHand.activeGripName}}Хват: {{mainHand.activeGripName}}{{#if mainHand.hasMultiGrips}} · Наведите для смены хвата{{/if}}{{else}}{{mainHand.nameRu}}{{/if}}">{{#if mainHand.activeGripShort}}{{mainHand.activeGripShort}}{{#if mainHand.hasMultiGrips}} ▾{{/if}}{{else}}клинок{{/if}}</span>
       {{/unless}}
       <div class="whx-sock-pop">
         <div class="whx-sp-h"><b>{{mainHand.nameRu}}</b><small>{{#if mainHand.damage}}{{mainHand.damage}}{{/if}}{{#if mainHand.pen}} · Пб {{mainHand.pen}}{{/if}}{{#if mainHand.rof}} · {{mainHand.rof}}{{/if}}</small></div>
@@ -91,11 +91,15 @@
           <a class="whx-sp-fire" data-fire="main"><img class="whx-ico is-xs noborder" src="{{mainHand.img}}" alt=""/> {{#if mainHand.isMelee}}УДАР{{else}}ОГОНЬ{{/if}} <b>{{mainHand.threshold}}</b></a>
           {{#unless mainHand.isMelee}}<a class="whx-sp-mini" data-melee-gun="{{mainHand.id}}" data-tooltip="Удар прикладом / в упор"><img class="whx-ico is-xs noborder" src="{{hudIconDir}}/wpn-gauntlet.webp" alt=""/></a>{{/unless}}
         </div>
-        {{#if mainHand.hasOptions}}
-        <div class="whx-sp-opts">
+        {{#if mainHand.gripOpts.length}}
+        <div class="whx-sp-sec"><span class="whx-sp-lbl">ХВАТ</span><div class="whx-grip-list">
+          {{#each mainHand.gripOpts as |gr|}}<a class="whx-grip-btn {{#if gr.active}}on{{/if}}" data-grip-set="{{../mainHand.id}}" data-key="{{gr.key}}" data-tooltip="Хват {{gr.label}}: {{gr.note}}"><span class="whx-grip-tag">{{gr.short}}</span><span class="whx-grip-name">{{gr.name}}</span><span class="whx-grip-fx">{{gr.effect}}</span></a>{{/each}}
+        </div></div>
+        {{else if mainHand.singleGripLabel}}<div class="whx-sp-grip-one"><span>Хват</span><b>{{mainHand.singleGripLabel}}</b></div>{{/if}}
+        {{#if mainHand.profOpts.length}}
+        <div class="whx-sp-sec"><span class="whx-sp-lbl">ПРОФИЛЬ</span><div class="whx-sp-opts">
           {{#each mainHand.profOpts as |p|}}<a class="whx-opt {{#if p.active}}on{{/if}}" data-profile-set="{{../mainHand.id}}" data-idx="{{p.idx}}" data-tooltip="Профиль: {{p.label}}">{{p.label}}</a>{{/each}}
-          {{#each mainHand.gripOpts as |gr|}}<a class="whx-opt grip {{#if gr.active}}on{{/if}}" data-grip-set="{{../mainHand.id}}" data-key="{{gr.key}}" data-tooltip="Хват {{gr.label}}: {{gr.note}}">{{gr.short}}</a>{{/each}}
-        </div>
+        </div></div>
         {{/if}}
       </div>
       {{/if}}
@@ -116,7 +120,7 @@
       {{#unless offHand.noMag}}
       <a class="whx-sock-bot is-mag" data-reload="off" data-tooltip="Перезарядить {{offHand.nameRu}}{{#if offHand.loaded}} · {{offHand.loaded}}{{/if}}">{{offHand.clip}}/{{offHand.clipMax}} <span class="whx-mag-ic" aria-hidden="true">↻</span></a>
       {{else}}
-      <span class="whx-sock-bot">{{#if offHand.activeGripShort}}{{offHand.activeGripShort}} ▾{{else}}клинок{{/if}}</span>
+      <span class="whx-sock-bot {{#if offHand.activeGripShort}}is-grip{{/if}}" data-tooltip="{{#if offHand.activeGripName}}Хват: {{offHand.activeGripName}}{{#if offHand.hasMultiGrips}} · Наведите для смены хвата{{/if}}{{else}}{{offHand.nameRu}}{{/if}}">{{#if offHand.activeGripShort}}{{offHand.activeGripShort}}{{#if offHand.hasMultiGrips}} ▾{{/if}}{{else}}клинок{{/if}}</span>
       {{/unless}}
       <div class="whx-sock-pop">
         <div class="whx-sp-h"><b>{{offHand.nameRu}}</b><small>{{#if offHand.damage}}{{offHand.damage}}{{/if}}{{#if offHand.pen}} · Пб {{offHand.pen}}{{/if}}{{#if offHand.rof}} · {{offHand.rof}}{{/if}}</small></div>
@@ -124,11 +128,15 @@
           <a class="whx-sp-fire" data-fire="off"><img class="whx-ico is-xs noborder" src="{{offHand.img}}" alt=""/> {{#if offHand.isMelee}}УДАР{{else}}ОГОНЬ{{/if}} <b>{{offHand.threshold}}</b></a>
           {{#unless offHand.isMelee}}<a class="whx-sp-mini" data-melee-gun="{{offHand.id}}" data-tooltip="Удар прикладом / в упор"><img class="whx-ico is-xs noborder" src="{{hudIconDir}}/wpn-gauntlet.webp" alt=""/></a>{{/unless}}
         </div>
-        {{#if offHand.hasOptions}}
-        <div class="whx-sp-opts">
+        {{#if offHand.gripOpts.length}}
+        <div class="whx-sp-sec"><span class="whx-sp-lbl">ХВАТ</span><div class="whx-grip-list">
+          {{#each offHand.gripOpts as |gr|}}<a class="whx-grip-btn {{#if gr.active}}on{{/if}}" data-grip-set="{{../offHand.id}}" data-key="{{gr.key}}" data-tooltip="Хват {{gr.label}}: {{gr.note}}"><span class="whx-grip-tag">{{gr.short}}</span><span class="whx-grip-name">{{gr.name}}</span><span class="whx-grip-fx">{{gr.effect}}</span></a>{{/each}}
+        </div></div>
+        {{else if offHand.singleGripLabel}}<div class="whx-sp-grip-one"><span>Хват</span><b>{{offHand.singleGripLabel}}</b></div>{{/if}}
+        {{#if offHand.profOpts.length}}
+        <div class="whx-sp-sec"><span class="whx-sp-lbl">ПРОФИЛЬ</span><div class="whx-sp-opts">
           {{#each offHand.profOpts as |p|}}<a class="whx-opt {{#if p.active}}on{{/if}}" data-profile-set="{{../offHand.id}}" data-idx="{{p.idx}}" data-tooltip="Профиль: {{p.label}}">{{p.label}}</a>{{/each}}
-          {{#each offHand.gripOpts as |gr|}}<a class="whx-opt grip {{#if gr.active}}on{{/if}}" data-grip-set="{{../offHand.id}}" data-key="{{gr.key}}" data-tooltip="Хват {{gr.label}}: {{gr.note}}">{{gr.short}}</a>{{/each}}
-        </div>
+        </div></div>
         {{/if}}
       </div>
       {{/if}}

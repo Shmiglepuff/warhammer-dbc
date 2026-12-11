@@ -94,15 +94,21 @@ export function wire(el, actor) {
     beginTargeting(actor, w, () => actor.sheet._showAttackDialog?.(w));
   }));
 
-  el.querySelectorAll("[data-grip-set]").forEach(b => b.addEventListener("click", async () => {
+  el.querySelectorAll("[data-grip-set]").forEach(b => b.addEventListener("click", async (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
     const w = actor.items.get(b.dataset.gripSet);
     if (!own || !w) return;
+    b.closest(".whx-grip-list")?.querySelectorAll("[data-grip-set]").forEach(x => x.classList.toggle("on", x === b));
     await w.setFlag(SYSTEM, "hudGrip", b.dataset.key);
   }));
 
-  el.querySelectorAll("[data-profile-set]").forEach(b => b.addEventListener("click", async () => {
+  el.querySelectorAll("[data-profile-set]").forEach(b => b.addEventListener("click", async (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
     const w = actor.items.get(b.dataset.profileSet);
     if (!own || !w) return;
+    b.closest(".whx-sp-opts")?.querySelectorAll("[data-profile-set]").forEach(x => x.classList.toggle("on", x === b));
     await w.setFlag(SYSTEM, "hudProfile", Number(b.dataset.idx));
   }));
 

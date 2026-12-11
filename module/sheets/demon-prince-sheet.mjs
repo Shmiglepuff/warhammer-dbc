@@ -33,8 +33,8 @@ export class WarhammerDemonPrinceSheet extends WarhammerCharacterSheet {
     });
   }
 
-  getData() {
-    const context = super.getData();
+  async getData(options = {}) {
+    const context = await super.getData(options);
     const s = this.actor.system;
     const dp = s.dp || {};
 

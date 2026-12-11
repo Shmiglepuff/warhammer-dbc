@@ -448,13 +448,14 @@ html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.c
 }
 .wh-vx-hero-t {
   font-family: var(--vx-f-title);
-  font-size: calc(14px + var(--wfz, 0px));
+  font-size: calc(13px + var(--wfz, 0px));
   font-weight: 700;
-  letter-spacing: 0.03em;
-  line-height: 1.15;
+  letter-spacing: 0.02em;
+  line-height: 1.18;
   color: var(--vx-title-col);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 .wh-vx-hero-sub {
   font-family: var(--vx-f-ui);
@@ -793,23 +794,139 @@ html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.c
   color: var(--vx-muted) !important;
   margin-bottom: 3px !important;
 }
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-damage-meta.has-range {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
 .chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-line {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 2px 0 !important;
+  flex-wrap: nowrap !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-line.is-multi {
+  padding: 2px 3px !important;
+  border-radius: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--vx-tag-line) 42%, transparent);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-line.is-multi:first-child { border-top: none; }
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-line.is-evaded {
+  opacity: 0.46;
+  text-decoration: line-through;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-line.is-applied {
+  opacity: 0.68;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-line.is-multi .roll-hit-idx {
+  flex: 0 0 20px;
+  min-width: 20px !important;
+  font: 600 10px/1 var(--vx-f-ui) !important;
+  color: var(--vx-muted) !important;
 }
 .chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-dmg {
   font-family: var(--vx-f-num) !important;
   font-size: 16px !important;
   font-weight: 700 !important;
   color: var(--vx-ink-hi) !important;
+  font-variant-numeric: tabular-nums;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-line.is-multi .roll-hit-dmg {
+  flex: 0 0 auto;
+  min-width: 22px;
+  font-size: 14px !important;
+  text-align: right;
 }
 .chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-loc {
   font: 500 11px/1.1 var(--vx-f-ui) !important;
   color: var(--vx-ink) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-line.is-multi .roll-hit-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-hit-line .cc-swap-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--vx-theme-acc) 36%, transparent);
+  background: color-mix(in srgb, var(--vx-theme-acc) 12%, rgba(0, 0, 0, 0.38));
+  font: 600 9.5px/1 var(--vx-f-ui) !important;
+  color: var(--vx-ink) !important;
+  white-space: nowrap;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hit-tools {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hit-badge,
+.chat-message.wh-vx-msg .wh-roll-result.cc .wh-deflagrate-btn.cc-hit-defl {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 20px !important;
+  padding: 0 5px !important;
+  margin: 0 !important;
+  border-radius: 2px !important;
+  font: 700 10px/1 var(--vx-f-num) !important;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition: filter 0.12s ease, border-color 0.12s ease;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hit-badge.is-crit {
+  border: 1px solid rgba(204, 68, 76, 0.72) !important;
+  background: linear-gradient(180deg, rgba(96, 20, 26, 0.88), rgba(46, 10, 14, 0.94)) !important;
+  color: #f4b2b6 !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hit-badge.is-crit.is-open,
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hit-badge.is-crit:hover {
+  border-color: #e6666e !important;
+  color: #ffffff !important;
+  filter: brightness(1.16);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .wh-deflagrate-btn.cc-hit-defl {
+  border: 1px solid rgba(212, 134, 54, 0.72) !important;
+  border-image: none !important;
+  background: linear-gradient(180deg, rgba(92, 48, 14, 0.88), rgba(42, 20, 7, 0.94)) !important;
+  color: #f4cc88 !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .wh-deflagrate-btn.cc-hit-defl:hover {
+  border-color: #f0b25c !important;
+  color: #ffffff !important;
+  filter: brightness(1.16);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hit-badge i,
+.chat-message.wh-vx-msg .wh-roll-result.cc .wh-deflagrate-btn.cc-hit-defl i {
+  font-size: 9px;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-extreme-block.is-folded {
+  display: none !important;
+  margin: 2px 0 4px 20px !important;
+  padding: 4px 7px !important;
+  font-size: 11px !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .roll-extreme-block.is-folded.is-open {
+  display: block !important;
 }
 .chat-message.wh-vx-msg .wh-roll-result.cc .wh-apply-dmg-btn.cc-apply {
+  margin: 0 !important;
   height: 24px !important;
   padding: 0 8px !important;
   border: 6px solid transparent !important;
@@ -822,11 +939,130 @@ html .chat-popout .chat-message.wh-vx-msg :is(.wh-roll-result, .wh-roll-result.c
   font: 600 10px/1 var(--vx-f-ui) !important;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .wh-apply-dmg-btn.cc-apply.is-icon {
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 20px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-grid !important;
+  place-items: center;
+  border: 1px solid var(--vx-tag-line) !important;
+  border-image: none !important;
+  border-radius: 2px !important;
+  background: linear-gradient(180deg, rgba(24, 32, 42, 0.85), rgba(10, 14, 20, 0.94)) !important;
+  font-size: 10px !important;
 }
 .chat-message.wh-vx-msg .wh-roll-result.cc .wh-apply-dmg-btn.cc-apply:hover:not(:disabled) {
   filter: brightness(1.22) drop-shadow(0 0 6px var(--vx-glow));
   color: #ffffff !important;
 }
+.chat-message.wh-vx-msg .wh-roll-result.cc .wh-apply-dmg-btn.cc-apply.is-icon:hover:not(:disabled) {
+  border-color: var(--vx-theme-acc) !important;
+  filter: none;
+}
+
+/* Сводка залпа (4+ попаданий): локации, диапазон урона и сворачиваемый реестр попаданий */
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-burst-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 0 4px;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-bs-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 2px;
+  border: 1px solid var(--vx-tag-line);
+  background: var(--vx-tag-bg);
+  font: 500 10.5px/1 var(--vx-f-ui);
+  color: var(--vx-ink);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-bs-loc b {
+  font-family: var(--vx-f-num);
+  font-weight: 700;
+  color: var(--vx-ink-hi);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-bs-dmg {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--vx-rim) 48%, transparent);
+  background: rgba(0, 0, 0, 0.42);
+  font: 700 11px/1 var(--vx-f-num);
+  color: var(--vx-ink-hi);
+  font-variant-numeric: tabular-nums;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hits-fold {
+  margin: 2px 0 0 !important;
+  border-top: 1px solid color-mix(in srgb, var(--vx-tag-line) 55%, transparent) !important;
+  padding-top: 3px !important;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hits-fold > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 2px !important;
+  font: 600 11px/1.2 var(--vx-f-ui) !important;
+  color: var(--vx-ink) !important;
+  user-select: none;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hits-fold > summary::-webkit-details-marker { display: none; }
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hits-fold > summary > span:first-child::before {
+  content: "▸ ";
+  color: var(--vx-rim);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hits-fold[open] > summary > span:first-child::before {
+  content: "▾ ";
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hf-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hf-pills em {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 2px;
+  font-style: normal;
+  font: 700 10px/1 var(--vx-f-num);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hf-pills em.is-crit {
+  border: 1px solid rgba(204, 68, 76, 0.62);
+  background: rgba(84, 18, 24, 0.72);
+  color: #f4b2b6;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hf-pills em.is-defl {
+  border: 1px solid rgba(212, 134, 54, 0.62);
+  background: rgba(82, 42, 12, 0.72);
+  color: #f4cc88;
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hits-list {
+  margin-top: 3px;
+  max-height: 268px;
+  overflow-y: auto;
+  padding-right: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--vx-rim) 55%, transparent) rgba(0, 0, 0, 0.35);
+}
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hits-list::-webkit-scrollbar { width: 4px; }
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hits-list::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.3); }
+.chat-message.wh-vx-msg .wh-roll-result.cc .cc-hits-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--vx-rim) 55%, transparent); border-radius: 2px; }
 
 /* ── 5. ТИХАЯ СТРОКА «▸ ИЗ ЧЕГО СЛОЖИЛОСЬ» (как в эталоне — без коробки!) ── */
 .chat-message.wh-vx-msg .wh-roll-result.cc .cc-more,

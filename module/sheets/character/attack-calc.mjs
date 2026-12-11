@@ -5,7 +5,7 @@ import { talentAttackContext } from "../../constants/talent-mechanics.mjs";
 import { applyFeralOldWays, deathWorldNoSurprise, fortressRangedHatredMods } from "../../combat/attack/profile.mjs";
 import { effectiveClip, effectiveRange, effectiveRoF, getModEffects, mergeWeaponPropEntries } from "../../combat/weapon-mods.mjs";
 import { aggregateAuto, resolveWeaponPropsList } from "../../combat/weapon-properties.mjs";
-import { GRIPS, MELEE_STANCES, checkMeleeTechnique, gripEffects, parseGrips } from "../../constants/combat.mjs";
+import { GRIPS, MELEE_STANCES, checkMeleeTechnique, gripEffects, resolveWeaponGrips } from "../../constants/combat.mjs";
 import { VEHICLE_AIM_TARGETS } from "../../constants/vehicle.mjs";
 import { qualityEffects } from "../../constants/quality.mjs";
 import { getCommandModifiers } from "../../combat/command.mjs";
@@ -59,7 +59,7 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   const isMelee = sys.weaponClass === "melee" || (sys.weaponClass === "thrown" && !isThrown) || forceMelee;
   const charKey = isMelee ? "ws" : "bs";
 
-  const gripList = isMelee ? parseGrips(sys.grips) : [];
+  const gripList = isMelee ? resolveWeaponGrips(item) : [];
   const primGrip = gripList[0] || "";
   const gripKey = techniqueOpts.gripKey
     ?? item.getFlag?.("warhammer-dbc", "hudGrip")

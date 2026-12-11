@@ -28,20 +28,26 @@ function _renderResolutionBanner(message, html) {
 
   const card = html.querySelector(".wh-roll-result");
   const isMultiTarget = Boolean(res.byTarget && Object.keys(res.byTarget).length > 1);
-  const dmgBtns = [...html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")];
+  const dmgBtns = [...html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .roll-damage-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")];
   const ev = Math.max(0, Number(res.evaded) || 0);
   if (!isMultiTarget) {
     dmgBtns.forEach((b, idx) => {
+      const line = b.closest(".roll-hit-line");
       if (idx < ev) {
         b.classList.add("wh-evaded");
         b.disabled = true;
         b.title = `Отбито (${res.verb})`;
+        line?.classList.add("is-evaded");
       } else if (res.applied) {
         b.classList.add("wh-applied");
+        line?.classList.add("is-applied");
       }
     });
   } else if (res.applied) {
-    dmgBtns.forEach(b => b.classList.add("wh-applied"));
+    dmgBtns.forEach(b => {
+      b.classList.add("wh-applied");
+      b.closest(".roll-hit-line")?.classList.add("is-applied");
+    });
   }
 
   const allBtn = html.querySelector(".wh-apply-all-btn");
@@ -270,8 +276,11 @@ export function bindChatResolutionHandlers(message, html) {
 
         if (anyApplied) {
           if (allOk && !hasUnresolvedAoE) {
-            html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")
-              .forEach(b => b.classList.add("wh-applied"));
+            html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .roll-damage-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")
+              .forEach(b => {
+                b.classList.add("wh-applied");
+                b.closest(".roll-hit-line")?.classList.add("is-applied");
+              });
           }
           const base = curRes || lastTargetEntry || {
             defenderName: "Цель",

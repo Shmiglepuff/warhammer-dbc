@@ -206,28 +206,166 @@ function compactCard(card) {
 
   // ── Урон ─────────────────────────────────────────────────────────────────
   const applySecs = kids(card, ".roll-apply-dmg-section");
-  const applyBtns = applySecs.flatMap(sec => [...sec.querySelectorAll(".wh-apply-dmg-btn")]);
+  const applyBtns = applySecs.flatMap(sec => [...sec.querySelectorAll(".wh-apply-dmg-btn:not(.wh-deflagrate-btn)")]);
   let btnIdx = 0;
+  let deflRuleAdded = false;
   for (const sec of kids(card, ".roll-damage-section")) {
     sec.querySelectorAll(":scope > .roll-section-head").forEach(h => h.remove());
-    sec.querySelectorAll(".roll-hit-line").forEach((line, i) => {
+    const hitLines = [...sec.querySelectorAll(":scope > .roll-hit-line")];
+    const isMulti = hitLines.length > 1;
+    const foldHits = hitLines.length >= 4;
+    if (isMulti) sec.classList.add("is-multi-hits");
+
+    const dmgs = [];
+    const locCounts = new Map();
+    const hitBundles = [];
+    let extremeCount = 0;
+    let deflagrateCount = 0;
+
+    hitLines.forEach((line, i) => {
       const idx = line.querySelector(".roll-hit-idx");
       if (idx) idx.textContent = `#${i + 1}`;
+      if (isMulti) line.classList.add("is-multi");
+
+      const dmgTxt = txt(line.querySelector(".roll-hit-dmg"));
+      const dmgNum = parseInt(dmgTxt, 10);
+      if (Number.isFinite(dmgNum)) dmgs.push(dmgNum);
+      const locTxt = txt(line.querySelector(".roll-hit-loc"));
+      if (locTxt) locCounts.set(locTxt, (locCounts.get(locTxt) || 0) + 1);
+
+      // Компактные бейджи модификаторов строки (замена на СУ, Меткое, мульти-удар)
+      line.querySelectorAll(".roll-bonus-dice, .roll-hit-pen").forEach(sp => {
+        const s = txt(sp);
+        const mSwap = s.match(/замена\s+на\s+СУ\s*[:=]?\s*(\d+)/i);
+        if (mSwap) {
+          sp.textContent = `СУ→${mSwap[1]}`;
+          sp.classList.add("cc-swap-chip");
+        } else if (isMulti) {
+          const mAcc = s.match(/^\+(\d+)\s+Метк/i);
+          if (mAcc) { sp.dataset.tooltip ||= s; sp.textContent = `+${mAcc[1]} Мтк`; }
+          const mMs = s.match(/^[−-](\d+)\s+мульти/i);
+          if (mMs) { sp.dataset.tooltip ||= s; sp.textContent = `−${mMs[1]} м/у`; }
+        }
+      });
+
+      // Собираем примыкающие блоки Экстремального урона и Выгорания, относящиеся к этому попаданию
+      let extremeEl = null;
+      let deflNoteEl = null;
+      let sib = line.nextElementSibling;
+      while (sib && !sib.classList.contains("roll-hit-line")) {
+        const nextSib = sib.nextElementSibling;
+        if (!extremeEl && sib.classList.contains("roll-extreme-block")) {
+          extremeEl = sib;
+        } else if (!deflNoteEl && sib.classList.contains("roll-wprop-note") && sib.querySelector(".wh-deflagrate-btn")) {
+          deflNoteEl = sib;
+        }
+        sib = nextSib;
+      }
+
+      const tools = el("span", "cc-hit-tools");
+
+      if (extremeEl) {
+        extremeCount++;
+        const crit = extremeEl.querySelector(".roll-crit-effect");
+        const critTxt = txt(crit);
+        const lvlM = txt(extremeEl).match(/d5:\s*(\d+)/) || txt(extremeEl).match(/урон\s+(\d+)/i);
+        const lvl = lvlM ? lvlM[1] : "";
+        const row = el("div", "cc-crit-head", `<i class="fa-solid fa-skull"></i>Экстремальный урон${lvl ? ` <b>${esc(lvl)}</b>` : ""}`);
+        extremeEl.replaceChildren(row, ...(crit ? [crit] : []));
+        clamp(crit);
+
+        if (isMulti) {
+          extremeEl.classList.add("is-folded");
+          const tip = `Экстремальный урон${lvl ? ` ${lvl}` : ""}${critTxt ? `: ${critTxt}` : ""} · Клик — раскрыть`;
+          const badge = el("button", "cc-hit-badge is-crit", `<i class="fa-solid fa-skull"></i>${esc(lvl || "!")}`);
+          badge.type = "button";
+          badge.dataset.tooltip = tip;
+          badge.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const open = extremeEl.classList.toggle("is-open");
+            badge.classList.toggle("is-open", open);
+          });
+          tools.append(badge);
+        }
+      }
+
+      if (deflNoteEl) {
+        deflagrateCount++;
+        const deflBtn = deflNoteEl.querySelector(".wh-deflagrate-btn");
+        const deflClone = deflNoteEl.cloneNode(true);
+        deflClone.querySelectorAll("button").forEach(b => b.remove());
+        const ruleTxt = txt(deflClone);
+        if (!deflRuleAdded && ruleTxt) {
+          deflRuleAdded = true;
+          const generalized = ruleTxt.replace(/получают\s+\d+\s+X\(Fr\)/i, "получают бросок X(Fr)");
+          addMore(el("div", "roll-wprop-note", esc(generalized)), "выгорание");
+        }
+        if (deflBtn) {
+          const dVal = deflBtn.dataset.damage || (txt(deflBtn).match(/(\d+)/)?.[1] ?? "");
+          deflBtn.innerHTML = `<i class="fa-solid fa-fire"></i>${esc(dVal)}`;
+          deflBtn.classList.add("cc-hit-defl");
+          deflBtn.dataset.tooltip = ruleTxt
+            ? `${ruleTxt} · Клик — применить Выгорание ${dVal} к окружающим`
+            : `Выгорание ${dVal} → окружающим`;
+          tools.append(deflBtn);
+        }
+        deflNoteEl.remove();
+      }
+
       const btn = applyBtns[btnIdx++];
       if (btn) {
-        btn.innerHTML = `<i class="fa-solid fa-crosshairs"></i>Применить`;
-        btn.dataset.tooltip = "Применить урон к выбранному токену";
-        btn.classList.add("cc-apply");
-        line.append(btn);
+        if (isMulti) {
+          btn.innerHTML = `<i class="fa-solid fa-crosshairs"></i>`;
+          btn.dataset.tooltip = `Применить попадание #${i + 1}${dmgTxt ? ` (${dmgTxt}` : ""}${locTxt ? ` → ${locTxt})` : (dmgTxt ? ")" : "")}`;
+          btn.classList.add("cc-apply", "is-icon");
+        } else {
+          btn.innerHTML = `<i class="fa-solid fa-crosshairs"></i>Применить`;
+          btn.dataset.tooltip = "Применить урон к выбранному токену";
+          btn.classList.add("cc-apply");
+        }
+        tools.append(btn);
       }
+
+      if (tools.children.length) line.append(tools);
+      hitBundles.push({ line, extremeEl });
     });
-    sec.querySelectorAll(".roll-extreme-block").forEach(x => {
-      const crit = x.querySelector(".roll-crit-effect");
-      const lvl = txt(x).match(/d5:\s*(\d+)/);
-      const row = el("div", "cc-crit-head", `<i class="fa-solid fa-skull"></i>Экстремальный урон${lvl ? ` <b>${esc(lvl[1])}</b>` : ""}`);
-      x.replaceChildren(row, ...(crit ? [crit] : []));
-      clamp(crit);
-    });
+
+    // Сводка залпа и сворачивание списка попаданий, если их 4 и больше (очереди, шторм, быстрые атаки)
+    if (foldHits && hitBundles.length) {
+      const locHtml = [...locCounts.entries()]
+        .map(([loc, cnt]) => `<span class="cc-bs-loc">${esc(loc)}<b>×${cnt}</b></span>`)
+        .join("");
+      const minD = dmgs.length ? Math.min(...dmgs) : 0;
+      const maxD = dmgs.length ? Math.max(...dmgs) : 0;
+      const sumD = dmgs.reduce((a, b) => a + b, 0);
+      const dmgRange = dmgs.length
+        ? `<span class="cc-bs-dmg" data-tooltip="Урон по попаданиям: ${minD === maxD ? minD : `${minD}–${maxD}`} · сумма ${sumD}">${minD === maxD ? minD : `${minD}–${maxD}`}</span>`
+        : "";
+      const pills = [
+        extremeCount ? `<em class="is-crit" data-tooltip="Экстремальный урон: ${extremeCount}"><i class="fa-solid fa-skull"></i>${extremeCount}</em>` : "",
+        deflagrateCount ? `<em class="is-defl" data-tooltip="Срабатывания Выгорания: ${deflagrateCount}"><i class="fa-solid fa-fire"></i>${deflagrateCount}</em>` : ""
+      ].filter(Boolean).join("");
+      const fold = el("details", "cc-hits-fold");
+      fold.append(el("summary", "", `<span>Попадания (${hitBundles.length})</span>${pills ? `<span class="cc-hf-pills">${pills}</span>` : ""}`));
+      const list = el("div", "cc-hits-list");
+      for (const b of hitBundles) {
+        list.append(b.line);
+        if (b.extremeEl) list.append(b.extremeEl);
+      }
+      fold.append(list);
+
+      const meta = sec.querySelector(":scope > .roll-damage-meta");
+      if (meta && dmgRange) {
+        meta.classList.add("has-range");
+        const rangeNode = el("span", "cc-bs-dmg", minD === maxD ? `${minD} ур.` : `${minD}–${maxD} ур.`);
+        rangeNode.dataset.tooltip = `Урон по попаданиям: ${minD === maxD ? minD : `${minD}–${maxD}`} · сумма ${sumD}`;
+        meta.append(rangeNode);
+      }
+      const summaryBar = el("div", "cc-burst-sum", meta && dmgRange ? locHtml : `${locHtml}${dmgRange}`);
+      if (meta) meta.after(summaryBar, fold);
+      else sec.prepend(summaryBar, fold);
+    }
   }
   for (const applySec of applySecs) {
     applySec.querySelectorAll(".roll-section-head").forEach(h => h.remove());

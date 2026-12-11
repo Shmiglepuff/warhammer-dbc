@@ -612,66 +612,165 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   text-shadow: 0 1px 2px #000;
 }
 .whx-sock-bot.is-mag { cursor: pointer; font-family: var(--f-data); }
+.whx-sock-bot.is-grip {
+  cursor: pointer;
+  font-family: var(--f-data);
+  color: var(--hud-ink-hi);
+  border-color: color-mix(in srgb, var(--brass) 52%, var(--hud-btn-rim));
+}
+.whx-socket:hover .whx-sock-bot.is-grip {
+  border-color: var(--brass-hi);
+  color: var(--brass-hi);
+}
 .whx-sock-bot .whx-mag-ic { color: var(--hud-label); margin-left: 2px; font-weight: 700; }
 .whx-sock-bot.is-mag:hover { border-color: var(--hc); color: var(--hud-ink-hi); }
 .whx-sock-bot.is-dim { opacity: 0.85; font: 600 9.5px/1.15 var(--f-label); letter-spacing: 0.08em; color: var(--hud-label); }
 
-/* Всплывающая панель оружия (имя, урон, ВСЕ хваты 1р/2р/Об/Бл/Мх, профили, приклад) */
+/* Всплывающая панель оружия (имя, урон, ВСЕ хваты 1р/2р/Об/Бл/Кл/Мх, профили, приклад) */
 .whx-sock-pop {
   display: none;
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 14px);
+  bottom: calc(100% + 12px);
   transform: translateX(-50%);
-  min-width: 215px;
-  max-width: 275px;
-  padding: 7px 9px;
-  z-index: 12;
-  border-radius: 4px;
-  border: 1.5px solid color-mix(in srgb, var(--brass) 78%, #000);
+  min-width: 232px;
+  max-width: 288px;
+  padding: 8px 9px;
+  z-index: 16;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--brass) 64%, #000);
   background:
     url("../../assets/rogue-trader/ui/rt-hud-plate-bg.webp") center / 200px repeat,
-    linear-gradient(180deg, var(--rt-plate-2, #15211b), var(--rt-shell-0, #060908));
+    linear-gradient(180deg, rgba(16, 22, 30, 0.96), rgba(6, 9, 14, 0.98));
   background-blend-mode: soft-light, normal;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 240, 200, 0.22);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.94), inset 0 1px 0 rgba(255, 240, 200, 0.14);
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 .whx-sock-pop::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
+  left: -18px;
+  right: -18px;
   top: 100%;
-  height: 18px;
+  height: 24px;
 }
 .whx-socket:hover .whx-sock-pop,
 .whx-socket:focus-within .whx-sock-pop {
   display: flex;
 }
-.whx-sp-h { display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--hud-line); padding-bottom: 4px; }
-.whx-sp-h b { font: 700 13px/1.15 var(--f-engrave); letter-spacing: 0.04em; color: var(--hud-ink-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.whx-sp-h small { font: 600 10px/1.1 var(--f-data); color: var(--hud-label); }
+.whx-sp-h { display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--hud-line); padding-bottom: 5px; }
+.whx-sp-h b { font: 700 13px/1.15 var(--f-label); letter-spacing: 0.02em; color: var(--hud-ink-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.whx-sp-h small { font: 600 10px/1.15 var(--f-data); color: var(--hud-label); }
 .whx-sp-row { display: flex; gap: 4px; }
 .whx-sp-fire {
-  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 25px; padding: 0 8px;
-  border-radius: 3px; cursor: pointer; text-decoration: none;
-  border: 1px solid var(--hc);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 30%, #111), color-mix(in srgb, var(--hc) 11%, #050709));
-  color: var(--hud-ink-hi); font: 700 11px/1 var(--f-engrave); letter-spacing: 0.1em;
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 8px;
+  border-radius: 2px; cursor: pointer; text-decoration: none;
+  border: 1px solid color-mix(in srgb, var(--hc) 74%, #000);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 28%, #12171e), color-mix(in srgb, var(--hc) 12%, #06080c));
+  color: var(--hud-ink-hi); font: 700 11px/1 var(--f-label); letter-spacing: 0.08em;
+  text-shadow: 0 1px 2px #000;
 }
 .whx-sp-fire b { font-family: var(--f-data); }
-.whx-sp-fire:hover { box-shadow: 0 0 10px color-mix(in srgb, var(--hc) 62%, transparent); }
+.whx-sp-fire:hover { border-color: var(--hc); box-shadow: 0 0 9px color-mix(in srgb, var(--hc) 48%, transparent); }
 .whx-sp-mini {
-  width: 26px; height: 25px; display: grid; place-items: center; border-radius: 3px; cursor: pointer; text-decoration: none;
-  border: 1px solid var(--hud-line); background: rgba(0, 0, 0, 0.52); color: var(--hud-label);
+  width: 26px; height: 26px; display: grid; place-items: center; border-radius: 2px; cursor: pointer; text-decoration: none;
+  border: 1px solid var(--hud-btn-rim); background: rgba(0, 0, 0, 0.52); color: var(--hud-label);
 }
 .whx-sp-mini:hover { border-color: var(--brass-hi); background: color-mix(in srgb, var(--brass) 18%, rgba(0, 0, 0, 0.6)); }
+
+/* Секция выбора хвата / профиля при наведении на оружие */
+.whx-sp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--hud-line) 70%, transparent);
+}
+.whx-sp-lbl {
+  font: 700 9px/1 var(--f-label);
+  letter-spacing: 0.14em;
+  color: var(--hud-label);
+  text-transform: uppercase;
+}
+.whx-grip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.whx-grip-btn {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 6px 2px 4px;
+  border-radius: 2px;
+  border: 1px solid var(--hud-btn-rim);
+  background: linear-gradient(180deg, rgba(16, 22, 30, 0.66), rgba(6, 9, 14, 0.84));
+  color: var(--hud-ink);
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.whx-grip-btn:hover {
+  border-color: var(--brass-hi);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brass) 16%, rgba(16, 22, 30, 0.84)), rgba(6, 9, 14, 0.92));
+  color: var(--hud-ink-hi);
+}
+.whx-grip-btn.on {
+  border-color: color-mix(in srgb, var(--brass-hi) 82%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brass) 24%, rgba(20, 26, 34, 0.92)), color-mix(in srgb, var(--brass) 10%, rgba(8, 11, 16, 0.96)));
+  box-shadow: inset 2px 0 0 var(--brass-hi), inset 0 1px 0 rgba(255, 244, 210, 0.12);
+  color: var(--hud-ink-hi);
+}
+.whx-grip-tag {
+  display: inline-grid;
+  place-items: center;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--hud-btn-rim) 85%, transparent);
+  background: rgba(0, 0, 0, 0.56);
+  font: 700 9.5px/1 var(--f-data);
+  color: var(--hud-label);
+}
+.whx-grip-btn.on .whx-grip-tag {
+  background: linear-gradient(180deg, var(--brass-hi), var(--brass));
+  border-color: var(--brass-hi);
+  color: #120d05;
+}
+.whx-grip-name {
+  font: 600 10.5px/1.15 var(--f-label);
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.whx-grip-fx {
+  font: 600 9.5px/1.1 var(--f-data);
+  color: var(--hud-label);
+  white-space: nowrap;
+}
+.whx-grip-btn.on .whx-grip-fx {
+  color: var(--brass-hi);
+}
+.whx-sp-grip-one {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--hud-line) 70%, transparent);
+  font: 600 10px/1.15 var(--f-label);
+  color: var(--hud-label);
+}
+.whx-sp-grip-one b { color: var(--hud-ink); font-weight: 600; }
 .whx-sp-opts { display: flex; flex-wrap: wrap; gap: 3px; }
 .whx-opt {
-  display: inline-grid; place-items: center; height: 20px; padding: 0 6px; border-radius: 2px;
-  font: 600 9.5px var(--f-data); color: var(--hud-ink);
-  border: 1px solid var(--hud-line); background: rgba(0, 0, 0, 0.52); cursor: pointer; text-decoration: none;
+  display: inline-grid; place-items: center; height: 21px; padding: 0 7px; border-radius: 2px;
+  font: 600 10px var(--f-data); color: var(--hud-ink);
+  border: 1px solid var(--hud-btn-rim); background: rgba(0, 0, 0, 0.52); cursor: pointer; text-decoration: none;
 }
 .whx-opt:hover { border-color: var(--brass-hi); color: var(--hud-ink-hi); }
 .whx-opt.on { color: #120d05; background: linear-gradient(180deg, var(--brass-hi), var(--brass)); border-color: var(--brass-hi); }
