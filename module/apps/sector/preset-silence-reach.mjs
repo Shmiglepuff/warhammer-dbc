@@ -13,6 +13,7 @@ import {
 } from "./state-storage.mjs";
 import { sceneGroups, createGroup, setGroupColor, addSceneToGroup } from "../../constants/scene-nexus.mjs";
 import { ensureTwilightHookNPCs } from "./twilight-hook-npcs.mjs";
+import { resolveCelestialBodyIcon, HUD_ICON_DIR } from "../../helpers/hud-icons.mjs";
 
 const docId = () => foundry.utils.randomID(16);
 const rid = docId;
@@ -23,6 +24,8 @@ const SECTOR_DESC =
   "Отрезанный Великим Разломом клин Восточного Рубежа между Звёздами Сомниум, Внешними Марками Ультима и мёртвой кромкой Звёзд Упырей. Свет Астрономикона сюда не доходит; бывшие имперские ульи и кузни держатся на страхе, клятвах и редких конвоях, а в тенях между рваными течениями варпа охотятся корсары, ксеносы и древние призраки забытых войн.";
 
 const SYS_IMG = "systems/warhammer-dbc/assets/map-icons/system.svg";
+const starSystemImg = (cls) =>
+  `${HUD_ICON_DIR}/star/${(cls === "blackHole" || cls === "protostar") ? "star-warp.webp" : "star-sun.webp"}`;
 const HOOK_ART = {
   exterior: "systems/warhammer-dbc/assets/sector/locations/twilight-hook/exterior.webp",
   docks:    "systems/warhammer-dbc/assets/sector/locations/twilight-hook/docks.webp",
@@ -149,12 +152,13 @@ const ZONES = [
   }
 ];
 
-// Внешние картографические подписи — вынесены чисто в тёмную рамку ЗА контуром сектора!
+// Внешние картографические подписи — вынесены чисто в тёмную рамку ЗА контуром сектора
+// (левая верхняя смещена правее картуша «Предел Безмолвия», чтобы никогда не перекрываться им).
 const LABELS = [
-  { text: "← Внешние Марки Ультима", x: 335, y: 58, size: 14, color: "#9eb4dc", desc: "К западу тянутся разорённые системы древнего восточного фронтира — исторического театра Трамасского крестового похода." },
-  { text: "Звёзды Упырей →", x: 1655, y: 66, size: 15, color: "#9ec29d", desc: "За северо-восточной границей лежит запретная бездна Звёзд Упырей — владения древних ужасов, падальщиков и ксеносов." },
+  { text: "← Внешние Марки Ультима", x: 640, y: 66, size: 14, color: "#9eb4dc", desc: "К западу тянутся разорённые системы древнего восточного фронтира — исторического театра Трамасского крестового похода." },
+  { text: "Звёзды Упырей →", x: 1645, y: 66, size: 15, color: "#9ec29d", desc: "За северо-восточной границей лежит запретная бездна Звёзд Упырей — владения древних ужасов, падальщиков и ксеносов." },
   { text: "К Звёздам Сомниум →", x: 1615, y: 1152, size: 14, color: "#deb584", desc: "За Шрамом Сомниум лежат Звёзды Сомниум и далёкий край Пятой Сферы Расширения Тау." },
-  { text: "↑ Отрог Цикатрикс Маледиктум", x: 420, y: 1158, size: 14, color: "#df7a7a", desc: "Великий Разлом отрезал Предел Безмолвия от Терры и света Астрономикона." }
+  { text: "↑ Отрог Цикатрикс Маледиктум", x: 460, y: 1156, size: 14, color: "#df7a7a", desc: "Великий Разлом отрезал Предел Безмолвия от Терры и света Астрономикона." }
 ];
 
 // Соответствие прежних имён новым для аккуратной миграции без дублей.
@@ -175,30 +179,38 @@ const emptyRes = (o = {}) => ({
 const imp = (name, cat, desc, res = {}, { hidden = false, secret = false } = {}) => ({
   id: rid(), name, cat, desc, res, hidden, secret
 });
-const starBody = (id, name, starClass, { starGroup = 0, orbitalFeatures = "" } = {}) => ({
-  _id: id, type: "celestialBody", name,
-  system: { bodyType: "star", starClass, parentId: "", starGroup, scouted: true, orbitalFeatures }
-});
-const body = (id, name, sys = {}, extra = {}) => ({
-  _id: (id && id.length === 16) ? id : docId(), type: "celestialBody", name,
-  ...(extra.img ? { img: extra.img } : {}),
-  ...(extra.flags ? { flags: extra.flags } : {}),
-  system: {
-    bodyType: "planet", zone: "primaryBiosphere", parentId: "",
-    scouted: true, revealed: false, signal: false,
-    improvements: sys.improvements || [],
-    ...sys,
-    resources: emptyRes(sys.resources),
-    defense: { weapons: "", garrison: "", patrols: "", strength: "", notes: "", ...(sys.defense || {}) },
-    population: { species: "", size: "", notes: "", ...(sys.population || {}) }
-  }
-});
+const starBody = (id, name, starClass, { starGroup = 0, orbitalFeatures = "" } = {}) => {
+  const item = {
+    _id: id, type: "celestialBody", name,
+    system: { bodyType: "star", starClass, parentId: "", starGroup, scouted: true, orbitalFeatures }
+  };
+  item.img = resolveCelestialBodyIcon(item);
+  return item;
+};
+const body = (id, name, sys = {}, extra = {}) => {
+  const item = {
+    _id: (id && id.length === 16) ? id : docId(), type: "celestialBody", name,
+    ...(extra.flags ? { flags: extra.flags } : {}),
+    system: {
+      bodyType: "planet", zone: "primaryBiosphere", parentId: "",
+      scouted: true, revealed: false, signal: false,
+      improvements: sys.improvements || [],
+      ...sys,
+      resources: emptyRes(sys.resources),
+      defense: { weapons: "", garrison: "", patrols: "", strength: "", notes: "", ...(sys.defense || {}) },
+      population: { species: "", size: "", notes: "", ...(sys.population || {}) }
+    }
+  };
+  item.img = extra.img || resolveCelestialBodyIcon(item);
+  return item;
+};
 
 /** Полный каталог 19 звёздных систем сектора «Предел Безмолвия». */
 export function buildSilenceReachBlueprint() {
   const mkSys = (key, spec) => {
     const starId = docId();
     const bodies = spec.buildBodies(starId);
+    const primaryStar = bodies.find(b => b.system?.bodyType === "star");
     return {
       key,
       name: spec.name,
@@ -209,7 +221,7 @@ export function buildSilenceReachBlueprint() {
       actorData: {
         name: spec.name,
         type: "starSystem",
-        img: SYS_IMG,
+        img: starSystemImg(primaryStar?.system?.starClass),
         ownership: { default: (spec.discovered ?? true) ? CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER : CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE },
         system: {
           sector: SECTOR_NAME,
@@ -1274,9 +1286,9 @@ const ensureActorFolder = (name, parent = null) =>
 async function ensureTwilightHookJournal() {
   const folder = await ensureFolder(SECTOR_NAME, "JournalEntry", null, "#3a2e1a");
   const artBlock = (src, caption) =>
-    `<figure style="margin:0 0 14px;border:1px solid rgba(196,162,96,.45);background:#05060a;padding:4px;">`
+    `<figure style="margin:0 0 14px;border:1px solid var(--cs-rim, rgba(196,162,96,.48));background:var(--cs-bg-0, #05060a);padding:4px;box-shadow:0 6px 18px rgba(0,0,0,.65);">`
     + `<img src="${src}" alt="${caption}" style="width:100%;height:auto;display:block;border:none;"/>`
-    + `<figcaption style="padding:5px 8px 3px;font-size:12px;font-style:italic;color:#c9b88e;text-align:center;">${caption}</figcaption></figure>`;
+    + `<figcaption style="padding:5px 8px 3px;font-size:12px;font-style:italic;color:var(--cs-ink, #d8d0b8);text-align:center;">${caption}</figcaption></figure>`;
 
   const pages = [
     {
@@ -1576,6 +1588,9 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
         "system.description": sys.actorData.system.description,
         "system.gmNotes": sys.actorData.system.gmNotes
       };
+      if (!existing.img || existing.img === SYS_IMG || existing.img.endsWith("/system.svg") || existing.img.endsWith("/mystery-man.svg")) {
+        sysPatch.img = sys.actorData.img;
+      }
       if (sys.key === "twilight_den" && stationJournal) sysPatch["system.journalUuid"] = stationJournal.uuid;
       toUpdate.push(sysPatch);
       // Аккуратно обновляем переименованные звёзды/тела и пиратскую станцию внутри существующего актёра
@@ -1597,7 +1612,11 @@ export async function installSilenceReachSector({ confirm = true } = {}) {
             ...(stationJournal ? { [`flags.${NS}.journalUuid`]: stationJournal.uuid } : {})
           });
         } else if (itemRenames[it.name]) {
-          itemUps.push({ _id: it.id, name: itemRenames[it.name] });
+          const patch = { _id: it.id, name: itemRenames[it.name] };
+          if (!it.img || /^icons\/svg\/|assets\/map-icons\//i.test(it.img)) patch.img = resolveCelestialBodyIcon(it);
+          itemUps.push(patch);
+        } else if (!it.img || /^icons\/svg\/|assets\/map-icons\//i.test(it.img)) {
+          itemUps.push({ _id: it.id, img: resolveCelestialBodyIcon(it) });
         }
       }
       if (itemUps.length) await existing.updateEmbeddedDocuments("Item", itemUps);

@@ -941,6 +941,9 @@ export function resolveCelestialBodyIcon(item, { folderHint = "" } = {}) {
   if (wc === "hive" || /улей|уль|hive/i.test(ctx)) {
     return `${HUD_ICON_DIR}/star/star-hive.webp`;
   }
+  if (clim === "burning" || /вулкан|лавов|опал[её]н|выжжен|магм|volcanic|lava|scorched|magma/i.test(ctx)) {
+    return `${HUD_ICON_DIR}/star/star-death.webp`;
+  }
   if (atm === "toxic" || atm === "corrosive" || /токсич|кислот|ядовит|чумн|гнил|химич|toxic|acid|corrosive|chem/i.test(ctx)) {
     return `${HUD_ICON_DIR}/star/star-toxic.webp`;
   }

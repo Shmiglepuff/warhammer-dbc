@@ -1252,3 +1252,70 @@ test("Total audit regression guard: Parry/Dodge verdict, Cyrillic regexes, Psy/T
   }
   assert.deepEqual(cyrTraps, [], `Found broken Cyrillic regexes using \\b or \\w: ${cyrTraps.join(", ")}`);
 });
+
+test("7-theme Rogue Trader sector map reliquary & Silence Reach preset assets and CSS invariants", () => {
+  const entryCss = fs.readFileSync(path.join(ROOT_DIR, "styles/warhammer-dbc.css"), "utf8");
+  const polishIdx = entryCss.indexOf('url("sector-polish.css")');
+  const relIdx = entryCss.indexOf('url("cog/cog-sector-reliquary.css")');
+  assert.ok(polishIdx > 0 && relIdx > polishIdx, "cog/cog-sector-reliquary.css must be imported AFTER sector-polish.css");
+
+  const relCssPath = path.join(ROOT_DIR, "styles/cog/cog-sector-reliquary.css");
+  const relCss = fs.readFileSync(relCssPath, "utf8");
+  for (const sel of [
+    "#wh-sector",
+    "html.wh-theme-night #wh-sector",
+    "html.wh-theme-chaos #wh-sector",
+    "html.wh-theme-chaos.wh-accent-nurgle #wh-sector",
+    "html.wh-theme-chaos.wh-accent-tzeentch #wh-sector",
+    "html.wh-theme-chaos.wh-accent-slaanesh #wh-sector",
+    "html.wh-theme-chaos.wh-accent-undivided #wh-sector"
+  ]) {
+    assert.ok(relCss.includes(sel), `cog-sector-reliquary.css must theme ${sel}`);
+  }
+
+  for (const m of relCss.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+    const raw = m[1];
+    if (/^(?:data:|https?:)/i.test(raw)) continue;
+    const resolved = path.resolve(path.dirname(relCssPath), raw.split("?")[0]);
+    assert.ok(fs.existsSync(resolved), `Missing sector reliquary CSS asset: ${raw} -> ${resolved}`);
+  }
+
+  const baseSectorCss = fs.readFileSync(path.join(ROOT_DIR, "styles/cog/cog-sector.css"), "utf8");
+  assert.ok(!/\.px-acq-banner b[^}]*Consolas/i.test(baseSectorCss), "cog-sector.css must not hardcode Consolas on .px-acq-banner b");
+
+  for (const rel of [
+    "assets/rogue-trader/ui/rt-sector-nebula.webp",
+    "assets/rogue-trader/ui/rt-compass-rose.webp"
+  ]) {
+    assert.ok(fs.existsSync(path.join(ROOT_DIR, rel)), `Missing sector art asset: ${rel}`);
+  }
+
+  const backdropSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/map-backdrop.mjs"), "utf8");
+  assert.ok(backdropSrc.includes("rt-sector-nebula.webp"), "map-backdrop.mjs must use rt-sector-nebula.webp");
+
+  const drawerSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector-drawer.mjs"), "utf8");
+  assert.ok(drawerSrc.includes("rt-compass-rose.webp"), "sector-drawer.mjs must wire rt-compass-rose.webp");
+
+  const srSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/preset-silence-reach.mjs"), "utf8");
+  assert.ok(srSrc.includes("resolveCelestialBodyIcon") && srSrc.includes("star-sun.webp") && srSrc.includes("star-warp.webp"), "preset-silence-reach.mjs must assign painted star-*.webp icons");
+  assert.ok(/Внешние Марки Ультима",\s*x:\s*6\d\d/.test(srSrc), "Silence Reach top-left external label must clear the cartouche (x >= 600)");
+  for (const m of srSrc.matchAll(/systems\/warhammer-dbc\/(assets\/[^"'`\s]+?\.webp)/g)) {
+    assert.ok(fs.existsSync(path.join(ROOT_DIR, m[1])), `Missing Silence Reach asset: ${m[1]}`);
+  }
+
+  const sysLookSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/system-look.mjs"), "utf8");
+  assert.ok(sysLookSrc.includes("resolveCelestialBodyIcon") && sysLookSrc.includes("rt-sector-nebula.webp"), "system-look.mjs must use painted planets and Rogue Trader nebula backdrop");
+
+  const sysRenSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/system-render.mjs"), "utf8");
+  assert.ok(sysRenSrc.includes("pl-art") && sysRenSrc.includes("art-sun") && sysRenSrc.includes("ix-planet-card") && sysRenSrc.includes("--ang:"), "system-render.mjs must render painted planets/suns, dossier showcase, and quadrant spread");
+});
+
+test("resolveCelestialBodyIcon prioritizes molten lava worlds over corrosive fumes", async () => {
+  const { resolveCelestialBodyIcon } = await import("../module/helpers/hud-icons.mjs");
+  const renos1 = resolveCelestialBodyIcon({
+    name: "Рэнос I",
+    type: "celestialBody",
+    system: { bodyType: "planet", climate: "burning", atmosphereType: "corrosive", worldEnv: "dead" }
+  });
+  assert.ok(renos1.endsWith("/star/star-death.webp"), `Expected lava world star-death.webp, got ${renos1}`);
+});

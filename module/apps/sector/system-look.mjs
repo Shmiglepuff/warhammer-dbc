@@ -4,9 +4,13 @@
 import { BODY_TYPES, ZONES, WORLD_CLASSES } from "../../constants/star-system.mjs";
 import { ownerInfo } from "../../constants/star-view.mjs";
 import { esc } from "../../helpers/html.mjs";
+import { resolveCelestialBodyIcon, HUD_ICON_DIR } from "../../helpers/hud-icons.mjs";
+
+const routePath = p => globalThis.foundry?.utils?.getRoute?.(p) ?? `/${String(p || "").replace(/^\/+/, "")}`;
 
 // Абсолютный путь: url() внутри CSS-переменной иначе разрешается от файла стилей.
-export const ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/sector") ?? "/systems/warhammer-dbc/assets/sector";
+export const ART = routePath("systems/warhammer-dbc/assets/sector");
+export const NEBULA_BG = routePath("systems/warhammer-dbc/assets/rogue-trader/ui/rt-sector-nebula.webp");
 export const C = 1400;
 export const CX = 700;
 export const CY = 700;
@@ -26,18 +30,34 @@ export const STAR_TINT = {
   protostar: "#c2709a", variable: "#d9b26a"
 };
 export const STAR_SIZE = {
-  yellowDwarf: 78, orangeDwarf: 70, redDwarf: 54, whiteStar: 84, blueGiant: 128, redGiant: 140,
-  supergiant: 156, whiteDwarf: 30, neutronStar: 22, pulsar: 24, blackHole: 70, flareStar: 60,
-  protostar: 90, variable: 76
+  yellowDwarf: 94, orangeDwarf: 86, redDwarf: 76, whiteStar: 98, blueGiant: 128, redGiant: 138,
+  supergiant: 152, whiteDwarf: 48, neutronStar: 42, pulsar: 46, blackHole: 92, flareStar: 78,
+  protostar: 100, variable: 88
 };
 export const STAR_TEX = {
   yellowDwarf: "yellow", orangeDwarf: "orange", redDwarf: "red", whiteStar: "white", blueGiant: "blue",
   redGiant: "red", supergiant: "yellow", whiteDwarf: "white", neutronStar: "white", pulsar: "blue",
   blackHole: "violet", flareStar: "orange", protostar: "violet", variable: "yellow"
 };
+export const STAR_FILTER = {
+  yellowDwarf: "hue-rotate(12deg) brightness(1.10) saturate(1.06)",
+  orangeDwarf: "none",
+  redDwarf:    "hue-rotate(-14deg) saturate(1.24) brightness(0.92)",
+  redGiant:    "hue-rotate(-18deg) saturate(1.30) brightness(0.98)",
+  blueGiant:   "hue-rotate(188deg) saturate(1.18) brightness(1.14)",
+  whiteStar:   "saturate(0.18) brightness(1.34) contrast(1.06)",
+  whiteDwarf:  "hue-rotate(196deg) saturate(0.32) brightness(1.28)",
+  supergiant:  "hue-rotate(18deg) brightness(1.20) saturate(1.12)",
+  neutronStar: "hue-rotate(174deg) saturate(0.95) brightness(1.30)",
+  pulsar:      "hue-rotate(162deg) saturate(1.15) brightness(1.28)",
+  protostar:   "hue-rotate(-46deg) saturate(1.32) brightness(1.02)",
+  flareStar:   "hue-rotate(-6deg) saturate(1.34) brightness(1.08)",
+  variable:    "hue-rotate(8deg) saturate(1.14) brightness(1.06)",
+  blackHole:   "saturate(1.18) brightness(1.04)"
+};
 
 export const ORBITING = new Set(["planet", "gasGiant", "asteroidBelt", "station"]);
-export const SIZE_PX = { lowDensity: 20, small: 24, large: 31, vast: 38, gargantuan: 46 };
+export const SIZE_PX = { lowDensity: 26, small: 30, large: 38, vast: 44, gargantuan: 52 };
 export const MANDEVILLE_ART = `${ART}/sprites/mandeville-0.webp`;
 export const CLOUD_SPRITE = {
   asteroidField: h => `${ART}/sprites/asteroids-${h % 3}.webp?v=2`,
@@ -130,12 +150,26 @@ export function bodyLook(s, id = "") {
 
 export function bodySize(sys, main, isMoon = false) {
   const t = sys.bodyType;
-  if (t === "gasGiant") return sys.bodySize === "gargantuan" ? 48 : 40;
-  if (t === "moon") return Math.max(10, Math.round((SIZE_PX[sys.bodySize] || 20) * 0.5));
-  if (t === "station") return isMoon ? 24 : 38;
-  if (t === "derelict") return isMoon ? 26 : 44;
-  if (t === "warpGate" || t === "anomaly") return isMoon ? 24 : 40;
-  return (SIZE_PX[sys.bodySize] || 26) + (main ? 6 : 0);
+  if (t === "gasGiant") return sys.bodySize === "gargantuan" ? 64 : 56;
+  if (t === "moon") return Math.max(15, Math.round((SIZE_PX[sys.bodySize] || 24) * 0.58));
+  if (t === "station") return isMoon ? 28 : 44;
+  if (t === "derelict") return isMoon ? 28 : 46;
+  if (t === "warpGate" || t === "anomaly") return isMoon ? 26 : 42;
+  return (SIZE_PX[sys.bodySize] || 32) + (main ? 10 : 4);
+}
+
+/** Живописный спрайт планеты, луны, газового гиганта или звезды из набора Rogue Trader (16 видов). */
+export function planetSprite(b, isGM) {
+  if (masked(b, isGM)) return `${ART}/sprites/signal-0.webp`;
+  const s = b?.system || {};
+  if (isStar(b)) {
+    const fn = s.starClass === "blackHole" ? "star-warp.webp" : "star-sun.webp";
+    return routePath(`${HUD_ICON_DIR}/star/${fn}`);
+  }
+  if (["planet", "moon", "gasGiant"].includes(s.bodyType)) {
+    return routePath(resolveCelestialBodyIcon(b));
+  }
+  return objectSprite(b, isGM);
 }
 
 /** Выбор тематического арта (WebP-спрайта) для любого не-планетного объекта системы. */
@@ -176,9 +210,9 @@ export function objectSprite(b, isGM) {
   return `${ART}/sprites/signal-0.webp`;
 }
 
-/** Фон слоя (туманность) — по зерну системы. */
-export function systemBackdrop(actorId) {
-  return `${ART}/bg-system-${hashStr(actorId) % 4}.webp`;
+/** Фон слоя (туманность Rogue Trader) — единое полотно с 7-темной цветокоррекцией. */
+export function systemBackdrop(_actorId) {
+  return NEBULA_BG;
 }
 
 /** Подпись для карточки у курсора: data-атрибуты. */
@@ -189,13 +223,12 @@ export function hoverAttrs(b, isGM, extra = "") {
   return `data-hn="${esc(mk ? "Неопознанный сигнал" : b.name)}" data-ht="${esc(sub)}" data-ho="${esc(own?.label || "")}" data-hk="${own?.key || ""}"${extra}`;
 }
 
-/** Мини-сфера или арт-иконка тела для шапки досье и списков. */
+/** Живописная арт-иконка тела для шапки досье, списков и карточек Протектората. */
 export function bodyIcon(b, isGM) {
   const s = b.system;
-  if (isStar(b)) return `<span class="sv-ico sun" style="--c:${STAR_TINT[s.starClass] || "#e9c46a"};--tex:url('${ART}/planets/star-${STAR_TEX[s.starClass] || "yellow"}.webp')"><i class="sh"></i></span>`;
-  if (masked(b, isGM) || !["planet", "moon", "gasGiant"].includes(s.bodyType)) {
-    return `<span class="sv-ico spr"><img src="${objectSprite(b, isGM)}" alt=""/></span>`;
+  if (isStar(b)) {
+    const sf = STAR_FILTER[s.starClass] || "none";
+    return `<span class="sv-ico spr sun-ico" style="--c:${STAR_TINT[s.starClass] || "#e9c46a"};--sf:${sf}"><img src="${planetSprite(b, isGM)}" alt=""/></span>`;
   }
-  const lk = bodyLook(s, b.id);
-  return `<span class="sv-ico" style="--tex:url('${lk.tex}');--atm:${lk.atm || "transparent"}"><i class="sh"></i></span>`;
+  return `<span class="sv-ico spr"><img src="${planetSprite(b, isGM)}" alt=""/></span>`;
 }

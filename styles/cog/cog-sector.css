@@ -1107,7 +1107,7 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
   border: 1px solid rgba(var(--cr-d9bd7a), 0.5); background: linear-gradient(180deg, rgba(var(--cr-d9bd7a), 0.14), rgba(0, 0, 0, 0.5)); }
 .px-acq-banner > div { display: flex; flex-direction: column; align-items: center; }
 .px-acq-banner small { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--bone-dim); }
-.px-acq-banner b { font: 700 26px/1.1 Consolas, monospace; color: var(--brass-hi); }
+.px-acq-banner b { font: 700 26px/1.1 var(--cs-f-num, var(--wf-data, "WH Tektur", sans-serif)); color: var(--brass-hi); }
 .px-acq-banner .arrow { font-size: 20px; color: var(--brass); }
 .px-dlg-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 

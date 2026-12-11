@@ -50,6 +50,8 @@ export function initSectorDrawer() {
   el.id = EL_ID;
   el.className = "wh-sector";
   document.body.appendChild(el);
+  const compassImg = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp")
+    ?? "/systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp";
   el.innerHTML = `
     <a class="sx-handle sx-winged" data-act="toggle" data-tooltip="Картограф сектора">
       <span class="sx-wing is-left" aria-hidden="true"></span>
@@ -72,12 +74,10 @@ export function initSectorDrawer() {
           <svg class="sx-map" xmlns="http://www.w3.org/2000/svg"></svg>
           <div class="sx-sysview"></div>
           <div class="sv-hover sx-hovercard"></div>
-          <svg class="sx-compass" viewBox="-50 -50 100 100" aria-hidden="true">
-            <circle class="rim" r="38"/><circle class="rim dash" r="44"/><circle class="rim" r="12"/>
-            <path class="ray" d="M0-46 6-6 0 0Z"/><path class="ray dk" d="M0-46-6-6 0 0Z"/><path class="ray" d="M0 46-6 6 0 0Z"/><path class="ray dk" d="M0 46 6 6 0 0Z"/>
-            <path class="ray" d="M46 0 6 6 0 0Z"/><path class="ray dk" d="M46 0 6-6 0 0Z"/><path class="ray" d="M-46 0-6-6 0 0Z"/><path class="ray dk" d="M-46 0-6 6 0 0Z"/>
-            <path class="ray" d="M0-24 3-3 24 0 3 3 0 24-3 3-24 0-3-3Z" transform="rotate(45)" opacity=".5"/>
-            <text y="-30">С</text><text y="36">Ю</text><text x="33" y="3">В</text><text x="-33" y="3">З</text>
+          <svg class="sx-compass" viewBox="-60 -60 120 120" aria-hidden="true">
+            <circle class="rim dash" r="52"/>
+            <image class="compass-art" href="${esc(compassImg)}" x="-45" y="-45" width="90" height="90" preserveAspectRatio="xMidYMid meet"/>
+            <text y="-49">С</text><text y="56">Ю</text><text x="51" y="3.5">В</text><text x="-51" y="3.5">З</text>
           </svg>
           <div class="sx-cartouche"></div><div class="sx-overlays"></div><div class="sx-ruler-slot"></div><div class="sx-mapctl"><a data-act="map-zoom" data-z="0.78" data-tooltip="Приблизить"><i class="fa-solid fa-plus"></i></a><a data-act="map-zoom" data-z="1.28" data-tooltip="Отдалить"><i class="fa-solid fa-minus"></i></a><a data-act="map-fit" data-tooltip="Показать весь сектор"><i class="fa-solid fa-expand"></i></a></div><div class="sx-legend"></div><div class="sx-hint"></div>
         </div>

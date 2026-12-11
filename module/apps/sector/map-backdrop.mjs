@@ -4,8 +4,8 @@
 import { W, H, STAR_COLOR, D, atlasRaw, atlasSize } from "./state-storage.mjs";
 import { smoothPath, rng } from "./geometry.mjs";
 
-export const SECTOR_BG = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/sector/bg-sector.webp")
-  ?? "/systems/warhammer-dbc/assets/sector/bg-sector.webp";
+export const SECTOR_BG = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/ui/rt-sector-nebula.webp")
+  ?? "/systems/warhammer-dbc/assets/rogue-trader/ui/rt-sector-nebula.webp";
 
 export const STAR_SCALE = {
   blueGiant: 1.35, redGiant: 1.35, supergiant: 1.45, whiteStar: 1.1, yellowDwarf: 1, orangeDwarf: 0.95, redDwarf: 0.82,
@@ -36,16 +36,21 @@ export function starfieldSvg(w, h) {
   const hit = _starCache.get(key);
   if (hit !== undefined) return hit;
   const r = rng(40042), out = [];
-  const tints = ["#fff7e2", "#e8eefc", "#f3d5a5", "#c8d9f2", "#e6c3b0"];
-  const count = Math.max(120, Math.min(520, Math.round(165 * (w * h) / (W * H))));
-  const mx = Math.round(w * 0.11), my = Math.round(h * 0.13);
+  const tints = ["#fff8e6", "#d8e8ff", "#f6d8a8", "#bfe6dc", "#e8c6b8", "#c4d6ff"];
+  const count = Math.max(240, Math.min(760, Math.round(310 * (w * h) / (W * H))));
+  const mx = Math.round(w * 0.24), my = Math.round(h * 0.26);
   for (let i = 0; i < count; i++) {
     const x = Math.round(-mx + r() * (w + mx * 2));
     const y = Math.round(-my + r() * (h + my * 2));
-    const rad = (0.55 + Math.pow(r(), 2.4) * 1.45).toFixed(2);
-    const op = (0.14 + r() * 0.44).toFixed(2);
+    const bright = r() > 0.92;
+    const rad = (bright ? (1.25 + r() * 1.15) : (0.45 + Math.pow(r(), 2.2) * 1.15)).toFixed(2);
+    const op = (bright ? (0.48 + r() * 0.36) : (0.14 + r() * 0.42)).toFixed(2);
     const fill = tints[Math.floor(r() * tints.length)];
     out.push(`<circle cx="${x}" cy="${y}" r="${rad}" fill="${fill}" opacity="${op}"/>`);
+    if (bright && r() > 0.45) {
+      const sp = (Number(rad) * 3.1).toFixed(1);
+      out.push(`<path d="M${x - sp} ${y}H${x + Number(sp)}M${x} ${y - sp}V${y + Number(sp)}" stroke="${fill}" stroke-opacity="${(Number(op) * 0.42).toFixed(2)}" stroke-width="0.6"/>`);
+    }
   }
   return putCache(_starCache, key, out.join(""));
 }
@@ -68,6 +73,14 @@ export function astrolabeSvg(w, h) {
     const x1 = (cx + Math.cos(rad) * rMin).toFixed(1), y1 = (cy + Math.sin(rad) * rMin).toFixed(1);
     const x2 = (cx + Math.cos(rad) * rOuter).toFixed(1), y2 = (cy + Math.sin(rad) * rOuter).toFixed(1);
     parts.push(`<line class="ray" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`);
+  }
+  const rDial = rMax * 0.74;
+  for (let a = 0; a < 360; a += 10) {
+    const rad = a * Math.PI / 180;
+    const len = a % 30 === 0 ? 11 : 5;
+    const x1 = (cx + Math.cos(rad) * (rDial - len)).toFixed(1), y1 = (cy + Math.sin(rad) * (rDial - len)).toFixed(1);
+    const x2 = (cx + Math.cos(rad) * (rDial + len)).toFixed(1), y2 = (cy + Math.sin(rad) * (rDial + len)).toFixed(1);
+    parts.push(`<line class="dial-tick${a % 30 === 0 ? " maj" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`);
   }
   for (let x = 200; x < w; x += 200) {
     for (let y = 200; y < h; y += 200) {

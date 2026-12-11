@@ -11,18 +11,19 @@ import {
 } from "../../constants/star-view.mjs";
 import { esc } from "../../helpers/html.mjs";
 import {
-  ART, C, CX, CY, ZONE_BANDS, ZONE_ORDER, STAR_TINT, STAR_SIZE, STAR_TEX,
+  ART, C, CX, CY, ZONE_BANDS, ZONE_ORDER, STAR_TINT, STAR_SIZE, STAR_FILTER,
   MANDEVILLE_ART, CLOUD_SPRITE, rng, hashStr, isStar, masked, bodyLook,
-  bodySize, orbitDur, phaseDelay, objectSprite, hoverAttrs, bodyIcon
+  bodySize, orbitDur, phaseDelay, objectSprite, planetSprite, hoverAttrs, bodyIcon
 } from "./system-look.mjs";
 import { layoutSystem } from "./system-layout.mjs";
 
 function sunHTML(st, extraCls = "") {
   const sc = st?.system.starClass || "yellowDwarf";
-  const col = STAR_TINT[sc] || "#e9c46a", d = STAR_SIZE[sc] || 70;
-  const tex = `${ART}/planets/star-${STAR_TEX[sc] || "yellow"}.webp`;
-  return `<div class="sv-sun k-${sc} ${extraCls}" data-body="${st?.id || ""}" data-hn="${esc(st?.name || "Звезда")}" data-ht="${esc(STAR_CLASSES[sc] || "Звезда")}" style="--c:${col};--d:${d}px;--tex:url('${tex}')">
-    <i class="halo"></i><i class="corona"></i><i class="disk"><i class="surf"></i><i class="limb"></i></i><i class="flare"></i></div>`;
+  const col = STAR_TINT[sc] || "#e9c46a", d = STAR_SIZE[sc] || 78;
+  const sf = STAR_FILTER[sc] || "none";
+  const art = planetSprite(st || { system: { bodyType: "star", starClass: sc } }, true);
+  return `<div class="sv-sun art-sun k-${sc} ${extraCls}" data-body="${st?.id || ""}" data-hn="${esc(st?.name || "Звезда")}" data-ht="${esc(STAR_CLASSES[sc] || "Звезда")}" style="--c:${col};--d:${d}px;--sf:${sf}">
+    <i class="halo"></i><i class="corona"></i><i class="disk"><img class="sun-img" src="${art}" alt="" draggable="false"/>${sc === "blackHole" ? `<i class="bh-sing"></i>` : ""}</i><i class="flare"></i></div>`;
 }
 
 function planetHTML(b, size, opts, up = true) {
@@ -38,20 +39,10 @@ function planetHTML(b, size, opts, up = true) {
     return `<span class="sv-glyph art g-${t} own-${ownK} ${rotCls}" style="--sz:${size}px"><img src="${art}" alt="" draggable="false"/></span>`;
   }
   const lk = bodyLook(s, b.id);
-  const upc = up ? "pl-up" : "pl-fix";
-  const hs = hashStr(b.id);
-  const ring = (half) => `<i class="pl-ringbox ${upc === "pl-up" ? "pl-rup" : ""}"><svg viewBox="-130 -130 260 260"><g transform="rotate(-18)">${half === "back"
-    ? `<path class="rg r1" d="M-118 0A118 30 0 0 1 118 0"/><path class="rg r2" d="M-100 0A100 25 0 0 1 100 0"/><path class="rg r3" d="M-84 0A84 21 0 0 1 84 0"/>`
-    : `<path class="rg r1" d="M118 0A118 30 0 0 1-118 0"/><path class="rg r2" d="M100 0A100 25 0 0 1-100 0"/><path class="rg r3" d="M84 0A84 21 0 0 1-84 0"/>`}</g></svg></i>`;
-  return `<span class="pl k-${lk.kind} ${isGM && !s.scouted ? "unsc" : ""} ${lk.ring ? "ringed" : ""}" style="--sz:${size}px;--tex:url('${lk.tex}');--spin:${lk.spin}s;--spd:${phaseDelay(lk.spin, hs)}s;--cpd:${phaseDelay(lk.spin * 0.62, hs + 7)}s;--atm:${lk.atm || "transparent"}${lk.clouds ? `;--cl:url('${lk.clouds}');--clo:${lk.cloudOp}` : ""}${lk.lights ? `;--li:url('${lk.lights}')` : ""}">
-    ${lk.ring ? ring("back") : ""}
-    <span class="pl-ball">
-      <i class="${upc}"><i class="pl-surf"></i>${lk.clouds ? `<i class="pl-cl"></i>` : ""}</i>
-      ${lk.lights ? `<i class="pl-night"><i class="${upc}"><i class="pl-li"></i></i></i>` : ""}
-      <i class="pl-shade"></i>
-    </span>
-    ${lk.atm ? `<i class="pl-atm"></i>` : ""}
-    ${lk.ring ? ring("front") : ""}
+  const art = planetSprite(b, isGM);
+  const exoCls = t === "gasGiant" && s.exotic ? "is-exotic" : "";
+  return `<span class="sv-glyph art pl-art k-${lk.kind} ${t === "gasGiant" ? "is-gas" : ""} ${exoCls} ${isGM && !s.scouted ? "unsc" : ""} ${rotCls}" style="--sz:${size}px;--atm:${lk.atm || "transparent"}">
+    <img src="${art}" alt="" draggable="false"/>
   </span>`;
 }
 
@@ -78,9 +69,26 @@ export function systemLayerHTML(actor, opts = {}) {
   const col0 = STAR_TINT[sc0] || "#e9c46a";
 
   const r = rng(hashStr(actor.id + "bg"));
+  const starPalette = ["#fff8e6", "#d4e6ff", "#f6d8a6", "#bce8dc", "#e8c4c0"];
   let stars = "";
-  const E = L.ext, SPAN = E * 2;
-  for (let i = 0; i < 260; i++) stars += `<circle cx="${(CX - E + r() * SPAN).toFixed(0)}" cy="${(CY - E + r() * SPAN).toFixed(0)}" r="${(0.35 + r() * 0.9).toFixed(2)}" opacity="${(0.15 + r() * 0.5).toFixed(2)}"/>`;
+  const E = Math.round(L.ext * 1.45), SPAN = E * 2;
+  for (let i = 0; i < 420; i++) {
+    const sx = (CX - E + r() * SPAN).toFixed(0), sy = (CY - E + r() * SPAN).toFixed(0);
+    const bright = r() > 0.93;
+    const sr = (bright ? (1.1 + r() * 1.0) : (0.35 + r() * 0.9)).toFixed(2);
+    const op = (bright ? (0.45 + r() * 0.35) : (0.14 + r() * 0.45)).toFixed(2);
+    const col = starPalette[Math.floor(r() * starPalette.length)];
+    stars += `<circle cx="${sx}" cy="${sy}" r="${sr}" fill="${col}" opacity="${op}"/>`;
+  }
+  const astroR1 = Math.round(L.zoneR.outerReaches[1] + 54);
+  const astroR2 = Math.round(L.zoneR.outerReaches[1] + 130);
+  let outerAstro = `<circle class="sv-astro-ring" cx="${CX}" cy="${CY}" r="${astroR1}"/><circle class="sv-astro-ring dash" cx="${CX}" cy="${CY}" r="${astroR2}"/>`;
+  for (let a = 0; a < 360; a += 30) {
+    const rad = a * Math.PI / 180;
+    const x1 = (CX + Math.cos(rad) * (astroR1 - 8)).toFixed(1), y1 = (CY + Math.sin(rad) * (astroR1 - 8)).toFixed(1);
+    const x2 = (CX + Math.cos(rad) * (astroR2 + 16)).toFixed(1), y2 = (CY + Math.sin(rad) * (astroR2 + 16)).toFixed(1);
+    outerAstro += `<line class="sv-astro-ray" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }
   const bio = L.zoneR.primaryBiosphere;
   const zoneEdges = [L.zoneR.innerCauldron[1], L.zoneR.primaryBiosphere[1], L.zoneR.outerReaches[1]]
     .map(rr => `<circle class="sv-zone-edge" cx="${CX}" cy="${CY}" r="${rr}"/>`).join("");
@@ -100,8 +108,9 @@ export function systemLayerHTML(actor, opts = {}) {
         <filter id="svSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>
       </defs>
       <g class="sv-stars">${stars}</g>
-      <circle cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.3)}" fill="url(#svWarm)"/>
+      <circle cx="${CX}" cy="${CY}" r="${Math.round(L.zoneR.primaryBiosphere[1] * 1.45)}" fill="url(#svWarm)"/>
       <circle class="sv-bio" cx="${CX}" cy="${CY}" r="${(bio[0] + bio[1]) / 2}" stroke-width="${bio[1] - bio[0] - 30}" filter="url(#svSoft)"/>
+      <g class="sv-astro-far">${outerAstro}</g>
       <g class="sv-zones">${zoneEdges}${zoneLbl}</g>
       <g class="sv-belts">${beltBands}</g>
       <g class="sv-rings">${rings}</g>
@@ -124,21 +133,25 @@ export function systemLayerHTML(actor, opts = {}) {
     ...L.statics.map(s => s.b.id)
   ]);
   const kids = pid => L.bodies.filter(b => !isStar(b) && !topIdSet.has(b.id) && b.system.parentId === pid);
-  const orbitsHTML = L.groups.flatMap(gr => gr.orbits.map(o => {
-    const b = o.b, s = b.system, size = Math.round(bodySize(s, o.main) * (gr.gi > 0 ? 0.55 : 1));
+  const ORBIT_ANGLES = [224, 42, 314, 146, 272, 94, 16, 188, 344, 118, 244, 68];
+  const sysAngleShift = (hashStr(actor.id) % 36) - 18;
+  const orbitsHTML = L.groups.flatMap(gr => gr.orbits.map((o, oIdx) => {
+    const b = o.b, s = b.system, size = Math.round(bodySize(s, o.main) * (gr.gi > 0 ? 0.62 : 1));
     const dur = orbitDur(o.r * (gr.gi > 0 ? 3 : 1)), del = phaseDelay(dur, hashStr(b.id));
+    const ang = (ORBIT_ANGLES[oIdx % ORBIT_ANGLES.length] + sysAngleShift + (hashStr(b.id) % 19) - 9 + 360) % 360;
     const moons = kids(b.id).map((m, k) => {
-      const ms = bodySize(m.system, false, true), mr = size / 2 + 12 + k * 12, md = 70 + k * 30;
+      const ms = bodySize(m.system, false, true), mr = size / 2 + 16 + k * 14, md = 70 + k * 30;
       const mdel = phaseDelay(md, hashStr(m.id));
+      const mang = (55 + k * 135 + (hashStr(m.id) % 40)) % 360;
       const mShips = shipsHTML(ships, m.id);
-      return `<div class="sv-moon-orbit" style="--mr:${mr}px;--md:${md}s;--mdel:${mdel}s">
+      return `<div class="sv-moon-orbit" style="--mr:${mr}px;--md:${md}s;--mdel:${mdel}s;--mang:${mang}deg">
         <div class="sv-moon ${m.id === sel ? "sel" : ""}" data-body="${m.id}" ${hoverAttrs(m, isGM)} style="--sz:${ms}px">${planetHTML(m, ms, opts, false)}${mShips ? `<span class="sv-moon-up"><span class="sv-upright">${mShips}</span></span>` : ""}</div></div>`;
     }).join("");
     const name = masked(b, isGM) ? "Неопознанный сигнал" : b.name;
     const own = (isGM || s.scouted) && !masked(b, isGM) ? ownerInfo(s) : null;
-    const major = o.main || ((isGM || s.scouted) && !masked(b, isGM) && !!(s.worldClass || s.population?.size));
+    const major = o.main || ((isGM || s.scouted) && !masked(b, isGM) && !!(s.worldClass || s.population?.size || ["planet", "gasGiant", "station"].includes(s.bodyType)));
     const castShadow = ["planet", "gasGiant", "station"].includes(s.bodyType) && !masked(b, isGM);
-    return `<div class="sv-orbit" style="left:${gr.c[0]}px;top:${gr.c[1]}px;--r:${o.r}px;--dur:${dur}s;--del:${del}s">
+    return `<div class="sv-orbit" style="left:${gr.c[0]}px;top:${gr.c[1]}px;--r:${o.r}px;--dur:${dur}s;--del:${del}s;--ang:${ang}deg">
       <div class="sv-carrier">
         <div class="sv-body ${b.id === sel ? "sel" : ""} ${o.main ? "main" : ""} ${major && gr.gi === 0 ? "" : "minor"} t-${s.bodyType} own-${own?.key || "none"}" data-body="${b.id}" ${hoverAttrs(b, isGM)} style="--sz:${size}px">
           ${castShadow ? `<i class="sv-shadow" aria-hidden="true"></i>` : ""}<i class="sv-rt-halo" aria-hidden="true"></i>${planetHTML(b, size, opts)}${moons}
@@ -208,8 +221,10 @@ export function bodyDossierHTML(b, opts = {}) {
   if (mk) return ixFrame({ ...base, acts: [backAct, auspexAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
     html: `<div class="ix-art-card"><img src="${objectSprite(b, isGM)}" alt=""/></div>${ixNote("Сенсоры держат слабый отклик. Что это — станет ясно только после разведки.", "call")}${moveHTML(b, opts)}` }] });
   if (isStar(b)) {
+    const sf = STAR_FILTER[s.starClass] || "none";
+    const starShowcase = `<div class="ix-art-card ix-star-card" style="--c:${STAR_TINT[s.starClass] || "#e9c46a"};--sf:${sf}"><img src="${planetSprite(b, isGM)}" alt="${esc(b.name)}"/></div>`;
     return ixFrame({ ...base, sub: esc(STAR_CLASSES[s.starClass] || "Звезда"), accent: STAR_TINT[s.starClass], acts: [backAct], tabs: [{ key: "main", label: "Обзор", icon: "fa-scroll",
-      html: `${s.orbitalFeatures ? `<div class="sx-desc">${esc(s.orbitalFeatures)}</div>` : ""}${actor.system.starConfig ? ixNote(`Конфигурация: ${esc(actor.system.starConfig)}`) : ""}` }] });
+      html: `${starShowcase}${s.orbitalFeatures ? `<div class="sx-desc">${esc(s.orbitalFeatures)}</div>` : ""}${actor.system.starConfig ? ixNote(`Конфигурация: ${esc(actor.system.starConfig)}`) : ""}` }] });
   }
   const own = scouted ? ownerInfo(s) : null;
   const imps = isGM ? (s.improvements || []) : visibleImps(s, false);
@@ -230,7 +245,7 @@ export function bodyDossierHTML(b, opts = {}) {
   const bodyJournalUuid = b.getFlag?.("warhammer-dbc", "journalUuid") || "";
 
   const tabMain = scouted ? `
-    ${lk ? `<div class="ix-globe" style="--tex:url('${lk.tex}');--atm:${lk.atm || "transparent"};--gd:${phaseDelay(60, hashStr(b.id))}s;--gcd:${phaseDelay(38, hashStr(b.id) + 3)}s"><i class="surf"></i>${lk.clouds ? `<i class="cl" style="--cl:url('${lk.clouds}')"></i>` : ""}<i class="sh"></i></div>`
+    ${lk ? `<div class="ix-art-card ix-planet-card ${s.bodyType === "gasGiant" ? "is-gas" : ""} ${s.exotic ? "is-exotic" : ""}" style="--atm:${lk.atm || "var(--sx-acc)"}"><img src="${planetSprite(b, isGM)}" alt="${esc(b.name)}"/></div>`
       : customLocImg ? `<a class="ix-loc-banner" data-act="body-art-popout" data-src="${esc(customLocImg)}" data-title="${esc(b.name)}" data-tooltip="Открыть арт крупно (можно показать игрокам)"><img src="${esc(customLocImg)}" alt="${esc(b.name)}"/><span class="ix-loc-zoom"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></span></a>`
       : objArt ? `<div class="ix-art-card t-${esc(s.bodyType)}"><img src="${objArt}" alt=""/></div>` : ""}
     ${s.presence && s.presence !== WORLD_CLASSES[s.worldClass] && !(s.description || "").startsWith(s.presence) ? ixNote(esc(s.presence)) : ""}
