@@ -1,20 +1,39 @@
 {{!-- Карточка экипированного оружия на вкладке «Бой» (ближний и дальний бой) --}}
-<article class="wpx-card {{#if w.isMelee}}is-melee{{else}}is-ranged{{/if}} {{#if w.magEmpty}}is-empty{{/if}}" data-item-id="{{w.id}}">
+<article class="wpx-card {{#if w.isMelee}}is-melee{{else}}is-ranged{{/if}} {{#if w.magEmpty}}is-empty{{/if}} {{#if w.needsRecharge}}is-recharge{{/if}}" data-item-id="{{w.id}}">
   <img class="wpx-img" src="{{w.img}}" alt=""/>
   <div class="wpx-main">
     <div class="wpx-name">
       <span class="wpx-ru">{{w.nameRu}}</span>{{#if w.nameEn}}<span class="wpx-en">{{w.nameEn}}</span>{{/if}}
+      {{#if w.needsRecharge}}<span class="wpx-recharge-tag" data-tooltip="Перезарядка (Recharge): после выстрела нужно пропустить раунд">⚡ Подзарядка</span>{{/if}}
+      {{#each w.cyberBadges as |cb|}}<span class="wpx-cyb-tag is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}" aria-hidden="true"></i> {{cb.text}}</span>{{/each}}
       {{#if w.hasMods}}<span class="wpx-mods" data-tooltip="Модификации: {{w.modNames}}"><i class="fa-solid fa-screwdriver-wrench"></i> {{w.modNames}}</span>{{/if}}
     </div>
     <div class="wpx-stats">
       <span class="wpx-st wpx-class">{{w.weaponClass}}</span>
       <span class="wpx-st wpx-dmg" data-tooltip="Урон"><i class="fa-solid fa-burst"></i> {{w.damage}} <em>{{w.damageType}}</em></span>
       <span class="wpx-st" data-tooltip="Пробитие"><small>Пб</small> {{w.penetration}}</span>
-      {{#if w.isMelee}}{{#if w.balance}}<span class="wpx-st" data-tooltip="Баланс"><small>Бал.</small> {{w.balance}}</span>{{/if}}
+      {{#if w.isMelee}}{{#if w.balance}}<span class="wpx-st" data-tooltip="Эффективный баланс (с модами и хватом)"><small>Бал.</small> {{w.balance}}</span>{{/if}}
+      {{else if w.isThrown}}<span class="wpx-st" data-tooltip="Дальность броска (S.b × 3 м по умолчанию)"><small>Дальн.</small> {{w.range}} м</span>
       {{else}}<span class="wpx-st" data-tooltip="Дальность"><small>Дальн.</small> {{w.range}} м</span><span class="wpx-st" data-tooltip="Скорострельность: одиночный / полуавтомат / автомат"><small>СКС</small> {{w.rof}}</span>{{/if}}
     </div>
+    {{#if w.hasGrips}}
+    <div class="wpx-switch-row">
+      <span class="wpx-sw-lbl">Хват</span>
+      {{#each w.grips as |g|}}
+      <button type="button" class="combat-grip-btn wpx-sw-btn cg-raw {{#if g.active}}is-on{{/if}}" data-item-id="{{../w.id}}" data-grip="{{g.key}}" data-tooltip="{{g.label}}{{#if g.eff}} · {{g.eff}}{{/if}}">{{g.label}}{{#if g.eff}} <em>{{g.eff}}</em>{{/if}}</button>
+      {{/each}}
+    </div>
+    {{/if}}
+    {{#if w.hasProfiles}}
+    <div class="wpx-switch-row">
+      <span class="wpx-sw-lbl">Профиль</span>
+      {{#each w.profiles as |p|}}
+      <button type="button" class="combat-prof-btn wpx-sw-btn cg-raw {{#if p.active}}is-on{{/if}}" data-item-id="{{../w.id}}" data-profile="{{p.idx}}" data-tooltip="Переключить профиль оружия: {{p.label}}">{{p.label}}</button>
+      {{/each}}
+    </div>
+    {{/if}}
     {{#if w.specialList.length}}<div class="wpx-special">{{#each w.specialList as |sp|}}<span>{{sp}}</span>{{/each}}</div>{{/if}}
-    {{#unless w.isMelee}}
+    {{#unless (or w.isMelee w.isThrown)}}
     <div class="wpx-ammo">
       {{#if w.compatAmmo.length}}
       <select class="weapon-ammo-select" data-item-id="{{w.id}}">
@@ -42,6 +61,6 @@
   </div>
   <div class="wpx-fire">
     <small>{{w.ckLabel}} ≤</small><b>{{w.attackThreshold}}</b>
-    <button type="button" class="weapon-attack-roll wpx-atk" data-item-id="{{w.id}}" data-tooltip="Атака: {{w.name}}" {{#if w.magEmpty}}disabled{{/if}}><i class="fa-solid {{#if w.isMelee}}fa-hand-fist{{else}}fa-crosshairs{{/if}}"></i> {{#if w.isMelee}}Удар{{else}}Огонь{{/if}}</button>
+    <button type="button" class="weapon-attack-roll wpx-atk" data-item-id="{{w.id}}" data-tooltip="Атака: {{w.name}}{{#if w.needsRecharge}} · Требует подзарядки{{/if}}" {{#if w.magEmpty}}disabled{{/if}}><i class="fa-solid {{#if w.isMelee}}fa-hand-fist{{else}}fa-crosshairs{{/if}}"></i> {{#if w.isMelee}}Удар{{else if w.isThrown}}Бросок{{else}}Огонь{{/if}}</button>
   </div>
 </article>

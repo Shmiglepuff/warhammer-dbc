@@ -162,11 +162,15 @@ export function registerChatActions() {
 
     // Идемпотентность: никогда не дублируем инъекцию при повторном рендере сообщения
     if (card.querySelector(".wda-injected")) return;
-    // Пропускаем собственные служебные карточки автоматизации
-    if (card.classList.contains("wda-card")) return;
+    // Пропускаем собственные служебные карточки автоматизации (кроме результатов 1-клик Теста Страха, которым нужны перебросы Unshakeable Faith/Will)
+    if (card.classList.contains("wda-card") && !card.classList.contains("wda-fear-result-card")) return;
 
     const isGM = Boolean(globalThis.game?.user?.isGM);
-    const headerText = String(card.querySelector(".roll-header")?.textContent || "").trim();
+    const headerText = String(
+      card.dataset.whOrigHeader
+      || card.querySelector(".roll-header, .wh-vx-hero-title")?.textContent
+      || ""
+    ).trim();
     const contentText = String(card.textContent || "");
     const buttons = [];
 
@@ -203,7 +207,11 @@ export function registerChatActions() {
 
     // ── B. Кнопка «⚔ Контратака (−10)» на успешном Парировании ──────────────
     const isParryCard = /Парирование/i.test(headerText);
-    const parrySuccess = isParryCard && Boolean(card.querySelector(".roll-outcome .roll-success"));
+    const verdictKind = String(card.dataset.whVerdictKind || "");
+    const hasCardSuccess = Boolean(card.querySelector(".roll-outcome .roll-success"))
+      || verdictKind === "ok" || verdictKind === "crit"
+      || Boolean(card.querySelector(".wh-vx-well.is-ok, .wh-vx-well.is-crit"));
+    const parrySuccess = isParryCard && hasCardSuccess;
     if (parrySuccess) {
       const parryName = unescapeHtmlEntities(headerText.replace(/^.*Парирование\s*[—–-]\s*/i, "")).trim();
       const parryActor = findActorFromMessage(message, parryName);
@@ -280,7 +288,7 @@ export function registerChatActions() {
       const atkFlag = getFlag(message, NS, "attack");
       const weapon = atkFlag?.itemId ? actingActor.items?.get?.(atkFlag.itemId) : null;
       const failedRoll = isFailedRollCard(card, cardKind, contentText);
-      const hitSuccess = Boolean(card.querySelector(".roll-outcome .roll-success"));
+      const hitSuccess = hasCardSuccess;
       const msgId = message?.id || null;
       const candidates = detectRerollCandidates(actingActor, cardKind, { weapon, messageId: msgId });
       const parsedThr = atkFlag?.threshold ?? parseThresholdFromCardText(contentText);

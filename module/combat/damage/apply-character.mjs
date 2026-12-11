@@ -208,9 +208,10 @@ export async function applyDamageToActor(actor, damageData = {}) {
   }
 
   // Временные аблативные пулы и единый атомарный Undo-снимок (через зарегистрированный consumer).
+  // Вызываем consumer также если броневая аблативная защита поглотила весь удар, чтобы Undo-снимок восстановил её.
   let tempAblativeAbsorbed = 0;
   let ablUndoSnapshotId = null;
-  if (netDamage > 0 && typeof _ablativeConsumer === "function") {
+  if ((netDamage > 0 || armorAblativeSnapshot.length > 0) && typeof _ablativeConsumer === "function") {
     const consumerDamageData = armorAblativeSnapshot.length
       ? { ...damageData, armorAblativeSnapshot }
       : damageData;

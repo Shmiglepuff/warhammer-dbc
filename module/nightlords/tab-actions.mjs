@@ -169,28 +169,37 @@ export async function newSentence(actor) {
     `<i>Преступление:</i> ${esc(s.crime || "известно цели")}. <i>Казнь:</i> ${esc(s.method || "смерть")}.<br>Атаки ${esc(actor.name)} по цели <b>+10</b>; цель получает <b>−10</b> к тестам Страха перед Повелителями Ночи.${herald ? "<br>Глас Приговора: цель сразу проходит <b>тест Страха (1)</b>." : ""}`);
 }
 
+const _closingSentences = new Set();
+
 export async function closeSentence(actor, id, done) {
-  const list = foundry.utils.deepClone(nlFlags(actor).sentences), s = list.find(x => x.id === id);
-  if (!s) return;
-  s.status = done ? "done" : "failed";
-  await setNl(actor, { sentences: list });
-  const vision7 = done && nlFlags(actor).vision?.roll === 7 && !nlFlags(actor).vision?.spent;
-  const infGain = done ? (vision7 ? 2 : 1) : -1;
-  await infDelta(actor, infGain);
-  if (vision7) await setNl(actor, { vision: { ...nlFlags(actor).vision, spent: true } });
-  if (!done) return sayNight(actor, "Приговор провален", `${esc(s.target)} ускользнул от суда. ${esc(actor.name)}: <b>−1 ${infName(actor)}</b>.`);
-  await nightOp({ terror: 3, reason: `Приговор исполнен: ${s.target}` });
-  const renegade = nlPath(actor) === "renegade";
-  const ipSrc = [hasTalent(actor, "Executioner's Promise") && "Обещание Палача", renegade && "Путь Ренегата"].filter(Boolean);
-  let extra = "";
-  if (ipSrc.length) {
-    const max = Math.max(0, Number(actor.system.fate?.max) || 0), cur = Number(actor.system.fate?.value) || 0;
-    const next = Math.min(max, cur + ipSrc.length);
-    if (next > cur) await actor.update({ "system.fate.value": next });
-    extra = ` ${ipSrc.join(" и ")}: <b>+${ipSrc.length} Очк${ipSrc.length > 1 ? "а" : "о"} Бесчестия</b>${renegade ? " (Ренегат — если преступление было настоящим, решает ГМ)" : ""}.`;
+  const lockKey = `${actor?.uuid || actor?.id || ""}:${id}`;
+  if (_closingSentences.has(lockKey)) return;
+  _closingSentences.add(lockKey);
+  try {
+    const list = foundry.utils.deepClone(nlFlags(actor).sentences), s = list.find(x => x.id === id);
+    if (!s || s.status !== "open") return;
+    s.status = done ? "done" : "failed";
+    await setNl(actor, { sentences: list });
+    const vision7 = done && nlFlags(actor).vision?.roll === 7 && !nlFlags(actor).vision?.spent;
+    const infGain = done ? (vision7 ? 2 : 1) : -1;
+    await infDelta(actor, infGain);
+    if (vision7) await setNl(actor, { vision: { ...nlFlags(actor).vision, spent: true } });
+    if (!done) return sayNight(actor, "Приговор провален", `${esc(s.target)} ускользнул от суда. ${esc(actor.name)}: <b>−1 ${infName(actor)}</b>.`);
+    await nightOp({ terror: 3, reason: `Приговор исполнен: ${s.target}` });
+    const renegade = nlPath(actor) === "renegade";
+    const ipSrc = [hasTalent(actor, "Executioner's Promise") && "Обещание Палача", renegade && "Путь Ренегата"].filter(Boolean);
+    let extra = "";
+    if (ipSrc.length) {
+      const max = Math.max(0, Number(actor.system.fate?.max) || 0), cur = Number(actor.system.fate?.value) || 0;
+      const next = Math.min(max, cur + ipSrc.length);
+      if (next > cur) await actor.update({ "system.fate.value": next });
+      extra = ` ${ipSrc.join(" и ")}: <b>+${ipSrc.length} Очк${ipSrc.length > 1 ? "а" : "о"} Бесчестия</b>${renegade ? " (Ренегат — если преступление было настоящим, решает ГМ)" : ""}.`;
+    }
+    sayNight(actor, "Приговор исполнен", `${esc(s.target)} казнён: ${esc(s.method || "как обещано")}. ${esc(actor.name)}: <b>+${infGain} ${infName(actor)}</b>${vision7 ? " (Видение «Голос отца»)" : ""}, сцена: <b>+3 Ужаса</b>.${extra}`);
+    if (isCloaked(actor) && !nlFlags(actor).baptized) baptize(actor, s.target);
+  } finally {
+    _closingSentences.delete(lockKey);
   }
-  sayNight(actor, "Приговор исполнен", `${esc(s.target)} казнён: ${esc(s.method || "как обещано")}. ${esc(actor.name)}: <b>+${infGain} ${infName(actor)}</b>${vision7 ? " (Видение «Голос отца»)" : ""}, сцена: <b>+3 Ужаса</b>.${extra}`);
-  if (isCloaked(actor) && !nlFlags(actor).baptized) baptize(actor, s.target);
 }
 
 export async function necroStep(actor, NL, d) {

@@ -162,7 +162,7 @@ function resolveCardIcon(card, message, cat, titleText = "") {
   const isWeaponAttack = matchedItem?.type === "weapon" || cat === "attack" || cat === "ship";
   const isPowerOrSpecial = cat === "shield" || cat === "system" || cat === "apothecarion"
     || Boolean(card?.classList?.contains?.("wh-tech-cast-card"))
-    || Boolean(card?.querySelector?.(".psy-phenomenon, .psy-peril, .psy-chips, .wh-psy-interfere-btn, [data-is-psy='1']"));
+    || Boolean(card?.querySelector?.(".psy-phenomenon, .psy-peril, .wh-psy-chips, .psy-chips, .wh-psy-interfere-btn, [data-is-psy='1']"));
 
   // Для бросков навыков, характеристик, реакций и общих тестов — показываем токен персонажа вместо шаблонной иконки навыка.
   if (!isWeaponAttack && !isPowerOrSpecial && !isCustomVisualSrc(rawImg)) {
@@ -194,11 +194,11 @@ export function classifyChatContent({ html = "", text = "", classes = [] } = {})
   let cat = "rp";
   let tone = "neutral";
 
-  if (/wh-shield-msg/i.test(h) || /wh-shield-msg/i.test(clsStr)) {
+  if (/wh-shield-msg|wh-shield-roll/i.test(h) || /wh-shield-msg|wh-shield-roll/i.test(clsStr)) {
     cat = "shield";
-    if (/shield-msg-active|shield-msg-absorbed/i.test(h)) tone = "ok";
-    else if (/shield-msg-overload/i.test(h)) tone = "warn";
-    else if (/shield-msg-fail/i.test(h)) tone = "fail";
+    if (/shield-msg-active|shield-msg-absorbed|roll-success/i.test(h)) tone = "ok";
+    else if (/shield-msg-overload|roll-warning/i.test(h)) tone = "warn";
+    else if (/shield-msg-fail|roll-failure/i.test(h)) tone = "fail";
     else if (/shield-msg-repair/i.test(h)) tone = "info";
     else tone = "off";
   } else if (RE_SYSTEM.test(t)) {
@@ -308,8 +308,8 @@ export function parseRollVerdict({ outcomeText = "", rollVal = null, targetVal =
   if (degrees === null && Number.isFinite(rNum) && Number.isFinite(tNum) && kind !== "neutral") {
     const isOk = kind === "ok" || kind === "crit";
     const diffTens = isOk
-      ? Math.floor(tNum / 10) - Math.floor(rNum / 10)
-      : Math.floor(rNum / 10) - Math.floor(tNum / 10);
+      ? Math.floor((tNum - rNum) / 10)
+      : Math.floor((rNum - tNum) / 10);
     degrees = Math.max(1, diffTens + 1);
   }
 
@@ -573,8 +573,10 @@ function upgradeRollVerdict(card, message = null, cat = "roll") {
   const headEl = headWrap?.matches?.(".cc-top") ? headWrap.querySelector(".roll-header") : headWrap;
   const tagsEl = headWrap?.matches?.(".cc-top") ? headWrap.querySelector(".cc-tags") : card.querySelector(":scope > .cc-tags");
 
+  card.dataset.whVerdictKind = verdict.kind;
   if (headWrap && !card.querySelector(":scope > .wh-vx-hero")) {
     const titleRaw = headEl?.textContent || "";
+    card.dataset.whOrigHeader = titleRaw.trim();
     const ico = resolveCardIcon(card, message, cat, titleRaw);
     const hero = buildHeroBand({
       iconSrc: ico.src,
@@ -782,17 +784,22 @@ function upgradeDamageAppliedCard(card) {
 
   const piercedTxt = dmgSec?.querySelector(".roll-hit-dmg")?.textContent?.trim() || "";
   const pierced = /^\d+$/.test(piercedTxt) ? Number(piercedTxt) : 0;
-  const secMetaTxt = (dmgSec?.querySelector(".roll-damage-meta")?.textContent || "").replace(/\s+/g, " ").trim();
+  const secMetaEl = dmgSec?.querySelector(".roll-damage-meta");
+  const secMetaTxt = (secMetaEl?.textContent || "").replace(/\s+/g, " ").trim();
   const mWounds = secMetaTxt.match(/Раны:\s*(-?\d+)\s*→\s*(-?\d+)/i);
-  const hasAblative = /аблятив/i.test(secMetaTxt);
-  const kind = pierced > 0 ? (critBlock ? "fumble" : "fail") : "ok";
+  const hasAblative = /абл[ая]тив/i.test(secMetaTxt);
+  const ablativeOnly = hasAblative && !mWounds && /настоящие раны не тронуты/i.test(secMetaTxt);
+  const ablativeDetailTxt = hasAblative
+    ? secMetaTxt.replace(/\s*Раны:\s*-?\d+\s*→\s*-?\d+.*$/i, "").replace(/\s*Настоящие Раны не тронуты.*$/i, "").trim()
+    : "";
+  const kind = ablativeOnly ? "warn" : (pierced > 0 ? (critBlock ? "fumble" : "fail") : "ok");
 
   const hero = buildHeroBand({
-    iconSrc: resolveChatIcon({ cat: pierced > 0 ? "attack" : "shield", title: pierced > 0 ? "раны урон" : "броня" }),
+    iconSrc: resolveChatIcon({ cat: (pierced > 0 && !ablativeOnly) ? "attack" : "shield", title: (pierced > 0 && !ablativeOnly) ? "раны урон" : "броня" }),
     title: titleRaw,
     subtitleHtml: esc(subParts.join(" · ")),
     dialMain: pierced > 0 ? `−${pierced}` : "0",
-    dialSub: pierced > 0 ? "РАН" : "ПОГЛ.",
+    dialSub: ablativeOnly ? "АБЛ." : (pierced > 0 ? "РАН" : "ПОГЛ."),
     needleVal: Math.min(100, pierced * 4),
     kind
   });
@@ -802,18 +809,30 @@ function upgradeDamageAppliedCard(card) {
     {
       kind,
       isSuccess: kind === "ok",
-      isFailure: kind !== "ok",
-      stamp: critBlock ? `КРИТ · −${pierced}` : (pierced > 0 ? `ПРОБИТО −${pierced}` : "ПОГЛОЩЁН")
+      isFailure: kind === "fail" || kind === "fumble",
+      stamp: critBlock
+        ? `КРИТ · −${pierced}`
+        : (ablativeOnly ? `АБЛ. −${pierced}` : (pierced > 0 ? `ПРОБИТО −${pierced}` : "ПОГЛОЩЁН"))
     },
     {
       rollVal: mRaw ? mRaw[1] : String(pierced),
       lozTip: mRaw ? `Исходный урон: ${mRaw[1]}` : "Урон",
-      centerSub: hasAblative ? "Аблятивная броня приняла удар" : (mLoc?.[1]?.trim() || ""),
-      rightLabel: mWounds ? "РАНЫ" : "ИТОГ",
-      rightVal: mWounds ? `${mWounds[1]}→${mWounds[2]}` : (pierced > 0 ? `−${pierced}` : "0")
+      centerSub: ablativeOnly
+        ? "Аблативные раны приняли удар · Раны целы"
+        : (hasAblative ? `Абл. часть снята · ${mLoc?.[1]?.trim() || ""}`.replace(/\s*·\s*$/, "") : (mLoc?.[1]?.trim() || "")),
+      rightLabel: (mWounds || ablativeOnly) ? "РАНЫ" : "ИТОГ",
+      rightVal: ablativeOnly ? "целы" : (mWounds ? `${mWounds[1]}→${mWounds[2]}` : (pierced > 0 ? `−${pierced}` : "0"))
     }
   );
   hero.after(well);
+  let afterWellNode = well;
+  if (hasAblative && ablativeDetailTxt) {
+    const ablBanner = document.createElement("div");
+    ablBanner.className = "roll-wprop-note wh-vx-abl-note";
+    ablBanner.textContent = ablativeDetailTxt + (ablativeOnly ? " · Настоящие Раны не тронуты" : "");
+    well.after(ablBanner);
+    afterWellNode = ablBanner;
+  }
 
   if (srcMeta) srcMeta.classList.add("wh-vx-sr-redundant");
   if (dmgSec) dmgSec.classList.add("wh-vx-sr-redundant");
@@ -825,7 +844,7 @@ function upgradeDamageAppliedCard(card) {
     det.className = "wh-vx-fold";
     det.innerHTML = `<summary><span>из чего сложилось</span><em>броня · поглощение</em></summary>`;
     for (const f of foldItems) det.append(f);
-    well.after(det);
+    afterWellNode.after(det);
   }
 
   // Критический блок оставляем видимым, длинный текст крита — клик-раскрытие
@@ -1165,6 +1184,7 @@ function foldSecondaryInfoCard(card, message = null, cat = "roll") {
     const tagsEl = headWrap?.matches?.(".cc-top") ? headWrap.querySelector(".cc-tags") : null;
     if (headWrap && !card.querySelector(":scope > .wh-vx-hero")) {
       const titleRaw = headEl?.textContent || "";
+      card.dataset.whOrigHeader = titleRaw.trim();
       const ico = resolveCardIcon(card, message, cat, titleRaw);
       const hero = buildHeroBand({
         iconSrc: ico.src,
@@ -1181,7 +1201,7 @@ function foldSecondaryInfoCard(card, message = null, cat = "roll") {
     const outcome = children.find(c => c.matches(".roll-outcome"));
     const bodyBlocks = children.filter(c =>
       c !== header && c !== outcome
-      && !c.matches(".cc-acts, .cc-more, details, .wh-vx-acts-cap, .roll-damage-section, .dmg-critical-block, .psy-chips, .psy-phenomenon, .psy-peril, .psy-warpshock")
+      && !c.matches(".cc-acts, .cc-more, details, .wh-vx-acts-cap, .roll-damage-section, .dmg-critical-block, .wh-psy-chips, .psy-chips, .psy-phenomenon, .psy-peril, .psy-warpshock")
       && !hasControl(c)
     );
 

@@ -19,6 +19,7 @@ import { nightTabFor, sceneState, LIGHT, openSentences, hasTalent, nlCulture, el
 import { resolvePsyCastPreview } from "../../sheets/item/psy-constructor.mjs";
 import { SYSTEM, ARMOR_PARTS, clamp, pctOf, armorColor, WOUND_COLOR } from "./model.mjs";
 import { HUD_ICON_DIR, resolveHudWeaponIcon, resolveHudArmorIcon } from "../../helpers/hud-icons.mjs";
+import { buildItemCyberBadges } from "../../helpers/noosphere-hacking.mjs";
 
 export { HUD_ICON_DIR, resolveHudWeaponIcon };
 
@@ -82,39 +83,51 @@ export function hudData(actor) {
           })))
       : [];
 
-    const meleeLike = melee || g.weaponClass === "thrown";
-    const ck = meleeLike ? "ws" : "bs";
+    const isThrown = g.weaponClass === "thrown";
+    const isGrenade = isThrown && g.weaponType === "grenade";
+    const ck = melee ? "ws" : "bs";
+    const activeProf = curProf >= 0 ? (profList[curProf] || null) : null;
     const qAuto = qualityEffects(w).auto || {};
-    const stanceBonus = meleeLike ? (MELEE_STANCES[sys.meleeStance || "standard"]?.wsBonus ?? 0) : 0;
+    const stanceBonus = melee ? (MELEE_STANCES[sys.meleeStance || "standard"]?.wsBonus ?? 0) : 0;
     const gripWs = activeGripFx?.ws || 0;
     const threshold = (Number(sys.characteristics?.[ck]?.total) || 0) + (Number(g.attackBonus) || 0)
-      + stanceBonus + gripWs + (meleeLike ? (qAuto.testMod || 0) : 0) + (modFx.attackMod || 0);
-    const clipMax = effectiveClip(w, modFx, ammo);
+      + stanceBonus + gripWs + (melee ? (qAuto.testMod || 0) : 0) + (modFx.attackMod || 0)
+      + (!melee && ammo ? (Number(ammo.system?.attackMod) || 0) : 0);
+    const clipMax = (melee || isThrown) ? 0 : effectiveClip(w, modFx, ammo);
+    const basePen = activeProf ? (Number(activeProf.penetration) || 0) : (Number(g.penetration) || 0);
     const effPen = Math.max(0,
-      (Number(modFx.penSet) > 0 ? Number(modFx.penSet) : (Number(g.penetration) || 0))
+      (Number(modFx.penSet) > 0 ? Number(modFx.penSet) : basePen)
       + (modFx.penMod || 0)
-      + (ammo ? (Number(ammo.system?.penetrationMod) || 0) : 0)
+      + (ammo ? (Number(ammo.system?.penMod ?? ammo.system?.penetrationMod) || 0) : 0)
     );
+    const baseDmg = (activeProf?.damage || g.damage || "").trim();
+    const flatDmgMod = (Number(modFx.dmgMod ?? modFx.damageMod) || 0) + (!melee && ammo ? (Number(ammo.system?.dmgMod) || 0) : 0) + (melee ? (qAuto.damageMod || 0) : 0) + (activeGripFx?.dmgFlat || 0);
+    const effDmg = baseDmg
+      ? `${baseDmg}${flatDmgMod ? (flatDmgMod > 0 ? `+${flatDmgMod}` : `${flatDmgMod}`) : ""}${activeGripFx?.sbHalf ? " (½S.b)" : ""}`
+      : "";
+    const noMagLabel = isGrenade ? "граната" : (isThrown ? "метан." : (melee ? "клинок" : "без маг."));
     const activeGripOpt = gripOpts.find(x => x.active);
+    const cyberBadges = buildItemCyberBadges(w, actor);
     return {
       slot: slotKey, label, empty: false,
-      id: w.id, name: w.name, nameRu: splitName(w.name).ru, img: resolveHudWeaponIcon(w), isMelee: melee,
+      id: w.id, name: w.name, nameRu: splitName(w.name).ru, img: resolveHudWeaponIcon(w), isMelee: melee, isThrown,
       threshold, ckLabel: ck.toUpperCase(),
       magPct: clipMax ? clamp(Math.round((Number(g.magazineCur) || 0) / clipMax * 100), 0, 100) : 0,
       loaded: ammo?.name ?? "",
       clip: Number(g.magazineCur) || 0,
       clipMax,
-      empty2: !melee && (Number(g.magazineCur) || 0) <= 0 && clipMax > 0,
+      empty2: !melee && !isThrown && (Number(g.magazineCur) || 0) <= 0 && clipMax > 0,
       noMag: !clipMax,
-      recharge: !!g.needsRecharge,
-      rof,
+      noMagLabel,
+      recharge: !melee && !!g.needsRecharge,
+      rof: isThrown ? "" : (activeProf?.rof || rof),
       gripOpts, profOpts, hasOptions: gripOpts.length > 0 || profOpts.length > 0,
       activeGripShort: activeGripOpt?.short || (gripKeys.length === 1 ? gripKeys[0] : ""),
       activeGripName: activeGripOpt?.name || singleGripLabel || "",
       hasMultiGrips: gripOpts.length > 1,
       singleGripLabel,
       activeProfLabel: profOpts.find(x => x.active)?.label || "",
-      damage: g.damage || "", pen: effPen
+      damage: effDmg, pen: effPen, cyberBadges
     };
   };
   const hands = [
@@ -132,9 +145,15 @@ export function hudData(actor) {
     melee: w.system.weaponClass === "melee"
   }));
 
-  const shields = actor.items.filter(i => i.type === "forcefield");
-  const activeShield = shields.find(s => s.system.status === "active");
-  const shieldBtn = activeShield || shields[0] || null;
+  const shieldSources = [];
+  for (const i of actor.items) {
+    if (i.type === "forcefield") shieldSources.push({ item: i, s: i.system });
+    else if ((i.type === "implant" || i.type === "cybernetic") && i.getFlag?.(SYSTEM, "installed") && i.system?.shield?.enabled) {
+      shieldSources.push({ item: i, s: i.system.shield });
+    }
+  }
+  const activeShieldSrc = shieldSources.find(x => x.s?.status === "active");
+  const shieldSrc = activeShieldSrc || shieldSources[0] || null;
 
   const isPsyker = !!sys.isPsyker || (Number(sys.psyker?.rating) || 0) > 0;
   let psychic = null;
@@ -167,17 +186,24 @@ export function hudData(actor) {
   }
 
   const c = sys.conditions ?? {};
+  const fatVal = Number(sys.fatigue?.value) || 0;
+  const fatMax = Number(sys.fatigue?.max) || 0;
   const lamps = [
-    { on: c.bleeding,     label: "КРОВОТЕЧ.", bad: true },
-    { on: c.haemorrhaging, label: "ГЕМОРРАГ.", bad: true },
-    { on: c.stunned,      label: "ОГЛУШЁН" },
-    { on: c.prone,        label: "ЛЕЖИТ" },
-    { on: c.blinded,      label: "ОСЛЕПЛЁН" },
-    { on: c.deafened,     label: "ОГЛОХ" },
-    { on: c.poisoned,     label: "ОТРАВЛЕН", bad: true },
-    { on: c.burning,      label: "ГОРИТ", bad: true },
-    { on: c.unconscious,  label: "БЕЗ СОЗН.", bad: true },
-    { on: (Number(sys.fatigue?.value) || 0) > 0, label: "УСТАЛ" }
+    { on: c.bleeding,      label: "КРОВОТЕЧ.", tip: "Кровотечение: каждый Ход тест T+0 или −1 Рана / Обескровливание", bad: true },
+    { on: c.haemorrhaging, label: `ГЕМОРРАГ.${c.haemorrhagingLevel ? ` ×${c.haemorrhagingLevel}` : ""}`, tip: `Обескровливание: −${(Number(c.haemorrhagingLevel) || 1) * 5} к тестам T`, bad: true },
+    { on: c.burning,       label: "ГОРИТ", tip: "Горение: 1d10 E (без брони) каждый Ход, тест W+0 на действия", bad: true },
+    { on: c.unconscious,   label: "БЕЗ СОЗН.", tip: "Без сознания: Беспомощен, не может действовать", bad: true },
+    { on: c.poisoned,      label: "ОТРАВЛЕН", tip: "Отравлен: Крит. провал 86+ на тесты (кроме T/Inf/Cor)", bad: true },
+    { on: c.stunned,       label: `ОГЛУШЁН${c.stunnedRounds ? ` (${c.stunnedRounds}р)` : ""}`, tip: "Оглушён: нет Действий и Реакций, атаки по цели +20", bad: true },
+    { on: c.pinned,        label: "ПОДАВЛЕН", tip: "Подавлен огнём: −20 к стрельбе, только Полудействие" },
+    { on: c.blinded,       label: `ОСЛЕПЛЁН${c.blindedRounds ? ` (${c.blindedRounds}р)` : ""}`, tip: "Ослеплён: −30 к ближнему бою и Избеганиям, стрельба невозможна", bad: true },
+    { on: c.prone,         label: "ЛЕЖИТ", tip: "Лежит: −20 к WS и Dodge; рукопашные по цели +20, стрельба −20" },
+    { on: c.deafened,      label: "ОГЛОХ", tip: "Оглох: автопровал слуховых тестов, −20 к Внимательности" },
+    { on: (Number(c.radiation) || 0) > 0, label: `РАДИАЦИЯ ${c.radiation}`, tip: `Облучение (ур. ${c.radiation}): постепенная Усталость и урон T`, bad: Number(c.radiation) >= 3 },
+    { on: c.hallucinogenic, label: "ГАЛЛЮЦ.", tip: "Галлюцинации: искажённое восприятие, см. эффекты газа" },
+    { on: c.crippling,     label: "УВЕЧЬЕ", tip: "Калечащее ранение: −20 к действиям повреждённой конечностью", bad: true },
+    { on: c.addicted,      label: "ЗАВИСИМ.", tip: "Зависимость от стимуляторов/препаратов" },
+    { on: fatVal > 0,      label: `УСТАЛ ${fatVal}/${fatMax}`, tip: "Усталость: −10 ко всем тестам, кроме T/Inf/Cor", bad: fatMax > 0 && fatVal >= fatMax }
   ].filter(l => l.on);
 
   const woundPct = pctOf(ws.value, ws.max);
@@ -186,8 +212,6 @@ export function hudData(actor) {
   const segN = clamp(Number(ws.max) || 0, 0, 30);
   const segOn = ws.max ? Math.round((Number(ws.value) || 0) / ws.max * segN) : 0;
   const woundSegs = Array.from({ length: segN }, (_, i) => ({ on: i < segOn }));
-  const fatVal = Number(sys.fatigue?.value) || 0;
-  const fatMax = Number(sys.fatigue?.max) || 0;
   const fatigue = {
     value: fatVal,
     max: fatMax,
@@ -333,12 +357,12 @@ export function hudData(actor) {
     hands, mainHand, offHand, showOff,
     hasWeapon: !!(mainId || offId),
     slots,
-    shield: shieldBtn ? {
-      id: shieldBtn.id, name: shieldBtn.name,
-      active: shieldBtn.system.status === "active",
-      rating: shieldBtn.system.currentRating || 0,
-      ratingMax: shieldBtn.system.ratingMax || 0,
-      special: !!shieldBtn.system.isSpecialRating
+    shield: shieldSrc ? {
+      id: shieldSrc.item.id, name: shieldSrc.item.name,
+      active: shieldSrc.s?.status === "active",
+      rating: shieldSrc.s?.currentRating || 0,
+      ratingMax: shieldSrc.s?.ratingMax || 0,
+      special: !!shieldSrc.s?.isSpecialRating
     } : null,
     psychic, hasPsychic: !!psychic,
     tech, hasTech: !!tech,

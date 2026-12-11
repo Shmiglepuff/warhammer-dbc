@@ -35,13 +35,18 @@ export const BALANCE_PARRY_MOD = Object.freeze({
 });
 
 function weaponModParryEffects(actor, weapon) {
-  const out = { balanceMod: 0, addProps: [], removeProps: new Set() };
+  const out = { balanceMod: 0, balanceSet: "", attackMod: 0, parryMod: 0, addProps: [], removeProps: new Set() };
   if (!actor || !weapon) return out;
   for (const mod of actorItems(actor)) {
     if (mod?.type !== "weaponMod" || mod.system?.installedOn !== weapon.id) continue;
     const fx = mod.system?.effects;
     if (!fx) continue;
     out.balanceMod += Number(fx.balanceMod) || 0;
+    if (fx.balanceSet !== "" && fx.balanceSet !== null && fx.balanceSet !== undefined && Number.isFinite(Number(fx.balanceSet))) {
+      out.balanceSet = Number(fx.balanceSet);
+    }
+    out.attackMod += Number(fx.attackMod) || 0;
+    out.parryMod += Number(fx.parryMod) || 0;
     for (const p of (fx.addProps || [])) out.addProps.push(p);
     for (const k of (fx.removeProps || [])) out.removeProps.add(String(k || "").toLowerCase());
   }
@@ -68,14 +73,15 @@ function weaponHasProp(weapon, key, ruPattern = null, modFx = null) {
   return false;
 }
 
-function effectiveWeaponBalance(weapon, modBalance = 0) {
+function effectiveWeaponBalance(weapon, modBalance = 0, balanceSet = "") {
   if (!weapon) return -1;
   const sys = weapon.system || {};
   const cls = sys.weaponClass || "melee";
+  const hasSet = balanceSet !== "" && balanceSet !== null && balanceSet !== undefined && Number.isFinite(Number(balanceSet));
   if (cls !== "melee" && cls !== "thrown") {
-    return cls === "pistol" ? -1 : -2;
+    return hasSet ? clamp(Number(balanceSet), -2, 2) : (cls === "pistol" ? -1 : -2);
   }
-  const base = (parseInt(sys.balance ?? 0, 10) || 0) + (Number(modBalance) || 0);
+  const base = hasSet ? Number(balanceSet) : ((parseInt(sys.balance ?? 0, 10) || 0) + (Number(modBalance) || 0));
   const gripsStr = String(sys.grips || "");
   const grips = gripsStr.match(/П\+Л|1р|2р|Об|Бл|Кл|Мх|Ног|Гол|Хв|П|Л/g) || [];
   const prim = grips[0] || "";
@@ -97,15 +103,17 @@ function evaluateParryWeapon(actor, { unarmedAttack = false } = {}) {
     || meleeList.find(w => w.id === offId)
     || meleeList[0]
     || null;
+  const pistols = equipped.filter(w => w.system?.weaponClass === "pistol");
   const rangedFallback = !meleeWeapon
-    ? (equipped.find(w => w.id === mainId) || equipped.find(w => w.id === offId) || equipped[0] || null)
+    ? (pistols.find(w => w.id === mainId) || pistols.find(w => w.id === offId) || pistols[0]
+      || equipped.find(w => w.id === mainId) || equipped.find(w => w.id === offId) || equipped[0] || null)
     : null;
   const parryWeapon = meleeWeapon || rangedFallback;
 
   if (parryWeapon) {
     const isMelee = Boolean(meleeWeapon);
     const modFx = weaponModParryEffects(actor, parryWeapon);
-    const balance = effectiveWeaponBalance(parryWeapon, modFx.balanceMod);
+    const balance = effectiveWeaponBalance(parryWeapon, modFx.balanceMod, modFx.balanceSet);
     const balanceMod = BALANCE_PARRY_MOD[String(balance)];
     if (balanceMod === null || balanceMod === undefined) {
       return { valid: false, weapon: parryWeapon, balance, balanceMod: null, total: -9999, parts: [] };
@@ -114,11 +122,15 @@ function evaluateParryWeapon(actor, { unarmedAttack = false } = {}) {
     const defensive = weaponHasProp(parryWeapon, "defensive", /Защитн|Defensive/i, modFx) ? 15 : 0;
     const dueling = (weaponHasProp(parryWeapon, "duelingWeapon", /Дуэлянт|Dueling/i, modFx) || weaponHasProp(parryWeapon, "dueling", null, modFx)) ? 10 : 0;
     const armsMod = unarmedAttack ? 20 : 0;
+    const modAtk = Number(modFx.attackMod) || 0;
+    const modParry = Number(modFx.parryMod) || 0;
     const parts = [];
     if (balanceMod !== 0) parts.push(`баланс ${balanceMod > 0 ? "+" : ""}${balanceMod}`);
     if (qMod !== 0) parts.push(`качество ${qMod > 0 ? "+" : ""}${qMod}`);
     if (defensive) parts.push(`Защитное +${defensive}`);
     if (dueling) parts.push(`Дуэлянтское +${dueling}`);
+    if (modAtk) parts.push(`мод. оружия ${modAtk > 0 ? "+" : ""}${modAtk}`);
+    if (modParry) parts.push(`мод. парир. ${modParry > 0 ? "+" : ""}${modParry}`);
     if (armsMod) parts.push(`против безоружного +${armsMod}`);
     return {
       valid: true,
@@ -129,7 +141,7 @@ function evaluateParryWeapon(actor, { unarmedAttack = false } = {}) {
       defensive,
       dueling,
       armsMod,
-      total: balanceMod + qMod + defensive + dueling + armsMod,
+      total: balanceMod + qMod + defensive + dueling + modAtk + modParry + armsMod,
       parts
     };
   }
@@ -165,6 +177,7 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
     commandBonus = 0,
     commandDodgeBonus = 0,
     commandParryBonus = 0,
+    parrySizeBonus = 0,
     nightTerror = null,
     nightShift = 0,
     reactionPool = null
@@ -186,12 +199,31 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
 
   if (actor.type === "vehicle") {
     const der = actor.system?.derived || {};
+    const allowEvade = Boolean(rawCanDodge) && dodgeMod > -900;
+    const allowParry = Boolean(rawCanParry) && parryMod > -900;
     if (der.walker) {
+      let walkerDodge = allowEvade;
+      let walkerParry = allowParry;
+      if (reactionPool) {
+        const hasDodgeSlot = (Number(reactionPool.dodgeOnly) || 0) > 0
+          || (Number(reactionPool.evadeOnly) || 0) > 0
+          || (Number(reactionPool.base) || 0) > 0;
+        const hasParrySlot = (Number(reactionPool.parryOnly) || 0) > 0
+          || (Number(reactionPool.evadeOnly) || 0) > 0
+          || (Number(reactionPool.base) || 0) > 0;
+        if (!hasDodgeSlot) walkerDodge = false;
+        if (!hasParrySlot) walkerParry = false;
+      }
       breakdown.vehicleMode = "walker";
-      return { dodgeScore: null, parryScore: null, swerveScore: null, canDodge: true, canParry: false, vehiclePick: "dodge", breakdown };
+      if (!walkerDodge) breakdown.dodgeBlockedReason = !allowEvade ? "Уклонение недоступно для этой атаки." : "Нет доступного слота Реакции для Уклонения.";
+      if (!walkerParry) breakdown.parryBlockedReason = !allowParry ? "Парирование недоступно для этой атаки." : "Нет доступного слота Реакции для Парирования.";
+      const vehiclePick = walkerDodge ? "dodge" : (walkerParry ? "parry" : null);
+      return { dodgeScore: null, parryScore: null, swerveScore: null, canDodge: walkerDodge, canParry: walkerParry, vehiclePick, breakdown };
     }
-    let swerveOk = !der.swerveDisabled;
-    if (swerveOk && reactionPool) {
+    let swerveOk = !der.swerveDisabled && allowEvade;
+    if (!allowEvade) {
+      breakdown.dodgeBlockedReason = "Вираж недоступен против этой атаки.";
+    } else if (swerveOk && reactionPool) {
       const hasSwerveSlot = (Number(reactionPool.dodgeOnly) || 0) > 0
         || (Number(reactionPool.evadeOnly) || 0) > 0
         || (Number(reactionPool.base) || 0) > 0;
@@ -279,6 +311,7 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
   if (canDodge) {
     const ag = Number(chars.ag?.total ?? chars.ag?.value ?? 0) || 0;
     const dRank = SKILL_RANK_BONUS[skills.dodge?.rank ?? "untrained"] ?? -20;
+    const dMisc = Number(skills.dodge?.miscBonus) || 0;
     const stBonus = stance.dodgeBonus || 0;
     const cloneBonus = Number(sys.cloneField?.bonus) || 0;
     const holoBonus = Number(sys.holoField?.dodgeBonus) || 0;
@@ -297,10 +330,11 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
 
     const cmd = (Number(commandBonus) || 0) + (Number(commandDodgeBonus) || 0);
 
-    dodgeScore = ag + dRank + stBonus + cloneBonus + holoBonus + fieldNimble
+    dodgeScore = ag + dRank + dMisc + stBonus + cloneBonus + holoBonus + fieldNimble
       + armorAgiMod + fat.penalty + pronePen + blindedPen + talentBonus + cmd + (Number(dodgeMod) || 0);
 
     breakdown.dodge.unshift(`Ag ${ag}`, `навык ${dRank >= 0 ? "+" : ""}${dRank}`);
+    if (dMisc) breakdown.dodge.push(`мод. навыка ${dMisc > 0 ? "+" : ""}${dMisc}`);
     if (stBonus) breakdown.dodge.push(`стойка ${stBonus > 0 ? "+" : ""}${stBonus}`);
     if (cloneBonus) breakdown.dodge.push(`Клон-поле +${cloneBonus}`);
     if (holoBonus) breakdown.dodge.push(`Голо-поле +${holoBonus}`);
@@ -321,10 +355,12 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
   if (canParry) {
     const ws = Number(chars.ws?.total ?? chars.ws?.value ?? 0) || 0;
     const pRank = SKILL_RANK_BONUS[skills.parry?.rank ?? "untrained"] ?? -20;
+    const pMisc = Number(skills.parry?.miscBonus) || 0;
     const defSize = Number(sys.sizeTotal ?? sys.size) || 0;
-    const sizeDiff = (attackerSize !== null && attackerSize !== undefined && Number.isFinite(Number(attackerSize)) && Number(attackerSize) > -90)
+    const rawSizeDiff = (attackerSize !== null && attackerSize !== undefined && Number.isFinite(Number(attackerSize)) && Number(attackerSize) > -90)
       ? (Number(attackerSize) - defSize)
       : 0;
+    const sizeDiff = Math.max(0, rawSizeDiff - (Number(parrySizeBonus) || 0));
 
     if (sizeDiff >= 4) {
       canParry = false;
@@ -363,10 +399,11 @@ export function computeAccurateDefenseScores(actor, opts = {}) {
 
         const cmd = (Number(commandBonus) || 0) + (Number(commandParryBonus) || 0);
 
-        parryScore = ws + pRank + weap.total + stBonus + fat.penalty
+        parryScore = ws + pRank + pMisc + weap.total + stBonus + fat.penalty
           + pronePen + blindedPen + talentBonus + cmd + (Number(parryMod) || 0);
 
         breakdown.parry.unshift(`WS ${ws}`, `навык ${pRank >= 0 ? "+" : ""}${pRank}`, ...weap.parts);
+        if (pMisc) breakdown.parry.push(`мод. навыка ${pMisc > 0 ? "+" : ""}${pMisc}`);
         if (stBonus) breakdown.parry.push(`стойка ${stBonus > 0 ? "+" : ""}${stBonus}`);
         if (fat.penalty) breakdown.parry.push(fat.reason);
         else if (fat.immune && (Number(sys.fatigue?.value) || 0) >= 1) breakdown.parry.push(`${fat.reason} (±0)`);

@@ -150,7 +150,7 @@ async function give(actor, key, spend) {
 
 export function wireClaw(root, actor, on) {
   on('[data-clw="prey"]', () => setPrey(actor));
-  on('[data-clw="prey-clear"]', async () => { const st = clawState(actor); st.prey = null; st.fell = false; await save(actor, st); });
+  on('[data-clw="prey-clear"]', async () => { const st = clawState(actor); st.prey = null; st.fell = false; st.fearBonus = 0; await save(actor, st); });
   on('[data-clw="fell"]', () => preyFell(actor, false));
   on('[data-clw="fell-fear"]', () => preyFell(actor, true));
   on('[data-clw="order"]', d => give(actor, d.key, false));

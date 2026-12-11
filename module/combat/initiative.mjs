@@ -130,9 +130,9 @@ export function initiativePlan(actor) {
   if (actor.type === "starSystem") return null;
   // Пустотный корабль (Книга Пустоты v.2): 1d10 + бонус Обнаружения (DT).
   if (actor.type === "ship") {
-    const dt = Number(actor.system?.derived?.dt ?? actor.system?.detection) || 0;
+    const dt = Number(actor.system?.derived?.dt ?? actor.system?.derived?.chars?.detection ?? actor.system?.detection) || 0;
     const dtBonus = Math.floor(Math.max(0, dt) / 10);
-    return { dice: "1d10", bonus: dtBonus, tie: Math.min(999, Math.max(0, dt)) / 1000, parts: [`DT ${dt} (бонус +${dtBonus})`] };
+    return { dice: "1d10", bonus: dtBonus, tie: Math.min(999, Math.max(0, dt)) / 1000, tieLabel: "DT", parts: [`DT ${dt} (бонус +${dtBonus})`] };
   }
   if (actor.type === "vehicle") {
     const op = vehicleOperator(actor);
@@ -140,9 +140,9 @@ export function initiativePlan(actor) {
       const der = actor.system?.derived || {};
       if (der.autonomous && der.autonomousBS > 0) {
         const ab = Math.floor(der.autonomousBS / 10);
-        return { dice: "1d10", bonus: ab, tie: Math.min(999, Math.max(0, der.autonomousBS)) / 1000, parts: [`Автопилот (BS ${der.autonomousBS} → +${ab})`] };
+        return { dice: "1d10", bonus: ab, tie: Math.min(999, Math.max(0, der.autonomousBS)) / 1000, tieLabel: "BS", parts: [`Автопилот (BS ${der.autonomousBS} → +${ab})`] };
       }
-      return { dice: "1d10", bonus: 0, tie: 0, parts: ["без экипажа — только 1d10"] };
+      return { dice: "1d10", bonus: 0, tie: 0, tieLabel: "A", parts: ["без экипажа — только 1d10"] };
     }
     const p = initiativePlan(op);
     return p ? { ...p, parts: [`по ${esc(op.name)}`, ...p.parts] } : null;
@@ -267,6 +267,7 @@ export function registerInitiative() {
     const actor = (sp.scene && sp.token && game.scenes.get(sp.scene)?.tokens.get(sp.token)?.actor) || game.actors.get(sp.actor);
     const plan = initiativePlan(actor);
     if (!plan) return;
-    msg.updateSource({ flavor: `${msg.flavor || ""}<div class="wh-init-parts">${plan.parts.join(" · ")}${plan.tie ? ` · ничья — по A (${Math.round(plan.tie * 1000)})` : ""}</div>` });
+    const tieLbl = plan.tieLabel || "A";
+    msg.updateSource({ flavor: `${msg.flavor || ""}<div class="wh-init-parts">${plan.parts.join(" · ")}${plan.tie ? ` · ничья — по ${tieLbl} (${Math.round(plan.tie * 1000)})` : ""}</div>` });
   });
 }

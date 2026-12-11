@@ -9,9 +9,9 @@
   {{!-- ── Характеристики ── --}}
   <div class="stx-chars">
     {{#each chars as |char|}}
-    <div class="stx-char {{#if char.charDamage}}is-debuffed{{/if}}">
-      <a class="char-roll stx-face" data-char="{{char.key}}" data-tooltip="Проверка: {{char.label}} · Shift+клик — быстрый бросок (±0)">
-        <span class="stx-abbr">{{char.abbr}}</span>
+    <div class="stx-char {{#if char.charDamage}}is-debuffed{{/if}} {{#if char.hasModPenalty}}is-mod-pen{{else if char.hasModBonus}}is-mod-bon{{/if}}">
+      <a class="char-roll stx-face" data-char="{{char.key}}" data-tooltip="{{char.charTooltip}}">
+        <span class="stx-abbr">{{char.abbr}}{{#if char.armorCapped}}<em class="stx-cap-pill" data-tooltip="Ограничено бронёй (без капа: {{char.armorCapped}})">кап</em>{{/if}}</span>
         <span class="stx-total">{{char.total}}</span>
         <span class="stx-name">{{char.label}}</span>
       </a>

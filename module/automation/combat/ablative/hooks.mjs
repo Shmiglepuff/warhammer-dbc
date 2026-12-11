@@ -66,7 +66,8 @@ function resolveReconcileActor(effect) {
 export async function consumeDamageWithAblative({ actor, netDamage, hitLocation = "Торс", damageData = {} } = {}) {
   if (!actor || actor.type === "vehicle" || actor.type === "ship" || actor.type === "horde") return null;
   const incoming = Math.max(0, Math.floor(Number(netDamage) || 0));
-  if (incoming <= 0) return null;
+  const hasArmorAbl = Array.isArray(damageData?.armorAblativeSnapshot) && damageData.armorAblativeSnapshot.length > 0;
+  if (incoming <= 0 && !hasArmorAbl) return null;
 
   return enqueueActorLayerOp(actor, async () => {
     const enableUndo = Boolean(getSetting("enableUndoDamage", true));
@@ -86,7 +87,7 @@ export async function consumeDamageWithAblative({ actor, netDamage, hitLocation 
       snapshot.armorAblative = list;
     }
 
-    const res = autoAbsorb
+    const res = (autoAbsorb && incoming > 0)
       ? consumeAllAblativePools(actor, incoming)
       : {
           absorbed: 0,

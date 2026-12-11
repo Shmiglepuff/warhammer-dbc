@@ -299,6 +299,8 @@ export async function grantOmen(actor) {
     const doc = (await pack.getDocument(e._id))?.toObject();
     if (!doc) return null;
     if (spec) doc.name = doc.name.replace(en, full);
+    doc.system = { ...(doc.system || {}), cost: 0 };
+    doc.flags = { ...(doc.flags || {}), [SYS]: { ...(doc.flags?.[SYS] || {}), loyalOmen: key } };
     return doc;
   }));
   for (const doc of fetched) if (doc) items.push(doc);

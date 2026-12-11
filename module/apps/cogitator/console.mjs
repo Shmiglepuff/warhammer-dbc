@@ -14,6 +14,17 @@ import { CogCast, clearCastScrapFor } from "./cast.mjs";
 import { showBodyContextMenu, openLinkDialog, openPasswordDialog, wireEditListeners } from "./authoring.mjs";
 import { findHackerActor, runCogitatorHack, saveCogitatorDiary } from "./hack.mjs";
 
+const _sessionState = new Map();
+function _getSessionEntry(journalId) {
+  const key = `${journalId}:${globalThis.game?.user?.id || "anon"}`;
+  let st = _sessionState.get(key);
+  if (!st) {
+    st = { unlocked: new Set(), lockUntil: 0, alarm: false };
+    _sessionState.set(key, st);
+  }
+  return st;
+}
+
 export class CogitatorConsole extends WhAppBase {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
@@ -36,12 +47,16 @@ export class CogitatorConsole extends WhAppBase {
     this._cancelBoot = null;
     this._hacking = false;
     this._saving = false;
-    this.unlocked = new Set();
+    const sess = _getSessionEntry(journalId);
+    this._sess = sess;
+    this.unlocked = sess.unlocked;
     this.found = [];
-    this.lockUntil = 0;
-    this._alarm = false;
     if (edit && game.user.isGM) this._initDraft();
   }
+  get lockUntil() { return this._sess?.lockUntil || 0; }
+  set lockUntil(v) { if (this._sess) this._sess.lockUntil = Number(v) || 0; }
+  get _alarm() { return Boolean(this._sess?.alarm); }
+  set _alarm(v) { if (this._sess) this._sess.alarm = Boolean(v); }
   _stopBoot() {
     if (this._cancelBoot) {
       this._cancelBoot();
@@ -74,9 +89,9 @@ export class CogitatorConsole extends WhAppBase {
           action: "cog-cast",
           icon: "fa-solid fa-tower-broadcast",
           label: "Всем на экран",
-          onClick: () => {
+          onClick: async () => {
             if (CogCast.isCasting(this.journalId)) CogCast.stop();
-            else CogCast.start(this);
+            else await CogCast.start(this);
             this.render(false);
           }
         },
@@ -204,7 +219,7 @@ export class CogitatorConsole extends WhAppBase {
       boot, typeIt: pageChanged && !boot, pageId: page?.id || "",
       bootLines: boot ? bootLines(d) : [],
       broadcasting: isGM && CogCast.isCasting(this.journalId),
-      hackable: d?.hackable !== false && (hasSecrets || this.unlocked.has(page?.id)),
+      hackable: d?.hackable !== false && hasSecrets && !this.unlocked.has(page?.id),
       infoWard: Math.max(0, Math.trunc(Number(d?.infoWard) || 0)),
       secLabel: secLabel(d?.security), lockLeft: this._lockLeft(), alarm: this._alarm,
       found: this.foundPage === page?.id ? this.found : [],
@@ -228,9 +243,15 @@ export class CogitatorConsole extends WhAppBase {
     this._stopLockTimer();
 
     el.querySelectorAll(".cog-link[data-target]").forEach(a => a.addEventListener("click", () => {
+      if (this._lockLeft() > 0 && !game.user.isGM) {
+        this.cmdMsg = `> ТЕРМИНАЛ ЗАБЛОКИРОВАН: ${this._lockLeft()} С`; this.render(false); return;
+      }
       this.cmdMsg = ""; this.currentPageId = a.dataset.target; this.render(false);
     }));
     el.querySelector("[data-act=back]")?.addEventListener("click", () => {
+      if (this._lockLeft() > 0 && !game.user.isGM) {
+        this.cmdMsg = `> ТЕРМИНАЛ ЗАБЛОКИРОВАН: ${this._lockLeft()} С`; this.render(false); return;
+      }
       const d = getCog(this.journal); this.cmdMsg = ""; this.currentPageId = d?.startPage; this.render(false);
     });
     el.querySelector("[data-act=edit]")?.addEventListener("click", () => this._enterEdit());

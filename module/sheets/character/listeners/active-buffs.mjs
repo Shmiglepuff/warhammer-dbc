@@ -156,7 +156,7 @@ export function bindActiveBuffsUI(html) {
     const applyFilter = (f = this._aeFilter || "all") => {
       this._aeFilter = f;
       pane.querySelectorAll(".ae-filter-btn").forEach(b => b.classList.toggle("active", b.dataset.aef === f));
-      pane.querySelectorAll(".ae-row").forEach(row => {
+      pane.querySelectorAll(".ae-row[data-disabled]").forEach(row => {
         const disabled = row.dataset.disabled === "1";
         const show = f === "all" || (f === "on" && !disabled) || (f === "off" && disabled);
         row.style.display = show ? "" : "none";

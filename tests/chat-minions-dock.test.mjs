@@ -159,9 +159,9 @@ test("resolveHudWeaponIcon & resolveChatIcon map stock SVGs to painted 40k webp 
   assert.ok(resolveSheetItemIcon({ type: "weapon", name: "Болт Пистолет", img: "systems/warhammer-dbc/assets/item-icons/weapon-pistol.svg", system: { weaponClass: "pistol" } }).endsWith("/wpn-pistol.webp"));
   assert.ok(resolveSheetItemIcon({ type: "weapon", name: "Боевой Нож Астартес", img: "systems/warhammer-dbc/assets/item-icons/weapon-melee.svg", system: { weaponClass: "melee" } }).endsWith("/wpn-knife.webp"));
   assert.ok(resolveSheetItemIcon({ type: "armor", name: "Силовая Броня", img: "systems/warhammer-dbc/assets/item-icons/armor.svg" }).endsWith("/arm-power.webp"));
-  assert.ok(resolveSheetItemIcon({ type: "implant", name: "Бионическое сердце", img: "systems/warhammer-dbc/assets/item-icons/implant.svg", system: { category: "bioimplant" } }).endsWith("/mod-cond.webp"));
-  assert.ok(resolveSheetItemIcon({ type: "gear", name: "Ауспекс", img: "systems/warhammer-dbc/assets/item-icons/gear.svg" }).endsWith("/mod-tech.webp"));
-  assert.ok(resolveSheetItemIcon({ type: "ammo", name: "Болтерные патроны", img: "systems/warhammer-dbc/assets/item-icons/ammo-bolt.svg" }).endsWith("/wpn-rifle.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "implant", name: "Бионическое сердце", img: "systems/warhammer-dbc/assets/item-icons/implant.svg", system: { category: "bioimplant" } }).endsWith("/gear/gear-bionic.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "gear", name: "Ауспекс", img: "systems/warhammer-dbc/assets/item-icons/gear.svg" }).endsWith("/gear/gear-auspex.webp"));
+  assert.ok(resolveSheetItemIcon({ type: "ammo", name: "Болтерные патроны", img: "systems/warhammer-dbc/assets/item-icons/ammo-bolt.svg" }).endsWith("/gear/gear-ammo.webp"));
   assert.equal(resolveSheetItemIcon({ type: "armor", name: "Авторская броня", img: "worlds/x/my-armor.webp" }), "worlds/x/my-armor.webp");
 });
 

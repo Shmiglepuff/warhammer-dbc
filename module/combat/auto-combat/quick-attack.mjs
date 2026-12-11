@@ -1,7 +1,7 @@
 // module/combat/auto-combat/quick-attack.mjs
 // «⚡ Быстрая атака» без диалога (Shift+Клик по оружию).
 
-import { MELEE_STANCES } from "../../constants/combat.mjs";
+import { MELEE_STANCES, GRIPS, resolveWeaponGrips, gripEffects } from "../../constants/combat.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "../weapon-properties.mjs";
 import { getModEffects, mergeWeaponPropEntries, effectiveRange, effectiveClip } from "../weapon-mods.mjs";
 import { qualityEffects } from "../../constants/quality.mjs";
@@ -36,11 +36,27 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   const tgt = targetToken || [...(game.user?.targets ?? [])][0] || null;
   if (tgt && !tgt.isTargeted) tgt.setTarget?.(true, { releaseOthers: true });
 
-  const entries = mergeWeaponPropEntries(item, modFx, loadedAmmo);
+  const gripList = isMelee ? resolveWeaponGrips(item) : [];
+  const primGrip = gripList[0] || "";
+  const savedGripKey = isMelee ? (item.getFlag?.("warhammer-dbc", "hudGrip") || primGrip) : "";
+  const gripDef = (isMelee && GRIPS[savedGripKey]) ? gripEffects(savedGripKey, savedGripKey !== primGrip) : null;
+  const atkProfiles = Array.isArray(sys.profiles) ? sys.profiles : [];
+  const rawProfIdx = item.getFlag?.("warhammer-dbc", "hudProfile");
+  const profIdx = Number.isFinite(Number(rawProfIdx)) ? Number(rawProfIdx) : -1;
+  const activeProfile = profIdx >= 0 ? (atkProfiles[profIdx] || null) : null;
+
+  const propSource = (activeProfile && Array.isArray(activeProfile.weaponProps) && activeProfile.weaponProps.length)
+    ? { system: { weaponProps: activeProfile.weaponProps } }
+    : item;
+  const entries = mergeWeaponPropEntries(propSource, modFx, loadedAmmo);
+  if (Array.isArray(gripDef?.addProps) && gripDef.addProps.length) {
+    for (const gp of gripDef.addProps) entries.push(typeof gp === "string" ? { key: gp } : gp);
+  }
   const wp = aggregateAuto(resolveWeaponPropsList(entries));
   const qMod = isMelee ? (qualityEffects(item).auto.testMod || 0) : 0;
   const stance = MELEE_STANCES[actor.system?.meleeStance || "standard"] || {};
   const stanceBonus = isMelee ? (stance.wsBonus ?? 0) : 0;
+  const gripWsMod = isMelee ? (Number(gripDef?.ws) || 0) : 0;
   const curAim = actor.system?.aiming || "none";
   const aimExtra = (curAim !== "none" && !wp.noAim)
     ? ((modFx.aimMod || 0) + (loadedAmmo?.system?.aimMod || 0))
@@ -53,7 +69,10 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
   let rangeMod = 0, pointBlank = false, shortRange = false;
   const atkTok = actor.token?.object ?? actor.getActiveTokens?.()[0] ?? null;
   if (!isMelee && tgt && atkTok && canvas?.grid?.measurePath) {
-    const rng = effectiveRange(actor, item, modFx).eff;
+    const baseRng = effectiveRange(actor, item, modFx).eff;
+    const rng = (isThrown && baseRng <= 0)
+      ? Math.max(1, (Number(actor.system?.characteristics?.s?.bonus) || 0) * 3)
+      : baseRng;
     if (rng > 0) {
       const dist = canvas.grid.measurePath([atkTok.center, tgt.center])?.distance ?? 0;
       if (dist > rng * 3) {
@@ -61,9 +80,10 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
       }
       const pbRange = (Number(modFx.pointBlankRange) > 0) ? Number(modFx.pointBlankRange) : 3;
       if (dist <= pbRange) { rangeMod = 30; pointBlank = true; }
-      else if (dist <= rng / 2) { rangeMod = 10; shortRange = true; }
+      else if (dist <= Math.ceil(rng / 2)) { rangeMod = 10; shortRange = true; }
       else if (dist > rng * 2) { rangeMod = wp.gyroStabilized ? -10 : -30; }
       else if (dist > rng) { rangeMod = -10; }
+      if (wp.scatter && (pointBlank || shortRange)) rangeMod += 10;
       if (rangeMod < 0 && tCtx.range?.has("noLongPenalty")) rangeMod = 0;
     }
   }
@@ -102,17 +122,27 @@ export async function executeQuickAttack(actor, item, targetToken = null) {
 
   const base = (actor.system?.characteristics?.[charKey]?.total ?? 0)
     + (sys.attackBonus || 0) + (wp.attackMod || 0) + (modFx.attackMod || 0) + qMod
-    + stanceBonus + aimBonus + ammoMod + rangeMod + tgtMod + atkCondMod + talentHitMod
+    + stanceBonus + gripWsMod + aimBonus + ammoMod + rangeMod + tgtMod + atkCondMod + talentHitMod
     + (cmdAtk.bonus || 0) + fatPen + rofBonus;
 
   if (curAim !== "none") await actor.update({ "system.aiming": "none" });
 
-  const quickNote = tgtMods.parts.length ? `Цель: ${tgtMods.parts.join(", ")}` : "";
+  const quickNote = [
+    gripDef && gripList.length > 1 ? `Хват: ${gripDef.label}` : "",
+    activeProfile?.label ? `Профиль: ${activeProfile.label}` : "",
+    tgtMods.parts.length ? `Цель: ${tgtMods.parts.join(", ")}` : ""
+  ].filter(Boolean).join(" · ");
   await _executeAttackRoll(actor, item, charKey, base, rofMode, null, {
     shortRange, pointBlank, helpless,
+    gripKey: savedGripKey,
+    gripProps: gripDef ? gripDef.addProps : [],
+    gripDmgFlat: gripDef ? gripDef.dmgFlat : 0,
+    gripSbHalf: gripDef ? gripDef.sbHalf : false,
+    gripSecDieDrop: !!(gripDef?.secDieDrop),
+    profile: activeProfile,
     aimed: curAim !== "none" && !aimBlocked,
     aimingLabel: (curAim !== "none" && !aimBlocked)
-      ? (curAim === "half" ? "Полу-прицеливание (+10)" : "Полное прицеливание (+20)")
+      ? (curAim === "half" ? `Полу-прицеливание (+${aimBonus})` : `Полное прицеливание (+${aimBonus})`)
       : "",
     attackNote: quickNote,
     commandPresence: !!cmdAtk.presence.extreme

@@ -31,11 +31,11 @@
 
     {{!-- Активные состояния всплывают аккуратной лентой над черепом только при наличии --}}
     {{#if lamps.length}}
-    <div class="whx-lamps whx-lamps-top">{{#each lamps as |l|}}<span class="{{#if l.bad}}bad{{/if}}">{{l.label}}</span>{{/each}}</div>
+    <div class="whx-lamps whx-lamps-top">{{#each lamps as |l|}}<span class="{{#if l.bad}}bad{{/if}}" data-drawer="cond" {{#if l.tip}}data-tooltip="{{l.tip}}"{{/if}}>{{l.label}}</span>{{/each}}</div>
     {{/if}}
 
     {{!-- ══ ЦЕНТР: ПОРТРЕТ В ИЛЛЮМИНАТОРЕ + РАДИАЛЬНАЯ ШКАЛА РАН ══ --}}
-    <a class="whx-orb-port wound-{{wounds.key}}" data-open-sheet="main" data-tooltip="Открыть лист персонажа: {{name}}" style="--wc:{{wounds.color}}">
+    <a class="whx-orb-port wound-{{wounds.key}}" data-open-sheet="stats" data-tooltip="Открыть лист персонажа: {{name}}" style="--wc:{{wounds.color}}">
       <img class="noborder" src="{{img}}" alt=""/>
       <svg class="whx-hp-ring" viewBox="0 0 100 100" aria-hidden="true">
         <circle class="whx-hp-bg" cx="50" cy="50" r="46"/>
@@ -55,7 +55,7 @@
 
     {{!-- ══ ПЬЕДЕСТАЛ ПОД ПОРТРЕТОМ: РАНЫ | УСТАЛОСТЬ ══ --}}
     <div class="whx-pedestal">
-      <a class="whx-ped-side is-hp wound-{{wounds.key}}" data-open-sheet="main" style="--wc:{{wounds.color}}" data-tooltip="Раны: {{wounds.value}} / {{wounds.max}}{{#if wounds.crit}} · Крит: +{{wounds.crit}}{{/if}}">
+      <a class="whx-ped-side is-hp wound-{{wounds.key}}" data-open-sheet="combat" style="--wc:{{wounds.color}}" data-tooltip="Раны: {{wounds.value}} / {{wounds.max}}{{#if wounds.crit}} · Крит: +{{wounds.crit}}{{/if}}">
         <small>РАНЫ</small>
         <b>{{wounds.value}}<em>/{{wounds.max}}</em></b>
         {{#if wounds.crit}}<span class="whx-crit">✚{{wounds.crit}}</span>{{/if}}
@@ -68,7 +68,7 @@
     </div>
 
     {{!-- ══ ЛЕВОЕ ГНЕЗДО ОРУЖИЯ: ПРАВАЯ (ОСНОВНАЯ) РУКА ══ --}}
-    <div class="whx-socket is-main {{#if mainHand.empty}}is-empty{{/if}} {{#if mainHand.isMelee}}is-melee{{/if}} {{#if mainHand.empty2}}is-dry{{/if}}">
+    <div class="whx-socket is-main {{#if mainHand.empty}}is-empty{{/if}} {{#if mainHand.isMelee}}is-melee{{/if}} {{#if mainHand.empty2}}is-dry{{/if}} {{#if mainHand.recharge}}is-recharge{{/if}}">
       {{#if mainHand.empty}}
       <a class="whx-sock-disc" data-unarmed="fist" data-tooltip="Правая рука свободна · Клик — удар кулаком (ББ {{unarmedWs}})">
         <img class="whx-art-ico noborder" src="{{hudIconDir}}/wpn-gauntlet.webp" alt=""/>
@@ -76,17 +76,20 @@
       <a class="whx-sock-top" data-unarmed="fist">ББ {{unarmedWs}}</a>
       <a class="whx-sock-bot" data-open-sheet="gear">Кулак</a>
       {{else}}
-      <a class="whx-sock-disc" data-fire="main" data-tooltip="{{mainHand.name}}{{#if mainHand.damage}} · {{mainHand.damage}}{{#if mainHand.pen}} Пб {{mainHand.pen}}{{/if}}{{/if}} · Клик — {{#if mainHand.isMelee}}удар{{else}}огонь{{/if}}">
+      <a class="whx-sock-disc" data-fire="main" data-tooltip="{{mainHand.name}}{{#if mainHand.damage}} · {{mainHand.damage}}{{#if mainHand.pen}} Пб {{mainHand.pen}}{{/if}}{{/if}}{{#if mainHand.recharge}} · ⚡ ПОДЗАРЯДКА{{/if}} · Клик — {{#if mainHand.isMelee}}удар{{else}}огонь{{/if}}">
         <img class="whx-art-ico noborder" src="{{mainHand.img}}" alt=""/>
       </a>
       <a class="whx-sock-top" data-fire="main" data-tooltip="{{#if mainHand.isMelee}}Удар{{else}}Огонь{{/if}}: {{mainHand.nameRu}}">{{mainHand.ckLabel}} {{mainHand.threshold}}</a>
-      {{#unless mainHand.noMag}}
+      {{#if mainHand.recharge}}
+      <span class="whx-sock-bot is-recharge" data-tooltip="Перезарядка (Recharge): пропускает этот ход">⚡ заряд</span>
+      {{else unless mainHand.noMag}}
       <a class="whx-sock-bot is-mag" data-reload="main" data-tooltip="Перезарядить {{mainHand.nameRu}}{{#if mainHand.loaded}} · {{mainHand.loaded}}{{/if}}">{{mainHand.clip}}/{{mainHand.clipMax}} <span class="whx-mag-ic" aria-hidden="true">↻</span></a>
       {{else}}
-      <span class="whx-sock-bot {{#if mainHand.activeGripShort}}is-grip{{/if}}" data-tooltip="{{#if mainHand.activeGripName}}Хват: {{mainHand.activeGripName}}{{#if mainHand.hasMultiGrips}} · Наведите для смены хвата{{/if}}{{else}}{{mainHand.nameRu}}{{/if}}">{{#if mainHand.activeGripShort}}{{mainHand.activeGripShort}}{{#if mainHand.hasMultiGrips}} ▾{{/if}}{{else}}клинок{{/if}}</span>
-      {{/unless}}
+      <span class="whx-sock-bot {{#if mainHand.activeGripShort}}is-grip{{/if}}" data-tooltip="{{#if mainHand.activeGripName}}Хват: {{mainHand.activeGripName}}{{#if mainHand.hasMultiGrips}} · Наведите для смены хвата{{/if}}{{else}}{{mainHand.nameRu}}{{/if}}">{{#if mainHand.activeGripShort}}{{mainHand.activeGripShort}}{{#if mainHand.hasMultiGrips}} ▾{{/if}}{{else}}{{mainHand.noMagLabel}}{{/if}}</span>
+      {{/if}}
       <div class="whx-sock-pop">
         <div class="whx-sp-h"><b>{{mainHand.nameRu}}</b><small>{{#if mainHand.damage}}{{mainHand.damage}}{{/if}}{{#if mainHand.pen}} · Пб {{mainHand.pen}}{{/if}}{{#if mainHand.rof}} · {{mainHand.rof}}{{/if}}</small></div>
+        {{#if mainHand.cyberBadges.length}}<div class="whx-sp-cyb">{{#each mainHand.cyberBadges as |cb|}}<span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}</div>{{/if}}
         <div class="whx-sp-row">
           <a class="whx-sp-fire" data-fire="main"><img class="whx-ico is-xs noborder" src="{{mainHand.img}}" alt=""/> {{#if mainHand.isMelee}}УДАР{{else}}ОГОНЬ{{/if}} <b>{{mainHand.threshold}}</b></a>
           {{#unless mainHand.isMelee}}<a class="whx-sp-mini" data-melee-gun="{{mainHand.id}}" data-tooltip="Удар прикладом / в упор"><img class="whx-ico is-xs noborder" src="{{hudIconDir}}/wpn-gauntlet.webp" alt=""/></a>{{/unless}}
@@ -106,24 +109,27 @@
     </div>
 
     {{!-- ══ ПРАВОЕ ГНЕЗДО ОРУЖИЯ: ЛЕВАЯ (ВТОРАЯ) РУКА ══ --}}
-    <div class="whx-socket is-off {{#if offHand.empty}}is-empty{{/if}} {{#if offHand.isMelee}}is-melee{{/if}} {{#if offHand.empty2}}is-dry{{/if}}">
+    <div class="whx-socket is-off {{#if offHand.empty}}is-empty{{/if}} {{#if offHand.isMelee}}is-melee{{/if}} {{#if offHand.empty2}}is-dry{{/if}} {{#if offHand.recharge}}is-recharge{{/if}}">
       {{#if offHand.empty}}
       <a class="whx-sock-disc is-vacant" data-open-sheet="gear" data-tooltip="Левая рука свободна · ПКМ по слоту оружия слева или клик для Снаряжения">
         <img class="whx-art-ico is-vacant-art noborder" src="{{hudIconDir}}/wpn-gauntlet.webp" alt=""/>
       </a>
       <span class="whx-sock-bot is-dim">ЛЕВАЯ</span>
       {{else}}
-      <a class="whx-sock-disc" data-fire="off" data-tooltip="{{offHand.name}}{{#if offHand.damage}} · {{offHand.damage}}{{#if offHand.pen}} Пб {{offHand.pen}}{{/if}}{{/if}} · Клик — {{#if offHand.isMelee}}удар{{else}}огонь{{/if}}">
+      <a class="whx-sock-disc" data-fire="off" data-tooltip="{{offHand.name}}{{#if offHand.damage}} · {{offHand.damage}}{{#if offHand.pen}} Пб {{offHand.pen}}{{/if}}{{/if}}{{#if offHand.recharge}} · ⚡ ПОДЗАРЯДКА{{/if}} · Клик — {{#if offHand.isMelee}}удар{{else}}огонь{{/if}}">
         <img class="whx-art-ico noborder" src="{{offHand.img}}" alt=""/>
       </a>
       <a class="whx-sock-top" data-fire="off" data-tooltip="{{#if offHand.isMelee}}Удар{{else}}Огонь{{/if}}: {{offHand.nameRu}}">{{offHand.ckLabel}} {{offHand.threshold}}</a>
-      {{#unless offHand.noMag}}
+      {{#if offHand.recharge}}
+      <span class="whx-sock-bot is-recharge" data-tooltip="Перезарядка (Recharge): пропускает этот ход">⚡ заряд</span>
+      {{else unless offHand.noMag}}
       <a class="whx-sock-bot is-mag" data-reload="off" data-tooltip="Перезарядить {{offHand.nameRu}}{{#if offHand.loaded}} · {{offHand.loaded}}{{/if}}">{{offHand.clip}}/{{offHand.clipMax}} <span class="whx-mag-ic" aria-hidden="true">↻</span></a>
       {{else}}
-      <span class="whx-sock-bot {{#if offHand.activeGripShort}}is-grip{{/if}}" data-tooltip="{{#if offHand.activeGripName}}Хват: {{offHand.activeGripName}}{{#if offHand.hasMultiGrips}} · Наведите для смены хвата{{/if}}{{else}}{{offHand.nameRu}}{{/if}}">{{#if offHand.activeGripShort}}{{offHand.activeGripShort}}{{#if offHand.hasMultiGrips}} ▾{{/if}}{{else}}клинок{{/if}}</span>
-      {{/unless}}
+      <span class="whx-sock-bot {{#if offHand.activeGripShort}}is-grip{{/if}}" data-tooltip="{{#if offHand.activeGripName}}Хват: {{offHand.activeGripName}}{{#if offHand.hasMultiGrips}} · Наведите для смены хвата{{/if}}{{else}}{{offHand.nameRu}}{{/if}}">{{#if offHand.activeGripShort}}{{offHand.activeGripShort}}{{#if offHand.hasMultiGrips}} ▾{{/if}}{{else}}{{offHand.noMagLabel}}{{/if}}</span>
+      {{/if}}
       <div class="whx-sock-pop">
         <div class="whx-sp-h"><b>{{offHand.nameRu}}</b><small>{{#if offHand.damage}}{{offHand.damage}}{{/if}}{{#if offHand.pen}} · Пб {{offHand.pen}}{{/if}}{{#if offHand.rof}} · {{offHand.rof}}{{/if}}</small></div>
+        {{#if offHand.cyberBadges.length}}<div class="whx-sp-cyb">{{#each offHand.cyberBadges as |cb|}}<span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}</div>{{/if}}
         <div class="whx-sp-row">
           <a class="whx-sp-fire" data-fire="off"><img class="whx-ico is-xs noborder" src="{{offHand.img}}" alt=""/> {{#if offHand.isMelee}}УДАР{{else}}ОГОНЬ{{/if}} <b>{{offHand.threshold}}</b></a>
           {{#unless offHand.isMelee}}<a class="whx-sp-mini" data-melee-gun="{{offHand.id}}" data-tooltip="Удар прикладом / в упор"><img class="whx-ico is-xs noborder" src="{{hudIconDir}}/wpn-gauntlet.webp" alt=""/></a>{{/unless}}

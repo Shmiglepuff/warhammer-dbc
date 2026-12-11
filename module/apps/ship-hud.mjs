@@ -237,10 +237,11 @@ export function wireShipHud(el, actor) {
     b.addEventListener("click", () => { if (own) act[b.dataset.shipAct]?.(); });
   }
 
-  // Щиты схлопнулись / восстановлены (работает и на пипсах, и на пьедестале).
+  // Щиты схлопнулись / восстановлены (работает и на пипсах, и на пьедестале; только если щиты установлены).
   for (const sh of el.querySelectorAll("[data-ship-shields]")) {
     sh.addEventListener("click", () => {
-      if (own) actor.update({ "system.voidShieldsDown": !actor.system.voidShieldsDown });
+      if (!own || !(Number(actor.system.derived?.voidShieldsBase) > 0)) return;
+      actor.update({ "system.voidShieldsDown": !actor.system.voidShieldsDown });
     });
   }
 
@@ -281,14 +282,19 @@ export function wireShipHud(el, actor) {
   }
 }
 
-/** Инициатива без открытого листа: 1d10 + DT. */
+/** Инициатива без открытого листа: 1d10 + бонус DT (при активном бое — через трекер). */
 export async function _rollInit(actor) {
-  const dt = actor.system.derived?.chars?.detection || 0;
-  const r  = await (new Roll(`1d10 + ${dt}`)).evaluate();
+  if (game.combat && typeof actor.rollInitiative === "function") {
+    await actor.rollInitiative({ createCombatants: true });
+    return;
+  }
+  const dt = Number(actor.system.derived?.dt ?? actor.system.derived?.chars?.detection) || 0;
+  const dtBonus = Math.floor(Math.max(0, dt) / 10);
+  const r  = await (new Roll(`1d10 + ${dtBonus}`)).evaluate();
   await ChatMessage.create(applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `<div class="wh-roll-result"><div class="roll-header">Инициатива корабля</div>
-      <div class="roll-dice">1d10 + DT ${dt} = <b>${r.total}</b></div></div>`,
+      <div class="roll-dice">1d10 + DT.b ${dtBonus} (DT ${dt}) = <b>${r.total}</b></div></div>`,
     rolls: [r], sound: CONFIG.sounds.dice
   }, chatMode()));
 }

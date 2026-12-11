@@ -26,13 +26,15 @@ export function hackState(actor) {
     hacking: Array.isArray(f.hacking) ? f.hacking : [],
     slaves: Array.isArray(f.slaves) ? f.slaves : [],
     livingMetal: Math.max(0, Number(f.livingMetal) || 0),
-    masked: !!f.masked
+    masked: !!f.masked,
+    overclocked: (f.overclocked && typeof f.overclocked === "object") ? f.overclocked : {}
   };
 }
 const save = (actor, st) => actor.update({
   [`flags.${SYS}.nlHack`]: {
     hacking: st.hacking, slaves: st.slaves,
-    livingMetal: Math.max(0, Number(st.livingMetal) || 0), masked: !!st.masked
+    livingMetal: Math.max(0, Number(st.livingMetal) || 0), masked: !!st.masked,
+    overclocked: (st.overclocked && typeof st.overclocked === "object") ? st.overclocked : {}
   }
 });
 
@@ -239,14 +241,24 @@ export async function runOverclock(actor) {
   if (!st.slaves.length) return ui.notifications.warn("Нет Порабощённых конструктов.");
   const fate = actor.system?.fate || {};
   const cur = Number(fate.value) || 0;
-  const pick = st.slaves.length === 1 ? st.slaves[0].name : await DialogV2().wait({
+  if (cur < 1) {
+    return ui.notifications.warn("Недостаточно Очков Бесчестия/Судьбы (нужно 1 для Форсажа конструкта).");
+  }
+  const combatId = game.combat?.id || "-";
+  const usedMap = st.overclocked || {};
+  const avail = st.slaves.filter(s => usedMap[s.name] !== combatId);
+  if (!avail.length) {
+    return ui.notifications.warn("Все Порабощённые конструкты уже проходили Форсаж в этом бою (1/бой на конструкт).");
+  }
+  const pick = avail.length === 1 ? avail[0].name : await DialogV2().wait({
     window: { title: "Форсаж Порабощённого конструкта" }, classes: ["warhammer-dbc"], rejectClose: false,
     content: `<p>Раз за бой на конструкт, 1 Очко Бесчестия (есть: <b>${cur}</b>): конструкт получает <b>+20 WS, BS, S, A</b> до начала следующего Хода, затем теряет <b>2d10 Структуры</b> и <b>Оглушён на 1d5 Раундов</b>.</p>`,
-    buttons: st.slaves.map((s, i) => ({ action: `s${i}`, label: s.name, callback: () => s.name }))
+    buttons: avail.map((s, i) => ({ action: `s${i}`, label: s.name, callback: () => s.name }))
   });
   if (!pick) return;
-  if (cur > 0) await actor.update({ "system.fate.value": cur - 1 });
-  else ui.notifications.warn("Очки Бесчестия/Судьбы на 0 — трата отмечена только в чате.");
+  await actor.update({ "system.fate.value": cur - 1 });
+  st.overclocked = { ...usedMap, [pick]: combatId };
+  await save(actor, st);
   await post(actor, `Форсаж конструкта: ${esc(pick)}`, `<div class="roll-outcome"><span class="roll-success"><b>${esc(pick)}</b> получает <b>+20 WS, BS, S, A</b> до начала своего следующего Хода (раз за бой на конструкт).</span></div>
     <div class="roll-threshold">После этого конструкт теряет <b>2d10 Структуры</b> и <b>Оглушён на 1d5 Раундов</b>.</div>`);
 }

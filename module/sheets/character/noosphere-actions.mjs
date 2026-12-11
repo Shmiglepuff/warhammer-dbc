@@ -5,6 +5,7 @@
 // ═════════════════════════════════════════════════════════════════════════════
 
 import { ELECTOO_SOURCES } from "../../constants/noosphere-hacking.mjs";
+import { resolveActorFrameState } from "../../constants/implant-mechanics.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { techIcon } from "../../constants/tech-icons.mjs";
 import { WhDialog } from "../../helpers/dialog.mjs";
@@ -170,7 +171,7 @@ export async function runNoosphericScan(actor, { quick = false } = {}) {
         <label class="nsx-field">
           <span>Шестерня Оккультарис цели</span>
           <input id="ns-cog" type="number" min="0" max="5" value="0"/>
-          <small>Доп. Успехи скрытности цели от таланта (обычно 0 или 1)</small>
+          <small>Требуемые Успехи скрытности (0 = нет; Poor 2, Common 3, Good 4, Best 5)</small>
         </label>
         <label class="nsx-check-card">
           <input id="ns-quake" type="checkbox"/>
@@ -192,13 +193,14 @@ export async function runNoosphericScan(actor, { quick = false } = {}) {
         const cog = Math.max(0, parseInt(q("#ns-cog")?.value, 10) || 0);
         const quake = q("#ns-quake")?.checked ? -20 : 0;
         const thr = Math.max(1, baseThr + extra + quake);
-        const needDos = 1 + whisp + cog;
+        const baseReq = Math.max(1, cog || 1);
+        const needDos = baseReq + whisp;
         const thrEl = q("#ns-live-thr");
         if (thrEl) thrEl.textContent = `${thr}%`;
         const dosEl = q("#ns-live-dos");
         if (dosEl) dosEl.textContent = String(needDos);
         const subEl = q("#ns-live-dos-sub");
-        if (subEl) subEl.textContent = needDos > 1 ? `база 1 + защита ${whisp + cog}` : "обычная цель";
+        if (subEl) subEl.textContent = needDos > 1 ? `база ${baseReq}${whisp ? ` + Шёпот ${whisp}` : ""}` : "обычная цель";
       };
       ["#ns-mod", "#ns-whisp", "#ns-cog", "#ns-quake"].forEach(s => {
         q(s)?.addEventListener("input", updateLive);
@@ -400,10 +402,15 @@ export function openInfoWardingDialog(actor) {
       <div class="nsx-what"><i class="fa-solid fa-shield-halved"></i><span><b>Зачем нужно:</b> ставит защитный барьер от взлома и Ноотеургии — взломщику придётся набрать больше Успехов, чем рейтинг Инфограждения.</span></div>
 
       <div class="nsx-scale">
-        <span><b>1–2 Усп.</b> → Инф. 1</span>
-        <span><b>3–4 Усп.</b> → Инф. 2</span>
-        <span><b>5–6 Усп.</b> → Инф. 3</span>
-        <span><b>⌈Усп. ÷ 2⌉</b></span>
+        ${resolveActorFrameState(actor).noHalfInfoWarding
+          ? `<span><b>1 Усп.</b> → Инф. 1</span>
+             <span><b>2 Усп.</b> → Инф. 2</span>
+             <span><b>3 Усп.</b> → Инф. 3</span>
+             <span><b>Полные Усп. (Фрейм Ремесленника)</b></span>`
+          : `<span><b>1–2 Усп.</b> → Инф. 1</span>
+             <span><b>3–4 Усп.</b> → Инф. 2</span>
+             <span><b>5–6 Усп.</b> → Инф. 3</span>
+             <span><b>⌈Усп. ÷ 2⌉</b></span>`}
       </div>
 
       <div class="cyh-grid2">
@@ -504,7 +511,7 @@ export function openInfoWardingDialog(actor) {
               <div class="roll-threshold">${bits} → Порог: <b>${res.threshold}</b> (без Unnatural I, ½ смены)</div>
               <div class="roll-dice">Бросок: <b>${res.rollValue}</b></div>
               <div class="roll-outcome">${res.success
-                ? `<span class="roll-success">Успех (${res.rawDos} Усп. → ⌈${res.rawDos}/2⌉ = <b>Инфограждение ${res.wardRating}</b>)${applied ? " · записано на предмет" : ""}</span>`
+                ? `<span class="roll-success">Успех (${res.rawDos} Усп. → ${res.noHalfInfoWarding ? "полные Усп., Фрейм Ремесленника" : `⌈${res.rawDos}/2⌉`} = <b>Инфограждение ${res.wardRating}</b>)${applied ? " · записано на предмет" : ""}</span>`
                 : `<span class="roll-failure">Провал (${res.dof} ${_degWord(res.dof)}) — Инфограждение не наложено.</span>`}</div>
               <details class="roll-dice-details"><summary>${rollIcon("chart", "#8fd0ff")}Показать кубы</summary>${dice}</details>
             </div>`
@@ -667,12 +674,16 @@ export async function runTechnomysticAction(actor, kind) {
             const thr = computeActorCyberDefense(actor).techUseTotal;
             const roll = await new Roll("1d100").evaluate();
             const t = evalTest(roll.total, thr, testOpts(actor, "int"));
+            let allyCredited = false;
             if (t.success) {
               await actor.update({ "system.cognition.value": cogNow - n });
               if (ally?.isOwner && ally.system?.cognition) {
                 const am = Number(ally.system.cognition.max) || 0;
                 const av = Number(ally.system.cognition.value) || 0;
                 await ally.update({ "system.cognition.value": am > 0 ? Math.min(am, av + n) : av + n });
+                allyCredited = true;
+              } else if (ally && !ally.isOwner) {
+                ui.notifications?.warn(`Нет прав на лист ${ally.name} — союзник или ГМ должен начислить +${n} ⚙ вручную.`);
               }
             }
             const dice = await roll.render();
@@ -684,7 +695,7 @@ export async function runTechnomysticAction(actor, kind) {
                 <div class="roll-header">${techIcon("cognition")} Облачная Когниция — ${esc(actor.name)}</div>
                 <div class="roll-threshold">Tech-Use(I)+0: Порог <b>${thr}</b> · Бросок <b>${roll.total}</b></div>
                 <div class="roll-outcome">${t.success
-                  ? `<span class="roll-success">Передано ${n} ⚙${ally ? ` → ${esc(ally.name)}` : " союзнику"}.</span>`
+                  ? `<span class="roll-success">Передано ${n} ⚙${ally ? ` → ${esc(ally.name)}${allyCredited ? "" : " (начислить вручную — нет прав)"}` : " союзнику"}.</span>`
                   : `<span class="roll-failure">Провал (${t.deg} ${_degWord(t.deg)}) — синхронизация не удалась.</span>`}</div>
                 <details class="roll-dice-details"><summary>${rollIcon("chart", "#8fd0ff")}Показать кубы</summary>${dice}</details>
               </div>`
@@ -716,16 +727,20 @@ export async function runTechnomysticAction(actor, kind) {
             const enNow = Number(actor.system?.energy?.value) || 0;
             if (enNow < n) return ui.notifications?.warn(`Недостаточно Энергии (${enNow}/${n}).`);
             await actor.update({ "system.energy.value": enNow - n });
+            let allyCredited = false;
             if (ally?.isOwner && ally.system?.energy) {
               const am = Number(ally.system.energy.maxTotal ?? ally.system.energy.max) || 0;
               const av = Number(ally.system.energy.value) || 0;
               await ally.update({ "system.energy.value": am > 0 ? Math.min(am, av + n) : av + n });
+              allyCredited = true;
+            } else if (ally && !ally.isOwner) {
+              ui.notifications?.warn(`Нет прав на лист ${ally.name} — союзник или ГМ должен начислить +${n} ⚡ вручную.`);
             }
             await ChatMessage.create(applyChatMode({
               speaker: ChatMessage.getSpeaker({ actor }),
               content: `<div class="wh-roll-result wh-tech-chat-card">
                 <div class="roll-header">${techIcon("energy")} Мотивное Причастие — ${esc(actor.name)}</div>
-                <div class="roll-outcome"><span class="roll-success">Передано <b>${n} ⚡</b>${ally ? ` → ${esc(ally.name)}` : " союзнику в базовом контакте"}.</span></div>
+                <div class="roll-outcome"><span class="roll-success">Передано <b>${n} ⚡</b>${ally ? ` → ${esc(ally.name)}${allyCredited ? "" : " (начислить вручную — нет прав)"}` : " союзнику в базовом контакте"}.</span></div>
               </div>`
             }, chatMode()));
           }

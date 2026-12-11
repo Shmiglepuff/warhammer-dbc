@@ -288,21 +288,18 @@ export async function rollActiveShield(actor, {
   const messageData = applyChatMode({
     speaker: { alias: "Система" },
     content: `
-      <div class="wh-roll-result">
+      <div class="wh-roll-result wh-shield-roll">
         <div class="roll-header">
-          ${overloaded ? "Щит поглотил удар и перегрузился" : blocked ? "Щит поглотил удар" : "Бросок щита"}
+          ${overloaded ? "Щит поглотил удар и перегрузился" : blocked ? "Щит поглотил удар" : "Бросок щита"}: ${esc(shieldItem.name)}
         </div>
         <div class="roll-threshold">
-          ${esc(shieldItem.name)}
+          Порог: <b>${rating}</b>${distPenalty > 0 ? ` (Деформирование −${distPenalty})` : ""}${penAbs > 0 ? ` (Мод/боеприпас −${penAbs})` : ""}
+          ${threshold > 0 ? ` · Перегрузка ≤ <b>${threshold}</b>` : ""}
+          · Тип: <b>${typeLabel}</b> · Природа: <b>${natureLabel}</b>
         </div>
+        <div class="roll-dice">Бросок: <b>${rv}</b></div>
         <div class="roll-outcome">
           <span class="${resultClass}">${resultLabel}</span>
-        </div>
-        <div class="roll-threshold" style="font-size:0.85em; opacity:0.8;">
-          Рейтинг: <b>${rating}</b>${distPenalty > 0 ? ` (Деформирование −${distPenalty})` : ""}${penAbs > 0 ? ` (Мод/боеприпас −${penAbs})` : ""}
-          ${threshold > 0 ? `| Порог перегрузки: <b>${threshold}</b>` : ""}
-          | Тип: <b>${typeLabel}</b>
-          | Природа: <b>${natureLabel}</b>
         </div>
         ${overloaded ? `
         <div class="roll-threshold" style="color:#c07000;">

@@ -125,7 +125,8 @@ export function buildSceneDockModel({
   // ── Сцена и тактика ─────────────────────────────────────────────────────
   const gridDist = Number(scene?.grid?.distance ?? 1) || 1;
   const gridUnits = String(scene?.grid?.units || "м").trim() || "м";
-  const tokenCount = scene?.tokens?.size ?? (Array.isArray(scene?.tokens) ? scene.tokens.length : 0);
+  const rawTokens = scene?.tokens ? [...(scene.tokens.values?.() ?? scene.tokens)] : [];
+  const tokenCount = isGM ? rawTokens.length : rawTokens.filter(t => !t?.hidden).length;
   const combatRound = combat?.started ? Number(combat.round || 0) : 0;
   const combatTurn = combat?.started ? (Number(combat.turn ?? 0) + 1) : 0;
   const combatTotal = combat?.combatants?.size ?? (Array.isArray(combat?.combatants) ? combat.combatants.length : 0);
@@ -460,10 +461,13 @@ function handlePlayerOrbClick(userId, actorId) {
   const user = g?.users?.get?.(userId);
   const actor = (actorId ? g?.actors?.get?.(actorId) : null) || user?.character || null;
   if (actor) {
-    const toks = actor.getActiveTokens?.() || [];
-    const tok = toks[0] || (globalThis.canvas?.tokens?.placeables || []).find(t => t?.actor?.id === actor.id);
+    const canSeeHidden = Boolean(g?.user?.isGM);
+    const toks = (actor.getActiveTokens?.() || []).filter(t => canSeeHidden || !(t?.document?.hidden || t?.hidden));
+    const tok = toks[0] || (globalThis.canvas?.tokens?.placeables || []).find(t =>
+      t?.actor?.id === actor.id && (canSeeHidden || !(t?.document?.hidden || t?.hidden))
+    );
     if (tok) {
-      if (g?.user?.isGM || actor.isOwner) tok.control?.({ releaseOthers: true });
+      if (canSeeHidden || actor.isOwner) tok.control?.({ releaseOthers: true });
       globalThis.canvas?.animatePan?.({ x: tok.center.x, y: tok.center.y, duration: 280 });
       return;
     }

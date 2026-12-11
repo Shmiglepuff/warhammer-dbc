@@ -221,3 +221,44 @@
 .wh-cog .stx-bc-dur {
   font-family: var(--cog-font-data); font-size: calc(9.5px + var(--wfz, 0px)); color: var(--cog-phos-dim);
 }
+
+/* Подсветка модификаторов и капа брони на плитках характеристик */
+.wh-cog .stx-char.is-mod-pen { border-color: rgba(235, 118, 92, 0.55); }
+.wh-cog .stx-char.is-mod-pen .stx-total { color: #ffb5a6; }
+.wh-cog .stx-char.is-mod-bon { border-color: rgba(var(--cr-5fd39a), 0.5); }
+.wh-cog .stx-cap-pill {
+  display: inline-block; margin-left: 3px; padding: 0 3px; border-radius: 2px;
+  font: 700 8.5px/1.25 var(--cog-font-label); font-style: normal; text-transform: uppercase;
+  border: 1px solid rgba(240, 178, 72, 0.62); background: rgba(108, 68, 12, 0.45); color: #ffd98f;
+  vertical-align: middle;
+}
+
+/* Полоса активных состояний под шапкой листа персонажа (видна только при наличии состояний) */
+.wh-cog .cg-conds-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+  margin: 4px 10px 2px; padding: 4px 8px; border-radius: 3px;
+  border: 1px solid rgba(235, 108, 88, 0.42);
+  border-left: 3px solid #e65c4f;
+  background: linear-gradient(90deg, rgba(84, 22, 20, 0.42), rgba(12, 18, 26, 0.72));
+}
+.wh-cog .cg-conds-lbl {
+  display: inline-flex; align-items: center; gap: 4px; margin-right: 2px;
+  font: 700 calc(9.5px + var(--wfz, 0px))/1 var(--cog-font-label);
+  letter-spacing: 0.08em; color: #ffb5a8;
+}
+.wh-cog .cg-cond-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 20px; padding: 0 7px; border-radius: 2px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--cc, #e65c4f) 55%, rgba(255, 255, 255, 0.14));
+  border-left: 2.5px solid var(--cc, #e65c4f);
+  background: rgba(10, 15, 22, 0.82); color: #f0f5fa;
+  font: 600 calc(10px + var(--wfz, 0px))/1 var(--cog-font-label);
+  transition: filter 0.12s ease, transform 0.12s ease;
+}
+.wh-cog .cg-cond-chip:hover { filter: brightness(1.18); transform: translateY(-1px); }
+.wh-cog .cg-cond-chip b {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 14px; height: 14px; padding: 0 3px; border-radius: 2px;
+  background: color-mix(in srgb, var(--cc, #e65c4f) 32%, rgba(0, 0, 0, 0.5));
+  font: 700 9.5px/1 var(--cog-font-data); color: #ffffff;
+}

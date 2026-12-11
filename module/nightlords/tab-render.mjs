@@ -20,7 +20,8 @@ const actorKey = (actor) => actor?.uuid || actor?.id || "";
 export const sceneKey = (actor, what) => `${what}:${actorKey(actor)}`;
 export const usedInScene = (actor, what) => sceneState().used.includes(sceneKey(actor, what));
 export const combatKey = (actor, what) => `${what}:${actorKey(actor)}:${game.combat?.id || "-"}:${game.combat?.round ?? 0}`;
-export const foreseenKey = (actor) => `foreseen:${actorKey(actor)}:${game.combat?.id || "-"}`;
+export const battleKey = (actor, what) => `${what}:${actorKey(actor)}:${game.combat?.id || "-"}`;
+export const foreseenKey = (actor) => battleKey(actor, "foreseen");
 
 const help = (section) => `<a class="nlt-help" data-guide="${section}" data-tooltip="Правила — Кодекс Ночи"><i class="fa-solid fa-circle-question"></i></a>`;
 /** Видения: кровь Нострамо или Призванный Видением (Путь во тьму, d10 = 10). */
@@ -120,7 +121,7 @@ function terrorCard(actor, f) {
   }
   if (nlBlood(actor)) {
     if (hasTalent(actor, "Foreseen Blow")) btn.push(b("foreseen", "checked-shield", "Предвиденный Удар", { off: st.used.includes(foreseenKey(actor)), tip: "Раз за бой: атакующий перебрасывает попадание и берёт худшее. +1 Безумие" }));
-    if (hasTalent(actor, "Death-Seer")) btn.push(b("seer", "hourglass", "Видящий Смерть"));
+    if (hasTalent(actor, "Death-Seer")) btn.push(b("seer", "hourglass", "Видящий Смерть", { off: st.used.includes(battleKey(actor, "seer")), tip: "Раз за бой: взгляд на союзника — ГМ честно отвечает, падёт ли тот в этом бою" }));
     if (hasTalent(actor, "Refuse the Doom")) btn.push(b("refuse", "hand", "Отказ от Судьбы", { off: !!once.refuse, tip: "Раз за кампанию: 1d10 Порчи и Ментальная Травма" }));
   }
   const sh = Number(st.shift || 0);

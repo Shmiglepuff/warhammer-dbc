@@ -111,6 +111,8 @@ export async function resolveAttackHit(actor, item, profile, { charKey, threshol
           ${buildPropertyChatBlock(wProps)}
           <div class="roll-header">${esc(item.name)}</div>
           <div class="roll-statline">
+            <span class="roll-stat"><label>Порог</label><b>${threshold}</b></span>
+            <span class="roll-stat"><label>${overheat ? "Перегрев" : "Клин"}</label><b>${jamAt}+</b></span>
             <span class="roll-stat"><label>Бросок</label><b>${rv}</b></span>
           </div>
           <div class="roll-outcome">

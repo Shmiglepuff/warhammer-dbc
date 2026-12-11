@@ -1,0 +1,132 @@
+// module/ui/directory-icons.mjs
+// Подмена стоковых зелёных SVG-заглушек на живописные 40k-иконки (.webp)
+// в окнах компендиумов (библиотеках) и во вкладке «Предметы» сайдбара (Foundry v13 и v14).
+// Пользовательский арт вне assets/item-icons/*.svg и icons/svg/*.svg никогда не затрагивается.
+
+import { isStockSystemIcon, resolveSheetItemIcon } from "../helpers/hud-icons.mjs";
+
+const SKINNED_ITEM_TYPES = new Set([
+  "weapon", "armor", "forcefield", "psychicPower", "techPower", "navigatorPower",
+  "gear", "tool", "drug", "disease", "implant", "cybernetic", "mechadendrite",
+  "ammo", "weaponMod", "armorMod", "vehicleGear"
+]);
+
+function buildFolderPathMap(collection) {
+  const map = new Map();
+  const folders = collection?.folders;
+  if (!folders) return map;
+  const byId = new Map();
+  for (const f of folders) {
+    if (f?.id || f?._id) byId.set(f.id || f._id, f);
+  }
+  const resolvePath = (id, depth = 0) => {
+    if (!id || depth > 8) return "";
+    if (map.has(id)) return map.get(id);
+    const f = byId.get(id);
+    if (!f) return "";
+    const parentId = typeof f.folder === "string" ? f.folder : (f.folder?.id || f.folder?._id || "");
+    const parentPath = parentId ? resolvePath(parentId, depth + 1) : "";
+    const full = parentPath ? `${parentPath} · ${f.name || ""}` : String(f.name || "");
+    map.set(id, full);
+    return full;
+  };
+  for (const id of byId.keys()) resolvePath(id);
+  return map;
+}
+
+function folderPathFromDom(li) {
+  const names = [];
+  let cur = li?.closest?.("li.folder");
+  let guard = 0;
+  while (cur && guard++ < 8) {
+    const hdr = cur.querySelector(":scope > .folder-header h3, :scope > header h3, :scope > .folder-header .folder-name");
+    const txt = hdr?.textContent?.trim();
+    if (txt) names.unshift(txt);
+    cur = cur.parentElement?.closest?.("li.folder");
+  }
+  return names.join(" · ");
+}
+
+/** Пробегает по строкам директории (Compendium / ItemDirectory) и заменяет стоковые SVG на 40k-иконки. */
+export function enhanceDirectoryIcons(app, element) {
+  const root = element instanceof HTMLElement ? element : element?.[0];
+  if (!root) return;
+
+  const col = app?.collection;
+  const docName = col?.documentName || app?.options?.collection?.documentName || (app?.id === "items" ? "Item" : "");
+  if (docName && docName !== "Item") return;
+
+  const isCompendium = Boolean(col?.index && typeof col.index.get === "function");
+  const folderMap = isCompendium ? buildFolderPathMap(col) : null;
+  const packTitle = String(col?.metadata?.label || col?.title || "");
+
+  const rows = root.querySelectorAll("li.directory-item[data-entry-id], li.directory-item[data-document-id]");
+  if (!rows.length) return;
+
+  for (const li of rows) {
+    const img = li.querySelector("img.thumbnail, img");
+    if (!img) continue;
+    const curSrc = img.getAttribute("data-src") || img.getAttribute("src") || "";
+    if (curSrc && !isStockSystemIcon(curSrc)) continue;
+
+    const id = li.dataset.entryId || li.dataset.documentId || "";
+    if (!id) continue;
+
+    let entry = null;
+    let folderHint = "";
+    if (isCompendium) {
+      entry = col.index.get(id) || null;
+      const fId = typeof entry?.folder === "string" ? entry.folder : (entry?.folder?.id || "");
+      folderHint = (fId && folderMap?.get(fId)) || folderPathFromDom(li) || packTitle;
+    } else {
+      entry = globalThis.game?.items?.get?.(id) || null;
+      folderHint = folderPathFromDom(li);
+    }
+    if (!entry) continue;
+    if (!SKINNED_ITEM_TYPES.has(entry.type)) continue;
+
+    const resolved = resolveSheetItemIcon(entry, { folderHint });
+    if (!resolved || resolved === curSrc) continue;
+
+    if (img.hasAttribute("data-src")) img.setAttribute("data-src", resolved);
+    img.setAttribute("src", resolved);
+    img.classList.add("wh-dir-art");
+  }
+}
+
+let _installed = false;
+
+/** Идемпотентная регистрация хуков иконок для всех компендиумов и вкладки Предметов (v13 & v14). */
+export function initDirectoryIcons() {
+  if (_installed || typeof globalThis.Hooks?.on !== "function") return;
+  _installed = true;
+
+  const onRender = (app, html) => {
+    try {
+      enhanceDirectoryIcons(app, html);
+      const root = html instanceof HTMLElement ? html : html?.[0];
+      if (root && !root.dataset.whDirObs && typeof MutationObserver === "function") {
+        root.dataset.whDirObs = "1";
+        let raf = 0;
+        const obs = new MutationObserver(() => {
+          if (raf) return;
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            try { enhanceDirectoryIcons(app, root); } catch { /* ignore */ }
+          });
+        });
+        obs.observe(root, { childList: true, subtree: true });
+      }
+    } catch (err) {
+      console.warn("warhammer-dbc | directory-icons:", err);
+    }
+  };
+
+  Hooks.on("renderCompendium", onRender);
+  Hooks.on("renderItemDirectory", onRender);
+  Hooks.on("renderItemTab", onRender);
+  Hooks.on("renderDocumentDirectory", (app, html) => {
+    const docName = app?.collection?.documentName || app?.documentName || "";
+    if (docName === "Item") onRender(app, html);
+  });
+}

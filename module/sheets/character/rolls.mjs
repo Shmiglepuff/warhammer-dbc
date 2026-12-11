@@ -126,13 +126,13 @@ export class RollMixin {
     const mentions = ctx.skillKey ? talentMentions(this.actor, { en: SKILL_EN[ctx.skillKey], ru: (SKILLS_DEF[ctx.skillKey] || GROUP_SKILLS_DEF[ctx.skillKey])?.label }) : [];
     const rerolls = talentRerolls(this.actor);
     if (!mods.length && !mentions.length && !rerolls.length) return "";
-    const fx = (m) => [m.mod ? `${m.mod > 0 ? "+" : ""}${m.mod}` : "", m.adv ? "Преимущество" : "", m.deg ? `+${m.deg} Усп.` : "", m.degX2 ? "Успехи ×2" : ""].filter(Boolean).join(", ");
+    const fx = (m) => [m.mod ? `${m.mod > 0 ? "+" : ""}${m.mod}` : "", m.adv ? "Преимущество" : "", m.dis ? "Помеха" : "", m.deg ? `+${m.deg} Усп.` : "", m.degX2 ? "Успехи ×2" : ""].filter(Boolean).join(", ");
     return `
       <div class="roll-dlg-talents">
         <div class="roll-dlg-tal-head">Таланты</div>
-        ${mods.map(m => m.note && !m.mod && !m.adv && !m.deg && !m.degX2
+        ${mods.map(m => m.note && !m.mod && !m.adv && !m.dis && !m.deg && !m.degX2
           ? `<div class="roll-dlg-tal-note">${esc(m.talent)}: ${esc(m.note)}</div>`
-          : `<label class="roll-dlg-tal"><input type="checkbox" class="tal-mod" data-mod="${m.mod}" data-adv="${m.adv ? 1 : 0}"
+          : `<label class="roll-dlg-tal"><input type="checkbox" class="tal-mod" data-mod="${m.mod}" data-adv="${m.adv ? 1 : 0}" data-dis="${m.dis ? 1 : 0}"
                data-deg="${m.deg}" data-degx2="${m.degX2 ? 1 : 0}" data-name="${esc(m.talent)}" ${m.auto ? "checked" : ""}/>
                <span>${esc(m.label)}</span> <b>${fx(m)}</b></label>`).join("")}
         ${rerolls.length ? `<details class="roll-dlg-tal-more"><summary>Перебросы (${rerolls.length})</summary>${rerolls.map(r => `<div class="roll-dlg-tal-note">${esc(r)}</div>`).join("")}</details>` : ""}
@@ -184,7 +184,7 @@ export class RollMixin {
             <label class="adv"><input type="radio" name="wt-mode" value="adv"/><span><i class="wh-gi gi-upgrade"></i>Преимущество</span></label>
             <label class="dis"><input type="radio" name="wt-mode" value="dis"/><span><i class="wh-gi gi-falling"></i>Помеха</span></label>
           </div></div>
-        ${this._talentTestBlock({ skillKey: ctx.skillKey || "", spec: ctx.spec || "", charKey: ctx.charKey || defaultChar })}
+        <div id="wt-talents-wrap">${this._talentTestBlock({ skillKey: ctx.skillKey || "", spec: ctx.spec || "", charKey: ctx.charKey || defaultChar })}</div>
       </div>`;
 
     const holder = document.createElement("div");
@@ -192,16 +192,23 @@ export class RollMixin {
     let charKey = defaultChar;
     const read = (root) => {
       const q = (sel) => root.querySelector(sel);
-      const tal = { mod: 0, adv: false, deg: 0, degX2: false, names: [] };
+      const tal = { mod: 0, adv: false, dis: false, deg: 0, degX2: false, names: [] };
       root.querySelectorAll(".tal-mod:checked").forEach(cb => {
         tal.mod += parseInt(cb.dataset.mod) || 0; tal.deg += parseInt(cb.dataset.deg) || 0;
-        if (cb.dataset.adv === "1") tal.adv = true; if (cb.dataset.degx2 === "1") tal.degX2 = true; tal.names.push(cb.dataset.name);
+        if (cb.dataset.adv === "1") tal.adv = true;
+        if (cb.dataset.dis === "1") tal.dis = true;
+        if (cb.dataset.degx2 === "1") tal.degX2 = true;
+        tal.names.push(cb.dataset.name);
       });
-      const diff = parseInt(q("input[name='wt-diff']:checked")?.value) || 0;
+      const diffEl = q("input[name='wt-diff']:checked");
+      const diff = parseInt(diffEl?.value) || 0;
+      const diffLabel = DIFF.find(([v]) => v === diff)?.[1] || "";
       const mod = parseInt(q("#skill-modifier")?.value) || 0;
       let mode = q("input[name='wt-mode']:checked")?.value || "normal";
-      if (tal.adv) mode = mode === "dis" ? "normal" : "adv";
-      return { charKey, target: parseInt(q("#skill-target")?.value) || 0, diff, mod, tal, mode,
+      let advN = (mode === "adv" ? 1 : 0) + (tal.adv ? 1 : 0);
+      let disN = (mode === "dis" ? 1 : 0) + (tal.dis ? 1 : 0);
+      mode = (advN > 0 && disN === 0) ? "adv" : ((disN > 0 && advN === 0) ? "dis" : "normal");
+      return { charKey, target: parseInt(q("#skill-target")?.value) || 0, diff, diffLabel, mod, tal, mode,
         assistants: Math.max(0, parseInt(q("input[name='wt-assist']:checked")?.value) || 0) };
     };
     const wire = (dialog) => {
@@ -226,6 +233,14 @@ export class RollMixin {
       root.querySelectorAll("input[name='wt-char']").forEach(inp => inp.addEventListener("change", () => {
         charKey = inp.value;
         root.querySelector("#skill-target").value = (chars[charKey]?.total ?? 0) + rankBonus;
+        const talWrap = root.querySelector("#wt-talents-wrap");
+        if (talWrap) {
+          talWrap.innerHTML = this._talentTestBlock({ skillKey: ctx.skillKey || "", spec: ctx.spec || "", charKey });
+          talWrap.querySelectorAll("input, select").forEach(el => {
+            el.addEventListener("input", upd);
+            el.addEventListener("change", upd);
+          });
+        }
         upd();
       }));
       root.querySelectorAll(".wt-nudge[data-nudge]").forEach(btn => btn.addEventListener("click", (ev) => {
@@ -257,7 +272,12 @@ export class RollMixin {
         { action: "roll", label: "Бросок!", icon: "fa-solid fa-dice-d20", default: true, class: "wt-roll",
           callback: (_ev, _btn, dialog) => {
             const r = read(dialog.element);
-            return { charKey: r.charKey, target: r.target, modifier: r.diff + r.mod + r.tal.mod, mode: r.mode, tal: r.tal, assistants: r.assistants };
+            return {
+              charKey: r.charKey, target: r.target,
+              modifier: r.diff + r.mod + r.tal.mod,
+              diff: r.diff, diffLabel: r.diffLabel, manualMod: r.mod,
+              mode: r.mode, tal: r.tal, assistants: r.assistants
+            };
           } },
         { action: "cancel", label: "Отмена", icon: "fa-solid fa-xmark", type: "button", class: "wt-cancel", callback: () => null }
       ],
@@ -279,17 +299,28 @@ export class RollMixin {
       }
     } catch (e) { console.warn("warhammer-dbc | autoTalentSummary command modifiers:", e); }
     mods.push(...itemBonusTestMods(this.actor, ctx));
-    const tal = { mod: 0, adv: false, deg: 0, degX2: false, names: [] };
+    const tal = { mod: 0, adv: false, dis: false, deg: 0, degX2: false, names: [] };
     for (const m of mods) {
       if (!m.auto) continue;
-      if (!m.mod && !m.adv && !m.deg && !m.degX2) continue;
+      if (!m.mod && !m.adv && !m.dis && !m.deg && !m.degX2) continue;
       tal.mod += Number(m.mod) || 0;
       tal.deg += Number(m.deg) || 0;
       if (m.adv) tal.adv = true;
+      if (m.dis) tal.dis = true;
       if (m.degX2) tal.degX2 = true;
       tal.names.push(m.talent);
     }
     return tal;
+  }
+
+  _formatModBreakdown(result, effMod) {
+    const parts = [];
+    const sgn = (n) => (n >= 0 ? `+${n}` : `${n}`);
+    if (result?.diff) parts.push(`${sgn(result.diff)} (${esc(result.diffLabel || "сложность")})`);
+    if (result?.manualMod) parts.push(`${sgn(result.manualMod)} (мод.)`);
+    if (result?.tal?.mod) parts.push(`${sgn(result.tal.mod)} (таланты/снаряжение)`);
+    if (!parts.length && effMod) parts.push(`${sgn(effMod)}`);
+    return parts.length ? ` ${parts.join(" ")}` : "";
   }
 
   // ── Бросок навыка ─────────────────────────────────────────────────────────
@@ -301,7 +332,8 @@ export class RollMixin {
     let result;
     if (fast) {
       const tal = this._autoTalentSummary(ctx);
-      result = { charKey: defaultChar, target: baseTotal, modifier: tal.mod, mode: tal.adv ? "adv" : "normal", tal, assistants: 0 };
+      const fastMode = (tal.adv && !tal.dis) ? "adv" : ((tal.dis && !tal.adv) ? "dis" : "normal");
+      result = { charKey: defaultChar, target: baseTotal, modifier: tal.mod, diff: 0, diffLabel: "", manualMod: 0, mode: fastMode, tal, assistants: 0 };
     } else {
       result = await this._showSkillRollDialog(label, baseTotal, defaultChar, false, ctx);
     }
@@ -334,7 +366,7 @@ export class RollMixin {
     const outcome  = (test.success
       ? `<span class="roll-success">Успех — ${deg} ${_degWord(deg)}</span>`
       : `<span class="roll-failure">Провал — ${deg} ${_degWord(deg)}</span>`) + testNotes(test);
-    const modStr   = effMod !== 0 ? ` ${effMod >= 0 ? "+" : ""}${effMod}` : "";
+    const modStr   = this._formatModBreakdown(result, effMod);
 
     const messageData = applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
@@ -365,7 +397,8 @@ export class RollMixin {
     let result;
     if (fast) {
       const tal = this._autoTalentSummary({ charKey });
-      result = { charKey, target: threshold, modifier: tal.mod, mode: tal.adv ? "adv" : "normal", tal, assistants: 0 };
+      const fastMode = (tal.adv && !tal.dis) ? "adv" : ((tal.dis && !tal.adv) ? "dis" : "normal");
+      result = { charKey, target: threshold, modifier: tal.mod, diff: 0, diffLabel: "", manualMod: 0, mode: fastMode, tal, assistants: 0 };
     } else {
       result = await this._showSkillRollDialog(label, threshold, charKey, hideCharSelect, { charKey });
     }
@@ -395,7 +428,7 @@ export class RollMixin {
     const outcome  = (test.success
       ? `<span class="roll-success">Успех — ${deg} ${_degWord(deg)}</span>`
       : `<span class="roll-failure">Провал — ${deg} ${_degWord(deg)}</span>`) + testNotes(test);
-    const modStr   = effMod !== 0 ? ` ${effMod >= 0 ? "+" : ""}${effMod}` : "";
+    const modStr   = this._formatModBreakdown(result, effMod);
 
     const messageData = applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),

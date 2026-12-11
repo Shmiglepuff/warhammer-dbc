@@ -4,6 +4,7 @@ import { gearNameRu } from "../constants/gear-localization.mjs";
 import { packDocs } from "../helpers/pack-cache.mjs";
 import { esc } from "../helpers/html.mjs";
 import { isHouseruleDocAllowed } from "../helpers/houserules.mjs";
+import { resolveSheetItemIcon } from "../helpers/hud-icons.mjs";
 
 const DISEASE_TYPE_LABELS = {
   common: "Обычная",
@@ -167,12 +168,14 @@ export async function openLibraryBrowser(actor, {
     <div class="pick-group-body pick-hidden">${entries.map(({ doc, pack }) => {
       const id = `${pack}|${doc.id}`;
       const name = itemDisplayName(doc.name);
+      const iconSrc = resolveSheetItemIcon(doc, { folderHint: label });
       const meta = metaOf(doc);
       const badges = badgesOf(doc);
       const searchStr = `${doc.name} ${name} ${label} ${meta} ${doc.system?.compatible || ""}`.toLocaleLowerCase("ru");
       return `<article class="pick-row" data-entry="${esc(id)}" data-search="${esc(searchStr)}">
         <div class="pick-head">
           <button type="button" class="pick-exp" data-expand aria-label="Показать описание">▸</button>
+          <img class="pick-ico" src="${esc(iconSrc)}" alt="" loading="lazy"/>
           <span class="pick-name" data-expand data-tooltip="${esc(doc.name)}">${esc(name)}</span>
           ${badges}
           ${meta ? `<span class="pick-req">${esc(meta)}</span>` : ""}

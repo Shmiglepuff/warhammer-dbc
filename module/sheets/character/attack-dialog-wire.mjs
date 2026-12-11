@@ -22,11 +22,75 @@ export function wireAttackDialog(dialog, sheet, m, state) {
   root.dataset.a3Wired = "1";
   decorateCogFrame(root);
 
-  const { actor, sys, techniqueOpts, isThrown, isMelee, wp, wpAttackMod, gripWs,
-    techBonus, stanceBonus, ammoAtkMod, extraAimMod, vehDef, pbRange, atkRange } = m;
+  const { actor, item, sys, techniqueOpts, isThrown, isMelee, wp, wpAttackMod, gripWs,
+    techBonus, stanceBonus, meleeStanceBonus, meleeQualityMod, ammoAtkMod, extraAimMod, vehDef, pbRange, atkRange } = m;
 
   const q = sel => root.querySelector(sel);
   const qAll = sel => root.querySelectorAll(sel);
+
+  // Живое переключение Хвата и Профиля прямо внутри диалога (с сохранением флага и пересборкой модели)
+  qAll(".a3-grip-btn[data-grip]").forEach(btn => btn.addEventListener("click", async (ev) => {
+    ev.preventDefault();
+    const gk = btn.dataset.grip || "";
+    if (!gk || gk === m.gripKey) return;
+    try { await item.setFlag?.("warhammer-dbc", "hudGrip", gk); } catch { /* ignore */ }
+    state.reopen = { gripKey: gk };
+    dialog.close?.();
+  }));
+  qAll(".a3-prof-btn[data-prof]").forEach(btn => btn.addEventListener("click", async (ev) => {
+    ev.preventDefault();
+    const pidx = parseInt(btn.dataset.prof ?? "-1", 10);
+    if (!Number.isFinite(pidx) || pidx === m.profIdx) return;
+    try { await item.setFlag?.("warhammer-dbc", "hudProfile", pidx); } catch { /* ignore */ }
+    state.reopen = { profileIdx: pidx };
+    dialog.close?.();
+  }));
+
+  const refreshActiveSit = () => {
+    const advPicked = [...qAll(".av-adv .atk-mod-cb:checked")];
+    const advNames = advPicked.map(cb => {
+      const lbl = cb.dataset.label || (cb.closest("label")?.textContent || "").trim().replace(/\s+/g, " ");
+      const isAF = cb.dataset.autofail === "true";
+      const v = parseInt(cb.dataset.value, 10) || 0;
+      return { cb, lbl, isAF, v };
+    });
+    const advSum = advNames.reduce((s, x) => s + (x.isAF ? 0 : x.v), 0);
+    const hint = q(".av-adv-hint");
+    if (hint) {
+      if (advNames.length) {
+        hint.classList.add("is-active");
+        const hasAF = advNames.some(x => x.isAF);
+        hint.textContent = `— активно ${advNames.length} (${hasAF ? "провал" : sgn(advSum)}): ${advNames.map(x => x.lbl).join(", ")}`;
+      } else {
+        hint.classList.remove("is-active");
+        hint.textContent = "— разверни, если нужны";
+      }
+    }
+    const strip = q("#a3-active-sit");
+    if (strip) {
+      if (!advNames.length) {
+        strip.innerHTML = "";
+        strip.style.display = "none";
+      } else {
+        strip.style.display = "";
+        strip.innerHTML = `<span class="a3-sit-lbl">Активные ситуации:</span>` + advNames.map((x, idx) => {
+          const tone = x.isAF ? "bad" : (x.v > 0 ? "pos" : (x.v < 0 ? "neg" : ""));
+          const badge = x.isAF ? "ПРОВАЛ" : sgn(x.v);
+          return `<button type="button" class="a3-sit-chip ${tone}" data-sit-idx="${idx}" data-tooltip="Нажмите, чтобы снять модификатор «${esc(x.lbl)}»">${esc(x.lbl)} <b>${badge}</b><i class="fa-solid fa-xmark"></i></button>`;
+        }).join("");
+        strip.querySelectorAll(".a3-sit-chip[data-sit-idx]").forEach(btn => btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          const entry = advNames[Number(btn.dataset.sitIdx)];
+          if (entry?.cb) {
+            entry.cb.checked = false;
+            syncRz(false);
+            updateTotal();
+          }
+        }));
+      }
+    }
+    qAll(".attack-mod-check, .avc-row").forEach(l => l.classList.toggle("is-on", !!l.querySelector("input:checked")));
+  };
 
   const updateTotal = () => {
     const rofSelVal = q("input[name='atk-rof']:checked")?.value;
@@ -40,12 +104,17 @@ export function wireAttackDialog(dialog, sheet, m, state) {
       if (disp) { disp.textContent = "ПРОВАЛ"; disp.classList.add("is-fail"); }
       const bd = q("#atk-breakdown");
       if (bd) bd.innerHTML = `<span class="a3-bd bad">Ослеплён — авто-провал</span>`;
+      refreshActiveSit();
       return;
     }
 
     const ck = q("#atk-char")?.value;
     const cTot = actor.system.characteristics[ck]?.total ?? 0;
-    const base = cTot + (sys.attackBonus || 0) + wpAttackMod + techBonus + stanceBonus + ammoAtkMod + gripWs;
+    const effStanceBonus = thrownMeleeNow ? (Number(meleeStanceBonus) || 0) : stanceBonus;
+    const effThrownMeleeExtra = thrownMeleeNow
+      ? ((Number(meleeQualityMod) || 0) + (actor.system.conditions?.prone ? -20 : 0))
+      : 0;
+    const base = cTot + (sys.attackBonus || 0) + wpAttackMod + techBonus + effStanceBonus + effThrownMeleeExtra + ammoAtkMod + gripWs;
     const mod = parseInt(q("#atk-modifier")?.value, 10) || 0;
     const swiftCb = Boolean(q("#atk-swift")?.checked);
     const lightCb = Boolean(q("#atk-lightning")?.checked);
@@ -53,7 +122,7 @@ export function wireAttackDialog(dialog, sheet, m, state) {
     if (isMelee && !techniqueOpts.techniqueLabel) {
       const restrictBase = swiftCb || lightCb;
       qAll("input[name='atk-rof']").forEach(el => {
-        const bad = restrictBase && (el.value === "charge" || el.value === "allout");
+        const bad = restrictBase && (el.value === "charge" || el.value === "allout" || el.value === "free");
         el.disabled = bad;
         if (bad && el.checked) {
           el.checked = false;
@@ -65,6 +134,22 @@ export function wireAttackDialog(dialog, sheet, m, state) {
 
     const rofEl = q("input[name='atk-rof']:checked");
     const rofBon = parseInt(rofEl?.dataset.bonus, 10) || 0;
+    // Обновляем подписи радио-кнопок Прицеливания (Меткое удваивает бонус только в Одиночном режиме)
+    const halfBonLive = computeAimBonus("half", wp, rofEl?.value, { extraAimMod });
+    const fullBonLive = computeAimBonus("full", wp, rofEl?.value, { extraAimMod });
+    qAll("input[name='atk-aiming']").forEach(el => {
+      if (el.value !== "half" && el.value !== "full") return;
+      const bVal = el.value === "half" ? halfBonLive : fullBonLive;
+      el.dataset.bonus = String(bVal);
+      const sp = el.closest("label")?.querySelector("span");
+      if (sp) {
+        if (wp.eldarAccurate) {
+          sp.textContent = el.value === "half" ? `Полу → Полн. ${sgn(bVal)}` : `Полное ×2 ${sgn(bVal)}`;
+        } else {
+          sp.textContent = el.value === "half" ? `Полу ${sgn(bVal)}` : `Полное ${sgn(bVal)}`;
+        }
+      }
+    });
     const aimSel = q("#atk-aim");
     const aimPen = parseInt(aimSel?.options?.[aimSel.selectedIndex]?.dataset?.penalty, 10) || 0;
     const pbOn = Boolean(q("#atk-pointblank")?.checked)
@@ -121,7 +206,8 @@ export function wireAttackDialog(dialog, sheet, m, state) {
     const names = picked.map(cb => (cb.closest("label")?.textContent || "").trim().replace(/\s+/g, " "));
     const parts = [
       [CHARACTERISTICS[ck]?.abbr ?? ck, cTot, true],
-      ["Оружие", (sys.attackBonus || 0) + wpAttackMod], ["Хват", gripWs], ["Стойка", stanceBonus],
+      ["Оружие", (sys.attackBonus || 0) + wpAttackMod + (thrownMeleeNow ? (Number(meleeQualityMod) || 0) : 0)], ["Хват", gripWs], ["Стойка", effStanceBonus],
+      ["Сам лежит", thrownMeleeNow && actor.system.conditions?.prone ? -20 : 0],
       ["Приём", techBonus], ["Боеприпас", ammoAtkMod], [rofEl?.dataset.short || "Режим", rofBon],
       ["Прицел", aimBon], ["Цель прицела", aimPen], ["Ситуации", modsSit, false, picked.length > 0, names.join(", ")], ["Боеприпас (усл.)", modsAmmo],
       ["Таланты", modsTal], ["Особая атака", extra], ["Доп.", mod]
@@ -134,36 +220,45 @@ export function wireAttackDialog(dialog, sheet, m, state) {
         .join("") + `<span class="a3-bd eq">= <b>${total}</b></span>`;
     }
 
-    const hint = q(".av-adv-hint");
-    if (hint) {
-      if (picked.length) {
-        hint.classList.add("is-active");
-        hint.textContent = `— активно ${picked.length} (${sgn(modsSit)}): ${names.join(", ")}`;
-      } else {
-        hint.classList.remove("is-active");
-        hint.textContent = "— разверни, если нужны";
-      }
-    }
-    qAll(".attack-mod-check, .avc-row").forEach(l => l.classList.toggle("is-on", !!l.querySelector("input:checked")));
+    refreshActiveSit();
   };
 
   qAll("#atk-char, #atk-aim").forEach(el => el.addEventListener("change", updateTotal));
   q("#atk-modifier")?.addEventListener("input", updateTotal);
 
   if (isThrown) {
-    qAll("input[name='atk-rof']").forEach(el => el.addEventListener("change", ev => {
-      const modeVal = ev.currentTarget.value;
-      const asMelee = modeVal === "melee" || modeVal === "charge";
-      const charSel = q("#atk-char");
-      if (charSel) charSel.value = ev.currentTarget.dataset.char || "bs";
+    const syncThrownModeMods = (asMelee) => {
+      const setCb = (lbl, val, disp) => {
+        const cb = q(`.atk-mod-cb[data-label="${lbl}"]`);
+        if (!cb) return;
+        cb.dataset.value = String(val);
+        const sp = cb.closest("label")?.querySelector("span");
+        if (sp) sp.textContent = `${lbl} (${disp})`;
+      };
+      setCb("Дым / туман", asMelee ? -10 : -20, asMelee ? "-10" : "-20");
+      setCb("Тьма", asMelee ? -20 : -30, asMelee ? "-20" : "-30");
+      setCb("Цель бежит", asMelee ? 20 : -20, asMelee ? "+20" : "-20");
+      const proneCb = q(".atk-mod-cb[data-prone-tgt='1']");
+      if (proneCb) {
+        proneCb.dataset.value = asMelee ? "20" : "-20";
+        const sp = proneCb.closest("label")?.querySelector("span");
+        if (sp) sp.textContent = asMelee ? "Цель лежит (+20)" : "Цель лежит (-20)";
+      }
       if (asMelee) {
-        for (const lbl of ["Дистанция в упор", "Короткая дистанция", "Боевая дистанция", "Дальняя дистанция", "Экстремальная дистанция", "Стрельба в рукопашную"]) {
+        for (const lbl of ["Дистанция в упор", "Короткая дистанция", "Боевая дистанция", "Дальняя дистанция", "Экстремальная дистанция", "Стрельба в рукопашную", "Подавлен огнём", "Цель Беспомощна"]) {
           const cb = q(`.atk-mod-cb[data-label="${lbl}"]`);
           if (cb) cb.checked = false;
         }
         qAll("#atk-shortrange, #atk-pointblank, .atk-fortress-hatred").forEach(cb => { cb.checked = false; });
         qAll(".a3-rz[data-rz]").forEach(z => z.classList.remove("is-on"));
       }
+    };
+    qAll("input[name='atk-rof']").forEach(el => el.addEventListener("change", ev => {
+      const modeVal = ev.currentTarget.value;
+      const asMelee = modeVal === "melee" || modeVal === "charge";
+      const charSel = q("#atk-char");
+      if (charSel) charSel.value = ev.currentTarget.dataset.char || "bs";
+      syncThrownModeMods(asMelee);
       const rangeBar = q(".a3-range");
       if (rangeBar) rangeBar.style.display = asMelee ? "none" : "";
     }));
@@ -184,9 +279,11 @@ export function wireAttackDialog(dialog, sheet, m, state) {
     qAll(".a3-rz[data-rz]").forEach(z => z.classList.toggle("is-on", !!rzCb(z.dataset.rz)?.checked));
     const isPb = !!rzCb("pb")?.checked || !!q("#atk-pointblank")?.checked;
     // Стрельба по лежачей цели в упор идёт без штрафа −20 (корбук, стр. 32).
+    const rofNowSync = q("input[name='atk-rof']:checked")?.value;
+    const isThrownMeleeSync = isThrown && (rofNowSync === "melee" || rofNowSync === "charge");
     let proneChanged = false;
     const proneCb = q(".atk-mod-cb[data-prone-tgt='1']");
-    if (proneCb) {
+    if (proneCb && !isThrownMeleeSync) {
       const nextVal = isPb ? "0" : "-20";
       if (proneCb.dataset.value !== nextVal) {
         proneCb.dataset.value = nextVal;

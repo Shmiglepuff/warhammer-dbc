@@ -44,6 +44,24 @@ export function bindItems(html) {
     if (item) await item.update({ "system.loadedAmmoId": ammoId });
   });
 
+  // ── Быстрая смена Хвата и Профиля прямо на карточке оружия (синхронно с HUD и диалогом атаки) ──
+  html.find(".combat-grip-btn").on("click", async ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    const el = ev.currentTarget;
+    const item = this.actor.items.get(el.dataset.itemId);
+    const grip = String(el.dataset.grip || "").trim();
+    if (item && grip) await item.setFlag("warhammer-dbc", "hudGrip", grip);
+  });
+  html.find(".combat-prof-btn").on("click", async ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    const el = ev.currentTarget;
+    const item = this.actor.items.get(el.dataset.itemId);
+    const idx = Number(el.dataset.profile);
+    if (!item || !Number.isFinite(idx)) return;
+    if (idx < 0) await item.unsetFlag("warhammer-dbc", "hudProfile");
+    else await item.setFlag("warhammer-dbc", "hudProfile", idx);
+  });
+
   // ── Контекстное меню предметов (с защитой от выхода за край, отправкой в чат и подтверждением удаления) ──
   html.find(".item-row").on("contextmenu", ev => {
     ev.preventDefault(); ev.stopPropagation();

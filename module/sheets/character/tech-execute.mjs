@@ -467,9 +467,10 @@ export async function executeTechActivation(sheet, item, planOpts = {}) {
          ${success
            ? `<span class="roll-success">Активировано — ${deg} ${_degWord(deg)}</span>`
            : `<span class="roll-failure">Сбой — ${dof} ${_degWord(dof)}</span>`}
-       </div>
-       ${testRes ? testNotes(testRes) : ""}`
-    : `<div class="roll-outcome"><span class="roll-success">Автоматическая активация (без теста)</span></div>`;
+         ${testRes ? testNotes(testRes) : ""}
+       </div>`
+    : `<div class="roll-dice">Активация: <b>АВТО</b></div>
+       <div class="roll-outcome"><span class="roll-success">Автоматическая активация (без теста)</span></div>`;
 
   const techDice = allRolls.length
     ? (await Promise.all(allRolls.map(r => r.render()))).join("")

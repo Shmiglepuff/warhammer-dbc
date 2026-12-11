@@ -42,6 +42,9 @@ export class AttackMixin {
       render: (_ev, dialog) => wireAttackDialog(dialog, this, model, state)
     });
 
+    if (state.reopen) {
+      return this._showAttackDialog(item, { ...techniqueOpts, ...state.reopen });
+    }
     if (result === "retarget") {
       beginTargeting(this.actor, item, () => this._showAttackDialog(item, techniqueOpts), techniqueOpts.techniqueLabel || "");
       return null;

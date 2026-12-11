@@ -211,8 +211,10 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
              </button>`
         }
         ${targetIsVehicle
-          ? `<button class="wh-swerve-btn" type="button" data-extra-mod="${critOnlyMod}" data-hits="${evadeHits}" data-cost="${evadeCost}"
-               data-tooltip="Техника: Operate − Размер×10">Вираж</button>`
+          ? (cannotDodge
+              ? `<button class="wh-swerve-btn wh-dodge-disabled" disabled>Вираж (невозможно)</button>`
+              : `<button class="wh-swerve-btn" type="button" data-extra-mod="${targetDodgeMod}" data-hits="${evadeHits}" data-cost="${evadeCost}"
+                   data-tooltip="Техника: Operate − Размер×10">Вираж${targetDodgeMod !== 0 ? ` (${targetDodgeMod >= 0 ? "+" : ""}${targetDodgeMod})` : ""}</button>`)
           : ""}
       </div>
       ${techOpts.chatNote && (targetDodgeMod !== 0 || targetParryMod !== 0 || cannotDodge)
@@ -312,6 +314,10 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
       data-change-rating="${wp.changeRating || 0}"
       data-bane-rating="${wp.baneRating || 0}"
       data-distortion="${wp.distortionRating || 0}"
+      data-weapon-props="${esc(wProps.map(p => p.key).join(","))}"
+      data-tainted="${(wp.tainted || wp.taintedRating > 0) ? 1 : 0}"
+      data-is-daemon="${actor.type === "daemon" ? 1 : 0}"
+      data-template="${(wp.spray || wProps.some(p => p.key === "blast")) ? 1 : 0}"
       data-subtype="${esc(dmgSubtype)}">
       ${techOpts.stunOnly ? `Оглушение ${i + 1}: <b>${d.total}</b> → ${loc}` : `Применить урон ${i + 1}: <b>${d.total}</b> → ${loc}`}
     </button>`;
@@ -411,7 +417,7 @@ export async function publishAttackCard(actor, item, profile, hitResult, dmgResu
         <div class="roll-outcome">${outcomeHtml}</div>
         ${targetLine}
         ${hit && hitsCount > 0
-          ? `<div class="roll-location">Место попадания: <b>${hitLocLabel}</b> (${locRoll})</div>`
+          ? `<div class="roll-location">Место попадания: <b>${hitLocLabel}</b>${(!aimTarget?.value && !wp.spray && !wProps.some(p => p.key === "blast") && rofMode !== "suppression") ? ` (${locRoll})` : ""}</div>`
           : ""}
         ${warzoneNote ? `<div class="roll-wprop-note">${esc(warzoneNote)}</div>` : ""}
         ${aimNote}

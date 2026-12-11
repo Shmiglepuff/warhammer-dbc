@@ -78,7 +78,11 @@ export function wheelHtml(W, pinned) {
 
   const isShip = actor.type === "ship", isVeh = actor.type === "vehicle";
   const curHp = isShip ? Number(actor.system.hullIntegrity?.value ?? 0) : isVeh ? Number(actor.system.structure?.value ?? 0) : Number(actor.system.wounds?.value ?? 0);
-  const maxHp = isShip ? Number(actor.system.derived?.hullIntegrityMax ?? actor.system.hullIntegrity?.max ?? 0) : isVeh ? Number(actor.system.structure?.max ?? 0) : Number(actor.system.wounds?.max ?? 0);
+  const maxHp = isShip
+    ? Number(actor.system.derived?.hullIntegrityMax ?? actor.system.hullIntegrity?.max ?? 0)
+    : isVeh
+      ? Number(actor.system.derived?.structureMax ?? actor.system.structure?.max ?? 0)
+      : Number(actor.system.wounds?.max ?? 0);
   const hpPct = maxHp > 0 ? Math.max(0, Math.min(100, Math.round(curHp / maxHp * 100))) : 0;
   const hpState = hpPct <= 33 ? "bad" : hpPct <= 66 ? "warn" : "ok";
   const ringR = R_IN - 4;
@@ -111,7 +115,7 @@ export function wheelHtml(W, pinned) {
       ${hubResourcePill(actor)}
       <span class="aw-hubbtns">
         <button type="button" class="aw-pin ${pinned ? "on" : ""}" data-tooltip="Закрепить колесо" aria-label="Закрепить"><i class="wh-gi gi-pin"></i></button>
-        <button type="button" class="aw-sheet" data-tooltip="Открыть лист персонажа" aria-label="Лист"><i class="wh-gi gi-open-book"></i></button>
+        <button type="button" class="aw-sheet" data-tooltip="${isShip ? "Открыть лист корабля" : isVeh ? "Открыть лист техники" : "Открыть лист персонажа"}" aria-label="Лист"><i class="wh-gi gi-open-book"></i></button>
         <button type="button" class="aw-close" data-tooltip="Закрыть (Esc)" aria-label="Закрыть"><i class="wh-gi gi-cancel"></i></button>
       </span>
     </div>

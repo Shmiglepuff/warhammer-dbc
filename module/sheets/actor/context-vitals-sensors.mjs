@@ -6,6 +6,7 @@ import { CHAR_APTITUDES, aptitudeCat, charAptitudeSet } from "../../constants/ad
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { MELEE_STANCES, MELEE_TECHNIQUES, checkMeleeTechnique, pickMeleeTechniqueWeapon } from "../../constants/combat.mjs";
 import { CONDITIONS_DEF } from "../../constants/conditions.mjs";
+import { CONDITION_HINTS } from "../helpers/conditions.mjs";
 import { getModEffects } from "../../combat/weapon-mods.mjs";
 import { handWeaponIds } from "../../combat/hand-shield.mjs";
 import { fateTerm } from "../../helpers/utils.mjs";
@@ -33,24 +34,6 @@ const BODY_LOCATIONS = [
   { key: "leftArm",  label: "Л. рука", side: "r", ty: 50, ax: 67, ay: 40 },
   { key: "leftLeg",  label: "Л. нога", side: "r", ty: 76, ax: 55, ay: 79 }
 ];
-
-const CONDITION_HINTS = {
-  bleeding:       "Конец Хода: d10 (−1 за Обескровливание); 1–5 → +1 Обескровливание, 0 и ниже → смерть. Остановить: Medicae−10 (жгут +40).",
-  haemorrhaging:  "За уровень: −1 к тестам смерти от Кровотечения, −5 к тестам T. Больше 5 (у Астартес 10) — раз в минуту тест W или обморок.",
-  stunned:        "Нет Действий и Реакций; все атаки по цели +20. Число — раунды.",
-  fatigued:       "−10 ко всем тестам, кроме T и Inf. На пороге T.b + W.b — потеря сознания.",
-  poisoned:       "Предел Крит. Провала снижен на 10 для всех тестов, кроме T, Inf и Cor.",
-  prone:          "WS и Уклонение −20, Stealth +20, SPD ×½, нет Бега и Натиска. Стрельба по цели −20, рукопашная +20.",
-  unconscious:    "Беспомощен: рукопашные атаки и выстрелы в упор — авто-попадание и урон ×2; стрельба +30.",
-  blinded:        "Авто-провал BS, −30 к WS и тестам зрения; все атаки по нему для него Незримые.",
-  deafened:       "Авто-провал тестов слуха, −30 к устным социальным тестам и Командованию.",
-  burning:        "Конец Хода: 1d10 E(Fl) без брони и Усталость. Начало Хода: тест W или паника. Потушить себя: A−20.",
-  radiation:      "Лучевая болезнь: 1 урона в T каждые 8 часов; лечение — 20 Успехов Medicae−30 (раз в сутки).",
-  hallucinogenic: "Галлюцинации: 1d10 по таблице Hallucinogenic на число раундов.",
-  pinned:         "Подавлен: в укрытии — одно ОД и BS −20; вне укрытия — все действия на поиск укрытия. Конец Хода — тест W.",
-  crippling:      "Калечение (X): урон X каждый Ход, когда тратит оба ОД на физические действия. Снимается медпомощью.",
-  addicted:       "Зависимость: периодические тесты срыва (см. препарат)."
-};
 
 const DOSSIER_STAMP = {
   loyalist: ["ЧИСТ", "Благонадёжен. Проверено Ордосом."],
@@ -161,22 +144,32 @@ export function applyVitalsSensorsContext(sheet, context, tabNeed) {
 
   // ── Характеристики, поглощение и досье шапки ────────────────────────────
   const charApts = charAptitudeSet(system.aptitudes);
-  context.chars = Object.entries(CHARACTERISTICS).map(([key, meta]) => ({
-    key,
-    aptCat:       aptitudeCat(charApts, CHAR_APTITUDES[key] || []),
-    label:        _charLabel(key, system.alignment),
-    abbr:         meta.abbr,
-    base:         system.characteristics[key]?.base         ?? 0,
-    advance:      system.characteristics[key]?.advance      ?? 0,
-    supernatural: system.characteristics[key]?.supernatural ?? 0,
-    improvement:  system.characteristics[key]?.improvement  ?? "none",
-    grantedImp:   system.characteristics[key]?.grantedImp   ?? "none",
-    isGranted:   (system.characteristics[key]?.grantedImp   ?? "none") !== "none",
-    total:        system.characteristics[key]?.total        ?? 0,
-    bonus:        system.characteristics[key]?.bonus        ?? 0,
-    cost:         system.characteristics[key]?.cost         ?? 0,
-    charDamage:   system.charDamage?.[key]                  ?? 0
-  }));
+  context.chars = Object.entries(CHARACTERISTICS).map(([key, meta]) => {
+    const ch = system.characteristics[key] || {};
+    const label = _charLabel(key, system.alignment);
+    const modBreakdown = ch.modBreakdown || `База ${ch.base ?? 0}`;
+    return {
+      key,
+      aptCat:        aptitudeCat(charApts, CHAR_APTITUDES[key] || []),
+      label,
+      abbr:          meta.abbr,
+      base:          ch.base         ?? 0,
+      advance:       ch.advance      ?? 0,
+      supernatural:  ch.supernatural ?? 0,
+      improvement:   ch.improvement  ?? "none",
+      grantedImp:    ch.grantedImp   ?? "none",
+      isGranted:    (ch.grantedImp   ?? "none") !== "none",
+      total:         ch.total        ?? 0,
+      bonus:         ch.bonus        ?? 0,
+      cost:          ch.cost         ?? 0,
+      charDamage:    system.charDamage?.[key] ?? 0,
+      modBreakdown,
+      hasModPenalty: !!ch.hasModPenalty,
+      hasModBonus:   !!ch.hasModBonus,
+      armorCapped:   ch.armorCapped ?? null,
+      charTooltip:   `Проверка: ${label} · ${modBreakdown} · Shift+клик — быстрый бросок (±0)`
+    };
+  });
 
   context.absorption = system.absorption || {
     head: 0, body: 0, leftArm: 0, rightArm: 0,

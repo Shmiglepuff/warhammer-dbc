@@ -198,7 +198,7 @@ export function prepareVehicleContext(sheet, context) {
   } : null;
 
   const st = sys.structure || {};
-  const sMax = Number(st.max) || 0;
+  const sMax = Number(derived.structureMax ?? st.max) || 0;
   const sVal = Number(st.value) || 0;
   context.structPct = sMax > 0 ? Math.max(0, Math.min(100, Math.round(sVal / sMax * 100))) : 0;
   context.structLevel = sMax <= 0 ? "na"

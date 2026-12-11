@@ -129,8 +129,8 @@ export async function rollPsyOpposed(ds, { isPsyPower = undefined } = {}) {
         <div class="wh-roll-result">
           <div class="roll-header">${rollIcon("spark", effectiveIsPsy ? "#c98bff" : "#68c8d8")}Сопротивление: ${esc(ds.power)}</div>
           <div class="roll-threshold">${esc(abbr)}: <b>${effBase}</b>${modDesc ? ` (${modDesc})` : ""} → Порог: <b>${effThreshold}</b>${safe ? " · безопасный (vss)" : ""}</div>
-          <div class="roll-dice">Бросок: <b>${t.roll.total}</b>${t.other != null ? ` (Преимущество, второй: ${t.other})` : ""} — ${t.success ? `успех, ${t.deg} ${_degWord(t.deg)}` : `провал, ${t.deg} ${_degWord(t.deg)}`}</div>
-          <div class="roll-threshold" style="font-size:0.85em;">${effectiveIsPsy ? "Псайкер" : "Активация"}: ${casterDeg} ${_degWord(casterDeg)} (Порог ${casterThr})</div>
+          <div class="roll-dice">Бросок: <b>${t.roll.total}</b></div>
+          <div class="roll-threshold" style="font-size:0.85em;">${t.other != null ? `Преимущество (второй: ${t.other}) · ` : ""}Тест цели: ${t.success ? `успех, ${t.deg} ${_degWord(t.deg)}` : `провал, ${t.deg} ${_degWord(t.deg)}`} · ${effectiveIsPsy ? "Псайкер" : "Активация"}: ${casterDeg} ${_degWord(casterDeg)} (Порог ${casterThr})</div>
           <div class="roll-outcome">${verdict}</div>
           ${notesHtml}
         </div>`,

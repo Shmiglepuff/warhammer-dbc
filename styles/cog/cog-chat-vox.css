@@ -2186,3 +2186,34 @@ html #actors .wh-bestiary-open .wbo-text small {
 html #actors .wh-bestiary-open .wbo-arrow {
   color: var(--rt-rim-hi, #e8ca82) !important;
 }
+
+/* Янтарная строка полного поглощения урона аблативными ранами / щитом брони */
+.wh-vx-abl-note {
+  margin: 4px 0; padding: 4px 8px; border-radius: 2px;
+  border: 1px solid rgba(232, 176, 72, 0.52);
+  border-left: 3px solid #e8b048;
+  background: rgba(88, 56, 12, 0.34);
+  color: #ffe0a6;
+  font: 600 11px/1.35 var(--vx-f-ui, sans-serif);
+}
+
+/* Живописные 40k-иконки в окнах компендиумов, вкладке Предметов и браузере библиотеки */
+.directory-list .directory-item img.wh-dir-art {
+  object-fit: contain !important;
+  padding: 2px;
+  border-radius: 3px;
+  background: rgba(8, 13, 20, 0.78);
+  border: 1px solid rgba(184, 146, 74, 0.28);
+  box-sizing: border-box;
+}
+.wh-library-browser .pick-ico {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  object-fit: contain;
+  border: 1px solid rgba(184, 146, 74, 0.3);
+  border-radius: 3px;
+  background: rgba(8, 13, 20, 0.78);
+  padding: 1px;
+  box-sizing: border-box;
+}

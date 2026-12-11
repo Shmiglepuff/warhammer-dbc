@@ -96,8 +96,7 @@ export class DialogMixin {
           }
           matched++;
           if (!firstVisible && !it.owned) firstVisible = it.name;
-          if (!firstVisible) firstVisible = it.name;
-          const isSel = keepVal === it.name;
+          const isSel = keepVal === it.name && !it.owned;
           if (isSel) selectedStillValid = true;
           const enSuffix = it.en && it.en.toLowerCase() !== it.name.toLowerCase() ? ` (${it.en})` : "";
           const ownTag = it.owned ? " ✓ уже есть" : "";

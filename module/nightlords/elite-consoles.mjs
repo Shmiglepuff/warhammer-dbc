@@ -313,8 +313,9 @@ function contekar(actor, st) {
     : n >= 3 ? "Гнев знати: +10 к атакам, +20 к Подавлению"
     : `до гнева знати — ${3 - n}`;
   const labelOf = x => typeof x === "string" ? x : `${x.name}${x.real === false ? " (укр.)" : ""}`;
+  const ashDone = Boolean(game.combat && st.ashRound === roundKey());
   return `<div class="nlc-row"><i class="wh-gi gi-fire nlc-ic"></i><div class="nlc-main"><small>Летопись Пепла · ${n} (ист. ${realN})</small><b>${tier}</b></div>
-      ${btn("co-ash", "bright-explosion", "Разрушено!", "Не чаще 1/Раунд: значимый объект (+2 Ужас, +1 Опустошение, Орда −1d5) или укрытие через «Стереть в Пыль» (+1 Ужас, +1 Опустошение)")}</div>
+      ${btn("co-ash", "bright-explosion", ashDone ? "Разрушено ✓" : "Разрушено!", "Не чаще 1/Раунд: значимый объект (+2 Ужас, +1 Опустошение, Орда −1d5) или укрытие через «Стереть в Пыль» (+1 Ужас, +1 Опустошение)", ashDone)}</div>
     <div class="nlc-sub"><span class="nlc-chips">${st.ashes.map(x => chip(labelOf(x), "")).join("") || "<em>в этой сцене ещё ничего не сожжено</em>"}</span></div>
     <div class="nlc-acts">
       ${btn("co-weak", "broken-shield", weak ? "Слабость: +15 ✓" : st.weakUsed ? "Слабость исп." : "Чужая Слабость", "Раз за сцену: союзный командир провалил Command/Страх/Подавление → +15 к атакам до конца следующего Хода", weak || !!st.weakUsed)}
@@ -326,6 +327,9 @@ function contekar(actor, st) {
 }
 async function coAction(actor, st, act, d) {
   if (act === "co-ash") {
+    if (game.combat && st.ashRound === roundKey()) {
+      return ui.notifications.warn("Летопись Пепла: не чаще 1 раза за Раунд.");
+    }
     const hasRaze = hasTalent(actor, "Raze and Ruin");
     const res = await foundry.applications.api.DialogV2.prompt({ window: { title: "Летопись Пепла" }, classes: ["warhammer-dbc"], rejectClose: false,
       content: `<label>Что разрушено? <input type="text" name="what" placeholder="знамя, святыня, генератор…" autofocus/></label>
@@ -334,7 +338,9 @@ async function coAction(actor, st, act, d) {
     if (!res?.name) return;
     const isCover = !!res.cover;
     const terrorGain = isCover ? 1 : (st.nobleWrath ? 3 : 2);
-    st.ashes.push({ name: res.name, real: !isCover }); await save(actor, st); await gainRes(actor, 1, "Контекар");
+    st.ashes.push({ name: res.name, real: !isCover });
+    if (game.combat) st.ashRound = roundKey();
+    await save(actor, st); await gainRes(actor, 1, "Контекар");
     await nightOp({ terror: terrorGain, reason: `${isCover ? "Стереть в Пыль" : "Выжженная Земля"}: ${res.name}` });
     const t = target(), rolls = []; let horde = "";
     if (!isCover && t?.actor?.type === "horde") {

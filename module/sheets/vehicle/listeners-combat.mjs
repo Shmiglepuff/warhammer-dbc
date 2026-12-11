@@ -17,7 +17,9 @@ export async function reloadVehicleWeapon(actor, item) {
   const vm = s.vehicleMount || {};
   const magMax = Number(s.magazineMax) || 0;
   const magCur = Number(s.magazineCur) || 0;
-  const reloads = Number(vm.reloads) || 0;
+  const reloads = (vm.reloads === undefined || vm.reloads === null || vm.reloads === "")
+    ? 10
+    : Math.max(0, Number(vm.reloads) || 0);
 
   if (magMax <= 0) return ui.notifications.info(`${item.name}: у орудия не задан магазин (Магазин макс.).`);
   if (magCur >= magMax) return ui.notifications.info(`${item.name}: магазин уже полон (${magCur}/${magMax}).`);
@@ -216,6 +218,9 @@ export function bindVehicleCombatListeners(sheet, html) {
     ev.stopPropagation();
     actor.items.get(idOf(ev))?.sheet.render(true);
   });
+  html.find(".vhx-gear-pwr, .veh-gear-toggle").on("click", ev => {
+    ev.stopPropagation();
+  });
   html.find(".veh-gear-toggle").on("change", ev => {
     ev.stopPropagation();
     actor.items.get(idOf(ev))?.update({ "system.active": ev.currentTarget.checked });
@@ -231,9 +236,9 @@ export function bindVehicleCombatListeners(sheet, html) {
     if (!sheet.isEditable) return;
     ev.preventDefault();
     const st = actor.system.structure || {};
-    const max = Number(st.max) || 0;
+    const max = Number(actor.system.derived?.structureMax ?? st.max) || 0;
     const now = Number(st.value) || 0;
-    const next = Math.min(max, now + (ev.deltaY < 0 ? 1 : -1));
+    const next = Math.max(0, Math.min(max, now + (ev.deltaY < 0 ? 1 : -1)));
     if (next !== now) actor.update({ "system.structure.value": next });
   }, { passive: false }));
 

@@ -146,11 +146,13 @@ export function showVehicleFireDialog(actor, item) {
   const aimTargets = targetIsVehicle
     ? VEHICLE_AIM_TARGETS.map(t => ({ value: t.value, label: t.label, penalty: t.penalty, part: t.part }))
     : [
-        { value: "", label: "Без прицела (Торс)", penalty: 0 },
-        { value: "head", label: "Голова (−20)", penalty: -20 },
-        { value: "arm", label: "Рука (−20)", penalty: -20 },
-        { value: "leg", label: "Нога (−20)", penalty: -20 },
-        { value: "eye", label: "Глаз (−30)", penalty: -30 }
+        { value: "",      label: "Без прицела",       penalty: 0 },
+        { value: "torso", label: "Торс (−10)",        penalty: -10 },
+        { value: "leg",   label: "Нога (−15)",        penalty: -15 },
+        { value: "arm",   label: "Рука (−20)",        penalty: -20 },
+        { value: "head",  label: "Голова (−20)",      penalty: -20 },
+        { value: "joint", label: "Сочленение/Шея (−40)", penalty: -40 },
+        { value: "eye",   label: "Глаз (−50)",        penalty: -50 }
       ];
   const aimHtml = aimTargets.map(t => `<option value="${esc(t.value)}" data-penalty="${t.penalty}">${esc(t.label)}</option>`).join("");
   const aimLabelHint = targetIsVehicle ? "Прицел (часть машины)" : "Прицел (часть цели)";

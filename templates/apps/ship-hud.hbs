@@ -65,11 +65,18 @@
         <b>{{hi.value}}<em>/{{hi.max}}</em></b>
       </a>
       <span class="whx-ped-sep" aria-hidden="true"></span>
+      {{#if vsBase}}
       <a class="whx-ped-side is-vs {{#if vsDown}}is-down{{/if}}" data-ship-shields
          data-tooltip="Пустотные щиты: {{vsNow}} / {{vsBase}}{{#if aimer}} · Целеуказатель +{{aimer}} BS{{/if}} · Клик — {{#if vsDown}}восстановить{{else}}схлопнуть{{/if}}">
         <small>ЩИТЫ{{#if aimer}} <i>+{{aimer}}</i>{{/if}}</small>
         <b>{{vsNow}}<em>/{{vsBase}}</em></b>
       </a>
+      {{else}}
+      <span class="whx-ped-side is-vs is-none" data-tooltip="Пустотных щитов нет{{#if aimer}} · Целеуказатель +{{aimer}} BS{{/if}}">
+        <small>ЩИТЫ{{#if aimer}} <i>+{{aimer}}</i>{{/if}}</small>
+        <b>0<em>/0</em></b>
+      </span>
+      {{/if}}
     </div>
 
     {{!-- ══ ЛЕВОЕ КРЫЛО МОСТИКА: ОРУДИЙНЫЕ ПАЛУБЫ ПО ДУГАМ ══ --}}

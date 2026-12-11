@@ -362,7 +362,11 @@ export function collectCharacterModifiers(ctx) {
     if (e.initMod)     traitInitMod   += e.initMod;
     if (e.speedMod)    traitSpeedMod  += e.speedMod;
     if (e.woundsBonus) traitWoundsBonus += Number(e.woundsBonus) || 0;
-    if (t !== "armorMod" && Number(e.flyer) > 0) itemFlyerRating = Math.max(itemFlyerRating, Number(e.flyer) || 0);
+    let flyerVal = t !== "armorMod" ? (Number(e.flyer) || 0) : 0;
+    if (!flyerVal && t === "trait" && /^(?:Flyer|Пол[ёе]т|Летун)(?:$|[^а-яёa-z])/i.test(nmTrim)) {
+      flyerVal = Number(item.system?.rating) || Number(nmTrim.match(/\(\s*(\d+)\s*\)/)?.[1]) || 0;
+    }
+    if (flyerVal > 0) itemFlyerRating = Math.max(itemFlyerRating, flyerVal);
     if (e.reactionsMod) itemReactionsMod += Number(e.reactionsMod) || 0;
   }
 
@@ -564,7 +568,10 @@ export function collectCharacterModifiers(ctx) {
   system.traitCharBonus      = traitCharBonus;
   system.daemonicTb          = daemonicTb;
   system.traitCharValueBonus = traitCharValueBonus;
-  const clawFear = Number(_getFlag(actor, "warhammer-dbc", "nlClaw.fearBonus")) || 0;
+  const nlClaw = _getFlag(actor, "warhammer-dbc", "nlClaw");
+  const activeCombatId = globalThis.game?.combat?.id || null;
+  const clawValid = Boolean(nlClaw?.fearBonus) && (!globalThis.game?.combats || (activeCombatId && (!nlClaw.cid || nlClaw.cid === activeCombatId)));
+  const clawFear = clawValid ? (Number(nlClaw.fearBonus) || 0) : 0;
   const applyClawFear = (base) => (clawFear > 0 ? Math.max(base, Math.min(4, base + clawFear)) : base);
   system.fearRating     = applyClawFear(traitFearRating);
   system.talentInitMod  = traitInitMod;

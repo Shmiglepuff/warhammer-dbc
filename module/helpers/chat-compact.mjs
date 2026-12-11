@@ -121,10 +121,11 @@ function compactCard(card) {
   if (!stat && outcome.length === 1 && diceLines.length === 1) {
     const d = diceLines[0], b = d.querySelector("b");
     const bTxt = txt(b);
-    const label = txt(d).replace(bTxt, "").trim();
-    if (b && /^-?\d+$/.test(bTxt) && D100_LABEL.test(label)) {
+    const fullTxt = txt(d);
+    const label = fullTxt.replace(bTxt, "").trim();
+    if (b && /^-?\d+$/.test(bTxt) && (D100_LABEL.test(label) || /^(?:Бросок(?: d100)?|Новый бросок|Психотест|1d100)\s*[:=]?\s*-?\d+\b/i.test(fullTxt))) {
       rollV = bTxt;
-    } else if (b && /авто/i.test(bTxt) && /психотест|бросок/i.test(label)) {
+    } else if (b && /авто/i.test(bTxt) && /психотест|бросок|активац/i.test(label)) {
       rollV = "АВТО";
     }
   }
@@ -206,11 +207,46 @@ function compactCard(card) {
 
   // ── Урон ─────────────────────────────────────────────────────────────────
   const applySecs = kids(card, ".roll-apply-dmg-section");
-  const applyBtns = applySecs.flatMap(sec => [...sec.querySelectorAll(".wh-apply-dmg-btn:not(.wh-deflagrate-btn)")]);
+  const applyBtns = applySecs.flatMap(sec =>
+    sec.classList.contains("roll-damage-section")
+      ? []
+      : [...sec.querySelectorAll(".wh-apply-dmg-btn:not(.wh-deflagrate-btn)")]
+  );
   let btnIdx = 0;
   let deflRuleAdded = false;
   for (const sec of kids(card, ".roll-damage-section")) {
     sec.querySelectorAll(":scope > .roll-section-head").forEach(h => h.remove());
+    // Нормализация карточек психосил и техночудес (.roll-damage-hit → .roll-hit-line + .roll-extreme-block)
+    const psyHits = [...sec.querySelectorAll(":scope > .roll-damage-hit")];
+    if (psyHits.length && !sec.querySelector(":scope > .roll-hit-line")) {
+      const firstBtn = psyHits[0]?.querySelector(".wh-apply-dmg-btn");
+      if (firstBtn && !sec.querySelector(":scope > .roll-damage-meta")) {
+        const spanTxt = txt(psyHits[0].querySelector("span"));
+        const mInfo = spanTxt.match(/\(([^)]+)\)/);
+        if (mInfo) {
+          sec.prepend(el("div", "roll-damage-meta", esc(mInfo[1].replace(/,\s*/g, " · "))));
+        }
+      }
+      for (const ph of psyHits) {
+        const btn = ph.querySelector(".wh-apply-dmg-btn:not(.wh-deflagrate-btn)");
+        const critEff = ph.querySelector(".roll-crit-effect");
+        const dmgVal = btn?.dataset?.damage || txt(ph.querySelector("b")) || "";
+        const locVal = btn?.dataset?.hitLocation || "";
+        const row = el("div", "roll-hit-line");
+        row.append(
+          el("span", "roll-hit-idx", "#"),
+          el("span", "roll-hit-dmg", esc(dmgVal)),
+          ...(locVal ? [el("span", "roll-hit-loc", esc(locVal))] : [])
+        );
+        if (btn) row._inlineApplyBtn = btn;
+        ph.replaceWith(row);
+        if (critEff) {
+          const exBlk = el("div", "roll-extreme-block");
+          exBlk.append(critEff);
+          row.after(exBlk);
+        }
+      }
+    }
     const hitLines = [...sec.querySelectorAll(":scope > .roll-hit-line")];
     const isMulti = hitLines.length > 1;
     const foldHits = hitLines.length >= 4;
@@ -313,7 +349,7 @@ function compactCard(card) {
         deflNoteEl.remove();
       }
 
-      const btn = applyBtns[btnIdx++];
+      const btn = line._inlineApplyBtn || applyBtns[btnIdx++];
       if (btn) {
         if (isMulti) {
           btn.innerHTML = `<i class="fa-solid fa-crosshairs"></i>`;
@@ -369,7 +405,7 @@ function compactCard(card) {
   }
   for (const applySec of applySecs) {
     applySec.querySelectorAll(".roll-section-head").forEach(h => h.remove());
-    if (!applySec.querySelector("button")) applySec.remove();
+    if (!applySec.classList.contains("roll-damage-section") && !applySec.querySelector("button")) applySec.remove();
   }
 
   // ── Справочные блоки → «Подробности» ─────────────────────────────────────

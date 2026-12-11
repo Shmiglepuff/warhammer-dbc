@@ -46,6 +46,12 @@ export function computeCharacteristics(ctx) {
   }
 
   for (const [key, char] of Object.entries(chars)) {
+    const impBonus = IMPROVEMENT_BONUS[char.improvement] || 0;
+    const drugMod  = drugCharMods[key] || 0;
+    const armorMod = armorCharBonus[key] || 0;
+    const valueMod = traitCharValueBonus[key] || 0;
+    const dmgMod   = charDamage[key] || 0;
+    const vitalMod = vitalMods[key] || 0;
     const traitMod = (key === "s" && armorUnS > 0)
       ? Math.max(traitCharBonus.s || 0, armorUnS)
       : (traitCharBonus[key] || 0);
@@ -62,7 +68,30 @@ export function computeCharacteristics(ctx) {
     }
     char.total = total;
     const stripUnAg = key === "ag" && armorStripUnnaturalAg;
-    char.bonus = Math.floor(char.total / 10) + (stripUnAg ? 0 : ((char.supernatural || 0) + traitMod + pathMod));
+    const rawUnBonus = (char.supernatural || 0) + traitMod + pathMod;
+    char.bonus = Math.floor(char.total / 10) + (stripUnAg ? 0 : rawUnBonus);
+
+    // Детальная расшифровка источников и штрафов для наглядного тултипа на карточке характеристики
+    const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
+    const bd = [`База ${char.base || 0}`];
+    if (char.advance) bd.push(`прокачка ${sgn(char.advance)}`);
+    if (impBonus) bd.push(`улучш. ${sgn(impBonus)}`);
+    if (armorMod) bd.push(`броня ${sgn(armorMod)}`);
+    if (valueMod) bd.push(`черты/импланты ${sgn(valueMod)}`);
+    if (drugMod) bd.push(`препараты ${sgn(drugMod)}`);
+    if (dmgMod) bd.push(`урон х-ке −${dmgMod}`);
+    if (vitalMod) bd.push(`голод/жажда −${vitalMod}`);
+    if (intoxCharMod) bd.push(`интоксикация ${sgn(intoxCharMod)}`);
+    if (char.armorCapped != null) bd.push(`кап брони (Max Ag ${system.armorMaxAg}, без капа ${char.armorCapped})`);
+    if (stripUnAg && rawUnBonus > 0) bd.push(`броня снимает Сверхъест. Ag (+${rawUnBonus})`);
+    char.modBreakdown = bd.join(" · ");
+    char.hasModPenalty = Boolean(
+      dmgMod > 0 || vitalMod > 0 || intoxCharMod < 0 || drugMod < 0
+      || armorMod < 0 || valueMod < 0 || char.armorCapped != null || (stripUnAg && rawUnBonus > 0)
+    );
+    char.hasModBonus = Boolean(
+      !char.hasModPenalty && (armorMod > 0 || valueMod > 0 || drugMod > 0)
+    );
   }
 
   // Гемункул: бонус к Ранам и Регенерации от финального I.b (учитывая интоксикацию).

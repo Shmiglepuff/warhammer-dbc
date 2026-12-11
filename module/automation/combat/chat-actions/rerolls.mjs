@@ -27,6 +27,7 @@ import {
 import { _executeAttackRoll } from "../../../combat/attack.mjs";
 import { getModEffects, mergeWeaponPropEntries } from "../../../combat/weapon-mods.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "../../../combat/weapon-properties.mjs";
+import { qualityEffects } from "../../../constants/quality.mjs";
 
 const FLAG_REROLLS_USED = "rerollsUsed";
 
@@ -336,7 +337,8 @@ export async function executeTalentReroll(actor, candidate, opts = {}) {
         }
       }
     }
-    const totalDamage = Math.max(0, dice.total + sbBonus + modDmgBonus);
+    const qualDmgBonus = weapon ? (Number(qualityEffects(weapon)?.auto?.damageMod) || 0) : 0;
+    const totalDamage = Math.max(0, dice.total + sbBonus + modDmgBonus + qualDmgBonus);
     const pen = origDs.penetration !== undefined && origDs.penetration !== ""
       ? Math.max(0, Number(origDs.penetration) || 0)
       : Math.max(0, (Number(weapon?.system?.penetration) || 0) + modPenBonus);

@@ -107,12 +107,14 @@ export function prepareArmorStats(ctx) {
     const terminator = s.armorType === "terminator" || s.armorType === "exosuit" || (s.armorType === "power" && s.apSecond?.kind === "super");
     const trained = trainings.some(t => armorTrainingFits(t, s, terminator));
     const giant   = gracefulGiant && terminator;
-    // В листах и пресетах maxAgility <= 0 / пусто означает «без ограничения Ловкости» (100).
+    // В листах и пресетах maxAgility <= 0 / пусто / >= 100 означает «без ограничения Ловкости».
     const rawMaxAg = (s.maxAgility === undefined || s.maxAgility === null || s.maxAgility === "") ? 100 : Number(s.maxAgility);
-    const baseMaxAg = (Number.isFinite(rawMaxAg) && rawMaxAg > 0) ? rawMaxAg : 100;
-    let cap = baseMaxAg + (qualityEffects(item).auto.maxAgiMod || 0)
-              + (aFx.maxAgilityMod || 0)
-              + (trained ? 10 : 0) + (giant ? 10 : 0);
+    const hasBaseCap = Number.isFinite(rawMaxAg) && rawMaxAg > 0 && rawMaxAg < 100;
+    let cap = hasBaseCap
+      ? rawMaxAg + (qualityEffects(item).auto.maxAgiMod || 0)
+          + (aFx.maxAgilityMod || 0)
+          + (trained ? 10 : 0) + (giant ? 10 : 0)
+      : 100;
     if (aFx.maxAgilityCap > 0) cap = Math.min(cap, aFx.maxAgilityCap);
     if (cap < 100) armorMaxAg = Math.min(armorMaxAg, Math.max(0, cap));
     if (aFx.stripUnnaturalAg) armorStripUnnaturalAg = true;

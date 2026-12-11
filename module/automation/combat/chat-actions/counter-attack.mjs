@@ -154,15 +154,17 @@ export async function performCounterAttack(actor, opts = {}) {
     }
   }
 
-  if (enforceLimit && !opts.dryRun && canEditActor(actor)) {
-    const ctx = resolveCounterContext(opts);
-    await setFlag(actor, MODULE_ID, FLAG_COUNTER_USED, {
-      round: ctx.round,
-      combatId: ctx.combatId,
-      messageId: ctx.messageId,
-      ts: Date.now()
-    });
-  }
+  const markUsed = async () => {
+    if (enforceLimit && !opts.dryRun && canEditActor(actor)) {
+      const ctx = resolveCounterContext(opts);
+      await setFlag(actor, MODULE_ID, FLAG_COUNTER_USED, {
+        round: ctx.round,
+        combatId: ctx.combatId,
+        messageId: ctx.messageId,
+        ts: Date.now()
+      });
+    }
+  };
 
   const items = actorItems(actor);
   const equippedMelee = items.filter(i => i.type === "weapon" && i.system?.equipped
@@ -195,13 +197,15 @@ export async function performCounterAttack(actor, opts = {}) {
   const calc = computeCounterAttackThreshold(actor, weapon, { modAttackMod, wpAttackMod });
 
   if (!opts.rollFn && weapon && typeof _executeAttackRoll === "function" && typeof globalThis.Roll === "function") {
-    await _executeAttackRoll(actor, weapon, "ws", calc.threshold, "free", null, {
+    const atkRes = await _executeAttackRoll(actor, weapon, "ws", calc.threshold, "free", null, {
       attackNote: "Контратака (базовая атака после успешного Парирования, WS −10, 1/Раунд, без траты Реакции)"
     });
+    if (atkRes !== null && atkRes !== false) await markUsed();
     return { ok: true, usedSystem: true, threshold: calc.threshold, calc, reaction: reactionResult };
   }
 
   const dice = await evaluateDice("1d100", { rollFn: opts.rollFn });
+  await markUsed();
   const test = evalD100Test(dice.total, calc.threshold, {
     unnatural: unnaturalForChar(actor, "ws"),
     critFailAt: critFailThreshold(actor, "ws")

@@ -21,6 +21,7 @@ import {
   HACK_METHODS
 } from "../constants/noosphere-hacking.mjs";
 import { evalTest, testOpts } from "./test.mjs";
+import { evaluateFatiguePenalty } from "./fatigue.mjs";
 import { evaluateTechIron, normalizeIronQuality } from "./tech-iron.mjs";
 import { effectiveImplantQuality, resolveActorFrameState } from "../constants/implant-mechanics.mjs";
 import { actorItemsArray } from "./utils.mjs";
@@ -400,7 +401,8 @@ export function evaluateInfoWarding({ actor, item, ownerActor = null, rollValue,
   const baseTech = def.techUseTotal;
   const uplinkMod = def.uplink.testMod;
   const omnissiahAxeBonus = (useOmnissiahAxe && def.omnissiahAxe) ? def.omnissiahAxe.bonus : 0;
-  const threshold = baseTech + uplinkMod + omnissiahAxeBonus + (Number(extraMod) || 0);
+  const fatiguePen = evaluateFatiguePenalty(actor, "int").penalty;
+  const threshold = baseTech + uplinkMod + omnissiahAxeBonus + fatiguePen + (Number(extraMod) || 0);
   // КРИТИЧЕСКОЕ ПРАВИЛО стр. 368: Успехи на Инфограждение НЕ учитывают бонус от Трейта Unnatural I!
   // Фрейм Ремесленника (стр. 273): НЕ уменьшает вдвое Успехи на тесты Инфограждения.
   const fs = resolveActorFrameState(actor);
@@ -418,6 +420,7 @@ export function evaluateInfoWarding({ actor, item, ownerActor = null, rollValue,
     baseTech,
     uplinkMod,
     omnissiahAxeBonus,
+    fatiguePen,
     extraMod: Number(extraMod) || 0,
     threshold,
     rawDos,
@@ -444,7 +447,8 @@ export function evaluateNoosphericScan({
   const baseSkill = def.techUsePerTotal;
   const uplinkMod = def.uplink.testMod;
   const quakeMod = dataquake ? -20 : 0;
-  const threshold = baseSkill + uplinkMod + quakeMod + (Number(extraMod) || 0);
+  const fatiguePen = evaluateFatiguePenalty(actor, "per").penalty;
+  const threshold = baseSkill + uplinkMod + quakeMod + fatiguePen + (Number(extraMod) || 0);
   const hasAdvantage = def.hasInfoVigil;
   const r1 = Number(rollValue) || 100;
   const r2 = (hasAdvantage && rollValue2 !== null && rollValue2 !== undefined) ? Number(rollValue2) : null;
@@ -486,8 +490,9 @@ export function evaluateElectronicHack({ actor, securityKey = "medium", extraMod
   const mod = secTier.mod + (Number(extraMod) || 0);
   const def = computeActorCyberDefense(actor);
   const uplinkMod = def.connected ? def.uplink.testMod : 0;
-  const thrTech = def.techUseTotal + mod + uplinkMod;
-  const thrSec = def.securityTotal + mod;
+  const fatiguePen = evaluateFatiguePenalty(actor, "int").penalty;
+  const thrTech = def.techUseTotal + mod + uplinkMod + fatiguePen;
+  const thrSec = def.securityTotal + mod + fatiguePen;
   const threshold = Math.min(thrTech, thrSec);
   const limitingSkill = thrTech <= thrSec ? "techUse" : "security";
   const res = evalTest(Number(rollValue) || 100, threshold, testOpts(actor, "int"));
@@ -525,7 +530,8 @@ export function evaluateElectooRecharge({ actor, sourceKey, rollValue, extraMod 
     return { available: false, blockedReason: "Для зарядки нужны Электу-Индукторы (Импланты Механикум)." };
   }
   const baseSkill = resolveSkillEffectiveTotal(actor, "techUse");
-  const threshold = baseSkill + profile.totalMod + (Number(extraMod) || 0);
+  const fatiguePen = evaluateFatiguePenalty(actor, "int").penalty;
+  const threshold = baseSkill + profile.totalMod + fatiguePen + (Number(extraMod) || 0);
   const res = evalTest(Number(rollValue) || 100, threshold, testOpts(actor, "int"));
   const curEn = Math.max(0, Number(actor?.system?.energy?.value) || 0);
   const maxEn = Math.max(0, Number(actor?.system?.energy?.maxTotal ?? actor?.system?.energy?.max) || 0);
@@ -576,7 +582,10 @@ export function evaluateOpposedCyberHack({
   const defDef = defenderActor ? computeActorCyberDefense(defenderActor) : null;
   const cyber = targetItem ? normalizeItemCyber(targetItem.system?.cyber) : normalizeItemCyber(null);
 
-  // 1. Проверки применимости (Ноосфера, Бионика, Демоническое оружие, Излом Скрапкода)
+  // 1. Проверки применимости (Техножрец, Ноосфера, Бионика, Демоническое оружие, Излом Скрапкода)
+  if (method.requiresTechpriest && !atkDef.isTechpriest) {
+    return { blocked: true, blockedReason: `${method.short} доступно только Техножрецу (нужны Импланты Механикум).` };
+  }
   if (method.requiresNoosphere && !atkDef.connected) {
     return { blocked: true, blockedReason: "Техножрец отключён от Ноосферы — подключитесь свободным действием." };
   }
@@ -600,7 +609,8 @@ export function evaluateOpposedCyberHack({
   if (method.key === "repairScrapcode") {
     const corB = cyber.scrapcode.corBonus || 0;
     const penalty = -(corB * 5);
-    const threshold = atkDef.techUseTotal + penalty + (Number(extraMod) || 0);
+    const fatPen = evaluateFatiguePenalty(attacker, "int").penalty;
+    const threshold = atkDef.techUseTotal + penalty + fatPen + (Number(extraMod) || 0);
     const res = evalTest(Number(attackerRoll) || 100, threshold, testOpts(attacker, "int"));
     const repaired = res.success && res.deg >= 4;
     const residualEcho = repaired && cyber.scrapcode.state === "confession";
@@ -639,14 +649,18 @@ export function evaluateOpposedCyberHack({
     ? evaluateTechIron(attacker, method.iron)
     : { ok: true, ironMod: 0, ironIbDelta: 0, summary: "" };
   const ironMod = ironEval.ok ? ironEval.ironMod : 0;
+  const ironWarning = (!ironEval.ok && method.iron && method.iron !== "Comm Leach")
+    ? `Нет требуемого железа (${method.iron}) — бонус железа не применён`
+    : "";
   const commMod = (method.key === "voxLeach" && atkDef.commLeach) ? atkDef.commLeach.mod : 0;
   const uplinkMod = (method.requiresNoosphere && atkDef.uplink.hasUplink) ? atkDef.uplink.testMod : 0;
   const lexPen = (defDef && defDef.lexInviolateMod < 0 && (method.key === "numericaDominion" || isTargetBionic))
     ? defDef.lexInviolateMod
     : 0;
   const xMod = method.xModPerStep ? (method.xModPerStep * xClean) : 0;
+  const atkFatPen = evaluateFatiguePenalty(attacker, "int").penalty;
 
-  const attackerThreshold = atkDef.techUseTotal + method.attackMod + xMod + ironMod + commMod + uplinkMod + lexPen + (Number(extraMod) || 0);
+  const attackerThreshold = atkDef.techUseTotal + method.attackMod + xMod + ironMod + commMod + uplinkMod + lexPen + atkFatPen + (Number(extraMod) || 0);
   const atkRes = evalTest(Number(attackerRoll) || 100, attackerThreshold, testOpts(attacker, "int"));
   const attackerDos = atkRes.success ? atkRes.deg : 0;
 
@@ -689,9 +703,10 @@ export function evaluateOpposedCyberHack({
     if (canDefRoll && defenderRoll !== null && defenderRoll !== undefined) {
       defenderMode = defenderAutoDos > 0 ? "opposedOrWard" : "opposed";
       const firewallBonus = defDef?.noosphericFirewallMod || 0;
+      const defFatPen = defenderActor ? evaluateFatiguePenalty(defenderActor, "int").penalty : 0;
       defenderThreshold = (manualDefenderStat !== null && manualDefenderStat !== undefined)
         ? Number(manualDefenderStat)
-        : ((defDef?.techUseTotal ?? 25) + firewallBonus);
+        : ((defDef?.techUseTotal ?? 25) + firewallBonus + defFatPen);
       defenderRes = evalTest(Number(defenderRoll) || 100, defenderThreshold, defenderActor ? testOpts(defenderActor, "int") : {});
       defenderRollDos = defenderRes.success ? defenderRes.deg : 0;
     }
@@ -801,6 +816,7 @@ export function evaluateOpposedCyberHack({
     cogCost,
     ironEval,
     ironMod,
+    ironWarning,
     commMod,
     uplinkMod,
     lexPen,
@@ -864,11 +880,13 @@ export function buildItemCyberBadges(item, ownerActor = null) {
   if (cyber.hacked.active) {
     const modeLabel = cyber.hacked.mode === "hijacked"
       ? "Перехвачен"
-      : (cyber.hacked.mode === "suppressed" ? "Изолирован" : "Отключён");
+      : (cyber.hacked.mode === "suppressed"
+          ? "Изолирован"
+          : (cyber.hacked.mode === "unlocked" ? "Взломан" : "Отключён"));
     const rTxt = cyber.hacked.roundsLeft > 0 ? ` (${cyber.hacked.roundsLeft}р)` : "";
     badges.push({
       kind: "hack",
-      icon: "fa-ban",
+      icon: cyber.hacked.mode === "unlocked" ? "fa-lock-open" : "fa-ban",
       text: `${modeLabel}${rTxt}`,
       tip: `${modeLabel}${cyber.hacked.by ? ` (${cyber.hacked.by})` : ""}${cyber.hacked.dos ? `, порог перезапуска >${cyber.hacked.dos} Усп.` : ""}`
     });

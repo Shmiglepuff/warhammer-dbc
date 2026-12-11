@@ -127,9 +127,41 @@ export async function resolveFearTest(actor, {
     autoPassReason = `Infamy (${infamy} ≥ ${rDef.infamy})`;
   }
 
+  // Модификаторы Страха от фракций/состояний (Повелители Ночи, Книга Трона: Безумие закаляет, Мученик, Молитвы)
+  let factionFearMod = 0;
+  const factionFearNotes = [];
+  if (actor) {
+    try {
+      const [{ nightFearMods }, { loyalFearMods }, { insanityFearBonus }, { martyrBonus }] = await Promise.all([
+        import("../../../nightlords/boot.mjs"),
+        import("../../../loyalists/boot.mjs"),
+        import("../../../loyalists/corruption.mjs"),
+        import("../../../loyalists/fate.mjs")
+      ]);
+      const autoList = [
+        ...(nightFearMods?.(actor) || []),
+        ...(loyalFearMods?.(actor) || [])
+      ].filter(m => m && m.auto && Number(m.mod));
+      for (const m of autoList) {
+        const mv = Number(m.mod) || 0;
+        factionFearMod += mv;
+        factionFearNotes.push(`${m.label} ${formatSigned(mv)}`);
+      }
+      const insB = Number(insanityFearBonus?.(actor)) || 0;
+      if (insB) {
+        factionFearMod += insB;
+        factionFearNotes.push(`Безумие закаляет ${formatSigned(insB)}`);
+      }
+      if (martyrBonus?.(actor)) {
+        factionFearMod += 10;
+        factionFearNotes.push("Пример Мученика +10");
+      }
+    } catch { /* безопасно вне полного контекста Foundry */ }
+  }
+
   const fat = evaluateFatiguePenalty(actor, "wp");
   const ratingMod = important ? rDef.important : rDef.normal;
-  const threshold = wp + ratingMod + (Number(extraMod) || 0) + cmdBonus + fat.penalty;
+  const threshold = wp + ratingMod + (Number(extraMod) || 0) + cmdBonus + factionFearMod + fat.penalty;
 
   // При autoPass НЕ бросаем фантомный 1d100 (избегаем ложных 3D-кубов и лишних бросков).
   let dice = null;
@@ -165,8 +197,13 @@ export async function resolveFearTest(actor, {
   const mentalTraumaRisk = !success && dof >= 5;
 
   if (!silent && actor) {
+    const extraSrc = [
+      cmdBonus ? `Командование ${formatSigned(cmdBonus)}` : "",
+      ...factionFearNotes,
+      fat.penalty ? `Усталость ${formatSigned(fat.penalty)}` : ""
+    ].filter(Boolean).join(", ");
     const lines = [
-      `Источник: <b>${esc(sourceName)}</b> (${esc(rDef.label)}) · Порог WP: <b>${esc(threshold)}</b>${cmdBonus ? ` (Командование ${esc(formatSigned(cmdBonus))})` : ""}`,
+      `Источник: <b>${esc(sourceName)}</b> (${esc(rDef.label)}) · Порог WP: <b>${esc(threshold)}</b>${extraSrc ? ` (${esc(extraSrc)})` : ""}`,
       autoPass
         ? `<span class="roll-success">Автоматический успех — ${esc(autoPassReason)}</span>`
         : `Бросок 1d100: <b>${esc(dice?.total)}</b> — ${success

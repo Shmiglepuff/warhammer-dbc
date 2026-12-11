@@ -202,7 +202,7 @@ export function buildApothecarionContext(sheet, context) {
       isDead: a.status === "dead" || a.status === "rejected",
       isReady: a.status === "ready",
       isGraduated: a.status === "graduated",
-      canScreen: diag.operational && isAlive && !a.screened && !proto.fastSingleTest && !(a.completedOps?.length),
+      canScreen: diag.operational && isAlive && !a.screened && !a.screenFailed && !proto.fastSingleTest && !(a.completedOps?.length),
       needsCanisHelix: meta.rules.requiresCanisHelix && !a.canisHelixDone && isAlive,
       needsSarcophagus: meta.rules.sarcophagusYears > 0 && !a.sarcophagusDone && completed.has("op1_core") && isAlive,
       canSalvage: diag.operational && a.status === "dead" && !a.salvaged,

@@ -11,6 +11,8 @@ import { statusInfo, WH_STATUSES } from "./statuses.mjs";
 import { evalTest, testOpts } from "../helpers/test.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { _reloadWeapon } from "./reload.mjs";
+import { effectiveClip, getModEffects } from "./weapon-mods.mjs";
+import { isShipNodeDown } from "../constants/ship.mjs";
 import { getTurnBudget, setTurnBudget, spendAP, executeQuickAttack, isAutoCombatResolveOn } from "./auto-combat.mjs";
 import { evaluateFatiguePenalty } from "../helpers/fatigue.mjs";
 import { gi } from "../helpers/gi.mjs";
@@ -214,12 +216,12 @@ function vitals(actor) {
       return { label: "Магнитуда", v, m, crit: 0, icon: "two-shadows" };
     }
     case "vehicle": {
-      const v = Number(s.structure?.value) || 0, m = Number(s.structure?.max) || v || 1;
+      const v = Number(s.structure?.value) || 0, m = Number(s.derived?.structureMax ?? s.structure?.max) || v || 1;
       return { label: "Структура", v, m, crit: Number(s.structure?.critical) || 0, icon: "battle-tank" };
     }
     case "ship": {
       const h = s.hullIntegrity || s.hull || {};
-      const v = Number(h.value) || 0, m = Number(h.max) || v || 1;
+      const v = Number(h.value) || 0, m = Number(s.derived?.hullIntegrityMax ?? h.max) || v || 1;
       return { label: "Прочность", v, m, crit: 0, icon: "spaceship" };
     }
     default: {
@@ -282,9 +284,20 @@ function conditionChips(actor) {
 
 /** Оружие для быстрой атаки. */
 function quickWeapons(actor) {
+  if (actor.type === "ship") {
+    return actor.items.filter(i => i.type === "component" && i.system?.kind === "weapon" && !isShipNodeDown(i.system));
+  }
   const ws = actor.items.filter(i => i.type === "weapon");
   if (actor.type === "character" || actor.type === "daemon" || actor.type === "demonPrince") return ws.filter(i => i.system.equipped);
   return ws;
+}
+
+function weaponEffClipMax(actor, w) {
+  const s = w.system || {};
+  if (actor.type === "ship" || actor.type === "vehicle") return Number(s.magazineMax) || 0;
+  const modFx = getModEffects(actor, w);
+  const ammo = s.loadedAmmoId ? actor.items?.get?.(s.loadedAmmoId) || null : null;
+  return effectiveClip(w, modFx, ammo);
 }
 
 function reminders(actor) {
@@ -294,9 +307,11 @@ function reminders(actor) {
   else if (c.stunned) out.push({ t: `Оглушён${Number(c.stunnedRounds) ? ` (${c.stunnedRounds} р.)` : ""} — без Действий и Реакций.`, bad: true });
   if (c.pinned) out.push({ t: "Подавлен: в укрытии — одно Полудействие и −20 BS." });
   for (const w of quickWeapons(actor)) {
+    if (actor.type === "ship") continue;
     const s = w.system || {};
     const ranged = !["melee", "thrown"].includes(s.weaponClass);
-    if (ranged && Number(s.magazineMax) > 0 && !(Number(s.magazineCur) > 0)) out.push({ t: `${w.name}: магазин пуст — перезарядка.`, bad: true });
+    const clipMax = weaponEffClipMax(actor, w);
+    if (ranged && clipMax > 0 && clipMax <= 9999 && !(Number(s.magazineCur) > 0)) out.push({ t: `${w.name}: магазин пуст — перезарядка.`, bad: true });
     if (s.needsRecharge) out.push({ t: `${w.name}: подзарядка — в этот Ход не стреляет.` });
   }
   if (actor.system?.meleeStance && actor.system.meleeStance !== "standard") {
@@ -328,18 +343,20 @@ function turnPanel(combat) {
   if (own && actor) {
     for (const w of quickWeapons(actor).slice(0, 4)) {
       const s = w.system || {};
-      const ranged = !["melee", "thrown"].includes(s.weaponClass);
-      const dry = ranged && Number(s.magazineMax) > 0 && !(Number(s.magazineCur) > 0);
+      const isShipWpn = actor.type === "ship";
+      const ranged = isShipWpn || !["melee", "thrown"].includes(s.weaponClass);
+      const clipMax = isShipWpn ? 0 : weaponEffClipMax(actor, w);
+      const dry = !isShipWpn && ranged && clipMax > 0 && clipMax <= 9999 && !(Number(s.magazineCur) > 0);
       const label = w.name.split(" / ").pop().replace(/\s*\(.*\)\s*$/, "");
       if (dry) {
         acts.push(`<button type="button" class="whc-act" data-whc="reload" data-item="${w.id}" data-tooltip="Перезарядить: ${esc(w.name)}">${gi("reload-gun-barrel", { cls: "gi-sm" })}${esc(label)}</button>`);
       } else {
-        acts.push(`<button type="button" class="whc-act" data-whc="attack" data-item="${w.id}" data-tooltip="ЛКМ — выбрать цель и диалог атаки · Shift+ЛКМ — ⚡ Быстрая атака по текущей цели">${gi(ranged ? "crosshair" : "crossed-swords", { cls: "gi-sm" })}${esc(label)}</button>`);
+        acts.push(`<button type="button" class="whc-act" data-whc="attack" data-item="${w.id}" data-tooltip="${isShipWpn ? `Огонь из батареи: ${esc(w.name)}` : "ЛКМ — выбрать цель и диалог атаки · Shift+ЛКМ — ⚡ Быстрая атака по текущей цели"}">${gi(ranged ? "crosshair" : "crossed-swords", { cls: "gi-sm" })}${esc(label)}</button>`);
       }
     }
     if (["character", "daemon", "demonPrince"].includes(actor.type)) {
       const aimLbl = aimState === "half" ? "Прицел +10" : aimState === "full" ? "Прицел +20" : "Прицел";
-      acts.push(`<button type="button" class="whc-act ${aimState !== "none" ? "whc-on" : ""}" data-whc="aim" data-tooltip="Цикл прицеливания: Нет → ½Д (+10) → ПД (+20)">${gi("targeted", { cls: "gi-sm" })}${aimLbl}</button>`);
+      acts.push(`<button type="button" class="whc-act ${aimState !== "none" ? "whc-on" : ""}" data-whc="aim" data-tooltip="ЛКМ — цикл: Нет → ½Д (+10) → ПД (+20) · ПКМ — сбросить прицел без траты ОД">${gi("targeted", { cls: "gi-sm" })}${aimLbl}</button>`);
     }
     if (c.prone) acts.push(`<button type="button" class="whc-act" data-whc="stand" data-tooltip="Полудействие (1 ОД)">${gi("run", { cls: "gi-sm" })}Встать</button>`);
     if (c.burning) acts.push(`<button type="button" class="whc-act" data-whc="douse" data-tooltip="Полудействие, тест A−20">${gi("fire-extinguisher", { cls: "gi-sm" })}Потушиться</button>`);
@@ -424,12 +441,14 @@ async function onAction(ev, combat) {
   }
   if (kind === "reload") {
     const item = actor.items.get(btn.dataset.item); if (!item) return;
+    if (actor.type === "vehicle") return actor.sheet?._reloadVehicleWeapon?.(item);
     const reloaded = await _reloadWeapon(actor, item);
     if (reloaded) await spendAP(actor, 1);
     return reloaded;
   }
   if (kind === "attack") {
     const item = actor.items.get(btn.dataset.item); if (!item) return;
+    if (actor.type === "ship") return actor.sheet?._aimAndFire?.(item);
     if (ev.shiftKey && ["character", "daemon", "demonPrince"].includes(actor.type)) {
       return executeQuickAttack(actor, item);
     }
@@ -444,9 +463,14 @@ async function onAction(ev, combat) {
 
 let _rerender = null;
 const rerender = () => {
-  if (!ui.combat?.rendered) return;
+  const hasMain = Boolean(ui.combat?.rendered);
+  const hasPop = Boolean(ui.combat?.popout?.rendered);
+  if (!hasMain && !hasPop) return;
   clearTimeout(_rerender);
-  _rerender = setTimeout(() => { if (ui.combat?.rendered) ui.combat.render(); }, 120);
+  _rerender = setTimeout(() => {
+    if (ui.combat?.rendered) ui.combat.render();
+    if (ui.combat?.popout?.rendered) ui.combat.popout.render();
+  }, 120);
 };
 const inCombat = (actor) => !!actor && (game.combat?.combatants ?? []).some(c =>
   actor.token ? c.tokenId === actor.token.id : c.actor === actor
@@ -490,14 +514,25 @@ export function registerTracker() {
     const list = root.querySelector("ol.combat-tracker");
     if (panel && list) {
       list.insertAdjacentHTML("beforebegin", panel);
-      root.querySelector(".whc-turn").addEventListener("click", ev => onAction(ev, combat));
+      const turnEl = root.querySelector(".whc-turn");
+      turnEl.addEventListener("click", ev => onAction(ev, combat));
+      turnEl.addEventListener("contextmenu", async ev => {
+        const aimBtn = ev.target.closest('[data-whc="aim"]');
+        if (!aimBtn) return;
+        ev.preventDefault(); ev.stopPropagation();
+        const act = combat?.combatant?.actor;
+        if (act && (act.system?.aiming || "none") !== "none") {
+          await act.update({ "system.aiming": "none" });
+          rerender();
+        }
+      });
     }
   });
   // Раны/состояния/ОД участника боя меняются — обновить трекер.
-  Hooks.on("updateActor", (actor) => { if (!ui.combat?.rendered) return; if (inCombat(actor)) rerender(); });
+  Hooks.on("updateActor", (actor) => { if (inCombat(actor)) rerender(); });
   Hooks.on("updateCombatant", () => rerender());
-  for (const h of ["createActiveEffect", "deleteActiveEffect"]) Hooks.on(h, (eff) => { if (inCombat(eff.parent)) rerender(); });
-  Hooks.on("updateItem", (item) => { if (item.type === "weapon" && inCombat(item.parent)) rerender(); });
+  for (const h of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) Hooks.on(h, (eff) => { if (inCombat(eff.parent)) rerender(); });
+  Hooks.on("updateItem", (item) => { if ((item.type === "weapon" || item.type === "component") && inCombat(item.parent)) rerender(); });
 
   // Подзарядка (стр. 170): выстрел → следующий Ход оружие заряжается → потом снова готово (только при движении боя вперёд).
   Hooks.on("combatTurnChange", async (combat, prior, current) => {

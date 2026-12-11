@@ -183,6 +183,7 @@ export async function resetTypedReactions(actor, combatant = null) {
   const tagged = tagPoolWithCombatScope(maxPool, { seq: 0 });
   if (combatant && canWriteDoc(combatant)) {
     await setFlag(combatant, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);
+    await syncCombatantTurnBudget(combatant, maxPool);
   }
   if (actor && canWriteDoc(actor)) {
     await setFlag(actor, MODULE_ID, FLAG_TYPED_REACTIONS, tagged);

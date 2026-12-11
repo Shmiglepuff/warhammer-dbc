@@ -2,6 +2,7 @@
 // Общие утилиты секторов и сектора техники, кораблей, статусов и меню «Ещё».
 
 import { beginTargeting } from "../../combat/aim.mjs";
+import { _performSwerve, showRamDialog, showTerrainDialog, showRepairDialog } from "../../combat/vehicle.mjs";
 import { splitName } from "../../constants/power-colors.mjs";
 import { shipHudData, _rollInit as shipInit } from "../ship-hud.mjs";
 import { tokenVariants, showVariantPalette } from "../token-variants.mjs";
@@ -178,14 +179,34 @@ export function vehicleSectors(actor, token, openFoundryHud) {
   const sh = actor.sheet, sys = actor.system || {};
   const weapons = actor.items.filter(i => i.type === "weapon");
   const sectors = [];
+  const atkItems = [];
+  for (const w of weapons) {
+    const isMelee = w.system.weaponClass === "melee" || w.system.weaponClass === "thrown";
+    const cur = Number(w.system.magazineCur) || 0, max = Number(w.system.magazineMax) || 0;
+    const unlimited = cur > 9999 || max > 9999;
+    const hasMag = !isMelee && max > 0 && !unlimited;
+    const dry = hasMag && cur <= 0;
+    const subParts = [w.system.damage || "", hasMag ? `${cur}/${max}` : ""].filter(Boolean);
+    atkItems.push({
+      group: "Вооружение",
+      label: shortName(w.name, 26), sub: subParts.join(" · "), gi: weaponIcon(w),
+      off: dry,
+      tip: `${w.name} · ${w.system.damage || ""}${hasMag ? ` · магазин ${cur}/${max}` : ""}`,
+      ...closeAfter(() => beginTargeting(actor, w, () => sh._showVehicleFireDialog?.(w)))
+    });
+    if (hasMag && cur < max) {
+      atkItems.push({
+        group: "Перезарядка",
+        label: `Перезарядить: ${shortName(w.name, 16)}`, sub: `${cur}/${max}`, gi: "reload-gun-barrel",
+        tip: `Перезарядить ${w.name} из боекомплекта`,
+        ...closeAfter(() => sh._reloadVehicleWeapon?.(w))
+      });
+    }
+  }
   sectors.push({
     key: "attack", label: "Оружие", gi: "turret",
-    hint: "Бортовое вооружение техники. Клик — прицеливание и выстрел.",
-    items: weapons.map(w => ({
-      label: shortName(w.name, 26), sub: w.system.damage || "", gi: weaponIcon(w),
-      tip: `${w.name} · ${w.system.damage || ""}`,
-      ...closeAfter(() => beginTargeting(actor, w, () => sh._showVehicleFireDialog?.(w)))
-    }))
+    hint: "Бортовое вооружение и перезарядка техники.",
+    items: atkItems
   });
   const mv = [];
   const vd = sys.derived || {};
@@ -193,8 +214,12 @@ export function vehicleSectors(actor, token, openFoundryHud) {
   const fullM  = Number(vd.movement?.fullMove)  || 0;
   if (smallM > 0) mv.push({ label: "Малый ход", sub: `${smallM} м`, gi: "battle-tank", tip: `Малый ход: ${smallM} м (SPD ${vd.effSpd ?? 0})`, ...closeAfter(() => showRange(token, smallM, "Малый ход")) });
   if (fullM > 0)  mv.push({ label: "Полный ход", sub: `${fullM} м`, gi: "speedometer", tip: `Полный ход: ${fullM} м`, ...closeAfter(() => showRange(token, fullM, "Полный ход")) });
+  mv.push({ label: "Вираж", sub: vd.swerveDisabled ? "недоступен" : `Operate ${vd.swerveMod >= 0 ? "+" : ""}${vd.swerveMod ?? 0}`, gi: "run", off: !!vd.swerveDisabled, tip: "Реакция: уклонение техники от попадания", ...closeAfter(() => _performSwerve(actor)) });
+  mv.push({ label: "Таран", gi: "battering-ram", tip: "Таран машиной", ...closeAfter(() => showRamDialog(actor)) });
+  mv.push({ label: "Ландшафт", gi: "mountain-road", tip: "Проверка трудного ландшафта (Operate)", ...closeAfter(() => showTerrainDialog(actor)) });
+  mv.push({ label: "Ремонт", gi: "spanner", tip: "Полевой ремонт техники", ...closeAfter(() => showRepairDialog(actor)) });
   mv.push({ label: "Инициатива", gi: "d10", tip: "Инициатива техники (по водителю/командиру)", ...closeAfter(() => actor.rollInitiative?.({ createCombatants: true })) });
-  sectors.push({ key: "move", label: "Ход", gi: "speedometer", hint: "Скорость и манёвренность техники.", items: mv });
+  sectors.push({ key: "move", label: "Ход и манёвр", gi: "speedometer", hint: "Скорость, вираж, таран, ландшафт и ремонт техники.", items: mv });
   sectors.push(statusSector(actor));
   sectors.push(moreSector(actor, token, openFoundryHud));
   return sectors;
@@ -228,7 +253,7 @@ export function shipSectors(actor, token, openFoundryHud) {
       { label: "Таран", sub: `SPD ${d.chars?.speed ?? 0}`, gi: "rocket", tip: "Таран", ...closeAfter(() => sh._showRamDialog?.()) },
       { label: "Абордаж", gi: "two-shadows", tip: "Абордаж", ...closeAfter(() => sh._showBoardingDialog?.()) },
       { label: "Крит", gi: "explosion-rays", tip: "Бросок по таблице критических попаданий", ...closeAfter(() => sh._rollShipCrit?.()) },
-      { label: "Инициатива", sub: `1d10 + DT ${d.chars?.detection ?? 0}`, gi: "d10", tip: "Инициатива: 1d10 + DT", ...closeAfter(() => shipInit(actor)) }
+      { label: "Инициатива", sub: `1d10 + DT.b ${Math.floor(Math.max(0, Number(d.chars?.detection) || 0) / 10)}`, gi: "d10", tip: `Инициатива: 1d10 + бонус DT (${d.chars?.detection ?? 0})`, ...closeAfter(() => shipInit(actor)) }
     ]
   });
   if (isNightShip(actor)) {

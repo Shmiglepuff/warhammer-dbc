@@ -6,7 +6,7 @@ import { MELEE_STANCES, BALANCE_PARRY_MOD, weaponEffectiveBalance } from "../con
 import { qualityEffects } from "../constants/quality.mjs";
 import { handWeaponIds }  from "./hand-shield.mjs";
 import { _degWord }       from "../helpers/utils.mjs";
-import { evalTest, testOpts, testNotes } from "../helpers/test.mjs";
+import { evalTest, rollTest, testOpts, testNotes } from "../helpers/test.mjs";
 import { resolveWeaponPropsList, aggregateAuto } from "./weapon-properties.mjs";
 import { getModEffects, mergeWeaponPropEntries }  from "./weapon-mods.mjs";
 import { rollIcon }       from "../constants/roll-icons.mjs";
@@ -45,11 +45,27 @@ function _evadeSituational(actor, charKey, skillKey = "") {
   let mod = 0;
   // Таланты (реестр механик): безусловные — в порог, ситуативные — подсказкой.
   const tips = [];
+  let advCount = 0;
+  let disCount = 0;
+  let bonusDeg = 0;
+  let degX2 = false;
   if (skillKey && (actor.type === "character" || actor.type === "daemon" || actor.type === "demonPrince")) {
-    for (const t of talentTestMods(actor, { skillKey })) {
-      if (!t.mod) continue;
-      if (t.auto) { mod += t.mod; parts.push(`${t.talent} ${t.mod >= 0 ? "+" : ""}${t.mod}`); }
-      else tips.push(`${t.label} (${t.mod >= 0 ? "+" : ""}${t.mod})`);
+    for (const t of talentTestMods(actor, { skillKey, charKey })) {
+      if (t.auto) {
+        if (t.mod) { mod += t.mod; parts.push(`${t.talent} ${t.mod >= 0 ? "+" : ""}${t.mod}`); }
+        if (t.adv) { advCount++; parts.push(`${t.talent} (Преим.)`); }
+        if (t.dis) { disCount++; parts.push(`${t.talent} (Помеха)`); }
+        if (t.deg) { bonusDeg += Number(t.deg) || 0; parts.push(`${t.talent} (+${t.deg} СУ)`); }
+        if (t.degX2) { degX2 = true; parts.push(`${t.talent} (СУ×2)`); }
+      } else if (t.mod || t.adv || t.dis || t.deg) {
+        const eff = [
+          t.mod ? `${t.mod >= 0 ? "+" : ""}${t.mod}` : "",
+          t.adv ? "Преим." : "",
+          t.dis ? "Помеха" : "",
+          t.deg ? `+${t.deg} СУ` : ""
+        ].filter(Boolean).join(", ");
+        tips.push(`${t.label} (${eff})`);
+      }
     }
   }
   const c = actor.system.conditions || {};
@@ -74,7 +90,8 @@ function _evadeSituational(actor, charKey, skillKey = "") {
     }
     if (cmd.coverReactionShare) tips.push("Прикрытие: можно использовать Реакции/Отскок соратников в 3 м (с их разрешения)");
   } catch (e) { console.warn("warhammer-dbc | evade command modifiers:", e); }
-  return { mod, parts, tips, parrySizeBonus };
+  const mode = (advCount > 0 && disCount === 0) ? "adv" : ((disCount > 0 && advCount === 0) ? "dis" : "normal");
+  return { mod, parts, tips, parrySizeBonus, mode, bonusDeg, degX2 };
 }
 
 /** Пилот/мехвод для защитных бросков Шагохода (DoomBC Machines, стр. 3). */
@@ -110,9 +127,13 @@ export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
   if (c.stunned || c.unconscious || c.helpless || c.stupor) {
     return ui.notifications.warn(`${roller.name} не может совершать Реакции (Оглушён / Беспомощен / Ступор / без сознания).`);
   }
+  if (!isWalker && (roller.system?.absorption?.noDodge || roller.system?.armorNoDodge)) {
+    return ui.notifications.warn(`${roller.name}: броня запрещает Уклонение.`);
+  }
   const agTotal    = roller.system.characteristics?.ag?.total ?? 0;
   const dodgeSkill = roller.system.skills?.dodge;
   const rankBonus  = SKILL_RANKS[dodgeSkill?.rank ?? "untrained"]?.bonus ?? -20;
+  const skillMisc  = Number(dodgeSkill?.miscBonus) || 0;
   const stance     = isWalker ? "standard" : (roller.system.meleeStance || "standard");
   const stBonus    = isWalker ? 0 : (MELEE_STANCES[stance]?.dodgeBonus ?? 0);
   const armorAgiMod = isWalker ? 0 : (roller.system.armorQualityMods?.agiMod ?? 0);
@@ -121,16 +142,18 @@ export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
   const holoBonus  = isWalker ? 0 : (roller.system.holoField?.dodgeBonus ?? 0);
   const fieldNimbleBonus = isWalker ? 0 : (Number(roller.system.fieldNimble) || 0);
   const sit        = _evadeSituational(roller, "ag", "dodge");
-  const threshold  = agTotal + rankBonus + stBonus + armorAgiMod + walkerPen + extraMod + cloneBonus + holoBonus + fieldNimbleBonus + sit.mod;
+  const threshold  = agTotal + rankBonus + skillMisc + stBonus + armorAgiMod + walkerPen + extraMod + cloneBonus + holoBonus + fieldNimbleBonus + sit.mod;
 
-  const roll     = await new Roll("1d100").evaluate();
-  const rv       = roll.total;
-  const test     = evalTest(rv, threshold, testOpts(roller, "ag"));
+  const test     = await rollTest(threshold, { ...testOpts(roller, "ag"), mode: sit.mode });
+  if (test.success && sit.bonusDeg) test.deg += sit.bonusDeg;
+  if (test.success && sit.degX2) test.deg *= 2;
+  const rv       = test.roll.total;
   const out      = evasionOutcome(test, hits, cost, "Уклонение");
   const rollMode = chatMode();
 
   const modParts = [...walkerParts];
-  if (rankBonus !== -20) modParts.push(`навык ${rankBonus >= 0 ? "+" : ""}${rankBonus}`);
+  if (rankBonus !== 0) modParts.push(rankBonus === -20 ? "не обучен −20" : `навык ${rankBonus >= 0 ? "+" : ""}${rankBonus}`);
+  if (skillMisc !== 0) modParts.push(`мод. навыка ${skillMisc >= 0 ? "+" : ""}${skillMisc}`);
   if (stBonus   !== 0)   modParts.push(`стойка ${stBonus >= 0 ? "+" : ""}${stBonus}`);
   if (armorAgiMod !== 0) modParts.push(`броня (Poor.Q) ${armorAgiMod}`);
   if (extraMod  !== 0)   modParts.push(`атака ${extraMod >= 0 ? "+" : ""}${extraMod}`);
@@ -146,15 +169,14 @@ export async function _performDodge(actor, extraMod = 0, hits = 1, cost = 1) {
         <div class="roll-header">${rollIcon("run")}Уклонение — ${esc(actor.name)}</div>
         <div class="roll-threshold">
           Ag: <b>${agTotal}</b>${modParts.length ? ` (${modParts.join(", ")})` : ""}
-          → Порог: <b>${threshold}</b>
+          → Порог: <b>${threshold}</b>${test.other != null ? ` · ${test.mode === "adv" ? "Преимущество" : "Помеха"} (второй: ${test.other})` : ""}
         </div>
         ${hits > 1 ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Попаданий в атаке: <b>${hits}</b> — каждый Успех отменяет одно${cost > 1 ? ` (×${cost})` : ""}</div>` : ""}
         <div class="roll-dice">Бросок: <b>${rv}</b></div>
-        <div class="roll-outcome">${out.html}</div>
-        ${testNotes(test)}
+        <div class="roll-outcome">${out.html}${testNotes(test)}</div>
         ${sit.tips?.length ? `<div class="roll-threshold" style="font-size:0.82em;">Можно учесть (решает ГМ): ${sit.tips.join("; ")}</div>` : ""}
       </div>`,
-    rolls: [roll],
+    rolls: test.rolls,
     sound: CONFIG.sounds.dice
   }, rollMode);
 
@@ -294,17 +316,20 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
 
   const modAtkBonus   = parryWeapon ? (Number(modFx.attackMod) || 0) : 0;
   const modParryBonus = parryWeapon ? (Number(modFx.parryMod) || 0) : 0;
-  const threshold = wsTotal + rankBonus + (balanceMod ?? 0) + qTestMod + stBonus + defBonus + modAtkBonus + modParryBonus + walkerPen + extraMod + armsMod + sit.mod;
+  const skillMisc     = Number(parrySkill?.miscBonus) || 0;
+  const threshold = wsTotal + rankBonus + skillMisc + (balanceMod ?? 0) + qTestMod + stBonus + defBonus + modAtkBonus + modParryBonus + walkerPen + extraMod + armsMod + sit.mod;
 
-  const roll     = await new Roll("1d100").evaluate();
-  const rv       = roll.total;
-  const test     = evalTest(rv, threshold, testOpts(roller, "ws"));
+  const test     = await rollTest(threshold, { ...testOpts(roller, "ws"), mode: sit.mode });
+  if (test.success && sit.bonusDeg) test.deg += sit.bonusDeg;
+  if (test.success && sit.degX2) test.deg *= 2;
+  const rv       = test.roll.total;
   const out      = evasionOutcome(test, hits, cost, "Парирование");
   const parried  = out.evaded > 0;
   const rollMode = chatMode();
 
   const modParts = [...walkerParts];
-  if (rankBonus !== -20) modParts.push(`навык ${rankBonus >= 0 ? "+" : ""}${rankBonus}`);
+  if (rankBonus !== 0) modParts.push(rankBonus === -20 ? "не обучен −20" : `навык ${rankBonus >= 0 ? "+" : ""}${rankBonus}`);
+  if (skillMisc !== 0) modParts.push(`мод. навыка ${skillMisc >= 0 ? "+" : ""}${skillMisc}`);
   if (balanceMod !== 0)  modParts.push(`баланс ${balanceMod >= 0 ? "+" : ""}${balanceMod}`);
   if (qTestMod !== 0)    modParts.push(`качество ${qTestMod >= 0 ? "+" : ""}${qTestMod}`);
   if (stBonus !== 0)     modParts.push(`стойка ${stBonus >= 0 ? "+" : ""}${stBonus}`);
@@ -319,7 +344,7 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
   // Силовое поле:
   // 1) у защищающегося — на 1–75 оружие противника (без Power Field / Reinforced) уничтожено;
   // 2) у атакующего — при парировании НЕ-силовым/НЕ-укреплённым оружием 1–75 уничтожает оружие защищающегося!
-  const allRolls = [roll];
+  const allRolls = [...test.rolls];
   let powerFieldNote = "";
   if (parried && pwp.powerField && !attackerPowerField) {
     const pfRoll = await new Roll("1d100").evaluate();
@@ -353,7 +378,7 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
         <div class="roll-header">${rollIcon("sword")}Парирование — ${esc(actor.name)}</div>
         <div class="roll-threshold">
           WS: <b>${wsTotal}</b>${modParts.length ? ` (${modParts.join(", ")})` : ""}
-          → Порог: <b>${threshold}</b>
+          → Порог: <b>${threshold}</b>${test.other != null ? ` · ${test.mode === "adv" ? "Преимущество" : "Помеха"} (второй: ${test.other})` : ""}
         </div>
         ${hits > 1 ? `<div class="roll-threshold" style="font-size:0.82em;color:var(--cog-phos-dim, #9fc2b0);">Попаданий в атаке: <b>${hits}</b> — каждый Успех отменяет одно${cost > 1 ? ` (×${cost})` : ""}</div>` : ""}
         ${parryWeapon
@@ -365,8 +390,7 @@ export async function _performParry(actor, extraMod = 0, hits = 1, cost = 1, { u
              </div>`
         }
         <div class="roll-dice">Бросок: <b>${rv}</b></div>
-        <div class="roll-outcome">${out.html}</div>
-        ${testNotes(test)}
+        <div class="roll-outcome">${out.html}${testNotes(test)}</div>
         <div class="roll-threshold" style="font-size:0.78em;opacity:0.8;">Парирование противника на 1/2/3 Размера больше требует Parry +10/+20/+30; на 4+ — невозможно.</div>
         ${powerFieldNote}
         ${sit.tips?.length ? `<div class="roll-threshold" style="font-size:0.82em;">Можно учесть (решает ГМ): ${sit.tips.join("; ")}</div>` : ""}

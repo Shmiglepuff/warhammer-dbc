@@ -12,7 +12,7 @@ import { nightCard } from "./boot.mjs";
 import { wireNecroConsole } from "./necro-hack.mjs";
 import { isClawLord, wireClaw, resetClaw } from "./claw-lord.mjs";
 import { wireEliteConsole } from "./elite-consoles.mjs";
-import { renderNightTabHTML, sceneKey, combatKey, foreseenKey } from "./tab-render.mjs";
+import { renderNightTabHTML, sceneKey, combatKey, battleKey, foreseenKey } from "./tab-render.mjs";
 import {
   sayNight, infName, infDelta, pickOrigin, baptize, warpBlink,
   killTheLight, rollVision, newSentence, closeSentence, necroStep
@@ -68,7 +68,7 @@ function wireNightTab(app, root, actor, NL) {
   on('[data-nl="spend-terror"]', () => import("./widget.mjs").then(m => m.openSpendTerror(actor)));
   on('[data-nl="lightsupp"]', async () => {
     const lightSupp = actor.items.find(i => i.type === "gear" && /Глушитель Света/i.test(i.name));
-    const qty = Number(lightSupp?.system?.quantity ?? 0);
+    const qty = Math.max(0, Number(lightSupp?.system?.quantity ?? 1));
     if (lightSupp && qty < 1) return ui.notifications.warn("Глушители Света закончились.");
     const dur = await new Roll("1d5").evaluate();
     if (!(await nightOp({ light: "dark", usedPush: sceneKey(actor, "lightsupp"), reason: `Глушитель Света (${actor.name}): ${dur.total} раунд.`, logAlways: true }))) return;
@@ -107,7 +107,10 @@ function wireNightTab(app, root, actor, NL) {
     await actor.update({ "system.insanity.value": (Number(actor.system.insanity?.value) || 0) + 1 });
     sayNight(actor, "Предвиденный Удар", `${esc(actor.name)} уже видел этот удар во сне: атакующий <b>перебрасывает попадание и берёт худший результат</b>. Цена — <b>+1 Безумие</b>.`);
   });
-  on('[data-nl="seer"]', () => sayNight(actor, "Видящий Смерть", `${esc(actor.name)} смотрит на союзника и видит, падёт ли тот в этом бою. <b>ГМ отвечает честно.</b> Раз за бой.`));
+  on('[data-nl="seer"]', async () => {
+    if (!(await nightOp({ used: battleKey(actor, "seer") }))) return;
+    sayNight(actor, "Видящий Смерть", `${esc(actor.name)} смотрит на союзника и видит, падёт ли тот в этом бою. <b>ГМ отвечает честно.</b> Раз за бой.`);
+  });
   on('[data-nl="refuse"]', async () => {
     const ok = await DialogV2().confirm({ window: { title: "Отказ от Судьбы" }, classes: ["warhammer-dbc"], content: `<p>Раз за кампанию: ГМ меняет одну деталь видения смерти. Цена — Ментальная Травма (корбук, стр. 473) и <b>1d10 Порчи</b>.</p>` });
     if (!ok) return;

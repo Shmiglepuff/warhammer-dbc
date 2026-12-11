@@ -32,9 +32,9 @@
         <div class="shx-segs" data-vhx-struct data-tooltip="Структура. Колесо мыши — ±1">{{#each vhx.segs as |sg|}}<i class="{{#if sg.on}}on{{/if}}"></i>{{/each}}</div>
       </div>
       <div class="shx-defrow">
-        <div class="shx-mini" data-tooltip="Лобовая броня"><small>ЛОБ</small><b>{{system.armour.front}}</b></div>
-        <div class="shx-mini" data-tooltip="Бортовая броня"><small>БОРТ</small><b>{{system.armour.side}}</b></div>
-        <div class="shx-mini" data-tooltip="Кормовая броня"><small>КОРМА</small><b>{{system.armour.rear}}</b></div>
+        <div class="shx-mini" data-tooltip="Лобовая броня"><small>ЛОБ</small><b>{{#if derived.armour}}{{derived.armour.front}}{{else}}{{system.armour.front}}{{/if}}</b></div>
+        <div class="shx-mini" data-tooltip="Бортовая броня (и крыша)"><small>БОРТ</small><b>{{#if derived.armour}}{{derived.armour.side}}{{else}}{{system.armour.side}}{{/if}}</b></div>
+        <div class="shx-mini" data-tooltip="Кормовая броня (и днище)"><small>КОРМА</small><b>{{#if derived.armour}}{{derived.armour.rear}}{{else}}{{system.armour.rear}}{{/if}}</b></div>
         <label class="shx-mini vhx-crit" data-tooltip="Критический урон (отрицательная Структура)"><small>КРИТ</small><input type="number" name="system.structure.critical" value="{{system.structure.critical}}"/></label>
       </div>
       <div class="vhx-shields">

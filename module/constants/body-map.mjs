@@ -177,7 +177,7 @@ export function buildEcg(system = {}, deceased = false) {
   if (deceased || ws.max === 0 || ws.value <= 0) {
     return {
       key: "dead", label: deceased ? "СМЕРТЬ КОНСТАТИРОВАНА" : "НЕТ СИГНАЛА",
-      dead: true, path: `M0 ${MID} L${W} ${MID}`,
+      dead: true, deceased: Boolean(deceased), path: `M0 ${MID} L${W} ${MID}`,
       value: ws.value, max: ws.max, pct: ws.pct, crit: ws.crit, bpm: 0
     };
   }
@@ -204,7 +204,7 @@ export function buildEcg(system = {}, deceased = false) {
 
   const [lo, hi] = ws.bpm;
   return {
-    key: ws.key, label: ws.label, dead: false, path: d,
+    key: ws.key, label: ws.label, dead: false, deceased: false, path: d,
     value: ws.value, max: ws.max, pct: ws.pct, crit: ws.crit,
     bpm: Math.round(hi - (hi - lo) * (ws.pct / 100))
   };

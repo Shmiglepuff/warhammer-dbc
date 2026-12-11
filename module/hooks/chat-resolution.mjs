@@ -32,7 +32,7 @@ function _renderResolutionBanner(message, html) {
   const ev = Math.max(0, Number(res.evaded) || 0);
   if (!isMultiTarget) {
     dmgBtns.forEach((b, idx) => {
-      const line = b.closest(".roll-hit-line");
+      const line = b.closest(".roll-hit-line, .roll-damage-hit");
       if (idx < ev) {
         b.classList.add("wh-evaded");
         b.disabled = true;
@@ -46,7 +46,7 @@ function _renderResolutionBanner(message, html) {
   } else if (res.applied) {
     dmgBtns.forEach(b => {
       b.classList.add("wh-applied");
-      b.closest(".roll-hit-line")?.classList.add("is-applied");
+      b.closest(".roll-hit-line, .roll-damage-hit")?.classList.add("is-applied");
     });
   }
 
@@ -164,7 +164,7 @@ export function bindChatResolutionHandlers(message, html) {
         return ui.notifications.warn("⚠️ Выберите токен машины на сцене!");
       }
       if (getSetting("enableTypedReactions", true)) {
-        const check = checkTypedReactionAvailable(defender, "other");
+        const check = checkTypedReactionAvailable(defender, "swerve");
         if (!check.ok) {
           return ui.notifications.warn(`${defender.name}: ${check.reason}`);
         }
@@ -175,7 +175,7 @@ export function bindChatResolutionHandlers(message, html) {
         const evHits = parseInt(el.dataset.hits || "1", 10) || 1;
         const evCost = parseInt(el.dataset.cost || "1", 10) || 1;
         const defRes = await _performSwerve(defender, extraMod, evHits, evCost);
-        if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "other");
+        if (defRes?.ok) await handleDefenseFromCard(message, defender, defRes, dmgFromDataset, "swerve");
       } finally {
         el.disabled = false;
       }
@@ -197,13 +197,17 @@ export function bindChatResolutionHandlers(message, html) {
     });
   });
 
-  // Применение урона (цель — отмеченная сейчас, иначе сохранённая в карточке)
+  // Применение урона (цель — отмеченная сейчас, иначе сохранённая в карточке; Shift+клик — окно предпросмотра)
   html.querySelectorAll(".wh-apply-dmg-btn").forEach(btn => {
+    if (!btn.dataset.tooltip && !btn.title) {
+      btn.title = "Применить урон (Shift+клик — предпросмотр поглощения и правка зоны/укрытия)";
+    }
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       const applied = await showApplyDamageDialog(dmgFromDataset(ev.currentTarget.dataset), {
         targets: storedTargets(message),
-        attackMessageId: message.id
+        attackMessageId: message.id,
+        forceDialog: Boolean(ev.shiftKey)
       });
       if (applied) ev.currentTarget.classList.add("wh-applied");
     });
@@ -279,7 +283,7 @@ export function bindChatResolutionHandlers(message, html) {
             html.querySelectorAll(".roll-apply-dmg-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn), .roll-damage-section .wh-apply-dmg-btn:not(.wh-deflagrate-btn)")
               .forEach(b => {
                 b.classList.add("wh-applied");
-                b.closest(".roll-hit-line")?.classList.add("is-applied");
+                b.closest(".roll-hit-line, .roll-damage-hit")?.classList.add("is-applied");
               });
           }
           const base = curRes || lastTargetEntry || {

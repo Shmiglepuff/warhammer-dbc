@@ -390,6 +390,9 @@ export function registerActionWheel() {
   Hooks.on("updateActiveEffect", refresh);
   Hooks.on("deleteActiveEffect", refresh);
   Hooks.on("createCombatant", () => { if (W) render(); });
+  Hooks.on("updateCombatant", () => { if (W) render(); });
   Hooks.on("deleteCombatant", () => { if (W) render(); });
+  Hooks.on("updateCombat", () => { if (W) render(); });
+  Hooks.on("targetToken", () => { if (W) render(); });
   Hooks.on("controlToken", () => { if (W) render(); });
 }

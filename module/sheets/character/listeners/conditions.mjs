@@ -216,14 +216,14 @@ export function bindConditionsUI(html) {
           const hay = (r.textContent || "").toLowerCase();
           r.classList.toggle("wh-search-hide", !hay.includes(q));
         }
-        // Скрываем заголовки групп, если все их строки отфильтрованы
+        // Скрываем заголовки групп, если все их строки отфильтрованы (поиском или «только изученные»)
         const groupCol = panel.querySelector(".skills-column-groups");
         if (groupCol) {
           let curHead = null, anyVis = false;
-          const flush = () => { if (curHead) curHead.classList.toggle("wh-search-hide", Boolean(q) && !anyVis); };
+          const flush = () => { if (curHead) curHead.classList.toggle("wh-search-hide", (Boolean(q) || on) && !anyVis); };
           for (const ch of groupCol.children) {
             if (ch.classList.contains("skill-group-header")) { flush(); curHead = ch; anyVis = false; }
-            else if (ch.classList.contains("skill-row") && !ch.classList.contains("wh-search-hide")) anyVis = true;
+            else if (ch.classList.contains("skill-row") && !ch.classList.contains("wh-search-hide") && !(on && ch.dataset.rank === "0")) anyVis = true;
           }
           flush();
         }
@@ -309,6 +309,10 @@ export function bindConditionsUI(html) {
             tr.classList.toggle("wh-search-hide", !show);
             toggleDetail(tr, !show);
             if (show) matchedRows++;
+          }
+          for (const fb of c.querySelectorAll(".gear-free-block")) {
+            const anyFreeVis = [...fb.querySelectorAll("tr.item-row")].some(tr => !tr.classList.contains("wh-search-hide"));
+            fb.classList.toggle("wh-search-hide", filtering && !anyFreeVis);
           }
           const hideCat = baseHidden || (filtering && matchedRows === 0);
           c.classList.toggle("gx-hidden", hideCat);

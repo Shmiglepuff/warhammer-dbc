@@ -3,10 +3,10 @@
 
 import { WEAPON_CLASSES, DAMAGE_TYPES, WEAPON_TYPES,
          WEAPON_MOD_GROUPS, ARMOR_MOD_GROUPS }     from "../../constants/items.mjs";
-import { MELEE_STANCES }                           from "../../constants/combat.mjs";
+import { MELEE_STANCES, GRIPS, resolveWeaponGrips, gripEffects, gripShortEffect, weaponEffectiveBalance } from "../../constants/combat.mjs";
 import { shieldCoverageLabel }                     from "../../combat/hand-shield.mjs";
 import { gearNameRu }                              from "../../constants/gear-localization.mjs";
-import { effectiveRange, getModEffects }           from "../../combat/weapon-mods.mjs";
+import { effectiveRange, effectiveClip, effectiveRoF, getModEffects } from "../../combat/weapon-mods.mjs";
 import { qualityEffects }                          from "../../constants/quality.mjs";
 import { _buildAmmoModString }                     from "../../helpers/utils.mjs";
 import { SHIELD_STATUS }                           from "../../constants/shield-enums.mjs";
@@ -50,10 +50,13 @@ export function buildShieldData(actor) {
     }
   }
   const allShields = sources.map(({ item: i, s }) => {
-    const status = SHIELD_STATUS[s.status] || SHIELD_STATUS.inactive;
+    const statusKey = s.status || "inactive";
+    const status = SHIELD_STATUS[statusKey] || SHIELD_STATUS.inactive;
+    const isActive = statusKey === "active";
     return {
       id:                i.id,
       name:              gearNameRu(i.name),
+      isImplant:         i.type === "implant" || i.type === "cybernetic",
       shieldNature:      s.shieldNature       || "technological",
       shieldType:        s.shieldType         || "dome",
       ratingMin:         s.ratingMin          ?? 0,
@@ -61,20 +64,21 @@ export function buildShieldData(actor) {
       overloadThreshold: s.overloadThreshold  ?? 0,
       isSpecialRating:   s.isSpecialRating    || false,
       currentRating:     s.currentRating      ?? 0,
-      equipped:          s.equipped           || false,
-      status:            s.status             || "inactive",
-      statusKey:         s.status             || "inactive",
+      isActive,
+      equipped:          i.type === "forcefield" ? (s.equipped || isActive) : isActive,
+      status:            statusKey,
+      statusKey,
       statusLabel:       status.label,
       statusIcon:        status.icon,
       statusCss:         status.css,
-      needsRepair:       (s.status === "overloaded" || s.status === "damaged"),
+      needsRepair:       (statusKey === "overloaded" || statusKey === "damaged"),
       weight:            s.weight             ?? (i.system.weight ?? 0),
       quality:           s.quality            || i.system.quality || "common",
       cyberBadges:       buildItemCyberBadges(i, actor)
     };
   });
 
-  const activeRaw    = allShields.find(s => s.equipped && s.status === "active");
+  const activeRaw    = allShields.find(s => s.isActive);
   const activeShield = activeRaw
     ? { ...activeRaw, overloadMax: activeRaw.currentRating + activeRaw.overloadThreshold }
     : null;
@@ -111,22 +115,62 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
         modStr:   _buildAmmoModString(item.system)
       }));
 
-    // ── Эффекты установленных модификаций ────────────────────────────────────
+    // ── Эффекты установленных модификаций, боеприпасов, хвата и профиля ──────
     const modFx       = getModEffects(actor, i);
     const hasMods     = modFx.names.length > 0;
-    const effRange    = effectiveRange(actor, i, modFx).eff;   // моды + заряженный патрон
-    const effClipMax  = Math.round((s.magazineMax || 0) * (modFx.clipMult || 1)) + (modFx.clipMod || 0);
-    const effPen      = (s.penetration || 0) + (modFx.penMod || 0);
+    const loadedAmmo  = (!melee && !isThrown && s.loadedAmmoId) ? actor.items?.get?.(s.loadedAmmoId) || null : null;
+    const ammoSys     = loadedAmmo?.system || null;
+    const gripList    = melee ? resolveWeaponGrips(i) : [];
+    const primGrip    = gripList[0] || "";
+    const activeGripKey = melee ? (i.getFlag?.("warhammer-dbc", "hudGrip") || primGrip) : "";
+    const gripDef     = (melee && GRIPS[activeGripKey]) ? gripEffects(activeGripKey, activeGripKey !== primGrip) : null;
+    const grips       = gripList.length > 1
+      ? gripList.map(gk => ({
+          key: gk,
+          label: GRIPS[gk]?.label || gk,
+          eff: gripShortEffect(gk, gk !== primGrip),
+          active: gk === activeGripKey
+        }))
+      : [];
+    const atkProfiles = Array.isArray(s.profiles) ? s.profiles : [];
+    const rawProfIdx  = i.getFlag?.("warhammer-dbc", "hudProfile");
+    const profIdx     = Number.isFinite(Number(rawProfIdx)) ? Number(rawProfIdx) : -1;
+    const activeProf  = profIdx >= 0 ? (atkProfiles[profIdx] || null) : null;
+    const profiles    = atkProfiles.length > 0
+      ? [
+          { idx: -1, label: "Осн.", active: profIdx < 0 },
+          ...atkProfiles.map((p, idx) => ({ idx, label: p.label || `Проф. ${idx + 1}`, active: profIdx === idx }))
+        ]
+      : [];
+
+    const erObj       = effectiveRange(actor, i, modFx);
+    const effRange    = isThrown && erObj.eff <= 0
+      ? Math.max(0, (system.characteristics?.s?.bonus ?? 0) * 3)
+      : erObj.eff;
+    const effClipMax  = (melee || isThrown) ? 0 : effectiveClip(i, modFx, loadedAmmo);
+    const effRof      = effectiveRoF(i, modFx, loadedAmmo);
+    const basePen     = activeProf ? (Number(activeProf.penetration) || 0) : (Number(s.penetration) || 0);
+    const effPen      = Math.max(0, basePen + (Number(modFx.penMod) || 0) + (Number(ammoSys?.penMod) || 0));
+    const hasBalSet   = modFx.balanceSet !== "" && modFx.balanceSet !== null && modFx.balanceSet !== undefined && Number.isFinite(Number(modFx.balanceSet));
+    const effBalance  = melee
+      ? weaponEffectiveBalance(i, {
+          balanceMod: hasBalSet ? (Number(modFx.balanceSet) - (parseInt(s.balance ?? 0, 10) || 0)) : (modFx.balanceMod || 0),
+          gripKey: activeGripKey
+        })
+      : (s.balance || 0);
     // Качество: рукопашное Best — +1 урон; рукопашное — мод теста (Poor −10/Good +5/Best +10)
     const qAuto       = qualityEffects(i).auto;
     const qDmgMod     = melee ? (qAuto.damageMod || 0) : 0;
     const qTestMod    = melee ? (qAuto.testMod   || 0) : 0;
-    const totalDmgMod = (modFx.damageMod || 0) + qDmgMod;
-    const dmgSuffix   = totalDmgMod ? ` ${totalDmgMod > 0 ? "+" : ""}${totalDmgMod}` : "";
+    const totalDmgMod = (Number(modFx.dmgMod ?? modFx.damageMod) || 0) + (Number(ammoSys?.dmgMod) || 0) + qDmgMod + (gripDef?.dmgFlat || 0);
+    const dmgBaseStr  = (activeProf?.damage || s.damage || "").trim();
+    const dmgSuffix   = (totalDmgMod ? ` ${totalDmgMod > 0 ? "+" : ""}${totalDmgMod}` : "") + (gripDef?.sbHalf ? " (½S.b)" : "");
+    const dmgTypeKey  = activeProf?.damageType || s.damageType;
 
     const magLow   = !melee && !isThrown && (s.magazineCur || 0) > 0
                      && (s.magazineCur || 0) <= Math.ceil((effClipMax || 1) * 0.25);
     const magEmpty = !melee && !isThrown && (s.magazineCur || 0) === 0 && (effClipMax || 0) > 0;
+    const needsRecharge = !melee && Boolean(s.needsRecharge);
 
     // Карточка оружия: имя «English / Русский», особые свойства списком, магазин.
     const slash = i.name.indexOf("/");
@@ -142,14 +186,17 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
       weaponType:      s.weaponType,
       weaponTypeLabel: WEAPON_TYPES[s.weaponType] ?? s.weaponType ?? "",
       range:           effRange,
-      balance:         (s.balance || 0) + (modFx.balanceMod || 0),
-      damage:          (s.damage || "") + dmgSuffix,
-      damageType:      DAMAGE_TYPES[s.damageType] ?? s.damageType,
+      balance:         effBalance,
+      damage:          dmgBaseStr + dmgSuffix,
+      damageType:      DAMAGE_TYPES[dmgTypeKey] ?? dmgTypeKey,
       penetration:     effPen,
-      rof:             `${s.rof_single}/${s.rof_semi + (modFx.rofSemiMod || 0)}/${s.rof_full + (modFx.rofFullMod || 0)}`,
+      rof:             isThrown ? "" : `${effRof.single}/${effRof.semi}/${effRof.full}`,
       magazineCur:     s.magazineCur || 0,
       magazineMax:     effClipMax || 0,
       special:         s.special,
+      grips, hasGrips: grips.length > 1, activeGripKey,
+      profiles, hasProfiles: profiles.length > 1,
+      needsRecharge,
       // Ручной щит (стр. 215): AP, прикрываемые зоны и состояние «поднят».
       // С моделями данных v14 shieldAP есть у всех клинков (0) — щит лишь при AP или зонах.
       isShield:        (Number(s.shieldAP) || 0) > 0 || !!String(s.shieldZones ?? "").trim(),
@@ -159,7 +206,7 @@ export function applyCombatWeaponsContext(context, actor, system, allItems) {
       shieldCoverage:  s.shieldAP != null ? shieldCoverageLabel(i) : "",
       hasMods,
       modNames:        modFx.names.join(", "),
-      attackThreshold: (system.characteristics[ck]?.total ?? 0) + (s.attackBonus || 0) + stBon + (modFx.attackMod || 0) + qTestMod,
+      attackThreshold: (system.characteristics[ck]?.total ?? 0) + (s.attackBonus || 0) + stBon + (modFx.attackMod || 0) + (ammoSys?.attackMod || 0) + qTestMod + (gripDef?.ws || 0),
       cyberBadges:     buildItemCyberBadges(i, actor),
       compatAmmo, magLow, magEmpty
     };

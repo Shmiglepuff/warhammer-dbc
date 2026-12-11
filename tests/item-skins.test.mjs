@@ -26,13 +26,23 @@ import {
   WEAPON_ICON_SLOTS,
   NATURAL_WEAPON_ICON_SLOTS,
   ARMOR_ICON_SLOTS,
+  UNIQUE_WEAPON_SLOTS,
+  UNIQUE_ARMOR_SLOTS,
+  PSY_ICON_SLOTS,
+  TECH_ICON_SLOTS,
+  GEAR_ICON_SLOTS,
   SKINNED_CORE_SKINS,
   LEGION_WEAPON_SKINS,
   SKINNED_WEAPON_SKINS,
   isSystemWeaponIcon,
   isSystemArmorIcon,
+  isStockSystemIcon,
   resolveWeaponIconSlot,
+  resolveUniqueWeaponSlot,
   resolveArmorIconSlot,
+  resolvePsyIcon,
+  resolveTechIcon,
+  resolveGearIcon,
   resolveHudWeaponIcon,
   resolveHudArmorIcon,
   resolveSheetItemIcon,
@@ -560,10 +570,146 @@ test("all 18 Astartes Legions auto-resolve from geneSeed.legion/cultureLegion an
   assert.equal(resolveHudArmorIcon(ultraShield), `${HUD_ICON_DIR}/skins/ultramarines/arm-shield.webp`);
 });
 
-test("unique, relic, xenos, Mechanicus, Night Lords & Daemon weapons auto-resolve authentic faction skins and exact slots", () => {
+test("all 71 unique weapon models, Custodes Auramite armor, 8 Psy, 8 Tech & 16 Gear icons exist on disk and resolve cleanly", () => {
+  const hudRoot = path.join(ROOT_DIR, "assets", "rogue-trader", "hud-icons");
+  const uniqueDir = path.join(hudRoot, "unique");
+  assert.equal(UNIQUE_WEAPON_SLOTS.length, 71);
+  assert.equal(new Set(UNIQUE_WEAPON_SLOTS).size, 71);
+
+  for (const slot of [...UNIQUE_WEAPON_SLOTS, ...UNIQUE_ARMOR_SLOTS]) {
+    const p = path.join(uniqueDir, `${slot}.webp`);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 500, `missing unique model: ${p}`);
+  }
+  for (const slot of PSY_ICON_SLOTS) {
+    const p = path.join(hudRoot, "psy", `${slot}.webp`);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 500, `missing psy icon: ${p}`);
+  }
+  for (const slot of TECH_ICON_SLOTS) {
+    const p = path.join(hudRoot, "tech", `${slot}.webp`);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 500, `missing tech icon: ${p}`);
+  }
+  for (const slot of GEAR_ICON_SLOTS) {
+    const p = path.join(hudRoot, "gear", `${slot}.webp`);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 500, `missing gear icon: ${p}`);
+  }
+
+  // Canonical test matrix covering ALL 71 unique weapon slots 1-to-1
+  const sampleWeapons = [
+    ["unq-guardian-spear",       "Копьё Стража", {}],
+    ["unq-sentinel-blade",       "Клинок Часового", {}],
+    ["unq-castellan-axe",        "Топор Кастеляна", {}],
+    ["unq-praesidium-shield",    "Щит Претория", { shieldAP: 6 }],
+    ["unq-misericordia",         "Мизерикордия / Misericordia", {}],
+    ["unq-executioner-greatblade", "Клинок Палача", {}],
+    ["unq-black-sword",          "Black Sword / Чёрный Меч", {}],
+    ["unq-simulacrum",           "Simulacrum Imperialis / Симулякрум Империалис", {}],
+    ["unq-nemesis-sword",        "Немезис Двуручный Меч", {}],
+    ["unq-nemesis-halberd",      "Немезис Алебарда", {}],
+    ["unq-nemesis-hammer",       "Немезис Двуручный Молот Демонов", {}],
+    ["unq-nemesis-flail",        "Немезис Кистень", {}],
+    ["unq-nemesis-dreadfist",    "Роковой Кулак Немезис", {}],
+    ["unq-psycannon",            "Тяжёлая Псипушка", {}],
+    ["unq-psylencer",            "Псиглушитель Гатлинга", {}],
+    ["unq-incinerator",          "Тяжёлый Сжигатель", {}],
+    ["unq-exitus-rifle",         "Винтовка Экзитус", {}],
+    ["unq-exitus-pistol",        "Пистолет Экзитус", {}],
+    ["unq-ctan-phase-blade",     "Фазовый Нож К'Тан", {}],
+    ["unq-neural-shredder",      "Нейральный Шредер", {}],
+    ["unq-animus-speculum",      "Арканный Глаз (Анимус Спекулюм)", {}],
+    ["unq-digital-ring",         "Пальцевый Лазер", {}],
+    ["unq-webber",               "Паутинник", {}],
+    ["unq-needler",              "Игловинтовка", {}],
+    ["unq-chainglaive",          "Нострамская Пилоглефа", {}],
+    ["unq-nl-relic-claw",        "Коготь Последней Ночи", {}],
+    ["unq-flayer-cleaver",       "Тесак Мясника", {}],
+    ["unq-sonic-blaster",        "Бластмастер [Альт]", {}],
+    ["unq-manreaper",            "Жнец Людей", {}],
+    ["unq-hellblade",            "Адский Клинок", {}],
+    ["unq-black-mace",           "Чёрная Булава", {}],
+    ["unq-athame",               "Жертвенный Атам", {}],
+    ["unq-volkite",              "Волькитовая Кулеврина", {}],
+    ["unq-grav-weapon",          "Гравган", {}],
+    ["unq-arquebus",             "Трансурановая Аркебуза", {}],
+    ["unq-arc-weapon",           "Дуговая Винтовка", {}],
+    ["unq-phosphor",             "Фосфорный Бласт Карабин", {}],
+    ["unq-conversion-beamer",    "Конверсионный Излучатель", {}],
+    ["unq-transonic",            "Трансзвуковая Бритва", {}],
+    ["unq-men-of-iron",          "Болтер Железных Людей", {}],
+    ["unq-singing-spear",        "Поющий Двуручный Меч", {}],
+    ["unq-diresword",            "Зловещий Меч", {}],
+    ["unq-aeldari-executioner",  "Палач", {}],
+    ["unq-firepike",             "Огненная Пика", {}],
+    ["unq-deathspinner",         "Смертопряд", {}],
+    ["unq-prism-rifle",          "Призменный Бластер", {}],
+    ["unq-reaper-launcher",      "Ракетница Бури", {}],
+    ["unq-kurnous-bow",          "Лук Курноуса (Экзодиты)", {}],
+    ["unq-harlequin-kiss",       "Поцелуй Арлекина", {}],
+    ["unq-harlequin-embrace",    "Объятие Арлекина", {}],
+    ["unq-cegorach-rose",        "Роза Цегораха", {}],
+    ["unq-shrieker-cannon",      "Сюрикенная Пушка Шута Смерти (Крикун)", {}],
+    ["unq-huskblade",            "Клинок Обдиратель", {}],
+    ["unq-haemonculus-scissor",  "Рука-Ножницы", {}],
+    ["unq-ossefactor",           "Оссефактор", {}],
+    ["unq-obsidian-orb",         "Обсидиановая Сфера", {}],
+    ["unq-tau-pulse",            "Импульсная Винтовка (Тау)", {}],
+    ["unq-deathwatch-shotgun",   "L. Deathwatch Shotgun / Дробовик Караула Смерти", {}],
+    ["unq-grav-hammer",          "Гравитонный Таран", {}],
+    ["unq-servo-arm",            "Серво-Рука", {}],
+    ["unq-frost-weapon",         "Морозный Осколок", {}],
+    ["unq-vortex-grenade",       "Вихревая Граната", {}],
+    ["unq-demon-sword",          "Клинок Безумия", { weaponClass: "melee", demonWeapon: { enabled: true, god: "tzeentch" } }],
+    ["unq-demon-gun",            "Пушка Душ", { weaponClass: "heavy", demonWeapon: { enabled: true, god: "undivided" } }],
+    ["unq-crozius",              "Крозиус Арканум", {}],
+    ["unq-balistus",             "Наручный Гранатомёт «Баллистус»", {}],
+    ["unq-vratine-bolter",       "Вратинский Болтер", {}],
+    ["unq-brute-shield",         "Brute Shield / Щит Громилы", { shieldAP: 5 }],
+    ["unq-plague-blade",         "Чумной Меч", {}],
+    ["unq-staff-of-change",      "Посох Перемен", {}],
+    ["unq-dark-lance",           "Тёмное Копьё", {}]
+  ];
+
+  const covered = new Set();
+  for (const [expectedSlot, name, sys] of sampleWeapons) {
+    const it = makeMockItem({ type: "weapon", system: sys });
+    it.name = name;
+    assert.equal(resolveUniqueWeaponSlot(it), expectedSlot, `"${name}" should resolve to ${expectedSlot}`);
+    assert.equal(resolveHudWeaponIcon(it), `${HUD_ICON_DIR}/unique/${expectedSlot}.webp`);
+    assert.equal(resolveSheetItemIcon(it), `${HUD_ICON_DIR}/unique/${expectedSlot}.webp`);
+    assert.equal(it.name, name, "weapon name must never be mutated");
+    covered.add(expectedSlot);
+  }
+  assert.equal(covered.size, 71, "all 71 unique weapon slots must be covered by sampleWeapons");
+
+  // Custodes Auramite armor + Compendium folderHint skinning (e.g. Aeldari shields in Книга Аэльдари · Азуриане)
+  assert.equal(resolveSheetItemIcon({ type: "armor", name: "Броня Аурамита", img: "systems/warhammer-dbc/assets/item-icons/armor.svg", system: { armorType: "power" } }), `${HUD_ICON_DIR}/unique/unq-auramite-armor.webp`);
+  assert.equal(
+    resolveSheetItemIcon({ type: "forcefield", name: "Celestial Shield / Небесный Щит", img: "systems/warhammer-dbc/assets/item-icons/forcefield.svg" }, { folderHint: "Книга Аэльдари · Азуриане" }),
+    `${HUD_ICON_DIR}/skins/aeldari/arm-shield.webp`
+  );
+
+  // Psykana, Tech Miracles, and Iconic Gear resolvers
+  assert.equal(resolvePsyIcon({ type: "psychicPower", name: "Огненный шар", img: "systems/warhammer-dbc/assets/item-icons/psy-pyromancy.svg" }), `${HUD_ICON_DIR}/psy/psy-pyromancy.webp`);
+  assert.equal(resolvePsyIcon({ type: "navigatorPower", name: "Взгляд Навигатора", img: "systems/warhammer-dbc/assets/item-icons/navigatorpower.svg" }), `${HUD_ICON_DIR}/psy/psy-divination.webp`);
+  assert.equal(resolveTechIcon({ type: "techPower", name: "Ноосферный щит", system: { discipline: "nootheurgy" } }), `${HUD_ICON_DIR}/tech/tech-nootheurgy.webp`);
+  assert.equal(resolveTechIcon({ type: "techPower", name: "Скрапкод-проклятие", system: { subtype: "Скрапкод" } }), `${HUD_ICON_DIR}/tech/tech-scrapcode.webp`);
+  assert.equal(resolveGearIcon({ type: "gear", name: "Vox-Bead / Вокс Бусина" }), `${HUD_ICON_DIR}/gear/gear-vox-bead.webp`);
+  assert.equal(resolveGearIcon({ type: "gear", name: "Инквизиторская Розетта" }), `${HUD_ICON_DIR}/gear/gear-rosette.webp`);
+  assert.equal(resolveGearIcon({ type: "gear", name: "Servo-skull / Сервочереп" }), `${HUD_ICON_DIR}/gear/gear-servoskull.webp`);
+  assert.equal(resolveGearIcon({ type: "gear", name: "Spirit Stone / Камень Душ" }), `${HUD_ICON_DIR}/gear/gear-spirit-stone.webp`);
+  assert.equal(resolveGearIcon({ type: "gear", name: "Шлем Ужаса" }), `${HUD_ICON_DIR}/gear/gear-nl-trophy.webp`);
+  assert.equal(isStockSystemIcon("systems/warhammer-dbc/assets/item-icons/forcefield.svg"), true);
+  assert.equal(isStockSystemIcon("worlds/campaign/my-custom-icon.webp"), false);
+
+  // No false positives on ordinary Imperial weapons
+  assert.equal(resolveUniqueWeaponSlot({ name: "Болтер Годвина", system: { weaponClass: "basic" } }), "");
+  assert.equal(resolveUniqueWeaponSlot({ name: "Плазменный Сжигатель", system: { weaponClass: "basic" } }), "");
+  assert.equal(resolveUniqueWeaponSlot({ name: "Цепной топор", system: { weaponClass: "melee" } }), "");
+});
+
+test("unique, relic, xenos, Mechanicus, Night Lords & Daemon weapons auto-resolve authentic skins, unique models & GM overrides", () => {
   const coldTrader = makeMockActor({ name: "Холодный Торговец", system: { alignment: "loyalist", race: "human" } });
 
-  // Active Daemon Weapon automatically adopts bound Chaos God's skin even on a Loyalist carrier
+  // Active Daemon Weapon adopts bound Chaos God's sheet skin AND unique living daemon model
   const daemonBlade = makeMockItem({
     type: "weapon",
     system: { weaponClass: "melee", demonWeapon: { enabled: true, god: "tzeentch" } },
@@ -571,50 +717,71 @@ test("unique, relic, xenos, Mechanicus, Night Lords & Daemon weapons auto-resolv
   });
   daemonBlade.name = "Клинок Безумия";
   assert.equal(resolveUniqueWeaponSkin(daemonBlade, { owned: true }), "tzeentch");
-  assert.equal(resolveHudWeaponIcon(daemonBlade), `${HUD_ICON_DIR}/skins/tzeentch/wpn-chainsword.webp`);
+  assert.equal(resolveHudWeaponIcon(daemonBlade), `${HUD_ICON_DIR}/unique/unq-demon-sword.webp`);
   assert.equal(daemonBlade.name, "Клинок Безумия");
 
-  // Named relics & exotic faction weapons keep their authentic origin skin & exact silhouette
+  const daemonBolter = makeMockItem({
+    type: "weapon",
+    system: { weaponClass: "basic", demonWeapon: { enabled: true, god: "khorne" } },
+    parent: coldTrader
+  });
+  daemonBolter.name = "Проклятый Болтер";
+  assert.equal(resolveUniqueWeaponSkin(daemonBolter, { owned: true }), "khorne");
+  assert.equal(resolveHudWeaponIcon(daemonBolter), `${HUD_ICON_DIR}/unique/unq-demon-gun.webp`);
+
+  // Named relics & exotic faction weapons keep their authentic origin sheet skin & dedicated unique model
   const cases = [
-    ["Нострамская Пилоглефа", "melee", "exotic", `${HUD_ICON_DIR}/skins/nightlords/wpn-axe.webp`],
-    ["Коготь Последней Ночи", "melee", "exotic", `${HUD_ICON_DIR}/skins/nightlords/wpn-gauntlet.webp`],
-    ["Жнец Людей", "melee", "exotic", `${HUD_ICON_DIR}/skins/nurgle/wpn-axe.webp`],
-    ["Бластмастер [Альт]", "basic", "exotic", `${HUD_ICON_DIR}/skins/slaanesh/wpn-heavy.webp`],
-    ["Адский Клинок", "melee", "exotic", `${HUD_ICON_DIR}/skins/khorne/wpn-chainsword.webp`],
-    ["Посох Перемен", "melee", "psychic", `${HUD_ICON_DIR}/skins/tzeentch/wpn-staff.webp`],
-    ["Жертвенный Атам", "melee", "exotic", `${HUD_ICON_DIR}/skins/undivided/wpn-knife.webp`],
-    ["Волькитовая Кулеврина", "heavy", "laser", `${HUD_ICON_DIR}/skins/mechanicus/wpn-heavy.webp`],
-    ["Трансзвуковая Бритва", "melee", "exotic", `${HUD_ICON_DIR}/skins/mechanicus/wpn-knife.webp`],
-    ["Гравитонный Таран", "melee", "exotic", `${HUD_ICON_DIR}/skins/mechanicus/wpn-axe.webp`],
-    ["Поцелуй Арлекина", "melee", "exotic", `${HUD_ICON_DIR}/skins/aeldari/wpn-gauntlet.webp`],
-    ["Огненная Пика", "basic", "fusion", `${HUD_ICON_DIR}/skins/aeldari/wpn-heavy.webp`],
-    ["Лук Курноуса (Экзодиты)", "basic", "exotic", `${HUD_ICON_DIR}/skins/aeldari/nat-bow.webp`],
-    ["Паучий Укус", "melee", "power", `${HUD_ICON_DIR}/skins/aeldari/wpn-knife.webp`],
-    ["Клинок Обдиратель", "melee", "power", `${HUD_ICON_DIR}/skins/drukhari/wpn-chainsword.webp`],
-    ["Оссефактор", "heavy", "exotic", `${HUD_ICON_DIR}/skins/drukhari/wpn-heavy.webp`],
-    ["Обсидиановая Сфера", "heavy", "exotic", `${HUD_ICON_DIR}/skins/drukhari/nat-grenade.webp`],
-    ["Black Sword / Чёрный Меч", "melee", "power", `${HUD_ICON_DIR}/skins/imperialfists/wpn-chainsword.webp`],
-    ["Морозный Осколок", "melee", "exotic", `${HUD_ICON_DIR}/skins/spacewolves/wpn-chainsword.webp`]
+    ["Нострамская Пилоглефа", "melee", "exotic", "nightlords", `${HUD_ICON_DIR}/unique/unq-chainglaive.webp`],
+    ["Коготь Последней Ночи", "melee", "exotic", "nightlords", `${HUD_ICON_DIR}/unique/unq-nl-relic-claw.webp`],
+    ["Жнец Людей", "melee", "exotic", "nurgle", `${HUD_ICON_DIR}/unique/unq-manreaper.webp`],
+    ["Бластмастер [Альт]", "basic", "exotic", "slaanesh", `${HUD_ICON_DIR}/unique/unq-sonic-blaster.webp`],
+    ["Адский Клинок", "melee", "exotic", "khorne", `${HUD_ICON_DIR}/unique/unq-hellblade.webp`],
+    ["Посох Перемен", "melee", "psychic", "tzeentch", `${HUD_ICON_DIR}/unique/unq-staff-of-change.webp`],
+    ["Жертвенный Атам", "melee", "exotic", "undivided", `${HUD_ICON_DIR}/unique/unq-athame.webp`],
+    ["Волькитовая Кулеврина", "heavy", "laser", "mechanicus", `${HUD_ICON_DIR}/unique/unq-volkite.webp`],
+    ["Трансзвуковая Бритва", "melee", "exotic", "mechanicus", `${HUD_ICON_DIR}/unique/unq-transonic.webp`],
+    ["Гравитонный Таран", "melee", "exotic", "mechanicus", `${HUD_ICON_DIR}/unique/unq-grav-hammer.webp`],
+    ["Поцелуй Арлекина", "melee", "exotic", "aeldari", `${HUD_ICON_DIR}/unique/unq-harlequin-kiss.webp`],
+    ["Огненная Пика", "basic", "fusion", "aeldari", `${HUD_ICON_DIR}/unique/unq-firepike.webp`],
+    ["Лук Курноуса (Экзодиты)", "basic", "exotic", "aeldari", `${HUD_ICON_DIR}/unique/unq-kurnous-bow.webp`],
+    ["Паучий Укус", "melee", "power", "aeldari", `${HUD_ICON_DIR}/skins/aeldari/wpn-knife.webp`],
+    ["Клинок Обдиратель", "melee", "power", "drukhari", `${HUD_ICON_DIR}/unique/unq-huskblade.webp`],
+    ["Оссефактор", "heavy", "exotic", "drukhari", `${HUD_ICON_DIR}/unique/unq-ossefactor.webp`],
+    ["Обсидиановая Сфера", "heavy", "exotic", "drukhari", `${HUD_ICON_DIR}/unique/unq-obsidian-orb.webp`],
+    ["Black Sword / Чёрный Меч", "melee", "power", "imperialfists", `${HUD_ICON_DIR}/unique/unq-black-sword.webp`],
+    ["Морозный Осколок", "melee", "exotic", "spacewolves", `${HUD_ICON_DIR}/unique/unq-frost-weapon.webp`]
   ];
 
-  for (const [name, weaponClass, weaponType, expectedIcon] of cases) {
+  for (const [name, weaponClass, weaponType, expectedSkin, expectedIcon] of cases) {
     const it = makeMockItem({ type: "weapon", system: { weaponClass, weaponType }, parent: coldTrader });
     it.name = name;
+    assert.equal(resolveUniqueWeaponSkin(it, { owned: true }), expectedSkin, `Unique weapon "${name}" sheet skin mismatch`);
     assert.equal(resolveHudWeaponIcon(it), expectedIcon, `Unique weapon "${name}" icon mismatch`);
     assert.equal(it.name, name);
   }
 
-  // Unowned Custodes / Grey Knights / Assassinorum relics auto-resolve to loyalist with exact slots
+  // GM manual skin override cleanly takes precedence over unique model when GM explicitly reskins an item
+  const gmCorruptedSpear = makeMockItem({
+    type: "weapon",
+    system: { weaponClass: "melee", weaponType: "exotic" },
+    parent: coldTrader,
+    skinFlag: "khorne"
+  });
+  gmCorruptedSpear.name = "Копьё Стража";
+  assert.equal(resolveHudWeaponIcon(gmCorruptedSpear), `${HUD_ICON_DIR}/skins/khorne/wpn-axe.webp`);
+
+  // Unowned Custodes / Grey Knights / Assassinorum relics auto-resolve to loyalist sheet skin + dedicated unique model
   const spear = makeMockItem({ type: "weapon", system: { weaponClass: "melee", weaponType: "exotic" } });
   spear.name = "Копьё Стража";
   assert.equal(resolveAutoItemSkin(spear), "loyalist");
-  assert.equal(resolveHudWeaponIcon(spear), `${HUD_ICON_DIR}/wpn-axe.webp`);
+  assert.equal(resolveHudWeaponIcon(spear), `${HUD_ICON_DIR}/unique/unq-guardian-spear.webp`);
 
   const dart = makeMockItem({ type: "weapon", system: { weaponClass: "pistol", weaponType: "exotic" } });
   dart.name = "Дротикомёт Вененум / Venenum Dartcaster";
   assert.equal(resolveWeaponIconSlot(dart), "pistol");
+  assert.equal(resolveHudWeaponIcon(dart), `${HUD_ICON_DIR}/unique/unq-needler.webp`);
 
   const praesidium = makeMockItem({ type: "weapon", system: { weaponClass: "melee", shieldAP: 6 } });
   praesidium.name = "Президиум Протектива";
-  assert.equal(resolveSheetItemIcon(praesidium), `${HUD_ICON_DIR}/arm-shield.webp`);
+  assert.equal(resolveSheetItemIcon(praesidium), `${HUD_ICON_DIR}/unique/unq-praesidium-shield.webp`);
 });

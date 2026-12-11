@@ -208,7 +208,7 @@ export async function applySaintPackage(actor) {
       flags: { [SYS]: { saintNature: true } }
     } : {
       name: "Flyer (12) / Крылья Святого", type: "trait", img: "systems/warhammer-dbc/assets/icons/gi/angel-wings.svg",
-      system: { rating: 12, hasRating: true, description: "<p>Святая Природа: крылья света, скорость полёта 12.</p>" },
+      system: { rating: 12, hasRating: true, effects: { flyer: 12 }, description: "<p>Святая Природа: крылья света, скорость полёта 12.</p>" },
       flags: { [SYS]: { saintNature: true } }
     }];
     if (!sys.hasTrueFaith) {

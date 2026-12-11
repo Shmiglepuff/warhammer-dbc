@@ -346,7 +346,9 @@ export async function openPurification(actor) {
     const cl = (actor.system.groupSkills?.commonLore || []).find(e => /imperial creed|имперск/i.test(String(e.specialty || "")));
     const isClergy = /Исповедник|Капеллан|Экзорцист|Confessor|Chaplain|Exorcist/i.test(`${actor.system.archetype || ""} ${(actor.system.eliteArchetypes || []).join(" ")}`) || hasExorcist;
     const rankBonus = (rk) => ({ untrained: -20, knows: 0, trained: 10, veteran: 20, expert: 30, master: 40 }[rk] ?? -20);
-    const baseThr = sl ? wpVal + rankBonus(sl.rank) : (cl ? wpVal + rankBonus(cl.rank) - (isClergy ? 0 : 10) : wpVal - 10);
+    const slThr = sl ? (wpVal + rankBonus(sl.rank)) : -Infinity;
+    const clThr = cl ? (wpVal + rankBonus(cl.rank) - (isClergy ? 0 : 10)) : -Infinity;
+    const baseThr = (sl || cl) ? Math.max(slThr, clThr) : (wpVal - 20);
     const extBonus = Math.min(30, hasExorcist ? 10 : 0);
     const thr = baseThr + extBonus + fatPen;
     const r = await new Roll("1d100").evaluate(); rolls.push(r);

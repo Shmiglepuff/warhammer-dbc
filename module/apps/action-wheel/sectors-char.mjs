@@ -6,7 +6,7 @@ import { _reloadWeapon } from "../../combat/reload.mjs";
 import { _toggleShield } from "../../combat/shield.mjs";
 import { _performDodge, _performParry } from "../../combat/defense.mjs";
 import { MELEE_STANCES, MELEE_TECHNIQUES, checkMeleeTechnique, pickMeleeTechniqueWeapon } from "../../constants/combat.mjs";
-import { getModEffects } from "../../combat/weapon-mods.mjs";
+import { getModEffects, effectiveClip } from "../../combat/weapon-mods.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
 import { PSY_TARGETED, UNARMED_STRIKES, gunMeleeStrike, openSheet } from "../hud.mjs";
 import { handWeaponIds } from "../../combat/hand-shield.mjs";
@@ -176,15 +176,19 @@ export function charSectors(actor, token, openFoundryHud) {
   for (const w of eq) {
     const hand = w.id === mainId ? "Пр." : w.id === offId ? "Лев." : "";
     const isMelee = w.system.weaponClass === "melee";
-    const magMax = Number(w.system.magazineMax) || 0, magCur = Number(w.system.magazineCur) || 0;
+    const isThrown = w.system.weaponClass === "thrown";
+    const modFx = getModEffects(actor, w);
+    const ammo = (!isMelee && !isThrown && w.system.loadedAmmoId) ? actor.items?.get?.(w.system.loadedAmmoId) || null : null;
+    const magMax = (isMelee || isThrown) ? 0 : effectiveClip(w, modFx, ammo);
+    const magCur = Number(w.system.magazineCur) || 0;
     const dmgShort = String(w.system.damage || "").replace(/\s*\(.*?\)/g, "").trim();
-    const penVal = Number(w.system.penetration) || 0;
+    const penVal = Math.max(0, (Number(w.system.penetration) || 0) + (Number(modFx.penMod) || 0) + (Number(ammo?.system?.penMod ?? ammo?.system?.penetrationMod) || 0));
     const statBits = [
       hand,
       dmgShort ? `${dmgShort}${penVal ? ` · P${penVal}` : ""}` : "",
-      (!isMelee && magMax > 0) ? `${magCur}/${magMax}` : ""
+      (!isMelee && !isThrown && magMax > 0) ? `${magCur}/${magMax}` : ""
     ].filter(Boolean).join(" · ");
-    const dry = !isMelee && magMax > 0 && magCur <= 0;
+    const dry = !isMelee && !isThrown && magMax > 0 && magCur <= 0;
     atk.push({
       group: "Оружие в руках",
       cost: "½Д",
@@ -249,15 +253,22 @@ export function charSectors(actor, token, openFoundryHud) {
     { group: "Реакции и защита", cost: "Реакц", label: "Уклонение", sub: sys.skills?.dodge?.total != null ? `порог ${sys.skills.dodge.total}` : "", gi: "run", tip: "Реакция: уклонение от одного попадания", ...closeAfter(() => _performDodge(actor)) },
     { group: "Реакции и защита", cost: "Реакц", label: "Парирование", sub: sys.skills?.parry?.total != null ? `порог ${sys.skills.parry.total}` : "", gi: "sword-clash", tip: "Реакция: парирование ближней атаки", ...closeAfter(() => _performParry(actor)) }
   ];
-  const fields = actor.items.filter(i => i.type === "forcefield");
-  const field = fields.find(f => f.system.status === "active") || fields[0];
-  if (field) {
+  const shieldEntries = [];
+  for (const i of actor.items) {
+    if (i.type === "forcefield") shieldEntries.push({ item: i, s: i.system });
+    else if ((i.type === "implant" || i.type === "cybernetic") && i.getFlag?.(SYS, "installed") && i.system?.shield?.enabled) {
+      shieldEntries.push({ item: i, s: i.system.shield });
+    }
+  }
+  const fieldEntry = shieldEntries.find(x => x.s?.status === "active") || shieldEntries[0];
+  if (fieldEntry) {
+    const isAct = fieldEntry.s?.status === "active";
     def.push({
       group: "Реакции и защита", cost: "Своб", label: "Силовое поле",
-      sub: field.system.status === "active" ? `рейтинг ${field.system.currentRating || 0}` : "выкл.",
-      gi: "energy-shield", on: field.system.status === "active",
-      tip: `${field.name}: ${field.system.status === "active" ? "выключить" : "включить"}`,
-      ...keepOpen(() => _toggleShield(actor, field))
+      sub: isAct ? `рейтинг ${fieldEntry.s.currentRating || 0}` : "выкл.",
+      gi: "energy-shield", on: isAct,
+      tip: `${fieldEntry.item.name}: ${isAct ? "выключить" : "включить"}`,
+      ...keepOpen(() => _toggleShield(actor, fieldEntry.item))
     });
   }
   for (const [k, st] of Object.entries(MELEE_STANCES)) {

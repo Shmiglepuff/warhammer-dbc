@@ -44,14 +44,24 @@ export const CogCast = {
       console.warn("warhammer-dbc | cogCastState:", err);
     });
   },
-  start(app) {
+  async start(app) {
     if (!game.user?.isGM) return;
-    this.journalId = app.journalId; this._lastPage = null;
     const j = app.journal;
     const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
     if (j && (j.ownership?.default ?? 0) < L.OBSERVER) {
-      ui.notifications?.warn(`Когитатор «${getCog(j)?.title || j.name}» скрыт от игроков — откройте доступ, чтобы игроки видели содержимое трансляции.`);
+      const grant = await foundry.applications.api.DialogV2.confirm({
+        window: { title: "Доступ игроков к Когитатору" },
+        classes: ["warhammer-dbc"],
+        content: `<p>Когитатор <b>«${esc(getCog(j)?.title || j.name)}»</b> сейчас скрыт от игроков — без доступа они увидят экран ошибки.</p><p>Открыть доступ <b>Наблюдатель</b> всем игрокам перед трансляцией?</p>`,
+        rejectClose: false
+      });
+      if (grant) {
+        await j.update({ "ownership.default": L.OBSERVER });
+      } else {
+        ui.notifications?.warn(`Когитатор «${getCog(j)?.title || j.name}» остаётся скрыт от игроков.`);
+      }
     }
+    this.journalId = app.journalId; this._lastPage = null;
     this.page(app, true);
     ui.notifications.info(`Когитатор «${getCog(j)?.title || ""}» выведен на экраны игроков.`);
   },
@@ -126,7 +136,8 @@ export function castShow(op, data = {}) {
     <div class="cast-monitor">
       <div class="cast-bezel">
         <div class="cast-head"><span class="led"></span><b>${esc(title)}</b><em>ТРАНСЛЯЦИЯ ГМ</em>
-          <button type="button" class="cast-min" data-tooltip="Свернуть"><i class="fa-solid fa-window-minimize"></i></button></div>
+          <button type="button" class="cast-min" data-tooltip="Свернуть"><i class="fa-solid fa-window-minimize"></i></button>
+          ${!page ? `<button type="button" class="cast-close" data-tooltip="Закрыть недоступный сигнал"><i class="fa-solid fa-xmark"></i></button>` : ""}</div>
         <div class="cog-screen ${crt ? "cog-crt" : ""} cast-screen ${fresh ? "power-on" : ""}" style="${esc(style)}">
           ${image ? `<div class="cog-image-frame"><img class="cog-image" src="${esc(image)}" alt=""/></div>` : ""}
           <pre class="cog-body">${html}</pre>
@@ -150,6 +161,12 @@ export function castShow(op, data = {}) {
       });
       document.body.appendChild(pill);
     }
+  });
+
+  el.querySelector(".cast-close")?.addEventListener("click", () => {
+    stopCastScrap(el);
+    el.remove();
+    document.getElementById("wh-cog-cast-pill")?.remove();
   });
 
   const body = el.querySelector(".cog-body");

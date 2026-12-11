@@ -2,6 +2,7 @@
 // Взлом когитатора (Tech-Use + тревога + шёпот ГМу) и сохранение дневника терминала.
 
 import { evalTest, testOpts } from "../../helpers/test.mjs";
+import { evaluateFatiguePenalty } from "../../helpers/fatigue.mjs";
 import { computeActorCyberDefense, resolveSkillEffectiveTotal } from "../../helpers/noosphere-hacking.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { sendGmRequest } from "../../helpers/socket-auth.mjs";
@@ -38,8 +39,9 @@ export async function runCogitatorHack(app) {
     const uplinkMod = def.connected ? def.uplink.testMod : 0;
     const baseTech = resolveSkillEffectiveTotal(actor, "techUse");
     const baseSec = resolveSkillEffectiveTotal(actor, "security");
-    const thrTech = baseTech + mod + uplinkMod;
-    const thrSec = baseSec + mod;
+    const fatPen = evaluateFatiguePenalty(actor, "int").penalty;
+    const thrTech = baseTech + mod + uplinkMod + fatPen;
+    const thrSec = baseSec + mod + fatPen;
     const target = Math.max(1, Math.min(thrTech, thrSec));
     const infoWard = Math.max(0, Math.trunc(Number(d.infoWard) || 0));
 

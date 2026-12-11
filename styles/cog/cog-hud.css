@@ -536,6 +536,20 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
 .whx-socket.is-off  { left: 59.74%; }
 .whx-socket.is-melee { --hc: var(--hud-melee); }
 .whx-socket.is-dry { --hc: var(--hud-danger); }
+.whx-socket.is-recharge { --hc: #f0b248; }
+.whx-sock-bot.is-recharge {
+  border-color: rgba(240, 178, 72, 0.78);
+  background: linear-gradient(180deg, rgba(112, 72, 12, 0.9), rgba(28, 16, 4, 0.96));
+  color: #ffe09e;
+}
+.whx-sp-cyb {
+  display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 2px;
+  border: 1px solid rgba(114, 212, 164, 0.5); background: rgba(14, 46, 36, 0.6);
+  color: #baf7db; font: 700 9px/1.35 var(--f-label, sans-serif);
+}
+.whx-sp-cyb.is-warn { border-color: rgba(240, 178, 72, 0.68); background: rgba(98, 62, 14, 0.6); color: #ffdc96; }
+.whx-sp-cyb.is-bad,
+.whx-sp-cyb.is-danger { border-color: rgba(235, 92, 82, 0.72); background: rgba(98, 22, 22, 0.65); color: #ffb8b0; }
 
 .whx-sock-disc {
   position: absolute;

@@ -215,7 +215,7 @@ export function prepareResources(ctx) {
     const virtBonus = noosState.connected ? virtMem * 2 : 0;
     system.cognition.max   = Math.max(0, ib + virtBonus + (frameState?.cognitionMaxMod || 0));
     system.cognition.regen = Math.max(0, Math.ceil(ib / 2) + (frameState?.cognitionRegenMod || 0) + implantCogRegenBonus);
-    if (!noosState.connected && (system.cognition.value || 0) > system.cognition.max) {
+    if ((system.cognition.value || 0) > system.cognition.max) {
       system.cognition.value = system.cognition.max;
     }
   }
@@ -233,8 +233,14 @@ export function prepareResources(ctx) {
     }
   }
   // ── Сводка поддержания Процессов и Славословий ─────────────────────────
-  if (system.isTechpriest || buckets.techPower.length > 0) {
+  const necroMasked = Boolean(actor?.flags?.["warhammer-dbc"]?.nlHack?.masked);
+  if (system.isTechpriest || buckets.techPower.length > 0 || necroMasked) {
     const upkeep = computeTechUpkeepSummary(actor);
+    if (necroMasked) {
+      upkeep.cogTotal = (Number(upkeep.cogTotal) || 0) + 1;
+      upkeep.processes = Array.isArray(upkeep.processes) ? [...upkeep.processes] : [];
+      upkeep.processes.push({ id: "nl-necro-mask", name: "Маскировка сигнала (Некрокузнец)", cog: 1, energy: 0 });
+    }
     if (system.cognition) {
       system.cognition.upkeep = upkeep.cogTotal;
       system.cognition.upkeepSummary = upkeep;

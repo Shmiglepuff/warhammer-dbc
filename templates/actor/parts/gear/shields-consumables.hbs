@@ -20,7 +20,7 @@
       <tbody>
         {{#if gearForcefields.length}}
           {{#each gearForcefields as |f|}}
-          <tr class="item-row shield-row shield-row-{{f.statusKey}} {{#if f.equipped}}item-row-equipped{{/if}}" data-item-id="{{f.id}}">
+          <tr class="item-row shield-row shield-row-{{f.statusKey}} {{#if f.isActive}}item-row-equipped{{/if}}" data-item-id="{{f.id}}">
             <td class="shield-status-cell"><span class="shield-status-dot shield-dot-{{f.statusKey}}" data-tooltip="{{f.statusLabel}}">{{f.statusIcon}}</span></td>
             <td class="item-name-cell">{{f.name}}{{#each f.cyberBadges as |cb|}} <span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}</td>
             <td class="shield-nature-cell">
@@ -32,11 +32,11 @@
             <td class="shield-rating-cell">
               {{#if f.isSpecialRating}}<span class="shield-rating-special">особый</span>{{else}}<span class="shield-rating-range">{{f.ratingMin}}–{{f.ratingMax}}</span>{{#if f.overloadThreshold}}<span class="shield-overload-sep">/</span><span class="shield-overload-val">{{f.overloadThreshold}}</span>{{else}}<span class="shield-overload-none">/−</span>{{/if}}{{/if}}
             </td>
-            <td class="shield-cur-cell">{{#if f.equipped}}<span class="shield-cur-active">{{f.currentRating}}</span>{{else}}<span class="shield-cur-off">—</span>{{/if}}</td>
+            <td class="shield-cur-cell">{{#if f.isActive}}<span class="shield-cur-active">{{f.currentRating}}</span>{{else}}<span class="shield-cur-off">—</span>{{/if}}</td>
             <td class="shield-weight-cell">{{f.weight}}</td>
             <td class="shield-action-cell">
-              <button type="button" class="shield-toggle-btn" data-item-id="{{f.id}}" data-tooltip="{{#if f.equipped}}Деактивировать{{else}}Активировать{{/if}} {{f.name}}">{{#if f.equipped}}Выкл{{else}}Вкл{{/if}}</button>
-              {{#if f.equipped}}<button type="button" class="shield-roll-btn" data-item-id="{{f.id}}" data-tooltip="Бросок щита против попадания">Бросок</button>{{/if}}
+              <button type="button" class="shield-toggle-btn" data-item-id="{{f.id}}" data-tooltip="{{#if f.isActive}}Деактивировать{{else}}Активировать{{/if}} {{f.name}}">{{#if f.isActive}}Выкл{{else}}Вкл{{/if}}</button>
+              {{#if f.isActive}}<button type="button" class="shield-roll-btn" data-item-id="{{f.id}}" data-tooltip="Бросок щита против попадания">Бросок</button>{{/if}}
               {{#if f.needsRepair}}<button type="button" class="shield-repair-btn" data-item-id="{{f.id}}" data-tooltip="Сбросить перегрузку / отремонтировать">Ремонт</button>{{/if}}
             </td>
           </tr>

@@ -88,13 +88,15 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   const wp = aggregateAuto(wProps);
   const tCtx = talentAttackContext(actor, item, { isMelee });
   const qTestMod = isMelee ? (qualityEffects(item).auto.testMod || 0) : 0;
+  const meleeQualityMod = qualityEffects(item).auto.testMod || 0;
   const wpAttackMod = (wp.attackMod || 0) + (modFx.attackMod || 0) + qTestMod;
   const wantShortBox = !isMelee && (wp.meltaShort || wp.scatter);
   const wantMaximal = !isMelee && wp.maximal;
 
   const stance = actor.system.meleeStance || "standard";
   const stanceDef = MELEE_STANCES[stance];
-  const stanceBonus = isMelee ? (stanceDef?.wsBonus ?? 0) : 0;
+  const meleeStanceBonus = stanceDef?.wsBonus ?? 0;
+  const stanceBonus = isMelee ? meleeStanceBonus : 0;
 
   const ammoAtkMod = ammoSys?.attackMod ?? 0;
   const extraAimMod = (modFx.aimMod || 0) + (!isMelee ? (Number(ammoSys?.aimMod) || 0) : 0);
@@ -293,15 +295,25 @@ export function buildAttackDialogModel(sheet, item, techniqueOpts = {}) {
   const cmdAtk = getCommandModifiers(actor, { kind: "attack", isMelee });
   const fortressHatredMods = fortressRangedHatredMods(actor, isMelee);
 
+  // Эффективные параметры оружия для шапки диалога (профиль + боеприпас + моды + хват + S.b).
+  const effDmgRaw = (atkProfile?.damage || sys.damage || "").trim();
+  const flatDmgDelta = (Number(modFx.dmgMod) || 0) + (!isMelee ? (Number(ammoSys?.dmgMod) || 0) : 0) + (gripDef?.dmgFlat || 0);
+  const effDmgDisp = effDmgRaw
+    ? `${effDmgRaw}${flatDmgDelta ? (flatDmgDelta > 0 ? `+${flatDmgDelta}` : `${flatDmgDelta}`) : ""}${gripDef?.sbHalf ? " (½S.b)" : ""}`
+    : "";
+  const basePen = atkProfile ? (Number(atkProfile.penetration) || 0) : (Number(sys.penetration) || 0);
+  const effPenDisp = Math.max(0, basePen + (Number(modFx.penMod) || 0) + (!isMelee ? (Number(ammoSys?.penMod) || 0) : 0));
+
   return {
     actor, item, sys, techniqueOpts,
     forceMelee, isThrown, isGrenade, isMelee, charKey,
-    gripList, gripKey, gripDef, atkProfile, gripWs, attackNote,
+    gripList, primGrip, gripKey, gripDef, atkProfiles, profIdx, atkProfile, gripWs, attackNote,
     modFx, loadedAmmo, ammoSys, wProps, wp, tCtx, wpAttackMod, wantShortBox, wantMaximal,
-    stance, stanceDef, stanceBonus,
+    stance, stanceDef, stanceBonus, meleeStanceBonus, meleeQualityMod,
     ammoAtkMod, extraAimMod, currentAiming, aimingBonus,
     targets, targetTok, tgtActor, tgtIsVehicle, tgtDeathWorld, vehDef,
     techBonus, charVal, hasFatigue, fatiguePen, effMagMax,
+    effDmgDisp, effPenDisp,
     rofModes, csMod, aimTargets,
     tgtCond, tgtStance, tgtSize, effTgtSize, tgtHelpless, tgtNimble, tgtNimbleFx, postHoloRawSize,
     commonMods, specificMods, modConds, ammoConds, condModList,

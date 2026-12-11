@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { CREW_ROLES, CHASSIS_TYPES, CHASSIS_NOTES } from "../constants/vehicle.mjs";
-import { showRamDialog, showTerrainDialog, showRepairDialog } from "../combat/vehicle.mjs";
+import { _performSwerve, showRamDialog, showTerrainDialog, showRepairDialog } from "../combat/vehicle.mjs";
 import { formatTraitRating } from "../sheets/vehicle/context.mjs";
 import { resolveHudWeaponIcon } from "../helpers/hud-icons.mjs";
 
@@ -52,11 +52,13 @@ export function vehicleHudData(actor) {
     const isMelee = s.weaponClass === "melee" || s.weaponClass === "thrown";
     const cur = Number(s.magazineCur) || 0, max = Number(s.magazineMax) || 0;
     const op = stations.find(x => x.id === vm.stationId);
+    const unlimited = cur > 9999 || max > 9999;
     return {
       id: i.id, name: i.name, img: resolveHudWeaponIcon(i), isMelee,
       damage: s.damage || "—", pen: s.penetration || 0, range: s.range || 0,
-      cur: (cur > 9999 || max > 9999) ? "∞" : cur, max: max > 9999 ? "∞" : max,
-      magPct: pct(cur, max), empty: !isMelee && max > 0 && cur <= 0,
+      cur: unlimited ? "∞" : cur, max: max > 9999 ? "∞" : max,
+      canReload: !isMelee && max > 0 && !unlimited,
+      magPct: pct(cur, max), empty: !isMelee && max > 0 && !unlimited && cur <= 0,
       reloads: vm.reloads ?? 10, operator: op?.occupied ? op.name : ""
     };
   });
@@ -111,6 +113,14 @@ export function vehicleHudData(actor) {
   const vehImg = (!rawVehImg || /mystery-man\.svg|actor-icons\/vehicle\.svg/i.test(rawVehImg))
     ? "systems/warhammer-dbc/assets/rogue-trader/icons/rt-vehicle-tank.webp"
     : rawVehImg;
+  const effArm = d.armour || sys.armour || {};
+  const vsMax = Number(d.voidShieldsMax ?? sys.voidShields?.max) || 0;
+  const vsCount = Number(sys.voidShields?.count ?? vsMax) || 0;
+  const onFire = Boolean(sys.onFire || states.some(s => /огон|пожар|fire|горит/i.test(String(s?.label || ""))));
+  const brokenTracks = Boolean(
+    (Number(sys.chassis?.spdDamage) || 0) > 0
+    || states.some(s => /гусениц|ходовая|обездвиж|tracks|wheel/i.test(String(s?.label || "")))
+  );
   return {
     vehicle: true, drawer,
     id: actor.id, name: actor.name, img: vehImg, cls: sys.vehicleClass || "",
@@ -118,10 +128,13 @@ export function vehicleHudData(actor) {
       value: sVal, max: sMax, crit: Number(st.critical) || 0, color: barColor(sPct), dead: sMax > 0 && sVal <= 0,
       segs: Array.from({ length: segN }, (_, i) => ({ on: sMax > 0 && i < Math.ceil(Math.max(0, sVal) / sMax * segN) }))
     },
-    armour: { front: sys.armour?.front ?? 0, side: sys.armour?.side ?? 0, rear: sys.armour?.rear ?? 0 },
+    armour: { front: effArm.front ?? 0, side: effArm.side ?? 0, rear: effArm.rear ?? 0 },
     move: { spd: d.effSpd ?? 0, small: d.movement?.smallMove ?? 0, full: d.movement?.fullMove ?? 0,
             man: d.manoeuvreMod ?? 0, swerve: d.swerveMod ?? 0, spdDamage: Number(sys.chassis?.spdDamage) || 0,
             chassis: CHASSIS_TYPES[sys.chassis?.type] || "", note: CHASSIS_NOTES[sys.chassis?.type] || "" },
+    swerveDisabled: !!d.swerveDisabled,
+    voidShields: vsMax > 0 ? { count: vsCount, max: vsMax } : null,
+    onFire, brokenTracks,
     deflector: Number(d.deflector) || 0,
     holo: hasHolo,
     flicker: !hasHolo && hasFlicker,
@@ -140,14 +153,38 @@ export function wireVehicleHud(el, actor) {
   const own   = actor.isOwner;
   const bar   = el.querySelector(".whx-bar");
 
+  el.querySelector("[data-toggle-hotbar]")?.addEventListener("click", () => {
+    document.body.classList.toggle("wh-hotbar-on");
+  });
+
   for (const n of el.querySelectorAll("[data-veh-open]")) n.addEventListener("click", () => actor.sheet.render(true));
 
+  const setDrawer = (key) => {
+    if (!bar) return;
+    bar.dataset.open = key;
+    el.querySelectorAll("[data-drawer]").forEach(x => x.classList.toggle("active", x.dataset.drawer === key));
+    try { localStorage.setItem(DRAWER_KEY, key); } catch { /* приватный режим */ }
+  };
   for (const t of el.querySelectorAll("[data-drawer]")) {
     t.addEventListener("click", () => {
+      if (!bar) return;
       const key = bar.dataset.open === t.dataset.drawer ? "" : t.dataset.drawer;
-      bar.dataset.open = key;
-      el.querySelectorAll("[data-drawer]").forEach(x => x.classList.toggle("active", x.dataset.drawer === key));
-      try { localStorage.setItem(DRAWER_KEY, key); } catch { /* приватный режим */ }
+      setDrawer(key);
+    });
+  }
+  for (const b of el.querySelectorAll("[data-drawer-close]")) {
+    b.addEventListener("click", ev => { ev.preventDefault(); setDrawer(""); });
+  }
+
+  for (const b of el.querySelectorAll("[data-vs-delta]")) {
+    b.addEventListener("click", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!own) return;
+      const max = Number(actor.system.derived?.voidShieldsMax ?? actor.system.voidShields?.max) || 0;
+      const cur = Number(actor.system.voidShields?.count ?? max) || 0;
+      const next = Math.max(0, Math.min(max, cur + (Number(b.dataset.vsDelta) || 0)));
+      if (next !== cur) actor.update({ "system.voidShields.count": next });
     });
   }
 
@@ -168,6 +205,7 @@ export function wireVehicleHud(el, actor) {
   }
 
   const act = {
+    swerve:  () => _performSwerve(actor),
     ram:     () => showRamDialog(actor),
     terrain: () => showTerrainDialog(actor),
     repair:  () => showRepairDialog(actor)

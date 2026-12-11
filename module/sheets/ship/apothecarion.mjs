@@ -256,7 +256,10 @@ async function runAspirantScreening(sheet, aspId) {
   const thr = chief.flAi + diag.flCondMod;
   const roll = await (new Roll("1d100")).evaluate();
   const incRoll = await (new Roll("1d10")).evaluate();
-  const res = screenAspirant(asp, { rollVal: roll.total, threshold: thr, incompatD10: incRoll.total });
+  const res = screenAspirant(asp, {
+    rollVal: roll.total, threshold: thr, incompatD10: incRoll.total,
+    unnatural: chief.unnaturalInt || 0
+  });
   cur.aspirants[idx] = res.aspirant;
   const outcome = res.detected
     ? (res.incompatible
@@ -304,7 +307,7 @@ function openImplantOpDialog(sheet, aspId, opId) {
   new Dialog({
     title: `${op.name} — ${asp.name}`,
     content: `<div class="shx-apo-dlg">
-      <div class="shx-apo-note"><b>${esc(op.group)}</b> · Длительность: ${esc(op.duration)} · Идеальный возраст: ${op.ageMin}–${op.ageMax} лет.<br/>${esc(bdLine)}</div>
+      <div class="shx-apo-note" id="op-bd-note"><b>${esc(op.group)}</b> · Длительность: ${esc(op.duration)} · Идеальный возраст: ${op.ageMin}–${op.ageMax} лет.<br/>${esc(bdLine)}</div>
       ${pseudoWarn}
       ${op.noAnesthesia ? `<div class="shx-apo-warn">Операция БЕЗ наркоза (стр. 485): при успехе аспирант проходит болевой тест T−40+5×X и W−30+5×X!</div>` : ""}
       <div class="shx-apo-grid2">
@@ -317,6 +320,24 @@ function openImplantOpDialog(sheet, aspId, opId) {
       </div>
       ${op.noAnesthesia ? `<label class="shx-apo-chk"><input id="op-anes" type="checkbox" checked/> <span>Аспирант выдержал болевой шок (снимите галочку, если провал W→0)</span></label>` : ""}
     </div>`,
+    render: (html) => {
+      const recalcByAge = () => {
+        const curAge = Math.max(8, Math.min(60, Number(html.find("#op-age").val()) || asp.age));
+        const nextCalc = calcOperationModifiers({
+          op, protocolKey: asp.protocol, age: curAge,
+          facility: diag.facility, qualityMod: diag.qualityMod,
+          purityKey: asp.purity, maturityKey: asp.maturity,
+          lineageRules: meta.rules, chiefBonus: chief.toolBonus,
+          taintedAllowedNoPenalty: chief.isConsortium
+        });
+        html.find("#op-med").val(baseMed + nextCalc.medTotalMod);
+        html.find("#op-fl").val(chief.flAi + nextCalc.flTotalMod);
+        const nb = nextCalc.breakdown;
+        const nLine = `Условия ${SGN(nb.facilityMed)}/${SGN(nb.facilityFl)} · Качество ${SGN(nb.qualityMod)} · Возраст ${SGN(nb.ageMod)} · Операция ${SGN(nb.opMed)}/${SGN(nb.opFl)}${nb.legionBonus ? ` · Легион ${SGN(nb.legionBonus)}` : ""}${nb.purityMod ? ` · Чистота ${SGN(nb.purityMod)}` : ""}`;
+        html.find("#op-bd-note").html(`<b>${esc(op.group)}</b> · Длительность: ${esc(op.duration)} · Идеальный возраст: ${op.ageMin}–${op.ageMax} лет.<br/>${esc(nLine)}`);
+      };
+      html.find("#op-age").on("input change", recalcByAge);
+    },
     buttons: {
       go: {
         icon: '<i class="fas fa-scalpel"></i>', label: "Провести операцию",
@@ -341,7 +362,9 @@ function openImplantOpDialog(sheet, aspId, opId) {
           const targetAsp = { ...latest.aspirants[idx], age: newAge };
           const res = applyImplantOperation(targetAsp, op.id, {
             medRoll: mr.total, medThreshold: medThr,
+            medUnnatural: op.medStat === "ag" ? (chief.unnaturalAg || 0) : (chief.unnaturalInt || 0),
             flRoll: fr.total, flThreshold: flThr,
+            flUnnatural: chief.unnaturalInt || 0,
             incompatD10, anesthesiaPass: anesPass
           });
           if (!res.ok) return ui.notifications.warn(res.error);
@@ -412,8 +435,8 @@ function openFastProtocolDialog(sheet, aspId) {
           const idx = latest.aspirants.findIndex(a => a.id === aspId);
           if (idx < 0) return;
           const res = applyFastProtocol(latest.aspirants[idx], {
-            medRoll: mr.total, medThreshold: mT,
-            flRoll: fr.total, flThreshold: fT,
+            medRoll: mr.total, medThreshold: mT, medUnnatural: chief.unnaturalInt || 0,
+            flRoll: fr.total, flThreshold: fT, flUnnatural: chief.unnaturalInt || 0,
             rejectD10: rr.total
           });
           latest.aspirants[idx] = res.aspirant;
@@ -488,7 +511,7 @@ async function runSalvageDeadAspirant(sheet, aspId) {
   const asp = cur.aspirants[idx];
   const thr = chief.medInt + diag.medCondMod + chief.toolBonus - 60;
   const roll = await (new Roll("1d100")).evaluate();
-  const test = evalTest(roll.total, thr);
+  const test = evalTest(roll.total, thr, { unnatural: chief.unnaturalInt || 0 });
   cur.aspirants[idx] = { ...asp, salvaged: true };
   let next = cur;
   let outcome = "";
@@ -517,6 +540,7 @@ async function runGraduateAspirant(sheet, aspId) {
   const idx = cur.aspirants.findIndex(a => a.id === aspId);
   if (idx < 0) return;
   const asp = cur.aspirants[idx];
+  if (asp.status === "graduated") return ui.notifications.warn("Этот аспирант уже вознесён в Боевые Братья.");
   const payload = buildAstartesActorData(asp, {
     shipName: sheet.actor.name,
     alignment: sheet.actor.system?.crewIsChaos ? "heretic" : "loyalist"

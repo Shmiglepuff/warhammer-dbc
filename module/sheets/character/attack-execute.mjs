@@ -2,7 +2,7 @@
 // Выполнение броска атаки из диалога, запуск атаки с приёмом и безоружная атака.
 
 import { _executeAttackRoll } from "../../combat/attack.mjs";
-import { computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
+import { computeAimBonus, computeTargetAttackModifiers } from "../../combat/target-modifiers.mjs";
 import { MELEE_STANCES, MELEE_TECHNIQUES } from "../../constants/combat.mjs";
 import { DAMAGE_TYPES } from "../../constants/items.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
@@ -14,13 +14,27 @@ import { _resolveCharFormula } from "./shared.mjs";
 const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
 
 export async function executeAttackFromDialog(sheet, rootEl, m, state) {
-  const { actor, item, techniqueOpts, isThrown, rofModes, aimTargets, condModList,
+  const { actor, item, sys, techniqueOpts, isThrown, isMelee, effMagMax, rofModes, aimTargets, condModList,
     stanceDef, tgtIsVehicle, tgtDeathWorld, wp, vehDef, extraAimMod, atkProfile,
     attackNote, gripKey, gripDef, cmdAtk } = m;
 
   const root = rootEl?.[0] ?? rootEl;
   const q = sel => root?.querySelector?.(sel) ?? null;
   const qAll = sel => root?.querySelectorAll?.(sel) ?? [];
+
+  const rofCheckedPre = q("input[name='atk-rof']:checked");
+  const rofModePre = rofCheckedPre?.value || rofModes[0]?.value;
+  const thrownMeleePre = isThrown && (rofModePre === "melee" || rofModePre === "charge");
+  if (!isMelee && !thrownMeleePre) {
+    if (!isThrown && effMagMax > 0 && (Number(sys.magazineCur) || 0) <= 0) {
+      ui.notifications?.warn(`${item.name}: магазин пуст — сначала перезарядите!`);
+      return null;
+    }
+    if (sys.needsRecharge) {
+      ui.notifications?.warn(`${item.name}: оружие на подзарядке в этот Ход.`);
+      return null;
+    }
+  }
 
   if (state.autoFail) {
     await ChatMessage.create(applyChatMode({
@@ -108,6 +122,18 @@ export async function executeAttackFromDialog(sheet, rootEl, m, state) {
   const vehicleSide = aimTarget?.forceRear ? "rear" : (tgtIsVehicle ? (q("#atk-veh-side")?.value || "") : "");
   const aimed = newAiming !== "none" && !(wp.noAim || (vehDef.blockAim && !pointBlank));
 
+  const actualAimBon = aimed ? computeAimBonus(newAiming, wp, rofMode, { blocked: false, extraAimMod }) : 0;
+  const isAccSingle = Boolean(wp.accurate && !wp.eldarAccurate && rofMode === "single");
+  const aimingLabel = aimed
+    ? (wp.eldarAccurate
+        ? (newAiming === "half"
+            ? `Полу-прицеливание → Полное (${sgn(actualAimBon)}, Эльдарское Меткое)`
+            : `Полное прицеливание ×2 (${sgn(actualAimBon)}, Эльдарское Меткое)`)
+        : (newAiming === "half"
+            ? `Полу-прицеливание (${sgn(actualAimBon)}${isAccSingle ? ", Меткое" : ""})`
+            : `Полное прицеливание (${sgn(actualAimBon)}${isAccSingle ? ", Меткое" : ""})`))
+    : "";
+
   await _executeAttackRoll(
     actor, item, selectedChar, finalThreshold, rofMode, aimTarget,
     {
@@ -125,15 +151,7 @@ export async function executeAttackFromDialog(sheet, rootEl, m, state) {
       gripSecDieDrop: !!(gripDef?.secDieDrop),
       ammoCondProps, ammoCondRemove, ammoCondDmg, ammoCondPen, ammoCondDmgDice, talentToggles,
       ammoCondLabels: ammoCondSel.map(c => c.label),
-      aimingLabel: aimed
-        ? (wp.eldarAccurate
-            ? (newAiming === "half"
-                ? `Полу-прицеливание → Полное (${sgn(20 + extraAimMod)}, Эльдарское Меткое)`
-                : `Полное прицеливание ×2 (${sgn(40 + extraAimMod)}, Эльдарское Меткое)`)
-            : (newAiming === "half"
-                ? `Полу-прицеливание (${sgn(10 + extraAimMod)})`
-                : `Полное прицеливание (${sgn(20 + extraAimMod)})`))
-        : "",
+      aimingLabel,
       commandPresence: !!cmdAtk.presence.extreme,
       bringItDownDice: q("#atk-bring-it-down")?.checked ? 1 : 0,
       targetDeathWorld: tgtDeathWorld
@@ -227,40 +245,82 @@ export async function showAttackDialogNoWeapon(sheet, techDef) {
     </div>` : "";
 
   const allRolls = [roll];
+  const attackerTokenUuid = (actor.token ?? actor.getActiveTokens?.()[0]?.document)?.uuid || "";
+  const targetDocs = [...(game.user?.targets ?? [])].map(t => t.document).filter(Boolean);
+  const MULTI_LOC_CHAIN = {
+    "Голова": ["Голова", "Голова", "П. Рука", "Торс", "Л. Рука", "Торс"],
+    "П. Рука": ["П. Рука", "П. Рука", "Торс", "Голова", "Торс", "Л. Рука"],
+    "Л. Рука": ["Л. Рука", "Л. Рука", "Торс", "Голова", "Торс", "П. Рука"],
+    "Торс": ["Торс", "Торс", "П. Рука", "Голова", "Л. Рука", "Торс"],
+    "П. Нога": ["П. Нога", "П. Нога", "Торс", "П. Рука", "Голова", "Торс"],
+    "Л. Нога": ["Л. Нога", "Л. Нога", "Торс", "Л. Рука", "Голова", "Торс"]
+  };
+  const locSeq = MULTI_LOC_CHAIN[hitLocLabel] || ["Торс"];
+  const locForIdx = (idx) => techDef.forceHead ? "Голова" : locSeq[Math.min(idx, locSeq.length - 1)];
+
   let unarmedDmgSection = "";
-  if (hit && techDef.damage) {
+  if (hit && techDef.damage && hitsCount > 0) {
     const isAstartes = actor.items.some(i => i.type === "talent" && /Unarmed Warrior|Безоружный Воин/i.test(i.name));
     const dmgSrc = (isAstartes && techDef.damageAstartes) ? techDef.damageAstartes : techDef.damage;
     const dmgFormula = _resolveCharFormula(dmgSrc, actor.system.characteristics, actor.system.corruptionBonus ?? 0);
+    const dtLabel = DAMAGE_TYPES[techDef.damageType] || techDef.damageType || "Ударный";
     try {
-      const dmgRoll = await new Roll(dmgFormula).evaluate();
-      allRolls.push(dmgRoll);
-      let hasExtreme = false;
-      for (const term of (dmgRoll.terms || [])) {
-        if (term.faces && term.results) {
-          for (const r of term.results) if (r.active && r.result >= term.faces) hasExtreme = true;
+      const hitRows = [];
+      const applyBtns = [];
+      for (let h = 0; h < hitsCount; h++) {
+        const dmgRoll = await new Roll(dmgFormula).evaluate();
+        allRolls.push(dmgRoll);
+        let hasExtreme = false;
+        for (const term of (dmgRoll.terms || [])) {
+          if (term.faces && term.results) {
+            for (const r of term.results) if (r.active && r.result >= term.faces) hasExtreme = true;
+          }
         }
-      }
-      if (actor.system?.minorNpc) hasExtreme = false;
-      const dtLabel = DAMAGE_TYPES[techDef.damageType] || techDef.damageType || "Ударный";
-      unarmedDmgSection = `
-        <div class="roll-damage-section">
-          <div class="roll-damage-label">Урон (${esc(dtLabel)}, Проб. ${techDef.pen || 0})${isAstartes ? " · Unarmed Warrior" : ""}: <b>${dmgRoll.total}</b>${techDef.props ? ` · ${esc(techDef.props)}` : ""}${hasExtreme ? " · <b>Экстремальный!</b>" : ""}</div>
+        if (actor.system?.minorNpc) hasExtreme = false;
+        let exLevel = 0;
+        let exHtml = "";
+        if (hasExtreme) {
+          const exRoll = await new Roll("1d5").evaluate();
+          allRolls.push(exRoll);
+          exLevel = exRoll.total;
+          exHtml = `<div class="roll-extreme-block"><div class="roll-crit-effect">Экстремальный урон ${exLevel} (d5: ${exLevel})</div></div>`;
+        }
+        const loc = locForIdx(h);
+        hitRows.push(`
+          <div class="roll-hit-line">
+            <span class="roll-hit-idx">#${h + 1}</span>
+            <span class="roll-hit-dmg">${dmgRoll.total}</span>
+            <span class="roll-hit-loc">${esc(loc)}</span>
+          </div>${exHtml}`);
+        applyBtns.push(`
           <button class="wh-apply-dmg-btn" type="button"
             data-damage="${dmgRoll.total}" data-penetration="${techDef.pen || 0}"
             data-damage-type="${esc(techDef.damageType || "impact")}" data-subtype="Cr"
-            data-hit-location="${esc(hitLocLabel)}" data-melee-size="${atkSize}"
-            data-primitive="${techDef.ignorePrimitive ? 0 : 1}" data-extreme="${hasExtreme ? 1 : 0}"
+            data-hit-location="${esc(loc)}" data-melee-size="${atkSize}"
+            data-attacker-token="${esc(attackerTokenUuid)}"
+            data-primitive="${techDef.ignorePrimitive ? 0 : 1}"
+            data-extreme="${hasExtreme ? 1 : 0}" data-extreme-level="${exLevel}"
             data-helpless="${tgtMods.helpless ? 1 : 0}"
             data-stun-only="${techDef.stunOnly ? 1 : 0}"
             data-weapon-name="${esc(techDef.label)}" data-attacker="${esc(actor.name)}">
-            Применить урон: ${dmgRoll.total}${tgtMods.helpless ? " (×2 Беспомощна)" : ""} → ${esc(hitLocLabel)}
-          </button>
+            Применить урон ${h + 1}: <b>${dmgRoll.total}</b>${tgtMods.helpless ? " (×2 Беспомощна)" : ""} → ${esc(loc)}
+          </button>`);
+      }
+      unarmedDmgSection = `
+        <div class="roll-damage-section">
+          <div class="roll-damage-meta">${esc(dtLabel)} (Cr) · Пробитие ${techDef.pen || 0}${isAstartes ? " · Unarmed Warrior" : ""}${techDef.props ? ` · ${esc(techDef.props)}` : ""}</div>
+          ${hitRows.join("")}
+        </div>
+        <div class="roll-apply-dmg-section">
+          <div class="roll-section-head">Применить к цели <span class="roll-head-hint">— ${targetDocs.length ? "цель запомнена" : "выберите токен"}</span></div>
+          ${applyBtns.join("")}
+          ${hitsCount > 1 ? `<button class="wh-apply-all-btn" type="button" data-tooltip="Применить все попадания к цели">Применить всё (${hitsCount})</button>` : ""}
+          <button class="wh-auto-resolve-btn" type="button" data-tooltip="1 клик: цель автоматически выбирает лучшую защиту и получает оставшийся урон">⚡ Авто-резолв</button>
         </div>`;
     } catch (e) { console.error("Безоружный урон:", e); }
   }
 
-  await ChatMessage.create(applyChatMode({
+  const msgData = applyChatMode({
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `
       <div class="wh-roll-result">
@@ -284,6 +344,8 @@ export async function showAttackDialogNoWeapon(sheet, techDef) {
         ${unarmedDmgSection}
         ${defButtons}
       </div>`,
-    rolls: allRolls, sound: CONFIG.sounds.dice
-  }, rollMode));
+    rolls: allRolls, sound: CONFIG.sounds.dice,
+    flags: { "warhammer-dbc": { targets: targetDocs.map(t => t.uuid) } }
+  }, rollMode);
+  await ChatMessage.create(msgData);
 }

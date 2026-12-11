@@ -39,6 +39,13 @@ export function bindGeneral(html) {
     });
   });
 
+  // ── Полоса активных состояний в шапке → быстрый переход во вкладку «Тело» ──
+  html.find(".cg-cond-chip").on("click", ev => {
+    ev.preventDefault();
+    const tabLink = this.element?.querySelector?.('.sheet-tabs .item[data-tab="effects"]');
+    if (tabLink) tabLink.click();
+  });
+
   // Тактильные капсулы Очков Судьбы / Бесчестия (клик тратит или восстанавливает).
   html.find(".fate-pip[data-fate-idx]").on("click", async ev => {
     ev.preventDefault();
@@ -256,6 +263,7 @@ export function bindGeneral(html) {
 
   // ── Бросок характеристики (Shift+клик — мгновенный бросок ±0) ──────────
   html.find(".char-roll").click(ev => {
+    if (ev.target?.closest?.("input, select, textarea, button")) return;
     const fast  = Boolean(ev.shiftKey);
     const key   = ev.currentTarget.dataset.char;
     if (key === "pf") {                       // Фактор Прибыли — не характеристика

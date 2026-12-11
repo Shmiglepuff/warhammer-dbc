@@ -261,6 +261,11 @@ export function normItemSkinGod(raw) {
   return "";
 }
 
+/** Определение скина по пути папки компендиума/библиотеки (напр. «Книга Аэльдари · Азуриане»). */
+export function resolveFolderHintSkin(folderHint) {
+  return matchFactionText(folderHint);
+}
+
 /** Определение скина по текстовому тегу фракции / модели / происхождения. */
 function matchFactionText(text) {
   const s = String(text || "").trim().toLowerCase();

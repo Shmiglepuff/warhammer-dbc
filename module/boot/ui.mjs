@@ -13,9 +13,11 @@ import { addSceneControlTools } from "../automation/apps/hotbar-macros.mjs";
 import { getSetting } from "../automation/core/utils.mjs";
 import { registerGmRequestHandler } from "../helpers/socket-auth.mjs";
 import { initSidebarRail, applySidebarRail } from "../ui/sidebar-rail.mjs";
+import { initDirectoryIcons } from "../ui/directory-icons.mjs";
 
 registerSystemSettingsUI();
 initSidebarRail();
+initDirectoryIcons();
 
 // Тяжёлые окна и разовые миграции грузятся лениво по первому обращению —
 // чтобы не тащить при старте ~1.5+ МБ библиотек бестиария, био-лаборатории, когитатора и т.п.
@@ -180,9 +182,13 @@ Hooks.on("updateScene", refreshSceneUi);
 Hooks.on("controlToken", () => refreshSceneNexus());
 Hooks.on("canvasReady",  refreshSceneUi);
 Hooks.on("createToken",  () => refreshSceneDock());
+Hooks.on("updateToken",  (_doc, ch) => { if (ch && "hidden" in ch) refreshSceneDock(); });
 Hooks.on("deleteToken",  () => refreshSceneDock());
+Hooks.on("createCombat", () => refreshSceneDock());
 Hooks.on("updateCombat", () => refreshSceneDock());
 Hooks.on("deleteCombat", () => refreshSceneDock());
+Hooks.on("createCombatant", () => refreshSceneDock());
+Hooks.on("deleteCombatant", () => refreshSceneDock());
 Hooks.on("updateUser", (_user, changes) => {
   // Не перерисовываем Нексус Сцен на служебных обновлениях GM-релея (gmReq / nexusReq / nexusGoto).
   if (changes && typeof changes === "object") {

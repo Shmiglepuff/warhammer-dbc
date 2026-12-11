@@ -322,7 +322,7 @@ export function attachFateContextMenu(message, html) {
       if (threshold !== null) {
         newThr = threshold + 10;
         evT = evalTest(oldRv, newThr, testOpts(actor, charKey));
-        outcomeHtml = `<div class="roll-dice">Бросок: <b>${oldRv}</b> <span style="font-size:0.82em;color:var(--cog-phos, #6ee7b7);">(порог +10)</span></div>`;
+        outcomeHtml = `<div class="roll-dice">Бросок: <b>${oldRv}</b></div>`;
       } else {
         shownRv = Math.max(1, oldRv - 10);
         outcomeHtml = `

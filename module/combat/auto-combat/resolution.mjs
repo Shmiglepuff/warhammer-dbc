@@ -114,7 +114,7 @@ export async function handleDefenseFromCard(message, defender, defResult, dmgFro
   if (!defender || !defResult) return;
   const inferredKind = (kind && kind !== "other")
     ? kind
-    : (/Уклонен/i.test(defResult.verb || "") ? "dodge" : (/Парирован/i.test(defResult.verb || "") ? "parry" : "other"));
+    : (/Уклонен/i.test(defResult.verb || "") ? "dodge" : (/Парирован/i.test(defResult.verb || "") ? "parry" : (/Вираж/i.test(defResult.verb || "") ? "swerve" : "other")));
   await spendReaction(defender, 1, inferredKind);
 
   const hits = extractAttackHits(message, dmgFromDataset);
@@ -237,10 +237,12 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
       const budget = cb ? getTurnBudget(cb) : { react: calcMaxReactions(actor), typed: calcDetailedReactions(actor) };
       const canReact = budget.react > 0;
       const unarmedAttack = parryBtn?.dataset.unarmedAttack === "1";
-      let cmdDodge = 0, cmdParry = 0;
+      let cmdDodge = 0, cmdParry = 0, cmdParrySize = 0;
       try {
         cmdDodge = getCommandModifiers(actor, { kind: "evade", skillKey: "dodge" })?.evadeBonus || 0;
-        cmdParry = getCommandModifiers(actor, { kind: "evade", skillKey: "parry" })?.evadeBonus || 0;
+        const pCmd = getCommandModifiers(actor, { kind: "evade", skillKey: "parry" });
+        cmdParry = pCmd?.evadeBonus || 0;
+        cmdParrySize = pCmd?.parrySizeBonus || 0;
       } catch (e) { console.warn("warhammer-dbc | autoResolve command modifiers:", e); }
       const defChoice = canReact ? chooseAccurateBestDefense(actor, {
         canDodge: !!dodgeBtn,
@@ -248,6 +250,7 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
         dodgeMod, parryMod, attackerSize, unarmedAttack,
         commandDodgeBonus: cmdDodge,
         commandParryBonus: cmdParry,
+        parrySizeBonus: cmdParrySize,
         reactionPool: Boolean(getSetting("enableTypedReactions", true)) ? budget.typed : null
       }) : { pick: null };
       const pick = defChoice.pick;
@@ -269,7 +272,7 @@ export async function autoResolveAttackMessage(message, dmgFromDataset) {
       } else if (pick === "swerve" && swerveBtn) {
         const r = await _performSwerve(actor, parseInt(swerveBtn.dataset.extraMod || "0", 10) || 0, hits.length, evCost);
         if (r?.ok) {
-          await spendReaction(actor, 1, "other");
+          await spendReaction(actor, 1, "swerve");
           evaded = r.evaded || 0;
           verb = "Вираж";
         }

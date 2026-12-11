@@ -207,7 +207,7 @@ export async function runCultivateBatch(sheet, batchId) {
           const thr = (Number(html.find("#cu-thr").val()) || 0) + (Number(html.find("#cu-mod").val()) || 0);
           const roll = await (new Roll("1d100")).evaluate();
           const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
-          const res = cultivateProgenoid(cur, batchId, { rollVal: roll.total, threshold: thr });
+          const res = cultivateProgenoid(cur, batchId, { rollVal: roll.total, threshold: thr, unnatural: chief.unnaturalInt || 0 });
           if (!res.ok) return ui.notifications.warn(res.error);
           const lostNames = res.lostOrgans.map(id => GENE_ORGAN_BY_ID[id]?.name || id);
           const outText = res.success
@@ -310,7 +310,7 @@ export async function runCleanseBatch(sheet, batchId) {
   const meta = getLineageMeta(batch.lineage);
   const thr = chief.flAi + diag.flCondMod - 10 + (chief.isBiologis ? 10 : 0);
   const roll = await (new Roll("1d100")).evaluate();
-  const res = cleanseVaultBatch(state, batchId, { rollVal: roll.total, threshold: thr });
+  const res = cleanseVaultBatch(state, batchId, { rollVal: roll.total, threshold: thr, unnatural: chief.unnaturalInt || 0 });
   if (!res.ok) return ui.notifications.warn(res.error);
   const outcome = res.success
     ? `Очистка успешна! Новая чистота: ${PROGENOID_PURITY[res.newPurity]?.label || res.newPurity}.`
@@ -561,22 +561,27 @@ export function openAddCohortDialog(sheet) {
               cur = consumeVaultUnits(cur, batchId, sets).state;
             }
           }
+          const dpGain = Number(ASCENSION_PROTOCOLS[protocol]?.dpGain) || 0;
           const cohort = {
             id: foundry.utils.randomID(),
             name: String(html.find("#ch-name").val() || "Когорта").trim(),
             lineage, secondaryLineage, protocol, recruits, geneSets: sets,
-            status: "queued", results: null, ts: Date.now()
+            status: "queued", results: null, graduatedCount: 0, ts: Date.now()
           };
           cur.cohorts.unshift(cohort);
           const linLabel = secondaryLineage && secondaryLineage !== lineage
             ? `${getLineageMeta(lineage).label} + ${getLineageMeta(secondaryLineage).label}`
             : getLineageMeta(lineage).label;
           cur = pushApothecarionLog(cur, {
-            kind: "cohort", tone: "ok",
+            kind: "cohort", tone: dpGain > 0 ? "warn" : "ok",
             title: `Сформирована когорта «${cohort.name}»`,
-            text: `${recruits} рекрутов, ${sets} компл. (${linLabel}).`
+            text: `${recruits} рекрутов, ${sets} компл. (${linLabel})${dpGain > 0 ? ` · Очки Осквернения +${dpGain}` : ""}.`
           });
           await persistApoState(sheet, cur);
+          if (dpGain > 0) {
+            const nextDp = (Number(sheet.actor.system?.defilement) || 0) + dpGain;
+            await sheet.actor.update({ "system.defilement": nextDp });
+          }
         }
       },
       cancel: { label: "Отмена" }
@@ -593,6 +598,7 @@ export async function runCohortCycle(sheet, cohortId) {
   const idx = cur.cohorts.findIndex(c => c.id === cohortId);
   if (idx < 0) return;
   const cohort = cur.cohorts[idx];
+  if (cohort.status === "completed") return ui.notifications.warn("Цикл этой когорты уже завершён.");
   const meta = getLineageMeta(cohort.lineage);
   const calc = calcOperationModifiers({
     protocolKey: cohort.protocol, age: 12,
@@ -609,7 +615,7 @@ export async function runCohortCycle(sheet, cohortId) {
   const returnQty = (r.unusedSets || 0) + (r.salvagedSets || 0);
   if (returnQty > 0) {
     next = addVaultBatch(next, {
-      lineage: done.lineage, kind: "organSet",
+      lineage: done.lineage, secondaryLineage: done.secondaryLineage || "", kind: "organSet",
       generation: done.protocol === "primaris" ? "primaris" : "firstborn",
       source: done.protocol === "raptor" ? "newborn" : "legionary",
       maturity: "16-90", purity: "stable", qty: returnQty,
@@ -629,10 +635,15 @@ export async function runCohortCycle(sheet, cohortId) {
 
 export async function graduateCohortBrother(sheet, cohortId) {
   const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
-  const c = cur.cohorts.find(x => x.id === cohortId);
+  const idx = cur.cohorts.findIndex(x => x.id === cohortId);
+  const c = idx >= 0 ? cur.cohorts[idx] : null;
   if (!c || !c.results?.survived) return ui.notifications.warn("В этой когорте нет выживших выпускников.");
+  const alreadyGrad = Math.max(0, Number(c.graduatedCount) || 0);
+  if (alreadyGrad >= c.results.survived) {
+    return ui.notifications.warn(`Все ${c.results.survived} выживших выпускников когорты «${c.name}» уже оформлены как Акторы.`);
+  }
   const fakeAsp = {
-    name: `Брат из «${c.name}»`,
+    name: `Брат #${alreadyGrad + 1} из «${c.name}»`,
     age: 18, lineage: c.lineage, secondaryLineage: c.secondaryLineage || "", protocol: c.protocol,
     lostOrgans: [], statPenalties: c.protocol === "raptor" ? { int: -5, fel: -5, wp: -10 } : {},
     corruption: ASCENSION_PROTOCOLS[c.protocol]?.corruptionGain || 0,
@@ -644,8 +655,11 @@ export async function graduateCohortBrother(sheet, cohortId) {
     alignment: sheet.actor.system?.crewIsChaos ? "heretic" : "loyalist"
   });
   const created = await Actor.create(payload);
-  created?.sheet?.render(true);
-  ui.notifications.info(`Создан Актор Астартес: ${created?.name}`);
+  if (!created) return;
+  cur.cohorts[idx] = { ...c, graduatedCount: alreadyGrad + 1 };
+  await persistApoState(sheet, cur);
+  created.sheet?.render(true);
+  ui.notifications.info(`Создан Актор Астартес: ${created.name} (${alreadyGrad + 1}/${c.results.survived})`);
 }
 
 export function openAddFarmDialog(sheet) {
@@ -734,7 +748,7 @@ export async function runHarvestFarm(sheet, farmId) {
   const meta = getLineageMeta(farm.lineage);
   const thr = chief.flAi + diag.flCondMod;
   const roll = await (new Roll("1d100")).evaluate();
-  const res = harvestGeneFarm(farm, { rollVal: roll.total, threshold: thr });
+  const res = harvestGeneFarm(farm, { rollVal: roll.total, threshold: thr, unnatural: chief.unnaturalInt || 0 });
   cur.farms[idx] = res.farm;
   let next = cur;
   if (res.batchSpec) next = addVaultBatch(next, res.batchSpec).state;
@@ -799,7 +813,10 @@ export async function runRubiconPrimaris(sheet) {
             const mr = await (new Roll("1d100")).evaluate();
             const fr = await (new Roll("1d100")).evaluate();
             rolls.push(mr, fr);
-            steps.push({ medRoll: mr.total, medThreshold: mT, flRoll: fr.total, flThreshold: fT });
+            steps.push({
+              medRoll: mr.total, medThreshold: mT, medUnnatural: chief.unnaturalInt || 0,
+              flRoll: fr.total, flThreshold: fT, flUnnatural: chief.unnaturalInt || 0
+            });
           }
           const ev = evaluateRubiconOperation(steps);
           const lines = ev.results.map(r =>
@@ -816,16 +833,21 @@ export async function runRubiconPrimaris(sheet) {
           } else {
             outcome = `СМЕРТЬ НА СТОЛЕ: ${patient.name} не пережил Рубикон Примарис.`;
           }
-          if (ev.allPass && autoApply && patient.isOwner) {
-            await patient.update({ "system.subrace": "primaris" });
-            const existing = new Set(patient.items.map(i => String(i.name || "").toLowerCase()));
-            const toCreate = (SUBRACE_DATA.primaris?.traits || [])
-              .filter(t => !existing.has(t.name.toLowerCase()))
-              .map(t => ({
-                name: t.name, type: "trait",
-                system: { benefit: t.benefit || "", hasRating: false, effects: t.effects || {}, source: "Примарис (Рубикон)" }
-              }));
-            if (toCreate.length) await patient.createEmbeddedDocuments("Item", toCreate);
+          if (ev.allPass && autoApply) {
+            if (patient.isOwner) {
+              await patient.update({ "system.subrace": "primaris" });
+              const existing = new Set(patient.items.map(i => String(i.name || "").toLowerCase()));
+              const toCreate = (SUBRACE_DATA.primaris?.traits || [])
+                .filter(t => !existing.has(t.name.toLowerCase()))
+                .map(t => ({
+                  name: t.name, type: "trait",
+                  system: { benefit: t.benefit || "", hasRating: false, effects: t.effects || {}, source: "Примарис (Рубикон)" }
+                }));
+              if (toCreate.length) await patient.createEmbeddedDocuments("Item", toCreate);
+            } else {
+              outcome += " (⚠ Нет прав на лист пациента — ГМ должен перевести в Примарис вручную.)";
+              ui.notifications.warn(`Нет прав на изменение листа ${patient.name} — попросите ГМа применить Рубикон Примарис.`);
+            }
           }
           const cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
           const logged = pushApothecarionLog(cur, { kind: "rubicon", tone, title: `Рубикон Примарис: ${patient.name}`, text: outcome });
@@ -872,20 +894,24 @@ export async function openRestoreOrganDialog(sheet) {
           const batchId = String(html.find("#ro-batch").val() || "");
           const thr = Number(html.find("#ro-thr").val()) || 0;
           const roll = await (new Roll("1d100")).evaluate();
-          const test = evalTest(roll.total, thr);
+          const test = evalTest(roll.total, thr, { unnatural: chief.unnaturalInt || 0 });
           let cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
           if (batchId) cur = consumeVaultUnits(cur, batchId, 1).state;
           const orgName = GENE_ORGAN_BY_ID[organId]?.name || organId;
           let outcome = "";
           if (test.success) {
-            const nextLost = lost.filter(x => x !== organId);
+            const freshLost = Array.isArray(patient.system?.geneSeed?.lost) ? patient.system.geneSeed.lost : [];
+            const nextLost = freshLost.filter(x => x !== organId);
             if (patient.isOwner) {
               await patient.update({ "system.geneSeed.lost": nextLost });
               if (organId === "betcher" && !patient.items.some(i => i.getFlag("warhammer-dbc", "geneOrgan") === "betcher")) {
                 await patient.createEmbeddedDocuments("Item", [betcherSpitData()]);
               }
+              outcome = `Успех (${test.deg} усп.): орган «${orgName}» успешно пересажен и функционирует!`;
+            } else {
+              outcome = `Успех (${test.deg} усп.): орган «${orgName}» пересажен (⚠ нет прав на лист пациента — ГМ должен снять утрату вручную).`;
+              ui.notifications.warn(`Нет прав на редактирование ${patient.name} — ГМ должен обновить утраченные органы вручную.`);
             }
-            outcome = `Успех (${test.deg} усп.): орган «${orgName}» успешно пересажен и функционирует!`;
           } else {
             outcome = `Провал (${test.deg} пров.): трансплантация «${orgName}» не прижилась (орган утрачен).`;
           }
@@ -973,9 +999,10 @@ export async function openChimericGraftDialog(sheet) {
           }
           const thr = Number(html.find("#cg-thr").val()) || 0;
           const roll = await (new Roll("1d100")).evaluate();
-          const test = evalTest(roll.total, thr);
+          const test = evalTest(roll.total, thr, { unnatural: chief.unnaturalInt || 0 });
           const corRoll = await (new Roll(test.success ? "1d5" : "1d10")).evaluate();
           const meta = getLineageMeta(lineage);
+          let ownerWarn = "";
           if (patient.isOwner) {
             const nextCor = (Number(patient.system?.corruption?.value) || 0) + corRoll.total;
             await patient.update({ "system.corruption.value": nextCor });
@@ -988,10 +1015,13 @@ export async function openChimericGraftDialog(sheet) {
                 }
               }]);
             }
+          } else {
+            ownerWarn = " (⚠ нет прав на лист пациента — ГМ внесёт Порчу и черту вручную)";
+            ui.notifications.warn(`Нет прав на редактирование ${patient.name} — ГМ должен внести изменения вручную.`);
           }
           const outcome = test.success
-            ? `Успех! Вживлён химерный орган (${meta.label}); пациент получил +${corRoll.total} Порчи.`
-            : `Провал! Орган отторгнут и погиб; пациент получил +${corRoll.total} Порчи.`;
+            ? `Успех! Вживлён химерный орган (${meta.label}); пациент получил +${corRoll.total} Порчи.${ownerWarn}`
+            : `Провал! Орган отторгнут и погиб; пациент получил +${corRoll.total} Порчи.${ownerWarn}`;
           cur = pushApothecarionLog(cur, { kind: "chimera", tone: test.success ? "ok" : "bad", title: `Химерная подсадка: ${patient.name}`, text: outcome });
           await persistApoState(sheet, cur);
           await postApoChat(sheet.actor, {
@@ -1064,7 +1094,8 @@ export async function openExtractProgenoidDialog(sheet) {
             facilityMed: diag.operational ? diag.medCondMod : 0,
             toolBonus: chief.toolBonus,
             reductorBonus: chief.reductorBonus,
-            extraMod
+            extraMod,
+            unnatural: chief.unnaturalInt || 0
           });
           let cur = normalizeApothecarionState(sheet.actor.system?.apothecarion);
           let outcome = "";

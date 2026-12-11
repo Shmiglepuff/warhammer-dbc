@@ -50,3 +50,21 @@
 .whv-movegrid { grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .whv-movegrid span { padding: 3px 6px; }
 .whv-movegrid b { font-size: calc(13px + var(--wfz2, 0px)); }
+.whv-shield.is-vs {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 6px; border-radius: 2px;
+  border: 1px solid rgba(98, 198, 240, 0.45); background: rgba(12, 34, 48, 0.65);
+  color: #bceeff; font-size: 10.5px;
+}
+.whv-vs-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px; padding: 0; border-radius: 2px; cursor: pointer;
+  border: 1px solid rgba(98, 198, 240, 0.5); background: rgba(0, 0, 0, 0.45);
+  color: #dff7ff; font-weight: 700; line-height: 1;
+}
+.whv-vs-btn:hover { border-color: #ffffff; background: rgba(98, 198, 240, 0.3); }
+.whs-flag.warn {
+  border-color: rgba(240, 178, 72, 0.7) !important;
+  background: rgba(102, 62, 12, 0.55) !important;
+  color: #ffe09e !important;
+}

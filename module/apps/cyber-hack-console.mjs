@@ -53,7 +53,10 @@ function buildTargetItemsHtml(targetActor) {
     if (cy.infoWard > 0) bits.push(`Инф.${cy.infoWard}`);
     if (cy.noosphereLinked) bits.push("Ноосф.");
     if (cy.scrapcode.state !== "none") bits.push(SCRAPCODE_STATES[cy.scrapcode.state]?.short || "Скрапкод");
-    if (cy.hacked.active) bits.push("Откл.");
+    if (cy.hacked.active) {
+      const mShort = cy.hacked.mode === "hijacked" ? "Перехв." : (cy.hacked.mode === "suppressed" ? "Изол." : (cy.hacked.mode === "unlocked" ? "Взлом." : "Откл."));
+      bits.push(mShort);
+    }
     if (cy.electronicSecurity !== "none") bits.push(`Эл.${cy.electronicSecurity}`);
     const suffix = bits.length ? ` [${bits.join(" · ")}]` : "";
     return `<option value="${esc(it.id)}">${esc(it.name)}${esc(suffix)}</option>`;
@@ -154,7 +157,7 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
         const isElec = methodKey === "electronic";
         q("#cyh-sec-row").style.display = (isElec || !targetActor) ? "" : "none";
         q("#cyh-x-wrap").style.display = method.variableX ? "" : "none";
-        q("#cyh-ward-wrap").style.display = (!isElec && !targetItem && methodKey !== "repairScrapcode") ? "" : "none";
+        q("#cyh-ward-wrap").style.display = (!targetItem && methodKey !== "repairScrapcode") ? "" : "none";
 
         // Если выбран предмет с заданной электронной защитой — подставляем её в селект.
         if (isElec && targetItem) {
@@ -185,7 +188,9 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
 
         // Живой предпросмотр порогов
         const prev = q("#cyh-preview");
+        const runBtn = dlg?.element?.querySelector?.("button[data-action='run'], .dialog-button.run");
         if (isElec) {
+          if (runBtn) runBtn.disabled = false;
           const itemWard = targetItem ? normalizeItemCyber(targetItem.system?.cyber).infoWard : manualWard;
           const sample = evaluateElectronicHack({ actor, securityKey: q("#cyh-sec").value || secKey, extraMod, rollValue: 50, manualWard: itemWard });
           const limLbl = sample.limitingSkill === "techUse" ? "Tech-Use" : "Security";
@@ -197,6 +202,7 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
             manualWard: targetItem ? null : manualWard,
             attackerRoll: 50, defenderRoll: 50
           });
+          if (runBtn) runBtn.disabled = Boolean(sample.blocked);
           if (sample.blocked) {
             prev.innerHTML = `<span class="is-bad">⛔ ${esc(sample.blockedReason)}</span>`;
           } else {
@@ -204,7 +210,8 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
               ? "Нужно 4+ Успехов (провал → +1 Усталость)"
               : `Защита: Инф./Зараж. ${sample.defenderAutoDos} Усп.${sample.defenderThreshold ? ` или встречный ≤ ${sample.defenderThreshold}%` : ""}`;
             const costTxt = sample.cogCost > 0 ? ` · Цена <b>${sample.cogCost} ⚙</b>` : "";
-            prev.innerHTML = `<span>Порог атакующего: <b>${sample.attackerThreshold}%</b>${costTxt}</span><small>${esc(defTxt)}</small>`;
+            const ironNote = sample.ironWarning ? `<small class="is-warn">⚠ ${esc(sample.ironWarning)}</small>` : "";
+            prev.innerHTML = `<span>Порог атакующего: <b>${sample.attackerThreshold}%</b>${costTxt}</span><small>${esc(defTxt)}</small>${ironNote}`;
           }
         }
         dlg?.setPosition?.({ height: "auto" });
@@ -272,8 +279,18 @@ export function openCyberHackConsole(actor, { defaultMethod = "" } = {}) {
 
           // Ветка B: Встречный Ноосферный взлом / Вокс / Скрапкод / Техзорцизм / Ремонт Скрапкода
           const method = HACK_METHODS[methodKey];
+          const precheck = evaluateOpposedCyberHack({
+            attacker: actor, defenderActor: targetActor, targetItem,
+            methodKey, xVal, extraMod,
+            manualWard: targetItem ? null : manualWard,
+            attackerRoll: 50, defenderRoll: 50
+          });
+          if (precheck.blocked) return ui.notifications?.warn(precheck.blockedReason);
           const cogCost = method.variableX ? xVal : (method.cogCost || 0);
-          if (cogCost > 0 && actor.system?.cognition) {
+          if (cogCost > 0) {
+            if (!actor.system?.cognition) {
+              return ui.notifications?.warn(`У персонажа нет запаса Когниции (нужно ${cogCost} ⚙).`);
+            }
             const curCog = Number(actor.system.cognition.value) || 0;
             if (curCog < cogCost) {
               return ui.notifications?.warn(`Недостаточно Когниции: нужно ${cogCost} ⚙, есть ${curCog} ⚙.`);

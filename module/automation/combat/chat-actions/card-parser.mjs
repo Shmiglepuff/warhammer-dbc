@@ -41,8 +41,13 @@ export function parseThresholdFromCardText(text) {
 /** Является ли карточка проваленным броском (перебросы вешаются ТОЛЬКО на провалы). */
 export function isFailedRollCard(card, cardKind = "", contentText = "") {
   if (!card || typeof card.querySelector !== "function") return false;
-  const hasFail = Boolean(card.querySelector(".roll-failure"));
-  const hasSuccess = Boolean(card.querySelector(".roll-success"));
+  const vKind = String(card.dataset?.whVerdictKind || "");
+  const hasFail = Boolean(card.querySelector(".roll-failure"))
+    || vKind === "fail" || vKind === "fumble"
+    || Boolean(card.querySelector(".wh-vx-well.is-fail, .wh-vx-well.is-fumble"));
+  const hasSuccess = Boolean(card.querySelector(".roll-success"))
+    || vKind === "ok" || vKind === "crit"
+    || Boolean(card.querySelector(".wh-vx-well.is-ok, .wh-vx-well.is-crit"));
   const txt = String(contentText || card.textContent || "");
 
   // Смешанные карточки «Конец Хода» могут содержать одновременно .roll-success и .roll-failure

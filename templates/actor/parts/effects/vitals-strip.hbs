@@ -22,7 +22,7 @@
       </svg>
     </div>
     <div class="bc-ecg-read">
-      <label class="bc-ecg-death" data-tooltip="Констатация смерти — остановить кардиомонитор"><input type="checkbox" class="bc-death-toggle" {{#if body.ecg.dead}}checked{{/if}}/><span>Смерть</span></label>
+      <label class="bc-ecg-death" data-tooltip="Констатация смерти — остановить кардиомонитор"><input type="checkbox" class="bc-death-toggle" {{#if body.ecg.deceased}}checked{{/if}}/><span>Смерть</span></label>
       <span class="bc-ecg-bpm">{{body.ecg.bpm}} <small>уд/мин</small></span>
     </div>
   </div>
@@ -41,7 +41,7 @@
       </div>
       <div class="bcx-ro bcx-ro-fat {{#if fatigueValue}}is-warn{{/if}}" data-tooltip="Усталость: −10 ко всем тестам, кроме T/Inf; на пороге T.b + W.b — потеря сознания">
         <span class="bcx-ro-k">Усталость</span>
-        <span class="bcx-ro-v"><b>{{fatigueValue}}</b><small>/{{fatigueThreshold}}</small></span>
+        <span class="bcx-ro-v"><b>{{fatigueValue}}</b><small>/{{fatigueMax}}</small></span>
         <span class="bcx-ro-bar"><i style="width:{{fatiguePct}}%"></i></span>
       </div>
       <div class="bcx-ro bcx-ro-tb" data-tooltip="Бонус Стойкости — входит в Поглощение каждой части тела">

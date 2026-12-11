@@ -120,7 +120,8 @@ export async function buildPsyDamageAndEffectsSections({
             <span>${hits > 1 ? `Попадание #${h + 1}` : "Урон"} (${esc(dtLabel)}${atk.sub ? `(${esc(atk.sub)})` : ""}, Проб. ${pen}): <b>${dmgRoll.total}</b></span>
             <button class="wh-apply-dmg-btn" type="button"
               data-damage="${dmgRoll.total}" data-penetration="${pen}"
-              data-damage-type="${esc(atk.damageType)}" data-subtype="${esc(atk.sub || "")}" data-hit-location="${esc(loc)}"
+              data-damage-type="${esc(atk.damageType)}" data-subtype="${esc(atk.sub || "")}" data-damage-subtype="${esc(atk.sub || "")}"
+              data-weapon-props="${esc(atkProps.map(p => p.key).join(","))}" data-hit-location="${esc(loc)}"
               data-weapon-name="${esc(item.name)}" data-attacker="${esc(actor.name)}"
               data-attacker-token="${esc(attackerTokenUuid)}"
               data-felling="${wpAuto.fellingRating}" data-primitive="${wpAuto.primitive ? 1 : 0}"

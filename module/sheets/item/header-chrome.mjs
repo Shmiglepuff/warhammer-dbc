@@ -303,9 +303,13 @@ export function buildItemHeader(item, { isEditable = false } = {}) {
 
   const ixSkin        = resolveItemSkin(it);
   const ixCanEditSkin = Boolean(globalThis.game?.user?.isGM && isEditable);
-  const isSkinnedModelType = it.type === "weapon" || it.type === "armor" || it.type === "forcefield";
-  const ixImg         = isSkinnedModelType
-    ? resolveSheetItemIcon(it, { skin: ixSkin.key })
+  const SKINNED_SHEET_TYPES = new Set([
+    "weapon", "armor", "forcefield", "psychicPower", "techPower", "navigatorPower",
+    "gear", "tool", "drug", "disease", "implant", "cybernetic", "mechadendrite",
+    "ammo", "weaponMod", "armorMod", "vehicleGear"
+  ]);
+  const ixImg         = SKINNED_SHEET_TYPES.has(it.type)
+    ? resolveSheetItemIcon(it, ixSkin.isCustom ? { skin: ixSkin.key } : {})
     : (it.type === "cargo" ? resolveCargoIcon(it) : (it.img || ""));
   const ixImgIsWeaponModel = (it.type === "weapon" && (isSystemWeaponIcon(it.img) || isSystemArmorIcon(it.img)))
     || ((it.type === "armor" || it.type === "forcefield") && isSystemArmorIcon(it.img));

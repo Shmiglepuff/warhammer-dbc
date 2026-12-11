@@ -2,13 +2,14 @@
 // Отрисовка HTML-контента диалога атаки (все пользовательские строки экранируются через esc).
 
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
-import { MELEE_TECHNIQUES } from "../../constants/combat.mjs";
+import { MELEE_TECHNIQUES, GRIPS, gripShortEffect } from "../../constants/combat.mjs";
 import { WEAPON_CLASSES } from "../../constants/items.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { WEAPON_PROPERTIES } from "../../constants/weapon-properties.mjs";
 import { _buildAmmoModString } from "../../helpers/utils.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { resolveHudWeaponIcon } from "../../helpers/hud-icons.mjs";
+import { computeAimBonus } from "./attack-calc.mjs";
 
 const sgn = (n) => (n > 0 ? `+${n}` : `${n}`);
 const splitLbl = (t) => { const i = t.indexOf(" ("); return i < 0 ? [t, ""] : [t.slice(0, i), t.slice(i + 2, -1)]; };
@@ -53,11 +54,11 @@ const makeMods = (arr) => arr.map(m => {
 export function renderAttackDialogContent(m) {
   const {
     actor, item, sys, techniqueOpts, forceMelee, isThrown, isMelee, charKey,
-    gripList, gripDef, atkProfile, attackNote,
+    gripList, primGrip, gripKey, gripDef, atkProfiles, profIdx, atkProfile, attackNote,
     loadedAmmo, ammoSys, wProps, wp, tCtx, wantShortBox, wantMaximal,
     stanceDef, stanceBonus, ammoAtkMod, extraAimMod, currentAiming,
     targets, targetTok, tgtActor, tgtIsVehicle, tgtDeathWorld, vehDef,
-    charVal, hasFatigue, fatiguePen, effMagMax,
+    charVal, hasFatigue, fatiguePen, effMagMax, effDmgDisp, effPenDisp,
     rofModes, csMod, aimTargets,
     tgtCond, tgtStance, tgtSize, effTgtSize, tgtHelpless, tgtNimble, tgtNimbleFx, postHoloRawSize,
     commonMods, specificMods, modConds, ammoConds, condModList,
@@ -215,6 +216,8 @@ export function renderAttackDialogContent(m) {
     </label>` : "";
   const rechargeWarnHtml = (!isMelee && sys.needsRecharge)
     ? `<div class="atk-recharge-warn">${rollIcon("bolt","#6fe6ff")}Оружие на подзарядке — стрельба раз в 2 хода.</div>` : "";
+  const emptyMagWarnHtml = (!isMelee && !isThrown && effMagMax > 0 && (Number(sys.magazineCur) || 0) <= 0)
+    ? `<div class="atk-recharge-warn">${rollIcon("warn","#ff6b6b")}Магазин пуст (0/${effMagMax}) — сначала перезарядите оружие!</div>` : "";
 
   const rofPills = rofModes.map((mm, i) => {
     const [title, note] = splitLbl(mm.label);
@@ -223,8 +226,9 @@ export function renderAttackDialogContent(m) {
       + `<span class="a3-mode-t">${esc(title)}${extra ? `<small>${esc(extra)}</small>` : ""}</span><b class="a3-mode-b">${mm.bonus ? sgn(mm.bonus) : "±0"}</b></label>`;
   }).join("");
 
-  const aimHalfVal = (wp.eldarAccurate ? 20 : 10) + extraAimMod;
-  const aimFullVal = (wp.eldarAccurate ? 40 : 20) + extraAimMod;
+  const initRofVal = rofModes[0]?.value || (isMelee ? "melee" : "single");
+  const aimHalfVal = computeAimBonus("half", wp, initRofVal, { extraAimMod });
+  const aimFullVal = computeAimBonus("full", wp, initRofVal, { extraAimMod });
   const aimingPills = (wp.eldarAccurate
     ? [["none", 0, "Нет"], ["half", aimHalfVal, `Полу → Полн. ${sgn(aimHalfVal)}`], ["full", aimFullVal, `Полное ×2 ${sgn(aimFullVal)}`]]
     : [["none", 0, "Нет"], ["half", aimHalfVal, `Полу ${sgn(aimHalfVal)}`], ["full", aimFullVal, `Полное ${sgn(aimFullVal)}`]]
@@ -234,9 +238,24 @@ export function renderAttackDialogContent(m) {
     return `<label class="a3-seg-i"${blocked ? ' data-tooltip="Поле цели блокирует Прицеливание (кроме дистанции «в упор»)"' : ""}><input type="radio" name="atk-aiming" value="${v}" data-bonus="${bon}" ${checked ? "checked" : ""} ${blocked ? "disabled" : ""}/><span>${esc(lbl)}</span></label>`;
   }).join("");
 
+  const gripSwitchHtml = (isMelee && gripList.length > 1)
+    ? `<div class="a3-switch-row" data-switch="grip"><span class="a3-switch-lbl">Хват</span><div class="a3-switch-pills">${gripList.map(gk => {
+        const gDef = GRIPS[gk];
+        const eff = gripShortEffect(gk, gk !== primGrip);
+        const on = gk === gripKey;
+        return `<button type="button" class="a3-sw-btn a3-grip-btn${on ? " is-on" : ""}" data-grip="${esc(gk)}" data-tooltip="${esc(gDef?.note || gDef?.label || gk)}"><b>${esc(gk)}</b><span>${esc(gDef?.label || gk)}</span>${eff ? `<em>${esc(eff)}</em>` : ""}</button>`;
+      }).join("")}</div></div>`
+    : "";
+  const profileSwitchHtml = atkProfiles.length > 0
+    ? `<div class="a3-switch-row" data-switch="profile"><span class="a3-switch-lbl">Профиль</span><div class="a3-switch-pills">`
+      + `<button type="button" class="a3-sw-btn a3-prof-btn${profIdx < 0 ? " is-on" : ""}" data-prof="-1"><b>Осн.</b><span>Базовый</span>${sys.damage ? `<em>${esc(sys.damage)}</em>` : ""}</button>`
+      + atkProfiles.map((pr, idx) => `<button type="button" class="a3-sw-btn a3-prof-btn${profIdx === idx ? " is-on" : ""}" data-prof="${idx}"><span>${esc(pr.label || `Профиль ${idx + 1}`)}</span>${pr.damage ? `<em>${esc(pr.damage)}</em>` : ""}</button>`).join("")
+      + `</div></div>`
+    : "";
   const gripHasEffect = gripDef && (gripDef.ws || gripDef.dmgFlat || (gripDef.addProps?.length) || gripDef.sbHalf);
-  const gripProfileNote = (atkProfile || gripHasEffect || gripList.length > 1)
-    ? `<div class="av-gripnote a3-note">${rollIcon("sword","#6fe6ff")}${attackNote}</div>` : "";
+  const gripProfileNote = `${gripSwitchHtml}${profileSwitchHtml}`
+    + ((atkProfile || gripHasEffect || gripList.length > 1)
+      ? `<div class="av-gripnote a3-note">${rollIcon("sword","#6fe6ff")}${attackNote}</div>` : "");
 
   const rangeBarHtml = rangeZones ? `<div class="a3-range" data-tooltip="Rng ${sys.range || atkRange} м${rngMult !== 1 ? ` ×${rngMult}` : ""}${rngAdd ? ` ${sgn(rngAdd)} м` : ""} = ${atkRange} м. В ближнем бою — в упор, но ±0.">
     ${rangeZones.zones.map(([k, n, d, mod]) => `<span class="a3-rz rz-${k}" data-rz="${k}" data-tooltip="Выбрать дистанцию: ${n}"><b>${mod}</b><small>${n}</small><em>${d}</em></span>`).join("")}</div>` : "";
@@ -330,7 +349,7 @@ export function renderAttackDialogContent(m) {
         <img class="a3-img" src="${esc(resolveHudWeaponIcon(item))}" alt=""/>
         <div class="a3-title">
           <div class="a3-name">${esc(nameRu)}</div>
-          <div class="a3-sub">${forceMelee ? "в упор / приклад" : esc(WEAPON_CLASSES[sys.weaponClass] || "")}${sys.damage ? ` · <b>${esc(sys.damage)}</b>` : ""}${sys.penetration ? ` · Пб ${sys.penetration}` : ""}${!isMelee && sys.range ? ` · ${sys.range} м` : ""}</div>
+          <div class="a3-sub">${forceMelee ? "в упор / приклад" : esc(WEAPON_CLASSES[sys.weaponClass] || "")}${effDmgDisp ? ` · <b>${esc(effDmgDisp)}</b>` : ""}${effPenDisp > 0 ? ` · Пб ${effPenDisp}` : ""}${!isMelee && (atkRange || sys.range) ? ` · ${atkRange || sys.range} м` : ""}</div>
           <div class="a3-badges">${stanceBonusNote}${ammoBadge}${fatigueBadge}${drugAtkBadge}</div>
         </div>
         <div class="a3-dial" data-tooltip="Итоговый порог теста">
@@ -342,7 +361,7 @@ export function renderAttackDialogContent(m) {
       <div class="a3-breakdown" id="atk-breakdown"></div>
       ${tgtCardHtml}
 
-      ${stanceWarn}${rechargeWarnHtml}${ammoDialogHtml}${wpDialogHtml}${gripProfileNote}
+      ${stanceWarn}${emptyMagWarnHtml}${rechargeWarnHtml}${ammoDialogHtml}${wpDialogHtml}${gripProfileNote}
 
       <div class="a3-grid">
         <section class="a3-col">
@@ -368,6 +387,7 @@ export function renderAttackDialogContent(m) {
       ${techTalentHtml}
       ${talentHtml}
 
+      <div class="a3-active-sit" id="a3-active-sit"></div>
       <details class="av-adv a3-adv">
         <summary>Ситуативные модификаторы<span class="av-adv-hint">— разверни, если нужны</span></summary>
         <div class="av-mod-block">

@@ -85,7 +85,7 @@ export function pinSocketPopup(el, slot) {
   };
 }
 
-export function openSheet(actor, tab = "main") {
+export function openSheet(actor, tab = "stats") {
   const sheet = actor?.sheet;
   if (!sheet) return;
   if (typeof sheet.activateLegacyTab === "function") {

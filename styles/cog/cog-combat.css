@@ -159,6 +159,39 @@
 .wh-cog .wpx-dmg em { font: calc(10px + var(--wfz, 0px)) var(--cog-font-label); color: var(--c-ffb38a); }
 .wh-cog .wpx-special { display: flex; flex-wrap: wrap; gap: 3px; }
 .wh-cog .wpx-special span { padding: 0 6px; font-size: calc(10px + var(--wfz, 0px)); line-height: 16px; color: var(--cog-brass-3); border: 1px solid rgba(var(--cr-b8924a), 0.35); background: rgba(var(--cr-b8924a), 0.07); }
+.wh-cog .wpx-switch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; }
+.wh-cog .wpx-sw-lbl {
+  font: 700 calc(9px + var(--wfz, 0px))/1 var(--cog-font-label);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--cog-phos-dim); margin-right: 2px;
+}
+.wh-cog .wpx-sw-btn {
+  display: inline-flex; align-items: center; gap: 3px;
+  height: 19px; padding: 0 6px; border-radius: 2px; cursor: pointer;
+  border: 1px solid rgba(var(--cr-b8924a), 0.36); background: rgba(0, 0, 0, 0.38);
+  color: #d4e0ea; font: 600 calc(10px + var(--wfz, 0px))/1 var(--cog-font-label);
+}
+.wh-cog .wpx-sw-btn em { font-style: normal; opacity: 0.78; color: var(--cog-amber); }
+.wh-cog .wpx-sw-btn:hover { border-color: var(--cog-amber); color: #fff5df; }
+.wh-cog .wpx-sw-btn.is-on {
+  border-color: var(--cog-phos); background: rgba(var(--cr-5fd39a), 0.22); color: #ffffff;
+}
+.wh-cog .wpx-card.is-recharge { border-color: rgba(240, 178, 72, 0.65); }
+.wh-cog .wpx-recharge-tag {
+  padding: 0 5px; border-radius: 2px;
+  border: 1px solid rgba(240, 178, 72, 0.65); background: rgba(112, 72, 12, 0.45);
+  color: #ffd88a; font: 700 calc(9.5px + var(--wfz, 0px))/1.4 var(--cog-font-label);
+}
+.wh-cog .wpx-cyb-tag {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 0 5px; border-radius: 2px;
+  border: 1px solid rgba(var(--cr-5fd39a), 0.45); background: rgba(14, 48, 36, 0.45);
+  color: #b4f7d8; font: 700 calc(9px + var(--wfz, 0px))/1.4 var(--cog-font-label);
+}
+.wh-cog .wpx-cyb-tag.is-hack,
+.wh-cog .wpx-cyb-tag.is-warn { border-color: rgba(240, 178, 72, 0.65); background: rgba(96, 62, 14, 0.45); color: #ffd98f; }
+.wh-cog .wpx-cyb-tag.is-scrap,
+.wh-cog .wpx-cyb-tag.is-bad,
+.wh-cog .wpx-cyb-tag.is-danger { border-color: rgba(235, 92, 82, 0.7); background: rgba(98, 22, 22, 0.5); color: #ffb4ab; }
 .wh-cog .wpx-ammo { display: flex; align-items: center; gap: 6px; }
 .wh-cog.wh-cog.wh-holo .wpx-ammo select { flex: 1 1 auto; min-width: 0; height: 22px; font-size: calc(11px + var(--wfz, 0px)); }
 .wh-cog .wpx-noammo { flex: 1; font-size: calc(10.5px + var(--wfz, 0px)); color: var(--cog-phos-dim); font-style: italic; }

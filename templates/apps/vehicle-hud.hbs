@@ -16,6 +16,8 @@
         {{#if struct.crit}}<span class="whs-flag crit" data-tooltip="Критический урон">✚{{struct.crit}}</span>
         {{else if struct.dead}}<span class="whs-flag crit">УНИЧТОЖЕНА</span>
         {{else if halfWrecked}}<span class="whs-flag crit">ПОЛУРАЗР.</span>{{/if}}
+        {{#if onFire}}<span class="whs-flag crit" data-tooltip="Пожар на борту"><i class="fa-solid fa-fire"></i> ОГОНЬ</span>{{/if}}
+        {{#if brokenTracks}}<span class="whs-flag warn" data-tooltip="Повреждение ходовой (−{{move.spdDamage}} SPD)"><i class="fa-solid fa-link-slash"></i> ХОДОВАЯ</span>{{/if}}
       </div>
       <div class="whx-segs whs-segs" style="--wc:{{struct.color}}">{{#each struct.segs as |sg|}}<i class="{{#if sg.on}}on{{/if}}"></i>{{/each}}</div>
     </div>
@@ -34,6 +36,7 @@
       <span data-tooltip="Полный ход, м"><small>ПОЛН</small><b>{{move.full}}</b></span>
     </div>
     {{#if deflector}}<div class="whv-shield" data-tooltip="Щит-дефлектор: попадание отражается на 1d100 ≤ {{deflector}}"><i class="fa-solid fa-shield"></i> Дефлектор 1–{{deflector}}</div>{{/if}}
+    {{#if voidShields}}<div class="whv-shield is-vs" data-tooltip="Пустотные щиты техники: сбить / восстановить"><i class="fa-solid fa-circle-radiation"></i> Щиты <button type="button" class="whv-vs-btn" data-vs-delta="-1">−</button><b>{{voidShields.count}}/{{voidShields.max}}</b><button type="button" class="whv-vs-btn" data-vs-delta="1">+</button></div>{{/if}}
     {{#if holo}}<div class="whv-shield warp" data-tooltip="Голополе: стрельба дальше «в упор» −20; Size −2; нет Прицеливания/Избирательных"><i class="fa-solid fa-wand-sparkles"></i> Голополе −20</div>{{/if}}
     {{#if flicker}}<div class="whv-shield warp" data-tooltip="Мерцающие Поля: стрелковые атаки дальше «в упор» −20"><i class="fa-solid fa-wand-sparkles"></i> Мерцание −20</div>{{/if}}
   </div>
@@ -50,11 +53,11 @@
           <img class="whv-gun-img noborder" src="{{w.img}}" alt=""/>
           <span class="whs-gun-body"><span class="whs-gun-n">{{w.name}}</span><span class="whs-gun-m">{{w.damage}} · Пр {{w.pen}}{{#unless w.isMelee}} · {{w.range}}м{{/unless}}</span></span>
         </button>
-        {{#unless w.isMelee}}
+        {{#if w.canReload}}
         <a class="whv-mag" data-vreload="{{w.id}}" data-tooltip="Перезарядить из боекомплекта (БК {{w.reloads}})">
           <span class="whv-mag-bar"><i style="--h:{{w.magPct}}%"></i></span><b>{{w.cur}}</b><i class="fa-solid fa-rotate"></i>
         </a>
-        {{/unless}}
+        {{/if}}
       </div>
       {{/each}}
     </div>
@@ -64,6 +67,7 @@
   {{!-- ── Командование ── --}}
   <div class="whx-cell whs-cmd whv-cmd">
     <div class="whs-acts whv-acts">
+      <button type="button" data-veh-act="swerve"  {{#if swerveDisabled}}disabled{{/if}} data-tooltip="Вираж (Operate {{signedNum move.swerve}})"><i class="fa-solid fa-route"></i><span>Вираж</span></button>
       <button type="button" data-veh-act="ram"     data-tooltip="Таран"><i class="fa-solid fa-truck-monster"></i><span>Таран</span></button>
       <button type="button" data-veh-act="terrain" data-tooltip="Трудный ландшафт — тест Operate"><i class="fa-solid fa-mountain"></i><span>Ландшафт</span></button>
       <button type="button" data-veh-act="repair"  data-tooltip="Ремонт"><i class="fa-solid fa-wrench"></i><span>Ремонт</span></button>
@@ -73,12 +77,13 @@
       <a class="whx-tab {{#if states.length}}alert{{/if}} {{#if (eq drawer 'vstate')}}active{{/if}}" data-drawer="vstate" data-tooltip="Поломки и эффекты"><i class="fa-solid fa-screwdriver-wrench"></i><span>Поломки</span>{{#if states.length}}<b class="whx-badge">{{states.length}}</b>{{/if}}</a>
       <a class="whx-tab {{#if (eq drawer 'vmove')}}active{{/if}}" data-drawer="vmove" data-tooltip="Ходовая и манёвр"><i class="fa-solid fa-gauge-high"></i><span>Ход</span></a>
       <a class="whx-tab {{#if (eq drawer 'vrules')}}active{{/if}}" data-drawer="vrules" data-tooltip="Особые свойства, черты, опции и снаряжение ({{rulesTotal}})"><i class="fa-solid fa-bolt"></i><span>Свойства</span>{{#if rulesTotal}}<b class="whv-cnt">{{rulesTotal}}</b>{{/if}}</a>
+      <a class="whx-tab" data-toggle-hotbar data-tooltip="Показать / скрыть панель макросов Foundry"><i class="fa-solid fa-table-cells"></i></a>
     </div>
   </div>
 
   {{!-- ═════ Выдвижные панели ═════ --}}
   <div class="whx-drawer" data-panel="vcrew">
-    <div class="whx-dr-h"><i class="fa-solid fa-users"></i>ЭКИПАЖ<small>{{crewFilled}} из {{stations.length}} мест занято</small></div>
+    <div class="whx-dr-h"><i class="fa-solid fa-users"></i>ЭКИПАЖ<small>{{crewFilled}} из {{stations.length}} мест занято</small><a class="whx-dr-close" data-drawer-close data-tooltip="Закрыть">✕</a></div>
     <div class="whv-crew">
       {{#each stations as |s|}}
       <div class="whv-st {{#if s.occupied}}on{{/if}}">
@@ -91,14 +96,14 @@
   </div>
 
   <div class="whx-drawer" data-panel="vstate">
-    <div class="whx-dr-h"><i class="fa-solid fa-screwdriver-wrench"></i>ПОЛОМКИ И ЭФФЕКТЫ<small>отметить новые — на листе</small></div>
+    <div class="whx-dr-h"><i class="fa-solid fa-screwdriver-wrench"></i>ПОЛОМКИ И ЭФФЕКТЫ<small>отметить новые — на листе</small><a class="whx-dr-close" data-drawer-close data-tooltip="Закрыть">✕</a></div>
     {{#each states as |s|}}
     <div class="whs-pen {{#if (eq s.kind 'effect')}}mutiny{{/if}}"><b>{{#if (eq s.kind 'effect')}}ЭФФЕКТ{{else}}ПОЛОМКА{{/if}}</b><span>{{s.label}}{{#if s.note}} — {{s.note}}{{/if}} <a class="whs-mini" data-state-del="{{s.id}}" data-tooltip="Снять">✕</a></span></div>
     {{else}}<div class="whx-dr-empty">Повреждений нет — машина в строю.</div>{{/each}}
   </div>
 
   <div class="whx-drawer" data-panel="vmove">
-    <div class="whx-dr-h"><i class="fa-solid fa-gauge-high"></i>ХОДОВАЯ<small>{{move.chassis}}</small></div>
+    <div class="whx-dr-h"><i class="fa-solid fa-gauge-high"></i>ХОДОВАЯ<small>{{move.chassis}}</small><a class="whx-dr-close" data-drawer-close data-tooltip="Закрыть">✕</a></div>
     <div class="whs-stats whv-movegrid">
       <span><small>ЭФФ. SPD</small><b>{{move.spd}}</b></span>
       <span><small>МАЛЫЙ ХОД</small><b>{{move.small}} м</b></span>
@@ -111,7 +116,7 @@
   </div>
 
   <div class="whx-drawer" data-panel="vrules">
-    <div class="whx-dr-h"><i class="fa-solid fa-bolt"></i>СВОЙСТВА МАШИНЫ<small>{{rulesTotal}} записей</small><a class="whx-dr-link" data-veh-open><i class="fa-solid fa-arrow-up-right-from-square"></i> Лист</a></div>
+    <div class="whx-dr-h"><i class="fa-solid fa-bolt"></i>СВОЙСТВА МАШИНЫ<small>{{rulesTotal}} записей</small><a class="whx-dr-link" data-veh-open><i class="fa-solid fa-arrow-up-right-from-square"></i> Лист</a><a class="whx-dr-close" data-drawer-close data-tooltip="Закрыть">✕</a></div>
     {{#if rulesTotal}}
       {{#if specialRules.length}}
       <div class="whv-rules-sec">

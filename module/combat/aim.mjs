@@ -107,7 +107,12 @@ export function beginTargeting(actor, weapon, onPick, label = "", onEnd = null) 
   const noTarget = (ev) => {
     ev?.preventDefault?.();
     ev?.stopPropagation?.();
-    game.user.targets.forEach(t => t.setTarget(false, { releaseOthers: false, groupSelection: true }));
+    if (typeof game.user?.updateTokenTargets === "function") {
+      game.user.updateTokenTargets([]);
+    } else {
+      const list = [...(game.user?.targets ?? [])];
+      list.forEach((t, i) => t.setTarget(false, { releaseOthers: false, groupSelection: i < list.length - 1 }));
+    }
     endTargeting();
     onPick?.(null);
   };

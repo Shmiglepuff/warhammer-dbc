@@ -20,6 +20,7 @@ import {
   FLAG_ABLATIVE,
   FLAG_AE_USED,
   FLAG_UNDO,
+  enqueueActorLayerOp,
   generateId,
   normalizeLayer,
   getAblativeLayers,
@@ -259,6 +260,7 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
   if (lockKey) _undoInFlight.add(lockKey);
 
   try {
+    return await enqueueActorLayerOp(actor, async () => {
     let snapshot = null;
     let nextUndoRing = null;
 
@@ -409,6 +411,7 @@ export async function undoDamageFromSnapshot(actor, snapshotOrId, opts = {}) {
       clearedDead,
       clearedDefeated
     };
+    });
   } finally {
     if (lockKey) _undoInFlight.delete(lockKey);
   }

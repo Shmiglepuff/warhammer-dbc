@@ -32,7 +32,7 @@ import {
 import { isShipNodeDown } from "../constants/ship.mjs";
 import { SKILL_RANKS } from "../constants/characteristics.mjs";
 import { RACES, SUBRACE_DATA } from "../constants/races.mjs";
-import { evalTest } from "./test.mjs";
+import { evalTest, unnaturalRating } from "./test.mjs";
 import { betcherSpitData } from "./physiology.mjs";
 
 const NS = "warhammer-dbc";
@@ -221,6 +221,7 @@ export function resolveChiefApothecary(shipActor, resolver = null) {
       medInt: 35, medAg: 35, medRank: "untrained", medBonus: -20,
       flAi: 25, flRank: "untrained", flBonus: -20,
       chymist: 25, toolBonus: 0, reductorBonus: 0,
+      unnaturalInt: 0, unnaturalAg: 0,
       hasNarthecium: false, hasChirurgeon: false, hasReductor: false,
       hasMedMastery: false, hasFlMastery: false,
       hasLegionSurgery: false, isConsortium: false, isBiologis: false, isFlayer: false,
@@ -279,6 +280,8 @@ export function resolveChiefApothecary(shipActor, resolver = null) {
     medInt, medAg, medRank: medSk.rank || "untrained", medBonus: medB,
     flAi, flRank: flEntry?.rank || "untrained", flBonus: flB,
     chymist, toolBonus, reductorBonus,
+    unnaturalInt: unnaturalRating(off, "int"),
+    unnaturalAg: unnaturalRating(off, "ag"),
     hasNarthecium, hasChirurgeon, hasReductor,
     hasMedMastery, hasFlMastery,
     hasLegionSurgery, isConsortium, isBiologis, isFlayer,
@@ -835,12 +838,13 @@ export function screenAspirant(aspirant, { rollVal, threshold, incompatD10, unna
 
   if (test.success) {
     a.screened = true;
+    a.screenFailed = false;
     a.compatible = !isIncompatible;
-    a.status = isIncompatible ? "dead" : "active"; // отбракован как несовместимый
-    if (isIncompatible) a.status = "rejected";
+    a.status = isIncompatible ? "rejected" : "active";
   } else {
-    // Скрининг провален — несовместимость скрыта до Операции 1!
-    a.screened = false;
+    // Скрининг провален — попытка исчерпана, несовместимость остаётся скрытой до Операции 1!
+    a.screened = true;
+    a.screenFailed = true;
     a.compatible = !isIncompatible;
     a.status = "active";
   }
@@ -1035,9 +1039,9 @@ export function resolveCohortRun(cohort, {
   // Шаг 2: Прогон имплантации (вероятность прохождения зависит от пределов Medicae и FL(AI)).
   const pMed = Math.max(0.05, Math.min(0.95, medThreshold / 100));
   const pFl  = Math.max(0.05, Math.min(0.95, flThreshold / 100));
-  // Для 4 ключевых опасных этапов или единого сложного теста:
+  // Для 4 ключевых опасных этапов или единого сложного теста (отсев rejPct уже выполнен на Шаге 1):
   const passChance = proto.fastSingleTest
-    ? (pMed * pFl * (1 - rejPct / 100))
+    ? (pMed * pFl)
     : Math.pow(pMed * pFl, 2.2);
 
   let survived = 0;
@@ -1114,7 +1118,9 @@ export function buildAstartesActorData(aspirant, { shipName = "", alignment = "l
   for (const [k, baseVal] of Object.entries(raceDef.chars || {
     ws: 30, bs: 30, s: 30, t: 30, ag: 30, int: 30, per: 30, wp: 30, fel: 30, inf: 19
   })) {
-    const valMod = (meta.muts?.val?.[k] || 0) + (Number(pen[k]) || 0);
+    // Модификаторы характеристик линии легиона (meta.muts.val) автоматически применяются производными
+    // данными персонажа через physiology(actor), поэтому в base кладём только штрафы протокола/операций.
+    const valMod = Number(pen[k]) || 0;
     characteristics[k] = { base: Math.max(10, baseVal + valMod) };
   }
 

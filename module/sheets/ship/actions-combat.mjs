@@ -485,15 +485,20 @@ export function bindCombatActionsListeners(sheet, html) {
     if (next !== now) sheet.actor.update({ "system.hullIntegrity.value": next });
   }, { passive: false }));
 
-  // Инициатива: 1d10 + бонус DT корабля.
+  // Инициатива: 1d10 + бонус DT корабля (при активном бое — через трекер).
   html.find(".ship-init-roll").click(async () => {
-    const dt = sheet.actor.system.derived?.chars?.detection || 0;
-    const r  = await (new Roll(`1d10 + ${dt}`)).evaluate();
+    if (game.combat && typeof sheet.actor.rollInitiative === "function") {
+      await sheet.actor.rollInitiative({ createCombatants: true });
+      return;
+    }
+    const dt = Number(sheet.actor.system.derived?.dt ?? sheet.actor.system.derived?.chars?.detection) || 0;
+    const dtBonus = Math.floor(Math.max(0, dt) / 10);
+    const r  = await (new Roll(`1d10 + ${dtBonus}`)).evaluate();
     const rollMode = chatMode();
     await ChatMessage.create(applyChatMode({
       speaker: ChatMessage.getSpeaker({ actor: sheet.actor }),
       content: `<div class="wh-roll-result"><div class="roll-header">Инициатива корабля</div>
-        <div class="roll-dice">1d10 + DT ${dt} = <b>${r.total}</b></div></div>`,
+        <div class="roll-dice">1d10 + DT.b ${dtBonus} (DT ${dt}) = <b>${r.total}</b></div></div>`,
       rolls: [r], sound: CONFIG.sounds.dice
     }, rollMode));
   });
