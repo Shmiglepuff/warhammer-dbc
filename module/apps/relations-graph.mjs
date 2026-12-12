@@ -106,8 +106,44 @@ export class RelationsGraphApp extends BaseApp {
       globalThis.window?.removeEventListener?.("dragend", this._onWinDragEnd, true);
       this._onWinDragEnd = null;
     }
+    if (this._onKeyDown) {
+      globalThis.window?.removeEventListener?.("keydown", this._onKeyDown);
+      this._onKeyDown = null;
+    }
     if (_graphInstance === this) _graphInstance = null;
     return super.close(options);
+  }
+
+  async _createOrSelectLink(fromId, toId) {
+    if (!fromId || !toId || fromId === toId) return false;
+    const reg = loadRelationsRegistry();
+    const existing = reg.links.find(l =>
+      (l.fromId === fromId && l.toId === toId)
+      || (l.mutual && l.fromId === toId && l.toId === fromId)
+    );
+    if (existing) {
+      this.selectedEdgeId = existing.id;
+      this.selectedNodeId = "";
+      this.render();
+      return true;
+    }
+    this._pendingSelectPair = { fromId, toId };
+    const ok = await upsertRelationLink({ fromId, toId, kind: "contact", trust: 0, mutual: true });
+    if (!ok) {
+      this._pendingSelectPair = null;
+      return false;
+    }
+    const nextReg = loadRelationsRegistry();
+    const created = nextReg.links.find(l =>
+      (l.fromId === fromId && l.toId === toId) || (l.fromId === toId && l.toId === fromId)
+    );
+    if (created) {
+      this._pendingSelectPair = null;
+      this.selectedEdgeId = created.id;
+      this.selectedNodeId = "";
+      this.render();
+    }
+    return true;
   }
 
   setFocus(actorId, { edgeId = "", onlyCircle = false } = {}) {
@@ -173,6 +209,17 @@ export class RelationsGraphApp extends BaseApp {
     this._lastPositions = positions;
 
     // Поиск и подсветка выделенного узла/ребра
+    if (this._pendingSelectPair) {
+      const pp = this._pendingSelectPair;
+      const found = links.find(l =>
+        (l.fromId === pp.fromId && l.toId === pp.toId) || (l.fromId === pp.toId && l.toId === pp.fromId)
+      );
+      if (found) {
+        this.selectedEdgeId = found.id;
+        this.selectedNodeId = "";
+        this._pendingSelectPair = null;
+      }
+    }
     const q = this.searchQuery.trim().toLowerCase();
     const selNode = this.selectedNodeId && nodeIds.has(this.selectedNodeId) ? this.selectedNodeId : "";
     const selEdge = this.selectedEdgeId && links.some(l => l.id === this.selectedEdgeId) ? this.selectedEdgeId : "";
@@ -197,8 +244,8 @@ export class RelationsGraphApp extends BaseApp {
       const sub = [p.role, p.faction].filter(Boolean).join(" · ").slice(0, 36);
       const matchSearch = !q || `${p.name} ${p.role} ${p.faction}`.toLowerCase().includes(q);
       let dimmed = !matchSearch;
-      if (!dimmed && selNode && !selNeighbors.has(p.id)) dimmed = true;
-      if (!dimmed && selEdgeObj && p.id !== selEdgeObj.fromId && p.id !== selEdgeObj.toId) dimmed = true;
+      if (!dimmed && !this.connectMode && selNode && !selNeighbors.has(p.id)) dimmed = true;
+      if (!dimmed && !this.connectMode && selEdgeObj && p.id !== selEdgeObj.fromId && p.id !== selEdgeObj.toId) dimmed = true;
       return {
         ...p,
         x: pt.x,
@@ -307,6 +354,8 @@ export class RelationsGraphApp extends BaseApp {
         color: km.color,
         icon: km.icon,
         kindLabel: km.label,
+        kindShort: km.short,
+        kindOptions: RELATION_KINDS.map(k => ({ key: k.key, label: k.label, selected: k.key === selEdgeObj.kind })),
         trustLabel: trustLabel(selEdgeObj.trust),
         trustText: formatTrustSigned(selEdgeObj.trust),
         canEdit: canUserWriteLink(selEdgeObj.fromId, selEdgeObj.toId, rawReg, user, rawLink),
@@ -461,7 +510,22 @@ export class RelationsGraphApp extends BaseApp {
       this.render();
     });
     on("[data-act=connect-mode]", "click", () => {
-      this.connectMode = !this.connectMode;
+      if (this.connectMode) {
+        this.connectMode = false;
+        this.connectFromId = "";
+      } else {
+        this.connectMode = true;
+        const curActor = this.selectedNodeId ? globalThis.game?.actors?.get?.(this.selectedNodeId) : null;
+        const canStart = Boolean(
+          this.selectedNodeId
+          && (globalThis.game?.user?.isGM || (curActor && hasOwnerPerm(curActor, globalThis.game?.user)))
+        );
+        this.connectFromId = canStart ? this.selectedNodeId : "";
+      }
+      this.render();
+    });
+    on("[data-act=connect-cancel]", "click", () => {
+      this.connectMode = false;
       this.connectFromId = "";
       this.render();
     });
@@ -511,7 +575,16 @@ export class RelationsGraphApp extends BaseApp {
 
     // Действия инспектора
     on("[data-act=add-from-node]", "click", e => {
-      openRelationLinkDialog({ fromActorId: e.currentTarget.dataset.nid || "" });
+      const nid = e.currentTarget.dataset.nid || "";
+      if (!nid) return;
+      if (this.connectMode && this.connectFromId === nid) {
+        this.connectMode = false;
+        this.connectFromId = "";
+      } else {
+        this.connectMode = true;
+        this.connectFromId = nid;
+      }
+      this.render();
     });
     on("[data-act=open-sheet]", "click", e => {
       const a = globalThis.game?.actors?.get?.(e.currentTarget.dataset.nid || "");
@@ -556,6 +629,40 @@ export class RelationsGraphApp extends BaseApp {
       const link = reg.links.find(l => l.id === eid);
       if (!link) return;
       await upsertRelationLink({ ...link, trust: val });
+    });
+    on("[data-act=set-edge-kind]", "change", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const kind = e.currentTarget.value || "contact";
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (!link || link.kind === kind) return;
+      await upsertRelationLink({ ...link, kind });
+    });
+    on("[data-act=set-edge-label]", "change", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const label = String(e.currentTarget.value || "").trim().slice(0, 140);
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (!link || link.label === label) return;
+      await upsertRelationLink({ ...link, label });
+    });
+    on("[data-act=set-edge-label]", "keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); }
+    });
+    on("[data-act=toggle-mutual]", "click", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (!link) return;
+      await upsertRelationLink({ ...link, mutual: !link.mutual });
+    });
+    on("[data-act=toggle-secret]", "click", async e => {
+      if (!globalThis.game?.user?.isGM) return;
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (!link) return;
+      await upsertRelationLink({ ...link, gmHidden: !link.gmHidden });
     });
 
     // Клик по рёбрам (линия + закреплённая на ней подпись внутри одного <g class="rg-edge">)
@@ -652,7 +759,7 @@ export class RelationsGraphApp extends BaseApp {
         const wy = Math.round((ev.clientY - rect.top - this.panY) / this.zoom);
 
         if (hitNodeId && hitNodeId !== dropped.id) {
-          // Сбросили прямо на другой узел — ставим рядом (если ещё нет позиции) и сразу открываем диалог связи!
+          // Сбросили прямо на другой узел — ставим рядом (если ещё нет позиции) и сразу создаём связь!
           if (!this._lastPositions[dropped.id]) {
             const tp = this._lastPositions[hitNodeId] || { x: wx, y: wy };
             const nx = Math.round(tp.x + 190);
@@ -661,9 +768,7 @@ export class RelationsGraphApp extends BaseApp {
             await saveRelationsLayout({ [dropped.id]: { x: nx, y: ny, pinned: true } });
           }
           if (this.onlyFocusCircle) this.onlyFocusCircle = false;
-          this.selectedNodeId = dropped.id;
-          this.selectedEdgeId = "";
-          openRelationLinkDialog({ fromActorId: hitNodeId, toActorId: dropped.id });
+          await this._createOrSelectLink(hitNodeId, dropped.id);
           return;
         }
 
@@ -695,11 +800,71 @@ export class RelationsGraphApp extends BaseApp {
       this._applyStageTransform(root);
     }, { passive: false });
 
+    // Живая пунктирная линия предпросмотра при протягивании связи к целевому узлу + отмена по Esc/ПКМ
+    const wirePreview = root.querySelector(".rg-wire-preview");
+    let hoverTargetEl = null;
+    const clearWirePreview = () => {
+      if (wirePreview) wirePreview.setAttribute("d", "");
+      if (hoverTargetEl) {
+        hoverTargetEl.classList.remove("is-conn-target");
+        hoverTargetEl = null;
+      }
+    };
+    if (this._onKeyDown) {
+      globalThis.window?.removeEventListener?.("keydown", this._onKeyDown);
+    }
+    this._onKeyDown = (ev) => {
+      if (ev.key === "Escape" && this.connectMode) {
+        this.connectMode = false;
+        this.connectFromId = "";
+        clearWirePreview();
+        this.render();
+      }
+    };
+    globalThis.window?.addEventListener?.("keydown", this._onKeyDown);
+
+    if (this.connectMode && this.connectFromId && wirePreview) {
+      vp.addEventListener("pointermove", (ev) => {
+        if (!this.connectMode || !this.connectFromId) return;
+        const src = this._lastPositions[this.connectFromId];
+        if (!src) return;
+        const hitNode = ev.target?.closest?.(".rg-node[data-node-id]");
+        const targetId = hitNode?.dataset?.nodeId || "";
+        const validTarget = Boolean(targetId && targetId !== this.connectFromId);
+        if (hoverTargetEl && hoverTargetEl !== (validTarget ? hitNode : null)) {
+          hoverTargetEl.classList.remove("is-conn-target");
+          hoverTargetEl = null;
+        }
+        let tx, ty;
+        if (validTarget && this._lastPositions[targetId]) {
+          hoverTargetEl = hitNode;
+          hoverTargetEl.classList.add("is-conn-target");
+          tx = this._lastPositions[targetId].x;
+          ty = this._lastPositions[targetId].y;
+        } else {
+          const rect = vp.getBoundingClientRect();
+          tx = (ev.clientX - rect.left - this.panX) / this.zoom;
+          ty = (ev.clientY - rect.top - this.panY) / this.zoom;
+        }
+        const c = _edgeCurve(src.x, src.y, tx, ty, 16);
+        wirePreview.setAttribute("d", c.path);
+      });
+      vp.addEventListener("pointerleave", clearWirePreview);
+      vp.addEventListener("contextmenu", (ev) => {
+        if (!this.connectMode) return;
+        ev.preventDefault();
+        this.connectMode = false;
+        this.connectFromId = "";
+        clearWirePreview();
+        this.render();
+      });
+    }
+
     let panDrag = null;
     vp.addEventListener("pointerdown", (ev) => {
       clearDropHighlight();
       if (ev.button !== 0 && ev.button !== 1) return;
-      if (ev.target.closest(".rg-node, .rg-elbl-g, .rg-zoom-hud")) return;
+      if (ev.target.closest(".rg-node, .rg-elbl-g, .rg-zoom-hud, .rg-conn-hint")) return;
       panDrag = { sx: ev.clientX, sy: ev.clientY, px: this.panX, py: this.panY, moved: false };
       vp.classList.add("is-panning");
       vp.setPointerCapture?.(ev.pointerId);
@@ -719,10 +884,17 @@ export class RelationsGraphApp extends BaseApp {
       panDrag = null;
       vp.classList.remove("is-panning");
       try { vp.releasePointerCapture?.(ev.pointerId); } catch { /* ignore */ }
-      if (!wasMoved && (this.selectedNodeId || this.selectedEdgeId)) {
-        this.selectedNodeId = "";
-        this.selectedEdgeId = "";
-        this.render();
+      if (!wasMoved) {
+        if (this.connectMode) {
+          this.connectMode = false;
+          this.connectFromId = "";
+          clearWirePreview();
+          this.render();
+        } else if (this.selectedNodeId || this.selectedEdgeId) {
+          this.selectedNodeId = "";
+          this.selectedEdgeId = "";
+          this.render();
+        }
       }
     };
     vp.addEventListener("pointerup", endPan);
@@ -826,14 +998,16 @@ export class RelationsGraphApp extends BaseApp {
             this.connectFromId = d.nid;
             this.render();
           } else if (this.connectFromId === d.nid) {
+            this.connectMode = false;
             this.connectFromId = "";
+            clearWirePreview();
             this.render();
           } else {
             const fromId = this.connectFromId;
             this.connectMode = false;
             this.connectFromId = "";
-            this.render();
-            openRelationLinkDialog({ fromActorId: fromId, toActorId: d.nid });
+            clearWirePreview();
+            await this._createOrSelectLink(fromId, d.nid);
           }
           return;
         }

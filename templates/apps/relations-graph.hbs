@@ -75,6 +75,7 @@
               </g>
             </g>
             {{/each}}
+            <path class="rg-wire-preview" d=""/>
           </g>
         </svg>
 
@@ -106,6 +107,13 @@
       {{/if}}
 
       <div class="rg-drop-hint" aria-hidden="true">Отпустите персонажа, чтобы разместить на карте связей</div>
+      {{#if connectMode}}
+      <div class="rg-conn-hint">
+        <i class="fa-solid fa-link" aria-hidden="true"></i>
+        <span>{{#if connectFromName}}Кликните по второму узлу, чтобы связать с «{{connectFromName}}»{{else}}Кликните по первому узлу, затем по второму{{/if}}</span>
+        <button type="button" class="cg-raw rg-conn-cancel" data-act="connect-cancel" data-tooltip="Отменить режим связывания (Esc)"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      {{/if}}
       <div class="rg-zoom-hud">
         <button type="button" class="cg-raw" data-act="zoom-out" data-tooltip="Уменьшить"><i class="fa-solid fa-minus"></i></button>
         <span class="rg-zoom-pct">{{zoomPct}}%</span>
@@ -147,7 +155,7 @@
 
         <div class="rg-insp-acts">
           {{#if selectedNode.canAddLink}}
-          <button type="button" class="cg-raw rg-ibtn is-accent" data-act="add-from-node" data-nid="{{selectedNode.id}}"><i class="fa-solid fa-plus"></i> Связь</button>
+          <button type="button" class="cg-raw rg-ibtn is-accent {{#if selectedNode.connectSource}}is-on{{/if}}" data-act="add-from-node" data-nid="{{selectedNode.id}}" data-tooltip="Протянуть связь от этого узла кликом по другому персонажу на карте"><i class="fa-solid {{#if selectedNode.connectSource}}fa-xmark{{else}}fa-plus{{/if}}"></i> {{#if selectedNode.connectSource}}Отмена{{else}}Связь{{/if}}</button>
           {{/if}}
           {{#if selectedNode.canOpenSheet}}
           <button type="button" class="cg-raw rg-ibtn" data-act="open-sheet" data-nid="{{selectedNode.id}}"><i class="fa-solid fa-id-card"></i> Лист</button>
@@ -193,10 +201,38 @@
           </button>
         </div>
 
+        {{#if selectedEdge.canEdit}}
+        <div class="rg-edge-quick">
+          <label class="rg-eq-fld">
+            <span class="rg-insp-h">Тип отношений</span>
+            <select class="rg-kind-sel" data-act="set-edge-kind" data-edge-id="{{selectedEdge.id}}">
+              {{#each selectedEdge.kindOptions as |ko|}}
+              <option value="{{ko.key}}" {{#if ko.selected}}selected{{/if}}>{{ko.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="rg-eq-fld">
+            <span class="rg-insp-h">Подпись на линии</span>
+            <input type="text" class="rg-cap-in" data-act="set-edge-label" data-edge-id="{{selectedEdge.id}}" value="{{selectedEdge.label}}" maxlength="140" placeholder="{{selectedEdge.kindShort}} (Enter — сохранить)"/>
+          </label>
+          <div class="rg-eq-togs">
+            <button type="button" class="cg-raw rg-eq-tog {{#if selectedEdge.mutual}}is-on{{/if}}" data-act="toggle-mutual" data-edge-id="{{selectedEdge.id}}" data-tooltip="Переключить: двусторонняя (⇄) или односторонняя (→) связь">
+              <i class="fa-solid {{#if selectedEdge.mutual}}fa-arrows-left-right{{else}}fa-arrow-right{{/if}}"></i> {{#if selectedEdge.mutual}}Взаимная{{else}}Одностор.{{/if}}
+            </button>
+            {{#if isGM}}
+            <button type="button" class="cg-raw rg-eq-tog is-gm {{#if selectedEdge.gmHidden}}is-on{{/if}}" data-act="toggle-secret" data-edge-id="{{selectedEdge.id}}" data-tooltip="Скрыть эту связь от игроков (видит только ГМ)">
+              <i class="fa-solid {{#if selectedEdge.gmHidden}}fa-eye-slash{{else}}fa-eye{{/if}}"></i> {{#if selectedEdge.gmHidden}}Скрыта (ГМ){{else}}Видна всем{{/if}}
+            </button>
+            {{/if}}
+          </div>
+        </div>
+        {{else}}
         <div class="rg-edge-meta">
           <span class="rg-kind-chip" style="--rk:{{selectedEdge.color}}"><i class="fa-solid {{selectedEdge.icon}}"></i> {{selectedEdge.kindLabel}}</span>
           {{#if selectedEdge.gmHidden}}<span class="rg-secret-chip"><i class="fa-solid fa-eye-slash"></i> Скрыто (ГМ)</span>{{/if}}
         </div>
+        {{#if selectedEdge.label}}<div class="rg-insp-caption">{{selectedEdge.label}}</div>{{/if}}
+        {{/if}}
 
         <div class="rg-trust-bar">
           <span class="rg-insp-h">Доверие: {{selectedEdge.trustLabel}} ({{selectedEdge.trustText}})</span>
@@ -210,7 +246,6 @@
           </div>
         </div>
 
-        {{#if selectedEdge.label}}<div class="rg-insp-caption">{{selectedEdge.label}}</div>{{/if}}
         {{#if selectedEdge.note}}<div class="rg-insp-note">{{selectedEdge.note}}</div>{{/if}}
         {{#if selectedEdge.gmNote}}
         <div class="rg-insp-gmnote"><i class="fa-solid fa-eye-slash"></i> <b>Заметка ГМа:</b> {{selectedEdge.gmNote}}</div>

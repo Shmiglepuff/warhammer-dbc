@@ -292,13 +292,16 @@ test("Relations tab wiring keeps HOT_TEMPLATES <= 15, HBS < 300 LOC, and registe
   assert.match(hudCss, /\.whx-socket\.is-main \.whx-sock-pop\s*\{[\s\S]*?right:\s*-2px;/);
   assert.match(hudCss, /\.whx-socket\.is-off \.whx-sock-pop\s*\{[\s\S]*?left:\s*-2px;/);
 
-  // 3. Быстрое переключение видимости НПС в 1 клик (диалог, граф, лист персонажа)
+  // 3. Быстрое переключение видимости НПС в 1 клик + мгновенное связывание без диалога выбора перса
   const dialogsJs = fs.readFileSync(path.join(ROOT, "module/apps/relations/dialogs.mjs"), "utf8");
   const graphJs = fs.readFileSync(path.join(ROOT, "module/apps/relations-graph.mjs"), "utf8");
   const listenerJs = fs.readFileSync(path.join(ROOT, "module/sheets/character/listeners/relations.mjs"), "utf8");
   assert.match(dialogsJs, /data-qvis=/);
   assert.match(graphHbs, /data-act="node-scope"/);
   assert.match(graphJs, /\[data-act=node-scope\]/);
+  assert.match(graphHbs, /class="rg-wire-preview"/);
+  assert.match(graphHbs, /data-act="set-edge-kind"/);
+  assert.match(graphJs, /async _createOrSelectLink\(/);
   assert.match(tabHbs, /data-rel-act="npc-quick-vis"/);
   assert.match(listenerJs, /npc-quick-vis/);
 
