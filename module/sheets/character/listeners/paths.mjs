@@ -1,8 +1,19 @@
 // module/sheets/character/listeners/paths.mjs — слушатели листа персонажа (рефакторинг 2026-10-26)
 // Вызывается из activateListeners как bindPaths.call(sheet, html) — `this` = лист.
-import { grantPathGifts, rollLostChance } from "../../../constants/aeldari-path-engine.mjs";
-import { AZURIANE_PATHS, PATH_GRADE_ORDER } from "../../../constants/aeldari-paths.mjs";
+// Тяжёлый справочник Путей Аэльдари (~300 КБ) подгружается лениво при первом действии.
 import { packDocs } from "../../../helpers/pack-cache.mjs";
+
+let _pathsMods = null;
+async function _loadAeldariPaths() {
+  if (!_pathsMods) {
+    const [engine, paths] = await Promise.all([
+      import("../../../constants/aeldari-path-engine.mjs"),
+      import("../../../constants/aeldari-paths.mjs")
+    ]);
+    _pathsMods = { ...engine, ...paths };
+  }
+  return _pathsMods;
+}
 
 export function bindPaths(html) {
   // ── Пути Аэльдари ───────────────────────────────────────────────────────
@@ -17,6 +28,7 @@ export function bindPaths(html) {
   // Переход на градацию: бросок «Заблудиться» за каждую новую ступень (кроме самой «Заблудившийся»)
   // и выдача навыков/талантов достигнутых градаций.
   const advancePath = async (arr, i, newGrade) => {
+    const { PATH_GRADE_ORDER, AZURIANE_PATHS, rollLostChance, grantPathGifts } = await _loadAeldariPaths();
     const row = arr[i]; const old = PATH_GRADE_ORDER.indexOf(row.grade); const nw = PATH_GRADE_ORDER.indexOf(newGrade);
     row.grade = newGrade;
     await savePathRows(arr);
@@ -44,6 +56,7 @@ export function bindPaths(html) {
     ev.stopPropagation();
     const i = parseInt(ev.currentTarget.dataset.index); const arr = getPaths(); if (!arr[i]) return;
     arr[i].key = ev.currentTarget.value; arr[i].grade = ""; arr[i].picks = { f: [], x: [] };
+    const { AZURIANE_PATHS } = await _loadAeldariPaths();
     if (AZURIANE_PATHS[arr[i].key]) await advancePath(arr, i, "novice"); else await savePathRows(arr);
   });
   html.find("[data-pgrade]").on("click", async ev => {
@@ -68,12 +81,14 @@ export function bindPaths(html) {
   html.find("[data-pgrant]").on("click", async ev => {
     ev.preventDefault();
     const row = getPaths()[parseInt(ev.currentTarget.dataset.pgrant)]; if (!row) return;
+    const { grantPathGifts } = await _loadAeldariPaths();
     const r = await grantPathGifts(this.actor, row, packDocs);
     ui.notifications.info(`Выдано навыков ${r.skills}, талантов ${r.talents}${r.missing.length ? ` · не найдены: ${r.missing.join(", ")}` : ""}.`);
   });
   html.find("[data-plost]").on("click", async ev => {
     ev.preventDefault();
     const row = getPaths()[parseInt(ev.currentTarget.dataset.plost)]; if (!row?.key) return;
+    const { rollLostChance } = await _loadAeldariPaths();
     await rollLostChance(this.actor, row, row.grade || "novice");
   });
 }

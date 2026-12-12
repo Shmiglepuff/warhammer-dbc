@@ -44,6 +44,13 @@ export function renderProtectorateView(D, atlasData) {
 
   const cyclePct = Math.min(100, Math.round((st.daysInCycle / Math.max(1, st.cycleDays)) * 100));
   const cycleReady = st.daysInCycle >= st.cycleDays;
+  const snapCount = st.cycleSnapshots?.length || 0;
+  const canRollback = snapCount > 0 || st.cycle > 1;
+  const rollbackTip = snapCount > 0
+    ? `Откатить цикл #${st.cycleSnapshots[0].cycle} (полный откат складов, очередей, кризисов и летописи · снимков: ${snapCount})`
+    : st.cycle > 1
+      ? `Откатить счётчик до Цикла #${st.cycle - 1} (без снимка прошлых складов)`
+      : "Нет завершённых циклов для отката";
   const wAge = WARRANT_AGES[st.warrant.age] || WARRANT_AGES.millennial;
   const wOri = WARRANT_ORIGINS[st.warrant.origin] || WARRANT_ORIGINS.sectorLord;
 
@@ -88,6 +95,7 @@ export function renderProtectorateView(D, atlasData) {
       <div class="px-bar"><i style="width:${cyclePct}%"></i></div>
       ${isGM ? `<div class="px-cycle-acts">
         <button type="button" class="go" data-pact="run-cycle" data-tooltip="Завершить стратегический цикл: обновить склады, продвинуть очереди, бросить событие и записать летопись"><i class="fa-solid fa-forward-step"></i>Завершить цикл</button>
+        <button type="button" data-pact="rollback-cycle" ${canRollback ? "" : "disabled"} data-tooltip="${esc(rollbackTip)}"><i class="fa-solid fa-rotate-left"></i></button>
         <button type="button" class="${st.sandboxMode ? "on" : ""}" data-pact="toggle-sandbox" data-tooltip="Песочница ГМа: мгновенная постройка без траты складов"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
       </div>` : ""}
     </div>

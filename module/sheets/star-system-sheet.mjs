@@ -4,18 +4,21 @@
 
 import { WhActorSheetBase } from "./v2/legacy-sheet.mjs";
 import { openContextMenu, closeContextMenu } from "./v2/dom-compat.mjs";
-import { worldNames } from "../constants/star-view.mjs";
-import { focusSystemOnMap } from "../apps/sector-drawer.mjs";
-import { completeSystem } from "../apps/sector-system.mjs";
-import { generateAnomaly, generateEncounter } from "../constants/star-system.mjs";
+import { focusSystemOnMap } from "../apps/sector/boot.mjs";
 import { esc } from "../helpers/html.mjs";
 import { WhDialog as Dialog } from "../helpers/dialog.mjs";
-import { buildStarSystemContext } from "./star-system/context-orbit.mjs";
-import {
-  colonyDevKey, openColonizeDialog, openExtractiumDialog,
-  destroyCivilization, openColonyDevDialog
-} from "./star-system/colony-dialog.mjs";
-import { openCreateBodyDialog, openGenerateSystemDialog } from "./star-system/generator-dialog.mjs";
+
+let _ssRt = null;
+let _ssRtPromise = null;
+async function _ensureStarSystemRuntime() {
+  if (_ssRt) return _ssRt;
+  if (!_ssRtPromise) {
+    _ssRtPromise = import("./star-system/runtime.mjs")
+      .then(m => (_ssRt = m))
+      .catch(err => { _ssRtPromise = null; throw err; });
+  }
+  return _ssRtPromise;
+}
 
 export class WarhammerStarSystemSheet extends WhActorSheetBase {
 
@@ -28,8 +31,14 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
     });
   }
 
-  getData() {
-    return buildStarSystemContext(this, super.getData());
+  async _prepareContext(options) {
+    await _ensureStarSystemRuntime();
+    return super._prepareContext(options);
+  }
+
+  async getData() {
+    const rt = await _ensureStarSystemRuntime();
+    return rt.buildStarSystemContext(this, super.getData());
   }
 
   activateListeners(html) {
@@ -55,10 +64,11 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
       this.actor.items.get(ev.currentTarget.dataset.orb)?.sheet.render(true);
     });
     html.on("click", "[data-act=ss-map]", ev => { ev.preventDefault(); focusSystemOnMap(this.actor.id); });
-    html.on("click", "[data-act=ss-complete]", ev => {
+    html.on("click", "[data-act=ss-complete]", async ev => {
       ev.preventDefault();
       if (!game.user.isGM) return;
-      completeSystem(this.actor);
+      const rt = await _ensureStarSystemRuntime();
+      rt.completeSystem(this.actor);
     });
     html.on("click", ".ss-body-row", ev => {
       if (ev.target.closest(".body-reveal")) return;
@@ -175,28 +185,30 @@ export class WarhammerStarSystemSheet extends WhActorSheetBase {
   }
 
   async _addAnomaly() {
+    const rt = await _ensureStarSystemRuntime();
     const primaryStar = this.actor.items.find(i => i.type === "celestialBody" && i.system.bodyType === "star");
-    const body = generateAnomaly({ avoid: worldNames(), parentId: primaryStar?.id || "", zone: "outerReaches" });
+    const body = rt.generateAnomaly({ avoid: rt.worldNames(), parentId: primaryStar?.id || "", zone: "outerReaches" });
     const [it] = await this.actor.createEmbeddedDocuments("Item", [body], { keepId: true });
     ui.notifications.info("Аномалия добавлена (детали — в листе тела, раздел ГМа).");
     it?.sheet.render(true);
   }
 
   async _addEncounter() {
+    const rt = await _ensureStarSystemRuntime();
     const primaryStar = this.actor.items.find(i => i.type === "celestialBody" && i.system.bodyType === "star");
-    const body = generateEncounter({ avoid: worldNames(), parentId: primaryStar?.id || "", zone: "outerReaches" });
+    const body = rt.generateEncounter({ avoid: rt.worldNames(), parentId: primaryStar?.id || "", zone: "outerReaches" });
     const [it] = await this.actor.createEmbeddedDocuments("Item", [body], { keepId: true });
     ui.notifications.info("Встреча добавлена (подвох — в заметках ГМа).");
     it?.sheet.render(true);
   }
 
-  _colonizeDialog(item)     { return openColonizeDialog(item); }
-  _extractiumDialog(item)   { return openExtractiumDialog(item); }
-  _destroyCivilization(it)  { return destroyCivilization(it); }
-  _colonyDevKey(s)          { return colonyDevKey(s); }
-  _colonyDevDialog(item)    { return openColonyDevDialog(this, item); }
-  _createBodyDialog()       { return openCreateBodyDialog(this.actor); }
-  _generateDialog()         { return openGenerateSystemDialog(this.actor); }
+  async _colonizeDialog(item)    { return (await _ensureStarSystemRuntime()).openColonizeDialog(item); }
+  async _extractiumDialog(item)  { return (await _ensureStarSystemRuntime()).openExtractiumDialog(item); }
+  async _destroyCivilization(it) { return (await _ensureStarSystemRuntime()).destroyCivilization(it); }
+  _colonyDevKey(s)               { return _ssRt?.colonyDevKey?.(s) ?? ""; }
+  async _colonyDevDialog(item)   { return (await _ensureStarSystemRuntime()).openColonyDevDialog(this, item); }
+  async _createBodyDialog()      { return (await _ensureStarSystemRuntime()).openCreateBodyDialog(this.actor); }
+  async _generateDialog()        { return (await _ensureStarSystemRuntime()).openGenerateSystemDialog(this.actor); }
 
   async _clearBodies() {
     const ids = this.actor.items.filter(i => i.type === "celestialBody").map(i => i.id);

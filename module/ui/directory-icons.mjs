@@ -36,17 +36,27 @@ function buildFolderPathMap(collection) {
   return map;
 }
 
-function folderPathFromDom(li) {
+function folderPathFromDom(li, cache = null) {
+  const folder = li?.closest?.("li.folder");
+  if (!folder) return "";
+  if (cache?.has(folder)) return cache.get(folder);
   const names = [];
-  let cur = li?.closest?.("li.folder");
+  let cur = folder;
   let guard = 0;
   while (cur && guard++ < 8) {
+    if (cache?.has(cur)) {
+      const cached = cache.get(cur);
+      if (cached) names.unshift(cached);
+      break;
+    }
     const hdr = cur.querySelector(":scope > .folder-header h3, :scope > header h3, :scope > .folder-header .folder-name");
     const txt = hdr?.textContent?.trim();
     if (txt) names.unshift(txt);
     cur = cur.parentElement?.closest?.("li.folder");
   }
-  return names.join(" · ");
+  const full = names.join(" · ");
+  if (cache) cache.set(folder, full);
+  return full;
 }
 
 /** Пробегает по строкам директории (Compendium / ItemDirectory) и заменяет стоковые SVG на 40k-иконки. */
@@ -61,6 +71,7 @@ export function enhanceDirectoryIcons(app, element) {
   const isCompendium = Boolean(col?.index && typeof col.index.get === "function");
   const folderMap = isCompendium ? buildFolderPathMap(col) : null;
   const packTitle = String(col?.metadata?.label || col?.title || "");
+  const domFolderCache = new Map();
 
   const rows = root.querySelectorAll("li.directory-item[data-entry-id], li.directory-item[data-document-id]");
   if (!rows.length) return;
@@ -69,7 +80,11 @@ export function enhanceDirectoryIcons(app, element) {
     const img = li.querySelector("img.thumbnail, img");
     if (!img) continue;
     const curSrc = img.getAttribute("data-src") || img.getAttribute("src") || "";
-    if (curSrc && !isStockSystemIcon(curSrc)) continue;
+    if (li.dataset.whDirDone === curSrc && curSrc) continue;
+    if (curSrc && !isStockSystemIcon(curSrc)) {
+      li.dataset.whDirDone = curSrc;
+      continue;
+    }
 
     const id = li.dataset.entryId || li.dataset.documentId || "";
     if (!id) continue;
@@ -79,20 +94,26 @@ export function enhanceDirectoryIcons(app, element) {
     if (isCompendium) {
       entry = col.index.get(id) || null;
       const fId = typeof entry?.folder === "string" ? entry.folder : (entry?.folder?.id || "");
-      folderHint = (fId && folderMap?.get(fId)) || folderPathFromDom(li) || packTitle;
+      folderHint = (fId && folderMap?.get(fId)) || folderPathFromDom(li, domFolderCache) || packTitle;
     } else {
       entry = globalThis.game?.items?.get?.(id) || null;
-      folderHint = folderPathFromDom(li);
+      folderHint = folderPathFromDom(li, domFolderCache);
     }
     if (!entry) continue;
     if (!SKINNED_ITEM_TYPES.has(entry.type)) continue;
 
     const resolved = resolveSheetItemIcon(entry, { folderHint });
-    if (!resolved || resolved === curSrc) continue;
+    if (!resolved || resolved === curSrc) {
+      if (curSrc) li.dataset.whDirDone = curSrc;
+      continue;
+    }
 
+    if (!img.hasAttribute("loading")) img.setAttribute("loading", "lazy");
+    if (!img.hasAttribute("decoding")) img.setAttribute("decoding", "async");
     if (img.hasAttribute("data-src")) img.setAttribute("data-src", resolved);
     img.setAttribute("src", resolved);
     img.classList.add("wh-dir-art");
+    li.dataset.whDirDone = resolved;
   }
 }
 

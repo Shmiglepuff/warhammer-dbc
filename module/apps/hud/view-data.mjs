@@ -13,6 +13,7 @@ import { evaluateTechIron } from "../../helpers/tech-iron.mjs";
 import { discColor, TECH_COLOR, DISC_COLOR, splitName } from "../../constants/power-colors.mjs";
 import { SKILLS_DEF, GROUP_SKILLS_DEF } from "../../constants/skills.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { isImperialLoyalist } from "../../constants/races.mjs";
 import { engineOf, engineMax, engineValue } from "../../loyalists/engine.mjs";
 import { activePrayerOf } from "../../loyalists/boot.mjs";
 import { nightTabFor, sceneState, LIGHT, openSentences, hasTalent, nlCulture, eliteRes, resValue } from "../../nightlords/core.mjs";
@@ -353,7 +354,7 @@ export function hudData(actor) {
     spends: eng.spends.map((s, idx) => ({ idx, name: s.name, text: s.text, cost: Number(s.cost) || 1, dis: engineValue(actor) < (Number(s.cost) || 1) }))
   } : null;
   const faithActions = prayers.length + miracles.length + (loyalEng?.spends?.length || 0);
-  const faith = (sys.alignment === "loyalist" || prayers.length || miracles.length || loyalEng) ? {
+  const faith = (isImperialLoyalist(actor) || prayers.length || miracles.length || loyalEng) ? {
     hasTrueFaith: !!sys.hasTrueFaith,
     blocked: !sys.hasTrueFaith || (Number(sys.corruption?.value) || 0) > 20 || !!sys.conditions?.nullField,
     activePrayer: ap ? { id: ap.item.id, name: splitName(ap.item.name).ru, rounds: ap.rounds } : null,

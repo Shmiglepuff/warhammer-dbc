@@ -108,20 +108,41 @@ export function renderCartouche(ctx) {
 
 export function renderLegend() {
   const routes = Object.values(ROUTE_KINDS).map(k => `<span><svg width="26" height="6"><line x1="0" y1="3" x2="26" y2="3" stroke="${k.color}" stroke-width="2" stroke-dasharray="${k.dash}"/></svg>${k.label}</span>`).join("");
-  const stars = [["yellowDwarf", "Жёлтый карлик"], ["orangeDwarf", "Оранжевый"], ["redDwarf", "Красный карлик"], ["whiteStar", "Белая"], ["blueGiant", "Голубой гигант"], ["redGiant", "Красный гигант"]]
-    .map(([k, l]) => `<span><i class="lg-dot" style="--c:${STAR_COLOR[k]}"></i>${l}</span>`).join("");
+  const stars = [
+    ["yellowDwarf", "Жёлтый карлик"],
+    ["orangeDwarf", "Оранжевый"],
+    ["redDwarf",    "Красный карлик"],
+    ["whiteStar",   "Белая звезда"],
+    ["blueGiant",   "Голубой гигант"],
+    ["redGiant",    "Красный гигант"],
+    ["pulsar",      "Пульсар / Нейтр."],
+    ["protostar",   "Протозвезда"],
+    ["blackHole",   "Чёрная дыра"]
+  ].map(([k, l]) => `<span><i class="lg-dot${k === "blackHole" ? " lg-bh" : ""}" style="--c:${STAR_COLOR[k]}"></i>${l}</span>`).join("");
+  const roles = [
+    ["#efd082", "fa-city",           "Улей"],
+    ["#df6848", "fa-gear",           "Кузница"],
+    ["#9ec2e6", "fa-shield-halved",  "Крепость"],
+    ["#f6df98", "fa-sun",            "Святыня"],
+    ["#88cf88", "fa-wheat-awn",      "Агримир"],
+    ["#8ad4ff", "fa-eye",            "Маяк"],
+    ["#dbb872", "fa-anchor",         "Верфь / Порт"],
+    ["#e08448", "fa-skull-crossbones","Пираты"],
+    ["#7ad47a", "fa-biohazard",      "Ксеносы"]
+  ].map(([c, ico, l]) => `<span><i class="fa-solid ${ico} lg-role-ico" style="color:${c}"></i>${l}</span>`).join("");
   const zones = Object.values(ZONE_KINDS).map(z => `<span><i class="lg-zone" style="--c:${z.color}"></i>${z.label}</span>`).join("");
   return `<a class="sx-leg-btn ${D.legend ? "on" : ""}" data-act="legend"><i class="fa-solid fa-scroll"></i>Условные обозначения<i class="fa-solid ${D.legend ? "fa-chevron-down" : "fa-chevron-up"}"></i></a>
     ${D.legend ? `<div class="sx-leg-body">
-      <div class="sx-leg-sec"><b>Звёзды</b>${stars}</div>
-      <div class="sx-leg-sec"><b>Знаки</b>
-        <span><i class="lg-ring2"></i>✠ Ключевой мир</span>
+      <div class="sx-leg-sec"><b>Светила</b>${stars}</div>
+      <div class="sx-leg-sec"><b>Специализация систем</b>${roles}</div>
+      <div class="sx-leg-sec"><b>Статус и флот</b>
+        <span><i class="lg-ring2"></i>✦ Ключевой мир</span>
         <span><i class="lg-ring"></i>Протекторат</span>
         <span><i class="lg-x">✕</i>Потерянный мир</span>
         <span><i class="lg-ship"></i>Корабль</span>
         ${game.user.isGM ? `<span><i class="lg-chaos"></i>Скверна (Мастер)</span><span><i class="lg-hidden"></i>Скрыта от игроков</span>` : ""}
       </div>
       <div class="sx-leg-sec"><b>Варп-маршруты</b>${routes}</div>
-      <div class="sx-leg-sec"><b>Зоны</b>${zones}</div>
+      <div class="sx-leg-sec"><b>Космические зоны</b>${zones}</div>
     </div>` : ""}`;
 }

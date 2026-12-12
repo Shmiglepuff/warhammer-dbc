@@ -1,0 +1,764 @@
+// module/apps/relations-graph.mjs
+// Интерактивное окно «Паутина Связей» (AppV2):
+// 60 FPS pan/zoom/drag, цветные кривые связей, фильтры, инспектор досье и живая синхронизация ГМ ↔ игроки.
+
+import {
+  RELATION_KINDS,
+  TRUST_SCALE,
+  relationKindMeta,
+  npcStatusMeta,
+  trustLabel,
+  formatTrustSigned
+} from "../constants/relations.mjs";
+import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
+import { hasOwnerPerm } from "../helpers/socket-auth.mjs";
+import { computeGraphLayout } from "./relations/layout.mjs";
+import {
+  loadRelationsRegistry,
+  getVisibleRegistry,
+  resolveNodeProfile,
+  canUserSeeNode,
+  canUserWriteLink,
+  upsertRelationLink,
+  deleteRelationLink,
+  saveRelationsLayout,
+  registerRelationsRefresher,
+  unregisterRelationsRefresher
+} from "./relations/store.mjs";
+import { openRelationLinkDialog, openKnownNpcsManager, openNpcDossierDialog } from "./relations/dialogs.mjs";
+
+const _api = globalThis.foundry?.applications?.api || {};
+const BaseApp = (_api.ApplicationV2 && _api.HandlebarsApplicationMixin)
+  ? _api.HandlebarsApplicationMixin(_api.ApplicationV2)
+  : class {};
+
+function _edgeCurve(ax, ay, bx, by, curveOffset = 18) {
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const cx = mx + nx * curveOffset;
+  const cy = my + ny * curveOffset;
+  // Середина квадратичной кривой Безье при t=0.5
+  const lx = Math.round(0.25 * ax + 0.5 * cx + 0.25 * bx);
+  const ly = Math.round(0.25 * ay + 0.5 * cy + 0.25 * by);
+  return {
+    path: `M ${Math.round(ax)} ${Math.round(ay)} Q ${Math.round(cx)} ${Math.round(cy)} ${Math.round(bx)} ${Math.round(by)}`,
+    mx: lx,
+    my: ly
+  };
+}
+
+export class RelationsGraphApp extends BaseApp {
+  static DEFAULT_OPTIONS = {
+    id: "wh-relations-graph",
+    classes: ["warhammer-dbc", "wh-cog", "wh-holo", "wh-rel-graph"],
+    position: {
+      width: Math.min(1200, (globalThis.innerWidth || 1280) - 60),
+      height: Math.min(780, (globalThis.innerHeight || 900) - 60)
+    },
+    window: { title: "Паутина Связей — Досье кампании", resizable: true, icon: "fa-solid fa-diagram-project" }
+  };
+
+  static PARTS = {
+    main: { template: "systems/warhammer-dbc/templates/apps/relations-graph.hbs", scrollable: [".rg-insp"] }
+  };
+
+  constructor(options = {}) {
+    const pos = {
+      width: Math.min(1200, (globalThis.innerWidth || 1280) - 60),
+      height: Math.min(780, (globalThis.innerHeight || 900) - 60)
+    };
+    super(foundry.utils.mergeObject({ position: pos }, options, { inplace: false }));
+    this.focusActorId = options.focusActorId || "";
+    this.onlyFocusCircle = Boolean(options.onlyFocusCircle);
+    this.selectedNodeId = options.focusActorId || "";
+    this.selectedEdgeId = options.selectedEdgeId || "";
+    this.kindFilter = "all";
+    this.searchQuery = "";
+    this.showHidden = true;
+    this.connectMode = false;
+    this.connectFromId = "";
+    this.panX = 0;
+    this.panY = 0;
+    this.zoom = 1;
+    this._needsFit = true;
+    this._localPos = {};
+    this._lastPositions = {};
+    this._onSync = () => { if (this.rendered) this.render(); };
+    registerRelationsRefresher(this._onSync);
+  }
+
+  async close(options) {
+    unregisterRelationsRefresher(this._onSync);
+    return super.close(options);
+  }
+
+  setFocus(actorId, { edgeId = "", onlyCircle = false } = {}) {
+    if (actorId) {
+      this.focusActorId = actorId;
+      this.selectedNodeId = edgeId ? "" : actorId;
+      this.onlyFocusCircle = Boolean(onlyCircle);
+    }
+    if (edgeId) {
+      this.selectedEdgeId = edgeId;
+      this.selectedNodeId = "";
+    }
+    this._needsFit = true;
+    if (this.rendered) this.render();
+  }
+
+  _collectGraphModel() {
+    const user = globalThis.game?.user;
+    const isGM = Boolean(user?.isGM);
+    const rawReg = loadRelationsRegistry();
+    const vis = getVisibleRegistry(user, rawReg);
+
+    let links = vis.links;
+    if (isGM && !this.showHidden) links = links.filter(l => !l.gmHidden);
+    if (this.kindFilter !== "all") links = links.filter(l => l.kind === this.kindFilter);
+
+    // Собираем видимые узлы: участники связей + партийные ПК + знакомые НПС + вынесенные ГМом на карту узлы + фокусный актёр
+    const nodeIds = new Set();
+    for (const l of links) { nodeIds.add(l.fromId); nodeIds.add(l.toId); }
+    for (const a of (globalThis.game?.actors?.contents ?? globalThis.game?.actors ?? [])) {
+      if (a && a.type === "character" && a.hasPlayerOwner) nodeIds.add(a.id);
+    }
+    for (const id of Object.keys(vis.knownNpcs || {})) nodeIds.add(id);
+    for (const id of Object.keys(vis.layout || {})) {
+      if (!canUserSeeNode(id, rawReg, user)) continue;
+      if (globalThis.game?.actors?.get?.(id) || vis.knownNpcs?.[id]) nodeIds.add(id);
+    }
+    if (this.focusActorId) nodeIds.add(this.focusActorId);
+
+    // Режим «Окружение фокусного персонажа»
+    if (this.onlyFocusCircle && this.focusActorId) {
+      const keep = new Set([this.focusActorId]);
+      for (const l of links) {
+        if (l.fromId === this.focusActorId) keep.add(l.toId);
+        else if (l.toId === this.focusActorId) keep.add(l.fromId);
+      }
+      for (const id of [...nodeIds]) if (!keep.has(id)) nodeIds.delete(id);
+      links = links.filter(l => keep.has(l.fromId) && keep.has(l.toId));
+    }
+
+    const rawNodes = [...nodeIds].map(id => resolveNodeProfile(id, rawReg, user));
+    const mergedSaved = { ...(vis.layout || {}) };
+    for (const [id, p] of Object.entries(this._localPos)) {
+      mergedSaved[id] = { x: p.x, y: p.y, pinned: true };
+    }
+    const positions = computeGraphLayout(rawNodes, links, mergedSaved, {
+      focusId: this.onlyFocusCircle ? this.focusActorId : "",
+      width: 820,
+      height: 580
+    });
+    this._lastPositions = positions;
+
+    // Поиск и подсветка выделенного узла/ребра
+    const q = this.searchQuery.trim().toLowerCase();
+    const selNode = this.selectedNodeId && nodeIds.has(this.selectedNodeId) ? this.selectedNodeId : "";
+    const selEdge = this.selectedEdgeId && links.some(l => l.id === this.selectedEdgeId) ? this.selectedEdgeId : "";
+    const selNeighbors = new Set(selNode ? [selNode] : []);
+    if (selNode) {
+      for (const l of links) {
+        if (l.fromId === selNode) selNeighbors.add(l.toId);
+        else if (l.toId === selNode) selNeighbors.add(l.fromId);
+      }
+    }
+    const selEdgeObj = selEdge ? links.find(l => l.id === selEdge) : null;
+
+    const degreeMap = new Map();
+    for (const l of links) {
+      degreeMap.set(l.fromId, (degreeMap.get(l.fromId) || 0) + 1);
+      degreeMap.set(l.toId, (degreeMap.get(l.toId) || 0) + 1);
+    }
+
+    const nodes = rawNodes.map(p => {
+      const pt = positions[p.id] || { x: 400, y: 300 };
+      const st = npcStatusMeta(p.status);
+      const sub = [p.role, p.faction].filter(Boolean).join(" · ").slice(0, 36);
+      const matchSearch = !q || `${p.name} ${p.role} ${p.faction}`.toLowerCase().includes(q);
+      let dimmed = !matchSearch;
+      if (!dimmed && selNode && !selNeighbors.has(p.id)) dimmed = true;
+      if (!dimmed && selEdgeObj && p.id !== selEdgeObj.fromId && p.id !== selEdgeObj.toId) dimmed = true;
+      return {
+        ...p,
+        x: pt.x,
+        y: pt.y,
+        sub,
+        statusLabel: st.label,
+        statusColor: st.color,
+        statusIcon: st.icon,
+        statusBadge: p.status !== "alive",
+        showGmLock: isGM && !p.isParty && p.knownScope === "none",
+        linkCount: degreeMap.get(p.id) || 0,
+        selected: p.id === selNode,
+        isFocus: p.id === this.focusActorId,
+        connectSource: this.connectMode && p.id === this.connectFromId,
+        dimmed
+      };
+    });
+
+    const nodeById = new Map(nodes.map(n => [n.id, n]));
+    const edges = links.map(l => {
+      const a = nodeById.get(l.fromId);
+      const b = nodeById.get(l.toId);
+      const km = relationKindMeta(l.kind);
+      const curve = _edgeCurve(a?.x || 0, a?.y || 0, b?.x || 0, b?.y || 0, l.mutual ? 16 : 26);
+      const matchSearch = !q
+        || `${l.label} ${km.label} ${a?.name || ""} ${b?.name || ""}`.toLowerCase().includes(q);
+      let dimmed = !matchSearch;
+      if (!dimmed && selNode && l.fromId !== selNode && l.toId !== selNode) dimmed = true;
+      if (!dimmed && selEdge && l.id !== selEdge) dimmed = true;
+      return {
+        ...l,
+        color: km.color,
+        icon: km.icon,
+        kindLabel: km.label,
+        strokeW: (2.2 + Math.abs(l.trust) * 0.65).toFixed(1),
+        path: curve.path,
+        mx: curve.mx,
+        my: curve.my,
+        pillText: (l.label || km.short).slice(0, 26),
+        trustBadge: l.trust !== 0 ? formatTrustSigned(l.trust) : "",
+        tip: `${a?.name || "?"} ${l.mutual ? "⇄" : "→"} ${b?.name || "?"} · ${km.label} (${formatTrustSigned(l.trust)})${l.label ? ` · ${l.label}` : ""}`,
+        selected: l.id === selEdge,
+        dimmed
+      };
+    });
+
+    // Инспектор выбранного узла
+    let selectedNode = null;
+    if (selNode && nodeById.has(selNode)) {
+      const sn = nodeById.get(selNode);
+      const snActor = globalThis.game?.actors?.get?.(selNode) || null;
+      const canAddLink = isGM || Boolean(snActor && hasOwnerPerm(snActor, user));
+      const gmScopeLabel = isGM && !sn.isParty
+        ? (sn.knownScope === "all" ? "Знаком всем" : (sn.knownScope === "selected" ? `Знаком ${sn.allowedActorIds.length} ПК` : "Скрыт от игроков"))
+        : "";
+      const nodeLinks = edges
+        .filter(e => e.fromId === selNode || e.toId === selNode)
+        .map(e => {
+          const otherId = e.fromId === selNode ? e.toId : e.fromId;
+          const other = nodeById.get(otherId) || resolveNodeProfile(otherId, rawReg, user);
+          return {
+            id: e.id,
+            otherName: other.name,
+            otherImg: other.img,
+            color: e.color,
+            kindLabel: e.kindLabel,
+            label: e.label,
+            trustText: formatTrustSigned(e.trust),
+            trustCls: e.trust > 0 ? "is-pos" : (e.trust < 0 ? "is-neg" : "is-zero")
+          };
+        });
+      selectedNode = {
+        ...sn,
+        canAddLink,
+        canManageKnown: isGM && !sn.isParty,
+        canRemoveFromBoard: isGM && !sn.isParty && sn.knownScope === "none" && nodeLinks.length === 0 && Boolean(vis.layout?.[selNode]),
+        gmScopeLabel,
+        links: nodeLinks
+      };
+    }
+
+    // Инспектор выбранной связи
+    let selectedEdge = null;
+    if (selEdgeObj) {
+      const fromP = nodeById.get(selEdgeObj.fromId) || resolveNodeProfile(selEdgeObj.fromId, rawReg, user);
+      const toP = nodeById.get(selEdgeObj.toId) || resolveNodeProfile(selEdgeObj.toId, rawReg, user);
+      const km = relationKindMeta(selEdgeObj.kind);
+      const rawLink = rawReg.links.find(x => x.id === selEdgeObj.id) || selEdgeObj;
+      selectedEdge = {
+        ...selEdgeObj,
+        fromName: fromP.name,
+        fromImg: fromP.img,
+        toName: toP.name,
+        toImg: toP.img,
+        color: km.color,
+        icon: km.icon,
+        kindLabel: km.label,
+        trustLabel: trustLabel(selEdgeObj.trust),
+        trustText: formatTrustSigned(selEdgeObj.trust),
+        canEdit: canUserWriteLink(selEdgeObj.fromId, selEdgeObj.toId, rawReg, user, rawLink),
+        trustPips: TRUST_SCALE.map(t => ({
+          val: t.val,
+          label: t.label,
+          text: formatTrustSigned(t.val),
+          on: t.val === selEdgeObj.trust,
+          cls: t.val > 0 ? "is-pos" : (t.val < 0 ? "is-neg" : "is-zero")
+        }))
+      };
+    }
+
+    const focusName = this.focusActorId ? resolveNodeProfile(this.focusActorId, rawReg, user).name : "";
+    const connectFromName = this.connectFromId ? resolveNodeProfile(this.connectFromId, rawReg, user).name : "";
+
+    return {
+      isGM,
+      nodes,
+      edges,
+      hasNodes: nodes.length > 0,
+      nodeCount: nodes.length,
+      edgeCount: edges.length,
+      selectedNode,
+      selectedEdge,
+      focusName,
+      onlyFocusCircle: this.onlyFocusCircle,
+      kindFilter: this.kindFilter,
+      kindFilters: RELATION_KINDS.map(k => ({ ...k, active: k.key === this.kindFilter })),
+      searchQuery: this.searchQuery,
+      showHidden: this.showHidden,
+      connectMode: this.connectMode,
+      connectFromName,
+      panX: Math.round(this.panX),
+      panY: Math.round(this.panY),
+      zoom: this.zoom,
+      zoomPct: Math.round(this.zoom * 100)
+    };
+  }
+
+  async _prepareContext(options) {
+    registerRelationsRefresher(this._onSync);
+    return { ...(await super._prepareContext(options)), ...this._collectGraphModel() };
+  }
+
+  _fitToViewport(root) {
+    const vp = root?.querySelector?.(".rg-viewport");
+    const coords = Object.values(this._lastPositions || {});
+    if (!vp || !coords.length) return;
+    const w = vp.clientWidth || 820;
+    const h = vp.clientHeight || 580;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const c of coords) {
+      if (c.x < minX) minX = c.x;
+      if (c.x > maxX) maxX = c.x;
+      if (c.y < minY) minY = c.y;
+      if (c.y > maxY) maxY = c.y;
+    }
+    const padX = 110, padY = 100;
+    const spanX = Math.max(220, (maxX - minX) + padX * 2);
+    const spanY = Math.max(180, (maxY - minY) + padY * 2);
+    this.zoom = Math.max(0.45, Math.min(1.25, Math.min(w / spanX, h / spanY)));
+    const midX = (minX + maxX) / 2;
+    const midY = (minY + maxY) / 2;
+    this.panX = Math.round(w / 2 - midX * this.zoom);
+    this.panY = Math.round(h / 2 - midY * this.zoom);
+    this._applyStageTransform(root);
+  }
+
+  _applyStageTransform(root) {
+    const stage = root?.querySelector?.(".rg-stage");
+    if (stage) stage.style.transform = `translate3d(${Math.round(this.panX)}px,${Math.round(this.panY)}px,0) scale(${this.zoom})`;
+    const zLbl = root?.querySelector?.(".rg-zoom-pct");
+    if (zLbl) zLbl.textContent = `${Math.round(this.zoom * 100)}%`;
+  }
+
+  async _onRender(context, options) {
+    await super._onRender(context, options);
+    decorateCogFrame(this.element);
+    const part = this.element.querySelector('[data-application-part="main"]') ?? this.element;
+    if (this._needsFit) {
+      this._needsFit = false;
+      this._fitToViewport(part);
+    }
+    this._wireInteractions(part);
+  }
+
+  _wireInteractions(root) {
+    const on = (sel, evt, fn) => root.querySelectorAll(sel).forEach(el => el.addEventListener(evt, fn));
+
+    // Поиск и фильтры
+    const search = root.querySelector(".rg-search");
+    if (search) {
+      let t = null;
+      search.addEventListener("input", () => {
+        clearTimeout(t);
+        t = setTimeout(() => { this.searchQuery = search.value; this.render(); }, 180);
+      });
+    }
+    on(".rg-pill[data-kind]", "click", e => {
+      this.kindFilter = e.currentTarget.dataset.kind || "all";
+      this.render();
+    });
+    on("[data-act=toggle-circle]", "click", () => {
+      this.onlyFocusCircle = !this.onlyFocusCircle;
+      this._needsFit = true;
+      this.render();
+    });
+    on("[data-act=toggle-hidden]", "click", () => {
+      this.showHidden = !this.showHidden;
+      this.render();
+    });
+    on("[data-act=connect-mode]", "click", () => {
+      this.connectMode = !this.connectMode;
+      this.connectFromId = "";
+      this.render();
+    });
+    on("[data-act=known-mgr]", "click", () => openKnownNpcsManager({ focusPcId: this.focusActorId }));
+    on("[data-act=known-one]", "click", e => openKnownNpcsManager({ focusNpcId: e.currentTarget.dataset.nid || "" }));
+    on("[data-act=fit]", "click", () => this._fitToViewport(root));
+    on("[data-act=autolayout]", "click", async () => {
+      this._localPos = {};
+      if (globalThis.game?.user?.isGM) {
+        await saveRelationsLayout({}, { reset: true });
+      }
+      this._needsFit = true;
+      this.render();
+    });
+    on("[data-act=zoom-in]", "click", () => {
+      this.zoom = Math.min(2.1, Number((this.zoom * 1.18).toFixed(3)));
+      this._applyStageTransform(root);
+    });
+    on("[data-act=zoom-out]", "click", () => {
+      this.zoom = Math.max(0.35, Number((this.zoom / 1.18).toFixed(3)));
+      this._applyStageTransform(root);
+    });
+
+    // Действия инспектора
+    on("[data-act=add-from-node]", "click", e => {
+      openRelationLinkDialog({ fromActorId: e.currentTarget.dataset.nid || "" });
+    });
+    on("[data-act=open-sheet]", "click", e => {
+      const a = globalThis.game?.actors?.get?.(e.currentTarget.dataset.nid || "");
+      a?.sheet?.render?.(true);
+    });
+    on("[data-act=open-dossier]", "click", e => {
+      openNpcDossierDialog(e.currentTarget.dataset.nid || "");
+    });
+    on("[data-act=remove-node]", "click", async e => {
+      const nid = e.currentTarget.dataset.nid || "";
+      if (!nid || !globalThis.game?.user?.isGM) return;
+      delete this._localPos[nid];
+      await saveRelationsLayout({}, { removeNodeId: nid });
+      if (this.selectedNodeId === nid) this.selectedNodeId = "";
+    });
+    on("[data-act=sel-node]", "click", e => {
+      this.selectedNodeId = e.currentTarget.dataset.nid || "";
+      this.selectedEdgeId = "";
+      this.render();
+    });
+    on(".rg-insp-row[data-edge-id]", "click", e => {
+      this.selectedEdgeId = e.currentTarget.dataset.edgeId || "";
+      this.selectedNodeId = "";
+      this.render();
+    });
+    on("[data-act=edit-edge]", "click", e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (link) openRelationLinkDialog({ fromActorId: link.fromId, link });
+    });
+    on("[data-act=del-edge]", "click", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      if (!eid) return;
+      await deleteRelationLink(eid);
+      if (this.selectedEdgeId === eid) this.selectedEdgeId = "";
+    });
+    on("[data-act=set-trust]", "click", async e => {
+      const eid = e.currentTarget.dataset.edgeId || "";
+      const val = Number(e.currentTarget.dataset.trust) || 0;
+      const reg = loadRelationsRegistry();
+      const link = reg.links.find(l => l.id === eid);
+      if (!link) return;
+      await upsertRelationLink({ ...link, trust: val });
+    });
+
+    // Клик по рёбрам и подписям рёбер
+    const selectEdge = (eid) => {
+      this.selectedEdgeId = eid;
+      this.selectedNodeId = "";
+      this.render();
+    };
+    on(".rg-edge[data-edge-id]", "click", e => { e.stopPropagation(); selectEdge(e.currentTarget.dataset.edgeId || ""); });
+    on(".rg-elbl[data-edge-id]", "click", e => { e.stopPropagation(); selectEdge(e.currentTarget.dataset.edgeId || ""); });
+
+    // 60 FPS pan/zoom + перетаскивание узлов мышью + Drag-and-Drop актёров ГМом из сайдбара
+    const vp = root.querySelector(".rg-viewport");
+    if (!vp) return;
+
+    if (globalThis.game?.user?.isGM) {
+      const dropHint = vp.querySelector(".rg-drop-hint");
+      let activeDropNode = null;
+      const clearDropHighlight = () => {
+        vp.classList.remove("is-drop-over");
+        if (activeDropNode) {
+          activeDropNode.classList.remove("is-drop-target");
+          activeDropNode = null;
+        }
+        if (dropHint) dropHint.textContent = "Отпустите персонажа, чтобы разместить на карте связей";
+      };
+
+      vp.addEventListener("dragover", (ev) => {
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "copy";
+        vp.classList.add("is-drop-over");
+        const hitNode = ev.target?.closest?.(".rg-node[data-node-id]") || null;
+        if (hitNode !== activeDropNode) {
+          if (activeDropNode) activeDropNode.classList.remove("is-drop-target");
+          activeDropNode = hitNode;
+          if (activeDropNode) {
+            activeDropNode.classList.add("is-drop-target");
+            const nm = activeDropNode.querySelector(".rg-node-plate b")?.textContent?.trim() || "";
+            if (dropHint) dropHint.textContent = nm ? `Отпустите на «${nm}», чтобы сразу создать связь` : "Отпустите на узел, чтобы создать связь";
+          } else if (dropHint) {
+            dropHint.textContent = "Отпустите персонажа, чтобы разместить на карте связей";
+          }
+        }
+      });
+
+      vp.addEventListener("dragleave", (ev) => {
+        if (!ev.relatedTarget || !vp.contains(ev.relatedTarget)) clearDropHighlight();
+      });
+
+      vp.addEventListener("drop", async (ev) => {
+        ev.preventDefault();
+        const hitNode = ev.target?.closest?.(".rg-node[data-node-id]");
+        const hitNodeId = hitNode?.dataset?.nodeId || "";
+        clearDropHighlight();
+
+        let data = null;
+        try {
+          const te = globalThis.foundry?.applications?.ux?.TextEditor?.implementation || globalThis.TextEditor;
+          if (te?.getDragEventData) data = te.getDragEventData(ev);
+          else data = JSON.parse(ev.dataTransfer?.getData("text/plain") || "null");
+        } catch { data = null; }
+        if (!data || typeof data !== "object") return;
+
+        let dropped = null;
+        if (data.type === "Actor" && typeof globalThis.Actor?.fromDropData === "function") {
+          try { dropped = await globalThis.Actor.fromDropData(data); } catch { /* fallback */ }
+        }
+        if (!dropped && data.uuid && typeof globalThis.fromUuid === "function") {
+          try {
+            const doc = await globalThis.fromUuid(data.uuid);
+            dropped = doc?.actor ?? doc ?? null;
+          } catch { /* ignore */ }
+        }
+        if (!dropped?.id) return;
+        if (!globalThis.game?.actors?.get?.(dropped.id)) {
+          ui.notifications?.warn("Сначала импортируйте персонажа из компендиума в список Актёров мира.");
+          return;
+        }
+        if (!["character", "daemon", "demonPrince"].includes(dropped.type)) {
+          ui.notifications?.warn("На карту связей можно добавлять персонажей, НПС и демонов.");
+          return;
+        }
+
+        const rect = vp.getBoundingClientRect();
+        const wx = Math.round((ev.clientX - rect.left - this.panX) / this.zoom);
+        const wy = Math.round((ev.clientY - rect.top - this.panY) / this.zoom);
+
+        if (hitNodeId && hitNodeId !== dropped.id) {
+          // Сбросили прямо на другой узел — ставим рядом (если ещё нет позиции) и сразу открываем диалог связи!
+          if (!this._lastPositions[dropped.id]) {
+            const tp = this._lastPositions[hitNodeId] || { x: wx, y: wy };
+            const nx = Math.round(tp.x + 190);
+            const ny = Math.round(tp.y + 20);
+            this._localPos[dropped.id] = { x: nx, y: ny };
+            await saveRelationsLayout({ [dropped.id]: { x: nx, y: ny, pinned: true } });
+          }
+          if (this.onlyFocusCircle) this.onlyFocusCircle = false;
+          this.selectedNodeId = dropped.id;
+          this.selectedEdgeId = "";
+          openRelationLinkDialog({ fromActorId: hitNodeId, toActorId: dropped.id });
+          return;
+        }
+
+        // Сбросили на пустое место карты — размещаем ровно в точке курсора
+        if (this.onlyFocusCircle) this.onlyFocusCircle = false;
+        this._localPos[dropped.id] = { x: wx, y: wy };
+        this.selectedNodeId = dropped.id;
+        this.selectedEdgeId = "";
+        this._needsFit = false;
+        const ok = await saveRelationsLayout({ [dropped.id]: { x: wx, y: wy, pinned: true } });
+        if (ok) {
+          ui.notifications?.info(`«${dropped.name}» добавлен на карту связей.`);
+        }
+      });
+    }
+
+    vp.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      const rect = vp.getBoundingClientRect();
+      const mx = ev.clientX - rect.left;
+      const my = ev.clientY - rect.top;
+      const factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const nextZoom = Math.max(0.35, Math.min(2.1, this.zoom * factor));
+      const worldX = (mx - this.panX) / this.zoom;
+      const worldY = (my - this.panY) / this.zoom;
+      this.zoom = nextZoom;
+      this.panX = mx - worldX * this.zoom;
+      this.panY = my - worldY * this.zoom;
+      this._applyStageTransform(root);
+    }, { passive: false });
+
+    let panDrag = null;
+    vp.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0 && ev.button !== 1) return;
+      if (ev.target.closest(".rg-node, .rg-elbl, .rg-zoom-hud")) return;
+      panDrag = { sx: ev.clientX, sy: ev.clientY, px: this.panX, py: this.panY, moved: false };
+      vp.classList.add("is-panning");
+      vp.setPointerCapture?.(ev.pointerId);
+    });
+    vp.addEventListener("pointermove", (ev) => {
+      if (!panDrag) return;
+      const dx = ev.clientX - panDrag.sx;
+      const dy = ev.clientY - panDrag.sy;
+      if (Math.hypot(dx, dy) > 4) panDrag.moved = true;
+      this.panX = panDrag.px + dx;
+      this.panY = panDrag.py + dy;
+      this._applyStageTransform(root);
+    });
+    const endPan = (ev) => {
+      if (!panDrag) return;
+      const wasMoved = panDrag.moved;
+      panDrag = null;
+      vp.classList.remove("is-panning");
+      try { vp.releasePointerCapture?.(ev.pointerId); } catch { /* ignore */ }
+      if (!wasMoved && (this.selectedNodeId || this.selectedEdgeId)) {
+        this.selectedNodeId = "";
+        this.selectedEdgeId = "";
+        this.render();
+      }
+    };
+    vp.addEventListener("pointerup", endPan);
+    vp.addEventListener("pointercancel", endPan);
+
+    // Предварительная индексация рёбер и подписей для плавного перетаскивания узлов (60 FPS, без querySelectorAll на каждый пиксель)
+    const edgesByNode = new Map();
+    const lblByEdgeId = new Map();
+    root.querySelectorAll(".rg-elbl[data-edge-id]").forEach(lbl => {
+      if (lbl.dataset.edgeId) lblByEdgeId.set(lbl.dataset.edgeId, lbl);
+    });
+    root.querySelectorAll(".rg-edge[data-edge-id]").forEach(g => {
+      const fid = g.dataset.from;
+      const tid = g.dataset.to;
+      const eid = g.dataset.edgeId;
+      if (!fid || !tid) return;
+      const entry = {
+        fid,
+        tid,
+        mutual: !g.querySelector(".rg-edge-line")?.getAttribute("marker-end"),
+        paths: [...g.querySelectorAll("path")],
+        lbl: eid ? (lblByEdgeId.get(eid) || null) : null
+      };
+      if (!edgesByNode.has(fid)) edgesByNode.set(fid, []);
+      if (!edgesByNode.has(tid)) edgesByNode.set(tid, []);
+      edgesByNode.get(fid).push(entry);
+      if (tid !== fid) edgesByNode.get(tid).push(entry);
+    });
+
+    const updateConnectedEdgesDom = (nid, nx, ny) => {
+      const curPos = this._lastPositions;
+      curPos[nid] = { x: nx, y: ny };
+      const list = edgesByNode.get(nid);
+      if (!list) return;
+      for (const e of list) {
+        const pa = curPos[e.fid];
+        const pb = curPos[e.tid];
+        if (!pa || !pb) continue;
+        const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, e.mutual ? 16 : 26);
+        for (const p of e.paths) p.setAttribute("d", c.path);
+        if (e.lbl) { e.lbl.style.left = `${c.mx}px`; e.lbl.style.top = `${c.my}px`; }
+      }
+    };
+
+    root.querySelectorAll(".rg-node[data-node-id]").forEach(nodeEl => {
+      let drag = null;
+      nodeEl.addEventListener("pointerdown", (ev) => {
+        if (ev.button !== 0) return;
+        ev.stopPropagation();
+        const nid = nodeEl.dataset.nodeId;
+        const p = this._lastPositions[nid] || { x: parseFloat(nodeEl.style.left) || 0, y: parseFloat(nodeEl.style.top) || 0 };
+        drag = { nid, sx: ev.clientX, sy: ev.clientY, ox: p.x, oy: p.y, nx: p.x, ny: p.y, moved: false, raf: 0 };
+        nodeEl.classList.add("is-dragging");
+        nodeEl.setPointerCapture?.(ev.pointerId);
+      });
+      nodeEl.addEventListener("pointermove", (ev) => {
+        if (!drag) return;
+        const dx = (ev.clientX - drag.sx) / this.zoom;
+        const dy = (ev.clientY - drag.sy) / this.zoom;
+        if (Math.hypot(dx, dy) > 4) drag.moved = true;
+        if (!drag.moved) return;
+        drag.nx = Math.round(drag.ox + dx);
+        drag.ny = Math.round(drag.oy + dy);
+        if (!drag.raf) {
+          drag.raf = requestAnimationFrame(() => {
+            if (!drag) return;
+            drag.raf = 0;
+            nodeEl.style.left = `${drag.nx}px`;
+            nodeEl.style.top = `${drag.ny}px`;
+            updateConnectedEdgesDom(drag.nid, drag.nx, drag.ny);
+          });
+        }
+      });
+      const finishNode = async (ev) => {
+        if (!drag) return;
+        const d = drag;
+        drag = null;
+        if (d.raf) { cancelAnimationFrame(d.raf); d.raf = 0; }
+        nodeEl.classList.remove("is-dragging");
+        try { nodeEl.releasePointerCapture?.(ev.pointerId); } catch { /* ignore */ }
+
+        if (d.moved) {
+          nodeEl.style.left = `${d.nx}px`;
+          nodeEl.style.top = `${d.ny}px`;
+          updateConnectedEdgesDom(d.nid, d.nx, d.ny);
+          this._localPos[d.nid] = { x: d.nx, y: d.ny };
+          if (globalThis.game?.user?.isGM) {
+            await saveRelationsLayout({ [d.nid]: { x: d.nx, y: d.ny, pinned: true } });
+          }
+          return;
+        }
+
+        // Обычный клик по узлу
+        if (this.connectMode) {
+          if (!this.connectFromId) {
+            const actor = globalThis.game?.actors?.get?.(d.nid);
+            if (!globalThis.game?.user?.isGM && !(actor && hasOwnerPerm(actor, globalThis.game.user))) {
+              ui.notifications?.warn("Сначала выберите своего персонажа, от которого создаётся связь.");
+              return;
+            }
+            this.connectFromId = d.nid;
+            this.render();
+          } else if (this.connectFromId === d.nid) {
+            this.connectFromId = "";
+            this.render();
+          } else {
+            const fromId = this.connectFromId;
+            this.connectMode = false;
+            this.connectFromId = "";
+            this.render();
+            openRelationLinkDialog({ fromActorId: fromId, toActorId: d.nid });
+          }
+          return;
+        }
+
+        this.selectedNodeId = d.nid;
+        this.selectedEdgeId = "";
+        this.render();
+      };
+      nodeEl.addEventListener("pointerup", finishNode);
+      nodeEl.addEventListener("pointercancel", finishNode);
+    });
+  }
+}
+
+let _graphInstance = null;
+export function openRelationsGraph({ focusActorId = "", selectedEdgeId = "", onlyFocusCircle = false } = {}) {
+  if (!_graphInstance) {
+    _graphInstance = new RelationsGraphApp({ focusActorId, selectedEdgeId, onlyFocusCircle });
+  } else if (focusActorId || selectedEdgeId) {
+    _graphInstance.setFocus(focusActorId, { edgeId: selectedEdgeId, onlyCircle: onlyFocusCircle });
+  }
+  _graphInstance.render({ force: true });
+  return _graphInstance;
+}
+
+export function refreshRelationsGraph() {
+  if (_graphInstance?.rendered) _graphInstance.render();
+}

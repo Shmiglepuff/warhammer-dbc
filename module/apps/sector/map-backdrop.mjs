@@ -8,7 +8,29 @@ const routeUrl = p => globalThis.foundry?.utils?.getRoute?.(p) ?? `/${String(p |
 
 export const SECTOR_BG = routeUrl("systems/warhammer-dbc/assets/rogue-trader/ui/rt-sector-nebula.webp");
 export const SECTOR_ART_DIR = routeUrl("systems/warhammer-dbc/assets/rogue-trader/sector");
+export const SECTOR_ANIM_DIR = routeUrl("systems/warhammer-dbc/assets/sector/anim");
 export const STAR_SUN_ART = routeUrl("systems/warhammer-dbc/assets/rogue-trader/hud-icons/star/star-sun.webp");
+
+export const STAR_ANIM_ART = {
+  yellowDwarf: `${SECTOR_ANIM_DIR}/star-yellow.webp`,
+  orangeDwarf: `${SECTOR_ANIM_DIR}/star-orange.webp`,
+  redDwarf:    `${SECTOR_ANIM_DIR}/star-red.webp`,
+  redGiant:    `${SECTOR_ANIM_DIR}/star-red-giant.webp`,
+  supergiant:  `${SECTOR_ANIM_DIR}/star-supergiant.webp`,
+  blueGiant:   `${SECTOR_ANIM_DIR}/star-blue.webp`,
+  whiteStar:   `${SECTOR_ANIM_DIR}/star-white.webp`,
+  whiteDwarf:  `${SECTOR_ANIM_DIR}/star-white.webp`,
+  neutronStar: `${SECTOR_ANIM_DIR}/star-pulsar.webp`,
+  pulsar:      `${SECTOR_ANIM_DIR}/star-pulsar.webp`,
+  blackHole:   `${SECTOR_ANIM_DIR}/star-blackhole.webp`,
+  flareStar:   `${SECTOR_ANIM_DIR}/star-flare.webp`,
+  protostar:   `${SECTOR_ANIM_DIR}/star-protostar.webp`,
+  variable:    `${SECTOR_ANIM_DIR}/star-yellow.webp`
+};
+
+export function starAnimUrl(cls = "yellowDwarf") {
+  return STAR_ANIM_ART[cls] || STAR_ANIM_ART.yellowDwarf;
+}
 
 export const ZONE_ART = {
   warpstorm: `${SECTOR_ART_DIR}/zone-warpstorm.webp`,
@@ -31,10 +53,10 @@ export const MAP_ART = {
 };
 
 export const STAR_SCALE = {
-  blueGiant: 1.35, redGiant: 1.35, supergiant: 1.45, whiteStar: 1.1, yellowDwarf: 1, orangeDwarf: 0.95, redDwarf: 0.82,
-  whiteDwarf: 0.7, neutronStar: 0.65, pulsar: 0.7, blackHole: 1, flareStar: 0.9, protostar: 1.15, variable: 1
+  blueGiant: 1.34, redGiant: 1.36, supergiant: 1.46, whiteStar: 1.12, yellowDwarf: 1.04, orangeDwarf: 0.98, redDwarf: 0.88,
+  whiteDwarf: 0.80, neutronStar: 1.02, pulsar: 1.14, blackHole: 1.24, flareStar: 0.96, protostar: 1.22, variable: 1.02
 };
-export const STAR_BRIGHT = new Set(["blueGiant", "supergiant", "whiteStar", "pulsar", "neutronStar", "redGiant"]);
+export const STAR_BRIGHT = new Set(["blueGiant", "supergiant", "whiteStar"]);
 
 const _starCache = new Map();
 const _astroCache = new Map();

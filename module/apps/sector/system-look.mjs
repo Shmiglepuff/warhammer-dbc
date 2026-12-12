@@ -24,37 +24,49 @@ export const ZONE_ORDER = ["innerCauldron", "primaryBiosphere", "outerReaches"];
 export const MANDEVILLE_R = 690;
 
 export const STAR_TINT = {
-  yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8e2d0",
-  blueGiant: "#8fb3d9", redGiant: "#b8442f", supergiant: "#f0dca0", whiteDwarf: "#d9dccf",
-  neutronStar: "#a9c9d6", pulsar: "#9fd0d0", blackHole: "#7b4e8e", flareStar: "#d9822b",
-  protostar: "#c2709a", variable: "#d9b26a"
+  yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8eef8",
+  blueGiant: "#7ab8f0", redGiant: "#d04c2c", supergiant: "#f6e2a6", whiteDwarf: "#d9e4f2",
+  neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42", flareStar: "#e07828",
+  protostar: "#d472a8", variable: "#dfb466"
 };
 export const STAR_SIZE = {
   yellowDwarf: 94, orangeDwarf: 86, redDwarf: 76, whiteStar: 98, blueGiant: 128, redGiant: 138,
-  supergiant: 152, whiteDwarf: 48, neutronStar: 42, pulsar: 46, blackHole: 92, flareStar: 78,
-  protostar: 100, variable: 88
+  supergiant: 152, whiteDwarf: 54, neutronStar: 52, pulsar: 58, blackHole: 110, flareStar: 82,
+  protostar: 106, variable: 88
 };
 export const STAR_TEX = {
   yellowDwarf: "yellow", orangeDwarf: "orange", redDwarf: "red", whiteStar: "white", blueGiant: "blue",
   redGiant: "red", supergiant: "yellow", whiteDwarf: "white", neutronStar: "white", pulsar: "blue",
-  blackHole: "violet", flareStar: "orange", protostar: "violet", variable: "yellow"
+  blackHole: "orange", flareStar: "orange", protostar: "violet", variable: "yellow"
+};
+export const STAR_ANIM = {
+  yellowDwarf: "star-yellow.webp",
+  orangeDwarf: "star-orange.webp",
+  redDwarf:    "star-red.webp",
+  redGiant:    "star-red-giant.webp",
+  supergiant:  "star-supergiant.webp",
+  blueGiant:   "star-blue.webp",
+  whiteStar:   "star-white.webp",
+  whiteDwarf:  "star-white.webp",
+  neutronStar: "star-pulsar.webp",
+  pulsar:      "star-pulsar.webp",
+  blackHole:   "star-blackhole.webp",
+  flareStar:   "star-flare.webp",
+  protostar:   "star-protostar.webp",
+  variable:    "star-yellow.webp"
 };
 export const STAR_FILTER = {
-  yellowDwarf: "hue-rotate(12deg) brightness(1.10) saturate(1.06)",
-  orangeDwarf: "none",
-  redDwarf:    "hue-rotate(-14deg) saturate(1.24) brightness(0.92)",
-  redGiant:    "hue-rotate(-18deg) saturate(1.30) brightness(0.98)",
-  blueGiant:   "hue-rotate(188deg) saturate(1.18) brightness(1.14)",
-  whiteStar:   "saturate(0.18) brightness(1.34) contrast(1.06)",
-  whiteDwarf:  "hue-rotate(196deg) saturate(0.32) brightness(1.28)",
-  supergiant:  "hue-rotate(18deg) brightness(1.20) saturate(1.12)",
-  neutronStar: "hue-rotate(174deg) saturate(0.95) brightness(1.30)",
-  pulsar:      "hue-rotate(162deg) saturate(1.15) brightness(1.28)",
-  protostar:   "hue-rotate(-46deg) saturate(1.32) brightness(1.02)",
-  flareStar:   "hue-rotate(-6deg) saturate(1.34) brightness(1.08)",
-  variable:    "hue-rotate(8deg) saturate(1.14) brightness(1.06)",
-  blackHole:   "saturate(1.18) brightness(1.04)"
+  yellowDwarf: "none", orangeDwarf: "none", redDwarf: "none", redGiant: "none",
+  blueGiant: "none", whiteStar: "none", whiteDwarf: "none", supergiant: "none",
+  neutronStar: "none", pulsar: "none", protostar: "none", flareStar: "none",
+  variable: "none", blackHole: "none"
 };
+
+/** URL 3D-вращающегося анимированного RGBA WebP звезды нужного спектрального класса. */
+export function starAnimSprite(starClass = "yellowDwarf") {
+  const file = STAR_ANIM[starClass] || STAR_ANIM.yellowDwarf;
+  return `${ART}/anim/${file}`;
+}
 
 export const ORBITING = new Set(["planet", "gasGiant", "asteroidBelt", "station"]);
 export const SIZE_PX = { lowDensity: 26, small: 30, large: 38, vast: 44, gargantuan: 52 };
@@ -106,6 +118,7 @@ function texKind(s, id) {
   if (s.worldClass === "hive") return "hive";
   if (s.worldClass === "forge") return "forge";
   if (s.climate === "burning" && (!s.worldEnv || ["desert", "dead", "death"].includes(s.worldEnv))) return "lava";
+  if (s.allegiance === "chaos" && ["toxic", "corrosive"].includes(s.atmosphereType)) return "toxic";
   if (s.atmospherePresence === "heavy" && ["toxic", "corrosive"].includes(s.atmosphereType) && !["ocean", "ice"].includes(s.worldEnv)) return "toxic";
   const env = s.worldEnv;
   if (env === "ice") return "ice";
@@ -139,11 +152,12 @@ export function bodyLook(s, id = "") {
   const atm = s.bodyType === "gasGiant" ? ({ "gas-warm": "#e0a060", "gas-cold": "#9fc0d8", "gas-violet": "#b89ac8" }[kind] || "#d8c090")
     : kind === "lava" ? "#e06a38"
     : ["toxic", "corrosive"].includes(s.atmosphereType) ? "#b8b04a" : s.atmosphereType === "deadly" ? "#c06040" : "#8fb8e0";
+  const ringHint = /кольц|ring/i.test(`${s.description || ""} ${s.orbitalFeatures || ""}`);
   return {
     kind, tex, atm: hasAtm ? atm : "",
     clouds: clouds ? `${ART}/planets/clouds-${h % 3}.webp` : "", cloudOp: atmP === "heavy" ? 0.85 : atmP === "thin" ? 0.35 : 0.6,
     lights: lights ? `${ART}/planets/lights-${lights}-${h % 2}.webp` : "",
-    ring: s.bodyType === "gasGiant" && h % 3 === 0,
+    ring: (s.bodyType === "gasGiant" && (ringHint || h % 2 === 0)) || (kind === "forge" && (h % 2 === 0 || /верф|кольц|кузн/i.test(`${s.description || ""} ${s.presence || ""}`))),
     spin: 70 + (h % 90)
   };
 }
@@ -158,15 +172,42 @@ export function bodySize(sys, main, isMoon = false) {
   return (SIZE_PX[sys.bodySize] || 32) + (main ? 10 : 4);
 }
 
-/** Живописный спрайт планеты, луны, газового гиганта или звезды из набора Rogue Trader (16 видов). */
+const ANIM_PLANET_KINDS = new Set([
+  "terra", "ocean", "jungle", "desert", "ice", "lava",
+  "hive", "forge", "toxic", "death", "barren", "dead",
+  "gas-tan", "gas-warm", "gas-cold", "gas-violet"
+]);
+
+/** Статический спрайт планеты/звезды (fallback и превью для карточек Foundry). */
+export function planetStaticSprite(b, isGM) {
+  if (masked(b, isGM)) return `${ART}/sprites/signal-0.webp`;
+  const s = b?.system || {};
+  if (isStar(b) || ["planet", "moon", "gasGiant"].includes(s.bodyType)) {
+    return routePath(resolveCelestialBodyIcon(b));
+  }
+  return objectSprite(b, isGM);
+}
+
+/** 3D-вращающийся анимированный RGBA WebP планеты, луны, газового гиганта или звезды. */
 export function planetSprite(b, isGM) {
   if (masked(b, isGM)) return `${ART}/sprites/signal-0.webp`;
   const s = b?.system || {};
   if (isStar(b)) {
-    const fn = s.starClass === "blackHole" ? "star-warp.webp" : "star-sun.webp";
-    return routePath(`${HUD_ICON_DIR}/star/${fn}`);
+    return starAnimSprite(s.starClass || "yellowDwarf");
   }
   if (["planet", "moon", "gasGiant"].includes(s.bodyType)) {
+    const idSeed = b?.id || b?.name || s.bodyType;
+    const h = hashStr(idSeed);
+    const lk = bodyLook(s, idSeed);
+    if (ANIM_PLANET_KINDS.has(lk.kind)) {
+      if (lk.kind.startsWith("gas-")) {
+        return `${ART}/anim/planet-${lk.kind}-${lk.ring ? "ring" : "0"}.webp`;
+      }
+      if (lk.kind === "forge") {
+        return `${ART}/anim/planet-forge-${lk.ring ? "0" : "1"}.webp`;
+      }
+      return `${ART}/anim/planet-${lk.kind}-${h % 2}.webp`;
+    }
     return routePath(resolveCelestialBodyIcon(b));
   }
   return objectSprite(b, isGM);
@@ -227,8 +268,8 @@ export function hoverAttrs(b, isGM, extra = "") {
 export function bodyIcon(b, isGM) {
   const s = b.system;
   if (isStar(b)) {
-    const sf = STAR_FILTER[s.starClass] || "none";
-    return `<span class="sv-ico spr sun-ico" style="--c:${STAR_TINT[s.starClass] || "#e9c46a"};--sf:${sf}"><img src="${planetSprite(b, isGM)}" alt=""/></span>`;
+    const sc = s.starClass || "yellowDwarf";
+    return `<span class="sv-ico spr sun-ico k-${esc(sc)}" style="--c:${STAR_TINT[sc] || "#e9c46a"}"><img src="${planetSprite(b, isGM)}" alt=""/></span>`;
   }
   return `<span class="sv-ico spr"><img src="${planetSprite(b, isGM)}" alt=""/></span>`;
 }

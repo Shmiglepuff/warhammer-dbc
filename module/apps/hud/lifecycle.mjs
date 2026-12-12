@@ -1,11 +1,14 @@
 // module/apps/hud/lifecycle.mjs
 // Жизненный цикл, планировщик перерисовок, хуки Foundry (включая ActiveEffect) и инициализация HUD.
 
-import { SHIP_TPL, shipHudData, wireShipHud } from "../ship-hud.mjs";
-import { VEH_TPL, vehicleHudData, wireVehicleHud } from "../vehicle-hud.mjs";
 import { TPL, EL_ID, hudActor, hudEnv } from "./model.mjs";
 import { hudData, HUD_ICON_DIR } from "./view-data.mjs";
 import { wire, pinSocketPopup, clearPinnedSocketPopup } from "./wire.mjs";
+
+let _shipHudMod = null;
+let _vehHudMod = null;
+const _loadShipHud = () => _shipHudMod ? Promise.resolve(_shipHudMod) : import("../ship-hud.mjs").then(m => (_shipHudMod = m));
+const _loadVehHud  = () => _vehHudMod  ? Promise.resolve(_vehHudMod)  : import("../vehicle-hud.mjs").then(m => (_vehHudMod = m));
 
 let _busy = false, _again = false, _raf = 0, _debounceT = 0;
 let _lastActorKey = null, _lastHtml = "", _lastRenderedKey = null;
@@ -43,6 +46,7 @@ export async function refreshHUD() {
     const key = _hudActorKey(actor);
     _lastActorKey = key;
     if (actor?.type === "ship") {
+      const { SHIP_TPL, shipHudData, wireShipHud } = await _loadShipHud();
       const html = await foundry.applications.handlebars.renderTemplate(SHIP_TPL, shipHudData(actor));
       if (html === _lastHtml && key === _lastRenderedKey) return;
       clearPinnedSocketPopup(el);
@@ -52,6 +56,7 @@ export async function refreshHUD() {
       return;
     }
     if (actor?.type === "vehicle") {
+      const { VEH_TPL, vehicleHudData, wireVehicleHud } = await _loadVehHud();
       const html = await foundry.applications.handlebars.renderTemplate(VEH_TPL, vehicleHudData(actor));
       if (html === _lastHtml && key === _lastRenderedKey) return;
       clearPinnedSocketPopup(el);

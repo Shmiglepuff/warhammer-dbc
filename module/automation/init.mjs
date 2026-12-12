@@ -88,6 +88,15 @@ import {
 } from "../combat/psy-effects.mjs";
 import * as eliteGearMod from "./rules/elite-gear.mjs";
 import {
+  isKleppaActor,
+  hasKleppaItem,
+  findKleppaPresencesOnScene,
+  detectWarpChatEvent,
+  evaluateKleppaVeilSignal,
+  checkSceneKleppaVeilReaction,
+  registerKleppaVeilSense
+} from "./rules/kleppa-veil-sense.mjs";
+import {
   CORE_ELITE_ENGINES,
   getEngineDefsForActor,
   getEngineState,
@@ -308,7 +317,14 @@ export function buildAutomationApi() {
     executeDrugMacro,
     executeItemMacro,
     executeCustomAction,
-    registerSceneControlButtons
+    registerSceneControlButtons,
+    // Kleppa Veil & Warp Breach detector
+    isKleppaActor,
+    hasKleppaItem,
+    findKleppaPresencesOnScene,
+    detectWarpChatEvent,
+    evaluateKleppaVeilSignal,
+    checkSceneKleppaVeilReaction
   };
 
   if (typeof eliteGearMod.seedCustomElitesToCompendiums === "function") {
@@ -426,6 +442,7 @@ export async function initializeAutomation() {
     registerHotbarMacros();
   }
   registerMinionCleanupHooks();
+  registerKleppaVeilSense();
 
   console.log(`${NS} | Встроенная автоматизация Warhammer DBC инициализирована.`);
   return api;

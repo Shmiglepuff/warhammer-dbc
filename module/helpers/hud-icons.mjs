@@ -139,7 +139,9 @@ export const VEHICLE_TRAIT_ICON_SLOTS = Object.freeze([
 ]);
 
 export const STAR_ICON_SLOTS = Object.freeze([
-  "star-sun", "star-hive", "star-forge", "star-ice",
+  "star-sun", "star-orange", "star-red", "star-blue", "star-white",
+  "star-pulsar", "star-protostar", "star-blackhole",
+  "star-hive", "star-forge", "star-ice",
   "star-death", "star-gas", "star-station", "star-warp",
   "star-terra", "star-ocean", "star-desert", "star-jungle",
   "star-toxic", "star-barren", "star-gas-cold", "star-asteroid"
@@ -905,9 +907,10 @@ export function resolveVehicleTraitIcon(item, { folderHint = "" } = {}) {
 /** Подбирает живописную 40k-иконку небесного тела (`celestialBody`, 16 уникальных видов). */
 export function resolveCelestialBodyIcon(item, { folderHint = "" } = {}) {
   const raw = String(item?.img || "").trim();
-  if (raw && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
   const s = item?.system || {};
   const bt = String(s.bodyType || "").toLowerCase();
+  const legacyStarImg = bt === "star" && /\/star\/star-(?:warp|sun)\.webp$/i.test(raw);
+  if (raw && !legacyStarImg && !STOCK_WEAPON_ICON_RE.test(raw)) return raw;
   const wc = String(s.worldClass || "").toLowerCase();
   const env = String(s.worldEnv || "").toLowerCase();
   const clim = String(s.climate || "").toLowerCase();
@@ -916,8 +919,28 @@ export function resolveCelestialBodyIcon(item, { folderHint = "" } = {}) {
   const sc = String(s.starClass || "").toLowerCase();
   const ctx = `${item?.name || ""} ${folderHint}`.toLowerCase();
 
-  if (bt === "star" && sc === "blackhole") return `${HUD_ICON_DIR}/star/star-warp.webp`;
-  if (bt === "star" || /звезд|солнц|карлик|пульсар|нейтрон|star|sun|dwarf|pulsar/i.test(ctx)) {
+  if (bt === "star" || /звезд|солнц|карлик|пульсар|нейтрон|ч[её]рн[а-яё]*\s+дыр|протозвезд|star|sun|dwarf|pulsar|black\s*hole|protostar/i.test(ctx)) {
+    if (sc === "blackhole" || /ч[её]рн[а-яё]*\s+дыр|сингулярн|black\s*hole/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/star/star-blackhole.webp`;
+    }
+    if (sc === "pulsar" || sc === "neutronstar" || /пульсар|нейтрон|pulsar|neutron/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/star/star-pulsar.webp`;
+    }
+    if (sc === "protostar" || /протозвезд|protostar/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/star/star-protostar.webp`;
+    }
+    if (sc === "bluegiant" || /голуб[а-яё]*\s+гигант|blue\s*giant/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/star/star-blue.webp`;
+    }
+    if (sc === "whitestar" || sc === "whitedwarf" || /бел[а-яё]*\s+(?:звезд|карлик)|white\s*(?:star|dwarf)/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/star/star-white.webp`;
+    }
+    if (sc === "reddwarf" || sc === "redgiant" || /красн[а-яё]*\s+(?:карлик|гигант)|red\s*(?:dwarf|giant)/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/star/star-red.webp`;
+    }
+    if (sc === "orangedwarf" || sc === "flarestar" || /оранжев|вспыхив|orange\s*dwarf|flare/i.test(ctx)) {
+      return `${HUD_ICON_DIR}/star/star-orange.webp`;
+    }
     return `${HUD_ICON_DIR}/star/star-sun.webp`;
   }
   if (bt === "gasgiant" || /газов[а-яё]*\s+гигант|gas\s*giant/i.test(ctx)) {
@@ -932,7 +955,7 @@ export function resolveCelestialBodyIcon(item, { folderHint = "" } = {}) {
   if (bt === "station" || bt === "derelict" || /станц|орбитал|верф|форт|цитадел|крепост|остов|обломк|station|orbital|spire|derelict|port/i.test(ctx)) {
     return `${HUD_ICON_DIR}/star/star-station.webp`;
   }
-  if (["warpgate", "anomaly", "gravityriptide", "radiationfield", "signal", "dustcloud"].includes(bt) || /варп|аномал|разлом|врата|ч[её]рн[а-яё]*\s+дыр|сигнал|радиац|туманност|warp|anomaly|rift|gate|black\s*hole/i.test(ctx)) {
+  if (["warpgate", "anomaly", "gravityriptide", "radiationfield", "signal", "dustcloud"].includes(bt) || /варп|аномал|разлом|врата|сигнал|радиац|туманност|warp|anomaly|rift|gate/i.test(ctx)) {
     return `${HUD_ICON_DIR}/star/star-warp.webp`;
   }
   if (wc === "forge" || /кузн|механику|индустриал|мануфактор|forge|industrial|factory/i.test(ctx)) {
@@ -1211,11 +1234,49 @@ export function resolveMutationIcon(item, { folderHint = "" } = {}) {
   return `${HUD_ICON_DIR}/mutation/mut-body.webp`;
 }
 
+const _SHEET_ICON_CACHE = new Map();
+const _SHEET_ICON_CACHE_MAX = 1600;
+
+function _buildSheetIconCacheKey(item, skin, folderHint) {
+  const s = item?.system || {};
+  const type = String(item?.type || "").toLowerCase();
+  const raw = String(item?.img || "").trim();
+  const name = String(item?.name || "");
+  const skinArg = skin === undefined ? "~" : String(skin);
+  const customSkin = item?.flags?.["warhammer-dbc"]?.skin ?? "";
+  let extra = "";
+  if (type === "weapon" || type === "armor" || type === "forcefield") {
+    const p = item?.parent;
+    const ps = p?.system;
+    const pKey = p
+      ? `${p.type || ""}|${ps?.alignment || ""}|${ps?.chaosGod || ""}|${ps?.allegiance || ""}|${ps?.legion || ""}|${ps?.race || ""}|${ps?.subrace || ""}|${p.flags?.["warhammer-dbc"]?.skin || ""}`
+      : "";
+    extra = `${customSkin}|${pKey}|${s.class || ""}|${s.group || ""}|${s.weaponClass || ""}|${s.weaponType || ""}|${s.range || ""}|${s.shieldAP || 0}|${s.armorType || ""}|${s.vehicleMount ? 1 : 0}|${s.mount || ""}|${s.special || ""}|${s.demonWeapon?.enabled ? 1 : 0}|${s.demonWeapon?.patron || ""}|${s.ap?.body ?? ""}`;
+  } else {
+    extra = `${s.discipline || ""}|${s.subtype || ""}|${s.miracleType || ""}|${s.modGroup || ""}|${s.ammoCategory || ""}|${s.drugCategory || ""}|${s.diseaseType || ""}|${s.god || ""}|${s.kind || ""}|${s.bodyType || ""}|${s.worldClass || ""}|${s.starClass || ""}|${s.category || ""}|${s.source || ""}|${s.tier || ""}|${s.gearCategory || ""}|${s.weapon?.wType || ""}|${Array.isArray(s.weaponTypes) ? s.weaponTypes.join(",") : ""}`;
+  }
+  return `${type}\x01${name}\x01${raw}\x01${skinArg}\x01${folderHint}\x01${extra}`;
+}
+
 /**
  * Подбирает живописную 40k-иконку для любого предмета (в листе, компендиуме, библиотеке и сайдбаре),
  * заменяя все стоковые зелёные SVG-схемы на .webp и сохраняя пользовательский арт.
  */
 export function resolveSheetItemIcon(item, { skin, folderHint = "" } = {}) {
+  if (!item) return `${HUD_ICON_DIR}/mod-skills.webp`;
+  const cacheKey = _buildSheetIconCacheKey(item, skin, folderHint);
+  const cached = _SHEET_ICON_CACHE.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const res = _resolveSheetItemIconUncached(item, { skin, folderHint });
+  if (_SHEET_ICON_CACHE.size >= _SHEET_ICON_CACHE_MAX) {
+    _SHEET_ICON_CACHE.delete(_SHEET_ICON_CACHE.keys().next().value);
+  }
+  _SHEET_ICON_CACHE.set(cacheKey, res);
+  return res;
+}
+
+function _resolveSheetItemIconUncached(item, { skin, folderHint = "" } = {}) {
   const raw = String(item?.img || "").trim();
   const type = String(item?.type || "").toLowerCase();
   const name = String(item?.name || "").toLowerCase();

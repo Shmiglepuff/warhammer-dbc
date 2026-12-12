@@ -201,7 +201,8 @@ export function wireCanvasPointers(el) {
         const pts = [...svg.querySelectorAll(".sx-vtx")].map(vv => [Number(vv.getAttribute("cx")), Number(vv.getAttribute("cy"))]);
         shp.querySelectorAll("polygon").forEach(pg => pg.setAttribute("points", ptsAttr(pts)));
         const dPath = smoothPath(pts);
-        shp.querySelectorAll("path").forEach(pa => pa.setAttribute("d", dPath));
+        shp.querySelectorAll("path:not([data-deco])").forEach(pa => pa.setAttribute("d", dPath));
+        shp.querySelectorAll("[data-deco]").forEach(pa => { pa.style.display = "none"; });
       }
     }
   });
@@ -370,7 +371,7 @@ export function wireCanvasPointers(el) {
         if (s) {
           const inh = s.inhabitants.filter(kk => game.user.isGM || kk !== "heretics").map(kk => INHABITANTS[kk]).join(", ");
           card.className = `sv-hover sx-hovercard on own-${s.chaos && game.user.isGM ? "chaos" : s.inhabitants.includes("mechanicus") ? "mechanicus" : s.inhabitants.includes("astartes") ? "astartes" : s.lost ? "abandoned" : "imperial"}`;
-          card.innerHTML = `<b>${s.key || s.capital ? "✠ " : ""}${esc(s.name)}</b><small>${esc(STAR_CLASSES[s.starClass] || "")}${s.region ? ` · ${esc(s.region)}` : ""}</small>
+          card.innerHTML = `<b>${s.key || s.capital ? "✦ " : ""}${esc(s.name)}</b><small>${esc(STAR_CLASSES[s.starClass] || "")}${s.region ? ` · ${esc(s.region)}` : ""}</small>
             <em>${s.lost ? "Потерянный мир · " : ""}тел ${s.total || 0} · обитаемых ${s.habitable || 0}${inh ? ` · ${esc(inh)}` : ""}</em>
             <i class="hc-hint">${D.ruler ? "клик — точка дальномера" : D.course ? "клик — цель курса" : "клик — войти в систему"}</i>`;
         } else if (f) {
@@ -393,19 +394,40 @@ export function wireCanvasPointers(el) {
     });
   });
 
+  let _lastHoverSysName = null;
+  let _lastHoverSub = null, _lastHoverSubName = null;
+  const clearSubHover = () => {
+    _lastHoverSub?.classList.remove("hover");
+    _lastHoverSubName?.classList.remove("hover");
+    _lastHoverSub = null;
+    _lastHoverSubName = null;
+  };
+
   el.querySelector(".sx-mapwrap")?.addEventListener("pointerleave", () => {
     _lastMapKey = "";
     _lastSysEl = null;
+    clearSubHover();
     el.querySelectorAll(".sv-hover").forEach(c => c.classList.remove("on"));
   });
 
-  let _lastHoverSysName = null;
   el.addEventListener("pointerover", ev => {
     const g = ev.target.closest?.(".sx-sys");
     const next = g ? el.querySelector(`.sx-sys-name[data-for="${g.dataset.id}"]`) : null;
-    if (_lastHoverSysName === next) return;
-    _lastHoverSysName?.classList.remove("hover");
-    next?.classList.add("hover");
-    _lastHoverSysName = next;
+    if (_lastHoverSysName !== next) {
+      _lastHoverSysName?.classList.remove("hover");
+      next?.classList.add("hover");
+      _lastHoverSysName = next;
+    }
+    const subHit = ev.target.closest?.(".sx-sub, .sx-sub-name");
+    const subId = subHit?.dataset.id || "";
+    const nextSub = subId ? el.querySelector(`.sx-sub[data-id="${subId}"]`) : null;
+    const nextSubNm = subId ? el.querySelector(`.sx-sub-name[data-id="${subId}"]`) : null;
+    if (_lastHoverSub !== nextSub || _lastHoverSubName !== nextSubNm) {
+      clearSubHover();
+      nextSub?.classList.add("hover");
+      nextSubNm?.classList.add("hover");
+      _lastHoverSub = nextSub;
+      _lastHoverSubName = nextSubNm;
+    }
   });
 }

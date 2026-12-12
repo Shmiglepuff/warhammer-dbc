@@ -8,6 +8,7 @@ import {
 import { forbiddenCor, friendlier, pathSkillStatus } from "../../../constants/aeldari-path-engine.mjs";
 import { cultureCat } from "../../../constants/legions.mjs";
 import { GROUP_SKILLS_DEF, SKILLS_DEF } from "../../../constants/skills.mjs";
+import { isImperialLoyalist } from "../../../constants/races.mjs";
 import { cultFxOf } from "../shared.mjs";
 import { esc } from "../../../helpers/html.mjs";
 import { applyChatMode, chatMode } from "../../../helpers/utils.mjs";
@@ -29,7 +30,7 @@ export function skillCatFor(actor, def, entryChar, id = null) {
   const specTxt = typeof id === "object"
     ? `${id?.group || ""} ${id?.specialty || id?.spec || ""} ${id?.skill || ""}`
     : String(id || "");
-  const puritanHostile = actor.system.alignment === "loyalist" && actor.system.loyalMindset === "puritan"
+  const puritanHostile = isImperialLoyalist(actor) && actor.system.loyalMindset === "puritan"
     && /Forbidden Lore|Запретн/i.test(`${skillName} ${specTxt}`)
     && /Daemons|Warp|Heresy|Демон|Варп|Ерес/i.test(`${specTxt} ${skillName}`);
   let cat = puritanHostile ? "enemy" : (_cc || (def?.alwaysFriendly ? "ally" : aptitudeCat(apts, itemApts)));

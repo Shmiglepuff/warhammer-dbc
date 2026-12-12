@@ -56,38 +56,58 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 288px;
-  padding: 5px 7px 6px;
-  border-radius: 2px;
-  border: 10px solid transparent;
+  gap: 7px;
+  width: min(334px, calc(100vw - 120px));
+  padding: 7px 10px 8px;
+  border-radius: 3px;
+  border: 7px solid transparent;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
   border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: 11px;
+  border-image-width: 8px;
   border-image-repeat: stretch;
-  background: var(--sd-bg0);
-  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.94));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sd-bg1) 52%, var(--sd-bg0)), var(--sd-bg0) 68%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sd-rim-hi) 18%, transparent);
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.92));
   pointer-events: auto;
   transition: filter 0.18s ease;
 }
 .wh-sd-stack.is-alert-warn .wh-sd-card {
-  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 8px rgba(232, 178, 76, 0.32));
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 8px rgba(232, 178, 76, 0.32));
 }
 .wh-sd-stack.is-alert-warp .wh-sd-card {
-  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 11px rgba(176, 114, 255, 0.48));
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 11px rgba(176, 114, 255, 0.48));
 }
 .wh-sd-stack.is-alert-danger .wh-sd-card {
-  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 11px rgba(218, 52, 62, 0.56));
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 11px rgba(218, 52, 62, 0.56));
 }
 
 /* ── 1. Шапка картуша: фракционный циферблат с гербом/миниатюрой + локация ── */
+.wh-sd-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 7px;
+}
+.wh-sd-head::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sd-rim) 54%, transparent) 18%, color-mix(in srgb, var(--sd-rim-hi) 42%, transparent) 50%, color-mix(in srgb, var(--sd-rim) 54%, transparent) 82%, transparent);
+  pointer-events: none;
+}
 .wh-sd-hero {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 2px 4px 5px 2px;
-  border-bottom: 1px solid color-mix(in srgb, var(--sd-rim) 34%, transparent);
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 11px;
+  padding: 2px 4px 0 2px;
+  border-bottom: none;
   cursor: pointer;
   text-align: left;
   transition: filter 0.16s ease;
@@ -95,11 +115,85 @@
 .wh-sd-hero:hover { filter: brightness(1.12); }
 .wh-sd-hero:focus-visible { outline: 1px solid var(--sd-rim-hi); outline-offset: 2px; }
 
+/* Кнопка сворачивания панели сцены (в едином латунном круге и вертикальной оси с шестернёй) */
+.wh-sd-hide {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  align-self: center;
+  margin-right: 9px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--sd-rim) 48%, transparent);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  background: radial-gradient(circle at 42% 35%, color-mix(in srgb, var(--sd-bg1) 66%, #141922), #06090e 82%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--sd-rim-hi) 18%, transparent),
+    0 2px 5px rgba(0, 0, 0, 0.72);
+  color: color-mix(in srgb, var(--sd-muted) 88%, var(--sd-rim-hi));
+  font-size: 11px;
+  transition: border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+.wh-sd-hide:hover {
+  color: #ffffff;
+  border-color: var(--sd-rim-hi);
+  box-shadow: 0 0 8px var(--sd-glow), inset 0 0 6px color-mix(in srgb, var(--sd-rim) 24%, transparent);
+}
+.wh-sd-hide:focus-visible { outline: 1px solid var(--sd-rim-hi); outline-offset: 2px; }
+
+/* Компактная кнопка возврата скрытой панели сцены */
+.wh-sd-restore {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 3px;
+  border: 1.5px solid color-mix(in srgb, var(--sd-rim) 70%, #000);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+  background:
+    radial-gradient(circle at 46% 36%, color-mix(in srgb, var(--sd-bg1) 76%, #141a24), var(--sd-bg0) 82%);
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 color-mix(in srgb, var(--sd-rim-hi) 26%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--sd-rim) 14%, transparent);
+  color: var(--sd-rim-hi);
+  font-size: 15px;
+  transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.14s ease;
+}
+.wh-sd-restore:hover {
+  color: #ffffff;
+  border-color: var(--sd-rim-hi);
+  transform: translateY(-1px);
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.92),
+    0 0 10px var(--sd-glow),
+    inset 0 0 10px color-mix(in srgb, var(--sd-rim) 24%, transparent);
+}
+.wh-sd-restore:focus-visible { outline: 1px solid var(--sd-rim-hi); outline-offset: 2px; }
+.wh-sd-restore-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sd-rim-hi);
+  border: 1px solid #06090c;
+  box-shadow: 0 0 6px var(--sd-glow);
+}
+.wh-sd-stack.is-alert-warn .wh-sd-restore-dot   { background: #e8b24c; box-shadow: 0 0 7px rgba(232, 178, 76, 0.72); }
+.wh-sd-stack.is-alert-warp .wh-sd-restore-dot   { background: #b87aff; box-shadow: 0 0 7px rgba(176, 114, 255, 0.8); }
+.wh-sd-stack.is-alert-danger .wh-sd-restore-dot { background: #e64b52; box-shadow: 0 0 7px rgba(230, 75, 82, 0.85); }
+
 .wh-sd-medallion {
   position: relative;
-  width: 52px;
-  height: 52px;
-  flex: 0 0 52px;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
   border-radius: 50%;
   transition: filter 0.18s ease, transform 0.16s ease;
 }
@@ -127,7 +221,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid color-mix(in srgb, var(--sd-rim) 68%, #000);
+  border: 1px solid color-mix(in srgb, var(--sd-rim-hi) 56%, #000);
   background: #06080c;
   box-shadow:
     inset 0 2px 7px rgba(0, 0, 0, 0.88),
@@ -164,83 +258,97 @@
   flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
-  gap: 2px;
+  gap: 3px;
 }
 .wh-sd-eyebrow {
-  font: 700 8.5px/1.1 var(--wf-data, "WH Tektur", sans-serif);
-  letter-spacing: 0.14em;
+  font: 700 8.5px/1.15 var(--wf-data, "WH Tektur", sans-serif);
+  letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--sd-rim-hi) 86%, var(--sd-muted));
+  color: color-mix(in srgb, var(--sd-rim-hi) 80%, var(--sd-muted));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .wh-sd-title {
-  font: 700 15.5px/1.12 var(--wf-engrave, "WH Cormorant SC", Georgia, serif);
+  font: 700 15px/1.16 var(--wf-engrave, "WH Cormorant SC", Georgia, serif);
   letter-spacing: 0.03em;
   color: var(--sd-title);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
   text-shadow: 0 2px 5px rgba(0, 0, 0, 0.96);
 }
 .wh-sd-chev {
   flex: 0 0 auto;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--sd-rim);
-  transition: transform 0.16s ease, color 0.16s ease;
+  opacity: 0.85;
+  transition: transform 0.16s ease, color 0.16s ease, opacity 0.16s ease;
 }
 .wh-sd-hero:hover .wh-sd-chev {
   color: var(--sd-rim-hi);
+  opacity: 1;
   transform: translateX(2px);
 }
 
-/* ── 2. Встроенная гравированная пластина живого ауспекса среды и Завесы ─── */
+/* ── 2. Встроенная приборка живого ауспекса среды и Завесы (единый круглый стиль) ── */
 .wh-sd-auspex {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px 6px 8px;
-  min-height: 46px;
-  background:
-    var(--rt-chat-auspex-url, url("../../assets/rogue-trader/ui/rt-chat-auspex-well.webp")) center / 100% 100% no-repeat;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.8));
+  gap: 10px;
+  padding: 6px 9px 6px 7px;
+  min-height: 44px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--sd-rim) 34%, transparent);
+  background: linear-gradient(180deg, rgba(6, 10, 14, 0.86) 0%, rgba(3, 6, 10, 0.94) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--sd-rim-hi) 12%, transparent),
+    inset 0 2px 10px rgba(0, 0, 0, 0.72);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.wh-sd-auspex:hover {
+  border-color: color-mix(in srgb, var(--sd-rim-hi) 56%, transparent);
 }
 .wh-sd-aus-main {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   flex: 1 1 auto;
   min-width: 0;
   cursor: pointer;
   transition: filter 0.14s ease;
 }
-.wh-sd-aus-main:hover { filter: brightness(1.16); }
+.wh-sd-aus-main:hover { filter: brightness(1.14); }
 
-/* Скульптурная квадратная оправа иконки погоды/среды (--rt-chat-ico-url) */
+/* Круглая латунная линза-астролябия погоды/среды — гармонирует с верхним медальоном */
 .wh-sd-aus-lens {
   position: relative;
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
+  border-radius: 50%;
   display: inline-grid;
   place-items: center;
+  border: 1.5px solid color-mix(in srgb, var(--sd-rim) 64%, transparent);
   background:
-    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--alens, #ffd98a) 22%, transparent), transparent 68%),
-    var(--rt-chat-ico-url, url("../../assets/rogue-trader/ui/rt-chat-ico-frame.webp")) center / 100% 100% no-repeat,
-    #06080b;
+    radial-gradient(circle at 46% 40%, color-mix(in srgb, var(--alens, #ffd98a) 26%, transparent), rgba(4, 7, 11, 0.96) 72%);
   color: var(--alens, var(--sd-rim-hi));
   font-size: 13px;
   text-shadow: 0 0 8px color-mix(in srgb, var(--alens, #ffd98a) 68%, transparent), 0 1px 3px #000;
-  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.88));
+  box-shadow:
+    inset 0 1px 4px rgba(0, 0, 0, 0.85),
+    0 0 0 2px rgba(0, 0, 0, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.75);
 }
 
 .wh-sd-aus-tx {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
   line-height: 1.08;
 }
@@ -253,15 +361,15 @@
 .wh-sd-aus-tx b {
   font: 700 13.5px/1.05 var(--wf-data, "WH Tektur", sans-serif);
   color: var(--sd-title);
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96);
   white-space: nowrap;
 }
 .wh-sd-aus-tx small {
   font: 600 9.5px/1.15 var(--wf-label, "WH Oswald", sans-serif);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: var(--sd-muted);
+  color: color-mix(in srgb, var(--sd-muted) 92%, var(--sd-bone));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -270,19 +378,24 @@
 .wh-sd-stack.is-alert-warp .wh-sd-aus-tx small   { color: #d6bfff; }
 .wh-sd-stack.is-alert-warn .wh-sd-aus-tx small   { color: #f2d59a; }
 
+/* Круглая латунная кнопка настроек среды/Завесы */
 .wh-sd-aus-gear {
   position: relative;
   width: 28px;
   height: 28px;
   flex: 0 0 28px;
-  border: none;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--sd-rim) 54%, transparent);
   display: inline-grid;
   place-items: center;
   cursor: pointer;
-  background: var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat;
+  background: radial-gradient(circle at 42% 35%, color-mix(in srgb, var(--sd-bg1) 72%, #181d26), #06090e 80%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--sd-rim-hi) 22%, transparent),
+    0 2px 5px rgba(0, 0, 0, 0.78);
   color: var(--sd-rim-hi);
   font-size: 11px;
-  transition: filter 0.14s ease, color 0.14s ease;
+  transition: border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 .wh-sd-aus-gear > i {
   display: inline-block;
@@ -292,52 +405,60 @@
 }
 .wh-sd-aus-gear:hover {
   color: #ffffff;
-  filter: brightness(1.26) drop-shadow(0 0 6px var(--sd-glow));
+  border-color: var(--sd-rim-hi);
+  box-shadow: 0 0 8px var(--sd-glow), inset 0 0 6px color-mix(in srgb, var(--sd-rim) 24%, transparent);
 }
 .wh-sd-aus-gear:hover > i {
   transform: rotate(60deg);
 }
 
-/* ── 3. Нижняя интегрированная полоса: «АУСПЕКС МИРА» + жетоны игроков ──── */
+/* ── 3. Нижняя интегрированная полоса: «АУСПЕКС МИРА» + круглые жетоны игроков ── */
 .wh-sd-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding-top: 2px;
+  gap: 8px;
+  padding-top: 1px;
 }
 
 .wh-sd-techbar {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid transparent;
-  border-radius: 0;
-  border-image-source: var(--rt-chat-btn-url, url("../../assets/rogue-trader/ui/rt-chat-btn.webp"));
-  border-image-slice: 26 34 26 34 fill;
-  border-image-width: 4px 6px;
-  border-image-repeat: stretch;
-  background: transparent;
+  gap: 7px;
+  height: 27px;
+  padding: 0 11px 0 9px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--sd-rim) 44%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sd-bg1) 66%, #0c1118) 0%, rgba(5, 8, 12, 0.94) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--sd-rim-hi) 16%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.65);
   color: var(--sd-bone);
   cursor: pointer;
-  transition: filter 0.15s ease, color 0.15s ease;
+  transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
   flex: 0 0 auto;
 }
 .wh-sd-techbar:hover,
 .wh-sd-stack.is-open .wh-sd-techbar {
   color: #ffffff;
-  filter: brightness(1.22) drop-shadow(0 0 6px var(--sd-glow));
+  border-color: var(--sd-rim-hi);
+  box-shadow:
+    inset 0 0 10px color-mix(in srgb, var(--sd-rim) 18%, transparent),
+    0 0 8px var(--sd-glow);
 }
-.wh-sd-tech-ico { font-size: 10px; color: var(--sd-rim-hi); flex: 0 0 auto; opacity: 0.92; }
+.wh-sd-tech-ico {
+  font-size: 11px;
+  color: var(--sd-rim-hi);
+  flex: 0 0 auto;
+  opacity: 0.94;
+}
 .wh-sd-tech-lbl {
   font: 700 9.5px/1 var(--wf-engrave, "WH Cormorant SC", Georgia, serif);
-  letter-spacing: 0.11em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   white-space: nowrap;
 }
-.wh-sd-techbar .wh-sd-chev { font-size: 9px; margin-left: 2px; }
+.wh-sd-techbar .wh-sd-chev { font-size: 9px; margin-left: 1px; }
 .wh-sd-stack.is-open .wh-sd-techbar .wh-sd-chev { transform: rotate(90deg); color: var(--sd-rim-hi); }
 
 .wh-sd-chip {
@@ -358,63 +479,70 @@
 .wh-sd-chip.is-warp   { background: rgba(146, 86, 224, 0.24); border-color: rgba(176, 122, 245, 0.56); color: #e2caff; }
 .wh-sd-chip.is-sacred { background: rgba(76, 178, 128, 0.2);  border-color: rgba(102, 204, 154, 0.48); color: #c4f2dc; }
 
-/* Геральдические жетоны игроков онлайн — аккуратно встроены справа на футере */
+/* Круглые геральдические медальоны игроков онлайн — в едином стиле с линзой и портом */
 .wh-sd-players {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
 }
 .wh-sd-orb {
   position: relative;
   width: 26px;
   height: 26px;
-  border: none;
-  border-radius: 0;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--sd-rim) 68%, transparent);
   background:
-    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--pcol, #3b5998) 54%, transparent) 0 42%, transparent 66%),
-    var(--rt-rail-btn-url, url("../../assets/rogue-trader/ui/rt-rail-btn.webp")) center / 100% 100% no-repeat;
-  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
-  color: #f6eed9;
+    radial-gradient(circle at 38% 32%, color-mix(in srgb, var(--pcol, #3b5998) 78%, #ffffff) 0%, color-mix(in srgb, var(--pcol, #3b5998) 64%, #090c12) 55%, #070a10 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.22),
+    0 2px 6px rgba(0, 0, 0, 0.82);
+  color: #faf2dc;
   font: 700 11px/1 var(--wf-engrave, "WH Cormorant SC", Georgia, serif);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96);
   display: inline-grid;
   place-items: center;
   cursor: pointer;
-  transition: transform 0.14s ease, filter 0.14s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
-.wh-sd-orb:hover { transform: translateY(-1px) scale(1.1); filter: brightness(1.24) drop-shadow(0 0 6px var(--sd-glow)); }
-.wh-sd-orb.is-away { opacity: 0.52; }
+.wh-sd-orb:hover {
+  transform: translateY(-1px) scale(1.08);
+  border-color: var(--sd-rim-hi);
+  box-shadow: 0 0 8px var(--sd-glow), 0 3px 8px rgba(0, 0, 0, 0.88);
+}
+.wh-sd-orb.is-away { opacity: 0.54; }
 .wh-sd-orb.is-away:hover { opacity: 1; }
 .wh-sd-orb.is-gm {
-  background:
-    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--pcol, #3b5998) 46%, transparent) 0 42%, transparent 66%),
-    var(--rt-rail-btn-act-url, url("../../assets/rogue-trader/ui/rt-rail-btn-active.webp")) center / 100% 100% no-repeat;
+  border-color: var(--sd-rim-hi);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 248, 224, 0.28),
+    0 0 6px color-mix(in srgb, var(--sd-rim) 44%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.85);
 }
 .wh-sd-orb.is-gm::after {
   content: "";
   position: absolute;
-  bottom: 1px;
-  left: 50%;
-  width: 8px;
-  height: 2px;
-  transform: translateX(-50%);
-  border-radius: 1px;
+  top: -3px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
   background: var(--sd-rim-hi);
+  border: 1px solid #080b10;
   box-shadow: 0 0 5px var(--sd-glow);
 }
 
 /* ── 4. Выпадающая панель «ПОКАЗАНИЯ АУСПЕКСА» (ровно по ширине картуша) ─── */
 .wh-sd-popover {
-  width: 288px;
-  padding: 4px 7px 8px;
-  border-radius: 2px;
-  border: 10px solid transparent;
+  width: min(334px, calc(100vw - 120px));
+  padding: 6px 9px 9px;
+  border-radius: 3px;
+  border: 7px solid transparent;
   border-image-source: var(--rt-chat-panel-url, url("../../assets/rogue-trader/ui/rt-chat-panel.webp"));
   border-image-slice: var(--rt-chat-panel-slice, 78) fill;
-  border-image-width: 11px;
+  border-image-width: 8px;
   border-image-repeat: stretch;
   background: var(--sd-bg0);
   filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.95));
@@ -665,6 +793,8 @@ html.wh-theme-night #wh-sector .sx-handle-plate {
 }
 
 body.wh-anim-off .wh-sd-hero,
+body.wh-anim-off .wh-sd-hide,
+body.wh-anim-off .wh-sd-restore,
 body.wh-anim-off .wh-sd-orb,
 body.wh-anim-off .wh-sd-chev,
 body.wh-anim-off .wh-sd-aus-gear,

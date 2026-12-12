@@ -1,21 +1,25 @@
 // module/boot/ui.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
 import { openEnvironment, refreshEnvWidget, refreshEnvironment } from "../apps/environment.mjs";
 import { initHUD, refreshHUD } from "../apps/hud.mjs";
-import { registerActionWheel } from "../apps/action-wheel.mjs";
-import { initSectorDrawer, toggleSectorDrawer } from "../apps/sector-drawer.mjs";
+import { registerActionWheel } from "../apps/action-wheel/boot.mjs";
+import { initSectorDrawer, toggleSectorDrawer } from "../apps/sector/boot.mjs";
 import { initTokenVariants } from "../apps/token-variants.mjs";
 import { initSelectSkin } from "../ui/select-skin.mjs";
 import { registerCogitatorAudioSettings, initCogitatorAudio } from "../ui/cogitator-audio.mjs";
-import { openTarotReader, openVeilMystic, veilShift } from "../apps/veil.mjs";
-import { mountSceneDock, refreshSceneDock } from "../apps/scene-dock.mjs";
-import { registerSystemSettingsUI } from "../apps/system-settings.mjs";
+import { veilShift } from "../helpers/veil-state.mjs";
+import { initVeilBoot, openTarotReader, openVeilMystic } from "../apps/veil/boot.mjs";
+import { mountSceneDock, refreshSceneDock, scheduleSceneDock } from "../apps/scene-dock.mjs";
+import { registerSystemSettingsUI } from "../apps/settings/boot.mjs";
 import { addSceneControlTools } from "../automation/apps/hotbar-macros.mjs";
 import { getSetting } from "../automation/core/utils.mjs";
 import { registerGmRequestHandler } from "../helpers/socket-auth.mjs";
 import { initSidebarRail, applySidebarRail } from "../ui/sidebar-rail.mjs";
 import { initDirectoryIcons } from "../ui/directory-icons.mjs";
+import { registerCraftSync, migrateLegacyCraftProjects, notifyCraftRefresh } from "../apps/craft/store.mjs";
+import { registerRelationsSync, syncKnownNpcActorSnapshot } from "../apps/relations/store.mjs";
 
 registerSystemSettingsUI();
+initVeilBoot();
 initSidebarRail();
 initDirectoryIcons();
 
@@ -27,6 +31,7 @@ const _loadSysOverview = () => import("../apps/systems-overview.mjs").then(m => 
 const openSystemsOverview    = (...a) => _loadSysOverview().then(m => m.openSystemsOverview(...a));
 const refreshSystemsOverview = () => { _sysOverviewMod?.refreshSystemsOverview?.(); };
 const openCraftWorkshop = (...a) => import("../apps/craft-workshop.mjs").then(m => m.openCraftWorkshop(...a));
+const openRelationsGraph = (...a) => import("../apps/relations-graph.mjs").then(m => m.openRelationsGraph(...a));
 const openBestiary      = (...a) => import("../apps/bestiary.mjs").then(m => m.openBestiary(...a));
 const openRigManager    = (...a) => import("../apps/rig-manager.mjs").then(m => m.openRigManager(...a));
 const openSurgeon       = (...a) => import("../apps/surgeon.mjs").then(m => m.openSurgeon(...a));
@@ -43,7 +48,7 @@ export const refreshSceneNexus = () => { _nexusMod?.refreshSceneNexus?.(); };
 // ── Кнопка «Обзор звёздных систем» в меню управления сценой ───────────────────
 // Доступ-фолбэк (на случай иной версии API контролов): game.warhammerDBC.openSystemsOverview()
 Hooks.once("ready", () => {
-  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, toggleSectorDrawer, openCraftWorkshop, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, migrateWeaponGrips, applySidebarRail });
+  game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, { openSystemsOverview, toggleSectorDrawer, openCraftWorkshop, openRelationsGraph, openCogitatorManager, openBestiary, openTarotReader, openRigManager, openSurgeon, openVeilMystic, veilShift, openSceneNexus, openEnvironment, openBattleHQ, openCommandConsole, migrateWeaponGrips, applySidebarRail });
 });
 
 // Кузница живёт в нижней панели вкладки актёров, а не в отдельном меню сцены.
@@ -139,7 +144,12 @@ Hooks.once("ready", () => initHUD());
 Hooks.once("ready", () => initSelectSkin());
 // Звуковой движок когитатора и настройки анимаций
 Hooks.once("init", () => registerCogitatorAudioSettings());
+Hooks.once("init", () => registerCraftSync());
+Hooks.once("init", () => registerRelationsSync());
 Hooks.once("ready", () => initCogitatorAudio());
+Hooks.once("ready", () => {
+  migrateLegacyCraftProjects().catch(err => console.warn("warhammer-dbc | craft migration:", err));
+});
 // Регистрация трансляции когитаторов на init (сам модуль cogitator.mjs грузится лениво).
 Hooks.once("init", () => {
   if (!game.settings || game.settings.settings?.has?.("warhammer-dbc.cogCastState")) return;
@@ -173,22 +183,35 @@ Hooks.on("updateScene", (scene) => {
 });
 
 // ── Нексус Сцен и верхне-левая панель сцены: держать в актуальном состоянии ──
-// Сцены (имя/превью/флаг-переход/активна) и выбор токенов влияют на галерею и панель.
-const refreshSceneUi = () => { refreshSceneNexus(); refreshSceneDock(); };
+// Склеиваем пачки хуков (массовое добавление токенов/участников боя) в один кадр RAF.
+let _sceneUiRaf = 0;
+const refreshSceneUi = () => {
+  if (typeof requestAnimationFrame !== "function") {
+    refreshSceneNexus();
+    refreshSceneDock();
+    return;
+  }
+  if (_sceneUiRaf) return;
+  _sceneUiRaf = requestAnimationFrame(() => {
+    _sceneUiRaf = 0;
+    refreshSceneNexus();
+    refreshSceneDock();
+  });
+};
 Hooks.on("warhammerDbc.sceneNexusRefresh", refreshSceneUi);
 Hooks.on("createScene", refreshSceneUi);
 Hooks.on("deleteScene", refreshSceneUi);
 Hooks.on("updateScene", refreshSceneUi);
 Hooks.on("controlToken", () => refreshSceneNexus());
 Hooks.on("canvasReady",  refreshSceneUi);
-Hooks.on("createToken",  () => refreshSceneDock());
-Hooks.on("updateToken",  (_doc, ch) => { if (ch && "hidden" in ch) refreshSceneDock(); });
-Hooks.on("deleteToken",  () => refreshSceneDock());
-Hooks.on("createCombat", () => refreshSceneDock());
-Hooks.on("updateCombat", () => refreshSceneDock());
-Hooks.on("deleteCombat", () => refreshSceneDock());
-Hooks.on("createCombatant", () => refreshSceneDock());
-Hooks.on("deleteCombatant", () => refreshSceneDock());
+Hooks.on("createToken",  scheduleSceneDock);
+Hooks.on("updateToken",  (_doc, ch) => { if (ch && "hidden" in ch) scheduleSceneDock(); });
+Hooks.on("deleteToken",  scheduleSceneDock);
+Hooks.on("createCombat", scheduleSceneDock);
+Hooks.on("updateCombat", scheduleSceneDock);
+Hooks.on("deleteCombat", scheduleSceneDock);
+Hooks.on("createCombatant", scheduleSceneDock);
+Hooks.on("deleteCombatant", scheduleSceneDock);
 Hooks.on("updateUser", (_user, changes) => {
   // Не перерисовываем Нексус Сцен на служебных обновлениях GM-релея (gmReq / nexusReq / nexusGoto).
   if (changes && typeof changes === "object") {
@@ -246,7 +269,13 @@ Hooks.on("updateUser", async (user, changes) => {
 Hooks.on("updateItem", (item) => { if (item?.type === "celestialBody") refreshSystemsOverview(); });
 Hooks.on("createItem", (item) => { if (item?.type === "celestialBody") refreshSystemsOverview(); });
 Hooks.on("deleteItem", (item) => { if (item?.type === "celestialBody") refreshSystemsOverview(); });
-Hooks.on("updateActor", (actor) => { if (actor?.type === "starSystem") refreshSystemsOverview(); });
+Hooks.on("updateActor", (actor, changes) => {
+  if (actor?.type === "starSystem") refreshSystemsOverview();
+  if (actor?.type === "character" && actor.system?.craftAvailable) notifyCraftRefresh();
+  if (actor && changes) {
+    syncKnownNpcActorSnapshot(actor, changes).catch(err => console.warn("warhammer-dbc | relations snapshot:", err));
+  }
+});
 
 // ── Навигация сцен: верхне-левая панель «ВЫ ЗДЕСЬ» + «ТЕХ. ИНФА» + жетоны игроков ──
 const dockCallbacks = {
@@ -302,6 +331,8 @@ Hooks.on("getSceneControlButtons", (controls) => {
     addPanelControl("wh-craft", "Крафт и Исследования", "fa-solid fa-hammer", 91,
       () => openCraftWorkshop(), { toolTitle: "Мастерская", toolIcon: "fa-solid fa-flask" });
     addPanelControl("wh-cog", "Когитаторы", "fa-solid fa-terminal", 92, openCogDebounced);
+    addPanelControl("wh-relations", "Паутина Связей", "fa-solid fa-share-nodes", 93,
+      () => openRelationsGraph(), { toolTitle: "Граф связей", toolIcon: "fa-solid fa-diagram-project" });
     addPanelControl("wh-veil", "Завеса и Мистика", "fa-solid fa-hand-sparkles", 94, () => openVeilMystic());
     addPanelControl("wh-nexus", "Нексус Сцен", "fa-solid fa-diagram-project", 95, () => openSceneNexus());
     if (game.user.isGM) {

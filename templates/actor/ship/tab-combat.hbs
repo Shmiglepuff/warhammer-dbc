@@ -37,7 +37,7 @@
           </div>
           {{#each g.weapons as |w|}}
           <div class="shx-gun ship-comp-row gun-{{w.wKey}} {{#if w.damaged}}comp-damaged{{/if}}" data-item-id="{{w.id}}">
-            <div class="shx-gun-ic"><img class="shx-gun-art" src="{{w.img}}" alt=""/></div>
+            <div class="shx-gun-ic"><img class="shx-gun-art" src="{{w.img}}" alt="" loading="lazy" decoding="async"/></div>
             <div class="shx-gun-main">
               <a class="ship-comp-open shx-gun-name" data-tooltip="Открыть лист орудия">{{w.name}}</a>
               <div class="shx-gun-sub"><span class="shx-tag">{{w.wType}}</span>{{#if w.qualityLabel}}<span class="shx-tag">{{w.qualityLabel}}</span>{{/if}}{{#if w.props}}<span class="shx-gun-props" data-tooltip="{{w.props}}">{{w.props}}</span>{{/if}}</div>
@@ -74,7 +74,7 @@
         <div class="shx-torps">
           {{#each torpedoes as |t|}}
           <div class="shx-torp torpedo-row {{#if (lt t.quantity 1)}}comp-damaged{{/if}}" data-item-id="{{t.id}}">
-            <img class="shx-torp-art" src="{{t.img}}" alt=""/>
+            <img class="shx-torp-art" src="{{t.img}}" alt="" loading="lazy" decoding="async"/>
             <div class="shx-torp-main"><a class="ship-torpedo-open shx-gun-name">{{t.name}}</a><small>{{t.label}}</small></div>
             <span data-tooltip="Урон"><small>Урон</small><b>{{t.dmg}}</b></span>
             <span data-tooltip="Крит"><small>Крит</small><b>{{#if t.crit}}{{t.crit}}+{{else}}—{{/if}}</b></span>

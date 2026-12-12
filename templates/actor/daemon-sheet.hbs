@@ -7,7 +7,7 @@
         <text><textPath href="#dxRunes-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}">ᚦ ᛉ ᚱ ᛟ ᚹ ᛞ ᛗ ᛏ ᛊ ᚾ ᛚ ᚠ ᚦ ᛉ ᚱ ᛟ ᚹ ᛞ ᛗ ᛏ</textPath></text>
         <defs><path id="dxRunes-{{#if svgUid}}{{svgUid}}{{else}}{{actor.id}}{{/if}}" d="M60 60 m-52 0 a52 52 0 1 1 104 0 a52 52 0 1 1 -104 0"/></defs></svg>
       <div class="dx-face">
-        {{#if daemon.customImg}}<img class="daemon-avatar" src="{{daemon.img}}" alt=""/>
+        {{#if daemon.customImg}}<img class="daemon-avatar" src="{{daemon.img}}" alt="" decoding="async"/>
         {{else}}<div class="daemon-sigil-mask" style="-webkit-mask:url('{{daemon.alg.sigil}}') center/contain no-repeat; mask:url('{{daemon.alg.sigil}}') center/contain no-repeat;"></div>{{/if}}
       </div>
       <span class="dx-godbadge" style="-webkit-mask:url('{{daemon.alg.sigil}}') center/contain no-repeat; mask:url('{{daemon.alg.sigil}}') center/contain no-repeat;"></span>

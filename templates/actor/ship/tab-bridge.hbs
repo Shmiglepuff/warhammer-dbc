@@ -129,7 +129,7 @@
               {{#if shx.officersFilled}}
               {{#each officers as |o|}}{{#if o.occupied}}
               <div class="shx-brief-o" data-uuid="{{o.uuid}}">
-                <img class="ship-officer-open" src="{{o.img}}" alt="" data-tooltip="Открыть лист"/>
+                <img class="ship-officer-open" src="{{o.img}}" alt="" data-tooltip="Открыть лист" loading="lazy" decoding="async"/>
                 <div><small>{{o.title}}</small><b class="ship-officer-open">{{o.name}}</b></div>
               </div>
               {{/if}}{{/each}}

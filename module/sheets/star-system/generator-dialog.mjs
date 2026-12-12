@@ -7,7 +7,8 @@ import {
   XENOS_SPECIES, INHABITANTS, WORLD_CLASSES, generateSystem
 } from "../../constants/star-system.mjs";
 import { STAR_COLOR } from "./context-orbit.mjs";
-import { resolveCelestialBodyIcon, HUD_ICON_DIR } from "../../helpers/hud-icons.mjs";
+import { resolveCelestialBodyIcon } from "../../helpers/hud-icons.mjs";
+import { starAnimSprite } from "../../apps/sector/system-look.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { WhDialog as Dialog } from "../../helpers/dialog.mjs";
 
@@ -124,7 +125,7 @@ export function openGenerateSystemDialog(actor) {
   const dopts = `<option value="">— без династии —</option>`
     + [...dynSet].map(d => `<option value="${esc(d)}" ${d === playerDyn ? "selected" : ""}>${esc(d)}</option>`).join("");
   const wcList = [];
-  const sunArt = `${HUD_ICON_DIR}/star/star-sun.webp`;
+  const sunArt = starAnimSprite("yellowDwarf");
 
   new Dialog({
     title: "Конструктор звёздной системы",
@@ -238,12 +239,11 @@ export function openGenerateSystemDialog(actor) {
     default: "go",
     render: html => {
       const updateStarPreview = () => {
-        const sc = html.find("#gen-starclass").val() || "";
+        const sc = html.find("#gen-starclass").val() || "yellowDwarf";
         const orb = html.find("#gen-star-orb")[0];
         if (!orb) return;
-        const isHole = sc === "blackHole";
-        orb.src = isHole ? `${HUD_ICON_DIR}/star/star-warp.webp` : sunArt;
-        orb.style.setProperty("--orb-c", STAR_COLOR[sc] || "#ff9c42");
+        orb.src = starAnimSprite(sc);
+        orb.style.setProperty("--orb-c", STAR_COLOR[sc] || "#e9c46a");
       };
 
       const updateTelemetry = () => {

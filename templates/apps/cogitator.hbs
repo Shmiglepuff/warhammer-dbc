@@ -113,7 +113,7 @@
     {{#if hackable}}<button type="button" class="cog-hackbtn" style="margin-top:0;padding:1px 8px;min-height:0;" data-act="hack" data-tooltip="Попытка взлома (комб. Tech-Use + Security)">⚡ Взлом</button>{{/if}}
     {{#if isGM}}<button type="button" class="cog-hackbtn" style="margin-top:0;padding:1px 8px;min-height:0;" data-act="edit" data-tooltip="Режим правки">✎ Правка</button>{{/if}}
   </div>
-  {{#if imageUrl}}<div class="cog-image-frame"><img class="cog-image" src="{{imageUrl}}" alt=""/></div>{{/if}}
+  {{#if imageUrl}}<div class="cog-image-frame"><img class="cog-image" src="{{imageUrl}}" alt="" loading="lazy" decoding="async"/></div>{{/if}}
   <pre class="cog-body">{{{bodyHtml}}}</pre>
   {{#if inputPage}}
   <div class="cog-diary">

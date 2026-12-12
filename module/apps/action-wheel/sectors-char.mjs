@@ -8,6 +8,7 @@ import { _performDodge, _performParry } from "../../combat/defense.mjs";
 import { MELEE_STANCES, MELEE_TECHNIQUES, checkMeleeTechnique, pickMeleeTechniqueWeapon } from "../../constants/combat.mjs";
 import { getModEffects, effectiveClip } from "../../combat/weapon-mods.mjs";
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { isImperialLoyalist } from "../../constants/races.mjs";
 import { PSY_TARGETED, UNARMED_STRIKES, gunMeleeStrike, openSheet } from "../hud.mjs";
 import { handWeaponIds } from "../../combat/hand-shield.mjs";
 import { actorEliteList } from "../../helpers/elites.mjs";
@@ -25,7 +26,8 @@ function faithSector(actor) {
   const prayers = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Молитва Воодушевления");
   const miracles = actor.items.filter(i => i.type === "talent" && i.system?.specialization === "Чудо Веры");
   const eng = engineOf(actor);
-  if (sys.alignment !== "loyalist" && !prayers.length && !miracles.length && !eng) return null;
+  const isLoyal = isImperialLoyalist(actor);
+  if (!isLoyal && !prayers.length && !miracles.length && !eng) return null;
 
   const items = [];
   const ap = activePrayerOf(actor);
@@ -70,7 +72,7 @@ function faithSector(actor) {
       });
     }
   }
-  if (sys.alignment === "loyalist") {
+  if (isLoyal) {
     items.push({
       label: "Очищение", sub: `Порча ${Number(sys.corruption?.value) || 0}`, gi: "chalice-drops",
       tip: "Покаяние, Экзорцизм или Святыня (Книга Трона, гл. VI–VII)",

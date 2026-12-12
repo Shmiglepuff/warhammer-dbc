@@ -110,19 +110,34 @@ export function resolveSpeakerTokenImage(message, { actorName = "", gameRef = gl
       }
     }
 
-    const actor = (sp.actor && actors?.get?.(sp.actor))
-      || (actorName ? actors?.find?.(a => String(a?.name || "").trim().toLowerCase() === actorName.trim().toLowerCase()) : null)
-      || (sp.alias ? actors?.find?.(a => String(a?.name || "").trim().toLowerCase() === String(sp.alias).trim().toLowerCase()) : null)
-      || null;
+    let actor = (sp.actor && actors?.get?.(sp.actor)) || null;
+    if (!actor && actors?.find) {
+      const normActor = actorName ? actorName.trim().toLowerCase() : "";
+      const normAlias = sp.alias ? String(sp.alias).trim().toLowerCase() : "";
+      if (normActor) {
+        actor = actors.find(a => String(a?.name || "").trim().toLowerCase() === normActor) || null;
+      }
+      if (!actor && normAlias && normAlias !== normActor) {
+        actor = actors.find(a => String(a?.name || "").trim().toLowerCase() === normAlias) || null;
+      }
+    }
 
     if (actor) {
       if (actor.img) portraits.push(actor.img);
+    }
+
+    // Быстрый выход: если уже найден пользовательский портрет, не сканируем токены сцены.
+    for (const src of portraits) {
+      if (isCustomVisualSrc(src)) return String(src).trim();
+    }
+
+    if (actor) {
       const sceneTok = scenes?.active?.tokens?.find?.(t => t.actorId === actor.id);
       if (sceneTok?.texture?.src) tokens.push(sceneTok.texture.src);
       tokens.push(actor.prototypeToken?.texture?.src);
     }
 
-    for (const src of [...portraits, ...tokens]) {
+    for (const src of tokens) {
       if (isCustomVisualSrc(src)) return String(src).trim();
     }
   } catch { /* безопасно вне Foundry */ }

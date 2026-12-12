@@ -19,6 +19,7 @@ import {
 import { inPoly, dist } from "./geometry.mjs";
 import { travelEstimate, regionList } from "./systems-ctx.mjs";
 import { worldJournals } from "./journal-import.mjs";
+import { starAnimUrl } from "./map-backdrop.mjs";
 
 const SECTOR_CREST_ART = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp")
   ?? "/systems/warhammer-dbc/assets/rogue-trader/sector/map-crest-sector.webp";
@@ -34,13 +35,15 @@ function resChips(res, limit = 13) {
 const colorInput = (f, val) =>
   `<span class="sx-colors">${PALETTE.map(c => `<a class="${c === val ? "on" : ""}" data-color="${c}" data-f="${f}" style="background:${c}"></a>`).join("")}</span>`;
 
-/** Иконка звезды для строк и шапок. */
-export const starIco = (cls, big = false) =>
-  `<span class="ix-star ${big ? "big" : ""}" style="--c:${STAR_COLOR[cls] || "#e9c46a"}"><i></i></span>`;
+/** Иконка звезды для строк и шапок (реальный вращающийся спектральный RGBA WebP). */
+export const starIco = (cls, big = false) => {
+  const sc = cls || "yellowDwarf";
+  return `<span class="ix-star ix-star-gif k-${esc(sc)} ${big ? "big" : ""}" style="--c:${STAR_COLOR[sc] || "#e9c46a"}"><img src="${starAnimUrl(sc)}" alt="" draggable="false"/></span>`;
+};
 
 const sysRow = (s, meta) => ixRow({
   icon: starIco(s.starClass),
-  name: `${s.key || s.capital ? "✠ " : ""}${s.name}`,
+  name: `${s.key || s.capital ? "✦ " : ""}${s.name}`,
   meta,
   data: { pick: "system", id: s.id },
   on: D.sel?.kind === "system" && D.sel.id === s.id,

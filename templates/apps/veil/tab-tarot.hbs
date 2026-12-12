@@ -41,7 +41,7 @@
         <div class="tr-slot-head"><span class="tr-slot-name">{{sl.name}}</span>{{#if sl.signal}}<span class="tr-slot-sig">знаковая</span>{{/if}}</div>
         {{#if sl.card}}
         <div class="tr-preview">
-          {{#if sl.card.img}}<div class="tr-pv-frame"><img class="tr-pv-art {{#if sl.reversed}}rev{{/if}}" src="{{sl.card.img}}" data-title="{{sl.card.title}}" alt="" data-tooltip="Открыть карту"/></div>{{/if}}
+          {{#if sl.card.img}}<div class="tr-pv-frame"><img class="tr-pv-art {{#if sl.reversed}}rev{{/if}}" src="{{sl.card.img}}" data-title="{{sl.card.title}}" alt="" data-tooltip="Открыть карту" loading="lazy" decoding="async"/></div>{{/if}}
           <div class="tr-pv-txt"><div class="tr-pv-name">{{sl.card.title}}</div><div class="tr-pv-suit">{{sl.card.suitLine}} · {{#if sl.reversed}}перевёрнутая{{else}}прямая{{/if}}</div><div class="tr-pv-mean">{{sl.card.meaning}}</div></div>
         </div>
         {{else}}
@@ -70,7 +70,7 @@
     <div class="tr-guide-sec"><div class="tr-guide-h">{{suit.label}} <span class="tr-guide-hint">— {{suit.hint}}</span></div>
       {{#each suit.cards as |c|}}
       <details class="tr-gcard"><summary><span class="tr-gc-n">{{c.n}}.</span> {{c.title}}</summary>
-        <div class="tr-gc-body">{{#if c.img}}<div class="tr-gc-frame"><img class="tr-gc-art" src="{{c.img}}" data-title="{{c.title}}" alt="" data-tooltip="Открыть карту"/></div>{{/if}}
+        <div class="tr-gc-body">{{#if c.img}}<div class="tr-gc-frame"><img class="tr-gc-art" src="{{c.img}}" data-title="{{c.title}}" alt="" data-tooltip="Открыть карту" loading="lazy" decoding="async"/></div>{{/if}}
           <div class="tr-gc-text"><div class="tr-gc-line"><span class="tr-gc-lbl up">Прямое:</span> {{c.up}}</div><div class="tr-gc-line"><span class="tr-gc-lbl rev">Перевёрнутое:</span> {{c.rev}}</div><div class="tr-gc-line"><span class="tr-gc-lbl ch">Изменения:</span> {{c.ch}}</div></div>
         </div>
       </details>

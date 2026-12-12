@@ -1,5 +1,5 @@
 // module/boot/vehicle-seats.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
-import { handleSectorFleetSocket } from "../apps/sector-drawer.mjs";
+import { handleSectorFleetSocket } from "../apps/sector/boot.mjs";
 import {
   installGmRelay,
   registerGmRequestHandler,
@@ -141,6 +141,50 @@ function _vehicleReferencesActor(veh, actor) {
   });
 }
 
+let _crewIndexDirty = true;
+let _crewToVehicles = new Map();
+
+function _invalidateVehicleCrewIndex() {
+  _crewIndexDirty = true;
+}
+
+function _rebuildVehicleCrewIndex() {
+  const map = new Map();
+  const addKey = (k, veh) => {
+    if (!k) return;
+    let set = map.get(k);
+    if (!set) { set = new Set(); map.set(k, set); }
+    set.add(veh);
+  };
+  for (const veh of _collectAllVehicles()) {
+    const stations = veh?.system?.stations;
+    if (!Array.isArray(stations) || !stations.length) continue;
+    for (const st of stations) {
+      if (!st || typeof st !== "object") continue;
+      if (st.uuid) addKey(st.uuid, veh);
+      if (st.actorUuid) addKey(st.actorUuid, veh);
+      if (st.actorId) addKey(st.actorId, veh);
+    }
+  }
+  _crewToVehicles = map;
+  _crewIndexDirty = false;
+}
+
+function _vehiclesForCrewActor(actor) {
+  if (_crewIndexDirty) _rebuildVehicleCrewIndex();
+  if (_crewToVehicles.size === 0 || !actor) return null;
+  let found = null;
+  const keys = [actor.uuid, actor.token?.uuid, actor.id ? `Actor.${actor.id}` : "", actor.id];
+  for (const k of keys) {
+    if (!k) continue;
+    const set = _crewToVehicles.get(k);
+    if (!set) continue;
+    if (!found) found = new Set(set);
+    else for (const v of set) found.add(v);
+  }
+  return found;
+}
+
 function _reprepareVehicle(veh) {
   try {
     veh.prepareData?.();
@@ -233,10 +277,21 @@ Hooks.once("ready", () => {
   });
 });
 
-// Когда обновляется водитель/пилот, пересчитываем технику, где он сидит за станцией.
-Hooks.on("updateActor", (actor) => {
-  if (!actor || actor.type === "vehicle" || !globalThis.game?.ready) return;
-  for (const veh of _collectAllVehicles()) {
-    if (_vehicleReferencesActor(veh, actor)) _reprepareVehicle(veh);
+// Инвалидация кэша посадки экипажа только при изменении самой техники или её токенов.
+Hooks.on("createActor", (a) => { if (a?.type === "vehicle") _invalidateVehicleCrewIndex(); });
+Hooks.on("deleteActor", (a) => { if (a?.type === "vehicle") _invalidateVehicleCrewIndex(); });
+Hooks.on("createToken", (t) => { if (t?.actor?.type === "vehicle") _invalidateVehicleCrewIndex(); });
+Hooks.on("deleteToken", (t) => { if (t?.actor?.type === "vehicle") _invalidateVehicleCrewIndex(); });
+Hooks.on("canvasReady", () => _invalidateVehicleCrewIndex());
+
+// Когда обновляется водитель/пилот, пересчитываем технику, где он сидит за станцией (O(1) по индексу).
+Hooks.on("updateActor", (actor, changes) => {
+  if (!actor || !globalThis.game?.ready) return;
+  if (actor.type === "vehicle") {
+    if (!changes || changes.system?.stations !== undefined) _invalidateVehicleCrewIndex();
+    return;
   }
+  const vehicles = _vehiclesForCrewActor(actor);
+  if (!vehicles) return;
+  for (const veh of vehicles) _reprepareVehicle(veh);
 });

@@ -341,31 +341,15 @@ function useWheel(token) {
   return !!a && a.isOwner && (CHAR_TYPES.has(a.type) || a.type === "ship" || a.type === "vehicle");
 }
 
-export function registerActionWheel() {
-  game.settings.register(SYS, "actionWheel", {
-    name: "Колесо действий вместо меню токена",
-    hint: "ПКМ по токену персонажа, корабля или техники открывает полупрозрачное радиальное колесо действий. Стандартное меню Foundry — Shift+ПКМ или «Ещё → Меню Foundry».",
-    scope: "client", config: true, type: Boolean, default: true
-  });
-  game.settings.register(SYS, "actionWheelMultiToken", {
-    name: "Колесо действий: массовые команды для выделенных токенов",
-    hint: "Кнопки «В бой», «Скрыть/Показать» и «Цель» в секторе «Ещё» срабатывают сразу на все выделенные токены.",
-    scope: "client", config: true, type: Boolean, default: true,
-    onChange: () => { if (W) render(); }
-  });
-  const C = CONFIG.Token?.hudClass ?? foundry.applications?.hud?.TokenHUD;
-  if (!C || C.prototype._whWheel) return;
-  const orig = C.prototype.bind;
-  C.prototype.bind = async function (object, ...rest) {
-    if (useWheel(object)) {
-      try { await this.close?.(); } catch { /* ignore */ }
-      openWheel(object);
-      return this;
-    }
-    BYPASS = false;
-    return await orig.call(this, object, ...rest);
-  };
-  C.prototype._whWheel = true;
+let _wheelHooksInstalled = false;
+
+export function isWheelBypassed() { return BYPASS; }
+export function clearWheelBypass() { BYPASS = false; }
+export function refreshWheelIfOpen() { if (W) render(); }
+
+export function ensureWheelHooks() {
+  if (_wheelHooksInstalled) return;
+  _wheelHooksInstalled = true;
   Hooks.on("canvasPan", () => schedulePosition());
   Hooks.on("canvasTearDown", () => {
     closeWheel();
@@ -395,4 +379,36 @@ export function registerActionWheel() {
   Hooks.on("updateCombat", () => { if (W) render(); });
   Hooks.on("targetToken", () => { if (W) render(); });
   Hooks.on("controlToken", () => { if (W) render(); });
+}
+
+export function registerActionWheel() {
+  if (!game.settings?.settings?.has?.(`${SYS}.actionWheel`)) {
+    game.settings.register(SYS, "actionWheel", {
+      name: "Колесо действий вместо меню токена",
+      hint: "ПКМ по токену персонажа, корабля или техники открывает полупрозрачное радиальное колесо действий. Стандартное меню Foundry — Shift+ПКМ или «Ещё → Меню Foundry».",
+      scope: "client", config: true, type: Boolean, default: true
+    });
+  }
+  if (!game.settings?.settings?.has?.(`${SYS}.actionWheelMultiToken`)) {
+    game.settings.register(SYS, "actionWheelMultiToken", {
+      name: "Колесо действий: массовые команды для выделенных токенов",
+      hint: "Кнопки «В бой», «Скрыть/Показать» и «Цель» в секторе «Ещё» срабатывают сразу на все выделенные токены.",
+      scope: "client", config: true, type: Boolean, default: true,
+      onChange: () => { if (W) render(); }
+    });
+  }
+  const C = CONFIG.Token?.hudClass ?? foundry.applications?.hud?.TokenHUD;
+  if (!C || C.prototype._whWheel) return;
+  const orig = C.prototype.bind;
+  C.prototype.bind = async function (object, ...rest) {
+    if (useWheel(object)) {
+      try { await this.close?.(); } catch { /* ignore */ }
+      openWheel(object);
+      return this;
+    }
+    BYPASS = false;
+    return await orig.call(this, object, ...rest);
+  };
+  C.prototype._whWheel = true;
+  ensureWheelHooks();
 }

@@ -59,6 +59,11 @@ export const TAB_MANIFEST = Object.freeze({
     listeners: ["conditionsUI", "elitePick", "general", "advance"],
     draggableItems: false
   }),
+  relations: Object.freeze({
+    context: ["relations"],
+    listeners: ["conditionsUI", "relationsUI", "relations"],
+    draggableItems: false
+  }),
   faith: Object.freeze({
     context: ["faith", "loyalVirtue"],
     listeners: ["conditionsUI", "general", "powers", "items"],
@@ -99,7 +104,8 @@ export const SAFE_VIEW_SELECTOR = [
   ".cbx-subtab", ".bcx-subtab",
   ".stx-buffs-manage-btn", ".ae-filter-btn", ".ae-edit-btn", ".mech-open-item-btn",
   ".haem-step-head",
-  ".mnx-guide-toggle", ".mnx-open-sheet", ".mnx-focus-token", ".mnx-open-window", ".abx-open-minions"
+  ".mnx-guide-toggle", ".mnx-open-sheet", ".mnx-focus-token", ".mnx-open-window", ".abx-open-minions",
+  ".rel-flt", ".rel-card-open", ".rel-open-graph"
 ].join(", ");
 
 /**

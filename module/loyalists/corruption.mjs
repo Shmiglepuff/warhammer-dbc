@@ -9,6 +9,7 @@
 //  Cor 21+ (Чудеса закрыты) и Cor 40+ (−1 к максимуму Очков Судьбы) считает actor.mjs.
 // ════════════════════════════════════════════════════════════════════════
 import { LOYAL_VIRTUES, loyalVirtueByKey } from "../constants/imperial-faith.mjs";
+import { isImperialLoyalist } from "../constants/races.mjs";
 import { gi } from "../helpers/gi.mjs";
 import { esc } from "../helpers/html.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
@@ -26,7 +27,7 @@ export const LOYAL_SIGNS = [
 ];
 const INSANITY_STEPS = [20, 40, 60, 80];
 
-export const isLoyalist = (a) => a?.type === "character" && a.system?.alignment === "loyalist";
+export const isLoyalist = (a) => isImperialLoyalist(a);
 export const corOf = (a) => Number(a?.system?.corruption?.value) || 0;
 export const insanityOf = (a) => Number(a?.system?.insanity?.value) || 0;
 /** Активные Знаки Скверны (по возрастанию). */

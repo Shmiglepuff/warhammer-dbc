@@ -4,6 +4,7 @@
 // золотая пыль астероидных поясов, безаварийная расстановка подписей и маркер флагмана.
 
 import { resolveCelestialBodyIcon, HUD_ICON_DIR } from "../../helpers/hud-icons.mjs";
+import { starAnimSprite, planetSprite } from "../../apps/sector/system-look.mjs";
 
 export const CHART_W = 1000;
 export const CHART_H = 540;
@@ -270,23 +271,22 @@ export function buildStarChart(gstars, zones, seedKey = "sys") {
     });
   });
 
-  // ── 3. Центральные звёзды ──
+  // ── 3. Центральные звёзды (3D-вращающиеся GIF по классу, включая классическую Чёрную дыру) ──
   const primaryStar = gstars?.[0] || null;
   const starNodes = (gstars || []).slice(0, 2).map((st, idx) => {
-    const isHole = st.starClass === "blackHole";
-    const img = isHole
-      ? `${HUD_ICON_DIR}/star/star-warp.webp`
-      : `${HUD_ICON_DIR}/star/star-sun.webp`;
+    const sc = st.starClass || "yellowDwarf";
+    const img = starAnimSprite(sc);
     const offsetX = gstars.length > 1 ? (idx === 0 ? -22 : 24) : 0;
     const offsetY = gstars.length > 1 ? (idx === 0 ? 6 : -10) : 0;
+    const baseSz = sc === "blackHole" ? 96 : (sc === "pulsar" || sc === "neutronStar" || sc === "protostar") ? 88 : 78;
     return {
       id: st.id,
       name: st.name,
       classLabel: st.classLabel,
-      starClass: st.starClass,
+      starClass: sc,
       color: st.color || "#ff9c42",
       img,
-      sz: idx === 0 ? (gstars.length > 1 ? 66 : 78) : 44,
+      sz: idx === 0 ? (gstars.length > 1 ? Math.round(baseSz * 0.84) : baseSz) : 48,
       xPct: (((CHART_CX + offsetX) / CHART_W) * 100).toFixed(2),
       yPct: (((CHART_CY + offsetY) / CHART_H) * 100).toFixed(2),
       isSecondary: idx > 0
@@ -337,8 +337,12 @@ export function buildStarChart(gstars, zones, seedKey = "sys") {
   };
 }
 
-/** Иконка-миниатюра для небесного тела в строках и заголовке. */
+/** Иконка-миниатюра для небесного тела в строках и заголовке (3D-GIF для звёзд и планет). */
 export function resolveBodyArtImg(body, masked = false) {
   if (masked) return `${HUD_ICON_DIR}/star/star-warp.webp`;
+  const bt = body?.system?.bodyType;
+  if (bt === "star" || bt === "planet" || bt === "moon" || bt === "gasGiant") {
+    return planetSprite(body, true);
+  }
   return resolveCelestialBodyIcon(body);
 }

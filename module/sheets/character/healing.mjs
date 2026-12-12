@@ -4,7 +4,7 @@ import { evalTest, testOpts } from "../../helpers/test.mjs";
 import { applyChatMode, chatMode } from "../../helpers/utils.mjs";
 import { Dialog, _computeWoundHealing, _computeWoundDamage, _woundLevel } from "./shared.mjs";
 import { physiology } from "../../helpers/physiology.mjs";
-import { sceneVeilTotal } from "../../apps/veil.mjs";
+import { sceneVeilTotal } from "../../helpers/veil-state.mjs";
 import { esc } from "../../helpers/html.mjs";
 
 export class HealingMixin {

@@ -3,7 +3,7 @@
 
 import { _executeAttackRoll } from "../combat/attack.mjs";
 import { runWithoutAPSpend }  from "../combat/auto-combat.mjs";
-import { evalTest, testOpts } from "../helpers/test.mjs";
+import { evalTest, testOpts, testNotes } from "../helpers/test.mjs";
 import { safeUuidSync }       from "../helpers/actor-resolve.mjs";
 import { fateTerm, _degWord, chatMode, applyChatMode } from "../helpers/utils.mjs";
 
@@ -38,30 +38,95 @@ const SINGLE_CHAR_MAP = Object.freeze({
 });
 
 function _parseCardThreshold(content) {
-  const m = String(content || "").match(/Порог[^<]*?:?\s*<b>([-−+]?\d+)<\/b>/i);
-  if (!m) return null;
-  const n = parseInt(m[1].replace("−", "-"), 10);
+  const s = String(content || "");
+  const arrowMatches = [...s.matchAll(/Порог[^<]*?:?\s*<b>[-−+]?\d+<\/b>\s*→\s*<b>([-−+]?\d+)<\/b>/gi)];
+  if (arrowMatches.length) {
+    const n = parseInt(arrowMatches.at(-1)[1].replace("−", "-"), 10);
+    if (Number.isFinite(n)) return n;
+  }
+  const matches = [...s.matchAll(/Порог[^<]*?:?\s*<b>([-−+]?\d+)<\/b>/gi)];
+  if (!matches.length) return null;
+  const n = parseInt(matches.at(-1)[1].replace("−", "-"), 10);
   return Number.isFinite(n) ? n : null;
 }
 
+const RU_CHAR_PATTERNS = [
+  ["wp",  /(?:^|[^\p{L}])Сила\s+Воли(?=$|[^\p{L}])/iu],
+  ["ws",  /(?:^|[^\p{L}])Ближн(?:ий|его)\s+Бо[йя](?=$|[^\p{L}])/iu],
+  ["bs",  /(?:^|[^\p{L}])Дальн(?:ий|его)\s+Бо[йя](?=$|[^\p{L}])/iu],
+  ["int", /(?:^|[^\p{L}])Интеллект(?:а)?(?=$|[^\p{L}])/iu],
+  ["per", /(?:^|[^\p{L}])Восприяти[ея](?=$|[^\p{L}])/iu],
+  ["ag",  /(?:^|[^\p{L}])Ловкост[ьи](?=$|[^\p{L}])/iu],
+  ["t",   /(?:^|[^\p{L}])Стойкост[ьи](?=$|[^\p{L}])/iu],
+  ["fel", /(?:^|[^\p{L}])Общительност[ьи](?=$|[^\p{L}])/iu],
+  ["inf", /(?:^|[^\p{L}])Влияни[ея](?=$|[^\p{L}])/iu],
+  ["s",   /(?:^|[^\p{L}])Сил[аы](?=$|[^\p{L}])/iu]
+];
+
 function _resolveCardCharKey(message) {
   const fl = message?.flags?.["warhammer-dbc"];
-  const direct = fl?.charKey || fl?.attack?.charKey || fl?.testChar || "";
+  const direct = fl?.testMeta?.charKey || fl?.charKey || fl?.attack?.charKey || fl?.testChar || "";
   if (direct) return String(direct).toLowerCase();
   const text = String(message?.content || "").replace(/<[^>]+>/g, " ");
-  const mMulti = text.match(/\b(WS|BS|Ag|WP|Int|Per|Fel|Inf|Cor)\s*(?:[:(]|[+-−]\s*\d|\s+\d)/i);
+  const mMulti = text.match(/\b(WS|BS|Ag|WP|Int|Per|Fel|Inf|Cor)\s*(?:[:(—–-]|[+-−]\s*\d|\s+\d)/i);
   if (mMulti) {
     const k = mMulti[1].toLowerCase();
     return k === "cor" ? "cor" : k;
   }
-  const mSingle = text.match(/(?:^|[^\p{L}])([STAPWFIТACСPРІ])\s*(?:[:(]|[+-−]\s*\d|\s+\d)/u);
+  const mSingle = text.match(/(?:^|[^\p{L}])([STAPWFIТACСPРІ])\s*(?:[:(—–-]|[+-−]\s*\d|\s+\d)/u);
   if (mSingle && SINGLE_CHAR_MAP[mSingle[1]]) {
     return SINGLE_CHAR_MAP[mSingle[1]];
   }
   if (/(?:^|[^\p{L}])Уклонени[ея](?=$|[^\p{L}])/iu.test(text)) return "ag";
   if (/(?:^|[^\p{L}])Парировани[ея](?=$|[^\p{L}])/iu.test(text)) return "ws";
   if (/(?:^|[^\p{L}])(?:Страх(?=$|[^\p{L}])|Морал)/iu.test(text)) return "wp";
+  for (const [k, rx] of RU_CHAR_PATTERNS) {
+    if (rx.test(text)) return k;
+  }
   return "";
+}
+
+function _resolveCardAssistants(message) {
+  const fl = message?.flags?.["warhammer-dbc"];
+  const rawFlag = fl?.testMeta?.assistants;
+  if (Number.isFinite(Number(rawFlag))) return Math.max(0, Math.floor(Number(rawFlag)));
+  const text = String(message?.content || "").replace(/<[^>]+>/g, " ");
+  const mBreak = text.match(/ассистент(?:ы|ов)?\s*[:(]\s*(\d+)/iu);
+  if (mBreak) return Math.max(0, parseInt(mBreak[1], 10) || 0);
+  const mNote = text.match(/Ассистенты:\s*\+(\d+)\s*Успех/iu);
+  if (mNote) return Math.max(0, parseInt(mNote[1], 10) || 0);
+  return 0;
+}
+
+/** Извлекает контекст исходного d100-теста из флагов и HTML карточки чата. */
+export function extractCardTestMeta(message) {
+  const fl = message?.flags?.["warhammer-dbc"];
+  const tm = fl?.testMeta || {};
+  const flagThr = tm.threshold !== undefined && tm.threshold !== null ? Number(tm.threshold) : NaN;
+  const threshold = Number.isFinite(flagThr) ? flagThr : _parseCardThreshold(message?.content);
+  return {
+    threshold,
+    charKey: _resolveCardCharKey(message),
+    assistants: _resolveCardAssistants(message),
+    talDeg: Math.max(0, Math.floor(Number(tm.talDeg) || 0)),
+    talDegX2: Boolean(tm.talDegX2)
+  };
+}
+
+/** Пересчёт d100-теста при перебросе или +10 за Очко Судьбы с сохранением Unnatural, ассистентов и бонусных Успехов талантов. */
+export function evaluateFateTest(actor, meta, rv, threshold) {
+  const base = evalTest(rv, threshold, testOpts(actor, meta?.charKey));
+  const assistN = Math.max(0, Math.floor(Number(meta?.assistants) || 0));
+  const assistDeg = base.success && assistN > 0 ? assistN : 0;
+  let deg = base.deg + assistDeg;
+  let talBonusDeg = 0;
+  if (base.success) {
+    const beforeTal = deg;
+    if (meta?.talDegX2) deg *= 2;
+    deg += Math.max(0, Math.floor(Number(meta?.talDeg) || 0));
+    talBonusDeg = deg - beforeTal;
+  }
+  return { ...base, deg, assistDeg, talBonusDeg };
 }
 
 function _isD100Roll(roll) {
@@ -225,14 +290,12 @@ export function attachFateContextMenu(message, html) {
       const newRoll = new Roll(roll.formula);
       await newRoll.evaluate();
 
-      const rollMode = chatMode();
-      const charKey  = _resolveCardCharKey(message);
-
-      // Извлекаем порог из старого сообщения (включая отрицательные)
-      const threshold = _parseCardThreshold(message.content);
+      const rollMode  = chatMode();
+      const meta      = extractCardTestMeta(message);
+      const threshold = meta.threshold;
 
       const rv  = newRoll.total;
-      const t   = threshold !== null ? evalTest(rv, threshold, testOpts(actor, charKey)) : null;
+      const t   = threshold !== null ? evaluateFateTest(actor, meta, rv, threshold) : null;
       const hit = t ? t.success : null;
       const deg = t ? t.deg : null;
 
@@ -241,6 +304,11 @@ export function attachFateContextMenu(message, html) {
         outcomeHtml += hit
           ? `<div class="roll-outcome"><span class="roll-success">Успех — ${deg} ${_degWord(deg)}</span></div>`
           : `<div class="roll-outcome"><span class="roll-failure">Провал — ${deg} ${_degWord(deg)}</span></div>`;
+        const notes = testNotes(t);
+        if (notes) outcomeHtml += notes;
+        if (t.talBonusDeg > 0) {
+          outcomeHtml += `<div class="roll-threshold" style="font-size:0.85em;"><span class="roll-success">Таланты: +${t.talBonusDeg} Успех.</span></div>`;
+        }
       }
 
       const newMessageData = applyChatMode({
@@ -257,7 +325,13 @@ export function attachFateContextMenu(message, html) {
             ${outcomeHtml}
           </div>`,
         rolls: [newRoll],
-        sound: CONFIG.sounds.dice
+        sound: CONFIG.sounds.dice,
+        flags: {
+          "warhammer-dbc": {
+            charKey: meta.charKey,
+            testMeta: { ...meta }
+          }
+        }
       }, rollMode);
 
       await ChatMessage.create(newMessageData);
@@ -310,10 +384,10 @@ export function attachFateContextMenu(message, html) {
         }
       }
 
-      // Извлекаем порог из сообщения (включая отрицательные)
-      const threshold = _parseCardThreshold(message.content);
+      // Извлекаем контекст теста из флагов и HTML (порог, х-ка, ассистенты, таланты)
+      const meta      = extractCardTestMeta(message);
+      const threshold = meta.threshold;
       const rollMode  = chatMode();
-      const charKey   = _resolveCardCharKey(message);
 
       let newThr = null;
       let shownRv = oldRv;
@@ -321,7 +395,7 @@ export function attachFateContextMenu(message, html) {
       let outcomeHtml = "";
       if (threshold !== null) {
         newThr = threshold + 10;
-        evT = evalTest(oldRv, newThr, testOpts(actor, charKey));
+        evT = evaluateFateTest(actor, meta, oldRv, newThr);
         outcomeHtml = `<div class="roll-dice">Бросок: <b>${oldRv}</b></div>`;
       } else {
         shownRv = Math.max(1, oldRv - 10);
@@ -338,6 +412,11 @@ export function attachFateContextMenu(message, html) {
         outcomeHtml += hit
           ? `<div class="roll-outcome"><span class="roll-success">Успех — ${deg} ${_degWord(deg)}</span></div>`
           : `<div class="roll-outcome"><span class="roll-failure">Провал — ${deg} ${_degWord(deg)}</span></div>`;
+        const notes = testNotes(evT);
+        if (notes) outcomeHtml += notes;
+        if (evT.talBonusDeg > 0) {
+          outcomeHtml += `<div class="roll-threshold" style="font-size:0.85em;"><span class="roll-success">Таланты: +${evT.talBonusDeg} Успех.</span></div>`;
+        }
       }
 
       // Создаём фиктивный ролл с сохранённым значением для записи
@@ -353,12 +432,21 @@ export function attachFateContextMenu(message, html) {
               ${ft.word} потрачена (осталось: ${nextFate})
             </div>
             ${newThr !== null
-              ? `<div class="roll-threshold">Порог: <b>${threshold}</b> → <b>${newThr}</b> (+10)</div>`
+              ? `<div class="roll-threshold">Исходный порог: ${threshold} + 10 (${ft.word}) → Порог: <b>${newThr}</b></div>`
               : ""}
             ${outcomeHtml}
           </div>`,
         rolls: [fakeRoll],
-        sound: CONFIG.sounds.dice
+        sound: CONFIG.sounds.dice,
+        flags: {
+          "warhammer-dbc": {
+            charKey: meta.charKey,
+            testMeta: {
+              ...meta,
+              threshold: newThr !== null ? newThr : threshold
+            }
+          }
+        }
       }, rollMode);
 
       await ChatMessage.create(newMessageData);

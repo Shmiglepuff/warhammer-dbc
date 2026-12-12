@@ -7,7 +7,7 @@
 
   {{!-- ── Машина ── --}}
   <div class="whx-cell whx-id whs-id">
-    <a class="whx-frame whs-frame {{#if struct.dead}}wound-critical{{/if}}" data-veh-open data-tooltip="Открыть лист: {{name}}"><img class="noborder" src="{{img}}" alt=""/></a>
+    <a class="whx-frame whs-frame {{#if struct.dead}}wound-critical{{/if}}" data-veh-open data-tooltip="Открыть лист: {{name}}"><img class="noborder" src="{{img}}" alt="" decoding="async"/></a>
     <div class="whx-id-info">
       <a class="whx-name" data-veh-open>{{name}}</a>
       {{#if cls}}<div class="whs-class">{{cls}}</div>{{/if}}
@@ -50,7 +50,7 @@
       <div class="whv-gun {{#if w.empty}}empty{{/if}}">
         <button type="button" class="whs-gun" data-vfire="{{w.id}}"
                 data-tooltip="{{w.name}} · {{w.damage}} Пр {{w.pen}}{{#unless w.isMelee}} · {{w.range}} м · магазин {{w.cur}}/{{w.max}}, БК {{w.reloads}}{{/unless}}{{#if w.operator}} · оператор {{w.operator}}{{else}} · без оператора{{/if}}<br>Клик — огонь, ПКМ — лист орудия">
-          <img class="whv-gun-img noborder" src="{{w.img}}" alt=""/>
+          <img class="whv-gun-img noborder" src="{{w.img}}" alt="" decoding="async"/>
           <span class="whs-gun-body"><span class="whs-gun-n">{{w.name}}</span><span class="whs-gun-m">{{w.damage}} · Пр {{w.pen}}{{#unless w.isMelee}} · {{w.range}}м{{/unless}}</span></span>
         </button>
         {{#if w.canReload}}
@@ -87,7 +87,7 @@
     <div class="whv-crew">
       {{#each stations as |s|}}
       <div class="whv-st {{#if s.occupied}}on{{/if}}">
-        {{#if s.occupied}}<img class="noborder" src="{{s.img}}" alt=""/>{{else}}<span class="whv-st-slot"><i class="fa-solid {{s.icon}}"></i></span>{{/if}}
+        {{#if s.occupied}}<img class="noborder" src="{{s.img}}" alt="" decoding="async"/>{{else}}<span class="whv-st-slot"><i class="fa-solid {{s.icon}}"></i></span>{{/if}}
         <div><small><i class="fa-solid {{s.icon}}"></i> {{s.label}}</small><b>{{#if s.occupied}}{{s.name}}{{else}}— пусто —{{/if}}</b></div>
         {{#if s.bs}}<em>BS {{s.bs}}</em>{{/if}}
       </div>

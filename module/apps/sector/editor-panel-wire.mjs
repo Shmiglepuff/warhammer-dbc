@@ -60,11 +60,12 @@ export function wirePanelEvents(el, { installSilenceReachPreset } = {}) {
       }
       return;
     }
-    const t = ev.target.closest("[data-act],[data-tab],[data-tool],[data-pick],[data-place],[data-color]");
+    const t = ev.target.closest("[data-act],.sx-tabs [data-tab],[data-tool],[data-pick],[data-place],[data-color]");
     if (!t || t.closest(".sx-map")) return;
     let _A = null;
     const getA = () => (_A ??= atlas());
     if (t.dataset.tab) {
+      if (D.tab === t.dataset.tab) return;
       cancelViewAnim();
       D.tab = t.dataset.tab;
       try { game.tooltip?.deactivate?.(); } catch (err) { console.debug("warhammer-dbc | sector tooltip deactivate:", err); }

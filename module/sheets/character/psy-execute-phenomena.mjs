@@ -1,8 +1,9 @@
 // module/sheets/character/psy-execute-phenomena.mjs
 // Лоялистские/астральные побочные эффекты, Феномены Варпа, Прорывы Варпа и Варп-Шок.
 
-import { readVeil, writeVeil } from "../../apps/veil.mjs";
+import { readVeil, writeVeil } from "../../helpers/veil-state.mjs";
 import { getPeril, getPhenomenon } from "../../constants/psyker-tables.mjs";
+import { isImperialLoyalist } from "../../constants/races.mjs";
 import { toadFailK, toadPhenOn } from "../../helpers/toad-rules.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { eldarNormalPhenomena, psyActorItems } from "./psy-rules.mjs";
@@ -207,7 +208,7 @@ export async function resolvePsyPhenomenaAndWarpShock({
           <div class="psy-peril-name">${peril.label}${peril.toad ? ` <span style="font-size:.8em;opacity:.75">· ${TIER[peril.tier]}</span>` : ""}</div>
           <div class="psy-peril-text">${peril.text}</div>
           ${prevLine(peril)}
-          ${actor.system.alignment === "loyalist" ? `<div class="psy-peril-text" style="opacity:.8"><i>Книга Трона:</i> надзиратель в поле зрения может Реакцией атаковать псайкера как Беспомощную цель.</div>` : ""}
+          ${isImperialLoyalist(actor) ? `<div class="psy-peril-text" style="opacity:.8"><i>Книга Трона:</i> надзиратель в поле зрения может Реакцией атаковать псайкера как Беспомощную цель.</div>` : ""}
         </div>`;
     }
   } else if (effMode === "safe") {

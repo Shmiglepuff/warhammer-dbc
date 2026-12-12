@@ -51,8 +51,9 @@ export async function handleProtClick(pa, ctx) {
 /** Делегирование `change` для `[data-pfield]` / `[data-pbool]`. */
 export async function handleProtChange(target) {
   if (!_protUI) return false;
-  if (!target.dataset.pfield && !target.dataset.pbool) return false;
-  await _protUI.handleProtectorateFieldChange(target, () => CB.refresh());
+  const field = target?.closest?.("[data-pfield], [data-pbool]") || target;
+  if (!field?.dataset?.pfield && !field?.dataset?.pbool) return false;
+  await _protUI.handleProtectorateFieldChange(field, () => CB.refresh());
   return true;
 }
 

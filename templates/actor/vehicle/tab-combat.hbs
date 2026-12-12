@@ -15,7 +15,7 @@
         {{#each weapons as |w|}}
         <div class="vhx-gun veh-weapon-row {{#if w.standard}}is-std{{/if}}" data-item-id="{{w.id}}">
           <div class="shx-gun">
-            <img class="vhx-gun-img veh-weapon-open" src="{{w.img}}" alt="" data-tooltip="Открыть лист орудия"/>
+            <img class="vhx-gun-img veh-weapon-open" src="{{w.img}}" alt="" data-tooltip="Открыть лист орудия" loading="lazy" decoding="async"/>
             <div class="shx-gun-main">
               <a class="shx-gun-name veh-weapon-open">{{w.name}}</a>
               <div class="shx-gun-sub">
@@ -80,7 +80,7 @@
           <details class="veh-accordion vhx-gear-acc veh-gear-row {{#unless g.active}}comp-damaged{{/unless}}" data-item-id="{{g.id}}">
             <summary class="vhx-acc-sum">
               <span class="vhx-acc-caret"><i class="fa-solid fa-chevron-right"></i></span>
-              <img class="vhx-gear-img" src="{{g.img}}" alt=""/>
+              <img class="vhx-gear-img" src="{{g.img}}" alt="" loading="lazy" decoding="async"/>
               <div class="vhx-acc-main">
                 <div class="vhx-acc-top">
                   <span class="shx-comp-name">{{g.name}}</span>

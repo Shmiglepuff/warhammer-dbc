@@ -3,7 +3,7 @@
 
 import { PSY_DISCIPLINES } from "../../constants/disciplines.mjs";
 import { ASTRO_DISTANCES, ASTRO_INTERFERENCE, PSY_NATURES, PSY_PATHS, PSY_POWER_TYPES } from "../../constants/psyker.mjs";
-import { AELDARI_RACES } from "../../constants/races.mjs";
+import { AELDARI_RACES, isImperialLoyalist } from "../../constants/races.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { toadFailK, toadSplitOn } from "../../helpers/toad-rules.mjs";
 import { Dialog } from "./shared.mjs";
@@ -30,7 +30,7 @@ export function showManifestDialog(sheet, item) {
   const isAeldariRace = AELDARI_RACES.includes(sheet.actor.system.race);
   const nature = isEldar ? "ancientMastery" : (psy.class || "bound");
 
-  if (sheet.actor.system.alignment === "loyalist" && sys.discipline === "highSorcery") {
+  if (isImperialLoyalist(sheet.actor) && !isAeldariRace && sys.discipline === "highSorcery") {
     ui.notifications.error("Запретная дисциплина: Высшее Колдовство полностью недоступно лоялистам (Книга Трона Revised, стр. 132).");
     return;
   }

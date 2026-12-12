@@ -1,8 +1,7 @@
 // module/helpers/ship-identity.mjs
 // Общая логика подбора арта, размера и отношения токена корабля по классу корпуса.
 // Вынесено из boot/tokens.mjs, чтобы apps/ship-forge.mjs и boot/tokens.mjs разделяли её без циклов.
-
-import { computeShipIdentity } from "../constants/ship-tokens.mjs";
+// Тяжёлый каталог моделей кораблей (ship-tokens.mjs -> ship-models.mjs ~136 КБ) грузится лениво.
 
 /** Системная (не кастомная) текстура корабля, которую безопасно заменять авто-подбором. */
 export function isSystemShipArt(src) {
@@ -31,6 +30,7 @@ export function buildShipTokenDiff(tok, id, fit, normTint, targetTint, { forceAr
 export async function applyShipIdentity(actor, { forceArt = false } = {}) {
   if (!actor || actor.type !== "ship") return;
   if (game.users.activeGM !== game.user) return;   // применяет ровно один ГМ
+  const { computeShipIdentity } = await import("../constants/ship-tokens.mjs");
   const id = computeShipIdentity(actor);
   if (!id) return;
   const fit = id.fit || "cover";

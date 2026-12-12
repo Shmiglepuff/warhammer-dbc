@@ -9,7 +9,7 @@
 
     <div class="wh-nx-sel {{#if hasSel}}on{{/if}}">
       {{#if hasSel}}
-        <span class="wh-nx-sel-toks">{{#each selTokens as |t|}}<img src="{{t.img}}" alt="" data-tooltip="{{t.name}}"/>{{/each}}</span>
+        <span class="wh-nx-sel-toks">{{#each selTokens as |t|}}<img src="{{t.img}}" alt="" data-tooltip="{{t.name}}" loading="lazy" decoding="async"/>{{/each}}</span>
         <span>Ведёте: <b>{{selText}}</b> — нажмите на карточку сцены, чтобы перенести</span>
       {{else}}
         <i class="fa-regular fa-hand-pointer"></i><span>Выберите токен на карте и кликните по сцене</span>

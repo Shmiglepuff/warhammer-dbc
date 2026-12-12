@@ -8,6 +8,7 @@ import {
 } from "../../constants/protectorate.mjs";
 
 export const NS = "warhammer-dbc";
+export const MAX_CYCLE_SNAPSHOTS = 8;
 export const RES_KEYS = Object.keys(RESOURCE_TYPES);
 export const RAW_KEYS = RES_KEYS.filter(k => RESOURCE_TYPES[k].cat === "raw");
 export const CORE_ECON_KEYS = ["plasteel", "provisions", "weapons", "tech", "promethium", "ore"];
@@ -64,6 +65,19 @@ export function normalizeProtectorateState(raw = null) {
     ? raw.history.slice(0, 24).map(h => deepClonePlain(h))
     : [];
 
+  const cycleSnapshots = Array.isArray(raw.cycleSnapshots)
+    ? raw.cycleSnapshots
+        .filter(s => s && typeof s === "object" && s.prevState && typeof s.prevState === "object")
+        .slice(0, MAX_CYCLE_SNAPSHOTS)
+        .map(s => ({
+          id: String(s.id || rid()),
+          cycle: Math.max(1, Math.round(Number(s.cycle) || 1)),
+          at: Number(s.at) || 0,
+          prevState: deepClonePlain({ ...s.prevState, cycleSnapshots: [] }),
+          appliedBuilds: Array.isArray(s.appliedBuilds) ? deepClonePlain(s.appliedBuilds) : []
+        }))
+    : [];
+
   const st = {
     ...base,
     ...raw,
@@ -79,7 +93,8 @@ export function normalizeProtectorateState(raw = null) {
     worlds,
     queues,
     crises,
-    history
+    history,
+    cycleSnapshots
   };
   for (const k of RES_KEYS) st.stockpile[k] = Math.max(0, Math.round(Number(st.stockpile[k]) || 0));
   st.cycle = Math.max(1, Math.round(Number(st.cycle) || 1));

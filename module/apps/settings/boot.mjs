@@ -1,0 +1,124 @@
+// module/apps/settings/boot.mjs
+// Лёгкий загрузчик «Настроек Warhammer DBC»: регистрирует кнопку в сайдбаре, баннер
+// в SettingsConfig и пункт registerMenu, а полный модуль ../system-settings.mjs
+// (~108 КБ, 12 файлов) подгружает лениво при первом открытии пульта.
+
+import { registerThemeMenuOpener } from "../../ui/themes.mjs";
+
+const SETTINGS_NS = "warhammer-dbc";
+const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
+
+let _mod = null;
+let _loading = null;
+let _registered = false;
+
+async function _loadSettings() {
+  if (_mod) return _mod;
+  if (!_loading) {
+    _loading = import("../system-settings.mjs")
+      .then(m => (_mod = m))
+      .catch(err => {
+        _loading = null;
+        throw err;
+      });
+  }
+  return _loading;
+}
+
+export async function openSystemSettings(options = {}) {
+  const m = await _loadSettings();
+  return m.openSystemSettings(options);
+}
+
+function mountSettingsSidebarButton(element) {
+  const root = element instanceof HTMLElement ? element : element?.[0];
+  if (!root || root.querySelector(".whs-sidebar-launch")) return;
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "whs-sidebar-launch";
+  btn.dataset.tooltip = "Единый пульт настроек системы Warhammer DBC";
+  btn.innerHTML = `<span class="whs-sl-sigil" aria-hidden="true"></span>
+    <span class="whs-sl-text">
+      <strong>Настройки Warhammer DBC</strong>
+      <small>Облик · Звук · Бой · Правила · Архив</small>
+    </span>
+    <i class="fa-solid fa-chevron-right whs-sl-arr" aria-hidden="true"></i>`;
+  btn.addEventListener("click", ev => {
+    ev.preventDefault();
+    openSystemSettings();
+  });
+
+  const anchor = root.querySelector("section.settings, #settings-game, .settings-sidebar .settings");
+  if (anchor) {
+    const firstBtn = anchor.querySelector("button");
+    if (firstBtn) firstBtn.before(btn);
+    else anchor.prepend(btn);
+  } else {
+    root.prepend(btn);
+  }
+}
+
+function mountSettingsConfigBanner(element) {
+  const root = element instanceof HTMLElement ? element : element?.[0];
+  if (!root) return;
+  const sysTab = root.querySelector('[data-tab="system"], section.tab[data-category="warhammer-dbc"], .category[data-category-id="warhammer-dbc"]');
+  if (!sysTab || sysTab.querySelector(".whs-config-banner")) return;
+
+  const banner = document.createElement("div");
+  banner.className = "whs-config-banner";
+  banner.innerHTML = `<div class="whs-cb-copy">
+      <strong>Обновлённый пульт настроек Warhammer DBC</strong>
+      <span>Удобные разделы, живой поиск, микшер звука, пресеты «Жабьей Книги» и мгновенное сохранение без прокрутки.</span>
+    </div>
+    <button type="button" class="whs-cb-btn">
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i> Открыть пульт
+    </button>`;
+  banner.querySelector(".whs-cb-btn")?.addEventListener("click", ev => {
+    ev.preventDefault();
+    openSystemSettings();
+  });
+  sysTab.prepend(banner);
+}
+
+/** Тонкий прокси для `game.settings.registerMenu`: открывает лениво загружаемый пульт. */
+class LazySystemSettingsLauncher extends ApplicationV2 {
+  static DEFAULT_OPTIONS = { id: "wh-settings-hub-launcher" };
+  render() {
+    openSystemSettings().catch(err => console.error("warhammer-dbc | openSystemSettings:", err));
+    return this;
+  }
+}
+
+export function registerSystemSettingsUI() {
+  if (_registered) return;
+  _registered = true;
+  registerThemeMenuOpener(openSystemSettings);
+
+  Hooks.once("init", () => {
+    try {
+      game.settings.registerMenu(SETTINGS_NS, "systemSettingsHub", {
+        name: "Пульт настроек Warhammer DBC",
+        label: "Открыть пульт",
+        hint: "Единое удобное окно: темы, экран, микшер звука, производительность, бой, Жабья Книга и библиотеки.",
+        icon: "fa-solid fa-sliders",
+        type: LazySystemSettingsLauncher,
+        restricted: false
+      });
+    } catch (err) {
+      console.warn("warhammer-dbc | registerMenu systemSettingsHub:", err);
+    }
+  });
+
+  Hooks.on("renderSettings", (_app, element) => mountSettingsSidebarButton(element));
+  Hooks.on("renderSettingsConfig", (_app, element) => mountSettingsConfigBanner(element));
+
+  Hooks.once("ready", () => {
+    game.warhammerDBC = foundry.utils.mergeObject(game.warhammerDBC || {}, {
+      openSettings: openSystemSettings,
+      openSystemSettings
+    });
+    const existingSidebar = document.getElementById("settings");
+    if (existingSidebar) mountSettingsSidebarButton(existingSidebar);
+  });
+}

@@ -8,7 +8,13 @@ import { classifyChatContent, parseRollVerdict, parseShieldTelemetry, resolveSpe
 import { resolveHudWeaponIcon, resolveChatIcon, resolveSheetItemIcon, resolveShipWeaponIcon } from "../module/helpers/hud-icons.mjs";
 import { linkMinion, setMinionRole, getLinkedMinions } from "../module/automation/apps/minion-manager.mjs";
 import { buildMinionsSheetContext } from "../module/sheets/actor/context-minions.mjs";
-import { buildSceneDockModel, resolveActiveSectorName } from "../module/apps/scene-dock.mjs";
+import {
+  buildSceneDockModel,
+  resolveActiveSectorName,
+  isSceneDockHidden,
+  setSceneDockHidden,
+  toggleSceneDockHidden
+} from "../module/apps/scene-dock.mjs";
 import { computeSidebarVisibility, HIDDEN_SIDEBAR_TABS, PLAYER_CORE_TABS } from "../module/ui/sidebar-rail.mjs";
 import {
   GROUP_SKILLS_DEF,
@@ -540,6 +546,32 @@ test("Rogue Trader UI assets exist and Scene Dock uses euphonic 'АУСПЕКС 
   assert.ok(dockSrc.includes("ПОКАЗАНИЯ АУСПЕКСА"), "Scene Dock popover should display 'ПОКАЗАНИЯ АУСПЕКСА'");
   assert.ok(!dockSrc.includes("ТЕХ. ИНФА"), "Scene Dock should no longer contain 'ТЕХ. ИНФА'");
   assert.ok(dockSrc.includes("wh-sd-card"), "Scene Dock should render unified .wh-sd-card cartouche");
+  assert.ok(dockSrc.includes("wh-sd-hide") && dockSrc.includes("wh-sd-restore"), "Scene Dock should include hide/restore toggle buttons");
+  assert.ok(navCss.includes(".wh-sd-hide") && navCss.includes(".wh-sd-restore"), "cog-nav.css should style hide/restore toggle buttons");
+
+  // Scene Dock hide/show state helper persists to localStorage cleanly
+  const lsStore = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: k => (lsStore.has(k) ? lsStore.get(k) : null),
+    setItem: (k, v) => lsStore.set(k, String(v))
+  };
+  try {
+    setSceneDockHidden(false);
+    assert.equal(isSceneDockHidden(), false);
+    assert.equal(toggleSceneDockHidden(), true);
+    assert.equal(lsStore.get("wh-scene-dock-hidden"), "1");
+    assert.equal(toggleSceneDockHidden(), false);
+    assert.equal(lsStore.get("wh-scene-dock-hidden"), "0");
+  } finally {
+    globalThis.localStorage = prevLS;
+  }
+
+  // Pause overlay dims full screen via .whp-veil (never display:none, pointer-events:none)
+  const uiCss = fs.readFileSync(path.join(ROOT_DIR, "styles/themes/ui.css"), "utf8");
+  const veilRule = uiCss.match(/#pause\s+\.whp-veil\s*\{([^}]*)\}/)?.[1] || "";
+  assert.ok(veilRule.includes("position: fixed") && veilRule.includes("pointer-events: none"), "Pause .whp-veil must cover full viewport non-blocking");
+  assert.ok(!/display:\s*none/i.test(veilRule), "Pause .whp-veil must be visible when paused");
   assert.ok(dockSrc.includes("WEATHER_FA_ICONS") && dockSrc.includes("weatherFaIcon"), "Scene Dock should map weather keys to FontAwesome icons");
   assert.ok(
     /\.wh-sd-cog-frame\s*\{[^}]*z-index:\s*1\b/i.test(navCss) && /\.wh-sd-med-inner\s*\{[^}]*z-index:\s*2\b/i.test(navCss),
@@ -1297,17 +1329,74 @@ test("7-theme Rogue Trader sector map reliquary & Silence Reach preset assets an
   assert.ok(drawerSrc.includes("rt-compass-rose.webp"), "sector-drawer.mjs must wire rt-compass-rose.webp");
 
   const srSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/preset-silence-reach.mjs"), "utf8");
-  assert.ok(srSrc.includes("resolveCelestialBodyIcon") && srSrc.includes("star-sun.webp") && srSrc.includes("star-warp.webp"), "preset-silence-reach.mjs must assign painted star-*.webp icons");
+  assert.ok(srSrc.includes("resolveCelestialBodyIcon") && srSrc.includes("star-sun.webp") && srSrc.includes("star-blackhole.webp"), "preset-silence-reach.mjs must assign painted spectral star-*.webp icons including star-blackhole.webp");
+  assert.ok(!srSrc.includes("star-warp.webp"), "preset-silence-reach.mjs must NOT assign spiked Chaos portal star-warp.webp to stars or black holes");
   assert.ok(/Внешние Марки Ультима",\s*x:\s*6\d\d/.test(srSrc), "Silence Reach top-left external label must clear the cartouche (x >= 600)");
   for (const m of srSrc.matchAll(/systems\/warhammer-dbc\/(assets\/[^"'`\s]+?\.webp)/g)) {
     assert.ok(fs.existsSync(path.join(ROOT_DIR, m[1])), `Missing Silence Reach asset: ${m[1]}`);
   }
 
   const sysLookSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/system-look.mjs"), "utf8");
-  assert.ok(sysLookSrc.includes("resolveCelestialBodyIcon") && sysLookSrc.includes("rt-sector-nebula.webp"), "system-look.mjs must use painted planets and Rogue Trader nebula backdrop");
+  assert.ok(sysLookSrc.includes("resolveCelestialBodyIcon") && sysLookSrc.includes("rt-sector-nebula.webp") && sysLookSrc.includes("star-blackhole.webp"), "system-look.mjs must use 3D animated RGBA WebP sprites and Rogue Trader nebula backdrop");
 
   const sysRenSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/system-render.mjs"), "utf8");
-  assert.ok(sysRenSrc.includes("pl-art") && sysRenSrc.includes("art-sun") && sysRenSrc.includes("ix-planet-card") && sysRenSrc.includes("--ang:"), "system-render.mjs must render painted planets/suns, dossier showcase, and quadrant spread");
+  assert.ok(sysRenSrc.includes("pl-art") && sysRenSrc.includes("art-sun") && sysRenSrc.includes("ix-planet-card") && sysRenSrc.includes("--ang:"), "system-render.mjs must render animated planets/suns, dossier showcase, and quadrant spread");
+  assert.ok(!sysRenSrc.includes("bh-sing") && !sysRenSrc.includes('class="flare"') && !sysRenSrc.includes('class="sv-shadow"'), "system-render.mjs must not overlay bh-sing, horizontal flare stripe, or 760px diagonal shadow box");
+  assert.ok(sysRenSrc.includes("sv-mv-point") && sysRenSrc.includes("mv-svg") && !sysRenSrc.includes("MANDEVILLE_ART"), "system-render.mjs must render Mandeville Point as a pure-SVG navigational coordinate waypoint");
+  assert.ok(sysRenSrc.includes("sv-umbra") && sysRenSrc.includes("sv-ring-arr") && sysRenSrc.includes("sv-brk") && sysRenSrc.includes("sv-cog-top") && sysRenSrc.includes("belt-rock-"), "system-render.mjs must render Rogue Trader system auspex HUD, directional orbit arrows, umbra cones, and volumetric asteroid belts");
+  for (const bfn of ["belt-rock-0.webp", "belt-rock-1.webp"]) {
+    assert.ok(fs.existsSync(path.join(ROOT_DIR, "assets/sector/sprites", bfn)), `Missing volumetric belt asset: ${bfn}`);
+  }
+});
+
+test("3D-axis rotating RGBA WebP celestials, classic Black Hole, clean stars, engraved borders, and centered hazard zones", async () => {
+  const animDir = path.join(ROOT_DIR, "assets/sector/anim");
+  const requiredWebps = [
+    "star-blackhole.webp", "star-yellow.webp", "star-orange.webp", "star-red.webp",
+    "star-red-giant.webp", "star-supergiant.webp", "star-blue.webp", "star-white.webp",
+    "star-flare.webp", "star-pulsar.webp", "star-protostar.webp",
+    "planet-terra-0.webp", "planet-ocean-0.webp", "planet-jungle-0.webp", "planet-desert-0.webp",
+    "planet-ice-0.webp", "planet-lava-0.webp", "planet-hive-0.webp", "planet-forge-0.webp",
+    "planet-toxic-0.webp", "planet-death-0.webp", "planet-barren-0.webp", "planet-dead-0.webp",
+    "planet-gas-tan-0.webp", "planet-gas-tan-ring.webp", "planet-gas-cold-ring.webp", "planet-gas-violet-ring.webp"
+  ];
+  for (const fn of requiredWebps) {
+    const abs = path.join(animDir, fn);
+    assert.ok(fs.existsSync(abs), `Missing animated celestial WebP: ${fn}`);
+    const buf = fs.readFileSync(abs).subarray(0, 64);
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `Invalid RIFF header on ${fn}`);
+    assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `Invalid WEBP signature on ${fn}`);
+    assert.ok(buf.includes(Buffer.from("ANIM")), `Animated WebP missing ANIM chunk: ${fn}`);
+  }
+  const leftoverGifs = fs.readdirSync(animDir).filter(f => f.endsWith(".gif"));
+  assert.equal(leftoverGifs.length, 0, `Legacy 1-bit GIFs must not remain in assets/sector/anim: ${leftoverGifs.join(", ")}`);
+
+  for (const fn of ["star-blackhole.webp", "star-blue.webp", "star-orange.webp", "star-protostar.webp", "star-pulsar.webp", "star-red.webp", "star-white.webp"]) {
+    assert.ok(fs.existsSync(path.join(ROOT_DIR, "assets/rogue-trader/hud-icons/star", fn)), `Missing static star class icon: ${fn}`);
+  }
+
+  const { resolveCelestialBodyIcon } = await import("../module/helpers/hud-icons.mjs");
+  const bhLegacy = resolveCelestialBodyIcon({
+    name: "Пасть Безмолвия",
+    type: "celestialBody",
+    img: "systems/warhammer-dbc/assets/rogue-trader/hud-icons/star/star-warp.webp",
+    system: { bodyType: "star", starClass: "blackHole" }
+  });
+  assert.ok(bhLegacy.endsWith("/star/star-blackhole.webp"), `Black hole must upgrade away from star-warp.webp to star-blackhole.webp, got ${bhLegacy}`);
+
+  const { planetSprite, starAnimSprite } = await import("../module/apps/sector/system-look.mjs");
+  assert.ok(starAnimSprite("blackHole").endsWith("/anim/star-blackhole.webp"));
+  assert.ok(starAnimSprite("pulsar").endsWith("/anim/star-pulsar.webp"));
+  assert.ok(planetSprite({ id: "bh1", name: "Пасть", system: { bodyType: "star", starClass: "blackHole" } }, true).endsWith("/anim/star-blackhole.webp"));
+  assert.ok(planetSprite({ id: "hive1", name: "Рэнос Прайм", system: { bodyType: "planet", worldClass: "hive" } }, true).includes("/anim/planet-hive-"));
+  assert.ok(planetSprite({ id: "gas1", name: "Борей", system: { bodyType: "gasGiant", climate: "ice", description: "ледяные кольца" } }, true).endsWith("/anim/planet-gas-cold-ring.webp"));
+
+  const mapSvgSrc = fs.readFileSync(path.join(ROOT_DIR, "module/apps/sector/map-svg.mjs"), "utf8");
+  assert.ok(!mapSvgSrc.includes("MAP_ART.keyRing") && !mapSvgSrc.includes("MAP_ART.protRing") && !mapSvgSrc.includes("MAP_ART.reticle"),
+    "map-svg.mjs must not overlay heavy metallic ring/reticle images around stars");
+  assert.ok(!mapSvgSrc.includes('class="spk"'), "map-svg.mjs must not draw cross spike lines on stars");
+  assert.ok(mapSvgSrc.includes("sec-outline") && mapSvgSrc.includes("hazardAnchor"),
+    "map-svg.mjs must render clean open-space sector outline (edit/sel only) and center hazard rings on enclosed systems");
 });
 
 test("resolveCelestialBodyIcon prioritizes molten lava worlds over corrosive fumes", async () => {

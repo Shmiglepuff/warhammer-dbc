@@ -98,6 +98,156 @@ export function smoothPath(poly) {
   return d + "Z";
 }
 
+/**
+ * Равномерная дискретизация замкнутого сплайна Катмулла — Рома с внешними единичными нормалями
+ * и накопленной длиной дуги (для гравированных границ сектора и субсекторов).
+ */
+export function sampleClosedCatmull(poly, segsPerEdge = 10) {
+  const n = poly?.length || 0;
+  if (n < 3) return { samples: [], totalLen: 0 };
+  let area2 = 0;
+  for (let i = 0; i < n; i++) {
+    const a = poly[i], b = poly[(i + 1) % n];
+    area2 += a[0] * b[1] - b[0] * a[1];
+  }
+  // В SVG (+y вниз) area2 > 0 означает обход по часовой стрелке → внешняя нормаль (+ty, -tx).
+  const outSign = area2 >= 0 ? 1 : -1;
+  const P = i => poly[(i + n) % n];
+  const raw = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    for (let s = 0; s < segsPerEdge; s++) {
+      const t = s / segsPerEdge, u = 1 - t;
+      const x = u * u * u * p1[0] + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * p2[0];
+      const y = u * u * u * p1[1] + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * p2[1];
+      const dx = 3 * u * u * (c1x - p1[0]) + 6 * u * t * (c2x - c1x) + 3 * t * t * (p2[0] - c2x);
+      const dy = 3 * u * u * (c1y - p1[1]) + 6 * u * t * (c2y - c1y) + 3 * t * t * (p2[1] - c2y);
+      const len = Math.hypot(dx, dy) || 1;
+      const tx = dx / len, ty = dy / len;
+      raw.push({ x, y, tx, ty, nx: outSign * ty, ny: -outSign * tx, dist: 0 });
+    }
+  }
+  let totalLen = 0;
+  for (let i = 0; i < raw.length; i++) {
+    raw[i].dist = totalLen;
+    const nxt = raw[(i + 1) % raw.length];
+    totalLen += Math.hypot(nxt.x - raw[i].x, nxt.y - raw[i].y);
+  }
+  return { samples: raw, totalLen };
+}
+
+/** Интерполяция точки, касательной и внешней нормали на замкнутом контуре на расстоянии `s`. */
+function sampleAtArc(samples, totalLen, targetDist) {
+  const m = samples.length;
+  if (!m || totalLen <= 1e-6) return null;
+  const d = ((targetDist % totalLen) + totalLen) % totalLen;
+  let lo = 0, hi = m - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (samples[mid].dist <= d) lo = mid;
+    else hi = mid - 1;
+  }
+  const a = samples[lo], b = samples[(lo + 1) % m];
+  const segLen = (lo === m - 1 ? totalLen : b.dist) - a.dist;
+  const f = segLen > 1e-6 ? Math.max(0, Math.min(1, (d - a.dist) / segLen)) : 0;
+  const nx = a.nx + (b.nx - a.nx) * f, ny = a.ny + (b.ny - a.ny) * f;
+  const nl = Math.hypot(nx, ny) || 1;
+  const unx = nx / nl, uny = ny / nl;
+  const tx = a.tx + (b.tx - a.tx) * f, ty = a.ty + (b.ty - a.ty) * f;
+  const tl = Math.hypot(tx, ty) || 1;
+  return {
+    x: a.x + (b.x - a.x) * f,
+    y: a.y + (b.y - a.y) * f,
+    nx: unx, ny: uny,
+    tx: tx / tl, ty: ty / tl
+  };
+}
+
+/** Смещённый замкнутый SVG-путь вдоль внешней нормали (`offset > 0` — наружу, `< 0` — внутрь). */
+export function offsetCurvePath(samples, offset) {
+  if (!samples?.length) return "";
+  const parts = new Array(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    const p = samples[i];
+    const ox = (p.x + p.nx * offset).toFixed(1);
+    const oy = (p.y + p.ny * offset).toFixed(1);
+    parts[i] = i === 0 ? `M${ox} ${oy}` : `L${ox} ${oy}`;
+  }
+  return parts.join("") + "Z";
+}
+
+/**
+ * Оригинальная имперская астрографическая граница сектора (Ordo Cartographica):
+ * двойной смещённый контур, перпендикулярная градусная шкала-верньер и ромбовидные маяки-пилоны.
+ */
+export function buildSectorFrontier(poly, k = 1) {
+  const { samples, totalLen } = sampleClosedCatmull(poly, 10);
+  if (!samples.length || totalLen < 40) {
+    return { outerRail: "", innerRail: "", ticksPath: "", beaconsPath: "" };
+  }
+  const outerRail = offsetCurvePath(samples, 6.2 * k);
+  const innerRail = offsetCurvePath(samples, -4.4 * k);
+
+  // Перпендикулярные деления астролябии (равномерно замыкаются по периметру без стыка)
+  const nTicks = Math.max(36, Math.min(140, Math.round(totalLen / (26 * k))));
+  const tickParts = [];
+  for (let i = 0; i < nTicks; i++) {
+    const p = sampleAtArc(samples, totalLen, (i / nTicks) * totalLen);
+    if (!p) continue;
+    const maj = i % 5 === 0;
+    const d0 = maj ? -5.0 * k : 0.4 * k;
+    const d1 = maj ? 7.8 * k : 4.6 * k;
+    tickParts.push(
+      `M${(p.x + p.nx * d0).toFixed(1)} ${(p.y + p.ny * d0).toFixed(1)}L${(p.x + p.nx * d1).toFixed(1)} ${(p.y + p.ny * d1).toFixed(1)}`
+    );
+  }
+
+  // Ромбовидные межевые маяки Ордо Картографика вдоль периметра
+  const nBeacons = Math.max(6, Math.min(26, Math.round(totalLen / (220 * k))));
+  const beaconParts = [];
+  const rn = 4.2 * k, rt = 2.9 * k;
+  for (let i = 0; i < nBeacons; i++) {
+    const p = sampleAtArc(samples, totalLen, ((i + 0.5) / nBeacons) * totalLen);
+    if (!p) continue;
+    const cx = p.x + p.nx * (1.0 * k), cy = p.y + p.ny * (1.0 * k);
+    const p1x = (cx + p.nx * rn).toFixed(1), p1y = (cy + p.ny * rn).toFixed(1);
+    const p2x = (cx + p.tx * rt).toFixed(1), p2y = (cy + p.ty * rt).toFixed(1);
+    const p3x = (cx - p.nx * rn).toFixed(1), p3y = (cy - p.ny * rn).toFixed(1);
+    const p4x = (cx - p.tx * rt).toFixed(1), p4y = (cy - p.ty * rt).toFixed(1);
+    beaconParts.push(`M${p1x} ${p1y}L${p2x} ${p2y}L${p3x} ${p3y}L${p4x} ${p4y}Z`);
+  }
+  return {
+    outerRail,
+    innerRail,
+    ticksPath: tickParts.join(""),
+    beaconsPath: beaconParts.join("")
+  };
+}
+
+/**
+ * Оформление границы субсектора: мягкая внутренняя акварельная кайма и межевые ромбики-пины.
+ */
+export function buildSubsectorMarks(poly, k = 1) {
+  const { samples, totalLen } = sampleClosedCatmull(poly, 8);
+  if (!samples.length || totalLen < 40) return { ribbonPath: "", pinsPath: "" };
+  const ribbonPath = offsetCurvePath(samples, -3.5 * k);
+  const nPins = Math.max(4, Math.min(18, Math.round(totalLen / (165 * k))));
+  const pinParts = [];
+  const rn = 2.6 * k, rt = 2.1 * k;
+  for (let i = 0; i < nPins; i++) {
+    const p = sampleAtArc(samples, totalLen, ((i + 0.5) / nPins) * totalLen);
+    if (!p) continue;
+    const p1x = (p.x + p.nx * rn).toFixed(1), p1y = (p.y + p.ny * rn).toFixed(1);
+    const p2x = (p.x + p.tx * rt).toFixed(1), p2y = (p.y + p.ty * rt).toFixed(1);
+    const p3x = (p.x - p.nx * rn).toFixed(1), p3y = (p.y - p.ny * rn).toFixed(1);
+    const p4x = (p.x - p.tx * rt).toFixed(1), p4y = (p.y - p.ty * rt).toFixed(1);
+    pinParts.push(`M${p1x} ${p1y}L${p2x} ${p2y}L${p3x} ${p3y}L${p4x} ${p4y}Z`);
+  }
+  return { ribbonPath, pinsPath: pinParts.join("") };
+}
+
 /** Расстояние от точки до прямоугольника [x1,y1,x2,y2] (0 — внутри). */
 export function distBox(p, b) {
   const dx = Math.max(b[0] - p[0], 0, p[0] - b[2]);

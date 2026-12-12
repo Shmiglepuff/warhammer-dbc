@@ -20,7 +20,7 @@
     {{#each activeEffectsList as |ef|}}
     <div class="effect-card ae-row kind-{{ef.sourceKind}} {{#if ef.disabled}}is-disabled{{else}}is-active{{/if}}" data-disabled="{{#if ef.disabled}}1{{else}}0{{/if}}">
       <div class="effect-card-header ae-row-head">
-        <img class="ae-row-img" src="{{ef.img}}" alt=""/>
+        <img class="ae-row-img" src="{{ef.img}}" alt="" loading="lazy" decoding="async"/>
         <span class="effect-name ae-edit-btn" data-effect-id="{{ef.id}}" data-parent-item-id="{{ef.parentItemId}}" data-tooltip="Открыть редактор эффекта">{{ef.name}}</span>
         <span class="ae-src-badge kind-{{ef.sourceKind}}">{{ef.sourceLabel}}</span>
         {{#if ef.durationLabel}}<span class="ae-dur-badge"><i class="fa-solid fa-hourglass-half"></i> {{ef.durationLabel}}</span>{{/if}}
@@ -62,7 +62,7 @@
     {{#each mechanicalStatesList as |st|}}
     <div class="effect-card ae-row is-active">
       <div class="effect-card-header ae-row-head">
-        <img class="ae-row-img" src="{{st.img}}" alt=""/>
+        <img class="ae-row-img" src="{{st.img}}" alt="" loading="lazy" decoding="async"/>
         <span class="effect-name">{{st.name}}</span>
         <span class="ae-src-badge kind-state">{{st.sourceLabel}}</span>
         {{#if st.durationLabel}}<span class="ae-dur-badge">{{st.durationLabel}}</span>{{/if}}

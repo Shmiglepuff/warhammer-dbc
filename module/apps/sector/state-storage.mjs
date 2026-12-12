@@ -26,10 +26,10 @@ export const EL_ID = "wh-sector";
 
 // ── Палитра «имперской картографии»: выцветшие, тяжёлые цвета ───────────
 export const STAR_COLOR = {
-  yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8e2d0",
-  blueGiant: "#8fb3d9", redGiant: "#b8442f", supergiant: "#f0dca0", whiteDwarf: "#d9dccf",
-  neutronStar: "#a9c9d6", pulsar: "#9fd0d0", blackHole: "#7b4e8e", flareStar: "#d9822b",
-  protostar: "#c2709a", variable: "#d9b26a"
+  yellowDwarf: "#e9c46a", orangeDwarf: "#e09a52", redDwarf: "#c8553d", whiteStar: "#e8eef8",
+  blueGiant: "#7ab8f0", redGiant: "#d04c2c", supergiant: "#f6e2a6", whiteDwarf: "#d9e4f2",
+  neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42", flareStar: "#e07828",
+  protostar: "#d472a8", variable: "#dfb466"
 };
 
 export const FACTION = {
@@ -133,6 +133,7 @@ export function setOpenFlag(open) {
 
 // ── Хранилище ────────────────────────────────────────────────────────────
 export function registerSectorSettings() {
+  if (game.settings?.settings?.has?.(`${NS}.${KEY}`)) return;
   game.settings.register(NS, KEY, {
     scope: "world", config: false, type: Object, default: {},
     onChange: () => CB.refresh()

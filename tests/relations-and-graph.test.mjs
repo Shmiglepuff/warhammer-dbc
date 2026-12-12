@@ -1,0 +1,219 @@
+// tests/relations-and-graph.test.mjs
+// Тесты системы связей, допуска «Знакомые НПС», защиты секретов ГМа и раскладки «Паутины Связей».
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+import { RELATION_KINDS, NPC_STATUSES, TRUST_SCALE, formatTrustSigned, trustLabel } from "../module/constants/relations.mjs";
+import { computeGraphLayout } from "../module/apps/relations/layout.mjs";
+import {
+  NS,
+  RELATIONS_SETTING,
+  loadRelationsRegistry,
+  getVisibleRegistry,
+  getLinkableTargetsFor,
+  getActorRelations,
+  resolveNodeProfile,
+  applyRelationsOpAsGM,
+  registerRelationsRefresher,
+  unregisterRelationsRefresher
+} from "../module/apps/relations/store.mjs";
+import { TAB_MANIFEST } from "../module/sheets/actor/lazy-tabs.mjs";
+import { HOT_TEMPLATES, RARE_ACTOR_TABS } from "../module/helpers/template-loader.mjs";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+
+test("relations constants cover all 7 kinds, 4 NPC statuses, and -3..+3 trust scale", () => {
+  assert.equal(RELATION_KINDS.length, 7);
+  assert.equal(NPC_STATUSES.length, 4);
+  assert.equal(TRUST_SCALE.length, 7);
+  assert.equal(formatTrustSigned(2), "+2");
+  assert.equal(formatTrustSigned(-3), "−3");
+  assert.equal(formatTrustSigned(0), "0");
+  assert.equal(trustLabel(3), "Беззаветная верность");
+  assert.equal(trustLabel(-3), "Кровная вражда");
+});
+
+test("relations store enforces Known NPCs access, hides GM secrets from players, and syncs bidirectionally", async () => {
+  const prevGame = globalThis.game;
+  const prevUi = globalThis.ui;
+
+  const settingsStore = new Map([[`${NS}.${RELATIONS_SETTING}`, { knownNpcs: {}, links: [], layout: {} }]]);
+  const gm = { id: "gm1", isGM: true };
+  const p1 = { id: "u1", isGM: false };
+  const p2 = { id: "u2", isGM: false };
+
+  const pc1 = {
+    id: "pc1", name: "Кесарион", type: "character", img: "pc1.webp",
+    hasPlayerOwner: true, ownership: { u1: 3 },
+    system: { archetype: "Повелитель Ночи" },
+    testUserPermission: (u, lvl) => u.id === "u1" || lvl === "LIMITED"
+  };
+  const pc2 = {
+    id: "pc2", name: "Валерия", type: "character", img: "pc2.webp",
+    hasPlayerOwner: true, ownership: { u2: 3 },
+    system: { archetype: "Вольный Торговец" },
+    testUserPermission: (u, lvl) => u.id === "u2" || lvl === "LIMITED"
+  };
+  const npcSecret = {
+    id: "npcSecret", name: "Инквизитор Крейвен", type: "character", img: "inq.webp",
+    hasPlayerOwner: false, ownership: {},
+    system: { archetype: "Ордо Маллеус" },
+    testUserPermission: () => false
+  };
+  const npcBroker = {
+    id: "npcBroker", name: "Скупщик Зара", type: "character", img: "zara.webp",
+    hasPlayerOwner: false, ownership: {},
+    system: { archetype: "Холодный Торговец" },
+    testUserPermission: () => false
+  };
+
+  const actors = [pc1, pc2, npcSecret, npcBroker];
+  const actorMap = new Map(actors.map(a => [a.id, a]));
+  let refreshHits = 0;
+  const onRef = () => { refreshHits++; };
+  registerRelationsRefresher(onRef);
+
+  try {
+    globalThis.ui = { notifications: { warn: () => {}, info: () => {} } };
+    globalThis.game = {
+      user: gm,
+      users: { activeGM: gm, contents: [gm, p1, p2] },
+      actors: { contents: actors, get: (id) => actorMap.get(id) || null },
+      settings: {
+        get: (ns, key) => settingsStore.get(`${ns}.${key}`),
+        set: async (ns, key, val) => { settingsStore.set(`${ns}.${key}`, structuredClone(val)); }
+      }
+    };
+
+    // 1. Пока НПС не отмечены знакомыми, игрок 1 НЕ может создать связь с npcBroker или npcSecret
+    assert.equal(getLinkableTargetsFor("pc1", loadRelationsRegistry(), p1).map(t => t.id).includes("npcBroker"), false);
+    assert.equal(await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { fromId: "pc1", toId: "npcBroker", kind: "contact", trust: 1 }
+    }, p1), false, "player cannot link to unknown NPC");
+
+    // 2. ГМ открывает npcBroker ТОЛЬКО для pc1 (scope='selected') с публичным досье (без статблока!)
+    assert.equal(await applyRelationsOpAsGM({
+      op: "setKnownNpc",
+      npc: {
+        actorId: "npcBroker",
+        role: "Холодный Торговец",
+        faction: "Порт-Странник",
+        status: "alive",
+        publicNote: "Торгует ксенотехом в нижних доках.",
+        scope: "selected",
+        allowedActorIds: ["pc1"]
+      }
+    }, gm), true);
+
+    // Игрок 1 теперь видит npcBroker в списке целей, а игрок 2 — НЕТ!
+    assert.equal(getLinkableTargetsFor("pc1", loadRelationsRegistry(), p1).some(t => t.id === "npcBroker"), true);
+    assert.equal(getLinkableTargetsFor("pc2", loadRelationsRegistry(), p2).some(t => t.id === "npcBroker"), false);
+
+    // Игрок 1 НЕ имеет прав на лист НПС (canOpenSheet === false), но получает безопасный публичный профиль
+    const safeProf = resolveNodeProfile("npcBroker", loadRelationsRegistry(), p1);
+    assert.equal(safeProf.canOpenSheet, false);
+    assert.equal(safeProf.name, "Скупщик Зара");
+    assert.equal(safeProf.publicNote, "Торгует ксенотехом в нижних доках.");
+
+    // 3. Игрок 1 создаёт связь pc1 -> npcBroker (попытка пробросить gmNote/gmHidden игроком отсекается!)
+    assert.equal(await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: {
+        fromId: "pc1", toId: "npcBroker", kind: "contact", trust: 2,
+        label: "Поставщик редких клинков", note: "Обещал скидку",
+        gmNote: "SPOOF", gmHidden: true
+      }
+    }, p1), true);
+
+    const created = loadRelationsRegistry().links[0];
+    assert.equal(created.gmNote, "", "player cannot write gmNote");
+    assert.equal(created.gmHidden, false, "player cannot set gmHidden");
+
+    // 4. ГМ добавляет секретную заметку к этой связи и отдельную скрытую интригу npcSecret -> pc1
+    assert.equal(await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { ...created, gmNote: "Работает на Инквизицию" }
+    }, gm), true);
+    assert.equal(await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { fromId: "npcSecret", toId: "pc1", kind: "enemy", trust: -3, label: "Тайное досье", gmNote: "Готовит засаду", gmHidden: true }
+    }, gm), true);
+
+    // ГМ видит обе связи и gmNote; Игрок 1 видит только свою связь и БЕЗ gmNote!
+    const visGM = getVisibleRegistry(gm);
+    const visP1 = getVisibleRegistry(p1);
+    assert.equal(visGM.links.length, 2);
+    assert.equal(visGM.links.find(l => l.id === created.id)?.gmNote, "Работает на Инквизицию");
+    assert.equal(visP1.links.length, 1, "gmHidden link completely hidden from player");
+    assert.equal(visP1.links[0].gmNote, "", "gmNote stripped from player view");
+
+    // 5. Игрок 2 НЕ может редактировать или удалить связь Игрока 1
+    assert.equal(await applyRelationsOpAsGM({ op: "deleteLink", linkId: created.id }, p2), false);
+
+    // 6. ГМ создаёт связь pc2 -> npcSecret с опцией revealNpcTo: сразу открывает npcSecret для pc2!
+    assert.equal(await applyRelationsOpAsGM({
+      op: "upsertLink",
+      link: { fromId: "pc2", toId: "npcSecret", kind: "rival", trust: -1, label: "Допрос на орбите" },
+      revealNpcTo: { actorId: "npcSecret", forActorId: "pc2", mode: "selected" }
+    }, gm), true);
+
+    assert.equal(getActorRelations("pc2", p2).some(r => r.otherId === "npcSecret"), true);
+
+    // 7. ГМ перетаскивает скрытого НПС на карту (saveLayout) — хранится в layout, скрыт от не-допущенных игроков, и может быть убран через removeNodeId
+    assert.equal(await applyRelationsOpAsGM({
+      op: "saveLayout",
+      positions: { npcSecret: { x: 320, y: 210, pinned: true } }
+    }, gm), true);
+    assert.deepEqual(loadRelationsRegistry().layout.npcSecret, { x: 320, y: 210, pinned: true });
+    assert.equal(await applyRelationsOpAsGM({ op: "saveLayout", positions: { npcSecret: { x: 1, y: 1, pinned: true } } }, p1), false, "player cannot write global layout");
+    assert.equal(await applyRelationsOpAsGM({ op: "saveLayout", removeNodeId: "npcSecret" }, gm), true);
+    assert.equal(loadRelationsRegistry().layout.npcSecret, undefined);
+    assert.ok(refreshHits >= 6);
+  } finally {
+    unregisterRelationsRefresher(onRef);
+    globalThis.game = prevGame;
+    globalThis.ui = prevUi;
+  }
+});
+
+test("computeGraphLayout places nodes without collisions and preserves pinned coordinates", () => {
+  const nodes = [
+    { id: "a", isParty: true },
+    { id: "b", isParty: true },
+    { id: "c", isParty: false },
+    { id: "d", isParty: false },
+    { id: "e", isParty: false }
+  ];
+  const edges = [
+    { fromId: "a", toId: "b" },
+    { fromId: "a", toId: "c" },
+    { fromId: "b", toId: "d" },
+    { fromId: "c", toId: "e" }
+  ];
+  const pos = computeGraphLayout(nodes, edges, { a: { x: 120, y: 140, pinned: true } });
+  assert.deepEqual(pos.a, { x: 120, y: 140 }, "pinned node keeps exact coordinates");
+  const ids = Object.keys(pos);
+  assert.equal(ids.length, 5);
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const d = Math.hypot(pos[ids[i]].x - pos[ids[j]].x, pos[ids[i]].y - pos[ids[j]].y);
+      assert.ok(d >= 70, `nodes ${ids[i]} and ${ids[j]} must not overlap (dist=${d.toFixed(1)})`);
+    }
+  }
+});
+
+test("Relations tab wiring keeps HOT_TEMPLATES <= 15, HBS < 300 LOC, and registers lazy tab & CSS", () => {
+  assert.ok(HOT_TEMPLATES.length <= 15, `HOT_TEMPLATES (${HOT_TEMPLATES.length}) must stay <= 15`);
+  assert.ok(RARE_ACTOR_TABS.relations, "tab-relations registered in RARE_ACTOR_TABS");
+  assert.ok(TAB_MANIFEST.relations, "relations entry present in TAB_MANIFEST");
+  for (const rel of ["templates/actor/parts/tab-relations.hbs", "templates/apps/relations-graph.hbs"]) {
+    const loc = fs.readFileSync(path.join(ROOT, rel), "utf8").split(/\r?\n/).length;
+    assert.ok(loc < 300, `${rel} must be < 300 LOC (got ${loc})`);
+  }
+  const cssIndex = fs.readFileSync(path.join(ROOT, "styles/warhammer-dbc.css"), "utf8");
+  assert.match(cssIndex, /cog\/cog-relations\.css/);
+});

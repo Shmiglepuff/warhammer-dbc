@@ -474,6 +474,23 @@ export const AELDARI_RACES = ["azuriane","drukhari","ynnari","halfEldar","harleq
 // Расы с доступом к Пути Силы «Древнее Мастерство» (без Друкхари, Полуэльдар и Серых Людей).
 export const ANCIENT_MASTERY_RACES = ["azuriane", "ynnari", "harlequin", "exodite"];
 
+// Ксеносы вне Империума (ветви Аэльдари + Сслит): никогда не считаются имперскими Лоялистами Книги Трона,
+// даже если в actor.system.alignment технически записано "loyalist" (не-Хаос / Очки Судьбы).
+export const NON_IMPERIAL_RACES = Object.freeze(["azuriane", "drukhari", "ynnari", "harlequin", "exodite", "corsair", "sslyth"]);
+
+/** Является ли раса неимперской ксено-расой (вне Империума). */
+export function isNonImperialRace(raceKey) {
+  return NON_IMPERIAL_RACES.includes(String(raceKey || ""));
+}
+
+/** Истинный имперский лоялист (подпадает под правила «Книги Трона», запрет Высшего Колдовства и т.д.). */
+export function isImperialLoyalist(actor) {
+  const sys = actor?.system;
+  if (!sys || actor?.type !== "character") return false;
+  if (sys.alignment !== "loyalist") return false;
+  return !isNonImperialRace(sys.race);
+}
+
 export const SUBRACES = {
   mutant:      "Мутант",
   stunted:     "Затупленный",

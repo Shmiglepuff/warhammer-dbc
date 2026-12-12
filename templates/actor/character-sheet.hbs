@@ -23,7 +23,7 @@
     <a class="item" data-tab="tech" data-tooltip="Тех"><i class="wh-gi gi-cog" aria-hidden="true"></i><span>ТЕХ</span></a> {{/if}}
     {{#if (eq system.subrace "navigator")}}
     <a class="item" data-tab="nav" data-tooltip="Нав"><i class="wh-gi gi-compass" aria-hidden="true"></i><span>НАВ</span></a> {{/if}}
-    <a class="item" data-tab="gear" data-tooltip="Снаряжение"><i class="wh-gi gi-knapsack" aria-hidden="true"></i><span>СНАРЯЖЕНИЕ</span></a> <a class="item" data-tab="advance" data-tooltip="Развитие"><i class="wh-gi gi-upgrade" aria-hidden="true"></i><span>РАЗВИТИЕ</span></a> <a class="item" data-tab="notes" data-tooltip="Записи"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЗАПИСИ</span></a> </nav> <div class="sheet-body"> {{> "systems/warhammer-dbc/templates/actor/parts/tab-stats.hbs"}}
+    <a class="item" data-tab="gear" data-tooltip="Снаряжение"><i class="wh-gi gi-knapsack" aria-hidden="true"></i><span>СНАРЯЖЕНИЕ</span></a> <a class="item" data-tab="advance" data-tooltip="Развитие"><i class="wh-gi gi-upgrade" aria-hidden="true"></i><span>РАЗВИТИЕ</span></a> <a class="item" data-tab="relations" data-tooltip="Связи и контакты"><i class="wh-gi gi-two-shadows" aria-hidden="true"></i><span>СВЯЗИ</span></a> <a class="item" data-tab="notes" data-tooltip="Записи"><i class="wh-gi gi-scroll-unfurled" aria-hidden="true"></i><span>ЗАПИСИ</span></a> </nav> <div class="sheet-body"> {{> "systems/warhammer-dbc/templates/actor/parts/tab-stats.hbs"}}
 {{#if whTabOn.combat}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-combat.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="combat" data-group="primary" data-lazy="1"></div>{{/if}}
 {{#if whTabOn.abilities}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-abilities.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="abilities" data-group="primary" data-lazy="1"></div>{{/if}}
 {{#if showFaith}}{{#if whTabOn.faith}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-faith.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="faith" data-group="primary" data-lazy="1"></div>{{/if}}{{/if}}
@@ -38,6 +38,7 @@
 {{/if}}
 {{#if whTabOn.gear}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-gear.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="gear" data-group="primary" data-lazy="1"></div>{{/if}}
 {{#if whTabOn.advance}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-advance.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="advance" data-group="primary" data-lazy="1"></div>{{/if}}
+{{#if whTabOn.relations}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-relations.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="relations" data-group="primary" data-lazy="1"></div>{{/if}}
 {{#if whTabOn.notes}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-notes.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="notes" data-group="primary" data-lazy="1"></div>{{/if}}
 {{#if whTabOn.effects}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-effects.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="effects" data-group="primary" data-lazy="1"></div>{{/if}}
 {{#if possessed}}{{#if whTabOn.possession}}{{> "systems/warhammer-dbc/templates/actor/parts/tab-possession.hbs"}}{{else}}<div class="tab wh-lazy-tab" data-tab="possession" data-group="primary" data-lazy="1"></div>{{/if}}{{/if}}

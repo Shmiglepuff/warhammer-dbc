@@ -1,6 +1,6 @@
 {{!-- Шапка листа техники: реликварий, опознание, структура/броня/щиты, демоническая оболочка, оповещения и вкладки --}}
   <header class="shx-head">
-    <div class="shx-reliq"><img src="{{#if vehImg}}{{vehImg}}{{else}}{{actor.img}}{{/if}}" data-edit="img" data-action="editImage" data-tooltip="Изображение техники"/></div>
+    <div class="shx-reliq"><img src="{{#if vehImg}}{{vehImg}}{{else}}{{actor.img}}{{/if}}" data-edit="img" data-action="editImage" data-tooltip="Изображение техники" decoding="async"/></div>
 
     <div class="shx-idf">
       <input class="shx-name" type="text" name="name" value="{{actor.name}}" placeholder="Название машины"/>

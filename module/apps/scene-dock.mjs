@@ -303,10 +303,35 @@ export function buildSceneDockModel({
 
 // ── DOM-контроллер верхне-левой панели сцены ───────────────────────────────
 
+const HIDDEN_STORAGE_KEY = "wh-scene-dock-hidden";
+
 let _dockEl = null;
 let _callbacks = {};
 let _popoverOpen = false;
+let _dockHidden = false;
+let _dockHiddenLoaded = false;
 let _globalListenersWired = false;
+
+export function isSceneDockHidden() {
+  if (!_dockHiddenLoaded) {
+    _dockHiddenLoaded = true;
+    try { _dockHidden = globalThis.localStorage?.getItem?.(HIDDEN_STORAGE_KEY) === "1"; } catch { /* ignore */ }
+  }
+  return _dockHidden;
+}
+
+export function setSceneDockHidden(hidden) {
+  _dockHiddenLoaded = true;
+  _dockHidden = Boolean(hidden);
+  if (_dockHidden) _popoverOpen = false;
+  try { globalThis.localStorage?.setItem?.(HIDDEN_STORAGE_KEY, _dockHidden ? "1" : "0"); } catch { /* ignore */ }
+  refreshSceneDock();
+  return _dockHidden;
+}
+
+export function toggleSceneDockHidden() {
+  return setSceneDockHidden(!isSceneDockHidden());
+}
 
 function readLiveSceneModel() {
   const g = globalThis.game;
@@ -340,7 +365,19 @@ function readLiveSceneModel() {
   });
 }
 
-function renderDockHTML(m, open) {
+function renderDockHTML(m, open, hidden = false) {
+  if (hidden) {
+    const restoreTip = `Показать панель сцены: ${m.sceneName}`;
+    return `
+      <div class="wh-sd-stack is-collapsed${m.alertTone ? ` is-alert-${esc(m.alertTone)}` : ""}">
+        <div role="button" tabindex="0" class="wh-sd-restore" data-sd-hide-toggle="1" data-tooltip="${esc(restoreTip)}" aria-label="${esc(restoreTip)}" aria-expanded="false">
+          <i class="fa-solid fa-compass" aria-hidden="true"></i>
+          ${m.alertTone ? `<span class="wh-sd-restore-dot" aria-hidden="true"></span>` : ""}
+        </div>
+      </div>
+    `;
+  }
+
   // Чтобы на плашке не было дубля «-25°C · ☢4 [☢ 4]», при радиации выносим ☢N в отдельный
   // цветовой чип рядом с температурой; для Ужаса/Завесы (уже есть в нижней строке) дубль не нужен.
   const auspexTopText = m.env.radActive ? m.env.tempStr : m.auspex.top;
@@ -364,7 +401,7 @@ function renderDockHTML(m, open) {
   const popoverHtml = open ? `
     <div class="wh-sd-popover" role="region" aria-label="Показания ауспекса">
       <div class="wh-sd-pop-head">
-        <span class="wh-sd-pop-t"><i class="fa-solid fa-compass-drafting"></i> ПОКАЗАНИЯ АУСПЕКСА</span>
+        <span class="wh-sd-pop-t"><i class="fa-solid fa-compass"></i> ПОКАЗАНИЯ АУСПЕКСА</span>
         <span class="wh-sd-pop-x" role="button" tabindex="0" data-sd-close="1" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></span>
       </div>
 
@@ -414,16 +451,21 @@ function renderDockHTML(m, open) {
   return `
     <div class="wh-sd-stack${m.alertTone ? ` is-alert-${esc(m.alertTone)}` : ""}${open ? " is-open" : ""}">
       <div class="wh-sd-card">
-        <div role="button" tabindex="0" class="wh-sd-hero" data-sd-act="nexus" data-tooltip="Нексус Сцен — переход между сценами и группами" aria-label="Нексус Сцен: ${esc(m.sceneName)}">
-          <span class="wh-sd-medallion">
-            <span class="wh-sd-cog-frame" aria-hidden="true"></span>
-            <span class="wh-sd-med-inner">${thumbHtml}</span>
-          </span>
-          <span class="wh-sd-pill-tx">
-            <span class="wh-sd-eyebrow">${esc(m.eyebrow)}</span>
-            <span class="wh-sd-title">${esc(m.sceneName)}</span>
-          </span>
-          <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
+        <div class="wh-sd-head">
+          <div role="button" tabindex="0" class="wh-sd-hero" data-sd-act="nexus" data-tooltip="Нексус Сцен — переход между сценами и группами" aria-label="Нексус Сцен: ${esc(m.sceneName)}">
+            <span class="wh-sd-medallion">
+              <span class="wh-sd-cog-frame" aria-hidden="true"></span>
+              <span class="wh-sd-med-inner">${thumbHtml}</span>
+            </span>
+            <span class="wh-sd-pill-tx">
+              <span class="wh-sd-eyebrow">${esc(m.eyebrow)}</span>
+              <span class="wh-sd-title">${esc(m.sceneName)}</span>
+            </span>
+            <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
+          </div>
+          <div role="button" tabindex="0" class="wh-sd-hide" data-sd-hide-toggle="1" data-tooltip="Скрыть панель сцены" aria-label="Скрыть панель сцены" aria-expanded="true">
+            <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+          </div>
         </div>
 
         <div class="wh-sd-auspex" role="group" aria-label="Сводка среды и Завесы">
@@ -443,7 +485,7 @@ function renderDockHTML(m, open) {
 
         <div class="wh-sd-foot">
           <div role="button" tabindex="0" class="wh-sd-techbar" data-sd-toggle="1" aria-expanded="${open ? "true" : "false"}" data-tooltip="Показания ауспекса: Среда, Завеса, Свет и Ужас">
-            <i class="wh-sd-tech-ico fa-solid fa-compass-drafting" aria-hidden="true"></i>
+            <i class="wh-sd-tech-ico fa-solid fa-compass" aria-hidden="true"></i>
             <span class="wh-sd-tech-lbl">АУСПЕКС МИРА</span>
             <i class="wh-sd-chev fa-solid fa-chevron-right" aria-hidden="true"></i>
           </div>
@@ -497,6 +539,12 @@ function bindActivate(el, fn) {
 }
 
 function wireDockInteractions(el) {
+  el.querySelectorAll("[data-sd-hide-toggle]").forEach(btn => {
+    bindActivate(btn, () => {
+      toggleSceneDockHidden();
+    });
+  });
+
   el.querySelectorAll("[data-sd-toggle]").forEach(btn => {
     bindActivate(btn, () => {
       _popoverOpen = !_popoverOpen;
@@ -551,6 +599,10 @@ function ensureGlobalDockListeners() {
   document.addEventListener("wh-sector-changed", () => refreshSceneDock());
 }
 
+let _lastDockHtml = "";
+let _lastDockEl = null;
+let _dockRaf = 0;
+
 /** Смонтировать верхне-левую панель сцены. */
 export function mountSceneDock(navRoot, callbacks = {}) {
   if (!navRoot || typeof document === "undefined") return null;
@@ -567,6 +619,10 @@ export function mountSceneDock(navRoot, callbacks = {}) {
     dock.className = "wh-scene-dock";
     navRoot.appendChild(dock);
   }
+  if (_dockEl !== dock) {
+    _lastDockHtml = "";
+    _lastDockEl = null;
+  }
   _dockEl = dock;
   navRoot.classList.add("wh-has-dock");
   navRoot.classList.remove("expanded");
@@ -574,7 +630,17 @@ export function mountSceneDock(navRoot, callbacks = {}) {
   return dock;
 }
 
-/** Перерисовать верхне-левую панель сцены. */
+/** Склеить серию обновлений панели сцены в один кадр requestAnimationFrame. */
+export function scheduleSceneDock() {
+  if (typeof requestAnimationFrame !== "function") { refreshSceneDock(); return; }
+  if (_dockRaf) return;
+  _dockRaf = requestAnimationFrame(() => {
+    _dockRaf = 0;
+    refreshSceneDock();
+  });
+}
+
+/** Перерисовать верхне-левую панель сцены (с пропуском DOM-перезаписи при неизменном HTML). */
 export function refreshSceneDock() {
   if (typeof document === "undefined") return;
   if (!_dockEl || !_dockEl.isConnected) {
@@ -583,7 +649,12 @@ export function refreshSceneDock() {
   if (!_dockEl) return;
   try {
     const model = readLiveSceneModel();
-    _dockEl.innerHTML = renderDockHTML(model, _popoverOpen);
+    const hidden = isSceneDockHidden();
+    const html = renderDockHTML(model, _popoverOpen && !hidden, hidden);
+    if (_lastDockEl === _dockEl && html === _lastDockHtml && _dockEl.firstElementChild) return;
+    _lastDockEl = _dockEl;
+    _lastDockHtml = html;
+    _dockEl.innerHTML = html;
     wireDockInteractions(_dockEl);
   } catch (err) {
     console.warn("warhammer-dbc | scene dock refresh:", err);

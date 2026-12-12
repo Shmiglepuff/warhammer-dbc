@@ -1,18 +1,33 @@
 // module/sheets/ship-sheet.mjs — фасад листа корабля; функциональные блоки в module/sheets/ship/*.mjs.
+// Тяжёлые подсистемы корабля (~430 КБ, 15 файлов) подгружаются лениво из ./ship/runtime.mjs при первом открытии листа.
 import { WhActorSheetBase } from "./v2/legacy-sheet.mjs";
 import { closeContextMenu } from "./v2/dom-compat.mjs";
 import { ensureShipTemplates } from "../helpers/template-loader.mjs";
-import { injectVoidHunt } from "../nightlords/void-hunt.mjs";
-import { buildShipContext } from "./ship/context.mjs";
-import { ShipOfficersMixin, bindOfficerPublicListeners, bindOfficerEditListeners } from "./ship/officers-drop.mjs";
-import { ShipyardMixin, bindShipyardPublicListeners, bindShipyardListeners } from "./ship/shipyard.mjs";
-import { ShipWeaponsFireMixin, bindWeaponsFireListeners } from "./ship/weapons-fire.mjs";
-import { ShipHangarCraftMixin, bindHangarPublicListeners, bindHangarListeners } from "./ship/hangar-craft.mjs";
-import { ShipActionsCombatMixin, bindCombatPublicListeners, bindCombatActionsListeners } from "./ship/actions-combat.mjs";
-import { ShipCrewCargoDefileMixin, bindCargoPublicListeners, bindCrewCargoDefileListeners } from "./ship/crew-cargo-defile.mjs";
-import { ShipApothecarionMixin, bindApothecarionPublicListeners, bindApothecarionListeners } from "./ship/apothecarion.mjs";
 
 const SHIP_NATIVE_TYPES = new Set(["component", "cargo", "torpedo", "smallCraft"]);
+
+let _shipRt = null;
+let _shipRtPromise = null;
+
+async function _ensureShipRuntime(SheetClass) {
+  if (_shipRt) {
+    _shipRt.attachShipMixins(SheetClass);
+    return _shipRt;
+  }
+  if (!_shipRtPromise) {
+    _shipRtPromise = import("./ship/runtime.mjs")
+      .then(m => {
+        _shipRt = m;
+        m.attachShipMixins(SheetClass);
+        return m;
+      })
+      .catch(err => {
+        _shipRtPromise = null;
+        throw err;
+      });
+  }
+  return _shipRtPromise;
+}
 
 export class WarhammerShipSheet extends WhActorSheetBase {
 
@@ -39,18 +54,20 @@ export class WarhammerShipSheet extends WhActorSheetBase {
   }
 
   async _prepareContext(options) {
-    await ensureShipTemplates();
+    await Promise.all([ensureShipTemplates(), _ensureShipRuntime(WarhammerShipSheet)]);
     return super._prepareContext(options);
   }
 
-  getData() {
-    return buildShipContext(this, super.getData());
+  async getData() {
+    const rt = await _ensureShipRuntime(WarhammerShipSheet);
+    return rt.buildShipContext(this, super.getData());
   }
 
   // ── Посадка офицеров (перетаскивание токена/актора) ──
   _canDragDrop(_selector) { return true; }
 
   async _onDrop(event) {
+    await _ensureShipRuntime(WarhammerShipSheet);
     const TextEditorCls = globalThis.foundry?.applications?.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
     let data = TextEditorCls?.getDragEventData?.(event) ?? null;
     if (!data) {
@@ -98,36 +115,24 @@ export class WarhammerShipSheet extends WhActorSheetBase {
 
   activateListeners(html) {
     super.activateListeners(html);
-    // Liber Noctis: панель «Охота в пустоте» на вкладке «Бой» (только кораблям с Узлами VIII).
-    injectVoidHunt(this, html[0] ?? html);
-
-    // Доступно всем (включая Наблюдателей): просмотр офицеров, верфи, дуг, трюма и эскадрилий.
-    bindOfficerPublicListeners(this, html);
-    bindShipyardPublicListeners(this, html);
-    bindCargoPublicListeners(this, html);
-    bindCombatPublicListeners(this, html);
-    bindHangarPublicListeners(this, html);
-    bindApothecarionPublicListeners(this, html);
-
-    if (!this.isEditable) return;
-
-    bindOfficerEditListeners(this, html);
-    bindShipyardListeners(this, html);
-    bindCrewCargoDefileListeners(this, html);
-    bindCombatActionsListeners(this, html);
-    bindWeaponsFireListeners(this, html);
-    bindHangarListeners(this, html);
-    bindApothecarionListeners(this, html);
+    if (_shipRt) {
+      _shipRt.bindShipListeners(this, html);
+    } else {
+      _ensureShipRuntime(WarhammerShipSheet)
+        .then(rt => rt.bindShipListeners(this, html))
+        .catch(err => console.error("warhammer-dbc | ship listeners:", err));
+    }
   }
 }
 
-Object.assign(
-  WarhammerShipSheet.prototype,
-  ShipOfficersMixin,
-  ShipyardMixin,
-  ShipWeaponsFireMixin,
-  ShipHangarCraftMixin,
-  ShipActionsCombatMixin,
-  ShipCrewCargoDefileMixin,
-  ShipApothecarionMixin
-);
+// Прокси для вызовов из Ship HUD / Колеса действий / Треккера боя до первого открытия листа корабля.
+for (const method of [
+  "_aimAndFire", "_showSalvoDialog", "_showRamDialog", "_showBoardingDialog", "_showTurretDialog",
+  "_rollShipCrit", "_rollMutiny", "_showMutinyQuell", "_showCrewRecovery", "_showBridgeActionDialog",
+  "_showOrbitalBombardDialog", "_showFighterDialog", "_showCraftAttack", "_onDropActor", "_onDropApothecarionActor"
+]) {
+  WarhammerShipSheet.prototype[method] = async function (...args) {
+    await _ensureShipRuntime(WarhammerShipSheet);
+    return this[method](...args);
+  };
+}

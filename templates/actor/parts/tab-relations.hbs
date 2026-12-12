@@ -1,0 +1,117 @@
+{{!-- Вкладка «СВЯЗИ» листа персонажа: знакомые НПС, сопартийцы, доверие и запуск Графа связей --}}
+<div class="tab rel-tab" data-tab="relations" data-group="primary" data-relations-drop="1">
+
+  {{#if relations.isNpcSelf}}
+  <div class="rel-npc-bar">
+    <div class="rel-npc-bar-info">
+      <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
+      <div>
+        <b>Допуск этого НПС для игроков</b>
+        <small>Открытые НПС видны игрокам только как досье (портрет, роль, справка) — без статов и листа</small>
+      </div>
+    </div>
+    <div class="rel-npc-scopes">
+      <button type="button" class="cg-raw rel-sc-btn {{#if (eq relations.selfScope 'none')}}is-on{{/if}}" data-rel-self-scope="none">Скрыт</button>
+      <button type="button" class="cg-raw rel-sc-btn {{#if (eq relations.selfScope 'all')}}is-on{{/if}}" data-rel-self-scope="all">Всем игрокам</button>
+      <button type="button" class="cg-raw rel-sc-btn {{#if (eq relations.selfScope 'selected')}}is-on{{/if}}" data-rel-self-scope="selected">Выбранным{{#if relations.selfAllowedCount}} ({{relations.selfAllowedCount}}){{/if}}</button>
+      <button type="button" class="cg-raw rel-sc-cfg" data-rel-act="known-self" data-tooltip="Настроить роль, фракцию, статус, публичное досье и конкретных ПК"><i class="fa-solid fa-sliders"></i> Досье</button>
+    </div>
+  </div>
+  {{/if}}
+
+  <section class="stat-panel rel-panel">
+    <div class="panel-title rel-head">
+      <span class="rel-title-tx"><i class="wh-gi gi-two-shadows" aria-hidden="true"></i> ДОСЬЕ СВЯЗЕЙ</span>
+      <span class="rel-cnt">{{relations.total}}</span>
+      <span class="rel-head-acts">
+        {{#if relations.canAdd}}
+        <button type="button" class="cg-raw rel-act-btn is-primary" data-rel-act="add" data-tooltip="{{#if relations.isGM}}Добавить связь с любым персонажем или НПС (можно также перетащить актёра на вкладку){{else}}Добавить связь со знакомым НПС или сопартийцем{{/if}}">
+          <i class="fa-solid fa-plus"></i> Добавить связь
+        </button>
+        {{/if}}
+        <button type="button" class="cg-raw rel-act-btn rel-open-graph" data-rel-act="graph" data-tooltip="Открыть интерактивную схему «Паутина Связей»">
+          <i class="fa-solid fa-diagram-project"></i> Граф связей
+        </button>
+        {{#if relations.isGM}}
+        <button type="button" class="cg-raw rel-act-btn" data-rel-act="known-mgr" data-tooltip="Управлять тем, какие НПС знакомы игрокам (открыто: {{relations.knownTotal}})">
+          <i class="fa-solid fa-user-check"></i> Знакомые НПС{{#if relations.knownTotal}} <em>{{relations.knownTotal}}</em>{{/if}}
+        </button>
+        {{/if}}
+      </span>
+    </div>
+
+    <div class="rel-filters">
+      <button type="button" class="cg-raw rel-flt {{#if (eq relations.activeFilter 'all')}}is-on{{/if}}" data-rel-filter="all">Все <em>{{relations.total}}</em></button>
+      {{#each relations.kindFilters as |k|}}
+      <button type="button" class="cg-raw rel-flt {{#if k.active}}is-on{{/if}}" data-rel-filter="{{k.key}}" style="--rk:{{k.color}}">
+        <i class="fa-solid {{k.icon}}" aria-hidden="true"></i><span>{{k.label}}</span>{{#if k.count}}<em>{{k.count}}</em>{{/if}}
+      </button>
+      {{/each}}
+    </div>
+
+    {{#if relations.cards.length}}
+    <div class="rel-grid">
+      {{#each relations.cards as |c|}}
+      <article class="rel-card {{#if c.gmHidden}}is-secret{{/if}} {{#if c.hiddenByFilter}}is-filtered-out{{/if}} st-{{c.status}}" data-link-id="{{c.id}}" data-other-id="{{c.otherId}}" data-kind="{{c.kind}}" style="--rk:{{c.kindColor}}">
+        <div class="rel-card-top">
+          <button type="button" class="cg-raw rel-card-open rel-avatar" data-rel-open="{{c.otherId}}" data-can-sheet="{{#if c.canOpenSheet}}1{{else}}0{{/if}}" data-tooltip="{{#if c.canOpenSheet}}Открыть лист «{{c.otherName}}»{{else}}Открыть досье «{{c.otherName}}»{{/if}}">
+            <img src="{{c.otherImg}}" alt="" loading="lazy" decoding="async"/>
+            {{#if c.otherIsParty}}<span class="rel-av-party" data-tooltip="Сопартиец"><i class="fa-solid fa-star"></i></span>{{/if}}
+            {{#if c.showStatusBadge}}<span class="rel-av-st" style="--stc:{{c.statusColor}}" data-tooltip="{{c.statusLabel}}"><i class="fa-solid {{c.statusIcon}}"></i></span>{{/if}}
+          </button>
+
+          <div class="rel-card-id">
+            <div class="rel-card-name-row">
+              <button type="button" class="cg-raw rel-card-open rel-name-btn" data-rel-open="{{c.otherId}}" data-can-sheet="{{#if c.canOpenSheet}}1{{else}}0{{/if}}">{{c.otherName}}</button>
+              <span class="rel-kind-badge" style="--rk:{{c.kindColor}}"><i class="fa-solid {{c.kindIcon}}"></i> {{c.kindLabel}}</span>
+              {{#if c.mutual}}<span class="rel-mut" data-tooltip="Двусторонняя связь">⇄</span>{{/if}}
+              {{#if c.gmHidden}}<span class="rel-sec-tag" data-tooltip="Скрытая интрига: видит только ГМ"><i class="fa-solid fa-eye-slash"></i> ГМ</span>{{/if}}
+            </div>
+            {{#if c.otherSub}}<div class="rel-card-sub">{{c.otherSub}}</div>{{/if}}
+            {{#if c.label}}<div class="rel-card-cap">«{{c.label}}»</div>{{/if}}
+          </div>
+
+          <div class="rel-card-tools">
+            <button type="button" class="cg-raw rel-ico-btn rel-open-graph" data-rel-act="graph-edge" data-link-id="{{c.id}}" data-tooltip="Показать на графе связей"><i class="fa-solid fa-diagram-project"></i></button>
+            {{#if c.canEdit}}
+            <button type="button" class="cg-raw rel-ico-btn" data-rel-act="edit" data-link-id="{{c.id}}" data-tooltip="Редактировать связь"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="cg-raw rel-ico-btn is-del" data-rel-act="del" data-link-id="{{c.id}}" data-tooltip="Удалить связь"><i class="fa-solid fa-xmark"></i></button>
+            {{/if}}
+          </div>
+        </div>
+
+        <div class="rel-trust-row">
+          <span class="rel-trust-lbl">Доверие: <b class="{{c.trustCls}}">{{c.trustLabel}} ({{c.trustText}})</b></span>
+          <div class="rel-trust-pips">
+            {{#each c.trustPips as |p|}}
+            <button type="button" class="cg-raw rel-tpip {{#if p.on}}is-on{{/if}} {{p.cls}}"
+              {{#unless ../canEdit}}disabled{{/unless}}
+              data-rel-trust="{{p.val}}" data-link-id="{{../id}}"
+              data-tooltip="{{p.label}} ({{p.text}})">{{p.text}}</button>
+            {{/each}}
+          </div>
+        </div>
+
+        {{#if c.note}}<div class="rel-card-note">{{c.note}}</div>{{/if}}
+        {{#if c.otherPublicNote}}<div class="rel-card-pub"><i class="fa-solid fa-scroll"></i> {{c.otherPublicNote}}</div>{{/if}}
+        {{#if c.gmNote}}<div class="rel-card-gmnote"><i class="fa-solid fa-eye-slash"></i> <b>ГМ:</b> {{c.gmNote}}</div>{{/if}}
+      </article>
+      {{/each}}
+    </div>
+    {{else}}
+    <div class="rel-empty">
+      <div class="rel-empty-ic"><i class="wh-gi gi-two-shadows" aria-hidden="true"></i></div>
+      <b>Связей пока нет</b>
+      <p>
+        {{#if relations.isGM}}
+          Нажмите «＋ Добавить связь» или перетащите любого персонажа/НПС из панели Актёров прямо сюда.
+        {{else if relations.availableTargetsCount}}
+          Нажмите «＋ Добавить связь», чтобы связать персонажа с сопартийцами или знакомыми НПС ({{relations.availableTargetsCount}} доступно).
+        {{else}}
+          Мастер ещё не открыл знакомых НПС для этого персонажа. Как только мастер отметит знакомых НПС, вы сможете добавить их кнопкой «＋ Добавить связь».
+        {{/if}}
+      </p>
+    </div>
+    {{/if}}
+  </section>
+</div>

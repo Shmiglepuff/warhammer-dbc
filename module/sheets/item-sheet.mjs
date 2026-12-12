@@ -1,59 +1,50 @@
 // module/sheets/item-sheet.mjs
-// Фасад листа предмета: оркестрирует контекст и слушатели, делегируя логику модулям в module/sheets/item/.
+// Фасад листа предмета: оркестрирует контекст и слушатели, лениво подгружая ./item/runtime.mjs (~420 КБ).
 
-import { TECH_DISCIPLINES }                              from "../constants/disciplines.mjs";
-import { WhItemSheetBase }                                   from "./v2/legacy-sheet.mjs";
-import { buildItemHeader, applyQualityReminders, wrapIxFields } from "./item/header-chrome.mjs";
-import { applyCombatContext }                                from "./item/context-combat.mjs";
-import { applyShipSpaceContext }                             from "./item/context-ship-space.mjs";
-import { applyCharacterContext }                             from "./item/context-character.mjs";
-import { applyCyberContext }                                 from "./item/context-cyber.mjs";
-import { bindCombatFieldMode, bindCombatListeners }          from "./item/listeners-combat.mjs";
-import { assembleTorpedo, applyItemSkinToWindow, bindItemSkinListeners,
-         bindShipQualityListeners, bindMetaListeners }       from "./item/listeners-meta.mjs";
+import { TECH_DISCIPLINES } from "../constants/disciplines.mjs";
+import { WhItemSheetBase } from "./v2/legacy-sheet.mjs";
+
+let _itemRt = null, _itemRtPromise = null;
+async function _ensureItemRuntime() {
+  if (_itemRt) return _itemRt;
+  return (_itemRtPromise ??= import("./item/runtime.mjs").then(m => (_itemRt = m)).catch(err => { _itemRtPromise = null; throw err; }));
+}
 
 export class WarhammerItemSheet extends WhItemSheetBase {
 
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
-      classes:  ["warhammer-dbc", "sheet", "item", "wh-holo"],
+      classes: ["warhammer-dbc", "sheet", "item", "wh-holo"],
       template: "systems/warhammer-dbc/templates/item/item-sheet.hbs",
-      width:    680,
-      height:   720,
-      tabs:     [{ navSelector: ".sheet-tabs", contentSelector: ".sheet-body", initial: "info" }]
+      width: 680, height: 720,
+      tabs: [{ navSelector: ".sheet-tabs", contentSelector: ".sheet-body", initial: "info" }]
     });
   }
 
-  getData() {
-    const context  = super.getData();
-    context.system = foundry.utils.deepClone(this.item.system);
-    Object.assign(context, buildItemHeader(this.item, { isEditable: this.isEditable }));
+  async _prepareContext(options) {
+    await _ensureItemRuntime();
+    return super._prepareContext(options);
+  }
 
+  async getData() {
+    const rt = await _ensureItemRuntime();
+    const context = super.getData();
+    context.system = foundry.utils.deepClone(this.item.system);
+    Object.assign(context, rt.buildItemHeader(this.item, { isEditable: this.isEditable }));
     context.system.balanceStr      = String(context.system.balance      ?? "0");
-    // availabilityStr всегда строка для корректного сравнения в HBS
     context.system.availabilityStr = String(context.system.availability ?? "0");
     context.system.weaponTypesRaw  = (context.system.weaponTypes || []).join(", ");
-
-    applyCombatContext(this.item, context);
-    applyShipSpaceContext(this.item, context);
-    applyCharacterContext(this.item, context);
-    applyCyberContext(this.item, context);
-    applyQualityReminders(this.item, context);
-
+    rt.applyCombatContext(this.item, context);
+    rt.applyShipSpaceContext(this.item, context);
+    rt.applyCharacterContext(this.item, context);
+    rt.applyCyberContext(this.item, context);
+    rt.applyQualityReminders(this.item, context);
     return context;
   }
 
-  async _assembleTorpedo(n) {
-    return assembleTorpedo(this.item, n);
-  }
-
-  _ixHeader() {
-    return buildItemHeader(this.item, { isEditable: this.isEditable });
-  }
-
-  _ixWrapFields(root) {
-    wrapIxFields(root);
-  }
+  async _assembleTorpedo(n) { return (await _ensureItemRuntime()).assembleTorpedo(this.item, n); }
+  _ixHeader() { return _itemRt ? _itemRt.buildItemHeader(this.item, { isEditable: this.isEditable }) : {}; }
+  _ixWrapFields(root) { _itemRt?.wrapIxFields(root); }
 
   async _processSubmitData(event, form, submitData, options) {
     const item = this.item;
@@ -114,18 +105,19 @@ export class WarhammerItemSheet extends WhItemSheetBase {
   }
 
   activateListeners(html) {
-    wrapIxFields(html[0] ?? html);
+    const rt = _itemRt;
+    rt?.wrapIxFields(html[0] ?? html);
     super.activateListeners(html);
 
-    applyItemSkinToWindow(this);
-    // Голо-тема для листа небесного тела (планеты/станции).
+    rt?.applyItemSkinToWindow(this);
     if (this.item.type === "celestialBody") (this.element?.[0] ?? this.element)?.classList?.add("wh-holo");
     if (!this.isEditable) return;
+    if (!rt) return;
 
-    bindItemSkinListeners(this, html);
-    bindCombatFieldMode(this, html);
-    bindShipQualityListeners(this, html);
-    bindMetaListeners(this, html);
-    bindCombatListeners(this, html);
+    rt.bindItemSkinListeners(this, html);
+    rt.bindCombatFieldMode(this, html);
+    rt.bindShipQualityListeners(this, html);
+    rt.bindMetaListeners(this, html);
+    rt.bindCombatListeners(this, html);
   }
 }

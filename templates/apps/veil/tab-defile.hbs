@@ -7,7 +7,7 @@
     <div class="dfl-drop {{#if hasWeapon}}has{{/if}}" data-defiledrop>
       {{#if hasWeapon}}
       <div class="dfl-weapon">
-        <img class="dfl-wimg" src="{{weaponImg}}" alt=""/>
+        <img class="dfl-wimg" src="{{weaponImg}}" alt="" loading="lazy" decoding="async"/>
         <div class="dfl-wmeta"><div class="dfl-wname">{{weaponName}}</div><div class="dfl-wline">{{weaponLine}}</div></div>
         <button type="button" class="cg-raw dfl-wclear" data-act="defileClear" data-tooltip="Убрать"><i class="fa-solid fa-xmark"></i></button>
       </div>

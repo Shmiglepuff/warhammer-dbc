@@ -5,6 +5,7 @@
 import { evaluatePsyEffects } from "../../combat/psy-effects.mjs";
 import { toadBprOn } from "../../helpers/toad-rules.mjs";
 import { PSY_NATURES, PSY_PATHS } from "../../constants/psyker.mjs";
+import { isImperialLoyalist } from "../../constants/races.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { SKILLS_DEF } from "../../constants/skills.mjs";
 import { evalTest, testOpts, unnaturalRating } from "../../helpers/test.mjs";
@@ -178,7 +179,7 @@ export async function executePsychotest(sheet, item, opts) {
   if (opts.eldar && curPR < 0) loyalNotes.push(`<b>тPR &lt; 0 (${curPR}):</b> 1 непоглощаемый E/ход до 0 Ран (Древнее Мастерство)`);
   if (nullPushedNote) loyalNotes.push(nullPushedNote);
   if (nativeSoilNote) loyalNotes.push(nativeSoilNote);
-  const isLoyal = actor.system.alignment === "loyalist";
+  const isLoyal = isImperialLoyalist(actor);
   if (shadowCh.note) loyalNotes.push(shadowCh.note);
   if (isLoyal && PATH.loyalSin) loyalNotes.push(`<b>Путь «${esc(PATH.label)}» — Прегрешение</b> независимо от Добродетели; пуритане считают его ересью`);
   if (PATH.litanyLimit) {

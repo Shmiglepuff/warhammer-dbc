@@ -16,7 +16,7 @@
           {{#each gearWeapons as |w|}}
           <tr class="item-row gear-host-row {{#if w.mods.length}}has-mods{{/if}}" data-item-id="{{w.id}}">
             <td class="gear-equip-cell"><input type="checkbox" class="weapon-equip-cb" data-item-id="{{w.id}}" {{#if w.equipped}}checked{{/if}}/></td>
-            <td class="item-name-cell"><img class="gx-img" src="{{w.img}}" alt=""/>{{w.name}}{{#each w.cyberBadges as |cb|}} <span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}{{#if w.mods.length}} <button type="button" class="gear-mods-toggle" data-host-id="{{w.id}}" data-tooltip="Свернуть/развернуть улучшения"><span class="gmt-chevron">▾</span>⚙{{w.mods.length}}</button>{{/if}}</td>
+            <td class="item-name-cell"><img class="gx-img" src="{{w.img}}" alt="" loading="lazy" decoding="async"/>{{w.name}}{{#each w.cyberBadges as |cb|}} <span class="gx-cy-b is-{{cb.kind}}" data-tooltip="{{cb.tip}}"><i class="fa-solid {{cb.icon}}"></i> {{cb.text}}</span>{{/each}}{{#if w.mods.length}} <button type="button" class="gear-mods-toggle" data-host-id="{{w.id}}" data-tooltip="Свернуть/развернуть улучшения"><span class="gmt-chevron">▾</span>⚙{{w.mods.length}}</button>{{/if}}</td>
             <td>{{w.weaponClass}}</td><td>{{w.weaponType}}</td>
             <td>{{w.damage}}</td><td>{{w.damageType}}</td>
             <td class="gx-mag">{{#if w.magazineMax}}{{w.magazineCur}}/{{w.magazineMax}}{{else}}—{{/if}}</td><td>{{w.weight}}</td>

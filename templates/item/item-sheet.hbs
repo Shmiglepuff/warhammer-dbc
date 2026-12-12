@@ -2,7 +2,7 @@
 
   {{!-- ── Шапка: реликварий, тип, скин, имя, сводка ключевых параметров ── --}}
   <header class="item-sheet-header ix-head">
-    <div class="ix-reliq"><img class="profile-img item-img{{#if ixImgIsWeaponModel}} is-wpn-model{{/if}}" src="{{ixImg}}" data-edit="img" data-action="editImage" data-tooltip="Сменить изображение"/></div>
+    <div class="ix-reliq"><img class="profile-img item-img{{#if ixImgIsWeaponModel}} is-wpn-model{{/if}}" src="{{ixImg}}" data-edit="img" data-action="editImage" data-tooltip="Сменить изображение" decoding="async"/></div>
     <div class="ix-head-main">
       <div class="ix-type">
         <span class="ix-type-meta"><i class="fa-solid {{ixIcon}}"></i> {{ixTypeLabel}}{{#if ixOwner}} <span class="ix-owner">· {{ixOwner}}</span>{{/if}}</span>

@@ -60,7 +60,8 @@ export const RARE_ACTOR_TABS = Object.freeze({
   tech:        `${BASE}/actor/parts/tab-tech.hbs`,
   nav:         `${BASE}/actor/parts/tab-nav.hbs`,
   possession:  `${BASE}/actor/parts/tab-possession.hbs`,
-  haemonculus: `${BASE}/actor/parts/tab-haemonculus.hbs`
+  haemonculus: `${BASE}/actor/parts/tab-haemonculus.hbs`,
+  relations:   `${BASE}/actor/parts/tab-relations.hbs`
 });
 
 export const ACTOR_TAB_SUBTEMPLATES = Object.freeze({

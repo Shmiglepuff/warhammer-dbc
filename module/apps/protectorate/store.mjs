@@ -124,6 +124,8 @@ export function getLiveProtectorate(atlasData = null) {
     inputs.state.queues,
     inputs.state.crises,
     inputs.state.worlds,
+    inputs.state.history,
+    (inputs.state.cycleSnapshots || []).map(s => [s.id, s.cycle, s.at]),
     inputs.otherCosts,
     inputs.contracts,
     inputs.routes,

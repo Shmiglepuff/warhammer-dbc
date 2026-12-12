@@ -3,7 +3,7 @@
   {{!-- ── Шапка: портрет, имя, вид/фракция, состояние ── --}}
   <header class="hx-head">
     <div class="hx-portrait" data-tooltip="Кликните, чтобы выбрать изображение">
-      <img class="horde-portrait" src="{{#if hordeImg}}{{hordeImg}}{{else}}{{actor.img}}{{/if}}" alt="{{actor.name}}"/>
+      <img class="horde-portrait" src="{{#if hordeImg}}{{hordeImg}}{{else}}{{actor.img}}{{/if}}" alt="{{actor.name}}" decoding="async"/>
     </div>
     <div class="hx-id">
       <span class="hx-kicker">Орда · {{d.magSizeLabel}}</span>

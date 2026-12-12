@@ -9,7 +9,7 @@ import {
 import { evalTest } from "../../helpers/test.mjs";
 import { esc } from "../../helpers/html.mjs";
 import { mergeRoutesAndShips } from "../sector/atlas-store.mjs";
-import { NS, clamp, rid, hasExtractium, extractiumList, collectEdictModifiers } from "./state.mjs";
+import { NS, MAX_CYCLE_SNAPSHOTS, clamp, rid, hasExtractium, extractiumList, normalizeProtectorateState, collectEdictModifiers } from "./state.mjs";
 import {
   computeAcquisitionTarget, resolveCycleTransition,
   computeShipResupplyCost, computeShipRepairCost,
@@ -113,28 +113,67 @@ function pushQueueEntry(st, cost, entry) {
 }
 
 async function applyCompletedBuilds(builds) {
+  const applied = [];
   for (const b of builds) {
     const body = game.actors.get(b.sysId)?.items.get(b.bodyId);
     if (!body) continue;
     try {
       if (b.kind === "improvement" && b.payload?.imp) {
         const list = cloneData(body.system.improvements || []);
-        const impId = b.payload.imp.id;
-        if (!impId || !list.some(x => x.id === impId)) {
-          list.push(cloneData(b.payload.imp));
+        const imp = cloneData(b.payload.imp);
+        if (!imp.id) imp.id = rid();
+        if (!list.some(x => x.id === imp.id)) {
+          list.push(imp);
           await body.update({ "system.improvements": list });
+          applied.push({ sysId: b.sysId, bodyId: b.bodyId, kind: "improvement", impId: imp.id, impName: imp.name || "", label: b.label || imp.name || "" });
         }
       } else if (b.kind === "extractium" && b.payload?.resKey) {
         const cur = extractiumList(body.system.extractiums);
         if (!cur.includes(b.payload.resKey)) {
           cur.push(b.payload.resKey);
           await body.update({ "system.extractiums": cur });
+          applied.push({ sysId: b.sysId, bodyId: b.bodyId, kind: "extractium", resKey: b.payload.resKey, label: b.label || b.payload.resKey });
         }
       }
     } catch (err) {
       console.error(`warhammer-dbc | Protectorate cycle build apply (${b.label}):`, err);
     }
   }
+  return applied;
+}
+
+async function revertCompletedBuilds(appliedBuilds) {
+  let reverted = 0;
+  for (let i = (appliedBuilds?.length || 0) - 1; i >= 0; i--) {
+    const b = appliedBuilds[i];
+    const body = game.actors.get(b?.sysId)?.items.get(b?.bodyId);
+    if (!body) continue;
+    try {
+      if (b.kind === "improvement") {
+        const list = cloneData(body.system.improvements || []);
+        let idx = b.impId ? list.findIndex(x => x.id === b.impId) : -1;
+        if (idx < 0 && b.impName) {
+          for (let j = list.length - 1; j >= 0; j--) {
+            if (list[j]?.name === b.impName) { idx = j; break; }
+          }
+        }
+        if (idx >= 0) {
+          list.splice(idx, 1);
+          await body.update({ "system.improvements": list });
+          reverted++;
+        }
+      } else if (b.kind === "extractium" && b.resKey) {
+        const cur = extractiumList(body.system.extractiums);
+        if (cur.includes(b.resKey)) {
+          await body.update({ "system.extractiums": cur.filter(x => x !== b.resKey) });
+          reverted++;
+        }
+      }
+    } catch (err) {
+      console.error(`warhammer-dbc | Protectorate cycle build revert (${b.label}):`, err);
+    }
+  }
+  return reverted;
 }
 
 export async function executeProtectorateCycle({ advanceWorldTime = false, syncPF = true } = {}) {
@@ -144,9 +183,23 @@ export async function executeProtectorateCycle({ advanceWorldTime = false, syncP
   try {
     return await withProtectorateLock(async () => {
       const snap = getLiveProtectorate();
+      const prevStateClean = cloneData({ ...snap.state, cycleSnapshots: [] });
+      const prevSnapshots = cloneData(snap.state.cycleSnapshots || []);
       const res = resolveCycleTransition(snap, snap.state);
+      const snapEntry = {
+        id: rid(),
+        cycle: res.summary.cycle,
+        at: res.summary.at || Date.now(),
+        prevState: prevStateClean,
+        appliedBuilds: []
+      };
+      res.nextState.cycleSnapshots = [snapEntry, ...prevSnapshots].slice(0, MAX_CYCLE_SNAPSHOTS);
       if (!(await saveProtectorateState(res.nextState))) return null;
-      await applyCompletedBuilds(res.completedBuilds);
+      const appliedBuilds = await applyCompletedBuilds(res.completedBuilds);
+      if (appliedBuilds.length) {
+        res.nextState.cycleSnapshots[0].appliedBuilds = appliedBuilds;
+        await saveProtectorateState(res.nextState);
+      }
       invalidateProtectorateCache();
       const newSnap = getLiveProtectorate();
       if (syncPF) await syncProfitFactorToActors(newSnap.pf.effective);
@@ -164,11 +217,79 @@ export async function executeProtectorateCycle({ advanceWorldTime = false, syncP
         speaker: { alias: `Протекторат · ${dyn}` },
         content: `<div class="wh-chat-card sx-jump-card"><div class="wh-cc-head"><i class="fa-solid fa-crown"></i> Летопись цикла #${res.summary.cycle} · ${esc(dyn)}</div><div class="sx-jleg"><div><b>Фактор Прибыли:</b> ${newSnap.pf.effective} · <b>Средний Порядок:</b> ${newSnap.stats.avgOrder}% · <b>Оборона:</b> ${newSnap.stats.defenseTotal}</div>${deficitHtml}${completedHtml}${crisisHtml}</div></div>`
       });
-      return { ...res, newSnap };
+      return { ...res, appliedBuilds, newSnap };
     });
   } finally {
     _cycleBusy = false;
   }
+}
+
+export async function rollbackProtectorateCycle({ syncPF = true, trimHistory = true } = {}) {
+  if (!game.user?.isGM) {
+    ui.notifications?.warn("Откатывать циклы Протектората может только Мастер.");
+    return null;
+  }
+  if (_cycleBusy) { ui.notifications?.warn("Стратегический цикл сейчас выполняется — дождитесь завершения."); return null; }
+  _cycleBusy = true;
+  try {
+    return await withProtectorateLock(async () => {
+      const st = getProtectorateState();
+      if (st.cycleSnapshots.length > 0) {
+        const [latest, ...rest] = st.cycleSnapshots;
+        const revertedBuilds = await revertCompletedBuilds(latest.appliedBuilds || []);
+        const restored = normalizeProtectorateState({ ...latest.prevState, cycleSnapshots: rest });
+        if (!(await saveProtectorateState(restored))) return null;
+        invalidateProtectorateCache();
+        const newSnap = getLiveProtectorate();
+        if (syncPF) await syncProfitFactorToActors(newSnap.pf.effective);
+        ui.notifications?.info(
+          `Цикл #${latest.cycle} откачен — возвращено состояние на начало цикла #${restored.cycle}${revertedBuilds ? ` (отменено построек: ${revertedBuilds})` : ""}.`
+        );
+        return { mode: "snapshot", rolledBackCycle: latest.cycle, restoredCycle: restored.cycle, revertedBuilds, newSnap };
+      }
+      if (st.cycle > 1) {
+        const targetCycle = st.cycle - 1;
+        st.cycle = targetCycle;
+        st.daysInCycle = 0;
+        if (trimHistory && st.history.length && Number(st.history[0]?.cycle) === targetCycle) {
+          st.history.shift();
+        }
+        if (!(await saveProtectorateState(st))) return null;
+        invalidateProtectorateCache();
+        const newSnap = getLiveProtectorate();
+        if (syncPF) await syncProfitFactorToActors(newSnap.pf.effective);
+        ui.notifications?.info(`Счётчик откачен до Цикла #${targetCycle} (цикл был завершён без снимка складов).`);
+        return { mode: "counter", rolledBackCycle: targetCycle, restoredCycle: targetCycle, revertedBuilds: 0, newSnap };
+      }
+      ui.notifications?.warn("Откатывать нечего — Протекторат находится на Цикле #1.");
+      return null;
+    });
+  } finally {
+    _cycleBusy = false;
+  }
+}
+
+export function clearProtectorateHistory() {
+  return gmLocked("Очищать летопись Протектората может только Мастер.", async () => {
+    const st = getProtectorateState();
+    if (!st.history.length) return false;
+    st.history = [];
+    const saved = await saveProtectorateState(st);
+    if (saved) ui.notifications?.info("Летопись циклов очищена.");
+    return !!saved;
+  });
+}
+
+export function deleteProtectorateHistoryEntry(index) {
+  return gmLocked("Удалять записи летописи может только Мастер.", async () => {
+    const st = getProtectorateState();
+    const i = Math.round(Number(index));
+    if (!Number.isInteger(i) || i < 0 || i >= st.history.length) return false;
+    const [removed] = st.history.splice(i, 1);
+    const saved = await saveProtectorateState(st);
+    if (saved) ui.notifications?.info(`Запись «Цикл #${removed.cycle}» удалена из летописи.`);
+    return !!saved;
+  });
 }
 
 export async function performAcquisitionRoll(opts = {}) {

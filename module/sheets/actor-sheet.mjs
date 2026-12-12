@@ -10,20 +10,17 @@ import { WhActorSheetBase, wrapLegacyDom } from "./v2/legacy-sheet.mjs";
 import { applyOriginFactionsContext } from "./actor/context-origin-factions.mjs";
 import { applyVitalsSensorsContext } from "./actor/context-vitals-sensors.mjs";
 import { InfamyControllerMixin } from "./actor/infamy-controller.mjs";
-import { SAFE_VIEW_SELECTOR, needListener, resolveTabNeed, tabNeedsDraggableItems } from "./actor/lazy-tabs.mjs";
-import { AttackMixin } from "./character/attack.mjs";
+import { SAFE_VIEW_SELECTOR, needContextBlock, needListener, resolveTabNeed, tabNeedsDraggableItems } from "./actor/lazy-tabs.mjs";
+import { buildRelationsContext } from "./actor/relations-context.mjs";
+import { registerRelationsRefresher, unregisterRelationsRefresher } from "../apps/relations/store.mjs";
 import { DialogMixin } from "./character/dialogs.mjs";
 import { DrugMixin } from "./character/drugs.mjs";
-import { EliteMixin } from "./character/elite.mjs";
 import { EliteBecomeMixin } from "./character/elite-become.mjs";
 import { FatigueMixin } from "./character/fatigue.mjs";
 import { HealingMixin } from "./character/healing.mjs";
 import { MutationMixin } from "./character/mutations.mjs";
-import { PickerMixin } from "./character/pickers.mjs";
 import { PossessionMixin } from "./character/possession.mjs";
 import { PowerMixin } from "./character/powers.mjs";
-import { PsyMixin } from "./character/psy.mjs";
-import { TechMixin } from "./character/tech.mjs";
 import { RollMixin } from "./character/rolls.mjs";
 import { SanityMixin } from "./character/sanity.mjs";
 import { XENO_THEMES, applyMixins } from "./character/shared.mjs";
@@ -36,6 +33,7 @@ import { bindConditions, bindConditionsUI } from "./character/listeners/conditio
 import { bindActiveBuffs, bindActiveBuffsUI } from "./character/listeners/active-buffs.mjs";
 import { bindCombat } from "./character/listeners/combat.mjs";
 import { bindMinions, bindMinionsUI, handleSheetActorDrop } from "./character/listeners/minions.mjs";
+import { bindRelations, bindRelationsUI, handleRelationsActorDrop } from "./character/listeners/relations.mjs";
 import { applySubraceChange } from "./character/subrace-apply.mjs";
 
 export class WarhammerCharacterSheet extends WhActorSheetBase {
@@ -118,6 +116,9 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     Object.assign(context, buildGetData(this.actor, tabNeed));
     await applyOriginFactionsContext(this, context, tabNeed);
     applyVitalsSensorsContext(this, context, tabNeed);
+    if (needContextBlock(tabNeed, "relations")) {
+      context.relations = buildRelationsContext(this.actor, this);
+    }
     return context;
   }
 
@@ -146,6 +147,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
   }
 
   async _onDropActor(event, data) {
+    if (await handleRelationsActorDrop(this, event, data)) return true;
     return handleSheetActorDrop(this, event, data);
   }
 
@@ -260,6 +262,14 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     }
 
     this._applyThemeClasses();
+    if (!this._onRelationsSync) {
+      this._onRelationsSync = () => {
+        if (this.rendered && (this._legacyTabs?.primary === "relations" || this._whWarm?.has?.("relations"))) {
+          this.render();
+        }
+      };
+    }
+    registerRelationsRefresher(this._onRelationsSync);
     this._bindTabListeners(html);
   }
 
@@ -278,11 +288,13 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
 
   close(options) {
     this._cleanupNavEye();
+    if (this._onRelationsSync) unregisterRelationsRefresher(this._onRelationsSync);
     return super.close(options);
   }
 
   _onClose(options) {
     this._cleanupNavEye();
+    if (this._onRelationsSync) unregisterRelationsRefresher(this._onRelationsSync);
     super._onClose?.(options);
   }
 
@@ -464,6 +476,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     }
     if (need("activeBuffsUI")) bindActiveBuffsUI.call(this, html);
     if (need("minionsUI"))     bindMinionsUI.call(this, html);
+    if (need("relationsUI"))   bindRelationsUI.call(this, html);
 
     if (!this.isEditable) return;
 
@@ -503,35 +516,75 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     if (need("activeBuffs")) bindActiveBuffs.call(this, html);
     if (need("combat"))      bindCombat.call(this, html);
     if (need("minions"))     bindMinions.call(this, html);
+    if (need("relations"))   bindRelations.call(this, html);
   }
 }
 
 applyMixins(WarhammerCharacterSheet, [
   InfamyControllerMixin,
   PossessionMixin,
-  PickerMixin,
   MutationMixin,
   SanityMixin,
-  EliteMixin,
   EliteBecomeMixin,
   FatigueMixin,
-  AttackMixin,
   DialogMixin,
   RollMixin,
   HealingMixin,
   DrugMixin,
-  PsyMixin,
-  TechMixin,
   PowerMixin
+]);
+
+function _installLazyMixin(ensureName, loader, methods) {
+  let promise = null;
+  WarhammerCharacterSheet.prototype[ensureName] = function () {
+    if (!promise) {
+      promise = loader().then(Mixins => {
+        applyMixins(WarhammerCharacterSheet, Array.isArray(Mixins) ? Mixins : [Mixins]);
+      }).catch(err => {
+        promise = null;
+        throw err;
+      });
+    }
+    return promise;
+  };
+  for (const method of methods) {
+    WarhammerCharacterSheet.prototype[method] = async function (...args) {
+      await this[ensureName]();
+      return this[method](...args);
+    };
+  }
+}
+
+// Ленивая подгрузка тяжёлых модальных миксинов (~420 КБ, 28 файлов) — устанавливаются
+// на прототип WarhammerCharacterSheet ровно один раз при первом вызове.
+_installLazyMixin("_ensureAttackMixin", () => import("./character/attack.mjs").then(m => m.AttackMixin), [
+  "_showAttackDialog", "_showAttackDialogWithTechnique", "_showAttackDialogNoWeapon"
+]);
+_installLazyMixin("_ensurePsyMixin", () => import("./character/psy.mjs").then(m => m.PsyMixin), [
+  "_showManifestDialog", "_executePsychotest", "_rollPsyniscience", "_rollPsyWpTest", "_postPsyPowerChat"
+]);
+_installLazyMixin("_ensureTechMixin", () => import("./character/tech.mjs").then(m => m.TechMixin), [
+  "_activateTechMiracle", "_postTechMiracleChat"
+]);
+_installLazyMixin("_ensureEliteMixin", () => import("./character/elite.mjs").then(m => m.EliteMixin), [
+  "_showElitePicker", "_haemStep", "_haemToggleTrait", "_haemRank"
+]);
+_installLazyMixin("_ensurePickersMixin", () => import("./character/pickers.mjs").then(m => m.PickerMixin), [
+  "_createTraitsFromList", "_createTalentsFromList", "_buildStartingTalentPlan", "_applyStartingTalents",
+  "_openItemPicker", "_promptDynamicAptTalent", "_promptTalentChoices", "_openGearPicker",
+  "_grantMechanicusImplants", "_grantSkitariiWarPlate"
 ]);
 
 // Ленивая подгрузка CreationMixin (creation/* + archetypes + chargen/constants ≈ 1.4 МБ):
 // при первом вызове любого асинхронного метода мастера или смены расы/легиона миксин
-// устанавливается на прототип WarhammerCharacterSheet навсегда.
+// устанавливается на прототип WarhammerCharacterSheet навсегда (вместе с PickerMixin).
 let _creationMixinPromise = null;
 WarhammerCharacterSheet.prototype._ensureCreationMixin = function _ensureCreationMixin() {
   if (!_creationMixinPromise) {
-    _creationMixinPromise = import("./character/creation.mjs").then(({ CreationMixin }) => {
+    _creationMixinPromise = Promise.all([
+      this._ensurePickersMixin(),
+      import("./character/creation.mjs")
+    ]).then(([, { CreationMixin }]) => {
       applyMixins(WarhammerCharacterSheet, [CreationMixin]);
     }).catch(err => {
       _creationMixinPromise = null;

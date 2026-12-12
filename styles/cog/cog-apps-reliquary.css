@@ -14,7 +14,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    1. ЕДИНЫЙ 7-ТЕМНЫЙ КОРПУС ПРИКЛАДНЫХ ОКОН + ШАПКА + <select>
    ═══════════════════════════════════════════════════════════════════════════ */
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg) {
+html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph) {
   background: var(--cs-bg-0) !important;
   border: 11px solid transparent !important;
   border-radius: 3px !important;
@@ -22,16 +22,16 @@ html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .w
   box-shadow: 0 20px 52px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(0, 0, 0, 0.95) !important;
   overflow: visible;
 }
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg).minimized {
+html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph).minimized {
   border-width: 0 !important;
   border-image: none !important;
 }
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg) > .whc-casing :is(.whc-bezel, .whc-gland, .whc-rivet, .whc-seal) {
+html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph) > .whc-casing :is(.whc-bezel, .whc-gland, .whc-rivet, .whc-seal) {
   display: none !important;
 }
 
 /* Шапка окон с цветным геральдическим гербом текущей темы */
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg) > .window-header {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph) > .window-header {
   min-height: 36px !important;
   margin: -11px -11px 0 -11px !important;
   padding: 0 12px 0 44px !important;
@@ -42,10 +42,10 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
     linear-gradient(180deg, color-mix(in srgb, var(--cs-bg-1) 92%, var(--cs-rim) 8%), var(--cs-bg-0)) !important;
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.22), 0 4px 12px rgba(0, 0, 0, 0.78) !important;
 }
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg).minimized > .window-header {
+html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph).minimized > .window-header {
   margin: 0 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(.app.window-app, .application).warhammer-dbc:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg) > .window-header::before {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(.app.window-app, .application).warhammer-dbc:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph) > .window-header::before {
   content: "" !important;
   position: absolute !important;
   left: 10px !important;
@@ -61,17 +61,17 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) body :is(.a
   box-shadow: 0 0 0 1px var(--cs-rim-hi), 0 0 6px var(--cs-glow);
   filter: drop-shadow(0 2px 5px #000000) !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg) > .window-header::after {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph) > .window-header::after {
   display: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg) > .window-header .window-title {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph) > .window-header .window-title {
   font-family: var(--cs-f-title) !important;
   font-size: calc(15.5px + var(--wfz2, 0px)) !important;
   letter-spacing: 0.1em !important;
   color: var(--cs-ink-hi) !important;
   text-shadow: 0 2px 6px #000000 !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg) > .window-header :is(.header-control, .header-button) {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph) > .window-header :is(.header-control, .header-button) {
   width: 24px !important;
   height: 24px !important;
   min-height: 24px !important;
@@ -81,13 +81,13 @@ html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .applicatio
   color: var(--cs-rim-hi) !important;
   box-shadow: none !important;
 }
-html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg) > .window-header :is(.header-control, .header-button):hover {
+html:is(.wh-theme-imperium, .wh-theme-chaos, .wh-theme-night, :root) .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-cogterm, .wh-rig, .wh-sx-dlg, .wh-rel-graph) > .window-header :is(.header-control, .header-button):hover {
   color: #ffffff !important;
   filter: brightness(1.24) drop-shadow(0 0 6px var(--cs-glow));
 }
 
 /* Выпадающие списки с видимой золотой стрелкой во всех окнах */
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-rig, .wh-sx-dlg) .window-content select {
+html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) .window-content select {
   min-height: 28px !important;
   padding: 2px 24px 2px 8px !important;
   border: 1px solid color-mix(in srgb, var(--cs-rim) 56%, #000) !important;
@@ -105,7 +105,7 @@ html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .w
   font-family: var(--cs-f-ui) !important;
   cursor: pointer;
 }
-html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-rig, .wh-sx-dlg) .window-content select option {
+html .application:is(.wh-cgn, .wh-veil, .wh-environment, .wh-bestiary-dialog, .wh-cwx, .wh-command-console, .wh-battle-hq, .wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) .window-content select option {
   background-color: var(--cs-bg-1) !important;
   color: var(--cs-ink-hi) !important;
 }
@@ -701,14 +701,14 @@ html .application.wh-cogterm .cog-screen {
   border-image-repeat: stretch !important;
   box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.88) !important;
 }
-html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg) > .window-content {
+html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) > .window-content {
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--cs-acc) 10%, transparent), transparent 56%),
     linear-gradient(180deg, rgba(2, 4, 8, 0.30), rgba(2, 4, 8, 0.62)),
     var(--cs-canvas-url) center / cover no-repeat !important;
   color: var(--cs-ink) !important;
 }
-html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg) :is(.cgm-btn, .cgm-quick, .rig-btn, button:not(.cg-raw):not(.header-control)) {
+html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) :is(.cgm-btn, .cgm-quick, .rig-btn, button:not(.cg-raw):not(.header-control)) {
   border: 5px solid transparent !important;
   border-radius: 0 !important;
   border-image-source: var(--rt-chat-btn-url) !important;
@@ -720,7 +720,7 @@ html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg) :is(.cgm-btn, .cgm-qu
   font-family: var(--cs-f-ui) !important;
   font-weight: 700 !important;
 }
-html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg) :is(.cgm-btn, .cgm-quick, .rig-btn, button:not(.cg-raw):not(.header-control)):hover {
+html .application:is(.wh-cog-manager, .wh-rig, .wh-sx-dlg, .wh-rel-graph) :is(.cgm-btn, .cgm-quick, .rig-btn, button:not(.cg-raw):not(.header-control)):hover {
   color: #ffffff !important;
   filter: brightness(1.24) drop-shadow(0 0 7px var(--cs-glow));
 }

@@ -13,6 +13,31 @@ import {
 } from "./state-storage.mjs";
 import { inPoly } from "./geometry.mjs";
 
+function resolveSystemRole({ starClass, visBodies, inh, features, isGM, lost }) {
+  if (lost) return "lost";
+  if (starClass === "blackHole") return "blackHole";
+  const wcSet = new Set(visBodies.map(b => b.system?.worldClass).filter(Boolean));
+  const btSet = new Set(visBodies.map(b => b.system?.bodyType).filter(Boolean));
+  const stationTxt = visBodies
+    .filter(b => b.system?.bodyType === "station")
+    .map(b => `${b.name || ""} ${b.system?.stationType || ""} ${b.system?.presence || ""}`)
+    .join(" ");
+  if (isGM && inh.includes("heretics")) return "chaos";
+  if (wcSet.has("forge")) return "forge";
+  if (wcSet.has("hive")) return "hive";
+  if (wcSet.has("cardinal") || wcSet.has("shrine")) return "shrine";
+  if (wcSet.has("fortress")) return "fortress";
+  if (wcSet.has("agri")) return "agri";
+  if (/навигатор|астропат|башня\s+влав?ств|маяк/i.test(stationTxt)) return "beacon";
+  if (/верф|вольный\s+порт|фактория|док/i.test(stationTxt) && !features.includes("pirateDen")) return "shipyard";
+  if (wcSet.has("industrial") || wcSet.has("quarry") || (inh.includes("mechanicus") && !inh.includes("imperium"))) return "forge";
+  if (features.includes("pirateDen") || wcSet.has("penal")) return "pirate";
+  if (inh.includes("xenos")) return "xenos";
+  if (features.includes("ruinedEmpire") || features.includes("stellarAnomaly") || starClass === "neutronStar" || starClass === "pulsar") return "ruins";
+  if (btSet.has("station")) return "shipyard";
+  return "";
+}
+
 function mapSystemActor(a, A, isGM, capital, L) {
   const s = a.system, der = s.derived || {}, fl = A.flags[a.id] || {};
   const bodies = a.items.filter(i => i.type === "celestialBody");
@@ -32,18 +57,22 @@ function mapSystemActor(a, A, isGM, capital, L) {
     }
   }
   const inh = (s.inhabitants || []).filter(k => INHABITANTS[k]);
+  const features = (s.systemFeatures || []).filter(k => SYSTEM_FEATURES[k]);
+  const primaryClass = starClasses[0] || "yellowDwarf";
+  const sysRole = resolveSystemRole({ starClass: primaryClass, visBodies, inh, features, isGM, lost: !!fl.lost });
   return {
     id: a.id, name: a.name, actor: a,
     region: (s.region || "").trim(), sector: (s.sector || "").trim(),
     discovered: (a.ownership?.default ?? 0) >= L.OBSERVER,
     prot: !!s.inProtectorate, capital: capital === a.id, key: !!fl.key, lost: !!fl.lost, journal: fl.journal || s.journalUuid || "",
     canOpen: a.testUserPermission(game.user, L.OBSERVER),
-    starClass: starClasses[0] || "yellowDwarf", starClasses, nStars: Math.max(1, stars.length || der.stars || 1),
+    starClass: primaryClass, starClasses, nStars: Math.max(1, stars.length || der.stars || 1),
     starConfig: s.starConfig || "",
+    role: sysRole,
     total: isGM ? (der.total ?? bodies.length) : visBodies.length,
     habitable: isGM ? (der.habitable ?? 0) : visHab,
     counts: isGM ? (der.counts || {}) : visCounts,
-    features: (s.systemFeatures || []).filter(k => SYSTEM_FEATURES[k]),
+    features,
     inhabitants: inh, chaos: inh.includes("heretics"), xenos: inh.includes("xenos"),
     desc: s.description || "", gmNotes: isGM ? (s.gmNotes || "") : "",
     res, signals: isGM ? bodies.filter(b => b.system.signal).length : 0,

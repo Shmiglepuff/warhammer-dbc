@@ -282,7 +282,9 @@ export const DEFS_EXPANSIONS = {
       maxSearch: 2,
       maxRejuvenat: { char: "int", halfCeil: true, min: 2 },
       maxExit: 1,
-      maxReserve: 1
+      maxReserve: 1,
+      maxSecretContract: 1,
+      maxSpecialOrder: 1
     },
     capLabels: [
       { key: "maxNetwork", label: "Сеть Поставщиков (0–5 каналов в системе; Cover Up удерживает ≥ 1)" },
@@ -295,7 +297,9 @@ export const DEFS_EXPANSIONS = {
       { key: "searchUses", label: "Поиск Связей (2/сессия)", capKey: "maxSearch", defaultValue: "max", resetTo: "max" },
       { key: "rejuvenatDoses", label: "Сыворотка Бледного Шпиля", capKey: "maxRejuvenat", defaultValue: "max", resetTo: "max" },
       { key: "cleanExit", label: "Светский Уход (1/сцена)", capKey: "maxExit", defaultValue: 1, resetTo: 1 },
-      { key: "reserveCall", label: "Активация Резерва (1/сессия)", capKey: "maxReserve", defaultValue: 1, resetTo: 1 }
+      { key: "reserveCall", label: "Активация Резерва (1/сессия)", capKey: "maxReserve", defaultValue: 1, resetTo: 1 },
+      { key: "secretContract", label: "Тайный Контракт R 4 (1/арка)", capKey: "maxSecretContract", defaultValue: 1, resetTo: "keep" },
+      { key: "specialOrder", label: "Особый Заказ Сети 5 (1/сессия)", capKey: "maxSpecialOrder", defaultValue: 1, resetTo: "max" }
     ],
     toggles: [
       {
@@ -397,6 +401,45 @@ export const DEFS_EXPANSIONS = {
         minStage: 0,
         fx: { adjustCounter: { key: "favors", delta: 2 } },
         text: "Требует Сети ≥ 2, 1 день подготовки и тест Commerce−10 (Услуги на тест тратить нельзя). Расходует 1 Канал (при 3+ Провалах спишите ещё −1 и откатите Услуги). При успехе: +2 Услуги (+3 при 3+ Успехах — добавьте +1 вручную) и торговый профицит +15 на одну следующую Реквизицию/Торговлю в системе."
+      },
+      {
+        id: "network-query",
+        name: "Запрос по Сети (+10 Inquiry / Lore · Сеть ≥ 2 · 1/сцена)",
+        counter: "favors",
+        cost: 0,
+        minCounter: { network: 2 },
+        minStage: 0,
+        text: "Ступень Сети 2+: 1/сцена быстрый запрос по каналам даёт +10 к Inquiry, Common Lore или Forbidden Lore о товаре, персоне или маршруте в системе (без стекинга с другими бонусами архетипа)."
+      },
+      {
+        id: "special-order",
+        name: "Особый Заказ (Сеть 5 · Монополия · 1/сессия)",
+        counter: "specialOrder",
+        cost: 1,
+        minCounter: { network: 5 },
+        minStage: 0,
+        text: "Ступень Сети 5 (Монополия): 1/сессия снизить цену траты 1 Услуги («Салон», «Проводка» или «Козырь») до 0 ЛИБО взять у профильного поставщика образец/снаряжение из Каталога до R 2 на 1 сцену."
+      },
+      {
+        id: "channel-guarantee",
+        name: "Тайный Контракт: Гарантия Канала (T3 · Сеть ≥ 3 · 1 Услуга)",
+        counter: "favors",
+        cost: 1,
+        minCounter: { network: 3 },
+        requireTalent: { matcher: /Secret Contract|Тайный Контракт/i, label: "Тайный Контракт (T3)" },
+        minStage: 0,
+        text: "1/сессия при сделке или Реквизиции контрабанды R 1–R 3 через профильного поставщика: при провале на 3+ Провалах Канал Сети не сгорает, а при успехе добавляется +1 дополнительный Успех (не складывается с бонусом 3-й ступени Сети)."
+      },
+      {
+        id: "secret-contract",
+        name: "Тайный Контракт R 4 (T3 · Сеть ≥ 3 · −1 Канал · 1/арка)",
+        counter: "network",
+        cost: 1,
+        minCounter: { network: 3 },
+        extraCost: { secretContract: 1 },
+        requireTalent: { matcher: /Secret Contract|Тайный Контракт/i, label: "Тайный Контракт (T3)" },
+        minStage: 0,
+        text: "Требует талант T3 «Тайный Контракт» и Сеть ≥ 3 (по согласованию с ГМом): открывает заказ конкретной редкости R 4 из закрытого Каталога (Ур-Гул Шайш, Сердце-Фантом, Мнемо-Шунт Джокаэро, Амброзия или Устройство Гало) без отказа «невозможно достать». Закрытие контракта истощает 1 Канал Сети."
       }
     ]
   }

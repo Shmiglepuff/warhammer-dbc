@@ -4,6 +4,7 @@
 import { esc, clamp, postChatCard } from "../../core/utils.mjs";
 import { canEditActor, actorInstanceKey } from "../../core/actor-access.mjs";
 import { addAblativeLayer } from "../../combat/ablative-undo.mjs";
+import { hasActorTalentMatching } from "../../../constants/elites/cold-trade-catalog.mjs";
 import { resolveEngineDef } from "./definitions.mjs";
 import {
   computeEngineCaps,
@@ -178,7 +179,7 @@ function resolveSpendTargets(actor) {
  * проверяет права, Стадию Пакта, целевую доступность (до списания заряда) и достаточность ресурса(ов),
  * списывает, сохраняет флаг `warhammer-dbc.eliteEngines.<key>` и публикует экранированную карточку в чат.
  */
-export async function spendEngineAction(actor, engineKey, spendIndex) {
+export async function spendEngineAction(actor, engineKey, spendIndex, opts = {}) {
   const def = resolveEngineDef(engineKey);
   if (!def || !actor) return { ok: false, reason: "invalid-engine" };
   if (!canEditActor(actor)) {
@@ -189,6 +190,11 @@ export async function spendEngineAction(actor, engineKey, spendIndex) {
   if (!spend) return { ok: false, reason: "unknown-spend" };
 
   const cur = getEngineState(actor, def.key);
+  if (spend.requireTalent?.matcher && !hasActorTalentMatching(actor, spend.requireTalent.matcher)) {
+    const reqLbl = spend.requireTalent.label || "требуемый талант";
+    globalThis.ui?.notifications?.warn?.(`${def.name}: «${spend.name}» требует талант «${reqLbl}».`);
+    return { ok: false, reason: "missing-talent", requiredTalent: reqLbl, state: cur };
+  }
   const reqStage = Number(spend.minStage) || 0;
   if (def.hasStages && cur.stage < reqStage) {
     globalThis.ui?.notifications?.warn?.(`${def.name}: «${spend.name}» требует Стадию Пакта ${reqStage} (текущая: ${cur.stage}).`);
@@ -331,13 +337,21 @@ export async function spendEngineAction(actor, engineKey, spendIndex) {
   await saveEngineState(actor, def, nextState);
 
   const lines = [esc(spend.text)];
+  if (Array.isArray(opts?.extraLines)) {
+    for (const item of opts.extraLines) {
+      if (!item) continue;
+      if (typeof item === "string") lines.push(esc(item));
+      else if (item.label && item.text) lines.push(`<strong>${esc(item.label)}:</strong> ${esc(item.text)}`);
+    }
+  }
   for (const eff of effects) {
     lines.push(`<strong>Эффект:</strong> ${esc(eff)}`);
   }
 
+  const titleSuffix = opts?.titleSuffix ? ` — ${opts.titleSuffix}` : "";
   await postChatCard({
     actor,
-    title: `${def.name}: ${spend.name}`,
+    title: `${def.name}: ${spend.name}${titleSuffix}`,
     subtitle: def.hasStages ? `${esc(def.god)} · Стадия Пакта ${nextState.stage}` : esc(def.god),
     lines,
     footer: esc(costParts.join(" · ")),

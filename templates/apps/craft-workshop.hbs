@@ -19,7 +19,7 @@
           <small>{{p.modeLabel}}{{#if p.crafterName}} · {{p.crafterName}}{{/if}}</small>
         </div>
         <span class="cwx-pcard-sum">{{#if p.done}}<i class="fa-solid fa-check"></i>{{else}}{{p.summary}}{{/if}}</span>
-        <a class="cwx-pcard-x" data-act="remove" data-tooltip="Удалить проект"><i class="fa-solid fa-xmark"></i></a>
+        {{#if p.canEdit}}<a class="cwx-pcard-x" data-act="remove" data-tooltip="Удалить проект"><i class="fa-solid fa-xmark"></i></a>{{/if}}
       </div>
       {{/each}}
     </div>
@@ -53,13 +53,13 @@
         {{/if}}
       </div>
       <div class="cwx-crafter">
-        <span class="cwx-portrait"><img src="{{p.crafterImg}}" alt=""/>{{#if p.hasCrafter}}{{#if (gt p.crafterFatigue 0)}}<em class="cwx-fat" data-tooltip="Текущая Усталость мастера">{{p.crafterFatigue}}</em>{{/if}}{{/if}}</span>
+        <span class="cwx-portrait"><img src="{{p.crafterImg}}" alt="" loading="lazy" decoding="async"/>{{#if p.hasCrafter}}{{#if (gt p.crafterFatigue 0)}}<em class="cwx-fat" data-tooltip="Текущая Усталость мастера">{{p.crafterFatigue}}</em>{{/if}}{{/if}}</span>
         <div class="cwx-crafter-f">
           <span class="cwx-k">{{{@root.icoCrafter}}} Мастер</span>
           {{#if p.noCrafters}}
           <span class="cwx-warn-inline">Нет доступных крафтеров — на листе персонажа (ЗАМЕТКИ → СТАТУС) отметьте «Доступен для крафта».</span>
           {{else}}
-          <select name="crafter">
+          <select name="crafter" {{#unless p.canEdit}}disabled{{/unless}}>
             <option value="">— выберите персонажа —</option>
             {{#each p.crafters as |c|}}<option value="{{c.id}}" {{#if (eq c.id p.crafterId)}}selected{{/if}}>{{c.name}}</option>{{/each}}
           </select>
@@ -67,11 +67,11 @@
         </div>
       </div>
       <div class="cwx-head-mid">
-        <input type="text" name="ptitle" value="{{p.title}}" placeholder="{{p.autoTitle}}" class="cwx-title"/>
+        <input type="text" name="ptitle" value="{{p.title}}" placeholder="{{p.autoTitle}}" class="cwx-title" {{#unless p.canEdit}}disabled{{/unless}}/>
         <div class="cwx-modes">
-          <button type="button" data-mode="craft" class="cg-raw m-craft {{#if p.isCraft}}active{{/if}}">{{{@root.icoCraft}}}<span>Крафт</span></button>
-          <button type="button" data-mode="research" class="cg-raw m-research {{#if p.isResearch}}active{{/if}}">{{{@root.icoResearch}}}<span>Исследование</span></button>
-          <button type="button" data-mode="bio" class="cg-raw m-bio {{#if p.isBio}}active{{/if}}">{{{@root.icoBio}}}<span>Биолаборатория</span></button>
+          <button type="button" data-mode="craft" class="cg-raw m-craft {{#if p.isCraft}}active{{/if}}" {{#unless p.canEdit}}disabled{{/unless}}>{{{@root.icoCraft}}}<span>Крафт</span></button>
+          <button type="button" data-mode="research" class="cg-raw m-research {{#if p.isResearch}}active{{/if}}" {{#unless p.canEdit}}disabled{{/unless}}>{{{@root.icoResearch}}}<span>Исследование</span></button>
+          <button type="button" data-mode="bio" class="cg-raw m-bio {{#if p.isBio}}active{{/if}}" {{#unless p.canEdit}}disabled{{/unless}}>{{{@root.icoBio}}}<span>Биолаборатория</span></button>
         </div>
       </div>
     </header>

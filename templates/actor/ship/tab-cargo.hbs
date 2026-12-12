@@ -52,7 +52,7 @@
           <div class="cargo-list">
             {{#each g.items as |c|}}
             <div class="cargo-row shx-cargo {{#if c.shipSupply}}is-supply{{/if}}" data-item-id="{{c.id}}" draggable="true">
-              <img class="cargo-img" src="{{c.img}}" alt=""/>
+              <img class="cargo-img" src="{{c.img}}" alt="" loading="lazy" decoding="async"/>
               <div class="cargo-main">
                 <a class="ship-cargo-open cargo-row-name">{{c.name}}</a>
                 <div class="cargo-row-tags">
@@ -107,7 +107,7 @@
         <div class="shx-stash-list">
           {{#each onboardStash.items as |it|}}
           <div class="stash-row shx-cargo shx-stash" data-item-id="{{it.id}}" draggable="true">
-            <img class="cargo-img" src="{{it.img}}" alt=""/>
+            <img class="cargo-img" src="{{it.img}}" alt="" loading="lazy" decoding="async"/>
             <div class="cargo-main">
               <a class="ship-stash-open cargo-row-name">{{it.name}}</a>
               <div class="cargo-row-tags">

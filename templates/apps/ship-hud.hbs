@@ -37,7 +37,7 @@
 
       {{!-- Силуэт или портрет корабля (клик — открыть лист корабля) --}}
       <a class="whs-hull-btn {{#if model}}has-model{{/if}}" data-ship-open data-tooltip="Открыть лист корабля: {{name}}{{#if shipClass}} · {{shipClass}}{{/if}}">
-        {{#if model}}<img class="noborder whs-hull-model" src="{{model}}" alt=""/>{{else}}<img class="noborder whs-hull-img" src="{{img}}" alt=""/>{{/if}}
+        {{#if model}}<img class="noborder whs-hull-model" src="{{model}}" alt="" decoding="async"/>{{else}}<img class="noborder whs-hull-img" src="{{img}}" alt="" decoding="async"/>{{/if}}
       </a>
 
       {{!-- Радиальная шкала прочности корпуса --}}
@@ -109,7 +109,7 @@
       </div>
       {{else}}
       <a class="whs-no-guns" data-ship-open>
-        <img class="whx-ico noborder" src="{{hudIconDir}}/wpn-heavy.webp" alt=""/>
+        <img class="whx-ico noborder" src="{{hudIconDir}}/wpn-heavy.webp" alt="" decoding="async"/>
         <span>Орудий нет — установите батареи на «Верфи»</span>
       </a>
       {{/if}}
@@ -137,19 +137,19 @@
       {{!-- 3) 6 тактических приказов мостика --}}
       <div class="whs-orders4">
         <button type="button" data-ship-act="init" data-tooltip="Инициатива: 1d10 + ДЕТ ({{chars.detection}})">
-          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/mod-skills.webp" alt=""/><span>Иниц.</span>
+          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/mod-skills.webp" alt="" decoding="async"/><span>Иниц.</span>
         </button>
         <button type="button" data-ship-act="salvo" class="is-fire" data-tooltip="Залп всех макробатарей дуги">
-          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/wpn-heavy.webp" alt=""/><span>Залп</span>
+          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/wpn-heavy.webp" alt="" decoding="async"/><span>Залп</span>
         </button>
         <button type="button" data-ship-act="turret" data-tooltip="Турели — защита от торпед и малых судов">
-          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/mod-armor.webp" alt=""/><span>Турели</span>
+          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/mod-armor.webp" alt="" decoding="async"/><span>Турели</span>
         </button>
         <button type="button" data-ship-act="ram" data-tooltip="Таран">
           <i class="wh-gi gi-rocket"></i><span>Таран</span>
         </button>
         <button type="button" data-ship-act="board" data-tooltip="Абордаж">
-          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/act-parry.webp" alt=""/><span>Абордаж</span>
+          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/act-parry.webp" alt="" decoding="async"/><span>Абордаж</span>
         </button>
         <button type="button" data-ship-act="crit" class="is-crit" data-tooltip="Бросок по таблице критических попаданий">
           <i class="wh-gi gi-explosion-rays"></i><span>Крит</span>
@@ -160,20 +160,20 @@
       <div class="whs-dock-tabs">
         {{#if nightHunt}}
         <a class="whx-tab is-night {{#if (eq drawer 'nlhunt')}}active{{/if}}" data-drawer="nlhunt" data-tooltip="Liber Noctis: Охота в пустоте (Ужас {{nightHunt.terror}}/5)">
-          <img class="whx-ico is-xs is-vivid noborder" src="{{hudIconDir}}/mod-night.webp" alt=""/><span>Охота</span>{{#if nightHunt.terror}}<b class="whx-badge">{{nightHunt.terror}}</b>{{/if}}
+          <img class="whx-ico is-xs is-vivid noborder" src="{{hudIconDir}}/mod-night.webp" alt="" decoding="async"/><span>Охота</span>{{#if nightHunt.terror}}<b class="whx-badge">{{nightHunt.terror}}</b>{{/if}}
         </a>
         {{/if}}
         <a class="whx-tab {{#if crew.mutiny}}alert{{/if}} {{#if (eq drawer 'crew')}}active{{/if}}" data-drawer="crew" data-tooltip="Экипаж: CP {{crew.cp}} · CM {{crew.cm}}">
-          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/mod-cond.webp" alt=""/><span>Экипаж</span>{{#if crew.penalties.length}}<b class="whx-badge">{{crew.penalties.length}}</b>{{/if}}
+          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/mod-cond.webp" alt="" decoding="async"/><span>Экипаж</span>{{#if crew.penalties.length}}<b class="whx-badge">{{crew.penalties.length}}</b>{{/if}}
         </a>
         <a class="whx-tab {{#if nodesDown}}alert{{/if}} {{#if (eq drawer 'nodes')}}active{{/if}}" data-drawer="nodes" data-tooltip="Узлы корабля и повреждения">
-          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/mod-tech.webp" alt=""/><span>Узлы</span>{{#if nodesDown}}<b class="whx-badge">{{nodesDown}}</b>{{/if}}
+          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/mod-tech.webp" alt="" decoding="async"/><span>Узлы</span>{{#if nodesDown}}<b class="whx-badge">{{nodesDown}}</b>{{/if}}
         </a>
         <a class="whx-tab {{#if supplies.empty}}alert{{/if}} {{#if (eq drawer 'hold')}}active{{/if}}" data-drawer="hold" data-tooltip="Трюм, пассажиры, запасы">
           <i class="wh-gi gi-cargo-crate"></i><span>Трюм</span>{{#if lc.over}}<b class="whx-badge">!</b>{{/if}}
         </a>
         <a class="whx-tab {{#if (eq drawer 'man')}}active{{/if}}" data-drawer="man" data-tooltip="Манёвры — справка">
-          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/mod-skills.webp" alt=""/><span>Манёвр</span>
+          <img class="whx-ico is-xs noborder" src="{{hudIconDir}}/mod-skills.webp" alt="" decoding="async"/><span>Манёвр</span>
         </a>
         <a class="whx-tab whs-macro-tab" data-toggle-hotbar data-tooltip="Показать / скрыть хотбар макросов 1–10">
           <i class="fa-solid fa-table-cells-large"></i>
@@ -185,7 +185,7 @@
   {{!-- ═════ Выдвижные панели мостика (по центру над консолью) ═════ --}}
   <div class="whx-drawer whs-drawer" data-panel="crew">
     <div class="whx-dr-h">
-      <img class="whx-ico is-hd noborder" src="{{hudIconDir}}/mod-cond.webp" alt=""/> ЭКИПАЖ
+      <img class="whx-ico is-hd noborder" src="{{hudIconDir}}/mod-cond.webp" alt="" decoding="async"/> ЭКИПАЖ
       {{#if crew.rating}}<small>выучка: {{crew.rating}}</small>{{/if}}
       <a class="whx-dr-link" data-ship-open>лист корабля</a>
       <a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a>
@@ -205,7 +205,7 @@
 
   <div class="whx-drawer whs-drawer" data-panel="nodes">
     <div class="whx-dr-h">
-      <img class="whx-ico is-hd noborder" src="{{hudIconDir}}/mod-tech.webp" alt=""/> УЗЛЫ КОРАБЛЯ
+      <img class="whx-ico is-hd noborder" src="{{hudIconDir}}/mod-tech.webp" alt="" decoding="async"/> УЗЛЫ КОРАБЛЯ
       <small>клик по значку — повреждён / исправен</small>
       <a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a>
     </div>
@@ -237,7 +237,7 @@
 
   <div class="whx-drawer whs-drawer whs-man" data-panel="man">
     <div class="whx-dr-h">
-      <img class="whx-ico is-hd noborder" src="{{hudIconDir}}/mod-skills.webp" alt=""/> МАНЁВРЫ В ПУСТОТЕ
+      <img class="whx-ico is-hd noborder" src="{{hudIconDir}}/mod-skills.webp" alt="" decoding="async"/> МАНЁВРЫ В ПУСТОТЕ
       <small>справка</small>
       <a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a>
     </div>
@@ -247,7 +247,7 @@
   {{#if nightHunt}}
   <div class="whx-drawer whs-drawer is-night-drawer" data-panel="nlhunt">
     <div class="whx-dr-h">
-      <img class="whx-ico is-hd is-vivid noborder" src="{{hudIconDir}}/mod-night.webp" alt=""/> ОХОТА В ПУСТОТЕ
+      <img class="whx-ico is-hd is-vivid noborder" src="{{hudIconDir}}/mod-night.webp" alt="" decoding="async"/> ОХОТА В ПУСТОТЕ
       <small>Ужас пустоты {{nightHunt.terror}}/5 · +{{nightHunt.terror}}×5 Command на Абордаже</small>
       <a class="whx-dr-close" data-drawer-close title="Закрыть" aria-label="Закрыть">✕</a>
     </div>

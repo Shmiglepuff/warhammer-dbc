@@ -387,7 +387,19 @@ export class RollMixin {
           <div class="roll-outcome">${outcome}</div>
         </div>`,
       rolls: test.rolls,
-      sound: CONFIG.sounds.dice
+      sound: CONFIG.sounds.dice,
+      flags: {
+        "warhammer-dbc": {
+          charKey,
+          testMeta: {
+            charKey,
+            threshold: eff,
+            assistants: assist,
+            talDeg: Number(result.tal?.deg) || 0,
+            talDegX2: Boolean(result.tal?.degX2)
+          }
+        }
+      }
     }, rollMode);
 
     await ChatMessage.create(messageData);
@@ -449,7 +461,19 @@ export class RollMixin {
           <div class="roll-outcome">${outcome}</div>
         </div>`,
       rolls: test.rolls,
-      sound: CONFIG.sounds.dice
+      sound: CONFIG.sounds.dice,
+      flags: {
+        "warhammer-dbc": {
+          charKey: key,
+          testMeta: {
+            charKey: key,
+            threshold: eff,
+            assistants: assist,
+            talDeg: Number(result.tal?.deg) || 0,
+            talDegX2: Boolean(result.tal?.degX2)
+          }
+        }
+      }
     }, rollMode);
 
     await ChatMessage.create(messageData);

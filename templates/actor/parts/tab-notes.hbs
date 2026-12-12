@@ -21,7 +21,7 @@
       {{#each chaosPatrons as |p|}}
       <label class="chaos-patron-opt {{#if p.selected}}sel{{/if}}" data-tooltip="{{p.label}}" style="--pg:{{p.color}};--pgs:{{p.gc2}};--pgl:{{p.glow}}">
         <input type="radio" name="system.patronGod" value="{{p.key}}" {{#if p.selected}}checked{{/if}}/>
-        <span class="chaos-patron-crest"><img src="{{p.crest}}" alt="" loading="lazy"/></span>
+        <span class="chaos-patron-crest"><img src="{{p.crest}}" alt="" loading="lazy" decoding="async"/></span>
         <span class="chaos-patron-name">{{p.label}}</span>
       </label>
       {{/each}}
@@ -37,7 +37,7 @@
       {{#each loyalVirtues as |v|}}
       <label class="chaos-patron-opt {{#if v.selected}}sel{{/if}}" data-tooltip="{{v.label}} — отражение: {{v.mirror}}. {{v.focus}}" style="--pg:{{v.color}};--pgs:{{v.gc2}};--pgl:{{v.glow}}">
         <input type="radio" name="system.virtue" value="{{v.key}}" {{#if v.selected}}checked{{/if}}/>
-        <span class="chaos-patron-crest"><img src="{{v.crest}}" alt="" loading="lazy"/></span>
+        <span class="chaos-patron-crest"><img src="{{v.crest}}" alt="" loading="lazy" decoding="async"/></span>
         <span class="chaos-patron-name">{{v.label}}</span>
       </label>
       {{/each}}

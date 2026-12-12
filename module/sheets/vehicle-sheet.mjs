@@ -1,23 +1,21 @@
 // module/sheets/vehicle-sheet.mjs
-// Тонкий фасад листа техники: делегирует контекст, диалоги и слушатели модулям в module/sheets/vehicle/.
+// Тонкий фасад листа техники: лениво подгружает ./vehicle/runtime.mjs (~92 КБ, 9 файлов).
 
 import { WhActorSheetBase } from "./v2/legacy-sheet.mjs";
 import { ensureVehicleTemplates } from "../helpers/template-loader.mjs";
 import { closeContextMenu } from "./v2/dom-compat.mjs";
-import { prepareVehicleContext } from "./vehicle/context.mjs";
-import {
-  persistVehicleStations,
-  handleDropActor,
-  migrateLegacyCrew,
-  bindVehicleCrewListeners
-} from "./vehicle/listeners-crew.mjs";
-import {
-  reloadVehicleWeapon,
-  bindVehicleCombatListeners
-} from "./vehicle/listeners-combat.mjs";
-import { bindVehicleRulesListeners } from "./vehicle/listeners-rules.mjs";
-import { showVehicleFireDialog } from "./vehicle/fire-dialog.mjs";
-import { showVehiclePresetPicker } from "./vehicle/preset-picker.mjs";
+
+let _vehRt = null;
+let _vehRtPromise = null;
+async function _ensureVehicleRuntime() {
+  if (_vehRt) return _vehRt;
+  if (!_vehRtPromise) {
+    _vehRtPromise = import("./vehicle/runtime.mjs")
+      .then(m => (_vehRt = m))
+      .catch(err => { _vehRtPromise = null; throw err; });
+  }
+  return _vehRtPromise;
+}
 
 export class WarhammerVehicleSheet extends WhActorSheetBase {
 
@@ -32,12 +30,13 @@ export class WarhammerVehicleSheet extends WhActorSheetBase {
   }
 
   async _prepareContext(options) {
-    await ensureVehicleTemplates();
+    await Promise.all([ensureVehicleTemplates(), _ensureVehicleRuntime()]);
     return super._prepareContext(options);
   }
 
-  getData() {
-    return prepareVehicleContext(this, super.getData());
+  async getData() {
+    const rt = await _ensureVehicleRuntime();
+    return rt.prepareVehicleContext(this, super.getData());
   }
 
   // Разрешаем drop всем (в т.ч. игрокам-не-владельцам техники), чтобы игрок мог сам сесть в транспорт.
@@ -61,27 +60,27 @@ export class WarhammerVehicleSheet extends WhActorSheetBase {
   }
 
   async _persistStations(stations) {
-    return persistVehicleStations(this.actor, stations);
+    return (await _ensureVehicleRuntime()).persistVehicleStations(this.actor, stations);
   }
 
   async _onDropActor(event, data) {
-    return handleDropActor(this, event, data);
+    return (await _ensureVehicleRuntime()).handleDropActor(this, event, data);
   }
 
   async _migrateCrew() {
-    return migrateLegacyCrew(this.actor);
+    return (await _ensureVehicleRuntime()).migrateLegacyCrew(this.actor);
   }
 
   async _showVehiclePresetPicker() {
-    return showVehiclePresetPicker(this.actor);
+    return (await _ensureVehicleRuntime()).showVehiclePresetPicker(this.actor);
   }
 
   async _reloadVehicleWeapon(item) {
-    return reloadVehicleWeapon(this.actor, item);
+    return (await _ensureVehicleRuntime()).reloadVehicleWeapon(this.actor, item);
   }
 
-  _showVehicleFireDialog(item) {
-    return showVehicleFireDialog(this.actor, item);
+  async _showVehicleFireDialog(item) {
+    return (await _ensureVehicleRuntime()).showVehicleFireDialog(this.actor, item);
   }
 
   _closeCtxMenu() {
@@ -95,17 +94,17 @@ export class WarhammerVehicleSheet extends WhActorSheetBase {
 
   activateListeners(html) {
     super.activateListeners(html);
-
-    bindVehicleCrewListeners(this, html, { isEditable: this.isEditable });
-    bindVehicleRulesListeners(this, html, { isEditable: this.isEditable });
-
-    if (!this.isEditable) return;
-
-    html.find(".vehicle-preset-start").on("click", async ev => {
-      ev.preventDefault();
-      await this._showVehiclePresetPicker();
-    });
-
-    bindVehicleCombatListeners(this, html);
+    const wire = (rt) => {
+      rt.bindVehicleCrewListeners(this, html, { isEditable: this.isEditable });
+      rt.bindVehicleRulesListeners(this, html, { isEditable: this.isEditable });
+      if (!this.isEditable) return;
+      html.find(".vehicle-preset-start").on("click", async ev => {
+        ev.preventDefault();
+        await this._showVehiclePresetPicker();
+      });
+      rt.bindVehicleCombatListeners(this, html);
+    };
+    if (_vehRt) wire(_vehRt);
+    else _ensureVehicleRuntime().then(wire).catch(err => console.error("warhammer-dbc | vehicle listeners:", err));
   }
 }

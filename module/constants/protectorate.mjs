@@ -425,6 +425,8 @@ export function defaultProtectorateState() {
     // Активные кризисы: [{ id, eventId, title, desc, sysId, bodyId, severity, effect, options, startedCycle }]
     crises: [],
     // Летопись циклов (последние 24 записи)
-    history: []
+    history: [],
+    // Снимки состояния перед завершёнными циклами для отката (до 8 последних)
+    cycleSnapshots: []
   };
 }

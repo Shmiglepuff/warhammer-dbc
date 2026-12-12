@@ -10,16 +10,15 @@ const openLibraryBrowser = (...args) => import("../../../apps/library-browser.mj
 import { esc } from "../../../helpers/html.mjs";
 import { computeTechUpkeepSummary } from "../../../helpers/tech-preview.mjs";
 import { getItemCyberBlockWarning } from "../../../helpers/noosphere-hacking.mjs";
-import { openCyberHackConsole } from "../../../apps/cyber-hack-console.mjs";
-import {
-  openElectooRechargeDialog,
-  openInfoSpeechDialog,
-  openInfoWardingDialog,
-  openNoosphericControlDialog,
-  postInfoSight,
-  runNoosphericScan,
-  runTechnomysticAction
-} from "../noosphere-actions.mjs";
+const openCyberHackConsole = (...a) => import("../../../apps/cyber-hack-console.mjs").then(m => m.openCyberHackConsole(...a));
+const _noo = () => import("../noosphere-actions.mjs");
+const openElectooRechargeDialog = (...a) => _noo().then(m => m.openElectooRechargeDialog(...a));
+const openInfoSpeechDialog      = (...a) => _noo().then(m => m.openInfoSpeechDialog(...a));
+const openInfoWardingDialog     = (...a) => _noo().then(m => m.openInfoWardingDialog(...a));
+const openNoosphericControlDialog = (...a) => _noo().then(m => m.openNoosphericControlDialog(...a));
+const postInfoSight             = (...a) => _noo().then(m => m.postInfoSight(...a));
+const runNoosphericScan         = (...a) => _noo().then(m => m.runNoosphericScan(...a));
+const runTechnomysticAction     = (...a) => _noo().then(m => m.runTechnomysticAction(...a));
 import { buildPsySustainUpdate } from "../shared.mjs";
 import { toggleTechSustain } from "../tech-rules.mjs";
 

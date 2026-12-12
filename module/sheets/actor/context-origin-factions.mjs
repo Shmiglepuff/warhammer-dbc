@@ -8,9 +8,6 @@ import { engineContext } from "../../loyalists/engine.mjs";
 import { MINDSETS, LOYALIST_ORIGINS, originByKey, godOwner, claimOf, AFFILIATIONS, affilKindFor, affilEntry } from "../../loyalists/throne.mjs";
 import { infamyContext, painContext, deadMightContext } from "../../apps/infamy-points.mjs";
 import { isAeldariBranch, effectiveAeldariBranch, buildExoditeWorldOptions, getExoditeWorld } from "../../constants/aeldari-branches.mjs";
-import { PATH_BOOK, PATH_RULES } from "../../constants/aeldari-path-book.mjs";
-import { activeRows, gradeFacts, pathRequirementIssue, pickChoices, tokenChips } from "../../constants/aeldari-path-engine.mjs";
-import { AZURIANE_PATHS, PATH_GRADES, PATH_GRADE_ORDER, buildPathSelectOptions } from "../../constants/aeldari-paths.mjs";
 import { BODY_TYPES } from "../../constants/body-map.mjs";
 import { CHAOS_PATRONS, chaosPatronMeta } from "../../constants/chaos-patron.mjs";
 import { LOYAL_VIRTUES, loyalVirtueByKey } from "../../constants/imperial-faith.mjs";
@@ -61,64 +58,77 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   context.harlequinPastOptions = (RACES.harlequin.pastRaces || [])
     .map(k => ({ key: k, label: RACES[k]?.label || k }));
 
-  // ── Пути Аэльдари (тяжёлый разбор gradeFacts — только на Способностях / Записях) ──
+  // ── Пути Аэльдари (ленивый импорт ~300 КБ справочника — только для Аэльдари на Способностях / Записях) ──
   if (needBlock("paths")) {
     const pathRows = Array.isArray(system.paths) ? system.paths
       : (system.paths ? Object.values(system.paths) : []);
-    const activeSet = new Set(activeRows(system));
-    context.charPaths = pathRows.map((row, idx) => {
-      const key = row.key || "";
-      const grade = row.grade || "";
-      const path = AZURIANE_PATHS[key];
-      const book = PATH_BOOK[key] || null;
-      const gradeIdx = PATH_GRADE_ORDER.indexOf(grade);
-      const cumChar = {};
-      let cumCor = 0;
-      const grades = PATH_GRADE_ORDER.filter(gk => path?.grades?.[gk]).map(gk => {
-        const g = path.grades[gk];
-        const reached = PATH_GRADE_ORDER.indexOf(gk) <= gradeIdx;
-        if (reached) {
-          for (const [ck, cv] of Object.entries(g.auto?.charBonus || {})) cumChar[ck] = (cumChar[ck] || 0) + cv;
-          if (g.auto?.corLimit) cumCor = Math.max(cumCor, g.auto.corLimit);
-        }
-        const f = gradeFacts(g.desc);
+    if (context.isAeldari || pathRows.length > 0) {
+      const [bookMod, engMod, pathsMod] = await Promise.all([
+        import("../../constants/aeldari-path-book.mjs"),
+        import("../../constants/aeldari-path-engine.mjs"),
+        import("../../constants/aeldari-paths.mjs")
+      ]);
+      const { PATH_BOOK, PATH_RULES } = bookMod;
+      const { activeRows, gradeFacts, pathRequirementIssue, pickChoices, tokenChips } = engMod;
+      const { AZURIANE_PATHS, PATH_GRADES, PATH_GRADE_ORDER, buildPathSelectOptions } = pathsMod;
+      const activeSet = new Set(activeRows(system));
+      context.charPaths = pathRows.map((row, idx) => {
+        const key = row.key || "";
+        const grade = row.grade || "";
+        const path = AZURIANE_PATHS[key];
+        const book = PATH_BOOK[key] || null;
+        const gradeIdx = PATH_GRADE_ORDER.indexOf(grade);
+        const cumChar = {};
+        let cumCor = 0;
+        const grades = PATH_GRADE_ORDER.filter(gk => path?.grades?.[gk]).map(gk => {
+          const g = path.grades[gk];
+          const reached = PATH_GRADE_ORDER.indexOf(gk) <= gradeIdx;
+          if (reached) {
+            for (const [ck, cv] of Object.entries(g.auto?.charBonus || {})) cumChar[ck] = (cumChar[ck] || 0) + cv;
+            if (g.auto?.corLimit) cumCor = Math.max(cumCor, g.auto.corLimit);
+          }
+          const f = gradeFacts(g.desc);
+          return {
+            key: gk, label: PATH_GRADES[gk], reached, current: gk === grade, lost: gk === "lost",
+            skills: f.skills.map(x => x.label), talents: f.talents, traits: f.traits,
+            unnatural: f.unnatural.map(u => `Unnatural ${u.abbr} (+${u.val})`), items: f.items
+          };
+        });
+        const autoBits = [];
+        for (const [ck, cv] of Object.entries(cumChar)) autoBits.push(`Unnatural ${CHARACTERISTICS[ck]?.abbr || ck.toUpperCase()} (+${cv})`);
+        if (cumCor) autoBits.push(`+${cumCor} к лимиту Порчи`);
+        const slots = (tokens, kind) => tokens.filter(t => t.pick).flatMap((t, ti) => Array.from({ length: t.pick }, (_, n) => {
+          const val = (row.picks?.[kind] || [])[ti * 10 + n] || "";
+          return {
+            kind, slot: ti * 10 + n, type: t.type || "", value: val,
+            options: pickChoices(t.type).map(o => ({ ...o, selected: o.value === val }))
+          };
+        }));
+        const active = activeSet.has(row);
         return {
-          key: gk, label: PATH_GRADES[gk], reached, current: gk === grade, lost: gk === "lost",
-          skills: f.skills.map(x => x.label), talents: f.talents, traits: f.traits,
-          unnatural: f.unnatural.map(u => `Unnatural ${u.abbr} (+${u.val})`), items: f.items
+          idx, key, grade, active,
+          pathOptions: buildPathSelectOptions(key),
+          label: path?.label || "",
+          group: path?.group || "Прочие Пути",
+          icon: PATH_ICON[path?.group] || (key === "damnation" ? "fa-skull" : "fa-gem"),
+          short: book?.short || "", lore: book?.lore || "",
+          req: pathRequirementIssue(system, key),
+          special: book?.special || "", extra: book?.extra || "",
+          friendly: tokenChips((book?.friendly || []).filter(t => !t.pick)),
+          forbidden: tokenChips((book?.forbidden || []).filter(t => !t.pick)),
+          fSlots: book ? slots(book.friendly, "f") : [],
+          xSlots: book ? slots(book.forbidden, "x") : [],
+          hasSkills: !!book && (book.friendly.length || book.forbidden.length),
+          grades,
+          gradeSteps: grades.map(g => ({ key: g.key, label: g.label, reached: g.reached, current: g.current, lost: g.lost })),
+          autoLabel: autoBits.join(", ")
         };
       });
-      const autoBits = [];
-      for (const [ck, cv] of Object.entries(cumChar)) autoBits.push(`Unnatural ${CHARACTERISTICS[ck]?.abbr || ck.toUpperCase()} (+${cv})`);
-      if (cumCor) autoBits.push(`+${cumCor} к лимиту Порчи`);
-      const slots = (tokens, kind) => tokens.filter(t => t.pick).flatMap((t, ti) => Array.from({ length: t.pick }, (_, n) => {
-        const val = (row.picks?.[kind] || [])[ti * 10 + n] || "";
-        return {
-          kind, slot: ti * 10 + n, type: t.type || "", value: val,
-          options: pickChoices(t.type).map(o => ({ ...o, selected: o.value === val }))
-        };
-      }));
-      const active = activeSet.has(row);
-      return {
-        idx, key, grade, active,
-        pathOptions: buildPathSelectOptions(key),
-        label: path?.label || "",
-        group: path?.group || "Прочие Пути",
-        icon: PATH_ICON[path?.group] || (key === "damnation" ? "fa-skull" : "fa-gem"),
-        short: book?.short || "", lore: book?.lore || "",
-        req: pathRequirementIssue(system, key),
-        special: book?.special || "", extra: book?.extra || "",
-        friendly: tokenChips((book?.friendly || []).filter(t => !t.pick)),
-        forbidden: tokenChips((book?.forbidden || []).filter(t => !t.pick)),
-        fSlots: book ? slots(book.friendly, "f") : [],
-        xSlots: book ? slots(book.forbidden, "x") : [],
-        hasSkills: !!book && (book.friendly.length || book.forbidden.length),
-        grades,
-        gradeSteps: grades.map(g => ({ key: g.key, label: g.label, reached: g.reached, current: g.current, lost: g.lost })),
-        autoLabel: autoBits.join(", ")
-      };
-    });
-    context.pathRules = PATH_RULES;
+      context.pathRules = PATH_RULES;
+    } else {
+      context.charPaths = [];
+      context.pathRules = null;
+    }
   }
 
   // ── Происхождение Аэльдари (вкладка Записи) ─────────────────────────────
@@ -235,7 +245,10 @@ export async function applyOriginFactionsContext(sheet, context, tabNeed) {
   // ── Liber Noctis (вкладка НОЧЬ) и Гемункул ──────────────────────────────
   context.nightTab = nightTabFor(actor);
   context.isHaemonculus = isHaemonculus(actor);
-  if (context.isHaemonculus && needBlock("haemonculus")) context.haem = sheet._haemContext();
+  if (context.isHaemonculus && needBlock("haemonculus")) {
+    if (typeof sheet._ensureEliteMixin === "function") await sheet._ensureEliteMixin();
+    context.haem = sheet._haemContext();
+  }
 
   // ── Одержимый (Двойной Дух) ─────────────────────────────────────────────
   context.possessed = context.isHeretic && !!system.possessed;

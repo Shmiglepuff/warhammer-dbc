@@ -149,8 +149,8 @@ function compactCard(card) {
   }
   if (rollV !== null && thrV === null) {
     for (const t of thrLines) {
-      const m = [...txt(t).matchAll(/(?:порог|предел)\s*:?\s*(-?\d+)/gi)].pop();
-      if (m) thrV = m[1];
+      const m = [...txt(t).matchAll(/(?:порог|предел)\s*:?\s*(?:[-−]?\d+\s*→\s*)?([-−]?\d+)/gi)].pop();
+      if (m) thrV = m[1].replace("−", "-");
     }
   }
 

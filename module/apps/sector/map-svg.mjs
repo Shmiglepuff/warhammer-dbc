@@ -7,12 +7,64 @@ import {
   STAR_COLOR, ZONE_KINDS, ROUTE_KINDS,
   D, RT, CB, editing, findShape, atlasSize, mergedProtectorateAtlas
 } from "./state-storage.mjs";
-import { ptsAttr, dist, smoothPath, placeArea, bbox, hashStr } from "./geometry.mjs";
+import { ptsAttr, dist, inPoly, smoothPath, placeArea, bbox, hashStr } from "./geometry.mjs";
 import { getProtEng } from "./protectorate-tab.mjs";
 import {
-  STAR_SCALE, STAR_BRIGHT, ZONE_ART, MAP_ART, STAR_SUN_ART,
+  STAR_SCALE, STAR_BRIGHT, ZONE_ART, MAP_ART, starAnimUrl,
   svgScale, routeCurve, buildMapBackdrop
 } from "./map-backdrop.mjs";
+
+// Компактные векторные эмблемы специализации систем (100% чёткий SVG без кривого системного эмодзи)
+const ROLE_META = {
+  forge:    { color: "#df6848", title: "Мир-кузница / Механикус", d: "M0-4.6L1-3.4L2.4-3.8L2.8-2.4L4.2-2.2L3.6-.8L4.6 0L3.6.8L4.2 2.2L2.8 2.4L2.4 3.8L1 3.4L0 4.6L-1 3.4L-2.4 3.8L-2.8 2.4L-4.2 2.2L-3.6.8L-4.6 0L-3.6-.8L-4.2-2.2L-2.8-2.4L-2.4-3.8L-1-3.4ZM0-1.9A1.9 1.9 0 1 0 0 1.9A1.9 1.9 0 1 0 0-1.9Z" },
+  hive:     { color: "#efd082", title: "Мир-улей",                d: "M-3.4 3.8V-.8L-2-2.2V3.8ZM-1.2 3.8V-3.2L0-4.8L1.2-3.2V3.8ZM2 3.8V-1.8L3.4-.6V3.8ZM-4.2 3.8H4.2V4.7H-4.2Z" },
+  fortress: { color: "#9ec2e6", title: "Мир-крепость / Флот",     d: "M0-4.5L3.8-2.8V.6C3.8 2.8 2 4.1 0 4.8C-2 4.1-3.8 2.8-3.8.6V-2.8ZM0-2.4V2.5M-1.9-.3H1.9" },
+  shrine:   { color: "#f6df98", title: "Кардинальский мир / Собор", d: "M0-4.7L.9-1.2L4.4 0L.9 1.2L0 4.7L-.9 1.2L-4.4 0L-.9-1.2Z" },
+  agri:     { color: "#88cf88", title: "Агримир",                 d: "M0 4.4V-3.8M0 1.8C-2.4 1.6-3.4.2-3.4-1.4C-1.8-1.2-.6-.2 0 1.2M0 .4C2.4.2 3.4-1.2 3.4-2.8C1.8-2.6.6-1.6 0-.2M0-1.6C-1.6-2-2.2-3.1-2-4.2C-.8-3.8-.2-2.8 0-1.6" },
+  beacon:   { color: "#8ad4ff", title: "Маяк Навигаторов",        d: "M-4.5 0C-2.8-2.6 2.8-2.6 4.5 0C2.8 2.6-2.8 2.6-4.5 0ZM0-1.7A1.7 1.7 0 1 0 0 1.7A1.7 1.7 0 1 0 0-1.7Z" },
+  shipyard: { color: "#dbb872", title: "Верфь / Вольный порт",    d: "M0-4.2A1.3 1.3 0 1 0 0-1.6A1.3 1.3 0 1 0 0-4.2ZM0-1.6V4.1M-2.6-1H2.6M-3.6 1.8C-3 3.4-1.6 4.2 0 4.2C1.6 4.2 3 3.4 3.6 1.8" },
+  pirate:   { color: "#e08448", title: "Пиратская гавань / Рейдеры", d: "M-3.5-3.5L3.5 3.5M3.5-3.5L-3.5 3.5M-1.5-4L0-2.5L1.5-4M-3.8 1.5L-1.8 3.5M3.8 1.5L1.8 3.5" },
+  xenos:    { color: "#7ad47a", title: "Присутствие ксеносов",    d: "M0-4.4L3.8 2.8H-3.8ZM0-1.6L1.5 1.4H-1.5Z" },
+  chaos:    { color: "#e04854", title: "Очаг Скверны (ГМ)",       d: "M0-4.8V4.8M-4.8 0H4.8M-3.4-3.4L3.4 3.4M3.4-3.4L-3.4 3.4" }
+};
+const STROKE_ROLES = new Set(["fortress", "agri", "shipyard", "pirate", "chaos"]);
+
+function roleBadgeSvg(role, cx, cy, k) {
+  const m = ROLE_META[role];
+  if (!m) return "";
+  const sc = k * 0.96;
+  const br = 6.2 * k;
+  const drawAttr = STROKE_ROLES.has(role)
+    ? `fill="none" stroke="${m.color}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"`
+    : `fill="${m.color}" stroke="none"`;
+  return `<g class="sx-role-badge role-${role}" transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)})">
+    <circle class="rb-bg" r="${br.toFixed(2)}" stroke="${m.color}"/>
+    <g transform="scale(${sc.toFixed(3)})"><path d="${m.d}" ${drawAttr}/></g>
+  </g>`;
+}
+
+/** Лёгкий невесомый астрографический контур ключевой/столичной звезды (4 открытые дуги без обода и торчащих рисок). */
+function keyAstroCueSvg(x, y, rad) {
+  const arcs = [];
+  for (const deg of [45, 135, 225, 315]) {
+    const a1 = (deg - 24) * Math.PI / 180;
+    const a2 = (deg + 24) * Math.PI / 180;
+    const x1 = (x + Math.cos(a1) * rad).toFixed(1), y1 = (y + Math.sin(a1) * rad).toFixed(1);
+    const x2 = (x + Math.cos(a2) * rad).toFixed(1), y2 = (y + Math.sin(a2) * rad).toFixed(1);
+    arcs.push(`M${x1} ${y1}A${rad.toFixed(1)} ${rad.toFixed(1)} 0 0 1 ${x2} ${y2}`);
+  }
+  return `<path class="sx-key-arc" d="${arcs.join("")}"/>`;
+}
+
+/** Чёткие невесомые уголки выделения выбранной системы (без массивной металлической рамки). */
+function selBracketsSvg(x, y, rad, arm) {
+  const x0 = x - rad, x1 = x + rad, y0 = y - rad, y1 = y + rad;
+  const d = `M${(x0 + arm).toFixed(1)} ${y0.toFixed(1)}H${x0.toFixed(1)}V${(y0 + arm).toFixed(1)}`
+    + `M${(x1 - arm).toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${(y0 + arm).toFixed(1)}`
+    + `M${x1.toFixed(1)} ${(y1 - arm).toFixed(1)}V${y1.toFixed(1)}H${(x1 - arm).toFixed(1)}`
+    + `M${(x0 + arm).toFixed(1)} ${y1.toFixed(1)}H${x0.toFixed(1)}V${(y1 - arm).toFixed(1)}`;
+  return `<path class="sx-sel-reticle" d="${d}"/>`;
+}
 
 const RAIDER_RE = /ноч|полумрак|хаос|рейдер|корсар|пират|пожират|кров|чум|варп|ерет|night|chaos|raider|corsair/i;
 function shipArtFor(f) {
@@ -48,18 +100,28 @@ export function renderMap(el, ctx) {
   const { w: cw, h: ch } = atlasSize(A);
   const visSectors = A.sectors.filter(vis);
   const backdrop = buildMapBackdrop(cw, ch, k, visSectors);
+  const placed = systems.filter(s => s.pos);
+  const hazardAnchor = new Map();
 
   const zones = A.zones.filter(vis).map(z => {
     const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
     const d = smoothPath(z.poly);
     const b = bbox(z.poly);
     const bw = Math.max(80, b.x2 - b.x), bh = Math.max(80, b.y2 - b.y);
-    const cx = (b.x + b.x2) / 2, cy = (b.y + b.y2) / 2;
+    let cx = (b.x + b.x2) / 2, cy = (b.y + b.y2) / 2;
     const art = ZONE_ART[z.kind] || ZONE_ART.hazard;
     let aw, ah, rot = 0;
     if (z.kind === "hazard") {
-      const side = Math.max(bw, bh) * 1.18;
+      // Если кордон/карантин окружает конкретную систему (например «Осуждённый-IX»),
+      // жёстко центрируем кольцо ровно на её координатах — без смещения на любом масштабе.
+      const inside = placed.filter(s => inPoly(s.pos, z.poly));
+      if (inside.length === 1) {
+        cx = inside[0].pos[0];
+        cy = inside[0].pos[1];
+      }
+      const side = Math.min(bw, bh) * 1.14;
       aw = side; ah = side; rot = 0;
+      hazardAnchor.set(z.id, { cx, cy, r: side * 0.44 });
     } else if (bh > bw * 1.16) {
       aw = bh * 1.24;
       ah = Math.max(bw * 1.32, aw * 0.72);
@@ -84,7 +146,7 @@ export function renderMap(el, ctx) {
   const sectors = visSectors.map(s => {
     const d = smoothPath(s.poly);
     return `<g class="sx-sector ${isSel("sector", s.id) ? "sel" : ""}" data-k="sector" data-id="${s.id}">
-      <path class="outer" d="${d}"/><path class="ticks" d="${d}"/><path class="inner" d="${d}"/><path class="hairline" d="${d}"/></g>`;
+      <path class="sec-outline" d="${d}"/></g>`;
   }).join("");
 
   const protEng = getProtEng();
@@ -94,17 +156,18 @@ export function renderMap(el, ctx) {
   const crisisSys = new Set((protSnap?.state?.crises || []).map(c => c.sysId).filter(Boolean));
   const ov = D.overlay || "normal";
 
-  const placed = systems.filter(s => s.pos);
   const allPos = placed.map(s => s.pos);
   const routes = A.routes.filter(r => nodes[r.a] && nodes[r.b] && vis(r)).map(r => {
     const a = nodes[r.a].pos, b = nodes[r.b].pos, kd = ROUTE_KINDS[r.kind] || ROUTE_KINDS.stable;
     const isCorr = ov === "protectorate" && corridors?.has(r.id);
     const dimR = ov === "protectorate" && !isCorr;
     const { d } = routeCurve(a, b, r.id, allPos);
+    const dash = isCorr ? "" : (kd.dash || "");
+    const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
     return `<g class="sx-route r-${r.kind || "stable"} ${isSel("route", r.id) ? "sel" : ""} ${isCorr ? "corridor" : ""} ${dimR ? "dim" : ""} ${r.gmOnly ? "gmonly" : ""}" data-k="route" data-id="${r.id}" style="--c:${kd.color}">
       <path class="hit" d="${d}" fill="none"/>
-      <path class="under" d="${d}" fill="none"/>
-      <path class="ln" d="${d}" fill="none" stroke-dasharray="${isCorr ? "" : kd.dash}"/></g>`;
+      <path class="under" d="${d}" fill="none"${dashAttr}/>
+      <path class="ln" d="${d}" fill="none"${dashAttr}/></g>`;
   }).join("");
 
   const R = 5.2 * k;
@@ -122,37 +185,39 @@ export function renderMap(el, ctx) {
     const resTot = Object.values(s.res || {}).reduce((acc, val) => acc + (Number(val) || 0), 0);
     const dimOv = (ov === "protectorate" && !s.prot) || (ov === "threats" && !isThreat) || (ov === "resources" && resTot <= 0);
     dimById[s.id] = dimOv;
-    const parts = [`<circle class="hitc" cx="${x}" cy="${y}" r="${R * 3.4}"/>`];
+    const parts = [`<circle class="hitc" cx="${x}" cy="${y}" r="${R * 3.5}"/>`];
     if (!s.lost) {
       if (cls === "blackHole") {
-        const bhr = r * 3.1;
-        parts.push(`<circle class="halo" cx="${x}" cy="${y}" r="${r * 5.0}" fill="url(#sxH-blackHole)"/>`);
-        parts.push(`<image class="bh-art" href="${MAP_ART.blackhole}" x="${(x - bhr).toFixed(1)}" y="${(y - bhr).toFixed(1)}" width="${(bhr * 2).toFixed(1)}" height="${(bhr * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
+        const bhr = r * 3.15;
+        parts.push(`<circle class="halo" cx="${x}" cy="${y}" r="${r * 4.6}" fill="url(#sxH-blackHole)"/>`);
+        parts.push(`<image class="bh-art" href="${starAnimUrl("blackHole")}" x="${(x - bhr).toFixed(1)}" y="${(y - bhr).toFixed(1)}" width="${(bhr * 2).toFixed(1)}" height="${(bhr * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
       } else {
-        const warmStar = cls === "yellowDwarf" || cls === "orangeDwarf" || cls === "supergiant" || cls === "variable" || cls === "flareStar";
-        const sr = r * (STAR_BRIGHT.has(cls) ? 1.85 : 1.58);
-        parts.push(`<circle class="halo" cx="${x}" cy="${y}" r="${r * (STAR_BRIGHT.has(cls) ? 5.8 : 4.4)}" fill="url(#sxH-${cls})"/>`);
-        if (STAR_BRIGHT.has(cls)) {
-          parts.push(`<path class="spk" d="M${x - r * 4.5} ${y}H${x + r * 4.5}M${x} ${y - r * 4.5}V${y + r * 4.5}"/>`);
-        }
-        parts.push(`<image class="star-art${warmStar ? "" : " cool"}" href="${STAR_SUN_ART}" x="${(x - sr).toFixed(1)}" y="${(y - sr).toFixed(1)}" width="${(sr * 2).toFixed(1)}" height="${(sr * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
-        parts.push(`<circle class="core${warmStar ? "" : " spectral"}" cx="${x}" cy="${y}" r="${(r * (warmStar ? 1.05 : 1.38)).toFixed(2)}" fill="url(#sxC-${cls})"/>`);
+        const isExotic = cls === "pulsar" || cls === "neutronStar" || cls === "protostar";
+        const sr = r * (isExotic ? 2.45 : STAR_BRIGHT.has(cls) ? 2.15 : 1.92);
+        parts.push(`<circle class="halo" cx="${x}" cy="${y}" r="${r * (STAR_BRIGHT.has(cls) ? 5.6 : 4.2)}" fill="url(#sxH-${cls})"/>`);
+        parts.push(`<image class="star-art" href="${starAnimUrl(cls)}" x="${(x - sr).toFixed(1)}" y="${(y - sr).toFixed(1)}" width="${(sr * 2).toFixed(1)}" height="${(sr * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
         if (s.nStars > 1) {
           const c2 = STAR_COLOR[s.starClasses[1]] ? s.starClasses[1] : cls;
-          parts.push(`<circle class="core2" cx="${x + r * 1.55}" cy="${y - r * 1.2}" r="${r * 0.52}" fill="url(#sxC-${c2})"/>`);
+          const x2 = x + r * 1.95, y2 = y - r * 1.45, sr2 = r * 1.05;
+          parts.push(`<line class="sx-star-link" x1="${x}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`);
+          parts.push(`<image class="star-art star-art-2" href="${starAnimUrl(c2)}" x="${(x2 - sr2).toFixed(1)}" y="${(y2 - sr2).toFixed(1)}" width="${(sr2 * 2).toFixed(1)}" height="${(sr2 * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
         }
       }
     } else {
-      const lr = r * 2.45;
+      const lr = r * 2.5;
       parts.push(`<image class="lost-art" href="${MAP_ART.lostSeal}" x="${(x - lr).toFixed(1)}" y="${(y - lr).toFixed(1)}" width="${(lr * 2).toFixed(1)}" height="${(lr * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
     }
     if (s.key || s.capital) {
-      const kr = r * 3.65;
-      parts.push(`<image class="key-art" href="${MAP_ART.keyRing}" x="${(x - kr).toFixed(1)}" y="${(y - kr).toFixed(1)}" width="${(kr * 2).toFixed(1)}" height="${(kr * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
+      parts.push(keyAstroCueSvg(x, y, r * 2.55));
     }
     if (s.prot) {
-      const pr = r * (s.key || s.capital ? 4.35 : 3.2);
-      parts.push(`<image class="prot-art" href="${MAP_ART.protRing}" x="${(x - pr).toFixed(1)}" y="${(y - pr).toFixed(1)}" width="${(pr * 2).toFixed(1)}" height="${(pr * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
+      const pr = r * (s.key || s.capital ? 3.12 : 2.52);
+      parts.push(`<circle class="sx-prot-arc" cx="${x}" cy="${y}" r="${pr.toFixed(1)}"/>`);
+    }
+    // Логический микро-знак специализации системы (кузница, улей, крепость, святыня, агри, маяк, верфь, пираты, ксеносы, скверна)
+    if (!s.lost && s.role && ROLE_META[s.role]) {
+      const badgeDist = (s.key || s.capital) ? r * 2.42 : r * 2.08;
+      parts.push(roleBadgeSvg(s.role, x + badgeDist * 0.86, y + badgeDist * 0.62, k));
     }
     if (ov === "protectorate" && s.prot && sup) {
       parts.push(`<circle class="sup-ring ${sup.connected ? "" : "iso"}" cx="${x}" cy="${y}" r="${r * 3.8}" style="--sc:${sup.color}"/>`);
@@ -164,8 +229,7 @@ export function renderMap(el, ctx) {
     if (isGM && s.chaos) parts.push(`<circle class="cring" cx="${x}" cy="${y}" r="${r * 2.55}"/>`);
     if (!s.discovered && isGM) parts.push(`<circle class="hring" cx="${x}" cy="${y}" r="${r * 2.95}"/>`);
     if (selNow) {
-      const rr = R * 4.65;
-      parts.push(`<image class="reticle-art" href="${MAP_ART.reticle}" x="${(x - rr).toFixed(1)}" y="${(y - rr).toFixed(1)}" width="${(rr * 2).toFixed(1)}" height="${(rr * 2).toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`);
+      parts.push(selBracketsSvg(x, y, Math.max(R * 3.45, r * 2.85), R * 1.12));
     }
     return `<g class="sx-sys ${selNow ? "sel" : ""} ${s.discovered ? "" : "undisc"} ${s.prot ? "prot" : ""} ${hit ? "hit" : ""} ${s.lost ? "lost" : ""} ${s.key || s.capital ? "key" : ""} ${dimOv ? "dim-ov" : ""}" data-k="system" data-id="${s.id}" style="--c:${STAR_COLOR[cls]}">${parts.join("")}</g>`;
   }).join("");
@@ -196,10 +260,10 @@ export function renderMap(el, ctx) {
   const labelSvg = [];
   for (const s of order) {
     const big = s.key || s.capital;
-    const f = big ? fs * 1.08 : fs;
-    const text = `${big ? "✠ " : ""}${s.name}`;
+    const f = big ? fs * 1.10 : fs;
+    const text = big ? `✦ ${s.name}` : s.name;
     const [x, y] = s.pos, w = text.length * f * 0.6 + f * 0.35, h = f * 1.18;
-    const gap = big ? R * 2.95 : R * 2.2;
+    const gap = big ? R * 3.2 : s.lost ? R * 2.85 : R * 2.4;
     const pad = 2.5 * k;
     const cands = [
       [x - w / 2, y + gap, "middle", x, y + gap + f * 0.86],
@@ -302,6 +366,24 @@ export function renderMap(el, ctx) {
   }
   for (const z of A.zones.filter(vis)) {
     const kd = ZONE_KINDS[z.kind] || ZONE_KINDS.hazard;
+    const ha = hazardAnchor.get(z.id);
+    if (ha) {
+      const zName = z.name || kd.label;
+      const zFs = 11.2 * k;
+      const w = zName.length * zFs * 0.72 + zFs * 0.5;
+      const h = zFs * 1.18;
+      // Строго по центру кольца (ha.cx): сначала пробуем снизу под кольцом, затем сверху — без наложения на имя субсектора и системы
+      const yCand = [ha.cy + ha.r + zFs * 1.05, ha.cy - ha.r - 6 * k];
+      let ly = yCand[0], bestPen = Infinity;
+      for (const y of yCand) {
+        const b = [ha.cx - w / 2, y - h, ha.cx + w / 2, y + 2 * k];
+        const pen = boxAreaHit(b);
+        if (pen < bestPen) { bestPen = pen; ly = y; if (pen === 0) break; }
+      }
+      boxes.push([ha.cx - w / 2, ly - h, ha.cx + w / 2, ly + 2 * k]);
+      areaSvg.push(`<text class="sx-zone-name ${isSel("zone", z.id) ? "sel" : ""}" x="${ha.cx.toFixed(1)}" y="${ly.toFixed(1)}" style="font-size:${zFs.toFixed(2)}px;--c:${kd.color}" data-k="zone" data-id="${z.id}">${esc(zName)}</text>`);
+      continue;
+    }
     putArea(`sx-zone-name ${isSel("zone", z.id) ? "sel" : ""}`, z.name || kd.label, z.poly, kd.color, 13, 8.5, 0.72, { k: "zone", id: z.id });
   }
   const labels = A.labels.filter(vis).map(l =>

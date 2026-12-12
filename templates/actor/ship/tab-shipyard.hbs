@@ -69,7 +69,7 @@
         <div class="yd-ship-wrap">
           <div class="shx-bp-ship yd-ship" style="aspect-ratio:{{bp.aspect}}">
             <div class="shx-bp-grid"></div>
-            {{#if bp.model}}<img class="shx-bp-img" src="{{bp.model.src}}" alt=""/>{{else}}<div class="shx-bp-noimg">Модель не выбрана — выберите её на «Мостике»</div>{{/if}}
+            {{#if bp.model}}<img class="shx-bp-img" src="{{bp.model.src}}" alt="" loading="lazy" decoding="async"/>{{else}}<div class="shx-bp-noimg">Модель не выбрана — выберите её на «Мостике»</div>{{/if}}
             {{#each bp.pins as |n|}}
             <div class="yd-pin" style="left:{{n.x}}%;top:{{n.y}}%">
               <button type="button" class="yd-mark k-{{n.kind}} {{#if n.down}}down{{/if}} {{#if n.sel}}sel{{/if}}" data-yd-node="{{n.id}}" data-node="{{n.id}}"

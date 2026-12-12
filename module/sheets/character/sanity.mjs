@@ -1,5 +1,6 @@
 // module/sheets/character/sanity.mjs — методы листа персонажа (рефакторинг 2026-10-26)
 import { CHARACTERISTICS } from "../../constants/characteristics.mjs";
+import { isImperialLoyalist } from "../../constants/races.mjs";
 import { DISORDER_LIBRARY, FEAR_RATINGS, SHOCK_TABLE, TRAUMA_TABLE, lookupTable, rollDisorderEntry } from "../../constants/fear-tables.mjs";
 import { rollIcon } from "../../constants/roll-icons.mjs";
 import { getCommandModifiers } from "../../combat/command.mjs";
@@ -59,7 +60,7 @@ export class SanityMixin {
     const { martyrBonus } = await import("../../loyalists/fate.mjs");
     if (martyrBonus(this.actor)) nightMods.push({ label: "Пример Мученика (Книга Трона)", mod: 10, auto: true });
     // Книга Трона, гл. II: Пуританин +10 против Страха, вызванного демонами.
-    if (this.actor.system.alignment === "loyalist" && this.actor.system.loyalMindset === "puritan")
+    if (isImperialLoyalist(this.actor) && this.actor.system.loyalMindset === "puritan")
       nightMods.push({ label: "Страх от демона — Пуританин (Книга Трона)", mod: 10, auto: false });
     // Книга Трона: активные Молитвы, Чётки, Мир-Храм.
     const { loyalFearMods } = await import("../../loyalists/boot.mjs");

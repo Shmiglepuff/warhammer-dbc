@@ -45,11 +45,15 @@ export {
 //  Монтаж и обновление
 // ════════════════════════════════════════════════════════════════════════
 export function initSectorDrawer() {
-  if (document.getElementById(EL_ID)) return;
-  const el = document.createElement("div");
-  el.id = EL_ID;
-  el.className = "wh-sector";
-  document.body.appendChild(el);
+  let el = document.getElementById(EL_ID);
+  if (el?.dataset?.sxHydrated === "1") return;
+  if (!el) {
+    el = document.createElement("div");
+    el.id = EL_ID;
+    el.className = "wh-sector";
+    document.body.appendChild(el);
+  }
+  el.dataset.sxHydrated = "1";
   const compassImg = globalThis.foundry?.utils?.getRoute?.("systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp")
     ?? "/systems/warhammer-dbc/assets/rogue-trader/ui/rt-compass-rose.webp";
   el.innerHTML = `

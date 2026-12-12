@@ -48,10 +48,10 @@
   </div>
 
   <div class="cwx-cta">
-    <button type="button" class="cg-raw cwx-shift" data-act="shift" {{#unless p.hasCrafter}}disabled{{/unless}}>
+    <button type="button" class="cg-raw cwx-shift" data-act="shift" {{#unless p.canRoll}}disabled{{/unless}}>
       <span class="hz"></span>{{{@root.icoShift}}}<span>Отработать смену</span>
     </button>
-    <button type="button" class="cg-raw cwx-reset" data-act="reset" data-tooltip="Сбросить прогресс"><i class="fa-solid fa-rotate-left"></i></button>
+    <button type="button" class="cg-raw cwx-reset" data-act="reset" {{#unless p.canEdit}}disabled{{/unless}} data-tooltip="Сбросить прогресс"><i class="fa-solid fa-rotate-left"></i></button>
   </div>
 </section>
 

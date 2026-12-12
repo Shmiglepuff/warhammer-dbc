@@ -851,7 +851,7 @@ test("seedCustomElitesToCompendiums: GM-гард, unlock/re-lock, иерархи
       assert.equal(td.system.god, "Неделимый");
     }
     const ctTalents = talentsPack.docs.filter(d => d.folder?.name === "Холодный Торговец");
-    assert.equal(ctTalents.length, 7);
+    assert.equal(ctTalents.length, 8);
     for (const td of ctTalents) {
       assert.equal(td.folder?.folder?.name, "Элитные архетипы");
       assert.equal(td.system.aptitudes.length, 2, "Таланты Холодного Торговца имеют стандартные пары Склонностей");

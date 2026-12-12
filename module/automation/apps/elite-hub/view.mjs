@@ -18,6 +18,14 @@ import {
   removeEngineListEntry,
   spendEngineAction
 } from "./actions.mjs";
+import { hasActorTalentMatching } from "../../../constants/elites/cold-trade-catalog.mjs";
+import {
+  renderColdTradeCatalogSection,
+  postColdTradeLotToChat,
+  grantColdTradeLotToActor,
+  executeSecretContractForLot,
+  rollAndPostColdTradeLead
+} from "./cold-trade-ui.mjs";
 
 let _EliteEngineHubClass = null;
 const _openInstances = new Map();
@@ -73,6 +81,8 @@ export function createEliteEngineHubClass() {
         || allDefs[0]
         || null;
       this._activeKey = initialDef?.key || "";
+      this._ctCategory = "all";
+      this._ctQuery = "";
       this._hooks = [];
       this._busy = false;
     }
@@ -283,9 +293,13 @@ export function createEliteEngineHubClass() {
         const curVal = Number(state.counters[cKey]) || 0;
         const cost = sp.cost != null ? Math.max(0, Number(sp.cost) || 0) : 1;
         const stageLocked = def.hasStages && (Number(sp.minStage) || 0) > state.stage;
+        const talentLocked = Boolean(sp.requireTalent?.matcher && !hasActorTalentMatching(actor, sp.requireTalent.matcher));
         let extraLack = false;
         const extraBadges = [];
         const minReqHints = [];
+        if (talentLocked) {
+          minReqHints.push(`Требуется талант «${sp.requireTalent.label || "Тайный Контракт"}»`);
+        }
         if (sp.minCounter) {
           for (const [mk, mv] of Object.entries(sp.minCounter)) {
             const mDef = def.counters.find(c => c.key === mk);
@@ -303,7 +317,7 @@ export function createEliteEngineHubClass() {
             extraBadges.push(`${ev} ${eDef?.label || ek}`);
           }
         }
-        const disabled = !editable || stageLocked || (cost > 0 && curVal < cost) || extraLack;
+        const disabled = !editable || stageLocked || talentLocked || (cost > 0 && curVal < cost) || extraLack;
         const badgeParts = [];
         if (cost > 0) badgeParts.push(`${cost} ${cDef?.label || cKey}`);
         badgeParts.push(...extraBadges);
@@ -353,6 +367,7 @@ export function createEliteEngineHubClass() {
               </div>
               <div class="wda-spend-list">${spendsHtml}</div>
             </section>
+            ${def.slug === "cold-trader" ? renderColdTradeCatalogSection(actor, state, { category: this._ctCategory, query: this._ctQuery, editable }) : ""}
           </div>
 
           <footer class="wda-footer">
@@ -490,6 +505,64 @@ export function createEliteEngineHubClass() {
           if (btn.disabled) return;
           await this._runAction(btn, async () => {
             await spendEngineAction(actor, key, Number(btn.dataset.wdaSpend));
+            this._renderIfNoHook();
+          });
+        });
+      });
+
+      root.querySelectorAll("[data-wda-ct-cat]").forEach(btn => {
+        btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          this._ctCategory = btn.dataset.wdaCtCat || "all";
+          this.render();
+        });
+      });
+
+      const ctSearch = root.querySelector("[data-wda-ct-search]");
+      if (ctSearch) {
+        ctSearch.addEventListener("input", () => {
+          this._ctQuery = ctSearch.value || "";
+          const q = this._ctQuery.trim().toLowerCase();
+          root.querySelectorAll("[data-wda-ct-lot]").forEach(card => {
+            const show = !q || (card.textContent || "").toLowerCase().includes(q);
+            card.style.display = show ? "" : "none";
+          });
+        });
+      }
+
+      root.querySelector("[data-wda-ct-lead]")?.addEventListener("click", async (ev) => {
+        ev.preventDefault();
+        const btn = ev.currentTarget;
+        await this._runAction(btn, async () => {
+          await rollAndPostColdTradeLead(actor, getEngineState(actor, key), { category: this._ctCategory });
+        });
+      });
+
+      root.querySelectorAll("[data-wda-ct-chat]").forEach(btn => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          await this._runAction(btn, async () => {
+            await postColdTradeLotToChat(actor, btn.dataset.wdaCtChat, getEngineState(actor, key));
+          });
+        });
+      });
+
+      root.querySelectorAll("[data-wda-ct-grant]").forEach(btn => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          if (btn.disabled) return;
+          await this._runAction(btn, async () => {
+            await grantColdTradeLotToActor(actor, btn.dataset.wdaCtGrant, getEngineState(actor, key));
+          });
+        });
+      });
+
+      root.querySelectorAll("[data-wda-ct-contract]").forEach(btn => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          if (btn.disabled) return;
+          await this._runAction(btn, async () => {
+            await executeSecretContractForLot(actor, btn.dataset.wdaCtContract, getEngineState(actor, key));
             this._renderIfNoHook();
           });
         });

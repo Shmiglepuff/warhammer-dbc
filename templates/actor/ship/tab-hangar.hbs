@@ -26,7 +26,7 @@
         <div class="ship-craft-list shx-crafts">
           {{#each squadrons as |c|}}
           <div class="ship-craft-row shx-craft ship-craft-{{c.state}}{{#if c.destroyed}} ship-craft-dead{{/if}}" data-item-id="{{c.id}}">
-            <img class="ship-craft-img ship-craft-open" src="{{c.img}}" alt=""/>
+            <img class="ship-craft-img ship-craft-open" src="{{c.img}}" alt="" loading="lazy" decoding="async"/>
             <div class="ship-craft-main">
               <div class="ship-craft-title ship-craft-open">{{c.name}} <span class="shx-tag">{{c.kind}}</span></div>
               <div class="ship-craft-stats">CR {{c.cr}}{{#if c.crAlt}}({{c.crAlt}}){{/if}} · SPD {{c.spd}} · Разм {{c.size}} · <span class="ship-craft-str ship-craft-str-{{c.strength}}">{{c.strengthLabel}}</span>

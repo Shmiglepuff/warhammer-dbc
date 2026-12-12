@@ -1,6 +1,6 @@
 <div class="wh-surg-slot {{#if count}}has-items{{/if}}" data-system="{{id}}" data-loci="{{loci}}" data-parts="{{parts}}">
   <div class="wh-surg-slot-head">
-    <span class="wh-surg-slot-icon"><img src="{{iconImg}}" alt=""/></span>
+    <span class="wh-surg-slot-icon"><img src="{{iconImg}}" alt="" loading="lazy" decoding="async"/></span>
     <span class="wh-surg-slot-name">{{label}}</span>
     <span class="wh-surg-slot-count" data-tooltip="Установлено в этой системе">{{count}}</span>
   </div>
@@ -9,7 +9,7 @@
   <div class="wh-surg-inst-list">
     {{#each installed as |imp|}}
     <div class="wh-surg-inst" style="--imp-col:{{imp.catColor}};">
-      <span class="wh-surg-inst-ico"><img src="{{imp.img}}" alt=""/></span>
+      <span class="wh-surg-inst-ico"><img src="{{imp.img}}" alt="" loading="lazy" decoding="async"/></span>
       <span class="wh-surg-inst-name" data-open="{{imp.id}}" data-tooltip="{{imp.full}} ({{imp.catLabel}}) — открыть лист">{{imp.name}}</span>
       {{#if imp.mechPresetLabel}}
       <button type="button" class="wh-surg-inst-preset" data-cycle-mech-preset="{{imp.id}}" data-tooltip="Силуэт на Био-Скане: {{imp.mechPresetTitle}} — клик для смены пресета">{{imp.mechPresetLabel}}</button>

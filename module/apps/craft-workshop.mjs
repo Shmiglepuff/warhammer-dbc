@@ -1,7 +1,8 @@
 // module/apps/craft-workshop.mjs
 // ════════════════════════════════════════════════════════════════════════
 //  Мастерская: Крафт, Исследования и Биолаборатория (Warhammer DBC).
-//  Декомпозирована в module/apps/craft/{bio-vm,project-vm}.mjs.
+//  Синхронизирована между ГМом и игроками через module/apps/craft/store.mjs.
+//  Декомпозирована в module/apps/craft/{store,bio-vm,project-vm}.mjs.
 // ════════════════════════════════════════════════════════════════════════
 
 import { CRAFT_CATEGORIES, CRAFT_MATERIALS } from "../constants/craft.mjs";
@@ -16,6 +17,18 @@ import { decorateCogFrame } from "../sheets/v2/legacy-sheet.mjs";
 import { CRAFT_SUBTEMPLATES, ensureTemplates } from "../helpers/template-loader.mjs";
 import { BIO_QLBL, resolveBioSkillBase, buildBioCatalog, buildBioVM } from "./craft/bio-vm.mjs";
 import { crafterChoices, resolveCraftProject, buildProjectVM } from "./craft/project-vm.mjs";
+import {
+  createCraftProjectTemplate,
+  loadCraftProjects,
+  upsertCraftProject,
+  patchCraftProject,
+  deleteCraftProject,
+  registerCraftRefresher,
+  unregisterCraftRefresher,
+  canViewCraftActor,
+  canControlCraftActor,
+  canEditCraftProject
+} from "./craft/store.mjs";
 
 export { resolveBioSkillBase };
 
@@ -24,26 +37,28 @@ const BaseApp = (_api.ApplicationV2 && _api.HandlebarsApplicationMixin)
   ? _api.HandlebarsApplicationMixin(_api.ApplicationV2)
   : class {};
 
-const NS = "warhammer-dbc";
-const FLAG = "craftProjects";
+const ACTIVE_STORAGE_KEY = "wh-craft-active-id";
 const QUALITY_SHORT = { poor: "Poor", common: "Comm.", good: "Good", best: "Best", artisan: "Artisan" };
 
+function _readSavedActiveId() {
+  try { return globalThis.sessionStorage?.getItem?.(ACTIVE_STORAGE_KEY) || ""; }
+  catch { return ""; }
+}
+
+function _writeSavedActiveId(id) {
+  try {
+    if (id) globalThis.sessionStorage?.setItem?.(ACTIVE_STORAGE_KEY, String(id));
+    else globalThis.sessionStorage?.removeItem?.(ACTIVE_STORAGE_KEY);
+  } catch { /* ignore */ }
+}
+
 function _newProject(mode = "craft") {
-  return {
-    id: foundry.utils.randomID(8),
-    title: "", collapsed: false,
-    mode,
+  const base = createCraftProjectTemplate(mode, {
     crafterId: crafterChoices()[0]?.id || "",
-    categoryKey: CRAFT_CATEGORIES[3].key,
-    rarity: 1, quality: "common", toolKey: "common",
-    gmMod: 0, assistants: 0, baseBank: null, improve: false, monotony: false,
-    researchKind: "blueprint",
-    vatKey: "common", bioTarget: "common", bioSkill: "medicae",
-    bioImplant: "", bioAdvanced: false, bioLarge: false, bioHaem: false,
-    bioCycle: 0, bioLog: [],
-    skillChoices: {},
-    project: { accumulated: 0, shifts: 0, fatigue: 0 }
-  };
+    createdBy: globalThis.game?.user?.id || ""
+  });
+  base.categoryKey = CRAFT_CATEGORIES[3].key;
+  return base;
 }
 
 export class CraftWorkshop extends BaseApp {
@@ -63,40 +78,60 @@ export class CraftWorkshop extends BaseApp {
       height: Math.min(760, (globalThis.innerHeight || 900) - 60)
     };
     super(foundry.utils.mergeObject({ position: pos }, options, { inplace: false }));
-    const saved = game.user?.getFlag(NS, FLAG);
-    this.projects = Array.isArray(saved?.projects) && saved.projects.length
-      ? saved.projects.map(p => foundry.utils.mergeObject(_newProject(p.mode), p, { inplace: false }))
-      : [_newProject()];
-    this.activeId = saved?.activeId && this.projects.some(p => p.id === saved.activeId) ? saved.activeId : this.projects[0].id;
+    this.projects = [];
+    this.activeId = _readSavedActiveId();
     this.catGroup = {};
     this._rolling = false;
+    this._onWorldSync = () => {
+      this._loadFromWorld();
+      if (this.rendered) this.render();
+    };
+    this._loadFromWorld();
+    registerCraftRefresher(this._onWorldSync);
+  }
+
+  _loadFromWorld() {
+    const world = loadCraftProjects();
+    if (world.length) {
+      this.projects = world;
+    } else if (!(this.projects.length === 1 && this.projects[0]._draft)) {
+      const draft = _newProject();
+      draft._draft = true;
+      this.projects = [draft];
+    }
+    if (!this.activeId || !this.projects.some(p => p.id === this.activeId)) {
+      this.activeId = this.projects[0]?.id || "";
+    }
   }
 
   _active() { return this._proj(this.activeId) || this.projects[0]; }
 
-  _save() {
-    clearTimeout(this._saveT);
-    this._saveT = setTimeout(() => {
-      this._saveT = null;
-      game.user?.setFlag(NS, FLAG, { projects: this.projects, activeId: this.activeId }).catch(e => console.warn("warhammer-dbc | craft save", e));
-    }, 400);
-  }
-
-  async _flushSave() {
-    if (!this._saveT) return;
-    clearTimeout(this._saveT);
-    this._saveT = null;
-    try {
-      await game.user?.setFlag(NS, FLAG, { projects: this.projects, activeId: this.activeId });
-    } catch (e) { console.warn("warhammer-dbc | craft save", e); }
+  async _persistPatch(proj, patch) {
+    if (!proj) return false;
+    let ok;
+    if (proj._draft) {
+      const clean = { ...proj };
+      delete clean._draft;
+      delete proj._draft;
+      ok = await upsertCraftProject(clean);
+    } else {
+      ok = await patchCraftProject(proj.id, patch);
+    }
+    if (!ok) {
+      this._loadFromWorld();
+      if (this.rendered) this.render();
+    }
+    return ok;
   }
 
   async close(options) {
-    await this._flushSave();
+    unregisterCraftRefresher(this._onWorldSync);
     return super.close(options);
   }
 
   async _prepareContext(options) {
+    registerCraftRefresher(this._onWorldSync);
+    this._loadFromWorld();
     await ensureTemplates(CRAFT_SUBTEMPLATES);
     return { ...(await super._prepareContext(options)), ...this.getData() };
   }
@@ -109,12 +144,21 @@ export class CraftWorkshop extends BaseApp {
   }
 
   _proj(pid) { return this.projects.find(p => p.id === pid) || null; }
+
+  /** Крафтер для отображения (видим партийных и наблюдаемых актёров). */
   _crafter(proj) {
     const a = game.actors?.get(proj?.crafterId) || null;
     if (!a) return null;
-    if (!game.user?.isGM && !a.isOwner) return null;
-    return a;
+    return canViewCraftActor(a) ? a : null;
   }
+
+  /** Крафтер для бросков и списания усталости (требует права OWNER или ГМ). */
+  _controllableCrafter(proj) {
+    const a = game.actors?.get(proj?.crafterId) || null;
+    if (!a) return null;
+    return canControlCraftActor(a) ? a : null;
+  }
+
   _reqs(proj, category) {
     if (proj.mode === "research") return [{ group: "forbiddenLore" }];
     return category?.req || [];
@@ -147,12 +191,37 @@ export class CraftWorkshop extends BaseApp {
     const num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
     const pidOf = (t) => t.closest("[data-pid]")?.dataset.pid;
     const on = (sel, evt, fn) => el.querySelectorAll(sel).forEach(n => n.addEventListener(evt, fn));
-    const upd = (t, mut) => { const p = this._proj(pidOf(t)); if (!p) return; mut(p); this._save(); this.render(); };
+    const upd = (t, patchFn) => {
+      const p = this._proj(pidOf(t));
+      if (!p) return;
+      if (!canEditCraftProject(p)) {
+        ui.notifications?.warn("Редактировать этот проект может владелец мастера или ГМ.");
+        return;
+      }
+      const patch = patchFn(p);
+      if (!patch || typeof patch !== "object") return;
+      Object.assign(p, patch);
+      this.render();
+      this._persistPatch(p, patch).catch(err => console.warn("warhammer-dbc | craft patch:", err));
+    };
 
-    on("[data-act=select]", "click", e => { this.activeId = pidOf(e.currentTarget); this._save(); this.render(); });
-    on("[data-act=add-project]", "click", e => {
+    on("[data-act=select]", "click", e => {
+      this.activeId = pidOf(e.currentTarget);
+      _writeSavedActiveId(this.activeId);
+      this.render();
+    });
+    on("[data-act=add-project]", "click", async e => {
       const p = _newProject(e.currentTarget.dataset.newMode || "craft");
-      this.projects.push(p); this.activeId = p.id; this._save(); this.render();
+      this.projects = this.projects.filter(x => !x._draft);
+      this.projects.push(p);
+      this.activeId = p.id;
+      _writeSavedActiveId(p.id);
+      this.render();
+      const ok = await upsertCraftProject(p);
+      if (!ok) {
+        this._loadFromWorld();
+        if (this.rendered) this.render();
+      }
     });
     on("[data-act=remove]", "click", async e => {
       e.stopPropagation();
@@ -160,54 +229,76 @@ export class CraftWorkshop extends BaseApp {
         const pid = pidOf(e.currentTarget);
         const p = this._proj(pid);
         if (!p) return;
+        if (!canEditCraftProject(p)) {
+          ui.notifications?.warn("Удалить этот проект может владелец мастера или ГМ.");
+          return;
+        }
         if (p.project.accumulated > 0 || p.bioCycle > 0) {
           const ok = await foundry.applications.api.DialogV2.confirm({ classes: ["warhammer-dbc"], window: { title: "Удалить проект?" }, content: "<p>Накопленный прогресс проекта будет потерян.</p>", rejectClose: false });
           if (!ok) return;
         }
+        const wasDraft = Boolean(p._draft);
         this.projects = this.projects.filter(x => x.id !== pid);
-        if (!this.projects.length) this.projects.push(_newProject());
-        if (!this._proj(this.activeId)) this.activeId = this.projects[0].id;
-        this._save(); this.render();
+        if (!this.projects.length) {
+          const draft = _newProject();
+          draft._draft = true;
+          this.projects.push(draft);
+        }
+        if (!this._proj(this.activeId)) {
+          this.activeId = this.projects[0].id;
+          _writeSavedActiveId(this.activeId);
+        }
+        this.render();
+        if (!wasDraft) {
+          const ok = await deleteCraftProject(pid);
+          if (!ok) {
+            this._loadFromWorld();
+            if (this.rendered) this.render();
+          }
+        }
       } catch (err) {
         console.error("warhammer-dbc | CraftWorkshop remove:", err);
         ui.notifications?.error(`Мастерская: ${err?.message || "не удалось удалить проект"}`);
       }
     });
     on("[data-cat-group]", "click", e => { this.catGroup[pidOf(e.currentTarget)] = e.currentTarget.dataset.catGroup; this.render(); });
-    on("[data-rarity]", "click", e => upd(e.currentTarget, p => { p.rarity = num(e.currentTarget.dataset.rarity); p.baseBank = null; }));
-    on("[data-quality]", "click", e => upd(e.currentTarget, p => p.quality = e.currentTarget.dataset.quality));
-    on("[data-research]", "click", e => upd(e.currentTarget, p => p.researchKind = e.currentTarget.dataset.research));
+    on("[data-rarity]", "click", e => upd(e.currentTarget, () => ({ rarity: num(e.currentTarget.dataset.rarity), baseBank: null })));
+    on("[data-quality]", "click", e => upd(e.currentTarget, () => ({ quality: e.currentTarget.dataset.quality })));
+    on("[data-research]", "click", e => upd(e.currentTarget, () => ({ researchKind: e.currentTarget.dataset.research })));
     on("[data-step]", "click", e => upd(e.currentTarget, p => {
       const f = e.currentTarget.dataset.field, d = num(e.currentTarget.dataset.step);
-      p[f] = f === "assistants" ? Math.max(0, num(p[f]) + d) : num(p[f]) + d;
+      const val = f === "assistants" ? Math.max(0, num(p[f]) + d) : num(p[f]) + d;
+      return { [f]: val };
     }));
-    on("[data-act=bank-auto]", "click", e => upd(e.currentTarget, p => p.baseBank = null));
-    on("[name=ptitle]", "change", e => upd(e.currentTarget, p => p.title = e.target.value));
+    on("[data-act=bank-auto]", "click", e => upd(e.currentTarget, () => ({ baseBank: null })));
+    on("[name=ptitle]", "change", e => upd(e.currentTarget, () => ({ title: e.target.value })));
 
-    on("[data-mode]", "click", e => upd(e.currentTarget, p => { p.mode = e.currentTarget.dataset.mode; p.skillChoices = {}; p.baseBank = null; }));
-    on("[name=crafter]", "change", e => upd(e.currentTarget, p => { p.crafterId = e.target.value; p.skillChoices = {}; }));
-    on("[data-cat]", "click", e => upd(e.currentTarget, p => { p.categoryKey = e.currentTarget.dataset.cat; p.skillChoices = {}; p.baseBank = null; }));
-    on("[data-slot]", "change", e => upd(e.currentTarget, p => p.skillChoices[Number(e.currentTarget.dataset.slot)] = e.target.value));
+    on("[data-mode]", "click", e => upd(e.currentTarget, () => ({ mode: e.currentTarget.dataset.mode, skillChoices: {}, baseBank: null })));
+    on("[name=crafter]", "change", e => upd(e.currentTarget, () => ({ crafterId: e.target.value, skillChoices: {} })));
+    on("[data-cat]", "click", e => upd(e.currentTarget, () => ({ categoryKey: e.currentTarget.dataset.cat, skillChoices: {}, baseBank: null })));
+    on("[data-slot]", "change", e => upd(e.currentTarget, p => ({
+      skillChoices: { ...(p.skillChoices || {}), [Number(e.currentTarget.dataset.slot)]: e.target.value }
+    })));
 
-    on("[name=tool]", "change", e => upd(e.currentTarget, p => p.toolKey = e.target.value));
-    on("[name=basebank]", "change", e => upd(e.currentTarget, p => p.baseBank = Math.max(1, num(e.target.value, 1))));
-    on("[name=gmmod]", "change", e => upd(e.currentTarget, p => p.gmMod = num(e.target.value)));
-    on("[name=assistants]", "change", e => upd(e.currentTarget, p => p.assistants = Math.max(0, num(e.target.value))));
-    on("[name=improve]", "change", e => upd(e.currentTarget, p => p.improve = e.target.checked));
-    on("[name=monotony]", "change", e => upd(e.currentTarget, p => p.monotony = e.target.checked));
+    on("[name=tool]", "change", e => upd(e.currentTarget, () => ({ toolKey: e.target.value })));
+    on("[name=basebank]", "change", e => upd(e.currentTarget, () => ({ baseBank: Math.max(1, num(e.target.value, 1)) })));
+    on("[name=gmmod]", "change", e => upd(e.currentTarget, () => ({ gmMod: num(e.target.value) })));
+    on("[name=assistants]", "change", e => upd(e.currentTarget, () => ({ assistants: Math.max(0, num(e.target.value)) })));
+    on("[name=improve]", "change", e => upd(e.currentTarget, () => ({ improve: e.target.checked })));
+    on("[name=monotony]", "change", e => upd(e.currentTarget, () => ({ monotony: e.target.checked })));
 
     // Биолаборатория
-    on("[name=vat]", "change", e => upd(e.currentTarget, p => p.vatKey = e.target.value));
-    on("[name=bio-target]", "change", e => upd(e.currentTarget, p => p.bioTarget = e.target.value));
-    on("[name=bio-skill]", "change", e => upd(e.currentTarget, p => p.bioSkill = e.target.value));
-    on("[name=bio-implant]", "change", e => upd(e.currentTarget, p => { p.bioImplant = e.target.value; p.bioCycle = 0; p.bioLog = []; }));
+    on("[name=vat]", "change", e => upd(e.currentTarget, () => ({ vatKey: e.target.value })));
+    on("[name=bio-target]", "change", e => upd(e.currentTarget, () => ({ bioTarget: e.target.value })));
+    on("[name=bio-skill]", "change", e => upd(e.currentTarget, () => ({ bioSkill: e.target.value })));
+    on("[name=bio-implant]", "change", e => upd(e.currentTarget, () => ({ bioImplant: e.target.value, bioCycle: 0, bioLog: [] })));
     on("[data-act=bio-cycle]", "click", e => {
       this._rollCycle(pidOf(e.currentTarget)).catch(err => {
         console.error("warhammer-dbc | CraftWorkshop bio-cycle:", err);
         ui.notifications?.error(`Мастерская: ${err?.message || "ошибка цикла биолаборатории"}`);
       });
     });
-    on("[data-act=bio-reset]", "click", e => upd(e.currentTarget, p => { p.bioCycle = 0; p.bioLog = []; }));
+    on("[data-act=bio-reset]", "click", e => upd(e.currentTarget, () => ({ bioCycle: 0, bioLog: [] })));
 
     on("[data-act=shift]", "click", e => {
       this._rollShift(pidOf(e.currentTarget)).catch(err => {
@@ -215,15 +306,15 @@ export class CraftWorkshop extends BaseApp {
         ui.notifications?.error(`Мастерская: ${err?.message || "ошибка смены крафта"}`);
       });
     });
-    on("[data-act=reset]", "click", e => upd(e.currentTarget, p => p.project = { accumulated: 0, shifts: 0, fatigue: 0, log: [] }));
+    on("[data-act=reset]", "click", e => upd(e.currentTarget, () => ({ project: { accumulated: 0, shifts: 0, fatigue: 0, log: [] } })));
   }
 
   async _rollCycle(pid) {
     if (this._rolling) return;
     const proj = this._proj(pid);
     if (!proj) return;
-    const crafter = this._crafter(proj);
-    if (!crafter) { ui.notifications?.warn("Сначала выберите крафтера."); return; }
+    const crafter = this._controllableCrafter(proj);
+    if (!crafter) { ui.notifications?.warn("Бросать цикл может владелец выбранного мастера или ГМ."); return; }
 
     const vm = this._bioVM(proj);
     if (vm.blocked) { ui.notifications?.warn(vm.blocks[0]); return; }
@@ -274,7 +365,7 @@ export class CraftWorkshop extends BaseApp {
           <div class="wh-bio-msg-cycle">Цикл ${proj.bioCycle} из ${vm.cycles}${proj.bioCycle >= vm.cycles ? " — СБОР УРОЖАЯ" : ""}</div>
         </div>`
       }, chatMode()));
-      this._save();
+      await this._persistPatch(proj, { bioCycle: proj.bioCycle, bioLog: proj.bioLog });
       if (this.rendered) this.render();
     } catch (err) {
       console.error("warhammer-dbc | CraftWorkshop _rollCycle:", err);
@@ -288,8 +379,8 @@ export class CraftWorkshop extends BaseApp {
     if (this._rolling) return;
     const proj = this._proj(pid);
     if (!proj) return;
-    const crafter = this._crafter(proj);
-    if (!crafter) { ui.notifications?.warn("Сначала выберите крафтера."); return; }
+    const crafter = this._controllableCrafter(proj);
+    if (!crafter) { ui.notifications?.warn("Отрабатывать смену может владелец выбранного мастера или ГМ."); return; }
     const R = this._resolve(proj);
     if (R.combined.limit == null) { ui.notifications?.warn("Выберите навык(и) для теста."); return; }
 
@@ -306,11 +397,13 @@ export class CraftWorkshop extends BaseApp {
       const dos = tRes.success ? tRes.deg : -tRes.deg;
 
       const gain = tRes.success ? (tRes.deg + assist) : 0;
-      proj.project.shifts += 1;
-      proj.project.fatigue += 1;
-      proj.project.accumulated += gain;
+      proj.project = {
+        accumulated: (proj.project?.accumulated || 0) + gain,
+        shifts: (proj.project?.shifts || 0) + 1,
+        fatigue: (proj.project?.fatigue || 0) + 1,
+        log: (proj.project?.log || []).concat([{ n: (proj.project?.shifts || 0) + 1, rv, limit, dos, gain }]).slice(-30)
+      };
       const done = proj.project.accumulated >= R.bank;
-      proj.project.log = (proj.project.log || []).concat([{ n: proj.project.shifts, rv, limit, dos, gain }]).slice(-30);
       this._fx = { pid, gain, dos, rv, limit, done, ok: tRes.success };
 
       try {
@@ -339,7 +432,7 @@ export class CraftWorkshop extends BaseApp {
           </div>`
       }, rollMode);
       await ChatMessage.create(msg);
-      this._save();
+      await this._persistPatch(proj, { project: proj.project });
       if (this.rendered) this.render();
     } catch (err) {
       console.error("warhammer-dbc | CraftWorkshop _rollShift:", err);

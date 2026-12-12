@@ -11,7 +11,7 @@
 
         {{#if apothecarion.patient}}
         <div class="shx-apo-person shx-apo-patient-card">
-          <img class="apo-open-actor" data-uuid="{{apothecarion.patient.uuid}}" src="{{apothecarion.patient.img}}" alt=""/>
+          <img class="apo-open-actor" data-uuid="{{apothecarion.patient.uuid}}" src="{{apothecarion.patient.img}}" alt="" loading="lazy" decoding="async"/>
           <div class="shx-apo-person-info">
             <div class="shx-apo-person-name apo-open-actor" data-uuid="{{apothecarion.patient.uuid}}">
               {{apothecarion.patient.name}}

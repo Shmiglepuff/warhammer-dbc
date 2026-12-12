@@ -7,7 +7,7 @@
 
   <header class="shx-head">
     <div class="ssx-reliq" style="--c:{{ssx.color}}">
-      <img src="{{ssx.reliqImg}}" data-edit="img" data-action="editImage" data-tooltip="Изображение системы"/>
+      <img src="{{ssx.reliqImg}}" data-edit="img" data-action="editImage" data-tooltip="Изображение системы" loading="lazy" decoding="async"/>
       <span class="ssx-glyph"><i></i>{{#if ssx.binary}}<i class="b"></i>{{/if}}</span>
     </div>
 
@@ -94,7 +94,7 @@
 
           {{#each g.chart.stars as |st|}}
           <div class="ssx-rt-sun ss-star-line {{#if st.isSecondary}}is-sec{{/if}} c-{{st.starClass}}" data-item-id="{{st.id}}" data-tooltip="{{st.name}} · {{st.classLabel}} (ПКМ — действия)" style="left:{{st.xPct}}%;top:{{st.yPct}}%;--sz:{{st.sz}}px;--c:{{st.color}}">
-            <i class="ssx-sun-corona"></i><img src="{{st.img}}" alt="{{st.name}}" draggable="false"/>
+            <i class="ssx-sun-corona"></i><img src="{{st.img}}" alt="{{st.name}}" draggable="false" loading="lazy" decoding="async"/>
           </div>
           {{/each}}
 
@@ -105,7 +105,7 @@
           {{#each g.chart.nodes as |n|}}
           <a class="ssx-rt-node ssx-orb t-{{n.bodyType}} {{#if n.ownerKey}}o-{{n.ownerKey}}{{/if}} {{#if n.lifeWorld}}life{{/if}} {{#if n.unscouted}}unk{{/if}} {{#if n.plState}}pl-{{n.plState}}{{/if}} {{#if n.labelLeft}}lbl-left{{/if}}" data-orb="{{n.id}}" data-tooltip="{{n.tooltip}}" style="left:{{n.xPct}}%;top:{{n.yPct}}%;--sz:{{n.sz}}px;--ldeg:{{n.lightDeg}}deg">
             <span class="ssx-rt-halo">
-              <img class="ssx-rt-disc {{#if n.isPlanetSphere}}is-sphere{{/if}}" src="{{n.artImg}}" alt="{{n.name}}" draggable="false"/>
+              <img class="ssx-rt-disc {{#if n.isPlanetSphere}}is-sphere{{/if}}" src="{{n.artImg}}" alt="{{n.name}}" draggable="false" loading="lazy" decoding="async"/>
               {{#if n.isPlanetSphere}}<i class="ssx-rt-term"></i>{{/if}}
             </span>
             <span class="ssx-rt-callout">
@@ -139,7 +139,7 @@
       <div class="ss-body-row body-row{{#if isChild}} ss-child{{/if}}{{#if revealed}} ss-revealed{{/if}}{{#if unscouted}} ss-unscouted{{/if}}{{#if hasDossier}} ss-has-dossier{{/if}}{{#if plState}} ss-pl-{{plState}}{{/if}} t-{{bodyType}}" data-item-id="{{id}}" data-depth="{{depth}}" data-tooltip="ЛКМ — описание · ПКМ — действия">
         <div class="ss-body-line" style="padding-left:{{pad}}px;">
           {{#if isChild}}<span class="ss-branch">↳</span>{{/if}}
-          <span class="ss-body-icon"><img class="ss-body-art" src="{{artImg}}" alt="" draggable="false"/></span>
+          <span class="ss-body-icon"><img class="ss-body-art" src="{{artImg}}" alt="" draggable="false" loading="lazy" decoding="async"/></span>
           <span class="ss-body-name">{{name}}</span>
           {{#if lifeWorld}}<span class="ss-life" data-tooltip="Планета с жизнью">ЖИЗНЬ</span>{{/if}}
           {{#if owner}}<span class="ss-owner ss-owner-{{owner.key}}">{{owner.label}}</span>{{/if}}
@@ -150,8 +150,8 @@
           {{#if hasDossier}}<span class="ss-body-caret"><i class="fas fa-chevron-down"></i></span>{{/if}}
         </div>
         {{#if summary}}<div class="ss-body-summary" style="padding-left:{{pad}}px;">{{summary}}</div>{{/if}}
-        {{#if resChips.length}}<div class="ss-res-line" style="padding-left:{{pad}}px;">{{#each resChips}}<span class="ss-res-pill" data-tooltip="{{label}}">{{#if icon}}<img class="ss-res-pill-ico" src="{{icon}}"/>{{/if}}<span class="ss-res-pill-lbl">{{label}}</span><b>{{value}}</b></span>{{/each}}</div>{{/if}}
-        {{#if impChips.length}}<div class="ss-body-improvements" style="padding-left:{{pad}}px;"><span class="ss-imp-tag">Развитие</span> {{#each impChips}}<span class="ss-imp-chip{{#if dim}} ss-imp-dim{{/if}}" data-cat="{{cat}}" data-tooltip="{{tip}}" data-tooltip-direction="UP">{{#if catSvg}}<img class="ss-imp-ico" src="{{catSvg}}" alt="{{catLabel}}"/>{{/if}}{{name}}{{#if flag}} {{flag}}{{/if}}</span>{{/each}}</div>{{/if}}
+        {{#if resChips.length}}<div class="ss-res-line" style="padding-left:{{pad}}px;">{{#each resChips}}<span class="ss-res-pill" data-tooltip="{{label}}">{{#if icon}}<img class="ss-res-pill-ico" src="{{icon}}" loading="lazy" decoding="async"/>{{/if}}<span class="ss-res-pill-lbl">{{label}}</span><b>{{value}}</b></span>{{/each}}</div>{{/if}}
+        {{#if impChips.length}}<div class="ss-body-improvements" style="padding-left:{{pad}}px;"><span class="ss-imp-tag">Развитие</span> {{#each impChips}}<span class="ss-imp-chip{{#if dim}} ss-imp-dim{{/if}}" data-cat="{{cat}}" data-tooltip="{{tip}}" data-tooltip-direction="UP">{{#if catSvg}}<img class="ss-imp-ico" src="{{catSvg}}" alt="{{catLabel}}" loading="lazy" decoding="async"/>{{/if}}{{name}}{{#if flag}} {{flag}}{{/if}}</span>{{/each}}</div>{{/if}}
         {{#if unscouted}}<div class="ss-body-summary ss-unscouted-note" style="padding-left:{{pad}}px;">❔ Не разведано</div>{{/if}}
         {{#if hasDossier}}
         <div class="ss-body-dossier" style="margin-left:{{pad}}px;">
@@ -217,7 +217,7 @@
         <header class="shx-ph"><i class="fa-solid fa-gem"></i><span>Ресурсы системы</span><em>суммарное изобилие{{#unless isGM}} · разведанные тела{{/unless}}</em></header>
         {{#if resourceSummary.length}}
         <div class="ssx-res">
-          {{#each resourceSummary}}<span class="ssx-resc">{{#if icon}}<img src="{{icon}}" alt=""/>{{/if}}<small>{{label}}</small><b>{{value}}</b><i class="ssx-resbar" style="--v:{{value}}"></i></span>{{/each}}
+          {{#each resourceSummary}}<span class="ssx-resc">{{#if icon}}<img src="{{icon}}" alt="" loading="lazy" decoding="async"/>{{/if}}<small>{{label}}</small><b>{{value}}</b><i class="ssx-resbar" style="--v:{{value}}"></i></span>{{/each}}
         </div>
         {{else}}<div class="shx-empty">Ресурсов не обнаружено{{#unless isGM}} — тела не разведаны{{/unless}}.</div>{{/if}}
         <div class="shx-hintline">Изобилие — условный рейтинг богатства месторождений: 25 скудно · 50 умеренно · 75 богато · 90+ колоссально.</div>

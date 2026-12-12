@@ -52,7 +52,14 @@ html.wh-theme-night :is(.app.window-app, .application):not(.wh-bestiary-dialog, 
 #pause .whp-fx { position: absolute; inset: 0; }
 #pause .whp-fx > * { position: absolute; }
 #pause .whp-fx > :is(.whp-scan, .whp-sweep, .whp-rain, .whp-fog, .whp-bolt, .whp-bolt-svg, .whp-ring, .whp-runes, .whp-embers, .whp-console) { display: none; }
-#pause .whp-veil { display: none !important; }
+#pause .whp-veil {
+  display: block;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 68% 58% at 50% 50%, rgba(2, 4, 7, 0.42) 0%, rgba(2, 4, 7, 0.68) 58%, rgba(0, 0, 0, 0.86) 100%);
+  animation: whpVeilIn 0.28s ease-out both;
+}
 #pause .whp-sigil { left: 50%; top: 50px; width: 360px; height: 150px; margin-left: -180px; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
 #pause .whp-eye { display: none; }
 #pause .whp-text { left: 0; right: 0; bottom: 34px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
@@ -62,6 +69,7 @@ html.wh-theme-night :is(.app.window-app, .application):not(.wh-bestiary-dialog, 
 #pause .whp-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: whpBlink 1.2s steps(1) infinite; }
 
 @keyframes whpBlink { 0%, 49% { opacity: 1 } 50%, 100% { opacity: 0 } }
+@keyframes whpVeilIn { from { opacity: 0 } to { opacity: 1 } }
 @keyframes whpScan { to { transform: translateY(6px) } }
 @keyframes whpSweep { 0% { transform: translateY(-120px); opacity: 0 } 15%, 85% { opacity: .5 } 100% { transform: translateY(420px); opacity: 0 } }
 @keyframes whpFlicker { 0%, 40%, 100% { opacity: .92 } 44% { opacity: .35 } 47% { opacity: 1 } 52% { opacity: .55 } 56% { opacity: .95 } }
@@ -77,6 +85,9 @@ html.wh-theme-night :is(.app.window-app, .application):not(.wh-bestiary-dialog, 
 @keyframes whpRise { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
 
 /* ── Империум: «Нет места отдыху» ─────────────────────────────────── */
+html.wh-theme-imperium #pause .whp-veil {
+  background: radial-gradient(ellipse 64% 56% at 50% 50%, color-mix(in srgb, var(--wt-acc, #4dffa6) 6%, rgba(2, 7, 5, 0.44)) 0%, rgba(2, 7, 5, 0.7) 58%, rgba(0, 2, 1, 0.88) 100%);
+}
 html.wh-theme-imperium #pause .whp-scan { display: block; inset: -6px 0 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 3px); animation: whpScan .25s linear infinite; }
 html.wh-theme-imperium #pause .whp-sweep { display: block; left: 0; right: 0; top: 0; height: 110px; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--wt-acc, #4dffa6) 10%, transparent), transparent); animation: whpSweep 5.5s linear infinite; }
 html.wh-theme-imperium #pause .whp-ring { display: block; left: 50%; border-radius: 50%; }
@@ -92,6 +103,9 @@ html.wh-theme-imperium #pause .whp-text b { text-shadow: 0 0 18px color-mix(in s
 html.wh-theme-imperium #pause .whp-text em, html.wh-theme-imperium #pause .whp-text small { color: var(--u-dim, #79c9a0); }
 
 /* ── Скверна: «Варп замер» ─────────────────────────────────────────── */
+html.wh-theme-chaos #pause .whp-veil {
+  background: radial-gradient(ellipse 64% 56% at 50% 50%, color-mix(in srgb, var(--wt-acc, #c83838) 9%, rgba(8, 2, 4, 0.46)) 0%, rgba(6, 2, 3, 0.72) 58%, rgba(0, 0, 0, 0.88) 100%);
+}
 html.wh-theme-chaos #pause .whp-runes { display: block; left: 50%; top: -106px; width: 400px; height: 400px; margin-left: -200px; animation: whpSpinBack 80s linear infinite; }
 html.wh-theme-chaos #pause .whp-runes circle { fill: none; stroke: var(--wt-acc); stroke-opacity: .3; }
 html.wh-theme-chaos #pause .whp-runes text { font-family: var(--wf-engrave, "WH Cormorant SC", serif); font-size: 19px; letter-spacing: 6px; fill: var(--wt-acc); fill-opacity: .75; }
@@ -104,6 +118,9 @@ html.wh-theme-chaos #pause .whp-text b { text-shadow: 0 0 24px var(--wt-acc), 0 
 html.wh-theme-chaos #pause .whp-text em, html.wh-theme-chaos #pause .whp-text small { color: var(--u-dim); }
 
 /* ── Нострамо: «Ночь ждёт» ─────────────────────────────────────────── */
+html.wh-theme-night #pause .whp-veil {
+  background: radial-gradient(ellipse 64% 56% at 50% 50%, rgba(10, 18, 38, 0.46) 0%, rgba(3, 6, 15, 0.74) 58%, rgba(1, 2, 6, 0.9) 100%);
+}
 /* Дождь — отдельные капли на всю высоту экрана; к верху сходит на нет (без резкой кромки) */
 html.wh-theme-night #pause .whp-rain {
   display: block; left: -8%; right: -8%; top: calc(200px - 50vh); bottom: auto; height: 100vh; overflow: hidden;

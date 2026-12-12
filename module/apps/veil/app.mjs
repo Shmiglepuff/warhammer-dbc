@@ -1,6 +1,7 @@
 // module/apps/veil/app.mjs
 // Класс VeilMystic (глобальное окно «Завеса и Мистика»), открытие и хуки обновления/выгрузки сцены.
 
+import { isVeilBootWired } from "./boot.mjs";
 import { VEIL_FACTORS, VEIL_EVENTS, WARP_GODS, warpGod, defaultVeil, veilTotal, veilLevelInfo, veilNavMod } from "../../constants/veil.mjs";
 import { resolveVeilContainer } from "../../constants/scene-nexus.mjs";
 import { readVeil, writeVeil } from "../../helpers/veil-state.mjs";
@@ -352,7 +353,7 @@ export function openTarotReader() { return openVeilMystic("tarot"); }
 
 export function refreshVeilWindow() { if (_veil?.rendered) _veil.render(false); }
 
-if (globalThis.Hooks?.once) {
+if (!isVeilBootWired() && globalThis.Hooks?.once) {
   Hooks.once("ready", () => {
     document.addEventListener("click", (ev) => {
       const img = ev.target?.closest?.("img.tr-pv-art, img.tr-gc-art, img.tc-art");
@@ -363,7 +364,7 @@ if (globalThis.Hooks?.once) {
   });
 }
 
-if (globalThis.Hooks?.on) {
+if (!isVeilBootWired() && globalThis.Hooks?.on) {
   Hooks.on("updateScene", (scene) => {
     if (scene?.id === currentScene()?.id) {
       if (_veil?.rendered) _veil.render(false);

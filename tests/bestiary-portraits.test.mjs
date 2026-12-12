@@ -17,10 +17,10 @@ function toDiskPath(foundryPath) {
   return path.join(ROOT, ...rel.split("/"));
 }
 
-test("BESTIARY_ART_KEYS defines 149 unique canonical archetypes and all 149 are used in forgeCatalog()", () => {
-  assert.equal(BESTIARY_ART_KEYS.length, 149);
+test("BESTIARY_ART_KEYS defines 150 unique canonical archetypes and all 150 are used in forgeCatalog()", () => {
+  assert.equal(BESTIARY_ART_KEYS.length, 150);
   const unique = new Set(BESTIARY_ART_KEYS);
-  assert.equal(unique.size, 149, "BESTIARY_ART_KEYS must not contain duplicates");
+  assert.equal(unique.size, 150, "BESTIARY_ART_KEYS must not contain duplicates");
 
   const catalog = forgeCatalog();
   assert.ok(catalog.length >= 3000, `Expected >= 3000 forged bestiary profiles, got ${catalog.length}`);
@@ -63,7 +63,7 @@ test("every Bestiary Forge catalog entry resolves to its own dedicated portrait,
   }
   assert.deepEqual(broken, [], `Broken bestiary asset URLs: ${broken.slice(0, 10).join("; ")}`);
   assert.deepEqual(mismatched, [], `Fallback art detected (expected 1:1 unique file per key): ${mismatched.slice(0, 10).join("; ")}`);
-  assert.equal(uniquePortraits.size, BESTIARY_ART_KEYS.length, "Expected all 149 keys to resolve to 149 unique portraits");
+  assert.equal(uniquePortraits.size, BESTIARY_ART_KEYS.length, "Expected all 150 keys to resolve to 150 unique portraits");
 });
 
 test("bestiaryArtKey regex routing regressions stay fixed (Lamenters, Skitarii Ranger, Fire Dragon, Exodite beasts, Drukhari Grotesque)", () => {
@@ -94,5 +94,9 @@ test("bestiaryArtKey regex routing regressions stay fixed (Lamenters, Skitarii R
   assert.equal(
     bestiaryArtKey({ faction: "Друкхари", subfaction: "Ковены Гемункулов", name: "Гротеск" }),
     "dru_grotesque"
+  );
+  assert.equal(
+    bestiaryArtKey({ faction: "Ксенозвери и Угрозы", subfaction: "Опасная фауна", name: "Вислоухая Клёппа" }),
+    "beast_kleppa"
   );
 });

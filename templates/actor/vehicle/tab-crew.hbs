@@ -11,7 +11,7 @@
         <div class="shx-officers vhx-stations">
           {{#each stations as |s|}}
           <div class="veh-station-row shx-officer{{#if s.occupied}} ship-officer-filled{{/if}}{{#if s.missing}} veh-crew-missing{{/if}}" data-station-id="{{s.id}}" data-uuid="{{s.uuid}}">
-            {{#if s.occupied}}<img class="ship-officer-img veh-station-open" src="{{s.img}}" alt="" data-tooltip="Открыть лист"/>
+            {{#if s.occupied}}<img class="ship-officer-img veh-station-open" src="{{s.img}}" alt="" data-tooltip="Открыть лист" loading="lazy" decoding="async"/>
             {{else}}<span class="shx-officer-slot"><i class="fa-solid {{s.icon}}"></i></span>{{/if}}
             <div class="shx-officer-main">
               <span class="vhx-role"><i class="fa-solid {{s.icon}}"></i>{{s.label}}</span>

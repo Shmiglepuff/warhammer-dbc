@@ -4,12 +4,15 @@
 import { RESOURCE_TYPES } from "../../constants/star-system.mjs";
 import { WARRANT_AGES, pickProtectorateEvent } from "../../constants/protectorate.mjs";
 import { WhDialog } from "../../helpers/dialog.mjs";
+import { esc } from "../../helpers/html.mjs";
 import { NS, RES_KEYS, extractiumList, canManageProtectorate } from "./state.mjs";
 import {
   getLiveProtectorate, getProtectorateState, saveProtectorateState, invalidateProtectorateCache
 } from "./store.mjs";
 import {
-  executeProtectorateCycle, enqueueBuild, upgradeColonyTier, pacifyWorld,
+  executeProtectorateCycle, rollbackProtectorateCycle,
+  clearProtectorateHistory, deleteProtectorateHistoryEntry,
+  enqueueBuild, upgradeColonyTier, pacifyWorld,
   resolveProtectorateCrisis, resupplyShipAtProtectorate, repairShipAtProtectorate,
   syncProfitFactorToActors
 } from "./actions.mjs";
@@ -73,6 +76,58 @@ export async function handleProtectorateAction(act, btn, D, hooks) {
           </ul>`
       });
       if (ok) { await executeProtectorateCycle({ advanceWorldTime: false, syncPF: true }); render(); }
+      return;
+    }
+
+    case "rollback-cycle": {
+      if (!game.user.isGM) return;
+      const st = getProtectorateState();
+      const latest = st.cycleSnapshots?.[0] || null;
+      if (!latest && st.cycle <= 1) {
+        ui.notifications?.warn("Откатывать нечего — Протекторат на Цикле #1.");
+        return;
+      }
+      const title = latest
+        ? `Откатить Стратегический цикл #${latest.cycle}?`
+        : `Откатить счётчик до Цикла #${st.cycle - 1}?`;
+      const buildsCount = latest?.appliedBuilds?.length || 0;
+      const content = latest
+        ? `<p>Протекторат вернётся к состоянию <b>до завершения цикла #${latest.cycle}</b>:</p>
+          <ul>
+            <li>Склады, Фактор Прибыли, Патент и Указы вернутся к снимку</li>
+            <li>Миры, очереди строительства, кризисы и Летопись будут восстановлены</li>
+            ${buildsCount ? `<li>Будут отменены завершённые в том цикле постройки (${buildsCount})</li>` : ""}
+            <li>ФП будет синхронизирован с листами Вольных Торговцев</li>
+          </ul>`
+        : `<p>Цикл #${st.cycle - 1} был завершён до появления снимков состояния. Будет откачен только счётчик циклов (<b>#${st.cycle} → #${st.cycle - 1}</b>), сброшены сутки цикла и убрана верхняя запись Летописи за этот цикл (если совпадает).</p>`;
+      const ok = await WhDialog.confirm({ title, content });
+      if (ok) { await rollbackProtectorateCycle({ syncPF: true }); render(); }
+      return;
+    }
+
+    case "hist-clear": {
+      if (!game.user.isGM) return;
+      const st = getProtectorateState();
+      if (!st.history.length) return;
+      const ok = await WhDialog.confirm({
+        title: "Очистить Летопись циклов?",
+        content: `<p>Будут удалены все записи Летописи (<b>${st.history.length}</b>). Текущий номер цикла, склады и миры Протектората не изменятся.</p>`
+      });
+      if (ok) { await clearProtectorateHistory(); render(); }
+      return;
+    }
+
+    case "hist-del": {
+      if (!game.user.isGM) return;
+      const idx = Number(btn.dataset.idx);
+      const st = getProtectorateState();
+      const entry = st.history[idx];
+      if (!entry) return;
+      const ok = await WhDialog.confirm({
+        title: `Удалить запись «Цикл #${entry.cycle}»?`,
+        content: `<p>Запись <b>«Цикл #${entry.cycle}${entry.eventTitle ? ` — ${esc(entry.eventTitle)}` : ""}»</b> будет удалена из Летописи циклов.</p>`
+      });
+      if (ok) { await deleteProtectorateHistoryEntry(idx); render(); }
       return;
     }
 

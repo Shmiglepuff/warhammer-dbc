@@ -1,6 +1,6 @@
 {{!-- Карточка экипированного оружия на вкладке «Бой» (ближний и дальний бой) --}}
 <article class="wpx-card {{#if w.isMelee}}is-melee{{else}}is-ranged{{/if}} {{#if w.magEmpty}}is-empty{{/if}} {{#if w.needsRecharge}}is-recharge{{/if}}" data-item-id="{{w.id}}">
-  <img class="wpx-img" src="{{w.img}}" alt=""/>
+  <img class="wpx-img" src="{{w.img}}" alt="" loading="lazy" decoding="async"/>
   <div class="wpx-main">
     <div class="wpx-name">
       <span class="wpx-ru">{{w.nameRu}}</span>{{#if w.nameEn}}<span class="wpx-en">{{w.nameEn}}</span>{{/if}}

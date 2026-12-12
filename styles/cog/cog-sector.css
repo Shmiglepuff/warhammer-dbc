@@ -395,23 +395,21 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 #wh-sector .sv-sun.small { scale: .74; }
 #wh-sector .sv-sun.small.far { scale: .32; }
 #wh-sector .sv-sun > i { position: absolute; display: block; pointer-events: none; border-radius: 50%; }
-#wh-sector .sv-sun .halo { inset: -290%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 34%, transparent) 0%, color-mix(in srgb, var(--c) 11%, transparent) 20%, color-mix(in srgb, var(--c) 3%, transparent) 38%, transparent 56%); }
-#wh-sector .sv-sun .corona { inset: -62%; opacity: .7;
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c) 30%, transparent) 0 2.2deg, transparent 2.2deg 7deg);
-  -webkit-mask: radial-gradient(circle, #000000 34%, transparent 70%); mask: radial-gradient(circle, #000000 34%, transparent 70%); animation: svRot 180s linear infinite; }
+#wh-sector .sv-sun .halo { inset: -250%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent) 0%, color-mix(in srgb, var(--c) 11%, transparent) 22%, color-mix(in srgb, var(--c) 3%, transparent) 42%, transparent 60%); }
+#wh-sector .sv-sun .corona { inset: -52%; opacity: .55;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 42%, transparent) 0%, color-mix(in srgb, var(--c) 16%, transparent) 46%, transparent 74%); }
 #wh-sector .sv-sun .disk { inset: 0; overflow: hidden; pointer-events: auto;
   box-shadow: 0 0 calc(var(--d) * .3) color-mix(in srgb, var(--c) 90%, #ffffff), 0 0 calc(var(--d) * .85) color-mix(in srgb, var(--c) 55%, transparent); }
 #wh-sector .sv-sun .surf { position: absolute; inset: 0; --sz: var(--d); width: calc(var(--sz) * 4); will-change: transform; background: var(--tex) 0 0 / auto 100% repeat-x; animation: plSpin 140s linear infinite; filter: brightness(1.2) contrast(1.1); }
 #wh-sector .sv-sun .limb { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(var(--cr-fffcee), 0.5) 0%, rgba(var(--cr-fffae6), 0.12) 38%, transparent 62%, rgba(var(--cr-280c00), 0.55) 100%); }
-#wh-sector .sv-sun .flare { left: 50%; top: 50%; width: calc(var(--d) * 5.5); height: 2px; border-radius: 1px; translate: -50% -50%; opacity: .32;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 60%, #ffffff) 50%, transparent); }
+#wh-sector .sv-sun .flare { display: none; }
 #wh-sector .sv-sun:hover .disk { filter: brightness(1.12); }
-#wh-sector .sv-sun.k-blackHole .disk { background: #000000; box-shadow: 0 0 0 2px rgba(var(--cr-ffd2a0), 0.55), 0 0 26px rgba(var(--cr-b07ad0), 0.7); }
+#wh-sector .sv-sun.k-blackHole .disk { background: none; box-shadow: none; }
 #wh-sector .sv-sun.k-blackHole .surf, #wh-sector .sv-sun.k-blackHole .limb { display: none; }
-#wh-sector .sv-sun.k-blackHole .corona { inset: -95%; opacity: .9; background: conic-gradient(from 0deg, transparent, rgba(var(--cr-e6b482), 0.6), transparent 22%, rgba(var(--cr-b07ad0), 0.55) 50%, transparent 72%, rgba(var(--cr-e6b482), 0.5) 90%, transparent);
-  -webkit-mask: radial-gradient(circle, transparent 26%, #000000 31%, transparent 60%); mask: radial-gradient(circle, transparent 26%, #000000 31%, transparent 60%); animation-duration: 16s; }
-#wh-sector .sv-sun:is(.k-pulsar, .k-neutronStar) .corona { inset: -420%; opacity: .55; background: linear-gradient(90deg, transparent 48.8%, color-mix(in srgb, var(--c) 80%, #ffffff) 50%, transparent 51.2%);
-  -webkit-mask: radial-gradient(circle, #000000 10%, transparent 50%); mask: radial-gradient(circle, #000000 10%, transparent 50%); animation-duration: 6s; }
+#wh-sector .sv-sun.k-blackHole .corona { inset: -72%; opacity: .62;
+  background: radial-gradient(circle, transparent 24%, rgba(232, 148, 56, 0.24) 44%, rgba(196, 94, 24, 0.08) 62%, transparent 76%); }
+#wh-sector .sv-sun:is(.k-pulsar, .k-neutronStar) .corona { inset: -75%; opacity: .55;
+  background: radial-gradient(circle, rgba(116, 220, 242, 0.34) 0%, rgba(62, 168, 224, 0.12) 48%, transparent 74%); }
 #wh-sector .sv-sun:is(.k-variable, .k-flareStar) .halo { animation: svPulse 7s ease-in-out infinite; }
 #wh-sector .sv-sun.k-protostar .halo { inset: -360%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent), transparent 60%); animation: svPulse 9s ease-in-out infinite; }
 #wh-sector .sv-pair { position: absolute; left: 0; top: 0; animation: svRot 46s linear infinite; }
@@ -447,30 +445,32 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 #wh-sector .pl.unsc .pl-ball { filter: saturate(.45) brightness(.78); }
 #wh-sector .sv-body.main .pl-ball { box-shadow: 0 0 0 1.5px rgba(114, 245, 178, 0.85), 0 0 14px rgba(84, 232, 162, 0.35); }
 #wh-sector .sv-body:hover .pl-ball, #wh-sector .sv-moon:hover .pl-ball { filter: brightness(1.3); }
-/* Радиальный конус тени от звезды (в координатах .sv-carrier направление -Y всегда строго ОТ звезды!) */
-#wh-sector .sv-shadow { position: absolute; left: 0; bottom: 0; width: calc(var(--sz, 26px) * 2.25); height: 520px; translate: -50% 0;
-  pointer-events: none; z-index: -1;
-  background: linear-gradient(to top, rgba(2, 6, 5, 0.78) 0%, rgba(2, 6, 5, 0.50) 42%, rgba(2, 6, 5, 0.0) 100%);
-  clip-path: polygon(30% 100%, 70% 100%, 100% 0%, 0% 0%); }
-/* Кольцо-целеуказатель Rogue Trader вокруг планеты (адаптируется под 7 тем) */
-#wh-sector .sv-rt-halo { position: absolute; left: 0; top: 0; width: calc(var(--sz, 24px) + 12px); height: calc(var(--sz, 24px) + 12px);
+/* Тень планеты отключена — 3D-сфера GIF уже несёт точный терминатор без диагональных полос по космосу */
+#wh-sector .sv-shadow { display: none; }
+/* Кольцо-целеуказатель Rogue Trader вокруг планеты (деликатное в покое, яркое при выборе) */
+#wh-sector .sv-rt-halo { position: absolute; left: 0; top: 0; width: calc(var(--sz, 24px) + 14px); height: calc(var(--sz, 24px) + 14px);
   translate: -50% -50%; border-radius: 50%; pointer-events: none;
-  border: 1.4px solid var(--ssx-halo, rgba(76, 224, 158, 0.72));
-  box-shadow: 0 0 8px var(--ssx-halo-glow, rgba(64, 214, 148, 0.28)); transition: border-color .15s, box-shadow .15s; }
-#wh-sector .sv-body:hover .sv-rt-halo, #wh-sector .sv-body.sel .sv-rt-halo { border-color: var(--ssx-halo-hi, #f0d07a); box-shadow: 0 0 12px var(--ssx-halo-hi-gl, rgba(240, 208, 122, 0.55)); }
-#wh-sector .sv-body.sel::after { content: ""; position: absolute; left: 0; top: 0; width: calc(var(--sz) + 20px); height: calc(var(--sz) + 20px); translate: -50% -50%;
-  border-radius: 50%; border: 1.5px dashed var(--ssx-halo-hi, var(--brass-hi)); animation: svRot 9s linear infinite; pointer-events: none; }
-#wh-sector .sv-upright { position: absolute; left: 0; top: 0; width: 0; height: 0; animation: svRot var(--dur) linear infinite reverse; animation-delay: var(--del); }
+  border: 1px solid color-mix(in srgb, var(--ssx-halo, rgba(76, 224, 158, 0.72)) 48%, transparent);
+  box-shadow: none; transition: border-color .16s ease, box-shadow .16s ease, opacity .16s ease; opacity: 0.72; }
+#wh-sector .sv-body:hover .sv-rt-halo, #wh-sector .sv-body.sel .sv-rt-halo { border-width: 1.4px; border-color: var(--ssx-halo-hi, #f0d07a); box-shadow: 0 0 12px var(--ssx-halo-hi-gl, rgba(240, 208, 122, 0.55)); opacity: 1; }
+#wh-sector .sv-body.sel::after { content: ""; position: absolute; left: 0; top: 0; width: calc(var(--sz) + 24px); height: calc(var(--sz) + 24px); translate: -50% -50%;
+  border-radius: 50%; border: 1.4px dashed var(--ssx-halo-hi, var(--brass-hi)); animation: svRot 12s linear infinite; pointer-events: none; }
+#wh-sector .sv-upright { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; animation: svRot var(--dur) linear infinite reverse; animation-delay: var(--del); }
 
-/* Подписи в стиле Rogue Trader: справа от планеты через тематическую дугу-скобку ')' */
-#wh-sector .sv-lbl { position: absolute; left: calc(var(--sz, 18px) / 2 + 12px); top: 0; translate: 0 -50%; white-space: nowrap; pointer-events: none;
-  padding: 1px 6px 1px 8px;
-  border-left: 1.5px solid var(--ssx-bracket, rgba(84, 228, 162, 0.74)); border-radius: 0 0 0 8px;
-  background: linear-gradient(90deg, var(--ssx-meta-bg, rgba(4, 11, 9, 0.72)), rgba(4, 11, 9, 0.16) 85%, transparent);
+/* Подписи в стиле Rogue Trader: строгая картографическая плашка без кривых полудуг */
+#wh-sector .sv-lbl { position: absolute; left: calc(var(--sz, 18px) / 2 + 14px); top: 0; translate: 0 -50%; white-space: nowrap; pointer-events: none;
+  display: inline-flex; align-items: center; gap: calc(4px * var(--inv));
+  padding: calc(2px * var(--inv)) calc(8px * var(--inv)) calc(2px * var(--inv)) calc(7px * var(--inv));
+  border: 1px solid rgba(212, 184, 122, 0.18);
+  border-left: 2px solid var(--ssx-bracket, rgba(84, 228, 162, 0.78));
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(90deg, rgba(4, 9, 13, 0.86) 0%, rgba(4, 9, 13, 0.62) 82%, rgba(4, 9, 13, 0.18) 100%);
   font: 600 calc(11.5px * var(--inv)) var(--f-engrave); font-variant: small-caps; letter-spacing: .05em; color: var(--ssx-title, #e8f5ec);
-  text-shadow: 0 0 3px #000000, 0 0 6px #000000, 0 0 2px #000000; transition: opacity .15s; }
-#wh-sector .sv-lbl .own-dot { width: calc(6px * var(--inv)); height: calc(6px * var(--inv)); margin-right: calc(4px * var(--inv)); }
-#wh-sector .sv-body.main .sv-lbl { color: var(--ssx-title-hi, #ffebb0); font-weight: 700; font-size: calc(12.5px * var(--inv)); border-left-color: var(--ssx-halo-hi, rgba(240, 208, 122, 0.85)); }
+  text-shadow: 0 1px 3px #000000; transition: opacity .15s, border-color .15s; }
+#wh-sector .sv-lbl .sv-main-star { width: calc(6px * var(--inv)); height: calc(6px * var(--inv)); flex: none; display: inline-block; transform: rotate(45deg);
+  background: var(--ssx-halo-hi, #f0d07a); box-shadow: 0 0 5px var(--ssx-halo-hi-gl, rgba(240, 208, 122, 0.7)); }
+#wh-sector .sv-lbl .own-dot { width: calc(6px * var(--inv)); height: calc(6px * var(--inv)); margin-right: 0; flex: none; }
+#wh-sector .sv-body.main .sv-lbl { color: var(--ssx-title-hi, #ffebb0); font-weight: 700; font-size: calc(12.2px * var(--inv)); border-left-color: var(--ssx-halo-hi, rgba(240, 208, 122, 0.92)); border-color: rgba(240, 208, 122, 0.30); }
 #wh-sector :is(.sv-body.minor, .sv-mark, .sv-cloud, .sv-mv) .sv-lbl { font-size: calc(9.5px * var(--inv)); color: var(--bone-dim); }
 #wh-sector :is(.sv-body.minor, .sv-mark, .sv-cloud) .sv-lbl { opacity: 0; }
 #wh-sector :is(.sv-body.minor:hover, .sv-body.minor.sel, .sv-mark:hover, .sv-mark.sel, .sv-cloud:hover, .sv-cloud.sel) .sv-lbl { opacity: 1; }
@@ -1011,6 +1011,7 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
   flex: 1; color: var(--c-140d04); border-color: var(--brass-hi); background: linear-gradient(180deg, var(--c-e2c26e), var(--c-a8843f)); }
 #wh-sector .px-pf-acts button.go:hover, #wh-sector .px-cycle-acts button.go:hover { filter: brightness(1.1); color: #000000; }
 #wh-sector .px-cycle-acts button.on { color: var(--c-140d04); background: var(--brass-hi); border-color: var(--brass-hi); }
+#wh-sector .px-cycle-acts button:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.5); }
 
 #wh-sector .px-cycle-box { margin: 0 0 10px; padding: 8px 10px; border: 1px solid rgba(var(--cr-a8843f), 0.35); background: rgba(0, 0, 0, 0.38); }
 #wh-sector .px-cycle-box.ready { border-color: var(--brass-hi); box-shadow: inset 0 0 14px rgba(var(--cr-d9bd7a), 0.14); }
@@ -1096,9 +1097,12 @@ body:not(.wh-anim-full) #wh-sector .sx-ship .disc { filter: none; }
 #wh-sector .px-hist { padding: 5px 8px; margin-bottom: 5px; border-left: 2px solid var(--brass); background: rgba(0, 0, 0, 0.3); display: flex; flex-direction: column; gap: 2px; }
 #wh-sector .px-hist.kind-crisis { border-left-color: var(--c-c0303a); }
 #wh-sector .px-hist.kind-boon, #wh-sector .px-hist.kind-resolved { border-left-color: var(--c-9ab38a); }
-#wh-sector .px-hist-h { display: flex; align-items: baseline; gap: 7px; }
-#wh-sector .px-hist-h b { font: 700 calc(11px + var(--wfz, 0px)) var(--f-data); color: var(--brass-hi); }
-#wh-sector .px-hist-h em { font: 600 calc(12px + var(--wfz, 0px)) var(--f-engrave); font-style: normal; color: var(--bone); }
+#wh-sector .px-hist-h { display: flex; align-items: center; gap: 7px; }
+#wh-sector .px-hist-h b { font: 700 calc(11px + var(--wfz, 0px)) var(--f-data); color: var(--brass-hi); flex: none; }
+#wh-sector .px-hist-h em { font: 600 calc(12px + var(--wfz, 0px)) var(--f-engrave); font-style: normal; color: var(--bone); min-width: 0; flex: 1; }
+#wh-sector .px-hist-del { margin-left: auto; flex: none; width: 20px; height: 20px; opacity: 0.65; }
+#wh-sector .px-hist-del:hover { opacity: 1; }
+#wh-sector .px-hist-acts { margin-top: 6px; }
 #wh-sector .px-hist small { font-size: calc(10.5px + var(--wfz, 0px)); color: var(--bone-dim); }
 #wh-sector .px-hist small.bad { color: var(--c-e08a8a); }
 

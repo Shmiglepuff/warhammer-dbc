@@ -51,7 +51,7 @@
           {{#each officers as |o|}}
           <div class="ship-officer-row shx-officer{{#if o.missing}} ship-officer-missing{{/if}}{{#if o.occupied}} ship-officer-filled{{/if}}" data-officer-id="{{o.id}}" data-uuid="{{o.uuid}}">
             <span class="ship-officer-grip" draggable="true" data-tooltip="Перетащите, чтобы поменять местами"><i class="fas fa-grip-vertical"></i></span>
-            {{#if o.occupied}}<img class="ship-officer-img ship-officer-open" src="{{o.img}}" data-tooltip="Открыть лист" alt=""/>
+            {{#if o.occupied}}<img class="ship-officer-img ship-officer-open" src="{{o.img}}" data-tooltip="Открыть лист" alt="" loading="lazy" decoding="async"/>
             {{else}}<span class="shx-officer-slot"><i class="fa-solid fa-user-plus"></i></span>{{/if}}
             <div class="shx-officer-main">
               <input class="ship-officer-title" type="text" value="{{o.title}}" data-tooltip="Название должности"/>

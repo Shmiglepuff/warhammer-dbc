@@ -9,7 +9,7 @@ import { DEMON_ALLEGIANCES, DEMON_RANKS, DEMON_FORMS, DEMON_WEAPON_PROPS, DEMON_
          DEMON_LOCI, HERALD_GIFTS, GREATER_GIFTS, favorBudget, veilManifestStep,
          allegianceMeta, formDuration } from "../constants/demon-mechanics.mjs";
 import { infamyContext } from "../apps/infamy-points.mjs";
-import { sceneVeilTotal } from "../apps/veil.mjs";
+import { sceneVeilTotal } from "../helpers/veil-state.mjs";
 import { chatMode, applyChatMode } from "../helpers/utils.mjs";
 import { esc } from "../helpers/html.mjs";
 import { WhDialog as Dialog } from "../helpers/dialog.mjs";

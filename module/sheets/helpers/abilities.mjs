@@ -17,6 +17,7 @@ import { TALENT_MECH }                from "../../constants/talent-mechanics.mjs
 import { splitName }                  from "../../constants/power-colors.mjs";
 import { miracleMetaByName }          from "../../helpers/toad-rules.mjs";
 import { isAeldariBranch }            from "../../constants/aeldari-branches.mjs";
+import { isImperialLoyalist }         from "../../constants/races.mjs";
 
 // Карта «полное имя таланта → тип (папка компендиума)» + порядок типов — для
 // группировки талантов на листе (стр. 62-105). Берётся из индекса компендиума
@@ -205,7 +206,7 @@ export function applyFaithContext(context, actor, system, allItems, needFaith) {
   context.faithHasLore = faithLore;
   const hasFaithItems = allItems.some(i => i.type === "talent"
     && (i.system.specialization === "Чудо Веры" || i.system.specialization === "Молитва Воодушевления"));
-  context.showFaith = system.alignment === "loyalist" && (context.hasTrueFaith || faithLore
+  context.showFaith = isImperialLoyalist(actor) && (context.hasTrueFaith || faithLore
     || !!system.imperialFaith?.tradition || hasFaithItems);
 
   if (!needFaith) return;

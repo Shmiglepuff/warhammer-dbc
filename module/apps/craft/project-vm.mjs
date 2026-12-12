@@ -10,6 +10,7 @@ import {
 import { talentFatigueRules } from "../../constants/talent-mechanics.mjs";
 import { craftIcon } from "../../constants/craft-icons.mjs";
 import { buildBioVM } from "./bio-vm.mjs";
+import { canControlCraftActor, canEditCraftProject } from "./store.mjs";
 
 const CAT_GROUPS = [
   { key: "weapon", label: "Оружие", icon: "firearm",
@@ -132,8 +133,14 @@ export function buildProjectVM(app, proj, qualityShort) {
   const chance = shiftLimit == null ? 0 : Math.max(0, Math.min(100, shiftLimit));
   const toolIdx = CRAFT_TOOLS.findIndex(t => t.key === proj.toolKey);
   const choices = crafterChoices();
+  if (crafter && !choices.some(c => c.id === crafter.id)) {
+    choices.push({ id: crafter.id, name: crafter.name });
+  }
+  const canEdit = canEditCraftProject(proj);
+  const canRoll = Boolean(crafter && canControlCraftActor(crafter));
   return {
     modeKey: proj.mode,
+    canEdit, canRoll,
     limitParts, shiftBars, last, ringDash, ringC: C, chance,
     needleDeg: (-90 + chance * 1.8).toFixed(1),
     shiftsLeft: (() => {

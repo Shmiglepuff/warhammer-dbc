@@ -1,6 +1,6 @@
 // module/constants/bestiary-portraits.mjs
 // Каноничный маппер портретов и круглых VTT-токенов для всех 3200+ записей Кузницы Бестиария.
-// 149 уникальных каноничных архетипов Warhammer 40,000 без фоллбеков и placeholder-заглушек.
+// 150 уникальных каноничных архетипов Warhammer 40,000 без фоллбеков и placeholder-заглушек.
 
 const BASE = "systems/warhammer-dbc/assets/bestiary";
 const P  = (k) => `${BASE}/portraits/${k}.webp`;
@@ -44,12 +44,12 @@ export const BESTIARY_ART_KEYS = [
   "dru_incubus", "dru_haemonculus", "dru_grotesque", "dru_mandrake",
   "ork_boy", "ork_nob", "ork_warboss", "ork_weirdboy", "ork_kommando", "ork_grot", "ork_squiggoth",
   "tau_firewarrior",
-  // Wave 12 — Тау II, Некроны, Лиги Вотанна и Ксенозвери (17)
+  // Wave 12 — Тау II, Некроны, Лиги Вотанна и Ксенозвери (18)
   "tau_battlesuit", "tau_ethereal", "tau_kroot",
   "nec_warrior", "nec_overlord", "nec_destroyer",
   "vot_hearthkyn", "vot_hearthguard", "vot_grimnyr",
   "beast_raptor", "beast_dragon", "beast_treeman", "beast_drukhari",
-  "beast_ambull", "beast_hrud", "beast_enslaver", "beast_jokaero"
+  "beast_ambull", "beast_hrud", "beast_enslaver", "beast_jokaero", "beast_kleppa"
 ];
 
 /** Проверка: является ли текущая картинка заглушкой/плоским символом. */
@@ -214,6 +214,7 @@ export function bestiaryArtKey(record) {
   if (fLow.includes("ксенозвери") || /опасная фауна|древние ксеносы|опасности варпа|wild:/.test(txt) || /^(тролль|великан|зверолюд|обеспамятивший|некрон-пария)/.test(baseN)) {
     if (/поработитель|вампир варпа|enslaver/.test(baseN)) return "beast_enslaver";
     if (/хруд|слинд|мегарахнид/.test(baseN)) return "beast_hrud";
+    if (/клёпп|клепп|kleppa/.test(baseN)) return "beast_kleppa";
     if (/джокаеро|гирринкс/.test(baseN)) return "beast_jokaero";
     if (/ратлинг/.test(baseN)) return "imp_ratling";
     if (/буллгрин|огрин|великан|тролль/.test(baseN)) return "imp_ogryn";

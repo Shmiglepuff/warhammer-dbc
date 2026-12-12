@@ -178,7 +178,7 @@
   <div class="item-section-title">РЕСУРСЫ · изобилие</div>
   <div class="ss-res-grid">
     {{#each cbResources as |o|}}
-    <label class="ss-res" data-tooltip="{{o.cat}} · база + бонус улучшений"><span>{{#if o.icon}}<img class="ss-res-ico" src="{{o.icon}}"/>{{/if}}{{o.label}}{{#if o.bonus}} <em class="ss-res-bonus">+{{o.bonus}}</em>{{/if}}</span>
+    <label class="ss-res" data-tooltip="{{o.cat}} · база + бонус улучшений"><span>{{#if o.icon}}<img class="ss-res-ico" src="{{o.icon}}" loading="lazy" decoding="async"/>{{/if}}{{o.label}}{{#if o.bonus}} <em class="ss-res-bonus">+{{o.bonus}}</em>{{/if}}</span>
       <input type="number" name="system.resources.{{o.key}}" value="{{lookup @root.system.resources o.key}}" min="0" class="wr-input-xs"/></label>
     {{/each}}
   </div>

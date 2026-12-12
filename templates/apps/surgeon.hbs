@@ -135,7 +135,7 @@
       {{#each catalogItems as |it|}}
       <article class="wh-surg-card {{#if it.isOwned}}is-owned{{/if}} {{#if it.disabled}}is-done{{/if}} {{#if it.expanded}}is-expanded{{/if}}" style="--imp-col:{{it.catColor}};" data-hay="{{it.searchHay}}">
         <div class="wh-surg-card-head">
-          <span class="wh-surg-card-ico"><img src="{{it.img}}" alt=""/></span>
+          <span class="wh-surg-card-ico"><img src="{{it.img}}" alt="" loading="lazy" decoding="async"/></span>
           <div class="wh-surg-card-titles">
             <div class="wh-surg-card-name" title="{{it.name}}">{{it.ruName}}</div>
             {{#if it.enName}}<div class="wh-surg-card-en">{{it.enName}}</div>{{/if}}

@@ -24,8 +24,21 @@ const SECTOR_DESC =
   "Отрезанный Великим Разломом клин Восточного Рубежа между Звёздами Сомниум, Внешними Марками Ультима и мёртвой кромкой Звёзд Упырей. Свет Астрономикона сюда не доходит; бывшие имперские ульи и кузни держатся на страхе, клятвах и редких конвоях, а в тенях между рваными течениями варпа охотятся корсары, ксеносы и древние призраки забытых войн.";
 
 const SYS_IMG = "systems/warhammer-dbc/assets/map-icons/system.svg";
+const STAR_CLASS_ICON_FILE = {
+  blackHole:   "star-blackhole.webp",
+  protostar:   "star-protostar.webp",
+  pulsar:      "star-pulsar.webp",
+  neutronStar: "star-pulsar.webp",
+  blueGiant:   "star-blue.webp",
+  whiteStar:   "star-white.webp",
+  whiteDwarf:  "star-white.webp",
+  redDwarf:    "star-red.webp",
+  redGiant:    "star-red.webp",
+  orangeDwarf: "star-orange.webp",
+  flareStar:   "star-orange.webp"
+};
 const starSystemImg = (cls) =>
-  `${HUD_ICON_DIR}/star/${(cls === "blackHole" || cls === "protostar") ? "star-warp.webp" : "star-sun.webp"}`;
+  `${HUD_ICON_DIR}/star/${STAR_CLASS_ICON_FILE[cls] || "star-sun.webp"}`;
 const HOOK_ART = {
   exterior: "systems/warhammer-dbc/assets/sector/locations/twilight-hook/exterior.webp",
   docks:    "systems/warhammer-dbc/assets/sector/locations/twilight-hook/docks.webp",
@@ -134,8 +147,8 @@ const ZONES = [
     name: "Карантин Ордо",
     kind: "hazard",
     poly: [
-      [718, 804], [852, 804], [906, 858], [906, 952],
-      [852, 1006], [718, 1006], [664, 952], [664, 858]
+      [739, 785], [831, 785], [895, 849], [895, 941],
+      [831, 1005], [739, 1005], [675, 941], [675, 849]
     ],
     desc: "Запретная зона вокруг Осуждённого-IX. Автоматические буи Инквизиции до сих пор вещают указ Экстерминатуса и запрет на приближение.",
     gmOnly: false
@@ -746,7 +759,7 @@ export function buildSilenceReachBlueprint() {
     mkSys("condemned_ix", {
       name: "Осуждённый-IX",
       region: "Марка Рэнос",
-      pos: [785, 890],
+      pos: [785, 895],
       isLost: true,
       inhabitants: ["uninhabited"],
       features: ["illOmened", "ruinedEmpire"],

@@ -43,8 +43,8 @@
               <span class="wh-bio-cost">{{{@root.icoShift}}}<b>{{p.bio.hours}}</b> ч</span>
             </div>
             <div class="cwx-cta">
-              <button type="button" class="cg-raw cwx-shift" data-act="bio-cycle" {{#unless p.hasCrafter}}disabled{{/unless}}><span class="hz"></span>{{{@root.icoBio}}}<span>Прогнать цикл (24 ч)</span></button>
-              <button type="button" class="cg-raw cwx-reset" data-act="bio-reset" data-tooltip="Слить чан"><i class="fa-solid fa-trash-can"></i></button>
+              <button type="button" class="cg-raw cwx-shift" data-act="bio-cycle" {{#unless p.canRoll}}disabled{{/unless}}><span class="hz"></span>{{{@root.icoBio}}}<span>Прогнать цикл (24 ч)</span></button>
+              <button type="button" class="cg-raw cwx-reset" data-act="bio-reset" {{#unless p.canEdit}}disabled{{/unless}} data-tooltip="Слить чан"><i class="fa-solid fa-trash-can"></i></button>
             </div>
           </div>
         </div>

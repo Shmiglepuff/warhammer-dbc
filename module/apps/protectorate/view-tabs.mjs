@@ -152,14 +152,19 @@ export function renderProtectorateRightColumn({ D, snap, isGM, contracts, otherC
           </button>`).join("")}</div>` : ""}
       </div>`).join("") : ixNote("В границах Протектората царит покой. Активных кризисов нет.", "call")}
       ${isGM ? `<div class="sx-btns"><button type="button" data-pact="roll-event"><i class="fa-solid fa-dice-d20"></i>Бросить событие (1d100)</button></div>` : ""}`, String(st.crises.length))}
-    ${ixSec("Летопись циклов", st.history.length ? st.history.map(h => `
+    ${ixSec("Летопись циклов", `
+      ${st.history.length ? st.history.map((h, idx) => `
       <div class="px-hist kind-${h.eventKind || "neutral"}">
-        <div class="px-hist-h"><b>Цикл #${h.cycle}</b><em>${esc(h.eventTitle || "")}</em></div>
+        <div class="px-hist-h">
+          <b>Цикл #${h.cycle}</b><em>${esc(h.eventTitle || "")}</em>
+          ${isGM ? `<a class="px-mini bad px-hist-del" data-pact="hist-del" data-idx="${idx}" data-tooltip="Удалить запись из летописи"><i class="fa-solid fa-xmark"></i></a>` : ""}
+        </div>
         ${h.crisisTarget ? `<small>Цель: ${esc(h.crisisTarget)}</small>` : ""}
         ${h.pf != null ? `<small>ФП: ${h.pf} · Порядок: ${h.avgOrder}%${h.completedCount ? ` · Построено: ${h.completedCount}` : ""}</small>` : ""}
         ${h.note ? `<small>${esc(h.note)}</small>` : ""}
         ${h.deficits?.length ? `<small class="bad">Дефицит: ${esc(h.deficits.join(", "))}</small>` : ""}
-      </div>`).join("") : ixNote("Летопись пуста — завершите первый стратегический цикл."), String(st.history.length))}`;
+      </div>`).join("") : ixNote("Летопись пуста — завершите первый стратегический цикл.")}
+      ${isGM && st.history.length ? `<div class="sx-btns px-hist-acts"><button type="button" class="bad" data-pact="hist-clear" data-tooltip="Удалить все записи из Летописи циклов"><i class="fa-solid fa-trash-can"></i>Очистить летопись</button></div>` : ""}`, String(st.history.length))}`;
 
   const tabRules = `
     ${ixSec("Книга Власти — краткий свод", `
@@ -188,6 +193,8 @@ export function renderProtectorateRightColumn({ D, snap, isGM, contracts, otherC
       <div class="sx-btns">
         <button type="button" data-pact="stockpile-edit"><i class="fa-solid fa-boxes-stacked"></i>Править склады</button>
         <button type="button" data-pact="sync-pf"><i class="fa-solid fa-arrows-rotate"></i>Синхр. ФП → Персонажи</button>
+        ${(st.cycleSnapshots?.length || st.cycle > 1) ? `<button type="button" data-pact="rollback-cycle" data-tooltip="Откатить последний завершённый цикл"><i class="fa-solid fa-rotate-left"></i>Откатить цикл</button>` : ""}
+        ${st.history.length ? `<button type="button" class="bad" data-pact="hist-clear" data-tooltip="Удалить все записи из Летописи циклов"><i class="fa-solid fa-trash-can"></i>Очистить летопись</button>` : ""}
       </div>`)}
     ${ixSec("Регионы (субсекторы)", `${regions.map(r => `<div class="px-tag"><span>${esc(r)}</span><a data-pact="reg-del" data-v="${esc(r)}"><i class="fa-solid fa-xmark"></i></a></div>`).join("") || ixNote("Список пуст.")}
       <form class="sx-shipplace" data-pform="reg"><input type="text" name="v" placeholder="Новый регион…"/><button type="submit">Добавить</button></form>`)}

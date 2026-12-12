@@ -1032,7 +1032,7 @@ test("all 40 Priority 3 painted icons (8 Psy + 16 Vehicle + 16 Diverse Planets/S
   assert.equal(VEHICLE_WEAPON_ICON_SLOTS.length, 8);
   assert.equal(VEHICLE_GEAR_ICON_SLOTS.length, 5);
   assert.equal(VEHICLE_TRAIT_ICON_SLOTS.length, 3);
-  assert.equal(STAR_ICON_SLOTS.length, 16);
+  assert.equal(STAR_ICON_SLOTS.length, 23);
 
   for (const [sub, slots] of [
     ["psy", PSY_ICON_SLOTS],
@@ -1113,8 +1113,12 @@ test("Priority 3 resolvers cover Navigator, expanded Psykana, Vehicle weapons/ge
   assert.equal(resolveVehicleTraitIcon({ type: "vehicleTrait", name: "Голополе Эльдар", img: vehSvg, system: { effects: { holoField: true } } }), `${HUD_ICON_DIR}/vehicle/veh-trt-skimmer.webp`);
   assert.equal(resolveVehicleTraitIcon({ type: "vehicleTrait", name: "Демоническая машина", img: vehSvg, system: { effects: { ignoreCrewCrits: true } } }), `${HUD_ICON_DIR}/vehicle/veh-trt-daemon.webp`);
 
-  // All 16 diverse celestial bodies
+  // Diverse celestial bodies & spectral star classes (including classic Black Hole)
   assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Солнце", system: { bodyType: "star" } }), `${HUD_ICON_DIR}/star/star-sun.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Пасть Безмолвия", system: { bodyType: "star", starClass: "blackHole" } }), `${HUD_ICON_DIR}/star/star-blackhole.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Астра-Люкс", system: { bodyType: "star", starClass: "blueGiant" } }), `${HUD_ICON_DIR}/star/star-blue.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Мигающий Череп", system: { bodyType: "star", starClass: "pulsar" } }), `${HUD_ICON_DIR}/star/star-pulsar.webp`);
+  assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Багровый Кокон", system: { bodyType: "star", starClass: "protostar" } }), `${HUD_ICON_DIR}/star/star-protostar.webp`);
   assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Улей Прайм", system: { bodyType: "planet", worldClass: "hive" } }), `${HUD_ICON_DIR}/star/star-hive.webp`);
   assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Марс-Бета", system: { bodyType: "planet", worldClass: "forge" } }), `${HUD_ICON_DIR}/star/star-forge.webp`);
   assert.equal(resolveCelestialBodyIcon({ type: "celestialBody", name: "Ледяной мир", system: { bodyType: "planet", worldEnv: "ice" } }), `${HUD_ICON_DIR}/star/star-ice.webp`);

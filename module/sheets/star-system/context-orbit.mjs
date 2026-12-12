@@ -7,7 +7,7 @@ import {
 } from "../../constants/star-view.mjs";
 import { canComplete } from "../../apps/sector-system.mjs";
 import { buildStarChart, resolveBodyArtImg } from "./context-chart.mjs";
-import { HUD_ICON_DIR } from "../../helpers/hud-icons.mjs";
+import { starAnimSprite } from "../../apps/sector/system-look.mjs";
 import {
   BODY_TYPES, ZONES, STAR_CLASSES, SYSTEM_FEATURES,
   XENOS_SPECIES, RESOURCE_TYPES, RESOURCE_ICONS, INHABITANTS, IMP_CATEGORIES
@@ -17,7 +17,7 @@ import {
 export const STAR_COLOR = Object.freeze({
   yellowDwarf: "#ffd65a", orangeDwarf: "#ffa04d", redDwarf: "#ff6a4d", whiteStar: "#f2f6ff",
   blueGiant: "#7ab8ff", redGiant: "#ff5040", supergiant: "#ffe9a8", whiteDwarf: "#dfe8ff",
-  neutronStar: "#a8e6ff", pulsar: "#9ffbff", blackHole: "#b06cff", flareStar: "#ff9933",
+  neutronStar: "#82d4ee", pulsar: "#74dcf2", blackHole: "#e69a42", flareStar: "#e07828",
   protostar: "#ff7ad0", variable: "#ffcf7a"
 });
 
@@ -183,9 +183,9 @@ export function buildStarSystemContext(sheet, context) {
   const firstStar = stars[0];
   const der = context.derived;
   const rawActorImg = String(actor.img || "").trim();
-  const isDefaultActorImg = !rawActorImg || /mystery-man\.svg|actor-icons\/|icons\/svg\//i.test(rawActorImg);
+  const isDefaultActorImg = !rawActorImg || /mystery-man\.svg|actor-icons\/|icons\/svg\/|\/star\/star-(?:warp|sun)\.webp$/i.test(rawActorImg);
   const reliqImg = isDefaultActorImg
-    ? (firstStar?.system.starClass === "blackHole" ? `${HUD_ICON_DIR}/star/star-warp.webp` : `${HUD_ICON_DIR}/star/star-sun.webp`)
+    ? starAnimSprite(firstStar?.system.starClass || "yellowDwarf")
     : rawActorImg;
   context.ssx = {
     color: STAR_COLOR[firstStar?.system.starClass] || "#ffd65a",

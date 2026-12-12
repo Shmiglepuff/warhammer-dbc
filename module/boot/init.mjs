@@ -1,9 +1,9 @@
 // module/boot/init.mjs — выделено из warhammer-dbc.mjs (рефакторинг 2026-10-26)
 import { refreshEnvWidget, refreshEnvironment } from "../apps/environment.mjs";
 import { registerHooks } from "../hooks.mjs";
-import { refreshSectorDrawer, registerSectorSettings } from "../apps/sector-drawer.mjs";
+import { refreshSectorDrawer, registerSectorSettings } from "../apps/sector/boot.mjs";
 import { refreshVeilOverlay } from "../apps/veil-overlay.mjs";
-import { refreshVeilWindow } from "../apps/veil.mjs";
+import { refreshVeilWindow } from "../apps/veil/boot.mjs";
 import { registerTurnEffects } from "../combat/turn-effects.mjs";
 import { registerAutoCombat } from "../combat/auto-combat.mjs";
 import { registerCommandSystem } from "../combat/command.mjs";
