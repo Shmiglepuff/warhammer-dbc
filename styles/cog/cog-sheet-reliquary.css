@@ -555,6 +555,15 @@ html .application.wh-cog.wh-holo.character .cg-fields:has(> .cg-field:nth-child(
 }
 html .application.wh-cog.wh-holo.character .window-content .cg-field :is(input, select) {
   height: 26px !important;
+  min-height: 26px !important;
+}
+html .application.wh-cog.wh-holo.character .window-content .cg-field .cg-v > button:is(.elite-pick-btn, .subrace-apply-btn) {
+  width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
 }
 
 /* Правый столбец шапки: Судьба и Усталость — компактные кованые лотки */
@@ -1024,12 +1033,17 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65) !important;
   color: var(--cs-ink-hi) !important;
   font-family: var(--cs-f-ui) !important;
-  padding: 1px 6px !important;
+  padding: 0 6px 3px !important;
+  line-height: 1 !important;
   box-sizing: border-box !important;
+}
+html .application.wh-cog.wh-holo.character .window-content textarea {
+  line-height: 1.38 !important;
 }
 html .application.wh-cog.wh-holo.character .window-content input[type="number"] {
   font-family: var(--cs-f-num) !important;
   font-variant-numeric: tabular-nums;
+  padding: 0 6px !important;
   -moz-appearance: textfield;
        appearance: textfield;
 }
@@ -1064,6 +1078,12 @@ html .application.wh-cog.wh-holo.character .window-content :is(
   border-image-width: 3px 5px !important;
   height: 24px !important;
   min-height: 22px !important;
+  line-height: 1 !important;
+  padding: 0 5px 2px !important;
+}
+html .application.wh-cog.wh-holo.character .window-content :is(
+  .char-table-edit, .skills-advance-table, .items-table, .gear-table, .wpx-ammo, .cbx-pa-trance-wrap, .xp-table
+) input[type="number"] {
   padding: 0 5px !important;
 }
 html .application.wh-cog.wh-holo.character .window-content :is(

@@ -476,7 +476,7 @@ export class WarhammerCharacterSheet extends WhActorSheetBase {
     }
     if (need("activeBuffsUI")) bindActiveBuffsUI.call(this, html);
     if (need("minionsUI"))     bindMinionsUI.call(this, html);
-    if (need("relationsUI"))   bindRelationsUI.call(this, html);
+    if (!onlyTab || need("relationsUI")) bindRelationsUI.call(this, html);
 
     if (!this.isEditable) return;
 

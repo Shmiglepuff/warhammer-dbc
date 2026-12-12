@@ -45,6 +45,14 @@ export function buildRelationsContext(actor, sheet = null) {
       otherFaction: other.faction,
       otherSub: [other.role, other.faction].filter(Boolean).join(" · "),
       otherIsParty: other.isParty,
+      otherScope: other.knownScope,
+      otherIsVisible: other.knownScope !== "none",
+      canQuickVis: isGM && !other.isParty,
+      quickVisTip: other.knownScope === "all"
+        ? "НПС виден всем игрокам (клик — скрыть)"
+        : (other.knownScope === "selected"
+          ? `НПС виден ${other.allowedActorIds.length} ПК (клик — открыть всем)`
+          : "НПС скрыт от игроков (клик — открыть всем)"),
       otherPublicNote: other.publicNote,
       canOpenSheet: other.canOpenSheet,
       status: other.status,
@@ -94,6 +102,9 @@ export function buildRelationsContext(actor, sheet = null) {
       count: countByKind[k.key] || 0,
       active: k.key === activeFilter
     })),
+    activeKindFilters: RELATION_KINDS
+      .map(k => ({ ...k, count: countByKind[k.key] || 0, active: k.key === activeFilter }))
+      .filter(k => !cards.length || k.count > 0 || k.active),
     canAdd,
     availableTargetsCount: targets.length,
     isNpcSelf,

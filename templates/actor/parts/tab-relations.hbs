@@ -42,7 +42,7 @@
 
     <div class="rel-filters">
       <button type="button" class="cg-raw rel-flt {{#if (eq relations.activeFilter 'all')}}is-on{{/if}}" data-rel-filter="all">Все <em>{{relations.total}}</em></button>
-      {{#each relations.kindFilters as |k|}}
+      {{#each relations.activeKindFilters as |k|}}
       <button type="button" class="cg-raw rel-flt {{#if k.active}}is-on{{/if}}" data-rel-filter="{{k.key}}" style="--rk:{{k.color}}">
         <i class="fa-solid {{k.icon}}" aria-hidden="true"></i><span>{{k.label}}</span>{{#if k.count}}<em>{{k.count}}</em>{{/if}}
       </button>
@@ -55,7 +55,7 @@
       <article class="rel-card {{#if c.gmHidden}}is-secret{{/if}} {{#if c.hiddenByFilter}}is-filtered-out{{/if}} st-{{c.status}}" data-link-id="{{c.id}}" data-other-id="{{c.otherId}}" data-kind="{{c.kind}}" style="--rk:{{c.kindColor}}">
         <div class="rel-card-top">
           <button type="button" class="cg-raw rel-card-open rel-avatar" data-rel-open="{{c.otherId}}" data-can-sheet="{{#if c.canOpenSheet}}1{{else}}0{{/if}}" data-tooltip="{{#if c.canOpenSheet}}Открыть лист «{{c.otherName}}»{{else}}Открыть досье «{{c.otherName}}»{{/if}}">
-            <img src="{{c.otherImg}}" alt="" loading="lazy" decoding="async"/>
+            <img src="{{c.otherImg}}" alt="" decoding="async"/>
             {{#if c.otherIsParty}}<span class="rel-av-party" data-tooltip="Сопартиец"><i class="fa-solid fa-star"></i></span>{{/if}}
             {{#if c.showStatusBadge}}<span class="rel-av-st" style="--stc:{{c.statusColor}}" data-tooltip="{{c.statusLabel}}"><i class="fa-solid {{c.statusIcon}}"></i></span>{{/if}}
           </button>
@@ -72,6 +72,9 @@
           </div>
 
           <div class="rel-card-tools">
+            {{#if c.canQuickVis}}
+            <button type="button" class="cg-raw rel-ico-btn {{#if c.otherIsVisible}}is-vis-on{{else}}is-vis-off{{/if}}" data-rel-act="npc-quick-vis" data-other-id="{{c.otherId}}" data-tooltip="{{c.quickVisTip}}"><i class="fa-solid {{#if c.otherIsVisible}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></button>
+            {{/if}}
             <button type="button" class="cg-raw rel-ico-btn rel-open-graph" data-rel-act="graph-edge" data-link-id="{{c.id}}" data-tooltip="Показать на графе связей"><i class="fa-solid fa-diagram-project"></i></button>
             {{#if c.canEdit}}
             <button type="button" class="cg-raw rel-ico-btn" data-rel-act="edit" data-link-id="{{c.id}}" data-tooltip="Редактировать связь"><i class="fa-solid fa-pen"></i></button>

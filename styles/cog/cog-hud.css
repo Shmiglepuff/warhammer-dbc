@@ -642,16 +642,21 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
 .whx-sock-bot.is-dim { opacity: 0.85; font: 600 9.5px/1.15 var(--f-label); letter-spacing: 0.08em; color: var(--hud-label); }
 
 /* Всплывающая панель оружия (имя, урон, ВСЕ хваты 1р/2р/Об/Бл/Кл/Мх, профили, приклад) */
+.whx-socket:hover,
+.whx-socket:focus-within,
+.whx-socket.is-pop-open {
+  z-index: 24;
+}
 .whx-sock-pop {
   display: none;
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 12px);
+  bottom: calc(100% + 44px);
   transform: translateX(-50%);
   min-width: 232px;
   max-width: 288px;
   padding: 8px 9px;
-  z-index: 16;
+  z-index: 26;
   border-radius: 3px;
   border: 1px solid color-mix(in srgb, var(--brass) 64%, #000);
   background:
@@ -662,13 +667,23 @@ html.wh-theme-chaos.wh-accent-nurgle .whx-stage {
   flex-direction: column;
   gap: 6px;
 }
+.whx-socket.is-main .whx-sock-pop {
+  left: auto;
+  right: -2px;
+  transform: none;
+}
+.whx-socket.is-off .whx-sock-pop {
+  left: -2px;
+  right: auto;
+  transform: none;
+}
 .whx-sock-pop::after {
   content: "";
   position: absolute;
-  left: -18px;
-  right: -18px;
+  left: -14px;
+  right: -14px;
   top: 100%;
-  height: 24px;
+  height: 54px;
 }
 .whx-socket:hover .whx-sock-pop,
 .whx-socket:focus-within .whx-sock-pop,

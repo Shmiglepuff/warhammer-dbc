@@ -11,6 +11,7 @@ import { computeGraphLayout } from "../module/apps/relations/layout.mjs";
 import {
   NS,
   RELATIONS_SETTING,
+  resolveActorPortrait,
   loadRelationsRegistry,
   getVisibleRegistry,
   getLinkableTargetsFor,
@@ -25,15 +26,60 @@ import { HOT_TEMPLATES, RARE_ACTOR_TABS } from "../module/helpers/template-loade
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
-test("relations constants cover all 7 kinds, 4 NPC statuses, and -3..+3 trust scale", () => {
-  assert.equal(RELATION_KINDS.length, 7);
-  assert.equal(NPC_STATUSES.length, 4);
+test("relations constants cover all 15 kinds, 8 NPC statuses, and -3..+3 trust scale", () => {
+  assert.equal(RELATION_KINDS.length, 15);
+  assert.equal(NPC_STATUSES.length, 8);
   assert.equal(TRUST_SCALE.length, 7);
+  const kindKeys = new Set(RELATION_KINDS.map(k => k.key));
+  for (const k of ["ally", "brotherhood", "romance", "family", "mentor", "patron", "vassal", "bond", "debt", "contact", "neutral", "suspicion", "rival", "betrayer", "enemy"]) {
+    assert.ok(kindKeys.has(k), `missing relation kind ${k}`);
+  }
+  for (const k of RELATION_KINDS) {
+    assert.ok(!k.short.endsWith("."), `relation kind ${k.key} short label must not be abbreviated (got ${k.short})`);
+  }
+  const statusKeys = new Set(NPC_STATUSES.map(s => s.key));
+  for (const s of ["alive", "wounded", "captive", "hiding", "corrupted", "missing", "unknown", "dead"]) {
+    assert.ok(statusKeys.has(s), `missing NPC status ${s}`);
+  }
   assert.equal(formatTrustSigned(2), "+2");
   assert.equal(formatTrustSigned(-3), "−3");
   assert.equal(formatTrustSigned(0), "0");
   assert.equal(trustLabel(3), "Беззаветная верность");
   assert.equal(trustLabel(-3), "Кровная вражда");
+});
+
+test("resolveActorPortrait skips stock mystery-man, falls back to prototypeToken/scene token/snapshot", () => {
+  const prevCanvas = globalThis.canvas;
+  try {
+    globalThis.canvas = {
+      tokens: {
+        placeables: [
+          { document: { actorId: "aScene", texture: { src: "tokens/inquisitor.webp" } } }
+        ]
+      }
+    };
+    // 1. Custom actor.img takes priority
+    assert.equal(
+      resolveActorPortrait({ id: "a1", img: "portraits/hero.webp", prototypeToken: { texture: { src: "tok.webp" } } }),
+      "portraits/hero.webp"
+    );
+    // 2. Stock mystery-man.svg falls back to prototypeToken.texture.src
+    assert.equal(
+      resolveActorPortrait({ id: "a2", img: "icons/svg/mystery-man.svg", prototypeToken: { texture: { src: "tokens/marine.webp" } } }),
+      "tokens/marine.webp"
+    );
+    // 3. Stock img & stock prototypeToken fall back to active scene token texture
+    assert.equal(
+      resolveActorPortrait({ id: "aScene", img: "icons/svg/mystery-man.svg", prototypeToken: { texture: { src: "icons/svg/mystery-man.svg" } } }),
+      "tokens/inquisitor.webp"
+    );
+    // 4. Null actor preserves knownNpc snapshot fallbackImg instead of overwriting with mystery-man
+    assert.equal(resolveActorPortrait(null, "portraits/saved-npc.webp"), "portraits/saved-npc.webp");
+    // 5. Completely empty falls back to default placeholder
+    assert.equal(resolveActorPortrait(null, ""), "icons/svg/mystery-man.svg");
+  } finally {
+    globalThis.canvas = prevCanvas;
+  }
 });
 
 test("relations store enforces Known NPCs access, hides GM secrets from players, and syncs bidirectionally", async () => {
@@ -216,4 +262,47 @@ test("Relations tab wiring keeps HOT_TEMPLATES <= 15, HBS < 300 LOC, and registe
   }
   const cssIndex = fs.readFileSync(path.join(ROOT, "styles/warhammer-dbc.css"), "utf8");
   assert.match(cssIndex, /cog\/cog-relations\.css/);
+
+  // 1. Вкладка связей не протекает в «Показатели» и другие вкладки
+  const relCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-relations.css"), "utf8");
+  assert.match(relCss, /\.rel-tab:not\(\.active\)\s*\{\s*display:\s*none\s*!important;/);
+  assert.match(relCss, /\.rel-tab\.active\s*\{[\s\S]*?display:\s*flex;/);
+
+  // 2. Чёткий нативный зум графа и подписи рёбер, жёстко закреплённые внутри SVG <g class="rg-edge">
+  const graphHbs = fs.readFileSync(path.join(ROOT, "templates/apps/relations-graph.hbs"), "utf8");
+  const tabHbs = fs.readFileSync(path.join(ROOT, "templates/actor/parts/tab-relations.hbs"), "utf8");
+  const charSheetHbs = fs.readFileSync(path.join(ROOT, "templates/actor/character-sheet.hbs"), "utf8");
+  const actorSheetJs = fs.readFileSync(path.join(ROOT, "module/sheets/actor-sheet.mjs"), "utf8");
+  const hudCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-hud.css"), "utf8");
+  assert.match(graphHbs, /class="rg-svg-world"/);
+  assert.match(graphHbs, /class="rg-elbl-g"/);
+  assert.doesNotMatch(graphHbs, /class="rg-edge-labels"/);
+  assert.match(graphHbs, /--rg-z:/);
+  assert.doesNotMatch(graphHbs, /loading="lazy"/);
+  assert.doesNotMatch(tabHbs, /loading="lazy"/);
+  assert.match(relCss, /\.rg-elbl-g\s*\{[\s\S]*?pointer-events:\s*all;/);
+
+  // 2b. В листе персонажа кнопка «СВЯЗИ» сразу открывает Граф без дублирующей вкладки «Досье связей»
+  assert.match(charSheetHbs, /<a class="item rel-open-graph" data-rel-act="graph"/);
+  assert.doesNotMatch(charSheetHbs, /tab-relations\.hbs/);
+  assert.match(actorSheetJs, /if \(!onlyTab \|\| need\("relationsUI"\)\) bindRelationsUI\.call\(this, html\);/);
+
+  // 2c. Всплывающая панель оружия в HUD поднята выше шильдика WS/BS и разведена от центрального портрета
+  assert.match(hudCss, /\.whx-sock-pop\s*\{[\s\S]*?bottom:\s*calc\(100%\s*\+\s*44px\);/);
+  assert.match(hudCss, /\.whx-socket\.is-main \.whx-sock-pop\s*\{[\s\S]*?right:\s*-2px;/);
+  assert.match(hudCss, /\.whx-socket\.is-off \.whx-sock-pop\s*\{[\s\S]*?left:\s*-2px;/);
+
+  // 3. Быстрое переключение видимости НПС в 1 клик (диалог, граф, лист персонажа)
+  const dialogsJs = fs.readFileSync(path.join(ROOT, "module/apps/relations/dialogs.mjs"), "utf8");
+  const graphJs = fs.readFileSync(path.join(ROOT, "module/apps/relations-graph.mjs"), "utf8");
+  const listenerJs = fs.readFileSync(path.join(ROOT, "module/sheets/character/listeners/relations.mjs"), "utf8");
+  assert.match(dialogsJs, /data-qvis=/);
+  assert.match(graphHbs, /data-act="node-scope"/);
+  assert.match(graphJs, /\[data-act=node-scope\]/);
+  assert.match(tabHbs, /data-rel-act="npc-quick-vis"/);
+  assert.match(listenerJs, /npc-quick-vis/);
+
+  // 4. Вертикальная центровка однострочных полей и селектов в шапке листа
+  const reqCss = fs.readFileSync(path.join(ROOT, "styles/cog/cog-sheet-reliquary.css"), "utf8");
+  assert.match(reqCss, /line-height:\s*1\s*!important;/);
 });

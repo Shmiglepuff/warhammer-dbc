@@ -41,20 +41,20 @@
 
     <div class="rg-filters">
       <button type="button" class="cg-raw rg-pill {{#if (eq kindFilter 'all')}}is-on{{/if}}" data-kind="all">Все</button>
-      {{#each kindFilters as |k|}}
+      {{#each activeKindFilters as |k|}}
       <button type="button" class="cg-raw rg-pill {{#if k.active}}is-on{{/if}}" data-kind="{{k.key}}" style="--rk:{{k.color}}">
-        <i class="fa-solid {{k.icon}}" aria-hidden="true"></i><span>{{k.label}}</span>
+        <i class="fa-solid {{k.icon}}" aria-hidden="true"></i><span>{{k.label}}</span>{{#if k.count}}<em>{{k.count}}</em>{{/if}}
       </button>
       {{/each}}
     </div>
   </header>
 
   <div class="rg-body">
-    <section class="rg-viewport" tabindex="0">
+    <section class="rg-viewport" tabindex="0" style="--rg-z:{{zoom}}">
       <div class="rg-grid-bg" aria-hidden="true"></div>
       {{#if hasNodes}}
-      <div class="rg-stage" style="transform:translate3d({{panX}}px,{{panY}}px,0) scale({{zoom}})">
-        <svg class="rg-edges" width="1" height="1" overflow="visible">
+      <div class="rg-stage">
+        <svg class="rg-edges" width="100%" height="100%" overflow="visible">
           <defs>
             {{#each kindFilters as |k|}}
             <marker id="rg-arr-{{k.key}}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -62,31 +62,28 @@
             </marker>
             {{/each}}
           </defs>
-          {{#each edges as |e|}}
-          <g class="rg-edge {{#if e.selected}}is-sel{{/if}} {{#if e.dimmed}}is-dim{{/if}} {{#if e.gmHidden}}is-secret{{/if}}" data-edge-id="{{e.id}}" data-from="{{e.fromId}}" data-to="{{e.toId}}">
-            <path class="rg-edge-hit" d="{{e.path}}"/>
-            <path class="rg-edge-line" d="{{e.path}}" stroke="{{e.color}}" stroke-width="{{e.strokeW}}" {{#if e.gmHidden}}stroke-dasharray="7 5"{{/if}} {{#unless e.mutual}}marker-end="url(#rg-arr-{{e.kind}})"{{/unless}}/>
+          <g class="rg-svg-world" transform="translate({{panX}} {{panY}}) scale({{zoom}})">
+            {{#each edges as |e|}}
+            <g class="rg-edge {{#if e.selected}}is-sel{{/if}} {{#if e.dimmed}}is-dim{{/if}} {{#if e.gmHidden}}is-secret{{/if}}" data-edge-id="{{e.id}}" data-from="{{e.fromId}}" data-to="{{e.toId}}" data-tooltip="{{e.tip}}">
+              <path class="rg-edge-hit" d="{{e.path}}"/>
+              <path class="rg-edge-line" d="{{e.path}}" stroke="{{e.color}}" stroke-width="{{e.strokeW}}" {{#if e.gmHidden}}stroke-dasharray="7 5"{{/if}} {{#unless e.mutual}}marker-end="url(#rg-arr-{{e.kind}})"{{/unless}}/>
+              <g class="rg-elbl-g" transform="translate({{e.mx}} {{e.my}})" style="pointer-events:all;cursor:pointer">
+                <g class="rg-elbl-scale" transform="scale({{../invEdgeScale}})">
+                  <rect class="rg-elbl-bg" x="{{e.pillX}}" y="-12" width="{{e.pillW}}" height="24" rx="4" fill="#080c14" fill-opacity="0.96" stroke="{{e.color}}" stroke-width="1.25" {{#if e.gmHidden}}stroke-dasharray="4 3"{{/if}}/>
+                  <text class="rg-elbl-tx" x="0" y="0.5" text-anchor="middle" dominant-baseline="central" fill="{{#if e.gmHidden}}#f3c86a{{else}}#f4f1e8{{/if}}" font-family="'WH Oswald', sans-serif" font-size="11.5" font-weight="600">{{e.svgLabel}}{{#if e.trustBadge}} <tspan class="rg-elbl-tr" fill="{{e.color}}" font-weight="700">{{e.trustBadge}}</tspan>{{/if}}</text>
+                </g>
+              </g>
+            </g>
+            {{/each}}
           </g>
-          {{/each}}
         </svg>
-
-        <div class="rg-edge-labels">
-          {{#each edges as |e|}}
-          <button type="button" class="cg-raw rg-elbl {{#if e.selected}}is-sel{{/if}} {{#if e.dimmed}}is-dim{{/if}} {{#if e.gmHidden}}is-secret{{/if}}"
-            data-edge-id="{{e.id}}" style="left:{{e.mx}}px;top:{{e.my}}px;--rk:{{e.color}}" data-tooltip="{{e.tip}}">
-            {{#if e.gmHidden}}<i class="fa-solid fa-eye-slash"></i>{{/if}}
-            <span>{{e.pillText}}</span>
-            {{#if e.trustBadge}}<em>{{e.trustBadge}}</em>{{/if}}
-          </button>
-          {{/each}}
-        </div>
 
         <div class="rg-nodes">
           {{#each nodes as |n|}}
           <div class="rg-node {{#if n.isParty}}is-party{{/if}} {{#if n.selected}}is-sel{{/if}} {{#if n.isFocus}}is-focus{{/if}} {{#if n.dimmed}}is-dim{{/if}} {{#if n.connectSource}}is-conn-src{{/if}} st-{{n.status}}"
-            data-node-id="{{n.id}}" style="left:{{n.x}}px;top:{{n.y}}px">
+            data-node-id="{{n.id}}" data-wx="{{n.x}}" data-wy="{{n.y}}" style="transform:translate3d({{n.sx}}px,{{n.sy}}px,0) translate(-50%,-50%)">
             <div class="rg-node-orb">
-              <img src="{{n.img}}" alt="" draggable="false" loading="lazy" decoding="async"/>
+              <img src="{{n.img}}" alt="" draggable="false" decoding="async"/>
               {{#if n.isParty}}<span class="rg-node-crown" data-tooltip="Персонаж игрока"><i class="fa-solid fa-star"></i></span>{{/if}}
               {{#if n.statusBadge}}<span class="rg-node-st" style="--stc:{{n.statusColor}}" data-tooltip="{{n.statusLabel}}"><i class="fa-solid {{n.statusIcon}}"></i></span>{{/if}}
               {{#if n.showGmLock}}<span class="rg-node-lock" data-tooltip="Скрыт от игроков"><i class="fa-solid fa-eye-slash"></i></span>{{/if}}
@@ -104,7 +101,7 @@
       <div class="rg-empty">
         <i class="fa-solid fa-diagram-project" aria-hidden="true"></i>
         <b>Паутина связей пока пуста</b>
-        <p>{{#if isGM}}Добавьте связи во вкладке «Связи» персонажа или откройте знакомых НПС кнопкой «Знакомые НПС» сверху.{{else}}Добавьте связи со знакомыми НПС или сопартийцами во вкладке «Связи» вашего персонажа.{{/if}}</p>
+        <p>{{#if isGM}}Перетащите персонажей из списка Актёров прямо на схему или откройте знакомых НПС кнопкой «Знакомые НПС» сверху.{{else}}Нажмите «Связать» сверху, чтобы соединить вашего персонажа с сопартийцами или знакомыми НПС.{{/if}}</p>
       </div>
       {{/if}}
 
@@ -120,7 +117,7 @@
       {{#if selectedNode}}
       <div class="rg-insp-box">
         <div class="rg-insp-hero">
-          <img class="rg-insp-img st-{{selectedNode.status}}" src="{{selectedNode.img}}" alt="" loading="lazy" decoding="async"/>
+          <img class="rg-insp-img st-{{selectedNode.status}}" src="{{selectedNode.img}}" alt="" decoding="async"/>
           <div class="rg-insp-meta">
             <h3>{{selectedNode.name}}</h3>
             {{#if selectedNode.role}}<div class="rg-insp-role">{{selectedNode.role}}</div>{{/if}}
@@ -135,6 +132,17 @@
 
         {{#if selectedNode.publicNote}}
         <div class="rg-insp-note">{{selectedNode.publicNote}}</div>
+        {{/if}}
+
+        {{#if selectedNode.canManageKnown}}
+        <div class="rg-insp-vis">
+          <span class="rg-insp-h">Видимость НПС для игроков</span>
+          <div class="rg-vis-row">
+            <button type="button" class="cg-raw rg-vis-btn {{#if (eq selectedNode.knownScope 'none')}}is-on{{/if}}" data-act="node-scope" data-nid="{{selectedNode.id}}" data-scope="none" data-tooltip="Скрыть НПС от игроков"><i class="fa-solid fa-eye-slash"></i> Скрыт</button>
+            <button type="button" class="cg-raw rg-vis-btn {{#if (eq selectedNode.knownScope 'all')}}is-on{{/if}}" data-act="node-scope" data-nid="{{selectedNode.id}}" data-scope="all" data-tooltip="Открыть досье НПС всем игрокам в 1 клик"><i class="fa-solid fa-eye"></i> Всем</button>
+            <button type="button" class="cg-raw rg-vis-btn {{#if (eq selectedNode.knownScope 'selected')}}is-on{{/if}}" data-act="known-one" data-nid="{{selectedNode.id}}" data-tooltip="Выбрать конкретных ПК и заполнить публичное досье"><i class="fa-solid fa-sliders"></i> Выбр.{{#if selectedNode.allowedCount}} ({{selectedNode.allowedCount}}){{/if}}</button>
+          </div>
+        </div>
         {{/if}}
 
         <div class="rg-insp-acts">
@@ -159,7 +167,7 @@
           <div class="rg-insp-list">
             {{#each selectedNode.links as |l|}}
             <div class="rg-insp-row" data-edge-id="{{l.id}}">
-              <img src="{{l.otherImg}}" alt="" loading="lazy" decoding="async"/>
+              <img src="{{l.otherImg}}" alt="" decoding="async"/>
               <div class="rg-insp-rtx">
                 <b>{{l.otherName}}</b>
                 <small style="color:{{l.color}}">{{l.kindLabel}}{{#if l.label}} · {{l.label}}{{/if}}</small>
@@ -177,11 +185,11 @@
       <div class="rg-insp-box">
         <div class="rg-edge-pair">
           <button type="button" class="cg-raw rg-pair-node" data-act="sel-node" data-nid="{{selectedEdge.fromId}}">
-            <img src="{{selectedEdge.fromImg}}" alt="" loading="lazy" decoding="async"/><span>{{selectedEdge.fromName}}</span>
+            <img src="{{selectedEdge.fromImg}}" alt="" decoding="async"/><span>{{selectedEdge.fromName}}</span>
           </button>
           <span class="rg-pair-sep" style="color:{{selectedEdge.color}}"><i class="fa-solid {{#if selectedEdge.mutual}}fa-arrows-left-right{{else}}fa-arrow-right{{/if}}"></i></span>
           <button type="button" class="cg-raw rg-pair-node" data-act="sel-node" data-nid="{{selectedEdge.toId}}">
-            <img src="{{selectedEdge.toImg}}" alt="" loading="lazy" decoding="async"/><span>{{selectedEdge.toName}}</span>
+            <img src="{{selectedEdge.toImg}}" alt="" decoding="async"/><span>{{selectedEdge.toName}}</span>
           </button>
         </div>
 

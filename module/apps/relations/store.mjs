@@ -56,8 +56,66 @@ function _clampCoord(v) {
   return Math.max(-4000, Math.min(4000, Math.round(n)));
 }
 
-function _actorImg(actor) {
-  return _safeStr(actor?.img || actor?.prototypeToken?.texture?.src || "", 320, "icons/svg/mystery-man.svg");
+const DEFAULT_ACTOR_IMG = "icons/svg/mystery-man.svg";
+const STOCK_IMG_RE = /(?:^|\/)(?:icons\/svg\/|mystery-man|steve\.svg)/i;
+
+function _isCustomImg(src) {
+  const s = typeof src === "string" ? src.trim() : "";
+  return Boolean(s && !STOCK_IMG_RE.test(s));
+}
+
+function _sceneTokenImgForActor(actor) {
+  if (!actor?.id) return "";
+  try {
+    const activeTok = actor.getActiveTokens?.()?.[0];
+    const src1 = activeTok?.document?.ring?.subject?.texture || activeTok?.document?.texture?.src || activeTok?.texture?.src || "";
+    if (_isCustomImg(src1)) return src1.trim();
+  } catch { /* ignore */ }
+  try {
+    const placeables = globalThis.canvas?.tokens?.placeables ?? [];
+    for (const p of placeables) {
+      const doc = p?.document || p;
+      if (doc?.actorId !== actor.id) continue;
+      const src = doc?.ring?.subject?.texture || doc?.texture?.src || "";
+      if (_isCustomImg(src)) return src.trim();
+    }
+  } catch { /* ignore */ }
+  try {
+    const sc = globalThis.game?.scenes?.viewed || globalThis.game?.scenes?.active || globalThis.canvas?.scene;
+    const toks = sc?.tokens?.contents ?? sc?.tokens ?? [];
+    for (const t of toks) {
+      if (t?.actorId !== actor.id) continue;
+      const src = t?.ring?.subject?.texture || t?.texture?.src || "";
+      if (_isCustomImg(src)) return src.trim();
+    }
+  } catch { /* ignore */ }
+  return "";
+}
+
+/**
+ * Надёжно подбирает портрет персонажа/НПС:
+ * приоритет: кастомный портрет актёра → субъект Dynamic Ring → текстура prototypeToken → токен на сцене → сохранённый снимок → дефолт.
+ */
+export function resolveActorPortrait(actor, fallbackImg = "") {
+  const candidates = [
+    actor?.img,
+    actor?.prototypeToken?.ring?.subject?.texture,
+    actor?.prototypeToken?.texture?.src,
+    _sceneTokenImgForActor(actor),
+    fallbackImg
+  ];
+  for (const c of candidates) {
+    if (_isCustomImg(c)) return _safeStr(c, 1024, DEFAULT_ACTOR_IMG);
+  }
+  for (const c of candidates) {
+    const s = _safeStr(c, 1024, "");
+    if (s) return s;
+  }
+  return DEFAULT_ACTOR_IMG;
+}
+
+function _actorImg(actor, fallbackImg = "") {
+  return resolveActorPortrait(actor, fallbackImg);
 }
 
 function _isPartyActor(actor) {
@@ -93,11 +151,11 @@ export function sanitizeKnownNpc(raw, { actor = null, existing = null } = {}) {
     120,
     "Неизвестный"
   );
-  const img = _safeStr(
-    ("img" in src && src.img) ? src.img : (_actorImg(actor) || existing?.img || "icons/svg/mystery-man.svg"),
-    320,
-    "icons/svg/mystery-man.svg"
-  );
+  const srcImg = ("img" in src && typeof src.img === "string") ? src.img.trim() : "";
+  const explicitOverride = Boolean(srcImg && srcImg !== existing?.img && _isCustomImg(srcImg));
+  const img = explicitOverride
+    ? _safeStr(srcImg, 1024, DEFAULT_ACTOR_IMG)
+    : resolveActorPortrait(actor, existing?.img || srcImg);
 
   return {
     actorId,
@@ -315,10 +373,11 @@ export function getLinkableTargetsFor(fromActorId, registry = loadRelationsRegis
     if (!kn || added.has(kn.actorId)) continue;
     if (!isNpcKnownToActor(kn, fromActorId, user)) continue;
     added.add(kn.actorId);
+    const knActor = g?.actors?.get?.(kn.actorId) || null;
     out.push({
       id: kn.actorId,
       name: kn.name,
-      img: kn.img,
+      img: resolveActorPortrait(knActor, kn.img),
       role: kn.role,
       faction: kn.faction,
       status: kn.status,
@@ -366,8 +425,12 @@ export function resolveNodeProfile(actorId, registry = loadRelationsRegistry(), 
   const isGM = Boolean(user?.isGM);
   const canOpenSheet = Boolean(actor && (isGM || hasOwnerPerm(actor, user) || actor.testUserPermission?.(user, "OBSERVER")));
   const isParty = Boolean(actor && _isPartyActor(actor));
+  const isKnownVisible = Boolean(kn && isNpcKnownToActor(kn, "", user));
+  const canReadActorVisual = Boolean(isGM || canOpenSheet || isParty || isKnownVisible);
   const name = (isGM || canOpenSheet || isParty) ? (actor?.name || kn?.name || "Неизвестный") : (kn?.name || actor?.name || "Неизвестный");
-  const img = (isGM || canOpenSheet || isParty) ? (_actorImg(actor) || kn?.img || "icons/svg/mystery-man.svg") : (kn?.img || "icons/svg/mystery-man.svg");
+  const img = canReadActorVisual
+    ? resolveActorPortrait(actor, kn?.img || "")
+    : resolveActorPortrait(null, kn?.img || "");
   return {
     id: actorId,
     name,
@@ -592,12 +655,12 @@ export async function saveRelationsLayout(positions, { reset = false, removeNode
 export async function syncKnownNpcActorSnapshot(actor, changes = {}) {
   const g = globalThis.game;
   if (!actor || !g?.user?.isGM || (g.users?.activeGM && g.user !== g.users.activeGM)) return;
-  if (!("name" in changes || "img" in changes)) return;
+  if (!("name" in changes || "img" in changes || "prototypeToken" in changes)) return;
   const reg = loadRelationsRegistry();
   const prev = reg.knownNpcs[actor.id];
   if (!prev) return;
   const nextName = _safeStr(actor.name || prev.name, 120, prev.name);
-  const nextImg = _actorImg(actor) || prev.img;
+  const nextImg = resolveActorPortrait(actor, prev.img);
   if (nextName === prev.name && nextImg === prev.img) return;
   await setKnownNpc({ ...prev, name: nextName, img: nextImg });
 }

@@ -2,13 +2,21 @@
 // Константы и чистые хелперы системы связей между персонажами и НПС (Warhammer DBC).
 
 export const RELATION_KINDS = Object.freeze([
-  { key: "ally",    label: "Союзник",     short: "Союз",   color: "#4ed69a", icon: "fa-handshake",      desc: "Надёжный соратник или верный боевой товарищ." },
-  { key: "patron",  label: "Покровитель", short: "Покр.",  color: "#e6b85c", icon: "fa-crown",          desc: "Влиятельная фигура, заказчик, наставник или лорд." },
-  { key: "contact", label: "Контакт",     short: "Конт.",  color: "#69b8ff", icon: "fa-eye",            desc: "Информатор, торговец, связной или полезное знакомство." },
-  { key: "bond",    label: "Узы / Свита", short: "Узы",    color: "#c286ff", icon: "fa-link",           desc: "Кровное родство, клятва, личная верность или общая тайна." },
-  { key: "neutral", label: "Нейтрал",     short: "Нейтр.", color: "#9aa8bd", icon: "fa-scale-balanced", desc: "Деловые или неопределённые отношения без перевеса." },
-  { key: "rival",   label: "Соперник",    short: "Сопер.", color: "#f0944d", icon: "fa-bolt",           desc: "Конкурент, недоверие, спор интересов или натянутый союз." },
-  { key: "enemy",   label: "Враг",        short: "Враг",   color: "#e85454", icon: "fa-skull",          desc: "Открытая вражда, кровная месть или смертельная угроза." }
+  { key: "ally",        label: "Союзник",            short: "Союзник",     color: "#4ed69a", icon: "fa-handshake",         desc: "Надёжный соратник или верный боевой товарищ." },
+  { key: "brotherhood", label: "Братство / Клятва",  short: "Братство",    color: "#38d9c0", icon: "fa-shield-halved",     desc: "Боевое братство, клятва крови или нерушимый обет верности." },
+  { key: "romance",     label: "Привязанность",      short: "Любовь",      color: "#f06ea8", icon: "fa-heart",             desc: "Романтическая связь, страсть или глубокая личная привязанность." },
+  { key: "family",      label: "Родство / Династия", short: "Родство",     color: "#d4a2ff", icon: "fa-sitemap",           desc: "Кровные узы, благородный дом, клан или династическая линия." },
+  { key: "mentor",      label: "Наставник / Ученик", short: "Наставник",   color: "#5cc8ff", icon: "fa-graduation-cap",    desc: "Учитель, духовник, магистр ордена или воспитанник." },
+  { key: "patron",      label: "Покровитель / Лорд", short: "Покровитель", color: "#e6b85c", icon: "fa-crown",             desc: "Влиятельная фигура, заказчик, инквизитор или сюзерен." },
+  { key: "vassal",      label: "Свита / Подчинённый",short: "Свита",       color: "#b5c96b", icon: "fa-user-shield",       desc: "Вассал, телохранитель, слуга или член личной свиты." },
+  { key: "bond",        label: "Тайный сговор",      short: "Сговор",      color: "#b87cff", icon: "fa-link",              desc: "Общая тайна, запретный пакт, компромат или негласный союз." },
+  { key: "debt",        label: "Долг / Контракт",    short: "Долг",        color: "#f2cc59", icon: "fa-coins",             desc: "Долг жизни, вексель, неоплаченная услуга или деловой контракт." },
+  { key: "contact",     label: "Контакт / Связной",  short: "Контакт",     color: "#69b8ff", icon: "fa-eye",               desc: "Информатор, торговец, скупщик, шпион или полезное знакомство." },
+  { key: "neutral",     label: "Нейтралитет",        short: "Нейтрал",     color: "#9aa8bd", icon: "fa-scale-balanced",    desc: "Холодные деловые отношения или осторожный нейтралитет." },
+  { key: "suspicion",   label: "Подозрение / Надзор",short: "Подозрение",  color: "#e0a458", icon: "fa-magnifying-glass",  desc: "Слежка, проверка лояльности, недоверие или тайное расследование." },
+  { key: "rival",       label: "Соперник",           short: "Соперник",    color: "#f08844", icon: "fa-bolt",              desc: "Конкурент, борьба за влияние, ревность или конфликт интересов." },
+  { key: "betrayer",    label: "Предатель / Измена", short: "Предатель",   color: "#d9487b", icon: "fa-mask",              desc: "Нарушенная клятва, удар в спину или разорванное доверие." },
+  { key: "enemy",       label: "Враг / Месть",       short: "Враг",        color: "#e85454", icon: "fa-skull",             desc: "Открытая вражда, кровная месть или смертельная угроза." }
 ]);
 
 export const RELATION_KIND_MAP = Object.freeze(
@@ -16,10 +24,14 @@ export const RELATION_KIND_MAP = Object.freeze(
 );
 
 export const NPC_STATUSES = Object.freeze([
-  { key: "alive",   label: "Жив",    color: "#4ed69a", icon: "fa-heart-pulse" },
-  { key: "wounded", label: "Ранен",  color: "#e8a84a", icon: "fa-bandage" },
-  { key: "missing", label: "Пропал", color: "#8c9bb0", icon: "fa-question" },
-  { key: "dead",    label: "Мёртв",  color: "#d94e4e", icon: "fa-skull" }
+  { key: "alive",     label: "Жив",               color: "#4ed69a", icon: "fa-heart-pulse" },
+  { key: "wounded",   label: "Ранен",             color: "#e8a84a", icon: "fa-bandage" },
+  { key: "captive",   label: "В плену / Арест",   color: "#e07b54", icon: "fa-handcuffs" },
+  { key: "hiding",    label: "В бегах / В тени",  color: "#69b8ff", icon: "fa-user-secret" },
+  { key: "corrupted", label: "Осквернён / Еретик",color: "#b87cff", icon: "fa-biohazard" },
+  { key: "missing",   label: "Пропал",            color: "#8c9bb0", icon: "fa-question" },
+  { key: "unknown",   label: "Судьба неизвестна", color: "#a39985", icon: "fa-eye-slash" },
+  { key: "dead",      label: "Мёртв",             color: "#d94e4e", icon: "fa-skull" }
 ]);
 
 export const NPC_STATUS_MAP = Object.freeze(

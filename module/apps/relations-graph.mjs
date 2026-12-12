@@ -21,6 +21,7 @@ import {
   canUserWriteLink,
   upsertRelationLink,
   deleteRelationLink,
+  setKnownNpc,
   saveRelationsLayout,
   registerRelationsRefresher,
   unregisterRelationsRefresher
@@ -38,10 +39,11 @@ function _edgeCurve(ax, ay, bx, by, curveOffset = 18) {
   const dx = bx - ax;
   const dy = by - ay;
   const len = Math.hypot(dx, dy) || 1;
+  const off = Math.min(curveOffset, len * 0.16);
   const nx = -dy / len;
   const ny = dx / len;
-  const cx = mx + nx * curveOffset;
-  const cy = my + ny * curveOffset;
+  const cx = mx + nx * off;
+  const cy = my + ny * off;
   // Середина квадратичной кривой Безье при t=0.5
   const lx = Math.round(0.25 * ax + 0.5 * cx + 0.25 * bx);
   const ly = Math.round(0.25 * ay + 0.5 * cy + 0.25 * by);
@@ -50,6 +52,12 @@ function _edgeCurve(ax, ay, bx, by, curveOffset = 18) {
     mx: lx,
     my: ly
   };
+}
+
+function _invEdgeScale(zoom) {
+  const z = Math.max(0.35, Number(zoom) || 1);
+  const target = Math.max(0.84, Math.min(1.42, z));
+  return Number((target / z).toFixed(4));
 }
 
 export class RelationsGraphApp extends BaseApp {
@@ -94,6 +102,11 @@ export class RelationsGraphApp extends BaseApp {
 
   async close(options) {
     unregisterRelationsRefresher(this._onSync);
+    if (this._onWinDragEnd) {
+      globalThis.window?.removeEventListener?.("dragend", this._onWinDragEnd, true);
+      this._onWinDragEnd = null;
+    }
+    if (_graphInstance === this) _graphInstance = null;
     return super.close(options);
   }
 
@@ -117,9 +130,11 @@ export class RelationsGraphApp extends BaseApp {
     const rawReg = loadRelationsRegistry();
     const vis = getVisibleRegistry(user, rawReg);
 
-    let links = vis.links;
-    if (isGM && !this.showHidden) links = links.filter(l => !l.gmHidden);
-    if (this.kindFilter !== "all") links = links.filter(l => l.kind === this.kindFilter);
+    let baseLinks = vis.links;
+    if (isGM && !this.showHidden) baseLinks = baseLinks.filter(l => !l.gmHidden);
+    const kindCountMap = {};
+    for (const l of baseLinks) kindCountMap[l.kind] = (kindCountMap[l.kind] || 0) + 1;
+    let links = this.kindFilter !== "all" ? baseLinks.filter(l => l.kind === this.kindFilter) : baseLinks;
 
     // Собираем видимые узлы: участники связей + партийные ПК + знакомые НПС + вынесенные ГМом на карту узлы + фокусный актёр
     const nodeIds = new Set();
@@ -188,6 +203,8 @@ export class RelationsGraphApp extends BaseApp {
         ...p,
         x: pt.x,
         y: pt.y,
+        sx: Math.round(this.panX + pt.x * this.zoom),
+        sy: Math.round(this.panY + pt.y * this.zoom),
         sub,
         statusLabel: st.label,
         statusColor: st.color,
@@ -213,6 +230,11 @@ export class RelationsGraphApp extends BaseApp {
       let dimmed = !matchSearch;
       if (!dimmed && selNode && l.fromId !== selNode && l.toId !== selNode) dimmed = true;
       if (!dimmed && selEdge && l.id !== selEdge) dimmed = true;
+      const pillText = (l.label || km.short).slice(0, 32);
+      const trustBadge = l.trust !== 0 ? formatTrustSigned(l.trust) : "";
+      const svgLabel = `${l.gmHidden ? "⚑ " : ""}${pillText}`;
+      const fullLen = svgLabel.length + (trustBadge ? trustBadge.length + 1 : 0);
+      const pillW = Math.max(54, Math.round(fullLen * 7.4 + 20));
       return {
         ...l,
         color: km.color,
@@ -222,8 +244,11 @@ export class RelationsGraphApp extends BaseApp {
         path: curve.path,
         mx: curve.mx,
         my: curve.my,
-        pillText: (l.label || km.short).slice(0, 26),
-        trustBadge: l.trust !== 0 ? formatTrustSigned(l.trust) : "",
+        pillText,
+        svgLabel,
+        pillW,
+        pillX: -Math.round(pillW / 2),
+        trustBadge,
         tip: `${a?.name || "?"} ${l.mutual ? "⇄" : "→"} ${b?.name || "?"} · ${km.label} (${formatTrustSigned(l.trust)})${l.label ? ` · ${l.label}` : ""}`,
         selected: l.id === selEdge,
         dimmed
@@ -259,6 +284,7 @@ export class RelationsGraphApp extends BaseApp {
         ...sn,
         canAddLink,
         canManageKnown: isGM && !sn.isParty,
+        allowedCount: sn.allowedActorIds?.length || 0,
         canRemoveFromBoard: isGM && !sn.isParty && sn.knownScope === "none" && nodeLinks.length === 0 && Boolean(vis.layout?.[selNode]),
         gmScopeLabel,
         links: nodeLinks
@@ -309,7 +335,10 @@ export class RelationsGraphApp extends BaseApp {
       focusName,
       onlyFocusCircle: this.onlyFocusCircle,
       kindFilter: this.kindFilter,
-      kindFilters: RELATION_KINDS.map(k => ({ ...k, active: k.key === this.kindFilter })),
+      kindFilters: RELATION_KINDS.map(k => ({ ...k, count: kindCountMap[k.key] || 0, active: k.key === this.kindFilter })),
+      activeKindFilters: RELATION_KINDS
+        .map(k => ({ ...k, count: kindCountMap[k.key] || 0, active: k.key === this.kindFilter }))
+        .filter(k => !baseLinks.length || k.count > 0 || k.active),
       searchQuery: this.searchQuery,
       showHidden: this.showHidden,
       connectMode: this.connectMode,
@@ -317,6 +346,7 @@ export class RelationsGraphApp extends BaseApp {
       panX: Math.round(this.panX),
       panY: Math.round(this.panY),
       zoom: this.zoom,
+      invEdgeScale: _invEdgeScale(this.zoom),
       zoomPct: Math.round(this.zoom * 100)
     };
   }
@@ -350,17 +380,54 @@ export class RelationsGraphApp extends BaseApp {
     this._applyStageTransform(root);
   }
 
+  _fitEdgeLabelBoxes(root) {
+    const measure = () => {
+      root?.querySelectorAll?.(".rg-elbl-scale").forEach(sc => {
+        const tx = sc.querySelector(".rg-elbl-tx");
+        const bg = sc.querySelector(".rg-elbl-bg");
+        if (!tx || !bg || typeof tx.getBBox !== "function") return;
+        try {
+          const bb = tx.getBBox();
+          if (bb.width > 0) {
+            const w = Math.max(52, Math.ceil(bb.width + 20));
+            bg.setAttribute("width", String(w));
+            bg.setAttribute("x", String(-Math.round(w / 2)));
+          }
+        } catch { /* SVG not yet laid out */ }
+      });
+    };
+    measure();
+    globalThis.document?.fonts?.ready?.then?.(() => {
+      if (root?.isConnected) measure();
+    });
+  }
+
   _applyStageTransform(root) {
-    const stage = root?.querySelector?.(".rg-stage");
-    if (stage) stage.style.transform = `translate3d(${Math.round(this.panX)}px,${Math.round(this.panY)}px,0) scale(${this.zoom})`;
+    const vp = root?.querySelector?.(".rg-viewport");
+    const px = Math.round(this.panX);
+    const py = Math.round(this.panY);
+    const z = this.zoom;
+    const inv = _invEdgeScale(z);
+    if (vp) vp.style.setProperty("--rg-z", String(z));
+    const svgWorld = root?.querySelector?.(".rg-svg-world");
+    if (svgWorld) svgWorld.setAttribute("transform", `translate(${px} ${py}) scale(${z})`);
+    root?.querySelectorAll?.(".rg-elbl-scale").forEach(el => {
+      el.setAttribute("transform", `scale(${inv})`);
+    });
+    root?.querySelectorAll?.(".rg-node[data-wx]").forEach(el => {
+      const wx = Number(el.dataset.wx) || 0;
+      const wy = Number(el.dataset.wy) || 0;
+      el.style.transform = `translate3d(${Math.round(px + wx * z)}px,${Math.round(py + wy * z)}px,0) translate(-50%,-50%)`;
+    });
     const zLbl = root?.querySelector?.(".rg-zoom-pct");
-    if (zLbl) zLbl.textContent = `${Math.round(this.zoom * 100)}%`;
+    if (zLbl) zLbl.textContent = `${Math.round(z * 100)}%`;
   }
 
   async _onRender(context, options) {
     await super._onRender(context, options);
     decorateCogFrame(this.element);
     const part = this.element.querySelector('[data-application-part="main"]') ?? this.element;
+    this._fitEdgeLabelBoxes(part);
     if (this._needsFit) {
       this._needsFit = false;
       this._fitToViewport(part);
@@ -409,13 +476,37 @@ export class RelationsGraphApp extends BaseApp {
       this._needsFit = true;
       this.render();
     });
-    on("[data-act=zoom-in]", "click", () => {
-      this.zoom = Math.min(2.1, Number((this.zoom * 1.18).toFixed(3)));
+    const zoomAtCenter = (factor) => {
+      const vpEl = root.querySelector(".rg-viewport");
+      const cx = (vpEl?.clientWidth || 760) / 2;
+      const cy = (vpEl?.clientHeight || 540) / 2;
+      const nextZoom = Math.max(0.35, Math.min(2.5, Number((this.zoom * factor).toFixed(3))));
+      const worldX = (cx - this.panX) / this.zoom;
+      const worldY = (cy - this.panY) / this.zoom;
+      this.zoom = nextZoom;
+      this.panX = cx - worldX * this.zoom;
+      this.panY = cy - worldY * this.zoom;
       this._applyStageTransform(root);
-    });
-    on("[data-act=zoom-out]", "click", () => {
-      this.zoom = Math.max(0.35, Number((this.zoom / 1.18).toFixed(3)));
-      this._applyStageTransform(root);
+    };
+    on("[data-act=zoom-in]", "click", () => zoomAtCenter(1.18));
+    on("[data-act=zoom-out]", "click", () => zoomAtCenter(1 / 1.18));
+    on("[data-act=node-scope]", "click", async e => {
+      if (!globalThis.game?.user?.isGM) return;
+      const nid = e.currentTarget.dataset.nid || "";
+      const scope = e.currentTarget.dataset.scope || "none";
+      if (!nid) return;
+      const reg = loadRelationsRegistry();
+      const prev = reg.knownNpcs[nid] || null;
+      const actor = globalThis.game?.actors?.get?.(nid) || null;
+      const ok = await setKnownNpc({
+        ...(prev || {}),
+        actorId: nid,
+        name: actor?.name || prev?.name || "",
+        scope
+      });
+      if (ok) {
+        ui.notifications?.info(scope === "all" ? `«${actor?.name || "НПС"}» открыт всем игрокам.` : `«${actor?.name || "НПС"}» скрыт от игроков.`);
+      }
     });
 
     // Действия инспектора
@@ -467,23 +558,23 @@ export class RelationsGraphApp extends BaseApp {
       await upsertRelationLink({ ...link, trust: val });
     });
 
-    // Клик по рёбрам и подписям рёбер
+    // Клик по рёбрам (линия + закреплённая на ней подпись внутри одного <g class="rg-edge">)
     const selectEdge = (eid) => {
       this.selectedEdgeId = eid;
       this.selectedNodeId = "";
       this.render();
     };
     on(".rg-edge[data-edge-id]", "click", e => { e.stopPropagation(); selectEdge(e.currentTarget.dataset.edgeId || ""); });
-    on(".rg-elbl[data-edge-id]", "click", e => { e.stopPropagation(); selectEdge(e.currentTarget.dataset.edgeId || ""); });
 
     // 60 FPS pan/zoom + перетаскивание узлов мышью + Drag-and-Drop актёров ГМом из сайдбара
     const vp = root.querySelector(".rg-viewport");
     if (!vp) return;
 
+    let clearDropHighlight = () => {};
     if (globalThis.game?.user?.isGM) {
       const dropHint = vp.querySelector(".rg-drop-hint");
       let activeDropNode = null;
-      const clearDropHighlight = () => {
+      clearDropHighlight = () => {
         vp.classList.remove("is-drop-over");
         if (activeDropNode) {
           activeDropNode.classList.remove("is-drop-target");
@@ -492,7 +583,15 @@ export class RelationsGraphApp extends BaseApp {
         if (dropHint) dropHint.textContent = "Отпустите персонажа, чтобы разместить на карте связей";
       };
 
+      if (this._onWinDragEnd) {
+        globalThis.window?.removeEventListener?.("dragend", this._onWinDragEnd, true);
+      }
+      this._onWinDragEnd = () => clearDropHighlight();
+      globalThis.window?.addEventListener?.("dragend", this._onWinDragEnd, true);
+
       vp.addEventListener("dragover", (ev) => {
+        const types = ev.dataTransfer?.types ? [...ev.dataTransfer.types] : [];
+        if (types.length && !types.includes("text/plain")) return;
         ev.preventDefault();
         if (ev.dataTransfer) ev.dataTransfer.dropEffect = "copy";
         vp.classList.add("is-drop-over");
@@ -587,7 +686,7 @@ export class RelationsGraphApp extends BaseApp {
       const mx = ev.clientX - rect.left;
       const my = ev.clientY - rect.top;
       const factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
-      const nextZoom = Math.max(0.35, Math.min(2.1, this.zoom * factor));
+      const nextZoom = Math.max(0.35, Math.min(2.5, this.zoom * factor));
       const worldX = (mx - this.panX) / this.zoom;
       const worldY = (my - this.panY) / this.zoom;
       this.zoom = nextZoom;
@@ -598,8 +697,9 @@ export class RelationsGraphApp extends BaseApp {
 
     let panDrag = null;
     vp.addEventListener("pointerdown", (ev) => {
+      clearDropHighlight();
       if (ev.button !== 0 && ev.button !== 1) return;
-      if (ev.target.closest(".rg-node, .rg-elbl, .rg-zoom-hud")) return;
+      if (ev.target.closest(".rg-node, .rg-elbl-g, .rg-zoom-hud")) return;
       panDrag = { sx: ev.clientX, sy: ev.clientY, px: this.panX, py: this.panY, moved: false };
       vp.classList.add("is-panning");
       vp.setPointerCapture?.(ev.pointerId);
@@ -628,23 +728,18 @@ export class RelationsGraphApp extends BaseApp {
     vp.addEventListener("pointerup", endPan);
     vp.addEventListener("pointercancel", endPan);
 
-    // Предварительная индексация рёбер и подписей для плавного перетаскивания узлов (60 FPS, без querySelectorAll на каждый пиксель)
+    // Предварительная индексация рёбер (линия + закреплённый текст внутри <g class="rg-edge">) для 60 FPS перетаскивания
     const edgesByNode = new Map();
-    const lblByEdgeId = new Map();
-    root.querySelectorAll(".rg-elbl[data-edge-id]").forEach(lbl => {
-      if (lbl.dataset.edgeId) lblByEdgeId.set(lbl.dataset.edgeId, lbl);
-    });
     root.querySelectorAll(".rg-edge[data-edge-id]").forEach(g => {
       const fid = g.dataset.from;
       const tid = g.dataset.to;
-      const eid = g.dataset.edgeId;
       if (!fid || !tid) return;
       const entry = {
         fid,
         tid,
         mutual: !g.querySelector(".rg-edge-line")?.getAttribute("marker-end"),
         paths: [...g.querySelectorAll("path")],
-        lbl: eid ? (lblByEdgeId.get(eid) || null) : null
+        tag: g.querySelector(".rg-elbl-g")
       };
       if (!edgesByNode.has(fid)) edgesByNode.set(fid, []);
       if (!edgesByNode.has(tid)) edgesByNode.set(tid, []);
@@ -663,7 +758,7 @@ export class RelationsGraphApp extends BaseApp {
         if (!pa || !pb) continue;
         const c = _edgeCurve(pa.x, pa.y, pb.x, pb.y, e.mutual ? 16 : 26);
         for (const p of e.paths) p.setAttribute("d", c.path);
-        if (e.lbl) { e.lbl.style.left = `${c.mx}px`; e.lbl.style.top = `${c.my}px`; }
+        if (e.tag) e.tag.setAttribute("transform", `translate(${c.mx} ${c.my})`);
       }
     };
 
@@ -672,10 +767,12 @@ export class RelationsGraphApp extends BaseApp {
       nodeEl.addEventListener("pointerdown", (ev) => {
         if (ev.button !== 0) return;
         ev.stopPropagation();
+        clearDropHighlight();
         const nid = nodeEl.dataset.nodeId;
-        const p = this._lastPositions[nid] || { x: parseFloat(nodeEl.style.left) || 0, y: parseFloat(nodeEl.style.top) || 0 };
+        const p = this._lastPositions[nid] || { x: Number(nodeEl.dataset.wx) || 0, y: Number(nodeEl.dataset.wy) || 0 };
         drag = { nid, sx: ev.clientX, sy: ev.clientY, ox: p.x, oy: p.y, nx: p.x, ny: p.y, moved: false, raf: 0 };
         nodeEl.classList.add("is-dragging");
+        vp.classList.add("is-dragging-node");
         nodeEl.setPointerCapture?.(ev.pointerId);
       });
       nodeEl.addEventListener("pointermove", (ev) => {
@@ -690,8 +787,9 @@ export class RelationsGraphApp extends BaseApp {
           drag.raf = requestAnimationFrame(() => {
             if (!drag) return;
             drag.raf = 0;
-            nodeEl.style.left = `${drag.nx}px`;
-            nodeEl.style.top = `${drag.ny}px`;
+            nodeEl.dataset.wx = String(drag.nx);
+            nodeEl.dataset.wy = String(drag.ny);
+            nodeEl.style.transform = `translate3d(${Math.round(this.panX + drag.nx * this.zoom)}px,${Math.round(this.panY + drag.ny * this.zoom)}px,0) translate(-50%,-50%)`;
             updateConnectedEdgesDom(drag.nid, drag.nx, drag.ny);
           });
         }
@@ -702,11 +800,13 @@ export class RelationsGraphApp extends BaseApp {
         drag = null;
         if (d.raf) { cancelAnimationFrame(d.raf); d.raf = 0; }
         nodeEl.classList.remove("is-dragging");
+        vp.classList.remove("is-dragging-node");
         try { nodeEl.releasePointerCapture?.(ev.pointerId); } catch { /* ignore */ }
 
         if (d.moved) {
-          nodeEl.style.left = `${d.nx}px`;
-          nodeEl.style.top = `${d.ny}px`;
+          nodeEl.dataset.wx = String(d.nx);
+          nodeEl.dataset.wy = String(d.ny);
+          nodeEl.style.transform = `translate3d(${Math.round(this.panX + d.nx * this.zoom)}px,${Math.round(this.panY + d.ny * this.zoom)}px,0) translate(-50%,-50%)`;
           updateConnectedEdgesDom(d.nid, d.nx, d.ny);
           this._localPos[d.nid] = { x: d.nx, y: d.ny };
           if (globalThis.game?.user?.isGM) {

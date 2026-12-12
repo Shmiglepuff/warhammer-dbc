@@ -37,7 +37,7 @@ export async function handleRelationsActorDrop(sheet, event, data) {
   if (!actor || actor.type !== "character") return false;
   const target = event?.target instanceof Element ? event.target : null;
   const onRelationsZone = Boolean(
-    target?.closest?.("[data-relations-drop], .rel-tab, .sheet-tabs a[data-tab='relations']")
+    target?.closest?.("[data-relations-drop], .rel-tab, .sheet-tabs a.rel-open-graph, .sheet-tabs a[data-tab='relations']")
     || sheet._legacyTabs?.primary === "relations"
   );
   if (!onRelationsZone) return false;
@@ -136,6 +136,34 @@ export function bindRelations(html) {
     });
   });
 
+  root.querySelectorAll("[data-rel-act='npc-quick-vis']").forEach(btn => {
+    if (btn.dataset.whBound) return;
+    btn.dataset.whBound = "1";
+    btn.addEventListener("click", async ev => {
+      ev.preventDefault();
+      if (!globalThis.game?.user?.isGM) return;
+      const oid = btn.dataset.otherId || "";
+      if (!oid) return;
+      const reg = loadRelationsRegistry();
+      const prev = reg.knownNpcs[oid] || null;
+      const target = globalThis.game?.actors?.get?.(oid) || null;
+      const nextScope = prev?.scope === "all" ? "none" : "all";
+      const ok = await setKnownNpc({
+        ...(prev || {}),
+        actorId: oid,
+        name: target?.name || prev?.name || "",
+        scope: nextScope
+      });
+      if (ok) {
+        ui.notifications?.info(
+          nextScope === "all"
+            ? `НПС «${target?.name || prev?.name || ""}» открыт всем игрокам.`
+            : `НПС «${target?.name || prev?.name || ""}» скрыт от игроков.`
+        );
+      }
+    });
+  });
+
   root.querySelectorAll("[data-rel-act='del']").forEach(btn => {
     if (btn.dataset.whBound) return;
     btn.dataset.whBound = "1";
@@ -205,7 +233,6 @@ export function bindRelations(html) {
         ...prev,
         actorId: this.actor.id,
         name: this.actor.name,
-        img: this.actor.img || "icons/svg/mystery-man.svg",
         scope
       });
       if (ok) {
