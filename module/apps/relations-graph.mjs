@@ -198,6 +198,12 @@ export class RelationsGraphApp extends BaseApp {
 
     const rawNodes = [...nodeIds].map(id => resolveNodeProfile(id, rawReg, user));
     const mergedSaved = { ...(vis.layout || {}) };
+    // Сохраняем текущие координаты уже размещённых узлов, чтобы при перетаскивании одного токена или добавлении связи остальные не сдвигались
+    for (const [id, p] of Object.entries(this._lastPositions || {})) {
+      if (!mergedSaved[id] && Number.isFinite(p?.x) && Number.isFinite(p?.y)) {
+        mergedSaved[id] = { x: p.x, y: p.y, pinned: true };
+      }
+    }
     for (const [id, p] of Object.entries(this._localPos)) {
       mergedSaved[id] = { x: p.x, y: p.y, pinned: true };
     }
@@ -534,6 +540,7 @@ export class RelationsGraphApp extends BaseApp {
     on("[data-act=fit]", "click", () => this._fitToViewport(root));
     on("[data-act=autolayout]", "click", async () => {
       this._localPos = {};
+      this._lastPositions = {};
       if (globalThis.game?.user?.isGM) {
         await saveRelationsLayout({}, { reset: true });
       }
@@ -980,9 +987,19 @@ export class RelationsGraphApp extends BaseApp {
           nodeEl.dataset.wy = String(d.ny);
           nodeEl.style.transform = `translate3d(${Math.round(this.panX + d.nx * this.zoom)}px,${Math.round(this.panY + d.ny * this.zoom)}px,0) translate(-50%,-50%)`;
           updateConnectedEdgesDom(d.nid, d.nx, d.ny);
+          // Фиксируем текущие координаты ВСЕХ узлов на карте, чтобы остальные не пересчитывались и не разбегались
+          const pinnedBatch = {};
+          for (const [id, pt] of Object.entries(this._lastPositions || {})) {
+            if (!Number.isFinite(pt?.x) || !Number.isFinite(pt?.y)) continue;
+            const px = id === d.nid ? d.nx : Math.round(pt.x);
+            const py = id === d.nid ? d.ny : Math.round(pt.y);
+            this._localPos[id] = { x: px, y: py };
+            pinnedBatch[id] = { x: px, y: py, pinned: true };
+          }
           this._localPos[d.nid] = { x: d.nx, y: d.ny };
+          pinnedBatch[d.nid] = { x: d.nx, y: d.ny, pinned: true };
           if (globalThis.game?.user?.isGM) {
-            await saveRelationsLayout({ [d.nid]: { x: d.nx, y: d.ny, pinned: true } });
+            await saveRelationsLayout(pinnedBatch);
           }
           return;
         }

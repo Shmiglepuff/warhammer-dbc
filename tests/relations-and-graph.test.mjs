@@ -250,6 +250,15 @@ test("computeGraphLayout places nodes without collisions and preserves pinned co
       assert.ok(d >= 70, `nodes ${ids[i]} and ${ids[j]} must not overlap (dist=${d.toFixed(1)})`);
     }
   }
+
+  // Перетаскивание одного узла при фиксации текущих позиций остальных не должно сдвигать соседей
+  const pinnedAll = Object.fromEntries(Object.entries(pos).map(([id, p]) => [id, { x: p.x, y: p.y, pinned: true }]));
+  pinnedAll.b = { x: pos.b.x + 250, y: pos.b.y - 120, pinned: true };
+  const afterDrag = computeGraphLayout(nodes, edges, pinnedAll);
+  assert.deepEqual(afterDrag.b, { x: pos.b.x + 250, y: pos.b.y - 120 });
+  for (const id of ["a", "c", "d", "e"]) {
+    assert.deepEqual(afterDrag[id], pos[id], `sibling node ${id} must stay frozen when node b is dragged`);
+  }
 });
 
 test("Relations tab wiring keeps HOT_TEMPLATES <= 15, HBS < 300 LOC, and registers lazy tab & CSS", () => {
