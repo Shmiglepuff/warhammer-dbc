@@ -46,10 +46,10 @@
 }
 .tr-roll:hover { border-color: var(--tr-gold); box-shadow: 0 0 8px rgba(var(--cr-d9b869), 0.35); }
 .tr-preview { margin-top: 6px; padding-top: 5px; border-top: 1px dotted var(--tr-line); display: flex; gap: 10px; align-items: flex-start; }
-.tr-pv-frame { flex: 0 0 auto; width: 74px; aspect-ratio: 1017 / 1500; border: 1px solid var(--tr-gold-dim); border-radius: 4px; overflow: hidden; box-shadow: 0 0 8px rgba(0, 0, 0, 0.5); background: #000000; }
+.tr-pv-frame { flex: 0 0 auto; width: 74px; aspect-ratio: 2 / 3; border: 1px solid var(--tr-gold-dim); border-radius: 4px; overflow: hidden; box-shadow: 0 0 8px rgba(0, 0, 0, 0.5); background: #000000; }
 .tr-pv-frame, .tr-gc-frame, .wh-tarot-card .tc-frame { cursor: pointer; transition: box-shadow 0.12s, border-color 0.12s; }
 .tr-pv-frame:hover, .tr-gc-frame:hover, .wh-tarot-card .tc-frame:hover { border-color: var(--tr-gold); box-shadow: 0 0 12px rgba(var(--cr-d9b869), 0.55); }
-.tr-pv-art { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tr-pv-art { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tr-pv-art.rev { transform: rotate(180deg); }
 .tr-pv-txt { flex: 1 1 auto; min-width: 0; }
 .tr-pv-name { font-weight: bold; font-size: 0.92em; color: var(--c-f0e4c4); }
@@ -86,8 +86,8 @@
 .tr-gc-n { color: var(--tr-gold-dim); }
 .tr-gc-body { padding: 2px 4px 9px 14px; display: flex; gap: 12px; align-items: flex-start; }
 .tr-gc-text { flex: 1 1 auto; min-width: 0; order: 1; }
-.tr-gc-frame { flex: 0 0 auto; order: 2; width: 120px; aspect-ratio: 1017 / 1500; border: 1px solid var(--tr-gold-dim); border-radius: 5px; overflow: hidden; box-shadow: 0 0 8px rgba(0, 0, 0, 0.5); background: #000000; }
-.tr-gc-art { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tr-gc-frame { flex: 0 0 auto; order: 2; width: 120px; aspect-ratio: 2 / 3; border: 1px solid var(--tr-gold-dim); border-radius: 5px; overflow: hidden; box-shadow: 0 0 8px rgba(0, 0, 0, 0.5); background: #000000; }
+.tr-gc-art { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tr-gc-line { font-size: 0.86em; margin-bottom: 4px; line-height: 1.4; }
 .tr-gc-lbl { font-weight: bold; }
 .tr-gc-lbl.up { color: var(--c-7fd88b); }
@@ -112,8 +112,8 @@
 .wh-tarot-card { border: 1px solid rgba(var(--cr-d9b869), 0.25); border-left: 3px solid var(--tr-gold); border-radius: 5px; padding: 7px 9px; background: rgba(0, 0, 0, 0.3); }
 .wh-tarot-card.reversed { border-left-color: var(--tr-rev); }
 .wh-tarot-card.empty { opacity: 0.55; }
-.wh-tarot-card .tc-frame { width: 150px; aspect-ratio: 1017 / 1500; margin: 6px auto 8px; border: 1px solid var(--tr-gold); border-radius: 5px; overflow: hidden; box-shadow: 0 0 10px rgba(0, 0, 0, 0.6); background: #000000; }
-.wh-tarot-card .tc-art { width: 100%; height: 100%; object-fit: contain; display: block; }
+.wh-tarot-card .tc-frame { width: 150px; aspect-ratio: 2 / 3; margin: 6px auto 8px; border: 1px solid var(--tr-gold); border-radius: 5px; overflow: hidden; box-shadow: 0 0 10px rgba(0, 0, 0, 0.6); background: #000000; }
+.wh-tarot-card .tc-art { width: 100%; height: 100%; object-fit: cover; display: block; }
 .wh-tarot-card.reversed .tc-frame { border-color: var(--tr-rev); }
 .wh-tarot-card.reversed .tc-art { transform: rotate(180deg); }
 .wh-tarot-card .tc-text { min-width: 0; }
